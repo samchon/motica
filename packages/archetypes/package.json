@@ -8,7 +8,7 @@
   "main": "src/index.ts",
   "scripts": {
     "test": "vitest run",
-    "build": "rimraf lib && ttsc",
+    "build": "rimraf lib && ttsc -p tsconfig.build.json && rolldown -c ../../config/rolldown.config.ts",
     "prepack": "node ../../scripts/copy-package-files.ts",
     "evidence": "evidence",
     "capture": "ttsx --no-plugins --noCheck node_modules/automovie/src/bin.ts capture --module src/executable/subjects.ts",
@@ -38,54 +38,55 @@
     "access": "public",
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
+    "module": "lib/index.mjs",
     "exports": {
       ".": {
         "types": "./lib/index.d.ts",
-        "default": "./lib/index.js"
+        "default": "./lib/index.mjs"
       },
       "./props": {
         "types": "./lib/props/index.d.ts",
-        "default": "./lib/props/index.js"
+        "default": "./lib/props/index.mjs"
       },
       "./furniture": {
         "types": "./lib/furniture/index.d.ts",
-        "default": "./lib/furniture/index.js"
+        "default": "./lib/furniture/index.mjs"
       },
       "./architecture": {
         "types": "./lib/architecture/index.d.ts",
-        "default": "./lib/architecture/index.js"
+        "default": "./lib/architecture/index.mjs"
       },
       "./vehicles": {
         "types": "./lib/vehicles/index.d.ts",
-        "default": "./lib/vehicles/index.js"
+        "default": "./lib/vehicles/index.mjs"
       },
       "./animals": {
         "types": "./lib/animals/index.d.ts",
-        "default": "./lib/animals/index.js"
+        "default": "./lib/animals/index.mjs"
       },
       "./weapons": {
         "types": "./lib/weapons/index.d.ts",
-        "default": "./lib/weapons/index.js"
+        "default": "./lib/weapons/index.mjs"
       },
       "./gym": {
         "types": "./lib/gym/index.d.ts",
-        "default": "./lib/gym/index.js"
+        "default": "./lib/gym/index.mjs"
       },
       "./sport": {
         "types": "./lib/sport/index.d.ts",
-        "default": "./lib/sport/index.js"
+        "default": "./lib/sport/index.mjs"
       },
       "./music": {
         "types": "./lib/music/index.d.ts",
-        "default": "./lib/music/index.js"
+        "default": "./lib/music/index.mjs"
       },
       "./nature": {
         "types": "./lib/nature/index.d.ts",
-        "default": "./lib/nature/index.js"
+        "default": "./lib/nature/index.mjs"
       },
       "./environments": {
         "types": "./lib/environments/index.d.ts",
-        "default": "./lib/environments/index.js"
+        "default": "./lib/environments/index.mjs"
       },
       "./package.json": "./package.json"
     }
@@ -108,6 +109,7 @@
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "rimraf": "catalog:utils",
+    "rolldown": "catalog:rolldown",
     "three": "catalog:three",
     "ttsc": "catalog:samchon",
     "typescript": "catalog:typescript",

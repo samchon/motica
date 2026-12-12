@@ -38,14 +38,14 @@ export function preparePlacedHumanArmColliders(
   ): IPlacedHumanArmColliders => {
     const shapes: ReturnType<typeof colliders> = colliders(placed);
     const solids: (AutoMovieEnginePhysicsGjkTypes.ISolid | undefined)[] = [];
-    const distances: (AutoMovieEnginePhysics.ISegmentDistance | undefined)[] = [];
+    const distances: (AutoMovieEnginePhysics.SegmentDistance | undefined)[] = [];
     return {
       shapes: shapes.map((entry) => entry.shape),
       solid: (index: number): AutoMovieEnginePhysicsGjkTypes.ISolid => {
         const placed = shapes[index]!;
         return (solids[index] ??= placed.solid(placed.shape.pose));
       },
-      distance: (index: number): AutoMovieEnginePhysics.ISegmentDistance => {
+      distance: (index: number): AutoMovieEnginePhysics.SegmentDistance => {
         const placed = shapes[index]!;
         return (distances[index] ??= placed.distance(placed.shape.pose));
       },

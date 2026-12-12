@@ -13,7 +13,9 @@ import {
   IAutoMovieFormationSlotState,
   IAutoMovieTransform,
   IAutoMovieVector3,
+  type IAutoMovieConstraintError,
   type IAutoMovieFormationReform,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 import * as THREE from "three";
 
@@ -45,13 +47,20 @@ import { prepareSlotMatrix } from "./prepareSlotMatrix";
 /** Build one compact formation as chunked instance batches. */
 export function buildInstancedFormation(
   input: IBuildInstancedFormationProps,
-): IAutoMovieRenderFormationViewerObject {
+): IAutoMovieResult<IAutoMovieRenderFormationViewerObject, IAutoMovieConstraintError, null> {
   return constructOwnedSceneResources(
     (
       own: <Resource extends IOwnedResource>(
         resource: Resource,
       ) => Resource,
-    ): IAutoMovieRenderFormationViewerObject => {
+    ): IAutoMovieResult<IAutoMovieRenderFormationViewerObject, IAutoMovieConstraintError, null> => {
+      const prepared: ReturnType<typeof createFormationRepresentations> = createFormationRepresentations(input);
+      if (!prepared.success) return prepared;
+      const representations: typeof prepared.value = prepared.value;
+      own({
+        dispose: (): void =>
+          disposeFormationRepresentations(representations.values()),
+      });
       const root: THREE.Group<THREE.Object3DEventMap> = new THREE.Group();
       root.name = `formation:${input.formation.id}`;
       root.position.copy(toThreeVector(input.formation.anchor));
@@ -93,14 +102,6 @@ export function buildInstancedFormation(
           (hero: IAutoMovieCompiledFormationHero): number => hero.slot,
         ),
       );
-      const representations: Map<
-        "hero" | "near" | "far",
-        IFormationTierRepresentation
-      > = createFormationRepresentations(input);
-      own({
-        dispose: (): void =>
-          disposeFormationRepresentations(representations.values()),
-      });
       const cycles: IAutoMovieRenderFormationCycle[] = [
         ...representations.values(),
       ].flatMap(
@@ -338,7 +339,7 @@ export function buildInstancedFormation(
       let disposed: boolean = false;
       let disposalFailure: IPrimaryFailure | undefined;
       let retirements: (() => void)[] | undefined;
-      return {
+      const value: IAutoMovieRenderFormationViewerObject = {
         object: root,
         stats,
         describeTextureSources: (): ReturnType<
@@ -682,6 +683,7 @@ export function buildInstancedFormation(
           }
         },
       };
+      return { success: true, value };
     },
   );
 }

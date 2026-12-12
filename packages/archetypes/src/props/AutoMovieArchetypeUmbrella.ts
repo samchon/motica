@@ -30,14 +30,13 @@ export namespace AutoMovieArchetypeUmbrella {
    * @param seed The seed that picks the model when none is given and draws
    *   every dimension left free inside its band; absent, the first model and
    *   the middle of each band.
-   * @returns The umbrella.
-   * @throws {AutoMovieArchetypeRefusal} For a model BLUNT's comparison does not
-   *   list, or a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeUmbrella.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeUmbrella.Affordance,
     AutoMovieArchetypeUmbrella.Dimension
   > {

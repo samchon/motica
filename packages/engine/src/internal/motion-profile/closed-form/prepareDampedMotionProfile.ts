@@ -4,14 +4,13 @@ import type {
 } from "@automovie/interface";
 
 import { createStationaryMotionProfileState } from "./createStationaryMotionProfileState";
-import { requirePositiveMotionProfileValue } from "./requirePositiveMotionProfileValue";
 
 /** Prepare a critically damped approach from `from` toward `to`. */
 export function prepareDampedMotionProfile(
   profile: IAutoMovieMotionProfileDamped,
 ): IAutoMovieMotionProfile.IPlan {
   const { from, to, start }: IAutoMovieMotionProfileDamped = profile;
-  const omega: number = 2 * Math.PI * requirePositiveMotionProfileValue("frequency", profile.frequency);
+  const omega: number = 2 * Math.PI * profile.frequency;
   const gap: number = from - to;
   const stiffness: number = gap * omega * omega;
   return {

@@ -21,7 +21,7 @@ const PLAN = (() => {
     endSpeed: 1,
   });
   assert.ok(planned.success);
-  return planned.plan;
+  return planned.value;
 })();
 
 /** A gait's clock of strides `length` metres long, counting its reads at the end. */
@@ -29,11 +29,13 @@ function clock(length: number): {
   cycle: IAutoMovieMotionCycle.IPlannedDistance;
   ends: { count: number };
 } {
-  const cycle = AutoMovieEngineMotionCycle.prepareFromDistance({
+  const result = AutoMovieEngineMotionCycle.prepareFromDistance({
     name: "gait",
     profile: PLAN.profile!,
     strides: [{ speed: 1, length }],
   });
+  assert.ok(result.success);
+  const cycle = result.value;
   const ends = { count: 0 };
   return {
     ends,

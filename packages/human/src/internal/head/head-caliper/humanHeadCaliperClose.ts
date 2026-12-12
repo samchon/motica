@@ -15,6 +15,7 @@ import type {
 import { humanHeadMassPartOf } from "../head-mass-part/humanHeadMassPartOf";
 import { humanHeadTreeSource } from "../head-tree/humanHeadTreeSource";
 import { humanHeadVaultClosing } from "../head-vault/humanHeadVaultClosing";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Close L on the actual posterior cranial source after tragion placement. The
@@ -84,14 +85,14 @@ export function humanHeadCaliperClose(
       top: upper,
     });
   if (!frontResult.success)
-    throw new Error(`Cranial glabella source: ${frontResult.detail}`);
+    throw new Error(`Cranial glabella source: ${humanResultReason(frontResult)}`);
   const front: IAutoMovieViewOutline.IOutline = frontResult.value;
   const targetValueResult = AutoMovieEngineViewOutlineRead.value(
     front,
     glabella,
   );
   if (!targetValueResult.success)
-    throw new Error(`Cranial glabella source: ${targetValueResult.reason}`);
+    throw new Error(`Cranial glabella source: ${humanResultReason(targetValueResult)}`);
   const targetValue = targetValueResult.value;
 
   const measured: Map<number, number> = new Map();
@@ -134,7 +135,7 @@ export function humanHeadCaliperClose(
         { top: upper },
       );
     if (!curveResult.success)
-      throw new Error(`Cranial posterior family: ${curveResult.detail}`);
+      throw new Error(`Cranial posterior family: ${humanResultReason(curveResult)}`);
     const curve: IAutoMovieViewOutline.IOutline = curveResult.value;
     const candidatesResult = AutoMovieEngineViewOutline.distanceStations(
       curve,
@@ -143,13 +144,13 @@ export function humanHeadCaliperClose(
       [lower, upper],
     );
     if (!candidatesResult.success)
-      throw new Error(`Cranial caliper: ${candidatesResult.reason}`);
+      throw new Error(`Cranial caliper: ${humanResultReason(candidatesResult)}`);
     const candidates = candidatesResult.value;
     let longest: number = 0;
     for (const station of candidates) {
       const valueResult = AutoMovieEngineViewOutlineRead.value(curve, station);
       if (!valueResult.success)
-        throw new Error(`Cranial caliper reading: ${valueResult.reason}`);
+        throw new Error(`Cranial caliper reading: ${humanResultReason(valueResult)}`);
       const value = valueResult.value;
       longest = Math.max(
         longest,

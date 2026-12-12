@@ -1,13 +1,20 @@
 import type {
   IAutoMovieAdmitBicubicAtlas,
   IAutoMovieBicubicAtlasGeometry,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { overflowsMillimetres } from "./overflowsMillimetres";
 
 export function admitBicubicAtlas(
   input: IAutoMovieBicubicAtlasGeometry,
-): IAutoMovieAdmitBicubicAtlas.IResult {
+): IAutoMovieResult<
+  IAutoMovieAdmitBicubicAtlas.IResult,
+  IAutoMovieGeometryError,
+  IAutoMovieAdmitBicubicAtlas.IResult | null
+> {
   if (
     !input.topologyDomain.trim() ||
     input.tolerance <= 0 ||
@@ -17,30 +24,43 @@ export function admitBicubicAtlas(
     input.maxCells < 1 ||
     input.maxVertices < 3
   )
-    throw new Error(
+    return refuseGeometry(
+      "surface",
       "A named bicubic atlas needs a positive tolerance representable in millimetres and cell and vertex budgets",
+      { value: { domain: input.topologyDomain, tolerance: input.tolerance, cells: input.maxCells, vertices: input.maxVertices } },
     );
   const invalid: Set<number> = new Set(),
     diagnostics: string[] = [],
     patches: number[] = [],
     used: Set<number> = new Set();
+  const errors: IAutoMovieGeometryError[] = [];
+  const warnings: IAutoMovieGeometryError[] = [];
+  function record(severity: IAutoMovieGeometryError["severity"], reason: string, path: string, value: unknown): void {
+    const finding = refuseGeometry("surface", reason, { path, value }).errors[0]!;
+    diagnostics.push(reason);
+    if (severity === "warning") warnings.push({ ...finding, severity });
+    else errors.push(finding);
+  }
   if (!input.patches.length)
-    diagnostics.push(
+    record("error",
       "No declared bicubic patches; empty generated geometry is incomplete and has no source fallback",
+      "$input.patches", input.patches,
     );
   if (input.sourceFit !== undefined) {
     const fit: NonNullable<IAutoMovieBicubicAtlasGeometry["sourceFit"]> =
       input.sourceFit;
     if (fit.maximumResidual !== null && fit.maximumResidual < 0)
-      diagnostics.push(
+      record("warning",
         "Malformed source-fit qualification metadata; structural geometry remains displayable",
+        "$input.sourceFit.maximumResidual", fit.maximumResidual,
       );
     else {
-      for (const message of fit.diagnostics)
-        diagnostics.push(`source-fit: ${message}`);
+      for (const [index, message] of fit.diagnostics.entries())
+        record("warning", `source-fit: ${message}`, `$input.sourceFit.diagnostics[${index}]`, message);
       if (!fit.qualified)
-        diagnostics.push(
+        record("warning",
           `source-fit unqualified; ${fit.unqualifiedPatches.length} affected patches remain display candidates`,
+          "$input.sourceFit.unqualifiedPatches", fit.unqualifiedPatches,
         );
     }
   }
@@ -55,8 +75,9 @@ export function admitBicubicAtlas(
       overflowsMillimetres(point.z)
     ) {
       invalid.add(i);
-      diagnostics.push(
+      record("error",
         `Unrepresentable model-metre coefficient at controls[${i}]`,
+        `$input.controls[${i}]`, point,
       );
     }
   }
@@ -76,7 +97,7 @@ export function admitBicubicAtlas(
           id < 0 || id >= input.controls.length || invalid.has(id),
       )
     ) {
-      diagnostics.push(`Omitted structurally invalid patch at patches[${i}]`);
+      record("error", `Omitted structurally invalid patch at patches[${i}]`, `$input.patches[${i}]`, patch);
       continue;
     }
     names.add(patch.id);
@@ -87,7 +108,7 @@ export function admitBicubicAtlas(
       NonNullable<IAutoMovieBicubicAtlasGeometry["boundaryAuthorities"]>[number]
     > = new Map(),
     invalidAuthorities: Set<string> = new Set();
-  for (const authority of input.boundaryAuthorities ?? []) {
+  for (const [index, authority] of (input.boundaryAuthorities ?? []).entries()) {
     if (
       !authority.id.trim() ||
       authorities.has(authority.id) ||
@@ -99,8 +120,9 @@ export function admitBicubicAtlas(
           id < 0 || id >= input.controls.length || invalid.has(id),
       )
     ) {
-      diagnostics.push(
+      record("error",
         "Omitted structurally invalid canonical boundary authority",
+        `$input.boundaryAuthorities[${index}]`, authority,
       );
       invalidAuthorities.add(authority.id);
       continue;
@@ -113,7 +135,7 @@ export function admitBicubicAtlas(
   const admittedBindings: NonNullable<
     IAutoMovieBicubicAtlasGeometry["boundaryBindings"]
   > = [];
-  for (const binding of input.boundaryBindings ?? []) {
+  for (const [index, binding] of (input.boundaryBindings ?? []).entries()) {
     const key: string = `${binding.patch}:${binding.side}`;
     if (
       !names.has(binding.patch) ||
@@ -126,8 +148,9 @@ export function admitBicubicAtlas(
       binding.end > 1 ||
       binding.start === binding.end
     ) {
-      diagnostics.push(
+      record("error",
         `Omitted incident patch for invalid canonical boundary binding ${key}`,
+        `$input.boundaryBindings[${index}]`, binding,
       );
       if (names.has(binding.patch)) omitted.add(binding.patch);
       continue;
@@ -172,11 +195,14 @@ export function admitBicubicAtlas(
     for (const control of input.patches[id]!.controlIds) used.add(control);
   for (const authority of boundaryAuthorities)
     for (const id of authority.controlIds) used.add(id);
-  return {
+  const value: IAutoMovieAdmitBicubicAtlas.IResult = {
     patches: retained,
     controls: [...used].sort((a: number, b: number): number => a - b),
     diagnostics,
     boundaryAuthorities,
     boundaryBindings,
   };
+  if (errors.length !== 0)
+    return { success: false, value: retained.length === 0 ? null : value, errors, warnings };
+  return { success: true, value, warnings };
 }

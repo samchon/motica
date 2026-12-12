@@ -16,7 +16,7 @@ export function sharedSkillPath(relative: string): string | null {
   return [...parts.slice(2, -1), match[1]!].join("/");
 }
 
-/*
+/**
  * A placeholder's file name: `$` followed by one portable path segment.
  */
 const PLACEHOLDER: RegExp = /^\$([a-zA-Z0-9_-][a-zA-Z0-9_.-]*)$/u;

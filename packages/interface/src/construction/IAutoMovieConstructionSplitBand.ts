@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieBlendColumn } from "./IAutoMovieBlendColumn";
 import type { IAutoMovieConstructionSplit } from "./IAutoMovieConstructionSplit";
@@ -32,10 +34,10 @@ export namespace IAutoMovieConstructionSplitBand {
     /**
      * The rail's station at phase psi in radians when the rail is a curve round
      * the face (a port's rails), mm; absent, station at every phase. railAt
-     * calls this synchronously without clamping, caching or catching
-     * exceptions. Keep the callback and source surface stable during a build.
+     * returns the station or the findings at that phase. Keep the callback
+     * and source surface stable during a build.
      */
-    along?: (psi: number) => number;
+    along?: (psi: number) => IAutoMovieResult<number, IAutoMovieGeometryError, null>;
   }
 
   /** What one band is built from. */
@@ -55,7 +57,12 @@ export namespace IAutoMovieConstructionSplitBand {
     /** The child side: its surface, its rail station, `into` into its kept side. */
     child: IAutoMovieConstructionSplitBand.ISide;
 
-    /** Columns, a multiple of 4 of at least 8. */
+    /**
+     * Columns, a multiple of 4 of at least 8.
+     *
+     * @minimum 8
+     * @multipleOf 4
+     */
     count: number;
 
     /** The declared crease window, or absent. */
@@ -233,6 +240,9 @@ export namespace IAutoMovieConstructionSplitBand {
     /**
      * The share of its length a ribbon keeps at a fork
      * (`IAutoMovieConstructionSplit.IProfile.reach`), in `(0, 1]`; absent, 1.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     reach?: number;
 

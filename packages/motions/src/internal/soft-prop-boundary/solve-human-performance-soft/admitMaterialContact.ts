@@ -1,14 +1,14 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /** Verify an explicit material grip at its native closure observation. */
 export function admitMaterialContact(
   particle: number,
   positions: Float64Array,
   hand: IAutoMovieVector3,
-): void {
+): IAutoMovieResult<null, IAutoMovieMotionError> {
   const index: number = particle * 3;
   const gap: number = Math.hypot(
     positions[index]! - hand.x,
@@ -16,7 +16,7 @@ export function admitMaterialContact(
     positions[index + 2]! - hand.z,
   );
   if (gap > AutoMovieEngineFilmTolerance.SITE)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "particle",
       value: gap,
@@ -29,4 +29,5 @@ export function admitMaterialContact(
       reason: `material particle ${particle} is out of contact with the hand at closure`,
       fix: "bring the displayed grip socket to the selected particle before closing",
     });
+  return { success: true, value: null };
 }

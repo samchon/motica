@@ -87,7 +87,7 @@ export function prepareKeyedHumanArmTransports(
       run: IRun,
     ): number | undefined => {
       for (let g: number = run.from; g <= last(run); ++g)
-        if (evaluation.failing[g]) return g;
+        if (evaluation.placementFailing[g]) return g;
       return undefined;
     };
     const open: IRun[] = runs.filter(
@@ -217,7 +217,7 @@ export function prepareKeyedHumanArmTransports(
         const first: number | undefined = failingIn(evaluation, run);
         if (first === undefined) continue;
         let end: number = first;
-        while (end + 1 <= last(run) && evaluation.failing[end + 1]) ++end;
+        while (end + 1 <= last(run) && evaluation.placementFailing[end + 1]) ++end;
         const m: number = Math.min(
           run.to,
           Math.max(run.from, Math.floor((first + end) / 2)),

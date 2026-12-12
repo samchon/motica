@@ -1,3 +1,4 @@
+import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
@@ -64,7 +65,8 @@ export function prepareHandToFaceRegion(
     side: AutoMovieHumanSide,
     name: AutoMovieHumanoidRegion | null,
   ): ReadPlace => {
-    if (name === null) return handToFaceSheetPreparePlace(context, side);
+    if (name === null)
+      return handToFaceSheetPreparePlace(context, side, row.view === "level");
 
     // Bind the target and its fixed collider demand before sampling. Godot's
     // AnimationMixer resolves its track cache before _blend_process reads it
@@ -91,6 +93,7 @@ export function prepareHandToFaceRegion(
     const posedBones: ReturnType<typeof preparePoseBones> | undefined = posed
       ? preparePoseBones(body, asked)
       : undefined;
+    const outward: number | undefined = row.outward;
 
     return (posture: IAutoMovieMotionHumanPosture, t: number): Place => {
       // Resolve only the requested world's bone on this instant's posture.
@@ -108,7 +111,7 @@ export function prepareHandToFaceRegion(
               normal: seat(touched, placeCollider(shown)[0]),
             };
       const level: number = Math.hypot(place.normal.x, place.normal.z);
-      return row.level === true && level > 1e-6
+      const faced: Place = row.level === true && level > 1e-6
         ? {
             ...place,
             normal: {
@@ -118,6 +121,15 @@ export function prepareHandToFaceRegion(
             },
           }
         : place;
+      return outward === undefined
+        ? faced
+        : {
+            ...faced,
+            point: AutoMovieEngineVector3.add(
+              faced.point,
+              AutoMovieEngineVector3.scale(faced.normal, outward),
+            ),
+          };
     };
   };
 }

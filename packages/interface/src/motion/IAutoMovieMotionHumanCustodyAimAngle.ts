@@ -9,7 +9,12 @@ export interface IAutoMovieMotionHumanCustodyAimAngle {
   type: "angle";
   /** The target, read at the release second. */
   target: IAutoMovieMotionFrameTarget;
-  /** The release angle above the horizontal, degrees, in (-90, 90). */
+  /**
+   * The release angle above the horizontal, degrees, in (-90, 90).
+   *
+   * @exclusiveMinimum -90
+   * @exclusiveMaximum 90
+   */
   elevation: number;
   /**
    * How far the arrival may miss the target, metres (a hoop's clearance); the

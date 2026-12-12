@@ -21,7 +21,12 @@ export namespace IAutoMovieMotionHumanDuck {
 
   /** A solved duck. */
   export interface IDuck {
-    /** The bow's share of the bowing joints' remaining flexion, 0 to 1. */
+    /**
+     * The bow's share of the bowing joints' remaining flexion, 0 to 1.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     share: number;
     /** The pelvis drop, metres; 0 while the bow alone passes. */
     drop: number;

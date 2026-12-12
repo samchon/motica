@@ -18,14 +18,14 @@ export function meeting(
   const after: number = Math.min(flight.end, met.time + VELOCITY_STEP);
   return {
     time: met.time,
-    point: flight.point(met.time),
+    point: met.point,
     side: met.arm.side,
     velocity:
       after > before
         ? AutoMovieEngineVector3.scale(
             AutoMovieEngineVector3.subtract(
-              flight.point(after),
-              flight.point(before),
+              after === met.time ? met.point : flight.point(after),
+              before === met.time ? met.point : flight.point(before),
             ),
             1 / (after - before),
           )

@@ -7,7 +7,7 @@ import type { IAutoMovieTransform } from "@automovie/interface";
 import type { AutoMovieArchetypeSeesaw } from "../../architecture/AutoMovieArchetypeSeesaw";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { UNIT_SCALE } from "./UNIT_SCALE";
 import { X_AXIS } from "./X_AXIS";
 
@@ -26,8 +26,7 @@ import { X_AXIS } from "./X_AXIS";
  * @param placement Its world placement.
  * @param ride The push-off seconds and each rock's duration.
  * @returns The beam's angle, its frame and the low end at each ride second.
- * @throws {AutoMovieArchetypeRefusal} For push-offs out of order, or closer
- *   than one rock.
+ * Out-of-order push-offs and gaps shorter than one rock produce a finding.
  */
 export function rideSeesaw(
   seesaw: AutoMovieArchetype<
@@ -36,14 +35,14 @@ export function rideSeesaw(
   >,
   placement: IAutoMovieTransform,
   ride: AutoMovieArchetypeSeesaw.IRideParams,
-): AutoMovieArchetypeSeesaw.IRideResult {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSeesaw.IRideResult> {
   const limit: number =
     Math.asin(seesaw.dimensions.pivot! / (seesaw.dimensions.length! / 2)) /
     AutoMovieEngineQuaternion.DEG2RAD;
-  ride.pushes.forEach((at: number, index: number): void => {
+  for (const [index, at] of ride.pushes.entries()) {
     const before: number = index === 0 ? ride.settle : ride.pushes[index - 1]!;
     if (at < before + ride.swing || ride.swing <= 0)
-      throw new AutoMovieArchetypeRefusal({
+      return refuseArchetypeOperation({
         kind: "parameter",
         archetype: "seesaw",
         axis: "pushes",
@@ -52,7 +51,7 @@ export function rideSeesaw(
         reason: "each push-off starts after the previous rock has ended",
         fix: "space the push-offs at least one rock apart",
       });
-  });
+  }
   const { share: eased }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const rock: (angleDeg: number) => IAutoMovieTransform["rotation"] =
@@ -72,7 +71,7 @@ export function rideSeesaw(
     }
     return from;
   }
-  return {
+  const value: AutoMovieArchetypeSeesaw.IRideResult = {
     limit,
     angle,
     beam: (t: number): IAutoMovieTransform =>
@@ -82,4 +81,5 @@ export function rideSeesaw(
         rotation: rock(angle(t)),
       }),
   };
+  return { success: true, value };
 }

@@ -1,9 +1,11 @@
 import type {
   AutoMovieHumanDigit,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -21,11 +23,12 @@ export interface IInstrumentDigitFits {
     at: number,
     goals: Goals,
     axis: (digit: AutoMovieHumanDigit) => string,
-  ): void;
+    measured?: readonly IDigitMiss[],
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
   certify(
     tracks: readonly IAutoMovieMotionHumanPreparedJoint[],
     poses: readonly IAutoMoviePose[],
     start: number,
     end: number,
-  ): void;
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

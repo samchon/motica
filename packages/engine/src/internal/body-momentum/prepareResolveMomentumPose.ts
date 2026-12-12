@@ -6,7 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareResolveCenterOfMassMean } from "../center-of-mass/prepareResolveCenterOfMassMean";
-import type { IMomentumPart } from "./IMomentumPart";
+import type { MomentumPart } from "./MomentumPart";
 import type { IPosedBody } from "./IPosedBody";
 import { prepareMomentumPart } from "./prepareMomentumPart";
 
@@ -15,7 +15,7 @@ export function prepareResolveMomentumPose(
 ): (
   bones: IAutoMovieResolvedBones,
 ) => IPosedBody {
-  const pose: readonly IMomentumPart[] = model.segments.map(
+  const pose: readonly MomentumPart[] = model.segments.map(
     prepareMomentumPart,
   );
   const mean: (

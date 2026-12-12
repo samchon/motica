@@ -20,8 +20,9 @@ export namespace AutoMovieRenderSurfaceAppearance {
     space?: "bone-local" | "posed-mesh";
 
     /**
-     * Sampler in the selected metre frame; mesh.matrixWorld maps posed-mesh
-     * points into scene world.
+     * Sampler in the selected metre frame. The mesh pose is shared by its
+     * samples in a single update. Its matrixWorld maps posed-mesh points into
+     * scene world.
      *
      * @param bone Physical bone associated with the surface.
      * @param point Sample location in the selected metre frame.

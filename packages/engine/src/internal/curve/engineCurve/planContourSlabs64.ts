@@ -25,6 +25,8 @@ import { explicitContourGroups64 } from "./explicitContourGroups64";
  */
 export function planContourSlabs64(
   props: IAutoMoviePlanContourSlabs64Props,
+  sourceOrdinalBySlab?: Map<number, number>,
+  intervalSlabs?: readonly (number | undefined)[],
 ): IAutoMoviePlanContourSlabs64Slab[] {
   function separation(
     a: IAutoMoviePlanContourSlabs64Ring,
@@ -65,7 +67,7 @@ export function planContourSlabs64(
   );
   const plans: IAutoMoviePlanContourSlabs64Slab[] = [];
   const explicit: Map<number, IAutoMovieContourLoft64.IInterval> | undefined =
-    admitContourIntervals64(props);
+    admitContourIntervals64(props, sourceOrdinalBySlab, intervalSlabs);
   for (let k: number = 1; k < props.slices.length; k++) {
     const below: IPlanContourSlabs64Slice = props.slices[k - 1],
       above: IPlanContourSlabs64Slice = props.slices[k];

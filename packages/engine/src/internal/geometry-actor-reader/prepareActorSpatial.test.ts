@@ -22,7 +22,9 @@ describe("prepareActorSpatial", (): void => {
     const pose: IAutoMoviePose = { skeleton: "rig", root, joints: [] };
     const spatial = prepareActorSpatial(actorOf(pose, { id: "rig" }), [0, -1, -1]);
     assert.equal(spatial.held, true);
-    const sample = spatial.sample(1, (): (number[] | undefined)[] => [[10, 0, 0]]);
+    const reading = spatial.sample(1, (): (number[] | undefined)[] => [[10, 0, 0]]);
+    assert.ok(reading.success);
+    const sample = reading.value;
     assert.deepEqual(sample.pose, { skeleton: "rig", root: null, joints: [] });
     assert.equal(sample.poseRoot, root);
     assert.deepEqual(sample.nodeTransform.translation, { x: 10, y: 0, z: 0 });
@@ -31,10 +33,12 @@ describe("prepareActorSpatial", (): void => {
 
   test("a node without a pose holds an empty pose at its node origin", (): void => {
     const rigged = prepareActorSpatial(actorOf(null, { id: "rig" }), [-1, -1, -1]).sample(0, (): (number[] | undefined)[] => []);
-    assert.deepEqual(rigged.pose, { skeleton: "rig", root: null, joints: [] });
-    assert.equal(rigged.poseRoot, null);
-    assert.deepEqual(rigged.position, REST.translation);
+    assert.ok(rigged.success);
+    assert.deepEqual(rigged.value.pose, { skeleton: "rig", root: null, joints: [] });
+    assert.equal(rigged.value.poseRoot, null);
+    assert.deepEqual(rigged.value.position, REST.translation);
     const unrigged = prepareActorSpatial(actorOf(null, null), [-1, -1, -1]).sample(0, (): (number[] | undefined)[] => []);
-    assert.equal(unrigged.pose.skeleton, "unrigged");
+    assert.ok(unrigged.success);
+    assert.equal(unrigged.value.pose.skeleton, "unrigged");
   });
 });

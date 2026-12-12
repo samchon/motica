@@ -1,13 +1,13 @@
 import type {
   IAutoMovieCompiledShotSource,
-  IAutoMovieGeometryActorReader,
+  IAutoMovieGeometryError,
   IAutoMovieGeometrySelector,
+  IAutoMovieResult,
   IAutoMovieVector3,
   IAutoMovieWorldDesign,
 } from "@automovie/interface";
 
 import type { IObjectRows } from "./IObjectRows";
-import type { ISelectorPlan } from "./ISelectorPlan";
 import type { IShotObjects } from "./IShotObjects";
 import { bindSelectorPlan } from "./bindSelectorPlan";
 import { findCompiledActor } from "./findCompiledActor";
@@ -16,7 +16,6 @@ import { planSelector } from "./planSelector";
 import { prepareActorSelector } from "./prepareActorSelector";
 import { prepareActorSpatialReader } from "./prepareActorSpatialReader";
 import { prepareObjectRows } from "./prepareObjectRows";
-import { prepareOrRefuse } from "./prepareOrRefuse";
 import { prepareShotObjects } from "./prepareShotObjects";
 
 /**
@@ -30,21 +29,24 @@ export function prepareSelectorPair(
   world: Pick<IAutoMovieWorldDesign, "landmarks"> | null,
   shots: ReadonlyMap<string, IAutoMovieCompiledShotSource>,
   shot?: string,
-): (t: number) => [IAutoMovieVector3, IAutoMovieVector3] {
-  if (from.kind === "actor" && to.kind === "actor" && from.actor === to.actor)
-    return prepareOrRefuse(() => {
-      const actor: IAutoMovieGeometryActorReader.ICompiledActor =
-        findCompiledActor(shots, from.actor, shot);
-      const sample = prepareActorSpatialReader(actor).sample;
-      const readFrom = prepareActorSelector(from, actor);
-      const readTo =
-        from.bone === to.bone ? readFrom : prepareActorSelector(to, actor);
-      return (t: number): [IAutoMovieVector3, IAutoMovieVector3] => {
-        const spatial = sample(t);
-        const left: IAutoMovieVector3 = readFrom(spatial);
-        return [left, readFrom === readTo ? left : readTo(spatial)];
-      };
-    });
+): (t: number) => IAutoMovieResult<[IAutoMovieVector3, IAutoMovieVector3], IAutoMovieGeometryError, null> {
+  if (from.kind === "actor" && to.kind === "actor" && from.actor === to.actor) {
+    const found = findCompiledActor(shots, from.actor, shot);
+    if (!found.success) return () => found;
+    const actor = found.value;
+    const sample = prepareActorSpatialReader(actor).sample;
+    const readFrom = prepareActorSelector(from, actor);
+    const readTo = from.bone === to.bone ? readFrom : prepareActorSelector(to, actor);
+    return (t) => {
+      const spatial = sample(t);
+      if (!spatial.success) return spatial;
+      const left = readFrom(spatial.value);
+      if (!left.success) return left;
+      const right = readFrom === readTo ? left : readTo(spatial.value);
+      if (!right.success) return right;
+      return { success: true, value: [left.value, right.value] };
+    };
+  }
   const objects: Map<IAutoMovieCompiledShotSource, IShotObjects> = new Map();
   function objectsOf(compiled: IAutoMovieCompiledShotSource): IShotObjects {
     let prepared: IShotObjects | undefined = objects.get(compiled);
@@ -54,24 +56,28 @@ export function prepareSelectorPair(
     }
     return prepared;
   }
-  function plan(selector: IAutoMovieGeometrySelector): ISelectorPlan {
-    try {
-      return planSelector(selector, world, shots, shot, objectsOf);
-    } catch (error) {
-      return {
-        keys: [],
-        bind: () => (): never => {
-          throw error;
-        },
-      };
-    }
+  const plannedFrom = planSelector(from, world, shots, shot, objectsOf);
+  if (!plannedFrom.success) return () => plannedFrom;
+  const plannedTo = planSelector(to, world, shots, shot, objectsOf);
+  const left = plannedFrom.value;
+  if (!plannedTo.success) {
+    const readFrom = bindSelectorPlan(left);
+    return (t) => {
+      const first = readFrom(t);
+      return first.success ? plannedTo : first;
+    };
   }
-  const left: ISelectorPlan = plan(from);
-  const right: ISelectorPlan = plan(to);
+  const right = plannedTo.value;
   if (left.objects === undefined || left.objects !== right.objects) {
     const readFrom = bindSelectorPlan(left);
     const readTo = bindSelectorPlan(right);
-    return (t) => [readFrom(t), readTo(t)];
+    return (t) => {
+      const first = readFrom(t);
+      if (!first.success) return first;
+      const second = readTo(t);
+      if (!second.success) return second;
+      return { success: true, value: [first.value, second.value] };
+    };
   }
   const rows: IObjectRows = prepareObjectRows(left.objects, [
     left.keys,
@@ -81,6 +87,10 @@ export function prepareSelectorPair(
   const readTo = right.bind(rows.slots[1]!);
   return (t) => {
     const row = memoizeObjectRow(rows.read, t);
-    return [readFrom(t, row), readTo(t, row)];
+    const first = readFrom(t, row);
+    if (!first.success) return first;
+    const second = readTo(t, row);
+    if (!second.success) return second;
+    return { success: true, value: [first.value, second.value] };
   };
 }

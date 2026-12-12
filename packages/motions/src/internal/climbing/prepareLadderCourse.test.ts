@@ -12,6 +12,7 @@ import { beforeAll, describe, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { HumanLadder } from "./HumanLadder";
 import { prepareLadderCourse } from "./prepareLadderCourse";
 
@@ -54,17 +55,17 @@ function beats(seed: string, skill: number): number[] {
     ...motionActionContext(body, {}, { seed, props: [LADDER] }),
     skill: motionActionContext.skill(skill, seed),
   };
-  const ladder: IAutoMovieMotionHumanLadder.ILadder = HumanLadder(
+  const ladder: IAutoMovieMotionHumanLadder.ILadder = requireMotionValue(HumanLadder(
     context,
     "ladder",
-  );
-  const events: readonly IAutoMovieMotionEvent[] = prepareLadderCourse(
+  ));
+  const events: readonly IAutoMovieMotionEvent[] = requireMotionValue(prepareLadderCourse(
     context,
     "ladder",
     ladder,
     3,
     "rungs",
-  ).phases.events();
+  )).phases.events();
   const times: number[] = events
     .filter(
       (event: IAutoMovieMotionEvent): boolean =>
@@ -114,4 +115,29 @@ describe("prepareLadderCourse", () => {
     );
     assert.ok(cv(novice) > cv(elite), `novice ${cv(novice)}, elite ${cv(elite)}`);
   });
+});
+
+test("rejects a missing fixture, a portable ladder and out-of-band spacing before planning", (): void => {
+  const wide: IAutoMovieMotionHumanProp = {
+    ...LADDER,
+    affordances: LADDER.affordances!.map((bar: IAutoMovieAffordance, i: number): IAutoMovieAffordance =>
+      i !== 1 ? bar : {
+        ...bar,
+        frame: { ...bar.frame, translation: { ...bar.frame.translation, y: 0.7 } },
+      },
+    ),
+  };
+  for (const [props, axis] of [
+    [[], "ladder"],
+    [[{ ...LADDER, fixed: false }], "ladder"],
+    [[wide], "spacing"],
+  ] as const) {
+    const result: ReturnType<typeof HumanLadder> = HumanLadder(
+      motionActionContext(body, {}, { props: [...props], offset: 3 }), "ladder",
+    );
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.axis, axis);
+    assert.equal(result.errors[0]!.location?.filmTime, 3);
+  }
 });

@@ -3,12 +3,14 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanProp,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { wallRunHumanWallRunEdge } from "./wallRunHumanWallRunEdge";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("wallRunHumanWallRunEdge", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -30,15 +32,13 @@ describe("wallRunHumanWallRunEdge", async () => {
   const context = motionActionContext(body, {}, { props: [wall] });
 
   test("reads the named top edge's world position from the wall prop", () => {
-    const edge = wallRunHumanWallRunEdge(context, "wall", "crest");
+    const edge: IAutoMovieVector3 = requireMotionValue(wallRunHumanWallRunEdge(context, "wall", "crest"));
     assert.ok(Math.hypot(edge.x, edge.y - 2.2, edge.z - 2.9) < 1e-12);
   });
 
   test("refuses an undeclared top affordance on the top axis", () => {
-    assert.throws(
-      () => wallRunHumanWallRunEdge(context, "wall", "missing"),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(wallRunHumanWallRunEdge(context, "wall", "missing"));
+    assert.ok(
         error.kind === "affordance" &&
         error.axis === "top" &&
         error.value === "missing",

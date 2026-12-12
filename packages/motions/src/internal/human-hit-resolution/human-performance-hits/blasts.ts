@@ -19,7 +19,16 @@ export function blasts(
 ): IAutoMovieInteractionEvent[] {
   const out: IAutoMovieInteractionEvent[] = [];
   for (const blast of self.blasts) {
-    const t: number = readHumanPerformanceInstant(self, blast.time);
+    const instant = readHumanPerformanceInstant(self, blast.time);
+    if (!instant.success) {
+      for (const finding of instant.errors)
+        self.diagnostics?.push({
+          ...finding,
+          location: { ...finding.location, point: blast.point },
+        });
+      continue;
+    }
+    const t: number = instant.value;
     for (const { performer } of self.people) {
       const { subject } = performer;
       const struck: IPersonResult = targets.nearest(

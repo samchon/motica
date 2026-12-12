@@ -28,6 +28,7 @@ import type { AutoMovieArchetypeQuadrupedBody } from "./AutoMovieArchetypeQuadru
 import type { AutoMovieArchetypeQuadrupedFooting } from "./AutoMovieArchetypeQuadrupedFooting";
 import type { AutoMovieArchetypeQuadrupedGait } from "./AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetypeQuadrupedLameness } from "./AutoMovieArchetypeQuadrupedLameness";
+import { prepareArchetypeOperation } from "../internal/seeded-parameters/prepareArchetypeOperation";
 
 /**
  * Constructs the quadruped archetype from its recipe.
@@ -53,14 +54,12 @@ export namespace AutoMovieArchetypeQuadruped {
    *
    * @param params The kind, and the kind's own parameters.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The animal.
-   * @throws {AutoMovieArchetypeRefusal} For a kind that is not one of `KINDS`,
-   *   and as the kind's producer refuses.
+   * @returns The selected animal or the construction findings from its producer.
    */
   export function create(
     params: AutoMovieArchetypeQuadruped.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeQuadruped.Affordance,
     AutoMovieArchetypeQuadruped.Dimension
   > {
@@ -242,16 +241,42 @@ export namespace AutoMovieArchetypeQuadruped {
     nodding: readonly string[];
 
     /**
+     * The nodding part ids the head itself carries, such as ears, horns,
+     * antlers and a bridle: where the head turns on the neck (a rest's fold,
+     * an expression, attention), they turn with the head, and the other
+     * nodding accessories, such as a collar, a lead or a yoke, stay on the
+     * neck. Every id must also be nodding; none when absent.
+     */
+    headed?: readonly string[];
+
+    /**
+     * The part ids the hindquarters carry, such as an equid harness's crupper,
+     * breeching and hip straps: where the hindquarters turn on the trunk, they
+     * turn with them. They need not exist on every animal. None may be a bone
+     * or nodding; none when absent.
+     */
+    quartered?: readonly string[];
+
+    /**
      * The contact ids the common neck nod carries; they need not exist on every
      * animal. A contact left out keeps the trunk's carriage, as an equid's held
      * reins do.
      */
     noddingContacts?: readonly string[];
+
+    /**
+     * The nodding contact ids the head itself carries, such as a roper's head
+     * and horns targets: where the head turns on the neck, they turn with the
+     * head, and the other nodding contacts, such as a lead's or a yoke's, stay
+     * on the neck. Every id must also be a nodding contact; none when absent.
+     */
+    headedContacts?: readonly string[];
   }
 
   /**
-   * Equid head-carried vocabulary: neck, head, bridle, optional ear plates, the
-   * optional jaw, upper lip and nostrils.
+   * Equid head-carried vocabulary: neck, head, bridle and the optional
+   * nostrils. The ear plates, the jaw and the upper lip are bones of their own,
+   * hung from the head (`AutoMovieArchetypeQuadrupedBody.FACE`).
    */
   export const BRIDLED: readonly string[] = EquineNodding;
 
@@ -282,10 +307,22 @@ export namespace AutoMovieArchetypeQuadruped {
     species: ISpecies;
 
     /**
-     * The barrel its trunk and hindquarters are generated from. A posed sample
-     * carries its current barrel: a breath swells the trunk's section.
+     * The barrel its trunk and hindquarters are generated from, at rest. A
+     * posed sample keeps it while the coat deforms through its display joint.
      */
     barrel: AutoMovieArchetypeQuadrupedBody.IBarrel;
+
+    /** The equid's available display-only breathing transforms. */
+    breathing?: IBreathingDisplay;
+  }
+
+  /** Parts owned by an equid's breathing layer. */
+  export interface IBreathingDisplay {
+    /** The coat joint that has no physical solid. */
+    readonly ribcage: string;
+
+    /** Nostril part ids whose display scale leaves their rest spheres fixed. */
+    readonly nostrils: readonly string[];
   }
 
   /**
@@ -293,7 +330,7 @@ export namespace AutoMovieArchetypeQuadruped {
    *
    * @param animal The animal, at rest or posed.
    * @returns Its record.
-   * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's.
+   * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's.
    */
   export function record(animal: ISpeciesAnimal): IRecord {
     return QuadrupedRecord(animal);
@@ -304,7 +341,7 @@ export namespace AutoMovieArchetypeQuadruped {
    *
    * @param animal The animal.
    * @returns Its species.
-   * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's.
+   * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's.
    */
   export function species(animal: ISpeciesAnimal): ISpecies {
     return speciesQuadrupedArchetype(animal);
@@ -383,7 +420,7 @@ export namespace AutoMovieArchetypeQuadruped {
    * @param table Optional admitted authoring table, replacing only this ride's
    *   gait data.
    * @returns The ride.
-   * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's, a
+   * The failure reports these input findings. When the animal is no quadruped's, a
    *   supplied table fails AutoMovieArchetypeQuadrupedLocomotion.admit, a gait
    *   is not in the selected table, a requested speed is outside its domain,
    *   the trajectory is malformed, a technique is inadmissible, or its phase
@@ -402,11 +439,12 @@ export namespace AutoMovieArchetypeQuadruped {
       | AutoMovieArchetypeQuadruped.IRideCued,
     gait?: AutoMovieArchetypeQuadrupedGait.Gait,
     table?: AutoMovieArchetypeQuadrupedGait.ITable,
-  ): AutoMovieArchetypeRide.IRide<
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRide.IRide<
     Affordance,
     D | AutoMovieArchetypeQuadrupedBody.Dimension
-  > {
-    return rideQuadruped(animal, route, gait, table);
+  >> {
+    const prepared = prepareArchetypeOperation(() => rideQuadruped(animal, route, gait, table));
+    return prepared.success ? prepared.value : prepared;
   }
 
   /** A per-sample trunk pitch: degrees, positive nose-down, at a film second. */
@@ -516,12 +554,5 @@ export namespace AutoMovieArchetypeQuadruped {
 
     /** The record its producer published, a quadruped's for a quadruped. */
     record?: IAutoMovieArchetypeRecord;
-  }
-}
-
-declare module "../core/IAutoMovieArchetypeRecords" {
-  /** A quadruped publishes its species and barrel. */
-  interface IAutoMovieArchetypeRecords {
-    quadruped: AutoMovieArchetypeQuadruped.IRecord;
   }
 }

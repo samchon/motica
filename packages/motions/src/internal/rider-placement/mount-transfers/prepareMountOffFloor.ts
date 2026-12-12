@@ -26,10 +26,10 @@ import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareReadHumanLimbSeed } from "../../body-kinematics/prepareReadHumanLimbSeed";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { prepareBlendHumanJointBetween } from "../../joint-interpolation/prepareBlendHumanJointBetween";
-import type { IInterval } from "./IInterval";
+import type { MountOffInterval } from "./MountOffInterval";
 import type { IKnot } from "./IKnot";
 import type { IPrepareMountOffFloorPlaced } from "./IPrepareMountOffFloorPlaced";
-import type { IPrepareMountOffFloorRead } from "./IPrepareMountOffFloorRead";
+import type { PrepareMountOffFloorRead } from "./PrepareMountOffFloorRead";
 import type { JointRead } from "./JointRead";
 
 /**
@@ -51,7 +51,7 @@ export function prepareMountOffFloor(
   start: number,
   end: number,
   posture: (t: number) => IAutoMovieMotionHumanPosture,
-): IPrepareMountOffFloorRead {
+): PrepareMountOffFloorRead {
   const left: boolean = side === "left";
   const limb: AutoMovieHumanLimb = left ? "leftLeg" : "rightLeg";
   const foot: AutoMovieHumanoidBone = left ? "leftFoot" : "rightFoot";
@@ -150,9 +150,9 @@ export function prepareMountOffFloor(
       joints,
     });
   }
-  const intervals: IInterval[] = knots
+  const intervals: MountOffInterval[] = knots
     .slice(0, Math.max(1, knots.length - 1))
-    .map((a: IKnot, index: number): IInterval => {
+    .map((a: IKnot, index: number): MountOffInterval => {
       const b: IKnot = knots[index + 1] ?? a;
       // A free knee axis or a degenerate chain has no hinge coordinates. A
       // branch change likewise has no single swivel chart. Keep the actual
@@ -212,8 +212,8 @@ export function prepareMountOffFloor(
         };
       };
     });
-  const reads: readonly IPrepareMountOffFloorRead[] = intervals.map(
-    (read: IInterval, index: number): IPrepareMountOffFloorRead => {
+  const reads: readonly PrepareMountOffFloorRead[] = intervals.map(
+    (read: MountOffInterval, index: number): PrepareMountOffFloorRead => {
       const end: number | undefined = times[index + 1];
       if (end === undefined) return (): IPrepareMountOffFloorPlaced => read(0);
       const start: number = times[index]!;

@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { lanternPracticalLightConstruction } from "./lanternPracticalLightConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 // The read lantern: 12 in tall, its bail raised to 16 in, a 5 1/4 in base, a
@@ -16,7 +17,7 @@ const HANG: number = 16 * INCH - 0.0015;
 
 describe("lanternPracticalLightConstruction", (): void => {
   test("stacks the fount, the globe over the burner and the cap to the lantern's 12 in top", (): void => {
-    const lantern = lanternPracticalLightConstruction({});
+    const lantern = requireArchetypeFixture(lanternPracticalLightConstruction({}));
     cylinder(lantern.parts, "fount", HALF, FOOT, { x: 0, y: FOOT / 2, z: 0 });
     cylinder(lantern.parts, "globe", ((2 + 13 / 16) * INCH) / 2, 5.5 * INCH, { x: 0, y: (FOOT + CROWN) / 2, z: 0 });
     cylinder(lantern.parts, "cap", ((2 + 3 / 8) * INCH) / 2, 12 * INCH - CROWN, { x: 0, y: (CROWN + 12 * INCH) / 2, z: 0 });
@@ -25,7 +26,7 @@ describe("lanternPracticalLightConstruction", (): void => {
   });
 
   test("raises the bail over the base's edges with its wire's top at 16 in, hooked and hooked-gripped there", (): void => {
-    const lantern = lanternPracticalLightConstruction({});
+    const lantern = requireArchetypeFixture(lanternPracticalLightConstruction({}));
     cylinder(lantern.parts, "bailLeft", 0.0015, HANG - FOOT, { x: HALF, y: (FOOT + HANG) / 2, z: 0 });
     cylinder(lantern.parts, "bailRight", 0.0015, HANG - FOOT, { x: -HALF, y: (FOOT + HANG) / 2, z: 0 });
     cylinder(lantern.parts, "bail", 0.0015, 2 * HALF, { x: 0, y: HANG, z: 0 });

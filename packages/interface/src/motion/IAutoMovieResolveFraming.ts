@@ -1,10 +1,12 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 
 /** Data and callback contracts shared by the ResolveFraming operations. */
 export namespace IAutoMovieResolveFraming {
   /**
-   * Each subject's bounding sphere at the framed instant, by subject id; a
-   * framed subject missing here throws.
+   * Each available subject's bounding sphere at the framed instant, by
+   * subject id.
    */
   export type State = Readonly<Record<string, ISubjectBounds>>;
 
@@ -31,4 +33,14 @@ export namespace IAutoMovieResolveFraming {
     /** Radius of the framed bounding sphere, metres. */
     radius: number;
   }
+
+  /**
+   * A camera framing the requested subjects. A refusal can retain a camera
+   * framing the available subjects when at least one bound resolves.
+   */
+  export type IResult = IAutoMovieResult<
+    ICamera,
+    IAutoMovieConstraintError,
+    ICamera | null
+  >;
 }

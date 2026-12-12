@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type {
-  IAutoMovieDeliveryContentAudit,
-  IAutoMovieDeliveryContentAuditDecodedStream,
-} from "@automovie/interface";
+import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
 import { deliveryMatchesEnd } from "./deliveryMatchesEnd";
 
@@ -12,7 +9,7 @@ describe("deliveryMatchesEnd", (): void => {
   function stream(
     end: IAutoMovieDeliveryContentAudit.ITimestamp,
     sampleRate?: number,
-  ): IAutoMovieDeliveryContentAuditDecodedStream {
+  ): IAutoMovieDeliveryContentAudit.IDecodedStream {
     return {
       success: true,
       index: 0,

@@ -1,5 +1,5 @@
 /**
- * Minimum framing radius for every subject box, in metres.
+ * Fallback framing radius for a subject point, in metres.
  *
  * A box of zero size is an ordinary answer, not a fault: an element citing a
  * runtime model reference reports its own origin, and a transform-only node has

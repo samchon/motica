@@ -57,6 +57,9 @@ export namespace IAutoMovieMotionHumanLadder {
     /**
      * The rung spacing, metres, from 0.25 to 0.36 (OSHA 1910.23(b)(2)); it sets
      * the climb's rise per beat cycle (`climbLadder.BEAT`).
+     *
+     * @minimum 0.25
+     * @maximum 0.36
      */
     spacing: number;
 

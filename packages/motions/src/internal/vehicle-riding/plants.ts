@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFoot } from "../../authoring/index";
@@ -13,7 +12,7 @@ export function plants<Instant extends string>(
   phases: IAutoMovieMotionHumanPhases<Instant | "start" | "end">,
   feet: IAutoMovieMotionHumanBase.IFeet,
   point: "sole" | "ball",
-): readonly IAutoMovieMotionHumanPreparedPart[] {
+): readonly ReturnType<typeof AutoMovieMotionHumanFoot.plant<Instant | "start" | "end">>[] {
   return [
     AutoMovieMotionHumanFoot.plant(context, {
       phases,

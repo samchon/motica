@@ -12,7 +12,7 @@ import { disposeTextureCache } from "../internal/material-textures/disposeTextur
 import { primeTextureCache } from "../internal/material-textures/primeTextureCache";
 import { resolveSharedTextureCacheBinding } from "../internal/material-textures/resolveSharedTextureCacheBinding";
 import { resolveTextureCacheBinding } from "../internal/material-textures/resolveTextureCacheBinding";
-import type { IAutoMovieRenderTextureLoader } from "./IAutoMovieRenderTextureLoader";
+import type { AutoMovieRenderTextureLoader } from "./AutoMovieRenderTextureLoader";
 
 /**
  * One shot's decoded texture assets: loaded once, handed out per binding, and
@@ -61,7 +61,7 @@ export class AutoMovieRenderTextureCache {
   private readonly cache: ITextureCache;
 
   /** Build a cache over one host-owned loader. */
-  public constructor(load: IAutoMovieRenderTextureLoader) {
+  public constructor(load: AutoMovieRenderTextureLoader) {
     const cache: ITextureCache = createTextureCache(load);
     this.cache = cache;
     this.resolve = (binding: AutoMovieTextureBinding): THREE.Texture =>
@@ -113,7 +113,7 @@ export class AutoMovieRenderTextureCache {
    * source, colour space, UV transform and sampler) make
    * `resolveMaterialTexture` write the same state onto their wrapper, so they
    * can share it; each distinct binding still receives its own wrapper, issued
-   * once by {@link resolve}. A legacy string binding takes its colour space from
+   * once by {@link resolve}. A bare asset-id binding takes its colour space from
    * the slot it fills, which the binding does not name, so it always receives a
    * fresh wrapper. Environment scenes need a wrapper of their own and must keep
    * using {@link resolve}.

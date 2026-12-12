@@ -1,16 +1,11 @@
-import {
-  AutoMovieEngineMotionCycle,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type {
-  IAutoMovieMotionCycle,
-  IAutoMovieMotionPreparationSuccess,
-} from "@automovie/interface";
+import type { AutoMovieEngineMotionCycle } from "@automovie/engine";
+import type { IAutoMovieMotionCycle } from "@automovie/interface";
 
 import {
   alternatingTetrapod as alternatingTetrapodImplementation,
   metachronal as metachronalImplementation,
 } from "../internal/nonhuman-locomotion/crab";
+import type { AutoMovieMotionInvertebrate } from "./AutoMovieMotionInvertebrate";
 
 /** Footfall timing for the four walking pairs of a crab. */
 export namespace AutoMovieMotionCrab {
@@ -31,10 +26,8 @@ export namespace AutoMovieMotionCrab {
   /** The four walking pairs, duty factor and clock for alternating groups. */
   export type IAlternatingTetrapod = Omit<IMetachronal, "lag" | "opposition">;
 
-  /** The prepared stride clock or the gait kernel's refusal. */
-  export type IResult =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionCycle.IPlanned>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionCycle.MetachronalRefusal>;
+  /** The prepared stride or located gait and clock findings. */
+  export type IResult = AutoMovieMotionInvertebrate.IStrideResult;
 
   /**
    * Time two alternating sets of four crab feet.
@@ -46,8 +39,7 @@ export namespace AutoMovieMotionCrab {
    * left is the zero-phase foot.
    *
    * @param props The walking pairs, stance share and constant-frequency clock.
-   * @returns The `stride` clock or the gait kernel's refusal and correction.
-   * @throws {Error} If frequency is nonpositive or end does not follow start.
+   * @returns The `stride` clock or null with gait and clock findings.
    * @see {@link metachronal} for reading the plan and placement requirements.
    * @see {@link https://polypedal.berkeley.edu/publications/013_Blickhan_LocomotionEnergeticsoftheGhostCrabII_JExpBiol_1987.pdf | Blickhan and Full, sideways crab gait discussion}
    */
@@ -69,8 +61,7 @@ export namespace AutoMovieMotionCrab {
    * four distinct pairs and preserve the carapace heading across the course.
    *
    * @param props The walking pairs, footfall offsets and constant-frequency clock.
-   * @returns The `stride` clock or the gait kernel's refusal and correction.
-   * @throws {Error} If frequency is nonpositive or end does not follow start.
+   * @returns The `stride` clock or null with gait and clock findings.
    * @see {@link AutoMovieEngineMotionCycle.metachronal} for the gait table.
    * @see {@link AutoMovieEngineMotionCycle.prepareFromTime} for time bounds.
    */

@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanSegment, IAutoMovieResult } from "@automovie/interface";
 
 import { prepareReadHumanEntry } from "../human-performance-reading/prepareReadHumanEntry";
 
@@ -8,6 +8,6 @@ import { prepareReadHumanEntry } from "../human-performance-reading/prepareReadH
  */
 export interface ICarrier {
   previous: IAutoMovieMotionHumanSegment | undefined;
-  admit: (start: number) => void;
+  admit: (start: number) => IAutoMovieResult<null, IAutoMovieMotionError>;
   entry: ReturnType<typeof prepareReadHumanEntry>;
 }

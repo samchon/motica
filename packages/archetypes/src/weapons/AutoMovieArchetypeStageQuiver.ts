@@ -13,14 +13,12 @@ export namespace AutoMovieArchetypeStageQuiver {
    * @param params The scene id, optional display dimensions and this carrier's
    *   own fit options.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageQuiver.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageQuiver.Affordance,
     AutoMovieArchetypeStageQuiver.Dimension
   > {
@@ -45,7 +43,11 @@ export namespace AutoMovieArchetypeStageQuiver {
     AutoMovieArchetypeHolster.IParams,
     "id" | "length" | "diameter" | "mass"
   > {
-    /** Whole number of display sites within the original slot capacity. */
+    /**
+     * Whole number of display sites within the original slot capacity.
+     *
+     * @multipleOf 1
+     */
     slots?: number;
   }
 }

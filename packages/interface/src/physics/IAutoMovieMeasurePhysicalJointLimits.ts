@@ -32,6 +32,8 @@ export namespace IAutoMovieMeasurePhysicalJointLimits {
     /**
      * Nonnegative shortest angular distance outside the declared interval,
      * radians; zero inside, absolute angle for a locked axis.
+     *
+     * @minimum 0
      */
     violation: number;
   }

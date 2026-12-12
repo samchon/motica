@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -96,8 +95,8 @@ export namespace AutoMovieMotionHumanBalanceWalk {
    *
    * @see https://pmc.ncbi.nlm.nih.gov/articles/PMC8960253/
    * @param context The occurrence with support, footholds and phase cues.
-   * @returns Prepared body tracks, contacts, phase cues and footfall events.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an unplanted entry foot
+   * @returns Prepared body tracks, contacts, phase cues and footfall events,
+   *   or `base` findings for an unplanted entry foot
    *   in footwork. `parameter` for invalid phases, swing order, clearance,
    *   hip depths or keyed contact windows. `reach` for infeasible placements.
    *   `affordance` for a pole missing from either entry hand.
@@ -105,7 +104,7 @@ export namespace AutoMovieMotionHumanBalanceWalk {
    */
   export function lineWalk(
     context: IAutoMovieMotionHumanActionContext<Params>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareAuthoredBalanceWalk> {
     return prepareAuthoredBalanceWalk(context);
   }
 }

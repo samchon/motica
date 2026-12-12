@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLongTool,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanUseTool,
 } from "@automovie/interface";
 
@@ -31,8 +30,8 @@ export namespace AutoMovieMotionHumanTool {
    *
    * @param context The occurrence with the pose and grip shown on entry.
    * @param props The held tool, work target, count and manner.
-   * @returns The part, including the tool's held working point.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `count` when it rounds
+   * @returns The part, including the tool's held working point, or findings.
+   *   Returns `parameter` on `count` when it rounds
    *   below one. Give at least one stroke. `affordance` on `prop` or `point`
    *   when the hand cannot work with the named prop or tool site, or the face
    *   lies within the grip. Take a tool with both sites first. A stir refuses a
@@ -42,7 +41,7 @@ export namespace AutoMovieMotionHumanTool {
   export function cycles(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanUseTool.IParams,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof toolCycles> {
     return toolCycles(context, props);
   }
 
@@ -63,8 +62,8 @@ export namespace AutoMovieMotionHumanTool {
    *
    * @param context The occurrence with the pose and grip shown on entry.
    * @param props The kind of stroke, held tool and work point.
-   * @returns The part with the planted feet and leading grip window.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `count` when it rounds
+   * @returns The part with the planted feet and leading grip window, or findings.
+   *   Returns `parameter` on `count` when it rounds
    *   below one, or `affordance` on `prop` or `point` for a missing grip or
    *   face. Take a long tool with a face first. `reach` on `at` if the trailing
    *   arm cannot reach the contact. Stand closer to the work.
@@ -72,7 +71,7 @@ export namespace AutoMovieMotionHumanTool {
   export function twoHanded(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLongTool.IParams,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof toolTwoHanded> {
     return toolTwoHanded(context, props);
   }
 }

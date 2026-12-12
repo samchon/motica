@@ -7,9 +7,10 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { planSitOnLap } from "./planSitOnLap";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("planSitOnLap", () => {
   function hostPlan(body: IAutoMovieMotionHumanBody, duration: number) {
@@ -40,7 +41,7 @@ describe("planSitOnLap", () => {
       },
     );
 
-    const plan = planSitOnLap(context);
+    const plan = requireMotionValue(planSitOnLap(context));
     const seatWindows = plan.contacts.filter((c) => c.part === "seat");
     assert.equal(seatWindows.length, 2);
     assert.deepEqual(
@@ -61,10 +62,14 @@ describe("planSitOnLap", () => {
   test("refuses sitting on the performer's own lap", async () => {
     const body = await humanFixtureBody("m-average");
     const selfContext = motionActionContext(body, { partner: "a" });
-    assert.throws(
-      () => planSitOnLap(selfContext),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "partner",
-    );
+    assert.equal(readMotionFinding(planSitOnLap(selfContext)).axis, "partner");
+    const missing: ReturnType<typeof planSitOnLap> = planSitOnLap({
+      ...selfContext, params: { partner: "absent" }, offset: 4,
+    });
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]!.kind, "participant");
+    assert.equal(missing.errors[0]!.axis, "partner");
+    assert.equal(missing.errors[0]!.location?.filmTime, 4);
   });
 });

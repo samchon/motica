@@ -9,6 +9,7 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
@@ -19,6 +20,8 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
@@ -37,18 +40,18 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
   // phases with the default ramps, read on the plateau at contact.
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.6,
     hold: 0.5,
     release: 0.4,
-  });
+  }));
   const contact: number = phases.time("contact");
-  const part = (props: ILeanProps): IAutoMovieMotionHumanPreparedPart =>
+  const part = (props: ILeanProps): ReturnType<typeof prepareAuthoredHumanTrunkLean> =>
     prepareAuthoredHumanTrunkLean(context, { phases, start: "start", end: "end", ...props });
   const lean = (props: ILeanProps): ((seconds: number) => IAutoMovieMotionHumanPosture) => {
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, { phases, base: prepareHumanPart({}), parts: [part(props)] }),
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base: prepareHumanPart({}), parts: [requireMotionValue(part(props))] })),
     );
     return (seconds: number) => read(seconds, [], undefined, entry);
   };
@@ -131,7 +134,11 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
   });
 
   test("reports the spine's share defaults only when the spine takes part", () => {
-    const keys = (props: ILeanProps): string[] => part(props).defaults.map((use) => use.key);
+    function keys(props: ILeanProps): string[] {
+      return requireMotionValue(part(props)).defaults.map(
+        (use: IAutoMovieMotionHumanDefault.IUse): string => use.key,
+      );
+    }
     assert.deepEqual(keys({ toward: heading(0), angle: 10 }), [
       "trunk.share.lumbar",
       "trunk.share.thoracic",
@@ -142,26 +149,26 @@ describe("prepareAuthoredHumanTrunkLean", async () => {
 
   test("opens its track by the led influence and reports the lead it read", () => {
     // How far the lead opens it is prepareHumanTrunkLedInfluence's.
-    const waiting: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+    const waiting: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       delay: 0.8,
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
     const approach: number = waiting.time("approach");
     const props = { phases: waiting, start: "approach", end: "end", toward: heading(0), angle: 10, share: "hips" } as const;
     const skilled: IAutoMovieMotionHumanActionContext = { ...context, skill: resolveHumanSkill({ type: "level", level: "novice" }, "unit") };
-    const led = prepareAuthoredHumanTrunkLean(skilled, { ...props, prepares: "approach" });
+    const led: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareAuthoredHumanTrunkLean(skilled, { ...props, prepares: "approach" }));
     const lead: number = AutoMovieMotionHumanVariation.anticipation(skilled, {}).posture;
     assert.ok(nclose(led.tracks[0]!.start, approach - lead, 1e-12));
     assert.deepEqual(led.variations.map((v) => v.value), [lead]);
-    const plain = prepareAuthoredHumanTrunkLean(context, props);
+    const plain: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareAuthoredHumanTrunkLean(context, props));
     assert.deepEqual([plain.tracks[0]!.start, plain.variations], [approach, []]);
   });
 
   test("refuses a direction without an angle and a lean with neither nor goals", () => {
-    assert.throws(() => part({ toward: heading(0) }), (e: { axis?: string }) => e.axis === "angle");
-    assert.throws(() => part({ angle: 10 }), (e: { axis?: string }) => e.axis === "toward");
-    assert.throws(() => part({}), (e: { axis?: string }) => e.axis === "toward");
+    assert.equal(readMotionFinding(part({ toward: heading(0) })).axis, "angle");
+    assert.equal(readMotionFinding(part({ angle: 10 })).axis, "toward");
+    assert.equal(readMotionFinding(part({})).axis, "toward");
   });
 });

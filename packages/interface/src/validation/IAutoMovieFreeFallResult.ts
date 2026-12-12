@@ -1,11 +1,11 @@
 import type { IAutoMovieInteractionEvent } from "../cinematics/IAutoMovieInteractionEvent";
 import type { IAutoMovieClip } from "../core/IAutoMovieClip";
-import type { IAutoMovieValidation } from "./IAutoMovieValidation";
+import type { IAutoMovieConstraintValidation } from "./IAutoMovieConstraintValidation";
 
 /** Advice, fall events and an optional trajectory returned by detectFreeFall. */
 export interface IAutoMovieFreeFallResult {
   /** Warning-severity feedback (or an error for bad input). */
-  validation: IAutoMovieValidation;
+  validation: IAutoMovieConstraintValidation;
 
   /** Fall events on the shot clock: "one calculation, two consumers". */
   events: IAutoMovieInteractionEvent[];

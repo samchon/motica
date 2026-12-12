@@ -29,7 +29,7 @@ export namespace AutoMovieHumanBodySurfaceContact {
     context: IAutoMovieHumanSurfaceContext,
     event: IAutoMovieHumanBranchEvent,
     emitted: IEmitted,
-  ): void {
+  ): ReturnType<typeof humanBodySurfaceContact> {
     return humanBodySurfaceContact(context, event, emitted);
   }
 

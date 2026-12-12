@@ -1,15 +1,18 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraPairEstimate,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryCameraPoseSelection,
   IAutoMovieRecoveryCameraResidualsScore,
   IAutoMovieRecoveryEpipolarConsensusFitting,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryEpipolarErrorsMeasurement,
   IAutoMovieRecoveryHomographyConsensusFitting,
   IAutoMovieRecoveryImageFeaturesExtraction,
   IAutoMovieRecoveryImageFeaturesMatching,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -34,6 +37,7 @@ import {
 import {
   scoreRecoveryCameraResiduals,
 } from "../image-calibration/scoreRecoveryCameraResiduals";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Qualify the relative pose of two admitted calibrated views from their
@@ -47,8 +51,9 @@ export function createRecoveryCameraEstimate(
     IAutoMovieRecoveryCameraChartCreation.IResult,
     IAutoMovieRecoveryCameraChartCreation.IResult,
   ],
-  checkpoint: (phase: string, completed: number, total: number) => void,
-): IAutoMovieRecoveryCameraPairEstimate {
+  checkpoint: AutoMovieRecoveryBudgetCallback.Progress,
+  matching?: AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
+): IAutoMovieResult<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError, IAutoMovieRecoveryCameraPairEstimate | null> {
   const identity: Pick<
     IAutoMovieRecoveryCameraPairEstimate.IObservations,
     "schema" | "objectId" | "cohort"
@@ -108,16 +113,42 @@ export function createRecoveryCameraEstimate(
       }),
     ),
   };
+  const refusalReasons: string[] = [];
+  const findings: IAutoMovieRecoveryError.IAdmission[] = [];
+  function interrupted(
+    failure: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IInterruption>,
+    consensus: IAutoMovieRecoveryCameraPairEstimate["consensus"],
+  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError> {
+    const [firstReason, ...rest] = [
+      ...refusalReasons,
+      ...failure.errors.map(({ reason }): string => reason),
+    ];
+    return {
+      ...failure,
+      errors: [...findings, ...failure.errors],
+      value: {
+        ...identity,
+        ...observations,
+        success: false,
+        refusalReasons: [firstReason ?? "interrupted", ...rest],
+        consensus,
+        pose: null,
+      },
+    };
+  }
+  if (matching?.success === false) return interrupted(matching, null);
   if (matches.length < 8)
     return {
-      ...identity,
-      success: false,
-      refusalReasons: ["insufficient-appearance-matches"],
-      ...observations,
-      consensus: null,
-      pose: null,
+      success: true,
+      value: {
+        ...identity,
+        success: false,
+        refusalReasons: ["insufficient-appearance-matches"],
+        ...observations,
+        consensus: null,
+        pose: null,
+      },
     };
-  const refusalReasons: string[] = [];
   const first: [number, number][] = matches.map(
     (match: (typeof matches)[number]): [number, number] => match.first,
   );
@@ -126,7 +157,7 @@ export function createRecoveryCameraEstimate(
   );
   const p: typeof input.policy = input.policy,
     b: typeof input.budget = input.budget;
-  const epipolar: IAutoMovieRecoveryEpipolarConsensusFitting.IResult =
+  const fitted: ReturnType<typeof fitRecoveryEpipolarConsensus> =
     fitRecoveryEpipolarConsensus(
       first,
       second,
@@ -134,9 +165,11 @@ export function createRecoveryCameraEstimate(
       charts[1],
       p,
       b,
-      (completed: number, total: number): void =>
+      (completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
         checkpoint("epipolar-consensus", completed, total),
     );
+  if (!fitted.success) return interrupted(fitted, null);
+  const epipolar: IAutoMovieRecoveryEpipolarConsensusFitting.IResult = fitted.value;
   const indices: number[] = epipolar.score.indices;
   for (const at of indices) observations.matches[at]!.epipolarInlier = true;
   const consensus: NonNullable<
@@ -192,18 +225,30 @@ export function createRecoveryCameraEstimate(
     (at: number): [number, number] => second[at]!,
   );
   let pose: IAutoMovieRecoveryCameraPoseSelection.IResult | null = null;
-  checkpoint("camera-qualification", 0, 1);
+  const qualifying: ReturnType<typeof checkpoint> = checkpoint("camera-qualification", 0, 1);
+  if (qualifying?.success === false) return interrupted(qualifying, consensus);
   if (epipolar.matrix !== null && indices.length >= 8) {
     try {
-      consensus.finalDesignSingularRatio = fitRecoveryEpipolarMatrix(
+      const design: ReturnType<typeof fitRecoveryEpipolarMatrix> = fitRecoveryEpipolarMatrix(
         inlierFirst,
         inlierSecond,
         p.minimumDesignSingularRatio,
         b.maxSingularSweeps,
-      ).designSingularRatio;
+      );
+      if (design.success) consensus.finalDesignSingularRatio = design.value.designSingularRatio;
+      else {
+        findings.push(...design.errors);
+        refusalReasons.push("final-design-degeneracy");
+      }
     } catch (error: unknown) {
       if (!isRecoveryCameraNumericalRefusal(error)) throw error;
       refusalReasons.push("final-design-degeneracy");
+      findings.push(...refuseRecoveryAdmission(
+        "$input.matches", { inlierIndices: indices, singularSweeps: b.maxSingularSweeps },
+        "A representable epipolar design on the retained inlier observations.",
+        error.message,
+        "Use distinct nondegenerate matches and sufficient singular-solver work.",
+      ).errors);
     }
     try {
       pose = selectRecoveryCameraPose(
@@ -298,15 +343,17 @@ export function createRecoveryCameraEstimate(
     consensus.inlierImageHullFractions = [fractions[0]!, fractions[1]!];
   } else refusalReasons.push("insufficient-calibrated-support");
   if (indices.length >= 4) {
-    const homography: IAutoMovieRecoveryHomographyConsensusFitting.IResult =
+    const homographyFit: ReturnType<typeof fitRecoveryHomographyConsensus> =
       fitRecoveryHomographyConsensus(
         inlierFirst,
         inlierSecond,
         p,
         b,
-        (completed: number, total: number): void =>
+        (completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
           checkpoint("homography-consensus", completed, total),
       );
+    if (!homographyFit.success) return interrupted(homographyFit, consensus);
+    const homography: IAutoMovieRecoveryHomographyConsensusFitting.IResult = homographyFit.value;
     consensus.homography = {
       population: homography.population,
       support: homography.score.indices.length,
@@ -355,6 +402,10 @@ export function createRecoveryCameraEstimate(
       consensus,
       pose: null,
     };
-  checkpoint("camera-qualification", 1, 1);
-  return result;
+  const finished: ReturnType<typeof checkpoint> = checkpoint("camera-qualification", 1, 1);
+  if (finished?.success === false)
+    return { ...finished, value: result, errors: [...findings, ...finished.errors] };
+  return findings.length === 0
+    ? { success: true, value: result }
+    : { success: false, value: result, errors: findings };
 }

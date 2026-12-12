@@ -1,6 +1,6 @@
 import type { IAutoMovieInteractionEvent } from "../cinematics/IAutoMovieInteractionEvent";
 import type { IAutoMovieCollisionResponse } from "../physics/IAutoMovieCollisionResponse";
-import type { IAutoMovieValidation } from "./IAutoMovieValidation";
+import type { IAutoMovieConstraintValidation } from "./IAutoMovieConstraintValidation";
 
 /**
  * Return sampled inter-body validation, contact events and an optional
@@ -11,7 +11,7 @@ export interface IAutoMovieBodyCollisionResult {
    * Sampled overlap warnings or admission errors; physicsIntent suppresses
    * warnings.
    */
-  validation: IAutoMovieValidation;
+  validation: IAutoMovieConstraintValidation;
 
   /** Per-sample proxy contacts on the shot clock, including suppressed warnings. */
   events: IAutoMovieInteractionEvent[];

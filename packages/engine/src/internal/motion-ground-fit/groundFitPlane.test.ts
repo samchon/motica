@@ -10,7 +10,10 @@ function p(x: number, y: number, z: number): IAutoMovieVector3 {
 
 describe("groundFitPlane", () => {
   test("refuses an empty support set", () => {
-    assert.deepEqual(groundFitPlane([]), { success: false, reason: "no support point carries the plane" });
+    const fit = groundFitPlane([]);
+    if (fit.success) assert.fail("the empty set carries no plane");
+    assert.deepEqual(fit.errors.map(({ domain, path, value, reason }) => [domain, path, value, reason]),
+      [["constraint", "$input", 0, "no support point carries the plane"]]);
   });
   test("recovers an exact plane y = 1 + 0.5 x - 0.25 z through its points", () => {
     const h = (x: number, z: number): number => 1 + 0.5 * x - 0.25 * z;

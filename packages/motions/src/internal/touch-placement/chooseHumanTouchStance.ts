@@ -1,7 +1,7 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type { IHumanTouchStanceChoice } from "./IHumanTouchStanceChoice";
-import { humanTouchStanceRefuse } from "./choose-human-touch-stance/humanTouchStanceRefuse";
-import { prepareHumanTouchStanceReached } from "./prepareHumanTouchStanceReached";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Choose among a law's stances, steps, strategies or grips as Algorithm 1 of
@@ -18,29 +18,31 @@ import { prepareHumanTouchStanceReached } from "./prepareHumanTouchStanceReached
  * refusal of another kind, or any other error, propagates.
  * Parameter props: The candidates in the law's order and the check of one.
  * Returns: The first candidate's stance that reaches.
- * When no candidate reaches: the first candidate's
- * refusal, its reason followed by every other candidate's.
+ * If none reaches, keep each candidate's original findings in trial order.
  */
 export function chooseHumanTouchStance<Candidate, Stance>(
   props: IHumanTouchStanceChoice<Candidate, Stance>,
-): Stance {
-  const reached: ReturnType<
-    typeof prepareHumanTouchStanceReached<Candidate, Stance>
-  > = prepareHumanTouchStanceReached(props.reach);
-  const refused: AutoMovieMotionHumanRefusal[] = [];
-  for (const candidate of props.candidates) {
-    const tried: ReturnType<typeof reached> = reached(candidate);
-    if (tried.stance !== undefined) return tried.stance;
-    if (tried.refused !== undefined) refused.push(tried.refused);
-  }
-  const first: AutoMovieMotionHumanRefusal | undefined = refused[0];
-  if (first === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult<Stance, IAutoMovieMotionError, null> {
+  if (props.candidates.length === 0)
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "candidates",
       value: 0,
       reason: "a stance is chosen among at least one candidate",
       fix: "declare the law's candidate stances",
     });
-  return humanTouchStanceRefuse(first, refused);
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const candidate of props.candidates) {
+    const tried: ReturnType<typeof props.reach> = props.reach(candidate);
+    if (tried.success)
+      return warnings.length === 0
+        ? tried
+        : { ...tried, warnings: [...warnings, ...(tried.warnings ?? [])] };
+    errors.push(...tried.errors);
+    if (tried.warnings !== undefined) warnings.push(...tried.warnings);
+    if (tried.errors.some((error: IAutoMovieMotionError): boolean => error.kind !== "reach"))
+      break;
+  }
+  return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
 }

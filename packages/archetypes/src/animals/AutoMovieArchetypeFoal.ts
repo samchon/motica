@@ -34,13 +34,12 @@ export namespace AutoMovieArchetypeFoal {
    * @param seed The seed that draws the horse's free dimensions other than the
    *   withers height, which the age fixes; absent, each takes the middle of its
    *   band.
-   * @returns The foal, with the horse's affordances and dimensions.
-   * @throws {AutoMovieArchetypeRefusal} For an age below 0 or above 183 days.
+   * @returns The foal or independent findings for its growth and tack.
    */
   export function create(
     params: AutoMovieArchetypeFoal.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeEquine.Affordance,
     AutoMovieArchetypeEquine.Dimension
   > {

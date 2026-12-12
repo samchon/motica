@@ -32,11 +32,13 @@ test("reuses a positive-penalty model across penalty and trust changes", () => {
     [0, 2, 0, 2],
     [1.5, 2, 0.8, 2],
   ] as const) {
-    const x: Float64Array | undefined = solve(
+    const result: ReturnType<typeof solve> = solve(
       [{ l: -bound, u: bound }],
       penalty,
     );
-    assert.ok(x !== undefined && nclose(x[0]!, expected, 1e-7));
+    assert.ok(result.success);
+    const x: Float64Array = result.value;
+    assert.ok(nclose(x[0]!, expected, 1e-7));
     assert.ok(
       nclose(
         value(x, undefined, penalty),
@@ -61,10 +63,34 @@ test("charges a screened soft bound when the trust box expands past it", () => {
     rows: [{ index: [0], coef: [-1], l: -Infinity, u: 0.5, weight: 1 }],
   });
   for (const bound of [0.1, 0.05]) {
-    const x: Float64Array | undefined = solve([{ l: -bound, u: bound }], 1.5);
-    assert.ok(x !== undefined && nclose(x[0]!, -bound, 1e-7));
+    const result: ReturnType<typeof solve> = solve([{ l: -bound, u: bound }], 1.5);
+    assert.ok(result.success && nclose(result.value[0]!, -bound, 1e-7));
   }
   // The unpenalized minimum is -1. Below -1/2 the hinge raises it to -1/2.
-  const expanded: Float64Array | undefined = solve([{ l: -2, u: 2 }], 1.5);
-  assert.ok(expanded !== undefined && nclose(expanded[0]!, -0.5, 1e-7));
+  const expanded: ReturnType<typeof solve> = solve([{ l: -2, u: 2 }], 1.5);
+  assert.ok(expanded.success && nclose(expanded.value[0]!, -0.5, 1e-7));
+});
+
+test("keeps the numerical cause when a sparse arm subproblem ends without a step", () => {
+  const solve: ReturnType<typeof prepareHumanArmTrajectoryQuadratic> =
+    prepareHumanArmTrajectoryQuadratic({
+      n: 2,
+      band: 1,
+      p: [Float64Array.of(1, 1), Float64Array.of(1)],
+      q: Float64Array.of(1, -1),
+      rows: [{ index: [0, 1], coef: [1, 1], l: -Infinity, u: 1 }],
+    });
+  const infeasible: ReturnType<typeof solve> = solve([{ l: 1, u: 0 }, { l: -Infinity, u: Infinity }], 0);
+  assert.equal(infeasible.success, false);
+  assert.equal(infeasible.value, null);
+  assert.equal(infeasible.errors[0]!.quadraticStatus, "infeasible");
+  assert.equal(infeasible.errors[0]!.domain, "constraint");
+  assert.match(infeasible.errors[0]!.reason, /infeasible/);
+
+  const unbounded: ReturnType<typeof solve> =
+    solve([{ l: -Infinity, u: 1 }, { l: -Infinity, u: Infinity }], 0);
+  assert.equal(unbounded.success, false);
+  assert.equal(unbounded.value, null);
+  assert.equal(unbounded.errors[0]!.quadraticStatus, "unbounded");
+  assert.match(unbounded.errors[0]!.reason, /without a lower bound/);
 });

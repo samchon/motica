@@ -1,4 +1,5 @@
-import type { AutoMovieVector2Tuple } from "../geometry/AutoMovieVector2Tuple";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieConstructionProfile } from "./IAutoMovieConstructionProfile";
 import type { IAutoMovieViewAxis } from "./IAutoMovieViewAxis";
 
@@ -28,6 +29,15 @@ export interface IAutoMovieConstructionProfileSource {
 
 /** Original local curve and region capabilities used by profile preparation. */
 export namespace IAutoMovieConstructionProfileSource {
+  /** Components along the original section-plane basis. */
+  export interface ILocalVector {
+    /** Component along the frame's first axis. */
+    u: number;
+
+    /** Component along the frame's second axis. */
+    v: number;
+  }
+
   /**
    * Original membership field for a trimmed region. Its physical station domain
    * in millimetres must cover the region's authored interval after conversion.
@@ -38,7 +48,7 @@ export namespace IAutoMovieConstructionProfileSource {
      * Supported physical station bounds of this membership owner, in kernel
      * millimetres.
      */
-    domain: readonly [number, number];
+    domain: IAutoMovieConstructionProfile.IInterval;
 
     /**
      * Test original region membership using station in kernel millimetres and
@@ -52,7 +62,7 @@ export namespace IAutoMovieConstructionProfileSource {
      * extraction unavailable. An empty array means no retained intervals.
      * Borrow the returned arrays for reading.
      */
-    intervals?(station: number): readonly (readonly [number, number])[] | null;
+    intervals?(station: number): readonly IAutoMovieConstructionProfile.IInterval[] | null;
   }
 
   /**
@@ -62,16 +72,16 @@ export namespace IAutoMovieConstructionProfileSource {
    */
   export interface IPhase {
     /** Actual local [u, v] point in kernel millimetres. */
-    p: AutoMovieVector2Tuple;
+    p: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /** First local derivative in millimetres per original curve-clock unit. */
-    t: AutoMovieVector2Tuple;
+    t: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /**
      * Second local derivative in millimetres per squared original clock unit,
      * or null when unavailable.
      */
-    tt: AutoMovieVector2Tuple | null;
+    tt: IAutoMovieConstructionProfileSource.ILocalVector | null;
   }
 
   /**
@@ -81,25 +91,25 @@ export namespace IAutoMovieConstructionProfileSource {
    */
   export interface IJet {
     /** Local [u, v] point in millimetres. */
-    p: AutoMovieVector2Tuple;
+    p: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /** First local partial in millimetres per millimetre of station. */
-    s: AutoMovieVector2Tuple;
+    s: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /** First local partial in millimetres per original clock unit. */
-    t: AutoMovieVector2Tuple;
+    t: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /** Second local partial in inverse millimetres of physical station. */
-    ss: AutoMovieVector2Tuple;
+    ss: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /**
      * Mixed local partial, in inverse original-clock units after one station
      * and one clock derivative.
      */
-    st: AutoMovieVector2Tuple;
+    st: IAutoMovieConstructionProfileSource.ILocalVector;
 
     /** Second local partial in millimetres per squared original clock unit. */
-    tt: AutoMovieVector2Tuple;
+    tt: IAutoMovieConstructionProfileSource.ILocalVector;
   }
 
   /**
@@ -110,10 +120,10 @@ export namespace IAutoMovieConstructionProfileSource {
    */
   export interface ICurve {
     /** Original physical station bounds in kernel millimetres. */
-    domain: readonly [number, number];
+    domain: IAutoMovieConstructionProfile.IInterval;
 
     /** Supported original parameter interval in the curve's own units. */
-    clock: readonly [number, number];
+    clock: IAutoMovieConstructionProfile.IInterval;
 
     /**
      * Original clock period when the same source supports periodic aliases.
@@ -126,27 +136,27 @@ export namespace IAutoMovieConstructionProfileSource {
      * millimetre station and original clock. A collapsed tip can still supply a
      * point.
      */
-    point(station: number, clock: number): AutoMovieVector2Tuple;
+    point(station: number, clock: number): IAutoMovieResult<IAutoMovieConstructionProfileSource.ILocalVector, IAutoMovieGeometryError, null>;
 
     /**
      * Read local phase derivatives at the same station and clock. Omission uses
-     * jet. An implemented callback returning null refuses this read. A
+     * jet. A refused callback supplies geometry findings. A
      * successful result can carry null second phase derivative.
      */
     phase?(
       station: number,
       clock: number,
-    ): IAutoMovieConstructionProfileSource.IPhase | null;
+    ): IAutoMovieResult<IAutoMovieConstructionProfileSource.IPhase, IAutoMovieGeometryError, null>;
 
     /**
      * Read all local partials in physical millimetre station and original curve
-     * clock. Null leaves complete derivatives unavailable. A surface jet
+     * clock. A refusal leaves complete derivatives unavailable. A surface jet
      * additionally needs the frame's station derivatives.
      */
     jet(
       station: number,
       clock: number,
-    ): IAutoMovieConstructionProfileSource.IJet | null;
+    ): IAutoMovieResult<IAutoMovieConstructionProfileSource.IJet, IAutoMovieGeometryError, null>;
   }
 
   /** The `plane` of `IAutoMovieConstructionProfileSource`. */

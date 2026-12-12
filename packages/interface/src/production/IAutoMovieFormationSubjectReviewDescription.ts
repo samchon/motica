@@ -18,7 +18,7 @@ export interface IAutoMovieFormationSubjectReviewDescription {
   /** Subject role kept distinct from structural-description kinds. */
   kind: "formation";
 
-  /** Exact builder-owned compact formation runtime. */
+  /** Exact compact formation runtime. */
   formation: IAutoMovieCompiledFormation;
 
   /** Exact member count with a bounded sample of named hero slots. */

@@ -21,7 +21,11 @@ export interface IAutoMovieRecoveryCameraSceneFiles {
    */
   capture: Omit<IAutoMovieRecoveryCameraSceneInput, "views">;
 
-  /** Positive per-image ceiling on bytes consumed in the P6 header. */
+  /**
+   * Positive per-image ceiling on bytes consumed in the P6 header.
+   *
+   * @exclusiveMinimum 0
+   */
   maxHeaderBytes: number;
 
   /**

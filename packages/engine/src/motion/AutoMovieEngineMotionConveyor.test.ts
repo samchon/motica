@@ -19,11 +19,9 @@ describe("AutoMovieEngineMotionConveyor.prepare", (): void => {
   function prepared(
     props: IAutoMovieMotionConveyor.IProps,
   ): IAutoMovieMotionConveyor.IPrepared {
-    const result:
-      | IAutoMovieMotionConveyor.ISuccess
-      | IAutoMovieMotionConveyor.IFailure =
+    const result: IAutoMovieMotionConveyor.IResult =
       AutoMovieEngineMotionConveyor.prepare(props);
-    if (result.success === false) throw new Error(result.reason);
+    if (result.success === false) throw new Error(result.errors[0]!.reason);
     return result.value;
   }
 

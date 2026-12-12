@@ -7,13 +7,15 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import type { IHumanLimbBeneathGoal } from "../reach-placement/IHumanLimbBeneathGoal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedCurve } from "../test/motions/preparedCurve";
 import { preparedMotion } from "../test/motions/preparedMotion";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHeld } from "./IHeld";
 import { prepareHeldAt } from "./prepareHeldAt";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHeldAt", () => {
   test("reads the limb goal held beneath on the requested arm inside its half-open window and refuses outside the window or on an unheld side", async () => {
@@ -41,32 +43,20 @@ describe("prepareHeldAt", () => {
       beneath: [beneathPart],
     };
 
-    const readRight: (t: number) => IHeld = prepareHeldAt(context, "right", 1);
-    const held: IHeld = readRight(0.5);
+    const readRight: ReturnType<typeof prepareHeldAt> = prepareHeldAt(context, "right", 1);
+    const held: IHeld = requireMotionValue(readRight(0.5));
     assert.equal(held.side, "right");
     assert.equal(held.beneath.limb, "rightArm");
-    const sampled = held.beneath.goal(0.5);
+    const sampled: IHumanLimbBeneathGoal = requireMotionValue(held.beneath.goal(0.5));
     assert.ok(vclose(sampled.point, { x: 0.2, y: 1.15, z: 0.35 }, 1e-12));
     assert.ok(vclose(sampled.world, { x: 0.2, y: 1.15, z: 0.35 }, 1e-12));
     assert.ok(qclose(sampled.rotation, { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
 
-    assert.throws(
-      (): IHeld => readRight(0.8),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "parameter" &&
-        err.axis === "sides[1]" &&
-        err.value === "right",
-    );
+    const outside: ReturnType<typeof readMotionFinding> = readMotionFinding(readRight(0.8));
+    assert.deepEqual([outside.kind, outside.axis, outside.value], ["parameter", "sides[1]", "right"]);
 
-    const readLeft: (t: number) => IHeld = prepareHeldAt(context, "left", 0);
-    assert.throws(
-      (): IHeld => readLeft(0.5),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "parameter" &&
-        err.axis === "sides[0]" &&
-        err.value === "left",
-    );
+    const readLeft: ReturnType<typeof prepareHeldAt> = prepareHeldAt(context, "left", 0);
+    const unheld: ReturnType<typeof readMotionFinding> = readMotionFinding(readLeft(0.5));
+    assert.deepEqual([unheld.kind, unheld.axis, unheld.value], ["parameter", "sides[0]", "left"]);
   });
 });

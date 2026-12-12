@@ -18,11 +18,11 @@ export function humanSiteControlsNative(
     if (retained !== undefined) return retained;
     const admitted: IAutoMovieLoftViewSource.IResult | null =
       AutoMovieEngineLoftViewSource.create(scalars);
-    if (admitted === null || admitted.source === null)
+    if (admitted === null || !admitted.success)
       throw new Error(
         `The actual ${name} has no direct original field: ${JSON.stringify(admitted)}`,
       );
-    retained = admitted.source;
+    retained = admitted.value;
     return retained;
   };
 }

@@ -28,10 +28,23 @@ export function readEpisode(
     readObservation(fields.worst);
   const last: IAutoMovieInspectionDiagnostics.ITime | null =
     readTime(fields.last);
-  if (first === null || worst === null || last === null) return null;
+  const firstSample: IAutoMovieInspectionDiagnostics.ITime | null | undefined =
+    fields.firstSample === undefined ? undefined : readTime(fields.firstSample);
+  if (
+    first === null || worst === null || last === null || firstSample === null ||
+    (firstSample !== undefined && firstSample.filmTime > last.filmTime)
+  )
+    return null;
   const episode: IAutoMovieInspectionDiagnostics.IEpisode =
     value as IAutoMovieInspectionDiagnostics.IEpisode;
-  return first === fields.first && worst === fields.worst && last === fields.last
+  return first === fields.first && worst === fields.worst &&
+    last === fields.last && firstSample === fields.firstSample
     ? episode
-    : { ...episode, first, worst, last };
+    : {
+        ...episode,
+        first,
+        worst,
+        last,
+        ...(firstSample === undefined ? {} : { firstSample }),
+      };
 }

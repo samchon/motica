@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSelectiveSetDown,
 } from "@automovie/interface";
 
@@ -9,10 +8,15 @@ import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHuma
 
 export function prepare(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSelectiveSetDown.IStage>,
-): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...AutoMovieMotionHumanCustody.prepareSelectivePlacement(context, context.params),
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const placement: ReturnType<typeof AutoMovieMotionHumanCustody.prepareSelectivePlacement> =
+    AutoMovieMotionHumanCustody.prepareSelectivePlacement(context, context.params);
+  if (!placement.success) return placement;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...placement.value,
     parts: [],
     interrupts: {},
   });
+  return placement.warnings === undefined ? prepared
+    : { ...prepared, warnings: [...placement.warnings, ...(prepared.warnings ?? [])] };
 }

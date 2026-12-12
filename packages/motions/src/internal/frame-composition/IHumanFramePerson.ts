@@ -6,7 +6,7 @@ import type { IHumanFrameSegment } from "./IHumanFrameSegment";
 export interface IHumanFramePerson
   extends Pick<
     IAutoMovieMotionHumanSegment.IPerson,
-    "performer" | "initial" | "standing" | "ready" | "entered"
+    "performer" | "initial" | "standing" | "ready" | "entered" | "idle"
   > {
   /** The person's placed actions in film order. */
   segments: readonly IHumanFrameSegment[];

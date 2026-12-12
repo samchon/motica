@@ -1,30 +1,39 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetypeEquineComfortCue } from "../../animals/AutoMovieArchetypeEquineComfortCue";
 import { AutoMovieArchetypeEquineExpression } from "../../animals/AutoMovieArchetypeEquineExpression";
 import type { AutoMovieArchetypeEquineExpressionCue } from "../../animals/AutoMovieArchetypeEquineExpressionCue";
 import type { AutoMovieArchetypeEquineStanceCue } from "../../animals/AutoMovieArchetypeEquineStanceCue";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { afterEquineStanceArchetype } from "../equine-footing/afterEquineStanceArchetype";
 import { expandEquineComfortArchetype } from "./expandEquineComfortArchetype";
-import { layerEquineExpressionArchetype } from "./layerEquineExpressionArchetype";
 
 /** Play acts over a horse's ride after it halts. */
 export function afterEquineComfortArchetype<Id extends string, D extends string>(
   animal: AutoMovieArchetype<Id, D>,
   ride: AutoMovieArchetypeRide.IRide<Id, D>,
   acts: readonly AutoMovieArchetypeEquineComfortCue.Act[],
-): AutoMovieArchetypeEquineExpression.IRide<Id, D> {
-  function refuse(axis: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
-      kind: "parameter",
-      archetype: animal.archetype,
-      axis,
-      value,
-      feasible: null,
-      reason,
-      fix: "Ask for comfort acts once the horse has halted, each over a positive window, one after another.",
-    });
+): IAutoMovieResult<
+  AutoMovieArchetypeEquineExpression.IRide<Id, D>,
+  IAutoMovieArchetypeError,
+  AutoMovieArchetypeRide.IRide<Id, D>
+> {
+  function refuse(axis: string, value: unknown, reason: string): IAutoMovieResult.IFailure<AutoMovieArchetypeRide.IRide<Id, D>, IAutoMovieArchetypeError> {
+    return {
+      success: false,
+      value: ride,
+      errors: [createArchetypeError({
+        kind: "parameter",
+        archetype: animal.archetype,
+        axis,
+        value,
+        feasible: null,
+        reason,
+        fix: "Ask for comfort acts once the horse has halted, each over a positive window, one after another.",
+      })],
+    };
   }
   const rows: AutoMovieArchetypeEquineStanceCue.Cue[] = [];
   const cues: AutoMovieArchetypeEquineExpressionCue.Cue[] = [];
@@ -36,17 +45,17 @@ export function afterEquineComfortArchetype<Id extends string, D extends string>
     ): number => p.from - q.from,
   )) {
     if (act.seconds <= 0)
-      refuse("seconds", act.seconds, `a ${act.kind} needs a positive window`);
+      return refuse("seconds", act.seconds, `a ${act.kind} needs a positive window`);
     if (act.from < last)
-      refuse("from", act.from, `the ${act.kind} overlaps the act before it`);
+      return refuse("from", act.from, `the ${act.kind} overlaps the act before it`);
     if (act.from < ride.duration && ride.plan.at(act.from).speed > 0)
-      refuse(
+      return refuse(
         "from",
         act.from,
         `the ${act.kind} is asked for while the horse is moving`,
       );
     if (act.kind === "paw" && act.strokes <= 0)
-      refuse(
+      return refuse(
         "strokes",
         act.strokes,
         "pawing takes a positive whole number of strokes",
@@ -54,14 +63,17 @@ export function afterEquineComfortArchetype<Id extends string, D extends string>
     expandEquineComfortArchetype(act, rows, cues);
     last = act.from + act.seconds;
   }
-  const layered: AutoMovieArchetypeEquineExpression.IRide<Id, D> =
-    layerEquineExpressionArchetype(
-      animal,
-      afterEquineStanceArchetype(animal, ride, rows),
-      cues,
-    );
+  const stood: IAutoMovieResult<AutoMovieArchetypeRide.IRide<Id, D>, IAutoMovieArchetypeError> =
+    afterEquineStanceArchetype(animal, ride, rows);
+  if (!stood.success) return stood;
+  const layered: AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineExpression.IRide<Id, D>> =
+    AutoMovieArchetypeEquineExpression.layer(animal, stood.value, cues);
+  const warnings: IAutoMovieArchetypeError[] = [...(stood.warnings ?? []), ...(layered.warnings ?? [])];
+  const advisory = warnings.length === 0 ? {} : { warnings };
+  if (!layered.success) return { ...layered, value: stood.value, ...advisory };
   return {
-    ...layered,
-    duration: Math.max(layered.duration, last),
+    success: true,
+    value: { ...layered.value, duration: Math.max(layered.value.duration, last) },
+    ...advisory,
   };
 }

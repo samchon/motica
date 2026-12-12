@@ -1,9 +1,9 @@
-import type { AutoMovieEngineMotionTrajectoryFailure } from "../../../motion/AutoMovieEngineMotionTrajectoryFailure";
+import type { IAutoMovieTrajectoryIntegrationError } from "@automovie/interface";
 
 /** Include the last rejected step when the time resolution stops integration. */
 export function formatMotionTrajectoryFailure(
   time: number,
-  rejection: AutoMovieEngineMotionTrajectoryFailure.IConstructRejection | undefined,
+  rejection: IAutoMovieTrajectoryIntegrationError.IRejection | undefined,
 ): string {
   return (
     `integrateMotionTrajectory: the step shrank below the resolution of ${time} s` +

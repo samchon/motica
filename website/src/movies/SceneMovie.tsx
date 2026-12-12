@@ -226,21 +226,25 @@ export default function SceneMovie(props: {
         </TransportKeys>
 
         <aside className="am-scene-aside" aria-label="About the scene">
-          <h2>Cast</h2>
-          <ul className="am-plain">
-            {composition.performers.map(
-              (p: IPlaygroundComposition.IPerformer): ReactElement => (
-                <li key={p.subject}>
-                  <span className="am-mono">{p.subject}</span>{" "}
-                  {roles[p.subject]}
-                  <span className="am-muted">
-                    {" "}
-                    {p.body}, {p.proficiency}
-                  </span>
-                </li>
-              ),
-            )}
-          </ul>
+          {composition.performers.length === 0 ? null : (
+            <>
+              <h2>Cast</h2>
+              <ul className="am-plain">
+                {composition.performers.map(
+                  (p: IPlaygroundComposition.IPerformer): ReactElement => (
+                    <li key={p.subject}>
+                      <span className="am-mono">{p.subject}</span>{" "}
+                      {roles[p.subject]}
+                      <span className="am-muted">
+                        {" "}
+                        {p.body}, {p.proficiency}
+                      </span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </>
+          )}
           {(composition.objects ?? []).length === 0 ? null : (
             <>
               <h2>Objects</h2>
@@ -345,7 +349,7 @@ export default function SceneMovie(props: {
               onClick={(): void => choose(id)}
             >
               {id === "code"
-                ? "Code"
+                ? composition.entityMotion === undefined ? "Code" : "Composition"
                 : id === "timeline"
                   ? "Timeline"
                   : `Takes (${scene.takes.length})`}
@@ -361,15 +365,19 @@ export default function SceneMovie(props: {
         className="am-panel-body"
         hidden={panel !== "code"}
       >
-        <p className="am-muted">
-          Each person is a chain of typed actions from{" "}
-          <code>@automovie/motions</code>. This is what an agent writes for the
-          scene;{" "}
-          <Link href="/docs/film/staging/">Staging in 3D</Link> explains
-          how it is written.
-        </p>
+        {composition.entityMotion === undefined ? (
+          <p className="am-muted">
+            Each person is a chain of typed actions from{" "}
+            <code>@automovie/motions</code>. This is what an agent writes for the
+            scene;{" "}
+            <Link href="/docs/film/staging/">Staging in 3D</Link> explains
+            how it is written.
+          </p>
+        ) : null}
         <pre className="am-code">
-          <code>{formatSceneChain(composition, props.names!)}</code>
+          <code>{composition.entityMotion === undefined
+            ? formatSceneChain(composition, props.names!)
+            : JSON.stringify({ objects: composition.objects, ...composition.entityMotion }, null, 2)}</code>
         </pre>
       </section>
       <section
@@ -380,8 +388,7 @@ export default function SceneMovie(props: {
         hidden={panel !== "timeline"}
       >
         <p className="am-muted">
-          Each person&apos;s actions on the film clock, with their named
-          instants, as the engine placed them.
+          Actions and their named instants on the film clock.
         </p>
         {player === null ? (
           <p className="am-status" role="status">

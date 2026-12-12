@@ -1,11 +1,13 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
-  IAutoMovieLoftContract,
   IAutoMovieResult,
+  IAutoMovieLoftContract,
   IAutoMovieSolidAtlas,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidIntersectionWalk,
   IAutoMovieSolidSurface,
   IAutoMovieSolidTraceLaw,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineSolidTraceSolve } from "../../geometry/AutoMovieEngineSolidTraceSolve";
@@ -60,8 +62,9 @@ export function solidIntersectionTraceCreate(
   function report(
     contract: string,
     detail: string,
+    findings?: readonly IAutoMovieGeometryError[],
   ): IAutoMovieSolidIntersection.IResult {
-    diagnostics.push({ producer, level: 6, contract, detail });
+    diagnostics.push({ producer, level: 6, contract, detail, ...(findings === undefined ? {} : { findings }) });
     return { curve: null, diagnostics };
   }
   if (part.period === undefined)
@@ -118,7 +121,7 @@ export function solidIntersectionTraceCreate(
     /*
      * Arc preparation with the unchanged public step constants.
      */
-    const walkedResult: IAutoMovieResult<IAutoMovieSolidIntersectionWalk.IWalk> =
+    const walkedResult: IAutoMovieResult<IAutoMovieSolidIntersectionWalk.IWalk, IAutoMovieGeometryError, null> =
       solidIntersectionWalkCreate(
         part,
         host,
@@ -130,7 +133,7 @@ export function solidIntersectionTraceCreate(
         closingSteps,
       );
     if (!walkedResult.success)
-      return report("traced loop", walkedResult.reason);
+      return report("traced loop", readGeometryFailureReason(walkedResult), walkedResult.errors);
     const walked: IAutoMovieSolidIntersectionWalk.IWalk = walkedResult.value;
     law = walked.law;
     t0 = 0;
@@ -156,11 +159,13 @@ export function solidIntersectionTraceCreate(
         "the angle parameter's normal and reference are parallel or zero",
       );
     law = made;
-    const seedJet: IAutoMovieSolidSurface.IJet | null = solidDomainJet(
+    const seed: ReturnType<typeof solidDomainJet> = solidDomainJet(
       part,
       input.seed.s,
       input.seed.phi,
     );
+    if (!seed.success) return report("one loop per contact", readGeometryFailureReason(seed), seed.errors);
+    const seedJet: IAutoMovieSolidSurface.IJet | null = seed.value;
     if (seedJet === null)
       return report(
         "one loop per contact",
@@ -270,7 +275,7 @@ export function solidIntersectionTraceCreate(
     part,
     first.s,
     first.phi,
-  );
+  ).value;
 
   /*
    * Host metric at the original starting chart point.
@@ -279,7 +284,7 @@ export function solidIntersectionTraceCreate(
     home,
     first.y,
     first.theta,
-  );
+  ).value;
   if (a0 === null || b0 === null)
     return report(
       "regular chart",
@@ -310,17 +315,18 @@ export function solidIntersectionTraceCreate(
     /*
      * Original ordered part-domain then host-domain observation.
      */
-    const partDomain: IAutoMovieResult<undefined> = solidIntersectionTraceBeyond(
+    const partDomain: IAutoMovieResult<null, IAutoMovieGeometryError, null> = solidIntersectionTraceBeyond(
       part,
       p.s,
     );
-    const domain: IAutoMovieResult<undefined> = !partDomain.success
+    const domain: IAutoMovieResult<null, IAutoMovieGeometryError, null> = !partDomain.success
       ? partDomain
       : solidIntersectionTraceBeyond(host.faces[p.face]!, p.y);
     if (!domain.success)
       return report(
         "inside the layers",
-        `at t ${p.t}: ${domain.reason}; build the part far enough to cross its host inside both chains' layers`,
+        `at t ${p.t}: ${readGeometryFailureReason(domain)}; build the part far enough to cross its host inside both chains' layers`,
+        domain.errors,
       );
   }
 

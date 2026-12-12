@@ -4,6 +4,7 @@ import type { AutoMovieVector3Tuple, IAutoMovieRecoveryChartLeafFit } from "@aut
 
 import { createRecoveryChartLeafControls } from "../chart-fitting/createRecoveryChartLeafControls";
 import { fitRecoveryBezierPolyline } from "../polyline-fitting/fitRecoveryBezierPolyline";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { prepareRecoveryChartLeafBoundary } from "./prepareRecoveryChartLeafBoundary";
 
 describe("prepareRecoveryChartLeafBoundary", (): void => {
@@ -15,10 +16,10 @@ describe("prepareRecoveryChartLeafBoundary", (): void => {
     [corners[3], corners[2]],
     [corners[0], corners[3]],
   ];
-  const registry = createRecoveryChartLeafControls({ leaves: [{ id: "root", bounds: [0, 1, 0, 1] }], maxControls: 64 });
+  const registry = requireRecoveryValue(createRecoveryChartLeafControls({ leaves: [{ id: "root", bounds: [0, 1, 0, 1] }], maxControls: 64 }));
 
   test("fixes the twelve collar coefficients on the boundary lines and leaves the interior free", (): void => {
-    const controls = prepareRecoveryChartLeafBoundary(input(sides), registry);
+    const controls = requireRecoveryValue(prepareRecoveryChartLeafBoundary(input(sides), registry));
     assert.equal(controls.length, 16);
     const fixed = controls.filter((p): p is Readonly<AutoMovieVector3Tuple> => p !== null);
     assert.equal(fixed.length, 12);
@@ -33,7 +34,10 @@ describe("prepareRecoveryChartLeafBoundary", (): void => {
 
   test("refuses boundary curves that disagree at a shared corner", (): void => {
     const shifted: [AutoMovieVector3Tuple, AutoMovieVector3Tuple][] = [sides[0], [[100, 1, 0], corners[2]], sides[2], sides[3]];
-    assert.throws(() => prepareRecoveryChartLeafBoundary(input(shifted), registry), /disagree at a shared corner/u);
+    const result = prepareRecoveryChartLeafBoundary(input(shifted), registry);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.match(result.errors[0]!.reason, /disagree at a shared corner/u);
   });
 
   function input(curves: [AutoMovieVector3Tuple, AutoMovieVector3Tuple][]): IAutoMovieRecoveryChartLeafFit.IInput {
@@ -43,7 +47,7 @@ describe("prepareRecoveryChartLeafBoundary", (): void => {
       triangles: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
       parameters: [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]],
       curves: curves.map((pointsMm, k: number) =>
-        fitRecoveryBezierPolyline({
+        requireRecoveryValue(fitRecoveryBezierPolyline({
           name: `square.boundary.${k}`,
           pointsMm,
           closed: false,
@@ -51,7 +55,7 @@ describe("prepareRecoveryChartLeafBoundary", (): void => {
           toleranceMm: 1e-4,
           maxSpans: 4,
           parameterization: "chord",
-        })),
+        }))),
       knots: [[0, 1], [0, 1], [0, 1], [0, 1]],
       toleranceMm: 1e-4,
       maxPatches: 9,

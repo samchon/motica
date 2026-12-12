@@ -5,6 +5,7 @@ import type { IAutoMovieCrowdAgent, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeTrajectoryPlan } from "../test/archetypes/archetypeTrajectoryPlan";
 import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
 import { obstaclePassageArchetype } from "./obstaclePassageArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 32 * Number.EPSILON;
 // A four-second run along +X at 1 m/s from x = -2, heading 90 degrees.
@@ -30,7 +31,7 @@ const RECTANGLE: AutoMovieArchetypePassage.IParticipant = {
 };
 
 test("grows a polygon by its margin on all four sides on the floor", (): void => {
-  const obstacle: IAutoMovieCrowdAgent.IObstacle = obstaclePassageArchetype(RECTANGLE);
+  const obstacle: IAutoMovieCrowdAgent.IObstacle = requireArchetypeFixture(obstaclePassageArchetype(RECTANGLE));
   const corners: readonly IAutoMovieVector3[] = [
     { x: -1.25, y: 0, z: -2.25 },
     { x: 1.25, y: 0, z: -2.25 },
@@ -46,7 +47,7 @@ test("grows a polygon by its margin on all four sides on the floor", (): void =>
 });
 
 test("reads the obstacle's world placement in any time order", (): void => {
-  const obstacle: IAutoMovieCrowdAgent.IObstacle = obstaclePassageArchetype(RECTANGLE);
+  const obstacle: IAutoMovieCrowdAgent.IObstacle = requireArchetypeFixture(obstaclePassageArchetype(RECTANGLE));
   for (const [seconds, x] of [
     [3, 1],
     [1, -1],
@@ -58,14 +59,13 @@ test("reads the obstacle's world placement in any time order", (): void => {
 });
 
 test("refuses a rounded footprint for a steering polygon", (): void => {
-  assert.throws(
-    () =>
-      obstaclePassageArchetype({
-        ...RECTANGLE,
-        footprint: { outline: [{ x: 0, y: 0, z: 0 }], radius: 0.25 },
-      }),
-    { name: "AutoMovieArchetypeRefusal", axis: "footprint.radius" },
-  );
+  const result = obstaclePassageArchetype({
+    ...RECTANGLE,
+    footprint: { outline: [{ x: 0, y: 0, z: 0 }], radius: 0.25 },
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.errors[0]?.domain, "archetype");
+  assert.equal(result.errors[0]?.axis, "footprint.radius");
 });
 
 function distance(a: IAutoMovieVector3, b: IAutoMovieVector3): number {

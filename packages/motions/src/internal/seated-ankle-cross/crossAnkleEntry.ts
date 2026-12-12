@@ -1,11 +1,13 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanMountGrounded } from "../rider-placement/mount-transfers/humanMountGrounded";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Admit a chair entry with two grounded feet for an ankle cross.
@@ -13,12 +15,12 @@ import { humanMountGrounded } from "../rider-placement/mount-transfers/humanMoun
  * Refuse an astride or moving seat, an absent seat support, or either ungrounded foot.
  * @param context The body and its entry, carrier and seat prop readers.
  * @param side The leg that lifts.
- * @throws {AutoMovieMotionHumanRefusal} When the seated supports cannot bear the cross.
+ * @throws {Error} When the seated supports cannot bear the cross.
  */
 export function crossAnkleEntry(
   context: Pick<IAutoMovieMotionHumanActionContext, "body" | "entry" | "carrier" | "prop">,
   side: AutoMovieHumanSide,
-): readonly IAutoMovieMotionHumanEntryState.ISupport[] {
+): IAutoMovieResult<readonly IAutoMovieMotionHumanEntryState.ISupport[], IAutoMovieMotionError, null> {
   const { body, entry }: typeof context = context;
   const seat: IAutoMovieMotionHumanEntryState.ISupport | undefined = entry.supports.find(
     (item: IAutoMovieMotionHumanEntryState.ISupport): boolean => item.part === "seat" && item.kind === "seat",
@@ -40,7 +42,7 @@ export function crossAnkleEntry(
     !humanMountGrounded(body, entry.feet[side]) ||
     !humanMountGrounded(body, entry.feet[side === "left" ? "right" : "left"])
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
       axis: "base",
       value: entry.base.kind,
@@ -48,5 +50,5 @@ export function crossAnkleEntry(
       reason: "crossing an ankle over a knee needs a stationary chair and two grounded feet at entry",
       fix: "finish sitting with both feet on the ground before crossing",
     });
-  return feet;
+  return { success: true, value: feet };
 }

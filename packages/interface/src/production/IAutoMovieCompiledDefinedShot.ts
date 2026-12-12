@@ -1,36 +1,50 @@
 import type { IAutoMovieBeatEndState } from "../harness/IAutoMovieBeatEndState";
-import type { IAutoMovieCompiledDefinedShotFailure } from "./IAutoMovieCompiledDefinedShotFailure";
-import type { IAutoMovieCompiledDefinedShotSuccess } from "./IAutoMovieCompiledDefinedShotSuccess";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieAuthoringDiagnostic } from "../errors/IAutoMovieAuthoringDiagnostic";
+import type { IAutoMovieCompiledContractRealization } from "./IAutoMovieCompiledContractRealization";
+import type { IAutoMovieShotPhysicsAdvice } from "./IAutoMovieShotPhysicsAdvice";
+import type { IAutoMovieShotSourceOutput } from "./IAutoMovieShotSourceOutput";
 
 /**
- * What `compileDefinedShot` returns for one registered shot: the compiled
- * source with its measured continuity, contract realization and physics advice,
- * or the diagnostics of the first phase that failed.
+ * The registered shot's artifacts or errors from the first unsuccessful phase.
  *
- * The phases run in order: registration, build, program contract and advice,
- * stage, blocking, resumed stage, performance, contract realization, and
- * continuity. An exception from the builder or any later phase is translated
- * into a diagnostic rather than thrown, so a caller handles one value.
+ * Once the staged performance can be measured, a refusal can also retain the
+ * source and its measured artifacts. Continuity retains only resolved actors.
  */
-export type IAutoMovieCompiledDefinedShot =
-  | IAutoMovieCompiledDefinedShotSuccess
-  | IAutoMovieCompiledDefinedShotFailure;
+export type IAutoMovieCompiledDefinedShot = IAutoMovieResult<
+  IAutoMovieCompiledDefinedShot.IData,
+  IAutoMovieAuthoringDiagnostic,
+  IAutoMovieCompiledDefinedShot.IPartialData | null
+>;
 
-/** Named shapes of `IAutoMovieCompiledDefinedShot`. */
 export namespace IAutoMovieCompiledDefinedShot {
-  /**
-   * The `continuity` of the `success: true` variant of
-   * `IAutoMovieCompiledDefinedShot`.
-   */
-  export interface ISuccessContinuity {
-    /**
-     * State at shot-local time zero. When the runtime supplied a previous beat,
-     * each actor present in both keeps that beat's gait phase, root velocity,
-     * foot plants and mount.
-     */
+  /** Independently checked shot output and its boundary state. */
+  export interface IData extends IPartialData {
+    /** Opening and closing state for all staged actors. */
+    continuity: IContinuity;
+  }
+
+  /** Artifacts retained when measurement or continuity refuses. */
+  export interface IPartialData {
+    /** Staged scene, performed shot and motion, and cloned source event samples. */
+    source: IAutoMovieShotSourceOutput;
+
+    /** Opening and closing state for resolved actors, or null if unavailable. */
+    continuity: IContinuity | null;
+
+    /** Measured outcomes against the registered shot contract. */
+    realization: IAutoMovieCompiledContractRealization;
+
+    /** The runtime's physics proposals and author decisions, cloned and unapplied. */
+    advice: readonly IAutoMovieShotPhysicsAdvice[];
+  }
+
+  /** Continuity passed to and from the compiled shot. */
+  export interface IContinuity {
+    /** Shot-local time zero after resuming any previous beat. */
     opening: IAutoMovieBeatEndState;
 
-    /** State at the exclusive shot end, the next beat's `previous`. */
+    /** State at the exclusive end, available to the following beat. */
     closing: IAutoMovieBeatEndState;
   }
 }

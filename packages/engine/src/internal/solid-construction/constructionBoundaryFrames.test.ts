@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { IAutoMovieLoftChain, IAutoMovieLoftSectionFrame } from "@automovie/interface";
 
 
@@ -24,9 +25,9 @@ describe("constructionBoundaryFrames", () => {
   });
 
   test("refuses a layer without the complete frame jet", () => {
-    assert.deepEqual(constructionBoundaryFrames({ ...layer(), frameCurvatures: undefined }), {
-      success: false,
-      reason: "A shared native end needs actual complete frame2.",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(constructionBoundaryFrames({ ...layer(), frameCurvatures: undefined })),
+      "A shared native end needs actual complete frame2.",
+    );
   });
 });

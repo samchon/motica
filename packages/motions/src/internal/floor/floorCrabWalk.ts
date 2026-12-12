@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanCrabWalk,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -14,8 +13,8 @@ import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut
  */
 export function floorCrabWalk(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrabWalk.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const { phases, base }: IAutoMovieMotionHumanBase.IPreparedCrabWalk =
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const crawl: ReturnType<typeof AutoMovieMotionHumanBase.prepareCrabWalk> =
     AutoMovieMotionHumanBase.prepareCrabWalk(context, context.params, {
       settle: {
         type: "range",
@@ -45,7 +44,9 @@ export function floorCrabWalk(
         scatter: [0.12, 0.05],
       },
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!crawl.success) return crawl;
+  const { phases, base }: IAutoMovieMotionHumanBase.IPreparedCrabWalk = crawl.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {
       getUp: [
         {
@@ -57,7 +58,7 @@ export function floorCrabWalk(
       ],
     },
     phases,
-    base,
+    base: { ...crawl, value: base },
     parts: [],
   });
 }

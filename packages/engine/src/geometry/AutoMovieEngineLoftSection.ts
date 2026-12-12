@@ -1,7 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionJet,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftSection";
@@ -25,7 +28,7 @@ export namespace AutoMovieEngineLoftSection {
   export function phase(
     chain: IAutoMovieLoftChain,
     station: number,
-  ): ((phi: number) => IAutoMovieLoftSectionPhase) | null {
+  ): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase> | null, IAutoMovieGeometryError, null> {
     return implementation.phase(chain, station);
   }
 
@@ -33,7 +36,7 @@ export namespace AutoMovieEngineLoftSection {
   export function jet(
     chain: IAutoMovieLoftChain,
     station: number,
-  ): ((phi: number) => IAutoMovieLoftSectionJet) | null {
+  ): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionJet> | null, IAutoMovieGeometryError, null> {
     return implementation.jet(chain, station);
   }
 }

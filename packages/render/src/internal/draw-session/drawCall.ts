@@ -16,8 +16,7 @@ export async function drawCall(
   call: IAutoMovieDrawCall,
 ): Promise<IAutoMovieDrawResult> {
   const parts: IReadDrawResultParts = await drawCallParts(loaded, call);
-  return {
-    ...parts.metadata,
-    pixels: encodeDrawBase64(parts.rawPixels),
-  };
+  const pixels: string = encodeDrawBase64(parts.rawPixels);
+  loaded.packedBuffers.push(parts.rawPixels);
+  return { ...parts.metadata, pixels };
 }

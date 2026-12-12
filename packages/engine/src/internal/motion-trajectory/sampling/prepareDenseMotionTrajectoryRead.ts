@@ -50,7 +50,8 @@ export function prepareDenseMotionTrajectoryRead(
     orientation: (t: number): IAutoMovieQuaternion | null =>
       copyMotionTrajectoryQuaternion(quaternion(locate(t))),
     at: (t: number): IAutoMovieIntegrateMotionTrajectory.IState => {
-      if (t >= end) return { x: final.x.slice(), q: copyMotionTrajectoryQuaternion(final.q) };
+      if (t >= end || steps.length === 0)
+        return { x: final.x.slice(), q: copyMotionTrajectoryQuaternion(final.q) };
       const located: IMotionTrajectoryIntervalResult = locate(t)!;
       const { index, u }: IMotionTrajectoryIntervalResult = located;
       const { x, increments }: IDenseReader = readers[index]!;

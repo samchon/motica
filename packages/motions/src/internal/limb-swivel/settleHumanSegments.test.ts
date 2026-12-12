@@ -3,8 +3,10 @@ import { test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanAuthoring,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanSegment,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
@@ -19,6 +21,7 @@ import { preparePosedHumanFrame } from "../frame-composition/preparePosedHumanFr
 import { prepareHumanLimbReference } from "../mobility-aids/crutches/prepareHumanLimbReference";
 import { composeHumanSegment } from "../part-composition/composeHumanSegment";
 import { settleHumanSegments } from "./settleHumanSegments";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Film seconds of the placed action. */
 const START: number = 1;
@@ -163,4 +166,59 @@ test("reading the settled action builds no composition stage", async () => {
     segment.composed.read(START + u * DURATION);
   for (const u of [1, 0, 0.5]) segment.composed.leaf(START + u * DURATION);
   assert.equal(reads.count, 0);
+});
+
+test("a refused placed writer keeps its posture without publishing delivery", async (): Promise<void> => {
+  const { view, segment }: Awaited<ReturnType<typeof carrier>> = await carrier();
+  const declined: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
+    kind: "reach",
+    axis: "delivery",
+    value: "rightHand",
+    reason: "the placed wrist cannot reach the delivery site",
+    fix: "move the site closer to the carrier",
+  }, START);
+  segment.motion = {
+    ...segment.motion,
+    events: [{ name: "delivered", time: DURATION }],
+    tracks: segment.motion.tracks.map((track: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack =>
+      track.type === "posture" ? { ...track, preparePlaced: (): typeof declined => declined } : track),
+  };
+  const diagnostics: IAutoMovieMotionError[] = [];
+  settleHumanSegments({ ...view, diagnostics });
+  assert.deepEqual(diagnostics.map(({ path }) => path), ["delivery"]);
+  assert.equal(segment.attempted, true);
+  assert.deepEqual(segment.motion.events, []);
+  assert.ok(segment.motion.tracks.some((track: IAutoMovieMotionHumanPreparedTrack): boolean =>
+    track.type === "posture" && track.name === "carrier"));
+});
+
+test("reports the fitted carry miss without publishing the attempted action's events", async (): Promise<void> => {
+  const { view, segment }: Awaited<ReturnType<typeof carrier>> = await carrier();
+  const person: IAutoMovieMotionHumanSegment.IPerson = view.people[0]!;
+  const held: IAutoMovieMotionHumanSegment.IHeld = person.holds[0]!;
+  const carry: IAutoMovieMotionHumanSegment.ICarry = held.carry!;
+  person.holds = [{
+    ...held,
+    carry: { ...carry, position: { ...carry.position, x: carry.position.x + 2 } },
+  }];
+  segment.motion = {
+    ...segment.motion,
+    events: [{ name: "delivered", time: DURATION }],
+  };
+  const diagnostics: IAutoMovieMotionError[] = [];
+  settleHumanSegments({ ...view, diagnostics });
+  const miss: IAutoMovieMotionError | undefined =
+    diagnostics.find((error: IAutoMovieMotionError): boolean => error.axis === "carry");
+  assert.ok(miss !== undefined);
+  assert.equal(miss.kind, "reach");
+  assert.equal(miss.performer, person.performer.subject);
+  assert.equal(miss.act, segment.name);
+  assert.equal(miss.location?.filmTime, START);
+  assert.ok(miss.location?.point !== undefined);
+  assert.ok(typeof miss.value === "number" && miss.value > 1);
+  assert.equal(segment.attempted, true);
+  assert.deepEqual(segment.motion.events, []);
+  assert.ok(segment.motion.tracks.some((track: typeof segment.motion.tracks[number]): boolean =>
+    track.type === "posture" && track.name === "carrier"));
+  assert.ok(segment.composed.read(START).fits.admission?.success === false);
 });

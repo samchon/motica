@@ -68,14 +68,6 @@ export namespace IAutoMovieIntegrateAirborneRotation {
     >;
 
     /**
-     * Optional caller-owned unique token correlating this flight's trajectory
-     * failures with its caller. Omitted, this integration creates its own
-     * token. Histories receive no token; nested failures with another scope
-     * pass through unchanged.
-     */
-    errorScope?: symbol;
-
-    /**
      * Momentum directions whose forward sensitivities are integrated with the
      * orientation. Each returned tangent is in the instantaneous body's frame,
      * radians per unit change of the corresponding direction. Absent, none are

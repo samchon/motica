@@ -1,4 +1,4 @@
-import { SCENE_FPS, SceneTake } from "@automovie/gallery";
+import { playgroundRefusal, SCENE_FPS, SceneTake } from "@automovie/gallery";
 import type { IPlaygroundComposition, IScene } from "@automovie/gallery";
 import { TakeClient } from "../takes/TakeClient";
 import { digestSceneComposition } from "./internal/scene-take-key/digestSceneComposition";
@@ -11,19 +11,31 @@ import { digestSceneComposition } from "./internal/scene-take-key/digestSceneCom
  * @param scene The scene's record; its composition must not be null.
  * @param take The take's index.
  * @param signal Aborted when the caller stops waiting.
+ * @param preview Whether to sample the SDK's failed performance value.
  * @returns The take or the packages' refusal.
- * @throws {Error} When the scene has no composition or no such take, or the worker fails.
+ * @throws {Error} When the worker fails.
  */
 export function computeSceneTake(
   scene: IScene,
   take: number,
   signal?: AbortSignal,
+  preview?: boolean,
 ): Promise<TakeClient.Result> {
   const chosen: IScene.ITake | undefined = scene.takes[take];
   if (scene.composition === null || chosen === undefined)
-    return Promise.reject(
-      new Error(`The scene ${scene.id} has no composed take ${take}`),
-    );
+    return Promise.resolve({
+      kind: "refusal",
+      value: null,
+      refusal: playgroundRefusal([{
+        domain: "constraint", kind: "type", severity: "error",
+        path: scene.composition === null ? "composition" : "takes",
+        value: scene.composition === null ? null : take,
+        location: { subject: scene.id },
+        expected: "an authored composition and a declared take",
+        reason: `The scene ${scene.id} has no composed take ${take}`,
+        fix: "Supply a composition and select a declared take.",
+      }]),
+    });
   // The key is the content of the composition the take performs, never the
   // scene's id: a saved address builds a new composition under one id, a
   // reloaded scene module rebuilds a record under its id, and a motion's trial
@@ -39,5 +51,6 @@ export function computeSceneTake(
     composition,
     SCENE_FPS,
     signal,
+    preview,
   );
 }

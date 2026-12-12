@@ -1,7 +1,6 @@
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 
-export function prepareSplitForkSkinInvalid(reason: string): never {
-  throw new AutoMovieEngineLoftAdmissionError(
-    "The split fork chart " + reason + ".",
-  );
+/** Name why the fork tangent chart cannot supply a sample. */
+export function prepareSplitForkSkinInvalid(reason: string): ReturnType<typeof refuseGeometry> {
+  return refuseGeometry("construction", `the split fork chart ${reason}`);
 }

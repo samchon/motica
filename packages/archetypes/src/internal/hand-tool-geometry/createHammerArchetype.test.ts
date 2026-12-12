@@ -5,6 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createHammerArchetype } from "./createHammerArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -25,7 +26,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("caps the drawn length with a 3 cm head across the handle's top", (): void => {
   for (const seed of [0, 1, 2]) {
-    const hammer = createHammerArchetype({}, seed);
+    const hammer = requireArchetypeFixture(createHammerArchetype({}, seed));
     const length: number = figure(hammer.dimensions, "length");
     const head = archetypeExtent(hammer, "y", ["head"]);
     close(head.high, length, `top ${seed}`);
@@ -36,13 +37,13 @@ test("caps the drawn length with a 3 cm head across the handle's top", (): void 
 });
 
 test("makes the steel head the heavier part though the handle is the larger", (): void => {
-  const masses = createHammerArchetype({}, 1).masses;
+  const masses = requireArchetypeFixture(createHammerArchetype({}, 1)).masses;
   assert(masses.head !== undefined && masses.handle !== undefined);
   assert.ok(masses.head > masses.handle, `${masses.head} over ${masses.handle}`);
 });
 
 test("strikes with the head's +Z face and grips the handle at its butt", (): void => {
-  const hammer = createHammerArchetype({}, 1);
+  const hammer = requireArchetypeFixture(createHammerArchetype({}, 1));
   const length: number = figure(hammer.dimensions, "length");
   const face: IAutoMovieAffordance = hammer.affordance("face");
   near(face.frame.translation, { x: 0, y: length - 0.015, z: 0.055 });

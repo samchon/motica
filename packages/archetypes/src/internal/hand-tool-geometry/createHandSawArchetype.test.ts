@@ -7,6 +7,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { HAND_TOOL_DRAW_BLADE_DEPTH } from "./HAND_TOOL_DRAW_BLADE_DEPTH";
 import { HAND_TOOL_DRAW_GRIP } from "./HAND_TOOL_DRAW_GRIP";
 import { createHandSawArchetype } from "./createHandSawArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -27,7 +28,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("runs the blade from the heel to the drawn length at the read tooth depth", (): void => {
   for (const seed of [0, 1, 2]) {
-    const saw = createHandSawArchetype({}, seed);
+    const saw = requireArchetypeFixture(createHandSawArchetype({}, seed));
     const length: number = figure(saw.dimensions, "length");
     const blade = archetypeExtent(saw, "y", ["blade"]);
     close(blade.high, length, `tip ${seed}`);
@@ -39,7 +40,7 @@ test("runs the blade from the heel to the drawn length at the read tooth depth",
 
 test("sets the grip across the heel, square to the line to the tooth line's middle", (): void => {
   for (const seed of [0, 1, 2]) {
-    const saw = createHandSawArchetype({}, seed);
+    const saw = requireArchetypeFixture(createHandSawArchetype({}, seed));
     const length: number = figure(saw.dimensions, "length");
     const blade: number = figure(saw.dimensions, "blade");
     const heel: number = length - blade;
@@ -55,7 +56,7 @@ test("sets the grip across the heel, square to the line to the tooth line's midd
 });
 
 test("closes the heel cheeks from the grip's ends to the blade root", (): void => {
-  const saw = createHandSawArchetype({}, 1);
+  const saw = requireArchetypeFixture(createHandSawArchetype({}, 1));
   const heel: number = figure(saw.dimensions, "length") - figure(saw.dimensions, "blade");
   const front = archetypeExtent(saw, "z", ["heelFront"]);
   const back = archetypeExtent(saw, "z", ["heelBack"]);
@@ -65,7 +66,7 @@ test("closes the heel cheeks from the grip's ends to the blade root", (): void =
 });
 
 test("cuts with the tooth line along +Z over the blade's length", (): void => {
-  const saw = createHandSawArchetype({}, 1);
+  const saw = requireArchetypeFixture(createHandSawArchetype({}, 1));
   const length: number = figure(saw.dimensions, "length");
   const blade: number = figure(saw.dimensions, "blade");
   const face: IAutoMovieAffordance = saw.affordance("face");

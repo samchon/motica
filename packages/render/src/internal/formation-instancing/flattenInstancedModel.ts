@@ -1,4 +1,4 @@
-import type { IAutoMovieModel } from "@automovie/interface";
+import type { IAutoMovieConstraintError, IAutoMovieModel, IAutoMovieResult } from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IAutoMovieRenderBakeFormationCycleProps } from "../../scene/IAutoMovieRenderBakeFormationCycleProps";
@@ -41,7 +41,8 @@ export function flattenInstancedModel(
   model: IAutoMovieModel,
   owner: string = `Instanced runtime model "${model.id}"`,
   bake?: Pick<IAutoMovieRenderBakeFormationCycleProps, "samples" | "takes">,
-): IInstancedModelRepresentation {
+  path?: string,
+): IAutoMovieResult<IInstancedModelRepresentation, IAutoMovieConstraintError, IInstancedModelRepresentation | null> {
   const built: ReturnType<typeof buildSceneModel> = buildSceneModel(model);
   const sourceResources: readonly IOwnedResource[] =
     collectOwnedResources(built.object);
@@ -52,26 +53,31 @@ export function flattenInstancedModel(
     if (isSkinnedMesh(object)) temporary.add(object.skeleton);
   });
   let representation: IInstancedGeometry | undefined;
+  let refusal: IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> | undefined;
+  let bakeErrors: readonly IAutoMovieConstraintError[] | undefined;
   let cycle: IAutoMovieRenderFormationCycle | null = null;
   try {
     built.object.updateMatrixWorld(true);
     const parts: ReturnType<typeof collectSceneMeshes> = collectSceneMeshes(
       built.object,
     );
-    representation = flattenRigidParts(parts, owner);
+    const flattened: ReturnType<typeof flattenRigidParts> = flattenRigidParts(parts, owner, path);
+    if (flattened.success) representation = flattened.value;
+    else refusal = flattened;
     // Geometry first, then the bake: baking poses the built object, and the
     // flattened vertices above are the rest-space ones the bake's matrices are
     // measured against.
-    cycle =
-      bake === undefined
-        ? null
-        : bakeFormationCycle({
+    if (bake !== undefined && refusal === undefined) {
+      const baked: ReturnType<typeof bakeFormationCycle> = bakeFormationCycle({
             model,
             built,
             parts,
             samples: bake.samples,
             ...(bake.takes === undefined ? {} : { takes: bake.takes }),
           });
+      cycle = baked.value;
+      if (!baked.success) bakeErrors = baked.errors;
+    }
   } catch (error) {
     // The source collection already holds the skinned meshes' skeletons.
     reportSceneRetirement(
@@ -88,6 +94,12 @@ export function flattenInstancedModel(
       { error },
     );
     throw error;
+  }
+  if (refusal !== undefined) {
+    reportSceneRetirement(sourceResources.map(
+      (resource: IOwnedResource): (() => void) => (): void => resource.dispose(),
+    ));
+    return refusal;
   }
   try {
     reportSceneRetirement(
@@ -120,5 +132,8 @@ export function flattenInstancedModel(
     );
     throw error;
   }
-  return { ...representation!, cycle };
+  const value: IInstancedModelRepresentation = { ...representation!, cycle };
+  return bakeErrors === undefined
+    ? { success: true, value }
+    : { success: false, value, errors: bakeErrors };
 }

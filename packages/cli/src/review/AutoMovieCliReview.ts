@@ -7,7 +7,7 @@ import { runReviewCommand } from "../internal/review/runReviewCommand";
 import type { AutoMovieCliReviewTypes } from "./AutoMovieCliReviewTypes";
 import type { IAutoMovieCliReviewObservation } from "./IAutoMovieCliReviewObservation";
 
-/** Public operations for Inspector playback and file-bound review receipts. */
+/** Public operations for inspector playback and file-bound review receipts. */
 export namespace AutoMovieCliReview {
   /**
    * Command options admitted by `readOptions`, written `--<name>`; the
@@ -15,7 +15,7 @@ export namespace AutoMovieCliReview {
    */
   export const OPTIONS: readonly string[] = REVIEW_OPTIONS;
 
-  /** Admit exactly one Inspector recording or file-bound review request. */
+  /** Admit exactly one inspector recording or file-bound review request. */
   export function readOptions(
     values: ReadonlyMap<string, string>,
   ): AutoMovieCliReviewTypes.Options {
@@ -46,7 +46,7 @@ export namespace AutoMovieCliReview {
     return reviewPublishedFile(props);
   }
 
-  /** Record real-time playback of an Inspector page. */
+  /** Record real-time playback of an inspector page. */
   export async function recordPlayback(
     props: AutoMovieCliReviewTypes.PlaybackProps,
   ): Promise<AutoMovieCliReviewTypes.PlaybackRecord> {

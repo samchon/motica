@@ -3,10 +3,13 @@ import {
   AutoMovieEngineMath,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanFormationTrajectory,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IFormationTrajectorySpan } from "./IFormationTrajectorySpan";
 import type { IFormationTrajectorySpanHeadings } from "./IFormationTrajectorySpanHeadings";
 import type { IPlace as IFormationTrajectoryFramePlace } from "./formation-trajectory-frame/IPlace";
@@ -17,18 +20,19 @@ import { readFormationTrajectoryHeadings } from "./readFormationTrajectoryHeadin
  * moves (or as its samples say), kept while it stands. Each span between two
  * samples is one record, its differences and its heading laid once.
  *
- * Moved unchanged from `HumanFormation` to keep that file under the
- * repository's 500-line limit; its caller and behaviour are unchanged.
- *
  * @param frame The trajectory frame.
- * @returns The frame's origin and heading at a film second.
- * @throws {RangeError} When the trajectory has no sample.
+ * @returns A reader of the frame's origin and heading, or a finding if it has no samples.
  */
 export function prepareFormationTrajectoryFrame(
   frame: IAutoMovieMotionHumanFormationTrajectory,
-): (t: number) => IFormationTrajectoryFramePlace {
+): IAutoMovieResult<(t: number) => IFormationTrajectoryFramePlace, IAutoMovieMotionError, null> {
   const s: readonly IAutoMovieMotionHumanFormation.ISample[] = frame.samples;
-  if (s.length === 0) throw new RangeError("A trajectory frame has no samples");
+  if (s.length === 0)
+    return refuseHumanMotion({
+      kind: "parameter", axis: "frame.samples", value: 0,
+      reason: "A trajectory frame has no samples",
+      fix: "give the trajectory at least one sampled place",
+    });
 
   // The heading of the last moving span at or before a span, else of the
   // first after it.
@@ -65,7 +69,7 @@ export function prepareFormationTrajectoryFrame(
     (index: number): number => s[index]!.time,
     "next",
   );
-  return (t: number): IFormationTrajectoryFramePlace => {
+  const read: (t: number) => IFormationTrajectoryFramePlace = (t: number): IFormationTrajectoryFramePlace => {
     // The last span start at or before the time, at most the second to last
     // sample, found by bisection: a steered crowd's trajectory holds a sample
     // every film frame, and every member reads it at every frame.
@@ -82,4 +86,5 @@ export function prepareFormationTrajectoryFrame(
         r.turn !== undefined ? r.a.heading! + r.turn * u : r.kept,
     };
   };
+  return { success: true, value: read };
 }

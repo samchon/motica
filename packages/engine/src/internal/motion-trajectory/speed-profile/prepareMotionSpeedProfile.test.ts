@@ -6,13 +6,15 @@ import { prepareMotionSpeedProfile } from "./prepareMotionSpeedProfile";
 
 describe("prepareMotionSpeedProfile", () => {
   test("traverses and inverts a capped rest-to-rest trapezoid", (): void => {
-    const profile: IAutoMovieSpeedProfile.IProfile = prepareMotionSpeedProfile({
+    const result: ReturnType<typeof prepareMotionSpeedProfile> = prepareMotionSpeedProfile({
       start: 7,
       speed: 0,
       acceleration: 2,
       deceleration: 2,
       stretches: [{ kind: "distance", length: 9, cap: 3, speed: 0 }],
     });
+    assert.ok(result.success);
+    const profile: IAutoMovieSpeedProfile.IProfile = result.value;
 
     assert.deepEqual(
       profile.phases.map((phase) => phase.end),

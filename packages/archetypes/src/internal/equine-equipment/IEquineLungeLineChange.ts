@@ -6,6 +6,10 @@ export interface IEquineLungeLineChange {
   /** Film second the line hand starts in to the middle. */
   from: number;
 
-  /** Seconds each of the three phases takes, positive. */
+  /**
+   * Seconds each of the three phases takes, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   phase: number;
 }

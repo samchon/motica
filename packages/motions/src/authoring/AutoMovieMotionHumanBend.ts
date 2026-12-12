@@ -1,6 +1,8 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBend,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
@@ -254,15 +256,29 @@ export namespace AutoMovieMotionHumanBend {
    * @returns The reader, of the posture or its trunk, the wrist's place and the
    *   hand's rotation: the elbow's place, world metres, usable as a bend hint;
    *   the `fallback` preset's hint when no place is allowed.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `elbow`, when the wrist is
+   *   A failed result reports `reach` on `elbow`, when the wrist is
    *   farther from the shoulder than the arm is long or no place on the circle
    *   is allowed, and no `fallback` is given.
    */
   export function prepareSolve(
+    props: Required<IFixed>,
+  ): PresetReader;
+  export function prepareSolve(
     props: IFixed,
-  ): (moment: IMoment) => IAutoMovieVector3 {
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+  export function prepareSolve(
+    props: IFixed,
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
     return prepareHumanBendSolve(props, prepareArm);
   }
+
+  /** A requested preset supplies an elbow when there is no exact solution. */
+  export type PresetReader = (moment: IMoment) =>
+    IAutoMovieResult.ISuccess<IAutoMovieVector3, IAutoMovieMotionError>;
+
+  /** A fixed posture's wrist reader with an explicit preset. */
+  export type PlacedPresetReader = (goal: IGoal) =>
+    IAutoMovieResult.ISuccess<IAutoMovieVector3, IAutoMovieMotionError>;
 
   /** One authored wrist and posture on the action clock. */
   export interface ISolveKey extends IMoment {
@@ -280,14 +296,13 @@ export namespace AutoMovieMotionHumanBend {
    * @param keys Fixed requests in finite, strictly increasing action seconds.
    * @returns A reader of the stored hint in world metres at an exact key, or
    *   undefined elsewhere. Reading a key does not fit or interpolate it.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for non-finite or
-   *   non-increasing key times, or `reach` on `elbow` for a key without an
+   *   A failed result reports `parameter` for non-increasing key times, or `reach` on `elbow` for a key without an
    *   allowed hint or fallback.
    */
   export function prepareSolveKeys(
     props: IFixed,
     keys: readonly ISolveKey[],
-  ): (t: number) => IAutoMovieVector3 | undefined {
+  ): ReturnType<typeof prepareHumanBendSolveKeys> {
     return prepareHumanBendSolveKeys(props, keys, prepareArm);
   }
 
@@ -302,12 +317,18 @@ export namespace AutoMovieMotionHumanBend {
    * @param props The body, the arm and the `fallback`.
    * @returns The stage of the posture or its trunk, then the reader of a wrist
    *   place and optional hand rotation. The hint is in world metres.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `elbow` when reading a goal
+   *   A failed result reports `reach` on `elbow` when reading a goal
    *   without an admissible place or a fallback.
    */
   export function prepareSolveAt(
+    props: Required<IFixed>,
+  ): (placed: IPlaced) => PlacedPresetReader;
+  export function prepareSolveAt(
     props: IFixed,
-  ): (placed: IPlaced) => (goal: IGoal) => IAutoMovieVector3 {
+  ): (placed: IPlaced) => (goal: IGoal) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+  export function prepareSolveAt(
+    props: IFixed,
+  ): (placed: IPlaced) => (goal: IGoal) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
     return prepareHumanBendSolveAt(props, prepareArm);
   }
 
@@ -320,13 +341,19 @@ export namespace AutoMovieMotionHumanBend {
    * @param props The body, the arm and the `fallback`.
    * @returns The reader, of the posture or its trunk, the wrist's place and the
    *   hand's rotation: the elbow's place, world metres, usable as a bend hint.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `elbow`, offering the
+   *   A failed result reports `reach` on `elbow`, offering the
    *   `natural` elbow, when the wrist is out of reach or no place on the
    *   circle is allowed, and no `fallback` is given.
    */
   export function prepareLevel(
+    props: Required<IFixed>,
+  ): PresetReader;
+  export function prepareLevel(
     props: IFixed,
-  ): (moment: IMoment) => IAutoMovieVector3 {
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+  export function prepareLevel(
+    props: IFixed,
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
     return prepareHumanBendLevel(props, prepareArm);
   }
 
@@ -342,13 +369,19 @@ export namespace AutoMovieMotionHumanBend {
    * @param props The body, the arm and the `fallback`.
    * @returns The reader, of the posture or its trunk, the wrist's place and the
    *   hand's rotation: the elbow's place, world metres, usable as a bend hint.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `elbow`, offering the
+   *   A failed result reports `reach` on `elbow`, offering the
    *   `natural` elbow, when the wrist is out of reach or no place on the
    *   circle is allowed, and no `fallback` is given.
    */
   export function prepareForearmLevel(
+    props: Required<IFixed>,
+  ): PresetReader;
+  export function prepareForearmLevel(
     props: IFixed,
-  ): (moment: IMoment) => IAutoMovieVector3 {
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+  export function prepareForearmLevel(
+    props: IFixed,
+  ): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
     return prepareHumanBendForearmLevel(props, prepareArm);
   }
 

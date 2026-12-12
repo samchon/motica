@@ -17,13 +17,14 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { humanFootHeadingPitch } from "../foot-support/humanFootHeadingPitch";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { footPivot } from "./footPivot";
 import { footRock } from "./footRock";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 interface IFootFrame {
   point: IAutoMovieVector3;
@@ -35,20 +36,20 @@ interface IFootFrame {
  * `lead` 0.3 s, `on` 1.2 s and `off` 0.3 s over its standing base.
  */
 let context: IAutoMovieMotionHumanActionContext;
-let phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequence>;
+let phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult>["value"]>;
 let base: (time: number) => IAutoMovieMotionHumanPosture;
 let left: (posture: IAutoMovieMotionHumanPosture) => IFootFrame;
 let socket: (goal: IFootFrame, point: "ball" | "heel") => IAutoMovieVector3;
 beforeAll(async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   context = motionActionContext(body, {});
-  phases = AutoMovieMotionHumanPhases.sequence(context, {
+  phases = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lead", length: 0.3, still: true, event: false },
       { name: "on", length: 1.2, still: true },
       { name: "off", length: 0.3, still: true },
     ],
-  });
+  }));
   base = act([]);
   const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
   const feet = body.poseResolution.prepareBones(["leftFoot"]);
@@ -68,11 +69,11 @@ beforeAll(async () => {
 const act = (parts: IAutoMovieMotionHumanPreparedPart[]): ((time: number) => IAutoMovieMotionHumanPosture) => {
   const read = AutoMovieMotionHumanEvaluator.prepareRead(
     context.body,
-    AutoMovieMotionHumanAuthoring.prepare(context, {
+    requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts,
-    }),
+    })),
   );
   return (time) => read(time, [], undefined, context.entry.posture);
 };
@@ -86,16 +87,6 @@ const rock = (point: "ball" | "heel", angle: number): IAutoMovieMotionHumanFoot.
   end: "off",
 });
 
-const refusal = (run: () => unknown): AutoMovieMotionHumanRefusal | undefined => {
-  try {
-    run();
-  } catch (error) {
-    assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-    return error;
-  }
-  return undefined;
-};
-
 void describe("footRock", () => {
   test("pitches the foot by its angle about the held socket at the peak and lays it flat at the window's ends", () => {
     const on: number = phases.time("on");
@@ -104,7 +95,7 @@ void describe("footRock", () => {
       ["ball", 20, -1],
       ["heel", 10, 1],
     ] as const) {
-      const rocked = act([footRock(context, rock(point, angle))]);
+      const rocked: ReturnType<typeof act> = act([requireMotionValue(footRock(context, rock(point, angle)))]);
       const start: IFootFrame = left(base(on));
       const peak: IFootFrame = left(rocked((on + off) / 2));
       assert.ok(AutoMovieEngineVector3.distance(left(rocked(on)).point, start.point) <= 1e-9, point);
@@ -124,8 +115,8 @@ void describe("footRock", () => {
       ["ball", -ankle.minimum],
       ["heel", ankle.maximum],
     ] as const) {
-      assert.equal(refusal(() => footRock(context, rock(point, room))), undefined, point);
-      const beyond = refusal(() => footRock(context, rock(point, room + 1e-6)));
+      requireMotionValue(footRock(context, rock(point, room)));
+      const beyond: ReturnType<typeof readMotionFinding> = readMotionFinding(footRock(context, rock(point, room + 1e-6)));
       assert.deepEqual([beyond?.kind, beyond?.axis], ["parameter", "angle"], point);
       assert.ok(beyond?.feasible?.kind === "range");
       assert.equal(beyond.feasible.maximum, room, point);
@@ -133,7 +124,7 @@ void describe("footRock", () => {
   });
 
   test("refuses an until before its peak", () => {
-    const disordered = refusal(() =>
+    const disordered: ReturnType<typeof readMotionFinding> = readMotionFinding(
       footRock(context, { ...rock("ball", 10), start: "lead", peak: "off", holdEnd: "on", end: "end" }),
     );
     assert.deepEqual([disordered?.kind, disordered?.axis], ["parameter", "until"]);
@@ -142,8 +133,8 @@ void describe("footRock", () => {
   test("replaces a pivot's heading while it rocks about the same ball", () => {
     const gait = { phases, side: "left", point: "ball", start: "start", end: "on" } as const;
     const swing = act([
-      footPivot(context, { ...gait, yaw: 30 }),
-      footRock(context, { ...gait, angle: 20, peak: "on", end: "off" }),
+      requireMotionValue(footPivot(context, { ...gait, yaw: 30 })),
+      requireMotionValue(footRock(context, { ...gait, angle: 20, peak: "on", end: "off" })),
     ]);
     const start: IFootFrame = left(base(0));
     const peak: IFootFrame = left(swing(phases.time("on")));

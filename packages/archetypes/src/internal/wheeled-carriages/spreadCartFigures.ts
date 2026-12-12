@@ -1,4 +1,6 @@
-import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
+import type { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
+import type { ICartModels } from "./ICartModels";
+import type { ICartDimensionRange } from "./ICartDimensionRange";
 
 /**
  * The least and the greatest read figure of one dimension over a kind's read
@@ -6,12 +8,10 @@ import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
  * with it, in the dimension's unit.
  */
 export function spreadCartFigures(
-  kind: AutoMovieArchetypeCart.Kind,
+  models: ICartModels["figures"][AutoMovieArchetypeCart.Kind],
   dimension: AutoMovieArchetypeCart.Dimension,
-): [number, number] {
-  const figures: number[] = Object.values(
-    AutoMovieArchetypeCart.MODELS.figures[kind] ?? {},
-  )
+): ICartDimensionRange {
+  const figures: number[] = Object.values(models ?? {})
     .map(
       (
         model:
@@ -22,5 +22,5 @@ export function spreadCartFigures(
     .filter(
       (figure: number | undefined): figure is number => figure !== undefined,
     );
-  return [Math.min(...figures), Math.max(...figures)];
+  return { minimum: Math.min(...figures), maximum: Math.max(...figures) };
 }

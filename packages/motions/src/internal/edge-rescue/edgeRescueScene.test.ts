@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanEdgeRescue,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 
 import { humanEdgeRescueRescue } from "../motion-vocabulary/choreography/HumanEdgeRescue";
+import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { motionActionContext } from "../test/motions/motionActionContext";
+import { planEdgeRescue } from "./planEdgeRescue";
+import { prepareEdgeRescueScene } from "./prepareEdgeRescueScene";
 import type { IEdgeRescueTimeline } from "./IEdgeRescueTimeline";
 import { edgeRescueTimeline } from "./edgeRescueTimeline";
 
@@ -47,6 +57,72 @@ test("casts reciprocal partners for the same authored rescue", () => {
       name: "edgeRescue",
       params: { ...scene, role, partner },
     });
+});
+
+test("reports an absent lip on the acting role at its film offset", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const params: IAutoMovieMotionHumanEdgeRescue.IParams = {
+    ledge: "wall", edge: "lip", role: "rescuer", partner: "guest",
+  };
+  const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanEdgeRescue.IParams> = motionActionContext(body, params, {
+    subject: "lead",
+    offset: 2.5,
+    props: [{
+      subject: "wall",
+      points: {},
+      frame: { position: geometry.lip, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+    }],
+  });
+  const result: ReturnType<typeof prepareEdgeRescueScene> =
+    prepareEdgeRescueScene(context, params, body, body);
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.kind, "reach");
+  assert.equal(result.errors[0]!.axis, "edge");
+  assert.equal(result.errors[0]!.value, "lip");
+  assert.deepEqual(result.errors[0]!.location, { subject: "lead", filmTime: 2.5 });
+});
+
+test("returns the same short hold refusal for each rescue role before publishing a plan", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const entry: IAutoMovieMotionHumanPosture = motionActionContext(body, {}).entry.posture;
+  for (const role of humanEdgeRescueRescue.roles) {
+    const partner: string = role === "rescuer" ? "faller" : "rescuer";
+    const params: IAutoMovieMotionHumanEdgeRescue.IParams = {
+      ledge: "wall", edge: "lip", role, partner, hold: 0.1,
+    };
+    const result: ReturnType<typeof planEdgeRescue> = planEdgeRescue(motionActionContext(body, params, {
+      subject: role,
+      offset: 3,
+      partners: [{
+        subject: partner,
+        body,
+        plan: { end: 5, events: [], contacts: [], posture: (): IAutoMovieMotionHumanPosture => entry },
+      }],
+      props: [{
+        subject: "wall",
+        points: {},
+        frame: { position: geometry.lip, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+        affordances: [{
+          id: "lip",
+          kind: "ledge",
+          extent: null,
+          frame: {
+            translation: { x: 0, y: 0, z: 0 },
+            rotation: { x: 0, y: 0, z: 0, w: 1 },
+            scale: { x: 1, y: 1, z: 1 },
+          },
+        }],
+      }],
+    }));
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]!.axis, "hold");
+    assert.equal(result.errors[0]!.value, 0.1);
+    assert.deepEqual(result.errors[0]!.location, { subject: role, filmTime: 3 });
+  }
 });
 
 function samePoint(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {

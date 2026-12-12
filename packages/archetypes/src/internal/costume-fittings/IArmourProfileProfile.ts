@@ -24,8 +24,8 @@ export interface IArmourProfileProfile {
    */
   record: IAutoMovieVector3;
   /**
-   * Nominal covered-section width/height/depth; mail sleeves retain the
-   * independent record spread.
+   * Nominal covered-section width/height/depth; a mail shirt's record keeps
+   * its independent spread.
    */
   outer: IAutoMovieVector3;
   /**
@@ -45,6 +45,8 @@ export interface IArmourProfileProfile {
   /**
    * Positive wall gauge, a minimum on unfitted ellipses, or mail's explicit
    * equivalent wall.
+   *
+   * @exclusiveMinimum 0
    */
   wall: number;
 }

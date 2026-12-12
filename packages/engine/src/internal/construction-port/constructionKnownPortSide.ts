@@ -2,10 +2,12 @@ import type {
   IAutoMovieConstructionKnownPort,
   IAutoMovieConstructionKnownPortSide,
   IAutoMovieConstructionKnownPortSource,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 
 /*
  * Resolve explicit original owners and material/binding references without
@@ -14,7 +16,7 @@ import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngin
 export function constructionKnownPortSide(
   source: IAutoMovieConstructionKnownPortSource,
   input: IAutoMovieConstructionKnownPort.ISide,
-): IAutoMovieConstructionKnownPortSide {
+): IAutoMovieResult<IAutoMovieConstructionKnownPortSide, IAutoMovieGeometryError, null> {
   const field: IAutoMovieSolidSurface | undefined = source.fields.get(
     input.field,
   );
@@ -27,8 +29,8 @@ export function constructionKnownPortSide(
     !input.material ||
     !input.binding
   )
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry("construction",
       "A known port has a missing original field/map/boundary/material/binding owner.",
     );
-  return { field: field!, map: map! };
+  return { success: true, value: { field, map } };
 }

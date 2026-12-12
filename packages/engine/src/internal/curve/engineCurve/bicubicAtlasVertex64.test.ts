@@ -26,7 +26,7 @@ interface IHarness {
   summary: IAutoMovieBicubicAtlasTessellation64.ISummary;
 }
 // The plane's own jet: position (3u, 0, 3v) mm with the y normal, regular unless told otherwise.
-const harness = (jet: IAutoMovieBicubicAtlasVertex64.IJet = (_: number, u: number, v: number) => ({ position: [3 * u, 0, 3 * v], normal: [0, 1, 0], regular: true }), next: number = 0): IHarness => {
+const harness = (jet: IAutoMovieBicubicAtlasVertex64.Jet = (_: number, u: number, v: number) => ({ position: [3 * u, 0, 3 * v], normal: [0, 1, 0], regular: true }), next: number = 0): IHarness => {
   const prepared = bicubicAtlasPlan64(input, ATLAS_SIDES, ATLAS_CORNERS);
   const registered = bicubicAtlasRegistry64(input, prepared, ATLAS_SIDES, ATLAS_CORNERS);
   const phaseMaps: Map<number, IAutoMovieCanonicalBoundaryPhase64[]>[] = [0, 1, 2, 3].map((side: number) => {

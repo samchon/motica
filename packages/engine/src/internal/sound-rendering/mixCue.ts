@@ -6,28 +6,40 @@ import {
 
 import type { IRenderProductionSoundCueSampleRanges } from "./IRenderProductionSoundCueSampleRanges";
 import { accumulateMixSample } from "./accumulateMixSample";
-import { frameToSample } from "./frameToSample";
 import { noiseStream } from "./noiseStream";
+import type { ISoundSampleClock } from "./prepareSoundSampleClock";
 import { seededNoise } from "./seededNoise";
 
-/*
- * Read the admitted source trim at unit sample rate with authored fades, or use
- * the bus stand-in when the asset is absent; no rate reconciliation extends the
- * trim.
+/**
+ * Mix one cue into the stereo master.
+ *
+ * The cue plays its source trim read at unit sample rate under the authored
+ * fades, or the bus stand-in when the asset is absent. No rate reconciliation
+ * extends the trim.
+ *
+ * @param pcm The interleaved stereo mix.
+ * @param sampleRate The plan's sample rate.
+ * @param cue The cue to mix.
+ * @param range The cue's presentation span and source trim in samples.
+ * @param source The adopted mono asset, or undefined to play the stand-in.
+ * @param scoreEnvelope Per-sample gain on the presentation clock, or undefined
+ *   for unity.
+ * @param sampleAtFrame The prepared conversion to the presentation clock.
  */
 export function mixCue(
   pcm: Float32Array<ArrayBufferLike>,
-  plan: IAutoMovieProductionSoundPlan,
+  sampleRate: IAutoMovieProductionSoundPlan["sampleRate"],
   cue: IAutoMovieProductionSoundCue,
   range: IRenderProductionSoundCueSampleRanges,
   source: Float32Array<ArrayBufferLike> | undefined,
   scoreEnvelope: Float32Array | undefined,
+  sampleAtFrame: ISoundSampleClock["at"],
 ): void {
   if (cue.gain === 0) return;
   const start: number = range.presentation.start;
   const length: number = range.presentation.end - start;
-  const fadeIn: number = frameToSample(plan, cue.fadeInFrames);
-  const fadeOut: number = frameToSample(plan, cue.fadeOutFrames);
+  const fadeIn: number = sampleAtFrame(cue.fadeInFrames);
+  const fadeOut: number = sampleAtFrame(cue.fadeOutFrames);
   // Everything constant across the cue, read once. A film-length cue runs this
   // loop tens of millions of times, so a value derived inside it is derived per
   // sample: at half an hour that is the difference between a mix that costs its
@@ -53,7 +65,7 @@ export function mixCue(
       // Derived only where it is used: a cue playing its asset never needs the
       // stand-in, and a film-length cue that computed one anyway would pay for
       // a sound nobody hears.
-      const t: number = at / plan.sampleRate;
+      const t: number = at / sampleRate;
       signal =
         cue.bus === "music"
           ? Math.sin(2 * Math.PI * 110 * t) * 0.18 +

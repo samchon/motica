@@ -12,14 +12,13 @@ export namespace AutoMovieArchetypeLaptop {
    *
    * @param params The manufacturer's model and optional model identifier.
    * @param seed The seed used to select a model when omitted.
-   * @returns The input device and its named contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the requested input is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLaptop.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLaptop.Affordance,
     AutoMovieArchetypeLaptop.Dimension
   > {

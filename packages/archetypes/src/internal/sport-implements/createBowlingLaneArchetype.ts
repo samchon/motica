@@ -4,10 +4,12 @@ import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBand } from "../../core/AutoMovieArchetypeBand";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { AutoMovieArchetypeBowlingLane } from "../../sport/AutoMovieArchetypeBowlingLane";
 import { BOWLING_LANE_PINS } from "./BOWLING_LANE_PINS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A ten-pin lane with the foul line at Z=0, the approach along −Z and the first
@@ -16,9 +18,10 @@ import { BOWLING_LANE_PINS } from "./BOWLING_LANE_PINS";
 export function createBowlingLaneArchetype(
   params: AutoMovieArchetypeBowlingLane.IParams = {},
   seed?: number,
-): AutoMovieArchetype<AutoMovieArchetypeBowlingLane.Affordance, "width"> {
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypeBowlingLane.Affordance, "width"> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<"width"> =
-    new AutoMovieArchetypeDrawSession("bowlingLane", { width: "m" }, seed, {});
+    new AutoMovieArchetypeDrawSession("bowlingLane", { width: "m" }, seed, {}, errors);
   const { width }: Record<"width", number> = draw.dimensions({
     width: AutoMovieArchetypeBand.metres(
       41 * AutoMovieArchetypeUnits.INCH,
@@ -26,6 +29,7 @@ export function createBowlingLaneArchetype(
       "USBC Equipment Specifications, lane width 41.5 ± 0.5 in",
     ),
   });
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeBowlingLane.Affordance,
     "width"
@@ -142,5 +146,5 @@ export function createBowlingLaneArchetype(
       });
     }
   // A fixed lane uses a nominal assembly mass, independent of pin mass.
-  return builder.build(1000);
+  return { success: true, value: builder.build(1000) };
 }

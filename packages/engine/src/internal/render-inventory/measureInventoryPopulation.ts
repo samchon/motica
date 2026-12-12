@@ -45,7 +45,7 @@ export function measureInventoryPopulation(
       source: string,
       metric: AutoMovieRenderMetric,
       cost: number,
-      kind?: NonNullable<IAutoMovieRenderOwnerCost["kind"]>,
+      kind?: IAutoMovieRenderOwnerCost["kind"],
     ) => void;
   } = props;
   // --- every drawn model, measured once at its agreed tier ------------------
@@ -120,15 +120,7 @@ export function measureInventoryPopulation(
   let instanceChunks: number = 0;
   for (const instanceSet of subject.instanceSets ?? []) {
     const prototypes: IAutoMovieCompiledInstancePrototype[] =
-      instanceSet.prototypes ?? [
-        {
-          id: "default",
-          model: instanceSet.model,
-          weight: 1,
-          lod: instanceSet.lod,
-          projectionRadius: instanceSet.projectionRadius,
-        },
-      ];
+      instanceSet.prototypes;
     let worstTriangles: number = 0;
     let worstVertices: number = 0;
     let partsPerChunk: number = 0;

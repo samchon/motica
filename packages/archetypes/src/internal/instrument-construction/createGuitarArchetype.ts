@@ -7,7 +7,7 @@ import { createInstrumentBuild as instrumentBuildCreate } from "./createInstrume
 export function createGuitarArchetype(
   params: AutoMovieArchetypeGuitar.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeGuitar.Affordance,
   AutoMovieArchetypeGuitar.Dimension
 > {

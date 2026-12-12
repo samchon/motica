@@ -21,8 +21,7 @@ describe("AutoMovieMotionProp.articulate", () => {
     track: IAutoMovieMotionProp.ITrack<string>,
   ): IAutoMovieMotionEntityPlan<string> {
     const result:
-      | IAutoMovieMotionProp.ISuccess<string>
-      | IAutoMovieMotionProp.IFailure = AutoMovieMotionProp.articulate<string>(
+      IAutoMovieMotionProp.IArticulateResult<string> = AutoMovieMotionProp.articulate<string>(
       {
         entity: AutoMovieEngineEntity.fromModel(model),
         placement: {
@@ -32,8 +31,8 @@ describe("AutoMovieMotionProp.articulate", () => {
         tracks: [track],
       },
     );
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /** The second the plan publishes `launch:arm`. */
@@ -55,7 +54,9 @@ describe("AutoMovieMotionProp.articulate", () => {
   test("plays a siege engine's swing from its cocked travel up to the published release", () => {
     for (const kind of AutoMovieArchetypeSiegeEngine.KINDS)
       for (const seed of [0, 7]) {
-        const engine = AutoMovieArchetypeSiegeEngine.create({ kind }, seed);
+        const construction = AutoMovieArchetypeSiegeEngine.create({ kind }, seed);
+        assert.equal(construction.success, true);
+        const engine = construction.value;
         const cocked: number = engine.dimensions.cocked!;
         const release: number = engine.dimensions.release!;
         const label: string = `${kind}@${seed}`;
@@ -88,7 +89,9 @@ describe("AutoMovieMotionProp.articulate", () => {
     const LB: number = 0.45359237;
     const FT: number = 0.3048;
     for (const seed of [0, 7]) {
-      const gun = AutoMovieArchetypeCannon.create({ kind: "fieldGun" }, seed);
+      const construction = AutoMovieArchetypeCannon.create({ kind: "fieldGun" }, seed);
+      assert.equal(construction.success, true);
+      const gun = construction.value;
       const run: number = gun.dimensions.recoil!;
       const speed: number = (6.1 * LB * 1439 * FT) / gun.dimensions.mass!;
       const duration: number = (2 * run) / speed;

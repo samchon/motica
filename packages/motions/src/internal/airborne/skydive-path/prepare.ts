@@ -3,7 +3,9 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSkydive,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -41,21 +43,18 @@ import { refusal as skydivePathRefusal } from "./refusal";
  * Parameter hips: The hips at the exit, world metres.
  * Parameter yaw: The exit heading, degrees.
  * Parameter ground: The landing ground's height, world metres.
- * Returns: The path.
- * If the exit is not above the deployment, the
- * deployment leaves too little height for the canopy to open and slow the
- * body before the flare, or the toggles overlap.
+ * Returns: The path or the deployment or toggle finding that prevents it.
  */
 export function prepare(
   p: IAutoMovieMotionHumanSkydive.IParams,
   hips: IAutoMovieVector3,
   yaw: number,
   ground: number,
-): ISkydivePathPath {
+): IAutoMovieResult<ISkydivePathPath, IAutoMovieMotionError, null> {
   const g: number = AutoMovieEngineGravity.STANDARD;
   const height: number = hips.y - ground;
   if (p.deploy <= 0 || height <= p.deploy)
-    throw skydivePathRefusal(
+    return skydivePathRefusal(
       "deploy",
       p.deploy,
       `the exit is ${height.toFixed(1)} m up, not above the ${p.deploy} m deployment`,
@@ -66,7 +65,7 @@ export function prepare(
   const speed: number = TERMINAL * Math.tanh((g * deploy) / TERMINAL);
   const opening: number = (OPEN * (speed + SINK)) / 2;
   if (p.deploy < opening + FLARE)
-    throw skydivePathRefusal(
+    return skydivePathRefusal(
       "deploy",
       p.deploy,
       `a deployment at ${p.deploy} m leaves too little height: the canopy needs ${(opening + FLARE).toFixed(1)} m to open and slow the body before the flare`,
@@ -85,20 +84,16 @@ export function prepare(
       b: IAutoMovieMotionHumanSkydive.IToggle,
     ): number => a.time - b.time,
   );
-  toggles.forEach(
-    (toggle: IAutoMovieMotionHumanSkydive.IToggle, i: number): void => {
-      if (
-        toggle.time < 0 ||
-        toggle.hold <= 0 ||
-        (i > 0 && toggles[i - 1]!.time + toggles[i - 1]!.hold > toggle.time)
-      )
-        throw skydivePathRefusal(
-          `toggles[${i}]`,
-          toggle,
-          "toggle pulls start after opening, last a while and do not overlap",
-        );
-    },
-  );
+  let previousEnd: number = 0;
+  for (const [i, toggle] of toggles.entries()) {
+    if (toggle.time < previousEnd || toggle.hold <= 0)
+      return skydivePathRefusal(
+        `toggles[${i}]`,
+        toggle,
+        "toggle pulls start after opening, last a while and do not overlap",
+      );
+    previousEnd = toggle.time + toggle.hold;
+  }
 
   // The freefall's end, the opening's end and the canopy's arcs.
   const ffHeading: number = yaw + spin * deploy;
@@ -201,12 +196,12 @@ export function prepare(
       ratio: u,
     };
   }
-  return {
+  return { success: true, value: {
     deploy,
     open,
     flare,
     touchdown,
     landing: AutoMovieEngineVector3.scale(flareDirection, TOUCH_FORWARD),
     at,
-  };
+  } };
 }

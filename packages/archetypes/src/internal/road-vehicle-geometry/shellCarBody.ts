@@ -8,13 +8,15 @@ import { CAR_BODY_BUMPER } from "./CAR_BODY_BUMPER";
 import { CAR_BODY_LEADING } from "./CAR_BODY_LEADING";
 import { CAR_BODY_PAINT } from "./CAR_BODY_PAINT";
 import { CAR_RECIPE_BELT } from "./CAR_RECIPE_BELT";
+import { CAR_RECIPE_HANDLE } from "./CAR_RECIPE_HANDLE";
 import { CAR_RECIPE_ROCKER } from "./CAR_RECIPE_ROCKER";
 import type { ICarBodyLayout } from "./ICarBodyLayout";
 
 /**
  * The shell: the floor, the front bumper, the bonnet rising from its leading
- * edge to the windscreen's foot with its lid on a hinge, and the roof on its
- * pillars; `CarRear` builds what the class carries behind the cabin.
+ * edge to the windscreen's foot with its lid on a hinge and a grip at the
+ * lid's leading edge, and the roof on its pillars; `CarRear` builds what the
+ * class carries behind the cabin.
  *
  * @param builder The car under construction.
  * @param l The layout.
@@ -102,6 +104,22 @@ export function shellCarBody(
     extent: null,
     travel: l.d.bonnetSwing!,
     parts: ["bonnet-lid"],
+  });
+  // The opener stands ahead of the car and hooks the lid's leading edge at its middle; the grip rides the hinge.
+  builder.affordance({
+    id: "bonnetGrip",
+    kind: "handle",
+    symmetry: "none",
+    frame: AutoMovieArchetypeFrame.facing(
+      AutoMovieEngineVector3.create(0, lead + lid / 2, l.front),
+      AutoMovieEngineVector3.create(0, 0, 1),
+      AutoMovieEngineVector3.create(1, 0, 0),
+    ),
+    extent: null,
+    grip: "hook",
+    aperture: lid,
+    length: CAR_RECIPE_HANDLE.length,
+    rides: "bonnet",
   });
   builder.box(
     "roof",

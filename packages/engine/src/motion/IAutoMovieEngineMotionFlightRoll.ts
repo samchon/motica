@@ -3,7 +3,11 @@ export interface IAutoMovieEngineMotionFlightRoll {
   /** Selects a roll. */
   type: "roll";
 
-  /** Metres flown through the roll, positive. */
+  /**
+   * Metres flown through the roll, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   length: number;
 
   /** Degrees rolled, nonzero, positive toward the left wing. */

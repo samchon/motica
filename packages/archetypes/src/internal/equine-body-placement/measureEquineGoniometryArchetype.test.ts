@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieArchetypeEquineGoniometry } from "../../animals/AutoMovieArchetypeEquineGoniometry";
 import { measureEquineGoniometryArchetype } from "./measureEquineGoniometryArchetype";
+import { readEquineJointLimits } from "./readEquineJointLimits";
 
 const GONIOMETRY: AutoMovieArchetypeEquineGoniometry.IInput["studyDoi"] = "10.3415/VCOT-15-11-0182";
 
@@ -21,7 +22,11 @@ describe("measureEquineGoniometryArchetype", (): void => {
     assert.ok(nclose(result.includedAngle, 90, 1e-12));
     assert.ok(vclose(result.projectedRays[0], { x: 0, y: 1, z: 0 }, 1e-15));
     assert.ok(vclose(result.projectedRays[1], { x: 0, y: 0, z: 1 }, 1e-15));
-    assert.equal(result.limits, null);
+    // The measured joint's envelope rides along with its reading.
+    const limits = readEquineJointLimits("leftForeCannon").limits;
+    assert.ok(result.limits !== null && limits !== null);
+    assert.equal(result.limits.side, limits.side);
+    assert.ok(nclose(result.limits.flexion, limits.flexion, 1e-12) && nclose(result.limits.extension, limits.extension, 1e-12));
     assert.equal(result.comparison?.position, "between-endpoint-means");
   });
 

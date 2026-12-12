@@ -8,16 +8,17 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanHandPinchBox,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { preparePoseHumanJoints } from "../body-kinematics/preparePoseHumanJoints";
 import { prepareSolveHumanPinchSeed } from "../body-kinematics/prepareSolveHumanPinchSeed";
@@ -34,6 +35,7 @@ import type { HumanPinchShapeSpan } from "./HumanPinchShapeSpan";
 import { humanPinchExtent } from "./humanPinchExtent";
 import { prepareHumanCollidersPlaced } from "./prepareHumanCollidersPlaced";
 import { prepareHumanPinchLowest } from "./prepareHumanPinchLowest";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The precision pinch: the thumb and index pads opposed along one axis, an
@@ -53,8 +55,8 @@ import { prepareHumanPinchLowest } from "./prepareHumanPinchLowest";
  * @param body The body.
  * @param side The hand.
  * @returns The reader of the digit angles, the pads' midpoint and axis, and a
- * box's frame, all relative to the wrist, from what is pinched.
- * @throws `affordance` (axis `item`) where the pads cannot oppose at the
+ * box's frame, all relative to the wrist, from what is pinched. Reports
+ * `affordance` on `item` where the pads cannot oppose at the
  * width; `parameter` (axis `support`) for a support face not square to the
  * pinched faces; `affordance` (axis `support`) where the hand cannot clear
  * the support with the pads still on the faces.
@@ -64,7 +66,8 @@ export function prepareSolveHumanPinch(
   side: IAutoMovieMotionHumanHand.IPinch["side"],
 ): (
   item: IAutoMovieMotionHumanHand.IPinch["item"],
-) => IAutoMovieMotionHumanHand.IPinched {
+  filmTime?: number,
+) => IAutoMovieResult<IAutoMovieMotionHumanHand.IPinched, IAutoMovieMotionError, null> {
   const seed = prepareSolveHumanPinchSeed(body, side);
   const posed = preparePoseBones(body);
   const joined = preparePoseHumanJoints(body);
@@ -79,23 +82,23 @@ export function prepareSolveHumanPinch(
   );
   return (
     item: IAutoMovieMotionHumanHand.IPinch["item"],
-  ): IAutoMovieMotionHumanHand.IPinched => {
+    filmTime?: number,
+  ): IAutoMovieResult<IAutoMovieMotionHumanHand.IPinched, IAutoMovieMotionError, null> => {
     const width: number =
     item.type === "box" ? 2 * item.box.halfExtents.x : item.width;
     const solved: IHumanPinchSeed = seed(width);
     if (!solved.met)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "item",
       value: width,
       reason: `the ${side} thumb and index pads cannot face each other ${(width * 1000).toFixed(1)} mm apart within their joints' ranges`,
       fix: "pinch a narrower pair of faces, or take the item in a grip of the palm",
-    });
+    }, filmTime);
     if (item.type === "width")
     return {
-      joints: solved.joints,
-      contact: solved.contact,
-      axis: solved.axis,
+      success: true,
+      value: { joints: solved.joints, contact: solved.contact, axis: solved.axis },
     };
     const box: IAutoMovieMotionHumanHandPinchBox = item;
 
@@ -116,13 +119,13 @@ export function prepareSolveHumanPinch(
 
     const up: IAutoMovieVector3 = box.support?.normal ?? UP;
     if (Math.abs(AutoMovieEngineVector3.dot(up, LEFT)) > HUMAN_PINCH_PARALLEL)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "support",
       value: AutoMovieEngineVector3.dot(up, LEFT),
       reason: "the face the box rests on is not square to the two x faces the pads pinch",
       fix: "rest the box on a face square to the pinched x faces",
-    });
+    }, filmTime);
 
   // The box's face away from the hand's bulk: the direction square to the
   // axis along which the whole hand stands farthest above the pads' line,
@@ -178,14 +181,14 @@ export function prepareSolveHumanPinch(
       lowered = Math.max(0, HUMAN_PINCH_CONTACT - (lowest(across) - plane));
       const room: number = humanPinchExtent(box.box, up);
       if (lowered > room)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "affordance",
         axis: "support",
         value: lowered,
         feasible: { kind: "range", minimum: 0, maximum: room, unit: "m" },
         reason: `the ${side} hand clears the face the box rests on only with the pads ${(lowered * 1000).toFixed(1)} mm up a face ${(room * 1000).toFixed(1)} mm high`,
         fix: "pinch a taller item, or lift the item by another grip first",
-      });
+      }, filmTime);
     }
     const shape: IAutoMovieRigidTransform = {
       position: AutoMovieEngineVector3.addScaled(middle, across, -lowered),
@@ -193,11 +196,12 @@ export function prepareSolveHumanPinch(
     };
     const posedBox: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareParent(box.box.transform)(shape);
-    return {
+    const value: IAutoMovieMotionHumanHand.IPinched = {
       joints: solved.joints,
       contact: solved.contact,
       axis: solved.axis,
       item: AutoMovieEngineRigidTransform.prepareRelative(wrist)(posedBox),
     };
+    return { success: true, value };
   };
 }

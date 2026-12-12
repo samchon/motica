@@ -28,7 +28,7 @@ describe("prepareAdmit", () => {
         claim("bench", "seat", "seat", 1, 2),
         claim("bench", "back", "back", 1, 3),
       ]),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -37,23 +37,24 @@ describe("prepareAdmit", () => {
       claim("chair", "seat", "seat", 0, 1),
       claim("bench", "arm", "grip", 0, 1),
       claim("bench", "seat", "lean", 0, 1),
-    ])
-      assert.deepEqual(admit([claim("bench", "seat", "seat", 0, 1), refused]), {
-        success: false,
-        type: "role",
-        claim: refused,
-      });
+    ]) {
+      const result = admit([claim("bench", "seat", "seat", 0, 1), refused]);
+      assert.ok(!result.success && result.errors[0]?.cause === "role");
+      assert.equal(result.errors[0]?.claim, refused);
+    }
   });
 
-  test("returns the first refusal in slot declaration order", () => {
+  test("returns all refusals in slot declaration order", () => {
     const backs = [0, 1, 2].map((index) => claim("bench", "back", "back", index / 4, 1));
     const seats = [0, 1].map((index) => claim("bench", "seat", "seat", index / 4, 1));
-    // Each slot overflows; the seat is declared first, so its refusal wins.
-    assert.deepEqual(admit([...backs, ...seats]), {
-      success: false,
-      type: "capacity",
-      conflicts: seats,
-    });
-    assert.deepEqual(admit(backs), { success: false, type: "capacity", conflicts: backs });
+    const result = admit([...backs, ...seats]);
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map(({ cause, conflicts }) => ({ cause, conflicts })), [
+      { cause: "capacity", conflicts: seats },
+      { cause: "capacity", conflicts: backs },
+    ]);
+    const backOnly = admit(backs);
+    assert.ok(!backOnly.success && backOnly.errors[0]?.cause === "capacity");
+    assert.deepEqual(backOnly.errors[0]?.conflicts, backs);
   });
 });

@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadNeckCurves,
   IAutoMovieHumanNeckBoundary,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanNeckBoundaryCreate } from "../internal/body-surface/neck-boundary/humanNeckBoundaryCreate";
@@ -21,7 +23,7 @@ export namespace AutoMovieHumanNeckBoundary {
   export function create(
     controls: IAutoMovieHumanHeadNeckCurves.IOutput,
     station: number,
-  ): IAutoMovieHumanNeckBoundary.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanNeckBoundary.IOutput, IAutoMovieGeometryError, null> {
     return humanNeckBoundaryCreate(controls, station);
   }
 }

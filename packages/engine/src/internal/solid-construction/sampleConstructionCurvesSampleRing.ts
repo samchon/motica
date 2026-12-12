@@ -1,5 +1,6 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidSurface } from "@automovie/interface";
 
+import { solidSurfacePoint } from "../solid-trace/solidSurfacePoint";
 import { CONSTRUCTION_VIEWS_SCALE } from "./CONSTRUCTION_VIEWS_SCALE";
 
 /*
@@ -14,7 +15,7 @@ export function sampleConstructionCurvesSampleRing(
   surface: IAutoMovieSolidSurface,
   station: number,
   ring: Float64Array,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
   /*
    * Samples around the ring.
    */
@@ -31,12 +32,12 @@ export function sampleConstructionCurvesSampleRing(
      * The surface's point there, mm; possibly a vector the surface reuses, so
      * it is read at once.
      */
-    const point: Readonly<[number, number, number]> =
-      surface.point !== undefined
-        ? surface.point(station, phase)
-        : surface.jet(station, phase).p;
+    const sampled = solidSurfacePoint(surface, station, phase);
+    if (!sampled.success) return sampled;
+    const point = sampled.value;
     for (let axis: number = 0; axis < 3; ++axis)
       ring[3 * k + axis] =
         point[axis]! / CONSTRUCTION_VIEWS_SCALE;
   }
+  return { success: true, value: null };
 }

@@ -4,8 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieBuiltEnvironment,
-  IAutoMovieEnvironmentContribution,
-  IAutoMovieEnvironmentModule,
+  IAutoMovieError,
+  IAutoMovieResult,
   IAutoMovieSurface,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -23,24 +23,29 @@ export function emitBuildingStair(
   root: string,
   buildingFrame: IAutoMovieTransform,
   stair: IBuildingPlansStair,
-): void {
+): IAutoMovieResult<null, IAutoMovieError> {
   const key: string = `stairs/${stair.id}`;
-  const makeStair: IAutoMovieEnvironmentModule = createPassage({
+  const makeStair = createPassage({
     kind: "stairs",
     from: "lower",
     to: "upper",
     width: stair.width,
     steps: stair.steps,
   });
-  const localSpan: IAutoMovieEnvironmentContribution = makeStair({
+  const result = makeStair({
     id: `${environment.id}/${key}`,
     seed: undefined,
     frame: AutoMovieEngineTransform.identity(),
-    anchor: (name: string): IAutoMovieTransform => ({
-      ...AutoMovieEngineTransform.identity(),
-      translation: stair.endpoints[name === "lower" ? 0 : 1],
+    anchor: (name: string) => ({
+      success: true,
+      value: {
+        ...AutoMovieEngineTransform.identity(),
+        translation: stair.endpoints[name === "lower" ? 0 : 1],
+      },
     }),
   });
+  if (!result.success) return { ...result, value: null };
+  const localSpan = result.value;
   environment.models.push(...(localSpan.models ?? []));
   const elements: string[] = [];
   for (const piece of localSpan.set ?? []) {
@@ -92,4 +97,5 @@ export function emitBuildingStair(
     },
     elements,
   });
+  return { success: true, value: null, warnings: result.warnings };
 }

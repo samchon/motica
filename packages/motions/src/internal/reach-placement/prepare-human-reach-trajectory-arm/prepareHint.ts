@@ -1,12 +1,12 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanReach,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHumanBend";
-import { prepareHumanFrame } from "../../reference-frames/prepareHumanFrame";
+import type { IHumanReachSample } from "../IHumanReachSample";
+import { prepareHumanReachPole } from "../prepareHumanReachPole";
 import type { IHumanReachTrajectoryGoal } from "../IHumanReachTrajectoryGoal";
 
 /**
@@ -16,7 +16,7 @@ import type { IHumanReachTrajectoryGoal } from "../IHumanReachTrajectoryGoal";
 export function prepareHint(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanReachTrajectoryGoal,
-): (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieVector3 {
+): IHumanReachSample<IAutoMovieVector3> {
   const bend: IAutoMovieMotionHumanReach.IElbow | undefined = props.bend;
   if (bend?.type === "preset")
     return AutoMovieMotionHumanBend.prepareArm(
@@ -24,16 +24,6 @@ export function prepareHint(
       props.side,
       bend.preset,
     );
-  if (bend?.type === "pole") {
-    const pole: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame(
-      context,
-      bend.target,
-    );
-    return (
-      posture: IAutoMovieMotionHumanPosture,
-      t: number,
-    ): IAutoMovieVector3 =>
-      pole((): IAutoMovieMotionHumanPosture => posture).at(t).position;
-  }
+  if (bend?.type === "pole") return prepareHumanReachPole(context, bend.target);
   return AutoMovieMotionHumanBend.prepareHang(context.body, props.side);
 }

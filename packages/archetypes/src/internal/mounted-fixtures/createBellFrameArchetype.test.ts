@@ -5,8 +5,9 @@ import type { IAutoMoviePhysicalShape } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createBellFrameArchetype } from "./createBellFrameArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const BELL = createBellFrameArchetype({}, 71);
+const BELL = requireArchetypeFixture(createBellFrameArchetype({}, 71));
 const SHAPES: IAutoMoviePhysicalShape[] = BELL.shapes();
 
 test("lays the front step on the plinth strip clear of the posts, the plinth on the ground", (): void => {

@@ -1,11 +1,12 @@
 import type {
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryOpenArcIncidence,
   IAutoMovieRecoveryOpenSlabGraph,
-  IAutoMovieRecoverySlabConnectivityGroup,
-  IAutoMovieRecoverySlabGraph,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { findRecoveryComponentRoot } from "../connectivity/findRecoveryComponentRoot";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { joinRecoverySlabComponents } from "./joinRecoverySlabComponents";
 import { prepareRecoverySlabGraph } from "./prepareRecoverySlabGraph";
 
@@ -18,19 +19,23 @@ import { prepareRecoverySlabGraph } from "./prepareRecoverySlabGraph";
  */
 export function prepareRecoveryOpenSlabGraph(
   source: IAutoMovieRecoveryOpenSlabGraph.ISource,
-): (
-  input: IAutoMovieRecoveryOpenSlabGraph.IQuery,
-) => IAutoMovieRecoveryOpenSlabGraph.IResult {
+): IAutoMovieResult<
+  (input: IAutoMovieRecoveryOpenSlabGraph.IQuery) => IAutoMovieResult<IAutoMovieRecoveryOpenSlabGraph.IResult, IAutoMovieRecoveryError.IAdmission, null>,
+  IAutoMovieRecoveryError.IAdmission,
+  null
+> {
   const size: number = source.vertices.length;
   if (source.canon.length !== size || source.heights.length !== size)
-    throw new Error("Open slab source arrays must align");
+    return refuseRecoveryAdmission("$input.vertices", { vertices: size, canonical: source.canon.length, heights: source.heights.length },
+      "One canonical address and one height per source position.", "Open slab source arrays must align",
+      "Supply position, alias and height arrays from the same registered mesh.");
   for (let i: number = 0; i < size; i++) {
-    const p: readonly number[] | undefined = source.vertices[i];
     const c: number = source.canon[i]!;
-    if (p.length !== 3 || c < 0 || c >= size || source.canon[c] !== c)
-      throw new Error(
+    if (c < 0 || c >= size || source.canon[c] !== c)
+      return refuseRecoveryAdmission(`$input.canon[${i}]`, c,
+        `An existing source address in [0, ${size}) that maps to itself.`,
         "Open slab source needs positions and idempotent canonical addresses",
-      );
+        "Point the alias directly to its registered canonical vertex.");
   }
   for (let i: number = 0; i < size; i++) {
     const p: readonly number[] = source.vertices[i]!;
@@ -39,18 +44,16 @@ export function prepareRecoveryOpenSlabGraph(
       source.heights[i] !== source.heights[c] ||
       p.some((x: number, k: number): boolean => x !== source.vertices[c]![k])
     )
-      throw new Error(
-        "Open slab aliases must have identical positions and scalar heights",
-      );
+      return refuseRecoveryAdmission(`$input.canon[${i}]`, {
+        alias: i, canonical: c, position: p, canonicalPosition: source.vertices[c],
+        height: source.heights[i], canonicalHeight: source.heights[c],
+      }, "Identical registered positions and heights for an exact alias.",
+      "Open slab aliases must have identical positions and scalar heights",
+      "Use an independent canonical address for a distinct source point.");
   }
-  const sheet: (
-    input: Omit<
-      IAutoMovieRecoverySlabGraph.IObserveInput,
-      "triangles" | "canon" | "heights"
-    >,
-  ) => IAutoMovieRecoverySlabConnectivityGroup[] = prepareRecoverySlabGraph(
-    source,
-  );
+  const sheet: ReturnType<typeof prepareRecoverySlabGraph> = prepareRecoverySlabGraph(source);
+  if (!sheet.success) return sheet;
+  const observeSheet: (typeof sheet)["value"] = sheet.value;
   const invalid: Set<number> = new Set();
   const invalidVertices: Set<number> = new Set();
   const invalidEdges: Set<string> = new Set();
@@ -145,20 +148,23 @@ export function prepareRecoveryOpenSlabGraph(
       byFace.get(face)!.push(boundary.length);
       boundary.push({ a: edge.a, b: edge.b, face, key });
     }
-  return (
+  function query(
     input: IAutoMovieRecoveryOpenSlabGraph.IQuery,
-  ): IAutoMovieRecoveryOpenSlabGraph.IResult => {
+  ): IAutoMovieResult<IAutoMovieRecoveryOpenSlabGraph.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     if (input.beforeMm >= input.afterMm)
-      throw new Error("Open slab bounds must be increasing");
+      return refuseRecoveryAdmission("$input.afterMm", { beforeMm: input.beforeMm, afterMm: input.afterMm },
+        "An upper slab plane strictly above its lower plane.", "Open slab bounds must be increasing",
+        "Order the physical slab bounds in millimetres.");
     const active: number[] = [];
     const localInvalid: Set<number> = new Set();
     let previous: number = -1,
       orientationWarnings: number = 0;
-    for (const face of input.candidates) {
-      if (face <= previous || face >= source.triangles.length)
-        throw new Error(
+    for (const [index, face] of input.candidates.entries()) {
+      if (!Number.isInteger(face) || face <= previous || face >= source.triangles.length)
+        return refuseRecoveryAdmission(`$input.candidates[${index}]`, face,
+          `An original face address greater than ${previous} and below ${source.triangles.length}.`,
           "Open slab candidates must be increasing original face addresses",
-        );
+          "Use unique source face addresses in increasing order.");
       previous = face;
       const heights: number[] = source.triangles[face]!.map(
         (i: number): number => source.heights[i]!,
@@ -272,14 +278,6 @@ export function prepareRecoveryOpenSlabGraph(
       end: IAutoMovieRecoveryOpenArcIncidence["ends"][number],
       side: "before" | "after",
     ): number | undefined {
-      if (
-        ![end.a, end.b].every(
-          (i: number): boolean => i >= 0 && i < size && source.canon[i] === i,
-        )
-      )
-        throw new Error(
-          "Open arc endpoints must be canonical source addresses",
-        );
       const key: string = `${side}:${end.a === end.b ? `v:${end.a}` : `e:${edgeKey(end.a, end.b)}`}`;
       const found: Set<number> = new Set(
         (contacts.get(key) ?? []).map(
@@ -288,7 +286,15 @@ export function prepareRecoveryOpenSlabGraph(
       );
       return found.size === 1 ? found.values().next().value : undefined;
     }
-    const groups: IAutoMovieRecoverySlabConnectivityGroup[] = sheet({
+    for (const side of ["before", "after"] as const)
+      for (const [index, arc] of input[side].entries())
+        for (const [ordinal, end] of arc.ends.entries())
+          if (source.canon[end.a] !== end.a || source.canon[end.b] !== end.b)
+            return refuseRecoveryAdmission(`$input.${side}[${index}].ends[${ordinal}]`, end,
+              "Two canonical addresses in the registered source mesh.",
+              "Open arc endpoints must be canonical source addresses",
+              "Bind the endpoints to their registered canonical vertices.");
+    const observed: ReturnType<typeof observeSheet> = observeSheet({
       beforeMm: input.beforeMm,
       afterMm: input.afterMm,
       before: input.before.map(
@@ -306,6 +312,7 @@ export function prepareRecoveryOpenSlabGraph(
           component.faces,
       ),
     });
+    if (!observed.success) return observed;
     const result: IAutoMovieRecoveryOpenSlabGraph.IResult = {
       pairs: [],
       unresolved: [],
@@ -315,7 +322,7 @@ export function prepareRecoveryOpenSlabGraph(
           ]
         : [],
     };
-    for (const group of groups) {
+    for (const group of observed.value) {
       let reason: string | null = group.supported
         ? null
         : (group.reason ?? "Unsupported source sheet component");
@@ -383,8 +390,9 @@ export function prepareRecoveryOpenSlabGraph(
         b: IAutoMovieRecoveryOpenSlabGraph.IResult["pairs"][number],
       ): number => a.before - b.before || a.after - b.after,
     );
-    return result;
-  };
+    return { success: true, value: result };
+  }
+  return { success: true, value: query };
 }
 
 interface IPrepareEdgesEntry {

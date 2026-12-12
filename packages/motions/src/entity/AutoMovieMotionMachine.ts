@@ -1,15 +1,12 @@
-import {
-  AutoMovieEngineMotionFrame,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieEntity,
   IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionProfileJerkLimited,
   IAutoMovieMotionProfileMinimumJerk,
   IAutoMovieMotionProp,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { clock as clockImplementation } from "../internal/entity-interaction/machine-motion/clock";
@@ -44,7 +41,7 @@ export namespace AutoMovieMotionMachine {
    */
   export function stroke<Link extends string>(
     props: IStroke<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return strokeImplementation<Link>(props);
   }
 
@@ -61,7 +58,7 @@ export namespace AutoMovieMotionMachine {
    */
   export function drawbridge<Link extends string>(
     props: IStroke<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return drawbridgeImplementation<Link>(props);
   }
 
@@ -79,7 +76,7 @@ export namespace AutoMovieMotionMachine {
    */
   export function crankSlider<Link extends string>(
     props: IStroke<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return crankSliderImplementation<Link>(props);
   }
 
@@ -96,7 +93,7 @@ export namespace AutoMovieMotionMachine {
    */
   export function ferrisWheel<Link extends string>(
     props: IStroke<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return ferrisWheelImplementation<Link>(props);
   }
 
@@ -124,7 +121,7 @@ export namespace AutoMovieMotionMachine {
    */
   export function clock<Link extends string>(
     props: IClock<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return clockImplementation<Link>(props);
   }
 
@@ -222,9 +219,7 @@ export namespace AutoMovieMotionMachine {
     return craneImplementation<Machine, Load>(props);
   }
 
-  /** The handling plans or the first refused articulation or attachment. */
+  /** The handling plans or the articulation and attachment constraints. */
   export type IHandlingResult<Machine extends string, Load extends string> =
-    | IAutoMovieMotionPreparationSuccess<IHandled<Machine, Load>>
-    | IAutoMovieMotionProp.IFailure
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionFrame.AttachRefusal>;
+    IAutoMovieResult<IHandled<Machine, Load>, IAutoMovieConstraintError | IAutoMovieMotionProp.IError>;
 }

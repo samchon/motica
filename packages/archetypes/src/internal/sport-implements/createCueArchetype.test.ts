@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createCueArchetype } from "./createCueArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const OUNCE: number = 0.028349523125;
@@ -17,7 +18,7 @@ function near(actual: number | undefined, expected: number, label: string): void
 
 describe("createCueArchetype", (): void => {
   test("lays the 58 in cue along X centred on the joint, half butt and half shaft", (): void => {
-    const cue = createCueArchetype({}, 1);
+    const cue = requireArchetypeFixture(createCueArchetype({}, 1));
     const x = archetypeExtent(cue, "x");
     near(x.size, LENGTH, "length");
     near(x.low, -LENGTH / 2, "butt end");
@@ -26,7 +27,7 @@ describe("createCueArchetype", (): void => {
 
   test("turns each butt at its Viking diameter and rests it on the floor", (): void => {
     for (const [buttSize, diameter] of Object.entries(BUTTS) as [keyof typeof BUTTS, number][]) {
-      const cue = createCueArchetype({ buttSize }, 1);
+      const cue = requireArchetypeFixture(createCueArchetype({ buttSize }, 1));
       near(archetypeExtent(cue, "y", ["butt"]).size, diameter, buttSize);
       near(archetypeExtent(cue, "y").low, 0, `${buttSize} on the floor`);
       near(cue.affordance("butt").aperture,diameter, `${buttSize} aperture`);
@@ -34,7 +35,7 @@ describe("createCueArchetype", (): void => {
   });
 
   test("narrows the shaft from the butt toward the tip", (): void => {
-    const cue = createCueArchetype({ buttSize: "average", shaft: "11.5mm" }, 1);
+    const cue = requireArchetypeFixture(createCueArchetype({ buttSize: "average", shaft: "11.5mm" }, 1));
     const butt: number = archetypeExtent(cue, "z", ["butt"]).size;
     const back: number = archetypeExtent(cue, "z", ["shaft-back"]).size;
     const front: number = archetypeExtent(cue, "z", ["shaft-front"]).size;
@@ -43,7 +44,7 @@ describe("createCueArchetype", (): void => {
 
   test("draws every butt and shaft pairing and the mass across the makers' band", (): void => {
     const pairs: Set<string | null> = new Set();
-    for (let seed: number = 0; seed < 200; ++seed) pairs.add(createCueArchetype({}, seed).name);
+    for (let seed: number = 0; seed < 200; ++seed) pairs.add(requireArchetypeFixture(createCueArchetype({}, seed)).name);
     assert.equal(pairs.has(null), false);
     assert.equal(pairs.size, 12);
     assert.deepEqual(
@@ -53,7 +54,7 @@ describe("createCueArchetype", (): void => {
           minimum: 18 * OUNCE,
           maximum: 21 * OUNCE,
           source: "Viking and McDermott",
-          measure: (s: number): number => createCueArchetype({}, s).body.mass,
+          measure: (s: number): number => requireArchetypeFixture(createCueArchetype({}, s)).body.mass,
         },
       ]),
       [],
@@ -61,7 +62,7 @@ describe("createCueArchetype", (): void => {
   });
 
   test("grips the butt and bridges the shaft at their halves' middles, tipping the +X end", (): void => {
-    const cue = createCueArchetype({}, 3);
+    const cue = requireArchetypeFixture(createCueArchetype({}, 3));
     near(cue.affordance("butt").frame.translation.x, -LENGTH / 4, "butt grip");
     near(cue.affordance("shaft").frame.translation.x, LENGTH / 4, "bridge");
     near(cue.affordance("butt").length,LENGTH / 2, "butt length");

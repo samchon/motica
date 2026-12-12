@@ -1,9 +1,12 @@
 import type {
   IAutoMovieCompiledShotSource,
   IAutoMovieGeometryActorReader,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieTransform,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type { IPreparedActorSample } from "./IPreparedActorSample";
 import type { ObjectRowReader } from "./ObjectRowReader";
 import { prepareOrRefuse } from "./prepareOrRefuse";
@@ -55,10 +58,11 @@ export function prepareActorSample<State, Result>(
   const translationSlot: number = slots[0]!;
   const rotationSlot: number = slots[1]!;
   const scaleSlot: number = slots[2]!;
-  function sample(t: number, row: ObjectRowReader): Result {
+  function sample(t: number, row: ObjectRowReader): IAutoMovieResult<Result, IAutoMovieGeometryError, null> {
     if (t < 0 || t > compiled.shot.duration)
-      throw new Error(
+      return refuseGeometry("measurement",
         `Actor sample time ${t} is outside shot "${compiled.shot.id}" duration 0..${compiled.shot.duration}. Choose a current in-range time.`,
+        { path: "$input.time", value: t },
       );
     const state: State = stateAt(
       performance === undefined ? t : Math.max(0, t - performance.startOffset),
@@ -84,7 +88,7 @@ export function prepareActorSample<State, Result>(
           ? node.transform.scale
           : { x: scale[0]!, y: scale[1]!, z: scale[2]! },
     };
-    return resolve(state, nodeTransform);
+    return { success: true, value: resolve(state, nodeTransform) };
   }
   return { sample, held: motionId === null };
 }

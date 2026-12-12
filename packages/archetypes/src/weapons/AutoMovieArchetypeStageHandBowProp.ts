@@ -14,14 +14,12 @@ export namespace AutoMovieArchetypeStageHandBowProp {
    * @param params An inert display model, its silhouette dimensions, and the
    *   scene id.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageHandBowProp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageHandBowProp.Affordance,
     AutoMovieArchetypeStageHandBowProp.Dimension
   > {

@@ -1,10 +1,10 @@
-import type { IAutoMovieMotionHumanSeated } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanSeated, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ratio as seatedRatio } from "../seated-2/ratio";
 import type { IPopliteal as ISeatedPopliteal } from "./IPopliteal";
 import { RATIO as SEATED_RATIO } from "./RATIO";
 import { popliteal as seatedPopliteal } from "./popliteal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a seat too low to sit on from standing, naming the least height. A
@@ -21,14 +21,14 @@ export function check(
   body: ISeatedPopliteal,
   seat: IAutoMovieMotionHumanSeated.ISeat,
   under: number = 0,
-): void {
-  const r: number = seatedRatio(body, seat, under);
+): IAutoMovieResult<IAutoMovieMotionHumanSeated.ISeat, IAutoMovieMotionError, null> {
   const working: boolean = seat.workingSeat === true;
   const least: number = working
     ? under
     : under + SEATED_RATIO[0] * seatedPopliteal(body);
-  if (working ? seat.at.y <= least : seat.at.y < least)
-    throw new AutoMovieMotionHumanRefusal({
+  if (working ? seat.at.y <= least : seat.at.y < least) {
+    const r: number = seatedRatio(body, seat, under);
+    return refuseHumanMotion({
       kind: "reach",
       axis: "seat",
       value: seat.at.y,
@@ -37,6 +37,7 @@ export function check(
         minimum: least,
         maximum: null,
         unit: "m",
+        ...(working ? { open: "minimum" } : {}),
       },
       reason: working
         ? "The working seat must be above the floor that supports the feet"
@@ -44,5 +45,7 @@ export function check(
       fix: working
         ? "put the working seat above its floor"
         : "use a seat whose height suits this body",
-    });
+    }, undefined, seat.at);
+  }
+  return { success: true, value: seat };
 }

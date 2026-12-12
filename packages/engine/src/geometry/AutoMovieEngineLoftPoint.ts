@@ -1,4 +1,4 @@
-import type { IAutoMovieLoftChain } from "@automovie/interface";
+import type { AutoMovieVector3Tuple, IAutoMovieGeometryError, IAutoMovieLoftChain, IAutoMovieLoftSectionNative, IAutoMovieResult } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftPoint";
 
@@ -18,7 +18,7 @@ export namespace AutoMovieEngineLoftPoint {
   export function sampler(
     chain: IAutoMovieLoftChain,
     s: number,
-  ): (t: number) => [number, number, number] {
+  ): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>, IAutoMovieGeometryError, null> {
     return implementation.sampler(chain, s);
   }
 
@@ -34,7 +34,7 @@ export namespace AutoMovieEngineLoftPoint {
     chain: IAutoMovieLoftChain,
     s: number,
     t: number,
-  ): [number, number, number] {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return implementation.point(chain, s, t);
   }
 

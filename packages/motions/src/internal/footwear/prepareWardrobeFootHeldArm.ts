@@ -18,6 +18,7 @@ import { preparePlaceHumanArm } from "../arm-placement/preparePlaceHumanArm";
 import { flip as humanArmMirrorFlip } from "../arm-trajectory/human-arm-mirror/flip";
 import { turn as humanArmMirrorTurn } from "../arm-trajectory/human-arm-mirror/turn";
 import type { IProblem as IHumanArmTrajectoryProblem } from "../arm-trajectory/human-arm-trajectory/IProblem";
+import type { IHumanArmBase } from "../arm-trajectory/kinematics/IHumanArmBase";
 import { mirrorHumanArmTrajectory } from "../arm-trajectory/mirrorHumanArmTrajectory";
 import {
   prepareHumanArmTrajectoryContactCircle,
@@ -28,7 +29,12 @@ import {
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
 import type { IWardrobeFootHeldArm } from "./prepare-wardrobe-foot-held-arm/IWardrobeFootHeldArm";
 
-/** Choose a material hold on the fixed body's native elbow circle. */
+/**
+ * Choose a material-valid hold on the fixed body's native elbow circle.
+ * The candidate validity callback applies the same chair and shell geometry
+ * before the trajectory solver runs, as in MoveIt2's `setFromIK` callback.
+ * @see https://github.com/moveit/moveit2/blob/7c7fcaefc/moveit_core/robot_state/src/robot_state.cpp#L1612-L1628
+ */
 export function prepareWardrobeFootHeldArm(
   body: IAutoMovieMotionHumanBody,
   hand: AutoMovieHumanSide,
@@ -54,7 +60,11 @@ export function prepareWardrobeFootHeldArm(
       goal.freedom === undefined
     )
       return undefined;
-    const base = { pose, others: [] };
+    const base: IHumanArmBase = {
+      pose,
+      others: [],
+      ...(goal.clearExternal === undefined ? {} : { externals: goal.clearExternal }),
+    };
     const rest = angles(pose);
     const site = {
       point: AutoMovieEngineVector3.add(

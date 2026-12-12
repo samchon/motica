@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanTrace } from "../../authoring/AutoMovieMotionHumanTrace";
@@ -12,7 +11,7 @@ import { prepareHumanTraceSwipe } from "../trace-placement/prepareHumanTraceSwip
 export function traceSwipe<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: AutoMovieMotionHumanTrace.ISwipe<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanTraceSwipe> {
   const [start, end] = props.at;
   const travel: readonly [number, number] | undefined =
     props.travel === undefined

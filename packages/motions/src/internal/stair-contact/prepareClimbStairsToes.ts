@@ -30,7 +30,7 @@ export function prepareClimbStairsToes(
 ): Record<AutoMovieHumanSide, (t: number) => number[]> {
   const {
     end,
-    prints,
+    breaks,
     frameAt,
     rightLoad,
     rockers,
@@ -42,9 +42,7 @@ export function prepareClimbStairsToes(
     (["left", "right"] as const).map((side) => ({
       start: 0,
       end,
-      breaks: prints[side].flatMap(({ move }): number[] =>
-        move === undefined ? [] : [move.start, move.end],
-      ),
+      breaks: breaks[side],
       tolerance: {
         kind: "absolute" as const,
         absolute: AutoMovieEngineRomTolerance,

@@ -19,7 +19,11 @@ export interface IAutoMovieCliReviewObservation {
   subject: string;
   /** The video path, production-relative when possible, with forward slashes. */
   file: string;
-  /** Lowercase SHA-256 of the complete file, including its soundtrack. */
+  /**
+   * Lowercase SHA-256 of the complete file, including its soundtrack.
+   *
+   * @pattern ^[0-9a-f]{64}$
+   */
   sha256: string;
   /** The reviewer's original description of the issue or observation. */
   note: string;
@@ -89,7 +93,11 @@ export namespace IAutoMovieCliReviewObservation {
     props: string | null;
     /** The cell's capture record, production-relative with forward slashes. */
     record: string;
-    /** Lowercase SHA-256 of the capture record file. */
+    /**
+     * Lowercase SHA-256 of the capture record file.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     sha256: string;
     /** What lies under each point, in the points' order, from the record. */
     results: IAutoMovieInspectionPick[];

@@ -1,14 +1,21 @@
+import { AutoMovieArchetypeDoor } from "@automovie/archetypes";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanOperate,
+  IAutoMovieMotionHumanOperateMechanismHinge,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanAffordance } from "../../affordance/AutoMovieMotionHumanAffordance";
+import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
 
 import { affordanceOperate } from "./affordanceOperate";
 
@@ -30,11 +37,11 @@ describe("affordanceOperate", () => {
         },
       },
     };
-    return affordanceOperate({
+    return requireMotionValue(affordanceOperate({
       ...motionActionContext<IAutoMovieMotionHumanOperate.IParams>(body, params, { seed }),
       skill: motionActionContext.skill(p, seed),
       ...(styleSeed === undefined ? {} : { styleSeed }),
-    });
+    }));
   }
 
   function value(motion: IAutoMovieMotionHumanPrepared, key: string, nth: number = 0): number {
@@ -89,10 +96,10 @@ describe("affordanceOperate", () => {
     // The arms the operation drives, as its posture tracks declare them: an
     // arm only hung or swung is left out of `driven`.
     function arms(hand: "left" | "right"): string[] {
-      const motion: IAutoMovieMotionHumanPrepared = affordanceOperate({
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(affordanceOperate({
         ...motionActionContext<IAutoMovieMotionHumanOperate.IParams>(body, params, { seed: "take" }),
         dominance: { hand, foot: hand },
-      });
+      }));
       return [
         ...new Set(
           motion.tracks.flatMap((t) =>
@@ -122,5 +129,76 @@ describe("affordanceOperate", () => {
     const mean = (ms: IAutoMovieMotionHumanPrepared[]): number =>
       ms.reduce((sum: number, m: IAutoMovieMotionHumanPrepared): number => sum + m.end, 0) / ms.length;
     assert.ok(mean(novice) > mean(elite), `novice ${mean(novice)} s, elite ${mean(elite)} s`);
+  });
+
+  /**
+   * A loaded operation retimes the leaf and contact together.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation Identifies the force-limited stroke and its breakaway refusal.
+   * @evidence contracts/development/testing.md#behavioral-verification Plans the same native hinge with different inertia, friction and tempo, and checks the driven joint and hand contact.
+   * @evidence contracts/development/testing.md#independent-expectations At fixed net torque, doubling inertia halves acceleration and multiplies the rest-to-rest duration by the square root of two. A faster requested tempo cannot defeat the force limit.
+   */
+  test("retimes the loaded hinge and refuses a pull below breakaway", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const door = requireArchetypeFixture(AutoMovieArchetypeDoor.create({ mass: 45, force: 22.2 }));
+    const handle = door.affordance("pull").frame.translation;
+    const prop = AutoMovieMotionHumanObject.prop("door", door, {
+      type: "rigid",
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
+      fixed: true,
+    });
+    const load: IAutoMovieMotionHumanOperateMechanismHinge.ILoad = {
+      ...requireArchetypeFixture(AutoMovieArchetypeDoor.hingeResistance(door)),
+      maxForce: 35,
+    };
+    function prepare(
+      applied: IAutoMovieMotionHumanOperateMechanismHinge.ILoad,
+      tempo: number = 1,
+    ): ReturnType<typeof AutoMovieMotionHumanAffordance.operate> {
+      return AutoMovieMotionHumanAffordance.operate(
+        motionActionContext<IAutoMovieMotionHumanOperate.IParams>(
+          body,
+          {
+            hand: "right",
+            kind: {
+              kind: "hinge",
+              at: { kind: "prop", subject: "door", point: "pull" },
+              swing: 20,
+              load: applied,
+            },
+          },
+          {
+            at: { x: handle.x - 0.17, y: 0, z: handle.z + 0.37 },
+            yaw: 180,
+            props: [prop],
+            tempo,
+          },
+        ),
+      );
+    }
+    function time(motion: IAutoMovieMotionHumanPrepared, name: string): number {
+      return motion.events.find((event) => event.name === name)!.time;
+    }
+    function stroke(motion: IAutoMovieMotionHumanPrepared): number {
+      return time(motion, "strokeEnd") - time(motion, "strokeStart");
+    }
+    const open = prepare(load);
+    assert.ok(open.success);
+    const loaded: IAutoMovieMotionHumanPrepared = open.value;
+    const lighter = prepare({ ...load, frictionTorque: 0 });
+    assert.ok(lighter.success);
+    assert(stroke(lighter.value) < stroke(loaded));
+    const heavier = prepare({ ...load, inertia: 2 * load.inertia }, 0.5);
+    assert.ok(heavier.success);
+    assert(nclose(stroke(heavier.value), Math.SQRT2 * stroke(loaded)));
+    assert.equal(loaded.drives[0]!.articulation, "hinge");
+    const middle: number = (time(loaded, "strokeStart") + time(loaded, "strokeEnd")) / (2 * loaded.end);
+    assert(loaded.contacts.some(({ start, end, kind, support }) =>
+      start <= middle && middle < end && kind === "grip" &&
+      support.kind === "prop" && support.subject === "door"));
+    const limited = prepare({ ...load, maxForce: 22 });
+    assert.ok(!limited.success && limited.value === null);
+    assert.equal(limited.errors[0]?.axis, "kind.load.maxForce");
   });
 });

@@ -138,6 +138,9 @@ export namespace IAutoMovieMotionHumanStrikingBlade {
     /**
      * The share of the path a stopped stroke is arrested at, in (0, 1]; 1 when
      * the stroke runs its path.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     stop: number;
 

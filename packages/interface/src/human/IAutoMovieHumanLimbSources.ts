@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftContract } from "../construction/IAutoMovieLoftContract";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieHumanSide } from "./AutoMovieHumanSide";
 import type { IAutoMovieHumanArmConstruction } from "./IAutoMovieHumanArmConstruction";
 import type { IAutoMovieHumanArmSources } from "./IAutoMovieHumanArmSources";
@@ -18,7 +20,7 @@ export namespace IAutoMovieHumanLimbSources {
   /** Source requests, with no implicit opposite-side or parent preparation. */
   export interface IOutput {
     /** Prepare just this arm/hand source owner. */
-    arm(side: AutoMovieHumanSide): IAutoMovieHumanArmSources.IOutput;
+    arm(side: AutoMovieHumanSide): IAutoMovieResult<IAutoMovieHumanArmSources.IOutput, IAutoMovieGeometryError, null>;
 
     /** Prepare just this leg/distal source owner. */
     leg(side: AutoMovieHumanSide): IAutoMovieHumanLegSources.IOutput;
@@ -48,6 +50,6 @@ export namespace IAutoMovieHumanLimbSources {
     diagnostics: IAutoMovieLoftContract.IDiagnostic[];
 
     /** Complete the genuine coupled parent only at its explicit full demand. */
-    completeLeg?: () => void;
+    completeLeg?: () => IAutoMovieResult<null, IAutoMovieGeometryError>;
   }
 }

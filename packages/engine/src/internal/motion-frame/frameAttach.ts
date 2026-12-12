@@ -1,7 +1,7 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
@@ -9,7 +9,6 @@ import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion"
 import { AutoMovieEngineRigidTransform } from "../../math/AutoMovieEngineRigidTransform";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionFrame } from "../../motion/AutoMovieEngineMotionFrame";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
 import { MOTION_TRAJECTORY_INTEGRATION_STEP } from "../motion-trajectory/integration/MOTION_TRAJECTORY_INTEGRATION_STEP";
 import { meanAttachedPair } from "./meanAttachedPair";
 import { prepareCompose } from "./prepareCompose";
@@ -22,36 +21,62 @@ import { weightedQuaternionRow } from "./weightedQuaternionRow";
  */
 export function frameAttach(
   attachment: AutoMovieEngineMotionFrame.IAttachment,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionFrame.IAttached>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionFrame.AttachRefusal> {
+): IAutoMovieResult.ISuccess<AutoMovieEngineMotionFrame.IAttached, AutoMovieEngineMotionFrame.IAttachmentError> | IAutoMovieResult.IFailure<null, AutoMovieEngineMotionFrame.IAttachmentError> {
   const { child, time, parents } = attachment;
   if (!parents.length)
-    return { success: false, type: "parents", axis: "parents", value: 0,
-      feasible: null, fix: "Give at least one parent." };
-  const offsets: IAutoMovieRigidTransform[] = [];
-  let rest: IAutoMovieRigidTransform | undefined;
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        cause: "parents",
+        path: "$input.parents",
+        value: 0,
+        expected: "At least one parent frame.",
+        reason: "No parent can carry the child frame.",
+        fix: "Give at least one parent.",
+        location: { filmTime: time },
+      }],
+    };
+  const errors: AutoMovieEngineMotionFrame.IAttachmentError[] = [];
   const bases: IAutoMovieRigidTransform[] = [];
-  const readers: Array<Pick<AutoMovieEngineMotionFrame.IParent, "frame" | "weight"> & {
-    compose: (base: IAutoMovieRigidTransform) => IAutoMovieRigidTransform;
-  }> = [];
   for (const [index, parent] of parents.entries()) {
-    let offset = parent.offset;
-    if (!offset) {
-      const base = (bases[index] ??= parent.frame(time));
-      if (parents.slice(0, index).some((other, i) =>
-        Math.abs(AutoMovieEngineQuaternion.dot((bases[i] ??= other.frame(time)).rotation, base.rotation)) <= 8 * Number.EPSILON))
-        return { success: false, type: "opposed", axis: `parents[${index}].offset`,
-          value: 180, feasible: null, fix: "Give this parent's local offset." };
-      offset = AutoMovieEngineRigidTransform.prepareRelative(base)(rest ??= child(time));
+    if (parent.offset !== undefined) continue;
+    const base: IAutoMovieRigidTransform = bases[index] ??= parent.frame(time);
+    for (let i: number = 0; i < index; ++i) {
+      const previous: IAutoMovieRigidTransform = bases[i] ??= parents[i]!.frame(time);
+      if (!(Math.abs(AutoMovieEngineQuaternion.dot(previous.rotation, base.rotation)) <= 8 * Number.EPSILON))
+        continue;
+      errors.push({
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        cause: "opposed",
+        path: `$input.parents[${index}].offset`,
+        value: 180,
+        expected: "An explicit offset for an opposed parent frame.",
+        reason: `Parent ${index} is half a turn away from parent ${i}.`,
+        fix: "Give this parent's local offset.",
+        location: { filmTime: time, point: base.position },
+      });
+      break;
     }
-    offsets.push(offset);
-    readers.push({
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  let rest: IAutoMovieRigidTransform | undefined;
+  const offsets: IAutoMovieRigidTransform[] = parents.map(
+    (parent: AutoMovieEngineMotionFrame.IParent, index: number): IAutoMovieRigidTransform =>
+      parent.offset ?? AutoMovieEngineRigidTransform.prepareRelative(bases[index]!)(rest ??= child(time)),
+  );
+  const readers = parents.map(
+    (parent: AutoMovieEngineMotionFrame.IParent, index: number) => ({
       frame: parent.frame,
       weight: parent.weight,
-      compose: prepareCompose(offset, "of"),
-    });
-  }
+      compose: prepareCompose(offsets[index]!, "of"),
+    }),
+  );
   const budget = {
     maxEntries: Math.max(16, parents.length * 4),
     maxSweeps: 32,

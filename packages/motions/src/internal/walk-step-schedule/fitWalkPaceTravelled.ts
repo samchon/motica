@@ -1,5 +1,7 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
-import type { IAutoMovieMotionHumanWalkPace } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanWalkPace, IAutoMovieResult } from "@automovie/interface";
+
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 import type { IWalkPace } from "./IWalkPace";
 import { WALK_PACE_FIRST } from "./WALK_PACE_FIRST";
@@ -17,10 +19,11 @@ import { prepareWalkPace } from "./prepareWalkPace";
  * Returns: The timing.
  */
 export function fitWalkPaceTravelled(
+  context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
   props: IAutoMovieMotionHumanWalkPace.IProps,
   travel: (t: number) => number,
   longest: number,
-): IWalkPace {
+): IAutoMovieResult<IWalkPace, IAutoMovieMotionError, null> {
   const T: number = props.period(
     Math.max(longest, WALK_PACE_FLOOR) / props.speed,
   );
@@ -28,7 +31,19 @@ export function fitWalkPaceTravelled(
   const opening: number = WALK_PACE_FIRST + props.ratio * T;
   const boundary: number = 1e-9;
   let bound: number = 1;
-  while (travel(bound) < complete && bound < WALK_PACE_LONGEST) bound *= 2;
+  let progress: number = travel(bound);
+  while (progress < complete && bound < WALK_PACE_LONGEST) {
+    bound *= 2;
+    progress = travel(bound);
+  }
+  if (progress < complete)
+    return humanValidationFailure(context, [{
+      kind: "parameter",
+      axis: "station.until",
+      value: progress,
+      reason: `the station has not reached the route's end after ${bound} s`,
+      fix: "shorten the route or divide the station into independently admitted legs",
+    }], bound);
   const latest: number = Math.max(
     2,
     Math.ceil((bound - opening) / T - boundary),
@@ -41,5 +56,5 @@ export function fitWalkPaceTravelled(
       (index: number): number => travel(opening + (index + 2 + boundary) * T),
     );
   const steps: number = 2 + firstClosing(complete);
-  return prepareWalkPace({ ...props, steps, longest });
+  return { success: true, value: prepareWalkPace({ ...props, steps, longest }) };
 }

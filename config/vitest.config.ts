@@ -16,6 +16,5 @@ export default defineConfig({
       },
     },
     testTimeout: 120_000,
-    passWithNoTests: true,
   },
 });

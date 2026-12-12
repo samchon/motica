@@ -1,4 +1,4 @@
-import type { IAutoMovieConstructionNode } from "@automovie/interface";
+import type { IAutoMovieConstructionNode, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { admitConstruction } from "../internal/solid-construction/admitConstruction";
 
@@ -16,9 +16,11 @@ export namespace AutoMovieEngineConstructionAdmission {
    * Admit a tree.
    *
    * @param root The tree's root node.
-   * @throws When the tree breaks a rule, naming the node and the rule.
+   * @returns The original premise that refused the tree, when one fails.
    */
-  export function admit(root: IAutoMovieConstructionNode): void {
+  export function admit(
+    root: IAutoMovieConstructionNode,
+  ): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
     return admitConstruction(root);
   }
 }

@@ -10,9 +10,10 @@ import { gurneyCareBedConstruction } from "./gurneyCareBedConstruction";
 export function gurneyBedConstruction(
   params: Omit<AutoMovieArchetypeBed.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<BedConstructionGurneyContact, AutoMovieArchetypeBed.Dimension> {
-  const { builder, d }: ReturnType<typeof drawBedConstruction<BedConstructionGurneyContact>> =
-    drawBedConstruction<BedConstructionGurneyContact>("gurney", params, seed);
+): AutoMovieArchetype.IConstruction<BedConstructionGurneyContact, AutoMovieArchetypeBed.Dimension> {
+  const admitted = drawBedConstruction<BedConstructionGurneyContact>("gurney", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   gurneyCareBedConstruction(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

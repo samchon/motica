@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanEnsemblePlaces,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { Refuse } from "./Refuse";
@@ -9,7 +11,7 @@ import type { Refuse } from "./Refuse";
 export function normalizePlaces(
   input: IAutoMovieMotionHumanEnsemble.IInput,
   refuse: Refuse,
-): IAutoMovieMotionHumanEnsemblePlaces {
+): IAutoMovieResult<IAutoMovieMotionHumanEnsemblePlaces, IAutoMovieMotionError, null> {
   const places: IAutoMovieMotionHumanEnsemble.IPlacesInput | undefined =
     input.places;
   if (places === undefined)
@@ -21,10 +23,13 @@ export function normalizePlaces(
     );
   if (typeof places === "function")
     return {
-      type: "rule",
-      read: (index: number): IAutoMovieMotionHumanEnsemble.IPlace =>
-        places.call(input, index),
+      success: true,
+      value: {
+        type: "rule",
+        read: (index: number): IAutoMovieMotionHumanEnsemble.IPlace =>
+          places.call(input, index),
+      },
     };
   // A bare list is the list shorthand; a list declares no tag.
-  return "type" in places ? places : { type: "list", values: places };
+  return { success: true, value: "type" in places ? places : { type: "list", values: places } };
 }

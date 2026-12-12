@@ -12,7 +12,7 @@ import { stroke } from "./stroke";
 
 describe("stroke", () => {
   test("drives the motor on a jerk-limited profile from rest, holding before the start and at the stop after", () => {
-    const { plan } = run(stroke({ entity: fixtureEntities.door(), placement: ORIGIN, motor: "leaf", stroke: DRIVE }));
+    const { value: plan } = run(stroke({ entity: fixtureEntities.door(), placement: ORIGIN, motor: "leaf", stroke: DRIVE }));
     assert.equal(plan.start, 2);
     for (const [second, degrees] of [
       [1, 0],
@@ -28,7 +28,7 @@ describe("stroke", () => {
       [mounted("engine", CRANK), 360],
       [mounted("wheel", GONDOLA, AXLE), 60],
     ] as const) {
-      const { plan } = run(stroke({ entity, placement: ORIGIN, motor: "spindle", stroke: { ...DRIVE, to: stop } }));
+      const { value: plan } = run(stroke({ entity, placement: ORIGIN, motor: "spindle", stroke: { ...DRIVE, to: stop } }));
       for (const second of [1, plan.end + 1]) {
         const { travels } = plan.pose(second);
         assert.deepEqual(Object.keys(travels), ["spindle"], `${entity.id} at ${second} s`);
@@ -42,7 +42,7 @@ describe("stroke", () => {
     assert.equal(stroke({ ...props, stroke: { ...DRIVE, to: 110 } }).success, true);
     const over = stroke({ ...props, stroke: { ...DRIVE, to: 110.01 } });
     assert.equal(over.success, false);
-    if (!over.success) assert.equal(over.axis, "tracks");
+    if (!over.success) assert.equal(over.errors[0]!.axis, "tracks");
   });
 
   test("refuses a fixed motor", () => {
@@ -78,9 +78,9 @@ const GONDOLA: IAutoMovieArticulatedRig.IBone<"frame" | "spindle" | "gondola"> =
 
 /** The admitted plan. */
 function run<Link extends string>(
-  result: IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure,
-): IAutoMovieMotionProp.ISuccess<Link> {
-  if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
+  result: IAutoMovieMotionProp.IArticulateResult<Link>,
+): Extract<IAutoMovieMotionProp.IArticulateResult<Link>, { success: true }> {
+  if (!result.success) throw new Error(`${result.errors[0]!.axis}: ${result.errors[0]!.reason}`);
   return result;
 }
 

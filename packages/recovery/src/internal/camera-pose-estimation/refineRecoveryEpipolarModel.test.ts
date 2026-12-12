@@ -7,14 +7,15 @@ import type {
   IAutoMovieRecoveryMapPose,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { refineRecoveryEpipolarModel } from "./refineRecoveryEpipolarModel";
 
 describe("refineRecoveryEpipolarModel", (): void => {
   const fixture = createRecoveryMapNumericalFixture();
-  const first: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[0]);
-  const second: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[1]);
+  const first: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[0]));
+  const second: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[1]));
   const pose: IAutoMovieRecoveryMapPose = fixture.poses[1];
 
   function multiply(a: readonly number[], b: readonly number[]): number[] {

@@ -1,15 +1,18 @@
 import type {
   IAutoMovieAuditPhysicalOutcomes,
   IAutoMoviePerformanceMode,
+  IAutoMoviePhysicalCoupledTargetError,
   IAutoMoviePhysicalCoupledTargetFit,
   IAutoMoviePhysicalFrame,
   IAutoMoviePhysicalHandoff,
   IAutoMoviePhysicalOwnershipEvent,
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSimulation,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
   IAutoMoviePhysicsCache,
   IAutoMovieProjectPhysicalTargets,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieSamplePhysicalTarget,
 } from "@automovie/interface";
@@ -25,7 +28,7 @@ import {
 import { prepareFitPhysicalWholeBodyTarget } from "../internal/physical-contact-tracking/prepareFitPhysicalWholeBodyTarget";
 import { admitPhysicalOutcomes } from "../internal/physical-outcomes/admitPhysicalOutcomes";
 import { auditPhysicalOutcomes } from "../internal/physical-outcomes/auditPhysicalOutcomes";
-import { prepareAssertPhysicalReturnPath } from "../internal/physical-outcomes/prepareAssertPhysicalReturnPath";
+import { prepareCheckPhysicalReturnPath } from "../internal/physical-outcomes/prepareCheckPhysicalReturnPath";
 import { physicalInputDigest } from "../internal/physical-playback/physicalInputDigest";
 import { prepareSamplePhysicalOwnership } from "../internal/physical-playback/prepareSamplePhysicalOwnership";
 import { admitPhysicalBody } from "../internal/physical-simulation/admitPhysicalBody";
@@ -66,16 +69,18 @@ export class AutoMovieEnginePhysicalSimulation {
   public static admitBody(
     input: IAutoMoviePhysicalSimulationInput.IInput,
     body: IAutoMoviePhysicalSimulationInput.IBody,
-  ): void {
-    admitPhysicalBody(input, body);
+  ): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
+    return admitPhysicalBody(input, body);
   }
 
   /**
    * Admit complete populations, floor dimensions and work budgets before
    * identity or world allocation.
    */
-  public static admit(input: IAutoMoviePhysicalSimulationInput.IInput): void {
-    admitPhysicalSimulation(input);
+  public static admit(
+    input: IAutoMoviePhysicalSimulationInput.IInput,
+  ): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
+    return admitPhysicalSimulation(input);
   }
 
   /**
@@ -85,8 +90,8 @@ export class AutoMovieEnginePhysicalSimulation {
   public static admitTargets(
     input: IAutoMoviePhysicalSimulationInput.IInput,
     body: IAutoMoviePhysicalSimulationInput.IBody,
-  ): void {
-    admitPhysicalTargets(input, body);
+  ): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
+    return admitPhysicalTargets(input, body);
   }
 
   /**
@@ -97,11 +102,11 @@ export class AutoMovieEnginePhysicalSimulation {
    * admission, not a continuous collision or dynamically feasible control
    * certificate.
    */
-  public static prepareAssertReturnPath(
+  public static prepareCheckReturnPath(
     input: IAutoMoviePhysicalSimulationInput.IInput,
     bound: IAutoMovieEnginePhysicalBinding,
-  ): (tick: number, phase: "before" | "after") => void {
-    return prepareAssertPhysicalReturnPath(input, bound);
+  ): ReturnType<typeof prepareCheckPhysicalReturnPath> {
+    return prepareCheckPhysicalReturnPath(input, bound);
   }
 
   /**
@@ -236,7 +241,7 @@ export class AutoMovieEnginePhysicalSimulation {
     profile: IAutoMoviePhysicalProfile,
   ): (
     authored: Readonly<Record<string, IAutoMovieRigidTransform>>,
-  ) => IAutoMovieProjectPhysicalTargets.IResult {
+  ) => IAutoMovieResult<IAutoMovieProjectPhysicalTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieProjectPhysicalTargets.IResult | null> {
     return prepareProjectPhysicalTargets(profile);
   }
 
@@ -269,7 +274,7 @@ export class AutoMovieEnginePhysicalSimulation {
   public static resolvePerformanceMode(
     scene: IAutoMoviePerformanceMode,
     body?: IAutoMoviePerformanceMode,
-  ): IAutoMoviePerformanceMode {
+  ): IAutoMovieResult<IAutoMoviePerformanceMode, IAutoMoviePhysicalSimulationError, null> {
     return resolvePhysicalPerformanceMode(scene, body);
   }
 
@@ -425,8 +430,10 @@ export class AutoMovieEnginePhysicalSimulation {
    */
   public static identity(
     input: IAutoMoviePhysicalSimulationInput.IInput,
-  ): string {
-    return physicalInputDigest(admitPhysicalSimulationInput(input).owned);
+  ): IAutoMovieResult<string, IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError, null> {
+    const admitted = admitPhysicalSimulationInput(input);
+    if (!admitted.success) return admitted;
+    return { success: true, value: physicalInputDigest(admitted.value.owned) };
   }
 
   /**
@@ -452,18 +459,23 @@ export class AutoMovieEnginePhysicalSimulation {
    * An equal full identity returns previous unchanged. Otherwise a compatible
    * unchanged prefix can resume from a solver/controller/balance checkpoint;
    * fully kinematic inputs generate frames without a dynamics world. Progress
-   * reports completed intervals synchronously. Cancellation or an error rejects
-   * rather than returning a partial successful performance. Each declared
+   * reports completed intervals synchronously. Cancellation and structural
+   * errors reject. Each declared
    * coupled group fits its members against one snapshot. The result keeps every
    * converged report, and a resumed run keeps the reports of its reused prefix.
-   * A failed group throws its typed error.
+   * A failed group returns its located finding and the completed frames
+   * available before the failed interval.
    */
   public static async compute(
     input: IAutoMoviePhysicalSimulationInput.IInput,
     previous?: IAutoMoviePhysicalSimulation,
     signal?: AbortSignal,
     progress?: (completed: number, total: number) => void,
-  ): Promise<IAutoMoviePhysicalSimulation> {
+  ): Promise<IAutoMovieResult<
+    IAutoMoviePhysicalSimulation,
+    IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError,
+    IAutoMoviePhysicalSimulation.IPrefix | null
+  >> {
     return computePhysicalSimulation(
       input,
       previous,

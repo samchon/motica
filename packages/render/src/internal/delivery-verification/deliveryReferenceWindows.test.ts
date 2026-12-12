@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type {
-  IAutoMovieDeliveryContentAudit,
-  IAutoMovieDeliveryContentAuditDecodedStream,
-} from "@automovie/interface";
+import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
 import { deliveryReferenceWindows } from "./deliveryReferenceWindows";
 
@@ -18,7 +15,7 @@ describe("deliveryReferenceWindows", (): void => {
   /** A video reference covering four seconds with the given observations. */
   function reference(
     observations: IAutoMovieDeliveryContentAudit.IObservation[],
-  ): IAutoMovieDeliveryContentAuditDecodedStream {
+  ): IAutoMovieDeliveryContentAudit.IDecodedStream {
     return {
       success: true,
       index: 0,

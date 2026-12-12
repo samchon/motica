@@ -8,11 +8,13 @@ import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { cuffEquineHobbleArchetype } from "./cuffEquineHobbleArchetype";
 import { idsAnnularFitting } from "./idsAnnularFitting";
 import { rideEquineHobbleArchetype } from "./rideEquineHobbleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("rideEquineHobbleArchetype", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 21);
-  const hobble = AutoMovieArchetypeHobble.create(0.035, { strap: 0.35 });
-  const ride = AutoMovieArchetypeRide.along(horse, {
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 21));
+  const hobble = requireArchetypeFixture(AutoMovieArchetypeHobble.create({ cannon: 0.035, strap: 0.35 }));
+  const ride = readArchetypeOperation(AutoMovieArchetypeRide.along(horse, {
     start: { x: 1, z: -2, heading: 30 },
     startSpeed: 0,
     cruise: 1,
@@ -20,7 +22,7 @@ describe("rideEquineHobbleArchetype", (): void => {
     acceleration: 1,
     deceleration: 1,
     legs: [{ kind: "straight", length: 2 }],
-  });
+  }));
   const ridden = rideEquineHobbleArchetype(hobble, ride);
 
   test("preserves the horse ride's plan, duration and instants", (): void => {

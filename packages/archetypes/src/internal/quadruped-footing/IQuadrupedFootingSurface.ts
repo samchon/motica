@@ -21,5 +21,5 @@ export interface IQuadrupedFootingSurface {
   frame: IAutoMovieTransform;
 
   /** The plane's clearance query for one part's solid. */
-  clearance: ReturnType<typeof prepareQuadrupedFootingClip>;
+  clearance: NonNullable<ReturnType<typeof prepareQuadrupedFootingClip>["value"]>;
 }

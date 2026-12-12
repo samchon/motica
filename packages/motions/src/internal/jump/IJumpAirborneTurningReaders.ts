@@ -1,4 +1,7 @@
-import type { IAutoMovieMotionHumanPosture } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 
 import type {
   IHumanPosturePreparationPlaced,
@@ -13,11 +16,13 @@ export interface IJumpAirborneTurningReaders {
    * flight; from touchdown the landing's offset (`landed`) carries it.
    * Parameter placed: The posture placed in flight, with its solve.
    * Parameter t: The jump's time.
+   * Parameter centre: The prepared world centre of mass at that time.
    * Returns: The posture and its solve, turned.
    */
   flown: (
     placed: IHumanPosturePreparationPlaced,
     t: number,
+    centre: IAutoMovieVector3,
   ) => IHumanPosturePreparationPlaced;
 
   /**

@@ -371,12 +371,18 @@ describe("prepareHumanSkin universal anatomical invariants", (): void => {
       joints: [{ bone: "leftLowerLeg", flexion: 300, abduction: 0, twist: 0 }],
     });
     assert.equal(badRom.success, false);
+    if (badRom.success) assert.fail("The out-of-range pose advanced the revision");
+    assert.equal(badRom.errors[0]?.path, "$input.pose");
+    assert.equal(badRom.value.revision, revBefore);
     assert.equal(a.poseRevision, revBefore);
 
     const badPatch = a.patch({
       expressionWeights: { left_elbow_flexion_corrective: 0.5 },
     });
     assert.equal(badPatch.success, false);
+    if (badPatch.success) assert.fail("The reserved expression advanced the revision");
+    assert.equal(badPatch.errors[0]?.path, "$input.expressionWeights");
+    assert.equal(badPatch.value.revision, revBefore);
     assert.equal(a.poseRevision, revBefore);
 
     // Zero warm anatomy generations or bind preparations across all updates.

@@ -39,6 +39,9 @@ export interface IAutoMovieEffectParticle {
   /**
    * Age over this particle's seeded lifetime, within `[0, 1)`; a particle at or
    * past its lifetime is not emitted.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   ageRatio: number;
   /**

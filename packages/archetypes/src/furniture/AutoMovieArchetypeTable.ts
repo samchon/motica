@@ -32,14 +32,13 @@ export namespace AutoMovieArchetypeTable {
    * @param params The kind, optional catalogue size and fixed band dimensions.
    * @param seed Finite numeric seed for omitted band and catalogue choices.
    *   Omit it for the first applicable record and each band's midpoint.
-   * @returns The generated top, supports and affordances.
-   * @throws {AutoMovieArchetypeRefusal} For an unsupported size or fixed
-   *   dimension. Select catalogue-owned height or length via `size`.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeTable.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTable.Affordance,
     AutoMovieArchetypeTable.Dimension
   > {

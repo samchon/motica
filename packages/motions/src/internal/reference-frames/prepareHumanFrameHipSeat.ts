@@ -6,23 +6,29 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPostureBones } from "./prepareHumanPostureBones";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** The pelvis's upper outer support point follows the hips, with chest axes. */
 export function prepareHumanFrameHipSeat(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-): (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform {
+): IAutoMovieResult<
+  (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  null
+> {
   const body: IAutoMovieMotionHumanBody = context.body;
   // Equal upward and outward components select an upper outer support
   // point as the crest proxy (Godot 8bcb7986, godot_shape_3d.cpp, get_support).
@@ -57,25 +63,29 @@ export function prepareHumanFrameHipSeat(
     }
   }
   if (point === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
       axis: "target.name",
       value: "hipSeat",
+      performer: context.subject,
       reason: "the body has no pelvis collider to support the seat",
       fix: "use a body with a pelvis collider or name a supported site",
     });
   const local: IAutoMovieVector3 = point;
   const posed: ReturnType<typeof prepareHumanPostureBones> =
     prepareHumanPostureBones(body, ["hips", "chest"]);
-  return (posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform => {
-    const bones: IAutoMovieResolvedBones = posed(posture);
-    const hips: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex.hips]!;
-    return {
-      position: AutoMovieEngineVector3.add(
-        hips.worldPosition,
-        AutoMovieEngineQuaternion.rotateVector(hips.worldRotation, local),
-      ),
-      rotation: bones[AutoMovieEngineBoneIndex.chest]!.worldRotation,
-    };
+  return {
+    success: true,
+    value: (posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform => {
+      const bones: IAutoMovieResolvedBones = posed(posture);
+      const hips: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex.hips]!;
+      return {
+        position: AutoMovieEngineVector3.add(
+          hips.worldPosition,
+          AutoMovieEngineQuaternion.rotateVector(hips.worldRotation, local),
+        ),
+        rotation: bones[AutoMovieEngineBoneIndex.chest]!.worldRotation,
+      };
+    },
   };
 }

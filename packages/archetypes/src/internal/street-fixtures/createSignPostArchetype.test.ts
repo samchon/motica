@@ -7,6 +7,7 @@ import { assertArchetypeSurface } from "../test/archetypes/assertArchetypeSurfac
 import type { AutoMovieArchetypeSignPost } from "../../architecture/AutoMovieArchetypeSignPost";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createSignPostArchetype } from "./createSignPostArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A millimetre, the tolerance of #3368 for a placed contact.
 const MM: number = 1e-3;
@@ -18,7 +19,7 @@ describe("createSignPostArchetype", (): void => {
     for (const model of ["STOP 30 in", "STOP 36 in"] satisfies AutoMovieArchetypeSignPost.Model[])
       for (const seed of [1, 2, 3])
         assertArchetypeSurface(
-          createSignPostArchetype({ model }, seed),
+          requireArchetypeFixture(createSignPostArchetype({ model }, seed)),
           "face",
           "upright",
         );
@@ -29,7 +30,7 @@ describe("createSignPostArchetype", (): void => {
       archetypeModelSweep([
         {
           name: "STOP sign side",
-          measure: (seed: number): readonly number[] => [archetypeExtent(createSignPostArchetype({}, seed), "x", ["sign"]).size],
+          measure: (seed: number): readonly number[] => [archetypeExtent(requireArchetypeFixture(createSignPostArchetype({}, seed)), "x", ["sign"]).size],
           models: [[30 * INCH], [36 * INCH]],
           source: "MUTCD Table 2B-1",
         },
@@ -44,7 +45,7 @@ describe("createSignPostArchetype", (): void => {
       ["STOP 36 in", 36],
     ] satisfies [AutoMovieArchetypeSignPost.Model, number][]) {
       const size: number = inches * INCH;
-      const sign = createSignPostArchetype({ model }, 1);
+      const sign = requireArchetypeFixture(createSignPostArchetype({ model }, 1));
       const blank = sign.parts.find((part): boolean => part.id === "sign")!;
       assert.ok(blank.geometry.type === "mesh" && blank.transform !== null);
       const offset = blank.transform.translation;
@@ -88,7 +89,7 @@ describe("createSignPostArchetype", (): void => {
   });
 
   test("hangs the sign's bottom edge at 7 ft on Atkore's 2 in post, the post below it a bar", (): void => {
-    const sign = createSignPostArchetype({}, 3);
+    const sign = requireArchetypeFixture(createSignPostArchetype({}, 3));
     near(archetypeExtent(sign, "y", ["sign"]).low, 7 * FOOT);
     near(archetypeExtent(sign, "x", ["post"]).size, 2 * INCH);
     near(sign.affordance("post").length!, 7 * FOOT);

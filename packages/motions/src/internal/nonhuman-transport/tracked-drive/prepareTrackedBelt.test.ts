@@ -108,7 +108,7 @@ function prepared(
     links: input.links,
     driven: new Set<string>(),
   });
-  assert.ok(!("success" in result), "success" in result ? result.reason : "");
+  assert.ok(!("success" in result), "success" in result ? result.errors.map(({ reason }) => reason).join("\n") : "");
   return result;
 }
 
@@ -225,7 +225,7 @@ describe("prepareTrackedBelt", () => {
       driven: new Set<string>(),
     });
     assert.ok("success" in result && !result.success);
-    assert.equal(result.axis, "vehicle.belts[1].shoes[1]");
+    assert.equal(result.errors[0]?.path, "$input.vehicle.belts[1].shoes[1]");
   });
 });
 

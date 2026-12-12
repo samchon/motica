@@ -6,15 +6,18 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetSegment,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanColliders,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanCollidersCast } from "../collider-distance/prepareHumanCollidersCast";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { POINT_LINK_OUTSIDE } from "./POINT_LINK_OUTSIDE";
 import { POINT_LINK_STILL } from "./POINT_LINK_STILL";
 import { pointLinkLongest } from "./pointLinkLongest";
@@ -43,8 +46,18 @@ export function preparePointHumanLink(
 ): (
   share: number,
   face: IAutoMovieMotionFrameTargetSegment["face"],
-) => IAutoMovieRigidTransform {
+) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
   const index: number = AutoMovieEngineBoneIndex[link];
+  if (!Object.hasOwn(AutoMovieEngineBoneIndex, link) || body.bones[index] === undefined) {
+    const missing: ReturnType<typeof refuseHumanMotion> = refuseHumanMotion({
+      kind: "parameter",
+      axis: "target.link",
+      value: link,
+      reason: `The body has no link ${link}`,
+      fix: "choose a bone on the target body",
+    });
+    return (): typeof missing => missing;
+  }
   const child: IAutoMovieBone | undefined = pointLinkLongest(
     body.topology.children[index] ?? [],
   );
@@ -58,16 +71,19 @@ export function preparePointHumanLink(
   only[index] = own;
   const cast: ReturnType<ReturnType<typeof prepareHumanCollidersCast>> =
     prepareHumanCollidersCast(body)(only);
-  const end: IAutoMovieVector3 =
+  const tip: ReturnType<typeof pointLinkTip> =
     child === undefined
       ? pointLinkTip(cast, link, body.bones[index]!.rest.translation)
-      : child.rest.translation;
+      : { success: true, value: child.rest.translation };
+  if (!tip.success) return (): typeof tip => tip;
+  const end: IAutoMovieVector3 = tip.value;
   return (
     share: number,
     face: IAutoMovieMotionFrameTargetSegment["face"],
-  ): IAutoMovieRigidTransform => {
+  ): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> => {
     const point: IAutoMovieVector3 = AutoMovieEngineVector3.scale(end, share);
-    if (face === undefined) return { position: point, rotation: POINT_LINK_STILL };
+    if (face === undefined)
+      return { success: true, value: { position: point, rotation: POINT_LINK_STILL } };
     const out: IAutoMovieVector3 =
       face === "front"
         ? { x: 0, y: 0, z: 1 }
@@ -85,9 +101,13 @@ export function preparePointHumanLink(
       POINT_LINK_OUTSIDE,
     );
     if (hit === undefined)
-      throw new Error(
-        `The ${link}'s colliders have no ${face} face at ${share}`,
-      );
+      return refuseHumanMotion({
+        kind: "base",
+        axis: "target.face",
+        value: face,
+        reason: `The ${link}'s colliders have no ${face} face at ${share}`,
+        fix: "choose a point on a collider or omit the face to use the axis",
+      });
     const y: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(hit.normal);
     const z: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
       AutoMovieEngineVector3.subtract(
@@ -105,7 +125,7 @@ export function preparePointHumanLink(
       rotation,
       0,
     );
-    return {
+    return { success: true, value: {
       position: hit.point,
       rotation: {
         x: rotation[0]!,
@@ -113,6 +133,6 @@ export function preparePointHumanLink(
         z: rotation[2]!,
         w: rotation[3]!,
       },
-    };
+    } };
   };
 }

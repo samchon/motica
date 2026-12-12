@@ -6,7 +6,7 @@ import type {
 import type { AutoMovieArchetypeMovingWalkway } from "../../architecture/AutoMovieArchetypeMovingWalkway";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { MOVING_WALKWAY_RAIL_OFFSET } from "./MOVING_WALKWAY_RAIL_OFFSET";
 
 /**
@@ -19,7 +19,7 @@ import { MOVING_WALKWAY_RAIL_OFFSET } from "./MOVING_WALKWAY_RAIL_OFFSET";
  * @param placement Its world placement.
  * @param ride The band speed and running direction.
  * @returns The band and handrail frames on the ride's clock.
- * @throws {AutoMovieArchetypeRefusal} For a speed that is not positive or
+ * Reports a finding for a speed that is not positive or
  *   exceeds EN 115-1's 0.75 m/s (KONE 5.4,
  *   https://www.kone.co.uk/Images/Escalator%20planning%20guide%20GBIR_tcm45-86614.pdf).
  */
@@ -33,11 +33,11 @@ export function rideMovingWalkwayArchetype(
   >,
   placement: IAutoMovieTransform,
   ride: AutoMovieArchetypeMovingWalkway.IRideParams,
-): AutoMovieArchetypeMovingWalkway.IRideResult {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeMovingWalkway.IRideResult> {
   // The greatest pallet band speed EN 115-1 permits, m/s.
   const maximum: number = 0.75;
   if (ride.speed <= 0 || ride.speed > maximum)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "movingWalkway",
       axis: "speed",
@@ -51,21 +51,24 @@ export function rideMovingWalkwayArchetype(
   const rail: number = walkway.dimensions.width! / 2 + MOVING_WALKWAY_RAIL_OFFSET;
   const height: number = walkway.dimensions.handrail!;
   return {
-    velocity,
-    belt: (t: number): IAutoMovieTransform =>
-      AutoMovieArchetypeFrame.compose(placement, AutoMovieArchetypeFrame.upright({ x: 0, y: 0, z: velocity * t })),
-    handrail: (
-      side: AutoMovieHumanSide,
-      at: number,
-      t: number,
-    ): IAutoMovieTransform =>
-      AutoMovieArchetypeFrame.compose(
-        placement,
-        AutoMovieArchetypeFrame.upright({
-          x: (side === "left" ? 1 : -1) * rail,
-          y: height,
-          z: at + velocity * t,
-        }),
-      ),
+    success: true,
+    value: {
+      velocity,
+      belt: (t: number): IAutoMovieTransform =>
+        AutoMovieArchetypeFrame.compose(placement, AutoMovieArchetypeFrame.upright({ x: 0, y: 0, z: velocity * t })),
+      handrail: (
+        side: AutoMovieHumanSide,
+        at: number,
+        t: number,
+      ): IAutoMovieTransform =>
+        AutoMovieArchetypeFrame.compose(
+          placement,
+          AutoMovieArchetypeFrame.upright({
+            x: (side === "left" ? 1 : -1) * rail,
+            y: height,
+            z: at + velocity * t,
+          }),
+        ),
+    },
   };
 }

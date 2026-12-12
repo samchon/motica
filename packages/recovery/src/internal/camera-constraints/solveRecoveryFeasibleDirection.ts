@@ -1,7 +1,10 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryFeasibleArithmetic,
   IAutoMovieRecoveryFeasibleDirection,
+  IAutoMovieResult,
   IAutoMovieSimplexAtom,
   IAutoMovieSimplexBudget,
   IAutoMovieSimplexMinimum,
@@ -15,12 +18,13 @@ export function solveRecoveryFeasibleDirection(
   rows: readonly IAutoMovieSimplexAtom[],
   tolerance: number,
   budget: IAutoMovieSimplexBudget,
-  charge: (work: number) => void = (): void => {},
-): IAutoMovieRecoveryFeasibleDirection {
+  charge: AutoMovieRecoveryBudgetCallback.Charge = (): undefined => undefined,
+): IAutoMovieResult<IAutoMovieRecoveryFeasibleDirection, IAutoMovieRecoveryError.ISceneBudget, null> {
   const metadataWork: number = 4 * rows.length;
   if (metadataWork >= budget.maxWork)
     throw new Error("camera-feasible: bounded metadata admission required");
-  charge(metadataWork);
+  const sized: ReturnType<typeof charge> = charge(metadataWork);
+  if (sized?.success === false) return sized;
   if (
     rows[0]?.offset !== 0 ||
     rows.some((row: IAutoMovieSimplexAtom): boolean => row.offset < 0)
@@ -43,7 +47,7 @@ export function solveRecoveryFeasibleDirection(
     width + 128 >= budget.maxEntries
   )
     throw new Error("camera-feasible: complete certificate work required");
-  const solution: IAutoMovieSimplexMinimum =
+  const solved: IAutoMovieResult<IAutoMovieSimplexMinimum, IAutoMovieRecoveryError.ISceneBudget, null> =
     AutoMovieEngineMath.minimizeSimplexQuadratic(
       width,
       rows,
@@ -53,9 +57,12 @@ export function solveRecoveryFeasibleDirection(
         maxWork: budget.maxWork - metadataWork - certificateWork,
         maxEntries: budget.maxEntries - width - 128,
       },
-      charge,
+      { charge },
     );
-  charge(certificateWork);
+  if (!solved.success) return solved;
+  const solution: IAutoMovieSimplexMinimum = solved.value;
+  const charged: ReturnType<typeof charge> = charge(certificateWork);
+  if (charged?.success === false) return charged;
   const reconstruction: IAutoMovieRecoveryFeasibleArithmetic =
     measureRecoveryFeasibleArithmetic(rows, solution);
   const step: number[] = solution.aggregate.map(
@@ -169,7 +176,7 @@ export function solveRecoveryFeasibleDirection(
     solution.gap + reconstruction.gap,
     true,
   );
-  return {
+  const value: IAutoMovieRecoveryFeasibleDirection = {
     termination: solution.termination,
     step,
     gamma,
@@ -198,4 +205,5 @@ export function solveRecoveryFeasibleDirection(
     iterations: solution.iterations,
     work: metadataWork + solution.work + certificateWork,
   };
+  return { success: true, value };
 }

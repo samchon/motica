@@ -24,15 +24,13 @@ export namespace AutoMovieArchetypeStorage {
    *   dimensions or catalogue choice. Defaults to ID `storage`.
    * @param seed Numeric seed for free dimensions and catalogue choices. Omit it
    *   for band midpoints and the first available catalogue entry.
-   * @returns The selected storage model with its geometry and kind-specific
-   *   motion contacts.
-   * @throws {AutoMovieArchetypeRefusal} If the chosen kind, a supplied model or
-   *   a fixed known dimension is inadmissible for that kind.
+   * @returns The admitted model or independent authored input findings.motion contacts.
+
    */
   export function create(
     params: AutoMovieArchetypeStorage.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStorage.Affordance,
     AutoMovieArchetypeStorage.Dimension
   > {

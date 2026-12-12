@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cannonTowing } from "./cannonTowing";
 import { createCannonArchetype } from "./createCannonArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("tows a field gun on the axle midway between its wheel spins", (): void => {
-  const gun = createCannonArchetype({ kind: "fieldGun" });
+  const gun = requireArchetypeFixture(createCannonArchetype({ kind: "fieldGun" }));
   const support = cannonTowing(gun);
   assert.equal(support.kind, "singleAxle");
   const left = gun.affordance("leftSpin").frame.translation;
@@ -17,5 +18,5 @@ test("tows a field gun on the axle midway between its wheel spins", (): void => 
 
 test("refuses every gun but the two-wheel field gun", (): void => {
   for (const kind of ["navalGun", "mortar", "swivelGun"] satisfies ("navalGun" | "mortar" | "swivelGun")[])
-    assert.throws(() => cannonTowing(createCannonArchetype({ kind })), RangeError);
+    assert.throws(() => cannonTowing(requireArchetypeFixture(createCannonArchetype({ kind }))), RangeError);
 });

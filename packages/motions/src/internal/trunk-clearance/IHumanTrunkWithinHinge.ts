@@ -1,10 +1,9 @@
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTrunk,
 } from "@automovie/interface";
 
-import type { IHumanTrunkPoseWrist } from "../trunk-pose/IHumanTrunkPoseWrist";
+import type { prepareHumanTrunkWithinWrist } from "./prepareHumanTrunkWithinWrist";
 
 /** A goal as a hinge keeps it within reach. */
 export interface IHumanTrunkWithinHinge {
@@ -14,9 +13,5 @@ export interface IHumanTrunkWithinHinge {
   arm: AutoMovieHumanSide | null;
 
   /** The goal on a posture at a second. */
-  wrist: (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ) => IHumanTrunkPoseWrist;
-
+  wrist: ReturnType<typeof prepareHumanTrunkWithinWrist>;
 }

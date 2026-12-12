@@ -12,6 +12,8 @@ export interface IAutoMovieHumanLimbGoalAxisRange {
   /**
    * How finely a value is told apart, in the axis's unit, positive: the
    * planner resolves its choice to it and no finer.
+   *
+   * @exclusiveMinimum 0
    */
   resolution: number;
 

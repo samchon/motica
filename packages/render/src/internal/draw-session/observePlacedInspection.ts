@@ -15,6 +15,7 @@ export function observePlacedInspection(
   auditRaster: IAutoMovieRenderDrawScene.IPlacedSample["auditRaster"],
   byShot: boolean,
   reuse?: IReuseDrawInspection,
+  witnessWindow?: IAutoMovieInspectionDiagnostics.IInterval,
 ): IAutoMovieInspectionDiagnostics | undefined {
   if (subject.inspectPlaced === undefined) return undefined;
   const { scene, camera, width, height, fps, durationSeconds } = subject;
@@ -35,7 +36,7 @@ export function observePlacedInspection(
     mode !== "viewer" &&
     stockDrawInspectors.get(subject) === subject.inspectPlaced
   ) {
-    key = inspectionKey(subject, seconds, mode, auditRaster, byShot, reuse.placed);
+    key = inspectionKey(subject, seconds, mode, auditRaster, byShot, reuse.placed, witnessWindow);
     const previous: IStoredDrawInspection | undefined = reuse.previous;
     if (
       previous !== undefined &&
@@ -46,6 +47,8 @@ export function observePlacedInspection(
     }
   }
 
+  const place: IAutoMovieRenderDrawScene["place"] =
+    subject.place?.bind(subject);
   const packet: IAutoMovieInspectionDiagnostics = subject.inspectPlaced({
     time,
     scene,
@@ -53,13 +56,14 @@ export function observePlacedInspection(
     width,
     height,
     mode,
-    ...(subject.place === undefined || byShot
+    ...(witnessWindow === undefined ? {} : { witnessWindow }),
+    ...(place === undefined || byShot
       ? {}
       : {
           place: (at: number): void => {
             // The final placement supplies the picture's real mouth reads.
             if (key !== undefined && at === seconds) reuse?.beforeRestore();
-            subject.place!(at);
+            place(at);
             scene.updateMatrixWorld();
             camera.updateWorldMatrix(true, false);
           },

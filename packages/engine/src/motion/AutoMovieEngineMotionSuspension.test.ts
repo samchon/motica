@@ -17,7 +17,7 @@ describe("AutoMovieEngineMotionSuspension.prepare", (): void => {
     props: IAutoMovieMotionSuspension.IProps,
   ): IAutoMovieMotionSuspension.IPrepared["sample"] {
     const result = AutoMovieEngineMotionSuspension.prepare(props);
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) throw new Error(result.errors[0]!.reason);
     return result.value.sample;
   }
 
@@ -200,17 +200,16 @@ describe("AutoMovieEngineMotionSuspension.prepare", (): void => {
         { heave: { ...heave, damping: -0.1 } },
         "the heave damping ratio -0.1 is negative",
       ],
-    ] satisfies readonly [Partial<IAutoMovieMotionSuspension.IProps>, string][])
-      assert.deepEqual(
-        AutoMovieEngineMotionSuspension.prepare({
+    ] satisfies readonly [Partial<IAutoMovieMotionSuspension.IProps>, string][]) {
+      const rejected = AutoMovieEngineMotionSuspension.prepare({
           ...defaults,
           ...extra,
           acceleration: (): never => {
             throw new Error("a refused suspension requested acceleration");
           },
-        }),
-        { success: false, reason },
-        reason,
-      );
+      });
+      if (rejected.success) assert.fail(reason);
+      assert.deepEqual(rejected.errors.map((error) => error.reason), [reason]);
+    }
   });
 });

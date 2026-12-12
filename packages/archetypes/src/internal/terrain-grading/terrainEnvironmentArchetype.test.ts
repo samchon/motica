@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type {
   IAutoMovieColor,
@@ -15,7 +16,7 @@ import { terrainEnvironmentArchetype } from "./terrainEnvironmentArchetype";
 
 const FRAME: IAutoMovieTransform = { translation: { x: 100, y: 1, z: 200 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, scale: { x: 1, y: 1, z: 1 } };
 function context(frame: IAutoMovieTransform): IAutoMovieEnvironmentModule.IContext {
-  return { id: "terrain", seed: 1, frame, anchor: (): IAutoMovieTransform => frame };
+  return { id: "terrain", seed: 1, frame, anchor: () => ({ success: true, value: frame }) };
 }
 const GRASS: IAutoMovieColor = { r: 0.2, g: 0.5, b: 0.2, a: null, hex: null };
 function square(x: number, z: number, side: number): IAutoMovieTerrainRecipe.IXzPoint[] {
@@ -34,7 +35,7 @@ const RECIPE: IAutoMovieTerrainRecipe = {
   paths: { lane: { points: [{ x: 5, z: 15 }, { x: 35, z: 15 }], width: 2 } },
   amenities: { bench: { x: 20, z: 5 } },
 };
-const BUILT: IAutoMovieEnvironmentContribution = terrainEnvironmentArchetype(RECIPE)(context(FRAME));
+const BUILT: IAutoMovieEnvironmentContribution = requireArchetypeFixture(terrainEnvironmentArchetype(RECIPE)(context(FRAME)));
 
 function near(actual: IAutoMovieVector3 | undefined, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -74,16 +75,19 @@ test("rests each amenity on the ground at its world plan point", (): void => {
 
 test("refuses a turned frame, a degenerate extent or tolerance, and an amenity off the land", (): void => {
   const turned: IAutoMovieTransform = { ...FRAME, rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 } };
-  assert.throws(() => terrainEnvironmentArchetype(RECIPE)(context(turned)), /must be placed without rotation/);
-  assert.throws(
-    () => terrainEnvironmentArchetype({ ...RECIPE, size: { width: 0, depth: 30 } })(context(FRAME)),
+  assert.match(reason(terrainEnvironmentArchetype(RECIPE)(context(turned))), /must be placed without rotation/);
+  assert.match(
+    reason(terrainEnvironmentArchetype({ ...RECIPE, size: { width: 0, depth: 30 } })(context(FRAME))),
     /representable positive extent and mesh tolerance/,
   );
-  assert.throws(() => terrainEnvironmentArchetype({ ...RECIPE, meshTolerance: 0 })(context(FRAME)), /representable positive extent and mesh tolerance/);
-  assert.throws(
-    () => terrainEnvironmentArchetype({ ...RECIPE, amenities: { dock: { x: 32, z: 22 } } })(context(FRAME)),
+  assert.match(reason(terrainEnvironmentArchetype({ ...RECIPE, meshTolerance: 0 })(context(FRAME))), /representable positive extent and mesh tolerance/);
+  const offLand = terrainEnvironmentArchetype({ ...RECIPE, amenities: { dock: { x: 32, z: 22 } } })(context(FRAME));
+  assert.match(
+    reason(offLand),
     /amenity "terrain\/amenities\/dock" must rest on parcel land/,
   );
+  assert.ok(offLand.value?.spaces?.length === 1);
+  assert.equal(offLand.value.anchors?.["amenities/dock"], undefined);
 });
 
 test("plants a wood on noise relief clear of a path's corridor, every tree on the ground", (): void => {
@@ -104,7 +108,7 @@ test("plants a wood on noise relief clear of a path's corridor, every tree on th
   };
   const trail: IAutoMovieTerrainRecipe = { ...relief, paths: { trail: { points: [{ x: 2, z: 15 }, { x: 38, z: 15 }], width: 2 } } };
   const plant = (recipe: IAutoMovieTerrainRecipe, seed: number = 1) => {
-    const built: IAutoMovieEnvironmentContribution = terrainEnvironmentArchetype(recipe)({ ...context(FRAME), seed });
+    const built: IAutoMovieEnvironmentContribution = requireArchetypeFixture(terrainEnvironmentArchetype(recipe)({ ...context(FRAME), seed }));
     const set = built.instanceSets?.find(({ id }) => id === "terrain/woods/stand");
     assert.ok(set !== undefined && set.layout.kind === "explicit");
     return { built, set, trees: set.layout.transforms };
@@ -132,5 +136,12 @@ test("plants a wood on noise relief clear of a path's corridor, every tree on th
   assert.ok(new Set(trees.map(({ translation }) => translation.y)).size > 1, "the relief lifts trees to more than one height");
   assert.equal(JSON.stringify(plant(trail).set), JSON.stringify(set));
   assert.notEqual(JSON.stringify(plant(trail, 2).trees), JSON.stringify(trees));
-  assert.throws(() => plant({ ...trail, woods: { stand: { ...stand, count: trees.length + 1 } } }), new RegExp(`\(${trees.length} sites fit\)`));
+  const full = terrainEnvironmentArchetype({ ...trail, woods: { stand: { ...stand, count: trees.length + 1 } } })(context(FRAME));
+  assert.match(reason(full), new RegExp(`\(${trees.length} sites fit\)`));
+  assert.equal(full.value?.instanceSets?.find(({ id }) => id === "terrain/woods/stand")?.count, trees.length);
 });
+
+function reason(result: IAutoMovieEnvironmentModule.IResult): string {
+  assert.ok(!result.success);
+  return result.errors[0]!.reason;
+}

@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
-} from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanPhases } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -12,13 +9,14 @@ import type { AutoMovieMotionHumanDressing } from "../../dressing/AutoMovieMotio
 /** Time the two strokes and keep the named decisive cue at the requested stop. */
 export function prepareSeparatingZipAction(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanDressing.ISeparatingZip>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { approach, firstStroke, secondStroke, settle, ...zip }: AutoMovieMotionHumanDressing.ISeparatingZip =
     context.params;
   const decisive: string = zip.direction === "close"
     ? "zipClosed"
     : "pinRemoved";
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  type Phase = "approach" | "first" | "transfer" | "finish";
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Phase, "relax">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach, fixed: true, event: false },
       { name: "first", length: firstStroke, fixed: true, event: false },
@@ -27,7 +25,9 @@ export function prepareSeparatingZipAction(
     ],
     names: { end: "relax" },
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return timed;
+  const phases: IAutoMovieMotionHumanPhases<Phase | "start" | "end" | "relax"> = timed.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "fasten",
     interrupts: {
       any: [

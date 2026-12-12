@@ -8,6 +8,11 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPreparedLimb,
+  IAutoMovieQuaternion,
+  IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionEvent,
   IAutoMovieMotionFrameTargetSite,
@@ -23,7 +28,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { EXTENDED as HUMAN_SWING_PUMP_DATA_EXTENDED } from "../carrier-swing/human-swing-pump-data/EXTENDED";
@@ -36,8 +40,11 @@ import type { IPumpKey } from "./prepare-base-pump/IPumpKey";
 import type { IPumpPoseKey } from "./prepare-base-pump/IPumpPoseKey";
 import type { PumpBone } from "./prepare-base-pump/PumpBone";
 import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "./prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "./prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "./prepareHumanRootTrack";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Key the seated pump from its carrier's published turning instants.
@@ -50,40 +57,40 @@ export function prepareBasePump<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IPump<Instant>,
   entered: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { phases, seat, hands }: IAutoMovieMotionHumanBase.IPump<Instant> = props;
   const start: number = phases.time(props.start);
   const end: number = phases.time(props.end);
   if (start < 0 || end <= start || phases.end < end)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter", axis: "end", value: end,
       reason: "the pump needs an ordered window inside the action",
       fix: "place the end after the start within the phases",
-    });
-  const lean: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "lean",
-    props.lean ?? 30,
-    0,
-    45,
-    "deg",
-  );
+    }]);
+  const range: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("lean", props.lean ?? 30, {
+    kind: "range", minimum: 0, maximum: 45, unit: "deg",
+  });
+  if (!range.success) return humanValidationFailure(context, range.errors);
+  const lean: number = range.value;
   const { entry, offset }: IAutoMovieMotionHumanActionContext = context;
   const subject: string = seat.entity ?? context.subject;
   const carrier: IAutoMovieMotionEntityReader | undefined = context.entity?.(
     subject,
   );
   if (carrier === undefined || carrier.cycle("swing") === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "participant", axis: "seat", value: seat,
       reason: "the seat has no published swing cycle",
       fix: "place the swing before the rider and publish its turning instants",
-    });
+    }], 0, entry.posture.root);
   const target: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(
     context,
     seat,
   );
-  const opening: IAutoMovieRigidTransform = target.at(0);
-  const rotation = entry.pose.root?.rotation ?? humanPostureHeading(entry.posture);
+  const initial: ReturnType<typeof target.at> = target.at(0);
+  if (!initial.success) return initial;
+  const opening: IAutoMovieRigidTransform = initial.value;
+  const rotation: IAutoMovieQuaternion = entry.pose.root?.rotation ?? humanPostureHeading(entry.posture);
   const relative: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(opening)(
     {
       position: entry.pose.root?.translation ?? entry.posture.root,
@@ -107,9 +114,16 @@ export function prepareBasePump<Instant extends string>(
     rotation,
     { x: 0, y: 0, z: 1 },
   );
+  const warnings: IAutoMovieMotionError[] = [...(initial.warnings ?? [])];
+  const from: ReturnType<typeof target.at> = start === 0 ? initial : target.at(start);
+  if (!from.success) return withContactWarnings(from, { warnings });
+  if (start !== 0) warnings.push(...(from.warnings ?? []));
+  const turn: ReturnType<typeof target.at> = target.at(first);
+  if (!turn.success) return withContactWarnings(turn, { warnings });
+  warnings.push(...(turn.warnings ?? []));
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    target.at(first).position,
-    target.at(start).position,
+    turn.value.position,
+    from.value.position,
   );
   let extending: boolean = AutoMovieEngineVector3.dot(ahead, direction) >= 0;
   const poses: IPumpKey[] = [{ time: start }];
@@ -133,7 +147,7 @@ export function prepareBasePump<Instant extends string>(
 
   const grips: IAutoMovieMotionHumanPreparedContact[] = [];
   const gripInputs: IAutoMovieMotionHumanPreparedInput[] = [];
-  const gripTracks: ReturnType<typeof prepareHumanLimbTrack>[] = [];
+  const gripTracks: IAutoMovieMotionHumanPreparedLimb[] = [];
   const gripSides: readonly AutoMovieHumanSide[] = SIDES.filter(
     (side): boolean => hands?.[side] !== undefined,
   );
@@ -145,9 +159,17 @@ export function prepareBasePump<Instant extends string>(
       ? undefined
       : context.body.poseResolution.prepareBones(demand).map(entry.pose);
   const spine: ReturnType<typeof joint> = joint("spine");
-  const poseKeys: readonly IPumpPoseKey[] = bones === undefined
-    ? []
-    : [...(start === 0 ? [] : [{ time: 0 }]), ...poses].map(poseKey);
+  const poseKeys: IPumpPoseKey[] = [];
+  if (bones !== undefined) {
+    if (start !== 0) poseKeys.push(poseKey({ time: 0 }, opening));
+    for (const key of poses) {
+      const frame: ReturnType<typeof target.at> =
+        key.time === start ? from : key.time === first ? turn : target.at(key.time);
+      if (!frame.success) return withContactWarnings(frame, { warnings });
+      if (key.time !== start && key.time !== first) warnings.push(...(frame.warnings ?? []));
+      poseKeys.push(poseKey(key, frame.value));
+    }
+  }
   for (const side of gripSides) {
     const site: IAutoMovieMotionFrameTargetSite | undefined = hands?.[side];
     if (site === undefined) continue;
@@ -158,21 +180,23 @@ export function prepareBasePump<Instant extends string>(
         contact.support.subject === (site.entity ?? context.subject) && contact.support.point === site.site,
     );
     if (held === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "reach", axis: `hands.${side}`, value: site,
         reason: "the pump carries a chain grip already established at entry",
         fix: "grip the chain before entering the pump",
-      });
+      }], 0, entry.posture.root), { warnings });
     grips.push({ ...held, start: 0, end: 1 });
     const frame: ReturnType<typeof prepareExternalHumanFrame> = prepareExternalHumanFrame(
       context,
       site,
     );
-    const first: IAutoMovieRigidTransform = frame.at(0);
+    const grip: ReturnType<typeof frame.at> = frame.at(0);
+    if (!grip.success) return withContactWarnings(grip, { warnings });
+    warnings.push(...(grip.warnings ?? []));
     const bind: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
-      AutoMovieEngineRigidTransform.prepareRelative(first);
-    const hand = bones![AutoMovieEngineBoneIndex[part]]!;
-    const elbow = bones![AutoMovieEngineBoneIndex[`${side}LowerArm`]]!;
+      AutoMovieEngineRigidTransform.prepareRelative(grip.value);
+    const hand: IAutoMovieResolvedBone = bones![AutoMovieEngineBoneIndex[part]]!;
+    const elbow: IAutoMovieResolvedBone = bones![AutoMovieEngineBoneIndex[`${side}LowerArm`]]!;
     const wrist: IAutoMovieRigidTransform = bind({
       position: hand.worldPosition,
       rotation: hand.worldRotation,
@@ -183,8 +207,17 @@ export function prepareBasePump<Instant extends string>(
     }).position;
     const input: string = `pump.${part}`;
     gripInputs.push({ name: input, target: site });
-    gripTracks.push(
-      prepareHumanLimbTrack({
+    const keys: IHumanLimbKey[] = [];
+    for (const { time, pose } of poseKeys) {
+      const placed: ReturnType<typeof frame.at> = time === 0 ? grip : frame.at(time);
+      if (!placed.success) return withContactWarnings(placed, { warnings });
+      if (time !== 0) warnings.push(...(placed.warnings ?? []));
+      keys.push({
+        type: "stop", time, pose, frame: placed.value,
+        goal: { point: wrist.position, rotation: wrist.rotation, bend, reach: "exact" },
+      });
+    }
+    const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
         start: 0,
         end: phases.end,
         input,
@@ -192,24 +225,13 @@ export function prepareBasePump<Instant extends string>(
         limb: `${side}Arm`,
         command: "AutoMovieMotionHumanBase.pump",
         ...(context.work === undefined ? {} : { work: context.work }),
-        keys: poseKeys.map(
-          ({ time, pose }): IHumanLimbKey => ({
-            type: "stop",
-            time,
-            pose,
-            frame: time === 0 ? first : frame.at(time),
-            goal: {
-              point: wrist.position,
-              rotation: wrist.rotation,
-              bend,
-              reach: "exact",
-            },
-          }),
-        ),
-      }),
-    );
+        keys,
+    });
+    if (!fitted.success) return withContactWarnings(fitted, { warnings });
+    warnings.push(...(fitted.warnings ?? []));
+    gripTracks.push(fitted.value);
   }
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     ...entered,
     tracks: [
       ...entered.tracks,
@@ -245,6 +267,7 @@ export function prepareBasePump<Instant extends string>(
     ],
     ends: entry.base,
   });
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 
   function add(time: number, extend: boolean): void {
     if (poses.at(-1)!.time < time) poses.push({ time, extend });
@@ -260,10 +283,7 @@ export function prepareBasePump<Instant extends string>(
         : HUMAN_SWING_PUMP_DATA_TUCKED;
   }
 
-  function poseKey({ time, extend }: IPumpKey): IPumpPoseKey {
-    const frame: IAutoMovieRigidTransform = time === 0
-      ? opening
-      : target.at(time);
+  function poseKey({ time, extend }: IPumpKey, frame: IAutoMovieRigidTransform): IPumpPoseKey {
     const root: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(frame)(
       relative,
     );

@@ -5,9 +5,9 @@ import type {
   IAutoMovieMotionHumanPrimitive,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { ZERO_TUPLE } from "../reference-frames/ZERO_TUPLE";
 import { humanChannelCovers } from "./humanChannelCovers";
+import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Angles added to the joints a posture holds.
@@ -37,7 +37,7 @@ export function humanJointsAdd(
         readonly [number, number, number],
       ][]) {
         if (!humanChannelCovers(channels, bone))
-          throw new AutoMovieMotionHumanRefusal({
+          throw createHumanMotionAbort({
             kind: "parameter",
             axis: "delta",
             value: bone,

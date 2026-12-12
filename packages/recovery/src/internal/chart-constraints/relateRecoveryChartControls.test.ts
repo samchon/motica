@@ -1,4 +1,3 @@
-import { throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieRecoveryChartControlRelations } from "@automovie/interface";
@@ -21,9 +20,14 @@ const affine: Relations = {
   maxDepth: 1,
 };
 
+function relate(input: Relations): IAutoMovieRecoveryChartControlRelations.IResult {
+  const result = relateRecoveryChartControls(input);
+  assert.ok(result.success);
+  return result.value;
+}
 
 test("eliminates signed and cancelling fixed terms in original registry order", (): void => {
-  const related = relateRecoveryChartControls(affine);
+  const related = relate(affine);
   assert.deepStrictEqual(
     related.independent,
     [1],
@@ -38,7 +42,7 @@ test("eliminates signed and cancelling fixed terms in original registry order", 
     "signed affinity folds only the fixed source",
   );
   assert.deepStrictEqual(
-    relateRecoveryChartControls({
+    relate({
       ...affine,
       relations: [
         { id: 2, terms: [...affine.relations[0].terms, { id: 1, weight: 1 }] },
@@ -48,7 +52,7 @@ test("eliminates signed and cancelling fixed terms in original registry order", 
     "exact zero cancellation keeps the fixed contribution",
   );
   assert.deepStrictEqual(
-    relateRecoveryChartControls({ ...affine, relations: [], maxDepth: 0 }).independent,
+    relate({ ...affine, relations: [], maxDepth: 0 }).independent,
     [1, 2],
     "zero depth admits an independent registry",
   );
@@ -85,10 +89,10 @@ test("refuses unknown IDs, zero-weight cycles, overflow and invalid dependency b
       "folded affine position",
     ],
   ];
-  for (const [name, edit, reason] of relationRefusals)
-    assert.equal(
-      throwsError(() => relateRecoveryChartControls({ ...affine, ...edit }), reason),
-      true,
-      name,
-    );
+  for (const [name, edit, reason] of relationRefusals) {
+    const result = relateRecoveryChartControls({ ...affine, ...edit });
+    assert.ok(!result.success, name);
+    assert.equal(result.value, null, name);
+    assert.ok(result.errors[0]?.reason.includes(reason), name);
+  }
 });

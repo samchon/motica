@@ -4,12 +4,14 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 
 import { EQUINE_HOBBLE_CUFF } from "./EQUINE_HOBBLE_CUFF";
 import { createHobble } from "./createHobble";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createHobble", (): void => {
   const cannon: number = 0.03;
 
   test("closes a cuff round each cannon at either end of the strap", (): void => {
-    const hobble = createHobble(cannon, { strap: 0.4 });
+    const hobble = requireArchetypeFixture(createHobble(cannon, { strap: 0.4 }));
     const cuff = (id: string): IAutoMovieModelPart | undefined => hobble.parts.find((part: IAutoMovieModelPart): boolean => part.id === id);
     const left = cuff("leftCuff");
     const right = cuff("rightCuff");
@@ -21,14 +23,21 @@ describe("createHobble", (): void => {
   });
 
   test("builds the same hobble from the same parameters", (): void => {
-    assert.equal(JSON.stringify(createHobble(cannon, { strap: 0.4 })), JSON.stringify(createHobble(cannon, { strap: 0.4 })));
+    const first = requireArchetypeFixture(createHobble(cannon, { strap: 0.4 }));
+    const second = requireArchetypeFixture(createHobble(cannon, { strap: 0.4 }));
+    assert.equal(JSON.stringify(first), JSON.stringify(second));
   });
 
   test("refuses a cannon or strap that is not positive, and a strap no longer than its two cuffs", (): void => {
-    assert.throws((): unknown => createHobble(0, { strap: 0.4 }), RangeError);
-    assert.throws((): unknown => createHobble(cannon, { strap: 0 }), RangeError);
-    const ring: number = cannon + EQUINE_HOBBLE_CUFF.thickness;
-    assert.throws((): unknown => createHobble(cannon, { strap: 2 * ring }), RangeError);
-    assert.doesNotThrow((): unknown => createHobble(cannon, { strap: 2 * ring + 0.01 }));
+    const invalid = createHobble(0, { strap: 0 });
+    assert.equal(invalid.success, false);
+    assert.equal(invalid.value, null);
+    assert.deepEqual(invalid.errors.map(({ path }) => path), ["$input.cannon", "$input.strap"]);
+    const minimum = 2 * (cannon + EQUINE_HOBBLE_CUFF.thickness);
+    assertArchetypeRefused(createHobble(cannon, { strap: minimum }), {
+      axis: "strap",
+      feasible: { kind: "range", minimum, maximum: null, open: "minimum", unit: "m" },
+    });
+    assert.equal(createHobble(cannon, { strap: minimum + 0.01 }).success, true);
   });
 });

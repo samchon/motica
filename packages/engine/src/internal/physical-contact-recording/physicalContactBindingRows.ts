@@ -1,6 +1,8 @@
 import type {
   IAutoMoviePhysicalContactBindingRows,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePoses,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -13,7 +15,7 @@ import {
 
 export function physicalContactBindingRows(
   input: IAutoMoviePhysicalContactBindingRows.IInput,
-): IAutoMoviePhysicalContactBindingRows.IResult {
+): IAutoMovieResult<IAutoMoviePhysicalContactBindingRows.IResult, IAutoMoviePhysicalSimulationError, null> {
   /*
    * Prepare one body's relationship witnesses. Same-body endpoints follow the
    * candidate and outside receivers read the original actual snapshot.
@@ -27,8 +29,8 @@ export function physicalContactBindingRows(
           read: (poses: IAutoMoviePoses): IAutoMovieRigidTransform =>
             poses[bone]!,
         };
-      const pose: IAutoMovieRigidTransform = input.actual[body]![bone]!;
-      return { read: (): IAutoMovieRigidTransform => pose };
+      const pose = input.actual[body]?.[bone];
+      return { read: (): IAutoMovieRigidTransform => pose! };
     },
   );
 }

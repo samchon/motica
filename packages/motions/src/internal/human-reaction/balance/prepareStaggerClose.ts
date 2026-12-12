@@ -10,7 +10,6 @@ import type {
 } from "@automovie/interface";
 
 import type { StaggerPendulum } from "./StaggerPendulum";
-import { humanTimingSeconds } from "./humanTimingSeconds";
 import {
   prepareStaggerCloseTrack,
 } from "./prepare-stagger-close/prepareStaggerCloseTrack";
@@ -98,7 +97,7 @@ export function prepareStaggerClose(
     flat(centre),
     entryMiddle,
   );
-  const loading: number = humanTimingSeconds(TRANSFER);
+  const loading: number = TRANSFER.seconds;
   const longest: number = righting + 20 / w;
   const grow: number = Math.exp(w * STEP);
   const halfGrowth: number = grow / 2;

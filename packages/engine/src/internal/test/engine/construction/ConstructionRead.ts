@@ -84,19 +84,21 @@ export namespace ConstructionRead {
   ): IAutoMovieSolidSurface {
     return {
       ...surface,
-      jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => {
-        const j: IAutoMovieSolidSurface.IJet = surface.jet(1000 * u, v);
+      jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
+        const sampled: ReturnType<IAutoMovieSolidSurface["jet"]> = surface.jet(1000 * u, v);
+        if (!sampled.success) return sampled;
+        const j: IAutoMovieSolidSurface.IJet = sampled.value;
         function k(a: readonly number[], f: number): [number, number, number] {
           return [a[0]! * f, a[1]! * f, a[2]! * f];
         }
-        return {
+        return { ...sampled, value: {
           p: k(j.p, 1e-3),
           u: k(j.u, 1),
           v: k(j.v, 1e-3),
           uu: k(j.uu, 1e3),
           uv: k(j.uv, 1),
           vv: k(j.vv, 1e-3),
-        };
+        } };
       },
     };
   }

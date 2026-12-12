@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBowViolinParams,
   IAutoMovieMotionHumanConduct,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -26,14 +25,14 @@ export namespace AutoMovieMotionHumanMusic {
    * Recovery returns the tip to entry. Cuts from `strokeEnd` keep the grip.
    *
    * @param context The held baton with its `tip` site, meter and music cues.
-   * @returns A prepared figure with the first ictus decisive.
-   * @throws {AutoMovieMotionHumanRefusal} For an unavailable grip or tip,
+   * @returns The figure, with the first ictus decisive, or its preparation
+   *   findings for an unavailable grip or tip,
    *   a nonpositive opening, an invalid clock, or an unreachable trace key.
    * @mechanics delegated
    */
   export function conduct(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanConduct.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanConduct> {
     return prepareHumanConduct(context);
   }
 
@@ -51,8 +50,8 @@ export namespace AutoMovieMotionHumanMusic {
    *
    * @param context The entered grip, fixed violin, selected outer string
    *   and stroke direction and duration.
-   * @returns A prepared reach, stroke and lift over the entered base.
-   * @throws {AutoMovieMotionHumanRefusal} For the wrong grip, a missing
+   * @returns The prepared reach, stroke and lift or the available prefix and its findings.
+   * Reports the wrong grip, a missing
    *   fixture, string or hair site, degenerate lengths, a nonpositive
    *   stroke or arm goals the performer cannot reach.
    * @see https://doi.org/10.3813/AAA.918314
@@ -60,7 +59,7 @@ export namespace AutoMovieMotionHumanMusic {
    */
   export function bowViolin(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBowViolinParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanBowViolin> {
     return prepareHumanBowViolin(context);
   }
 }

@@ -1,10 +1,10 @@
 import { AutoMovieEngineIllinois } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanArmBreadth,
   IAutoMovieHumanSectionSite,
   IAutoMovieHumanSectionSource,
   IAutoMovieResult,
-  IAutoMovieResultFailure,
   IAutoMovieRootSearch,
 } from "@automovie/interface";
 
@@ -18,11 +18,14 @@ export function humanArmBreadthFit(
   domain: IAutoMovieHumanArmBreadth.Domain,
   breadth: number,
   lateral: number,
-): IAutoMovieResult<IAutoMovieHumanArmBreadth.IResult> {
+): IAutoMovieResult<IAutoMovieHumanArmBreadth.IResult, IAutoMovieGeometryError, null> {
   const target: number = breadth / 2 - lateral;
   if (target <= 0)
     return humanResultFailure(
       "Bideltoid leaves no positive outward support at the independently placed GH",
+      "$input.breadth",
+      { breadth, lateral, target },
+      "a positive outward support",
     );
   function family(scale: number): IAutoMovieHumanSectionSource {
     return {
@@ -44,7 +47,7 @@ export function humanArmBreadthFit(
     };
   }
   // A refused support has no residual; its refusal is kept for the caller.
-  let failure: IAutoMovieResultFailure | null = null;
+  let failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | null = null;
   function residual(scale: number): number | null {
     const support: ReturnType<typeof humanArmBreadthMaximum> = humanArmBreadthMaximum(
       family(scale),
@@ -57,8 +60,13 @@ export function humanArmBreadthFit(
     }
     return support.value.radius - target;
   }
-  function refused(): IAutoMovieResultFailure {
-    return failure ?? humanResultFailure("Bideltoid fixed source family lost its support");
+  function refused(): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
+    return failure ?? humanResultFailure(
+      "Bideltoid fixed source family lost its support",
+      "$input.domain",
+      domain,
+      "a source domain with admitted outward support",
+    );
   }
   const lower: number | null = residual(0);
   let upper: number = 1;
@@ -69,6 +77,9 @@ export function humanArmBreadthFit(
   if (lower >= 0 || value < 0)
     return humanResultFailure(
       `Bideltoid fixed source family has no positive sign bracket: ${lower}, ${value}`,
+      "$input.breadth",
+      { breadth, lower, upper: value },
+      "a positive breadth with a support bracket",
     );
   const found: IAutoMovieRootSearch = AutoMovieEngineIllinois.search(
     residual,
@@ -77,13 +88,23 @@ export function humanArmBreadthFit(
     1e-10,
     100,
   );
-  if (!found.success && found.type === "evaluation") return refused();
-  if (!found.success || found.value <= 0)
-    return humanResultFailure("Bideltoid fixed source family has no positive multiplier");
+  if (typeof found.value !== "number" && found.value.type === "evaluation") return refused();
+  if (!found.success || typeof found.value !== "number" || found.value <= 0)
+    return humanResultFailure(
+      "Bideltoid fixed source family has no positive multiplier",
+      "$input.breadth",
+      breadth,
+      "a breadth with a positive scale",
+    );
   const scale: number = found.value;
   const error: number | null = residual(scale);
   if (error === null) return refused();
   if (Math.abs(error) > 1e-9)
-    return humanResultFailure(`Bideltoid source residual ${error} mm exceeds 1e-9`);
+    return humanResultFailure(
+      `Bideltoid source residual ${error} mm exceeds 1e-9`,
+      "$input.breadth",
+      { breadth, error },
+      "a source breadth within the declared residual",
+    );
   return { success: true, value: { input: family(scale), scale } };
 }

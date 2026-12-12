@@ -28,6 +28,11 @@ export function describeSpace(
   for (const population of environment.populations ?? [])
     if (population.space === space.id)
       members.push(address("instance-set", population.set.id));
+  const content = environmentSpaceContentBounds(environment, space.id);
+  const findings = [
+    ...(content.success ? [] : content.errors),
+    ...(content.warnings ?? []),
+  ];
   return {
     version: 1,
     revision,
@@ -50,10 +55,11 @@ export function describeSpace(
           ? space.shell.vertices
           : space.cells.flatMap(enumerateConvexCellVertices),
       ),
-      content: environmentSpaceContentBounds(environment, space.id),
+      content: content.value,
       coordinateSpace: "world",
     },
     materials: [],
     members: memberSummary(members, memberOffset),
+    ...(findings.length > 0 ? { findings } : {}),
   };
 }

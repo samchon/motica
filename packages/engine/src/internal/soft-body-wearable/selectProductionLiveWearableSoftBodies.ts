@@ -34,7 +34,7 @@ export function selectProductionLiveWearableSoftBodies<
       ordered.includes(domain.id) === false
     )
       throw new Error(
-        `Live wearable soft body "${domain.id}" declares a moving boundary but simulation.liveWearableSoftBodies does not select it.`,
+        `Live wearable soft body "${domain.id}" declares a moving boundary but the live wearable soft-body selection does not select it.`,
       );
   }
   return ordered.flatMap(

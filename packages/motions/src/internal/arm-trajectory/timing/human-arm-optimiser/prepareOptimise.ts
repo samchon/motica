@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmGeometry,
   IAutoMovieMotionHumanQuadraticProgram,
   IAutoMovieMotionHumanSequentialConvex,
@@ -172,6 +173,7 @@ export function prepareOptimise(
     from?: number,
     rates?: IHumanArmTrajectoryKnotRates,
   ): IHumanArmOptimiserOptimised => {
+    let quadratic: IAutoMovieMotionError.IQuadraticTermination | undefined;
     // Place a still solve's immovable endpoint coordinates once before the
     // first convex iteration. Each trial then reads those same placements.
     const fixed: Parameters<typeof evaluate>[2] = read.still
@@ -278,11 +280,30 @@ export function prepareOptimise(
           bound.l = Math.max(-box * scale, low);
           bound.u = Math.min(box * scale, high);
         }
-        if (siteRows.some((row): boolean => !feasible(row, trust)))
+        const unreachable = siteRows.find((row) => !feasible(row, trust));
+        if (unreachable !== undefined) {
+          quadratic ??= {
+            status: "infeasible",
+            errors: [{
+              domain: "constraint",
+              kind: "range",
+              severity: "error",
+              path: "$input.rows",
+              value: unreachable,
+              expected: "An admissible step for the fixed contact",
+              reason: "The fixed contact is outside the arm subproblem's permitted step.",
+              fix: "Move the contact into reach or permit more movement between the adjacent stations.",
+              quadraticStatus: "infeasible",
+            }],
+          };
           return { trial: x, merit: Infinity, failed: true };
-        const solved: Float64Array | undefined = sparse(trust, penalty);
-        if (solved === undefined)
+        }
+        const solved: ReturnType<typeof sparse> = sparse(trust, penalty);
+        if (!solved.success) {
+          quadratic ??= { status: solved.errors[0]!.quadraticStatus, errors: solved.errors };
           return { trial: x, merit: Infinity, failed: true };
+        }
+        quadratic = undefined;
 
         // The model merit: the convexified costs and the priced linearised
         // constraints at the solution. The model omits the costs' value at
@@ -291,10 +312,10 @@ export function prepareOptimise(
           trial: stepped(
             x,
             order === undefined
-              ? solved
-              : Float64Array.from(order, (i: number): number => solved[i]!),
+              ? solved.value
+              : Float64Array.from(order, (i: number): number => solved.value[i]!),
           ),
-          merit: evaluation.objective + value(solved, undefined, penalty),
+          merit: evaluation.objective + value(solved.value, undefined, penalty),
           failed: false,
         };
       };
@@ -318,6 +339,7 @@ export function prepareOptimise(
       ...(solved.x.rates === undefined ? {} : { rates: solved.x.rates }),
       evaluation,
       penalty: solved.coefficient,
+      ...(quadratic === undefined ? {} : { quadratic }),
     };
   };
 }

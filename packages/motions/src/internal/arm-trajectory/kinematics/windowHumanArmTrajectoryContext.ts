@@ -16,12 +16,14 @@ export function windowHumanArmTrajectoryContext(
   context: IHumanArmTrajectoryModelContext,
   frames: readonly number[],
   still: boolean,
+  fixedTail: boolean = false,
 ): IHumanArmTrajectoryModelContext | undefined {
   const last: number = frames.length - 1;
   // A window ending on the context's fixed last waypoint stays fixed there,
   // whatever holds there.
   const open: boolean =
     !still &&
+    !fixedTail &&
     last > 0 &&
     (context.open || frames[last] !== context.n - 1) &&
     context.sites.every(
@@ -30,7 +32,7 @@ export function windowHumanArmTrajectoryContext(
     );
   const back: number = context.open ? -1 : context.n - 1;
   if (
-    frames.some(
+    !fixedTail && frames.some(
       (source: number, k: number): boolean =>
         (source === back) !== (k === last && !open),
     )

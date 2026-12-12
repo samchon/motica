@@ -51,6 +51,6 @@ describe("insectWings", () => {
   test("returns the wing's refusal of an active stroke with no frequency", () => {
     const result = insectWings({ ...STROKE, mode: "flap", frequency: 0 });
     assert.ok(!result.success);
-    assert.deepEqual([result.type, result.axis], ["frequency", "frequency"]);
+    assert.deepEqual(result.errors.map(({ cause, axis }) => [cause, axis]), [["frequency", "frequency"]]);
   });
 });

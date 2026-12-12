@@ -1,11 +1,15 @@
+import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieLoftCapSource } from "./IAutoMovieLoftCapSource";
 import type { IAutoMovieLoftCoefficientSource } from "./IAutoMovieLoftCoefficientSource";
 import type { IAutoMovieLoftFrameSource } from "./IAutoMovieLoftFrameSource";
 import type { IAutoMovieLoftParameter } from "./IAutoMovieLoftParameter";
 import type { IAutoMovieLoftPhaseReading } from "./IAutoMovieLoftPhaseReading";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieLoftRelief } from "./IAutoMovieLoftRelief";
 import type { IAutoMovieLoftSectionConnect } from "./IAutoMovieLoftSectionConnect";
 import type { IAutoMovieLoftSectionFrame } from "./IAutoMovieLoftSectionFrame";
+import type { IAutoMovieLoftSectionNative } from "./IAutoMovieLoftSectionNative";
 import type { IAutoMovieLoftSectionSource } from "./IAutoMovieLoftSectionSource";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
 
@@ -61,6 +65,8 @@ export interface IAutoMovieLoftChain {
    * Positive integer ring vertex count. It fixes the length of an explicit
    * phases list or the number of uniform phases. The section basis order is
    * independent.
+   *
+   * @exclusiveMinimum 0
    */
   samples: number;
 
@@ -134,6 +140,15 @@ export interface IAutoMovieLoftChain {
  * chain.
  */
 export namespace IAutoMovieLoftChain {
+  /** The admitted station frame and section centre in world space. */
+  export interface IPlacement {
+    /** Oriented section coordinate system. */
+    frame: IAutoMovieLoftSectionFrame;
+
+    /** World centre in millimetres, including mean section lift. */
+    axis: AutoMovieVector3Tuple;
+  }
+
   /**
    * One principal section at a physical station, with coefficients, frame and
    * optional derivatives or retained source records. Coefficients and slopes
@@ -269,7 +284,11 @@ export namespace IAutoMovieLoftChain {
    * returned vectors are fresh and include frame, applicable lift and relief.
    * The capability retains its station preparation while it is in use.
    */
-  export type IPhaseSamplerResult = (t: number) => IAutoMovieLoftPhaseReading;
+  export type IPhaseSamplerResult = IAutoMovieResult<
+    IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftPhaseReading>,
+    IAutoMovieGeometryError,
+    null
+  >;
 
   /** The `pole` of `IAutoMovieLoftChain`. */
   export interface IPole {

@@ -9,20 +9,17 @@ import { prepareSmokingPropDraw } from "./prepareSmokingPropDraw";
 export function createLighterArchetype(
   params: AutoMovieArchetypeLighter.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLighter.Affordance,
   AutoMovieArchetypeLighter.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareSmokingPropDraw<AutoMovieArchetypeLighter.Affordance>
-  > = prepareSmokingPropDraw<AutoMovieArchetypeLighter.Affordance>(
+  const admitted = prepareSmokingPropDraw<AutoMovieArchetypeLighter.Affordance>(
     "lighter",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const width: number = d.width!;
   const height: number = d.length!;
   const depth: number = d.diameter!;
@@ -84,5 +81,5 @@ export function createLighterArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

@@ -1,4 +1,7 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import assert from "node:assert/strict";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { describe, test } from "vitest";
 import { nclose, qclose, vclose } from "@automovie/config";
 import {
@@ -8,6 +11,7 @@ import {
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTarget,
@@ -26,11 +30,9 @@ import {
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanTasks,
 } from "../index";
 import { ZERO } from "../internal/reference-frames/ZERO";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -41,6 +43,8 @@ import {
  *
  * Scenarios:
  * 1. Painting, hoeing, bandaging, sewing and knitting direct the held tips.
+ *    The feet keep their entry plants, and the hand that entered with the
+ *    tool grips it through the act and holds it past the end.
  * 2. Brick placement releases after the bedding dwell. Two performers on
  *    one carry each retain their grip and publish one shared load track.
  * 3. An underbody reach preserves a lying base. The first-aid plans can
@@ -139,9 +143,9 @@ describe("tasks work craft plans", () => {
       seconds: 1.25,
     };
     const wrapPlan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.wrapBandage({ ...context, params: bandage });
+      requireMotionValue(AutoMovieMotionHumanTasks.wrapBandage({ ...context, params: bandage }));
     const paintPlan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.paintStroke({ ...context, params: paint });
+      requireMotionValue(AutoMovieMotionHumanTasks.paintStroke({ ...context, params: paint }));
     const rows: readonly IStrokeExpectation[] = [
       {
         plan: paintPlan,
@@ -152,7 +156,7 @@ describe("tasks work craft plans", () => {
         digits: false,
       },
       {
-        plan: AutoMovieMotionHumanTasks.hoeBed({ ...context, params: hoe }),
+        plan: requireMotionValue(AutoMovieMotionHumanTasks.hoeBed({ ...context, params: hoe })),
         name: "hoe",
         decisive: "bite",
         events: [
@@ -175,7 +179,7 @@ describe("tasks work craft plans", () => {
         digits: false,
       },
       {
-        plan: AutoMovieMotionHumanTasks.sewStitch({ ...context, params: sew }),
+        plan: requireMotionValue(AutoMovieMotionHumanTasks.sewStitch({ ...context, params: sew })),
         name: "sew",
         decisive: "pierced",
         events: [
@@ -189,7 +193,7 @@ describe("tasks work craft plans", () => {
         digits: true,
       },
       {
-        plan: AutoMovieMotionHumanTasks.knitStitch({ ...context, params: knit }),
+        plan: requireMotionValue(AutoMovieMotionHumanTasks.knitStitch({ ...context, params: knit })),
         name: "knit",
         decisive: "drawn",
         events: [
@@ -212,16 +216,27 @@ describe("tasks work craft plans", () => {
         row.plan.tracks.some((track) =>
           track.type === "limb" && track.limb === "rightArm" &&
           nclose(track.start, 0, 1e-12) && nclose(track.end, row.plan.end, 1e-12)), `${row.name} traces the held tool in the intended frame for the full slot`);
-      assert.ok(row.plan.contacts.length === 2 &&
-        row.plan.contacts.every(({ start, end, kind }) =>
-          nclose(start, 0, 1e-12) && nclose(end, 1, 1e-12) && kind === "plant") &&
-        row.plan.holds.length === 0 && row.plan.launches.length === 0, `${row.name} preserves entry supports and adds no custody changes`);
+      // The feet keep their entry plants, and the hand that entered holding
+      // the tool keeps its grip through the act and holds it past the end.
+      const whole = ({ start, end }: { start: number; end: number }): boolean =>
+        nclose(start, 0, 1e-12) && nclose(end, 1, 1e-12);
+      const held = (side: "left" | "right", prop: string): boolean =>
+        context.entry.holds[side] === prop;
+      const plants = row.plan.contacts.filter(({ kind }) => kind === "plant");
+      const grips = row.plan.contacts.filter(({ kind }) => kind !== "plant");
+      assert.ok(plants.length === 2 && plants.every(whole) &&
+        grips.length > 0 && grips.every((grip) =>
+          grip.kind === "grip" && whole(grip) && grip.support.kind === "prop" &&
+          (grip.part === "leftHand" || grip.part === "rightHand") &&
+          held(grip.part === "leftHand" ? "left" : "right", grip.support.subject)) &&
+        row.plan.holds.every(({ side, prop, start }) => held(side, prop) && nclose(start, 0, 1e-12)) &&
+        row.plan.launches.length === 0, `${row.name} preserves entry supports, keeps the entering tool in hand and adds no custody changes`);
       assert.deepEqual(row.plan.defaults.some(({ key }) => key === "contact.touch"), row.digits, `${row.name} selects the keyed digit part only for textile work`);
     }
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(context.body, wrapPlan);
     const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
-      wrapPlan.inputs.map(({ target }) =>
+      wrapPlan.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
         AutoMovieMotionHumanFrame.prepareSample(context, { target }),
       );
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -243,7 +258,7 @@ describe("tasks work craft plans", () => {
       return wristAt(
         read(
           t,
-          inputs.map((input) => input(t)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
           undefined,
           context.entry.posture,
         ),
@@ -269,25 +284,25 @@ describe("tasks work craft plans", () => {
     const repeat = paintPlan.interrupts.paintStroke?.[0];
     assert.ok(repeat?.window.start === 1 && repeat.window.end === 1 &&
       repeat.keep?.includes("grip") === true, "the paint cut opens at the end and carries the grip");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.paintStroke> =>
         AutoMovieMotionHumanTasks.paintStroke({
           ...context,
           params: { ...paint, brush: "unheld" },
         }),
       ), ["affordance", "effector.prop"], "an unheld brush refuses");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.wrapBandage> =>
         AutoMovieMotionHumanTasks.wrapBandage({
           ...context,
           params: { ...bandage, site: "absent" },
         }),
       ), ["affordance", "effector.site"], "an unavailable roll site refuses");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.hoeBed> =>
         AutoMovieMotionHumanTasks.hoeBed({
           ...context,
           params: { ...hoe, pullSeconds: 0 },
         }),
       ), ["parameter", "ratios"], "a zero-length pull would place two waypoints at one instant");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.sewStitch> =>
         AutoMovieMotionHumanTasks.sewStitch({
           ...context,
           params: { ...sew, digits: [sew.digits[0]!, sew.digits[0]!] },
@@ -315,7 +330,7 @@ describe("tasks work craft plans", () => {
       withdrawSeconds: 0.25,
     };
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.setBrick({ ...context, params });
+      requireMotionValue(AutoMovieMotionHumanTasks.setBrick({ ...context, params }));
     assertEvent(plan, "bedded", 0.5);
     assertEvent(plan, "released", 0.75);
     assert.deepEqual(plan.decisive, "bedded", "bedding is decisive");
@@ -323,7 +338,7 @@ describe("tasks work craft plans", () => {
         part === "rightHand" && kind === "grip" && support.kind === "prop" &&
         support.subject === params.brick && nclose(start, 0, 1e-12) &&
         nclose(end, 0.75, 1e-12)), "the laying hand releases the named brick at the end of the dwell");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.setBrick> =>
         AutoMovieMotionHumanTasks.setBrick({
           ...context,
           params: { ...params, side: "left" },
@@ -410,12 +425,12 @@ describe("tasks work craft plans", () => {
         props: [load],
         at: { x: separation, y: 0, z: 0 },
       });
-    const writer: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanTasks.carryWorkLoad(
+    const writer: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanTasks.carryWorkLoad(
       front,
-    );
-    const follower: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanTasks.carryWorkLoad(
+    ));
+    const follower: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanTasks.carryWorkLoad(
       rear,
-    );
+    ));
     for (const [plan, side] of [
       [writer, "left"],
       [follower, "right"],
@@ -431,7 +446,7 @@ describe("tasks work craft plans", () => {
     }
     assert.deepEqual([writer, follower].map((plan) =>
         plan.tracks.filter((track) => track.type === "prop" && track.prop === load.subject).length), [1, 0], "only the first carrier publishes the load track");
-    const walking: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanTasks.carryWorkLoad(
+    const walking: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanTasks.carryWorkLoad(
       {
         ...front,
         params: {
@@ -447,12 +462,12 @@ describe("tasks work craft plans", () => {
           travelSeconds: 2.5,
         },
       },
-    );
+    ));
     assertEvent(walking, "carried", 2.5);
     assert.ok(walking.events.some(
         ({ name, time }) => name === "lastFootfall" && time > 0 && time <= 2.5,
       ), "a carrier given a floor route takes a step before the shared arrival");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.carryWorkLoad> =>
         AutoMovieMotionHumanTasks.carryWorkLoad({
           ...rear,
           params: {
@@ -464,7 +479,7 @@ describe("tasks work craft plans", () => {
           },
         }),
       ), ["affordance", "holders[1].site"], "the carry refuses an unavailable site on the rear role");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.carryWorkLoad> =>
         AutoMovieMotionHumanTasks.carryWorkLoad({
           ...front,
           params: { ...params, travelSeconds: 0 },
@@ -516,15 +531,15 @@ describe("tasks work craft plans", () => {
       withdrawSeconds: 0.8,
     };
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.workUnderCar({ ...lying, params });
+      requireMotionValue(AutoMovieMotionHumanTasks.workUnderCar({ ...lying, params }));
     assertEvent(plan, "contact", 0.8);
     assertEvent(plan, "withdraw", 1.1);
     assert.deepEqual(plan.decisive, "contact", "the inspection contact is decisive");
     assert.ok(plan.tracks.some((track) => track.type === "limb" && track.limb === "rightArm") &&
       plan.tracks.every((track) => track.type !== "limb" || track.limb !== "leftArm") &&
       plan.contacts.some(({ part, start, end }) => part === "back" && start === 0 && end === 1), "only the working arm reaches and the back stays supported");
-    assert.deepEqual(refusal(() => AutoMovieMotionHumanTasks.workUnderCar({ ...entry, params })), ["base", "base"], "the work requires a lying entry");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.workUnderCar> => AutoMovieMotionHumanTasks.workUnderCar({ ...entry, params })), ["base", "base"], "the work requires a lying entry");
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.workUnderCar> =>
         AutoMovieMotionHumanTasks.workUnderCar({
           ...lying,
           entry: { ...lying.entry, holds: { right: "tool" } },
@@ -586,13 +601,13 @@ describe("tasks work craft plans", () => {
       holdSeconds: 0.25,
     };
     const reachPlan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.cprReach({ ...kneeling, params: reach });
+      requireMotionValue(AutoMovieMotionHumanTasks.cprReach({ ...kneeling, params: reach }));
     assertEvent(reachPlan, "handsPlaced", 0.5);
     assert.ok(reachPlan.tracks.some((t) => t.type === "limb" && t.limb === "leftArm") &&
       reachPlan.tracks.some((t) => t.type === "limb" && t.limb === "rightArm") &&
       reachPlan.contacts.some(({ region }) => region === "kneeLeft") &&
       reachPlan.contacts.some(({ region }) => region === "kneeRight"), "both arms are planned over the original knee supports");
-    assert.deepEqual(refusal(() =>
+    assert.deepEqual(resultRefusal((): ReturnType<typeof AutoMovieMotionHumanTasks.cprReach> =>
         AutoMovieMotionHumanTasks.cprReach({
           ...kneeling,
           entry: { ...kneeling.entry, base: { kind: "standing" } },
@@ -625,7 +640,7 @@ describe("tasks work craft plans", () => {
       seconds: 1.25,
     };
     const chestPlan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTasks.cprChestResponse({ ...lying, params: response });
+      requireMotionValue(AutoMovieMotionHumanTasks.cprChestResponse({ ...lying, params: response }));
     assertEvent(chestPlan, "compressionWindow", 0);
     assert.ok(chestPlan.tracks.some((track) =>
         track.type === "compression" &&
@@ -635,12 +650,13 @@ describe("tasks work craft plans", () => {
           name === track.input && target.type === "root" && target.entity === "press")), "the sternum reads the pressing frame over the whole lying window");
     assert.ok(chestPlan.contacts.some(({ part, start, end }) =>
         part === "back" && nclose(start, 0, 1e-12) && nclose(end, 1, 1e-12)), "the plan leaves the back supported");
-    assert.deepEqual(refusal(() =>
+    const declined = readMotionFinding(
         AutoMovieMotionHumanTasks.cprChestResponse({
           ...lying,
           params: { ...response, depth: 0 },
         }),
-      ), ["parameter", "depth"], "zero depth refuses");
+    );
+    assert.deepEqual([declined.kind, declined.axis], ["parameter", "depth"], "zero depth refuses");
   }
 
   interface IToolFixture {
@@ -742,12 +758,11 @@ describe("tasks work craft plans", () => {
       nclose(plan.events.find((event) => event.name === name)!.time, seconds, 1e-12), `${name} at ${seconds} seconds`);
   }
 
-  /** Read the public refusal kind and axis. */
-  function refusal(read: () => IAutoMovieMotionHumanPrepared): readonly string[] {
-    const error: AutoMovieMotionHumanRefusal | null =
-      captureRefusal(AutoMovieMotionHumanRefusal, read);
-    return error === null ? [] : [error.kind, error.axis];
+  function resultRefusal(read: () => Parameters<typeof readMotionFinding>[0]): readonly string[] {
+    const finding: IAutoMovieMotionError = readMotionFinding(read());
+    return [finding.kind, finding.axis];
   }
+
 
   test("Work and craft templates preserve their staged bases, contacts and cues", async () => {
     await workCraft();
@@ -756,4 +771,5 @@ describe("tasks work craft plans", () => {
     await underneath();
     await chestCompression();
   });
+
 });

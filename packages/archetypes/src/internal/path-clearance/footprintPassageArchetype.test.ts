@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { IAutoMovieModel, IAutoMovieModelPart } from "@automovie/interface";
 
 import { footprintPassageArchetype } from "./footprintPassageArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const model = (parts: IAutoMovieModelPart[], name: string | null): IAutoMovieModel => ({
   id: "crate-1",
@@ -25,7 +26,7 @@ const BOX: IAutoMovieModelPart = {
 };
 
 test("outlines the rest extent's floor rectangle counter-clockwise, with no radius", (): void => {
-  const footprint = footprintPassageArchetype(model([BOX], "crate"));
+  const footprint = requireArchetypeFixture(footprintPassageArchetype(model([BOX], "crate")));
   assert.deepEqual(footprint.outline, [
     { x: 0, y: 0, z: 0 },
     { x: 2, y: 0, z: 0 },
@@ -36,6 +37,13 @@ test("outlines the rest extent's floor rectangle counter-clockwise, with no radi
 });
 
 test("refuses a model with nothing to measure, under its name or else its id", (): void => {
-  assert.throws(() => footprintPassageArchetype(model([], "crate")), { name: "AutoMovieArchetypeRefusal", archetype: "crate", axis: "model", value: "crate-1" });
-  assert.throws(() => footprintPassageArchetype(model([], null)), { archetype: "crate-1" });
+  for (const name of ["crate", null]) {
+    const result = footprintPassageArchetype(model([], name));
+    assert.equal(result.success, false);
+    const [error] = result.errors;
+    assert.equal(error?.domain, "archetype");
+    assert.equal(error?.archetype, name ?? "crate-1");
+    assert.equal(error?.axis, "model");
+    assert.equal(error?.value, "crate-1");
+  }
 });

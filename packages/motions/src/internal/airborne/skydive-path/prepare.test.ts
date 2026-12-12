@@ -3,7 +3,6 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineGravity, AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieMotionHumanSkydive, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { FLARE } from "./FLARE";
 import type { IAt } from "./IAt";
 import type { IPath } from "./IPath";
@@ -13,6 +12,8 @@ import { SINK } from "./SINK";
 import { TERMINAL } from "./TERMINAL";
 import { TOUCH_FORWARD } from "./TOUCH_FORWARD";
 import { TOUCH_SINK } from "./TOUCH_SINK";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("skydive-path/prepare", () => {
   test("satisfies closed-form drag freefall, opening, canopy sink, flare, touchdown, and clamping", () => {
@@ -24,7 +25,7 @@ describe("skydive-path/prepare", () => {
       edge: "door",
       deploy: 400,
     };
-    const path: IPath = prepare(params, hips, 0, ground);
+    const path: IPath = requireMotionValue(prepare(params, hips, 0, ground));
 
     const expectedFall: number = 1200 - 400;
     const expectedDeploy: number =
@@ -79,7 +80,7 @@ describe("skydive-path/prepare", () => {
 
   test("applies freefall turn and opposite-sign canopy toggle turns symmetrically", () => {
     const hips: IAutoMovieVector3 = { x: 0, y: 1000, z: 0 };
-    const leftJump: IPath = prepare(
+    const leftJump: IPath = requireMotionValue(prepare(
       {
         from: "cliff",
         edge: "lip",
@@ -90,8 +91,8 @@ describe("skydive-path/prepare", () => {
       hips,
       0,
       0,
-    );
-    const rightJump: IPath = prepare(
+    ));
+    const rightJump: IPath = requireMotionValue(prepare(
       {
         from: "cliff",
         edge: "lip",
@@ -102,7 +103,7 @@ describe("skydive-path/prepare", () => {
       hips,
       0,
       0,
-    );
+    ));
     const leftEnd: IAt = leftJump.at(leftJump.touchdown);
     const rightEnd: IAt = rightJump.at(rightJump.touchdown);
     assert.ok(Math.abs(leftEnd.heading + rightEnd.heading) < 1e-9);
@@ -112,50 +113,40 @@ describe("skydive-path/prepare", () => {
 
   test("refuses invalid deployment altitudes and overlapping or invalid toggle pulls", () => {
     const hips: IAutoMovieVector3 = { x: 0, y: 500, z: 0 };
-    assert.throws(
-      () => prepare({ from: "cliff", edge: "lip", deploy: 0 }, hips, 0, 0),
-      AutoMovieMotionHumanRefusal,
+    for (const deploy of [0, 600, 20]) {
+      const rejected: ReturnType<typeof prepare> =
+        prepare({ from: "cliff", edge: "lip", deploy }, hips, 0, 0);
+      assert.equal(rejected.value, null);
+      assert.equal(readMotionFinding(rejected).path, "deploy");
+    }
+    const overlap: ReturnType<typeof prepare> = prepare(
+      {
+        from: "cliff",
+        edge: "lip",
+        deploy: 300,
+        toggles: [
+          { time: 1, side: "left", hold: 3 },
+          { time: 2.5, side: "right", hold: 2 },
+        ],
+      },
+      hips,
+      0,
+      0,
     );
-    assert.throws(
-      () => prepare({ from: "cliff", edge: "lip", deploy: 600 }, hips, 0, 0),
-      AutoMovieMotionHumanRefusal,
+    assert.equal(overlap.value, null);
+    assert.equal(readMotionFinding(overlap).path, "toggles[1]");
+    const early: ReturnType<typeof prepare> = prepare(
+      {
+        from: "cliff",
+        edge: "lip",
+        deploy: 300,
+        toggles: [{ time: -1, side: "left", hold: 1 }],
+      },
+      hips,
+      0,
+      0,
     );
-    assert.throws(
-      () => prepare({ from: "cliff", edge: "lip", deploy: 20 }, hips, 0, 0),
-      AutoMovieMotionHumanRefusal,
-    );
-    assert.throws(
-      () =>
-        prepare(
-          {
-            from: "cliff",
-            edge: "lip",
-            deploy: 300,
-            toggles: [
-              { time: 1, side: "left", hold: 3 },
-              { time: 2.5, side: "right", hold: 2 },
-            ],
-          },
-          hips,
-          0,
-          0,
-        ),
-      AutoMovieMotionHumanRefusal,
-    );
-    assert.throws(
-      () =>
-        prepare(
-          {
-            from: "cliff",
-            edge: "lip",
-            deploy: 300,
-            toggles: [{ time: -1, side: "left", hold: 1 }],
-          },
-          hips,
-          0,
-          0,
-        ),
-      AutoMovieMotionHumanRefusal,
-    );
+    assert.equal(early.value, null);
+    assert.equal(readMotionFinding(early).path, "toggles[0]");
   });
 });

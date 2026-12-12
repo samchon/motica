@@ -40,6 +40,7 @@ export function prepareWardrobeFootPinchRoll(
   shoe: IAutoMovieRigidTransform,
   support: IAutoMovieMotionHumanPosture,
   wrist: IAutoMovieMotionHumanHand.IWrist,
+  groundY?: number,
 ) => IAutoMovieMotionHumanHand.IWrist {
   const shoulderOf: ReturnType<typeof preparePickUpPostureShoulder> =
     preparePickUpPostureShoulder(context, hand);
@@ -52,6 +53,7 @@ export function prepareWardrobeFootPinchRoll(
     shoe: IAutoMovieRigidTransform,
     support: IAutoMovieMotionHumanPosture,
     wrist: IAutoMovieMotionHumanHand.IWrist,
+    groundY: number = shoe.position.y,
   ): IAutoMovieMotionHumanHand.IWrist => {
     const pivot: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(
       shoe,
@@ -118,7 +120,7 @@ export function prepareWardrobeFootPinchRoll(
         ),
       };
     }
-    const floor: number = shoe.position.y + floorClearance;
+    const floor: number = groundY + floorClearance;
     function clearsFloor(degrees: number): boolean {
       const candidate: IAutoMovieMotionHumanHand.IWrist = turnedAt(degrees);
       return candidate.point.y + handEnvelope.lowest(candidate.rotation) >= floor;

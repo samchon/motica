@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -9,7 +9,7 @@ import type {
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as V } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionRotorcraft as Rotorcraft } from "../../motion/AutoMovieEngineMotionRotorcraft";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { GRAVITY_DOWN } from "../physical-gravity/GRAVITY_DOWN";
 import type { IRotorcraftAllocationRow } from "./IRotorcraftAllocationRow";
@@ -35,8 +35,8 @@ export function prepareRotorcraftVariableArc(
   instants: readonly IAutoMovieMotionTrajectory.IPlanInstant[],
   heading: number,
 ):
-  | IAutoMovieMotionPreparationSuccess<Rotorcraft.IPlan>
-  | IAutoMovieEngineRefusal<Rotorcraft.RefusalKind> {
+  | IAutoMovieResult.ISuccess<Rotorcraft.IPlan, never>
+  | IKernelRefusal<Rotorcraft.RefusalKind> {
   const { mass, inertia, rotors, waypoints }: Rotorcraft.IProps = props;
   const thrust: number = rotors[0]!.thrust;
   const last: Rotorcraft.IWaypoint = waypoints[waypoints.length - 1]!;
@@ -162,13 +162,13 @@ export function prepareRotorcraftVariableArc(
   } else {
     const start: number[] = squaredAt(0);
     const finish: number[] = squaredAt(end);
-    const startFailure: IAutoMovieEngineRefusal<"thrust"> | undefined =
+    const startFailure: IKernelRefusal<"thrust"> | undefined =
       verifyPoint(start);
     if (startFailure !== undefined) return startFailure;
-    const endFailure: IAutoMovieEngineRefusal<"thrust"> | undefined =
+    const endFailure: IKernelRefusal<"thrust"> | undefined =
       verifyPoint(finish);
     if (endFailure !== undefined) return endFailure;
-    const failure: IAutoMovieEngineRefusal<"thrust"> | undefined =
+    const failure: IKernelRefusal<"thrust"> | undefined =
       certify(0, end, 0);
     if (failure !== undefined) return failure;
     phase = prepareRotorcraftArcPhase(
@@ -264,7 +264,7 @@ export function prepareRotorcraftVariableArc(
 
   function verifyPoint(
     squared: readonly number[],
-  ): IAutoMovieEngineRefusal<"thrust"> | undefined {
+  ): IKernelRefusal<"thrust"> | undefined {
     for (const [i, value] of squared.entries()) {
       if (value < 0)
         return refuseKernel(
@@ -285,11 +285,11 @@ export function prepareRotorcraftVariableArc(
     from: number,
     to: number,
     depth: number,
-  ): IAutoMovieEngineRefusal<"thrust"> | undefined {
+  ): IKernelRefusal<"thrust"> | undefined {
     const half: number = (to - from) / 2;
     const mid: number = from + half;
     const squared: number[] = squaredAt(mid);
-    const failure: IAutoMovieEngineRefusal<"thrust"> | undefined =
+    const failure: IKernelRefusal<"thrust"> | undefined =
       verifyPoint(squared);
     if (failure !== undefined) return failure;
     // Enclose every squared speed using the mean-value bound on its rate.

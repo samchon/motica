@@ -7,7 +7,7 @@ import type {
   IAutoMoviePlantingDomain,
   IAutoMoviePlantingInstallation,
   IAutoMovieValidatePlantingInstallations,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { validatePlantingInstallations } from "./validatePlantingInstallations";
@@ -136,10 +136,10 @@ function props(
   };
 }
 
-function refusals(validation: IAutoMovieValidation): [string, string][] {
+function refusals(validation: IAutoMovieConstraintValidation): [string, string][] {
   return validation.success
     ? []
-    : validation.violations.map((v) => [v.path, v.expected]);
+    : validation.errors.map((v) => [v.path, v.expected]);
 }
 
 /** A 4 m x 4 m pond over the room floor whose free surface stands at `level`. */
@@ -168,7 +168,7 @@ function pond(level: number): IAutoMovieFluidDomain {
 }
 
 test("admits a resolved installation whose canopy stays in its room", () => {
-  assert.deepEqual(validatePlantingInstallations(props()), { success: true });
+  assert.deepEqual(validatePlantingInstallations(props()), { success: true, value: null });
 });
 
 test("reports the first canopy corner that leaves the room", () => {
@@ -178,11 +178,15 @@ test("reports the first canopy corner that leaves the room", () => {
     validatePlantingInstallations(props({ environment: environment(0.5) })),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.installations[0].cluster",
           expected: 'member "bed#0" reaches outside space "room"',
+          reason: 'member "bed#0" reaches outside space "room"',
+          fix: "Use a value for $input.installations[0].cluster that meets the requirement (member \"bed#0\" reaches outside space \"room\")",
           value: { x: -0.05, y: 1, z: -0.05 },
           severity: "error",
         },
@@ -196,7 +200,7 @@ test("skips the canopy inspection for a space without a volume", () => {
     validatePlantingInstallations(
       props({ environment: environment(0.5), installations: [install({ space: "yard" })] }),
     ),
-    { success: true },
+    { success: true, value: null },
   );
 });
 
@@ -363,11 +367,15 @@ test("refuses an aquatic member rooted above, or beside, the free surface", () =
     ),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.installations[0].irrigation.fluidDomain",
           expected: 'aquatic member "bed#0" is rooted above the free surface of "pond" at 0.25',
+          reason: 'aquatic member "bed#0" is rooted above the free surface of "pond" at 0.25',
+          fix: "Use a value for $input.installations[0].irrigation.fluidDomain that meets the requirement (aquatic member \"bed#0\" is rooted above the free surface of \"pond\" at 0.25)",
           value: 0.5,
           overshoot: 0.25,
           severity: "error",
@@ -379,7 +387,7 @@ test("refuses an aquatic member rooted above, or beside, the free surface", () =
     validatePlantingInstallations(
       props({ installations: [aquatic], clusters: [bed("bed", { x: 0, y: 0.5, z: 0 })], fluidDomains: [pond(0.5)] }),
     ),
-    { success: true },
+    { success: true, value: null },
   );
   const beside: IAutoMovieFluidDomain = {
     ...pond(1),

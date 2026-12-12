@@ -1,15 +1,16 @@
 import type {
+  IAutoMovieSetPieceSupport,
   IAutoMovieBuiltConnector,
   IAutoMovieBuiltEnvironment,
   IAutoMovieBuiltOpening,
-  IAutoMovieBuiltPlacementBody,
   IAutoMovieBuiltSpace,
+  IAutoMovieConstraintError,
   IAutoMovieEnvironmentOpeningClearance,
   IAutoMovieEnvironmentSupportReport,
   IAutoMovieOpeningClearance,
   IAutoMoviePlanarPoint,
   IAutoMovieResolveBuiltPlacementBody,
-  IAutoMovieSetPieceSupport,
+  IAutoMovieResult,
   IAutoMovieSpace,
   IAutoMovieSubjectContribution,
   IAutoMovieViolationAppendSink,
@@ -152,8 +153,14 @@ export namespace AutoMovieEngineBuiltEnvironmentWorkflow {
    * @throws {RangeError} When the tolerance is negative.
    */
   export function environmentSupportReport(
+    props: IAutoMovieEnvironmentSupportReport.IProps & { tolerance?: undefined },
+  ): IAutoMovieEnvironmentSupportReport.IResult<IAutoMovieSetPieceSupport[]>;
+  export function environmentSupportReport(
     props: IAutoMovieEnvironmentSupportReport.IProps,
-  ): IAutoMovieSetPieceSupport[] {
+  ): IAutoMovieEnvironmentSupportReport.IResult;
+  export function environmentSupportReport(
+    props: IAutoMovieEnvironmentSupportReport.IProps,
+  ): IAutoMovieEnvironmentSupportReport.IResult {
     return environmentSupportReportImplementation(props);
   }
 
@@ -182,17 +189,15 @@ export namespace AutoMovieEngineBuiltEnvironmentWorkflow {
    * pieces, in element order. Each stage space carries its own surfaces in
    * record order and the walkable ids among them in the record's walkable
    * order. The returned contribution shares the environment's own model,
-   * surface and population objects rather than copying them. A record that
-   * fails `validateBuiltEnvironment` throws an `Error` naming its first
-   * violation.
+   * surface and population objects rather than copying them. Validation findings
+   * retain the authored paths. Errors prevent the contribution from being built.
    *
    * @param environment Building record to lower.
-   * @returns The models, set pieces, stage spaces, building record and compact
-   *   populations the building contributes.
+   * @returns The contribution or null with the admission findings.
    */
   export function lowerBuiltEnvironment(
     environment: IAutoMovieBuiltEnvironment,
-  ): IAutoMovieSubjectContribution {
+  ): IAutoMovieResult<IAutoMovieSubjectContribution, IAutoMovieConstraintError, null> {
     return lowerBuiltEnvironmentImplementation(environment);
   }
 
@@ -279,8 +284,9 @@ export namespace AutoMovieEngineBuiltEnvironmentWorkflow {
    * when both corners are equal and element-geometry-bounds otherwise. A point
    * can arise from the world-origin fallback or genuine degenerate geometry.
    * Populations delegate to {@link AutoMovieEngineBuiltEnvironment.instanceSetPlacementBounds}: compact
-   * layouts use an envelope law, explicit layouts fold stored transforms, and
-   * along-route throws.
+   * layouts use an envelope law and explicit layouts fold stored transforms.
+   * An inadmissible population supplies the original findings and a null
+   * body.
    *
    * Null, undefined or empty part answers resolve to null; the existing part
    * lookups use them for undeclared or transform-only elements. An undeclared
@@ -288,7 +294,7 @@ export namespace AutoMovieEngineBuiltEnvironmentWorkflow {
    */
   export function resolvePlacementBody(
     props: IAutoMovieResolveBuiltPlacementBody.IProps,
-  ): IAutoMovieBuiltPlacementBody | null {
+  ): ReturnType<typeof resolvePlacementBodyImplementation> {
     return resolvePlacementBodyImplementation(props);
   }
 }

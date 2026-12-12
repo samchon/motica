@@ -7,8 +7,9 @@ import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchety
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetypeQuadrupedLameness } from "../../animals/AutoMovieArchetypeQuadrupedLameness";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { IQuadrupedStridePlanPlan } from "../quadruped-gait/IQuadrupedStridePlanPlan";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { aboutEquinePitch } from "./aboutEquinePitch";
 import { centreQuadrupedLamenessArchetype } from "./centreQuadrupedLamenessArchetype";
 import { headQuadrupedLamenessArchetype } from "./headQuadrupedLamenessArchetype";
@@ -26,21 +27,21 @@ export function prepareQuadrupedLamenessArchetype(
   limbs: Readonly<
     Record<AutoMovieArchetypeQuadrupedBody.Limb, readonly IAutoMovieVector3[]>
   >,
-): AutoMovieArchetypeQuadrupedLameness.Offset | undefined {
-  if (lameness === undefined) return undefined;
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedLameness.Offset | undefined> {
+  if (lameness === undefined) return { success: true, value: undefined };
   if (
     lameness === null ||
     !(lameness.limb in limbs) ||
     !["subtle", "mild", "moderate"].includes(lameness.grade)
   )
-    refuse("Name a limb and one of the grades subtle, mild or moderate");
+    return refuse("Name a limb and one of the grades subtle, mild or moderate");
   if (
     legs.some((leg: AutoMovieArchetypeQuadruped.IRideLeg): boolean => {
       const gait: AutoMovieArchetypeQuadrupedGait.Gait = leg.gait ?? fallback;
       return gait !== "walk" && gait !== "trot";
     })
   )
-    refuse(
+    return refuse(
       "Lameness is measured at the walk and trot only; name walk or trot on every leg",
     );
   const fore: boolean = lameness.limb.endsWith("Fore");
@@ -79,7 +80,7 @@ export function prepareQuadrupedLamenessArchetype(
             ? headQuadrupedLamenessArchetype(lameness.grade)
             : headQuadrupedLamenessArchetype("subtle") - passive,
         );
-  return (
+  const value: AutoMovieArchetypeQuadrupedLameness.Offset = (
     strides: Pick<IQuadrupedStridePlanPlan, "landing" | "latest">,
     phase: number,
     timing: AutoMovieArchetypeQuadrupedGait.ITiming,
@@ -106,12 +107,13 @@ export function prepareQuadrupedLamenessArchetype(
       tilt: aboutEquinePitch({ y: 0, z: pivot }, -tiltAngle * tiltShare),
     };
   };
+  return { success: true, value };
 
   /**
    * Report an inadmissible lameness.
    */
-  function refuse(reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+  function refuse(reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "lameness",

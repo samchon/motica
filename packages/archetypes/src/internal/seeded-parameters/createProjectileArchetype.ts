@@ -3,10 +3,10 @@ import { AutoMovieArchetypeProjectile } from "../../weapons/AutoMovieArchetypePr
 import { AutoMovieArchetypeStageBallProp } from "../../weapons/AutoMovieArchetypeStageBallProp";
 import { AutoMovieArchetypeStageCartridgeProp } from "../../weapons/AutoMovieArchetypeStageCartridgeProp";
 import { AutoMovieArchetypeStageGrenadeProp } from "../../weapons/AutoMovieArchetypeStageGrenadeProp";
-import { AutoMovieArchetypeStageRoundProp } from "../../weapons/AutoMovieArchetypeStageRoundProp";
-import { AutoMovieArchetypeStageShaftToken } from "../../weapons/AutoMovieArchetypeStageShaftToken";
 import { AutoMovieArchetypeStageStoneProp } from "../../weapons/AutoMovieArchetypeStageStoneProp";
-import { admitVariantOption } from "./admitVariantOption";
+import { createStageRoundPropArchetype } from "../stage-prop-geometry/createStageRoundPropArchetype";
+import { createStageShaftTokenArchetype } from "../stage-prop-geometry/createStageShaftTokenArchetype";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /**
  * Something a weapon launches or a hand throws, or a soldier loads: a musket
@@ -16,7 +16,7 @@ import { admitVariantOption } from "./admitVariantOption";
 export function createProjectileArchetype(
   params: AutoMovieArchetypeProjectile.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeProjectile.Affordance,
   AutoMovieArchetypeProjectile.Dimension
 > {
@@ -29,59 +29,23 @@ export function createProjectileArchetype(
       (
         params: AutoMovieArchetypeProjectile.IParams,
         seed?: number,
-      ) => AutoMovieArchetype<
+      ) => AutoMovieArchetype.IConstruction<
         AutoMovieArchetypeProjectile.Affordance,
         AutoMovieArchetypeProjectile.Dimension
       >
     >
   > = {
-    ball: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeStageBallProp.create(rest, s),
+    ball: (p, s) => AutoMovieArchetypeStageBallProp.create(p, s),
     arrow: (p, s) =>
-      AutoMovieArchetypeStageShaftToken.create(
-        {
-          ...p,
-          kind: "arrow",
-          model: admitVariantOption("projectile", "model", p.model, [
-            "westminster",
-            "az472",
-            "nmm11461",
-            "met33754",
-          ] as const),
-        },
-        s,
-      ),
+      createStageShaftTokenArchetype({ ...p, kind: "arrow" }, s),
     bolt: (p, s) =>
-      AutoMovieArchetypeStageShaftToken.create(
-        {
-          ...p,
-          kind: "bolt",
-          model: admitVariantOption("projectile", "model", p.model, [
-            "westminster",
-            "az472",
-            "nmm11461",
-            "met33754",
-          ] as const),
-        },
-        s,
-      ),
-    roundShot: (p, s) =>
-      AutoMovieArchetypeStageRoundProp.create(
-        {
-          ...p,
-          model: admitVariantOption("projectile", "model", p.model, [
-            "sixPounder",
-            "twelvePounder",
-          ] as const),
-        },
-        s,
-      ),
-    grenade: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeStageGrenadeProp.create(rest, s),
-    cartridge: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeStageCartridgeProp.create(rest, s),
-    stone: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeStageStoneProp.create(rest, s),
+      createStageShaftTokenArchetype({ ...p, kind: "bolt" }, s),
+    roundShot: createStageRoundPropArchetype,
+    grenade: (p, s) => AutoMovieArchetypeStageGrenadeProp.create(p, s),
+    cartridge: (p, s) => AutoMovieArchetypeStageCartridgeProp.create(p, s),
+    stone: (p, s) => AutoMovieArchetypeStageStoneProp.create(p, s),
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("projectile", "kind", kind, variants);
   return variants[kind](params, seed);
 }

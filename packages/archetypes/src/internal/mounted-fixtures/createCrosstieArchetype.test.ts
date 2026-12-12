@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createCrosstieArchetype } from "./createCrosstieArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("lays the tie on the ground behind the origin, its top and front ledge on its upper face", (): void => {
   for (const seed of [1, 2, 3]) {
-    const tie = createCrosstieArchetype({}, seed);
+    const tie = requireArchetypeFixture(createCrosstieArchetype({}, seed));
     const part = tie.parts.find(({ id }) => id === "crosstie");
     assert.ok(part?.transform && part.geometry.type === "primitive" && part.geometry.shape.type === "box");
     const { width: length, height, depth: width } = part.geometry.shape;

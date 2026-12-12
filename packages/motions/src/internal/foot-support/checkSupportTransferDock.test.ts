@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieQuaternion, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieQuaternion, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { checkSupportTransferDock } from "./checkSupportTransferDock";
 
 /** A support rectangle and its prop's motion. */
@@ -43,13 +42,12 @@ describe("checkSupportTransferDock", () => {
   /** The verdict over a one-second transfer: the refused axis and value, and the frames read. */
   const verdict = (from: Endpoint, to: Endpoint, coMoving: boolean): unknown[] => {
     reads = 0;
-    try {
-      checkSupportTransferDock(from, to, 0, 1, coMoving);
-      return ["admitted", reads];
-    } catch (error: unknown) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      return [error.axis, error.value, reads];
-    }
+    const result: ReturnType<typeof checkSupportTransferDock> = checkSupportTransferDock(from, to, 0, 1, coMoving);
+    if (result.success) return ["admitted", reads];
+    assert.equal(result.errors.length, 1);
+    const error: IAutoMovieMotionError = result.errors[0]!;
+    assert.equal(error.location?.filmTime, error.value);
+    return [error.axis, error.value, reads];
   };
   const axis = (from: Endpoint, to: Endpoint, coMoving: boolean): unknown => verdict(from, to, coMoving)[0];
 

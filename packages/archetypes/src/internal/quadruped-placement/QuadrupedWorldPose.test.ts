@@ -10,6 +10,7 @@ import type { IQuadrupedWorldPosePose } from "./IQuadrupedWorldPosePose";
 import { QuadrupedRecord } from "./QuadrupedRecord";
 import { QuadrupedWorldPose } from "./QuadrupedWorldPose";
 import { ofQuadrupedCarriage } from "./ofQuadrupedCarriage";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // 2 m along +X and 1 m back, turned a quarter turn about +Y.
 const PLACEMENT: IAutoMovieTransform = {
@@ -29,7 +30,7 @@ function same(a: IAutoMovieQuaternion | undefined, b: IAutoMovieQuaternion | und
 }
 
 describe("QuadrupedWorldPose", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
   const world = QuadrupedWorldPose(horse, ofQuadrupedCarriage(horse, QuadrupedRecord(horse).species));
 
   test("reads the trunk as the root, with no parent-local rotation of its own", (): void => {

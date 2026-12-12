@@ -17,7 +17,11 @@ export interface IAutoMovieAcousticResponseProfileAdoptedResponse {
   /** Digest of the exact adopted bytes. */
   digest: string;
 
-  /** Positive sample rate of an impulse-response asset. */
+  /**
+   * Positive sample rate of an impulse-response asset.
+   *
+   * @exclusiveMinimum 0
+   */
   sampleRate: number;
 
   /** Explicit source-room and listener-room mapping identities. */

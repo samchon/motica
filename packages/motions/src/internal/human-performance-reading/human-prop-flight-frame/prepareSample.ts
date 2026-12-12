@@ -38,21 +38,21 @@ export function prepareSample(
       : humanPropFlightFramePrepareRested(self, latest.contact);
   return (t: number): IAutoMovieRigidTransform => {
     const local: number = t - latest.launch;
-    if (t < latest.end) {
-      const state: IAutoMovieProjectileState = latest.at(local);
+    if (first === undefined || t < latest.end) {
+      const state: IAutoMovieProjectileState = latest.at(Math.min(local, latest.end - latest.launch));
       return origin(state.position, state.rotation!);
     }
 
     // After the first contact: the leg running at that second, or the
     // contact the last one ended at.
-    let contact: IRested = first!;
+    let contact: IRested = first;
     for (const leg of legs) {
       if (local < leg.start) break;
-      if (local < leg.end) {
-        const state: IAutoMovieProjectileState = leg.at(local);
+      if (local < leg.end || leg.contact === undefined) {
+        const state: IAutoMovieProjectileState = leg.at(Math.min(local, leg.end));
         return origin(state.position, state.rotation ?? contact.rotation);
       }
-      contact = leg.contact!;
+      contact = leg.contact;
     }
     return contact.frame(t);
   };

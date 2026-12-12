@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieSolidSurface } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 
 import { constructionKnownPortRegular } from "./constructionKnownPortRegular";
 
@@ -18,16 +18,18 @@ describe("constructionKnownPortRegular", () => {
 
   test("passes a jet with a regular tangent plane through unchanged", () => {
     const regular: IAutoMovieSolidSurface.IJet = jet([1, 0, 0], [0, 3, 0]);
-    assert.equal(constructionKnownPortRegular(regular), regular);
+    assert.equal(requireGeometryValue(constructionKnownPortRegular(regular)), regular);
   });
 
   test("refuses parallel tangents", () => {
-    assert.throws(() => constructionKnownPortRegular(jet([1, 2, 0], [-2, -4, 0])), AutoMovieEngineLoftAdmissionError);
+    assert(!constructionKnownPortRegular(jet([1, 2, 0], [-2, -4, 0])).success);
   });
 
   test("refuses a vanished tangent", () => {
-    assert.throws(
-      () => constructionKnownPortRegular(jet([1, 0, 0], [0, 0, 0])),
+    const refused = constructionKnownPortRegular(jet([1, 0, 0], [0, 0, 0]));
+    assert(!refused.success);
+    assert.match(
+      refused.errors[0]!.reason,
       /The actual known-port query has no regular tangent plane\./,
     );
   });

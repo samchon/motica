@@ -1,11 +1,14 @@
 import { AutoMovieEngineWorld } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieConstraintError,
   IAutoMovieHeightRule,
+  IAutoMovieResult,
   IAutoMovieTerrainRecipe,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 
 /**
  * Bake one bounded lattice with a checked vertical mesh approximation error.
@@ -21,10 +24,8 @@ import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal"
  *   naming what in the relief drives the lattice and which fields lower it.
  * @returns The canonical sampled support rule used by both scene and world
  *   records.
- * @throws {AutoMovieArchetypeRefusal} At `samples`, valued at the lattice's
- *   sample count, whose feasible maximum is the sample budget.
- * @throws {Error} If the sample spacing is unrepresentable at this world
- *   position or the bake yields no canonical heightfield.
+ * A refused lattice carries no surface. Its findings report its sample
+ * budget or the world constraint that prevented its construction.
  */
 export function bakeTerrainHeight(
   id: string,
@@ -34,13 +35,13 @@ export function bakeTerrainHeight(
   tolerance: number,
   height: (point: IBakeTerrainHeightPoint) => number,
   advice?: string,
-): IHeightfield {
+): IAutoMovieResult<IHeightfield, IAutoMovieArchetypeError | IAutoMovieConstraintError, null> {
   let columns: number = Math.ceil(size.width / pitch);
   let rows: number = Math.ceil(size.depth / pitch);
   let previous: IHeightfield | undefined;
   for (;;) {
     if ((columns + 1) * (rows + 1) > MAX_SAMPLES)
-      throw new AutoMovieArchetypeRefusal({
+      return { success: false, value: null, errors: [createArchetypeError({
         kind: "parameter",
         archetype: id,
         axis: "samples",
@@ -55,23 +56,14 @@ export function bakeTerrainHeight(
         fix:
           advice ??
           "A larger meshTolerance or wider aprons and paths lower the lattice.",
-      });
+      })] };
     const x: number =
       previous === undefined ? size.width / columns : previous.spacingX / 2;
     const z: number =
       previous === undefined ? size.depth / rows : previous.spacingZ / 2;
-    if (
-      origin.x + x === origin.x ||
-      origin.z + z === origin.z ||
-      origin.x + columns * x - x === origin.x + columns * x ||
-      origin.z + rows * z - z === origin.z + rows * z
-    )
-      throw new Error(
-        `Terrain "${id}" has unrepresentable sample spacing at this world position.`,
-      );
     let index: number = 0;
     const coarse: IHeightfield | undefined = previous;
-    const candidate: IAutoMovieHeightRule = AutoMovieEngineWorld.heightfield({
+    const checked = AutoMovieEngineWorld.prepareHeightfield({
       id,
       polygon: [],
       origin,
@@ -87,10 +79,13 @@ export function bakeTerrainHeight(
           : height(point);
       },
       walkable: true,
-    }).height;
+    });
+    if (!checked.success) return checked;
+    const candidate: IAutoMovieHeightRule = checked.value.height;
     if (candidate.kind !== "heightfield")
       throw new Error(`Terrain "${id}" did not bake a canonical heightfield.`);
-    if (maximumBilinearError(candidate) <= tolerance) return candidate;
+    if (maximumBilinearError(candidate) <= tolerance)
+      return { ...checked, value: candidate };
     previous = candidate;
     columns *= 2;
     rows *= 2;

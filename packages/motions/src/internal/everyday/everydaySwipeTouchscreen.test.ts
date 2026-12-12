@@ -2,19 +2,25 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanProp,
+} from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import type { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { everydaySwipeTouchscreen } from "./everydaySwipeTouchscreen";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("everydaySwipeTouchscreen", () => {
-  test("touches on the authored clock, cuts after withdrawal and refuses a missing approach", async () => {
-    const body = await humanFixtureBody("m-average");
+  test("touches on the authored clock, cuts after withdrawal and refuses a missing approach", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const yaw: number = Math.PI / 12;
     const pitch: number = -75 * Math.PI / 360;
     const tablet: IAutoMovieMotionHumanProp = {
@@ -52,11 +58,11 @@ describe("everydaySwipeTouchscreen", () => {
       duration: 0.4,
       withdraw: 0.3,
     };
-    const context = motionActionContext(body, params, {
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanEveryday.ISwipeTouchscreen> = motionActionContext(body, params, {
       props: [tablet],
       tempo: 1.5,
     });
-    const plan = everydaySwipeTouchscreen(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(everydaySwipeTouchscreen(context));
     assert.equal(plan.decisive, "touchOut");
     assert.deepEqual(
       plan.events.map(({ name }) => name),
@@ -67,9 +73,9 @@ describe("everydaySwipeTouchscreen", () => {
     assert.ok(nclose(plan.events[2]!.time, 0.9) && nclose(plan.end, 0.9));
     assert.equal(plan.interrupts.any?.[0]?.window.start, "withdrawn");
 
-    const hands = plan.contacts.filter(({ part }) => part === "rightHand");
+    const hands: readonly IAutoMovieMotionHumanPreparedContact[] = plan.contacts.filter(({ part }) => part === "rightHand");
     assert.equal(hands.length, 1);
-    const [contact] = hands;
+    const [contact]: readonly IAutoMovieMotionHumanPreparedContact[] = hands;
     assert.equal(contact?.kind, "bear");
     assert.equal(contact.region, "indexPadRight");
     assert.equal(contact.load, 0);
@@ -79,13 +85,11 @@ describe("everydaySwipeTouchscreen", () => {
     assert.equal(plan.contacts.filter(({ kind, start, end }) =>
       kind === "plant" && start === 0 && end === 1).length, 2);
 
-    const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-      everydaySwipeTouchscreen({
-        ...context,
-        params: { ...params, approach: 0 },
-      }),
-    );
-    assert.equal(refusal?.kind, "parameter");
-    assert.equal(refusal?.axis, "travel");
+    const declined: ReturnType<typeof everydaySwipeTouchscreen> = everydaySwipeTouchscreen({
+      ...context, params: { ...params, approach: 0 },
+    });
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+    assert.deepEqual([refusal.kind, refusal.axis], ["parameter", "travel"]);
+    assert.equal(declined.value?.contacts.some(({ part }): boolean => part === "rightHand") ?? false, false);
   });
 });

@@ -1,4 +1,5 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 
 /** The refusal for a part whose surface its producer did not declare. */
 export function undeclaredFrictionArchetype(
@@ -6,8 +7,8 @@ export function undeclaredFrictionArchetype(
   owner: string,
   part: string,
   surfaces: Readonly<Record<string, unknown>>,
-): AutoMovieArchetypeRefusal {
-  return new AutoMovieArchetypeRefusal({
+): IAutoMovieArchetypeError {
+  return createArchetypeError({
     kind: "parameter",
     archetype,
     axis: "surface",

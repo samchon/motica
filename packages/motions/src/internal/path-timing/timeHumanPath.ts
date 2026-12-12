@@ -9,12 +9,12 @@ import type { IHumanPathParameterizationTimed } from "./IHumanPathParameterizati
  * Parameter gridpoints: The gridpoints.
  * Parameter parametrization: The squared path velocity at each.
  * Returns: Each gridpoint's instant, its path velocity, and each interval's
- * path acceleration.
+ * path acceleration, or undefined when the path cannot be traversed.
  */
 export function timeHumanPath(
   gridpoints: readonly number[],
   parametrization: readonly number[],
-): IHumanPathParameterizationTimed {
+): IHumanPathParameterizationTimed | undefined {
   const velocities: number[] = parametrization.map((x: number): number =>
     Math.sqrt(x),
   );
@@ -22,13 +22,14 @@ export function timeHumanPath(
   const accelerations: number[] = [];
   for (let i: number = 0; i + 1 < gridpoints.length; ++i) {
     const ds: number = gridpoints[i + 1]! - gridpoints[i]!;
-    accelerations.push(
-      (0.5 *
-        (velocities[i + 1]! * velocities[i + 1]! -
-          velocities[i]! * velocities[i]!)) /
-        ds,
-    );
-    times.push(times[i]! + (2 * ds) / (velocities[i + 1]! + velocities[i]!));
+    const speed: number = velocities[i + 1]! + velocities[i]!;
+    // A constant-acceleration interval with both ends at rest traverses no
+    // distance. A nonfinite sum or elapsed time cannot yield a playback clock.
+    if (speed === 0 || !Number.isFinite(speed)) return undefined;
+    const next: number = times[i]! + (2 * ds) / speed;
+    if (!Number.isFinite(next)) return undefined;
+    accelerations.push((parametrization[i + 1]! - parametrization[i]!) / (2 * ds));
+    times.push(next);
   }
   return { times, velocities, accelerations };
 }

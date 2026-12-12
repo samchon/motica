@@ -98,7 +98,13 @@ export interface IAutoMovieCompiledFormation {
 export namespace IAutoMovieCompiledFormation {
   /** The `phase` of `IAutoMovieCompiledFormation`. */
   export interface IPhase {
-    /** Domain-separated safe-integer seed. */
+    /**
+     * Domain-separated safe-integer seed.
+     *
+     * @type int64
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
     seed: number;
   }
 }

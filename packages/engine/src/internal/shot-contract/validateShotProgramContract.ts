@@ -35,13 +35,18 @@ export function validateShotProgramContract<Context>(
   ): void {
     if (actual === expected) return;
     diagnostics.push({
+      domain: "authoring",
+      kind: "type",
+      severity: "error",
       code: "contract-mismatch",
       phase: "build",
       path,
-      fact: `${path} is ${JSON.stringify(actual)} but the registration requires ${JSON.stringify(expected)}.`,
+      value: actual,
+      expected: `Equal the registered value ${JSON.stringify(expected)}`,
+      reason: `${path} is ${JSON.stringify(actual)} but the registration requires ${JSON.stringify(expected)}.`,
       impact:
         "The source program would self-certify a different artifact than the registered contract.",
-      recovery: correction,
+      fix: correction,
     });
   }
   mismatch(
@@ -96,13 +101,18 @@ export function validateShotProgramContract<Context>(
       if (invalid === null) actorFacts.set(actor.node, index);
       else
         diagnostics.push({
+          domain: "authoring",
+          kind: "type",
+          severity: "error",
           code: "contract-mismatch",
           phase: "build",
           path,
-          fact: `${path} ${invalid}.`,
+          value: actor,
+          expected: "One staged, measured actor per node",
+          reason: `${path} ${invalid}.`,
           impact:
             "The host cannot bind this thin actor program to one measured staged runtime.",
-          recovery:
+          fix:
             "Use one staged actor node and one builder model id, then provide positive speed and non-negative eye height.",
         });
     },
@@ -112,13 +122,18 @@ export function validateShotProgramContract<Context>(
   program.eventSamples.forEach((sample: IEventSample, index: number): void => {
     if (samples.has(sample.id))
       diagnostics.push({
+        domain: "authoring",
+        kind: "type",
+        severity: "error",
         code: "contract-mismatch",
         phase: "build",
         path: `$program.eventSamples[${index}].id`,
-        fact: `Event sample "${sample.id}" is duplicated.`,
+        value: sample.id,
+        expected: "Exactly one sample per registered event",
+        reason: `Event sample "${sample.id}" is duplicated.`,
         impact:
           "A declared semantic event would have more than one claimed authority time.",
-        recovery:
+        fix:
           "Return exactly one independently chosen sample for each registered event id.",
       });
     samples.set(sample.id, sample.time);
@@ -133,28 +148,38 @@ export function validateShotProgramContract<Context>(
       time > event.window.to
     )
       diagnostics.push({
+        domain: "authoring",
+        kind: "type",
+        severity: "error",
         code: "contract-mismatch",
         phase: "build",
         path: "$program.eventSamples",
-        fact:
+        value: time,
+        expected: `One sample within ${event.window.from}..${event.window.to}s`,
+        reason:
           time === undefined
             ? `Event "${event.id}" has no sample.`
             : `Event "${event.id}" is sampled at ${time}s outside ${event.window.from}..${event.window.to}s.`,
         impact:
           "The engine cannot independently measure the event inside its authoritative window.",
-        recovery: `Return one "${event.id}" sample inside its registered event window.`,
+        fix: `Return one "${event.id}" sample inside its registered event window.`,
       });
   });
   for (const id of samples.keys())
     if (declared.includes(id) === false)
       diagnostics.push({
+        domain: "authoring",
+        kind: "type",
+        severity: "error",
         code: "contract-mismatch",
         phase: "build",
         path: "$program.eventSamples",
-        fact: `Event sample "${id}" is not declared by the registered contract.`,
+        value: id,
+        expected: "Each sample names a registered event",
+        reason: `Event sample "${id}" is not declared by the registered contract.`,
         impact:
           "Source output would invent an event instead of realizing an authoritative requirement.",
-        recovery:
+        fix:
           "Remove the sample or add the intended measurable event to defineShot's contract.",
       });
   return diagnostics;

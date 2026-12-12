@@ -35,7 +35,11 @@ export interface IAutoMovieServicePenetration {
    */
   position: IAutoMovieVector3;
 
-  /** Clear radius of the sleeve in metres; greater than `0`. */
+  /**
+   * Clear radius of the sleeve in metres; greater than `0`.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
   /**

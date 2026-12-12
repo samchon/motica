@@ -2,6 +2,7 @@ import type { IAutoMovieClip, IAutoMovieTrack } from "@automovie/interface";
 
 import { channelKey } from "../../scene-graph/resolve/channelKey";
 import { prepareNormalizeClipTime } from "../normalizeClipTime";
+import { ClipPlaybackInputError } from "./ClipPlaybackInputError";
 import type { IPreparedTrack } from "./IPreparedTrack";
 import type { IPreparedTrackClock } from "./IPreparedTrackClock";
 import type { IPreparedTracks } from "./IPreparedTracks";
@@ -20,19 +21,25 @@ import { validateTrackShape } from "./validateTrackShape";
  * `timepoints` array that every track's keys index
  * (`src/animation/runtime/sampling_job.cc`, `KeyRatio`).
  */
-export function prepareTracks(clip: IAutoMovieClip): IPreparedTracks {
-  validateClipDuration(clip.duration);
+export function prepareTracks(clip: IAutoMovieClip, path: string = "$clip"): IPreparedTracks {
+  validateClipDuration(clip.duration, path);
   const keys: string[] = [];
   const seen: Set<string> = new Set();
   const clocks: IPreparedTrackClock[] = [];
   const tracks: IPreparedTrack[] = clip.tracks.map(
-    (track: IAutoMovieTrack): IPreparedTrack => {
+    (track: IAutoMovieTrack, index: number): IPreparedTrack => {
       const key: string = channelKey(track.channel);
-      if (seen.has(key)) throw new Error(`duplicate track channel "${key}"`);
+      if (seen.has(key))
+        throw new ClipPlaybackInputError(
+          "type",
+          `${path}.tracks[${index}].channel`,
+          track.channel,
+          `duplicate track channel "${key}"`,
+        );
       seen.add(key);
       keys.push(key);
       const start: number = track.times[0]!;
-      validateTrackShape(track, key, clip.duration);
+      validateTrackShape(track, key, clip.duration, `${path}.tracks[${index}]`);
       const clock: number = clockOf(track.times);
       return {
         channel: { ...track.channel },

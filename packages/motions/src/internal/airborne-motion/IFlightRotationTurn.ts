@@ -8,5 +8,7 @@ export interface IFlightRotationTurn {
   closed: number;
   apex: number;
   open: number;
+  /** End of the actual integrated motion, in action seconds. */
+  end: number;
   read: (time: number) => IAutoMovieMotionHumanPosture;
 }

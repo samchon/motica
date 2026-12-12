@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanoidBone,
   AutoMovieSkinJoint,
+  IAutoMovieGeometryError,
   IAutoMovieMaterial,
   IAutoMovieMeshMorphTarget,
+  IAutoMovieMeshPartSkin,
   IAutoMovieMeshSkin,
   IAutoMovieModel,
   IAutoMovieSkinRollHelper,
@@ -11,7 +13,7 @@ import * as THREE from "three";
 
 import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
 import type { IAutoMovieRenderRollHelper } from "../../scene/IAutoMovieRenderRollHelper";
-import type { IAutoMovieRenderTextureResolver } from "../../scene/IAutoMovieRenderTextureResolver";
+import type { AutoMovieRenderTextureResolver } from "../../scene/AutoMovieRenderTextureResolver";
 import { bindCollisionAssembly } from "../collision-inspection/bindCollisionAssembly";
 import { INSPECTION_IDENTITY_KEY } from "../inspection-identity/INSPECTION_IDENTITY_KEY";
 import { buildRenderMaterial } from "../material-textures/buildRenderMaterial";
@@ -24,8 +26,11 @@ import { applyReliefWeightShading } from "../surface-shaders/applyReliefWeightSh
 import { applyWearShading } from "../surface-shaders/applyWearShading";
 import { isSkinnedMesh } from "../three-kinds/isSkinnedMesh";
 import type { IOwnedResource } from "./IOwnedResource";
+import type { IPartSkinBinding } from "./IPartSkinBinding";
+import { bindPartSkins } from "./bindPartSkins";
 import { buildGeometry } from "./buildGeometry";
 import { constructOwnedSceneResources } from "./constructOwnedSceneResources";
+import { placeUndrawnModelPart } from "./placeUndrawnModelPart";
 
 /**
  * Build a renderable `three.js` object from an {@link IAutoMovieModel}.
@@ -33,22 +38,27 @@ import { constructOwnedSceneResources } from "./constructOwnedSceneResources";
  * Constructs the bone hierarchy, then attaches each part. A rigid part is
  * parented to its `attachedBone` and rides that bone. A mesh with skin data
  * and no rigid attachment becomes a `THREE.SkinnedMesh` bound to the
- * skeleton. If both signals are present, `attachedBone` wins: the part is
- * treated as a rigid prop and its skin payload is ignored by the viewer. An
- * `attachedBone` the skeleton does not carry throws, the same class as a skin
- * referencing a missing bone (#1106): a silently root-parented prop renders
- * frozen at the origin while everything else looks right.
+ * skeleton. A mesh with a part skin and no rigid attachment becomes one bound
+ * to its model's own joint parts by {@link bindPartSkins} once every part is
+ * placed, so it deforms however a writer moves those parts. If a skin or part
+ * skin comes with an `attachedBone`, the bone wins: the part is treated as a
+ * rigid prop and its skin payload is ignored by the viewer. An `attachedBone`
+ * the skeleton does not carry throws, the same class as a skin referencing a
+ * missing bone (#1106): a silently root-parented prop renders frozen at the
+ * origin while everything else looks right. A part skin naming a missing joint
+ * part throws too.
  *
- * A skin whose `method` is `"dual-quaternion"` takes a material variant with
- * the dual quaternion vertex patch, and its mesh casts shadows through its
- * own patched depth and distance materials, so the shadow deforms like the
- * surface; the mesh is flagged so guide passes patch the materials they swap
- * in. Every skinned part is an {@link PosedSkinnedMesh} of its
- * skin's method, so bounds, culling, raycasts and vertex queries read the
- * blend the shader draws. Parts with the same ordered joint slots share one
- * skeleton and bone texture within this model; each mesh retains its own bind
- * matrix and blend method. Separate model builds own independent skeletons
- * and pose state.
+ * A skin or part skin whose `method` is `"dual-quaternion"` takes a material
+ * variant with the dual quaternion vertex patch, and its mesh casts shadows
+ * through its own patched depth and distance materials, so the shadow deforms
+ * like the surface; the mesh is flagged so guide passes patch the materials
+ * they swap in. Every skinned or part-skinned part is an
+ * {@link PosedSkinnedMesh} of its skin's method, so bounds, culling, raycasts
+ * and vertex queries read the blend the shader draws. Parts with the same
+ * ordered joint slots share one skeleton and bone texture within this model,
+ * and part skins with the same joints and binds share another; each mesh
+ * retains its own bind matrix and blend method. Separate model builds own
+ * independent skeletons and pose state.
  *
  * A mesh's morph targets reach `morphTargetDictionary` by name, so
  * {@link applyExpression} drives them, and its driven targets are recorded on
@@ -61,7 +71,7 @@ import { constructOwnedSceneResources } from "./constructOwnedSceneResources";
  * `resolveTexture` is how a declared PBR finish gets its pixels, and it is
  * the host's to supply because this package performs no I/O: the caller
  * decodes the model's bindings first (an `AutoMovieRenderTextureCache` primes
- * them in one pass) and hands over an {@link IAutoMovieRenderTextureResolver}
+ * them in one pass) and hands over an {@link AutoMovieRenderTextureResolver}
  * that answers synchronously. Omitting it builds every material with its
  * scalar coefficients and no maps, which is exactly what a model declaring no
  * texture renders and what every pre-texture production still renders. The
@@ -88,7 +98,7 @@ import { constructOwnedSceneResources } from "./constructOwnedSceneResources";
  */
 export function buildSceneModel(
   model: IAutoMovieModel,
-  resolveTexture?: IAutoMovieRenderTextureResolver,
+  resolveTexture?: AutoMovieRenderTextureResolver,
 ): IAutoMovieRenderModelObject {
   return constructOwnedSceneResources(
     (
@@ -200,11 +210,20 @@ export function buildSceneModel(
         string,
         THREE.Object3D<THREE.Object3DEventMap>
       > = new Map<string, THREE.Object3D>();
+      const partSkins: IPartSkinBinding[] = [];
+      const geometryFindings: Map<string, readonly IAutoMovieGeometryError[]> = new Map();
       for (const part of model.parts) {
+        const built: ReturnType<typeof buildGeometry> = buildGeometry(part.geometry);
+        const findings: readonly IAutoMovieGeometryError[] = [...(built.success ? [] : built.errors), ...(built.warnings ?? [])];
+        if (findings.length !== 0) geometryFindings.set(part.id, findings);
+        if (built.value === null) {
+          placeUndrawnModelPart(part, group, bones, parts, findings);
+          continue;
+        }
         let geo: THREE.BufferGeometry<
           THREE.NormalBufferAttributes,
           THREE.BufferGeometryEventMap
-        > = own(buildGeometry(part.geometry));
+        > = own(built.value);
         const colored: boolean = geo.hasAttribute("color");
         // a mesh with relief weights takes its own variant, whose normal map's
         // slopes they scale; one without keeps the material as authored
@@ -213,7 +232,16 @@ export function buildSceneModel(
           part.attachedBone === null && part.geometry.type === "mesh"
             ? part.geometry.mesh.skin
             : null;
-        const dualQuaternion: boolean = skin?.method === "dual-quaternion";
+        const partSkin: IAutoMovieMeshPartSkin | undefined =
+          part.attachedBone === null && part.geometry.type === "mesh"
+            ? part.geometry.mesh.partSkin
+            : undefined;
+        const deformation:
+          | IAutoMovieMeshSkin
+          | IAutoMovieMeshPartSkin
+          | undefined = skin ?? partSkin;
+        const dualQuaternion: boolean =
+          deformation?.method === "dual-quaternion";
         const definition: IAutoMovieMaterial | undefined =
           part.material === null ? undefined : definitions.get(part.material);
         let mat: THREE.MeshStandardMaterial;
@@ -268,7 +296,7 @@ export function buildSceneModel(
           (part.geometry.mesh.targets?.length ?? 0) > 0;
         if (
           (definition?.anisotropy?.strength ?? 0) > 0 &&
-          skin === null &&
+          deformation === undefined &&
           !morphed &&
           mat.normalMap === null &&
           geo.index !== null &&
@@ -298,9 +326,27 @@ export function buildSceneModel(
           >,
           THREE.MeshStandardMaterial,
           THREE.Object3DEventMap
-        > = skin !== null
-          ? new PosedSkinnedMesh(geo, mat, skin.method ?? "linear")
+        > = deformation !== undefined
+          ? new PosedSkinnedMesh(geo, mat, deformation.method ?? "linear")
           : new THREE.Mesh(geo, mat);
+        if (dualQuaternion) {
+          // The depth and distance passes would otherwise draw this skin
+          // linearly blended. Three copies the beauty material's alpha, side
+          // and clipping onto a custom shadow material before each draw, so
+          // each mesh keeps its own pair rather than toggling a shared one.
+          const depth: THREE.MeshDepthMaterial = own(
+            new THREE.MeshDepthMaterial(),
+          );
+          const distance: THREE.MeshDistanceMaterial = own(
+            new THREE.MeshDistanceMaterial(),
+          );
+          applyDualQuaternionSkinning(depth);
+          applyDualQuaternionSkinning(distance);
+          mesh.customDepthMaterial = depth;
+          mesh.customDistanceMaterial = distance;
+          // guide passes that swap the material read this to patch theirs
+          mesh.userData.automovieDualQuaternionSkinning = true;
+        }
         mesh.visible = mat.visible;
         mesh.name = part.name ?? part.id;
         if (mesh.name !== part.id)
@@ -360,24 +406,11 @@ export function buildSceneModel(
           mesh.updateMatrixWorld(true);
           mesh.bind(skeleton, mesh.matrixWorld);
           mesh.normalizeSkinWeights();
-          if (dualQuaternion) {
-            // The depth and distance passes would otherwise draw this skin
-            // linearly blended. Three copies the beauty material's alpha, side
-            // and clipping onto a custom shadow material before each draw, so
-            // each mesh keeps its own pair rather than toggling a shared one.
-            const depth: THREE.MeshDepthMaterial = own(
-              new THREE.MeshDepthMaterial(),
-            );
-            const distance: THREE.MeshDistanceMaterial = own(
-              new THREE.MeshDistanceMaterial(),
-            );
-            applyDualQuaternionSkinning(depth);
-            applyDualQuaternionSkinning(distance);
-            mesh.customDepthMaterial = depth;
-            mesh.customDistanceMaterial = distance;
-            // guide passes that swap the material read this to patch theirs
-            mesh.userData.automovieDualQuaternionSkinning = true;
-          }
+        } else if (isSkinnedMesh(mesh) && partSkin !== undefined) {
+          // Its joints are parts, bound once every part is built and placed.
+          group.add(mesh);
+          mesh.normalizeSkinWeights();
+          partSkins.push({ part: part.id, mesh, skin: partSkin });
         } else if (part.attachedBone !== null) {
           // An unknown attachedBone must throw like the skin path above (#1106):
           // the silent fallback parented a hand-held prop to the model root,
@@ -395,6 +428,8 @@ export function buildSceneModel(
         }
       }
 
+      bindPartSkins(group, parts, partSkins, own);
+
       // Without a skeleton every part is fixed to the root: one rigid assembly
       // for placed collision checks while its parts keep their built placement.
       if (model.skeleton === null) bindCollisionAssembly(group, parts.values());
@@ -403,6 +438,7 @@ export function buildSceneModel(
         object: group,
         bones,
         parts,
+        ...(geometryFindings.size === 0 ? {} : { geometryFindings }),
         ...(rollHelpers.length === 0 ? {} : { rollHelpers }),
         ...(model.lookAt === undefined ? {} : { lookAt: model.lookAt }),
       };

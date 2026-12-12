@@ -8,6 +8,7 @@ import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder"
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { preparePoseArchetype } from "./preparePoseArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 1e-12;
 
@@ -55,7 +56,7 @@ function near(actual: IAutoMovieVector3 | undefined, expected: IAutoMovieVector3
 
 test("lays a line between its ends after the articulation moves them, keeping each contact's id", (): void => {
   const model = door(true);
-  const posed = preparePoseArchetype(model)(new Map([["hinge", 90]]));
+  const posed = requireArchetypeFixture(preparePoseArchetype(model)(new Map([["hinge", 90]])));
   // The latch swings from (2, 1, 0) to (1, 1, -1), and the cord from the post follows it.
   near(posed.affordances[1]?.frame.translation, { x: 1, y: 1, z: -1 });
   const [from, to] = ends(posed.parts.find(({ id }) => id === "cord"));
@@ -67,6 +68,6 @@ test("lays a line between its ends after the articulation moves them, keeping ea
 test("keeps the parts the articulation leaves when the model has no lines", (): void => {
   const model = door(false);
   const pose = preparePoseArchetype(model);
-  assert.equal(pose(new Map([["hinge", 30]])).parts[0], model.parts[0]);
-  assert.equal(pose.project(new Map([["hinge", 30]])).travels.get("hinge"), 30);
+  assert.equal(requireArchetypeFixture(pose(new Map([["hinge", 30]]))).parts[0], model.parts[0]);
+  assert.equal(requireArchetypeFixture(pose.project(new Map([["hinge", 30]]))).travels.get("hinge"), 30);
 });

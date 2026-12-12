@@ -1,76 +1,45 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeCareItem } from "../../props/AutoMovieArchetypeCareItem";
-import { AutoMovieArchetypeComb } from "../../props/AutoMovieArchetypeComb";
-import { AutoMovieArchetypeLipstick } from "../../props/AutoMovieArchetypeLipstick";
-import { AutoMovieArchetypeShavingRazor } from "../../props/AutoMovieArchetypeShavingRazor";
-import { AutoMovieArchetypeSqueezeTube } from "../../props/AutoMovieArchetypeSqueezeTube";
-import { AutoMovieArchetypeTissue } from "../../props/AutoMovieArchetypeTissue";
-import { AutoMovieArchetypeToothbrush } from "../../props/AutoMovieArchetypeToothbrush";
-import { admitVariantOption } from "./admitVariantOption";
+import { createTissueArchetype } from "../handheld-accessories/createTissueArchetype";
+import { createCombArchetype } from "../handheld-accessories/createCombArchetype";
+import { createToothbrushArchetype } from "../handheld-accessories/createToothbrushArchetype";
+import { createSqueezeTubeArchetype } from "../handheld-accessories/createSqueezeTubeArchetype";
+import { createShavingRazorArchetype } from "../handheld-accessories/createShavingRazorArchetype";
+import { createLipstickArchetype } from "../handheld-accessories/createLipstickArchetype";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Build the personal-care prop selected by a saved recipe. */
 export function createCareItemArchetype(
   params: AutoMovieArchetypeCareItem.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCareItem.Affordance,
   AutoMovieArchetypeCareItem.Dimension
 > {
   const kind: AutoMovieArchetypeCareItem.Kind = params.kind;
-
-  // The saved input spans every variant. The selected producer checks its original recipe.
-  // The saved input spans every variant, so each variant narrows its own kind
-  // and model against the lists it makes before it draws.
-  const variants: Readonly<
-    Record<
-      AutoMovieArchetypeCareItem.Kind,
-      (
-        params: AutoMovieArchetypeCareItem.IParams,
-        seed?: number,
-      ) => AutoMovieArchetype<
-        AutoMovieArchetypeCareItem.Affordance,
-        AutoMovieArchetypeCareItem.Dimension
-      >
-    >
-  > = {
-    tissue: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeTissue.create(rest, s),
-    comb: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeComb.create(rest, s),
-    toothbrush: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeToothbrush.create(rest, s),
-    tube: (p, s) =>
-      AutoMovieArchetypeSqueezeTube.create(
-        {
-          ...p,
-          model: admitVariantOption("careItem", "model", p.model, [
-            "alltub13_5",
-            "alltub19",
-            "alltub22",
-            "alltub25",
-            "alltub28",
-            "alltub30",
-            "alltub35",
-            "alltub38",
-            "alltub40",
-            "alltub50",
-          ] as const),
-        },
-        s,
-      ),
-    razor: (p, s) =>
-      AutoMovieArchetypeShavingRazor.create(
-        {
-          ...p,
-          model: admitVariantOption("careItem", "model", p.model, [
-            "edwinJagger",
-            "gilletteMach3",
-          ] as const),
-        },
-        s,
-      ),
-    lipstick: ({ model: _model, ...rest }, s) =>
-      AutoMovieArchetypeLipstick.create(rest, s),
-  };
-  return variants[kind](params, seed);
+  if (!Object.hasOwn(PRODUCERS, kind))
+    return refuseArchetypeVariant("careItem", "kind", kind, PRODUCERS);
+  return PRODUCERS[kind](params, seed);
 }
+
+const PRODUCERS: Readonly<Record<
+  AutoMovieArchetypeCareItem.Kind,
+  (
+    params: AutoMovieArchetypeCareItem.IParams,
+    seed?: number,
+  ) => AutoMovieArchetype.IConstruction<
+    AutoMovieArchetypeCareItem.Affordance,
+    AutoMovieArchetypeCareItem.Dimension
+  >
+>> = {
+  tissue: ({ model: _model, ...params }, seed) =>
+    createTissueArchetype(params, seed),
+  comb: ({ model: _model, ...params }, seed) =>
+    createCombArchetype(params, seed),
+  toothbrush: ({ model: _model, ...params }, seed) =>
+    createToothbrushArchetype(params, seed),
+  tube: createSqueezeTubeArchetype,
+  razor: createShavingRazorArchetype,
+  lipstick: ({ model: _model, ...params }, seed) =>
+    createLipstickArchetype(params, seed),
+};

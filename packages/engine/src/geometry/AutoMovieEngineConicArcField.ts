@@ -73,7 +73,7 @@ export namespace AutoMovieEngineConicArcField {
   export function finish(
     geometry: IAutoMovieConicArcField.IGeometry<IAutoMovieConicFieldJet.IJet>,
     ray: IAutoMovieConicArc.IRay,
-  ): IAutoMovieConicArcField.IReading | IAutoMovieConicArcField.IFailure {
+  ): IAutoMovieConicArcField.IRead {
     return implementation.finish(geometry, ray);
   }
 
@@ -85,7 +85,7 @@ export namespace AutoMovieEngineConicArcField {
     ],
     shoulder: IAutoMovieConicFieldJet.IJet,
     ray: IAutoMovieConicArc.IRay,
-  ): IAutoMovieConicArcField.IReading | IAutoMovieConicArcField.IFailure {
+  ): IAutoMovieConicArcField.IRead {
     return implementation.read(extents, shoulder, ray);
   }
 }

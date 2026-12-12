@@ -1,3 +1,5 @@
+
+
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeCostumeVambrace } from "../../weapons/AutoMovieArchetypeCostumeVambrace";
 import { buildCostumeConstruction } from "./buildCostumeConstruction";
@@ -7,7 +9,7 @@ import { limbArmourCells } from "./limbArmourCells";
 export function createCostumeVambraceArchetype(
   params: AutoMovieArchetypeCostumeVambrace.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCostumeVambrace.Affordance,
   AutoMovieArchetypeCostumeVambrace.Dimension
 > {

@@ -10,16 +10,16 @@ import {
   readHumanEntryHoldingHands,
 } from "../internal/action-entry/readHumanEntryHoldingHands";
 import { readHumanEntrySupport } from "../internal/action-entry/readHumanEntrySupport";
-import { requireHumanEntryBase } from "../internal/action-entry/requireHumanEntryBase";
+import { admitHumanEntryBase } from "../internal/action-entry/requireHumanEntryBase";
 import {
-  requireHumanEntryFreeHand,
+  admitHumanEntryFreeHand,
 } from "../internal/action-entry/requireHumanEntryFreeHand";
-import { requireHumanEntryHeld } from "../internal/action-entry/requireHumanEntryHeld";
+import { admitHumanEntryHeld } from "../internal/action-entry/requireHumanEntryHeld";
 import {
   requireHumanEntryPartner,
 } from "../internal/action-entry/requireHumanEntryPartner";
 import {
-  requireHumanEntryPlanted,
+  admitHumanEntryPlanted,
 } from "../internal/action-entry/requireHumanEntryPlanted";
 
 /**
@@ -29,7 +29,7 @@ import {
  *
  * Use it at the head of a template, before its phases, in place of comparing
  * the entry state and writing the refusal. A number is checked by
- * `AutoMovieMotionHumanRefusal.Bound`, a prop by `AutoMovieMotionHumanObject`
+ * `HumanMotionBound`, a prop by `AutoMovieMotionHumanObject`
  * (`check`, `site`), and a target's distance by
  * `AutoMovieMotionHumanReach.prepareMeasure`.
  *
@@ -46,15 +46,13 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context, whose entry is read.
    * @param kinds The bases the act starts from.
-   * @returns The base entered on.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for any other base
-   *   (fix: end the preceding action on one of them).
+   * @returns The base or a finding listing the allowed entry postures.
    */
   export function base(
     context: IAutoMovieMotionHumanActionContext,
     kinds: readonly IAutoMovieMotionHumanBase.Kind[],
-  ): IAutoMovieMotionHumanBase {
-    return requireHumanEntryBase(context, kinds);
+  ): ReturnType<typeof admitHumanEntryBase> {
+    return admitHumanEntryBase(context, kinds);
   }
 
   /**
@@ -62,14 +60,13 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context, whose entry is read.
    * @param sides The feet; both when absent.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base`, its value the feet
-   *   that do not bear (fix: plant them before the act).
+   * @returns The requested sides or a finding naming each unsupported foot.
    */
   export function planted(
     context: IAutoMovieMotionHumanActionContext,
     sides: readonly AutoMovieHumanSide[] | undefined = undefined,
-  ): void {
-    return requireHumanEntryPlanted(context, sides);
+  ): ReturnType<typeof admitHumanEntryPlanted> {
+    return admitHumanEntryPlanted(context, sides);
   }
 
   /**
@@ -106,17 +103,14 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context, whose entry is read.
    * @param props The prop, the hand and the template's input that named them.
-   * @returns The holding hand: the one asked for, else the only one, else the
-   *   right of two.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `axis`, its value
-   *   the prop and its alternatives what the hands hold, when the hand asked
-   *   for (either hand when absent) does not hold it (fix: take it up first).
+   * @returns The requested holder, the right hand when both hold the prop, or
+   *   a finding naming the props the hands actually hold.
    */
   export function held(
     context: IAutoMovieMotionHumanActionContext,
     props: AutoMovieMotionHumanEntry.IHeld,
-  ): AutoMovieHumanSide {
-    return requireHumanEntryHeld(context, props);
+  ): ReturnType<typeof admitHumanEntryHeld> {
+    return admitHumanEntryHeld(context, props);
   }
 
   /**
@@ -124,16 +118,13 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context, whose entry is read.
    * @param props The hand and the template's input that chose it.
-   * @returns The hand.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `axis`, its value
-   *   the prop the hand holds or the contact it bears on (fix: release it, or
-   *   use the other hand).
+   * @returns The hand or a finding naming the prop or load occupying it.
    */
   export function free(
     context: IAutoMovieMotionHumanActionContext,
     props: AutoMovieMotionHumanEntry.IFree,
-  ): AutoMovieHumanSide {
-    return requireHumanEntryFreeHand(context, props);
+  ): ReturnType<typeof admitHumanEntryFreeHand> {
+    return admitHumanEntryFreeHand(context, props);
   }
 
   /**
@@ -141,14 +132,12 @@ export namespace AutoMovieMotionHumanEntry {
    *
    * @param context The occurrence's context.
    * @param props The partner and the template's input that named it.
-   * @returns The partner's subject.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` on `axis` when none is
-   *   named or the performer names itself (fix: name another performer).
+   * @returns The other performer's subject or a participant finding for an absent or identical subject.
    */
   export function partner(
     context: IAutoMovieMotionHumanActionContext,
     props: AutoMovieMotionHumanEntry.IPartner,
-  ): string {
+  ): ReturnType<typeof requireHumanEntryPartner> {
     return requireHumanEntryPartner(context, props);
   }
 

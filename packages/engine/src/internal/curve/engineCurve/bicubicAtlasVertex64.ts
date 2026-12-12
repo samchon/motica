@@ -30,7 +30,7 @@ export function bicubicAtlasVertex64(
   local: Map<string, IAutoMovieBicubicAtlas64.IVertex>,
   cursor: IAutoMovieBicubicAtlasVertex64.ICursor,
   currentChunk: () => IAutoMovieBicubicAtlasTessellation64.IChunk,
-  jet: IAutoMovieBicubicAtlasVertex64.IJet,
+  jet: IAutoMovieBicubicAtlasVertex64.Jet,
   edgeUV: (side: number, t: number) => [number, number],
   SIDES: readonly (readonly number[])[],
 ): (

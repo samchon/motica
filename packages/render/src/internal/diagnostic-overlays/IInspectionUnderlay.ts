@@ -1,8 +1,5 @@
 import * as THREE from "three";
 
-/*
- * Types of the underlay plane.
- */
 /**
  * The plane and the call that releases what it owns.
  */

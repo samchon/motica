@@ -9,8 +9,8 @@ import type {
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * A region's world point on resolved bones.
@@ -34,7 +34,8 @@ export function prepareHumanCarriedCouplingPoseRegion(
   return (bones: IAutoMovieResolvedBones): IAutoMovieVector3 => {
     const bone: IAutoMovieResolvedBone | undefined = bones[index];
     if (bone === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      throw createHumanMotionAbort({
+        structural: true,
         kind: "parameter",
         axis: "carry",
         value: name,

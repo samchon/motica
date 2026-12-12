@@ -1,5 +1,7 @@
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMotionConveyorLevel } from "./IAutoMovieMotionConveyorLevel";
 import type { IAutoMovieMotionConveyorTangent } from "./IAutoMovieMotionConveyorTangent";
 
@@ -75,21 +77,6 @@ export namespace IAutoMovieMotionConveyor {
     ) => (t: number) => readonly IAutoMovieTransform[];
   }
 
-  /** A prepared conveyor. */
-  export interface ISuccess {
-    /** The discriminator. */
-    success: true;
-
-    /** The prepared conveyor. */
-    value: IPrepared;
-  }
-
-  /** A conveyor with no loop to run on. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the path breaks. */
-    reason: string;
-  }
+  /** The prepared conveyor or a finding about its authored loop. */
+  export type IResult = IAutoMovieResult<IPrepared, IAutoMovieConstraintError, null>;
 }

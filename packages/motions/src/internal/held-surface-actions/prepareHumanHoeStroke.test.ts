@@ -3,12 +3,13 @@ import { describe, test } from "vitest";
 
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 import { heldToolContext } from "../test/motions/heldToolContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanHoeStroke } from "./prepareHumanHoeStroke";
 
 describe("prepareHumanHoeStroke", () => {
   test("keeps the hoe in the hand that holds it through the draw", async () => {
     const fixture: heldToolContext.IFixture = await heldToolContext();
-    const plan = prepareHumanHoeStroke(
+    const plan: Parameters<typeof fixture.grips>[0] = requireMotionValue(prepareHumanHoeStroke(
       fixture.context<AutoMovieMotionHumanTasks.IHoeBed>({
         hoe: "tool",
         blade: "tip",
@@ -21,7 +22,7 @@ describe("prepareHumanHoeStroke", () => {
         pullSeconds: 0.5,
         liftSeconds: 0.25,
       }),
-    );
+    ));
     assert.ok(fixture.grips(plan, "tool", "right"), "the right hand grips the hoe over the act");
   });
 });

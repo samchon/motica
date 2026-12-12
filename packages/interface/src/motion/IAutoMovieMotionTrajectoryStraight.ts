@@ -6,6 +6,10 @@ export interface IAutoMovieMotionTrajectoryStraight
   /** The discriminator. */
   kind: "straight";
 
-  /** Its horizontal length, metres, positive. */
+  /**
+   * Its horizontal length, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   length: number;
 }

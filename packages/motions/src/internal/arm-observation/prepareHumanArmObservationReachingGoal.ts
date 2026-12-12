@@ -8,7 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
-import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "../arm-pose-planning/prepareProjectHumanLimb";
 import { prepareIsHumanArmAlone } from "../arm-trajectory/kinematics/prepareIsHumanArmAlone";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanArmObservationLimbs } from "./prepareHumanArmObservationLimbs";
@@ -50,7 +50,7 @@ export function prepareHumanArmObservationReachingGoal(
     prepareHumanArmObservationReachingPose(body, side, maximumSpeed);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);
-  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+  const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
     body,
     limb,
   );

@@ -50,7 +50,12 @@ export namespace IAutoMovieSampleProceduralSurface {
     /** Height above the base surface in metres, `value × relief`. */
     height: number;
 
-    /** The kind's pattern value within [0, 1]. */
+    /**
+     * The kind's pattern value within [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     value: number;
   }
 }

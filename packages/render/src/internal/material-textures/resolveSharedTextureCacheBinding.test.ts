@@ -29,7 +29,7 @@ describe("resolveSharedTextureCacheBinding", (): void => {
     assert.equal(cache.issued.length, 2);
   });
 
-  test("never shares a legacy string binding", (): void => {
+  test("never shares a bare asset-id binding", (): void => {
     const cache: ITextureCache = primed();
     assert.notEqual(resolveSharedTextureCacheBinding(cache, "tile"), resolveSharedTextureCacheBinding(cache, "tile"));
     assert.equal(cache.shared.size, 0);

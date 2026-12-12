@@ -9,11 +9,21 @@ export namespace IAutoMovieRecoveryImageSupportsPreparation {
    * explicit view and source-row limits.
    */
   export interface ILimits {
-    /** Maximum admitted measured view count, as a positive safe integer. */
+    /**
+     * Maximum admitted measured view count, as a positive safe integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
     maxViews: number;
     /**
      * Maximum total original support rows, as a positive safe integer,
      * counted before interpolation.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     maxRows: number;
   }

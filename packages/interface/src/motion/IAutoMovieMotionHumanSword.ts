@@ -126,6 +126,9 @@ export namespace IAutoMovieMotionHumanSword {
     /**
      * A feint: the share of the stroke shown before it is withdrawn, in (0, 1);
      * it then neither lands nor is parried.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
      */
     feint?: number;
 

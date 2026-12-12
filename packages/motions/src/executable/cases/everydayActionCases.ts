@@ -19,6 +19,8 @@ import { FamilyCaseKit } from "./FamilyCaseKit";
 import { everydayConversationCases } from "./everydayConversationCases";
 import { everydayCaseKit } from "./internal/everydayCaseKit";
 import { everydayVerdicts } from "./internal/everydayVerdicts";
+import { placeSeatedSweepChair } from "./internal/placeSeatedSweepChair";
+import { seatedAnkleCrossVerdicts } from "./internal/seatedAnkleCrossVerdicts";
 
 /*
  * The everyday actions no other case plays, each with the standard everyday
@@ -301,6 +303,7 @@ function seated(c: everydayCaseKit.IContext, out: IMotionCaptureCase[]): void {
     yaw: 0,
     depth: 0.45,
   };
+  const chairProp = placeSeatedSweepChair(chair);
   const plays = [
     [
       "stool",
@@ -317,7 +320,7 @@ function seated(c: everydayCaseKit.IContext, out: IMotionCaptureCase[]): void {
         .play({
           name: "sit",
           template: AutoMovieMotionHumanSeatedTransitions.sit,
-          params: { seat: chair },
+          params: { seat: { ...chair, carrier: chairProp.subject, point: "seat" } },
         })
         .play({
           name: "crossAnkleOverKnee",
@@ -333,15 +336,16 @@ function seated(c: everydayCaseKit.IContext, out: IMotionCaptureCase[]): void {
   ] as const;
   for (const [seat, chain] of plays) {
     const name: string = `everyday-seated-${seat}${suffix}`;
+    const props = seat === "chair" ? [chairProp] : [];
     const performance: IAutoMovieMotionHumanPerformance.IView | null =
-      FamilyCaseKit.attempt(out, name, () => everydayCaseKit.one(c, chain));
+      FamilyCaseKit.attempt(out, name, () => everydayCaseKit.one(c, chain, props));
     if (performance === null) continue;
     const segments = performance.segments("a");
     out.push({
       name,
       times: FamilyCaseKit.times(
         performance,
-        0.2,
+        seat === "chair" ? 0.1 : 0.2,
         segments.flatMap((segment) =>
           segment.motion.events.map(
             (e) =>
@@ -353,7 +357,11 @@ function seated(c: everydayCaseKit.IContext, out: IMotionCaptureCase[]): void {
         ),
       ),
       performers: [everydayCaseKit.figure(performance, "a", man)],
-      verdicts: everydayVerdicts.standard(performance, "a", body),
+      ...(seat === "chair" ? { solids: [FamilyCaseKit.solid(performance, chairProp, 0x776457)] } : {}),
+      verdicts: [
+        ...everydayVerdicts.standard(performance, "a", body),
+        ...(seat === "chair" ? seatedAnkleCrossVerdicts(performance, "a", chairProp, "right") : []),
+      ],
     });
   }
 }

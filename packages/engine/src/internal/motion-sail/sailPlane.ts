@@ -1,8 +1,8 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import type { AutoMovieEngineMotionSail } from "../../motion/AutoMovieEngineMotionSail";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { DEG2RAD as RAD } from "../rotation/quaternion/DEG2RAD";
 import { refused } from "./refused";
 
@@ -12,8 +12,8 @@ import { refused } from "./refused";
 export function sailPlane(
   props: AutoMovieEngineMotionSail.IPlane,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.IPlaning>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionSail.IPlaning, never>
+  | IKernelRefusal<AutoMovieEngineMotionSail.RefusalKind> {
   const {
     mass,
     beam,

@@ -59,21 +59,28 @@ test("service validation reports only later duplicate declarations in source ord
   assert.deepEqual(validateServiceNetwork({
     environment,
     network: { ...network, nodes: network.nodes.slice(0, 2) },
-  }), { success: true });
+  }), { success: true, value: null });
   assert.deepEqual(validateServiceNetwork({ environment, network }), {
     success: false,
-    violations: [
+    value: null,
+    errors: [
       {
+        domain: "constraint",
         kind: "type",
         path: "$input.nodes[2].id",
         expected: 'service node id "first" must be unique',
+        reason: 'service node id "first" must be unique',
+        fix: "Use a value for $input.nodes[2].id that meets the requirement (service node id \"first\" must be unique)",
         value: "first",
         severity: "error",
       },
       {
+        domain: "constraint",
         kind: "type",
         path: "$input.nodes[3].id",
         expected: 'service node id "second" must be unique',
+        reason: 'service node id "second" must be unique',
+        fix: "Use a value for $input.nodes[3].id that meets the requirement (service node id \"second\" must be unique)",
         value: "second",
         severity: "error",
       },

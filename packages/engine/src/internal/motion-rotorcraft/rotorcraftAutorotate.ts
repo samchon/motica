@@ -1,7 +1,7 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionRotorcraft } from "../../motion/AutoMovieEngineMotionRotorcraft";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { prepareRotorcraftAutorotation } from "../rotorcraft-motion/prepareRotorcraftAutorotation";
 
@@ -11,8 +11,8 @@ import { prepareRotorcraftAutorotation } from "../rotorcraft-motion/prepareRotor
 export function rotorcraftAutorotate(
   props: AutoMovieEngineMotionRotorcraft.IAutorotation,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionRotorcraft.IPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionRotorcraft.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionRotorcraft.IPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionRotorcraft.RefusalKind> {
   if (props.position.y - props.ground <= Math.max(0, props.flare))
     return refuseKernel(
       "height",

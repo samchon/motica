@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieError,
   IAutoMovieHumanCanonicalBody,
   IAutoMoviePhysicalShape,
   IAutoMoviePose,
@@ -70,6 +71,9 @@ export interface IMotionCaptureCase {
    * Numeric checks the run reports; a failed one fails the process.
    */
   verdicts?: IMotionCaptureCase.IVerdict[];
+
+  /** Native findings from preparing or reading this case. */
+  diagnostics?: readonly IAutoMovieError[];
 
   /*
    * Extra per-case data written to the manifest.

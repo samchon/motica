@@ -4,11 +4,12 @@ import type { IAutoMovieBodyMeasure, IAutoMoviePhysicalShape, IAutoMovieRigidTra
 import { describe, test } from "vitest";
 
 import { AutoMovieArchetypeDensity } from "../../core/AutoMovieArchetypeDensity";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeArmour } from "../../weapons/AutoMovieArchetypeArmour";
+import { ARMOUR_PROFILE_TORSO } from "../costume-fittings/ARMOUR_PROFILE_TORSO";
 import { ARMOUR_RECORDS } from "../test/archetypes/ARMOUR_RECORDS";
 import { armourActual } from "../test/archetypes/armourActual";
 import { armourJointObservation } from "../test/archetypes/armourJointObservation";
+import { requireTestArmour } from "../test/archetypes/requireTestArmour";
 
 const ORIGIN: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
 const POSE: IAutoMovieRigidTransform = { position: ORIGIN, rotation: { x: 0, y: 0, z: 0, w: 1 } };
@@ -21,8 +22,11 @@ const JOINT: number = 1e-12;
 
 type Cells = ReadonlyMap<string, readonly IAutoMovieVector3[]>;
 
-function refusedOn(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === axis;
+function refusedOn(params: AutoMovieArchetypeArmour.IParams, axis: string): void {
+  const result: ReturnType<typeof AutoMovieArchetypeArmour.create> =
+    AutoMovieArchetypeArmour.create(params);
+  assert.equal(result.success, false);
+  assert.deepEqual(result.errors.map(({ path }): string => path), [`$input.${axis}`]);
 }
 
 /** The clearance of a segment against the actual convex cells, without an aggregate cavity-filling hull. */
@@ -75,7 +79,7 @@ describe("createArmourArchetype", (): void => {
     for (const kind of AutoMovieArchetypeArmour.KINDS)
       for (const [model, [heightCm, widthCm, depthCm, grams]] of Object.entries(ARMOUR_RECORDS[kind]!)) {
         // The pair comes from the kind's own record, which the variant types follow.
-        const piece = AutoMovieArchetypeArmour.create({ kind, model } as AutoMovieArchetypeArmour.IParams);
+        const piece = requireTestArmour({ kind, model } as AutoMovieArchetypeArmour.IParams);
         const shapes: IAutoMoviePhysicalShape[] = piece.shapes();
         const height: number = heightCm / 100;
         const width: number = widthCm / 100;
@@ -107,24 +111,30 @@ describe("createArmourArchetype", (): void => {
           assert.ok(clear({ x: 0, y: -height, z: 0 }, { x: 0, y: height, z: 0 }) > EPSILON, `${label} neck to hem`);
           assert.ok(clear({ x: -width, y: height / 3, z: 0 }, { x: width, y: height / 3, z: 0 }) > EPSILON, `${label} arm openings`);
           if (kind === "mail") {
-            assert.ok(piece.parts.some(({ id }) => id.startsWith("sleeve")), `${label} sleeves`);
+            // One rigid shell on the chest covers the torso only, its breadth a share of the record's spread.
+            const reach: number = Math.max(
+              ...shapes.flatMap((shape) => (shape.kind === "hull" ? shape.points.map((p) => Math.abs(p.x)) : [])),
+            );
+            assert.ok(Math.abs(reach - (width * ARMOUR_PROFILE_TORSO.breadthShare) / 2) <= EPSILON, `${label} torso only`);
             // A uniform-wall proxy at the steel preset, not measured historical wire.
             assert.ok(Math.abs(volume * AutoMovieArchetypeDensity.STEEL - grams / 1000) <= EPSILON, `${label} museum mass`);
           }
         } else if (kind === "gauntlet") {
           assert.ok(piece.parts.some(({ id }) => id.startsWith("thumb")), `${label} thumb`);
-          assert.ok(!(clear({ x: 0, y: height / 3, z: 0 }, { x: 0, y: height, z: 0 }) > EPSILON), `${label} mitten tip`);
+          // The cuff is up the arm, +Y; the mitten closes at the fingertips, -Y.
+          assert.ok(!(clear({ x: 0, y: -height / 3, z: 0 }, { x: 0, y: -height, z: 0 }) > EPSILON), `${label} mitten tip`);
+          assert.ok(clear({ x: 0, y: height / 3, z: 0 }, { x: 0, y: height, z: 0 }) > EPSILON, `${label} open cuff`);
         } else assert.ok(clear({ x: 0, y: -height, z: 0 }, { x: 0, y: height, z: 0 }) > EPSILON, `${label} limb course`);
       }
   });
 
   test("gives each producer call its own geometry", (): void => {
-    const first = AutoMovieArchetypeArmour.create({ kind: "openHelmet" });
+    const first = requireTestArmour({ kind: "openHelmet" });
     const geometry = first.parts[0]!.geometry;
     assert.ok(geometry.type === "mesh");
     const original: number = geometry.mesh.positions[0]!;
     geometry.mesh.positions[0] = original + 1;
-    const next = AutoMovieArchetypeArmour.create({ kind: "openHelmet" }).parts[0]!.geometry;
+    const next = requireTestArmour({ kind: "openHelmet" }).parts[0]!.geometry;
     assert.ok(next.type === "mesh");
     assert.equal(next.mesh.positions[0], original);
   });
@@ -140,7 +150,7 @@ describe("createArmourArchetype", (): void => {
         { kind: "closedHelmet", model: "met26508" },
       ] satisfies AutoMovieArchetypeArmour.IParams[])
         for (const thickness of PLATE) {
-          const piece = AutoMovieArchetypeArmour.create({ ...helmet, ...(headRadius === undefined ? {} : { measure: { headRadius } }), thickness });
+          const piece = requireTestArmour({ ...helmet, ...(headRadius === undefined ? {} : { measure: { headRadius } }), thickness });
           const cells: Cells = armourJointObservation.cells(piece);
           const label: string = `${helmet.model} ${headRadius} ${thickness}`;
           assertBowlCourse(label, cells, thickness, headRadius !== undefined);
@@ -157,7 +167,7 @@ describe("createArmourArchetype", (): void => {
     for (const model of ["met26512", "met21972"] as const) {
       for (const measure of measures)
         for (const thickness of PLATE) {
-          const cells: Cells = armourJointObservation.cells(AutoMovieArchetypeArmour.create({ kind: "brimmedHelmet", model, measure, thickness }));
+          const cells: Cells = armourJointObservation.cells(requireTestArmour({ kind: "brimmedHelmet", model, measure, thickness }));
           const label: string = `${model} ${measure?.headRadius} ${thickness}`;
           assertBowlCourse(label, cells, thickness, measure !== undefined);
           let contacts: number = 0;
@@ -174,9 +184,9 @@ describe("createArmourArchetype", (): void => {
           }
           assert.ok(contacts > 0, `${label} brim joints`);
         }
-      assert.throws(
-        () => AutoMovieArchetypeArmour.create({ kind: "brimmedHelmet", model, measure: { headRadius: 0.148 }, thickness: PLATE[0] }),
-        refusedOn("measure"),
+      refusedOn(
+        { kind: "brimmedHelmet", model, measure: { headRadius: 0.148 }, thickness: PLATE[0] },
+        "measure",
       );
     }
   });
@@ -194,7 +204,7 @@ describe("createArmourArchetype", (): void => {
     ] satisfies (AutoMovieArchetypeArmour.IParams & { length: number })[])
       for (const fitted of [false, true])
         for (const thickness of PLATE) {
-          const piece = AutoMovieArchetypeArmour.create({ ...limb, thickness, ...(fitted ? { measure: fit } : {}) });
+          const piece = requireTestArmour({ ...limb, thickness, ...(fitted ? { measure: fit } : {}) });
           const prefix: string = limb.kind === "gauntlet" ? "cuff-" : "guard-";
           const course = [...armourJointObservation.cells(piece)].filter(([id]) => id.startsWith(prefix)).map(([, points]) => points);
           const label: string = `${limb.model} ${fitted} ${thickness}`;
@@ -214,9 +224,46 @@ describe("createArmourArchetype", (): void => {
   });
 
   test("refuses unusable fit measurements at their field and ignores unused ones", (): void => {
-    assert.throws(() => AutoMovieArchetypeArmour.create({ kind: "mail", measure: { chestBreadth: 3, chestDepth: 0.2 } }), refusedOn("measure"));
-    for (const headRadius of [0, -0.1]) assert.throws(() => AutoMovieArchetypeArmour.create({ kind: "openHelmet", measure: { headRadius } }), refusedOn("measure.headRadius"));
-    assert.throws(() => AutoMovieArchetypeArmour.create({ kind: "vambrace", measure: { forearmRadius: 0.05 } }), refusedOn("measure.forearm"));
-    assert.equal(AutoMovieArchetypeArmour.create({ kind: "openHelmet", measure: { headRadius: 0.1, shankRadius: 0 } }).affordance("wear").kind, "socket");
+    refusedOn({ kind: "mail", measure: { chestBreadth: 3, chestDepth: 0.2 } }, "measure");
+    for (const headRadius of [0, -0.1])
+      refusedOn({ kind: "openHelmet", measure: { headRadius } }, "measure.headRadius");
+    refusedOn({ kind: "vambrace", measure: { forearmRadius: 0.05 } }, "measure.forearm");
+    assert.equal(requireTestArmour({ kind: "openHelmet", measure: { headRadius: 0.1, shankRadius: 0 } }).affordance("wear").kind, "socket");
+  });
+
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification A catalogue-owned mass, unsupported pad, out-of-band thickness, two invalid chest measurements and inverted torso heights all reach the same public failure. The worker transfer preserves every error's fields.
+   * @evidence contracts/development/testing.md#independent-expectations The Met catalogue sets cuirass mass, the cuirass has no padding, and the steel plate band excludes 0.1 m. The two nonpositive measures and lower shoulder height separately prevent fit.
+   */
+  test("reports independent catalogue, band and body fit errors for one construction", (): void => {
+    const result: ReturnType<typeof AutoMovieArchetypeArmour.create> =
+      AutoMovieArchetypeArmour.create({
+        kind: "cuirass",
+        mass: 2,
+        thickness: 0.1,
+        pad: 0.02,
+        measure: {
+          chestBreadth: 0,
+          chestDepth: -0.3,
+          shoulderHeight: 1,
+          waistHeight: 1.05,
+        },
+      });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(structuredClone(result), result);
+    assert.deepEqual(
+      result.errors.map(({ domain, kind, severity, path, feasible }) =>
+        [domain, kind, severity, path, feasible?.kind ?? null],
+      ),
+      [
+        ["archetype", "parameter", "error", "$input.mass", "alternatives"],
+        ["archetype", "parameter", "error", "$input.pad", "alternatives"],
+        ["archetype", "parameter", "error", "$input.thickness", "range"],
+        ["archetype", "parameter", "error", "$input.measure.chestBreadth", null],
+        ["archetype", "parameter", "error", "$input.measure.chestDepth", null],
+        ["archetype", "parameter", "error", "$input.measure.shoulderHeight", null],
+      ],
+    );
   });
 });

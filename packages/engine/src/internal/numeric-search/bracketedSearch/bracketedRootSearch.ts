@@ -1,8 +1,4 @@
-import {
-  type IAutoMovieRootSearchEvaluation,
-  type IAutoMovieRootSearchLimit,
-  type IAutoMovieRootSearchSuccess,
-} from "@automovie/interface";
+import type { IAutoMovieRootSearch } from "@automovie/interface";
 
 import { foldRootSearch } from "./foldRootSearch";
 
@@ -20,10 +16,7 @@ export function bracketedRootSearch(
   high: number,
   tolerance: number,
   limit: number = 64,
-):
-  | IAutoMovieRootSearchSuccess
-  | IAutoMovieRootSearchEvaluation
-  | IAutoMovieRootSearchLimit {
+): IAutoMovieRootSearch.ILimitedResult {
   return foldRootSearch<null>(
     (x: number): readonly [number | null, null] => [f(x), null],
     null,

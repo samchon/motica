@@ -1,9 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
+import { requireMotionValue } from "./requireMotionValue";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -25,6 +27,7 @@ import { humanFixtureBody } from "./humanFixtureBody";
  */
 export async function standingPerformanceState(
   props: IAutoMovieMotionHumanProp[] = [],
+  options: { sway?: 0 } = {},
 ): Promise<standingPerformanceState.IResult> {
   const performer: IAutoMovieMotionHumanPerformer = {
     subject: "actor",
@@ -35,16 +38,16 @@ export async function standingPerformanceState(
   };
   const stand: IAutoMovieMotionHumanPlaying = {
     name: "stand",
-    params: {},
+    params: options,
     template(context: IAutoMovieMotionHumanActionContext) {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "held", length: 1, fixed: true, event: false }],
-      });
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-      });
+      }));
     },
   };
   const state: IHumanPerformanceState = new HumanPerformanceState({

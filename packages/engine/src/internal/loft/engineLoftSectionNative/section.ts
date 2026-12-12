@@ -1,18 +1,16 @@
-import type { IAutoMovieViewChain } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieViewChain } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineViewChain } from "../../../geometry/AutoMovieEngineViewChain";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 
 /** Admit the numeric chain of field inputs. */
 export function section(
   input: IAutoMovieViewChain.IFieldInput,
-): IAutoMovieViewChain.ISection {
+): IAutoMovieResult<IAutoMovieViewChain.ISection, IAutoMovieGeometryError, null> {
   const chain: IAutoMovieViewChain.ISection = AutoMovieEngineViewChain.of(
     AutoMovieEngineViewChain.primal(input),
   );
-  if (chain.fault !== null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      `Native split-quarter chain: ${chain.fault}`,
-    );
-  return chain;
+  return chain.fault === null
+    ? { success: true, value: chain }
+    : refuseGeometry("surface", `Native split-quarter chain: ${chain.fault}`);
 }

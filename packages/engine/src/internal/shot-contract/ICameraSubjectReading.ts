@@ -1,14 +1,24 @@
-import type { IAutoMovieSubjectBox } from "@automovie/interface";
+import type {
+  IAutoMovieAuthoringDiagnostic,
+  IAutoMovieResult,
+  IAutoMovieSubjectBox,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 
 import type { INodeReading } from "./INodeReading";
 import type { SampleObjects } from "./SampleObjects";
 
 /**
- * One camera subject's prepared placement, and the scene nodes whose
- * object-motion channels placing it reads; none for a formation or an absent
- * node.
+ * One camera subject's shared object channel dependencies and box sampler.
  */
 export interface ICameraSubjectReading {
   nodes: readonly INodeReading[];
-  placement: (t: number, sampleObjects?: SampleObjects) => () => IAutoMovieSubjectBox;
+  sample(
+    t: number,
+    sampleObjects?: SampleObjects,
+  ): IAutoMovieResult<
+    IAutoMovieSubjectBox,
+    IAutoMovieAuthoringDiagnostic,
+    IAutoMovieVector3 | null
+  >;
 }

@@ -1,4 +1,6 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Return when the throw closes the distance to the edge of reach.
@@ -9,9 +11,9 @@ export function meetFlight(
   partner: string,
   ahead: number,
   closing: number,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   if (ahead <= 0 || closing <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "partner",
       value: partner,
@@ -24,5 +26,5 @@ export function meetFlight(
           ? "stand farther from the thrower, beyond the arms' reach of the release"
           : "stand on the throw's path, or aim the throw at the catcher",
     });
-  return ahead / closing;
+  return { success: true, value: ahead / closing };
 }

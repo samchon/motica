@@ -1,28 +1,30 @@
-import {
+import type {
+  IAutoMovieAuthoringDiagnostic,
+  IAutoMovieResult,
+  IAutoMovieShotContractSubjectReader,
   IAutoMovieShotPredicate,
-  IAutoMovieVector3,
-  type IAutoMovieShotContractSubjectReader,
 } from "@automovie/interface";
 
-/**
- * The scalar a predicate compares; throws when a reference does not resolve.
- */
+/** Prepare the scalar measurement or forward its unresolved operands. */
 export function prepareMeasure(
-  reader: IAutoMovieShotContractSubjectReader,
+  reader: Pick<IAutoMovieShotContractSubjectReader, "prepareSpatial" | "prepareSpatialPair" | "prepareJointAngle">,
   predicate: IAutoMovieShotPredicate,
-): (t: number) => number {
+): IAutoMovieResult<(t: number) => number, IAutoMovieAuthoringDiagnostic, null> {
   if (predicate.kind === "position") {
-    const position: (t: number) => IAutoMovieVector3 = reader.prepareSpatial(
-      predicate.subject,
-    );
-    return (t: number): number => position(t)[predicate.axis];
+    const position = reader.prepareSpatial(predicate.subject);
+    return position.success
+      ? { ...position, value: (t) => position.value(t)[predicate.axis] }
+      : position;
   }
   if (predicate.kind === "distance") {
-    const pair: (t: number) => [IAutoMovieVector3, IAutoMovieVector3] =
-      reader.prepareSpatialPair(predicate.from, predicate.to);
-    return (t: number): number => {
-      const [from, to]: [IAutoMovieVector3, IAutoMovieVector3] = pair(t);
-      return Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+    const pair = reader.prepareSpatialPair(predicate.from, predicate.to);
+    if (!pair.success) return pair;
+    return {
+      ...pair,
+      value: (t) => {
+        const { from, to } = pair.value(t);
+        return Math.hypot(from.x - to.x, from.y - to.y, from.z - to.z);
+      },
     };
   }
   return reader.prepareJointAngle(

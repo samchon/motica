@@ -16,6 +16,7 @@ import { prepareCloseHumanGrip } from "../grasp-target/prepareCloseHumanGrip";
 import { prepareHumanGraspHand } from "../grasp-target/prepareHumanGraspHand";
 import { prepareHumanGripMaterial } from "./prepareHumanGripMaterial";
 import { prepareHumanGripPalmClear } from "./prepareHumanGripPalmClear";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const zero: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
 const identity: IAutoMovieRigidTransform = {
@@ -43,11 +44,11 @@ describe("prepareHumanGripMaterial", () => {
     colliders: [{ shape: wall, frame: identity }],
   };
   // The palm laid on the wall's outside and the pinch closed there.
-  const wrist: IAutoMovieMotionHumanHand.IWrist = prepareHumanGripPalmClear(
+  const wrist: IAutoMovieMotionHumanHand.IWrist = requireMotionValue(prepareHumanGripPalmClear(
     body,
     "left",
     target,
-  )(prepareHumanGraspHand(body, "left")(target));
+  )(prepareHumanGraspHand(body, "left")(target)));
   const closed = prepareCloseHumanGrip(body, "left", "precision")(
     wrist,
     target.colliders,

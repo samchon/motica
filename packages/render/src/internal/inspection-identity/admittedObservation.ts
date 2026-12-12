@@ -21,7 +21,7 @@ export function admittedObservation(
       path,
       observation,
     });
-  return result.success && result.violations.length === 0
+  return result.success && result.value.type === "checked" && result.value.violations.length === 0
     ? observation.transform
     : undefined;
 }

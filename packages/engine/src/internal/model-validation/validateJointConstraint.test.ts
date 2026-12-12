@@ -42,6 +42,16 @@ describe("validateJointConstraint", (): void => {
       assert.deepEqual(check(over).map((item) => item[0]), ["$c.abductionFlexed"]);
   });
 
+  test("a flexed external-rotation ceiling rises from a moving twist at positive flexion", (): void => {
+    assert.deepEqual(check({ twist: range(-45, 45), twistFlexed: { flexion: 90, max: 58.9 } }), []);
+    for (const over of [
+      { twistFlexed: { flexion: 90, max: 60 } },
+      { twist: range(-45, 45), twistFlexed: { flexion: 0, max: 60 } },
+      { twist: range(-45, 45), twistFlexed: { flexion: 90, max: 30 } },
+    ])
+      assert.deepEqual(check(over).map((item) => item[0]), ["$c.twistFlexed"]);
+  });
+
   test("a swing cone must be positive and admit the least swing of the ranges", (): void => {
     // With abduction null, the least swing over flexion [30, 60] is 30 degrees.
     assert.deepEqual(check({ flexion: range(30, 60), swingDeg: 31 }), []);

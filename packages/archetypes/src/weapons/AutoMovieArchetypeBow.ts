@@ -60,15 +60,12 @@ export namespace AutoMovieArchetypeBow {
    * @param seed The seed that picks the model and the draw weight left free and
    *   draws every dimension left free inside its band; absent, the first model,
    *   the first draw weight and the middle of each band.
-   * @returns The bow.
-   * @throws {AutoMovieArchetypeRefusal} For a model or a draw weight not of the
-   *   kind, a fixed dimension outside its band, or one the model or the draw
-   *   weight gives.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeBow.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBow.Affordance,
     AutoMovieArchetypeBow.Dimension
   > {

@@ -58,6 +58,8 @@ export namespace IAutoMovieMotionHumanDunk {
     /**
      * Seconds the hands hold the ring after the ball goes through, at least
      * 0.1, a slap of the ring; 0.4 when absent.
+     *
+     * @minimum 0.1
      */
     hang?: number;
 

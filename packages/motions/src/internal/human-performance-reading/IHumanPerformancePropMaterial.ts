@@ -1,18 +1,9 @@
-import type {
-  IAutoMovieAffordance,
-  IAutoMovieRigidTransform,
-} from "@automovie/interface";
-
 import type { IHumanPerformancePropSnapshot } from "../material-contact/site/IHumanPerformancePropSnapshot";
+import type { prepareHumanPropSite } from "../object-articulation/prepareHumanPropSite";
 
 export interface IHumanPerformancePropMaterial {
   fixed: boolean;
   snapshot: (t: number) => IHumanPerformancePropSnapshot;
-  prepareSite: (
-    id: string,
-  ) => (
-    t: number,
-    sampled?: IHumanPerformancePropSnapshot,
-    named?: IAutoMovieAffordance,
-  ) => IAutoMovieRigidTransform;
+  /** Reuse the articulation sampled for the opening perimeter. */
+  prepareSite: (id: string) => ReturnType<typeof prepareHumanPropSite>;
 }

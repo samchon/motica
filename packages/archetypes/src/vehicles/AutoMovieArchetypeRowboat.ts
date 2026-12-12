@@ -13,14 +13,12 @@ export namespace AutoMovieArchetypeRowboat {
    * @param params The scene identity and this hull's accepted dimensions and
    *   catalogue choices.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The rowboat and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeRowboat.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRowboat.Affordance,
     AutoMovieArchetypeRowboat.Dimension
   > {

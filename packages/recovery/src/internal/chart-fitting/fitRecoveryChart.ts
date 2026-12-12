@@ -1,8 +1,7 @@
 import type {
   IAutoMovieRecoveryChartFit,
-  IAutoMovieRecoveryChartFitPrepare,
-  IAutoMovieRecoveryChartFitSolve,
-  IAutoMovieRecoveryChartFitSystem,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { createRecoveryChartFitReport } from "./createRecoveryChartFitReport";
@@ -15,17 +14,28 @@ import { solveRecoveryChartFit } from "./solveRecoveryChartFit";
  * observations.
  *
  * Controls use millimetres. Supply an ordered enclosure, valid chart addresses
- * and positive tolerances. Wrong input throws. Unqualified fits retain
- * residual, rank and projected-gradient diagnostics.
+ * and positive tolerances. Refused fits retain available residual, rank and
+ * projected-gradient diagnostics.
  */
 export function fitRecoveryChart(
   input: IAutoMovieRecoveryChartFit.IInput,
-): IAutoMovieRecoveryChartFit.IResult {
-  const prepared: IAutoMovieRecoveryChartFitPrepare.IResult =
-    prepareRecoveryChartFit(input);
-  const system: IAutoMovieRecoveryChartFitSystem.IResult =
-    createRecoveryChartFitSystem(input, prepared);
-  const solution: IAutoMovieRecoveryChartFitSolve.IResult =
-    solveRecoveryChartFit(input, prepared, system);
-  return createRecoveryChartFitReport(input, prepared, system, solution);
+): IAutoMovieResult<IAutoMovieRecoveryChartFit.IResult, IAutoMovieRecoveryError.IAdmission, IAutoMovieRecoveryChartFit.IResult | null> {
+  const prepared: ReturnType<typeof prepareRecoveryChartFit> = prepareRecoveryChartFit(input);
+  if (!prepared.success) return prepared;
+  const system: ReturnType<typeof createRecoveryChartFitSystem> = createRecoveryChartFitSystem(input, prepared.value);
+  if (!system.success) return system;
+  const solution: ReturnType<typeof solveRecoveryChartFit> = solveRecoveryChartFit(input, prepared.value, system.value);
+  if (!solution.success && solution.value === null) return { ...solution, value: null };
+  const report: ReturnType<typeof createRecoveryChartFitReport> = createRecoveryChartFitReport(
+    input,
+    prepared.value,
+    system.value,
+    solution.value!,
+  );
+  if (!report.success)
+    return solution.success
+      ? report
+      : { ...solution, value: null, errors: [...solution.errors, ...report.errors] };
+  if (!solution.success) report.value.qualified = false;
+  return { ...solution, value: report.value };
 }

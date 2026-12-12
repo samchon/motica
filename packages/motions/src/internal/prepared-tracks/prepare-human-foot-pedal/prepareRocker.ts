@@ -4,9 +4,11 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -17,6 +19,7 @@ import type { IPlate } from "./IPlate";
 import type { IPlateFrame } from "./IPlateFrame";
 import type { IRocker } from "./IRocker";
 import { pedalReach } from "./pedalReach";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Bind the ball's circle about the heel or ankle. The circle-plane equation is
@@ -32,7 +35,7 @@ export function prepareRocker(
   resting: IPlateFrame,
   foot: IAutoMovieMotionHumanFoot.IPlacement,
   flexion: number,
-): IRocker {
+): IAutoMovieResult<IRocker, IAutoMovieMotionError, null> {
   const { body } = context;
   const heel: IAutoMovieVector3 = anchor === "heel"
     ? prepareHumanFootOffset(body, side, "heel")(flexion)
@@ -57,14 +60,15 @@ export function prepareRocker(
   const sine: IAutoMovieVector3 = turn({ x: 0, y: -span.z, z: span.y });
   const slope: number = AutoMovieEngineVector3.dot(resting.normal, sine);
   if (slope === 0)
-    throw pedalReach(plate.site, "the entry ball's rocker arc is tangent to the plate");
+    return humanValidationFailure(context, [pedalReach(plate.site, "the entry ball's rocker arc is tangent to the plate")]);
   const radius: number = Math.max(
     Math.hypot(heel.y, heel.z),
     Math.hypot(span.y, span.z),
   );
   const step: number =
     4 * Math.asin(Math.sqrt(Math.min(1, AutoMovieEngineFilmTolerance.REFINEMENT / (2 * radius))));
-  admit(foot.ankle, foot.rotation, resting);
+  const entered: ReturnType<IRocker["admit"]> = admit(foot.ankle, foot.rotation, resting, 0);
+  if (!entered.success) return entered;
   const rest: IPlacement = {
     ankle: foot.ankle,
     rotation: foot.rotation,
@@ -72,7 +76,7 @@ export function prepareRocker(
     plate: resting,
   };
 
-  function at(frame: IPlateFrame): IPlacement {
+  function at(frame: IPlateFrame, time: number): ReturnType<IRocker["at"]> {
     const up: IAutoMovieVector3 = frame.normal;
     const y: number = AutoMovieEngineVector3.dot(up, cosine);
     const z: number = AutoMovieEngineVector3.dot(up, sine);
@@ -82,7 +86,7 @@ export function prepareRocker(
     );
     const radius: number = Math.hypot(y, z);
     if (Math.abs(height) >= radius)
-      throw pedalReach(plate.site, "the pedal plane lies outside the ball's rocker arc");
+      return humanValidationFailure(context, [pedalReach(plate.site, "the pedal plane lies outside the ball's rocker arc")], time, frame.point);
     const angle: number = Math.asin(height / radius);
     const raw: number = (slope > 0 ? angle : Math.PI - angle) - Math.atan2(y, z);
     const pitch: number = Math.atan2(Math.sin(raw), Math.cos(raw));
@@ -94,15 +98,16 @@ export function prepareRocker(
       pivot,
       AutoMovieEngineQuaternion.rotateVector(rotation, heel),
     );
-    admit(ankle, rotation, frame);
-    return { ankle, rotation, pitch, plate: frame };
+    const admitted: ReturnType<IRocker["admit"]> = admit(ankle, rotation, frame, time);
+    return admitted.success ? { ...admitted, value: { ankle, rotation, pitch, plate: frame } } : admitted;
   }
 
   function admit(
     ankle: IAutoMovieVector3,
     rotation: IAutoMovieQuaternion,
     frame: IPlateFrame,
-  ): void {
+    time: number,
+  ): ReturnType<IRocker["admit"]> {
     const struck: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       ankle,
       AutoMovieEngineQuaternion.rotateVector(rotation, ball),
@@ -117,8 +122,9 @@ export function prepareRocker(
       Math.abs(face.y) > AutoMovieEngineFilmTolerance.RIGID ||
       AutoMovieEngineVector3.distance(held, pivot) > AutoMovieEngineFilmTolerance.RIGID
     )
-      throw pedalReach(plate.site, "the ball or pivot cannot stay on its support through the pedal stroke");
+      return humanValidationFailure(context, [pedalReach(plate.site, "the ball or pivot cannot stay on its support through the pedal stroke")], time, struck);
+    return { success: true, value: undefined };
   }
 
-  return { rest, step, at, admit };
+  return { ...entered, value: { rest, step, at, admit } };
 }

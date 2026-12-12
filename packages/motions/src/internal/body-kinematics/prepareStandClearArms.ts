@@ -4,15 +4,20 @@ import {
   AutoMovieEngineRomTolerance,
 } from "@automovie/engine";
 import type {
-  AutoMovieHumanoidBone,
+  AutoMovieHumanSide,
   IAutoMovieAngleRange,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { ISinks } from "./prepare-stand-clear-arms/ISinks";
 import { prepareSinking } from "./prepare-stand-clear-arms/prepareSinking";
 import { readHumanBone } from "./readHumanBone";
+
+type IArmResult<T> = IAutoMovieResult<T, IAutoMovieMotionError, null>;
 
 /**
  * The relaxed hanging arms of a body over the stance it actually stands in: the
@@ -25,21 +30,15 @@ import { readHumanBone } from "./readHumanBone";
  * they stand. An arm already clear keeps the quiet abduction, so a stance near
  * the quiet one hangs its arms as every other stand does.
  * Parameter body: The body.
- * Returns: The two arms' and hands' clinical angles over the standing postures
- * the arms hang in, clear of every one (a stand's entry and settled stances,
- * the ends of its settle); their own arm and digit angles are replaced.
- * When the shoulder has no abduction range.
+ * Returns: Clinical angles that keep the arms clear in every supplied
+ * stance, or the finding for the shoulder whose range cannot clear it.
  */
 export function prepareStandClearArms(
   body: IAutoMovieMotionHumanBody,
 ): (
   stances: readonly IAutoMovieMotionHumanPosture[],
-) => Partial<
-  Record<AutoMovieHumanoidBone, readonly [number, number, number]>
-> {
-  const quiet: Partial<
-    Record<AutoMovieHumanoidBone, readonly [number, number, number]>
-  > = body.relaxed;
+) => IArmResult<IAutoMovieMotionHumanPosture["joints"]> {
+  const quiet: IAutoMovieMotionHumanPosture["joints"] = body.relaxed;
   const sinking: ReturnType<typeof prepareSinking> = prepareSinking(body);
   const leftRange: IAutoMovieAngleRange | null | undefined =
     AutoMovieEngineKinematics.getConstraint(
@@ -55,42 +54,54 @@ export function prepareStandClearArms(
   // The least abduction, from the quiet one on, that hangs an arm clear of
   // every stance; none when the quiet one does.
   function clear(
+    side: AutoMovieHumanSide,
     start: number,
     range: IAutoMovieAngleRange | null | undefined,
     sinks: (abduction: number) => boolean,
-  ): number | undefined {
-    if (!sinks(start)) return undefined;
-    if (range === null || range === undefined)
-      throw new Error("The shoulder has no abduction range to hang the arm in");
-    // A quiet abduction already past the range's end hangs the arm at the end.
-    if (range.max < start) return range.max;
+  ): IArmResult<number | undefined> {
+    if (!sinks(start)) return { success: true, value: undefined };
+    if (range === null || range === undefined || range.max < start || sinks(range.max))
+      return refuseHumanMotion({
+        kind: "reach",
+        axis: `${side}UpperArm.abduction`,
+        value: start,
+        feasible: range === null || range === undefined ? null : {
+          kind: "range", minimum: range.min, maximum: range.max, unit: "deg",
+        },
+        reason: `the ${side} arm cannot hang clear of the stance within its shoulder's abduction range`,
+        fix: "choose a stance or shoulder range that leaves the arm room",
+      });
     // The engine's bisection keeps the upper end, the first abduction found
     // clear, and reads neither end.
-    return AutoMovieEngineMath.bracketedBisection(
-      sinks,
-      start,
-      range.max,
-      AutoMovieEngineRomTolerance,
-    );
+    return {
+      success: true,
+      value: AutoMovieEngineMath.bracketedBisection(sinks, start, range.max, AutoMovieEngineRomTolerance),
+    };
   }
-  return (stances) => {
+  return (stances: readonly IAutoMovieMotionHumanPosture[]): IArmResult<IAutoMovieMotionHumanPosture["joints"]> => {
     const readers: readonly ISinks[] = stances.map(sinking);
-    const left: number | undefined = clear(
+    const left: IArmResult<number | undefined> = clear(
+      "left",
       quiet.leftUpperArm![1],
       leftRange,
       (abduction: number): boolean =>
         readers.some((read: ISinks): boolean => read.left(abduction)),
     );
-    const right: number | undefined = clear(
+    const right: IArmResult<number | undefined> = clear(
+      "right",
       quiet.rightUpperArm![1],
       rightRange,
       (abduction: number): boolean =>
         readers.some((read: ISinks): boolean => read.right(abduction)),
     );
-    return {
+    if (!left.success)
+      return right.success ? left : { ...left, errors: [...left.errors, ...right.errors] };
+    if (!right.success) return right;
+    const value: IAutoMovieMotionHumanPosture["joints"] = {
       ...quiet,
-      ...(left === undefined ? {} : { leftUpperArm: [0, left, 0] as const }),
-      ...(right === undefined ? {} : { rightUpperArm: [0, right, 0] as const }),
+      ...(left.value === undefined ? {} : { leftUpperArm: [0, left.value, 0] as const }),
+      ...(right.value === undefined ? {} : { rightUpperArm: [0, right.value, 0] as const }),
     };
+    return { success: true, value };
   };
 }

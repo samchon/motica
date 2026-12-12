@@ -5,12 +5,14 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { UP } from "../world-axes/UP";
 import { CAR_BODY_PAINT } from "./CAR_BODY_PAINT";
+import { CAR_RECIPE_HANDLE } from "./CAR_RECIPE_HANDLE";
 import { CAR_RECIPE_TAILGATE } from "./CAR_RECIPE_TAILGATE";
 import type { ICarBodyLayout } from "./ICarBodyLayout";
 
 /**
  * A pickup's bed behind its cab: the floor at the lift-in height, the sides
- * and front, the tailgate on a hinge at its foot, and the `bed` surface.
+ * and front, the tailgate on a hinge at its foot with a grip at its top edge,
+ * and the `bed` surface.
  */
 export function bedCarRear(
   builder: AutoMovieArchetypeBuilder<
@@ -54,8 +56,12 @@ export function bedCarRear(
     );
   builder.box(
     "tailgate",
-    AutoMovieEngineVector3.create(inner, rail - floor, 0.04),
-    AutoMovieEngineVector3.create(0, (rail + floor) / 2, l.rear + 0.02),
+    AutoMovieEngineVector3.create(inner, rail - floor, TAILGATE_THICKNESS),
+    AutoMovieEngineVector3.create(
+      0,
+      (rail + floor) / 2,
+      l.rear + TAILGATE_THICKNESS / 2,
+    ),
     { color: CAR_BODY_PAINT },
   );
 
@@ -64,13 +70,29 @@ export function bedCarRear(
     id: "tailgate",
     kind: "hinge",
     frame: AutoMovieArchetypeFrame.facing(
-      AutoMovieEngineVector3.create(0, floor, l.rear + 0.02),
+      AutoMovieEngineVector3.create(0, floor, l.rear + TAILGATE_THICKNESS / 2),
       AutoMovieEngineVector3.create(-1, 0, 0),
       UP,
     ),
     extent: null,
     travel: CAR_RECIPE_TAILGATE,
     parts: ["tailgate"],
+  });
+  // The opener stands behind the car and hooks the tailgate's top edge at its middle on the outer face; the grip rides the hinge.
+  builder.affordance({
+    id: "tailgateGrip",
+    kind: "handle",
+    symmetry: "none",
+    frame: AutoMovieArchetypeFrame.facing(
+      AutoMovieEngineVector3.create(0, rail, l.rear),
+      AutoMovieEngineVector3.create(0, 0, -1),
+      AutoMovieEngineVector3.create(1, 0, 0),
+    ),
+    extent: null,
+    grip: "hook",
+    aperture: TAILGATE_THICKNESS,
+    length: CAR_RECIPE_HANDLE.length,
+    rides: "tailgate",
   });
   builder.affordance({
     id: "bed",
@@ -83,3 +105,6 @@ export function bedCarRear(
     depth: length,
   });
 }
+
+/** The tailgate's thickness, metres. */
+const TAILGATE_THICKNESS: number = 0.04;

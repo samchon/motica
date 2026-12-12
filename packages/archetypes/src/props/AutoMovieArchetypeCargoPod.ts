@@ -17,13 +17,13 @@ export namespace AutoMovieArchetypeCargoPod {
    *   their bands. The default ID is `scenicContainer`.
    * @param seed Numeric seed for omitted values. Seedless outer sizes are 0.91
    *   by 0.60 by 0.56 metres in X/Z/Y order.
-   * @returns The faceted pod with top support and bottom mounting frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCargoPod.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCargoPod.Affordance,
     AutoMovieArchetypeCargoPod.Dimension
   > {

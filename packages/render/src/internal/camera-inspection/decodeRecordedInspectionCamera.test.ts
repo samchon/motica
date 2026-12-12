@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieInspectionCamera } from "@automovie/interface";
+import type { IAutoMovieInspectionCamera, IAutoMovieInspectionCameraRecordError } from "@automovie/interface";
 
-import { decodeRecordedInspectionCamera } from "./decodeRecordedInspectionCamera";
+import { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 
 const IDENTITY: number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
@@ -18,14 +18,15 @@ const PERSPECTIVE: IAutoMovieInspectionCamera = {
   far: 100,
 };
 
-function decode(value: unknown): ReturnType<typeof decodeRecordedInspectionCamera> {
-  return decodeRecordedInspectionCamera(JSON.stringify(value));
+function decode(value: unknown): ReturnType<typeof AutoMovieRenderInspectionCamera.decodeRecorded> {
+  return AutoMovieRenderInspectionCamera.decodeRecorded(JSON.stringify(value));
 }
 
-function reason(value: unknown): string {
-  const result = decode(value);
-  assert.equal(result.success, false);
-  return result.success ? "" : result.reason;
+function paths(value: unknown): readonly string[] {
+  const result: ReturnType<typeof decode> = decode(value);
+  if (result.success) assert.fail("The malformed record decoded successfully");
+  assert.equal("value" in result, false);
+  return result.errors.map(({ path }) => path);
 }
 
 describe("decodeRecordedInspectionCamera", (): void => {
@@ -42,35 +43,60 @@ describe("decodeRecordedInspectionCamera", (): void => {
   });
 
   test("refuses text that is not JSON or not an object", (): void => {
-    const notJson = decodeRecordedInspectionCamera("{");
-    assert.ok(!notJson.success && notJson.reason.startsWith("The recorded camera is not JSON: "));
-    for (const value of [null, [], 3, "camera"]) assert.equal(reason(value), "The recorded camera is not an object");
+    const notJson: ReturnType<typeof decode> = AutoMovieRenderInspectionCamera.decodeRecorded("{");
+    if (notJson.success) assert.fail("Incomplete JSON decoded successfully");
+    assert.equal(notJson.value, null);
+    const error: IAutoMovieInspectionCameraRecordError | undefined = notJson.errors[0];
+    assert.equal(notJson.errors.length, 1);
+    assert.equal(error?.path, "$input");
+    assert.equal(error?.value, "{");
+    assert.match(error?.reason ?? "", /^The recorded camera is not JSON: /u);
+    for (const value of [null, [], 3, "camera"]) assert.deepEqual(paths(value), ["$input"]);
   });
 
-  test("names every member a camera does not have", (): void => {
-    assert.equal(reason({ ...PERSPECTIVE, zoom: 2, roll: 0 }), "The recorded camera has members a camera does not: zoom, roll");
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Covers independent pose, clip, lens, identity and extra-field errors in one record.
+   * @evidence contracts/development/testing.md#behavioral-verification Decodes the malformed external record through the public camera operation.
+   * @evidence contracts/development/testing.md#independent-expectations Exact paths identify every deliberately corrupted field. The structured finding retains the original position and a repair.
+   */
+  test("accumulates independent errors from the same record", (): void => {
+    const position: object = { x: 0, y: 0 };
+    const result: ReturnType<typeof decode> = decode({
+      ...PERSPECTIVE, position, near: "close", fovDeg: null, metresPerPixel: 1,
+      projectionIdentity: null, zoom: 2, roll: 0,
+    });
+    if (result.success) assert.fail("Independent invalid fields were admitted");
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.position", "$input.near", "$input.projectionIdentity", "$input.fovDeg",
+      "$input.metresPerPixel", '$input["zoom"]', '$input["roll"]',
+    ]);
+    assert.deepEqual(result.errors[0], {
+      domain: "inspection", kind: "camera-record", severity: "error", path: "$input.position",
+      value: position, expected: "an XYZ position in metres",
+      reason: "The recorded camera requires an XYZ position in metres at $input.position.",
+      fix: "Regenerate the camera record with automovie capture.",
+    });
   });
 
   test("refuses a missing view, a malformed pose vector or a missing clip distance", (): void => {
-    for (const broken of [
-      { ...PERSPECTIVE, view: 1 },
-      { ...PERSPECTIVE, position: { x: 0, y: 0 } },
-      { ...PERSPECTIVE, target: { x: 0, y: 0, z: 0, w: 1 } },
-      { ...PERSPECTIVE, up: null },
-      { ...PERSPECTIVE, near: "0.1" },
-      { ...PERSPECTIVE, far: undefined },
-    ])
-      assert.equal(reason(broken), "The recorded camera lacks a view, a pose or its clip distances");
+    const cases: readonly (readonly [keyof IAutoMovieInspectionCamera, unknown])[] = [
+      ["view", 1],
+      ["position", { x: 0, y: 0 }],
+      ["target", { x: 0, y: 0, z: 0, w: 1 }],
+      ["up", null],
+      ["near", "0.1"],
+      ["far", undefined],
+    ];
+    for (const [field, badValue] of cases)
+      assert.deepEqual(paths({ ...PERSPECTIVE, [field]: badValue }), [`$input.${field}`]);
   });
 
   test("refuses a projection paired with the other projection's lens setting", (): void => {
-    for (const broken of [
-      { ...PERSPECTIVE, metresPerPixel: 0.01 },
-      { ...PERSPECTIVE, fovDeg: null },
-      { ...PERSPECTIVE, projection: "orthographic" },
-      { ...PERSPECTIVE, projection: "fisheye" },
-    ])
-      assert.equal(reason(broken), "The recorded camera pairs its projection with the wrong lens setting");
+    assert.deepEqual(paths({ ...PERSPECTIVE, metresPerPixel: 0.01 }), ["$input.metresPerPixel"]);
+    assert.deepEqual(paths({ ...PERSPECTIVE, fovDeg: null }), ["$input.fovDeg"]);
+    assert.deepEqual(paths({ ...PERSPECTIVE, projection: "orthographic" }), ["$input.fovDeg", "$input.metresPerPixel"]);
+    assert.deepEqual(paths({ ...PERSPECTIVE, projection: "fisheye" }), ["$input.projection"]);
   });
 
   test("refuses a projection identity with a short matrix, a stray member or a missing layer mask", (): void => {
@@ -82,6 +108,6 @@ describe("decodeRecordedInspectionCamera", (): void => {
       { width: 640, height: 360, worldToView: IDENTITY, viewToClip: IDENTITY },
       null,
     ])
-      assert.equal(reason({ ...PERSPECTIVE, projectionIdentity: broken }), "The recorded camera has a projection identity that is not one");
+      assert.deepEqual(paths({ ...PERSPECTIVE, projectionIdentity: broken }), ["$input.projectionIdentity"]);
   });
 });

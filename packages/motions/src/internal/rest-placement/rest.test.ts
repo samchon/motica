@@ -27,8 +27,9 @@ import {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { rest } from "./rest";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 test("keeps the supporting palm on whichever arm moves to the chin", async () => {
   const body = await humanFixtureBody("f-small");
@@ -108,13 +109,11 @@ test("keeps the supporting palm on whichever arm moves to the chin", async () =>
     assert.deepEqual(pointsAt(placed), samples[0]);
   }
 
-  assert.throws(
-    () => rest(motionActionContext<IAutoMovieMotionHumanRest.IParams>(body, {
-      left: "elbowSupport",
-      right: "side",
-    })),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.value === "elbowSupport",
-  );
+  const failure: ReturnType<typeof readMotionFinding> = readMotionFinding(rest(motionActionContext<IAutoMovieMotionHumanRest.IParams>(body, {
+    left: "elbowSupport",
+    right: "side",
+  })));
+  assert.equal(failure.value, "elbowSupport");
 });
 
 test("lifts the wrists to either side before folding the arms, clear of each other", async () => {
@@ -200,6 +199,33 @@ test("lifts the wrists to either side before folding the arms, clear of each oth
       end: Math.min(take.end, crossed.end + 0.1),
     });
     assert.ok(report.clean, `${name}: ${AutoMovieMotionHumanVerdicts.describe(report)}`);
+  }
+});
+
+/**
+ * Pin parade rest's plan: the hands hang beside the thighs at `lowered`
+ * before they are placed behind the back at `placed`, and the rest holds its
+ * authored seconds from there, on a small and an average body.
+ *
+ * @evidence contracts/development/common.md#meaningful-documentation Names parade rest's cues and its hold.
+ * @evidence contracts/development/testing.md#behavioral-verification Calls the rest template from a standing entry and reads only the published cues and the plan's end.
+ * @evidence contracts/development/testing.md#independent-expectations The cue order follows from the documented hanging pass and the hold from the authored seconds.
+ */
+test("lets the clasped hands hang at the sides before taking them behind the back", async () => {
+  for (const name of ["m-average", "f-small"] as const) {
+    const plan: NonNullable<ReturnType<typeof rest>["value"]> = requireMotionValue(rest(
+      motionActionContext<IAutoMovieMotionHumanRest.IParams>(await humanFixtureBody(name), {
+        left: "claspedBehind",
+        right: "claspedBehind",
+        hold: 1.5,
+      }),
+    ));
+    function at(event: string): number {
+      return plan.events.find(({ name: e }: typeof plan.events[number]): boolean => e === event)!.time;
+    }
+    const [lowered, placed] = [at("lowered"), at("placed")];
+    assert.ok(0 < lowered && lowered < placed, `${name}: the hands hang before they are placed`);
+    assert.ok(nclose(plan.end - placed, 1.5), `${name}: parade rest holds its 1.5 s`);
   }
 });
 

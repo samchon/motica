@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { nclose, qclose, vclose } from "@automovie/config";
-import type { IAutoMovieModelPart, IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieModelPart, IAutoMovieTransform } from "@automovie/interface";
 import { describe, test } from "vitest";
 
 import { AutoMovieArchetypeFrame } from "../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeEquineFord } from "./AutoMovieArchetypeEquineFord";
 import type { AutoMovieArchetypeEquineFordPlan } from "./AutoMovieArchetypeEquineFordPlan";
 import { AutoMovieArchetypeHorse } from "./AutoMovieArchetypeHorse";
+import { requireArchetypeFixture } from "../internal/seeded-parameters/requireArchetypeFixture";
 
 /** Wade and climb of 8 m and a 4.8 m swim, all at 1.2 m/s on a level bed, with 0.6 s handoffs. */
 const GAIT_DISTANCE: number = 8;
@@ -16,7 +17,14 @@ const HANDOFF: number = 0.6;
 const HEADING: number = 37;
 const BEFORE: number = 1e-4;
 
-const HORSE: ReturnType<typeof AutoMovieArchetypeHorse.create> = AutoMovieArchetypeHorse.create({ tack: "bare" }, 1);
+interface IFordBoundary {
+  event: AutoMovieArchetypeEquineFordPlan.Event;
+  expected: number;
+  previous: AutoMovieArchetypeEquineFordPlan.Phase;
+  phase: AutoMovieArchetypeEquineFordPlan.Phase;
+}
+
+const HORSE: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 1));
 
 const PARAMS: AutoMovieArchetypeEquineFordPlan.IParams = {
   water: 1.85,
@@ -31,10 +39,10 @@ const PARAMS: AutoMovieArchetypeEquineFordPlan.IParams = {
 };
 
 describe("AutoMovieArchetypeEquineFord", (): void => {
-  const clip: ReturnType<typeof AutoMovieArchetypeEquineFord.create> = AutoMovieArchetypeEquineFord.create(HORSE, PARAMS);
+  const clip = requireArchetypeFixture(AutoMovieArchetypeEquineFord.create(HORSE, PARAMS));
 
   function displayed(seconds: number): IAutoMovieTransform[] {
-    const sample: ReturnType<typeof clip.sample> = clip.sample(seconds);
+    const sample = requireArchetypeFixture(clip.sample(seconds));
     return sample.archetype.parts.map(
       (part: IAutoMovieModelPart): IAutoMovieTransform => AutoMovieArchetypeFrame.compose(sample.placement, part.transform!),
     );
@@ -44,22 +52,17 @@ describe("AutoMovieArchetypeEquineFord", (): void => {
     // The wade lasts 8 / 1.2 s and the swim 4.8 / 1.2 = 4 s; each handoff then lasts 0.6 s.
     const float: number = GAIT_DISTANCE / SPEED;
     const land: number = float + SWIM_DISTANCE / SPEED;
-    const boundaries: readonly (readonly [
-      AutoMovieArchetypeEquineFordPlan.Event,
-      number,
-      AutoMovieArchetypeEquineFordPlan.Phase,
-      AutoMovieArchetypeEquineFordPlan.Phase,
-    ])[] = [
-      ["float", float, "wading", "floating"],
-      ["swim", float + HANDOFF, "floating", "swimming"],
-      ["land", land, "swimming", "landing"],
-      ["climb", land + HANDOFF, "landing", "climbing"],
+    const boundaries: readonly IFordBoundary[] = [
+      { event: "float", expected: float, previous: "wading", phase: "floating" },
+      { event: "swim", expected: float + HANDOFF, previous: "floating", phase: "swimming" },
+      { event: "land", expected: land, previous: "swimming", phase: "landing" },
+      { event: "climb", expected: land + HANDOFF, previous: "landing", phase: "climbing" },
     ];
-    for (const [event, expected, previous, at] of boundaries) {
+    for (const { event, expected, previous, phase } of boundaries) {
       const seconds: number = clip.events[event];
       assert.ok(nclose(seconds, expected, 1e-12), `${event} at ${seconds}`);
-      assert.equal(clip.sample(seconds).phase, at, event);
-      assert.equal(clip.sample(seconds - BEFORE).phase, previous, event);
+      assert.equal(requireArchetypeFixture(clip.sample(seconds)).phase, phase, event);
+      assert.equal(requireArchetypeFixture(clip.sample(seconds - BEFORE)).phase, previous, event);
     }
   });
 
@@ -78,7 +81,7 @@ describe("AutoMovieArchetypeEquineFord", (): void => {
     const yaw: number = (HEADING * Math.PI) / 180;
     for (let index: number = samples.length - 1; index >= 0; index--) {
       const seconds: number = samples[index]!;
-      const at: IAutoMovieTransform = clip.sample(seconds).placement;
+      const at: IAutoMovieTransform = requireArchetypeFixture(clip.sample(seconds)).placement;
       const distance: number = seconds * SPEED;
       assert.ok(nclose(at.translation.x, distance * Math.sin(yaw), 1e-11), `x at ${seconds}`);
       assert.ok(nclose(at.translation.z, distance * Math.cos(yaw), 1e-11), `z at ${seconds}`);
@@ -92,10 +95,10 @@ describe("AutoMovieArchetypeEquineFord", (): void => {
   });
 
   test("lets landing own a second shared with the end of the first handoff", (): void => {
-    const coincident: typeof clip = AutoMovieArchetypeEquineFord.create(HORSE, {
+    const coincident: typeof clip = requireArchetypeFixture(AutoMovieArchetypeEquineFord.create(HORSE, {
       ...PARAMS,
       swim: { ...PARAMS.swim, length: SPEED * HANDOFF },
-    });
+    }));
     const shared: number = coincident.events.land;
     assert.equal(coincident.events.swim, shared);
     assert.deepEqual(
@@ -106,10 +109,10 @@ describe("AutoMovieArchetypeEquineFord", (): void => {
     );
     assert.deepEqual(
       [
-        coincident.sample(coincident.events.climb).phase,
-        coincident.sample(shared).phase,
-        coincident.sample(shared - BEFORE).phase,
-        coincident.sample(shared).phase,
+        requireArchetypeFixture(coincident.sample(coincident.events.climb)).phase,
+        requireArchetypeFixture(coincident.sample(shared)).phase,
+        requireArchetypeFixture(coincident.sample(shared - BEFORE)).phase,
+        requireArchetypeFixture(coincident.sample(shared)).phase,
       ],
       ["climbing", "landing", "floating", "landing"],
     );

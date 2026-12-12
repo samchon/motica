@@ -19,9 +19,10 @@ import type {
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_PATH_FINEST } from "../../action-preparation/HUMAN_PATH_FINEST";
 import { prepareAssembleHumanPosture } from "../../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
@@ -31,8 +32,9 @@ import { prepareLayPreparedLimb } from "../../prepared-track-sampling/prepareLay
 import { prepareWritePreparedJoint } from "../../prepared-track-sampling/prepareWritePreparedJoint";
 import type { IHumanLimbKey } from "../../prepared-tracks/IHumanLimbKey";
 import { prepareHumanJointTrack } from "../../prepared-tracks/prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "../../prepared-tracks/prepareHumanLimbTrack";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanLimbTrackResult } from "../../prepared-tracks/prepareHumanLimbTrackResult";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { IPad } from "./IPad";
 import type { IScreen } from "./IScreen";
 import type { ISwipe } from "./ISwipe";
@@ -43,6 +45,7 @@ import type { ISwipeRest } from "./ISwipeRest";
 import type { ISwipeTracks } from "./ISwipeTracks";
 import { SWIPE_FACING } from "./SWIPE_FACING";
 import { SWIPE_TURNS } from "./SWIPE_TURNS";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Fit one in-plane wrist turn for the entire sweep. A key fit can return a
@@ -54,7 +57,7 @@ export function prepareSwipeTracks(
   props: ISwipe,
   screen: IScreen,
   { pad, digits, offset, normal, readPad }: IPad,
-): ISwipeTracks {
+): IAutoMovieResult<ISwipeTracks, IAutoMovieMotionError, null> {
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const { side, start, end }: ISwipe = props;
   const limb: AutoMovieHumanLimb = `${side}Arm`;
@@ -64,8 +67,8 @@ export function prepareSwipeTracks(
     body,
     [forearm],
   );
-  const beneath: ReturnType<typeof prepareHumanBeneath> =
-    prepareHumanBeneath(
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(
       context,
       props.travel === undefined ? undefined : props.duration,
     );
@@ -84,12 +87,20 @@ export function prepareSwipeTracks(
     AutoMovieEngineEnvelope.prepareSmoother();
   // Read the fitted endpoints first, then the interior quarters. The posture
   // beneath each read is independent of the candidate wrist turn.
-  const reads: readonly ISwipeRead[] = [0, 1, 0.25, 0.5, 0.75].map(
-    (share: number): ISwipeRead => {
-      const time: number = share === 1 ? end : start + share * (end - start);
-      return { time, posture: beneath(time), target: at(smooth(share)) };
-    },
-  );
+  const warnings: IAutoMovieMotionError[] = [];
+  function observe(time: number): ReturnType<typeof beneath> {
+    const measured: ReturnType<typeof beneath> = beneath(time);
+    if (!measured.success) return withContactWarnings(measured, { warnings });
+    if (measured.warnings !== undefined) warnings.push(...measured.warnings);
+    return measured;
+  }
+  const reads: ISwipeRead[] = [];
+  for (const share of [0, 1, 0.25, 0.5, 0.75]) {
+    const time: number = share === 1 ? end : start + share * (end - start);
+    const observed: ReturnType<typeof observe> = observe(time);
+    if (!observed.success) return observed;
+    reads.push({ time, posture: observed.value, target: at(smooth(share)) });
+  }
   const settled: IAutoMoviePose | undefined = context.beneath?.length
     ? undefined
     : entry.pose.root === null
@@ -110,15 +121,18 @@ export function prepareSwipeTracks(
     },
   );
   const wrist: number = AutoMovieEngineBoneIndex[`${side}Hand`];
-  const rests: readonly ISwipeRest[] = (props.travel ?? []).map((time): ISwipeRest => {
-    const posture: IAutoMovieMotionHumanPosture = beneath(time);
+  const rests: ISwipeRest[] = [];
+  for (const time of props.travel ?? []) {
+    const observed: ReturnType<typeof observe> = observe(time);
+    if (!observed.success) return observed;
+    const posture: IAutoMovieMotionHumanPosture = observed.value;
     const pose: IAutoMoviePose = settled ?? assemble(posture).pose;
     const bones: IAutoMovieResolvedBones = readPad(pose);
     const hand: IAutoMovieResolvedBone = bones[wrist]!;
     const depth: number = glassDepth(bones);
     if (depth > AutoMovieEngineFilmTolerance.RIGID)
-      throw glassSide({ time, depth });
-    return {
+      return glassSide({ time, depth });
+    rests.push({
       posture,
       key: {
         type: "stop",
@@ -130,8 +144,8 @@ export function prepareSwipeTracks(
           bend: settledElbow ?? readElbow(pose)[elbow]!.worldPosition,
         },
       },
-    };
-  });
+    });
+  }
   const approach: ISwipeRest | undefined = rests[0];
   const withdrawn: ISwipeRest | undefined = rests[1];
   const from: number = approach?.key.time ?? start;
@@ -167,14 +181,13 @@ export function prepareSwipeTracks(
     approach === undefined
       ? []
       : fingers.map((track) => prepareWritePreparedJoint(body, track));
-  let freePostures: Map<number, IAutoMovieMotionHumanPosture> | undefined;
   const preferred: IAutoMovieQuaternion = prepareHumanHandAlignment({
     normal,
     forward: offset,
   })({ normal: screen.inward, forward: screen.forward });
   const roll: ReturnType<typeof AutoMovieEngineQuaternion.prepareAxisAngle> =
     AutoMovieEngineQuaternion.prepareAxisAngle(normal);
-  let rejected: AutoMovieMotionHumanRefusal | undefined;
+  let rejected: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
   let travelled: ISwipeCrossing | undefined;
   let fitted: boolean = false;
   for (const turn of SWIPE_TURNS) {
@@ -197,29 +210,24 @@ export function prepareSwipeTracks(
         },
       }),
     );
-    let arm: IAutoMovieMotionHumanPreparedLimb;
-    try {
-      arm = prepareHumanLimbTrack({
-        body,
-        limb,
-        start: from,
-        end: to,
-        keys:
-          approach === undefined || withdrawn === undefined
-            ? keys
-            : [approach.key, ...keys, withdrawn.key],
-        command: "AutoMovieMotionHumanTrace.swipe",
-        ...(context.work === undefined ? {} : { work: context.work }),
-      });
-    } catch (error: unknown) {
-      if (
-        !(error instanceof AutoMovieMotionHumanRefusal) ||
-        error.kind !== "reach"
-      )
-        throw error;
-      rejected ??= error;
+    const prepared: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
+      body,
+      limb,
+      start: from,
+      end: to,
+      keys:
+        approach === undefined || withdrawn === undefined
+          ? keys
+          : [approach.key, ...keys, withdrawn.key],
+      command: "AutoMovieMotionHumanTrace.swipe",
+      ...(context.work === undefined ? {} : { work: context.work }),
+    });
+    if (!prepared.success) {
+      if (prepared.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach")) return withContactWarnings(prepared, { warnings });
+      rejected ??= prepared;
       continue;
     }
+    let arm: IAutoMovieMotionHumanPreparedLimb = prepared.value;
     fitted = true;
     const lay: ReturnType<typeof prepareLayPreparedLimb> =
       prepareLayPreparedLimb(body, arm);
@@ -247,13 +255,13 @@ export function prepareSwipeTracks(
     );
     if (!seated) continue;
     if (approach !== undefined && withdrawn !== undefined) {
-      const entering: ISwipeCrossing | undefined = crossedGlass(
-        lay,
-        from,
-        start,
-      );
-      const leaving: ISwipeCrossing | undefined = crossedGlass(lay, end, to);
-      if (entering === undefined && leaving === undefined) return { arm, fingers };
+      const inbound: ReturnType<typeof crossedGlass> = crossedGlass(lay, from, start);
+      if (!inbound.success) return inbound;
+      const outbound: ReturnType<typeof crossedGlass> = crossedGlass(lay, end, to);
+      if (!outbound.success) return outbound;
+      const entering: ISwipeCrossing | undefined = inbound.value;
+      const leaving: ISwipeCrossing | undefined = outbound.value;
+      if (entering === undefined && leaving === undefined) return withContactWarnings({ ...prepared, value: { arm, fingers } }, { warnings });
       if (
         (entering !== undefined && entering.lift === undefined) ||
         (leaving !== undefined && leaving.lift === undefined)
@@ -270,8 +278,12 @@ export function prepareSwipeTracks(
       arm = { ...arm, position: { ...position, coefficients } };
       const clear: ReturnType<typeof prepareLayPreparedLimb> =
         prepareLayPreparedLimb(body, arm);
-      const remaining: ISwipeCrossing | undefined =
-        crossedGlass(clear, from, start) ?? crossedGlass(clear, end, to);
+      const inward: ReturnType<typeof crossedGlass> = crossedGlass(clear, from, start);
+      if (!inward.success) return inward;
+      const outward: ReturnType<typeof crossedGlass> =
+        inward.value === undefined ? crossedGlass(clear, end, to) : inward;
+      if (!outward.success) return outward;
+      const remaining: ISwipeCrossing | undefined = outward.value;
       if (remaining !== undefined) {
         recordCrossing(remaining);
         continue;
@@ -299,18 +311,20 @@ export function prepareSwipeTracks(
         });
       }
     }
-    return { arm, fingers };
+    return withContactWarnings({ ...prepared, value: { arm, fingers } }, { warnings });
   }
-  if (travelled !== undefined) throw glassSide(travelled);
-  throw new AutoMovieMotionHumanRefusal({
+  if (travelled !== undefined) return glassSide(travelled);
+  return withContactWarnings(refuseHumanMotion({
+    performer: context.subject,
     kind: "reach",
     axis: "screen",
     value: `${props.screen.entity}.${props.screen.site}`,
     reason: fitted
       ? "no tested wrist turn keeps the displayed index pad seated and facing the glass"
-      : (rejected?.reason ?? "the arm cannot reach both swipe endpoints"),
+      : (rejected?.errors[0]?.reason ?? "the arm cannot reach both swipe endpoints"),
+    ...(!fitted && rejected?.errors[0] !== undefined ? { source: rejected.errors[0] } : {}),
     fix: "reposition the performer or the glass so one hand turn fits the stroke",
-  });
+  }, context.offset + start, screen.first), { warnings });
 
   function recordCrossing(crossing: ISwipeCrossing | undefined): void {
     if (crossing !== undefined && crossing.depth < (travelled?.depth ?? Infinity))
@@ -321,36 +335,30 @@ export function prepareSwipeTracks(
     lay: ReturnType<typeof prepareLayPreparedLimb>,
     begin: number,
     finish: number,
-  ): ISwipeCrossing | undefined {
+  ): IAutoMovieResult<ISwipeCrossing | undefined, IAutoMovieMotionError, null> {
     // Use the existing 2 ms path resolution for a moving base. A held base
     // follows the same stop curve in normalized time at any phase duration.
     const moving = context.beneath?.length;
     const steps: number = moving
       ? Math.max(32, Math.ceil((finish - begin) / HUMAN_PATH_FINEST))
       : 32;
-    const postures = moving ? (freePostures ??= new Map()) : undefined;
     let crossing: ISwipeCrossing | undefined;
     for (let i = 0; i <= steps; ++i) {
       const u: number = i / steps;
       const time: number =
         i === steps ? finish : begin + (finish - begin) * u;
-      let posture: IAutoMovieMotionHumanPosture | undefined = postures?.get(
-        time,
-      );
-      if (posture === undefined) {
-        posture = beneath(time);
-        postures?.set(time, posture);
-      }
-      const placed: IAutoMovieMotionHumanPosture = lay(time, [], posture);
+      const observed: ReturnType<typeof observe> = observe(time);
+      if (!observed.success) return observed;
+      const placed: IAutoMovieMotionHumanPosture = lay(time, [], observed.value);
       for (const write of writeFingers) write(time, placed.joints);
       const depth: number = glassDepth(readPad(assemble(placed).pose));
       if (depth <= AutoMovieEngineFilmTolerance.RIGID) continue;
-      if (i === 0 || i === steps) return { time, depth };
+      if (i === 0 || i === steps) return { success: true, value: { time, depth } };
       const lift: number =
         (depth + AutoMovieEngineFilmTolerance.SITE) / (16 * (u * (1 - u)) ** 2);
       if (lift > (crossing?.lift ?? 0)) crossing = { time, depth, lift };
     }
-    return crossing;
+    return { success: true, value: crossing };
   }
 
   function glassDepth(bones: IAutoMovieResolvedBones): number {
@@ -367,13 +375,14 @@ export function prepareSwipeTracks(
     }
   }
 
-  function glassSide({ time, depth }: ISwipeCrossing): AutoMovieMotionHumanRefusal {
-    return new AutoMovieMotionHumanRefusal({
+  function glassSide({ time, depth }: ISwipeCrossing): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return withContactWarnings(refuseHumanMotion({
+      performer: context.subject,
       kind: "reach",
       axis: "travel",
       value: time,
       reason: `the displayed hand crosses ${(1000 * depth).toFixed(1)} mm behind the glass at ${time.toFixed(3)} s`,
       fix: "start and finish with the hand farther from the outward face of the glass",
-    });
+    }, context.offset + time), { warnings });
   }
 }

@@ -3,7 +3,11 @@ import {
   AutoMovieEngineGravity,
   AutoMovieEngineMotionTrajectory,
 } from "@automovie/engine";
-import type { IAutoMovieIntegrateMotionTrajectory } from "@automovie/interface";
+import type {
+  IAutoMovieIntegrateMotionTrajectory,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
+} from "@automovie/interface";
 
 import type { IDescent } from "./IDescent";
 import type { IState } from "./IState";
@@ -13,9 +17,9 @@ export function prepareDragInterval(
   launch: IState,
   end: number,
   drag: (t: number) => number,
-): IDescent["at"] {
+): IAutoMovieResult<IDescent, IAutoMovieTrajectoryIntegrationError> {
   const { x, y, z } = launch.velocity;
-  const trajectory: IAutoMovieIntegrateMotionTrajectory.ITrajectory =
+  const integrated: IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieTrajectoryIntegrationError> =
     AutoMovieEngineMotionTrajectory.integrateMotionTrajectory({
       start: 0,
       end,
@@ -41,7 +45,10 @@ export function prepareDragInterval(
         };
       },
     });
-  return (t: number): IState => {
+  const trajectory: IAutoMovieIntegrateMotionTrajectory.ITrajectory = integrated.value;
+  return { ...integrated, value: { end: trajectory.end, at } };
+
+  function at(t: number): IState {
     const a: readonly number[] = trajectory.at(t).x;
     return {
       position: {
@@ -51,5 +58,5 @@ export function prepareDragInterval(
       },
       velocity: { x: a[3]!, y: a[4]!, z: a[5]! },
     };
-  };
+  }
 }

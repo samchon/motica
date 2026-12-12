@@ -27,13 +27,12 @@ export namespace AutoMovieArchetypeTent {
    *
    * @param params The kind and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The tent.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeTent.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTent.Affordance,
     AutoMovieArchetypeTent.Dimension
   > {

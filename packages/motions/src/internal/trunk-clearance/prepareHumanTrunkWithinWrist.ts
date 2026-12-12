@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanPosture,
@@ -12,6 +14,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanHeadTargetPoint } from "../head-placement/prepareHumanHeadTargetPoint";
+import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import type { IHumanTrunkPoseWrist } from "../trunk-pose/IHumanTrunkPoseWrist";
 import type { IHumanTrunkWithinWristGoal } from "./IHumanTrunkWithinWristGoal";
@@ -30,14 +33,11 @@ import { readHumanTrunkWithinArmSide } from "./readHumanTrunkWithinArmSide";
 export function prepareHumanTrunkWithinWrist(
   context: IAutoMovieMotionHumanActionContext,
   goal: IHumanTrunkWithinWristGoal,
-): (
-  posture: IAutoMovieMotionHumanPosture,
-  t: number,
-) => IHumanTrunkPoseWrist {
+): (t: number) => IAutoMovieResult<(posture: IAutoMovieMotionHumanPosture) => IHumanTrunkPoseWrist, IAutoMovieMotionError, null> {
   const { lean, reach, held } = goal;
   const effector: IAutoMovieMotionHumanEffectorGoal["effector"] =
     lean.goal.effector;
-  const frame: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
+  const frame: IHumanFrameReader["at"] = prepareHumanFrame(
     context,
     lean.goal.target,
   )().at;
@@ -55,14 +55,12 @@ export function prepareHumanTrunkWithinWrist(
         : undefined;
   const approach: IAutoMovieVector3 | undefined = lean.goal.approach;
   const offset: IAutoMovieVector3 | undefined = lean.goal.offset?.position;
-  return (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ): IHumanTrunkPoseWrist => {
-    const { position, rotation }: IAutoMovieRigidTransform = frame(t);
-    return {
+  return (t: number): IAutoMovieResult<(posture: IAutoMovieMotionHumanPosture) => IHumanTrunkPoseWrist, IAutoMovieMotionError, null> => {
+    const target: ReturnType<typeof frame> = frame(t);
+    if (!target.success) return target;
+    const { position, rotation }: IAutoMovieRigidTransform = target.value;
+    const fixed: Omit<IHumanTrunkPoseWrist, "from"> = {
       side,
-      ...(surfacePoint === undefined ? {} : { from: surfacePoint(posture) }),
       ...(approach === undefined
         ? {}
         : {
@@ -72,15 +70,19 @@ export function prepareHumanTrunkWithinWrist(
             ),
           }),
       point:
-        held?.read(posture, t).point ??
-        (offset === undefined
+        held !== undefined || offset === undefined
           ? position
           : AutoMovieEngineVector3.add(
               position,
               AutoMovieEngineQuaternion.rotateVector(rotation, offset),
-            )),
+            ),
       rotation,
       reach,
     };
+    return { ...target, value: (posture: IAutoMovieMotionHumanPosture): IHumanTrunkPoseWrist => ({
+      ...fixed,
+      ...(surfacePoint === undefined ? {} : { from: surfacePoint(posture) }),
+      ...(held === undefined ? {} : { point: held.read(posture, t).point }),
+    }) };
   };
 }

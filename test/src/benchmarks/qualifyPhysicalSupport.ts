@@ -123,8 +123,13 @@ async function main(): Promise<void> {
           continue;
         }
         const integrationStarted: number = performance.now();
-        const run: IAutoMoviePhysicalSimulation =
-          await Simulation.compute(input);
+        const solved = await Simulation.compute(input);
+        if (!solved.success) {
+          console.error(JSON.stringify(solved.errors));
+          process.exitCode = 1;
+          continue;
+        }
+        const run = solved.value;
         const integrationMs: number = performance.now() - integrationStarted;
         const floors: FloorSample[] = floorSamples(run, body.id);
         const observations: ReturnType<typeof inspect> = inspect(

@@ -20,15 +20,13 @@ export namespace AutoMovieArchetypeLandingMat {
    * @param seed The seed that draws a pole vault mat's layout when it is not
    *   given and every dimension left free inside its band; absent, the first
    *   layout and the middle of each band.
-   * @returns The mat.
-   * @throws {AutoMovieArchetypeRefusal} For a layout the rules do not give or
-   *   one named for a high jump mat, a fixed dimension outside its band, or one
-   *   only the other kind has.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLandingMat.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLandingMat.Affordance,
     AutoMovieArchetypeLandingMat.Dimension
   > {

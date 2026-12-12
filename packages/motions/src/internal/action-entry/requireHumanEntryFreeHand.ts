@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
 } from "@automovie/interface";
@@ -7,14 +9,14 @@ import type {
 import type {
   AutoMovieMotionHumanEntry,
 } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanEntrySupport } from "./readHumanEntrySupport";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-/** Require the hand to hold nothing and bear no weight at entry. */
-export function requireHumanEntryFreeHand(
+/** Read whether the displayed hand is available at entry. */
+export function admitHumanEntryFreeHand(
   context: IAutoMovieMotionHumanActionContext,
   props: AutoMovieMotionHumanEntry.IFree,
-): AutoMovieHumanSide {
+): IAutoMovieResult<AutoMovieHumanSide, IAutoMovieMotionError, null> {
   const prop: string | undefined =
     props.side === "left"
       ? context.entry.holds.left
@@ -23,8 +25,8 @@ export function requireHumanEntryFreeHand(
     context,
     `${props.side}Hand`,
   );
-  if (prop === undefined && borne === null) return props.side;
-  throw new AutoMovieMotionHumanRefusal({
+  if (prop === undefined && borne === null) return { success: true, value: props.side };
+  return refuseHumanMotion({
     kind: "affordance",
     axis: props.axis,
     value: prop ?? `${props.side}Hand`,
@@ -33,5 +35,5 @@ export function requireHumanEntryFreeHand(
         ? `the ${props.side} hand bears on a support as the act starts`
         : `the ${props.side} hand holds ${prop} as the act starts`,
     fix: `release the ${props.side} hand before the act, or use the other hand`,
-  });
+  }, context.entry.time);
 }

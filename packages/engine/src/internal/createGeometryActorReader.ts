@@ -13,7 +13,7 @@ import { prepareSelectorPair } from "./geometry-actor-reader/prepareSelectorPair
 
 /**
  * Read actor roots, bones and pose summaries from borrowed compiled shots at
- * shot-local seconds; ambiguous actors and unresolved records throw.
+ * shot-local seconds and report unresolved selectors.
  *
  * Each reader projects only the node channels its actors read from a shot's
  * prepared object sequence, instead of sampling every object track per time.
@@ -22,8 +22,10 @@ export function createGeometryActorReader(
   shots: ReadonlyMap<string, IAutoMovieCompiledShotSource>,
 ): IAutoMovieGeometryActorReader {
   return {
-    prepareSelector: (selector, world, shot) =>
-      bindSelectorPlan(planSelector(selector, world, shots, shot)),
+    prepareSelector: (selector, world, shot) => {
+      const planned = planSelector(selector, world, shots, shot);
+      return planned.success ? bindSelectorPlan(planned.value) : () => planned;
+    },
     prepareSelectorPair: (from, to, world, shot) =>
       prepareSelectorPair(from, to, world, shots, shot),
     find: (actor, shot) => findCompiledActor(shots, actor, shot),

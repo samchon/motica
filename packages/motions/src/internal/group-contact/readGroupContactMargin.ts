@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMoviePhysicalShapeBounds,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -34,7 +36,7 @@ export function readGroupContactMargin(
   edges: readonly IHumanGroupPlacedEdge[],
   offset: IAutoMovieVector3 | undefined,
   time: number,
-): IHumanGroupMargin {
+): IAutoMovieResult<IHumanGroupMargin, IAutoMovieMotionError, null> {
   const site = AutoMovieEngineFilmTolerance.SITE;
   const skin = AutoMovieEngineFilmTolerance.SELF;
   let margin: number = Infinity;
@@ -55,8 +57,12 @@ export function readGroupContactMargin(
       }));
   const separation: number = edges.length === 0 ? 0 : site;
   for (const x of left.shapes) {
-    if (placedRanges.length === 0) readRange(x, 0, right.shapes.length);
-    else for (const { start, end, bounds } of placedRanges) {
+    if (placedRanges.length === 0) {
+      const failure: ReturnType<typeof readRange> = readRange(x, 0, right.shapes.length);
+      if (failure !== undefined) return failure;
+      continue;
+    }
+    for (const { start, end, bounds } of placedRanges) {
       if (bounds !== undefined) {
         const lower: number = sockFaceBoundsGap(x.bounds, bounds);
         // A union's axis gap bounds every leaf gap from below, also after
@@ -64,7 +70,8 @@ export function readGroupContactMargin(
         // would take the separated branch and leave the minimum as it is.
         if (lower > separation && lower + skin >= margin) continue;
       }
-      readRange(x, start, end);
+      const failure: ReturnType<typeof readRange> = readRange(x, start, end);
+      if (failure !== undefined) return failure;
     }
   }
   for (const edge of edges) {
@@ -80,13 +87,15 @@ export function readGroupContactMargin(
     );
     const dot: number = AutoMovieEngineVector3.dot(p.normal, q.normal);
     if (distance > site || dot >= 0)
-      throw refuse(
+      return refuse(
         axis, { a, b, time, distance }, "the displayed contact points must coincide and face each other",
+        { subject: a, time, point: p.point },
       );
     const held: number | undefined = material.get(edge);
     if (held === undefined)
-      throw refuse(
+      return refuse(
         axis, { a, b, time }, "the named regions have no corresponding material contact",
+        { subject: a, time, point: p.point },
       );
     margin = Math.min(margin, held, site - distance);
     if (offset === undefined)
@@ -94,9 +103,9 @@ export function readGroupContactMargin(
       // angle travelled. Use that margin without taking an inverse cosine.
       facing = Math.min(facing, AutoMovieEngineMath.adjacentFloat64(-dot, false));
   }
-  return { distance: margin, angle: facing };
+  return { success: true, value: { distance: margin, angle: facing } };
 
-  function readRange(x: IHumanGroupShape, start: number, end: number): void {
+  function readRange(x: IHumanGroupShape, start: number, end: number): ReturnType<typeof refuse> | undefined {
     for (let i: number = start; i < end; ++i) {
       const y: IHumanGroupShape = right.shapes[i]!;
       const yBounds: IAutoMoviePhysicalShapeBounds.IResult = offset === undefined
@@ -125,7 +134,7 @@ export function readGroupContactMargin(
         [x.bounds, yBounds],
       ).distance;
       if (distance < -skin)
-        throw refuse(
+        return refuse(
           axis,
           {
             first: { subject: a, bone: x.bone, shape: x.query.shape.id, position: x.pose.position },
@@ -134,6 +143,7 @@ export function readGroupContactMargin(
             distance,
           },
           "the placed bodies interpenetrate beyond the film bound",
+          { subject: a, time, point: x.pose.position },
         );
       margin = Math.min(margin, distance + skin);
       if (distance <= site)

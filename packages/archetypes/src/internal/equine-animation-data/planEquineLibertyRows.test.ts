@@ -9,10 +9,11 @@ import { prepareEquineBodyPose } from "../equine-body-placement/prepareEquineBod
 import type { IEquineStanceRowsState } from "../equine-footing/IEquineStanceRowsState";
 import { EQUINE_LIBERTY_CONSTANTS_KNEEL_FOLD } from "./EQUINE_LIBERTY_CONSTANTS_KNEEL_FOLD";
 import { planEquineLibertyRows } from "./planEquineLibertyRows";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("planEquineLibertyRows", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 49);
-  const body = prepareEquineBodyPose(horse);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 49));
+  const body = requireArchetypeFixture(prepareEquineBodyPose(horse));
   const nowhere: IAutoMovieVector3 = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
   const start: IEquineStanceRowsState = {
     trunk: { rotation: AutoMovieEngineQuaternion.identity(), translation: { x: 0, y: 0, z: 0 } },
@@ -31,7 +32,7 @@ describe("planEquineLibertyRows", (): void => {
 
   test("returns to its start, landing the pose at the hold", (): void => {
     for (const cue of [{ kind: "kneel", ...phases }, { kind: "sit", ...phases }, { kind: "bow", side: "left", ...phases }] satisfies Parameters<typeof planEquineLibertyRows>[2][]) {
-      const plan = planEquineLibertyRows(body, start, cue);
+      const plan = requireArchetypeFixture(planEquineLibertyRows(body, start, cue));
       assert.equal(plan.end, start, cue.kind);
       assert.deepEqual(plan.keys, [0.5, 1], cue.kind);
       assert.deepEqual(plan.events, [{ label: `${cue.kind}On`, entry: true, time: 1 }], cue.kind);
@@ -40,7 +41,7 @@ describe("planEquineLibertyRows", (): void => {
   });
 
   test("kneels both fores about the hips, each carpus folded on the floor", (): void => {
-    const plan = planEquineLibertyRows(body, start, { kind: "kneel", ...phases });
+    const plan = requireArchetypeFixture(planEquineLibertyRows(body, start, { kind: "kneel", ...phases }));
     const pose = plan.goal(1);
     assert.ok(AutoMovieEngineVector3.distance(pointEquineBodyPose(pose.trunk, hips), hips) <= 1e-9);
     assert.ok(Math.abs(pose.trunk.rotation.w) < 1);
@@ -48,7 +49,7 @@ describe("planEquineLibertyRows", (): void => {
     assert.ok(left.kind === "placed" && right.kind === "placed");
     assert.equal(left.fold, EQUINE_LIBERTY_CONSTANTS_KNEEL_FOLD);
     assert.equal(right.fold, EQUINE_LIBERTY_CONSTANTS_KNEEL_FOLD);
-    // Both cannons lie on the floor at one height.
+    // The matching forelegs share a support height at the carpus.
     assert.ok(Math.abs(left.anchor.y - right.anchor.y) <= 1e-12);
     for (const limb of ["leftHind", "rightHind"] satisfies ("leftHind" | "rightHind")[]) {
       const planted = pose.limbs[limb];
@@ -58,7 +59,7 @@ describe("planEquineLibertyRows", (): void => {
   });
 
   test("bows on one knee, stretching the other fore forward on the ground", (): void => {
-    const plan = planEquineLibertyRows(body, start, { kind: "bow", side: "left", ...phases });
+    const plan = requireArchetypeFixture(planEquineLibertyRows(body, start, { kind: "bow", side: "left", ...phases }));
     const pose = plan.goal(1);
     const [stretched, knelt] = [pose.limbs.leftFore, pose.limbs.rightFore];
     assert.ok(stretched.kind === "placed" && knelt.kind === "placed");
@@ -69,7 +70,7 @@ describe("planEquineLibertyRows", (): void => {
   });
 
   test("sits about the shoulders, both hinds folded under it and the tail lifted off the floor", (): void => {
-    const plan = planEquineLibertyRows(body, start, { kind: "sit", ...phases });
+    const plan = requireArchetypeFixture(planEquineLibertyRows(body, start, { kind: "sit", ...phases }));
     const pose = plan.goal(1);
     assert.ok(AutoMovieEngineVector3.distance(pointEquineBodyPose(pose.trunk, shoulders), shoulders) <= 1e-9);
     assert.ok(pose.limbs.leftHind.kind === "folded" && pose.limbs.rightHind.kind === "folded");

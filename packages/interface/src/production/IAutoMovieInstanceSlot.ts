@@ -12,8 +12,8 @@ export interface IAutoMovieInstanceSlot {
   /** Id of the model group this member draws. */
   model: string;
 
-  /** Selected prototype id; omitted for a legacy single-prototype set. */
-  prototype?: string;
+  /** Selected prototype id; `default` when the set declares no prototypes. */
+  prototype: string;
 
   /** Compiler-derived world position in meters. */
   position: IAutoMovieVector3;
@@ -22,28 +22,27 @@ export interface IAutoMovieInstanceSlot {
   facingDeg: number;
 
   /**
-   * Positive sampled uniform scale; scale3 supplies the full scale when
-   * present.
+   * Positive sampled uniform scale; `scale3` is the scale placement uses.
+   *
+   * @exclusiveMinimum 0
    */
   scale: number;
 
   /**
-   * Full world rotation for an enhanced set; absent means heading-only legacy
-   * placement.
+   * World rotation placement uses: the set's heading composed with the slot's
+   * explicit or seeded rotation, or the heading alone when the set varies
+   * none.
    */
-  rotation?: IAutoMovieQuaternion;
+  rotation: IAutoMovieQuaternion;
 
   /**
-   * Full local-axis scale for an enhanced set, replacing the scalar scale for
-   * placement.
+   * Local-axis scale placement uses: explicit, seeded from the set's `scale3`
+   * variation, or `scale` on every axis when the set has neither.
    */
-  scale3?: IAutoMovieVector3;
+  scale3: IAutoMovieVector3;
 
-  /**
-   * Explicit or seeded visibility for an enhanced set; omitted legacy slots are
-   * visible.
-   */
-  visible?: boolean;
+  /** Explicit or seeded visibility; `true` when the set declares neither. */
+  visible: boolean;
 
   /** Selected exact sRGB palette value. */
   palette: string;

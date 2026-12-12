@@ -1,6 +1,5 @@
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanDanceTrajectory,
@@ -24,7 +23,7 @@ import { prepareDanceFootworkFeet } from "./prepareDanceFootworkFeet";
  * @param support What a bearing foot stands on.
  * @param feet The feet the caller already built from the trajectory's keys
  * and its end under the same support (`foot`); built here when absent.
- * @returns The plan.
+ * @returns The plan with any composition findings.
  */
 export function danceFootworkCompose(
   body: IAutoMovieMotionHumanBody,
@@ -32,7 +31,7 @@ export function danceFootworkCompose(
   trajectory: IAutoMovieMotionHumanDanceTrajectory,
   support: IAutoMovieMotionHumanContactWindow["support"],
   feet?: Readonly<Record<AutoMovieHumanSide, IDanceFootworkFoot>>,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof composeMotionHumanAction> {
   const { left, right } = feet ?? prepareDanceFootworkFeet(body, trajectory, support);
   return composeMotionHumanAction({
     base: humanBaseStill(trajectory.end, entry, [

@@ -1,13 +1,16 @@
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import {
   AutoMovieEngineRigidTransform,
   type AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedRoot,
-  IAutoMovieMotionHumanPreparedTrack,
+  IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -35,7 +38,7 @@ export function prepareHumanGuardFoot(
   { side, leaves, lands, step }: IHumanGuardFoot,
   root: IAutoMovieMotionHumanPreparedRoot,
   clearance: number,
-): IAutoMovieMotionHumanPreparedTrack {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedLimb, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedLimb | null> {
   const swing: ReturnType<typeof prepareHumanFootSwing> | undefined =
     step === undefined
       ? undefined
@@ -49,7 +52,7 @@ export function prepareHumanGuardFoot(
   if (step !== undefined && step.start > root.start) stops.push(step.start);
   if (step !== undefined) stops.push(step.end);
   if (root.end > stops.at(-1)!) stops.push(root.end);
-  const keys: readonly IHumanLegKey[] = prepareHumanPathKeys(
+  const path: ReturnType<typeof prepareHumanPathKeys> = prepareHumanPathKeys(
     (time: number): IAutoMovieRigidTransform => {
       const foot: IAutoMovieMotionHumanFoot.IPlacement =
         step === undefined || time <= step.start
@@ -60,7 +63,9 @@ export function prepareHumanGuardFoot(
       return { position: foot.ankle, rotation: foot.rotation };
     },
     stops,
-  ).map(
+  );
+  if (path.value === null) return noHumanMotionValue(path);
+  const keys: readonly IHumanLegKey[] = path.value.map(
     ({ type, time, point, rotation }: IHumanPathKey): IHumanLegKey => ({
       type,
       time,
@@ -96,9 +101,10 @@ export function prepareHumanGuardFoot(
     pitch: 0,
     roll: 0,
   });
-  return prepareHumanLegTrack(
+  const end: number = path.success ? root.end : keys.at(-1)!.time;
+  const value: IAutoMovieMotionHumanPreparedLimb = prepareHumanLegTrack(
     context,
-    { side, keys, start: root.start, end: root.end },
+    { side, keys, start: root.start, end },
     {
       position,
       rotation,
@@ -109,4 +115,5 @@ export function prepareHumanGuardFoot(
         })(parent),
     },
   );
+  return { ...path, value };
 }

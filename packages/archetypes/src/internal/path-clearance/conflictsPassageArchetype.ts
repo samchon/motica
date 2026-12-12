@@ -1,5 +1,6 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
 import type { IPassageSearchHull } from "./IPassageSearchHull";
 import type { IPassageSearchPair } from "./IPassageSearchPair";
@@ -13,9 +14,12 @@ import { separationPassageSearch } from "./separationPassageSearch";
  * Every interval in which a pair of bodies comes inside its margin, in time
  * order.
  */
-export function conflictsPassageArchetype(archetype: string, props: AutoMovieArchetypePassage.IProps): AutoMovieArchetypePassage.IConflict[] {
+export function conflictsPassageArchetype(
+  archetype: string,
+  props: AutoMovieArchetypePassage.IProps,
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypePassage.IConflict[]> {
   const participants: readonly AutoMovieArchetypePassage.IParticipant[] = props.participants;
-  if (participants.length === 0) return [];
+  if (participants.length === 0) return { success: true, value: [] };
   const obstacles: readonly AutoMovieArchetypePassage.IObstacle[] = props.obstacles ?? [];
   const from: number = props.from ?? 0;
   const to: number =
@@ -26,21 +30,25 @@ export function conflictsPassageArchetype(archetype: string, props: AutoMovieArc
         (participant: AutoMovieArchetypePassage.IParticipant): number => participant.plan.end,
       ),
     );
-  admitWindowPassageSearch(archetype, from, to, props.step);
+  const window = admitWindowPassageSearch(archetype, from, to, props.step);
   const names: Set<string> = new Set();
-  const moving: IHull[] = participants.map(
-    (participant: AutoMovieArchetypePassage.IParticipant, index: number): IHull =>
-      admitBodyPassageSearch(
-        archetype,
-        `participants[${index}]`,
-        participant,
-        names,
-      ),
-  );
-  const fixed: IHull[] = obstacles.map(
-    (obstacle: AutoMovieArchetypePassage.IObstacle, index: number): IHull =>
-      admitBodyPassageSearch(archetype, `obstacles[${index}]`, obstacle, names),
-  );
+  const errors: IAutoMovieArchetypeError[] = window.success ? [] : [...window.errors];
+  const moving: IHull[] = admitBodies("participants", participants);
+  const fixed: IHull[] = admitBodies("obstacles", obstacles);
+  if (errors.length !== 0) return { success: false, value: null, errors };
+
+  function admitBodies(
+    field: "participants" | "obstacles",
+    bodies: readonly AutoMovieArchetypePassage.IObstacle[],
+  ): IHull[] {
+    const admitted: IHull[] = [];
+    for (const [index, body] of bodies.entries()) {
+      const result = admitBodyPassageSearch(archetype, `${field}[${index}]`, body, names);
+      if (result.success) admitted.push(result.value);
+      else errors.push(...result.errors);
+    }
+    return admitted;
+  }
 
   // The instants: every step from the first second, and the last.
   const times: number[] = [];
@@ -112,11 +120,12 @@ export function conflictsPassageArchetype(archetype: string, props: AutoMovieArc
       });
     });
   });
-  return pairs
+  const conflicts: AutoMovieArchetypePassage.IConflict[] = pairs
     .flatMap((pair: IPair): AutoMovieArchetypePassage.IConflict[] =>
       scanPassageSearch(pair, times),
     )
     .sort((a: AutoMovieArchetypePassage.IConflict, b: AutoMovieArchetypePassage.IConflict): number => a.from - b.from);
+  return { success: true, value: conflicts };
 }
 
 type IHull = IPassageSearchHull;

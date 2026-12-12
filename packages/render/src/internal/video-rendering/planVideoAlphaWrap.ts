@@ -1,15 +1,19 @@
-import type { IAutoMoviePlanAlphaWrapProps } from "@automovie/interface";
+import type { IAutoMoviePlanAlphaWrapProps, IAutoMovieResult, IAutoMovieVideoEncodingError } from "@automovie/interface";
 
 import { guidePassFramePattern } from "../capture-guides/guidePassFramePattern";
+import { refuseVideoEncoding } from "./refuseVideoEncoding";
 
 /** Plan a lossless, silent QuickTime wrapper for transparent PNG frames. */
-export function planVideoAlphaWrap(props: IAutoMoviePlanAlphaWrapProps): string[] {
-  if (props.frameCount <= 0)
-    throw new Error(
+export function planVideoAlphaWrap(props: IAutoMoviePlanAlphaWrapProps): IAutoMovieResult<string[], IAutoMovieVideoEncodingError, null> {
+  if (props.frameCount <= 0 || !Number.isSafeInteger(props.frameCount))
+    return refuseVideoEncoding(
+      "clock", "$input.frameCount", props.frameCount,
+      "A positive safe-integer frame count.",
       `An alpha wrap needs a positive whole number of frames, not ${props.frameCount}`,
+      "Supply the actual number of captured frames.",
     );
   const pattern: string = guidePassFramePattern("beauty");
-  return [
+  const value: string[] = [
     "-y",
     "-v",
     "error",
@@ -32,4 +36,5 @@ export function planVideoAlphaWrap(props: IAutoMoviePlanAlphaWrapProps): string[
     "+bitexact",
     props.outputPath,
   ];
+  return { success: true, value };
 }

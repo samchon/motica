@@ -6,7 +6,12 @@ export interface IAutoMovieSurfaceNetworkSweepNode {
   /** Name of the sweep. */
   sweep: string;
 
-  /** Along the sweep's spine, 0 to 1. */
+  /**
+   * Along the sweep's spine, 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   u: number;
 
   /** Around it, any real number, read modulo 1. */

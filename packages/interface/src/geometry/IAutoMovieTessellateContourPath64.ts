@@ -16,6 +16,8 @@ export namespace IAutoMovieTessellateContourPath64 {
     /**
      * Nonempty physical-vertex identity domain for all saved polygon vertices;
      * different coordinates are not welded by proximity.
+     *
+     * @minLength 1
      */
     topologyDomain: string;
     /**
@@ -61,7 +63,11 @@ export namespace IAutoMovieTessellateContourPath64 {
 
   /** A saved polygon in a world-millimetre station plane. */
   export interface ISavedPolygon {
-    /** Nonempty unique polygon identity referenced by pair pId and qId. */
+    /**
+     * Nonempty unique polygon identity referenced by pair pId and qId.
+     *
+     * @minLength 1
+     */
     id: string;
     /**
      * Finite physical cut coordinate in millimetres; each connected pair must
@@ -80,7 +86,11 @@ export namespace IAutoMovieTessellateContourPath64 {
    * interval.
    */
   export interface IPair {
-    /** Nonempty unique strip identity used in the returned pair report. */
+    /**
+     * Nonempty unique strip identity used in the returned pair report.
+     *
+     * @minLength 1
+     */
     id: string;
     /** Identity of the lower-station saved boundary advanced by each P step. */
     pId: string;
@@ -89,11 +99,19 @@ export namespace IAutoMovieTessellateContourPath64 {
     /**
      * Safe integer vertex ordinal within the p polygon, from zero through its
      * vertex count minus one.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     startP: number;
     /**
      * Safe integer vertex ordinal within the q polygon, from zero through its
      * vertex count minus one.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     startQ: number;
     /**
@@ -105,6 +123,8 @@ export namespace IAutoMovieTessellateContourPath64 {
      * Finite nonnegative area supplied by the path optimizer, square
      * millimetres; emission reports its absolute discrepancy without certifying
      * optimality.
+     *
+     * @minimum 0
      */
     objectiveAreaMm2: number;
   }

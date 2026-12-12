@@ -1,8 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieHumanTrunkMassPlacement,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkMassPlacementOf } from "../internal/trunk/trunk-mass-placement/humanTrunkMassPlacementOf";
@@ -40,7 +41,7 @@ export namespace AutoMovieHumanTrunkMassPlacement {
     part: IAutoMovieViewPart,
     target: AutoMovieVector3Tuple,
     facing: 1 | -1,
-  ): IAutoMovieResult<IAutoMovieHumanTrunkMassPlacement.IPlacement> {
+  ): IAutoMovieResult<IAutoMovieHumanTrunkMassPlacement.IPlacement, IAutoMovieGeometryError, null> {
     return humanTrunkMassPlacementOf(part, target, facing);
   }
 }

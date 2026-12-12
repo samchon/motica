@@ -4,12 +4,15 @@ import {
   type AutoMovieEnginePhysicsGjkTypes,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanColliders,
   IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { createWardrobeRefusal } from "../createWardrobeRefusal";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
+import { wardrobeFinding } from "../wardrobeFinding";
 
 /** The engine's convex cast is exact over a straight span with fixed rotation. */
 export function certifyCourse(
@@ -17,7 +20,7 @@ export function certifyCourse(
   colliders: readonly IAutoMovieMotionHumanColliders.IPlaced[],
   route: readonly [IAutoMovieRigidTransform, IAutoMovieRigidTransform, IAutoMovieRigidTransform],
   garment: string,
-): void {
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
   const floor: number = -AutoMovieEngineFilmTolerance.RIGID;
   const gap: ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeGjk> =
     AutoMovieEnginePhysics.preparePhysicalShapeGjk(floor);
@@ -36,6 +39,7 @@ export function certifyCourse(
       AutoMovieEnginePhysics.physicalShapeGjkCast(b!, c!, 0),
     ])
       if (obstacles.some((other) => gap(sweep, other).lower < floor))
-        throw createWardrobeRefusal("reach", garment, "the collar rim cannot clear the displayed head or upper torso along the straight route");
+        return refuseHumanMotion(wardrobeFinding("reach", garment, "the collar rim cannot clear the displayed head or upper torso along the straight route"));
   }
+  return undefined;
 }

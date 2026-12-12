@@ -2,6 +2,8 @@ import type {
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieMotionFrameSample,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -10,15 +12,21 @@ import { AutoMovieEngineVector3 as Vector } from "../../math/AutoMovieEngineVect
 import { FILM_REFINEMENT } from "../film-tolerance/FILM_REFINEMENT";
 import { integrateMotionTrajectoryDynamics } from "../motion-trajectory/integration/integrateMotionTrajectoryDynamics";
 import type { IPhysicalPropRollPhase } from "./IPhysicalPropRollPhase";
+import type { IPhysicalPropRollRead } from "./IPhysicalPropRollRead";
 
 /** Prepare a closed form for straight travel or dense output for a curved phase. */
 export function preparePhysicalPropRollPhase(
   phase: IPhysicalPropRollPhase,
   duration: number,
-): (t: number) => IAutoMovieMotionFrameSample {
+): IAutoMovieResult<IPhysicalPropRollRead, IAutoMovieTrajectoryIntegrationError> {
   const { from, driver, pull, brake, coast, carry, spin } = phase;
+  function admitted(
+    at: IPhysicalPropRollRead["at"],
+  ): IAutoMovieResult.ISuccess<IPhysicalPropRollRead, IAutoMovieTrajectoryIntegrationError> {
+    return { success: true, value: { duration, at } };
+  }
   if (duration === 0)
-    return (): IAutoMovieMotionFrameSample => ({
+    return admitted((): IAutoMovieMotionFrameSample => ({
       transform: {
         position: { ...from.transform.position },
         rotation: { ...from.transform.rotation },
@@ -26,7 +34,7 @@ export function preparePhysicalPropRollPhase(
       velocity: { ...from.velocity },
       acceleration: { ...from.acceleration },
       angularVelocity: { ...from.angularVelocity },
-    });
+    }));
   function velocity(current: IAutoMovieVector3, t: number): IAutoMovieVector3 {
     return Vector.addScaled(
       Vector.addScaled(from.velocity, coast, t),
@@ -50,21 +58,26 @@ export function preparePhysicalPropRollPhase(
     ? -speed / change
     : Infinity;
   if (straight && turn > 0 && turn < duration && brake !== 0) {
-    const first: (t: number) => IAutoMovieMotionFrameSample =
-      preparePhysicalPropRollPhase(phase, turn);
-    const second: (t: number) => IAutoMovieMotionFrameSample =
-      preparePhysicalPropRollPhase(
+    const first = preparePhysicalPropRollPhase(phase, turn);
+    if (!first.success) return first;
+    const second = preparePhysicalPropRollPhase(
         {
           ...phase,
-          from: first(turn),
+          from: first.value.at(turn),
           driver: { x: 0, y: 0, z: 0 },
           spin: (v: IAutoMovieVector3, t: number): IAutoMovieVector3 =>
             spin(v, t + turn),
         },
         duration - turn,
       );
-    return (t: number): IAutoMovieMotionFrameSample =>
-      t < turn ? first(t) : second(t - turn);
+    return {
+      ...second,
+      value: {
+        duration: turn + second.value.duration,
+        at: (t: number): IAutoMovieMotionFrameSample =>
+          t < turn ? first.value.at(t) : second.value.at(t - turn),
+      },
+    };
   }
   if (straight) {
     const acceleration: IAutoMovieVector3 = Vector.addScaled(
@@ -87,7 +100,7 @@ export function preparePhysicalPropRollPhase(
       const rotate: (degrees: number) => IAutoMovieQuaternion =
         Quaternion.prepareAxisAngle(axis);
       const halfway: IAutoMovieVector3 = Vector.scale(acceleration, 0.5);
-      return (t: number): IAutoMovieMotionFrameSample => {
+      return admitted((t: number): IAutoMovieMotionFrameSample => {
         const v: IAutoMovieVector3 = Vector.addScaled(
           from.velocity,
           acceleration,
@@ -110,7 +123,7 @@ export function preparePhysicalPropRollPhase(
           angularVelocity: spin(v, t),
           acceleration: { ...acceleration },
         };
-      };
+      });
     }
   }
 
@@ -120,7 +133,7 @@ export function preparePhysicalPropRollPhase(
   }
   const p: IAutoMovieVector3 = from.transform.position;
   const tolerance: number = FILM_REFINEMENT;
-  const trajectory: IAutoMovieIntegrateMotionTrajectory.ITrajectory =
+  const integrated =
     integrateMotionTrajectoryDynamics({
       start: 0,
       end: duration,
@@ -141,17 +154,20 @@ export function preparePhysicalPropRollPhase(
         };
       },
     });
-  return (t: number): IAutoMovieMotionFrameSample => {
+  const trajectory = integrated.value;
+  function at(t: number): IAutoMovieMotionFrameSample {
+    const time = Math.min(t, trajectory.end);
     const { x, q }: IAutoMovieIntegrateMotionTrajectory.IState = trajectory.at(
-      t,
+      time,
     );
     const current: IAutoMovieVector3 = { x: x[3]!, y: x[4]!, z: x[5]! };
-    const v: IAutoMovieVector3 = velocity(current, t);
+    const v: IAutoMovieVector3 = velocity(current, time);
     return {
       transform: { position: { x: x[0]!, y: x[1]!, z: x[2]! }, rotation: q! },
       velocity: v,
-      angularVelocity: spin(v, t),
+      angularVelocity: spin(v, time),
       acceleration: Vector.addScaled(coast, changeAt(current), carry),
     };
-  };
+  }
+  return { ...integrated, value: { duration: trajectory.end, at } };
 }

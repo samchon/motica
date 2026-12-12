@@ -8,7 +8,11 @@ export interface IAutoMovieSubjectReviewViewpoint {
   /** Unit viewing direction from the subject toward the inspection camera. */
   direction: IAutoMovieVector3;
 
-  /** Positive camera distance in metres. */
+  /**
+   * Positive camera distance in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   distance: number;
 
   /** Projection used to inspect this viewpoint. */

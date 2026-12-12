@@ -2,10 +2,11 @@ import { AutoMovieEngineMotionSuspension } from "@automovie/engine";
 import type {
   IAutoMovieMotionSuspension,
   IAutoMovieMotionTrajectory,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieVector3,
   IAutoMovieVehicle,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 /**
  * Prepare the sprung body under the chassis's acceleration: along the
@@ -19,10 +20,8 @@ export function prepareVehicleRideSpring(
   trajectory: IAutoMovieMotionTrajectory.IPlan,
 ):
   | IAutoMovieMotionSuspension.IPrepared
-  | IAutoMovieMotionVehicleDriveFailure {
-  const prepared:
-    | IAutoMovieMotionSuspension.ISuccess
-    | IAutoMovieMotionSuspension.IFailure =
+  | VehicleDriveRefusal {
+  const prepared: IAutoMovieMotionSuspension.IResult =
     AutoMovieEngineMotionSuspension.prepare({
       acceleration: (t: number): IAutoMovieVector3 => {
         const state: IAutoMovieMotionTrajectory.IState = trajectory.at(t);
@@ -43,10 +42,11 @@ export function prepareVehicleRideSpring(
   if (prepared.success) return prepared.value;
   return {
     success: false,
-    axis: "vehicle.suspension",
-    value: 0,
-    feasible: null,
-    reason: prepared.reason,
-    fix: "give positive frequencies and nonnegative damping ratios",
+    value: null,
+    errors: prepared.errors.map((error) => ({
+      ...error,
+      path: `$input.vehicle.suspension.${error.path.slice("$input.".length)}`,
+      feasible: null,
+    })),
   };
 }

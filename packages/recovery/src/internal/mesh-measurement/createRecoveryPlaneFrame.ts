@@ -5,7 +5,11 @@ import {
 import type {
   AutoMovieVector3Tuple,
   IAutoMoviePlaneFrame,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Build a right-handed orthonormal cutting frame from finite Cartesian
@@ -15,11 +19,12 @@ export function createRecoveryPlaneFrame(
   origin: AutoMovieVector3Tuple,
   normal: AutoMovieVector3Tuple,
   reference: AutoMovieVector3Tuple,
-): IAutoMoviePlaneFrame {
-  if (AutoMovieEngineSolidVector.norm(normal) === 0) throw new Error("Cutting plane normal is zero");
-  const n: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(
-    normal,
-  );
+  normalPath: string = "$input.normal",
+): IAutoMovieResult<IAutoMoviePlaneFrame, IAutoMovieRecoveryError.IAdmission, null> {
+  if (AutoMovieEngineSolidVector.norm(normal) === 0)
+    return refuseRecoveryAdmission(normalPath, normal, "A nonzero plane normal.",
+      "Cutting plane normal is zero", "Supply the registered sweep direction.");
+  const n: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(normal);
   const projected: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
     reference,
     AutoMovieEngineSolidVector.scale(
@@ -27,10 +32,13 @@ export function createRecoveryPlaneFrame(
       AutoMovieEngineSolidVector.dot(reference, n),
     ),
   );
-  if (AutoMovieEngineSolidVector.norm(projected) < 1e-6)
-    throw new Error("Plane reference is parallel to its normal");
+  const projectedLength: number = AutoMovieEngineSolidVector.norm(projected);
+  if (projectedLength < 1e-6)
+    return refuseRecoveryAdmission("$input.reference", { reference, projectedLength },
+      "An in-plane reference projection at least 0.000001 long.",
+      "Plane reference is parallel to its normal", "Choose a reference direction away from the normal.");
   const v: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(
     projected,
   );
-  return { origin, n, u: AutoMovieEngineSolidVector.cross(v, n), v };
+  return { success: true, value: { origin, n, u: AutoMovieEngineSolidVector.cross(v, n), v } };
 }

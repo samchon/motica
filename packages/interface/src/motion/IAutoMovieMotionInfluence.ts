@@ -20,6 +20,11 @@ export interface IAutoMovieMotionInfluence {
   /** Seconds the weight takes to fall from the peak; 0 steps it at `to`. */
   fall: number;
 
-  /** The weight held between the ramps, in [0, 1]. */
+  /**
+   * The weight held between the ramps, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   peak: number;
 }

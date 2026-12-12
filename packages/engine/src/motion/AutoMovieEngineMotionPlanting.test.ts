@@ -1,4 +1,5 @@
 import { nclose, throwsError, vclose } from "@automovie/config";
+import { requireTrajectoryValue } from "../internal/test/engine/motion/requireTrajectoryValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -144,13 +145,13 @@ describe("AutoMovieEngineMotionPlanting.preparePlantStanceFeet", (): void => {
       AutoMovieEngineSpace.spaceGround(space),
       AutoMovieEngineSpace.spaceGround(relief),
     ]) {
-      const path = AutoMovieEngineMotionTrajectory.followPathMotion({
+      const path = requireTrajectoryValue(AutoMovieEngineMotionTrajectory.followPathMotion({
         id: "climb",
         gait,
         waypoints: [v(0, 0), v(0.15, 0)],
         speed: 0.15,
         ground,
-      });
+      }));
       assert.ok(
         nclose(
           path.frames.find((f) => nclose(f.time, 0.5))!.position.y,

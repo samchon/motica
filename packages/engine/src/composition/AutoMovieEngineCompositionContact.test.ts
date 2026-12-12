@@ -73,7 +73,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous capsules", (): voi
       affine(pose(1.5, 0.25), 0, interval),
     ]);
     if (!read.success) throw new Error("Expected covered affine paths.");
-    const tied = read.value.first(interval);
+    const tied = read.value.first(interval).value;
     assert.ok(tied.type === "hits" &&
         tied.time === 0.5 &&
         tied.hits.length === 2 &&
@@ -87,8 +87,8 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous capsules", (): voi
             hit.witness.pointB.x === 1.25 &&
             hit.witness.normal.x === (i === 0 ? -1 : 1),
         ), "the radius sum leaves 1 metre to travel before both shafts touch");
-    assert.deepEqual("clear", read.value.first({ start: 0, end: 0.5 }).type, "the query ending at first contact excludes both tied contacts");
-    const terminal = read.value.terminal(0.5);
+    assert.deepEqual("clear", read.value.first({ start: 0, end: 0.5 }).value.type, "the query ending at first contact excludes both tied contacts");
+    const terminal = read.value.terminal(0.5).value;
     assert.ok(terminal.type === "hits" &&
         terminal.hits.length === 2 &&
         terminal.hits.every(({ contact }) => contact === "terminal-touch"), "the terminal query includes both exact closing contacts");
@@ -116,7 +116,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous capsules", (): voi
     const rotated = rotating.value.preparePaths([moving, target]);
     if (!rotated.success) throw new Error("Expected certified rotating paths.");
     const width: number = 1e-4;
-    const rotation = rotated.value.first(interval, width);
+    const rotation = rotated.value.first(interval, width).value;
     // The perpendicular offset is sin(atan2(0.8, 0.6) - 2 atan(t)). Its
     // projection has length sqrt(0.75) at contact, inside the capsule's axis.
     const expected: number = Math.tan(
@@ -133,7 +133,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous capsules", (): voi
       target,
     ]);
     if (!early.success) throw new Error("Expected a short certified path.");
-    const covered = early.value.first(interval, width);
+    const covered = early.value.first(interval, width).value;
     assert.ok(covered.type === "unresolved" && covered.issues[0]?.reason === "coverage", "missing suffix coverage cannot prove a later contact");
 
     const horizontal: IAutoMoviePhysicalShapeCapsule = {
@@ -162,8 +162,8 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous capsules", (): voi
       affine(pose(2.5), 0, interval),
     ]);
     if (!fed.success) throw new Error("Expected affine-speed Hermite cells.");
-    assert.deepEqual("clear", fed.value.first(interval).type, "the pair's closing second is outside the ordinary search");
-    const cap = fed.value.terminal(0.5);
+    assert.deepEqual("clear", fed.value.first(interval).value.type, "the pair's closing second is outside the ordinary search");
+    const cap = fed.value.terminal(0.5).value;
     assert.ok(cap.type === "hits" &&
         cap.hits[0]?.contact === "terminal-touch" &&
         cap.hits[0]?.witness?.pointA.x === 2.25 &&
@@ -255,7 +255,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
     ];
     const reader = binding.value.preparePaths(paths);
     if (!reader.success) throw new Error("Expected covered sphere paths.");
-    const first = reader.value.first(full);
+    const first = reader.value.first(full).value;
     if (first.type !== "hits")
       throw new Error("Expected exact simultaneous entry.");
     assert.deepEqual([0, 2, 3], first.hits.map((hit) => hit.pair), "caller slots despite activation order");
@@ -271,8 +271,8 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
             nclose(hit.witness.pointB.x, 1.5, 1e-12) &&
             nclose(hit.witness.normal.x, index === 0 ? -1 : 1, 1e-12),
         ), "dyadic contact and oriented surface points");
-    assert.deepEqual("clear", reader.value.first({ start: 0, end: 0.5 }).type, "right endpoint excluded");
-    const terminal = reader.value.terminal(0.5);
+    assert.deepEqual("clear", reader.value.first({ start: 0, end: 0.5 }).value.type, "right endpoint excluded");
+    const terminal = reader.value.terminal(0.5).value;
     assert.ok(terminal.type === "hits" &&
         terminal.time === 0.5 &&
         terminal.hits.length === 2 &&
@@ -280,10 +280,10 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
         terminal.hits[1]?.pair === 2 &&
         terminal.hits.every((hit) => hit.contact === "terminal-touch"), "closing ownership excludes a pair opening at the terminal second");
     assert.deepEqual(0, reads, "late candidate pose reads before earliest entry");
-    const later = reader.value.first({ start: 0.75, end: 1 });
+    const later = reader.value.first({ start: 0.75, end: 1 }).value;
     assert.ok(later.type === "hits" && later.hits.some((hit) => hit.pair === 1), "late pair is eligible at its exact start");
     assert.deepEqual(1, reads, "late candidate pose reads at activation");
-    const replay = reader.value.first(full);
+    const replay = reader.value.first(full).value;
     assert.ok(replay.type === "hits" &&
         replay.time === first.time &&
         replay.hits.length === 3 &&
@@ -298,7 +298,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
     ]);
     if (!faster.success)
       throw new Error("Expected new affine path on the same slots.");
-    const duringGap = faster.value.first({ start: 0.25, end: 0.375 });
+    const duringGap = faster.value.first({ start: 0.25, end: 0.375 }).value;
     assert.ok(duringGap.type === "hits" &&
         duringGap.time === 0.25 &&
         duringGap.hits.length === 1 &&
@@ -318,17 +318,25 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
     ]);
     if (!partial.success)
       throw new Error("Expected partially covered sphere paths.");
-    const coverage = partial.value.first(full);
+    const coverageResult = partial.value.first(full);
+    assert.ok(!coverageResult.success);
+    const coverage = coverageResult.value;
     if (coverage.type !== "unresolved")
       throw new Error(`Expected unresolved coverage, got ${coverage.type}.`);
     assert.deepEqual({
-        success: false,
         type: "unresolved",
         issues: [
           { pair: 0, window: { start: 0.375, end: 1 }, reason: "coverage" },
           { pair: 3, window: { start: 0.5, end: 1 }, reason: "coverage" },
         ],
       }, coverage, "earlier and equal coverage issues suppress the hit");
+    assert.deepEqual(
+      coverageResult.errors.map(({ path, value }) => [path, value]),
+      [
+        ["$input.pairs[0]", { window: { start: 0.375, end: 1 }, reason: "coverage" }],
+        ["$input.pairs[3]", { window: { start: 0.5, end: 1 }, reason: "coverage" }],
+      ],
+    );
     const after = binding.value.preparePaths([
       moving,
       affine(4, 0, { start: 0, end: 0.625 }),
@@ -338,7 +346,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
     ]);
     if (!after.success)
       throw new Error("Expected partially covered sphere paths.");
-    const accepted = after.value.first(full);
+    const accepted = after.value.first(full).value;
     assert.ok(accepted.type === "hits" &&
         accepted.time === 0.5 &&
         accepted.hits.length === 2 &&
@@ -358,11 +366,12 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
     // Entry is (2 - (1 + target radius)) / 2. Both distinct roots lie
     // strictly between the preceding binary64 second and 0.5.
     const bracket: IAutoMovieMotionInterval = { start: 0.5 - 2 ** -54, end: 0.5 };
-    const order = nearPaths.value.first(full);
+    const orderResult = nearPaths.value.first(full);
+    assert.ok(!orderResult.success);
+    const order = orderResult.value;
     if (order.type !== "unresolved")
       throw new Error(`Expected unresolved ordering, got ${order.type}.`);
     assert.deepEqual({
-        success: false,
         type: "unresolved",
         issues: [
           { pair: 0, window: bracket, reason: "ordering" },
@@ -398,7 +407,7 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
         affine(offset, 0, full),
       ]);
       if (!placed.success) throw new Error("Expected covered rigid paths.");
-      const result = placed.value.first(full, maximumBracket);
+      const result = placed.value.first(full, maximumBracket).value;
       if (offset === 1 / 64) {
         assert.ok(result.type === "hits" &&
             result.hits.length === 1 &&
@@ -422,17 +431,17 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
       pairs: [...props.pairs, { a: 0, b: 1, windows: [full] }],
     });
     assert.ok(!duplicate.success &&
-        duplicate.type === "pair" &&
-        duplicate.axis === "pairs[4]", "reversed duplicate pair");
+        duplicate.errors[0]!.cause === "pair" &&
+        duplicate.errors[0]!.axis === "pairs[4]", "reversed duplicate pair");
     const overlap = AutoMovieEngineCompositionContact.prepareContinuous({
       ...props,
       pairs: [{ a: 0, b: 1, windows: [full, { start: 0.75, end: 2 }] }],
     });
     assert.ok(!overlap.success &&
-        overlap.type === "times" &&
-        overlap.axis === "pairs[0].windows[1].start", "overlapping activity refuses");
+        overlap.errors[0]!.cause === "times" &&
+        overlap.errors[0]!.axis === "pairs[0].windows[1].start", "overlapping activity refuses");
     const count = binding.value.preparePaths([moving]);
-    assert.ok(!count.success && count.type === "count" && count.value === 1, "missing path slots refuse");
+    assert.ok(!count.success && count.errors[0]!.cause === "count" && count.errors[0]!.value === 1, "missing path slots refuse");
     const malformed = binding.value.preparePaths([
       affine(0, 2, { start: 1, end: 0 }),
       held,
@@ -441,10 +450,16 @@ describe("AutoMovieEngineCompositionContact.prepareContinuous contacts", (): voi
       held,
     ]);
     assert.ok(!malformed.success &&
-        malformed.type === "path" &&
-        malformed.axis === "pairs[0].b.interval", "malformed affine path refuses");
-    assert.deepEqual("clear", reader.value.first({ start: 0.5, end: 0.5 }).type, "finite empty search");
-    assert.deepEqual("times", reader.value.first({ start: 1, end: 0 }).type, "reversed search");
+        malformed.errors[0]!.cause === "path" &&
+        malformed.errors[0]!.axis === "pairs[0].b.interval", "malformed affine path refuses");
+    assert.deepEqual("clear", reader.value.first({ start: 0.5, end: 0.5 }).value.type, "finite empty search");
+    const reversed = reader.value.first({ start: 1, end: 0 });
+    assert.ok(!reversed.success);
+    assert.equal(reversed.value.type, "times", "reversed search");
+    assert.deepEqual(
+      reversed.errors.map(({ path, value }) => [path, value]),
+      [["$input.time", { start: 1, end: 0 }]],
+    );
   });
 });
 
@@ -579,6 +594,20 @@ describe("AutoMovieEngineCompositionContact.prepareMarkContacts", (): void => {
     assert.throws((): void => {
         mark([receipt("solver", [step(1, 0.5, 0)])], 1);
       }, "an acting step with no duration is refused");
+    const prepared = AutoMovieEngineCompositionContact.prepareMarkContactsOutcome({
+      receipts: [
+        { ...receipt("solver", [step(1, 0.5, 0)]), id: "invalid" },
+        receipt("solver", [step(1, 0.5, 0.01)]),
+      ],
+      metresPerNewton: 0.002,
+    });
+    assert.ok(prepared.success);
+    const partial = prepared.value(1.005);
+    assert.equal(partial.success, false);
+    assert.deepEqual(partial.errors.map(({ kind, path, value }) => [kind, path, value]), [
+      ["range", "$input.receipts[0].samples[0].end", 1],
+    ]);
+    assert.deepEqual(partial.value, acting, "the valid receipt retains its actual arrows");
 
     // 5. A solved impulse that a dynamic side did not receive.
     function event(

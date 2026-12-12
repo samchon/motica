@@ -2,19 +2,19 @@ import {
   AutoMovieEngineVector3,
   type AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
-import type {
+import type { IAutoMovieMotionError, IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
-
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanForceExchangeEntry } from "../force-exchange/prepareHumanForceExchangeEntry";
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A throw's entry (tsukuri): the thrower's body moves so its fulcrum region
@@ -23,11 +23,11 @@ import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack"
 export function prepareAuthoredHumanForceEntry<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanForce.IEnter<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const start: number = props.phases.time(props.start);
   const end: number = props.phases.time(props.end);
   if (end <= start)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "to",
       value: props.end,
@@ -40,43 +40,39 @@ export function prepareAuthoredHumanForceEntry<Instant extends string>(
       },
       reason: `the entry ends at ${end.toFixed(3)} s, not after it starts at ${start.toFixed(3)} s`,
       fix: "name an end instant after the start",
-    });
+    }, context.offset + end);
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const entered: IAutoMovieVector3 = AutoMovieEngineVector3.add(
+  const shifted: ReturnType<typeof readHumanValidation<IAutoMovieVector3>> = readHumanValidation(context, (): IAutoMovieVector3 => AutoMovieEngineVector3.add(
     entry.root,
     prepareHumanForceExchangeEntry(context, {
       partner: props.partner,
       fulcrum: props.fulcrum,
       on: props.on,
     })(entry, context.offset + start),
-  );
-  const keys: readonly { time: number; value: IAutoMovieVector3 }[] = [
-    { time: start, value: entry.root },
-    { time: end, value: entered },
-    ...(props.phases.end > end
-      ? [{ time: props.phases.end, value: entered }]
-      : []),
+  ), start);
+  if (!shifted.success) return shifted;
+  const entered: IAutoMovieVector3 = shifted.value;
+  const keys: AutoMovieEngineMotionKeyCurve.IVectorKey[] = [
+    { type: "stop", time: start, value: entry.root },
+    { type: "stop", time: end, value: entered },
   ];
-  return prepareHumanPart({
+  if (props.phases.end > end)
+    keys.push({ type: "stop", time: props.phases.end, value: entered });
+  const heading: ReturnType<typeof humanPostureHeading> = humanPostureHeading(entry);
+  return { ...shifted, value: prepareHumanPart({
     tracks: [
       prepareHumanRootTrack({
         start,
         end: props.phases.end,
-        position: keys.map(
-          ({ time, value }): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
-            type: "stop",
-            time,
-            value,
-          }),
-        ),
+        position: keys,
         rotation: keys.map(
-          ({ time }): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
+          ({ time }: AutoMovieEngineMotionKeyCurve.IVectorKey): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
             type: "stop",
             time,
-            value: humanPostureHeading(entry),
+            value: heading,
           }),
         ),
       }),
     ],
-  });
+  }) };
 }

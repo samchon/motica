@@ -3,15 +3,23 @@ import {
   type IAutoMoviePlanContourSlabs64Props,
 } from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import type { AdmitContourIntervals64Ring } from "./AdmitContourIntervals64Ring";
-import type { AdmitContourIntervals64Slice } from "./AdmitContourIntervals64Slice";
 import type { IAdmitContourIntervals64Group } from "./IAdmitContourIntervals64Group";
+import { admitContourBrackets64 } from "./admitContourBrackets64";
 
 /** Admit explicit adjacent intervals, keeping independent usable groups. */
 export function admitContourIntervals64(
   props: IAutoMoviePlanContourSlabs64Props,
+  sourceOrdinalBySlab?: Map<number, number>,
+  slabs?: readonly (number | undefined)[],
 ): Map<number, IAutoMovieContourLoft64.IInterval> | undefined {
   if (props.intervals === undefined) return undefined;
+  if (slabs === undefined) {
+    const admitted: ReturnType<typeof admitContourBrackets64> = admitContourBrackets64(props.slices, props.intervals, props.declaredEvents);
+    if (!admitted.success) throw new Error(readGeometryFailureReason(admitted));
+    slabs = admitted.value;
+  }
   type Interval = IAutoMovieContourLoft64.IInterval;
   type Item = Interval["groups"][number];
   const result: Map<number, Interval> = new Map();
@@ -34,22 +42,19 @@ export function admitContourIntervals64(
       ],
     };
   }
-  for (const interval of props.intervals) {
-    const k: number = props.slices.findIndex(
-      (section: AdmitContourIntervals64Slice): boolean => section.y === interval.afterMm,
-    );
-    if (k < 1 || props.slices[k - 1].y !== interval.beforeMm)
-      throw new Error(
-        "Explicit contour interval addresses must select an adjacent saved pair",
-      );
+  for (const [sourceOrdinal, interval] of props.intervals.entries()) {
+    const k: number | undefined = slabs[sourceOrdinal];
+    if (k === undefined) continue;
     if (result.has(k)) {
       duplicated.add(k);
+      sourceOrdinalBySlab?.delete(k);
       result.set(
         k,
         unprocessed(k, "Explicit contour interval is declared more than once"),
       );
       continue;
     }
+    sourceOrdinalBySlab?.set(k, sourceOrdinal);
     const groups: IAdmitContourIntervals64Group[] = [];
     const reasons: Set<string>[] = [];
     const owners: [Map<number, Set<number>>, Map<number, Set<number>>] = [
@@ -149,14 +154,5 @@ export function admitContourIntervals64(
       k,
       unprocessed(k, "Explicit contour interval is declared more than once"),
     );
-  for (const event of props.declaredEvents) {
-    const k: number = props.slices.findIndex(
-      (section: AdmitContourIntervals64Slice): boolean => section.y === event.afterMm,
-    );
-    if (k < 1 || props.slices[k - 1].y !== event.beforeMm)
-      throw new Error(
-        "Explicit contour events require adjacent saved brackets",
-      );
-  }
   return result;
 }

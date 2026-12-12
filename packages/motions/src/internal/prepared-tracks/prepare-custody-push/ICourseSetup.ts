@@ -1,12 +1,13 @@
 import type {
-  IAutoMovieMotionHumanPosture,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
+
+import type { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 
 /** The fixed inputs to preparing the course. */
 export interface ICourseSetup {
   start: number;
   end: number;
   entry: IAutoMovieRigidTransform;
-  beneath: (t: number) => IAutoMovieMotionHumanPosture;
+  beneath?: ReturnType<typeof prepareHumanBeneathObservation>;
 }

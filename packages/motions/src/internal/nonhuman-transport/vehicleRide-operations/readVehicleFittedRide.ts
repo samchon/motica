@@ -3,9 +3,10 @@ import type {
   IAutoMovieMotionGround,
   IAutoMovieMotionGroundFit,
   IAutoMovieMotionTrajectory,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 import type { ISupport } from "./ISupport";
 import type { VehicleFittedRide } from "./VehicleFittedRide";
@@ -19,7 +20,7 @@ export function readVehicleFittedRide(
   trajectory: IAutoMovieMotionTrajectory.IPlan,
   contacts: readonly IAutoMovieVector3[],
   result: "placement" | "residuals",
-): VehicleFittedRide | IAutoMovieMotionVehicleDriveFailure {
+): VehicleFittedRide | VehicleDriveRefusal {
   const fit:
     | ReturnType<typeof AutoMovieEngineMotionGroundFit.prepareFit>
     | ReturnType<typeof AutoMovieEngineMotionGroundFit.preparePlacement> =
@@ -29,9 +30,7 @@ export function readVehicleFittedRide(
   function at(
     state: IAutoMovieMotionTrajectory.IState,
     t: number,
-  ):
-    | IAutoMovieMotionGroundFit.ISuccess<ISupport>
-    | IAutoMovieMotionGroundFit.IFailure {
+  ): IAutoMovieMotionGroundFit.IResult<ISupport> {
     return fit(state.placement, surface(t));
   }
   const start: number = trajectory.knots[0]!;
@@ -39,17 +38,21 @@ export function readVehicleFittedRide(
   if (!probe.success)
     return {
       success: false,
-      axis: "vehicle.samples",
-      value: contacts.length,
-      feasible: null,
-      reason: probe.reason,
-      fix: "give at least three support points not on one line",
+      value: null,
+      errors: probe.errors.map((error) => ({
+        ...error,
+        path: error.path.replace(/^\$input\.contacts/, "$input.vehicle.samples"),
+        location: { ...error.location, filmTime: start },
+        feasible: null,
+      })),
     };
-  // The probe admitted the points, and a fit depends on nothing else that
-  // can fail, so every later read succeeds.
+  // The probe admits the support layout. Keep the surface's authored clock for later poses.
   return (
     state: IAutoMovieMotionTrajectory.IState,
     t: number,
-  ): ISupport =>
-    (at(state, t) as IAutoMovieMotionGroundFit.ISuccess<ISupport>).value;
+  ): ISupport => {
+    const shown: ReturnType<typeof at> = at(state, t);
+    if (!shown.success) throw new Error(shown.errors.map(({ path, reason }) => `${path}: ${reason}`).join(". "));
+    return shown.value;
+  };
 }

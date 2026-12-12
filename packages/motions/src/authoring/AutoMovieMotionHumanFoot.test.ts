@@ -1,3 +1,24 @@
+import type {
+  AutoMovieHumanSide,
+  IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
+  IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanFoot,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanSeated,
+  IAutoMovieMotionHumanVerdicts,
+  IAutoMovieQuaternion,
+  IAutoMovieResult,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeUprightPiano } from "@automovie/archetypes";
@@ -9,23 +30,6 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanSide,
-  IAutoMovieAffordance,
-  IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanFoot,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanSeated,
-  IAutoMovieMotionHumanVerdicts,
-  IAutoMovieQuaternion,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -38,7 +42,6 @@ import {
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanVerdicts,
 } from "../index";
 import {
@@ -47,7 +50,9 @@ import {
 import {
   prepareHumanFootOffset,
 } from "../internal/jump/prepareHumanFootOffset";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -113,13 +118,13 @@ describe("foot", () => {
   function act(
     context: IAutoMovieMotionHumanActionContext,
     phases: Parameters<typeof AutoMovieMotionHumanBase.entered>[1]["phases"],
-    parts: IAutoMovieMotionHumanPreparedPart[],
+    parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[],
   ): ReadPosture {
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts,
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(context.body, motion);
     return (time) => read(time, [], undefined, context.entry.posture);
   }
@@ -162,13 +167,13 @@ describe("foot", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "on" | "off"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lead", length: 0.3, still: true, event: false },
         { name: "on", length: 1.2, still: true },
         { name: "off", length: 0.3, still: true },
       ],
-    });
+    }));
     const on: number = phases.time("on");
     const off: number = phases.time("off");
     const middle: number = (on + off) / 2;
@@ -224,7 +229,7 @@ describe("foot", () => {
       end: "off" as const,
     };
     const plantPart: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanFoot.plant(context, plantProps);
+      requireMotionValue(AutoMovieMotionHumanFoot.plant(context, plantProps));
     const planted: ReadPosture = act(context, phases, [plantPart]);
     const held: FootFrame = leg(planted, "left", middle);
     assert.ok(vclose(socket(held, "left", "sole"), placed, 1e-9), "the planted sole bears on the frame's origin");
@@ -264,17 +269,13 @@ describe("foot", () => {
       body.rest[AutoMovieEngineBoneIndex.leftUpperLeg]!,
       body.rest[AutoMovieEngineBoneIndex.leftFoot]!,
     );
-    const far: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        act(context, phases, [
-          AutoMovieMotionHumanFoot.plant(context, {
-            ...plantProps,
-            target: world({ x: sole.x, y: 0, z: sole.z + 2 }, turn),
-          }),
-        ]),
+    const far: IAutoMovieMotionError = readMotionFinding(
+      AutoMovieMotionHumanFoot.plant(context, {
+        ...plantProps,
+        target: world({ x: sole.x, y: 0, z: sole.z + 2 }, turn),
+      }),
     );
-    assert.ok(far?.kind === "reach" &&
+    assert.ok(far.kind === "reach" &&
         far.axis === "target" &&
         far.feasible?.kind === "range" &&
         far.feasible.maximum === legLength, "an unreachable plant is refused by reach on target");
@@ -285,14 +286,14 @@ describe("foot", () => {
       ["heel", 10, 1],
     ] as const) {
       const rocked: ReadPosture = act(context, phases, [
-        AutoMovieMotionHumanFoot.rock(context, {
+        requireMotionValue(AutoMovieMotionHumanFoot.rock(context, {
           phases,
           side: "left",
           point,
           angle,
           start: "on",
           end: "off",
-        }),
+        })),
       ]);
       const start: FootFrame = leg(base, "left", on);
       const before = humanFootHeadingPitch(start.rotation!);
@@ -311,8 +312,8 @@ describe("foot", () => {
 
     // 5: rock refusals and the boundary.
     const ankle = AutoMovieMotionHumanLimits.of(context).joints.leftFoot!.flexion;
-    const rockBy = (point: "ball" | "heel", angle: number) => () =>
-      AutoMovieMotionHumanFoot.rock(context, {
+    function rockBy(point: "ball" | "heel", angle: number): ReturnType<typeof AutoMovieMotionHumanFoot.rock> {
+      return AutoMovieMotionHumanFoot.rock(context, {
         phases,
         side: "left",
         point,
@@ -320,24 +321,19 @@ describe("foot", () => {
         start: "on",
         end: "off",
       });
+    }
     for (const [point, room] of [
       ["ball", -ankle.minimum],
       ["heel", ankle.maximum],
     ] as const) {
-      const beyond: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        rockBy(point, room + 1e-6),
-      );
-      assert.ok(beyond?.kind === "parameter" &&
+      const beyond: IAutoMovieMotionError = readMotionFinding(rockBy(point, room + 1e-6));
+      assert.ok(beyond.kind === "parameter" &&
           beyond.axis === "angle" &&
           beyond.feasible?.kind === "range" &&
           beyond.feasible.maximum === room, `a ${point} rock beyond the ankle's range is refused on angle`);
-      assert.ok(captureRefusal(AutoMovieMotionHumanRefusal, rockBy(point, room)) === null, `a ${point} rock exactly at the ankle's range is accepted`);
+      assert.ok(rockBy(point, room).success, `a ${point} rock exactly at the ankle's range is accepted`);
     }
-    const disordered: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanFoot.rock(context, {
+    const disordered: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanFoot.rock(context, {
           phases,
           side: "left",
           point: "ball",
@@ -346,9 +342,8 @@ describe("foot", () => {
           peak: "off",
           holdEnd: "on",
           end: "end",
-        }),
-    );
-    assert.ok(disordered?.kind === "parameter" && disordered.axis === "until", "an until before the peak is refused on until");
+        }));
+    assert.ok(disordered.kind === "parameter" && disordered.axis === "until", "an until before the peak is refused on until");
 
     // 6: pivot on the ball, mirrored by side.
     for (const [side, outward] of [
@@ -382,7 +377,8 @@ describe("foot", () => {
     // 7: pivot refusals and the boundary.
     const twist =
       AutoMovieMotionHumanLimits.of(context).joints.leftUpperLeg!.twist;
-    const pivotBy = (yaw: number) => () =>
+    const pivotBy: (yaw: number) => ReturnType<typeof AutoMovieMotionHumanFoot.pivot> =
+      (yaw: number): ReturnType<typeof AutoMovieMotionHumanFoot.pivot> =>
       AutoMovieMotionHumanFoot.pivot(context, {
         phases,
         side: "left",
@@ -391,17 +387,15 @@ describe("foot", () => {
         start: "on",
         end: "off",
       });
-    const overTurned: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const overTurned: IAutoMovieMotionError = readMotionFinding(
       pivotBy(twist.maximum + 1e-6),
     );
-    assert.ok(overTurned?.kind === "parameter" &&
+    assert.ok(overTurned.kind === "parameter" &&
         overTurned.axis === "yaw" &&
         overTurned.feasible?.kind === "range" &&
         overTurned.feasible.minimum === twist.minimum &&
         overTurned.feasible.maximum === twist.maximum, "a pivot beyond the hip's twist is refused on yaw");
-    assert.ok(captureRefusal(AutoMovieMotionHumanRefusal, pivotBy(twist.maximum)) ===
-        null, "a pivot exactly at the hip's twist is accepted");
+    assert.ok(pivotBy(twist.maximum).success, "a pivot exactly at the hip's twist is accepted");
 
     // 8: sample order.
     const forward: string[] = samples.map((t) => JSON.stringify(planted(t)));
@@ -420,12 +414,12 @@ describe("foot", () => {
     };
     const swing: ReadPosture = act(context, phases, [
       AutoMovieMotionHumanFoot.pivot(context, { ...gait, yaw: 30 }),
-      AutoMovieMotionHumanFoot.rock(context, {
+      requireMotionValue(AutoMovieMotionHumanFoot.rock(context, {
         ...gait,
         angle: 20,
         peak: "on",
         end: "off",
-      }),
+      })),
     ]);
     const start: FootFrame = leg(base, "left", 0);
     const angles: ReturnType<typeof humanFootHeadingPitch> =
@@ -471,12 +465,12 @@ describe("foot bounce slide", () => {
       body,
       {},
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "bounce" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "bounce", length: 1.25, fixed: true },
         { name: "rest", length: 0.25, fixed: true },
       ],
-    });
+    }));
     const lift: number = 0.015;
     const props = {
       phases,
@@ -487,15 +481,15 @@ describe("foot bounce slide", () => {
       lift,
     } as const;
     const part: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanFoot.bounce(context, props);
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      requireMotionValue(AutoMovieMotionHumanFoot.bounce(context, props));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const sockets = AutoMovieMotionHumanFoot.prepareSockets(context, {
       side: "left",
@@ -547,38 +541,38 @@ describe("foot bounce slide", () => {
     assert.equal(part.contacts[0]?.kind, "plant");
     assert.equal(part.contacts[0]?.socket, "ball");
     assert.deepEqual(
-      refusal(() => AutoMovieMotionHumanFoot.bounce(standing, props)),
+      refusal(AutoMovieMotionHumanFoot.bounce(standing, props)),
       ["base", "base"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.bounce(context, { ...props, end: "bounce" }),
       ),
       ["parameter", "to"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.bounce(context, { ...props, rate: 0 }),
       ),
       ["parameter", "rate"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.bounce(context, { ...props, lift: 1 }),
       ),
       ["reach", "lift"],
     );
 
-    const countedPhases = AutoMovieMotionHumanPhases.sequence(context, {
+    const countedPhases: IAutoMovieMotionHumanPhases<"start" | "end" | "bounce" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "bounce",
-          length: AutoMovieMotionHumanFoot.bounceDuration({ count: 3, rate: 5 }),
+          length: requireMotionValue(AutoMovieMotionHumanFoot.bounceDuration({ count: 3, rate: 5 })),
           fixed: true,
         },
         { name: "rest", length: 0.15, fixed: true },
       ],
-    });
+    }));
     const countedProps = {
       phases: countedPhases,
       start: "bounce",
@@ -587,12 +581,13 @@ describe("foot bounce slide", () => {
       count: 3,
       angle: 6,
     } as const;
-    const counted = AutoMovieMotionHumanFoot.bounce(context, countedProps);
-    const countedMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const counted: IAutoMovieMotionHumanPreparedPart =
+      requireMotionValue(AutoMovieMotionHumanFoot.bounce(context, countedProps));
+    const countedMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases: countedPhases,
-      base: AutoMovieMotionHumanBase.seat(context, { phases: countedPhases }),
+      base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases: countedPhases })),
       parts: [counted],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, countedMotion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const bones = body.poseResolution.prepareBones(["leftFoot"]);
@@ -631,13 +626,13 @@ describe("foot bounce slide", () => {
       nclose(counted.events.find(({ name }) => name === "heelPeak")!.time, 0.1),
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.bounce(context, { ...countedProps, count: 2.5 }),
       ),
       ["parameter", "count"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.bounce(context, { ...countedProps, angle: 180 }),
       ),
       ["reach", "angle"],
@@ -659,12 +654,12 @@ describe("foot bounce slide", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const distance: number = 0.05;
     function prepare(context: IAutoMovieMotionHumanActionContext) {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "slide" | "stop"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "slide", length: 1, fixed: true },
           { name: "stop", length: 0.25, fixed: true },
         ],
-      });
+      }));
       return {
         phases,
         side: "left",
@@ -675,11 +670,11 @@ describe("foot bounce slide", () => {
     }
     function template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
       const props = prepare(context);
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: props.phases,
         base: AutoMovieMotionHumanBase.entered(context, props),
-        parts: [AutoMovieMotionHumanFoot.slide(context, props)],
-      });
+        parts: [requireMotionValue(AutoMovieMotionHumanFoot.slide(context, props))],
+      }));
     }
     const take: AutoMovieMotionHumanPerformance = new AutoMovieMotionHumanPerformance({
       seed: "foot-slide",
@@ -734,10 +729,10 @@ describe("foot bounce slide", () => {
 
     const props = prepare(context);
     for (const socket of ["ball", "heel"] as const) {
-      const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanFoot.slide(
+      const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFoot.slide(
         context,
         { ...props, part: socket },
-      );
+      ));
       assert.deepEqual(
         part.contacts.map((contact) => [
           contact.kind,
@@ -752,13 +747,13 @@ describe("foot bounce slide", () => {
       );
     }
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.slide(context, { ...props, end: "slide" }),
       ),
       ["parameter", "to"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.slide(context, {
           ...props,
           along: { x: 0, y: 0.1, z: 0 },
@@ -767,7 +762,7 @@ describe("foot bounce slide", () => {
       ["parameter", "along"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.slide(context, {
           ...props,
           along: { x: 0, y: 0, z: 2 },
@@ -799,7 +794,7 @@ describe("foot bounce slide", () => {
     });
     const released: IAutoMovieMotionHumanFoot.ISocket[] = sockets();
     const [heel, ball] = released;
-    const piano = AutoMovieArchetypeUprightPiano.create();
+    const piano = requireArchetypeFixture(AutoMovieArchetypeUprightPiano.create());
     const plate = piano.affordances.find(({ id }) => id === "damperPedal")!;
     const hinge = piano.affordances.find(({ id }) => id === "damperPedalHinge")!;
     const rotation = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(
@@ -831,9 +826,9 @@ describe("foot bounce slide", () => {
       );
     }
     const context: IAutoMovieMotionHumanActionContext = on(placement);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "pedal"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "pedal", length: 2, fixed: true }],
-    });
+    }));
     const props = {
       phases,
       side: "right",
@@ -844,18 +839,18 @@ describe("foot bounce slide", () => {
         { start: 1.25, end: 1.5, share: 0.25 },
       ],
     } as const;
-    const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanFoot.pedal(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFoot.pedal(
       context,
       props,
-    );
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const beneath: IAutoMovieMotionHumanPosture = context.entry.posture;
     const show = (t: number): IAutoMovieMotionHumanFoot.ISocket[] =>
@@ -936,7 +931,7 @@ describe("foot bounce slide", () => {
       point: "damperPedal",
     });
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.pedal(context, {
           ...props,
           articulation: "damperPedal",
@@ -945,7 +940,7 @@ describe("foot bounce slide", () => {
       ["affordance", "articulation"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.pedal(context, {
           ...props,
           presses: [props.presses[0], { start: 0.75, end: 1 }],
@@ -954,7 +949,7 @@ describe("foot bounce slide", () => {
       ["parameter", "presses[1]"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.pedal(context, {
           ...props,
           presses: [{ ...props.presses[0], share: 1.01 }],
@@ -963,7 +958,7 @@ describe("foot bounce slide", () => {
       ["parameter", "presses[0]"],
     );
     assert.deepEqual(
-      refusal(() =>
+      refusal(
         AutoMovieMotionHumanFoot.pedal(
           on({
             ...placement,
@@ -1027,10 +1022,10 @@ describe("foot bounce slide", () => {
         props: [prop],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "pedal"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "pedal", length: 1, fixed: true }],
-    });
-    const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanFoot.pedal(
+    }));
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanFoot.pedal(
       context,
       {
         phases,
@@ -1040,15 +1035,15 @@ describe("foot bounce slide", () => {
         articulation: "plate",
         presses: [{ start: 0.5, end: 0.5 }],
       },
-    );
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
-        base: AutoMovieMotionHumanBase.seat(context, { phases }),
+        base: requireMotionValue(AutoMovieMotionHumanBase.seat(context, { phases })),
         parts: [part],
       },
-    );
+    ));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(
       body,
@@ -1115,7 +1110,7 @@ describe("foot bounce slide", () => {
       depth: 0.45,
     };
     const seated: IAutoMovieMotionHumanBase.IPreparedSeating =
-      AutoMovieMotionHumanBase.prepareSeating(standing, { seat });
+      requireMotionValue(AutoMovieMotionHumanBase.prepareSeating(standing, { seat }));
     return motionActionContext(
       body,
       {},
@@ -1135,12 +1130,9 @@ describe("foot bounce slide", () => {
   }
 
   /** Read the refusal kind and input axis from the public boundary. */
-  function refusal(run: () => unknown): readonly (string | undefined)[] {
-    const caught: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      run,
-    );
-    return [caught?.kind, caught?.axis];
+  function refusal(result: IAutoMovieResult<unknown, IAutoMovieMotionError>): readonly [string, string] {
+    const finding: IAutoMovieMotionError = readMotionFinding(result);
+    return [finding.kind, finding.axis];
   }
 
   test("Check prepared foot actions against displayed soles, pedals and contact windows", async () => {

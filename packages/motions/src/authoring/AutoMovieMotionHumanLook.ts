@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
@@ -98,14 +97,13 @@ export namespace AutoMovieMotionHumanLook {
    *
    * @param context The performer, entry and variation streams.
    * @param props The target, field, cue, recruitment and timing.
-   * @returns The phases and the variation reads used to time them.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `yaw` outside the
+   * @returns The phases and their variation reads, or a `parameter` finding on `yaw` outside the
    *   uncued field, or on `duration` for a nonpositive authored duration.
    */
   export function orienting(
     context: IAutoMovieMotionHumanActionContext,
     props: IOrienting,
-  ): IOriented {
+  ): ReturnType<typeof prepareHumanOrientingResponse> {
     return prepareHumanOrientingResponse(context, props);
   }
 
@@ -131,9 +129,8 @@ export namespace AutoMovieMotionHumanLook {
    * @param props The target, the recruit and the cue.
    * @returns The reader, at `t` seconds of the action and on the posture the
    *   shift starts from, the entry's when absent: the direction, degrees, and
-   *   the parts' turn times, seconds.
-   * @throws {AutoMovieMotionHumanRefusal} As `AutoMovieMotionHumanFrame.prepareAt`
-   *   refuses the target (fix: name a target the act can read).
+   *   the parts' turn times, seconds. A target refusal retains its frame
+   *   findings and leaves no measurement.
    */
   export function prepareMeasure(
     context: IAutoMovieMotionHumanActionContext,
@@ -141,10 +138,7 @@ export namespace AutoMovieMotionHumanLook {
       IAutoMovieMotionHumanLook.IMeasure,
       "target" | "recruit" | "cue"
     >,
-  ): (
-    t: number,
-    posture?: IAutoMovieMotionHumanPosture,
-  ) => IAutoMovieMotionHumanLook.IMeasured {
+  ): ReturnType<typeof prepareMeasureHumanGaze> {
     return prepareMeasureHumanGaze(context, props);
   }
 
@@ -187,7 +181,8 @@ export namespace AutoMovieMotionHumanLook {
    * than its fall after the decisive instant, within the act; the reading is
    * the part's `variations`. Skill reaches the look only there.
    *
-   * The gaze is fitted on the posture the act was entered in, once per key.
+   * Fit the gaze on the displayed motion beneath it. A tracking look
+   * refines its prepared pursuit between the parts' settled times.
    * The part is joint tracks, each weighed by its part's ramps at `peak`, so
    * the look leaves and returns to the posture before it continuously: the
    * eyes' and, unless `recruit` is `eyes`, the neck's and the head's angles
@@ -199,8 +194,8 @@ export namespace AutoMovieMotionHumanLook {
    * @param context The occurrence's context.
    * @param props The phases, the window, the target, the recruit, the tracking,
    *   the reaction delay and the hanging arms.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, as the phases' influence
+   * @returns The prepared part, or original findings with any gaze tracks
+   *   certified before the refusal. `parameter`, as the phases' influence
    *   refuses its window: on `to` when it does not follow `from`, on `rise` or
    *   `fall` when the ramps exceed the window, on `peak` outside 0 to 1 (fix:
    *   close the window after it opens, with ramps that fit and a peak from 0 to
@@ -210,7 +205,7 @@ export namespace AutoMovieMotionHumanLook {
   export function at<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLook.IAt<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanLookAt<Instant>> {
     return prepareHumanLookAt<Instant>(context, props);
   }
 
@@ -241,8 +236,7 @@ export namespace AutoMovieMotionHumanLook {
    *
    * @param context The occurrence's proficiency and variation streams.
    * @param props The phases, the window and the roll.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, as the phases' influence
+   * @returns The part, or a `parameter` finding when the phases' influence
    *   refuses its window: on `to` when it does not follow `from`, on `rise` or
    *   `fall` when the ramps exceed the window, on `peak` outside 0 to 1 (fix:
    *   close the window after it opens, with ramps that fit and a peak from 0 to
@@ -251,7 +245,7 @@ export namespace AutoMovieMotionHumanLook {
   export function tilt<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLook.ITilt<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanLookTilt> {
     return prepareHumanLookTilt<Instant>(context, props);
   }
 
@@ -290,8 +284,7 @@ export namespace AutoMovieMotionHumanLook {
    * @param context The occurrence's context.
    * @param props The phases, the window, the effector and its axis, the
    *   chain's root, the target, the tracking and the reaction delay.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `root` when the
+   * @returns The part, or a `parameter` finding on `root` when the
    *   carrying bone does not descend from it (fix: name the carrying bone or
    *   one of its ancestors); `affordance` on `effector.prop` when no hand holds
    *   the prop as the act begins, and on `effector.site` for a site the prop
@@ -306,7 +299,7 @@ export namespace AutoMovieMotionHumanLook {
   export function aim<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLook.IAim<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanLookAim<Instant>> {
     return prepareHumanLookAim<Instant>(context, props);
   }
 
@@ -333,14 +326,13 @@ export namespace AutoMovieMotionHumanLook {
    *
    * @param props The participant, the turns, each turn's partner, the stream,
    *   the eye height and whether the last glance releases.
-   * @returns The gaze layers, in time order.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `turns.start` below
+   * @returns The gaze layers in time order, or a `parameter` finding on `turns.start` below
    *   zero, `turns.end` outside the finite seconds after the turn's start, or
    *   `turns.anchor` for an empty or repeated anchor.
    */
   export function glances(
     props: IAutoMovieMotionHumanLook.IGlances,
-  ): IAutoMovieMotionHumanGaze.ILayer[] {
+  ): ReturnType<typeof prepareHumanGlances> {
     return prepareHumanGlances(props);
   }
 
@@ -352,15 +344,14 @@ export namespace AutoMovieMotionHumanLook {
    * releases its last glance at the turn's end.
    *
    * @param props The participant, group roster, ordered spans, stream and eye height.
-   * @returns Time-ordered gaze requests on the film clock.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` when the viewer,
+   * @returns Time-ordered gaze requests on the film clock, or a `participant` finding when the viewer,
    *   speaker or addressee is outside the roster. `parameter` for an empty
    *   or repeated participant id, a self-addressed turn, a nonpositive eye
    *   height, an unordered or overlapping turn, an invalid end or anchor.
    */
   export function groupGlances(
     props: IAutoMovieMotionHumanConversation.IGroupGaze,
-  ): IAutoMovieMotionHumanGaze.ILayer[] {
+  ): ReturnType<typeof planGroupGlances> {
     return planGroupGlances(props);
   }
 
@@ -374,11 +365,12 @@ export namespace AutoMovieMotionHumanLook {
    * nothing.
    *
    * @param props The layers and the window.
-   * @returns The share, in [0, 1].
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a nonfinite `start`
-   *   or an `end` outside the finite seconds after `start`.
+   * @returns The share in [0, 1], or a `parameter` finding when `end`
+   *   does not follow `start`.
    */
-  export function share(props: IAutoMovieMotionHumanLook.IShare): number {
+  export function share(
+    props: IAutoMovieMotionHumanLook.IShare,
+  ): ReturnType<typeof readHumanGazeShare> {
     return readHumanGazeShare(props);
   }
 }

@@ -39,6 +39,8 @@ export namespace IAutoMovieMarkBalance {
      * Nonempty support points in world metres, borrowed without mutation. Empty
      * input throws; XZ defines the convex hull while each point's y is retained
      * for drawing.
+     *
+     * @minItems 1
      */
     support: readonly IAutoMovieVector3[];
   }

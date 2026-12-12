@@ -106,7 +106,11 @@ export namespace AutoMovieViewerInspectorPlayhead {
     /** Whether the loop advances the playhead. */
     playing: boolean;
 
-    /** Subject seconds played per wall second, positive. */
+    /**
+     * Subject seconds played per wall second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /**

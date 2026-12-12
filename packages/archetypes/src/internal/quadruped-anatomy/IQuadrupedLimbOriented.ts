@@ -1,5 +1,6 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import type { IQuadrupedLimbFold } from "./IQuadrupedLimbFold";
 import type { IQuadrupedLimbRange } from "./IQuadrupedLimbRange";
 
 /** A terminal position/direction effector using the final bar length. */
@@ -9,6 +10,9 @@ export interface IQuadrupedLimbOriented {
    * degenerate or unrepresentable carriage throws RangeError.
    */
   range: (fold: number) => IQuadrupedLimbRange;
+
+  /** Prepare the lower resultant once for fits that compare possible roots. */
+  prepare: (fold: number) => IQuadrupedLimbFold;
 
   /**
    * Convert a terminal endpoint to its ankle target, metres in model space.

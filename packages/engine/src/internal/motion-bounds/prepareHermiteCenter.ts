@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectoryInterval,
   IAutoMovieResolveContactEventsPolynomialPath,
 } from "@automovie/interface";
@@ -34,7 +34,7 @@ export function prepareHermiteCenter(
   path: IAutoMovieResolveContactEventsPolynomialPath,
   shape: IRoundShape,
   axis: string,
-): IAutoMovieMotionPreparationSuccess<IHermiteCenterPath> | RefusedPath {
+): IAutoMovieResult.ISuccess<IHermiteCenterPath, never> | RefusedPath {
   const rotated: FractionVector | undefined = center(
     { position: { x: 0, y: 0, z: 0 }, rotation: path.rotation },
     shape.offset,

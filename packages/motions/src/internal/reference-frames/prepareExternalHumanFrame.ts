@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieRigidTransform,
@@ -24,7 +23,9 @@ export function prepareExternalHumanFrame(
   );
   if (isWorldTree(target)) return read();
   return {
-    at: (t: number): IAutoMovieRigidTransform => read().at(t),
-    sample: (t: number): IAutoMovieMotionFrameSample => read().sample(t),
+    pose: (t: number): IAutoMovieRigidTransform => read().pose(t),
+    at: (t: number): ReturnType<IHumanFrameReader["at"]> =>
+      read().at(t),
+    sample: (t: number): ReturnType<IHumanFrameReader["sample"]> => read().sample(t),
   };
 }

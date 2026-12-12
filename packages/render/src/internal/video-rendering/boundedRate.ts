@@ -1,4 +1,4 @@
-import type { IAutoMoviePlanVideoEncodingResult } from "@automovie/interface";
+import type { IAutoMovieProductionFrameRate } from "@automovie/interface";
 
 /**
  * Finds the nearest rational under simultaneous numerator and denominator
@@ -8,7 +8,7 @@ export function boundedRate(
   numerator: bigint,
   denominator: bigint,
   limit: bigint,
-): IAutoMoviePlanVideoEncodingResult["frameRate"] {
+): IAutoMovieProductionFrameRate {
   let previousNumerator: bigint = 0n;
   let previousDenominator: bigint = 1n;
   let currentNumerator: bigint = 1n;
@@ -44,5 +44,8 @@ export function boundedRate(
     currentDenominator = nextDenominator;
     [numerator, denominator] = [denominator, numerator % denominator];
   }
-  return [Number(currentNumerator), Number(currentDenominator)];
+  return {
+    numerator: Number(currentNumerator),
+    denominator: Number(currentDenominator),
+  };
 }

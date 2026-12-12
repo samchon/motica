@@ -2,8 +2,8 @@ import type { IAutoMovieMotionHumanEffort } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { modifiers } from "./modifiers";
+import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 test("a neutral or absent Effort leaves every law unchanged", () => {
   const neutral: IAutoMovieMotionHumanEffort.IModifiers = {
@@ -61,7 +61,7 @@ test("refuses a factor outside [-1, 1] on its own axis", () => {
     assert.throws(
       () => modifiers(effort),
       (error: unknown): boolean => {
-        assert.ok(error instanceof AutoMovieMotionHumanRefusal);
+        assert.ok(isHumanMotionAbort(error));
         assert.equal(error.kind, "parameter");
         assert.equal(error.axis, `effort.${name}`);
         assert.equal(error.value, Object.values(effort)[0]);

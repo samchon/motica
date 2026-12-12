@@ -54,37 +54,17 @@ export function createSurfaceAppearance(
         | undefined = originalGeometry.getAttribute("position");
       if (!position)
         throw new Error("Surface appearance requires actual vertex positions");
-      const adapter: ISurfaceVertexAdapter = createSurfaceVertexAdapter(
-        surface.mesh,
-      );
-      const sourcePositions: number[] = Array.from(
-        { length: position.count * 3 },
-        (_: unknown, index: number): number =>
-          index % 3 === 0
-            ? position.getX(Math.floor(index / 3))
-            : index % 3 === 1
-              ? position.getY(Math.floor(index / 3))
-              : position.getZ(Math.floor(index / 3)),
-      );
       const previousColor:
         | THREE.BufferAttribute
         | THREE.InterleavedBufferAttribute
         | undefined = originalGeometry.getAttribute("color");
-      const sourceColors: number[] = Array.from(
-        { length: position.count * 3 },
-        (_: unknown, index: number): number =>
-          !previousColor
-            ? 1
-            : index % 3 === 0
-              ? previousColor.getX(Math.floor(index / 3))
-              : index % 3 === 1
-                ? previousColor.getY(Math.floor(index / 3))
-                : previousColor.getZ(Math.floor(index / 3)),
+      const positions: Float32Array = copySurfaceVertices(
+        position,
+        position.count,
       );
-      if (sourcePositions.some(exceedsF32) || sourceColors.some(exceedsF32))
-        throw new Error("Surface source exceeds GPU f32 range");
-      const positions: Float32Array = Float32Array.from(sourcePositions);
-      const colors: Float32Array = Float32Array.from(sourceColors);
+      const colors: Float32Array = previousColor
+        ? copySurfaceVertices(previousColor, position.count)
+        : new Float32Array(positions.length).fill(1);
       const geometry: THREE.BufferGeometry = originalGeometry.clone();
       const materials: THREE.Material[] = source.map(
         (material: (typeof source)[number]): THREE.Material => {
@@ -118,7 +98,7 @@ export function createSurfaceAppearance(
         positions,
         colors,
         moved: false,
-        adapter,
+        adapter: null,
       });
       surface.mesh.geometry = geometry;
       surface.mesh.material = isMaterial(
@@ -144,56 +124,79 @@ export function createSurfaceAppearance(
           record.geometry,
           "color",
         );
-        position.copyArray(record.positions);
-        if (record.moved) {
+        const restored: boolean = record.moved;
+        if (restored) {
+          position.copyArray(record.positions);
           position.needsUpdate = true;
           if (isAutoMovieSkinnedMesh(record.mesh)) record.mesh.invalidatePose();
         }
+        const adapter: ISurfaceVertexAdapter | null =
+          input.space === "posed-mesh"
+            ? (record.adapter ??= createSurfaceVertexAdapter(record.mesh))
+            : null;
         let moved: boolean = false;
+        let posedDisplacement:
+          | ReturnType<ISurfaceVertexAdapter["prepareDisplacement"]>
+          | undefined;
         for (let index: number = 0; index < position.count; index++) {
-          const point: IAutoMovieVector3 = {
-            x: record.positions[index * 3]!,
-            y: record.positions[index * 3 + 1]!,
-            z: record.positions[index * 3 + 2]!,
-          };
-          const sampledPoint: IAutoMovieVector3 =
-            input.space === "posed-mesh" ? record.adapter.point(index) : point;
+          const offset: number = index * 3;
+          const sourceX: number = record.positions[offset]!;
+          const sourceY: number = record.positions[offset + 1]!;
+          const sourceZ: number = record.positions[offset + 2]!;
+          const point: IAutoMovieVector3 = adapter
+            ? adapter.point(index)
+            : { x: sourceX, y: sourceY, z: sourceZ };
           const sample: ReturnType<typeof input.sample> = input.sample(
             record.bone,
-            sampledPoint,
+            point,
             seconds,
             record.mesh,
           );
 
-          const delta: IAutoMovieVector3 =
-            input.space === "posed-mesh" &&
-            (sample.displacement.x !== 0 ||
-              sample.displacement.y !== 0 ||
-              sample.displacement.z !== 0)
-              ? record.adapter.displacement(index, sample.displacement)
-              : sample.displacement;
-          const values: number[] = [
-            point.x + delta.x,
-            point.y + delta.y,
-            point.z + delta.z,
-            record.colors[index * 3]! * sample.color[0],
-            record.colors[index * 3 + 1]! * sample.color[1],
-            record.colors[index * 3 + 2]! * sample.color[2],
-          ];
-          if (values.some(exceedsF32))
+          const displacement: IAutoMovieVector3 = sample.displacement;
+          const displaces: boolean =
+            displacement.x !== 0 || displacement.y !== 0 || displacement.z !== 0;
+          let x: number = sourceX;
+          let y: number = sourceY;
+          let z: number = sourceZ;
+          if (displaces) {
+            const delta: IAutoMovieVector3 = adapter
+              ? (posedDisplacement ??= adapter.prepareDisplacement())(
+                  index,
+                  displacement,
+                )
+              : displacement;
+            x += delta.x;
+            y += delta.y;
+            z += delta.z;
+          }
+          const red: number = record.colors[offset]! * sample.color[0];
+          const green: number = record.colors[offset + 1]! * sample.color[1];
+          const blue: number = record.colors[offset + 2]! * sample.color[2];
+          if (
+            (displaces && (exceedsF32(x) || exceedsF32(y) || exceedsF32(z))) ||
+            exceedsF32(red) ||
+            exceedsF32(green) ||
+            exceedsF32(blue)
+          )
             throw new Error(
               `The surface vertex result for ${record.bone} exceeds GPU f32 range`,
             );
-          position.setXYZ(index, values[0]!, values[1]!, values[2]!);
-          color.setXYZ(index, values[3]!, values[4]!, values[5]!);
-          moved ||=
-            position.getX(index) !== point.x ||
-            position.getY(index) !== point.y ||
-            position.getZ(index) !== point.z;
+          if (displaces) {
+            x = Math.fround(x);
+            y = Math.fround(y);
+            z = Math.fround(z);
+            if (x !== sourceX || y !== sourceY || z !== sourceZ) {
+              position.setXYZ(index, x, y, z);
+              record.moved = true;
+              moved = true;
+            }
+          }
+          color.setXYZ(index, red, green, blue);
         }
         if (moved) position.needsUpdate = true;
         color.needsUpdate = true;
-        if (moved || record.moved) {
+        if (moved || restored) {
           record.geometry.computeVertexNormals();
           record.geometry.computeBoundingSphere();
           record.geometry.computeBoundingBox();
@@ -206,4 +209,24 @@ export function createSurfaceAppearance(
     },
     dispose,
   };
+}
+
+/** Copy the source vertices to GPU precision after checking their range. */
+function copySurfaceVertices(
+  attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+  count: number,
+): Float32Array {
+  const values: Float32Array = new Float32Array(count * 3);
+  for (let index: number = 0; index < count; index++) {
+    const x: number = attribute.getX(index);
+    const y: number = attribute.getY(index);
+    const z: number = attribute.getZ(index);
+    if (exceedsF32(x) || exceedsF32(y) || exceedsF32(z))
+      throw new Error("Surface source exceeds GPU f32 range");
+    const offset: number = index * 3;
+    values[offset] = x;
+    values[offset + 1] = y;
+    values[offset + 2] = z;
+  }
+  return values;
 }

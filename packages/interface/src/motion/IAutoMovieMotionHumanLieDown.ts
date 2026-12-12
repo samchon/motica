@@ -33,7 +33,11 @@ export namespace IAutoMovieMotionHumanLieDown {
     /** The position; `supine` when absent. */
     kind?: IAutoMovieMotionHumanLieDown.Position;
 
-    /** Seconds held lying, at least 0; 2 when absent. */
+    /**
+     * Seconds held lying, at least 0; 2 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
 
     /** How it is performed. */

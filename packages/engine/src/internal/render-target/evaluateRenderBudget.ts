@@ -7,8 +7,10 @@ import {
   IAutoMovieRenderInventory,
   IAutoMovieRenderTarget,
   IAutoMovieSemanticMask,
+  type IAutoMovieConstraintError,
   type IAutoMovieEvaluateRenderBudget,
   type IAutoMovieRenderReport,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineRenderMetrics } from "../../render/AutoMovieEngineRenderMetrics";
@@ -18,7 +20,7 @@ import { evaluateRenderTargetBudget } from "./evaluateRenderTargetBudget";
 
 export function evaluateRenderBudget(
   props: IAutoMovieEvaluateRenderBudget.IProps,
-): IAutoMovieRenderReport {
+): IAutoMovieResult<IAutoMovieRenderReport, IAutoMovieConstraintError, null> {
   const {
     inventory,
     budget,
@@ -33,15 +35,25 @@ export function evaluateRenderBudget(
   } = props;
   const limit: number =
     props.maxContributors ?? AutoMovieEngineRenderReportMaxContributors;
+  const errors: IAutoMovieConstraintError[] = [];
   if (limit < 1)
-    throw new Error(
-      `render report contributor bound must be at least 1, but was ${limit}`,
-    );
+    errors.push({
+      domain: "constraint", kind: "range", severity: "error",
+      path: "$input.maxContributors", value: limit,
+      expected: "A contributor bound of at least 1.",
+      reason: `render report contributor bound must be at least 1, but was ${limit}`,
+      fix: "Use a positive contributor limit or omit the override.",
+    });
   for (const [metric, value] of Object.entries(budget?.limits ?? {}))
     if (value < 0)
-      throw new Error(
-        `render budget limit for "${metric}" must be at or above zero, but was ${value}`,
-      );
+      errors.push({
+        domain: "constraint", kind: "range", severity: "error",
+        path: `$input.budget.limits.${metric}`, value,
+        expected: "A render budget limit at or above zero.",
+        reason: `render budget limit for "${metric}" must be at or above zero, but was ${value}`,
+        fix: "Set a nonnegative limit for this metric or omit it from the budget.",
+      });
+  if (errors.length > 0) return { success: false, value: null, errors };
 
   const gaps: Map<AutoMovieRenderMetric, IAutoMovieRenderAnalysisGap> = new Map(
     inventory.gaps.map(
@@ -84,7 +96,7 @@ export function evaluateRenderBudget(
         )
       ? "incomplete"
       : "within";
-  return {
+  const report: IAutoMovieRenderReport = {
     version: 1,
     protocol: "automovie.render-report.v1",
     tier: budget === null ? "unbudgeted" : budget.tier,
@@ -121,4 +133,5 @@ export function evaluateRenderBudget(
       ]),
     ),
   };
+  return { success: true, value: report };
 }

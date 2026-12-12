@@ -1,7 +1,10 @@
 import type {
+  IAutoMoviePhysicalCoupledTargetError,
   IAutoMoviePhysicalRecoveryState,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type {
@@ -22,6 +25,7 @@ import type {
 import type {
   prepareTrackPhysicalCoupledTargets,
 } from "../physical-contact-tracking/prepareTrackPhysicalCoupledTargets";
+import { reportPhysicalCoupledTargetError } from "../physical-coupled-targets-error/reportPhysicalCoupledTargetError";
 import type {
   prepareReadPhysicalScene,
 } from "../physical-simulation/prepareReadPhysicalScene";
@@ -45,7 +49,7 @@ export function prepareTrackPhysicalContactTargets(
   scene?: Record<string, Record<string, IAutoMovieRigidTransform>>,
   state?: IAutoMoviePhysicalRecoveryState,
   peers?: AutoMovieEnginePhysicsTrackingTypes.IContactTargetsPeers,
-) => AutoMovieEnginePhysics.ITrackPhysicalContactTargetsResult {
+) => IAutoMovieResult<AutoMovieEnginePhysics.ITrackPhysicalContactTargetsResult, IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError> {
   const { body, index: at, seed: seedAt, supports } = prepared;
   const { rate } = input;
   const nativeRate: number = rate * input.substeps!;
@@ -67,14 +71,14 @@ export function prepareTrackPhysicalContactTargets(
     scene?: Record<string, Record<string, IAutoMovieRigidTransform>>,
     state?: IAutoMoviePhysicalRecoveryState,
     peers?: AutoMovieEnginePhysicsTrackingTypes.IContactTargetsPeers,
-  ): AutoMovieEnginePhysics.ITrackPhysicalContactTargetsResult => {
+  ): IAutoMovieResult<AutoMovieEnginePhysics.ITrackPhysicalContactTargetsResult, IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError> => {
     if (
     (!target.bindings?.length &&
       !target.pointBounds?.length &&
       !body.selfAvoidance) ||
     (target.strength === 0 && !kinematic)
   )
-    return { scene };
+    return { success: true, value: { scene } };
     let fitted = bound.contactTargets[at];
     let read: typeof scene = scene;
     if (fitted?.plan.step !== step || fitted.plan.revision !== revision) {
@@ -84,11 +88,25 @@ export function prepareTrackPhysicalContactTargets(
 
     // A coupled member's plan is written with every other member's plan.
       if (target.coupledGroup !== undefined) {
-        if (peers === undefined)
-        throw new Error(
-          "Coupled tracking requires every member's receipts and balance state.",
-        );
-        trackCoupled!(at, {
+        if (peers === undefined || trackCoupled === undefined)
+          return {
+            success: false,
+            value: { scene: viewed },
+            errors: [
+              reportPhysicalCoupledTargetError(
+                {
+                  step,
+                  group: target.coupledGroup,
+                  members: [body.id],
+                  kind: "refused",
+                  reason: "declaration",
+                  detail: "Coupled tracking requires an admitted group and every member's receipts and balance state.",
+                },
+                t,
+              ),
+            ],
+          };
+        const coupled = trackCoupled(at, {
           target,
           step,
           t,
@@ -97,37 +115,58 @@ export function prepareTrackPhysicalContactTargets(
           contacts: peers.contacts,
           recovery: peers.recovery,
         });
+        if (!coupled.success) return { ...coupled, value: { scene: viewed } };
         fitted = bound.contactTargets[at]!;
       } else {
-        const seed: IPhysicalContactTargetSeed = seedAt(
+        const seeded = seedAt(
           target,
           step,
           revision,
           viewed,
         );
-        const next = planPhysicalTargetInterval({
-        step,
-        revision,
-        time: t,
-        rate,
-        nativeRate,
-        previous: fitted?.plan,
-        initial: seed.initial,
-        targets: plan({
+        if (!seeded.success)
+          return {
+            ...seeded,
+            value: { scene: viewed },
+            errors: seeded.errors.map((error): IAutoMoviePhysicalSimulationError => ({
+              ...error,
+              location: { ...error.location, subject: body.id, filmTime: t },
+            })),
+          };
+        const seed: IPhysicalContactTargetSeed = seeded.value;
+        const outcome = plan({
           targets: seed.targets,
           actual: { ...viewed, [body.id]: seed.actual },
           bindings: target.bindings ?? [],
           pointBounds: target.pointBounds,
           supports: supports(target, step / rate, step, state),
-        }).targets,
-      }, fitted?.sample);
+        });
+        if (!outcome.success)
+          return {
+            ...outcome,
+            value: { scene: viewed },
+            errors: outcome.errors.map((error): IAutoMoviePhysicalSimulationError => ({
+              ...error,
+              location: { ...error.location, subject: body.id, filmTime: t },
+            })),
+          };
+        const next = planPhysicalTargetInterval({
+          step,
+          revision,
+          time: t,
+          rate,
+          nativeRate,
+          previous: fitted?.plan,
+          initial: seed.initial,
+          targets: outcome.value.targets,
+        }, fitted?.sample);
         fitted = preparePhysicalTargetInterval(next, rate);
       }
     }
-    return {
+    return { success: true, value: {
       scene: read,
       planned: fitted,
       goals: fitted!.sample(t),
-    };
+    } };
   };
 }

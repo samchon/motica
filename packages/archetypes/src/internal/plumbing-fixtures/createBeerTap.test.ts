@@ -5,6 +5,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createBeerTap } from "./createBeerTap";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 const MM: number = AutoMovieArchetypeUnits.MILLIMETRE;
@@ -16,7 +17,7 @@ function near(actual: number, expected: number, label: string): void {
 
 describe("createBeerTap", (): void => {
   test("raises Perlick's tower: 12 15/16 in tall on a 6 in base and a 4 5/8 in column", (): void => {
-    const tower = createBeerTap({}, 2);
+    const tower = requireArchetypeFixture(createBeerTap({}, 2));
     near(archetypeExtent(tower, "y").high, (12 + 15 / 16) * INCH, "height");
     near(archetypeExtent(tower, "x", ["base"]).size, 6 * INCH, "base");
     near(archetypeExtent(tower, "z", ["column"]).size, (4 + 5 / 8) * INCH, "column");
@@ -24,7 +25,7 @@ describe("createBeerTap", (): void => {
   });
 
   test("hangs Micro Matic's faucets 5 1/2 in apart under the head's front", (): void => {
-    const tower = createBeerTap({}, 2);
+    const tower = requireArchetypeFixture(createBeerTap({}, 2));
     // The head's middle height and its front face, from the published tower.
     const middle: number = (12 + 15 / 16 - (6 + 7 / 16) / 2) * INCH;
     const face: number = ((6 + 7 / 16) / 2) * INCH;

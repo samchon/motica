@@ -7,6 +7,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionContactFreedom,
+  IAutoMovieMotionError,
   IAutoMovieMotionContactFreedomCylinder,
   IAutoMovieMotionContactFreedomHook,
   IAutoMovieMotionContactFreedomPath,
@@ -22,13 +23,14 @@ import type {
 
 import {
   AutoMovieMotionHumanContactFreedom,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { IDENTITY } from "../internal/reference-frames/IDENTITY";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 /**
  * A path freedom (`IAutoMovieMotionContactFreedomPath`) resolves at a second
@@ -92,11 +94,11 @@ describe("freedom path", () => {
       });
 
     // 1. A contact on the run.
-    const on: IAutoMovieMotionContactFreedom | undefined = fixed(
+    const on: IAutoMovieMotionContactFreedom | undefined = requireMotionValue(fixed(
       0.3,
       { x: 0.1, y: 1.02, z: 0.5 },
       quarter,
-    );
+    ));
     assert.ok(on?.type === "cylinder" &&
         vclose(on.axis, { x: 0, y: 0, z: 1 }, 1e-9) &&
         on.slide !== undefined &&
@@ -108,11 +110,11 @@ describe("freedom path", () => {
       [0.5, 0.6, 0],
       [-0.5, 0, 0.6],
     ] as const) {
-      const beyond: IAutoMovieMotionContactFreedom | undefined = fixed(
+      const beyond: IAutoMovieMotionContactFreedom | undefined = requireMotionValue(fixed(
         0,
         { x, y: 1, z: 0.5 },
         IDENTITY,
-      );
+      ));
       assert.ok(beyond?.type === "cylinder" &&
           beyond.slide !== undefined &&
           nclose(beyond.slide.back, back, 1e-12) &&
@@ -120,16 +122,16 @@ describe("freedom path", () => {
     }
 
     // 3. A turned run.
-    const upright: IAutoMovieMotionContactFreedom | undefined = moving(
+    const upright: IAutoMovieMotionContactFreedom | undefined = requireMotionValue(moving(
       1,
       { x: 0, y: 0.9, z: 0.5 },
       IDENTITY,
-    );
-    const horizontal: IAutoMovieMotionContactFreedom | undefined = moving(
+    ));
+    const horizontal: IAutoMovieMotionContactFreedom | undefined = requireMotionValue(moving(
       0,
       { x: 0, y: 0.9, z: 0.5 },
       IDENTITY,
-    );
+    ));
     assert.ok(upright?.type === "cylinder" &&
         vclose(upright.axis, { x: 0, y: 1, z: 0 }, 1e-9) &&
         upright.slide !== undefined &&
@@ -146,27 +148,22 @@ describe("freedom path", () => {
       type: "slab",
       normal: { x: 0, y: 1, z: 0 },
     };
-    assert.ok(AutoMovieMotionHumanContactFreedom.prepareAt(context, slab)(
+    assert.ok(requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareAt(context, slab)(
         0.3,
         run.position,
         IDENTITY,
-      ) === slab &&
-        AutoMovieMotionHumanContactFreedom.prepareAt(context)(
+      )) === slab &&
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareAt(context)(
           0.3,
           run.position,
           IDENTITY,
-        ) === undefined, "a limb-frame slab and absent freedom pass through");
-    let refusal: unknown;
-    try {
-      AutoMovieMotionHumanContactFreedom.preparePoint(
+        )) === undefined, "a limb-frame slab and absent freedom pass through");
+    const refusal: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanContactFreedom.preparePoint(
         run.position,
         IDENTITY,
         path,
-      );
-    } catch (error) {
-      refusal = error;
-    }
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal &&
+      ));
+    assert.ok(
         refusal.kind === "parameter" &&
         refusal.axis === "freedom.along" &&
         refusal.value === path.along, "preparing a projection refuses an unresolved run");
@@ -252,18 +249,18 @@ describe("freedom slab of", () => {
         of: { type: "world", transform: { ...world, rotation: aboutX(90) } },
       });
     assert.deepEqual(reads, [], "preparation samples no moving frame");
-    assertSlab("world", atWorld(0, contact, hand), { x: 1, y: 0, z: 0 });
-    assertSlab("turned world", atTurnedWorld(0, contact, hand), {
+    assertSlab("world", requireMotionValue(atWorld(0, contact, hand)), { x: 1, y: 0, z: 0 });
+    assertSlab("turned world", requireMotionValue(atTurnedWorld(0, contact, hand)), {
       x: 0,
       y: 0,
       z: 1,
     });
-    assertSlab("moving plate at local 1", moving(1, contact, hand), {
+    assertSlab("moving plate at local 1", requireMotionValue(moving(1, contact, hand)), {
       x: 0,
       y: 0,
       z: 1,
     });
-    assertSlab("moving plate at local 0", moving(0, contact, hand), {
+    assertSlab("moving plate at local 0", requireMotionValue(moving(0, contact, hand)), {
       x: 1,
       y: 0,
       z: 0,
@@ -271,13 +268,8 @@ describe("freedom slab of", () => {
     assert.deepEqual(reads, [3, 2], "one frame sample per read at film seconds");
 
     assert.deepEqual(binds, 1, "the shared frame reader binds the prop once");
-    let refusal: unknown;
-    try {
-      AutoMovieMotionHumanContactFreedom.prepareRotation(named);
-    } catch (error) {
-      refusal = error;
-    }
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal &&
+    const refusal: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanContactFreedom.prepareRotation(named));
+    assert.ok(
         refusal.kind === "parameter" &&
         refusal.axis === "freedom.of" &&
         refusal.value === named.of, "preparing a projection refuses an unresolved slab");
@@ -291,7 +283,7 @@ describe("freedom slab of", () => {
           freedom.of === undefined &&
           vclose(freedom.normal, normal, 1e-9), `${label}: the named frame's normal is read in the hand`);
       const axis: AutoMovieMotionHumanContactFreedom.ITurnAxis | undefined =
-        AutoMovieMotionHumanContactFreedom.turnAxis(freedom);
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.turnAxis(freedom));
       assert.ok(axis !== undefined &&
           vclose(axis.axis, normal, 1e-9) &&
           axis.from === -30 &&
@@ -426,27 +418,21 @@ describe("posture contact freedom", () => {
     // 1. The defect class: a pure twist about the bar.
     const bar: IAutoMovieVector3 = V.normalize({ x: 0.2, y: 0.1, z: 1 });
     const rolled: IAutoMovieQuaternion = Q.multiply(askeds[1]!, turn(bar, 37));
-    const holdAll: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation();
-    const holdBar: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation({
+    const holdAll: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation());
+    const holdBar: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation({
       type: "cylinder",
       axis: bar,
-    });
+    }));
     assert.ok(nclose(angle(holdAll(askeds[1]!, rolled), rolled), 37, 1e-7), "without a freedom, a pure twist about the bar reads as the whole twist");
     assert.ok(angle(holdBar(askeds[1]!, rolled), rolled) < 1e-6, "with a cylinder about the bar, the same twist reads as no turn");
 
     // 2. Swing–twist identity: the residual is exactly the swing.
     let identities: boolean = true;
     for (const u of axes) {
-      const hold: ReturnType<
-        typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-      > = AutoMovieMotionHumanContactFreedom.prepareRotation({
+      const hold: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation({
         type: "cylinder",
         axis: u,
-      });
+      }));
       const swingOf: (degrees: number) => IAutoMovieQuaternion =
         Q.prepareAxisAngle(across(u));
       const twistOf: (degrees: number) => IAutoMovieQuaternion =
@@ -468,12 +454,10 @@ describe("posture contact freedom", () => {
     // 3. Minimality over a fine twist grid.
     let minimal: boolean = true;
     for (const u of axes) {
-      const hold: ReturnType<
-        typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-      > = AutoMovieMotionHumanContactFreedom.prepareRotation({
+      const hold: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation({
         type: "cylinder",
         axis: u,
-      });
+      }));
       const twistOf: (degrees: number) => IAutoMovieQuaternion =
         Q.prepareAxisAngle(u);
       for (const asked of askeds)
@@ -493,9 +477,7 @@ describe("posture contact freedom", () => {
       normal: face,
       turn: { from: -20, to: 45 },
     };
-    const holdSlab: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation(slab);
+    const holdSlab: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation(slab));
     let bounded: boolean = true;
     for (const asked of askeds)
       for (const t of [-90, -20, -5, 0, 30, 45, 60, 120]) {
@@ -513,9 +495,7 @@ describe("posture contact freedom", () => {
       across: palm,
       diagonal: 25,
     };
-    const holdHook: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation(hook);
+    const holdHook: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation(hook));
     let hooked: boolean = true;
     for (const asked of askeds)
       for (const twist of [-120, 0, 75])
@@ -536,16 +516,12 @@ describe("posture contact freedom", () => {
       normal,
       round: { radius: 0.12, band: 30 },
     };
-    const holdBall: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation(ball);
+    const holdBall: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation(ball));
     let round: boolean = true;
     let stopped: boolean = true;
     for (const asked of askeds) {
       const site: IAutoMovieVector3 = { x: 0.4, y: 1.1, z: -0.2 };
-      const pointOnBall: ReturnType<
-        typeof AutoMovieMotionHumanContactFreedom.preparePoint
-      > = AutoMovieMotionHumanContactFreedom.preparePoint(site, asked, ball);
+      const pointOnBall: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.preparePoint>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.preparePoint(site, asked, ball));
       const centre: IAutoMovieVector3 = V.add(
         site,
         V.scale(Q.rotateVector(asked, normal), 0.12),
@@ -609,9 +585,7 @@ describe("posture contact freedom", () => {
     let slid: boolean = true;
     for (const asked of askeds) {
       const site: IAutoMovieVector3 = { x: -0.2, y: 0.9, z: 0.3 };
-      const pointOnBar: ReturnType<
-        typeof AutoMovieMotionHumanContactFreedom.preparePoint
-      > = AutoMovieMotionHumanContactFreedom.preparePoint(site, asked, slide);
+      const pointOnBar: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.preparePoint>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.preparePoint(site, asked, slide));
       const along: IAutoMovieVector3 = Q.rotateVector(asked, {
         x: 1,
         y: 0,
@@ -635,23 +609,21 @@ describe("posture contact freedom", () => {
     // 8. Fixed and absent freedoms.
     const anyHand: IAutoMovieQuaternion = turn({ x: 1, y: 1, z: 1 }, 64);
     const anySite: IAutoMovieVector3 = { x: 1, y: 2, z: 3 };
-    const holdFixed: ReturnType<
-      typeof AutoMovieMotionHumanContactFreedom.prepareRotation
-    > = AutoMovieMotionHumanContactFreedom.prepareRotation({ type: "fixed" });
+    const holdFixed: NonNullable<ReturnType<typeof AutoMovieMotionHumanContactFreedom.prepareRotation>["value"]> = requireMotionValue(AutoMovieMotionHumanContactFreedom.prepareRotation({ type: "fixed" }));
     assert.ok(qclose(holdFixed(askeds[2]!, anyHand), askeds[2]!, 1e-12) &&
         qclose(holdAll(askeds[2]!, anyHand), askeds[2]!, 1e-12) &&
         vclose(
-          AutoMovieMotionHumanContactFreedom.preparePoint(anySite, askeds[2]!, {
+          requireMotionValue(AutoMovieMotionHumanContactFreedom.preparePoint(anySite, askeds[2]!, {
             type: "fixed",
-          })(V.add(anySite, { x: 0.1, y: 0, z: 0 }), anyHand),
+          }))(V.add(anySite, { x: 0.1, y: 0, z: 0 }), anyHand),
           anySite,
           0,
         ) &&
         vclose(
-          AutoMovieMotionHumanContactFreedom.preparePoint(anySite, askeds[2]!, {
+          requireMotionValue(AutoMovieMotionHumanContactFreedom.preparePoint(anySite, askeds[2]!, {
             type: "cylinder",
             axis: bar,
-          })(V.add(anySite, bar), anyHand),
+          }))(V.add(anySite, bar), anyHand),
           anySite,
           0,
         ), "a fixed or absent freedom holds the asked rotation and the site");
@@ -666,11 +638,11 @@ describe("posture contact freedom", () => {
     let square: boolean = true;
     for (const f of freedoms) {
       const rows: readonly IAutoMovieVector3[] =
-        AutoMovieMotionHumanContactFreedom.residualAxes(f)!;
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.residualAxes(f))!;
       const free: IAutoMovieVector3[] =
         f.type === "hook"
           ? [f.axis, f.across]
-          : [AutoMovieMotionHumanContactFreedom.turnAxis(f)!.axis];
+          : [requireMotionValue(AutoMovieMotionHumanContactFreedom.turnAxis(f))!.axis];
       square &&= rows.length === 3 - free.length;
       for (const r of rows) {
         square &&= nclose(V.length(r), 1, 1e-12);
@@ -680,22 +652,22 @@ describe("posture contact freedom", () => {
       }
     }
     assert.ok(square &&
-        AutoMovieMotionHumanContactFreedom.residualAxes(undefined) ===
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.residualAxes(undefined)) ===
           undefined &&
-        AutoMovieMotionHumanContactFreedom.residualAxes({ type: "fixed" }) ===
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.residualAxes({ type: "fixed" })) ===
           undefined &&
-        AutoMovieMotionHumanContactFreedom.residualAxes(ball)!.length === 0, "residual directions are unit, square to each other and to every free axis");
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.residualAxes(ball))!.length === 0, "residual directions are unit, square to each other and to every free axis");
     const slabAxis: AutoMovieMotionHumanContactFreedom.ITurnAxis =
-      AutoMovieMotionHumanContactFreedom.turnAxis(slab)!;
+      requireMotionValue(AutoMovieMotionHumanContactFreedom.turnAxis(slab))!;
     assert.ok(vclose(slabAxis.axis, face, 1e-12) &&
         slabAxis.start === undefined &&
         slabAxis.from === -20 &&
         slabAxis.to === 45 &&
-        AutoMovieMotionHumanContactFreedom.turnAxis({
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.turnAxis({
           type: "cylinder",
           axis: bar,
-        })!.from === -180 &&
-        AutoMovieMotionHumanContactFreedom.turnAxis({ type: "fixed" }) ===
+        }))!.from === -180 &&
+        requireMotionValue(AutoMovieMotionHumanContactFreedom.turnAxis({ type: "fixed" })) ===
           undefined, "a slab's free axis carries its bounds, others turn the whole way");
     const mirror: ReturnType<
       typeof AutoMovieMotionHumanContactFreedom.prepareMirror
@@ -703,7 +675,7 @@ describe("posture contact freedom", () => {
       ({ x, y, z }): IAutoMovieVector3 => ({ x: -x, y, z }),
     );
     assert.ok([...freedoms, ball, slide].every((f: IMirrorFixture): boolean =>
-        sameFreedom(f, mirror(mirror(f))),
+        sameFreedom(f, requireMotionValue(mirror(requireMotionValue(mirror(f))))),
       ), "mirroring a freedom twice is the identity");
 
     // 10. Determinism.

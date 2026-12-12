@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
@@ -29,11 +31,11 @@ export function prepareBearingTrunkBalance(
   window: IAutoMovieMotionHumanBalance.Window,
   duration: number,
   contacts: readonly IAutoMovieMotionHumanContactWindow[],
-): IAutoMovieMotionHumanPrimitive["write"] {
+): IAutoMovieResult<IAutoMovieMotionHumanPrimitive["write"], IAutoMovieMotionError, null> {
   if (window === null)
-    return (
+    return { success: true, value: (
       posture: Parameters<IAutoMovieMotionHumanPrimitive["write"]>[0],
-    ): ReturnType<IAutoMovieMotionHumanPrimitive["write"]> => posture;
+    ): ReturnType<IAutoMovieMotionHumanPrimitive["write"]> => posture };
   const bearing: IAutoMovieMotionHumanContactWindow[] = contacts.filter(
     (contact: IAutoMovieMotionHumanContactWindow): boolean =>
       contact.end * duration >= window.start &&
@@ -53,7 +55,7 @@ export function prepareBearingTrunkBalance(
     ): ReturnType<typeof prepareHumanSupportPatch> =>
       prepareHumanSupportPatch(body, contact),
   );
-  const trunk: ReturnType<typeof prepareHumanTrunkBalance> =
+  const prepared: ReturnType<typeof prepareHumanTrunkBalance> =
     prepareHumanTrunkBalance(body, {
       bones,
       points: (
@@ -70,8 +72,10 @@ export function prepareBearingTrunkBalance(
               : [],
         ),
     });
+  if (!prepared.success) return prepared;
+  const trunk: typeof prepared.value = prepared.value;
   const weightAt: (t: number) => number = prepareWeightAt(window);
-  return (
+  const value: IAutoMovieMotionHumanPrimitive["write"] = (
     ...args: Parameters<IAutoMovieMotionHumanPrimitive["write"]>
   ): ReturnType<IAutoMovieMotionHumanPrimitive["write"]> => {
     const [posture, t, , projection] = args;
@@ -79,4 +83,5 @@ export function prepareBearingTrunkBalance(
     if (weight === 0) return posture;
     return trunk(posture, weight, projection, undefined, t / duration);
   };
+  return { ...prepared, value };
 }

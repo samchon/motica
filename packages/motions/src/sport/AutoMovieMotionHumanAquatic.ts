@@ -1,17 +1,36 @@
 import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAquaticCrew,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanSwim,
+  IAutoMovieResult,
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
 import { aquaticDoubleScull } from "../internal/aquatic/aquaticDoubleScull";
 import { aquaticFloating } from "../internal/aquatic/aquaticFloating";
 import { aquaticTreadWater } from "../internal/aquatic/aquaticTreadWater";
+import { prepareSurfaceSwim } from "../internal/surface-swim/prepareSurfaceSwim";
 import { prepareSurfaceSwimInPlace } from "../internal/surface-swim/prepareSurfaceSwimInPlace";
 
 /** Aquatic action templates on a declared water plane. */
 export namespace AutoMovieMotionHumanAquatic {
+  /**
+   * Travel in a surface stroke on a declared water plane.
+   *
+   * The selected stroke supplies propulsion and its cycle events. The
+   * swimmer remains immersed for a following surface action.
+   *
+   * @param context The swimmer, stroke, water and requested travel.
+   * @returns The prepared swimming action and its cycles.
+   */
+  export function swim(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwim.IParams>,
+  ): ReturnType<typeof prepareSurfaceSwim> {
+    return prepareSurfaceSwim(context);
+  }
+
   /** Contacts and common cues for one stroke of a placed double scull. */
   export interface IDoubleScull {
     /** The bow and stroke stations bound to the same hull stroke. */
@@ -30,16 +49,19 @@ export namespace AutoMovieMotionHumanAquatic {
    * ending at extraction and the recovery ending at the following catch.
    *
    * @param props The placed hull stroke, two stations and level waterline.
-   * @returns The shared film cues and the two stations' contact frames.
-   * @throws {AutoMovieMotionHumanRefusal} If the stroke cannot be bound or
-   *   the crew's named sites are missing, shared or out of reach.
+   * @returns The shared film cues and both stations' contact frames, or the
+   *   findings preventing a complete stroke.
    * @see AutoMovieMotionHumanAquaticCrew.prepareScull
    * @see https://doi.org/10.1111/sms.12800 Cuijpers et al., catch and finish landmarks.
    * @mechanics delegated
    */
   export function doubleScull<Link extends string>(
     props: IAutoMovieMotionHumanAquaticCrew.IProps<Link>,
-  ): IDoubleScull {
+  ): IAutoMovieResult<
+    IDoubleScull,
+    IAutoMovieMotionError | IAutoMovieConstraintError,
+    null
+  > {
     return aquaticDoubleScull<Link>(props);
   }
 
@@ -78,15 +100,15 @@ export namespace AutoMovieMotionHumanAquatic {
    * immersed, with no rigid support contacts.
    *
    * @param context The swimmer and the selected technique, water and cycles.
-   * @returns The prepared bout on the `swim` family clock.
-   * @throws {AutoMovieMotionHumanRefusal} For a nonimmersed entry, a busy hand,
+   * @returns The prepared bout on the `swim` family clock or findings
+   *   for a nonimmersed entry, a busy hand,
    *   an undeclared water surface or an inadmissible cycle count.
    * @see https://doi.org/10.1055/s-2000-8855 Chollet, Chalies and Chatard (2000), front-crawl arm coordination.
    * @mechanics delegated
    */
   export function surfaceInPlace(
     context: IAutoMovieMotionHumanActionContext<ISurfaceInPlace>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareSurfaceSwimInPlace> {
     return prepareSurfaceSwimInPlace(context);
   }
 
@@ -94,13 +116,13 @@ export namespace AutoMovieMotionHumanAquatic {
    * Tread water upright at the entry location.
    *
    * @param context The immersed swimmer, water plane and optional cycle count.
-   * @returns The treading row of {@link surfaceInPlace}, with `cycleN` cues.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link surfaceInPlace}.
+   * @returns The treading row of {@link surfaceInPlace} with `cycleN` cues
+   *   or its preparation findings.
    * @mechanics delegated
    */
   export function treadWater(
     context: IAutoMovieMotionHumanActionContext<Omit<ISurfaceInPlace, "kind">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof aquaticTreadWater> {
     return aquaticTreadWater(context);
   }
 
@@ -108,13 +130,12 @@ export namespace AutoMovieMotionHumanAquatic {
    * Float on the back at the entry location.
    *
    * @param context The immersed swimmer, water plane and optional cycle count.
-   * @returns The back-float row of {@link surfaceInPlace}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link surfaceInPlace}.
+   * @returns The back-float row of {@link surfaceInPlace} or its findings.
    * @mechanics delegated
    */
   export function floating(
     context: IAutoMovieMotionHumanActionContext<Omit<ISurfaceInPlace, "kind">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof aquaticFloating> {
     return aquaticFloating(context);
   }
 }

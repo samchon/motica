@@ -14,9 +14,19 @@ export interface IAutoMovieRecoveryEventCurveSource {
   /** Native P0 and P3 identity, independent of occurrence orientation. */
   endpointAuthorities: [string, string];
 
-  /** First normalized native parameter, in [0,1]. */
+  /**
+   * First normalized native parameter, in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   start: number;
 
-  /** Last normalized native parameter, in [0,1]. */
+  /**
+   * Last normalized native parameter, in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   end: number;
 }

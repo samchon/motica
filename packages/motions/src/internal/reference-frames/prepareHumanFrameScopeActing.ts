@@ -31,7 +31,7 @@ export function prepareHumanFrameScopeActing(
   const offset: number = context.offset;
   const carrier: IAutoMovieMotionHumanActionContext.ICarrier | undefined =
     before === undefined ? context.carrier : undefined;
-  const read = prepareHumanFramePosture(context, before);
+  const read: ReturnType<typeof prepareHumanFramePosture> = prepareHumanFramePosture(context, before);
   const rests: boolean = before === undefined && carrier === undefined;
   function posture(
     film: number,
@@ -41,6 +41,8 @@ export function prepareHumanFrameScopeActing(
   }
   return {
     entity: context.subject,
+    type: "body",
+    body,
     root: (film: number, input?: HumanPostureAt): IAutoMovieRigidTransform =>
       readHumanPostureRootFrame(posture(film, input)),
     link: (link: string): ReturnType<IHumanFrameEntityReader["link"]> => {
@@ -64,14 +66,15 @@ export function prepareHumanFrameScopeActing(
         body,
         link as AutoMovieHumanoidBone,
       );
-      const point: IAutoMovieRigidTransform = preparePointHumanLink(
+      const point: ReturnType<ReturnType<typeof preparePointHumanLink>> = preparePointHumanLink(
         body,
         link as AutoMovieHumanoidBone,
       )(share, face);
+      if (!point.success) throw new Error("Invalid prebound actor segment", { cause: point });
       return (film: number, input?: HumanPostureAt): IAutoMovieRigidTransform =>
         AutoMovieEngineRigidTransform.prepareCompose(
           read(posture(film, input)),
-        )(point);
+        )(point.value);
     },
     site: (site: string): ReturnType<IHumanFrameEntityReader["site"]> => {
       const read: (

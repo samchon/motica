@@ -8,5 +8,6 @@ export const CREATE_SEAT_KINDS: readonly AutoMovieArchetypeSeat.Kind[] = [
   "stool",
   "barStool",
   "bench",
+  "backlessBench",
   "sofa",
 ];

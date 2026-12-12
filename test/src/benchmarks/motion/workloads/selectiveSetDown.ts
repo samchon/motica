@@ -13,6 +13,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  AutoMovieMotionHumanScheduledInstant,
   IAutoMovieComposition,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanProp,
@@ -31,7 +32,6 @@ import {
   AutoMovieMotionHumanHandling,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanSelectiveSetDown,
 } from "@automovie/motions";
 import assert from "node:assert/strict";
@@ -46,7 +46,11 @@ import { humanFixtureBody } from "../../../internal/motions/humanFixtureBody";
  */
 export async function selectiveSetDown(): Promise<void> {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const bench = AutoMovieArchetypeTable.create({ kind: "workbench" });
+  const constructed = AutoMovieArchetypeTable.create({ kind: "workbench" });
+  if (!constructed.success)
+    assert.fail(constructed.errors.map((error) => error.reason).join("\n"));
+  const bench = constructed.value;
+  assert(bench !== null);
   const benchAt: IAutoMovieVector3 = { x: 0, y: 0, z: 0.72 };
   const top: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     benchAt,
@@ -111,22 +115,25 @@ export async function selectiveSetDown(): Promise<void> {
         to: retainedMark,
       },
     });
-  const staged: AutoMovieMotionHumanChain =
-    AutoMovieMotionHumanSelectiveSetDown.stage(params).chain;
+  const episode: ReturnType<typeof AutoMovieMotionHumanSelectiveSetDown.stage> =
+    AutoMovieMotionHumanSelectiveSetDown.stage(params);
+  if (!episode.success)
+    assert.fail(episode.errors.map(({ reason }) => reason).join("\n"));
+  const staged: AutoMovieMotionHumanChain = episode.value.chain;
   const performance: AutoMovieMotionHumanPerformance = film(
     { type: "sequence", parts: [lead.node, staged.node, follow.node] },
     [tabletop, selected, retained, other],
   );
-  const retainedGrip: number = performance.time({
+  const retainedGrip: number = time({
     of: params.id,
     event: "retainedGrip",
   });
-  const selectedGrip: number = performance.time({
+  const selectedGrip: number = time({
     of: params.id,
     event: "selectedGrip",
   });
-  const settled: number = performance.time({ of: params.id, event: "settled" });
-  const released: number = performance.time({
+  const settled: number = time({ of: params.id, event: "settled" });
+  const released: number = time({
     of: params.id,
     event: "release",
   });
@@ -297,8 +304,11 @@ export async function selectiveSetDown(): Promise<void> {
   const selectedShape: IAutoMoviePhysicalShape = selected.shapes![0]!;
   const centre: IAutoMovieVector3 = AutoMovieEngineRigidTransform
     .prepareCompose(landed)(selectedShape.transform).position;
+  const tableSite: ReturnType<ReturnType<typeof performance.site>> =
+    performance.site(tabletop.subject, "top")(settled);
+  assert.ok(tableSite.success, tableSite.success ? undefined : JSON.stringify(tableSite.errors));
   const mark: IAutoMovieVector3 = AutoMovieEngineRigidTransform
-    .prepareCompose(performance.site(tabletop.subject, "top")(settled))({
+    .prepareCompose(tableSite.value)({
       position: params.table.mark,
       rotation: AutoMovieEngineQuaternion.identity(),
     }).position;
@@ -351,16 +361,15 @@ export async function selectiveSetDown(): Promise<void> {
   );
   sameFrame(shownSelected(performance.end), landed, millimetre);
 
-  assert.throws(
-    () => film(take(take(base, selected, "right"), retained, "right").node,
-      [tabletop, selected, retained]),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.axis === "hand" &&
-      error.reason.includes("right hand, which holds chosen") &&
-      error.feasible?.kind === "alternatives" &&
-      error.feasible.values.includes("left"),
-  );
+  const occupied = attempt(take(take(base, selected, "right"), retained, "right").node,
+    [tabletop, selected, retained]);
+  assert.ok(!occupied.success);
+  assert.ok(occupied.errors.some((error) =>
+    error.axis === "hand" &&
+    error.reason.includes("right hand, which holds chosen") &&
+    error.feasible?.kind === "alternatives" &&
+    error.feasible.values.includes("left")));
+  assert.deepEqual(occupied.value.segments(params.performer).map(({ name }) => name), ["stand", "pickUp"]);
   const retainedShape: IAutoMoviePhysicalShape = retained.shapes![0]!;
   assert.ok(retainedShape.kind === "box");
   const oversized: IAutoMovieMotionHumanProp = {
@@ -376,8 +385,12 @@ export async function selectiveSetDown(): Promise<void> {
       },
     ],
   };
-  for (const unavailable of [[tabletop, selected], [tabletop, selected, oversized]])
-    assert.throws(() => film(staged.node, unavailable), AutoMovieMotionHumanRefusal);
+  assert.throws(() => attempt(staged.node, [tabletop, selected]), (error: unknown) =>
+    error instanceof Error && error.message.includes(retained.subject),
+  );
+  const oversizedTake = attempt(staged.node, [tabletop, selected, oversized]);
+  assert.ok(!oversizedTake.success && oversizedTake.errors.length !== 0);
+  oversizedTake.value.pose(params.performer)(oversizedTake.value.end);
 
   const stackTop: IAutoMovieMotionHumanProp = {
     ...retained,
@@ -422,11 +435,26 @@ export async function selectiveSetDown(): Promise<void> {
   );
   assert.deepEqual(bottomReader.holderAt!(peeled.end), hand);
 
+  function time(at: AutoMovieMotionHumanScheduledInstant): number {
+    const cue = performance.time(at);
+    assert.ok(cue.success);
+    return cue.value;
+  }
+
   function film(
     composition: IAutoMovieComposition,
     props: readonly IAutoMovieMotionHumanProp[],
   ): AutoMovieMotionHumanPerformance {
-    return new AutoMovieMotionHumanPerformance({
+    const prepared = attempt(composition, props);
+    assert.ok(prepared.success, prepared.success ? undefined : prepared.errors.map((error) => error.reason).join("\n"));
+    return prepared.value;
+  }
+
+  function attempt(
+    composition: IAutoMovieComposition,
+    props: readonly IAutoMovieMotionHumanProp[],
+  ) {
+    return AutoMovieMotionHumanPerformance.prepare({
       seed: "two-loose-dice",
       performers: [
         {

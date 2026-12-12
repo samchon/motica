@@ -16,6 +16,23 @@ describe("wrapRasterSheetCaption", (): void => {
     assert.deepEqual(wrapRasterSheetCaption("x abcdefghij", 32, 12), ["x", "abcdefg", "hij"]);
   });
 
+  /**
+   * Keep the camera option readable at the contact sheet's word boundary.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification Passes the named inspection camera's caption to the shared caption wrapper.
+   * @evidence contracts/development/testing.md#independent-expectations The cell fits 18 glyphs, enough for either word alone. The option name wraps whole instead of leaving the last letter on another line.
+   */
+  test("wraps view options at their visually blank separators", (): void => {
+    assert.deepEqual(
+      wrapRasterSheetCaption("three-quarter@ortho", 75, 12),
+      ["three-quarter", "ortho"],
+    );
+    assert.deepEqual(
+      wrapRasterSheetCaption("back@focus=actor", 31, 12),
+      ["back", "focus", "actor"],
+    );
+  });
+
   test("folds repeated spaces, keeps one empty line for no words, and one character on a cell too narrow", (): void => {
     assert.deepEqual(wrapRasterSheetCaption("  a   b ", 32, 12), ["a b"]);
     assert.deepEqual(wrapRasterSheetCaption("", 32, 12), [""]);

@@ -55,8 +55,12 @@ export namespace AutoMovieArchetypeEquineGoniometry {
     /** Selected study diagnostic, or null when this joint has no retained data. */
     readonly comparison: AutoMovieArchetypeEquineJointLimits.IComparison | null;
 
-    /** Anatomical local rotation limits remain unknown on all axes. */
-    readonly limits: null;
+    /**
+     * The joint's included-angle bounds on its flexion side
+     * (`AutoMovieArchetypeEquineJointLimits.ILimits`), or null when no
+     * retained table measures it.
+     */
+    readonly limits: AutoMovieArchetypeEquineJointLimits.ILimits | null;
   }
 
   /**

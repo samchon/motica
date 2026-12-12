@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanTrunkChains,
   IAutoMovieHumanTrunkSolution,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkChainsBuild } from "../internal/trunk/trunk-chains/humanTrunkChainsBuild";
@@ -43,7 +45,7 @@ export namespace AutoMovieHumanTrunkChains {
   export function build(
     solution: IAutoMovieHumanTrunkSolution,
     sampling: IAutoMovieHumanTrunkChains.ISampling,
-  ): IAutoMovieHumanTrunkChains.BuildResult {
+  ): IAutoMovieResult<IAutoMovieHumanTrunkChains.IChains, IAutoMovieGeometryError, null> {
     return humanTrunkChainsBuild(solution, sampling);
   }
 }

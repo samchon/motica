@@ -3,7 +3,6 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieAngleRange,
   IAutoMovieAxisFrame,
-  IAutoMovieFlexedAbduction,
   IAutoMovieJointAxes,
   IAutoMovieJointConstraint,
   IAutoMovieJointPose,
@@ -16,6 +15,7 @@ import type { AutoMovieEngineMotionJointProjection } from "../../motion/AutoMovi
 import type { IClamp } from "../joint-rom/IClamp";
 import type { IOwnedJointClamp } from "../joint-rom/IOwnedJointClamp";
 import { borrowClampJoint } from "../joint-rom/borrowClampJoint";
+import { prepareFlexedCeiling } from "../joint-rom/prepareFlexedCeiling";
 import type { IJointComposer } from "../kinematics/joint-rotation/IJointComposer";
 import { ORDINARY_QUATERNION_SQUARED_MAX } from "../rotation/ORDINARY_QUATERNION_SQUARED_MAX";
 import { ORDINARY_QUATERNION_SQUARED_MIN } from "../rotation/ORDINARY_QUATERNION_SQUARED_MIN";
@@ -291,12 +291,11 @@ export function prepareJointProjectionScores(
   let cachedANull: boolean = true;
   let cachedAMin: number = 0;
   let cachedAMax: number = 0;
-  let cachedHasFlexed: boolean = false;
-  let cachedFlexedFlexion: number = 1;
-  let cachedFlexedDelta: number = 0;
+  let cachedACeiling: ((flexion: number | null) => number) | null = null;
   let cachedTNull: boolean = true;
   let cachedTMin: number = 0;
   let cachedTMax: number = 0;
+  let cachedTCeiling: ((flexion: number | null) => number) | null = null;
 
   function refreshClampCache(liveClamp: IJointClamp): void {
     cachedClamp = liveClamp;
@@ -327,16 +326,14 @@ export function prepareJointProjectionScores(
       cachedAMin = aAllowed !== null ? aAllowed.min : 0;
       cachedAMax = aAllowed !== null ? aAllowed.max : 0;
 
-      const flexed: IAutoMovieFlexedAbduction | null | undefined =
-        aAllowed === null ? null : constraint.abductionFlexed;
-      cachedHasFlexed = flexed !== undefined && flexed !== null;
-      cachedFlexedFlexion = cachedHasFlexed ? flexed!.flexion : 1;
-      cachedFlexedDelta = cachedHasFlexed ? flexed!.max - cachedAMax : 0;
+      // A hip's abduction and external-rotation ceilings rise with its flexion.
+      cachedACeiling = prepareFlexedCeiling(constraint, "abduction");
 
       const tAllowed: IAutoMovieAngleRange | null = constraint.twist;
       cachedTNull = tAllowed === null;
       cachedTMin = tAllowed !== null ? tAllowed.min : 0;
       cachedTMax = tAllowed !== null ? tAllowed.max : 0;
+      cachedTCeiling = prepareFlexedCeiling(constraint, "twist");
 
       if (hasBasis) {
         const rfMin: number = cachedFNull
@@ -826,26 +823,19 @@ export function prepareJointProjectionScores(
             if (ca !== null) {
               if (cachedANull) ca = 0;
               else {
-                let maxA: number = cachedAMax;
-                if (cachedHasFlexed) {
-                  const raised: number = Math.min(
-                    1,
-                    Math.max(0, (cf ?? 0) / cachedFlexedFlexion),
-                  );
-                  if (raised !== 0)
-                    maxA = cachedAMax + cachedFlexedDelta * raised;
-                }
+                const maxA: number =
+                  cachedACeiling === null ? cachedAMax : cachedACeiling(cf);
                 ca = ca < cachedAMin ? cachedAMin : ca > maxA ? maxA : ca;
               }
             }
-            if (ct !== null)
-              ct = cachedTNull
-                ? 0
-                : ct < cachedTMin
-                  ? cachedTMin
-                  : ct > cachedTMax
-                    ? cachedTMax
-                    : ct;
+            if (ct !== null) {
+              if (cachedTNull) ct = 0;
+              else {
+                const maxT: number =
+                  cachedTCeiling === null ? cachedTMax : cachedTCeiling(cf);
+                ct = ct < cachedTMin ? cachedTMin : ct > maxT ? maxT : ct;
+              }
+            }
           }
           admittedBone = refBone;
           admittedJoint = undefined;
@@ -1129,25 +1119,19 @@ export function prepareJointProjectionScores(
         if (ca !== null) {
           if (cachedANull) ca = 0;
           else {
-            let maxA: number = cachedAMax;
-            if (cachedHasFlexed) {
-              const raised: number = Math.min(
-                1,
-                Math.max(0, (cf ?? 0) / cachedFlexedFlexion),
-              );
-              if (raised !== 0) maxA = cachedAMax + cachedFlexedDelta * raised;
-            }
+            const maxA: number =
+              cachedACeiling === null ? cachedAMax : cachedACeiling(cf);
             ca = ca < cachedAMin ? cachedAMin : ca > maxA ? maxA : ca;
           }
         }
-        if (ct !== null)
-          ct = cachedTNull
-            ? 0
-            : ct < cachedTMin
-              ? cachedTMin
-              : ct > cachedTMax
-                ? cachedTMax
-                : ct;
+        if (ct !== null) {
+          if (cachedTNull) ct = 0;
+          else {
+            const maxT: number =
+              cachedTCeiling === null ? cachedTMax : cachedTCeiling(cf);
+            ct = ct < cachedTMin ? cachedTMin : ct > maxT ? maxT : ct;
+          }
+        }
       }
 
       const mask: number =

@@ -1,12 +1,12 @@
 import {
   AutoMovieEngineMotionAttitude,
   AutoMovieEngineMotionOrbit,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
   IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -83,10 +83,11 @@ export namespace AutoMovieMotionSpacecraft {
     course: AutoMovieEngineMotionOrbit.IDocking;
   }
 
-  /** The displayed root plan or the original course refusal. */
-  export type IResult<Link extends string> =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionOrbit.RefusalKind>;
+  /** The displayed root plan or the available entry with the original course findings. */
+  export type IResult<Link extends string> = IAutoMovieResult<IAutoMovieMotionEntityPlan<Link> | null, IError>;
+
+  /** The course constraint diagnosed by the orbit or transfer kernel. */
+  export type IError = IAutoMovieEngineKernelError<AutoMovieEngineMotionOrbit.RefusalKind>;
 
   /**
    * Stage a craft coasting in a central-body orbit.
@@ -128,7 +129,7 @@ export namespace AutoMovieMotionSpacecraft {
    * retains its outgoing rate for the next shot. Rig joints stay at rest.
    *
    * @param props The craft and authored ascent.
-   * @returns The entity plan or the ascent kernel's refusal.
+   * @returns The ascent plan, or the held pad pose and the ascent kernel's findings.
    * @see AutoMovieEngineMotionOrbit.ascend
    */
   export function launch<Link extends string>(
@@ -159,13 +160,12 @@ export namespace AutoMovieMotionSpacecraft {
    * `slewEnd` mark the engine's bounded turn on the film clock.
    *
    * @param props The craft, fixed world position and authored turn.
-   * @returns The entity plan with its angular rate and endpoint holds.
-   * @throws {Error} When the turn's motion profile refuses the drive limits.
+   * @returns The entity plan with its angular rate and endpoint holds, or the finding on the drive limits.
    * @see AutoMovieEngineMotionAttitude.prepareSlew
    */
   export function slew<Link extends string>(
     props: ISlew<Link>,
-  ): IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>> {
+  ): ReturnType<typeof slewImplementation<Link>> {
     return slewImplementation<Link>(props);
   }
 
@@ -178,7 +178,7 @@ export namespace AutoMovieMotionSpacecraft {
    * on the approach before corridor entry.
    *
    * @param props The approaching craft and the authored docking course.
-   * @returns The entity plan or the docking kernel's refusal.
+   * @returns The approach, or the available entry and docking kernel's findings.
    * @see AutoMovieEngineMotionOrbit.dock
    */
   export function dock<Link extends string>(props: IDock<Link>): IResult<Link> {

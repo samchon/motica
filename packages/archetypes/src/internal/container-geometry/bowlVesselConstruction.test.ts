@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { bowlVesselConstruction } from "./bowlVesselConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("draws one read bowl whole: its diameter, height and weight", (): void => {
   assert.deepEqual(
@@ -18,7 +19,7 @@ test("draws one read bowl whole: its diameter, height and weight", (): void => {
         source: "IKEA 365+ and Sunny Day bowls",
         tolerance: 1e-12,
         measure: (seed: number): readonly number[] => {
-          const bowl = bowlVesselConstruction({}, seed);
+          const bowl = requireArchetypeFixture(bowlVesselConstruction({}, seed));
           return [archetypeExtent(bowl, "x", ["wallFront"]).size, archetypeExtent(bowl, "y").high, bowl.body.mass];
         },
       },
@@ -28,5 +29,5 @@ test("draws one read bowl whole: its diameter, height and weight", (): void => {
 });
 
 test("lifts the bowl with both hands", (): void => {
-  assert.equal(bowlVesselConstruction({ model: "sunnyDay18" }, 1).affordance("body").grip, "two-hand");
+  assert.equal(requireArchetypeFixture(bowlVesselConstruction({ model: "sunnyDay18" }, 1)).affordance("body").grip, "two-hand");
 });

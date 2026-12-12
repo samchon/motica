@@ -1,26 +1,21 @@
 import { AutoMovieEngineBuiltEnvironmentWorkflow } from "@automovie/engine";
 import type {
-  IAutoMovieEnvironmentContribution,
   IAutoMovieEnvironmentModule,
-  IAutoMovieModel,
+  IAutoMovieError,
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { BUILDING_ROOT } from "./BUILDING_ROOT";
 import type { IBuildingAssembly } from "./IBuildingAssembly";
 import type { IBuildingPlansPlan } from "./IBuildingPlansPlan";
-import type { IBuildingWallJoints } from "./IBuildingWallJoints";
-import type { IBuildingWallsWall } from "./IBuildingWallsWall";
 import { addBuildingElement } from "./addBuildingElement";
 import { addBuildingWall } from "./addBuildingWall";
 import { addBuildingWallJoints } from "./addBuildingWallJoints";
 import { buildingFrame } from "./buildingFrame";
 import { buildingHorizontalPlate } from "./buildingHorizontalPlate";
 import { buildingRegionModel } from "./buildingRegionModel";
-import { buildingWalls } from "./buildingWalls";
 import { emitBuildingRoom } from "./emitBuildingRoom";
 import { emitBuildingStair } from "./emitBuildingStair";
-import { planBuildingWallJoints } from "./planBuildingWallJoints";
 
 /**
  * Lower an admitted upright building plan to normal stage, runtime and anchor
@@ -29,7 +24,8 @@ import { planBuildingWallJoints } from "./planBuildingWallJoints";
 export function assembleBuilding(
   plan: IBuildingPlansPlan,
   context: IAutoMovieEnvironmentModule.IContext,
-): IAutoMovieEnvironmentContribution {
+): IAutoMovieEnvironmentModule.IResult {
+  const warnings: IAutoMovieError[] = [];
   const assembly: IBuildingAssembly = {
     environment: {
       id: context.id,
@@ -62,25 +58,27 @@ export function assembleBuilding(
     clips: [],
   };
   if (plan.kind === "facade") {
-    const model: IAutoMovieModel = buildingRegionModel(
+    const model = buildingRegionModel(
       context.id + "/facade",
       "facade",
-      plan.region.rings,
+      plan.region.region,
       plan.height,
       plan.color,
     );
+    if (model.warnings !== undefined) warnings.push(...model.warnings);
+    if (!model.success) return { ...model, warnings };
     addBuildingElement(
       assembly,
       "facade",
       "facade",
       BUILDING_ROOT,
       buildingHorizontalPlate(plan.height / 2),
-      model,
+      model.value,
     );
   } else {
     for (const level of plan.levels) {
-      for (const room of level.rooms)
-        emitBuildingRoom(
+      for (const room of level.rooms) {
+        const placed = emitBuildingRoom(
           assembly.environment,
           assembly.anchors,
           BUILDING_ROOT,
@@ -90,30 +88,35 @@ export function assembleBuilding(
           plan.color,
           context.frame,
         );
-      const walls: IBuildingWallsWall[] = buildingWalls(level);
-      const joints: IBuildingWallJoints = planBuildingWallJoints(
-        walls,
-        plan.wall,
-      );
-      for (const [place, wall] of walls.entries())
-        addBuildingWall(
+        if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+        if (!placed.success) return { ...placed, warnings };
+      }
+      for (const [place, wall] of level.walls.entries()) {
+        const placed = addBuildingWall(
           assembly,
           level,
           wall,
           plan.wall,
           plan.color,
           context,
-          joints.trims[place] ?? { from: 0, to: 0 },
+          level.joints.trims[place] ?? { from: 0, to: 0 },
         );
-      addBuildingWallJoints(assembly, level, joints, plan.color);
+        if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+        if (!placed.success) return { ...placed, warnings };
+      }
+      const placed = addBuildingWallJoints(assembly, level, level.joints, plan.color);
+      if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+      if (!placed.success) return { ...placed, warnings };
     }
     for (const stair of plan.stairs) {
-      emitBuildingStair(
+      const placed = emitBuildingStair(
         assembly.environment,
         BUILDING_ROOT,
         context.frame,
         stair,
       );
+      warnings.push(...(placed.warnings ?? []));
+      if (!placed.success) return { ...placed, warnings };
       assembly.anchors[`stairs/${stair.id}/from`] =
         AutoMovieArchetypeFrame.compose(
           context.frame,
@@ -126,12 +129,13 @@ export function assembleBuilding(
         );
     }
   }
-  return {
-    ...AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(
-      assembly.environment,
-    ),
+  const lowered = AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(assembly.environment);
+  warnings.push(...(lowered.warnings ?? []));
+  if (!lowered.success) return { ...lowered, warnings };
+  return { ...lowered, warnings, value: {
+    ...lowered.value,
     anchors: assembly.anchors,
     ...(assembly.props.length === 0 ? {} : { props: assembly.props }),
     ...(assembly.clips.length === 0 ? {} : { objectMotions: assembly.clips }),
-  };
+  } };
 }

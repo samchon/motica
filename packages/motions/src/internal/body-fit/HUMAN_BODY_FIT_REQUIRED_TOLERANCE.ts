@@ -1,8 +1,9 @@
-import { HUMAN_SEQUENTIAL_CONVEX_DEFAULTS } from "../sequential-convex/HUMAN_SEQUENTIAL_CONVEX_DEFAULTS";
 import { HUMAN_BODY_FIT_MM } from "./HUMAN_BODY_FIT_MM";
+import { HUMAN_BODY_FIT_SEQUENTIAL_CONVEX } from "./HUMAN_BODY_FIT_SEQUENTIAL_CONVEX";
 
 /**
- * A hard equality's numerical acceptance, from SCO's solved row units.
+ * A hard equality's numerical acceptance, metres: sco's constraint tolerance
+ * in the body fit's rows.
  */
 export const HUMAN_BODY_FIT_REQUIRED_TOLERANCE: number =
-  HUMAN_SEQUENTIAL_CONVEX_DEFAULTS.cntTolerance / HUMAN_BODY_FIT_MM;
+  HUMAN_BODY_FIT_SEQUENTIAL_CONVEX.cntTolerance / HUMAN_BODY_FIT_MM;

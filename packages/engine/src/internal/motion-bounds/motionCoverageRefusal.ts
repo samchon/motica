@@ -1,10 +1,10 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 /** Refuse speed bounds or a window that do not form a covered interval. */
 export function motionCoverageRefusal(
   axis: string,
   value: number,
-): IAutoMovieEngineRefusal<"coverage"> {
+): IKernelRefusal<"coverage"> {
   return {
     success: false,
     type: "coverage",

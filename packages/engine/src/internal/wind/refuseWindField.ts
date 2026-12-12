@@ -1,9 +1,9 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 export function refuseWindField(
   axis: string,
   value: number,
   fix: string,
-): IAutoMovieEngineRefusal<"gusts"> {
+): IKernelRefusal<"gusts"> {
   return { success: false, type: "gusts", axis, value, feasible: null, fix };
 }

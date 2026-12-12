@@ -1,4 +1,6 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a window that does not close after it opens, on its axis.
@@ -8,9 +10,9 @@ export function admitHumanWindow(
   value: string,
   start: number,
   end: number,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   if (end <= start)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis,
       value,
@@ -18,4 +20,5 @@ export function admitHumanWindow(
       reason: `the window closes at ${end} s, not after it opens at ${start} s`,
       fix: "close the window at an instant after the one that opens it",
     });
+  return { success: true, value: undefined };
 }

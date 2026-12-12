@@ -19,7 +19,6 @@ import {
   AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanSwimming,
 } from "../index";
 import {
@@ -28,11 +27,12 @@ import {
 import {
   prepareSurfaceSwim,
 } from "../internal/surface-swim/prepareSurfaceSwim";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 describe("sport swim supine clearance", () => {
   const ACTOR = "a";
@@ -106,7 +106,7 @@ describe("sport swim supine clearance", () => {
         const segment = take.segments(ACTOR)[0]!;
         assert.ok((() =>
             Math.abs(period - nominal) < 4 * spread &&
-            Math.abs(take.time({ of: "bout", event: "stroke2" }) - period) < 1e-9 &&
+            Math.abs(requireMotionValue(take.time({ of: "bout", event: "stroke2" })) - period) < 1e-9 &&
             segment.motion.contacts.length === 0)(), `${id} ${kind} clock and open water`);
 
         const frames = take.bones(ACTOR);
@@ -203,7 +203,7 @@ describe("sport butterfly template plan", () => {
     for (const seed of ["one", "two"]) {
       let waterReads: number = 0;
       const plan: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanSwimming.butterfly(
+        requireMotionValue(AutoMovieMotionHumanSwimming.butterfly(
           motionActionContext(
             body,
             {
@@ -215,7 +215,7 @@ describe("sport butterfly template plan", () => {
             },
             { ...options, seed },
           ),
-        );
+        ));
       assert.deepStrictEqual(plan.events.map(({ name }) => name), [
           ...beats.map(([name]) => `${name}1`),
           ...beats.map(([name]) => `${name}2`),
@@ -246,9 +246,9 @@ describe("sport butterfly template plan", () => {
       assert.ok(vclose(bent.root, replayed.root), "the repeated phase keeps its in-place root");
       assert.deepStrictEqual(waterReads, 1, "sampling does not reread the water plane");
     }
-    const one: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanSwimming.butterfly(
+    const one: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanSwimming.butterfly(
       motionActionContext(body, { ...params, cycles: 1 }, options),
-    );
+    ));
     assert.ok(nclose(one.end, period, 1e-9), "one cycle is admitted");
     for (const [cycles, overrides, kind, axis] of [
       [1, { base: { kind: "standing" } }, "base", "base"],
@@ -257,18 +257,14 @@ describe("sport butterfly template plan", () => {
       [0, {}, "parameter", "cycles"],
       [1, { tempo: 1.01 }, "parameter", "tempo"],
     ] as const) {
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanSwimming.butterfly(
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanSwimming.butterfly(
             motionActionContext(
               body,
               { ...params, cycles },
               { ...options, ...overrides },
             ),
-          ),
-      );
-      assert.deepStrictEqual([refusal?.kind, refusal?.axis], [kind, axis], `refuses ${axis}`);
+      ));
+      assert.deepStrictEqual([refusal.kind, refusal.axis], [kind, axis], `refuses ${axis}`);
     }
   });
 });
@@ -306,9 +302,9 @@ describe("sport swim immersed", () => {
       supports: [],
     };
     const params: IAutoMovieMotionHumanSwimImmersed = { duration, water };
-    const float: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanSwimming.immersed(
+    const float: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanSwimming.immersed(
       motionActionContext(body, params, options),
-    );
+    ));
     assert.equal(float.end, duration);
     assert.equal(float.ends?.kind, "immersed");
     assert.equal(float.contacts.length, 0);
@@ -320,9 +316,9 @@ describe("sport swim immersed", () => {
       speed: 0,
     };
     const prone = { ...options, posture: { ...posture, pitch: 90 } };
-    const active: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanSwimming.immersed(
+    const active: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanSwimming.immersed(
       motionActionContext(body, stroke, { ...prone, seed: "stroke", tempo: 1.5 }),
-    );
+    ));
     assert.equal(active.end, duration);
     assert.equal(active.ends?.kind, "immersed");
     assert.equal(active.contacts.length, 0);
@@ -343,11 +339,7 @@ describe("sport swim immersed", () => {
     ] as const satisfies readonly [
       IAutoMovieMotionHumanSwimImmersed, motionActionContext.IOptions, string,
     ][]) {
-      assert.throws(
-        () => AutoMovieMotionHumanSwimming.immersed(motionActionContext(body, input, entry)),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.axis === axis,
-      );
+      assert.ok(((error) => error.axis === axis)(readMotionFinding(AutoMovieMotionHumanSwimming.immersed(motionActionContext(body, input, entry)))));
     }
   });
 });

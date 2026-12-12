@@ -24,6 +24,7 @@ export function prepareReadHumanDisplay<Sample>(
     near: IAutoMovieMotionHumanComposed.INear | undefined,
     entering: number | undefined,
     held: boolean,
+    requested: number,
   ) => Sample,
 ): (
   t: number,
@@ -65,6 +66,7 @@ export function prepareReadHumanDisplay<Sample>(
       near,
       entering,
       shown < clamped || clamped < t,
+      t,
     );
   };
 }

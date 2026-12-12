@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import { createScenicShipArchetype } from "./createScenicShipArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number | undefined, expected: number): void {
   assert.ok(actual !== undefined, `${expected} is stated`);
@@ -11,7 +12,7 @@ function near(actual: number | undefined, expected: number): void {
 
 describe("createScenicShipArchetype", (): void => {
   test("runs the walkway a metre wide inside the rail along the middle two-thirds, at the freeboard", (): void => {
-    const ship = createScenicShipArchetype({ kind: "oared", length: 20, beam: 4.4, freeboard: 0.65 }, 1);
+    const ship = requireArchetypeFixture(createScenicShipArchetype({ kind: "oared", length: 20, beam: 4.4, freeboard: 0.65 }, 1));
     const deck: IAutoMovieAffordance = ship.affordance("deck");
     near(deck.frame.translation.x, 2.2 - 0.5);
     near(deck.frame.translation.y, 0.65);
@@ -20,19 +21,19 @@ describe("createScenicShipArchetype", (): void => {
   });
 
   test("leaves a 1.4 m boarding gap amidships, clear of the posts", (): void => {
-    const boarding: IAutoMovieAffordance = createScenicShipArchetype({ kind: "squareSail" }, 1).affordance("boarding");
+    const boarding: IAutoMovieAffordance = requireArchetypeFixture(createScenicShipArchetype({ kind: "squareSail" }, 1)).affordance("boarding");
     near(boarding.frame.translation.z, 0);
     near(boarding.width, 1.4 - 0.07);
   });
 
   test("puts a wheelhouse vessel's helm forward and the others' aft", (): void => {
-    near(createScenicShipArchetype({ kind: "wheelhouse", length: 19 }, 1).affordance("helm").frame.translation.z, 19 * 0.16);
-    near(createScenicShipArchetype({ kind: "oared", length: 20 }, 1).affordance("helm").frame.translation.z, -20 * 0.322);
+    near(requireArchetypeFixture(createScenicShipArchetype({ kind: "wheelhouse", length: 19 }, 1)).affordance("helm").frame.translation.z, 19 * 0.16);
+    near(requireArchetypeFixture(createScenicShipArchetype({ kind: "oared", length: 20 }, 1)).affordance("helm").frame.translation.z, -20 * 0.322);
   });
 
   test("seats rowers only in the oared ship, four benches a side", (): void => {
     const rowers = (kind: "oared" | "wheelhouse"): number =>
-      createScenicShipArchetype({ kind }, 1).affordances.filter((site: IAutoMovieAffordance): boolean =>
+      requireArchetypeFixture(createScenicShipArchetype({ kind }, 1)).affordances.filter((site: IAutoMovieAffordance): boolean =>
         site.id.startsWith("rower-"),
       ).length;
     assert.equal(rowers("oared"), 8);

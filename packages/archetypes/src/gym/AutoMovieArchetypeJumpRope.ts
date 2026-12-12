@@ -16,20 +16,21 @@ export namespace AutoMovieArchetypeJumpRope {
    * It lies along `X` centred over the origin, a handle at each end and the
    * cord between them. `leftGrip` (at `+X`) and `rightGrip` (at `-X`) are the
    * handles, taken from above, each along `X`; the cord is rigid and straight
-   * here, its swing the act's.
+   * here, its swing the act's. A `swing` profile cuts a loop of the chosen
+   * cord to the specified radial reach and keeps both handle axes fixed as
+   * the loop revolves around them.
    *
    * @param params The cable, the handle and any dimension the author fixes.
    * @param seed The seed that draws the cable and the handle when they are not
    *   given and every dimension left free inside its band; absent, the first of
    *   each and the middle of each band.
-   * @returns The rope.
-   * @throws {AutoMovieArchetypeRefusal} For a cable or handle Rogue does not
-   *   list, or a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeJumpRope.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeJumpRope.Affordance,
     AutoMovieArchetypeJumpRope.Dimension
   > {
@@ -44,7 +45,7 @@ export namespace AutoMovieArchetypeJumpRope {
    *
    * - `leftGrip`, `rightGrip`: the handles at `+X` and `-X`, taken from above.
    */
-  export type Affordance = "leftGrip" | "rightGrip";
+  export type Affordance = "leftGrip" | "rightGrip" | "ropeTurn" | "cordTop";
 
   /**
    * The free dimensions, metres unless stated:
@@ -97,6 +98,17 @@ export namespace AutoMovieArchetypeJumpRope {
 
     /** The model's id, unique in a scene; `jumpRope` when absent. */
     id?: string;
+
+    /** Stage both handles on a shared rotating cable axis. */
+    swing?: ISwing;
+  }
+
+  /** Dimensions of the swept cable's rest arch, metres. */
+  export interface ISwing {
+    /** Width between the cable outlets. Each handle continues outward. */
+    separation: number;
+    /** Radial distance from the handle axis to the middle of the cable. */
+    reach: number;
   }
 
   /** The band of each free dimension. */

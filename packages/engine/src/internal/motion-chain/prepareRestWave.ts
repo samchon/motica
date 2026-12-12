@@ -4,6 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
+import { straightTurns } from "../chain-wave/straightTurns";
 import { IDENTITY } from "./IDENTITY";
 
 export function prepareRestWave(
@@ -26,5 +27,7 @@ export function prepareRestWave(
     stretch: (): number[] => starts.map((): number => 1),
     rate: (): IAutoMovieVector3[] =>
       starts.map((): IAutoMovieVector3 => ({ x: 0, y: 0, z: 0 })),
+    turns: (): IAutoMovieEngineMotionChainWave.ITurn[] =>
+      straightTurns(starts.length - 1),
   };
 }

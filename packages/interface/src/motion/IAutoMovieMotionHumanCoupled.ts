@@ -1,3 +1,4 @@
+import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieMotionHumanBearing } from "./IAutoMovieMotionHumanBearing";
 import type { IAutoMovieMotionHumanCarried } from "./IAutoMovieMotionHumanCarried";
 
@@ -29,9 +30,11 @@ import type { IAutoMovieMotionHumanCarried } from "./IAutoMovieMotionHumanCarrie
  * - **carry** also gives the dance's waist lift and overhead lift (`waistLift`,
  *   `overheadLift`: the lifted body coupled to the lifter, the overhead one
  *   held an arm's length above the shoulders).
- * - **supportWalk**: one person walked between two helpers, each with `bearing`
- *   on its side of a supported walk and the helped person `borne` on both, one
- *   coupled meeting of three roles.
+ * - **supportWalk**: one person walked between two helpers, the helped person
+ *   performing `supportedWalk` on their own feet and each helper
+ *   `supportingWalk` beside them, the hands holding the partner's regions as
+ *   both walk (US Army MD0001, one-man supporting carry, taken by a helper on
+ *   either side).
  * - **helpUp**: helping someone up from the floor, both performing `support`, the
  *   helped hand gripping the helper's palm until the feet bear alone.
  *
@@ -82,8 +85,42 @@ export namespace IAutoMovieMotionHumanCoupled {
 
   /** The shared parameters of a walk between two helpers. */
   export interface ISupportWalk {
-    /** Seconds supported; the laws' own when absent. */
+    /**
+     * Seconds of walking at the shared pace, which set how far the three walk;
+     * the walk's own start and stop add their steps. 2 when absent
+     * (provisional).
+     */
     duration?: number;
+  }
+
+  /**
+   * The helped person's part of a supported walk (`supportedWalk`): each arm
+   * drawn over its helper's shoulders, its wrist on that helper's far side of
+   * the neck, then a walk on the person's own feet.
+   */
+  export interface ISupportedWalk extends ISupportWalk {
+    /** The helper on the person's left, over whose shoulders the left arm lies. */
+    helper: string;
+
+    /** The second helper, on the right, over whose shoulders the right arm lies. */
+    second: string;
+  }
+
+  /**
+   * A helper's part of a supported walk (`supportingWalk`): the far hand grips
+   * the wrist drawn over its shoulders, the near arm goes about the helped
+   * person's waist with its palm on their back on this helper's side, and the
+   * helper walks beside them.
+   */
+  export interface ISupportingWalk extends ISupportWalk {
+    /** The helped person. */
+    of: string;
+
+    /** The other helper, on the helped person's other side. */
+    beside: string;
+
+    /** The helped person's side this helper walks on. */
+    side: AutoMovieHumanSide;
   }
 
   /** A throw or a takedown by its common name. */

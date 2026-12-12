@@ -7,6 +7,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidSocket,
   IAutoMovieComposition,
+  IAutoMovieMotionHumanGrapple,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -23,7 +24,9 @@ import { everydayVerdicts } from "./internal/everydayVerdicts";
 /*
  * Capture cases of the grappling family: performer `a` takes a clinch grip on
  * performer `b`, who stands 0.55 m away facing it, in the plum (`grapple-plum`)
- * and in the collar and sleeve grip (`grapple-collarSleeve`).
+ * and in the collar and sleeve grip (`grapple-collarSleeve`). The independent
+ * stage cases put the receiving actor's floor or standing response on the
+ * initiating actor's accent.
  *
  * Every case reports each performer's foot slip at most 5 mm and no
  * range-of-motion overshoot, and that through every grip window each of `a`'s
@@ -146,6 +149,62 @@ export function* grappleCases(
         ],
       });
     }
+    for (const { label, scene } of STAGE_SCENES) {
+      const name: string = `grapple-stage-${label}${suffix}`;
+      const composition: IAutoMovieComposition = AutoMovieMotionHumanChain.together<readonly IAutoMovieMotionHumanGrapple.IParams[]>([
+        {
+          chain: AutoMovieMotionHumanChain.subject("a"),
+          playing: {
+            name: "grapple",
+            template: AutoMovieMotionHumanGrappling.grapple,
+            params: { ...scene, role: "initiator", partner: "b" },
+          },
+        },
+        {
+          chain: AutoMovieMotionHumanChain.subject("b"),
+          playing: {
+            name: "grapple",
+            template: AutoMovieMotionHumanGrappling.grapple,
+            params: { ...scene, role: "receiver", partner: "a" },
+          },
+        },
+      ]).node;
+      const performance: IAutoMovieMotionHumanPerformance.IView | null =
+        FamilyCaseKit.attempt(out, name, () =>
+          FamilyCaseKit.perform(
+            name,
+            [
+              { subject: "a", body: who.body, at: { x: -0.5, y: 0, z: 0 } },
+              { subject: "b", body: who.body, at: { x: 0.5, y: 0, z: 0 } },
+            ],
+            composition,
+          ),
+        );
+      if (performance === null) continue;
+      const accent: number = FamilyCaseKit.event(performance, "accent", "a");
+      const answer: number = FamilyCaseKit.event(performance, "accent", "b");
+      const settled: number = FamilyCaseKit.event(performance, "settled", "b");
+      out.push({
+        name,
+        times: FamilyCaseKit.times(performance, 0.25, [
+          [accent, "accent"],
+          [settled, "settled"],
+        ]),
+        performers: [
+          FamilyCaseKit.figure(performance, who.man, "a"),
+          FamilyCaseKit.figure(performance, who.man, "b"),
+        ],
+        verdicts: [
+          ...everydayVerdicts.standard(performance, "a", who.body),
+          ...everydayVerdicts.standard(performance, "b", who.body),
+          {
+            name: "both roles share the accent",
+            passed: accent === answer,
+            detail: `initiator ${accent} s, receiver ${answer} s`,
+          },
+        ],
+      });
+    }
     // Release this body's performances before the next body is built.
     yield* out.splice(0);
   }
@@ -155,4 +214,19 @@ export function* grappleCases(
 /*
  * The record of `IGrappleCasesWorst`'s site.
  */
-type IGrappleCasesWorst = { value: number; where: string };
+interface IGrappleCasesWorst {
+  value: number;
+  where: string;
+}
+
+interface IGrappleStageCase {
+  readonly label: string;
+  readonly scene: IAutoMovieMotionHumanGrapple.IRehearsedScene;
+}
+
+/** Stage beats displaying each stock result at independent actor marks. */
+const STAGE_SCENES: readonly IGrappleStageCase[] = [
+  { label: "back", scene: { kind: "seoiNage", outcome: "complete" } },
+  { label: "side", scene: { kind: "singleLeg", outcome: "complete" } },
+  { label: "denied", scene: { kind: "singleLeg", outcome: "denied" } },
+];

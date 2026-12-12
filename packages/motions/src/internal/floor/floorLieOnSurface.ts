@@ -2,27 +2,28 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLieOnSurface,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
 /**
  * Lie down on a raised surface from sitting on its edge, or sit back up.
  */
 export function floorLieOnSurface(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLieOnSurface>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const p: IAutoMovieMotionHumanLieOnSurface = context.params;
-  const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
+  const held: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
     "hold",
     p.hold ?? 0,
-    0,
-    "s",
+    { kind: "range", minimum: 0, maximum: null, unit: "s" },
   );
+  if (!held.success) return held;
+  const hold: number = held.value;
   const from: "lowering" | "sitUp" = p.rise === true ? "sitUp" : "lowering";
   const end: "lateral" | "supine" | "seated" =
     p.rise === true ? "seated" : (p.position ?? "supine");
@@ -42,7 +43,7 @@ export function floorLieOnSurface(
       scatter: [0.12, 0.05],
     },
   };
-  const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> = AutoMovieMotionHumanPhases.sequenceResult(
     context,
     {
       ...(p.manner === undefined ? {} : { manner: p.manner }),
@@ -54,7 +55,31 @@ export function floorLieOnSurface(
       ],
     },
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
+  const fitted: ReturnType<typeof AutoMovieMotionHumanBase.lieOn<string>> = AutoMovieMotionHumanBase.lieOn(context, {
+    phases,
+    start: from,
+    times: viaSide ? ["lateral", end] : [end],
+    prop: p.prop,
+    edge: p.edge,
+    ...(p.surface === undefined ? {} : { surface: p.surface }),
+    ...(p.position === undefined ? {} : { position: p.position }),
+    ...(p.rise === undefined ? {} : { rise: p.rise }),
+  });
+  const base: typeof fitted = clock.warnings === undefined
+    ? fitted
+    : { ...fitted, warnings: [...clock.warnings, ...(fitted.warnings ?? [])] };
+  if (!base.success) {
+    if (base.value === null) return noHumanMotionValue(base);
+    const end: number = base.value.end;
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { end, events: () => phases.events().filter(({ time }): boolean => time <= end) },
+      base,
+      parts: [],
+    });
+  }
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {
       any: [
         {
@@ -65,16 +90,7 @@ export function floorLieOnSurface(
       ],
     },
     phases,
-    base: AutoMovieMotionHumanBase.lieOn(context, {
-      phases,
-      start: from,
-      times: viaSide ? ["lateral", end] : [end],
-      prop: p.prop,
-      edge: p.edge,
-      ...(p.surface === undefined ? {} : { surface: p.surface }),
-      ...(p.position === undefined ? {} : { position: p.position }),
-      ...(p.rise === undefined ? {} : { rise: p.rise }),
-    }),
+    base,
     parts: [],
     decisive: "settled",
   });

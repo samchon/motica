@@ -1,26 +1,36 @@
 import type {
+  AutoMovieVector3Tuple,
   IAutoMovieFairSolidMesh,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidMesh,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type { IFairSolidMeshCellsEntryItem } from "./IFairSolidMeshCellsEntryItem";
+import type { IFairSolidMeshHeapEntry } from "./IFairSolidMeshHeapEntry";
 
 export function fairSolidMesh(
   mesh: IAutoMovieSolidMesh.IMesh,
   regions: IAutoMovieFairSolidMesh.IRegions,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const count: number = mesh.positions.length / 3;
-  if (regions.length === 0) return 0;
-  for (const region of regions)
+  if (regions.length === 0) return { success: true, value: 0 };
+  let radius: number = 0;
+  for (const region of regions) {
     if (
       region.vertices.length === 0 ||
       region.vertices.some((v: number): boolean => v < 0 || v >= count) ||
       region.radius <= 0
     )
-      throw new Error(
+      return refuseGeometry(
+        "mesh",
         `fairAutoMovieSolidMesh: a region of radius ${region.radius} has no sources, a source that is no vertex, or no positive radius`,
+        { path: "regions", value: region },
       );
-  function at(v: number): [number, number, number] {
+    radius = Math.max(radius, region.radius);
+  }
+  function at(v: number): AutoMovieVector3Tuple {
     return [
       mesh.positions[3 * v]!,
       mesh.positions[3 * v + 1]!,
@@ -31,21 +41,20 @@ export function fairSolidMesh(
   // Only vertices within a generous ball of some source matter: a path shorter than the radius stays inside the ball of that radius, and
   // the two fixed rings lie within two edges more, which the ball's margin of three radii covers on any mesh whose edges near a region
   // are shorter than a radius. The sources are hashed in cells as wide as the largest reach, so each vertex reads 27 cells.
-  const cell: number =
-    3 * Math.max(...regions.map((r: { radius: number }): number => r.radius));
+  const cell: number = 3 * radius;
   function key(p: readonly number[]): string {
     return p.map((x: number): number => Math.floor(x / cell)).join(",");
   }
   const cells: Map<string, IFairSolidMeshCellsEntryItem[]> = new Map();
   for (const region of regions)
     for (const v of region.vertices) {
-      const p: [number, number, number] = at(v);
+      const p: AutoMovieVector3Tuple = at(v);
       const k: string = key(p);
       if (!cells.has(k)) cells.set(k, []);
       cells.get(k)!.push({ p, reach: 3 * region.radius });
     }
   function near(v: number): boolean {
-    const p: [number, number, number] = at(v);
+    const p: AutoMovieVector3Tuple = at(v);
     const c: number[] = p.map((x: number): number => Math.floor(x / cell));
     for (let i: number = -1; i <= 1; ++i)
       for (let j: number = -1; j <= 1; ++j)
@@ -79,19 +88,13 @@ export function fairSolidMesh(
   // Each representative's neighbours along the edges of the triangles whose three vertices are near.
   const neighbours: Map<number, Set<number>> = new Map();
   for (let t: number = 0; t < mesh.indices.length; t += 3) {
-    const ids: (number | undefined)[] = [0, 1, 2].map(
-      (k: number): number | undefined =>
-        representative.get(mesh.indices[t + k]!),
-    );
-    if (ids.some((id: number | undefined): boolean => id === undefined))
+    const a: number | undefined = representative.get(mesh.indices[t]!);
+    const b: number | undefined = representative.get(mesh.indices[t + 1]!);
+    const c: number | undefined = representative.get(mesh.indices[t + 2]!);
+    if (a === undefined || b === undefined || c === undefined)
       continue;
-    const [a, b, c] = ids as [number, number, number];
     if (a === b || b === c || c === a) continue;
-    for (const [p, q] of [
-      [a, b],
-      [b, c],
-      [c, a],
-    ] as [number, number][]) {
+    for (const { p, q } of [{ p: a, q: b }, { p: b, q: c }, { p: c, q: a }]) {
       if (!neighbours.has(p)) neighbours.set(p, new Set());
       if (!neighbours.has(q)) neighbours.set(q, new Set());
       neighbours.get(p)!.add(q);
@@ -99,7 +102,8 @@ export function fairSolidMesh(
     }
   }
   function length(p: number, q: number): number {
-    const [x, y]: [number, number, number][] = [at(p), at(q)];
+    const x: AutoMovieVector3Tuple = at(p);
+    const y: AutoMovieVector3Tuple = at(q);
     return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
   }
 
@@ -107,26 +111,26 @@ export function fairSolidMesh(
   const free: Set<number> = new Set();
   for (const region of regions) {
     const distance: Map<number, number> = new Map();
-    const heap: [number, number][] = [];
+    const heap: IFairSolidMeshHeapEntry[] = [];
     function push(d: number, v: number): void {
-      heap.push([d, v]);
+      heap.push({ distance: d, vertex: v });
       for (let i: number = heap.length - 1; i > 0; ) {
         const parent: number = (i - 1) >> 1;
-        if (heap[parent]![0] <= heap[i]![0]) break;
+        if (heap[parent]!.distance <= heap[i]!.distance) break;
         [heap[parent], heap[i]] = [heap[i]!, heap[parent]!];
         i = parent;
       }
     }
-    function pop(): [number, number] {
-      const top: [number, number] = heap[0]!;
-      const last: [number, number] = heap.pop()!;
+    function pop(): IFairSolidMeshHeapEntry {
+      const top: IFairSolidMeshHeapEntry = heap[0]!;
+      const last: IFairSolidMeshHeapEntry = heap.pop()!;
       if (heap.length > 0) {
         heap[0] = last;
         for (let i: number = 0; ; ) {
           const [l, r]: number[] = [2 * i + 1, 2 * i + 2];
           let least: number = i;
-          if (l < heap.length && heap[l]![0] < heap[least]![0]) least = l;
-          if (r < heap.length && heap[r]![0] < heap[least]![0]) least = r;
+          if (l < heap.length && heap[l]!.distance < heap[least]!.distance) least = l;
+          if (r < heap.length && heap[r]!.distance < heap[least]!.distance) least = r;
           if (least === i) break;
           [heap[least], heap[i]] = [heap[i]!, heap[least]!];
           i = least;
@@ -140,7 +144,7 @@ export function fairSolidMesh(
       push(0, source);
     }
     while (heap.length > 0) {
-      const [d, v] = pop();
+      const { distance: d, vertex: v } = pop();
       if (d > distance.get(v)!) continue;
       free.add(v);
       for (const w of neighbours.get(v) ?? []) {
@@ -168,15 +172,16 @@ export function fairSolidMesh(
     second.size === 0 ||
     [...rows].some((v: number): boolean => !neighbours.has(v))
   )
-    throw new Error(
+    return refuseGeometry(
+      "mesh",
       "fairAutoMovieSolidMesh: a region covers its whole component, so no rim holds it",
+      { path: "regions", value: regions },
     );
 
   // Dense local numbering: the regions' vertices first, then the first ring, then the second.
   const order: number[] = [...free, ...first, ...second];
-  const index: Map<number, number> = new Map(
-    order.map((v: number, i: number): [number, number] => [v, i]),
-  );
+  const index: Map<number, number> = new Map();
+  order.forEach((v: number, i: number): void => { index.set(v, i); });
   const [nFree, nRows, nLocal]: number[] = [free.size, rows.size, local.size];
 
   // The umbrella's rows at the regions and their first ring: each vertex's neighbours along the mesh's edges, all weighted one.
@@ -264,5 +269,5 @@ export function fairSolidMesh(
     for (const m of members.get(order[i]!)!)
       for (let axis: number = 0; axis < 3; ++axis)
         mesh.positions[3 * m + axis] = positions[axis]![i]!;
-  return nFree;
+  return { success: true, value: nFree };
 }

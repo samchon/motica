@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMeasurePhysicalMotionConstraint,
   IAutoMovieMotionAudit,
   IAutoMovieMotionGeometry,
@@ -6,6 +7,7 @@ import type {
   IAutoMoviePhysicalSegmentState,
   IAutoMoviePreparePhysicalGeometry,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareMotionAuditOverlaps } from "../internal/physical-motion-audit/prepareMotionAuditOverlaps";
@@ -27,7 +29,7 @@ export namespace AutoMovieEngineMotionAudit {
    */
   export function prepareAdmitFrame(
     bodies: readonly IAutoMovieMotionAudit.IBody[],
-  ): (frame: IAutoMoviePhysicalFrame, t: number) => void {
+  ): (frame: IAutoMoviePhysicalFrame, t: number) => IAutoMovieResult<null, IAutoMovieConstraintError> {
     const carriers: readonly IAdmitFrameBody[] = bodies.map(
       (body): IAdmitFrameBody => {
         const geometry: IAutoMovieMotionGeometry =
@@ -48,12 +50,12 @@ export namespace AutoMovieEngineMotionAudit {
      * Refuse consumer frames off the sampled clock, missing a carrier, or with a
      * rotation off unit length before geometry, speed and angular comparisons.
      */
-    return (frame: IAutoMoviePhysicalFrame, t: number): void => {
+    return (frame: IAutoMoviePhysicalFrame, t: number): IAutoMovieResult<null, IAutoMovieConstraintError> => {
       if (
         Math.abs(frame.time - t) >
         64 * Number.EPSILON * Math.max(1, Math.abs(t))
       )
-        throw new Error("Invalid motion audit sampled clock");
+        return refuse("$input.sample.time", frame.time, "Invalid motion audit sampled clock", "the requested audit second", t, undefined, "temporal");
       for (const body of carriers) {
         const states: Record<string, IAutoMoviePhysicalSegmentState> | undefined =
           frame.bodies[body.id];
@@ -71,11 +73,14 @@ export namespace AutoMovieEngineMotionAudit {
               ) - 1,
             ) > 1e-5
           )
-            throw new Error(
-              "Invalid motion audit sampled state: " + body.id + "/" + bone,
+            return refuse(
+              `$input.sample.bodies[${JSON.stringify(body.id)}][${JSON.stringify(bone)}]`, state?.rotation ?? bone,
+              `Invalid motion audit sampled state: ${body.id}/${bone}`,
+              "the declared carrier with a unit rotation", t, body.id,
             );
         }
       }
+      return { success: true, value: null };
     };
   }
   /**
@@ -85,10 +90,11 @@ export namespace AutoMovieEngineMotionAudit {
   export async function run(
     input: IAutoMovieMotionAudit.IInput,
   ): IAutoMovieMeasurePhysicalMotionConstraint.IRunResult {
-    AutoMovieEngineMotionAudit.admitAudit(input);
+    const admitted = AutoMovieEngineMotionAudit.admitAudit(input);
+    if (!admitted.success) return admitted;
     const geometry: IAutoMoviePreparePhysicalGeometry.IQueries =
       await AutoMovieEnginePhysicalGeometry.prepare();
-    const admitFrame: (frame: IAutoMoviePhysicalFrame, t: number) => void =
+    const admitFrame: ReturnType<typeof prepareAdmitFrame> =
       AutoMovieEngineMotionAudit.prepareAdmitFrame(input.bodies);
     const audited: readonly IRunBody[] = input.bodies.map(runBody);
     const pieces: readonly IRunPiece[] = audited.flatMap((body) =>
@@ -102,7 +108,9 @@ export namespace AutoMovieEngineMotionAudit {
     for (let index: number = 0; index <= count; index++) {
       const t: number = Math.min(input.end, input.start + index / input.rate);
       const frame: IAutoMoviePhysicalFrame = input.sample(t);
-      admitFrame(frame, t);
+      const accepted = admitFrame(frame, t);
+      if (!accepted.success)
+        return { ...accepted, value: index === 0 ? null : { samples: index, findings } };
       const states: readonly (
         | Record<string, IAutoMoviePhysicalSegmentState>
         | undefined
@@ -220,7 +228,7 @@ export namespace AutoMovieEngineMotionAudit {
       overlaps(poses, t, findings);
       previous = frame;
     }
-    return { samples: count + 1, findings };
+    return { success: true, value: { samples: count + 1, findings } };
   }
 
   /**
@@ -246,15 +254,18 @@ export namespace AutoMovieEngineMotionAudit {
    */
   export function admitAudit(
     input: IAutoMovieMotionAudit.IInput,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieConstraintError> {
     /*
      * Invalid promises cannot produce a successful sampled audit by making
      * comparisons false: intervals, limits, references and witnesses are admitted
      * before any sample is read.
      */
     if (input.end < input.start || input.rate <= 0)
-      throw new Error("Invalid motion audit sampling interval or population");
+      return refuse("$input.interval", { start: input.start, end: input.end, rate: input.rate },
+        "Invalid motion audit sampling interval or population", "an ordered interval and positive rate",
+        undefined, undefined, "temporal");
     for (const [index, body] of input.bodies.entries()) {
+      const path: string = `$input.bodies[${index}]`;
       const geometry: IAutoMovieMotionGeometry = AutoMovieEngineMotionAudit.geometry(
         body,
       );
@@ -263,15 +274,36 @@ export namespace AutoMovieEngineMotionAudit {
         input.bodies
           .slice(0, index)
           .some((earlier): boolean => earlier.id === body.id) ||
-        (body.profile !== undefined &&
-          AutoMovieEnginePhysics.validatePhysicalProfile(body.profile).length > 0) ||
         body.jointTolerance < 0 ||
         body.floorTolerance < 0 ||
         body.overlapTolerance < 0
       )
-        throw new Error("Invalid motion audit body or acceptance limits");
+        return refuse(path, {
+          id: body.id, jointTolerance: body.jointTolerance,
+          floorTolerance: body.floorTolerance, overlapTolerance: body.overlapTolerance,
+        }, "Invalid motion audit body or acceptance limits", "a unique body and nonnegative limits", undefined, body.id);
 
-      if (body.geometry !== undefined) AutoMovieEnginePhysics.admitMotionGeometry(body.geometry);
+      if (body.profile !== undefined) {
+        const invalid: string[] = AutoMovieEnginePhysics.validatePhysicalProfile(body.profile);
+        if (invalid.length !== 0)
+          return {
+            success: false,
+            value: null,
+            errors: invalid.flatMap((reason) => refuse(`${path}.profile`, body.profile, reason, "an admissible physical profile", undefined, body.id).errors),
+          };
+      }
+      if (body.geometry !== undefined) {
+        const admitted = AutoMovieEnginePhysics.admitMotionGeometry(body.geometry);
+        if (!admitted.success)
+          return {
+            ...admitted,
+            errors: admitted.errors.map((error) => ({
+              ...error,
+              path: `${path}.geometry${error.path.slice("$input".length)}`,
+              location: { ...error.location, subject: body.id },
+            })),
+          };
+      }
       const carriers: string[] = geometry.segments.map(
         (segment: IAutoMovieMotionGeometry["segments"][number]): string =>
           segment.bone,
@@ -279,15 +311,16 @@ export namespace AutoMovieEngineMotionAudit {
       const bones: string[] = [...carriers, ...(geometry.witnesses ?? [])];
       for (const [bone, limit] of Object.entries(body.speeds))
         if (!carriers.includes(bone) || limit < 0)
-          throw new Error("Invalid motion audit speed limit");
-      for (const support of body.supports)
+          return refuse(`${path}.speeds.${bone}`, limit, "Invalid motion audit speed limit", "a nonnegative limit for a declared carrier", undefined, body.id);
+      for (const [index, support] of body.supports.entries())
         if (
           !carriers.includes(support.bone) ||
           support.end < support.start ||
           support.tolerance < 0
         )
-          throw new Error("Invalid motion audit support promise");
-      for (const constraint of body.constraints ?? []) {
+          return refuse(`${path}.supports[${index}]`, support, "Invalid motion audit support promise", "an ordered window and nonnegative tolerance for a declared carrier", undefined, body.id);
+      for (const [index, constraint] of (body.constraints ?? []).entries()) {
+        const field: string = `${path}.constraints[${index}]`;
         if (
           !constraint.label.trim() ||
           constraint.end < constraint.start ||
@@ -295,7 +328,7 @@ export namespace AutoMovieEngineMotionAudit {
             constraint.maximum === undefined) ||
           (constraint.minimum ?? -Infinity) > (constraint.maximum ?? Infinity)
         )
-          throw new Error("Invalid motion audit constraint");
+          return refuse(field, constraint, "Invalid motion audit constraint", "a labelled constraint with ordered time and value bounds", undefined, body.id);
         const anchors: IAutoMovieMeasurePhysicalMotionConstraint.IAnchor[] =
           constraint.kind === "goal"
             ? [constraint.point]
@@ -306,24 +339,45 @@ export namespace AutoMovieEngineMotionAudit {
           const anchor: ITaggedPhysicalMotionAnchor =
             tagPhysicalMotionAnchor(input);
           if (!bones.includes(anchor.bone))
-            throw new Error("Invalid motion audit point witness");
+            return refuse(field, anchor.bone, "Invalid motion audit point witness", "a declared witness bone", undefined, body.id);
           if (
             anchor.type === "ray" &&
             (!bones.includes(anchor.ray.from) ||
               anchor.ray.from === anchor.bone ||
               anchor.ray.distance < 0)
           )
-            throw new Error("Invalid motion audit ray witness");
+            return refuse(field, anchor.ray, "Invalid motion audit ray witness", "distinct named ray bones and nonnegative distance", undefined, body.id);
           if (
             anchor.type === "blend" &&
             (!bones.includes(anchor.blend.other) ||
               anchor.blend.weight < 0 ||
               anchor.blend.weight > 1)
           )
-            throw new Error("Invalid motion audit blended witness");
+            return refuse(field, anchor.blend, "Invalid motion audit blended witness", "a named other bone and weight from zero to one", undefined, body.id);
         }
       }
     }
+    return { success: true, value: null };
+  }
+
+  function refuse(
+    path: string,
+    value: unknown,
+    reason: string,
+    expected: string,
+    filmTime?: number,
+    subject?: string,
+    kind: IAutoMovieConstraintError["kind"] = "physics",
+  ): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "constraint", kind, severity: "error", path, value, reason, expected,
+        fix: `Supply ${expected}.`,
+        location: { ...(filmTime === undefined ? {} : { filmTime }), ...(subject === undefined ? {} : { subject }) },
+      }],
+    };
   }
 
   /*

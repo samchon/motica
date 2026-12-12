@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector3Tuple, IAutoMovieConstructionSplitBand, IAutoMovieSolidSurface } from "@automovie/interface";
@@ -9,13 +10,16 @@ const cylinder = (name: string, r: number, cy: number, z0: number, dir: 1 | -1, 
   name,
   orientation,
   period: 2 * Math.PI,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-    p: [r * Math.cos(v), cy + r * Math.sin(v), z0 + dir * u],
-    u: [0, 0, dir],
-    v: [-r * Math.sin(v), r * Math.cos(v), 0],
-    uu: [0, 0, 0],
-    uv: [0, 0, 0],
-    vv: [-r * Math.cos(v), -r * Math.sin(v), 0],
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+    success: true,
+    value: {
+      p: [r * Math.cos(v), cy + r * Math.sin(v), z0 + dir * u],
+      u: [0, 0, dir],
+      v: [-r * Math.sin(v), r * Math.cos(v), 0],
+      uu: [0, 0, 0],
+      uv: [0, 0, 0],
+      vv: [-r * Math.cos(v), -r * Math.sin(v), 0],
+    },
   }),
 });
 const input: IAutoMovieConstructionSplitBand.IInput = {
@@ -50,7 +54,7 @@ describe("createConstructionSplitBand", () => {
 
   test("builds a curved-seam band finer and keeps every refined column of the mesh", () => {
     const out = createConstructionSplitBand({ ...input, seam });
-    assert.ok(out.success, out.success ? "" : out.reason);
+    assert.ok(out.success, out.success ? "" : readGeometryFailureReason(out));
     if (!out.success) return;
     // Columns 22.5 degrees apart refine 16-fold; the kept columns are the mesh's own 16.
     assert.equal(out.value.loop.length, 16);

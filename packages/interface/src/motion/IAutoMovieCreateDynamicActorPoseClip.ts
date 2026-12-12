@@ -17,7 +17,11 @@ export namespace IAutoMovieCreateDynamicActorPoseClip {
     /** Skeleton id shared by every callback pose. */
     skeleton: string;
 
-    /** Finite strictly positive clip span in seconds. */
+    /**
+     * Finite strictly positive clip span in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /**

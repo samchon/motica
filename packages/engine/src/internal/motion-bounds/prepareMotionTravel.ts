@@ -1,12 +1,13 @@
 import type {
   IAutoMovieMotionInterval,
   IAutoMovieMotionLinearSpeedBound,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBound } from "../../geometry/AutoMovieEngineMotionBound";
 import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyframeSearch";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
+import type { IAutoMovieEngineKernelError } from "../../motion/IAutoMovieEngineKernelError";
 import {
   MOTION_KEY_ZERO,
   addMotionKeyFractions,
@@ -18,6 +19,7 @@ import {
   toMotionKeyFraction,
   type IMotionKeyFraction,
 } from "../exact-polynomials/motionKeyFraction";
+import { admitKernelResult } from "../validation-shared/admitKernelResult";
 import type { ISpan } from "./ISpan";
 import { admitMotionSpeedSpans } from "./admitMotionSpeedSpans";
 import { motionCoverageRefusal as refuse } from "./motionCoverageRefusal";
@@ -26,8 +28,8 @@ import { motionCoverageRefusal as refuse } from "./motionCoverageRefusal";
 export function prepareMotionTravel(
   bounds: readonly IAutoMovieMotionLinearSpeedBound[],
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBound.IPrepared>
-  | IAutoMovieEngineRefusal<"coverage"> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionBound.IPrepared, never>
+  | IKernelRefusal<"coverage"> {
   const admitted = admitMotionSpeedSpans(bounds);
   if (!admitted.success) return admitted;
   const { start, end }: IAutoMovieMotionInterval = admitted.value;
@@ -75,12 +77,10 @@ export function prepareMotionTravel(
 
   function prepareWindow(
     interval: IAutoMovieMotionInterval,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBound.IWindow>
-    | IAutoMovieEngineRefusal<"coverage"> {
+  ): IAutoMovieResult<AutoMovieEngineMotionBound.IWindow, IAutoMovieEngineKernelError<"coverage">, null> {
     const { start: from, end: to }: IAutoMovieMotionInterval = interval;
-    if (from < start || from > end) return refuse("interval.start", from);
-    if (to < from || to > end) return refuse("interval.end", to);
+    if (from < start || from > end) return admitKernelResult(refuse("interval.start", from));
+    if (to < from || to > end) return admitKernelResult(refuse("interval.end", to));
     const first: number = Math.min(after(from), spans.length - 1);
     const last: number = from === to ? first : firstEnd(to);
     const origin: IMotionKeyFraction = integral(from);

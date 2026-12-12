@@ -4,21 +4,20 @@ import {
   type AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
 import type {
-  AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanIntercept,
-  IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionOscillator,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import { readHumanNumericDefault as defaulted } from "../reach-placement/readHumanNumericDefault";
 import { ZERO } from "../reference-frames/ZERO";
 import type { IGiven } from "./IGiven";
@@ -26,6 +25,7 @@ import type { IHeld } from "./IHeld";
 import { SETTLED } from "./SETTLED";
 import { prepareGiven } from "./prepareGiven";
 import { prepareHeldAt } from "./prepareHeldAt";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The hands carried along the incoming velocity after the contact and back,
@@ -34,7 +34,7 @@ import { prepareHeldAt } from "./prepareHeldAt";
 export function interceptGive<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanIntercept.IGive<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const frequency: IAutoMovieMotionHumanDefault.INumbered = defaulted(
     context,
     "give.frequency",
@@ -57,7 +57,7 @@ export function interceptGive<Instant extends string>(
   const end: number =
     props.end === undefined ? props.phases.end : props.phases.time(props.end);
   if (end <= start)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "until",
       value: props.end,
@@ -70,7 +70,7 @@ export function interceptGive<Instant extends string>(
       },
       reason: `the give ends at ${end.toFixed(3)} s, not after the meeting at ${start.toFixed(3)} s`,
       fix: "end the give at an instant after the contact",
-    });
+    }, context.offset + start);
   // The hands start along the object's incoming velocity at its speed, or
   // slower where that speed would carry them past the give's depth: the
   // excursion is linear in the initial rate (`peak`).
@@ -120,54 +120,57 @@ export function interceptGive<Instant extends string>(
   function shiftAt(time: number): IAutoMovieVector3 {
     return advance(time - start).value;
   }
-  const held: IHeld[] = props.sides.map(
-    (side: AutoMovieHumanSide, i: number): IHeld =>
-      prepareHeldAt(context, side, i)(start),
-  );
-  return prepareHumanPart({
-    tracks: held.map(
-      (hand: IHeld): IAutoMovieMotionHumanPreparedLimb => {
-        const given: IGiven = prepareGiven(
-          context,
-          hand,
-          shiftAt,
-          times,
-          end,
-        );
-        return prepareHumanLimbTrack({
-          start,
-          end,
-          weight,
-          body: context.body,
-          limb: hand.beneath.limb,
-          ...(hand.beneath.input === undefined
-            ? {}
-            : { input: hand.beneath.input.name }),
-          keys: given.keys,
-          position: (): IAutoMovieMotionHumanPreparedCurve =>
-            given.position(),
-          command: "AutoMovieMotionHumanIntercept.give",
-          ...(context.work === undefined ? {} : { work: context.work }),
-        });
-      },
-    ),
-    inputs: held.flatMap(
-      (hand: IHeld): IAutoMovieMotionHumanPreparedInput[] =>
-        hand.beneath.input === undefined ? [] : [hand.beneath.input],
-    ),
-    events: [
-      {
-        name: "secured",
-        time: Math.min(props.phases.end, start + turn.time),
-      },
-    ],
-    // The meeting's own reads travel with the give that follows it.
-    defaults: [
-      ...props.intercept.defaults,
-      frequency.use,
-      damping.use,
-      depth.use,
-    ],
+  const held: IHeld[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const [index, side] of props.sides.entries()) {
+    const found: ReturnType<ReturnType<typeof prepareHeldAt>> = prepareHeldAt(context, side, index)(start);
+    warnings.push(...(found.warnings ?? []));
+    if (!found.success)
+      return { ...found, ...(warnings.length === 0 ? {} : { warnings }) };
+    held.push(found.value);
+  }
+  const tracks: IAutoMovieMotionHumanPreparedLimb[] = [];
+  const inputs: IAutoMovieMotionHumanPreparedInput[] = [];
+  // The meeting's own reads travel with the give that follows it.
+  const reads: Pick<IAutoMovieMotionHumanPreparedPart, "defaults" | "variations"> = {
+    defaults: [...props.intercept.defaults, frequency.use, damping.use, depth.use],
     variations: props.intercept.variations,
+  };
+  for (const hand of held) {
+    const measured: ReturnType<typeof prepareGiven> = prepareGiven(context, hand, shiftAt, times, end);
+    warnings.push(...(measured.warnings ?? []));
+    if (!measured.success) return {
+      ...measured,
+      value: tracks.length === 0 ? null : prepareHumanPart({ ...reads, tracks, inputs }),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+    const given: IGiven = measured.value;
+    const fitted: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
+      start,
+      end,
+      weight,
+      body: context.body,
+      limb: hand.beneath.limb,
+      ...(hand.beneath.input === undefined ? {} : { input: hand.beneath.input.name }),
+      keys: given.keys,
+      positionResult: given.position,
+      command: "AutoMovieMotionHumanIntercept.give",
+      ...(context.work === undefined ? {} : { work: context.work }),
+    });
+    warnings.push(...(fitted.warnings ?? []));
+    if (!fitted.success) return {
+      ...fitted,
+      value: tracks.length === 0 ? null : prepareHumanPart({ ...reads, tracks, inputs }),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+    tracks.push(fitted.value);
+    if (hand.beneath.input !== undefined) inputs.push(hand.beneath.input);
+  }
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    ...reads,
+    tracks,
+    inputs,
+    events: [{ name: "secured", time: Math.min(props.phases.end, start + turn.time) }],
   });
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

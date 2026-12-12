@@ -3,7 +3,7 @@ import { describe, test } from "vitest";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieBeatEndFootPlant,
-  IAutoMoviePerformedShotSuccess,
+  IAutoMoviePerformedShot,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -24,7 +24,7 @@ const plant = (
 describe("performShotFootfalls", (): void => {
   test("each plant with a touchdown is one footfall, ordered by time then id", (): void => {
     const down: IAutoMovieVector3 = { x: 0, y: -1, z: 0 };
-    const plants: IAutoMoviePerformedShotSuccess["plants"] = [
+    const plants: IAutoMoviePerformedShot.IPlant[] = [
       { node: "bo", plants: [plant("leftFoot", 0.5, down)] },
       {
         node: "ada",

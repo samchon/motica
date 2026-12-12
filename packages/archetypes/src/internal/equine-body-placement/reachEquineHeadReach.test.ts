@@ -3,7 +3,8 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieQuaternion, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import type { IEquineHeadReachBars } from "./IEquineHeadReachBars";
 import { reachEquineHeadReach } from "./reachEquineHeadReach";
 
@@ -26,7 +27,7 @@ describe("reachEquineHeadReach", (): void => {
     AutoMovieEngineQuaternion.rotateVector(turn, AutoMovieEngineQuaternion.rotateVector(bar, { x: 0, y: 1, z: 0 }));
 
   test("needs no turn for a target at full stretch straight ahead", (): void => {
-    const turn = reachEquineHeadReach(bars, ahead(1.2), 0, "horse");
+    const turn = requireArchetypeFixture(reachEquineHeadReach(bars, ahead(1.2), 0, "horse"));
     assert.ok(Math.abs(Math.abs(turn.neck.w) - 1) <= 1e-9);
     assert.ok(Math.abs(Math.abs(turn.head.w) - 1) <= 1e-9);
   });
@@ -35,8 +36,8 @@ describe("reachEquineHeadReach", (): void => {
     const distance: number = 0.9;
     // The law of cosines in the triangle of the root, the poll and the target.
     const elevation: number = Math.acos((0.7 ** 2 + distance ** 2 - 0.5 ** 2) / (2 * 0.7 * distance));
-    const over = reachEquineHeadReach(bars, ahead(distance), 0, "horse");
-    const under = reachEquineHeadReach(bars, ahead(distance), 0, "horse", true);
+    const over = requireArchetypeFixture(reachEquineHeadReach(bars, ahead(distance), 0, "horse"));
+    const under = requireArchetypeFixture(reachEquineHeadReach(bars, ahead(distance), 0, "horse", true));
     assert.ok(AutoMovieEngineVector3.distance(axis(over.neck, bars.neck), { x: 0, y: Math.sin(elevation), z: Math.cos(elevation) }) <= 1e-9);
     assert.ok(AutoMovieEngineVector3.distance(axis(under.neck, bars.neck), { x: 0, y: -Math.sin(elevation), z: Math.cos(elevation) }) <= 1e-9);
     // The head then points from the poll at the target.
@@ -47,11 +48,12 @@ describe("reachEquineHeadReach", (): void => {
 
   test("holds a clearance by lengthening the head's link", (): void => {
     // With a 0.1 m gap the reach stretches to 1.3 m.
-    const turn = reachEquineHeadReach(bars, ahead(1.3), 0.1, "horse");
+    const turn = requireArchetypeFixture(reachEquineHeadReach(bars, ahead(1.3), 0.1, "horse"));
     assert.ok(Math.abs(Math.abs(turn.neck.w) - 1) <= 1e-9);
   });
 
   test("refuses a target outside the two links' band", (): void => {
-    for (const z of [0.1, 1.3]) assert.throws((): unknown => reachEquineHeadReach(bars, ahead(z), 0, "horse"), AutoMovieArchetypeRefusal, `z = ${z}`);
+    for (const z of [0.1, 1.3])
+      assertArchetypeRefused(reachEquineHeadReach(bars, ahead(z), 0, "horse"), { axis: "target" }, `z = ${z}`);
   });
 });

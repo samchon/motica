@@ -3,13 +3,15 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ICrowdPlacement } from "./ICrowdPlacement";
 import { half as humanCrowdHalf } from "./half";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Prepare the fixed world offsets of an authored group on level ground.
  *
@@ -19,7 +21,8 @@ import { half as humanCrowdHalf } from "./half";
  */
 export function prepareCrowdPlacement(
   members: readonly IAutoMovieMotionHumanEnsemble.IMember[],
-): ICrowdPlacement {
+  filmTime: number,
+): IAutoMovieResult<ICrowdPlacement, IAutoMovieMotionError, null> {
   const at: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     members.reduce(
       (sum: IAutoMovieVector3, member: IAutoMovieMotionHumanEnsemble.IMember): IAutoMovieVector3 =>
@@ -39,15 +42,15 @@ export function prepareCrowdPlacement(
         x - other.place.at.x, z - other.place.at.z,
       );
       if (depth > AutoMovieEngineFilmTolerance.REFINEMENT)
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "participant",
           performer: member.subject,
           axis: "crowd",
           value: other.subject,
           reason: `${member.subject} and ${other.subject} overlap by ${(depth * 1000).toFixed(0)} mm in their group marks`,
           fix: "increase the spacing between the members' opening marks",
-        });
+        }, filmTime, member.place.at);
     }
   }
-  return { at, radius };
+  return { success: true, value: { at, radius } };
 }

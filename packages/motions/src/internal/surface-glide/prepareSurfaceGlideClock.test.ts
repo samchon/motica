@@ -1,7 +1,7 @@
-
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type { ISurfaceGlideTrajectory } from "./ISurfaceGlideTrajectory";
 import { prepareSurfaceGlideClock } from "./prepareSurfaceGlideClock";
 
@@ -16,31 +16,20 @@ function close(actual: number, expected: number): boolean {
   return Math.abs(actual - expected) <= ROUNDING;
 }
 
-/** The axis a refused glide names. */
-function refusal(run: () => unknown): string | undefined {
-  try {
-    run();
-  } catch (error: unknown) {
-    if (error instanceof AutoMovieMotionHumanRefusal) return error.axis;
-    throw error;
-  }
-  return undefined;
-}
-
 describe("prepareSurfaceGlideClock", () => {
   // A 4 s glide at 2 m/s entered at 1 m/s: the cubic acquisition takes 0.8 s
   // and the stop brakes over the last 1.4 s. The expectations integrate the
   // cubic speed change over each interval and count acquisition and braking
   // as deficits from full-speed travel.
-  const stopped: ISurfaceGlideTrajectory = prepareSurfaceGlideClock({
+  const stopped: ISurfaceGlideTrajectory = requireMotionValue(prepareSurfaceGlideClock({
     duration: 4,
     speed: 2,
     stop: true,
-  }).prepare(1);
-  const pass: ISurfaceGlideTrajectory = prepareSurfaceGlideClock({
+  })).prepare(1);
+  const pass: ISurfaceGlideTrajectory = requireMotionValue(prepareSurfaceGlideClock({
     duration: 4,
     speed: 2,
-  }).prepare(1);
+  })).prepare(1);
 
   test("acquires the chosen speed over the exact area of its cubic ramp", () => {
     assert.ok(close(stopped.sample(0.4).distance, 0.475));
@@ -59,7 +48,7 @@ describe("prepareSurfaceGlideClock", () => {
   });
 
   test("refuses a zero duration or speed before staging a glide", () => {
-    assert.equal(refusal(() => prepareSurfaceGlideClock({ duration: 0, speed: 2 })), "duration");
-    assert.equal(refusal(() => prepareSurfaceGlideClock({ duration: 2, speed: 0 })), "speed");
+    assert.equal(readMotionFinding(prepareSurfaceGlideClock({ duration: 0, speed: 2 })).axis, "duration");
+    assert.equal(readMotionFinding(prepareSurfaceGlideClock({ duration: 2, speed: 0 })).axis, "speed");
   });
 });

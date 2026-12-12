@@ -1,8 +1,8 @@
-import type { IAutoMovieMotionHumanRefusal } from "@automovie/interface";
+import type { IAutoMovieErrorFeasible } from "@automovie/interface";
 
 /** Show excluded ends and whole-number ranges in the feasible set. */
 export function describeHumanRefusalFeasible(
-  feasible: IAutoMovieMotionHumanRefusal.IFeasible,
+  feasible: IAutoMovieErrorFeasible,
 ): string {
   if (feasible.kind === "alternatives")
     return feasible.values.length === 0 ? "none" : feasible.values.join(", ");

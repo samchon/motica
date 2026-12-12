@@ -6,7 +6,7 @@ import type {
   IAutoMovieFluidDrain,
   IAutoMovieFluidSource,
   IAutoMovieFluidSpray,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { flatBasin } from "../internal/test/motions/flatBasin";
@@ -55,12 +55,12 @@ function spray(overrides: Partial<IAutoMovieFluidSpray> = {}): IAutoMovieFluidSp
 }
 
 /** Validate a domain. */
-function validate(domain: IAutoMovieFluidDomain): IAutoMovieValidation {
+function validate(domain: IAutoMovieFluidDomain): IAutoMovieConstraintValidation {
   return AutoMovieEngineFluid.validateFluidDomain({ domain });
 }
 
 /** Assert each expected violation kind is reported at its path. */
-function reports(result: IAutoMovieValidation, expected: [AutoMovieViolationKind, string][]): void {
+function reports(result: IAutoMovieConstraintValidation, expected: [AutoMovieViolationKind, string][]): void {
   for (const [kind, path] of expected) assert.ok(hasViolation(result, kind, path), `${kind} at ${path}`);
 }
 

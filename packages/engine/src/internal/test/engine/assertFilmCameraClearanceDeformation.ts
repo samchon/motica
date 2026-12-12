@@ -440,12 +440,15 @@ export function assertFilmCameraClearanceDeformation(
       },
     },
   });
-  assert.ok([cubicActor, cubicCamera, invalidSequence, openLoop].every(
-      ({ reports, out }: IFilmCameraClearanceAdapterResult): boolean =>
-        reports === undefined &&
-        out.items.some((item: IAutoMovieConstraintViolation): boolean =>
-          item.path.endsWith(".clearance"),
-        ),
+  assert.ok(([
+      [cubicActor, `$input.motions[${JSON.stringify(actorNode)}].keyframes[0].easing`],
+      [cubicCamera, "$input.hero.motion.tracks[0].interpolation"],
+      [invalidSequence, "$input.hero.motion.duration"],
+      [openLoop, "$input.hero.motion.loop"],
+    ] as const).every(
+      ([{ reports, out }, path]) => reports === undefined && out.items.some((item) =>
+        item.path === path && item.severity === "error",
+      ),
     ) &&
       cubicActor.out.items.some(
         (item: IAutoMovieConstraintViolation): boolean =>
@@ -474,7 +477,7 @@ export function assertFilmCameraClearanceDeformation(
   assert.ok(invalidDuration.reports === undefined &&
       invalidDuration.out.items.some(
         (item: IAutoMovieConstraintViolation): boolean =>
-          item.path.endsWith(".clearance") &&
+          item.path === "$input.duration" &&
           item.expected.includes("duration"),
       ), "an invalid shot duration is returned at the declaring envelope");
   const hostileMotion: IAutoMovieClip = new Proxy(

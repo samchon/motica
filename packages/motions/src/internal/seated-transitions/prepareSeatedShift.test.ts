@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -13,9 +14,10 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanSeatedTransitions } from "../../everyday/AutoMovieMotionHumanSeatedTransitions";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { prepareSeatedShift } from "./prepareSeatedShift";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 interface IShiftCase {
   params: IAutoMovieMotionHumanShift.IParams;
@@ -38,7 +40,7 @@ test("keeps the signed slide and its supported hold on the planned clock", async
       depth: 0.45,
     },
   });
-  const sit = AutoMovieMotionHumanSeatedTransitions.sit(entering);
+  const sit: NonNullable<ReturnType<typeof AutoMovieMotionHumanSeatedTransitions.sit>["value"]> = requireMotionValue(AutoMovieMotionHumanSeatedTransitions.sit(entering));
   assert.ok(sit.ends?.kind === "seated");
   const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(
     sit.end - 1e-6,
@@ -56,7 +58,7 @@ test("keeps the signed slide and its supported hold on the planned clock", async
   const seatAt = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(seat);
   for (const { params, slide, end, off, contact } of options) {
     const context = motionActionContext(body, params, seated);
-    const shifted = prepareSeatedShift(context);
+    const shifted = requireMotionValue(prepareSeatedShift(context));
     assert.ok(Math.abs(shifted.end - end) < 1e-12);
     assert.equal(shifted.ends, context.entry.base);
     assert.equal(shifted.decisive, "seatContact");
@@ -90,12 +92,11 @@ test("keeps the signed slide and its supported hold on the planned clock", async
     }
   }
 
-  assert.throws(
-    () => prepareSeatedShift(motionActionContext(body, { by: -0.5 }, seated)),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.axis === "by" && error.value === -0.5,
-  );
-  assert.throws(
-    () => prepareSeatedShift(motionActionContext(body, { by: 0.1 })),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.axis === "base",
-  );
+  const missed = readMotionFinding(prepareSeatedShift(motionActionContext(body, { by: -0.5 }, seated)));
+  assert.equal(missed.path, "by");
+  assert.equal(missed.value, -0.5);
+  {
+    const finding: IAutoMovieMotionError = readMotionFinding(prepareSeatedShift(motionActionContext(body, { by: 0.1 })));
+    assert.ok(finding.axis === "base");
+  }
 });

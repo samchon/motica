@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -15,13 +14,15 @@ import type { AutoMovieMotionHumanApparatus } from "../../exercise/AutoMovieMoti
  */
 export function apparatusSwing(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanApparatus.ISwing>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { seconds, amplitude, grips }: AutoMovieMotionHumanApparatus.ISwing = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "swing" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"swing">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "swing", length: seconds, fixed: true, event: false }],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "swing" | "end"> = clock.value;
+  const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.swing(context, {
       phases,
@@ -48,4 +49,7 @@ export function apparatusSwing(
       ],
     },
   });
+  return clock.warnings === undefined
+    ? result
+    : { ...result, warnings: [...clock.warnings, ...(result.warnings ?? [])] };
 }

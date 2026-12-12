@@ -1,6 +1,6 @@
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
-import type { IQuadrupedRideClockTimingReader } from "./IQuadrupedRideClockTimingReader";
+import type { QuadrupedRideClockTimingReader } from "./QuadrupedRideClockTimingReader";
 
 /*
  * Clock continuation for strides already selected by the shared quadruped ride.
@@ -41,5 +41,5 @@ export interface IQuadrupedRideClockClock {
    * Read an already committed gait's clock at a film second. Unsupported gaps
    * and speed-availability handover gaps remain refusals.
    */
-  timing: Readonly<Record<AutoMovieArchetypeQuadrupedGait.Gait, IQuadrupedRideClockTimingReader>>;
+  timing: Readonly<Record<AutoMovieArchetypeQuadrupedGait.Gait, QuadrupedRideClockTimingReader>>;
 }

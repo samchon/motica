@@ -1,20 +1,16 @@
-import {
-  AutoMovieEngineMath,
-  AutoMovieEngineMotionKeyCurve,
-} from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanContactWindow,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { requireHumanKeyCurve } from "../prepared-tracks/requireHumanKeyCurve";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
-import { prepareHumanPlan } from "./prepareHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanActionPlan } from "./readHumanActionPlan";
+import { prepareBasePhasePlan } from "./prepareBasePhasePlan";
 
 /**
  * Place the legacy grounded transition on its authored clock. The shared key
@@ -26,61 +22,20 @@ export function prepareSeatTransitionPart(
   plan: IAutoMovieMotionHumanActionPlan,
   [first, second]: readonly [IAutoMovieMotionEvent, IAutoMovieMotionEvent],
   end: number,
-): IAutoMovieMotionHumanPreparedPart {
-  const source: IHumanPlan = planHumanAction(plan, context);
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+  if (!placed.success) return { ...placed, value: null };
+  const source: IHumanPlan = placed.value;
   const firstAt: number = source.events.find(
-    ({ name }): boolean => name === first.name,
+    ({ name }: IAutoMovieMotionEvent): boolean => name === first.name,
   )!.time;
   const secondAt: number = source.events.find(
-    ({ name }): boolean => name === second.name,
+    ({ name }: IAutoMovieMotionEvent): boolean => name === second.name,
   )!.time;
-  const read: AutoMovieEngineMotionKeyCurve.IPrepared = requireHumanKeyCurve(
-    AutoMovieEngineMotionKeyCurve.prepare([
-      { type: "pass", time: 0, value: 0 },
-      { type: "pass", time: first.time, value: firstAt },
-      { type: "pass", time: second.time, value: secondAt },
-      { type: "pass", time: end, value: source.end },
-    ]),
-  );
-  const firstShare: number = firstAt / source.end;
-  const secondShare: number = secondAt / source.end;
-  const authoredFirst: number = first.time / end;
-  const authoredSecond: number = second.time / end;
-  const contacts: IAutoMovieMotionHumanContactWindow[] = source.contacts.map(
-    (contact): IAutoMovieMotionHumanContactWindow => ({
-      ...contact,
-      start: toShare(contact.start),
-      end: toShare(contact.end),
-    }),
-  );
-  return prepareHumanPlan({
-    ...source,
-    end,
-    events: [first, second],
-    contacts,
-    posture: (
-      ...[t, projection, evaluation]: Parameters<IHumanPlan["posture"]>
-    ): IAutoMovieMotionHumanPosture =>
-      source.posture(read.at(t), projection, evaluation),
-  });
-
-  function toShare(share: number): number {
-    if (share === 0 || share === 1) return share;
-    if (share === firstShare) return authoredFirst;
-    if (share === secondShare) return authoredSecond;
-    const native: number = share * source.end;
-    const low: number =
-      share < firstShare ? 0 : share < secondShare ? first.time : second.time;
-    const high: number =
-      share < firstShare ? first.time : share < secondShare ? second.time : end;
-    // Match the prepared motion's 1 ns editorial time resolution.
-    return (
-      AutoMovieEngineMath.bracketedRoot(
-        (t: number): number => read.at(t) - native,
-        low,
-        high,
-        1e-9,
-      ) / end
-    );
-  }
+  return withContactWarnings(prepareBasePhasePlan(source, [
+    { time: 0, source: 0 },
+    { time: first.time, source: firstAt },
+    { time: second.time, source: secondAt },
+    { time: end, source: source.end },
+  ], end, [first, second], context), placed);
 }

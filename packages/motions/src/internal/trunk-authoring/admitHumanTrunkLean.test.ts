@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPosture } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPosture } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IAuthoredHumanTrunkLean } from "./IAuthoredHumanTrunkLean";
 import { admitHumanTrunkLean } from "./admitHumanTrunkLean";
 
@@ -28,8 +26,10 @@ const lean = (angle: number, peak: number = 1): IAuthoredHumanTrunkLean => ({
 
 describe("admitHumanTrunkLean", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const refusal = (props: IAuthoredHumanTrunkLean, azimuth: number): AutoMovieMotionHumanRefusal | null =>
-    captureRefusal(AutoMovieMotionHumanRefusal, () => admitHumanTrunkLean(body, opening, props, azimuth));
+  function refusal(props: IAuthoredHumanTrunkLean, azimuth: number): IAutoMovieMotionError | null {
+    const result: ReturnType<typeof admitHumanTrunkLean> = admitHumanTrunkLean(body, opening, props, azimuth);
+    return result.success ? null : result.errors[0]!;
+  }
 
   test("admits a forward ankle tip up to the dorsiflexion the more flexed ankle has left", (): void => {
     // The left ankle stands at 5 of its 20: 15 degrees left.

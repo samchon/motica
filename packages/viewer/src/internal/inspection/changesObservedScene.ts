@@ -1,8 +1,7 @@
 import type { IAutoMovieCapturePlanRequest } from "@automovie/interface";
 
 /**
- * Whether applying an inspection changes scene state that a placed observation
- * reads.
+ * Whether applying an inspection changes what a placed observation reads.
  *
  * `applyInspection` takes unselected objects off their layers
  * (`parts`, `hide`, `surface` off), overrides materials (`shade` other than
@@ -12,8 +11,9 @@ import type { IAutoMovieCapturePlanRequest } from "@automovie/interface";
  * overlay group and its screen-space labels, which no observer reads, so the
  * scene it leaves can be observed and picked as placed. A grid draws only
  * through `marks`, and a picked point changes nothing.
- * Parameter inspection: The inspection of a request.
- * Returns: True when the scene must be restored before an observation.
+ *
+ * @param inspection The inspection of a request.
+ * @returns True when the scene must be restored before an observation.
  */
 export function changesObservedScene(
   inspection: IAutoMovieCapturePlanRequest["inspection"],

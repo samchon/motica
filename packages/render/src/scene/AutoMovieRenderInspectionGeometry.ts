@@ -81,6 +81,7 @@ export namespace AutoMovieRenderInspectionGeometry {
   /**
    * Collect visible collision parts in layer traversal order.
    *
+   * A closed stock surface can participate with an authored uniform blend.
    * Keep surfaces lazy. Charge the optional allowance once per part.
    *
    * @param layer The placed layer and its source-owned identities.

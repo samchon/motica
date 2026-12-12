@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -10,7 +10,7 @@ import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion"
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionOrbit } from "../../motion/AutoMovieEngineMotionOrbit";
 import type { IAutoMovieEngineMotionPlan } from "../../motion/IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { copyOrbitalFrame as copyFrame } from "../orbit/copyOrbitalFrame";
 import { holdOrbitalFrame as hold } from "../orbit/holdOrbitalFrame";
@@ -28,8 +28,8 @@ import { zero } from "./zero";
 export function orbitDock(
   props: AutoMovieEngineMotionOrbit.IDocking,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionOrbit.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieEngineMotionPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionOrbit.RefusalKind> {
   const { start, corridorTime, end, rate, corridor, contact }: AutoMovieEngineMotionOrbit.IDocking =
     props;
   if (corridorTime <= start)

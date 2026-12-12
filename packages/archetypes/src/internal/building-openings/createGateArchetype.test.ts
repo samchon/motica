@@ -4,6 +4,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { createGateArchetype } from "./createGateArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A millimetre, the tolerance of #3368 for a placed contact.
 const MM: number = 1e-3;
@@ -14,7 +15,7 @@ test("draws every Boon Edam lane width", (): void => {
       {
         name: "turnstile passage",
         measure: (seed: number): readonly number[] => [
-          createGateArchetype({ kind: "turnstile" }, seed).affordance("passage").width ?? NaN,
+          requireArchetypeFixture(createGateArchetype({ kind: "turnstile" }, seed)).affordance("passage").width ?? NaN,
         ],
         models: [[0.457], [0.508], [0.559]],
         source: "Boon Edam Trilock 60",
@@ -22,7 +23,7 @@ test("draws every Boon Edam lane width", (): void => {
       {
         name: "speed gate passage",
         measure: (seed: number): readonly number[] => {
-          const gate = createGateArchetype({ kind: "speedGate" }, seed);
+          const gate = requireArchetypeFixture(createGateArchetype({ kind: "speedGate" }, seed));
           return [archetypeExtent(gate, "x", ["cabinet-left"]).low - archetypeExtent(gate, "x", ["cabinet-right"]).high];
         },
         models: [[0.615], [0.915]],
@@ -35,7 +36,7 @@ test("draws every Boon Edam lane width", (): void => {
 
 test("stands a Trilock's 965 mm cabinet beside its centred lane with its 416 mm arm at 838 mm", (): void => {
   for (const seed of [0, 11]) {
-    const turnstile = createGateArchetype({ kind: "turnstile" }, seed);
+    const turnstile = requireArchetypeFixture(createGateArchetype({ kind: "turnstile" }, seed));
     const face: number = archetypeExtent(turnstile, "x", ["cabinet-right"]).high;
     near(-face, (turnstile.affordance("passage").width ?? NaN) / 2);
     near(archetypeExtent(turnstile, "y").high, 0.965);
@@ -47,7 +48,7 @@ test("stands a Trilock's 965 mm cabinet beside its centred lane with its 416 mm 
 
 test("stands a Speedlane's 1035 mm cabinets with wings from 200 to 940 mm meeting mid-lane", (): void => {
   for (const seed of [0, 11]) {
-    const gate = createGateArchetype({ kind: "speedGate" }, seed);
+    const gate = requireArchetypeFixture(createGateArchetype({ kind: "speedGate" }, seed));
     near(archetypeExtent(gate, "y").high, 1.035);
     const wings = archetypeExtent(gate, "y", ["wing-left", "wing-right"]);
     near(wings.high, 0.94);
@@ -62,7 +63,7 @@ test("gives each gate a cabinet-high passage and a top over its -X cabinet", ():
       ["turnstile", 0.965],
       ["speedGate", 1.035],
     ] satisfies ["turnstile" | "speedGate", number][]) {
-      const gate = createGateArchetype({ kind }, seed);
+      const gate = requireArchetypeFixture(createGateArchetype({ kind }, seed));
       near(gate.affordance("passage").height ?? NaN, cabinet);
       const top = archetypeExtent(gate, "x", ["cabinet-right"]);
       near(gate.affordance("top").frame.translation.x, (top.low + top.high) / 2);

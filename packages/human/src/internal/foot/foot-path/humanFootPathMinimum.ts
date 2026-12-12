@@ -1,6 +1,7 @@
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
-  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanFootPath,
 } from "@automovie/interface";
 
@@ -21,34 +22,45 @@ import type {
 export function humanFootPathMinimum(
   address: IAutoMovieHumanFootPath.IAddress,
   score: IAutoMovieHumanFootPath.MinimumScore,
-): IAutoMovieHumanFootPath.IMinimum {
-  const sample: (phase: number) => AutoMovieVector3Tuple = AutoMovieEngineLoftPoint.sampler(
-    address.chain,
-    address.station,
-  );
-  function at(phase: number): IAutoMovieHumanFootPath.IMinimum {
-    const point: AutoMovieVector3Tuple = sample(phase);
-    return { phase, point, score: score(point) };
+): IAutoMovieResult<
+  IAutoMovieHumanFootPath.IMinimum,
+  IAutoMovieGeometryError,
+  IAutoMovieHumanFootPath.IMinimum | null
+> {
+  const station: ReturnType<typeof AutoMovieEngineLoftPoint.sampler> =
+    AutoMovieEngineLoftPoint.sampler(address.chain, address.station);
+  if (!station.success) return station;
+  const sample: typeof station.value = station.value;
+  const warnings: IAutoMovieGeometryError[] = [...(station.warnings ?? [])];
+  function at(
+    phase: number,
+    best: IAutoMovieHumanFootPath.IMinimum | null,
+  ): ReturnType<typeof humanFootPathMinimum> {
+    const read: ReturnType<typeof sample> = sample(phase);
+    if (read.warnings !== undefined) warnings.push(...read.warnings);
+    if (!read.success) return { ...read, warnings, value: best };
+    return { success: true, value: { phase, point: read.value, score: score(read.value) } };
   }
   const pitch: number = (2 * Math.PI) / 64;
-  let best: IAutoMovieHumanFootPath.IMinimum = at(0);
+  const first: ReturnType<typeof at> = at(0, null);
+  if (!first.success) return first;
+  let best: IAutoMovieHumanFootPath.IMinimum = first.value;
   for (let index: number = 1; index < 64; index++) {
-    const candidate: IAutoMovieHumanFootPath.IMinimum = at(index * pitch);
-    if (candidate.score < best.score) best = candidate;
+    const candidate: ReturnType<typeof at> = at(index * pitch, best);
+    if (!candidate.success) return candidate;
+    if (candidate.value.score < best.score) best = candidate.value;
   }
   let low: number = best.phase - pitch;
   let high: number = best.phase + pitch;
   for (let step: number = 0; step < 40; step++) {
-    const a: IAutoMovieHumanFootPath.IMinimum = at(
-      low + ((high - low) * (3 - Math.sqrt(5))) / 2,
-    );
-    const b: IAutoMovieHumanFootPath.IMinimum = at(
-      low + ((high - low) * (Math.sqrt(5) - 1)) / 2,
-    );
-    if (a.score < best.score) best = a;
-    if (b.score < best.score) best = b;
-    if (a.score < b.score) high = b.phase;
-    else low = a.phase;
+    const a: ReturnType<typeof at> = at(low + ((high - low) * (3 - Math.sqrt(5))) / 2, best);
+    if (!a.success) return a;
+    if (a.value.score < best.score) best = a.value;
+    const b: ReturnType<typeof at> = at(low + ((high - low) * (Math.sqrt(5) - 1)) / 2, best);
+    if (!b.success) return b;
+    if (b.value.score < best.score) best = b.value;
+    if (a.value.score < b.value.score) high = b.value.phase;
+    else low = a.value.phase;
   }
-  return best;
+  return { success: true, value: best, warnings };
 }

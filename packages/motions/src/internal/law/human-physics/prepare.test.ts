@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionEvent } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionEvent } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepare } from "./prepare";
 
 const EVENTS: readonly IAutoMovieMotionEvent[] = [
@@ -47,7 +46,7 @@ describe("prepare", () => {
       {},
       3,
       { end: 2, events: EVENTS },
-      () => 3.5,
+      () => ({ success: true, value: 3.5 }),
     );
     assert.deepEqual(anchored, {
       by: "trunk",
@@ -63,9 +62,8 @@ describe("prepare", () => {
       prepare({}, { balance: { by: "hips" } }, 0, { end: 2, events: EVENTS }),
       null,
     );
-    assert.throws(
-      () =>
-        prepare(
+    const findings: IAutoMovieMotionError[] = [];
+    const result = prepare(
           {
             balance: {
               by: "hips",
@@ -76,9 +74,12 @@ describe("prepare", () => {
           {},
           0,
           { end: 2, events: EVENTS },
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "balance.to",
+          undefined,
+          (finding): void => { findings.push(finding); },
     );
+    assert.equal(result, null);
+    assert.deepEqual(findings.map(({ domain, severity, axis, value }) => ({ domain, severity, axis, value })), [
+      { domain: "motion", severity: "error", axis: "balance.to", value: 0.4 },
+    ]);
   });
 });

@@ -20,7 +20,10 @@ const TOLERANCE: number = 1e-9;
 
 describe("humanSkeletonLawBody", () => {
   const original: IAutoMovieHumanBodySources.IOriginal = humanBodyLawPrepareSources(M_AVERAGE.params);
-  const limbs: IAutoMovieHumanLimbRest.IOutput = { arm, leg };
+  const limbs: IAutoMovieHumanLimbRest.IAdmittedOutput = {
+    arm: (side) => ({ success: true, value: arm(side) }),
+    leg,
+  };
   const out: IAutoMovieHumanSkeletonLaw.IOutput = humanSkeletonLawBody(
     { stature: S },
     {
@@ -34,7 +37,7 @@ describe("humanSkeletonLawBody", () => {
       neckRadius: 60,
       limbs,
     },
-  );
+  ).value;
   const bones: Map<string, IAutoMovieHumanCalibrationBone> = new Map(
     out.bones.map((b: IAutoMovieHumanCalibrationBone): [string, IAutoMovieHumanCalibrationBone] => [b.bone, b]),
   );

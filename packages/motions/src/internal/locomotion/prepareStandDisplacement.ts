@@ -1,8 +1,10 @@
 import { AutoMovieEngineMotionSampling } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieRandom,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -15,14 +17,15 @@ export function prepareStandDisplacement(
   context: IAutoMovieMotionHumanActionContext,
   stand: IHumanStandSettle,
   side: AutoMovieHumanSide,
-): (duration: number) => (t: number) => IAutoMovieVector3 {
+): IAutoMovieResult<(duration: number) => (t: number) => IAutoMovieVector3, IAutoMovieMotionError, null> {
+  const measured: ReturnType<typeof prepareSwayStand> = prepareSwayStand(context, stand, side);
+  if (!measured.success) return measured;
+  const displace: typeof measured.value = measured.value;
   const across: IAutoMovieRandom = context.random("swayX");
   const along: IAutoMovieRandom = context.random("swayZ");
-  const displace: ReturnType<typeof prepareSwayStand> = prepareSwayStand(
-    stand,
-    side,
-  );
-  return (duration: number) => {
+  return { ...measured, value: bind };
+
+  function bind(duration: number): (t: number) => IAutoMovieVector3 {
     const x: (ratio: number) => number =
       AutoMovieEngineMotionSampling.prepareSeededSmoothNoise(
         across,
@@ -39,5 +42,5 @@ export function prepareStandDisplacement(
       const ratio: number = t / duration;
       return displace(x(ratio), z(ratio));
     };
-  };
+  }
 }

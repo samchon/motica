@@ -1,11 +1,14 @@
 import type {
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageFeaturesExtraction,
   IAutoMovieRecoveryImageFeaturesMatching,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
   countRecoveryImageDescriptorComparisons,
 } from "../image-descriptors/countRecoveryImageDescriptorComparisons";
+import { refuseRecoveryCameraBudget } from "../operation-results/refuseRecoveryCameraBudget";
 
 /**
  * Match two admitted descriptor populations by unique reciprocal nearest
@@ -16,14 +19,12 @@ export function matchRecoveryImageFeatures(
   second: readonly IAutoMovieRecoveryImageFeaturesExtraction.IResult["points"][number][],
   ratio: number,
   maxPairs: number,
-): IAutoMovieRecoveryImageFeaturesMatching.IResult {
-  const pairs: number = countRecoveryImageDescriptorComparisons(
-    first.length,
-    second.length,
-  );
+  path: string = "$input.maxPairs",
+  pairs: number = countRecoveryImageDescriptorComparisons(first.length, second.length),
+): IAutoMovieResult<IAutoMovieRecoveryImageFeaturesMatching.IResult, IAutoMovieRecoveryError.ICameraBudget, null> {
   if (pairs > maxPairs)
-    throw new Error("camera-matches: descriptor pair budget exhausted");
-  if (pairs === 0) return [];
+    return refuseRecoveryCameraBudget(path, pairs, maxPairs, "camera-matches: descriptor pair budget exhausted");
+  if (pairs === 0) return { success: true, value: [] };
   const forward: Float64Array = new Float64Array(first.length).fill(Infinity);
   const forwardSecond: Float64Array = new Float64Array(first.length).fill(
     Infinity,
@@ -73,5 +74,5 @@ export function matchRecoveryImageFeatures(
       descriptorDistanceRatio: Math.sqrt(forward[i]! / forwardSecond[i]!),
     });
   }
-  return matches;
+  return { success: true, value: matches };
 }

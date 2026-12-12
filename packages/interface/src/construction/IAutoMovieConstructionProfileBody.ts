@@ -42,6 +42,9 @@ export namespace IAutoMovieConstructionProfileBody {
     /**
      * Arc midpoint in that piece's normalized [0,1] coordinate, used at the
      * actual tip station.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     phase: number;
 

@@ -1,4 +1,10 @@
-import { AutoMovieArchetype } from "../core/AutoMovieArchetype";
+import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import { AutoMovieArchetypeDrawSession } from "../core/AutoMovieArchetypeDrawSession";
 import type { IAutoMovieArchetypeBand } from "../core/IAutoMovieArchetypeBand";
 import { RACKET_BANDS } from "../internal/racquet-geometry/RACKET_BANDS";
@@ -25,12 +31,14 @@ export namespace AutoMovieArchetypeRacket {
    * The affordance ids:
    *
    * - `grip`: the handle, taken from `-Z`, its length along the racket.
+   * - `throat`: the left solid arm of a split tennis throat, when present,
+   *   taken from `-Z` with its length along the arm.
    * - `face`: the hitting face toward `+Z`, as wide and as long as the head, its
    *   `+X` across the head.
    * - `sweetSpot`: the head's centre on the racket's axis, its `+Y` along the
    *   racket.
    */
-  export type Affordance = "grip" | "face" | "sweetSpot";
+  export type Affordance = "grip" | "throat" | "face" | "sweetSpot";
 
   /**
    * The free dimensions, metres unless stated:
@@ -61,6 +69,13 @@ export namespace AutoMovieArchetypeRacket {
     id?: string;
   }
 
+  /** A built racket, or a finding about its input or realized geometry. */
+  export type IResult = IAutoMovieResult<
+    AutoMovieArchetype<Affordance, Dimension>,
+    IAutoMovieArchetypeError | IAutoMovieGeometryError,
+    null
+  >;
+
   /**
    * A tennis, badminton, squash or padel racket, or a table tennis bat.
    *
@@ -70,20 +85,17 @@ export namespace AutoMovieArchetypeRacket {
    * the strings, and `sweetSpot` the head's centre on the racket's axis, its
    * `+Y` running along the racket toward the head's top: a swing carries
    * `sweetSpot` through the ball as its working point (`tip`) with `face`
-   * leading as its edge (`edge`).
+   * leading as its edge (`edge`). A split tennis throat can also carry a
+   * left support hand on the solid arm beside the opening.
    *
    * @param params The kind and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The racket.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or the authored input or construction findings.
    */
   export function create(
     params: AutoMovieArchetypeRacket.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
-    AutoMovieArchetypeRacket.Affordance,
-    AutoMovieArchetypeRacket.Dimension
-  > {
+  ): IResult {
     return createRacketArchetype(params, seed);
   }
 

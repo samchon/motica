@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedContact,
@@ -13,21 +14,23 @@ import type {
   IAutoMoviePose,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../../posture/AutoMovieMotionHumanPosture";
 import { motionHumanChannel } from "../../action-channels/motionHumanChannel";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareAdmitHumanLimbReach } from "../../limb-chain-placement/prepareAdmitHumanLimbReach";
 import { SIDES as PREPARE_STEP_FOOTWORK_SIDES } from "../../reference-frames/SIDES";
 import type { IHumanLimbKey } from "../IHumanLimbKey";
 import { placeHumanKeys } from "../placeHumanKeys";
 import { prepareHumanJointTrack } from "../prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "../prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepareHumanLimbTrackResult";
 import { prepareHumanRootTrack } from "../prepareHumanRootTrack";
 import type { IStepFootwork as IPrepareStepFootworkStepFootwork } from "./IStepFootwork";
 import type { IStepKey as IPrepareStepFootworkStepKey } from "./IStepKey";
@@ -45,7 +48,7 @@ import { vectorKeys as prepareStepFootworkVectorKeys } from "./vectorKeys";
 export function prepare(
   context: IAutoMovieMotionHumanActionContext,
   props: IPrepareStepFootworkStepFootwork,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { end, required, side, read, axis, value, events, swings }: IPrepareStepFootworkStepFootwork =
     props;
   const stops: readonly number[] = required.filter(
@@ -72,18 +75,21 @@ export function prepare(
       };
     },
   );
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   for (const leg of PREPARE_STEP_FOOTWORK_SIDES) {
     const admit: ReturnType<typeof prepareAdmitHumanLimbReach> =
       prepareAdmitHumanLimbReach(context.body, `${leg}Leg`);
-    for (const { pose, posture } of landmarks) {
-      try {
-        admit(pose!, prepareStepFootworkGoal(posture, leg));
-      } catch (error: unknown) {
-        rethrowReach(error);
-      }
+    for (const { pose, posture, time } of landmarks) {
+      const reach: ReturnType<typeof admit> = admit(
+        pose!, prepareStepFootworkGoal(posture, leg), context.offset + time,
+      );
+      warnings.push(...(reach.warnings ?? []));
+      if (!reach.success) errors.push(...reach.errors);
     }
   }
-  const times: readonly number[] = placeHumanKeys({
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const placed: ReturnType<typeof placeHumanKeys> = placeHumanKeys({
     times: stops,
     error: (times: readonly number[]) => {
       const keys: readonly IPrepareStepFootworkStepKey[] = readKeys(times);
@@ -100,6 +106,9 @@ export function prepare(
       };
     },
   });
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) return { ...placed, value: null, warnings };
+  const times: readonly number[] = placed.value;
   const keys: readonly IPrepareStepFootworkStepKey[] = readKeys(times);
   const poses: readonly IAutoMoviePose[] = keys.map(
     ({ pose, posture }: IPrepareStepFootworkStepKey): IAutoMoviePose =>
@@ -146,9 +155,7 @@ export function prepare(
     });
   }
   for (const leg of PREPARE_STEP_FOOTWORK_SIDES) {
-    try {
-      tracks.push(
-        prepareHumanLimbTrack({
+    const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
           start: 0,
           end,
           body: context.body,
@@ -156,19 +163,19 @@ export function prepare(
           command,
           ...(context.work === undefined ? {} : { work: context.work }),
           keys: keys.map(
-            ({ type, time, posture }, index): IHumanLimbKey => ({
+            ({ type, time, posture }: IPrepareStepFootworkStepKey, index: number): IHumanLimbKey => ({
               type,
               time,
               goal: prepareStepFootworkGoal(posture, leg),
               pose: poses[index]!,
             }),
           ),
-        }),
-      );
-    } catch (error: unknown) {
-      rethrowReach(error);
-    }
+    });
+    warnings.push(...(track.warnings ?? []));
+    if (!track.success) errors.push(...track.errors);
+    else tracks.push(track.value);
   }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
 
   const support: AutoMovieHumanSide = side === "left" ? "right" : "left";
   const contacts: IAutoMovieMotionHumanPreparedContact[] = [
@@ -210,26 +217,16 @@ export function prepare(
         prepareStepFootworkGoal(posture, leg).point,
       );
       if (miss > AutoMovieEngineFilmTolerance.SITE)
-        refuseReach(`the displayed ${leg} ankle misses its target by ${(1000 * miss).toFixed(1)} mm at ${time.toFixed(3)} s`);
+        return withContactWarnings(refuseHumanMotion({
+          kind: "reach",
+          axis,
+          value,
+          reason: `the displayed ${leg} ankle misses its target by ${(1000 * miss).toFixed(1)} mm at ${time.toFixed(3)} s`,
+          fix: "shorten the step or start from a stance closer to the landing",
+        }, context.offset + time, actual), { warnings });
     }
   }
-  return part;
-
-  function rethrowReach(error: unknown): never {
-    if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach")
-      throw error;
-    return refuseReach(error.reason);
-  }
-
-  function refuseReach(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "reach",
-      axis,
-      value,
-      reason,
-      fix: "shorten the step or start from a stance closer to the landing",
-    });
-  }
+  return withContactWarnings({ success: true, value: part }, { warnings });
 
   function readKeys(times: readonly number[]): IPrepareStepFootworkStepKey[] {
     return times.map((time: number): IPrepareStepFootworkStepKey =>

@@ -5,18 +5,18 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
-import { prepareHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
+import { readHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
 import type { IReadEdged } from "./read-striking-held-frame/IReadEdged";
 import { readStrikingHeldEdgeDirection } from "./readStrikingHeldEdgeDirection";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read a held prop's working points and axes in the same grip frame. */
 export function readStrikingHeldFrame(
@@ -25,12 +25,14 @@ export function readStrikingHeldFrame(
     tip: "point",
     edge: "edge",
   },
-): IAutoMovieMotionHumanStrikingHeld.ITool {
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieMotionHumanStrikingHeld.ITool, IAutoMovieMotionError, null> {
   const prop: string = held.prop;
   const side: AutoMovieHumanSide = held.side;
-  const pointOf: ReturnType<typeof prepareHumanHeldPoint> =
-    prepareHumanHeldPoint(held);
-  const tip: IReadEdged = pointOf(points.tip);
+  const pointOf: ReturnType<typeof readHumanHeldPoint> = readHumanHeldPoint(held);
+  const at: ReturnType<typeof pointOf> = pointOf(points.tip, filmTime);
+  if (!at.success) return at;
+  const tip: IReadEdged = at.value;
   // An explicit origin defines the working line separately from the
   // point's normal. Without one, a working
   // affordance whose +Y the archetype declares along the tool (a muzzle, a
@@ -39,18 +41,20 @@ export function readStrikingHeldFrame(
   const pointed: IAutoMovieAffordance = held.affordances.find(
     (a: IAutoMovieAffordance): boolean => a.id === points.tip,
   )!;
-  const runFrom: IAutoMovieVector3 | undefined =
-    points.from === undefined
-      ? undefined
-      : AutoMovieEngineVector3.subtract(tip.point, pointOf(points.from).point);
+  const origin: ReturnType<typeof pointOf> | undefined =
+    points.from === undefined ? undefined : pointOf(points.from, filmTime);
+  if (origin?.success === false) return origin;
+  const runFrom: IAutoMovieVector3 | undefined = origin === undefined
+    ? undefined
+    : AutoMovieEngineVector3.subtract(tip.point, origin.value.point);
   if (runFrom !== undefined && AutoMovieEngineVector3.length(runFrom) === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "from",
       value: points.from,
       reason: `${prop}.${points.from} and ${points.tip} coincide, so they define no working line`,
       fix: "name distinct affordance points for the working line",
-    });
+    }, filmTime);
   const axis: IAutoMovieVector3 =
     runFrom !== undefined
       ? AutoMovieEngineVector3.normalize(runFrom)
@@ -68,16 +72,18 @@ export function readStrikingHeldFrame(
   const edge: IAutoMovieAffordance | undefined = held.affordances.find(
     (a: IAutoMovieAffordance): boolean => a.id === points.edge,
   );
-  const edged: IReadEdged | undefined =
+  const edgePoint: ReturnType<typeof pointOf> | undefined =
     points.edge !== undefined && edge !== undefined
-      ? pointOf(points.edge)
+      ? pointOf(points.edge, filmTime)
       : undefined;
+  if (edgePoint?.success === false) return edgePoint;
+  const edged: IReadEdged | undefined = edgePoint?.value;
   const run: number | undefined = edge?.length;
   const length: number =
     runFrom === undefined
       ? Math.max(0, AutoMovieEngineVector3.dot(tip.point, axis))
       : AutoMovieEngineVector3.length(runFrom);
-  return {
+  const value: IAutoMovieMotionHumanStrikingHeld.ITool = {
     prop,
     side,
     tip: tip.point,
@@ -111,4 +117,5 @@ export function readStrikingHeldFrame(
         : {}),
     },
   };
+  return { success: true, value };
 }

@@ -12,6 +12,10 @@ export interface IAutoMovieConstructionSource {
   /** Unique part/face name in the tree, equal to the supplied source's name. */
   name: string;
 
-  /** Nonempty key in this realization call's explicit source context. */
+  /**
+   * Nonempty key in this realization call's explicit source context.
+   *
+   * @minLength 1
+   */
   source: string;
 }

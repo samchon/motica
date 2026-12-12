@@ -1,7 +1,10 @@
-/*
- * Fold UTF-16 code units through 32bit FNV arithmetic to seed the procedural
- * palette; collisions are allowed and this value does not certify plan or asset
- * identity.
+/**
+ * Seed the procedural palette by 32-bit FNV-1a over UTF-16 code units.
+ *
+ * Collisions are allowed, so the seed certifies no plan or asset identity.
+ *
+ * @param value The text to fold.
+ * @returns The unsigned 32-bit seed.
  */
 export function soundSeed(value: string): number {
   let hash: number = 0x811c9dc5;

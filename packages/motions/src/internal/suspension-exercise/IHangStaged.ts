@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -19,5 +21,5 @@ export interface IHangStaged {
   target: IAutoMovieMotionHumanBase.IHoldTarget;
 
   /** The place's world frame at an action second. */
-  frame: (t: number) => IAutoMovieRigidTransform;
+  frame: (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
 }

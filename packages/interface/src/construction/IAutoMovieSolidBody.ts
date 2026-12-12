@@ -125,12 +125,17 @@ export namespace IAutoMovieSolidBody {
     /**
      * Uniform columns of the published blend, an integer at least 8 divisible
      * by 4; BlendChain.of rejects other counts.
+     *
+     * @minimum 8
+     * @multipleOf 4
      */
     count: number;
 
     /**
      * Positive integer subdivision count across the blend span, yielding rows+1
      * station samples; BodyMerge relies on this caller premise.
+     *
+     * @exclusiveMinimum 0
      */
     rows: number;
   }

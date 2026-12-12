@@ -7,8 +7,8 @@ import type { IProblem as IHumanArmTrajectoryProblem } from "../arm-trajectory/h
  */
 export interface IHumanArmPlannedProblemReaders {
   /**
-   * Cut the optimiser's first waypoints.
-   * Returns: The waypoints' times, seconds.
+   * Prepare the geometric stations used by the analytic lay and its fallback.
+   * Returns: Their authored times, seconds.
    */
   waypoints: () => number[];
 

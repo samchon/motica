@@ -1,11 +1,12 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPerformance,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { personContactSupport } from "../law/personContactSupport";
 import type { IHumanSimulationMember } from "./IHumanSimulationMember";
 import type { IArm } from "./bind-human-simulation-grips/IArm";
@@ -19,6 +20,7 @@ import { nearest } from "./bind-human-simulation-grips/nearest";
 import { prepareGripping } from "./bind-human-simulation-grips/prepareGripping";
 import { rides } from "./bind-human-simulation-grips/rides";
 import { steps } from "./bind-human-simulation-grips/steps";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * The grips one simulated performer holds on another inside a window, each as
@@ -44,9 +46,10 @@ export function bindHumanSimulationGrips(
   performance: IAutoMovieMotionHumanPerformance.IView,
   members: readonly IHumanSimulationMember[],
   clock: IBindHumanSimulationGripsClock,
-): IBindHumanSimulationGripsGrip[] {
+): IAutoMovieResult<IBindHumanSimulationGripsGrip[], IAutoMovieMotionError, null> {
   const gripping: readonly IGripping[] = members.map(prepareGripping);
   const grips: IBindHumanSimulationGripsGrip[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   for (const [gripper, own] of gripping.entries())
     for (const segment of performance.segments(own.member.subject))
       for (const window of segment.motion.contacts) {
@@ -68,16 +71,19 @@ export function bindHumanSimulationGrips(
         const span: readonly [number, number] = steps(segment, window, clock);
         if (span[0] >= span[1]) continue;
         const arm: IArm = window.part === "leftHand" ? LEFT_ARM : RIGHT_ARM;
+        const previous: number = errors.length;
         for (const bone of arm.chain)
           if (own.places[AutoMovieEngineBoneIndex[bone]] === undefined)
-            throw new AutoMovieMotionHumanRefusal({
+            errors.push(toHumanMotionError({
               kind: "parameter",
               axis: "window.subjects",
               value: subject,
               feasible: null,
               reason: `${subject}'s physical profile has no ${bone} segment for its grip on ${support.subject}`,
               fix: "simulate a body whose profile carries the arm's segments",
-            });
+              performer: subject,
+            }, clock.start + span[0] / clock.rate));
+        if (errors.length !== previous) continue;
 
         // The hand rides its carrier when the window welds it
         // (`weldHumanSimulationProfile`), so the chain ends at the carrier and
@@ -116,5 +122,7 @@ export function bindHumanSimulationGrips(
           end: span[1],
         });
       }
-  return grips;
+  return errors.length === 0
+    ? { success: true, value: grips }
+    : { success: false, value: null, errors };
 }

@@ -1,4 +1,4 @@
-/** Named contracts for Inspector options, URLs, and page hosting. */
+/** Named contracts for inspector options, URLs, and page hosting. */
 export namespace AutoMovieCliInspectTypes {
   /** Host-owned options separated from the capture request. */
   export interface HostOptions {
@@ -11,7 +11,7 @@ export namespace AutoMovieCliInspectTypes {
     /** Props JSON path, relative to the production or absolute, or null. */
     props: string | null;
 
-    /** The request options to serialize into the Inspector URL. */
+    /** The request options to serialize into the inspector URL. */
     request: Map<string, string>;
   }
 
@@ -24,10 +24,10 @@ export namespace AutoMovieCliInspectTypes {
     root: string;
   }
 
-  /** One named request value serialized into the Inspector URL. */
+  /** One named request value serialized into the inspector URL. */
   export type QueryPair = readonly [key: string, value: string];
 
-  /** Inputs to start a Vite Inspector page. */
+  /** Inputs to start a Vite inspector page. */
   export interface ServePageProps {
     /** Production directory used to resolve the subject module. */
     root: string;
@@ -48,9 +48,9 @@ export namespace AutoMovieCliInspectTypes {
     captureCommand?: readonly [string, ...string[]];
   }
 
-  /** A running Inspector page and its cleanup operation. */
+  /** A running inspector page and its cleanup operation. */
   export interface ServedPage {
-    /** Address of the Inspector page, without a query. */
+    /** Address of the inspector page, without a query. */
     url: string;
 
     /** Stop the server and delete the page. */

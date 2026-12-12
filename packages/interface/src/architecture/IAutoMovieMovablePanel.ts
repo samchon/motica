@@ -29,10 +29,18 @@ export interface IAutoMovieMovablePanel {
    */
   element: string;
 
-  /** Finite positive leaf extent along the element's local X, in metres. */
+  /**
+   * Finite positive leaf extent along the element's local X, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Finite positive leaf extent along the element's local Y, in metres. */
+  /**
+   * Finite positive leaf extent along the element's local Y, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /** The one degree of freedom this panel travels on. */

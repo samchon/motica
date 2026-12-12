@@ -1,6 +1,5 @@
-import assert from "node:assert/strict";
-import { test } from "vitest";
 import type {
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMovieMotionHumanPreparedRoot,
@@ -8,13 +7,17 @@ import type {
   IAutoMovieMotionHumanPreparedWeapon,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { test } from "vitest";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareAdmitHumanInputs } from "./prepareAdmitHumanInputs";
 import { admitHumanParts } from "./admitHumanParts";
 import { joinHumanParts } from "./joinHumanParts";
 import { orderHumanTracks } from "./orderHumanTracks";
-import { prepareHumanAuthoring } from "./prepareHumanAuthoring";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { prepareHumanAuthoringResult } from "./prepareHumanAuthoring";
 
 test("orders the three track ranks and binds first authored references", () => {
   const trunk = {
@@ -78,7 +81,7 @@ test("keeps the first record when separately authored parts share one of 32 inpu
   const added = prepareHumanPart({
     inputs: [repeated, repeated, ...first.slice(28)],
   });
-  assert.doesNotThrow(() => prepareAdmitHumanInputs([base])("parts[0]", added));
+  assert.equal(prepareAdmitHumanInputs([base])("parts[0]", added), undefined);
 
   const joined = joinHumanParts([base, added]);
   assert.deepEqual(joined.inputs, first);
@@ -98,10 +101,10 @@ test("indexes each of 32 input names once per consuming stage", () => {
     }),
   );
   const parts = inputs.map((each) => prepareHumanPart({ inputs: [each] }));
-  admitHumanParts(
+  assert.ok(admitHumanParts(
     { subject: "actor" },
     { base: parts[0]!, parts: parts.slice(1), phases: { end: 1 } },
-  );
+  ).success);
   const admit: number = reads;
   reads = 0;
   const joined = joinHumanParts(parts);
@@ -153,7 +156,7 @@ test("binds from names after the phase callback while keeping the joined input o
     of: "shared",
     slot: 99,
   } satisfies IAutoMovieMotionHumanPreparedTrack;
-  const prepared = prepareHumanAuthoring(
+  const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(
     { subject: "actor" },
     {
       base: prepareHumanPart({ inputs: [first], tracks: [changed, root, old] }),
@@ -167,7 +170,7 @@ test("binds from names after the phase callback while keeping the joined input o
         },
       },
     },
-  );
+  ));
 
   assert.equal(prepared.inputs.length, 2);
   assert.equal(prepared.inputs[0], first);
@@ -217,7 +220,7 @@ test("keeps phase, base and added data in their authored order", () => {
     ends: { kind: "standing" },
     wields: tools,
   });
-  const motion = prepareHumanAuthoring(
+  const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(
     { subject: "actor" },
     {
       phases: { end: 2, events: () => [phase], uses: [variations[1]!] },
@@ -225,7 +228,7 @@ test("keeps phase, base and added data in their authored order", () => {
       parts: [part],
       decisive: phase.name,
     },
-  );
+  ));
   assert.deepEqual(motion.events, [phase, baseEvent, added]);
   assert.deepEqual(motion.contacts, [
     { ...contact, end: 0.25 },
@@ -274,70 +277,60 @@ test("retains input, weapon, force and decisive-event refusal order", () => {
       },
     ],
   });
-  assert.throws(
-    () =>
-      prepareHumanAuthoring(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(prepareHumanAuthoringResult(
         { subject: "actor" },
         { phases, base, parts: [valid, invalid], decisive: "missing" },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[1].inputs[1].name",
       value: "prop",
     },
   );
-  assert.throws(
-    () =>
-      admitHumanParts(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(admitHumanParts(
         { subject: "actor" },
         { phases, base, parts: [{ ...valid, weapons: [weapon] }, invalid] },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[0].weapons[0].id",
       value: "arm",
     },
   );
-  assert.throws(
-    () =>
-      admitHumanParts(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(admitHumanParts(
         { subject: "actor" },
         {
           phases,
           base,
           parts: [{ ...invalid, inputs: [equivalent], weapons: [] }],
         },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "parts[0].forces[0]",
       value: { from: 0, to: 3 },
     },
   );
-  assert.throws(
-    () =>
-      prepareAdmitHumanInputs([])(
+  assert.partialDeepStrictEqual(
+    prepareAdmitHumanInputs([])(
         "base",
         prepareHumanPart({ inputs: [equivalent, input("partner", "other")] }),
       ),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "base.inputs[1].name",
       value: "partner",
     },
   );
-  assert.throws(
-    () =>
-      prepareHumanAuthoring(
+  assert.partialDeepStrictEqual(
+    readMotionFinding(prepareHumanAuthoringResult(
         { subject: "actor" },
         { phases, base, parts: [valid], decisive: "missing" },
-      ),
+      )),
     {
-      name: "HumanRefusal",
       kind: "parameter",
       axis: "decisive",
       value: "missing",
@@ -379,22 +372,22 @@ test("inherits each window from the first base posture that supplies it", () => 
   });
   const props = { phases, base, parts: [part] };
 
-  const inherited = prepareHumanAuthoring(context, props);
+  const inherited: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(context, props));
   assert.equal(inherited.balanceWindow, balance);
   assert.equal(inherited.physicalWindow, physical);
 
-  const disabled = prepareHumanAuthoring(context, {
+  const disabled: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(context, {
     ...props,
     balanceWindow: null,
     physicalWindow: null,
-  });
+  }));
   assert.equal(disabled.balanceWindow, null);
   assert.equal(disabled.physicalWindow, null);
 
-  const addedOnly = prepareHumanAuthoring(context, {
+  const addedOnly: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(context, {
     ...props,
     base: prepareHumanPart({}),
-  });
+  }));
   assert.equal("balanceWindow" in addedOnly, false);
   assert.equal("physicalWindow" in addedOnly, false);
 });

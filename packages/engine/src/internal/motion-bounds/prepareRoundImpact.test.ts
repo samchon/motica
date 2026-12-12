@@ -26,7 +26,7 @@ describe("prepareRoundImpact", () => {
       { type: "affine", interval, origin: { position: { x: 2, y: 0, z: 0 }, rotation }, velocity: { x: 0, y: 0, z: 0 } },
     );
     assert.ok(paths.success);
-    const first = paths.value.first(interval);
+    const first = paths.value.first(interval).value;
     assert.ok(first.type === "hits");
     // Centres 1 m apart when -5 + 10 t = 1.
     assert.ok(Math.abs(first.time - 0.6) <= 1e-9);

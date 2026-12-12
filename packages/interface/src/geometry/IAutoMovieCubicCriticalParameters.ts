@@ -1,3 +1,5 @@
+import type { AutoMovieVector2Tuple } from "../index";
+
 /**
  * Numerical candidates for isolated planar cubic critical parameters on the
  * open normalized span.
@@ -40,4 +42,23 @@ export interface IAutoMovieCubicCriticalParameters {
    * or curvature continua.
    */
   diagnostics: readonly string[];
+}
+
+
+/** Source controls used to locate planar cubic critical parameters. */
+export namespace IAutoMovieCubicCriticalParameters {
+  /** Four Bernstein controls in source-parameter order. */
+  export interface IControls {
+    /** Position at the start of the span. */
+    readonly start: Readonly<AutoMovieVector2Tuple>;
+
+    /** Interior control adjacent to the start. */
+    readonly firstControl: Readonly<AutoMovieVector2Tuple>;
+
+    /** Interior control adjacent to the end. */
+    readonly secondControl: Readonly<AutoMovieVector2Tuple>;
+
+    /** Position at the end of the span. */
+    readonly end: Readonly<AutoMovieVector2Tuple>;
+  }
 }

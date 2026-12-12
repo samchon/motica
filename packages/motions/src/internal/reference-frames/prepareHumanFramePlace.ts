@@ -6,7 +6,6 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionFrameTargetPlace,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
@@ -15,14 +14,14 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_TARGET_DEFAULTS } from "./HUMAN_TARGET_DEFAULTS";
 import type { HumanPostureAt } from "./HumanPostureAt";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { IEntityReader } from "./IEntityReader";
-import type { IEntityStage } from "./IEntityStage";
+import type { EntityStage } from "./EntityStage";
 import type { IHumanFrameSolves } from "./IHumanFrameSolves";
 import { ORIGIN } from "./ORIGIN";
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
 import { prepareHumanFrameAboveKnee } from "./prepareHumanFrameAboveKnee";
 import { prepareHumanFrameBehindHead } from "./prepareHumanFrameBehindHead";
 import { prepareHumanFrameBoxCarry } from "./prepareHumanFrameBoxCarry";
@@ -36,11 +35,14 @@ import { prepareHumanFrameShoulder } from "./prepareHumanFrameShoulder";
 import { prepareHumanLapFrame } from "./prepareHumanLapFrame";
 import { prepareHumanPresentedFrame } from "./prepareHumanPresentedFrame";
 import { prepareHumanTargetFallback } from "./prepareHumanTargetFallback";
+import { prepareRefusedFrameTarget } from "./prepareRefusedFrameTarget";
 import { prepareStillFrameTarget } from "./prepareStillFrameTarget";
 import { readHumanPostureRootFrame } from "./readHumanPostureRootFrame";
 import { readWorldFrameTarget } from "./readWorldFrameTarget";
 import { refuseHumanFramePlaceLeg } from "./refuseHumanFramePlaceLeg";
 import { refuseHumanFrameSide } from "./refuseHumanFrameSide";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A default place, taken in the performer's floor frame at its entry: the
@@ -52,18 +54,16 @@ export function prepareHumanFramePlace(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTargetPlace,
   solves: IHumanFrameSolves,
-): IEntityStage {
+): EntityStage {
   if (target.name === "lap")
     return (binding: IEntityBinding): IEntityReader =>
       readWorldFrameTarget(prepareHumanLapFrame(context, target.entity, binding));
   if (target.name === "presented") {
-    const refusal: AutoMovieMotionHumanRefusal | undefined = refuseHumanFrameSide(
+    const refusal: IHumanMotionAbortProps | undefined = refuseHumanFrameSide(
       target,
     );
     if (refusal !== undefined)
-      return (): IEntityReader => {
-      throw refusal;
-    };
+      return prepareRefusedFrameTarget(context.subject, refuseHumanMotion(refusal));
     return prepareStillFrameTarget({
       type: "offset",
       of: { type: "root" },
@@ -72,34 +72,37 @@ export function prepareHumanFramePlace(
   }
   if (target.name === "boxCarry") {
     if (target.side !== undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return prepareRefusedFrameTarget(context.subject, refuseHumanMotion({
         kind: "parameter",
         axis: "target.side",
         value: target.side,
         reason: "a boxCarry place is centred on both carry sockets",
         fix: "omit the side",
-      });
-    if (target.limb === "leg") throw refuseHumanFramePlaceLeg(target);
+      }));
+    if (target.limb === "leg")
+      return prepareRefusedFrameTarget(
+        context.subject,
+        refuseHumanMotion(refuseHumanFramePlaceLeg(target)),
+      );
     return prepareHumanFramePosedPlace(
       context,
       prepareHumanFrameBoxCarry(context),
     );
   }
   if (target.name === "shoulder" || target.name === "hipSeat") {
-    const refusal: AutoMovieMotionHumanRefusal | undefined = refuseHumanFrameSide(
+    const refusal: IHumanMotionAbortProps | undefined = refuseHumanFrameSide(
       target,
     );
     if (refusal !== undefined)
-      return (): IEntityReader => {
-      throw refusal;
-    };
+      return prepareRefusedFrameTarget(context.subject, refuseHumanMotion(refusal));
     const side: AutoMovieHumanSide = target.side!;
-    return prepareHumanFramePosedPlace(
-      context,
-      target.name === "shoulder"
-        ? prepareHumanFrameShoulder(context, side)
-        : prepareHumanFrameHipSeat(context, side),
-    );
+    if (target.name === "shoulder")
+      return prepareHumanFramePosedPlace(context, prepareHumanFrameShoulder(context, side));
+    const seat: ReturnType<typeof prepareHumanFrameHipSeat> =
+      prepareHumanFrameHipSeat(context, side);
+    return seat.success
+      ? prepareHumanFramePosedPlace(context, seat.value)
+      : prepareRefusedFrameTarget(context.subject, seat);
   }
   if (
     target.name === "carry" ||
@@ -112,54 +115,60 @@ export function prepareHumanFramePlace(
     // A place on the performer's own body rides it: read on the posture so
     // far at the second, and returned on the root, so the frame's motion is
     // the body's.
-    const refusal: AutoMovieMotionHumanRefusal | undefined =
+    const refusal: IHumanMotionAbortProps | undefined =
       refuseHumanFrameSide(target);
     if (refusal !== undefined)
-      return (): IEntityReader => {
-      throw refusal;
-    };
+      return prepareRefusedFrameTarget(context.subject, refuseHumanMotion(refusal));
     const side: AutoMovieHumanSide = target.side!;
-    const frame: (
-      posture: IAutoMovieMotionHumanPosture,
-    ) => IAutoMovieRigidTransform =
+    if (target.name === "behindHead") {
+      const behind: ReturnType<typeof prepareHumanFrameBehindHead> =
+        prepareHumanFrameBehindHead(context, side, solves.behindHead!);
+      return (binding: IEntityBinding): IEntityReader => {
+        const read: ReturnType<typeof prepareHumanFramePosture> =
+          prepareHumanFramePosture(context, binding.before);
+        return readWorldFrameTarget((film: number, input?: HumanPostureAt): ReturnType<typeof behind> => {
+          const placed: ReturnType<typeof behind> = behind(read(film - context.offset, input));
+          return placed.success ? placed : locateHumanFrameFailure(placed, context.subject, film);
+        });
+      };
+    }
+    if (target.name === "aboveKnee") {
+      const above: ReturnType<typeof prepareHumanFrameAboveKnee> =
+        prepareHumanFrameAboveKnee(context, side, target.normal ?? "surface");
+      return above.success
+        ? prepareHumanFramePosedPlace(context, above.value)
+        : prepareRefusedFrameTarget(context.subject, above);
+    }
+    const frame: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform =
       target.name === "clasp"
         ? prepareHumanFrameClasp(context, side)
-        : target.name === "behindHead"
-          ? prepareHumanFrameBehindHead(context, side, solves.behindHead!)
-          : target.name === "chinOnFists"
-            ? prepareHumanFrameChinOnFists(context, side)
-            : target.name === "aboveKnee"
-              ? prepareHumanFrameAboveKnee(
-                  context,
-                  side,
-                  target.normal ?? "surface",
-                )
-              : prepareHumanFrameLimbPlace(
-                  context,
-                  target.name,
-                  side,
-                  target.limb ?? "arm",
-                  solves.carry ?? 0,
-                );
+        : target.name === "chinOnFists"
+          ? prepareHumanFrameChinOnFists(context, side)
+          : prepareHumanFrameLimbPlace(
+              context, target.name, side, target.limb ?? "arm", solves.carry ?? 0,
+            );
     const offset: number = context.offset;
     return (binding: IEntityBinding): IEntityReader => {
-      const read = prepareHumanFramePosture(context, binding.before);
+      const read: ReturnType<typeof prepareHumanFramePosture> = prepareHumanFramePosture(context, binding.before);
       return {
         shape: { type: "offset", of: { type: "root" }, transform: ORIGIN },
         at: (
           film: number,
           input?: HumanPostureAt,
-        ): IAutoMovieMotionFrameTarget.IEntity => {
+        ): ReturnType<IEntityReader["at"]> => {
           const posture: IAutoMovieMotionHumanPosture = read(
             film - offset,
             input,
           );
           return {
-            type: "offset",
-            of: { type: "root" },
-            transform: AutoMovieEngineRigidTransform.prepareRelative(
-              readHumanPostureRootFrame(posture),
-            )(frame(posture)),
+            success: true,
+            value: {
+              type: "offset",
+              of: { type: "root" },
+              transform: AutoMovieEngineRigidTransform.prepareRelative(
+                readHumanPostureRootFrame(posture),
+              )(frame(posture)),
+            },
           };
         },
       };

@@ -10,6 +10,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanConstructionViewLength } from "../../construction/construction-view/humanConstructionViewLength";
+import { humanResultFailure } from "../../result/humanResultFailure";
 
 /**
  * Declare the actual plan-affine origin and explicit height source without
@@ -74,11 +75,14 @@ export function humanToePartSource(
       detail: `generating centres and apex need positive heights and their original increasing foot-along clock: [${stations}] mm`,
     };
     return {
-      success: false,
-      part: null,
-      loft: null,
-      view: null,
-      diagnostics: [diagnostic],
+      ...humanResultFailure(
+        diagnostic.detail,
+        "$input.centres",
+        stations,
+        "positive heights and increasing original stations",
+        "construction",
+      ),
+      value: { source: null, diagnostics: [diagnostic] },
     };
   }
   const total: number = stations.at(-1)!;
@@ -111,21 +115,24 @@ export function humanToePartSource(
       Math.abs(mismatch) === Infinity ||
       mismatch > roundoff ||
       Math.abs(projected[index]! - stations[index]!) > roundoff
-    )
-      return {
-        success: false,
-        part: null,
-        loft: null,
-        view: null,
-        diagnostics: [
-          {
-            producer: `view.${input.name}`,
-            level: 2,
-            contract: "affine toe origin",
-            detail: `centre ${index} misses the declared source origin by ${mismatch} mm or its owned station by ${projected[index]! - stations[index]!} mm beyond binary64 construction allowance ${roundoff} mm`,
-          },
-        ],
+    ) {
+      const diagnostic: IAutoMovieLoftContract.IDiagnostic = {
+        producer: `view.${input.name}`,
+        level: 2,
+        contract: "affine toe origin",
+        detail: `centre ${index} misses the declared source origin by ${mismatch} mm or its owned station by ${projected[index]! - stations[index]!} mm beyond binary64 construction allowance ${roundoff} mm`,
       };
+      return {
+        ...humanResultFailure(
+          diagnostic.detail,
+          "$input.centres",
+          { index, point: points[index], mismatch },
+          "centres on the declared foot-along origin and clock",
+          "construction",
+        ),
+        value: { source: null, diagnostics: [diagnostic] },
+      };
+    }
   }
   function coordinate(axis: 0 | 1 | 2): IAutoMovieViewPart.IOutline {
     return {
@@ -183,14 +190,19 @@ export function humanToePartSource(
   }
   return {
     success: true,
-    name: input.name,
-    axis,
-    origin,
-    sites,
-    pole: { end: "both", bottom: 0, top: total },
-    ...(input.ranges === undefined ? {} : { ranges: input.ranges }),
-    order: input.order,
-    samples: input.order,
-    gap: input.gap,
+    value: {
+      source: {
+        name: input.name,
+        axis,
+        origin,
+        sites,
+        pole: { end: "both", bottom: 0, top: total },
+        ...(input.ranges === undefined ? {} : { ranges: input.ranges }),
+        order: input.order,
+        samples: input.order,
+        gap: input.gap,
+      },
+      diagnostics: [],
+    },
   };
 }

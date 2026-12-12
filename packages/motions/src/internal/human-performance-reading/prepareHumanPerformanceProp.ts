@@ -62,6 +62,5 @@ export function prepareHumanPerformanceProp(
     | undefined = findHumanProp(self, subject)?.display;
   if (display === undefined)
     return humanPerformanceHoldPrepareProp(self, subject);
-  display.refuse?.();
   return display.frame;
 }

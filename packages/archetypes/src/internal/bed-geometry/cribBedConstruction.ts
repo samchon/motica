@@ -10,9 +10,10 @@ import { drawBedConstruction } from "./drawBedConstruction";
 export function cribBedConstruction(
   params: Omit<AutoMovieArchetypeBed.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<BedConstructionCribContact, AutoMovieArchetypeBed.Dimension> {
-  const { builder, d }: ReturnType<typeof drawBedConstruction<BedConstructionCribContact>> =
-    drawBedConstruction<BedConstructionCribContact>("crib", params, seed);
+): AutoMovieArchetype.IConstruction<BedConstructionCribContact, AutoMovieArchetypeBed.Dimension> {
+  const admitted = drawBedConstruction<BedConstructionCribContact>("crib", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   cribCareBedConstruction(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

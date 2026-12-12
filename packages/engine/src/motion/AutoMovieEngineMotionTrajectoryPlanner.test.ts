@@ -19,11 +19,27 @@ function plan(
   const result: IAutoMovieMotionTrajectory.IResult =
     AutoMovieEngineMotionTrajectoryPlanner.plan(trajectory);
   if (!result.success)
-    throw new Error(`the trajectory is refused: ${result.axis}: ${result.reason}`);
-  return result.plan;
+    throw new Error(`the trajectory is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+  return result.value;
 }
 
 describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
+  test("collects independent authored trajectory constraints", (): void => {
+    const result = AutoMovieEngineMotionTrajectoryPlanner.plan({
+      start: { x: 0, z: 0, heading: 0 },
+      legs: [{ kind: "turn", radius: -1, angle: 0 }],
+      cruise: 0,
+      acceleration: -1,
+    });
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.trajectory.cruise",
+      "$input.trajectory.acceleration",
+      "$input.trajectory.legs[0]",
+      "$input.trajectory.legs[0].angle",
+    ]);
+  });
+
   /**
    * The engine trajectory lays clothoids exactly, keeps curvature continuous where a
    * transition asks, and publishes the jumps that remain (#4329, K6 and G12).
@@ -61,8 +77,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
     ): IAutoMovieMotionTrajectory.IPlan {
       const result: IAutoMovieMotionTrajectory.IResult =
         AutoMovieEngineMotionTrajectoryPlanner.plan(trajectory);
-      if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
-      return result.plan;
+      if (!result.success) throw new Error(`${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+      return result.value;
     }
     function heading(state: IAutoMovieMotionTrajectory.IState): number {
       const q: IAutoMovieQuaternion = state.placement.rotation;
@@ -240,10 +256,10 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
         ],
         transition: 4,
       });
-    if (refused.success || refused.axis !== "trajectory.transition")
+    if (refused.success || refused.errors[0]!.path !== "$input.trajectory.transition")
       findings.push("a transition longer than a leg was planned");
     else
-      close(refused.feasible!.maximum!, 2, 0, "the longest transition that fits");
+      close(refused.errors[0]!.feasible!.maximum!, 2, 0, "the longest transition that fits");
     const timed: IAutoMovieMotionTrajectory.IResult =
       AutoMovieEngineMotionTrajectoryPlanner.timed([
         { time: 0, x: 0, z: 0 },
@@ -253,9 +269,9 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
       ]);
     if (!timed.success) findings.push("the timed trajectory was refused");
     else {
-      if (timed.plan.steps.length === 0)
+      if (timed.value.steps.length === 0)
         findings.push("a timed trajectory hides its knot steps");
-      for (const step of timed.plan.steps)
+      for (const step of timed.value.steps)
         if (step.before === step.after)
           findings.push(`a step at ${step.time} s does not step`);
     }
@@ -417,7 +433,7 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
         AutoMovieEngineMotionTrajectoryPlanner.plan(
           trajectory as IAutoMovieMotionTrajectory.ITrajectory,
         );
-      assert.ok(!result.success && result.axis === axis, `${name} is refused`);
+      assert.ok(!result.success && result.errors[0]!.path === `$input.${axis}`, `${name} is refused`);
     }
 
     // 6. Without a cap.
@@ -453,8 +469,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.timed", (): void => {
         { time: 4, x: 2.5, z: 7.5 },
         { time: 6, x: 6, z: 9.5 },
       ]);
-    if (!result.success) throw new Error(result.reason);
-    const plan: IAutoMovieMotionTrajectory.IPlan = result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    const plan: IAutoMovieMotionTrajectory.IPlan = result.value;
     // A central difference over ±h errs by h² / 6 times the third derivative,
     // 1e-10 / 6 · M for M of order one on this smooth cubic, and rounding adds
     // about 2 ε |f| / (2h), 1e-11 for f of order one; the bound of 1e-7
@@ -493,8 +509,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
     const result: IAutoMovieMotionTrajectory.IResult =
       AutoMovieEngineMotionTrajectoryPlanner.plan(trajectory);
     if (!result.success)
-      throw new Error(`the trajectory is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the trajectory is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* Forty intervals over the plan's window. */
@@ -697,8 +713,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
     const result: IAutoMovieMotionTrajectory.IResult =
       AutoMovieEngineMotionTrajectoryPlanner.plan(trajectory);
     if (result.success === false)
-      throw new Error(`${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* The horizontal direction a state faces, the placement's +Z on the floor. */
@@ -834,8 +850,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.plan", (): void => {
           ],
         });
       assert.equal(
-        result.success ? undefined : result.axis,
-        "trajectory.legs[1]",
+        result.success ? undefined : result.errors[0]!.path,
+        "$input.trajectory.legs[1]",
         "each leg needs a distinct finite station",
       );
     }
@@ -877,8 +893,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.timed", (): void => {
     const result: IAutoMovieMotionTrajectory.IResult =
       AutoMovieEngineMotionTrajectoryPlanner.timed(samples);
     if (result.success === false)
-      throw new Error(`${result.axis}: ${result.reason}`);
-    const plan: IAutoMovieMotionTrajectory.IPlan = result.plan;
+      throw new Error(`${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    const plan: IAutoMovieMotionTrajectory.IPlan = result.value;
     function x(seconds: number): number {
       return plan.at(seconds).placement.translation.x;
     }
@@ -938,8 +954,8 @@ describe("AutoMovieEngineMotionTrajectoryPlanner.timed", (): void => {
           { time: seconds, x: 1, z: 0 },
         ]);
       assert.equal(
-        invalid.success ? undefined : invalid.axis,
-        "samples[1].time",
+        invalid.success ? undefined : invalid.errors[0]!.path,
+        "$input.samples[1].time",
         `a sample at ${seconds} cannot follow a sample at 1`,
       );
     }

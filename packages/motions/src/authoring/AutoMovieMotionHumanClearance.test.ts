@@ -8,6 +8,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanClearance,
@@ -17,6 +18,7 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanVariation,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -31,18 +33,18 @@ import {
   AutoMovieMotionHumanGait,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanVariation,
 } from "../index";
 import {
   resolve as humanSkillResolve,
 } from "../internal/striking-timing/human-skill/resolve";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * A prepared head clearance keeps its margin by turning free joints.
@@ -110,7 +112,7 @@ describe("clearance keep", () => {
       ...motionActionContext(body, {}, { posture: standing }),
       obstacles: (): readonly IAutoMovieMotionHumanObstacle[] => [wall],
     };
-    const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(
+    const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
       context,
       {
         phases: [
@@ -119,7 +121,7 @@ describe("clearance keep", () => {
           { name: "c", length: 0.5, fixed: true, event: false },
         ],
       },
-    );
+    ));
     const base = preparedMotion.part();
     const subjects: readonly IAutoMovieMotionHumanClearance.ISubject[] = [
       { type: "obstacles" },
@@ -129,11 +131,11 @@ describe("clearance keep", () => {
       subjects,
     });
     const gap = (posture: IAutoMovieMotionHumanPosture, time: number) =>
-      query(posture, time)[0]!.distance;
+      requireMotionValue(query(posture, time))[0]!.distance;
     const standingGap: number = gap(standing, 1);
     const keep = (
       props: Partial<IAutoMovieMotionHumanClearance.IKeep<string>>,
-    ): IAutoMovieMotionHumanPreparedPart =>
+    ): ReturnType<typeof AutoMovieMotionHumanClearance.keep> =>
       AutoMovieMotionHumanClearance.keep(context, {
         phases,
         parts: ["head"],
@@ -143,11 +145,11 @@ describe("clearance keep", () => {
         ...props,
       });
     function act(part: IAutoMovieMotionHumanPreparedPart, owner = context) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(owner, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(owner, {
         phases,
         base,
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, standing);
     }
@@ -155,7 +157,7 @@ describe("clearance keep", () => {
 
     // 1. The margin is kept inside the window.
     const margin: number = standingGap + 0.03;
-    const part: IAutoMovieMotionHumanPreparedPart = keep({ margin });
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(keep({ margin }));
     const plan = act(part);
     const inside: number[] = [0.5, 1, 1.5 - 1 / 30];
     assert.ok(part.tracks.length > 0 &&
@@ -181,19 +183,16 @@ describe("clearance keep", () => {
       ), "the end of the window and the seconds outside it show the base posture");
 
     // 3. Already clear.
-    const clear = act(keep({ margin: standingGap / 2 }));
+    const clear: ReturnType<typeof act> = act(requireMotionValue(keep({ margin: standingGap / 2 })));
     assert.ok(JSON.stringify(clear(1)) === JSON.stringify(unchanged(1)), "a posture already clear is left as it is");
 
     // 4. Refusals.
-    const refused = (task: () => unknown): AutoMovieMotionHumanRefusal | null =>
-      captureRefusal(AutoMovieMotionHumanRefusal, task);
-    const arm: AutoMovieMotionHumanRefusal | null = refused(() =>
-      keep({ parts: ["leftLowerArm"] }),
-    );
-    const hips: AutoMovieMotionHumanRefusal | null = refused(() =>
-      keep({ parts: ["hips"] }),
-    );
-    const unreachable = refused(() => keep({ margin: 2 }));
+    const arm: IAutoMovieMotionError = readMotionFinding(keep({ parts: ["leftLowerArm"] }));
+    const hips: IAutoMovieMotionError = readMotionFinding(keep({ parts: ["hips"] }));
+    const denied: ReturnType<typeof keep> = keep({ margin: 2 });
+    const unreachable: IAutoMovieMotionError = readMotionFinding(denied);
+    assert.equal(denied.value, null);
+    assert.equal(unreachable.location?.filmTime, context.offset + phases.time("b"));
     assert.ok(arm?.kind === "parameter" &&
         arm.axis === "parts" &&
         hips?.kind === "parameter" &&
@@ -211,13 +210,13 @@ describe("clearance keep", () => {
       scatter: [0.2, 0.05],
     };
     const at = (level: "novice" | "elite"): IAutoMovieMotionHumanPreparedPart =>
-      AutoMovieMotionHumanClearance.keep(
+      requireMotionValue(AutoMovieMotionHumanClearance.keep(
         {
           ...context,
           skill: humanSkillResolve({ type: "level", level }, "unit"),
         },
         { phases, parts: ["head"], subjects, start: "b", end: "c", margin: range },
-      );
+      ));
     const novice: number | undefined = at("novice").variations?.[0]?.value;
     const elite: number | undefined = at("elite").variations?.[0]?.value;
     assert.ok(novice !== undefined &&
@@ -255,14 +254,14 @@ describe("clearance keep", () => {
       throw new Error("The fixture needs a seed with the requested margin draw");
     }
     function variedPosture(trial: ReturnType<typeof sampled>): IAutoMovieMotionHumanPosture {
-      const part = AutoMovieMotionHumanClearance.keep(trial.context, {
+      const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanClearance.keep(trial.context, {
         phases,
         parts: ["head"],
         subjects,
         start: "b",
         end: "c",
         margin: trial.range,
-      });
+      }));
       return act(part, trial.context)(1);
     }
     const below = sampled(
@@ -311,19 +310,6 @@ describe("clearance keep", () => {
  * @evidence contracts/development/testing.md#independent-expectations A plane face moved along its normal moves the distance by the same amount, and a point inside a sphere is inside by construction.
  */
 describe("clearance query", () => {
-  function refused(run: () => unknown, kind: string, axis: string): boolean {
-    try {
-      run();
-      return false;
-    } catch (error) {
-      return (
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === kind &&
-        error.axis === axis
-      );
-    }
-  }
-
   test("Clearance queries read a part's own colliders against a subject's at a second, signed and exact", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const hand: IAutoMovieVector3 = body.poseResolution
@@ -379,10 +365,10 @@ describe("clearance query", () => {
       part: AutoMovieHumanoidBone,
       subject: IAutoMovieMotionHumanClearance.ISubject,
     ): number {
-      return AutoMovieMotionHumanClearance.prepareQuery(context, {
+      return requireMotionValue(AutoMovieMotionHumanClearance.prepareQuery(context, {
         parts: [part],
         subjects: [subject],
-      })(posture, 0)[0]!.distance;
+      })(posture, 0))[0]!.distance;
     }
 
     const there: number = one(base, "rightHand", {
@@ -400,13 +386,13 @@ describe("clearance query", () => {
     assert.ok(near > 0 && nclose(far - near, 0.1), "a wall moved 0.1 m away reads 0.1 m more");
     assert.ok(one(base, "rightHand", { type: "entity", entity: "ball" }) < 0, "a sphere about the hand's joint holds the hand inside");
     const listed: readonly IAutoMovieMotionHumanClearance.IDistance[] =
-      AutoMovieMotionHumanClearance.prepareQuery(base, {
+      requireMotionValue(AutoMovieMotionHumanClearance.prepareQuery(base, {
         parts: ["rightHand", "leftHand"],
         subjects: [
           { type: "own", bones: ["head"] },
           { type: "entity", entity: "ball" },
         ],
-      })(posture, 0);
+      })(posture, 0));
     assert.ok(listed.length === 4 &&
         listed[0]!.part === "rightHand" &&
         listed[0]!.subject.type === "own" &&
@@ -415,22 +401,70 @@ describe("clearance query", () => {
         listed[3]!.subject.type === "entity", "distances run part by part, subjects in order");
 
     const bare: AutoMovieHumanoidBone | undefined = body.skeleton.bones
-      .map((bone) => bone.bone)
+      .map((bone: typeof body.skeleton.bones[number]): AutoMovieHumanoidBone => bone.bone)
       .find(
         (bone: AutoMovieHumanoidBone): boolean =>
           !body.colliders.bones.includes(bone),
       );
-    assert.ok(bare !== undefined &&
-        refused(
-          () => one(base, bare, { type: "own", bones: ["head"] }),
-          "parameter",
-          "parts",
-        ), "a bone with no collider is refused on parts");
-    assert.ok(refused(
-        () => one(base, "rightHand", { type: "entity", entity: "ghost" }),
-        "participant",
-        "subjects",
-      ), "a prop with no shapes is refused on subjects");
+    assert.ok(bare !== undefined);
+    let bindings: number = 0;
+    const measure: ReturnType<typeof AutoMovieMotionHumanClearance.prepareQuery> =
+      AutoMovieMotionHumanClearance.prepareQuery({
+        ...base,
+        offset: 2,
+        prop: (id: string): ReturnType<typeof base.prop> => {
+          ++bindings;
+          return base.prop(id);
+        },
+      }, {
+        parts: ["rightHand", bare, "leftHand"],
+        subjects: [
+          { type: "own", bones: ["head"] },
+          { type: "entity", entity: "ghost" },
+          { type: "entity", entity: "ball" },
+        ],
+      });
+    assert.equal(bindings, 0);
+    for (const t of [0.25, 0.5, 0.25]) {
+      const partial: ReturnType<typeof measure> = measure(posture, t);
+      assert.ok(!partial.success && partial.value !== null);
+      assert.deepEqual(partial.errors.map(({ kind, axis, value }: IAutoMovieMotionError): unknown[] => [kind, axis, value]), [
+        ["participant", "subjects", "ghost"],
+        ["parameter", "parts", bare],
+      ]);
+      assert.ok(partial.errors.every((error: IAutoMovieMotionError): boolean => error.location?.filmTime === 2 + t));
+      assert.deepEqual(partial.value.map(({ part, subject }: IAutoMovieMotionHumanClearance.IDistance): string[] => [part, subject.type]),
+        listed.map(({ part, subject }: IAutoMovieMotionHumanClearance.IDistance): string[] => [part, subject.type]));
+      assert.ok(partial.value.every(({ distance }: IAutoMovieMotionHumanClearance.IDistance, i: number): boolean => nclose(distance, listed[i]!.distance)));
+    }
+    assert.equal(bindings, 4, "only failed bindings are retried");
+    const ball: IAutoMovieMotionHumanPropReader = base.prop("ball");
+    const live: typeof measure = AutoMovieMotionHumanClearance.prepareQuery({
+      ...base,
+      offset: 2,
+      prop: (): IAutoMovieMotionHumanPropReader => ({
+        ...ball,
+        snapshot: (film: number): IAutoMovieMotionHumanPropReader.ISnapshot => ({
+          frame: ball.frame(film),
+          posed: {
+            affordances: [],
+            ...(film === 2.5 ? {} : { shapes: ball.prop.shapes! }),
+          },
+        }),
+      }),
+    }, { parts: ["rightHand"], subjects: [{ type: "entity", entity: "ball" }] });
+    const absent: ReturnType<typeof measure> = live(posture, 0.5);
+    assert.ok(!absent.success && absent.value === null);
+    assert.equal(absent.errors[0]?.location?.filmTime, 2.5);
+    assert.equal(absent.errors[0]?.value, "ball");
+    assert.ok(nclose(requireMotionValue(live(posture, 0.25))[0]!.distance, listed[1]!.distance));
+    assert.deepEqual(live(posture, 0.5), absent);
+    const missing: ReturnType<typeof measure> = AutoMovieMotionHumanClearance.prepareQuery(base, {
+      parts: [bare],
+      subjects: [{ type: "own", bones: ["head"] }],
+    })(posture, 0);
+    assert.ok(!missing.success && missing.value === null);
+    assert.equal(missing.errors[0]?.axis, "parts");
   });
 });
 
@@ -453,19 +487,22 @@ describe("walk arm swing clearance", () => {
   test("Walk carriage and kept clearances are prepared before display", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const walk = motionActionContext(body, { to: { x: 0, y: 0, z: 1.5 } });
-    function prepareWalk(value: number): IAutoMovieMotionHumanPrepared {
-      const override = AutoMovieMotionHumanDefaults.override(walk, {
+    function overrideCap(value: number): ReturnType<typeof AutoMovieMotionHumanDefaults.override> {
+      return AutoMovieMotionHumanDefaults.override(walk, {
         overrides: [
           { key: "clearance.armSwing", value, citation: "walk fixture" },
         ],
       });
+    }
+    function prepareWalk(value: number): ReturnType<typeof AutoMovieMotionHumanGait.walk> {
+      const override: IAutoMovieMotionHumanPreparedPart = requireMotionValue(overrideCap(value));
       return AutoMovieMotionHumanGait.walk({
         ...AutoMovieMotionHumanAuthoring.over(walk, [override]),
         params: walk.params,
       });
     }
     const cap: number = 24;
-    const walked: IAutoMovieMotionHumanPrepared = prepareWalk(cap);
+    const walked: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareWalk(cap));
     assert.ok(walked.defaults.some(
         ({ key, value, overridden }): boolean =>
           key === "clearance.armSwing" && value === cap && overridden,
@@ -483,18 +520,15 @@ describe("walk arm swing clearance", () => {
       (_, index): number => Math.min(index / 30, walked.end),
     );
     for (const t of seconds) {
-      const hands = gaps(read(t, [], undefined, walk.entry.posture), t);
+      const hands: readonly IAutoMovieMotionHumanClearance.IDistance[] = requireMotionValue(gaps(read(t, [], undefined, walk.entry.posture), t));
       assert.ok(hands.length === 2 &&
           hands.every(
             ({ distance }): boolean =>
               distance >= -AutoMovieEngineFilmTolerance.REFINEMENT,
           ), `both hands clear the thighs at ${t} s`);
     }
-    const failure: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => prepareWalk(-1),
-    );
-    assert.ok(failure?.kind === "parameter" && failure.axis === "clearance.armSwing", "a negative cap refuses on clearance.armSwing during preparation");
+    const failure: IAutoMovieMotionError = readMotionFinding(overrideCap(-1));
+    assert.ok(failure.kind === "parameter" && failure.path === "clearance.armSwing", "a negative cap is refused when authoring the override");
 
     const standing: IAutoMovieMotionHumanPosture = walk.entry.posture;
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -523,30 +557,30 @@ describe("walk arm swing clearance", () => {
       ...walk,
       obstacles: () => [wall],
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1.25, fixed: true }],
-    });
+    }));
     const query: Pick<IAutoMovieMotionHumanClearance.IQuery, "parts" | "subjects"> = {
       parts: ["head"],
       subjects: [{ type: "obstacles" }],
     };
     const gap = AutoMovieMotionHumanClearance.prepareQuery(context, query);
-    const margin: number = gap(standing, 0)[0]!.distance + 0.03;
+    const margin: number = requireMotionValue(gap(standing, 0))[0]!.distance + 0.03;
     const before: number = wallReads;
-    const keep = AutoMovieMotionHumanClearance.keep(context, {
+    const keep: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanClearance.keep(context, {
       ...query,
       phases,
       start: "start",
       end: "end",
       margin,
-    });
+    }));
     assert.ok(keep.tracks.length > 0 && keep.tracks.every(({ type }) => type === "joint"), "keep writes only prepared joint tracks");
     const held: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [keep],
-      });
+      }));
     const readHeld: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, held);
     const prepared: number = wallReads;
@@ -558,7 +592,7 @@ describe("walk arm swing clearance", () => {
           180) / Math.PI <=
           AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE, `the same stationary head aim at ${t} s`);
     assert.ok(prepared > before && wallReads === prepared, "wall reads occur only in preparation");
-    assert.ok(gap(sample(1), 1)[0]!.distance >=
+    assert.ok(requireMotionValue(gap(sample(1), 1))[0]!.distance >=
         margin - AutoMovieEngineFilmTolerance.REFINEMENT, "the sampled head keeps the fitted gap");
   });
 });

@@ -1,11 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { planHumanTravel } from "../locomotion/planHumanTravel";
 
 /**
@@ -16,7 +19,12 @@ import { planHumanTravel } from "../locomotion/planHumanTravel";
 export function baseTravel<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ITravel<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  expectHumanBase(context, "standing");
-  return prepareHumanPlan(planHumanTravel(context, props));
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
+  const entered: ReturnType<typeof admitExpectedHumanBase> = admitExpectedHumanBase(context, "standing");
+  if (!entered.success) return entered;
+  const prepared: IAutoMovieResult<ReturnType<typeof planHumanTravel<Instant>>, IAutoMovieMotionError, null> = readHumanValidation(context, () => planHumanTravel(context, props));
+  if (!prepared.success) return prepared;
+  const plan: ReturnType<typeof planHumanTravel<Instant>> = prepared.value;
+  if (!plan.success && plan.value === null) return { ...plan, value: null };
+  return { ...plan, value: prepareHumanPlan(plan.value!) };
 }

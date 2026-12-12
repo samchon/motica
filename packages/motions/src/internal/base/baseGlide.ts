@@ -1,10 +1,9 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { expectHumanBase } from "../entry-support/expectHumanBase";
+import { admitExpectedHumanBase } from "../entry-support/expectHumanBase";
 import { prepareBaseGlide } from "../surface-glide/prepareBaseGlide";
 
 /**
@@ -13,7 +12,8 @@ import { prepareBaseGlide } from "../surface-glide/prepareBaseGlide";
 export function baseGlide<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IGlide<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  expectHumanBase(context, "standing");
+): ReturnType<typeof prepareBaseGlide<Instant>> {
+  const entry = admitExpectedHumanBase(context, "standing");
+  if (!entry.success) return entry;
   return prepareBaseGlide(context, props);
 }

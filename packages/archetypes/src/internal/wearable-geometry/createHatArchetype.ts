@@ -14,20 +14,17 @@ export function createHatArchetype(
     "id" | "width" | "depth" | "height" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHat.Affordance,
   AutoMovieArchetypeHat.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareWornPropDraw<AutoMovieArchetypeHat.Affordance>
-  > = prepareWornPropDraw<AutoMovieArchetypeHat.Affordance>(
+  const admitted = prepareWornPropDraw<AutoMovieArchetypeHat.Affordance>(
     "hat",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
 
   // The brim on the table, the crown up from it.
   builder.rod(
@@ -77,5 +74,5 @@ export function createHatArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

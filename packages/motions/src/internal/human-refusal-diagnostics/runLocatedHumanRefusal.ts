@@ -1,16 +1,14 @@
-import type { IAutoMovieMotionHumanRefusal } from "@automovie/interface";
-
-import type { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { isHumanMotionAbort } from "./humanMotionAbort";
+import type { IHumanMotionAbortPlace } from "./IHumanMotionAbortPlace";
 
 /** Locate only refusals thrown by the step, leaving its value and other errors intact. */
 export function runLocatedHumanRefusal<T>(
-  where: IAutoMovieMotionHumanRefusal.IWhere,
+  where: IHumanMotionAbortPlace,
   run: () => T,
-  Refusal: typeof AutoMovieMotionHumanRefusal,
 ): T {
   try {
     return run();
   } catch (error) {
-    throw error instanceof Refusal ? error.locate(where) : error;
+    throw isHumanMotionAbort(error) ? error.locate(where) : error;
   }
 }

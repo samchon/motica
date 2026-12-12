@@ -4,10 +4,12 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createClimbingHoldArchetype } from "./createClimbingHoldArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createClimbingHoldArchetype", (): void => {
   test("projects the ledge off the wall and puts the hook grip on its outer top edge", (): void => {
-    const hold = createClimbingHoldArchetype({ width: 0.2, rise: 0.05, depth: 0.1, mass: 1 });
+    const hold = requireArchetypeFixture(createClimbingHoldArchetype({ width: 0.2, rise: 0.05, depth: 0.1, mass: 1 }));
     const ledge: IAutoMovieModelPart | undefined = hold.parts.find((part): boolean => part.id === "ledge");
     assert.ok(ledge && ledge.geometry.type === "primitive" && ledge.geometry.shape.type === "box");
     assert.deepEqual(
@@ -27,7 +29,7 @@ describe("createClimbingHoldArchetype", (): void => {
   });
 
   test("refuses a fixed width past its 28 cm profile", (): void => {
-    assert.throws((): unknown => createClimbingHoldArchetype({ width: 0.3 }));
+    assertArchetypeRefused(createClimbingHoldArchetype({ width: 0.3 }));
   });
 });
 

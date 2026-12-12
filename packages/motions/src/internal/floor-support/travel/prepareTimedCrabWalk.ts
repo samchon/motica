@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanCrabWalk,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -20,7 +22,7 @@ export function prepareTimedCrabWalk(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCrabWalk.IParams,
   timing: IAutoMovieMotionHumanBase.ICrabWalkTiming,
-): IAutoMovieMotionHumanBase.IPreparedCrabWalk {
+): IAutoMovieResult<IAutoMovieMotionHumanBase.IPreparedCrabWalk, IAutoMovieMotionError, null> {
   const route: ICrabWalkRoute = measureCrabWalkRoute(
     props.to,
     context.body.measure.stature,
@@ -28,28 +30,23 @@ export function prepareTimedCrabWalk(
   const { value: cycle } = AutoMovieMotionHumanVariation.quantity(context, {
     range: timing.cycle,
   });
-  const phases: IAutoMovieMotionHumanBase.IPreparedCrabWalk["phases"] =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"lowering" | "settled" | "arrived">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lowering", length: timing.settle, fixed: true, event: false },
         { name: "settled", length: cycle * route.cycles, fixed: true },
         { name: "arrived", length: 0 },
       ],
     });
-  return {
-    phases,
-    base: prepareHumanPlan(
-      planHumanCrabWalk(
-        context,
-        {
-          ...props,
-          phases,
-          start: "start",
-          settled: "settled",
-          arrived: "arrived",
-        },
-        route,
-      ),
-    ),
-  };
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanBase.IPreparedCrabWalk["phases"] = clock.value;
+  const plan: ReturnType<typeof planHumanCrabWalk> = planHumanCrabWalk(
+    context, { ...props, phases, start: "start", settled: "settled", arrived: "arrived" }, route,
+  );
+  const result: ReturnType<typeof prepareTimedCrabWalk> = plan.success
+    ? { ...plan, value: { phases, base: prepareHumanPlan(plan.value) } }
+    : plan;
+  return clock.warnings === undefined
+    ? result
+    : { ...result, warnings: [...clock.warnings, ...(result.warnings ?? [])] };
 }

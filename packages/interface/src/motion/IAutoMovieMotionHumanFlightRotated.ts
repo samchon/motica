@@ -1,8 +1,5 @@
 /** A turning flight's measure (`AutoMovieMotionHumanFlight.measureRotate`). */
 export interface IAutoMovieMotionHumanFlightRotated {
-  /** Measured. */
-  success: true;
-
   /** Seconds in the air. */
   duration: number;
 

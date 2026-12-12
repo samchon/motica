@@ -10,13 +10,12 @@ export namespace AutoMovieMotionHumanSelectiveSetDown {
    * own template with the chain and leaves the retained item held.
    *
    * @param input The performer, hand, two items and receiving tabletop mark.
-   * @returns The chain playing the episode, ready for subsequent actions.
-   * @throws {AutoMovieMotionHumanRefusal} When the id or performer is empty.
+   * @returns The episode's chain or a finding when the id or performer is empty.
    * @mechanics delegated
    */
   export function stage(
     input: IAutoMovieMotionHumanSelectiveSetDown.IStage,
-  ): IStaged {
+  ): ReturnType<typeof selectiveSetDownStage> {
     return selectiveSetDownStage(input);
   }
 

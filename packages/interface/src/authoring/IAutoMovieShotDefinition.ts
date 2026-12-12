@@ -8,8 +8,8 @@ import type { IAutoMovieShotProgram } from "./IAutoMovieShotProgram";
  * `defineShot` reads scene, contract and build into a new record under its
  * authoritative id, without calling the builder or validating the values.
  * Property access can still invoke author-supplied accessors; registration does
- * not sandbox module side effects. `compileDefinedShot` owns registration and
- * returned-program admission.
+ * not sandbox module side effects. `compileDefinedShot` owns returned-program
+ * admission.
  */
 export interface IAutoMovieShotDefinition<Context = undefined> {
   /** Non-blank staged-scene id; the program's `stage.scene.id` must equal it. */
@@ -25,9 +25,9 @@ export interface IAutoMovieShotDefinition<Context = undefined> {
   /**
    * Deterministic code that returns the typed engine program synchronously.
    *
-   * DefineShot stores it unexecuted. After registration-id admission,
-   * compileDefinedShot calls it once with the caller's context as a method of
-   * the returned registration, so a builder must not rely on the original
+   * DefineShot stores it unexecuted. compileDefinedShot calls it once, before
+   * any other admission, with the caller's context as a method of the
+   * returned registration, so a builder must not rely on the original
    * definition as its `this`. A throw becomes builder-failed at `$shot.build`;
    * production source build refuses returned thenables rather than awaiting
    * them.

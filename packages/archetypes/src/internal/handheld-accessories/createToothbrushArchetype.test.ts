@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createToothbrushArchetype } from "./createToothbrushArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createToothbrushArchetype", (): void => {
   test("ends the handle in a 28 mm head as wide as the handle, its bristle face on top", (): void => {
     for (const seed of [0, 1, 2]) {
-      const brush = createToothbrushArchetype({}, seed);
+      const brush = requireArchetypeFixture(createToothbrushArchetype({}, seed));
       const head = archetypeExtent(brush, "z", ["head"]);
       assert.ok(Math.abs(head.size - 0.028) <= 1e-12);
       assert.ok(Math.abs(head.high - archetypeExtent(brush, "z").high) <= 1e-12, "the head ends the brush");

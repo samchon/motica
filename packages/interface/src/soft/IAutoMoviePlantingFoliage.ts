@@ -9,7 +9,11 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
  * its own precision limits.
  */
 export interface IAutoMoviePlantingFoliage {
-  /** Leaves per metre of bearing branch; strictly positive. */
+  /**
+   * Leaves per metre of bearing branch; strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   density: number;
 
   /** Lowest branch level that bears leaves; an integer `>= 0`. */
@@ -22,6 +26,9 @@ export interface IAutoMoviePlantingFoliage {
    * Seeded relative size perturbation in `[0, 1)`; one factor multiplies all
    * three prototype axes, preserving their proportions in representable
    * arithmetic.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   scaleJitter: number;
 
@@ -30,6 +37,9 @@ export interface IAutoMoviePlantingFoliage {
    * in the branch's own frame; `1` allows a complete turn. Rational-circle
    * samples are blended toward identity by normalized quaternion interpolation;
    * the angular distribution is not uniform.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   rollJitter: number;
 }

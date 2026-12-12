@@ -71,6 +71,7 @@ export const ROWS: Readonly<
     count: 1,
     hold: 0.3,
     tangent: "up",
+    point: "face",
     head: 10,
     at: "atMouth",
   },

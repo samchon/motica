@@ -31,6 +31,9 @@ import { stringsStringedConstruction } from "./stringsStringedConstruction";
 export function guitarStringedConstruction(builder: StringedConstructionBuilder, d: StringedConstructionDrawn): void {
   const scale: number = d.scale!;
   const top: number = d.bodyDepth!;
+  const bodyLength: number = d.bodyLength!;
+  const bodyWidth: number = d.bodyWidth!;
+  const bodyCenterX: number = -bodyLength / 2;
   const nutX: number = fretStringedConstruction(
     scale,
     STRINGED_CONSTRUCTION_JOINT,
@@ -43,10 +46,45 @@ export function guitarStringedConstruction(builder: StringedConstructionBuilder,
   }
   builder.box(
     "body",
-    AutoMovieEngineVector3.create(d.bodyLength!, top, d.bodyWidth!),
-    AutoMovieEngineVector3.create(-d.bodyLength! / 2, top / 2, 0),
+    AutoMovieEngineVector3.create(bodyLength, top, bodyWidth),
+    AutoMovieEngineVector3.create(bodyCenterX, top / 2, 0),
     { color: STRINGED_CONSTRUCTION_WOOD },
   );
+  builder.affordance({
+    id: "lap",
+    kind: "surface",
+    materialPart: "body",
+    frame: AutoMovieArchetypeFrame.facing(
+      AutoMovieEngineVector3.create(bodyCenterX, top / 2, bodyWidth / 2),
+      AutoMovieEngineVector3.create(0, 0, 1),
+      AutoMovieEngineVector3.create(1, 0, 0),
+    ),
+    extent: null,
+    width: bodyLength,
+    depth: top,
+  });
+  builder.affordance({
+    id: "strapTail",
+    kind: "hook",
+    materialPart: "body",
+    frame: AutoMovieArchetypeFrame.facing(
+      AutoMovieEngineVector3.create(-bodyLength, top / 2, 0),
+      AutoMovieEngineVector3.create(-1, 0, 0),
+      AutoMovieEngineVector3.create(0, 0, 1),
+    ),
+    extent: null,
+  });
+  builder.affordance({
+    id: "strapHeel",
+    kind: "hook",
+    materialPart: "body",
+    frame: AutoMovieArchetypeFrame.facing(
+      AutoMovieEngineVector3.create(0, top / 2, 0),
+      AutoMovieEngineVector3.create(1, 0, 0),
+      AutoMovieEngineVector3.create(0, 0, 1),
+    ),
+    extent: null,
+  });
   builder.box(
     "neck",
     AutoMovieEngineVector3.create(

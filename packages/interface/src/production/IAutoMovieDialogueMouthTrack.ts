@@ -32,7 +32,11 @@ export namespace IAutoMovieDialogueMouthTrack {
     /** The actor the line's speaker binds to. */
     actor: string;
 
-    /** First frame of the speech span, a nonnegative integer. */
+    /**
+     * First frame of the speech span, a nonnegative integer.
+     *
+     * @minimum 0
+     */
     startFrame: number;
 
     /** Exclusive last frame of the speech span, after `startFrame`. */

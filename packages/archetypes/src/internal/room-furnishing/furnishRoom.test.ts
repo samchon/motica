@@ -1,15 +1,22 @@
 import assert from "node:assert/strict";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type {
   IAutoMovieEnvironmentContribution,
+  IAutoMovieError,
   IAutoMovieEnvironmentModule,
   IAutoMovieFurnishingLayout,
   IAutoMovieModel,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { createLivingRoomKit } from "./createLivingRoomKit";
+import { createOfficeKit } from "./createOfficeKit";
 import { furnishRoom } from "./furnishRoom";
 import type { IFurnishRoomGrid } from "./IFurnishRoomGrid";
+import { prepareFurnishRoomLayout } from "./prepareFurnishRoomLayout";
+import { refuseFurnishRoomLayout } from "./refuseFurnishRoomLayout";
+import { requireFurnishingRefusal } from "./requireFurnishingRefusal";
 
 const CONTEXT: IAutoMovieEnvironmentModule.IContext = {
   id: "hall",
@@ -56,13 +63,23 @@ function anchor(result: IAutoMovieEnvironmentContribution, role: string): IAutoM
   assert.ok(frame, `no anchor ${role}`);
   return frame.translation;
 }
+function furnish(layout: IAutoMovieFurnishingLayout, count?: number) {
+  const groups = count === undefined ? undefined : grid(count);
+  const prepared: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(layout, groups);
+  if (prepared.refusals.length !== 0)
+    return refuseFurnishRoomLayout(CONTEXT.id, prepared.refusals);
+  return furnishRoom(CONTEXT, {
+    layout: prepared,
+    grid: groups,
+  });
+}
 const at = (layout: IAutoMovieFurnishingLayout, count: number, role: string): [number, number] => {
-  const { x, z } = anchor(furnishRoom(CONTEXT, { layout, grid: grid(count) }), role);
+  const { x, z } = anchor(requireArchetypeFixture(furnish(layout, count)), role);
   return [x, z];
 };
 
 test("lays groups slot by slot, an aisle from the walls and between groups", (): void => {
-  const result = furnishRoom(CONTEXT, { layout: LAYOUT, grid: grid(5) });
+  const result = requireArchetypeFixture(furnish(LAYOUT, 5));
   const slots = [1, 2, 3, 4, 5].map((i) => anchor(result, `seat-${i}`));
   assert.deepEqual(
     slots.map(({ x, z }) => [x, z]),
@@ -82,24 +99,54 @@ test("lays groups slot by slot, an aisle from the walls and between groups", ():
 });
 
 test("refuses one group past the grid's capacity with the count that fits", (): void => {
-  assert.doesNotThrow(() => furnishRoom(CONTEXT, { layout: LAYOUT, grid: grid(8) }));
-  assert.throws(() => furnishRoom(CONTEXT, { layout: LAYOUT, grid: grid(9) }), {
-    name: "AutoMovieArchetypeRefusal",
-    axis: "stools",
-    value: 9,
-    feasible: { kind: "range", minimum: 1, maximum: 8, unit: "" },
-    reason: "cannot fit 9 groups (8 available)",
-  });
-  assert.throws(() => furnishRoom(CONTEXT, { layout: { room: { width: 2, depth: 2 }, aisle: 1 }, grid: grid(1) }), {
-    feasible: { kind: "alternatives", values: [] },
-  });
+  assert.doesNotThrow(() => requireArchetypeFixture(furnish(LAYOUT, 8)));
+  const full = requireFurnishingRefusal(furnish(LAYOUT, 9));
+  assert.equal(full.axis, "stools");
+  assert.equal(full.value, 9);
+  assert.deepEqual(full.feasible, { kind: "range", minimum: 1, maximum: 8, unit: "" });
+  assert.equal(full.reason, "cannot fit 9 groups (8 available)");
+  const empty = requireFurnishingRefusal(furnish({ room: { width: 2, depth: 2 }, aisle: 1 }, 1));
+  assert.deepEqual(empty.feasible, { kind: "alternatives", values: [] });
+});
+
+test("locates each unusable aisle, grid and clearance at the placed office", (): void => {
+  const result: IAutoMovieEnvironmentModule.IResult = createOfficeKit({
+    ...LAYOUT,
+    aisle: 0,
+    desks: 0,
+    keepClear: {
+      door: { x: 0, z: 0, width: 0, depth: 1 },
+      stairs: { x: 4.5, z: 0, width: 1, depth: 1 },
+    },
+  })(CONTEXT);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieError): string => error.path),
+    ["$input.room", "$input.desks", "$input.keepClear.door", "$input.keepClear.stairs"],
+  );
+  for (const error of result.errors) {
+    assert.ok(error.domain === "archetype");
+    assert.equal(error.archetype, "hall");
+  }
+});
+
+test("reports both a kit-specific gap and an unavailable room", (): void => {
+  const result: IAutoMovieEnvironmentModule.IResult = createLivingRoomKit({
+    room: { width: 0, depth: 6 }, tableGap: -1,
+  }, 0.4)(CONTEXT);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map((error: IAutoMovieError): string => error.path),
+    ["$input.tableGap", "$input.room"],
+  );
 });
 
 test("refuses a count below one", (): void => {
-  assert.throws(() => furnishRoom(CONTEXT, { layout: LAYOUT, grid: grid(0) }), {
-    axis: "stools",
-    feasible: { kind: "range", minimum: 1, maximum: null, unit: "" },
-  });
+  const refused = requireFurnishingRefusal(furnish(LAYOUT, 0));
+  assert.equal(refused.axis, "stools");
+  assert.deepEqual(refused.feasible, { kind: "range", minimum: 1, maximum: null, unit: "" });
 });
 
 test("skips a slot a keep-clear area enters", (): void => {
@@ -114,32 +161,34 @@ test("refuses a keep-clear area that is empty or leaves the room", (): void => {
   for (const area of [
     { x: 0, z: 0, width: 0, depth: 1 },
     { x: 4.5, z: 0, width: 1, depth: 1 },
-  ])
-    assert.throws(() => furnishRoom(CONTEXT, { layout: { ...LAYOUT, keepClear: { door: area } } }), {
-      axis: "keepClear.door",
-      fix: "give it a positive width and depth with x from -5 to 5 and z from -3 to 3, the useful room's bounds",
-    });
+  ]) {
+    const refused = requireFurnishingRefusal(furnish({ ...LAYOUT, keepClear: { door: area } }));
+    assert.equal(refused.axis, "keepClear.door");
+    assert.equal(refused.fix, "give it a positive width and depth with x from -5 to 5 and z from -3 to 3, the useful room's bounds");
+  }
 });
 
 test("keeps an override where given and lays the other groups around it", (): void => {
   const layout = { ...LAYOUT, overrides: { "seat-2": { at: { x: -3.5, z: -1.5 } } } };
   assert.deepEqual(at(layout, 2, "seat-2"), [-3.5, -1.5]);
   assert.deepEqual(at(layout, 2, "seat-1"), [-1.5, -1.5]);
+  assert.deepEqual(
+    requireArchetypeFixture(furnish(layout, 2)).set?.map((piece) => piece.node),
+    ["hall/seat-1", "hall/seat-2"],
+  );
 });
 
 test("refuses an override into a keep-clear area, naming both", (): void => {
   const layout = { ...LAYOUT, keepClear: { swing: { x: -4, z: -2, width: 1, depth: 1 } }, overrides: { "seat-2": { at: { x: -3.5, z: -1.5 } } } };
-  assert.throws(() => furnishRoom(CONTEXT, { layout, grid: grid(2) }), (error: unknown): boolean => {
-    const message: string = String(error instanceof Error ? error.message : error) + JSON.stringify(error);
-    return message.includes("overrides.seat-2") && message.includes("keepClear.swing");
-  });
+  const refused = requireFurnishingRefusal(furnish(layout, 2));
+  assert.equal(refused.axis, "overrides.seat-2");
+  assert.match(refused.reason, /keepClear\.swing/);
 });
 
 test("refuses an override naming no furnished role, listing the roles", (): void => {
-  assert.throws(
-    () => furnishRoom(CONTEXT, { layout: { ...LAYOUT, overrides: { "seat-3": { at: { x: 0, z: 0 } } } }, grid: grid(2) }),
-    { axis: "overrides.seat-3", feasible: { kind: "alternatives", values: ["seat-1", "seat-2"] } },
-  );
+  const refused = requireFurnishingRefusal(furnish({ ...LAYOUT, overrides: { "seat-3": { at: { x: 0, z: 0 } } } }, 2));
+  assert.equal(refused.axis, "overrides.seat-3");
+  assert.deepEqual(refused.feasible, { kind: "alternatives", values: ["seat-1", "seat-2"] });
 });
 
 test("refuses a room or aisle without positive size", (): void => {
@@ -148,13 +197,13 @@ test("refuses a room or aisle without positive size", (): void => {
     { room: { width: 10, depth: -1 } },
     { room: { width: 10, depth: 6 }, aisle: 0 },
   ])
-    assert.throws(() => furnishRoom(CONTEXT, { layout }), /hall room and aisle need positive dimensions/);
+    assert.match(requireFurnishingRefusal(furnish(layout)).reason, /hall room and aisle need positive dimensions/);
 });
 
 test("composes each anchor with the host frame after fitting in the host's own frame", (): void => {
   const s: number = Math.SQRT1_2;
   const turned = { ...CONTEXT, frame: { ...CONTEXT.frame, translation: { x: 10, y: 0, z: 0 }, rotation: { x: 0, y: s, z: 0, w: s } } };
-  const translation = anchor(furnishRoom(turned, { layout: LAYOUT, grid: grid(1) }), "seat-1");
+  const translation = anchor(requireArchetypeFixture(furnishRoom(turned, { layout: prepareFurnishRoomLayout(LAYOUT), grid: grid(1) })), "seat-1");
   // A quarter turn about +Y carries local (-3.5, 0, -1.5) to (-1.5, 0, 3.5).
   assert.ok(Math.abs(translation.x - 8.5) <= 1e-12 && Math.abs(translation.z - 3.5) <= 1e-12, JSON.stringify(translation));
 });

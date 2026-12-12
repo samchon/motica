@@ -1,7 +1,8 @@
 import type {
   IAutoMovieIndexedSoftCloth,
-  IAutoMovieValidation,
-  IAutoMovieValidationFailure,
+  IAutoMovieConstraintValidation,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type {
@@ -29,15 +30,9 @@ import {
  */
 export function prepareIndexedSoftClothDomain(
   domain: IAutoMovieIndexedSoftCloth,
-): IAutoMovieValidationFailure | {
-  success: true;
-  prepareStepWithBoundaries(
-    state?: string | null,
-    externalCapsules?: readonly string[],
-  ): ReturnType<typeof AutoMovieEngineSoftBody.prepareStepSoftBodyWithBoundaries>;
-} {
+): IAutoMovieResult.ISuccess<AutoMovieEngineSoftBody.IIndexedSoftClothDomain, IAutoMovieConstraintError> | IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
   let indexed: IIndexedSoftClothTopology | undefined;
-  const validation: IAutoMovieValidation = inspectSoftBodyDomain(
+  const validation: IAutoMovieConstraintValidation = inspectSoftBodyDomain(
     { domain },
     (cloth: IAutoMovieIndexedSoftCloth): number => {
       indexed = prepareIndexedSoftCloth(cloth);
@@ -48,10 +43,13 @@ export function prepareIndexedSoftClothDomain(
   if (indexed === undefined) throw new TypeError("Expected an indexed cloth domain");
   return {
     success: true,
-    prepareStepWithBoundaries: (
-      state: string | null = null,
-      externalCapsules: readonly string[] = [],
-    ): ReturnType<typeof prepareSoftBodyBoundaryIntegration> =>
-      prepareSoftBodyBoundaryIntegration(domain, state, externalCapsules, indexed),
+    ...(validation.warnings === undefined ? {} : { warnings: validation.warnings }),
+    value: {
+      prepareStepWithBoundaries: (
+        state: string | null = null,
+        externalCapsules: readonly string[] = [],
+      ): ReturnType<typeof prepareSoftBodyBoundaryIntegration> =>
+        prepareSoftBodyBoundaryIntegration(domain, state, externalCapsules, indexed),
+    },
   };
 }

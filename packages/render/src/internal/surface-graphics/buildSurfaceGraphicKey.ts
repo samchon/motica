@@ -1,4 +1,4 @@
-import type { IAutoMovieSurfaceGraphicLayer } from "@automovie/interface";
+import type { IAutoMovieConstraintError, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IBuildSurfaceGraphicKeyProps } from "./IBuildSurfaceGraphicKeyProps";
@@ -56,7 +56,7 @@ import { surfaceGraphicTextMesh } from "./surfaceGraphicTextMesh";
  */
 export function buildSurfaceGraphicKey(
   props: IBuildSurfaceGraphicKeyProps,
-): THREE.Group {
+): IAutoMovieResult<THREE.Group, IAutoMovieConstraintError | IAutoMovieGeometryError> {
   const { graphic, width, depth, owned }: typeof props = props;
   const group: THREE.Group = new THREE.Group();
   const fed: Set<THREE.Mesh> = new Set();
@@ -75,19 +75,24 @@ export function buildSurfaceGraphicKey(
   face.renderOrder = SURFACE_GRAPHIC_ORDER;
   group.add(face);
   const layered: ISurfaceGraphicMesh[] = [face];
+  const errors: (IAutoMovieConstraintError | IAutoMovieGeometryError)[] = [];
 
-  graphic.layers.forEach(
-    (layer: IAutoMovieSurfaceGraphicLayer, index: number): void => {
-      const drawn: ISurfaceGraphicMesh =
+  for (const [index, layer] of graphic.layers.entries()) {
+      let drawn: ISurfaceGraphicMesh;
+      if (layer.kind === "text") {
+        const text: ReturnType<typeof surfaceGraphicTextMesh> =
+          surfaceGraphicTextMesh(layer, props, `${props.path}.layers[${index}]`);
+        if (!text.success) errors.push(...text.errors);
+        if (text.value === null) continue;
+        drawn = text.value;
+      } else drawn =
         layer.kind === "rect"
           ? surfaceGraphicMesh(
               createSurfaceGraphicQuad(width, depth, layer),
               createSurfaceGraphicMaterial(graphic.emission, layer.color),
               owned,
             )
-          : layer.kind === "text"
-            ? surfaceGraphicTextMesh(layer, props)
-            : layer.kind === "feed"
+          : layer.kind === "feed"
               ? surfaceGraphicMesh(
                   // A render target's first row is the picture's bottom, so
                   // the window runs v from 1 at the top to 0 at the bottom.
@@ -112,8 +117,7 @@ export function buildSurfaceGraphicKey(
       drawn.renderOrder = SURFACE_GRAPHIC_ORDER + 1 + index;
       group.add(drawn);
       layered.push(drawn);
-    },
-  );
+  }
 
   // Nothing paints past the surface's outline, in any pass.
   if (props.outline !== undefined)
@@ -150,5 +154,7 @@ export function buildSurfaceGraphicKey(
     seal.renderOrder = SURFACE_GRAPHIC_ORDER + 1 + graphic.layers.length;
     group.add(seal);
   }
-  return group;
+  return errors.length === 0
+    ? { success: true, value: group }
+    : { success: false, value: group, errors };
 }

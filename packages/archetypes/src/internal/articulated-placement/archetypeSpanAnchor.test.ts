@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieTransform } from "@automovie/interface";
 
+import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { archetypeSpanAnchor } from "./archetypeSpanAnchor";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 
 /** A quarter turn about +Y carries local +X to world -Z and local +Z to world +X. */
 const QUARTER: IAutoMovieTransform = {
@@ -24,14 +27,16 @@ function part(id: string, transform: IAutoMovieTransform | null): IAutoMovieMode
 
 test("expresses a model point in its carrier's frame by inverting the carrier's turn and offset", (): void => {
   // World (1, 2, 2) lies 1 m along world -Z from the carrier, which is its local +X.
-  const end = archetypeSpanAnchor("rig", [part("post", QUARTER)], "post", { x: 1, y: 2, z: 2 });
+  const end: AutoMovieArchetypeSpan.IPartEnd = requireArchetypeFixture(
+    archetypeSpanAnchor("rig", [part("post", QUARTER)], "post", { x: 1, y: 2, z: 2 }),
+  );
   assert.equal(end.type, "part");
   assert.equal(end.part, "post");
   assert.ok(Math.abs(end.at.x - 1) <= 1e-12 && Math.abs(end.at.y) <= 1e-12 && Math.abs(end.at.z) <= 1e-12);
 });
 
 test("reads a carrier without a transform as standing at the model origin", (): void => {
-  assert.deepEqual(archetypeSpanAnchor("rig", [part("post", null)], "post", { x: 0.5, y: -1, z: 2 }).at, {
+  assert.deepEqual(requireArchetypeFixture(archetypeSpanAnchor("rig", [part("post", null)], "post", { x: 0.5, y: -1, z: 2 })).at, {
     x: 0.5,
     y: -1,
     z: 2,
@@ -39,24 +44,22 @@ test("reads a carrier without a transform as standing at the model origin", (): 
 });
 
 test("refuses a carrier that is not built yet, listing the built parts", (): void => {
-  assert.throws(() => archetypeSpanAnchor("rig", [part("post", null), part("beam", null)], "mast", { x: 0, y: 0, z: 0 }), {
-    name: "AutoMovieArchetypeRefusal",
-    archetype: "rig",
-    axis: "span.anchor",
-    value: "mast",
-    feasible: { kind: "alternatives", values: ["post", "beam"] },
-  });
+  const finding: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+    archetypeSpanAnchor("rig", [part("post", null), part("beam", null)], "mast", { x: 0, y: 0, z: 0 }),
+  );
+  assert.deepEqual([finding.domain, finding.archetype, finding.axis, finding.value, finding.feasible], [
+    "archetype", "rig", "span.anchor", "mast", { kind: "alternatives", values: ["post", "beam"] },
+  ]);
 });
 
 test("refuses a scaled carrier and one whose turn is not a unit quaternion", (): void => {
   for (const transform of [
     { ...QUARTER, scale: { x: 1, y: 2, z: 1 } },
     { ...QUARTER, rotation: { x: 0, y: 0, z: 0, w: 1.001 } },
-  ])
-    assert.throws(() => archetypeSpanAnchor("rig", [part("post", transform)], "post", { x: 0, y: 0, z: 0 }), {
-      name: "AutoMovieArchetypeRefusal",
-      axis: "span.anchor",
-      value: "post",
-      feasible: null,
-    });
+  ]) {
+    const finding: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+      archetypeSpanAnchor("rig", [part("post", transform)], "post", { x: 0, y: 0, z: 0 }),
+    );
+    assert.deepEqual([finding.domain, finding.axis, finding.value, finding.feasible], ["archetype", "span.anchor", "post", null]);
+  }
 });

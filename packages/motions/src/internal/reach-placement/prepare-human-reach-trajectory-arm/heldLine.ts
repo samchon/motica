@@ -4,13 +4,16 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /**
  * A held prop's line from one site to another, a unit vector in the holding
@@ -21,25 +24,25 @@ export function heldLine(
   side: AutoMovieHumanSide,
   prop: string,
   axis: IAutoMovieMotionHumanEffector.IAxis,
-): IAutoMovieVector3 {
-  function site(id: string): IAutoMovieVector3 {
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
+  function site(id: string): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     return AutoMovieMotionHumanFrame.prepareAt(context, {
       target: { type: "site", entity: prop, site: id },
-    })(0).position;
+    })(0);
   }
-  const hand: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-    context,
-    {
-      target: {
-        type: "link",
-        link: side === "left" ? "leftHand" : "rightHand",
-      },
-    },
-  )(0);
-  return AutoMovieEngineVector3.normalize(
+  const hand: ReturnType<typeof site> = AutoMovieMotionHumanFrame.prepareAt(context, {
+    target: { type: "link", link: side === "left" ? "leftHand" : "rightHand" },
+  })(0);
+  if (!hand.success) return hand;
+  const to: ReturnType<typeof site> = site(axis.to);
+  if (!to.success) return withContactWarnings(to, hand);
+  const from: ReturnType<typeof site> = site(axis.from);
+  if (!from.success) return withContactWarnings(from, hand, to);
+  const value: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
     AutoMovieEngineQuaternion.rotateVector(
-      AutoMovieEngineQuaternion.inverse(hand.rotation),
-      AutoMovieEngineVector3.subtract(site(axis.to), site(axis.from)),
+      AutoMovieEngineQuaternion.inverse(hand.value.rotation),
+      AutoMovieEngineVector3.subtract(to.value.position, from.value.position),
     ),
   );
+  return withContactWarnings({ success: true, value }, hand, to, from);
 }

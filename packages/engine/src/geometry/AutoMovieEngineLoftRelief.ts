@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftRelief";
@@ -93,7 +95,7 @@ export namespace AutoMovieEngineLoftRelief {
     relief: IAutoMovieLoftRelief,
     s: number,
     t: number,
-  ): AutoMovieVector3Tuple {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return implementation.along(relief, s, t);
   }
 
@@ -124,16 +126,12 @@ export namespace AutoMovieEngineLoftRelief {
    *   `turn`.
    * @param s Base station, mm.
    * @param t Base phase, radians, any real value.
-   * @returns `[e, e_s, e_t, e_ss, e_st, e_tt]`, world vectors per mm and per
-   *   radian.
-   * @throws AutoMovieEngineLoftAdmissionError when the relief has no `turn` or
-   *   a net of another size than its heights.
    */
   export function bearing(
     relief: IAutoMovieLoftRelief,
     s: number,
     t: number,
-  ): AutoMovieVector3Tuple[] {
+  ): IAutoMovieResult<IAutoMovieLoftRelief.IBearingJet, IAutoMovieGeometryError, null> {
     return implementation.bearing(relief, s, t);
   }
 

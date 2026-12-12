@@ -4,7 +4,7 @@ import type {
   IAutoMovieModel,
   IAutoMovieRenderAnalysisGap,
   IAutoMovieRenderSubject,
-  IAutoMovieRenderTargetSettings,
+  IAutoMovieResolveShadowProfile,
 } from "@automovie/interface";
 
 /**
@@ -17,9 +17,9 @@ export interface IMeasureRenderTexturesProps {
   subject: IAutoMovieRenderSubject;
 
 /**
- * Target settings whose shadows apply when the scene states none.
+ * Lights admitted by the effective shadow policy.
  */
-  settings?: IAutoMovieRenderTargetSettings;
+  casters: IAutoMovieResolveShadowProfile.ICaster[];
 
 /**
  * The subject's models by id.

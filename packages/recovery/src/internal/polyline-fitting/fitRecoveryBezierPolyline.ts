@@ -9,7 +9,11 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMoviePolylineFit,
   IAutoMoviePolylineFitInput,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Fits a millimetre polyline within tolerance and a span budget.
@@ -30,17 +34,27 @@ export function fitRecoveryBezierPolyline(
     last: number,
     parameters: readonly number[],
   ) => void,
-): IAutoMoviePolylineFit {
+): IAutoMovieResult<IAutoMoviePolylineFit, IAutoMovieRecoveryError.IAdmission, IAutoMoviePolylineFit | null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A representable ordered millimetre polyline within the declared span budget.",
+      reason,
+      "Correct the named observation, corner or fit budget before retrying the path.",
+    );
+  }
   const n: number = input.pointsMm.length;
   if (n < (input.closed ? 3 : 2))
-    throw new Error("Fitting needs ordered physical observations");
+    return refuse("$input.pointsMm", n, "Fitting needs ordered physical observations");
   if (input.toleranceMm <= 0 || input.maxSpans < 1)
-    throw new Error(
+    return refuse(
+      input.toleranceMm <= 0 ? "$input.toleranceMm" : "$input.maxSpans",
+      input.toleranceMm <= 0 ? input.toleranceMm : input.maxSpans,
       "Fitting needs a positive tolerance and a span budget of at least one",
     );
-  for (const corner of input.corners)
+  for (const [index, corner] of input.corners.entries())
     if (corner < 0 || corner >= n)
-      throw new Error("Corner index does not address an observation");
+      return refuse(`$input.corners[${index}]`, corner, "Corner index does not address an observation");
   const source: AutoMovieVector3Tuple[] = input.pointsMm.map(
     (p: Readonly<AutoMovieVector3Tuple>): AutoMovieVector3Tuple => [...p],
   );
@@ -53,7 +67,8 @@ export function fitRecoveryBezierPolyline(
     const total: number = cumulative[i - 1]! + length;
     // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
     if (length <= 0 || total === Infinity || total <= cumulative[i - 1]!)
-      throw new Error(
+      return refuse(
+        `$input.pointsMm[${i % n}]`, { lengthMm: length, cumulativeMm: total },
         "Adjacent observations collapse or physical length is unresolved",
       );
     cumulative.push(total);
@@ -75,7 +90,29 @@ export function fitRecoveryBezierPolyline(
   let sampleMaximumMm: number = 0,
     polylineUpperEstimateMm: number = 0;
   let handleFallbacks: number = 0;
-  function tangent(at: number): AutoMovieVector3Tuple {
+  let retainedThrough: number = 0;
+  function value(complete: boolean): IAutoMoviePolylineFit {
+    return {
+      curve: {
+        type: "cubicBezier",
+        name: input.name,
+        closed: complete && input.closed,
+        unit: "mm",
+        phaseUnit: "mm",
+        phaseIntervals: widths,
+        spans,
+      },
+      sampleMaximumMm,
+      polylineUpperEstimateMm,
+      toleranceMet: complete && polylineUpperEstimateMm <= input.toleranceMm,
+      observationsPerSpan: (complete ? n : retainedThrough + 1) / spans.length,
+      handleFallbacks,
+    };
+  }
+  function retain(failure: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission>): IAutoMovieResult.IFailure<IAutoMoviePolylineFit | null, IAutoMovieRecoveryError.IAdmission> {
+    return { ...failure, value: spans.length === 0 ? null : value(false) };
+  }
+  function tangent(at: number): AutoMovieVector3Tuple | null {
     if (!input.closed && at === 0) return unit(AutoMovieEngineCurveMath64.sub(points[1]!, points[0]!));
     if (!input.closed && at === n - 1)
       return unit(AutoMovieEngineCurveMath64.sub(points[n - 1]!, points[n - 2]!));
@@ -90,22 +127,28 @@ export function fitRecoveryBezierPolyline(
   for (let k: number = ordered.length - 2; k >= 0; k--) {
     const first: number = ordered[k]!,
       last: number = ordered[k + 1]!;
-    work.push({
-      first,
-      last,
-      left: declared.has(first % n)
+    const left: AutoMovieVector3Tuple | null = declared.has(first % n)
         ? unit(
             AutoMovieEngineCurveMath64.sub(points[first + 1]!, points[first]!),
           )
-        : tangent(first),
-      right: declared.has(last % n)
+        : tangent(first);
+    const right: AutoMovieVector3Tuple | null = declared.has(last % n)
         ? unit(AutoMovieEngineCurveMath64.sub(points[last - 1]!, points[last]!))
-        : AutoMovieEngineCurveMath64.scale(tangent(last % n), -1),
+        : tangent(last % n);
+    if (left === null || right === null) {
+      const index: number = (left === null ? first : last) % n;
+      return refuse(`$input.pointsMm[${index}]`, points[index], "Observation tangent is unresolved");
+    }
+    work.push({
+      first,
+      last,
+      left,
+      right: declared.has(last % n) ? right : AutoMovieEngineCurveMath64.scale(right, -1),
     });
   }
   while (work.length > 0) {
     if (spans.length + work.length > input.maxSpans)
-      throw new Error("Fitted span budget exhausted");
+      return retain(refuse("$input.maxSpans", { required: spans.length + work.length, limit: input.maxSpans }, "Fitted span budget exhausted"));
     const job: (typeof work)[number] = work.pop()!;
     const p: AutoMovieVector3Tuple[] = points.slice(job.first, job.last + 1);
     const u: number[] = [0];
@@ -118,7 +161,7 @@ export function fitRecoveryBezierPolyline(
     const total: number = u[u.length - 1]!;
     for (let i: number = 1; i < u.length; i++) u[i] = u[i]! / total;
     if (!u.every((x: number, i: number): boolean => i === 0 || x > u[i - 1]!))
-      throw new Error("Fitting parameter intervals are not representable");
+      return retain(refuse(`$input.pointsMm[${job.first}]`, { first: job.first, last: job.last }, "Fitting parameter intervals are not representable"));
     const arc: number = cumulative[job.last]! - cumulative[job.first]!;
     const weights: number[] = p.map(
       (point: AutoMovieVector3Tuple, i: number): number =>
@@ -129,7 +172,10 @@ export function fitRecoveryBezierPolyline(
     const solved: ISolveResult = solve(p, u, weights, job.left, job.right);
     let controls: AutoMovieBernsteinPolynomial64 = solved.controls;
     if (solved.fallback) handleFallbacks++;
-    let errors: IFitErrors = error(p, u, controls);
+    const initial: IFitErrors | null = error(p, u, controls);
+    if (initial === null)
+      return retain(refuse(`$input.pointsMm[${job.first}]`, { first: job.first, last: job.last }, "Curve fitting arithmetic is unresolved"));
+    let errors: IFitErrors = initial;
     for (
       let round: number = 0;
       round < 4 && errors.bound > input.toleranceMm;
@@ -170,7 +216,9 @@ export function fitRecoveryBezierPolyline(
       );
       const candidate: AutoMovieBernsteinPolynomial64 = attempted.controls;
       if (attempted.fallback) handleFallbacks++;
-      const candidateError: typeof errors = error(p, next, candidate);
+      const candidateError: IFitErrors | null = error(p, next, candidate);
+      if (candidateError === null)
+        return retain(refuse(`$input.pointsMm[${job.first}]`, { first: job.first, last: job.last }, "Curve fitting arithmetic is unresolved"));
       if (candidateError.bound >= errors.bound) break;
       for (let i: number = 0; i < u.length; i++) u[i] = next[i]!;
       controls = candidate;
@@ -180,6 +228,7 @@ export function fitRecoveryBezierPolyline(
       observeCorrespondence?.(spans.length, job.first, job.last, u.slice());
       // A cubic fit carries exactly four Bernstein controls.
       spans.push([controls[0]!, controls[1]!, controls[2]!, controls[3]!]);
+      retainedThrough = job.last;
       widths.push(cumulative[job.last]! - cumulative[job.first]!);
       sampleMaximumMm = Math.max(sampleMaximumMm, errors.sample);
       polylineUpperEstimateMm = Math.max(
@@ -195,37 +244,24 @@ export function fitRecoveryBezierPolyline(
       );
       if (Math.hypot(...center) === 0)
         center = AutoMovieEngineCurveMath64.sub(points[split]!, points[split - 1]!);
-      center = unit(center);
+      const direction: AutoMovieVector3Tuple | null = unit(center);
+      if (direction === null)
+        return retain(refuse(`$input.pointsMm[${split}]`, points[split], "Observation tangent is unresolved"));
       work.push({
         first: split,
         last: job.last,
-        left: center,
+        left: direction,
         right: job.right,
       });
       work.push({
         first: job.first,
         last: split,
         left: job.left,
-        right: AutoMovieEngineCurveMath64.scale(center, -1),
+        right: AutoMovieEngineCurveMath64.scale(direction, -1),
       });
     }
   }
-  return {
-    curve: {
-      type: "cubicBezier",
-      name: input.name,
-      closed: input.closed,
-      unit: "mm",
-      phaseUnit: "mm",
-      phaseIntervals: widths,
-      spans,
-    },
-    sampleMaximumMm,
-    polylineUpperEstimateMm,
-    toleranceMet: polylineUpperEstimateMm <= input.toleranceMm,
-    observationsPerSpan: n / spans.length,
-    handleFallbacks,
-  };
+  return { success: true, value: value(true) };
 }
 
 /**
@@ -311,7 +347,7 @@ function error(
   p: AutoMovieVector3Tuple[],
   u: number[],
   controls: AutoMovieBernsteinPolynomial64,
-): IFitErrors {
+): IFitErrors | null {
   let sample: number = 0,
     bound: number = 0,
     split: number = Math.floor(p.length / 2);
@@ -343,8 +379,7 @@ function error(
     }
   }
   // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
-  if (sample + bound === Infinity)
-    throw new Error("Curve fitting arithmetic is unresolved");
+  if (sample + bound === Infinity) return null;
   return { sample, bound, split };
 }
 
@@ -368,11 +403,10 @@ function distance(
 /**
  * Normalize a measurable tangent without inventing a direction at degeneracy.
  */
-function unit(a: AutoMovieVector3Tuple): AutoMovieVector3Tuple {
+function unit(a: AutoMovieVector3Tuple): AutoMovieVector3Tuple | null {
   const length: number = Math.hypot(...a);
   // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
-  if (length <= 0 || length === Infinity)
-    throw new Error("Observation tangent is unresolved");
+  if (length <= 0 || length === Infinity) return null;
   return AutoMovieEngineCurveMath64.scale(a, 1 / length);
 }
 

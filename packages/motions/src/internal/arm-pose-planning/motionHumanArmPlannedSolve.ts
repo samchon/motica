@@ -1,30 +1,33 @@
+import { HUMAN_ARM_PREPARATION_ABORT } from "./HUMAN_ARM_PREPARATION_ABORT";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmAngles,
   IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmPlayed } from "../arm-contact-playback/prepareHumanArmPlayed";
 import { motionHumanArmRetimed } from "../arm-motion-phrases/motionHumanArmRetimed";
 import type { IEvaluation as IHumanArmTrajectoryModelEvaluation } from "../arm-trajectory/human-arm-trajectory-model/IEvaluation";
 import type { IWorst as IHumanArmTrajectoryModelWorst } from "../arm-trajectory/human-arm-trajectory-model/IWorst";
 import type { IMirrorTold as IHumanArmTrajectoryMirrorTold } from "../arm-trajectory/human-arm-trajectory/IMirrorTold";
 import type { IProblem as IHumanArmTrajectoryProblem } from "../arm-trajectory/human-arm-trajectory/IProblem";
-import type { ISolved as IHumanArmTrajectorySolved } from "../arm-trajectory/human-arm-trajectory/ISolved";
 import { solve as humanArmTrajectorySolve } from "../arm-trajectory/human-arm-trajectory/solve";
 import type {
   IAdmittedHumanArmTrajectory,
 } from "../arm-trajectory/solver/IAdmittedHumanArmTrajectory";
-import { prepareCertifyHumanArmTracks } from "../arm-trajectory/timing/prepareCertifyHumanArmTracks";
+import { certifyHumanArmTracks } from "../arm-trajectory/timing/certifyHumanArmTracks";
 import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../body-kinematics/HUMAN_ARM_TRAJECTORY_TOLERANCE";
 import { mirrorHumanArmRefusal } from "../bone-symmetry/mirrorHumanArmRefusal";
 import type { IHumanArmPlannedInstant } from "./IHumanArmPlannedInstant";
 import type { IHumanArmPlannedReadEntry } from "./IHumanArmPlannedReadEntry";
 import type { IHumanArmPlannedRefusal } from "./IHumanArmPlannedRefusal";
 import type { IHumanArmPlannedSolveScope } from "./IHumanArmPlannedSolveScope";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * The solve of an arms' plan (`humanArmPlannedPlanned`): the
@@ -44,7 +47,7 @@ export function motionHumanArmPlannedSolve(
   scope: IHumanArmPlannedSolveScope,
   tentative: boolean = false,
   certificateOnly: boolean = false,
-): readonly IAutoMovieMotionHumanArmTrajectory.Played[] {
+): IAutoMovieResult<readonly IAutoMovieMotionHumanArmTrajectory.Played[], IAutoMovieMotionError, null> {
   const {
     body,
     span,
@@ -62,7 +65,8 @@ export function motionHumanArmPlannedSolve(
     planned,
   }: IHumanArmPlannedSolveScope = scope;
   let solved: IAutoMovieMotionHumanArmTrajectory.Trajectory[] | undefined;
-  let admitted: IAdmittedHumanArmTrajectory | undefined =
+  const warnings: IAutoMovieMotionError[] = [];
+  const admitted: IAdmittedHumanArmTrajectory | undefined =
     laid?.admitted === true ? laid : undefined;
   if (admitted === undefined) {
     // An earlier plan's solution of these arms, carried onto this span,
@@ -73,14 +77,15 @@ export function motionHumanArmPlannedSolve(
       carries
         .map((c: IAutoMovieMotionHumanArmPlanned.IPlanned): string => c.side)
         .join("+");
-    function reject(error: unknown): never {
-      if (!tentative) plan?.refuse?.(key, error);
+    function reject(errors: readonly IAutoMovieMotionError[]): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+      const error: IAutoMovieMotionError = errors[0]!;
+      if (!tentative) plan?.[HUMAN_ARM_PREPARATION_ABORT]?.(key, error, plan.stretches === true);
       const refused: IHumanArmPlannedRefusal | undefined = refusal();
       if (refused !== undefined) {
         refused.group = key;
         refused.error = error;
       }
-      throw error;
+      return { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
     }
     if (certificateOnly) {
       const evaluation: IHumanArmTrajectoryModelEvaluation | undefined =
@@ -91,8 +96,8 @@ export function motionHumanArmPlannedSolve(
           ? evaluation.placement
           : evaluation?.worst;
       const duration: boolean = worst?.axis === "duration";
-      const failure: AutoMovieMotionHumanRefusal =
-        new AutoMovieMotionHumanRefusal({
+      const failure: IAutoMovieMotionError =
+        toHumanMotionError({
           kind: "reach",
           axis: worst?.axis ?? "target",
           value: duration ? span.end - span.start : (worst?.value ?? span.ready),
@@ -102,11 +107,11 @@ export function motionHumanArmPlannedSolve(
             : "place the hand on a site its arm reaches with the body clear",
         });
       // Lay and solve share the right-first image. Report the displayed side.
-      reject(
+      return reject([
         worst !== undefined && carries[0]?.side === "left"
           ? mirrorHumanArmRefusal(failure)
           : failure,
-      );
+      ]);
     }
     function keep(state: IAutoMovieMotionHumanArmTrajectory.IState): void {
       const last: IAutoMovieMotionHumanArmPlanned.ITogether["last"] =
@@ -145,20 +150,16 @@ export function motionHumanArmPlannedSolve(
       // the arm is already on its site as it enters, so its hold starts
       // from the rest it enters in, not from a cold fit of another branch
       // that no path of no time could join.
-      const guesses: readonly IAutoMovieMotionHumanArmAngles.IAngles[] =
-        carries.map(
-          (
-            c: IAutoMovieMotionHumanArmPlanned.IPlanned,
-            a: number,
-          ): IAutoMovieMotionHumanArmAngles.IAngles =>
-            span.ready <= span.start ? c.rest : fitted(a)(span.ready),
-        );
-      const times: number[] = waypoints();
       // A refusal for time hands on the path it was reached at: the replan
       // at the slower time the refusal names starts from it (`warm`).
       const told: IHumanArmTrajectoryMirrorTold = { flip: false };
-      let result: IHumanArmTrajectorySolved;
+      let result: ReturnType<typeof humanArmTrajectorySolve>;
       try {
+        const guesses: readonly IAutoMovieMotionHumanArmAngles.IAngles[] | undefined =
+          laid === undefined
+            ? carries.map((c, a) => span.ready <= span.start ? c.rest : fitted(a)(span.ready))
+            : undefined;
+        const times: readonly number[] = laid?.read.context.times ?? waypoints();
         result = humanArmTrajectorySolve(
           (knots: readonly number[]): IHumanArmTrajectoryProblem =>
             problem(knots, guesses),
@@ -171,58 +172,27 @@ export function motionHumanArmPlannedSolve(
           told,
         );
       } catch (error: unknown) {
-        if (!tentative && told.state !== undefined) keep(told.state);
-        return reject(error);
+        if (!isHumanMotionAbort(error) || error.structural) throw error;
+        return reject(error.findings?.map((finding) =>
+          toHumanMotionError(finding.refusal, finding.time, finding.point)) ?? [error]);
       }
-      keep(result.state);
-      solved = result.trajectories;
+      if (result.warnings !== undefined) warnings.push(...result.warnings);
+      if (!result.success) {
+        if (!tentative && told.state !== undefined) keep(told.state);
+        return reject(result.errors);
+      }
+      keep(result.value.state);
+      solved = result.value.trajectories;
     }
-  } else {
-    // Solve the bounded knot rates during preparation. Playback uses the
-    // same cached rates when it first needs to build the curves.
-    void admitted.read.rates;
   }
-  // Some callers only need the admission. Prepare a reader when the arm
-  // is displayed or when the next transport reads its terminal pose.
-  let fingerFrames: IHumanArmPlannedInstant[] | undefined;
-  let fingerTimes: number[] | undefined;
-  return carries.map(
-    (
-      _c: IAutoMovieMotionHumanArmPlanned.IPlanned,
-      a: number,
-    ): IAutoMovieMotionHumanArmTrajectory.Played => {
-      let prepare: typeof preparePlayback | undefined = preparePlayback;
-      let play: IAutoMovieMotionHumanArmTrajectory.Played | undefined;
-      return (t: number): IAutoMovieMotionHumanArmTrajectory.IPlayed => {
-        if (play === undefined) {
-          play = prepare!(a);
-          prepare = undefined;
-        }
-        return play(t);
-      };
-    },
-  );
-
-  function preparePlayback(
-    a: number,
-  ): IAutoMovieMotionHumanArmTrajectory.Played {
-    const arm: IAutoMovieMotionHumanArmTrajectory.Trajectory =
-      (solved ??= admitted!.trajectories)[a]!;
-    admitted = undefined;
-
-    // Each hand plays the finger state its bases carried, between the
-    // instants the plan read (`prepareHumanArmPlayed`).
-    const frames: IHumanArmPlannedInstant[] = (fingerFrames ??= instants
-      .filter(
-        ({ fingers }: IHumanArmPlannedInstant): boolean => fingers !== undefined,
-      )
-      .sort(
-        (x: IHumanArmPlannedInstant, y: IHumanArmPlannedInstant): number =>
-          x.time - y.time,
-      ));
-    const times: readonly number[] = (fingerTimes ??= frames.map(
-      ({ time }: IHumanArmPlannedInstant): number => time,
-    ));
+  // Freeze the fingers on the stations the completed plan read. Playback
+  // samples the prepared curves in any order.
+  const frames: IHumanArmPlannedInstant[] = instants.filter(
+    ({ fingers }: IHumanArmPlannedInstant): boolean => fingers !== undefined,
+  ).sort((x: IHumanArmPlannedInstant, y: IHumanArmPlannedInstant): number => x.time - y.time);
+  const times: readonly number[] = frames.map(({ time }: IHumanArmPlannedInstant): number => time);
+  const arms: readonly IAutoMovieMotionHumanArmTrajectory.Trajectory[] = solved ?? admitted!.trajectories;
+  const value = arms.map((arm, a: number): IAutoMovieMotionHumanArmTrajectory.Played => {
     const digits: ReturnType<typeof prepareHumanArmPlayed> =
       prepareHumanArmPlayed(
         times,
@@ -237,7 +207,8 @@ export function motionHumanArmPlannedSolve(
       ...arm(t),
       digits: digits(t),
     });
-  }
+  });
+  return { success: true, value, ...(warnings.length ? { warnings } : {}) };
 
   /**
    * Try separate paths while keeping the coupled clock and borrowing
@@ -261,37 +232,37 @@ export function motionHumanArmPlannedSolve(
       return without(source.get(t)!.posture);
     }
     try {
-      const tracks: IAutoMovieMotionHumanArmTrajectory.Trajectory[] =
-        carries.map(
-          (
-            carry: IAutoMovieMotionHumanArmPlanned.IPlanned,
-            arm: number,
-          ): IAutoMovieMotionHumanArmTrajectory.Trajectory => {
-            const own: (t: number) => IAutoMovieHumanLimbGoal = aimed(arm);
-            return planned(
-              body,
-              span,
-              [
-                {
-                  ...carry,
-                  goal: (
-                    _: IAutoMovieMotionHumanPosture,
-                    t: number,
-                  ): IAutoMovieHumanLimbGoal => {
-                    if (!completed.has(t)) throw outside;
-                    return own(t);
-                  },
-                },
-              ],
-              prior,
-              { tempo: plan?.tempo },
-              trajectory.read.context.speed,
-            )[0]!;
-          },
+      const tracks: IAutoMovieMotionHumanArmTrajectory.Trajectory[] = [];
+      const notes: IAutoMovieMotionError[] = [];
+      for (const [arm, carry] of carries.entries()) {
+        const own: (t: number) => IAutoMovieHumanLimbGoal = aimed(arm);
+        const result = planned(
+          body,
+          span,
+          [{
+            ...carry,
+            goal: (
+              _: IAutoMovieMotionHumanPosture,
+              t: number,
+            ): IAutoMovieHumanLimbGoal => {
+              if (!completed.has(t)) throw outside;
+              return own(t);
+            },
+          }],
+          prior,
+          { tempo: plan?.tempo },
+          trajectory.read.context.speed,
         );
-      return prepareCertifyHumanArmTracks(trajectory.read.context)(tracks);
+        if (!result.success) return undefined;
+        if (result.warnings !== undefined) notes.push(...result.warnings);
+        tracks.push(result.value[0]!);
+      }
+      const certified: ReturnType<typeof certifyHumanArmTracks> =
+        certifyHumanArmTracks(trajectory.read.context, tracks);
+      if (certified !== undefined) warnings.push(...notes);
+      return certified;
     } catch (error: unknown) {
-      if (error === outside || error instanceof AutoMovieMotionHumanRefusal)
+      if (error === outside || (isHumanMotionAbort(error) && !error.structural))
         return undefined;
       throw error;
     }

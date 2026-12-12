@@ -8,12 +8,13 @@ import {
   IAutoMovieScript,
   type IAutoMovieBlockedBeat,
   type IAutoMovieBlocking,
-  type IAutoMovieStagedSetSuccess,
+  type IAutoMovieStagedSet,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
 import { validatePerformShotFraming } from "../shot-compilation/validatePerformShotFraming";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
+import { toValidation } from "../validation-shared/toValidation";
 import { validateBlockingAnchors } from "./validateBlockingAnchors";
 import { validateBlockingClock } from "./validateBlockingClock";
 
@@ -45,7 +46,7 @@ import { validateBlockingClock } from "./validateBlockingClock";
  */
 export function blockBeat(
   script: IAutoMovieScript,
-  staged: IAutoMovieStagedSetSuccess,
+  staged: IAutoMovieStagedSet,
   blocking: IAutoMovieBlocking,
   previous?: IAutoMovieBeatEndState,
 ): IAutoMovieBlockedBeat {
@@ -163,7 +164,8 @@ export function blockBeat(
     );
   }
 
-  return out.items.length > 0
-    ? { success: false, violations: out.items }
-    : { success: true, blocking, previous: previous ?? null };
+  return toValidation(out.items, (): IAutoMovieBlockedBeat.IData => ({
+    blocking,
+    previous: previous ?? null,
+  }));
 }

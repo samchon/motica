@@ -27,6 +27,8 @@ export interface IAutoMovieMotionHumanBowViolinParams {
   /**
    * Positive seconds on the string, from `contact` to `lift`. Defaults to one
    * second. The performer can vary how they lift clear after this interval.
+   *
+   * @exclusiveMinimum 0
    */
   duration?: number;
 }

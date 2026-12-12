@@ -19,24 +19,46 @@ export namespace IAutoMovieMotionHumanPour {
     target: string;
     /** The hand already holding the source. Defaults to right. */
     hand?: AutoMovieHumanSide;
-    /** Maximum tilt away from upright, degrees in [35, 90]. */
+    /**
+     * Maximum tilt away from upright, degrees in [35, 90].
+     *
+     * @minimum 35
+     * @maximum 90
+     */
     tilt: number;
     /**
      * Vertical gap from the recipient's mouth to the source's lip, metres in
      * [0.04, 0.18].
+     *
+     * @minimum 0.04
+     * @maximum 0.18
      */
     gap: number;
     /** Seconds per stage in [0.2, 3], up to 10 seconds in total. */
     timing: IParamsTiming;
-    /** Finite nonnegative volume in the source at entry, millilitres. */
+    /**
+     * Finite nonnegative volume in the source at entry, millilitres.
+     *
+     * @minimum 0
+     */
     sourceMl: number;
-    /** Finite nonnegative volume in the recipient at entry, millilitres. */
+    /**
+     * Finite nonnegative volume in the recipient at entry, millilitres.
+     *
+     * @minimum 0
+     */
     targetMl: number;
-    /** Finite positive recipient capacity, millilitres. */
+    /**
+     * Finite positive recipient capacity, millilitres.
+     *
+     * @exclusiveMinimum 0
+     */
     capacityMl: number;
     /**
      * Positive amount discharged, millilitres, at most the source's entry
      * volume.
+     *
+     * @exclusiveMinimum 0
      */
     transferMl: number;
   }

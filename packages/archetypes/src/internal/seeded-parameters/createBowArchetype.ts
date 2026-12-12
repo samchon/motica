@@ -3,6 +3,7 @@ import { AutoMovieArchetypeBow } from "../../weapons/AutoMovieArchetypeBow";
 import { AutoMovieArchetypeStageHandBowProp } from "../../weapons/AutoMovieArchetypeStageHandBowProp";
 import { AutoMovieArchetypeStageStockBowProp } from "../../weapons/AutoMovieArchetypeStageStockBowProp";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /**
  * A bow an archer braces, draws and looses: a longbow, an Olympic recurve or a
@@ -11,7 +12,7 @@ import type { IArchetypeDispatch } from "./IArchetypeDispatch";
 export function createBowArchetype(
   params: AutoMovieArchetypeBow.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBow.Affordance,
   AutoMovieArchetypeBow.Dimension
 > {
@@ -23,7 +24,7 @@ export function createBowArchetype(
       AutoMovieArchetypeBow.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeBow.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeBow.Affordance,
           AutoMovieArchetypeBow.Dimension
         >
@@ -35,5 +36,7 @@ export function createBowArchetype(
     horseBow: { build: AutoMovieArchetypeStageHandBowProp.create },
     crossbow: { build: AutoMovieArchetypeStageStockBowProp.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("bow", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

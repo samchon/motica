@@ -859,9 +859,10 @@ describe("AutoMovieEnginePopulationRuntime.materializeCompiledInstanceSet", (): 
    * Scenarios:
    *
    * 1. One member past a chunk makes two chunks with exact bounds and centroids.
-   * 2. Without a prototype table the record names none and takes its radius and the
-   *    tiers the set declares for its base group, keeping a declared hero tier
-   *    that a formation would drop, because an instance set has no heroes.
+   * 2. Without a prototype table the record carries the base `default` alone and
+   *    takes its radius and the tiers the set declares for its base group,
+   *    keeping a declared hero tier that a formation would drop, because an
+   *    instance set has no heroes.
    * 3. A table of tall 2 and short 1 compiles with the default first at weight one;
    *    the default keeps the set's tiers, a prototype declaring no tiers draws
    *    through one near tier of its group, a prototype declaring tiers keeps its
@@ -931,11 +932,17 @@ describe("AutoMovieEnginePopulationRuntime.materializeCompiledInstanceSet", (): 
         totalCentroid: true,
       }, "one member past a chunk compiles to two exact chunks");
 
-    // 2. No table.
+    // 2. No table: the record carries the base `default` alone, so every
+    // slot's `prototype` resolves, and keeps its declared base tiers and radius.
     assert.deepEqual(namedFacts([
         [
           "noTable",
-          (): boolean => Object.hasOwn(compiled, "prototypes") === false,
+          (): boolean =>
+            compiled.prototypes !== undefined &&
+            compiled.prototypes.length === 1 &&
+            compiled.prototypes[0]!.id === "default" &&
+            compiled.prototypes[0]!.model === "tree" &&
+            compiled.prototypes[0]!.weight === 1,
         ],
         [
           "tiers",
@@ -948,7 +955,7 @@ describe("AutoMovieEnginePopulationRuntime.materializeCompiledInstanceSet", (): 
               .join(",") === "hero,near",
         ],
         ["radius", (): boolean => nclose(compiled.projectionRadius, 1.5, 0)],
-      ]), { noTable: true, tiers: true, radius: true }, "a set without a table keeps its declared base tiers and radius");
+      ]), { noTable: true, tiers: true, radius: true }, "a set without a table carries the base default alone and keeps its declared base tiers and radius");
 
     // 3. Table.
     const tabled: IAutoMovieCompiledInstanceSet =
@@ -1344,15 +1351,6 @@ describe("AutoMovieEnginePopulationRuntime compiled inventories", (): void => {
             ).length === 0,
         ],
         [
-          "noInstanceSetsKey",
-          (): boolean =>
-            Object.keys(
-              AutoMovieEnginePopulationRuntime.materializeCompiledInstanceSetInventory(
-                { world: { routes: [] } },
-              ),
-            ).length === 0,
-        ],
-        [
           "emptyInstanceSets",
           (): boolean =>
             Object.keys(
@@ -1363,7 +1361,7 @@ describe("AutoMovieEnginePopulationRuntime compiled inventories", (): void => {
               ),
             ).length === 0,
         ],
-      ]), { noFormations: true, noInstanceSetsKey: true, emptyInstanceSets: true }, "no declared population compiles to an empty inventory");
+      ]), { noFormations: true, emptyInstanceSets: true }, "no declared population compiles to an empty inventory");
   });
 });
 
@@ -1901,13 +1899,11 @@ describe("AutoMovieEnginePopulationRuntime prototype distribution", (): void => 
 
   /** Share of members that selected each prototype id. */
   function shares(
-    members: ReadonlyArray<{ prototype?: string }>,
+    members: ReadonlyArray<Pick<IAutoMovieInstanceSlot, "prototype">>,
   ): Record<string, number> {
     const counts: Record<string, number> = {};
-    for (const member of members) {
-      const id: string = member.prototype ?? "(none)";
-      counts[id] = (counts[id] ?? 0) + 1;
-    }
+    for (const member of members)
+      counts[member.prototype] = (counts[member.prototype] ?? 0) + 1;
     return Object.fromEntries(
       Object.entries(counts).map(
         ([id, count]: [string, number]): [string, number] => [
@@ -2497,15 +2493,19 @@ describe("AutoMovieEnginePopulationRuntime.prepareInstanceSlot range seeds", ():
 });
 
 describe("AutoMovieEnginePopulationRuntime.prepareInstanceSlot variation", (): void => {
-  const LEGACY_KEYS: readonly string[] = [
+  const KEYS: readonly string[] = [
     "facingDeg",
     "model",
     "node",
     "palette",
     "position",
+    "prototype",
+    "rotation",
     "scale",
+    "scale3",
     "slot",
     "traits",
+    "visible",
   ];
 
   function keysOf(value: object): string[] {
@@ -2515,22 +2515,25 @@ describe("AutoMovieEnginePopulationRuntime.prepareInstanceSlot variation", (): v
   }
 
   /**
-   * Legacy omission and each enhanced feature preserve their admitted output
-   * shape; explicit members select the declared prototype and refuse an
-   * unavailable identity.
+   * Every slot of every set carries its prototype, rotation, scale3 and
+   * visibility; a set declaring none of them reads the defaults; explicit
+   * members select the declared prototype and refuse an unavailable identity.
    *
    * Scenarios:
    *
-   * 1. Each enhanced declaration adds the four contract fields beside the legacy
-   *    eight.
-   * 2. An explicit prototype resolves the named model; its adjacent missing name
+   * 1. Every slot of an undeclared set and of each enhanced declaration carries
+   *    the twelve contract fields.
+   * 2. Every slot of an undeclared set turned a half turn reads prototype
+   *    `default`, the heading rotation, its scalar scale on each axis and
+   *    `visible: true`.
+   * 3. An explicit prototype resolves the named model; its adjacent missing name
    *    refuses.
    *
-   * @evidence contracts/development/testing.md#behavioral-verification Calls the actual member regenerator and compares its complete own-key population for legacy omission and each enhanced declaration, then observes explicit prototype model selection and the missing-id refusal.
-   * @evidence contracts/development/testing.md#independent-expectations Literal legacy eight keys and four extended keys supply the exact shape oracle independently; literal short-body and missing-name error define prototype outcomes. Key-set checks do not establish all extended field values, which their transform/visibility/distribution units own.
-   * @evidence contracts/development/common.md#meaningful-documentation Legacy and enhanced records expose the expected fields. An explicit prototype resolves its cited model, while the neighbouring missing name refuses.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls the actual member regenerator over every slot of the undeclared set and of each enhanced declaration, compares each slot's complete own-key population, reads the undeclared set's four defaults slot by slot, then observes explicit prototype model selection and the missing-id refusal.
+   * @evidence contracts/development/testing.md#independent-expectations The literal twelve keys supply the shape oracle; the half turn about +Y is the quaternion (0, 1, 0, 0) up to sign, and the scalar scale repeated on three axes, `visible: true` and prototype `default` are the contract's stated defaults. A literal short body and missing-name error define prototype outcomes. Key-set checks do not establish the declared fields' values, which their transform, visibility and distribution units own.
+   * @evidence contracts/development/common.md#meaningful-documentation Each record exposes the four fields whether or not its set declares them. An explicit prototype resolves its cited model, while the neighbouring missing name refuses.
    */
-  test("legacy omission and each enhanced feature preserve their admitted output shape; explicit members select the declared prototype and refuse an unavailable identity", (): void => {
+  test("every slot of every set carries its prototype, rotation, scale3 and visibility; explicit members select the declared prototype and refuse an unavailable identity", (): void => {
     const table: ReturnType<typeof crowd> = crowd({
       prototypes: [
         { id: "default", model: "body", weight: 1 },
@@ -2538,16 +2541,10 @@ describe("AutoMovieEnginePopulationRuntime.prepareInstanceSlot variation", (): v
         { id: "short", model: "short-body", weight: 1 },
       ],
     });
-    // 1. Legacy and enhanced shapes.
-    const legacy: IAutoMovieInstanceSlot =
-      AutoMovieEnginePopulationRuntime.prepareInstanceSlot(crowd())(0);
-    const enhanced: Array<[string, IAutoMovieInstanceSetPlacement]> = [
-      [
-        "prototypes",
-        crowd({
-          prototypes: [{ id: "default", model: "body", weight: 1 }],
-        }),
-      ],
+    // 1. Every slot of every set carries the twelve fields.
+    const sets: Array<[string, IAutoMovieInstanceSetPlacement]> = [
+      ["undeclared", crowd()],
+      ["prototypes", table],
       [
         "lattice",
         crowd({
@@ -2605,42 +2602,86 @@ describe("AutoMovieEnginePopulationRuntime.prepareInstanceSlot variation", (): v
         crowd({ variation: { ...crowd().variation, visibleProbability: 0.5 } }),
       ],
     ];
-    assert.deepEqual(namedFacts([
-        [
-          "legacyKeys",
-          (): boolean => keysOf(legacy).join(",") === LEGACY_KEYS.join(","),
-        ],
-        ...enhanced.map(
-          ([name, placement]: [
-            string,
-            IAutoMovieInstanceSetPlacement,
-          ]): readonly [string, () => boolean] =>
-            [
-              name,
-              (): boolean =>
-                keysOf(
-                  AutoMovieEnginePopulationRuntime.prepareInstanceSlot(placement)(
-                    0,
-                  ),
-                ).join(",") ===
-                [...LEGACY_KEYS, "prototype", "rotation", "scale3", "visible"]
-                  .sort((left: string, right: string): number =>
-                    left < right ? -1 : left > right ? 1 : 0,
-                  )
-                  .join(","),
-            ] as const,
-        ),
-      ]), {
-        legacyKeys: true,
+    function members(
+      placement: IAutoMovieInstanceSetPlacement,
+    ): IAutoMovieInstanceSlot[] {
+      const read: (slot: number) => IAutoMovieInstanceSlot =
+        AutoMovieEnginePopulationRuntime.prepareInstanceSlot(placement);
+      return Array.from(
+        { length: placement.count },
+        (_: unknown, slot: number): IAutoMovieInstanceSlot => read(slot),
+      );
+    }
+    assert.deepEqual(namedFacts(
+      sets.map(
+        ([name, placement]: [
+          string,
+          IAutoMovieInstanceSetPlacement,
+        ]): readonly [string, () => boolean] =>
+          [
+            name,
+            (): boolean =>
+              members(placement).every(
+                (member: IAutoMovieInstanceSlot): boolean =>
+                  keysOf(member).join(",") === KEYS.join(","),
+              ),
+          ] as const,
+      ),
+    ), {
+        undeclared: true,
         prototypes: true,
         lattice: true,
         explicit: true,
         scale3: true,
         rotationDeg: true,
         visibleProbability: true,
-      }, "only a set declaring an enhanced feature carries the enhanced fields");
+      }, "every slot of every set carries the four fields beside the eight placement fields");
 
-    // 2. Explicit prototype selection.
+    // 2. The undeclared defaults.
+    const turned: IAutoMovieInstanceSlot[] = members(crowd({ facingDeg: 180 }));
+    const halfTurn: IAutoMovieQuaternion = { x: 0, y: 1, z: 0, w: 0 };
+    assert.deepEqual(namedFacts([
+        [
+          "prototype",
+          (): boolean =>
+            turned.every(
+              (member: IAutoMovieInstanceSlot): boolean =>
+                member.prototype === "default",
+            ),
+        ],
+        [
+          "rotation",
+          (): boolean =>
+            turned.every((member: IAutoMovieInstanceSlot): boolean =>
+              qclose(member.rotation!, halfTurn, 1e-12),
+            ),
+        ],
+        [
+          "scale3",
+          (): boolean =>
+            turned.every(
+              (member: IAutoMovieInstanceSlot): boolean =>
+                member.scale3!.x === member.scale &&
+                member.scale3!.y === member.scale &&
+                member.scale3!.z === member.scale,
+            ),
+        ],
+        [
+          "visible",
+          (): boolean =>
+            turned.every(
+              (member: IAutoMovieInstanceSlot): boolean =>
+                member.visible === true,
+            ),
+        ],
+      ]), {
+        prototype: true,
+        rotation: true,
+        scale3: true,
+        visible: true,
+      }, "a set declaring no variation reads prototype default, its heading, its scalar scale and visibility");
+
+    // 3. Explicit prototype selection.
     function named(prototype: string): ReturnType<typeof crowd> {
       return crowd({
         count: 1,
@@ -2821,9 +2862,6 @@ describe("AutoMovieEnginePopulationRuntime instance visibility", (): void => {
             ...crowd().variation,
             ...(visibleProbability === undefined ? {} : { visibleProbability }),
           },
-          ...(visibleProbability === undefined
-            ? { prototypes: [{ id: "default", model: "body", weight: 1 }] }
-            : {}),
         }),
       );
       return (
@@ -2853,17 +2891,19 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype empty tables"
    *
    * Scenarios:
    * 1. Empty tables reject both weighted selection and explicit default selection.
-   * 2. An omitted table supplies the base model with id default and weight one.
-   * 3. A singleton table returns its borrowed entry for weighted and explicit selection.
+   * 2. A singleton table returns its borrowed entry for weighted and explicit selection.
    *
-   * @evidence contracts/development/common.md#meaningful-documentation States the empty/omitted distinction and the identity preserved for a singleton table.
-   * @evidence contracts/development/testing.md#behavioral-verification Calls public selectInstancePrototype and requires an Error for empty tables while observing real default fields and singleton object identity.
-   * @evidence contracts/development/testing.md#independent-expectations An empty authored table contains no selectable member; absence has the documented base-model default of weight one, and a singleton has exactly one possible answer. No seeded output is copied into an oracle.
+   * @evidence contracts/development/common.md#meaningful-documentation States the empty-table refusal and the identity preserved for a singleton table.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls public selectInstancePrototype and requires an Error for empty tables while observing singleton object identity.
+   * @evidence contracts/development/testing.md#independent-expectations An empty authored table contains no selectable member, and a singleton has exactly one possible answer. No seeded output is copied into an oracle.
    */
   test("A supplied empty prototype table refuses selection instead of returning undefined", (): void => {
-    const base: IAutoMovieSelectInstancePrototype.IInstanceSet<
-      Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">
-    > = { id: "admission-set", seed: 19, model: "base-model" };
+    const base: Omit<
+      IAutoMovieSelectInstancePrototype.IInstanceSet<
+        Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">
+      >,
+      "prototypes"
+    > = { id: "admission-set", seed: 19 };
     const entry: Pick<
       IAutoMovieCompiledInstancePrototype,
       "id" | "model" | "weight"
@@ -2884,24 +2924,6 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype empty tables"
           )
         )
           failures.push(`empty table at slot ${slot}, explicit ${explicit}`);
-
-      for (const explicit of [undefined, "default"]) {
-        try {
-          const selected: typeof entry = AutoMovieEnginePopulationRuntime.selectInstancePrototype(
-            base,
-            slot,
-            explicit,
-          );
-          if (
-            selected.id !== "default" ||
-            selected.model !== "base-model" ||
-            !nclose(selected.weight, 1, 0)
-          )
-            failures.push(`omitted table default at slot ${slot}`);
-        } catch (error) {
-          failures.push(`omitted table: ${String(error)}`);
-        }
-      }
 
       for (const explicit of [undefined, "only"]) {
         try {
@@ -2941,20 +2963,18 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype", (): void =>
     };
   }
 
-  /** A grove drawing from `prototypes`, or from its base model without them. */
+  /** A grove drawing from `prototypes`. */
   function grove(
-    prototypes?: IChoice[],
+    prototypes: IChoice[],
     seed: number = 31,
   ): {
     id: string;
     seed: number;
-    model: string;
-    prototypes: IChoice[] | undefined;
+    prototypes: IChoice[];
   } {
     return {
       id: "grove",
       seed,
-      model: "oak",
       prototypes,
     };
   }
@@ -2994,8 +3014,7 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype", (): void =>
    *
    * Scenarios:
    *
-   * 1. A set without a table draws its base model as `default` on every slot, and a
-   *    one-entry table draws that entry, the table's own object, on every slot.
+   * 1. A one-entry table draws that entry, the table's own object, on every slot.
    * 2. Weights 1:2:1 are drawn in about those shares. A zero-weight choice between
    *    two others is never drawn while its twin of weight one takes about a
    *    third; a zero-weight first choice is never drawn; a table whose weights
@@ -3003,36 +3022,20 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype", (): void =>
    *    weight changes no slot's choice.
    * 3. The same seed draws the same choice on every slot again, and another seed
    *    draws a different choice on most slots.
-   * 4. An explicit member takes the entry it names, even one of weight zero, and a
-   *    set without a table answers `default`. A name the table lacks refuses that
-   *    slot by name, while the twin naming a present entry is answered.
+   * 4. An explicit member takes the entry it names, even one of weight zero. A
+   *    name the table lacks refuses that slot by name, while the twin naming a
+   *    present entry is answered.
    *
-   * @evidence contracts/development/testing.md#behavioral-verification Calls the real weighted prototype selector over the original 2000 slots and explicit-name paths, observing base/lone identity, fixed-seed shares, skipped zero weights, all-zero final-choice policy, power-of-two scale invariance, repeatability/reseeding and named refusal.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls the real weighted prototype selector over the original 2000 slots and explicit-name paths, observing lone identity, fixed-seed shares, skipped zero weights, all-zero final-choice policy, power-of-two scale invariance, repeatability/reseeding and named refusal.
    * @evidence contracts/development/testing.md#independent-expectations Literal weights 1:2:1 and equal-weight twins imply .25/.5/.25 and one-third target shares without replaying the selector. Distribution predicates retain their strict .04 boundary alongside nclose; original exact zero/one shares use zero tolerance. This finite fixed-seed witness is not a proof of arbitrary-seed statistical independence.
-   * @evidence contracts/development/common.md#meaningful-documentation Omitted tables choose the default, weighted samples distinguish each choice and skip zero weights, and seed changes alter output. Explicit slots may name an otherwise unweighted prototype.
+   * @evidence contracts/development/common.md#meaningful-documentation Weighted samples distinguish each choice and skip zero weights, and seed changes alter output. Explicit slots may name an otherwise unweighted prototype.
    */
   test("one instance slot draws its prototype by the weights its table declares, or takes the one an explicit member names", (): void => {
     const lone: IChoice = choice("lone", 3);
-    const base: IChoice[] = draws(grove());
-    assert.deepEqual(namedFacts([
-        [
-          "baseModel",
-          (): boolean =>
-            base.every(
-              (value: IChoice): boolean =>
-                value.id === "default" &&
-                value.model === "oak" &&
-                nclose(value.weight, 1, 0),
-            ),
-        ],
-        [
-          "loneEntry",
-          (): boolean =>
-            draws(grove([lone])).every(
-              (value: IChoice): boolean => value === lone,
-            ),
-        ],
-      ]), { baseModel: true, loneEntry: true }, "a set with one choice draws it on every slot");
+    assert.ok(
+      draws(grove([lone])).every((value: IChoice): boolean => value === lone),
+      "a set with one choice draws it on every slot",
+    );
 
     const weighted: IChoice[] = draws(
       grove([choice("a", 1), choice("b", 2), choice("c", 1)]),
@@ -3140,15 +3143,6 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype", (): void =>
             ) === sleeper,
         ],
         [
-          "namedDefault",
-          (): boolean =>
-            AutoMovieEnginePopulationRuntime.selectInstancePrototype(
-              grove(),
-              3,
-              "default",
-            ).id === "default",
-        ],
-        [
           "missingRefuses",
           (): boolean =>
             throwsError(
@@ -3172,7 +3166,6 @@ describe("AutoMovieEnginePopulationRuntime.selectInstancePrototype", (): void =>
         ],
       ]), {
         namedZeroWeight: true,
-        namedDefault: true,
         missingRefuses: true,
         presentTwinAnswered: true,
       }, "an explicit member takes the entry it names or refuses a missing one");

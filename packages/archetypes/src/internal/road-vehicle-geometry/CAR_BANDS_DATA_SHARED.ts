@@ -13,7 +13,9 @@ export const CAR_BANDS_DATA_SHARED: Readonly<
     | "doorSwing"
     | "pedalTravel"
     | "bonnetSwing"
-    | "recline",
+    | "recline"
+    | "bumpTravel"
+    | "droopTravel",
     IAutoMovieArchetypeBand
   >
 > = {
@@ -54,6 +56,18 @@ export const CAR_BANDS_DATA_SHARED: Readonly<
     0,
     30,
     "a seat back reclined from the 23-degree torso angle of the SAE J826 manikin to 53 degrees, the settings of a seat-back study (Traffic Injury Prevention 2019, https://informahealthcare.com/doi/abs/10.1080/15389588.2019.1630733), seen in search results only",
+    true,
+  ),
+  bumpTravel: AutoMovieArchetypeBand.metres(
+    0.05,
+    0.1,
+    "a road car's jounce, at least 50 mm and preferably 100 mm (https://www.eng-tips.com/viewthread.cfm?qid=21552), seen in search results only",
+    true,
+  ),
+  droopTravel: AutoMovieArchetypeBand.metres(
+    0.03,
+    0.135,
+    "a road car's rebound, about 30 mm on a small car to 120 to 135 mm on a large sedan (https://www.eng-tips.com/viewthread.cfm?qid=21552), seen in search results only",
     true,
   ),
 };

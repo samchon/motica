@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanJoints,
   IAutoMovieMotionHumanLook,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
@@ -14,7 +13,7 @@ import { prepareHumanHeadShare } from "../partner-contact/prepareHumanHeadShare"
 export function prepareHumanLookTilt<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanLook.ITilt<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof AutoMovieMotionHumanPose.add> {
   const roll: number | IAutoMovieMotionHumanVariation.IQuantified =
     typeof props.roll === "number"
       ? props.roll
@@ -26,12 +25,13 @@ export function prepareHumanLookTilt<Instant extends string>(
   const added: IAutoMovieMotionHumanJoints.Angles = prepareHumanHeadShare(1)(
     props.toward === "right" ? degrees : -degrees,
   );
-  const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+  const part: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(
     context,
     { ...props, angles: { neck: added.neck!, head: added.head! } },
   );
+  if (!part.success) return part;
   return {
     ...part,
-    variations: typeof roll === "number" ? [] : [roll.use],
+    value: { ...part.value, variations: typeof roll === "number" ? [] : [roll.use] },
   };
 }

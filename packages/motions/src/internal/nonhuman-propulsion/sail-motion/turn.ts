@@ -1,8 +1,4 @@
-import {
-  AutoMovieEngineMotionSail,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import { AutoMovieEngineMotionSail } from "@automovie/engine";
 
 /**
  * Prepare a tack through the wind or a jibe through the downwind heading.
@@ -12,8 +8,6 @@ import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
  */
 export function turn(
   props: AutoMovieEngineMotionSail.ITurn,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.ITurnPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+): ReturnType<typeof AutoMovieEngineMotionSail.turn> {
   return AutoMovieEngineMotionSail.turn(props);
 }

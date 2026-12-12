@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionFixture } from "@automovie/interface";
+import type { IAutoMovieMotionEntityPlan, IAutoMovieMotionFixture } from "@automovie/interface";
 
 import { fixtureEntities } from "../../test/motions/fixtureEntities";
 import { turntable } from "./turntable";
 
 describe("turntable", () => {
   test("follows the push until release, then coasts at the released angle and rate", () => {
-    const { plan } = run(props());
+    const plan = run(props());
     for (const [seconds, degrees] of [
       [23, 616],
       [1, 0],
@@ -22,7 +22,7 @@ describe("turntable", () => {
   });
 
   test("holds the pushed angle when released as the push ends at rest", () => {
-    const { plan } = run({ ...props(), release: 4 });
+    const plan = run({ ...props(), release: 4 });
     for (const seconds of [4, 9])
       assert.ok(Math.abs(plan.pose(seconds).travels.spindle! - 32) < 1e-12, `${seconds} s`);
   });
@@ -32,15 +32,15 @@ describe("turntable", () => {
       const refused = turntable({ ...props(), release });
       assert.equal(refused.success, false, `${release} s`);
       if (refused.success) continue;
-      assert.equal(refused.axis, "release");
+      assert.equal(refused.errors[0]?.axis, "release");
       assert.deepEqual(
-        refused.feasible?.type === "range" ? [refused.feasible.minimum, refused.feasible.maximum] : null,
+        refused.errors[0]?.feasible?.kind === "range" ? [refused.errors[0]?.feasible.minimum, refused.errors[0]?.feasible.maximum] : null,
         [2, 4],
       );
     }
     const stopped = turntable({ ...props(), entity: fixtureEntities.door(), spindle: "leaf" });
     assert.equal(stopped.success, false);
-    if (!stopped.success) assert.equal(stopped.axis, "spindle");
+    if (!stopped.success) assert.equal(stopped.errors[0]?.axis, "spindle");
   });
 });
 
@@ -58,8 +58,8 @@ function props(): IAutoMovieMotionFixture.ITurntableProps<Link> {
 }
 
 /** The admitted turntable. */
-function run(input: IAutoMovieMotionFixture.ITurntableProps<Link>): IAutoMovieMotionFixture.ISuccess<Link> {
+function run(input: IAutoMovieMotionFixture.ITurntableProps<Link>): IAutoMovieMotionEntityPlan<Link> {
   const result = turntable(input);
-  if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
-  return result;
+  if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join("\n"));
+  return result.value;
 }

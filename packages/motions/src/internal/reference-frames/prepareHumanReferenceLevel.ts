@@ -5,7 +5,8 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFrame,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareReferenceFrameAt } from "./prepareReferenceFrameAt";
@@ -14,8 +15,8 @@ import { prepareReferenceFrameAt } from "./prepareReferenceFrameAt";
 export function prepareHumanReferenceLevel(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanFrame.ILevelProps, "target">,
-): (t: number) => boolean {
-  const frame: (t: number) => IAutoMovieRigidTransform = prepareReferenceFrameAt(
+): (t: number) => IAutoMovieResult<boolean, IAutoMovieMotionError, null> {
+  const frame: ReturnType<typeof prepareReferenceFrameAt> = prepareReferenceFrameAt(
     context,
     {
       target: props.target,
@@ -24,10 +25,13 @@ export function prepareHumanReferenceLevel(
   const least: number = Math.cos(
     (AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180,
   );
-  return (t: number): boolean =>
-    AutoMovieEngineQuaternion.rotateVector(frame(t).rotation, {
+  return (t: number): IAutoMovieResult<boolean, IAutoMovieMotionError, null> => {
+    const read: ReturnType<typeof frame> = frame(t);
+    if (!read.success) return read;
+    return { ...read, value: AutoMovieEngineQuaternion.rotateVector(read.value.rotation, {
       x: 0,
       y: 1,
       z: 0,
-    }).y >= least;
+    }).y >= least };
+  };
 }

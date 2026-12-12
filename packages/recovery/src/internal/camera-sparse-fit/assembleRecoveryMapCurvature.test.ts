@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieRecoveryCameraView,
   IAutoMovieRecoveryMapCurvatureBlocks,
   IAutoMovieRecoveryMapJointBlock,
   IAutoMovieRecoveryMapLandmark,
@@ -11,6 +12,7 @@ import type {
   IAutoMovieRecoveryUntiltedEstimate,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { assembleRecoveryMapCurvature } from "./assembleRecoveryMapCurvature";
@@ -24,7 +26,7 @@ describe("assembleRecoveryMapCurvature", (): void => {
   // Three generating cameras (11 columns) see six points at their exact
   // pixels: eighteen disk rows follow the objective row.
   const fixture = createRecoveryMapNumericalFixture();
-  const intrinsics: number[][] = fixture.input.views.map((view) => createRecoveryCameraChart(view).matrix);
+  const intrinsics: number[][] = fixture.input.views.map((view: IAutoMovieRecoveryCameraView): number[] => requireRecoveryValue(createRecoveryCameraChart(view)).matrix);
   const policy = fixture.input.policy;
   const state: IAutoMovieRecoveryMapState = {
     poses: fixture.poses.map((pose: IAutoMovieRecoveryMapPose): IAutoMovieRecoveryMapPose => ({ rotation: pose.rotation.slice(), translation: [...pose.translation] })),

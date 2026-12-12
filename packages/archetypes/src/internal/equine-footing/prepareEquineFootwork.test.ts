@@ -4,12 +4,14 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { IEquineFootworkInstant } from "./IEquineFootworkInstant";
 import type { IEquineFootworkPlan } from "./IEquineFootworkPlan";
 import type { IEquineFootworkSlideStop } from "./IEquineFootworkSlideStop";
 import { prepareEquineFootwork } from "./prepareEquineFootwork";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const HOOVES: Readonly<
   Record<AutoMovieArchetypeQuadrupedBody.Limb, IAutoMovieVector3>
@@ -36,11 +38,11 @@ function ride(
 function prepare(
   trajectory: AutoMovieArchetypeQuadruped.IRideTrajectory,
   archetype: string = "horse",
-): IEquineFootworkPlan {
+): AutoMovieArchetype.IAdmission<IEquineFootworkPlan> {
   return prepareEquineFootwork(
     archetype,
     trajectory,
-    AutoMovieArchetypeTrajectory.plan("horse", trajectory),
+    readArchetypeOperation(AutoMovieArchetypeTrajectory.plan("horse", trajectory)),
     undefined,
     HOOVES,
     HOOVES,
@@ -50,11 +52,14 @@ function prepare(
 }
 
 /** The refusal of the first leg's footwork for the reason given. */
-function refused(reason: RegExp): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieArchetypeRefusal &&
+function refused(result: AutoMovieArchetype.IAdmission<IEquineFootworkPlan>, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.ok(result.errors.some((error) =>
+    error.domain === "archetype" &&
     error.axis === "legs[0].equineFootwork" &&
-    reason.test(error.reason);
+    reason.test(error.reason),
+  ));
 }
 
 const SLIDE: IEquineFootworkSlideStop = {
@@ -66,8 +71,8 @@ const SLIDE: IEquineFootworkSlideStop = {
 
 describe("prepareEquineFootwork", (): void => {
   test("registers nothing for a ride without footwork", (): void => {
-    const plan: IEquineFootworkPlan = prepare(
-      ride([{ kind: "straight", length: 10 }]),
+    const plan: IEquineFootworkPlan = requireArchetypeFixture(
+      prepare(ride([{ kind: "straight", length: 10 }])),
     );
     assert.equal(plan.backing.size, 0);
     assert.deepEqual(plan.instants, []);
@@ -75,47 +80,44 @@ describe("prepareEquineFootwork", (): void => {
   });
 
   test("registers a rein-back on a backward walk from rest to rest", (): void => {
-    const plan: IEquineFootworkPlan = prepare(
-      ride([
+    const plan: IEquineFootworkPlan = requireArchetypeFixture(
+      prepare(ride([
         { kind: "straight", length: 2, reverse: true, equineFootwork: { kind: "rein-back" } },
-      ]),
+      ])),
     );
     assert.deepEqual([...plan.backing], [0]);
   });
 
   test("refuses a rein-back that walks forward or turns", (): void => {
-    assert.throws(
-      (): unknown =>
-        prepare(
-          ride([{ kind: "straight", length: 2, equineFootwork: { kind: "rein-back" } }]),
-        ),
-      refused(/backward walk/),
+    refused(
+      prepare(
+        ride([{ kind: "straight", length: 2, equineFootwork: { kind: "rein-back" } }]),
+      ),
+      /backward walk/,
     );
-    assert.throws(
-      (): unknown =>
-        prepare(
-          ride([
-            {
-              kind: "turn",
-              radius: 5,
-              angle: 90,
-              reverse: true,
-              equineFootwork: { kind: "rein-back" },
-            },
-          ]),
-        ),
-      refused(/level straight/),
+    refused(
+      prepare(
+        ride([
+          {
+            kind: "turn",
+            radius: 5,
+            angle: 90,
+            reverse: true,
+            equineFootwork: { kind: "rein-back" },
+          },
+        ]),
+      ),
+      /level straight/,
     );
   });
 
   test("refuses footwork for an animal that is no horse or pony", (): void => {
-    assert.throws(
-      (): unknown =>
-        prepare(
-          ride([{ kind: "straight", length: 2, reverse: true, equineFootwork: { kind: "rein-back" } }]),
-          "dog",
-        ),
-      refused(/horse or pony/),
+    refused(
+      prepare(
+        ride([{ kind: "straight", length: 2, reverse: true, equineFootwork: { kind: "rein-back" } }]),
+        "dog",
+      ),
+      /horse or pony/,
     );
   });
 
@@ -123,8 +125,8 @@ describe("prepareEquineFootwork", (): void => {
     const trajectory: AutoMovieArchetypeQuadruped.IRideTrajectory = ride([
       { kind: "straight", length: 10, equineFootwork: SLIDE },
     ]);
-    const end: number = AutoMovieArchetypeTrajectory.plan("horse", trajectory).end;
-    const plan: IEquineFootworkPlan = prepare(trajectory);
+    const end: number = readArchetypeOperation(AutoMovieArchetypeTrajectory.plan("horse", trajectory)).end;
+    const plan: IEquineFootworkPlan = requireArchetypeFixture(prepare(trajectory));
     assert.deepEqual(plan.slide, { from: end - 1.5, contact: end - 1, advance: 0.3 });
     assert.deepEqual(
       plan.instants.map(
@@ -141,28 +143,26 @@ describe("prepareEquineFootwork", (): void => {
   });
 
   test("refuses a slide stop that is not the last leg or has no stance", (): void => {
-    assert.throws(
-      (): unknown =>
-        prepare(
-          ride([
-            { kind: "straight", length: 10, equineFootwork: SLIDE },
-            { kind: "straight", length: 10 },
-          ]),
-        ),
-      refused(/terminal deceleration/),
+    refused(
+      prepare(
+        ride([
+          { kind: "straight", length: 10, equineFootwork: SLIDE },
+          { kind: "straight", length: 10 },
+        ]),
+      ),
+      /terminal deceleration/,
     );
-    assert.throws(
-      (): unknown =>
-        prepare(
-          ride([
-            {
-              kind: "straight",
-              length: 10,
-              equineFootwork: { ...SLIDE, entry: 1.5 },
-            },
-          ]),
-        ),
-      refused(/terminal deceleration/),
+    refused(
+      prepare(
+        ride([
+          {
+            kind: "straight",
+            length: 10,
+            equineFootwork: { ...SLIDE, entry: 1.5 },
+          },
+        ]),
+      ),
+      /terminal deceleration/,
     );
   });
 });

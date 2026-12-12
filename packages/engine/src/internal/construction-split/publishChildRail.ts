@@ -5,6 +5,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IConstructionSplitRealizeChildRailPublication } from "./IConstructionSplitRealizeChildRailPublication";
+import type { ISplitRailVertices } from "./prepareSplitRailVertices";
 import { constructionSplitRealizeEnds } from "./constructionSplitRealizeEnds";
 
 /*
@@ -19,12 +20,13 @@ export function publishChildRail(
   bandId: string,
   bandFace: number,
   child: IConstructionSplitRealizeChildRailPublication,
-  vertices: number[],
+  sampled: ISplitRailVertices,
   n: number,
   clock: (column: number) => number,
   turn: number,
 ): void {
   const { band, rail } = child;
+  const { indices: vertices, chart } = sampled;
   const rising: boolean = band.childPhases[n - 1]! > band.childPhases[0]!;
   const order: number[] = Array.from(
     { length: n },
@@ -33,10 +35,7 @@ export function publishChildRail(
   body.faces[child.index]!.cycles.push({
     kind: child.kind,
     vertices: order.map((k: number): number => vertices[k]!),
-    chart: order.map((k: number): [number, number] => [
-      rail.at(band.childPhases[k]!),
-      band.childPhases[k]!,
-    ]),
+    chart: order.map((k) => [...chart[k]!]),
     ...(rail.cut === undefined ? {} : { along: rail.at }),
     ...constructionSplitRealizeEnds(child.edge, n, band.length).child,
     neighbours: order.map(

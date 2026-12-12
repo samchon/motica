@@ -19,14 +19,13 @@ export namespace AutoMovieArchetypeClub {
    * @param params The saved kind, optional identifier and any dimensions or
    *   choices the author supplied.
    * @param seed The seed used by the selected producer.
-   * @returns The original model and its contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the saved kind, choice or
-   *   dimension cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeClub.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeClub.Affordance,
     AutoMovieArchetypeClub.Dimension
   > {
@@ -82,10 +81,12 @@ export namespace AutoMovieArchetypeClub {
    *   and is `HANDS` long or, on a shorter handle, ends where the first taper
    *   step begins, so the whole run has the handle's diameter; one hand near a
    *   baton's butt.
+   * - `primaryGrip`, `supportGrip`: the separate halves of the baseball grip,
+   *   nearest the barrel and knob respectively.
    * - `strike`: the place on the `+Z` side that meets what is hit, at a bat's
    *   sweet spot.
    */
-  export type Affordance = "grip" | "strike";
+  export type Affordance = "grip" | "primaryGrip" | "supportGrip" | "strike";
 
   /**
    * The free dimensions, metres unless stated:

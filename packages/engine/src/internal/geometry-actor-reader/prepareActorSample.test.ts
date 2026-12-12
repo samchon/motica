@@ -41,20 +41,22 @@ describe("prepareActorSample", (): void => {
   test("a node without motion holds and keeps its rest transform", (): void => {
     const prepared = bind(actorOf(null, [], []), [-1, -1, -1]);
     assert.equal(prepared.held, true);
-    assert.deepEqual(prepared.sample(2, (): (number[] | undefined)[] => []), [-1, REST]);
+    assert.deepEqual(prepared.sample(2, (): (number[] | undefined)[] => []).value, [-1, REST]);
   });
 
   test("a performance shifts the motion clock and overrides the node motion", (): void => {
     const prepared = bind(actorOf(null, [{ node: "hero", motion: "walk", startOffset: 1.5 }], ["walk"]), [-1, -1, -1]);
     assert.equal(prepared.held, false);
-    assert.equal(prepared.sample(3, (): (number[] | undefined)[] => [])[0], 1.5);
-    assert.equal(prepared.sample(1, (): (number[] | undefined)[] => [])[0], 0);
+    assert.equal(prepared.sample(3, (): (number[] | undefined)[] => []).value?.[0], 1.5);
+    assert.equal(prepared.sample(1, (): (number[] | undefined)[] => []).value?.[0], 0);
   });
 
   test("animated channels replace the rest transform at their slots", (): void => {
     const prepared = bind(actorOf("walk", [], ["walk"]), [2, -1, 0]);
     const row = (t: number): (number[] | undefined)[] => [[2, 2, 2], undefined, [t, 0, -t]];
-    const [state, transform] = prepared.sample(1, row);
+    const sampled = prepared.sample(1, row);
+    assert.ok(sampled.success);
+    const [state, transform] = sampled.value;
     assert.equal(state, 1);
     assert.deepEqual(transform, {
       translation: { x: 1, y: 0, z: -1 },
@@ -62,13 +64,19 @@ describe("prepareActorSample", (): void => {
       scale: { x: 2, y: 2, z: 2 },
     });
     // An unanimated slot reading undefined keeps the rest channel.
-    assert.deepEqual(prepared.sample(1, (): (number[] | undefined)[] => [undefined, undefined, undefined])[1], REST);
+    assert.deepEqual(prepared.sample(1, (): (number[] | undefined)[] => [undefined, undefined, undefined]).value?.[1], REST);
   });
 
   test("refuses times outside the shot and a missing motion on read", (): void => {
     const prepared = bind(actorOf("walk", [], ["walk"]), [-1, -1, -1]);
-    assert.throws(() => prepared.sample(-0.1, (): (number[] | undefined)[] => []), /Actor sample time -0.1 is outside shot "s" duration 0..4\./);
-    assert.throws(() => prepared.sample(4.5, (): (number[] | undefined)[] => []), /outside shot "s"/);
+    const early = prepared.sample(-0.1, (): (number[] | undefined)[] => []);
+    assert.ok(!early.success);
+    assert.equal(early.value, null);
+    assert.match(early.errors[0]!.reason, /Actor sample time -0.1 is outside shot "s" duration 0..4\./);
+    const late = prepared.sample(4.5, (): (number[] | undefined)[] => []);
+    assert.ok(!late.success);
+    assert.equal(late.value, null);
+    assert.match(late.errors[0]!.reason, /outside shot "s"/);
     const missing = bind(actorOf("run", [], ["walk"]), [-1, -1, -1]);
     assert.equal(missing.held, false);
     assert.throws(() => missing.sample(1, (): (number[] | undefined)[] => []), /Actor "hero" references missing motion "run"\./);

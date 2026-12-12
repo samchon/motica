@@ -1,11 +1,15 @@
 import * as THREE from "three";
 
 import type { AutoMovieRenderHumanCartoon } from "../../scene/AutoMovieRenderHumanCartoon";
+import { readBufferAttribute } from "../scene-assembly/readBufferAttribute";
+import { CARTOON_ACTION_UNIT_SET } from "./CARTOON_ACTION_UNIT_SET";
 import { CARTOON_EYE_SPHERE_TEMPLATE } from "./CARTOON_EYE_SPHERE_TEMPLATE";
 import { CARTOON_PUPIL_SPHERE_TEMPLATE } from "./CARTOON_PUPIL_SPHERE_TEMPLATE";
 import type { IBuildHumanCartoonFaceResult } from "./IBuildHumanCartoonFaceResult";
-import { SUPPORTED_CARTOON_UNITS } from "./SUPPORTED_CARTOON_UNITS";
+import { buildCappedCartoonStroke } from "./buildCappedCartoonStroke";
+import { closeCartoonMouth } from "./closeCartoonMouth";
 import { mountHumanCartoonFace } from "./mountHumanCartoonFace";
+import { mountHumanCartoonMark } from "./mountHumanCartoonMark";
 
 /**
  * Build an owned cartoon face for a polygon head attachment.
@@ -14,12 +18,10 @@ import { mountHumanCartoonFace } from "./mountHumanCartoonFace";
  * metres with +X forward, +Y up and +Z left. Marks follow the shell front and
  * stay inside its projected silhouette. By default the bounds determine their
  * positions. A supplied stock anchor replaces its mark's default site. The
- * marks are independent of collision.
+ * marks close as solids and share the head's fitted collision exclusions.
  *
- * Supported units are AU1/2/4/5/6/7/12/15/20/23/24/25/26/27/41/43. Named lip
- * fields use the same units. Other actions, tongue and visemes are reported
- * as unsupported. Gaze changes the pupils and jaw displacement changes the
- * mouth marks. The caller supplies already admitted pose values.
+ * The face reads the FACS names in {@link AutoMovieRenderHumanCartoon.ActionUnit}.
+ * Gaze moves the pupils, and jaw displacement moves the mouth marks.
  *
  * @param head Local polygon bounds and front query, with optional anchors.
  * @param expression Sided action units; omission means neutral.
@@ -73,7 +75,7 @@ export function buildHumanCartoonFace(
     actions.set(unit, pair);
     if (
       value !== 0 &&
-      !SUPPORTED_CARTOON_UNITS.has(unit) &&
+      !CARTOON_ACTION_UNIT_SET.has(unit) &&
       !unsupported.includes(unit)
     )
       unsupported.push(unit);
@@ -148,7 +150,7 @@ export function buildHumanCartoonFace(
    * rescanning expression inputs. Bound retention and release resources:
    * Acquires no resource or retained result.
    */
-  function au(unit: string, side: number): number {
+  function au(unit: AutoMovieRenderHumanCartoon.ActionUnit, side: number): number {
     return actions.get(unit)?.[side] ?? 0;
   }
 
@@ -194,21 +196,11 @@ export function buildHumanCartoonFace(
    * The created geometry transfers immediately to the face inventory.
    */
   function stroke(name: string, points: THREE.Vector3[], radius: number): void {
-    const curve: THREE.CatmullRomCurve3 = new THREE.CatmullRomCurve3(points);
-    mesh(
-      name,
-      new THREE.TubeGeometry(
-        curve,
-        Math.max(8, points.length * 2),
-        radius,
-        5,
-        false,
-      ),
-      ink,
-    );
+    mesh(name, buildCappedCartoonStroke(points, radius), ink);
   }
 
   // White eye marks contract with closure; a separate pupil expresses gaze.
+  const pupils: ((eyes: AutoMovieRenderHumanCartoon.IHeadPose["eyes"] | undefined) => void)[] = [];
   for (const side of [0, 1]) {
     const sign: number = side === 0 ? 1 : -1;
     const name: string = side === 0 ? "left" : "right";
@@ -236,31 +228,29 @@ export function buildHumanCartoonFace(
       extent.y * 0.082 * aperture,
       extent.z * 0.135,
     );
-    const gaze:
-      | NonNullable<AutoMovieRenderHumanCartoon.IHeadPose["eyes"]>["left"]
-      | undefined = side === 0 ? pose?.eyes?.left : pose?.eyes?.right;
     const pupil: THREE.Mesh = mesh(
       "pupil." + name,
       CARTOON_PUPIL_SPHERE_TEMPLATE.clone(),
       ink,
     );
-    pupil.position.set(
-      front + extent.x * 0.028,
-      eyeY +
-        Math.sin(THREE.MathUtils.degToRad(gaze?.vertical ?? 0)) *
-          extent.y *
-          0.055 *
-          aperture,
-      eyeZ +
-        Math.sin(THREE.MathUtils.degToRad(gaze?.horizontal ?? 0)) *
-          extent.z *
-          0.085,
-    );
-    pupil.scale.set(
-      extent.x * 0.012,
-      extent.y * 0.048 * Math.min(1.3, aperture),
-      extent.z * 0.05,
-    );
+    function placePupil(eyes: AutoMovieRenderHumanCartoon.IHeadPose["eyes"] | undefined): void {
+      const gaze: AutoMovieRenderHumanCartoon.IEyeGaze | undefined =
+        side === 0 ? eyes?.left : eyes?.right;
+      pupil.position.set(
+        front + extent.x * 0.028,
+        eyeY + Math.sin(THREE.MathUtils.degToRad(gaze?.vertical ?? 0)) * extent.y * 0.055 * aperture,
+        eyeZ + Math.sin(THREE.MathUtils.degToRad(gaze?.horizontal ?? 0)) * extent.z * 0.085,
+      );
+      pupil.scale.set(extent.x * 0.012, extent.y * 0.048 * Math.min(1.3, aperture), extent.z * 0.05);
+    }
+    placePupil(pose?.eyes);
+    const raw: THREE.TypedArray = readBufferAttribute(CARTOON_PUPIL_SPHERE_TEMPLATE, "position").array;
+    const vertices: THREE.BufferAttribute = readBufferAttribute(pupil.geometry, "position");
+    pupils.push((eyes: AutoMovieRenderHumanCartoon.IHeadPose["eyes"] | undefined): void => {
+      vertices.copyArray(raw);
+      placePupil(eyes);
+      mountHumanCartoonMark(pupil, head);
+    });
     const browPoints: THREE.Vector3[] = Array.from(
       { length: 5 },
       (_: unknown, i: number): THREE.Vector3 => {
@@ -387,16 +377,11 @@ export function buildHumanCartoonFace(
       }
       if (i < 16) {
         const a: number = i * 2;
-        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        if (i !== 0) indices.push(a, a + 1, a + 2);
+        if (i !== 15) indices.push(a + 1, a + 3, a + 2);
       }
     }
-    const geometry: THREE.BufferGeometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(positions, 3),
-    );
-    geometry.setIndex(indices);
-    mesh("mouth.open", geometry, ink);
+    mesh("mouth.open", closeCartoonMouth(positions, indices, extent.x * 0.012), ink);
   } else {
     const points: THREE.Vector3[] = Array.from(
       { length: 13 },
@@ -418,5 +403,10 @@ export function buildHumanCartoonFace(
     dispose();
     throw error;
   }
-  return { object, unsupported, dispose };
+  return {
+    object, unsupported, dispose,
+    look: (eyes: AutoMovieRenderHumanCartoon.IHeadPose["eyes"] | undefined): void => {
+      for (const pupil of pupils) pupil(eyes);
+    },
+  };
 }

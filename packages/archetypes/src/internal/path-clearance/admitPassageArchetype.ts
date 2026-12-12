@@ -1,21 +1,24 @@
-import { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
+import { conflictsPassageArchetype } from "./conflictsPassageArchetype";
 
 /** Admit a passage: refuse its first conflict. */
-export function admitPassageArchetype(archetype: string, props: AutoMovieArchetypePassage.IProps): void {
-  const found: AutoMovieArchetypePassage.IConflict[] = AutoMovieArchetypePassage.conflicts(
-    archetype,
-    props,
-  );
-  if (found.length === 0) return;
-  const first: AutoMovieArchetypePassage.IConflict = found[0]!;
+export function admitPassageArchetype(
+  archetype: string,
+  props: AutoMovieArchetypePassage.IProps,
+): AutoMovieArchetype.IAdmission<null> {
+  const found = conflictsPassageArchetype(archetype, props);
+  if (!found.success) return found;
+  const first: AutoMovieArchetypePassage.IConflict | undefined = found.value[0];
+  if (first === undefined) return { success: true, value: null };
   const ids: string[] = props.participants.map(
     (participant: AutoMovieArchetypePassage.IParticipant): string => participant.id,
   );
   const routed: number = ids.includes(first.other)
     ? ids.indexOf(first.other)
     : ids.indexOf(first.subject);
-  throw new AutoMovieArchetypeRefusal({
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype,
     axis: `participants[${routed}].plan`,

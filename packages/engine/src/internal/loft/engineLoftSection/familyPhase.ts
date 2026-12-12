@@ -1,6 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftSectionLegacy,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
+  IAutoMovieResult,
   IAutoMovieViewSectionField,
 } from "@automovie/interface";
 
@@ -11,7 +14,7 @@ import type { Family } from "./Family";
 /** Read a complete endpoint family's values without station derivatives. */
 export function familyPhase(
   field: Family,
-): (phi: number) => IAutoMovieLoftSectionPhase {
+): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase>, IAutoMovieGeometryError, null> {
   // Point and derivative readers must keep the same declared native geometry.
   if (field.kind === "native")
     return nativePhase({
@@ -55,5 +58,9 @@ export function familyPhase(
     order: field.order,
     rows: [field.rows[0]],
   };
-  return (phi: number): IAutoMovieLoftSectionPhase => legacyPhase(basis, phi);
+  return {
+    success: true,
+    value: (phi: number): IAutoMovieResult<IAutoMovieLoftSectionPhase, IAutoMovieGeometryError, null> =>
+      ({ success: true, value: legacyPhase(basis, phi) }),
+  };
 }

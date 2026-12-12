@@ -10,17 +10,17 @@ const CYLINDER: IAutoMovieSolidSurface = {
   orientation: 1,
   domain: [0, 10],
   period: 2 * Math.PI,
-  jet: (u: number, psi: number): IAutoMovieSolidSurface.IJet => {
+  jet(u: number, psi: number): ReturnType<IAutoMovieSolidSurface["jet"]> {
     const c = Math.cos(psi);
     const s = Math.sin(psi);
-    return {
+    return { success: true, value: {
       p: [c, u, s],
       u: [0, 1, 0],
       v: [-s, 0, c],
       uu: [0, 0, 0],
       uv: [0, 0, 0],
       vv: [-c, 0, -s],
-    };
+    } };
   },
 };
 
@@ -38,11 +38,13 @@ describe("createConstructionSkinCut", (): void => {
     assert.equal(result.success, true);
     if (!result.success) return;
 
-    assert.ok(Math.abs(result.value.reach[0] - 4.5) <= 1e-12);
-    assert.ok(Math.abs(result.value.reach[1] - 5.5) <= 1e-12);
+    assert.ok(Math.abs(result.value.reach.minimum - 4.5) <= 1e-12);
+    assert.ok(Math.abs(result.value.reach.maximum - 5.5) <= 1e-12);
 
     for (const psi of [0, 0.7, Math.PI / 2, 2.3]) {
-      const [u, du, ddu] = result.value.at(psi);
+      const reading = result.value.at(psi);
+      assert.ok(reading.success);
+      const { station: u, first: du, second: ddu } = reading.value;
       assert.ok(Math.abs(u - (5 - 0.5 * Math.cos(psi))) <= 1e-12, `u@${psi}: ${u}`);
       assert.ok(Math.abs(du - 0.5 * Math.sin(psi)) <= 1e-12, `du@${psi}: ${du}`);
       assert.ok(Math.abs(ddu - 0.5 * Math.cos(psi)) <= 1e-12, `ddu@${psi}: ${ddu}`);

@@ -1,23 +1,26 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Resolve an authored share or named event to seconds from the action start.
  */
 export function prepareReadHumanTime(
   motion: Pick<IAutoMovieMotionHumanPrepared, "events" | "end">,
-): (instant: number | string) => number {
-  return (instant: number | string): number => {
-    if (typeof instant === "number") return instant * motion.end;
+  filmTime?: number,
+): (instant: number | string) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  return (instant: number | string): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+    if (typeof instant === "number") return { success: true, value: instant * motion.end };
     const event: IAutoMovieMotionEvent | undefined = motion.events.find(
       (each: IAutoMovieMotionEvent): boolean => each.name === instant,
     );
     if (event === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "cut",
         axis: "event",
         value: instant,
@@ -29,7 +32,7 @@ export function prepareReadHumanTime(
         },
         reason: `the action publishes no event named ${instant}`,
         fix: "name one of the action's events, or give the instant as a share from 0 to 1",
-      });
-    return event.time;
+      }, filmTime);
+    return { success: true, value: event.time };
   };
 }

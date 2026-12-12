@@ -88,8 +88,9 @@ test("lists a material's texture sources by slot", async (): Promise<void> => {
     rows: ReturnType<typeof AutoMovieRenderMaterial.readMaterialTextureSources>,
   ): ReturnType<
     typeof AutoMovieEngineRenderTexture.measureAutoMovieRenderTextureClosure
-  >[number][] {
-    return AutoMovieEngineRenderTexture.measureAutoMovieRenderTextureClosure({
+  >["value"] {
+    const measured: ReturnType<typeof AutoMovieEngineRenderTexture.measureAutoMovieRenderTextureClosure> =
+      AutoMovieEngineRenderTexture.measureAutoMovieRenderTextureClosure({
       materials: [],
       sources: [],
       environment: null,
@@ -101,6 +102,8 @@ test("lists a material's texture sources by slot", async (): Promise<void> => {
         runtimeTextures: rows,
       },
     });
+    assert.ok(measured.success);
+    return measured.value;
   }
   function bytes(
     rows: ReturnType<typeof AutoMovieRenderMaterial.readMaterialTextureSources>,
@@ -109,7 +112,7 @@ test("lists a material's texture sources by slot", async (): Promise<void> => {
       (
         row: ReturnType<
           typeof AutoMovieEngineRenderTexture.measureAutoMovieRenderTextureClosure
-        >[number],
+        >["value"][number],
       ): number | null => row.bytes,
     );
   }

@@ -24,12 +24,15 @@ function actorOf(skeleton: null): IAutoMovieGeometryActorReader.ICompiledActor {
 describe("prepareActorSelector", (): void => {
   test("a selector without a bone reads the spatial position", (): void => {
     const selector = { kind: "actor", actor: "hero" } as Extract<IAutoMovieGeometrySelector, { kind: "actor" }>;
-    assert.equal(prepareActorSelector(selector, actorOf(null))(SPATIAL), SPATIAL.position);
+    assert.equal(prepareActorSelector(selector, actorOf(null))(SPATIAL).value, SPATIAL.position);
   });
 
   test("a bone on an unrigged actor binds and refuses when read", (): void => {
     const selector = { kind: "actor", actor: "hero", bone: "head" } as Extract<IAutoMovieGeometrySelector, { kind: "actor" }>;
     const read = prepareActorSelector(selector, actorOf(null));
-    assert.throws(() => read(SPATIAL), /Actor "hero" has no skeleton, so bone "head" cannot resolve\./);
+    const rejected = read(SPATIAL);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /Actor "hero" has no skeleton, so bone "head" cannot resolve\./);
   });
 });

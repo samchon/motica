@@ -1,7 +1,7 @@
 import type {
   IAutoMovieBeatEndFootPlant,
   IAutoMovieFootfall,
-  IAutoMoviePerformedShotSuccess,
+  IAutoMoviePerformedShot,
 } from "@automovie/interface";
 
 import { AutoMovieEngineText } from "../../text/AutoMovieEngineText";
@@ -17,7 +17,7 @@ import { eventTimeKey } from "../actor-performance/eventTimeKey";
  * the foot was already down and nothing struck the ground.
  */
 export function performShotFootfalls(
-  plants: IAutoMoviePerformedShotSuccess["plants"],
+  plants: IAutoMoviePerformedShot.IPlant[],
 ): IAutoMovieFootfall[] {
   const footfalls: IAutoMovieFootfall[] = [];
   for (const entry of plants)

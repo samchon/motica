@@ -1,12 +1,13 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareTwoBonePlacement } from "../internal/motion-chain/prepareTwoBonePlacement";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Places a two-bone limb, such as an arm, a leg or a boom, so its end meets a
@@ -115,9 +116,7 @@ export namespace AutoMovieEngineMotionTwoBone {
    */
   export function prepare(
     job: IJob,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareTwoBonePlacement(job);
+  ): IAutoMovieResult<IPrepared, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareTwoBonePlacement(job));
   }
 }

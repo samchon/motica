@@ -24,10 +24,13 @@ import { householdCases } from "./householdCases";
 import { jumpCases } from "./jumpCases";
 import { locomotionCases } from "./locomotionCases";
 import { martialArtCases } from "./martialArtCases";
+import { matCases } from "./matCases";
 import { motionDiversityCases } from "./motionDiversityCases";
+import { pushPullCases } from "./pushPullCases";
 import { racketCases } from "./racketCases";
 import { reactionCases } from "./reactionCases";
 import { selfCases } from "./selfCases";
+import { stageFightCases } from "./stageFightCases";
 import { stairsCases } from "./stairsCases";
 import { standCases } from "./standCases";
 import { stretchCases } from "./stretchCases";
@@ -154,6 +157,8 @@ export function prepareMotionCaptureCases(
       return strikingCases("striking-redirect", only);
     case "striking-fooled":
       return strikingCases("striking-fooled", only);
+    case "striking-check":
+      return strikingCases("striking-check", only);
     case "striking-knee":
       return strikingCases("striking-knee", only);
     case "striking-air":
@@ -196,6 +201,10 @@ export function prepareMotionCaptureCases(
       return grappleCases();
     case "grapple-sweep":
       return grappleCases(MotionBodies.SWEEP);
+    case "stage-fight":
+      return stageFightCases();
+    case "stage-fight-sweep":
+      return stageFightCases(MotionBodies.SWEEP);
     case "ball":
       return ballStrikeCases();
     case "ball-sweep":
@@ -216,6 +225,10 @@ export function prepareMotionCaptureCases(
       return carryCases();
     case "carry-sweep":
       return carryCases(MotionBodies.SWEEP);
+    case "push-pull":
+      return pushPullCases(undefined, only);
+    case "push-pull-sweep":
+      return pushPullCases(MotionBodies.SWEEP, only);
     case "affection":
       return affectionCases();
     case "affection-sweep":
@@ -228,6 +241,10 @@ export function prepareMotionCaptureCases(
       return exerciseCases();
     case "exercise-sweep":
       return exerciseCases(MotionBodies.SWEEP);
+    case "mat":
+      return matCases();
+    case "mat-sweep":
+      return matCases(MotionBodies.SWEEP);
     case "stretch":
       return stretchCases();
     case "stretch-sweep":

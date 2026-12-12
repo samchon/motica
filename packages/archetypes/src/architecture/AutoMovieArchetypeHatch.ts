@@ -20,13 +20,12 @@ export namespace AutoMovieArchetypeHatch {
    * @param params Optional scene ID and finite mass within the band. The default
    *   ID is `hatch`.
    * @param seed Numeric seed for omitted mass. Omission uses 66.5 kilograms.
-   * @returns The hatch with a fixed 0.762 by 0.9144 metre roof opening.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed mass is inadmissible.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeHatch.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHatch.Affordance,
     AutoMovieArchetypeHatch.Dimension
   > {

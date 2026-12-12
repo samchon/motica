@@ -18,6 +18,8 @@ import type { IAutoMovieMotionHumanForceSustainedInput } from "./IAutoMovieMotio
 import type { IAutoMovieMotionHumanPerformerReader } from "./IAutoMovieMotionHumanPerformerReader";
 import type { IAutoMovieMotionHumanPosture } from "./IAutoMovieMotionHumanPosture";
 import type { IAutoMovieMotionHumanPreparedPosture } from "./IAutoMovieMotionHumanPreparedPosture";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMotionHumanUseTool } from "./IAutoMovieMotionHumanUseTool";
 import type { IAutoMovieMotionHumanVariation } from "./IAutoMovieMotionHumanVariation";
 import type { IAutoMovieMotionPropDrive } from "./IAutoMovieMotionPropDrive";
@@ -39,7 +41,11 @@ export interface IAutoMovieMotionHumanActionPlan {
   /** Admitted goal movements retained when this plan becomes another plan's base. */
   armChoices?: IAutoMovieHumanLimbGoal.Choices;
 
-  /** Duration, seconds; positive. */
+  /**
+   * Duration, seconds; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   end: number;
 
   /** Named instants in seconds from the action start. */
@@ -179,8 +185,15 @@ export interface IAutoMovieMotionHumanActionPlan {
    * Call in dependency order after placement, stop commitment, and flight
    * resolution. The new plan carries the solved posture and contacts. The
    * original stays provisional and can be prepared again after a stop.
+   *
+   * @returns The settled plan and its findings. A refusal retains only the
+   *   usable part of the plan, or `null` if nothing could be placed.
    */
-  prepare?(): IAutoMovieMotionHumanActionPlan;
+  prepare?(): IAutoMovieResult<
+    IAutoMovieMotionHumanActionPlan,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanActionPlan | null
+  >;
 
   /**
    * Verify participant body contacts after the placed body display records
@@ -196,7 +209,7 @@ export interface IAutoMovieMotionHumanActionPlan {
   verifyDisplayed?(
     prepareBones: IAutoMovieMotionHumanPerformerReader["prepareBones"],
     interval?: IAutoMovieMotionHumanActionPlan.IDisplayedInterval,
-  ): void;
+  ): readonly IAutoMovieMotionError[] | undefined;
 
   /** Prepare the posture track's writer after the action is placed and composed. */
   preparePlaced?: IAutoMovieMotionHumanPreparedPosture["preparePlaced"];
@@ -359,15 +372,21 @@ export interface IAutoMovieMotionHumanActionPlan {
 
   /**
    * Receive the flight's whole-body rotation, once, after placement and the
-   * contacts and before any pose is shown, like `stop`: between take-off and
-   * touchdown the plan then returns its posture with that `rotation`
-   * (`IAutoMovieMotionHumanPosture.rotation`). It changes the pose only, never
-   * the duration, the events or the decisive instant.
+   * contacts and before any pose is shown. The returned reader applies that
+   * rotation from take-off to touchdown. The duration, events and decisive
+   * instant still come from this plan.
    *
    * @param rotation The rotation at a second of this action, seconds since its
    *   start.
+   * @returns The settled posture reader or the finding that prevents it.
    */
-  airborne?(rotation: (t: number) => IAutoMovieHumanPostureRotation): void;
+  airborne?(
+    rotation: (t: number) => IAutoMovieHumanPostureRotation,
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanActionPlan.Read,
+    IAutoMovieMotionError,
+    null
+  >;
 }
 
 /** Prepared terms shared by an action plan and its readers. */

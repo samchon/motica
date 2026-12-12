@@ -17,14 +17,13 @@ export namespace AutoMovieArchetypeGoal {
    * @param params The saved kind, optional identifier and any dimensions or
    *   choices the author supplied.
    * @param seed The seed used by the selected producer.
-   * @returns The original model and its contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the saved kind, choice or
-   *   dimension cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeGoal.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGoal.Affordance,
     AutoMovieArchetypeGoal.Dimension
   > {

@@ -10,7 +10,11 @@ import type { IAutoMovieRecoveryImageView } from "./IAutoMovieRecoveryImageView"
  * observation returns.
  */
 export interface IAutoMovieRecoveryImageInput {
-  /** Nonempty identity for the fixed object common to every view. */
+  /**
+   * Nonempty identity for the fixed object common to every view.
+   *
+   * @minLength 1
+   */
   objectId: string;
 
   /** Caller assertion that the object remains fixed throughout the capture. */
@@ -24,6 +28,8 @@ export interface IAutoMovieRecoveryImageInput {
 
   /**
    * Nonempty identity of the shared right-handed millimetre coordinate frame.
+   *
+   * @minLength 1
    */
   frame: string;
 

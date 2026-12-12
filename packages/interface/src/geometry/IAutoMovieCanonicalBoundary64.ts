@@ -13,13 +13,27 @@ export namespace IAutoMovieCanonicalBoundary64 {
    * and differ. Authority is a caller-owned identity, not a position.
    */
   export interface IInterval {
-    /** Nonempty caller-owned boundary identity, shared by exact string match. */
+    /**
+     * Nonempty caller-owned boundary identity, shared by exact string match.
+     *
+     * @minLength 1
+     */
     authority: string;
 
-    /** Finite initial canonical phase in [0,1]; directed order is preserved. */
+    /**
+     * Finite initial canonical phase in [0,1]; directed order is preserved.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     start: number;
 
-    /** Finite terminal canonical phase in [0,1], distinct from start. */
+    /**
+     * Finite terminal canonical phase in [0,1], distinct from start.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     end: number;
   }
 
@@ -80,6 +94,9 @@ export namespace IAutoMovieCanonicalBoundary64 {
      * Finite authored local coordinate in [0,1]. Entries increase strictly,
      * include both endpoints, and retain their exact original coordinates when
      * inverted.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     local: number;
     /**
@@ -95,21 +112,31 @@ export namespace IAutoMovieCanonicalBoundary64 {
     /**
      * Nonempty use identifier unique across the input list; duplicate IDs throw
      * even under different authorities.
+     *
+     * @minLength 1
      */
     id: string;
     /**
      * Nonempty caller-declared boundary identity. Uses with this exact string
      * share a partition.
+     *
+     * @minLength 1
      */
     authority: string;
     /**
      * Directed initial canonical coordinate, finite in [0,1] and distinct from
      * end.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     start: number;
     /**
      * Directed final canonical coordinate, finite in [0,1]; may be less than
      * start to reverse the restriction.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     end: number;
     /**
@@ -127,6 +154,9 @@ export namespace IAutoMovieCanonicalBoundary64 {
     /**
      * Lower normalized endpoint of the open atom; finite in [0,1] and strictly
      * below end.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     start: number;
     /**

@@ -6,16 +6,28 @@ import type {
   IAutoMovieMotionHumanPreparedContact,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+
 export function prepareHumanKeyedSupportContactOwner(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTarget,
 ): IAutoMovieMotionHumanPreparedContact["support"] {
-  if (target.type === "offset" || target.type === "turn") return prepareHumanKeyedSupportContactOwner(context, target.of);
+  // A target laid on another follows it to the entity it names: an offset, a
+  // turn, or a patch of a surface. A patch about a person's region bears on
+  // that person, and one about a point or a shadow on the ground.
+  if (target.type === "offset" || target.type === "turn")
+    return prepareHumanKeyedSupportContactOwner(context, target.of);
+  if (target.type === "surfacePatch")
+    return "type" in target.of
+      ? prepareHumanKeyedSupportContactOwner(context, target.of)
+      : target.of.kind === "person"
+        ? { kind: "person", subject: target.of.subject, type: "region", region: target.of.region }
+        : { kind: "ground" };
   if (target.type !== "root" && target.type !== "site" && target.type !== "link")
     return { kind: "ground" };
   const subject: string = target.entity ?? context.subject;
   try {
-    context.performer(subject);
+    if (subject !== context.subject) context.performer(subject);
     return target.type === "site"
       ? {
           kind: "person",
@@ -32,7 +44,7 @@ export function prepareHumanKeyedSupportContactOwner(
             : "hips",
         };
   } catch (error: unknown) {
-    if (!(error instanceof Error)) throw error;
+    if (!isHumanMissing(error, "performer", subject)) throw error;
     return target.type === "site"
       ? { kind: "prop", subject, point: target.site }
       : { kind: "prop", subject };

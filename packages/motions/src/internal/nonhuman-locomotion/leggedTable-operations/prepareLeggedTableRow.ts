@@ -3,7 +3,7 @@ import type {
   IAutoMovieMotionLegged,
 } from "@automovie/interface";
 
-import type { IDuties } from "./IDuties";
+import type { LeggedTableDuties } from "./LeggedTableDuties";
 import type { ILeggedTableReading } from "./ILeggedTableReading";
 import type { ILeggedTableSlot } from "./ILeggedTableSlot";
 import { limb } from "./limb";
@@ -23,7 +23,7 @@ export function prepareLeggedTableRow<Gait extends string, Effector extends stri
   reading: ILeggedTableReading<Gait, Effector>,
   name: Gait,
   lead: IAutoMovieMotionLegged.Lead,
-  duties: IDuties,
+  duties: LeggedTableDuties,
 ): (speed: number) => ILeggedTableSlot[] {
   const phases: Readonly<Record<Effector, number>> = readLeggedTableGait(
     reading,

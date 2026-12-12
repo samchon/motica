@@ -5,7 +5,7 @@ import type { AutoMovieArchetypeEquineScramble } from "../../animals/AutoMovieAr
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { IEquineEdgeEdge } from "../equine-body-placement/IEquineEdgeEdge";
 import type { IEquineLateralWindow } from "../equine-body-placement/IEquineLateralWindow";
@@ -15,6 +15,7 @@ import { admitEquineScrambleArchetype } from "../equine-body-placement/admitEqui
 import { ofEquineEdge } from "../equine-body-placement/ofEquineEdge";
 import type { IEquineJumpRequest } from "../equine-flight/IEquineJumpRequest";
 import { admitEquineJump } from "../equine-flight/admitEquineJump";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { EquineFootworkTechnique } from "./EquineFootworkTechnique";
 import type { IEquineFootworkInstant } from "./IEquineFootworkInstant";
 import type { IEquineFootworkPlan } from "./IEquineFootworkPlan";
@@ -34,11 +35,7 @@ import type { IEquineFootworkSlide } from "./IEquineFootworkSlide";
  * @param reach The fore limb's length, attachment to hoof, metres, which
  * bounds a scramble's climb per bound.
  * @param tail The rigid tail, which bounds a bank slide's sit.
- * @returns Independent registration for the gait selector, event reader, goal
- * sampler, lateral headings and the jump request.
- * @throws {AutoMovieArchetypeRefusal} For an unsupported animal, travel
- * context, inconsistent authored timing, an inadmissible lateral figure,
- * jump or baulk, or a second jump.
+ * @returns The registered techniques or the finding from their authored leg.
  */
 export function prepareEquineFootwork(
   archetype: string,
@@ -53,7 +50,7 @@ export function prepareEquineFootwork(
   >,
   reach: number,
   tail: AutoMovieArchetypeEquineBank.ITail,
-): IEquineFootworkPlan {
+): AutoMovieArchetype.IAdmission<IEquineFootworkPlan> {
   const backing: Set<number> = new Set();
   const lateral: IEquineLateralWindow[] = [];
   const bank: AutoMovieArchetypeEquineBank.IWindow[] = [];
@@ -67,9 +64,9 @@ export function prepareEquineFootwork(
     const technique: EquineFootworkTechnique | undefined = leg.equineFootwork;
     if (technique === undefined) continue;
     if (technique === null)
-      refuse(index, "Equine footwork requires an authored technique record");
+      return refuse(index, "Equine footwork requires an authored technique record");
     if (archetype !== "horse" && archetype !== "pony")
-      refuse(index, "Equine footwork requires a horse or pony source");
+      return refuse(index, "Equine footwork requires a horse or pony source");
     const span: AutoMovieArchetypeTrajectory.ILegSpan = plan.legSpans[index]!;
     const first: number = plan.when(span.from);
     const end: number = plan.when(span.from + span.span);
@@ -79,7 +76,7 @@ export function prepareEquineFootwork(
       technique.kind === "half-pass" ||
       technique.kind === "pirouette"
     ) {
-      const window: IEquineLateralWindow = admitEquineLateral(
+      const admitted: AutoMovieArchetype.IAdmission<IEquineLateralWindow> = admitEquineLateral(
         archetype,
         index,
         leg,
@@ -88,6 +85,8 @@ export function prepareEquineFootwork(
         hooves,
         centred,
       );
+      if (!admitted.success) return admitted;
+      const window: IEquineLateralWindow = admitted.value;
       lateral.push(window);
       cues.push(
         { time: window.from, label: `${window.kind}Start` },
@@ -96,7 +95,7 @@ export function prepareEquineFootwork(
       continue;
     }
     if (technique.kind === "jump" || technique.kind === "baulk") {
-      const request: IEquineJumpRequest | undefined = admitEquineJump(
+      const admitted: AutoMovieArchetype.IAdmission<IEquineJumpRequest | undefined> = admitEquineJump(
         archetype,
         index,
         leg,
@@ -104,17 +103,19 @@ export function prepareEquineFootwork(
         plan,
         trajectory.footing,
       );
+      if (!admitted.success) return admitted;
+      const request: IEquineJumpRequest | undefined = admitted.value;
       if (request === undefined)
         cues.push(
           { time: end, label: "baulkStop" },
           { time: end + leg.pause!, label: "baulkSettle" },
         );
-      else if (jump !== undefined) refuse(index, "One ride plans one jump");
+      else if (jump !== undefined) return refuse(index, "One ride plans one jump");
       else jump = request;
       continue;
     }
     if (technique.kind === "bank-slide") {
-      const window: AutoMovieArchetypeEquineBank.IWindow =
+      const admitted: AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineBank.IWindow> =
         admitEquineBankArchetype(
           archetype,
           index,
@@ -126,6 +127,8 @@ export function prepareEquineFootwork(
           hooves.leftHind.z,
           tail,
         );
+      if (!admitted.success) return admitted;
+      const window: AutoMovieArchetypeEquineBank.IWindow = admitted.value;
       bank.push(window);
       edges.push(...ofEquineEdge(trajectory.legs, index, plan, hooves));
       cues.push(
@@ -137,7 +140,7 @@ export function prepareEquineFootwork(
       continue;
     }
     if (technique.kind === "bank-scramble") {
-      const window: AutoMovieArchetypeEquineScramble.IWindow =
+      const admitted: AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineScramble.IWindow> =
         admitEquineScrambleArchetype(
           archetype,
           index,
@@ -148,6 +151,8 @@ export function prepareEquineFootwork(
           trajectory.footing,
           reach,
         );
+      if (!admitted.success) return admitted;
+      const window: AutoMovieArchetypeEquineScramble.IWindow = admitted.value;
       scramble.push(window);
       edges.push(...ofEquineEdge(trajectory.legs, index, plan, hooves));
       cues.push(
@@ -162,7 +167,7 @@ export function prepareEquineFootwork(
       continue;
     }
     if (leg.kind !== "straight" || (leg.rise ?? 0) !== 0)
-      refuse(index, "Equine footwork requires a level straight trajectory leg");
+      return refuse(index, "Equine footwork requires a level straight trajectory leg");
     switch (technique.kind) {
       case "rein-back": {
         if (
@@ -171,7 +176,7 @@ export function prepareEquineFootwork(
           plan.at(first).speed !== 0 ||
           plan.at(end).speed !== 0
         )
-          refuse(
+          return refuse(
             index,
             "Rein-back requires a backward walk from rest to rest",
           );
@@ -193,7 +198,7 @@ export function prepareEquineFootwork(
           plan.at(from).speed <= plan.at(contact).speed ||
           plan.at(contact).speed <= 0
         )
-          refuse(
+          return refuse(
             index,
             "A slide needs an entry and positive stance advance inside a terminal deceleration to rest",
           );
@@ -201,10 +206,10 @@ export function prepareEquineFootwork(
         break;
       }
       default:
-        refuse(index, "Unknown equine footwork");
+        return refuse(index, "Unknown equine footwork");
     }
   }
-  return {
+  const value: IEquineFootworkPlan = {
     backing,
     instants: [
       ...cues,
@@ -226,12 +231,13 @@ export function prepareEquineFootwork(
     distance: (t: number): number => plan.at(t).distance,
     ...(jump === undefined ? {} : { jump }),
   };
+  return { success: true, value };
 
   /**
    * Report the authored leg that cannot supply the requested footwork.
    */
-  function refuse(index: number, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+  function refuse(index: number, reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: `legs[${index}].equineFootwork`,

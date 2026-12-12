@@ -22,7 +22,7 @@ import { warped } from "./walk-tempo/warped";
  * alike.
  *
  * @param plan The stepping plan; its heel strikes are the events named
- *   `leftHeelStrike<n>` and `rightHeelStrike<n>`.
+ *   numbered heel or forefoot strikes.
  * @param stretch The share by which step `index`, from 0, lasts longer than
  *   planned; negative for shorter. With the limp's share added, it is held
  *   within `walkTempo.HOLD` either way.

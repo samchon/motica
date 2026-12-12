@@ -2,15 +2,16 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEnginePhysics, AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMoviePhysicalShape, IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMoviePhysicalShape, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { UP } from "../world-axes/UP";
 import { createMedalArchetype } from "./createMedalArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createMedalArchetype", (): void => {
   test("hangs the disc from the bottom of its ribbon and wears it on the disc's back", (): void => {
-    const model: ReturnType<typeof createMedalArchetype> = createMedalArchetype({}, 19);
+    const model: Extract<ReturnType<typeof createMedalArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(createMedalArchetype({}, 19));
     const { ribbon, diameter, mass }: typeof model.dimensions = model.dimensions;
     assert.ok(
       ribbon !== undefined && diameter !== undefined && mass !== undefined,
@@ -45,7 +46,7 @@ describe("createMedalArchetype", (): void => {
     ];
     for (const ribbon of [0.4, 0.5]) for (const diameter of [0.07, 0.085]) cases.push([ribbon, diameter, undefined]);
     for (const [ribbon, diameter, seed] of cases) {
-      const medal = createMedalArchetype(ribbon === undefined || diameter === undefined ? {} : { ribbon, diameter }, seed);
+      const medal = requireArchetypeFixture(createMedalArchetype(ribbon === undefined || diameter === undefined ? {} : { ribbon, diameter }, seed));
       const label: string = `${ribbon} ${diameter} ${seed}`;
       const shapes: IAutoMoviePhysicalShape[] = medal.shapes();
       const hold: IAutoMovieAffordance = medal.affordance("hold");

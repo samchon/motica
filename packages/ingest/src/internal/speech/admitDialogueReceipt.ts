@@ -10,6 +10,7 @@ import type {
   IAutoMovieProductionTtsReceipt,
 } from "@automovie/interface";
 
+import { formatCount } from "../text/formatCount";
 import { decodeWaveAudio } from "../wave/decodeWaveAudio";
 import { resampleProductionAudio } from "../wave/resampleProductionAudio";
 
@@ -57,7 +58,7 @@ export function admitDialogueReceipt(
   if (native.sourceFrames !== receipt.sourceSamples)
     fail(
       "sourceSamples",
-      `records ${receipt.sourceSamples} samples, but "${props.pcmPath}" holds ${native.sourceFrames}.`,
+      `records ${formatCount(receipt.sourceSamples, "sample")}, but "${props.pcmPath}" holds ${native.sourceFrames}.`,
     );
   const bytes: Uint8Array = new Uint8Array(native.samples.length * 4);
   const view: DataView = new DataView(bytes.buffer);

@@ -121,7 +121,7 @@ export function prepareSupportFloor(
   const datum: readonly IAutoMovieVector3[] = prepareSupportContactPoints(
     body,
     named,
-  )(entry);
+  )(entry, entryState.pose);
   const held: readonly boolean[] = named.map(
     ({ at: target, ground }: INamed, index: number): boolean => {
       const achieved: IAutoMovieVector3 = datum[index]!;

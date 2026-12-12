@@ -339,8 +339,8 @@ describe("HumanArmTrajectoryAllowances", () => {
     assert.equal(readers.lying(0, 1, "lowerArm", "chest"), true);
     assert.ok(Object.is(readers.allowed(0, 1, p, 0), -0.011));
     assert.ok(Object.is(readers.between(0, 1, p, 0), -0.007));
-    // Declared cross-arm rest without guess returns Infinity on hold and 0 off hold.
-    assert.equal(readers.grasped(0, 1, "lowerArm", "lowerArm", 0), Infinity);
+    // A declared cross-arm rest without a fitted witness adds no overlap.
+    assert.equal(readers.grasped(0, 1, "lowerArm", "lowerArm", 0), 0);
     assert.equal(readers.grasped(0, 0, "lowerArm", "lowerArm", 0), 0);
   });
 });

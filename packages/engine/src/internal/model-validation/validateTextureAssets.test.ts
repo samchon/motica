@@ -23,7 +23,7 @@ function run(input: object): string[] {
     ...input,
   } as unknown as IAutoMovieTextureClosureInput;
   const result = validateTextureAssets(props);
-  const all: IAutoMovieConstraintViolation[] = result.success ? (result.warnings ?? []) : result.violations;
+  const all: IAutoMovieConstraintViolation[] = [...(result.success ? [] : result.errors), ...(result.warnings ?? [])];
   return all.map((v) => v.path);
 }
 

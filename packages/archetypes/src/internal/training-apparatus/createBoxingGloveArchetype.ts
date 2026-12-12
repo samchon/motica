@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeBoxingGlove } from "../../gym/AutoMovieArchetypeBoxingGlove";
 import { BOXING_GLOVE_BANDS } from "./BOXING_GLOVE_BANDS";
@@ -10,6 +11,7 @@ import { BOXING_GLOVE_CUFF } from "./BOXING_GLOVE_CUFF";
 import { BOXING_GLOVE_UNITS } from "./BOXING_GLOVE_UNITS";
 import { BOXING_GLOVE_WEIGHTS } from "./BOXING_GLOVE_WEIGHTS";
 import type { IBoxingGloveWeight } from "./IBoxingGloveWeight";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A boxing glove, lying on its palm with the fist toward `+Z` and the cuff back
@@ -18,16 +20,18 @@ import type { IBoxingGloveWeight } from "./IBoxingGloveWeight";
 export function createBoxingGloveArchetype(
   params: AutoMovieArchetypeBoxingGlove.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBoxingGlove.Affordance,
   AutoMovieArchetypeBoxingGlove.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoxingGlove.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoxingGlove.Dimension>(
       "boxingGlove",
       BOXING_GLOVE_UNITS,
       seed,
       params,
+      errors,
     );
   const weight: IBoxingGloveWeight = draw.model(
     "weight",
@@ -38,6 +42,7 @@ export function createBoxingGloveArchetype(
     ...draw.dimensions(BOXING_GLOVE_BANDS),
     mass: weight.figures.mass,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeBoxingGlove.Affordance,
     AutoMovieArchetypeBoxingGlove.Dimension
@@ -93,5 +98,5 @@ export function createBoxingGloveArchetype(
     width: d.width,
     depth: d.height,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

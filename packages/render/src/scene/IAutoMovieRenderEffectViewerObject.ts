@@ -12,4 +12,10 @@ export interface IAutoMovieRenderEffectViewerObject {
 
   /** Sample one absolute shot time and face particles toward the camera. */
   update(camera: THREE.PerspectiveCamera, time: number): void;
+
+  /**
+   * Release the mesh's geometry, material and instance buffers once; remove
+   * the mesh from its scene first.
+   */
+  dispose(): void;
 }

@@ -4,13 +4,14 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { createLecternArchetype } from "./createLecternArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const dot = (a: IAutoMovieVector3, b: IAutoMovieVector3): number => a.x * b.x + a.y * b.y + a.z * b.z;
 const minus = (a: IAutoMovieVector3, b: IAutoMovieVector3): IAutoMovieVector3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 
 test("lays the reading surface in one plane from the cabinet's front top edge to the full height at its back", (): void => {
   for (const seed of [1, 2, 3]) {
-    const lectern = createLecternArchetype({}, seed);
+    const lectern = requireArchetypeFixture(createLecternArchetype({}, seed));
     const { height, depth, slope } = lectern.dimensions;
     assert.ok(height !== undefined && depth !== undefined && slope !== undefined);
     const top = lectern.affordance("top");
@@ -31,7 +32,7 @@ test("lays the reading surface in one plane from the cabinet's front top edge to
 });
 
 test("hangs the surface slab below the reading plane, its upper face centred on the top contact", (): void => {
-  const lectern = createLecternArchetype({}, 4);
+  const lectern = requireArchetypeFixture(createLecternArchetype({}, 4));
   const surface = lectern.parts.find((part) => part.id === "surface");
   assert.ok(surface?.transform && surface.geometry.type === "primitive" && surface.geometry.shape.type === "box");
   const up = AutoMovieEngineQuaternion.rotateVector(surface.transform.rotation, { x: 0, y: surface.geometry.shape.height / 2, z: 0 });

@@ -5,7 +5,7 @@ import {
   IAutoMovieAnalysisTarget,
   IAutoMovieEnvironmentInstant,
   IAutoMovieHalfSpacePlane,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   type AutoMovieAnalysisComparison,
   type IAutoMovieAnalysisMetricInput,
@@ -79,12 +79,13 @@ export namespace AutoMovieEngineAnalysis {
    * any receiver's energy underflows or overflows. Speech transmission index is
    * unsupported. A run with available levels has one sample per receiver.
    *
-   * Malformed requests throw. A receiver at most 1e-12 metres from any source
-   * also throws.
+   * Malformed requests return field findings. A receiver at most 1e-12 m
+   * from a source leaves the level metrics unresolved and retains the
+   * independent room and partition measurements.
    */
   export function acoustics(
     props: IAutoMovieAnalyzeAcoustics.IProps,
-  ): IAutoMovieAnalysisRun {
+  ): ReturnType<typeof analyzeRoomAcousticsInternal> {
     return analyzeRoomAcousticsInternal(props);
   }
 
@@ -311,7 +312,7 @@ export namespace AutoMovieEngineAnalysis {
    */
   export function validateAnalysisRun(
     props: IAutoMovieValidateAnalysisRun.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateAnalysisRunInternal(props);
   }
 

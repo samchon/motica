@@ -12,6 +12,8 @@ export interface IAutoMovieCurveHierarchyFrame64 {
   /**
    * Unique nonempty hierarchy node key used to resolve transforms and edge
    * endpoints.
+   *
+   * @minLength 1
    */
   bone: string;
 

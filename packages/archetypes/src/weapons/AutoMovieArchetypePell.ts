@@ -17,13 +17,12 @@ export namespace AutoMovieArchetypePell {
    *
    * @param params Any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The pell.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypePell.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePell.Affordance,
     AutoMovieArchetypePell.Dimension
   > {

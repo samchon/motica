@@ -6,7 +6,7 @@ import type {
 import type { PlanPhysicalCoupledTargetsMember } from "./PlanPhysicalCoupledTargetsMember";
 import type { PlanPhysicalCoupledTargetsPlan } from "./PlanPhysicalCoupledTargetsPlan";
 
-export type IPlanPhysicalCoupledTargetsInput = {
+export interface IPlanPhysicalCoupledTargetsInput {
   /**
    * Admitted body profiles and relationship budgets.
    */
@@ -24,4 +24,4 @@ export type IPlanPhysicalCoupledTargetsInput = {
    * Existing world floor lower bound, metres.
    */
   readonly floor: number;
-};
+}

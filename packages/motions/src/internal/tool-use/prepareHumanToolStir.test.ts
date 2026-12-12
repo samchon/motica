@@ -1,10 +1,10 @@
-
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieQuaternion } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanToolStir } from "./prepareHumanToolStir";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const ROTATION: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 const INPUT: Parameters<typeof prepareHumanToolStir>[0] = {
@@ -31,12 +31,12 @@ const INPUT: Parameters<typeof prepareHumanToolStir>[0] = {
 };
 
 test("stir depth is halfway to the rim and radius respects the smaller bound", () => {
-  assert.deepEqual(prepareHumanToolStir(INPUT), {
+  assert.deepEqual(requireMotionValue(prepareHumanToolStir(INPUT)), {
     on: { x: 1, y: 1.75, z: 1.875 },
     radius: 0.125,
   });
   assert.deepEqual(
-    prepareHumanToolStir({ ...INPUT, inside: { ...INPUT.inside, width: 0.25 } }),
+    requireMotionValue(prepareHumanToolStir({ ...INPUT, inside: { ...INPUT.inside, width: 0.25 } })),
     {
       on: { x: 1, y: 1.75, z: 1.9375 },
       radius: 0.0625,
@@ -45,21 +45,11 @@ test("stir depth is halfway to the rim and radius respects the smaller bound", (
 });
 
 test("stir refuses a missing working width and a spoon that only reaches its depth", () => {
-  assert.throws(
-    () => prepareHumanToolStir({
-      ...INPUT,
-      inside: { ...INPUT.inside, width: 0 },
-    }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "on",
-  );
-  assert.throws(
-    () => prepareHumanToolStir({ ...INPUT, length: 0.25 }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "reach" &&
-      error.axis === "prop",
-  );
+  const narrow: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareHumanToolStir({
+    ...INPUT,
+    inside: { ...INPUT.inside, width: 0 },
+  }));
+  assert.deepEqual([narrow.kind, narrow.axis], ["affordance", "on"]);
+  const short: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareHumanToolStir({ ...INPUT, length: 0.25 }));
+  assert.deepEqual([short.kind, short.axis], ["reach", "prop"]);
 });

@@ -9,7 +9,7 @@ import * as THREE from "three";
 import type { IAutoMovieRenderDrawScene } from "../../draw/IAutoMovieRenderDrawScene";
 import type { IAutoMovieRenderInspectionPath } from "../../scene/IAutoMovieRenderInspectionPath";
 import type { IAutoMovieRenderViewerViewpoint } from "../../scene/IAutoMovieRenderViewerViewpoint";
-import { viewerNamedViewpoints } from "../camera-inspection/viewerNamedViewpoints";
+import { INSPECTION_NAMED_VIEWPOINTS } from "../camera-inspection/INSPECTION_NAMED_VIEWPOINTS";
 import type { IInspectionIdentities } from "../inspection-identity/IInspectionIdentities";
 import { INSPECTION_PALETTE } from "../inspection-identity/INSPECTION_PALETTE";
 import { listRenderInspectionPaths } from "../inspection-identity/listRenderInspectionPaths";
@@ -33,7 +33,8 @@ import { readInspectionIdentities } from "../inspection-identity/readInspectionI
  * motion source also makes `trail/route` available for the capture request. Declaring a
  * later kind admits its capture without seeking through the film or inventing a
  * marker at zero; its geometry still comes from `marks` at the drawn second.
- * The subject's build-up, when it declares one, is copied.
+ * The subject's build-up, when it declares one, is copied, and its sound
+ * events, when it lowers any, are lowered here once.
  */
 export function describeDrawScene(
   name: string,
@@ -86,13 +87,18 @@ export function describeDrawScene(
     height: scene.height,
     ...(scene.delivery === undefined ? {} : { delivery: scene.delivery }),
     ...(scene.sound === undefined ? {} : { sound: scene.sound }),
+    ...(scene.prepareSoundEvents !== undefined
+      ? { soundEventPreparation: scene.prepareSoundEvents() }
+      : scene.soundEvents === undefined
+        ? {}
+        : { soundEvents: scene.soundEvents() }),
     ...(scene.cut === undefined ? {} : { cut: scene.cut }),
-    views: [
+    views: [...new Set<string>([
       ...Object.keys(scene.views ?? {}),
-      ...viewerNamedViewpoints().map(
+      ...INSPECTION_NAMED_VIEWPOINTS.map(
         (viewpoint: IAutoMovieRenderViewerViewpoint): string => viewpoint.id,
       ),
-    ],
+    ])],
     drawables: [...boxes].map(
       ([path, box]: [string, THREE.Box3]): IAutoMovieInspectionDrawable => ({
         path,

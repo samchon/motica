@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { buildingInteriorsMeet } from "./buildingInteriorsMeet";
 import { draftBuildingRegion } from "./draftBuildingRegion";
 import type { IBuildingPlansRegion } from "./IBuildingPlansRegion";
 
 function room(x: number, z: number, width: number, depth: number): IBuildingPlansRegion {
-  return draftBuildingRegion({ type: "rectangle", value: { x, z, width, depth } }, "room");
+  return requireArchetypeFixture(draftBuildingRegion({ type: "rectangle", value: { x, z, width, depth } }, "room"));
 }
 
 test("detects rooms whose interiors share area", (): void => {
@@ -24,7 +25,7 @@ test("treats rooms with disjoint bounds as apart, in either order", (): void => 
 });
 
 test("separates an L-shaped room from a room filling its notch", (): void => {
-  const l: IBuildingPlansRegion = draftBuildingRegion(
+  const l: IBuildingPlansRegion = requireArchetypeFixture(draftBuildingRegion(
     {
       type: "polygon",
       value: {
@@ -39,7 +40,7 @@ test("separates an L-shaped room from a room filling its notch", (): void => {
       },
     },
     "l",
-  );
+  ));
   assert.equal(buildingInteriorsMeet(l, room(2, 2, 2, 2)), false);
   assert.equal(buildingInteriorsMeet(l, room(1.5, 1.5, 2, 2)), true);
 });

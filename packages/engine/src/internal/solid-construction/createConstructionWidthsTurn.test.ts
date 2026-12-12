@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
@@ -13,13 +14,13 @@ import { createConstructionWidthsTurn } from "./createConstructionWidthsTurn";
 describe("createConstructionWidthsTurn", () => {
   const surface = (jet: IAutoMovieSolidSurface.IJet, orientation: 1 | -1): IAutoMovieSolidSurface => ({
     name: "s",
-    jet: (): IAutoMovieSolidSurface.IJet => jet,
+    jet: () => ({ success: true, value: jet }),
     orientation,
   });
   const traced = (part: IAutoMovieSolidSurface, host: IAutoMovieSolidSurface, diff: boolean, point: IAutoMovieSolidIntersection.IPoint): IAutoMovieConstructionWidths.ITraced => ({
     curve: { part: "p", host: "h", parameter: { kind: "phase" }, points: [point], winding: 1, partWinding: 1, at: () => point },
     part,
-    host: { name: "h", faces: [host], kept: () => true, across: () => null },
+    host: { name: "h", faces: [host], kept: () => ({ success: true, value: true }), across: () => ({ success: true, value: null }) },
     diff,
   });
   const at = (tangent: AutoMovieVector3Tuple, second: AutoMovieVector3Tuple): IAutoMovieSolidIntersection.IPoint => ({
@@ -34,7 +35,7 @@ describe("createConstructionWidthsTurn", () => {
   const host: IAutoMovieSolidSurface = surface(plane([1, 0, 0], [0, 1, 0]), 1);
   const point: IAutoMovieSolidIntersection.IPoint = at([1, 0, 0], [0, 0, 0]);
   const turn = (part: IAutoMovieSolidSurface, diff: boolean): number =>
-    createConstructionWidthsTurn(traced(part, host, diff, point), point);
+    requireGeometryValue(createConstructionWidthsTurn(traced(part, host, diff, point), point));
 
   test("reads the angle between the two outward normals", () => {
     assert.equal(turn(surface(plane([1, 0, 0], [0, 1, 0]), 1), false), 0);

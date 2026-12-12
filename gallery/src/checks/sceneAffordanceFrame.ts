@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import type { SceneArchetype } from "../scenes/package/SceneArchetype";
+import { requireSceneResult } from "./requireSceneResult";
 
 /**
  * Read a placed prop's affordance where the take displays it: the model is
@@ -28,9 +29,9 @@ export function sceneAffordanceFrame(
   seconds: number,
 ): sceneAffordanceFrame.IPlaced {
   const root: IAutoMovieRigidTransform = performance.prop(subject)(seconds);
-  const site: IAutoMovieAffordance = model
-    .articulate(performance.state(subject)(seconds))
-    .affordance(id);
+  const site: IAutoMovieAffordance = requireSceneResult(
+    model.articulate(performance.state(subject)(seconds)),
+  ).affordance(id);
   return {
     site,
     pose: AutoMovieArchetypeFrame.compose(

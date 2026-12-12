@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -12,7 +14,7 @@ import { prepareLineupReader } from "./prepareLineupReader";
 export function prepareHumanFlightMeasuredLineup(
   body: IAutoMovieMotionHumanBody,
   flight: IPrepareHumanFlightDiveLineupLineupFlight,
-  certify: (hips: IAutoMovieVector3, time: number) => void,
+  certify: (hips: IAutoMovieVector3, time: number) => IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined,
 ): PrepareHumanFlightDiveLineupPlaceLineup {
   return prepareLineupReader(
     flight,

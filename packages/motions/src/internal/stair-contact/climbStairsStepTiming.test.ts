@@ -3,9 +3,10 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { WALK_ROOT_REFERENCE_HIP } from "../locomotion/WALK_ROOT_REFERENCE_HIP";
 import { climbStairsStepTiming } from "./climbStairsStepTiming";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IStairTiming } from "./IStairTiming";
 
 describe("climbStairsStepTiming", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -14,24 +15,23 @@ describe("climbStairsStepTiming", async () => {
     (60 / 90) * Math.sqrt(body.measure.hipHeight / WALK_ROOT_REFERENCE_HIP);
 
   test("computes count + 1 steps for stepOverStep and 2 * count for stepByStep on the similarity-scaled period", () => {
-    const over = climbStairsStepTiming(body, { count: 4, pattern: "stepOverStep" });
+    const over: IStairTiming = requireMotionValue(climbStairsStepTiming(body, { count: 4, pattern: "stepOverStep" }));
     assert.equal(over.steps, 5);
     assert.ok(Math.abs(over.period - expectedPeriod) < 1e-12);
 
-    const byStep = climbStairsStepTiming(body, { count: 4, pattern: "stepByStep" });
+    const byStep: IStairTiming = requireMotionValue(climbStairsStepTiming(body, { count: 4, pattern: "stepByStep" }));
     assert.equal(byStep.steps, 8);
     assert.ok(Math.abs(byStep.period - expectedPeriod) < 1e-12);
   });
 
   test("refuses tread counts rounding below one on the count axis", () => {
     for (const bad of [0, -2, 0.4]) {
-      assert.throws(
-        () => climbStairsStepTiming(body, { count: bad, pattern: "stepOverStep" }),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.axis === "count" &&
-          error.value === bad,
-      );
+      const result: ReturnType<typeof climbStairsStepTiming> =
+        climbStairsStepTiming(body, { count: bad, pattern: "stepOverStep" });
+      assert.equal(result.success, false);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.axis, "count");
+      assert.equal(result.errors[0]?.value, bad);
     }
   });
 });

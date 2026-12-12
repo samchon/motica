@@ -1,10 +1,10 @@
 import type {
   IAutoMovieJointCouplingRatio,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionMechanism } from "../../motion/AutoMovieEngineMotionMechanism";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -13,8 +13,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function mechanismRackPinion(
   props: AutoMovieEngineMotionMechanism.IRackPinion,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieJointCouplingRatio, never>
+  | IKernelRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
   // Jolt's rack and pinion holds θ = r d, with r = 2π / (the rack's travel
   // per pinion turn), which is one over the pitch radius: the rack moves
   // R θ, θ in radians (JoltPhysics 7f019b7,

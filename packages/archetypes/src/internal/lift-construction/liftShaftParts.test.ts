@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieModelPart } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { liftShaftParts } from "./liftShaftParts";
 
 const SHAFT = { thickness: 0.2, width: 2.4, height: 9, openings: [], centerY: 4.5, front: 1.1, back: -1.3, material: "concrete" };
@@ -17,7 +18,7 @@ function box(parts: readonly IAutoMovieModelPart[], id: string) {
 const close = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-12, `${what}: ${a} is not ${b}`);
 
 test("closes the shaft: the side walls run between the plates and hold its full width", (): void => {
-  const parts = liftShaftParts(SHAFT);
+  const parts = requireArchetypeFixture(liftShaftParts(SHAFT));
   assert.deepEqual(parts.map(({ id }) => id), ["front", "back", "side--1", "side-1"]);
   const back = box(parts, "back");
   close(back.minZ, -1.3, "back outer face");
@@ -36,7 +37,7 @@ test("closes the shaft: the side walls run between the plates and hold its full 
 });
 
 test("builds the front wall as a mesh filling the shaft's width and height, a plate thick", (): void => {
-  const [front] = liftShaftParts(SHAFT);
+  const [front] = requireArchetypeFixture(liftShaftParts(SHAFT));
   assert.ok(front?.transform && front.geometry.type === "mesh");
   const { positions } = front.geometry.mesh;
   const axis = (k: number): number[] => positions.filter((_, i) => i % 3 === k);

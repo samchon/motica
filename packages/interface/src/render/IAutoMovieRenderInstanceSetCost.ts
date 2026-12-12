@@ -9,7 +9,7 @@ export interface IAutoMovieRenderInstanceSetCost {
   /** Exact independently regenerable chunk count. */
   chunks: number;
 
-  /** Exact prototype count; a legacy single-prototype set reports one. */
+  /** Exact prototype count; a single-prototype set reports one. */
   prototypes: number;
 
   /**

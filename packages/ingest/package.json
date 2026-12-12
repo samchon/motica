@@ -5,7 +5,7 @@
   "main": "src/index.ts",
   "scripts": {
     "test": "vitest run",
-    "build": "rimraf lib && ttsc",
+    "build": "rimraf lib && ttsc -p tsconfig.build.json && rolldown -c ../../config/rolldown.config.ts",
     "prepack": "node ../../scripts/copy-package-files.ts",
     "evidence": "evidence"
   },
@@ -31,10 +31,11 @@
     "access": "public",
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
+    "module": "lib/index.mjs",
     "exports": {
       ".": {
         "types": "./lib/index.d.ts",
-        "default": "./lib/index.js"
+        "default": "./lib/index.mjs"
       },
       "./package.json": "./package.json"
     }
@@ -53,6 +54,10 @@
     "@wrtnlabs/evidence": "catalog:samchon",
     "@ttsc/evidence": "catalog:samchon",
     "@types/node": "catalog:utils",
+    "rolldown": "catalog:rolldown",
     "vitest": "catalog:vite"
+  },
+  "engines": {
+    "node": ">=22.23.2"
   }
 }

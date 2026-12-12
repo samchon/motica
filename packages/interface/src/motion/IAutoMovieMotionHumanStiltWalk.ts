@@ -25,6 +25,9 @@ export namespace IAutoMovieMotionHumanStiltWalk {
     /**
      * How many steps, a whole number of at least 1; the fewest short steps that
      * reach `to` when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     steps?: number;
   }

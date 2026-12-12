@@ -5,9 +5,11 @@ import { subsurfaceTable } from "./subsurfaceTable";
 
 /**
  * Return the module-shared 64-by-32 red half-float subsurface lookup wrapper.
- * Consumers borrow its immutable sampling/content state; module retention has
- * no explicit final disposal boundary.
- * Returns: The shared texture.
+ *
+ * Consumers borrow its immutable sampling and content state; module retention
+ * has no explicit final disposal boundary.
+ *
+ * @returns The shared texture.
  */
 export function getSubsurfaceTexture(): THREE.DataTexture {
   return SHARED;

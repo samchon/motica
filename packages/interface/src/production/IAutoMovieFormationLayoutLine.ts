@@ -5,10 +5,20 @@ export interface IAutoMovieFormationLayoutLine {
   /** Rectangular line enumerated across files before advancing a rank. */
   kind: "line";
 
-  /** Integer ranks from 1 through count. */
+  /**
+   * Integer ranks from 1 through count.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   ranks: number;
 
-  /** Integer files from 1 through count; ranks times files covers count. */
+  /**
+   * Integer files from 1 through count; ranks times files covers count.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   files: number;
 
   /** Finite inter-slot spacing in meters, strictly above zero. */

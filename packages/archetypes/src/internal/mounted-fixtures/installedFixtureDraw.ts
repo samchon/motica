@@ -1,7 +1,9 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { IAutoMovieArchetypeBand } from "../../core/IAutoMovieArchetypeBand";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import type { FixtureDrawInstalledFamily } from "./FixtureDrawInstalledFamily";
 
 /**
@@ -17,9 +19,7 @@ import type { FixtureDrawInstalledFamily } from "./FixtureDrawInstalledFamily";
  * @param params The fixed dimensions and optional id.
  * @param seed The seed for unfixed dimensions.
  * @param construct The selected producer's construction.
- * @returns The fixture and its contact frames.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside the
- *   selected fixture's bands.
+ * @returns The fixture and its contact frames or independent dimension findings.
  */
 export function installedFixtureDraw<Id extends string, D extends string>(
   family: FixtureDrawInstalledFamily,
@@ -37,12 +37,14 @@ export function installedFixtureDraw<Id extends string, D extends string>(
     builder: AutoMovieArchetypeBuilder<Id, D>,
     dimensions: Partial<Record<D, number>>,
   ) => void,
-): AutoMovieArchetype<Id, D> {
+): AutoMovieArchetype.IConstruction<Id, D> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<D> =
-    new AutoMovieArchetypeDrawSession(family, units, seed, params);
+    new AutoMovieArchetypeDrawSession(family, units, seed, params, errors);
   const measured: Partial<Record<D, number>> & {
     mass?: number;
   } = draw.dimensions(bands, familyBands);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<Id, D> =
     new AutoMovieArchetypeBuilder({
       material: "composite",
@@ -52,5 +54,5 @@ export function installedFixtureDraw<Id extends string, D extends string>(
       draw,
     });
   construct(builder, measured);
-  return builder.build(measured.mass!);
+  return { success: true, value: builder.build(measured.mass!) };
 }

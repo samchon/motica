@@ -4,10 +4,12 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createSwitchArchetype } from "./createSwitchArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createSwitchArchetype", (): void => {
   test("sets a Decora rocker's face on a plate 3 cm larger and presses it at the face's front", (): void => {
-    const rocker = createSwitchArchetype({ kind: "rocker", height: 1.1, size: 0.105, width: 0.04, travel: 0.003, mass: 0.08 });
+    const rocker = requireArchetypeFixture(createSwitchArchetype({ kind: "rocker", height: 1.1, size: 0.105, width: 0.04, travel: 0.003, mass: 0.08 }));
     assert.equal(rocker.name, "light switch");
     box(rocker.parts, "plate", [0.07, 0.135, 0.004], { x: 0, y: 1.1, z: 0.002 });
     box(rocker.parts, "face", [0.04, 0.105, 0.006], { x: 0, y: 1.1, z: 0.007 });
@@ -19,7 +21,7 @@ describe("createSwitchArchetype", (): void => {
   });
 
   test("turns a call button's face as a disc of its diameter standing 4 to 10 mm off the wall", (): void => {
-    const button = createSwitchArchetype({ kind: "button", height: 1, size: 0.025, width: 0.025, travel: 0.002, mass: 0.06 });
+    const button = requireArchetypeFixture(createSwitchArchetype({ kind: "button", height: 1, size: 0.025, width: 0.025, travel: 0.002, mass: 0.06 }));
     assert.equal(button.name, "call button");
     const face: IAutoMovieModelPart | undefined = button.parts.find((part): boolean => part.id === "face");
     assert.ok(face && face.geometry.type === "primitive" && face.geometry.shape.type === "cylinder");
@@ -30,7 +32,7 @@ describe("createSwitchArchetype", (): void => {
   });
 
   test("refuses a rocker size another kind's band admits", (): void => {
-    assert.throws((): unknown => createSwitchArchetype({ kind: "rocker", size: 0.025 }));
+    assertArchetypeRefused(createSwitchArchetype({ kind: "rocker", size: 0.025 }));
   });
 });
 

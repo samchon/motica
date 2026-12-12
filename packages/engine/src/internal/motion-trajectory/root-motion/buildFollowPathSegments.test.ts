@@ -2,14 +2,17 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { buildFollowPathSegments } from "./buildFollowPathSegments";
+import type { IFollowPathSegment } from "./IFollowPathSegment";
 
 describe("buildFollowPathSegments", () => {
   test("cuts a polyline into unit-direction stretches with cumulative arc length", () => {
-    const segments = buildFollowPathSegments([
+    const result: ReturnType<typeof buildFollowPathSegments> = buildFollowPathSegments([
       { x: 0, y: 5, z: 0 },
       { x: 3, y: 9, z: 4 },
       { x: 3, y: 0, z: -2 },
     ]);
+    assert.ok(result.success);
+    const segments: IFollowPathSegment[] = result.value;
     assert.equal(segments.length, 2);
     // The rise in Y is ignored: the first stretch is the 3-4-5 run on the plan.
     assert.deepEqual(segments[0], {
@@ -27,17 +30,28 @@ describe("buildFollowPathSegments", () => {
   });
 
   test("refuses fewer than two waypoints and coincident plan points", () => {
-    assert.throws(() => buildFollowPathSegments([{ x: 0, y: 0, z: 0 }]), /at least two waypoints/);
-    assert.throws(
-      () => buildFollowPathSegments([{ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 1, y: 3, z: 0 }]),
-      /waypoints 1 and 2 coincide/,
-    );
+    const missing: ReturnType<typeof buildFollowPathSegments> =
+      buildFollowPathSegments([{ x: 0, y: 0, z: 0 }]);
+    assert.equal(missing.success, false);
+    assert.match(missing.errors[0]!.reason, /at least two waypoints/);
+    assert.equal(missing.value, null);
+    const coincident: ReturnType<typeof buildFollowPathSegments> = buildFollowPathSegments([
+      { x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, { x: 1, y: 3, z: 0 },
+    ]);
+    assert.equal(coincident.success, false);
+    assert.match(coincident.errors[0]!.reason, /waypoints 1 and 2 coincide/);
+    assert.ok(coincident.value !== null);
+    assert.equal(coincident.value.length, 1);
+    assert.equal(coincident.value[0]!.length, 1);
   });
 
   test("refuses a stretch too short to advance the arc length", () => {
-    assert.throws(
-      () => buildFollowPathSegments([{ x: 0, y: 0, z: 0 }, { x: 1e18, y: 0, z: 0 }, { x: 1e18, y: 0, z: 1e-6 }]),
-      /stretch 1 must advance/,
-    );
+    const result: ReturnType<typeof buildFollowPathSegments> = buildFollowPathSegments([
+      { x: 0, y: 0, z: 0 }, { x: 1e18, y: 0, z: 0 }, { x: 1e18, y: 0, z: 1e-6 },
+    ]);
+    assert.equal(result.success, false);
+    assert.match(result.errors[0]!.reason, /stretch 1 must advance/);
+    assert.ok(result.value !== null);
+    assert.equal(result.value[0]!.length, 1e18);
   });
 });

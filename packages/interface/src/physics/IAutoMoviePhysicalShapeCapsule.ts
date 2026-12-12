@@ -6,9 +6,17 @@ export interface IAutoMoviePhysicalShapeCapsule
   /** Capsule along local Y. */
   kind: "capsule";
 
-  /** Positive metres. */
+  /**
+   * Positive metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
-  /** Nonnegative cylindrical half-length, metres. */
+  /**
+   * Nonnegative cylindrical half-length, metres.
+   *
+   * @minimum 0
+   */
   halfLength: number;
 }

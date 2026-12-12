@@ -1,9 +1,12 @@
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionPhraseDurations,
 } from "@automovie/interface";
 
-import { motionClock } from "../../phase-clock/motionClock";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { motionClockResult } from "../../phase-clock/motionClockResult";
 
 /**
  * A clock with the standard instants of a phrase in time order: `start`,
@@ -12,35 +15,38 @@ import { motionClock } from "../../phase-clock/motionClock";
  * gives every behaviour. A phase of no length puts its two instants at
  * one time, so every phrase has every name and two actions can be aligned by
  * any of them.
- * Parameter durations: The six phase lengths.
- * Returns: The clock.
- * On a negative length, or a phrase of no length.
+ * @param durations The six phase lengths.
+ * @param filmTime Film second at which the phrase begins.
+ * @returns The clock or each invalid duration in phase order.
  */
 export function motionClockPhrase(
   durations: IAutoMovieMotionPhraseDurations,
-): IAutoMovieMotionClock {
-  const wait: number = durations.delay ?? 0;
-  const follow: number = durations.follow ?? 0;
-  const hold: number = durations.hold ?? 0;
-  for (const length of [
-    durations.prepare,
-    wait,
-    durations.attack,
-    follow,
-    hold,
-    durations.retract,
-  ])
-    if (length < 0) throw new Error("A phrase's phase has a negative length");
-  const ready: number = durations.prepare;
-  const strokeStart: number = ready + wait;
-  const stroke: number = strokeStart + durations.attack;
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieMotionClock, IAutoMovieMotionError, null> {
+  const { prepare, delay = 0, attack, follow = 0, hold = 0, retract }: IAutoMovieMotionPhraseDurations = durations;
+  const errors: IAutoMovieMotionError[] = [];
+  for (const [name, length] of Object.entries({ prepare, delay, attack, follow, hold, retract })) {
+    if (length >= 0) continue;
+    errors.push(toHumanMotionError({
+      kind: "parameter",
+      axis: name,
+      value: length,
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
+      reason: `the ${name} phase has a negative length`,
+      fix: "give the phase a nonnegative duration in seconds",
+    }, filmTime));
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  const ready: number = prepare;
+  const strokeStart: number = ready + delay;
+  const stroke: number = strokeStart + attack;
   const strokeEnd: number = stroke + follow;
   const relax: number = strokeEnd + hold;
-  return motionClock(relax + durations.retract, [
+  return motionClockResult(relax + retract, [
     { name: "ready", time: ready },
     { name: "strokeStart", time: strokeStart },
     { name: "stroke", time: stroke },
     { name: "strokeEnd", time: strokeEnd },
     { name: "relax", time: relax },
-  ]);
+  ], filmTime);
 }

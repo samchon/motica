@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanTurnOver } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { support } from "./support";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("support", () => {
   const root = { x: 0.2, y: 0.45, z: -1 };
   // The support reads only the entry root and the named prop's affordances.
   const context = {
+    offset: 0,
     entry: { posture: { root } },
     prop: (id: string) => ({
       prop: {
@@ -23,19 +24,22 @@ describe("support", () => {
     }),
   } as unknown as IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTurnOver>;
   const on = (fields: object): IAutoMovieMotionHumanTurnOver.IOn => fields as IAutoMovieMotionHumanTurnOver.IOn;
-  const refused = (value: string) => (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal &&
-    error.kind === "affordance" &&
-    error.axis === "on" &&
-    error.value === value &&
-    error.reason === `the prop declares no lying surface named ${value}`;
+  function refused(result: ReturnType<typeof support>, value: string): void {
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    const [error]: typeof result.errors = result.errors;
+    assert.equal(error?.kind, "affordance");
+    assert.equal(error?.axis, "on");
+    assert.equal(error?.value, value);
+    assert.equal(error?.reason, `the prop declares no lying surface named ${value}`);
+  }
 
   test("turns over on the surface under the entry root when no prop is named", () => {
-    assert.deepEqual(support(context, undefined), { type: "surface", under: root });
+    assert.deepEqual(requireMotionValue(support(context, undefined)), { type: "surface", under: root });
   });
 
   test("turns over on the prop's named lying surface", () => {
-    assert.deepEqual(support(context, on({ prop: "bed", surface: "mattress" })), {
+    assert.deepEqual(requireMotionValue(support(context, on({ prop: "bed", surface: "mattress" }))), {
       type: "site",
       entity: "bed",
       site: "mattress",
@@ -43,8 +47,8 @@ describe("support", () => {
   });
 
   test("refuses a surface the prop does not declare as one to lie on", () => {
-    assert.throws(() => support(context, on({ prop: "bed", surface: "edge" })), refused("edge"));
-    assert.throws(() => support(context, on({ prop: "bed" })), refused("surface"));
-    assert.throws(() => support(context, on({ prop: "chair", surface: "mattress" })), refused("mattress"));
+    refused(support(context, on({ prop: "bed", surface: "edge" })), "edge");
+    refused(support(context, on({ prop: "bed" })), "surface");
+    refused(support(context, on({ prop: "chair", surface: "mattress" })), "mattress");
   });
 });

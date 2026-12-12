@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftChain } from "../construction/IAutoMovieLoftChain";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieHumanTrunkInputs } from "./IAutoMovieHumanTrunkInputs";
 import type { IAutoMovieHumanTrunkNeckSeat } from "./IAutoMovieHumanTrunkNeckSeat";
 
@@ -34,7 +36,7 @@ export namespace IAutoMovieHumanTrunkSolver {
      * Explicit legacy raw supplier; original solving and metadata never call
      * it.
      */
-    rawNeck?: () => IAutoMovieLoftChain;
+    rawNeck?: () => IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null>;
 
     /**
      * The thigh tape, mm, for the groin width; absent, the references' median

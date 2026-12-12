@@ -5,8 +5,9 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { barEquineEncounter } from "./barEquineEncounter";
 import { findQuadrupedBarrel } from "./findQuadrupedBarrel";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const DOG = AutoMovieArchetypeDog.create({ mass: 22, cohort: "pet" }, 43);
+const DOG = requireArchetypeFixture(AutoMovieArchetypeDog.create({ mass: 22, cohort: "pet" }, 43));
 
 describe("barEquineEncounter", (): void => {
   test("reads the published barrel's ends and oval section with a unit lateral", (): void => {

@@ -11,6 +11,9 @@ export interface IAutoMovieMotionHumanWeaponFeintOutcome {
   /**
    * The share of the delivery shown, in (0, 1): 0.3 for a flinch of the
    * shoulder, 0.6 for a punch drawn back halfway to the target.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   share: number;
 }

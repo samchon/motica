@@ -37,10 +37,10 @@ export function rideEscalatorArchetype(
   >,
   placement: IAutoMovieTransform,
   direction: AutoMovieArchetypeEscalator.RideDirection,
-): AutoMovieArchetypeEscalator.IRideResult {
-  const profile: AutoMovieArchetypeEscalator.IProfile = profileEscalatorArchetype(
-    escalator,
-  );
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEscalator.IRideResult> {
+  const admission = profileEscalatorArchetype(escalator);
+  if (!admission.success) return admission;
+  const profile: AutoMovieArchetypeEscalator.IProfile = admission.value;
   const velocity: number = (direction === "up" ? 1 : -1) * profile.speed;
   const rise: number = Math.sin(profile.angle);
   const run: number = Math.cos(profile.angle);
@@ -53,7 +53,7 @@ export function rideEscalatorArchetype(
   function along(station: number, t: number): IAutoMovieVector3 {
     return stationEscalatorArchetype(profile, station + velocity * t);
   }
-  return {
+  const value: AutoMovieArchetypeEscalator.IRideResult = {
     profile,
     direction,
     tread: (station: number, t: number): IAutoMovieTransform =>
@@ -75,4 +75,5 @@ export function rideEscalatorArchetype(
       });
     },
   };
+  return { success: true, value };
 }

@@ -13,11 +13,11 @@ import { AutoMovieMotionHumanEvaluator } from "../../index";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 import type { AutoMovieMotionHumanExpressive } from "../../expressive/AutoMovieMotionHumanExpressive";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { expressiveCoinVanishReveal } from "./expressiveCoinVanishReveal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * The left hand palms a coin. The empty right hand, entered with the middle
@@ -48,7 +48,7 @@ const PARAMS: AutoMovieMotionHumanExpressive.ICoinVanishReveal = {
 
 describe("expressiveCoinVanishReveal", () => {
   test("shows the empty hand after the opening and ends the display after it", async () => {
-    const plan: IAutoMovieMotionHumanPrepared = expressiveCoinVanishReveal(await context(true));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(expressiveCoinVanishReveal(await context(true)));
     assert.ok(nclose(plan.end, 0.25 + 0.5 + 0.25));
     assert.equal(plan.decisive, "emptyHandShown");
     assert.deepEqual(plan.events.map(({ name }) => name), ["emptyHandShown", "displayEnded"]);
@@ -59,7 +59,7 @@ describe("expressiveCoinVanishReveal", () => {
   });
 
   test("keeps the coin in the left hand over the whole act, with no release", async () => {
-    const plan: IAutoMovieMotionHumanPrepared = expressiveCoinVanishReveal(await context(true));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(expressiveCoinVanishReveal(await context(true)));
     assert.deepEqual(plan.holds.map(({ prop, side }) => [prop, side]), [["coin", "left"]]);
     assert.equal(plan.holds[0]!.start, 0);
     assert.deepEqual([plan.launches.length, plan.mounts.length, plan.wears.length], [0, 0, 0]);
@@ -71,7 +71,7 @@ describe("expressiveCoinVanishReveal", () => {
 
   test("opens the right middle finger for the display and returns it, the gripping finger unchanged", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const plan: IAutoMovieMotionHumanPrepared = expressiveCoinVanishReveal(await context(true));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(expressiveCoinVanishReveal(await context(true)));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
     for (const [at, flexion] of [[0.5, 0], [0, 8], [0.25, 0], [1, 8], [0.75, 0], [0.5, 0]] as const) {
@@ -84,16 +84,10 @@ describe("expressiveCoinVanishReveal", () => {
   test("refuses a coin no hand holds and a displaying hand that holds it", async () => {
     const unheld = await context(false);
     const held = await context(true);
-    const missing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => expressiveCoinVanishReveal(unheld),
-    );
-    assert.deepEqual([missing?.kind, missing?.axis], ["affordance", "coin"]);
-    const occupied: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => expressiveCoinVanishReveal({ ...held, params: { ...PARAMS, side: "left" } }),
-    );
-    assert.deepEqual([occupied?.kind, occupied?.axis], ["affordance", "side"]);
+    const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(expressiveCoinVanishReveal(unheld));
+    assert.deepEqual([missing.kind, missing.axis], ["affordance", "coin"]);
+    const occupied: ReturnType<typeof readMotionFinding> = readMotionFinding(expressiveCoinVanishReveal({ ...held, params: { ...PARAMS, side: "left" } }));
+    assert.deepEqual([occupied.kind, occupied.axis], ["affordance", "side"]);
   });
 });
 

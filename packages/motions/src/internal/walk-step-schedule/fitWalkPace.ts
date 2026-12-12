@@ -1,4 +1,6 @@
-import type { IAutoMovieMotionHumanWalkPace } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanWalkPace, IAutoMovieResult } from "@automovie/interface";
+
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 import type { IWalkPace } from "./IWalkPace";
 import { WALK_PACE_LONGEST } from "./WALK_PACE_LONGEST";
@@ -15,11 +17,12 @@ import { prepareWalkPace } from "./prepareWalkPace";
  * Returns: The timing.
  */
 export function fitWalkPace(
+  context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
   props: IAutoMovieMotionHumanWalkPace.IProps,
   longest: number,
-): IWalkPace {
+): IAutoMovieResult<IWalkPace, IAutoMovieMotionError, null> {
   if (props.travel !== undefined && props.distance >= 1e-6)
-    return fitWalkPaceTravelled(props, props.travel, longest);
+    return fitWalkPaceTravelled(context, props, props.travel, longest);
   const least: number = Math.max(
     props.distance < 1e-6 ? 1 : 2,
     Math.ceil(props.distance / longest - 1e-9),
@@ -37,10 +40,15 @@ export function fitWalkPace(
     steps++
   ) {
     if (pace.last > WALK_PACE_LONGEST)
-      throw new Error(
-        `A walk of ${props.distance.toFixed(3)} m finds no step count whose cruising step is at most ${longest.toFixed(3)} m within ${WALK_PACE_LONGEST} s`,
-      );
+      return humanValidationFailure(context, [{
+        kind: "parameter",
+        axis: "pace",
+        value: pace.last,
+        feasible: { kind: "range", minimum: 0, maximum: WALK_PACE_LONGEST, unit: "s" },
+        reason: `a walk of ${props.distance.toFixed(3)} m finds no step count whose cruising step is at most ${longest.toFixed(3)} m within ${WALK_PACE_LONGEST} s`,
+        fix: "divide the route into shorter walks or choose a gait that can cover it in the supported time",
+      }]);
     pace = prepareWalkPace({ ...props, steps, longest });
   }
-  return pace;
+  return { success: true, value: pace };
 }

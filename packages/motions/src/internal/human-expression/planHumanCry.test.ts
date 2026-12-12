@@ -9,15 +9,15 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { planHumanCry } from "./planHumanCry";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * The documented staging: the right palm covers the cheek from `cover` to
- * `release`, a 4 s hold that carries eight sobs, and the cuts to `stand` and
- * `gesture` open at `release`.
+ * `release`, a 4 s hold that carries eight sobs. A cut to a following action
+ * opens at `release`.
  */
 describe("planHumanCry", () => {
   test("holds the cover for 4 s and spreads eight sobs evenly inside it", async () => {
@@ -46,24 +46,22 @@ describe("planHumanCry", () => {
     assert.ok(hand);
     assert.ok(nclose(hand.start * plan.end, time(plan, "cover")));
     assert.ok(nclose(hand.end * plan.end, time(plan, "release")));
-    assert.equal(plan.interrupts.stand?.[0]?.window.start, "release");
-    assert.equal(plan.interrupts.gesture?.[0]?.window.start, "release");
+    assert.deepEqual(plan.interrupts.any?.map(({ window }) => window), [
+      { start: "release", end: 1 },
+    ]);
   });
 
   test("refuses a right hand occupied at entry", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => planHumanCry(motionActionContext(body, {}, { holds: { right: "bag" } })),
-    );
-    assert.equal(refusal?.kind, "affordance");
-    assert.equal(refusal?.axis, "hand");
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(planHumanCry(motionActionContext(body, {}, { holds: { right: "bag" } })));
+    assert.equal(refusal.kind, "affordance");
+    assert.equal(refusal.axis, "hand");
   });
 });
 
 async function cry(): Promise<IAutoMovieMotionHumanPrepared> {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  return planHumanCry(motionActionContext(body, {}));
+  return requireMotionValue(planHumanCry(motionActionContext(body, {})));
 }
 
 function time(plan: IAutoMovieMotionHumanPrepared, name: string): number {

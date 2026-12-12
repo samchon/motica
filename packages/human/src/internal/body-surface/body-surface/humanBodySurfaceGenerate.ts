@@ -1,35 +1,17 @@
 import type {
-  IAutoMovieHumanApertureSpan,
-  IAutoMovieHumanBodyApertures,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanBodySurface,
-  IAutoMovieHumanConstructionPath,
-  IAutoMovieHumanSurfaceContext,
-  IAutoMovieHumanSurfacePole,
-  IAutoMovieLoftChain,
   IAutoMovieResult,
+  IAutoMovieSolidMesh,
 } from "@automovie/interface";
 
-import type { AutoMovieHumanBodySurfaceContact } from "../../../generation/AutoMovieHumanBodySurfaceContact";
-import type { AutoMovieHumanBodySurfacePoles } from "../../../generation/AutoMovieHumanBodySurfacePoles";
-import { humanLoftMeshCreate } from "../../loft-sampling/loft-mesh/humanLoftMeshCreate";
 import { humanLoftMeshNormals } from "../../loft-sampling/loft-mesh/humanLoftMeshNormals";
-import { humanApertureSpanKey } from "../../root-attachment/aperture-span/humanApertureSpanKey";
-import { humanApertureSpanOf } from "../../root-attachment/aperture-span/humanApertureSpanOf";
-import { humanBodyAperturesPrepare } from "../../root-attachment/body-apertures/humanBodyAperturesPrepare";
-import { humanBodyRootsPolygon } from "../../root-attachment/body-roots/humanBodyRootsPolygon";
-import { humanBodySurfaceContact } from "../body-surface-contact/humanBodySurfaceContact";
 import { humanBodySurfaceContactHeld } from "../body-surface-contact/humanBodySurfaceContactHeld";
-import { HUMAN_BODY_SURFACE_LOFT_LOOP } from "../body-surface-loft/HUMAN_BODY_SURFACE_LOFT_LOOP";
-import { humanBodySurfaceLoft } from "../body-surface-loft/humanBodySurfaceLoft";
-import { humanBodySurfaceLoftJoin } from "../body-surface-loft/humanBodySurfaceLoftJoin";
 import { humanBodySurfaceNormals } from "../body-surface-normals/humanBodySurfaceNormals";
 import { humanBodySurfaceNormalsRingBlend } from "../body-surface-normals/humanBodySurfaceNormalsRingBlend";
-import { humanBodySurfaceOpeningOpen } from "../body-surface-opening/humanBodySurfaceOpeningOpen";
 import { humanBodySurfacePolesDomed } from "../body-surface-poles/humanBodySurfacePolesDomed";
-import { humanBodySurfaceReadChain } from "../body-surface-read/humanBodySurfaceReadChain";
-import { humanBodySurfaceSolidsDraw } from "../body-surface-solids/humanBodySurfaceSolidsDraw";
-import { humanBodySurfaceSolidsNames } from "../body-surface-solids/humanBodySurfaceSolidsNames";
+import { humanBodySurfaceMesh } from "./humanBodySurfaceMesh";
+import type { IHumanBodySurfaceMesh } from "./IHumanBodySurfaceMesh";
 
 /**
  * Loft the whole calibrated body.
@@ -39,143 +21,18 @@ import { humanBodySurfaceSolidsNames } from "../body-surface-solids/humanBodySur
 export function humanBodySurfaceGenerate(
   calibration: IAutoMovieHumanBodyCalibration,
   details: IAutoMovieHumanBodySurface.GenerateDetails = [],
-): IAutoMovieHumanBodySurface.IOutput {
-  const context: IAutoMovieHumanSurfaceContext = {
-    mesh: humanLoftMeshCreate(),
-    chains: new Map(
-      calibration.chains.map(
-        (c: IAutoMovieLoftChain): [string, IAutoMovieLoftChain] => [
-          c.name,
-          c,
-        ],
-      ),
-    ),
-    events: calibration.events,
-    poles: new Map(
-      calibration.poles.map(
-        (
-          p: IAutoMovieHumanSurfacePole,
-        ): [string, IAutoMovieHumanSurfacePole] => [p.chain + ":" + p.end, p],
-      ),
-    ),
-    boundaries: new Map(),
-    tolerance: TOLERANCE,
-    apertures: humanBodyAperturesPrepare(
-      calibration.apertures,
-      calibration.eyes,
-    ),
-    details,
-    indices: new Map(
-      calibration.chains.map(
-        (c: IAutoMovieLoftChain, i: number): [string, number] => [c.name, i],
-      ),
-    ),
-    coordinates: [],
-    roots: new Map(),
-    ends: new Map(),
-    holes: new Map(),
-    rims: new Map(),
-  };
-  for (const appendage of calibration.appendages ?? []) {
-    const list = context.roots.get(appendage.base) ?? [];
-    list.push({
-      appendage,
-      loop: humanBodyRootsPolygon(
-        appendage.root,
-        HUMAN_BODY_SURFACE_LOFT_LOOP,
-        appendage.winding,
-      ),
-    });
-    context.roots.set(appendage.base, list);
-  }
-  // Every opening is a trim on its base chains: the declared one, or the
-  // chains that hold it, split at the ring two of them share
-  // (`AutoMovieHumanApertureSpan`); an eye's along its lid band's outer
-  // edge, one rim point per lid sample, which the lid band's columns start
-  // from. The openings stay listed for the rows refined near them.
-  const spans: [
-    IAutoMovieHumanBodyApertures.IPrepared,
-    IAutoMovieHumanApertureSpan.ISpan,
-  ][] = [];
-  for (const opening of context.apertures) {
-    const spanResult: IAutoMovieResult<IAutoMovieHumanApertureSpan.ISpan> =
-      humanApertureSpanOf(
-        opening,
-        opening.aperture.base !== undefined &&
-          context.chains.has(opening.aperture.base)
-          ? [
-              humanBodySurfaceReadChain(
-                context,
-                opening.aperture.base,
-              ),
-            ]
-          : calibration.chains,
-        calibration.events,
-      );
-    if (!spanResult.success)
-      throw new Error(
-        `Opening ${opening.aperture.name} lies on no chain or pair of chains sharing a ring: ${spanResult.reason}`,
-      );
-    const span: IAutoMovieHumanApertureSpan.ISpan = spanResult.value;
-    if (opening.lid !== null && span.points.length !== opening.edge.length)
-      throw new Error(
-        `Opening ${opening.aperture.name}: ${opening.edge.length - span.points.length} of ${opening.edge.length} lid band edge points have no foot on the skin`,
-      );
-    spans.push([opening, span]);
-    for (const [name, loop] of span.loops) {
-      const list = context.roots.get(name) ?? [];
-      list.push({
-        opening,
-        loop,
-        span:
-          span.chains.length > 1
-            ? humanApertureSpanKey(opening.aperture.name)
-            : undefined,
-      });
-      context.roots.set(name, list);
-    }
-  }
-
-  const contacts: AutoMovieHumanBodySurfaceContact.IEmitted = {
-    webs: [],
-    pinned: new Set(),
-  };
-  const domes: AutoMovieHumanBodySurfacePoles.DomeNormals = new Map();
-  // 1-2. Contact rings and the boundaries they define on both sides.
-  for (const event of calibration.events)
-    humanBodySurfaceContact(context, event, contacts);
-
-  // 3. Every chain between its two boundaries; bases leave their root
-  // loops open.
-  const solids: Set<string> =
-    humanBodySurfaceSolidsNames(calibration);
-  for (const target of calibration.chains)
-    if (!solids.has(target.name)) humanBodySurfaceLoft(context, target, domes);
-
-  // 3a. The solids: every chain a merge names, drawn as trimmed faces and
-  // blends with their rails shared.
-  calibration.diagnostics?.push(
-    ...humanBodySurfaceSolidsDraw(context, calibration),
-  );
-
-  // 3b. Every appendage joined to its base through its strip, and every
-  // opening on a base closed from its trim loop.
-  for (const appendage of calibration.appendages ?? [])
-    humanBodySurfaceLoftJoin(context, appendage);
-  const construction: IAutoMovieHumanConstructionPath[] = [];
-  for (const [opening, span] of spans)
-    construction.push(
-      ...humanBodySurfaceOpeningOpen(
-        context,
-        opening,
-        span,
-        calibration.events,
-      ),
-    );
-  construction.push(...contacts.webs);
-
+): IAutoMovieResult<IAutoMovieHumanBodySurface.IOutput, IAutoMovieSolidMesh.IError> {
+  const built: ReturnType<typeof humanBodySurfaceMesh> =
+    humanBodySurfaceMesh(calibration, details);
+  const { context, contacts, domes, construction }: IHumanBodySurfaceMesh =
+    built.value;
+  const errors: IAutoMovieSolidMesh.IError[] = built.success ? [] : [...built.errors];
+  const warnings: IAutoMovieSolidMesh.IError[] = [...(built.warnings ?? [])];
   const faces: number[] = humanLoftMeshNormals(context.mesh);
-  return {
+  const normals: ReturnType<typeof humanBodySurfaceNormals> = humanBodySurfaceNormals(calibration, context.coordinates, faces);
+  if (normals.warnings !== undefined) warnings.push(...normals.warnings);
+  if (!normals.success) errors.push(...normals.errors);
+  const value: IAutoMovieHumanBodySurface.IOutput = {
     mesh: context.mesh,
     construction,
     rims: context.rims,
@@ -188,11 +45,7 @@ export function humanBodySurfaceGenerate(
           calibration,
           context.coordinates,
           context.mesh.indices,
-          humanBodySurfaceNormals(
-            calibration,
-            context.coordinates,
-            faces,
-          ),
+          normals.value,
         ),
       ),
     ),
@@ -205,9 +58,7 @@ export function humanBodySurfaceGenerate(
       ).fill(Infinity),
     ],
   };
+  return errors.length === 0
+    ? { success: true, value, warnings }
+    : { success: false, value, errors, warnings };
 }
-
-/**
- * Chord tolerance of the station bisection in mm.
- */
-const TOLERANCE: number = 0.5;

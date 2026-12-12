@@ -7,16 +7,13 @@ import { drawGoalBuild } from "./drawGoalBuild";
 export function createBasketballHoopArchetype(
   params: AutoMovieArchetypeBasketballHoop.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBasketballHoop.Affordance,
   AutoMovieArchetypeBasketballHoop.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawGoalBuild<AutoMovieArchetypeBasketballHoop.Affordance>
-  > = drawGoalBuild("basketballHoop", params, seed);
+  const admitted = drawGoalBuild<AutoMovieArchetypeBasketballHoop.Affordance>("basketballHoop", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   buildBasketballHoop(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

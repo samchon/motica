@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionPhasesAt,
   IAutoMovieMotionPhasesCycleSpan,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
@@ -36,22 +38,21 @@ export function measurePhaseLength(
     IAutoMovieMotionPhasesCycleSpan | IAutoMovieMotionPhasesAt
   >,
   repeat: number = 0,
-): IPhaseTimingMeasured {
-  if (typeof length === "number")
-    return { duration: admitPhaseDuration(axis, length), uses: [] };
+): IAutoMovieResult<IPhaseTimingMeasured, IAutoMovieMotionError, null> {
+  if (typeof length === "number") return measured(admitPhaseDuration(axis, length));
   if (length.type === "range") {
     const read: IAutoMovieMotionHumanVariation.IQuantified =
       AutoMovieMotionHumanVariation.quantity(context, {
         range: length.range,
         repeat,
       });
-    return { duration: admitPhaseDuration(axis, read.value), uses: [read.use] };
+    return measured(admitPhaseDuration(axis, read.value), [read.use]);
   }
   if (length.type === "scaled")
-    return { duration: readScaledPhaseLength(context, axis, length), uses: [] };
+    return measured(readScaledPhaseLength(context, axis, length));
   if (length.type === "action-tempo")
-    return { duration: admitPhaseDuration(axis, length.seconds * (context.tempo ?? 1)), uses: [] };
-  const timed: IAutoMovieMotionHumanVariation.IAccurate =
+    return measured(admitPhaseDuration(axis, length.seconds * (context.tempo ?? 1)));
+  const timed: ReturnType<typeof AutoMovieMotionHumanVariation.accuracy> =
     length.type === "aimed"
       ? AutoMovieMotionHumanVariation.accuracy(context, {
           distance: length.reach,
@@ -61,5 +62,13 @@ export function measurePhaseLength(
           distance: length.reach,
           target: 0,
         });
-  return { duration: timed.duration, uses: timed.uses };
+  if (!timed.success) return timed;
+  return { ...timed, value: { duration: timed.value.duration, uses: timed.value.uses } };
+
+  function measured(
+    duration: IAutoMovieResult<number, IAutoMovieMotionError, null>,
+    uses: readonly IAutoMovieMotionHumanVariation.IUse[] = [],
+  ): IAutoMovieResult<IPhaseTimingMeasured, IAutoMovieMotionError, null> {
+    return duration.success ? { ...duration, value: { duration: duration.value, uses } } : duration;
+  }
 }

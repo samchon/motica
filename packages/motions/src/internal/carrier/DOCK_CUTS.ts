@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/index";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Both destination plants are available to a standing continuation. */
 export const DOCK_CUTS: IAutoMovieMotionHumanPrepared["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

@@ -3,8 +3,9 @@ import { test } from "vitest";
 import { AutoMovieEngineFilmTolerance, AutoMovieEngineGravity } from "@automovie/engine";
 import type { IAutoMovieMotionHumanFlight } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepare } from "./prepare";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const G: number = AutoMovieEngineGravity.STANDARD;
 const MASS: number = 60;
@@ -19,7 +20,8 @@ const BED: IAutoMovieMotionHumanFlight.IBed = {
 
 test("grows each apex by the kept height plus the push, up to the asked apex", () => {
   // 0.6, then 0.5 · 0.6 + 0.6 = 0.9, then min(1, 0.45 + 0.6) = 1.
-  const bounced = prepare(MASS, BED);
+  const bounced: IAutoMovieMotionHumanFlight.IBounced =
+    requireMotionValue(prepare(MASS, BED));
   assert.deepEqual(bounced.heights.map((h: number): number => Math.round(h * 1e12) / 1e12), [0.6, 0.9, 1]);
   bounced.heights.forEach((h: number, k: number): void => {
     // A projectile rises sqrt(2h/g) to its apex and as long back down.
@@ -32,7 +34,8 @@ test("grows each apex by the kept height plus the push, up to the asked apex", (
 test("sinks a linear bed by the depth whose spring energy takes the fall", () => {
   // One bounce: the bed's (π/2)·depth/speed compression, then the 0.6 s rise
   // and 0.2 s hold follow the touchdown.
-  const one = prepare(MASS, { ...BED, count: 1 });
+  const one: IAutoMovieMotionHumanFlight.IBounced =
+    requireMotionValue(prepare(MASS, { ...BED, count: 1 }));
   const speed: number = Math.sqrt(2 * G * 0.6);
   const depth: number = ((one.duration - one.touchdowns[0]! - 0.8) * speed * 2) / Math.PI;
   // k·x²/2 = m·g·(h + x).
@@ -41,7 +44,8 @@ test("sinks a linear bed by the depth whose spring energy takes the fall", () =>
 
 test("finds the cubic bed's depth within the refinement resolution", () => {
   const stiff: IAutoMovieMotionHumanFlight.IBed = { ...BED, count: 1, stiffness: { linear: 3000, cubic: 4e5 } };
-  const one = prepare(MASS, stiff);
+  const one: IAutoMovieMotionHumanFlight.IBounced =
+    requireMotionValue(prepare(MASS, stiff));
   const speed: number = Math.sqrt(2 * G * 0.6);
   const depth: number = ((one.duration - one.touchdowns[0]! - 0.8) * speed * 2) / Math.PI;
   const energy = (x: number): number => (3000 * x ** 2) / 2 + (4e5 * x ** 4) / 4 - MASS * G * (0.6 + x);
@@ -52,8 +56,8 @@ test("finds the cubic bed's depth within the refinement resolution", () => {
 
 test("refuses an apex beyond the bed's steady ceiling and a bed that keeps nothing", () => {
   // The steady apex is push / (1 − keep) = 1.2 m.
-  assert.doesNotThrow(() => prepare(MASS, { ...BED, apex: 1.2 }));
-  assert.throws(() => prepare(MASS, { ...BED, apex: 1.3 }), AutoMovieMotionHumanRefusal);
-  assert.throws(() => prepare(MASS, { ...BED, keep: 0 }), AutoMovieMotionHumanRefusal);
-  assert.throws(() => prepare(MASS, { ...BED, count: 1.5 }), AutoMovieMotionHumanRefusal);
+  assert.ok(prepare(MASS, { ...BED, apex: 1.2 }).success);
+  assert.equal(readMotionFinding(prepare(MASS, { ...BED, apex: 1.3 })).path, "apex");
+  assert.equal(readMotionFinding(prepare(MASS, { ...BED, keep: 0 })).path, "keep");
+  assert.equal(readMotionFinding(prepare(MASS, { ...BED, count: 1.5 })).path, "count");
 });

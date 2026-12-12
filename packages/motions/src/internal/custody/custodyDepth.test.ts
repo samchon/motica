@@ -10,7 +10,8 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { testAffordance } from "../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { custodyDepth } from "./custodyDepth";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -35,7 +36,7 @@ describe("custodyDepth", () => {
       shapes: [box],
     };
     const context = motionActionContext(body, {}, { props: [prop] });
-    assert.ok(nclose(custodyDepth(context, { prop: "mug", site: "handle" }), 0.18, 1e-12));
+    assert.ok(nclose(requireMotionValue(custodyDepth(context, { prop: "mug", site: "handle" })), 0.18, 1e-12));
   });
 
   test("refuses an undeclared site and lists the prop's declared affordances", async () => {
@@ -48,13 +49,12 @@ describe("custodyDepth", () => {
       shapes: [],
     };
     const context = motionActionContext(body, {}, { props: [prop] });
-    assert.throws(
-      () => custodyDepth(context, { prop: "mug", site: "spout" }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "site" &&
-        error.value === "spout",
-    );
+    const result: ReturnType<typeof custodyDepth> = custodyDepth(context, { prop: "mug", site: "spout" });
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(error.kind, "affordance");
+    assert.equal(error.axis, "site");
+    assert.equal(error.value, "spout");
+    assert.deepEqual(error.feasible, { kind: "alternatives", values: ["handle"] });
   });
 });

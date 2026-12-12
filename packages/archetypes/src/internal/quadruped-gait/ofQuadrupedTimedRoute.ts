@@ -1,5 +1,6 @@
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { IQuadrupedRideClockHold } from "../quadruped-placement/IQuadrupedRideClockHold";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
@@ -17,8 +18,7 @@ import { splitQuadrupedTimedCues } from "./splitQuadrupedTimedCues";
  * @param withers The animal's withers height, metres.
  * @param gait The ride's fixed gait, which names every leg naming none.
  * @returns The plan and its trajectory of legs.
- * @throws {AutoMovieArchetypeRefusal} As AutoMovieArchetypeTrajectory.plan
- * refuses a malformed trajectory.
+ * Returns trajectory findings in the same form as AutoMovieArchetypeTrajectory.plan.
  */
 export function ofQuadrupedTimedRoute(
   species: AutoMovieArchetypeQuadruped.ISpecies,
@@ -28,15 +28,13 @@ export function ofQuadrupedTimedRoute(
     | IQuadrupedTimedCuesCued,
   withers: number,
   gait?: AutoMovieArchetypeQuadrupedGait.Gait,
-): IQuadrupedTimedRouteRoute {
+): AutoMovieArchetype.IAdmission<IQuadrupedTimedRouteRoute> {
   // The ride's fixed gait names every leg that names none, so each leg states whether its gait is requested or chosen by speed.
   if (gait !== undefined) {
-    const named: IQuadrupedTimedRouteRoute = ofQuadrupedTimedRoute(
-      species,
-      route,
-      withers,
-    );
-    return {
+    const result = ofQuadrupedTimedRoute(species, route, withers);
+    if (!result.success) return result;
+    const named: IQuadrupedTimedRouteRoute = result.value;
+    const value: IQuadrupedTimedRouteRoute = {
       ...named,
       trajectory: {
         ...named.trajectory,
@@ -48,14 +46,15 @@ export function ofQuadrupedTimedRoute(
         ),
       },
     };
+    return { success: true, value };
   }
   // A cued timed path is its plan's route with its legs named at the cues.
-  if (route.kind === "cued")
-    return splitQuadrupedTimedCues(
-      ofQuadrupedTimedRoute(species, route.plan, withers),
-      route.cues,
-      species.archetype,
-    );
+  if (route.kind === "cued") {
+    const result = ofQuadrupedTimedRoute(species, route.plan, withers);
+    return result.success
+      ? splitQuadrupedTimedCues(result.value, route.cues, species.archetype)
+      : result;
+  }
   // A timed plan is ridden as given: one leg naming no gait, so each stride's
   // gait follows the plan's speed, and one span at the plan's peak, so the
   // speed admission covers its fastest second.
@@ -73,10 +72,10 @@ export function ofQuadrupedTimedRoute(
     route.trajectory.samples.forEach(
       (mark: AutoMovieArchetypeTrajectory.ISample, k: number): void => {
         if (route.at(mark.time).speed !== 0) return;
-        for (const [label, sign] of [
-          ["stop", -1],
-          ["depart", 1],
-        ] as const) {
+        for (const { label, sign } of [
+          { label: "stop", sign: -1 },
+          { label: "depart", sign: 1 },
+        ]) {
           const near: number = mark.time + sign * 1e-6;
           if (near < 0 || near > route.end || route.at(near).speed === 0)
             continue;
@@ -110,30 +109,31 @@ export function ofQuadrupedTimedRoute(
       : route.kind === "plan"
         ? route.when(0)
         : 0;
-  const plan: AutoMovieArchetypeTrajectory.IPlan =
+  const result: AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.IPlan> =
     route.kind === "plan"
-      ? route.legSpans.length > 0
-        ? route
-        : {
-            ...route,
-            instants: [...route.instants, ...halts].sort(
-              (
-                a: AutoMovieArchetypeTrajectory.IPlan["instants"][number],
-                b: AutoMovieArchetypeTrajectory.IPlan["instants"][number],
-              ): number => a.time - b.time,
-            ),
-            legSpans: [{ from: 0, span: route.length, fastest: route.peak }],
+      ? {
+          success: true,
+          value: route.legSpans.length > 0
+            ? route
+            : {
+                ...route,
+                instants: [...route.instants, ...halts].sort(
+                  (first, second): number => first.time - second.time,
+                ),
+                legSpans: [{ from: 0, span: route.length, fastest: route.peak }],
 
-            // A plan that begins standing leaves its start at its first
-            // departure, as a trajectory of legs leaves at its start second.
-            ...(departs > route.when(0)
-              ? {
-                  when: (distance: number): number =>
-                    distance <= 0 ? departs : route.when(distance),
-                }
-              : {}),
-          }
+                // A standing plan leaves its start at its first departure.
+                ...(departs > route.when(0)
+                  ? {
+                      when: (distance: number): number =>
+                        distance <= 0 ? departs : route.when(distance),
+                    }
+                  : {}),
+              },
+        }
       : planArchetypeTrajectoryLegs(species.archetype, route);
+  if (!result.success) return result;
+  const plan: AutoMovieArchetypeTrajectory.IPlan = result.value;
   const trajectory: AutoMovieArchetypeQuadruped.IRideTrajectory =
     route.kind === "plan"
       ? {
@@ -169,5 +169,5 @@ export function ofQuadrupedTimedRoute(
         });
     },
   );
-  return { plan, trajectory, holds };
+  return { success: true, value: { plan, trajectory, holds } };
 }

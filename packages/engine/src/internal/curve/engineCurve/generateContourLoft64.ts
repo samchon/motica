@@ -42,9 +42,8 @@ import { tessellateContourStrip64 } from "./tessellateContourStrip64";
 export function generateContourLoft64(
   input: IAutoMovieContourLoft64,
   sink: IAutoMovieContourLoftSink64,
+  document: IAutoMoviePrepareContourDocument64Document = prepareContourDocument64(input),
 ): IAutoMovieContourLoftEmission64 {
-  const document: IAutoMoviePrepareContourDocument64Document =
-    prepareContourDocument64(input);
   const events: IAutoMovieContourLoft64.IEvent[] = document.declaredEvents;
   let vertexCount: number = 0,
     triangleCount: number = 0,
@@ -249,13 +248,18 @@ export function generateContourLoft64(
     inserted,
     preparedWalks,
   );
-  const plans: IAutoMovieContourLoftWork64.ISlab[] = planContourSlabs64({
-    slices: document.slices,
-    rings: allRings,
-    events: document.events,
-    declaredEvents: events,
-    intervals: input.intervals,
-  });
+  const sourceOrdinalBySlab: Map<number, number> = new Map();
+  const plans: IAutoMovieContourLoftWork64.ISlab[] = planContourSlabs64(
+    {
+      slices: document.slices,
+      rings: allRings,
+      events: document.events,
+      declaredEvents: events,
+      intervals: input.intervals,
+    },
+    sourceOrdinalBySlab,
+    document.intervalSlabs,
+  );
 
   const prepared: IAutoMoviePrepareContourBoundaries64.IResult<IAutoMovieContourLoftWork64.IGroup> =
     prepareContourBoundaries64(
@@ -283,14 +287,21 @@ export function generateContourLoft64(
     for (const [groupIndex, group] of plan.groups.entries()) {
       const a: IAutoMovieContourLoftWork64.IRing[] = allRings[plan.k - 1],
         b: IAutoMovieContourLoftWork64.IRing[] = allRings[plan.k];
-      if (group.unsupported !== undefined) {
+      function reportUnresolved(reason?: string): void {
+        const interval: number | undefined = sourceOrdinalBySlab.get(plan.k);
         unresolved.push({
+          ...(interval !== undefined && input.intervals?.[interval]?.groups[groupIndex] !== undefined
+            ? { interval, group: groupIndex }
+            : {}),
           beforeMm: document.slices[plan.k - 1]!.y,
           afterMm: document.slices[plan.k]!.y,
           incoming: group.a.length,
           outgoing: group.b.length,
-          reason: group.unsupported,
+          ...(reason === undefined ? {} : { reason }),
         });
+      }
+      if (group.unsupported !== undefined) {
+        reportUnresolved(group.unsupported);
         continue;
       }
       const pending: [AutoMovieVector3Tuple, AutoMovieVector3Tuple, AutoMovieVector3Tuple][] = [];
@@ -381,13 +392,7 @@ export function generateContourLoft64(
               if (upward) stage(q, r, p);
               else stage(r, q, p);
             }
-          } else
-            unresolved.push({
-              beforeMm: document.slices[plan.k - 1].y,
-              afterMm: document.slices[plan.k].y,
-              incoming: group.a.length,
-              outgoing: group.b.length,
-            });
+          } else reportUnresolved();
         }
         // Geometry publication is independent of incidence and shading qualification.
         const firstTriangle: number = triangleCount;
@@ -445,13 +450,9 @@ export function generateContourLoft64(
         }
       } catch (failure: unknown) {
         if (outputFailed) throw outputFailure;
-        unresolved.push({
-          beforeMm: document.slices[plan.k - 1].y,
-          afterMm: document.slices[plan.k].y,
-          incoming: group.a.length,
-          outgoing: group.b.length,
-          reason: `Contour group tiling unresolved: ${failure instanceof Error ? failure.message : String(failure)}`,
-        });
+        reportUnresolved(
+          `Contour group tiling unresolved: ${failure instanceof Error ? failure.message : String(failure)}`,
+        );
       }
     }
   for (const rings of allRings)

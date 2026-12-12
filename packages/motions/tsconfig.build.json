@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "automovie": ["../cli/lib/index.d.ts"],
+      "@automovie/archetypes": ["../archetypes/lib/index.d.ts"],
+      "@automovie/engine": ["../engine/lib/index.d.ts"],
+      "@automovie/human": ["../human/lib/index.d.ts"],
+      "@automovie/ingest": ["../ingest/lib/index.d.ts"],
+      "@automovie/interface": ["../interface/lib/index.d.ts"],
+      "@automovie/render": ["../render/lib/index.d.ts"],
+      "@automovie/template": ["../template/lib/index.d.ts"]
+    }
+  }
+}

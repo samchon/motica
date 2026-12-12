@@ -93,6 +93,8 @@ export namespace IAutoMovieShotContract {
     /**
      * Non-empty unique compiled scene-node or formation ids that must remain
      * readable.
+     *
+     * @minItems 1
      */
     requiredSubjects: string[];
 

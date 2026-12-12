@@ -85,6 +85,8 @@ export namespace IAutoMovieMotionToClip {
     /**
      * Finite positive samples per second, default 24. Use `null` to bake only
      * the active span's endpoints and the plan's exact instants inside it.
+     *
+     * @exclusiveMinimum 0
      */
     sampleRate?: number | null;
 

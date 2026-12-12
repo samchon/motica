@@ -1,4 +1,5 @@
 import type { IEquineScramblePath } from "./IEquineScramblePath";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 
 /**
  * One bound of a scramble window: its seconds and the hoof's paths through it.
@@ -19,9 +20,9 @@ export interface IEquineScrambleBound {
   /**
    * The path the hoof swings along.
    */
-  swing: () => IEquineScramblePath;
+  swing: () => AutoMovieArchetype.IAdmission<IEquineScramblePath>;
   /**
    * The foothold the hoof stands on.
    */
-  standing: () => IEquineScramblePath;
+  standing: () => AutoMovieArchetype.IAdmission<IEquineScramblePath>;
 }

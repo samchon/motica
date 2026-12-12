@@ -28,12 +28,9 @@ describe("findRecoveryCriticalVertices", (): void => {
     ]);
   });
 
-  test("treats regular boundary vertices as events only under the legacy link-cycle policy", (): void => {
-    assert.deepEqual(
-      summary(findRecoveryCriticalVertices(sheet, [0, 1, 0], undefined, "boundary-regular-path-v1")).map(([vertex]) => vertex),
-      [0, 2],
-    );
-    assert.deepEqual(summary(findRecoveryCriticalVertices(sheet)).map(([vertex]) => vertex), [0, 1, 3, 2]);
+  test("keeps an open sheet's regular boundary vertices out of its events", (): void => {
+    // Vertices 1 and 3 sit on the boundary between a lower and an upper neighbour.
+    assert.deepEqual(summary(findRecoveryCriticalVertices(sheet)).map(([vertex]) => vertex), [0, 2]);
   });
 
   test("reads supplied scalar heights in place of the axis projection", (): void => {

@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createSafeArchetype } from "./createSafeArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // The AMSEC BFX6030's published figures, inches: 59.25 tall, 30 wide, 26 deep,
 // a 51.75 by 22 5/16 in clear opening and a 4.75 in door.
@@ -30,7 +31,7 @@ function box(parts: readonly IAutoMovieModelPart[], id: string, sides: IAutoMovi
 }
 
 test("sets the body behind the door and frames the clear opening with stiles and rails", (): void => {
-  const safe = createSafeArchetype();
+  const safe = requireArchetypeFixture(createSafeArchetype());
   const back: number = DEPTH - DOOR;
   const front: number = DEPTH - DOOR / 2;
   const stile: number = (WIDTH - CLEAR_WIDTH) / 2;
@@ -48,12 +49,12 @@ test("hangs the door on the requested side of the opening at the front face", ()
     ["right", CLEAR_WIDTH / 2],
     ["left", -CLEAR_WIDTH / 2],
   ] satisfies ["left" | "right", number][]) {
-    const door = createSafeArchetype({ hinge }).affordance("door");
+    const door = requireArchetypeFixture(createSafeArchetype({ hinge })).affordance("door");
     assert.deepEqual([door.kind, door.parts], ["hinge", ["door"]], hinge);
     near(door.frame.translation, { x, y: HEIGHT / 2, z: DEPTH });
   }
 });
 
 test("weighs the safe at its published 1081 lb", (): void => {
-  assert.ok(Math.abs(createSafeArchetype().body.mass - 1081 * 0.45359237) <= 1e-9);
+  assert.ok(Math.abs(requireArchetypeFixture(createSafeArchetype()).body.mass - 1081 * 0.45359237) <= 1e-9);
 });

@@ -1,11 +1,13 @@
 import type { AutoMovieGuidePass } from "../cinematics/AutoMovieGuidePass";
 import type { IAutoMovieControlRecordAlbedoBaseColour } from "./IAutoMovieControlRecordAlbedoBaseColour";
 import type { IAutoMovieControlRecordDepthLinear } from "./IAutoMovieControlRecordDepthLinear";
+import type { IAutoMovieControlRecordDepthRelativeInverse } from "./IAutoMovieControlRecordDepthRelativeInverse";
 import type { IAutoMovieControlRecordGraphicsPlate } from "./IAutoMovieControlRecordGraphicsPlate";
 import type { IAutoMovieControlRecordMaskPositional } from "./IAutoMovieControlRecordMaskPositional";
 import type { IAutoMovieControlRecordMaskSemantic } from "./IAutoMovieControlRecordMaskSemantic";
 import type { IAutoMovieControlRecordNormalCamera } from "./IAutoMovieControlRecordNormalCamera";
 import type { IAutoMovieControlRecordOutlineHull } from "./IAutoMovieControlRecordOutlineHull";
+import type { IAutoMovieControlRecordPoseCoco18 } from "./IAutoMovieControlRecordPoseCoco18";
 import type { IAutoMovieControlRecordPoseSegments } from "./IAutoMovieControlRecordPoseSegments";
 import type { IAutoMovieDeliveryContentAudit } from "./IAutoMovieDeliveryContentAudit";
 
@@ -102,6 +104,9 @@ export namespace IAutoMovieControlRecord {
     /**
      * Output frame index from 0, shared with the film's frame at the same
      * index.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     index: number;
 
@@ -118,10 +123,12 @@ export namespace IAutoMovieControlRecord {
    */
   export type IConvention =
     | IAutoMovieControlRecordDepthLinear
+    | IAutoMovieControlRecordDepthRelativeInverse
     | IAutoMovieControlRecordMaskSemantic
     | IAutoMovieControlRecordMaskPositional
     | IAutoMovieControlRecordNormalCamera
     | IAutoMovieControlRecordOutlineHull
+    | IAutoMovieControlRecordPoseCoco18
     | IAutoMovieControlRecordPoseSegments
     | IAutoMovieControlRecordAlbedoBaseColour
     | IAutoMovieControlRecordGraphicsPlate;

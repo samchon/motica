@@ -15,7 +15,13 @@ export interface IAutoMovieRecoveryImageFiles {
   /** Shared object, frame, background policy and budgets for the listed views. */
   capture: Omit<IAutoMovieRecoveryImageInput, "views">;
 
-  /** Positive safe integer byte limit for each P6 header. */
+  /**
+   * Positive safe integer byte limit for each P6 header.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   maxHeaderBytes: number;
 
   /** Ordered file entries for at least three calibrated views of the object. */

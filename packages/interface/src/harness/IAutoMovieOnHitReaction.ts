@@ -15,6 +15,9 @@ export interface IAutoMovieOnHitReaction {
   /**
    * Blow strength within `[0, 1]`, refused outside it. The reference
    * synthesizer scales the flinch's peak deflection in proportion.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   force: number;
 

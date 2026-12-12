@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
@@ -14,7 +15,7 @@ export function gripPair<Instant extends string>(
   grips: IAutoMovieMotionHumanBase.IFeet,
   time: Instant,
   beneath: IAutoMovieMotionHumanPreparedPart,
-): readonly IAutoMovieMotionHumanPreparedPart[] {
+): readonly IAutoMovieMotionHumanAuthoring.IPartOutcome[] {
   return [
     AutoMovieMotionHumanGrip.on(context, {
       phases,

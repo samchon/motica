@@ -12,7 +12,8 @@ export function recordSolidTraceFailure(
   reason: AutoMovieEngineSolidTraceSolve.Reason,
   chart: readonly number[],
   face: number,
-  data: Partial<AutoMovieEngineSolidTraceSolve.IData> = {},
+  data: Partial<AutoMovieEngineSolidTraceSolve.IData>
+    & Pick<AutoMovieEngineSolidTraceSolve.IRejected, "errors"> = {},
 ): null {
   if (state !== undefined) {
     const info: Partial<AutoMovieEngineSolidTraceSolve.IData> = {
@@ -23,6 +24,7 @@ export function recordSolidTraceFailure(
       reason,
       chart: [...chart],
       face,
+      ...(data.errors === undefined ? {} : { errors: data.errors }),
       gap: info.gap ?? null,
       residual:
         info.residual === undefined || info.residual === null

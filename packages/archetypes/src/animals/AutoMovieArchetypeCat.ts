@@ -15,13 +15,12 @@ export namespace AutoMovieArchetypeCat {
    * @param params Optional model identity, bare mass in kilograms and timing
    *   coordinate.
    * @param seed Draws timing when it was omitted. The shape is fixed.
-   * @returns The independent untacked quadruped model.
-   * @throws {AutoMovieArchetypeRefusal} For unsupported mass or timing values.
+   * @returns The bare cat or independent findings for its mass and timing.
    */
   export function create(
     params: AutoMovieArchetypeCat.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     CreateCohortQuadrupedAffordance,
     AutoMovieArchetypeQuadrupedBody.Dimension
   > {
@@ -36,12 +35,17 @@ export namespace AutoMovieArchetypeCat {
     /**
      * Positive finite bare mass in kilograms. The fixed reference supplies 4.5
      * kg when absent.
+     *
+     * @exclusiveMinimum 0
      */
     mass?: number;
 
     /**
      * Stride displacement in standard-deviation units from -1 to 1; seedless
      * defaults to zero.
+     *
+     * @minimum -1
+     * @maximum 1
      */
     tempo?: number;
   }

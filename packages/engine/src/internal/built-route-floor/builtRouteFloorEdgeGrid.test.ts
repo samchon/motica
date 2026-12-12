@@ -5,6 +5,7 @@ import type { IBuiltRouteFloor } from "./IBuiltRouteFloor";
 import type { IBuiltRouteFloorEdge } from "./IBuiltRouteFloorEdge";
 import type { IBuiltRouteFloorGrid } from "./IBuiltRouteFloorGrid";
 import { allNearbyBuiltRouteFloorEdges } from "./allNearbyBuiltRouteFloorEdges";
+import { BUILT_ROUTE_CLEARANCE_SLACK } from "./BUILT_ROUTE_CLEARANCE_SLACK";
 import {
   prepareBuiltRouteFloorEdgeGrid,
 } from "./prepareBuiltRouteFloorEdgeGrid";
@@ -26,7 +27,7 @@ test("indexes the two bounding edges of each square cell in row-major order", ()
   assert.deepEqual(grid.cells, [[0, 3], [0, 1], [2, 3], [1, 2]]);
 
   const wide: IBuiltRouteFloorGrid = prepareBuiltRouteFloorEdgeGrid(edges, 5);
-  assert.equal(wide.size, 5);
+  assert.deepEqual([wide.size, wide.columns, wide.rows, wide.maximumDiscRadius], [4, 1, 1, 2]);
   assert.deepEqual(wide.cells, [[0, 1, 2, 3]]);
 });
 
@@ -68,6 +69,8 @@ function preparedFloor(): IBuiltRouteFloor {
     space: "square",
     surface: { id: "square", kind: "floor", polygon: boundary, height: { kind: "constant", value: 0 } },
     radius: 0.25,
+    minimumClearance: 0.25 * (1 - BUILT_ROUTE_CLEARANCE_SLACK),
+    canFitDisc: true,
     headroom: () => true,
     placeOuter: () => "inside",
     cuts: [],
@@ -79,6 +82,7 @@ function preparedFloor(): IBuiltRouteFloor {
       size: 2,
       columns: 2,
       rows: 2,
+      maximumDiscRadius: 2,
       margin: 0,
       cells: [[0, 3], [0, 1], [2, 3], [1, 2]],
       marks: new Uint32Array(4),

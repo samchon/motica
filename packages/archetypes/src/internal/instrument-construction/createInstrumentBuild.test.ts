@@ -2,18 +2,19 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeInstrument } from "../../music/AutoMovieArchetypeInstrument";
 import { createInstrumentBuild } from "./createInstrumentBuild";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 type Drawn = Partial<Record<AutoMovieArchetypeInstrument.Dimension, number>>;
 
 function build(kind: AutoMovieArchetypeInstrument.Kind, params: Partial<Record<AutoMovieArchetypeInstrument.Dimension, number>>, seed: number) {
   const seen: Drawn[] = [];
-  const archetype = createInstrumentBuild<AutoMovieArchetypeInstrument.Affordance>(kind, `a ${kind}`, params, seed, (builder, dimensions): void => {
+  const archetype = requireArchetypeFixture(createInstrumentBuild<AutoMovieArchetypeInstrument.Affordance>(kind, `a ${kind}`, params, seed, (builder, dimensions): void => {
     seen.push(dimensions);
     builder.box("body", AutoMovieEngineVector3.create(0.1, 0.1, 0.1), AutoMovieEngineVector3.create(0, 0.05, 0));
-  });
+  }));
   const drawn: Drawn | undefined = seen[0];
   assert(drawn !== undefined && seen.length === 1, "the construction runs once");
   return { archetype, drawn };
@@ -43,6 +44,11 @@ describe("createInstrumentBuild", (): void => {
     assert.equal(build("sideDrum", {}, 1).archetype.name, "a sideDrum");
     const keyHeight: number | undefined = build("uprightPiano", {}, 1).drawn.keyHeight;
     assert(keyHeight !== undefined, "the piano draws its key height");
-    assert.throws((): unknown => build("guitar", { keyHeight }, 1), AutoMovieArchetypeRefusal);
+    assertArchetypeRefused(
+      createInstrumentBuild("guitar", "a guitar", { keyHeight }, 1, () => {
+        assert.fail("a refused instrument must not enter geometry construction");
+      }),
+      { axis: "keyHeight", value: keyHeight },
+    );
   });
 });

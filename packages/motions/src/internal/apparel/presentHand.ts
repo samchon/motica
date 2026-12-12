@@ -1,10 +1,10 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPresentHand,
 } from "@automovie/interface";
 
@@ -12,7 +12,8 @@ import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHu
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { INWARD } from "./present-hand/INWARD";
 import { PALM_DOWN } from "./present-hand/PALM_DOWN";
 
@@ -21,9 +22,12 @@ import { PALM_DOWN } from "./present-hand/PALM_DOWN";
  */
 export function presentHand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPresentHand>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const params: IAutoMovieMotionHumanPresentHand = context.params;
-  AutoMovieMotionHumanRefusal.Bound.above("hold", params.hold, 0, "s");
+  const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", params.hold, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
+  });
+  if (!hold.success) return humanValidationFailure(context, hold.errors);
   const side: AutoMovieHumanSide = params.side ?? "left";
   const measure: IAutoMovieMotionHumanBody["measure"] = context.body.measure;
   // In the entry's root frame: +X the performer's left, +Y up, +Z ahead; the
@@ -48,25 +52,28 @@ export function presentHand(
     align: "frame",
     track: "frozen",
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const reach: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: presented.target,
     effector: presented.effector,
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!reach.success) return reach;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult<string>(context, {
       phases: [
         {
           name: "approach",
-          length: { type: "transport", reach },
+          length: { type: "transport", reach: reach.value.travel },
           event: false,
         },
-        { name: "ready", length: params.hold, fixed: true },
-        { name: "relax", length: { type: "transport", reach } },
+        { name: "ready", length: hold.value, fixed: true },
+        { name: "relax", length: { type: "transport", reach: reach.value.travel } },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return withContactWarnings(timed, reach);
+  const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "presentHand",
     interrupts: {},
     phases,
@@ -84,5 +91,5 @@ export function presentHand(
       }),
     ],
     decisive: "ready",
-  });
+  }), reach, timed);
 }

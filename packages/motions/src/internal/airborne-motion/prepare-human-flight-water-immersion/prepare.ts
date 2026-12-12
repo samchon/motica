@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
@@ -14,10 +13,11 @@ export function prepare(
   entry: IPrepareHumanFlightWaterImmersionImmersionEntry,
   markers: IAutoMovieResolvedBones,
   wristHeight: number,
+  offset: number,
 ): IAutoMovieMotionHumanFlight.IWaterEntryPrepared["prepareImmersion"] {
   return function prepare<Instant extends string>(
     props: IAutoMovieMotionHumanFlight.IWaterImmersion<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<IAutoMovieMotionHumanFlight.IWaterEntryPrepared["prepareImmersion"]> {
     const { phases }: IAutoMovieMotionHumanFlight.IWaterImmersion<Instant> = props;
     const clock: IPrepareHumanFlightWaterImmersionImmersionClock = {
       start: phases.time(props.start),
@@ -28,6 +28,6 @@ export function prepare(
       lead: "wrist",
       markers,
       wristHeight,
-    });
+    }, offset);
   };
 }

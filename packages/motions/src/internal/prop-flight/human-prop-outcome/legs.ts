@@ -4,13 +4,14 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPropOutcome,
+  IAutoMovieMotionError,
   IAutoMovieProjectile,
   IAutoMovieProjectileContinue,
   IAutoMovieProjectileState,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IResult as IHumanPropSweepResult } from "../../human-performance-reading/human-prop-sweep/IResult";
 import { CONTACT_SECOND as HUMAN_PROP_OUTCOME_CONTACT_SECOND } from "./CONTACT_SECOND";
 import type { ILegsProps } from "./ILegsProps";
@@ -18,6 +19,7 @@ import { UNIFORM as HUMAN_PROP_OUTCOME_UNIFORM } from "./UNIFORM";
 import { prepareDecide as humanPropOutcomePrepareDecide } from "./prepareDecide";
 import { radius as humanPropOutcomeRadius } from "./radius";
 import { shift as humanPropOutcomeShift } from "./shift";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * How a prop's flight goes on after a contact, from its model body's flight
@@ -65,36 +67,46 @@ import { shift as humanPropOutcomeShift } from "./shift";
  * passed collider and separately the resolved bounce collider) and the
  * contact record of a meeting. A passed collider is left behind; a bounced
  * collider remains eligible for later entry after certified departure.
- * Returns: The legs, none when the first contact ends the flight.
- * For a nonfinite or negative horizon/first contact,
- * or a later contact whose finite absolute second does not advance.
+ * Returns: The continued legs and findings. If a later contact cannot be
+ * admitted, the result retains the legs whose intervals were placed.
  */
 export function legs(
   props: ILegsProps,
-): IAutoMovieMotionHumanPropOutcome.ILeg[] {
+): IAutoMovieResult<IAutoMovieMotionHumanPropOutcome.ILeg[], IAutoMovieMotionError> {
+  const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  function filmSecond(time: number): number | undefined {
+    return props.launchTime === undefined ? undefined : props.launchTime + time;
+  }
+  function complete(): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPropOutcome.ILeg[], IAutoMovieMotionError> {
+    return { success: true, value: out, ...(warnings.length === 0 ? {} : { warnings }) };
+  }
+  function decline(failure: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>): IAutoMovieResult.IFailure<IAutoMovieMotionHumanPropOutcome.ILeg[], IAutoMovieMotionError> {
+    return { ...failure, value: out, ...(warnings.length === 0 ? {} : { warnings }) };
+  }
   if (props.horizon < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return decline(refuseHumanMotion({
       kind: "parameter",
       axis: "horizon",
       value: props.horizon,
       feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
       reason: `prop ${props.prop.subject} needs a nonnegative continuation horizon`,
       fix: "give the seconds remaining after the launch",
-    });
+    }, props.launchTime));
   if (props.meeting.hit.time < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return decline(refuseHumanMotion({
       kind: "parameter",
       axis: "contact.time",
       value: props.meeting.hit.time,
       feasible: { kind: "range", minimum: 0, maximum: null, unit: "s" },
       reason: `prop ${props.prop.subject} needs a nonnegative first contact time`,
       fix: "supply the contact's seconds after this flight's launch",
-    });
-  if (props.meeting.hit.time >= props.horizon) return [];
-  const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = [];
+    }, props.launchTime));
+  if (props.meeting.hit.time >= props.horizon) return complete();
   let projectile: IAutoMovieProjectile = props.projectile;
   let meeting: IAutoMovieMotionHumanPropOutcome.IMeeting = props.meeting;
   let base: number = 0;
+  let decided: IAutoMovieProjectileContinue.IOutcome | undefined = props.firstOutcome;
   const size: number | undefined = props.sphereRadius ?? humanPropOutcomeRadius(props.prop);
 
   // A spherical launch turns as a ball: its spin, none at the release, is
@@ -123,10 +135,7 @@ export function legs(
       : { projectile, meeting: result };
   }
   for (;;) {
-    const decided: IAutoMovieProjectileContinue.IOutcome | undefined = decide(
-      meeting.struck,
-    );
-    if (decided === undefined || decided.kind === "stick") return out;
+    if (decided === undefined || decided.kind === "stick") return complete();
     const outcome: IAutoMovieProjectileContinue.IOutcome =
       decided.kind !== "bounce"
         ? decided
@@ -152,7 +161,7 @@ export function legs(
       )(meeting.hit),
       base,
     );
-    if (next.kind === "rest") return out;
+    if (next.kind === "rest") return complete();
     if (next.kind === "roll") {
       // While it lasts a roll is a projectile whose only acceleration is
       // its rolling deceleration against its velocity, exact up to `until`,
@@ -187,15 +196,18 @@ export function legs(
           at: AutoMovieEnginePhysicalProjectile.prepareContinued(next),
           end: Infinity,
         });
-        return out;
+        return complete();
       }
+      const material: ReturnType<typeof decide> = decide(met.struck, filmSecond(end));
+      warnings.push(...(material.warnings ?? []));
       out.push({
         start: next.start,
         segment: next,
         at: AutoMovieEnginePhysicalProjectile.prepareContinued(next),
         end,
-        contact: props.settle(met, rolling!, next.start),
+        ...(material.success ? { contact: props.settle(met, rolling!, next.start, material.value) } : {}),
       });
+      if (!material.success) return decline(material);
       // The contact goes on as a flight under the prop's own gravity from
       // the roll's state there, a ball turning as it rolled: its contact
       // point at rest on the ground, `w = n x v / r`.
@@ -218,6 +230,7 @@ export function legs(
       };
       meeting = { ...met, hit: { ...met.hit, time: 0 } };
       base = end;
+      decided = material.value;
       continue;
     }
 
@@ -241,8 +254,8 @@ export function legs(
       pull > 0
         ? AutoMovieEngineVector3.dot(leaving, n) ** 2 / (2 * pull)
         : Infinity;
-    if (outcome.kind === "bounce" && rise < size!) return out;
-    if (next.start >= props.horizon) return out;
+    if (outcome.kind === "bounce" && rise < size!) return complete();
+    if (next.start >= props.horizon) return complete();
     const { projectile: flown, meeting: met }: IHumanPropSweepResult = meet(
       next.projectile,
       next.start,
@@ -259,7 +272,7 @@ export function legs(
       met !== null &&
       (met.hit.time < 0 || end <= next.start + HUMAN_PROP_OUTCOME_CONTACT_SECOND)
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return decline(refuseHumanMotion({
         kind: "parameter",
         axis: "contact.time",
         value: end,
@@ -272,26 +285,34 @@ export function legs(
         },
         reason: `prop ${props.prop.subject} contact with ${met.collider} after relative ${met.hit.time} s reaches absolute ${end} s, which does not advance finitely beyond ${next.start} s by more than the ${HUMAN_PROP_OUTCOME_CONTACT_SECOND} s contact resolution`,
         fix: "supply the next strictly later contact; resolve departing or simultaneous contacts before continuing the flight",
-      });
+      }, filmSecond(end), met.hit.point));
     const segment: IAutoMovieProjectileContinue.ISegment = {
       ...next,
       projectile: flown,
     };
-    out.push({
+    const leg: IAutoMovieMotionHumanPropOutcome.ILeg = {
       start: next.start,
       segment,
       at: AutoMovieEnginePhysicalProjectile.prepareContinued(segment),
-        end,
-      ...(met === null
-        ? {}
-        : { contact: props.settle(met, flown, next.start) }),
+      end,
+    };
+    if (met === null) {
+      out.push(leg);
+      return complete();
+    }
+    const material: ReturnType<typeof decide> = decide(met.struck, filmSecond(end));
+    warnings.push(...(material.warnings ?? []));
+    out.push({
+      ...leg,
+      ...(material.success ? { contact: props.settle(met, flown, next.start, material.value) } : {}),
     });
-    if (met === null) return out;
+    if (!material.success) return decline(material);
 
     // A pass keeps the spin it had; a bounce leaves the ball's own.
     spin = next.spin ?? (outcome.kind === "pass" ? spin : undefined);
     projectile = flown;
     meeting = met;
     base = next.start;
+    decided = material.value;
   }
 }

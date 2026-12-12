@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createStagePracticeSwordPropArchetype } from "./createStagePracticeSwordPropArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("binds the shinai 3 mm proud of the shaft from 74% to 77% and cuts with the last 23%", (): void => {
   for (const length of [1.16, 0.9]) {
-    const shinai = createStagePracticeSwordPropArchetype(length === 1.16 ? {} : { length });
+    const shinai = requireArchetypeFixture(createStagePracticeSwordPropArchetype(length === 1.16 ? {} : { length }));
     const binding = shinai.parts.find((part): boolean => part.id === "binding");
     if (binding?.geometry.type !== "primitive" || binding.geometry.shape.type !== "cylinder" || binding.transform === null) assert.fail("binding");
     assert.ok(Math.abs(binding.geometry.shape.radius - (0.021 * length + 0.003)) <= 1e-15);

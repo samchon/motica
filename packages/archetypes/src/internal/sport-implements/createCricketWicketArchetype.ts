@@ -4,8 +4,10 @@ import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBand } from "../../core/AutoMovieArchetypeBand";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeCricketWicket } from "../../sport/AutoMovieArchetypeCricketWicket";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * An adult cricket wicket at the origin, with three separately named stumps and
@@ -14,16 +16,18 @@ import { AutoMovieArchetypeCricketWicket } from "../../sport/AutoMovieArchetypeC
 export function createCricketWicketArchetype(
   params: AutoMovieArchetypeCricketWicket.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCricketWicket.Affordance,
   "diameter"
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<"diameter"> =
     new AutoMovieArchetypeDrawSession(
       "cricketWicket",
       { diameter: "m" },
       seed,
       {},
+      errors,
     );
   const { diameter }: Record<"diameter", number> = draw.dimensions({
     diameter: AutoMovieArchetypeBand.metres(
@@ -32,6 +36,7 @@ export function createCricketWicketArchetype(
       "MCC Laws of Cricket 2026, Law 8.2",
     ),
   });
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCricketWicket.Affordance,
     "diameter"
@@ -99,5 +104,5 @@ export function createCricketWicketArchetype(
     });
   }
   // Assembly mass is provisional for staging because Law 8 gives no weight.
-  return builder.build(1.5);
+  return { success: true, value: builder.build(1.5) };
 }

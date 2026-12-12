@@ -66,13 +66,21 @@ export namespace AutoMovieEngineSpectralField {
      */
     dispersion: (wavenumber: number) => number;
 
-    /** The least wavenumber drawn, radians per metre, positive. */
+    /**
+     * The least wavenumber drawn, radians per metre, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     lowest: number;
 
     /** The greatest wavenumber drawn, radians per metre, above `lowest`. */
     highest: number;
 
-    /** How many waves are drawn, at least 1. */
+    /**
+     * How many waves are drawn, at least 1.
+     *
+     * @minimum 1
+     */
     count: number;
 
     /** The direction the waves travel about, any nonzero length. */

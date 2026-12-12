@@ -55,12 +55,12 @@ describe("AutoMovieEngineMotionAttitude.prepareCoordinated", () => {
     const sample = Attitude.prepareCoordinated(gravity);
     const falling = sample({ acceleration: gravity, forward });
     assert.ok(!falling.success);
-    assert.equal(falling.type, "freefall");
-    assert.equal(falling.axis, "acceleration");
+    assert.equal(falling.errors[0]!.cause, "freefall");
+    assert.equal(falling.errors[0]!.axis, "acceleration");
     const aligned = sample({ acceleration: zero, forward: { x: 0, y: 2, z: 0 } });
     assert.ok(!aligned.success);
-    assert.equal(aligned.type, "forward");
-    assert.equal(aligned.axis, "forward");
+    assert.equal(aligned.errors[0]!.cause, "forward");
+    assert.equal(aligned.errors[0]!.axis, "forward");
   });
 });
 
@@ -69,7 +69,9 @@ describe("AutoMovieEngineMotionAttitude.prepareSlew", () => {
   const goal = yaw(90);
 
   test("joins both attitudes at rest and reports the derivative of displayed rotation", () => {
-    const plan = Attitude.prepareSlew({ from: identity, to: goal, ...limits });
+    const result: ReturnType<typeof Attitude.prepareSlew> = Attitude.prepareSlew({ from: identity, to: goal, ...limits });
+    assert.ok(result.success);
+    const plan: Attitude.ISlewPlan = result.value;
     // Two 0.7-second ramps cover 42 degrees, leaving 0.8 seconds of cruise.
     assert.equal(plan.start, 2);
     assert.ok(nclose(plan.end, 4.2, tolerance));
@@ -86,14 +88,18 @@ describe("AutoMovieEngineMotionAttitude.prepareSlew", () => {
   });
 
   test("uses the same short arc for either quaternion sign and holds zero-angle slews", () => {
-    const far = Attitude.prepareSlew({
+    const turned: ReturnType<typeof Attitude.prepareSlew> = Attitude.prepareSlew({
       from: identity,
       to: { x: -goal.x, y: -goal.y, z: -goal.z, w: -goal.w },
       ...limits,
     });
+    assert.ok(turned.success);
+    const far: Attitude.ISlewPlan = turned.value;
     assert.ok(nclose(far.angle, 90, 1e-9));
     assert.ok(far.at(3.1).angularVelocity.y > 0);
-    const still = Attitude.prepareSlew({ from: goal, to: goal, ...limits });
+    const unturned: ReturnType<typeof Attitude.prepareSlew> = Attitude.prepareSlew({ from: goal, to: goal, ...limits });
+    assert.ok(unturned.success);
+    const still: Attitude.ISlewPlan = unturned.value;
     assert.equal(still.end, 2);
     assert.ok(qclose(still.at(3).rotation, goal, tolerance));
   });

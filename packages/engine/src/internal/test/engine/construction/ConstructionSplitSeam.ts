@@ -6,6 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieEngineConstruction } from "../../../../index";
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
 import { ConstructionRead } from "./ConstructionRead";
 import { ConstructionShapes } from "./ConstructionShapes";
 
@@ -205,8 +206,8 @@ export namespace ConstructionSplitSeam {
   ): number {
     const band: IAutoMovieSolidSurface = ConstructionRead.surface(r, name);
     const trunk: IAutoMovieSolidSurface = ConstructionRead.surface(r, "trunk");
-    const b: IAutoMovieSolidSurface.IJet = band.jet(0, clock(k));
-    const h: IAutoMovieSolidSurface.IJet = trunk.jet(30, phi);
+    const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, clock(k)));
+    const h: IAutoMovieSolidSurface.IJet = requireGeometryValue(trunk.jet(30, phi));
     return degrees(
       scaled(cross(b.u, b.v), band.orientation),
       scaled(cross(h.u, h.v), trunk.orientation),

@@ -12,12 +12,20 @@
  */
 /** Authored nostril construction as fractions of the head. */
 export interface IQuadrupedNostrilsProfile {
-  /** Each nostril's radius over the head capsule's, in (0, 1). */
+  /**
+   * Each nostril's radius over the head capsule's, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
+   */
   radius: number;
 
   /**
    * How far back of the nose each sits, over the head capsule's radius, in
    * [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   back: number;
 }

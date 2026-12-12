@@ -9,6 +9,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { seatedTransitionsSit } from "./seatedTransitionsSit";
 import { seatedTransitionsSeatedHeelBounce } from "./seatedTransitionsSeatedHeelBounce";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("seatedTransitionsSeatedHeelBounce", () => {
   async function seated() {
@@ -24,7 +25,7 @@ describe("seatedTransitionsSeatedHeelBounce", () => {
         depth: 0.45,
       },
     });
-    const sit: IAutoMovieMotionHumanPrepared = seatedTransitionsSit(entry);
+    const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsSit(entry));
     assert.ok(sit.ends?.kind === "seated");
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(sit.end - 1e-6, [], undefined, entry.entry.posture);
     return { body, seated: { posture, base: sit.ends, supports: sit.contacts.filter(({ end }) => end === 1) } };
@@ -33,7 +34,7 @@ describe("seatedTransitionsSeatedHeelBounce", () => {
   test("keeps three beats at their cadence on the tempo, the bouncing ball and the other supports bearing", async () => {
     const { body, seated: entry } = await seated();
     const heel = motionActionContext(body, { side: "left", count: 3, cadence: 5, amplitude: 6 } as const, { ...entry, tempo: 1.25 });
-    const bounced: IAutoMovieMotionHumanPrepared = seatedTransitionsSeatedHeelBounce(heel);
+    const bounced: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsSeatedHeelBounce(heel));
     assert.equal(bounced.ends, heel.entry.base);
     assert.equal(bounced.decisive, "heelDown");
     // Three beats at 5 per second, slowed by the 1.25 tempo: 0.6 s, the peak a sixth in.

@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -11,23 +14,29 @@ import { BARREL_DRUMS } from "./BARREL_DRUMS";
 import { BARREL_NAMES as NAMES } from "./BARREL_NAMES";
 import { BARREL_SIDES as SIDES } from "./BARREL_SIDES";
 import { BARREL_UNITS } from "./BARREL_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build an upright empty barrel with its axis along model `+Y`. */
 export function createBarrelArchetype(
   params: AutoMovieArchetypeBarrel.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBarrel.Affordance,
   AutoMovieArchetypeBarrel.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBarrel.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBarrel.Dimension>(
       "barrel",
       BARREL_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeBarrel.Kind = params.kind;
+  if (!Object.hasOwn(BARREL_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, BARREL_BANDS);
   const drum: Readonly<
     Partial<Record<AutoMovieArchetypeBarrel.Dimension, number>>
   > = draw.model<AutoMovieArchetypeBarrel.Drum>(
@@ -42,6 +51,7 @@ export function createBarrelArchetype(
     ),
     ...drum,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const radius: number = d.diameter! / 2;
   const height: number = d.height!;
   const builder: AutoMovieArchetypeBuilder<
@@ -95,5 +105,5 @@ export function createBarrelArchetype(
     ),
     extent: outline,
   });
-  return builder.build(d.mass!, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass!, { rests: "steel" }) };
 }

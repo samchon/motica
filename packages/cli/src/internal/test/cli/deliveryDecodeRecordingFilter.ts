@@ -5,5 +5,5 @@
  *
  * @evidence contracts/development/common.md#meaningful-documentation States the plan inputs that produce this chain and that the recordings used it.
  */
-export const deliveryDecodeRecordingFilter =
+export const deliveryDecodeRecordingFilter: string =
   "showinfo=checksum=0,blackdetect=d=0:pic_th=0.98:pix_th=0.1,freezedetect=n=0.001:d=199998us,metadata=mode=print";

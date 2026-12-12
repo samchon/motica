@@ -5,7 +5,8 @@ import type { IAutoMovieLoftChain, IAutoMovieLoftSectionBoundary, IAutoMovieLoft
 import { create as outline } from "../../../curve/engineViewOutline/create";
 import { create } from "../../engineLoftSectionBoundary/create";
 import { bind } from "../../engineLoftSectionSource/bind";
-import { admitted } from "../admitted";
+import { requireGeometryValue as admitted } from "../../../test/engine/geometry/requireGeometryValue";
+import { readGeometryRefusal } from "../../../test/engine/geometry/readGeometryRefusal";
 import { owner } from "./owner";
 
 const inputs: IAutoMovieLoftViewRead.IJets = {
@@ -19,7 +20,7 @@ const constant = (v: number): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: v },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const data: IAutoMovieLoftViewSource.ISource = {
@@ -46,30 +47,30 @@ const family = chain({}, [layer(0), layer(5), { ...layer(10), sectionSource: bin
 
 describe("owner", () => {
   test("finds no owner on a chain without spans, endpoints or a native source", () => {
-    assert.equal(owner(chain({}), 3), null);
+    assert.equal(admitted(owner(chain({}), 3)), null);
   });
 
   test("takes a native span and gives a basis span no owner", () => {
     const native: IAutoMovieLoftSectionConnect.ISpan = { kind: "native", law: bridge };
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [native, { kind: "basis", from: 5, to: 10 }] });
-    assert.deepEqual(owner(spans, 3), { kind: "span", span: native });
-    assert.equal(owner(spans, 7), null);
+    assert.deepEqual(admitted(owner(spans, 3)), { kind: "span", span: native });
+    assert.equal(admitted(owner(spans, 7)), null);
   });
 
   test("takes a layer's own endpoint at its station", () => {
-    assert.deepEqual(owner(family, 10), { kind: "family", field: basis });
+    assert.deepEqual(admitted(owner(family, 10)), { kind: "family", field: basis });
   });
 
   test("refuses a station between layers next to an endpoint without a generating field", () => {
-    assert.throws(() => owner(family, 7), /An explicit native boundary has no declared adjoining generating field\./);
+    assert.match(readGeometryRefusal(owner(family, 7)), /An explicit native boundary has no declared adjoining generating field\./);
   });
 
   test("takes the native source of a station whose bracket rows still match", () => {
     const bound: IAutoMovieLoftChain = chain({ nativeSource: { kind: "view", data, rows: [row(0), row(5), row(10)] } });
-    assert.deepEqual(owner(bound, 3), { kind: "source", data });
+    assert.deepEqual(admitted(owner(bound, 3)), { kind: "source", data });
   });
 
   test("refuses a station outside the chain", () => {
-    assert.throws(() => owner(chain({}), 11), /Station 11 is outside chain owner/);
+    assert.match(readGeometryRefusal(owner(chain({}), 11)), /Station 11 is outside chain owner/);
   });
 });

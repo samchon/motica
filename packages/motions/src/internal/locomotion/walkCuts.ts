@@ -52,8 +52,5 @@ export const walkCuts: IAutoMovieMotionHumanActionLaw["interrupts"] = {
       blend: WALK_BLEND,
     },
   ],
-  look: WALK_SETTLED,
-  gesture: WALK_SETTLED,
-  rest: WALK_SETTLED,
-  sit: WALK_SETTLED,
+  any: WALK_SETTLED,
 };

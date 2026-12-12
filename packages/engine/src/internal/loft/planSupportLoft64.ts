@@ -2,11 +2,14 @@ import type {
   IAutoMovieConvexSupportLoft,
   IAutoMovieConvexSupportLoftPlane,
   IAutoMovieCreateSupportSectionQuery,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSupportSectionVertex,
 } from "@automovie/interface";
 
 import { AutoMovieEngineBernsteinAlgebra64 } from "../../geometry/AutoMovieEngineBernsteinAlgebra64";
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { createSupportSectionQuery } from "../support-section/createSupportSectionQuery";
 import { rootsCubicBernstein64 } from "../curve/engineCurve/rootsCubicBernstein64";
 import { determinantMatrix3 } from "../matrix/matrixDifferentials/determinantMatrix3";
 import type {
@@ -32,7 +35,11 @@ export function planSupportLoft64(
   tolerance: number,
   maxEvents: number,
   maxCells: number,
-): IAutoMovieSupportLoftPlan64 {
+): IAutoMovieResult<
+  IAutoMovieSupportLoftPlan64,
+  IAutoMovieGeometryError,
+  IAutoMovieSupportLoftPlan64 | null
+> {
   const normals: readonly (readonly [number, number])[] = loft.planes.map(
     (plane: IAutoMovieConvexSupportLoftPlane): [number, number] => plane.normal,
   );
@@ -42,13 +49,19 @@ export function planSupportLoft64(
     events: 0,
     tolerance,
   };
-  const query: IAutoMovieCreateSupportSectionQuery.IResult =
-    AutoMovieEngineGeometry.createSupportSectionQuery({
+  const query: IAutoMovieCreateSupportSectionQuery.Query =
+    createSupportSectionQuery({
       normals,
       minimumDirectionSine,
     });
   let cells: number = 0;
-  for (const field of loft.spans) {
+  function prefix(
+    failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError>,
+  ): IAutoMovieResult.IFailure<IAutoMovieSupportLoftPlan64 | null, IAutoMovieGeometryError> {
+    return { ...failure, value: plan.spans.length === 0 ? null : plan };
+  }
+  for (const [spanIndex, field] of loft.spans.entries()) {
+    let spanEvents: number = 0;
     const span: IAutoMovieSupportLoftSpanPlan64 = {
       field,
       curves: new Map(),
@@ -60,8 +73,34 @@ export function planSupportLoft64(
       intervals: [],
     };
     const scale: number = Math.max(...field.offsets.flat().map(Math.abs));
-    for (const phase of [0, 1])
-      query(field.offsets.map((q: number[]): number => AutoMovieEngineBernsteinAlgebra64.scalar(q, phase)));
+    function section(phase: number): ReturnType<typeof query> {
+      const sampled = query(
+        field.offsets.map((q: number[]): number => AutoMovieEngineBernsteinAlgebra64.scalar(q, phase)),
+      );
+      if (sampled.success) return sampled;
+      return {
+        ...sampled,
+        errors: sampled.errors.map((finding) => ({
+          ...finding,
+          path: `$input.loft.spans[${spanIndex}].offsets`,
+          reason: `${finding.reason} (support span ${spanIndex}, phase ${phase})`,
+        })),
+      };
+    }
+    function fail(
+      reason: string,
+      value: unknown,
+      path: string = `$input.loft.spans[${spanIndex}]`,
+    ): IAutoMovieResult.IFailure<IAutoMovieSupportLoftPlan64 | null, IAutoMovieGeometryError> {
+      return prefix(refuseGeometry("surface", reason, {
+        path,
+        value,
+      }));
+    }
+    for (const phase of [0, 1]) {
+      const end = section(phase);
+      if (!end.success) return prefix(end);
+    }
     for (let i: number = 0; i < normals.length; i++)
       for (let j: number = i + 1; j < normals.length; j++) {
         const a: readonly [number, number] = normals[i];
@@ -211,14 +250,17 @@ export function planSupportLoft64(
         );
       if (station) {
         if (!feasible(event.pair, station.phase, event.triple))
-          throw new Error(
+          return fail(
             "unresolved-support-events: distinct close events cannot share a chart station",
+            event.phase,
           );
         station.triples.push(event.triple);
       } else {
-        if (++plan.events > maxEvents)
-          throw new Error(
-            "support-event-budget-exhausted: no geometry emitted",
+        if (plan.events + ++spanEvents > maxEvents)
+          return fail(
+            "support-event-budget-exhausted: the next event exceeds the station budget",
+            { maximum: maxEvents, required: plan.events + spanEvents },
+            "$input.maxEvents",
           );
         span.stations.push({ phase: event.phase, triples: [event.triple] });
       }
@@ -240,21 +282,14 @@ export function planSupportLoft64(
       // start of exactly one interval and still needs its own admission: an
       // isolated weak pair may be feasible only at that event station.
       if (before !== 0) {
-        try {
-          query(
-            field.offsets.map((q: number[]): number =>
-              AutoMovieEngineBernsteinAlgebra64.scalar(q, before),
-            ),
-          );
-        } catch (failure: unknown) {
-          if (
-            failure instanceof Error &&
-            failure.message.startsWith("unsupported-support-section:")
-          )
-            throw new Error(
-              "unsupported-support-collapse: event section has no positive area",
-            );
-          throw failure;
+        const event = section(before);
+        if (!event.success) {
+          return prefix({
+            ...event,
+            errors: event.errors.map((finding) => finding.reason.startsWith("unsupported-support-section:")
+              ? { ...finding, reason: `unsupported-support-collapse: event section has no positive area. ${finding.reason}` }
+              : finding),
+          });
         }
       }
       const middle: number = before + (after - before) / 2;
@@ -273,32 +308,25 @@ export function planSupportLoft64(
         physicalBefore >= physicalMiddle ||
         physicalMiddle >= physicalAfter
       )
-        throw new Error(
+        return fail(
           "unresolved-support-events: interval midpoint is unrepresentable",
+          middle,
         );
-      const section: IAutoMovieSupportSectionVertex[] = query(
-        field.offsets.map((q: number[]): number =>
-          AutoMovieEngineBernsteinAlgebra64.scalar(q, middle),
-        ),
-      );
-      const pairs: string[] = section.map(
+      const sampled = section(middle);
+      if (!sampled.success) return prefix(sampled);
+      const polygon = sampled.value;
+      const pairs: string[] = polygon.map(
         (vertex: IAutoMovieSupportSectionVertex): string =>
           vertex.pair.join(":"),
       );
-      const faces: number[] = section.map(
-        (vertex: IAutoMovieSupportSectionVertex, i: number): number => {
-          const next: IAutoMovieSupportSectionVertex =
-            section[(i + 1) % section.length];
-          const face: number | undefined = vertex.tight.find(
-            (p: number): boolean => next.tight.includes(p),
-          );
-          if (face === undefined)
-            throw new Error(
-              "unsupported-support-incidence: polygon neighbours have no shared plane",
-            );
-          return face;
-        },
-      );
+      const faces: number[] = [];
+      for (const [i, vertex] of polygon.entries()) {
+        const next = polygon[(i + 1) % polygon.length]!;
+        const face = vertex.tight.find((p: number): boolean => next.tight.includes(p));
+        if (face === undefined)
+          return fail("unsupported-support-incidence: polygon neighbours have no shared plane", i);
+        faces.push(face);
+      }
       let acceleration: number = 0;
       for (const key of pairs) {
         const curve: IAutoMovieSupportLoftCurve64 = span.curves.get(key)!;
@@ -318,7 +346,10 @@ export function planSupportLoft64(
       );
       cells += pairs.length * segments;
       if (cells > maxCells)
-        throw new Error("support-cell-budget-exhausted: no geometry emitted");
+        return fail("support-cell-budget-exhausted: the next interval exceeds the cell budget",
+          { maximum: maxCells, required: cells },
+          "$input.maxCells",
+        );
       span.intervals.push({
         before: interval - 1,
         after: interval,
@@ -328,6 +359,7 @@ export function planSupportLoft64(
       });
     }
     plan.spans.push(span);
+    plan.events += spanEvents;
   }
-  return plan;
+  return { success: true, value: plan };
 }

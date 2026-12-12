@@ -3,10 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSpringboard } from "../../gym/AutoMovieArchetypeSpringboard";
 import { SPRINGBOARD_BANDS } from "./SPRINGBOARD_BANDS";
 import { SPRINGBOARD_UNITS } from "./SPRINGBOARD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A vault's springboard: a board the gymnast lands on with both feet out of the
@@ -15,19 +17,22 @@ import { SPRINGBOARD_UNITS } from "./SPRINGBOARD_UNITS";
 export function createSpringboardArchetype(
   params: AutoMovieArchetypeSpringboard.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSpringboard.Affordance,
   AutoMovieArchetypeSpringboard.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSpringboard.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSpringboard.Dimension>(
       "springboard",
       SPRINGBOARD_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeSpringboard.Dimension, number> =
     draw.dimensions(SPRINGBOARD_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSpringboard.Affordance,
     AutoMovieArchetypeSpringboard.Dimension
@@ -54,5 +59,5 @@ export function createSpringboardArchetype(
     width: d.width,
     depth: d.length,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

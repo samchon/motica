@@ -8,13 +8,15 @@ import * as THREE from "three";
 
 import type { IAutoMovieRenderEffectViewerObject } from "../../scene/IAutoMovieRenderEffectViewerObject";
 import type { IAutoMovieRenderEffectViewerStats } from "../../scene/IAutoMovieRenderEffectViewerStats";
+import { restoreSceneRenderModeOnce } from "../render-modes/restoreSceneRenderModeOnce";
+import { reportSceneRetirement } from "../scene-assembly/reportSceneRetirement";
 
 /**
  * Build a compiled effect as fixed-capacity camera-facing billboard instances.
  * Numeric particles come from the engine's absolute fixed-step sampler. The
- * current tree exposes this producer without a production scene/film caller.
- * Its returned native mesh exposes resources for caller-owned retirement; no
- * complete disposal handle or partial-setup rollback is supplied here.
+ * film host builds one for every effect a film's `shotEffects` declares and
+ * updates it at each placement of its shot. The caller removes the mesh from
+ * its scene and then releases it with `dispose`.
  */
 export function buildInstancedEffect(
   effect: IAutoMovieCompiledEffect,
@@ -139,5 +141,12 @@ export function buildInstancedEffect(
       stats.particles = sample.particles.length;
       stats.intensity = sample.intensity;
     },
+    dispose: restoreSceneRenderModeOnce((): void =>
+      reportSceneRetirement([
+        (): void => geometry.dispose(),
+        (): void => material.dispose(),
+        (): void => void mesh.dispose(),
+      ]),
+    ),
   };
 }

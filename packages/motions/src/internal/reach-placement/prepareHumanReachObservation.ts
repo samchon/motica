@@ -5,15 +5,19 @@ import type {
 } from "@automovie/interface";
 
 import { prepareFirstHumanBinding } from "../reference-frames/prepareFirstHumanBinding";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 
 /** Bind the observed prop's entry geometry for the nominal reach. */
 export function prepareHumanReachObservation(
   context: IAutoMovieMotionHumanActionContext,
   entity: string,
 ): IAutoMovieMotionHumanActionContext {
+  type SiteReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>;
+  type SitesReader = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSites"]>>;
   const time: number = context.offset;
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(entity);
-  const frame: () => IAutoMovieRigidTransform = prepareFirstHumanBinding(() =>
+  const prop: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, entity);
+  if (prop === undefined) return context;
+  const frame: () => IAutoMovieRigidTransform = prepareFirstHumanBinding((): IAutoMovieRigidTransform =>
     prop.frame(time),
   );
   const prepareSite: IAutoMovieMotionHumanPropReader["prepareSite"] =
@@ -28,9 +32,9 @@ export function prepareHumanReachObservation(
     ...(prepareSite === undefined
       ? {}
       : {
-          prepareSite(id: string): () => IAutoMovieRigidTransform {
-            const at: (t: number) => IAutoMovieRigidTransform = prepareSite(id);
-            return prepareFirstHumanBinding(() => at(time));
+          prepareSite(id: string): SiteReader {
+            const at: SiteReader = prepareSite(id);
+            return prepareFirstHumanBinding((): ReturnType<SiteReader> => at(time));
           },
         }),
     ...(prepareSites === undefined
@@ -38,10 +42,9 @@ export function prepareHumanReachObservation(
       : {
           prepareSites(
             ids: readonly string[],
-          ): () => readonly IAutoMovieRigidTransform[] {
-            const at: (t: number) => readonly IAutoMovieRigidTransform[] =
-              prepareSites(ids);
-            return prepareFirstHumanBinding(() => at(time));
+          ): SitesReader {
+            const at: SitesReader = prepareSites(ids);
+            return prepareFirstHumanBinding((): ReturnType<SitesReader> => at(time));
           },
         }),
   };

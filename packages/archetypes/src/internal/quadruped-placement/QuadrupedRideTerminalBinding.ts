@@ -6,8 +6,7 @@ import type {
 import type { IQuadrupedRideTerminalEnd } from "./IQuadrupedRideTerminalEnd";
 
 /**
- * A limb's binding: its support for a terminal orientation, a lateral solve
- * and a support plane.
+ * A limb's exact terminal clearance and solve for its orientation and plane.
  */
 export type QuadrupedRideTerminalBinding = (
   orientation: IAutoMovieQuaternion | undefined,

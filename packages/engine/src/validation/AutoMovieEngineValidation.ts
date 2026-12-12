@@ -1,6 +1,6 @@
 import {
   IAutoMovieSkeleton,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   type IAutoMovieColor,
   type IAutoMovieConstraintViolation,
   type IAutoMovieExpression,
@@ -149,7 +149,7 @@ export namespace AutoMovieEngineValidation {
    */
   export function validateExpressionResult(
     expression: IAutoMovieExpression,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateExpression({ expression }).toValidation();
   }
 
@@ -160,7 +160,7 @@ export namespace AutoMovieEngineValidation {
   export function validatePoseResult(
     pose: IAutoMoviePose,
     skeleton: IAutoMovieSkeleton,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validatePose({ pose, skeleton }).toValidation();
   }
 }

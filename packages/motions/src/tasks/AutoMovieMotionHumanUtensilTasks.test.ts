@@ -1,12 +1,20 @@
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { AutoMovieArchetypeWheelService } from "@automovie/archetypes";
 import { nclose } from "@automovie/config";
 import {
   AutoMovieEngineBoneIndex,
+  AutoMovieEngineMath,
   AutoMovieEngineQuaternion,
   AutoMovieEngineRigidTransform,
+  AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanPreparedInput,
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTargetWorld,
@@ -15,20 +23,21 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
+  IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import {
+  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanGrip,
   AutoMovieMotionHumanHandFrame,
-  AutoMovieMotionHumanRefusal,
+  AutoMovieMotionHumanObject,
   AutoMovieMotionHumanUtensilTasks,
 } from "../index";
 import { ORIGIN } from "../internal/reference-frames/ORIGIN";
 import { ZERO } from "../internal/reference-frames/ZERO";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -49,6 +58,320 @@ describe("tasks utensil template plan", () => {
     type: "world",
     transform: ORIGIN,
   };
+
+  /**
+   * Author the service sequence with physical custody passed between its named actions.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public service composition binds each intended motion directly.
+   * @evidence contracts/development/testing.md#independent-expectations The wheel cannot be withdrawn before the lift or tightened before it has been refitted.
+   */
+  test("Wheel service schedules tool operation, lifting and wheel custody in order", () => {
+    const stroke: AutoMovieMotionHumanUtensilTasks.IWheelStroke = {
+      angle: 90, approachSeconds: 0.5, strokeSeconds: 0.75, returnSeconds: 0.5,
+    };
+    const chain: AutoMovieMotionHumanChain = AutoMovieMotionHumanUtensilTasks.serviceWheel(
+      AutoMovieMotionHumanChain.subject("mechanic"),
+      {
+        wrench: {
+          site: { type: "site", entity: "wrench", site: "drive" },
+          grip: "grip",
+          rest: { to: { x: 0.35, y: 0.2, z: -0.4 } },
+        },
+        fastener: { type: "site", entity: "fastener", site: "drive" },
+        jack: { type: "site", entity: "jack", site: "handle" },
+        hand: "right",
+        kneel: { kind: "sitBack", hold: 0 },
+        stations: {
+          jack: {
+            walk: { to: { x: 0.22, y: 0, z: 0.54 }, face: 205 },
+            kneel: { kind: "both", hold: 0.2 },
+          },
+          wheel: { to: { x: 0.64, y: 0, z: 0 }, face: 270 },
+        },
+        loosen: { ...stroke, angle: -90, clearance: 0.05 },
+        raise: stroke,
+        lower: { ...stroke, angle: -90 },
+        tighten: { ...stroke, clearance: 0.05 },
+        wheel: {
+          hub: { type: "site", entity: "hub", site: "mount" },
+          wheel: { type: "site", entity: "wheel", site: "mount" },
+          lead: "right",
+          grip: "gripRight",
+          support: "gripLeft",
+          clearance: 0.2,
+          braceSeconds: 0.9,
+          extractSeconds: 0.7,
+          holdSeconds: 0.25,
+          installSeconds: 0.8,
+          releaseSeconds: 0.5,
+        },
+      },
+    );
+    assert.ok(chain.node.type === "sequence");
+    assert.deepEqual(chain.node.parts.map((part) => {
+      assert.ok(part.type === "intent");
+      assert.equal(part.intent.subject, "mechanic");
+      return part.intent.capability;
+    }), [
+      "kneel", "pickUp", "turnFastener", "putDown",
+      "getUp", "walk", "kneel", "crankJack",
+      "getUp", "walk", "kneel", "takeFromCarrier", "reseatWheel",
+      "getUp", "walk", "kneel", "crankJack",
+      "getUp", "walk", "kneel", "pickUp", "turnFastener", "putDown",
+    ]);
+  });
+
+  /**
+   * Turn the separate receiver while the wrench is carried by the working hand.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public fastener template prepares the dynamic socket goal and never transfers the wrench's custody.
+   * @evidence contracts/development/testing.md#independent-expectations The fastener advances by the authored quarter turn and holds its travel across the return.
+   */
+  test("The held wrench drives the separate fastener through an authored quarter turn", async () => {
+    const { body, posture, rightFrame }: IUtensils = await utensils();
+    const entry = motionActionContext(body, {}, { posture }).entry;
+    const elbow: IAutoMovieResolvedBone = body.poseResolution
+      .prepareBones(["rightLowerArm"])
+      .map(entry.pose)[AutoMovieEngineBoneIndex.rightLowerArm]!;
+    const up: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
+    const axis: IAutoMovieQuaternion = AutoMovieEngineMath.rotationBetween(
+      up,
+      AutoMovieEngineVector3.subtract(rightFrame.position, elbow.worldPosition),
+    );
+    const driveInHand: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
+      AutoMovieEngineQuaternion.inverse(rightFrame.rotation),
+      axis,
+    );
+    const turn: (degrees: number) => IAutoMovieQuaternion =
+      AutoMovieEngineQuaternion.prepareAxisAngle(up);
+    const joint: IAutoMovieAffordance = testAffordance("turn", "crank", ZERO, ORIGIN.rotation, { travel: 180 });
+    const drive: IAutoMovieAffordance = testAffordance("drive", "socket", ZERO, turn(-45), { rides: "turn" });
+    const fastener: IAutoMovieMotionHumanProp = {
+      subject: "fastener",
+      frame: { position: rightFrame.position, rotation: axis },
+      points: {},
+      affordances: [joint, drive],
+      articulate: (state) => ({
+        affordances: [
+          joint,
+          { ...drive, frame: { ...drive.frame, rotation: turn((state.turn ?? 0) - 45) } },
+        ],
+      }),
+    };
+    const wrench: IAutoMovieMotionHumanProp = {
+      subject: "wrench",
+      frame: rightFrame,
+      points: {},
+      affordances: [testAffordance("drive", "socket", ZERO, driveInHand)],
+    };
+    const params: AutoMovieMotionHumanUtensilTasks.IFastenerTurn = {
+      fastener: { type: "site", entity: fastener.subject, site: "drive" },
+      wrench: { type: "site", entity: wrench.subject, site: "drive" },
+      side: "right",
+      angle: 90,
+      clearance: 0,
+      approachSeconds: 0.625,
+      strokeSeconds: 0.75,
+      returnSeconds: 0.625,
+    };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IFastenerTurn> =
+      motionActionContext(body, params, {
+        posture, props: [wrench, fastener], holds: { right: wrench.subject },
+      });
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanUtensilTasks.turnFastener(context),
+    );
+    assertEvents(plan, "turned", [["engaged", 0.625], ["turned", 1.375], ["returned", 2]]);
+    assertGrip(plan, wrench.subject, "right");
+    assert.equal(plan.drives.length, 1);
+    assert.equal(plan.drives[0]!.prop, fastener.subject);
+    assert.equal(plan.drives[0]!.articulation, "turn");
+    assert.deepEqual(plan.drives[0]!.travel.times, [0.625, 1.375]);
+    assert.deepEqual(plan.drives[0]!.travel.stops, [0, 90]);
+    assertResultRefusal(
+      () => AutoMovieMotionHumanUtensilTasks.turnFastener({
+        ...context,
+        params: { ...params, angle: 270 },
+      }),
+      "parameter",
+      "angle",
+    );
+  });
+
+  /**
+   * The jack's actual handle drives its recorded lift without taking custody.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public crank template drives the stock jack by its material handle.
+   * @evidence contracts/development/testing.md#independent-expectations A quarter turn advances one quarter of the jack's lift while the hand releases the handle at the return.
+   */
+  test("The jack handle advances its lift for the authored turn", async () => {
+    const { body, posture, rightFrame }: IUtensils = await utensils();
+    const jack: ReturnType<typeof AutoMovieArchetypeWheelService.createJack> =
+      AutoMovieArchetypeWheelService.createJack();
+    const props: AutoMovieMotionHumanUtensilTasks.IJackCrank = {
+      handle: { type: "site", entity: "jack", site: "handle" },
+      side: "right",
+      angle: 90,
+      approachSeconds: 0.75,
+      strokeSeconds: 0.75,
+      returnSeconds: 0.75,
+    };
+    const source: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
+      "jack",
+      jack,
+      {
+        at: AutoMovieEngineVector3.subtract(rightFrame.position, jack.affordance("handle").frame.translation),
+        yaw: 0,
+        fixed: true,
+      },
+    );
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanUtensilTasks.crankJack(
+      motionActionContext(body, props, { posture, props: [source] }),
+    ));
+    assertEvents(plan, "turned", [["engaged", 0.75], ["turned", 1.5], ["returned", 2.25]]);
+    assert.deepEqual(plan.holds, []);
+    const driver = plan.drives.find(({ prop, articulation }) => prop === "jack" && articulation === "turn");
+    assert.ok(driver !== undefined);
+    assert.deepEqual(driver.travel.stops, [0, 90]);
+    const posed = jack.articulate({ turn: 90 });
+    assert.equal(posed.success, true);
+    const lifted: number = posed.value.affordance("saddle").frame.translation.y;
+    const rested: number = jack.affordance("saddle").frame.translation.y;
+    assert.ok(nclose(lifted - rested, 0.02));
+  });
+
+  /**
+   * Keep the secondary grasp through withdrawal and return to the same hub.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public reseat template ends the two hand contacts at its mount cue.
+   * @evidence contracts/development/testing.md#independent-expectations The wheel's identity and socket name are carried into the mount and the entered hand consumes the authored durations.
+   */
+  test("Both wheel grips release when the wheel returns to the hub", async () => {
+    const { body, posture, rightFrame }: IUtensils = await utensils();
+    const entry = motionActionContext(body, {}, { posture }).entry;
+    const left: IAutoMovieVector3 =
+      AutoMovieMotionHumanHandFrame.prepareOfPose(body, "left", "grip")(entry.pose).point;
+    const local: IAutoMovieVector3 = AutoMovieEngineRigidTransform.prepareLocalPoint(rightFrame)(left);
+    const mount: IAutoMovieAffordance = testAffordance("mount", "socket", ZERO);
+    const handleLength: number = 0.12;
+    const handleRadius: number = 0.0175;
+    const wheel: IAutoMovieMotionHumanProp = {
+      subject: "wheel",
+      frame: rightFrame,
+      points: {},
+      affordances: [
+        mount,
+        testAffordance("gripLeft", "handle", local, ORIGIN.rotation, {
+          aperture: 2 * handleRadius, length: handleLength, grip: "power", symmetry: "round",
+        }),
+      ],
+      shapes: [{
+        id: "gripLeft",
+        kind: "capsule",
+        material: "solid",
+        radius: handleRadius,
+        halfLength: handleLength / 2 - handleRadius,
+        transform: {
+          position: local,
+          rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 0, z: 1 })(-90),
+        },
+      }],
+    };
+    const hub: IAutoMovieMotionHumanProp = {
+      subject: "hub",
+      frame: rightFrame,
+      points: {},
+      affordances: [mount],
+    };
+    const props: AutoMovieMotionHumanUtensilTasks.IWheelReseat = {
+      hub: { type: "site", entity: hub.subject, site: "mount" },
+      wheel: { type: "site", entity: wheel.subject, site: "mount" },
+      lead: "right",
+      support: "gripLeft",
+      clearance: 0.012,
+      braceSeconds: 0.5,
+      extractSeconds: 0.5,
+      holdSeconds: 0.25,
+      installSeconds: 0.5,
+      releaseSeconds: 0.5,
+    };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IWheelReseat> =
+      motionActionContext(body, props, { posture, props: [hub, wheel], holds: { right: wheel.subject } });
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanUtensilTasks.reseatWheel(context),
+    );
+    assertEvents(plan, "mounted", [["supported", 0.5], ["removed", 1], ["mounted", 1.75], ["handsClear", 2.25]]);
+    for (const hand of ["leftHand", "rightHand"] as const)
+      assert.ok(plan.contacts.some(({ part, support, end }) =>
+        part === hand && support.kind === "prop" && support.subject === wheel.subject &&
+        nclose(end * plan.end, 1.75),
+      ), hand);
+    assert.deepEqual(plan.mounts, [{ prop: wheel.subject, onto: hub.subject, point: "mount", start: 1.75 / 2.25 }]);
+    assertResultRefusal(
+      () => AutoMovieMotionHumanUtensilTasks.reseatWheel({
+        ...context,
+        params: { ...props, hub: props.wheel },
+      }),
+      "parameter",
+      "hub.entity",
+    );
+  });
+
+  /**
+   * Preserve the spoon's grip and transfer the portion at the authored cue.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public scoop uses held entry custody and refuses a loading phase with no time.
+   * @evidence contracts/development/testing.md#independent-expectations The fixture's 0.25 s loading and 0.5 s lift give fixed cue times independent of its arm fit.
+   */
+  test("Scoop transfers food at the loading cue and keeps the entered grip", async () => {
+    const { body, posture, right, rightFrame }: IUtensils = await utensils();
+    const food: IAutoMovieMotionHumanProp = { subject: "food", frame: rightFrame, points: {} };
+    const course: AutoMovieMotionHumanUtensilTasks.IScoop = {
+      spoon: right.subject,
+      side: "right",
+      frame: { type: "world", transform: rightFrame },
+      ready: ORIGIN,
+      loaded: { ...ORIGIN, position: { x: 0, y: 0, z: 0.005 } },
+      lifted: { ...ORIGIN, position: { x: 0, y: 0.005, z: 0.005 } },
+      food: { prop: food.subject, point: "tip" },
+      scoopSeconds: 0.25,
+      liftSeconds: 0.5,
+    };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IScoop> =
+      motionActionContext(body, course, {
+        posture,
+        props: [right, food],
+        holds: { right: right.subject },
+      });
+    const plan: IAutoMovieMotionHumanPrepared =
+      requireMotionValue(AutoMovieMotionHumanUtensilTasks.scoop(context));
+    assertEvents(plan, "scooped", [["loading", 0], ["scooped", 0.25], ["lifted", 0.75]]);
+    assertGrip(plan, right.subject, "right");
+    assert.deepEqual(plan.mounts, [{
+      prop: food.subject,
+      onto: right.subject,
+      point: "tip",
+      start: 1 / 3,
+    }]);
+    assert.deepEqual(plan.interrupts.handToFace?.[0]?.window, { start: 1, end: 1 });
+    assert.ok(plan.interrupts.handToFace?.[0]?.keep?.includes("grip"));
+    assertResultRefusal(
+      () => AutoMovieMotionHumanUtensilTasks.scoop({
+        ...context,
+        params: { ...course, scoopSeconds: 0 },
+      }),
+      "parameter",
+      "scoopSeconds",
+    );
+    assertResultRefusal(
+      () => AutoMovieMotionHumanUtensilTasks.scoop({
+        ...context,
+        params: { ...course, food: { prop: food.subject, point: "missing" } },
+      }),
+      "affordance",
+      "point",
+    );
+  });
 
   /**
    * The scissors, chopsticks and drill use different cues on their drive clocks.
@@ -102,7 +425,7 @@ describe("tasks utensil template plan", () => {
     };
     const rows: readonly IDriveExpectation[] = [
       {
-        plan: AutoMovieMotionHumanUtensilTasks.snip({ ...entered, params: snip }),
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.snip({ ...entered, params: snip })),
         family: "snip",
         decisive: "snipped",
         events: [
@@ -115,10 +438,10 @@ describe("tasks utensil template plan", () => {
         digit: "rightThumb",
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.pinchChopsticks({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.pinchChopsticks({
           ...entered,
           params: chopsticks,
-        }),
+        })),
         family: "pinchChopsticks",
         decisive: "pinched",
         events: [
@@ -130,10 +453,10 @@ describe("tasks utensil template plan", () => {
         digit: "rightIndex",
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.drill({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.drill({
           ...entered,
           params: drill,
-        }),
+        })),
         family: "drill",
         decisive: "fed",
         events: [
@@ -167,17 +490,17 @@ describe("tasks utensil template plan", () => {
         drillPlan.inputs.some(({ name, target }) =>
           name === "trace.right" && target.type === "world"), "the feed arm reads the work frame only during the full trigger hold");
     const immediate: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanUtensilTasks.snip({
+      requireMotionValue(AutoMovieMotionHumanUtensilTasks.snip({
         ...entered,
         params: { ...snip, dwellSeconds: 0 },
-      });
+      }));
     assertEvents(immediate, "snipped", [
       ["opened", 0.25],
       ["closing", 0.25],
       ["snipped", 0.625],
     ]);
     assert.ok(sameTimes(immediate.drives[0]!.travel.times, [0, 0.25, 0.625]), "an immediate close shares one drive key with the opening");
-    assertRefusal(
+    assertResultRefusal(
       () =>
         AutoMovieMotionHumanUtensilTasks.snip({
           ...entered,
@@ -186,7 +509,7 @@ describe("tasks utensil template plan", () => {
       "affordance",
       "prop",
     );
-    assertRefusal(
+    assertResultRefusal(
       () =>
         AutoMovieMotionHumanUtensilTasks.pinchChopsticks({
           ...entered,
@@ -195,15 +518,23 @@ describe("tasks utensil template plan", () => {
       "affordance",
       "by.site",
     );
-    assertRefusal(
-      () =>
-        AutoMovieMotionHumanUtensilTasks.drill({
-          ...entered,
-          params: { ...drill, squeezeSeconds: 0 },
-        }),
-      "parameter",
-      "at",
-    );
+    for (const [change, kind, path, drives] of [
+      [{ side: "left" }, "affordance", "prop", 0],
+      [{ squeezeSeconds: 0 }, "parameter", "at", 0],
+      [{ depth: drill.ready }, "parameter", "path.points[1]", 1],
+    ] as const) {
+      const refused: ReturnType<typeof AutoMovieMotionHumanUtensilTasks.drill> = AutoMovieMotionHumanUtensilTasks.drill({
+        ...entered,
+        params: { ...drill, ...change },
+      });
+      const finding: IAutoMovieMotionError = readMotionFinding(refused);
+      assert.deepEqual([finding.kind, finding.path], [kind, path]);
+      assert.ok(refused.value !== null);
+      assert.equal(refused.value.drives.length, drives);
+      assert.ok(!refused.value.inputs.some(({ name }: IAutoMovieMotionHumanPreparedInput): boolean => name === "trace.right"));
+      assert.ok(!refused.value.events.some(({ name }: IAutoMovieMotionEvent): boolean => name === "fed"));
+      if (kind === "parameter") assertGrip(refused.value, right.subject, "right");
+    }
   }
 
   /**
@@ -274,10 +605,10 @@ describe("tasks utensil template plan", () => {
     };
     const rows: readonly IRigidExpectation[] = [
       {
-        plan: AutoMovieMotionHumanUtensilTasks.cutWithKnifeAndFork({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.cutWithKnifeAndFork({
           ...entered,
           params: cutlery,
-        }),
+        })),
         family: "cutWithKnifeAndFork",
         decisive: "cutEnd",
         events: [
@@ -288,10 +619,10 @@ describe("tasks utensil template plan", () => {
         steady: true,
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.openJar({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.openJar({
           ...entered,
           params: { ...closure, jar: left.subject, lid: right.subject },
-        }),
+        })),
         family: "openJar",
         decisive: "opened",
         events: [
@@ -302,7 +633,7 @@ describe("tasks utensil template plan", () => {
         steady: true,
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.openBottle({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.openBottle({
           ...entered,
           params: {
             ...closure,
@@ -310,7 +641,7 @@ describe("tasks utensil template plan", () => {
             cap: right.subject,
             turnSeconds: 0.375,
           },
-        }),
+        })),
         family: "openBottle",
         decisive: "opened",
         events: [
@@ -321,10 +652,10 @@ describe("tasks utensil template plan", () => {
         steady: true,
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.wrenchTurn({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.wrenchTurn({
           ...entered,
           params: wrench,
-        }),
+        })),
         family: "wrenchTurn",
         decisive: "turned",
         events: [["turned", 0.5]],
@@ -342,7 +673,17 @@ describe("tasks utensil template plan", () => {
       if (row.steady) assertGrip(row.plan, left.subject, "left");
     }
     assertRepeat(rows[0]!.plan, "cutWithKnifeAndFork");
-    assertRefusal(
+    const unsupported: ReturnType<typeof AutoMovieMotionHumanUtensilTasks.cutWithKnifeAndFork> = AutoMovieMotionHumanUtensilTasks.cutWithKnifeAndFork({
+      ...entered,
+      params: { ...cutlery, forkSide: "right" },
+    });
+    const missingFork: IAutoMovieMotionError = readMotionFinding(unsupported);
+    assert.deepEqual([missingFork.kind, missingFork.path], ["affordance", "prop"]);
+    assert.ok(unsupported.value !== null);
+    assertGrip(unsupported.value, right.subject, "right");
+    assert.ok(!unsupported.value.inputs.some(({ name }: IAutoMovieMotionHumanPreparedInput): boolean => name === "trace.right"));
+    assert.ok(!unsupported.value.events.some(({ name }: IAutoMovieMotionEvent): boolean => name === "cutEnd"));
+    assertResultRefusal(
       () =>
         AutoMovieMotionHumanUtensilTasks.openBottle({
           ...entered,
@@ -403,10 +744,10 @@ describe("tasks utensil template plan", () => {
     };
     const sites: IAutoMovieAffordance[] = sides.map((side): IAutoMovieAffordance => {
       const id: string = `${side}Grip`;
-      const staged = AutoMovieMotionHumanGrip.prepareAt(unheld, {
+      const staged = requireMotionValue(requireMotionValue(AutoMovieMotionHumanGrip.prepareAt(unheld, {
         side,
         target: { type: "site", entity: prop.subject, site: id },
-      })(0);
+      }))(0));
       return testAffordance(
         id,
         "bar",
@@ -441,22 +782,22 @@ describe("tasks utensil template plan", () => {
     };
     const rows: readonly ICleaningExpectation[] = [
       {
-        plan: AutoMovieMotionHumanUtensilTasks.sweep({ ...shared, params: floor }),
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.sweep({ ...shared, params: floor })),
         family: "sweep",
         turn: "swept",
         grips: ["leftGrip", "rightGrip"],
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.mop({ ...shared, params: floor }),
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.mop({ ...shared, params: floor })),
         family: "mop",
         turn: "pushed",
         grips: ["leftGrip", "rightGrip"],
       },
       {
-        plan: AutoMovieMotionHumanUtensilTasks.vacuum({
+        plan: requireMotionValue(AutoMovieMotionHumanUtensilTasks.vacuum({
           ...oneHand,
           params: { ...floor, side: "right", grip: "rightGrip" },
-        }),
+        })),
         family: "vacuum",
         turn: "forward",
         grips: ["rightGrip"],
@@ -480,7 +821,7 @@ describe("tasks utensil template plan", () => {
       if (row.grips.length === 2) assertGrip(row.plan, prop.subject, "left");
       assertRepeat(row.plan, row.family);
     }
-    assertRefusal(
+    assertResultRefusal(
       () =>
         AutoMovieMotionHumanUtensilTasks.sweep({
           ...shared,
@@ -646,14 +987,13 @@ describe("tasks utensil template plan", () => {
   }
 
   /** Check the public command's refusal rather than a failed fit. */
-  function assertRefusal(
-    read: () => IAutoMovieMotionHumanPrepared,
-    kind: AutoMovieMotionHumanRefusal["kind"],
+  function assertResultRefusal(
+    read: () => Parameters<typeof readMotionFinding>[0],
+    kind: IAutoMovieMotionError["kind"],
     axis: string,
   ): void {
-    const error: AutoMovieMotionHumanRefusal | null =
-      captureRefusal(AutoMovieMotionHumanRefusal, read);
-    assert.deepEqual([error?.kind, error?.axis], [kind, axis], `refusal on ${axis}`);
+    const finding: IAutoMovieMotionError = readMotionFinding(read());
+    assert.deepEqual([finding.kind, finding.axis], [kind, axis], `refusal on ${axis}`);
   }
 
   test("Check the utensil action family's plan clocks, grip custody and refusals", async () => {

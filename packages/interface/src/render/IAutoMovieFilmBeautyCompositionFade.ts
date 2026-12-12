@@ -17,6 +17,9 @@ export interface IAutoMovieFilmBeautyCompositionFade<
   /**
    * Layer contribution against opaque black, in [0,1] after resolver
    * admission.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   weight: number;
 }

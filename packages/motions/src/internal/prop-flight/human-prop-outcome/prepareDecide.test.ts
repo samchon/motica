@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
 import { prepareDecide } from "./prepareDecide";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareDecide", () => {
   test("sticks a body that declares an embedding depth, before any rebound", () => {
     // The same body would refuse a rebound (friction and a radius, no
     // restitution), so the stick shows the depth is read first.
     assert.deepEqual(
-      prepareDecide(
+      requireMotionValue(prepareDecide(
         {
           ...BARE,
           body: {
@@ -20,19 +21,19 @@ describe("prepareDecide", () => {
           },
         },
         0.1,
-      )({ kind: "ground" }),
+      )({ kind: "ground" })),
       { kind: "stick", depth: 0.05 },
     );
   });
 
   test("leaves a prop without a body where it struck", () => {
-    assert.equal(prepareDecide(BARE, 0.1)({ kind: "ground" }), undefined);
+    assert.equal(requireMotionValue(prepareDecide(BARE, 0.1)({ kind: "ground" })), undefined);
   });
 
   test("takes the body's measured radius when none is given", () => {
     // A box of least half extent 0.05 bounces with a roll at that radius.
     assert.deepEqual(
-      prepareDecide({
+      requireMotionValue(prepareDecide({
         ...BARE,
         body: {
           mass: 1,
@@ -50,7 +51,7 @@ describe("prepareDecide", () => {
             transform: BARE.frame,
           },
         ],
-      })({ kind: "ground" }),
+      })({ kind: "ground" })),
       {
         kind: "bounce",
         restitution: 0.5,

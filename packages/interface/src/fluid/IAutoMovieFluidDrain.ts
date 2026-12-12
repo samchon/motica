@@ -21,6 +21,8 @@ export interface IAutoMovieFluidDrain {
    * When requested drain and outgoing-face volumes exceed held water, the
    * solver scales them by one factor; the documented intermediate-arithmetic
    * limits still apply.
+   *
+   * @minimum 0
    */
   flowRate: number;
 
@@ -35,6 +37,8 @@ export interface IAutoMovieFluidDrain {
   /**
    * Nonnegative domain-clock opening second; a step drains when its start time
    * satisfies start <= t < end.
+   *
+   * @minimum 0
    */
   start: number;
 

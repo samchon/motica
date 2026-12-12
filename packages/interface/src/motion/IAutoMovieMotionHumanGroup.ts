@@ -1,14 +1,25 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieMotionHumanCrowd } from "./IAutoMovieMotionHumanCrowd";
 import type { IAutoMovieMotionHumanEnsemble } from "./IAutoMovieMotionHumanEnsemble";
 import type { IAutoMovieMotionHumanFormation } from "./IAutoMovieMotionHumanFormation";
-import type { IAutoMovieMotionHumanGroupSteered } from "./IAutoMovieMotionHumanGroupSteered";
-import type { IAutoMovieMotionHumanMeasureFailure } from "./IAutoMovieMotionHumanMeasureFailure";
 import type { IAutoMovieMotionHumanObstacle } from "./IAutoMovieMotionHumanObstacle";
 import type { IAutoMovieMotionHumanResponse } from "./IAutoMovieMotionHumanResponse";
+import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
 import type { IAutoMovieSteerCrowd } from "./IAutoMovieSteerCrowd";
 
 /** Contracts of the commands that move many people (`AutoMovieMotionHumanGroup`). */
 export namespace IAutoMovieMotionHumanGroup {
+  /** A performer's grounded response to a shared cue. */
+  export interface IReaction {
+    /** The person, prop or world point the performer continues watching. */
+    target: IAutoMovieMotionTarget;
+
+    /** The response to show before the performer settles. */
+    reaction: "cheer" | "deject" | "startle" | "brace" | "applaud";
+  }
+
   /** A member's place in a moving formation. */
   export interface IStationProps {
     /** The group. */
@@ -62,9 +73,11 @@ export namespace IAutoMovieMotionHumanGroup {
   }
 
   /** `crowd`'s result. */
-  export type ICrowdResult =
-    | IAutoMovieMotionHumanGroupSteered
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type ICrowdResult = IAutoMovieResult<
+    IAutoMovieMotionHumanCrowd.IResult,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanCrowd.IResult | null
+  >;
 
   /** A queue whose head leaves and whose others step up. */
   export interface IQueue {
@@ -146,6 +159,9 @@ export namespace IAutoMovieMotionHumanGroup {
     /**
      * How far the claps fall into step, from 0, each alone, to 1, all on one
      * beat; 0 when absent.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     sync?: number;
   }

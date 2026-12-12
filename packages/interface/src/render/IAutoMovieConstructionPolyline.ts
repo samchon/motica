@@ -7,7 +7,11 @@
  * without refitting. Emitted curves can share point tuples at common stations.
  */
 export interface IAutoMovieConstructionPolyline {
-  /** Nonempty unique line identity assigned to its rendered object. */
+  /**
+   * Nonempty unique line identity assigned to its rendered object.
+   *
+   * @minLength 1
+   */
   id: string;
   /** Whether the final point connects to the first without a repeated endpoint. */
   closed: boolean;

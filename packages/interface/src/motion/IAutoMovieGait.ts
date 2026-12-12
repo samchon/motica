@@ -12,7 +12,11 @@ export interface IAutoMovieGait {
   /** Stable name (`"walk"`, `"trot"`, `"gallop"`, `"stalk"`). */
   name: string;
 
-  /** Finite positive stride period, one full cycle in seconds. */
+  /**
+   * Finite positive stride period, one full cycle in seconds.
+   *
+   * @exclusiveMinimum 0
+   */
   period: number;
 
   /**

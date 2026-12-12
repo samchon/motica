@@ -1,4 +1,5 @@
 import type { AutoMovieVector3Tuple, IAutoMoviePolylineFit } from "..";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
 
 /** Observed curve fit and contact evidence at one physical section station. */
 export interface IAutoMovieRecoverySectionReport {
@@ -16,6 +17,12 @@ export interface IAutoMovieRecoverySectionReport {
    * coefficients.
    */
   open: IAutoMoviePolylineFit[];
+
+  /** Observed curve prefixes available for inspection after an incomplete fit. */
+  partial?: IAutoMoviePolylineFit[];
+
+  /** Original structured findings from fits that did not complete. */
+  findings?: IAutoMovieRecoveryError[];
 
   /**
    * Registered points whose source plane contact did not support a fitted

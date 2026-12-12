@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTrunkTarget,
@@ -20,29 +22,36 @@ export function prepareAuthoredHumanTrunkDirection(
   opening: IAutoMovieMotionHumanPosture,
   start: number,
   heading: number = 0,
-): IAuthoredHumanTrunkDirection {
+): IAutoMovieResult<IAuthoredHumanTrunkDirection, IAutoMovieMotionError, null> {
   if (target === undefined) {
     const facing: number = opening.yaw + heading;
     return {
-      live: false,
-      azimuth: (posture: IAutoMovieMotionHumanPosture): number =>
-        facing - posture.yaw,
+      success: true,
+      value: {
+        live: false,
+        azimuth: (posture: IAutoMovieMotionHumanPosture): ReturnType<IAuthoredHumanTrunkDirection["azimuth"]> =>
+          ({ success: true, value: facing - posture.yaw }),
+      },
     };
   }
-  const wayTo: (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ) => IAutoMovieVector3 = prepareHumanTrunkTargetDirection(context, target);
-  const way: IAutoMovieVector3 = wayTo(opening, start);
+  const wayTo: ReturnType<typeof prepareHumanTrunkTargetDirection> =
+    prepareHumanTrunkTargetDirection(context, target);
+  const first: ReturnType<typeof wayTo> = wayTo(opening, start);
+  if (!first.success) return first;
   const live: boolean = target.track === "live";
-  return {
+  const value: IAuthoredHumanTrunkDirection = {
     live,
-    azimuth: (posture: IAutoMovieMotionHumanPosture, t: number): number => {
+    azimuth(posture: IAutoMovieMotionHumanPosture, t: number): ReturnType<IAuthoredHumanTrunkDirection["azimuth"]> {
+      const way: ReturnType<typeof wayTo> = live && (t !== start || posture !== opening)
+        ? wayTo(posture, t)
+        : { success: true, value: first.value };
+      if (!way.success) return way;
       const local: IAutoMovieVector3 = prepareHumanFrameLocal({
         origin: { x: 0, y: 0, z: 0 },
         yaw: posture.yaw,
-      })(live ? wayTo(posture, t) : way);
-      return (Math.atan2(local.x, local.z) * 180) / Math.PI;
+      })(way.value);
+      return { ...way, value: (Math.atan2(local.x, local.z) * 180) / Math.PI };
     },
   };
+  return { ...first, value };
 }

@@ -7,6 +7,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetOffset,
   IAutoMovieMotionFrameTargetSurface,
   IAutoMovieMotionHumanActionContext,
@@ -17,11 +18,11 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanBalance } from "../../authoring/AutoMovieMotionHumanBalance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { HUMAN_BODY_FIT_TOLERANCE } from "./HUMAN_BODY_FIT_TOLERANCE";
@@ -89,7 +90,9 @@ describe("fitAuthoredHumanPose", async () => {
       AutoMovieEngineQuaternion.rotateVector(foot.worldRotation, offsets[side]),
     );
   };
-  const fitted = fitAuthoredHumanPose(context, { holds, angles: [{ at: kneeAt, degrees: knee(150) }] });
+  const fitted: IAutoMovieMotionHumanPose.IFitted = requireMotionValue(
+    fitAuthoredHumanPose(context, { holds, angles: [{ at: kneeAt, degrees: knee(150) }] }),
+  );
 
   test("lays both soles on their holds and opens the knee to its angle", () => {
     for (const side of ["left", "right"] as const)
@@ -103,7 +106,7 @@ describe("fitAuthoredHumanPose", async () => {
 
   test("places the centre of mass its distance behind the frame", () => {
     const middle: IAutoMovieVector3 = AutoMovieEngineVector3.prepareLerp(target("left"), target("right"))(0.5);
-    const centred = fitAuthoredHumanPose(context, {
+    const centred: IAutoMovieMotionHumanPose.IFitted = requireMotionValue(fitAuthoredHumanPose(context, {
       holds,
       angles: [{ at: kneeAt, degrees: knee(150) }],
       centre: {
@@ -116,30 +119,60 @@ describe("fitAuthoredHumanPose", async () => {
           source: { type: "provisional", missing: "a test's own distance" },
         },
       },
-    });
+    }));
     const centre = AutoMovieMotionHumanBalance.prepareCentre(context)({ posture: centred.posture }).centre;
     assert.ok(nclose(middle.z - centre.z, 0.03, metres));
   });
 
+  test("reports a vertical centre frame and independent invalid angles before fitting", (): void => {
+    const result: ReturnType<typeof fitAuthoredHumanPose> = fitAuthoredHumanPose(context, {
+      holds,
+      angles: [
+        { at: kneeAt, degrees: knee(0) },
+        { at: [kneeAt[1], kneeAt[1], kneeAt[2]], degrees: knee(150) },
+      ],
+      centre: {
+        of: {
+          type: "world",
+          transform: { position: target("left"), rotation: { x: 0.5, y: 0.5, z: 0.5, w: -0.5 } },
+        },
+        behind: {
+          key: "pose.fit.centre",
+          novice: 0.03,
+          elite: 0.03,
+          unit: "m",
+          source: { type: "provisional", missing: "a test's own distance" },
+        },
+      },
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.path), [
+      "centre.of", "angles[0].degrees", "angles[1].at",
+    ]);
+    assert.equal(result.errors[0]!.location?.filmTime, context.offset);
+    assert.deepEqual(result.errors[0]!.location?.point, target("left"));
+  });
+
   test("draws a scattered angle by seed, fits it, and replays a seed and the same props", () => {
-    const scattered = (seed: string) =>
-      fitAuthoredHumanPose(motionActionContext(body, {}, { seed }), {
+    const scattered = (seed: string): IAutoMovieMotionHumanPose.IFitted =>
+      requireMotionValue(fitAuthoredHumanPose(motionActionContext(body, {}, { seed }), {
         holds,
         angles: [{ at: kneeAt, degrees: knee(150, 0.06) }],
-      });
+      }));
     const a = scattered("a");
     const b = scattered("b");
     assert.notEqual(a.uses[0]!.value, b.uses[0]!.value);
     for (const fit of [a, b]) assert.ok(nclose(opening(fit.posture), fit.uses[0]!.value, degrees));
     assert.deepEqual(scattered("a"), a);
-    assert.deepEqual(fitAuthoredHumanPose(context, { holds, angles: [{ at: kneeAt, degrees: knee(150) }] }), fitted);
+    assert.deepEqual(requireMotionValue(fitAuthoredHumanPose(context, { holds, angles: [{ at: kneeAt, degrees: knee(150) }] })), fitted);
   });
 
-  test("refuses no hold, soles out of reach and a knee the range forbids, under every seed", () => {
+  test("reports missing holds, unreachable soles, infeasible angles and coincident landmarks under every seed", () => {
     for (const seed of ["a", "b"]) {
       const seeded = motionActionContext(body, {}, { seed });
-      const refused = (props: Parameters<typeof fitAuthoredHumanPose>[1]) =>
-        captureRefusal(AutoMovieMotionHumanRefusal, () => fitAuthoredHumanPose(seeded, props));
+      const refused = (props: IAutoMovieMotionHumanPose.IFit): ReturnType<typeof readMotionFinding> =>
+        readMotionFinding(fitAuthoredHumanPose(seeded, props));
       const none = refused({ holds: [] });
       assert.deepEqual([none?.kind, none?.axis], ["parameter", "holds"]);
       const apart = refused({
@@ -154,6 +187,11 @@ describe("fitAuthoredHumanPose", async () => {
       assert.ok(apart?.kind === "reach" && /^holds\[\d\]$/.test(apart.axis));
       const shut = refused({ holds, angles: [{ at: kneeAt, degrees: knee(10, 0.06) }] });
       assert.deepEqual([shut?.kind, shut?.axis], ["parameter", "angles[0].degrees"]);
+      const coincident: ReturnType<typeof readMotionFinding> = refused({
+        holds,
+        angles: [{ at: [kneeAt[1], kneeAt[1], kneeAt[2]], degrees: knee(150) }],
+      });
+      assert.deepEqual([coincident.kind, coincident.axis], ["parameter", "angles[0].at"]);
     }
   });
 });

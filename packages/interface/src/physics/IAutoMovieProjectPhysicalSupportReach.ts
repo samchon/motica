@@ -24,13 +24,21 @@ export namespace IAutoMovieProjectPhysicalSupportReach {
      */
     supports: readonly IInputSupport[];
 
-    /** Nonnegative common root travel cap, metres. */
+    /**
+     * Nonnegative common root travel cap, metres.
+     *
+     * @minimum 0
+     */
     maximumTranslation: number;
 
     /** Projection sweeps, integer 1..64. */
     iterations: number;
 
-    /** Nonnegative residual allowance, metres. */
+    /**
+     * Nonnegative residual allowance, metres.
+     *
+     * @minimum 0
+     */
     tolerance: number;
   }
 

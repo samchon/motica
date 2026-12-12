@@ -4,21 +4,22 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 import { createTorchArchetype } from "./createTorchArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createTorchArchetype", (): void => {
   test("stands a 2-cell D torch on its tail: a 214 mm barrel under a 40 mm head 57 mm across", (): void => {
     // Maglite 2-cell D: 254 mm long, 39.67 mm barrel, 674 g.
-    const torch = createTorchArchetype({ model: "twoCellD" });
+    const torch = requireArchetypeFixture(createTorchArchetype({ model: "twoCellD" }));
     cylinder(torch.parts, "barrel", 0.03967 / 2, 0.214, { x: 0, y: 0.107, z: 0 });
     cylinder(torch.parts, "head", 0.0285, 0.04, { x: 0, y: 0.234, z: 0 });
     assert.equal(torch.properties.mass, 0.674);
   });
 
   test("grips the barrel at its middle, shines from the head's face and presses the switch 2 cm under the head", (): void => {
-    const torch = createTorchArchetype({ model: "threeCellD" });
+    const torch = requireArchetypeFixture(createTorchArchetype({ model: "threeCellD" }));
     // 313 mm long, so the barrel is 273 mm.
     const grip = torch.affordance("grip");
     near(grip.frame.translation, { x: 0, y: 0.1365, z: 0 });
@@ -53,8 +54,8 @@ describe("createTorchArchetype models", (): void => {
   test("draws one of Maglite's two torches whole for every seed", (): void => {
     assert.deepEqual(
       archetypeBandSweep([
-        { name: "torch length", minimum: 0.254, maximum: 0.313, source: MAGLITE, measure: (s) => archetypeExtent(createTorchArchetype({}, s), "y").size },
-        { name: "torch mass", minimum: 0.674, maximum: 0.856, source: MAGLITE, measure: (s) => createTorchArchetype({}, s).body.mass },
+        { name: "torch length", minimum: 0.254, maximum: 0.313, source: MAGLITE, measure: (s) => archetypeExtent(requireArchetypeFixture(createTorchArchetype({}, s)), "y").size },
+        { name: "torch mass", minimum: 0.674, maximum: 0.856, source: MAGLITE, measure: (s) => requireArchetypeFixture(createTorchArchetype({}, s)).body.mass },
       ]),
       [],
     );
@@ -65,7 +66,7 @@ describe("createTorchArchetype models", (): void => {
       ["twoCellD", 0.254, 0.674],
       ["threeCellD", 0.313, 0.856],
     ] as const) {
-      const torch = createTorchArchetype({ model });
+      const torch = requireArchetypeFixture(createTorchArchetype({ model }));
       const grip = torch.affordance("grip");
       const lens = torch.affordance("lens");
       const head = archetypeExtent(torch, "y", ["head"]);
@@ -80,9 +81,6 @@ describe("createTorchArchetype models", (): void => {
   });
 
   test("refuses a length the author fixes, since it is a model's own figure", (): void => {
-    assert.throws(
-      () => createTorchArchetype({ length: 0.254 }),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "length",
-    );
+    assertArchetypeRefused(createTorchArchetype({ length: 0.254 }), { axis: "length" });
   });
 });

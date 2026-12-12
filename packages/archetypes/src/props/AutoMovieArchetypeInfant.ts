@@ -17,12 +17,12 @@ export namespace AutoMovieArchetypeInfant {
    *
    * @param params Scene identity and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The bundle with its sites.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeInfant.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeInfant.Affordance,
     AutoMovieArchetypeInfant.Dimension
   > {

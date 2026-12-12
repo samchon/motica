@@ -8,10 +8,10 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 import type { AutoMovieMotionHumanExpression } from "../../everyday/AutoMovieMotionHumanExpression";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { planHumanVocalize } from "./planHumanVocalize";
 
 /**
@@ -29,8 +29,9 @@ describe("planHumanVocalize", () => {
       assert.ok(nclose(time(plan, "voice"), rise));
       assert.ok(nclose(time(plan, "recover"), rise + hold));
       assert.ok(nclose(plan.end, rise + hold + 0.375));
-      assert.equal(plan.interrupts.stand?.[0]?.window.start, "recover");
-      assert.equal(plan.interrupts.gesture?.[0]?.window.start, "recover");
+      assert.deepEqual(plan.interrupts.any?.map(({ window }) => window), [
+        { start: "recover", end: 1 },
+      ]);
     });
 
   test("holds an authored dwell in place of the kind's own", async () => {
@@ -41,11 +42,8 @@ describe("planHumanVocalize", () => {
   test("refuses a negative dwell and admits a zero one", async () => {
     assert.ok(nclose((await vocalize({ kind: "shout", hold: 0 })).end, 0.25 + 0.375));
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => planHumanVocalize(motionActionContext(body, { kind: "shout", hold: -0.1 })),
-    );
-    assert.equal(refusal?.kind, "parameter");
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(planHumanVocalize(motionActionContext(body, { kind: "shout", hold: -0.1 })));
+    assert.equal(refusal.kind, "parameter");
   });
 });
 
@@ -53,7 +51,7 @@ async function vocalize(
   params: AutoMovieMotionHumanExpression.IVocalize,
 ): Promise<IAutoMovieMotionHumanPrepared> {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  return planHumanVocalize(motionActionContext(body, params));
+  return requireMotionValue(planHumanVocalize(motionActionContext(body, params)));
 }
 
 function time(plan: IAutoMovieMotionHumanPrepared, name: string): number {

@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanPreparedLimb,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admitHumanLimbSpeed } from "./admitHumanLimbSpeed";
 
 test("admits the exact vector speed limit and diagnoses a faster later segment", () => {
@@ -38,22 +37,19 @@ test("admits the exact vector speed limit and diagnoses a faster later segment",
     twist: held,
   };
 
-  assert.doesNotThrow(() => admitHumanLimbSpeed(limb, 10));
-  assert.throws(
-    () => admitHumanLimbSpeed(limb, 5),
-    (error: unknown): boolean => {
-      assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-      assert.equal(error.kind, "reach");
-      assert.equal(error.axis, "duration");
-      assert.equal(error.value, 3);
-      assert.deepEqual(error.feasible, {
+  assert.equal(admitHumanLimbSpeed(limb, 10).success, true);
+  const declined: ReturnType<typeof admitHumanLimbSpeed> = admitHumanLimbSpeed(limb, 5);
+  assert.ok(!declined.success);
+  const error: (typeof declined.errors)[number] | undefined = declined.errors[0];
+  assert.ok(error !== undefined);
+  assert.equal(error.kind, "reach");
+  assert.equal(error.axis, "duration");
+  assert.equal(error.value, 3);
+  assert.deepEqual(error.feasible, {
         kind: "range",
         // At twice the admitted speed, six seconds need one more 30 fps frame.
         minimum: 6 + 1 / 30,
         maximum: null,
         unit: "s",
-      });
-      return true;
-    },
-  );
+  });
 });

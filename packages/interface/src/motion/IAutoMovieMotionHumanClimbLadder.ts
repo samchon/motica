@@ -45,6 +45,9 @@ export namespace IAutoMovieMotionHumanClimbLadder {
     /**
      * How many rungs the feet climb, a whole number of at least 1; 3 when
      * absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     rungs?: number;
 

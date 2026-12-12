@@ -114,6 +114,9 @@ export namespace AutoMovieEnginePhysicalStanceSupport {
     /**
      * The bearing share in [0, 1]; under one draws the foot's contacts that
      * share of the way out from the fully bearing feet's hull. Absent is one.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     bearing?: number;
 

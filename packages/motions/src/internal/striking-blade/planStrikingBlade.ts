@@ -6,6 +6,8 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -22,6 +24,7 @@ import type {
 import {
   AutoMovieMotionHumanBend,
 } from "../../authoring/AutoMovieMotionHumanBend";
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import {
   prepareMotionClockThrough,
 } from "../authored-motion-timing/prepareMotionClockThrough";
@@ -29,7 +32,8 @@ import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import {
   prepareResolveHumanPosture,
 } from "../body-kinematics/prepareResolveHumanPosture";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   prepareMotionClock,
 } from "../floor-support/kneeling/prepareMotionClock";
@@ -72,7 +76,7 @@ export function planStrikingBlade(
     IAutoMovieMotionHumanStrikingBlade.IStroke["follow"]
   >,
   measure: boolean = false,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { tool, clock }: IAutoMovieMotionHumanStrikingBlade.IStroke = stroke;
   const body: IAutoMovieMotionHumanBody = context.body;
   const end: number = clock.end;
@@ -117,12 +121,14 @@ export function planStrikingBlade(
   // A support hand that already holds the same prop (a musket's left hand
   // from the butt to above the lock) keeps its grip through the stroke: a
   // held hand is driven only by an action that grips what it holds.
-  const supporting: IAutoMovieMotionHumanHeld.IHeld | undefined =
+  const grip: ReturnType<typeof readMotionHumanHeld> | undefined =
     stroke.support !== null &&
     tool.held !== undefined &&
     context.entry.holds[other] === tool.held.prop
-      ? motionHumanHeld(context, other, tool.held.prop)
+      ? readMotionHumanHeld(context, other, tool.held.prop)
       : undefined;
+  if (grip?.success === false) return grip;
+  const supporting: IAutoMovieMotionHumanHeld.IHeld | undefined = grip?.value;
   const support: IAutoMovieMotionHumanStrikingBlade.ISupport | null =
     stroke.support;
   const supportAt:
@@ -435,29 +441,31 @@ export function planStrikingBlade(
   const keptAnchor: IBladeAnchor | undefined = anchorKept();
   const initialAnchor: IBladeAnchor | undefined =
     keptAnchor ?? (measure ? anchor(base) : undefined);
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     ...metadata,
     posture: preparePosture(
       base,
       (): IBladeAnchor => initialAnchor ?? anchor(base),
     ),
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const source: IAutoMovieMotionHumanActionPlan =
-        base.prepare?.() ?? base;
-      const prepared: IBladeAnchor =
-        keptAnchor ?? (source === base ? initialAnchor : undefined) ?? anchor(source);
-      const path: typeof onPath =
-        prepareFollow === undefined
-          ? onPath
-          : prepareStrikingBladePath({
-              stroke: { ...stroke, follow: prepareFollow() },
-              shoulderOf,
-              borne: ends,
-            });
-      return {
-        ...metadata,
-        posture: preparePosture(source, (): IBladeAnchor => prepared, path),
-      };
-    },
+    prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+      mapPreparedHumanPlan(base, preparePlaced),
   };
+  return withContactWarnings({ success: true, value }, grip);
+
+  function preparePlaced(source: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan {
+    const prepared: IBladeAnchor =
+      keptAnchor ?? (source === base ? initialAnchor : undefined) ?? anchor(source);
+    const path: typeof onPath =
+      prepareFollow === undefined
+        ? onPath
+        : prepareStrikingBladePath({
+            stroke: { ...stroke, follow: prepareFollow() },
+            shoulderOf,
+            borne: ends,
+          });
+    return {
+      ...metadata,
+      posture: preparePosture(source, (): IBladeAnchor => prepared, path),
+    };
+  }
 }

@@ -22,6 +22,10 @@ export interface IAutoMovieBalanceSupportWindow {
   /** Inclusive finite end time in seconds, strictly greater than start. */
   end: number;
 
-  /** Finite nonnegative hull-distance margin in metres; omitted means 0.02. */
+  /**
+   * Finite nonnegative hull-distance margin in metres; omitted means 0.02.
+   *
+   * @minimum 0
+   */
   margin?: number;
 }

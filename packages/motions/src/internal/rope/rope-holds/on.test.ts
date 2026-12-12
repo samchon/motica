@@ -7,6 +7,8 @@ import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp } from "@automovie
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import type { IOn } from "./IOn";
 import { on } from "./on";
 
 describe("on", () => {
@@ -35,7 +37,7 @@ describe("on", () => {
     };
     const context = motionActionContext(body, {}, { props: [ropeProp] });
 
-    const holds = on(context, "rope", "line");
+    const holds: IOn = requireMotionValue(on(context, "rope", "line"));
     const worldNormal = { x: 0, y: 0, z: 1 };
     const target = holds.at({ x: 1, y: 3.25, z: -2 }, worldNormal);
 

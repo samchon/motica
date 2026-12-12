@@ -13,6 +13,8 @@ import type {
 import { nclose } from "@automovie/config";
 
 import { INSPECTION_PALETTE } from "../inspection-identity/INSPECTION_PALETTE";
+import { captureRefusalReason } from "../test/captureRefusalReason";
+import { requireVideoValue } from "../test/requireVideoValue";
 import { parseCapturePlanRequest } from "./parseCapturePlanRequest";
 import { planRenderCapture } from "./planRenderCapture";
 
@@ -93,6 +95,10 @@ const NAMED: IAutoMovieCaptureSubject = {
 };
 
 function plan(text: string, subject: IAutoMovieCaptureSubject = SHED): IAutoMovieCapturePlan {
+  return requireVideoValue(requestPlan(text, subject));
+}
+
+function requestPlan(text: string, subject: IAutoMovieCaptureSubject): ReturnType<typeof planRenderCapture> {
   return planRenderCapture({
     request: parseCapturePlanRequest(new URLSearchParams(text)),
     subject,
@@ -247,26 +253,26 @@ describe("planRenderCapture", (): void => {
         ({ identities: _identities, ...drawable }: IAutoMovieInspectionDrawable): IAutoMovieInspectionDrawable => drawable,
       ),
     };
-    assert.throws(() => plan("at=1&shade=clay&stages=color", anonymous), /match no drawn object: shed\/slab, shed\/roof/);
+    assert.match(captureRefusalReason(requestPlan("at=1&shade=clay&stages=color", anonymous)), /match no drawn object: shed\/slab, shed\/roof/);
   });
 
   test("refuses stages without a build-up, a part matching no drawable, and more stages than colours", (): void => {
     const { buildup: _buildup, ...bare } = SHED;
-    assert.throws(() => plan("at=1&stages=plain", bare), /subject shed declares none/);
+    assert.match(captureRefusalReason(requestPlan("at=1&stages=plain", bare)), /subject shed declares none/);
     const parts: IAutoMovieBuildup.IPart[] = [
       ...(SHED.buildup?.parts ?? []),
       { pattern: "door", enters: "frame", leaves: null },
       { pattern: "shed/gutter", enters: "roof", leaves: null },
     ];
-    assert.throws(
-      () => plan("at=1&stages=plain", { ...SHED, buildup: { stages: SHED.buildup?.stages ?? [], parts } }),
+    assert.match(
+      captureRefusalReason(requestPlan("at=1&stages=plain", { ...SHED, buildup: { stages: SHED.buildup?.stages ?? [], parts } })),
       /match no drawn object: door, shed\/gutter/,
     );
     const stages: IAutoMovieBuildup.IStage[] = Array.from(
       { length: INSPECTION_PALETTE.stage.length + 1 },
       (_: unknown, index: number): IAutoMovieBuildup.IStage => ({ id: `s${index}`, label: `s${index}` }),
     );
-    assert.throws(() => plan("at=1&stages=color", { ...SHED, buildup: { stages, parts: [] } }), /distinct stage colours/);
+    assert.match(captureRefusalReason(requestPlan("at=1&stages=color", { ...SHED, buildup: { stages, parts: [] } })), /distinct stage colours/);
   });
 
   test("plans one played cue entry as its native neighborhood and a separate continuous pose", (): void => {
@@ -295,7 +301,7 @@ describe("planRenderCapture", (): void => {
       views: [],
       drawables: [],
       marks: [],
-      instants: [{ seconds: 0.25, label: "legacy beat" }],
+      instants: [{ seconds: 0.25, label: "authored beat" }],
       playedCues: [
         source,
         { ...source, entry: 1, globalTime: 1.5000008 },
@@ -305,11 +311,11 @@ describe("planRenderCapture", (): void => {
       ],
     };
     const cuePlan = (query: string): IAutoMovieCapturePlan => plan(query, subject);
-    assert.throws(
-      () => cuePlan("cue=seat.contact"),
+    assert.match(
+      captureRefusalReason(requestPlan("cue=seat.contact", subject)),
       /entry 0 at 0\.2500002 s, entry 1 at 1\.5000008 s/u,
     );
-    assert.throws(() => cuePlan("cue=seat.contact&entry=2"), /no played cue/u);
+    assert.match(captureRefusalReason(requestPlan("cue=seat.contact&entry=2", subject)), /no played cue/u);
 
     const selected = cuePlan("cue=seat.contact&entry=0&window=1");
     const cue: IAutoMoviePlaybackEvent | undefined = selected.playedCue;
@@ -342,7 +348,7 @@ describe("planRenderCapture", (): void => {
           nclose(selected.times[k]!.seconds, seconds, 1e-12),
       ),
     );
-    assert.equal(selected.cells[1]!.label, "legacy beat");
+    assert.equal(selected.cells[1]!.label, "authored beat");
     assert.equal(selected.cells[2]!.label, "seat.contact");
     assert.match(selected.cells[2]!.name, /-pose-/u);
 
@@ -364,6 +370,6 @@ describe("planRenderCapture", (): void => {
     assert.equal(closing.times.at(-1)?.seconds, 2.5);
     assert.equal(closing.cells.at(-1)?.label, "seat.close");
     assert.match(closing.cells.at(-1)!.name, /-pose-/u);
-    assert.throws(() => cuePlan("cue=seat.late&entry=1"), /invalid source timing/u);
+    assert.match(captureRefusalReason(requestPlan("cue=seat.late&entry=1", subject)), /invalid source timing/u);
   });
 });

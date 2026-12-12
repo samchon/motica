@@ -109,6 +109,9 @@ export namespace IAutoMovieMotionHumanAquatic {
     /**
      * Start offset as a fraction of a stroke or figure for crew contrast, in
      * [0, 1]. Defaults to 0.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     ratio?: number;
 

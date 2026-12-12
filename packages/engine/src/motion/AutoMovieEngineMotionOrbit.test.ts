@@ -17,7 +17,7 @@ describe("AutoMovieEngineMotionOrbit.ascend", (): void => {
     const result: ReturnType<typeof AutoMovieEngineMotionOrbit.ascend> =
       AutoMovieEngineMotionOrbit.ascend(input);
     if (result.success === false)
-      throw new Error(`Ascent refused on ${result.axis}: ${result.fix}`);
+      throw new Error(`Ascent refused on ${result.errors[0]!.axis}: ${result.errors[0]!.fix}`);
     return result.value;
   }
 
@@ -29,7 +29,7 @@ describe("AutoMovieEngineMotionOrbit.ascend", (): void => {
     const result: ReturnType<typeof AutoMovieEngineMotionOrbit.ascend> =
       AutoMovieEngineMotionOrbit.ascend(input);
     assert.ok(
-      result.success === false && result.type === why && result.axis === axis,
+      result.success === false && result.errors[0]!.cause === why && result.errors[0]!.axis === axis,
       `refuse ${why} on ${axis}`,
     );
   }
@@ -222,7 +222,7 @@ describe("AutoMovieEngineMotionOrbit.land", (): void => {
     const result: ReturnType<typeof AutoMovieEngineMotionOrbit.land> =
       AutoMovieEngineMotionOrbit.land(props);
     if (result.success === false)
-      throw new Error(`Landing refused on ${result.axis}`);
+      throw new Error(`Landing refused on ${result.errors[0]!.axis}`);
     const plan: AutoMovieEngineMotionOrbit.ILandingPlan = result.value;
     const midpoint: IAutoMovieMotionFrameSample = plan.at(11);
     assert.ok(
@@ -281,8 +281,8 @@ describe("AutoMovieEngineMotionOrbit.land", (): void => {
         AutoMovieEngineMotionOrbit.land(input);
       assert.ok(
         rejection.success === false &&
-          rejection.type === kind &&
-          rejection.axis === axis,
+          rejection.errors[0]!.cause === kind &&
+          rejection.errors[0]!.axis === axis,
         `refuse ${kind} on ${axis}`,
       );
     }
@@ -339,24 +339,24 @@ describe("AutoMovieEngineMotionOrbit.land", (): void => {
       ["ground", "precision", "precision"],
       [early, positionOverflow, thrustOverflow].map(
         (outcome: ReturnType<typeof AutoMovieEngineMotionOrbit.land>): string =>
-          outcome.success ? "admitted" : outcome.type,
+          outcome.success ? "admitted" : outcome.errors[0]!.cause,
       ),
       "continuous ground and arithmetic refusal kinds",
     );
     if (early.success || positionOverflow.success || thrustOverflow.success)
       throw new Error("Expected all three landing refusals");
     assert.ok(
-      early.axis === "from" &&
-        nclose(early.value, 0, 1e-12) &&
-        early.feasible?.minimum === 0 &&
-        early.feasible.unit === "m",
+      early.errors[0]!.axis === "from" &&
+        nclose(early.errors[0]!.value, 0, 1e-12) &&
+        early.errors[0]!.feasible?.minimum === 0 &&
+        early.errors[0]!.feasible.unit === "m",
       "premature contact at zero clearance",
     );
     assert.ok(
-      positionOverflow.axis === "touchdown" &&
-        positionOverflow.value === props.touchdown &&
-        thrustOverflow.axis === "touchdown" &&
-        thrustOverflow.value === props.touchdown,
+      positionOverflow.errors[0]!.axis === "touchdown" &&
+        positionOverflow.errors[0]!.value === props.touchdown &&
+        thrustOverflow.errors[0]!.axis === "touchdown" &&
+        thrustOverflow.errors[0]!.value === props.touchdown,
       "arithmetic refusals name the burn boundary",
     );
 
@@ -371,7 +371,7 @@ describe("AutoMovieEngineMotionOrbit.land", (): void => {
         sink: 1 + lift,
       });
     if (raised.success === false)
-      throw new Error(`Positive clearance refused on ${raised.axis}`);
+      throw new Error(`Positive clearance refused on ${raised.errors[0]!.axis}`);
     assert.ok(
       nclose(raised.value.at(0.5).transform.position.y, lift / 2, 1e-15),
       "strictly positive clearance at the former graze",
@@ -417,7 +417,7 @@ describe("AutoMovieEngineMotionOrbit.dock", (): void => {
     const result: ReturnType<typeof AutoMovieEngineMotionOrbit.dock> =
       AutoMovieEngineMotionOrbit.dock(props);
     if (result.success === false)
-      throw new Error(`Docking refused on ${result.axis}`);
+      throw new Error(`Docking refused on ${result.errors[0]!.axis}`);
     const coast: IAutoMovieMotionFrameSample = result.value.at(11);
     assert.ok(
       vclose(coast.transform.position, { x: 2 * Math.SQRT2, y: 0, z: 2 }, 1e-12),
@@ -466,18 +466,18 @@ describe("AutoMovieEngineMotionOrbit.dock", (): void => {
       AutoMovieEngineMotionOrbit.dock({ ...props, corridorTime: 14, end: 16 });
     assert.ok(
       singular.success === false &&
-        singular.type === "time" &&
-        singular.axis === "corridorTime",
+        singular.errors[0]!.cause === "time" &&
+        singular.errors[0]!.axis === "corridorTime",
       "cross-track singularity",
     );
     const reversing: ReturnType<typeof AutoMovieEngineMotionOrbit.dock> =
       AutoMovieEngineMotionOrbit.dock({ ...props, contact: 4 });
     assert.ok(
       reversing.success === false &&
-        reversing.type === "corridor" &&
-        reversing.axis === "contact" &&
-        reversing.feasible?.maximum === 3 &&
-        reversing.feasible.unit === "m/s",
+        reversing.errors[0]!.cause === "corridor" &&
+        reversing.errors[0]!.axis === "contact" &&
+        reversing.errors[0]!.feasible?.maximum === 3 &&
+        reversing.errors[0]!.feasible.unit === "m/s",
       "maximum monotone contact rate",
     );
 
@@ -488,7 +488,7 @@ describe("AutoMovieEngineMotionOrbit.dock", (): void => {
         from: { position: { x: 0, y: 0, z: -2 }, velocity: { x: 0, y: 0, z: 0 } },
       });
     if (crossing.success === false)
-      throw new Error(`Unconstrained coast refused on ${crossing.axis}`);
+      throw new Error(`Unconstrained coast refused on ${crossing.errors[0]!.axis}`);
     const portCrossing: IAutoMovieMotionFrameSample = crossing.value.at(11);
     assert.ok(
       vclose(portCrossing.transform.position, props.port, 1e-12) &&

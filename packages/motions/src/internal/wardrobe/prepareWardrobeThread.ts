@@ -1,7 +1,9 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -9,9 +11,8 @@ import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBa
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import type { AutoMovieMotionHumanWardrobe } from "../../dressing/AutoMovieMotionHumanWardrobe";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { HumanThreadInput } from "../apparel/overhead/HumanThreadInput";
-import type { IHumanThreadMeasure } from "../apparel/overhead/IHumanThreadMeasure";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 import { WARDROBE_RECOVERY_CUTS } from "./WARDROBE_RECOVERY_CUTS";
 import type { IThreadRow } from "./prepare-wardrobe-thread/IThreadRow";
 import { THREAD_ROWS } from "./prepare-wardrobe-thread/THREAD_ROWS";
@@ -19,7 +20,7 @@ import { THREAD_ROWS } from "./prepare-wardrobe-thread/THREAD_ROWS";
 /** Retain the authored opening and recovery stops when the limb threads the garment. */
 export function prepareWardrobeThread(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWardrobe.IThread>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { kind, prop, side }: AutoMovieMotionHumanWardrobe.IThread =
     context.params;
   const row: IThreadRow = THREAD_ROWS[kind];
@@ -31,27 +32,28 @@ export function prepareWardrobeThread(
     direction: row.direction,
   };
   // A length left out is the measured passage's own.
-  const measured: IHumanThreadMeasure | undefined =
+  const natural =
     context.params.approach === undefined ||
     context.params.passage === undefined ||
     context.params.recover === undefined
       ? AutoMovieMotionHumanReach.measureThread(context, passing)
       : undefined;
+  if (natural !== undefined && !natural.success) return natural;
+  const measured = natural?.value;
   const approach: number = context.params.approach ?? measured!.opening;
   const passage: number = context.params.passage ?? measured!.clear - measured!.opening;
   const recover: number = context.params.recover ?? measured!.end - measured!.clear;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const recovery = admitHumanNumericRange("recover", recover, {
+    kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!recovery.success) return recovery;
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "crossing" | "recovery", string>> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach, fixed: true, event: false },
       { name: "crossing", length: passage, fixed: true, event: false },
       {
         name: "recovery",
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "recover",
-          recover,
-          0,
-          "s",
-        ),
+        length: recovery.value,
         fixed: true,
         event: false,
       },
@@ -62,18 +64,23 @@ export function prepareWardrobeThread(
       end: "relax",
     },
   });
-  const part: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanReach.thread(context, {
+  if (!timing.success) return withContactWarnings(timing, natural, recovery);
+  const phases: typeof timing.value = timing.value;
+  const written = AutoMovieMotionHumanReach.thread(context, {
       ...passing,
       phases,
       times: { opening: "crossing", clear: "recovery" },
-    });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  });
+  const warnings: readonly IAutoMovieMotionError[] = [...(natural?.warnings ?? []), ...(recovery.warnings ?? []), ...(timing.warnings ?? [])];
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "wardrobe",
     phases,
-    base: sleeve ? AutoMovieMotionHumanBase.entered(context, { phases }) : part,
-    parts: sleeve ? [part] : [],
+    base: sleeve ? AutoMovieMotionHumanBase.entered(context, { phases }) : written,
+    parts: sleeve ? [written] : [],
     decisive: row.clearEvent,
     interrupts: WARDROBE_RECOVERY_CUTS,
   });
+  return warnings.length === 0
+    ? prepared
+    : { ...prepared, warnings: [...warnings, ...(prepared.warnings ?? [])] };
 }

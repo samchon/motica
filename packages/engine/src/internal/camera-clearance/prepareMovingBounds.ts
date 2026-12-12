@@ -5,12 +5,16 @@ import {
   IAutoMovieTransform,
   IAutoMovieVector3,
   type IAutoMovieSampledChannel,
+  type IAutoMovieConstraintError,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 
 import { foldRoot } from "../beat-snapshot/foldRoot";
 import { prepareSampleRoot } from "../keyframes/motionSampling";
 import { channelKey } from "../scene-graph/resolve/channelKey";
 import type { IMeasuredObstacle } from "./IMeasuredObstacle";
+import { clearanceFinding } from "./clearanceFinding";
+import { isFiniteClearanceBox } from "./isFiniteClearanceBox";
 
 /**
  * Prepare the box around a moving node's current root that holds its
@@ -24,7 +28,7 @@ export function prepareMovingBounds(
 ): (
   sampled: readonly (IAutoMovieSampledChannel | undefined)[],
   t: number,
-) => IAutoMovieSubjectBox {
+) => IAutoMovieResult<IAutoMovieSubjectBox, IAutoMovieConstraintError, null> {
   const node: IAutoMovieScene["nodes"][number] = obstacle.node;
   const rootAt: ((t: number) => IAutoMovieTransform | null) | undefined =
     actorMotion === undefined ? undefined : prepareSampleRoot(actorMotion);
@@ -45,7 +49,7 @@ export function prepareMovingBounds(
   return (
     sampled: readonly (IAutoMovieSampledChannel | undefined)[],
     t: number,
-  ): IAutoMovieSubjectBox => {
+  ): IAutoMovieResult<IAutoMovieSubjectBox, IAutoMovieConstraintError, null> => {
     const base: IAutoMovieTransform =
       rootAt === undefined
         ? node.transform
@@ -69,9 +73,17 @@ export function prepareMovingBounds(
             Math.abs(scale[2]!),
           );
     const radius: number = obstacle.radius * factor;
-    return {
+    const bounds: IAutoMovieSubjectBox = {
       min: { x: center.x - radius, y: center.y - radius, z: center.z - radius },
       max: { x: center.x + radius, y: center.y + radius, z: center.z + radius },
     };
+    if (!isFiniteClearanceBox(bounds))
+      return { success: false, value: null, errors: [{
+        ...clearanceFinding("range", `$staged.scene.nodes[${obstacle.nodeIndex}].transform`,
+          { center, radius }, `camera clearance world bounds for obstacle "${node.id}" overflow`,
+          "Reduce the obstacle's sampled translation or scale."),
+        location: { subject: node.id, filmTime: t },
+      }] };
+    return { success: true, value: bounds };
   };
 }

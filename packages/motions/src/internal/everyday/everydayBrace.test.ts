@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -22,14 +23,14 @@ describe("everydayBrace", () => {
       [{}, BRACE_SECONDS],
       [{ hold: 3 }, 3],
     ] as const) {
-      const motion = everydayBrace(motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, params));
+      const motion = requireMotionValue(everydayBrace(motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, params)));
       assert.ok(nclose(motion.end, hold), `${motion.end} for ${hold}`);
     }
   });
 
   test("marks the set instant inside the brace", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const motion = everydayBrace(motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, {}));
+    const motion = requireMotionValue(everydayBrace(motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, {})));
     const set = motion.events.find(({ name }) => name === "set");
     assert.ok(set !== undefined && 0 < set.time && set.time < motion.end);
   });
@@ -39,10 +40,10 @@ describe("everydayBrace", () => {
 
     async function brace(seed: string, p: number): Promise<IAutoMovieMotionHumanPrepared> {
       const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-      return everydayBrace({
+      return requireMotionValue(everydayBrace({
         ...motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, {}, { seed }),
         skill: motionActionContext.skill(p, seed),
-      });
+      }));
     }
 
     function drawn(motion: IAutoMovieMotionHumanPrepared): number[] {
@@ -91,11 +92,11 @@ describe("everydayBrace", () => {
     test("sets another stance for another character in the same take", async () => {
       const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
       function character(styleSeed: string): IAutoMovieMotionHumanPrepared {
-        return everydayBrace({
+        return requireMotionValue(everydayBrace({
           ...motionActionContext<IAutoMovieMotionHumanBrace.IParams>(body, {}, { seed: "take" }),
           skill: motionActionContext.skill(2 / 3, "take"),
           styleSeed,
-        });
+        }));
       }
       const a: number[] = drawn(character("persona-a"));
       const b: number[] = drawn(character("persona-b"));

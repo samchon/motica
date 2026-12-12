@@ -76,12 +76,18 @@ export interface IAutoMovieFluidDomain {
    */
   solid: boolean[];
 
-  /** Declared inflows, at most 256, whose added volume is counted. */
+  /**
+   * Declared inflows, at most 256, whose added volume is counted.
+   *
+   * @maxItems 256
+   */
   sources: IAutoMovieFluidSource[];
 
   /**
    * Declared outflows such as a return or overflow, at most 256, whose removed
    * volume is counted.
+   *
+   * @maxItems 256
    */
   drains: IAutoMovieFluidDrain[];
 
@@ -89,6 +95,8 @@ export interface IAutoMovieFluidDomain {
    * Decorative spray emitters, at most 32, sampled on the same clock outside
    * the conserved depth field. Their particle mass is not added to or removed
    * from water depth.
+   *
+   * @maxItems 32
    */
   sprays: IAutoMovieFluidSpray[];
 }

@@ -14,6 +14,8 @@ export namespace IAutoMovieMotionHumanBowlingSlide {
     /**
      * Forward glide in metres, positive and at most 0.4 of combined thigh and
      * shank length.
+     *
+     * @exclusiveMinimum 0
      */
     distance: number;
 

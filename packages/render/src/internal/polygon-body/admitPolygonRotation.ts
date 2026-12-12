@@ -11,7 +11,7 @@ export function admitPolygonRotation(
   w: number,
   label: string,
 ): Quaternion {
-  if (Math.abs(x ** 2 + y ** 2 + z ** 2 + w ** 2 - 1) > 1e-6)
+  if (!(Math.abs(x ** 2 + y ** 2 + z ** 2 + w ** 2 - 1) <= 1e-6))
     throw new Error(`Invalid polygon rotation: ${label}`);
   return new Quaternion(x, y, z, w).normalize();
 }

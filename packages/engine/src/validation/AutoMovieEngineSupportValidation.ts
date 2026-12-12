@@ -6,7 +6,7 @@ import type {
   IAutoMovieValidateBalanceSupport,
   IAutoMovieValidateFootSkate,
   IAutoMovieValidateGroundContact,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { detectFreeFall as internalDetectFreeFall } from "../internal/support-validation/detectFreeFall";
@@ -42,7 +42,7 @@ export namespace AutoMovieEngineSupportValidation {
    */
   export function validateBalanceSupport(
     props: IAutoMovieValidateBalanceSupport.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return internalValidateBalanceSupport(props);
   }
 
@@ -53,7 +53,7 @@ export namespace AutoMovieEngineSupportValidation {
    */
   export function validateGroundContact(
     props: IAutoMovieValidateGroundContact.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return internalValidateGroundContact(props);
   }
 
@@ -64,7 +64,7 @@ export namespace AutoMovieEngineSupportValidation {
    */
   export function validateFootSkate(
     props: IAutoMovieValidateFootSkate.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return internalValidateFootSkate(props);
   }
 }

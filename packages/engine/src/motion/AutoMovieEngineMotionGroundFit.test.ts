@@ -25,11 +25,9 @@ describe("AutoMovieEngineMotionGroundFit", (): void => {
 
   /** Unwrap a successful ground fit. */
   function value<Value>(
-    result:
-      | IAutoMovieMotionGroundFit.ISuccess<Value>
-      | IAutoMovieMotionGroundFit.IFailure,
+    result: IAutoMovieMotionGroundFit.IResult<Value>,
   ): Value {
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) throw new Error(result.errors[0]!.reason);
     return result.value;
   }
 
@@ -96,7 +94,7 @@ describe("AutoMovieEngineMotionGroundFit", (): void => {
         vclose(vertical.normal, { x: 0, y: 1, z: 0 }, 1e-15),
       "coincident plan positions give a level plane through the mean",
     );
-    for (const result of [
+    for (const [index, result] of [
       AutoMovieEngineMotionGroundFit.plane([]),
       AutoMovieEngineMotionGroundFit.prepareFit({ contacts: [] })(
         placement(0, 0),
@@ -104,12 +102,14 @@ describe("AutoMovieEngineMotionGroundFit", (): void => {
       AutoMovieEngineMotionGroundFit.preparePlacement({ contacts: [] })(
         placement(0, 0),
       ),
-    ])
+    ].entries()) {
+      if (result.success) assert.fail("empty support refuses the plane");
       assert.deepEqual(
-        result,
-        { success: false, reason: "no support point carries the plane" },
+        result.errors.map(({ domain, kind, path, value, reason }) => [domain, kind, path, value, reason]),
+        [["constraint", "range", index === 0 ? "$input" : "$input.contacts", 0, "no support point carries the plane"]],
         "empty support refuses the plane",
       );
+    }
 
     const scaled: IAutoMovieTransform = {
       ...placement(1, 2),

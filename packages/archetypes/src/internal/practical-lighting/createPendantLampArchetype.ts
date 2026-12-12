@@ -6,7 +6,7 @@ import { pendantPracticalLightConstruction } from "./pendantPracticalLightConstr
 export function createPendantLampArchetype(
   params: AutoMovieArchetypePendantLamp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePendantLamp.Affordance,
   AutoMovieArchetypePendantLamp.Dimension
 > {

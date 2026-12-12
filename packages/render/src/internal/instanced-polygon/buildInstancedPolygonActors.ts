@@ -1,11 +1,18 @@
-import type { IAutoMovieHumanBindBone } from "@automovie/interface";
+import type {
+  AutoMovieHumanoidBone,
+  IAutoMovieHumanBindBone,
+} from "@automovie/interface";
 import * as THREE from "three";
 
 import { buildHumanPolygon } from "../polygon-body/buildHumanPolygon";
+import { HUMANOID_JOINT_SOURCES } from "../render-modes/HUMANOID_JOINT_SOURCES";
+import type { IPoseFigure } from "../render-modes/IPoseFigure";
 import type { IPrimaryFailure } from "../render-modes/IPrimaryFailure";
+import { readPoseHandedness } from "../render-modes/readPoseHandedness";
 import type { IOwnedResource } from "../scene-assembly/IOwnedResource";
 import { constructOwnedSceneResources } from "../scene-assembly/constructOwnedSceneResources";
 import { reportSceneRetirement } from "../scene-assembly/reportSceneRetirement";
+import type { IEvaluatedInstancedTrackPose } from "./IEvaluatedInstancedTrackPose";
 import type { IFlattenedPolygonCohortEntry } from "./IFlattenedPolygonCohortEntry";
 import type { IInstancedPolygonActorInput } from "./IInstancedPolygonActorInput";
 import type { IInstancedPolygonTrack } from "./IInstancedPolygonTrack";
@@ -18,6 +25,7 @@ import type { IInstancedTrackUniforms } from "./IInstancedTrackUniforms";
 import type { PolygonTrackDetailLevel } from "./PolygonTrackDetailLevel";
 import { applyInstancedTrackMaterial } from "./applyInstancedTrackMaterial";
 import { evaluateInstancedTrackFrame } from "./evaluateInstancedTrackFrame";
+import { evaluateInstancedTrackPose } from "./evaluateInstancedTrackPose";
 import { filterPolygonTrackBones } from "./filterPolygonTrackBones";
 import { flattenPolygonParts } from "./flattenPolygonParts";
 import { packInstancedTrackPage } from "./packInstancedTrackPage";
@@ -280,6 +288,44 @@ export function buildInstancedPolygonActors(
       const primaryTrack: IInstancedPolygonTrack = actors[0]!.track;
       let disposed: boolean = false;
       let disposalFailure: IPrimaryFailure | undefined;
+
+      // The pose pass reads each actor's joints at the second and sample the
+      // shader draws, by the CPU mirror of its sampling: part frames carry the
+      // joints in actor space, the root row places the actor under the mesh.
+      // Part and root rows only turn and move, so every actor's handedness is
+      // the mesh's world placement's.
+      HUMANOID_JOINT_SOURCES.set(
+        root,
+        (needed: ReadonlySet<string>): IPoseFigure[] => {
+          if (disposed) return [];
+          const seconds: number = uniforms.automovieTrackTime.value;
+          const sample: number = uniforms.automovieTrackSample.value;
+          const turn: THREE.Quaternion = new THREE.Quaternion();
+          const offset: THREE.Vector3 = new THREE.Vector3();
+          const handedness: 1 | -1 = readPoseHandedness(mesh.matrixWorld);
+          return actors.map(
+            (actor: IInstancedPolygonActorInput): IPoseFigure => {
+              const pose: IEvaluatedInstancedTrackPose =
+                evaluateInstancedTrackPose(actor.track, seconds, sample);
+              turn.fromArray(pose.root.rotation);
+              offset.fromArray(pose.root.position);
+              const joints: Map<AutoMovieHumanoidBone, THREE.Vector3> =
+                new Map();
+              for (const part of pose.parts)
+                if (needed.has(part.bone))
+                  joints.set(
+                    part.bone as AutoMovieHumanoidBone,
+                    new THREE.Vector3()
+                      .fromArray(part.position)
+                      .applyQuaternion(turn)
+                      .add(offset)
+                      .applyMatrix4(mesh.matrixWorld),
+                  );
+              return { bones: joints, handedness };
+            },
+          );
+        },
+      );
 
       function selectPage(seconds: number): number {
         if (paging.pages.length === 1) return 0;

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieEnginePhysics } from "@automovie/engine";
+import {
+  AutoMovieEnginePhysics,
+  type AutoMovieEnginePhysicsGjkTypes,
+} from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanArmGeometry,
   IAutoMoviePhysicalShape,
@@ -45,7 +48,7 @@ function frameWith(
 }
 
 describe("prepareFixedArmCollisionSolid", () => {
-  test("WeakMap-caches immutable GJK solid preparation across poses, returns stable solid references and isolates distinct shapes", () => {
+  test("shares shape preparation and reads each placed solid on demand", () => {
     const unitCubePoints: IAutoMovieVector3[] = [0, 1].flatMap((x) =>
       [0, 1].flatMap((y) => [0, 1].map((z) => ({ x, y, z }))),
     );
@@ -61,24 +64,46 @@ describe("prepareFixedArmCollisionSolid", () => {
       },
     };
 
-    const solidAt0 = prepareFixedArmCollisionSolid(frameWith(sharedHull, 0), 0);
+    let placements: number = 0;
+    function counted(x: number): IAutoMovieMotionHumanArmGeometry.IShape {
+      const shape: IAutoMovieMotionHumanArmGeometry.IShape = frameWith(sharedHull, x).shapes[0]!;
+      return {
+        ...shape,
+        get pose(): IAutoMovieMotionHumanArmGeometry.IShape["pose"] {
+          ++placements;
+          return shape.pose;
+        },
+      };
+    }
+    const origin: IAutoMovieMotionHumanArmGeometry.IShape = counted(0);
+    const bind: ReturnType<typeof prepareFixedArmCollisionSolid> =
+      prepareFixedArmCollisionSolid();
+    const solidAt0: ReturnType<typeof bind> = bind(origin);
+    const otherConsumer: ReturnType<typeof bind> = bind(origin);
+    const solidAt5: ReturnType<typeof bind> = bind(counted(5));
+    // A screened-out placement never reaches a certificate.
+    bind(counted(10));
+    assert.equal(placements, 0);
+    assert.equal(pointsReadsA, 0);
+    const first0: AutoMovieEnginePhysicsGjkTypes.ISolid = solidAt0();
+    assert.equal(placements, 1);
     const readsAfterFirst: number = pointsReadsA;
     assert.ok(readsAfterFirst > 0);
 
-    // Second pose with identical shape reference hits WeakMap with zero additional preparations.
-    const solidAt5 = prepareFixedArmCollisionSolid(frameWith(sharedHull, 5), 0);
-    assert.equal(pointsReadsA, readsAfterFirst);
-
     // Repeated reads return the cached world solid instance; the two poses stay distinct.
-    const first0 = solidAt0();
-    const second0 = solidAt0();
-    const first5 = solidAt5();
+    const second0: AutoMovieEnginePhysicsGjkTypes.ISolid = solidAt0();
+    const first5: AutoMovieEnginePhysicsGjkTypes.ISolid = solidAt5();
     assert.equal(first0, second0);
+    assert.equal(first0, otherConsumer(), "one placement across certificates");
     assert.notEqual(first0, first5);
+    assert.equal(solidAt5(), first5);
+    assert.equal(solidAt0(), first0);
+    assert.equal(placements, 2);
 
     // Verify world placement via GJK distance between the two placed cubes:
     // [0, 1] vs [5, 6] along X -> exact clearance = 4 m.
-    const gjk = AutoMovieEnginePhysics.preparePhysicalShapeGjk();
+    const gjk: ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeGjk> =
+      AutoMovieEnginePhysics.preparePhysicalShapeGjk();
     assert.ok(Math.abs(gjk(first0, first5).lower - 4) <= 1e-12);
     assert.equal(pointsReadsA, readsAfterFirst);
 
@@ -96,24 +121,42 @@ describe("prepareFixedArmCollisionSolid", () => {
         );
       },
     };
-    const solidBig = prepareFixedArmCollisionSolid(frameWith(distinctHull, 5), 0);
+    const solidBig: ReturnType<typeof bind> = bind(frameWith(distinctHull, 5).shapes[0]!);
+    assert.equal(pointsReadsB, 0);
+    const firstBig: AutoMovieEnginePhysicsGjkTypes.ISolid = solidBig();
     assert.ok(pointsReadsB > 0);
     // [0, 1] vs [5, 7] -> clearance = 4 m; [0, 2] at x=5 vs [0, 1] at x=5 overlap (lower <= 0).
-    assert.ok(Math.abs(gjk(first0, solidBig()).lower - 4) <= 1e-12);
-    assert.ok(gjk(first5, solidBig()).lower <= 0);
+    assert.ok(Math.abs(gjk(first0, firstBig).lower - 4) <= 1e-12);
+    assert.ok(gjk(first5, firstBig).lower <= 0);
+    const independent: ReturnType<typeof bind> =
+      prepareFixedArmCollisionSolid()(origin);
+    assert.equal(pointsReadsA, readsAfterFirst);
+    assert.notEqual(independent(), first0);
+    assert.equal(pointsReadsA, 2 * readsAfterFirst);
+    assert.equal(placements, 3);
   });
 
-  test("defers preparation errors until the returned reader is called", () => {
+  test("retains the first structural error from the reader", () => {
+    const failure: Error = new Error("corrupt hull vertices");
+    let reads: number = 0;
     const throwingHull: IAutoMoviePhysicalShape = {
       id: "bad-hull",
       material: "wood",
       kind: "hull",
       get points(): IAutoMovieVector3[] {
-        throw new Error("corrupt hull vertices");
+        ++reads;
+        throw failure;
       },
       transform: { position: ZERO, rotation: IDENTITY },
     };
-    const reader = prepareFixedArmCollisionSolid(frameWith(throwingHull, 0), 0);
-    assert.throws(() => reader(), /corrupt hull vertices/);
+    const bind: ReturnType<typeof prepareFixedArmCollisionSolid> =
+      prepareFixedArmCollisionSolid();
+    const frame: IAutoMovieMotionHumanArmGeometry.IFrame = frameWith(throwingHull, 0);
+    const reader: ReturnType<typeof bind> = bind(frame.shapes[0]!);
+    assert.equal(reads, 0);
+    assert.throws(reader, (error: unknown): boolean => error === failure);
+    assert.throws(reader, (error: unknown): boolean => error === failure);
+    assert.throws(bind(frame.shapes[0]!), (error: unknown): boolean => error === failure);
+    assert.equal(reads, 1);
   });
 });

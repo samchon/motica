@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanWalkGait,
   IAutoMovieMotionHumanWalkPace,
   IAutoMovieMotionHumanWalkStation,
@@ -9,12 +8,11 @@ import type {
 
 import type { IWalkPath } from "../walk-footprints/IWalkPath";
 import { prepareWalkPath } from "../walk-footprints/prepareWalkPath";
+import type { IPreparedWalkStation } from "./IPreparedWalkStation";
 import { WALK_STATION_FASTEST } from "./WALK_STATION_FASTEST";
 import { WALK_STATION_TICK } from "./WALK_STATION_TICK";
 import { WALK_STATION_TICKS } from "./WALK_STATION_TICKS";
-import { prepareWalkStationPoint } from "./prepareWalkStationPoint";
 import { walkStationCadencedTravel as prepareTravel } from "./walkStationCadencedTravel";
-import { walkStationRests } from "./walkStationRests";
 
 /**
  * A cadenced walk's way on its station: the share of its way its pelvis has
@@ -38,18 +36,18 @@ import { walkStationRests } from "./walkStationRests";
  * @param context The walk's context, its station resolved.
  * @param gait Whether the gait's cadence is called.
  * @param cruise The walk's cruising speed, m/s.
+ * @param station The admitted moving station, when one was requested.
  * @returns The way to hand to the stepping plan, or nothing.
  */
 export function walkStationCadenced(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWalkStation.IStationed>,
   gait: Pick<IAutoMovieMotionHumanWalkGait, "called">,
   cruise: number,
+  station: IPreparedWalkStation | undefined,
 ): Pick<IAutoMovieMotionHumanWalkPace.IProps, "travel"> {
-  const station: IAutoMovieMotionHumanFormation.IStation | undefined =
-    context.params.station;
   if (station === undefined || gait.called !== true) return {};
   const { offset: start }: Pick<IAutoMovieMotionHumanActionContext, "offset"> = context;
-  const span: number = walkStationRests(context, station) - start;
+  const span: number = station.end - start;
   if (span <= 0) return {};
 
   // The plan's own way, as the stepping plan lays it: from the feet's midpoint through `via` to `to`.
@@ -69,10 +67,7 @@ export function walkStationCadenced(
     ),
   );
   if (way.length < 1e-6) return {};
-  const where: (t: number) => IAutoMovieVector3 = prepareWalkStationPoint(
-    context,
-    station,
-  );
+  const where: (t: number) => IAutoMovieVector3 = station.point;
   const begins: IAutoMovieVector3 = where(start);
   const ends: IAutoMovieVector3 = where(start + span);
   if (Math.hypot(ends.x - begins.x, ends.z - begins.z) < 1e-6) return {};

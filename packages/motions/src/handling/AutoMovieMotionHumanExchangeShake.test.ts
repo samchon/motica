@@ -123,9 +123,12 @@ describe("AutoMovieMotionHumanExchange.handshake shake", () => {
       Math.max(...samples) - Math.min(...samples) > 0.025,
       `pump range ${Math.max(...samples) - Math.min(...samples)} m`,
     );
+    // Strict on both sides: the centred pump's last half-cycle climbs back to
+    // the clasp line the hold then keeps, and a lax right side would count
+    // that join as a fourth peak.
     let peaks: number = 0;
     for (let k = 1; k < samples.length - 1; ++k)
-      if (samples[k]! > samples[k - 1]! && samples[k]! >= samples[k + 1]!) ++peaks;
+      if (samples[k]! > samples[k - 1]! && samples[k]! > samples[k + 1]!) ++peaks;
     assert.equal(peaks, 3);
 
     for (const segment of segments) {

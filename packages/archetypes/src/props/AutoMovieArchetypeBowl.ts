@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypeBowl {
    *   default ID is `vessel`.
    * @param seed Numeric seed for an omitted model. Omit it for `ikea365`, 0.16
    *   metres across and 0.07 metres high, with a provisional packed mass.
-   * @returns The bowl with rim, supported inside surface and underside grip.
-   * @throws {AutoMovieArchetypeRefusal} If the model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeBowl.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBowl.Affordance,
     AutoMovieArchetypeBowl.Dimension
   > {

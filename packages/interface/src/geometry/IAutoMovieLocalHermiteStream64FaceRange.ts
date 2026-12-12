@@ -13,6 +13,9 @@ export interface IAutoMovieLocalHermiteStream64FaceRange {
   /**
    * Lower normalized cross-path cell coordinate; dimensionless and within
    * [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
    */
   u0: number;
   /**
@@ -23,6 +26,9 @@ export interface IAutoMovieLocalHermiteStream64FaceRange {
   /**
    * Lower normalized longitudinal cell coordinate; dimensionless and within
    * [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
    */
   t0: number;
   /**

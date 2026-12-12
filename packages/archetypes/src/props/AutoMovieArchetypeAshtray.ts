@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypeAshtray {
    *   default ID is `vessel`.
    * @param seed Numeric seed for an omitted model. Omit it for `nachtmann`, 0.1
    *   metres wide, 0.03 metres high and 0.258 kilograms.
-   * @returns The glass dish with its opening, floor surface and precision hold.
-   * @throws {AutoMovieArchetypeRefusal} If the model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeAshtray.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeAshtray.Affordance,
     AutoMovieArchetypeAshtray.Dimension
   > {

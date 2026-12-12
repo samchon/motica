@@ -4,21 +4,21 @@ import { normalizeImportedBones } from "./normalizeImportedBones";
 import { wrapImportedObject } from "./wrapImportedObject";
 
 /**
- * Wrap an imported runtime object as an {@link IAutoMovieRenderModelObject}. The
- * loader remains with the host application. The viewer receives a root
- * wrapper, normalized humanoid bones, and optional expression/frame hooks so
- * imported assets use the same pose path as generated models.
+ * Wrap an imported runtime object as an {@link IAutoMovieRenderModelObject}.
+ *
+ * The loader stays with the host application. The wrapper keeps the caller's
+ * root transform apart, normalizes the supported humanoid bones and passes the
+ * expression targets and frame hook through, so imported assets take the pose
+ * path of generated models. The imported content stays one object without
+ * part-addressable children.
+ *
+ * @param options The loaded object, its humanoid bones and the optional
+ *   expression targets and frame hook.
+ * @returns The wrapped model object.
  */
 export function buildImportedModel(
   options: IAutoMovieRenderImportedModelOptions,
 ): IAutoMovieRenderModelObject {
-  /*
-   * Wrap an imported runtime object as an IAutoMovieRenderModelObject.
-   * The wrapper isolates caller-owned root transforms, normalizes supported
-   * humanoid bones, and carries expression targets and frame callbacks through.
-   * Imported content remains one runtime object, without part-addressable
-   * children.
-   */
   return {
     // ALWAYS wrap (#1047): `applyPose` writes `pose.root` onto the model root's
     // local transform, and adopting a caller's Group directly (GLTFLoader's

@@ -10,6 +10,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { planHumanLaugh } from "./planHumanLaugh";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * The documented staging: six laugh notes in a 1.26 s voiced window. Provine
@@ -35,11 +36,12 @@ describe("planHumanLaugh", () => {
     }
   });
 
-  test("opens the cuts to stand and gesture at the recovery", async () => {
+  test("opens the cut to a following action at the recovery", async () => {
     const plan: IAutoMovieMotionHumanPrepared = await laugh();
     assert.ok(time(plan, "recover") < plan.end);
-    assert.equal(plan.interrupts.stand?.[0]?.window.start, "recover");
-    assert.equal(plan.interrupts.gesture?.[0]?.window.start, "recover");
+    assert.deepEqual(plan.interrupts.any?.map(({ window }) => window), [
+      { start: "recover", end: 1 },
+    ]);
   });
 
   test("touches nothing", async () => {
@@ -49,7 +51,7 @@ describe("planHumanLaugh", () => {
 
 async function laugh(): Promise<IAutoMovieMotionHumanPrepared> {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  return planHumanLaugh(motionActionContext(body, {}));
+  return requireMotionValue(planHumanLaugh(motionActionContext(body, {})));
 }
 
 function time(plan: IAutoMovieMotionHumanPrepared, name: string): number {

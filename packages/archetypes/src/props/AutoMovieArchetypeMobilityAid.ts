@@ -22,14 +22,13 @@ export namespace AutoMovieArchetypeMobilityAid {
    *   original units.
    * @param seed Draws the omitted settings. Omit it for the original seedless
    *   defaults.
-   * @returns The original generated model and its local contacts.
-   * @throws {AutoMovieArchetypeRefusal} If the selector or any author setting
-   *   is outside its admitted range.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeMobilityAid.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMobilityAid.Affordance,
     AutoMovieArchetypeMobilityAid.Dimension
   > {

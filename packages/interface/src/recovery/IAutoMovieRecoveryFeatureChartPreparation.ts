@@ -33,6 +33,8 @@ export namespace IAutoMovieRecoveryFeatureChartPreparation {
     /**
      * Positive integer ceiling on prepared charts, including pieces split by
      * declared features.
+     *
+     * @exclusiveMinimum 0
      */
     maxCharts: number;
   }

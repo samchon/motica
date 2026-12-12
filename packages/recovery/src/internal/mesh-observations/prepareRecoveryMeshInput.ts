@@ -5,6 +5,8 @@ import type {
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+
 /**
  * Borrow an already evaluated triangle mesh with its declared applied
  * registration and observation policy.
@@ -15,11 +17,10 @@ export function prepareRecoveryMeshInput(
   const operator: IAutoMovieRecoveryResult<never>["operator"] =
     "registered-triangles-v1";
   const registration: IAutoMovieRecoveryRegistration = input.registration;
-  return {
+  return completeRecovery<IAutoMovieRecoveryPreparedInput>(
     operator,
-    success: true,
-    type: "complete",
-    value: {
+    "complete",
+    {
       observation: {
         ...input.policy,
         verticesMm: input.verticesMm,
@@ -27,6 +28,6 @@ export function prepareRecoveryMeshInput(
       },
       registration,
     },
-    diagnostics: registration.uncertainty.slice(),
-  };
+    registration.uncertainty.slice(),
+  );
 }

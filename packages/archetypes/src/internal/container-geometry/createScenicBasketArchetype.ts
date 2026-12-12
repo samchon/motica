@@ -6,7 +6,7 @@ import { basketsScenicContainerConstruction } from "./basketsScenicContainerCons
 export function createScenicBasketArchetype(
   params: AutoMovieArchetypeScenicBasket.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeScenicBasket.Affordance,
   AutoMovieArchetypeScenicBasket.Dimension
 > {

@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieResult, IAutoMovieViewSectionField } from "@automovie/interface";
+import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieViewSectionField, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { read } from "./read";
 import { transform } from "./transform";
@@ -29,7 +30,11 @@ const bridge = (s0: number, s1: number): IAutoMovieLoftSectionBoundary.IBridge =
 describe("read", () => {
   test("reproduces log-linear extents and constant shoulders inside the span", () => {
     for (const s of [2.5, 5, 7.25]) {
-      const out: IAutoMovieResult<IAutoMovieLoftViewRead.IJets> = read(bridge(0, 10), s);
+      const out: IAutoMovieResult<
+        IAutoMovieLoftViewRead.IJets,
+        IAutoMovieGeometryError,
+        null
+      > = read(bridge(0, 10), s);
       assert.ok(out.success);
       if (!out.success) continue;
       const expected: IAutoMovieLoftViewRead.IJets = at(s);
@@ -60,12 +65,12 @@ describe("read", () => {
     // 1 / (1e-160)^2 = 1e320 overflows binary64.
     const out = read(bridge(0, 1e-160), 5e-161);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /not representable over this span/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /not representable over this span/);
   });
 
   test("passes on an admission refusal", () => {
     const out = read(bridge(0, 10), 11);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /outside station/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /outside station/);
   });
 });

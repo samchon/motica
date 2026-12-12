@@ -25,8 +25,8 @@ export function poseSceneProps(
     for (let i: number = 0; i < bindings.length; i++) {
       const { target, offset }: IScenePropBinding = bindings[i]!;
       reader.read(offset, into);
-      target.position.fromArray(into.position);
-      target.quaternion.fromArray(into.rotation);
+      target.position.set(into.position.x, into.position.y, into.position.z);
+      target.quaternion.set(into.rotation.x, into.rotation.y, into.rotation.z, into.rotation.w);
       if (i === 0) for (const setLight of lights) setLight(seconds);
     }
 }

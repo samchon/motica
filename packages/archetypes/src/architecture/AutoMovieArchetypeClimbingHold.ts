@@ -20,14 +20,12 @@ export namespace AutoMovieArchetypeClimbingHold {
    *
    * @param params The optional scene identifier and fixed dimensions.
    * @param seed The seed for any unspecified size or mass.
-   * @returns A rigid hold with named grip and toe frames.
-   * @throws {AutoMovieArchetypeRefusal} When a prescribed dimension is outside
-   *   its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeClimbingHold.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeClimbingHold.Affordance,
     AutoMovieArchetypeClimbingHold.Dimension
   > {

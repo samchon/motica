@@ -57,9 +57,10 @@ describe("entity bird walk", () => {
     };
     const walk: ReturnType<typeof birdWalk<Link>> =
       birdWalk(props);
-    if (!walk.success) throw new Error(walk.reason);
+    if (!walk.success) throw new Error(walk.errors.map(({ axis, reason }) => `${axis}: ${reason}`).join("\n"));
+    const { plan, footfalls } = walk.value;
     const stanceAt = (t: number): Foot[] =>
-      walk.footfalls.stances
+      footfalls.stances
         .filter(({ start, end }): boolean => start <= t && t < end)
         .map(({ effector }): Foot => effector)
         .sort((a, b): number => (a < b ? -1 : a > b ? 1 : 0));
@@ -77,7 +78,7 @@ describe("entity bird walk", () => {
     const placed: IAutoMovieEntity.IPrepared<Link> =
       AutoMovieEngineEntity.prepare(entity);
     const foot = (t: number, sole: Foot): IAutoMovieVector3 =>
-      placed.pose(walk.plan.pose(t)).effectors[sole]!.position;
+      placed.pose(plan.pose(t)).effectors[sole]!.position;
     const left: IAutoMovieVector3 = foot(1.25, "leftFoot");
     const right: IAutoMovieVector3 = foot(1.75, "rightFoot");
     predicate(
@@ -93,7 +94,7 @@ describe("entity bird walk", () => {
       birdWalk({ ...props, trajectory: walkingCourse(1) });
     predicate(
       "a speed outside the supplied walking table retains its refusal",
-      !tooFast.success && tooFast.axis === "trajectory.speed",
+      !tooFast.success && tooFast.errors[0]?.axis === "trajectory.speed",
     );
   });
 
@@ -108,8 +109,8 @@ describe("entity bird walk", () => {
       startSpeed: speed,
       endSpeed: speed,
     });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   function birdRig(): IAutoMovieEntity<Link> {

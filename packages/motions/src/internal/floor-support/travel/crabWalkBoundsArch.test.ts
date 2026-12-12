@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ICrabWalkBoundsBones } from "./ICrabWalkBoundsBones";
 import { crabWalkBoundsArch } from "./crabWalkBoundsArch";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("crabWalkBoundsArch", () => {
   const trunk = (spine: number, chest: number, upperChest: number): ICrabWalkBoundsBones => {
@@ -18,7 +19,7 @@ describe("crabWalkBoundsArch", () => {
 
   test("shares the extension by each bone's room, summing to the whole", () => {
     // Rooms 30, 20 and 10 degrees: a 30-degree arch takes half of each.
-    const joints = crabWalkBoundsArch(trunk(30, 20, 10), 30);
+    const joints: NonNullable<ReturnType<typeof crabWalkBoundsArch>["value"]> = requireMotionValue(crabWalkBoundsArch(trunk(30, 20, 10), 30));
     assert.deepEqual(joints, {
       spine: [-15, 0, 0],
       chest: [-10, 0, 0],
@@ -27,25 +28,21 @@ describe("crabWalkBoundsArch", () => {
   });
 
   test("uses every bone's full room at the limit", () => {
-    const joints = crabWalkBoundsArch(trunk(25, 15, 0), 40);
+    const joints: NonNullable<ReturnType<typeof crabWalkBoundsArch>["value"]> = requireMotionValue(crabWalkBoundsArch(trunk(25, 15, 0), 40));
     assert.equal(joints.spine![0], -25);
     assert.equal(joints.chest![0], -15);
     assert.equal(joints.upperChest![0], -0);
   });
 
   test("refuses more extension than the trunk holds, naming its room", () => {
-    assert.throws(
-      () => crabWalkBoundsArch(trunk(30, 20, 10), 61),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "backbend" &&
-        error.feasible?.kind === "range" &&
-        error.feasible.minimum === 0 &&
-        error.feasible.maximum === 60,
-    );
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(crabWalkBoundsArch(trunk(30, 20, 10), 61));
+    assert.equal(finding.axis, "backbend");
+    assert.ok(finding.feasible?.kind === "range");
+    assert.equal(finding.feasible.minimum, 0);
+    assert.equal(finding.feasible.maximum, 60);
   });
 
   test("writes nothing for no arch on a trunk with no room", () => {
-    assert.deepEqual(crabWalkBoundsArch(trunk(0, 0, 0), 0), {});
+    assert.deepEqual(requireMotionValue(crabWalkBoundsArch(trunk(0, 0, 0), 0)), {});
   });
 });

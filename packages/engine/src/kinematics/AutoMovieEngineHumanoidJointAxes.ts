@@ -57,8 +57,15 @@ import { HUMANOID_JOINT_AXES } from "../internal/kinematics/joint-axes/HUMANOID_
  * latitude toward the front and its longitude in the frontal plane) and `twist`
  * is the humeral rotation; the only gimbal left is the arm pointing straight
  * forward or back, where abduction and twist turn about the arm's own line. A
- * pose with no twist is the same rotation in both orders. Every other bone
- * keeps the proximal default.
+ * pose with no twist is the same rotation in both arm orders.
+ *
+ * The hips compose flexion, abduction and then internal or external axial
+ * rotation, as in the ISB hip coordinate system and OpenSim Gait2392. Axial
+ * rotation follows the femur even in a deeply flexed seated pose. Both knees,
+ * ankles and toes retain their existing composition and ranges.
+ *
+ * @see https://isbweb.org/standards/hip.pdf
+ * @see https://github.com/opensim-org/opensim-core/blob/7e60ab548bd77562a78d1fdac1447a7bec64c17f/Bindings/Java/Matlab/examples/testData/Subject01/subject01_gait2392_scaled.osim
  *
  * Opt in by passing this to {@link prepareResolvePose} / `applyPose`; a bone that
  * declares its own `axes` keeps them, and a bone absent from both uses

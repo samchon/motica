@@ -20,6 +20,10 @@ export namespace IAutoMovieSampleSweepSection {
      * Supply a safe integer of at least three. The radii occupy consecutive
      * evenly spaced angles beginning on the first axis, with no duplicate
      * endpoint.
+     *
+     * @minimum 3
+     * @type int64
+     * @maximum 9007199254740991
      */
     count: number;
   }

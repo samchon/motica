@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieQuaternion, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { prepareEquineHeadClearance } from "./prepareEquineHeadClearance";
 
 const UPRIGHT: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
@@ -49,24 +48,22 @@ describe("prepareEquineHeadClearance", (): void => {
   const check = prepareEquineHeadClearance({ archetype: "horse", parts: horse(null) });
 
   test("admits a reach clear of the forelimbs", (): void => {
-    assert.doesNotThrow(() => check({ parts: horse(null) }, FAR));
+    assert.deepEqual(check({ parts: horse(null) }, FAR), []);
   });
 
   test("refuses a head passing through a forelimb bar that does not bear the target", (): void => {
-    assert.throws(
-      () => check({ parts: horse(1.9) }, FAR),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.reason.startsWith("the head reaches the target only through the leftForeCannon"),
-    );
+    const [error] = check({ parts: horse(1.9) }, FAR);
+    assert.ok(error !== undefined && error.domain === "archetype");
+    assert.match(error.reason, /^the head reaches the target only through the leftForeCannon/);
   });
 
   test("admits the forelimb bar that bears the target", (): void => {
-    assert.doesNotThrow(() => check({ parts: horse(1.9) }, { x: 0.3, y: 1.9, z: 0 }));
+    assert.deepEqual(check({ parts: horse(1.9) }, { x: 0.3, y: 1.9, z: 0 }), []);
   });
 
   test("checks the neck against the forelimb bars the head cleared", (): void => {
-    assert.throws(
-      () => check({ parts: horse(1.2) }, FAR),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.reason.startsWith("the neck reaches the target only through the leftForeCannon"),
-    );
+    const [error] = check({ parts: horse(1.2) }, FAR);
+    assert.ok(error !== undefined && error.domain === "archetype");
+    assert.match(error.reason, /^the neck reaches the target only through the leftForeCannon/);
   });
 });

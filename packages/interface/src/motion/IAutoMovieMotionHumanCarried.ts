@@ -163,6 +163,8 @@ export namespace IAutoMovieMotionHumanCarried {
     /**
      * Kilograms the carried person carries besides their body (a pack, gear),
      * at least 0, which the carrier bears too; none when absent.
+     *
+     * @minimum 0
      */
     mass?: number;
 
@@ -187,6 +189,8 @@ export namespace IAutoMovieMotionHumanCarried {
     /**
      * Kilograms the carried person carries besides their body, at least 0, as
      * their `borne` states it; none when absent.
+     *
+     * @minimum 0
      */
     mass?: number;
 

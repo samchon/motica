@@ -78,6 +78,7 @@ import { arc } from "./arc";
  * @param side The shaking hand of both.
  * @param mine This person's hand.
  * @param theirs The partner's hand.
+ * @param fixedAttitude The entering directions come from a fitted meeting and stay fixed.
  * @returns From the meeting point (world metres) and the pump's amplitude
  * about the point (metres; its top and bottom are keys of every fit), both
  * grips and their clearance.
@@ -86,7 +87,10 @@ export function prepareChoose(
   side: AutoMovieHumanSide,
   mine: IHumanClaspHand,
   theirs: IHumanClaspHand,
+  fixedAttitude: boolean = false,
 ): (meet: IAutoMovieVector3, amplitude: number) => IHumanClaspChoice {
+  const turns: readonly number[] = fixedAttitude ? [0] : HUMAN_CLASP_TURNS;
+
   function prepareFits(
     hand: IHumanClaspHand,
   ): (
@@ -121,7 +125,7 @@ export function prepareChoose(
       meet: IAutoMovieVector3,
       amplitude: number,
     ): IAutoMovieMotionHumanGrasp.IReach[] =>
-      HUMAN_CLASP_TURNS.map(
+      turns.map(
         (turn: number): IAutoMovieMotionHumanGrasp.IReach =>
           search(
             (angle: number): IAutoMovieMotionHumanHand.IWrist =>

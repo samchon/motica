@@ -21,13 +21,12 @@ export namespace AutoMovieArchetypeLoadingTower {
    * @param params Dimensions the author fixes, and an optional scene id.
    * @param seed Seed for dimensions left free, or the band midpoints when
    *   absent.
-   * @returns The fixed scenery and its model-local staging contacts.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeLoadingTower.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLoadingTower.Affordance,
     AutoMovieArchetypeLoadingTower.Dimension
   > {

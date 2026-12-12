@@ -15,7 +15,7 @@ const SHOULDER: IAutoMovieHumanLimbRest.IShoulder = {
   shoulder: [0, 1440, 190],
 };
 
-function create(calls: { shoulder: number }): IAutoMovieHumanLimbRest.IOutput {
+function create(calls: { shoulder: number }): IAutoMovieHumanLimbRest.IAdmittedOutput {
   return humanLimbRestCreate({
     stature: ORIGINAL.stature,
     arms: ORIGINAL.limbs.arms,
@@ -24,9 +24,9 @@ function create(calls: { shoulder: number }): IAutoMovieHumanLimbRest.IOutput {
     sex: humanBodyAnatomySexOf(M_AVERAGE.params),
     diagnostics: [],
     hipForward: ORIGINAL.frame.perineum,
-    shoulder: (): IAutoMovieHumanLimbRest.IShoulder => {
+    shoulder: () => {
       calls.shoulder++;
-      return SHOULDER;
+      return { success: true, value: SHOULDER };
     },
   });
 }
@@ -38,7 +38,7 @@ describe("humanLimbRestCreate", () => {
   test("reads one side once and returns the same record again", () => {
     const calls = { shoulder: 0 };
     const rest = create(calls);
-    assert.strictEqual(rest.arm("left"), rest.arm("left"));
+    assert.strictEqual(rest.arm("left").value, rest.arm("left").value);
     assert.strictEqual(rest.leg("right"), rest.leg("right"));
     assert.equal(calls.shoulder, 1);
   });
@@ -51,7 +51,7 @@ describe("humanLimbRestCreate", () => {
 
   test("reflects the right side's joints across the median plane", () => {
     const rest = create({ shoulder: 0 });
-    const [left, right] = [rest.arm("left"), rest.arm("right")];
+    const [left, right] = [rest.arm("left").value, rest.arm("right").value];
     assert.ok(mirrored(left.bones.shoulder, right.bones.shoulder));
     assert.ok(mirrored(left.bones.elbow, right.bones.elbow));
     assert.ok(mirrored(left.bones.wrist, right.bones.wrist));
@@ -62,7 +62,7 @@ describe("humanLimbRestCreate", () => {
   });
 
   test("hangs the arm from the given glenohumeral centre and carries the acromion's height above it", () => {
-    const arm = create({ shoulder: 0 }).arm("left");
+    const arm = create({ shoulder: 0 }).arm("left").value;
     assert.deepEqual(arm.bones.shoulder, SHOULDER.glenohumeral);
     assert.equal(arm.projection, SHOULDER.shoulder[1] - SHOULDER.glenohumeral[1]);
     assert.ok(arm.bones.elbow[1] < arm.bones.shoulder[1] && arm.bones.wrist[1] < arm.bones.elbow[1]);

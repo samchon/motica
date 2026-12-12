@@ -5,13 +5,14 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidRegion,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanStrikingBody,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import {
   prepareAlignHumanHandSurface,
 } from "../../hand-kinematics/prepareAlignHumanHandSurface";
@@ -36,13 +37,14 @@ import { prepareBetween } from "./prepare-overhead-path/prepareBetween";
 import { prepareFallArc } from "./prepare-overhead-path/prepareFallArc";
 import { preparePivot } from "./prepare-overhead-path/preparePivot";
 import { settledFall } from "./prepare-overhead-path/settledFall";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Bind the loop to the partner's fixed receiving frames before adding the
  * presentation and the hand clearances. As in Godot's skeleton binding,
  * the reference geometry is resolved before the varying transforms.
  */
-export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlacement {
+export function prepareOverheadPath(props: IOverheadPathProps): IAutoMovieResult<IOverheadPlacement, IAutoMovieMotionError, null> {
   function region(
     name: AutoMovieHumanoidRegion,
   ): IAutoMovieMotionHumanStrikingBody.IRegionResult {
@@ -122,7 +124,7 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
   // that clearance when level cannot be lowered onto the chest by hand.
   const levelGap: number = gap(0);
   if (levelGap <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "prop",
       value: levelGap + REST + props.clearance,
@@ -163,25 +165,30 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
     pivot: props.wear,
   };
 
-  return {
+  const value: IOverheadPlacement = {
     apex: apex.frame,
     path,
-    stops(start, handGap, admit): IOverheadStops {
-      const { keys, lengths, released }: ICourse = choose(
+    stops(start, handGap, admit): IAutoMovieResult<IOverheadStops, IAutoMovieMotionError, null> {
+      const selected = choose(
         start,
         handGap,
         admit,
       );
-      return {
+      if (!selected.success) return selected;
+      const { keys, lengths, released } = selected.value;
+      return { ...selected, value: {
         frames: keys.map(({ frame }: IKey): IAutoMovieRigidTransform => frame),
         lengths,
         released,
-      };
+      } };
     },
   };
+  return { success: true, value };
 
-  function path(start: IAutoMovieRigidTransform, handGap?: IOverheadHandGap): IOverheadPath {
-    const { keys, lengths, released }: ICourse = choose(start, handGap);
+  function path(start: IAutoMovieRigidTransform, handGap?: IOverheadHandGap): IAutoMovieResult<IOverheadPath, IAutoMovieMotionError, null> {
+    const selected = choose(start, handGap);
+    if (!selected.success) return selected;
+    const { keys, lengths, released } = selected.value;
     const moves: readonly ReturnType<typeof prepareBetween>[] = keys
       .slice(0, -1)
       .map((key: IKey, i: number) => prepareBetween(key, keys[i + 1]!));
@@ -191,7 +198,7 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
       (a: number, b: number): number => a + b,
       0,
     );
-    return {
+    return { ...selected, value: {
       apex: keys[1]!.frame,
       worn: keys.at(-1)!.frame,
       length: total,
@@ -203,17 +210,28 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
           left -= lengths[i]!;
         return moves[i]!(eased(Math.min(1, left / lengths[i]!)));
       },
-    };
+    } };
   }
 
   function choose(
     start: IAutoMovieRigidTransform,
     handGap?: IOverheadHandGap,
     admit?: AdmitOverheadSpan,
-  ): ICourse {
+  ): IAutoMovieResult<ICourse, IAutoMovieMotionError, null> {
     const lowered: IAutoMovieRigidTransform = atFall(0);
-    if (admit !== undefined && !admit("lift", start, apex.frame))
-      throw new AutoMovieMotionHumanRefusal({
+    const liftFailure: { result?: ReturnType<typeof refuseHumanMotion> } = {};
+    const lifted: boolean | undefined = admit?.("lift", start, apex.frame,
+      (surface: string, ratio: number, gap: number, minimum: number): void => {
+        liftFailure.result ??= refuseHumanMotion({
+          kind: "reach",
+          axis: "prop",
+          value: { phase: "lift", surface, ratio, gap },
+          reason: `the loop's lift to the crown cannot be certified at ${(ratio * 100).toFixed(1)}% with ${surface} at a ${(gap * 1000).toFixed(2)} mm gap against a ${(minimum * 1000).toFixed(2)} mm minimum`,
+          fix: "present the loop clear of both bodies before lifting",
+        }, undefined, AutoMovieEngineVector3.prepareLerp(start.position, apex.frame.position)(ratio));
+      });
+    if (lifted === false)
+      return liftFailure.result ?? refuseHumanMotion({
         kind: "reach",
         axis: "prop",
         value: "lift",
@@ -269,7 +287,7 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
                 )
               : undefined;
         if (carrierFall === undefined)
-          throw new AutoMovieMotionHumanRefusal({
+          return refuseHumanMotion({
             kind: "reach",
             axis: "prop",
             value: handGap.shoulders(atFall(0)),
@@ -303,6 +321,6 @@ export function prepareOverheadPath(props: IOverheadPathProps): IOverheadPlaceme
         );
         return Math.max(1e-6, travel + (last ? turnLength : 0));
       });
-    return { keys, lengths, released };
+    return { success: true, value: { keys, lengths, released } };
   }
 }

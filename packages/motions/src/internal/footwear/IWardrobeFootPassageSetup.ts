@@ -1,4 +1,4 @@
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import type { IWardrobeFootPassage } from "./IWardrobeFootPassage";
 import type { IWardrobeFootPresentation } from "./IWardrobeFootPresentation";
@@ -15,5 +15,5 @@ export interface IWardrobeFootPassageSetup {
    * Plan the passage of one presentation, its heel turned by `yaw` degrees
    * about the heel seat.
    */
-  at(presentation: IWardrobeFootPresentation, yaw?: number): IWardrobeFootPassage;
+  at(presentation: IWardrobeFootPresentation, yaw?: number): IAutoMovieResult<IWardrobeFootPassage, IAutoMovieMotionError, null>;
 }

@@ -2,6 +2,7 @@ import type {
   IAutoMovieBuildup,
   IAutoMovieCaptureInstant,
   IAutoMovieClassifyPlaybackBoundary,
+  IAutoMovieConstraintError,
   IAutoMovieDeliveryContentAudit,
   IAutoMovieDialogueMouths,
   IAutoMovieFilmOptics,
@@ -9,6 +10,7 @@ import type {
   IAutoMovieFilmSound,
   IAutoMovieInspectionDiagnostics,
   IAutoMovieMark,
+  IAutoMovieMixFilmSound,
   IAutoMoviePlaybackEvent,
   IAutoMoviePlaybackTimeline,
   IAutoMovieSequence,
@@ -67,6 +69,15 @@ export interface IAutoMovieRenderDrawScene<TRenderer = THREE.WebGLRenderer> {
 
   /** Supply authored sound for the delivered soundtrack. */
   sound?: IAutoMovieFilmSound;
+
+  /**
+   * Lower the events the subject's shots realize onto its frame grid, mixed
+   * with `sound`, or alone without it; the description reads it once.
+   */
+  soundEvents?: () => IAutoMovieMixFilmSound.IEvents;
+
+  /** Prepare the film's placed sounds and return findings with the admitted events. */
+  prepareSoundEvents?: () => IAutoMovieMixFilmSound.IEventPreparation;
 
   /** Supply the sequence entries on the output clock for delivery records. */
   cut?: IAutoMoviePlaybackTimeline;
@@ -127,6 +138,7 @@ export interface IAutoMovieRenderDrawScene<TRenderer = THREE.WebGLRenderer> {
    */
   prepareMarks?: (
     asks: (kind: string) => boolean,
+    report?: (findings: readonly IAutoMovieConstraintError[]) => void,
   ) => NonNullable<IAutoMovieRenderDrawScene["marks"]>;
 
   /**
@@ -216,6 +228,9 @@ export namespace IAutoMovieRenderDrawScene {
   export interface IPlacedSample {
     /** Film time with an exact delivery frame when available. */
     readonly time: IAutoMovieInspectionDiagnostics.ITime;
+
+    /** Source time window represented by this diagnostic review frame. */
+    readonly witnessWindow?: IAutoMovieInspectionDiagnostics.IInterval;
 
     /** The subject's settled world scene. Borrowed for this sample. */
     readonly scene: THREE.Scene;

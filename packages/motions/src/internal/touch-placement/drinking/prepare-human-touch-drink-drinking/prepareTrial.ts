@@ -52,7 +52,7 @@ export function prepareTrial(
   const axis: IAutoMovieVector3 = prepareHumanTouchEffectorLocal(
     body,
     side,
-  )(effector).forward;
+  )(effector).value.forward;
 
   // The vessel's axis read on the hand's anatomical axes, for the refusal.
   const anatomy: string = `(fingers ${AutoMovieEngineVector3.dot(axis, axisOf("fingers")).toFixed(2)}, palm ${AutoMovieEngineVector3.dot(axis, axisOf("palm")).toFixed(2)}, thumb ${AutoMovieEngineVector3.dot(axis, axisOf("thumb")).toFixed(2)})`;

@@ -12,7 +12,8 @@ import { conveyor } from "./conveyor";
 describe("conveyor", () => {
   test("carries a tread on the incline at the rated speed, level, with the band at speed 횞 (t ??epoch)", () => {
     const up = run(props());
-    const tread = up.tread(STATION);
+    assert.ok(up.band !== null);
+    const tread = up.band.tread(STATION);
     const a: IAutoMovieRigidTransform = tread(3);
     const b: IAutoMovieRigidTransform = tread(4);
     const along: number = b.position.z - a.position.z;
@@ -25,9 +26,12 @@ describe("conveyor", () => {
 
   test("moves each handrail point with the tread under it, offset across and raised above it", () => {
     const up = run(props());
-    const tread = up.tread(STATION);
+    assert.ok(up.band !== null);
+    const tread = up.band.tread(STATION);
     for (const rail of RAILS) {
-      const point = up.rail(rail.name)(STATION);
+      const prepared = up.band.rail(rail.name);
+      assert.ok(prepared.success);
+      const point = prepared.value(STATION);
       for (const t of [2, 3.3, 7]) {
         const under: IAutoMovieVector3 = tread(t).position;
         const on: IAutoMovieVector3 = point(t).position;
@@ -36,6 +40,9 @@ describe("conveyor", () => {
         assert.ok(Math.abs(on.z - under.z) < 1e-12, `${rail.name} at ${t}`);
       }
     }
+    const missing = up.band.rail("undeclared");
+    assert.ok(!missing.success && missing.value === null);
+    assert.deepEqual(missing.errors[0]?.feasible, { kind: "alternatives", values: RAILS.map(({ name }) => name) });
   });
 
   test("reverses the band running down and repeats a tread every pitch over speed", () => {
@@ -54,8 +61,12 @@ describe("conveyor", () => {
       const refused = conveyor({ ...props(), kind, incline, speed });
       assert.equal(refused.success, false, `${kind} ${incline}째 ${speed} m/s`);
       if (refused.success) continue;
-      assert.equal(refused.axis, axis);
-      assert.equal(refused.feasible?.maximum, bound);
+      const issue = refused.errors[0];
+      assert.ok(issue?.domain === "motion" && issue.feasible?.kind === "range");
+      assert.equal(issue.path, `$input.${axis}`);
+      assert.equal(issue.feasible.maximum, bound);
+      assert.equal(refused.value.band, null);
+      assert.deepEqual(refused.value.plan.pose(5).root, props().placement);
     }
   });
 });
@@ -90,6 +101,6 @@ function props(): IAutoMovieMotionFixture.IConveyorProps<Link> {
 /** The admitted conveyor. */
 function run(input: IAutoMovieMotionFixture.IConveyorProps<Link>): IAutoMovieMotionFixture.IConveyor<Link> {
   const result = conveyor(input);
-  if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
-  return result;
+  if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join("\n"));
+  return result.value;
 }

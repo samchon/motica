@@ -22,13 +22,15 @@ const SINE: IAutoMovieMotionProfile.IPlan = {
 
 test("reads no error where the keyed quintic reproduces the plan", () => {
   // A minimum-jerk move is itself a quintic, so any knots reproduce it.
-  const plan: IAutoMovieMotionProfile.IPlan = AutoMovieEngineMotionProfile.prepare({
+  const planned: ReturnType<typeof AutoMovieEngineMotionProfile.prepare> = AutoMovieEngineMotionProfile.prepare({
     type: "minimum-jerk",
     from: 0,
     to: 2,
     start: 0,
     end: 1,
   });
+  assert.ok(planned.success);
+  const plan: IAutoMovieMotionProfile.IPlan = planned.value;
   const error = prepareHumanProfileError(plan, 0.01)([0, 0.5, 1]);
   for (const t of [0, 0.1, 0.3, 0.5, 0.77, 1]) assert.ok(error(t) < 1e-9, `t=${t}: ${error(t)}`);
 });

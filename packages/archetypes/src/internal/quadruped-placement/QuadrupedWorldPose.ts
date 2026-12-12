@@ -1,5 +1,4 @@
 import {
-  AutoMovieEngineKinematics,
   AutoMovieEngineMotionSampling,
   AutoMovieEngineQuaternion,
 } from "@automovie/engine";
@@ -29,8 +28,9 @@ import { prepareQuadrupedFrames } from "./prepareQuadrupedFrames";
  * rotations, the form an inertialized cut between two of its performances is
  * blended in.
  *
- * A performance of the shared quadruped body poses its 21 bars about fixed
- * parent-local attachments (`AutoMovieArchetypeQuadrupedSkeleton`), so its pose
+ * A performance of the shared quadruped body poses its bars, the face bars the
+ * animal lays among them, about fixed parent-local attachments
+ * (`prepareOfQuadrupedSkeletonArchetype`), so its pose
  * at one second is the trunk's world frame and each bone's rotation relative to
  * its parent. `read` takes that pose from any emitted model and its placement;
  * `emit` lays a pose back onto the source animal through the same carriers,
@@ -52,8 +52,8 @@ export function QuadrupedWorldPose<Id extends string, D extends string>(
     prepareQuadrupedFrames(animal, QUADRUPED_SKELETON_BONES);
   const rig: IAutoMovieArticulatedRig<AutoMovieArchetypeQuadrupedBody.Bone> =
     prepareOfQuadrupedSkeletonArchetype(animal)(animal);
-  const neutral: readonly (IAutoMovieTransform | undefined)[] =
-    AutoMovieEngineKinematics.prepareArticulatedRig(rig).demand().read();
+  // The rig is read from these frames, so they are its neutral pose, each at its bone's skeleton place.
+  const neutral: readonly (IAutoMovieTransform | undefined)[] = framesOf(animal);
   const bones: readonly IQuadrupedWorldPoseLink[] = rig.bones.map(
     (
       bone: IAutoMovieArticulatedRig<AutoMovieArchetypeQuadrupedBody.Bone>["bones"][number],
@@ -83,7 +83,7 @@ export function QuadrupedWorldPose<Id extends string, D extends string>(
     model: AutoMovieArchetype<Id, D>,
     placement: IAutoMovieTransform,
   ): IQuadrupedWorldPosePose {
-    const frames: readonly IAutoMovieTransform[] = framesOf(model);
+    const frames: readonly (IAutoMovieTransform | undefined)[] = framesOf(model);
     const local: IAutoMovieQuaternion[] = [];
     for (const { index, parent } of joints)
       local[index] = AutoMovieEngineQuaternion.multiply(

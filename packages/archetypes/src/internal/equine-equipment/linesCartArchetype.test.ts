@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { linesCartArchetype } from "./linesCartArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("linesCartArchetype", (): void => {
   test("builds left and right traces and four-point driving lines for a horse cart", (): void => {
-    const cart = AutoMovieArchetypeCart.create({ kind: "cart" }, 11);
-    const lines = linesCartArchetype(cart);
+    const cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "cart" }, 11));
+    const lines = requireArchetypeFixture(linesCartArchetype(cart));
     assert.deepEqual(
       lines.map((line): string => line.id),
       ["trace-left", "trace-right", "line-left", "line-right"],
@@ -27,22 +28,19 @@ describe("linesCartArchetype", (): void => {
   });
 
   test("binds the driving line terminal to the supplied held reader when given", (): void => {
-    const cart = AutoMovieArchetypeCart.create({ kind: "cart" }, 11);
-    const lines = linesCartArchetype(cart, (side, seconds) => ({
+    const cart = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "cart" }, 11));
+    const lines = requireArchetypeFixture(linesCartArchetype(cart, (side, seconds) => ({
       x: side === "left" ? 0.3 : -0.3,
       y: 1.2,
       z: seconds,
-    }));
+    })));
     const end = lines[2]?.points[3];
     assert.ok(end?.type === "held");
     assert.deepEqual(end.held(2.5), { x: 0.3, y: 1.2, z: 2.5 });
   });
 
   test("refuses a cart kind that has no single tree or driving lines", (): void => {
-    const wheelbarrow = AutoMovieArchetypeCart.create({ kind: "wheelbarrow" }, 11);
-    assert.throws(
-      (): unknown => linesCartArchetype(wheelbarrow),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "kind",
-    );
+    const wheelbarrow = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "wheelbarrow" }, 11));
+    assertArchetypeRefused(linesCartArchetype(wheelbarrow), { axis: "kind" });
   });
 });

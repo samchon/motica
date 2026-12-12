@@ -68,7 +68,11 @@ export namespace IAutoMovieMotionHumanForce {
     /** The horizontal pull direction on the partner, unit, world. */
     direction: IAutoMovieVector3;
 
-    /** Newtons in all, positive. */
+    /**
+     * Newtons in all, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     force: number;
 
     /** The instant the pull starts. */
@@ -257,10 +261,18 @@ export namespace IAutoMovieMotionHumanForce {
    * rest.
    */
   export interface IPendulumProps {
-    /** Kilograms, positive. */
+    /**
+     * Kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** The pendulum's eigenfrequency `sqrt(g / l)`, 1/s, positive. */
+    /**
+     * The pendulum's eigenfrequency `sqrt(g / l)`, 1/s, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
     /** The pull, newtons, horizontal; zero leaves the centre at rest. */
@@ -299,16 +311,32 @@ export namespace IAutoMovieMotionHumanForce {
    * (`AutoMovieMotionHumanForce.breaking`).
    */
   export interface IBreakingProps {
-    /** Kilograms, positive. */
+    /**
+     * Kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** The pendulum's eigenfrequency, 1/s, positive. */
+    /**
+     * The pendulum's eigenfrequency, 1/s, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
-    /** The base's extent along the pull, metres, positive. */
+    /**
+     * The base's extent along the pull, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     edge: number;
 
-    /** Seconds from the pull's start to the broken base, positive. */
+    /**
+     * Seconds from the pull's start to the broken base, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
   }
 
@@ -317,10 +345,18 @@ export namespace IAutoMovieMotionHumanForce {
    * (`AutoMovieMotionHumanForce.broken`).
    */
   export interface IBrokenProps {
-    /** Kilograms, positive. */
+    /**
+     * Kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** The pendulum's eigenfrequency, 1/s, positive. */
+    /**
+     * The pendulum's eigenfrequency, 1/s, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
     /** The base's extent along the pull, metres. */
@@ -335,7 +371,11 @@ export namespace IAutoMovieMotionHumanForce {
    * (`AutoMovieMotionHumanForce.resisted`).
    */
   export interface IResistedProps {
-    /** Kilograms, positive. */
+    /**
+     * Kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
     /** Newtons, horizontal. */

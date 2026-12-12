@@ -3,10 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeBalancePole } from "../../gym/AutoMovieArchetypeBalancePole";
 import { BALANCE_POLE_BANDS } from "./BALANCE_POLE_BANDS";
 import { BALANCE_POLE_UNITS } from "./BALANCE_POLE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A wire walker's balancing pole: a long, heavy rod held across the body.
@@ -19,24 +21,27 @@ import { BALANCE_POLE_UNITS } from "./BALANCE_POLE_UNITS";
  * @param seed The seed that draws every dimension left free inside its band;
  *   absent, each takes the middle of its band.
  * @returns The pole.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band.
  */
 export function createBalancePole(
   params: AutoMovieArchetypeBalancePole.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBalancePole.Affordance,
   AutoMovieArchetypeBalancePole.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBalancePole.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBalancePole.Dimension>(
       "balancePole",
       BALANCE_POLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeBalancePole.Dimension, number> =
     draw.dimensions(BALANCE_POLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeBalancePole.Affordance,
     AutoMovieArchetypeBalancePole.Dimension
@@ -69,5 +74,5 @@ export function createBalancePole(
       length: 0.12,
       aperture: d.diameter,
     });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

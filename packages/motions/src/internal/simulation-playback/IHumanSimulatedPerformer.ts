@@ -1,6 +1,5 @@
-import type { IAutoMoviePhysicalProfile } from "@automovie/interface";
+import type { IAutoMoviePhysicalProfile, IAutoMoviePhysicalSegmentState } from "@automovie/interface";
 
-import type { IHumanSimulationFrameReader } from "./human-simulated-performer/IHumanSimulationFrameReader";
 import { prepareReadHumanSimulatedPose } from "./prepareReadHumanSimulatedPose";
 
 /** The baked profile and frame readers for one simulated performer. */
@@ -23,5 +22,5 @@ export interface IHumanSimulatedPerformer {
   read: ReturnType<typeof prepareReadHumanSimulatedPose>;
 
   /** Read this member's baked frames. */
-  frame: IHumanSimulationFrameReader;
+  frame: (t: number) => Record<string, IAutoMoviePhysicalSegmentState>;
 }

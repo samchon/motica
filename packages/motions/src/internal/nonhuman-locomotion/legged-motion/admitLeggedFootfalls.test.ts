@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineMotionTrajectoryPlanner } from "@automovie/engine";
 import type {
+  IAutoMovieErrorRange,
   IAutoMovieGaitTable,
   IAutoMovieMotionLegged,
   IAutoMovieMotionTrajectory,
@@ -44,8 +45,8 @@ const line: IAutoMovieMotionTrajectory.ITrajectory = {
 function prepared(
   result: IAutoMovieMotionTrajectory.IResult,
 ): IAutoMovieMotionTrajectory.IPlan {
-  assert.ok(result.success, !result.success ? result.reason : undefined);
-  return result.plan;
+  assert.ok(result.success, !result.success ? result.errors[0]!.reason : undefined);
+  return result.value;
 }
 
 const TRAJECTORY: IAutoMovieMotionTrajectory.IPlan = prepared(
@@ -130,13 +131,13 @@ describe("admitLeggedFootfalls", () => {
         },
       },
     };
-    const cases: [Props["table"], Props["body"], string, IAutoMovieMotionLegged.IRange][] = [
-      [table, { ...body, withers: 0 }, "body.withers", { type: "range", minimum: 0, maximum: null, unit: "m" }],
-      [table, { ...body, hip: -1 }, "body.hip", { type: "range", minimum: 0, maximum: null, unit: "m" }],
-      [table, { ...body, tempo: 1.5 }, "body.tempo", { type: "range", minimum: -1, maximum: 1, unit: "" }],
-      [table, { ...body, tempo: -2 }, "body.tempo", { type: "range", minimum: -1, maximum: 1, unit: "" }],
-      [mass, body, "body.mass", { type: "range", minimum: 0, maximum: null, unit: "kg" }],
-      [mass, { ...body, mass: 0 }, "body.mass", { type: "range", minimum: 0, maximum: null, unit: "kg" }],
+    const cases: [Props["table"], Props["body"], string, IAutoMovieErrorRange][] = [
+      [table, { ...body, withers: 0 }, "body.withers", { kind: "range", minimum: 0, maximum: null, unit: "m" }],
+      [table, { ...body, hip: -1 }, "body.hip", { kind: "range", minimum: 0, maximum: null, unit: "m" }],
+      [table, { ...body, tempo: 1.5 }, "body.tempo", { kind: "range", minimum: -1, maximum: 1, unit: "" }],
+      [table, { ...body, tempo: -2 }, "body.tempo", { kind: "range", minimum: -1, maximum: 1, unit: "" }],
+      [mass, body, "body.mass", { kind: "range", minimum: 0, maximum: null, unit: "kg" }],
+      [mass, { ...body, mass: 0 }, "body.mass", { kind: "range", minimum: 0, maximum: null, unit: "kg" }],
     ];
     for (const [t, b, axis, feasible] of cases) {
       const result = admitLeggedFootfalls<Gait, "foot">({ table: t, body: b, trajectory: TRAJECTORY });
@@ -192,7 +193,7 @@ describe("admitLeggedFootfalls", () => {
       assert.ok(result !== null);
       assert.deepEqual([result.axis, result.feasible], [
         `transition.${field}`,
-        { type: "range", minimum: 0, maximum: null, unit: "strides" },
+        { kind: "range", minimum: 0, maximum: null, unit: "strides" },
       ]);
     }
   });

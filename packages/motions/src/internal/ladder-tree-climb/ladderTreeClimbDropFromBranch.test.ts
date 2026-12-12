@@ -1,11 +1,17 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPrepared,
+} from "@automovie/interface";
 
+import type { AutoMovieMotionHumanLadderTreeClimb } from "../../climbing/AutoMovieMotionHumanLadderTreeClimb";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { ladderTreeClimbDropFromBranch } from "./ladderTreeClimbDropFromBranch";
 
 describe("ladderTreeClimbDropFromBranch", async () => {
@@ -50,10 +56,10 @@ describe("ladderTreeClimbDropFromBranch", async () => {
     };
   }
 
-  test("holds entry grips until release, descends on fixed phase durations, and finishes standing", () => {
-    const prepared = ladderTreeClimbDropFromBranch(
+  test("holds entry grips until release, descends on fixed phase durations, and finishes standing", (): void => {
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(ladderTreeClimbDropFromBranch(
       hangingContext({ holdSeconds: 0.3, dropSeconds: 1.0, landingRootHeight: landingY }),
-    );
+    ));
     assert.ok(nclose(prepared.end, 1.3, 1e-12));
     assert.deepEqual(prepared.ends, { kind: "standing" });
     assert.equal(prepared.decisive, "release");
@@ -64,45 +70,22 @@ describe("ladderTreeClimbDropFromBranch", async () => {
     assert.ok(land !== undefined && land.time > 0.3 && land.time < 1.3);
   });
 
-  test("refuses non-hanging entries, invalid hold or drop durations, and non-descending routes", () => {
-    assert.throws(
-      () =>
-        ladderTreeClimbDropFromBranch(
-          motionActionContext(body, {
-            holdSeconds: 0.2,
-            dropSeconds: 0.8,
-            landingRootHeight: landingY,
-          }),
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "base",
-    );
-    assert.throws(
-      () =>
-        ladderTreeClimbDropFromBranch(
-          hangingContext({ holdSeconds: -0.1, dropSeconds: 0.8, landingRootHeight: landingY }),
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "holdSeconds",
-    );
-    assert.throws(
-      () =>
-        ladderTreeClimbDropFromBranch(
-          hangingContext({ holdSeconds: 0, dropSeconds: 0, landingRootHeight: landingY }),
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "dropSeconds",
-    );
-    assert.throws(
-      () =>
-        ladderTreeClimbDropFromBranch(
-          hangingContext(
-            { holdSeconds: 0, dropSeconds: 0.8, landingRootHeight: landingY },
-            0,
-          ),
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "entry.root.y",
-    );
+  test("refuses non-hanging entries, invalid hold or drop durations, and non-descending routes", (): void => {
+    const valid: AutoMovieMotionHumanLadderTreeClimb.IBranchDrop = {
+      holdSeconds: 0.2,
+      dropSeconds: 0.8,
+      landingRootHeight: landingY,
+    };
+    const cases: readonly (readonly [
+      string,
+      IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLadderTreeClimb.IBranchDrop>,
+    ])[] = [
+      ["base", motionActionContext(body, valid)],
+      ["holdSeconds", hangingContext({ ...valid, holdSeconds: -0.1 })],
+      ["dropSeconds", hangingContext({ ...valid, dropSeconds: 0 })],
+      ["entry.root.y", hangingContext(valid, 0)],
+    ];
+    for (const [axis, context] of cases)
+      assert.equal(readMotionFinding(ladderTreeClimbDropFromBranch(context)).axis, axis);
   });
 });

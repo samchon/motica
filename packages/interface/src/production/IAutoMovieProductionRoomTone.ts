@@ -17,7 +17,13 @@ export interface IAutoMovieProductionRoomTone {
   /** Bed id, unique among the film's beds, for refusals. */
   id: string;
 
-  /** Film-global inclusive start frame, a nonnegative safe integer. */
+  /**
+   * Film-global inclusive start frame, a nonnegative safe integer.
+   *
+   * @type int64
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
   startFrame: number;
 
   /**

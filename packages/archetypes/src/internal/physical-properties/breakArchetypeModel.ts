@@ -3,14 +3,19 @@ import { AutoMovieArchetypeFracture } from "../../core/AutoMovieArchetypeFractur
 import { AutoMovieArchetypeMass } from "../../core/AutoMovieArchetypeMass";
 
 /** Convert an admitted fracture into posed archetypes with their fragment velocities. */
-export function breakArchetypeModel<Id extends string, Dimension extends string>(rest: AutoMovieArchetype.IProps<Id, Dimension, AutoMovieArchetypeMass.IProperties | null>, hit: AutoMovieArchetypeFracture.IHit): AutoMovieArchetypeFracture.IPieces<Id, Dimension> | null {
+export function breakArchetypeModel<Id extends string, Dimension extends string>(
+  rest: AutoMovieArchetype.IProps<Id, Dimension, AutoMovieArchetypeMass.IProperties | null>,
+  hit: AutoMovieArchetypeFracture.IHit,
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeFracture.IPieces<Id, Dimension> | null> {
   const properties: AutoMovieArchetypeMass.IProperties | null =
     rest.properties;
-  if (properties === null) return null;
-  const split: AutoMovieArchetypeFracture.IBroken<Id, Dimension> | null =
+  if (properties === null) return { success: true, value: null };
+  const outcome: ReturnType<typeof AutoMovieArchetypeFracture.split<Id, Dimension>> =
     AutoMovieArchetypeFracture.split({ ...rest, properties }, hit);
-  if (split === null) return null;
-  return {
+  if (!outcome.success) return outcome;
+  const split: AutoMovieArchetypeFracture.IBroken<Id, Dimension> | null = outcome.value;
+  if (split === null) return { ...outcome, value: null };
+  const value: AutoMovieArchetypeFracture.IPieces<Id, Dimension> = {
     remainder:
       split.remainder === null
         ? null
@@ -25,4 +30,5 @@ export function breakArchetypeModel<Id extends string, Dimension extends string>
       }),
     ),
   };
+  return { ...outcome, value };
 }

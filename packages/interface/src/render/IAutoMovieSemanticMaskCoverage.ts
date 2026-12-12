@@ -12,6 +12,10 @@ export interface IAutoMovieSemanticMaskCoverage {
   /**
    * Built Mesh objects with no nearest claimed ancestor, including hidden
    * geometry; a non-negative safe integer.
+   *
+   * @type int64
+   * @minimum 0
+   * @maximum 9007199254740991
    */
   unaddressed: number;
 }

@@ -1,6 +1,8 @@
 import {
   IAutoMovieCompiledShotSource,
   IAutoMovieGeometryResult,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   IAutoMovieVector3,
   type IAutoMovieEffectSample,
   type IAutoMovieGeometryActorReader,
@@ -9,6 +11,7 @@ import {
   type IAutoMovieResolvedCamera,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "./geometry-result/refuseGeometry";
 import { AutoMovieEngineEffect } from "../effectRuntime/AutoMovieEngineEffect";
 import { AutoMovieEngineCamera } from "../film/AutoMovieEngineCamera";
 import { AutoMovieEngineQuaternion } from "../math/AutoMovieEngineQuaternion";
@@ -24,7 +27,7 @@ import { clipAxisAlignedInterval } from "./segment-geometry/clipAxisAlignedInter
 export function measureGeometryEffect(
   props: IAutoMovieGeometryMeasurementInput,
   request: IAutoMovieGeometryQueryEffect,
-): IAutoMovieGeometryResult {
+): IAutoMovieResult<IAutoMovieGeometryResult, IAutoMovieGeometryError, null> {
   const reader: IAutoMovieGeometryActorReader = createGeometryActorReader(
     props.compiled,
   );
@@ -32,8 +35,9 @@ export function measureGeometryEffect(
     props.compiled;
 
   if (request.time < 0)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Effect sample time ${request.time} is invalid. Choose a non-negative shot time.`,
+      { path: "$input.request.time", value: request.time },
     );
 
   const compiled: IAutoMovieCompiledShotSource | undefined = shots.get(
@@ -41,13 +45,15 @@ export function measureGeometryEffect(
   );
 
   if (compiled === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${request.shot}" has no current compiled source. Recompile it before effect measurement.`,
+      { path: "$input.request.shot", value: request.shot },
     );
 
   if (request.time > compiled.shot.duration)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Effect sample time ${request.time} exceeds shot "${request.shot}" duration ${compiled.shot.duration}.`,
+      { path: "$input.request.time", value: request.time },
     );
 
   const zoneEffects: IAutoMovieCompiledShotSource["effects"] =
@@ -63,10 +69,11 @@ export function measureGeometryEffect(
     ) ?? (zoneEffects.length === 1 ? zoneEffects[0] : undefined);
 
   if (effect === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       zoneEffects.length === 0
         ? `Shot "${request.shot}" has no compiled effect cue for zone "${request.zone}".`
         : `Shot "${request.shot}" has no unambiguous effect cue for zone "${request.zone}" at ${request.time}s.`,
+      { path: "$input.request.zone", value: request.zone },
     );
 
   const camera:
@@ -78,13 +85,15 @@ export function measureGeometryEffect(
   );
 
   if (camera === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${request.shot}" has no current compiled camera "${compiled.shot.camera}".`,
+      { path: "$input.request.shot", value: request.shot },
     );
 
   if (props.design.production === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       "Effect measurement requires current production frame format. Restore production design and compile.",
+      { path: "$input.design.production", value: null },
     );
 
   const cameraTransform: IAutoMovieResolvedCamera = AutoMovieEngineCamera.prepareResolveCameraAt(
@@ -133,13 +142,16 @@ export function measureGeometryEffect(
   const subjects: string[] = request.subjects ?? [];
 
   if (subjects.length > 256 || new Set(subjects).size !== subjects.length)
-    throw new Error(
+    return refuseGeometry("measurement",
       "Effect subjects must contain at most 256 unique compiled scene-node ids.",
+      { path: "$input.request.subjects", value: subjects },
     );
 
-  const positions: IAutoMovieVector3[] = reader.preparePositions(compiled, subjects)(
+  const positionResult = reader.preparePositions(compiled, subjects)(
     request.time,
   );
+  if (!positionResult.success) return positionResult;
+  const positions = positionResult.value;
   const insideSubjects: number = positions.filter(
     (position: IAutoMovieVector3): boolean =>
       pointInsideBounds(position, effect.bounds),
@@ -156,25 +168,28 @@ export function measureGeometryEffect(
   );
 
   return {
-    kind: "measurement",
-    values: {
-      active: sample.active,
-      sampledTime: sample.time,
-      particleCount: sample.particles.length,
-      particleCap: effect.recipe.budget.maxParticles,
-      intensity: sample.intensity,
-      density,
-      minimumOpacity: effect.recipe.particle.opacity.min * sample.intensity,
-      maximumOpacity,
-      cameraDistance,
-      cameraIntersectionLength: intersectionLength,
-      subjectCount: subjects.length,
-      subjectsInside: insideSubjects,
-      visibilityRisk,
-      representativeFrame: Math.round(
-        sample.time * props.design.production.frameFormat.fps,
-      ),
-      effectDigest: effect.digest,
+    success: true,
+    value: {
+      kind: "measurement",
+      values: {
+        active: sample.active,
+        sampledTime: sample.time,
+        particleCount: sample.particles.length,
+        particleCap: effect.recipe.budget.maxParticles,
+        intensity: sample.intensity,
+        density,
+        minimumOpacity: effect.recipe.particle.opacity.min * sample.intensity,
+        maximumOpacity,
+        cameraDistance,
+        cameraIntersectionLength: intersectionLength,
+        subjectCount: subjects.length,
+        subjectsInside: insideSubjects,
+        visibilityRisk,
+        representativeFrame: Math.round(
+          sample.time * props.design.production.frameFormat.fps,
+        ),
+        effectDigest: effect.digest,
+      },
     },
   };
 }

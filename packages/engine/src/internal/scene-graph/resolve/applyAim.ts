@@ -1,5 +1,6 @@
 import {
   IAutoMovieAimDriver,
+  IAutoMovieConstraintError,
   IAutoMovieMatrix4,
   IAutoMovieQuaternion,
   IAutoMovieTransform,
@@ -68,8 +69,27 @@ function validateAimVector(
   label: "aimAxis" | "upAxis" | "worldUp",
   value: IAutoMovieVector3,
 ): void {
-  if (length(value) === 0)
-    throw new Error(`world driver aim ${label} must be non-zero`);
+  const finding = aimVectorFinding(label, `$input.${label}`, value);
+  if (finding !== null) throw new Error(finding.reason);
+}
+
+/** Aim vectors must define a direction before they can drive a frame. */
+export function aimVectorFinding(
+  label: "aimAxis" | "upAxis" | "worldUp",
+  path: string,
+  value: IAutoMovieVector3,
+): IAutoMovieConstraintError | null {
+  if (length(value) !== 0) return null;
+  return {
+    domain: "constraint",
+    kind: "range",
+    severity: "error",
+    path,
+    value,
+    expected: "A non-zero direction vector",
+    reason: `world driver aim ${label} must be non-zero`,
+    fix: `Supply a non-zero vector for ${label}`,
+  };
 }
 
 /**

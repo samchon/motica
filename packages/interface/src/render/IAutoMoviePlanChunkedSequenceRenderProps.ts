@@ -19,7 +19,11 @@ export interface IAutoMoviePlanChunkedSequenceRenderProps {
    */
   spec: IAutoMovieRenderSpec;
 
-  /** Output frames per chunk, a positive integer. */
+  /**
+   * Output frames per chunk, a positive integer.
+   *
+   * @exclusiveMinimum 0
+   */
   chunkFrames: number;
 
   /** Guide passes to plan per chunk; omit for a beauty-only render. */

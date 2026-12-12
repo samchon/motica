@@ -34,7 +34,7 @@ describe("formatInspectorUrl", () => {
     );
   });
 
-  void test("prints the Inspector request without host options and preserves the Render grammar", () => {
+  void test("prints the inspector request without host options and preserves the capture request grammar", () => {
     const input = AutoMovieRenderCapture.readArguments([
       "--module", "film.ts", "--port", "5174", "--props", "floor and wall.json",
       "--subject", "a&b c", "--parts", "hero/**", "--color", "hero/arm=ff8800",

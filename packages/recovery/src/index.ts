@@ -23,7 +23,6 @@ export {
 export {
   AutoMovieRecoveryCameraMap,
   AutoMovieRecoveryEventCurve,
-  AutoMovieRecoveryFeasibleCapacityError,
   AutoMovieRecoveryMeshSections,
   AutoMovieRecoveryObservation,
   AutoMovieRecoveryOrderedLineage,

@@ -1,17 +1,15 @@
-import type {
-  IAutoMovieRecoverySlabConnectivityGroup,
-  IAutoMovieRecoverySlabGraph,
-} from "@automovie/interface";
+import type { IAutoMovieRecoverySlabGraph } from "@automovie/interface";
 
 import { prepareRecoverySlabGraph } from "./prepareRecoverySlabGraph";
 
 /**
  * Observe which supplied boundary loops share a component in one open scalar
  * slab. The result groups original boundary ordinals and records unsupported
- * source incidence or defects. Malformed source or query data throws.
+ * source incidence or defects.
  */
 export function observeRecoverySlabGraph(
   input: IAutoMovieRecoverySlabGraph.IObserveInput,
-): IAutoMovieRecoverySlabConnectivityGroup[] {
-  return prepareRecoverySlabGraph(input)(input);
+): ReturnType<NonNullable<ReturnType<typeof prepareRecoverySlabGraph>["value"]>> {
+  const prepared: ReturnType<typeof prepareRecoverySlabGraph> = prepareRecoverySlabGraph(input);
+  return prepared.success ? prepared.value(input) : prepared;
 }

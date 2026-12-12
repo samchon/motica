@@ -6,6 +6,7 @@ import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { FEEDING_BOTTLE_BANDS } from "./FEEDING_BOTTLE_BANDS";
 import { createFeedingBottleArchetype } from "./createFeedingBottleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -21,15 +22,15 @@ function close(actual: number, expected: number, label: string): void {
 test("draws the bottle's height and weight inside their bands", (): void => {
   assert.deepEqual(
     archetypeBandSweep([
-      { name: "height", ...FEEDING_BOTTLE_BANDS.height, measure: (s: number): number => archetypeExtent(createFeedingBottleArchetype({}, s), "y").high },
-      { name: "mass", ...FEEDING_BOTTLE_BANDS.mass, measure: (s: number): number => createFeedingBottleArchetype({}, s).body.mass },
+      { name: "height", ...FEEDING_BOTTLE_BANDS.height, measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createFeedingBottleArchetype({}, s)), "y").high },
+      { name: "mass", ...FEEDING_BOTTLE_BANDS.mass, measure: (s: number): number => requireArchetypeFixture(createFeedingBottleArchetype({}, s)).body.mass },
     ]),
     [],
   );
 });
 
 test("tops a 6 cm barrel with a 3 cm teat and weighs the barrel nine times the teat", (): void => {
-  const bottle = createFeedingBottleArchetype({ height: 0.18 }, 1);
+  const bottle = requireArchetypeFixture(createFeedingBottleArchetype({ height: 0.18 }, 1));
   close(archetypeExtent(bottle, "y", ["barrel"]).high, 0.15, "barrel");
   close(archetypeExtent(bottle, "x", ["barrel"]).size, 0.06, "barrel diameter");
   close(archetypeExtent(bottle, "y", ["teat"]).low, 0.15, "teat root");
@@ -38,7 +39,7 @@ test("tops a 6 cm barrel with a 3 cm teat and weighs the barrel nine times the t
 });
 
 test("holds the barrel's whole length round its middle and feeds from the teat's tip", (): void => {
-  const bottle = createFeedingBottleArchetype({ height: 0.18 }, 1);
+  const bottle = requireArchetypeFixture(createFeedingBottleArchetype({ height: 0.18 }, 1));
   const grip: IAutoMovieAffordance = bottle.affordance("grip");
   near(grip.frame.translation, { x: 0, y: 0.075, z: 0 });
   close(grip.length ?? NaN, 0.15, "grip length");

@@ -3,11 +3,13 @@ import { test } from "vitest";
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionHumanProp,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoleVaultLinks } from "./preparePoleVaultLinks";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 test("reads each upper hinge once and falls back to the posed material order", () => {
   const reads: string[] = [];
@@ -28,7 +30,7 @@ test("reads each upper hinge once and falls back to the posed material order", (
       ],
     };
   };
-  const read = preparePoleVaultLinks(
+  const read: ReturnType<typeof preparePoleVaultLinks> = preparePoleVaultLinks(
     {
       subject: "pole",
       affordances: [hinge("upper", 3, 0), offset, hinge("lower", 1, 0)],
@@ -42,13 +44,13 @@ test("reads each upper hinge once and falls back to the posed material order", (
   );
   assert.equal(fullPoses, 0);
   assert.deepEqual(
-    read({ upper: 5, lower: 2 }).map((frame) => frame.position),
+    requireMotionValue(read({ upper: 5, lower: 2 }, 2)).map((frame: IAutoMovieRigidTransform): IAutoMovieVector3 => frame.position),
     [point(5, 1), point(2.4, 0.5), point(2, 0.75), point(0.2, 3)],
   );
   assert.deepEqual(reads, ["upper", "lower"]);
   assert.equal(fullPoses, 1);
   assert.deepEqual(
-    read({ upper: -1, lower: 1 }).map((frame) => frame.position),
+    requireMotionValue(read({ upper: -1, lower: 1 }, 2)).map((frame: IAutoMovieRigidTransform): IAutoMovieVector3 => frame.position),
     [point(-1, 1), point(1.4, 0.5), point(1, 0.75), point(0.2, 3)],
   );
   assert.deepEqual(reads, ["upper", "lower", "upper", "lower"]);
@@ -56,18 +58,17 @@ test("reads each upper hinge once and falls back to the posed material order", (
 });
 
 test("refuses an attached grip whose material frame cannot be posed", () => {
-  const read = preparePoleVaultLinks(
+  const read: ReturnType<typeof preparePoleVaultLinks> = preparePoleVaultLinks(
     { subject: "pole", affordances: [hinge("link", 1, 0)] },
     [point(0, 0.5)],
   );
-  assert.throws(
-    () => read({}),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "pole" &&
-      error.value === "link",
-  );
+  const result: ReturnType<typeof read> = read({}, 1.25);
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.equal(result.value, null);
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "pole");
+  assert.equal(error.value, "link");
+  assert.equal(error.location?.filmTime, 1.25);
 });
 
 /** Place a hinged segment's upper end on the shaft. */

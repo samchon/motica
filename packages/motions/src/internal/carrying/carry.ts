@@ -3,18 +3,19 @@ import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanChannelClaim,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanCarry,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionManner,
 } from "@automovie/interface";
-
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBalance } from "../../authoring/AutoMovieMotionHumanBalance";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -22,8 +23,8 @@ import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHum
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { IDENTITY } from "../reference-frames/IDENTITY";
 import { CARRY_INTERRUPTS } from "./carry/CARRY_INTERRUPTS";
 import type { CarryInstant } from "./carry/CarryInstant";
@@ -32,6 +33,8 @@ import type { ICarryPlaces } from "./carry/ICarryPlaces";
 import { carryBetween } from "./carry/carryBetween";
 import { carryPlaces } from "./carry/carryPlaces";
 import { loadedWalkPace } from "./loadedWalkPace";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
 /**
  * Walking to a floor point while carrying a load or pushing a wheeled one: a
@@ -71,11 +74,11 @@ import { loadedWalkPace } from "./loadedWalkPace";
  * Not yet: shoulder straps, backpacks, overhead and head loads, a level tray,
  * the child in the arms, on the shoulders or in a carrier, pulling a trolley or
  * a suitcase, the cart as a moving support, changing hands (`shiftLoad`) and
- * the load as a held prop (`AutoMovieMotionHumanCustody.carry`).
+ * the load as a held prop (`AutoMovieMotionHumanCustody.prepareCarry`).
  */
 export function carry(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCarry.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanSupportedAction> {
   const p: IAutoMovieMotionHumanCarry.IParams = context.params;
   const how: IAutoMovieMotionHumanCarry.How = p.kind;
   const loaded: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
@@ -84,14 +87,13 @@ export function carry(
   );
   // A tenth of the body's mass when the author names none, the contract's
   // default (`IAutoMovieMotionHumanCarry.IParams.load`).
-  const load: number = p.load ?? 0.1;
-  AutoMovieMotionHumanRefusal.Bound.within(
+  const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
     "load",
-    load,
-    0,
-    0.25,
-    "of the body's mass",
+    p.load ?? 0.1,
+    { kind: "range", minimum: 0, maximum: 0.25, unit: "of the body's mass" },
   );
+  if (!admitted.success) return admitted;
+  const load: number = admitted.value;
 
   // The walk: to the point, facing along the way, slowed by a held load.
   const manner: IAutoMovieMotionManner = {
@@ -112,20 +114,35 @@ export function carry(
     ...(p.pace === undefined ? {} : { pace: p.pace }),
     manner,
   };
-  const routed: IAutoMovieMotionHumanBase.IRouted =
-    AutoMovieMotionHumanBase.route(context, route);
+  const measured: ReturnType<typeof AutoMovieMotionHumanBase.route> = AutoMovieMotionHumanBase.route(context, route);
+  if (measured.value === null) return noHumanMotionValue(measured);
+  const routed: IAutoMovieMotionHumanBase.IRouted = measured.value;
   // The hold grows in over the ramp, never past half the walk's steps.
   const ramped: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "carry.ramp" });
   const ramp: number = Math.min(ramped.value, routed.lastFootfall / 2);
-  const phases: IAutoMovieMotionHumanPhases<CarryInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<CarryInstant>, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lift", length: ramp, fixed: true, event: false },
         { name: "held", length: routed.duration - ramp, fixed: true },
       ],
     });
+  if (!clock.success) return { ...clock, errors: [...(measured.success ? [] : measured.errors), ...clock.errors], warnings: [...(measured.warnings ?? []), ...(clock.warnings ?? [])] };
+  const phases: IAutoMovieMotionHumanPhases<CarryInstant> = clock.value;
 
+  const travelled: ReturnType<typeof AutoMovieMotionHumanBase.travel> = AutoMovieMotionHumanBase.travel(context, {
+    ...route, phases, start: "start", end: "end",
+  });
+  const warnings: readonly IAutoMovieMotionError[] = [...(measured.warnings ?? []), ...(clock.warnings ?? []), ...(travelled.warnings ?? [])];
+  const metadata = warnings.length === 0 ? {} : { warnings };
+  const support = measured.success
+    ? { ...travelled, ...metadata }
+    : { ...measured, value: travelled.value,
+        errors: [...measured.errors, ...(travelled.success ? [] : travelled.errors)],
+        ...metadata,
+      };
+  return prepareHumanSupportedAction(context, phases, support, (base) => {
   // The holds, each in the body's root frame.
   const placed: ICarryPlaces = carryPlaces(context, how, loaded);
   const holds: readonly ICarryHold[] = placed.holds;
@@ -152,13 +169,6 @@ export function carry(
       ...(hold.shape === undefined ? {} : { shape: hold.shape }),
     }),
   );
-  const base: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanBase.travel(context, {
-      ...route,
-      phases,
-      start: "start",
-      end: "end",
-    });
   const walking: IAutoMovieMotionHumanActionContext =
     AutoMovieMotionHumanAuthoring.over(context, [base]);
 
@@ -188,7 +198,7 @@ export function carry(
           share: load,
           at: holds.map((hold: ICarryHold): IAutoMovieMotionFrameTarget => hold.target),
         };
-  const leaned: IAutoMovieMotionHumanPreparedPart =
+  const leaned: ReturnType<typeof AutoMovieMotionHumanBalance.leanInto<CarryInstant>> =
     AutoMovieMotionHumanBalance.leanInto(walking, {
       phases,
       force,
@@ -198,20 +208,25 @@ export function carry(
     });
   // The travelling base owns the footfalls. Keep the trunk tilt and leave
   // the stance command's ankle tracks to stationary bracing.
-  const lean: IAutoMovieMotionHumanPreparedPart = {
-    ...leaned,
-    tracks: leaned.tracks.filter((track) => track.type !== "limb"),
-  };
-  const loadedBody: IAutoMovieMotionHumanActionContext =
-    AutoMovieMotionHumanAuthoring.over(walking, [lean]);
-  // Two loaded hands reach together (left first, as `carryPlaces` lists them).
-  const reach: IAutoMovieMotionHumanPreparedPart =
-    arms.length === 2
-      ? AutoMovieMotionHumanReach.both(loadedBody, {
-          left: arms[0]!,
-          right: arms[1]!,
-        })
-      : AutoMovieMotionHumanReach.arm(loadedBody, arms[0]!);
+  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [];
+  if (leaned.success) {
+    const lean: IAutoMovieMotionHumanPreparedPart = {
+      ...leaned.value,
+      tracks: leaned.value.tracks.filter((track) => track.type !== "limb"),
+    };
+    const loadedBody: IAutoMovieMotionHumanActionContext =
+      AutoMovieMotionHumanAuthoring.over(walking, [lean]);
+    // Two loaded hands reach together (left first, as `carryPlaces` lists them).
+    parts.push(
+      arms.length === 2
+        ? AutoMovieMotionHumanReach.both(loadedBody, {
+            left: arms[0]!,
+            right: arms[1]!,
+          })
+        : AutoMovieMotionHumanReach.arm(loadedBody, arms[0]!),
+      { ...leaned, value: lean },
+    );
+  } else parts.push(leaned);
 
   // The head and an arm no load holds are the walk's to yield, as a walk's
   // own are: a one-hand or hip load leaves the other arm free.
@@ -219,13 +234,12 @@ export function carry(
     how === "oneHand" || how === "hip"
       ? [loaded === "left" ? "right" : "left"]
       : [];
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     interrupts: CARRY_INTERRUPTS,
     parts: [
-      reach,
-      lean,
+      ...parts,
       prepareHumanPart({
         defaults: [
           ramped.use,
@@ -243,5 +257,6 @@ export function carry(
         ],
       ),
     ],
+  });
   });
 }

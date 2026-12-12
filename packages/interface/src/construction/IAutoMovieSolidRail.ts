@@ -1,3 +1,4 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieSolidIntersection } from "./IAutoMovieSolidIntersection";
 import type { IAutoMovieSolidRailLegacyStation } from "./IAutoMovieSolidRailLegacyStation";
@@ -83,6 +84,12 @@ export namespace IAutoMovieSolidRail {
 
     /** The failed premise, or null with a rail. */
     refusal: string | null;
+
+    /** Original findings from a refused surface or atlas read. */
+    errors?: readonly IAutoMovieGeometryError[];
+
+    /** Non-blocking findings in the order the solver read them. */
+    warnings?: readonly IAutoMovieGeometryError[];
 
     /**
      * Fresh mutable observations reached before success/refusal. Widths and

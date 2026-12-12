@@ -5,12 +5,13 @@ import { AutoMovieArchetypeGoal } from "../../sport/AutoMovieArchetypeGoal";
 import { AutoMovieArchetypeTennisNet } from "../../sport/AutoMovieArchetypeTennisNet";
 import { AutoMovieArchetypeVolleyballNet } from "../../sport/AutoMovieArchetypeVolleyballNet";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Reads a saved goal recipe using its canonical producer. */
 export function createGoalArchetype(
   params: AutoMovieArchetypeGoal.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeGoal.Affordance,
   AutoMovieArchetypeGoal.Dimension
 > {
@@ -24,7 +25,7 @@ export function createGoalArchetype(
       AutoMovieArchetypeGoal.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeGoal.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeGoal.Affordance,
           AutoMovieArchetypeGoal.Dimension
         >
@@ -40,5 +41,7 @@ export function createGoalArchetype(
     volleyballNet: { build: AutoMovieArchetypeVolleyballNet.create },
     tennisNet: { build: AutoMovieArchetypeTennisNet.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("goal", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

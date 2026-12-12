@@ -4,6 +4,7 @@ import type {
   IAutoMovieMeshCriticalVertex,
   IAutoMovieMeshPlaneContour,
   IAutoMoviePlaneFrame,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryIndexedMesh,
   IAutoMovieRecoveryInput,
   IAutoMovieRecoveryMeshSections,
@@ -11,6 +12,7 @@ import type {
   IAutoMovieRecoveryOpenContinuationRow,
   IAutoMovieRecoveryOpenSlabGraph,
   IAutoMovieRecoveryScalarIndex,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { createRecoveryPlaneFrame } from "../mesh-measurement/createRecoveryPlaneFrame";
@@ -18,6 +20,7 @@ import {
   findRecoveryCriticalVertices,
 } from "../mesh-measurement/findRecoveryCriticalVertices";
 import { prepareCutExact } from "../mesh-observations/prepareCutExact";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { createRecoveryScalarIndex } from "../scalar-intervals/createRecoveryScalarIndex";
 import { prepareRecoveryOpenSlabGraph } from "./prepareRecoveryOpenSlabGraph";
 
@@ -26,33 +29,25 @@ export function observeRecoveryOpenContinuation(
   input: IAutoMovieRecoveryInput,
   bundle: IAutoMovieRecoveryMeshSections,
   progress?: (completed: number, total: number) => void,
-): IAutoMovieRecoveryOpenContinuation {
+): IAutoMovieResult<IAutoMovieRecoveryOpenContinuation, IAutoMovieRecoveryError.IAdmission, IAutoMovieRecoveryOpenContinuation | null> {
   if (
     bundle.reports.length !== bundle.loft.sections.length ||
     bundle.loft.sections.length < 2
   )
-    throw new Error("Aligned saved section observations are required");
+    return refuseRecoveryAdmission("$input.bundle.reports", { reports: bundle.reports.length, sections: bundle.loft.sections.length },
+      "At least two saved stations with one report per section.", "Aligned saved section observations are required",
+      "Load section coefficients and observations from the same saved artifact.");
   const policy: IAutoMovieRecoveryMeshSections["policy"] = bundle.policy;
-  if (
-    policy.axis.some((v: number, k: number): boolean => v !== input.axis[k]) ||
-    policy.reference.some(
-      (v: number, k: number): boolean => v !== input.reference[k],
-    ) ||
-    policy.stepMm !== input.stepMm ||
-    policy.toleranceMm !== input.toleranceMm ||
-    policy.chordToleranceMm !== input.chordToleranceMm ||
-    policy.maxSections !== input.maxSections ||
-    policy.maxSpans !== input.maxSpans ||
-    policy.exactCoordinateAliases !== input.exactCoordinateAliases ||
-    policy.sourceOrientationSign !== input.sourceOrientationSign ||
-    policy.cornerDegrees !== input.cornerDegrees ||
-    // A policy saved before the critical policy existed leaves it unbound.
-    ("criticalPolicy" in policy &&
-      policy.criticalPolicy !== input.criticalPolicy)
-  )
-    throw new Error(
-      "Saved fitting and station policy must remain unchanged",
-    );
+  for (const key of ["axis", "reference"] as const)
+    if (policy[key].some((value: number, index: number): boolean => value !== input[key][index]))
+      return refusePolicy(key);
+  for (const key of ["stepMm", "toleranceMm", "chordToleranceMm", "maxSections", "maxSpans", "exactCoordinateAliases", "sourceOrientationSign", "cornerDegrees"] as const)
+    if (policy[key] !== input[key]) return refusePolicy(key);
+  function refusePolicy(key: "axis" | "reference" | "stepMm" | "toleranceMm" | "chordToleranceMm" | "maxSections" | "maxSpans" | "exactCoordinateAliases" | "sourceOrientationSign" | "cornerDegrees"): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(`$input.bundle.policy.${key}`, { saved: policy[key], requested: input[key] },
+      "The registration and fitting value recorded in the section bundle.", "Saved fitting and station policy must remain unchanged",
+      "Resume with the original policy or acquire a new section bundle.");
+  }
   const vertices: IAutoMovieRecoveryInput["verticesMm"] = input.verticesMm;
   const aliases: Map<string, number> = new Map();
   const canon: Int32Array = Int32Array.from(
@@ -69,11 +64,14 @@ export function observeRecoveryOpenContinuation(
     triangles: input.triangles,
     canon,
   };
-  const frame: IAutoMoviePlaneFrame = createRecoveryPlaneFrame(
+  const registered: ReturnType<typeof createRecoveryPlaneFrame> = createRecoveryPlaneFrame(
     [0, 0, 0],
     input.axis,
     input.reference,
+    "$input.axis",
   );
+  if (!registered.success) return registered;
+  const frame: IAutoMoviePlaneFrame = registered.value;
   const heights: number[] = vertices.map(
     (p: Readonly<AutoMovieVector3Tuple>): number =>
       p[0] * frame.n[0] + p[1] * frame.n[1] + p[2] * frame.n[2],
@@ -88,14 +86,13 @@ export function observeRecoveryOpenContinuation(
     candidates?: readonly number[],
     select?: (triangle: number) => boolean,
   ) => IAutoMovieMeshPlaneContour[] = prepareCutExact(mesh, heights);
-  const open: (
-    input: IAutoMovieRecoveryOpenSlabGraph.IQuery,
-  ) => IAutoMovieRecoveryOpenSlabGraph.IResult = prepareRecoveryOpenSlabGraph({
+  const open: ReturnType<typeof prepareRecoveryOpenSlabGraph> = prepareRecoveryOpenSlabGraph({
     vertices,
     triangles: mesh.triangles,
     canon,
     heights,
   });
+  if (!open.success) return open;
   const edgeFaces: Map<string, Set<number>> = new Map(),
     vertexFaces: Map<number, Set<number>> = new Map();
   function edgeKey(a: number, b: number): string {
@@ -121,7 +118,6 @@ export function observeRecoveryOpenContinuation(
     mesh,
     frame.n,
     heights,
-    "boundary-regular-path-v1",
   );
   const output: IAutoMovieRecoveryOpenContinuation = {
     criticalPolicy: "boundary-regular-path-v1",
@@ -141,7 +137,10 @@ export function observeRecoveryOpenContinuation(
       bundle.reports[i]!.coordinateMm !== level ||
       (i > 0 && level <= bundle.loft.sections[i - 1]!.coordinateMm)
     )
-      throw new Error("Increasing aligned saved stations required");
+      return retain(refuseRecoveryAdmission(`$input.bundle.reports[${i}].coordinateMm`,
+        { report: bundle.reports[i]!.coordinateMm, station: level, prior: bundle.loft.sections[i - 1]?.coordinateMm },
+        "Matching reports and strictly increasing coordinates in millimetres.", "Increasing aligned saved stations required",
+        "Load the reports in the original ascending section order."));
     const plane: IAutoMoviePlaneFrame = {
       ...frame,
       origin: [frame.n[0] * level, frame.n[1] * level, frame.n[2] * level],
@@ -189,6 +188,10 @@ export function observeRecoveryOpenContinuation(
       }
       const curve: IAutoMovieCubicBezierCurve64 =
         bundle.reports[i]!.open[ordinal]!.curve;
+      if (curve.spans.length === 0)
+        return retain(refuseRecoveryAdmission(`$input.bundle.reports[${i}].open[${ordinal}].curve.spans`, 0,
+          "A saved open curve with at least one cubic span.", "The saved open curve has no endpoint geometry",
+          "Restore the original saved cubic coefficients before observing continuation."));
       const first: Readonly<AutoMovieVector3Tuple> = curve.spans[0]![0],
         last: Readonly<AutoMovieVector3Tuple> = curve.spans.at(-1)![3];
       if (
@@ -265,7 +268,7 @@ export function observeRecoveryOpenContinuation(
         j++
       )
         defects.push(vertexFaces.get(events[j]!.vertex) ?? new Set());
-      const observed: IAutoMovieRecoveryOpenSlabGraph.IResult = open({
+      const observed: ReturnType<(typeof open)["value"]> = open.value({
         beforeMm,
         afterMm: level,
         before: previous.arcs,
@@ -273,11 +276,13 @@ export function observeRecoveryOpenContinuation(
         defects,
         candidates: index.slab(beforeMm, level),
       });
+      if (!observed.success) return retain(observed);
+      const slab: IAutoMovieRecoveryOpenSlabGraph.IResult = observed.value;
       const interval: IAutoMovieRecoveryOpenContinuation["intervals"][number] =
         {
           beforeSection: i - 1,
           afterSection: i,
-          pairs: observed.pairs.map(
+          pairs: slab.pairs.map(
             (
               pair: IAutoMovieRecoveryOpenSlabGraph.IResult["pairs"][number],
             ): IAutoMovieRecoveryOpenSlabGraph.IResult["pairs"][number] => ({
@@ -286,7 +291,7 @@ export function observeRecoveryOpenContinuation(
               reverseAfter: pair.reverseAfter,
             }),
           ),
-          unresolved: observed.unresolved.map(
+          unresolved: slab.unresolved.map(
             (
               group: IAutoMovieRecoveryOpenSlabGraph.IResult["unresolved"][number],
             ): IAutoMovieRecoveryOpenSlabGraph.IResult["unresolved"][number] => ({
@@ -306,12 +311,18 @@ export function observeRecoveryOpenContinuation(
             "Saved open coefficients have no identical endpoint-bound source observation",
         });
       output.intervals.push(interval);
-      for (const diagnostic of observed.diagnostics ?? [])
+      for (const diagnostic of slab.diagnostics ?? [])
         output.diagnostics.push(diagnostic);
     }
     previous = row;
     if (i % 64 === 0 || i + 1 === bundle.loft.sections.length)
       progress?.(i + 1, bundle.loft.sections.length);
   }
-  return output;
+  return { success: true, value: output };
+
+  function retain(
+    refusal: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission>,
+  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryOpenContinuation | null, IAutoMovieRecoveryError.IAdmission> {
+    return { ...refusal, value: output.orientations.length === 0 ? null : output };
+  }
 }

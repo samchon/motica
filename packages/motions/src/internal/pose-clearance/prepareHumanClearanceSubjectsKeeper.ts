@@ -1,5 +1,7 @@
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanReach,
@@ -23,17 +25,26 @@ import { prepareHumanClearanceSubjectsLay } from "./prepareHumanClearanceSubject
 export function prepareHumanClearanceSubjectsKeeper(
   context: IAutoMovieMotionHumanActionContext,
   keep: IAutoMovieMotionHumanReach.IKeep,
-): (goal: IAutoMovieHumanLimbGoal, t: number) => IAutoMovieHumanLimbGoal {
-  const lays: readonly (() => IHumanClearanceSubjectReader)[] =
+): (goal: IAutoMovieHumanLimbGoal, t: number) => IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
+  const lays: readonly IHumanClearanceSubjectReader[] =
     keep.subjects.map(
-      (subject: IAutoMovieMotionHumanReach.IKeep["subjects"][number]) =>
+      (subject: IAutoMovieMotionHumanReach.IKeep["subjects"][number]): IHumanClearanceSubjectReader =>
         prepareHumanClearanceSubjectsLay(context, subject),
     );
-  function at(film: number): IHumanClearanceSubjectsLaid {
-    const each: readonly IHumanClearanceSubjectsLaid[] = lays.map(
-      (lay): IHumanClearanceSubjectsLaid => lay().read(film),
-    );
-    return {
+  return (
+    goal: IAutoMovieHumanLimbGoal,
+    t: number,
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
+    const each: IHumanClearanceSubjectsLaid[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    const film: number = context.offset + t;
+    for (const lay of lays) {
+      const read: ReturnType<typeof lay.read> = lay.read(film);
+      warnings.push(...(read.warnings ?? []));
+      if (!read.success) return { ...read, ...(warnings.length === 0 ? {} : { warnings }) };
+      each.push(read.value);
+    }
+    const laid: IHumanClearanceSubjectsLaid = {
       clear: each.flatMap(
         (
           one: IHumanClearanceSubjectsLaid,
@@ -45,13 +56,7 @@ export function prepareHumanClearanceSubjectsKeeper(
         ): readonly IAutoMovieMotionHumanColliders.IExternal[] => one.external,
       ),
     };
-  }
-  return (
-    goal: IAutoMovieHumanLimbGoal,
-    t: number,
-  ): IAutoMovieHumanLimbGoal => {
-    const laid: IHumanClearanceSubjectsLaid = at(context.offset + t);
-    return {
+    const value: IAutoMovieHumanLimbGoal = {
       ...goal,
       ...(laid.clear.length === 0
         ? {}
@@ -73,5 +78,6 @@ export function prepareHumanClearanceSubjectsKeeper(
         ? {}
         : { clearance: Math.max(goal.clearance ?? 0, keep.clearance) }),
     };
+    return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

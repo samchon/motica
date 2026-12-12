@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { ankleCrossFixture } from "../test/motions/fixtures/ankleCrossFixture";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { seatedTransitionsCrossAnkleOverKnee } from "./seatedTransitionsCrossAnkleOverKnee";
 import { seatedTransitionsSit } from "./seatedTransitionsSit";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("seatedTransitionsCrossAnkleOverKnee", () => {
-  function crossing(hold: number) {
-    const fixture = ankleCrossFixture();
+  function crossing(hold: number, name: "m-average" | "f-average" = "m-average") {
+    const fixture = ankleCrossFixture(name);
     const sitting = motionActionContext(fixture.body, { seat: fixture.seat, back: "slump" as const });
-    const sat: IAutoMovieMotionHumanPrepared = seatedTransitionsSit(sitting);
+    const sat: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsSit(sitting));
     assert.ok(sat.ends?.kind === "seated");
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(fixture.body, sat)(sat.end - 1e-6, [], undefined, sitting.entry.posture);
     return motionActionContext(
@@ -25,9 +25,9 @@ describe("seatedTransitionsCrossAnkleOverKnee", () => {
     );
   }
 
-  test("bears the crossing ankle on the other thigh for its hold, then returns the foot before a cut", () => {
-    const cross = crossing(0.5);
-    const crossed: IAutoMovieMotionHumanPrepared = seatedTransitionsCrossAnkleOverKnee(cross);
+  test.each(["m-average", "f-average"] as const)("bears the crossing ankle on the other thigh from the %s popliteal chair, then returns the foot before a cut", (name) => {
+    const cross = crossing(0.5, name);
+    const crossed: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsCrossAnkleOverKnee(cross));
     // The lift takes 0.85 s at tempo 1, slowed by 1.25; the return mirrors it after the hold.
     const contact: number = 0.85 * 1.25;
     const release: number = contact + 0.5;
@@ -58,7 +58,7 @@ describe("seatedTransitionsCrossAnkleOverKnee", () => {
 
   test("refuses a negative hold", () => {
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () => seatedTransitionsCrossAnkleOverKnee(crossing(-0.01)))?.axis,
+      readMotionFinding(seatedTransitionsCrossAnkleOverKnee(crossing(-0.01))).path,
       "seconds",
     );
   });

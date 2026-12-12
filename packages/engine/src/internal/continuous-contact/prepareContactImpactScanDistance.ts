@@ -1,6 +1,6 @@
 import type { IAutoMovieResolveContactEvents } from "@automovie/interface";
 
-import type { IContactImpactScanDistance } from "./IContactImpactScanDistance";
+import type { ContactImpactScanDistance } from "./ContactImpactScanDistance";
 
 /**
  * Prepare the measure of one pair: through the body's frame composed at a
@@ -9,7 +9,7 @@ import type { IContactImpactScanDistance } from "./IContactImpactScanDistance";
 export function prepareContactImpactScanDistance(
   weapon: IAutoMovieResolveContactEvents.IWeapon,
   body: IAutoMovieResolveContactEvents.IBody,
-): IContactImpactScanDistance {
+): ContactImpactScanDistance {
   const taper: readonly [number, number] | undefined =
     weapon.tailRadius === undefined
       ? undefined

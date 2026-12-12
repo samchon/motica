@@ -15,14 +15,12 @@ export namespace AutoMovieArchetypeStick {
    * @param params The saved kind, optional identifier and any dimensions or
    *   choices the author supplied.
    * @param seed The seed used by the selected producer.
-   * @returns The original model and its contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the saved kind, choice or
-   *   dimension cannot be realized.
+   * @returns The admitted model and its contacts, or findings on the saved recipe.
    */
   export function create(
     params: AutoMovieArchetypeStick.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStick.Affordance,
     AutoMovieArchetypeStick.Dimension
   > {

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeStorage } from "../../furniture/AutoMovieArchetypeStorage";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** A millimetre, the tolerance of #3368 for a placed contact. */
 const MM: number = 1e-3;
@@ -19,14 +20,14 @@ describe("createStorageArchetype", (): void => {
   test("draws a HON 510's four equal drawers out by its 23 1/2 in filing length, with no pull", (): void => {
     const drawers: number = 4;
     const travel: number = 23.5 * INCH;
-    const cabinet = AutoMovieArchetypeStorage.create({ kind: "filingCabinet" }, 4);
+    const cabinet = requireArchetypeFixture(AutoMovieArchetypeStorage.create({ kind: "filingCabinet" }, 4));
     const height: number = archetypeExtent(cabinet, "y").size;
     near(height, 52 * INCH, "height");
     for (let k: number = 1; k <= drawers; k++) {
       const drawer = cabinet.affordance(`drawer${k}`);
       near(drawer.frame.translation.y, (height * (k - 0.5)) / drawers, `drawer ${k} height`);
       near(drawer.travel!, travel, `drawer ${k} travel`);
-      const drawn = cabinet.articulate({ [`drawer${k}`]: travel });
+      const drawn = requireArchetypeFixture(cabinet.articulate({ [`drawer${k}`]: travel }));
       for (const part of [`front-${k}`, `box-${k}`])
         near(archetypeExtent(drawn, "z", [part]).high - archetypeExtent(cabinet, "z", [part]).high, travel, `${part} drawn`);
     }
@@ -42,7 +43,7 @@ describe("createStorageArchetype", (): void => {
         {
           name: "locker width and depth",
           measure: (seed: number): readonly number[] => {
-            const locker = AutoMovieArchetypeStorage.create({ kind: "locker" }, seed);
+            const locker = requireArchetypeFixture(AutoMovieArchetypeStorage.create({ kind: "locker" }, seed));
             return [archetypeExtent(locker, "x").size, archetypeExtent(locker, "z").size];
           },
           models: [
@@ -58,25 +59,25 @@ describe("createStorageArchetype", (): void => {
       ]),
       [],
     );
-    const locker = AutoMovieArchetypeStorage.create({ kind: "locker" }, 4);
+    const locker = requireArchetypeFixture(AutoMovieArchetypeStorage.create({ kind: "locker" }, 4));
     near(archetypeExtent(locker, "y").high, legs + 72 * INCH, "height on legs");
     near(archetypeExtent(locker, "y", ["door"]).low, legs, "door bottom");
     near(locker.affordance("shelf1").frame.translation.y, legs + 48 * INCH, "hat shelf");
     assert.equal(locker.affordance("door").travel, undefined);
-    assert.throws(() => locker.articulate({ door: 30 }));
+    assertArchetypeRefused(locker.articulate({ door: 30 }), {});
     assert.deepEqual(
       locker.affordances.map(({ id }) => id).filter((id) => id.endsWith("Pull") || id.startsWith("pull")),
       [],
       "the locker declares no pull no source places",
     );
-    assert.throws(
-      () => AutoMovieArchetypeStorage.create({ kind: "locker", width: 0.35 }, 3),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.kind === "parameter" && error.axis === "width",
+    assertArchetypeRefused(
+      AutoMovieArchetypeStorage.create({ kind: "locker", width: 0.35 }, 3),
+      { kind: "parameter", axis: "width", value: 0.35 },
     );
   });
 
   test("divides a BILLY bookcase's height into six equal steps by five shelves inside its sides", (): void => {
-    const bookcase = AutoMovieArchetypeStorage.create({ kind: "bookcase" }, 4);
+    const bookcase = requireArchetypeFixture(AutoMovieArchetypeStorage.create({ kind: "bookcase" }, 4));
     near(archetypeExtent(bookcase, "x").size, 0.8, "width");
     near(archetypeExtent(bookcase, "z").size, 0.28, "depth");
     near(archetypeExtent(bookcase, "y").size, 2.02, "height");

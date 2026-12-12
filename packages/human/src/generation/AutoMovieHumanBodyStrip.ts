@@ -1,8 +1,10 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyStrip,
   IAutoMovieHumanSurfaceAppendage,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyStripAcross } from "../internal/body-anatomy/body-strip/humanBodyStripAcross";
@@ -52,7 +54,7 @@ export namespace AutoMovieHumanBodyStrip {
     root: IAutoMovieHumanSurfaceAppendage,
     u: number,
     sense: number,
-  ): AutoMovieVector3Tuple[] {
+  ): IAutoMovieResult<AutoMovieVector3Tuple[], IAutoMovieGeometryError, null> {
     return humanBodyStripControls(base, appendage, root, u, sense);
   }
 
@@ -76,7 +78,7 @@ export namespace AutoMovieHumanBodyStrip {
     t: number,
     dt: number,
     ds: number,
-  ): IAutoMovieHumanBodyStrip.AcrossResult {
+  ): IAutoMovieResult<IAutoMovieHumanBodyStrip.IAcross, IAutoMovieGeometryError, null> {
     return humanBodyStripAcross(chain, s, t, dt, ds);
   }
 
@@ -85,7 +87,7 @@ export namespace AutoMovieHumanBodyStrip {
     chain: IAutoMovieLoftChain,
     s: number,
     t: number,
-  ): AutoMovieVector3Tuple {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return humanBodyStripSurface(chain, s, t);
   }
 }

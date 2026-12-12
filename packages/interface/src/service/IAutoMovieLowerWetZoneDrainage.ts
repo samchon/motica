@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieFluidDomain } from "../fluid/IAutoMovieFluidDomain";
 import type { IAutoMovieServiceNetwork } from "./IAutoMovieServiceNetwork";
 
@@ -6,6 +8,13 @@ import type { IAutoMovieServiceNetwork } from "./IAutoMovieServiceNetwork";
  * drains are appended.
  */
 export namespace IAutoMovieLowerWetZoneDrainage {
+  /** The augmented fluid domain, or null when a required placement fails. */
+  export type IResult = IAutoMovieResult<
+    IAutoMovieFluidDomain,
+    IAutoMovieConstraintError,
+    null
+  >;
+
   /**
    * A wet zone and existing fluid domain to which plumbing sources and waste
    * drains are appended.
@@ -35,13 +44,9 @@ export namespace IAutoMovieLowerWetZoneDrainage {
    * The network is expected to have been validated already; this lowering
    * answers only for the placement it performs, not for the graph it reads.
    *
-   * Refuses rather than repairs. An unknown zone, an unknown drain node, a node
-   * standing off the lattice and a derived id that collides with an authored
-   * one each raise, because every one of them would otherwise produce a domain
-   * that silently conserves the wrong amount of water. The returned domain
-   * shares unchanged grid, bed and authored entry records; only source/drain
-   * arrays and derived entries are new. There is currently no production caller
-   * for this composition, only service drainage tests.
+   * The lowering reports unknown references, off-lattice nodes, incompatible
+   * units and id collisions before returning an augmented domain. A failed
+   * placement leaves the input domain intact and publishes no new flows.
    */
   export interface IProps {
     /**
@@ -53,8 +58,8 @@ export namespace IAutoMovieLowerWetZoneDrainage {
     network: IAutoMovieServiceNetwork;
 
     /**
-     * Exact wet-zone id in network.zones; an unknown id throws. Its space
-     * selects supply nodes and its drains list selects drainage nodes.
+     * Wet-zone id whose space selects supply nodes and whose drains list
+     * selects drainage nodes.
      */
     zone: string;
 

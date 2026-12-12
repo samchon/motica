@@ -4,7 +4,8 @@ import type {
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IArticulationPosedState } from "./IArticulationPosedState";
 import { prepareModelArticulation } from "./prepareModelArticulation";
@@ -29,8 +30,10 @@ export function preparePoseArticulationArchetype(
             (upright ??= AutoMovieArchetypeFrame.upright({ x: 0, y: 0, z: 0 }))),
     };
   });
-  const pose = (state: ReadonlyMap<string, number>): AutoMovieArchetypeArticulation.IResult => {
-    const selected: IArticulationPosedState = model.project(state);
+  const pose = (state: ReadonlyMap<string, number>): AutoMovieArchetype.IAdmission<AutoMovieArchetypeArticulation.IResult> => {
+    const result = model.project(state);
+    if (!result.success) return result;
+    const selected: IArticulationPosedState = result.value;
     const affordances: IAutoMovieAffordance[] = rest.affordances.map(
       (a, place) => ({
         ...a,
@@ -49,7 +52,7 @@ export function preparePoseArticulationArchetype(
               ),
             },
     );
-    return { parts, affordances, travels: selected.travels };
+    return { success: true, value: { parts, affordances, travels: selected.travels } };
   };
   return Object.assign(pose, {
     project: prepareProjectionArticulation(rest, model),

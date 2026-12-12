@@ -1,6 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -39,9 +41,7 @@ import type { IStance } from "./IStance";
  * @param ground The feet's standing holds at the start.
  * @param toward Unit horizontal from the bole's axis toward the climber.
  * @param top The branch stood on at the end.
- * @returns The stances.
- * @throws If the lowest branch is beyond the standing reach or the branch
- *   does not exist.
+ * @returns Stances or the finding for an absent or unreachable branch.
  */
 export function up(
   body: IAutoMovieMotionHumanBody,
@@ -49,12 +49,14 @@ export function up(
   ground: readonly IHold[],
   toward: IAutoMovieVector3,
   top: number,
-): IStance[] {
-  if (top < 0 || top >= tree.branches.length)
-    throw refusal(
+  filmTime: number,
+): IAutoMovieResult<IStance[], IAutoMovieMotionError, null> {
+  if (!Number.isInteger(top) || top < 0 || top >= tree.branches.length)
+    return refusal(
       "branch",
       top,
       `the tree has branches 0 to ${tree.branches.length - 1}`,
+      filmTime,
     );
   const measure: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const WALK: readonly [number, number] =
@@ -64,10 +66,11 @@ export function up(
     measure.shoulderHeight + measure.upperArm + measure.forearm;
   const height: number = lowest.root.y - tree.bole.foot.y;
   if (height > reach)
-    throw refusal(
+    return refusal(
       "branch",
       0,
       `the lowest branch is ${height.toFixed(3)} m up, beyond the ${reach.toFixed(3)} m standing reach`,
+      filmTime, lowest.root,
     );
   // The climber faces the bole: their right is to the right of -toward.
   // A lowest branch that runs more along that facing than across it (one
@@ -318,5 +321,5 @@ export function up(
       prefer: GET_UP_POSES.stood,
     });
   }
-  return stances;
+  return { success: true, value: stances };
 }

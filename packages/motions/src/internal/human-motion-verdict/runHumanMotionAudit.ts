@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionHumanAudit,
   IAutoMovieMotionHumanAuditContinuity,
   IAutoMovieMotionHumanAuditMotion,
@@ -33,11 +34,13 @@ export function runHumanMotionAudit(
   };
   const measures: IAutoMovieMotionHumanAudit.IReport["measures"] = {};
   let pairs: IAutoMovieMotionHumanAuditTangle.IPair[] = [];
+  let errors: readonly IAutoMovieConstraintError[] | undefined;
   if (limits.tangle !== null) {
-    const tangle: IAutoMovieMotionHumanAuditTangle.IResult =
+    const tangle: ReturnType<typeof autoMovieMotionHumanAuditTangleMeasure> =
       autoMovieMotionHumanAuditTangleMeasure(motion, subject, body, rate);
-    measures.tangle = tangle.worst;
-    pairs = tangle.pairs;
+    measures.tangle = tangle.value.worst;
+    pairs = tangle.value.pairs;
+    if (!tangle.success) errors = tangle.errors;
   }
   if (limits.floor !== null)
     measures.floor = measureHumanAuditGroundPenetration(
@@ -103,5 +106,5 @@ export function runHumanMotionAudit(
       measure.value > limit + 1e-9
     )
       findings.push({ check, limit, ...measure });
-  return { measures, pairs, findings };
+  return { measures, pairs, findings, ...(errors === undefined ? {} : { errors }) };
 }

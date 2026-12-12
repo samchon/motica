@@ -1,5 +1,4 @@
 import type { IAccessorSource } from "../accessor/IAccessorSource";
-import type { IExternalModelAccessorReader } from "../accessor/IExternalModelAccessorReader";
 import { accessorReader } from "../accessor/accessorReader";
 import { integerIndex } from "../properties/integerIndex";
 import { object } from "../properties/object";
@@ -90,12 +89,12 @@ export function validateHumanoidSkinning(
           throw new Error(
             `Skinned primitive ${meshIndex}:${primitiveIndex} needs count-matched JOINTS_0 and normalized WEIGHTS_0 VEC4 accessors.`,
           );
-        const readWeight: IExternalModelAccessorReader = accessorReader(
+        const readWeight: ReturnType<typeof accessorReader> = accessorReader(
           props.source,
           weightIndex,
           `Skin accessor ${weightIndex}`,
         );
-        const readJoint: IExternalModelAccessorReader = accessorReader(
+        const readJoint: ReturnType<typeof accessorReader> = accessorReader(
           props.source,
           jointIndex,
           `Skin accessor ${jointIndex}`,

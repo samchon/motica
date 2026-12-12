@@ -1,4 +1,10 @@
-import type { IAutoMovieMotionHumanPrecisionDeck } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanPrecisionDeck,
+  IAutoMoviePhysicalCoupledTargetError,
+  IAutoMoviePhysicalSimulation,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { bakeDeck } from "../../nonhuman-transport/bakeDeck";
 
@@ -7,12 +13,14 @@ import { bakeDeck } from "../../nonhuman-transport/bakeDeck";
  * targets: a bowling ball on the lane and its pins, a cue ball and its object
  * balls, a putt on the green.
  *
- * @throws {RangeError} For a duration that is not whole 120 Hz intervals
- *   inside its step budget, a negative release and a body of more than one
- *   segment: correct the duration, the release or the profile.
+ * Findings report unsupported intervals, release times and rigid profiles.
  */
 export function bake(
   input: IAutoMovieMotionHumanPrecisionDeck,
-): Promise<IAutoMovieMotionHumanPrecisionDeck.IResult> {
+): Promise<IAutoMovieResult<
+  IAutoMovieMotionHumanPrecisionDeck.IResult,
+  IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError,
+  IAutoMoviePhysicalSimulation.IPrefix | null
+>> {
   return bakeDeck(input);
 }

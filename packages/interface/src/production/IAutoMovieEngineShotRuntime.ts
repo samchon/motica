@@ -26,7 +26,7 @@ import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
  *
  * The shot program states what happens; this record supplies what only the host
  * knows: the rig and model of each staged node, the action synthesizer, the
- * delivery raster, builder-owned formations and clips, the previous beat's end
+ * delivery raster, compiled formations and clips, the previous beat's end
  * state, and any collision advice. `compileDefinedShot` forwards the
  * capabilities to `performShot`, the measurement inputs to
  * `realizeShotContract`, `previous` to `blockBeat`, `plants` to the closing
@@ -145,12 +145,6 @@ export interface IAutoMovieEngineShotRuntime {
    * height is measured instead.
    */
   models?: readonly IAutoMovieModel[];
-
-  /**
-   * Ids of formation slots that collided with an authored scene node while the
-   * builder materialized this shot; each one fails the contract realization.
-   */
-  collisions?: readonly string[];
 
   /**
    * Whether a staged node has an actor context in the host's registry.

@@ -11,6 +11,7 @@ import type {
 
 import type { IMotionHumanPerson } from "../test/people/IMotionHumanPerson";
 import { MOTION_HUMAN_PEOPLE } from "../test/people/MOTION_HUMAN_PEOPLE";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { createHumanBody } from "./createHumanBody";
 
 type Hand = NonNullable<NonNullable<IAutoMovieHumanParameters["extremities"]>["hands"]>["left"];
@@ -26,12 +27,13 @@ describe("createHumanBody", () => {
   const rig = AutoMovieEngineKinematics.measureAutoMovieHumanoidBody(measured.skeleton, measured.profile);
 
   test("reads the identity's hand breadth, the mean of the measured hands, and keeps every other rig measure", () => {
-    const body: IAutoMovieMotionHumanBody = createHumanBody(measured.skeleton, measured.profile, measured.anthropometry);
+    const body: IAutoMovieMotionHumanBody =
+      requireMotionValue(createHumanBody(measured.skeleton, measured.profile, measured.anthropometry));
     assert.ok(nclose(body.measure.handBreadth, 0.087, 1e-12), String(body.measure.handBreadth));
     assert.deepEqual({ ...body.measure, handBreadth: rig.handBreadth }, rig);
   });
 
   test("reads the rig's own measure when no identity is given", () => {
-    assert.deepEqual(createHumanBody(measured.skeleton, measured.profile).measure, rig);
+    assert.deepEqual(requireMotionValue(createHumanBody(measured.skeleton, measured.profile)).measure, rig);
   });
 });

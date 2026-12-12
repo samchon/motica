@@ -53,7 +53,7 @@ describe("entity sail", () => {
 
   function steady(): void {
     const drawing = sailSteady(BOAT);
-    if (!drawing.success) throw new Error(drawing.fix);
+    if (!drawing.success) throw new Error(drawing.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
     predicate(
       "drawing sail drives forward with heel on the matching side",
       drawing.value.speed > 0 &&
@@ -65,12 +65,12 @@ describe("entity sail", () => {
     predicate(
       "luff reports a feasible heading range",
       !luff.success &&
-        luff.type === "luff" &&
-        luff.axis === "heading" &&
-        luff.feasible?.type === "range" &&
-        luff.feasible.minimum !== null &&
-        luff.feasible.maximum !== null &&
-        nclose(luff.feasible.maximum - luff.feasible.minimum, 310),
+        luff.errors[0]!.cause === "luff" &&
+        luff.errors[0]!.axis === "heading" &&
+        luff.errors[0]!.feasible?.kind === "range" &&
+        luff.errors[0]!.feasible.minimum !== null &&
+        luff.errors[0]!.feasible.maximum !== null &&
+        nclose(luff.errors[0]!.feasible.maximum - luff.errors[0]!.feasible.minimum, 310),
     );
 
     const capsize = sailSteady({
@@ -79,13 +79,13 @@ describe("entity sail", () => {
     });
     predicate(
       "heel beyond the hull limit refuses the sail load",
-      !capsize.success && capsize.type === "capsize" && capsize.axis === "sails",
+      !capsize.success && capsize.errors[0]!.cause === "capsize" && capsize.errors[0]!.axis === "sails",
     );
 
     const empty = sailSteady({ ...BOAT, sails: [] });
     predicate(
       "a steady plan requires a sail",
-      !empty.success && empty.type === "size" && empty.axis === "sails",
+      !empty.success && empty.errors[0]!.cause === "size" && empty.errors[0]!.axis === "sails",
     );
   }
 
@@ -112,7 +112,7 @@ describe("entity sail", () => {
         rate: 10,
         acceleration: 5,
       });
-      if (!prepared.success) throw new Error(prepared.fix);
+      if (!prepared.success) throw new Error(prepared.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
       const plan = prepared.value;
       equals("crossing type", plan.type, turn.type);
       // Each ramp takes two seconds and covers 10°. The middle 80° takes eight.
@@ -152,7 +152,7 @@ describe("entity sail", () => {
     });
     predicate(
       "a heading change short of a crossing is refused",
-      !sameSide.success && sameSide.type === "luff" && sameSide.axis === "heading",
+      !sameSide.success && sameSide.errors[0]!.cause === "luff" && sameSide.errors[0]!.axis === "heading",
     );
 
     const limited = {
@@ -163,11 +163,11 @@ describe("entity sail", () => {
       acceleration: 100,
     };
     const slower = sailTurn(limited);
-    if (!slower.success) throw new Error(slower.fix);
+    if (!slower.success) throw new Error(slower.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
     const faster = sailTurn({ ...limited, rate: 100 });
     predicate(
       "a faster tack refuses on the turn rate",
-      !faster.success && faster.type === "capsize" && faster.axis === "rate",
+      !faster.success && faster.errors[0]!.cause === "capsize" && faster.errors[0]!.axis === "rate",
     );
   }
 
@@ -191,8 +191,8 @@ describe("entity sail", () => {
       ...hull,
       draft: 0.15,
     });
-    if (!equilibrium.success) throw new Error(equilibrium.fix);
-    if (!measured.success) throw new Error(measured.fix);
+    if (!equilibrium.success) throw new Error(equilibrium.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
+    if (!measured.success) throw new Error(measured.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
     predicate(
       "another static datum changes the reference for rise by 5 cm",
       nclose(measured.value.rise - equilibrium.value.rise, 0.05, 1e-12) &&
@@ -205,7 +205,7 @@ describe("entity sail", () => {
     });
     predicate(
       "a negative static depth gives the engine's size refusal",
-      !invalid.success && invalid.type === "size" && invalid.axis === "draft",
+      !invalid.success && invalid.errors[0]!.cause === "size" && invalid.errors[0]!.axis === "draft",
     );
 
     const tooSlow = sailPlane({
@@ -216,14 +216,14 @@ describe("entity sail", () => {
     predicate(
       "the low-speed refusal retains a feasible range",
       !tooSlow.success &&
-        tooSlow.type === "speed" &&
-        tooSlow.axis === "speed" &&
-        tooSlow.feasible?.type === "range" &&
-        tooSlow.feasible.minimum !== null &&
-        tooSlow.feasible.maximum !== null &&
-        tooSlow.feasible.minimum > 2 &&
-        tooSlow.feasible.minimum < hull.speed &&
-        hull.speed < tooSlow.feasible.maximum,
+        tooSlow.errors[0]!.cause === "speed" &&
+        tooSlow.errors[0]!.axis === "speed" &&
+        tooSlow.errors[0]!.feasible?.kind === "range" &&
+        tooSlow.errors[0]!.feasible.minimum !== null &&
+        tooSlow.errors[0]!.feasible.maximum !== null &&
+        tooSlow.errors[0]!.feasible.minimum > 2 &&
+        tooSlow.errors[0]!.feasible.minimum < hull.speed &&
+        hull.speed < tooSlow.errors[0]!.feasible.maximum,
     );
 
     const loaded: Parameters<typeof sailPlane>[0] = {
@@ -233,11 +233,11 @@ describe("entity sail", () => {
       draft: 0.4,
     };
     const forward = sailPlane(loaded);
-    if (!forward.success) throw new Error(forward.fix);
+    if (!forward.success) throw new Error(forward.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
     const aft = sailPlane({ ...loaded, centre: 0.5 });
     predicate(
       "the aft centre of mass yields a porpoising refusal",
-      !aft.success && aft.type === "porpoise" && aft.axis === "centre",
+      !aft.success && aft.errors[0]!.cause === "porpoise" && aft.errors[0]!.axis === "centre",
     );
   }
 

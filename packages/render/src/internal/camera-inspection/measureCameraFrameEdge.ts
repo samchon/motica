@@ -1,3 +1,4 @@
+import type { IAutoMovieFrameEdgeError, IAutoMovieResult } from "@automovie/interface";
 import { Box3, Frustum, Matrix4, Plane, Vector3 } from "three";
 
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
@@ -7,6 +8,7 @@ import { clipBox } from "./clipBox";
 import { copyCameraSubjectBox } from "./copyCameraSubjectBox";
 import { crossesFrustumPlane } from "./crossesFrustumPlane";
 import { measureCameraFrameEdgeSurface } from "./measureCameraFrameEdgeSurface";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 
 /**
  * Measure where the sides of the delivered frame cut a required subject.
@@ -34,7 +36,7 @@ import { measureCameraFrameEdgeSurface } from "./measureCameraFrameEdgeSurface";
 export function measureCameraFrameEdge(
   props: AutoMovieRenderInspectionCamera.IFrameEdgeProps,
   shareVertices?: Parameters<typeof measureCameraFrameEdgeSurface>[1],
-): AutoMovieRenderInspectionCamera.IFrameEdgeResult {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.IFrameEdgeInside | AutoMovieRenderInspectionCamera.IFrameEdgeCrossed, IAutoMovieFrameEdgeError, null> {
   const { camera, meshes, triangleBudget } = props;
   const projection: Matrix4 = new Matrix4().multiplyMatrices(
     camera.projectionMatrix,
@@ -52,10 +54,11 @@ export function measureCameraFrameEdge(
         : boundCameraSubject(meshes)
       : copyCameraSubjectBox(props.bounds);
   if (box === undefined)
-    return {
-      success: false,
-      reason: "No certified placed subject bounds for the delivery projection.",
-    };
+    return refuseCameraMeasurement(
+      "frame-edge", "unmeasured", "$input.bounds", props.bounds ?? null,
+      "No certified placed subject bounds for the delivery projection.",
+      "Supply certified bounds or meshes whose displayed bounds can be measured.",
+    );
 
   // 1. Sides whose plane the box's outermost corner lies outside.
   const sides: Plane[] = frustum.planes.slice(0, 4);
@@ -63,7 +66,7 @@ export function measureCameraFrameEdge(
   const crossed: number[] = [];
   for (let i: number = 0; i < 4; ++i)
     if (crossesFrustumPlane(box, sides[i]!)) crossed.push(i);
-  if (crossed.length === 0) return { success: true, type: "inside" };
+  if (crossed.length === 0) return { success: true, value: { type: "inside" } };
 
   // 2. Extents past each crossed edge, over the box beyond the near plane.
   const reach: number[] = [-Infinity, -Infinity, -Infinity, -Infinity];
@@ -95,25 +98,23 @@ export function measureCameraFrameEdge(
   )
     return {
       success: true,
-      type: "crossed",
-      crossings,
-      surface: { success: true, type: "clear", triangles: 0 },
+      value: { type: "crossed", crossings, surface: { success: true, value: { type: "clear", triangles: 0 } } },
     };
   return {
     success: true,
-    type: "crossed",
-    crossings,
-    surface:
-      meshes === undefined
-        ? {
-            success: false,
-            type: "unmeasured",
-            reason:
-              "A drawable of the subject has vertices the CPU cannot reproduce.",
-          }
+    value: {
+      type: "crossed",
+      crossings,
+      surface: meshes === undefined
+        ? refuseCameraMeasurement(
+            "frame-edge", "unmeasured", "$input.meshes", null,
+            "A drawable of the subject has vertices the CPU cannot reproduce.",
+            "Supply meshes whose displayed vertices can be read.",
+          )
         : measureCameraFrameEdgeSurface(
             { meshes, sides, near, projection, triangleBudget },
             shareVertices,
           ),
+    },
   };
 }

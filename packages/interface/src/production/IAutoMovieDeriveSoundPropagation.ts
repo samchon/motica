@@ -25,21 +25,35 @@ export namespace IAutoMovieDeriveSoundPropagation {
     /**
      * Nonnegative safe integer emission frame on the finished-film clock,
      * before segmentEndFrame.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     emissionFrame: number;
     /**
      * Safe integer exclusive end of the owning film segment, at most
      * totalFrames.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     segmentEndFrame: number;
     /**
      * Finite positive finished-film frames per second used for nearest-frame
      * delay rounding.
+     *
+     * @exclusiveMinimum 0
      */
     fps: number;
     /**
      * Positive safe integer exclusive film-frame bound; an arrival at or beyond
      * it throws.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     totalFrames: number;
     /** Explicitly selected production propagation profile. */

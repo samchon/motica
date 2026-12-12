@@ -4,6 +4,8 @@ import { describe, test } from "vitest";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import type { IClock } from "./IClock";
 import { clock } from "./clock";
 import type { IStep } from "./IStep";
 
@@ -17,7 +19,7 @@ describe("clock", () => {
       { stance: { time: "release", holds: [] }, duration: 0.5, fixed: true },
     ];
 
-    const built = clock(context, steps, undefined);
+    const built: IClock = requireMotionValue(clock(context, steps, undefined));
     assert.ok(nclose(built.phases.time("grip"), 0.4, 1e-12));
     assert.ok(nclose(built.phases.time("lock"), 1.0, 1e-12));
     assert.ok(nclose(built.phases.time("release"), 1.5, 1e-12));

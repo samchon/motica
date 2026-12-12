@@ -14,14 +14,12 @@ export namespace AutoMovieArchetypeCrutch {
    *   metres.
    * @param seed Draws the floor-to-grip height when it is omitted. Without a
    *   seed, use the midpoint of the recorded range.
-   * @returns The generated prop with its grip and tip contacts.
-   * @throws {AutoMovieArchetypeRefusal} For a grip height outside the recorded
-   *   range.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeCrutch.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCrutch.Affordance,
     AutoMovieArchetypeCrutch.Dimension
   > {

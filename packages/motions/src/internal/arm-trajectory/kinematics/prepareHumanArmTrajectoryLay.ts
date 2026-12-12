@@ -70,9 +70,9 @@ export function prepareHumanArmTrajectoryLay(
         placing: preparePlaceHumanArm(setup, false)(context.frames[a]![from]!),
         effector: prepareHumanArmTrajectoryEffector(setup),
         contact:
-          leaves?.rotation !== undefined
+          leaves?.rotation !== undefined && (leaves.touch === true || leaves.skinDistance !== undefined)
             ? leaves.contact
-            : meets?.rotation !== undefined
+            : meets?.rotation !== undefined && (meets.touch === true || meets.skinDistance !== undefined)
               ? meets.contact
               : undefined,
       };
@@ -171,10 +171,10 @@ export function prepareHumanArmTrajectoryLay(
     if (to - from === 1)
       return { ratios: along([]), pace, effector: false, poses: undefined };
 
-    // A straight wrist path is the first option. Its endpoints are
-    // expressed in their own carrier frames, so a moving base never
-    // changes the path the arm itself takes. The joint arc retains the
-    // original pace and is the alternative when the wrist path fails.
+    // Lay a shoulder-relative sweep unless an end requires a material
+    // approach. Each endpoint is expressed in its own carrier frame. The
+    // joint arc is the alternative where the analytic wrist path falls
+    // outside the arm's admitted space.
     if (known === undefined) {
       const tried: number[][][] | undefined = bridge(
         ends,
@@ -259,7 +259,7 @@ interface IArm {
   placing: ReturnType<ReturnType<typeof preparePlaceHumanArm>>;
 
   /**
-   * Its straight wrist paths.
+   * Its shoulder-relative and material wrist paths.
    */
   effector: ReturnType<typeof prepareHumanArmTrajectoryEffector>;
 

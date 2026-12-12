@@ -1,10 +1,12 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshConstraints,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../geometry/AutoMovieEngineConstruction";
+import { witnessSolidChartTriangle } from "../solid-chart-mesh/witnessSolidChartTriangle";
 import { isOnSolidChartSegment } from "../solid-construction/isOnSolidChartSegment";
 import type { ISolidMeshPlanComponent } from "./ISolidMeshPlanComponent";
 import { solidMeshConstraintsMidpoint } from "./solidMeshConstraintsMidpoint";
@@ -33,7 +35,7 @@ export function solidMeshPlanBridge(
   period: number | undefined,
   occupied: ReadonlySet<string> | undefined,
   scale: number,
-): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment> {
+): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment, IAutoMovieGeometryError, null> {
   /** A bridge candidate with its squared metric length. */
   type Ranked = { candidate: IAutoMovieSolidMeshConstraints.ISegment; length: number };
   /** Whether a pair already holds a prior edge, which no bridge may reuse. */
@@ -105,7 +107,7 @@ export function solidMeshPlanBridge(
    *
    * Null lets the search try another list when this one has none.
    */
-  function admit(list: Ranked[]): IAutoMovieResult<Ranked | null> {
+  function admit(list: Ranked[]): IAutoMovieResult<Ranked | null, IAutoMovieGeometryError, null> {
     list.sort(before);
     for (const ranked of list) {
       const candidate: IAutoMovieSolidMeshConstraints.ISegment = ranked.candidate;
@@ -115,7 +117,7 @@ export function solidMeshPlanBridge(
         last[0],
         last[1] + candidate.turn * (period ?? 0),
       ];
-      const visible: IAutoMovieResult<boolean> = solidMeshPlanClear(
+      const visible: IAutoMovieResult<boolean, IAutoMovieGeometryError, null> = solidMeshPlanClear(
         vertices,
         edges,
         candidate,
@@ -131,7 +133,7 @@ export function solidMeshPlanBridge(
       )
         continue;
       if (!isOnSolidChartSegment(first, end, middle)) {
-        const witness: IAutoMovieResult<boolean> = AutoMovieEngineConstruction.witnessSolidChartTriangle(
+        const witness: IAutoMovieResult<boolean, IAutoMovieGeometryError, null> = witnessSolidChartTriangle(
           vertices,
           edges,
           candidate,
@@ -161,7 +163,7 @@ export function solidMeshPlanBridge(
   const tested: Set<string> = new Set(
     [...own.values()].map((r: Ranked): string => label(r.candidate)),
   );
-  const first: IAutoMovieResult<Ranked | null> = admit([...own.values()]);
+  const first: IAutoMovieResult<Ranked | null, IAutoMovieGeometryError, null> = admit([...own.values()]);
   if (!first.success) return first;
   const found: Ranked | null = first.value;
 
@@ -173,14 +175,10 @@ export function solidMeshPlanBridge(
     const candidate: IAutoMovieSolidMeshConstraints.ISegment = { a, b, turn };
     if (!tested.has(label(candidate))) shorter.push({ candidate, length });
   });
-  const better: IAutoMovieResult<Ranked | null> = admit(shorter);
+  const better: IAutoMovieResult<Ranked | null, IAutoMovieGeometryError, null> = admit(shorter);
   if (!better.success) return better;
   const chosen: Ranked | null = better.value ?? found;
   return chosen === null
-    ? {
-        success: false,
-        reason:
-          "visibility left a kept boundary without an admitted component bridge",
-      }
+    ? refuseGeometry("mesh", "visibility left a kept boundary without an admitted component bridge")
     : { success: true, value: chosen.candidate };
 }

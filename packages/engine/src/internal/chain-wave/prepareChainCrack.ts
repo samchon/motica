@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainCrack } from "../../motion/IAutoMovieEngineMotionChainCrack";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { ILoopSection } from "./ILoopSection";
 import { loopSection } from "./loopSection";
@@ -13,10 +13,11 @@ import { loopSection } from "./loopSection";
 export function prepareChainCrack(
   props: IAutoMovieEngineMotionChainCrack,
 ):
-  | IAutoMovieMotionPreparationSuccess<
-      IAutoMovieEngineMotionChainCrack.IPrepared
+  | IAutoMovieResult.ISuccess<
+      IAutoMovieEngineMotionChainCrack.IPrepared,
+      never
     >
-  | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainCrack.RefusalKind> {
+  | IKernelRefusal<IAutoMovieEngineMotionChainCrack.RefusalKind> {
   const { length, loopScale, taper, release }: IAutoMovieEngineMotionChainCrack =
     props;
   const { rootRadius, tipRadius }: IAutoMovieEngineMotionChainCrack.ITaper =

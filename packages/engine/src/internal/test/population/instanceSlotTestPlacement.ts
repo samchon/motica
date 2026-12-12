@@ -21,6 +21,7 @@ export function instanceSlotTestPlacement(
     facingDeg: 90,
     seed: 7,
     variation: { scale: { min: 1, max: 1 }, palette: ["#336633"], traits: [] },
+    prototypes: [{ id: "default", model: "tree", weight: 1 }],
     ...overrides,
   };
 }

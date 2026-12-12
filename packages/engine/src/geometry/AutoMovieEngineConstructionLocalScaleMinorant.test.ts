@@ -86,16 +86,17 @@ describe("AutoMovieEngineConstructionLocalScaleMinorant.create", (): void => {
       const read: Result = actual.result.success
         ? {
             ...actual.result,
-            limitingIndices: [...actual.result.limitingIndices].sort(
-              (left: number, right: number): number => left - right,
-            ),
+            value: {
+              ...actual.result.value,
+              limitingIndices: [...actual.result.value.limitingIndices].sort(
+                (left: number, right: number): number => left - right,
+              ),
+            },
           }
         : actual.result;
       const expected: Result = {
         success: true,
-        field,
-        alpha,
-        limitingIndices: limiting,
+        value: { field, alpha, limitingIndices: limiting },
       };
       assert.deepEqual(read, expected, label);
       assert.deepEqual(actual.calls.length, calls, `${label} calls`);
@@ -103,20 +104,22 @@ describe("AutoMovieEngineConstructionLocalScaleMinorant.create", (): void => {
     function refused(
       label: string,
       actual: IRun,
-      stage: Extract<Result, { success: false }>["stage"],
+      stage: IAutoMovieConstructionLocalScaleMinorant.IRefused["stage"],
       index: number | null,
       calls: number,
       reason?: string,
     ): void {
       const read: [string, number | null] = !actual.result.success
-        ? [actual.result.stage, actual.result.index]
+        ? [actual.result.value.stage, actual.result.value.index]
         : ["accepted", null];
       const expected: [string, number | null] = [stage, index];
       assert.deepEqual(read, expected, label);
-      if (!actual.result.success)
-        assert.ok(reason === undefined
-            ? actual.result.reason.length !== 0
-            : actual.result.reason === reason, `${label} reason`);
+      if (!actual.result.success) {
+        assert.equal(actual.result.errors.length, 1);
+        const error = actual.result.errors[0]!;
+        assert.equal(error.kind, "construction");
+        assert.ok(reason === undefined ? error.reason.length !== 0 : error.reason === reason, `${label} reason`);
+      }
       assert.deepEqual(actual.calls.length, calls, `${label} calls`);
     }
     function cap(index: number, factor: number): ICap {

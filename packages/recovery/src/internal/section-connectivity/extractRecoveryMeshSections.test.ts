@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryInput, IAutoMovieRecoveryMeshSections } from "@automovie/interface";
 
 import { extractRecoveryMeshSections } from "./extractRecoveryMeshSections";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("extractRecoveryMeshSections", (): void => {
   /** A closed right tetrahedron with outward faces, swept 3 mm along +z. */
@@ -22,7 +23,7 @@ describe("extractRecoveryMeshSections", (): void => {
   };
 
   test("cuts mid-step stations and replaces the guards by critical brackets at both extremes", (): void => {
-    const sections: IAutoMovieRecoveryMeshSections = extractRecoveryMeshSections(input);
+    const sections: IAutoMovieRecoveryMeshSections = requireRecoveryValue(extractRecoveryMeshSections(input));
     const stations: number[] = sections.loft.sections.map((section): number => section.coordinateMm);
     // The minimum (z = 0) and maximum (z = 3) are bracketed at step/100 = 0.01 mm, and those
     // brackets delete the guards at min(step/4, extent/1000) = 0.003 mm that fall inside them.
@@ -37,9 +38,9 @@ describe("extractRecoveryMeshSections", (): void => {
 
   test("reports progress per phase, nondecreasing and ending at each phase total", (): void => {
     const progress: Map<string, [number, number][]> = new Map();
-    const sections = extractRecoveryMeshSections(input, (phase: string, completed: number, total: number): void => {
+    const sections: IAutoMovieRecoveryMeshSections = requireRecoveryValue(extractRecoveryMeshSections(input, (phase: string, completed: number, total: number): undefined => {
       progress.set(phase, [...(progress.get(phase) ?? []), [completed, total]]);
-    });
+    }));
     const reported = progress.get("sections") ?? [];
     assert.deepEqual(reported[0], [0, sections.loft.sections.length]);
     assert.deepEqual(reported[reported.length - 1], [sections.loft.sections.length, sections.loft.sections.length]);
@@ -48,14 +49,18 @@ describe("extractRecoveryMeshSections", (): void => {
   });
 
   test("refuses an invalid policy, a flat sweep and exhausted station budgets", (): void => {
-    assert.throws(() => extractRecoveryMeshSections({ ...input, stepMm: 0 }), /Invalid automatic section policy/u);
-    assert.throws(() => extractRecoveryMeshSections({ ...input, cornerDegrees: 180 }), /Invalid automatic section policy/u);
-    assert.throws(() => extractRecoveryMeshSections(input, undefined, 1), /at least two automatic stations/u);
-    assert.throws(
-      () => extractRecoveryMeshSections({ ...input, axis: [1, 1, 1], reference: [1, -1, 0], verticesMm: [[0, 0, 0], [1, -1, 0], [0, 1, -1], [1, 0, -1]] }),
-      /no representable physical extent/u,
-    );
-    assert.throws(() => extractRecoveryMeshSections({ ...input, maxSections: 2 }), /station budget exhausted/u);
-    assert.throws(() => extractRecoveryMeshSections({ ...input, triangles: [[0, 2, 4]] }), /Valid source triangle addresses/u);
+    const cases = [
+      [extractRecoveryMeshSections({ ...input, stepMm: 0 }), /Invalid automatic section policy/u],
+      [extractRecoveryMeshSections({ ...input, cornerDegrees: 180 }), /Invalid automatic section policy/u],
+      [extractRecoveryMeshSections(input, undefined, 1), /at least two automatic stations/u],
+      [extractRecoveryMeshSections({ ...input, axis: [1, 1, 1], reference: [1, -1, 0], verticesMm: [[0, 0, 0], [1, -1, 0], [0, 1, -1], [1, 0, -1]] }), /no representable physical extent/u],
+      [extractRecoveryMeshSections({ ...input, maxSections: 2 }), /station budget exhausted/u],
+      [extractRecoveryMeshSections({ ...input, triangles: [[0, 2, 4]] }), /Valid source triangle addresses/u],
+    ] as const;
+    for (const [refused, reason] of cases) {
+      assert.equal(refused.success, false);
+      assert.match(refused.errors[0]!.reason, reason);
+      assert.equal(refused.value, null);
+    }
   });
 });

@@ -51,7 +51,12 @@ export namespace IAutoMovieMotionHumanCarry {
     /** The loaded side for `oneHand` and `hip`; `right` when absent. */
     hand?: AutoMovieHumanSide;
 
-    /** The load's mass as a share of the body's, in [0, 0.25]; 0.1 when absent. */
+    /**
+     * The load's mass as a share of the body's, in [0, 0.25]; 0.1 when absent.
+     *
+     * @minimum 0
+     * @maximum 0.25
+     */
     load?: number;
 
     /**

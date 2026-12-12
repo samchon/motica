@@ -13,6 +13,10 @@ export interface IAutoMovieCapsuleProxy {
   /** Humanoid bone at the second end of the actor-local segment. */
   to: AutoMovieHumanoidBone;
 
-  /** Finite strictly positive radius in meters. */
+  /**
+   * Finite strictly positive radius in meters.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

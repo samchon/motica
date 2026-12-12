@@ -9,7 +9,7 @@ import { buildStageShaftConstruction } from "./buildStageShaftConstruction";
 export function createStageHammerPropArchetype(
   params: AutoMovieArchetypeStageHammerProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageHammerProp.Affordance,
   AutoMovieArchetypeStageHammerProp.Dimension
 > {

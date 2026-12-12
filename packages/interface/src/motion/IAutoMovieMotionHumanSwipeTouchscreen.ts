@@ -17,6 +17,9 @@ export interface IAutoMovieMotionHumanSwipeTouchscreen {
   /**
    * The touch-in position along the screen's width, as a share in [-0.5, 0.5]
    * from its center.
+   *
+   * @minimum -0.5
+   * @maximum 0.5
    */
   from: number;
 
@@ -29,6 +32,8 @@ export interface IAutoMovieMotionHumanSwipeTouchscreen {
   /**
    * Positive nominal seconds of contact with distinct clock endpoints. Defaults
    * to the measured mean swipe duration.
+   *
+   * @exclusiveMinimum 0
    */
   duration?: number;
 }

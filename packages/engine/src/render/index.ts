@@ -24,6 +24,5 @@ export * from "./AutoMovieEngineRenderTexture";
 export * from "./AutoMovieEngineSemanticMaskColors";
 export * from "./AutoMovieEngineSemanticMaskMaxEntries";
 export * from "./AutoMovieEngineSemanticMaskSpaceNode";
-export * from "./AutoMovieEngineSemanticMaskVerificationError";
 export * from "./AutoMovieEngineSkinBytes";
 export * from "./AutoMovieEngineUvBytes";

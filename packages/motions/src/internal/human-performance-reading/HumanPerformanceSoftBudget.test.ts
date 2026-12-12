@@ -2,9 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieSoftBodyDomain } from "@automovie/interface";
 import {
-  AutoMovieMotionHumanRefusal,
-} from "../../index";
-import {
   HumanPerformanceSoftBudget,
 } from "./HumanPerformanceSoftBudget";
 import { softPanel } from "../test/engine/softPanel";
@@ -33,34 +30,38 @@ describe("HumanPerformanceSoftBudget", () => {
 
     // 1. The ceiling.
     // Compared by value: the guard's ceiling of no time is a signed zero.
-    const counts: number[] = [1, 1.01, 0].map((duration: number): number =>
-      HumanPerformanceSoftBudget("cloth", domain, duration),
-    );
+    const counts: number[] = [1, 1.01, 0].map((duration: number): number => {
+      const counted = HumanPerformanceSoftBudget("cloth", domain, duration);
+      assert.ok(counted.success);
+      return counted.value;
+    });
     assert.ok(
       counts.length === 3 && counts[0] === 64 && counts[1] === 65 && counts[2] === 0,
       "steps of a duration",
     );
 
     // 2. The rounding guard.
-    assert.deepStrictEqual(HumanPerformanceSoftBudget(
+    const rounded = HumanPerformanceSoftBudget(
         "cloth",
         { ...domain, solver: { ...domain.solver, fixedStepDuration: 0.1 } },
         1.1,
-      ), 11, "a quotient a rounding above a whole number");
+      );
+    assert.ok(rounded.success);
+    assert.equal(rounded.value, 11, "a quotient a rounding above a whole number");
 
     // 3. The budget.
-    assert.deepStrictEqual(HumanPerformanceSoftBudget("cloth", domain, 15.625), 1000, "the budget itself is admitted");
-    try {
-      HumanPerformanceSoftBudget("cloth", domain, 15.625 + 1 / 64);
-      throw new Error("one step past the budget was admitted");
-    } catch (error) {
-      assert.ok(error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === "cloth.soft.solver.maxSteps" &&
-          error.value === 1001 &&
-          error.feasible?.kind === "range" &&
-          error.feasible.minimum === 0 &&
-          error.feasible.maximum === 1000, "one step past the budget is refused");
-    }
+    const limit = HumanPerformanceSoftBudget("cloth", domain, 15.625);
+    assert.ok(limit.success);
+    assert.equal(limit.value, 1000, "the budget itself is admitted");
+    const exceeded = HumanPerformanceSoftBudget("cloth", domain, 15.625 + 1 / 64);
+    assert.ok(!exceeded.success);
+    const error = exceeded.errors[0];
+    assert.ok(error !== undefined);
+    assert.equal(error?.kind, "parameter");
+    assert.equal(error?.axis, "cloth.soft.solver.maxSteps");
+    assert.equal(error?.value, 1001);
+    assert.ok(error.feasible?.kind === "range");
+    assert.equal(error.feasible.minimum, 0);
+    assert.equal(error.feasible.maximum, 1000);
   });
 });

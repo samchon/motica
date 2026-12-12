@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import type { IAutoMovieCameraClearanceReport } from "@automovie/interface";
 import type {
   IFilmCameraClearanceEvaluationInputs,
 } from "./IFilmCameraClearanceEvaluationInputs";
 import type { IFilmCameraClearanceSample } from "./IFilmCameraClearanceSample";
+import type { IFilmCameraClearanceEvaluationOverrides } from "./IFilmCameraClearanceEvaluationOverrides";
 import { test12ValuesClose } from "./test12ValuesClose";
 
 
@@ -14,9 +16,17 @@ export function assertFilmCameraClearanceEvaluation(
     identity,
     box,
     envelope,
-    evaluate,
-    throws,
+    evaluate: checked,
   }: IFilmCameraClearanceEvaluationInputs = input;
+  function evaluate(over?: IFilmCameraClearanceEvaluationOverrides): IAutoMovieCameraClearanceReport {
+    const result: ReturnType<typeof checked> = checked(over);
+    assert.ok(result.success);
+    return result.value;
+  }
+  function refuses(closure: () => ReturnType<typeof checked>, text: string): boolean {
+    const result: ReturnType<typeof checked> = closure();
+    return !result.success && result.value === null && result.errors.some(({ reason }) => reason.includes(text));
+  }
   const boundary: ReturnType<typeof evaluate> = evaluate({
     samples: [0, 1].map(
       (time: number): IFilmCameraClearanceSample => ({
@@ -198,21 +208,21 @@ export function assertFilmCameraClearanceEvaluation(
     ), "current, stale, and zero-duration contact reports stay distinct");
 
   assert.deepEqual([
-      throws(
-        (): ReturnType<typeof evaluate> => evaluate({ sampleRate: 0 }),
+      refuses(
+        (): ReturnType<typeof checked> => checked({ sampleRate: 0 }),
         "sampleRate",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> => evaluate({ duration: -1 }),
+      refuses(
+        (): ReturnType<typeof checked> => checked({ duration: -1 }),
         "duration",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> => evaluate({ samples: [] }),
+      refuses(
+        (): ReturnType<typeof checked> => checked({ samples: [] }),
         "fixed-clock",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [
               { time: 0, camera: identity(), obstacles: [] },
               { time: 0.5, camera: identity(), obstacles: [] },
@@ -220,9 +230,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "fixed-clock",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [
               { time: 0, camera: identity(), obstacles: [] },
               { time: 0, camera: identity(), obstacles: [] },
@@ -231,9 +241,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "strict time order",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [
               { time: 0, camera: identity(), obstacles: [] },
               { time: -0.5, camera: identity(), obstacles: [] },
@@ -242,9 +252,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "strict time order",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [
               { time: 0, camera: identity(), obstacles: [] },
               { time: 1.5, camera: identity(), obstacles: [] },
@@ -253,9 +263,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "strict time order",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [0, 1].map(
               (time: number): IFilmCameraClearanceSample => ({
                 time,
@@ -274,9 +284,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "minimum",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [0, 1].map(
               (time: number): IFilmCameraClearanceSample => ({
                 time,
@@ -290,9 +300,9 @@ export function assertFilmCameraClearanceEvaluation(
           }),
         "duplicates",
       ),
-      throws(
-        (): ReturnType<typeof evaluate> =>
-          evaluate({
+      refuses(
+        (): ReturnType<typeof checked> =>
+          checked({
             samples: [
               {
                 time: 0,
@@ -313,4 +323,12 @@ export function assertFilmCameraClearanceEvaluation(
         "identity set",
       ),
     ], [true, true, true, true, true, true, true, true, true, true], "malformed evaluation inputs are refused");
+
+  const overflow: ReturnType<typeof checked> = checked({
+    duration: 0,
+    envelope: envelope({ center: { x: 0, y: 0, z: 0 }, radius: Number.MAX_VALUE }),
+    samples: [{ time: 0, camera: { ...identity(), scale: { x: 2, y: 1, z: 1 } }, obstacles: [] }],
+  });
+  assert.ok(!overflow.success);
+  assert.deepEqual([overflow.errors[0]!.path, overflow.errors[0]!.location?.filmTime], ["$input.envelope.body", 0]);
 }

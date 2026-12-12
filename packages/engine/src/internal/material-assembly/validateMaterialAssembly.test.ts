@@ -17,7 +17,7 @@ const WALL: IAutoMovieMaterialLayer[] = [layer("paint", 0.25, true), layer("core
 
 function paths(props: Parameters<typeof validateMaterialAssembly>[0]): string[] {
   const result = validateMaterialAssembly(props);
-  return result.success ? [] : result.violations.map((v) => v.path);
+  return result.success ? [] : result.errors.map((v) => v.path);
 }
 
 void test("accepts a finished stack that sums to its host", (): void => {
@@ -53,7 +53,7 @@ void test("refuses a non-positive host and a stack that misses the host thicknes
   const result = validateMaterialAssembly({ assembly: assembly(WALL), host: { thickness: 1.25 } });
   assert.equal(result.success, false);
   if (result.success) return;
-  assert.equal(result.violations[0]!.expected, "layer thicknesses must sum to the host thickness 1.25 m, but summed to 1.5 m");
+  assert.equal(result.errors[0]!.expected, "layer thicknesses must sum to the host thickness 1.25 m, but summed to 1.5 m");
 });
 
 void test("refuses an empty stack", (): void => {

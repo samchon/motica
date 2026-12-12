@@ -3,7 +3,7 @@ import type { IAutoMovieSolvePhysicalArticulationTargets } from "@automovie/inte
 /**
  * The best finite candidate and its number of attempted bounded updates.
  */
-export type IPhysicalTargetForestResult =
-  IAutoMovieSolvePhysicalArticulationTargets.IResult & {
-    readonly iterations: number;
-  };
+export interface IPhysicalTargetForestResult
+  extends IAutoMovieSolvePhysicalArticulationTargets.IResult {
+  readonly iterations: number;
+}

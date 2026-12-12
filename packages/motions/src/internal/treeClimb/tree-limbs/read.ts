@@ -4,12 +4,15 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import type { IBranch } from "./IBranch";
 import type { ITree } from "./ITree";
 import { refusal } from "./refusal";
@@ -27,14 +30,15 @@ import { refusal } from "./refusal";
  *
  * @param context The action's context.
  * @param subject The tree prop.
- * @returns The tree.
- * @throws If the prop moves or has no bole and branches.
+ * @returns The tree or the finding for missing or moving material.
  */
 export function read(
   context: IAutoMovieMotionHumanActionContext,
   subject: string,
-): ITree {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
+): IAutoMovieResult<ITree, IAutoMovieMotionError, null> {
+  const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, subject);
+  if (reader === undefined)
+    return refusal("tree", subject, `the performance has no tree named ${subject}`, context.offset);
   const items: readonly IAutoMovieAffordance[] =
     reader.prop.affordances ?? [];
   const bole: IAutoMovieAffordance | undefined = items.find(
@@ -45,10 +49,11 @@ export function read(
     bole?.radius === undefined ||
     bole.length === undefined
   )
-    throw refusal(
+    return refusal(
       "tree",
       subject,
       `${subject} is no fixed tree with a bole and branches`,
+      context.offset,
     );
   const world: IAutoMovieRigidTransform = reader.frame(context.offset);
   function place(item: IAutoMovieAffordance): IAutoMovieVector3 {
@@ -97,13 +102,13 @@ export function read(
     });
   }
   if (branches.length === 0)
-    throw refusal("tree", subject, `${subject} has no branches to climb`);
-  return {
+    return refusal("tree", subject, `${subject} has no branches to climb`, context.offset);
+  return { success: true, value: {
     subject,
     bole: {
       foot: { ...centre, y: centre.y - bole.length / 2 },
       radius: bole.radius,
     },
     branches,
-  };
+  } };
 }

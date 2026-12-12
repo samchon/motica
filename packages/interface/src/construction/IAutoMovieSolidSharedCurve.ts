@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieLoftContract } from "./IAutoMovieLoftContract";
 import type { IAutoMovieSolidHost } from "./IAutoMovieSolidHost";
 import type { IAutoMovieSolidIntersection } from "./IAutoMovieSolidIntersection";
@@ -58,10 +60,19 @@ export namespace IAutoMovieSolidSharedCurve {
     /** The loop on that face's chart. */
     loop: Loop;
 
-    /** Points over one turn at the clocks `2 pi i / count`, at least 8. */
+    /**
+     * Points over one turn at the clocks `2 pi i / count`, at least 8.
+     *
+     * @minimum 8
+     * @multipleOf 1
+     */
     count: number;
 
-    /** Largest distance of a loop point from the part, mm, positive. */
+    /**
+     * Largest distance of a loop point from the part, mm, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     tolerance: number;
 
     /**
@@ -100,7 +111,7 @@ export namespace IAutoMovieSolidSharedCurve {
      */
     toward: (
       point: IAutoMovieSolidIntersection.IPoint,
-    ) => IAutoMovieSolidRail.IToward | null;
+    ) => IAutoMovieResult<IAutoMovieSolidRail.IToward | null, IAutoMovieGeometryError, null>;
 
     /**
      * The arc a point of the curve lies on: `smooth` where the tangent planes
@@ -119,6 +130,9 @@ export namespace IAutoMovieSolidSharedCurve {
      * `one kept side`.
      */
     diagnostics: IAutoMovieLoftContract.IDiagnostic[];
+
+    /** Unchanged findings from refused source reads. */
+    errors?: readonly IAutoMovieGeometryError[];
   }
 
   /** The result of `Loop`. */

@@ -9,6 +9,9 @@ export interface IMeasuredObstacle {
    */
   node: IAutoMovieScene["nodes"][number];
 
+  /** Position of the node in the staged scene. */
+  nodeIndex: number;
+
   /**
    * World box of a node nothing animates, fixed for the whole shot.
    */

@@ -195,8 +195,6 @@ export const SCENES_HOUSEHOLD: readonly IScene[] = [
       setting: "everyday",
       roles: { resident: "resident" },
       needs: [],
-      // A held mop's second hand takes no custody until #4918.
-      refusedUntil: 4918,
     },
     "mop-the-floor",
     [
@@ -217,7 +215,7 @@ export const SCENES_HOUSEHOLD: readonly IScene[] = [
         }),
         // One pass: the pad slides 0.25 m on with the shaft leaning back 20
         // degrees toward her, and comes back to stand where it was.
-        act("mopTwoHanded", {
+        act("mop", {
           tool: "mop",
           frame: MOP_FRAME,
           ready: MOP_PARKED,

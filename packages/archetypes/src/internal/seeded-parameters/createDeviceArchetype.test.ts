@@ -1,19 +1,40 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createDeviceArchetype } from "./createDeviceArchetype";
+import type { AutoMovieArchetypeDevice } from "../../props/AutoMovieArchetypeDevice";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 type Kind = "tablet" | "walkieTalkie";
 
 const IPAD: string = "Apple iPad (10th generation)";
 const RADIO: string = "Motorola MOTOTRBO CP200d";
 
-function device(kind: Kind, seed: number): ReturnType<typeof createDeviceArchetype> {
-  return createDeviceArchetype({ kind }, seed);
+function device(kind: Kind, seed: number): Extract<ReturnType<typeof createDeviceArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] {
+  return requireArchetypeFixture(createDeviceArchetype({ kind }, seed));
 }
 
 describe("createDeviceArchetype", (): void => {
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A saved camera recipe carries an out-of-range height and a tablet model.
+   * @evidence contracts/development/testing.md#behavioral-verification Checks the failure value, both original input paths, and both observed values.
+   * @evidence contracts/development/testing.md#independent-expectations The expected paths and input values are stated explicitly from the saved recipe.
+   */
+  test("returns independent catalogue and dimension findings in a saved camera recipe", (): void => {
+    const saved = { kind: "camera", model: "wifi", height: -1 } as unknown as
+      AutoMovieArchetypeDevice.IParams;
+    const result = createDeviceArchetype(saved, 4);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map(({ path, value }) => [path, value]),
+      [["$input.height", -1], ["$input.model", "wifi"]],
+    );
+  });
+
   test("draws a tablet and a radio inside their data sheets' size and weight", (): void => {
     assert.deepEqual(
       archetypeBandSweep(

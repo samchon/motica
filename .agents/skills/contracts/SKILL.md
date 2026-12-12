@@ -1,11 +1,13 @@
 ---
 name: contracts
-description: Defines the evidence checklists maintained declarations and tests answer.
+description: Defines review checklists for declarations, implementation and tests.
 ---
 
 # Contracts
 
-Answer one checklist item per H2. Package declarations answer in Evidence documents, and tests answer in JSDoc. `pnpm run evidence` checks coverage.
+Until the user explicitly directs otherwise, evidence statements are prohibited throughout this repository. Do not create, regenerate or update `predicate/` documents, `@evidence` or `@evidenceExclude` annotations, or equivalent checklist claims in source, tests, JSDoc or documentation. Do not add authoring steps for them to workflows or skills.
+
+Use the checklists for source review and verification. Record actual check results and reproduction details in work reports. Write normal API documentation and cite primary sources when the implementation depends on them.
 
 | Checklist | Selected declarations |
 | --- | --- |
@@ -14,37 +16,8 @@ Answer one checklist item per H2. Package declarations answer in Evidence docume
 | [Implementation](development/implementation.md) | Functions and methods |
 | [Testing](development/testing.md) | Test functions |
 
-## Answering
-
-1. Read the declaration and the dependencies the item asks about.
-2. Answer every fact the item asks for from what the code does.
-3. Fix gaps in the code and state any that remain.
-
-Put a declaration's Evidence document at its source path with `predicate/` for `src/` and `.md` for `.ts`. Each H1 is the declaration's address in its defining file, such as `# src/nature/AutoMovieArchetypeRock.ts#AutoMovieArchetypeRock.create`.
-
-Under the declaration's H1, write `## @evidence contracts/development/<file>.md#<anchor>` and put the reason in the paragraph below. If the reason opens with inline code, put it on the heading line after the target.
-
-In a test's doc comment, write `@evidence contracts/development/<file>.md#<anchor> <reason>` after a blank comment line.
-
-Use `@evidenceExclude` in the same format when a selected item does not apply. Exclude individual items only.
-
-Update the declaration's Evidence document in the same commit as the declaration.
-
-## Selection
-
-`evidence.config.ts` in each package and in `test/` selects the files and declaration kinds.
-
-From a package, run `pnpm exec evidence list` or `pnpm exec evidence inspect '<target>'`. An inactive claim means an unmatched selector, which may lack a diagnostic.
-
-Never narrow a selector or lower severity to pass the check. Exclude from selection only:
-
-- Generated, copied or dependency material with verified provenance.
-- Files the adapter cannot address.
-
-Review files the adapter cannot address, including default-export configs and global augmentations.
-
 ## Editing the checklists
 
-Adding, renaming or removing an H2 requires an authorized migration of its Evidence references.
+When the user authorizes a checklist heading change, check the existing review links that name its anchor.
 
-The common, design and implementation checklists also ship to productions, which answer them in doc comments. Word each of their items so it holds in any codebase.
+The common, design and implementation checklists also ship to productions. Word each item so it holds in any codebase.

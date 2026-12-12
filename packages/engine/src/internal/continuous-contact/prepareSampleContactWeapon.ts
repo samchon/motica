@@ -1,6 +1,6 @@
 import type { IAutoMovieResolveContactEvents } from "@automovie/interface";
 
-import type { IContactWeaponReader } from "./IContactWeaponReader";
+import type { ContactWeaponReader } from "./ContactWeaponReader";
 
 /**
  * Prepare the reader of one weapon's actual geometry at an exact time and stops.
@@ -13,7 +13,7 @@ import type { IContactWeaponReader } from "./IContactWeaponReader";
  */
 export function prepareSampleContactWeapon(
   weapon: IAutoMovieResolveContactEvents.IWeapon,
-): IContactWeaponReader {
+): ContactWeaponReader {
   if (weapon.sample === undefined)
     return (
       t: number,

@@ -1,9 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieConstraintError,
   IAutoMovieMotionStride,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /** One admitted stance or its preparation refusal. */
 export type IStanceResult =
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionStride.IStance>
-  | IAutoMovieMotionStride.IFailure;
+  | IAutoMovieResult.ISuccess<IAutoMovieMotionStride.IStance, IAutoMovieConstraintError>
+  | IAutoMovieResult.IFailure<null, IAutoMovieConstraintError>;

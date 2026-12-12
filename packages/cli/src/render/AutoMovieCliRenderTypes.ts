@@ -27,6 +27,24 @@ export namespace AutoMovieCliRenderTypes {
 
     /** The remaining options, keyed by the capture request grammar. */
     request: Map<string, string>;
+
+    /** Settings for a non-publishing interval preview, when requested. */
+    draft?: IDraftRequest;
+  }
+
+  /** A draft's raster and playback settings. */
+  export interface IDraftRequest {
+    /** Even output width in pixels. */
+    width: number;
+
+    /** Even output height in pixels. */
+    height: number;
+
+    /** Playback speed above zero and at most one. */
+    slowMotion: number;
+
+    /** Whether to draw diagnostic witness cubes. */
+    overlay: boolean;
   }
 
   /** The command-line part of a render checkpoint's identity. */

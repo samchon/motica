@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -12,8 +14,9 @@ import {
 import {
   AutoMovieMotionHumanVariation,
 } from "../../authoring/AutoMovieMotionHumanVariation";
-import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { climbStairsStepTiming } from "./climbStairsStepTiming";
 import { planHumanClimb } from "./planHumanClimb";
 import { STAIR_STEP } from "./prepare-stair-climb/STAIR_STEP";
@@ -22,8 +25,10 @@ import { STAIR_STEP } from "./prepare-stair-climb/STAIR_STEP";
 export function prepareStairClimb<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IClimb<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  function read(key: IAutoMovieMotionHumanDefault.Key): IAutoMovieMotionHumanDefault.INumbered {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
+  const measured: ReturnType<typeof climbStairsStepTiming> = climbStairsStepTiming(context.body, props);
+  if (!measured.success) return humanValidationFailure(context, measured.errors);
+  function read(key: IAutoMovieMotionHumanDefault.INumericValue["key"]): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }
   const clearance: IAutoMovieMotionHumanDefault.INumbered =
@@ -37,14 +42,15 @@ export function prepareStairClimb<Instant extends string>(
   const start: IAutoMovieMotionHumanDefault.INumbered = read("stairs.start");
   // Each step's own time, drawn step by step around the cadence's.
   const durations: IAutoMovieMotionHumanVariation.IQuantified[] = Array.from(
-    { length: climbStairsStepTiming(context.body, props).steps },
+    { length: measured.value.steps },
     (_: unknown, j: number): IAutoMovieMotionHumanVariation.IQuantified =>
       AutoMovieMotionHumanVariation.quantity(context, {
         range: STAIR_STEP,
         repeat: j,
       }),
   );
-  const plan: IHumanPlan = planHumanClimb(context, props, {
+  const planned: ReturnType<typeof planHumanClimb<Instant>> = planHumanClimb(context, props, {
+    count: measured.value.count,
     clearance: clearance.value,
     edge: edge.value,
     swing: swing.value,
@@ -54,7 +60,9 @@ export function prepareStairClimb<Instant extends string>(
       (d: IAutoMovieMotionHumanVariation.IQuantified): number => d.value,
     ),
   });
-  return prepareHumanPlan(
+  const plan = planned.value;
+  if (plan === null) return noHumanMotionValue(planned);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(
     {
       ...plan,
       variations: durations.map(
@@ -92,4 +100,5 @@ export function prepareStairClimb<Instant extends string>(
       end: plan.end,
     },
   );
+  return { ...planned, value };
 }

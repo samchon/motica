@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadComposer,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadComposerCompose } from "../internal/head/head-composer/humanHeadComposerCompose";
@@ -45,7 +47,7 @@ export namespace AutoMovieHumanHeadComposer {
     ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
     neckBase?: number,
     places?: IAutoMovieHumanHeadComposer.IPlaces,
-  ): IAutoMovieHumanHeadComposer.IBase {
+  ): IAutoMovieResult<IAutoMovieHumanHeadComposer.IBase, IAutoMovieGeometryError, null> {
     return humanHeadComposerPrepare(skeleton, ears, neckBase, places);
   }
 
@@ -93,7 +95,7 @@ export namespace AutoMovieHumanHeadComposer {
     places?: IAutoMovieHumanHeadComposer.IPlaces,
     prepared?: IAutoMovieHumanHeadComposer.IBase,
     originals?: IAutoMovieHumanHeadComposer.IDefinition,
-  ): IAutoMovieHumanHeadComposer.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadComposer.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadComposerCompose(
       skeleton,
       ears,

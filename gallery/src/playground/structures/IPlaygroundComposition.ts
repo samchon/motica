@@ -1,9 +1,20 @@
-import type { AutoMovieArchetypeTrajectory } from "@automovie/archetypes";
 import type {
+  AutoMovieArchetypeArmour,
+  AutoMovieArchetypeTrajectory,
+} from "@automovie/archetypes";
+import type {
+  AutoMovieHumanoidRegion,
   IAutoMovieIntent,
   IAutoMovieMotionHumanChainCore,
   IAutoMovieMotionHumanImpulse,
+  IAutoMovieMotionHumanPlaying,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieVector3,
 } from "@automovie/interface";
+import type { AutoMovieMotionHumanObject } from "@automovie/motions";
+import type { IPlaygroundEntityGroupLaw } from "./IPlaygroundEntityGroupLaw";
+import type { IPlaygroundEntityLaw } from "./IPlaygroundEntityLaw";
+import type { IPlaygroundOcean, IPlaygroundWaterLaw } from "./IPlaygroundWaterLaw";
 
 /**
  * A composition as the playground holds it: plain data that the editor changes,
@@ -36,6 +47,12 @@ export interface IPlaygroundComposition {
    */
   objects?: IPlaygroundComposition.IObject[];
 
+  /** Entity laws for a scene with no human chain. */
+  entityMotion?: IPlaygroundComposition.IEntityMotion;
+
+  /** Displayed ocean fields available to hull trajectories in a human scene. */
+  water?: IPlaygroundOcean[];
+
   /**
    * Authored impulses in world newton seconds at film seconds, as the public
    * performance input takes them; none when absent. Only the serializable
@@ -54,6 +71,24 @@ export interface IPlaygroundComposition {
   cues?: Readonly<Record<string, readonly IPlaygroundComposition.ICue[]>>;
 }
 export namespace IPlaygroundComposition {
+  /** A finite view of entity plans, including plans that run indefinitely. */
+  export interface IEntityMotion {
+    /** The shot's end on the film clock, in seconds. */
+    end: number;
+
+    /** The laws that move the placed objects. */
+    laws: IPlaygroundEntityLaw[];
+
+    /** Laws prepared once for a group of objects. */
+    groups?: IPlaygroundEntityGroupLaw[];
+
+    /** Surface laws placed on compatible water archetypes. */
+    water?: IPlaygroundWaterLaw[];
+
+    /** A pinned stock cloth panel and the capsule prop that pushes it. */
+    cloth?: IClothExchange;
+  }
+
   /** One named instant of a cue track. */
   export interface ICue {
     /** The instant's name, by which an action addresses it. */
@@ -91,7 +126,7 @@ export namespace IPlaygroundComposition {
      * `height`), each within its band, and named read models (such as a sword's
      * `model` or a scabbard's `blade`); drawn from the seed when absent.
      */
-    params?: Record<string, number | string>;
+    params?: IObjectParameters;
 
     /** Floor point, world metres: x to the left of a person facing +Z. */
     x: number;
@@ -117,8 +152,8 @@ export namespace IPlaygroundComposition {
 
     /**
      * The person and bone it is worn on at the start, such as a sword in its
-     * scabbard at the hip, until a hand draws it; resting where it is placed
-     * when absent.
+     * scabbard at the hip, until a hand draws it, or the person a costume piece
+     * is fitted to; resting where it is placed when absent.
      */
     worn?: IPlaygroundComposition.IWorn;
 
@@ -135,10 +170,10 @@ export namespace IPlaygroundComposition {
      * once its last occupant is in. Until it begins the vehicle holds at its
      * start.
      */
-    trajectory?: Omit<AutoMovieArchetypeTrajectory.ITrajectory, "start" | "time"> & {
-      /** When it begins; film second 0 when absent. */
-      at?: IPlaygroundComposition.Seconds;
-    };
+    trajectory?: Omit<AutoMovieArchetypeTrajectory.ITrajectory, "start" | "time"> & IVehiclePlacement;
+
+    /** Follow a moving prop's hitch using this vehicle's own tow sheet. */
+    tow?: ITow;
 
     /**
      * Native joint states named at film seconds or action instants,
@@ -155,6 +190,20 @@ export namespace IPlaygroundComposition {
      * object takes no `worn`.
      */
     sheath?: IPlaygroundComposition.ISheath;
+
+    /** The initial rigid mount on another prop's posed affordance. */
+    mounted?: IAutoMovieMotionHumanProp.IMounted;
+
+    /** Native textile material setup and its authored anchors. */
+    soft?: AutoMovieMotionHumanObject.ITextile;
+  }
+
+  /** Plain values for producer dimensions and nested equipment fittings. */
+  export type IObjectParameter = number | string | IObjectParameters;
+
+  /** Named values in a placed object's producer parameters. */
+  export interface IObjectParameters {
+    [key: string]: IObjectParameter;
   }
 
   /** The walker of a floor aid. */
@@ -220,7 +269,11 @@ export namespace IPlaygroundComposition {
     /** The blade's handle affordance id, such as `grip`. */
     handle: string;
 
-    /** How far the drawn tip clears the mouth, metres; positive. */
+    /**
+     * How far the drawn tip clears the mouth, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     clearance: number;
   }
 
@@ -232,8 +285,30 @@ export namespace IPlaygroundComposition {
     w: number;
   }
 
-  /** Where an object is worn, as `IAutoMovieMotionHumanProp.worn` takes it. */
-  export interface IWorn {
+  /**
+   * Where an object is worn: at an offset on a bone, as
+   * `IAutoMovieMotionHumanProp.worn` takes it, or fitted to its wearer.
+   */
+  export type IWorn = IWornPlaced | IWornFitted;
+
+  /**
+   * A costume piece fitted to its wearer (`createArmour`): the object is built
+   * with the wearer's own body measure and worn where
+   * `AutoMovieArchetypeArmour.assembleCostumeArmour` binds it on that body, so
+   * another body in a take gets its own fit. Every fitted piece of one wearer
+   * is bound together, at most one per slot. A piece split over several bones
+   * (a gauntlet's fingers) is refused, since one object places one model.
+   */
+  export interface IWornFitted {
+    /** The wearer's subject id. */
+    subject: string;
+
+    /** The body part it covers (`AutoMovieArchetypeArmour.IAssemblySlot`). */
+    slot: AutoMovieArchetypeArmour.IAssemblySlot;
+  }
+
+  /** An object worn at an offset on a bone. */
+  export interface IWornPlaced {
     /** The wearer's subject id. */
     subject: string;
 
@@ -241,10 +316,7 @@ export namespace IPlaygroundComposition {
     bone: string;
 
     /** Its frame in the bone's posed frame: metres and a unit quaternion. */
-    offset: {
-      position: { x: number; y: number; z: number };
-      rotation: IPlaygroundComposition.IQuaternion;
-    };
+    offset: IWearOffset;
 
     /**
      * Where a carrier worn on the `hips` hangs at its wearer's own hip, as
@@ -255,9 +327,12 @@ export namespace IPlaygroundComposition {
      * absent.
      */
     hip?: IPlaygroundComposition.IHip;
+
+    /** Fit an outward prop site against a region on this bone for each body. */
+    contact?: IWornContact;
   }
 
-  /** A carrier's hang at its wearer's hip (`IWorn.hip`). */
+  /** A carrier's hang at its wearer's hip (`IWornPlaced.hip`). */
   export interface IHip {
     /** The hip it hangs at. */
     side: "left" | "right";
@@ -275,7 +350,7 @@ export namespace IPlaygroundComposition {
     room: number;
 
     /** The carrier's mouth in its own frame, metres. */
-    mouth: { x: number; y: number; z: number };
+    mouth: IAutoMovieVector3;
   }
 
   /** One person and what they do, in order. */
@@ -323,6 +398,9 @@ export namespace IPlaygroundComposition {
     /** A stable id other actions sync to or cut on; none when absent. */
     anchor?: string;
 
+    /** The incoming prop and hands reserved to take it on this action's cue. */
+    catching?: IAutoMovieMotionHumanPlaying.ICatching;
+
     /**
      * Where the action is cut, as `AutoMovieMotionHumanChain.until` takes it;
      * uncut when absent. Saved legacy shapes are normalized when the address is
@@ -353,5 +431,43 @@ export namespace IPlaygroundComposition {
 
     /** The shared parameters. */
     params: Record<string, unknown>;
+  }
+
+  interface IClothExchange {
+    name: "AutoMovieMotionCloth.capsuleExchange";
+    subject: string;
+    capsule: string;
+    velocity: IAutoMovieVector3;
+  }
+
+  interface IRowingTiming {
+    stroke: number;
+    driveEnd: number;
+    recoveryStart: number;
+    bladeClearance: number;
+  }
+
+  interface IVehiclePlacement {
+    /** When it begins; film second 0 when absent. */
+    at?: IPlaygroundComposition.Seconds;
+    /** The named ocean that supports this hull, when it follows a swell. */
+    water?: string;
+    /** The scull's distance per stroke and the intervals when its seats travel. */
+    row?: IRowingTiming;
+  }
+
+  interface ITow {
+    leader: string;
+    site: string;
+  }
+
+  interface IWearOffset {
+    position: IAutoMovieVector3;
+    rotation: IPlaygroundComposition.IQuaternion;
+  }
+
+  interface IWornContact {
+    site: string;
+    region: AutoMovieHumanoidRegion;
   }
 }

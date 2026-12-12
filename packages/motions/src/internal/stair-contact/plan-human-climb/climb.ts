@@ -1,6 +1,7 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -13,6 +14,7 @@ import type {
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanTrunk,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,6 +28,9 @@ import type { IStandFootprints } from "../../foot-support/IStandFootprints";
 import { standFootprints } from "../../foot-support/standFootprints";
 import { WALK_LEAN } from "../../locomotion/WALK_LEAN";
 import { prepareStandRoot } from "../../locomotion/prepareStandRoot";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../../phase-clock/motionClock";
 import { prepareHipJoints } from "../../rider-placement/equestrian/prepareHipJoints";
@@ -67,7 +72,7 @@ export function climb<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   p: IAutoMovieMotionHumanStep.IClimb<Instant>,
   values: IClimbStairsStepValues,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const lead: AutoMovieHumanSide = AutoMovieMotionHumanDominance.foot(
     context,
@@ -75,15 +80,19 @@ export function climb<Instant extends string>(
   );
   // The feet leave the floor from the entry; the treads repeat the settled
   // stance's flat feet (`stand.footprints`).
-  const stood: IStandFootprints = standFootprints(context);
+  const opening: ReturnType<typeof standFootprints> = standFootprints(context);
+  if (!opening.success) return opening;
+  const stood: IStandFootprints = opening.value;
   const standing: IAutoMovieMotionHumanPosture = stood.standing;
   const entered: Record<AutoMovieHumanSide, IAutoMovieMotionHumanFoot.IPlacement> =
     stood.entered;
   const flats: Record<AutoMovieHumanSide, IAutoMovieMotionHumanFoot.IPlacement> =
     stood.settled;
   const yaw: number = standing.yaw;
-  const stairs: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
-    prepareClimbStairsFlightFlight(body)(standing, p, values.start);
+  const flight: ReturnType<ReturnType<typeof prepareClimbStairsFlightFlight>> =
+    prepareClimbStairsFlightFlight(body)(standing, p, values.start, values.count);
+  if (!flight.success) return withContactWarnings(humanValidationFailure(context, flight.errors), opening, flight);
+  const stairs: IAutoMovieMotionHumanClimbStairsFlight.IFlight = flight.value;
   const framed: IHumanFramePrepared = prepareHumanFrame(stairs.frame);
   const sign: number = stairs.direction === "up" ? 1 : -1;
 
@@ -248,7 +257,7 @@ export function climb<Instant extends string>(
   const flexions: Record<AutoMovieHumanSide, (t: number) => number[]> =
     prepareClimbStairsToes({
       end: duration,
-      prints,
+      breaks: { left: footAt.left.breaks, right: footAt.right.breaks },
       frameAt: (t): IClimbStairsToesFrame => {
         const { placed, feet, root } = frameAt(standing, t);
         return {
@@ -314,21 +323,25 @@ export function climb<Instant extends string>(
   // The steps over the standing entry: the plants are the part's own, so
   // the legs' claim leaves them whole, and the steps' instants are its
   // events.
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
+    base: humanBaseStill(duration, standing),
+    clock: p.phases.clock,
+    primitives: [legs],
+  });
+  if (!composed.success) return withContactWarnings(composed, opening, flight);
   const planned: IAutoMovieMotionHumanActionPlan = {
-    ...composeMotionHumanAction({
-      base: humanBaseStill(duration, standing),
-      clock: p.phases.clock,
-      primitives: [legs],
-    }),
+    ...composed.value,
     events: [...p.phases.events(), ...clock.events()],
     contacts,
   };
-  const prop: IAutoMovieMotionHumanPropReader | undefined =
-    p.on === undefined ? undefined : context.prop(p.on);
-  const railed: IAutoMovieMotionHumanActionPlan =
-    p.rail === undefined
-      ? planned
-      : prepareClimbStairsRail(context, planned, p.rail, p.on, prop);
+  const binding: ReturnType<typeof readHumanPropBinding> | undefined =
+    p.on === undefined ? undefined : readHumanPropBinding(context, p.on);
+  if (binding?.success === false) return withContactWarnings(binding, opening, flight, composed);
+  const prop: IAutoMovieMotionHumanPropReader | undefined = binding?.value;
+  const held: ReturnType<typeof prepareClimbStairsRail> | undefined =
+    p.rail === undefined ? undefined : prepareClimbStairsRail(context, planned, p.rail, p.on, prop);
+  if (held?.success === false) return withContactWarnings(held, opening, flight, composed, binding);
+  const railed: IAutoMovieMotionHumanActionPlan = held?.value ?? planned;
 
   // A flight on a moving prop is planned where it stood at the start and
   // carried by the prop. A rider already on it (an escalator's inclined
@@ -340,16 +353,17 @@ export function climb<Instant extends string>(
     p.on === undefined || prop?.prop.motion === undefined
       ? railed
       : climbStairsCarryBoarded(context)
-        ? humanSupportCarryOn(context, railed, p.on)
+        ? humanSupportCarryOn(context.offset, railed, prop, prop.frame(context.offset))
         : prepareClimbStairsCarry(context.offset, railed, p.on, prop);
   // The arms the climb leaves hanging are let out of the thighs the steps
   // raise and spread under them (`prepareSwungArms`); a hand on the rail is
   // the rail's.
-  return prepareSwungArms(
+  const arms: ReturnType<typeof prepareSwungArms> = prepareSwungArms(
     moved,
     body,
     (["left", "right"] as const).filter(
       (side: AutoMovieHumanSide): boolean => p.rail?.hand !== side,
     ),
   );
+  return withContactWarnings({ success: true, value: arms }, opening, flight, composed, binding, held);
 }

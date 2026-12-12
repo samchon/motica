@@ -6,9 +6,10 @@ import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
 import { EQUINE_SADDLE_SEAT_WIDTH } from "./EQUINE_SADDLE_SEAT_WIDTH";
 import { EQUINE_SADDLE_TRICK } from "./EQUINE_SADDLE_TRICK";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("trickEquineSaddle", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "trick" }, 103);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "trick" }, 103));
   const rig = rigEquineArchetype(horse.dimensions);
   const top: number = rig.back + 0.04;
   const pommel: number = rig.hitch.z + (horse.dimensions.seatSize ?? Number.NaN) / 2;
@@ -44,7 +45,7 @@ describe("trickEquineSaddle", (): void => {
   });
 
   test("fits none of it on a plain riding saddle", (): void => {
-    const plain = AutoMovieArchetypeHorse.create({ tack: "saddle" }, 103);
+    const plain = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 103));
     const ids: string[] = plain.affordances.map((affordance): string => affordance.id);
     for (const id of ["horn", "leftHandhold", "rightHandhold", "leftStrap", "rightStrap", "hippodrome"]) assert.ok(!ids.includes(id), id);
   });

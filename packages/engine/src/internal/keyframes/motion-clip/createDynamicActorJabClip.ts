@@ -5,8 +5,8 @@ import {
 } from "@automovie/interface";
 
 import {
-  prepareActorWeightedArmPose,
-} from "../../actor-synthesis/prepareActorWeightedArmPose";
+  weightActorArmPose,
+} from "../../actor-synthesis/weightActorArmPose";
 import { prepareEase } from "../motion-sampling/prepareEase";
 import { createDynamicActorPoseClip } from "./createDynamicActorPoseClip";
 
@@ -31,7 +31,7 @@ export function createDynamicActorJabClip(
       // Both pieces meet at 1 on the peak.
       const weight: number =
         t < peak ? rise(t / peak) : 1 - retract((t - peak) / span);
-      return prepareActorWeightedArmPose(props.skeleton, pose)(weight);
+      return weightActorArmPose(props.skeleton, pose, weight);
     },
   });
 }

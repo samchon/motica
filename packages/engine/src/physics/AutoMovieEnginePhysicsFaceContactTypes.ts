@@ -9,6 +9,11 @@ export namespace AutoMovieEnginePhysicsFaceContactTypes {
   /** A physical collider or an emitted flat-ended circular solid. */
   export type Shape = IAutoMoviePhysicalShape | ICircularSolid;
 
+  /** Bind a collider once, then read its contact at each parent pose. */
+  export type PrepareShape = (shape: Shape) => (
+    pose: IAutoMovieRigidTransform,
+  ) => IContact | undefined;
+
   /** An emitted flat-ended circular solid: a cylinder or a cone. */
   export interface ICircularSolid {
     /** Flat cylinder or a cone with its circular base at positive local Y. */
@@ -17,10 +22,18 @@ export namespace AutoMovieEnginePhysicsFaceContactTypes {
     /** Solid pose relative to the given parent. */
     transform: IAutoMovieRigidTransform;
 
-    /** Positive local axial height, metres. */
+    /**
+     * Positive local axial height, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** Positive circular base radius, metres. */
+    /**
+     * Positive circular base radius, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
   }
 

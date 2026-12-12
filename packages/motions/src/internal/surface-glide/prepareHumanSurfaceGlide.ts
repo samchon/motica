@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
@@ -12,13 +13,16 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanSurface,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareCarryHumanPosture } from "../body-kinematics/prepareCarryHumanPosture";
 import { prepareStandingLegs } from "../foot-support/prepareStandingLegs";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { FORWARD } from "../reference-frames/FORWARD";
 import { LEFT } from "../reference-frames/LEFT";
@@ -50,37 +54,36 @@ import { prepareSurfaceGlideClock } from "./prepareSurfaceGlideClock";
  */
 export function prepareHumanSurfaceGlide(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.ISnowGlideParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params }: typeof context = context;
-  const motionClock: ISurfaceGlideClock = prepareSurfaceGlideClock(params);
+  const timed: ReturnType<typeof prepareSurfaceGlideClock> = prepareSurfaceGlideClock(params);
+  if (!timed.success) return timed;
+  const motionClock: ISurfaceGlideClock = timed.value;
   const { end, speed, braking } = motionClock;
-  const turn: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "turn",
-    params.turn ?? 0,
-    -180,
-    180,
-    "deg",
-  );
-  const grade: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "grade",
-    params.grade ?? 0,
-    -20,
-    20,
-    "deg",
-  );
+  const turned: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("turn", params.turn ?? 0, {
+    kind: "range", minimum: -180, maximum: 180, unit: "deg",
+  });
+  if (!turned.success) return turned;
+  const graded: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("grade", params.grade ?? 0, {
+    kind: "range", minimum: -20, maximum: 20, unit: "deg",
+  });
+  if (!graded.success) return graded;
+  const turn: number = turned.value;
+  const grade: number = graded.value;
   // A descent glides on the slope the scene declares: the skis bear on
   // its surface, and with no slope under them a grade would carry the
   // body below the level ground it stands on.
   const slope: string | undefined = params.slope;
   if (grade !== 0 && slope === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
+      performer: context.subject,
       axis: "slope",
       value: grade,
       feasible: null,
       reason: `a ${grade} degree descent glides on a slope, and no slope is named under the skis`,
       fix: "name the scene's slope the skis glide on, or glide on level snow",
-    });
+    }, context.offset, entry.posture.root);
   const bears = (part: "leftFoot" | "rightFoot"): boolean =>
     entry.supports.some(
       (support: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
@@ -98,14 +101,15 @@ export function prepareHumanSurfaceGlide(
     !bears("leftFoot") ||
     !bears("rightFoot")
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
+      performer: context.subject,
       axis: "base",
       value: entry.base.kind,
       feasible: { kind: "alternatives", values: ["standing"] },
       reason: "a bilateral glide begins on two surface-bearing feet",
       fix: "enter from standing on two feet or continue a bilateral glide",
-    });
+    }, context.offset, entry.posture.root);
 
   const start: IAutoMovieMotionHumanPosture = entry.posture;
   const yawed: ReturnType<typeof AutoMovieEngineQuaternion.prepareAxisAngle> =
@@ -114,10 +118,10 @@ export function prepareHumanSurfaceGlide(
     yawed(start.yaw),
     AutoMovieEngineQuaternion.prepareAxisAngle(LEFT)(grade),
   );
-  const deck: IGlideSlope | undefined =
-    slope === undefined
-      ? undefined
-      : prepareGlideSlope(context, slope, desired);
+  const surface: IAutoMovieResult<IGlideSlope | undefined, IAutoMovieMotionError, null> =
+    slope === undefined ? { success: true, value: undefined } : prepareGlideSlope(context, slope, desired);
+  if (!surface.success) return surface;
+  const deck: IGlideSlope | undefined = surface.value;
   const origin: IAutoMovieRigidTransform = {
     position: AutoMovieEngineVector3.prepareLerp(
       entry.feet.left.ankle,
@@ -155,39 +159,52 @@ export function prepareHumanSurfaceGlide(
   function foot(
     entered: IAutoMovieMotionHumanEntryState.IFoot,
     offset: IAutoMovieVector3,
-  ): IAutoMovieVector3 {
-    const contact: IAutoMovieVector3 =
+  ): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
+    const contact: ReturnType<IGlideSlope["enter"]> =
       deck === undefined
-        ? entered.ankle
+        ? { success: true, value: entered.ankle }
         : deck.enter(
             AutoMovieEngineVector3.add(
               entered.ankle,
               AutoMovieEngineQuaternion.rotateVector(entered.rotation, offset),
             ),
           );
-    return AutoMovieEngineQuaternion.rotateVector(
+    if (!contact.success) return contact;
+    return { ...contact, value: AutoMovieEngineQuaternion.rotateVector(
       inverse,
-      AutoMovieEngineVector3.subtract(contact, origin.position),
-    );
+      AutoMovieEngineVector3.subtract(contact.value, origin.position),
+    ) };
   }
-  const leftLocal: IAutoMovieVector3 = foot(entry.feet.left, leftOffset);
-  const rightLocal: IAutoMovieVector3 = foot(entry.feet.right, rightOffset);
+  const left: ReturnType<typeof foot> = foot(entry.feet.left, leftOffset);
+  if (!left.success) return withContactWarnings(left, surface);
+  const right: ReturnType<typeof foot> = foot(entry.feet.right, rightOffset);
+  if (!right.success) return withContactWarnings(right, surface, left);
+  const warnings: IAutoMovieMotionError[] = [
+    ...(surface.warnings ?? []), ...(left.warnings ?? []), ...(right.warnings ?? []),
+  ];
+  const leftLocal: IAutoMovieVector3 = left.value;
+  const rightLocal: IAutoMovieVector3 = right.value;
   if (
     [leftLocal, rightLocal].some(
       (local: IAutoMovieVector3): boolean => 1 - curvature * local.x <= 0,
     )
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
+      performer: context.subject,
       axis: "turn",
       value: turn,
       feasible: null,
       reason: "the glide arc must turn outside both skate or ski paths",
       fix: "use a gentler turn, a longer duration or a higher travel speed",
-    });
+    }, context.offset, origin.position), { warnings });
   if (deck !== undefined) {
-    deck.travel(origin.position, leftLocal, trajectory.travel, curvature);
-    deck.travel(origin.position, rightLocal, trajectory.travel, curvature);
+    for (const local of [leftLocal, rightLocal]) {
+      const traveled: ReturnType<IGlideSlope["travel"]> =
+        deck.travel(origin.position, local, trajectory.travel, curvature);
+      if (!traveled.success) return withContactWarnings(traveled, { warnings });
+      warnings.push(...(traveled.warnings ?? []));
+    }
   }
 
   function tangent(local: IAutoMovieVector3): IAutoMovieQuaternion {
@@ -253,7 +270,7 @@ export function prepareHumanSurfaceGlide(
   const { share }: ReturnType<
     typeof AutoMovieEngineMotionSampling.prepareMinimumJerk
   > = AutoMovieEngineMotionSampling.prepareMinimumJerk();
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     end: end,
     events: [
       { name: "glide", time: SURFACE_GLIDE_ACQUIRE * end },
@@ -347,4 +364,5 @@ export function prepareHumanSurfaceGlide(
       };
     },
   };
+  return withContactWarnings({ success: true, value }, { warnings });
 }

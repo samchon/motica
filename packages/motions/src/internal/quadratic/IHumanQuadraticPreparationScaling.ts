@@ -14,6 +14,8 @@ export interface IHumanQuadraticPreparationScaling {
 
   /**
    * The cost's scale, positive.
+   *
+   * @exclusiveMinimum 0
    */
   c: number;
 }

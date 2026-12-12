@@ -39,12 +39,18 @@ export namespace IAutoMovieBicubicAtlasTessellation64 {
      * Positive finite analytic-field to piecewise-linear Taylor estimate
      * request in millimetres; not an outward-rounded distance or
      * source-fidelity certificate.
+     *
+     * @exclusiveMinimum 0
      */
     toleranceMm: number;
     /**
      * Positive safe integer budget across all patches. Initial roots reserve
      * slots in input order; each binary split adds one slot, and omissions do
      * not free a slot for later work.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxCells: number;
     /**
@@ -56,11 +62,19 @@ export namespace IAutoMovieBicubicAtlasTessellation64 {
      * Safe integer maximum newly published vertices per chunk, at least three.
      * Previously published vertex references do not consume this suffix
      * capacity.
+     *
+     * @minimum 3
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxVerticesPerChunk: number;
     /**
      * Nonnegative safe integer first global index of this run; omitted means
      * zero. Later index exhaustion is an explicit resource omission.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     vertexOffset?: number;
 
@@ -210,12 +224,18 @@ export namespace IAutoMovieBicubicAtlasTessellation64 {
     /**
      * Finite canonical phase in [0,1] at local side coordinate zero. Must
      * differ from end.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     start: number;
 
     /**
      * Finite canonical phase in [0,1] at local side coordinate one; less than
      * start reverses the authority restriction.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     end: number;
 

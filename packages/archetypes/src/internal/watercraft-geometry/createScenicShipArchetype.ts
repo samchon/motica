@@ -1,11 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeScenicShip } from "../../vehicles/AutoMovieArchetypeScenicShip";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { UP } from "../world-axes/UP";
 import type { IScenicShipProfile } from "./IScenicShipProfile";
 import { SCENIC_SHIP_BENCH } from "./SCENIC_SHIP_BENCH";
@@ -18,11 +23,22 @@ import { bandsScenicShip } from "./bandsScenicShip";
 export function createScenicShipArchetype(
   params: AutoMovieArchetypeScenicShip.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeScenicShip.Affordance,
   AutoMovieArchetypeScenicShip.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const kind: AutoMovieArchetypeScenicShip.Kind = params.kind;
+  if (!Object.hasOwn(SCENIC_SHIP_PROFILES, kind))
+    return refusedArchetypeConstruction([createArchetypeError({
+      kind: "parameter",
+      archetype: "scenic ship",
+      axis: "kind",
+      value: kind,
+      feasible: { kind: "alternatives", values: Object.keys(SCENIC_SHIP_PROFILES) },
+      reason: "no authored hull has the requested profile",
+      fix: "select one of the documented ship profiles",
+    })]);
   const profile: IScenicShipProfile = SCENIC_SHIP_PROFILES[kind];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeScenicShip.Dimension> =
     new AutoMovieArchetypeDrawSession(
@@ -30,9 +46,11 @@ export function createScenicShipArchetype(
       SCENIC_SHIP_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeScenicShip.Dimension, number> =
     draw.dimensions(bandsScenicShip(profile));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeScenicShip.Affordance,
     AutoMovieArchetypeScenicShip.Dimension
@@ -386,5 +404,5 @@ export function createScenicShipArchetype(
     AutoMovieEngineVector3.create(0, deckY + 0.45, helmZ + 0.6),
     { color: "#695442" },
   );
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

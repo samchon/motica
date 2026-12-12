@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionFrameTargetWorld,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHandSequencePose,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { expressiveCoinVanishReveal } from "../internal/expressive/expressiveCoinVanishReveal";
@@ -27,8 +26,7 @@ export namespace AutoMovieMotionHumanExpressive {
    * across skill and seed, using the public keyed digit sequence.
    *
    * @param context The signing hand, its entry pose and the timed handshapes.
-   * @returns The entered base and the digit sequence with its last letter decisive.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `side` for a hand
+   * @returns The entered base and digit sequence or `affordance` on `side` for a hand
    *   already holding or bearing. A nonpositive approach, coincident keys,
    *   invalid digit poses or cross-digit clearance failures also refuse.
    * @see https://www.jneurosci.org/content/23/6/2383
@@ -37,7 +35,7 @@ export namespace AutoMovieMotionHumanExpressive {
    */
   export function fingerspell(
     context: IAutoMovieMotionHumanActionContext<IFingerspell>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof expressiveFingerspell> {
     return expressiveFingerspell(context);
   }
 
@@ -51,16 +49,15 @@ export namespace AutoMovieMotionHumanExpressive {
    * Phase seconds and the touch point stay fixed across seeds.
    *
    * @param context The miming hand, wall frame and phase times.
-   * @returns The entered base with one palm reach and `wallTouched` decisive.
-   * @throws {AutoMovieMotionHumanRefusal} An occupied or weight-bearing hand,
-   *   unordered times or a wall point the arm cannot reach without recruiting
-   *   the body.
+   * @returns The entered base with one palm reach and `wallTouched` decisive,
+   *   or the findings for an occupied or bearing hand, invalid timing, or an
+   *   unreachable wall point.
    * @see https://americanarchive.org/catalog/cpb-aacip-15-49g4fgv7
    * @mechanics delegated
    */
   export function mimeWall(
     context: IAutoMovieMotionHumanActionContext<IMimeWall>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof expressiveMimeWall> {
     return expressiveMimeWall(context);
   }
 
@@ -78,8 +75,7 @@ export namespace AutoMovieMotionHumanExpressive {
    * al., Figure 2A. Set the audience view and palmed grip in the entry scene.
    *
    * @param context The palmed coin, the empty displaying hand and its reveal times.
-   * @returns The retained coin hold and the digit sequence, with `emptyHandShown` decisive.
-   * @throws {AutoMovieMotionHumanRefusal} An occupied displaying hand or a
+   * @returns The retained coin hold and digit sequence or findings for an occupied displaying hand or a
    *   coin absent from the entry holds, a nonpositive opening, unordered
    *   keys, or a digit pose that exceeds the hand's range or clearance.
    * @see https://pmc.ncbi.nlm.nih.gov/articles/PMC3202226/#F2
@@ -87,7 +83,7 @@ export namespace AutoMovieMotionHumanExpressive {
    */
   export function coinVanishReveal(
     context: IAutoMovieMotionHumanActionContext<ICoinVanishReveal>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof expressiveCoinVanishReveal> {
     return expressiveCoinVanishReveal(context);
   }
 
@@ -105,10 +101,18 @@ export namespace AutoMovieMotionHumanExpressive {
     /** The handshapes in spelling order. */
     letters: readonly [ILetter, ...ILetter[]];
 
-    /** Positive seconds to form the first handshape from entry. */
+    /**
+     * Positive seconds to form the first handshape from entry.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
 
-    /** Positive seconds after the last display to restore the entry angles. */
+    /**
+     * Positive seconds after the last display to restore the entry angles.
+     *
+     * @exclusiveMinimum 0
+     */
     recover: number;
   }
 
@@ -117,7 +121,11 @@ export namespace AutoMovieMotionHumanExpressive {
     /** The digit angles for this letter in context. Omitted digits retain their angles. */
     digits: Handshape;
 
-    /** Positive seconds to the next letter's key, or the last letter's display time. */
+    /**
+     * Positive seconds to the next letter's key, or the last letter's display time.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
   }
 
@@ -129,13 +137,25 @@ export namespace AutoMovieMotionHumanExpressive {
     /** The fixed world frame at the palm point, with +Y pointing out of the wall. */
     wall: IAutoMovieMotionFrameTargetWorld;
 
-    /** Positive seconds to reach the wall. */
+    /**
+     * Positive seconds to reach the wall.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
 
-    /** Nonnegative seconds the palm stays at the wall. */
+    /**
+     * Nonnegative seconds the palm stays at the wall.
+     *
+     * @minimum 0
+     */
     hold: number;
 
-    /** Positive seconds to withdraw to the entered arm goal. */
+    /**
+     * Positive seconds to withdraw to the entered arm goal.
+     *
+     * @exclusiveMinimum 0
+     */
     recover: number;
   }
 
@@ -150,13 +170,25 @@ export namespace AutoMovieMotionHumanExpressive {
     /** The displaying hand's open digit angles. Omitted digits retain their entry angles. */
     open: Handshape;
 
-    /** Positive seconds for the empty hand to open. */
+    /**
+     * Positive seconds for the empty hand to open.
+     *
+     * @exclusiveMinimum 0
+     */
     opening: number;
 
-    /** Positive seconds to display the open hand. */
+    /**
+     * Positive seconds to display the open hand.
+     *
+     * @exclusiveMinimum 0
+     */
     display: number;
 
-    /** Positive seconds to restore the displaying hand's entry angles. */
+    /**
+     * Positive seconds to restore the displaying hand's entry angles.
+     *
+     * @exclusiveMinimum 0
+     */
     recover: number;
   }
 }

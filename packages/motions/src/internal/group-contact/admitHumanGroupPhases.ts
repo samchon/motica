@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionInterval,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -15,7 +17,7 @@ import type { HumanGroupTravelWindow } from "./HumanGroupTravelWindow";
 import type { IHumanGroupMargin as IMargin } from "./IHumanGroupMargin";
 import type { IHumanGroupPlaced } from "./IHumanGroupPlaced";
 import type { IHumanGroupPlacedEdge as IPlacedEdge } from "./IHumanGroupPlacedEdge";
-import type { IHumanGroupPose as IGroupPose } from "./IHumanGroupPose";
+import type { IHumanGroupPose } from "./IHumanGroupPose";
 import type { IHumanGroupSpeed } from "./IHumanGroupSpeed";
 import { prepareGroupContactPhases } from "./prepareGroupContactPhases";
 import { prepareHumanGroupTravel } from "./prepareHumanGroupTravel";
@@ -37,9 +39,9 @@ export function admitHumanGroupPhases(
   edges: readonly IPlacedEdge[],
   first: number,
   boundaries: readonly number[] | undefined,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   if (boundaries === undefined) {
-    readGroupContactMargin(
+    const fixed: ReturnType<typeof readGroupContactMargin> = readGroupContactMargin(
       axis,
       a,
       left.pose,
@@ -49,14 +51,14 @@ export function admitHumanGroupPhases(
       undefined,
       first,
     );
-    return;
+    return fixed.success ? { success: true, value: undefined } : fixed;
   }
   const posed: boolean = left.articulation !== undefined || right.articulation !== undefined;
   const activeAt: (start: number, end: number) => readonly IPlacedEdge[] = prepareGroupContactPhases(
     edges,
   );
   let previous: readonly IPlacedEdge[] | undefined;
-  let closing: IMargin | undefined;
+  let closing: ReturnType<typeof readGroupContactMargin> | undefined;
   for (let i: number = 1; i < boundaries.length; ++i) {
     const start: number = boundaries[i - 1]!;
     const end: number = boundaries[i]!;
@@ -86,19 +88,34 @@ export function admitHumanGroupPhases(
           window,
           speed,
         );
-    if (travel === undefined || angular === undefined)
-      throw refuse(axis, { a, b, start, end }, "the displayed paths have no finite relative travel bound");
-    const margin: IMargin = previous === active ? closing! : read(start);
+    if (travel === undefined || angular === undefined) {
+      const pose: ReturnType<typeof left.read> = left.read(start);
+      if (!pose.success) return pose;
+      return refuse(
+        axis,
+        { a, b, start, end },
+        "the displayed paths have no finite relative travel bound",
+        { subject: a, time: start, point: pose.value.root },
+      );
+    }
+    const margin: ReturnType<typeof readGroupContactMargin> = previous === active ? closing! : read(start);
+    if (!margin.success) return margin;
     closing = read(end);
-    certify(travel, angular, start, end, margin);
+    if (!closing.success) return closing;
+    const failure: ReturnType<typeof certify> = certify(travel, angular, start, end, margin.value);
+    if (failure !== undefined) return failure;
     previous = active;
 
-    function read(time: number): IMargin {
+    function read(time: number): ReturnType<typeof readGroupContactMargin> {
       if (posed) {
-        const lhs: IGroupPose = left.read(time);
-        const rhs: IGroupPose = right.read(time);
+        const firstPose: ReturnType<typeof left.read> = left.read(time);
+        if (!firstPose.success) return firstPose;
+        const secondPose: ReturnType<typeof right.read> = right.read(time);
+        if (!secondPose.success) return secondPose;
+        const lhs: IHumanGroupPose = firstPose.value;
+        const rhs: IHumanGroupPose = secondPose.value;
         const shown: IPlacedEdge[] = active.map(
-          (edge): IPlacedEdge => ({
+          (edge: IPlacedEdge): IPlacedEdge => ({
             ...edge,
             aSite: (edge.a.subject === a ? lhs : rhs).site(edge.a),
             bSite: (edge.b.subject === a ? lhs : rhs).site(edge.b),
@@ -137,7 +154,7 @@ export function admitHumanGroupPhases(
       from: number,
       to: number,
       margin: IMargin,
-    ): void {
+    ): ReturnType<typeof refuse> | undefined {
       const distance: number | undefined = travel.travel(from, to);
       const swing: number | undefined = angular === 0
         ? 0
@@ -155,15 +172,21 @@ export function admitHumanGroupPhases(
         (distance <= AutoMovieEngineFilmTolerance.REFINEMENT && swing <= HUMAN_GROUP_ANGULAR_REFINEMENT) ||
         middle <= from ||
         middle >= to
-      )
-        throw refuse(
+      ) {
+        const pose: ReturnType<typeof left.read> = left.read(from);
+        if (!pose.success) return pose;
+        return refuse(
           axis,
           { a, b, from, to, distance, swing, margin },
           "the displayed paths cannot certify the contact phase to the film resolution",
+          { subject: a, time: from, point: pose.value.root },
         );
-      const mid: IMargin = read(middle);
-      certify(travel, angular, from, middle, margin);
-      certify(travel, angular, middle, to, mid);
+      }
+      const mid: ReturnType<typeof readGroupContactMargin> = read(middle);
+      if (!mid.success) return mid;
+      return certify(travel, angular, from, middle, margin)
+        ?? certify(travel, angular, middle, to, mid.value);
     }
   }
+  return { success: true, value: undefined };
 }

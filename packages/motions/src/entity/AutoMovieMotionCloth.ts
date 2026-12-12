@@ -2,10 +2,10 @@ import type {
   IAutoMovieEntity,
   IAutoMovieIndexedSoftCloth,
   IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieConstraintError,
   IAutoMovieRigidTransform,
   IAutoMovieSoftBodyResolvedAnchor,
-  IAutoMovieValidationFailure,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -50,7 +50,11 @@ export namespace AutoMovieMotionCloth {
     /** Fixed world direction with finite components and nonzero magnitude. */
     readonly axis: IAutoMovieVector3;
 
-    /** Positive finite moment of inertia about this axis, in kilogram square metres. */
+    /**
+     * Positive finite moment of inertia about this axis, in kilogram square metres.
+     *
+     * @exclusiveMinimum 0
+     */
     readonly momentOfInertia: number;
 
     /** Signed angular velocity about the world axis at release, in radians per second. Defaults to zero. */
@@ -59,6 +63,9 @@ export namespace AutoMovieMotionCloth {
 
   /** The completed cloth step and the prop's velocity leaving that step. */
   export interface ICapsuleExchangeSample {
+    /** Absolute completed step of the cloth's domain. */
+    readonly step: number;
+
     /** World particle positions in metres, packed xyz in domain order. */
     readonly positions: readonly number[];
 
@@ -81,6 +88,13 @@ export namespace AutoMovieMotionCloth {
     at(t: number): ICapsuleExchangeSample;
   }
 
+  /** A prepared exchange or located findings before a playable exchange exists. */
+  export type ICapsuleExchangeResult<Link extends string> = IAutoMovieResult<
+    ICapsuleExchangePlan<Link>,
+    IAutoMovieConstraintError,
+    null
+  >;
+
   /**
    * Prepare a frictionless exchange between one pinned patch and one capsule.
    *
@@ -96,13 +110,11 @@ export namespace AutoMovieMotionCloth {
    *
    * @param props The patch, consecutive targets for the same nonempty pin set,
    *   and finite-mass scene prop at the authored film cue.
-   * @returns Coupled cloth samples and a prop plan or located input violations.
+   * @returns Coupled cloth samples and a prop plan, or a null value with located input violations.
    */
   export function capsuleExchange<Link extends string>(
     props: ICapsuleExchange<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ICapsuleExchangePlan<Link>>
-    | IAutoMovieValidationFailure {
+  ): ICapsuleExchangeResult<Link> {
     return capsuleExchangeImplementation<Link>(props);
   }
 }

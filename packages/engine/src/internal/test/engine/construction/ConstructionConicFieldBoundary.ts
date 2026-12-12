@@ -14,7 +14,7 @@ import {
   AutoMovieEngineConicHermiteField,
   AutoMovieEngineViewSectionField,
 } from "../../../../index";
-
+import { readGeometryFailureReason } from "../../../geometry-result/readGeometryFailureReason";
 
 /** Actual regular-station scalar tuple. */
 type Scalar = IAutoMovieViewSectionField.IStationJet;
@@ -126,11 +126,9 @@ export namespace ConstructionConicFieldBoundary {
               ],
             }
           : selected;
-        const cubic:
-          | IAutoMovieConicArcField.IReading
-          | IAutoMovieConicArcField.IFailure =
+        const cubic: IAutoMovieConicArcField.IRead =
           AutoMovieEngineConicHermiteField.read(patch, ray);
-        if (!cubic.success) throw new Error(cubic.detail);
+        if (!cubic.success) throw new Error(readGeometryFailureReason(cubic));
         const a: IAutoMovieConicFieldJet.IJet = arc.extents[end ? 1 : 0];
         const b: IAutoMovieConicFieldJet.IJet = arc.extents[end ? 0 : 1];
         const raw: IAutoMovieConicArcField.IGeometry<IAutoMovieConicFieldJet.IJet> =
@@ -151,13 +149,13 @@ export namespace ConstructionConicFieldBoundary {
             end ? 1 - i : i
           ]!.slice(0, 3).map((value: number): number => (end ? -value : value));
           compare(
-            cubic.point[i]!,
+            cubic.value.point[i]!,
             expectedPoint,
             1,
             `moving point ${q}/${end}/${i}`,
           );
           compare(
-            cubic.tangent[i]!,
+            cubic.value.tangent[i]!,
             expectedTangent,
             1,
             `moving tangent ${q}/${end}/${i}`,
@@ -174,10 +172,10 @@ function prepared(
   extents: readonly Scalar[],
   shoulders: readonly Scalar[],
 ): Prepared {
-  const value: Prepared | IAutoMovieConicArcField.IFailure =
+  const value: IAutoMovieViewSectionField.IPreparation =
     AutoMovieEngineViewSectionField.prepare(extents, shoulders);
-  if (!value.success) throw new Error(value.detail);
-  return value;
+  if (!value.success) throw new Error(readGeometryFailureReason(value));
+  return value.value;
 }
 
 /** Consume exactly the actual field's required six partials. */
@@ -187,6 +185,6 @@ function radial(
 ): IAutoMovieViewSectionField.IRadialJet {
   const value: IAutoMovieViewSectionField.IRead =
     AutoMovieEngineViewSectionField.read(at, phi);
-  if (!value.success) throw new Error(value.detail);
+  if (!value.success) throw new Error(readGeometryFailureReason(value));
   return value.value;
 }

@@ -1,6 +1,7 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieViewAxis } from "@automovie/interface";
+import type { IAutoMovieViewAxis, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { runs } from "./runs";
@@ -26,7 +27,7 @@ void test("dates each straight segment of an unturned path", (): void => {
 });
 
 void test("splits a turned corner's setback between its two segments", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewAxis.IRun[]> = runs(
+  const result: IAutoMovieResult<IAutoMovieViewAxis.IRun[], IAutoMovieGeometryError, null> = runs(
     [
       [0, 0, 0],
       [10, 0, 0],
@@ -42,5 +43,5 @@ void test("splits a turned corner's setback between its two segments", (): void 
 });
 
 void test("returns the path's diagnostic", (): void => {
-  assert.deepEqual(runs([[0, 0, 0]], []), { success: false, reason: "1 centres, at least two needed" });
+  assert.deepEqual(readGeometryRefusal(runs([[0, 0, 0]], [])), "1 centres, at least two needed");
 });

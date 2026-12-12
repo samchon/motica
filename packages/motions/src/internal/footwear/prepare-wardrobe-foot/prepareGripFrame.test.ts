@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { describe, test } from "vitest";
 import {
   AutoMovieEngineFilmTolerance,
@@ -156,8 +157,7 @@ describe("prepareGripFrame (#4671)", async () => {
           return shapes;
         },
       };
-      const read: (shoe: IAutoMovieRigidTransform) => IWardrobeFootGripFrame =
-        prepareGripFrame(context, prop, "left", site);
+      const read = prepareGripFrame(context, prop, "left", site);
       const prepAffordanceReads: number = affordanceReads;
       const prepShapeReads: number = shapeReads;
 
@@ -167,10 +167,10 @@ describe("prepareGripFrame (#4671)", async () => {
       for (let i: number = 0; i < sampleCount; ++i) {
         const yaw: number = (i * 37) % 360;
         results.push(
-          read({
+          requireMotionValue(read({
             position: { x: 0.1 * (i % 5), y: 0, z: 0.25 },
             rotation: yawStep(yaw),
-          }),
+          })),
         );
       }
       return {
@@ -207,8 +207,7 @@ describe("prepareGripFrame (#4671)", async () => {
       affordances,
       shapes,
     };
-    const read: (shoe: IAutoMovieRigidTransform) => IWardrobeFootGripFrame =
-      prepareGripFrame(context, prop, "left", site);
+    const read = prepareGripFrame(context, prop, "left", site);
 
     const forwardShoe: IAutoMovieRigidTransform = {
       position: ZERO,
@@ -222,8 +221,8 @@ describe("prepareGripFrame (#4671)", async () => {
         z: 0,
       })(180),
     };
-    const front: IWardrobeFootGripFrame = read(forwardShoe);
-    const back: IWardrobeFootGripFrame = read(reversedShoe);
+    const front: IWardrobeFootGripFrame = requireMotionValue(read(forwardShoe));
+    const back: IWardrobeFootGripFrame = requireMotionValue(read(reversedShoe));
 
     assert.notEqual(front.site, back.site);
     assert.equal(front.grip, "precision");
@@ -252,7 +251,7 @@ describe("prepareGripFrame (#4671)", async () => {
     }
 
     // Reversed and interleaved re-reads stay bit-exact.
-    assert.deepStrictEqual(read(forwardShoe), front);
-    assert.deepStrictEqual(read(reversedShoe), back);
+    assert.deepStrictEqual(requireMotionValue(read(forwardShoe)), front);
+    assert.deepStrictEqual(requireMotionValue(read(reversedShoe)), back);
   });
 });

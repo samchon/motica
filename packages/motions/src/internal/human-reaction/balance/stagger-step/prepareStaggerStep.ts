@@ -9,7 +9,6 @@ import {
   prepareHumanFootPoint,
 } from "../../../dance-choreography/prepareHumanFootPoint";
 import type { StaggerPendulum } from "../StaggerPendulum";
-import { humanTimingSeconds } from "../humanTimingSeconds";
 import {
   STAGGER_ADAPTED_TOLERANCE,
 } from "../stagger-bounds/STAGGER_ADAPTED_TOLERANCE";
@@ -69,8 +68,8 @@ export function prepareStaggerStep(
   const STEP_LENGTH: typeof STAGGER_STEP_LENGTH = STAGGER_STEP_LENGTH;
   const { centre, forward, across, entered, width, length }: StaggerPendulum =
     pendulum;
-  const reactionTime: number = humanTimingSeconds(REACTION);
-  const transferTime: number = humanTimingSeconds(TRANSFER);
+  const reactionTime: number = REACTION.seconds;
+  const transferTime: number = TRANSFER.seconds;
   const unloadedTransfer: number =
     LATERAL.footOff * (reactionTime + transferTime) - reactionTime;
   const unloadedSwing: number =

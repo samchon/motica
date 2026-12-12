@@ -8,6 +8,8 @@ import type {
 } from "@automovie/interface";
 
 import type { ConstructionShapes } from "./ConstructionShapes";
+import { readGeometryFailureReason } from "../../../geometry-result/readGeometryFailureReason";
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
 import { ConstructionSurfaceComparison } from "./ConstructionSurfaceComparison";
 
 
@@ -65,10 +67,10 @@ export namespace ConstructionChecks {
       for (let g: number = 0; g < 4; g++) {
         const e: number = half(s)[g]!;
         if (!(e > 0)) continue;
-        const jet: IAutoMovieSolidSurface.IJet = surface.jet(
+        const jet: IAutoMovieSolidSurface.IJet = requireGeometryValue(surface.jet(
           s,
           (g * Math.PI) / 2,
-        );
+        ));
         const [x, z]: [number, number] = chart(frame, s, jet.p);
         const want: [number, number] = [
           [e, 0],
@@ -204,9 +206,14 @@ export namespace ConstructionChecks {
   ): string[] {
     const out: string[] = [];
     for (const point of join.curve.points) {
-      const rail: ReturnType<IAutoMovieSolidJoin.IJoin["rail"]> = join.rail(
+      const sampled = join.rail(
         point.t,
       );
+      if (!sampled.success) {
+        out.push(readGeometryFailureReason(sampled));
+        continue;
+      }
+      const rail = sampled.value;
       if (rail === null) {
         const back: IAutoMovieSolidIntersection.IPoint | null = join.curve.at(
           point.t,
@@ -287,8 +294,8 @@ export namespace ConstructionChecks {
       const point: ReturnType<IAutoMovieSolidJoin.IJoin["curve"]["at"]> =
         join.curve.at(t);
       if (point === null) return NaN;
-      const a: IAutoMovieSolidSurface.IJet = part.jet(point.s, point.phi);
-      const b: IAutoMovieSolidSurface.IJet = host.jet(point.y, point.theta);
+      const a: IAutoMovieSolidSurface.IJet = requireGeometryValue(part.jet(point.s, point.phi));
+      const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(host.jet(point.y, point.theta));
       const na: V3 = scale(unit(cross(a.u, a.v)), part.orientation);
       const nb: V3 = scale(unit(cross(b.u, b.v)), host.orientation);
       const beta: number = Math.acos(Math.max(-1, Math.min(1, dot(na, nb))));
@@ -319,8 +326,8 @@ export namespace ConstructionChecks {
     const out: string[] = [];
     for (let k: number = 0; k < count; k++) {
       const phase: number = (2 * Math.PI * k) / count;
-      const h: IAutoMovieSolidSurface.IJet = host.jet(hostStation, phase);
-      const p: IAutoMovieSolidSurface.IJet = part.jet(partStation, phase);
+      const h: IAutoMovieSolidSurface.IJet = requireGeometryValue(host.jet(hostStation, phase));
+      const p: IAutoMovieSolidSurface.IJet = requireGeometryValue(part.jet(partStation, phase));
       const gap: number = norm(sub(p.p, h.p));
       const slope: number = norm(sub(p.u, scale(h.u, sign)));
       const bend: number = norm(sub(p.uu, h.uu));
@@ -405,7 +412,7 @@ export namespace ConstructionChecks {
       const [u, v]: [number, number, number, number] = trim.at(
         (2 * Math.PI * m) / M,
       );
-      const miss: number = norm(sub(surface.jet(u, v).p, foot(m)));
+      const miss: number = norm(sub(requireGeometryValue(surface.jet(u, v)).p, foot(m)));
       if (!(miss <= tol))
         out.push(
           `loop knot ${m} is ${miss} mm from its landmark's foot (knot chart ${u}, ${v}; solved foot ${trim.feet[m]!.join(", ")})`,

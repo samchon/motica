@@ -1,13 +1,13 @@
 import type { IAutoMovieMotionHumanEntryState } from "@automovie/interface";
 
 /**
- * A contact and the shares it is open in.
+ * A contact and the film interval it is open in.
  */
 export interface IHumanSupportWindow {
-  /** The share it opens at. */
+  /** The film second at which it opens. */
   start: number;
 
-  /** The share it closes at. */
+  /** The film second at which it closes. */
   end: number;
 
   /** The contact. */

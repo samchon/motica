@@ -38,12 +38,16 @@ export interface IAutoMovieServicePort {
    * on its `in` supply port and what it discharges on its `out` waste port, so
    * a supply system and a drainage system are each loaded by the end that
    * actually loads them.
+   *
+   * @minimum 0
    */
   demand: number;
 
   /**
    * Internal cross-section in square metres a joining segment must match; a
    * finite number greater than `0`, or `null` when the port imposes none.
+   *
+   * @exclusiveMinimum 0
    */
   section: number | null;
 

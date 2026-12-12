@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieResult,
   IAutoMovieCapsuleShape,
   IAutoMovieCylinderShape,
   IAutoMovieModelPart,
@@ -12,17 +13,18 @@ import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { IQuadrupedJointsReadResult } from "./IQuadrupedJointsReadResult";
 import { readQuadrupedJoints } from "./readQuadrupedJoints";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** A collared pet dog: barrel cells plus collar cells beside its rigid bars. */
-function dog(): ReturnType<typeof AutoMovieArchetypeDog.create> {
-  return AutoMovieArchetypeDog.create(
+function dog(): Extract<ReturnType<typeof AutoMovieArchetypeDog.create>, IAutoMovieResult.ISuccess<unknown>>["value"] {
+  return requireArchetypeFixture(AutoMovieArchetypeDog.create(
     {
       mass: 22,
       cohort: "pet",
       collar: { width: 0.02, thickness: 0.003, leadLength: 0.6, leadRadius: 0.004 },
     },
     43,
-  );
+  ));
 }
 
 /** The dog's parts as an editable copy with one bar changed. */

@@ -27,10 +27,12 @@ export function fullFaceHandheldDevice<Face extends HandheldDeviceFaceContact>(
   params: Omit<IHandheldDeviceParams, "kind">,
   seed: number | undefined,
   face: Face,
-): AutoMovieArchetype<HandheldDeviceFaceAndGrip<Face>, HandheldDeviceDimension> {
-  const { builder, size }: ReturnType<typeof drawHandheldDevice<HandheldDeviceFaceAndGrip<Face>>> = drawHandheldDevice<
+): AutoMovieArchetype.IConstruction<HandheldDeviceFaceAndGrip<Face>, HandheldDeviceDimension> {
+  const admitted = drawHandheldDevice<
     HandheldDeviceFaceAndGrip<Face>
   >(kind, name, params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, size } = admitted.value;
   const { width, height, thickness: depth }: Record<HandheldDeviceDimension, number> = size;
   caseBodyHandheldDevice(builder, width, height, depth);
   builder.affordance({
@@ -56,5 +58,5 @@ export function fullFaceHandheldDevice<Face extends HandheldDeviceFaceContact>(
     width,
     depth: height,
   });
-  return builder.build(size.mass);
+  return { success: true, value: builder.build(size.mass) };
 }

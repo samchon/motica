@@ -39,6 +39,9 @@ describe("reconstructRecoveryOpenRun", (): void => {
     assert.equal(reconstructed.openReports.generatedRuns, 1);
     assert.equal(reconstructed.openReports.pairs, 1);
     assert.equal(reconstructed.openReports.unsupportedGroups, 0);
+    const refused = reconstructRecoveryOpenRun(bundle, { ...graph, maxVerticesPerRun: 4 });
+    assert.equal(refused.openReports.generatedRuns, 0);
+    assert.equal(refused.openReports.runs[0]?.findings?.[0]?.domain, "geometry");
   });
 
   test("refuses missing interval and orientation rows", (): void => {

@@ -17,10 +17,10 @@ import { planHumanBikeTransfer } from "./HumanBikeTransfer-operations/planHumanB
  * The scenic bicycle is authored independently while stopped or wheeled. Rack
  * and helmet choreography are separate equipment actions.
  */
-export const HumanBikeTransfer: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanBikeTransfer> =
-  {
-    name: "bikeTransfer",
-    interrupts: {},
-    yields: [],
-    plan: planHumanBikeTransfer,
-  };
+export const HumanBikeTransfer = {
+  name: "bikeTransfer",
+  interrupts: {},
+  yields: [],
+  plan: planHumanBikeTransfer,
+} satisfies Omit<IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanBikeTransfer>, "plan"> &
+  Record<"plan", typeof planHumanBikeTransfer>;

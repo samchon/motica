@@ -2,11 +2,15 @@ import type { IAutoMovieViewerInspectorSceneHost } from "../../inspector/IAutoMo
 import type { IInspectorLive } from "./IInspectorLive";
 
 /**
- * Follow the host's drawing size: when every side and the pixel ratio are
- * positive and finite and differ from the size the renderer has, resize the
- * renderer's drawing buffer, leaving the canvas's layout to the page, and mark
- * the mount for a redraw.
- * Returns: Whether the size can be drawn at.
+ * Follow the host's drawing size.
+ *
+ * When every side and the pixel ratio are positive and differ from the size the
+ * renderer has, the renderer's drawing buffer is resized, the canvas's layout
+ * is left to the page, and the mount is marked for a redraw.
+ *
+ * @param now The mount's renderer and redraw state.
+ * @param size The host's drawing size.
+ * @returns Whether the size can be drawn at.
  */
 export function followInspectorSize(
   now: IFollowInspectorSizeMount,

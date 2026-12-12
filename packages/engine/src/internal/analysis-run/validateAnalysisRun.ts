@@ -1,6 +1,6 @@
 import {
   IAutoMovieAnalysisRun,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   type IAutoMovieValidateAnalysisRun,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
@@ -12,7 +12,7 @@ import { validateAnalysisRunContents } from "./validateAnalysisRunContents";
 
 export function validateAnalysisRun(
   props: IAutoMovieValidateAnalysisRun.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const run: IAutoMovieAnalysisRun = props.run;
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   validateAnalysisRunContents(run, out);

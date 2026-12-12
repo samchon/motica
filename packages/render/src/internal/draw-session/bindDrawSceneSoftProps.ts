@@ -21,6 +21,10 @@ export function bindDrawSceneSoftProps(
     subject.scene,
   );
   let closed: boolean = false;
+  const place: IAutoMovieRenderDrawScene["place"] =
+    subject.place?.bind(subject);
+  const seekShot: IAutoMovieRenderDrawScene["seekShot"] =
+    subject.seekShot?.bind(subject);
   return {
     ...subject,
     seek: async (seconds: number): Promise<void> => {
@@ -29,20 +33,20 @@ export function bindDrawSceneSoftProps(
       if (closed) throw new Error("The soft prop draw subject is closed.");
       props.update(read(seconds));
     },
-    ...(subject.place === undefined
+    ...(place === undefined
       ? {}
       : {
           place: (seconds: number): void => {
             if (closed)
               throw new Error("The soft prop draw subject is closed.");
-            subject.place!(seconds);
+            place(seconds);
             props.update(read(seconds));
           },
         }),
 
     // A shot placement reads the producer right after it, with the output
     // second, so the producer describes the shot just placed.
-    ...(subject.seekShot === undefined
+    ...(seekShot === undefined
       ? {}
       : {
           seekShot: async (
@@ -52,7 +56,7 @@ export function bindDrawSceneSoftProps(
           ): Promise<void> => {
             if (closed)
               throw new Error("The soft prop draw subject is closed.");
-            await subject.seekShot!(shot, time, seconds);
+            await seekShot(shot, time, seconds);
             if (closed)
               throw new Error("The soft prop draw subject is closed.");
             props.update(read(seconds));

@@ -12,6 +12,10 @@ export interface IAutoMovieBallisticSolution {
    */
   velocity: IAutoMovieVector3;
 
-  /** Strictly positive launch-relative seconds until the solved target contact. */
+  /**
+   * Strictly positive launch-relative seconds until the solved target contact.
+   *
+   * @exclusiveMinimum 0
+   */
   time: number;
 }

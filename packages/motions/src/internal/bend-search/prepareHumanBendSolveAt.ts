@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IHumanBendArmPreset } from "./IHumanBendArmPreset";
 import type { IHumanBendFixed as IFixed } from "./IHumanBendFixed";
@@ -17,7 +17,7 @@ import {
 export function prepareHumanBendSolveAt(
   props: IFixed,
   preparePreset: IHumanBendArmPreset,
-): (placed: IPlaced) => (goal: IGoal) => IAutoMovieVector3 {
+): (placed: IPlaced) => (goal: IGoal) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const solve: ReturnType<typeof prepareHumanBendStrainSolver> = prepareHumanBendStrainSolver(
     props,
     preparePreset,

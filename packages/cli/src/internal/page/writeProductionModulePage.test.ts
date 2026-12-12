@@ -32,26 +32,29 @@ describe("writeProductionModulePage", () => {
     });
   }
 
-  test("writes the page and its script, importing the module relative to the page folder", () => {
+  test("writes this run's page and script into the kind's folder, importing the module relative to it", () => {
     withRoot((root: string): void => {
       const page: AutoMovieCliProductionPageTypes.WrittenPage = write(root);
       assert.equal(
-        path.dirname(page.folder),
-        path.join(root, "node_modules", ".cache", "automovie"),
+        page.folder,
+        path.join(root, "node_modules", ".cache", "automovie", "draw"),
       );
-      assert.match(path.basename(page.folder), /^draw-\d+-\d+$/u);
+      const name: string = page.entry.replace(/\.html$/u, "");
+      assert.match(name, /^draw-\d+-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
+      assert.equal(page.entryScript, `${name}.js`);
       assert.equal(
-        fs.readFileSync(path.join(page.folder, "index.html"), "utf8"),
-        '<!doctype html>\n<html><head><meta charset="utf-8" /><title>draw</title></head><body><main></main><script type="module" src="./main.js"></script></body></html>\n',
+        fs.readFileSync(path.join(page.folder, page.entry), "utf8"),
+        `<!doctype html>\n<html><head><meta charset="utf-8" /><title>draw</title></head><body><main></main><script type="module" src="./${name}.js"></script></body></html>\n`,
       );
       assert.equal(
-        fs.readFileSync(path.join(page.folder, "main.js"), "utf8"),
+        fs.readFileSync(path.join(page.folder, page.entryScript), "utf8"),
         'import "../../../../src/index.ts";\n',
       );
       assert.equal(page.configFile, false);
       assert.equal(page.publicDir, false);
+      fs.writeFileSync(path.join(page.folder, "kept.txt"), "");
       page.remove();
-      assert.equal(fs.existsSync(page.folder), false);
+      assert.deepEqual(fs.readdirSync(page.folder), ["kept.txt"]);
     });
   });
 
@@ -64,6 +67,41 @@ describe("writeProductionModulePage", () => {
       assert.equal(page.configFile, path.join(root, "vite.config.ts"));
       assert.equal(page.publicDir, path.join(root, "public"));
       page.remove();
+    });
+  });
+
+  test("keeps all draw pages written by one process independently removable", (): void => {
+    withRoot((root: string): void => {
+      const pages: AutoMovieCliProductionPageTypes.WrittenPage[] = Array.from(
+        { length: 32 },
+        (): AutoMovieCliProductionPageTypes.WrittenPage => write(root),
+      );
+      assert.equal(new Set(pages.map((page) => page.entry)).size, pages.length);
+      assert.equal(new Set(pages.map((page) => page.entryScript)).size, pages.length);
+      pages[0]!.remove();
+      for (const page of pages.slice(1)) {
+        assert.equal(fs.existsSync(path.join(page.folder, page.entry)), true);
+        assert.equal(fs.existsSync(path.join(page.folder, page.entryScript)), true);
+        page.remove();
+      }
+    });
+  });
+
+  test("leaves no page when the subject script cannot be prepared", (): void => {
+    withRoot((root: string): void => {
+      assert.throws(
+        () => writeProductionModulePage({
+          root,
+          module: "src/index.ts",
+          kind: "draw",
+          title: "draw",
+          body: "",
+          script: (): string => { throw new Error("script preparation refused"); },
+        }),
+        { message: "script preparation refused" },
+      );
+      const folder: string = path.join(root, "node_modules", ".cache", "automovie", "draw");
+      assert.deepEqual(fs.existsSync(folder) ? fs.readdirSync(folder) : [], []);
     });
   });
 

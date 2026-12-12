@@ -3,12 +3,15 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeExerciseMat } from "../../gym/AutoMovieArchetypeExerciseMat";
 import { EXERCISE_MAT_BANDS } from "./EXERCISE_MAT_BANDS";
 import { EXERCISE_MAT_SIZES } from "./EXERCISE_MAT_SIZES";
 import { EXERCISE_MAT_UNITS } from "./EXERCISE_MAT_UNITS";
 import type { IExerciseMatSize } from "./IExerciseMatSize";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * An exercise mat laid on the floor: a thin yoga mat or a thicker gym mat.
@@ -22,25 +25,29 @@ import type { IExerciseMatSize } from "./IExerciseMatSize";
  *   every dimension left free inside its band; absent, the first length and
  *   the middle of each band.
  * @returns The mat.
- * @throws {AutoMovieArchetypeRefusal} For a length Manduka does not list with
+ * @throws {IAutoMovieArchetypeError} For a length Manduka does not list with
  *   a mass, or one named for a gym mat, a fixed dimension outside its band, or
  *   one only the other kind has.
  */
 export function createExerciseMat(
   params: AutoMovieArchetypeExerciseMat.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeExerciseMat.Affordance,
   AutoMovieArchetypeExerciseMat.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeExerciseMat.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeExerciseMat.Dimension>(
       "exerciseMat",
       EXERCISE_MAT_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeExerciseMat.Kind = params.kind;
+  if (!Object.hasOwn(EXERCISE_MAT_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, EXERCISE_MAT_BANDS);
   const size: IExerciseMatSize =
     draw.model<AutoMovieArchetypeExerciseMat.Size>(
       "size",
@@ -51,6 +58,7 @@ export function createExerciseMat(
     ...draw.dimensions(EXERCISE_MAT_BANDS[kind], EXERCISE_MAT_BANDS),
     ...size.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const length: number = d.length!;
   const width: number = d.width!;
   const thickness: number = d.thickness!;
@@ -79,5 +87,5 @@ export function createExerciseMat(
     width,
     depth: length,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

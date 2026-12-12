@@ -1,19 +1,20 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanForceSustainedInput,
   IAutoMovieMotionHumanLimits,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedWeapon,
-  IAutoMovieMotionHumanRefusal,
   IAutoMovieMotionHumanStrikingRecord,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -21,15 +22,16 @@ import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { toHumanMotionError } from "../internal/human-refusal-diagnostics/toHumanMotionError";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedCurve } from "../internal/test/motions/preparedCurve";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * A prepared pose addition opens and closes smoothly over a held base.
@@ -48,15 +50,15 @@ import { preparedMotion } from "../internal/test/motions/preparedMotion";
  */
 describe("act influence", () => {
   test("A prepared pose addition opens and closes smoothly over a held base", async () => {
-    const body = await humanFixtureBody("m-average");
-    const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "move" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wait", length: 0.5, fixed: true },
         { name: "move", length: 1, fixed: true },
         { name: "rest", length: 0.5, fixed: true },
       ],
-    });
+    }));
     const base = preparedMotion.part({
       tracks: [
         {
@@ -70,7 +72,7 @@ describe("act influence", () => {
       ],
     });
     function neck(peak: number) {
-      const added = AutoMovieMotionHumanPose.add(context, {
+      const added: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.add(context, {
         phases,
         start: "move",
         end: "rest",
@@ -78,12 +80,12 @@ describe("act influence", () => {
         fall: 0.25,
         peak,
         angles: { neck: [10, 0, 0] },
-      });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [added],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, []).joints.neck![0];
     }
@@ -201,16 +203,16 @@ describe("act report", () => {
   }
 
   test("Preparing an act assembles its public records and refuses contradictory parts", async () => {
-    const body = await humanFixtureBody("m-average");
-    const context = motionActionContext(body, {});
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
     const base = preparedMotion.part();
-    const phases =
-      AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "taken"> =
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "reach", length: 1.2, fixed: true, event: false },
           { name: "taken", length: 0.8, fixed: true },
         ],
-      });
+      }));
     const giver: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
       events: [{ name: "closed", time: 1.4 }],
       claims: [claim("cup", "handle", 0.5, 2)],
@@ -267,8 +269,8 @@ describe("act report", () => {
       decisive: "taken",
       physicalWindow: { start: 1.2, end: 1.6 },
     };
-    const plan =
-      AutoMovieMotionHumanAuthoring.prepare(context, act);
+    const plan: IAutoMovieMotionHumanPrepared =
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, act));
     assert.deepEqual({
         events: plan.events,
         contact: plan.decisive,
@@ -338,19 +340,19 @@ describe("act report", () => {
     const refused = (
       title: string,
       parts: IAutoMovieMotionHumanPreparedPart[],
-      kind: IAutoMovieMotionHumanRefusal.Kind,
+      kind: IAutoMovieMotionError.Kind,
       axis: string,
       decisive?: string,
     ): void => {
-      const found = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-        AutoMovieMotionHumanAuthoring.prepare(context, {
-          phases,
-          base,
-          parts,
-          ...(decisive === undefined ? {} : { decisive }),
-        }),
-      );
-      assert.ok(found !== null &&
+      const result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts,
+        ...(decisive === undefined ? {} : { decisive }),
+      });
+      assert.equal(result.success, false, title);
+      const found = result.errors[0];
+      assert.ok(found !== undefined &&
           found.kind === kind &&
           found.axis === axis &&
           !found.fix.includes(". "), title);
@@ -445,6 +447,85 @@ describe("act report", () => {
   });
 });
 
+test("Authored part outcomes retain diagnostics and the supported display", async () => {
+  const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+  const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "support" | "unplayedPhase"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
+    phases: [
+      { name: "support", length: 1, fixed: true },
+      { name: "unplayedPhase", length: 1, fixed: true },
+    ],
+  }));
+  const base: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "supported", time: 0 }] });
+  const prefix: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "placed", time: 0.5 }] });
+  const later: ReturnType<typeof preparedMotion.part> = preparedMotion.part({ events: [{ name: "unplayedPart", time: 1 }] });
+  function missing(
+    axis: string,
+    filmTime: number,
+    severity?: IAutoMovieMotionError["severity"],
+  ): IAutoMovieMotionError {
+    return toHumanMotionError({
+      kind: "parameter",
+      axis,
+      value: "fixture",
+      reason: "the authored parameter is absent",
+      fix: "name the parameter",
+    }, filmTime, undefined, severity);
+  }
+  const warning: ReturnType<typeof missing> = missing("posture", 0.5, "warning");
+  const first: ReturnType<typeof missing> = missing("first.reach", 0.75);
+  const second: ReturnType<typeof missing> = missing("second.reach", 1.25);
+
+  const admitted: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases, base: { success: true, value: base, warnings: [warning] }, parts: [prefix],
+  });
+  assert.equal(admitted.success, true);
+  assert.equal(admitted.warnings?.[0], warning);
+
+  const failed: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
+    parts: [
+      { success: false, value: prefix, errors: [first], warnings: [warning] },
+      later,
+      { success: false, value: null, errors: [second] },
+    ],
+  });
+  assert.equal(failed.success, false);
+  assert.deepEqual(failed.errors, [first, second]);
+  assert.equal(failed.warnings?.[0], warning);
+  assert.deepEqual(failed.value?.events.map(({ name }) => name), ["supported", "placed"]);
+
+  const unavailable: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases, base: { success: false, value: null, errors: [first] }, parts: [later],
+  });
+  assert.equal(unavailable.success, false);
+  assert.equal(unavailable.value, null);
+  assert.equal(unavailable.errors[0], first);
+
+  const conflicting: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base: preparedMotion.part({ modifiers: ["nod"] }),
+    parts: [
+      prefix,
+      preparedMotion.part({ modifiers: ["nod"] }),
+      preparedMotion.part({ forces: [{
+        kind: "sustained",
+        subject: "partner",
+        at: "wristRight",
+        start: 2,
+        end: 3,
+        force: { x: 0, y: 0, z: 1 },
+      }] }),
+    ],
+  });
+  assert.equal(conflicting.success, false);
+  assert.deepEqual(conflicting.errors.map(({ axis }) => axis), [
+    "parts[1].modifiers[0].name", "parts[2].forces[0]",
+  ]);
+  assert.deepEqual(conflicting.value?.events.map(({ name }) => name), ["placed"]);
+});
+
 /**
  * Prepared parts compose in order within each evaluation stage.
  *
@@ -464,11 +545,11 @@ describe("act report", () => {
  */
 describe("act stack", () => {
   test("Prepared parts compose in order within each evaluation stage", async () => {
-    const body = await humanFixtureBody("m-average");
-    const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "act"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "act", length: 2, fixed: true }],
-    });
+    }));
     function joint(bone: AutoMovieHumanoidBone, angle: number, blend: "replace" | "add", weight = 1) {
       return preparedMotion.part({
         tracks: [
@@ -489,11 +570,11 @@ describe("act stack", () => {
     const add = joint("neck", 10, "add");
     const elbow = joint("leftLowerArm", 15, "replace");
     function sample(parts: IAutoMovieMotionHumanPreparedPart[]) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts,
-      });
+      }));
       return AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(1, []);
     }
     const neck = (parts: IAutoMovieMotionHumanPreparedPart[]) => sample(
@@ -549,13 +630,13 @@ describe("act stack", () => {
         },
       ],
     });
-    const composed = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const composed: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: travelling,
       parts: [driven],
       yields: ["leftArm"],
       decisive: "leftHeelStrike1",
-    });
+    }));
     assert.deepEqual(composed.contacts, [{ ...plant, end: 0.25 }, { ...plant, start: 0.5 }, seat, grip], "the planted foot is released only while driven");
     assert.deepEqual(JSON.stringify(travelling), snapshot, "preparation preserves the base");
     assert.deepEqual(composed.events, [
@@ -566,7 +647,7 @@ describe("act stack", () => {
     assert.deepEqual(composed.yields, [
       "leftArm",
     ], "the explicit yield is retained");
-    assert.ok(AutoMovieMotionHumanAuthoring.prepare(context, { phases, base, parts: [] }).yields === undefined, "a motion without a yield leaves it absent");
+    assert.ok(requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [] })).yields === undefined, "a motion without a yield leaves it absent");
   });
 });
 
@@ -587,23 +668,18 @@ describe("act stack", () => {
  * @evidence contracts/development/testing.md#independent-expectations Takes the expected capsule and record values from the authored probes and the refusal axes from the probes' list positions.
  */
 describe("act weapon", () => {
-  /** Read the typed refusal a call throws. */
-  function refusal(run: () => unknown): IAutoMovieMotionHumanRefusal | null {
-    try {
-      run();
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return null;
+  function refusal(result: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult>): IAutoMovieMotionError {
+    assert.ok(result.value !== null);
+    assert.deepEqual(result.value.weapons, []);
+    return readMotionFinding(result);
   }
 
   test("Preparing an act assembles its bone-local weapon capsules and strike record", async () => {
-    const body = await humanFixtureBody("m-average");
-    const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const context: ReturnType<typeof motionActionContext<Record<never, never>>> = motionActionContext(body, {});
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "act"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "act", length: 2, fixed: true, event: false }],
-    });
+    }));
     const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
     const record: IAutoMovieMotionHumanStrikingRecord.IRecord = {
       limb: "rightHand",
@@ -637,8 +713,8 @@ describe("act weapon", () => {
     };
     function act(
       ...weapons: IAutoMovieMotionHumanPreparedWeapon[]
-    ): IAutoMovieMotionHumanPrepared {
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+    ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
@@ -648,7 +724,7 @@ describe("act weapon", () => {
       });
     }
 
-    const motion: IAutoMovieMotionHumanPrepared = act(kick, fist);
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(act(kick, fist));
     assert.deepEqual(motion.weapons.map(({ id }): string => id), ["kick", "fist"], "the weapons are published in authored order");
     const carried: IAutoMovieMotionHumanPreparedWeapon = motion.weapons[1]!;
     assert.ok(carried.bone === "rightHand" &&
@@ -667,9 +743,9 @@ describe("act weapon", () => {
         vclose(strike.planned, { x: 0.4, y: 1.5, z: 0.8 }, 1e-12) &&
         strike.stop(2) === undefined, "only the fist publishes the authored strike record");
 
-    const stray = refusal(() => act({ ...fist, rides: ["sway"] }));
-    const doubled = refusal(() => act(fist, { ...fist, id: "other" }));
-    const repeated = refusal(() => act(fist, { ...kick, id: "fist" }));
+    const stray: IAutoMovieMotionError = refusal(act({ ...fist, rides: ["sway"] }));
+    const doubled: IAutoMovieMotionError = refusal(act(fist, { ...fist, id: "other" }));
+    const repeated: IAutoMovieMotionError = refusal(act(fist, { ...kick, id: "fist" }));
     assert.ok(stray?.kind === "parameter" &&
         stray.axis === "parts[1].weapons[0].rides" &&
         doubled?.kind === "affordance" &&

@@ -1,15 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 export const RELEASE_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
-      { target: "stand", window: { start: "release", end: 1 }, blend: "smooth" },
-      {
-        target: "gesture",
-        window: { start: "release", end: 1 },
-        blend: "smooth",
-      },
+      { target: "any", window: { start: "release", end: 1 }, blend: "smooth" },
     ],
   });

@@ -22,14 +22,13 @@ export namespace AutoMovieArchetypeBoxingGlove {
    * @param seed The seed that draws the weight when it is not given and every
    *   dimension left free inside its band; absent, the first weight and the
    *   middle of each band.
-   * @returns The glove.
-   * @throws {AutoMovieArchetypeRefusal} For a weight the rules do not set or a
-   *   fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeBoxingGlove.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBoxingGlove.Affordance,
     AutoMovieArchetypeBoxingGlove.Dimension
   > {

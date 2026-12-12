@@ -1,7 +1,6 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionManner,
 } from "@automovie/interface";
 
@@ -43,10 +42,17 @@ export namespace AutoMovieMotionHumanDrill {
     /** The working side; `right` when absent. */
     side?: AutoMovieHumanSide;
 
-    /** Positive whole repetitions; the row's own when absent. */
+    /**
+     * Positive whole repetitions; the row's own when absent.
+     * @minimum 1
+     * @multipleOf 1
+     */
     count?: number;
 
-    /** Seconds a held pose lasts, at least 0; the row's own when absent. */
+    /**
+     * Seconds a held pose lasts, at least 0; the row's own when absent.
+     * @minimum 0
+     */
     hold?: number;
 
     /** Keep the last pose through the end; return to standing when absent. */
@@ -72,15 +78,13 @@ export namespace AutoMovieMotionHumanDrill {
    * Exercise Testing and Prescription, 11th ed.
    *
    * @param context The standing entry with its bearing feet planted.
-   * @returns The prepared drill with its cues and support windows.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on a nonstanding entry or an
-   *   unplanted bearing foot, `parameter` on an invalid count or negative
-   *   hold, and the support fit's refusals.
+   * @returns The drill cues and support windows, or findings for an
+   *   unavailable entry, invalid count or hold, or refused support fit.
    * @mechanics delegated
    */
   export function drill(
     context: IAutoMovieMotionHumanActionContext<IDrill>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareDrill> {
     const { kind, side, ...options }: IDrill = context.params;
     return prepareDrill(
       context,

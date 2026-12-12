@@ -1,4 +1,7 @@
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieLoftSectionNative } from "./IAutoMovieLoftSectionNative";
 import type { IAutoMovieLoftViewSource } from "./IAutoMovieLoftViewSource";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
 import type { IAutoMovieViewPart } from "./IAutoMovieViewPart";
@@ -35,7 +38,7 @@ export namespace IAutoMovieLoftViewFullSource {
      * fresh world points in millimetres by polar phase t in radians. It reads
      * the same values as {@link point}.
      */
-    pointAt(s: number): (t: number) => AutoMovieVector3Tuple;
+    pointAt(s: number): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>, IAutoMovieGeometryError, null>;
 
     /**
      * Read a fresh world point in millimetres at physical station s in
@@ -43,13 +46,13 @@ export namespace IAutoMovieLoftViewFullSource {
      * the axis value and applies admitted relief. A valid collapsed pole
      * returns its frame origin.
      */
-    point(s: number, t: number): AutoMovieVector3Tuple;
+    point(s: number, t: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null>;
     /**
      * Read all world partials through total order two at physical station s in
      * millimetres and polar phase t in radians. The solid-surface result uses u
      * for station and v for phase. An outside station, collapsed pole or
-     * unavailable physical derivatives causes the reader to throw.
+     * unavailable physical derivative produces a finding.
      */
-    jet(s: number, t: number): IAutoMovieSolidSurface.IJet;
+    jet(s: number, t: number): IAutoMovieResult<IAutoMovieSolidSurface.IJet, IAutoMovieGeometryError, null>;
   }
 }

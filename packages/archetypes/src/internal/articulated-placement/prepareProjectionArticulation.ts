@@ -1,19 +1,21 @@
 import type { IAutoMovieTransform } from "@automovie/interface";
 
-import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
+import type { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IArticulationPosedState } from "./IArticulationPosedState";
 import { copyMotionArticulation } from "./copyMotionArticulation";
-import { prepareModelArticulation } from "./prepareModelArticulation";
+import type { IPreparedModelArticulation } from "./IPreparedModelArticulation";
 
 /** Expose contact frames and owned motions for a resolved articulation state. */
 export function prepareProjectionArticulation(
   rest: AutoMovieArchetypeArticulation.IPosed,
-  { byId, project }: ReturnType<typeof prepareModelArticulation>,
-): (state: ReadonlyMap<string, number>) => AutoMovieArchetypeArticulation.IProjection {
-  return (state): AutoMovieArchetypeArticulation.IProjection => {
-    const selected: IArticulationPosedState = project(state);
-    return {
+  { byId, project }: IPreparedModelArticulation,
+): AutoMovieArchetypeArticulation.Project {
+  return (state) => {
+    const result = project(state);
+    if (!result.success) return result;
+    const selected: IArticulationPosedState = result.value;
+    const value: AutoMovieArchetypeArticulation.IProjection = {
       travels: selected.travels,
       motion: (contact) =>
         copyMotionArticulation(selected.motion(byId.get(contact.id)!)),
@@ -27,5 +29,6 @@ export function prepareProjectionArticulation(
             );
       },
     };
+    return { success: true, value };
   };
 }

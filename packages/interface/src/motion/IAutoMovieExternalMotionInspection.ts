@@ -30,6 +30,8 @@ export interface IAutoMovieExternalMotionInspection {
    * keyframe time in seconds, and loop false. The motion profile refuses empty
    * takes/channels, nonincreasing or negative times, unsupported interpolation
    * and duplicate target paths.
+   *
+   * @minItems 1
    */
   takes: IAutoMovieClip[];
 }

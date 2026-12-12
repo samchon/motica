@@ -1,3 +1,5 @@
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
+
 import type {
   IAutoMovieSolidBlendChain,
   IAutoMovieSolidSurface,
@@ -43,8 +45,8 @@ export namespace ConstructionSurfaceComparison {
           );
           continue;
         }
-        const b: IAutoMovieSolidSurface.IJet = surface.jet(at, phase);
-        const s: IAutoMovieSolidSurface.IJet = face.jet(chart[0], chart[1]);
+        const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(surface.jet(at, phase));
+        const s: IAutoMovieSolidSurface.IJet = requireGeometryValue(face.jet(chart[0], chart[1]));
         const nb: V3 = unit(cross(b.u, b.v));
         const ns: V3 = unit(cross(s.u, s.v));
         const cosine: number = Math.min(1, Math.abs(dot(nb, ns)));
@@ -98,7 +100,9 @@ export namespace ConstructionSurfaceComparison {
       }
       const read: IAutoMovieSolidSurface["point"] = surface.point;
       const p: V3 = scale(
-        read === undefined ? surface.jet(u, t).p : read.call(surface, u, t),
+        read === undefined
+          ? requireGeometryValue(surface.jet(u, t)).p
+          : requireGeometryValue(read.call(surface, u, t)),
         unit,
       );
       const miss: number = norm(

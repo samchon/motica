@@ -1,33 +1,28 @@
+import type { ILaw as IHumanPhysicsLaw } from "./ILaw";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanBalance } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { declared } from "./declared";
 import { fixed } from "./fixed";
 import { instant } from "./instant";
 
-const law: { balance: IAutoMovieMotionHumanBalance } = {
+const law = {
   balance: { by: "trunk", from: { event: "start" }, to: { event: "end" } },
-};
+} satisfies IHumanPhysicsLaw;
 
 describe("fixed", () => {
   test("refuses a weighted shift on a pose that cannot move, naming the part and reason", () => {
-    assert.throws(
-      (): void => fixed({ balance: {} }, "the pose is fixed", law),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "balance.by" &&
-        error.value === "trunk" &&
-        error.reason === "the pose is fixed",
-    );
+    const denied = fixed({ balance: {} }, "the pose is fixed", law);
+    assert.ok(!denied.success && denied.value === null);
+    assert.equal(denied.errors[0]?.axis, "balance.by");
+    assert.equal(denied.errors[0]?.value, "trunk");
+    assert.equal(denied.errors[0]?.reason, "the pose is fixed");
   });
 
   test("admits no shift and a zero-weight shift", () => {
-    assert.doesNotThrow((): void => fixed({}, "the pose is fixed", law));
-    assert.doesNotThrow((): void =>
-      fixed({ balance: { weight: 0 } }, "the pose is fixed", law),
-    );
+    assert.ok(fixed({}, "the pose is fixed", law).success);
+    assert.ok(fixed({ balance: { weight: 0 } }, "the pose is fixed", law).success);
   });
 });
 

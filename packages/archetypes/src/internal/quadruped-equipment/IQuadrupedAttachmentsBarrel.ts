@@ -18,4 +18,6 @@ export interface IQuadrupedAttachmentsBarrel {
    * Positive semi-axes of the section.
    */
   section: IQuadrupedBarrelSection;
+  /** Axial cap depth when it differs from the radial half-depth. */
+  capDepth?: number;
 }

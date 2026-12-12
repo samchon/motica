@@ -20,8 +20,9 @@ export namespace AutoMovieCliCapture {
    * Read verified native PNGs from a complete capture.
    *
    * Pin the record digest and check each frame's bytes, view, pass and source
-   * identity. Empty inspection identifies a delivery-mode draw. Missing or
-   * ambiguous frames report a cause. An invalid record or request rejects the
+   * identity. Empty inspection identifies a delivery-mode draw. Every result
+   * includes its native frame address. A missing or ambiguous frame carries
+   * its findings and a null picture. An invalid record or request rejects the
    * lookup.
    */
   export async function readRetainedFrames(

@@ -10,12 +10,11 @@ import {
   IAutoMovieStageCamera,
   IAutoMovieStageLight,
   IAutoMovieStageSetPiece,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   type IAutoMovieFog,
   type IAutoMovieMedium,
   type IAutoMovieStagedSet,
-  type IAutoMovieStagedSetSuccess,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -23,10 +22,11 @@ import { UNIT_QUATERNION_TOLERANCE } from "../internal/scene-staging/UNIT_QUATER
 import { admitStageCast } from "../internal/scene-staging/admitStageCast";
 import { admitStageSupport } from "../internal/scene-staging/admitStageSupport";
 import { prepareStageNodeClaim } from "../internal/scene-staging/prepareStageNodeClaim";
-import { reRooted } from "../internal/scene-staging/reRooted";
 import { resolveStagedFog } from "../internal/scene-staging/resolveStagedFog";
 import { resolveStagedMedium } from "../internal/scene-staging/resolveStagedMedium";
 import { validateStageCamera } from "../internal/scene-staging/validateStageCamera";
+import { appendNested } from "../internal/validation-shared/appendNested";
+import { foldConstraintFindings } from "../internal/validation-shared/foldConstraintFindings";
 import { UP } from "../internal/vectors/vector3/UP";
 import { AutoMovieEngineQuaternion } from "../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineTransform } from "../math/AutoMovieEngineTransform";
@@ -80,7 +80,7 @@ export namespace AutoMovieEngineStage {
   export function stageScene(
     script: IAutoMovieScript,
     staging: IAutoMovieStage,
-  ): IAutoMovieStagedSet {
+  ): IAutoMovieStagedSet.IResult {
     const out: IAutoMovieViolationCollector =
       new AutoMovieEngineViolationCollector();
     const set: IAutoMovieStageSetPiece[] = staging.set ?? [];
@@ -156,17 +156,17 @@ export namespace AutoMovieEngineStage {
 
     let supportSpace: IAutoMovieSpace | undefined;
     if (staging.space !== undefined) {
-      const validated: IAutoMovieValidation = AutoMovieEngineProductionValidation.validateSpace(
+      const validated: IAutoMovieConstraintValidation = AutoMovieEngineProductionValidation.validateSpace(
         {
           space: staging.space,
         },
       );
-      if (validated.success === false)
-        for (const item of validated.violations)
-          out.items.push(reRooted(item, "$input.space"));
-      else supportSpace = staging.space;
+      appendNested(out, validated, (path: string): string =>
+        path.replace("$input", "$input.space"),
+      );
+      if (validated.success) supportSpace = staging.space;
     }
-    const supports: NonNullable<IAutoMovieStagedSetSuccess["supports"]> =
+    const supports: NonNullable<IAutoMovieStagedSet["supports"]> =
       admitStageSupport(staging.actors, supportSpace, out);
     const fog: IAutoMovieFog | undefined = resolveStagedFog(
       staging.fog,
@@ -178,7 +178,7 @@ export namespace AutoMovieEngineStage {
       out,
     );
     if (staging.environment !== undefined) {
-      const validated: IAutoMovieValidation = AutoMovieEngineProductionValidation.validateSceneEnvironment({
+      const validated: IAutoMovieConstraintValidation = AutoMovieEngineProductionValidation.validateSceneEnvironment({
         environment: staging.environment,
         lights: staging.lights.map(
           (
@@ -191,13 +191,11 @@ export namespace AutoMovieEngineStage {
         ),
       });
       // Light paths already name the staged lights, which share their indexes.
-      if (validated.success === false)
-        for (const item of validated.violations)
-          out.items.push(
-            item.path.startsWith("$input.lights[")
-              ? item
-              : reRooted(item, "$input.environment"),
-          );
+      appendNested(out, validated, (path: string): string =>
+        path.startsWith("$input.lights[")
+          ? path
+          : path.replace("$input", "$input.environment"),
+      );
     }
 
     const cameraDirections: (IAutoMovieVector3 | undefined)[] = [];
@@ -223,7 +221,9 @@ export namespace AutoMovieEngineStage {
       },
     );
 
-    if (out.items.length > 0) return { success: false, violations: out.items };
+    const { errors, ...advice }: ReturnType<typeof foldConstraintFindings> =
+      foldConstraintFindings(out.items);
+    if (errors.length > 0) return { success: false, value: null, errors, ...advice };
 
     const facingBy: (degrees: number) => IAutoMovieQuaternion =
       AutoMovieEngineQuaternion.prepareAxisAngle(UP);
@@ -285,26 +285,26 @@ export namespace AutoMovieEngineStage {
 
     return {
       success: true,
-      scene: {
-        id: staging.scene.id,
-        name: staging.scene.name,
-        nodes,
-        cameras,
-        lights,
-        // Always stated: `null` is the decision "no space, use the scalar
-        // ground plane", not an absent field.
-        space: staging.space ?? null,
-        // Omitted when unstaged: most sets have no atmosphere, and writing
-        // `fog: null` would change the bytes, and so the content digest, of
-        // every production that never mentioned fog.
-        ...(fog === undefined ? {} : { fog }),
-        ...(medium === undefined ? {} : { medium }),
-        ...(staging.environment === undefined
-          ? {}
-          : { environment: staging.environment }),
+      ...advice,
+      value: {
+        scene: {
+          id: staging.scene.id,
+          name: staging.scene.name,
+          nodes,
+          cameras,
+          lights,
+          // Always stated: `null` selects the scalar ground plane.
+          space: staging.space ?? null,
+          // Keep the digest stable when a production omits atmosphere.
+          ...(fog === undefined ? {} : { fog }),
+          ...(medium === undefined ? {} : { medium }),
+          ...(staging.environment === undefined
+            ? {}
+            : { environment: staging.environment }),
+        },
+        mounts,
+        ...(supports.length === 0 ? {} : { supports }),
       },
-      mounts,
-      ...(supports.length === 0 ? {} : { supports }),
     };
   }
 }

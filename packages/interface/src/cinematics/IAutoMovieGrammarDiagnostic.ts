@@ -4,9 +4,8 @@ import type { AutoMovieGrammarDiagnosticCode } from "./AutoMovieGrammarDiagnosti
  * One film-grammar finding: the measured fact, its editorial consequence, and a
  * concrete recovery.
  *
- * `readFilmGrammar` produces it. The production film-grammar pass files every
- * one except `grammar-pacing` as a builder warning, and
- * `grammarDiagnosticsToReviewNotes` turns findings into visual review notes.
+ * `readFilmGrammar` produces it, and `grammarDiagnosticsToReviewNotes` turns
+ * findings into visual review notes.
  */
 export interface IAutoMovieGrammarDiagnostic {
   /** Diagnostic family. */

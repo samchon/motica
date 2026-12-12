@@ -14,9 +14,8 @@ import type { IAutoMovieActionBase } from "./IAutoMovieActionBase";
  * range of motion like synthesized content; direct compilePerformance alone
  * does not perform those shot gates. Prefer a thin verb whenever one fits.
  *
- * `performShot` refuses a blank `clip`. The production builder resolves the id
- * from the shot program's `clips` and refuses one that is absent, while the
- * engine's reference synthesizer answers `enact` with no motion.
+ * `performShot` refuses a blank `clip`, and the engine's reference synthesizer
+ * answers `enact` with no motion.
  */
 export interface IAutoMovieEnactAction extends IAutoMovieActionBase {
   /** Selects caller-authored motion playback as the action family. */

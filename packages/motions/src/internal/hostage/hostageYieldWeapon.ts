@@ -1,8 +1,8 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDisarm,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -18,21 +18,19 @@ import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPo
  */
 export function hostageYieldWeapon(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDisarm.IYield>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { partner, of, prop, armed } = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "waiting" | "gripped" | "opening" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const grip: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> = AutoMovieMotionHumanMeeting.wait(context, { partner: of, event: "gripped", delay: 0 });
+  if (!grip.success) return grip;
+  const taken: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> = AutoMovieMotionHumanMeeting.wait(context, { partner: of, event: "taken", delay: 0 });
+  if (!taken.success) return taken;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"waiting" | "gripped" | "opening">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "waiting",
         length: {
           type: "at",
-          time: AutoMovieMotionHumanMeeting.wait(context, {
-            partner: of,
-            event: "gripped",
-            delay: 0,
-          }),
+          time: grip.value,
         },
         still: true,
         event: false,
@@ -41,20 +39,18 @@ export function hostageYieldWeapon(
         name: "gripped",
         length: {
           type: "at",
-          time: AutoMovieMotionHumanMeeting.wait(context, {
-            partner: of,
-            event: "taken",
-            delay: 0,
-          }),
+          time: taken.value,
         },
       },
       { name: "opening", length: 0.4, event: false },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "waiting" | "gripped" | "opening" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {},
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base: { ...clock, value: AutoMovieMotionHumanBase.entered(context, { phases }) },
     parts: [
       AutoMovieMotionHumanPose.add(context, {
         phases,
@@ -73,5 +69,5 @@ export function hostageYieldWeapon(
       }),
     ],
     decisive: "released",
-  });
+  }), clock);
 }

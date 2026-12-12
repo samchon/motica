@@ -4,6 +4,8 @@ import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { prepareModelArticulation } from "./prepareModelArticulation";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 128 * Number.EPSILON;
 const CRANK: IAutoMovieAffordance = {
@@ -48,15 +50,15 @@ test("indexes each contact by place and each carried part by the articulation th
 });
 
 test("derives a follower's travel from its leader's", (): void => {
-  const posed = MODEL.project(new Map([["crank", 80]]));
+  const posed = requireArchetypeFixture(MODEL.project(new Map([["crank", 80]])));
   assert.equal(posed.travels.get("crank"), 80);
   assert.equal(posed.travels.get("lever"), 20);
   // Without input, every leader rests at zero and so does its follower.
-  assert.equal(MODEL.project(new Map()).travels.get("lever"), 0);
+  assert.equal(requireArchetypeFixture(MODEL.project(new Map())).travels.get("lever"), 0);
 });
 
 test("carries a pedal around the crank's axis without turning it", (): void => {
-  const motion = MODEL.project(new Map([["crank", 90]])).motion(2);
+  const motion = requireArchetypeFixture(MODEL.project(new Map([["crank", 90]]))).motion(2);
   const frame = AutoMovieArchetypeFrame.move(motion, PEDAL.frame);
   // (2, 1, 0) turned 90 degrees about +Y is (0, 1, -2).
   assert.ok(Math.hypot(frame.translation.x, frame.translation.y - 1, frame.translation.z + 2) <= ROUNDING);
@@ -65,14 +67,14 @@ test("carries a pedal around the crank's axis without turning it", (): void => {
 });
 
 test("turns a contact on a carried part with the articulation that carries the part", (): void => {
-  const frame = AutoMovieArchetypeFrame.move(MODEL.project(new Map([["crank", 90]])).motion(3), GRIP.frame);
+  const frame = AutoMovieArchetypeFrame.move(requireArchetypeFixture(MODEL.project(new Map([["crank", 90]]))).motion(3), GRIP.frame);
   assert.ok(Math.hypot(frame.translation.x, frame.translation.y, frame.translation.z + 1) <= ROUNDING);
 });
 
 test("refuses a follower driven outside its own range", (): void => {
   // 160 degrees of crank sets the lever to 40, past its 30.
-  assert.throws(() => MODEL.project(new Map([["crank", 160]])), {
-    name: "AutoMovieArchetypeRefusal",
+  assertArchetypeRefused(MODEL.project(new Map([["crank", 160]])), {
+    domain: "archetype",
     kind: "articulation",
     axis: "lever",
     value: 40,
@@ -85,7 +87,7 @@ test("refuses a follower whose leader is no articulation of the model", (): void
     parts: [],
     affordances: [GRIP, { ...LEVER, follows: { type: "ratio", id: "grip", ratio: 1 } }],
   });
-  assert.throws(() => model.project(new Map()), { kind: "articulation", axis: "lever", value: "grip" });
+  assertArchetypeRefused(model.project(new Map()), { kind: "articulation", axis: "lever", value: "grip" });
 });
 
 test("indexes rest affordances only at preparation and keeps interleaved projections memoized and isolated", (): void => {
@@ -116,7 +118,7 @@ test("indexes rest affordances only at preparation and keeps interleaved project
     states[0]!,
   ];
   for (const state of interleaved) {
-    const projected = prepared.project(state);
+    const projected = requireArchetypeFixture(prepared.project(state));
     // Repeated motion(place) queries in one projection return the memoized frame motion identity.
     for (let place: number = 0; place < rawAffordances.length; ++place)
       assert.equal(projected.motion(place), projected.motion(place));
@@ -126,8 +128,8 @@ test("indexes rest affordances only at preparation and keeps interleaved project
 
   // Bit-exact parity (including signed zero) against a fresh preparation for every state.
   for (const state of states) {
-    const cached = prepared.project(state);
-    const fresh = prepareModelArticulation("rig", { parts: [], affordances: [...rawAffordances] }).project(state);
+    const cached = requireArchetypeFixture(prepared.project(state));
+    const fresh = requireArchetypeFixture(prepareModelArticulation("rig", { parts: [], affordances: [...rawAffordances] }).project(state));
     assert.deepEqual([...cached.travels], [...fresh.travels]);
     for (let place: number = 0; place < rawAffordances.length; ++place) {
       const a = cached.motion(place);

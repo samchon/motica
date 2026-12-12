@@ -1,11 +1,15 @@
+import type {
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+} from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { humanArmPhraseBearing } from "./humanArmPhraseBearing";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -13,13 +17,13 @@ const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 describe("humanArmPhraseBearing", () => {
   test("returns empty without a contact and converts named clock instants into duration shares when contact is stated", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
-    const phases = prepareAuthoredHumanPhaseSequence(motionActionContext(body, {}), {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "reach" | "hold" | "drop"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(motionActionContext(body, {}), {
       phases: [
         { name: "reach", length: 0.4, fixed: true, event: false },
         { name: "hold", length: 1.2, fixed: true },
         { name: "drop", length: 0.4, fixed: true },
       ],
-    });
+    }));
     assert.deepEqual(
       humanArmPhraseBearing({ clock: phases.clock, side: "left" }, "hold", "drop"),
       [],

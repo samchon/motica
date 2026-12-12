@@ -23,7 +23,11 @@ export interface IAutoMovieFormationStageMarkSet {
   /** Member interpolation over the interval. The default is linear. */
   easing?: IAutoMovieFormationMotion["easing"];
 
-  /** The nonempty set of assignments, with each anonymous slot named once. */
+  /**
+   * The nonempty set of assignments, with each anonymous slot named once.
+   *
+   * @minItems 1
+   */
   marks: readonly IAutoMovieFormationStageMarkSet.IMark[];
 }
 

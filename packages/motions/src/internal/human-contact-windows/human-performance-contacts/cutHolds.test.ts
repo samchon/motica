@@ -44,7 +44,7 @@ describe("cutHolds", () => {
       held("cut away too", 2.5, Infinity, 2),
     ];
     const cut: IAutoMovieMotionHumanSegment.IPerson = person(holds);
-    cutHolds(cut, 2, 1.5);
+    cutHolds(cut, 2, 1.5).apply();
     assert.equal(cut.holds, holds);
     assert.deepEqual(
       cut.holds.map(({ prop }: IAutoMovieMotionHumanSegment.IHeld): string => prop),
@@ -58,7 +58,7 @@ describe("cutHolds", () => {
       riding: true,
     });
     const cut: IAutoMovieMotionHumanSegment.IPerson = person([taken]);
-    cutHolds(cut, 2, 1.5);
+    cutHolds(cut, 2, 1.5).apply();
     assert.deepEqual(
       [taken.end, taken.takenBy, taken.riding],
       [Infinity, undefined, undefined],
@@ -76,7 +76,7 @@ describe("cutHolds", () => {
       riding: true,
     });
     const cut: IAutoMovieMotionHumanSegment.IPerson = person([reached, other]);
-    cutHolds(cut, 2, 1.5);
+    cutHolds(cut, 2, 1.5).apply();
     assert.deepEqual(
       cut.holds.map(({
         prop,

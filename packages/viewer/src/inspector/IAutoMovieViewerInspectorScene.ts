@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCapturePlanRequest,
   IAutoMovieInspectionDiagnostics,
   IAutoMovieInspectionDroppedLabel,
@@ -161,7 +162,7 @@ export namespace IAutoMovieViewerInspectorScene {
     labels(placed: ILabels): void;
 
     /** Report a draw failure and clear it on the next successful draw. */
-    error(message: string | null): void;
+    error(message: string | null, findings?: readonly IAutoMovieCaptureAdmissionError[]): void;
 
     /**
      * Findings and coverage of a painted production sample when the subject
@@ -192,6 +193,10 @@ export namespace IAutoMovieViewerInspectorScene {
      * The scene refused a request; `request` is the one it still draws and
      * `message` why.
      */
-    refused(request: IAutoMovieCapturePlanRequest, message: string): void;
+    refused(
+      request: IAutoMovieCapturePlanRequest,
+      message: string,
+      findings?: readonly IAutoMovieCaptureAdmissionError[],
+    ): void;
   }
 }

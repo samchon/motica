@@ -1,11 +1,13 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBowling,
-  IAutoMovieMotionHumanPrecisionDeck,
   IAutoMoviePhysicalFrame,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { UP } from "../reference-frames/UP";
 import { tipOver } from "./readToppled-operations/tipOver";
 
@@ -22,26 +24,40 @@ import { tipOver } from "./readToppled-operations/tipOver";
  * lean is credited as standing.
  * Parameter props: The placed `pins`, each upright on its base with +Y along its
  * axis, and the baked `result` deck whose cache holds them.
- * Returns: The ids of the pins down at the cache end.
- * When a pin has no hull base below its centre of mass, or
- * is missing from the cache.
+ * Returns credited pins and findings for any pin that could not be measured.
  */
 export function readToppled(
   props: IAutoMovieMotionHumanBowling.IReadPinfall,
-): string[] {
+): IAutoMovieResult<string[], IAutoMovieMotionError, string[] | null> {
   const last: IAutoMoviePhysicalFrame = props.result.cache.at(
     props.result.cache.end,
   );
-  return props.pins
-    .filter((pin: IAutoMovieMotionHumanPrecisionDeck.IRigid): boolean => {
-      const root: IAutoMovieRigidTransform | undefined =
-        last.bodies[pin.id]?.root;
-      if (root === undefined)
-        throw new RangeError(`Bowling pin ${pin.id} is not in the deck cache`);
-      return (
-        AutoMovieEngineQuaternion.rotateVector(root.rotation, UP).y <
-        Math.cos(tipOver(pin))
-      );
-    })
-    .map((pin: IAutoMovieMotionHumanPrecisionDeck.IRigid): string => pin.id);
+  const value: string[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  let measured: boolean = false;
+  for (const [index, pin] of props.pins.entries()) {
+    const root: IAutoMovieRigidTransform | undefined = last.bodies[pin.id]?.root;
+    const axis: string = `pins[${index}]`;
+    if (root === undefined) {
+      errors.push(toHumanMotionError({
+        kind: "participant",
+        axis,
+        value: pin.id,
+        reason: `Bowling pin ${pin.id} is not in the deck cache`,
+        fix: "Bake the pin with the deck or select a baked pin.",
+      }, props.result.release + props.result.cache.end));
+      continue;
+    }
+    const tilt = tipOver(pin, axis);
+    if (!tilt.success) {
+      errors.push(...tilt.errors);
+      continue;
+    }
+    measured = true;
+    if (AutoMovieEngineQuaternion.rotateVector(root.rotation, UP).y < Math.cos(tilt.value))
+      value.push(pin.id);
+  }
+  return errors.length === 0
+    ? { success: true, value }
+    : { success: false, value: measured ? value : null, errors };
 }

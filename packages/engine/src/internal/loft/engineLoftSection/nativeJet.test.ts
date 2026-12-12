@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftSectionConnectSpanMixed, IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
@@ -7,7 +9,7 @@ import { create } from "../engineLoftSectionBoundary/create";
 import { read } from "../engineLoftSectionBoundary/read";
 import { jet } from "../engineLoftSectionNative/jet";
 import { jets } from "../engineLoftViewRead/jets";
-import { admitted } from "./admitted";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { nativeJet } from "./nativeJet";
 
 const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
@@ -17,7 +19,7 @@ const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: b },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const view: IAutoMovieLoftViewSource.ISource = {
@@ -39,16 +41,16 @@ const span = (native: unknown): IAutoMovieLoftSectionConnectSpanMixed => ({ nati
 
 describe("nativeJet", () => {
   test("reads a view native law through its station jets", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(nativeJet(span(view), 5)(phi), jet(admitted(jets(view, 5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(nativeJet(span(view), 5), phi), requireLoftSample(jet(admitted(jets(view, 5))), phi));
   });
 
   test("reads a scalar bridge through its interpolated station jets", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(nativeJet(span(bridge), 2.5)(phi), jet(admitted(read(bridge, 2.5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(nativeJet(span(bridge), 2.5), phi), requireLoftSample(jet(admitted(read(bridge, 2.5))), phi));
     // At the bridge's end it reads the exact endpoint inputs.
-    assert.deepEqual(nativeJet(span(bridge), 10)(1.1), jet(at(10))(1.1));
+    assert.deepEqual(requireLoftSample(nativeJet(span(bridge), 10), 1.1), requireLoftSample(jet(at(10)), 1.1));
   });
 
   test("throws the native law's refusal", () => {
-    assert.throws(() => nativeJet(span(bridge), 11), /outside station/);
+    assert.match(readGeometryRefusal(nativeJet(span(bridge), 11)), /outside station/);
   });
 });

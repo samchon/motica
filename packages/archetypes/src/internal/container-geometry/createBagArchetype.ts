@@ -4,7 +4,8 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeBag } from "../../props/AutoMovieArchetypeBag";
 import { BAG_BANDS } from "../handheld-accessories/BAG_BANDS";
 import { BAG_HANDLE } from "./BAG_HANDLE";
@@ -15,6 +16,8 @@ import { BAG_UNITS } from "./BAG_UNITS";
 import { BAG_WALL } from "./BAG_WALL";
 import type { IBagModel } from "./IBagModel";
 import type { IBagPull } from "./IBagPull";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A carried bag: a tote open at the top with handles and a shoulder strap, its
@@ -25,21 +28,25 @@ import type { IBagPull } from "./IBagPull";
 export function createBagArchetype(
   params: AutoMovieArchetypeBag.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBag.Affordance,
   AutoMovieArchetypeBag.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBag.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBag.Dimension>(
       "bag",
       BAG_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeBag.Kind = params.kind;
+  if (!Object.hasOwn(BAG_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, BAG_BANDS);
   const load: number = params.load ?? 0;
-  if (load < 0 || load > BAG_LOADS[kind])
-    throw new AutoMovieArchetypeRefusal({
+  if (!Number.isFinite(load) || load < 0 || load > BAG_LOADS[kind])
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "bag",
       axis: "load",
@@ -52,7 +59,7 @@ export function createBagArchetype(
       },
       reason: `a ${kind} carries up to ${BAG_LOADS[kind]} kg`,
       fix: "give a load the bag carries",
-    });
+    }));
   const drawn: Partial<Record<AutoMovieArchetypeBag.Dimension, number>> =
     draw.dimensions(BAG_BANDS[kind], BAG_BANDS);
   // A suitcase is one of the two cabin limits read whole, its pull handle one of the two heights the study tested.
@@ -61,6 +68,7 @@ export function createBagArchetype(
     params.model,
     BAG_MODELS[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const pull: IBagPull = draw.model<AutoMovieArchetypeBag.Pull>(
     "pull",
     params.pull,
@@ -291,5 +299,5 @@ export function createBagArchetype(
       rides: "telescope",
     });
   }
-  return builder.build(d.mass! + load);
+  return { success: true, value: builder.build(d.mass! + load) };
 }

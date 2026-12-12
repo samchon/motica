@@ -1,7 +1,7 @@
 import type { IAutoMovieResolveContactEvents } from "@automovie/interface";
 
 import type { ContactImpactScanReader } from "./ContactImpactScanReader";
-import type { IContactWeaponReader } from "./IContactWeaponReader";
+import type { ContactWeaponReader } from "./ContactWeaponReader";
 
 /** A weapon admitted once, with its place in live order and its readers. */
 export interface IContactStriking {
@@ -12,6 +12,6 @@ export interface IContactStriking {
   group: number;
   /** Second it becomes live, or `-Infinity`. */
   start: number;
-  sample: IContactWeaponReader | undefined;
+  sample: ContactWeaponReader | undefined;
   scan: ContactImpactScanReader;
 }

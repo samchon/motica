@@ -9,10 +9,18 @@
  * identity.
  */
 export interface IAutoMovieRgb8Image {
-  /** Positive safe-integer columns in pixels; width times height is safe. */
+  /**
+   * Positive safe-integer columns in pixels; width times height is safe.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Positive safe-integer rows in pixels. */
+  /**
+   * Positive safe-integer rows in pixels.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /**

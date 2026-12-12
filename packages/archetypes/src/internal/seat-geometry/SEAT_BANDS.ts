@@ -11,6 +11,41 @@ import { SEAT_BANDS_DATA_STOOL } from "./SEAT_BANDS_DATA_STOOL";
 import { SEAT_BANDS_DATA_WIDTH } from "./SEAT_BANDS_DATA_WIDTH";
 
 /**
+ * The bands every bench shares, with or without a back: the 2010 ADA bench
+ * seat's height and depth, one NKBA place's width and a bench's mass per
+ * place.
+ */
+const BENCH: Readonly<
+  Partial<Record<AutoMovieArchetypeSeat.Dimension, IAutoMovieArchetypeBand>>
+> = {
+  seatHeight: AutoMovieArchetypeBand.metres(
+    0.43,
+    0.485,
+    "2010 ADA Standards 903.5, bench seat 17 to 19 in (430 to 485 mm) above the floor (https://www.access-board.gov/ada/)",
+  ),
+  seatDepth: AutoMovieArchetypeBand.metres(
+    0.51,
+    0.61,
+    "2010 ADA Standards 903.3, bench seat 20 to 24 in (510 to 610 mm) deep (https://www.access-board.gov/ada/)",
+  ),
+  seatWidth: AutoMovieArchetypeBand.metres(
+    0.61,
+    0.61,
+    "NKBA Kitchen Planning Guideline 9, 24 in (610 mm) of width per seated diner (https://kb.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf), applied to a bench place",
+  ),
+  mass: AutoMovieArchetypeBand.of("kg", 6, 12, AutoMovieArchetypeBand.TYPICAL_MASS, true),
+};
+
+/**
+ * A backed bench's back support.
+ */
+const BENCH_BACK: IAutoMovieArchetypeBand = AutoMovieArchetypeBand.metres(
+  0.455,
+  0.455,
+  "2010 ADA Standards 903.4, bench back support to 18 in (455 mm) above the seat (https://www.access-board.gov/ada/)",
+);
+
+/**
  * The band of each free dimension of a seat, by kind, with the source it was
  * read at; `AutoMovieArchetypeSeat.BANDS` is this table.
  */
@@ -94,29 +129,8 @@ export const SEAT_BANDS: Readonly<
     ),
     mass: AutoMovieArchetypeBand.of("kg", 4, 8, AutoMovieArchetypeBand.TYPICAL_MASS, true),
   },
-  bench: {
-    seatHeight: AutoMovieArchetypeBand.metres(
-      0.43,
-      0.485,
-      "2010 ADA Standards 903.5, bench seat 17 to 19 in (430 to 485 mm) above the floor (https://www.access-board.gov/ada/)",
-    ),
-    seatDepth: AutoMovieArchetypeBand.metres(
-      0.51,
-      0.61,
-      "2010 ADA Standards 903.3, bench seat 20 to 24 in (510 to 610 mm) deep (https://www.access-board.gov/ada/)",
-    ),
-    seatWidth: AutoMovieArchetypeBand.metres(
-      0.61,
-      0.61,
-      "NKBA Kitchen Planning Guideline 9, 24 in (610 mm) of width per seated diner (https://kb.nkba.org/uploads/2022/05/Kitchen-Planning-Guidelines.pdf), applied to a bench place",
-    ),
-    backHeight: AutoMovieArchetypeBand.metres(
-      0.455,
-      0.455,
-      "2010 ADA Standards 903.4, bench back support to 18 in (455 mm) above the seat (https://www.access-board.gov/ada/)",
-    ),
-    mass: AutoMovieArchetypeBand.of("kg", 6, 12, AutoMovieArchetypeBand.TYPICAL_MASS, true),
-  },
+  bench: { ...BENCH, backHeight: BENCH_BACK },
+  backlessBench: BENCH,
   sofa: {
     seatHeight: AutoMovieArchetypeBand.metres(0.38, 0.457, SEAT_BANDS_DATA_LOUNGE),
     seatDepth: AutoMovieArchetypeBand.metres(

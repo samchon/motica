@@ -1,14 +1,15 @@
 import type {
   IAutoMovieInteractionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPropFlight,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePlaced as humanPerformanceHoldPreparePlaced } from "../human-contact-windows/human-performance-hold/preparePlaced";
 import { seat as humanPerformanceHoldSeat } from "../human-contact-windows/human-performance-hold/seat";
 import { solve as humanPerformanceHitsSolve } from "../human-hit-resolution/human-performance-hits/solve";
-import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
+import { recordHumanRefusal } from "../human-refusal-diagnostics/recordHumanRefusal";
+import { recordHumanMotionFinding } from "../human-refusal-diagnostics/recordHumanMotionFinding";
 import { settleHumanSegments } from "../limb-swivel/settleHumanSegments";
 import { prepareHumanPropFrame } from "../object-grips/prepareHumanPropFrame";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
@@ -18,13 +19,13 @@ import { indexHumanGripSources } from "../prop-custody/indexHumanGripSources";
 import { prepareSelectFixedHumanCustody } from "../prop-custody/prepareSelectFixedHumanCustody";
 import { prepareSelectHumanFlight } from "../prop-custody/prepareSelectHumanFlight";
 import { solveHumanPerformanceSoft } from "../soft-prop-boundary/solveHumanPerformanceSoft";
-import { beginHumanTether } from "../tethered-props/beginHumanTether";
-import { prepareSweep as humanPropFlightPrepareSweep } from "./human-prop-flight/prepareSweep";
+import { prepareSweep } from "./human-prop-flight/prepareSweep";
 import type { IGripSeats } from "./prepare-human-performance/IGripSeats";
 import { placeGripArrivals } from "./prepare-human-performance/placeGripArrivals";
 import { prepareFlightGripSeats } from "./prepare-human-performance/prepareFlightGripSeats";
 import { prepareHands } from "./prepare-human-performance/prepareHands";
 import { verify } from "./prepare-human-performance/verify";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Prepare a resolved performance, each stage once: each prop's articulation
@@ -45,14 +46,7 @@ export function prepareHumanPerformance(
   self: IHumanPerformanceState,
 ): readonly IAutoMovieInteractionEvent[] {
   for (const { tethered } of self.props)
-    for (const tied of tethered) {
-      try {
-        tied.start = beginHumanTether(self, tied.tether);
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
-      }
-    }
+    for (const tied of tethered) tied.start = tied.begin();
   // Every action is placed, so each carried prop's declarations are indexed
   // once before any grip is seated.
   const carried: ReadonlySet<string> = new Set(
@@ -92,8 +86,8 @@ export function prepareHumanPerformance(
           try {
             grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
           } catch (error) {
-            if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-            warnHumanRefusal(error);
+            if (!(isHumanMotionAbort(error))) throw error;
+            recordHumanRefusal(self, error);
           }
         }
         return grips;
@@ -108,36 +102,32 @@ export function prepareHumanPerformance(
           state.grips!;
         const seat: ((flight: IAutoMovieMotionHumanPropFlight.IFlight) => void) | undefined =
           prepareFlightGripSeats(self, state.prop.subject, grips);
-        let flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] = [];
-        try {
-          flights = humanPropFlightPrepareSweep(self, state, seat)();
-        } catch (error) {
-          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-          warnHumanRefusal(error);
-        }
+        const swept: ReturnType<ReturnType<typeof prepareSweep>> = prepareSweep(self, state, seat)();
+        const flights: readonly IAutoMovieMotionHumanPropFlight.IFlight[] = swept.value;
+        for (const warning of swept.warnings ?? []) recordHumanMotionFinding(self, warning);
+        if (!swept.success) for (const error of swept.errors) recordHumanMotionFinding(self, error);
         state.flights =
           (): readonly IAutoMovieMotionHumanPropFlight.IFlight[] => flights;
         state.activeFlight = prepareSelectHumanFlight(flights, true);
         for (const grip of grips)
-          if (grip.offset === undefined) {
+          if (grip.offset === undefined && grip.caught === undefined && grip.rebound === undefined) {
             try {
               grip.offset = humanPerformanceHoldSeat(self, state.prop.subject, grips, grip);
             } catch (error) {
-              if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-              warnHumanRefusal(error);
+              if (!(isHumanMotionAbort(error))) throw error;
+              recordHumanRefusal(self, error);
             }
           }
         return flights;
       },
     );
-  for (const [i, { prop }] of self.props.entries()) {
-    try {
-      placeGripArrivals(self, prop.subject, held[i]!);
-    } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      warnHumanRefusal(error);
-    }
+  for (const [i, state] of self.props.entries()) {
+    const grips: IAutoMovieMotionHumanPerformanceState.IGrip[] = held[i]!;
+    discardUnseated(state, grips);
+    placeGripArrivals(self, state.prop.subject, grips);
   }
+  for (const seat of seats)
+    seat.unseated = seat.unseated.filter((grip): boolean => grip.offset !== undefined);
   const frames: ReturnType<typeof prepareHumanPropFrame>[] = [];
   for (const [i, state] of self.props.entries()) {
     const prepared: ReturnType<typeof prepareHumanPropFrame> =
@@ -166,21 +156,17 @@ export function prepareHumanPerformance(
   for (const { index, unseated } of settled) {
     const state: IAutoMovieMotionHumanPerformanceState.IPropState = self.props[index]!;
     const subject: string = state.prop.subject;
-    const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] = held[index]!;
+    const grips: IAutoMovieMotionHumanPerformanceState.IGrip[] = held[index]!;
     for (const grip of unseated) {
       try {
         grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip);
       } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
+        if (!(isHumanMotionAbort(error))) throw error;
+        recordHumanRefusal(self, error);
       }
     }
-    try {
-      placeGripArrivals(self, subject, grips);
-    } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      warnHumanRefusal(error);
-    }
+    discardUnseated(state, grips);
+    placeGripArrivals(self, subject, grips);
     const prepared: ReturnType<typeof prepareHumanPropFrame> =
       prepareHumanPropFrame(self, state, grips, flown[index]!, state.custody);
     frames[index] = prepared;
@@ -195,17 +181,36 @@ export function prepareHumanPerformance(
   try {
     hits = humanPerformanceHitsSolve(self);
   } catch (error) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-    warnHumanRefusal(error);
+    if (!(isHumanMotionAbort(error))) throw error;
+    recordHumanRefusal(self, error);
   }
   for (const state of self.props)
     if (state.prop.soft !== undefined) {
+      let solved: ReturnType<typeof solveHumanPerformanceSoft>;
       try {
-        state.soft = solveHumanPerformanceSoft(self, state);
+        solved = solveHumanPerformanceSoft(self, state);
       } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
+        if (!isHumanMotionAbort(error) || error.structural === true) throw error;
+        const diagnostics: IAutoMovieMotionError[] = [];
+        recordHumanRefusal({ diagnostics }, error);
+        solved = { success: false, value: null, errors: diagnostics };
       }
+      state.soft = solved;
+      if (!solved.success) self.diagnostics?.push(...solved.errors);
+      if (solved.warnings !== undefined) self.diagnostics?.push(...solved.warnings);
     }
   return hits;
+}
+
+/** A failed grip cannot displace the prop's last realized custody. */
+function discardUnseated(
+  state: IAutoMovieMotionHumanPerformanceState.IPropState,
+  grips: IAutoMovieMotionHumanPerformanceState.IGrip[],
+): void {
+  let kept: number = 0;
+  for (const grip of grips)
+    if (grip.offset !== undefined) grips[kept++] = grip;
+  if (kept === grips.length) return;
+  grips.length = kept;
+  if (state.prop.motion === undefined) state.custody = prepareSelectFixedHumanCustody(grips);
 }

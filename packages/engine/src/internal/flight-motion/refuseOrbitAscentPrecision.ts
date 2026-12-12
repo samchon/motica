@@ -1,8 +1,8 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /** Report an event or state that cannot be represented on the ascent clock. */
-export function refuseOrbitAscentPrecision(axis: string, value: number): IAutoMovieEngineRefusal<"precision"> {
+export function refuseOrbitAscentPrecision(axis: string, value: number): IKernelRefusal<"precision"> {
   return refuseKernel(
     "precision",
     axis,

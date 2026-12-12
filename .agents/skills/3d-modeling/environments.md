@@ -1,6 +1,6 @@
 # Environments
 
-Build a place, such as a furnished room, a terrain or an outdoor set, from the archetypes environment builders, such as `AutoMovieArchetypeEnvironment` and `AutoMovieArchetypeEnvironmentFurnishing`. Their JSDoc owns their inputs and relations.
+Build a furnished room, terrain or outdoor set with `AutoMovieArchetypeEnvironment` or `AutoMovieArchetypeEnvironmentFurnishing` from `@automovie/archetypes/environments`. Their JSDoc owns their inputs and relations.
 
 ## Choosing the source
 

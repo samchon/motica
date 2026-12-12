@@ -99,7 +99,7 @@ describe("AutoMovieEngineSoftBody aerodynamics", (): void => {
       },
     });
     assert.ok(!malformed.success);
-    const paths: string[] = malformed.violations.map(({ path }): string => path);
+    const paths: string[] = malformed.errors.map(({ path }): string => path);
     assert.ok(paths.includes("$input.aerodynamics.drag"));
     assert.ok(paths.includes("$input.aerodynamics.wind.shear.height"));
   });

@@ -1,4 +1,5 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { createArchetypeError } from "./createArchetypeError";
 
 /**
  * A saved value narrowed to the alternatives one variant makes.
@@ -13,22 +14,20 @@ import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal"
  * @param value The saved value, or undefined when none was given.
  * @param alternatives The variant's own alternatives; none for a variant that
  *   has none.
- * @returns The matching alternative, or undefined when no value was given.
- * @throws {AutoMovieArchetypeRefusal} When a value is given that is not one of
- *   the alternatives.
+ * @returns The admitted alternative or a finding for an unknown value.
  */
 export function admitVariantOption<Value extends string, Narrow extends Value>(
   archetype: string,
   axis: string,
   value: Value | undefined,
   alternatives: readonly Narrow[],
-): Narrow | undefined {
-  if (value === undefined) return undefined;
+): AutoMovieArchetype.IAdmission<Narrow | undefined> {
+  if (value === undefined) return { success: true, value: undefined };
   const found: Narrow | undefined = alternatives.find(
     (alternative: Narrow): boolean => alternative === value,
   );
-  if (found !== undefined) return found;
-  throw new AutoMovieArchetypeRefusal({
+  if (found !== undefined) return { success: true, value: found };
+  return { success: false, value: null, errors: [createArchetypeError({
     kind: "parameter",
     archetype,
     axis,
@@ -36,5 +35,5 @@ export function admitVariantOption<Value extends string, Narrow extends Value>(
     feasible: { kind: "alternatives", values: alternatives },
     reason: `${axis} "${value}" is not one this variant makes`,
     fix: `set ${axis} to one of the listed values`,
-  });
+  })] };
 }

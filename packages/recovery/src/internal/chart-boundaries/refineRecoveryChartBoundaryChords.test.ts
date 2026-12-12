@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryChartBoundaryChordsRefinement } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { refineRecoveryChartBoundaryChords } from "./refineRecoveryChartBoundaryChords";
 
 describe("refineRecoveryChartBoundaryChords", (): void => {
@@ -21,7 +22,7 @@ describe("refineRecoveryChartBoundaryChords", (): void => {
   };
 
   test("splits a chord between two vertices of one side at its midpoint in both incident triangles", (): void => {
-    const refined = refineRecoveryChartBoundaryChords(bulge);
+    const refined = requireRecoveryValue(refineRecoveryChartBoundaryChords(bulge));
     assert.equal(refined.subdividedChords, 1);
     assert.equal(refined.verticesMm.length, 6);
     assert.deepEqual(refined.verticesMm[5], [2, 0, 0]);
@@ -38,7 +39,7 @@ describe("refineRecoveryChartBoundaryChords", (): void => {
   });
 
   test("leaves a chart without same-side chords unchanged", (): void => {
-    const unchanged = refineRecoveryChartBoundaryChords(square);
+    const unchanged = requireRecoveryValue(refineRecoveryChartBoundaryChords(square));
     assert.equal(unchanged.subdividedChords, 0);
     assert.deepEqual(unchanged.triangles, square.triangles);
     assert.deepEqual(unchanged.vertexKeys, square.vertexKeys);
@@ -46,6 +47,10 @@ describe("refineRecoveryChartBoundaryChords", (): void => {
 
   test("refuses a same-side chord without two incident triangles", (): void => {
     const triangles: [number, number, number][] = [[0, 4, 1], [0, 2, 3]];
-    assert.throws(() => refineRecoveryChartBoundaryChords({ ...bulge, triangles }), /exactly two coherent incidents/u);
+    const result = refineRecoveryChartBoundaryChords({ ...bulge, triangles });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.path, "$input.triangles");
+    assert.match(result.errors[0]!.reason, /exactly two coherent incidents/u);
   });
 });

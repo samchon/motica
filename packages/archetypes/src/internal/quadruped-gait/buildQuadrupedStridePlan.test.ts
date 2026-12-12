@@ -6,11 +6,14 @@ import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArc
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { HORSE_STANCE } from "../quadruped-anatomy/HORSE_STANCE";
 import type { IQuadrupedRideClockClock } from "../quadruped-placement/IQuadrupedRideClockClock";
-import type { IQuadrupedRideClockTimingReader } from "../quadruped-placement/IQuadrupedRideClockTimingReader";
+import type { QuadrupedRideClockTimingReader } from "../quadruped-placement/QuadrupedRideClockTimingReader";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import { buildQuadrupedStridePlan } from "./buildQuadrupedStridePlan";
+import { createQuadrupedRideClock } from "../quadruped-placement/createQuadrupedRideClock";
 import type { IQuadrupedStridePlanPlan } from "./IQuadrupedStridePlanPlan";
 import type { IQuadrupedStridePlanStride } from "./IQuadrupedStridePlanStride";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function gait(phases: Record<AutoMovieArchetypeQuadrupedBody.Limb, number>): AutoMovieArchetypeQuadrupedGait.IGait {
   return {
@@ -42,17 +45,18 @@ const SPECIES: AutoMovieArchetypeQuadruped.ISpecies = {
 };
 
 // 12 m straight at an even 3 m/s, four seconds long.
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = planArchetypeTrajectoryLegs("horse", {
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 12 }],
   cruise: 3,
   startSpeed: 3,
   endSpeed: 3,
-});
+}));
 
 /** A clock with no holds whose every gait strides each `period` seconds at duty one half. */
 function clock(period: number): IQuadrupedRideClockClock {
-  const timing: IQuadrupedRideClockTimingReader = (): AutoMovieArchetypeQuadrupedGait.ITiming => ({ stride: period, deviation: 0, duty: 0.5 });
+  const timing: QuadrupedRideClockTimingReader = (): ReturnType<QuadrupedRideClockTimingReader> =>
+    ({ success: true, value: { stride: period, deviation: 0, duty: 0.5 } });
   return {
     start: 0,
     end: 4,
@@ -90,7 +94,27 @@ function near(actual: number, expected: number, label: string): void {
 }
 
 describe("buildQuadrupedStridePlan", (): void => {
-  const steady: IQuadrupedStridePlanPlan = buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK);
+  test("keeps every finding from the selected clock and ignores unavailable unused gaits", (): void => {
+    const ride: IQuadrupedRideClockClock = createQuadrupedRideClock(
+      SPECIES,
+      { start: { x: 0, z: 0, heading: 0 }, legs: [{ kind: "straight", length: 12 }], cruise: 3 },
+      PLAN,
+      2,
+      1,
+    );
+    const choice: IQuadrupedStridePlanStride = { gait: "canter", lead: "left" };
+    const plan: ReturnType<typeof buildQuadrupedStridePlan> = buildQuadrupedStridePlan(
+      SPECIES, ride, (): IQuadrupedStridePlanStride => choice, choice,
+    );
+    assert.ok(!plan.success);
+    assert.equal(plan.value, null);
+    assert.deepEqual(plan.errors.map(({ path, value }) => [path, value]), [
+      ["$input.tempo", 2],
+      ["$input.gait", "canter"],
+    ]);
+  });
+
+  const steady: IQuadrupedStridePlanPlan = requireArchetypeFixture(buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK));
 
   test("advances one stride each period and maps phase and film second both ways", (): void => {
     near(steady.total, 8, "total");
@@ -113,29 +137,38 @@ describe("buildQuadrupedStridePlan", (): void => {
   });
 
   test("lands a moved landing at its phase and refuses one past its neighbours", (): void => {
-    near(buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK, [{ limb: "leftHind", index: 2, phase: 2.9 }]).landing("leftHind", 2), 2.9, "moved");
-    assert.throws(
-      (): IQuadrupedStridePlanPlan => buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK, [{ limb: "leftHind", index: 2, phase: 3.8 }]),
-      RangeError,
+    const moved: IQuadrupedStridePlanPlan = requireArchetypeFixture(
+      buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK, [{ limb: "leftHind", index: 2, phase: 2.9 }]),
+    );
+    near(moved.landing("leftHind", 2), 2.9, "moved");
+    assertArchetypeRefused(
+      buildQuadrupedStridePlan(SPECIES, clock(0.5), walking, WALK, [{ limb: "leftHind", index: 2, phase: 3.8 }]),
+      {
+        axis: "gait.landings[0].phase",
+        value: 3.8,
+        feasible: { kind: "range", minimum: 1.75, maximum: 3.75, open: "both", unit: "cycles" },
+      },
     );
   });
 
   test("lands rein-back strides on alternating diagonals", (): void => {
     const back: IQuadrupedStridePlanStride = { gait: "walk", lead: "left", reinBack: true };
-    const plan: IQuadrupedStridePlanPlan = buildQuadrupedStridePlan(SPECIES, clock(0.5), (): IQuadrupedStridePlanStride => back, back);
+    const plan: IQuadrupedStridePlanPlan = requireArchetypeFixture(
+      buildQuadrupedStridePlan(SPECIES, clock(0.5), (): IQuadrupedStridePlanStride => back, back),
+    );
     for (const [limb, phase] of [["leftFore", 0], ["rightFore", 0.5], ["leftHind", 0.5], ["rightHind", 0]] as const)
       near(plan.landing(limb, 2), 2 + phase, limb);
   });
 
   test("turns the landing pattern at a change of gait by the change's shift", (): void => {
     // walk to trot at equal duties one half: the shift is 0.125 (see shiftQuadrupedGaitChange).
-    const plan: IQuadrupedStridePlanPlan = buildQuadrupedStridePlan(
+    const plan: IQuadrupedStridePlanPlan = requireArchetypeFixture(buildQuadrupedStridePlan(
       SPECIES,
       clock(0.5),
       (state: AutoMovieArchetypeTrajectory.IState): IQuadrupedStridePlanStride =>
         state.distance >= 6 ? { gait: "trot", lead: "left" } : WALK,
       WALK,
-    );
+    ));
     let change: number = 0;
     while (plan.strideOf(change).gait === "walk") change++;
     near(plan.landing("leftFore", change - 1), change - 1, "before");
@@ -144,9 +177,9 @@ describe("buildQuadrupedStridePlan", (): void => {
   });
 
   test("refuses a stride too short for the phase plan's cells", (): void => {
-    assert.throws(
-      (): IQuadrupedStridePlanPlan => buildQuadrupedStridePlan(SPECIES, clock(0.001), walking, WALK),
-      { name: "AutoMovieArchetypeRefusal", axis: "gait.phasePlan" },
+    assertArchetypeRefused(
+      buildQuadrupedStridePlan(SPECIES, clock(0.001), walking, WALK),
+      { axis: "gait.phasePlan" },
     );
   });
 });

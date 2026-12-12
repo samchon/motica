@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieConstructionProfile } from "./IAutoMovieConstructionProfile";
 import type { IAutoMovieConstructionProfilePhase } from "./IAutoMovieConstructionProfilePhase";
 import type { IAutoMovieSolidAtlas } from "./IAutoMovieSolidAtlas";
@@ -39,25 +41,25 @@ export namespace IAutoMoviePreparedConstructionProfile {
      * Read the active loop IDs in declaration order at a finite physical
      * millimetre station. The reader checks each adjacent endpoint pair there.
      * An outside station, unavailable loop or failed endpoint comparison
-     * throws.
+     * supplies geometry findings.
      */
-    section(station: number): readonly string[];
+    section(station: number): IAutoMovieResult<readonly string[], IAutoMovieGeometryError, null>;
 
     /**
      * Read world value and phase derivatives for the named piece at a finite
      * physical millimetre station and normalized coordinate in [0, 1]. Failure
-     * to resolve the chart or its first phase derivative throws, as do operands
-     * or world results that overflow. Second phase derivative can be null.
+     * to resolve the chart or its first phase derivative supplies geometry
+     * findings. Second phase derivative can be null.
      */
     phase(
       piece: string,
       station: number,
       coordinate: number,
-    ): IAutoMovieConstructionProfilePhase.IReading;
+    ): IAutoMovieResult<IAutoMovieConstructionProfilePhase.IReading, IAutoMovieGeometryError, null>;
 
     /**
      * Check a region and piece at a millimetre station and normalized piece
-     * coordinate in [0, 1]. Unknown IDs throw. A known chart outside the region
+     * coordinate in [0, 1]. Unknown IDs supply geometry findings. A known chart outside the region
      * or with a nonfinite coordinate returns false. A resolved trim receives
      * the original clock.
      */
@@ -66,6 +68,6 @@ export namespace IAutoMoviePreparedConstructionProfile {
       piece: string,
       station: number,
       coordinate: number,
-    ): boolean;
+    ): IAutoMovieResult<boolean, IAutoMovieGeometryError, null>;
   }
 }

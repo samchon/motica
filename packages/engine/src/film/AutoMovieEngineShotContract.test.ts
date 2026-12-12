@@ -6,6 +6,7 @@ import type {
   IAutoMovieBeatEndActorState,
   IAutoMovieBeatEndState,
   IAutoMovieDefinedShotContract,
+  IAutoMovieEngineShotRuntime,
   IAutoMovieGait,
   IAutoMovieKeyframe,
   IAutoMovieMotion,
@@ -23,6 +24,7 @@ import {
   AutoMovieEnginePerformance,
   AutoMovieEngineShot,
   AutoMovieEngineShotContract,
+  AutoMovieEngineStage,
 } from "../index";
 import { createSkeleton } from "../internal/test/archetypes/createSkeleton";
 import {
@@ -75,14 +77,27 @@ function stageOf(
   });
 }
 
+const LOWER_CROSSING: readonly IAutoMovieStageSupportWindow[] = [
+  { from: 0, surfaces: ["path"] },
+  { from: 0.52, surfaces: ["threshold", "room"] },
+  { from: 0.7, surfaces: ["room"] },
+];
+
 /** Compile the actual staged walk and frame actions against a bent-leg fixture. */
 function compileSupport(
   stage: IAutoMovieStage,
   targetX: number,
   {
+    plants,
     previous,
     seconds = 1,
-  }: { previous?: IAutoMovieBeatEndState; seconds?: number } = {},
+    synthesisSpeed = 0.25,
+  }: {
+    plants?: IAutoMovieEngineShotRuntime["plants"];
+    previous?: IAutoMovieBeatEndState;
+    seconds?: number;
+    synthesisSpeed?: number;
+  } = {},
 ): ReturnType<typeof AutoMovieEngineShotContract.compileDefinedShot> {
   const rig: IAutoMovieSkeleton = createSkeleton();
   rig.bones.find(
@@ -110,7 +125,7 @@ function compileSupport(
           gaits: [walk],
           position: actor.position,
           facingDeg: actor.facingDeg,
-          speed: 0.25,
+          speed: synthesisSpeed,
           eyeHeight: 1.6,
           restPose: makePose([]),
         },
@@ -216,6 +231,7 @@ function compileSupport(
       synthesize: AutoMovieEnginePerformance.makeActorSynthesizer(contexts, positions),
       skeleton: (): IAutoMovieSkeleton => rig,
       frameFormat: { width: 1920, height: 1080 },
+      plants,
       previous,
     },
   });
@@ -329,7 +345,6 @@ describe("AutoMovieEngineShotContract.realizeShotContract", (): void => {
     ];
     const result = AutoMovieEngineShotContract.realizeShotContract({
       contract,
-      production: null,
       frameFormat: { width: 640, height: 360 },
       world: null,
       formations: new Map(),
@@ -378,19 +393,94 @@ describe("AutoMovieEngineShotContract.realizeShotContract", (): void => {
           cameraMotion: null,
         },
       },
-      collisions: [],
     });
-    assert.ok(result.realization.opening[0]!.passed, "offset opening, including the held override");
-    assert.deepEqual(result.realization.closing[0]!.predicates.map(({ passed }) => passed), [true, true, false, false], "midpoint binds the first result and unavailable clips fail separately");
-    assert.deepEqual(result.realization.closing[0]!.predicates
+    assert.ok(!result.success);
+    assert.ok(result.value.opening[0]!.passed, "offset opening, including the held override");
+    assert.deepEqual(result.value.closing[0]!.predicates.map(({ passed }) => passed), [true, true, false, false], "midpoint binds the first result and unavailable clips fail separately");
+    assert.deepEqual(result.value.closing[0]!.predicates
         .slice(2)
         .map(({ actual }) => actual), [null, null], "neither unavailable clip supplied a position");
-    assert.ok(result.realization.camera.every(({ passed }) => passed), "other subjects do not block the actor on either camera key");
+    assert.ok(result.value.camera.every(({ passed }) => passed), "other subjects do not block the actor on either camera key");
+    assert.deepEqual(
+      result.errors.map(({ path, value, reason }) => [path, value, reason]),
+      [
+        [`$shot.compiled.motions[${unusedCount + 2}].keyframes`, "bad", 'motion "bad" must have keyframes to sample'],
+        ["$shot.compiled.motions", "absent", 'motion "absent" is absent'],
+      ],
+    );
     assert.deepEqual(unusedIdReads, unusedCount, "each unrelated id is inspected once");
   });
 });
 
 describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
+  test("carries the refused locomotion speed from the reference synthesizer into the shot result", (): void => {
+    const compiled = compileSupport(stageOf(LOWER_CROSSING, 0), 0.25, {
+      synthesisSpeed: 0,
+    });
+    assert.ok(!compiled.success);
+    assert.equal(compiled.value, null);
+    assert.deepEqual(compiled.errors.map(({ phase, cause }) => [
+      phase, cause?.path, cause?.value, cause?.location?.subject,
+    ]), [
+      ["performance", "$input.speed", 0, "knightA"],
+      ["performance", "$input.speed", 0, "knightB"],
+    ]);
+    for (const finding of compiled.errors) {
+      assert.equal(finding.cause?.reason, "Locomotion speed must be positive.");
+      assert.equal(finding.cause?.fix, "Request a positive speed in metres per second.");
+    }
+  });
+
+  test("preserves measured shot and beat state on a duplicate carried plant entry", (): void => {
+    const stage = stageOf(LOWER_CROSSING, 0);
+    const compiled = compileSupport(stage, 0.25, {
+      plants: [
+        { node: "departed", plants: [] },
+        { node: "departed", plants: [] },
+      ],
+    });
+    assert.equal(compiled.success, false);
+    assert.deepEqual(
+      compiled.errors.map(({ code, cause }) => [code, cause?.path, cause?.value]),
+      [["continuity-invalid", "$input.runtime.plants[1].node", "departed"]],
+    );
+    assert.ok(compiled.value?.continuity);
+    assert.equal(compiled.value.source.scene.id, stage.scene.id);
+    assert.deepEqual(compiled.value.continuity.opening.actors.map(({ node }) => node), [
+      "knightA", "knightB",
+    ]);
+    const lower = compiled.value.continuity.closing.actors.find(({ node }) => node === "knightA");
+    assert.ok(lower && nclose(lower.transform.translation.x, 0.25));
+  });
+
+  test("preserves both original staging causes in the registered shot result", (): void => {
+    const stage: IAutoMovieStage = makeStagingWrite({
+      set: [{
+        node: "chair",
+        model: "chair",
+        position: { x: 1, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 2 },
+        scale: 0,
+      }],
+    });
+    const source: ReturnType<typeof AutoMovieEngineStage.stageScene> =
+      AutoMovieEngineStage.stageScene(makeScriptWrite(), stage);
+    assert.equal(source.success, false);
+    assert.deepEqual(source.errors.map(({ domain, kind, path }) => [domain, kind, path]), [
+      ["constraint", "range", "$input.set[0].rotation"],
+      ["constraint", "range", "$input.set[0].scale"],
+    ]);
+
+    const compiled: ReturnType<typeof compileSupport> = compileSupport(stage, 0);
+    assert.equal(compiled.success, false);
+    assert.equal(compiled.value, null);
+    assert.deepEqual(compiled.errors.map(({ phase, code }) => [phase, code]), [
+      ["stage", "stage-invalid"],
+      ["stage", "stage-invalid"],
+    ]);
+    assert.deepEqual(compiled.errors.map(({ cause }) => cause), source.errors);
+  });
+
   /**
    * Actor ground follows a named floor and crossing on the normal shot path.
    *
@@ -405,20 +495,17 @@ describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
    * @evidence contracts/development/testing.md#independent-expectations The two constant floors are three metres apart, the moving endpoints are authored, and the lower seam is 0.13 m; no height query supplies the expected values. The rig is a synthetic leg for a portable support oracle rather than a claim about human stair biomechanics.
    */
   test("actor ground follows a named floor and crossing on the normal shot path", (): void => {
-    const crossing: readonly IAutoMovieStageSupportWindow[] = [
-      { from: 0, surfaces: ["path"] },
-      { from: 0.52, surfaces: ["threshold", "room"] },
-      { from: 0.7, surfaces: ["room"] },
-    ];
+    const crossing = LOWER_CROSSING;
     const first = compileSupport(stageOf(crossing, 0), 0.25);
     if (first.success === false)
-      throw new Error(JSON.stringify(first.diagnostics));
+      throw new Error(JSON.stringify(first.errors));
+    assert.ok(first.value !== null);
     const lower: IAutoMovieBeatEndActorState =
-      first.continuity.closing.actors.find(
+      first.value.continuity.closing.actors.find(
         (actor: IAutoMovieBeatEndActorState): boolean => actor.node === "knightA",
       )!;
     const upper: IAutoMovieBeatEndActorState =
-      first.continuity.closing.actors.find(
+      first.value.continuity.closing.actors.find(
         (actor: IAutoMovieBeatEndActorState): boolean => actor.node === "knightB",
       )!;
     assert.ok(vclose(lower.transform.translation, { x: 0.25, y: 0, z: 0 }) &&
@@ -432,7 +519,7 @@ describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
         nclose(lowerPin.y, 0) &&
         upperPin !== undefined &&
         nclose(upperPin.y, 3), "each foot is planted on its own selected floor");
-    assert.ok(first.source.motions.some((motion: IAutoMovieMotion): boolean =>
+    assert.ok(first.value.source.motions.some((motion: IAutoMovieMotion): boolean =>
         motion.keyframes.some(
           (frame: IAutoMovieMotion["keyframes"][number]): boolean =>
             frame.time === 0.7,
@@ -448,13 +535,14 @@ describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
         0.25,
       ),
       0.4,
-      { previous: first.continuity.closing },
+      { previous: first.value.continuity.closing },
     );
-    if (next.success === false) throw new Error(JSON.stringify(next.diagnostics));
-    const opening = next.continuity.opening.actors.find(
+    if (next.success === false) throw new Error(JSON.stringify(next.errors));
+    assert.ok(next.value !== null);
+    const opening = next.value.continuity.opening.actors.find(
       (actor: IAutoMovieBeatEndActorState): boolean => actor.node === "knightA",
     )!;
-    const closing = next.continuity.closing.actors.find(
+    const closing = next.value.continuity.closing.actors.find(
       (actor: IAutoMovieBeatEndActorState): boolean => actor.node === "knightA",
     )!;
     assert.ok(lowerPin !== undefined &&
@@ -467,14 +555,15 @@ describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
       0.25,
     );
     assert.ok(unavailable.success === false &&
-        unavailable.diagnostics.some(
+        unavailable.errors.some(
           (issue): boolean =>
+            issue.domain === "authoring" &&
             issue.phase === "stage" &&
             issue.path === "$input.actors[0].support[0].surfaces[0]",
         ), "nonwalkable support names the stage reference");
     const uncovered = compileSupport(stageOf(crossing, 0, 0.65), 0.25);
     assert.ok(uncovered.success === false &&
-        uncovered.diagnostics.some(
+        uncovered.errors.some(
           (issue): boolean =>
             issue.phase === "performance" &&
             issue.path === '$compiled["knightA"].support',
@@ -490,11 +579,11 @@ describe("AutoMovieEngineShotContract.compileDefinedShot", (): void => {
     wrongLevel.actors[0]!.position.y = 3;
     const aboveFloor = compileSupport(wrongLevel, 0.5, { seconds: 2 });
     assert.ok(aboveFloor.success === false &&
-        aboveFloor.diagnostics.some(
+        aboveFloor.errors.some(
           (issue): boolean =>
             issue.phase === "performance" &&
             issue.path === '$compiled["knightA"].support' &&
-            issue.fact.includes("full gait cycle must meet"),
+            issue.reason.includes("full gait cycle must meet"),
         ), "a second scoped cycle must reach its floor even after planting on the first");
   });
 });

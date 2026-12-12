@@ -5,14 +5,33 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 import type { AutoMovieMotionHumanWorkout } from "../../exercise/AutoMovieMotionHumanWorkout";
 import { prepareWorkoutDance } from "./prepareWorkoutDance";
 
-const dance = (body: IAutoMovieMotionHumanBody, params: AutoMovieMotionHumanWorkout.IDance) =>
-  prepareWorkoutDance(motionActionContext<AutoMovieMotionHumanWorkout.IDance>(body, params));
+const dance = (
+  body: IAutoMovieMotionHumanBody,
+  params: AutoMovieMotionHumanWorkout.IDanceSteps | AutoMovieMotionHumanWorkout.IDancePlanted,
+) =>
+  requireMotionValue(prepareWorkoutDance(
+    motionActionContext<AutoMovieMotionHumanWorkout.IDanceSteps | AutoMovieMotionHumanWorkout.IDancePlanted>(body, params),
+  ));
 
 describe("prepareWorkoutDance", () => {
+  test("reports a refused stepping extent before placing feet", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const outcome: ReturnType<typeof prepareWorkoutDance> = prepareWorkoutDance(
+      motionActionContext<AutoMovieMotionHumanWorkout.IDanceSteps>(body, {
+        kind: "stepTouch", manner: { intensity: 0 },
+      }),
+    );
+    assert.ok(!outcome.success);
+    assert.equal(outcome.value, null);
+    assert.equal(outcome.errors[0]?.axis, "manner.intensity");
+    assert.equal(outcome.errors[0]?.value, 0);
+  });
+
   test("adds one beat period per added count", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     for (const bpm of [120, 90]) {

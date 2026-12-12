@@ -3,9 +3,13 @@ import type {
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSegment,
   IAutoMoviePhysicalShape,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { isPhysicalActuatorChain } from "../physical-contact-targets/isPhysicalActuatorChain";
+import { PHYSICAL_SIMULATION_ADMITTED } from "../physical-simulation/PHYSICAL_SIMULATION_ADMITTED";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import type { ITaggedPhysicalPointReference } from "./ITaggedPhysicalPointReference";
 import { tagPhysicalPointReference } from "./tagPhysicalPointReference";
 
@@ -15,19 +19,26 @@ export function admitPhysicalPointBounds(
   body: string,
   bounds: readonly IAutoMoviePhysicalPointBound[],
   ids: string[],
-): void {
+): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
   /*
    * Admit candidate-relative point intervals without inventing anatomy, axes or a
    * goal point.
    */
-  if (bounds.length > 256) throw new Error("Invalid point relationship budget");
+  if (bounds.length > 256)
+    return refusePhysicalSimulation({
+      kind: "budget", path: "$input.pointBounds", value: bounds.length,
+      expected: "at most 256 point relationships",
+      reason: "The requested point relationships exceed the target work budget.",
+      fix: "Reduce the number of authored point relationships.",
+      location: { subject: body },
+    });
   const profile: IAutoMoviePhysicalProfile | undefined = Object.hasOwn(
     profiles,
     body,
   )
     ? profiles[body]
     : undefined;
-  for (const bound of bounds) {
+  for (const [index, bound] of bounds.entries()) {
     const point: ITaggedPhysicalPointReference = tagPhysicalPointReference(
       bound.reference,
     );
@@ -63,7 +74,14 @@ export function admitPhysicalPointBounds(
       bound.iterations > 32 ||
       bound.tolerance <= 0
     )
-      throw new Error("Invalid physical point relationship");
+      return refusePhysicalSimulation({
+        kind: "relationship", path: `$input.pointBounds[${index}]`, value: bound,
+        expected: "a unique id, declared source and reference geometry, a unit axis, and an ordered solve interval",
+        reason: "The point relationship cannot be prepared for its declared bodies.",
+        fix: "Correct the named geometry, actuator chain, axis or point interval.",
+        location: { subject: body },
+      });
     ids.push(bound.id);
   }
+  return PHYSICAL_SIMULATION_ADMITTED;
 }

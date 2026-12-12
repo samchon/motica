@@ -141,18 +141,18 @@ describe("readCaptureRetainedFrames", () => {
       assert.deepEqual(lookup.frames, [
         {
           success: true,
-          frame: 3,
-          file: path.join(root, "frame-3.png"),
-          fileSha256: hash(still),
-          bytes: still,
-          inspection: "",
-          presentation: { ticks: 500, timeBase: [1, 1000] },
+          value: {
+            frame: 3,
+            picture: {
+              file: path.join(root, "frame-3.png"),
+              fileSha256: hash(still),
+              bytes: still,
+              inspection: "",
+              presentation: { ticks: 500, timeBase: [1, 1000] },
+            },
+          },
         },
-        {
-          success: false,
-          frame: 4,
-          reason: "The stored PNG does not match its byte digest.",
-        },
+        unavailable(4, "The stored PNG does not match its byte digest."),
       ]);
       assert.deepEqual(
         await fs.readFile(path.join(root, "record.json")),
@@ -201,12 +201,12 @@ describe("readCaptureRetainedFrames", () => {
             fromFrame: frame,
             endFrame: frame + 1,
           });
-        assert.deepEqual(lookup.frames, [{ success: false, frame, reason }]);
+        assert.deepEqual(lookup.frames, [unavailable(frame, reason)]);
       }
     });
   });
 
-  test("refuses a changed record, another subject or stream, an incomplete record and a drawn query of a decoded record", async () => {
+  test("refuses a changed record, another subject or stream, an incomplete record, a record that is not JSON and a drawn query of a decoded record", async () => {
     await withRoot(async (root: string): Promise<void> => {
       const rows: readonly IRow[] = [
         { frame: 3, file: "frame-3.png", fileSha256: hash(still) },
@@ -240,6 +240,16 @@ describe("readCaptureRetainedFrames", () => {
       await assert.rejects(
         readCaptureRetainedFrames({ ...props, recordSha256: running }),
         /complete subject clip/u,
+      );
+      // The expected digest of bytes that are not JSON names the record.
+      const text: Buffer = Buffer.from("not json");
+      await fs.writeFile(path.join(root, "record.json"), text);
+      await assert.rejects(
+        readCaptureRetainedFrames({ ...props, recordSha256: hash(text) }),
+        (error: unknown): boolean =>
+          error instanceof Error &&
+          error.message === `${path.join(root, "record.json")} is not JSON` &&
+          error.cause instanceof SyntaxError,
       );
     });
   });
@@ -291,11 +301,15 @@ describe("readCaptureRetainedFrames", () => {
       }
       const expected = (inspection: string): AutoMovieCliCaptureTypes.RetainedFrame => ({
         success: true,
-        frame: 3,
-        file: path.join(root, "frame-3.png"),
-        fileSha256: hash(still),
-        bytes: still,
-        inspection,
+        value: {
+          frame: 3,
+          picture: {
+            file: path.join(root, "frame-3.png"),
+            fileSha256: hash(still),
+            bytes: still,
+            inspection,
+          },
+        },
       });
       assert.deepEqual((await lookup("subject=hero")).frames, [expected("")]);
       assert.deepEqual((await lookup("subject=hero&label=hero")).frames, [
@@ -305,3 +319,17 @@ describe("readCaptureRetainedFrames", () => {
     });
   });
 });
+
+function unavailable(frame: number, reason: string): AutoMovieCliCaptureTypes.IUnavailableFrame {
+  return {
+    success: false,
+    value: { frame, picture: null },
+    errors: [{
+      domain: "inspection", kind: "retained-frame", severity: "error",
+      path: `frames[${frame}]`, value: frame,
+      expected: "One checked PNG at the requested frame address",
+      reason,
+      fix: "Select the recorded view, pass and source or capture this frame again",
+    }],
+  };
+}

@@ -4,6 +4,7 @@ import type { IAutoMovieProductionCheckCaptureSecond } from "./IAutoMovieProduct
 import type { IAutoMovieProductionCheckDelivery } from "./IAutoMovieProductionCheckDelivery";
 import type { IAutoMovieProductionCheckMeasurement } from "./IAutoMovieProductionCheckMeasurement";
 import type { IAutoMovieProductionCheckReview } from "./IAutoMovieProductionCheckReview";
+import type { IAutoMovieProductionCheckValidation } from "./IAutoMovieProductionCheckValidation";
 
 /**
  * A production subject and its authored verification criteria. A subject can
@@ -57,7 +58,11 @@ export namespace IAutoMovieProductionCheck {
 
   /** Nonempty half-open interval of output frames for a review criterion. */
   export interface IReviewFrames {
-    /** Nonnegative first required output frame, inclusive. */
+    /**
+     * Nonnegative first required output frame, inclusive.
+     *
+     * @minimum 0
+     */
     readonly fromFrame: number;
 
     /** Exclusive end, greater than the first required frame. */
@@ -74,14 +79,15 @@ export namespace IAutoMovieProductionCheck {
   }
 
   /**
-   * Supported authored criterion union covering scalar measurement and three
-   * retained artifact observations.
+   * Supported authored criteria, including scoped execution and retained
+   * artifact observations.
    */
   export type ICheck =
     | IAutoMovieProductionCheckMeasurement
     | IAutoMovieProductionCheckCapture
     | IAutoMovieProductionCheckDelivery
-    | IAutoMovieProductionCheckReview;
+    | IAutoMovieProductionCheckReview
+    | IAutoMovieProductionCheckValidation;
 
   /**
    * Current scoped criterion outcome with stage membership and an owning
@@ -139,6 +145,9 @@ export namespace IAutoMovieProductionCheck {
      * path supporting the reported state.
      */
     readonly evidence?: string;
+
+    /** Current SDK report and findings for a headless validation criterion. */
+    readonly validation?: IAutoMovieProductionCheckValidation.IResult;
 
     /** Whether the requested stage names this criterion as required. */
     readonly required: boolean;

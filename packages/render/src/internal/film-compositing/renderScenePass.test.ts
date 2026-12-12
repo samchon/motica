@@ -210,11 +210,13 @@ describe("shadow admission", (): void => {
    * 1. Casting point VSM refuses, including hidden lights, while adjacent PCF,
    *    disabled VSM and noncasting point VSM remain supported.
    * 2. Directional, spot and non-shadow light populations retain supported VSM.
-   * 3. Scene-owned and inherited host VSM refuse before changing host state;
-   *    structural guides bypass shadows and restore the original policy.
+   * 3. Scene-owned VSM refuses before changing host state; a beauty pass
+   *    without an environment and a structural guide draw no shadow map, so the
+   *    host's own VSM filter refuses neither, and both restore the original
+   *    policy.
    *
    */
-  test("refuses a point light under VSM before writing policy or asking for the draw", (): void => {
+  test("refuses a point light under the scene's VSM before writing policy or asking for the draw", (): void => {
     const scene: THREE.Scene<THREE.Object3DEventMap> = new THREE.Scene(),
       point: THREE.PointLight = new THREE.PointLight();
     point.name = "point-caster";
@@ -314,19 +316,12 @@ describe("shadow admission", (): void => {
         renderer.shadowMap.type === THREE.PCFShadowMap,
     );
     renderer.shadowMap.type = THREE.VSMShadowMap;
-    failed = false;
-    try {
-      AutoMovieRenderScenePass.render(
-        renderer,
-        scene,
-        new THREE.Camera(),
-        undefined,
-        "beauty",
-      );
-    } catch {
-      failed = true;
-    }
-    assert.ok(failed && draws === 0,
+    AutoMovieRenderScenePass.render(
+      renderer,
+      scene,
+      new THREE.Camera(),
+      undefined,
+      "beauty",
     );
     AutoMovieRenderScenePass.render(
       renderer,
@@ -336,7 +331,7 @@ describe("shadow admission", (): void => {
       "normal",
     );
     assert.deepEqual([draws, renderer.shadowMap.enabled, renderer.shadowMap.type],
-      [1, true, THREE.VSMShadowMap],
+      [2, true, THREE.VSMShadowMap],
     );
   });
 });

@@ -64,6 +64,9 @@ export interface IWalkStepsPelvisScope {
    */
   raised: number;
 
+  /** Whether this gait keeps the forefoot through turns and arrival. */
+  forefoot: boolean;
+
   /**
    * The footfalls.
    */
@@ -125,5 +128,5 @@ export interface IWalkStepsPelvisScope {
    * Parameter at: The floor point.
    * Returns: The heading, degrees.
    */
-  faced$: (at: IAutoMovieVector3) => number;
+  faced$: (at: IAutoMovieVector3, time: number) => number;
 }

@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -9,6 +12,7 @@ import type { AutoMovieArchetypeSpinningRod } from "../../props/AutoMovieArchety
 import { SPINNING_ROD_BANDS } from "./SPINNING_ROD_BANDS";
 import { SPINNING_ROD_GRIP } from "./SPINNING_ROD_GRIP";
 import { SPINNING_ROD_UNITS } from "./SPINNING_ROD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A spinning rod with its reel: the rod standing on its butt along `+Y`, the
@@ -18,19 +22,22 @@ import { SPINNING_ROD_UNITS } from "./SPINNING_ROD_UNITS";
 export function createSpinningRodArchetype(
   params: AutoMovieArchetypeSpinningRod.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSpinningRod.Affordance,
   AutoMovieArchetypeSpinningRod.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSpinningRod.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSpinningRod.Dimension>(
       "spinningRod",
       SPINNING_ROD_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeSpinningRod.Dimension, number> =
     draw.dimensions(SPINNING_ROD_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSpinningRod.Affordance,
     AutoMovieArchetypeSpinningRod.Dimension
@@ -126,5 +133,5 @@ export function createSpinningRodArchetype(
     aperture: 0.016,
     length: 0.025,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

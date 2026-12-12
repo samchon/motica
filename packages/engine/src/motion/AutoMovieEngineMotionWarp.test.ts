@@ -8,7 +8,7 @@ import {
   type IAutoMovieRigidTransform,
   type IAutoMovieVector3,
 } from "@automovie/interface";
-import { nclose, throwsError, vclose } from "@automovie/config";
+import { nclose, vclose } from "@automovie/config";
 
 describe("AutoMovieEngineMotionWarp.admit", (): void => {
   /**
@@ -43,36 +43,38 @@ describe("AutoMovieEngineMotionWarp.admit", (): void => {
         2,
         limits,
       ),
-      { success: true },
+      { success: true, value: { translation: { x: 0, y: 0, z: 0.3 }, yaw: 10 } },
       "a warp within both limits is admitted",
     );
 
     // 2.
-    const far:
-      | AutoMovieEngineMotionWarp.IAdmitted
-      | AutoMovieEngineMotionWarp.IRefused = AutoMovieEngineMotionWarp.admit(
+    const far: AutoMovieEngineMotionWarp.IAdmission = AutoMovieEngineMotionWarp.admit(
         { translation: { x: 0.3, y: 0, z: 0.4 }, yaw: -20 },
         2,
         limits,
       );
     assert.ok(
       far.success === false &&
-        far.type === "stretch" &&
-        Math.abs(far.asked - 0.5) <= 1e-12 &&
-        Math.abs(far.limit - 0.4) <= 1e-12,
+        far.errors[0]!.cause === "stretch" &&
+        Math.abs(far.errors[0]!.asked - 0.5) <= 1e-12 &&
+        Math.abs(far.errors[0]!.limit - 0.4) <= 1e-12,
       "a stretch beyond the limit is refused with both amounts",
     );
 
     // 3.
-    assert.deepEqual(
-      AutoMovieEngineMotionWarp.admit(
+    const turned: AutoMovieEngineMotionWarp.IAdmission = AutoMovieEngineMotionWarp.admit(
         { translation: { x: 0, y: 0, z: 0.1 }, yaw: -20 },
         2,
         limits,
-      ),
-      { success: false, type: "turn", asked: 20, limit: 15 },
+    );
+    assert.ok(
+      !turned.success &&
+        turned.errors[0]!.cause === "turn" &&
+        turned.errors[0]!.asked === 20 &&
+        turned.errors[0]!.limit === 15,
       "a turn beyond the limit is refused",
     );
+    assert.deepEqual(turned.value, { translation: { x: 0, y: 0, z: 0 }, yaw: 0 });
 
     assert.deepEqual(
       AutoMovieEngineMotionWarp.admit(
@@ -80,7 +82,7 @@ describe("AutoMovieEngineMotionWarp.admit", (): void => {
         2,
         limits,
       ),
-      { success: true },
+      { success: true, value: { translation: { x: 0, y: 0.4, z: 0 }, yaw: -15 } },
       "both exact limits are admitted",
     );
   });
@@ -234,12 +236,14 @@ describe("AutoMovieEngineMotionWarp", (): void => {
         z: 0.1 * Math.min(1, Math.max(0, t - 2)),
       };
     }
-    const skew: (t: number) => number = AutoMovieEngineMotionWarp.prepareSkew(
+    const prepared: ReturnType<typeof AutoMovieEngineMotionWarp.prepareSkew<never>> = AutoMovieEngineMotionWarp.prepareSkew(
       path,
       0,
       3,
       0.25,
     );
+    assert.ok(prepared.success);
+    const skew: (t: number) => number = prepared.value;
     const baked: number = sampled.length;
     assert.ok(
       baked === 13 &&
@@ -254,26 +258,26 @@ describe("AutoMovieEngineMotionWarp", (): void => {
         sampled.length === baked,
       "the skew share is the length travelled",
     );
-    const still: (t: number) => number = AutoMovieEngineMotionWarp.prepareSkew(
-      () => ({ x: 1, y: 2, z: 3 }),
+    const stationary: ReturnType<typeof AutoMovieEngineMotionWarp.prepareSkew<never>> = AutoMovieEngineMotionWarp.prepareSkew(
+      (): IAutoMovieVector3 => ({ x: 1, y: 2, z: 3 }),
       0,
       2,
       0.1,
     );
+    assert.ok(stationary.success);
+    const still: (t: number) => number = stationary.value;
     assert.ok(
       nclose(still(0.6), jerk(0.3), 1e-12),
       "a still path takes the time share",
     );
+    const late: ReturnType<typeof AutoMovieEngineMotionWarp.prepareSkew<never>> = AutoMovieEngineMotionWarp.prepareSkew(path, 1, 1, 0.1);
+    const zero: ReturnType<typeof AutoMovieEngineMotionWarp.prepareSkew<never>> = AutoMovieEngineMotionWarp.prepareSkew(path, 1, 2, 0);
     assert.ok(
-      throwsError(
-          () => AutoMovieEngineMotionWarp.prepareSkew(path, 1, 1, 0.1),
-          "advancing window",
-        ) &&
-          throwsError(
-            () => AutoMovieEngineMotionWarp.prepareSkew(path, 1, 2, 0),
-            "positive step",
-          ) &&
-          sampled.length === baked,
+      !late.success && late.value === null && late.errors[0]!.cause === "end" &&
+        late.errors[0]!.reason.includes("advancing window") &&
+        !zero.success && zero.value === null && zero.errors[0]!.cause === "step" &&
+        zero.errors[0]!.reason.includes("positive step") &&
+        sampled.length === baked,
       "skew requires positive window and step before reading the path",
     );
 

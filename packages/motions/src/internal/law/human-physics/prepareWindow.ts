@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBalance,
 } from "@automovie/interface";
@@ -7,7 +9,6 @@ import type {
 import { HumanPhysicsActionSecond } from "../HumanPhysicsActionSecond";
 import { HumanPhysicsAdmitWindow } from "../HumanPhysicsAdmitWindow";
 import { HumanPhysicsInvalid } from "../HumanPhysicsInvalid";
-import type { Bound as HumanPhysicsActionSecondBound } from "../human-physics-action-second/Bound";
 import type { ITiming as IHumanPhysicsTiming } from "./ITiming";
 import type { Shift as HumanPhysicsShift } from "./Shift";
 
@@ -20,34 +21,32 @@ export function prepareWindow(
   timing: IHumanPhysicsTiming,
   resolve: IAutoMovieMotionHumanActionContext.Instant | undefined,
   clockEvents?: () => readonly IAutoMovieMotionEvent[],
-): IAutoMovieMotionHumanBalance.Window {
-  if (active === null || active.weight === 0) return null;
-  const opening: HumanPhysicsActionSecondBound = HumanPhysicsActionSecond(
-    active.from,
-    "from",
-    offset,
-    timing,
-    resolve,
-  );
-  const events: readonly IAutoMovieMotionEvent[] | undefined =
-    opening.kind === "events" ? clockEvents?.() : undefined;
-  const start: number =
-    opening.kind === "second"
-      ? opening.value
-      : opening.read(events ?? timing.events);
-  const closing: HumanPhysicsActionSecondBound = HumanPhysicsActionSecond(
-    active.to,
-    "to",
-    offset,
-    timing,
-    resolve,
-  );
-  const end: number =
-    closing.kind === "second"
-      ? closing.value
-      : closing.read(events ?? clockEvents?.() ?? timing.events);
-  if (end < start)
-    throw HumanPhysicsInvalid("to", end, "end at or after the opening bound");
-  if (end < 0 || timing.end < start) return null;
-  return HumanPhysicsAdmitWindow(active, start, end);
+): IAutoMovieResult<IAutoMovieMotionHumanBalance.Window, IAutoMovieMotionError, null> {
+  if (active === null || active.weight === 0) return { success: true, value: null };
+  const opening = HumanPhysicsActionSecond(active.from, "from", offset, timing, resolve);
+  if (!opening.success) return opening;
+  const events = opening.value.kind === "events" ? clockEvents?.() : undefined;
+  const openingSecond: IAutoMovieResult<number, IAutoMovieMotionError, null> = opening.value.kind === "second"
+    ? { success: true, value: opening.value.value }
+    : opening.value.read(events ?? timing.events);
+  if (!openingSecond.success) return openingSecond;
+
+  const closing = HumanPhysicsActionSecond(active.to, "to", offset, timing, resolve);
+  if (!closing.success) return closing;
+  const closingSecond: IAutoMovieResult<number, IAutoMovieMotionError, null> = closing.value.kind === "second"
+    ? { success: true, value: closing.value.value }
+    : closing.value.read(events ?? clockEvents?.() ?? timing.events);
+  if (!closingSecond.success) return closingSecond;
+
+  const start: number = openingSecond.value;
+  const end: number = closingSecond.value;
+  if (end < start) return {
+    success: false,
+    value: null,
+    errors: [HumanPhysicsInvalid("to", end, "end at or after the opening bound")],
+  };
+  return {
+    success: true,
+    value: end < 0 || timing.end < start ? null : HumanPhysicsAdmitWindow(active, start, end),
+  };
 }

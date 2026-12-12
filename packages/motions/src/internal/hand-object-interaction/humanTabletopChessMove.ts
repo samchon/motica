@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanTabletop,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanTabletopPick } from "./humanTabletopPick";
 import { humanTabletopPut } from "./humanTabletopPut";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * Tabletop handling composed from `pickUp` and `putDown`: a chess move with its
@@ -37,7 +39,7 @@ import { humanTabletopPut } from "./humanTabletopPut";
 export function humanTabletopChessMove(
   chain: AutoMovieMotionHumanChain,
   params: IAutoMovieMotionHumanTabletop.IChessMove,
-): AutoMovieMotionHumanChain {
+): IAutoMovieResult<AutoMovieMotionHumanChain, IAutoMovieMotionError, AutoMovieMotionHumanChain> {
   // The board's pieces are read once, where the authored state enters.
   const pieces: string[] = [];
   let stands: boolean = false;
@@ -46,7 +48,7 @@ export function humanTabletopChessMove(
     if (standing === params.piece) stands = true;
   }
   if (!stands)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "piece",
       value: params.piece,
@@ -56,19 +58,19 @@ export function humanTabletopChessMove(
       },
       reason: "the moving piece stands on no square of the board",
       fix: "name a piece the board state places on a square",
-    });
+    }), value: chain };
   const occupant: string | undefined = params.occupancy[params.to];
   if (occupant !== undefined && occupant !== params.capture)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "to",
       value: params.to,
       feasible: { kind: "alternatives", values: [occupant] },
       reason: `${params.to} is occupied by ${occupant}, which the move does not capture`,
       fix: `capture ${occupant} or move to an empty square`,
-    });
+    }), value: chain };
   if (params.capture !== undefined && occupant !== params.capture)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "capture",
       value: params.capture,
@@ -78,14 +80,14 @@ export function humanTabletopChessMove(
       },
       reason: `${params.capture} does not stand on ${params.to}`,
       fix: "capture the piece on the target square",
-    });
+    }), value: chain };
   const hand: IAutoMovieMotionHumanTabletop.IChessMove["hand"] =
     params.hand ?? "right";
   let next: AutoMovieMotionHumanChain = chain;
   if (params.capture !== undefined) {
     const aside: IAutoMovieVector3 | undefined = params.aside;
     if (aside === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return { ...refuseHumanMotion({
         kind: "parameter",
         axis: "aside",
         value: "absent",
@@ -93,13 +95,13 @@ export function humanTabletopChessMove(
         reason:
           "a captured piece is lifted off the board to a place beside it",
         fix: "give `aside`, a world point beside the board",
-      });
+      }), value: chain };
     next = humanTabletopPut(
       humanTabletopPick(next, { prop: params.capture, handle: "grip", hand, lift: 0.05 }),
       { prop: params.capture, to: aside, hand },
     );
   }
-  return humanTabletopPut(
+  const value: ReturnType<typeof humanTabletopPut> = humanTabletopPut(
     humanTabletopPick(next, {
       prop: params.piece,
       handle: "grip",
@@ -112,4 +114,5 @@ export function humanTabletopChessMove(
       hand,
     },
   );
+  return { success: true, value };
 }

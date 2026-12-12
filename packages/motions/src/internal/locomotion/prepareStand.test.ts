@@ -11,6 +11,7 @@ import { AutoMovieMotionHumanObject } from "../../index";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareStand } from "./prepareStand";
 
 /** The film second the support starts moving and its speed, m/s. */
@@ -52,7 +53,7 @@ describe("prepareStand", () => {
   test("binds no sway stream and reuses the support frame at the opening", async () => {
     const { seen, context, streams, random } = await setup();
     seen.length = 0;
-    const root = prepareStand({ ...context, random })(1).preparePosture!(["root"]);
+    const root = requireMotionValue(prepareStand({ ...context, random })(1)).preparePosture!(["root"]);
     assert.ok(near(root(0).root, context.entry.posture.root, 0));
     assert.ok(near(root(0).root, context.entry.posture.root, 0));
     assert.equal(streams.length, 0);
@@ -61,7 +62,7 @@ describe("prepareStand", () => {
 
   test("moves the settled root by the support's translation, on both readers", async () => {
     const { context, random } = await setup();
-    const plan = prepareStand({ ...context, random })(1);
+    const plan = requireMotionValue(prepareStand({ ...context, random })(1));
     const root = plan.preparePosture!(["root"]);
     const final: IAutoMovieVector3 = root(1).root;
     const earlier: IAutoMovieVector3 = root(0.75).root;
@@ -74,8 +75,8 @@ describe("prepareStand", () => {
   test("binds one pair of sway streams for every duration it prepares", async () => {
     const { context, streams, random } = await setup();
     const bind = prepareStand({ ...context, params: { sway: 0.01 }, random });
-    const short = bind(0.8).preparePosture!(["root"]);
-    const long = bind(1.2).preparePosture!(["root"]);
+    const short = requireMotionValue(bind(0.8)).preparePosture!(["root"]);
+    const long = requireMotionValue(bind(1.2)).preparePosture!(["root"]);
     const first: IAutoMovieVector3 = short(0.3).root;
     const second: IAutoMovieVector3 = long(0.7).root;
     assert.deepEqual(streams, ["swayX", "swayZ"]);

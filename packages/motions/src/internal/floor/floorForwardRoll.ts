@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { floorRoll } from "./floorRoll";
@@ -10,6 +9,6 @@ import { floorRoll } from "./floorRoll";
  */
 export function floorForwardRoll(
   context: IAutoMovieMotionHumanActionContext,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof floorRoll> {
   return floorRoll({ ...context, params: { direction: "forward" } });
 }

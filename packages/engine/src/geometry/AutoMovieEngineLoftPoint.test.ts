@@ -6,6 +6,8 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieEngineLoftPoint } from "../index";
+import { requireGeometryValue as admitted } from "../internal/test/engine/geometry/requireGeometryValue";
+import { requireLoftSample } from "../internal/test/engine/geometry/requireLoftSample";
 
 type V3 = [number, number, number];
 
@@ -152,12 +154,12 @@ describe("AutoMovieEngineLoftPoint.point", (): void => {
     for (const chain of chains)
       for (const pass of ["fresh", "again"])
         for (const s of stations) {
-          const whole: (t: number) => V3 = AutoMovieEngineLoftPoint.sampler(
+          const whole: ReturnType<typeof AutoMovieEngineLoftPoint.sampler> = AutoMovieEngineLoftPoint.sampler(
             chain,
             s,
           );
           assert.ok(phases.every((t: number): boolean =>
-              same(AutoMovieEngineLoftPoint.point(chain, s, t), whole(t)),
+              same(admitted(AutoMovieEngineLoftPoint.point(chain, s, t)), requireLoftSample(whole, t)),
             ), `${chain.name} ${pass} ${s}`);
         }
 
@@ -168,8 +170,8 @@ describe("AutoMovieEngineLoftPoint.point", (): void => {
     const s: number = (moved.layers[2]!.y + moved.layers[3]!.y) / 2;
     const t: number = (2 * Math.PI * 5.5) / original.order;
     assert.ok(!same(
-        AutoMovieEngineLoftPoint.point(moved, s, t),
-        AutoMovieEngineLoftPoint.sampler(original, s)(t),
+        admitted(AutoMovieEngineLoftPoint.point(moved, s, t)),
+        requireLoftSample(AutoMovieEngineLoftPoint.sampler(original, s), t),
       ), "one control off");
   });
 });

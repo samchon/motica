@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
+
 import type { IHumanStrokeClock } from "./IHumanStrokeClock";
 import { admitHumanStrokeClockWindow } from "./admitHumanStrokeClockWindow";
 
@@ -8,13 +10,13 @@ import { admitHumanStrokeClockWindow } from "./admitHumanStrokeClockWindow";
  * every role lays the same cycles over the same film window, read through
  * its phases, and the contact stays shared. Refuses as `clock` does.
  */
-export function humanStrokeShared(props: {
-  count: number;
-  start: number;
-  end: number;
-  envelope?: "flat" | "sine2";
-}): IHumanStrokeClock {
-  admitHumanStrokeClockWindow(props.count, props.start, props.end);
+export function humanStrokeShared(
+  props: { count: number; start: number; end: number; envelope?: "flat" | "sine2" },
+  context?: Pick<IAutoMovieMotionHumanActionContext, "subject" | "offset">,
+): IAutoMovieResult<IHumanStrokeClock, IAutoMovieMotionError, null> {
+  const window: ReturnType<typeof admitHumanStrokeClockWindow> =
+    admitHumanStrokeClockWindow(props.count, props.start, props.end, context);
+  if (!window.success) return window;
   const start: number = props.start;
   const end: number = props.end;
   const bounds: number[] = [];
@@ -28,5 +30,5 @@ export function humanStrokeShared(props: {
     );
   }
   bounds.push(end);
-  return { bounds, amplitudes, variations: [] };
+  return { success: true, value: { bounds, amplitudes, variations: [] } };
 }

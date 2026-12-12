@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieArchetypeEquineStanceCue } from "../../animals/AutoMovieArchetypeEquineStanceCue";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { IEquineBodyPoseGoal } from "../equine-body-placement/IEquineBodyPoseGoal";
 import type { IEquineStanceRowsPlan } from "../equine-footing/IEquineStanceRowsPlan";
 import type { IEquineStanceRowsState } from "../equine-footing/IEquineStanceRowsState";
 import { placedEquineStanceSupport } from "../equine-footing/placedEquineStanceSupport";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { admitEquineHobbleRows } from "./admitEquineHobbleRows";
 
 const START: IEquineStanceRowsState = {
@@ -51,25 +52,18 @@ function apart(goal: IEquineBodyPoseGoal): number {
 
 describe("admitEquineHobbleRows", (): void => {
   test("admits a plan whose fores never stand wider than the strap", (): void => {
-    assert.equal(admitEquineHobbleRows(PLAN, 0.5, apart), PLAN);
+    assert.equal(requireArchetypeFixture(admitEquineHobbleRows(PLAN, 0.5, apart)), PLAN);
   });
 
   test("refuses the strap with the widest stance it would need at the first key too wide", (): void => {
-    assert.throws(
-      (): unknown => admitEquineHobbleRows(PLAN, 0.45, apart),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal &&
-        error.axis === "strap" &&
-        error.value === 0.45 &&
-        error.feasible?.kind === "range" &&
-        error.feasible.minimum === 0.5,
-    );
-    assert.throws(
-      (): unknown => admitEquineHobbleRows(PLAN, 0.25, apart),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal &&
-        error.feasible?.kind === "range" &&
-        error.feasible.minimum === 0.3,
-    );
+    assertArchetypeRefused(admitEquineHobbleRows(PLAN, 0.45, apart), {
+      axis: "strap",
+      value: 0.45,
+      feasible: { kind: "range", minimum: 0.5, maximum: Infinity, unit: "m" },
+    });
+    assertArchetypeRefused(admitEquineHobbleRows(PLAN, 0.25, apart), {
+      axis: "strap",
+      feasible: { kind: "range", minimum: 0.3, maximum: Infinity, unit: "m" },
+    });
   });
 });

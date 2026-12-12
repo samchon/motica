@@ -17,7 +17,11 @@ export namespace IAutoMovieMotionCatenary {
     /** The other end, world metres. */
     to: IAutoMovieVector3;
 
-    /** The line's length, metres; positive. */
+    /**
+     * The line's length, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
   }
 

@@ -4,30 +4,38 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDensity } from "../../core/AutoMovieArchetypeDensity";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeDumbbell } from "../../gym/AutoMovieArchetypeDumbbell";
 import { DUMBBELL_BANDS } from "./DUMBBELL_BANDS";
 import { DUMBBELL_SQUAT } from "./DUMBBELL_SQUAT";
 import { DUMBBELL_UNITS } from "./DUMBBELL_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** A dumbbell: a short handle with a steel head at each end, held in one hand. */
 export function createDumbbellArchetype(
   params: AutoMovieArchetypeDumbbell.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeDumbbell.Affordance,
   AutoMovieArchetypeDumbbell.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeDumbbell.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeDumbbell.Dimension>(
       "dumbbell",
       DUMBBELL_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeDumbbell.Kind = params.kind ?? "fixed";
+  if (!Object.hasOwn(DUMBBELL_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, DUMBBELL_BANDS);
   const d: Record<AutoMovieArchetypeDumbbell.Dimension, number> =
     draw.dimensions(DUMBBELL_BANDS[kind], DUMBBELL_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const half: number = d.handle / 2;
   const slim: number = d.diameter / 2;
 
@@ -88,5 +96,5 @@ export function createDumbbellArchetype(
     aperture: d.diameter,
     length: d.handle,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -1,4 +1,4 @@
-import { AutoMovieEngineSolidCycle } from "../../geometry/AutoMovieEngineSolidCycle";
+import { solidCycleFoot } from "../solid-cycle/solidCycleFoot";
 import { CARRY_SOLID_BLEND_RAIL_TURN } from "./CARRY_SOLID_BLEND_RAIL_TURN";
 import type { CarrySolidBlendRailV2 } from "./CarrySolidBlendRailV2";
 import type { ICarrySolidBlendRailChart } from "./ICarrySolidBlendRailChart";
@@ -21,17 +21,26 @@ export function carrySolidBlendRailSeam(
     (_, k) => rail.at(step * k).p,
   );
   return {
-    band: { count, across: (_, c) => rail.at(c).p },
+    band: {
+      count,
+      across: (_, c) => {
+        const [u, v]: CarrySolidBlendRailV2 = rail.at(c).p;
+        return { success: true, value: { u, v } };
+      },
+    },
     owner: {
       count,
       across: (u, v) => {
-        const foot = AutoMovieEngineSolidCycle.foot(
+        const foot = solidCycleFoot(
           { chart: columns },
           u,
           v,
           period,
         );
-        return [station, step * (foot.segment + foot.share)];
+        return {
+          success: true,
+          value: { u: station, v: step * (foot.segment + foot.share) },
+        };
       },
     },
   };

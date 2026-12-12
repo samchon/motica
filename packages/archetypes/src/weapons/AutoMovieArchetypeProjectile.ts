@@ -59,14 +59,12 @@ export namespace AutoMovieArchetypeProjectile {
    * @param seed The seed that picks the object left free and draws every
    *   dimension left free inside its band; absent, the first object and the
    *   middle of each band.
-   * @returns The projectile.
-   * @throws {AutoMovieArchetypeRefusal} For an object not of the kind, a fixed
-   *   dimension outside its band, or one the object gives.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeProjectile.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeProjectile.Affordance,
     AutoMovieArchetypeProjectile.Dimension
   > {
@@ -425,6 +423,9 @@ export namespace AutoMovieArchetypeProjectile {
     /**
      * The normal restitution of a sphere striking soil: the ratio of rebound to
      * impact speed, from 0 to 1.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     ground: number;
   }

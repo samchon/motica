@@ -4,11 +4,12 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createCleaningArchetype } from "./createCleaningArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createCleaningArchetype", (): void => {
   test("wipes with the underside: the face points down over the whole pad", (): void => {
     for (const kind of ["cloth", "sponge"] satisfies ("cloth" | "sponge")[]) {
-      const pad = createCleaningArchetype({ kind }, 4);
+      const pad = requireArchetypeFixture(createCleaningArchetype({ kind }, 4));
       const face = pad.affordance("face");
       assert.equal(face.frame.translation.y, archetypeExtent(pad, "y").low);
       assert.ok(Math.abs(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }).y + 1) <= 1e-12);
@@ -22,7 +23,7 @@ describe("createCleaningArchetype", (): void => {
       ["cloth", "precision"],
       ["sponge", "power"],
     ] satisfies ["cloth" | "sponge", "precision" | "power"][]) {
-      const pad = createCleaningArchetype({ kind }, 1);
+      const pad = requireArchetypeFixture(createCleaningArchetype({ kind }, 1));
       const y = archetypeExtent(pad, "y");
       const hold = pad.affordance("grip");
       assert.equal(hold.grip, grip);

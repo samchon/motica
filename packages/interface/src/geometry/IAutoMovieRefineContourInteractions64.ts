@@ -25,7 +25,12 @@ export namespace IAutoMovieRefineContourInteractions64 {
      * reasons in encounter order. Nonempty does not imply qualified:false.
      */
     diagnostics: string[];
-    /** Actual retained source-restriction splits, a nonnegative integer count. */
+    /**
+     * Actual retained source-restriction splits, a nonnegative integer count.
+     *
+     * @minimum 0
+     * @multipleOf 1
+     */
     refinements: number;
     /**
      * Candidate chord pairs visited, including revisits after source

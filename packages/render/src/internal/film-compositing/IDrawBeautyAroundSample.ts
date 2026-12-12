@@ -8,6 +8,11 @@ export interface IDrawBeautyAroundSample {
   /** The sample's output second. */
   seconds: number;
 
-  /** The sample's index, from 0. */
+  /**
+   * The sample's index, from 0.
+   *
+   * @minimum 0
+   * @multipleOf 1
+   */
   index: number;
 }

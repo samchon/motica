@@ -1,6 +1,11 @@
-import type { IAutoMovieConstructionPortLoop } from "@automovie/interface";
+import type {
+  IAutoMovieConstructionPortLoop,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { constructionPortAddress } from "./constructionPortAddress";
 
 export function constructionPortRadialRange(
@@ -9,7 +14,7 @@ export function constructionPortRadialRange(
   station: readonly [number, number],
   phase: readonly [number, number],
   originalShare: number,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const y0: number = loop.centre.station * 1000;
   const p0: number = loop.centre.phase;
   const a: number = loop.semi.stationMetres * 1000;
@@ -20,30 +25,43 @@ export function constructionPortRadialRange(
     originalShare <= 0 ||
     !(loop.sense === 1 || loop.sense === -1)
   )
-    throw new Error(
+    return refuseGeometry(
+      "construction",
       "Port radial range needs a clock, centre, positive axes/share and signed phase sense.",
+      { path: "$input.loop", value: loop },
     );
-  if (station[0] >= station[1] || phase[0] >= phase[1])
-    throw new Error(
+  if (
+    station[0] >= station[1] ||
+    phase[0] >= phase[1]
+  )
+    return refuseGeometry(
+      "construction",
       "Port radial range needs increasing closed source and phase bounds.",
+      { path: "$input", value: { station, phase } },
     );
 
   /*
    * Certify the actual composed Float64 address without reading or moving a
    * source.
    */
-  function admit(share: number, role: string): void {
+  function admit(share: number, role: string): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
     const [s, t]: [number, number] = constructionPortAddress(
       loop,
       clock,
       share,
     );
-    if (s < station[0] || s > station[1] || t < phase[0] || t > phase[1])
-      throw new Error(
+    if (
+      s < station[0] || s > station[1] || t < phase[0] || t > phase[1]
+    )
+      return refuseGeometry(
+        "construction",
         "Port radial range " + role + " fails literal source/phase admission.",
+        { path: "$input.originalShare", value: share },
       );
+    return { success: true, value: null };
   }
-  admit(originalShare, "original control");
+  const original = admit(originalShare, "original control");
+  if (!original.success) return original;
 
   /*
    * Bound one original multiply-multiply-add coordinate. The amplitude is
@@ -56,8 +74,8 @@ export function constructionPortRadialRange(
     direction: number,
     interval: readonly [number, number],
     owner: string,
-  ): number | null {
-    if (direction === 0) return null;
+  ): IAutoMovieResult<number | null, IAutoMovieGeometryError, null> {
+    if (direction === 0) return { success: true, value: null };
     let step: string = "boundary subtraction";
     try {
       const distance: number = AutoMovieEngineMath.adjacentFloat64(
@@ -70,33 +88,39 @@ export function constructionPortRadialRange(
         false,
       );
       step = "amplitude division";
-      return AutoMovieEngineMath.adjacentFloat64(inner / amplitude, false);
+      return { success: true, value: AutoMovieEngineMath.adjacentFloat64(inner / amplitude, false) };
     } catch (error: unknown) {
-      throw new Error(
+      return refuseGeometry(
+        "construction",
         "Port radial range " +
           owner +
           " " +
           step +
           " is unavailable: " +
           (error instanceof Error ? error.message : String(error)),
+        { path: "$input." + owner, value: interval },
       );
     }
   }
 
-  const stationLimit: number | null = bound(
+  const stationBound = bound(
     y0,
     a,
     Math.cos(clock),
     station,
     "station",
   );
-  const phaseLimit: number | null = bound(
+  if (!stationBound.success) return stationBound;
+  const phaseBound = bound(
     p0,
     b,
     loop.sense * Math.sin(clock),
     phase,
     "phase",
   );
+  if (!phaseBound.success) return phaseBound;
+  const stationLimit = stationBound.value;
+  const phaseLimit = phaseBound.value;
   const maximum: number | null =
     stationLimit === null
       ? phaseLimit
@@ -104,9 +128,11 @@ export function constructionPortRadialRange(
         ? stationLimit
         : Math.min(stationLimit, phaseLimit);
   if (maximum === null || maximum <= originalShare)
-    throw new Error(
+    return refuseGeometry(
+      "construction",
       "Port radial range has no representable positive outer endpoint beyond its original control.",
+      { path: "$input.originalShare", value: originalShare },
     );
-  admit(maximum, "candidate endpoint");
-  return maximum;
+  const candidate = admit(maximum, "candidate endpoint");
+  return candidate.success ? { ...candidate, value: maximum } : candidate;
 }

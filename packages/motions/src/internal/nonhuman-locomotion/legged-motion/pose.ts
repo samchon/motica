@@ -1,4 +1,5 @@
 import type { IAutoMovieMotionLegged } from "@automovie/interface";
+import type { ILeggedPosePreparation } from "../ILeggedPosePreparation";
 
 import { prepareLeggedPosture } from "../prepareLeggedPosture";
 
@@ -15,6 +16,6 @@ export function pose<
   Link extends string,
 >(
   props: IAutoMovieMotionLegged.IPose<Gait, Effector, Link>,
-): IAutoMovieMotionLegged.IPoseResult<Link> {
+): ILeggedPosePreparation<Link> {
   return prepareLeggedPosture(props);
 }

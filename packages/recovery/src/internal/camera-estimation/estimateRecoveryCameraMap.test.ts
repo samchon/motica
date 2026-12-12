@@ -6,6 +6,7 @@ import type {
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
 import { estimateRecoveryCameraMap } from "./estimateRecoveryCameraMap";
 
@@ -15,8 +16,30 @@ describe("estimateRecoveryCameraMap", (): void => {
   function createInput(): IAutoMovieRecoveryCameraMapInput {
     return createRecoveryMapInput(1, 1);
   }
+
+  test("retains the completed observation when cancelled at the map checkpoint", (): void => {
+    const completed: ReturnType<typeof estimateRecoveryCameraMap> = estimateRecoveryCameraMap(createInput());
+    assert.ok(completed.success);
+    const controller: AbortController = new AbortController();
+    const result: IAutoMovieRecoveryResult<IAutoMovieRecoveryCameraMapEstimate> = estimateRecoveryCameraMap(createInput(), {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string): void => {
+        if (phase === "camera-map-ready") controller.abort();
+      },
+    });
+    assert.equal(result.success, false);
+    assert.equal(result.type, "cancelled");
+    assert.equal(result.errors[0]?.kind, "cancelled");
+    assert.equal(result.errors[0]?.path, "camera-map-ready");
+    assert.deepEqual(result.value?.poses, [null, null, null]);
+    assert.deepEqual(result.value?.refusalReasons, ["seed-refused"]);
+    assert.equal(result.value?.sources.length, 3);
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+  });
   function value(result: IAutoMovieRecoveryResult<IAutoMovieRecoveryCameraMapEstimate>): IAutoMovieRecoveryCameraMapEstimate {
-    if (!result.success || result.type !== "partial") throw new Error(`completed partial value required: ${result.diagnostics.join()}`);
+    if (!result.success || result.type !== "partial" || result.value === null)
+      throw new Error(`completed partial value required: ${recoveryReasons(result).join()}`);
     return result.value;
   }
 
@@ -56,11 +79,11 @@ describe("estimateRecoveryCameraMap", (): void => {
       }),
     ];
     assert.deepEqual(
-      outcomes.map((outcome) => [outcome.success, outcome.type, "value" in outcome]),
+      outcomes.map((outcome) => [outcome.success, outcome.type, outcome.value]),
       [
-        [false, "cancelled", false],
-        [false, "cancelled", false],
-        [false, "failed", false],
+        [false, "cancelled", null],
+        [false, "cancelled", null],
+        [false, "failed", null],
       ],
     );
   });
@@ -101,7 +124,9 @@ describe("estimateRecoveryCameraMap", (): void => {
           called = true;
         },
       });
-      assert.deepEqual([refused.success, refused.type, "value" in refused, called], [false, "refused", false, false], label);
+      assert.deepEqual([refused.success, refused.type, refused.value, called], [false, "refused", null, false], label);
+      assert.ok(!refused.success, label);
+      assert.equal(refused.errors[0]!.kind, "admission", label);
     }
   });
 

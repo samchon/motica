@@ -12,18 +12,18 @@ import type { IAutoMovieMotionHumanWireFlight } from "./IAutoMovieMotionHumanWir
 export interface IAutoMovieMotionHumanLexiconFloorFallParams {
   /**
    * A goalkeeper's dive to the left: off the feet to the side, landing on the
-   * side with the hip and the lower hand on the floor.
+   * selected side before ground friction brings the keeper to rest.
    */
-  goalkeeperDiveLeft: Omit<IAutoMovieMotionHumanDive.IParams, "kind" | "side">;
+  goalkeeperDiveLeft: Omit<IAutoMovieMotionHumanDive.IGoalkeeperDive, "side">;
 
   /** A goalkeeper's dive to the right. */
-  goalkeeperDiveRight: Omit<IAutoMovieMotionHumanDive.IParams, "kind" | "side">;
+  goalkeeperDiveRight: Omit<IAutoMovieMotionHumanDive.IGoalkeeperDive, "side">;
 
   /**
    * A sliding tackle: leaning back onto the hip and sliding forward with the
    * lead leg reaching ahead.
    */
-  slidingTackle: Omit<IAutoMovieMotionHumanDive.IParams, "kind">;
+  slidingTackle: IAutoMovieMotionHumanDive.ISlidingTackle;
 
   /**
    * A staged collapse forward, sideways, backward or in place, limp or

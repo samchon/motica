@@ -1,48 +1,57 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanGrip,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import type { AutoMovieMotionHumanWardrobe } from "../../dressing/AutoMovieMotionHumanWardrobe";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 
 /** Drive the zip from its displayed start to the requested physical stop. */
 export function prepareWardrobeZip(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWardrobe.IZip>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { kind, prop, side } = context.params;
-  AutoMovieMotionHumanEntry.free(context, { side, axis: "side" });
-  const { travel, distance }: IAutoMovieMotionHumanGrip.ISlideMeasurement =
-    AutoMovieMotionHumanGrip.measureSlide(context, {
-      prop,
-      site: "zip",
-      to: kind === "closeZip" ? "forwardStop" : "rest",
-      axis: "opening",
-    });
+  const free: ReturnType<typeof admitHumanEntryFreeHand> = admitHumanEntryFreeHand(context, { side, axis: "side" });
+  if (!free.success) return free;
+  const slide: ReturnType<typeof AutoMovieMotionHumanGrip.measureSlide> = AutoMovieMotionHumanGrip.measureSlide(context, {
+    prop,
+    site: "zip",
+    to: kind === "closeZip" ? "forwardStop" : "rest",
+    axis: "opening",
+  });
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(free.warnings ?? []),
+    ...(slide.warnings ?? []),
+  ];
+  if (!slide.success)
+    return warnings.length === 0 ? slide : { ...slide, warnings };
+  const { travel, distance }: NonNullable<typeof slide.value> = slide.value;
   const target: IAutoMovieMotionFrameTargetSite = {
     type: "site",
     entity: prop,
     site: "zip",
   };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target,
     effector: { type: "hand", side, surface: "grip" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "zipHeld" | "strokeEnd" | "relax" | "end"
-  > =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, free, slide);
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "zipHeld" | "strokeEnd", "relax">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
@@ -57,12 +66,16 @@ export function prepareWardrobeZip(
       ],
       names: { end: "relax" },
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return withContactWarnings(timed, free, slide, measured);
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "zipHeld" | "strokeEnd" | "relax" | "end"
+  > = timed.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "wardrobe",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "any", window: "fromRelax" }],
     }),
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [
         { target: "sit", window: { start: "seated", end: 1 } },
         {
@@ -87,4 +100,5 @@ export function prepareWardrobeZip(
     ],
     decisive: "strokeEnd",
   });
+  return withContactWarnings(prepared, { warnings }, measured, timed);
 }

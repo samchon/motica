@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionTrajectory,
 } from "@automovie/interface";
 
@@ -7,19 +6,16 @@ import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyfram
 import { AutoMovieEngineQuaternion as Q } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as V } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionFlight as Flight } from "../../motion/AutoMovieEngineMotionFlight";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 import { DEG2RAD } from "../rotation/quaternion/DEG2RAD";
+import { describeKernelRefusal } from "../validation-shared/describeKernelRefusal";
 import { meanFlightTurnComponent } from "./meanFlightTurnComponent";
 
 export function prepareFlight(
   props: Flight.IProps,
-):
-  | IAutoMovieMotionPreparationSuccess<Flight.IPlan>
-  | IAutoMovieEngineRefusal<Flight.RefusalKind> {
-  if (!props.legs.length)
-    return refuseKernel("legs", "legs", 0, "Give at least one leg.");
+): Flight.IResult {
   const orient = Q.prepareFromEuler();
   const phases: { end: number; read: (time: number) => Flight.IState }[] = [];
   const legs: Flight.ILegSpan[] = [];
@@ -29,9 +25,11 @@ export function prepareFlight(
   let climb = props.start.climb * DEG2RAD;
   let speed = props.start.speed;
   const startTime: number = props.start.time;
+  const startClimb: number = props.start.climb;
+  const startHeading: number = props.start.heading;
   let time: number = startTime;
   let distance = 0;
-  let failure: IAutoMovieEngineRefusal<Flight.RefusalKind> | undefined;
+  let failure: IKernelRefusal<Flight.RefusalKind> | undefined;
   let axis = "";
   let trim = props.incidence ?? 0;
   function phase(
@@ -243,6 +241,7 @@ export function prepareFlight(
     const rollRate = (Math.abs(roll) * Math.max(speed, target)) / length;
     if (props.roll !== undefined && rollRate > props.roll)
       failure = refuseKernel("roll", axis, rollRate, "Lengthen the roll.");
+    if (failure !== undefined) return;
     phases.push({ end, read });
     position = last.frame.transform.position;
     time = end;
@@ -252,10 +251,13 @@ export function prepareFlight(
     speed = target;
     trim = endTrim;
   }
-  const mark = (label: string) => instants.push({ label, time });
+  const mark = (label: string): void => {
+    if (failure === undefined) instants.push({ label, time });
+  };
   for (const [i, leg] of props.legs.entries()) {
     axis = `legs[${i}]`;
     const start = time;
+    const firstInstant: number = instants.length;
     mark(`leg${i + 1}Start`);
     switch (leg.type) {
       case "climb":
@@ -309,14 +311,16 @@ export function prepareFlight(
                 Math.min(1, Math.cos(approach) + Math.max(0, height) / radius),
               );
         const sink = -leg.touchdown * Math.sin(touchAngle);
-        if (height < 0 || sink > leg.sink)
-          return refuseKernel(
+        if (height < 0 || sink > leg.sink) {
+          failure = refuseKernel(
             "sink",
             axis + ".sink",
             sink,
             "Begin the flare higher.",
             { maximum: leg.sink, unit: "m/s" },
           );
+          break;
+        }
         if (height > leg.height)
           phase(
             (height - leg.height) / -meanFlightTurnComponent(climb, approach - climb, false),
@@ -346,19 +350,45 @@ export function prepareFlight(
         break;
       }
     }
-    if (failure) return failure;
+    if (failure !== undefined) {
+      if (time > start) legs.push({ start, end: time });
+      else instants.length = firstInstant;
+      break;
+    }
     legs.push({ start, end: time });
   }
-  if (!phases.length)
-    return refuseKernel("legs", "legs", 0, "Give a manoeuvre with positive duration.");
+  if (phases.length === 0 && failure === undefined)
+    failure = props.legs.length === 0
+      ? refuseKernel("legs", "legs", 0, "Give at least one leg.")
+      : refuseKernel("legs", "legs", 0, "Give a manoeuvre with positive duration.");
   const endTime: number = time;
   const lastPhase: number = phases.length - 1;
+  const heldRotation = lastPhase >= 0 ? undefined : orient({
+    order: "YXZ", x: -startClimb - (props.incidence ?? 0), y: startHeading, z: 0,
+  });
   const phaseAt: (t: number) => number =
     AutoMovieEngineKeyframeSearch.prepareFirstAfter(
       phases.length,
       (index: number): number => phases[index]!.end,
     );
   const state = (t: number): Flight.IState => {
+    if (heldRotation !== undefined)
+      return {
+        distance: 0,
+        speed: 0,
+        climb: startClimb,
+        bank: 0,
+        load: 0,
+        frame: {
+          transform: {
+            position: { ...position },
+            rotation: { ...heldRotation },
+          },
+          velocity: { x: 0, y: 0, z: 0 },
+          acceleration: { x: 0, y: 0, z: 0 },
+          angularVelocity: { x: 0, y: 0, z: 0 },
+        },
+      };
     const phase = phases[Math.min(lastPhase, phaseAt(t))]!;
     const sample = phase.read(t);
     if (t < startTime || t > endTime) {
@@ -369,16 +399,22 @@ export function prepareFlight(
     }
     return sample;
   };
+  const value: Flight.IPlan = {
+    start: startTime,
+    end: endTime,
+    length: distance,
+    legs,
+    instants: phases.length === 0 ? [] : instants,
+    state,
+    at: (t: number) => state(t).frame,
+  };
+  if (failure === undefined) return { success: true, value };
   return {
-    success: true,
-    value: {
-      start: startTime,
-      end: endTime,
-      length: distance,
-      legs,
-      instants,
-      state,
-      at: (t) => state(t).frame,
-    },
+    success: false,
+    value,
+    errors: [{
+      ...describeKernelRefusal(failure),
+      location: { filmTime: endTime, point: { ...position } },
+    }],
   };
 }

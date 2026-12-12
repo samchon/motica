@@ -1,8 +1,8 @@
+import type { IAutoMovieProductionFrameRate } from "../production/IAutoMovieProductionFrameRate";
 import type { IAutoMovieProductionSoundAnalysis } from "../production/IAutoMovieProductionSoundAnalysis";
 import type { IAutoMovieRenderedProductionSound } from "../production/IAutoMovieRenderedProductionSound";
 import type { IAutoMovieControlRecord } from "./IAutoMovieControlRecord";
 import type { IAutoMovieDeliveredCutEntry } from "./IAutoMovieDeliveredCutEntry";
-import type { IAutoMovieDeliveryContentAudit } from "./IAutoMovieDeliveryContentAudit";
 import type { IAutoMovieDialogueLipSync } from "./IAutoMovieDialogueLipSync";
 import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiagnostics";
 import type { IAutoMovieRenderedFrameReceipt } from "./IAutoMovieRenderedFrameReceipt";
@@ -22,7 +22,7 @@ export interface IAutoMovieDrawnVideoResult {
   args: string[];
 
   /** The exact frame rate commissioned to the encoder. */
-  frameRate: IAutoMovieDeliveryContentAudit.Ratio;
+  frameRate: IAutoMovieProductionFrameRate;
 
   /**
    * Findings and coverage against the full output schedule, when the subject

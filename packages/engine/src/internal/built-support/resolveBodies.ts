@@ -1,9 +1,10 @@
 import type {
   IAutoMovieBuiltElement,
   IAutoMovieBuiltEnvironment,
-  IAutoMovieBuiltPlacementBody,
   IAutoMovieBuiltPlacementBodyLocator,
   IAutoMovieBuiltPopulation,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -22,7 +23,7 @@ import type { IResolvedBody } from "./IResolvedBody";
  */
 export function resolveBodies(
   environment: IAutoMovieBuiltEnvironment,
-): IResolveBodiesResult {
+): IAutoMovieResult<IResolveBodiesResult, IAutoMovieConstraintError> {
   const parts: (IAutoMovieSubjectBox[] | undefined)[] =
     environmentPartBoxes(environment);
   const locators: IAutoMovieBuiltPlacementBodyLocator[] = [
@@ -45,8 +46,10 @@ export function resolveBodies(
   ];
   const resolved: IResolvedBody[] = [];
   const unresolved: IAutoMovieBuiltPlacementBodyLocator[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
+  const warnings: IAutoMovieConstraintError[] = [];
   for (const locator of locators) {
-    const body: IAutoMovieBuiltPlacementBody | null = resolvePlacementBody(
+    const result = resolvePlacementBody(
       {
         environment,
         target: locator,
@@ -59,8 +62,15 @@ export function resolveBodies(
           ],
       },
     );
+    if (!result.success) errors.push(...result.errors);
+    warnings.push(...(result.warnings ?? []));
+    const body = result.value;
     if (body === null) unresolved.push(locator);
     else resolved.push({ locator, body });
   }
-  return { resolved, unresolved };
+  const value: IResolveBodiesResult = { resolved, unresolved };
+  const findings = warnings.length > 0 ? { warnings } : {};
+  return errors.length === 0
+    ? { success: true, value, ...findings }
+    : { success: false, value, errors, ...findings };
 }

@@ -8,7 +8,11 @@ export interface IAutoMovieSoundPropagationProfile {
   /** Stable profile identity within the production. */
   id: string;
 
-  /** Finite strictly positive propagation speed in meters per second. */
+  /**
+   * Finite strictly positive propagation speed in meters per second.
+   *
+   * @exclusiveMinimum 0
+   */
   speedOfSoundMetersPerSecond: number;
 
   /** Declared distance-gain law. */
@@ -22,7 +26,11 @@ export interface IAutoMovieSoundPropagationProfile {
   /** Authored edit decision when arrival lies beyond the source shot segment. */
   segmentBoundary: "carry-across-cut" | "trim-at-segment";
 
-  /** Non-empty statements of the physical assumptions this profile adopts. */
+  /**
+   * Non-empty statements of the physical assumptions this profile adopts.
+   *
+   * @minItems 1
+   */
   assumptions: string[];
 }
 
@@ -33,7 +41,11 @@ export namespace IAutoMovieSoundPropagationProfile {
     /** Current bounded law, `1 / (1 + coefficient * distance^2)`. */
     kind: "softened-inverse-square-v1";
 
-    /** Finite non-negative softening coefficient in inverse square metres. */
+    /**
+     * Finite non-negative softening coefficient in inverse square metres.
+     *
+     * @minimum 0
+     */
     coefficient: number;
   }
 
@@ -54,7 +66,11 @@ export namespace IAutoMovieSoundPropagationProfile {
     /** One bounded broadband high-frequency attenuation stage. */
     kind: "broadband-high-frequency-v1";
 
-    /** Finite non-negative high-frequency loss in dB per meter. */
+    /**
+     * Finite non-negative high-frequency loss in dB per meter.
+     *
+     * @minimum 0
+     */
     absorptionDbPerMeter: number;
   }
 }

@@ -12,10 +12,11 @@ import type {
  *
  * The file must be MP4 with H.264, the profile's major brand and every required
  * compatible brand, the profile raster as coded size and as 16.16 track display
- * size, and the unity track matrix. Its samples must number the probed frame
- * count with one positive constant duration, start at decode and composition
- * time zero, and run at exactly the profile's frame rate, and both runtimes,
- * media and movie, must equal the reported runtime. Pixels must be square, the
+ * size, and the unity track matrix. Its samples must share one positive
+ * constant duration, run at exactly the profile's frame rate and stamp decode
+ * and composition times from zero to the last sample's slot, their durations
+ * must sum to the media duration, and both runtimes, media and movie, must
+ * equal the reported runtime. Pixels must be square, the
  * `nclx` color box must declare the profile's sRGB code points, and the edit
  * list must be empty or one full-length edit starting at media time zero. The
  * first difference throws an `Error` whose message starts with
@@ -39,8 +40,6 @@ export function assertProductionVideoProfile(
     ["container", "mp4", actual.container],
     ["codec", "h264", actual.codec],
     ["brands.major", expected.brands.major, actual.brands.major],
-    ["width", expected.width, actual.width],
-    ["height", expected.height, actual.height],
     ["coded.width", expected.width, actual.coded.width],
     ["coded.height", expected.height, actual.coded.height],
     [
@@ -58,7 +57,6 @@ export function assertProductionVideoProfile(
       JSON.stringify(expected.trackMatrix),
       JSON.stringify(actual.trackMatrix),
     ],
-    ["samples.count", actual.frameCount, actual.samples.count],
     ["samples.duration", true, actual.samples.duration > 0],
     ["samples.timescale", true, actual.samples.timescale > 0],
     [

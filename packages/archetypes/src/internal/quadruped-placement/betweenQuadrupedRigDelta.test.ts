@@ -2,23 +2,27 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieTransform } from "@automovie/interface";
 
+import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
+import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
 import { betweenQuadrupedRigDelta } from "./betweenQuadrupedRigDelta";
 
 const UNIT = { x: 1, y: 1, z: 1 };
 const STILL = { x: 0, y: 0, z: 0, w: 1 };
 // A quarter turn about +Y: +X goes to -Z, +Z to +X.
 const QUARTER = { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 };
+const COUNT: number = QUADRUPED_SKELETON_BONES.length;
+const HEAD: number = QUADRUPED_SKELETON_INDEX.head;
 
 function near(actual: number, expected: number): void {
   assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} is not ${expected}`);
 }
 
-// 23 neutral bone frames along +X, and the same frames turned a quarter about
-// +Y and lifted 1 m, except the bone at `still`, which stays.
+// One neutral frame per skeleton bone along +X, and the same frames turned a
+// quarter about +Y and lifted 1 m, except the bone at `still`, which stays.
 function rig(still: number): [IAutoMovieTransform[], IAutoMovieTransform[]] {
   const neutral: IAutoMovieTransform[] = [];
   const current: IAutoMovieTransform[] = [];
-  for (let i = 0; i < 23; i++) {
+  for (let i = 0; i < COUNT; i++) {
     neutral.push({ translation: { x: i, y: 0, z: 0 }, rotation: STILL, scale: UNIT });
     current.push(
       i === still
@@ -31,12 +35,12 @@ function rig(still: number): [IAutoMovieTransform[], IAutoMovieTransform[]] {
 
 describe("betweenQuadrupedRigDelta", (): void => {
   test("gives each bone the rigid map from its neutral to its current frame", (): void => {
-    const [neutral, current] = rig(8);
+    const [neutral, current] = rig(HEAD);
     const deltas = betweenQuadrupedRigDelta(neutral, current);
-    assert.equal(deltas.length, 23);
+    assert.equal(deltas.length, COUNT);
     deltas.forEach((delta, i): void => {
       assert.ok(delta !== undefined, `bone ${i} has a delta`);
-      if (i === 8) {
+      if (i === HEAD) {
         near(Math.abs(delta.rotation.w), 1);
         for (const value of [delta.rotation.x, delta.rotation.y, delta.rotation.z]) near(value, 0);
         for (const value of Object.values(delta.translation)) near(value, 0);
@@ -66,11 +70,23 @@ describe("betweenQuadrupedRigDelta", (): void => {
     assert.throws(() => betweenQuadrupedRigDelta(neutral, holed), incomplete);
   });
 
+  test("gives no delta to a bone neither state lays", (): void => {
+    const [neutral, current] = rig(-1);
+    const lip: number = QUADRUPED_SKELETON_INDEX.lip;
+    const bare: (IAutoMovieTransform | undefined)[] = [...neutral];
+    const turned: (IAutoMovieTransform | undefined)[] = [...current];
+    bare[lip] = undefined;
+    turned[lip] = undefined;
+    const deltas = betweenQuadrupedRigDelta(bare, turned);
+    assert.equal(deltas[lip], undefined);
+    assert.ok(deltas[HEAD] !== undefined);
+  });
+
   test("refuses a frame that is not rigid, naming its bone", (): void => {
     const [neutral, current] = rig(-1);
-    const head: IAutoMovieTransform | undefined = current[8];
+    const head: IAutoMovieTransform | undefined = current[HEAD];
     assert.ok(head !== undefined, "the rig has a head");
-    current[8] = { ...head, scale: { x: 2, y: 2, z: 2 } };
+    current[HEAD] = { ...head, scale: { x: 2, y: 2, z: 2 } };
     assert.throws(
       () => betweenQuadrupedRigDelta(neutral, current),
       (error: unknown) =>

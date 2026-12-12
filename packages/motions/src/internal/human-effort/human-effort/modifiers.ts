@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionHumanEffort } from "@automovie/interface";
+import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBound";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /*
  * Laban Effort as numbers: the four motion factors a mood or a character's
@@ -46,7 +46,7 @@ export function modifiers(
 ): IAutoMovieMotionHumanEffort.IModifiers {
   function f(value: number | undefined, name: string): number {
     const v: number = value ?? 0;
-    return AutoMovieMotionHumanRefusal.Bound.within(`effort.${name}`, v, -1, 1);
+    return HumanMotionBound.within(`effort.${name}`, v, -1, 1);
   }
   const weight: number = f(effort.weight, "weight");
   const time: number = f(effort.time, "time");

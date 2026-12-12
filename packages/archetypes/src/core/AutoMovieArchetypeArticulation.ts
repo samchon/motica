@@ -10,6 +10,7 @@ import { prepareArticulationArchetype } from "../internal/articulated-placement/
 import { preparePoseArticulationArchetype } from "../internal/articulated-placement/preparePoseArticulationArchetype";
 import { travelsArticulationArchetype } from "../internal/articulated-placement/travelsArticulationArchetype";
 import { AutoMovieArchetypeFrame } from "./AutoMovieArchetypeFrame";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * Resolves articulation travels and poses the model parts they carry.
@@ -86,7 +87,7 @@ export namespace AutoMovieArchetypeArticulation {
    *   listed stays at rest.
    * @returns Posed parts and affordances with every articulation's travel.
    *   Unmoved parts keep their existing records.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown articulation, an
+   * The failure reports these input findings. For an unknown articulation, an
    *   out-of-range travel, an unmarked follower input, a non-invertible reverse
    *   input, duplicate inputs for one coupled degree of freedom, an unresolved
    *   or cyclic follows chain, or a followed travel outside its range. Model
@@ -96,7 +97,7 @@ export namespace AutoMovieArchetypeArticulation {
     archetype: string,
     rest: IPosed,
     state: ReadonlyMap<string, number>,
-  ): IResult {
+  ): AutoMovieArchetype.IAdmission<IResult> {
     return preparePose(archetype, rest)(state);
   }
 
@@ -111,10 +112,10 @@ export namespace AutoMovieArchetypeArticulation {
   /** Full and selected reads backed by the same prepared rest model. */
   export interface IPreparedPose {
     /** Pose the articulation at a travel state, with every contact frame. */
-    (state: ReadonlyMap<string, number>): IResult;
+    (state: ReadonlyMap<string, number>): AutoMovieArchetype.IAdmission<IResult>;
 
     /** Admit a travel state and defer its contact frames to selected reads. */
-    project: (state: ReadonlyMap<string, number>) => IProjection;
+    project: Project;
   }
 
   /** Copies supplied absolute travel entries into a new map for admission. */
@@ -136,6 +137,11 @@ export namespace AutoMovieArchetypeArticulation {
     frame: (id: string) => IAutoMovieTransform | undefined;
   }
 
+  /** Admits a travel state before exposing its selected contact reads. */
+  export type Project = (
+    state: ReadonlyMap<string, number>,
+  ) => AutoMovieArchetype.IAdmission<IProjection>;
+
   /**
    * Prepares a rest model to evaluate independent travel states and contacts.
    *
@@ -147,13 +153,12 @@ export namespace AutoMovieArchetypeArticulation {
    * @param archetype Name used in structured refusals.
    * @param rest The admitted rest parts and affordances.
    * @returns A projector for this rest model that validates each travel state.
-   * @throws {AutoMovieArchetypeRefusal} From a projector call for the invalid
-   *   states described by `pose`.
+   * A projector call returns the input findings that `pose` describes.
    */
   export function prepare(
     archetype: string,
     rest: IPosed,
-  ): (state: ReadonlyMap<string, number>) => IProjection {
+  ): Project {
     return prepareArticulationArchetype(archetype, rest);
   }
 

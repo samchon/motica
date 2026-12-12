@@ -8,7 +8,11 @@ export namespace IAutoMovieSolidMeshConstraints {
     /** Original second endpoint ID. */
     b: number;
 
-    /** Integer periods added to b's stored phase; zero in a nonperiodic chart. */
+    /**
+     * Integer periods added to b's stored phase; zero in a nonperiodic chart.
+     *
+     * @multipleOf 1
+     */
     turn: number;
   }
 

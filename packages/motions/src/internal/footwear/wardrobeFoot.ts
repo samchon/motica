@@ -1,7 +1,9 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IWardrobePropParams } from "../apparel/hands/IWardrobePropParams";
@@ -36,7 +38,16 @@ export function wardrobeFoot(
   hand: AutoMovieHumanSide,
   remove: boolean,
   clock?: IWardrobeFootClock,
-): IAutoMovieMotionHumanActionPlan {
-  const show = prepareWardrobeFoot(context, side, hand, remove, clock).certify();
-  return show();
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  const prepared = prepareWardrobeFoot(context, side, hand, remove, clock);
+  if (!prepared.success) return prepared;
+  const shown = prepared.value.certify();
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(prepared.warnings ?? []),
+    ...(shown.warnings ?? []),
+  ];
+  const findings: { warnings?: typeof warnings } = warnings.length === 0 ? {} : { warnings };
+  return shown.success
+    ? { ...shown, ...findings, value: shown.value() }
+    : { ...shown, ...findings };
 }

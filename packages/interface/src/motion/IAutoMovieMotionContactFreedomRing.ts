@@ -26,6 +26,8 @@ export interface IAutoMovieMotionContactFreedomRing {
   /**
    * The distance from the contact to the wheel's centre, metres, positive:
    * the rim's radius at the contact.
+   *
+   * @exclusiveMinimum 0
    */
   radius: number;
 

@@ -25,6 +25,89 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
+describe("everyday kneeling rows plan", () => {
+  /**
+   * Each kneeling row of the standing transitions bears on its knee and keeps
+   * its own hold and ending.
+   *
+   * Scenarios, one per row from an m-average standing entry:
+   * 1. `takeAKnee` and `kneelBriefly` bear the right knee on the ground by
+   *    `kneeContact`, and `kneelSit` by `seatOnHeels`, each no later than
+   *    `settled`.
+   * 2. `takeAKnee` and `kneelSit` hold 3 s after settling and end kneeling,
+   *    never standing again.
+   * 3. `kneelBriefly` lifts the knee at least 1 s after settling, stands after
+   *    that and ends standing.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation Names each row's bearing cue, hold and ending.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls each public row from a standing entry and reads only its published cues, contacts and ending.
+   * @evidence contracts/development/testing.md#independent-expectations The holds of 3 s and 1 s and each ending are the rows' documented contracts, written in the table.
+   */
+  test("Each kneeling row bears on its knee and keeps its own hold and ending", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const rows: readonly [
+      "takeAKnee" | "kneelBriefly" | "kneelSit",
+      string,
+      "kneeling" | "standing",
+    ][] = [
+      ["takeAKnee", "kneeContact", "kneeling"],
+      ["kneelBriefly", "kneeContact", "standing"],
+      ["kneelSit", "seatOnHeels", "kneeling"],
+    ];
+    for (const [row, cue, ends] of rows) {
+      const plan: IAutoMovieMotionHumanPrepared =
+        requireMotionValue(AutoMovieMotionHumanStandingTransitions[row](motionActionContext(body, {})));
+      const settled: number = second(plan, "settled");
+      assert.ok(second(plan, cue) <= settled, `${row} bears by ${cue}`);
+      assert.ok(
+        plan.contacts.some(
+          ({ part, region, kind, support }) =>
+            part === "rightLowerLeg" && region === "kneeRight" && kind === "bear" && support.kind === "ground",
+        ),
+        `${row} bears the right knee on the ground`,
+      );
+      assert.equal(plan.ends?.kind, ends, row);
+      if (ends === "kneeling") {
+        assert.ok(nclose(plan.end - settled, 3), `${row} holds 3 s`);
+        assert.ok(!plan.events.some(({ name }) => name === "stood"), `${row} never stands`);
+      } else {
+        const kneeOff: number = second(plan, "kneeOff");
+        assert.ok(kneeOff >= settled + 1 - 1e-9, `${row} holds 1 s`);
+        assert.ok(second(plan, "stood") > kneeOff, `${row} stands after the knee lifts`);
+      }
+    }
+  });
+
+  /**
+   * `kneelBriefly` ends standing on both feet at every skill.
+   *
+   * Scenario: from an m-average standing entry at proficiency 0, 2/3 and 1,
+   * each foot's last bearing window reaches the act's end, so the act a
+   * scene plays next (a walk) enters on both feet. Website run 48434398903's
+   * rescue scene found the novice's right foot bearing nothing after it.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation Names the row, the skills and the documented standing ending.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls the public row from a standing entry at each skill and reads only its published contact windows.
+   * @evidence contracts/development/testing.md#independent-expectations A row that ends standing bears on both feet at its end, whatever the skill.
+   */
+  test("kneelBriefly ends on both feet at every skill", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    for (const p of [0, 2 / 3, 1]) {
+      const context = motionActionContext(body, {});
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanStandingTransitions.kneelBriefly({
+        ...context,
+        skill: motionActionContext.skill(p, "unit"),
+      }));
+      for (const foot of ["leftFoot", "rightFoot"] as const)
+        assert.ok(
+          plan.contacts.some(({ part, end }) => part === foot && end >= 1 - 1e-9),
+          `at proficiency ${p.toFixed(2)} the ${foot} bears at the end; windows: ${JSON.stringify(plan.contacts.filter(({ part }) => part === foot).map(({ start, end }) => [start, end]))}`,
+        );
+    }
+  });
+});
 
 describe("everyday historical standing brace plan", () => {
   /**
@@ -32,22 +115,23 @@ describe("everyday historical standing brace plan", () => {
    *
    * Scenarios:
    * 1. One foot bears while the other steps back. Both bear from the set cue.
-   * 2. The front ankle holds and the rear ankle moves back by 30% of leg length.
+   * 2. The front ankle holds and the rear ankle moves back by the performer's
+   *    drawn stagger, about 30 % of leg length.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Names the brace's swing support, stride and set cue.
    * @evidence contracts/development/testing.md#behavioral-verification Reads contact windows and displayed ankles from the public brace.
-   * @evidence contracts/development/testing.md#independent-expectations The front plant fixes its ankle and the authored stagger sets the rear ankle displacement at set.
+   * @evidence contracts/development/testing.md#independent-expectations The front plant fixes its ankle and the performer's drawn stagger, in leg lengths, sets the rear ankle displacement at set.
    */
   test("Verify that the historical impact brace establishes a grounded stagger", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const entry = motionActionContext(body, {});
     const braced: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanStandingTransitions.braceForImpact(entry);
+      requireMotionValue(AutoMovieMotionHumanStandingTransitions.braceForImpact(entry));
     const impact: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanEveryday.brace({
+      requireMotionValue(AutoMovieMotionHumanEveryday.brace({
         ...entry,
         params: { kind: "impact" },
-      });
+      }));
     const set: number = second(braced, "set");
     assert.ok(nclose(set, second(impact, "set")));
     assert.ok(nclose(set, 0.5));
@@ -96,9 +180,13 @@ describe("everyday historical standing brace plan", () => {
         tolerance,
       ),
     );
+    // The stagger is this performer's own draw, in leg lengths.
+    const stagger: number | undefined = braced.variations.find(({ key }) => key === "brace.stagger")?.value;
+    assert.ok(stagger !== undefined, "the brace reports its drawn stagger");
     const backward: number = from[rearIndex]!.worldPosition.z - to[rearIndex]!.worldPosition.z;
     assert.ok(
-      nclose(backward, 0.3 * (body.measure.thigh + body.measure.shank), tolerance),
+      nclose(backward, stagger * (body.measure.thigh + body.measure.shank), tolerance),
+      `the rear foot steps back ${backward} m for a stagger of ${stagger} leg lengths`,
     );
   });
 });

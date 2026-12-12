@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionEntityPlan } from "./IAutoMovieMotionEntityPlan";
@@ -70,9 +72,10 @@ export namespace IAutoMovieMotionHumanAquaticCrew {
      * The station frames at a film second, holding at the stroke's ends.
      *
      * @param seconds Film seconds on the placed hull clock.
-     * @returns Both stations' independently owned world frames.
+     * @returns Both stations' independently owned world frames, or the hull
+     *   constraint that prevented placement at this second.
      */
-    at(seconds: number): IStations<IStationFrame>;
+    at(seconds: number): IAutoMovieResult<IStations<IStationFrame>, IAutoMovieConstraintError, null>;
   }
 
   /** The world frames of one rower's sites. */

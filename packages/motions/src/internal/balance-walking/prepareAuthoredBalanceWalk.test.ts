@@ -1,22 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanBody, IAutoMovieRigidTransform } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import type { AutoMovieMotionHumanBalanceWalk } from "../../exercise/AutoMovieMotionHumanBalanceWalk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareAuthoredBalanceWalk } from "./prepareAuthoredBalanceWalk";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-describe("prepareAuthoredBalanceWalk", () => {
-  test("refuses invalid phase clocks, unheld poles, and undeclared beam props", async () => {
-    const body = await humanFixtureBody("m-average");
-    const stepTarget = {
+describe("prepareAuthoredBalanceWalk", (): void => {
+  test("refuses a zero-length phase clock and undeclared beam props", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const stepTarget: IAutoMovieRigidTransform = {
       position: { x: 0, y: 0.2, z: 0.4 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
     };
 
-    assert.throws(
-      () =>
-        prepareAuthoredBalanceWalk(
+    const timing: IAutoMovieMotionError = readMotionFinding(prepareAuthoredBalanceWalk(
           motionActionContext<AutoMovieMotionHumanBalanceWalk.Params>(body, {
             type: "footwork",
             on: "beam",
@@ -30,30 +29,21 @@ describe("prepareAuthoredBalanceWalk", () => {
               },
             ],
           }),
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.kind === "parameter",
-    );
+        ));
+    assert.deepEqual([timing.kind, timing.axis], ["parameter", "phases"]);
 
-    assert.throws(
-      () =>
-        prepareAuthoredBalanceWalk(
-          motionActionContext<AutoMovieMotionHumanBalanceWalk.Params>(body, {
-            type: "footwork",
-            on: "beam",
-            pole: "pole",
-            phases: [{ name: "step", length: 0.8 }],
-            steps: [
-              {
-                side: "left",
-                leave: "start",
-                time: "end",
-                target: stepTarget,
-              },
-            ],
-          }),
-        ),
-      Error,
+    const missing: ReturnType<typeof prepareAuthoredBalanceWalk> = prepareAuthoredBalanceWalk(
+      motionActionContext<AutoMovieMotionHumanBalanceWalk.Params>(body, {
+        type: "footwork",
+        on: "beam",
+        phases: [{ name: "step", length: 0.8 }],
+        steps: [
+          { side: "left", leave: "start", time: "end", target: stepTarget },
+        ],
+      }),
     );
+    const finding: IAutoMovieMotionError = readMotionFinding(missing);
+    assert.equal(missing.value, null);
+    assert.deepEqual([finding.kind, finding.axis, finding.value], ["affordance", "prop", "beam"]);
   });
 });

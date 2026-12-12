@@ -35,6 +35,8 @@ import { prepareInheritedStance } from "./prepare-walk-step-foot-schedule/prepar
  * standing at the start.
  * @param landing The stance a raised gait's closing stance takes its
  * rockers' shares of (`walkFootStance`); `typical` when absent.
+ * @param forefoot Whether this gait keeps the fixed forefoot through turns and arrival.
+ * @param entered Opening heel raise on the displayed entry, degrees.
  * @returns The foot's scheduled stance at a second, with its swing while it
  * swings.
  */
@@ -48,6 +50,8 @@ export function prepareWalkStepFootSchedule(
   inPlace: boolean = false,
   airborne?: IWalkStepFootAirborne,
   landing: number = typical,
+  forefoot: boolean = false,
+  entered: number = 0,
 ): (t: number) => IWalkStepFootScheduled {
   const stance: ReturnType<typeof prepareWalkFootStance> =
     prepareWalkFootStance(body, side);
@@ -68,7 +72,7 @@ export function prepareWalkStepFootSchedule(
       // retain the direction of the footprint they stand on.
       const backward: boolean = (previous ?? next)?.backward === true;
       const staged =
-        inPlace || previous?.inPlace === true
+        !forefoot && (inPlace || previous?.inPlace === true)
           ? (): IAutoMovieMotionHumanWalkFoot.IFoot => ({
               placement: {
                 ankle: { ...flat.ankle },
@@ -86,6 +90,8 @@ export function prepareWalkStepFootSchedule(
               raised,
               backward,
               landing,
+              forefoot,
+              entered,
             );
       return previous?.inherited === undefined
         ? staged
@@ -154,6 +160,7 @@ export function prepareWalkStepFootSchedule(
         rotation: { ...end.placement.rotation },
       },
       toes: end.toes,
+      ...(end.forefoot === undefined ? {} : { forefoot: end.forefoot }),
       swing: { place, u, off: step.toeOff, on: step.heelStrike },
     };
   };

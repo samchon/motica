@@ -23,15 +23,13 @@ export namespace AutoMovieArchetypeVessel {
    *   measurements. The model field selects only a bowl or ashtray.
    * @param seed Numeric seed for omitted band values or catalogue choice. Omit
    *   it for the original first models and band defaults.
-   * @returns The named vessel with its supported inside floor, opening rim and
-   *   kind-specific grips. The default ID is `vessel`.
-   * @throws {AutoMovieArchetypeRefusal} If the kind, compatible model or fixed
-   *   value is inadmissible.
+   * @returns The admitted model or independent authored input findings.kind-specific grips. The default ID is `vessel`.
+
    */
   export function create(
     params: AutoMovieArchetypeVessel.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeVessel.Affordance,
     AutoMovieArchetypeVessel.Dimension
   > {

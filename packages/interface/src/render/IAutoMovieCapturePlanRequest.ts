@@ -36,6 +36,8 @@ export interface IAutoMovieCapturePlanRequest {
   /**
    * Frames drawn on each side of an event or cut, a whole number. Zero draws
    * only the frame nearest the instant.
+   *
+   * @multipleOf 1
    */
   window: number;
 
@@ -43,6 +45,9 @@ export interface IAutoMovieCapturePlanRequest {
    * `scdet` score from 0 to 100 at which a frame of a video file starts a new
    * scene. The frames around a cut are drawn like an event's. FFmpeg's default
    * is 10. A drawn subject has no cuts and ignores it.
+   *
+   * @minimum 0
+   * @maximum 100
    */
   threshold: number;
 
@@ -95,6 +100,9 @@ export interface IAutoMovieCapturePlanRequest {
   /**
    * Largest channel difference in bytes, 0 to 255, that a comparison counts as
    * unchanged.
+   *
+   * @minimum 0
+   * @maximum 255
    */
   tolerance: number;
 

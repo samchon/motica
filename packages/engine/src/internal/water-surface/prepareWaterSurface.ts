@@ -1,11 +1,11 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieWaterSurfaceGerstner,
   IAutoMovieWaterSurfaceSea,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineWaterSurface } from "../../fluid/AutoMovieEngineWaterSurface";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 import { drawSpectralWaves } from "../spectral-field/drawSpectralWaves";
 import type { IWaterSurfaceWave } from "./IWaterSurfaceWave";
@@ -25,8 +25,8 @@ import { refuseWaterSurface } from "./refuseWaterSurface";
 export function prepareWaterSurface(
   sea: IAutoMovieWaterSurfaceGerstner | IAutoMovieWaterSurfaceSea,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineWaterSurface.IPrepared>
-  | IAutoMovieEngineRefusal<AutoMovieEngineWaterSurface.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineWaterSurface.IPrepared, never>
+  | IKernelRefusal<AutoMovieEngineWaterSurface.RefusalKind> {
   if (sea.type === "sea") {
     const windSpeed: number = Math.hypot(sea.wind.x, sea.wind.z);
     const count: number = sea.count ?? 64;

@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeTissue {
    *   admitted by the bands. The ID defaults to `careItem`.
    * @param seed Numeric seed for omitted values. Omit it for 0.204 metres along
    *   Z, 0.208 metres across X, 0.0005 metres thick and 0.0015 kilograms.
-   * @returns The tissue's centred precision pinch and upward wiping face.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeTissue {
       "id" | "length" | "width" | "mass" | "thickness"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTissue.Affordance,
     AutoMovieArchetypeTissue.Dimension
   > {

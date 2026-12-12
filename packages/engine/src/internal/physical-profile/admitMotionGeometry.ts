@@ -1,14 +1,18 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionGeometry,
   IAutoMoviePhysicalHullFaces,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
   readPhysicalShapeHull,
 } from "../convex-hull/physical-hull/readPhysicalShapeHull";
 
-export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
+export function admitMotionGeometry(
+  geometry: IAutoMovieMotionGeometry,
+): IAutoMovieResult<null, IAutoMovieConstraintError> {
   /*
    * Admit geometry and observed frames without borrowing the native mass/tree
    * contract. Every collider still has a solid shape, material, local frame and
@@ -36,7 +40,7 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
     );
   }
   if (!geometry.segments.length)
-    throw new Error("Invalid motion geometry population");
+    return invalid("segments", geometry.segments.length, "a nonempty set of carriers", "Invalid motion geometry population");
   for (const [index, material] of geometry.materials.entries()) {
     if (
       !name(material.id) ||
@@ -48,19 +52,20 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
         !positive(material.maximumCompression)) ||
       (material.compliance > 0 && !positive(material.maximumCompression!))
     )
-      throw new Error("Invalid motion geometry material");
+      return invalid(`materials[${index}]`, material, "a unique material with admitted compression", "Invalid motion geometry material");
 
   }
   const bones: string[] = [];
-  for (const segment of geometry.segments) {
+  for (const [index, segment] of geometry.segments.entries()) {
     if (
       !name(segment.bone) ||
       bones.includes(segment.bone) ||
       !segment.shapes.length
     )
-      throw new Error("Invalid motion geometry carrier");
+      return invalid(`segments[${index}]`, segment.bone, "a named carrier with rigid shapes", "Invalid motion geometry carrier");
     bones.push(segment.bone);
     for (const [at, shape] of segment.shapes.entries()) {
+      const field: string = `segments[${index}].shapes[${at}]`;
       const material:
         | IAutoMovieMotionGeometry["materials"][number]
         | undefined = geometry.materials.find(
@@ -74,7 +79,7 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
         !material ||
         !transform(shape.transform)
       )
-        throw new Error("Invalid motion geometry shape reference or frame");
+        return invalid(field, shape, "a named shape, reference and rigid frame", "Invalid motion geometry shape reference or frame");
 
       let radius: number;
       if (shape.kind === "box") {
@@ -85,7 +90,7 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
             shape.halfExtents.z,
           ].every(positive)
         )
-          throw new Error("Invalid motion geometry box");
+          return invalid(`${field}.halfExtents`, shape.halfExtents, "positive half extents", "Invalid motion geometry box");
         radius = Math.min(
           shape.halfExtents.x,
           shape.halfExtents.y,
@@ -96,20 +101,20 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
           !positive(shape.radius) ||
           (shape.kind === "capsule" && !nonnegative(shape.halfLength))
         )
-          throw new Error("Invalid motion geometry round shape");
+          return invalid(field, shape, "a positive radius and nonnegative length", "Invalid motion geometry round shape");
         radius = shape.radius;
       } else {
         if (shape.points.length < 4)
-          throw new Error("Invalid motion geometry hull");
+          return invalid(`${field}.points`, shape.points, "four or more convex points enclosing volume", "Invalid motion geometry hull");
         const hull: IAutoMoviePhysicalHullFaces.IHull =
           readPhysicalShapeHull(shape);
         // Convex by contract: the points span a volume and none lies inside.
         if (hull.faces.length < 4 || hull.buried > hull.tolerance)
-          throw new Error("Invalid motion geometry hull");
+          return invalid(`${field}.points`, shape.points, "a volume with all vertices on its hull", "Invalid motion geometry hull");
         radius = hull.depth;
       }
       if (material.compliance > 0 && material.maximumCompression! >= radius)
-        throw new Error("Invalid motion geometry rigid core");
+        return invalid(field, material.maximumCompression, "compression smaller than the shape radius", "Invalid motion geometry rigid core");
     }
   }
   for (const [index, joint] of geometry.joints.entries()) {
@@ -124,7 +129,7 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
       !transform(joint.parentFrame) ||
       !transform(joint.childFrame)
     )
-      throw new Error("Invalid motion geometry joint carrier or frame");
+      return invalid(`joints[${index}]`, joint, "distinct known carriers and rigid joint frames", "Invalid motion geometry joint carrier or frame");
     for (const [at, axis] of joint.axes.entries()) {
       if (
         joint.axes
@@ -134,12 +139,21 @@ export function admitMotionGeometry(geometry: IAutoMovieMotionGeometry): void {
         axis.maximum > Math.PI ||
         axis.minimum > axis.maximum
       )
-        throw new Error("Invalid motion geometry joint axis");
+        return invalid(`joints[${index}].axes[${at}]`, axis, "a unique axis within its ordered angle range", "Invalid motion geometry joint axis");
     }
   }
-  for (const witness of geometry.witnesses ?? []) {
+  for (const [index, witness] of (geometry.witnesses ?? []).entries()) {
     if (!name(witness) || bones.includes(witness))
-      throw new Error("Invalid motion geometry witness");
+      return invalid(`witnesses[${index}]`, witness, "a unique witness name", "Invalid motion geometry witness");
     bones.push(witness);
+  }
+  return { success: true, value: null };
+
+  function invalid(path: string, value: unknown, expected: string, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+    return {
+      success: false,
+      value: null,
+      errors: [{ domain: "constraint", kind: "physics", severity: "error", path: `$input.${path}`, value, expected, reason, fix: `Supply ${expected}.` }],
+    };
   }
 }

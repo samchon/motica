@@ -1,13 +1,14 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionCycle,
-  IAutoMovieMotionPreparationSuccess,
 } from "@automovie/interface";
 
 import { cycleMetachronal } from "../internal/motion-cycle/cycleMetachronal";
 import { cyclePrepareFromDistance } from "../internal/motion-cycle/cyclePrepareFromDistance";
 import { cyclePrepareFromTime } from "../internal/motion-cycle/cyclePrepareFromTime";
 import { cyclePrepareFromTurns } from "../internal/motion-cycle/cyclePrepareFromTurns";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /** Periodic clocks with inverse reads for timing events during preparation. */
 export namespace AutoMovieEngineMotionCycle {
@@ -16,11 +17,11 @@ export namespace AutoMovieEngineMotionCycle {
    *
    * The period is infinite outside [start, end).
    *
-   * @throws {Error} If the frequency is nonpositive or end does not follow start.
+   * @returns The prepared clock or the invalid input's range finding.
    */
   export function prepareFromTime(
     props: IAutoMovieMotionCycle.ITime,
-  ): IAutoMovieMotionCycle.IPlanned {
+  ): ReturnType<typeof cyclePrepareFromTime> {
     return cyclePrepareFromTime(props);
   }
 
@@ -32,12 +33,11 @@ export namespace AutoMovieEngineMotionCycle {
    * The period is infinite at rest and outside the profile.
    * Read `periodAtEnd` to continue a moving profile beyond its end.
    *
-   * @throws {Error} If the table is empty, speeds are negative or fail to
-   * increase, or a stride length is nonpositive.
+   * @returns The prepared inverse clock or the original stride-table finding.
    */
   export function prepareFromDistance(
     props: IAutoMovieMotionCycle.IDistance,
-  ): IAutoMovieMotionCycle.IPlannedDistance {
+  ): ReturnType<typeof cyclePrepareFromDistance> {
     return cyclePrepareFromDistance(props);
   }
 
@@ -55,13 +55,28 @@ export namespace AutoMovieEngineMotionCycle {
     /** The limb pairs, front to back, at least one. Each effector occurs once. */
     pairs: readonly IMetachronalPair[];
 
-    /** The share of a stride each foot is planted, above 0 and under 1. */
+    /**
+     * The share of a stride each foot is planted, above 0 and under 1.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     duty: number;
 
-    /** The stride share each pair lands before the one ahead, in [0, 1). */
+    /**
+     * The stride share each pair lands before the one ahead, in [0, 1).
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     lag: number;
 
-    /** The stride share the two sides are apart, in [0, 1); 0.5 when absent. */
+    /**
+     * The stride share the two sides are apart, in [0, 1); 0.5 when absent.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     opposition?: number;
   }
 
@@ -96,9 +111,7 @@ export namespace AutoMovieEngineMotionCycle {
    */
   export function metachronal(
     props: IMetachronal,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionCycle.IFootfall[]>
-    | IAutoMovieEngineRefusal<MetachronalRefusal> {
-    return cycleMetachronal(props);
+  ): IAutoMovieResult<IAutoMovieMotionCycle.IFootfall[], IAutoMovieEngineKernelError<MetachronalRefusal>, null> {
+    return admitKernelResult(cycleMetachronal(props));
   }
 }

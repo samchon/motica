@@ -1,8 +1,8 @@
 import {
+  type IAutoMovieResult,
   IAutoMovieMotion,
   type IAutoMovieHumanoidRetargetProps,
   type IAutoMovieHumanoidRetargetResult,
-  type IAutoMovieMotionPreparationSuccess,
   type IAutoMoviePreserveRetargetContacts,
   type IAutoMovieRetargetContactProps,
   type IAutoMovieViolationAppendRangeSink,
@@ -12,8 +12,9 @@ import { prepareRetargetChains } from "../internal/motion-retargeting/prepareRet
 import { retargetingPreparePreserveRetargetContacts } from "../internal/motion-retargeting/retargetingPreparePreserveRetargetContacts";
 import { retargetingRetargetHumanoidMotion } from "../internal/motion-retargeting/retargetingRetargetHumanoidMotion";
 import { retargetingValidateRetargetContacts } from "../internal/motion-retargeting/retargetingValidateRetargetContacts";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 import type { IAutoMovieEngineMotionRetargetChains } from "./IAutoMovieEngineMotionRetargetChains";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /** Public operations for Auto Movie Engine Motion Retargeting. */
 export namespace AutoMovieEngineMotionRetargeting {
@@ -46,8 +47,8 @@ export namespace AutoMovieEngineMotionRetargeting {
    * Retarget an admitted clinical clip from one normalized rig to another,
    * scaling root translation by positive explicit scale or target/source rest
    * height and preserving root rotation. Source, rig/mapping and enabled
-   * static-contact failures return null motion/characterization with located
-   * validation; target-ROM failure also returns null. Dynamic ground callback
+   * static-contact or target-ROM failures return null with located findings.
+   * Dynamic ground callback
    * failures propagate, and contact residual warnings may accompany a
    * successful motion.
    */
@@ -92,11 +93,11 @@ export namespace AutoMovieEngineMotionRetargeting {
    */
   export function retargetChains(
     props: IAutoMovieEngineMotionRetargetChains.IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<
-        IAutoMovieEngineMotionRetargetChains.IPrepared
-      >
-    | IAutoMovieEngineRefusal<IAutoMovieEngineMotionRetargetChains.RefusalKind> {
-    return prepareRetargetChains(props);
+  ): IAutoMovieResult<
+    IAutoMovieEngineMotionRetargetChains.IPrepared,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionRetargetChains.RefusalKind>,
+    null
+  > {
+    return admitKernelResult(prepareRetargetChains(props));
   }
 }

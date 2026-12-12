@@ -5,7 +5,7 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeSpoon } from "../../props/AutoMovieArchetypeSpoon";
 import { HAND_TOOL_DRAW_BOWL } from "./HAND_TOOL_DRAW_BOWL";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { handleHandToolDraw } from "./handleHandToolDraw";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
@@ -16,19 +16,17 @@ export function createSpoonArchetype(
     "id" | "length" | "gripDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSpoon.Affordance,
   AutoMovieArchetypeSpoon.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"spoon", AutoMovieArchetypeSpoon.Affordance> =
-    prepareHandToolDraw<"spoon", AutoMovieArchetypeSpoon.Affordance>(
-      "spoon",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"spoon", AutoMovieArchetypeSpoon.Affordance>(
+    "spoon",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
   const radius: number = d.gripDiameter / 2;
 
@@ -58,5 +56,5 @@ export function createSpoonArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass, { rests: "steel" }) };
 }

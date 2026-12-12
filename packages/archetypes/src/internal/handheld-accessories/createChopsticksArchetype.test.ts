@@ -6,6 +6,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { createChopsticksArchetype } from "./createChopsticksArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** Each stick's 0.24 m length and 6 mm diameter, and the 12 degree travel. */
 const LENGTH: number = 0.24;
@@ -25,7 +26,7 @@ describe("createChopsticksArchetype", (): void => {
     const tips: IAutoMovieVector3 = pair.affordance("tips").frame.translation;
     const open: IAutoMovieVector3 = axisAt(pair, tips.z);
     assert.ok(open.y > DIAMETER, "rests open over the tips");
-    const closed: IAutoMovieVector3 = axisAt(pair.articulate({ pinch: SPREAD }), tips.z);
+    const closed: IAutoMovieVector3 = axisAt(requireArchetypeFixture(pair.articulate({ pinch: SPREAD })), tips.z);
     assert.ok(Math.abs(closed.y - tips.y) <= 1e-9, "level with the lower stick's axis");
     assert.ok(Math.abs(closed.x - DIAMETER) <= 1e-9, "one diameter across, touching it");
   });

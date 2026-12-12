@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanPerformanceAim,
+  IAutoMovieResult,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
@@ -9,4 +11,4 @@ import type {
 export type HumanAimReader = (
   t: number,
   posture: IAutoMovieMotionHumanPosture,
-) => IAutoMovieMotionHumanPerformanceAim.IResult;
+) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;

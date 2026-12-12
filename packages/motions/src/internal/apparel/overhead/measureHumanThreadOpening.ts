@@ -7,7 +7,9 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
   IAutoMoviePlanarPoint,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -25,10 +27,10 @@ import { refuse } from "./measure-human-thread-opening/refuse";
  */
 export function measureHumanThreadOpening(
   rim: readonly IAutoMovieVector3[],
-): IAutoMovieMotionHumanReach.IThreadOpening {
+): IAutoMovieResult<IAutoMovieMotionHumanReach.IThreadOpening, IAutoMovieMotionError, null> {
   const limit: number = AutoMovieEngineFilmTolerance.REFINEMENT;
   if (rim.length < 3)
-    refuse(rim.length, "the material rim needs at least three vertices");
+    return refuse(rim.length, "the material rim needs at least three vertices");
 
   const origin: IAutoMovieVector3 = AutoMovieEngineVector3.mean(rim);
   const offsets: IAutoMovieVector3[] = rim.map(
@@ -40,7 +42,7 @@ export function measureHumanThreadOpening(
   );
   const area: IAutoMovieVector3 = { x: nx, y: ny, z: nz };
   if (AutoMovieEngineVector3.length(area) <= limit * limit)
-    refuse(null, "the material rim encloses no resolvable area");
+    return refuse(null, "the material rim encloses no resolvable area");
   const normal: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(area);
   let deviation: number = 0;
   for (const offset of offsets)
@@ -49,7 +51,7 @@ export function measureHumanThreadOpening(
       Math.abs(AutoMovieEngineVector3.dot(offset, normal)),
     );
   if (deviation > limit)
-    refuse(
+    return refuse(
       deviation,
       `the material rim departs from its plane by more than ${limit} m`,
     );
@@ -64,7 +66,7 @@ export function measureHumanThreadOpening(
     -AutoMovieEngineVector3.dot(edge, normal),
   );
   if (AutoMovieEngineVector3.length(tangent) === 0)
-    refuse(null, "the material rim begins with a collapsed projected edge");
+    return refuse(null, "the material rim begins with a collapsed projected edge");
   const x: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(tangent);
   const y: IAutoMovieVector3 = AutoMovieEngineVector3.cross(normal, x);
   const projected: IAutoMovieVector3[] = offsets.map(
@@ -80,11 +82,11 @@ export function measureHumanThreadOpening(
     polygon.polygonShortestEdge(projected) === 0 ||
     !polygon.polygonIsSimple(projected)
   )
-    refuse(null, "the projected material rim has a collapsed or crossing edge");
+    return refuse(null, "the projected material rim has a collapsed or crossing edge");
 
   const centre: IAutoMoviePlanarPoint = polygon.outlineCentroid(projected);
   if (!polygon.pointInPolygon(centre, projected))
-    refuse(null, "the projected centroid lies outside the material opening");
+    return refuse(null, "the projected centroid lies outside the material opening");
   const point: IAutoMovieVector3 = { ...centre, z: 0 };
   let clearance: number = Infinity;
   for (const [index, first] of projected.entries()) {
@@ -94,15 +96,15 @@ export function measureHumanThreadOpening(
       polygon.pointOnSegment(first, last, next) ||
       polygon.pointOnSegment(next, first, last)
     )
-      refuse(null, "the projected material rim doubles back along an edge");
+      return refuse(null, "the projected material rim doubles back along an edge");
     clearance = Math.min(
       clearance,
       AutoMovieEngineMath.preparePointSegmentDistance(first, last)(point),
     );
   }
   if (clearance === 0)
-    refuse(clearance, "the projected centroid has no clearance from the rim");
-  return {
+    return refuse(clearance, "the projected centroid has no clearance from the rim");
+  const value: IAutoMovieMotionHumanReach.IThreadOpening = {
     centre: AutoMovieEngineVector3.addScaled(
       AutoMovieEngineVector3.addScaled(origin, x, centre.x),
       y,
@@ -111,4 +113,5 @@ export function measureHumanThreadOpening(
     normal,
     clearance,
   };
+  return { success: true, value };
 }

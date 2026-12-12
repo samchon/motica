@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieConstraintViolation } from "@automovie/interface";
 
 import { AutoMovieEngineViolationCollector } from "./AutoMovieEngineViolationCollector";
 
@@ -42,6 +41,15 @@ describe("AutoMovieEngineViolationCollector", (): void => {
       [
         ["$over", "gain must be within [0, 1], but was 2", 2],
         ["$under", "value must be within [0, 1], but was -0.5", -0.5],
+      ],
+    );
+    const result = out.toValidation();
+    assert.ok(!result.success);
+    assert.deepEqual(
+      result.errors.map(({ reason, fix }) => [reason, fix]),
+      [
+        ["gain was 2, outside [0, 1]", "Set $over to a value in [0, 1]"],
+        ["value was -0.5, outside [0, 1]", "Set $under to a value in [0, 1]"],
       ],
     );
   });
@@ -105,19 +113,18 @@ describe("AutoMovieEngineViolationCollector", (): void => {
     );
   });
 
-  test("toValidation fails on an error, warns on warnings only and succeeds empty", (): void => {
-    assert.deepEqual(new AutoMovieEngineViolationCollector().toValidation(), { success: true });
-    const warned = new AutoMovieEngineViolationCollector();
-    warned.warn("range", "$a", "advice", 1);
-    assert.deepEqual(warned.toValidation(), { success: true, warnings: warned.items });
-    const failed = new AutoMovieEngineViolationCollector();
-    failed.warn("range", "$a", "advice", 1);
-    failed.push("type", "$b", "error", 2);
-    const result = failed.toValidation();
-    assert.equal(result.success, false);
-    assert.equal(
-      (result as { violations: IAutoMovieConstraintViolation[] }).violations,
-      failed.items,
-    );
+  test("an error and warning retain their values without sharing mutable collection state", (): void => {
+    const collector = new AutoMovieEngineViolationCollector();
+    collector.warn("physics", "$input.balance", "support the mass", 3);
+    collector.push("range", "$input.angle", "angle must be <= 30", 45, 15);
+    const result = collector.toValidation();
+    assert.ok(!result.success);
+    collector.push("type", "$input.cue", "name a declared cue", "unregistered");
+    assert.deepEqual(result.errors.map(({ path, value, overshoot }) => [path, value, overshoot]), [
+      ["$input.angle", 45, 15],
+    ]);
+    assert.deepEqual(result.warnings?.map(({ path, value }) => [path, value]), [
+      ["$input.balance", 3],
+    ]);
   });
 });

@@ -7,8 +7,9 @@ import type { IAutoMovieViewerInspectorAction } from "../../inspector/IAutoMovie
  * A path can name a drawn object or one of its parts, such as a formation slot
  * (`/slot/<n>`), a cord segment (`/segment/<n>`), a batch instance (`#<n>`) or
  * a transform field (`.children[<n>].matrixWorld`). Unowned paths are omitted.
- * Parameter request: Witness and paths drawn by the mounted subject.
- * Returns: A locate action for the inspector reducer.
+ *
+ * @param request Witness and paths drawn by the mounted subject.
+ * @returns A locate action for the inspector reducer.
  */
 export function locateInspectorFinding(
   request: AutoMovieViewerInspector.IFindingLocationRequest,

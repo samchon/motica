@@ -31,6 +31,10 @@ export interface IAutoMovieRecoveryCameraCalibration {
    */
   principalPointPx: [number, number];
 
-  /** Nonnegative finite supplied uncertainty in pixels, or null when unknown. */
+  /**
+   * Nonnegative finite supplied uncertainty in pixels, or null when unknown.
+   *
+   * @minimum 0
+   */
   uncertaintyPx: number | null;
 }

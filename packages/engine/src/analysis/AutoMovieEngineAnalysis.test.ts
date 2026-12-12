@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nclose, throwsError } from "@automovie/config";
-import { AutoMovieAnalysisDomain, type IAutoMovieAcousticRequest, type IAutoMovieAnalysisDomainRollup, type IAutoMovieAnalysisGap, type IAutoMovieAnalysisMetric, type IAutoMovieAnalysisReport, type IAutoMovieAnalysisRun, type IAutoMovieAnalysisSample, type IAutoMovieAnalysisWarning, type IAutoMovieAnalysisWorkplane, type IAutoMovieDaylightRequest, type IAutoMovieEnvelopeAssembly, type IAutoMovieEnvelopeLayer, type IAutoMovieEnvelopeRequest, type IAutoMovieEnvironmentContext, type IAutoMovieHalfSpacePlane, type IAutoMovieSpaceAirRequest, type IAutoMovieValidation, type IAutoMovieVector3 } from "@automovie/interface";
+import { AutoMovieAnalysisDomain, type IAutoMovieAcousticRequest, type IAutoMovieAnalysisDomainRollup, type IAutoMovieAnalysisGap, type IAutoMovieAnalysisMetric, type IAutoMovieAnalysisReport, type IAutoMovieAnalysisRun, type IAutoMovieAnalysisSample, type IAutoMovieAnalysisWarning, type IAutoMovieAnalysisWorkplane, type IAutoMovieDaylightRequest, type IAutoMovieEnvelopeAssembly, type IAutoMovieEnvelopeLayer, type IAutoMovieEnvelopeRequest, type IAutoMovieEnvironmentContext, type IAutoMovieHalfSpacePlane, type IAutoMovieSpaceAirRequest, type IAutoMovieConstraintValidation, type IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
@@ -1979,7 +1979,18 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
     function study(
       overrides: Partial<IAutoMovieAcousticRequest> = {},
     ): IAutoMovieAnalysisRun {
+      const result: ReturnType<typeof readStudy> = readStudy(overrides);
+      assert.ok(result.success);
+      return result.value;
+    }
+    function readStudy(
+      overrides: Partial<IAutoMovieAcousticRequest> = {},
+    ): ReturnType<typeof AutoMovieEngineAnalysis.acoustics> {
       return AutoMovieEngineAnalysis.acoustics({ request: request(overrides) });
+    }
+    function refuses(read: () => ReturnType<typeof readStudy>, reason: string): boolean {
+      const result: ReturnType<typeof readStudy> = read();
+      return !result.success && result.errors.some((error): boolean => error.reason.includes(reason));
     }
     function metrics(run: IAutoMovieAnalysisRun): IAutoMovieAnalysisMetric[] {
       return run.outcome.success ? run.outcome.metrics : [];
@@ -1999,6 +2010,26 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
       );
     }
     const hall: IAutoMovieAnalysisRun = study();
+    const malformed: ReturnType<typeof readStudy> = readStudy({
+      volume: 0,
+      surfaces: [{ id: "wall", area: -1, absorption: 2 }],
+    });
+    assert.equal(malformed.success, false);
+    assert.equal(malformed.value, null);
+    assert.deepEqual(malformed.errors.map(({ path }) => path), [
+      "$input.request.volume",
+      "$input.request.surfaces[0].area",
+      "$input.request.surfaces[0].absorption",
+    ]);
+    const singular: ReturnType<typeof readStudy> = readStudy({
+      receivers: [{ id: "coincident", position: { x: 0, y: 0, z: 0 } }],
+    });
+    assert.equal(singular.success, false);
+    assert.equal(singular.errors[0]?.path, "$input.request.receivers[0].position");
+    assert.deepEqual(singular.errors[0]?.location?.point, { x: 0, y: 0, z: 0 });
+    assert.ok(singular.value !== null);
+    assert.equal(of(singular.value, "room.soundPressureLevel"), null);
+    assert.ok(nclose(of(singular.value, "room.reverberationTime")!, 0.322));
     assert.ok(((): boolean => {
         const observed: {
           domain: AutoMovieAnalysisDomain;
@@ -2376,33 +2407,33 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "blank revision",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun => study({ inputRevision: " " }),
+                refuses(
+                  (): ReturnType<typeof readStudy> => readStudy({ inputRevision: " " }),
                   "non-blank input revision",
                 ),
             ],
             [
               "non-positive volume",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun => study({ volume: 0 }),
+                refuses(
+                  (): ReturnType<typeof readStudy> => readStudy({ volume: 0 }),
                   "room volume must be above zero",
                 ),
             ],
             [
               "no surface",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun => study({ surfaces: [] }),
+                refuses(
+                  (): ReturnType<typeof readStudy> => readStudy({ surfaces: [] }),
                   "at least one absorbing surface",
                 ),
             ],
             [
               "duplicated surface",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       surfaces: [
                         { id: "s", area: 1, absorption: 0.5 },
                         { id: "s", area: 1, absorption: 0.5 },
@@ -2414,27 +2445,27 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "non-positive surface area",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({ surfaces: [{ id: "s", area: 0, absorption: 0.5 }] }),
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({ surfaces: [{ id: "s", area: 0, absorption: 0.5 }] }),
                   "area must be above zero",
                 ),
             ],
             [
               "out of range absorption",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({ surfaces: [{ id: "s", area: 1, absorption: 1.2 }] }),
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({ surfaces: [{ id: "s", area: 1, absorption: 1.2 }] }),
                   "absorption must be a fraction within [0, 1]",
                 ),
             ],
             [
               "duplicated partition",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       partitions: [
                         { id: "p", area: 1, transmissionLoss: 30 },
                         { id: "p", area: 1, transmissionLoss: 30 },
@@ -2446,9 +2477,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "non-positive partition area",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       partitions: [{ id: "p", area: -1, transmissionLoss: 30 }],
                     }),
                   "area must be above zero",
@@ -2457,9 +2488,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "negative transmission loss",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       partitions: [{ id: "p", area: 1, transmissionLoss: -3 }],
                     }),
                   "transmission loss must be at or above zero",
@@ -2468,9 +2499,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "duplicated source",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       sources: [
                         {
                           id: "s",
@@ -2492,9 +2523,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "non-positive directivity",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       sources: [
                         {
                           id: "s",
@@ -2510,9 +2541,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "too many receivers",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       receivers: Array.from(
                         { length: AutoMovieEngineAnalysisMaxSamples + 1 },
                         (
@@ -2533,9 +2564,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "duplicated receiver",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       receivers: [
                         { id: "r", position: { x: 1, y: 0, z: 0 } },
                         { id: "r", position: { x: 2, y: 0, z: 0 } },
@@ -2547,9 +2578,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "a receiver standing on a source",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       receivers: [{ id: "r", position: { x: 0, y: 0, z: 0 } }],
                     }),
                   "where the inverse square law has no value",
@@ -2558,9 +2589,9 @@ describe("AutoMovieEngineAnalysis room acoustics", (): void => {
             [
               "duplicated target",
               (): boolean =>
-                throwsError(
-                  (): IAutoMovieAnalysisRun =>
-                    study({
+                refuses(
+                  (): ReturnType<typeof readStudy> =>
+                    readStudy({
                       targets: [
                         {
                           key: "room.reverberationTime",
@@ -2665,7 +2696,7 @@ describe("AutoMovieEngineAnalysis run contract", (): void => {
     }
     function check(
       overrides: Partial<Omit<IAutoMovieAnalysisRun, "digest">> = {},
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return AutoMovieEngineAnalysis.validateAnalysisRun({
         run: sealedAnalysisRun(draft(overrides)),
       });
@@ -2674,7 +2705,7 @@ describe("AutoMovieEngineAnalysis run contract", (): void => {
       metrics: IAutoMovieAnalysisMetric[],
       samples: IAutoMovieAnalysisSample[] = [],
       warnings: IAutoMovieAnalysisWarning[] = [],
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return check({ outcome: { success: true, metrics, samples, warnings } });
     }
     const sealed: IAutoMovieAnalysisRun = AutoMovieEngineAnalysis.sealAnalysisRun(
@@ -2764,7 +2795,7 @@ describe("AutoMovieEngineAnalysis run contract", (): void => {
           "at least one metric",
         ),
       }, {
-        clean: { success: true },
+        clean: { success: true, value: null },
         stable: true,
         forgedSeal: true,
         forgedContents: true,

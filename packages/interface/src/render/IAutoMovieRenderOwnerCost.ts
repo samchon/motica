@@ -42,12 +42,8 @@ export interface IAutoMovieRenderOwnerCost {
    * inducing work, including a shadow light an author can deliberately disable,
    * rather than treating aggregate redraw/filter cost as one drawable's
    * complexity.
-   *
-   * An inventory written before this distinction has no `kind`; report
-   * evaluation reads that legacy spelling as `own` so the additive field does
-   * not invalidate an otherwise valid version-one inventory.
    */
-  kind?: "own" | "pass" | "runtime";
+  kind: "own" | "pass" | "runtime";
 
   /** Exact contribution in the metric's unit. */
   cost: number;

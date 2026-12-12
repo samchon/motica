@@ -1,5 +1,7 @@
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHandToFaceArm,
   IAutoMovieMotionHumanTarget,
   IAutoMovieMotionHumanTouch,
@@ -13,6 +15,7 @@ import { prepareHumanTouchDrinkDrinking } from "./drinking/prepareHumanTouchDrin
 import { prepareHumanTouchDrinkHeld } from "./drinking/prepareHumanTouchDrinkHeld";
 import type { OfAt } from "./prepare-hand-to-face-arm/OfAt";
 import { prepareHumanTouchArmReference } from "./prepareHumanTouchArmReference";
+import { humanTouchEffectorAdmit } from "./prepare-human-touch-effector-pad/humanTouchEffectorAdmit";
 import { prepareHumanTouchLaidBend } from "./prepareHumanTouchLaidBend";
 import { prepareHumanTouchLaidRest } from "./prepareHumanTouchLaidRest";
 
@@ -34,8 +37,10 @@ import { prepareHumanTouchLaidRest } from "./prepareHumanTouchLaidRest";
  */
 export function prepareHandToFaceArm(
   props: IAutoMovieMotionHumanHandToFaceArm.IProps,
-): IAutoMovieMotionHumanHandToFaceArm.IArm {
+): IAutoMovieResult<IAutoMovieMotionHumanHandToFaceArm.IArm, IAutoMovieMotionError, null> {
   const { body, atFace, turned, side, effector, place, tangent, own } = props;
+  const refusal: ReturnType<typeof humanTouchEffectorAdmit> = humanTouchEffectorAdmit(effector);
+  if (refusal !== undefined) return refusal;
   const lay: IAutoMovieMotionHumanTouch.ITouch["lay"] = props.upright
     ? "upright"
     : "tangent";
@@ -60,21 +65,20 @@ export function prepareHandToFaceArm(
       after,
       prepareHumanDrinkingPool(body, side)(atFace),
     );
-    if (searched.refused !== undefined) throw searched.refused;
+    if (searched.refused !== undefined) return searched.refused;
     vessel = searched.drink;
   }
-  const tipped: IAutoMovieMotionHumanTouchDrink.IHeld | undefined =
-    own === null
-      ? undefined
-      : props.upright
-        ? prepareHumanTouchDrinkHeld(body, side, effector)(
-            atFace,
-            at,
-            own.bend,
-            own.wrist.rotation,
-            after,
-          )
-        : { lean: 0, goal: { ...own.wrist, bend: own.bend } };
+  let tipped: IAutoMovieMotionHumanTouchDrink.IHeld | undefined;
+  if (own !== null) {
+    if (props.upright) {
+      const held: ReturnType<ReturnType<typeof prepareHumanTouchDrinkHeld>> =
+        prepareHumanTouchDrinkHeld(body, side, effector)(
+          atFace, at, own.bend, own.wrist.rotation, after,
+        );
+      if (!held.success) return held;
+      tipped = held.value;
+    } else tipped = { lean: 0, goal: { ...own.wrist, bend: own.bend } };
+  }
   const lean: number | undefined = vessel?.lean ?? tipped?.lean;
   const facing: IAutoMovieVector3 | undefined = vessel?.facing;
   // A hand neither holding its grasp nor drinking from a vessel lays its
@@ -104,11 +108,14 @@ export function prepareHandToFaceArm(
   const reference: IAutoMovieMotionHumanHandToFaceArm.IArm["reference"] =
     prepareHumanTouchArmReference(body, side)(atFace, goal);
   return {
-    lay,
-    bend,
-    reference,
-    goal,
-    ...(lean === undefined ? {} : { lean }),
-    ...(facing === undefined ? {} : { facing }),
+    success: true,
+    value: {
+      lay,
+      bend,
+      reference,
+      goal,
+      ...(lean === undefined ? {} : { lean }),
+      ...(facing === undefined ? {} : { facing }),
+    },
   };
 }

@@ -25,6 +25,9 @@ export interface IAutoMovieMotionManner {
    * multiplies the excursions about the base and the free-space amplitudes (a
    * gesture's amplitude, a stroke's reach); the Effort `weight` and `flow`
    * factors scale the same size ({@link IAutoMovieMotionHumanEffort}).
+   *
+   * @exclusiveMinimum 0
+   * @maximum 1
    */
   intensity?: number;
 
@@ -46,6 +49,9 @@ export interface IAutoMovieMotionManner {
    * duration's bounds are measured, the size's provisional). It changes nothing at
    * `variation` 0. Omit it to keep the performer's timing skill for duration
    * and path skill for spatial extent.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   consistency?: number;
 
@@ -55,6 +61,9 @@ export interface IAutoMovieMotionManner {
    * manner offset is drawn. A law's own seeded streams, such as a walk's stride
    * timing variability, still differ between take seeds; the same seed always
    * replays the same performance.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   variation?: number;
 }

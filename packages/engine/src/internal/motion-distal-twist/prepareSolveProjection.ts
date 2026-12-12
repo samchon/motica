@@ -14,8 +14,8 @@ import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineMotionDistalTwist } from "../../motion/AutoMovieEngineMotionDistalTwist";
 import { AutoMovieEngineMotionJointProjection } from "../../motion/AutoMovieEngineMotionJointProjection";
-import type { IAutoMovieEngineMotionJointProjectionReader } from "../../motion/IAutoMovieEngineMotionJointProjectionReader";
-import type { IAutoMovieEngineMotionWristChord } from "../../motion/IAutoMovieEngineMotionWristChord";
+import type { AutoMovieEngineMotionJointProjectionReader } from "../../motion/AutoMovieEngineMotionJointProjectionReader";
+import type { AutoMovieEngineMotionWristChord } from "../../motion/AutoMovieEngineMotionWristChord";
 import { prepareClampJointToSkeletonOf } from "../joint-rom/prepareClampJointToSkeletonOf";
 import { prepareToClinicalAngle } from "../joint-rom/prepareToClinicalAngle";
 import { readJointRomConstraint } from "../joint-rom/readJointRomConstraint";
@@ -75,7 +75,7 @@ export function prepareSolveProjection(
           clamp: clampEffector,
         })
       : undefined;
-  const project: IAutoMovieEngineMotionJointProjectionReader =
+  const project: AutoMovieEngineMotionJointProjectionReader =
     (preparedProject ?? props.projectEffector)!;
   const projectWithQuaternion: PairReader | undefined =
     props.projectEffectorWithQuaternion ?? preparedProject?.withQuaternion;
@@ -110,7 +110,7 @@ export function prepareSolveProjection(
   const restTwist: number | null = toClinical(0);
 
   // How far the effector, clamped to its range, shows its asked rotation.
-  const chord: IAutoMovieEngineMotionWristChord | undefined =
+  const chord: AutoMovieEngineMotionWristChord | undefined =
     projectWithQuaternion?.chord;
   const e: IAutoMovieJointAxes = props.effectorBasis;
   const fixed: AutoMovieEngineMotionDistalTwist.IPrepared =

@@ -1,10 +1,11 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanSurfaceAppendage,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { humanLoftMeshGroup } from "../../loft-sampling/loft-mesh/humanLoftMeshGroup";
 import { humanBodyRootsJoin } from "../../root-attachment/body-roots/humanBodyRootsJoin";
 import { humanBodyRootsPolygon } from "../../root-attachment/body-roots/humanBodyRootsPolygon";
 import { humanBodySurfaceReadChain } from "../body-surface-read/humanBodySurfaceReadChain";
@@ -19,7 +20,7 @@ import { humanBodySurfaceLoftHoleEdge } from "./humanBodySurfaceLoftHoleEdge";
 export function humanBodySurfaceLoftJoin(
   context: IAutoMovieHumanSurfaceContext,
   appendage: IAutoMovieHumanSurfaceAppendage,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
   const base: IAutoMovieLoftChain = humanBodySurfaceReadChain(
     context,
     appendage.base,
@@ -43,8 +44,7 @@ export function humanBodySurfaceLoftJoin(
     ),
     appendage.winding !== undefined,
   );
-  humanLoftMeshGroup(context.mesh, `${appendage.chain}/root`);
-  humanBodyRootsJoin(
+  return humanBodyRootsJoin(
     context.mesh,
     context.coordinates,
     base,
@@ -55,5 +55,6 @@ export function humanBodySurfaceLoftJoin(
     end.phases,
     edge,
     charts,
+    `${appendage.chain}/root`,
   );
 }

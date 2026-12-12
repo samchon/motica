@@ -12,20 +12,22 @@ import { prepareRecoveryDiskChart } from "./prepareRecoveryDiskChart";
 
 /**
  * Prepare private four-sided charts from the declared feature-cut source.
- * Keep original face and physical key ancestry in millimetres. Closed or
- * unqualified components and exhausted chart capacity remain explicit
- * unsupported records.
+ *
+ * The charts are privately cut feature banks for one shared four-arc boundary
+ * network, and every one stays an observation chart. Unique occurrence keys
+ * guide the auxiliary cuts; repeated physical keys keep their source identity
+ * without welding private fans. Original face and physical key ancestry stay in
+ * millimetres.
+ *
+ * @param input The feature-cut source, its name and the remaining chart budget.
+ * @returns The prepared charts, with closed or unqualified components, failed
+ *   topology or disk admissions and an exhausted chart budget as explicit
+ *   unsupported records.
+ * @throws When the remaining chart budget is negative.
  */
 export function prepareRecoveryFeatureChart(
   input: IAutoMovieRecoveryFeatureChartPreparation.IInput,
 ): IAutoMovieRecoveryFeatureChartPreparation.IResult {
-  /*
-   * Prepare privately cut feature banks for a common four-arc boundary network.
-   * Unique occurrence keys guide auxiliary cuts; repeated physical keys retain
-   * source identity without welding private fans. Every output remains an
-   * observation chart. Closed components and failed topology or disk admissions
-   * stay unsupported.
-   */
   if (input.maxCharts < 0)
     throw new Error(
       "Feature preparation needs an explicit remaining chart budget",

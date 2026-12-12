@@ -6,11 +6,12 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createRemoteArchetype } from "./createRemoteArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createRemoteArchetype", (): void => {
   test("puts the button on the front face three quarters up the case", (): void => {
     for (const seed of [0, 1, 2]) {
-      const remote = createRemoteArchetype({}, seed);
+      const remote = requireArchetypeFixture(createRemoteArchetype({}, seed));
       const y = archetypeExtent(remote, "y");
       const z = archetypeExtent(remote, "z");
       const button = remote.affordance("button");
@@ -20,7 +21,7 @@ describe("createRemoteArchetype", (): void => {
   });
 
   test("holds the case by its rear grip and bottom pinch", (): void => {
-    const remote = createRemoteArchetype({ height: 0.14, thickness: 0.015 }, 4);
+    const remote = requireArchetypeFixture(createRemoteArchetype({ height: 0.14, thickness: 0.015 }, 4));
     near(remote.affordance("grip").frame.translation, { x: 0, y: 0.4 * 0.14, z: 0 });
     near(remote.affordance("pinch").frame.translation, { x: 0, y: 0.02, z: 0 });
     assert.equal(remote.affordance("pinch").aperture, 0.015);

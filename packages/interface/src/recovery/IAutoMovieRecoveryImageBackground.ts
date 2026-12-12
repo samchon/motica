@@ -10,6 +10,11 @@ export interface IAutoMovieRecoveryImageBackground {
    */
   rgb: [number, number, number];
 
-  /** Finite channel distance in (0, 255]. Equality counts as foreground. */
+  /**
+   * Finite channel distance in (0, 255]. Equality counts as foreground.
+   *
+   * @exclusiveMinimum 0
+   * @maximum 255
+   */
   threshold: number;
 }

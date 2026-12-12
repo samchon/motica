@@ -19,6 +19,10 @@ export interface IAutoMovieCreateCommand {
    */
   force: boolean;
 
-  /** The scaffold validates explicit and derived names during execution. */
+  /**
+   * Defaults to the name in the target's `package.json`, else the terminal's
+   * answer for the working directory or the target's own name. The scaffold
+   * validates the chosen name during execution.
+   */
   name?: string;
 }

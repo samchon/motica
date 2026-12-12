@@ -15,6 +15,8 @@ import { AutoMovieMotionHumanObject } from "../../index";
 import {
   prepareHumanPerformancePropSnapshot,
 } from "./prepareHumanPerformancePropSnapshot";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { prepareHumanPropSite } from "../object-articulation/prepareHumanPropSite";
 import { testAffordance } from "../test/motions/testAffordance";
 
@@ -169,7 +171,7 @@ describe("prepareHumanPerformancePropSnapshot", () => {
         rotation: NEUTRAL,
       }),
     };
-    function siteOf(prop: IAutoMovieMotionHumanProp) {
+    function siteOf(prop: IAutoMovieMotionHumanProp): ReturnType<typeof prepareHumanPropSite> {
       const state: IAutoMovieMotionHumanPerformanceState.IPropState = {
         prop,
         sharedCarry: [],
@@ -181,10 +183,10 @@ describe("prepareHumanPerformancePropSnapshot", () => {
       };
       return prepareHumanPropSite(state, frame, "saddle");
     }
-    const site = siteOf(moving);
-    assert.ok(vclose(site(2).position, x(18 + 1 / 4), 1e-12), "the named site shares the snapshot's film time and carrier frame");
-    assert.ok(vclose(siteOf(override)(3).position, x(35), 1e-12), "an explicit world point owns the named site");
-    assert.throws(() => site(4), Error, "the external payload can remove the named site");
+    const site: ReturnType<typeof siteOf> = siteOf(moving);
+    assert.ok(vclose(requireMotionValue(site(2)).position, x(18 + 1 / 4), 1e-12), "the named site shares the snapshot's film time and carrier frame");
+    assert.ok(vclose(requireMotionValue(siteOf(override)(3)).position, x(35), 1e-12), "an explicit world point owns the named site");
+    assert.equal(readMotionFinding(site(4)).axis, "point", "the external payload can remove the named site");
     assert.deepStrictEqual(modelReads, [2, 3, 2, 4], "one pose per demanded external site");
   });
 });

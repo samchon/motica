@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import type { HumanTrunkConnectionScalar } from "./HumanTrunkConnectionScalar";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Reproduce every old polynomial span by its value/two jets, changing only this
@@ -22,7 +23,7 @@ export function humanTrunkConnectionReplace(
 ): IAutoMovieViewPart.IOutline {
   const preparedResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(outline, ends);
-  if (!preparedResult.success) throw new Error(preparedResult.detail);
+  if (!preparedResult.success) throw new Error(humanResultReason(preparedResult));
   const prepared: IAutoMovieViewOutline.IOutline = preparedResult.value;
   if (
     !prepared.knots.some(
@@ -45,7 +46,7 @@ export function humanTrunkConnectionReplace(
         prepared,
         knot.station,
       );
-      if (!oldResult.success) throw new Error(oldResult.reason);
+      if (!oldResult.success) throw new Error(humanResultReason(oldResult));
       const old = oldResult.value;
       const own: boolean = knot.station === at;
       const first: number = own ? target[1] * inverse[0] : old.parameterJet[0];

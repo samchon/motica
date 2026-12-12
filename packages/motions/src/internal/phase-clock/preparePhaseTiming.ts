@@ -1,10 +1,12 @@
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionPhasesAt,
   IAutoMovieMotionPhasesCycleSpan,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IPhaseTiming } from "./IPhaseTiming";
@@ -35,14 +37,19 @@ import { preparePhaseTimingAnchor } from "./preparePhaseTimingAnchor";
 export function preparePhaseTiming(
   context: IAutoMovieMotionHumanActionContext,
   lengths: readonly IPhaseTimingAxis[],
-  build: (durations: readonly number[]) => IAutoMovieMotionClock,
+  build: (durations: readonly number[]) => IAutoMovieResult<IAutoMovieMotionClock, IAutoMovieMotionError, null>,
   layout: () => IPhaseTimingLayout,
-): IPhaseTiming {
+): IAutoMovieResult<IPhaseTiming, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   // Each phase's anchor, none for a phase of its own length.
-  const anchors: readonly (IPhaseTimingAnchor | undefined)[] = lengths.map(
-    (axis: IPhaseTimingAxis): IPhaseTimingAnchor | undefined =>
-      preparePhaseTimingAnchor(context, axis),
-  );
+  const anchors: (IPhaseTimingAnchor | undefined)[] = [];
+  for (const axis of lengths) {
+    const anchor: ReturnType<typeof preparePhaseTimingAnchor> =
+      preparePhaseTimingAnchor(context, axis);
+    warnings.push(...(anchor.warnings ?? []));
+    if (!anchor.success) return { ...anchor, ...notices() };
+    anchors.push(anchor.value);
+  }
   const count: number = anchors.filter(
     (anchor: IPhaseTimingAnchor | undefined): boolean => anchor !== undefined,
   ).length;
@@ -64,17 +71,22 @@ export function preparePhaseTiming(
     },
   );
   // Opaque cycle callbacks still read each provisional opening in order.
-  const first: readonly IPhaseTimingMeasured[] = lengths.map(
-    (axis: IPhaseTimingAxis, i: number): IPhaseTimingMeasured => {
+  const first: IPhaseTimingMeasured[] = [];
+  for (const [i, axis] of lengths.entries()) {
       const anchor: IPhaseTimingAnchor | undefined = anchors[i];
       if (pins !== undefined && anchor?.pin !== undefined) {
         const time: number = anchor.pin.time;
         pins.set(i, time);
-        return { duration: Math.max(0, time), uses: [] };
+        first.push({ duration: Math.max(0, time), uses: [] });
+        continue;
       }
-      return anchor !== undefined
-        ? { duration: anchor.measure(0), uses: [] }
-        : measurePhaseLength(
+      if (anchor !== undefined) {
+        const measured: ReturnType<IPhaseTimingAnchor["measure"]> = anchor.measure(0);
+        warnings.push(...(measured.warnings ?? []));
+        if (!measured.success) return { ...measured, ...notices() };
+        first.push({ duration: measured.value, uses: [] });
+      } else {
+        const measured: ReturnType<typeof measurePhaseLength> = measurePhaseLength(
             context,
             axis.axis,
             axis.length as Exclude<
@@ -83,8 +95,11 @@ export function preparePhaseTiming(
             >,
             repeats[i],
           );
-    },
-  );
+        warnings.push(...(measured.warnings ?? []));
+        if (!measured.success) return { ...measured, ...notices() };
+        first.push(measured.value);
+      }
+  }
   let durations: readonly number[] = first.map(
     (phase: IPhaseTimingMeasured): number => phase.duration,
   );
@@ -92,7 +107,10 @@ export function preparePhaseTiming(
     pins === undefined
       ? undefined
       : placePinnedPhaseDurations(layout(), durations, pins);
-  let clock: IAutoMovieMotionClock = build(prepared ?? durations);
+  const initial: ReturnType<typeof build> = build(prepared ?? durations);
+  warnings.push(...(initial.warnings ?? []));
+  if (!initial.success) return { ...initial, ...notices() };
+  let clock: IAutoMovieMotionClock = initial.value;
   if (prepared === undefined && count !== 0) {
     // Each pass lays the openings out from the durations instead of building
     // the clock, and reads an anchor again only where its opening moved: a
@@ -107,18 +125,23 @@ export function preparePhaseTiming(
     const read: (number | undefined)[] = [];
     const measured: number[] = [];
     for (let pass: number = 0; pass < count; ++pass) {
-      const next: readonly number[] = durations.map(
-        (duration: number, i: number): number => {
+      const next: number[] = [];
+      for (const [i, duration] of durations.entries()) {
           const anchor: IPhaseTimingAnchor | undefined = anchors[i];
-          if (anchor === undefined) return duration;
+          if (anchor === undefined) {
+            next.push(duration);
+            continue;
+          }
           const at: number = openings[i]!;
           if (!Object.is(read[i], at)) {
             read[i] = at;
-            measured[i] = anchor.measure(at);
+            const sampled: ReturnType<IPhaseTimingAnchor["measure"]> = anchor.measure(at);
+            warnings.push(...(sampled.warnings ?? []));
+            if (!sampled.success) return { ...sampled, ...notices() };
+            measured[i] = sampled.value;
           }
-          return measured[i]!;
-        },
-      );
+          next.push(measured[i]!);
+      }
       const changed: boolean = next.some(
         (value: number, i: number): boolean => value !== durations[i],
       );
@@ -129,23 +152,41 @@ export function preparePhaseTiming(
         built = undefined;
         openings = laid;
       } else {
-        const rebuilt: IAutoMovieMotionClock = build(durations);
-        built = rebuilt;
+        const rebuilt: ReturnType<typeof build> = build(durations);
+        warnings.push(...(rebuilt.warnings ?? []));
+        if (!rebuilt.success) return { ...rebuilt, ...notices() };
+        const laidClock: IAutoMovieMotionClock = rebuilt.value;
+        built = laidClock;
         openings = lengths.map(
-          (axis: IPhaseTimingAxis): number => rebuilt.time(axis.opening),
+          (axis: IPhaseTimingAxis): number => laidClock.time(axis.opening),
         );
       }
     }
-    clock = built ?? build(durations);
+    if (built === undefined) {
+      const settled: ReturnType<typeof build> = build(durations);
+      warnings.push(...(settled.warnings ?? []));
+      if (!settled.success) return { ...settled, ...notices() };
+      clock = settled.value;
+    } else clock = built;
   }
-  anchors.forEach((anchor: IPhaseTimingAnchor | undefined, i: number): void =>
-    anchor?.check(clock.time(lengths[i]!.opening)),
-  );
+  for (const [i, anchor] of anchors.entries()) {
+    const refusal: IAutoMovieMotionError | undefined = anchor?.check?.(clock.time(lengths[i]!.opening));
+    if (refusal !== undefined)
+      return { success: false, value: null, errors: [refusal], ...notices() };
+  }
   return {
-    clock,
-    uses: first.flatMap(
-      (phase: IPhaseTimingMeasured): readonly IAutoMovieMotionHumanVariation.IUse[] =>
-        phase.uses,
-    ),
+    success: true,
+    value: {
+      clock,
+      uses: first.flatMap(
+        (phase: IPhaseTimingMeasured): readonly IAutoMovieMotionHumanVariation.IUse[] =>
+          phase.uses,
+      ),
+    },
+    ...notices(),
   };
+
+  function notices(): Pick<IAutoMovieResult<IPhaseTiming, IAutoMovieMotionError, null>, "warnings"> {
+    return warnings.length === 0 ? {} : { warnings };
+  }
 }

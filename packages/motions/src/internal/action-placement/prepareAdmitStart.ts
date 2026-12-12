@@ -1,21 +1,23 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieMotionHumanActionKey,
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * An action starts within the film and no earlier than the one before it.
  */
 export function prepareAdmitStart(
   name: AutoMovieMotionHumanActionKey,
-  previous: IAutoMovieMotionHumanSegment | undefined,
+  previous: Pick<IAutoMovieMotionHumanSegment, "name" | "entryTime"> | undefined,
   floor: number,
-): (start: number) => void {
-  return (start: number): void => {
-    if (start >= floor - 1e-9) return;
-    throw new AutoMovieMotionHumanRefusal({
+): (start: number) => IAutoMovieResult<null, IAutoMovieMotionError> {
+  return (start: number): IAutoMovieResult<null, IAutoMovieMotionError> => {
+    if (start >= floor - 1e-9) return { success: true, value: null };
+    return { success: false, value: null, errors: [toHumanMotionError({
       kind: "cut",
       axis: "sync",
       value: start,
@@ -31,6 +33,6 @@ export function prepareAdmitStart(
           : `${previous.name} begins at ${previous.entryTime.toFixed(2)} s`
       }`,
       fix: "align it to a later instant, or give it a smaller negative offset",
-    });
+    }, start)] };
   };
 }

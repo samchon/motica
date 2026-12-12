@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftSectionLegacy, IAutoMovieLoftSectionPhase, IAutoMovieViewSectionField } from "@automovie/interface";
+import type { IAutoMovieLoftSectionLegacy, IAutoMovieLoftSectionNative, IAutoMovieLoftSectionPhase, IAutoMovieViewSectionField } from "@automovie/interface";
 
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import { phase as legacyPhase } from "../engineLoftSectionLegacy/phase";
 import type { Family } from "./Family";
 import { familyPhase } from "./familyPhase";
@@ -24,11 +25,12 @@ describe("familyPhase", () => {
           ...(touch === undefined ? {} : { touch: [...touch] }),
         },
       };
-      const read: (phi: number) => IAutoMovieLoftSectionPhase = familyPhase(field);
+      const read: IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase> =
+        requireGeometryValue(familyPhase(field));
       for (const phi of [0.1, 1.7, 3.3, 4.9]) {
         const c: number = Math.cos(phi);
         const s: number = Math.sin(phi);
-        const out: IAutoMovieLoftSectionPhase = read(phi);
+        const out: IAutoMovieLoftSectionPhase = requireGeometryValue(read(phi));
         assert.ok(Math.abs(out.t[0]! + 3 * s) < 1e-8, `${phi}`);
         assert.ok(Math.abs(out.t[1]! - 3 * c) < 1e-8, `${phi}`);
         assert.ok(Math.abs(out.tt[0]! + 3 * c) < 1e-7, `${phi}`);
@@ -44,6 +46,9 @@ describe("familyPhase", () => {
     ];
     const field: Family = { kind: "basis", order: 1, rows };
     const prepared: IAutoMovieLoftSectionLegacy.IPrepared = { kind: "value", order: 1, rows: [rows[0]] };
-    for (const phi of [0.2, 2.9]) assert.deepEqual(familyPhase(field)(phi), legacyPhase(prepared, phi));
+    const read: IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase> =
+      requireGeometryValue(familyPhase(field));
+    for (const phi of [0.2, 2.9])
+      assert.deepEqual(requireGeometryValue(read(phi)), legacyPhase(prepared, phi));
   });
 });

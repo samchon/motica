@@ -4,10 +4,12 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createRoundaboutArchetype } from "./createRoundaboutArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createRoundaboutArchetype", (): void => {
   test("stands the spindle up to the disc's underside and clears a metre of ground around the rim", (): void => {
-    const base = createRoundaboutArchetype({ radius: 1, height: 0.15, mass: 50 });
+    const base = requireArchetypeFixture(createRoundaboutArchetype({ radius: 1, height: 0.15, mass: 50 }));
     const spindle: IAutoMovieModelPart | undefined = base.parts.find((part): boolean => part.id === "spindle");
     assert.ok(spindle && spindle.geometry.type === "primitive" && spindle.geometry.shape.type === "cylinder");
     assert.equal(spindle.geometry.shape.radius, 0.06);
@@ -21,7 +23,7 @@ describe("createRoundaboutArchetype", (): void => {
   });
 
   test("refuses a platform higher than its 20 cm band", (): void => {
-    assert.throws((): unknown => createRoundaboutArchetype({ height: 0.3 }));
+    assertArchetypeRefused(createRoundaboutArchetype({ height: 0.3 }));
   });
 });
 

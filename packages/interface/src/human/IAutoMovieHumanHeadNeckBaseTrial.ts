@@ -68,19 +68,4 @@ export namespace IAutoMovieHumanHeadNeckBaseTrial {
     /** False evaluates without retaining a trial-dependent quadrature parameter. */
     at(theta: number, fixedPartition: boolean): IPolarReading;
   }
-
-  /**
-   * The extents argument of AutoMovieHumanHeadNeckBaseTrial.create. ISO 8559-1
-   * 3.1.7 identifies an anterior trapezius border, not a fixed polar angle.
-   * IEEE's 2021 Landmarking for Product Development report, Table 5 and section
-   * 4.21, uses an AP-depth quarter as a manual starting location together with
-   * greatest width and the neck/shoulder inflection. Here the posterior
-   * quarter-depth plane is a declared caliper proxy; its posterior orientation
-   * is an authoring choice, not the report's specified direction or a measured
-   * clinical landmark. Actual greatest width, ridge anatomy and whole path
-   * still require observation. The plane intersects this same native family at
-   * the public side height. No f1 tape residual, reference coordinate or
-   * finished curve chooses it.
-   */
-  export type CreateExtents = readonly [number, number, number, number];
 }

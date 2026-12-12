@@ -1,5 +1,5 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IHumanGloveMaterialKey } from "../../glove-fit/IHumanGloveMaterialKey";
 import type { IBodyEnvelope } from "./IBodyEnvelope";
@@ -12,8 +12,9 @@ export function prepareGloveFaces(
   samples: readonly IHumanGloveMaterialKey[],
   firstCuff: number,
   offset: number,
-): IGloveInterval[] {
-  return samples.map(({ time, points }, index): IGloveInterval => {
+): IAutoMovieResult<IGloveInterval[], IAutoMovieMotionError, null> {
+  const intervals: IGloveInterval[] = [];
+  for (const [index, { time, points }] of samples.entries()) {
     const previous: readonly IAutoMovieVector3[] = samples[Math.max(0, index - 1)]!.points;
     const faces: IBodyEnvelope[] = [];
     for (let face: number = 0; face < indices.length; face += 3) {
@@ -22,7 +23,7 @@ export function prepareGloveFaces(
       );
       const minZ: number = Math.min(...vertices.map(({ z }): number => z));
       if (minZ < firstCuff - AutoMovieEngineFilmTolerance.SITE)
-        refuse("opening", offset + time, "the fabric folds behind the cuff into the approach");
+        return refuse("opening", offset + time, "the fabric folds behind the cuff into the approach", offset + time);
       faces.push({
         minX: Math.min(...vertices.map(({ x }): number => x)),
         maxX: Math.max(...vertices.map(({ x }): number => x)),
@@ -32,6 +33,7 @@ export function prepareGloveFaces(
         depth: Math.max(...vertices.map(({ z }): number => z)),
       });
     }
-    return { time, faces };
-  });
+    intervals.push({ time, faces });
+  }
+  return { success: true, value: intervals };
 }

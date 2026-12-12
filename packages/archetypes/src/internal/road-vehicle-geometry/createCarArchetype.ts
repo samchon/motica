@@ -1,7 +1,9 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { CAR_BANDS } from "./CAR_BANDS";
 import { CAR_MODELS } from "./CAR_MODELS";
 import { CAR_RECIPE_UNITS } from "./CAR_RECIPE_UNITS";
@@ -24,42 +26,47 @@ import { wheelsCarBody } from "./wheelsCarBody";
 export function createCarArchetype(
   params: AutoMovieArchetypeCar.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCar.Affordance,
   AutoMovieArchetypeCar.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCar.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeCar.Dimension>(
       "car",
       CAR_RECIPE_UNITS,
       seed,
       params,
+      errors,
     );
-  const kind: AutoMovieArchetypeCar.Kind = params.kind;
-  const side: number = (params.drive ?? "left") === "left" ? 1 : -1;
+  const kind: AutoMovieArchetypeCar.Kind | undefined = draw.model(
+    "kind", params.kind, { sedan: {}, hatchback: {}, van: {}, pickup: {} },
+  ).name;
+  const drive: "left" | "right" = params.drive ?? "left";
+  draw.model("drive", drive, { left: {}, right: {} });
   // One read model of the class, then one of the tyres it is offered on; its own ranges join the class's bands, and its figures are laid over the draw.
-  const model: ICreateCarModel = draw.model<AutoMovieArchetypeCar.Model>(
-    "model",
-    params.model,
-    CAR_MODELS.figures[kind],
-  );
-  const fitted: ICreateCarFitted = draw.model<AutoMovieArchetypeCar.Tyre>(
-    "tyre",
-    params.tyre,
-    CAR_MODELS.tyres[model.name!],
-  );
+  const model: ICreateCarModel | undefined = kind === undefined
+    ? undefined
+    : draw.model<AutoMovieArchetypeCar.Model>("model", params.model, CAR_MODELS.figures[kind]);
+  const fitted: ICreateCarFitted | undefined = model?.name === undefined
+    ? undefined
+    : draw.model<AutoMovieArchetypeCar.Tyre>("tyre", params.tyre, CAR_MODELS.tyres[model.name]);
   const drawn: Partial<Record<AutoMovieArchetypeCar.Dimension, number>> =
-    draw.dimensions(
+    kind === undefined ? {} : draw.dimensions(
       {
         ...CAR_BANDS[kind],
-        ...CAR_MODELS.ranges[model.name!],
+        ...(model?.name === undefined ? {} : CAR_MODELS.ranges[model.name]),
       },
       CAR_BANDS,
     );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
+  if (kind === undefined || model?.name === undefined)
+    throw new Error("The admitted car has no catalogue model");
+  const side: number = drive === "left" ? 1 : -1;
   const d: Partial<Record<AutoMovieArchetypeCar.Dimension, number>> = {
     ...drawn,
     ...model.figures,
-    ...fitted.figures,
+    ...fitted?.figures,
   };
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCar.Affordance,
@@ -78,5 +85,5 @@ export function createCarArchetype(
   doorsCarCabin(builder, layout);
   seatsCarCabin(builder, layout);
   controlsCarCabin(builder, layout);
-  return builder.build(d.mass!, { rests: "rubber", ground: "asphalt" });
+  return { success: true, value: builder.build(d.mass!, { rests: "rubber", ground: "asphalt" }) };
 }

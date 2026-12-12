@@ -29,7 +29,11 @@ export interface IAutoMovieSequenceEntry {
    */
   exactSourceEnd?: number;
 
-  /** Finite positive source seconds per output second. Omit for 1× playback. */
+  /**
+   * Finite positive source seconds per output second. Omit for 1× playback.
+   *
+   * @exclusiveMinimum 0
+   */
   playbackRate?: number;
 
   /**

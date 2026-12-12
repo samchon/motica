@@ -9,12 +9,13 @@ import type {
   IAutoMovieFluidSpraySample,
   IAutoMovieFluidState,
   IAutoMovieFluidSurface,
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieValidation,
-  IAutoMovieValidationFailure,
+  IAutoMovieConstraintError,
+  IAutoMovieConstraintValidation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionWave } from "../../../entity/AutoMovieMotionWave";
+import { prefixPreparedDomainFinding } from "../../entity-interaction/prefixPreparedDomainFinding";
 
 /**
  * Stage a solved water patch and its decorative spray at a cue.
@@ -27,7 +28,7 @@ import type { AutoMovieMotionWave } from "../../../entity/AutoMovieMotionWave";
  * retain playback state.
  *
  * @param props Admitted fluid inputs, consecutive solved states and a film cue.
- * @returns Placed spray and surface readers, or located domain, state or clock violations.
+ * @returns Placed spray and surface readers, or null with located domain, state or clock violations.
  * @see {@link AutoMovieEngineFluid.prepareFluidSpray}
  * @see {@link AutoMovieEngineFluid.prepareFluidSurfaceGeometry}
  * @evidence contracts/development/common.md#meaningful-documentation Specifies the cue, half-open stepping, solver clock and refusals.
@@ -36,17 +37,18 @@ import type { AutoMovieMotionWave } from "../../../entity/AutoMovieMotionWave";
  */
 export function spray(
   props: AutoMovieMotionWave.ISpray,
-): IAutoMovieMotionPreparationSuccess<AutoMovieMotionWave.IPreparedSpray> | IAutoMovieValidationFailure {
+): IAutoMovieResult<AutoMovieMotionWave.IPreparedSpray, IAutoMovieConstraintError, null> {
   const { domain, start }: AutoMovieMotionWave.ISpray = props;
-  const domainCheck: IAutoMovieValidation =
+  const domainCheck: IAutoMovieConstraintValidation =
     AutoMovieEngineFluid.validateFluidDomain({ domain });
   if (!domainCheck.success)
     return {
       success: false,
-      violations: domainCheck.violations.map((violation) => ({
-        ...violation,
-        path: `$input.domain${violation.path.slice("$input".length)}`,
-      })),
+      value: null,
+      errors: domainCheck.errors.map(prefixPreparedDomainFinding),
+      ...(domainCheck.warnings === undefined ? {} : {
+        warnings: domainCheck.warnings.map(prefixPreparedDomainFinding),
+      }),
     };
 
   const findings: AutoMovieEngineViolationCollector =
@@ -110,8 +112,14 @@ export function spray(
       );
     return filmTime;
   });
-  const validation: IAutoMovieValidation = findings.toValidation();
-  if (!validation.success) return validation;
+  const validation: IAutoMovieConstraintValidation = findings.toValidation();
+  const warnings: readonly IAutoMovieConstraintError[] = [
+    ...(domainCheck.warnings?.map(prefixPreparedDomainFinding) ?? []),
+    ...(validation.warnings ?? []),
+  ];
+  const advice: Pick<IAutoMovieConstraintValidation, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  if (!validation.success) return { ...validation, value: null, ...advice };
 
   const contains: (time: number) => boolean =
     AutoMovieEngineMotionSampling.prepareContains({ start, end });
@@ -126,6 +134,7 @@ export function spray(
     AutoMovieEngineFluid.prepareFluidSpray(domain);
   return {
     success: true,
+    ...advice,
     value: {
       start,
       end,

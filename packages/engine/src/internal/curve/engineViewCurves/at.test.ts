@@ -1,3 +1,5 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionFrame, IAutoMovieViewCurves, IAutoMovieViewPart } from "@automovie/interface";
@@ -34,15 +36,12 @@ describe("at", () => {
   });
 
   test("refuses a curve without an outline", () => {
-    assert.deepEqual(at({ ...curve, outline: null }, axis(() => { throw new Error(); }), 1), {
-      success: false,
-      reason: "front.positive has no admitted source outline",
-    });
+    assert.deepEqual(readGeometryRefusal(at({ ...curve, outline: null }, axis(() => { throw new Error(); }), 1)), "front.positive has no admitted source outline");
   });
 
   test("reports a failing axis as an explicit failure", () => {
     const reading = at(curve, axis(() => { throw new Error("no frame"); }), 1);
     assert.equal(reading.success, false);
-    assert.ok(!reading.success && reading.reason.startsWith("front.positive at 1: the actual source axis failed: "));
+    assert.ok(!reading.success && readGeometryFailureReason(reading).startsWith("front.positive at 1: the actual source axis failed: "));
   });
 });

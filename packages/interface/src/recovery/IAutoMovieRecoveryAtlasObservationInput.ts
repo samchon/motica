@@ -48,7 +48,12 @@ export interface IAutoMovieRecoveryAtlasObservationInput {
   /** Maximum fitted spans per chart boundary curve. */
   maxSpans: number;
 
-  /** Source crease/corner turn threshold in degrees, strictly between 0 and 180. */
+  /**
+   * Source crease/corner turn threshold in degrees, strictly between 0 and 180.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 180
+   */
   cornerDegrees: number;
 
   /** Maximum coefficient patches in one chart. */

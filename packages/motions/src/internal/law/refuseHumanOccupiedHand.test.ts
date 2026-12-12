@@ -1,22 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { refuseHumanOccupiedHand } from "./refuseHumanOccupiedHand";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { readHumanOccupiedHand } from "./refuseHumanOccupiedHand";
 
-describe("refuseHumanOccupiedHand", () => {
-  function refusal(run: () => never): AutoMovieMotionHumanRefusal {
-    try {
-      run();
-    } catch (error) {
-      assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-      return error;
-    }
-    assert.fail("no refusal was thrown");
-  }
-
+describe("readHumanOccupiedHand", () => {
   test("offers the other hand when it is free", () => {
-    const error = refusal(() =>
-      refuseHumanOccupiedHand("wave", "left", "cup", false),
+    const error: IAutoMovieMotionError = readMotionFinding(
+      readHumanOccupiedHand("wave", "left", "cup", false),
     );
     assert.equal(error.kind, "affordance");
     assert.equal(error.axis, "hand");
@@ -30,8 +21,8 @@ describe("refuseHumanOccupiedHand", () => {
   });
 
   test("offers no hand when both are occupied, and names when the hold began", () => {
-    const error = refusal(() =>
-      refuseHumanOccupiedHand("write", "right", "pen", true, "pick-up"),
+    const error: IAutoMovieMotionError = readMotionFinding(
+      readHumanOccupiedHand("write", "right", "pen", true, "pick-up"),
     );
     assert.deepEqual(error.feasible, { kind: "alternatives", values: [] });
     assert.equal(

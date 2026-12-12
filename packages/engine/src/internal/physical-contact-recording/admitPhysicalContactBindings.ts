@@ -1,7 +1,9 @@
 import type {
   IAutoMoviePhysicalContactBinding,
   IAutoMoviePhysicalPointBound,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -13,9 +15,9 @@ export function admitPhysicalContactBindings(
   body: IAutoMoviePhysicalSimulationInput.IBody,
   bindings: IAutoMoviePhysicalContactBinding[] | undefined,
   pointBounds?: IAutoMoviePhysicalPointBound[],
-): void {
+): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
   const admission = preparePhysicalContactBindingAdmission(input.bodies);
-  admission.forBody(body, !!(bindings?.length || pointBounds?.length))(
+  return admission.forBody(body, !!(bindings?.length || pointBounds?.length))(
     bindings,
     pointBounds,
   );

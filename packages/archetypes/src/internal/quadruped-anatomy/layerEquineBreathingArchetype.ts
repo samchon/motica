@@ -1,33 +1,36 @@
 import {
   AutoMovieEngineKeyframeSearch,
+  AutoMovieEngineMatrix4,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieModelPart,
+  IAutoMovieQuaternion,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineBreathing } from "../../animals/AutoMovieArchetypeEquineBreathing";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
-import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeConvexCell } from "../../core/AutoMovieArchetypeConvexCell";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
-import { QuadrupedRecord } from "../quadruped-placement/QuadrupedRecord";
-import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
+import { reportArchetypeRideArticulation } from "../articulated-placement/reportArchetypeRideArticulation";
+import type { IQuadrupedCarriageOfResult } from "../quadruped-placement/IQuadrupedCarriageOfResult";
+import { admitQuadrupedCarriage } from "../quadruped-placement/admitQuadrupedCarriage";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { EQUINE_BREATHING_FLARE } from "./EQUINE_BREATHING_FLARE";
-import { EQUINE_BREATHING_NOSTRILS } from "./EQUINE_BREATHING_NOSTRILS";
 import { EQUINE_BREATHING_REST_RATE } from "./EQUINE_BREATHING_REST_RATE";
 import { EQUINE_BREATHING_STRIDE_DEPTH } from "./EQUINE_BREATHING_STRIDE_DEPTH";
 import type { IQuadrupedBarrelSection } from "./IQuadrupedBarrelSection";
 import { admitEquineBreathing } from "./admitEquineBreathing";
+import { equineBreathingDisplay } from "./equineBreathingDisplay";
 import { grownQuadrupedBarrel } from "./grownQuadrupedBarrel";
-import { pointsQuadrupedBarrel } from "./pointsQuadrupedBarrel";
-import { posedQuadrupedBarrel } from "./posedQuadrupedBarrel";
 import { prepareClockEquineBreathing } from "./prepareClockEquineBreathing";
 import { widenedEquineBreathing } from "./widenedEquineBreathing";
 
@@ -36,13 +39,18 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
   animal: AutoMovieArchetype<Id, D>,
   ride: AutoMovieArchetypeRide.IRide<Id, D>,
   options: AutoMovieArchetypeEquineBreathing.IOptions,
-): AutoMovieArchetypeEquineBreathing.IRide<Id, D> {
-  const efforts: readonly AutoMovieArchetypeEquineBreathing.IEffort[] =
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineBreathing.IRide<Id, D>> {
+  const efforts: AutoMovieArchetype.IAdmission<readonly AutoMovieArchetypeEquineBreathing.IEffort[]> =
     admitEquineBreathing(animal.archetype, options.efforts ?? []);
-  const record: AutoMovieArchetypeQuadruped.IRecord =
-    QuadrupedRecord(animal);
-  const carriers: ReturnType<typeof ofQuadrupedCarriage> =
-    ofQuadrupedCarriage(animal, record.species);
+  if (!efforts.success) return efforts;
+  const admitted: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadruped.IRecord> =
+    admitQuadrupedRecord(animal);
+  if (!admitted.success) return admitted;
+  const record: AutoMovieArchetypeQuadruped.IRecord = admitted.value;
+  const bound: AutoMovieArchetype.IAdmission<IQuadrupedCarriageOfResult> =
+    admitQuadrupedCarriage(animal, record.species);
+  if (!bound.success) return bound;
+  const carriers: IQuadrupedCarriageOfResult = bound.value;
   const landings: readonly number[] = ride.instants
     .filter(
       (instant: AutoMovieArchetypeRide.IRideInstant): boolean =>
@@ -80,17 +88,30 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
       (index: number): number => landings[index]!,
     );
 
-  // The trunk, the nostrils and each part and contact the trunk carries, by place.
-  const trunk: number = animal.parts.findIndex(
-    (part: IAutoMovieModelPart): boolean => part.id === "trunk",
+  // The display ribcage owns expansion. Collision and mass stay on the trunk.
+  const display: AutoMovieArchetypeQuadruped.IBreathingDisplay | undefined =
+    equineBreathingDisplay(animal);
+  const ribcage: number = animal.parts.findIndex(
+    (part: IAutoMovieModelPart): boolean => part.id === display?.ribcage,
   );
+  if (display === undefined || ribcage === -1)
+    return refuseArchetypeOperation({
+      kind: "parameter",
+      archetype: animal.archetype,
+      axis: "breathing.ribcage",
+      value: animal.id,
+      reason: "an equid's coat needs its dedicated breathing joint",
+      fix: "Construct the equid with the current stock horse, pony, donkey or mule producer.",
+    });
+  const section: IQuadrupedBarrelSection = record.barrel.trunk.section;
+  const ribcageId: string = display.ribcage;
   const nostril: readonly boolean[] = animal.parts.map(
     (part: IAutoMovieModelPart): boolean =>
-      EQUINE_BREATHING_NOSTRILS.includes(part.id),
+      display.nostrils.includes(part.id),
   );
   const carried: readonly boolean[] = animal.parts.map(
-    (_part: IAutoMovieModelPart, place: number): boolean =>
-      carriers.parts[place] === "trunk",
+    (part: IAutoMovieModelPart, place: number): boolean =>
+      place !== ribcage && part.id !== "withers" && carriers.parts[place] === "trunk",
   );
   const carriedContacts: readonly boolean[] = animal.affordances.map(
     (_contact: IAutoMovieAffordance, place: number): boolean =>
@@ -98,7 +119,7 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
   );
 
   const clock: (t: number) => AutoMovieArchetypeEquineBreathing.IBreath =
-    prepareClockEquineBreathing(efforts);
+    prepareClockEquineBreathing(efforts.value);
 
   function breath(t: number): AutoMovieArchetypeEquineBreathing.IBreath {
     const last: { time: number; locked: boolean } | undefined =
@@ -119,10 +140,16 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
   }
 
   function at(t: number): AutoMovieArchetypeRide.ISample<Id, D> {
-    const base: AutoMovieArchetypeRide.ISample<Id, D> = ride.at(t);
+    return expandedAt(t) ?? ride.at(t);
+  }
+
+  /** Pose an expanded ribcage and leave idle reads to the base ride. */
+  function expandedAt(t: number): AutoMovieArchetypeRide.ISample<Id, D> | undefined {
     const now: AutoMovieArchetypeEquineBreathing.IBreath = breath(t);
     const full: number = (1 + Math.cos(2 * Math.PI * now.phase)) / 2;
     const growth: number = now.depth * full;
+    if (growth === 0) return undefined;
+    const base: AutoMovieArchetypeRide.ISample<Id, D> = ride.at(t);
     const flare: number =
       EQUINE_BREATHING_FLARE.widen *
       full *
@@ -135,56 +162,62 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
         ),
       );
     const model: AutoMovieArchetype<Id, D> = base.archetype;
-    const posedTrunk: IAutoMovieModelPart | undefined = model.parts[trunk];
-    const frame: IAutoMovieTransform | null | undefined = posedTrunk?.transform;
-    const trunkFrame: IAutoMovieTransform =
-      posedTrunk?.id === "trunk" && frame !== null && frame !== undefined
-        ? frame
-        : posedQuadrupedBarrel(model, "trunk").frame;
-    const source: AutoMovieArchetypeQuadrupedBody.IBarrelPart =
-      QuadrupedRecord(model).barrel.trunk;
-    const centre: IAutoMovieVector3 = trunkFrame.translation;
-    const axis: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-      trunkFrame.rotation,
-      { x: 0, y: 1, z: 0 },
-    );
-    function outward(frame: IAutoMovieTransform): IAutoMovieTransform {
-      const from: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-        frame.translation,
-        centre,
-      );
-      const radial: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
-        from,
-        axis,
-        -AutoMovieEngineVector3.dot(from, axis),
-      );
-      const length: number = AutoMovieEngineVector3.length(radial);
-      return length < 1e-9
-        ? AutoMovieArchetypeFrame.copy(frame)
-        : {
-            ...frame,
-            translation: AutoMovieEngineVector3.addScaled(
-              frame.translation,
-              radial,
-              growth / length,
-            ),
-          };
+    const posed: IAutoMovieModelPart | undefined = model.parts[ribcage];
+    if (posed === undefined || posed.id !== ribcageId || posed.transform === null) {
+      const error: IAutoMovieArchetypeError = createArchetypeError({
+        kind: "articulation",
+        archetype: model.archetype,
+        axis: "breathing.ribcage",
+        value: posed?.id,
+        reason: "A breathing ride must carry its display ribcage",
+        fix: "Use a posed horse with the prepared display ribcage.",
+        location: { filmTime: t },
+      });
+      return reportArchetypeRideArticulation(base, model, [error]);
     }
-    // The barrel swells by the growth on both semi-axes; the grown section is published and its cell replaces the rest one, so the drawn and physical solid and every reader stay one.
-    const section: IQuadrupedBarrelSection = grownQuadrupedBarrel(
-      source.section,
+    const frame: IAutoMovieTransform = posed.transform;
+    const grown: IQuadrupedBarrelSection = grownQuadrupedBarrel(
+      section,
       growth,
     );
-    const cell: AutoMovieArchetypeConvexCell.ICell | null =
-      growth === 0
-        ? null
-        : AutoMovieArchetypeConvexCell.of(
-            pointsQuadrupedBarrel(section, source.length),
-          );
+    const stretch: IAutoMovieVector3 = {
+      x: grown.halfWidth / section.halfWidth,
+      y: 1,
+      z: grown.halfDepth / section.halfDepth,
+    };
+    const expanded: IAutoMovieTransform = {
+      ...frame,
+      scale: {
+        x: frame.scale.x * stretch.x,
+        y: frame.scale.y,
+        z: frame.scale.z * stretch.z,
+      },
+    };
+    const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
+      frame.rotation,
+    );
+    const local: number[] = AutoMovieEngineMatrix4.compose(
+      AutoMovieEngineQuaternion.rotateVector(
+        inverse, AutoMovieEngineVector3.scale(frame.translation, -1),
+      ),
+      inverse,
+      AutoMovieArchetypeFrame.UNIT,
+    );
+    const carry: number[] = AutoMovieEngineMatrix4.multiply(
+      AutoMovieEngineMatrix4.compose(frame.translation, frame.rotation, stretch),
+      local,
+    );
+
+    /** Move a carried origin with its parent while keeping the fitting rigid. */
+    function outward(origin: IAutoMovieTransform): IAutoMovieTransform {
+      return {
+        ...origin,
+        translation: AutoMovieEngineMatrix4.transformPoint(carry, origin.translation),
+      };
+    }
     const parts: IAutoMovieModelPart[] = model.parts.map(
       (part: IAutoMovieModelPart, index: number): IAutoMovieModelPart => {
-        if (index === trunk)
-          return cell === null ? part : { ...part, geometry: cell.geometry };
+        if (index === ribcage) return { ...part, transform: expanded };
         if (nostril[index] === true) return widenedEquineBreathing(part, flare);
         if (carried[index] === true && part.transform !== null)
           return { ...part, transform: outward(part.transform) };
@@ -197,38 +230,22 @@ export function layerEquineBreathingArchetype<Id extends string, D extends strin
           ? outward(contact.frame)
           : AutoMovieArchetypeFrame.copy(contact.frame),
     );
-    return {
-      ...base,
-      archetype: model.reposed(
-        parts,
-        frames,
-        cell === null
-          ? undefined
-          : {
-              record: {
-                ...record,
-                barrel: {
-                  ...record.barrel,
-                  trunk: { ...record.barrel.trunk, section },
-                },
-              },
-              cells: new Map([["trunk", cell]]),
-            },
-      ),
-    };
+    return reportArchetypeRideArticulation(base, model.reposed(parts, frames));
   }
-  return {
+  const value: AutoMovieArchetypeEquineBreathing.IRide<Id, D> = {
     plan: ride.plan,
     duration: ride.duration,
     instants: ride.instants,
     at,
     breath,
     frame: (id: Id, t: number): IAutoMovieTransform => {
-      const sample: AutoMovieArchetypeRide.ISample<Id, D> = at(t);
+      const sample: AutoMovieArchetypeRide.ISample<Id, D> | undefined = expandedAt(t);
+      if (sample === undefined) return ride.frame(id, t);
       return AutoMovieArchetypeFrame.compose(
         sample.placement,
         sample.archetype.affordance(id).frame,
       );
     },
   };
+  return { success: true, value };
 }

@@ -1,5 +1,7 @@
 import type {
   IAutoMovieConstructionRing,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidBody,
 } from "@automovie/interface";
 
@@ -22,7 +24,7 @@ export namespace AutoMovieEngineConstructionRing {
   export function create(
     body: IAutoMovieSolidBody.IBody,
     r: IAutoMovieConstructionRing.IRing,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return createConstructionRing(body, r);
   }
 }

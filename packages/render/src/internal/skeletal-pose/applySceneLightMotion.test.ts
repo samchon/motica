@@ -46,7 +46,8 @@ describe("applySceneLightMotion", (): void => {
       ["candle", candle],
       ["lamp", lamp],
     ]);
-    applySceneLightMotion([point("candle", 6), point("lamp", 7)], [dimming], 1, (id) => targets.get(id));
+    const applied: ReturnType<typeof applySceneLightMotion> = applySceneLightMotion([point("candle", 6), point("lamp", 7)], [dimming], 1, (id) => targets.get(id));
+    assert(applied.success);
     assert.equal(candle.intensity, 4);
     assert.equal(lamp.intensity, 7);
     assert.deepEqual([...lamp.position.toArray(), lamp.distance], [1, 2, 3, 12]);
@@ -56,11 +57,30 @@ describe("applySceneLightMotion", (): void => {
   test("resolves lights by id in staging order and skips the ones the host lacks", (): void => {
     const asked: string[] = [];
     const lamp: THREE.PointLight = new THREE.PointLight();
-    applySceneLightMotion([point("candle", 6), point("lamp", 7)], [dimming], 2, (id) => {
+    const applied: ReturnType<typeof applySceneLightMotion> = applySceneLightMotion([point("candle", 6), point("lamp", 7)], [dimming], 2, (id) => {
       asked.push(id);
       return id === "lamp" ? lamp : undefined;
     });
+    assert(applied.success);
     assert.deepEqual(asked, ["candle", "lamp"]);
+    assert.equal(lamp.intensity, 7);
+  });
+
+  test("applies the valid light and reports a track addressing an absent light", (): void => {
+    const candle: THREE.PointLight = new THREE.PointLight();
+    const lamp: THREE.PointLight = new THREE.PointLight();
+    const absent: IAutoMovieClip = {
+      ...dimming,
+      id: "absent-dim",
+      tracks: [{ ...dimming.tracks[0]!, channel: { kind: "pointer", pointer: "/lights/absent/intensity", valueType: "scalar" } }],
+    };
+    const applied: ReturnType<typeof applySceneLightMotion> = applySceneLightMotion(
+      [point("candle", 6), point("lamp", 7)], [dimming, absent], 1,
+      (id: string): THREE.PointLight | undefined => id === "candle" ? candle : id === "lamp" ? lamp : undefined,
+    );
+    assert.equal(applied.success, false);
+    assert.equal(applied.errors[0]?.domain, "constraint");
+    assert.equal(candle.intensity, 4);
     assert.equal(lamp.intensity, 7);
   });
 });

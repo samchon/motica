@@ -15,12 +15,12 @@ export namespace AutoMovieArchetypeWaterPoloBall {
    *
    * @param params Scene identity and optional regulation dimensions.
    * @param seed Draws free dimensions within their bands.
-   * @returns A spherical ball with the shared throw and catch affordances.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeWaterPoloBall.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWaterPoloBall.Affordance,
     AutoMovieArchetypeWaterPoloBall.Dimension
   > {

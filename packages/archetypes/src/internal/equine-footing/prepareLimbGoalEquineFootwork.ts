@@ -32,7 +32,7 @@ export function prepareLimbGoalEquineFootwork(
   footing: AutoMovieArchetypeQuadrupedFooting.IPlan | undefined,
   fixedFooting: boolean = false,
 ): EquineFootworkLimbGoal {
-  const scramble: EquineFootworkLimbGoal = prepareGoalEquineScrambleArchetype(
+  const scramble: ReturnType<typeof prepareGoalEquineScrambleArchetype> = prepareGoalEquineScrambleArchetype(
     plan.scramble,
     fore,
     neutral,
@@ -47,7 +47,10 @@ export function prepareLimbGoalEquineFootwork(
       t: number,
       goal: IQuadrupedRidePoseGoal,
       placement: IAutoMovieTransform,
-    ): IQuadrupedRidePoseGoal => step(t, scramble(t, goal, placement));
+    ): ReturnType<EquineFootworkLimbGoal> => {
+      const result = scramble(t, goal, placement);
+      return result.success ? { ...result, value: step(t, result.value) } : result;
+    };
   }
   const slide: (t: number, goal: IQuadrupedRidePoseGoal) => IQuadrupedRidePoseGoal =
      prepareSlideGoalEquineFootwork(plan.slide, neutral);
@@ -61,6 +64,13 @@ export function prepareLimbGoalEquineFootwork(
     t: number,
     goal: IQuadrupedRidePoseGoal,
     placement: IAutoMovieTransform,
-  ): IQuadrupedRidePoseGoal =>
-    bank(t, slide(t, scramble(t, goal, placement)), placement);
+  ): ReturnType<EquineFootworkLimbGoal> => {
+    const result = scramble(t, goal, placement);
+    if (!result.success) return result;
+    const placed = bank(t, slide(t, result.value), placement);
+    return result.warnings === undefined ? placed : {
+      ...placed,
+      warnings: [...result.warnings, ...(placed.warnings ?? [])],
+    };
+  };
 }

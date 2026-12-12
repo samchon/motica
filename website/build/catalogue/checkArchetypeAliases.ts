@@ -32,6 +32,7 @@ import {
 import * as archetypes from "@automovie/archetypes";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionObstacleAperture,
   IAutoMovieModelPart,
   IAutoMovieTransform,
 } from "@automovie/interface";
@@ -42,6 +43,7 @@ import ts from "typescript";
 import {
   ArchetypeRegistry,
   PlaygroundAddress,
+  SCENES,
   SCENES_BLADES,
   SCENES_PARTNER,
   formatSceneChain,
@@ -65,6 +67,11 @@ const SAVED_LINK: string =
 
 /** Check the site's saved links, seeded animal samples and restored objects. */
 export function checkArchetypeAliases(): void {
+  function checkedArchetype(request: Parameters<typeof GalleryArchetype.build>[0]): GalleryCatalogue.Model {
+    const built: ReturnType<typeof GalleryArchetype.build> = GalleryArchetype.build(request);
+    assert(built.success, request.subject);
+    return built.value.archetype;
+  }
   const families: readonly ArchetypeRegistry.IFamily[] =
     ArchetypeRegistry.families();
   const registeredRoots: ArchetypeRegistry.IFactory[] = families.flatMap(
@@ -103,10 +110,12 @@ export function checkArchetypeAliases(): void {
     trajectory: { legs: [{ kind: "straight", length: 1 }], cruise: 1 },
   };
   const seat: SceneArchetype.Model = SceneArchetype.model(bench);
-  assert.throws(
-    () => playgroundVehicleTrajectory(bench, seat),
-    /"createSeat" does not supply a vehicle trajectory\./,
-  );
+  const trajectory = playgroundVehicleTrajectory(bench, seat);
+  assert.equal(trajectory.success, false);
+  if (trajectory.success) throw new Error("A stationary bench accepted a vehicle trajectory");
+  assert.equal(trajectory.value, null);
+  assert.equal(trajectory.errors[0]?.path, "trajectory.producer");
+  assert.equal(trajectory.errors[0]?.location?.subject, bench.subject);
 
   const catalogue = GalleryCatalogue.catalogue();
   const listed = catalogue.groups.flatMap((group) =>
@@ -114,13 +123,30 @@ export function checkArchetypeAliases(): void {
   );
   assert.equal(
     listed.length,
-    356,
+    374,
     "the gallery preserves its visible root IDs",
   );
   const aliases: readonly NonNullable<typeof catalogue.aliases>[number][] =
     catalogue.aliases ?? [];
   assert.equal(aliases.length, 34, "the gallery preserves dispatcher aliases");
-  assert.equal(listed.length + aliases.length, 390);
+  assert.equal(listed.length + aliases.length, 408);
+  assert.equal(listed.filter((id) => id === "createGolfTee").length, 1);
+  for (const id of ["createWheelHub", "createServiceWheel", "createWheelFastener", "createLugWrench", "createServiceJack"])
+    assert.equal(listed.filter((subject) => subject === id).length, 1, id);
+  const wheelService = SCENES.find(({ id }) => id === "wheel-service")?.composition;
+  assert(wheelService, "the public scene includes the stock service rig");
+  const sharedWheel = PlaygroundAddress.decode(PlaygroundAddress.encode(wheelService));
+  assert(sharedWheel);
+  const wheelProps = PlaygroundObjects.props(sharedWheel.objects!, sharedWheel.performers);
+  assert(wheelProps.success);
+  const installedWheel = wheelProps.value.props?.find(({ subject }) => subject === "wheel");
+  assert(installedWheel?.mounted);
+  assert.equal(installedWheel.mounted.prop, "hub");
+  assert.equal(installedWheel.mounted.point, "mount");
+  assert.match(
+    formatSceneChain(sharedWheel, SceneChainNames.read(sharedWheel)),
+    /mounted: \{\s*prop: "hub",\s*point: "mount",/,
+  );
   assert.equal(listed.filter((id) => id === "createCar").length, 1);
   assert.equal(listed.filter((id) => id === "createBicycle").length, 1);
   assert.equal(listed.filter((id) => id === "createMotorcycle").length, 1);
@@ -165,11 +191,11 @@ export function checkArchetypeAliases(): void {
   assert(vehicleSubjects.includes("createBicycle"));
   assert(vehicleSubjects.includes("createMotorcycle"));
   const factories: string[] = ArchetypeRegistry.factoryIds();
-  assert.equal(factories.length, 584);
-  assert.equal(new Set(factories).size, 584);
+  assert.equal(factories.length, 602);
+  assert.equal(new Set(factories).size, 602);
   const roots: string[] = ArchetypeRegistry.rootIds();
-  assert.equal(roots.length, 390);
-  assert.equal(new Set(roots).size, 390);
+  assert.equal(roots.length, 408);
+  assert.equal(new Set(roots).size, 408);
   assert.equal(Object.hasOwn(archetypes, "createCar"), false);
   assert.equal(Object.hasOwn(archetypes, "createBicycle"), false);
   assert.equal(Object.hasOwn(archetypes, "createMotorcycle"), false);
@@ -263,57 +289,19 @@ export function checkArchetypeAliases(): void {
     ],
   ] as const) {
     assert.equal(ArchetypeRegistry.get(id)?.call, create);
+    assert.equal(ArchetypeRegistry.get(id)?.validates, true, id);
     assert.equal(
       ArchetypeRegistry.get(id)?.expression,
       "archetypes." + owner + ".create",
     );
     assert.equal(listed.filter((listedId) => listedId === id).length, 1);
   }
-  for (const [id, owner, create] of [
-    [
-      "createCarriage",
-      "AutoMovieArchetypeCarriage",
-      AutoMovieArchetypeCarriage.create,
-    ],
-    [
-      "createChariot",
-      "AutoMovieArchetypeChariot",
-      AutoMovieArchetypeChariot.create,
-    ],
-    [
-      "createHorseCart",
-      "AutoMovieArchetypeHorseCart",
-      AutoMovieArchetypeHorseCart.create,
-    ],
-    [
-      "createLimber",
-      "AutoMovieArchetypeLimber",
-      AutoMovieArchetypeLimber.create,
-    ],
-    [
-      "createRickshaw",
-      "AutoMovieArchetypeRickshaw",
-      AutoMovieArchetypeRickshaw.create,
-    ],
-    [
-      "createShoppingTrolley",
-      "AutoMovieArchetypeShoppingTrolley",
-      AutoMovieArchetypeShoppingTrolley.create,
-    ],
-    ["createWagon", "AutoMovieArchetypeWagon", AutoMovieArchetypeWagon.create],
-    [
-      "createWheelbarrow",
-      "AutoMovieArchetypeWheelbarrow",
-      AutoMovieArchetypeWheelbarrow.create,
-    ],
-  ] as const) {
-    assert.equal(ArchetypeRegistry.get(id)?.call, create);
-    assert.equal(
-      ArchetypeRegistry.get(id)?.expression,
-      "archetypes." + owner + ".create",
-    );
-    assert.equal(listed.filter((listedId) => listedId === id).length, 1);
-  }
+  assert.equal(ArchetypeRegistry.get("createCart")?.validates, true);
+  for (const id of [
+    "createBoat", "createCanoe", "createCanoePaddle", "createDinghy",
+    "createKayak", "createKayakPaddle", "createPullingBoat", "createRowboat",
+    "createScenicShip",
+  ]) assert.equal(ArchetypeRegistry.get(id)?.validates, true, id);
   assert.equal(
     ArchetypeRegistry.get("createMotorcycle")?.expression,
     "archetypes.AutoMovieArchetypeMotorcycle.create",
@@ -418,9 +406,11 @@ export function checkArchetypeAliases(): void {
     ],
   };
   assert.deepEqual(SceneStatus.lacks(savedCar), []);
+  const stockSedan = AutoMovieArchetypeCar.create({ kind: "sedan" }, 3);
+  assert(stockSedan.success);
   assert.deepEqual(
     SceneArchetype.model(savedCar.objects![0]!),
-    AutoMovieArchetypeCar.create({ kind: "sedan" }, 3),
+    stockSedan.value,
   );
   const savedCarCode: string = formatSceneChain(
     savedCar,
@@ -479,26 +469,23 @@ export function checkArchetypeAliases(): void {
     ],
   };
   assert.deepEqual(SceneStatus.lacks(savedVehicles), []);
-  assert.deepEqual(
-    SceneArchetype.model(savedVehicles.objects![0]!),
-    AutoMovieArchetypeBicycle.create({}, 3),
-  );
+  const bicycle = AutoMovieArchetypeBicycle.create({}, 3);
+  assert(bicycle.success);
+  assert.deepEqual(SceneArchetype.model(savedVehicles.objects![0]!), bicycle.value);
+  const motorcycle = AutoMovieArchetypeMotorcycle.create({ kind: "motorcycle" }, 5);
+  assert(motorcycle.success);
   assert.deepEqual(
     SceneArchetype.model(savedVehicles.objects![1]!),
-    AutoMovieArchetypeMotorcycle.create({ kind: "motorcycle" }, 5),
+    motorcycle.value,
   );
-  assert.deepEqual(
-    SceneArchetype.model(savedVehicles.objects![2]!),
-    AutoMovieArchetypeBoat.create({ kind: "rowboat" }, 7),
-  );
-  assert.deepEqual(
-    SceneArchetype.model(savedVehicles.objects![3]!),
-    AutoMovieArchetypeDinghy.create({}, 7),
-  );
-  assert.deepEqual(
-    SceneArchetype.model(savedVehicles.objects![4]!),
-    AutoMovieArchetypeKayak.create({}, 7),
-  );
+  for (const [index, result] of [
+    [2, AutoMovieArchetypeBoat.create({ kind: "rowboat" }, 7)],
+    [3, AutoMovieArchetypeDinghy.create({}, 7)],
+    [4, AutoMovieArchetypeKayak.create({}, 7)],
+  ] as const) {
+    assert(result.success);
+    assert.deepEqual(SceneArchetype.model(savedVehicles.objects![index]!), result.value);
+  }
   const savedVehiclesCode: string = formatSceneChain(
     savedVehicles,
     SceneChainNames.read(savedVehicles),
@@ -564,22 +551,15 @@ export function checkArchetypeAliases(): void {
     ],
   };
   assert.deepEqual(SceneStatus.lacks(savedDevices), []);
-  assert.deepEqual(
-    SceneArchetype.model(savedDevices.objects![0]!),
-    AutoMovieArchetypePhone.create({}, 11),
-  );
-  assert.deepEqual(
-    SceneArchetype.model(savedDevices.objects![1]!),
-    AutoMovieArchetypeCamera.create({}, 12),
-  );
-  assert.deepEqual(
-    SceneArchetype.model(savedDevices.objects![2]!),
-    AutoMovieArchetypeRemote.create({}, 13),
-  );
-  assert.deepEqual(
-    SceneArchetype.model(savedDevices.objects![3]!),
-    AutoMovieArchetypeTablet.create({}, 14),
-  );
+  for (const [index, made] of [
+    [0, AutoMovieArchetypePhone.create({}, 11)],
+    [1, AutoMovieArchetypeCamera.create({}, 12)],
+    [2, AutoMovieArchetypeRemote.create({}, 13)],
+    [3, AutoMovieArchetypeTablet.create({}, 14)],
+  ] as const) {
+    assert(made.success);
+    assert.deepEqual(SceneArchetype.model(savedDevices.objects![index]!), made.value);
+  }
   const savedDevicesCode: string = formatSceneChain(
     savedDevices,
     SceneChainNames.read(savedDevices),
@@ -663,6 +643,15 @@ export function checkArchetypeAliases(): void {
       AutoMovieArchetypeQuadruped.create,
     ),
   );
+  for (const subject of ["createQuadruped", "createFoal", ...Object.values(animals)])
+    assert.equal(GalleryCatalogue.producer(subject)?.validates, true, subject);
+  for (const subject of ["createBird", "createFish", "createSnake", "createInsect", "createFlower", "createGrass", "createShrub"])
+    assert.equal(GalleryCatalogue.producer(subject)?.validates, true, subject);
+  const quadruped = ArchetypeRegistry.get("createQuadruped");
+  assert(quadruped);
+  const invalid = ArchetypeRegistry.construct(quadruped, { kind: "bird" });
+  assert(!invalid.success && invalid.value === null);
+  assert(invalid.errors.some((finding) => finding.path === "kind" && finding.value === "bird"));
 
   const ballAlias = aliases.find((alias) => alias.id === "createBall");
   assert(ballAlias, "createBall preserves its saved dispatcher route");
@@ -765,6 +754,8 @@ export function checkArchetypeAliases(): void {
     );
     assert.equal(listed.filter((listedId) => listedId === id).length, 1);
   }
+  for (const id of ["createDiscus", "createHammerThrow", "createJavelin"])
+    assert.equal(ArchetypeRegistry.get(id)?.validates, true, id);
   for (const legacy of [
     "createInstrument",
     "createGoal",
@@ -817,23 +808,24 @@ export function checkArchetypeAliases(): void {
       assert.equal(request.variant, replacement.variant);
       assert.equal(request.seed, 7);
       assert.equal(request.affordances, false);
-      const original = GalleryArchetype.build({
+      const original: GalleryCatalogue.Model = checkedArchetype({
         ...request,
         subject: legacy,
         variant: replacement.id,
-      }).archetype;
-      const named = GalleryArchetype.build(request).archetype;
+      });
+      const named: GalleryCatalogue.Model = checkedArchetype(request);
       const label = `${legacy}/${replacement.id}`;
-      if (legacy === "createScenicContainer" && replacement.id === "cargoPod") {
-        const { affordances, ...model } = named;
-        const { affordances: originalContacts, ...originalModel } = original;
-        assert.deepEqual(model, originalModel, `${label} retains its geometry`);
+      // A named form keeps the legacy geometry and every legacy affordance; it
+      // may add affordances, as the cargo pod adds its mount.
+      const { affordances, ...model } = named;
+      const { affordances: originalContacts, ...originalModel } = original;
+      assert.deepEqual(model, originalModel, `${label} retains its geometry`);
+      for (const contact of originalContacts ?? [])
         assert.deepEqual(
-          affordances.map((contact) => contact.id),
-          ["top", "mount"],
+          affordances?.find((each: GalleryCatalogue.Model["affordances"][number]): boolean => each.id === contact.id),
+          contact,
+          `${label} retains its ${contact.id} affordance`,
         );
-        assert.deepEqual(affordances[0], originalContacts[0]);
-      } else assert.deepEqual(named, original, `${label} retains its geometry`);
       assert.deepEqual(
         named.dimensions,
         original.dimensions,
@@ -862,8 +854,8 @@ export function checkArchetypeAliases(): void {
     );
     assert.deepEqual(request, { ...oldRequest, subject, variant });
     assert.deepEqual(
-      GalleryArchetype.build(request).archetype,
-      GalleryArchetype.build(oldRequest).archetype,
+      checkedArchetype(request),
+      checkedArchetype(oldRequest),
       `${legacy}/${kind} retains its displayed geometry`,
     );
   }
@@ -913,7 +905,8 @@ export function checkArchetypeAliases(): void {
     { through: { $aperture: "car", id: "driverAperture" } },
     carEntry.objects!,
   );
-  assert.equal((entry.through as { id: string }).id, "driverAperture");
+  assert(entry.success);
+  assert.equal((entry.value.through as IAutoMovieMotionObstacleAperture).id, "driverAperture");
 
   const sheathed: IPlaygroundComposition = SCENES_BLADES.find(
     ({ id }) => id === "sword-drill",
@@ -925,9 +918,10 @@ export function checkArchetypeAliases(): void {
   const withScabbard = PlaygroundObjects.props(
     sheathed.objects!,
     sheathed.performers,
-  )!;
+  );
+  assert(withScabbard.success);
   assert.equal(
-    withScabbard.find(({ subject }) => subject === "swordA")?.mounted?.prop,
+    withScabbard.value.props?.find(({ subject }) => subject === "swordA")?.mounted?.prop,
     "scabbardA",
   );
 
@@ -940,16 +934,16 @@ export function checkArchetypeAliases(): void {
   );
   assert.match(
     mountedCode,
-    /declare const h0Ride: \{/,
+    /declare const h0Ride: archetypes\.AutoMovieArchetypeRide\.IRide<string, string>;/,
   );
   assert.match(mountedCode, /cues\["h0:gaits"\] = h0Gaits/);
-  assert.match(mountedCode, /^  cues,$/m);
-  const fitted = GalleryArchetype.build(
+  assert.match(mountedCode, /^\s+cues,$/m);
+  const fitted: GalleryCatalogue.Model = checkedArchetype(
     GalleryAddress.decode(
       "?subject=createStageFittedCarrier&seed=7",
       catalogue,
     ),
-  ).archetype;
+  );
   assert(fitted.affordance("mouth"));
   assert(fitted.affordance("seated"));
 
@@ -964,10 +958,10 @@ export function checkArchetypeAliases(): void {
       state: {},
       affordances: true,
     };
-    const legacy = GalleryArchetype.build(request).archetype;
-    const named = GalleryArchetype.build(
+    const legacy: GalleryCatalogue.Model = checkedArchetype(request);
+    const named: GalleryCatalogue.Model = checkedArchetype(
       GalleryAddress.decode(GalleryAddress.encode(request), catalogue),
-    ).archetype;
+    );
     assert.deepEqual(
       named.dimensions,
       legacy.dimensions,
@@ -986,18 +980,21 @@ export function checkArchetypeAliases(): void {
       startSpeed: speed,
       endSpeed: speed,
     };
-    const oldRide: ReturnType<typeof AutoMovieArchetypeQuadruped.ride> =
+    const oldAdmission =
       AutoMovieArchetypeQuadruped.ride(
         legacy as AutoMovieArchetype,
         trajectory,
         gait,
       );
-    const newRide: ReturnType<typeof AutoMovieArchetypeQuadruped.ride> =
+    const newAdmission =
       AutoMovieArchetypeQuadruped.ride(
         named as AutoMovieArchetype,
         trajectory,
         gait,
       );
+    assert(oldAdmission.success && newAdmission.success);
+    const oldRide = oldAdmission.value;
+    const newRide = newAdmission.value;
     assert.deepEqual(newRide.instants, oldRide.instants, `${kind} gait events`);
     const landings = newRide.instants.filter(
       (event) => event.label === "leftForeOn" && event.time > 0,
@@ -1042,12 +1039,16 @@ export function checkArchetypeAliases(): void {
       leadRadius: 0.004,
     },
   };
-  const oldLead = GalleryCatalogue.producer("createQuadruped")!
-    .call({ ...collared, kind: "dog" }, dog.seed ?? undefined)
-    .affordance("lead");
-  const newLead = GalleryCatalogue.producer(dog.subject)!
-    .call(collared, dog.seed ?? undefined)
-    .affordance("lead");
+  const oldLead = ArchetypeRegistry.build(
+    "createQuadruped",
+    { ...collared, kind: "dog" },
+    dog.seed ?? undefined,
+  ).affordance("lead");
+  const newLead = ArchetypeRegistry.build(
+    dog.subject,
+    collared,
+    dog.seed ?? undefined,
+  ).affordance("lead");
   assert.deepEqual(newLead, oldLead, "the named dog's lead retains its frame");
 
   const restored = PlaygroundAddress.decode(SAVED_LINK)!;
@@ -1103,11 +1104,14 @@ export function checkArchetypeAliases(): void {
   ];
   checkFormattedArchetypes(restored, bindings);
   checkFormattedArchetypes(named, bindings);
-  const placed = PlaygroundObjects.props(savedObjects, restored.performers)!;
-  const namedPlaced = PlaygroundObjects.props(
+  const placedResult = PlaygroundObjects.props(savedObjects, restored.performers);
+  const namedResult = PlaygroundObjects.props(
     namedObjects,
     restored.performers,
-  )!;
+  );
+  assert(placedResult.success && namedResult.success);
+  const placed = placedResult.value.props!;
+  const namedPlaced = namedResult.value.props!;
   assert.deepEqual(
     placed.map((prop) => prop.subject),
     ["lens-fixture", "edit-laptop", "saved-phone"],
@@ -1218,7 +1222,17 @@ function checkFormattedArchetypes(
     "formatted scene must import the archetype SDK",
   );
   const requested: ReadonlySet<string> = new Set<string>(bindings);
-  const models: ts.VariableStatement[] = formatted.statements.filter(
+  const setup = new Set<string>(["errors", "warnings", "unavailable"]);
+  const prepared = formatted.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((declaration) => ts.isIdentifier(declaration.name) && declaration.name.text === "prepared")
+    ?.initializer;
+  assert(prepared && ts.isCallExpression(prepared));
+  const body = prepared.expression;
+  assert(ts.isParenthesizedExpression(body) && ts.isArrowFunction(body.expression) && ts.isBlock(body.expression.body));
+  const statements = body.expression.body.statements;
+  const models: ts.VariableStatement[] = statements.filter(
     (statement: ts.Statement): statement is ts.VariableStatement =>
       ts.isVariableStatement(statement) &&
       statement.declarationList.declarations.some(
@@ -1234,10 +1248,18 @@ function checkFormattedArchetypes(
   );
   const source: string = [
     sdkImport.getText(formatted),
-    ...models.map((model: ts.VariableStatement): string =>
-      model.getText(formatted),
-    ),
-    `export const built = [${bindings.join(", ")}];`,
+    "export const built = (() => {",
+    ...statements.filter((statement): boolean => {
+      if (ts.isFunctionDeclaration(statement)) return statement.name?.text === "readResult";
+      if (ts.isIfStatement(statement) && ts.isBinaryExpression(statement.expression) &&
+          ts.isIdentifier(statement.expression.left)) return requested.has(statement.expression.left.text);
+      return ts.isVariableStatement(statement) && statement.declarationList.declarations.some(
+          (declaration) => ts.isIdentifier(declaration.name) &&
+            (requested.has(declaration.name.text) || setup.has(declaration.name.text)),
+        );
+    }).map((statement) => statement.getText(formatted)),
+    `return { success: true, value: [${bindings.join(", ")}] };`,
+    "})();",
   ].join("\n");
   const compiled: ts.TranspileOutput = ts.transpileModule(source, {
     compilerOptions: {
@@ -1252,7 +1274,10 @@ function checkFormattedArchetypes(
   compileFunction(compiled.outputText, ["require", "exports"], {
     filename: "saved-archetype-models.cjs",
   })(require, output);
-  const built: unknown = output.built;
+  const result: unknown = output.built;
+  assert(typeof result === "object" && result !== null &&
+    "success" in result && result.success === true && "value" in result);
+  const built = result.value;
   assert(Array.isArray(built));
   assert.equal(built.length, composition.objects?.length);
   for (const [index, object] of composition.objects!.entries()) {

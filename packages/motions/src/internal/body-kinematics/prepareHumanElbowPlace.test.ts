@@ -13,18 +13,15 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanElbowPlace } from "./prepareHumanElbowPlace";
-import { prepareHumanElbowPole } from "./prepareHumanElbowPole";
 import { preparePoseBones } from "./preparePoseBones";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 
 /*
- * An arm's elbow placed toward a pole: `motionHumanElbowPlace` puts the bend
+ * An arm's elbow placed toward a pole: `prepareHumanElbowPlace` puts the bend
  * where the upper arm and the forearm meet over the shoulder-to-goal line by
  * the law of cosines, on the side the pole points across that line, marked
- * `placed`; `motionHumanElbowPole` puts the pole out along the olecranon,
- * `POLE` of the forearm from the elbow, opposite to where flexing the elbow
- * `FLEX` degrees carries the hand.
+ * `placed`.
  *
  * The body is built whole (`humanFixtureBody`) for the arm's measures and rig.
  *
@@ -34,10 +31,8 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
  * 1. The bend lies an upper arm from the shoulder and a forearm from the goal,
  *    above the shoulder-to-goal line, and is marked placed.
  * 2. A goal past the arm's reach is placed at the line, the arm straight.
- * 3. The pole lies `POLE` of the elbow-to-wrist length from the elbow, against the
- *    hand's travel as the elbow flexes.
  */
-test("places the elbow by the law of cosines on the pole's side, with the pole along the olecranon", async () => {
+test("places the elbow by the law of cosines on the pole's side", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const standing: IAutoMovieMotionHumanPosture = {
     root: { x: 0, y: body.measure.hipHeight, z: 0 },
@@ -47,11 +42,7 @@ test("places the elbow by the law of cosines on the pole's side, with the pole a
     joints: {},
     limbs: {},
   };
-  const frames = preparePoseBones(body, [
-    "leftUpperArm",
-    "leftLowerArm",
-    "leftHand",
-  ]);
+  const frames = preparePoseBones(body, ["leftUpperArm"]);
   const resolve = prepareResolveHumanPosture(body);
   const bones = frames(resolve(standing).pose);
   const place = prepareHumanElbowPlace(body, "left");
@@ -116,29 +107,6 @@ test("places the elbow by the law of cosines on the pole's side, with the pole a
       0,
       1e-3,
     ), "past reach, the elbow on the line");
-
-  // 3. The pole.
-  const elbow: IAutoMovieVector3 = bones[AutoMovieEngineBoneIndex.leftLowerArm]!.worldPosition;
-  const wrist: IAutoMovieVector3 = bones[AutoMovieEngineBoneIndex.leftHand]!.worldPosition;
-  const pole: IAutoMovieVector3 = prepareHumanElbowPole(body, "left")(
-    standing,
-    wrist,
-    elbow,
-  );
-  const flexed: IAutoMovieVector3 = frames(resolve( {
-      ...standing,
-      joints: { leftLowerArm: [10, 0, 0] },
-    }).pose,
-  )[AutoMovieEngineBoneIndex.leftHand]!.worldPosition;
-  assert.ok(nclose(
-      AutoMovieEngineVector3.distance(pole, elbow),
-      0.5 * AutoMovieEngineVector3.distance(wrist, elbow),
-      ROUNDING,
-    ) &&
-      AutoMovieEngineVector3.dot(
-        AutoMovieEngineVector3.subtract(pole, elbow),
-        AutoMovieEngineVector3.subtract(flexed, wrist),
-      ) < 0, "the pole out along the olecranon");
 });
 
 /** Rounding of the law of cosines and a normalization, metres. */

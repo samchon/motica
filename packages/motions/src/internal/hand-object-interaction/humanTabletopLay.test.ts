@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
 import type { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanTabletopLay } from "./humanTabletopLay";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 describe("humanTabletopLay", () => {
   test("lays each card on its own place and rotation, lifted 4 cm", () => {
@@ -27,15 +27,9 @@ describe("humanTabletopLay", () => {
 
   test("refuses two cards on one place before anything is played", () => {
     const { chain, played } = recording();
-    assert.throws(
-      () =>
-        humanTabletopLay(chain, {
-          cards: ["c1", "c2"],
-          places: [{ at: A, rotation: FLAT }],
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "places",
-    );
+    const result: ReturnType<typeof humanTabletopLay> = humanTabletopLay(chain, { cards: ["c1", "c2"], places: [{ at: A, rotation: FLAT }] });
+    assert.equal(readMotionFinding(result).axis, "places");
+    assert.equal(result.value, chain);
     assert.deepEqual(played, []);
   });
 });

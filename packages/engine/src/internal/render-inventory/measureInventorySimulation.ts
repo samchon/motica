@@ -1,7 +1,6 @@
 import type {
   AutoMovieRenderMetric,
   IAutoMovieFluidBudget,
-  IAutoMovieFluidGrid,
   IAutoMovieMeasureRenderSimulation,
   IAutoMoviePlantingBudget,
   IAutoMovieRenderAnalysisGap,
@@ -18,10 +17,10 @@ import { AutoMovieEnginePositionBytes } from "../../render/AutoMovieEnginePositi
 import { AutoMovieEngineUvBytes } from "../../render/AutoMovieEngineUvBytes";
 import { AutoMovieEngineSoftBody } from "../../soft/AutoMovieEngineSoftBody";
 import { fluidDomainBudget } from "../fluid-budget/fluidDomainBudget";
+import { fluidSurfaceVertexCount } from "../fluid-surface/fluidSurfaceVertexCount";
 import { plantingBudget } from "../planting-budget/plantingBudget";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
 import type { IRenderSimulationBatch } from "./IRenderSimulationBatch";
-import { gridAxisQuads } from "./gridAxisQuads";
 import { measurePrototypeBytes } from "./measurePrototypeBytes";
 import { readStatedPrototypeCost } from "./readStatedPrototypeCost";
 
@@ -50,7 +49,7 @@ export function measureInventorySimulation(
       source: string,
       metric: AutoMovieRenderMetric,
       cost: number,
-      kind?: NonNullable<IAutoMovieRenderOwnerCost["kind"]>,
+      kind?: IAutoMovieRenderOwnerCost["kind"],
     ) => void;
     cite: (
       material: string | null,
@@ -78,7 +77,7 @@ export function measureInventorySimulation(
       source: string,
       metric: AutoMovieRenderMetric,
       cost: number,
-      kind?: NonNullable<IAutoMovieRenderOwnerCost["kind"]>,
+      kind?: IAutoMovieRenderOwnerCost["kind"],
     ) => void;
     cite: (
       material: string | null,
@@ -294,12 +293,13 @@ export function measureInventorySimulation(
     fluidParticles += budget.sprayParticleCap;
     add(owner, source, "fluidCells", budget.cells);
     add(owner, source, "fluidParticles", budget.sprayParticleCap);
-    // One vertex per cell, at the cell centre, and two triangles per quad whose
-    // four corner cells are all wet. Dry and solid cells only ever drop quads,
-    // so the full lattice is the upper bound a budget has to hold against.
-    const { columns, rows }: IAutoMovieFluidGrid = body.domain.grid;
-    const waterVertices: number = columns * rows;
-    const waterTriangles: number = 2 * gridAxisQuads(columns) * gridAxisQuads(rows);
+    // The renderer uploads the full vertex lattice. Triangle capacity uses
+    // two per nonsolid cell, which may become wet at any solved step.
+    const waterVertices: number = fluidSurfaceVertexCount(body.domain.grid);
+    const waterTriangles: number = body.domain.solid.reduce(
+      (count: number, solid: boolean): number => count + (solid ? 0 : 2),
+      0,
+    );
     const waterDraws: 1 | 0 = waterTriangles === 0 ? 0 : 1;
     const waterBytes: number =
       waterVertices *

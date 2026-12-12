@@ -1,11 +1,14 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionOutlineParameter,
   IAutoMovieLoftSectionFrame,
-  IAutoMovieResult,
   IAutoMovieViewAxis,
   IAutoMovieViewAxisJet,
   IAutoMovieViewOutline,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineViewOutline } from "../../geometry/AutoMovieEngineViewOutline";
@@ -18,18 +21,14 @@ export function rollViewAxis(
   from: number,
   to: number,
   up: AutoMovieVector3Tuple,
-): IAutoMovieResult<IAutoMovieViewAxis.IAxis> {
+): IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> {
   // The separation `to - from` overflows binary64 where the stations straddle
   // zero farther apart than the largest double.
   if (to <= from || (from < 0 && to > Number.MAX_VALUE + from))
-    return {
-      success: false,
-      reason:
-        "material roll needs increasing stations with positive separation",
-    };
+    return refuseGeometry("surface", "material roll needs increasing stations with positive separation");
   const scale: number = Math.max(...up.map(Math.abs));
   if (scale <= 0)
-    return { success: false, reason: "material roll target is zero" };
+    return refuseGeometry("surface", "material roll target is zero");
   const target: AutoMovieVector3Tuple = up.map(
     (value: number): number => value / scale,
   ) as AutoMovieVector3Tuple;
@@ -45,10 +44,7 @@ export function rollViewAxis(
   const projection: number = Math.hypot(cosine, sine);
   const targetNorm: number = Math.hypot(...target);
   if (projection <= ROLL_VIEW_AXIS_MINIMUM_RELATIVE_NORMAL * targetNorm)
-    return {
-      success: false,
-      reason: `material roll target relative normal projection ${projection / targetNorm} must exceed ${ROLL_VIEW_AXIS_MINIMUM_RELATIVE_NORMAL} for direction conditioning`,
-    };
+    return refuseGeometry("surface", `material roll target relative normal projection ${projection / targetNorm} must exceed ${ROLL_VIEW_AXIS_MINIMUM_RELATIVE_NORMAL} for direction conditioning`);
   const measured: number = Math.atan2(sine, cosine);
   const angle: number = measured === -Math.PI ? Math.PI : measured;
   if (angle === 0) return { success: true, value: base };
@@ -71,8 +67,11 @@ export function rollViewAxis(
     });
   if (!prepared.success)
     return {
-      success: false,
-      reason: `material roll ${prepared.contract}: ${prepared.detail}`,
+      ...prepared,
+      errors: prepared.errors.map((error) => ({
+        ...error,
+        reason: `material roll ${error.contract}: ${error.reason}`,
+      })),
     };
   const source: IAutoMovieViewOutline.IOutline = prepared.value;
 
@@ -85,12 +84,12 @@ export function rollViewAxis(
     if (station <= from) return frame;
     let rotation: number = angle;
     if (station < to) {
-      const result: IAutoMovieResult<number> = AutoMovieEngineViewOutlineRead.value(
+      const result: IAutoMovieResult<number, IAutoMovieGeometryError, null> = AutoMovieEngineViewOutlineRead.value(
         source,
         station,
       );
       if (!result.success)
-        throw new Error(`material roll source: ${result.reason}`);
+        throw new Error(`material roll source: ${readGeometryFailureReason(result)}`);
       rotation = result.value;
     }
     const c: number = Math.cos(rotation);
@@ -119,13 +118,13 @@ export function rollViewAxis(
               parameter,
             );
             if (frame === null) return null;
-            const result: IAutoMovieResult<IAutoMovieViewOutline.IReading> =
+            const result: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> =
               AutoMovieEngineViewOutlineRead.at(
                 source,
                 Math.min(to, Math.max(from, station)),
               );
             if (!result.success)
-              throw new Error(`material roll source: ${result.reason}`);
+              throw new Error(`material roll source: ${readGeometryFailureReason(result)}`);
             const reading: IAutoMovieViewOutline.IReading = result.value;
             if (reading.stationJet === null) return null;
             const inverse: [number, number] | null =

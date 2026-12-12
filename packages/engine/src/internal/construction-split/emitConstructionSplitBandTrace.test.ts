@@ -47,14 +47,16 @@ describe("emitConstructionSplitBandTrace", () => {
 
   test("emits a minorant result with its own arrays", () => {
     const [events, sink] = collect();
-    const event = {
+    const event: IAutoMovieConstructionSplitBandTrace.IEvent = {
       kind: "minorant",
-      result: { success: true, field: [1, 2], limitingIndices: [1] },
-    } as unknown as IAutoMovieConstructionSplitBandTrace.IEvent;
+      result: { success: true, value: { field: [0.25, 0.5], alpha: 0.5, limitingIndices: [1] } },
+    };
     emitConstructionSplitBandTrace(sink, event);
     assert.deepEqual(events, [event]);
-    const result = (events[0] as unknown as { result: { field: number[] } }).result;
-    assert.notEqual(result.field, (event as unknown as { result: { field: number[] } }).result.field);
+    const read = events[0];
+    assert.ok(read?.kind === "minorant" && read.result.success && event.result.success);
+    assert.notEqual(read.result.value.field, event.result.value.field);
+    assert.notEqual(read.result.value.limitingIndices, event.result.value.limitingIndices);
   });
 
   test("emits a local pass with its own targets and adjustments", () => {

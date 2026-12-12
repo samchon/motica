@@ -37,7 +37,7 @@ describe("readMp4DeliveryProbe", () => {
       vSpacing: 9,
     });
     assert.deepEqual(result.video.frameRate, { numerator: 24_000, denominator: 1001 });
-    assert.equal(result.video.frameCount, 2);
+    assert.equal(result.video.samples.count, 2);
     assert.deepEqual(result.video.presentation, {
       movieTimescale: 1000,
       mediaTimescale: 24_000,
@@ -88,11 +88,7 @@ describe("readMp4DeliveryProbe of a written header", () => {
       kind: "video",
       container: "mp4",
       codec: "h264",
-      width: 64,
-      height: 48,
       runtimeSeconds: 241 / 24,
-      frameCount: 241,
-      fps: 24,
       frameRate: { numerator: 24, denominator: 1 },
       brands: { major: "isom", compatible: ["isom", "iso2", "avc1", "mp41"] },
       coded: { width: 64, height: 48 },

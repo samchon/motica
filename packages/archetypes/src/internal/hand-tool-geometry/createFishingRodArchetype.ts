@@ -3,7 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeFishingRod } from "../../props/AutoMovieArchetypeFishingRod";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { LONG_IMPLEMENT_DRAW_ROD_GRIP } from "./LONG_IMPLEMENT_DRAW_ROD_GRIP";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
 
@@ -11,19 +11,17 @@ import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
 export function createFishingRodArchetype(
   params: AutoMovieArchetypeFishingRod.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeFishingRod.Affordance,
   AutoMovieArchetypeFishingRod.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"fishingRod", AutoMovieArchetypeFishingRod.Affordance> =
-    prepareLongImplementDraw<"fishingRod", AutoMovieArchetypeFishingRod.Affordance>(
-      "fishingRod",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"fishingRod", AutoMovieArchetypeFishingRod.Affordance>(
+    "fishingRod",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const radius: number = d.shaftDiameter / 2;
   builder.rod(
@@ -58,5 +56,5 @@ export function createFishingRodArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

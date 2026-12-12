@@ -1,14 +1,16 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_TRUNK_POSE_RHYTHM } from "../compose/HUMAN_TRUNK_POSE_RHYTHM";
 import { prepareHumanTrunkPoseBendRoom } from "../trunk-pose/prepareHumanTrunkPoseBendRoom";
 import { prepareHumanTrunkPosePelvisRoom } from "../trunk-pose/prepareHumanTrunkPosePelvisRoom";
 import type { IAuthoredHumanTrunkAnkle } from "./IAuthoredHumanTrunkAnkle";
 import type { IAuthoredHumanTrunkLean } from "./IAuthoredHumanTrunkLean";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a stated lean the share's joints cannot take at its peak from the
@@ -20,7 +22,8 @@ export function admitHumanTrunkLean(
   opening: IAutoMovieMotionHumanPosture,
   props: IAuthoredHumanTrunkLean,
   azimuth: number,
-): void {
+  filmTime?: number,
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const radians: number = (azimuth * Math.PI) / 180;
   const cosine: number = Math.cos(radians);
   const sine: number = Math.sin(radians);
@@ -79,7 +82,7 @@ export function admitHumanTrunkLean(
     }
   }
   if (asked > largest + 1e-12)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "angle",
       value: props.angle,
@@ -92,5 +95,6 @@ export function admitHumanTrunkLean(
       },
       reason: `the ${props.share} share takes ${largest.toFixed(1)} degrees of lean that way from where the trunk stands, short of the ${asked.toFixed(1)} asked`,
       fix: "lean less, or share the lean with the hips",
-    });
+    }, filmTime);
+  return { success: true, value: null };
 }

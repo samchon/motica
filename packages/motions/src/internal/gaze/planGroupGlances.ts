@@ -1,9 +1,12 @@
 import type {
   IAutoMovieMotionHumanConversation,
-  IAutoMovieMotionHumanGaze,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
+import { createHumanRangeRefusal } from "../human-refusal-diagnostics/createHumanRangeRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { planGlances } from "./planGlances";
 
 /**
@@ -17,22 +20,24 @@ import { planGlances } from "./planGlances";
  */
 export function planGroupGlances(
   props: IAutoMovieMotionHumanConversation.IGroupGaze,
-): IAutoMovieMotionHumanGaze.ILayer[] {
+): ReturnType<typeof planGlances> {
   const { subject, participants, turns, random, eyes } = props;
   const roster: ReadonlySet<string> = new Set(participants);
   if (roster.size !== participants.length || roster.has(""))
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
+      performer: subject,
       axis: "participants",
       value: participants.join(", "),
       reason: "conversation participant ids must be distinct and nonempty",
       fix: "list each named participant once",
     });
 
-  function admit(axis: string, member: string): void {
-    if (roster.has(member)) return;
-    throw new AutoMovieMotionHumanRefusal({
+  function admit(axis: string, member: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | null {
+    if (roster.has(member)) return null;
+    return refuseHumanMotion({
       kind: "participant",
+      performer: subject,
       axis,
       value: member,
       reason: "the subject is outside the conversation roster",
@@ -40,15 +45,23 @@ export function planGroupGlances(
     });
   }
 
-  admit("subject", subject);
-  AutoMovieMotionHumanRefusal.Bound.above("eyes", eyes, 0, "m");
+  const entered: ReturnType<typeof admit> = admit("subject", subject);
+  if (entered !== null) return entered;
+  if (!(eyes > 0))
+    return createHumanRangeRefusal("eyes", eyes, {
+      kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum",
+    }, (finding: IHumanMotionAbortProps): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> =>
+      refuseHumanMotion({ ...finding, performer: subject }));
   const partners: Map<IAutoMovieMotionHumanConversation.ITurn, string> = new Map();
   for (const turn of turns) {
-    admit("turns.speaker", turn.speaker);
-    admit("turns.addressee", turn.addressee);
+    const speaker: ReturnType<typeof admit> = admit("turns.speaker", turn.speaker);
+    if (speaker !== null) return speaker;
+    const addressee: ReturnType<typeof admit> = admit("turns.addressee", turn.addressee);
+    if (addressee !== null) return addressee;
     if (turn.speaker === turn.addressee)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "parameter",
+        performer: subject,
         axis: "turns.addressee",
         value: turn.addressee,
         reason: "a speaker must address another participant",
@@ -60,22 +73,12 @@ export function planGroupGlances(
     );
   }
 
-  let previousEnd: number = 0;
   return planGlances({
     subject,
     turns,
     random,
     eyes,
     release: true,
-    partner: (turn: IAutoMovieMotionHumanConversation.ITurn): string => {
-      AutoMovieMotionHumanRefusal.Bound.least(
-        "turns.start",
-        turn.start,
-        previousEnd,
-        "s",
-      );
-      previousEnd = turn.end;
-      return partners.get(turn)!;
-    },
-  });
+    partner: (turn: IAutoMovieMotionHumanConversation.ITurn): string => partners.get(turn)!,
+  }, "consecutive");
 }

@@ -2,9 +2,11 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -41,7 +43,8 @@ export function solveKneelKeys(
   kind: SolveKind,
   k: AutoMovieHumanSide,
   at?: IAutoMovieVector3,
-): IKneelKeys {
+  filmTime?: number,
+): IAutoMovieResult<IKneelKeys, IAutoMovieMotionError, null> {
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const f: AutoMovieHumanSide = k === "left" ? "right" : "left";
   const yaw: number = standing.yaw;
@@ -103,7 +106,7 @@ export function solveKneelKeys(
   );
   const standingHips: Record<AutoMovieHumanSide, IAutoMovieVector3> =
     hipsAt(standing.root, humanFrameTurn(yaw));
-  const hipK: IAutoMovieVector3 = kneelPlace({
+  const placed: ReturnType<typeof kneelPlace> = kneelPlace({
     body,
     hip: standingHips[k],
     front: frontAnkle,
@@ -112,7 +115,9 @@ export function solveKneelKeys(
     height: hipY,
     across: AutoMovieEngineVector3.subtract(rest[f], rest[k]),
     ...(at === undefined ? {} : { at }),
-  });
+  }, filmTime);
+  if (!placed.success) return placed;
+  const hipK: IAutoMovieVector3 = placed.value;
   const rootKneel: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     hipK,
     rest[k],
@@ -179,7 +184,7 @@ export function solveKneelKeys(
       });
     }
   }
-  return {
+  const value: IKneelKeys = {
     keys,
     forward,
     rest,
@@ -192,4 +197,5 @@ export function solveKneelKeys(
         (m.thigh + m.shank),
     ),
   };
+  return { success: true, value };
 }

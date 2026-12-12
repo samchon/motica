@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieFamily, IAutoMovieLoftChain, IAutoMovieLoftSectionConnect, IAutoMovieLoftViewRead, IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieFamily, IAutoMovieLoftChain, IAutoMovieLoftSectionConnect, IAutoMovieLoftViewRead, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { create } from "../engineLoftSectionBoundary/create";
 import { bind } from "../engineLoftSectionSource/bind";
@@ -28,8 +29,8 @@ const jets = (r: number): IAutoMovieLoftViewRead.IJets => ({
   extents: [[r, 0, 0], [r, 0, 0], [r, 0, 0], [r, 0, 0]],
   shoulders: [[0.4, 0, 0], [0.4, 0, 0], [0.4, 0, 0], [0.4, 0, 0]],
 });
-const success = (out: IAutoMovieResult<IAutoMovieFamily>): IAutoMovieFamily => {
-  if (!out.success) throw new Error(out.reason);
+const success = (out: IAutoMovieResult<IAutoMovieFamily, IAutoMovieGeometryError, null>): IAutoMovieFamily => {
+  if (!out.success) throw new Error(readGeometryFailureReason(out));
   return out.value;
 };
 
@@ -84,7 +85,7 @@ describe("capture", () => {
     const at: IAutoMovieLoftChain = chain([layer(0, 1), layer(5, 2), layer(10, 3)], [span]);
     const out = capture(at, 5);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /mixed generating-field interior/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /mixed generating-field interior/);
     // Its native end reads the bridge; its opposite end reads the bound basis.
     assert.deepEqual(success(capture(at, 0)), { kind: "native", inputs: jets(2) });
     assert.equal(success(capture(at, 10)).kind, "basis");
@@ -93,6 +94,6 @@ describe("capture", () => {
   test("names the chain and station in a refusal", () => {
     const out = capture(chain(), 12);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /^Boundary of neck at 12 mm: /);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /^Boundary of neck at 12 mm: /);
   });
 });

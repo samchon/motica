@@ -1,9 +1,9 @@
-import type { IAutoMovieMotionHumanRefusal } from "@automovie/interface";
+import type { IAutoMovieMotionError } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import type { AutoMovieMotionHumanPerformance } from "../../../perform/AutoMovieMotionHumanPerformance";
 
 /**
- * Check the located refusal thrown during synchronous performance construction.
+ * Check the located refusal retained during synchronous performance construction.
  *
  * @param task Performance construction to call.
  * @param expected Kind, axis and action required of the refusal.
@@ -11,27 +11,23 @@ import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRe
  * action instance and nonblank reason and repair text.
  */
 export function motionHumanRefusal(
-  task: () => unknown,
+  task: () => AutoMovieMotionHumanPerformance,
   expected: {
-    kind: IAutoMovieMotionHumanRefusal.Kind;
+    kind: IAutoMovieMotionError.Kind;
     axis: string;
     act: string;
   },
 ): boolean {
-  try {
-    task();
-    return false;
-  } catch (error) {
-    return (
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === expected.kind &&
-      error.axis === expected.axis &&
-      error.act === expected.act &&
-      error.performer === "a" &&
-      error.instance > 0 &&
-      error.reason.trim().length > 0 &&
-      error.fix.trim().length > 0 &&
-      !/\bundefined\b/.test(`${error.reason} ${error.fix}`)
-    );
-  }
+  return task().errors.some((error): boolean =>
+    error.domain === "motion" &&
+    error.severity === "error" &&
+    error.kind === expected.kind &&
+    error.axis === expected.axis &&
+    error.act === expected.act &&
+    error.performer === "a" &&
+    error.instance > 0 &&
+    error.reason.trim().length > 0 &&
+    error.fix.trim().length > 0 &&
+    !/\bundefined\b/.test(`${error.reason} ${error.fix}`)
+  );
 }

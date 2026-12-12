@@ -4,7 +4,7 @@ import { ASSEMBLY } from "./ASSEMBLY";
 import type { IAssemblyGroup } from "./IAssemblyGroup";
 import type { IAssemblyPart } from "./IAssemblyPart";
 import type { IBoundAssemblyPart } from "./IBoundAssemblyPart";
-import { assemblyPartsByUuid } from "./assemblyPartsByUuid";
+import { recordedPartsByUuid } from "./recordedPartsByUuid";
 import { readBoundAssemblyParts } from "./readBoundAssemblyParts";
 
 /**
@@ -23,7 +23,7 @@ export function readCollisionAssemblyGroups(
   const bound: readonly IBoundAssemblyPart[] | undefined =
     readBoundAssemblyParts(root, record);
   const byUuid: ReadonlyMap<string, THREE.Object3D> | undefined =
-    bound === undefined ? assemblyPartsByUuid(root) : undefined;
+    bound === undefined ? recordedPartsByUuid(root) : undefined;
   const inverse: THREE.Matrix4 = root.matrixWorld.clone().invert();
   const current: THREE.Matrix4 = new THREE.Matrix4();
   const fallbackBuilt: THREE.Matrix4 | undefined =

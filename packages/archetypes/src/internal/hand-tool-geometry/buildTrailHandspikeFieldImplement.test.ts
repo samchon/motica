@@ -8,6 +8,7 @@ import type { AutoMovieArchetypeLongTool } from "../../props/AutoMovieArchetypeL
 import { FIELD_IMPLEMENTS_HANDSPIKE } from "./FIELD_IMPLEMENTS_HANDSPIKE";
 import { buildTrailHandspikeFieldImplement } from "./buildTrailHandspikeFieldImplement";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -32,7 +33,7 @@ const FOOT: number = (H.lower + H.largest) / 2;
 const LEVER: number = (H.largest + H.upper) / 2;
 
 function handspike() {
-  const { builder } = prepareLongImplementDraw<"trailHandspike", AutoMovieArchetypeLongTool.Affordance>("trailHandspike", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareLongImplementDraw<"trailHandspike", AutoMovieArchetypeLongTool.Affordance>("trailHandspike", {}, 1));
   buildTrailHandspikeFieldImplement(builder, H.length);
   return builder.build(H.mass);
 }

@@ -5,11 +5,17 @@
 export interface IQuadrupedBodyProfileConstruction {
   /**
    * Withers sphere radius / height, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   withersRadius: number;
 
   /**
    * Body-length share reserved between hip and rounded rump, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   pelvisRun: number;
 
@@ -35,16 +41,24 @@ export interface IQuadrupedBodyProfileConstruction {
 
   /**
    * Tail cylinder radius / height, positive.
+   *
+   * @exclusiveMinimum 0
    */
   tailRadius: number;
 
   /**
    * Tail root displacement up/rearward / barrel radius, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
    */
   tailDock: number;
 
   /**
    * Foot inward placement / barrel radius, in [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   inset: number;
 

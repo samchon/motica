@@ -60,7 +60,7 @@ describe("entity flock variants", () => {
         acceleration: 1,
         deceleration: 1,
       });
-    if (!flight.success) throw new Error(flight.fix);
+    if (!flight.success) throw new Error(flight.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
 
     const { start, end, orientation, ...swarm }: AutoMovieEngineMotionCrowd.IFlock =
       common;
@@ -94,8 +94,8 @@ describe("entity flock variants", () => {
     ];
 
     for (const { name, actual, expected } of cases) {
-      if (!actual.success) throw new Error(`${name}: ${actual.fix}`);
-      if (!expected.success) throw new Error(expected.fix);
+      if (!actual.success) throw new Error(`${name}: ${actual.errors.map(({ path, reason }) => path + ": " + reason).join("\n")}`);
+      if (!expected.success) throw new Error(expected.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
       equals(`${name} member count`, actual.value.agents.length, 2);
       for (const [index, plan] of actual.value.agents.entries()) {
         const reference: IAutoMovieEngineMotionPlan = expected.value.agents[index]!;
@@ -131,7 +131,7 @@ describe("entity flock variants", () => {
     );
     predicate(
       "a shorter attraction zone reports its axis",
-      !refused.success && refused.type === "zones" && refused.axis === "attraction",
+      !refused.success && refused.errors[0]!.cause === "zones" && refused.errors[0]!.axis === "attraction",
     );
   });
 
@@ -167,7 +167,7 @@ describe("flock plan", () => {
       end: 10,
     };
     const result = flockPlan(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors.map(({ path, reason }) => path + ": " + reason).join("\n"));
     predicate(
       "member and cue",
       result.value.agents.length === 1 &&
@@ -177,7 +177,7 @@ describe("flock plan", () => {
     const empty = flockPlan({ ...props, agents: [] });
     predicate(
       "empty group",
-      !empty.success && empty.type === "agents" && empty.axis === "agents",
+      !empty.success && empty.errors[0]!.cause === "agents" && empty.errors[0]!.axis === "agents",
     );
   });
 });

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - ".github/workflows/test-run.yml"
+      - ".agents/skills/**"
       - "config/**"
       - "packages/*/src/**/*.ts"
       - "packages/*/src/**/*.tsx"
@@ -10,15 +11,20 @@ on:
       - "packages/*/tsconfig.json"
       - "packages/*/vitest.config.ts"
       - "packages/*/package.json"
+      - "packages/template/build/**"
+      - "packages/template/scaffold/**"
       - "gallery/src/**/*.ts"
       - "gallery/src/**/*.tsx"
       - "gallery/vitest.config.ts"
+      - "gallery/tsconfig.json"
       - "gallery/package.json"
       - "test/src/**/*.ts"
       - "test/src/**/*.tsx"
       - "test/src/**/*.cts"
       - "test/src/**/*.mts"
       - "test/package.json"
+      - "test/tsconfig.json"
+      - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
   workflow_dispatch:
@@ -28,12 +34,15 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # campaign-only (remove before merging PR #5016, tracked in #5033): the campaign branch's
+  # many workers push every few minutes, so a cancelled run never finishes;
+  # its run completes and only the newest pending push waits behind it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.head_ref != 'campaign/performance' }}
 
 jobs:
-  # The build and test-build workflows check types and lints. This job only
-  # runs the workspace unit suites. It keeps the job name `test`,
-  # the check the master ruleset requires.
+  # The build and test-build workflows check types and lints. This job runs
+  # the workspace unit suites and the integration scenarios. It keeps the job
+  # name `test`, the check the master ruleset requires.
   test:
     runs-on: ubuntu-latest
     steps:
@@ -43,8 +52,37 @@ jobs:
           node-version: 22.x
       - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
       - run: pnpm install
+      # The scenarios below run through ttsx, which builds the ttsc plugins
+      # first; the test program's plugins are test-build's.
+      - id: ttsc-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/ttsc
+          key: ttsc-test-run-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ttsc-test-build-${{ hashFiles('pnpm-lock.yaml') }}
+            ttsc-build-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Run the unit suites
         shell: pwsh
         run: pnpm test:unit
         env:
           NODE_OPTIONS: --max-old-space-size=8192
+      # Every scenario under `test/src/integration/` proves what only a
+      # production folder, a spawned CLI or several packages together show, so
+      # no unit suite covers it (#5068). A failing scenario is fixed at its
+      # cause, never excluded here. The step runs after a unit failure too.
+      # test-build checks the test program's types, so this step only runs the
+      # scenarios: a type error elsewhere in the program does not stop them.
+      - name: Run the integration scenarios
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: pnpm --filter @automovie/test exec ttsx --noCheck src/index.ts
+      # ttsx builds its plugins before it runs a scenario, so a run that fails
+      # still saves them; the next push then skips the minutes a plugin build
+      # costs.
+      - if: ${{ !cancelled() && steps.ttsc-cache.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/ttsc
+          key: ${{ steps.ttsc-cache.outputs.cache-primary-key }}

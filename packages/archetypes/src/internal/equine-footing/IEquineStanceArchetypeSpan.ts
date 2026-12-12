@@ -24,5 +24,5 @@ export interface IEquineStanceArchetypeSpan<
   entryPose: AutoMovieArchetype<Id, D> | undefined;
 
   /** The standing pose after a response that moved the hooves, if any. */
-  stood: (() => AutoMovieArchetype<Id, D>) | undefined;
+  stood: AutoMovieArchetype.IAdmission<AutoMovieArchetype<Id, D>> | undefined;
 }

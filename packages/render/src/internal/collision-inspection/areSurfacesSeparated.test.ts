@@ -43,12 +43,13 @@ describe("BVH surface separation, distance and OBB culling", (): void => {
       const poseAt = (
         topo: typeof outerTopo,
         offsetX: number,
+        error: number = 0,
       ) =>
         poseSurface(
           topo,
           (v: number, target: THREE.Vector3): THREE.Vector3 =>
             target.fromBufferAttribute(topo.positions, v).setX(target.x + offsetX),
-          0,
+          error,
           undefined,
           true,
         );
@@ -77,6 +78,10 @@ describe("BVH surface separation, distance and OBB culling", (): void => {
       const outsideCut = closedDistance(outer, new THREE.Vector3(0.8, 0, 0), true);
       assert.ok(outsideExact.separation > 0.25 && outsideExact.separation < 0.35);
       assert.ok(outsideCut.separation > 0);
+      const vertex: THREE.Vector3 = new THREE.Vector3().fromBufferAttribute(outerTopo.positions, 0);
+      const near: THREE.Vector3 = vertex.clone().addScaledVector(vertex.clone().normalize(), 0.01);
+      const boundedDepth: ReturnType<typeof closedDistance> = closedDistance(poseAt(outerTopo, 0, 0.02), near, true);
+      assert.ok(nclose(boundedDepth.separation, 0.01, 1e-8));
     } finally {
       sphereGeo.dispose();
       smallGeo.dispose();

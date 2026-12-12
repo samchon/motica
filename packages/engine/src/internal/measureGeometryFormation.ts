@@ -1,6 +1,8 @@
 import {
   IAutoMovieCompiledShotSource,
   IAutoMovieGeometryResult,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   IAutoMovieVector3,
   type IAutoMovieDeliveryCrop,
   type IAutoMovieFormationBounds,
@@ -16,6 +18,7 @@ import {
   type IAutoMovieTransform,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "./geometry-result/refuseGeometry";
 import { AutoMovieEngineBeat } from "../film/AutoMovieEngineBeat";
 import { AutoMovieEngineCamera } from "../film/AutoMovieEngineCamera";
 import { AutoMovieEngineProjection } from "../film/AutoMovieEngineProjection";
@@ -26,12 +29,12 @@ import { prepareGeometryGround } from "./prepareGeometryGround";
 /**
  * Measure one materialized formation at shot-local seconds: representative
  * ground contacts, bounds, route clearance and analytic chunk/hero visibility
- * and LOD; inconsistent participating shots throw.
+ * and LOD.
  */
 export function measureGeometryFormation(
   props: IAutoMovieGeometryMeasurementInput,
   request: IAutoMovieGeometryQueryFormation,
-): IAutoMovieGeometryResult {
+): IAutoMovieResult<IAutoMovieGeometryResult, IAutoMovieGeometryError, null> {
   const reader: IAutoMovieGeometryActorReader = createGeometryActorReader(
     props.compiled,
   );
@@ -42,8 +45,9 @@ export function measureGeometryFormation(
     props.design.formations.get(request.formation);
 
   if (formation === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Formation "${request.formation}" does not exist. Inspect current formation ids.`,
+      { path: "$input.request.formation", value: request.formation },
     );
 
   const participatingShots: string[] = [...props.design.shots]
@@ -93,8 +97,9 @@ export function measureGeometryFormation(
         runtime.chunks.length === 0,
     )
   )
-    throw new Error(
+    return refuseGeometry("measurement",
       `Formation "${request.formation}" is not fully materialized in every current participating shot. Recompile its source and builder-owned slots.`,
+      { path: "$input.request.formation", value: request.formation },
     );
 
   const runtime: IAutoMovieCompiledShotSource["formations"][number] =
@@ -104,8 +109,9 @@ export function measureGeometryFormation(
     request.shot !== undefined &&
     participatingShots.includes(request.shot) === false
   )
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${request.shot}" does not participate in formation "${request.formation}". Select one of ${participatingShots.join(", ")}.`,
+      { path: "$input.request.shot", value: request.shot },
     );
 
   const selectedShot: string = request.shot ?? firstParticipatingShot;
@@ -115,8 +121,9 @@ export function measureGeometryFormation(
   const sampledTime: number = request.time ?? 0;
 
   if (sampledTime < 0 || sampledTime > compiled.shot.duration)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Formation sample time ${sampledTime} is outside current shot "${selectedShot}". Choose a time from 0 through ${compiled.shot.duration}.`,
+      { path: "$input.request.time", value: sampledTime },
     );
 
   const sampledMotion: IAutoMovieSampledFormationMotion =
@@ -210,8 +217,9 @@ export function measureGeometryFormation(
   );
 
   if (camera === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${selectedShot}" has no current compiled camera "${compiled.shot.camera}".`,
+      { path: "$input.request.shot", value: selectedShot },
     );
 
   const resolvedCamera: IAutoMovieResolvedCamera = AutoMovieEngineCamera.prepareResolveCameraAt(
@@ -226,8 +234,9 @@ export function measureGeometryFormation(
     props.design.production;
 
   if (production === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       "Formation measurement requires current production frame format. Restore production design and compile.",
+      { path: "$input.design.production", value: null },
     );
 
   const aspect: number =
@@ -341,8 +350,8 @@ export function measureGeometryFormation(
     },
   );
 
-  const heroVisible: number = runtime.heroes.filter(
-    (hero: (typeof runtime.heroes)[number]): boolean => {
+  let heroVisible: number = 0;
+  for (const hero of runtime.heroes) {
       const node:
         | IAutoMovieCompiledShotSource["scene"]["nodes"][number]
         | undefined = compiled.scene.nodes.find(
@@ -350,13 +359,15 @@ export function measureGeometryFormation(
           candidate: IAutoMovieCompiledShotSource["scene"]["nodes"][number],
         ): boolean => candidate.id === hero.actor,
       );
-      if (node === undefined) return false;
-      const found: ReturnType<typeof reader.find> = reader.find(
+      if (node === undefined) continue;
+      const found = reader.find(
         hero.actor,
         compiled.shot.id,
       );
-      const source: IAutoMovieGeometryActorReader.ISpatialSample =
-        reader.prepareSpatial(found)(sampledTime);
+      if (!found.success) return found;
+      const sampled = reader.prepareSpatial(found.value)(sampledTime);
+      if (!sampled.success) return sampled;
+      const source = sampled.value;
       const formed: IAutoMovieTransform = AutoMovieEnginePopulationFormation.prepareComposeFormationHeroTransform(
         hero.transform,
         runtime.anchor,
@@ -373,45 +384,47 @@ export function measureGeometryFormation(
           Math.abs(formed.scale.y),
           Math.abs(formed.scale.z),
         );
-      return sphereVisible(point, projectionRadius);
-    },
-  ).length;
+      if (sphereVisible(point, projectionRadius)) heroVisible++;
+  }
 
   return {
-    kind: "measurement",
-    values: {
-      designCount: formation.count,
-      materializedCount: runtime.count,
-      anonymousCount: runtime.anonymousCount,
-      heroCount: runtime.heroes.length,
-      chunkCount: runtime.chunks.length,
-      participatingShots: participatingShots.length,
-      width,
-      depth,
-      centroidX: centroid.x,
-      centroidY: centroid.y,
-      centroidZ: centroid.z,
-      facingDeg: formation.facingDeg,
-      sampledTime,
-      motionOffsetX: sampledMotion.translation.x,
-      motionOffsetY: sampledMotion.translation.y,
-      motionOffsetZ: sampledMotion.translation.z,
-      motionFacingOffsetDeg: sampledMotion.facingOffsetDeg,
-      lateralSpacingScale: sampledMotion.spacingScale.lateral,
-      depthSpacingScale: sampledMotion.spacingScale.depth,
-      routeClearance,
-      representativeSlots: representative.length,
-      groundViolations: groundViolations.length,
-      nearestDistance,
-      farthestDistance,
-      minimumProjectedPixels,
-      maximumProjectedPixels,
-      heroVisible,
-      nearVisible: tierCounts.near,
-      farVisible: tierCounts.far,
-      culled,
-      compiledDigest: runtime.digest,
-      state: "compiled",
+    success: true,
+    value: {
+      kind: "measurement",
+      values: {
+        designCount: formation.count,
+        materializedCount: runtime.count,
+        anonymousCount: runtime.anonymousCount,
+        heroCount: runtime.heroes.length,
+        chunkCount: runtime.chunks.length,
+        participatingShots: participatingShots.length,
+        width,
+        depth,
+        centroidX: centroid.x,
+        centroidY: centroid.y,
+        centroidZ: centroid.z,
+        facingDeg: formation.facingDeg,
+        sampledTime,
+        motionOffsetX: sampledMotion.translation.x,
+        motionOffsetY: sampledMotion.translation.y,
+        motionOffsetZ: sampledMotion.translation.z,
+        motionFacingOffsetDeg: sampledMotion.facingOffsetDeg,
+        lateralSpacingScale: sampledMotion.spacingScale.lateral,
+        depthSpacingScale: sampledMotion.spacingScale.depth,
+        routeClearance,
+        representativeSlots: representative.length,
+        groundViolations: groundViolations.length,
+        nearestDistance,
+        farthestDistance,
+        minimumProjectedPixels,
+        maximumProjectedPixels,
+        heroVisible,
+        nearVisible: tierCounts.near,
+        farVisible: tierCounts.far,
+        culled,
+        compiledDigest: runtime.digest,
+        state: "compiled",
+      },
     },
   };
 }

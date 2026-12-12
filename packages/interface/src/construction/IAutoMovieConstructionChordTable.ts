@@ -12,6 +12,8 @@ export interface IAutoMovieConstructionChordTable {
   /**
    * Chords in metres at the curve parameters `2 pi k / n` from 0, `n` their
    * count, at least four, each positive.
+   *
+   * @minItems 4
    */
   values: number[];
 

@@ -4,25 +4,23 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeSqueezeTube } from "../../props/AutoMovieArchetypeSqueezeTube";
 import { prepareGroomingPropDraw } from "./prepareGroomingPropDraw";
+import type { AutoMovieArchetypeCareItem } from "../../props/AutoMovieArchetypeCareItem";
 
 /** Build a squeeze tube laid along `+Z` with its base end at Z zero. */
 export function createSqueezeTubeArchetype(
-  params: AutoMovieArchetypeSqueezeTube.IParams = {},
+  params: Omit<AutoMovieArchetypeSqueezeTube.IParams, "model"> & Pick<AutoMovieArchetypeCareItem.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSqueezeTube.Affordance,
   AutoMovieArchetypeSqueezeTube.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeSqueezeTube.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeSqueezeTube.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeSqueezeTube.Affordance>(
     "tube",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
 
@@ -79,5 +77,5 @@ export function createSqueezeTubeArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

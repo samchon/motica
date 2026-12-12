@@ -1,5 +1,6 @@
 import { AutoMovieEngineMotionTrajectoryPlanner } from "@automovie/engine";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { admitArchetypeTrajectoryLegs } from "./admitArchetypeTrajectoryLegs";
 
@@ -20,12 +21,12 @@ import { admitArchetypeTrajectoryLegs } from "./admitArchetypeTrajectoryLegs";
 export function planArchetypeTrajectoryTimed(
   archetype: string,
   samples: readonly AutoMovieArchetypeTrajectory.ISample[],
-): AutoMovieArchetypeTrajectory.IPlan {
-  return {
-    ...admitArchetypeTrajectoryLegs(
-      archetype,
-      AutoMovieEngineMotionTrajectoryPlanner.timed(samples),
-    ),
-    trajectory: { kind: "timed", samples },
-  };
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.IPlan> {
+  const result = admitArchetypeTrajectoryLegs(
+    archetype,
+    AutoMovieEngineMotionTrajectoryPlanner.timed(samples),
+  );
+  return result.success
+    ? { success: true, value: { ...result.value, trajectory: { kind: "timed", samples } } }
+    : result;
 }

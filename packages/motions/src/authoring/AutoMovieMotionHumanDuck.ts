@@ -4,8 +4,6 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDuck,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { duckPrepareBowed } from "../internal/duck/duckPrepareBowed";
@@ -91,8 +89,7 @@ export namespace AutoMovieMotionHumanDuck {
    *
    * @param body The body.
    * @param props The posture and the margin.
-   * @returns The reader, of the edge: the duck.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `edge` where the full
+   * @returns A reader of the required duck or a `reach` finding on `edge` where the full
    *   bow and the deepest crouch the legs allow with the heels flat leave the
    *   head above the margin, `feasible` the edge heights that pass: raise the
    *   edge to that height, or route the body beside it.
@@ -100,7 +97,7 @@ export namespace AutoMovieMotionHumanDuck {
   export function prepareDepth(
     body: IAutoMovieMotionHumanBody,
     props: Pick<IAutoMovieMotionHumanDuck.IDepth, "posture" | "margin">,
-  ): (edge: IAutoMovieRigidTransform) => IAutoMovieMotionHumanDuck.IDuck {
+  ): ReturnType<typeof duckPrepareDepth> {
     return duckPrepareDepth(body, props);
   }
 
@@ -138,15 +135,12 @@ export namespace AutoMovieMotionHumanDuck {
    *
    * @param context The occurrence's context.
    * @param props The phases, the edge, the window, the margin and the lead.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} As `prepareDepth` refuses an edge too low
-   *   at a key, as `AutoMovieMotionHumanFrame.prepareAt` refuses the edge's target,
-   *   and as a leg's fit refuses its planted ankle (axis under `keys[i]`).
+   * @returns The prepared part or the frame, clearance and leg findings at the fitted keys.
    */
   export function under<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanDuck.IUnder<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof duckUnder<Instant>> {
     return duckUnder<Instant>(context, props);
   }
 }

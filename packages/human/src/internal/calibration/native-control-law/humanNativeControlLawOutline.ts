@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieHumanNativeControlLaw } from "../../../generation/AutoMovieHumanNativeControlLaw";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Preserve an original scalar interval through native shared-jet quintic interpolation, or bind a junction.
@@ -48,8 +49,8 @@ export function humanNativeControlLawOutline(
     AutoMovieEngineViewOutline.create(original, originalEnds);
   const nextResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(changed, changedEnds);
-  if (!oldResult.success) throw new Error(oldResult.detail);
-  if (!nextResult.success) throw new Error(nextResult.detail);
+  if (!oldResult.success) throw new Error(humanResultReason(oldResult));
+  if (!nextResult.success) throw new Error(humanResultReason(nextResult));
   const old: IAutoMovieViewOutline.IOutline = oldResult.value;
   const next: IAutoMovieViewOutline.IOutline = nextResult.value;
   const sameParameter: boolean =

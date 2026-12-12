@@ -12,7 +12,12 @@ export interface IAutoMovieDesignScaleCandidate {
   /** Metres per one source unit; finite and strictly positive. */
   metersPerUnit: number;
 
-  /** Inclusive `[0, 1]` confidence in this reading. */
+  /**
+   * Inclusive `[0, 1]` confidence in this reading.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   confidence: number;
 
   /** Non-blank origin of the reading, such as `scale-bar` or `dimension-string`. */

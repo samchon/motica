@@ -18,6 +18,8 @@ export interface IAutoMovieMotionHumanRoman {
    * lasts `step` more. The two seats must stay between a hip width and the two
    * legs' span apart for the whole hold (a leg abducted 30 degrees), or the
    * stand is refused.
+   *
+   * @exclusiveMinimum 0
    */
   hold: number;
 

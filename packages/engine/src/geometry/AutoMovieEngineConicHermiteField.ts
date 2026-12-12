@@ -49,7 +49,7 @@ export namespace AutoMovieEngineConicHermiteField {
   export function read(
     patch: IAutoMovieConicHermite.IPatch<IAutoMovieConicFieldJet.IJet>,
     ray: IAutoMovieConicArc.IRay,
-  ): IAutoMovieConicArcField.IReading | IAutoMovieConicArcField.IFailure {
+  ): IAutoMovieConicArcField.IRead {
     return implementation.read(patch, ray);
   }
 

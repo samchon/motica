@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
   AutoMovieEngineBoneIndex,
+  AutoMovieEngineComposition,
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineMath,
   AutoMovieEngineQuaternion,
@@ -14,11 +15,14 @@ import type {
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformance,
+  IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanSegment,
+  IAutoMovieMotionHumanVerdicts,
   IAutoMovieMotionHumanWalkFacing,
+  IAutoMovieMotionHumanWalkParams,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
@@ -27,10 +31,340 @@ import {
   AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanGait,
+  AutoMovieMotionHumanHandling,
   AutoMovieMotionHumanPerformance,
+  AutoMovieMotionHumanSeatedTransitions,
+  AutoMovieMotionHumanVerdicts,
 } from "../index";
 import { prepareReadPreparedVector } from "../internal/prepared-track-sampling/prepareReadPreparedVector";
+import { pickUpBottle } from "../internal/test/motions/authoring/pickUpBottle";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
+/**
+ * @evidence contracts/development/common.md#meaningful-documentation Names the two cuts and the contacts each handoff needs.
+ * @evidence contracts/development/testing.md#behavioral-verification Composes public looks and both gaits, then reads the cut times, entry contacts and physical verdicts.
+ * @evidence contracts/development/testing.md#independent-expectations Half of the authored one-second look is 0.5 seconds. The trailing look starts at the actual named last footfall with both feet supporting the body.
+ */
+test("a look hands off to travel, and the last footfall hands back to a look", async () => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const to: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+  for (const gait of ["walk", "run"] as const) {
+    const chain = AutoMovieMotionHumanChain.subject("actor")
+      .play({
+        name: "look",
+        template: AutoMovieMotionHumanEveryday.look,
+        params: {
+          target: { kind: "point", frame: "world", at: { x: 0.3, y: 1.6, z: 7 } },
+          duration: 1,
+        },
+        anchor: "before",
+      })
+      .until({ type: "share", ratio: 0.5 })
+      .play<Pick<IAutoMovieMotionHumanWalkParams, "to">>({
+        name: gait,
+        template: AutoMovieMotionHumanGait[gait],
+        params: { to },
+        anchor: "travel",
+      })
+      .until({ type: "event", event: "lastFootfall" })
+      .play({
+        name: "look",
+        template: AutoMovieMotionHumanEveryday.look,
+        params: {
+          target: { kind: "point", frame: "world", at: { x: -0.3, y: 1.6, z: 7 } },
+          duration: 1,
+        },
+        anchor: "after",
+      });
+    const prepared = AutoMovieMotionHumanPerformance.prepare({
+      seed: "travel between looks",
+      performers: [{
+        subject: "actor", body, at: { x: 0, y: 0, z: 0 }, yaw: 0,
+        proficiency: { type: "level", level: "trained" },
+      }],
+      composition: chain.node,
+    });
+    if (!prepared.success) assert.fail(JSON.stringify(prepared.errors));
+    const take: AutoMovieMotionHumanPerformance = prepared.value;
+    const segments: readonly IAutoMovieMotionHumanSegment[] = take.segments("actor");
+    assert.deepEqual(segments.map(({ id }) => id), ["before", "travel", "after"]);
+    assert.equal(segments[1]!.entryTime, 0.5);
+    assert.equal(segments[2]!.entryTime, requireMotionValue(take.time({ of: "travel", event: "lastFootfall" })));
+    assert.ok(segments[2]!.context.entry.feet.left.planted);
+    assert.ok(segments[2]!.context.entry.feet.right.planted);
+    const findings = AutoMovieMotionHumanVerdicts.read(take).findings;
+    assert.deepEqual(findings.filter(({ check }) =>
+      check === "turn" || check === "jump" || check === "skate" || check === "floor"
+    ), []);
+  }
+});
+
+test("the last walk or run footfall carries planted legs into seating, gestures and a pickup", async () => {
+  const body = await humanFixtureBody("m-average");
+  const performer: IAutoMovieMotionHumanPerformer = {
+    subject: "actor", body, at: { x: 0, y: 0, z: 0 }, yaw: 0,
+    proficiency: { type: "level", level: "trained" },
+  };
+  const design = { seed: "last footfall expressive handoff", performers: [performer] };
+  for (const gait of ["walk", "run"] as const) {
+    const route = AutoMovieMotionHumanChain.subject(performer.subject)
+      .play<Pick<IAutoMovieMotionHumanWalkParams, "to">>({
+        name: gait, anchor: "travel", template: AutoMovieMotionHumanGait[gait],
+        params: { to: { x: 0, y: 0, z: 5 } },
+      });
+    const reference = AutoMovieMotionHumanPerformance.prepare({ ...design, composition: route.node });
+    assert.ok(reference.success);
+    const stop: number = requireMotionValue(reference.value.time({ of: "travel", event: "lastFootfall" }));
+    const bones = reference.value.bones(performer.subject)(stop);
+    const shoulder = bones[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
+    const left = bones[AutoMovieEngineBoneIndex.leftFoot]!.worldPosition;
+    const right = bones[AutoMovieEngineBoneIndex.rightFoot]!.worldPosition;
+    const seat = { at: {
+      x: (left.x + right.x) / 2,
+      y: body.measure.ankleHeight + body.measure.shank - body.measure.thighRadius,
+      z: (left.z + right.z) / 2 - 0.1,
+    }, yaw: 0, depth: 0.45 };
+    const { bottle } = pickUpBottle(body, shoulder, 0.03, "bottle", "grip");
+    const cut = route.until({ type: "event", event: "lastFootfall" });
+    for (const composition of [
+      cut.play({ name: "sit", template: AutoMovieMotionHumanSeatedTransitions.sit, params: { seat } }),
+      cut.play({ name: "gesture", template: AutoMovieMotionHumanEveryday.gesture, params: { kind: "shrug", count: 1 } }),
+      cut.play({ name: "pickUp", template: AutoMovieMotionHumanHandling.pickUp,
+        params: { prop: "bottle", handle: "grip", hand: "right", lift: 0 } }),
+    ]) {
+      const result = AutoMovieMotionHumanPerformance.prepare({ ...design, composition: composition.node, props: [bottle] });
+      if (!result.success) assert.fail(JSON.stringify(result.errors));
+      const next = result.value.segments(performer.subject)[1]!;
+      assert.equal(next.entryTime, requireMotionValue(result.value.time({ of: "travel", event: "lastFootfall" })));
+      assert.ok(next.context.entry.feet.left.planted && next.context.entry.feet.right.planted);
+      const findings = AutoMovieMotionHumanVerdicts.read(result.value).findings;
+      assert.deepEqual(findings.filter(({ check }) => ["turn", "jump", "skate", "floor"].includes(check)), [], `${gait} to ${next.name}`);
+    }
+  }
+});
+
+test("a trunk-recruited look rides walking and approaching while steps retain their ground contacts", async () => {
+  const body = await humanFixtureBody("m-average");
+  const performer: IAutoMovieMotionHumanPerformer = {
+    subject: "actor", body, at: { x: 0, y: 0, z: 0 }, yaw: 0,
+    proficiency: { type: "level", level: "trained" },
+  };
+  const actor = AutoMovieMotionHumanChain.subject(performer.subject);
+  const to: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+  const route = [
+    actor.play({ name: "walk", template: AutoMovieMotionHumanGait.walk, params: { to } }),
+    actor.play({ name: "approach", template: AutoMovieMotionHumanGait.approach,
+      params: { target: { kind: "point", frame: "world", at: to }, at: 0.5 } }),
+  ];
+  for (const travel of route) {
+    const result = AutoMovieMotionHumanPerformance.prepare({
+      seed: "gait torso overlay", performers: [performer],
+      composition: travel.over((overlay) => overlay.play({
+        name: "look", template: AutoMovieMotionHumanEveryday.look,
+        params: { target: { kind: "point", frame: "world", at: { x: 1.1, y: 1.5, z: 3 } }, recruit: "trunk", duration: 0.9 },
+      })).node,
+    });
+    if (!result.success) assert.fail(JSON.stringify(result.errors));
+    assert.equal(result.value.overlays(performer.subject)[0]?.name, "look");
+    const findings = AutoMovieMotionHumanVerdicts.read(result.value).findings;
+    assert.deepEqual(findings.filter(({ check }) => check === "skate" || check === "floor"), []);
+  }
+});
+
+describe("opt-in walking clearance", () => {
+  function actor(
+    subject: string,
+    body: IAutoMovieMotionHumanBody,
+    at: IAutoMovieVector3,
+    to: IAutoMovieVector3,
+  ): IAutoMovieMotionHumanPerformer {
+    return {
+      subject, body, at,
+      yaw: Math.atan2(to.x - at.x, to.z - at.z) * 180 / Math.PI,
+      proficiency: { type: "level", level: "trained" },
+    };
+  }
+
+  function prepare(
+    steps: readonly (readonly [IAutoMovieMotionHumanPerformer, IAutoMovieMotionHumanWalkParams])[],
+  ): AutoMovieMotionHumanPerformance {
+    const result = AutoMovieMotionHumanPerformance.prepare({
+      seed: "walking clearance",
+      performers: steps.map(([person]) => person),
+      composition: AutoMovieEngineComposition.parallel(...steps.map(([person, params]) =>
+        AutoMovieMotionHumanChain.subject(person.subject).play({
+          name: "walk", template: AutoMovieMotionHumanGait.walk, params,
+        }).node)),
+    });
+    if (!result.success) assert.fail(JSON.stringify(result.errors));
+    return result.value;
+  }
+
+  function hips(
+    take: AutoMovieMotionHumanPerformance,
+    subject: string,
+  ): (t: number) => IAutoMovieVector3 {
+    const bones: ReturnType<typeof take.bones> = take.bones(subject);
+    return (t: number): IAutoMovieVector3 =>
+      bones(t)[AutoMovieEngineBoneIndex.hips]!.worldPosition;
+  }
+
+  function distance(a: IAutoMovieVector3, b: IAutoMovieVector3): number {
+    return Math.hypot(a.x - b.x, a.z - b.z);
+  }
+
+  function clearance(
+    take: AutoMovieMotionHumanPerformance,
+    a: (t: number) => IAutoMovieVector3,
+    b: (t: number) => IAutoMovieVector3,
+  ): number {
+    let nearest: number = distance(a(take.end), b(take.end));
+    for (let i: number = 0; i / 120 < take.end; ++i)
+      nearest = Math.min(nearest, distance(a(i / 120), b(i / 120)));
+    return nearest;
+  }
+
+  function clean(take: AutoMovieMotionHumanPerformance): void {
+    const report: IAutoMovieMotionHumanVerdicts.IReport =
+      AutoMovieMotionHumanVerdicts.read(take);
+    assert.deepEqual(report.findings.filter(({ check }) =>
+      ["skate", "floor", "balance", "partner"].includes(check)), []);
+    assert.deepEqual(take.warnings.filter(({ axis }) => axis === "avoid.clearance"), []);
+  }
+
+  test("unused and distant clearance requests preserve the exact authored travel", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const to: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+    const from: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const person: IAutoMovieMotionHumanPerformer = actor("walker", body, from, to);
+    const baseline: AutoMovieMotionHumanPerformance = prepare([[person, { to, face: 15 }]]);
+    const segment: IAutoMovieMotionHumanSegment = baseline.segments(person.subject)[0]!;
+    for (const avoid of [{}, { obstacles: [{ at: { x: 3, y: 0, z: 2.5 }, radius: 0.35 }] }]) {
+      const routed: AutoMovieMotionHumanPerformance = prepare([[person, { to, face: 15, avoid }]]);
+      const other: IAutoMovieMotionHumanSegment = routed.segments(person.subject)[0]!;
+      assert.equal(routed.end, baseline.end);
+      assert.deepEqual(other.motion.events, segment.motion.events);
+      assert.deepEqual(other.motion.contacts, segment.motion.contacts);
+      for (const t of [0, 0.41, 1.6, baseline.end])
+        assert.deepEqual(routed.pose(person.subject)(t), baseline.pose(person.subject)(t));
+      assert.deepEqual(routed.warnings.filter(({ axis }) => axis === "avoid.clearance"), []);
+    }
+  });
+
+  test("a walker passes an authored pillar and keeps the goal and final yaw", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const from: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const to: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+    const pillar: IAutoMovieVector3 = { x: 0, y: 0, z: 2.5 };
+    const person: IAutoMovieMotionHumanPerformer = actor("walker", body, from, to);
+    const take: AutoMovieMotionHumanPerformance = prepare([[person, {
+      to, face: 20, avoid: { clearance: 0.33, obstacles: [{ at: pillar, radius: 0.35 }] },
+    }]]);
+    const read: ReturnType<typeof hips> = hips(take, person.subject);
+    const nearest: number = clearance(take, read, () => pillar);
+    assert.ok(nearest >= 0.68, `the displayed pelvis passes both clearance radii (${nearest} m)`);
+    assert.ok(distance(read(take.end), to) < 0.005);
+    const rotation = take.bones(person.subject)(take.end)[AutoMovieEngineBoneIndex.hips]!.worldRotation;
+    const forward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(rotation, { x: 0, y: 0, z: 1 });
+    assert.ok(nclose(Math.atan2(forward.x, forward.z) * 180 / Math.PI, 20, 3));
+    clean(take);
+  });
+
+  test("a nominally clear pillar leaves room for the displayed sway", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const from: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const to: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+    const person: IAutoMovieMotionHumanPerformer = actor("walker", body, from, to);
+    const baseline: AutoMovieMotionHumanPerformance = prepare([[person, { to }]]);
+    const read: ReturnType<typeof hips> = hips(baseline, person.subject);
+    let lean: IAutoMovieVector3 = read(baseline.end / 2);
+    for (let i: number = 1; i / 120 < baseline.end; ++i) {
+      const point: IAutoMovieVector3 = read(i / 120);
+      if (point.z > 1 && point.z < 4 && Math.abs(point.x) > Math.abs(lean.x))
+        lean = point;
+    }
+    const radius: number = 0.33 + 0.35;
+    assert.ok(Math.abs(lean.x) > 0.001, "the displayed stance sways off the authored centreline");
+    const pillar: IAutoMovieVector3 = {
+      x: Math.sign(lean.x) * radius + lean.x / 2,
+      y: 0,
+      z: lean.z,
+    };
+    assert.ok(Math.abs(pillar.x) > radius);
+    assert.ok(clearance(baseline, read, () => pillar) < radius);
+    const take: AutoMovieMotionHumanPerformance = prepare([[person, {
+      to, avoid: { clearance: 0.33, obstacles: [{ at: pillar, radius: 0.35 }] },
+    }]]);
+    const shown: ReturnType<typeof hips> = hips(take, person.subject);
+    assert.ok(clearance(take, shown, () => pillar) >= radius);
+    assert.ok(distance(shown(take.end), to) < 0.005);
+    clean(take);
+  });
+
+  test("an obstructed arrival retains its mark and reports the displayed clearance witness", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const from: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const to: IAutoMovieVector3 = { x: 0, y: 0, z: 3 };
+    const person: IAutoMovieMotionHumanPerformer = actor("walker", body, from, to);
+    const take: AutoMovieMotionHumanPerformance = prepare([[person, {
+      to, avoid: { clearance: 0.33, obstacles: [{ at: to, radius: 0.35 }] },
+    }]]);
+    assert.ok(distance(hips(take, person.subject)(take.end), to) < 0.005);
+    const warnings = take.warnings.filter(({ axis }) => axis === "avoid.clearance");
+    assert.equal(warnings.length, 1);
+    const warning = warnings[0]!;
+    assert.equal(warning.severity, "warning");
+    assert.equal(warning.location?.subject, person.subject);
+    assert.ok(warning.location?.point !== undefined && warning.location.filmTime !== undefined);
+    assert.ok(warning.location.filmTime > 0.5 && warning.location.filmTime <= take.end);
+    assert.ok(nclose(Number(warning.value), distance(warning.location.point, to) - 0.68));
+  });
+
+  test("the order of authored walkers can change their lanes while both crossings stay clear", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const a: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const b: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
+    const radius: number = body.measure.shoulderHalfWidth + body.measure.upperArmRadius + 0.12;
+    const left = [actor("left", body, a, b), { to: b, avoid: { subjects: "all" as const } }] as const;
+    const right = [actor("right", body, b, a), { to: a, avoid: { subjects: "all" as const } }] as const;
+    for (const order of [[left, right], [right, left]]) {
+      const take: AutoMovieMotionHumanPerformance = prepare(order);
+      const leftHips: ReturnType<typeof hips> = hips(take, "left");
+      const rightHips: ReturnType<typeof hips> = hips(take, "right");
+      const gap: number = clearance(take, leftHips, rightHips);
+      assert.ok(gap >= radius * 2, `the opposing walks stay ${radius * 2} m apart (nearest ${gap} m)`);
+      assert.ok(distance(leftHips(take.end), b) < 0.005);
+      assert.ok(distance(rightHips(take.end), a) < 0.005);
+      clean(take);
+    }
+  });
+
+  test("three actors can cross the same court half without meeting at one pelvis mark", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const a: IAutoMovieVector3 = { x: -3, y: 0, z: 0 };
+    const b: IAutoMovieVector3 = { x: 3, y: 0, z: 0 };
+    const c: IAutoMovieVector3 = { x: 0, y: 0, z: 6 };
+    const left: IAutoMovieVector3 = { x: 3, y: 0, z: 6 };
+    const right: IAutoMovieVector3 = { x: -3, y: 0, z: 6 };
+    const middle: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const avoid = { subjects: "all" } as const;
+    const take: AutoMovieMotionHumanPerformance = prepare([
+      [actor("one", body, a, left), { to: left, avoid }],
+      [actor("two", body, b, right), { to: right, avoid }],
+      [actor("three", body, c, middle), { to: middle, avoid }],
+    ]);
+    const reads = [hips(take, "one"), hips(take, "two"), hips(take, "three")] as const;
+    const breadth: number = body.measure.shoulderHalfWidth + body.measure.upperArmRadius;
+    for (const [i, j] of [[0, 1], [0, 2], [1, 2]] as const) {
+      const gap: number = clearance(take, reads[i], reads[j]);
+      assert.ok(gap >= 2 * breadth, `pelvis pair ${i}/${j} stays outside torso breadth (${gap} m)`);
+    }
+    for (const [i, goal] of [left, right, middle].entries())
+      assert.ok(distance(reads[i]!(take.end), goal) < 0.005);
+    clean(take);
+  });
+});
 
 /**
  * Displayed ankles remain reachable during a curved approach and turn.
@@ -39,8 +373,7 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
  *
  * 1. A 90° arrival after passing a via point keeps ankle errors below 2 mm
  *    immediately before toe-offs and heel strikes.
- * 2. The pelvis finishes over the requested floor destination with its rig
- *    offset turned to face +X.
+ * 2. The pelvis finishes over the requested floor destination, facing +X.
  */
 function arrivalTurn(body: IAutoMovieMotionHumanBody): void {
   const to: IAutoMovieVector3 = { x: 1.5, y: 0, z: 4 };
@@ -123,12 +456,11 @@ function arrivalTurn(body: IAutoMovieMotionHumanBody): void {
     hips.worldRotation,
     { x: 0, y: 0, z: 1 },
   );
-  // The destination places the rig origin. At the requested +90° yaw, a
-  // pelvis rest offset of (x, y, z) becomes (z, y, -x).
-  const rest: IAutoMovieVector3 = body.rest[AutoMovieEngineBoneIndex.hips]!;
+  // The walk stops with the pelvis over its destination (`planHumanWalk`),
+  // the rig origin behind it by the pelvis's rest offset.
   const miss: number = Math.hypot(
-    hips.worldPosition.x - (to.x + rest.z),
-    hips.worldPosition.z - (to.z - rest.x),
+    hips.worldPosition.x - to.x,
+    hips.worldPosition.z - to.z,
   );
   const angle: number = Math.atan2(Math.abs(forward.z), forward.x);
   assert.ok(miss <= 0.02 && angle <= Math.PI / 60, `the pelvis stands within 2 cm of its goal and faces +X within 3° (miss ${miss} m, heading error ${(angle * 180) / Math.PI}°)`);
@@ -227,15 +559,14 @@ function shortWalkRockers(body: IAutoMovieMotionHumanBody): void {
  *
  * 1. A 90° arrival after passing a via point keeps ankle errors below 2 mm
  *    immediately before toe-offs and heel strikes, and the pelvis finishes
- *    over the requested floor destination with its rig offset turned to face
- *    +X.
+ *    over the requested floor destination, facing +X.
  * 2. A short walk cut in from standing holds the material point of each rocker:
  *    the toe on its floor point as the heel lifts in the opening push, and the
  *    newly landed heel on its strike point during loading.
  *
  * @evidence contracts/development/common.md#meaningful-documentation The displayed arrival turn and the rockers of a short walk follow their prepared controls.
  * @evidence contracts/development/testing.md#behavioral-verification Evaluates the stock walk through an arrival turn and a short walk cut in from standing.
- * @evidence contracts/development/testing.md#independent-expectations The displayed arrival compares the pelvis with the destination plus the rig's rest offset at the requested yaw, within 2 cm and 3 degrees. Each rocker must hold its displayed world-space socket at the floor, and the forefoot rocker must lift the heel.
+ * @evidence contracts/development/testing.md#independent-expectations The displayed arrival compares the pelvis with the destination, where the walk stops it (`planHumanWalk`), within 2 cm, and its heading with the requested yaw within 3 degrees. Each rocker must hold its displayed world-space socket at the floor, and the forefoot rocker must lift the heel.
  */
 describe("AutoMovieMotionHumanGait walk", () => {
   test("displays the walk's feet and pelvis where its arrival and rockers place them", async () => {

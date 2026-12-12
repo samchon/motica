@@ -16,10 +16,11 @@ import { placed } from "./placed";
 
 export function sequenceEventTimeline(
   sequence: IAutoMovieSequence,
-  shots: IAutoMovieShot[],
+  shots: readonly IAutoMovieShot[],
+  prepared?: IAutoMoviePreparePlaybackTimeline.IResult,
 ): IAutoMoviePlaybackEvent[] {
   const { timeline, shotById }: IAutoMoviePreparePlaybackTimeline.IResult =
-    AutoMovieEnginePlayback.preparePlaybackTimeline(sequence, shots);
+    prepared ?? AutoMovieEnginePlayback.preparePlaybackTimeline(sequence, shots);
   const entriesByShot: Map<string, IAutoMoviePlaybackEntry[]> = new Map();
   let orderedStarts: boolean = true;
   let previousStart: number = -Infinity;

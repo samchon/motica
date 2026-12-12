@@ -3,34 +3,42 @@ import type {
   IAutoMovieRecoveryChartControlRelations,
   IAutoMovieRecoveryChartFit,
   IAutoMovieRecoveryChartFitPrepare,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { relateRecoveryChartControls } from "../chart-constraints/relateRecoveryChartControls";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { computeRecoveryCubicBasis } from "./computeRecoveryCubicBasis";
 
 /**
  * Admit one chart enclosure, control registry and weighted observations
  * before building a sparse fit. Positions and enclosure use millimetres. The
  * returned preparation carries the origin and scale that normalize the fit.
- * An unordered box, bad identities or nonpositive weights throw.
+ * A refusal identifies the invalid source value or declared work bound.
  */
 export function prepareRecoveryChartFit(
   input: IAutoMovieRecoveryChartFit.IInput,
-): IAutoMovieRecoveryChartFitPrepare.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartFitPrepare.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "A registered chart with ordered bounds, valid source references and positive work limits.",
+      reason,
+      "Correct the named chart data or fit policy before preparing its coefficients.",
+    );
+  }
   const lower: Readonly<AutoMovieVector3Tuple> = input.enclosureMm.lower,
     upper: Readonly<AutoMovieVector3Tuple> = input.enclosureMm.upper;
-  if (
-    lower.some((x: number, k: number): boolean => x > upper[k]!) ||
-    input.toleranceMm <= 0 ||
-    input.gradientTolerance <= 0 ||
-    input.maxIterations < 1 ||
-    !input.controls.length ||
-    !input.patches.length ||
-    !input.observations.length
-  )
-    throw new Error(
-      "An ordered constrained chart and positive fit budgets are required",
-    );
+  if (lower.some((x: number, k: number): boolean => x > upper[k]!))
+    return refuse("$input.enclosureMm", input.enclosureMm, "An ordered constrained chart and positive fit budgets are required");
+  for (const field of ["toleranceMm", "gradientTolerance", "maxIterations"] as const)
+    if (field === "maxIterations" ? input[field] < 1 : input[field] <= 0)
+      return refuse(`$input.${field}`, input[field], "An ordered constrained chart and positive fit budgets are required");
+  for (const field of ["controls", "patches", "observations"] as const)
+    if (input[field].length === 0)
+      return refuse(`$input.${field}`, input[field], "An ordered constrained chart and positive fit budgets are required");
   const origin: number[] = lower.map(
     (x: number, k: number): number => x + (upper[k]! - x) / 2,
   );
@@ -39,35 +47,43 @@ export function prepareRecoveryChartFit(
   );
   const scale: number = extent || 1;
   const slots: Int32Array = new Int32Array(input.controls.length).fill(-1);
-  for (const p of input.controls)
+  for (const [id, p] of input.controls.entries())
     if (
       p !== null &&
       p.some((x: number, k: number): boolean => x < lower[k]! || x > upper[k]!)
     )
-      throw new Error(
+      return refuse(
+        `$input.controls[${id}]`,
+        p,
         "Fixed curve controls must lie in the declared enclosure",
       );
   if (input.relations && !input.relationBudget)
-    throw new Error(
+    return refuse(
+      "$input.relationBudget",
+      input.relationBudget,
       "Affine coefficient substitution requires explicit term and depth budgets",
     );
   const maximumRowBudget: number =
     input.relationBudget?.maxRowTerms ?? (input.relations ? 128 : 16);
   if (maximumRowBudget < 1)
-    throw new Error(
+    return refuse(
+      "$input.relationBudget.maxRowTerms",
+      maximumRowBudget,
       "An explicit positive reduced observation-stencil budget is required",
     );
   if (
     input.relationBudget &&
     (input.relationBudget.maxTerms < 1 || input.relationBudget.maxDepth < 0)
   )
-    throw new Error("Affine coefficient term and depth budgets are invalid");
-  for (const patch of input.patches) {
+    return refuse("$input.relationBudget", input.relationBudget, "Affine coefficient term and depth budgets are invalid");
+  for (const [index, patch] of input.patches.entries()) {
     if (patch.controlIds.length !== 16)
-      throw new Error("Bicubic patches need sixteen valid control identities");
-    for (const id of patch.controlIds)
+      return refuse(`$input.patches[${index}].controlIds`, patch.controlIds, "Bicubic patches need sixteen valid control identities");
+    for (const [at, id] of patch.controlIds.entries())
       if (id < 0 || id >= slots.length)
-        throw new Error(
+        return refuse(
+          `$input.patches[${index}].controlIds[${at}]`,
+          id,
           "Bicubic patches need sixteen valid control identities",
         );
     const bounds: typeof patch.parameterBounds = patch.parameterBounds;
@@ -80,7 +96,9 @@ export function prepareRecoveryChartFit(
         uMin > uMax ||
         vMin > vMax
       )
-        throw new Error(
+        return refuse(
+          `$input.patches[${index}].parameterBounds`,
+          bounds,
           "Chart patch bounds require ordered normalized U and V intervals",
         );
     }
@@ -91,6 +109,7 @@ export function prepareRecoveryChartFit(
       | NonNullable<IAutoMovieRecoveryChartFit.IInput["validation"]>[number],
   ): boolean {
     return (
+      Number.isSafeInteger(sample.patch) &&
       sample.patch >= 0 &&
       sample.patch < input.patches.length &&
       sample.u >= 0 &&
@@ -100,7 +119,7 @@ export function prepareRecoveryChartFit(
     );
   }
   let totalWeight: number = 0;
-  for (const sample of input.observations) {
+  for (const [index, sample] of input.observations.entries()) {
     if (
       !validSample(sample) ||
       sample.weight <= 0 ||
@@ -109,13 +128,13 @@ export function prepareRecoveryChartFit(
           value < lower[axis]! || value > upper[axis]!,
       )
     )
-      throw new Error("Chart-local point correspondences are required");
+      return refuse(`$input.observations[${index}]`, sample, "Chart-local point correspondences are required");
     totalWeight += sample.weight;
   }
-  for (const sample of input.validation ?? [])
+  for (const [index, sample] of (input.validation ?? []).entries())
     if (!validSample(sample))
-      throw new Error("Chart-local validation correspondences are required");
-  const reduced: IAutoMovieRecoveryChartControlRelations.IResult = relateRecoveryChartControls({
+      return refuse(`$input.validation[${index}]`, sample, "Chart-local validation correspondences are required");
+  const relations: ReturnType<typeof relateRecoveryChartControls> = relateRecoveryChartControls({
     controls: input.controls.length,
     fixed: input.controls.flatMap(
       (
@@ -128,6 +147,17 @@ export function prepareRecoveryChartFit(
     maxTerms: input.relationBudget?.maxTerms ?? 1,
     maxDepth: input.relationBudget?.maxDepth ?? 0,
   });
+  if (!relations.success)
+    return {
+      ...relations,
+      errors: relations.errors.map((finding): IAutoMovieRecoveryError.IAdmission => ({
+        ...finding,
+        path: finding.path === "$input.maxTerms" || finding.path === "$input.maxDepth"
+          ? finding.path.replace("$input.", "$input.relationBudget.")
+          : finding.path,
+      })),
+    };
+  const reduced: IAutoMovieRecoveryChartControlRelations.IResult = relations.value;
   const unknowns: number = reduced.independent.length;
   reduced.independent.forEach((id: number, slot: number): void => {
     slots[id] = slot;
@@ -151,16 +181,19 @@ export function prepareRecoveryChartFit(
     );
 
   return {
-    lower,
-    upper,
-    origin,
-    scale,
-    slots,
-    maximumRowBudget,
-    reduced,
-    unknowns,
-    normalizedConstants,
-    totalWeight,
-    basis: computeRecoveryCubicBasis,
+    success: true,
+    value: {
+      lower,
+      upper,
+      origin,
+      scale,
+      slots,
+      maximumRowBudget,
+      reduced,
+      unknowns,
+      normalizedConstants,
+      totalWeight,
+      basis: computeRecoveryCubicBasis,
+    },
   };
 }

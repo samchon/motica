@@ -46,7 +46,11 @@ export namespace IAutoMovieProductionAudioProbe {
     /** Media start in media ticks; minus one denotes an empty edit. */
     mediaTime: number;
 
-    /** Integer part of the signed fixed-point media rate. */
+    /**
+     * Integer part of the signed fixed-point media rate.
+     *
+     * @multipleOf 1
+     */
     mediaRateInteger: number;
 
     /** Fractional part of the fixed-point media rate. */

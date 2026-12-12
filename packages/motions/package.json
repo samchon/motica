@@ -20,17 +20,18 @@
     "access": "public",
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
+    "module": "lib/index.mjs",
     "exports": {
       ".": {
         "types": "./lib/index.d.ts",
-        "default": "./lib/index.js"
+        "default": "./lib/index.mjs"
       },
       "./package.json": "./package.json"
     }
   },
   "scripts": {
     "test": "vitest run",
-    "build": "rimraf lib && ttsc",
+    "build": "rimraf lib && ttsc -p tsconfig.build.json && rolldown -c ../../config/rolldown.config.ts",
     "prepack": "node ../../scripts/copy-package-files.ts",
     "evidence": "evidence",
     "node:capture": "ttsx --no-plugins --noCheck src/executable/motionCapture.ts",
@@ -68,6 +69,7 @@
     "@types/three": "catalog:three",
     "@wrtnlabs/evidence": "catalog:samchon",
     "rimraf": "catalog:utils",
+    "rolldown": "catalog:rolldown",
     "three": "catalog:three",
     "ttsc": "catalog:samchon",
     "typescript": "catalog:typescript",

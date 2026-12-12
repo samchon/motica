@@ -2,9 +2,6 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 
 /** A body's summed pushes (`AutoMovieMotionHumanForce.impulse`). */
 export interface IAutoMovieMotionHumanForceImpulsed {
-  /** Read. */
-  success: true;
-
   /** The impulse, world newton seconds. */
   impulse: IAutoMovieVector3;
 

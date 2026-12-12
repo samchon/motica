@@ -11,7 +11,7 @@ export function materializeCompiledInstanceSetInventory(
   props: IAutoMovieMaterializeCompiledInstanceSetInventory.IProps,
 ): Readonly<Record<string, IAutoMovieCompiledInstanceSet>> {
   return Object.fromEntries(
-    [...(props.world.instanceSets ?? [])]
+    [...props.world.instanceSets]
       .sort(
         (
           left: IAutoMovieInstanceSetDesign,

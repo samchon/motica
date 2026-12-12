@@ -11,7 +11,7 @@ import type { IBakedManifest } from "./IBakedManifest";
  * dev server. Only server components call it. A take baked from a
  * composition the source no longer holds is left out, as is everything when
  * nothing was baked, so its page draws a placeholder and computes the take
- * in the worker: the dev server needs no bake, and a stale bake never plays.
+ * in the worker. The dev server can start before any bake.
  */
 export namespace BakedManifest {
   /** The manifest read once per process. */

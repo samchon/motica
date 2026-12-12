@@ -1,11 +1,12 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionFrameTargetSurfacePatch,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanTouch,
   IAutoMovieMotionHumanTouchSiteSite,
-  IAutoMovieMotionTargetProp,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -18,44 +19,43 @@ import { readHumanTouchPropTarget } from "../readHumanTouchPropTarget";
 export function prepareSitedFrame(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTouch.IParams>,
   placement: IAutoMovieMotionHumanTouchSiteSite | undefined,
-): (side: AutoMovieHumanSide) => IAutoMovieMotionFrameTarget {
-  const { target } = context.params;
+): IAutoMovieResult<
+  (side: AutoMovieHumanSide) => IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null>,
+  IAutoMovieMotionError,
+  null
+> {
+  const { target }: IAutoMovieMotionHumanTouch.IParams = context.params;
   if (
     placement === undefined ||
     (placement.type === "offset" &&
       (placement.up ?? 0) === 0 &&
       (placement.out ?? 0) === 0)
   ) {
-    const frame: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.relativePoint(
-      context,
-      target,
-    );
-    return () => frame;
+    const frame: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.relativePoint(context, target);
+    return { success: true, value: fixed(frame) };
   }
   if (placement.type === "along") {
-    const prop: IAutoMovieMotionTargetProp = readHumanTouchPropTarget(target);
-    const distance: number = AutoMovieMotionHumanFrame.affordanceDistance(
-      context,
-      prop.subject,
-      prop.point,
-      placement.along,
-    );
-    const placed: IAutoMovieMotionFrameTarget = {
+    const prop: ReturnType<typeof readHumanTouchPropTarget> = readHumanTouchPropTarget(target, context.offset);
+    if (!prop.success) return prop;
+    const distance: ReturnType<typeof AutoMovieMotionHumanFrame.affordanceDistance> =
+      AutoMovieMotionHumanFrame.affordanceDistance(context, prop.value.subject, prop.value.point, placement.along);
+    if (!distance.success) return distance;
+    const frame: IAutoMovieMotionFrameTarget = {
       type: "offset",
       of: AutoMovieMotionHumanFrame.relativePoint(context, target),
       transform: {
-        position: { x: distance, y: 0, z: 0 },
+        position: { x: distance.value, y: 0, z: 0 },
         rotation: IDENTITY,
       },
     };
-    return () => placed;
+    return { ...distance, value: fixed(frame) };
   }
   const of: IAutoMovieMotionFrameTargetSurfacePatch.IHumanCentre =
     target.kind === "point" || target.kind === "none"
       ? target
       : AutoMovieMotionHumanFrame.relativePoint(context, target);
   if (placement.type === "reach")
-    return (side: AutoMovieHumanSide): IAutoMovieMotionFrameTarget =>
+    return { success: true, value: (side: AutoMovieHumanSide): ReturnType<typeof AutoMovieMotionHumanFrame.surfacePatch> =>
       AutoMovieMotionHumanFrame.surfacePatch(context, {
         of,
         placement: {
@@ -64,8 +64,8 @@ export function prepareSitedFrame(
           toward: { type: "link", link: `${side}UpperArm` },
         },
         axis: "site.within",
-      });
-  const placed: IAutoMovieMotionFrameTarget =
+      }) };
+  const placed: ReturnType<typeof AutoMovieMotionHumanFrame.surfacePatch> =
     AutoMovieMotionHumanFrame.surfacePatch(context, {
       of,
       placement:
@@ -74,5 +74,11 @@ export function prepareSitedFrame(
           : { type: "offset", up: placement.up ?? 0, out: placement.out ?? 0 },
       axis: "site.draw",
     });
-  return () => placed;
+  if (!placed.success) return placed;
+  return { ...placed, value: fixed(placed.value) };
+}
+
+/** Keep a hand-independent site in one frame for all reach candidates. */
+function fixed(frame: IAutoMovieMotionFrameTarget): () => IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> {
+  return (): IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> => ({ success: true, value: frame });
 }

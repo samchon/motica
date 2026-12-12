@@ -4,11 +4,11 @@ import {
   AutoMovieEngineMotionWing,
   type IAutoMovieEngineMotionChainAlong,
   type IAutoMovieEngineMotionChainWaveSerpenoid,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionCycle,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -79,18 +79,39 @@ export namespace AutoMovieMotionInvertebrate {
     stride: IAutoMovieMotionCycle.IPlanned;
   }
 
-  /** A prepared stride or the metachronal kernel's refusal. */
-  export type IStrideResult =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionCycle.IPlanned>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionCycle.MetachronalRefusal>;
+  /** A refused field in the gait or its constant-frequency clock. */
+  export type StrideRefusal =
+    | AutoMovieEngineMotionCycle.MetachronalRefusal
+    | "frequency"
+    | "end";
 
-  /** A prepared body and stride, or the first chain or leg-wave refusal. */
-  export type IMyriapodResult =
-    | IAutoMovieMotionPreparationSuccess<IMyriapodPlan>
-    | IAutoMovieEngineRefusal<
-        | IAutoMovieEngineMotionChainAlong.RefusalKind
-        | AutoMovieEngineMotionCycle.MetachronalRefusal
-      >;
+  /** A prepared stride or the gait and clock findings. */
+  export type IStrideResult = IAutoMovieResult<
+    IAutoMovieMotionCycle.IPlanned,
+    IAutoMovieEngineKernelError<StrideRefusal>,
+    null
+  >;
+
+  /** A finding reports a body, gait or clock constraint. */
+  export type IMyriapodError = IAutoMovieEngineKernelError<
+    IAutoMovieEngineMotionChainAlong.RefusalKind | StrideRefusal
+  >;
+
+  /** Both readers, or findings with any independently admitted reader. */
+  export type IMyriapodResult = IAutoMovieResult<
+    IMyriapodPlan,
+    IMyriapodError,
+    IMyriapodAttempt | null
+  >;
+
+  /** The independently prepared chain and stride on a refused complete motion. */
+  export interface IMyriapodAttempt {
+    /** Body playback when its links and course were admitted. */
+    body: IMyriapodPlan["body"] | null;
+
+    /** Stride playback when its gait and clock were admitted. */
+    stride: IMyriapodPlan["stride"] | null;
+  }
 
   /** The wing settings for a single mirrored stroke, including coupled wings. */
   export interface IWings extends Omit<
@@ -100,7 +121,12 @@ export namespace AutoMovieMotionInvertebrate {
     /** Elevation strokes, horizontal hover sweep or a held spread glide. */
     mode: "flap" | "flapGlide" | "hover" | "glide";
 
-    /** Active share of a `flapGlide` period, in (0, 1]. Defaults to 1. */
+    /**
+     * Active share of a `flapGlide` period, in (0, 1]. Defaults to 1.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
+     */
     duty?: number;
   }
 
@@ -120,8 +146,7 @@ export namespace AutoMovieMotionInvertebrate {
    * timing only; the caller poses the rig.
    *
    * @param props The insect's three leg pairs and stride window.
-   * @returns The prepared stride clock and its six footfalls.
-   * @throws {Error} If frequency is nonpositive or end does not follow start.
+   * @returns The prepared stride and its six footfalls, or null with gait and clock findings.
    * @see {@link https://doi.org/10.1242/jeb.078139 | Wosnitza et al. on tripod coordination in Drosophila}
    */
   export function insectTripod(props: ITripod): IStrideResult {
@@ -138,8 +163,7 @@ export namespace AutoMovieMotionInvertebrate {
    * separate spider rig.
    *
    * @param props The spider's four leg pairs and stride window.
-   * @returns The prepared stride clock and its eight footfalls.
-   * @throws {Error} If frequency is nonpositive or end does not follow start.
+   * @returns The prepared stride and its eight footfalls, or null with gait and clock findings.
    * @see {@link https://doi.org/10.1242/jeb.128.1.427 | Shultz on terrestrial spider footfalls}
    */
   export function spiderTetrapod(props: ITetrapod): IStrideResult {
@@ -164,10 +188,8 @@ export namespace AutoMovieMotionInvertebrate {
    * length]. Closed paths wrap. The stride holds outside its window.
    *
    * @param props The segments, prepared world path, head reader and stride.
-   * @returns Both readers, or a refusal for the first invalid chain or gait
-   *   input. The refusal's axis and correction come from its kernel.
-   * @throws {Error} If frequency is nonpositive or end does not follow start.
-   *   Body reads throw `RangeError` for inadmissible head distance, coincident
+   * @returns The body and stride readers, or findings and any admitted reader.
+   * @throws {RangeError} Body reads refuse inadmissible head distance, coincident
    *   chord endpoints or a nonfinite twist.
    * @see {@link AutoMovieEngineMotionChain.alongCurve} for span and twist.
    * @see {@link AutoMovieEngineMotionCycle.metachronal} for gait admission.

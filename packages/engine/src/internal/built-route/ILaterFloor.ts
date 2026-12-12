@@ -1,7 +1,8 @@
-import type { IBuiltRouteFloor } from "../built-route-floor/IBuiltRouteFloor";
+import type { IAutoMovieVector3 } from "@automovie/interface";
 
-/** A prepared floor that opens at a known second. */
+/** A future surface used to explain an unavailable endpoint or landing. */
 export interface ILaterFloor {
-  floor: IBuiltRouteFloor;
+  surface: string;
   availableFrom: number;
+  holds(point: IAutoMovieVector3): boolean;
 }

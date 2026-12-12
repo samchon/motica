@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { IQuadrupedHoofTrackStance } from "./IQuadrupedHoofTrackStance";
 import type { QuadrupedHoofTrackAnchor } from "./QuadrupedHoofTrackAnchor";
 import { centreQuadrupedHoofTrack } from "./centreQuadrupedHoofTrack";
@@ -31,15 +30,16 @@ export function prepareAnchorQuadrupedHoofTrack(
   const foot: IAutoMovieVector3 = clear(
     footprintQuadrupedHoofTrack(rest, stance, under),
   );
-  let ground: AutoMovieArchetypeQuadrupedFooting.ILanding | undefined;
-  try {
-    ground = footing?.landing(foot, landed.rotation);
-  } catch (error) {
-    // Missing terrain refuses when a read actually needs this foothold.
-    if (error instanceof AutoMovieArchetypeRefusal)
-      return { kind: "uncovered", refusal: error };
-    throw error;
-  }
+  const landing: ReturnType<AutoMovieArchetypeQuadrupedFooting.IPlan["landing"]> | undefined =
+    footing?.landing(foot, landed.rotation);
+  // Missing terrain refuses when a read actually needs this foothold.
+  if (landing?.success === false)
+    return {
+      kind: "uncovered",
+      errors: landing.errors,
+      ...(landing.warnings === undefined ? {} : { warnings: landing.warnings }),
+    };
+  const ground: AutoMovieArchetypeQuadrupedFooting.ILanding | undefined = landing?.value;
   return {
     kind: "world",
     point: ground?.point ?? foot,
@@ -47,5 +47,6 @@ export function prepareAnchorQuadrupedHoofTrack(
     landed,
     released: releaseQuadrupedSwingChord(stance),
     ground,
+    ...(landing?.warnings === undefined ? {} : { warnings: landing.warnings }),
   };
 }

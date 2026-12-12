@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAffordance, IAutoMovieBody, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMovieBody, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 import { createTransitBusArchetype } from "./createTransitBusArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieEngineModelValidation } from "@automovie/engine";
 import { vclose } from "@automovie/config";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // The New Flyer Xcelsior 40-foot figures the bus is drawn from, in inches:
 // 102 wide, 482 long over the body, a 14-inch floor, 95 inches of headroom,
@@ -52,7 +53,7 @@ function boxPart(part: IAutoMovieModelPart): IBoxPart {
 
 describe("createTransitBusArchetype", (): void => {
   test("weighs 27,750 lb and, unseeded, lays the 0.59 m aisle the length of the floor", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const body: IAutoMovieBody | null = bus.body;
     assert.ok(body !== null, "the bus has a body");
     near(body.mass, 27_750 * 0.45359237, "mass");
@@ -68,7 +69,7 @@ describe("createTransitBusArchetype", (): void => {
 
   test("draws a seeded aisle within the brochure's 559 to 610 mm and publishes it", (): void => {
     for (let seed: number = 1; seed <= 24; ++seed) {
-      const bus = createTransitBusArchetype({}, seed);
+      const bus = requireArchetypeFixture(createTransitBusArchetype({}, seed));
       const width: number | undefined = bus.affordance("aisle").width;
       assert.ok(width !== undefined, `seed ${seed} aisle width`);
       assert.ok(width >= 0.559 && width <= 0.61, `seed ${seed}: ${width}`);
@@ -77,7 +78,7 @@ describe("createTransitBusArchetype", (): void => {
   });
 
   test("opens both curbside doorways 0.9 m by 2.06 m, each follower leaf coupled one to one", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     for (const [door, z] of [
       ["front", 5.05],
       ["rear", -1.35],
@@ -108,7 +109,7 @@ describe("createTransitBusArchetype", (): void => {
   });
 
   test("stands each 1 3/8 in grab pole floor to ceiling, 0.63 m beyond its doorway into the vestibule", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     for (const [door, z] of [
       ["front", 5.05 - 0.63],
       ["rear", -1.35 + 0.63],
@@ -130,7 +131,7 @@ describe("createTransitBusArchetype", (): void => {
   });
 
   test("keeps every outer deck strip clear of the tyres while the centre deck runs end to end", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const strips: IBoxPart[] = bus.parts
       .filter((part: IAutoMovieModelPart): boolean =>
         part.id.startsWith("deck-edge-"),
@@ -153,7 +154,7 @@ describe("createTransitBusArchetype", (): void => {
   });
 
   test("divides the street wall into the fewest window bays of at most 1.45 m", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const windows: number = bus.parts.filter(
       (part: IAutoMovieModelPart): boolean =>
         /^street-window-\d+$/.test(part.id),
@@ -164,7 +165,7 @@ describe("createTransitBusArchetype", (): void => {
 });
 
 describe("createTransitBusArchetype passenger routes", (): void => {
-  type Bus = ReturnType<typeof createTransitBusArchetype>;
+  type Bus = Extract<ReturnType<typeof createTransitBusArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
   const DOORS = ["front", "rear"] as const;
 
   /** A placed box part's size and centre. */
@@ -194,7 +195,7 @@ describe("createTransitBusArchetype passenger routes", (): void => {
   }
 
   test("faces the seat forward 0.46 m over the floor, outside the aisle", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const aisle: IAutoMovieAffordance = bus.affordance("aisle");
     const seat: IAutoMovieAffordance = bus.affordance("seat");
     assert.equal(seat.kind, "seat");
@@ -204,7 +205,7 @@ describe("createTransitBusArchetype passenger routes", (): void => {
   });
 
   test("boards ahead of the front axle and alights between the axles, over a threshold on the curbside deck edge", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const deck = box(bus, "deck");
     const front: number = centre(bus, "tyre-front-1").z;
     const rear: number = centre(bus, "tyre-rear-1").z;
@@ -227,7 +228,7 @@ describe("createTransitBusArchetype passenger routes", (): void => {
   });
 
   test("keeps each grab pole clear of the aisle and of the route through its doorway", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     const aisle: number = bus.affordance("aisle").width!;
     for (const door of DOORS) {
       const rail: IAutoMovieAffordance = bus.affordance(`${door}GrabRail`);
@@ -239,13 +240,13 @@ describe("createTransitBusArchetype passenger routes", (): void => {
   });
 
   test("opens each pair of leaves symmetrically while the other pair, the seat, the threshold and the axles stay", (): void => {
-    const bus = createTransitBusArchetype();
+    const bus = requireArchetypeFixture(createTransitBusArchetype());
     for (const door of DOORS) {
       const other = door === "front" ? "rear" : "front";
       const z: number = bus.affordance(`${door}Doorway`).frame.translation.z;
       const parked: number = bus.affordance(`${other}Doorway`).frame.translation.z;
       for (const travel of [0, 0.225, 0.45]) {
-        const posed = bus.articulate(door === "front" ? { frontDoor: travel } : { rearDoor: travel });
+        const posed = requireArchetypeFixture(bus.articulate(door === "front" ? { frontDoor: travel } : { rearDoor: travel }));
         const label: string = `${door} at ${travel}`;
         assert.ok(AutoMovieEngineModelValidation.validateModel({ model: posed }).success, label);
         near(box(posed, `${door}Door-panel`).z - box(posed, `${door}Door-panel`).depth / 2, z + travel, `${label} leader`);
@@ -260,11 +261,11 @@ describe("createTransitBusArchetype passenger routes", (): void => {
   });
 
   test("measures the drawn aisle between the cushions, replays it per seed and keeps the boarding contacts at every fit", (): void => {
-    const neutral = createTransitBusArchetype();
+    const neutral = requireArchetypeFixture(createTransitBusArchetype());
     near(aisleClearance(neutral), 0.59, "unseeded clearance");
-    assert.equal(aisleClearance(createTransitBusArchetype({}, 0)), aisleClearance(createTransitBusArchetype({}, 0)));
-    assert.notEqual(aisleClearance(createTransitBusArchetype({}, 0)), aisleClearance(createTransitBusArchetype({}, 1014)));
-    for (const bus of [neutral, createTransitBusArchetype({}, 0), createTransitBusArchetype({}, 1014)]) {
+    assert.equal(aisleClearance(requireArchetypeFixture(createTransitBusArchetype({}, 0))), aisleClearance(requireArchetypeFixture(createTransitBusArchetype({}, 0))));
+    assert.notEqual(aisleClearance(requireArchetypeFixture(createTransitBusArchetype({}, 0))), aisleClearance(requireArchetypeFixture(createTransitBusArchetype({}, 1014))));
+    for (const bus of [neutral, requireArchetypeFixture(createTransitBusArchetype({}, 0)), requireArchetypeFixture(createTransitBusArchetype({}, 1014))]) {
       const width: number = aisleClearance(bus);
       const band = bus.provenance.bands.aisleWidth;
       assert.equal(band?.minimum, 0.559);
@@ -273,7 +274,7 @@ describe("createTransitBusArchetype passenger routes", (): void => {
       near(width, bus.dimensions.aisleWidth!, "dimension");
       near(width, bus.affordance("aisle").width!, "aisle");
       near(bus.affordance("seat").frame.translation.x, box(bus, "street-0.98-cushion--1").x, "seat on the street cushion");
-      const opened = bus.articulate({ frontDoor: 0.45, rearDoor: 0.45 });
+      const opened = requireArchetypeFixture(bus.articulate({ frontDoor: 0.45, rearDoor: 0.45 }));
       assert.ok(AutoMovieEngineModelValidation.validateModel({ model: opened }).success);
       near(aisleClearance(opened), width, "opened clearance");
       for (const door of DOORS)

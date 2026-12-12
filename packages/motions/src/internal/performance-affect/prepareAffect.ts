@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanAffect,
   IAutoMovieMotionHumanLayer,
   IAutoMovieMotionHumanPreparedJoint,
@@ -23,13 +25,20 @@ import { display } from "./prepare-affect/display";
  */
 export function prepareAffect(
   displays: readonly IAutoMovieMotionHumanAffect.IDisplay[],
-): IAutoMovieMotionHumanLayer {
-  const tracks: readonly IAutoMovieMotionHumanPreparedJoint[] =
-    displays.flatMap(display);
-  return {
+): IAutoMovieResult<IAutoMovieMotionHumanLayer, IAutoMovieMotionError, IAutoMovieMotionHumanLayer | null> {
+  const tracks: IAutoMovieMotionHumanPreparedJoint[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const shown of displays) {
+    const result: ReturnType<typeof display> = display(shown);
+    if (result.success) tracks.push(...result.value);
+    else errors.push(...result.errors);
+  }
+  if (errors.length !== 0 && tracks.length === 0) return { success: false, value: null, errors };
+  const value: IAutoMovieMotionHumanLayer = {
     name: "affect",
     channels: ["head", "trunk"],
     prepare: (): IAutoMovieMotionHumanPreparedPart =>
       prepareHumanPart({ tracks }),
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

@@ -1,4 +1,4 @@
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { refitMeshQueryHierarchy } from "../mesh-query-hierarchy/refitMeshQueryHierarchy";
 import type { IMeshCrossingSnapshot } from "./IMeshCrossingSnapshot";
 import type { IMeshCrossingTriangle } from "./IMeshCrossingTriangle";
 import { readMeshCrossingTriangles } from "./readMeshCrossingTriangles";
@@ -29,7 +29,7 @@ export function replaceMeshCrossingPositions(
     hierarchy:
       source.hierarchy === undefined
         ? undefined
-        : AutoMovieEngineGeometry.refitMeshQueryHierarchy(
+        : refitMeshQueryHierarchy(
             source.hierarchy,
             (
               triangle: IMeshCrossingTriangle,

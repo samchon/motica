@@ -72,7 +72,7 @@ describe("selectArchetypeCatalogueModel", (): void => {
         figures: {},
       });
     assert.throws(() => selectArchetypeCatalogueModel("cabinet", state, "size", "small", {}), {
-      name: "AutoMovieArchetypeRefusal",
+      domain: "archetype",
       kind: "parameter",
       axis: "size",
       feasible: { kind: "alternatives", values: [] },

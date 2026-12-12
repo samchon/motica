@@ -8,6 +8,8 @@ import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieAffordance,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmAngles,
@@ -20,9 +22,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanSignature } from "../../audit/AutoMovieMotionHumanSignature";
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { HumanArmJointTrajectoryReader } from "../arm-joint-tracks/HumanArmJointTrajectoryReader";
 import type { IHumanArmJointTrajectoryCarrier } from "../arm-joint-tracks/IHumanArmJointTrajectoryCarrier";
 import type { IHumanArmJointTrajectoryInput } from "../arm-joint-tracks/IHumanArmJointTrajectoryInput";
@@ -42,6 +44,7 @@ import { MISS } from "./prepare-climb-stairs-rail/MISS";
 import { TRANSIT } from "./prepare-climb-stairs-rail/TRANSIT";
 import { TRANSIT_SHARE } from "./prepare-climb-stairs-rail/TRANSIT_SHARE";
 import { prepareClimbStairsRailLine } from "./prepareClimbStairsRailLine";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Carry a stance hand along a fixed rail on the stair's existing clock. The
@@ -61,15 +64,15 @@ export function prepareClimbStairsRail(
   rail: IAutoMovieMotionHumanClimbStairs.IRail,
   subject: string | undefined,
   reader: IAutoMovieMotionHumanPropReader | undefined,
-): IAutoMovieMotionHumanActionPlan {
-  function refuse(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  function refuse(reason: string): ReturnType<typeof humanValidationFailure> {
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "rail.point",
       value: rail.point,
       reason,
       fix: "name a reachable fixed stair rail and stage the performer beside it",
-    });
+    }]);
   }
   if (subject === undefined || reader === undefined)
     return refuse("a handrail needs the flight's prop subject");
@@ -182,7 +185,7 @@ export function prepareClimbStairsRail(
     ),
   );
   if (miss > MISS)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "reach",
       axis: "rail.point",
       value: rail.point,
@@ -194,7 +197,7 @@ export function prepareClimbStairsRail(
         miss.toFixed(3) +
         " m",
       fix: "stage the performer nearer the named rail or choose a nearer grip",
-    });
+    }]);
   // The carry, solved at knots from the plan's own posture over the grip's two
   // transits, the stretches the arm is carried on.
   const read: HumanArmJointTrajectoryReader = carrier.prepare(
@@ -242,8 +245,12 @@ export function prepareClimbStairsRail(
       ...(prepare === undefined
         ? {}
         : {
-            prepare: (): IAutoMovieMotionHumanActionPlan =>
-              preparePlan(prepare.call(plan), railSubject),
+            prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+              const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+              return settled.success
+                ? { ...settled, value: preparePlan(settled.value, railSubject) }
+                : settled;
+            },
           }),
       yields: plan.yields?.filter(
         (channel) => channel !== arm && channel !== hand,
@@ -270,5 +277,5 @@ export function prepareClimbStairsRail(
       ],
     };
   }
-  return preparePlan(stairs, subject);
+  return { success: true, value: preparePlan(stairs, subject) };
 }

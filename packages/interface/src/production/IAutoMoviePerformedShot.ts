@@ -1,27 +1,31 @@
+import type { IAutoMovieShot } from "../cinematics/IAutoMovieShot";
 import type { IAutoMovieBeatEndFootPlant } from "../harness/IAutoMovieBeatEndFootPlant";
-import type { IAutoMoviePerformedShotFailure } from "./IAutoMoviePerformedShotFailure";
-import type { IAutoMoviePerformedShotSuccess } from "./IAutoMoviePerformedShotSuccess";
+import type { IAutoMovieMotion } from "../motion/IAutoMovieMotion";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
-/**
- * What `performShot` returns: the assembled {@link IAutoMovieShot} with the
- * dense motion clips the synthesizer produced for it, or every violation that
- * stopped the performance at its first failing gate group.
- *
- * The clips travel beside the shot because the shot references them by id and
- * the host registers them in whatever clip store it keeps.
- */
-export type IAutoMoviePerformedShot =
-  | IAutoMoviePerformedShotSuccess
-  | IAutoMoviePerformedShotFailure;
+/** A performed shot or findings from the first gate that stopped it. */
+export type IAutoMoviePerformedShot = IAutoMovieResult<IAutoMoviePerformedShot.IData, IAutoMovieConstraintError, null>;
 
-/** Data and callback contracts shared by the PerformedShot operations. */
 export namespace IAutoMoviePerformedShot {
-  /** The `plants` of `ISuccess`. */
-  export interface ISuccessPlant {
-    /** Scene node owning these plant runs. */
+  /** Artifacts from the authored performance. */
+  export interface IData {
+    /** Assembled shot ready for the edit. */
+    shot: IAutoMovieShot;
+
+    /** Synthesized clips keyed by performing scene node. */
+    motions: Record<string, IAutoMovieMotion>;
+
+    /** World-space stance runs ordered by node, for actors with recognized feet. */
+    plants: IPlant[];
+  }
+
+  /** Stance runs retained for an actor. */
+  export interface IPlant {
+    /** Owning scene node. */
     node: string;
 
-    /** This shot's stance runs, carried into the next beat's opening. */
+    /** Runs available to the next beat's opening. */
     plants: IAutoMovieBeatEndFootPlant[];
   }
 }

@@ -2,9 +2,6 @@ import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransf
 
 /** A board's bindings (`AutoMovieMotionHumanFrame.binding`). */
 export interface IAutoMovieMotionHumanFrameBinding {
-  /** Read. */
-  success: true;
-
   /** The left foot's sole frame, world metres, +Y up out of the board. */
   left: IAutoMovieRigidTransform;
 

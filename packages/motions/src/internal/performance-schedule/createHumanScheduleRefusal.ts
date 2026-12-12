@@ -1,22 +1,24 @@
-import type { AutoMovieEngineScheduleError } from "@automovie/engine";
 import type {
-  IAutoMovieMotionHumanRefusal,
-  IAutoMovieMotionHumanRefusalAlternatives,
+  IAutoMovieErrorAlternatives,
+  IAutoMovieMotionError,
+  IAutoMovieScheduleError,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { PREFIX as HUMAN_HIT_TRACK_PREFIX } from "../human-hit-resolution/human-hit-track/PREFIX";
 import {
   UNPLAYED_HUMAN_ACTION_EVENT_FIX,
 } from "../performance-cues/UNPLAYED_HUMAN_ACTION_EVENT_FIX";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import type { IHumanMotionAbortPlace } from "../human-refusal-diagnostics/IHumanMotionAbortPlace";
+import { createHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
-/** Translate repairable scheduler errors with occurrence context while preserving law and timing errors by identity. */
+/** Translate authored placement findings with their occurrence context. */
 export function createHumanScheduleRefusal(
-  error: AutoMovieEngineScheduleError,
+  error: IAutoMovieScheduleError,
   instance: (subject: string, capability: string) => number,
   abandoned?: (of: string, event: string) => string | undefined,
-): Error {
-  const where: Partial<IAutoMovieMotionHumanRefusal.IWhere> =
+): IAutoMovieMotionError | undefined {
+  const where: Partial<IHumanMotionAbortPlace> =
     error.subject === undefined || error.capability === undefined
       ? {}
       : {
@@ -24,13 +26,13 @@ export function createHumanScheduleRefusal(
           act: error.capability,
           instance: instance(error.subject, error.capability),
         };
-  const alternatives: IAutoMovieMotionHumanRefusalAlternatives = {
+  const alternatives: IAutoMovieErrorAlternatives = {
     kind: "alternatives",
     values: error.alternatives,
   };
-  switch (error.code) {
+  switch (error.kind) {
     case "anchor":
-      return new AutoMovieMotionHumanRefusal({
+      return toHumanMotionError({
         ...where,
         kind: "participant",
         axis: "of",
@@ -46,7 +48,7 @@ export function createHumanScheduleRefusal(
         error.of?.startsWith(HUMAN_HIT_TRACK_PREFIX) === true &&
         error.alternatives.length === 0
       )
-        return new AutoMovieMotionHumanRefusal({
+        return toHumanMotionError({
           ...where,
           kind: "participant",
           axis: "hit",
@@ -62,7 +64,7 @@ export function createHumanScheduleRefusal(
           error.of === undefined || typeof error.value !== "string"
             ? undefined
             : abandoned?.(error.of, error.value);
-        return new AutoMovieMotionHumanRefusal({
+        return toHumanMotionError({
           ...where,
           kind: "parameter",
           axis: "event",
@@ -80,7 +82,7 @@ export function createHumanScheduleRefusal(
         });
       }
     case "index":
-      return new AutoMovieMotionHumanRefusal({
+      return toHumanMotionError({
         ...where,
         kind: "parameter",
         axis: "index",
@@ -96,7 +98,7 @@ export function createHumanScheduleRefusal(
         fix: "name an occurrence the anchor or track has",
       });
     case "duplicate":
-      return new AutoMovieMotionHumanRefusal({
+      return toHumanMotionError({
         ...where,
         kind: "parameter",
         axis: "anchor",
@@ -104,20 +106,34 @@ export function createHumanScheduleRefusal(
         reason: `the anchor ${error.value} is already taken by an earlier action or a cue track (in use: ${error.alternatives.join(", ")})`,
         fix: "give every anchored action an id of its own, different from every cue track's name",
       });
-    case "share":
-      return new AutoMovieMotionHumanRefusal({
+    case "share": {
+      const ratio: number = Number(error.value);
+      // Only an ordered share outside the action can be corrected by moving
+      // the cut. Otherwise the rejected timing has no representable order.
+      if (!(ratio < 0 || ratio > 1))
+        throw createHumanMotionAbort({
+          ...where,
+          structural: true,
+          kind: "cut",
+          axis: "until",
+          value: error.value,
+          reason: "the cut cannot be ordered on the action clock",
+          fix: "provide an ordered share of the action duration",
+        });
+      return toHumanMotionError({
         ...where,
         kind: "cut",
         axis: "until",
         value: error.value,
         feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
-        reason: `the cut falls at share ${Number(error.value).toFixed(3)} of the action${
+        reason: `the cut falls at share ${ratio.toFixed(3)} of the action${
           error.of === undefined ? "" : `, where ${error.of} has its instant`
         }, outside the action's own span`,
         fix: "cut on an instant that falls while the action runs, or give a share from 0 to 1",
       });
+    }
     case "timing":
     case "law":
-      return error;
+      return undefined;
   }
 }

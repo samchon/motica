@@ -1,6 +1,8 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
   IAutoMovieResult,
   IAutoMovieViewHermite,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
@@ -13,7 +15,7 @@ import { pointOutwardInterval } from "../outward-interval/pointOutwardInterval";
 
 export function viewHermiteDerivativeRange(
   curve: IAutoMovieViewHermite.ICurve,
-): IAutoMovieResult<readonly [number, number]> {
+): IAutoMovieResult<readonly [number, number], IAutoMovieGeometryError, null> {
   let stage: string = "input";
   try {
     const n: number = curve.xs.length;
@@ -150,9 +152,6 @@ export function viewHermiteDerivativeRange(
     }
     return { success: true, value: encloseOutwardInterval(lower, upper) };
   } catch (error: unknown) {
-    return {
-      success: false,
-      reason: `Hermite derivative range ${stage}: ${error instanceof Error ? error.message : String(error)}`,
-    };
+    return refuseGeometry("surface", `Hermite derivative range ${stage}: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

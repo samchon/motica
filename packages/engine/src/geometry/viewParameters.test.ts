@@ -3,8 +3,9 @@ import { describe, test } from "vitest";
 import { throwsError } from "@automovie/config";
 import { AutoMovieEngineViewParameter } from "../index";
 import type {
-  IAutoMovieConstructionOutlineParameter,
   IAutoMovieResult,
+  IAutoMovieConstructionOutlineParameter,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -95,22 +96,21 @@ describe("view parameters", () => {
       [0, 0],
       "tolerated end",
     );
-    const copied: IAutoMovieResult<P | undefined> = V.prepare(angle);
+    const copied: IAutoMovieResult<P | undefined, IAutoMovieGeometryError, null> = V.prepare(angle);
     assert(
       copied.success &&
         copied.value !== angle &&
         JSON.stringify(copied.value) === JSON.stringify(angle),
       "prepare",
     );
-    assert.deepStrictEqual(
-      V.prepare({ type: "angle", bottom: 4, top: 4 }),
-      {
-        success: false,
-        reason:
-          "angle parameter needs increasing endpoints and a representable span",
-      },
-      "prepare refuses",
-    );
+    const invalid: P = { type: "angle", bottom: 4, top: 4 };
+    const refused = V.prepare(invalid);
+    assert.ok(!refused.success);
+    assert.equal(refused.errors[0]?.domain, "geometry");
+    assert.equal(refused.errors[0]?.kind, "measurement");
+    assert.equal(refused.errors[0]?.path, "$input.parameter");
+    assert.deepStrictEqual(refused.errors[0]?.value, invalid);
+    assert.equal(refused.errors[0]?.reason, "angle parameter needs increasing endpoints and a representable span");
   });
 
   test("transfers endpoint and interior jets across domains with an independent finite difference", (): void => {

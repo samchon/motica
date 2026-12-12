@@ -70,7 +70,11 @@ export namespace IAutoMovieMotionHumanPhases {
     /** Keep the resulting duration through any manner variation. */
     type: "action-tempo";
 
-    /** Seconds at the default tempo, nonnegative. */
+    /**
+     * Seconds at the default tempo, nonnegative.
+     *
+     * @minimum 0
+     */
     seconds: number;
   }
 
@@ -177,13 +181,23 @@ export namespace IAutoMovieMotionHumanPhases {
     /** Where the beats come from. */
     source: IBeatSource;
 
-    /** Beats in a bar, at least 1; 4 when absent. */
+    /**
+     * Beats in a bar, at least 1; 4 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     meter?: number;
 
     /** The accented beats of a bar, from 1; the first when absent. */
     accents?: readonly number[];
 
-    /** How many beats are read, at least 1. */
+    /**
+     * How many beats are read, at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
   }
 
@@ -243,6 +257,13 @@ export namespace IAutoMovieMotionHumanPhases {
 
     /** The arrival hold in seconds, zero when absent. */
     hold?: number;
+
+    /**
+     * Whether the leg keeps its authored seconds with no manner draw while it
+     * moves, as `IPhase.fixed` does (a flight, whose length the body's launch
+     * fixes); varied by the manner when absent.
+     */
+    fixed?: boolean;
   }
 
   /** The authored bookends and repeatable legs of a keyed sequence. */
@@ -265,8 +286,13 @@ export namespace IAutoMovieMotionHumanPhases {
     /** Optional return movement after the entire sequence. */
     release?: IPhase<string>;
 
-    /** Final instant. */
-    end: string;
+    /**
+     * Final instant. As a phase, its length is a settle after the return —
+     * mark it `still` — so a foot that lands as the release ends bears on
+     * the instants the settle leaves; as a bare name the sequence closes
+     * right after the return.
+     */
+    end: string | IPhase<string>;
 
     /** The value reached at the final instant after the return, if any. */
     last?: Value;

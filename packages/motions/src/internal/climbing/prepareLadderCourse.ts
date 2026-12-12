@@ -1,6 +1,9 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanLadder,
@@ -12,13 +15,14 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFrame } from "../floor-support/crawl/prepareHumanFrame";
 import type { IAdmitted } from "./admit-ladder-climb/IAdmitted";
 import { admitLadderClimb } from "./admitLadderClimb";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { RUNG } from "./human-ladder/RUNG";
 import { prepareRung } from "./human-ladder/prepareRung";
 import type { IPair } from "./ladder-access-rails/IPair";
@@ -32,6 +36,8 @@ import type { IMove } from "./prepare-ladder-course/IMove";
 import type { IPart } from "./prepare-ladder-course/IPart";
 import { ORDER } from "./prepare-ladder-course/ORDER";
 import { SLOWEST } from "./prepare-ladder-course/SLOWEST";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { admitLadderRange } from "./admitLadderRange";
 
 /** Bind the existing four-beat ladder schedule to the chosen grip material. */
 export function prepareLadderCourse(
@@ -41,41 +47,51 @@ export function prepareLadderCourse(
   count: number,
   grips: "rungs" | "rails",
   manner?: IAutoMovieMotionManner,
-): ILadderCourse {
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context);
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(subject);
-  const { motion, point, poseAt, hasArticulations, mounted, worn, held } = prop.prop;
+): IAutoMovieResult<ILadderCourse, IAutoMovieMotionError, null> {
+  const base: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
+  if (!base.success) return base;
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
+  if (!planted.success) return planted;
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!binding.success) return binding;
+  const prop: IAutoMovieMotionHumanPropReader = binding.value;
+  const { motion, point, poseAt, hasArticulations, mounted, worn, held }: typeof prop.prop = prop.prop;
   if (
     motion !== undefined || point !== undefined || poseAt !== undefined ||
     hasArticulations === true || mounted !== undefined || worn !== undefined ||
     held !== undefined
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "ladder",
       value: subject,
       reason: "the ladder route requires stationary grip and foothold sites",
       fix: "stage the ladder as a stationary fixture",
-    });
+    }]);
   const rails: IPair | undefined = grips === "rungs"
     ? undefined
     : prepareRead(prop, prepareHumanFrame(ladder.frame))(context.offset);
   if (grips === "rails" && rails === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "route.grips",
       value: grips,
       reason: "one or both upright side rails are missing",
       fix: "stage an upright side rail on either side of the rungs",
-    });
+    }]);
   const at: ReturnType<typeof prepareRung> =
     prepareRung(ladder);
-  const admitted: IAdmitted = admitLadderClimb(context, ladder, count);
+  const entry: ReturnType<typeof admitLadderClimb> = admitLadderClimb(context, ladder, count);
+  if (!entry.success) return entry;
+  const admitted: IAdmitted = entry.value;
+  const left: ReturnType<typeof handGripsFor> = handGripsFor("left");
+  if (!left.success) return withContactWarnings(left, entry);
+  const right: ReturnType<typeof handGripsFor> = handGripsFor("right");
+  if (!right.success) return withContactWarnings(right, entry, left);
 
   const handGrips: Readonly<Record<AutoMovieHumanSide, readonly ILadderGrip[]>> = {
-    left: handGripsFor("left"),
-    right: handGripsFor("right"),
+    left: left.value,
+    right: right.value,
   };
   const feet: Readonly<Record<AutoMovieHumanSide, readonly IAutoMovieMotionHumanBase.IHoldTarget[]>> = {
     left: footholds("left"),
@@ -119,16 +135,20 @@ export function prepareLadderCourse(
       },
     },
   };
-  const reach: number = Math.max(
-    ...(["left", "right"] as const).map((side: AutoMovieHumanSide): number =>
-      AutoMovieEngineVector3.distance(
-        AutoMovieMotionHumanFrame.prepareAt(context, {
-          target: { type: "link", link: `${side}Hand` },
-        })(0).position,
-        grip(side, admitted.hands).point,
-      ),
-    ),
-  );
+  let reach: number = 0;
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const side of ["left", "right"] as const) {
+    const hand: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+      AutoMovieMotionHumanFrame.prepareAt(context, {
+        target: { type: "link", link: `${side}Hand` },
+      })(0);
+    if (!hand.success) return withContactWarnings(hand, entry, left, right, { warnings });
+    warnings.push(...(hand.warnings ?? []));
+    reach = Math.max(reach, AutoMovieEngineVector3.distance(
+      hand.value.position,
+      grip(side, admitted.hands).point,
+    ));
+  }
   const names: Record<string, string> = {
     end: arrivals.at(-1)!,
     ...Object.fromEntries(
@@ -138,8 +158,8 @@ export function prepareLadderCourse(
       ]),
     ),
   };
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "reach",
@@ -156,6 +176,9 @@ export function prepareLadderCourse(
       names,
       manner: manner,
     });
+
+  if (!clock.success) return withContactWarnings(clock, entry, left, right, { warnings });
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
 
   // Each stance holds every limb where its moves have brought it: a hand on
   // its rung, a foot on the floor until its first move and on its rung after.
@@ -244,7 +267,7 @@ export function prepareLadderCourse(
       );
     },
   );
-  return { phases, stances, defaults: admitted.defaults, closes };
+  return withContactWarnings({ ...clock, value: { phases, stances, defaults: admitted.defaults, closes } }, entry, left, right, { warnings });
 
   function site(side: AutoMovieHumanSide, index: number): string {
     return rails?.[side]?.id ?? `rung${index}`;
@@ -254,26 +277,30 @@ export function prepareLadderCourse(
     return handGrips[side][index - admitted.hands]!;
   }
 
-  function handGripsFor(side: AutoMovieHumanSide): ILadderGrip[] {
+  function handGripsFor(side: AutoMovieHumanSide): IAutoMovieResult<ILadderGrip[], IAutoMovieMotionError, null> {
     const rail: IRail | undefined = rails?.[side];
-    return Array.from({ length: count + 1 }, (_, step): ILadderGrip => {
+    const grips: ILadderGrip[] = [];
+    for (let step: number = 0; step <= count; ++step) {
       const index: number = admitted.hands + step;
       if (rail === undefined) {
         const point: IAutoMovieVector3 = at(index, admitted.lane[side]);
-        return { point, target: onRung(index, point) };
+        grips.push({ point, target: onRung(index, point) });
+        continue;
       }
       const height: number = ladder.rungs![index - 1]!.center.y;
       const along: number = (height - rail.center.y) / rail.axis.y;
-      AutoMovieMotionHumanRefusal.Bound.within(
+      const available: ReturnType<typeof admitLadderRange> = admitLadderRange(
+        context,
         rail.id,
         along,
         -rail.half,
         rail.half,
         "m",
       );
+      if (!available.success) return available;
       const position: IAutoMovieVector3 =
         AutoMovieEngineVector3.scale(rail.axis, along);
-      return {
+      grips.push({
         point: AutoMovieEngineVector3.add(rail.center, position),
         target: {
           type: "offset",
@@ -281,14 +308,15 @@ export function prepareLadderCourse(
           axes: "world",
           transform: { position, rotation: { x: 0, y: 0, z: 0, w: 1 } },
         },
-      };
-    });
+      });
+    }
+    return { success: true, value: grips };
   }
 
   function footholds(side: AutoMovieHumanSide): IAutoMovieMotionHumanBase.IHoldTarget[] {
     return [
       { type: "surface", under: admitted.toes[side] },
-      ...Array.from({ length: count }, (_, i): IAutoMovieMotionHumanBase.IHoldTarget =>
+      ...Array.from({ length: count }, (_: unknown, i: number): IAutoMovieMotionHumanBase.IHoldTarget =>
         onRung(i + 1, at(i + 1, admitted.feet[side], "crown")),
       ),
     ];

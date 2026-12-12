@@ -41,7 +41,7 @@ const reading = prepareLeggedTableReading<"walk", Effector>({
     follow: { fore: 0, hind: 0 },
   },
   body: { withers: 1, hip: 1 },
-  trajectory: TIMED.plan,
+  trajectory: TIMED.value,
 });
 
 /** Slots touching down at the given turns, in the table's limb order lh, lf, rh, rf. */

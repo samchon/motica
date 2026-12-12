@@ -34,8 +34,19 @@ export namespace AutoMovieArchetypeQuadrupedSkeleton {
    *   sample of it keeps in order.
    * @returns The reader of an animal built from the closed quadruped bone
    *   vocabulary, with the barrel its producer published: independent
-   *   parent-local neutral data with explicitly unknown anatomical limits.
-   *   The reader refuses an animal that is no quadruped's and throws a
+   *   parent-local neutral data, each bar on a spherical joint about its
+   *   anatomical axes (twist along the bar, flexion about the lateral axis
+   *   made square to it, abduction across both). The joint is bounded by the
+   *   dm_control dog's range for that joint, read from the dog's zero pose and
+   *   moved to the bar's rest. Flexion that goniometry measures comes from its
+   *   included angles instead: an equid's elbows, carpi, stifles, tarsi and
+   *   fetlocks from the clinical tables (`AutoMovieArchetypeEquineJointLimits`),
+   *   where a row measured extended only standing under full weight leaves
+   *   extension open to the whole circle, and any other quadruped's elbows,
+   *   carpi, stifles and tarsi from a dog's passive goniometry. Every range
+   *   holds the bar's rest; a side that does not reach it is open to the whole
+   *   circle. A face bone the species does not lay is left out. The
+   *   reader refuses an animal that is no quadruped's and throws a
    *   `RangeError` for a missing bone part or transform.
    */
   export function prepareOf(
@@ -54,7 +65,8 @@ export namespace AutoMovieArchetypeQuadrupedSkeleton {
    * @param joints Current degree rotations, each at its bone's place in
    *   {@link BONES}; absent bones stay at neutral.
    * @param parts A carrier for every non-bone part, such as ears, tack or a
-   *   hump.
+   *   hump; none for the part-skinned coat, which stays and is deformed by
+   *   its bars.
    * @param contacts A carrier for every affordance; no contact is left behind
    *   by inference.
    * @param root Optional rigid model-space placement of the complete rig.
@@ -87,7 +99,8 @@ export namespace AutoMovieArchetypeQuadrupedSkeleton {
    *   at its bone's place in {@link BONES}.
    * @param posed Complete current frames of that same admitted tree, placed
    *   alike.
-   * @param parts Explicit carrier for every non-bone part.
+   * @param parts Explicit carrier for every non-bone part; none for the
+   *   part-skinned coat.
    * @param contacts Explicit carrier for every original affordance.
    * @returns A model owning new part geometry/transforms and current contact
    *   frames.

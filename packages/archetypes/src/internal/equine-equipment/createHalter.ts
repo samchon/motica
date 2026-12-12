@@ -6,9 +6,11 @@ import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { EQUINE_HALTER_MASS } from "./EQUINE_HALTER_MASS";
 import { EQUINE_HALTER_NOSEBAND } from "./EQUINE_HALTER_NOSEBAND";
 import { EQUINE_HALTER_STRAP } from "./EQUINE_HALTER_STRAP";
+import { refuseEquipmentLength } from "./refuseEquipmentLength";
 
 /**
  * A halter fitted to one equid's head: a crown loop behind the poll, a noseband
@@ -26,14 +28,16 @@ import { EQUINE_HALTER_STRAP } from "./EQUINE_HALTER_STRAP";
  * @param head The head it is fitted to: the head capsule's length from poll to
  * nose and its radius, metres.
  * @param params The model's id.
- * @returns The halter.
+ * @returns The halter or independent findings about its sizing inputs.
  */
 export function createHalter(
   head: AutoMovieArchetypeHalter.IHead,
   params: AutoMovieArchetypeHalter.IParams = {},
-): AutoMovieArchetype<AutoMovieArchetypeHalter.Affordance, never> {
-  if (head.length <= 0 || head.radius <= 0)
-    throw new RangeError("A halter fits a head of positive length and radius");
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypeHalter.Affordance, never> {
+  const errors = (["length", "radius"] as const)
+    .filter((axis) => !Number.isFinite(head[axis]) || head[axis] <= 0)
+    .map((axis) => refuseEquipmentLength("halter", `head.${axis}`, head[axis], 0));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const draw: AutoMovieArchetypeDrawSession<never> =
     new AutoMovieArchetypeDrawSession<never>("halter", {}, undefined, {});
   const builder: AutoMovieArchetypeBuilder<
@@ -107,5 +111,5 @@ export function createHalter(
     ),
     extent: null,
   });
-  return builder.build(EQUINE_HALTER_MASS);
+  return { success: true, value: builder.build(EQUINE_HALTER_MASS) };
 }

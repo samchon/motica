@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Vector4 } from "three";
+import { Box3, MathUtils, Matrix4, Vector4 } from "three";
 
 import type { ICameraPixelRectangle } from "./ICameraPixelRectangle";
 
@@ -6,12 +6,12 @@ import type { ICameraPixelRectangle } from "./ICameraPixelRectangle";
  * The delivery rectangle enclosing box corners, with a safe whole-frame
  * fallback.
  */
-export function projectedRectangle(bounds: Box3, projection: Matrix4): ICameraPixelRectangle {
+export function projectedRectangle(bounds: Box3, projection: Matrix4, clip: boolean = true): ICameraPixelRectangle {
   const corner: Vector4 = new Vector4();
-  let minX: number = 1;
-  let minY: number = 1;
-  let maxX: number = -1;
-  let maxY: number = -1;
+  let minX: number = Infinity;
+  let minY: number = Infinity;
+  let maxX: number = -Infinity;
+  let maxY: number = -Infinity;
   for (const x of [bounds.min.x, bounds.max.x])
     for (const y of [bounds.min.y, bounds.max.y])
       for (const z of [bounds.min.z, bounds.max.z]) {
@@ -22,10 +22,10 @@ export function projectedRectangle(bounds: Box3, projection: Matrix4): ICameraPi
         maxX = Math.max(maxX, corner.x / corner.w);
         maxY = Math.max(maxY, corner.y / corner.w);
       }
-  return {
-    minX: Math.max(-1, minX),
-    minY: Math.max(-1, minY),
-    maxX: Math.min(1, maxX),
-    maxY: Math.min(1, maxY),
-  };
+  return clip ? {
+    minX: MathUtils.clamp(minX, -1, 1),
+    minY: MathUtils.clamp(minY, -1, 1),
+    maxX: MathUtils.clamp(maxX, -1, 1),
+    maxY: MathUtils.clamp(maxY, -1, 1),
+  } : { minX, minY, maxX, maxY };
 }

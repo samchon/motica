@@ -1,9 +1,12 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { mapGeometryFailureReason } from "../geometry-result/mapGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionComposedEnd,
   IAutoMovieConstructionSkinCut,
   IAutoMovieConstructionSplitCompose,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineConstructionSkinCut } from "../../geometry/AutoMovieEngineConstructionSkinCut";
@@ -16,7 +19,7 @@ import { sectionConstructionComposedEnd } from "./sectionConstructionComposedEnd
 
 export function deriveConstructionSplitCompose(
   input: IAutoMovieConstructionSplitCompose.IDeriveInput,
-): IAutoMovieResult<IAutoMovieConstructionSplitCompose.IDerived> {
+): IAutoMovieResult<IAutoMovieConstructionSplitCompose.IDerived, IAutoMovieGeometryError, null> {
   const { compose, host, children, count }: typeof input = input;
   const turn: number = 2 * Math.PI;
   const declared: IAutoMovieConstructionSkinCut.IPlane | null = planeConstructionSplitCompose(
@@ -24,10 +27,7 @@ export function deriveConstructionSplitCompose(
     compose.frame === "tree" ? null : host.basis,
   );
   if (declared === null)
-    return {
-      success: false,
-      reason: "the composed end's plane has no normal",
-    };
+    return refuseGeometry("construction", "the composed end's plane has no normal");
   // Bound after the refusal, so the hoisted readers below see a present
   // plane.
   const end: IAutoMovieConstructionSkinCut.IPlane = declared;
@@ -45,10 +45,7 @@ export function deriveConstructionSplitCompose(
       },
     );
     if (!across.success)
-      return {
-        success: false,
-        reason: `the child face ${child.name}'s section is not admitted in the end plane: ${across.reason}`,
-      };
+      return mapGeometryFailureReason(across, (reason) => `the child face ${child.name}'s section is not admitted in the end plane: ${reason}`);
     const section = sectionConstructionComposedEnd(
       child.name,
       child.surface,
@@ -70,23 +67,26 @@ export function deriveConstructionSplitCompose(
     result.value;
 
   // Each seam's forks on the host's ring: where its plane crosses the ring.
-  function ring(phi: number): AutoMovieVector3Tuple {
-    const p: readonly number[] = host.surface.jet(host.station, phi).p;
-    return [p[0]!, p[1]!, p[2]!];
+  function ring(phi: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
+    const sampled = host.surface.jet(host.station, phi);
+    return sampled.success ? { ...sampled, value: sampled.value.p } : sampled;
   }
   const m: number = 8 * count;
+  const sampledRing: AutoMovieVector3Tuple[] = [];
+  for (let k = 0; k < m; k++) {
+    const point = ring((turn * k) / m);
+    if (!point.success) return point;
+    sampledRing.push(point.value);
+  }
   const seams: [number, number][] = [];
   for (const [j, seam] of composition.seams.entries()) {
-    function side(phi: number): number {
+    function side(point: AutoMovieVector3Tuple): number {
       return AutoMovieEngineSolidVector.dot(
         seam.normal,
-        AutoMovieEngineSolidVector.sub(ring(phi), seam.forks[0].point),
+        AutoMovieEngineSolidVector.sub(point, seam.forks[0].point),
       );
     }
-    const values: number[] = Array.from(
-      { length: m },
-      (_: unknown, k: number): number => side((turn * k) / m),
-    );
+    const values = sampledRing.map(side);
     const falls: number[] = [];
     const rises: number[] = [];
     for (let k: number = 0; k < m; ++k) {
@@ -96,16 +96,15 @@ export function deriveConstructionSplitCompose(
       for (let step: number = 0; step < 200; ++step) {
         const mid: number = (lo + hi) / 2;
         if (mid === lo || mid === hi) break;
-        if (side(mid) > 0 === here > 0) lo = mid;
+        const point = ring(mid);
+        if (!point.success) return point;
+        if (side(point.value) > 0 === here > 0) lo = mid;
         else hi = mid;
       }
       (here > 0 ? falls : rises).push(hi);
     }
     if (falls.length !== 1 || rises.length !== 1)
-      return {
-        success: false,
-        reason: `seam ${j}'s plane crosses the host's end ring ${falls.length + rises.length} times, not twice`,
-      };
+      return refuseGeometry("construction", `seam ${j}'s plane crosses the host's end ring ${falls.length + rises.length} times, not twice`);
     let a: number = falls[0]!;
     if (j > 0) {
       const before: [number, number] = seams[j - 1]!;
@@ -119,21 +118,20 @@ export function deriveConstructionSplitCompose(
       j > 0 &&
       (b <= seams[j - 1]![1] || seams[j - 1]![0] - a >= turn || b >= a + turn)
     )
-      return {
-        success: false,
-        reason: `seam ${j}'s forks on the host's end ring, phases [${a}, ${b}], do not enclose seam ${j - 1}'s [${seams[j - 1]![0]}, ${seams[j - 1]![1]}]`,
-      };
+      return refuseGeometry("construction", `seam ${j}'s forks on the host's end ring, phases [${a}, ${b}], do not enclose seam ${j - 1}'s [${seams[j - 1]![0]}, ${seams[j - 1]![1]}]`);
     seams.push([a, b]);
   }
 
   // The host's end ring against the composed outline, in the end plane: a band spans what stands between them, so a ring farther
   // from the outline than the shortest band is long is refused; beyond that the band's columns would run more across the children
   // than along them.
-  let [most, sum]: [number, number] = [0, 0];
-  for (let k: number = 0; k < m; ++k) {
-    const d: number = composition.outline.distance(ring((turn * k) / m));
-    most = Math.max(most, d);
-    sum += d;
+  let most: number = 0;
+  let sum: number = 0;
+  for (const point of sampledRing) {
+    const distance = composition.outline.distance(point);
+    if (!distance.success) return distance;
+    most = Math.max(most, distance.value);
+    sum += distance.value;
   }
   const least: number = Math.min(
     ...children.map(
@@ -142,10 +140,7 @@ export function deriveConstructionSplitCompose(
     ),
   );
   if (most > least)
-    return {
-      success: false,
-      reason: `the host's end ring stands up to ${most} mm (mean ${sum / m} mm) from the composed outline in the end plane, more than the band's length ${least} mm`,
-    };
+    return refuseGeometry("construction", `the host's end ring stands up to ${most} mm (mean ${sum / m} mm) from the composed outline in the end plane, more than the band's length ${least} mm`);
 
   // Each child's boundary in the composition: its skin cut by the end plane and its seam planes where they stand.
   function wedge(
@@ -182,10 +177,7 @@ export function deriveConstructionSplitCompose(
       },
     );
     if (!made.success)
-      return {
-        success: false,
-        reason: `the child face ${child.name}'s boundary in the composition: ${made.reason}`,
-      };
+      return mapGeometryFailureReason(made, (reason) => `the child face ${child.name}'s boundary in the composition: ${reason}`);
     bounds.push(made.value);
   }
 
@@ -194,15 +186,17 @@ export function deriveConstructionSplitCompose(
   const q: number = count / 4;
   const valleys: [number, number][][] = [];
   for (const [j, seam] of composition.seams.entries()) {
-    const A: AutoMovieVector3Tuple = ring(seams[j]![0]);
+    const first = ring(seams[j]![0]);
+    if (!first.success) return first;
+    const last = ring(seams[j]![1]);
+    if (!last.success) return last;
+    const A: AutoMovieVector3Tuple = first.value;
+    const B: AutoMovieVector3Tuple = last.value;
     const span: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
-      AutoMovieEngineSolidVector.sub(ring(seams[j]![1]), A),
+      AutoMovieEngineSolidVector.sub(B, A),
     );
     if (span === null)
-      return {
-        success: false,
-        reason: `seam ${j}'s forks on the host's end ring coincide`,
-      };
+      return refuseGeometry("construction", `seam ${j}'s forks on the host's end ring coincide`);
     // Bound after the refusal, so the hoisted readers below see a present
     // axis.
     const e1: AutoMovieVector3Tuple = span;
@@ -216,10 +210,7 @@ export function deriveConstructionSplitCompose(
       ),
     );
     if (across === null)
-      return {
-        success: false,
-        reason: `seam ${j}'s bisector runs along its chord on the host's end ring`,
-      };
+      return refuseGeometry("construction", `seam ${j}'s bisector runs along its chord on the host's end ring`);
     const e2: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.dot(across, end.normal) < 0
       ? AutoMovieEngineSolidVector.scale(across, -1)
       : across;
@@ -245,7 +236,7 @@ export function deriveConstructionSplitCompose(
     function depth(
       i: number,
       which: 0 | 1,
-    ): IAutoMovieResult<(along: number) => number> {
+    ): IAutoMovieResult<(along: number) => IAutoMovieResult<number, IAutoMovieGeometryError, null>, IAutoMovieGeometryError, null> {
       const child: IAutoMovieConstructionSplitCompose.IChild = children[i]!;
       const [pa, pb]: [number, number] = [
         seam.forks[0].phases[which],
@@ -262,25 +253,32 @@ export function deriveConstructionSplitCompose(
       // The arc from fork 0 to fork 1 that no lobe holds, by increasing or by decreasing phase.
       const up: number = pa + ((((pb - pa) % turn) + turn) % turn);
       const to: number = free((pa + up) / 2) ? up - turn : up;
-      function at(psi: number): [number, number] {
-        return place(child.surface.jet(bounds[i]!.at(psi)[0], psi).p);
+      function at(psi: number): IAutoMovieResult<ReturnType<typeof place>, IAutoMovieGeometryError, null> {
+        const root = bounds[i]!.at(psi);
+        if (!root.success) return root;
+        const sampled = child.surface.jet(root.value.station, psi);
+        return sampled.success ? { ...sampled, value: place(sampled.value.p) } : sampled;
       }
-      if (
-        !(Math.sign(at(to)[0] - at(pa)[0]) === Math.sign(ends[1] - ends[0]))
-      )
-        return {
-          success: false,
-          reason: `the child face ${child.name}'s cut by seam ${j}'s plane does not run from fork to fork`,
-        };
-      function read(along: number): number {
-        let [lo, hi]: [number, number] = [pa, to];
+      const start = at(pa);
+      if (!start.success) return start;
+      const end = at(to);
+      if (!end.success) return end;
+      const forward = ends[0] < ends[1];
+      if (Math.sign(end.value[0] - start.value[0]) !== Math.sign(ends[1] - ends[0]))
+        return refuseGeometry("construction", `the child face ${child.name}'s cut by seam ${j}'s plane does not run from fork to fork`);
+      function read(along: number): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
+        let lo: number = pa;
+        let hi: number = to;
         for (let step: number = 0; step < 200; ++step) {
           const mid: number = (lo + hi) / 2;
           if (mid === lo || mid === hi) break;
-          if (at(mid)[0] < along === ends[0] < ends[1]) lo = mid;
+          const point = at(mid);
+          if (!point.success) return point;
+          if (point.value[0] < along === forward) lo = mid;
           else hi = mid;
         }
-        return at((lo + hi) / 2)[1];
+        const point = at((lo + hi) / 2);
+        return point.success ? { ...point, value: point.value[1] } : point;
       }
       return { success: true, value: read };
     }
@@ -291,11 +289,15 @@ export function deriveConstructionSplitCompose(
     const knots: [number, number][] = [];
     for (let i: number = 1; i < q; ++i) {
       const along: number = ends[0] + ((ends[1] - ends[0]) * i) / q;
-      knots.push([along, Math.max(lower.value(along), upper.value(along))]);
+      const low = lower.value(along);
+      if (!low.success) return low;
+      const high = upper.value(along);
+      if (!high.success) return high;
+      knots.push([along, Math.max(low.value, high.value)]);
     }
     // Where the host's ring is not the outline its forks stand outside the composition's on the same line, and the seam runs
     // through the composition's forks too; a fork within 1e-9 mm of the ring's, rounding of the two solves, is the ring's own.
-    const chord: number = place(ring(seams[j]![1]))[0];
+    const chord: number = place(B)[0];
     const forks: [number, number][] = seam.forks.map(
       (f: IAutoMovieConstructionComposedEnd.IFork): [number, number] =>
         place(f.point),
@@ -331,10 +333,7 @@ export function deriveConstructionSplitCompose(
       },
     );
     if (!made.success)
-      return {
-        success: false,
-        reason: `the child face ${child.name}'s rail: ${made.reason}`,
-      };
+      return mapGeometryFailureReason(made, (reason) => `the child face ${child.name}'s rail: ${reason}`);
     cuts.push(made.value);
   }
   const derived: IAutoMovieConstructionSplitCompose.IDerived = {

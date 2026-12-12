@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import type { IHumanClearanceFramed } from "./IHumanClearanceFramed";
 import {
   type IHumanClearanceSubjectReader,
@@ -5,5 +6,5 @@ import {
 
 export interface IHumanClearanceFramedReader {
   profile: () => IHumanClearanceSubjectReader["profile"];
-  read: (t: number) => readonly IHumanClearanceFramed[];
+  read: (t: number) => IAutoMovieResult<readonly IHumanClearanceFramed[], IAutoMovieMotionError, null>;
 }

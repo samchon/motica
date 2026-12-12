@@ -1,3 +1,5 @@
+import type { ICollisionSyncFrame } from "./ICollisionSyncFrame.cts";
+
 const { createHash }: typeof import("node:crypto") = require("node:crypto");
 const path: typeof import("node:path") = require("node:path");
 
@@ -10,7 +12,27 @@ export type ownerCounters = {
   source(file: string, text: string): string;
   /** Return the aggregated probe counts and verification hashes. */
   result(): ICounterReport;
+  /** Return the persistent collision world's work since the last call and restart it. */
+  collisionFrame(): ICollisionSyncFrame;
 };
+
+/** The members of the persistent collision world the probe reads. */
+interface IObservedCollisionWorld {
+  readonly proxies: readonly unknown[];
+  readonly dirtyProxies: readonly number[];
+  readonly pairCache: ReadonlyMap<string, unknown>;
+}
+
+/** The persistent-world calls of `inspectFilmProduction.ts` the collision-sync probe times. */
+const COLLISION_SYNC_SITES: readonly (readonly [site: string, pattern: RegExp, replacement: string])[] = [
+  ["sync", /!syncPersistentCollisionWorld\(cache\.world\)/, '!__bench.time("sync", syncPersistentCollisionWorld, cache.world)'],
+  ["create", /cache\.world = createPersistentCollisionWorld\(/, 'cache.world = __bench.time("create", createPersistentCollisionWorld, '],
+  ["observe", /observePersistentLayerCollisions\(\s*cache\.world,/, '__bench.time("observe", observePersistentLayerCollisions, cache.world,'],
+];
+
+function emptyCollisionFrame(): ICollisionSyncFrame {
+  return { syncMs: 0, createMs: 0, observeMs: 0, syncs: 0, creates: 0, observes: 0, dirtyProxies: 0, livePairs: 0, proxies: 0 };
+}
 
 interface IProbeFile {
   file: string;
@@ -42,11 +64,27 @@ function prepareOwnerCounters(workload: string): ownerCounters {
   let maxNominal = 0;
   let maxFitted = 0;
   let scope: string | undefined;
+  let collision: ICollisionSyncFrame = emptyCollisionFrame();
   function count(name: string, value: number = 1): void {
     counts[name] = (counts[name] ?? 0) + value;
   }
   Object.assign(globalThis, { [Symbol.for(key)]: {
     count,
+    time<Arguments extends unknown[], Result>(name: "sync" | "create" | "observe", fn: (...args: Arguments) => Result, ...args: Arguments): Result {
+      const world = args[0] as IObservedCollisionWorld;
+      if (name === "observe") {
+        collision.dirtyProxies = world.dirtyProxies.length;
+        collision.proxies = world.proxies.length;
+      }
+      const before = performance.now();
+      try {
+        return fn(...args);
+      } finally {
+        collision[`${name}Ms` as const] += performance.now() - before;
+        collision[`${name}s` as const] += 1;
+        if (name === "observe") collision.livePairs = world.pairCache.size;
+      }
+    },
     call<Arguments extends unknown[], Result>(name: string, fn: (...args: Arguments) => Result, ...args: Arguments): Result {
       const prior = scope;
       scope = name;
@@ -130,6 +168,12 @@ function prepareOwnerCounters(workload: string): ownerCounters {
             },
           );
     }
+    if (workload === "collision-sync" && filename === "inspectFilmProduction.ts")
+      for (const [site, pattern, replacement] of COLLISION_SYNC_SITES) {
+        if (!pattern.test(observed))
+          throw new Error(`The collision-sync probe finds no ${site} call in ${file}`);
+        observed = observed.replace(pattern, replacement);
+      }
     if (workload === "monkey" && filename === "prepareSupportStationInterval.ts")
       observed = observed.replace(
         "const error: number = miss(placed);",
@@ -155,6 +199,11 @@ function prepareOwnerCounters(workload: string): ownerCounters {
         ? null
         : endpoints.digest("hex"),
     }),
+    collisionFrame: () => {
+      const frame = collision;
+      collision = emptyCollisionFrame();
+      return frame;
+    },
   };
 }
 

@@ -1,10 +1,13 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieConstructionCurve,
   IAutoMovieConstructionRealization,
   IAutoMovieSampleConstructionCurves,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { sampleConstructionCurvesSampleChain } from "./sampleConstructionCurvesSampleChain";
 
 export function sampleConstructionCurves(
@@ -13,7 +16,7 @@ export function sampleConstructionCurves(
     "chains" | "surfaces" | "diagnostics"
   >,
   options?: IAutoMovieSampleConstructionCurves.IOptions,
-): IAutoMovieConstructionCurve[] {
+): IAutoMovieResult<IAutoMovieConstructionCurve[], IAutoMovieGeometryError> {
   /*
    * Samples per ring.
    */
@@ -23,14 +26,18 @@ export function sampleConstructionCurves(
    * Subdivisions of each station interval along a guide and the axis.
    */
   const steps: number = options?.steps ?? 8;
+  const curves: IAutoMovieConstructionCurve[] = [];
+  function refuse(reason: string): IAutoMovieResult.IFailure<IAutoMovieConstructionCurve[], IAutoMovieGeometryError> {
+    return { ...refuseGeometry("construction", reason), value: curves };
+  }
 
   // Four must divide the phase count so that every quarter phase is one of the ring's own samples.
   if (phases < 8 || phases % 4 !== 0)
-    throw new Error(
+    return refuse(
       `sampleAutoMovieConstructionCurves: phases ${phases} is not at least 8 and divisible by four`,
     );
   if (steps < 1)
-    throw new Error(
+    return refuse(
       `sampleAutoMovieConstructionCurves: steps ${steps} is not positive`,
     );
 
@@ -51,7 +58,6 @@ export function sampleConstructionCurves(
   /*
    * Every chain's curves, in the realization's chain order.
    */
-  const curves: IAutoMovieConstructionCurve[] = [];
   for (const chain of realization.chains) {
     /*
      * The chain's lofted surface.
@@ -60,17 +66,18 @@ export function sampleConstructionCurves(
       chain.name,
     );
     if (surface === undefined)
-      throw new Error(
+      return refuse(
         `sampleAutoMovieConstructionCurves: chain "${chain.name}" has no surface of its name`,
       );
-    for (const curve of sampleConstructionCurvesSampleChain(
+    const sampled = sampleConstructionCurvesSampleChain(
       chain,
       surface,
       phases,
       steps,
       blamed.has(chain.name),
-    ))
-      curves.push(curve);
+    );
+    curves.push(...sampled.value);
+    if (!sampled.success) return { ...sampled, value: curves };
   }
-  return curves;
+  return { success: true, value: curves };
 }

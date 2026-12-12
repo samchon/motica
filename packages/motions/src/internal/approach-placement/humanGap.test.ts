@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieBodyMeasure } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieBodyMeasure } from "@automovie/interface";
 
-
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanGap } from "./humanGap";
 
 type Measure = Pick<
@@ -41,17 +41,20 @@ function reach(measure: Measure, height: number): number {
 }
 
 test("passes a positive metre request through and refuses one that is not", () => {
-  assert.equal(humanGap(0.5, person), 0.5);
-  for (const request of [0, -1])
-    assert.throws(
-      (): number => humanGap(request, person),
-      AutoMovieMotionHumanRefusal,
-    );
+  assert.equal(requireMotionValue(humanGap(0.5, person)), 0.5);
+  for (const request of [0, -1]) {
+    const finding: IAutoMovieMotionError = readMotionFinding(humanGap(request, person));
+    assert.equal(finding.path, "at");
+    assert.equal(finding.value, request);
+    assert.deepEqual(finding.feasible, {
+      kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum",
+    });
+  }
 });
 
 test("hands over where both palms meet between the waists and chests", () => {
   // The handover height is the mean of both people's waist and chest heights.
-  assert.ok(Math.abs(humanGap("handing", person) - 2 * reach(person, 1.1)) < 1e-12);
+  assert.ok(Math.abs(requireMotionValue(humanGap("handing", person)) - 2 * reach(person, 1.1)) < 1e-12);
   const taller: Measure = {
     ...person,
     shoulderHeight: 1.5,
@@ -61,14 +64,14 @@ test("hands over where both palms meet between the waists and chests", () => {
   const height: number = (1 + 1.2 + 1.1 + 1.3) / 4;
   assert.ok(
     Math.abs(
-      humanGap("handing", person, taller) -
+      requireMotionValue(humanGap("handing", person, taller)) -
         (reach(person, height) + reach(taller, height)),
     ) < 1e-12,
   );
   // The gap is symmetric in the two people.
   assert.equal(
-    humanGap("handing", person, taller),
-    humanGap("handing", taller, person),
+    requireMotionValue(humanGap("handing", person, taller)),
+    requireMotionValue(humanGap("handing", taller, person)),
   );
 });
 
@@ -76,8 +79,7 @@ test("refuses a handover whose palms cannot meet ahead of the chests", () => {
   // Arms far shorter than the shoulder's height above the handover height
   // leave each reach at minus half the chest depth.
   const short: Measure = { ...person, upperArm: 0.05, forearm: 0.05, hand: 0.05 };
-  assert.throws(
-    (): number => humanGap("handing", short),
-    AutoMovieMotionHumanRefusal,
-  );
+  const finding: IAutoMovieMotionError = readMotionFinding(humanGap("handing", short));
+  assert.equal(finding.kind, "reach");
+  assert.equal(finding.path, "at");
 });

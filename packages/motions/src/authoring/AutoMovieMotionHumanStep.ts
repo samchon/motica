@@ -1,5 +1,6 @@
 import type {
   IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanApproach,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieMotionHumanProxemics,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanGap } from "../internal/approach-placement/humanGap";
@@ -29,7 +31,7 @@ import { stepLocomote } from "../internal/step/stepLocomote";
 import { stepMeasureLocomote } from "../internal/step/stepMeasureLocomote";
 import { stepPrepareLocomote } from "../internal/step/stepPrepareLocomote";
 import { stepPrepareWalk } from "../internal/step/stepPrepareWalk";
-import { stepShuffle } from "../internal/step/stepShuffle";
+import { stepShuffleResult } from "../internal/step/stepShuffleResult";
 import { stepSlip } from "../internal/step/stepSlip";
 import { stepStance } from "../internal/step/stepStance";
 import { stepToward } from "../internal/step/stepToward";
@@ -62,16 +64,14 @@ export namespace AutoMovieMotionHumanStep {
    * @param request The named gap or metres.
    * @param self The person's measure.
    * @param other The other person's measure; the person's own when absent.
-   * @returns The gap, metres, horizontal, from the front of the chest.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `at` for metres that
-   *   are not positive: give a positive distance. `reach` on `at` where the two
-   *   hands cannot meet ahead of the chests: give the gap in metres.
+   * @returns The horizontal gap in metres from the front of the chest, or
+   *   the `parameter` or `reach` finding on `at`.
    */
   export function gap(
     request: IAutoMovieMotionHumanProxemics.Band | number,
     self: IAutoMovieBodyMeasure,
     other: IAutoMovieBodyMeasure = self,
-  ): number {
+  ): ReturnType<typeof humanGap> {
     return humanGap(request, self, other);
   }
 
@@ -118,10 +118,11 @@ export namespace AutoMovieMotionHumanStep {
    * the obstacle, step onto it with `toward`. Lay the phases with
    * `measureOver`.
    *
-   * The sole follows a taut path over the obstacle's declared edge and depth,
-   * with 0.1 m lead and 0.146 m trail clearance (Patla and Rietdyk 1993;
-   * Chou and Draganich 1997). The ankle, toe, and root corrections are fitted
-   * during preparation. Skill and seed change nothing.
+   * The sole follows a rounded path over the declared edge and depth, with
+   * 0.1 m lead and 0.146 m trail clearance (Patla and Rietdyk 1993, Chou and
+   * Draganich 1997). Each swing's fitted height passes smoothly between its
+   * planted endpoints. Ankle, toe and root tracks are prepared before playback.
+   * Skill and seed change nothing.
    *
    * Result: root, trunk and leg tracks, plants on each foot outside its
    * swing, and events at the four instants. A named landing surface carries
@@ -129,8 +130,7 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, obstacle and lead foot.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` on `obstacle` for a
+   * @returns The crossing part or findings. `participant` on `obstacle` names a
    *   missing prop, `affordance` for one without fixed crossing geometry,
    *   `reach` for a near side outside the body's stride, `parameter` for
    *   excessive height or depth, or `parameter` on `times` for unordered
@@ -139,30 +139,29 @@ export namespace AutoMovieMotionHumanStep {
   export function over<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IOver<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStepOverPrepare<Instant>> {
     return prepareStepOverPrepare(context, props);
   }
 
   /**
-   * Measures how long each swing over an obstacle takes for this body,
-   * seconds.
+   * Measures swing times and this body's feasible stand-off from a fixed obstacle.
    *
    * Use it to lay the phases `over` reads. The crossing takes
    * `2.4 sqrt(l / 0.93)` seconds for a hip height `l` in metres, scaled with
    * the body by dynamic similarity (Alexander 1984); the lead swings over 34 %
    * of it and the trail over 32 % (provisional). Skill and seed change
-   * nothing.
+   * nothing. The stand-off runs from the farthest entered toe to the limit of
+   * the far-side landing. Its actual distance uses the midpoint of the ankles.
    *
    * @param context The occurrence's context.
-   * @param props The obstacle.
-   * @returns The lead and trail swings, seconds.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` on `obstacle` for a
-   *   missing prop or `affordance` for missing or moving crossing geometry.
+   * @param props The obstacle and the optional choice of leading foot.
+   * @returns The two swing durations and near-edge range, or findings for a
+   *   missing prop, missing or moving geometry, or a kerb outside the body's range.
    */
   export function measureOver(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IMeasureOver,
-  ): IAutoMovieMotionHumanStep.IOverMeasure {
+  ): ReturnType<typeof measureStepOver> {
     return measureStepOver(context, props);
   }
 
@@ -182,15 +181,14 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context and displayed standing entry.
    * @param props The phases, landing instant, stepping side and distance in metres.
-   * @returns The prepared crossing part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an entry without two
+   * @returns The prepared crossing part, or a `base` finding for an entry without two
    *   uncrossed flat ground plants, `parameter` for a nonpositive distance
-   *   or landing second, or `reach` on `by` for an unreachable footprint.
+   *   or landing second, or `reach` for an unreachable footprint.
    */
   export function cross<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ICross<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStepCross<Instant>> {
     return prepareStepCross(context, props);
   }
 
@@ -207,14 +205,14 @@ export namespace AutoMovieMotionHumanStep {
    * @param context The occurrence's context.
    * @param props The phases, partner, leader action anchor and window.
    * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` for a missing or
+   * @throws {Error} `participant` for a missing or
    *   mismatched anchor or one that does not cover the window, `parameter`
    *   for unordered instants, and `base` for an incompatible entry or gait.
    */
   export function follow<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IFollowPartner<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStepFollow> {
     return prepareStepFollow(context, props);
   }
 
@@ -234,15 +232,14 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context and displayed standing entry.
    * @param props The phases, leading side, travel in metres and instants.
-   * @returns The prepared lunge part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an entry without two
+   * @returns The prepared lunge part, or a `base` finding for an entry without two
    *   standing ground plants, `parameter` for nonpositive travel or unordered
-   *   instants, or `reach` on `travel` if the leg goals cannot be reached.
+   *   instants, or `reach` for an unreachable leg goal.
    */
   export function lunge<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ILunge<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStepLunge<Instant>> {
     return prepareStepLunge(context, props);
   }
 
@@ -274,27 +271,21 @@ export namespace AutoMovieMotionHumanStep {
    * those of Perry and Burnfield's _Gait Analysis_, 2nd ed.
    *
    * @example
-   *   const part = AutoMovieMotionHumanStep.gait(context, {
+   *   const result = AutoMovieMotionHumanStep.gait(context, {
    *     gait: { ...gait, swing: 0.7 },
    *   });
    *
    * @param context The occurrence, its entry and the route parameters.
    * @param props The custom gait or named running pace and optional support.
-   * @returns The part with its end, foot events and contact windows. Use the
-   *   end to lay out phases without planning the gait again.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a scale outside its
-   *   stated range or on an infeasible cadence. Use valid scales or a beat
-   *   track the gait can follow. `reach` on `path` when a route is blocked.
-   *   Pass through a larger opening or go around the obstacle. `base` on `on`
-   *   when a support moves faster than the approach. Slow the support or use a
-   *   faster gait.
+   * @returns The admitted gait or its playable fallback and findings. Its end
+   *   can lay out phases from the same foot events and contact windows.
    */
   export function gait(
     context: IAutoMovieMotionHumanActionContext<
       Omit<IAutoMovieMotionHumanWalkParams, "pace">
     >,
     props: IAutoMovieMotionHumanStep.IGait,
-  ): IAutoMovieMotionHumanStep.IGaitPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanStep.IGaitPart, IAutoMovieMotionError, IAutoMovieMotionHumanStep.IGaitPart | null> {
     return stepGait(context, props);
   }
 
@@ -308,16 +299,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence and its displayed entry.
    * @param props The destination, pace, facing and carriage choices.
-   * @returns The walk's phases and prepared base.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `limp.share` outside
-   *   (0, 0.2], `width` outside (0, 0.4] or `unevenness` outside [0, 4], which
-   *   each move the walk onto the gait clock; otherwise as {@link gait} or
-   *   {@link prepareLocomote} refuses.
+   * @returns The phases and base, or the finding with any prepared walking
+   *   prefix. A limp share lies in (0, 0.2]. Width and unevenness are nonnegative.
    */
   export function prepareWalk(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWalkParams,
-  ): IAutoMovieMotionHumanStep.IPreparedWalk {
+  ): IAutoMovieResult<IAutoMovieMotionHumanStep.IPreparedWalk, IAutoMovieMotionError, IAutoMovieMotionHumanStep.IPreparedWalk | null> {
     return stepPrepareWalk(context, props);
   }
 
@@ -345,17 +333,14 @@ export namespace AutoMovieMotionHumanStep {
    * @param props The target, stop, route and walk options.
    * @returns The part and its end in seconds, with its toe-offs, heel strikes,
    *   `lastFootfall`, `arrive`, contact windows and a `depart` event if the
-   *   walk waits.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `at` for a target
-   *   closer than the gap, or on `from` or `track` for a non-person target. Ask
-   *   for a shorter gap, or omit the side or tracking. A blocked stop or walk
-   *   refuses with `reach` on `path`; choose a clear route or side. Compose a
-   *   tracked person before the performer that follows them.
+   *   walk waits. A refusal includes the original `at`, `from`, `track` or
+   *   `path` finding and any playable prefix. Compose a tracked person before
+   *   the performer following them.
    */
   export function approach(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanApproach.IParams,
-  ): IAutoMovieMotionHumanStep.IGaitPart {
+  ): ReturnType<typeof stepApproach> {
     return stepApproach(context, props);
   }
 
@@ -386,16 +371,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context.
    * @param props The phases, the target and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `target` when the entry has
-   *   no planted foot (fix: enter standing); `parameter` on `end` when the steps
-   *   outlast the window, with the earliest feasible second (fix: lengthen the
-   *   window or step nearer).
+   * @returns The part, a `base` finding on `target` for an unplanted entry, or a
+   *   `parameter` finding on `end` with the earliest feasible second.
    */
   export function toward<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IToward<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof stepToward<Instant>> {
     return stepToward<Instant>(context, props);
   }
 
@@ -432,17 +414,14 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context.
    * @param props The phases, the impulse and its instant.
-   * @returns The part: no primitive when the base absorbs the push.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `impulse` when the entry
-   *   does not stand on both feet, or when the push is beyond capture
-   *   (feasible: the impulse the steps catch; fix: a fall, or a smaller push);
-   *   `parameter` on `time` when the steps outlast the act; `reach` on
-   *   `impulse` when a landing is horizontally beyond a leg's reach.
+   * @returns The part on success, with no track needed for an absorbed
+   *   push. A refusal reports the unsupported entry, impulse, timing or
+   *   landing reach and includes any completed capture steps.
    */
   export function capture<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ICapture<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof stepCapture<Instant>> {
     return stepCapture<Instant>(context, props);
   }
 
@@ -469,15 +448,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context, whose entry is measured.
    * @param props The goals and the candidates in order.
-   * @returns The chosen candidate and its root frame, world.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `goals` when no candidate
-   *   brings every goal within reach (fix: add a candidate, move the goals
-   *   nearer, or plan a travel first).
+   * @returns The chosen candidate and its world root frame, or the original
+   *   goal findings if no candidate is admitted.
    */
   export function stance(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IStanceProps,
-  ): IAutoMovieMotionHumanStep.IStance {
+  ): ReturnType<typeof stepStance> {
     return stepStance(context, props);
   }
 
@@ -529,15 +506,14 @@ export namespace AutoMovieMotionHumanStep {
    * @param context The occurrence's context, whose entry stands the feet.
    * @param props The phases, the travel, the first foot, its window and the
    *   follow.
-   * @returns The part: the moving legs' tracks, the root's, the plants and the
-   *   default it read.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, as above.
+   * @returns The leg and root tracks with their plants and default, or the
+   *   findings about the step and its timing.
    */
   export function shuffle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IShuffle<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return stepShuffle<Instant>(context, props);
+  ): ReturnType<typeof stepShuffleResult<Instant>> {
+    return stepShuffleResult<Instant>(context, props);
   }
 
   /**
@@ -558,12 +534,12 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context, whose body is measured.
    * @param props The tread count and the pattern.
-   * @returns The steps, their seconds and the settle's seconds.
+   * @returns The steps, their duration and settle time, or the refused count.
    */
   export function climbing(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IClimbing,
-  ): IAutoMovieMotionHumanStep.IClimbed {
+  ): ReturnType<typeof measureStairClimb> {
     return measureStairClimb(context, props);
   }
 
@@ -617,8 +593,8 @@ export namespace AutoMovieMotionHumanStep {
    *   flight.
    * @param props The phases, the flight, the pattern, the lead, the prop, the
    *   rail and the arrival instant.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `count` when the
+   * @returns The prepared climb or findings with any admitted part.
+   *   A `parameter` finding on `count` means the
    *   rounded count is below one, on `riser` above 0.35 of the hip height and
    *   on `tread` below 0.6 of the foot (fix: a flight the body can climb);
    *   `affordance` on `rail.point` when the bar is absent, moves or does not
@@ -628,7 +604,7 @@ export namespace AutoMovieMotionHumanStep {
   export function climb<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IClimb<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStairClimb<Instant>> {
     return prepareStairClimb(context, props);
   }
 
@@ -647,6 +623,8 @@ export namespace AutoMovieMotionHumanStep {
    * adapts pace, swing clearance and trunk lean to the supplied conditions.
    * A walk from rest to rest can give `ground` while facing the path, or give
    * a fixed yaw and one destination ahead of both the entry and that yaw.
+   * Such a walk can `entrain` to a partner's prepared walk and step when it
+   * steps, as a pair holding hands does, in as many steps as the partner's.
    * Enter with both soles on the ground. Each footprint fits the terrain's
    * upward normal before placement, and the heel and toe rock about that frame.
    * A shuffle travels to one lateral destination without changing heading or
@@ -669,23 +647,24 @@ export namespace AutoMovieMotionHumanStep {
    *   when starting a stepped gait from rest.
    * @param props The mode, route in world metres, and window on the phases.
    * @returns The prepared base part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a non-standing stepped
+   * @throws {Error} `base` for a non-standing stepped
    *   entry or a raised foot at rest; `cut` for a moving entry whose opening,
    *   displayed pose or ground plant the gait cannot carry; `parameter` for
    *   unsupported options, a first leg against the incoming direction, speed
-   *   outside the gait's range, or an end before settlement; `affordance` on
+   *   outside the gait's range, an end before settlement, or on `entrain` a
+   *   partner walk of another step count or no walking schedule; `affordance` on
    *   `ground` for an unusable or slipping foothold; `reach` on `path`
    *   when an obstacle blocks the stepped route or `lead` when that foot would
    *   cross the foot it stands on.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Names the supported terrain routes, fixed yaw, entry plants and rocker frame.
    * @evidence contracts/development/implementation.md#principled-implementation Dispatches the supported terrain walks to the native footprint fitter with the chosen heading and preserves their fitted support frames.
-   * @evidence contracts/development/implementation.md#efficient-algorithms Prepares the route and footprint fits once and samples prepared tracks during playback.
+   * @evidence contracts/development/implementation.md#efficient-algorithms Prepares the route and footprint fits once and samples prepared tracks during playback. The stance's exact toe-off position and velocity are carried into the prepared swing curve.
    */
   export function locomote<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ILocomote<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
     return stepLocomote<Instant>(context, props);
   }
 
@@ -707,16 +686,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's displayed entry.
    * @param props The inclined plane, common friction, and slip clock.
-   * @returns The translated stance and its bearing windows.
-   * @throws {AutoMovieMotionHumanRefusal} If the entry's support or motion is
-   * incompatible, the plane changes or misses a sole, the clock or coefficient
-   * is invalid, the incline is too shallow for the coefficient, or the
-   * translation cannot meet the film's position and rate refinement.
+   * @returns The translated stance and bearing windows, or the findings
+   *   about entry, clock, plane, friction or translation accuracy.
    */
   export function slip<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.ISlip<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof stepSlip<Instant>> {
     return stepSlip<Instant>(context, props);
   }
 
@@ -726,13 +702,13 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context.
    * @param props The locomotion's route and parameters, as in {@link locomote}.
-   * @returns The schedule's end in local seconds and its placement command.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link locomote} refuses.
+   * @returns The schedule's end in local seconds and its placement command, or
+   *   the finding with any usable prefix of the schedule.
    */
   export function prepareLocomote(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IMeasureLocomote,
-  ): IAutoMovieMotionHumanStep.IPreparedLocomotion {
+  ): IAutoMovieResult<IAutoMovieMotionHumanStep.IPreparedLocomotion, IAutoMovieMotionError, IAutoMovieMotionHumanStep.IPreparedLocomotion | null> {
     return stepPrepareLocomote(context, props);
   }
 
@@ -779,15 +755,14 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The occurrence's context.
    * @param props The phases, landings, leading foot, instants and grips.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `onto` when an ankle's
-   *   travel exceeds 45% of hip height, `parameter` on `time` for unordered
-   *   instants, `base` for an unsupported entry, or a refusal from `Grip.on`.
+   * @returns The prepared boarding part or the original timing, entry,
+   *   landing or grip findings. A failed independent grip retains the
+   *   admitted foot transfer and any admitted grips.
    */
   export function board<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IBoard<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareStepBoard<Instant>> {
     return prepareStepBoard(context, props);
   }
 
@@ -801,8 +776,8 @@ export namespace AutoMovieMotionHumanStep {
    *
    * @param context The displayed entry and the prop readers on the film clock.
    * @param props The named surfaces, docking mode, landing, lead side, duration and cues.
-   * @returns The fixed action clock and base with both live carrier inputs.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `from`, `to`, or `landing`
+   * @returns The fixed action clock and base with both live carrier inputs,
+   *   or `base` findings on `from`, `to`, or `landing`
    *   for ineligible geometry, dock alignment, entry plants, or landing reach;
    *   on `seconds` outside 1.2 to 3 seconds, or on `docking` for an unsupported
    *   mode. `parameter` for a cue name rejected by `Phases.sequence`.
@@ -810,7 +785,7 @@ export namespace AutoMovieMotionHumanStep {
   export function dock<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanStep.IDock<Instant>,
-  ): IAutoMovieMotionHumanStep.IPreparedDock<Instant> {
+  ): ReturnType<typeof prepareStepDock<Instant>> {
     return prepareStepDock(context, props);
   }
 }

@@ -55,6 +55,8 @@ export interface IAutoMovieServiceSystem {
    * `in` ports of a `from-root` or `undirected` system draw, and what the `out`
    * ports of a `to-root` system discharge. A `bidirectional` port is counted at
    * neither end, so a ring tap states its draw on the port that draws it.
+   *
+   * @exclusiveMinimum 0
    */
   capacity: number;
 }

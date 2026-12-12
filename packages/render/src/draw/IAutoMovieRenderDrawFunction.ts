@@ -12,8 +12,10 @@ import type {
  * time.
  *
  * `AutoMovieRenderDraw.installAutoMovieDraw` provides it; `AutoMovieRenderDrawSession` calls it from Node
- * through the browser driver. Calls must not overlap, because they share one
- * scene and one renderer.
+ * through the browser driver. `draw` and `drawToEndpoint` calls may overlap:
+ * they share one scene and one renderer, so the page draws them one at a time
+ * in call order and lets the next one place while a picture is read back.
+ * `speak` is not queued, so call it while no draw is pending.
  */
 export interface IAutoMovieRenderDrawFunction {
   /** Create the injected subject if it is not yet, and describe it. */

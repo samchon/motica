@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconPursuitParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { HUMAN_GAIT_ESCORT } from "../locomotion/HUMAN_GAIT_ESCORT";
@@ -13,7 +12,7 @@ export function prepareHumanEscortAction(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconPursuitParams["escort"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanApproachAction> {
   return prepareHumanApproachAction(
     withHumanGaitPreset(context, HUMAN_GAIT_ESCORT),
   );

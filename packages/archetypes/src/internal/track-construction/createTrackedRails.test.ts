@@ -1,16 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { createTrackedPath } from "./createTrackedPath";
 import { createTrackedRails } from "./createTrackedRails";
 
-const OPEN = createTrackedPath({
+const OPEN = requireArchetypeFixture(createTrackedPath({
   points: [
     { x: 0, y: 1, z: 0 },
     { x: 0, y: 1, z: 10 },
     { x: 6, y: 1, z: 16 },
   ],
-});
-const LOOP = createTrackedPath({
+}));
+const LOOP = requireArchetypeFixture(createTrackedPath({
   points: [
     { x: 0, y: 1, z: 0 },
     { x: 10, y: 1, z: 0 },
@@ -18,7 +19,7 @@ const LOOP = createTrackedPath({
     { x: 0, y: 1, z: 10 },
   ],
   closed: true,
-});
+}));
 
 function mesh(rails: ReturnType<typeof createTrackedRails>, id: string): { positions: number[]; indices: number[] } {
   const part = rails.parts.find((candidate) => candidate.id === id);

@@ -7,10 +7,13 @@ import {
   AutoMovieEngineSkeletonPose,
 } from "@automovie/engine";
 import type {
+  AutoMovieHumanSex,
   IAutoMovieBone,
   IAutoMovieHumanBodyAnthropometry,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMoviePhysicalProfile,
+  IAutoMovieResult,
   IAutoMovieSkeleton,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -42,7 +45,8 @@ export function createHumanBody(
   skeleton: IAutoMovieSkeleton,
   profile: IAutoMoviePhysicalProfile,
   anthropometry?: IAutoMovieHumanBodyAnthropometry,
-): IAutoMovieMotionHumanBody {
+  sex?: AutoMovieHumanSex,
+): IAutoMovieResult<IAutoMovieMotionHumanBody, IAutoMovieMotionError, null> {
   // Each bone's record and rest joint, at the bone's own index, which is
   // read off its name once.
   const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -118,6 +122,7 @@ export function createHumanBody(
     return {
       skeleton,
       profile: hulled,
+      ...(sex === undefined ? {} : { sex }),
       measure:
         anthropometry === undefined
           ? measure
@@ -167,9 +172,11 @@ export function createHumanBody(
   const upright: IAutoMovieMotionHumanBody["upright"] = standUprightAlign(
     record({ ...unsolved, hanging }),
   );
-  const relaxed: IAutoMovieMotionHumanBody["relaxed"] = standRelaxedSolve(
+  const hung: ReturnType<typeof standRelaxedSolve> = standRelaxedSolve(
     record({ ...unsolved, hanging, upright }),
   );
+  if (!hung.success) return hung;
+  const relaxed: IAutoMovieMotionHumanBody["relaxed"] = hung.value;
   const tangle: IAutoMovieMotionHumanBody["tangle"] =
     autoMovieMotionHumanAuditTangleModelBuild(
       record({ ...unsolved, hanging, upright, relaxed }),
@@ -185,5 +192,5 @@ export function createHumanBody(
     left: prepareBendFloorThumb(thumbless, "left")(ORIGIN_POSTURE),
     right: prepareBendFloorThumb(thumbless, "right")(ORIGIN_POSTURE),
   };
-  return record({ upright, relaxed, tangle, hanging, flatThumb });
+  return { ...hung, value: record({ upright, relaxed, tangle, hanging, flatThumb }) };
 }

@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrip,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
@@ -16,15 +18,18 @@ export function body<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGrip.IOn<Instant>,
   time: number,
-): IGrasp {
-  return {
+): IAutoMovieResult<IGrasp, IAutoMovieMotionError, null> {
+  const target: ReturnType<typeof prepareHumanGripBodyGoal> = prepareHumanGripBodyGoal(context, props, time);
+  if (!target.success) return target;
+  const value: IGrasp = {
     side: props.side,
     kind: props.grip ?? "power",
-    goal: prepareHumanGripBodyGoal(context, props, time),
+    goal: target.value,
     hand: undefined,
     socket: undefined,
     prop: undefined,
     open: HumanHandShape(props.side, "flat"),
     fingers: undefined,
   };
+  return { ...target, value };
 }

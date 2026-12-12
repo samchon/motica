@@ -1,8 +1,6 @@
 import type {
-  IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSwimImmersed,
   IAutoMovieMotionHumanWater,
   IAutoMovieResolvedBones,
@@ -34,15 +32,13 @@ export namespace AutoMovieMotionHumanWater {
    * separate action or model.
    *
    * @param context The immersed swimmer, still water, duration and chosen act.
-   * @returns A base with no rigid supports and cues on the action's clock.
-   * @throws {AutoMovieMotionHumanRefusal} For a dry entry, a busy hand, a
-   *   nonpositive duration or density, an invalid speed or a body its water
-   *   cannot support.
+   * @returns A base with no rigid supports and cues on the action's clock, or
+   *   findings for the entry, duration, speed or buoyant support.
    * @see https://doi.org/10.1299/jfst.2.56 Nakashima et al. (2007), section 2.
    */
   export function prepareImmersed(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwimImmersed>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareImmersedSwim> {
     return prepareImmersedSwim(context);
   }
 
@@ -72,14 +68,14 @@ export namespace AutoMovieMotionHumanWater {
    *
    * @param body The body whose weight is supported by buoyancy.
    * @param water The water.
-   * @returns A reader of the posed bones. Add its result in metres to the root
-   *   height. A negative value lowers the body. `null` means that even full
-   *   immersion cannot support the body's weight.
+   * @returns A reader of the posed bones. Add the admitted offset in metres
+   *   to the root height. A negative offset lowers the body. If even full
+   *   immersion cannot carry the body, the reader returns a density finding.
    */
   export function prepareFloat(
     body: IAutoMovieMotionHumanBody,
     water: IAutoMovieMotionHumanWater,
-  ): (bones: IAutoMovieResolvedBones) => number | null {
+  ): ReturnType<typeof humanWaterPrepareFloat> {
     return humanWaterPrepareFloat(body, water);
   }
 
@@ -93,18 +89,15 @@ export namespace AutoMovieMotionHumanWater {
    *
    * @param body The swimming body.
    * @param water The water plane and density.
-   * @returns A stroke planner. Its result reads `[distance, signed speed]` in
-   *   metres and m/s over local seconds from zero to the stroke duration.
-   * @throws {AutoMovieMotionHumanRefusal} When the planner receives a
-   *   nonpositive duration.
+   * @returns A stroke planner. An admitted stroke reads
+   *   `[distance, signed speed]` in metres and m/s over local seconds from zero
+   *   to its duration. An invalid duration returns a finding.
    * @see https://doi.org/10.1299/jfst.2.56
    */
   export function prepareStroke(
     body: IAutoMovieMotionHumanBody,
     water: IAutoMovieMotionHumanWater,
-  ): (
-    stroke: IAutoMovieMotionHumanWater.IStroke,
-  ) => IAutoMovieIntegrateMotionTrajectory.ITrajectory {
+  ): ReturnType<typeof humanWaterPrepareStroke> {
     return humanWaterPrepareStroke(body, water);
   }
 }

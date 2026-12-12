@@ -1,11 +1,13 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMoviePose,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -13,7 +15,7 @@ import {
   prepareLiveHumanLegGoal as prepareHumanLegGoal,
 } from "../pool-transitions/prepareLiveHumanLegGoal";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import type { IHumanPlan } from "./IHumanPlan";
 import { prepareHumanPart } from "./prepareHumanPart";
 import { prepareHumanPlan } from "./prepareHumanPlan";
@@ -28,9 +30,9 @@ import { prepareHumanPlan } from "./prepareHumanPlan";
 export function prepareBaseSeatRide(
   context: IAutoMovieMotionHumanActionContext,
   plan: IHumanPlan,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart> {
   const { entry, body }: IAutoMovieMotionHumanActionContext = context;
-  if (entry.base.kind !== "seated") return prepareHumanPlan(plan);
+  if (entry.base.kind !== "seated") return { success: true, value: prepareHumanPlan(plan) };
   const seated: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan({
     ...plan,
     base: entry.base,
@@ -41,7 +43,7 @@ export function prepareBaseSeatRide(
       ((part === "leftFoot" && entry.feet.left.planted) ||
         (part === "rightFoot" && entry.feet.right.planted)),
   );
-  if (feet.length === 0) return seated;
+  if (feet.length === 0) return { success: true, value: seated };
   const times: readonly number[] = [0, plan.end];
   const samples: readonly IAutoMovieMotionHumanPosture[] = times.map(
     (time): IAutoMovieMotionHumanPosture => plan.posture(time),
@@ -51,22 +53,37 @@ export function prepareBaseSeatRide(
   const poses: readonly IAutoMoviePose[] = samples.map(
     (posture): IAutoMoviePose => resolve({ ...posture, limbs: {} }).pose,
   );
-  return prepareHumanPart({
+  const posesOnSupport: IAutoMovieMotionHumanPreparedPart["tracks"][number][] = [];
+  const plants: IAutoMovieMotionHumanPreparedContact[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const foot of feet) {
+    const fitted: ReturnType<typeof track> = track(foot);
+    warnings.push(...(fitted.warnings ?? []));
+    if (!fitted.success) errors.push(...fitted.errors);
+    else {
+      posesOnSupport.push(fitted.value);
+      plants.push({ ...foot, start: 0, end: 1 });
+    }
+  }
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     ...seated,
-    tracks: [...seated.tracks, ...feet.map(track)],
-    contacts: [...seated.contacts, ...feet.map(
-      (foot): IAutoMovieMotionHumanPreparedContact => ({ ...foot, start: 0, end: 1 }),
-    )],
+    tracks: [...seated.tracks, ...posesOnSupport],
+    contacts: [...seated.contacts, ...plants],
   });
+  const result: ReturnType<typeof prepareBaseSeatRide> = errors.length === 0
+    ? { success: true, value }
+    : { success: false, value, errors };
+  return warnings.length === 0 ? result : { ...result, warnings };
 
-  function track({ part }: IAutoMovieMotionHumanEntryState.ISupport): ReturnType<typeof prepareHumanLimbTrack> {
+  function track({ part }: IAutoMovieMotionHumanEntryState.ISupport): ReturnType<typeof prepareHumanLimbTrackResult> {
     const side: AutoMovieHumanSide = part === "leftFoot" ? "left" : "right";
     const foot: IAutoMovieMotionHumanEntryState.IFoot = entry.feet[side];
     const goal: ReturnType<typeof prepareHumanLegGoal> = prepareHumanLegGoal(
       body,
       side,
     );
-    return prepareHumanLimbTrack({
+    return prepareHumanLimbTrackResult({
       start: 0,
       end: plan.end,
       body,

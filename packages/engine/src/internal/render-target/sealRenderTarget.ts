@@ -8,28 +8,13 @@ import {
 
 import { SHA256_DIGEST_PATTERN } from "../model-validation/SHA256_DIGEST_PATTERN";
 import { digestRenderText } from "../render-id-encoding/digestRenderText";
-import { normalizeShadowFilter } from "../shadow-admission/normalizeShadowFilter";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
-import type { ISealRenderTargetSettings } from "./ISealRenderTargetSettings";
 
 export function sealRenderTarget(
   props: IAutoMovieSealRenderTarget.IProps,
 ): IAutoMovieRenderTarget {
-  const {
-    renderer,
-  }: {
-    renderer: IAutoMovieRenderTargetRenderer;
-    settings: IAutoMovieRenderTargetSettings;
-    assets: readonly IAutoMovieRenderTargetAsset[];
-    textureDigest?: string;
-  } = props;
-  const settings: ISealRenderTargetSettings = {
-    ...props.settings,
-    shadowType:
-      props.settings.shadowType === "none"
-        ? ("none" as const)
-        : normalizeShadowFilter(props.settings.shadowType),
-  };
+  const renderer: IAutoMovieRenderTargetRenderer = props.renderer;
+  const settings: IAutoMovieRenderTargetSettings = { ...props.settings };
   for (const [field, value] of [
     ["api", renderer.api],
     ["vendor", renderer.vendor],
@@ -77,22 +62,15 @@ export function sealRenderTarget(
         `render target asset "${asset.path}" must carry one exact lowercase SHA-256 digest, but carried "${asset.digest}"`,
       );
   }
-  if (
-    props.textureDigest !== undefined &&
-    SHA256_DIGEST_PATTERN.test(props.textureDigest) === false
-  )
+  if (SHA256_DIGEST_PATTERN.test(props.textureDigest) === false)
     throw new Error(
       "render target textureDigest must carry one exact lowercase SHA-256 digest",
     );
-  const protocol: "automovie.render-target.v1" | "automovie.render-target.v2" =
-    props.textureDigest === undefined
-      ? "automovie.render-target.v1"
-      : "automovie.render-target.v2";
+  const protocol: IAutoMovieRenderTarget["protocol"] =
+    "automovie.render-target.v2";
   return {
     protocol,
-    ...(props.textureDigest === undefined
-      ? {}
-      : { textureDigest: props.textureDigest }),
+    textureDigest: props.textureDigest,
     renderer,
     settings,
     assets,
@@ -113,7 +91,7 @@ export function sealRenderTarget(
           asset.path,
           asset.digest,
         ]),
-        props.textureDigest ?? null,
+        props.textureDigest,
       ]),
     ),
   };

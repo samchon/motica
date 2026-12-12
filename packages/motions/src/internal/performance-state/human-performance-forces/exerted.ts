@@ -1,12 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanForceSustainedInput,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanSustainedForce,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { warnHumanRefusal } from "../../human-refusal-diagnostics/warnHumanRefusal";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import type { IHumanPerformanceState } from "../IHumanPerformanceState";
 import { film } from "./film";
 
@@ -18,19 +19,20 @@ import { film } from "./film";
 export function exerted(
   input: IAutoMovieMotionHumanPerformance.IInput,
   state: IHumanPerformanceState,
-): IAutoMovieMotionHumanSustainedForce[] {
+): IAutoMovieResult<IAutoMovieMotionHumanSustainedForce[], IAutoMovieMotionError> {
   const performers: string[] = input.performers.map(
     (p: IAutoMovieMotionHumanPerformer): string => p.subject,
   );
   const result: IAutoMovieMotionHumanSustainedForce[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   for (const person of state.people) {
     const subject: string = person.performer.subject;
     for (const segment of [...person.segments, ...person.overlays])
       segment.motion.forces.forEach(
         (force: IAutoMovieMotionHumanForceSustainedInput, k: number): void => {
           if (!performers.includes(force.subject)) {
-            warnHumanRefusal(
-              new AutoMovieMotionHumanRefusal({
+            errors.push(
+              toHumanMotionError({
                 kind: "participant",
                 axis: `forces[${k}].subject`,
                 value: force.subject,
@@ -39,7 +41,7 @@ export function exerted(
                 fix: "exert the force on a performer of the performance",
                 performer: subject,
                 act: segment.name,
-              }),
+              }, Math.max(segment.entryTime, segment.offset + force.start)),
             );
             return;
           }
@@ -51,5 +53,7 @@ export function exerted(
         },
       );
   }
-  return result;
+  return errors.length === 0
+    ? { success: true, value: result }
+    : { success: false, value: result, errors };
 }

@@ -1,7 +1,9 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -22,21 +24,25 @@ import { HOUSEHOLD_END_CUT } from "../household-placement/HOUSEHOLD_END_CUT";
  */
 export function prepareHumanBoardChop(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHousehold.IChopOnBoard>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     knife, side, board, raised, cut, clear, raiseSeconds, cutSeconds,
     liftSeconds,
   }: AutoMovieMotionHumanHousehold.IChopOnBoard = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "raise" | "raised" | "cut" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "raise", length: raiseSeconds, fixed: true, event: false },
       { name: "raised", length: cutSeconds, fixed: true },
       { name: "cut", length: liftSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "raise" | "raised" | "cut" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -54,5 +60,5 @@ export function prepareHumanBoardChop(
     ],
     decisive: "cut",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), timing);
 }

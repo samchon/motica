@@ -25,15 +25,13 @@ export namespace AutoMovieArchetypeMirror {
    * @param seed The seed that draws a wall mirror's size when it is not given
    *   and every dimension left free inside its band; absent, the first size and
    *   the middle of each band.
-   * @returns The mirror.
-   * @throws {AutoMovieArchetypeRefusal} For a size Bobrick does not list or one
-   *   named for a standing mirror, a fixed dimension outside its band, or one
-   *   only another kind has.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeMirror.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMirror.Affordance,
     AutoMovieArchetypeMirror.Dimension
   > {

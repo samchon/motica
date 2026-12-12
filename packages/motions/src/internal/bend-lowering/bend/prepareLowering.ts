@@ -43,7 +43,7 @@ export function prepareLowering(
   wristAt?: BendLowerWristAt,
   lateralTilt?: number,
   instant?: IBendLowerSolveInstant,
-) => IAutoMovieMotionHumanBendLower.ISolved {
+) => ReturnType<ReturnType<typeof prepareBendLowerSolve>> {
   // The solves of the strategies the requested one can choose: all three for
   // `auto`, which stoops or semi-squats and then squats, else the one.
   const solves: Record<
@@ -71,7 +71,7 @@ export function prepareLowering(
     wristAt?: BendLowerWristAt,
     lateralTilt: number = 0,
     instant?: IBendLowerSolveInstant,
-  ): IAutoMovieMotionHumanBendLower.ISolved => {
+  ): ReturnType<ReturnType<typeof prepareBendLowerSolve>> => {
     const chosen: Exclude<IAutoMovieMotionHumanBend.Strategy, "auto"> =
       bendChoose(body, target, strategy);
     // An `auto` semi-squat that cannot reach declares the squat after it
@@ -86,7 +86,7 @@ export function prepareLowering(
           : [chosen],
       reach: (
         candidate: typeof chosen,
-      ): IAutoMovieMotionHumanBendLower.ISolved =>
+      ): ReturnType<ReturnType<typeof prepareBendLowerSolve>> =>
         solves[candidate]!(
           upright,
           target,

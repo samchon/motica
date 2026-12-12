@@ -1,11 +1,11 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieResolveContactEventsContinuousInvalidTime,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBound } from "../../geometry/AutoMovieEngineMotionBound";
+import type { IAutoMovieEngineKernelError } from "../../motion/IAutoMovieEngineKernelError";
 import {
   MOTION_KEY_ONE,
   addMotionKeyFractions,
@@ -17,6 +17,7 @@ import {
   sqrtMotionKeyFraction,
 } from "../exact-polynomials/motionKeyFraction";
 import { vectorOverflows } from "../motion-validation/vectorOverflows";
+import { admitKernelResult } from "../validation-shared/admitKernelResult";
 import type { AxisReader } from "./AxisReader";
 import type { FractionVector } from "./FractionVector";
 import type { Hit } from "./Hit";
@@ -26,7 +27,6 @@ import type { IPolynomialEntry } from "./IPolynomialEntry";
 import type { IRoundShape } from "./IRoundShape";
 import type { IRoundState } from "./IRoundState";
 import type { Path } from "./Path";
-import type { RefusedPath } from "./RefusedPath";
 import type { Result } from "./Result";
 import type { Sample } from "./Sample";
 import type { Scalar } from "./Scalar";
@@ -38,7 +38,7 @@ import { dot } from "./dot";
 import { encloseContact } from "./encloseContact";
 import { firstEndingAfter } from "./firstEndingAfter";
 import { gap } from "./gap";
-import { invalidTime } from "./invalidTime";
+import { invalidContinuousContactTime } from "../continuous-contact/invalidContinuousContactTime";
 import { pathRefusal } from "./pathRefusal";
 import { prepareAffineEntry } from "./prepareAffineEntry";
 import { prepareAxis } from "./prepareAxis";
@@ -64,13 +64,15 @@ export function bindRoundShapes(
     preparePaths(
       a: Path,
       b: Path,
-    ):
-      | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBound.IImpact>
-      | RefusedPath {
+    ): IAutoMovieResult<
+      AutoMovieEngineMotionBound.IImpact,
+      IAutoMovieEngineKernelError<"coverage" | "path">,
+      null
+    > {
       const left = prepareCenter(a, first, "a");
-      if (!left.success) return left;
+      if (!left.success) return admitKernelResult(left);
       const right = prepareCenter(b, second, "b");
-      if (!right.success) return right;
+      if (!right.success) return admitKernelResult(right);
       const start: number = Math.max(
         left.value.interval.start,
         right.value.interval.start,
@@ -86,11 +88,11 @@ export function bindRoundShapes(
         ((aPath.type === "rigid" && bPath.type === "polynomial-translation") ||
           (bPath.type === "rigid" && aPath.type === "polynomial-translation"))
       )
-        return pathRefusal(
+        return admitKernelResult(pathRefusal(
           aPath.type === "rigid" ? "a" : "b",
           0,
           "Pair a Hermite sphere path with a fixed-orientation translation.",
-        );
+        ));
       const analytic: boolean =
         spheres && aPath.type !== "rigid" && bPath.type !== "rigid";
       const affine: IAffineEntry | undefined =
@@ -214,9 +216,11 @@ export function bindRoundShapes(
       ): Result {
         return {
           success: true,
-          type: "hits",
-          time: t,
-          hits: [{ ...sampleAt(t, state), pair: 0, contact, bracket }],
+          value: {
+            type: "hits",
+            time: t,
+            hits: [{ ...sampleAt(t, state), pair: 0, contact, bracket }],
+          },
         };
       }
 
@@ -230,14 +234,14 @@ export function bindRoundShapes(
           },
           terminal(
             t: number,
-          ): Result | IAutoMovieResolveContactEventsContinuousInvalidTime {
+          ): Result {
             // Exact rational arithmetic reads only finite seconds.
-            if (Math.abs(t) === Infinity) return invalidTime(t);
+            if (Math.abs(t) === Infinity) return invalidContinuousContactTime(t);
             const window: IAutoMovieMotionInterval = { start: t, end: t };
             if (t < start || t > end) return unresolved(window, "coverage");
             const state: IRoundState | undefined = read(t);
             if (state === undefined) return unresolved(window, "resolution");
-            if (state.sign > 0) return { success: true, type: "clear" };
+            if (state.sign > 0) return { success: true, value: { type: "clear" } };
             return hit(
               t,
               state,
@@ -248,20 +252,16 @@ export function bindRoundShapes(
           first(
             window: IAutoMovieMotionInterval,
             maximumBracket?: number,
-          ): Result | IAutoMovieResolveContactEventsContinuousInvalidTime {
+          ): Result {
             const { start: from, end: to }: IAutoMovieMotionInterval = window;
             if (Math.abs(from) === Infinity || Math.abs(to) === Infinity || to < from)
-              return invalidTime(window);
+              return invalidContinuousContactTime(window);
             if (
               maximumBracket !== undefined &&
               (maximumBracket <= 0 || maximumBracket === Infinity)
             )
-              return {
-                ...invalidTime(maximumBracket),
-                axis: "maximumBracket",
-                fix: "Supply a positive finite width in seconds.",
-              };
-            if (from === to) return { success: true, type: "clear" };
+              return invalidContinuousContactTime(maximumBracket, "maximumBracket");
+            if (from === to) return { success: true, value: { type: "clear" } };
             if (from < start) return unresolved(window, "coverage");
             if (from > end) return unresolved(window, "coverage");
             const initial: IRoundState | undefined = read(from);
@@ -316,7 +316,7 @@ export function bindRoundShapes(
                 );
               }
               return to <= end
-                ? { success: true, type: "clear" }
+                ? { success: true, value: { type: "clear" } }
                 : unresolved({ start: end, end: to }, "coverage");
             }
             const until: number = Math.min(to, end);
@@ -342,7 +342,7 @@ export function bindRoundShapes(
                     { start: from, end: until },
                     maximumBracket,
                   );
-            return result.type === "clear" && until < to
+            return result.value.type === "clear" && until < to
               ? unresolved({ start: until, end: to }, "coverage")
               : result;
           },

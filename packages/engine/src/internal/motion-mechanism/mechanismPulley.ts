@@ -1,10 +1,10 @@
 import type {
   IAutoMovieJointCouplingRatio,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionMechanism } from "../../motion/AutoMovieEngineMotionMechanism";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -13,8 +13,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function mechanismPulley(
   props: AutoMovieEngineMotionMechanism.IPulley,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieJointCouplingRatio, never>
+  | IKernelRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
   // Jolt's pulley holds L1 + r L2 constant, so the follower's segment
   // changes by -1/r of the leader's (JoltPhysics 7f019b7,
   // Jolt/Physics/Constraints/PulleyConstraint.h).

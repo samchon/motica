@@ -1,14 +1,14 @@
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 import { humanArmSwingAbduction as abduction } from "../humanArmSwingAbduction";
 import { HUMAN_ARM_SWING_SPAN } from "./HUMAN_ARM_SWING_SPAN";
 import type {
@@ -17,6 +17,7 @@ import type {
 import {
   prepareHumanArmSwingClearance as prepareCleared,
 } from "./prepareHumanArmSwingClearance";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * The carriage of a gait's swinging arms: for each named arm, the one
@@ -36,6 +37,7 @@ import {
  * Parameter projection: Optional genuine ROM projector borrowed only for this
  * operation.
  * Parameter clearance: The occurrence's cap on added abduction, degrees.
+ * Parameter filmAt: Convert the gait sample to its film second when its clock is known.
  * Returns: The reader of the degrees of abduction per arm, at the instants read,
  * the phases of one of the take's full strides, and the take's complete posture
  * before carriage, optionally borrowing the current FK3/ROM4 operation
@@ -46,26 +48,25 @@ export function prepareHumanArmCarriage(
   sides: readonly AutoMovieHumanSide[],
   projection?: IAutoMovieMotionHumanPosture.Projection,
   clearance?: IAutoMovieMotionHumanDefault.INumbered,
+  filmAt?: (t: number) => number,
 ): (
   times: readonly number[],
   posture: IAutoMovieMotionHumanActionPlan.Read,
-) => Record<AutoMovieHumanSide, number> {
+) => IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> {
   const project: IAutoMovieMotionHumanPosture.Projection =
     projection ?? body.projection;
   const cap: number = clearance?.value ?? HUMAN_ARM_SWING_SPAN;
   const authored: boolean = clearance?.use.overridden ?? false;
-  if (authored)
-    AutoMovieMotionHumanRefusal.Bound.least(
+  if (authored) {
+    const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
       "clearance.armSwing",
       cap,
-      0,
-      "degrees",
+      { kind: "range", minimum: 0, maximum: null, unit: "degrees" },
     );
-  const { write: cleared }: IPreparedSwingClearance = prepareCleared(
-    body,
-    sides,
-    cap,
-  );
+    if (!admitted.success)
+      return (): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> => admitted;
+  }
+  const { write: cleared }: IPreparedSwingClearance = prepareCleared(body)(sides)(cap);
   const left: boolean = sides.some(
     (side: AutoMovieHumanSide): boolean => side === "left",
   );
@@ -75,13 +76,13 @@ export function prepareHumanArmCarriage(
   return (
     times: readonly number[],
     posture: IAutoMovieMotionHumanActionPlan.Read,
-  ): Record<AutoMovieHumanSide, number> => {
+  ): IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> => {
     const most: Record<AutoMovieHumanSide, number> = { left: 0, right: 0 };
     for (let i: number = 0; i < times.length; ++i) {
       const t: number = times[i]!;
       const at: IAutoMovieMotionHumanPosture = posture(t, project);
       const raw: IAutoMovieMotionHumanPosture["joints"] = at.joints;
-      const clear: IAutoMovieMotionHumanPosture["joints"] = cleared(
+      const checked: ReturnType<typeof cleared> = cleared(
         at,
         undefined,
         most,
@@ -89,7 +90,10 @@ export function prepareHumanArmCarriage(
         undefined,
         undefined,
         authored ? t : undefined,
-      ).joints;
+      );
+      if (!checked.success)
+        return filmAt === undefined ? checked : locateHumanFrameFailure(checked, "", filmAt(t));
+      const clear: IAutoMovieMotionHumanPosture["joints"] = checked.value.joints;
       if (left)
         most.left = Math.max(
           most.left,
@@ -101,6 +105,6 @@ export function prepareHumanArmCarriage(
           abduction(clear.rightUpperArm) - abduction(raw.rightUpperArm),
         );
     }
-    return most;
+    return { success: true, value: most };
   };
 }

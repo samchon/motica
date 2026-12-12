@@ -20,7 +20,9 @@ const ARROW: IAutoMoviePlanarPoint[] = [
 ];
 
 void test("cuts a concave polygon into counter-clockwise triangles covering its area", (): void => {
-  const triangles: Array<[number, number, number]> = triangulatePolygon(ARROW);
+  const result = triangulatePolygon(ARROW);
+  assert.ok(result.success);
+  const triangles = result.value;
   assert.equal(triangles.length, 3);
   assert.ok(triangles.every((t: [number, number, number]): boolean => area(ARROW, t) > 0));
   assert.equal(triangles.reduce((sum: number, t: [number, number, number]): number => sum + area(ARROW, t), 0), 10);
@@ -28,22 +30,28 @@ void test("cuts a concave polygon into counter-clockwise triangles covering its 
 
 void test("walks a clockwise polygon counter-clockwise", (): void => {
   const clockwise: IAutoMoviePlanarPoint[] = [...ARROW].reverse();
-  const triangles: Array<[number, number, number]> = triangulatePolygon(clockwise);
+  const result = triangulatePolygon(clockwise);
+  assert.ok(result.success);
+  const triangles = result.value;
   assert.ok(triangles.every((t: [number, number, number]): boolean => area(clockwise, t) > 0));
   assert.equal(triangles.reduce((sum: number, t: [number, number, number]): number => sum + area(clockwise, t), 0), 10);
 });
 
 void test("refuses fewer than three corners and a self-crossing ring", (): void => {
-  assert.throws(
-    () => triangulatePolygon([{ x: 0, y: 0 }, { x: 1, y: 0 }]),
+  const short = triangulatePolygon([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+  assert.ok(!short.success);
+  assert.equal(short.value, null);
+  assert.match(
+    short.errors[0]!.reason,
     /a polygon needs at least 3 corners to triangulate, but had 2/,
   );
-  assert.throws(() =>
-    triangulatePolygon([
+  const crossing = triangulatePolygon([
       { x: 0, y: 0 },
       { x: 2, y: 2 },
       { x: 2, y: 0 },
       { x: 0, y: 2 },
-    ]),
-  );
+    ]);
+  assert.ok(!crossing.success);
+  assert.equal(crossing.value, null);
+  assert.match(crossing.errors[0]!.reason, /crosses itself/);
 });

@@ -1,24 +1,28 @@
 import type {
+  AutoMovieVector2Tuple,
+  IAutoMovieResult,
   IAutoMovieConstructionNativeProfile,
   IAutoMovieConstructionProfile,
   IAutoMovieConstructionProfileGuide,
   IAutoMovieConstructionProfileSource,
+  IAutoMovieLoftSectionJet,
+  IAutoMovieLoftSectionPhase,
   IAutoMovieLoftViewRead,
   IAutoMovieLoftViewSource,
-  IAutoMovieResult,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineLoftSectionNative } from "../../geometry/AutoMovieEngineLoftSectionNative";
 import { AutoMovieEngineLoftViewRead } from "../../geometry/AutoMovieEngineLoftViewRead";
 import { AutoMovieEngineLoftViewSource } from "../../geometry/AutoMovieEngineLoftViewSource";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type { IConstructionNativeProfileStation } from "./IConstructionNativeProfileStation";
 
 export function constructionNativeProfile(
   part: IAutoMovieViewPart,
   identity: IAutoMovieConstructionNativeProfile.IIdentity,
-): IAutoMovieConstructionProfileSource {
+): IAutoMovieResult<IAutoMovieConstructionProfileSource, IAutoMovieGeometryError, null> {
   if (
     !identity.material ||
     !identity.binding ||
@@ -26,21 +30,26 @@ export function constructionNativeProfile(
     !identity.revisions.constraints ||
     !identity.revisions.topology
   )
-    throw new AutoMovieEngineLoftAdmissionError(
+    return refuseGeometry(
+      "construction",
       "Native profile requires actual material/binding owners and source dependency identities.",
+      { path: "identity", value: identity },
     );
   const prepared: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(part);
-  if (prepared === null || prepared.source === null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      `Native profile needs its actual direct scalar source: ${JSON.stringify(prepared?.diagnostics ?? [])}`,
+  if (prepared === null)
+    return refuseGeometry(
+      "construction",
+      "Native profile needs its actual direct scalar source.",
+      { path: "part", value: part.name },
     );
-  const source: IAutoMovieLoftViewSource.ISource = prepared.source;
+  if (!prepared.success) return prepared;
+  const source: IAutoMovieLoftViewSource.ISource = prepared.value;
   const curveId: string = `${part.name}.native`;
-  const domain: [number, number] = [
-    source.domain[0] / 1000,
-    source.domain[1] / 1000,
-  ];
+  const domain: IAutoMovieConstructionProfile.IInterval = {
+    start: source.domain[0] / 1000,
+    end: source.domain[1] / 1000,
+  };
   const definition: IAutoMovieConstructionProfile = {
     name: part.name,
     domain,
@@ -50,13 +59,13 @@ export function constructionNativeProfile(
         id: `${part.name}.loop`,
         kind: "outer",
         orientation: 1,
-        domain: [...domain],
+        domain: { ...domain },
         pole: part.pole,
         pieces: [
           {
             id: curveId,
             source: curveId,
-            clock: [0, 2 * Math.PI],
+            clock: { start: 0, end: 2 * Math.PI },
             direction: 1,
             branch: part.name,
           },
@@ -86,62 +95,104 @@ export function constructionNativeProfile(
    * Caller lifetime bounds reuse to the latest immutable station only.
    */
   let latest: IConstructionNativeProfileStation | undefined;
-  function at(station: number): IConstructionNativeProfileStation {
+  function vector(value: AutoMovieVector2Tuple): IAutoMovieConstructionProfileSource.ILocalVector {
+    return { u: value[0], v: value[1] };
+  }
+
+  function at(station: number): IAutoMovieResult<IConstructionNativeProfileStation, IAutoMovieGeometryError, null> {
     if (station < source.domain[0] || station > source.domain[1])
-      throw new AutoMovieEngineLoftAdmissionError(
+      return refuseGeometry(
+        "surface",
         "Native profile query is outside its actual source domain.",
+        { path: "station", value: station },
       );
-    if (latest?.at === station) return latest;
-    const reading: IAutoMovieResult<IAutoMovieLoftViewRead.IValues> =
+    if (latest?.at === station) return { success: true, value: latest };
+    const reading: IAutoMovieResult<IAutoMovieLoftViewRead.IValues, IAutoMovieGeometryError, null> =
       AutoMovieEngineLoftViewRead.values(source, station);
-    if (!reading.success)
-      throw new AutoMovieEngineLoftAdmissionError(reading.reason);
+    if (!reading.success) return reading;
     const values: IAutoMovieLoftViewRead.IValues = reading.value;
     const value: IConstructionNativeProfileStation = {
       at: station,
-      point: values.extents.every((extent: number): boolean => extent === 0)
-        ? null
-        : AutoMovieEngineLoftSectionNative.point(values),
+      collapsed: values.extents.every((extent: number): boolean => extent === 0),
       values,
-      phase: undefined,
-      jet: undefined,
     };
     latest = value;
-    return value;
+    return { success: true, value };
   }
   const curve: IAutoMovieConstructionProfileSource.ICurve = {
-    domain: source.domain,
-    clock: [0, 2 * Math.PI],
+    domain: { start: source.domain[0], end: source.domain[1] },
+    clock: { start: 0, end: 2 * Math.PI },
     period: 2 * Math.PI,
-    point: (station: number, phase: number): [number, number] =>
-      at(station).point?.(phase) ?? [0, 0],
+    point: (station: number, phase: number): IAutoMovieResult<IAutoMovieConstructionProfileSource.ILocalVector, IAutoMovieGeometryError, null> => {
+      const current = at(station);
+      if (!current.success) return current;
+      if (current.value.collapsed) return { success: true, value: { u: 0, v: 0 } };
+      const point = current.value.point ??=
+        AutoMovieEngineLoftSectionNative.point(current.value.values);
+      if (!point.success) return point;
+      const sample = point.value(phase);
+      return sample.success ? { ...sample, value: vector(sample.value) } : sample;
+    },
     phase: (
       station: number,
       phase: number,
-    ): IAutoMovieConstructionProfileSource.IPhase => {
-      const current: IConstructionNativeProfileStation = at(station);
-      if (current.point === null) return { p: [0, 0], t: [0, 0], tt: [0, 0] };
+    ): IAutoMovieResult<IAutoMovieConstructionProfileSource.IPhase, IAutoMovieGeometryError, null> => {
+      const reading = at(station);
+      if (!reading.success) return reading;
+      const current: IConstructionNativeProfileStation = reading.value;
+      if (current.collapsed)
+        return { success: true, value: {
+          p: { u: 0, v: 0 },
+          t: { u: 0, v: 0 },
+          tt: { u: 0, v: 0 },
+        } };
       current.phase ??= AutoMovieEngineLoftSectionNative.phase(current.values);
-      return current.phase(phase);
+      if (!current.phase.success) return current.phase;
+      const sample = current.phase.value(phase);
+      if (!sample.success) return sample;
+      const local: IAutoMovieLoftSectionPhase = sample.value;
+      return { ...sample, value: {
+        p: vector(local.p), t: vector(local.t), tt: vector(local.tt),
+      } };
     },
     jet: (
       station: number,
       phase: number,
-    ): IAutoMovieConstructionProfileSource.IJet | null => {
-      const current: IConstructionNativeProfileStation = at(station);
-      if (current.point === null) return null;
+    ): IAutoMovieResult<IAutoMovieConstructionProfileSource.IJet, IAutoMovieGeometryError, null> => {
+      const reading = at(station);
+      if (!reading.success) return reading;
+      const current: IConstructionNativeProfileStation = reading.value;
+      if (current.collapsed)
+        return refuseGeometry(
+          "surface",
+          `Original piece ${curveId} has unavailable physical total2 at its collapsed tip.`,
+          { path: `curves.${curveId}.jet`, value: { station, phase } },
+        );
       if (current.jet === undefined) {
-        const inputs: IAutoMovieResult<IAutoMovieLoftViewRead.IJets> =
+        const inputs: IAutoMovieResult<IAutoMovieLoftViewRead.IJets, IAutoMovieGeometryError, null> =
           AutoMovieEngineLoftViewRead.jets(source, station);
-        if (!inputs.success) return null;
-        current.jet = AutoMovieEngineLoftSectionNative.jet(inputs.value);
+        current.jet = inputs.success ? AutoMovieEngineLoftSectionNative.jet(inputs.value) : inputs;
       }
-      return current.jet(phase);
+      if (!current.jet.success) return current.jet;
+      const sample = current.jet.value(phase);
+      if (!sample.success) return sample;
+      const local: IAutoMovieLoftSectionJet = sample.value;
+      return { ...sample, value: {
+        p: vector(local.p),
+        s: vector(local.s),
+        t: vector(local.t),
+        ss: vector(local.ss),
+        st: vector(local.st),
+        tt: vector(local.tt),
+      } };
     },
   };
   return {
-    definition,
-    plane: { id: definition.plane, axis: part.axis },
-    curves: new Map([[curveId, curve]]),
+    success: true,
+    value: {
+      definition,
+      plane: { id: definition.plane, axis: part.axis },
+      curves: new Map([[curveId, curve]]),
+    },
   };
 }

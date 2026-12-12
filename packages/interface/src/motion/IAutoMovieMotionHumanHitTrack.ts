@@ -21,7 +21,12 @@ export namespace IAutoMovieMotionHumanHitTrack {
     /** The striking prop, or the striker's subject; any striker when absent. */
     by?: string;
 
-    /** Which of the matching hits, from 0; the first when absent. */
+    /**
+     * Which of the matching hits, from 0; the first when absent.
+     *
+     * @minimum 0
+     * @multipleOf 1
+     */
     index?: number;
   }
 }

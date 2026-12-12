@@ -33,6 +33,9 @@ export namespace IAutoMovieMotionHumanFirefight {
     /**
      * Full yaw about the aim, in (0, 180) degrees. An explicit span stays
      * fixed. When omitted, its nominal bound is 40 degrees with scatter.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 180
      */
     span?: number;
   }

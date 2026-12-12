@@ -10,9 +10,6 @@ import type {
 } from "@automovie/interface";
 
 import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
-import {
   prepareStrikingHandStrain,
 } from "../striking-blade/prepareStrikingHandStrain";
 import { STRIKING_ROLL_LIMITS } from "./STRIKING_ROLL_LIMITS";
@@ -31,6 +28,7 @@ import { prepareStrikingRollHandRun } from "./prepareStrikingRollHandRun";
 import { prepareStrikingRollShoulder } from "./prepareStrikingRollShoulder";
 import { readStrikingRollHandAside } from "./readStrikingRollHandAside";
 import { readStrikingRollHandGrid } from "./readStrikingRollHandGrid";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Bind the world axis and cone in degrees, then rank and fit the authored hand
@@ -105,7 +103,7 @@ export function prepareStrikingRollHand(
             shoulder(typeof posture === "function" ? posture(posed) : posture),
         );
       } catch (error) {
-        if (error instanceof AutoMovieMotionHumanRefusal) return Infinity;
+        if (isHumanMotionAbort(error)) return Infinity;
         throw error;
       }
     }

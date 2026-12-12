@@ -1,6 +1,7 @@
 import { AutoMovieEngineSolidVector } from "@automovie/engine";
 import type {
   AutoMovieHumanPoseProjectionEvaluator,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBindBone,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanFootSurface,
@@ -12,6 +13,7 @@ import type {
   IAutoMovieHumanPoseProjection,
   IAutoMovieHumanPreparedKinematics,
   IAutoMovieHumanSkeleton,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyAnatomyResolve } from "../../body-anatomy/body-anatomy/humanBodyAnatomyResolve";
@@ -21,6 +23,7 @@ import { humanFootSurfaceDerive } from "../../foot/foot-surface/humanFootSurface
 import { humanBindingInputsRings } from "../../joint/binding-inputs/humanBindingInputsRings";
 import { humanJointCentresDerive } from "../../joint/joint-centres/humanJointCentresDerive";
 import { humanNeckSurfaceDerive } from "../../neck/neck-surface/humanNeckSurfaceDerive";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { HUMAN_NEUTRAL_LEVEL } from "../../rest-pose/neutral/HUMAN_NEUTRAL_LEVEL";
 import { humanNeutralDerive } from "../../rest-pose/neutral/humanNeutralDerive";
 import { humanPreparedKinematicsPrepare } from "../prepared-kinematics/humanPreparedKinematicsPrepare";
@@ -35,38 +38,57 @@ import { humanPreparedKinematicsPrepare } from "../prepared-kinematics/humanPrep
 export function humanSkeletonPrepare(
   params: IAutoMovieHumanParameters,
   options: IAutoMovieHumanSkeleton.IPrepareOptions = {},
-): IAutoMovieHumanPoseEvaluator {
-  const height: number = humanBodyAnatomyResolve(params).stature;
+): IAutoMovieResult<IAutoMovieHumanPoseEvaluator, IAutoMovieGeometryError, null> {
+  const anatomy: ReturnType<typeof humanBodyAnatomyResolve> = humanBodyAnatomyResolve(params);
+  const height: number = anatomy.stature;
   if (height <= 0)
-    throw new Error("Human stickman requires a positive stature");
+    return humanResultFailure(
+      "Human stickman requires a positive stature.",
+      "stature",
+      height,
+      "a positive stature",
+    );
 
   // The skeleton is derived from the same calibration the skin is lofted
   // from, the shape law's output for these parameters.
-  const calibration: IAutoMovieHumanBodyCalibration =
-    options.calibration ?? humanBodyLawCalibrate(params).body;
+  const warnings: IAutoMovieGeometryError[] = [];
+  let calibration: IAutoMovieHumanBodyCalibration;
+  if (options.calibration === undefined) {
+    const authored: ReturnType<typeof humanBodyLawCalibrate> = humanBodyLawCalibrate(params);
+    if (!authored.success) return authored;
+    if (authored.warnings !== undefined) warnings.push(...authored.warnings);
+    calibration = authored.value.body;
+  } else calibration = options.calibration;
   const mmScale: number = height / calibration.stature;
   const scale: number = mmScale / 1000;
-  const footSurface: IAutoMovieHumanFootSurface.IOutput | undefined =
-    options.footSurface
-      ? humanFootSurfaceDerive(calibration, scale)
-      : undefined;
-  const neckSurface: IAutoMovieHumanNeckSurface.IOutput | undefined =
-    options.neckSurface
-      ? humanNeckSurfaceDerive(
-          calibration,
-          scale,
-          humanBodyAnatomyResolve(params).neckCircumference,
-          humanBodyLawHeadInputs(params).neckLength,
-        )
-      : undefined;
-
-  const bind: IAutoMovieHumanJointCentres.IJoint[] =
-    humanJointCentresDerive(calibration);
-  const neutral: IAutoMovieHumanNeutral.IOutput =
-    humanNeutralDerive(
-      humanBindingInputsRings(calibration, HUMAN_NEUTRAL_LEVEL),
-      bind,
+  let footSurface: IAutoMovieHumanFootSurface.IOutput | undefined;
+  if (options.footSurface) {
+    const foot: ReturnType<typeof humanFootSurfaceDerive> = humanFootSurfaceDerive(calibration, scale);
+    if (foot.warnings !== undefined) warnings.push(...foot.warnings);
+    if (!foot.success) return { ...foot, warnings };
+    footSurface = foot.value;
+  }
+  let neckSurface: IAutoMovieHumanNeckSurface.IOutput | undefined;
+  if (options.neckSurface) {
+    const neck: ReturnType<typeof humanNeckSurfaceDerive> = humanNeckSurfaceDerive(
+      calibration,
+      scale,
+      anatomy.neckCircumference,
+      humanBodyLawHeadInputs(params).neckLength,
     );
+    if (neck.warnings !== undefined) warnings.push(...neck.warnings);
+    if (!neck.success) return { ...neck, warnings };
+    neckSurface = neck.value;
+  }
+
+  const centres: ReturnType<typeof humanJointCentresDerive> = humanJointCentresDerive(calibration);
+  if (centres.warnings !== undefined) warnings.push(...centres.warnings);
+  if (!centres.success) return { ...centres, warnings };
+  const bind: IAutoMovieHumanJointCentres.IJoint[] = centres.value;
+  const rings: ReturnType<typeof humanBindingInputsRings> = humanBindingInputsRings(calibration, HUMAN_NEUTRAL_LEVEL);
+  if (rings.warnings !== undefined) warnings.push(...rings.warnings);
+  if (!rings.success) return { ...rings, warnings };
+  const neutral: IAutoMovieHumanNeutral.IOutput = humanNeutralDerive(rings.value, bind);
   const joints: IAutoMovieHumanJointCentres.IJoint[] = neutral.joints;
   const kinematics: IAutoMovieHumanPreparedKinematics.IPrepared =
     humanPreparedKinematicsPrepare(joints, neutral, scale, mmScale);
@@ -117,5 +139,5 @@ export function humanSkeletonPrepare(
     ): IAutoMovieHumanPoseProjection =>
       kinematics.evaluate(input, clamp, selection);
   };
-  return evaluate;
+  return { success: true, value: evaluate, warnings };
 }

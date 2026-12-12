@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFasten,
   IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { prepareFastenAction } from "../internal/fastening/prepareFastenAction";
@@ -47,8 +46,7 @@ export namespace AutoMovieMotionHumanDressing {
    *
    * @param context The occurrence with the fastener, direction, stroke duration
    *   and optional working hand and brace.
-   * @returns The prepared action, including the persistent slider drive.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `phases[1].length` for
+   * @returns The prepared action, including the persistent slider drive, or `parameter` on `phases[1].length` for
    *   negative duration, `at` for zero stroke time, `fastener.travel` for
    *   a slider outside its stops or `fastener.turn` for an invalid hinge stroke.
    *   `affordance` on `fastener.button`,
@@ -61,7 +59,7 @@ export namespace AutoMovieMotionHumanDressing {
    */
   export function fasten(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanFasten>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareFastenAction> {
     return prepareFastenAction(context);
   }
 
@@ -93,14 +91,13 @@ export namespace AutoMovieMotionHumanDressing {
    * withdrawn stop. All phase lengths are authored in seconds.
    *
    * @param context The occurrence with retainer, pin, pull and timing.
-   * @returns The prepared strokes and the held endpoint.
-   * @throws {AutoMovieMotionHumanRefusal} For incompatible geometry, timing,
-   *   entry state or reach, as in `AutoMovieMotionHumanHand.separatingZip`.
+   * @returns The prepared strokes and held endpoint, with any findings for
+   *   the geometry, timing, entry state or reach.
    * @mechanics delegated
    */
   export function separatingZip(
     context: IAutoMovieMotionHumanActionContext<ISeparatingZip>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareSeparatingZipAction> {
     return prepareSeparatingZipAction(context);
   }
 }

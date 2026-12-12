@@ -6,6 +6,6 @@ import type {
 /** Resolved world grip frame, chosen heel handle site, and grip kind. */
 export interface IWardrobeFootGripFrame {
   frame: IAutoMovieRigidTransform;
-  site: string;
+  site: "heelLeft" | "heelRight";
   grip: AutoMovieGripKind;
 }

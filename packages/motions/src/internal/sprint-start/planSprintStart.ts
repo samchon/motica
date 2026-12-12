@@ -7,24 +7,19 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanAthletics,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
   IAutoMovieMotionHumanVariation,
-  IAutoMovieMotionManner,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
-import { humanArmPlannedTogether } from "../arm-pose-planning/humanArmPlannedTogether";
-import { humanPlacedArm } from "../arm-trajectory/humanPlacedArm";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanFrameForward } from "../floor-support/crawl/humanFrameForward";
 import { prepareMotionClock } from "../floor-support/kneeling/prepareMotionClock";
@@ -35,9 +30,11 @@ import { prepareBlendHumanJointBetween } from "../joint-interpolation/prepareBle
 import { placeHumanLeg } from "../limb-chain-placement/placeHumanLeg";
 import { prepareHumanLegArc } from "../limb-chain-placement/prepareHumanLegArc";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
-import { motionManner } from "../phase-clock/motionManner";
+import { readMotionManner } from "../phase-clock/readMotionManner";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
 import type { IPlacedSprintStartBlocks } from "./IPlacedSprintStartBlocks";
+import type { ISprintStartPlan } from "./ISprintStartPlan";
 import type { ISprintStartPrimitives } from "./ISprintStartPrimitives";
 import { SPRINT_START_CROUCH_SECONDS } from "./SPRINT_START_CROUCH_SECONDS";
 import type { SprintStartFlexedBone } from "./SprintStartFlexedBone";
@@ -45,6 +42,9 @@ import { athleticsClock } from "./athleticsClock";
 import { athleticsSetPrimitives } from "./athleticsSetPrimitives";
 import { sprintStartBlocks } from "./sprintStartBlocks";
 import { sprintStartSet } from "./sprintStartSet";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The sprint start's crouch into the set position and its hold until the gun :
@@ -59,7 +59,8 @@ import { sprintStartSet } from "./sprintStartSet";
  * The hands lie on the line a shoulder width apart with the four support frames
  * fixed by the measured body. One whole-body fit (`sprintStartSet`) keeps those
  * supports, the front knee at 90, rear knee within 117 +/- 11 and front hip
- * within 43 +/- 6 degrees, and the sex-matched centre of mass behind the line.
+ * within 43 +/- 6 degrees, and the centre of mass behind the line measured for
+ * the body's sex; a body with no sex is refused.
  * Arm extension is free, rather than a fixed fraction consuming a degree of
  * freedom the measured posture needs. Hip height and the trunk's inclination
  * are results of that shared constrained fit.
@@ -67,12 +68,19 @@ import { sprintStartSet } from "./sprintStartSet";
  * The crouch takes the runner's own seconds, a novice's longer and less
  * regular than an elite's (`SPRINT_START_CROUCH_SECONDS`): the front foot steps back to its block
  * over the first half, the rear foot over the second, while the hips travel and
- * the trunk pitches down. With an authored drive, the hands leave at the gun,
- * the rear foot leaves next, and the front foot pushes to block exit. Slawinski
+ * the trunk pitches down. With an authored drive, the hands leave one
+ * reaction after the gun (`AutoMovieMotionHumanVariation.reaction`, heard:
+ * the runner's own, drawn by the take), the rear foot leaves next, and the front foot pushes to block exit. Slawinski
  * et al. (2010, PMID 19935105) separate these phases; this pass stages the hip
  * acceleration and rear-foot recovery while the front foot still bears. The
  * drive's shape shares are provisional. The first airborne stride belongs to
  * the subsequent act.
+ *
+ * The manner's tempo and hold time the crouch, the set and the drive; its
+ * extent sizes the drive's excursions off the set (the hips' push, the
+ * trunk's rise and the rear foot's recovery), which are free-space
+ * amplitudes. The set itself, its contacts and its measured offsets, keeps
+ * its place under any manner.
  *
  * With `on`, the feet sit on a placed starting block's `front` and `rear`
  * plates instead of the body-scaled setting, each ball at its plate's lower
@@ -80,66 +88,97 @@ import { sprintStartSet } from "./sprintStartSet";
  * the front foot. The front knee then keeps within its measured spread (90 +/-
  * 8) and the centre of mass follows from the plates.
  *
- * Events: `onYourMarks`, `set`, `gun`, and when driving, `rearBlockOff` and
- * `blockExit`. The knee-down marks posture is a separate phase.
+ * Events: `onYourMarks`, `set`, `gun`, and when driving, `release`,
+ * `rearBlockOff` and `blockExit`. The knee-down marks posture is a separate phase.
+ *
+ * The plan holds every channel but the arms. It returns the set's palms and
+ * the clock, so `prepareSprintStart` keys each arm from them.
  */
 export function planSprintStart(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanAthletics.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<ISprintStartPlan, IAutoMovieMotionError, ISprintStartPlan | null> {
   const p: IAutoMovieMotionHumanAthletics.IParams = context.params;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
-  const hold: number = p.hold ?? 1.5;
-  AutoMovieMotionHumanRefusal.Bound.least("hold", hold, 0, "s");
-  if (p.drive !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.above("drive", p.drive, 0, "s");
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    p.manner,
-  );
-  const blocks: IPlacedSprintStartBlocks | undefined =
+  const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", p.hold ?? 1.5, {
+    kind: "range", minimum: 0, maximum: null, unit: "s",
+  });
+  if (!hold.success) return hold;
+  if (p.drive !== undefined) {
+    const drive: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("drive", p.drive, {
+      kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
+    });
+    if (!drive.success) return drive;
+  }
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
+  if (!manner.success) return manner;
+  const modifiers: typeof manner.value = manner.value;
+  const placed: ReturnType<typeof sprintStartBlocks> | undefined =
     p.on === undefined ? undefined : sprintStartBlocks(context, p.on, p.front);
+  if (placed?.success === false) return withContactWarnings(placed, manner);
+  const blocks: IPlacedSprintStartBlocks | undefined = placed?.value;
   const front: AutoMovieHumanSide = blocks?.front ?? p.front ?? "left";
   const rear: AutoMovieHumanSide = front === "left" ? "right" : "left";
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const target: ReturnType<typeof sprintStartSet> = sprintStartSet(
+  // The centre of mass behind the line is measured by sex, and no quantity of
+  // the mass model gives the stratum: the body carries it.
+  if (body.sex === undefined)
+    return withContactWarnings(refuseHumanMotion({
+      kind: "participant",
+      axis: "sex",
+      value: "absent",
+      reason:
+        "the set's centre of mass behind the line is measured by sex, and this body carries none",
+      fix: "create the body with the person's sex (`AutoMovieMotionHumanBody.create`'s `sex`)",
+    }, context.offset), manner, placed);
+  const fitted: ReturnType<typeof sprintStartSet> = sprintStartSet(
     context,
     entry,
     front,
-    p.sex ?? "male",
+    body.sex,
     blocks?.feet,
   );
+  if (!fitted.success) return withContactWarnings(fitted, manner, placed);
+  const target: typeof fitted.value = fitted.value;
   const crouch: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, {
       range: SPRINT_START_CROUCH_SECONDS,
     });
-  const clock: IAutoMovieMotionClock = athleticsClock(
+  // The runner answers the gun it hears after its own reaction; a runner
+  // holding the set does not answer it.
+  const reaction: IAutoMovieMotionHumanVariation.IReacted | undefined =
+    p.drive === undefined
+      ? undefined
+      : AutoMovieMotionHumanVariation.reaction(context, {
+          sense: "heard",
+          stimulus: "gun",
+        });
+  const timing: ReturnType<typeof athleticsClock> = athleticsClock(
     crouch.value,
-    hold,
+    hold.value,
     p.drive,
+    reaction?.delay ?? 0,
     modifiers,
+    context.offset,
   );
-  const gun: number = clock.time("gun");
+  if (!timing.success) return withContactWarnings(timing, manner, placed, fitted);
+  const clock: IAutoMovieMotionClock = timing.value;
   const end: number = clock.end;
-  const rearOff: number = gun + (end - gun) / 2;
+  const release: number =
+    p.drive === undefined ? end : clock.time("release");
+  const rearOff: number =
+    p.drive === undefined ? end : clock.time("rearBlockOff");
   const bears: (t: number) => number = prepareHumanFootRelaxLoad(rearOff);
   const drive: (t: number) => number =
     p.drive === undefined
       ? (): number => 0
       : (t: number): number =>
-          Math.max(0, Math.min(1, (t - gun) / (end - gun)));
+          Math.max(0, Math.min(1, (t - release) / (end - release)));
   const ready: number = clock.time("ready");
   const into: (t: number) => number = prepareMotionClock(
     clock,
     "start",
     "ready",
   ).progress;
-  // The hands release the track at the gun and open into the drive.
-  const span: IAutoMovieMotionHumanArmPlanned.ISpan = {
-    start: clock.time("start"),
-    ready: clock.time("ready"),
-    relax: p.drive === undefined ? end : gun,
-    end: clock.time("end"),
-  };
   const hipsRest: IAutoMovieVector3 =
     body.rest[AutoMovieEngineBoneIndex.hips]!;
   const standingHips: IAutoMovieVector3 = AutoMovieEngineVector3.add(
@@ -152,9 +191,13 @@ export function planSprintStart(
   const hipsAt: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
     AutoMovieEngineVector3.prepareLerp(standingHips, target.hips);
   const ahead: IAutoMovieVector3 = humanFrameForward(entry.yaw);
+  // The drive's excursions off the set, the hips' push, the trunk's rise and
+  // the rear foot's recovery, are free-space amplitudes, so the manner's
+  // extent sizes them; the set keeps its contacts and measured offsets.
+  const extent: number = modifiers.extent;
   const push: IAutoMovieVector3 = {
-    ...AutoMovieEngineVector3.scale(ahead, 0.12 * body.measure.stature),
-    y: 0.04 * body.measure.stature,
+    ...AutoMovieEngineVector3.scale(ahead, 0.12 * body.measure.stature * extent),
+    y: 0.04 * body.measure.stature * extent,
   };
   const pitchDelta: number = target.pitch - entry.pitch;
   // A trunk joint's flexion, carried from the entered posture to the set's
@@ -191,6 +234,7 @@ export function planSprintStart(
     hipsAt,
     push,
     hipsRest,
+    extent,
   });
   for (const [side, from, to] of [
     [front, "start", "half"],
@@ -223,9 +267,9 @@ export function planSprintStart(
               ankle: AutoMovieEngineVector3.add(block.ankle, {
                 ...AutoMovieEngineVector3.scale(
                   ahead,
-                  0.24 * body.measure.stature,
+                  0.24 * body.measure.stature * extent,
                 ),
-                y: 0.11 * body.measure.stature,
+                y: 0.11 * body.measure.stature * extent,
               }),
               rotation: stance.rotation,
             },
@@ -305,32 +349,10 @@ export function planSprintStart(
       },
     });
   }
-  for (const side of ["left", "right"] as const)
-    primitives.push(
-      ...humanPlacedArm({
-        body,
-        side,
-        start: 0,
-        end: clock.end,
-        rest: prepareHumanArmAnglesAngles(side)(context.entry.pose),
-        weight: (t: number): number => into(t) * (1 - drive(t)),
-        span,
-        // The clock is the law's own, lengthened by a slower tempo.
-        together: humanArmPlannedTogether(
-          context.handover,
-          true,
-          context.tempo,
-        ),
-        place: () => target.palms[side],
-        // The set's own bridge hand (`sprintStartSetHands`), the hand the fit stood on the line.
-        shape: "bridge",
-        bend: "front",
-      }),
-    );
   // Feet on a placed block bear on that prop, so its frame carries them.
   const footSupport: IAutoMovieMotionHumanContactWindow["support"] =
     p.on === undefined ? { kind: "ground" } : { kind: "prop", subject: p.on };
-  const composed: IAutoMovieMotionHumanActionPlan = composeMotionHumanAction({
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
     base: humanBaseStill(clock.end, entry, [
       {
         part: "leftFoot",
@@ -350,14 +372,14 @@ export function planSprintStart(
         part: "leftHand",
         kind: "plant",
         start: clock.time("ready") / clock.end,
-        end: p.drive === undefined ? 1 : gun / end,
+        end: p.drive === undefined ? 1 : release / end,
         support: { kind: "ground" },
       },
       {
         part: "rightHand",
         kind: "plant",
         start: clock.time("ready") / clock.end,
-        end: p.drive === undefined ? 1 : gun / end,
+        end: p.drive === undefined ? 1 : release / end,
         support: { kind: "ground" },
       },
     ]),
@@ -365,8 +387,20 @@ export function planSprintStart(
     primitives,
     contact: "set",
   });
-  return {
-    ...composed,
-    variations: [...(composed.variations ?? []), crouch.use],
+  const action: typeof composed.value = composed.value;
+  if (action === null) return withContactWarnings(noHumanMotionValue(composed), manner, placed, fitted, timing);
+  const value: ISprintStartPlan = {
+    plan: {
+      ...action,
+      variations: [
+        ...(action.variations ?? []),
+        crouch.use,
+        ...(reaction?.uses ?? []),
+      ],
+    },
+    clock,
+    palms: target.palms,
+    drives: p.drive !== undefined,
   };
+  return withContactWarnings({ ...composed, value }, manner, placed, fitted, timing);
 }

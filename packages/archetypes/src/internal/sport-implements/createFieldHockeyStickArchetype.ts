@@ -11,16 +11,13 @@ import { drawStickBuild } from "./drawStickBuild";
 export function createFieldHockeyStickArchetype(
   params: AutoMovieArchetypeFieldHockeyStick.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeFieldHockeyStick.Affordance,
   AutoMovieArchetypeFieldHockeyStick.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawStickBuild<AutoMovieArchetypeFieldHockeyStick.Affordance>
-  > = drawStickBuild("fieldHockey", params, seed);
+  const admitted = drawStickBuild<AutoMovieArchetypeFieldHockeyStick.Affordance>("fieldHockey", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const head: number = d.head!;
   const width: number = d.width!;
@@ -79,5 +76,5 @@ export function createFieldHockeyStickArchetype(
     "round",
     width,
   );
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

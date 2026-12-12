@@ -170,7 +170,7 @@ export function prepareProjectileDragFlight(
         start: 0,
         end: h,
         h,
-      }).at(h).x;
+      }).value.at(h).x;
     const halves: number[] =
       integrateMotionTrajectoryDynamics({
         f: still,
@@ -178,7 +178,7 @@ export function prepareProjectileDragFlight(
         start: 0,
         end: h,
         h: h / 2,
-      }).at(h).x;
+      }).value.at(h).x;
     const error: number =
       Math.hypot(
         halves[0]! - whole[0]!,
@@ -206,7 +206,7 @@ export function prepareProjectileDragFlight(
       start: index * span,
       end: (index + 1) * span,
       h,
-    });
+    }).value;
   }
   const launch: IAutoMovieIntegrateMotionTrajectory.ITrajectory = integrate(
     0,

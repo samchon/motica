@@ -2,6 +2,7 @@ import type {
   AutoMovieVector2Tuple,
   IAutoMovieConicApproximation,
   IAutoMovieCubicCriticalParameters,
+  IAutoMovieCurveDomain,
   IAutoMovieGhoshConicApproximationBalance,
   IAutoMovieGhoshConicApproximationDisplacement,
   IAutoMoviePlanarCurveSource,
@@ -45,12 +46,7 @@ export namespace AutoMovieRecoveryConicApproximation {
    * identities.
    */
   export function cubicCriticalParameters(
-    controls: readonly [
-      Readonly<AutoMovieVector2Tuple>,
-      Readonly<AutoMovieVector2Tuple>,
-      Readonly<AutoMovieVector2Tuple>,
-      Readonly<AutoMovieVector2Tuple>,
-    ],
+    controls: IAutoMovieCubicCriticalParameters.IControls,
   ): IAutoMovieCubicCriticalParameters {
     return findRecoveryCubicCriticalParameters(controls);
   }
@@ -141,11 +137,11 @@ export namespace AutoMovieRecoveryConicApproximation {
    */
   export function balanceGhoshApproximation(
     sample: IAutoMovieGhoshConicApproximationBalance.Sample,
-    domain: readonly [number, number],
-    bounds: readonly [number, number],
+    domain: IAutoMovieCurveDomain,
+    bounds: IAutoMovieGhoshConicApproximationBalance.IWeightBracket,
     maximumExchanges: number,
     roundoffMm: number,
-  ): readonly [number, number] | undefined {
+  ): IAutoMovieGhoshConicApproximationBalance.IValue | undefined {
     return balanceRecoveryGhoshApproximation(
       sample,
       domain,

@@ -15,4 +15,6 @@ export const humanRideRide = {
   },
   yields: ["head", "leftHand", "rightHand", "leftArm", "rightArm", "trunkTurn"],
   plan: prepareHumanRideSeatedRide,
-} satisfies IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanRide.IParams>;
+} satisfies Omit<IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanRide.IParams>, "plan"> & {
+  plan: typeof prepareHumanRideSeatedRide;
+};

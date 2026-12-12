@@ -3,177 +3,192 @@ import type {
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanExercise,
   IAutoMovieMotionHumanExerciseKey,
-  IAutoMovieMotionHumanJoints,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFoot";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { prepareHumanRangeLimit } from "../reach-range/prepareHumanRangeLimit";
-import { STANDING_WORKOUT_BOTH_FEET } from "./standing-workout/STANDING_WORKOUT_BOTH_FEET";
+import type { IStandingExerciseRow } from "./standing-exercise/IStandingExerciseRow";
+import type { IStandingExerciseTempo } from "./standing-exercise/IStandingExerciseTempo";
+import { STANDING_EXERCISE_TEMPI } from "./standing-exercise/STANDING_EXERCISE_TEMPI";
+import { standingExerciseButtKicks } from "./standing-exercise/standingExerciseButtKicks";
+import { standingExerciseHighKnees } from "./standing-exercise/standingExerciseHighKnees";
+import { standingExerciseJumpingJack } from "./standing-exercise/standingExerciseJumpingJack";
+import { standingExerciseLunge } from "./standing-exercise/standingExerciseLunge";
+import { standingExerciseLungeTwist } from "./standing-exercise/standingExerciseLungeTwist";
+import { standingExerciseSplitSquat } from "./standing-exercise/standingExerciseSplitSquat";
+import { standingExerciseSquat } from "./standing-exercise/standingExerciseSquat";
+import { prepareStepUp } from "./prepareStepUp";
 import { STANDING_WORKOUT_CUTS } from "./standing-workout/STANDING_WORKOUT_CUTS";
-import type { StandingWorkoutStep } from "./standing-workout/StandingWorkoutStep";
-import { standingWorkoutArms } from "./standing-workout/standingWorkoutArms";
-import { standingWorkoutLegs } from "./standing-workout/standingWorkoutLegs";
-import { standingWorkoutPitched } from "./standing-workout/standingWorkoutPitched";
-import { standingWorkoutUpright } from "./standing-workout/standingWorkoutUpright";
 import { varyStandingWorkoutSteps } from "./standing-workout/varyStandingWorkoutSteps";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 
 /**
  * Plan a standing bodyweight exercise counted in repetitions
  * (`IAutoMovieMotionHumanExercise`).
  *
- * A squat lowers over both planted feet until the thighs stand 60, 45 or 0
- * degrees above the horizontal (quarter, half, parallel), the shanks leaning
- * 15, 25 or 35 degrees forward and the trunk pitching 15, 25 or 40, the arms
- * rising ahead to counter the hips' travel back. The pelvis tilts with the
- * trunk while the hip has flexion left and the lumbar spine flexes the rest;
- * the legs keep the stance's turn-out, the knees tracking over the toes, and
- * each repetition rises back into the stance. Each repetition lowers over
- * the eccentric seconds, pauses at `bottom`, rises over the concentric
- * seconds and pauses 0.3 s at `top` (ACSM's Guidelines, 11th ed.; the angles
- * and seconds are the contract's provisional ones). Each moving span is its
- * own trial of the performer's timing, a novice's less regular.
+ * Each kind is a row of keyed postures and foot supports on the one support
+ * fit (`AutoMovieMotionHumanBase.support`), repeated by
+ * `AutoMovieMotionHumanPhases.repeat`: the squat over both planted feet, the
+ * lunge stepping its lead foot out and back over the trailing foot's ball,
+ * the lunge twist alternating its lead and turning the trunk over it, the
+ * split squat stepping into its stance once and out after the last
+ * repetition, high knees and butt kicks raising alternate legs over the
+ * standing foot, and the jumping jack bouncing on the balls of the feet
+ * between its flights apart and together. The
+ * step-up instead moves one foot per stance onto and off its surface over
+ * the support planner (`prepareStepUp`). Each moving span is its own
+ * trial of the performer's timing, a novice's less regular than an elite's.
  *
  * @param context The standing entry and the exercise.
- * @returns The prepared repetitions.
- * @throws {AutoMovieMotionHumanRefusal} `base` on a nonstanding or unplanted
- *   entry, `parameter` on a count that is not a positive whole number or a
- *   negative tempo span, and `parameter` on `kind` for a kind this law does
- *   not plan yet (#4885).
+ * @returns The repetitions, or a finding about entry, tempo, support or a timed pose.
  */
 export function prepareStandingExercise(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanExercise.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context);
-  const { params } = context;
-  if (params.kind !== "squat")
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "parameter",
-      axis: "kind",
-      value: params.kind,
-      reason: "this exercise law plans the squat only so far",
-      fix: "use the squat, or a workout row of AutoMovieMotionHumanWorkout.workout",
+): ReturnType<typeof prepareHumanSupportedAction> {
+  const standing: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
+  if (!standing.success) return standing;
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
+  if (!planted.success) return planted;
+  const { params }: typeof context = context;
+  const repetitions: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("count", params.count ?? 3, {
+    kind: "range", minimum: 1, maximum: Number.MAX_SAFE_INTEGER, whole: true, unit: "",
+  });
+  if (!repetitions.success) return repetitions;
+  const count: number = repetitions.value;
+  const pace: IStandingExerciseTempo = STANDING_EXERCISE_TEMPI[params.kind];
+  const tempo: IAutoMovieMotionHumanExercise.ITempo = params.tempo ?? pace.tempo;
+  for (const [axis, value] of Object.entries(tempo)) {
+    const span: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(`tempo.${axis}`, value, {
+      kind: "range", minimum: 0, maximum: null, unit: "s",
+      ...(params.kind === "jumpingJack" ? { open: "minimum" as const } : {}),
     });
-  const tempo: IAutoMovieMotionHumanExercise.ITempo = params.tempo ?? TEMPO;
-  for (const [axis, value] of Object.entries(tempo))
-    AutoMovieMotionHumanRefusal.Bound.least(`tempo.${axis}`, value, 0, "s");
-  const depth: ISquatDepth = SQUAT_DEPTHS[params.depth ?? "parallel"];
-  // The thigh's angle from the vertical in the world; the body's pitch
-  // carries the legs, so each joint is its world angle less the one above.
-  const thigh: number = 90 - depth.thigh;
-  // The pelvis tilts with the trunk only while the hip has flexion left; past
-  // its limit the lumbar spine flexes the rest of the lean, as a deep squat's
-  // pelvis tucks under at the bottom.
-  const pelvis: number = Math.min(depth.trunk, HIP_FLEXION - thigh);
-  // The legs keep the stance's turn-out, so the knees track over the toes,
-  // and the key bends them in their sagittal planes only.
-  const stance: IAutoMovieMotionHumanJoints.Angles = context.entry.posture.joints;
-  const bend = (angles: IAutoMovieMotionHumanJoints.Angles): IAutoMovieMotionHumanJoints.Angles =>
-    Object.fromEntries(
-      Object.entries(angles).map(([bone, [flexion]]) => {
-        const [, abduction, twist] = stance[bone as keyof typeof stance] ?? [0, 0, 0];
-        return [bone, [flexion, abduction, twist]];
-      }),
-    );
-  const bottom: IAutoMovieMotionHumanExerciseKey.IKey = standingWorkoutPitched(
-    pelvis,
-    -depth.trunk / 2,
-    {
-      ...bend({
-        spine: [(stance.spine?.[0] ?? 0) + depth.trunk - pelvis, 0, 0],
-        ...standingWorkoutLegs(thigh + pelvis, thigh + depth.shank, depth.shank),
-      }),
-      // The arms reach level ahead: the pitch already lays a hanging arm
-      // back by the trunk's angle, so the shoulder flexes past a right angle
-      // by as much.
-      ...standingWorkoutArms([90 + depth.trunk, 5, 0], 5),
-    },
-  );
-  // Each repetition rises back into the stance it started from.
-  const top: IAutoMovieMotionHumanExerciseKey.IKey = standingWorkoutUpright(
-    standingWorkoutArms([0, 5, 0], 5),
-  );
-  const steps: [StandingWorkoutStep, ...StandingWorkoutStep[]] = [
-    {
-      leave: "eccentricStart",
-      arrive: "bottom",
-      seconds: tempo.eccentricDuration,
-      hold: tempo.bottomPauseDuration,
-      key: bottom,
-    },
-    {
-      leave: "concentricStart",
-      arrive: "top",
-      seconds: tempo.concentricDuration,
-      hold: TOP,
-      key: top,
-    },
-  ];
-  const { phases, keys }: IAutoMovieMotionHumanPhases.IRepeated<IAutoMovieMotionHumanExerciseKey.IKey> =
-    AutoMovieMotionHumanPhases.repeat(context, {
-      enter: { name: "enter", length: 0 },
-      count: params.count ?? 3,
-      steps: varyStandingWorkoutSteps(params.kind, steps),
-      end: "relax",
+    if (!span.success) return span;
+  }
+  if (params.kind === "stepUp") return prepareStepUp(context, count, tempo);
+  if (params.on !== undefined)
+    return refuseHumanMotion({
+      kind: "parameter",
+      axis: "on",
+      value: params.on,
+      reason: `a ${params.kind} stands on the floor alone`,
+      fix: "omit on, or choose the stepUp kind",
+    });
+  const counted: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanExercise.IParams> =
+    { ...context, params: { ...params, count } };
+  const row: IStandingExerciseRow = ROWS[params.kind](counted, tempo, pace.top);
+  const repeated: ReturnType<typeof AutoMovieMotionHumanPhases.repeat<IStandingExerciseRow.Key>> =
+    AutoMovieMotionHumanPhases.repeat<IStandingExerciseRow.Key>(context, {
+      enter: { name: "enter", length: row.enter?.seconds ?? 0 },
+      ...(row.enter === undefined ? {} : { first: row.enter.key }),
+      count,
+      steps: varyStandingWorkoutSteps(params.kind, row.steps),
+      ...releasePhases(row.release),
       ...(params.manner === undefined ? {} : { manner: params.manner }),
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!repeated.success) return repeated;
+  const { phases, keys }: IAutoMovieMotionHumanPhases.IRepeated<IStandingExerciseRow.Key> = repeated.value;
+  const alternate: IStandingExerciseRow["alternate"] = row.alternate;
+  // The cues of the even repetitions, where an alternating row mirrors.
+  const even: ReadonlySet<string> = new Set(
+    Array.from({ length: Math.floor(count / 2) }, (_: unknown, i: number): number => 2 * (i + 1))
+      .flatMap((n: number): string[] =>
+        row.steps.flatMap(({ leave, arrive }: IStandingExerciseRow.Step): string[] => [`${leave}${n}`, `${arrive}${n}`]),
+      ),
+  );
+  // The body moves through a take-off and a landing, and stops at every
+  // other key.
+  const moving: ReadonlySet<string> = new Set(
+    (row.flights ?? []).flatMap(
+      ({ start, end }: IAutoMovieMotionHumanBase.ISupportFlight<string>): string[] => [start, end],
+    ),
+  );
+  const postures: IAutoMovieMotionHumanBase.ISupportKey<string>[] = [];
+  for (const { time, value } of keys) {
+    let posture: IAutoMovieMotionHumanExerciseKey.IKey;
+    if (typeof value === "function") {
+      const timed: ReturnType<typeof value> = value(phases, time);
+      if (!timed.success) return withContactWarnings(timed, repeated);
+      posture = timed.value;
+    } else posture = alternate !== undefined && even.has(time) ? alternate(value) : value;
+    postures.push({ time, posture, stop: !moving.has(time) });
+  }
+  return withContactWarnings(prepareHumanSupportedAction(
+    context,
     phases,
-    base: AutoMovieMotionHumanBase.support(context, {
+    AutoMovieMotionHumanBase.support(context, {
       phases,
-      contacts: STANDING_WORKOUT_BOTH_FEET.map(
-        (side): IAutoMovieMotionHumanBase.ISupportContact<string> =>
-          AutoMovieMotionHumanFoot.entryContact(context, side),
+      // A foot that leaves its place as the act opens, or regains it as the
+      // next repetition leaves, bears there for no time.
+      contacts: row.contacts.filter(
+        ({ start = "start", end = "end" }: IAutoMovieMotionHumanBase.ISupportContact<string>): boolean =>
+          phases.time(end) > phases.time(start),
       ),
-      keys: keys.map(
-        ({ time, value }): IAutoMovieMotionHumanBase.ISupportKey<string> => ({
-          time,
-          posture: value,
-          stop: true,
-        }),
-      ),
-      balance: "free",
+      keys: postures,
+      ...(row.flights === undefined ? {} : { flights: row.flights }),
+      balance: row.balance,
       ends: "standing",
     }),
-    family: "exercise",
-    parts: [],
-    interrupts: {
-      ...STANDING_WORKOUT_CUTS,
-      exercise: STANDING_WORKOUT_CUTS.stand!,
-    },
-  });
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      family: "exercise",
+      parts: [],
+      interrupts: {
+        ...STANDING_WORKOUT_CUTS,
+        exercise: STANDING_WORKOUT_CUTS.stand!,
+      },
+    }),
+  ), repeated);
 }
 
-/** A squat depth's thigh above the horizontal, shank lean and trunk pitch, degrees. */
-interface ISquatDepth {
-  thigh: number;
-  shank: number;
-  trunk: number;
+/**
+ * The repeated clock's close for a row's release: a step back that lands in
+ * its key at `relax` and a still settle after it, so the returning foot
+ * bears; a still settle on the planted feet before `relax`; or nothing.
+ */
+function releasePhases(
+  release: IStandingExerciseRow["release"],
+): Pick<
+  IAutoMovieMotionHumanPhases.IRepeatedSpec<IAutoMovieMotionHumanExerciseKey.IKey>,
+  "release" | "end" | "last"
+> {
+  if (release === undefined) return { end: "relax" };
+  if (release.type === "settle")
+    return {
+      release: { name: "settle", length: release.seconds, still: true },
+      end: "relax",
+    };
+  return {
+    release: { name: "release", length: release.seconds },
+    end: { name: "relax", length: release.settle, still: true },
+    last: release.key,
+  };
 }
 
-/** The contract's provisional squat depths. */
-const SQUAT_DEPTHS: Readonly<Record<IAutoMovieMotionHumanExercise.Depth, ISquatDepth>> = {
-  quarter: { thigh: 60, shank: 15, trunk: 15 },
-  half: { thigh: 45, shank: 25, trunk: 25 },
-  parallel: { thigh: 0, shank: 35, trunk: 40 },
+/** Each kind's row. */
+const ROWS: Readonly<
+  Record<
+    Exclude<IAutoMovieMotionHumanExercise.Kind, "stepUp">,
+    (
+      context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanExercise.IParams>,
+      tempo: IAutoMovieMotionHumanExercise.ITempo,
+      top: number,
+    ) => IStandingExerciseRow
+  >
+> = {
+  squat: standingExerciseSquat,
+  lunge: standingExerciseLunge,
+  splitSquat: standingExerciseSplitSquat,
+  lungeTwist: standingExerciseLungeTwist,
+  highKnees: standingExerciseHighKnees,
+  buttKicks: standingExerciseButtKicks,
+  jumpingJack: standingExerciseJumpingJack,
 };
-
-/** The hip's flexion limit, degrees. */
-const HIP_FLEXION: number = prepareHumanRangeLimit("leftUpperLeg")("flexion")!;
-
-/** The contract's 2-0-1 tempo (provisional). */
-const TEMPO: IAutoMovieMotionHumanExercise.ITempo = {
-  eccentricDuration: 2,
-  bottomPauseDuration: 0,
-  concentricDuration: 1,
-};
-
-/** The pause on top of each repetition, seconds. */
-const TOP: number = 0.3;

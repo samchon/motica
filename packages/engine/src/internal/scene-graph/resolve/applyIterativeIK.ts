@@ -1,4 +1,5 @@
 import {
+  IAutoMovieConstraintError,
   IAutoMovieIKDriver,
   IAutoMovieMatrix4,
   IAutoMovieQuaternion,
@@ -40,10 +41,8 @@ export function applyIterativeIK(
 ): void {
   validateInfluence("iterative IK", d.influence);
   const iterations: number = readIterations(d.iterations);
-  if (d.chain.length < 2)
-    throw new Error(
-      `world driver iterative IK chain needs at least 2 nodes, but had ${d.chain.length}`,
-    );
+  const chainFinding = iterativeIKChainFinding("$input.chain", d.chain);
+  if (chainFinding !== null) throw new Error(chainFinding.reason);
 
   const matrices: number[][] = d.chain.map((id: string): number[] =>
     readWorld(world, id, "iterative IK chain"),
@@ -94,11 +93,45 @@ const FALLBACK_DIR: IAutoMovieVector3 = { x: 1, y: 0, z: 0 };
 
 function readIterations(iterations: number | null): number {
   if (iterations === null) return DEFAULT_ITERATIONS;
-  if (iterations <= 0)
-    throw new Error(
-      `world driver iterative IK iterations must be a positive integer within the safe-integer range, but was ${iterations}`,
-    );
+  const finding = iterativeIKIterationFinding("$input.iterations", iterations);
+  if (finding !== null) throw new Error(finding.reason);
   return iterations;
+}
+
+/** Iterative IK needs at least one link between the root and tip. */
+export function iterativeIKChainFinding(
+  path: string,
+  chain: readonly string[],
+): IAutoMovieConstraintError | null {
+  if (chain.length >= 2) return null;
+  return {
+    domain: "constraint",
+    kind: "range",
+    severity: "error",
+    path,
+    value: chain,
+    expected: "At least two chain nodes",
+    reason: `world driver iterative IK chain needs at least 2 nodes, but had ${chain.length}`,
+    fix: "Supply a root and a tip in the iterative IK chain",
+  };
+}
+
+/** A supplied iteration budget must allow the iterative solver to run. */
+export function iterativeIKIterationFinding(
+  path: string,
+  iterations: number | null,
+): IAutoMovieConstraintError | null {
+  if (iterations === null || !(iterations <= 0)) return null;
+  return {
+    domain: "constraint",
+    kind: "range",
+    severity: "error",
+    path,
+    value: iterations,
+    expected: "A positive iteration budget",
+    reason: `world driver iterative IK iterations must be a positive integer within the safe-integer range, but was ${iterations}`,
+    fix: "Supply a positive iteration budget or use null for the default",
+  };
 }
 
 /**

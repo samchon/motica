@@ -30,9 +30,9 @@ export function humanHeadDomeHostAttachment(
 ): IAutoMovieHumanHeadDomeHost.IHost {
   const admitted: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(parent);
-  if (admitted === null || admitted.source === null)
+  if (admitted === null || !admitted.success)
     throw new Error(
       `Dome parent ${parent.name} has no admitted original direct field`,
     );
-  return humanHeadDomeHostLocate(parent, admitted.source, point);
+  return humanHeadDomeHostLocate(parent, admitted.value, point);
 }

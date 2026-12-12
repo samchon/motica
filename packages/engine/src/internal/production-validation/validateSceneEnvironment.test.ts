@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMovieConstraintViolation,
+  IAutoMovieConstraintError,
   IAutoMovieSceneEnvironment,
   IAutoMovieValidateSceneEnvironment,
 } from "@automovie/interface";
@@ -24,7 +24,7 @@ const paths = (props: IAutoMovieValidateSceneEnvironment.IProps): string[] => {
   const result = validateSceneEnvironment(props);
   return result.success
     ? []
-    : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path);
+    : result.errors.map((v: IAutoMovieConstraintError): string => v.path);
 };
 
 const lights: IAutoMovieValidateSceneEnvironment.IProps["lights"] = [
@@ -60,5 +60,18 @@ describe("validateSceneEnvironment", (): void => {
       paths({ environment: environment({ shadows: { enabled: false, type: "vsm" } }), lights }),
       [],
     );
+  });
+
+  test("retains each unsupported shadow and the independent exposure error", (): void => {
+    const result = validateSceneEnvironment({
+      environment: environment({ exposure: 0 }),
+      lights: [...lights, { id: "fill", type: "point", castShadow: true }],
+    });
+    assert.ok(result.success === false);
+    assert.deepEqual(result.errors.map(({ domain, path }) => [domain, path]), [
+      ["constraint", "$input.exposure"],
+      ["constraint", "$input.lights[1].castShadow"],
+      ["constraint", "$input.lights[2].castShadow"],
+    ]);
   });
 });

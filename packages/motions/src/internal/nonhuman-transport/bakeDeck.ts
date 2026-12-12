@@ -4,8 +4,11 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPrecisionDeck,
+  IAutoMoviePhysicalCoupledTargetError,
   IAutoMoviePhysicalSimulation,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { ContactSample } from "./bakeDeck-operations/ContactSample";
@@ -29,14 +32,23 @@ import { placed } from "./bakeDeck-operations/placed";
  */
 export async function bakeDeck(
   input: IAutoMovieMotionHumanPrecisionDeck,
-): Promise<IAutoMovieMotionHumanPrecisionDeck.IResult> {
+): Promise<IAutoMovieResult<
+  IAutoMovieMotionHumanPrecisionDeck.IResult,
+  IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError,
+  IAutoMoviePhysicalSimulation.IPrefix | null
+>> {
   const steps: number = Math.round(input.duration * RATE);
   if (steps < 1 || input.maximumSteps < steps || steps > 0xffffffff - 1)
-    throw new RangeError(
-      "Deck duration must contain whole 120 Hz intervals inside its step budget",
-    );
+    return refuse("budget", "$input.duration", steps,
+      `1 through ${Math.min(input.maximumSteps, 0xffffffff - 1)} complete ${RATE} Hz intervals`,
+      "Choose a positive deck duration inside its fixed-step budget.");
   if (input.release < 0)
-    throw new RangeError("Deck release must be a nonnegative film second");
+    return refuse("settings", "$input.release", input.release, "a nonnegative film second",
+      "Place the release at or after the start of the film.");
+  for (const rigid of [input.surface, input.ball, ...input.targets])
+    if (rigid.profile.segments.length !== 1)
+      return refuse("body", "$input.profile", rigid.profile.segments.length,
+        "one rigid segment per deck body", `Use a single rigid segment for ${rigid.id}.`);
 
   const bodies: IAutoMoviePhysicalSimulationInput.IBody[] = [
     placed(input.surface, steps, false),
@@ -47,7 +59,7 @@ export async function bakeDeck(
       ): IAutoMoviePhysicalSimulationInput.IBody => placed(target, steps, true),
     ),
   ];
-  const simulation: IAutoMoviePhysicalSimulation =
+  const computed =
     await AutoMovieEnginePhysicalSimulation.compute({
       duration: input.duration,
       rate: RATE,
@@ -62,6 +74,17 @@ export async function bakeDeck(
       maximumSteps: input.maximumSteps,
       maximumSegments: bodies.length,
     });
+  if (!computed.success)
+    return {
+      ...computed,
+      errors: computed.errors.map((error) => {
+        const time = error.location?.filmTime;
+        if (time === undefined) return error;
+        const location = { ...error.location, filmTime: input.release + time };
+        return { ...error, location };
+      }),
+    };
+  const simulation = computed.value;
   const targetIds: readonly string[] = input.targets.map(
     (target: IAutoMovieMotionHumanPrecisionDeck.IRigid): string => target.id,
   );
@@ -85,9 +108,27 @@ export async function bakeDeck(
     if (firstTarget === undefined || time < firstTarget.time)
       firstTarget = { id: target, time };
   }
-  return {
+  return { success: true, value: {
     release: input.release,
     cache: simulation.cache,
     ...(firstTarget === undefined ? {} : { firstTarget }),
-  };
+  } };
+
+  function refuse(
+    kind: "budget" | "settings" | "body",
+    path: string,
+    value: unknown,
+    expected: string,
+    fix: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMoviePhysicalSimulationError> {
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "physical-simulation", kind, severity: "error", path, value, expected,
+        reason: "The requested deck simulation cannot be prepared.",
+        fix,
+      }],
+    };
+  }
 }

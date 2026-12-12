@@ -12,19 +12,21 @@ import { motionHumanChannel } from "../action-channels/motionHumanChannel";
 import { findHumanContactLimb } from "../action-preparation/findHumanContactLimb";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareEnteredPose } from "./prepareEnteredPose";
-import { requireStandingEntry } from "./requireStandingEntry";
 
-/** Hold the entry and remove joint or contact ownership for released limbs. */
+/**
+ * Hold the entry and remove joint or contact ownership for released limbs. A
+ * hand that holds a prop is always left to its custody, which carries the
+ * held arm while no part of the act drives it: holding it here would drive
+ * the hand, and custody refuses any act that drives a holding hand.
+ */
 export function prepareEnteredBase(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IEntered,
 ): IAutoMovieMotionHumanPreparedPart {
   if (context.carrier !== undefined) return prepareHumanPart({});
-  if (props.standing === true) requireStandingEntry(context);
-  const holds: IAutoMovieMotionHumanEntryState["holds"] | undefined =
-    props.heldHands === "custody" ? context.entry.holds : undefined;
-  const left: boolean = holds?.left !== undefined;
-  const right: boolean = holds?.right !== undefined;
+  const holds: IAutoMovieMotionHumanEntryState["holds"] = context.entry.holds;
+  const left: boolean = holds.left !== undefined;
+  const right: boolean = holds.right !== undefined;
   if (!left && !right && props.releaseArm === undefined)
     return prepareEnteredPose(context, props.phases.end);
   const released: "leftArm" | "rightArm" | undefined =

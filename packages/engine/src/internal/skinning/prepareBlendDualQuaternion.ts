@@ -6,11 +6,11 @@ import type {
 import { rotateVector } from "../rotation/quaternion";
 import type { IInfluence } from "./IInfluence";
 import type { IJointTransform } from "./IJointTransform";
-import type { IVertexBlend } from "./IVertexBlend";
+import type { VertexBlend } from "./VertexBlend";
 
 export function prepareBlendDualQuaternion(
   vertices: readonly (readonly IInfluence[])[],
-): IVertexBlend {
+): VertexBlend {
   // The joint of each vertex's greatest weight.
   const pivoted: readonly {
     influences: readonly IInfluence[];

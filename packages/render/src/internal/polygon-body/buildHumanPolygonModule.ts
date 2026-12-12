@@ -10,6 +10,7 @@ import type {
 } from "@automovie/interface";
 import * as THREE from "three";
 
+import { POLYGON_CONTACT_PARTS } from "../inspection-identity/POLYGON_CONTACT_PARTS";
 import { HUMAN_POLYGON_PARALLEL } from "./HUMAN_POLYGON_PARALLEL";
 import { HUMAN_POLYGON_SIDES } from "./HUMAN_POLYGON_SIDES";
 import type { IHumanPolygonModule } from "./IHumanPolygonModule";
@@ -330,9 +331,10 @@ export function buildHumanPolygonModule(
   geometries.push(geometry);
   const part: THREE.Mesh = new THREE.Mesh(geometry, material);
   group.add(part);
+  POLYGON_CONTACT_PARTS.set(group, part);
   for (const node of [group, diagnostic]) {
-    node.position.set(...placement.position);
-    node.quaternion.set(...placement.rotation);
+    node.position.set(placement.position.x, placement.position.y, placement.position.z);
+    node.quaternion.set(placement.rotation.x, placement.rotation.y, placement.rotation.z, placement.rotation.w);
   }
 
   return { group, diagnostic, part };

@@ -1,27 +1,28 @@
-import {
-  IAutoMovieConstraintViolation,
-  type IAutoMovieAuthoringDiagnostic,
+import type {
+  IAutoMovieAuthoringDiagnostic,
+  IAutoMovieConstraintError,
 } from "@automovie/interface";
 
-/**
- * Translate one gate's constraint violations into authoring diagnostics.
- */
+import { describeInvalidValue } from "../validation-diagnostics/describeInvalidValue";
+
+/** Put a constraint finding in the authoring phase that observed it. */
 export function fromViolations(
-  phase: "stage" | "blocking" | "performance",
-  code: "stage-invalid" | "blocking-invalid" | "performance-invalid",
-  violations: readonly IAutoMovieConstraintViolation[],
+  phase: "stage" | "blocking" | "performance" | "continuity",
+  findings: readonly IAutoMovieConstraintError[],
 ): IAutoMovieAuthoringDiagnostic[] {
-  return violations.map(
-    (
-      violation: IAutoMovieConstraintViolation,
-    ): IAutoMovieAuthoringDiagnostic => ({
-      code,
+  return findings.map(
+    (finding: IAutoMovieConstraintError): IAutoMovieAuthoringDiagnostic => ({
+      ...finding,
+      domain: "authoring",
+      cause: finding,
       phase,
-      path: violation.path,
-      fact: `${violation.expected}; received ${JSON.stringify(violation.value)}.`,
-      impact: `The ${phase} gate cannot emit a trustworthy registered shot while this constraint is unsatisfied.`,
-      recovery: `Correct ${violation.path} according to the stated bound, then compile the same registered export again.`,
-      violation,
+      code: `${phase}-${finding.severity === "error" ? "invalid" : "warning"}`,
+      reason: `${finding.reason}; received ${describeInvalidValue(finding.value)}.`,
+      fix: `${finding.fix}, then compile the same registered export again.`,
+      impact:
+        finding.severity === "error"
+          ? `The ${phase} gate cannot emit a trustworthy registered shot while this constraint is unsatisfied.`
+          : `The ${phase} gate admitted the shot with this concern.`,
     }),
   );
 }

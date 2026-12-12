@@ -6,7 +6,7 @@ import { mountedPodScenicContainerConstruction } from "./mountedPodScenicContain
 export function createCargoPodArchetype(
   params: AutoMovieArchetypeCargoPod.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCargoPod.Affordance,
   AutoMovieArchetypeCargoPod.Dimension
 > {

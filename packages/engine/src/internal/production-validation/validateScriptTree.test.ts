@@ -31,7 +31,7 @@ const paths = (tree: object[], beats: string[] = ["b1"]): string[] => {
   } as unknown as IAutoMovieValidateScriptTree.IProps);
   return result.success
     ? []
-    : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path);
+    : result.errors.map((v: IAutoMovieConstraintViolation): string => v.path);
 };
 
 describe("validateScriptTree", (): void => {

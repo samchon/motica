@@ -5,9 +5,12 @@ import type {
   IAutoMovieRecoveryChartFitPrepare,
   IAutoMovieRecoveryChartFitSolve,
   IAutoMovieRecoveryChartFitSystem,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { computeReachableRecoveryChartBox } from "../chart-constraints/computeReachableRecoveryChartBox";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { streamRecoveryChartFitRows } from "./streamRecoveryChartFitRows";
 
 /**
@@ -21,7 +24,22 @@ export function createRecoveryChartFitReport(
   prepared: IAutoMovieRecoveryChartFitPrepare.IResult,
   system: IAutoMovieRecoveryChartFitSystem.IResult,
   solution: IAutoMovieRecoveryChartFitSolve.IResult,
-): IAutoMovieRecoveryChartFit.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartFit.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  for (const source of ["observations", "validation"] as const)
+    for (const [index, sample] of (input[source] ?? []).entries())
+      if (
+        !Number.isSafeInteger(sample.patch) ||
+        sample.patch < 0 ||
+        sample.patch >= input.patches.length ||
+        !(sample.u >= 0 && sample.u <= 1 && sample.v >= 0 && sample.v <= 1)
+      )
+        return refuseRecoveryAdmission(
+          `$input.${source}[${index}]`,
+          sample,
+          "An existing patch index and unit-square UV coordinates in the solved chart.",
+          "Chart-local validation correspondences are required",
+          "Use the same chart correspondence that was admitted for the solve.",
+        );
   const {
     lower,
     upper,
@@ -76,15 +94,6 @@ export function createRecoveryChartFitReport(
   function residual(
     sample: NonNullable<IAutoMovieRecoveryChartFit.IInput["validation"]>[number],
   ): number {
-    if (
-      sample.patch < 0 ||
-      sample.patch >= input.patches.length ||
-      sample.u < 0 ||
-      sample.u > 1 ||
-      sample.v < 0 ||
-      sample.v > 1
-    )
-      throw new Error("Chart-local validation correspondences are required");
     const u: number[] = basis(sample.u),
       v: number[] = basis(sample.v),
       point: number[] = [0, 0, 0];
@@ -128,11 +137,13 @@ export function createRecoveryChartFitReport(
     return distance;
   }
   let jetSquared: number = 0;
-  for (const sample of input.observations) {
+  for (const [index, sample] of input.observations.entries()) {
     const distance: number = residual(sample);
     squared += (sample.weight / totalWeight) * distance ** 2;
     if (sample.physicalJet)
-      for (const row of streamRecoveryChartFitRows(sample))
+      for (const result of streamRecoveryChartFitRows(sample, `$input.observations[${index}]`)) {
+        if (!result.success) return result;
+        const row: NonNullable<typeof result.value> = result.value;
         if (row.kind === "physical-gradient") {
           const value: number[] = origin.map(
             (coordinate: number): number => coordinate * row.mass,
@@ -151,6 +162,7 @@ export function createRecoveryChartFitReport(
               0,
             );
         }
+      }
   }
   for (const sample of input.validation ?? []) residual(sample);
   if (projectedGradient > input.gradientTolerance)
@@ -325,7 +337,7 @@ export function createRecoveryChartFitReport(
     minimumWeight,
     maximumWeightSumError,
   }: IAutoMovieRecoveryChartControlRelations.IResult = reduced;
-  return {
+  const value: IAutoMovieRecoveryChartFit.IResult = {
     controls,
     qualified:
       dependentEnclosureViolationMm === 0 &&
@@ -377,6 +389,7 @@ export function createRecoveryChartFitReport(
     ),
     diagnostics,
   };
+  return { success: true, value };
 }
 
 interface IRecoveryChartFitReportRowItem {

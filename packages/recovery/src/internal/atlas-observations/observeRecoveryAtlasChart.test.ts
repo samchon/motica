@@ -91,7 +91,7 @@ describe("observeRecoveryAtlasChart", (): void => {
 
   test("queues a four-natural-side chart with its top and left sides reversed to chart order", (): void => {
     const fitting = context();
-    observeRecoveryAtlasChart(fitting);
+    assert(observeRecoveryAtlasChart(fitting).success);
     const [pending] = fitting.pending;
     assert.ok(pending !== undefined);
     assert.deepEqual(pending.chart, {
@@ -113,7 +113,7 @@ describe("observeRecoveryAtlasChart", (): void => {
 
   test("records an inventory-only candidate without queuing it", (): void => {
     const fitting = context({ input: { ...input, inventoryOnly: true } });
-    observeRecoveryAtlasChart(fitting);
+    assert(observeRecoveryAtlasChart(fitting).success);
     assert.deepEqual(fitting.pending, []);
     // Ten boundary observations: three, two, three and two per side.
     assert.deepEqual(fitting.inventory, [
@@ -126,7 +126,7 @@ describe("observeRecoveryAtlasChart", (): void => {
 
   test("measures a one-boundary general disk on its physical arclength", (): void => {
     const fitting = context({ generalDisk: true });
-    observeRecoveryAtlasChart(fitting);
+    assert(observeRecoveryAtlasChart(fitting).success);
     const [pending] = fitting.pending;
     assert.ok(pending !== undefined);
     assert.deepEqual([pending.sourceChart, pending.externalBoundaryAuthorityQualified], ["physical-arclength-four-arc-disk", false]);
@@ -174,14 +174,12 @@ describe("observeRecoveryAtlasChart", (): void => {
       orientation: "coherent",
     });
     const pending: IAutoMovieRecoveryPendingChartObservation[] = [];
-    assert.throws(
-      () => observeRecoveryAtlasChart(context({ occurrences, annular: true, pending, component: { ...component, cycles: [cycle("low"), cycle("also-low")] } })),
-      /^Error: An annulus must join distinct lower and upper cut cycles$/u,
-    );
-    assert.throws(
-      () => observeRecoveryAtlasChart(context({ occurrences, annular: true, pending, component: { ...component, cycles: [cycle("wall")] } })),
-      /^Error: An ordinary annulus requires one complete boundary on each cut plane$/u,
-    );
+    const sameSide = observeRecoveryAtlasChart(context({ occurrences, annular: true, pending, component: { ...component, cycles: [cycle("low"), cycle("also-low")] } }));
+    assert.equal(sameSide.success, false);
+    assert.equal(sameSide.errors[0]?.reason, "An annulus must join distinct lower and upper cut cycles");
+    const wall = observeRecoveryAtlasChart(context({ occurrences, annular: true, pending, component: { ...component, cycles: [cycle("wall")] } }));
+    assert.equal(wall.success, false);
+    assert.equal(wall.errors[0]?.reason, "An ordinary annulus requires one complete boundary on each cut plane");
     assert.deepEqual(pending, []);
   });
 });

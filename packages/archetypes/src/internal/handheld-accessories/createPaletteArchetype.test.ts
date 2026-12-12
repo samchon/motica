@@ -4,11 +4,12 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createPaletteArchetype } from "./createPaletteArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createPaletteArchetype", (): void => {
   test("holds the board from below 40 mm in from its -X edge, through its thickness", (): void => {
     for (const kind of ["palette", "cloth", "ribbon"] satisfies ("palette" | "cloth" | "ribbon")[]) {
-      const board = createPaletteArchetype({ kind });
+      const board = requireArchetypeFixture(createPaletteArchetype({ kind }));
       const x = archetypeExtent(board, "x");
       const y = archetypeExtent(board, "y");
       const hold = board.affordance("hold");
@@ -21,7 +22,7 @@ describe("createPaletteArchetype", (): void => {
 
   test("leaves the held 100 mm free and offers the rest of the top as the working face", (): void => {
     for (const kind of ["palette", "cloth", "ribbon"] satisfies ("palette" | "cloth" | "ribbon")[]) {
-      const board = createPaletteArchetype({ kind });
+      const board = requireArchetypeFixture(createPaletteArchetype({ kind }));
       const x = archetypeExtent(board, "x");
       const face = board.affordance("face");
       const width: number = face.width ?? 0;

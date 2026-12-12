@@ -1,8 +1,9 @@
 import type {
   IAutoMovieMotionTrajectory,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieVehicleAckermann,
 } from "@automovie/interface";
+
+import { refuseVehicleDriveError, type VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 import { RADIANS } from "../../angle-units/RADIANS";
 
@@ -15,7 +16,7 @@ import { RADIANS } from "../../angle-units/RADIANS";
 export function admitVehicleLock(
   vehicle: IAutoMovieVehicleAckermann,
   trajectory: IAutoMovieMotionTrajectory.IPlan,
-): IAutoMovieMotionVehicleDriveFailure | null {
+): VehicleDriveRefusal | null {
   const most: number = (vehicle.lock / vehicle.ratio) * RADIANS;
   const least: number = Math.hypot(
     vehicle.wheelbase / Math.tan(most),
@@ -23,13 +24,12 @@ export function admitVehicleLock(
   );
   for (const bend of trajectory.bends)
     if (bend.radius < least)
-      return {
-        success: false,
+      return refuseVehicleDriveError({
         axis: bend.radiusField,
         value: bend.radius,
-        feasible: { type: "range", minimum: least, maximum: null, unit: "m" },
+        feasible: { kind: "range", minimum: least, maximum: null, unit: "m" },
         reason: `a ${bend.radius} m bend at ${bend.time} s needs more steering than the ${vehicle.lock} degree lock gives`,
         fix: "widen the bend to at least the least radius",
-      };
+      });
   return null;
 }

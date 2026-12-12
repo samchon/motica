@@ -30,15 +30,15 @@ export function prepareReadHumanDigitNearBody(
 ): (
   bones: IAutoMovieResolvedBones,
   placed: readonly IHumanDigitColliderPlacement[],
-) => AutoMovieEnginePhysics.ISegmentDistance[] {
+) => AutoMovieEnginePhysics.SegmentDistance[] {
   const wrist: number = AutoMovieEngineBoneIndex[`${side}Hand`];
   const measure: number = body.measure.hand;
   return (
     bones: IAutoMovieResolvedBones,
     placed: readonly IHumanDigitColliderPlacement[],
-  ): AutoMovieEnginePhysics.ISegmentDistance[] => {
+  ): AutoMovieEnginePhysics.SegmentDistance[] => {
     const hand: IAutoMovieVector3 = bones[wrist]!.worldPosition;
-    const near: AutoMovieEnginePhysics.ISegmentDistance[] = [];
+    const near: AutoMovieEnginePhysics.SegmentDistance[] = [];
     for (const { pose, prepared } of placed) {
       if (!prepared[side]) continue;
       for (const { sphere, distance } of prepared.shapes) {

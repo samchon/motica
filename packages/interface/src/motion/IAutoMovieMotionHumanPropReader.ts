@@ -1,3 +1,6 @@
+import type { IAutoMovieArchetypeError } from "../errors/IAutoMovieArchetypeError";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieMotionHumanProp } from "./IAutoMovieMotionHumanProp";
@@ -34,26 +37,35 @@ export interface IAutoMovieMotionHumanPropReader {
    * Uses the same prop placement as {@link frame}.
    *
    * @param id The prop's point or affordance name.
-   * @returns The named frame's reader at a film second.
+   * @returns The frame and its material findings at each film second. A
+   *   blocked articulation can retain a frame. A missing site leaves none.
    */
-  prepareSite?(id: string): (t: number) => IAutoMovieRigidTransform;
+  prepareSite?(id: string): (
+    t: number,
+  ) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null>;
 
   /**
    * Prepare several named contacts' displayed world frames read together, as
    * MuJoCo's `mj_kinematics` composes every body's frame in one pass over its
    * tree and Drake's `RigidTransform` composes fixed frames.
    *
-   * Element `i` of the read equals `prepareSite(ids[i])(t)` bit for bit. A
+   * Element `i` of the value equals `prepareSite(ids[i])(t).value` bit for bit. A
    * rigid prop reads {@link frame} once per call and composes each site's
    * fixed local transform (`AutoMovieEngineRigidTransform.prepareCompose`); an
    * articulated site, a ring for one, reads its own chain.
    *
    * @param ids The props' point or affordance names, in the order of the read.
-   * @returns The named frames' reader at a film second, one frame per id.
+   * @returns A reader of one frame per id. A refused sample retains the array
+   *   only when every frame is available. Shared articulation findings occur
+   *   once per sample.
    */
   prepareSites?(
     ids: readonly string[],
-  ): (t: number) => readonly IAutoMovieRigidTransform[];
+  ): (t: number) => IAutoMovieResult<
+    readonly IAutoMovieRigidTransform[],
+    IAutoMovieMotionError,
+    readonly IAutoMovieRigidTransform[] | null
+  >;
 
   /**
    * Whether the prop provably stays as placed until a film second: its
@@ -94,12 +106,13 @@ export interface IAutoMovieMotionHumanPropReader {
    * @param before An earlier film second on the same launch to read for its
    *   approach.
    * @returns The launch identity and both world frames, if this flight owns
-   *   both samples.
+   *   both samples. An absent approach is a successful empty read. A refused
+   *   sweep cannot certify contact, even when its prefix remains visible.
    */
   flightApproach?(
     t: number,
     before: number,
-  ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined;
+  ): IAutoMovieResult<IAutoMovieMotionHumanPropReader.IFlightApproach | undefined, IAutoMovieMotionError, null>;
 
   /**
    * The prop socket currently carrying this prop, if a socket is its displayed
@@ -159,6 +172,9 @@ export namespace IAutoMovieMotionHumanPropReader {
 
     /** Its posed affordances and colliders in that frame. */
     posed: IAutoMovieMotionHumanProp.IPosed;
+
+    /** Findings from the requested articulation, alongside its retained pose. */
+    readonly diagnostics?: readonly IAutoMovieArchetypeError[];
   }
 
   /** Two world frames of the same placed launch before and at interception. */

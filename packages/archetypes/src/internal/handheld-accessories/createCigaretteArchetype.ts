@@ -13,20 +13,17 @@ export function createCigaretteArchetype(
     "id" | "length" | "diameter" | "filter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCigarette.Affordance,
   AutoMovieArchetypeCigarette.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareSmokingPropDraw<AutoMovieArchetypeCigarette.Affordance>
-  > = prepareSmokingPropDraw<AutoMovieArchetypeCigarette.Affordance>(
+  const admitted = prepareSmokingPropDraw<AutoMovieArchetypeCigarette.Affordance>(
     "cigarette",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const radius: number = d.diameter! / 2;
   const filter: number = d.filter!;
   const length: number = d.length!;
@@ -77,5 +74,5 @@ export function createCigaretteArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

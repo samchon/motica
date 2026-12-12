@@ -33,10 +33,18 @@ export namespace AutoMovieSurfacePatternGenerator {
    * The cell's origin is the zone origin plus `column` and `row` whole periods.
    */
   export interface ICell {
-    /** Integer lattice column along the face's U axis. */
+    /**
+     * Integer lattice column along the face's U axis.
+     *
+     * @multipleOf 1
+     */
     column: number;
 
-    /** Integer lattice row along the face's V axis. */
+    /**
+     * Integer lattice row along the face's V axis.
+     *
+     * @multipleOf 1
+     */
     row: number;
 
     /** The cell's own origin in face-local metres. */

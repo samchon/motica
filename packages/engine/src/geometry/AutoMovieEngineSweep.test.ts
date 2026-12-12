@@ -1779,7 +1779,9 @@ describe("AutoMovieEngineSweep.transportSweepSpine", (): void => {
       ),
       normal: { x: 0, y: 0, z: 1 },
     };
-    const path = AutoMovieEngineSweep.frameSweepSpine(spine);
+    const prepared = AutoMovieEngineSweep.frameSweepSpine(spine);
+    assert.ok(prepared.success);
+    const path = prepared.value;
     assert.deepEqual(path.length, planar.length(), "authored length");
     assert.ok([0.2, 0.7].every((u: number): boolean => {
         const p: IAutoMovieVector3 = path.point(u);

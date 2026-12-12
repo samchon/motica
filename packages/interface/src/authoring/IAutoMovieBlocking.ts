@@ -50,6 +50,8 @@ export interface IAutoMovieBlocking {
   /**
    * Finite positive shot-local duration in seconds; the performance must match
    * it within `1e-6` s.
+   *
+   * @exclusiveMinimum 0
    */
   duration: number;
 }

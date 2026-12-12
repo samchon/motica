@@ -31,7 +31,7 @@ export function prepareHumanGripAperture(
     prepareHumanGripChain(body, side);
   const thumb: ITip = prepareTip(chainOf("Thumb"));
   const index: ITip = prepareTip(chainOf("Index"));
-  const readTips: IAutoMovieSkeletonPoseResolution.ITupleReader =
+  const readTips: ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> =
     body.poseResolution.prepareTuples(
       side === "left"
         ? ["leftThumbDistal", "leftIndexDistal"]

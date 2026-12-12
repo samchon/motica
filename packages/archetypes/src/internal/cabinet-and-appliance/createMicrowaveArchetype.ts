@@ -13,7 +13,7 @@ import { microwaveApplianceConstruction } from "./microwaveApplianceConstruction
 export function createMicrowaveArchetype(
   params: AutoMovieArchetypeMicrowave.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeMicrowave.Affordance,
   AutoMovieArchetypeMicrowave.Dimension
 > {

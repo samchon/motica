@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
+import { requireGeometryValue as admitted } from "../internal/test/engine/geometry/requireGeometryValue";
 
 import {
   AutoMovieEngineConstruction,
@@ -59,10 +60,10 @@ describe("AutoMovieEngineLoftStations.bisect", (): void => {
     function departures(stations: readonly number[]): number[] {
       return stations.slice(1).map((b: number, i: number): number => {
         const a: number = stations[i]!;
-        const ra: V3[] = AutoMovieEngineLoftChain.ring(chain, a, probes);
-        const rb: V3[] = AutoMovieEngineLoftChain.ring(chain, b, probes);
+        const ra: V3[] = admitted(AutoMovieEngineLoftChain.ring(chain, a, probes));
+        const rb: V3[] = admitted(AutoMovieEngineLoftChain.ring(chain, b, probes));
         return Math.max(
-          ...AutoMovieEngineLoftChain.ring(chain, (a + b) / 2, probes).map(
+          ...admitted(AutoMovieEngineLoftChain.ring(chain, (a + b) / 2, probes)).map(
             (p: V3, k: number): number =>
               Math.hypot(
                 p[0] - (ra[k]![0] + rb[k]![0]) / 2,
@@ -76,12 +77,12 @@ describe("AutoMovieEngineLoftStations.bisect", (): void => {
 
     // 1.
     for (const tolerance of [0.1, 0.01]) {
-      const stations: number[] = AutoMovieEngineLoftStations.bisect(
+      const stations: number[] = admitted(AutoMovieEngineLoftStations.bisect(
         chain,
         first,
         last,
         tolerance,
-      );
+      ));
       assert.deepEqual(chain.layers
           .map((l: IAutoMovieLoftChain.ILayer): number => l.y)
           .filter((y: number): boolean => !stations.includes(y)), [], `${tolerance} layers are stations`);
@@ -89,12 +90,12 @@ describe("AutoMovieEngineLoftStations.bisect", (): void => {
     }
 
     // 2.
-    const fine: number[] = AutoMovieEngineLoftStations.bisect(
+    const fine: number[] = admitted(AutoMovieEngineLoftStations.bisect(
       chain,
       first,
       last,
       0.01,
-    );
+    ));
     assert.ok(departures(
         fine.filter(
           (_: number, i: number): boolean =>

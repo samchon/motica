@@ -9,10 +9,11 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import { ZERO } from "../../reference-frames/ZERO";
 import { slider } from "./slider";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HALF: number = Math.SQRT1_2;
 // A pin sliding 20 mm along its +X, a quarter turn about +Z: +X along +Y.
@@ -48,25 +49,21 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   );
 }
 
-function refused(run: () => unknown): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "fastener.articulation" &&
-      error.value === "pin",
-  );
+function refused(run: () => Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "fastener.articulation");
+  assert.equal(error.value, "pin");
 }
 
 describe("slider", () => {
   test("reads the slider, its travel and its turned +X", () => {
-    const pin = slider(reader(PIN), "pin");
+    const pin = requireMotionValue(slider(reader(PIN), "pin"));
     assert.equal(pin.site, PIN);
     assert.equal(pin.travel, 0.02);
     near(pin.axis, { x: 0, y: 1, z: 0 });
     // An explicit zero reverse stop still travels from zero.
-    slider(reader({ ...PIN, reverse: 0 }), "pin");
+    requireMotionValue(slider(reader({ ...PIN, reverse: 0 }), "pin"));
   });
 
   test("refuses a part without an independent positive travel from zero", () => {

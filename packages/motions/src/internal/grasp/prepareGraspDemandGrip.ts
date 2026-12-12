@@ -17,7 +17,7 @@ import { prepareHumanHeldGrasped } from "./prepareHumanHeldGrasped";
 /**
  * The grip a candidate grasp would take on a prop, as an action asked for its
  * demands reads it: the prop rigid in the hand the arm shows for the
- * candidate, read as a held tool (`readStrikingHeldTool`), with the posture the
+ * candidate, read as a held tool (`readStrikingHeldFrame`), with the posture the
  * grasping action leaves the body in.
  * Parameter context: The grasping action's context.
  * Parameter prop: The prop.
@@ -53,8 +53,8 @@ export function prepareGraspDemandGrip(
       side,
       tool: (
         points: IAutoMovieMotionHumanStrikingHeld.IPoints,
-      ): IAutoMovieMotionHumanStrikingHeld.ITool =>
-        readStrikingHeldFrame(grasped, points),
+      ): ReturnType<typeof readStrikingHeldFrame> =>
+        readStrikingHeldFrame(grasped, points, context.offset),
       posture,
     };
   };

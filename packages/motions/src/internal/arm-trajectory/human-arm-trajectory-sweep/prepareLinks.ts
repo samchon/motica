@@ -9,10 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import {
-  prepareFixedArmCollisionSolid,
-  type IPlacedHumanArmColliders,
-} from "../../arm-shape/HumanArmShapes";
+import type { IPlacedHumanArmColliders } from "../../arm-shape/HumanArmShapes";
 import { prepareHumanLinkCertificateCertify } from "../../limb-chain-placement/prepareHumanLinkCertificateCertify";
 import type { HumanArmTrajectoryBox } from "../clearance/HumanArmTrajectoryBox";
 import type { IHumanArmSweepStepNear } from "../clearance/IHumanArmSweepStepNear";
@@ -219,7 +216,7 @@ export function prepareLinks(
           ),
           index: shape,
           shape: s,
-          fixedSolid: prepareFixedArmCollisionSolid(frame, shape),
+          fixedSolid: c.fixedSolid(s),
           related: audited.map(
             (part: number): boolean => frame.related[part]?.[s.part] === true,
           ),
@@ -432,26 +429,7 @@ export function prepareLinks(
         }
         close[p] = closeForLink;
       }
-      const casts: boolean = parts.some(
-    (link, i) =>
-      link.solids.length !== 0 &&
-      close[i]!.some(
-        ({ shape }) => !c.rested(a, k, link.probes[0]!, shape.bone),
-      ),
-  );
-
-  // The first cast frame uses the same part solids that screened the cast.
-      const steps: IHumanArmTrajectoryLinksStep[] = casts
-    ? frames.map(
-        (at: number, i: number): IHumanArmTrajectoryLinksStep => ({
-          at,
-          solids:
-            i === 0
-              ? places.map((p: number) => parts[p]?.solids)
-              : shaped[i - 1]!(placed[at]!, colliders?.(at)),
-        }),
-      )
-    : [];
+      let steps: IHumanArmTrajectoryLinksStep[] | undefined;
       for (let p: number = 0; p < parts.length; ++p) {
         const link: IHumanArmTrajectoryLinksLink = parts[p]!;
         for (const shape of close[p]!) {
@@ -463,8 +441,20 @@ export function prepareLinks(
             link.probes[0]!,
             shape.shape.bone,
           );
+          const casts: boolean = !rested && link.solids.length !== 0;
+          // The first admitted cast uses the same first-frame solids as the link.
+          if (casts)
+            steps ??= frames.map(
+              (at: number, i: number): IHumanArmTrajectoryLinksStep => ({
+                at,
+                solids:
+                  i === 0
+                    ? places.map((p: number) => parts[p]?.solids)
+                    : shaped[i - 1]!(placed[at]!, colliders?.(at)),
+              }),
+            );
           const solid: AutoMovieEnginePhysicsGjkTypes.ISolid | undefined =
-        rested || link.solids.length === 0 ? undefined : shape.fixedSolid();
+            casts ? shape.fixedSolid() : undefined;
 
       // The cast's certified clearance, metres; negative infinity where
       // no cast is read.
@@ -474,7 +464,7 @@ export function prepareLinks(
               : certify[p]!(
                   castHumanArmLink(
                     shape.carries,
-                    steps,
+                    steps!,
                     link.part,
                     from,
                     through,
@@ -494,7 +484,7 @@ export function prepareLinks(
           const bound: AutoMovieEngineMotionBound.IWindow | undefined =
         solid === undefined || frames.length <= 2
           ? undefined
-          : shape.bound(steps, link.part);
+          : shape.bound(steps!, link.part);
           let anchor: number = -1;
           let margin: number = 0;
           for (let i: number = 0; i + 1 < frames.length; ++i) {

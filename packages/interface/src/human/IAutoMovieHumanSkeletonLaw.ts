@@ -15,6 +15,11 @@ import type { IAutoMovieHumanTrunkLandmarks } from "./IAutoMovieHumanTrunkLandma
  * AutoMovieHumanSkeletonLaw in Human.
  */
 export namespace IAutoMovieHumanSkeletonLaw {
+  /** Body inputs whose attached arm requests have an admitted shoulder. */
+  export interface IAdmittedBodyInputs extends IBodyInputs {
+    /** Already admitted arm rest supplier. */
+    limbs?: IAutoMovieHumanLimbRest.IAdmittedOutput;
+  }
   /**
    * Bind bones and the identical pure hand records from which their joints were
    * placed.

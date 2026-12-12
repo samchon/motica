@@ -1,11 +1,10 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanTrace } from "../../authoring/AutoMovieMotionHumanTrace";
 import type { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
@@ -15,10 +14,10 @@ import type { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotio
  */
 export function everydaySwipeTouchscreen(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanEveryday.ISwipeTouchscreen>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { prop, screen, from, to, hand = "right", duration = 0.2851, approach, withdraw }: AutoMovieMotionHumanEveryday.ISwipeTouchscreen =
     context.params;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "touchIn" | "touchOut" | "withdrawn">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach, fixed: true, event: false },
       { name: "touchIn", length: duration, fixed: true },
@@ -26,7 +25,9 @@ export function everydaySwipeTouchscreen(
       { name: "withdrawn", length: 0 },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -41,8 +42,12 @@ export function everydaySwipeTouchscreen(
       }),
     ],
     decisive: "touchOut",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [{ target: "any", window: { start: "withdrawn", end: 1 } }],
     }),
   });
+  return clock.warnings === undefined ? prepared : {
+    ...prepared,
+    warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
+  };
 }

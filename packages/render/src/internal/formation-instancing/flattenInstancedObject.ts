@@ -1,4 +1,5 @@
 import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
+import type { IAutoMovieConstraintError, IAutoMovieResult } from "@automovie/interface";
 import { collectSceneMeshes } from "../scene-assembly/collectSceneMeshes";
 import type { IInstancedModelRepresentation } from "./IInstancedModelRepresentation";
 import { flattenRigidParts } from "./flattenRigidParts";
@@ -13,10 +14,12 @@ import { flattenRigidParts } from "./flattenRigidParts";
 export function flattenInstancedObject(
   built: IAutoMovieRenderModelObject,
   owner: string = "Loaded instanced runtime model",
-): IInstancedModelRepresentation<null> {
+  path?: string,
+): IAutoMovieResult<IInstancedModelRepresentation<null>, IAutoMovieConstraintError, null> {
   built.object.updateMatrixWorld(true);
-  return {
-    ...flattenRigidParts(collectSceneMeshes(built.object), owner),
-    cycle: null,
-  };
+  const flattened: ReturnType<typeof flattenRigidParts> =
+    flattenRigidParts(collectSceneMeshes(built.object), owner, path);
+  return flattened.success
+    ? { ...flattened, value: { ...flattened.value, cycle: null } }
+    : flattened;
 }

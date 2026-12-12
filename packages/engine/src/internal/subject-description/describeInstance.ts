@@ -9,11 +9,9 @@ import {
 } from "@automovie/interface";
 
 import { prepareInstanceSlot } from "../population-runtime/prepareInstanceSlot";
-import { normalize } from "../rotation/quaternion/normalize";
 import { subjectMaterials } from "../subject-geometry/subjectMaterials";
 import { subjectPlacedBounds } from "../subject-geometry/subjectPlacedBounds";
 import { address } from "./address";
-import { yaw } from "./yaw";
 
 export function describeInstance(
   set: IAutoMovieCompiledInstanceSet,
@@ -24,26 +22,17 @@ export function describeInstance(
   points: (model: IAutoMovieModel) => readonly IAutoMovieVector3[],
 ): IAutoMovieSubjectDescription {
   const member: IAutoMovieInstanceSlot = prepareInstanceSlot(set)(slot);
-  const prototype: string = member.prototype ?? "default";
   const choice: IAutoMovieCompiledInstancePrototype | undefined =
-    set.prototypes?.find(
+    set.prototypes.find(
       (entry: IAutoMovieCompiledInstancePrototype): boolean =>
-        entry.id === prototype,
+        entry.id === member.prototype,
     );
   const model: string | null =
     (choice?.lod ?? set.lod)[0]?.runtimeModel ?? null;
   const transform: IAutoMovieTransform = {
     translation: member.position,
-    rotation:
-      member.rotation ??
-      normalize(
-        yaw(set.facingDeg),
-      ),
-    scale: member.scale3 ?? {
-      x: member.scale,
-      y: member.scale,
-      z: member.scale,
-    },
+    rotation: member.rotation,
+    scale: member.scale3,
   };
   const runtime: IAutoMovieModel | undefined =
     model === null ? undefined : models.get(model);
@@ -52,7 +41,7 @@ export function describeInstance(
     revision,
     id: member.node,
     kind: "instance",
-    semanticKind: prototype,
+    semanticKind: member.prototype,
     name: member.node,
     prototype: model === null ? null : address("prototype", model),
     placement: member.node,

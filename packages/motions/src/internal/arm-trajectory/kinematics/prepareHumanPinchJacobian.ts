@@ -51,6 +51,7 @@ export function prepareHumanPinchJacobian(
       hasLimit(constraint?.swingDeg) ||
       hasLimit(constraint?.swingTwist) ||
       hasLimit(constraint?.abductionFlexed) ||
+      hasLimit(constraint?.twistFlexed) ||
       (hasLimit(range) && range.min === range.max)
     )
       return;

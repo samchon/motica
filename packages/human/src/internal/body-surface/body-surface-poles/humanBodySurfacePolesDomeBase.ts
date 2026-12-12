@@ -1,5 +1,7 @@
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieHumanSurfacePole,
   IAutoMovieLoftChain,
@@ -27,22 +29,24 @@ export function humanBodySurfacePolesDomeBase(
   context: IAutoMovieHumanSurfaceContext,
   target: IAutoMovieLoftChain,
   end: "top" | "bottom",
-): number | null {
-  if (humanBodySurfaceReadCapHeight(target, end) !== null) return null;
+): IAutoMovieResult<number | null, IAutoMovieGeometryError, null> {
+  if (humanBodySurfaceReadCapHeight(target, end) !== null) return { success: true, value: null };
   const calibrated: IAutoMovieHumanSurfacePole | undefined =
     context.poles.get(target.name + ":" + end);
-  if (calibrated?.critical !== true) return null;
+  if (calibrated?.critical !== true) return { success: true, value: null };
   const layers: readonly IAutoMovieLoftChain.ILayer[] = target.layers;
   const probes: number[] = Array.from(
     { length: 32 },
     (_: unknown, i: number): number => (2 * Math.PI * i) / 32,
   );
-  function measure(y: number): [number, [number, number, number]] {
-    const ring: [number, number, number][] = AutoMovieEngineLoftChain.ring(
-      target,
-      y,
-      probes,
-    );
+  const warnings: IAutoMovieGeometryError[] = [];
+  const radii: number[] = [];
+  const centres: [number, number, number][] = [];
+  for (const layer of layers) {
+    const sampled: ReturnType<typeof AutoMovieEngineLoftChain.ring> = AutoMovieEngineLoftChain.ring(target, layer.y, probes);
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success) return { ...sampled, warnings };
+    const ring: [number, number, number][] = sampled.value;
     const c: [number, number, number] = [0, 1, 2].map(
       (k: number): number =>
         ring.reduce(
@@ -56,11 +60,9 @@ export function humanBodySurfacePolesDomeBase(
           sum + Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]),
         0,
       ) / ring.length;
-    return [radius, c];
+    centres.push(c);
+    radii.push(radius);
   }
-  const radii: number[] = layers.map(
-    (l: IAutoMovieLoftChain.ILayer): number => measure(l.y)[0],
-  );
   const sorted: number[] = [...radii].sort(
     (a: number, b: number): number => a - b,
   );
@@ -68,16 +70,18 @@ export function humanBodySurfacePolesDomeBase(
   const order: number[] = layers.map((_: unknown, k: number): number =>
     end === "bottom" ? k : layers.length - 1 - k,
   );
-  if (radii[order[0]!]! >= floor) return null;
+  if (radii[order[0]!]! >= floor) return { success: true, value: null, warnings };
   const k: number | undefined = order.find(
     (i: number): boolean => radii[i]! >= floor,
   );
-  if (k === undefined || k === order[order.length - 1]) return null;
-  const [radius, centre] = measure(layers[k]!.y);
+  if (k === undefined || k === order[order.length - 1]) return { success: true, value: null, warnings };
+  const radius: number = radii[k]!;
+  const centre: [number, number, number] = centres[k]!;
   const apex: number = Math.hypot(
     calibrated.point[0] - centre[0],
     calibrated.point[1] - centre[1],
     calibrated.point[2] - centre[2],
   );
-  return apex >= HUMAN_BODY_SURFACE_POLES_ASPECT * radius ? layers[k]!.y : null;
+  const value: number | null = apex >= HUMAN_BODY_SURFACE_POLES_ASPECT * radius ? layers[k]!.y : null;
+  return { success: true, value, warnings };
 }

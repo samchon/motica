@@ -2,8 +2,8 @@ import type {
   AutoMovieMotionHumanActionKey,
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
+import type { HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Locate a refusal by the overlay's placement order among actions of its id.
@@ -11,9 +11,9 @@ import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRe
 export function locate(
   person: IAutoMovieMotionHumanSegment.IPerson,
   overlay: IAutoMovieMotionHumanSegment.IOverlay,
-  error: AutoMovieMotionHumanRefusal,
+  error: HumanMotionAbort,
   act: AutoMovieMotionHumanActionKey = overlay.name,
-): ReturnType<AutoMovieMotionHumanRefusal["locate"]> {
+): ReturnType<HumanMotionAbort["locate"]> {
   return error.locate({
     performer: person.performer.subject,
     act,

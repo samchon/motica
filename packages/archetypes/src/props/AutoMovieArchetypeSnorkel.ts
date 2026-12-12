@@ -18,13 +18,12 @@ export namespace AutoMovieArchetypeSnorkel {
    * @param params Optional subject ID and fixed dimensions.
    * @param seed Draws omitted dimensions within their bands. Omit it to use a
    *   0.36 m barrel and 0.15 kg mass.
-   * @returns The snorkel with its mounting and open-end sockets.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed value outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSnorkel.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSnorkel.Affordance,
     AutoMovieArchetypeSnorkel.Dimension
   > {

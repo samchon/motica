@@ -1,9 +1,12 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieInspectionSweepProps,
   IAutoMovieInspectionSweepUnit,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { refuseCaptureAdmission } from "../capture-host/refuseCaptureAdmission";
 import { matchInspectionPath } from "../inspection-identity/matchInspectionPath";
 import { COLLISION_AXES } from "./COLLISION_AXES";
 import { corner } from "./corner";
@@ -28,7 +31,7 @@ import { corner } from "./corner";
  * within the margin has an empty `neighbours`, so its neighbour cell equals its
  * alone cell and a planner need not draw it twice.
  *
- * It throws for a negative margin, a box whose corners are not ordered and
+ * It reports a negative margin, a box whose corners are not ordered and
  * a pattern that matches no object.
  *
  * ```ts
@@ -41,14 +44,20 @@ import { corner } from "./corner";
  */
 export function expandInspectionSweep(
   props: IAutoMovieInspectionSweepProps,
-): IAutoMovieInspectionSweepUnit[] {
-  if (props.margin < 0)
-    throw new Error(`Sweep margin ${props.margin} is negative`);
-  for (const object of props.objects)
+): IAutoMovieResult<IAutoMovieInspectionSweepUnit[], IAutoMovieCaptureAdmissionError, null> {
+  if (!Number.isFinite(props.margin) || props.margin < 0)
+    return refuseCaptureAdmission(
+      "selection", "margin", props.margin, "A finite nonnegative sweep margin.",
+      `Sweep margin ${props.margin} is negative`, "Choose a nonnegative distance in metres.",
+    );
+  for (const [index, object] of props.objects.entries())
     for (const axis of COLLISION_AXES)
       if (object.min[axis] > object.max[axis])
-        throw new Error(
+        return refuseCaptureAdmission(
+          "selection", `objects[${index}]`, { axis, path: object.path, min: object.min[axis], max: object.max[axis] },
+          "An ordered world-space box along every axis.",
           `Sweep object "${object.path}" has no ordered box along ${axis}`,
+          "Give the drawable its original ordered bounding box.",
         );
 
   // A unit is a matched path whose parents are not matched.
@@ -67,9 +76,13 @@ export function expandInspectionSweep(
     if (!units.includes(unit)) units.push(unit);
   }
   if (units.length === 0)
-    throw new Error(`Sweep pattern "${props.pattern}" matches no object`);
+    return refuseCaptureAdmission(
+      "selection", "pattern", props.pattern, "At least one matching drawable.",
+      `Sweep pattern "${props.pattern}" matches no object`,
+      "Choose a pattern matching a path in the subject.",
+    );
 
-  return units.map(
+  const value: IAutoMovieInspectionSweepUnit[] = units.map(
     (unit: string): { unit: string; alone: string[]; neighbours: string[] } => {
       function inside(path: string): boolean {
         return unit === "" || path === unit || path.startsWith(`${unit}/`);
@@ -94,4 +107,5 @@ export function expandInspectionSweep(
       return { unit, alone: [unit], neighbours };
     },
   );
+  return { success: true, value };
 }

@@ -8,6 +8,10 @@ export interface IAutoMoviePruningEnvelopeSphere {
   /** Centre in the recipe frame. */
   center: IAutoMovieVector3;
 
-  /** Strictly positive radius in metres. */
+  /**
+   * Strictly positive radius in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

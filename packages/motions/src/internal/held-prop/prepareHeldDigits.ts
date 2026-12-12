@@ -8,6 +8,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieHumanDigitGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanHeld,
@@ -15,13 +16,14 @@ import type {
   IAutoMovieMotionPropDrive,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The holding hand's digits kept on the moving contacts of a held prop's driven
@@ -51,9 +53,11 @@ export function prepareHeldDigits(
   held: IAutoMovieMotionHumanHeld.IHeld,
   drive: readonly IAutoMovieMotionHumanHeldWork.IDrive[],
   drives: readonly IAutoMovieMotionPropDrive[],
-): (
-  t: number,
-) => Partial<Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>> {
+): IAutoMovieResult<
+  (t: number) => Partial<Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>>,
+  IAutoMovieMotionError,
+  null
+> {
   const bones: IAutoMovieResolvedBones = preparePoseBones(context.body)(
     context.entry.pose,
   );
@@ -65,21 +69,22 @@ export function prepareHeldDigits(
     "grip",
   )().point;
   const worked: IWorked[] = [];
-  drive.forEach((d: IAutoMovieMotionHumanHeldWork.IDrive, k: number): void => {
-    if (d.by === undefined) return;
+  for (const [k, d] of drive.entries()) {
+    if (d.by === undefined) continue;
     function find(id: string): IAutoMovieAffordance | undefined {
       return held.affordances.find(
         (a: IAutoMovieAffordance): boolean => a.id === id,
       );
     }
-    const joint: IAutoMovieAffordance = find(d.articulation)!;
+    const joint: IAutoMovieAffordance | undefined = find(d.articulation);
     const site: IAutoMovieAffordance | undefined = find(d.by.site);
     if (
       site === undefined ||
       site.rides !== d.articulation ||
+      joint === undefined ||
       (joint.kind !== "hinge" && joint.kind !== "slider")
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "affordance",
         axis: "drive",
         value: d.by.site,
@@ -93,7 +98,7 @@ export function prepareHeldDigits(
         },
         reason: `a digit works ${d.articulation} only on a contact that rides it, a hinge or a slider`,
         fix: "name a contact riding the driven hinge or slider",
-      });
+      }, context.offset);
     const digit: AutoMovieHumanDigit = DIGITS[held.side][d.by.digit];
     // The pad's place in the hand's frame as the work begins.
     const surface: IAutoMovieMotionHumanHand.IFrame = humanHandPrepareFrame(
@@ -134,10 +139,10 @@ export function prepareHeldDigits(
       turning,
       start: drives[k]!.travel(0),
     });
-  });
-  return (
+  }
+  function value(
     t: number,
-  ): Partial<Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>> => {
+  ): Partial<Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>> {
     const goals: Partial<
       Record<AutoMovieHumanDigit, IAutoMovieHumanDigitGoal>
     > = {};
@@ -164,7 +169,8 @@ export function prepareHeldDigits(
       };
     }
     return goals;
-  };
+  }
+  return { success: true, value };
 }
 
 /**

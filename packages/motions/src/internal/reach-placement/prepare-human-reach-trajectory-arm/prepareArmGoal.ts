@@ -1,5 +1,7 @@
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmTarget,
   IAutoMovieMotionHumanPosture,
@@ -8,6 +10,8 @@ import type {
 
 import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHumanBend";
 import { prepareHumanArmTargetGoal } from "../../arm-targeting/prepareHumanArmTargetGoal";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
 import type { IHumanReachTrajectoryGoal } from "../IHumanReachTrajectoryGoal";
 import { prepareFreeHumanReach } from "../prepareFreeHumanReach";
 import { rested } from "./rested";
@@ -25,14 +29,14 @@ export function prepareArmGoal(
   posture: IAutoMovieMotionHumanPosture,
   t: number,
   target: Omit<IAutoMovieMotionHumanArmTarget.ITarget, "curl">,
-) => IAutoMovieHumanLimbGoal {
+) => IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
   const goalOf: ReturnType<typeof prepareHumanArmTargetGoal> =
     prepareHumanArmTargetGoal(context.body, props.side);
-  const own: { restsOwn?: IAutoMovieHumanLimbGoal.OwnRests } = rested(
+  const own: ReturnType<typeof rested> = rested(
     context,
     props,
   );
-  const free = prepareFreeHumanReach(context, props);
+  const free: ReturnType<typeof prepareFreeHumanReach> = prepareFreeHumanReach(context, props);
   const rule: IAutoMovieMotionHumanReach.IElbow["type"] | undefined =
     props.bend?.type;
   if (rule === "level" || rule === "forearmLevel") {
@@ -45,19 +49,26 @@ export function prepareArmGoal(
       posture: IAutoMovieMotionHumanPosture,
       t: number,
       target: Omit<IAutoMovieMotionHumanArmTarget.ITarget, "curl">,
-    ): IAutoMovieHumanLimbGoal => {
+    ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
       const goal: IAutoMovieHumanLimbGoal = goalOf(target);
-      return {
-        ...goal,
-        bend: bend({
-          posture,
-          point: goal.point,
-          ...(goal.rotation === undefined ? {} : { rotation: goal.rotation }),
-        }),
-        elbow: "placed",
-        ...own,
-        ...free(t, target.point, target.rotation),
-      };
+      const placed: ReturnType<typeof bend> = bend({
+        posture,
+        point: goal.point,
+        ...(goal.rotation === undefined ? {} : { rotation: goal.rotation }),
+      });
+      if (!placed.success) return locateHumanFrameFailure(placed, context.subject, context.offset + t);
+      const freedom: ReturnType<typeof free> = free(t, target.point, target.rotation);
+      if (!freedom.success) return withContactWarnings(freedom, placed);
+      return withContactWarnings({
+        ...freedom,
+        value: {
+          ...goal,
+          bend: placed.value,
+          elbow: "placed",
+          ...own,
+          ...freedom.value,
+        },
+      }, placed);
     };
   }
   const elbow: Pick<IAutoMovieHumanLimbGoal, "elbow"> =
@@ -66,10 +77,17 @@ export function prepareArmGoal(
     _posture: IAutoMovieMotionHumanPosture,
     t: number,
     target: Omit<IAutoMovieMotionHumanArmTarget.ITarget, "curl">,
-  ): IAutoMovieHumanLimbGoal => ({
-    ...goalOf(target),
-    ...elbow,
-    ...own,
-    ...free(t, target.point, target.rotation),
-  });
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
+    const freedom: ReturnType<typeof free> = free(t, target.point, target.rotation);
+    if (!freedom.success) return freedom;
+    return {
+      ...freedom,
+      value: {
+        ...goalOf(target),
+        ...elbow,
+        ...own,
+        ...freedom.value,
+      },
+    };
+  };
 }

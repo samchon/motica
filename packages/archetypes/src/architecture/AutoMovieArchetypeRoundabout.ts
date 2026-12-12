@@ -19,13 +19,12 @@ export namespace AutoMovieArchetypeRoundabout {
    *
    * @param params Fixed dimensions.
    * @param seed The seed for any unfixed dimension.
-   * @returns The roundabout's base.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRoundabout.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRoundabout.Affordance,
     AutoMovieArchetypeRoundabout.Dimension
   > {

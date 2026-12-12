@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanQueueAdvance,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { half as humanCrowdHalf } from "../gait-admission/human-crowd/half";
 import { HUMAN_QUEUE_LINE_TOLERANCE as LINE_TOLERANCE } from "./HUMAN_QUEUE_LINE_TOLERANCE";
 import type { IMember as IHumanQueueMarksMember } from "./human-queue-marks/IMember";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Admit a single-file service queue's release (`humanQueueAdvance`): the queue
@@ -19,8 +21,7 @@ import type { IMember as IHumanQueueMarksMember } from "./human-queue-marks/IMem
  * @param members The queue's members, head first.
  * @param request The release's exit and wait.
  * @returns Each member's distance along the queue line from the head toward the
- * exit, metres.
- * @throws {AutoMovieMotionHumanRefusal} If the queue is empty, the wait is negative or not a
+ * exit in metres, or a finding if the queue is empty, the wait is negative or not a
  * number, the exit is not a distinct mark at the head's level, a rank is off
  * the line or not fully performed, or two neighbours are out of order or too
  * close at either layout.
@@ -28,10 +29,10 @@ import type { IMember as IHumanQueueMarksMember } from "./human-queue-marks/IMem
 export function humanQueueMarks(
   members: readonly IHumanQueueMarksMember[],
   request: Pick<IAutoMovieMotionHumanQueueAdvance, "exit" | "delay">,
-): number[] {
+): IAutoMovieResult<number[], IAutoMovieMotionError, null> {
   const head: IHumanQueueMarksMember | undefined = members[0];
   if (head === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "queue",
       value: 0,
@@ -41,7 +42,7 @@ export function humanQueueMarks(
 
   const wait: number = request.delay ?? 0;
   if (wait < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "wait",
       value: wait,
@@ -57,7 +58,7 @@ export function humanQueueMarks(
     distance <= LINE_TOLERANCE ||
     Math.abs(request.exit.y - origin.y) > LINE_TOLERANCE
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       performer: head.subject,
       axis: "exit",
@@ -70,8 +71,8 @@ export function humanQueueMarks(
   // Project once so both sets of standing marks share the same queue axis.
   const x: number = dx / distance;
   const z: number = dz / distance;
-  const marks: number[] = members.map(
-    (member: IHumanQueueMarksMember): number => {
+  const marks: number[] = [];
+  for (const member of members) {
       const at: IAutoMovieVector3 = member.place.at;
       const offsetX: number = at.x - origin.x;
       const offsetZ: number = at.z - origin.z;
@@ -80,7 +81,7 @@ export function humanQueueMarks(
         Math.abs(at.y - origin.y) > LINE_TOLERANCE ||
         Math.abs(offsetX * z - offsetZ * x) > LINE_TOLERANCE
       )
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "participant",
           performer: member.subject,
           axis: "queue",
@@ -89,9 +90,8 @@ export function humanQueueMarks(
             "every rank needs a full performer standing on the same level queue line",
           fix: "place this performer on the queue line and set its detail to full",
         });
-      return offsetX * x + offsetZ * z;
-    },
-  );
+      marks.push(offsetX * x + offsetZ * z);
+  }
 
   // Check both layouts, because a different pair occupies each gap after release.
   for (let rank: number = 1; rank < members.length; ++rank) {
@@ -102,7 +102,7 @@ export function humanQueueMarks(
       (rank === 1 ? distance : marks[rank - 2]!) - marks[rank - 1]!;
     const minimum: number = humanCrowdHalf(ahead) + humanCrowdHalf(member);
     if (Math.min(before, after) < minimum)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "participant",
         performer: member.subject,
         axis: "queue",
@@ -112,5 +112,5 @@ export function humanQueueMarks(
         fix: "order the queue head-first and separate the marks, including the exit",
       });
   }
-  return marks;
+  return { success: true, value: marks };
 }

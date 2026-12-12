@@ -38,7 +38,7 @@ describe("entity snake serpentine", () => {
     };
     const result: ReturnType<typeof snakeSerpentine> =
       snakeSerpentine(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) assert.fail(result.errors.map(({ path, reason }) => `${path}: ${reason}`).join("\n"));
 
     const preparedReads: number = phaseReads;
     const entry: IAutoMovieRigidTransform[] = result.value.at(0);
@@ -80,13 +80,14 @@ describe("entity snake serpentine", () => {
       snakeSerpentine({ ...props, winding: -0.001 });
     predicate(
       "negative winding reports the feasible angle range",
-      !refused.success &&
-        refused.type === "amplitude" &&
-        refused.axis === "winding" &&
-        refused.value === -0.001 &&
-        refused.feasible?.type === "range" &&
-        refused.feasible.minimum === 0 &&
-        refused.feasible.maximum === 180,
+      !refused.success && refused.errors.some((error) =>
+        error.cause === "amplitude" &&
+        error.axis === "winding" &&
+        error.value === -0.001 &&
+        error.feasible?.kind === "range" &&
+        error.feasible.minimum === 0 &&
+        error.feasible.maximum === 180,
+      ),
     );
   });
 });

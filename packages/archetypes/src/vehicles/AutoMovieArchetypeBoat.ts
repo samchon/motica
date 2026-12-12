@@ -45,14 +45,13 @@ export namespace AutoMovieArchetypeBoat {
    *   choices and fixed dimensions. A `launch` uses its dedicated hull.
    * @param seed Chooses omitted catalogue values and draws dimensions. Omit it
    *   to use the first available entries and band midpoints.
-   * @returns The hull and the contacts supplied by its kind.
-   * @throws {AutoMovieArchetypeRefusal} For an inadmissible catalogue choice
-   *   used by the kind or a fixed value the kind cannot use.
+   * @returns The hull and its contacts, or independent findings for its
+   *   catalogue choices and authored values.
    */
   export function create(
     params: AutoMovieArchetypeBoat.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBoat.Affordance,
     AutoMovieArchetypeBoat.Dimension
   > {

@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionClock,
-  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPerformanceAim,
   IAutoMovieMotionHumanOperateDrive,
   IAutoMovieMotionHumanStrikingHeld,
 } from "@automovie/interface";
@@ -10,7 +10,7 @@ import type {
  */
 export type IOperateHandProps = {
   clock: IAutoMovieMotionClock;
-  place: ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>>;
+  place: IAutoMovieMotionHumanPerformanceAim.IResult;
   part: IAutoMovieMotionHumanOperateDrive.IPart | undefined;
   hinge: IAutoMovieMotionHumanOperateDrive.IHinge | undefined;
   inserted: IAutoMovieMotionHumanStrikingHeld.ITool | undefined;

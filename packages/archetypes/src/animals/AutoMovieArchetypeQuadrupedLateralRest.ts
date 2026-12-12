@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import { planQuadrupedLateralRestArchetype } from "../internal/articulated-placement/planQuadrupedLateralRestArchetype";
 import type { AutoMovieArchetypeQuadrupedLateralRestPlan } from "./AutoMovieArchetypeQuadrupedLateralRestPlan";
@@ -17,15 +19,18 @@ export namespace AutoMovieArchetypeQuadrupedLateralRest {
    * @param params Explicit rolling shape, direction and durations for this
    *   take.
    * @returns One seekable rest performance with the lateral and return cues on
-   *   its own clock.
-   * @throws {RangeError} For inconsistent time, geometry or support at the held
-   *   side.
+   *   its own clock. A refusal retains the admitted sternal clip when one is
+   *   available.
    */
   export function plan<Id extends string, D extends string>(
     animal: AutoMovieArchetype<Id, D>,
     restParams: AutoMovieArchetypeQuadrupedRestPlan.IParams,
     params: AutoMovieArchetypeQuadrupedLateralRestPlan.IParams,
-  ): AutoMovieArchetypeQuadrupedLateralRestPlan.IClip<Id, D> {
+  ): IAutoMovieResult<
+    AutoMovieArchetypeQuadrupedLateralRestPlan.IClip<Id, D>,
+    IAutoMovieArchetypeError,
+    AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, D> | null
+  > {
     return planQuadrupedLateralRestArchetype<Id, D>(animal, restParams, params);
   }
 }

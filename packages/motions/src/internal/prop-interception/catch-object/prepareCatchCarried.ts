@@ -20,7 +20,7 @@ import { prepareCatchBodyAt } from "./prepareCatchBodyAt";
  */
 export function prepareCatchCarried(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCatchObject.IParams>,
-  moving: IAutoMovieMotionHumanActionContext["carrier"],
+  moving: Pick<IAutoMovieMotionHumanActionContext.ICarrier, "posture"> | undefined,
   contact: number,
   stance?: IAutoMovieMotionHumanPosture,
 ): (

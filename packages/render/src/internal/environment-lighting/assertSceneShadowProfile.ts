@@ -1,7 +1,7 @@
 import { AutoMovieEngineRenderShadow } from "@automovie/engine";
 import type {
   IAutoMovieLight,
-  IAutoMovieSceneEnvironment,
+  IAutoMovieSceneShadows,
 } from "@automovie/interface";
 import * as THREE from "three";
 
@@ -14,11 +14,11 @@ import { readShadowLightSource } from "./readShadowLightSource";
  * scene projection; its light-array paths are not authored AST positions.
  * Area and ambient lights have no punctual shadow product. The caller
  * resolves effective renderer policy before any mutable pass state or GPU
- * allocation.
+ * allocation; null is a pass that draws no shadow map.
  */
 export function assertSceneShadowProfile(
   scene: THREE.Scene,
-  shadows: IAutoMovieSceneEnvironment["shadows"],
+  shadows: IAutoMovieSceneShadows | null,
 ): void {
   const lights: Pick<IAutoMovieLight, "id" | "type" | "castShadow">[] = [];
   scene.traverse((object: THREE.Object3D): void => {
@@ -34,6 +34,6 @@ export function assertSceneShadowProfile(
   });
   if (!profile.success)
     throw new Error(
-      "Unsupported shadow profile: " + JSON.stringify(profile.violations),
+      "Unsupported shadow profile: " + JSON.stringify(profile.errors),
     );
 }

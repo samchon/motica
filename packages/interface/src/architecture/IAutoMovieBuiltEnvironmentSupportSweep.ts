@@ -36,8 +36,9 @@ export namespace IAutoMovieBuiltEnvironmentSupportSweep {
    * proxy classifications rather than mesh-contact certificates. `groundY`
    * defaults to zero, and the point basis accompanies degenerate bounds.
    *
-   * Throws a `RangeError` when the tolerance is negative. Population-bound
-   * errors also propagate, including the unsupported `along-route` layout.
+   * A negative tolerance yields null and a range finding. A population
+   * that cannot be placed supplies its original findings and the sweep
+   * retains the other measured bodies.
    * `measured` counts resolved bodies, `compared` the candidate parts examined,
    * and `unresolved` lists the bodies that occupy no place.
    */

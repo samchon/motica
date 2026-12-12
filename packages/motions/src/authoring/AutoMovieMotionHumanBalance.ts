@@ -1,8 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBalance,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanTrunk,
 } from "@automovie/interface";
 
 import {
@@ -42,14 +40,12 @@ export namespace AutoMovieMotionHumanBalance {
    *
    * @param context The standing entry and its body.
    * @param by The nonzero distance in metres.
-   * @returns The heading and unsigned distance for a trunk lean.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding entry, or
-   *   `parameter` on `by` for zero travel or a shifted centre outside the support.
+   * @returns The heading and unsigned distance for a trunk lean, or findings for the entry, travel or support.
    */
   export function lateralShift(
     context: IAutoMovieMotionHumanActionContext,
     by: number,
-  ): Required<Pick<IAutoMovieMotionHumanTrunk.ILean, "toward" | "shift">> {
+  ): ReturnType<typeof prepareHumanBalanceLateralShift> {
     return prepareHumanBalanceLateralShift(context, by);
   }
 
@@ -128,27 +124,26 @@ export namespace AutoMovieMotionHumanBalance {
    * The family's centre must move monotonically along `axis` as the share
    * grows. The share is found on the centre's signed distance past `over`
    * along `axis` by the Illinois variant of regula falsi (Dowell and Jarratt
-   * 1971), one posture solve per step, until the centre lies within 0.1 mm of
-   * the point along the axis or a fixed budget of 30 steps is spent; the
-   * result depends only on the family, so it is the same on every run. Skill
+   * 1971), one posture solve per step, with a budget of 30 steps to bring the
+   * centre within 0.1 mm of the point along the axis. The result depends only
+   * on the family, so it is the same on every run. Skill
    * and seed change nothing here.
    *
    * Refusals: `base` (axis `posture`) when the centre lies on one side of the
-   * point at both ends of the family, so no member balances there; widen the
-   * family or move the point between its ends.
+   * point at both ends of the family or a sample never reaches the point
+   * within tolerance; use a continuous family that crosses the point.
    *
    * Source: static equilibrium of a body on a single support, its centre of
    * mass on the support's vertical.
    *
    * @param context The occurrence's context; its body sets the masses.
    * @param props The family, the point and the axis.
-   * @returns The poised share and its posture.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, as above.
+   * @returns The poised share and its posture, or `base` findings for a poor fit.
    */
   export function poise(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBalance.IPoise,
-  ): IAutoMovieMotionHumanBalance.IPoised {
+  ): ReturnType<typeof prepareHumanBalancePoise> {
     return prepareHumanBalancePoise(context, props);
   }
 
@@ -213,8 +208,7 @@ export namespace AutoMovieMotionHumanBalance {
    *
    * @param context The action's context.
    * @param props The window: two instants of the phases or a declared window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `by` when the centre lies
+   * @returns The part or `base` findings on `by` when the centre lies
    *   more than the shift range, 0.4 m, off the support
    *   at the window's opening, middle or close (fix: step under the load, or
    *   reach less).
@@ -224,7 +218,7 @@ export namespace AutoMovieMotionHumanBalance {
     props:
       | IAutoMovieMotionHumanBalance.IKeep<Instant>
       | IAutoMovieMotionHumanBalance.IKeepWindow,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanBalanceKeep<Instant>> {
     return prepareHumanBalanceKeep<Instant>(context, props);
   }
 
@@ -266,15 +260,14 @@ export namespace AutoMovieMotionHumanBalance {
    *
    * @param context The action's context.
    * @param props The phases, the force and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `force` when the lean the
+   * @returns The part or `base` findings on `force` when the lean the
    *   force needs at the window's opening is longer than the shift range,
    *   0.4 m (fix: brace with a step or take a smaller force).
    */
   export function leanInto<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBalance.ILeanInto<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanBalanceLeanInto<Instant>> {
     return prepareHumanBalanceLeanInto<Instant>(context, props);
   }
 }

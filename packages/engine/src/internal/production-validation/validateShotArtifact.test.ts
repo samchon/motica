@@ -42,7 +42,7 @@ describe("validateShotArtifact", (): void => {
   test("admits a structurally consistent shot against its staged scene and motion table", (): void => {
     assert.deepEqual(
       validateShotArtifact(VALID_SHOT, SCENE, new Set(["walk"])),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -65,7 +65,7 @@ describe("validateShotArtifact", (): void => {
     assert.equal(invalid.success, false);
     if (invalid.success) return;
 
-    const paths = invalid.violations.map((v) => v.path);
+    const paths = invalid.errors.map((v) => v.path);
     assert.ok(paths.includes("$input.scene"));
     assert.ok(paths.includes("$input.camera"));
     assert.ok(paths.includes("$input.duration"));

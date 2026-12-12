@@ -8,9 +8,10 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { posedQuadrupedBarrel } from "../quadruped-anatomy/posedQuadrupedBarrel";
 import { EQUINE_FOAL_UDDER_SHARE } from "./EQUINE_FOAL_UDDER_SHARE";
 import { udderEquineFoalArchetype } from "./udderEquineFoalArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("udderEquineFoalArchetype", (): void => {
-  const archetype = AutoMovieArchetypeHorse.create({ tack: "bare" }, 7);
+  const archetype = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 7));
   const identity = { translation: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 }, scale: { x: 1, y: 1, z: 1 } };
   const trunk = posedQuadrupedBarrel(archetype, "trunk");
   const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(trunk.to, trunk.from);

@@ -6,7 +6,11 @@ export interface IAutoMovieProductionCheckCaptureFrames {
    */
   readonly type: "frames";
 
-  /** First required output frame, a nonnegative integer. */
+  /**
+   * First required output frame, a nonnegative integer.
+   *
+   * @minimum 0
+   */
   readonly fromFrame: number;
 
   /** Exclusive output frame end, an integer greater than the start. */

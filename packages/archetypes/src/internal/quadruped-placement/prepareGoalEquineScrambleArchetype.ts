@@ -5,6 +5,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -12,6 +13,8 @@ import type {
 
 import { AutoMovieArchetypeEquineScramble } from "../../animals/AutoMovieArchetypeEquineScramble";
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { EquineFootworkLimbGoal } from "../equine-footing/EquineFootworkLimbGoal";
 import type { EquineScrambleReadLanding } from "./EquineScrambleReadLanding";
 import type { IEquineScrambleBound } from "./IEquineScrambleBound";
 import type { IEquineScramblePath } from "./IEquineScramblePath";
@@ -29,16 +32,12 @@ export function prepareGoalEquineScrambleArchetype(
   attachment: IAutoMovieVector3,
   footing: AutoMovieArchetypeQuadrupedFooting.IPlan | undefined,
   fixedFooting: boolean = false,
-): (
-  t: number,
-  goal: IQuadrupedRidePoseGoal,
-  placement: IAutoMovieTransform,
-) => IQuadrupedRidePoseGoal {
+): EquineFootworkLimbGoal {
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const length: number = attachment.y - neutral.y;
   if (windows.length === 0 || footing === undefined)
-    return (_t, goal): IQuadrupedRidePoseGoal => goal;
+    return (_t, value): ReturnType<EquineFootworkLimbGoal> => ({ success: true, value });
   const ground: AutoMovieArchetypeQuadrupedFooting.IPlan = footing;
   const height: number = (fore ? AutoMovieArchetypeEquineScramble.REACH : AutoMovieArchetypeEquineScramble.PUSH) * length;
   const spans: readonly IEquineScrambleSpan[] = windows.map(
@@ -76,10 +75,10 @@ export function prepareGoalEquineScrambleArchetype(
     t: number,
     goal: IQuadrupedRidePoseGoal,
     placement: IAutoMovieTransform,
-  ): IQuadrupedRidePoseGoal => {
+  ): ReturnType<EquineFootworkLimbGoal> => {
     // A window holds the seconds strictly inside both of its ends.
     const span: IEquineScrambleSpan | undefined = holding(t);
-    if (span === undefined || t <= span.start) return goal;
+    if (span === undefined || t <= span.start) return { success: true, value: goal };
     const window: AutoMovieArchetypeEquineScramble.IWindow = span.window;
     const amount: number = share(
       Math.min(
@@ -100,7 +99,9 @@ export function prepareGoalEquineScrambleArchetype(
     const ratio: number = swinging
       ? (t - (fore ? start : middle)) / (end - start) / 0.5
       : 0;
-    const path: IEquineScramblePath = (swinging ? bound.swing : bound.standing)();
+    const selected = (swinging ? bound.swing : bound.standing)();
+    if (!selected.success) return { ...selected, value: goal };
+    const path: IEquineScramblePath = selected.value;
     const world: IAutoMovieVector3 = path.point(ratio);
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       placement.rotation,
@@ -118,7 +119,7 @@ export function prepareGoalEquineScrambleArchetype(
       ? AutoMovieArchetypeEquineScramble.FOLD * arc
       : 0;
     const x: number = goal.x ?? neutral.x;
-    return {
+    const value: IQuadrupedRidePoseGoal = {
       ...goal,
       x: x + (local.x - x) * amount,
       z: goal.z + (local.z - goal.z) * amount,
@@ -136,42 +137,52 @@ export function prepareGoalEquineScrambleArchetype(
       lift: goal.lift + (lift - goal.lift) * amount,
       fold: goal.fold + (fold - goal.fold) * amount,
     };
+    return { ...selected, value };
   };
 
   function prepareLanding(
     window: AutoMovieArchetypeEquineScramble.IWindow,
     time: number,
   ): EquineScrambleReadLanding {
-    function land(): AutoMovieArchetypeQuadrupedFooting.ILanding {
+    function land(): ReturnType<EquineScrambleReadLanding> {
       const placed: IAutoMovieTransform = window.place(time);
-      return ground.landing(
-        AutoMovieEngineVector3.add(
+      const point: IAutoMovieVector3 = AutoMovieEngineVector3.add(
           placed.translation,
           AutoMovieEngineQuaternion.rotateVector(placed.rotation, neutral),
-        ),
-        placed.rotation,
       );
-    }
-    if (!fixedFooting) return land;
-    try {
-      const landing: AutoMovieArchetypeQuadrupedFooting.ILanding = land();
-      return () => landing;
-    } catch (error) {
-      // A future foothold can refuse only when its swing or stance is read.
-      return () => {
-        throw error;
+      const result = ground.landing(point, placed.rotation);
+      return result.success ? result : {
+        ...result,
+        errors: result.errors.map((error): IAutoMovieArchetypeError => ({
+          ...error,
+          location: { filmTime: time, point, ...error.location },
+        })),
       };
     }
+    if (!fixedFooting) return land;
+    const landing = land();
+    return () => landing;
   }
 
   function preparePath(
     from: EquineScrambleReadLanding,
     to?: EquineScrambleReadLanding,
-  ): () => IEquineScramblePath {
-    function path(): IEquineScramblePath {
-      const first: AutoMovieArchetypeQuadrupedFooting.ILanding = from();
-      const last: AutoMovieArchetypeQuadrupedFooting.ILanding = to?.() ?? first;
-      return {
+  ): () => AutoMovieArchetype.IAdmission<IEquineScramblePath> {
+    function path(): AutoMovieArchetype.IAdmission<IEquineScramblePath> {
+      const opening = from();
+      const closing = to?.();
+      const warnings: readonly IAutoMovieArchetypeError[] = [...(opening.warnings ?? []), ...(closing?.warnings ?? [])];
+      const advisory = warnings.length === 0 ? {} : { warnings };
+      if (!opening.success || closing?.success === false)
+        return {
+          success: false,
+          value: null,
+          errors: [...(opening.success ? [] : opening.errors), ...(closing?.success === false ? closing.errors : [])],
+          ...advisory,
+        };
+      const first: AutoMovieArchetypeQuadrupedFooting.ILanding = opening.value;
+      const last: AutoMovieArchetypeQuadrupedFooting.ILanding = closing?.value ?? first;
+      const value: IEquineScramblePath = {
         point: AutoMovieEngineVector3.prepareLerp(first.point, last.point),
         normal: AutoMovieEngineVector3.prepareLerp(first.normal, last.normal),
         rotation: AutoMovieEngineQuaternion.prepareSlerp(
@@ -179,15 +190,10 @@ export function prepareGoalEquineScrambleArchetype(
           last.rotation,
         ),
       };
+      return { success: true, value, ...advisory };
     }
     if (!fixedFooting) return path;
-    try {
-      const prepared: IEquineScramblePath = path();
-      return () => prepared;
-    } catch (error) {
-      return () => {
-        throw error;
-      };
-    }
+    const prepared = path();
+    return () => prepared;
   }
 }

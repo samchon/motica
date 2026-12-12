@@ -8,7 +8,12 @@ export interface IAutoMovieFormationLayoutArc {
   /** Finite arc radius in meters, strictly above zero. */
   radius: number;
 
-  /** Finite covered angle, strictly above zero and at most 360 degrees. */
+  /**
+   * Finite covered angle, strictly above zero and at most 360 degrees.
+   *
+   * @maximum 360
+   * @exclusiveMinimum 0
+   */
   arcDegrees: number;
 
   /**

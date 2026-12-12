@@ -16,13 +16,12 @@ export namespace AutoMovieArchetypeBalancePole {
    *
    * @param params Any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The pole.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeBalancePole.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBalancePole.Affordance,
     AutoMovieArchetypeBalancePole.Dimension
   > {

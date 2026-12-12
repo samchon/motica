@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IWalkStationPlan } from "../walk-tempo/IWalkStationPlan";
 import type { WalkStationHorizontalPoint } from "../walk-tempo/WalkStationHorizontalPoint";
 import { prepareWalkPaced } from "../walk-tempo/prepareWalkPaced";
@@ -18,6 +20,7 @@ import { WALK_STATION_TICKS } from "./WALK_STATION_TICKS";
 import type { WalkStationHorizontalRoot } from "./WalkStationHorizontalRoot";
 import { prepareWalkStationSecondAt as prepareSecondAt } from "./prepareWalkStationSecondAt";
 import { prepareWalkStationWay as prepareWay } from "./prepareWalkStationWay";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * A stepping plan walked to keep station on a moving point: a formation's slot,
@@ -51,19 +54,18 @@ import { prepareWalkStationWay as prepareWay } from "./prepareWalkStationWay";
  * @param where Where the point is at a film second.
  * @param start The film second the walker's plan begins.
  * @param rests The film second the point comes to rest.
- * @returns The plan at the point's speed.
- * When the clock would need more than `TICKS` entries, a
- * station kept past the longest walk timed.
+ * @returns The plan at the point's speed or the independent untimed route.
  */
 export function prepareWalkStation(
+  context: IAutoMovieMotionHumanActionContext,
   plan: IWalkStationPlan,
   where: (t: number) => IAutoMovieVector3,
   start: number,
   rests: number,
-): IWalkStationPlan {
+): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError> {
   // The point's speed between readings.
   const count: number = Math.ceil((rests - start) / WALK_STATION_STEP);
-  if (count < 1) return plan;
+  if (count < 1) return { success: true, value: plan };
   const step: number = (rests - start) / count;
   const speeds: number[] = [];
   let before: IAutoMovieVector3 = where(start);
@@ -75,7 +77,7 @@ export function prepareWalkStation(
     led += length;
     before = now;
   }
-  if (led < 1e-6) return plan;
+  if (led < 1e-6) return { success: true, value: plan };
 
   // The plan's way: the length its root has travelled at each sampled second.
   let horizontal: WalkStationHorizontalRoot | undefined = plan.horizontalRoot;
@@ -86,7 +88,7 @@ export function prepareWalkStation(
   }
   const way: readonly IStretch[] = prepareWay(plan.end, horizontal);
   const whole: number = way[way.length - 1]!.to;
-  if (whole < 1e-9) return plan;
+  if (whole < 1e-9) return { success: true, value: plan };
   const cruise: number = way
     .map(({ rate }: IStretch): number => rate)
     .sort((a: number, b: number): number => a - b)[way.length >> 1]!;
@@ -140,14 +142,17 @@ export function prepareWalkStation(
 
   // A clock that ran out of entries before the plan's end would jump to it.
   if (planned < plan.end - 1e-9)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...humanValidationFailure(context, [{
       kind: "parameter",
       axis: "station.until",
       value: rests,
       feasible: null,
       reason: `the station keeps the walker for longer than ${(WALK_STATION_TICKS * tick).toFixed(0)} s, the longest a walk is timed for`,
       fix: "end the station sooner, or split the walk",
-    });
+    }], rests - context.offset), value: {
+      ...plan,
+      events: plan.events.filter(({ name }) => name !== "arrive"),
+    } };
   clock[clock.length - 1] = plan.end;
-  return prepareWalkPaced(plan, tick, clock);
+  return { success: true, value: prepareWalkPaced(plan, tick, clock) };
 }

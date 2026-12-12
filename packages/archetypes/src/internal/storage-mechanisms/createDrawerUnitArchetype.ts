@@ -6,7 +6,7 @@ import { slidingStorageMechanisms } from "./slidingStorageMechanisms";
 export function createDrawerUnitArchetype(
   params: AutoMovieArchetypeDrawerUnit.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeDrawerUnit.Affordance,
   AutoMovieArchetypeDrawerUnit.Dimension
 > {

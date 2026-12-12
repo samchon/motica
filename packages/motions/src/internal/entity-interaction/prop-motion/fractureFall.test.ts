@@ -46,8 +46,14 @@ describe("fractureFall", () => {
       const refused = fractureFall({ source, end, floor });
       assert.equal(refused.success, false, label);
       if (refused.success) continue;
-      assert.equal(refused.type, type, label);
-      assert.equal(refused.axis, axis, label);
+      assert.equal(refused.errors[0]!.cause, type, label);
+      assert.equal(refused.errors[0]!.axis, axis, label);
+      if (label === "floor before the closing second") {
+        assert.ok(refused.value);
+        near(refused.value.at(4.5)!.frame.position, { x: 5.5, y: 2 - G / 32, z: -4 }, "available descent");
+        near(refused.value.at(8)!.frame.position, { x: 5.5, y: FLOOR, z: -4 }, "held at first floor contact");
+        near(refused.errors[0]!.location!.point!, { x: 5.5, y: FLOOR, z: -4 }, "world floor witness");
+      }
     }
   });
 });
@@ -102,13 +108,15 @@ function fractured(rotation: IAutoMovieQuaternion): AutoMovieMotionProp.IFractur
     time: 4.25,
     geometry: { corners, sites: [{ x: 5 / 8, y: 1 / 2, z: 1 / 2 }, { x: 1 / 8, y: 1 / 2, z: 1 / 2 }] },
   });
-  if (!split.success) throw new Error(split.fix);
+  if (!split.success) throw new Error(split.errors[0]!.fix);
+  assert.ok(split.value !== null);
   return split.value;
 }
 
 /** The plan of an admitted fall. */
 function admitted(result: ReturnType<typeof fractureFall>): AutoMovieMotionProp.IFractureFallPlan {
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
+  assert.ok(result.value !== null);
   return result.value;
 }
 

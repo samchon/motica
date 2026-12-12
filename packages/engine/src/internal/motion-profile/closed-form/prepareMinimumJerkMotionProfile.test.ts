@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionProfile } from "@automovie/interface";
 
 import { prepareMinimumJerkMotionProfile } from "./prepareMinimumJerkMotionProfile";
+import { prepareMotionProfile } from "./prepareMotionProfile";
 
 describe("prepareMinimumJerkMotionProfile", () => {
   const plan: IAutoMovieMotionProfile.IPlan = prepareMinimumJerkMotionProfile({
@@ -30,9 +31,8 @@ describe("prepareMinimumJerkMotionProfile", () => {
   });
 
   test("refuses a window that does not end after it starts", () => {
-    assert.throws(
-      () => prepareMinimumJerkMotionProfile({ type: "minimum-jerk", from: 0, to: 1, start: 2, end: 2 }),
-      /does not end after it starts/,
-    );
+    const result: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({ type: "minimum-jerk", from: 0, to: 1, start: 2, end: 2 });
+    assert.ok(!result.success);
+    assert.deepEqual([result.errors[0]!.cause, result.errors[0]!.axis, result.errors[0]!.value], ["window", "end", 2]);
   });
 });

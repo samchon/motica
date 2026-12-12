@@ -73,7 +73,9 @@ export namespace checkVictoryLap {
       (person: IPlaygroundComposition.IPerformer): boolean =>
         person.subject === "w2",
     )!.x -= 1.2;
-    assert.throws(() => PlaygroundPerformance.build(impossible), /lowFive/);
+    const refused = PlaygroundPerformance.prepare(impossible);
+    assert(!refused.success);
+    assert(refused.errors.some((error) => error.domain === "motion" && error.act === "lowFive"));
   }
 }
 

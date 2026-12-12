@@ -1,5 +1,6 @@
 import type { IAutoMovieMotionSlot } from "@automovie/interface";
 
+import type { IIndexedSlotClaim } from "./IIndexedSlotClaim";
 import type { ISlotSweepEvent } from "./ISlotSweepEvent";
 
 /**
@@ -10,16 +11,18 @@ import type { ISlotSweepEvent } from "./ISlotSweepEvent";
 export function prepareSlotSweep(
   slot: IAutoMovieMotionSlot.ISlot,
 ): (
-  claims: readonly IAutoMovieMotionSlot.IClaim[],
-) => IAutoMovieMotionSlot.IAdmission | null {
-  const { capacity, load }: IAutoMovieMotionSlot.ISlot = slot;
+  claims: readonly IIndexedSlotClaim[],
+  errors: IAutoMovieMotionSlot.IError[],
+) => void {
+  const { capacity, load, site }: IAutoMovieMotionSlot.ISlot = slot;
   return (
-    claims: readonly IAutoMovieMotionSlot.IClaim[],
-  ): IAutoMovieMotionSlot.IAdmission | null => {
+    claims: readonly IIndexedSlotClaim[],
+    errors: IAutoMovieMotionSlot.IError[],
+  ): void => {
     const events: ISlotSweepEvent[] = claims
       .flatMap(
         (
-          claim: IAutoMovieMotionSlot.IClaim,
+          { claim }: IIndexedSlotClaim,
           index: number,
         ): ISlotSweepEvent[] => [
           { time: claim.start, opens: 1, index },
@@ -30,24 +33,52 @@ export function prepareSlotSweep(
         (a: ISlotSweepEvent, b: ISlotSweepEvent): number =>
           a.time - b.time || a.opens - b.opens || a.index - b.index,
       );
-    let open: number[] = [];
+    const open: Map<number, IAutoMovieMotionSlot.IClaim> = new Map();
     for (const event of events) {
-      // An empty window (`end` equal to `start`) closes before it opens.
-      open = open.filter((index: number): boolean => index !== event.index);
-      if (event.opens === 0) continue;
-      open.push(event.index);
-      const conflicts: IAutoMovieMotionSlot.IClaim[] = open.map(
-        (index: number): IAutoMovieMotionSlot.IClaim => claims[index]!,
-      );
-      if (open.length > capacity)
-        return { success: false, type: "capacity", conflicts };
-      const weight: number = conflicts.reduce(
-        (sum: number, claim: IAutoMovieMotionSlot.IClaim): number =>
-          sum + (claim.weight ?? 0),
-        0,
-      );
-      if (weight > load) return { success: false, type: "load", conflicts };
+      if (event.opens === 0) {
+        open.delete(event.index);
+        continue;
+      }
+      const { claim, index }: IIndexedSlotClaim = claims[event.index]!;
+      open.set(event.index, claim);
+      let weight: number = 0;
+      if (load !== Infinity)
+        for (const active of open.values()) weight += active.weight ?? 0;
+      const exceedsCapacity: boolean = open.size > capacity;
+      const exceedsLoad: boolean = weight > load;
+      if (!exceedsCapacity && !exceedsLoad) continue;
+      const conflicts: IAutoMovieMotionSlot.IClaim[] = [...open.values()];
+      const location = { subject: claim.holder.entity, filmTime: event.time };
+      if (exceedsCapacity)
+        errors.push({
+          domain: "constraint",
+          kind: "range",
+          severity: "error",
+          cause: "capacity",
+          path: `$input.claims[${index}].start`,
+          value: open.size,
+          expected: `At most ${capacity} simultaneous claims at ${site}.`,
+          reason: `${open.size} claims are open when this claim starts.`,
+          fix: "Move the claim outside an overlapping window or use another slot.",
+          claim,
+          conflicts,
+          location,
+        });
+      if (exceedsLoad)
+        errors.push({
+          domain: "constraint",
+          kind: "physics",
+          severity: "error",
+          cause: "load",
+          path: `$input.claims[${index}].weight`,
+          value: weight,
+          expected: `At most ${load} N of simultaneous load at ${site}.`,
+          reason: `The open claims bear ${weight} N when this claim starts.`,
+          fix: "Reduce the combined load, separate the claims in time or use another slot.",
+          claim,
+          conflicts,
+          location,
+        });
     }
-    return null;
   };
 }

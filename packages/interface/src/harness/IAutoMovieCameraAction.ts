@@ -34,6 +34,7 @@ export interface IAutoMovieCameraAction extends IAutoMovieActionBase {
    * on other moves.
    *
    * @see https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineRotationComposer.html
+   * @minimum 0
    */
   lookahead?: number;
 

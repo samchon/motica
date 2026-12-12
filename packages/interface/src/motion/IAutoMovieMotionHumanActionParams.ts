@@ -1,4 +1,5 @@
 import type { IAutoMovieMotionHumanApproach } from "./IAutoMovieMotionHumanApproach";
+import type { IAutoMovieMotionHumanArmWrestle } from "./IAutoMovieMotionHumanArmWrestle";
 import type { IAutoMovieMotionHumanAthletics } from "./IAutoMovieMotionHumanAthletics";
 import type { IAutoMovieMotionHumanBallSport } from "./IAutoMovieMotionHumanBallSport";
 import type { IAutoMovieMotionHumanBaseball } from "./IAutoMovieMotionHumanBaseball";
@@ -158,6 +159,9 @@ export interface IAutoMovieMotionHumanActionParams {
 
   /** A handshake. */
   handshake: IAutoMovieMotionHumanHandshake.IParams;
+
+  /** One seated role in a tabletop arm-wrestling contest. */
+  armWrestle: IAutoMovieMotionHumanArmWrestle.IParams;
 
   /** Picking a prop up. */
   pickUp: IAutoMovieMotionHumanPickUp.IParams;

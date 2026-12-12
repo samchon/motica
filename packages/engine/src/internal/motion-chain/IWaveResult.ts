@@ -1,10 +1,11 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 export type IWaveResult =
-  | IAutoMovieMotionPreparationSuccess<
-      IAutoMovieEngineMotionChainWave.IPrepared
+  | IAutoMovieResult.ISuccess<
+      IAutoMovieEngineMotionChainWave.IPrepared,
+      never
     >
-  | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainWave.RefusalKind>;
+  | IKernelRefusal<IAutoMovieEngineMotionChainWave.RefusalKind>;

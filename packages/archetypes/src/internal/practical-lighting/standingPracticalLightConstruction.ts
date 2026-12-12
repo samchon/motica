@@ -17,13 +17,14 @@ export function standingPracticalLightConstruction(
   kind: PracticalLightConstructionStandingKind,
   params: Omit<AutoMovieArchetypeLight.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<PracticalLightConstructionStandingContact, AutoMovieArchetypeLight.Dimension> {
-  const { builder, d }: ReturnType<typeof drawPracticalLightConstruction<PracticalLightConstructionStandingContact>> =
-    drawPracticalLightConstruction<PracticalLightConstructionStandingContact>(
-      kind,
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<PracticalLightConstructionStandingContact, AutoMovieArchetypeLight.Dimension> {
+  const admitted = drawPracticalLightConstruction<PracticalLightConstructionStandingContact>(
+    kind,
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   // A round base on the floor, a stem up to the lampholder, and the shade round it below the lamp's top.
   // The shade weighs its own net weight; the base's net weight is split between the plate and the stem by volume.
   const plate: number = d.base! * LIGHT_BASE;
@@ -86,5 +87,5 @@ export function standingPracticalLightConstruction(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

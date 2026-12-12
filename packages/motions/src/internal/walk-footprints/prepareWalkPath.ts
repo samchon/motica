@@ -90,5 +90,5 @@ export function prepareWalkPath(points: readonly IAutoMovieVector3[]): IWalkPath
       return (Math.atan2(b.x - a.x, b.z - a.z) * 180) / Math.PI;
     };
   }
-  return { length, at, nearest, prepareHeading };
+  return { length, knots: cumulative, at, nearest, prepareHeading };
 }

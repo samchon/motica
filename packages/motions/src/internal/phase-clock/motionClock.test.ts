@@ -1,6 +1,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { motionClockResult } from "./motionClockResult";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { motionClock } from "./motionClock";
 
 test("queries ordered instants with ordinary or prototype-like names", () => {
@@ -37,15 +39,13 @@ test("reads the same owned record after a legitimate rename or time change", () 
   assert.deepEqual(clock.events(), [{ name: "release", time: 2 }]);
 });
 
-test("reports the first invalid instant and still reserves the clock boundaries", () => {
-  assert.throws(
-    () => motionClock(1, [{ name: "end", time: -1 }]),
-    /^Error: A clock names "end" once$/,
-  );
-  assert.throws(
-    () => motionClock(1, [{ name: "early", time: -1 }, { name: "end", time: 0 }]),
-    /^Error: The instant "early" lies outside the clock's duration$/,
-  );
+test("reports the first invalid instant and still reserves the clock boundaries", (): void => {
+  const reserved: ReturnType<typeof motionClockResult> = motionClockResult(1, [{ name: "end", time: -1 }]);
+  assert.equal(reserved.value, null);
+  assert.equal(readMotionFinding(reserved).reason, 'A clock names "end" once');
+  const early: ReturnType<typeof motionClockResult> = motionClockResult(1, [{ name: "early", time: -1 }, { name: "end", time: 0 }]);
+  assert.equal(early.value, null);
+  assert.equal(readMotionFinding(early).reason, 'The instant "early" lies outside the clock\'s duration');
 });
 
 test("clamps uniform and minimum-jerk progress outside a window and eases inside", () => {
@@ -84,4 +84,21 @@ test("rises an envelope over one window and falls over a later one", () => {
   assert.equal(envelope(1), 1);
   assert.equal(envelope(1.75), 0.5);
   assert.equal(envelope(2), 0);
+});
+
+test("keeps every independent clock error in input order with the authored placement", () => {
+  const result: ReturnType<typeof motionClockResult> = motionClockResult(0, [
+    { name: "start", time: -1 },
+    { name: "beat", time: 0 },
+    { name: "beat", time: 0 },
+  ], 5);
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map(({ axis, location }: typeof result.errors[number]): readonly [string, number | undefined] =>
+    [axis, location?.filmTime]), [
+    ["end", 5],
+    ["instants[0].name", 5],
+    ["instants[0].time", 5],
+    ["instants[2].name", 5],
+  ]);
 });

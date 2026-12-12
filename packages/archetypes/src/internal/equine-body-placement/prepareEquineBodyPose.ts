@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieArticulatedRigReader,
   IAutoMovieModelPart,
   IAutoMovieQuaternion,
   IAutoMovieTransform,
@@ -16,13 +18,16 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IQuadrupedLimbPrepared } from "../quadruped-anatomy/IQuadrupedLimbPrepared";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
+import { curlQuadrupedTail } from "../quadruped-anatomy/curlQuadrupedTail";
 import { prepareOfQuadrupedSkeletonArchetype } from "../quadruped-anatomy/prepareOfQuadrupedSkeletonArchetype";
+import { prepareQuadrupedRigOrder } from "../quadruped-anatomy/prepareQuadrupedRigOrder";
 import { prepareQuadrupedLimb as quadrupedLimbPrepare } from "../quadruped-anatomy/prepareQuadrupedLimb";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
 import type { QuadrupedRestFloorPartFloor } from "../quadruped-footing/QuadrupedRestFloorPartFloor";
 import { preparePoseQuadrupedRestFloor } from "../quadruped-footing/preparePoseQuadrupedRestFloor";
 import { emitApplyQuadrupedCarrierPose } from "../quadruped-placement/emitApplyQuadrupedCarrierPose";
-import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
+import { admitQuadrupedCarriage } from "../quadruped-placement/admitQuadrupedCarriage";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { EQUINE_LATERAL } from "./EQUINE_LATERAL";
 import type { EquineBodyPoseLimb } from "./EquineBodyPoseLimb";
 import type { IEquineBodyPoseGoal } from "./IEquineBodyPoseGoal";
@@ -37,13 +42,18 @@ import { foldEquineBodyPose } from "./foldEquineBodyPose";
  */
 export function prepareEquineBodyPose<Id extends string, D extends string>(
   animal: AutoMovieArchetype<Id, D>,
-): IEquineBodyPosePrepared<Id, D> {
-  const rest: readonly (IAutoMovieTransform | undefined)[] =
+): AutoMovieArchetype.IAdmission<IEquineBodyPosePrepared<Id, D>> {
+  const record = admitQuadrupedRecord(animal);
+  if (!record.success) return record;
+  const carriers = admitQuadrupedCarriage(animal, record.value.species);
+  if (!carriers.success) return carriers;
+  const reader: IAutoMovieArticulatedRigReader<AutoMovieArchetypeQuadrupedBody.Bone> =
     AutoMovieEngineKinematics.prepareArticulatedRig(
       prepareOfQuadrupedSkeletonArchetype(animal)(animal),
-    )
-      .demand()
-      .read();
+    );
+  // The reader lists its links in its own order; the rest frames are at the skeleton's places.
+  const rest: readonly (IAutoMovieTransform | undefined)[] =
+    prepareQuadrupedRigOrder(reader.bones).skeleton(reader.demand().read());
   function read(
     limb: AutoMovieArchetypeQuadrupedBody.Limb,
   ): readonly IAutoMovieVector3[] {
@@ -87,20 +97,34 @@ export function prepareEquineBodyPose<Id extends string, D extends string>(
     leftHind: read("leftHind"),
     rightHind: read("rightHind"),
   };
+  const leftFore = limb("leftFore");
+  const rightFore = limb("rightFore");
+  const leftHind = limb("leftHind");
+  const rightHind = limb("rightHind");
+  if (!leftFore.success || !rightFore.success || !leftHind.success || !rightHind.success)
+    return {
+      success: false, value: null,
+      errors: [leftFore, rightFore, leftHind, rightHind].flatMap((result) => result.success ? [] : result.errors),
+    };
   const solvers: Readonly<
     Record<AutoMovieArchetypeQuadrupedBody.Limb, IQuadrupedLimbPrepared>
   > = {
-    leftFore: quadrupedLimbPrepare(chains.leftFore, true),
-    rightFore: quadrupedLimbPrepare(chains.rightFore, true),
-    leftHind: quadrupedLimbPrepare(chains.leftHind, false),
-    rightHind: quadrupedLimbPrepare(chains.rightHind, false),
+    leftFore: leftFore.value,
+    rightFore: rightFore.value,
+    leftHind: leftHind.value,
+    rightHind: rightHind.value,
   };
-  const carriers: ReturnType<typeof ofQuadrupedCarriage> =
-    ofQuadrupedCarriage(animal, speciesQuadrupedArchetype(animal));
+  const binding = carriers.value;
   // Each part's floor reader, at the part's place; every posed model keeps the parts in order.
   const floors: readonly QuadrupedRestFloorPartFloor[] = preparePoseQuadrupedRestFloor(
     animal,
   );
+
+  function limb(id: AutoMovieArchetypeQuadrupedBody.Limb): AutoMovieArchetype.IAdmission<IQuadrupedLimbPrepared> {
+    return quadrupedLimbPrepare(chains[id], id.endsWith("Fore"), undefined, {
+      archetype: animal.archetype, path: `$input.animal.limbs.${id}`,
+    });
+  }
 
   function chain(
     limb: AutoMovieArchetypeQuadrupedBody.Limb,
@@ -147,7 +171,7 @@ export function prepareEquineBodyPose<Id extends string, D extends string>(
     leftHind: terminal("leftHind"),
     rightHind: terminal("rightHind"),
   };
-  return {
+  const value: IEquineBodyPosePrepared<Id, D> = {
     chains,
     centre: animal.properties.centerOfMass,
     trunk: rest[QUADRUPED_SKELETON_INDEX.trunk]!,
@@ -172,37 +196,44 @@ export function prepareEquineBodyPose<Id extends string, D extends string>(
     solve: (
       goal: IEquineBodyPoseGoal,
       placement: IAutoMovieTransform,
-    ): AutoMovieArchetype<Id, D> => {
-      const posed: IAutoMovieTransform[] = rest.map(
-        (frame: IAutoMovieTransform | undefined): IAutoMovieTransform =>
-          AutoMovieArchetypeFrame.move(goal.trunk, frame!),
+    ): AutoMovieArchetype.IAdmission<AutoMovieArchetype<Id, D>> => {
+      // Every bar rides the trunk; a face bar the equid does not lay has no frame.
+      const posed: (IAutoMovieTransform | undefined)[] = rest.map(
+        (frame: IAutoMovieTransform | undefined): IAutoMovieTransform | undefined =>
+          frame === undefined
+            ? undefined
+            : AutoMovieArchetypeFrame.move(goal.trunk, frame),
       );
 
-      // The tail turns about its dock on the trunk's lateral axis.
-      if (goal.tail !== undefined && goal.tail !== 0) {
-        const tail: IAutoMovieTransform = posed[QUADRUPED_SKELETON_INDEX.tail]!;
-        const turn: IAutoMovieQuaternion =
+      // The tail curls through its turn on the trunk's lateral axis, each caudal joint taking an equal share.
+      if (goal.tail !== undefined && goal.tail !== 0)
+        curlQuadrupedTail(
+          posed,
           AutoMovieEngineQuaternion.prepareAxisAngle(
             AutoMovieEngineQuaternion.rotateVector(goal.trunk.rotation, EQUINE_LATERAL),
-          )(goal.tail);
-        posed[QUADRUPED_SKELETON_INDEX.tail] = AutoMovieArchetypeFrame.move(
-          {
-            rotation: turn,
-            translation: AutoMovieEngineVector3.subtract(
-              tail.translation,
-              AutoMovieEngineQuaternion.rotateVector(turn, tail.translation),
-            ),
-          },
-          tail,
-        );
-      }
+          )(goal.tail),
+        ).forEach((frame: IAutoMovieTransform, k: number): void => {
+          posed[QUADRUPED_SKELETON_INDEX[AutoMovieArchetypeQuadrupedBody.TAIL[k]!]] = frame;
+        });
+      const errors: IAutoMovieArchetypeError[] = [];
       for (const limb of AutoMovieArchetypeQuadrupedBody.LIMBS) {
         const source: readonly IAutoMovieVector3[] = chains[limb];
-        const solved: readonly IAutoMovieVector3[] = chain(
-          limb,
-          goal.trunk,
-          goal.limbs[limb],
-        );
+        let solved: readonly IAutoMovieVector3[];
+        try {
+          solved = chain(limb, goal.trunk, goal.limbs[limb]);
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          errors.push(createArchetypeError({
+            kind: "articulation",
+            archetype: animal.archetype,
+            axis: limb,
+            path: `$input.limbs.${limb}`,
+            value: goal.limbs[limb],
+            reason: error.message,
+            fix: "Set the limb's terminal position and angles within its reach.",
+          }));
+          continue;
+        }
         AutoMovieArchetypeQuadrupedBody.BONES[limb].forEach(
           (bone: AutoMovieArchetypeQuadrupedBody.Bone, k: number): void => {
             const frame: IAutoMovieTransform = rest[QUADRUPED_SKELETON_INDEX[bone]]!;
@@ -224,13 +255,14 @@ export function prepareEquineBodyPose<Id extends string, D extends string>(
           },
         );
       }
+      if (errors.length !== 0) return { success: false, value: null, errors };
       const model: AutoMovieArchetype<Id, D> =
         emitApplyQuadrupedCarrierPose(
           animal,
           rest,
           posed,
-          carriers.parts,
-          carriers.contacts,
+          binding.parts,
+          binding.contacts,
         );
       for (const [place, part] of model.parts.entries()) {
         if (part.transform === null) continue;
@@ -239,11 +271,21 @@ export function prepareEquineBodyPose<Id extends string, D extends string>(
           AutoMovieArchetypeFrame.compose(placement, part.transform),
         );
         if (lowest < -1e-9)
-          throw new RangeError(
-            `The ${part.id} reaches ${-lowest} m under the floor in this pose`,
-          );
+          errors.push(createArchetypeError({
+            kind: "articulation",
+            archetype: animal.archetype,
+            axis: part.id,
+            path: "$input.pose",
+            value: lowest,
+            feasible: { kind: "range", minimum: 0, maximum: Infinity, unit: "m" },
+            reason: `The ${part.id} reaches ${-lowest} m under the floor in this pose`,
+            fix: "Set the pose so that its parts clear the floor.",
+          }));
       }
-      return model;
+      return errors.length === 0
+        ? { success: true, value: model }
+        : { success: false, value: null, errors };
     },
   };
+  return { success: true, value };
 }

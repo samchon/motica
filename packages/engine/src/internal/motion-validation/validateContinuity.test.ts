@@ -34,7 +34,7 @@ describe("validateContinuity", (): void => {
   test("an unmoved actor succeeds with no warning", (): void => {
     assert.deepEqual(
       validateContinuity({ previous: state([actor("a", 0)]), opening: state([actor("a", 0)]) }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -51,7 +51,7 @@ describe("validateContinuity", (): void => {
         opening: state([actor("a", 0.06)]),
         positionTolerance: 0.1,
       }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -63,7 +63,7 @@ describe("validateContinuity", (): void => {
     });
     assert.equal(result.success, false);
     assert.deepEqual(
-      !result.success && result.violations.map((v) => v.path),
+      !result.success && result.errors.map((v) => v.path),
       ["$input.facingToleranceDeg"],
     );
   });

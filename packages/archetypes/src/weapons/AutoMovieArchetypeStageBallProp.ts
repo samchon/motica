@@ -13,14 +13,12 @@ export namespace AutoMovieArchetypeStageBallProp {
    * @param params The scene id and this digital form's catalogue or sizing
    *   options.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageBallProp.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageBallProp.Affordance,
     AutoMovieArchetypeStageBallProp.Dimension
   > {

@@ -1,8 +1,5 @@
 import * as THREE from "three";
 
-/*
- * Types of the posed-surface snapshot.
- */
 /**
  * The scene, the camera whose layers choose what is drawn, and the filters.
  */

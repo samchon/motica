@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieHumanLimbGoal } from "@automovie/interface";
-import { AutoMovieMotionHumanRefusal } from "../../index";
+import type { IAutoMovieHumanLimbGoal, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import {
   prepareHumanArmTransportChoice,
 } from "./prepareHumanArmTransportChoice";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test(
   "retains an admitted span prefix while trying alternate wrist candidates",
@@ -18,8 +19,9 @@ test(
       choice: string;
     }
 
-    function refusal(axis: string): AutoMovieMotionHumanRefusal {
-      return new AutoMovieMotionHumanRefusal({
+    type SpanResult = IAutoMovieResult<ISpan, IAutoMovieMotionError, ISpan | null>;
+    function refusal(axis: string): IAutoMovieMotionError {
+      return toHumanMotionError({
         kind: "reach",
         axis,
         value: "table",
@@ -39,17 +41,17 @@ test(
       }),
     };
     const trace: string[] = [];
-    const screen: AutoMovieMotionHumanRefusal = refusal("screen");
-    const solve: AutoMovieMotionHumanRefusal = refusal("solve");
+    const screen: IAutoMovieMotionError = refusal("screen");
+    const solve: IAutoMovieMotionError = refusal("solve");
 
-    const preferred: ISpan = prepare(() => { });
+    const preferred: ISpan = requireMotionValue(prepare(() => undefined));
     assert.equal(preferred.wrist, 6);
     assert.deepEqual(trace, ["bind 0", "0.0 trial", "0.1 trial", "0.2 trial"]);
 
     trace.length = 0;
-    const alternative: ISpan = prepare((turn, span, trial) => {
-      if (turn === 0 && span === 0 && trial) throw screen;
-    });
+    const alternative: ISpan = requireMotionValue(prepare((turn, span, trial) =>
+      turn === 0 && span === 0 && trial ? screen : undefined,
+    ));
     assert.equal(alternative.wrist, 7);
     assert.deepEqual(trace, [
       "bind 0",
@@ -61,7 +63,7 @@ test(
     ]);
 
     trace.length = 0;
-    const fallback: ISpan = prepare(rejectCandidates);
+    const fallback: ISpan = requireMotionValue(prepare(rejectCandidates));
     assert.equal(fallback.wrist, preferred.wrist);
     assert.deepEqual(trace, [
       "bind 0",
@@ -74,14 +76,12 @@ test(
     ]);
 
     trace.length = 0;
-    assert.throws(
-      () =>
-        prepare((turn, span, trial) => {
-          rejectCandidates(turn, span, trial);
-          if (!trial) throw solve;
-        }),
-      (error: unknown): boolean => error === solve,
+    const failed: SpanResult = prepare((turn, span, trial) =>
+      trial ? rejectCandidates(turn, span, trial) : solve,
     );
+    assert.equal(failed.success, false);
+    assert.deepEqual(failed.errors, [solve]);
+    assert.deepEqual(failed.value, { wrist: 1 });
     assert.deepEqual(trace, [
       "bind 0",
       "0.0 trial",
@@ -97,7 +97,7 @@ test(
       { ...family, key: "landing" },
     ];
     trace.length = 0;
-    const changedLanding = prepareIndependent(2);
+    const changedLanding: IBoundSpan = prepareIndependent(2);
     assert.deepEqual(changedLanding, { choice: "001", wrist: 16 });
     assert.deepEqual(trace, [
       "bind 000",
@@ -116,7 +116,7 @@ test(
     ]);
 
     trace.length = 0;
-    const resumed = prepareIndependent(1);
+    const resumed: IBoundSpan = prepareIndependent(1);
     assert.deepEqual(resumed, { choice: "000", wrist: 6 });
     assert.deepEqual(trace, [
       "bind 000",
@@ -132,24 +132,25 @@ test(
       "000.2 final",
     ]);
 
-    function rejectCandidates(turn: number, span: number, trial: boolean): void {
-      if (trial && span === (turn === 0 ? 1 : 0)) throw screen;
+    function rejectCandidates(turn: number, span: number, trial: boolean): IAutoMovieMotionError | undefined {
+      return trial && span === (turn === 0 ? 1 : 0) ? screen : undefined;
     }
 
-    function prepare(admit: (turn: number, span: number, trial: boolean) => void): ISpan {
+    function prepare(admit: (turn: number, span: number, trial: boolean) => IAutoMovieMotionError | undefined): SpanResult {
       return prepareHumanArmTransportChoice<ISpan>([family], spans, (values) => {
         const turn: number = values[0]![0]!;
         trace.push(`bind ${turn}`);
-        return (span, previous, trial): ISpan => {
+        return (span, previous, trial): SpanResult => {
           trace.push(`${turn}.${span} ${trial ? "trial" : "final"}`);
-          admit(turn, span, trial);
-          return { wrist: (previous?.wrist ?? turn) + span + 1 };
+          const error: IAutoMovieMotionError | undefined = admit(turn, span, trial);
+          if (error !== undefined) return { success: false, value: null, errors: [error] };
+          return { success: true, value: { wrist: (previous?.wrist ?? turn) + span + 1 } };
         };
       });
     }
 
     function prepareIndependent(refusedSpan: number): IBoundSpan {
-      return prepareHumanArmTransportChoice<IBoundSpan, number>(
+      return requireMotionValue(prepareHumanArmTransportChoice<IBoundSpan, number>(
         independent,
         spans,
         (values) => {
@@ -167,15 +168,15 @@ test(
                 (choice === "100" && span === 0) ||
                 (choice === "010" && span === 1)
               )
-            ) throw screen;
+            ) return { success: false, value: null, errors: [screen] };
             const wrist: number = replay ??
               ((previous?.wrist ?? 0) + span + 1 + 10 * values[span]![0]!);
             remember?.(wrist);
-            return { choice, wrist };
+            return { success: true, value: { choice, wrist } };
           };
         },
         [0, 1, 2],
-      );
+      ));
     }
   },
 );

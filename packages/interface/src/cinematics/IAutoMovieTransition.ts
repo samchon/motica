@@ -20,6 +20,10 @@ export interface IAutoMovieTransition {
   /** The blend style: a mix of the two shots, or a dip through black. */
   kind: "crossDissolve" | "fade";
 
-  /** Finite positive overlap length, in seconds. */
+  /**
+   * Finite positive overlap length, in seconds.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 }

@@ -2,14 +2,17 @@ import type {
   IAutoMovieBicubicAtlasGeometry,
   IAutoMovieCreateEllipticLoftAtlas,
   IAutoMovieEllipticLoft,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { overflowsBinary64 } from "../binary64/overflowsBinary64";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 
 export function createEllipticLoftAtlas(
   input: IAutoMovieCreateEllipticLoftAtlas.IInput,
-): IAutoMovieCreateEllipticLoftAtlas.IResult {
+): IAutoMovieResult<IAutoMovieCreateEllipticLoftAtlas.IResult, IAutoMovieGeometryError, null> {
   if (
     !input.loft.spans.length ||
     !input.topologyDomain.trim() ||
@@ -17,8 +20,9 @@ export function createEllipticLoftAtlas(
     input.maxCells <= 0 ||
     input.maxVertices <= 0
   )
-    throw new Error(
+    return refuseGeometry("surface",
       "An ordered elliptic loft, identity and positive atlas budgets are required",
+      { value: input },
     );
   const fields: readonly ("radiusX" | "radiusZ" | "centreX" | "centreZ")[] = [
     "radiusX",
@@ -37,20 +41,25 @@ export function createEllipticLoftAtlas(
       (previous !== undefined &&
         previous.interval.upperY !== span.interval.lowerY)
     )
-      throw new Error(
+      return refuseGeometry("surface",
         "Elliptic loft intervals must be increasing and exactly adjacent",
+        { path: `$input.loft.spans[${index}].interval`, value: span.interval },
       );
     for (const field of fields) {
       const radius: boolean = field === "radiusX" || field === "radiusZ";
       for (let control: number = 0; control < 4; control++) {
         const value: number = span[field][control];
         if (radius && value <= 0)
-          throw new Error("Elliptic radii need positive controls");
+          return refuseGeometry("surface", "Elliptic radii need positive controls", {
+            path: `$input.loft.spans[${index}].${field}[${control}]`,
+            value,
+          });
         if (radius) maximumRadius = Math.max(maximumRadius, value);
       }
       if (previous !== undefined && previous[field][3] !== span[field][0])
-        throw new Error(
+        return refuseGeometry("surface",
           "Adjacent elliptic profiles must share their endpoint coefficients exactly",
+          { path: `$input.loft.spans[${index}].${field}[0]`, value: span[field][0] },
         );
     }
   }
@@ -100,8 +109,9 @@ export function createEllipticLoftAtlas(
           overflowsBinary64(y) ||
           overflowsBinary64(z)
         )
-          throw new Error(
+          return refuseGeometry("surface",
             "Elliptic loft coefficient is not representable in model metres",
+            { path: `$input.loft.spans[${index}]`, value: { row, x, y, z } },
           );
         controls.push({ x, y, z });
       }
@@ -156,17 +166,20 @@ export function createEllipticLoftAtlas(
       });
     }
   return {
-    geometry: {
-      type: "bicubic-atlas",
-      topologyDomain: input.topologyDomain,
-      controls,
-      patches,
-      boundaryAuthorities,
-      boundaryBindings,
-      tolerance: input.tolerance,
-      maxCells: input.maxCells,
-      maxVertices: input.maxVertices,
+    success: true,
+    value: {
+      geometry: {
+        type: "bicubic-atlas",
+        topologyDomain: input.topologyDomain,
+        controls,
+        patches,
+        boundaryAuthorities,
+        boundaryBindings,
+        tolerance: input.tolerance,
+        maxCells: input.maxCells,
+        maxVertices: input.maxVertices,
+      },
+      arcDeviationBound: Math.max(Number.MIN_VALUE, 0.000273 * maximumRadius),
     },
-    arcDeviationBound: Math.max(Number.MIN_VALUE, 0.000273 * maximumRadius),
   };
 }

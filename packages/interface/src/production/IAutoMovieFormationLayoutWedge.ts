@@ -8,7 +8,12 @@ export interface IAutoMovieFormationLayoutWedge {
    */
   kind: "wedge";
 
-  /** Integer rows from 1 through count; depth squared must cover count. */
+  /**
+   * Integer rows from 1 through count; depth squared must cover count.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   depth: number;
 
   /** Finite inter-slot spacing in meters, strictly above zero. */

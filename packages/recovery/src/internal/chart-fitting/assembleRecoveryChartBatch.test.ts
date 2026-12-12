@@ -58,45 +58,46 @@ describe("assembleRecoveryChartBatch", (): void => {
       [valid, fitRefused, networkRefused, independent].map(
         (
           result: IAutoMovieRecoveryChartBatch.IResult | undefined,
-        ): string | undefined =>
-          result === undefined
-            ? undefined
-            : result.success
-              ? "fitted"
-              : result.type,
+        ): string | undefined => result?.value.type,
       ),
       ["fitted", "chart-fit-refused", "boundary-network-refused", "fitted"],
       "geometric and admission witnesses reach distinct states",
     );
     assert.equal(
       valid?.success === true &&
-        valid.reason === null &&
-        valid.sharedBoundaryQualified &&
-        valid.fit.patches.length > 0 &&
-        nclose(valid.fit.areaObservation.sourceAreaMm2 ?? NaN, 16),
+        valid.value.sharedBoundaryQualified &&
+        valid.value.fit !== null &&
+        valid.value.fit.patches.length > 0 &&
+        nclose(valid.value.fit.areaObservation.sourceAreaMm2 ?? NaN, 16),
       true,
       "a fitted planar chart reports measured area and successful network work",
     );
     assert.equal(
       fitRefused?.success === false &&
-        fitRefused.type === "chart-fit-refused" &&
-        fitRefused.chart.name === square.name &&
-        fitRefused.fit === null &&
-        fitRefused.sharedBoundaryQualified &&
-        fitRefused.reason.startsWith("chart-map-or-fit: "),
+        fitRefused.value.type === "chart-fit-refused" &&
+        fitRefused.value.chart?.name === square.name &&
+        fitRefused.value.fit === null &&
+        fitRefused.value.sharedBoundaryQualified &&
+        fitRefused.errors[0]?.kind === "admission" &&
+        fitRefused.errors[0].path === "$input.maxPatches" &&
+        fitRefused.errors[0].reason === "Four side knot arrays and a positive safe leaf budget are required",
       true,
       "local fit refusal keeps the network's chart and its independent qualification",
     );
     assert.equal(
       networkRefused?.success === false &&
-        networkRefused.type === "boundary-network-refused" &&
-        networkRefused.chart === null &&
-        networkRefused.fit === null &&
-        !networkRefused.sharedBoundaryQualified &&
-        networkRefused.reason.startsWith("boundary-network: ") &&
+        networkRefused.value.type === "boundary-network-refused" &&
+        networkRefused.value.chart === null &&
+        networkRefused.value.fit === null &&
+        networkRefused.value.networkMaximumPointChangeMm === null &&
+        !networkRefused.value.sharedBoundaryQualified &&
+        networkRefused.errors[0]?.kind === "admission" &&
+        networkRefused.errors[0].path === "$input.charts[0]" &&
+        networkRefused.errors[0].reason.includes("aligned points, keys") &&
         independent?.success === true &&
-        !independent.sharedBoundaryQualified &&
-        independent.fit.patches.length > 0,
+        !independent.value.sharedBoundaryQualified &&
+        independent.value.fit !== null &&
+        independent.value.fit.patches.length > 0,
       true,
       "network refusal and an independently fitted sibling preserve their evidence",
     );

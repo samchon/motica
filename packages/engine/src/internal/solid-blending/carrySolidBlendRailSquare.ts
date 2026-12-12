@@ -1,4 +1,8 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieSolidSurface,
+} from "@automovie/interface";
 
 import { AutoMovieEngineConicFieldJet } from "../../geometry/AutoMovieEngineConicFieldJet";
 import { AutoMovieEngineSolidVector as Vector } from "../../geometry/AutoMovieEngineSolidVector";
@@ -20,8 +24,9 @@ export function carrySolidBlendRailSquare(
   rail: ICarrySolidBlendRailChart,
   widths: readonly number[],
   sign: number,
-): ICarrySolidBlendRailAcross | null {
-  if (widths.some((width: number): boolean => width <= 0)) return null;
+): IAutoMovieResult<ICarrySolidBlendRailAcross | null, IAutoMovieGeometryError, null> {
+  if (widths.some((width: number): boolean => width <= 0))
+    return { success: true, value: null };
   const chord = periodicConstructionPortField(widths.map(Math.log));
   const controls: [number, number, number][] = [];
   const count: number = widths.length;
@@ -30,10 +35,12 @@ export function carrySolidBlendRailSquare(
   let maximumTrace: number = 0;
   let minimumEigenvalue: number = Infinity;
   for (let i: number = 0; i < count; ++i) {
-    const jet = owner.jet(...rail.at(i * step).p);
+    const sample = owner.jet(...rail.at(i * step).p);
+    if (!sample.success) return sample;
+    const jet = sample.value;
     const area = Vector.cross(jet.u, jet.v);
     const determinant: number = Vector.dot(area, area);
-    if (determinant <= 0) return null;
+    if (determinant <= 0) return { success: true, value: null };
     const a: number = Vector.dot(jet.v, jet.v) / determinant;
     const b: number = -Vector.dot(jet.u, jet.v) / determinant;
     const d: number = Vector.dot(jet.u, jet.u) / determinant;
@@ -50,12 +57,12 @@ export function carrySolidBlendRailSquare(
     count,
     Math.sqrt(maximumTrace / minimumEigenvalue),
   );
-  if (tangent === null) return null;
+  if (tangent === null) return { success: true, value: null };
   const bound: number =
     CARRY_SOLID_BLEND_RAIL_REPAIR_REACH * Math.exp(chord.bounds[1]) * Math.sqrt(maximum);
   const { add, constant, divide, exp, multiply, sqrt } =
     AutoMovieEngineConicFieldJet.AD;
-  return {
+  return { success: true, value: {
     bounds: [-bound, bound],
     at: (c: number): ICarrySolidBlendRailCurve => {
       const index: number = carrySolidBlendRailInterval(c, count);
@@ -90,5 +97,5 @@ export function carrySolidBlendRailSquare(
       const v: CarrySolidBlendRailScalar = multiply(scale, py);
       return { p: [u[0], v[0]], d1: [u[2], v[2]], d2: [u[5], v[5]] };
     },
-  };
+  } };
 }

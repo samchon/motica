@@ -22,8 +22,9 @@ import { HUMAN_ARM_TRAJECTORY_SPEED } from "./HUMAN_ARM_TRAJECTORY_SPEED";
  * probe, of the probe's speed to the pace there.
  * Parameter c: The context the coordinates are read on.
  * Returns: The reader of the factor, at least 1, from each arm's coordinates at
- * each waypoint and the matching previous frame-grid evaluation, when already
- * available.
+ * each waypoint and the matching frame-grid evaluation, when already
+ * available. A prescribed zero-travel interval cannot be made traversable
+ * by slowing it, so that path gives no factor.
  */
 export function prepareReadHumanArmPaceSlower(
   c: Pick<
@@ -33,7 +34,7 @@ export function prepareReadHumanArmPaceSlower(
 ): (
   x: readonly (readonly number[])[][],
   placed?: IHumanArmTrajectoryModelEvaluation["placed"],
-) => number {
+) => number | undefined {
   if (c.n < 2) return (): number => 1;
   const limits: number[] = Array.from(
     { length: c.n - 1 },
@@ -57,9 +58,10 @@ export function prepareReadHumanArmPaceSlower(
   return (
     x: readonly (readonly number[])[][],
     placed?: IHumanArmTrajectoryModelEvaluation["placed"],
-  ): number => {
+  ): number | undefined => {
     let most: number = 1;
-    x.forEach((arm: readonly (readonly number[])[], a: number): void => {
+    for (let a: number = 0; a < x.length; ++a) {
+      const arm: readonly (readonly number[])[] = x[a]!;
       const { place, travel } = arms[a]!;
       const known = placed?.[a];
       let now: IAutoMovieMotionHumanArmGeometry.IPlaced =
@@ -73,11 +75,17 @@ export function prepareReadHumanArmPaceSlower(
             next.probes[p]![0],
           );
           const length: number = AutoMovieEngineVector3.length(d);
-          if (length > 0) most = Math.max(most, length / limits[k]!);
+          if (length <= 0) continue;
+          const allowed: number = limits[k]!;
+          if (allowed <= 0) return undefined;
+          const factor: number = length / allowed;
+          // An overflowed scale cannot furnish a finite motion clock.
+          if (!Number.isFinite(factor)) return undefined;
+          most = Math.max(most, factor);
         }
         now = next;
       }
-    });
+    }
     return most;
   };
 }

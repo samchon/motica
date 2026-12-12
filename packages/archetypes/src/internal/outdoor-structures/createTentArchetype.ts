@@ -3,11 +3,14 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTent } from "../../nature/AutoMovieArchetypeTent";
 import { TENT_BANDS } from "./TENT_BANDS";
 import { TENT_SLAB } from "./TENT_SLAB";
 import { TENT_UNITS } from "./TENT_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A relief family tent: UNHCR's eco-design family tent, a ridge tent with a
@@ -16,21 +19,26 @@ import { TENT_UNITS } from "./TENT_UNITS";
 export function createTentArchetype(
   params: AutoMovieArchetypeTent.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTent.Affordance,
   AutoMovieArchetypeTent.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTent.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTent.Dimension>(
       "tent",
       TENT_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeTent.Kind = params.kind;
+  if (!Object.hasOwn(TENT_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, TENT_BANDS);
   const d: Record<AutoMovieArchetypeTent.Dimension, number> = draw.dimensions(
     TENT_BANDS[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeTent.Affordance,
     AutoMovieArchetypeTent.Dimension
@@ -110,5 +118,5 @@ export function createTentArchetype(
       width,
       height,
     });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

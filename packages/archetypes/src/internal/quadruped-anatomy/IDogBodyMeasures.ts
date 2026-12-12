@@ -43,31 +43,7 @@ export interface IDogBodyMeasures {
    */
   tail: number;
   /**
-   * Upper forelimb surface segment.
-   */
-  upperFore: number;
-  /**
-   * Lower forelimb surface segment.
-   */
-  lowerFore: number;
-  /**
-   * Whole forefoot surface length, before control-bar discretization.
-   */
-  foreFoot: number;
-  /**
    * Forefoot circumference, used as a uniform bar cross-section proxy.
    */
   foreCircumference: number;
-  /**
-   * Upper hindlimb surface distance, not true femur length.
-   */
-  upperHind: number;
-  /**
-   * Lower hindlimb surface segment.
-   */
-  lowerHind: number;
-  /**
-   * Whole hindfoot surface length, including the entire pes.
-   */
-  hindFoot: number;
 }

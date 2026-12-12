@@ -4,6 +4,9 @@
 export interface ILoad {
   /**
    * The branch, from 0.
+   *
+   * @minimum 0
+   * @multipleOf 1
    */
   index: number;
 

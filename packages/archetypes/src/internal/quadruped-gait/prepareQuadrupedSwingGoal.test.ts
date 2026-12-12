@@ -15,8 +15,9 @@ import type { IQuadrupedStridePlanPlan } from "./IQuadrupedStridePlanPlan";
 import type { IQuadrupedStridePlanPreparedStride } from "./IQuadrupedStridePlanPreparedStride";
 import type { IQuadrupedSwingGoalTrack } from "./IQuadrupedSwingGoalTrack";
 import { prepareQuadrupedSwingGoal } from "./prepareQuadrupedSwingGoal";
-import type { QuadrupedSwingGoalRead } from "./QuadrupedSwingGoalRead";
 import { stancesQuadrupedHoofTrack } from "./stancesQuadrupedHoofTrack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 const WALK: AutoMovieArchetypeQuadrupedGait.IGait = {
   rows: [
@@ -39,13 +40,13 @@ const SPECIES: AutoMovieArchetypeQuadruped.ISpecies = {
 };
 
 // 12 m straight at an even 3 m/s, four seconds long; one stride a second.
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = planArchetypeTrajectoryLegs("horse", {
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 12 }],
   cruise: 3,
   startSpeed: 3,
   endSpeed: 3,
-});
+}));
 
 const STRIDE: IQuadrupedStridePlanPreparedStride = {
   gait: "walk",
@@ -83,17 +84,21 @@ const TRACK: IQuadrupedSwingGoalTrack = {
 /** A straight limb whose hoof rests half a metre ahead of the body origin. */
 const REST: readonly IAutoMovieVector3[] = [1.2, 0.9, 0.5, 0.2, 0].map((y: number): IAutoMovieVector3 => ({ x: 0.3, y, z: 0.5 }));
 
-const READ: QuadrupedSwingGoalRead = prepareQuadrupedSwingGoal(TRACK, {
+const READ = prepareQuadrupedSwingGoal(TRACK, {
   limb: "leftFore",
   rest: REST,
   clear: (point: IAutoMovieVector3): IAutoMovieVector3 => point,
   crossings: undefined,
-  goal: (_t: number, goal: IQuadrupedRidePoseGoal): IQuadrupedRidePoseGoal => goal,
+  goal: (_t, value) => ({ success: true, value }),
   tuck: (goal: IQuadrupedRidePoseGoal): IQuadrupedRidePoseGoal => goal,
 });
 
 function read(phase: number): IQuadrupedRidePoseGoal {
-  return READ(PLAN.at(phase), phase, phase);
+  const goal: IQuadrupedRidePoseGoal | null = READ(PLAN.at(phase), phase, phase, (finding) => {
+    assert.fail(finding.reason);
+  });
+  assert(goal !== null);
+  return goal;
 }
 
 function near(actual: number, expected: number, label: string): void {
@@ -142,11 +147,11 @@ describe("prepareQuadrupedSwingGoal", (): void => {
 describe("prepareQuadrupedSwingGoal from a standing start", (): void => {
   /** Roundoff for the two-metre trajectory's quadrature pieces and frame transforms. */
   const TRACK_ROUNDOFF: number = 32 * Number.EPSILON;
-  const plan: AutoMovieArchetypeTrajectory.IPlan = AutoMovieArchetypeTrajectory.timed("hoof", [
+  const plan: AutoMovieArchetypeTrajectory.IPlan = readArchetypeOperation(AutoMovieArchetypeTrajectory.timed("hoof", [
     { time: 0, x: 0, z: 0 },
     { time: 2, x: 0, z: 2 },
-  ]);
-  const stock: AutoMovieArchetypeQuadruped.ISpecies = AutoMovieArchetypeQuadruped.species(AutoMovieArchetypeHorse.create({}, 1));
+  ]));
+  const stock: AutoMovieArchetypeQuadruped.ISpecies = AutoMovieArchetypeQuadruped.species(requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1)));
   const walk: AutoMovieArchetypeQuadrupedGait.IGait = { ...stock.table.gaits.walk!, lift: { fore: 1 / 8, hind: 1 / 8 } };
   const species: AutoMovieArchetypeQuadruped.ISpecies = { ...stock, table: { ...stock.table, gaits: { ...stock.table.gaits, walk } } };
   const rest: readonly IAutoMovieVector3[] = [
@@ -179,7 +184,7 @@ describe("prepareQuadrupedSwingGoal from a standing start", (): void => {
     landing: (_limb, index: number): number => phase + index,
     latest: (_limb, at: number): number => Math.floor(at - phase),
   };
-  const goal: QuadrupedSwingGoalRead = prepareQuadrupedSwingGoal(
+  const goal = prepareQuadrupedSwingGoal(
     {
       species,
       withers: stock.table.reference,
@@ -201,11 +206,17 @@ describe("prepareQuadrupedSwingGoal from a standing start", (): void => {
       rest,
       clear: (point: IAutoMovieVector3): IAutoMovieVector3 => point,
       crossings: undefined,
-      goal: (_t, demand) => demand,
+      goal: (_t, value) => ({ success: true, value }),
       tuck: prepareEquineTuck(rest),
     },
   );
-  const read = (t: number): ReturnType<QuadrupedSwingGoalRead> => goal(plan.at(t), t, t);
+  function read(t: number): IQuadrupedRidePoseGoal {
+    const value: IQuadrupedRidePoseGoal | null = goal(plan.at(t), t, t, (finding) => {
+      assert.fail(finding.reason);
+    });
+    assert(value !== null);
+    return value;
+  }
 
   test("holds the standing frame with zero rolling travel for the touchdown before the start", (): void => {
     const first = read(0);

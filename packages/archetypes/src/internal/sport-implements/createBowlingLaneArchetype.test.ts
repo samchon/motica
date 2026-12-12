@@ -5,6 +5,7 @@ import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/en
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createBowlingLaneArchetype } from "./createBowlingLaneArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const FOOT: number = 12 * INCH;
@@ -30,7 +31,7 @@ describe("createBowlingLaneArchetype", (): void => {
           minimum: WIDTH[0],
           maximum: WIDTH[1],
           source: "USBC Equipment Specifications",
-          measure: (s: number): number => archetypeExtent(createBowlingLaneArchetype({}, s), "x", ["lane"]).size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createBowlingLaneArchetype({}, s)), "x", ["lane"]).size,
         },
       ]),
       [],
@@ -38,7 +39,7 @@ describe("createBowlingLaneArchetype", (): void => {
   });
 
   test("runs the lane from the foul line to the pit and the approach 15 ft behind it, all level at the floor", (): void => {
-    const lane = createBowlingLaneArchetype({}, 1);
+    const lane = requireArchetypeFixture(createBowlingLaneArchetype({}, 1));
     near(archetypeExtent(lane, "z", ["lane"]).low, 0, "lane starts at the foul line");
     near(archetypeExtent(lane, "z", ["lane"]).high, PIT, "lane ends at the pit");
     near(archetypeExtent(lane, "z", ["approach", "foulLine"]).low, -APPROACH, "approach length");
@@ -47,7 +48,7 @@ describe("createBowlingLaneArchetype", (): void => {
   });
 
   test("flanks the lane with a sunken gutter on each side, the approach spanning both", (): void => {
-    const lane = createBowlingLaneArchetype({}, 2);
+    const lane = requireArchetypeFixture(createBowlingLaneArchetype({}, 2));
     const bed = archetypeExtent(lane, "x", ["lane"]);
     const left = archetypeExtent(lane, "x", ["leftGutter"]);
     const right = archetypeExtent(lane, "x", ["rightGutter"]);
@@ -62,7 +63,7 @@ describe("createBowlingLaneArchetype", (): void => {
   });
 
   test("spots the ten pins in a 12 in triangle, the headpin 60 ft out, numbered left to right as the bowler sees them", (): void => {
-    const lane = createBowlingLaneArchetype({}, 3);
+    const lane = requireArchetypeFixture(createBowlingLaneArchetype({}, 3));
     const rows: number[][] = [[1], [2, 3], [4, 5, 6], [7, 8, 9, 10]];
     rows.forEach((row: number[], r: number): void =>
       row.forEach((pin: number, c: number): void => {
@@ -78,7 +79,7 @@ describe("createBowlingLaneArchetype", (): void => {
   });
 
   test("marks the foul line facing down the lane and lays each surface over its run", (): void => {
-    const lane = createBowlingLaneArchetype({}, 4);
+    const lane = requireArchetypeFixture(createBowlingLaneArchetype({}, 4));
     const foul = lane.affordance("foulLine").frame;
     assert.deepEqual(foul.translation, { x: 0, y: 0, z: 0 });
     const out = AutoMovieEngineQuaternion.rotateVector(foul.rotation, AutoMovieEngineVector3.create(0, 1, 0));

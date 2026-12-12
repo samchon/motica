@@ -34,12 +34,20 @@ export interface IAutoMovieMaterial {
   /** Diffuse / albedo base color (linear). */
   baseColor: IAutoMovieColor;
 
-  /** Metalness, `[0, 1]`. `0` = dielectric, `1` = metal. */
+  /**
+   * Metalness, `[0, 1]`. `0` = dielectric, `1` = metal.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   metallic: number;
 
   /**
    * PBR microfacet roughness in `[0, 1]`, from smooth to maximally rough; one
    * does not remove the specular lobe.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   roughness: number;
 
@@ -53,6 +61,9 @@ export interface IAutoMovieMaterial {
   /**
    * Surface alpha in `[0, 1]`, independent of `baseColor.a` in the viewer.
    * Without `alphaMode`, values below one select alpha blending.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   opacity: number;
 
@@ -77,7 +88,12 @@ export interface IAutoMovieMaterial {
   /** Ambient-occlusion texture id. */
   occlusionTexture?: AutoMovieTextureBinding | null;
 
-  /** Occlusion strength in `[0, 1]`. */
+  /**
+   * Occlusion strength in `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   occlusionStrength?: number;
 
   /**
@@ -90,21 +106,30 @@ export interface IAutoMovieMaterial {
   doubleSided?: boolean;
 
   /**
-   * Explicit alpha handling. Omitted derives legacy blend behavior from
-   * opacity.
+   * Alpha handling. Omitted, it is `blend` below opacity one and `opaque`
+   * otherwise.
    */
   alphaMode?: "opaque" | "mask" | "blend";
 
   /** Alpha threshold used only by `mask`; defaults to 0.5. */
   alphaCutoff?: number;
 
-  /** Fraction of light transmitted through a physical dielectric, `[0, 1]`. */
+  /**
+   * Fraction of light transmitted through a physical dielectric, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   transmission?: number;
 
   /** Index of refraction, finite and `>= 1`. */
   ior?: number;
 
-  /** Non-negative transmission volume thickness in metres. */
+  /**
+   * Non-negative transmission volume thickness in metres.
+   *
+   * @minimum 0
+   */
   thickness?: number;
 
   /**
@@ -114,7 +139,12 @@ export interface IAutoMovieMaterial {
    */
   thicknessTexture?: AutoMovieTextureBinding | null;
 
-  /** Fractional clear-coat lobe strength, `[0, 1]`. */
+  /**
+   * Fractional clear-coat lobe strength, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   clearcoat?: number;
 
   /**
@@ -137,6 +167,9 @@ export interface IAutoMovieMaterial {
    * Strength of the dielectric specular reflection in `[0, 1]`, scaling the
    * Fresnel reflectance that {@link ior} implies; omitted, one. Metals ignore
    * it.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   specularIntensity?: number;
 
@@ -198,7 +231,12 @@ export namespace IAutoMovieMaterial {
    * map.
    */
   export interface IAnisotropy {
-    /** Strength in `[0, 1]`; zero is isotropic. */
+    /**
+     * Strength in `[0, 1]`; zero is isotropic.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     strength: number;
 
     /**
@@ -224,6 +262,9 @@ export namespace IAutoMovieMaterial {
     /**
      * Sheen roughness in `[0, 1]`, from a narrow grazing rim to a broad soft
      * glow.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     roughness: number;
   }

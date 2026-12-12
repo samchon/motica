@@ -16,12 +16,11 @@ export namespace AutoMovieArchetypePalette {
    * breadth in from the hold.
    *
    * @param params The kind and the optional scene id.
-   * @returns The board and its contacts, metres.
-   * @throws {AutoMovieArchetypeRefusal} For a kind outside the set.
+   * @returns The board and its contacts in metres, or a finding for an unknown kind.
    */
   export function create(
     params: AutoMovieArchetypePalette.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePalette.Affordance,
     AutoMovieArchetypePalette.Dimension
   > {

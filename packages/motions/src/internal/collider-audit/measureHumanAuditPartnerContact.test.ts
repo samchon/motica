@@ -8,13 +8,13 @@ import type {
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 
+import { AutoMovieMotionHumanVerdicts } from "../../audit/AutoMovieMotionHumanVerdicts";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
-import { measureHumanAuditPartnerContact } from "./measureHumanAuditPartnerContact";
 
-describe("measureHumanAuditPartnerContact", () => {
+describe("AutoMovieMotionHumanVerdicts.partner", () => {
   let body: IAutoMovieMotionHumanBody;
   let still: IAutoMovieResolvedBones;
   let a: IAutoMovieMotionHumanAuditPartner.IPerson;
@@ -60,19 +60,21 @@ describe("measureHumanAuditPartnerContact", () => {
   }
 
   test("reads no contact between people two metres apart", () => {
-    assert.deepEqual(measureHumanAuditPartnerContact(motion(() => 2).motion, a, b, 4), {
-      worst: { value: 0, time: 0, where: "none" },
-      pairs: [],
+    assert.deepEqual(AutoMovieMotionHumanVerdicts.partner(motion(() => 2).motion, a, b, 4), {
+      success: true,
+      value: { worst: { value: 0, time: 0, where: "none" }, pairs: [] },
     });
   });
 
   test("reads the deepest pass late in an approach to one place, deepest pair first", () => {
-    const met: IAutoMovieMotionHumanAuditPartner.IResult = measureHumanAuditPartnerContact(
+    const result: ReturnType<typeof AutoMovieMotionHumanVerdicts.partner> = AutoMovieMotionHumanVerdicts.partner(
       motion((t: number): number => 1 - t).motion,
       a,
       b,
       4,
     );
+    assert.ok(result.success);
+    const met: IAutoMovieMotionHumanAuditPartner.IResult = result.value;
     // Standing in one place, a trunk's surface probe lies inside the other's
     // trunk by at least half its half-depth.
     assert.ok(met.worst.value > body.measure.chestDepth / 4);
@@ -82,7 +84,7 @@ describe("measureHumanAuditPartnerContact", () => {
 
   test("asks each person's bones once and reads them once at each grid instant", () => {
     const { motion: moving, readers, reads } = motion((t: number): number => 1 - t);
-    measureHumanAuditPartnerContact(moving, a, b, 4);
+    AutoMovieMotionHumanVerdicts.partner(moving, a, b, 4);
     assert.deepEqual(readers, ["a", "b"]);
     assert.deepEqual(reads.a, [0, 0.25, 0.5, 0.75, 1]);
     assert.deepEqual(reads.b, [0, 0.25, 0.5, 0.75, 1]);

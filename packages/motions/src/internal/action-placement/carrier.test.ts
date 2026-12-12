@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { carrier } from "./carrier";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 describe("carrier", () => {
   // The carrying segment passes through untouched.
@@ -23,7 +23,7 @@ describe("carrier", () => {
     assert.throws(
       () => carrier(() => undefined, intent, 1.25),
       (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+        isHumanMotionAbort(error) &&
         error.kind === "base" &&
         error.axis === "over" &&
         error.value === "wave" &&

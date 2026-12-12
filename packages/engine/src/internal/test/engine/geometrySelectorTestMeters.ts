@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { IAutoMovieGeometryQuery } from "@automovie/interface";
 
 import { geometrySelectorTestAsk as ask } from "./geometrySelectorTestAsk";
@@ -8,6 +9,6 @@ export function geometrySelectorTestMeters(
   request: IAutoMovieGeometryQuery,
 ): number {
   const result = ask(request);
-  if (result.kind !== "distance") throw new Error("a distance was expected");
-  return result.meters;
+  assert.ok(result.success && result.value.kind === "distance");
+  return result.value.meters;
 }

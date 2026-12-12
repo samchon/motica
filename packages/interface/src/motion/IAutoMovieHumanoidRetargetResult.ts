@@ -1,21 +1,28 @@
-import type { IAutoMovieValidation } from "../validation/IAutoMovieValidation";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMovieHumanoidRetargetCharacterization } from "./IAutoMovieHumanoidRetargetCharacterization";
 import type { IAutoMovieMotion } from "./IAutoMovieMotion";
 
 /**
- * Result of retargeting. `motion` and `characterization` are present only when
- * every structural, scale, and target-ROM check passed. Contact residual
- * warnings preserve both outputs and remain in validation; errors return both
- * payloads as null. The output clip borrows unchanged pose and expression data
- * from the source, so consumers treat it as immutable.
+ * Result of retargeting. The clip and its characterization are available
+ * after structural, scale, and target-ROM admission. Contact residual warnings
+ * retain the admitted clip. If pinning makes that clip invalid, its diagnostics
+ * accompany the target-valid clip with the authored joint angles. The output
+ * borrows unchanged pose and expression data from the source.
  */
-export interface IAutoMovieHumanoidRetargetResult {
-  /** Validation envelope containing field-located failures. */
-  validation: IAutoMovieValidation;
+export type IAutoMovieHumanoidRetargetResult = IAutoMovieResult<
+  IAutoMovieHumanoidRetargetResult.IValue,
+  IAutoMovieConstraintError,
+  IAutoMovieHumanoidRetargetResult.IValue | null
+>;
 
-  /** Retargeted clip, or `null` when validation failed. */
-  motion: IAutoMovieMotion | null;
+export namespace IAutoMovieHumanoidRetargetResult {
+  /** An admitted clip and the binding needed to play it. */
+  export interface IValue {
+    /** Retargeted clip. */
+    motion: IAutoMovieMotion;
 
-  /** The rig characterization required to play the clip on the target. */
-  characterization: IAutoMovieHumanoidRetargetCharacterization | null;
+    /** The rig characterization required to play the clip on the target. */
+    characterization: IAutoMovieHumanoidRetargetCharacterization;
+  }
 }

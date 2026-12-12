@@ -11,6 +11,7 @@ import type {
 
 import type { ILeggedArticulationClosureGuide } from "./ILeggedArticulationClosureGuide";
 import { prepareAdvance } from "./prepareAdvance";
+import { prepareLeggedArticulationProjection } from "./prepareLeggedArticulationProjection";
 import { between } from "./prepareLeggedArticulationClosure-operations/between";
 import { onSpan } from "./prepareLeggedArticulationClosure-operations/onSpan";
 import { prepareBend } from "./prepareLeggedArticulationClosure-operations/prepareBend";
@@ -18,7 +19,7 @@ import { prepareReachTip } from "./prepareLeggedArticulationClosure-operations/p
 
 /**
  * The chain's articulation with its tip link's joint on `tip` and the tip
- * link at `rotation`, from guides on a free chain of three links or more.
+ * link at `rotation`, from guides on an unlocked chain of three links or more.
  * With three, the first two links reach the tip's joint directly. A supplied
  * world bend direction chooses the intermediate joint's side independently
  * of how the parent is tilted. A world attitude can also guide the bent link
@@ -39,6 +40,10 @@ export function prepareLeggedArticulationClosure(
   const bent: number = n - 2;
   const first: number = n - 4;
   const offset: IAutoMovieVector3 = chain[n - 1]!.rest.position;
+  const project: ReturnType<typeof prepareLeggedArticulationProjection> =
+    prepareLeggedArticulationProjection(chain);
+  const restTip: IAutoMovieQuaternion = chain[n - 1]!.rest.rotation;
+  const inverseTip: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(restTip);
   // The pair's span: the sum and difference of its two links' lengths.
   const upper: number = AutoMovieEngineVector3.length(
     chain[first + 1]!.rest.position,
@@ -65,10 +70,14 @@ export function prepareLeggedArticulationClosure(
     rotation: IAutoMovieQuaternion,
     guide?: ILeggedArticulationClosureGuide,
   ): IAutoMovieQuaternion[] => {
+    const rotations: IAutoMovieQuaternion[] = guides.map(
+      (value: IAutoMovieQuaternion, index: number): IAutoMovieQuaternion =>
+        project[index]!(value),
+    );
     const frames: IAutoMovieRigidTransform[] = [];
     let frame: IAutoMovieRigidTransform = parent;
     for (let j: number = 0; j <= bent; ++j) {
-      frame = advances[j]!(frame, guides[j]!);
+      frame = advances[j]!(frame, rotations[j]!);
       frames.push(frame);
     }
     const base: IAutoMovieRigidTransform =
@@ -103,9 +112,34 @@ export function prepareLeggedArticulationClosure(
         target = moved;
       }
     }
-    const rotations: IAutoMovieQuaternion[] = [...guides];
+    const asked: IAutoMovieQuaternion = terminal(attitude, rotation);
+    const allowed: IAutoMovieQuaternion = project[n - 1]!(asked);
+    if (allowed !== asked) {
+      // If the terminal joint cannot supply the requested sole attitude by
+      // itself, take its remaining turn at the previous joint. The sole
+      // attitude and plant stay fixed while the proximal pair retargets the
+      // preceding origin.
+      const changed: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
+        AutoMovieEngineQuaternion.multiply(
+          AutoMovieEngineQuaternion.multiply(
+            rotation,
+            AutoMovieEngineQuaternion.inverse(allowed),
+          ),
+          inverseTip,
+        ),
+      );
+      const relocated: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
+        tip,
+        AutoMovieEngineQuaternion.rotateVector(changed, offset),
+      );
+      const span: number = AutoMovieEngineVector3.distance(relocated, root);
+      if (near <= span && span <= far) {
+        attitude = changed;
+        target = relocated;
+      }
+    }
     const pair: readonly IAutoMovieQuaternion[] | null = bending(
-      [guides[first]!, guides[first + 1]!],
+      [rotations[first]!, rotations[first + 1]!],
       base,
       root,
       target,
@@ -119,28 +153,36 @@ export function prepareLeggedArticulationClosure(
       advances[first]!(base, rotations[first]!),
       rotations[first + 1]!,
     );
-    rotations[bent] = AutoMovieEngineQuaternion.normalize(
+    const bentRest: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
+      carried.rotation,
+      chain[bent]!.rest.rotation,
+    );
+    const bentAsked: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
       AutoMovieEngineQuaternion.multiply(
-        AutoMovieEngineQuaternion.inverse(
-          AutoMovieEngineQuaternion.multiply(
-            carried.rotation,
-            chain[bent]!.rest.rotation,
-          ),
-        ),
+        AutoMovieEngineQuaternion.inverse(bentRest),
         attitude,
       ),
     );
-    rotations[n - 1] = AutoMovieEngineQuaternion.normalize(
+    const bentAllowed: IAutoMovieQuaternion = project[bent]!(bentAsked);
+    rotations[bent] = bentAllowed;
+    rotations[n - 1] = project[n - 1]!(terminal(
+      bentAllowed === bentAsked ? attitude : AutoMovieEngineQuaternion.multiply(bentRest, bentAllowed),
+      rotation,
+    ));
+    return rotations;
+  };
+
+  function terminal(
+    carry: IAutoMovieQuaternion,
+    rotation: IAutoMovieQuaternion,
+  ): IAutoMovieQuaternion {
+    return AutoMovieEngineQuaternion.normalize(
       AutoMovieEngineQuaternion.multiply(
         AutoMovieEngineQuaternion.inverse(
-          AutoMovieEngineQuaternion.multiply(
-            attitude,
-            chain[n - 1]!.rest.rotation,
-          ),
+          AutoMovieEngineQuaternion.multiply(carry, restTip),
         ),
         rotation,
       ),
     );
-    return rotations;
-  };
+  }
 }

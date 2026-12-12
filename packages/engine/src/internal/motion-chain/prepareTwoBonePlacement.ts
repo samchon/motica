@@ -1,6 +1,6 @@
 import type {
   IAutoMovieHingedArmSpan,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -11,7 +11,7 @@ import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionTwoBone } from "../../motion/AutoMovieEngineMotionTwoBone";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { ROUNDING } from "./prepare-two-bone-placement/ROUNDING";
 import { lengthRefusal } from "./prepare-two-bone-placement/lengthRefusal";
 import { weighted } from "./prepare-two-bone-placement/weighted";
@@ -25,8 +25,8 @@ import { weighted } from "./prepare-two-bone-placement/weighted";
 export function prepareTwoBonePlacement(
   job: AutoMovieEngineMotionTwoBone.IJob,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionTwoBone.IPrepared>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionTwoBone.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionTwoBone.IPrepared, never>
+  | IKernelRefusal<AutoMovieEngineMotionTwoBone.RefusalKind> {
   const upper: IAutoMovieVector3 = { ...job.mid };
   const lower: IAutoMovieVector3 = { ...job.end };
   const upperLength: number = AutoMovieEngineVector3.length(upper);

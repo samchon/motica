@@ -3,6 +3,7 @@ import {
   type IAutoMovieContourLoft64,
   type IAutoMovieContourLoftEmission64,
   type IAutoMovieContourLoftSink64,
+  type IAutoMoviePrepareContourDocument64Document,
 } from "@automovie/interface";
 
 import { scale as scale64 } from "../engineCurveMath64/scale";
@@ -16,6 +17,7 @@ import { generateContourLoft64 } from "./generateContourLoft64";
  */
 export function tessellateContourLoft64(
   input: IAutoMovieContourLoft64,
+  document?: IAutoMoviePrepareContourDocument64Document,
 ): IAutoMovieContourLoft64.IResult {
   const vertices: Readonly<AutoMovieVector3Tuple>[] = [],
     triangles: [number, number, number][] = [];
@@ -42,7 +44,7 @@ export function tessellateContourLoft64(
     },
   };
   const generated: IAutoMovieContourLoftEmission64 =
-    generateContourLoft64(input, sink);
+    generateContourLoft64(input, sink, document);
   const normals: number[] = computeContourNormals64(vertices, triangles);
   return {
     primitiveRanges: generated.primitiveRanges,

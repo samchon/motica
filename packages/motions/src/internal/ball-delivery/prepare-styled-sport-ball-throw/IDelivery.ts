@@ -15,4 +15,8 @@ export interface IDelivery {
   bound: number;
   /** Seconds from entry to release, by skill. */
   deliver: IAutoMovieMotionHumanVariation.IRange;
+  /** Seconds from the release to the recovered stance. */
+  recover: number;
+  /** The hand's follow-through past the release, in arm lengths. */
+  follow: number;
 }

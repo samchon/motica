@@ -3,30 +3,38 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeHurdle } from "../../sport/AutoMovieArchetypeHurdle";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** A track hurdle of a sprint or a 400 m hurdles race. */
 export function createHurdleArchetype(
   params: AutoMovieArchetypeHurdle.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHurdle.Affordance,
   AutoMovieArchetypeHurdle.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeHurdle.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeHurdle.Dimension>(
       "hurdle",
       AutoMovieArchetypeHurdle.UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeHurdle.Kind = params.kind;
+  if (!Object.hasOwn(AutoMovieArchetypeHurdle.BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, AutoMovieArchetypeHurdle.BANDS);
   const d: Record<AutoMovieArchetypeHurdle.Dimension, number> =
     draw.dimensions(
       AutoMovieArchetypeHurdle.BANDS[kind],
       AutoMovieArchetypeHurdle.BANDS,
     );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeHurdle.Affordance,
     AutoMovieArchetypeHurdle.Dimension
@@ -112,5 +120,5 @@ export function createHurdleArchetype(
     aperture: AutoMovieArchetypeHurdle.BAR_DEPTH,
     length: d.width,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

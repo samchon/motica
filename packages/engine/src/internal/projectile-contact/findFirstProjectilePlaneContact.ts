@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieProjectileFirstContact,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBallistic } from "../../motion/AutoMovieEngineMotionBallistic";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { AutoMovieEnginePhysicalProjectile } from "../../physics/AutoMovieEnginePhysicalProjectile";
 import {
   addMotionKeyFractions,
@@ -46,8 +46,8 @@ export function findFirstProjectilePlaneContact(
   colliders: readonly IAutoMovieProjectileFirstContact.ICollider[],
   options: AutoMovieEnginePhysicalProjectile.IPlaneContactOptions,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProjectile.IPlaneContact | null>
-  | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProjectile.PlaneContactRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEnginePhysicalProjectile.IPlaneContact | null, never>
+  | IKernelRefusal<AutoMovieEnginePhysicalProjectile.PlaneContactRefusal> {
   const { start, end: requested }: IAutoMovieMotionInterval = options.window;
   const end: number = Math.min(requested, flight.interval.end);
   if (start < flight.interval.start || requested < start || start > end)

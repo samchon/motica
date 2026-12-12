@@ -1,4 +1,4 @@
-import type { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieErrorRange } from "@automovie/interface";
 
 /**
  * The inclusive metre range from `minimum` to `maximum`, for a refusal's
@@ -8,6 +8,6 @@ import type { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRef
  * @param maximum The range's high end, metres.
  * @returns The range record.
  */
-export function furnishingRectRange(minimum: number, maximum: number): AutoMovieArchetypeRefusal.IRange {
+export function furnishingRectRange(minimum: number, maximum: number): IAutoMovieErrorRange {
   return { kind: "range", minimum, maximum, unit: "m" };
 }

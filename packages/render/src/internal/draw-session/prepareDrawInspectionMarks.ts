@@ -1,4 +1,4 @@
-import type { IAutoMovieInspectionRequest } from "@automovie/interface";
+import type { IAutoMovieConstraintError, IAutoMovieInspectionRequest } from "@automovie/interface";
 
 import type { IAutoMovieRenderDrawScene } from "../../draw/IAutoMovieRenderDrawScene";
 import { matchInspectionPath } from "../inspection-identity/matchInspectionPath";
@@ -11,6 +11,7 @@ import { matchInspectionPath } from "../inspection-identity/matchInspectionPath"
 export function prepareDrawInspectionMarks(
   subject: IAutoMovieRenderDrawScene,
   request: IAutoMovieInspectionRequest,
+  report?: (findings: readonly IAutoMovieConstraintError[]) => void,
 ): IAutoMovieRenderDrawScene["marks"] {
   if (request.marks.length === 0 && request.color.length === 0)
     return undefined;
@@ -18,10 +19,11 @@ export function prepareDrawInspectionMarks(
     return subject.marks === undefined
       ? undefined
       : (seconds) => subject.marks?.(seconds) ?? [];
-  return subject.prepareMarks((kind: string): boolean =>
-    request.marks.some(
+  return subject.prepareMarks(
+    (kind: string): boolean => request.marks.some(
       (pattern: string): boolean =>
         pattern !== "" && matchInspectionPath(kind, pattern),
     ),
+    report,
   );
 }

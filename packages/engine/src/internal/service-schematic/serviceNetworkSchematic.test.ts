@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieServiceNetwork, IAutoMovieServiceSchematic } from "@automovie/interface";
+import type { IAutoMovieServiceNetwork } from "@automovie/interface";
 
 
 import { serviceNetworkSchematic } from "./serviceNetworkSchematic";
@@ -30,8 +30,9 @@ const NETWORK = {
 } as unknown as IAutoMovieServiceNetwork;
 
 void test("lays a system out in plan, with its run lengths, demand and unreached nodes", (): void => {
-  const schematic: IAutoMovieServiceSchematic = serviceNetworkSchematic({ network: NETWORK, system: "w" });
-  assert.deepEqual(schematic, {
+  const result = serviceNetworkSchematic({ network: NETWORK, system: "w" });
+  assert.ok(result.success);
+  assert.deepEqual(result.value, {
     system: "w",
     discipline: "plumbing",
     medium: "cold-water",
@@ -61,5 +62,11 @@ void test("lays a system out in plan, with its run lengths, demand and unreached
 });
 
 void test("refuses an unknown system", (): void => {
-  assert.throws(() => serviceNetworkSchematic({ network: NETWORK, system: "x" }), /service network "n" has no system "x"/);
+  const result = serviceNetworkSchematic({ network: NETWORK, system: "x" });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map(({ kind, path, value, reason }) => [kind, path, value, reason]),
+    [["type", "$service.system", "x", 'service network "n" has no system "x"']],
+  );
 });

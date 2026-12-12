@@ -5,11 +5,13 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -44,7 +46,9 @@ export function prepareWalkPoleCarriage(
   >,
   events: readonly IAutoMovieMotionEvent[],
   duration: number,
-): IWalkPoleCarriageHold[] {
+): IAutoMovieResult<IWalkPoleCarriageHold[], IAutoMovieMotionError, null> {
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   const out: IWalkPoleCarriageHold[] = [];
   const { left, right }: IAutoMovieMotionHumanActionContext["entry"]["holds"] =
     context.entry.holds;
@@ -52,11 +56,17 @@ export function prepareWalkPoleCarriage(
     if (prop === undefined) continue;
     const plant: IAutoMovieMotionHumanActionContext.ICut["plant"] =
       context.cut?.plant?.prop === prop ? context.cut.plant : undefined;
-    const pole: IWalkPoleFramePole | undefined = walkPoleFrame(
+    const read: ReturnType<typeof walkPoleFrame> = walkPoleFrame(
       context,
       prop,
       plant?.end ?? "tip",
     );
+    warnings.push(...(read.warnings ?? []));
+    if (!read.success) {
+      errors.push(...read.errors);
+      continue;
+    }
+    const pole: IWalkPoleFramePole | undefined = read.value;
     if (pole === undefined) continue;
     const carrying: AutoMovieHumanSide = pole.hands[0]!.side;
     const ofLeft: boolean = carrying === "left";
@@ -158,5 +168,7 @@ export function prepareWalkPoleCarriage(
         : { drop: { time, elevation: planted.pole } }),
     });
   }
-  return out;
+  return errors.length === 0
+    ? { success: true, value: out, warnings }
+    : { success: false, value: null, errors, warnings };
 }

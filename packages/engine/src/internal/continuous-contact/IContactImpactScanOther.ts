@@ -1,6 +1,6 @@
 import type { IAutoMovieResolveContactEvents } from "@automovie/interface";
 
-import type { IContactImpactScanDistance } from "./IContactImpactScanDistance";
+import type { ContactImpactScanDistance } from "./ContactImpactScanDistance";
 
 /**
  * A body the weapon does not belong to, its place among the input's bodies and
@@ -9,5 +9,5 @@ import type { IContactImpactScanDistance } from "./IContactImpactScanDistance";
 export interface IContactImpactScanOther {
   body: IAutoMovieResolveContactEvents.IBody;
   place: number;
-  distance: IContactImpactScanDistance;
+  distance: ContactImpactScanDistance;
 }

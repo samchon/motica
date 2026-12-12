@@ -11,13 +11,13 @@ export namespace AutoMovieArchetypeGurney {
    *   defaults to `bed`.
    * @param seed Numeric seed for omitted dimensions. Without it the litter is
    *   0.6955 metres and the mattress top is 0.8355 metres high.
-   * @returns The patient `surface` and two side-edge seats.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeGurney.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGurney.Affordance,
     AutoMovieArchetypeGurney.Dimension
   > {

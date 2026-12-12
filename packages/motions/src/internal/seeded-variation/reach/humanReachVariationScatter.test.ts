@@ -9,6 +9,7 @@ import type {
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { HUMAN_REACH_VARIATION_NONE } from "./HUMAN_REACH_VARIATION_NONE";
 import { humanReachVariationScatter } from "./humanReachVariationScatter";
 
@@ -31,35 +32,35 @@ describe("humanReachVariationScatter", async () => {
 
   test("returns zero scatter for negligible moves or goals without positional tolerance", () => {
     assert.equal(
-      humanReachVariationScatter(context, {
+      requireMotionValue(humanReachVariationScatter(context, {
         goal: ballGoal,
         rotation: IDENTITY,
         from: { x: 0, y: 0, z: 0 },
         to: { x: 0, y: 0, z: 1e-7 },
         channel: "reach",
-      }),
+      })),
       HUMAN_REACH_VARIATION_NONE,
     );
     assert.equal(
-      humanReachVariationScatter(context, {
+      requireMotionValue(humanReachVariationScatter(context, {
         goal: untoleranced,
         rotation: IDENTITY,
         from: { x: 0, y: 0, z: 0 },
         to: { x: 0, y: 0, z: 0.5 },
         channel: "reach",
-      }),
+      })),
       HUMAN_REACH_VARIATION_NONE,
     );
   });
 
   test("draws an offset collinear with the movement direction and bounded by half the goal width", () => {
-    const result = humanReachVariationScatter(context, {
+    const result = requireMotionValue(humanReachVariationScatter(context, {
       goal: ballGoal,
       rotation: IDENTITY,
       from: { x: 0, y: 1, z: 0 },
       to: { x: 0.3, y: 1, z: 0.4 },
       channel: "reach",
-    });
+    }));
     // Direction is (0.6, 0, 0.8), so y-component and cross product must vanish.
     assert.ok(Math.abs(result.offset.y) < 1e-12);
     assert.ok(Math.abs(result.offset.x * 0.8 - result.offset.z * 0.6) < 1e-12);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieResult, IAutoMovieViewSectionField } from "@automovie/interface";
+import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieViewSectionField, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { transform } from "./transform";
 import { values } from "./values";
@@ -26,7 +26,11 @@ const bridge: IAutoMovieLoftSectionBoundary.IBridge = {
 
 describe("values", () => {
   test("reproduces log-linear extents and constant shoulders inside the span", () => {
-    const out: IAutoMovieResult<IAutoMovieLoftViewRead.IValues> = values(bridge, 5);
+    const out: IAutoMovieResult<
+      IAutoMovieLoftViewRead.IValues,
+      IAutoMovieGeometryError,
+      null
+    > = values(bridge, 5);
     assert.ok(out.success);
     if (!out.success) return;
     K.forEach((k: number, q: number): void => {

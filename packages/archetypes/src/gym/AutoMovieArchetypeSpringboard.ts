@@ -18,13 +18,12 @@ export namespace AutoMovieArchetypeSpringboard {
    * @param params Any figure the author fixes.
    * @param seed The seed that draws each figure left free inside its band;
    *   absent, the middle of each band.
-   * @returns The springboard.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed figure outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSpringboard.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSpringboard.Affordance,
     AutoMovieArchetypeSpringboard.Dimension
   > {

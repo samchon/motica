@@ -11,7 +11,7 @@ const one = (): number => 1;
 describe("frameAttach", () => {
   test("refuses an attachment without a parent", () => {
     const result = frameAttach({ child: () => at(0), time: 0, parents: [] });
-    assert.ok(!result.success && result.type === "parents");
+    assert.ok(!result.success && result.errors[0]?.cause === "parents");
   });
 
   test("holds the child at the offset it had from its parent at the attach time", () => {
@@ -78,7 +78,24 @@ describe("frameAttach", () => {
         { frame: () => at(0, 0, { x: 0, y: 1, z: 0, w: 0 }), weight: one },
       ],
     });
-    assert.ok(!result.success && result.type === "opposed" && result.axis === "parents[1].offset");
+    assert.ok(!result.success && result.errors[0]?.cause === "opposed" && result.errors[0]?.path === "$input.parents[1].offset");
+  });
+
+  test("collects opposed parents without sampling the child", () => {
+    const result = frameAttach({
+      child: () => { throw new Error("The child needs no offset when parents are refused."); },
+      time: 5,
+      parents: [
+        { frame: () => at(0), weight: one },
+        { frame: () => at(1, 0, { x: 0, y: 1, z: 0, w: 0 }), weight: one },
+        { frame: () => at(2, 0, { x: 0, y: 1, z: 0, w: 0 }), weight: one },
+      ],
+    });
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map(({ path, location }) => ({ path, location })), [
+      { path: "$input.parents[1].offset", location: { filmTime: 5, point: { x: 1, y: 0, z: 0 } } },
+      { path: "$input.parents[2].offset", location: { filmTime: 5, point: { x: 2, y: 0, z: 0 } } },
+    ]);
   });
 
   test("samples the blended frame's velocity", () => {

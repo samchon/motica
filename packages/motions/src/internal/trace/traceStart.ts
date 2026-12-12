@@ -4,6 +4,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanTrace,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTracePathLayout } from "../trace-timing/humanTracePathLayout";
@@ -16,18 +18,16 @@ import { humanTracePathLayout } from "../trace-timing/humanTracePathLayout";
 export function traceStart(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrace.IStart,
-): IAutoMovieMotionFrameTarget {
-  const first: IAutoMovieVector3 = humanTracePathLayout(
-    context,
-    props.path,
-    props.frame,
-  )[0]!;
-  return {
+): IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> {
+  const layout: ReturnType<typeof humanTracePathLayout> = humanTracePathLayout(context, props.path, props.frame);
+  if (!layout.success) return layout;
+  const first: IAutoMovieVector3 = layout.value[0]!;
+  return { success: true, value: {
     type: "offset",
     of: props.frame,
     transform: {
       position: first,
       rotation: AutoMovieEngineQuaternion.identity(),
     },
-  };
+  } };
 }

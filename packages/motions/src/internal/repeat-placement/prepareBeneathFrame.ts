@@ -1,9 +1,10 @@
 import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
+import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import type { BeneathFrame } from "./BeneathFrame";
 
 /**
@@ -14,16 +15,11 @@ export function prepareBeneathFrame(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTarget,
 ): BeneathFrame {
-  if (target.type === "world") return () => target.transform;
-  try {
-    const frame: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame(
-      context,
-      target,
-    );
-    return (posture, t) => frame(() => posture).at(t);
-  } catch (refusal: unknown) {
-    return (): never => {
-      throw refusal;
-    };
+  if (target.type === "world") {
+    const fixed: ReturnType<BeneathFrame> = { success: true, value: target.transform };
+    return (): ReturnType<BeneathFrame> => fixed;
   }
+  const frame: ReturnType<typeof prepareLiveHumanFrame> = prepareLiveHumanFrame(context, target);
+  return (posture: IAutoMovieMotionHumanPosture, t: number): ReturnType<BeneathFrame> =>
+    frame.at((): IAutoMovieMotionHumanPosture => posture, t);
 }

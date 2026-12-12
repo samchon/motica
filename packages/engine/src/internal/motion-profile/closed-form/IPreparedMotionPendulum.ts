@@ -12,7 +12,11 @@ export interface IPreparedMotionPendulum {
   /** `k = sin(θ0 / 2)`, signed with the release. */
   k: number;
 
-  /** `k' = cos(θ0 / 2)`, positive. */
+  /**
+   * `k' = cos(θ0 / 2)`, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   complement: number;
 
   /** `m = k^2`. */

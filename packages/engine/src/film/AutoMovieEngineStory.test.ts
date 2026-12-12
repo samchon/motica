@@ -341,7 +341,7 @@ describe("AutoMovieEngineStory.locateOnBeat", (): void => {
       },
     );
     assert.ok(validationHasWarningCount("feedback cascade", result.validation, 1), "a real physics warning was raised");
-    const warnings: IAutoMovieConstraintViolation[] =
+    const warnings: readonly IAutoMovieConstraintViolation[] =
       result.validation.success === true
         ? (result.validation.warnings ?? [])
         : [];

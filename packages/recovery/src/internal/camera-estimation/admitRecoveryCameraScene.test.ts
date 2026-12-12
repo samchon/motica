@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieRecoveryCameraSceneInput } from "@automovie/interface";
+import type { IAutoMovieRecoveryCameraChartCreation, IAutoMovieRecoveryCameraSceneInput } from "@automovie/interface";
 
 import { createRecoverySceneInput } from "../test/recovery/createRecoverySceneInput";
+import { assertRecoveryAdmissionFailure } from "../test/assertRecoveryAdmissionFailure";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { admitRecoveryCameraScene } from "./admitRecoveryCameraScene";
 
 describe("admitRecoveryCameraScene", (): void => {
@@ -19,21 +21,19 @@ describe("admitRecoveryCameraScene", (): void => {
   test("returns one chart per view in source order", (): void => {
     const source: IAutoMovieRecoveryCameraSceneInput = input();
     assert.deepEqual(
-      admitRecoveryCameraScene(source).map((chart) => chart.matrix[0]),
+      requireRecoveryValue(admitRecoveryCameraScene(source)).map((chart: IAutoMovieRecoveryCameraChartCreation.IResult): number => chart.matrix[0]),
       source.views.map((view) => view.camera.focalPx[0]),
     );
   });
 
   test("admits from three views up to the view budget", (): void => {
     const source: IAutoMovieRecoveryCameraSceneInput = input();
-    assert.equal(admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 3) }).length, 3, "three views");
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 2) }),
+    assert.equal(requireRecoveryValue(admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 3) })).length, 3, "three views");
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 2) }),
       /at least three views/u,
       "two views",
     );
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, budget: { ...source.budget, maxViews: 4 } }),
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, budget: { ...source.budget, maxViews: 4 } }),
       /views exceed the view budget/u,
       "five views over four",
     );
@@ -51,13 +51,11 @@ describe("admitRecoveryCameraScene", (): void => {
       "maxResidentLinearEntries",
     ];
     for (const limit of limits)
-      assert.throws(
-        () => admitRecoveryCameraScene({ ...source, budget: { ...source.budget, [limit]: 0 } }),
+      assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, budget: { ...source.budget, [limit]: 0 } }),
         /invalid view or incremental work budget/u,
         limit,
       );
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 3), budget: { ...source.budget, maxViews: 2 } }),
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, views: source.views.slice(0, 3), budget: { ...source.budget, maxViews: 2 } }),
       /invalid view or incremental work budget/u,
       "two-view cap",
     );
@@ -65,21 +63,18 @@ describe("admitRecoveryCameraScene", (): void => {
 
   test("bounds the seed pair and the whole set by their own pixel budgets", (): void => {
     const source: IAutoMovieRecoveryCameraSceneInput = input();
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, seedBudget: { ...source.seedBudget, maxPixels: 11 } }),
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, seedBudget: { ...source.seedBudget, maxPixels: 11 } }),
       /seed pixels exceed/u,
     );
-    assert.throws(() => admitRecoveryCameraScene({ ...source, budget: { ...source.budget, maxPixels: 29 } }), /aggregate pixels exceed/u);
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, budget: { ...source.budget, maxPixels: 29 } }), /aggregate pixels exceed/u);
   });
 
   test("admits the seed and map controls", (): void => {
     const source: IAutoMovieRecoveryCameraSceneInput = input();
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, seedPolicy: { ...source.seedPolicy, samplingConfidence: 1 } }),
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, seedPolicy: { ...source.seedPolicy, samplingConfidence: 1 } }),
       /invalid seed policy/u,
     );
-    assert.throws(
-      () => admitRecoveryCameraScene({ ...source, budget: { ...source.budget, minimumResectionTrials: 600 } }),
+    assertRecoveryAdmissionFailure(admitRecoveryCameraScene({ ...source, budget: { ...source.budget, minimumResectionTrials: 600 } }),
       /invalid map budget/u,
     );
   });

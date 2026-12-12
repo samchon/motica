@@ -3,7 +3,7 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGive,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
@@ -30,7 +30,7 @@ export function trunk(
   contact: IAutoMovieMotionFrameTarget | undefined,
   pull: boolean,
   intensity: number,
-): IAutoMovieMotionHumanPreparedPart[] {
+): IAutoMovieMotionHumanAuthoring.IPartOutcome[] {
   const lean: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: LEAN });
   const shift: IAutoMovieMotionHumanVariation.IQuantified =

@@ -1,7 +1,8 @@
 import type {
   IAutoMovieBuiltEnvironmentPlacementOverlap,
-  IAutoMovieBuiltPlacementBody,
   IAutoMovieBuiltPlacementOverlapResult,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -11,24 +12,26 @@ import { resolvePlacementBody } from "./resolvePlacementBody";
 
 export function environmentPlacementOverlap(
   props: IAutoMovieBuiltEnvironmentPlacementOverlap.IProps,
-): IAutoMovieBuiltPlacementOverlapResult {
+): IAutoMovieResult<IAutoMovieBuiltPlacementOverlapResult, IAutoMovieConstraintError> {
   function parts(elementId: string): IAutoMovieSubjectBox[] | null {
     return environmentElementPartBounds(props.environment, elementId);
   }
-  const left: IAutoMovieBuiltPlacementBody | null = resolvePlacementBody({
+  const leftResult = resolvePlacementBody({
     environment: props.environment,
     target: props.left,
     parts,
   });
-  const right: IAutoMovieBuiltPlacementBody | null = resolvePlacementBody({
+  const rightResult = resolvePlacementBody({
     environment: props.environment,
     target: props.right,
     parts,
   });
+  const left = leftResult.value;
+  const right = rightResult.value;
   const unresolved: ("left" | "right")[] = [];
   if (left === null) unresolved.push("left");
   if (right === null) unresolved.push("right");
-  return {
+  const value: IAutoMovieBuiltPlacementOverlapResult = {
     status:
       left === null || right === null
         ? "unresolved"
@@ -43,4 +46,17 @@ export function environmentPlacementOverlap(
     leftBasis: left?.bounds.basis ?? null,
     rightBasis: right?.bounds.basis ?? null,
   };
+  const warnings = [...(leftResult.warnings ?? []), ...(rightResult.warnings ?? [])];
+  const findings = warnings.length > 0 ? { warnings } : {};
+  return leftResult.success && rightResult.success
+    ? { success: true, value, ...findings }
+    : {
+        success: false,
+        value,
+        ...findings,
+        errors: [
+          ...(leftResult.success ? [] : leftResult.errors),
+          ...(rightResult.success ? [] : rightResult.errors),
+        ],
+      };
 }

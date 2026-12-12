@@ -1,3 +1,5 @@
+import { readGeometryRefusal } from "../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector3Tuple, IAutoMovieConstructionSplitBand, IAutoMovieSolidSurface } from "@automovie/interface";
@@ -9,13 +11,16 @@ const cylinder = (name: string, r: number, cy: number, z0: number, dir: 1 | -1, 
   name,
   orientation,
   period: 2 * Math.PI,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-    p: [r * Math.cos(v), cy + r * Math.sin(v), z0 + dir * u],
-    u: [0, 0, dir],
-    v: [-r * Math.sin(v), r * Math.cos(v), 0],
-    uu: [0, 0, 0],
-    uv: [0, 0, 0],
-    vv: [-r * Math.cos(v), -r * Math.sin(v), 0],
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+    success: true,
+    value: {
+      p: [r * Math.cos(v), cy + r * Math.sin(v), z0 + dir * u],
+      u: [0, 0, dir],
+      v: [-r * Math.sin(v), r * Math.cos(v), 0],
+      uu: [0, 0, 0],
+      uv: [0, 0, 0],
+      vv: [-r * Math.cos(v), -r * Math.sin(v), 0],
+    },
   }),
 });
 // The host tube of radius 2 ends at z = 0; a radius-0.8 child tube below is centred at (0, 1) inside the upper semicircle and starts at z = -3.
@@ -32,7 +37,7 @@ const near = (a: readonly number[], b: readonly number[]): boolean => a.every((x
 describe("createConstructionSplitBandBuild", () => {
   test("loops over the host's half ring and back along the chord", () => {
     const out = createConstructionSplitBandBuild(input);
-    assert.ok(out.success, out.success ? "" : out.reason);
+    assert.ok(out.success, out.success ? "" : readGeometryFailureReason(out));
     if (!out.success) return;
     const band: IAutoMovieConstructionSplitBand.IBand = out.value;
     assert.equal(band.loop.length, 16);
@@ -45,10 +50,7 @@ describe("createConstructionSplitBandBuild", () => {
   });
 
   test("refuses a zero-span arc whose chord has no direction", () => {
-    assert.deepEqual(createConstructionSplitBandBuild({ ...input, arc: [0, 0] }), {
-      success: false,
-      reason: "the chord gives no direction square to it in the end plane toward the arc",
-    });
+    assert.deepEqual(readGeometryRefusal(createConstructionSplitBandBuild({ ...input, arc: [0, 0] })), "the chord gives no direction square to it in the end plane toward the arc");
   });
 
   test("refuses a seam plane holding the direction toward the arc", () => {
@@ -60,18 +62,12 @@ describe("createConstructionSplitBandBuild", () => {
       } as unknown as IAutoMovieConstructionSplitBand.IInputSeam["curve"],
       corner: Math.PI / 8,
     };
-    assert.deepEqual(createConstructionSplitBandBuild({ ...input, seam }), {
-      success: false,
-      reason: "the seam plane holds the direction toward the band's arc",
-    });
+    assert.deepEqual(readGeometryRefusal(createConstructionSplitBandBuild({ ...input, seam })), "the seam plane holds the direction toward the band's arc");
   });
 
   test("refuses a host whose tangent plane degenerates at the arc start", () => {
     const host: IAutoMovieSolidSurface = cylinder("host", 2, 0, 0, 1, -1);
     const flat: IAutoMovieSolidSurface = { ...host, jet: (u: number, v: number) => ({ ...host.jet(u, v), u: [0, 0, 0] }) };
-    assert.deepEqual(createConstructionSplitBandBuild({ ...input, host: { ...input.host, surface: flat } }), {
-      success: false,
-      reason: "the host's tangent plane at the arc's start is degenerate",
-    });
+    assert.deepEqual(readGeometryRefusal(createConstructionSplitBandBuild({ ...input, host: { ...input.host, surface: flat } })), "the host's tangent plane at the arc's start is degenerate");
   });
 });

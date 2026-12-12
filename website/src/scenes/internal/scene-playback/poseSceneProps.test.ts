@@ -26,7 +26,7 @@ const TRACK: SceneTrack.ITrack = {
 };
 
 function workspace(): SceneTrack.ITransform {
-  return { position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+  return { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 }
 
 describe("poseSceneProps", () => {

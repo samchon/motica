@@ -2,7 +2,7 @@ import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineMath,
   AutoMovieEngineQuaternion,
-  AutoMovieEngineTransform,
+  AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
@@ -10,8 +10,6 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGrip,
   IAutoMovieMotionHumanPerformance,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -20,11 +18,11 @@ import { AutoMovieMotionHumanBody } from "../../body/AutoMovieMotionHumanBody";
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
+import { handlingGraspBottle } from "../../internal/grasp/handlingGraspBottle";
 import { prepareHumanGripAperture } from "../../internal/grasp/prepareHumanGripAperture";
 import { prepareHumanGripFingers } from "../../internal/partner-exchange/prepareHumanGripFingers";
 import { prepareHumanGripBones } from "../../internal/pickup/prepareHumanGripBones";
 import { AutoMovieMotionHumanGait } from "../../locomotion/AutoMovieMotionHumanGait";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
 import type { humanPolygonMan } from "../internal/humanPolygonMan";
@@ -32,6 +30,8 @@ import { FamilyCaseKit } from "./FamilyCaseKit";
 import { handoverCases } from "./handoverCases";
 import { handshakeCases } from "./handshakeCases";
 import { everydayVerdicts } from "./internal/everydayVerdicts";
+import { handlingGraspClearance } from "./internal/handlingGraspClearance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 
 /*
  * Capture cases of the handling laws on the polygon man, for what the numeric
@@ -53,8 +53,8 @@ import { everydayVerdicts } from "./internal/everydayVerdicts";
  *   trails: the right wrist (red) and the bottle's centre (green). Verdicts: peak aperture inside
  *   60-70 % of the transport, each digit within 2 mm of the bottle without
  *   entering it, the bottle within 1 mm of its grip through the carry, the put
- *   down's place and uprightness, ankle slip while handling, and the range of
- *   motion.
+ *   down's place and uprightness, displayed right arm clearance from the
+ *   body and bottle, ankle slip while handling, and the range of motion.
  * - `handling-handover-<giver>-<receiver>`: the small woman hands a bottle to the
  *   tall man, and an average man to another, standing at `handshake.gap`; key
  *   frames at the offer's start, `offered`, `gripClosed`, the shared hold,
@@ -89,7 +89,7 @@ export function handlingCases(
       // The shoulders the pick up and the put down start from: the same stand
       // and walk performed without the bottle, read at each action's entry.
       const rehearsal: IAutoMovieMotionHumanPerformance.IView =
-        new AutoMovieMotionHumanPerformance({
+        requireCapturePerformance({
           seed: `handling-grasp-${name}`,
           performers: [
             {
@@ -108,71 +108,30 @@ export function handlingCases(
       const rehearsed: ReturnType<typeof rehearsal.bones> =
         rehearsal.bones("a");
       function shoulderAt(t: number): IAutoMovieVector3 {
-      return rehearsed(t)[AutoMovieEngineBoneIndex.rightUpperArm]!
+        return rehearsed(t)[AutoMovieEngineBoneIndex.rightUpperArm]!
           .worldPosition;
-    }
+      }
       // The bottle stands so its grip, on the axis 0.095 m up, lies 85 % of
       // the arm's reach from the shoulder, the palm 0.035 m short of the axis.
-      const reach: number =
-        0.85 * (body.measure.upperArm + body.measure.forearm);
-      function front(
-        shoulder: IAutoMovieVector3,
-        top: number,
-      ): IAutoMovieVector3 {
-      const drop: number = shoulder.y - top - 0.095;
-      if (Math.abs(drop) >= reach)
-          throw new Error(
-            `handling-grasp-${name}: a surface at ${top.toFixed(3)} m lies beyond a standing reach`,
-          );
-      return {
-        x: shoulder.x,
-        y: top,
-        z: shoulder.z + Math.sqrt(reach * reach - drop * drop) + 0.035,
-      };
-    }
+      const armLength: number = body.measure.upperArm + body.measure.forearm;
       const elbow: number = body.measure.shoulderHeight - body.measure.upperArm;
       const desk: number = elbow - 0.15;
       const surface: number = elbow - 0.1;
-      const place: IAutoMovieVector3 = front(shoulderAt(0.4), desk);
-      const target: IAutoMovieVector3 = front(
+      const place: IAutoMovieVector3 = handlingGraspBottle.position(
+        shoulderAt(0.4),
+        armLength,
+        desk,
+      );
+      const target: IAutoMovieVector3 = handlingGraspBottle.position(
         shoulderAt(rehearsal.end),
+        armLength,
         surface,
       );
 
-      const turn: IAutoMovieQuaternion = GRIP_FRAME;
-      const bottle: IAutoMovieMotionHumanProp = {
-        subject: "bottle",
-        frame: {
-          position: place,
-          rotation: AutoMovieEngineQuaternion.identity(),
-        },
-        points: {},
-        shapes: [
-          {
-            id: "glass",
-            material: "glass",
-            transform: {
-              position: { x: 0, y: 0.095, z: 0 },
-              rotation: AutoMovieEngineQuaternion.identity(),
-            },
-            kind: "capsule",
-            radius: 0.035,
-            halfLength: 0.06,
-          },
-        ],
-        affordances: [
-          {
-            id: "handle",
-            kind: "handle",
-            frame: AutoMovieEngineTransform.of({ x: 0, y: 0.095, z: 0 }, turn),
-            extent: null,
-            grip: "power",
-            aperture: 0.07,
-          },
-        ],
-      };
+      const bottle: handlingGraspBottle.IProp = handlingGraspBottle(place);
+      const [glass] = bottle.shapes;
       const performance: IAutoMovieMotionHumanPerformance.IView =
-        new AutoMovieMotionHumanPerformance({
+        requireCapturePerformance({
           seed: `handling-grasp-${name}`,
           performers: [
             {
@@ -208,16 +167,10 @@ export function handlingCases(
       const bottleAt: ReturnType<typeof performance.prop> =
         performance.prop("bottle");
       function centre(t: number): IAutoMovieVector3 {
-      const f = bottleAt(t);
-      return AutoMovieEngineVector3.add(
-        f.position,
-        AutoMovieEngineQuaternion.rotateVector(f.rotation, {
-          x: 0,
-          y: 0.095,
-          z: 0,
-        }),
-      );
-    }
+        return AutoMovieEngineRigidTransform.preparePoint(bottleAt(t))(
+          glass.transform.position,
+        );
+      }
 
       // Aperture: thumb to index tip, peaking inside the reach.
       let peak: number = -Infinity;
@@ -244,7 +197,7 @@ export function handlingCases(
         frame.rotation,
         {
           x: 0,
-          y: 0.06,
+          y: glass.halfLength,
           z: 0,
         },
       );
@@ -292,7 +245,7 @@ export function handlingCases(
                     AutoMovieEngineVector3.add(centre(closed), axis),
                   ).distance -
                   (shape.kind === "capsule" ? shape.radius : 0) -
-                  0.035
+                  glass.radius
                 );
               },
             ),
@@ -410,6 +363,15 @@ export function handlingCases(
         solids: [FamilyCaseKit.solid(performance, bottle, 0x4a8a5a)],
         targets: [{ at: centre(closed), radius: 0.02, color: 0x40a040 }],
         verdicts: [
+          ...handlingGraspClearance(
+            body,
+            glass,
+            bonesOf,
+            bottleAt,
+            up.entryTime,
+            up.end,
+            [closed, at(up, "lifted"), up.offset + 0.744],
+          ),
           {
             name: "peak aperture inside 60-70 % of the transport (Jeannerod 1984)",
             passed: share >= 0.6 && share <= 0.7,
@@ -458,16 +420,6 @@ export function handlingCases(
     out.push(...handoverCases());
   return out;
 }
-
-/*
- * The grip frame: +X up the bottle (the wrapped axis), +Y toward the performer.
- */
-const GRIP_FRAME: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
-  AutoMovieEngineQuaternion.multiply(
-    AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 0, z: 1 })(90),
-    AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(-90),
-  ),
-);
 
 /*
  * The alternatives of `HandlingCasesFamily`'s site.

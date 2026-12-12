@@ -5,23 +5,29 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSeated,
   IAutoMoviePhysicalShape,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanColliderPlacement } from "../../collider-placement/prepareHumanColliderPlacement";
+import { locateHumanObjectFinding } from "../../object-articulation/locateHumanObjectFinding";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { readHumanObjectArticulation } from "../../object-articulation/readHumanObjectArticulation";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import { prepareSocket as seatedPrepareSocket } from "../../seated-placement/seated/prepareSocket";
 import type { IBound } from "./IBound";
@@ -33,6 +39,7 @@ import type { SeatBox } from "./SeatBox";
 import { prepareMountSeat } from "./prepareMountSeat";
 import { stirrup } from "./stirrup";
 import { top } from "./top";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Bind the posed material once for either preparation entry.
@@ -43,7 +50,7 @@ export function bind(
   final: () => IHumanMountOnFrameFrame,
   shared: boolean = false,
   state?: Readonly<Record<string, number>>,
-): IBound | undefined {
+): IAutoMovieResult<IBound | undefined, IAutoMovieMotionError, null> {
   const carrier: string | undefined = seat.carrier;
   const name: string | undefined = seat.point;
   const left: string | undefined = seat.footrestPoints?.left;
@@ -56,9 +63,11 @@ export function bind(
     right === undefined ||
     left === right
   )
-    return undefined;
+    return { success: true, value: undefined };
 
-  const prop: IAutoMovieMotionHumanPropReader = context.prop(carrier);
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, carrier);
+  if (!binding.success) return binding;
+  const prop: IAutoMovieMotionHumanPropReader = binding.value;
   const prepareSite: IAutoMovieMotionHumanPropReader["prepareSite"] =
     prop.prepareSite;
   const snapshot: IAutoMovieMotionHumanPropReader.ISnapshot | undefined =
@@ -69,25 +78,36 @@ export function bind(
       prop.prop.hasArticulations === true ||
       (shared && prop.prop.point !== undefined))
   )
-    return undefined;
+    return { ...binding, value: undefined };
   // Stated travels re-pose the carrier over the travels it holds at the start;
   // a carrier that cannot be posed has no material at them.
-  const posed:
-    | {
-        affordances?: readonly IAutoMovieAffordance[];
-        shapes?: readonly IAutoMoviePhysicalShape[];
-      }
-    | undefined =
-    state === undefined
-      ? (snapshot?.posed ?? prop.prop)
-      : prop.prop.articulate?.({
+  const requested: ReturnType<typeof readHumanObjectArticulation> | undefined =
+    state === undefined || prop.prop.articulate === undefined
+      ? undefined
+      : readHumanObjectArticulation(prop.prop, {
           ...(prop.state?.(context.offset) ?? {}),
           ...state,
         });
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(binding.warnings ?? [])];
+  function report(finding: IAutoMovieArchetypeError): void {
+    (finding.severity === "warning" ? warnings : errors).push(
+      locateHumanObjectFinding(finding, context.offset, snapshot?.frame.position),
+    );
+  }
+  if (state === undefined)
+    for (const diagnostic of snapshot?.diagnostics ?? []) report(diagnostic);
+  if (requested !== undefined) {
+    for (const warning of requested.warnings ?? []) report(warning);
+    if (!requested.success) for (const error of requested.errors) report(error);
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const posed: Pick<IAutoMovieMotionHumanPropReader["prop"], "affordances" | "shapes"> | undefined =
+    state === undefined ? (snapshot?.posed ?? prop.prop) : requested?.value ?? undefined;
   const affordances: readonly IAutoMovieAffordance[] | undefined =
     posed?.affordances;
   const shapes: readonly IAutoMoviePhysicalShape[] | undefined = posed?.shapes;
-  if (affordances === undefined || shapes === undefined) return undefined;
+  if (affordances === undefined || shapes === undefined) return { success: true, value: undefined, warnings };
 
   const surface: IAutoMovieAffordance | undefined = affordances.find(
     (item: IAutoMovieAffordance): boolean =>
@@ -107,7 +127,7 @@ export function bind(
     leftTread === undefined ||
     rightTread === undefined
   )
-    return undefined;
+    return { success: true, value: undefined, warnings };
 
   const named: IAutoMovieRigidTransform = {
     position: surface.frame.translation,
@@ -115,7 +135,7 @@ export function bind(
   };
   const local: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(named)(ORIGIN);
-  const onDeck = AutoMovieEngineRigidTransform.prepareCompose(local);
+  const onDeck: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(local);
   const halfWidth: number = surface.width / 2;
   const depth: number = surface.depth;
   const deck: SeatBox | undefined = shapes.find(
@@ -123,16 +143,22 @@ export function bind(
       shape.kind === "box" &&
       top(onDeck(shape.transform), shape, halfWidth, depth),
   );
-  if (deck === undefined) return undefined;
+  if (deck === undefined) return { success: true, value: undefined, warnings };
 
-  const world: IAutoMovieRigidTransform =
-    snapshot === undefined
-      ? prepareSite!.call(prop, name)(context.offset)
-      : AutoMovieEngineRigidTransform.prepareCompose(snapshot.frame)(named);
+  let world: IAutoMovieRigidTransform;
+  if (snapshot !== undefined)
+    world = AutoMovieEngineRigidTransform.prepareCompose(snapshot.frame)(named);
+  else {
+    const site: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> =
+      prepareSite!.call(prop, name)(context.offset);
+    warnings.push(...(site.warnings ?? []));
+    if (!site.success) return { ...site, value: null, warnings };
+    world = site.value;
+  }
   const posture: IAutoMovieMotionHumanPosture = { ...final(), limbs: {} };
   const socket: IAutoMovieHumanoidSurfaces.IFrame =
     context.body.surfaces.sockets.seat;
-  const resolved = prepareResolveHumanPosture(context.body)(posture).pose;
+  const resolved: ReturnType<ReturnType<typeof prepareResolveHumanPosture>>["pose"] = prepareResolveHumanPosture(context.body)(posture).pose;
   const bones: IAutoMovieResolvedBones = preparePoseBones(context.body, [socket.bone])(
     resolved,
   );
@@ -144,7 +170,7 @@ export function bind(
     position: point,
     rotation: world.rotation,
   };
-  const relative = AutoMovieEngineRigidTransform.prepareRelative(basis);
+  const relative: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> = AutoMovieEngineRigidTransform.prepareRelative(basis);
   const pelvis: IPrepareMountSeatSolid[] = prepareHumanColliderPlacement(
     context.body,
   )(bones).flatMap(
@@ -169,14 +195,14 @@ export function bind(
     ),
   });
   if (admitted === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "affordance",
       axis: "seat",
       value: name,
       feasible: null,
       reason: `the posed pelvis has no clear bearing region on ${carrier}.${name}`,
       fix: "use a saddle with a larger clear bearing surface for this rider",
-    });
+    }, context.offset, world.position), { warnings });
 
   const target: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     world.position,
@@ -184,8 +210,9 @@ export function bind(
   );
   // The root writer names the rest-frame seat socket. Retain the actual posed
   // anatomical socket even when hips angles displace it from that reference.
-  return {
+  const value: IBound = {
     subject: prop.prop.subject,
+    reader: prop,
     frame: snapshot?.frame,
     named,
     treads: { left: leftTread, right: rightTread },
@@ -201,4 +228,5 @@ export function bind(
       ),
     ),
   };
+  return { success: true, value, warnings };
 }

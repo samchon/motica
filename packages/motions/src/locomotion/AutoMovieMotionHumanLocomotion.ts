@@ -1,18 +1,24 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionFrameTargetWorld,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAidWalk,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanGait,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanWalkFacingYaw,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanNavigation,
 } from "../authoring/AutoMovieMotionHumanNavigation";
+import { prepareMobilityPlan } from "../internal/door-traversal/scene-mobility/prepareMobilityPlan";
+import { HumanAidWalk } from "../internal/mobility-aids/support-steps/HumanAidWalk";
 import {
   prepareHumanCrouchedTravel,
 } from "../internal/travel-actions/prepareHumanCrouchedTravel";
@@ -38,9 +44,47 @@ import {
  * Pass a template and its parameters to `AutoMovieMotionHumanChain.play`.
  */
 export namespace AutoMovieMotionHumanLocomotion {
+  /**
+   * Walk through authored support stations with a cane, crutch or walker.
+   *
+   * Stage the same aid with `prepareAidTrack`. The support contacts and
+   * actor's grip use the timing of each authored station in seconds.
+   * A station's `brace` sets the aid down at `aidPlantN` before loading it
+   * at `aidLoadN`, then carries the same grip through both footfalls and
+   * unloads it at `aidUnloadN`.
+   *
+   * @param context The performer, aid and stations.
+   * @returns The prepared gait with its foot, grip and aid contacts.
+   * @mechanics delegated
+   */
+  export function aidWalk(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanAidWalk>,
+  ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+    return prepareMobilityPlan(context, HumanAidWalk, HumanAidWalk.plan(context));
+  }
+
+  /**
+   * Prepare the rigid staging track that accompanies an aided walk.
+   *
+   * @param start The aid's world frame at entry.
+   * @param params The corresponding walk's aid and stations.
+   * @param offset Film second of action time zero, zero when omitted.
+   * @returns The aid's frame at a film second.
+   */
+  export function prepareAidTrack(
+    start: IAutoMovieRigidTransform,
+    params: IAutoMovieMotionHumanAidWalk,
+    offset: number = 0,
+  ): IAutoMovieResult<IAutoMovieMotionHumanAidWalk.Track, IAutoMovieMotionError, IAutoMovieMotionHumanAidWalk.Track | null> {
+    return HumanAidWalk.track(start, params, offset);
+  }
+
   /** A fixed travel window on the action clock. */
   export interface IWindow {
-    /** Seconds allowed for the motion to settle, positive. */
+    /**
+     * Seconds allowed for the motion to settle, positive.
+     * @exclusiveMinimum 0
+     */
     seconds: number;
 
     /** Seconds at the entry before movement, 0 when omitted. */
@@ -95,10 +139,16 @@ export namespace AutoMovieMotionHumanLocomotion {
     /** Lateral stance displacement in world metres, with zero vertical component. */
     travel: IAutoMovieVector3;
 
-    /** Seconds from the nearer foot's lift to its plant, positive. */
+    /**
+     * Seconds from the nearer foot's lift to its plant, positive.
+     * @exclusiveMinimum 0
+     */
     leadSeconds: number;
 
-    /** Seconds from that plant to the following foot's plant, positive. */
+    /**
+     * Seconds from that plant to the following foot's plant, positive.
+     * @exclusiveMinimum 0
+     */
     followSeconds: number;
 
     /** Seconds to hold the final stance, 0 when omitted. */
@@ -126,10 +176,16 @@ export namespace AutoMovieMotionHumanLocomotion {
     /** Floor frame reached and held before departure on the second leg. */
     stop: IAutoMovieMotionFrameTarget;
 
-    /** Seconds allowed for the first leg and its stop, positive. */
+    /**
+     * Seconds allowed for the first leg and its stop, positive.
+     * @exclusiveMinimum 0
+     */
     firstSeconds: number;
 
-    /** Seconds allowed for the second leg and its final stance, positive. */
+    /**
+     * Seconds allowed for the second leg and its final stance, positive.
+     * @exclusiveMinimum 0
+     */
     secondSeconds: number;
   }
 
@@ -152,7 +208,7 @@ export namespace AutoMovieMotionHumanLocomotion {
    *
    * @param context The occurrence and its level, planted standing entry.
    * @returns The prepared travel and its final standing hold.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an incompatible entry,
+   * @throws {Error} `base` for an incompatible entry,
    *   `parameter` for a nonpositive window or a gait outside its range,
    *   `parameter` on `end` when settlement is later than the deadline, and
    *   `reach` on a blocked route, as the stepping command reports.
@@ -162,7 +218,7 @@ export namespace AutoMovieMotionHumanLocomotion {
    */
   export function travel(
     context: IAutoMovieMotionHumanActionContext<ITravel>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanTravelAction> {
     return prepareHumanTravelAction(context);
   }
 
@@ -172,19 +228,20 @@ export namespace AutoMovieMotionHumanLocomotion {
    * Query the mesh once for `from` and `to`, then step its waypoints with
    * {@link travel}. Place the performer at `from` and include the gait's
    * lateral clearance when preparing the mesh. The resulting motion uses
-   * the same windows and gait events as an authored route.
+   * the same windows and gait events as an authored route. A failed route can
+   * play its continuous prefix and publish `routeLimit` at the terminal stance.
+   * A short authored window can end that prefix sooner, on the same route.
+   * An unavailable prefix holds the entered pose. Both retain the route findings.
    *
    * @param context The occurrence with its prepared mesh and floor endpoints.
    * @returns The prepared walk around obstructions on the mesh.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on the mesh's endpoint or
-   *   connectivity axis when it cannot route. `parameter` on `path` for
-   *   coincident endpoints or `links` when the path needs a separately
-   *   authored crossing. Also inherits {@link travel}'s refusals.
+   * @throws {Error} Inherits {@link travel}'s refusal
+   *   for an incompatible standing entry or authored travel window.
    * @mechanics delegated
    */
   export function navigate(
     context: IAutoMovieMotionHumanActionContext<INavigate>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanNavigatedTravel> {
     return prepareHumanNavigatedTravel(context);
   }
 
@@ -196,15 +253,13 @@ export namespace AutoMovieMotionHumanLocomotion {
    * holds the entry pose. A stand can take over at the end.
    *
    * @param context The occurrence and its level, planted standing entry.
-   * @returns The prepared turn and its contacts.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an incompatible entry,
-   *   `parameter` for invalid phase lengths, or `parameter` on `end`
-   *   when the turn needs more time than the window allows.
+   * @returns The prepared turn and its contacts, or the original entry,
+   *   timing or support findings and any playable prefix.
    * @mechanics delegated
    */
   export function turnInPlace(
     context: IAutoMovieMotionHumanActionContext<ITurnInPlace>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanTurnInPlace> {
     return prepareHumanTurnInPlace(context);
   }
 
@@ -217,14 +272,13 @@ export namespace AutoMovieMotionHumanLocomotion {
    * the end. A stand can take over at the end.
    *
    * @param context The occurrence and its planted standing entry on level ground.
-   * @returns The prepared shuffle with separate plants for the two feet.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an incompatible entry,
-   *   `parameter` for an invalid phase length or a zero horizontal travel.
+   * @returns The prepared shuffle with separate plants for the two feet,
+   *   or the entry, phase or travel findings.
    * @mechanics delegated
    */
   export function sideShuffle(
     context: IAutoMovieMotionHumanActionContext<ISideShuffle>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanSideShuffle> {
     return prepareHumanSideShuffle(context);
   }
 
@@ -238,15 +292,13 @@ export namespace AutoMovieMotionHumanLocomotion {
    * are read when `move` opens. A stand can take over at the end.
    *
    * @param context The occurrence with its standing entry and low route.
-   * @returns The prepared crouch-walk, with the walking gait's events and contacts.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `pelvis` when
-   *   nonnegative. The window and route can also refuse as in
-   *   {@link travel} and {@link AutoMovieMotionHumanBase.travel}.
+   * @returns The prepared crouch-walk and its contacts, or the original pelvis,
+   *   clock and route findings with any playable prefix.
    * @mechanics delegated
    */
   export function crouchWalk(
     context: IAutoMovieMotionHumanActionContext<ICrouchWalk>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanCrouchedTravel> {
     return prepareHumanCrouchedTravel(context);
   }
 
@@ -260,16 +312,13 @@ export namespace AutoMovieMotionHumanLocomotion {
    * footfalls across both legs. A stand can take over at the end.
    *
    * @param context The occurrence, standing entry, route and fixed leg deadlines.
-   * @returns The prepared two-leg route and its contacts.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a nonpositive
-   *   leg window, on `pass.at` when the first leg needs more time, or on
-   *   `to` when the second does. The route also inherits the entry and
-   *   gait refusals of {@link AutoMovieMotionHumanBase.travel}.
+   * @returns The prepared two-leg route, or the original entry, gait or
+   *   timing findings with the admitted route prefix.
    * @mechanics delegated
    */
   export function routeWithStop(
     context: IAutoMovieMotionHumanActionContext<IRouteWithStop>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanRouteWithStop> {
     return prepareHumanRouteWithStop(context);
   }
 }

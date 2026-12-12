@@ -9,7 +9,8 @@
  * userData metadata, which no maintained stock shader consumes, and
  * validateWaterFeatures refuses other strings.
  *
- * Per-frame shot rendering does not yet call this lowering/viewer pair.
+ * The film host lowers and draws a declared feature at every placement of its
+ * shot (`IAutoMovieRenderFilmProduction.shotEffects`).
  * Compiled-shot metrics budget bound domains the same way in every mode.
  */
 export type AutoMovieWaterFeatureMode = "static" | "flowing" | "simulated";

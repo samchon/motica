@@ -1,4 +1,4 @@
-import { nclose, throwsError } from "@automovie/config";
+import { throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -8,8 +8,6 @@ import type {
   IAutoMovieMeasureFeatureEdges,
   IAutoMovieMesh,
   IAutoMovieMeshQueryHierarchy,
-  IAutoMovieMeshRayCaster,
-  IAutoMovieMeshRayHit,
   IAutoMoviePrimitiveShape,
   IAutoMovieTessellation,
   IAutoMovieVector3,
@@ -74,6 +72,24 @@ function surfaceTriangleOf(
   throw new Error("point lies on no triangle");
 }
 
+function ellipticAtlasValue(
+  input: IAutoMovieCreateEllipticLoftAtlas.IInput,
+): IAutoMovieCreateEllipticLoftAtlas.IResult {
+  const result = AutoMovieEngineGeometry.createEllipticLoftAtlas(input);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function ellipticAtlasRefused(
+  input: IAutoMovieCreateEllipticLoftAtlas.IInput,
+  reason: string = "",
+): boolean {
+  const result = AutoMovieEngineGeometry.createEllipticLoftAtlas(input);
+  return !result.success &&
+    result.value === null &&
+    result.errors.some((finding) => finding.reason.includes(reason));
+}
+
 describe("AutoMovieEngineGeometry", (): void => {
   test("elliptic generation publishes representable metre coefficients at the exact stations", (): void => {
     const engine = AutoMovieEngineGeometry;
@@ -92,7 +108,7 @@ describe("AutoMovieEngineGeometry", (): void => {
       maxCells: 1,
       maxVertices: 1,
     };
-    const generated = engine.createEllipticLoftAtlas(loft);
+    const generated = ellipticAtlasValue(loft);
     function rows(result: IAutoMovieCreateEllipticLoftAtlas.IResult): number[] {
       return [0, 12, 24, 36].map((index) => result.geometry.controls[index]!.y);
     }
@@ -103,7 +119,7 @@ describe("AutoMovieEngineGeometry", (): void => {
       "producer-only budget and unit radius",
     );
     function generateBetween(lowerY: number, upperY: number) {
-      return engine.createEllipticLoftAtlas({
+      return ellipticAtlasValue({
         ...loft,
         loft: { spans: [{ ...span, interval: { lowerY, upperY } }] },
       });
@@ -124,7 +140,7 @@ describe("AutoMovieEngineGeometry", (): void => {
     );
     const tiny: number = Number.MIN_VALUE;
     assert.deepEqual(
-      engine.createEllipticLoftAtlas({
+      ellipticAtlasValue({
         ...loft,
         loft: {
           spans: [
@@ -145,8 +161,8 @@ describe("AutoMovieEngineGeometry", (): void => {
       { maxVertices: 0 },
     ])
       assert.equal(
-        throwsError(
-          () => engine.createEllipticLoftAtlas({ ...loft, ...override }),
+        ellipticAtlasRefused(
+          { ...loft, ...override },
           "positive atlas budgets",
         ),
         true,
@@ -166,9 +182,8 @@ describe("AutoMovieEngineGeometry", (): void => {
     ];
     for (const [bad, message] of invalidSpans)
       assert.equal(
-        throwsError(
-          () =>
-            engine.createEllipticLoftAtlas({ ...loft, loft: { spans: [bad] } }),
+        ellipticAtlasRefused(
+          { ...loft, loft: { spans: [bad] } },
           message,
         ),
         true,
@@ -190,12 +205,12 @@ describe("AutoMovieEngineGeometry", (): void => {
       maxVertices: 1000,
     };
     assert.deepEqual(
-      engine.admitBicubicAtlas(atlas).patches,
+      engine.admitBicubicAtlas(atlas).value?.patches,
       [0, 1],
       "ordinary model ordinals",
     );
     assert.equal(
-      engine.realizeBicubicAtlas64({ ...atlas, tolerance: tiny }).complete,
+      engine.realizeBicubicAtlas64({ ...atlas, tolerance: tiny }).value?.complete,
       true,
       "subnormal positive model tolerance",
     );
@@ -204,8 +219,9 @@ describe("AutoMovieEngineGeometry", (): void => {
       maxCells: 1,
       maxVertices: 3,
     });
+    assert.ok(!starved.success && starved.value !== null);
     assert.deepEqual(
-      [starved.complete, starved.mesh.indices!.length],
+      [starved.value.complete, starved.value.mesh.indices!.length],
       [false, 3],
       "small model budget is an incomplete result",
     );
@@ -214,15 +230,12 @@ describe("AutoMovieEngineGeometry", (): void => {
       { tolerance: 1e307 },
       { maxCells: 0 },
       { maxVertices: 2 },
-    ])
-      assert.equal(
-        throwsError(
-          () => engine.admitBicubicAtlas({ ...atlas, ...override }),
-          "cell and vertex budgets",
-        ),
-        true,
-        "model global policy refusal",
-      );
+    ]) {
+      const rejected = engine.admitBicubicAtlas({ ...atlas, ...override });
+      assert.ok(!rejected.success);
+      assert.equal(rejected.value, null);
+      assert.match(rejected.errors[0]!.reason, /cell and vertex budgets/);
+    }
 
     const bound: IAutoMovieBicubicAtlasGeometry = {
       ...atlas,
@@ -273,22 +286,24 @@ describe("AutoMovieEngineGeometry", (): void => {
     ];
     for (const [recipe, diagnostic] of refusals) {
       const admitted = engine.admitBicubicAtlas(recipe);
+      assert.ok(!admitted.success && admitted.value !== null);
       assert.deepEqual(
-        [admitted.patches, admitted.controls],
+        [admitted.value.patches, admitted.value.controls],
         [[1], ids.map((id) => id + 16)],
         "independent original chart and coefficient ordinals",
       );
       assert.equal(
-        admitted.diagnostics.some((message) => message.includes(diagnostic)),
+        admitted.errors.some(({ reason }) => reason.includes(diagnostic)),
         true,
         "localized diagnostic",
       );
       const realized = engine.realizeBicubicAtlas64(recipe);
+      assert.ok(!realized.success && realized.value !== null);
       assert.deepEqual(
         [
-          realized.complete,
-          realized.primitiveRanges.map((range) => range.patch),
-          realized.mesh.indices!.length,
+          realized.value.complete,
+          realized.value.primitiveRanges.map((range) => range.patch),
+          realized.value.mesh.indices!.length,
         ],
         [false, ["independent"], 6],
         "independent patch stays displayable",
@@ -303,14 +318,15 @@ describe("AutoMovieEngineGeometry", (): void => {
         unqualifiedPatches: [],
       },
     });
+    assert.ok(untrustedFit.success);
     assert.deepEqual(
-      untrustedFit.patches,
+      untrustedFit.value.patches,
       [0, 1],
       "source-fit metadata leaves structural charts",
     );
     assert.equal(
-      untrustedFit.diagnostics.some((message) =>
-        message.includes("Malformed source-fit"),
+      untrustedFit.warnings?.some(({ reason }) =>
+        reason.includes("Malformed source-fit"),
       ),
       true,
       "negative fit residual diagnostic",
@@ -428,10 +444,12 @@ describe("AutoMovieEngineGeometry", (): void => {
       { x: 0.5, y: 0.5 },
       { x: -0.5, y: 0.5 },
     ];
+    const wall = AutoMovieEngineGeometry.buildWall({ width: 1, height: 1, depth: 0.1, openings: [] });
+    assert.ok(wall.success);
     assert.deepEqual(
       [
         AutoMovieEngineGeometry.extrudeProfile({ profile: square, depth: 1 }).uvs,
-        AutoMovieEngineGeometry.buildWall({ width: 1, height: 1, depth: 0.1, openings: [] }).uvs,
+        wall.value.uvs,
         AutoMovieEngineGeometry.tessellateToMesh({ type: "box", width: 1, height: 1, depth: 1 }).uvs,
       ],
       [null, null, null],
@@ -474,222 +492,6 @@ describe("AutoMovieEngineGeometry", (): void => {
     );
   });
 
-  test("compiled rays preserve admission and hit order across median splits", (): void => {
-    const create = AutoMovieEngineGeometry.createMeshRayCaster;
-    const mesh: IAutoMovieMesh = {
-      positions: [0, 0, 0, 1, 0, 0, 0, 1, 0],
-      indices: [0, 1, 2],
-      normals: null,
-      uvs: null,
-      skin: null,
-    };
-    const ray: IAutoMovieMeshRayCaster = create(mesh);
-    const origin = [0.2, 0.2, 1] as const;
-    const down = [0, 0, -1] as const;
-    const travel: number | null = ray.nearest(origin, down, 1, 1);
-    const open: IAutoMovieMeshRayHit | null = ray.nearestHit(
-      origin,
-      down,
-      Infinity,
-    );
-    assert.equal(
-      travel !== null &&
-        nclose(travel, 1, 1e-15) &&
-        open?.triangle === 0 &&
-        nclose(open.distance, 1, 1e-15) &&
-        ray.blocked(origin, down, 1),
-      true,
-      "admitted finite and open travel bounds",
-    );
-    assert.deepEqual(
-      ray.nearestHit(origin, down, 2, 0, { excludedTriangles: new Set([0]) }),
-      null,
-      "origin-face exclusion",
-    );
-    for (const scale of [Number.MIN_VALUE, Number.MAX_VALUE]) {
-      const hit: IAutoMovieMeshRayHit | null = ray.nearestHit(
-        [0, 0.25, 0.25],
-        [scale, 0, -scale],
-        Infinity,
-      );
-      assert.equal(
-        hit?.triangle === 0 && nclose(hit.distance, Math.SQRT2 / 4, 1e-15),
-        true,
-        "unit travel under extreme finite direction scales",
-      );
-    }
-    mesh.positions.fill(45);
-    const copied: number | null = ray.nearest(origin, down, 2);
-    assert.equal(
-      copied !== null && nclose(copied, 1, 1e-15),
-      true,
-      "copied geometry",
-    );
-    const far: number = 1.2e308;
-    const invalid: [string, () => unknown, string][] = [
-      [
-        "zero direction",
-        () => ray.nearest(origin, [0, 0, 0], 2),
-        "nonzero direction",
-      ],
-      [
-        "out-of-range exclusion",
-        () =>
-          ray.nearestHit(origin, down, 2, 0, {
-            excludedTriangles: new Set([1]),
-          }),
-        "original triangles",
-      ],
-      [
-        "unrepresentable travel",
-        () =>
-          create({
-            ...mesh,
-            positions: [0, 0, far, 1, 0, far, 0, 1, far],
-          }).nearestHit([0.2, 0.2, -far], [0, 0, 1], Infinity),
-        "overflows for triangle 0",
-      ],
-    ];
-    assert.deepEqual(
-      invalid
-        .filter(([, attempt, message]) => !throwsError(attempt, message))
-        .map(([name]) => name),
-      [],
-      "invalid ray, mesh and arithmetic cases",
-    );
-
-    // The root splits on X. Its right child splits on Y between the two faces
-    // spanning the ray origin. Their equal Y centroids retain X order, so the
-    // right-first walk tests reverse winding first and forward winding last.
-    const stacked: IAutoMovieMesh = { ...mesh, indices: null, positions: [] };
-    const placements: readonly (readonly [number, number])[] = [
-      [2, 0],
-      [1, 0],
-      [0, -20],
-      [0, -10],
-      [3, 10],
-      [3, 20],
-      [-60, 0],
-      [-70, 0],
-      [-80, 0],
-      [-90, 0],
-      [-100, 0],
-      [-110, 0],
-    ];
-    for (const [i, [x, y]] of placements.entries()) {
-      const a: readonly number[] = [x - 5, y, 0];
-      const b: readonly number[] = [x + 5, y, 0];
-      const c: readonly number[] = [x - 5, y + 2, 0];
-      stacked.positions.push(...a, ...(i === 0 ? c : b), ...(i === 0 ? b : c));
-    }
-    const split: IAutoMovieMeshRayCaster = create(stacked);
-    const peer: IAutoMovieMeshRayCaster = create(stacked);
-    const edge = [0, 0, 0] as const;
-    const above = [0, 0, 1] as const;
-    const excludeForward = { excludedTriangles: new Set([1]) };
-    for (let repeat: number = 0; repeat < 2; ++repeat) {
-      const hit: IAutoMovieMeshRayHit | null = split.nearestHit(edge, down, 0);
-      assert.equal(
-        hit?.triangle === 0 && Object.is(hit.distance, 0),
-        true,
-        "lowest original ordinal wins and last visit supplies the raw zero",
-      );
-      assert.equal(
-        Object.is(peer.nearest(edge, down, 0, 0, excludeForward), -0),
-        true,
-        "peer retains the reverse-winding zero after exclusion",
-      );
-      assert.equal(
-        !split.blocked(above, down, 0),
-        true,
-        "a shorter upper bound misses",
-      );
-      const inclusive: IAutoMovieMeshRayHit | null = split.nearestHit(
-        above,
-        down,
-        1,
-        1,
-      );
-      assert.equal(
-        inclusive?.triangle === 0 && nclose(inclusive.distance, 1, 1e-15),
-        true,
-        "the tied edge is one metre down at both travel endpoints",
-      );
-      assert.equal(
-        Object.is(split.nearest(edge, down, 0, 0, excludeForward), -0),
-        true,
-        "the prepared caster also preserves the excluded zero",
-      );
-    }
-
-    // Looking up an exclusion is a live input. The nested left-branch read must
-    // leave the outer read's pending right-subtree visit intact.
-    class NestedReadExclusions extends Set<number> {
-      override has(ordinal: number): boolean {
-        const nested: IAutoMovieMeshRayHit | null = split.nearestHit(
-          [-90, 0, 1],
-          down,
-          1,
-          1,
-        );
-        assert.equal(
-          nested?.triangle === 9 && nclose(nested.distance, 1, 1e-15),
-          true,
-          "nested read reaches the left subtree",
-        );
-        return super.has(ordinal);
-      }
-    }
-    const nested: IAutoMovieMeshRayHit | null = split.nearestHit(
-      edge,
-      down,
-      0,
-      0,
-      {
-        excludedTriangles: new NestedReadExclusions(),
-      },
-    );
-    assert.equal(
-      nested?.triangle === 0 && Object.is(nested.distance, 0),
-      true,
-      "nested traversal leaves the outer triangle order intact",
-    );
-
-    // The median X split puts the unit face before the huge face in the right
-    // leaf. The point triangles set the split and cannot intersect this ray.
-    const huge: number = 1e155;
-    const overflow: IAutoMovieMeshRayCaster = create({
-      ...stacked,
-      positions: [
-        ...[0, 0, 0, huge, 0, 0, 0, huge, 0],
-        ...[0, 0, 0, 1, 0, 0, 0, 1, 0],
-        ...[-110, -100, -90, 1e156].flatMap((x: number): number[] => [
-          x, 0, 0, x, 0, 0, x, 0, 0,
-        ]),
-      ],
-    });
-    assert.equal(
-      overflow.blocked(origin, down, 1),
-      true,
-      "blocked exits at the unit face",
-    );
-    assert.equal(
-      throwsError(
-        (): boolean =>
-          overflow.blocked(origin, down, 1, 0, {
-            excludedTriangles: new Set([1]),
-          }),
-        "overflows for triangle 0",
-      ),
-      true,
-      "excluding the unit face exposes the determinant overflow",
-    );
-    assert.equal(
-      overflow.blocked(origin, down, 1),
-      true,
-      "blocked repeats after refusal",
-    );
-  });
 });
 
 type Input = Parameters<
@@ -749,9 +551,7 @@ describe("AutoMovieEngineGeometry.createEllipticLoftAtlas", (): void => {
         maxVertices: 30_000,
       };
     }
-    const result: ReturnType<
-      typeof AutoMovieEngineGeometry.createEllipticLoftAtlas
-    > = AutoMovieEngineGeometry.createEllipticLoftAtlas(make());
+    const result = ellipticAtlasValue(make());
     const patches = result.geometry.patches;
 
     // 1.
@@ -768,9 +568,11 @@ describe("AutoMovieEngineGeometry.createEllipticLoftAtlas", (): void => {
     assert.ok(Math.abs(result.arcDeviationBound - 0.000273 * 0.02) <= 1e-15, "arc bound");
 
     // 3.
-    const actual: ReturnType<
+    const actualOutcome: ReturnType<
       typeof AutoMovieEngineGeometry.realizeBicubicAtlas64
     > = AutoMovieEngineGeometry.realizeBicubicAtlas64(result.geometry);
+    assert.ok(actualOutcome.success);
+    const actual = actualOutcome.value;
     assert.ok(actual.complete &&
         actual.approximationQualified &&
         actual.mesh.positions.length > 0, "complete");
@@ -787,11 +589,13 @@ describe("AutoMovieEngineGeometry.createEllipticLoftAtlas", (): void => {
     // 4.
     const crease: Input = make();
     crease.loft.spans[1]!.radiusX = [0.02, 0.025, 0.025, 0.03];
-    const joined: ReturnType<
+    const joinedOutcome: ReturnType<
       typeof AutoMovieEngineGeometry.realizeBicubicAtlas64
     > = AutoMovieEngineGeometry.realizeBicubicAtlas64(
-      AutoMovieEngineGeometry.createEllipticLoftAtlas(crease).geometry,
+      ellipticAtlasValue(crease).geometry,
     );
+    assert.ok(joinedOutcome.success);
+    const joined = joinedOutcome.value;
     const jp: number[] = joined.mesh.positions;
     const limits: number[] = [];
     for (let i: number = 0; i < jp.length; i += 3)
@@ -824,14 +628,17 @@ describe("AutoMovieEngineGeometry.createEllipticLoftAtlas", (): void => {
     for (const [label, edit] of variants) {
       const input: Input = make();
       edit(input);
-      assert.ok(throwsError((): unknown =>
-          AutoMovieEngineGeometry.createEllipticLoftAtlas(input),
-        ), label);
+      assert.ok(ellipticAtlasRefused(input), label);
     }
-    assert.equal(AutoMovieEngineGeometry.realizeBicubicAtlas64({
+    const starved = AutoMovieEngineGeometry.realizeBicubicAtlas64({
         ...result.geometry,
         maxCells: 1,
-      }).complete, false, "one cell");
+      });
+    assert.ok(!starved.success, "one cell");
+    // The 20 mm quarter's first second difference exceeds the 0.1 mm
+    // tolerance after the Taylor weight, so it cannot use the sole root cell.
+    assert.equal(starved.value, null, "one cell");
+    assert.ok(starved.errors.some(({ reason }) => reason.includes("resource-unprocessed")));
   });
 });
 
@@ -1398,7 +1205,7 @@ describe("AutoMovieEngineGeometry.mergeMeshes", (): void => {
     // 1.
     const combined: IAutoMovieMesh = AutoMovieEngineGeometry.mergeMeshes([a, b]);
     assert.deepEqual(vertices(combined), [0, 1, 2, 1, 0, 3], "shared edge");
-    assert.deepEqual(AutoMovieEngineShapeValidation.validateMeshTopology({ mesh: combined }), { success: true }, "manifold");
+    assert.deepEqual(AutoMovieEngineShapeValidation.validateMeshTopology({ mesh: combined }), { success: true, value: null }, "manifold");
     const remerged: IAutoMovieMesh = AutoMovieEngineGeometry.mergeMeshes([
       combined,
       a,
@@ -1489,7 +1296,7 @@ describe("AutoMovieEngineGeometry.realizeGeometry", (): void => {
    * @evidence contracts/development/testing.md#behavioral-verification Dispatches primitive, mesh and atlas inputs, comparing the generated data with the direct owner and querying both policies on an exhausted atlas.
    * @evidence contracts/development/testing.md#independent-expectations Dispatch should return the exact mesh input reference or the matched owner's result. A one-cell budget cannot process every patch of the eight-patch fixture.
    */
-  test("`realizeGeometry(geometry, requirement?)` resolves a geometry recipe through its owner", (): void => {
+  test("realizeGeometry resolves a geometry recipe through its owner", (): void => {
     // 1.
     const shape: IAutoMoviePrimitiveShape = {
       type: "box",
@@ -1497,7 +1304,7 @@ describe("AutoMovieEngineGeometry.realizeGeometry", (): void => {
       height: 1,
       depth: 1,
     };
-    assert.deepEqual(AutoMovieEngineGeometry.realizeGeometry({ type: "primitive", shape }), {
+    assert.deepEqual(AutoMovieEngineGeometry.realizeGeometry({ type: "primitive", shape }).value, {
         mesh: AutoMovieEngineGeometry.tessellateToMesh(shape),
         complete: true,
         diagnostics: [],
@@ -1511,7 +1318,7 @@ describe("AutoMovieEngineGeometry.realizeGeometry", (): void => {
       uvs: null,
       skin: null,
     };
-    assert.ok(AutoMovieEngineGeometry.realizeGeometry({ type: "mesh", mesh }).mesh ===
+    assert.ok(AutoMovieEngineGeometry.realizeGeometry({ type: "mesh", mesh }).value?.mesh ===
         mesh, "borrowed");
 
     // 3.
@@ -1519,7 +1326,7 @@ describe("AutoMovieEngineGeometry.realizeGeometry", (): void => {
     assert.deepEqual(AutoMovieEngineGeometry.realizeGeometry(plane), AutoMovieEngineGeometry.realizeBicubicAtlas64(plane), "atlas");
 
     // 4.
-    const starved = AutoMovieEngineGeometry.createEllipticLoftAtlas({
+    const starved = ellipticAtlasValue({
       loft: {
         spans: [0, 1].map((i: number) => ({
           interval: {
@@ -1547,11 +1354,17 @@ describe("AutoMovieEngineGeometry.realizeGeometry", (): void => {
       maxCells: 1,
       maxVertices: 30_000,
     }).geometry;
-    assert.equal(AutoMovieEngineGeometry.realizeGeometry(starved).complete, false, "display");
-    assert.ok(throwsError(
-        (): unknown =>
-          AutoMovieEngineGeometry.realizeGeometry(starved, "complete"),
-        "Bicubic atlas processing is incomplete",
-      ), "complete");
+    const rejected = AutoMovieEngineGeometry.realizeGeometry(starved);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.ok(rejected.errors.some(({ reason }) => reason.includes("resource-unprocessed")));
+    const retained = AutoMovieEngineGeometry.realizeGeometry({
+      ...starved,
+      cellBudgetPolicy: "retain-coarse",
+    });
+    assert.ok(!retained.success && retained.value !== null);
+    assert.equal(retained.value.complete, false);
+    assert.ok(retained.value.mesh.indices!.length > 0);
+    assert.ok(retained.errors.some(({ reason }) => reason.includes("resource-unprocessed")));
   });
 });

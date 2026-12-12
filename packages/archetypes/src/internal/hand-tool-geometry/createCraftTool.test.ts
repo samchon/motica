@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createCraftTool } from "./createCraftTool";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -26,7 +27,7 @@ const TOOLS = [
 
 test("draws each tool as a rod along +Z at its own length, radius and weight", (): void => {
   for (const [kind, length, radius, , mass] of TOOLS) {
-    const tool = createCraftTool({ kind });
+    const tool = requireArchetypeFixture(createCraftTool({ kind }));
     const z = archetypeExtent(tool, "z", ["shaft"]);
     close(z.low, 0, `${kind} butt`);
     close(z.high, length, `${kind} tip`);
@@ -38,7 +39,7 @@ test("draws each tool as a rod along +Z at its own length, radius and weight", (
 
 test("grips the butt over the tool's grip length and touches with the rod's square end", (): void => {
   for (const [kind, length, radius, grip] of TOOLS) {
-    const tool = createCraftTool({ kind, id: `desk/${kind}` });
+    const tool = requireArchetypeFixture(createCraftTool({ kind, id: `desk/${kind}` }));
     const held: IAutoMovieAffordance = tool.affordance("grip");
     near(held.frame.translation, { x: 0, y: 0, z: grip / 2 });
     assert.equal(held.length, grip);
@@ -52,10 +53,10 @@ test("grips the butt over the tool's grip length and touches with the rod's squa
 });
 
 test("gives only the knitting needle a stitch surface near its tip, and only the needle steel", (): void => {
-  const knitting = createCraftTool({ kind: "knittingNeedle" });
+  const knitting = requireArchetypeFixture(createCraftTool({ kind: "knittingNeedle" }));
   near(knitting.affordance("stitch").frame.translation, { x: 0, y: 0.0025, z: 0.28 });
   for (const [kind] of TOOLS) {
-    const tool = createCraftTool({ kind });
+    const tool = requireArchetypeFixture(createCraftTool({ kind }));
     assert.equal(tool.affordances.some((affordance) => affordance.id === "stitch"), kind === "knittingNeedle", kind);
     assert.equal(tool.physicalMaterial, kind === "needle" ? "steel" : "wood", kind);
   }

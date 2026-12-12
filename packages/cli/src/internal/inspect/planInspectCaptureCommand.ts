@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 /**
- * The capture command an Inspector page offers to copy: the CLI build beside
+ * The capture command an inspector page offers to copy: the CLI build beside
  * the inspect command run by this Node when it is installed, else the
  * `automovie` bin, with the session's module and props.
  */

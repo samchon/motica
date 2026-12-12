@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieInspectionDrawable } from "@automovie/interface";
 
+import { requireVideoValue } from "../test/requireVideoValue";
 import { planCaptureSweep } from "./planCaptureSweep";
 
 describe("planCaptureSweep", (): void => {
@@ -19,7 +20,7 @@ describe("planCaptureSweep", (): void => {
 
   test("selects each matched unit alone, then with its neighbours", (): void => {
     assert.deepEqual(
-      planCaptureSweep({ sweep: "hero/*", margin: 0.5 }, { drawables: DRAWABLES }),
+      requireVideoValue(planCaptureSweep({ sweep: "hero/*", margin: 0.5 }, { drawables: DRAWABLES })),
       [
         { kind: "alone", unit: "hero/arm", parts: ["hero/arm"] },
         { kind: "neighbours", unit: "hero/arm", parts: ["hero/arm", "hero/leg"] },
@@ -35,7 +36,7 @@ describe("planCaptureSweep", (): void => {
 
   test("draws a unit without neighbours once", (): void => {
     assert.deepEqual(
-      planCaptureSweep({ sweep: "leg", margin: 0 }, { drawables: DRAWABLES }),
+      requireVideoValue(planCaptureSweep({ sweep: "leg", margin: 0 }, { drawables: DRAWABLES })),
       [{ kind: "alone", unit: "hero/leg", parts: ["hero/leg"] }],
     );
   });

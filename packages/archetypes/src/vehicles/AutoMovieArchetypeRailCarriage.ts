@@ -78,14 +78,13 @@ export namespace AutoMovieArchetypeRailCarriage {
    *   `seatHeight` wins over the seed.
    * @param seed Numeric seed that draws an omitted seat height inside the band.
    *   Omit it for the 0.45 m default height.
-   * @returns The carriage at rest with the door pairs closed.
-   * @throws {AutoMovieArchetypeRefusal} When the height is outside the 17–19
-   *   inch scenic contact band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeRailCarriage.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRailCarriage.Affordance,
     AutoMovieArchetypeRailCarriage.Dimension
   > {

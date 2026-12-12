@@ -309,7 +309,7 @@ describe("AutoMovieEngineMotionBallistic.prepare", (): void => {
           speed,
         });
       const axis: "speed" | "target" = speed === 0 ? "speed" : "target";
-      assert.ok(!result.success && result.type === axis && result.axis === axis, `typed ${axis} refusal`);
+      assert.ok(!result.success && result.errors[0]!.cause === axis && result.errors[0]!.axis === axis, `typed ${axis} refusal`);
     }
 
     const pose: IAutoMovieRigidTransform = {
@@ -716,7 +716,7 @@ describe("AutoMovieEngineMotionBallistic.prepareFlight", (): void => {
       end: Infinity,
     };
     const prepared = AutoMovieEngineMotionBallistic.prepareFlight(input);
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.fix);
     const { placement, interval, at }: AutoMovieEngineMotionBallistic.IFlightLeg =
       prepared.value;
     assert.ok(
@@ -764,7 +764,7 @@ describe("AutoMovieEngineMotionBallistic.prepareFlight", (): void => {
       input: AutoMovieEngineMotionBallistic.IFlightLegInput,
     ): string {
       const result = AutoMovieEngineMotionBallistic.prepareFlight(input);
-      return result.success ? "prepared" : result.type;
+      return result.success ? "prepared" : result.errors[0]!.cause;
     }
     assert.deepEqual([
         refusal({ ...input, time: 1 }),

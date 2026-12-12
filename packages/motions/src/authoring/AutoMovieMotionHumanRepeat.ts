@@ -1,10 +1,7 @@
 import type {
   AutoMovieHumanoidBone,
-  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanRepeat,
-  IAutoMovieMotionHumanRepeatJoint,
 } from "@automovie/interface";
 
 import { prepareHumanRepeatJointOrbit } from "../internal/repeat-placement/prepareHumanRepeatJointOrbit";
@@ -39,10 +36,20 @@ export namespace AutoMovieMotionHumanRepeat {
     /** Bones that contribute their flexion and abduction ranges. */
     bones: readonly AutoMovieHumanoidBone[];
 
-    /** The flexion range share at midcycle, in [-1, 1]. */
+    /**
+     * The flexion range share at midcycle, in [-1, 1].
+     *
+     * @minimum -1
+     * @maximum 1
+     */
     flexion: number;
 
-    /** The abduction range share at three quarters, in [-1, 1]. */
+    /**
+     * The abduction range share at three quarters, in [-1, 1].
+     *
+     * @minimum -1
+     * @maximum 1
+     */
     abduction: number;
   }
 
@@ -53,10 +60,10 @@ export namespace AutoMovieMotionHumanRepeat {
    * table contributes zero. The resulting offsets are ready for {@link of}.
    *
    * @param props The bones and each axis's signed fraction.
-   * @returns The midcycle and quarter-cycle offset tables, in degrees.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for a share outside [-1, 1].
+   * @returns The midcycle and quarter-cycle offset tables in degrees, or
+   *   `parameter` findings for a share outside [-1, 1].
    */
-  export function jointOrbit(props: IJointOrbit): IAutoMovieMotionHumanRepeatJoint {
+  export function jointOrbit(props: IJointOrbit): ReturnType<typeof prepareHumanRepeatJointOrbit> {
     return prepareHumanRepeatJointOrbit(props);
   }
 
@@ -74,8 +81,8 @@ export namespace AutoMovieMotionHumanRepeat {
    * trace runs its closed path once per cycle, on `AutoMovieMotionHumanTrace`'s
    * minimum-jerk path and time-optimal timing stretched over the cycle, scaled
    * about its first point by the cycle's amplitude. A meeting stroke moves the
-   * acting performer's role contact along world up by the amplitude times the
-   * swing, on equal cycles at the nominal amplitude that every role shares, so
+   * acting performer's role contact along world up by the amplitude's centred
+   * sine, on equal cycles at the nominal amplitude that every role shares, so
    * the joined hands stay together (no draw is read). A twist or an aim turns
    * the goal the posture beneath holds (its own, or its posed hand), about the
    * held point or the wrist. A joint stroke adds one track per bone. It swings
@@ -91,7 +98,7 @@ export namespace AutoMovieMotionHumanRepeat {
    * @returns The part: its tracks, claiming no channel, the events
    *   `<events><n>` in seconds from the action start, the defaults the arm's goal reads
    *   and each cycle's amplitude and period draw.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `count`) for a
+   * Reports `parameter` (axis `count`) for a
    *   count that is not a positive whole number (fix: give a positive whole
    *   count); (axis `end`) for a window that does not move forward (fix: name an
    *   end instant after the start instant); (axis `end`) for a trace whose
@@ -109,7 +116,7 @@ export namespace AutoMovieMotionHumanRepeat {
   export function of<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanRepeat.IOf<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanRepeatedStroke> {
     return prepareHumanRepeatedStroke(context, props);
   }
 
@@ -130,8 +137,8 @@ export namespace AutoMovieMotionHumanRepeat {
    *
    * @param context The occurrence's context.
    * @param props The stroke, its point (for a pivot), the count and its pace or cycle seconds.
-   * @returns Seconds.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `count`) for a
+   * @returns The duration in seconds, or a refusal with no duration.
+   * Reports `parameter` (axis `count`) for a
    *   count that is not a positive whole number (fix: give a positive whole
    *   count); (axis `speed`) for a pace that is not positive (fix: give a
    *   positive pace in metres per second); (axis `stroke`) for a twist, an aim
@@ -141,7 +148,7 @@ export namespace AutoMovieMotionHumanRepeat {
   export function length(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanRepeat.ILength,
-  ): number {
+  ): ReturnType<typeof readHumanRepeatLength> {
     return readHumanRepeatLength(context, props);
   }
 
@@ -156,15 +163,15 @@ export namespace AutoMovieMotionHumanRepeat {
    *
    * @param context The occurrence's context.
    * @param props The stroke.
-   * @returns The first point's frame.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `stroke`) for a
+   * @returns The first point's frame, or a refusal with no frame.
+   * Reports `parameter` (axis `stroke`) for a
    *   twist, an aim or a joint stroke, which start wherever the hand or the
    *   joint is (fix: approach the goal the hand holds the tool at instead).
    */
   export function start(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanRepeat.IStart,
-  ): IAutoMovieMotionFrameTarget {
+  ): ReturnType<typeof readHumanRepeatStart> {
     return readHumanRepeatStart(context, props);
   }
 }

@@ -17,15 +17,12 @@ export namespace AutoMovieArchetypeOx {
    *   dimensions.
    * @param seed Independent construction seed and declared timing-spread
    *   coordinate.
-   * @returns The shared quadruped model; mass/foot coefficients are not
-   *   inferred.
-   * @throws {AutoMovieArchetypeRefusal} For invalid mass, tempo or equipment
-   *   dimensions.
+   * @returns The ox or independent findings for its complete mass, timing and equipment.
    */
   export function create(
     params: AutoMovieArchetypeOx.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     CreateCohortQuadrupedAffordance,
     AutoMovieArchetypeQuadrupedBody.Dimension
   > {

@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShapeBounds,
@@ -23,14 +25,15 @@ export function flatButtonOpening(
   initial: IAutoMovieVector3,
   delta: IAutoMovieVector3,
   direction: "close" | "open",
-): void {
+  filmTime?: number,
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const axis: string = "fastener.opening";
   const { width, height, materialPart }: IAutoMovieAffordance = opening;
   if (opening.kind !== "aperture" || width === undefined || width <= 0 ||
       height === undefined || height <= 0 || materialPart === undefined ||
       opening.rides !== undefined || opening.follows !== undefined ||
       reader.prop.affordances?.some((site: IAutoMovieAffordance): boolean => site.parts?.includes(materialPart) === true))
-    fastenAffordance(axis, opening.id, "the flat button needs a stationary rectangular aperture on the placket material", "name the placket part and set the aperture's clear width and height");
+    return fastenAffordance(axis, opening.id, "the flat button needs a stationary rectangular aperture on the placket material", "name the placket part and set the aperture's clear width and height", filmTime);
   const inOpening: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.inverse(
     {
       position: opening.frame.translation,
@@ -55,5 +58,6 @@ export function flatButtonOpening(
   const front: number = direction === "close" ? end.z : start.z;
   const back: number = direction === "close" ? start.z : end.z;
   if (min.z + front < 0 || max.z + back > 0 || intrusion > AutoMovieEngineFilmTolerance.RIGID)
-    fastenAffordance(axis, opening.id, "the translated box must clear the aperture and finish wholly on the other side", "align the button edgewise, widen the slot or extend the slider stroke");
+    return fastenAffordance(axis, opening.id, "the translated box must clear the aperture and finish wholly on the other side", "align the button edgewise, widen the slot or extend the slider stroke", filmTime);
+  return { success: true, value: null };
 }

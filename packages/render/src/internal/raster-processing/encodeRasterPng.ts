@@ -12,36 +12,28 @@ const IEND_CHUNK: readonly number[] = [
 
 let SCRATCH_PNG_ROWS: Uint8Array<ArrayBuffer> | undefined;
 
-/** Encode a picture as RGB PNG, or straight-alpha RGBA when requested. */
+/**
+ * Encode a picture as RGB PNG, or straight-alpha RGBA when requested.
+ *
+ * The default 8-bit RGB PNG drops alpha. With `alpha` the raster's straight
+ * alpha becomes the fourth channel of colour type 6, whose colour is not
+ * premultiplied (PNG specification, section 3.3), so a transparent render's
+ * frame files carry its coverage. Rows use filter type 0 in one RFC 1950 zlib
+ * stream: `zlib.deflateSync` at level 1 through
+ * `process.getBuiltinModule("node:zlib")` on Node, and
+ * `CompressionStream("deflate")` in a page, so the module imports no Node
+ * built-in and the encoding is asynchronous.
+ *
+ * @param raster The picture, top-down 8-bit RGBA.
+ * @param options Whether to keep alpha.
+ * @returns The PNG file's bytes.
+ * @throws For a width or height at or below zero, and for a pixel buffer whose
+ *   length is not four bytes per pixel.
+ */
 export async function encodeRasterPng(
   raster: IAutoMovieRasterImage,
   options?: IEncodeRasterPngOptions,
 ): Promise<Uint8Array> {
-  /**
-   * Encode a picture, such as a drawn still, a contact sheet or a difference
-   * image, as a lossless 8-bit RGB PNG, or with `alpha` as an 8-bit RGBA PNG.
-   *
-   * By default the picture is opaque, so alpha is dropped. With `alpha` the
-   * raster's straight alpha is kept as the fourth channel, the PNG colour type 6
-   * whose colour is not premultiplied (PNG specification, section 3.3), so a
-   * transparent render's frame files carry its coverage. Rows use filter type 0
-   * and one RFC 1950 zlib stream: on Node hosts, `zlib.deflateSync` at
-   * `Z_BEST_SPEED` (level 1) via `process.getBuiltinModule("node:zlib")`; on
-   * browser hosts, `CompressionStream("deflate")`, so this module imports no
-   * Node built-in and runs in a page as in a Node host. Encoding is therefore
-   * asynchronous. `AutoMovieRenderPicture.decodeRasterPng` and every PNG reader
-   * decode the result.
-   *
-   * It rejects a size that is not a positive whole number of pixels and a pixel
-   * buffer whose length disagrees with the size.
-   *
-   * ```ts
-   * await storage.writeFile(
-   *   `${root}/still.png`,
-   *   await AutoMovieRenderPicture.encodeRasterPng(picture),
-   * );
-   * ```
-   */
   const { width, height, pixels } = raster;
   if (width <= 0 || height <= 0)
     throw new Error(`A PNG of ${width}x${height} pixels cannot be written`);

@@ -3,31 +3,39 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeJavelin } from "../../sport/AutoMovieArchetypeJavelin";
 import { JAVELIN_BANDS } from "./JAVELIN_BANDS";
 import { JAVELIN_CORD } from "./JAVELIN_CORD";
 import { JAVELIN_CORD_WIDTH } from "./JAVELIN_CORD_WIDTH";
 import { JAVELIN_UNITS } from "./JAVELIN_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** A competition javelin, the men's or the women's. */
 export function createJavelinArchetype(
   params: AutoMovieArchetypeJavelin.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeJavelin.Affordance,
   AutoMovieArchetypeJavelin.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeJavelin.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeJavelin.Dimension>(
       "javelin",
       JAVELIN_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeJavelin.Kind = params.kind;
+  if (!Object.hasOwn(JAVELIN_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, JAVELIN_BANDS);
   const d: Record<AutoMovieArchetypeJavelin.Dimension, number> =
     draw.dimensions(JAVELIN_BANDS[kind]);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeJavelin.Affordance,
     AutoMovieArchetypeJavelin.Dimension
@@ -88,5 +96,5 @@ export function createJavelinArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

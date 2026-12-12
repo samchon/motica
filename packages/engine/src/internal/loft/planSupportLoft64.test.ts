@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieConvexSupportLoft } from "@automovie/interface";
 
-import type { IAutoMovieSupportLoftPlan64 } from "./IAutoMovieSupportLoftPlan64";
 import { planSupportLoft64 } from "./planSupportLoft64";
 
 /** A box section with faces at x = 2, z = 1, x = -1 and z = -1 m. */
@@ -28,7 +27,9 @@ const prism: IAutoMovieConvexSupportLoft = {
 
 describe("planSupportLoft64", () => {
   test("intersects each non-parallel plane pair at its corner, by Cramer's rule", () => {
-    const plan: IAutoMovieSupportLoftPlan64 = planSupportLoft64(prism, 1e-6, 1e-6, 0, 4);
+    const planned = planSupportLoft64(prism, 1e-6, 1e-6, 0, 4);
+    assert.ok(planned.success);
+    const plan = planned.value;
     const corners: [string, number, number, number][] = [...plan.spans[0]!.curves].map(
       ([key, curve]): [string, number, number, number] => [key, curve.determinant, curve.x[0]!, curve.z[0]!],
     );
@@ -41,7 +42,9 @@ describe("planSupportLoft64", () => {
   });
 
   test("keeps a constant prism eventless with one single-segment interval", () => {
-    const plan: IAutoMovieSupportLoftPlan64 = planSupportLoft64(prism, 1e-6, 1e-6, 0, 4);
+    const planned = planSupportLoft64(prism, 1e-6, 1e-6, 0, 4);
+    assert.ok(planned.success);
+    const plan = planned.value;
     assert.equal(plan.events, 0);
     assert.equal(plan.tolerance, 1e-6);
     assert.deepEqual(
@@ -57,9 +60,10 @@ describe("planSupportLoft64", () => {
   });
 
   test("refuses a cell budget smaller than the section's boundary curves", () => {
-    assert.throws(
-      () => planSupportLoft64(prism, 1e-6, 1e-6, 0, 3),
-      /support-cell-budget-exhausted: no geometry emitted/,
-    );
+    const rejected = planSupportLoft64(prism, 1e-6, 1e-6, 0, 3);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.equal(rejected.errors[0]?.path, "$input.maxCells");
+    assert.match(rejected.errors[0]!.reason, /support-cell-budget-exhausted: the next interval exceeds the cell budget/);
   });
 });

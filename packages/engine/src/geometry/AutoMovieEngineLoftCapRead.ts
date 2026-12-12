@@ -1,7 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftCapRead,
   IAutoMovieLoftChain,
   IAutoMovieLoftPhaseReading,
+  IAutoMovieLoftSectionNative,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftCapRead";
@@ -12,7 +15,7 @@ export namespace AutoMovieEngineLoftCapRead {
   export function phase(
     chain: IAutoMovieLoftChain,
     station: number,
-  ): ((phi: number) => IAutoMovieLoftPhaseReading) | null {
+  ): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftPhaseReading> | null, IAutoMovieGeometryError, null> {
     return implementation.phase(chain, station);
   }
 

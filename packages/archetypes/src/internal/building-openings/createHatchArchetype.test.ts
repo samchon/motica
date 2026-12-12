@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createHatchArchetype } from "./createHatchArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const IN: number = AutoMovieArchetypeUnits.INCH;
-const HATCH = createHatchArchetype({}, 3);
+const HATCH = requireArchetypeFixture(createHatchArchetype({}, 3));
 
 function box(id: string): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
   const part = HATCH.parts.find((candidate) => candidate.id === id);

@@ -26,6 +26,11 @@ export function renderBudgetSubjectFixture(): IAutoMovieRenderSubject {
         width: 512,
         height: 512,
         mipmapped: true,
+        // A freshly decoded image under three's default sampler: clamped to
+        // its edge, trilinear minification, linear magnification.
+        allocationStateKnown: true,
+        samplerState: JSON.stringify([1001, 1001, 1008, 1006]),
+        environmentSamplerState: null,
       },
     ],
   };

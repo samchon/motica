@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IShotObjects } from "./IShotObjects";
 import type { ObjectRowReader } from "./ObjectRowReader";
@@ -12,5 +12,5 @@ export interface ISelectorPlan {
   readonly keys: readonly string[];
 
   /** Bind the selector to its keys' slots in a projected row. */
-  bind(slots: readonly number[]): (t: number, row: ObjectRowReader) => IAutoMovieVector3;
+  bind(slots: readonly number[]): (t: number, row: ObjectRowReader) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieGeometryError, null>;
 }

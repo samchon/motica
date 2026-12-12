@@ -17,9 +17,9 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanSeatedTransitions } from "../../everyday/AutoMovieMotionHumanSeatedTransitions";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { mimedHandToFacePhone } from "./mimedHandToFacePhone";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test("brings the free hand to the ear on the native phone clock while seated", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -34,7 +34,7 @@ test("brings the free hand to the ear on the native phone clock while seated", a
       depth: 0.45,
     },
   });
-  const sit = AutoMovieMotionHumanSeatedTransitions.sit(entering);
+  const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanSeatedTransitions.sit(entering));
   assert.ok(sit.ends?.kind === "seated");
   const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(
     sit.end - 1e-6,
@@ -47,7 +47,7 @@ test("brings the free hand to the ear on the native phone clock while seated", a
     { kind: "phone" },
     { posture, base: sit.ends, supports: sit.contacts.filter(({ end }) => end === 1) },
   );
-  const phone: IAutoMovieMotionHumanPrepared = mimedHandToFacePhone(context);
+  const phone: IAutoMovieMotionHumanPrepared = requireMotionValue(mimedHandToFacePhone(context));
   const ear: number = time(phone, "atEar");
   const taskEnd: number = time(phone, "taskEnd");
   const relax: number = time(phone, "relax");
@@ -107,7 +107,7 @@ test("keeps a left-handed phone overlay on its acting arm and hand", async () =>
       acceleration: still,
     }),
   };
-  const phone: IAutoMovieMotionHumanPrepared = mimedHandToFacePhone({ ...context, carrier });
+  const phone: IAutoMovieMotionHumanPrepared = requireMotionValue(mimedHandToFacePhone({ ...context, carrier }));
   assert.equal(phone.overlay, true);
   const posture = phone.tracks.find((track) => track.type === "posture");
   assert.equal(posture?.over, true);
@@ -121,23 +121,21 @@ test("refuses another task, a real prop and a hand occupied at entry", async () 
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const makeContext = (params: IAutoMovieMotionHumanHandToFace.IParams) =>
     motionActionContext(body, params);
-  assert.throws(
-    () => mimedHandToFacePhone(makeContext({ kind: "drink" })),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.axis === "kind",
-  );
-  assert.throws(
-    () => mimedHandToFacePhone(makeContext({ kind: "phone", prop: "phone" })),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.axis === "prop",
-  );
   const occupied = motionActionContext<IAutoMovieMotionHumanHandToFace.IParams>(
     body,
     { kind: "phone" },
     { holds: { right: "bag" } },
   );
-  assert.throws(
-    () => mimedHandToFacePhone(occupied),
-    (error) => error instanceof AutoMovieMotionHumanRefusal && error.axis === "hand",
-  );
+  for (const [context, axis] of [
+    [makeContext({ kind: "drink" }), "kind"],
+    [makeContext({ kind: "phone", prop: "phone" }), "prop"],
+    [occupied, "hand"],
+  ] as const) {
+    const refused = mimedHandToFacePhone(context);
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.axis, axis);
+  }
 });
 
 function time(prepared: IAutoMovieMotionHumanPrepared, name: string): number {

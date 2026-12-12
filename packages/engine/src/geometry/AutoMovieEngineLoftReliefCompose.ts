@@ -1,7 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
   IAutoMovieLoftSurfaceJet,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftReliefCompose";
@@ -28,7 +30,7 @@ export namespace AutoMovieEngineLoftReliefCompose {
     s: number,
     t: number,
     collapsed: boolean = false,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return implementation.point(p, reliefs, s, t, collapsed);
   }
 
@@ -39,7 +41,7 @@ export namespace AutoMovieEngineLoftReliefCompose {
     s: number,
     t: number,
     collapsed: boolean = false,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return implementation.phase(value, reliefs, s, t, collapsed);
   }
 
@@ -52,7 +54,7 @@ export namespace AutoMovieEngineLoftReliefCompose {
     reliefs: readonly IAutoMovieLoftRelief[],
     s: number,
     t: number,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return implementation.jet(value, reliefs, s, t);
   }
 }

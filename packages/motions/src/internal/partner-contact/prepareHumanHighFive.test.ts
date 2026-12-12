@@ -7,9 +7,10 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanHighFive } from "./prepareHumanHighFive";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 describe("prepareHumanHighFive", () => {
   test("reaches the shared meeting frame at 'meet', holds through 'rebound', and opens stand/touch/walk cuts", async () => {
@@ -33,13 +34,13 @@ describe("prepareHumanHighFive", () => {
       solid: true,
     };
 
-    const prepared: IAutoMovieMotionHumanPrepared = prepareHumanHighFive(
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanHighFive(
       motionActionContext<IAutoMovieMotionHumanHighFive.IParams>(
         body,
         { partner: "bob", kind: "fist", hand: "right" },
-        { subject: "ann", meeting: () => meeting },
+        { subject: "ann", meeting: () => ({ success: true, value: meeting }) },
       ),
-    );
+    ));
 
     assert.equal(prepared.decisive, "meet");
     const meetTime = prepared.events.find((e) => e.name === "meet")?.time;
@@ -52,16 +53,13 @@ describe("prepareHumanHighFive", () => {
     assert.ok(prepared.interrupts?.touch !== undefined);
     assert.ok(prepared.interrupts?.walk !== undefined);
 
-    assert.throws(
-      () =>
-        prepareHumanHighFive(
-          motionActionContext<IAutoMovieMotionHumanHighFive.IParams>(
-            body,
-            { partner: "bob", kind: "fist", hand: "right", at: { x: 0, y: 1.5, z: 3.5 } },
-            { subject: "ann", meeting: () => meeting },
-          ),
-        ),
-      AutoMovieMotionHumanRefusal,
+    const refused: ReturnType<typeof prepareHumanHighFive> = prepareHumanHighFive(
+      motionActionContext<IAutoMovieMotionHumanHighFive.IParams>(
+        body,
+        { partner: "bob", kind: "fist", hand: "right", at: { x: 0, y: 1.5, z: 3.5 } },
+        { subject: "ann", meeting: () => ({ success: true, value: meeting }) },
+      ),
     );
+    assert.equal(readMotionFinding(refused).kind, "reach");
   });
 });

@@ -6,6 +6,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieWallOpening,
 } from "@automovie/interface";
@@ -35,7 +37,8 @@ export function addBuildingWall(
   color: string,
   context: IAutoMovieEnvironmentModule.IContext,
   trim: IBuildingWallTrim,
-): void {
+): IAutoMovieResult<null, IAutoMovieError> {
+  const warnings: IAutoMovieError[] = [];
   const dx: number = wall.to.x - wall.from.x;
   const dz: number = wall.to.y - wall.from.y;
   const width: number = Math.hypot(dx, dz);
@@ -66,8 +69,8 @@ export function addBuildingWall(
       outline: buildingRectangle(0, 0, width, level.height),
     },
   });
-  for (const binding of wall.openings)
-    addBuildingOpening(
+  for (const binding of wall.openings) {
+    const placed = addBuildingOpening(
       assembly,
       level,
       id,
@@ -77,6 +80,9 @@ export function addBuildingWall(
       local,
       context,
     );
+    if (placed.warnings !== undefined) warnings.push(...placed.warnings);
+    if (!placed.success) return { ...placed, warnings };
+  }
   const cut: ReturnType<
     typeof AutoMovieEngineBuiltEnvironment.boundaryWallCut
   > = AutoMovieEngineBuiltEnvironment.boundaryWallCut(assembly.environment, id);
@@ -87,6 +93,26 @@ export function addBuildingWall(
       AutoMovieEngineVector3.create(trim.from + solid / 2, level.height / 2, 0),
     ),
   );
+  const mesh = AutoMovieEngineGeometry.buildWall({
+    width: solid,
+    height: cut.height,
+    depth: cut.depth,
+    openings: cut.openings.map(
+      (opening: IAutoMovieWallOpening): IAutoMovieWallOpening => ({
+        ...opening,
+        x: opening.x - trim.from,
+      }),
+    ),
+  });
+  if (mesh.warnings !== undefined) warnings.push(...mesh.warnings);
+  if (!mesh.success) return {
+    ...mesh,
+    errors: mesh.errors.map((finding) => ({
+      ...finding,
+      path: `${id}.${finding.path}`,
+    })),
+    warnings,
+  };
   addBuildingElement(
     assembly,
     id,
@@ -96,21 +122,9 @@ export function addBuildingWall(
     buildingModel(
       `${context.id}/${id}`,
       "wall",
-      {
-        type: "mesh",
-        mesh: AutoMovieEngineGeometry.buildWall({
-          width: solid,
-          height: cut.height,
-          depth: cut.depth,
-          openings: cut.openings.map(
-            (opening: IAutoMovieWallOpening): IAutoMovieWallOpening => ({
-              ...opening,
-              x: opening.x - trim.from,
-            }),
-          ),
-        }),
-      },
+      { type: "mesh", mesh: mesh.value },
       color,
     ),
   );
+  return { success: true, value: null, warnings };
 }

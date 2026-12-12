@@ -19,7 +19,11 @@ export interface IAutoMovieGrammarSubjectObservation {
   /** World bottom-centre point of the subject at the last shown frame. */
   end: IAutoMovieVector3;
 
-  /** World-space subject height in metres; positive. */
+  /**
+   * World-space subject height in metres; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /**

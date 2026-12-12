@@ -11,15 +11,13 @@ export namespace AutoMovieArchetypeRemote {
    *   The ID defaults to `device`.
    * @param seed Numeric seed for omitted dimensions. Omit it for band
    *   midpoints, including case height 0.139 metres.
-   * @returns Rear `grip`, lower `pinch` and a front `button` at three quarters
-   *   of the case height. The button has no authored travel.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension or model selection
-   *   is inadmissible.
+   * @returns The admitted model or independent authored input findings.of the case height. The button has no authored travel.
+
    */
   export function create(
     params: AutoMovieArchetypeRemote.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRemote.Affordance,
     AutoMovieArchetypeRemote.Dimension
   > {

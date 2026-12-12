@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { IAutoMovieGeometryQuery } from "@automovie/interface";
 
 import { geometrySelectorTestAsk as ask } from "./geometrySelectorTestAsk";
@@ -8,7 +9,6 @@ export function geometrySelectorTestValues(
   request: IAutoMovieGeometryQuery,
 ): Record<string, number | string | boolean> {
   const result = ask(request);
-  if (result.kind !== "measurement")
-    throw new Error("a measurement was expected");
-  return result.values;
+  assert.ok(result.success && result.value.kind === "measurement");
+  return result.value.values;
 }

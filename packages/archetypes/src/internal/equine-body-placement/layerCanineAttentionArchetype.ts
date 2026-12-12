@@ -15,7 +15,7 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { prepareQuadrupedFrames } from "../quadruped-placement/prepareQuadrupedFrames";
 import type { ICanineAttentionWindow } from "./ICanineAttentionWindow";
 import type { IEquineExpressionPosePrepared } from "./IEquineExpressionPosePrepared";
@@ -35,11 +35,12 @@ export function layerCanineAttentionArchetype<Id extends string, D extends strin
   dog: AutoMovieArchetype<Id, D>,
   ride: AutoMovieArchetypeRide.IRide<Id, D>,
   cues: readonly AutoMovieArchetypeCanineAttention.IAttend[],
-): AutoMovieArchetypeRide.IRide<Id, D> {
-  const species: AutoMovieArchetypeQuadruped.ISpecies =
-    speciesQuadrupedArchetype(dog);
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRide.IRide<Id, D>> {
+  const record: ReturnType<typeof admitQuadrupedRecord> = admitQuadrupedRecord(dog);
+  if (!record.success) return record;
+  const species: AutoMovieArchetypeQuadruped.ISpecies = record.value.species;
   if (species.archetype !== "dog")
-    throw refuse(
+    return refuse(
       dog,
       "animal",
       dog.archetype,
@@ -48,13 +49,13 @@ export function layerCanineAttentionArchetype<Id extends string, D extends strin
   const sorted: AutoMovieArchetypeCanineAttention.IAttend[] = [...cues].sort(
     (p: AutoMovieArchetypeCanineAttention.IAttend, q: AutoMovieArchetypeCanineAttention.IAttend): number => p.from - q.from,
   );
-  sorted.forEach((cue: AutoMovieArchetypeCanineAttention.IAttend, index: number): void => {
+  for (const [index, cue] of sorted.entries()) {
     if (
       cue.to <= cue.from ||
       cue.ease <= 0 ||
       2 * cue.ease > cue.to - cue.from
     )
-      throw refuse(
+      return refuse(
         dog,
         "cues",
         index,
@@ -62,23 +63,22 @@ export function layerCanineAttentionArchetype<Id extends string, D extends strin
       );
     const next: AutoMovieArchetypeCanineAttention.IAttend | undefined = sorted[index + 1];
     if (next !== undefined && next.from < cue.to)
-      throw refuse(
+      return refuse(
         dog,
         "cues",
         index,
         "End one attention window before the next one begins.",
       );
-  });
-  if (sorted.length === 0) return ride;
+  }
+  if (sorted.length === 0) return { success: true, value: ride };
 
   const framesOf: ReturnType<typeof prepareQuadrupedFrames> =
     prepareQuadrupedFrames(dog, QUADRUPED_SKELETON_BONES);
-  const rest: readonly IAutoMovieTransform[] = framesOf(dog);
+  const rest: readonly (IAutoMovieTransform | undefined)[] = framesOf(dog);
   const prepared: IEquineExpressionPosePrepared =
     prepareEquineExpressionPose(
       dog,
-      species.nodding,
-      species.noddingContacts ?? [],
+      species,
       rest,
     );
   const pose: ReturnType<typeof preparePoseEquineExpressionPose> =
@@ -101,11 +101,24 @@ export function layerCanineAttentionArchetype<Id extends string, D extends strin
 
   function at(t: number): AutoMovieArchetypeRide.ISample<Id, D> {
     const base: AutoMovieArchetypeRide.ISample<Id, D> = ride.at(t);
-    // A window holds the seconds strictly inside both of its ends.
+    const hit: ICanineAttentionWindow | undefined = active(t);
+    return hit === undefined ? base : attend(base, hit, t);
+  }
+
+  /** Read the window strictly between its endpoints. */
+  function active(t: number): ICanineAttentionWindow | undefined {
     const hit: ICanineAttentionWindow | undefined = find(t);
-    if (hit === undefined || t <= hit.start) return base;
+    return hit !== undefined && t > hit.start && t < hit.end ? hit : undefined;
+  }
+
+  /** Pose a sample inside an active attention window. */
+  function attend(
+    base: AutoMovieArchetypeRide.ISample<Id, D>,
+    hit: ICanineAttentionWindow,
+    t: number,
+  ): AutoMovieArchetypeRide.ISample<Id, D> {
     const cue: AutoMovieArchetypeCanineAttention.IAttend = hit.cue;
-    const current: readonly IAutoMovieTransform[] = framesOf(base.archetype);
+    const current: readonly (IAutoMovieTransform | undefined)[] = framesOf(base.archetype);
     const ratio: number = share(
       Math.min(1, (t - cue.from) / cue.ease, (cue.to - t) / cue.ease),
     );
@@ -163,17 +176,20 @@ export function layerCanineAttentionArchetype<Id extends string, D extends strin
       q: AutoMovieArchetypeRide.IRideInstant,
     ): number => p.time - q.time,
   );
-  return {
+  const value: AutoMovieArchetypeRide.IRide<Id, D> = {
     plan: ride.plan,
     duration: ride.duration,
     instants,
     at,
     frame: (id: Id, t: number): IAutoMovieTransform => {
-      const sample: AutoMovieArchetypeRide.ISample<Id, D> = at(t);
+      const hit: ICanineAttentionWindow | undefined = active(t);
+      if (hit === undefined) return ride.frame(id, t);
+      const sample: AutoMovieArchetypeRide.ISample<Id, D> = attend(ride.at(t), hit, t);
       return AutoMovieArchetypeFrame.compose(
         sample.placement,
         sample.archetype.affordance(id).frame,
       );
     },
   };
+  return { success: true, value };
 }

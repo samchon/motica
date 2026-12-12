@@ -13,20 +13,17 @@ export function createTissueArchetype(
     "id" | "length" | "width" | "mass" | "thickness"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTissue.Affordance,
   AutoMovieArchetypeTissue.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeTissue.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeTissue.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeTissue.Affordance>(
     "tissue",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
   const thick: number = d.thickness ?? width;
@@ -59,5 +56,5 @@ export function createTissueArchetype(
     width,
     depth: length,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

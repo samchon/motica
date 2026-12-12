@@ -5,6 +5,14 @@ import type { IAutoMovieViewConic } from "./IAutoMovieViewConic";
 
 /** Data and callback contracts shared by the ViewSection operations. */
 export namespace IAutoMovieViewSection {
+  /** Fixed diagonal metric for measuring a native section. */
+  export interface IAxisScale {
+    /** Signed dimensionless scale along the section's local X axis. */
+    readonly x: number;
+
+    /** Signed dimensionless scale along the section's local Z axis. */
+    readonly z: number;
+  }
   /**
    * Four positive finite support distances from the source axis. Supply chart
    * millimetres in +u, +v, −u, −v order.

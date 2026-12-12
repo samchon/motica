@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieSolidBody, IAutoMovieSolidClip, IAutoMovieSolidCycle, IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieSolidBody, IAutoMovieSolidClip, IAutoMovieSolidCycle, IAutoMovieSolidSurface, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { ConstructionBlendFixture as Fixture } from "../test/engine/construction/ConstructionBlendFixture";
 import { solidBodyCreate } from "../solid-body/solidBodyCreate";
@@ -14,8 +15,11 @@ function sheet(name: string, orientation: 1 | -1): IAutoMovieSolidSurface {
     name,
     orientation,
     domain: [6, 12],
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0],
+      },
     }),
   };
 }
@@ -42,8 +46,8 @@ function flatBody(shared: boolean): IAutoMovieSolidBody.IBody {
 }
 
 function railOf(fixture: Fixture.IFixture): IAutoMovieSolidClip.IRailPoint[] {
-  const read: IAutoMovieResult<IAutoMovieSolidClip.IRailPoint[]> = solidClipRail(fixture.body, fixture.join, fixture.blend, fixture.index, fixture.count);
-  if (!read.success) throw new Error(`rail: ${read.reason}`);
+  const read: IAutoMovieResult<IAutoMovieSolidClip.IRailPoint[], IAutoMovieGeometryError, null> = solidClipRail(fixture.body, fixture.join, fixture.blend, fixture.index, fixture.count);
+  if (!read.success) throw new Error(`rail: ${readGeometryFailureReason(read)}`);
   return read.value;
 }
 

@@ -86,7 +86,12 @@ export namespace IAutoMovieMotionHumanPunch {
     /** Declared accuracy; `hit` when absent. */
     accuracy?: IAutoMovieMotionHumanStrikingQuality.Accuracy;
 
-    /** A feint: the share of the delivery shown before returning, in (0, 1). */
+    /**
+     * A feint: the share of the delivery shown before returning, in (0, 1).
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     feint?: number;
 
     /**
@@ -110,12 +115,18 @@ export namespace IAutoMovieMotionHumanPunch {
      * How far repeats spread the point aimed at within a person's region,
      * around the target's own point (the region's, or the one its `tangent`
      * lays), in [0, 1]; 0 when absent: every repeat aims at that point.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     variation?: number;
 
     /**
      * A skill in [0, 1] that replaces the performer's skill for the aim spread
      * only; the performer's skill when absent.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     aimSkill?: number;
   }

@@ -8,7 +8,11 @@
  * physics for real-time applications", section 6.1.
  */
 export interface IAutoMovieSoftContact {
-  /** The cord's radius or the sheet's half thickness in metres, positive. */
+  /**
+   * The cord's radius or the sheet's half thickness in metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   thickness: number;
 
   /** The dimensionless Coulomb friction coefficient, at least zero. */

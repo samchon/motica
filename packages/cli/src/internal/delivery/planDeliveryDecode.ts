@@ -11,12 +11,13 @@ import { planDeliveryInput } from "./planDeliveryInput";
  *
  * The same plan measures the encoder's own image-sequence input when given the
  * input options the encoder used, such as its `-framerate`.
- * Parameter path: The delivery file, or the encoder's input pattern, to decode.
- * Parameter frameRate: The commissioned rational delivery frame rate.
- * Parameter thresholds: The delivery audit's detector settings.
- * Parameter inputOptions: Demuxer options placed before the input, empty for a
- * delivery file.
- * Returns: Arguments for a shell-free invocation with evidence on stderr.
+ *
+ * @param path The delivery file, or the encoder's input pattern, to decode.
+ * @param frameRate The commissioned rational delivery frame rate.
+ * @param thresholds The delivery audit's detector settings.
+ * @param inputOptions Demuxer options placed before the input, empty for a
+ *   delivery file.
+ * @returns Arguments for a shell-free invocation with evidence on stderr.
  */
 export function planDeliveryDecode(
   path: string,
@@ -24,12 +25,15 @@ export function planDeliveryDecode(
   thresholds: IAutoMovieDeliveryContentAudit.IThresholds,
   inputOptions: readonly string[] = [],
 ): string[] {
-  const [frames, seconds] = frameRate;
-  const { minimumDuration, maximumMeanDifference } = thresholds.frozen;
-  const freezeSeconds =
+  const [frames, seconds]: IAutoMovieDeliveryContentAudit.Ratio = frameRate;
+  const {
+    minimumDuration,
+    maximumMeanDifference,
+  }: IAutoMovieDeliveryContentAudit.IThresholds["frozen"] = thresholds.frozen;
+  const freezeSeconds: number =
     (minimumDuration.ticks * minimumDuration.timeBase[0]) /
     minimumDuration.timeBase[1];
-  const detectorMicroseconds = Math.max(
+  const detectorMicroseconds: number = Math.max(
     0,
     Math.floor((freezeSeconds - seconds / frames) * 1_000_000) - 1,
   );

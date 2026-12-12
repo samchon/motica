@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMoviePhysicalShapeCapsule,
   IAutoMoviePhysicalShapeSphere,
 } from "@automovie/interface";
 
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import {
   MOTION_KEY_ZERO,
   makeMotionKeyFraction,
@@ -24,13 +24,13 @@ export function prepareRoundShape(
   shape: IAutoMoviePhysicalShapeSphere | IAutoMoviePhysicalShapeCapsule,
   name: "a" | "b",
 ):
-  | IAutoMovieMotionPreparationSuccess<IRoundShape>
-  | IAutoMovieEngineRefusal<"pair"> {
+  | IAutoMovieResult.ISuccess<IRoundShape, never>
+  | IKernelRefusal<"pair"> {
   function refuse(
     field: string,
     value: number,
     fix: string,
-  ): IAutoMovieEngineRefusal<"pair"> {
+  ): IKernelRefusal<"pair"> {
     return {
       success: false,
       type: "pair",

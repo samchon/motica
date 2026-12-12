@@ -24,7 +24,9 @@ describe("AutoMovieEngineMotionFlight.along", () => {
 
     const limited = Flight.along({ plan, bank: 44 });
     assert.ok(!limited.success);
-    assert.equal(limited.type, "bank");
+    assert.equal(limited.errors[0]!.cause, "bank");
+    assert.deepEqual(limited.value.state(Math.PI / 4), state);
+    assert.equal(limited.errors[0]?.location?.filmTime, plan.bends[0]?.time);
   });
 
   test("banks for the local acceleration inside a steering easement", () => {
@@ -94,7 +96,7 @@ describe("AutoMovieEngineMotionFlight.prepare", () => {
     // Centripetal acceleration at the bottom adds one gravity to the load.
     const refused = Flight.prepare({ ...props, load: 1.5 });
     assert.ok(!refused.success);
-    assert.equal(refused.type, "load");
+    assert.equal(refused.errors[0]!.cause, "load");
     assert.ok(Flight.prepare({ ...props, load: 2.01 }).success);
   });
 });
@@ -110,10 +112,32 @@ function constantSpeedTrajectory(
     legs,
   });
   assert.ok(built.success);
-  return built.plan;
+  return built.value;
 }
 
 describe("AutoMovieEngineMotionFlight.prepare", (): void => {
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Identifies the accepted straight leg and rejected acceleration in the next leg.
+   * @evidence contracts/development/testing.md#behavioral-verification Reads the admitted prefix and exact location through the public failed flight result.
+   * @evidence contracts/development/testing.md#independent-expectations Four metres per second traverses the first eight metres in two seconds. A one-metre second leg cannot reach one hundred metres per second under the stated acceleration.
+   */
+  test("retains the admitted leg when the next leg exceeds the acceleration limit", (): void => {
+    const result: Flight.IResult = Flight.prepare({
+      start: { position: { x: 0, y: 2, z: 0 }, heading: 0, climb: 0, speed: 4, time: 0 },
+      acceleration: 2, deceleration: 2,
+      legs: [
+        { type: "climb", length: 8, angle: 0, speed: 4 },
+        { type: "climb", length: 1, angle: 0, speed: 100 },
+      ],
+    });
+    if (result.success) assert.fail("The unattainable leg was admitted");
+    assert.equal(result.value.at(1).transform.position.z, 4);
+    assert.equal(result.value.at(3).transform.position.z, 8);
+    assert.deepEqual(result.value.instants, [{ label: "leg1Start", time: 0 }]);
+    assert.equal(result.errors[0]?.path, "$input.legs[1].speed");
+    assert.deepEqual(result.errors[0]?.location, { filmTime: 2, point: { x: 0, y: 2, z: 8 } });
+  });
+
   /**
    * Pin manoeuvre ownership and the captured film clock of a prepared flight.
    *
@@ -145,7 +169,7 @@ describe("AutoMovieEngineMotionFlight.prepare", (): void => {
           { type: "climb", length: 16, angle: 0, speed: 8 },
         ],
       });
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.fix);
     const plan: AutoMovieEngineMotionFlight.IPlan = prepared.value;
 
     const cases = [

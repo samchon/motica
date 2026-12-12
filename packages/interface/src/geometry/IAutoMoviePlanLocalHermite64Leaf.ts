@@ -17,12 +17,17 @@ export namespace IAutoMoviePlanLocalHermite64Leaf {
     /**
      * Lower normalized longitudinal coordinate in [0,1]; physical station is
      * stations[j] + t0*(stations[j+1]-stations[j]).
+     *
+     * @minimum 0
+     * @maximum 1
      */
     t0: number;
 
     /**
      * Upper normalized longitudinal coordinate, strictly greater than t0 and at
      * most 1.
+     *
+     * @maximum 1
      */
     t1: number;
 

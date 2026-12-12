@@ -8,8 +8,5 @@ import type { IHumanSimulationReading } from "../simulation-playback/IHumanSimul
 export function readHumanPlaybackSimulations(
   windows: readonly IHumanSimulationReading[],
 ): readonly IAutoMovieMotionHumanSimulation[] {
-  return windows.map(
-    (reading: IHumanSimulationReading): IAutoMovieMotionHumanSimulation =>
-      reading.record,
-  );
+  return windows.flatMap(({ record }) => record === null ? [] : [record]);
 }

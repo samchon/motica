@@ -7,7 +7,7 @@ import { createInstrumentBuild as instrumentBuildCreate } from "./createInstrume
 export function createBugleArchetype(
   params: AutoMovieArchetypeBugle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBugle.Affordance,
   AutoMovieArchetypeBugle.Dimension
 > {

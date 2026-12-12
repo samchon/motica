@@ -3,19 +3,20 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
 import type { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanTabletopChessMove } from "./humanTabletopChessMove";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("humanTabletopChessMove", () => {
   test("lifts the piece 5 cm and sets it by its base on the target square", () => {
     const { chain, played } = recording();
-    humanTabletopChessMove(chain, { ...MOVE, to: "h3" });
+    assert.equal(requireMotionValue(humanTabletopChessMove(chain, { ...MOVE, to: "h3" })), chain);
     assert.deepEqual(played, [lift("knight"), onto("h3")]);
   });
 
   test("sets a captured piece aside before the capturing piece moves", () => {
     const { chain, played } = recording();
-    humanTabletopChessMove(chain, { ...MOVE, to: "f3", capture: "pawn", aside: ASIDE });
+    assert.equal(requireMotionValue(humanTabletopChessMove(chain, { ...MOVE, to: "f3", capture: "pawn", aside: ASIDE })), chain);
     assert.deepEqual(played, [
       lift("pawn"),
       ["putDown", { prop: "pawn", to: ASIDE, hand: "right" }],
@@ -32,14 +33,10 @@ describe("humanTabletopChessMove", () => {
       [{ ...MOVE, piece: "queen" }, "piece"],
     ] as const) {
       const { chain, played } = recording();
-      assert.throws(
-        () => humanTabletopChessMove(chain, params),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === axis,
-        axis,
-      );
+      const result: ReturnType<typeof humanTabletopChessMove> = humanTabletopChessMove(chain, params);
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+      assert.deepEqual([finding.kind, finding.axis], ["parameter", axis]);
+      assert.equal(result.value, chain);
       assert.deepEqual(played, [], axis);
     }
   });

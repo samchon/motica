@@ -66,7 +66,7 @@ describe("AutoMovieEngineMotionPlantedSpring.prepare", (): void => {
         velocity: { forward: 0, up: 0.15 },
       },
     );
-    assert.ok(!outward.success, "an outward plant does not load the strut");
+    assert.ok(!outward.success && outward.value === null, "an outward plant does not load the strut");
     const trapped: AutoMovieEngineMotionPlantedSpring.Outcome = AutoMovieEngineMotionPlantedSpring.prepare(
       {
         ...props,
@@ -75,6 +75,8 @@ describe("AutoMovieEngineMotionPlantedSpring.prepare", (): void => {
         gravity: 1.1,
       },
     );
-    assert.ok(!trapped.success && trapped.reason.includes("three seconds"), "a contact which remains loaded is bounded");
+    assert.ok(!trapped.success && trapped.errors[0]?.reason.includes("three seconds"), "a contact which remains loaded is bounded");
+    assert.ok(trapped.value !== null && trapped.value.end === 3);
+    assert.equal(trapped.value.at(Infinity).time, trapped.value.end);
   });
 });

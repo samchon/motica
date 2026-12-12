@@ -1,4 +1,6 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 
 /**
  * Refuse a stance response.
@@ -6,19 +8,19 @@ import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal"
  * @param axis The refused parameter.
  * @param value Its refused value.
  * @param reason Why it is refused.
- * @returns Never.
- * @throws {AutoMovieArchetypeRefusal} Always, as an `AutoMovieArchetypeRefusal`.
+ * @returns The stance's original finding.
  */
 export function refuseEquineStanceArchetype(
   archetype: string,
   axis: string,
   value: unknown,
   reason: string,
-): never {
-  throw new AutoMovieArchetypeRefusal({
+): IAutoMovieArchetypeError {
+  return createArchetypeError({
     kind: "parameter",
     archetype,
     axis,
+    path: `$input.${axis}`,
     value,
     feasible: null,
     reason,

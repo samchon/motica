@@ -1,12 +1,11 @@
-import type { IAutoMovieMotionHumanMeasureFailure } from "@automovie/interface";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /** Report how far a heel can be placed past the near landing edge. */
 export function badHumanFrameBeyondClearance(
   clearance: number,
   maximum: number | null,
-): IAutoMovieMotionHumanMeasureFailure {
+): IHumanMotionAbortProps {
   return {
-    success: false,
     kind: "reach",
     axis: "clearance",
     value: clearance,

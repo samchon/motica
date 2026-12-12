@@ -6,7 +6,7 @@ import type {
   IAutoMovieObservedCandidate,
   IAutoMovieObservedPrimitive,
   IAutoMovieValidateDesignReference,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -20,7 +20,7 @@ import { validatePrimitive } from "./validatePrimitive";
 
 export function validateDesignReference(
   props: IAutoMovieValidateDesignReference.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const reference: IAutoMovieDesignReference = props.reference;
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

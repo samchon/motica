@@ -1,4 +1,5 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   AutoMovieRecoveryOperator,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraSceneEstimate,
@@ -8,8 +9,12 @@ import type {
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
+import { interruptedRecovery } from "../operation-results/interruptedRecovery";
 import { admitRecoveryCameraScene } from "./admitRecoveryCameraScene";
 import { createRecoveryCameraScene } from "./createRecoveryCameraScene";
 import { observeRecoveryCameraSet } from "./observeRecoveryCameraSet";
@@ -34,10 +39,6 @@ export function estimateRecoveryCameraScene(
   options: Pick<IAutoMovieRecoveryOptions, "cancelled" | "onProgress"> = {},
 ): IAutoMovieRecoveryResult<IAutoMovieRecoveryCameraSceneEstimate> {
   const operator: AutoMovieRecoveryOperator = "calibrated-camera-scene-v1";
-  const cancellation: Error = new Error(
-    "Camera scene cancelled at a cooperative checkpoint",
-  );
-  cancellation.name = "RecoverySceneCancellation";
   let admitted: boolean = false,
     callback: boolean = false;
   const polling: IRecoveryCancellation = {
@@ -46,9 +47,11 @@ export function estimateRecoveryCameraScene(
     callback: false,
   };
   try {
-    if (pollRecoveryCancellation(polling)) throw cancellation;
-    const charts: IAutoMovieRecoveryCameraChartCreation.IResult[] =
-      admitRecoveryCameraScene(input);
+    if (pollRecoveryCancellation(polling))
+      return interruptedRecovery(operator, recoveryCancellation("camera-scene-admission"));
+    const admission: ReturnType<typeof admitRecoveryCameraScene> = admitRecoveryCameraScene(input);
+    if (!admission.success) return interruptedRecovery(operator, admission);
+    const charts: IAutoMovieRecoveryCameraChartCreation.IResult[] = admission.value;
     const stable: IAutoMovieRecoveryCameraSceneInput = {
       ...input,
       seedPolicy: { ...input.seedPolicy },
@@ -67,31 +70,27 @@ export function estimateRecoveryCameraScene(
       ),
     };
     admitted = true;
-    function checkpoint(phase: string, completed: number, total: number): void {
-      if (pollRecoveryCancellation(polling)) throw cancellation;
+    function checkpoint(phase: string, completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus {
+      if (pollRecoveryCancellation(polling)) return recoveryCancellation(phase);
       callback = true;
-      try {
-        options.onProgress?.(phase, completed, total);
-      } catch (error: unknown) {
-        const failure: Error = new Error(
-          error instanceof Error ? error.message : String(error),
-        );
-        failure.name = "RecoverySceneObserverFailure";
-        throw failure;
-      }
+      options.onProgress?.(phase, completed, total);
       callback = false;
-      if (pollRecoveryCancellation(polling)) throw cancellation;
+      return pollRecoveryCancellation(polling) ? recoveryCancellation(phase) : undefined;
     }
-    const observed: IAutoMovieRecoveryCameraSetObservation =
+    const observation: ReturnType<typeof observeRecoveryCameraSet> =
       observeRecoveryCameraSet(
         stable.views,
         stable.seedPolicy,
         stable.seedBudget,
         stable.budget.maxDescriptorPairs,
-        (phase: string, completed: number, total: number): void =>
+        (phase: string, completed: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus =>
           checkpoint(`scene-${phase}`, completed, total),
+        "$input.seedBudget",
+        "$input.budget.maxDescriptorPairs",
       );
-    const value: IAutoMovieRecoveryCameraSceneEstimate =
+    if (!observation.success) return interruptedRecovery(operator, { ...observation, value: null });
+    const observed: IAutoMovieRecoveryCameraSetObservation = observation.value;
+    const scene: ReturnType<typeof createRecoveryCameraScene> =
       createRecoveryCameraScene(
         stable,
         observed.features,
@@ -100,31 +99,28 @@ export function estimateRecoveryCameraScene(
         observed.descriptorComparisons,
         checkpoint,
       );
-    checkpoint("camera-scene-ready", 1, 1);
-    return {
+    if (!scene.success)
+      return scene.value?.registeredViews.length === 0 && !scene.errors.some(({ kind }) => kind === "cancelled")
+        ? { ...scene, operator, type: "refused" }
+        : interruptedRecovery(operator, scene);
+    const value: IAutoMovieRecoveryCameraSceneEstimate = scene.value;
+    const finished: ReturnType<typeof checkpoint> = checkpoint("camera-scene-ready", 1, 1);
+    return completeRecovery(
       operator,
-      success: true,
-      type: "partial",
+      "partial",
       value,
-      diagnostics: [
+      [
         `Conditional sparse component: ${value.registeredViews.length}/${stable.views.length} images; ${value.stopReason}`,
         "Supplied intrinsics and rigidity remain assertions; physical scale, material/landmark truth, unseen geometry and an editable surface remain unobserved",
         "Global conflicts are withheld before seed geometry; failed camera/point/observation transactions preserve the last qualified checkpoint",
       ],
-    };
+      [...(scene.warnings ?? []), ...(finished?.success === false ? finished.errors : [])],
+    );
   } catch (error: unknown) {
-    if (error === cancellation && !callback && !polling.callback)
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: [cancellation.message],
-      };
-    return {
+    return terminateRecovery(
       operator,
-      success: false,
-      type: admitted || callback || polling.callback ? "failed" : "refused",
-      diagnostics: [error instanceof Error ? error.message : String(error)],
-    };
+      admitted || callback || polling.callback ? "failed" : "refused",
+      [error instanceof Error ? error.message : String(error)],
+    );
   }
 }

@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { bearing } from "./bearing";
@@ -11,8 +13,9 @@ export function along(
   relief: IAutoMovieLoftRelief,
   s: number,
   t: number,
-): AutoMovieVector3Tuple {
-  return relief.bearing === undefined
-    ? direction(relief, t)[0]
-    : bearing(relief, s, t)[0]!;
+): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
+  if (relief.bearing === undefined)
+    return { success: true, value: direction(relief, t)[0] };
+  const field: ReturnType<typeof bearing> = bearing(relief, s, t);
+  return field.success ? { ...field, value: field.value.direction } : field;
 }

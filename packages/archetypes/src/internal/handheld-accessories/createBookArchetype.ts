@@ -14,20 +14,17 @@ export function createBookArchetype(
     "id" | "width" | "length" | "thickness" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBook.Affordance,
   AutoMovieArchetypeBook.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareStationeryDraw<AutoMovieArchetypeBook.Affordance>
-  > = prepareStationeryDraw<AutoMovieArchetypeBook.Affordance>(
+  const admitted = prepareStationeryDraw<AutoMovieArchetypeBook.Affordance>(
     "book",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const width: number = d.width!;
   const length: number = d.length!;
   const thick: number = d.thickness!;
@@ -137,5 +134,5 @@ export function createBookArchetype(
     length,
     rides: "hinge",
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

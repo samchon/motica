@@ -22,16 +22,36 @@ export type IAutoMovieSweepSection =
 export namespace IAutoMovieSweepSection {
   /** Four exponent values in counterclockwise superellipse quadrant order. */
   export interface IQuadrantExponents {
-    /** Finite exponent in [1, 20] for the positive X, positive Y quadrant. */
+    /**
+     * Finite exponent in [1, 20] for the positive X, positive Y quadrant.
+     *
+     * @minimum 1
+     * @maximum 20
+     */
     upperRight: number;
 
-    /** Finite exponent in [1, 20] for the negative X, positive Y quadrant. */
+    /**
+     * Finite exponent in [1, 20] for the negative X, positive Y quadrant.
+     *
+     * @minimum 1
+     * @maximum 20
+     */
     upperLeft: number;
 
-    /** Finite exponent in [1, 20] for the negative X, negative Y quadrant. */
+    /**
+     * Finite exponent in [1, 20] for the negative X, negative Y quadrant.
+     *
+     * @minimum 1
+     * @maximum 20
+     */
     lowerLeft: number;
 
-    /** Finite exponent in [1, 20] for the positive X, negative Y quadrant. */
+    /**
+     * Finite exponent in [1, 20] for the positive X, negative Y quadrant.
+     *
+     * @minimum 1
+     * @maximum 20
+     */
     lowerRight: number;
   }
 

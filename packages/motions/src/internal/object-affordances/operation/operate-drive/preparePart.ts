@@ -2,22 +2,28 @@ import { AutoMovieEngineAffordanceArticulation } from "@automovie/engine";
 import type {
   AutoMovieAffordanceKind,
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanOperate,
   IAutoMovieMotionHumanOperateDrive,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionTarget,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanObject } from "../../../../perform/AutoMovieMotionHumanObject";
 import { prepareHumanObjectAffordance } from "../../../object-articulation/prepareHumanObjectAffordance";
+import { readHumanObjectArticulation } from "../../../object-articulation/readHumanObjectArticulation";
 import type { IContext as IOperateDriveContext } from "./IContext";
 import type { IPart as IOperateDrivePart } from "./IPart";
 import { KINDS as OPERATE_DRIVE_KINDS } from "./KINDS";
 import { contactFrame as operateDriveContactFrame } from "./contactFrame";
 import { place as operateDrivePlace } from "./place";
 import { surface as operateDriveSurface } from "./surface";
+import { readHumanPropBinding } from "../../../human-performance-reading/readHumanPropBinding";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
+import { locateHumanObjectFinding } from "../../../object-articulation/locateHumanObjectFinding";
 
 /*
  * The part an operation moves on a prop that articulates, and the drive the
@@ -53,20 +59,19 @@ export function preparePart(
   at: IAutoMovieMotionTarget,
   amount: number,
   kind: Exclude<IAutoMovieMotionHumanOperate.IMechanism["kind"], "insert">,
-): IOperateDrivePart | undefined {
-  if (at.kind !== "prop") return undefined;
+): IAutoMovieResult<IOperateDrivePart | undefined, IAutoMovieMotionError, null> {
+  if (at.kind !== "prop") return { success: true, value: undefined };
   const subject: string = at.subject;
-  const held: IAutoMovieMotionHumanPropReader = context.prop(subject);
-  if (held.prop.articulate === undefined) return undefined;
-  const articulate: NonNullable<
-    IAutoMovieMotionHumanPropReader["prop"]["articulate"]
-  > = held.prop.articulate;
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!binding.success) return binding;
+  const held: IAutoMovieMotionHumanPropReader = binding.value;
+  if (held.prop.articulate === undefined) return { ...binding, value: undefined };
   const sites: readonly IAutoMovieAffordance[] = held.prop.affordances ?? [];
   const contactSite: ReturnType<
     typeof prepareHumanObjectAffordance
   > = prepareHumanObjectAffordance(held.prop, at.point);
   const contact: IAutoMovieAffordance | undefined = contactSite.rest;
-  if (contact === undefined) return undefined;
+  if (contact === undefined) return { ...binding, value: undefined };
   const contactId: string = contact.id;
   // The articulation the mechanism moves: the contact itself or the first
   // one of the mechanism's kinds up the chain it rides, so a door's lever
@@ -90,7 +95,7 @@ export function preparePart(
     if (operated === undefined && kinds.includes(link.kind)) operated = link;
     link = link.rides === undefined ? undefined : named(link.rides);
   }
-  if (operated === undefined) return undefined;
+  if (operated === undefined) return { ...binding, value: undefined };
   const articulation: string = operated.id;
   const before: Readonly<Record<string, number>> =
     held.state?.(context.offset) ?? {};
@@ -100,13 +105,13 @@ export function preparePart(
     articulation,
   );
   if (initial === null)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "kind",
       value: articulation,
       reason: `the current state of "${at.subject}" does not determine a valid travel of "${articulation}"`,
       fix: "give one valid input per coupled degree of freedom in the prop's current state",
-    });
+    }, context.offset);
   const base: number = initial;
   const degree: string =
     AutoMovieEngineAffordanceArticulation.leader(sites, articulation) ??
@@ -133,23 +138,33 @@ export function preparePart(
   const followers: string[] = [];
   for (const id of [...sites.map((a: IAutoMovieAffordance): string => a.id), ...moving])
     if (moving.includes(leading(id))) followers.push(id);
+  type SiteResult = IAutoMovieResult<IAutoMovieAffordance, IAutoMovieMotionError, IAutoMovieAffordance | null>;
   function prepareSite(
     id: string,
     site: ReturnType<typeof prepareHumanObjectAffordance>,
-  ): (state: Readonly<Record<string, number>>) => IAutoMovieAffordance {
-    return (state: Readonly<Record<string, number>>): IAutoMovieAffordance => {
-      const found: IAutoMovieAffordance | undefined =
-        narrow?.(id, state) ??
-        site.posed(articulate({ ...unrelated, ...state }).affordances);
+  ): (state: Readonly<Record<string, number>>, shown: IAutoMovieRigidTransform, time: number) => SiteResult {
+    return (state: Readonly<Record<string, number>>, shown: IAutoMovieRigidTransform, time: number): SiteResult => {
+      const nearby: IAutoMovieAffordance | undefined = narrow?.(id, state);
+      if (nearby !== undefined) return { success: true, value: nearby };
+      const posed: ReturnType<typeof readHumanObjectArticulation> = readHumanObjectArticulation(held.prop, { ...unrelated, ...state });
+      const found: IAutoMovieAffordance | undefined = site.posed(posed.value.affordances);
+      function locate(source: IAutoMovieArchetypeError): IAutoMovieMotionError {
+        return locateHumanObjectFinding(source, time, shown.position);
+      }
+      const warnings: readonly IAutoMovieMotionError[] | undefined = posed.warnings?.map(locate);
+      if (!posed.success) return {
+        success: false, value: found ?? null, errors: posed.errors.map(locate),
+        ...(warnings === undefined ? {} : { warnings }),
+      };
       if (found === undefined)
-        throw new AutoMovieMotionHumanRefusal({
+        return { ...refuseHumanMotion({
           kind: "affordance",
           axis: "at",
           value: id,
           reason: `the posed ${subject} does not expose its declared contact`,
           fix: "keep this contact in the prop's articulation reader",
-        });
-      return found;
+        }, time, shown.position), ...(warnings === undefined ? {} : { warnings }) };
+      return { success: true, value: found, ...(warnings === undefined ? {} : { warnings }) };
     };
   }
   const contactAt: ReturnType<typeof prepareSite> = prepareSite(
@@ -159,10 +174,9 @@ export function preparePart(
   const frame: IAutoMovieRigidTransform = held.frame(context.offset);
 
   // A hinge's own line, read off the prop posed where the stroke starts.
-  const line: IAutoMovieMotionHumanOperateDrive.ILine | undefined = (():
-    | IAutoMovieMotionHumanOperateDrive.ILine
-    | undefined => {
-    if (operated.kind !== "hinge") return undefined;
+  let line: IAutoMovieMotionHumanOperateDrive.ILine | undefined;
+  let warnings: readonly IAutoMovieMotionError[] | undefined;
+  if (operated.kind === "hinge") {
     const hingeAt: ReturnType<typeof prepareSite> =
       articulation === contactId
         ? contactAt
@@ -170,15 +184,16 @@ export function preparePart(
             articulation,
             prepareHumanObjectAffordance(held.prop, articulation),
           );
-    const pin: IAutoMovieAffordance = hingeAt(before);
+    const pin: SiteResult = hingeAt(before, frame, context.offset);
+    if (!pin.success) return { ...pin, value: null };
+    warnings = pin.warnings;
     const placed: IAutoMovieMotionHumanOperateDrive.IPlace = operateDrivePlace(
       frame,
-      pin,
+      pin.value,
     );
-    return { point: placed.point, axis: placed.normal };
-  })();
-
-  function read(ratio: number, t?: number): IAutoMovieRigidTransform {
+    line = { point: placed.point, axis: placed.normal };
+  }
+  function read(ratio: number, t?: number): ReturnType<IOperateDrivePart["frame"]> {
     const shown: IAutoMovieRigidTransform =
       t === undefined ? frame : held.frame(t);
     const state: Record<string, number> = {
@@ -194,9 +209,12 @@ export function preparePart(
         if (travel !== undefined) state[id] = travel;
       }
     }
-    return operateDriveContactFrame(shown, contactAt(state));
+    const contact: SiteResult = contactAt(state, shown, t ?? context.offset);
+    if (!contact.success)
+      return { ...contact, value: contact.value === null ? null : operateDriveContactFrame(shown, contact.value) };
+    return { ...contact, value: operateDriveContactFrame(shown, contact.value) };
   }
-  return {
+  const value: IOperateDrivePart = {
     prop: at.subject,
     contact: contactId,
     articulation,
@@ -204,6 +222,12 @@ export function preparePart(
     amount,
     ...(line === undefined ? {} : { line }),
     frame: read,
-    place: (ratio, t) => operateDriveSurface(read(ratio, t)),
+    place: (ratio: number, t?: number): ReturnType<IOperateDrivePart["place"]> => {
+      const contact: ReturnType<typeof read> = read(ratio, t);
+      if (!contact.success)
+        return { ...contact, value: contact.value === null ? null : operateDriveSurface(contact.value) };
+      return { ...contact, value: operateDriveSurface(contact.value) };
+    },
   };
+  return { ...binding, value, ...(warnings === undefined ? {} : { warnings }) };
 }

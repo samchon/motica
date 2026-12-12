@@ -18,8 +18,7 @@ export namespace IAutoMovieValidateDesignEvidence {
    * document does not resolve skips candidate checks, while subject/rationale
    * blank checks still report findings. Findings use `$input.evidence[i]` paths
    * and nothing throws. Two references sharing an id are merged into one
-   * candidate set here rather than refused; the production builder reports that
-   * collision as `design-reference-duplicate`.
+   * candidate set here rather than refused.
    */
   export interface IProps {
     /** Observed documents the citations may point at, keyed by their `id`. */

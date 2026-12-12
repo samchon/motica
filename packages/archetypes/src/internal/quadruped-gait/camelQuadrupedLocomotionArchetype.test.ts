@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { camelQuadrupedLocomotionArchetype } from "./camelQuadrupedLocomotionArchetype";
 
 describe("camelQuadrupedLocomotionArchetype", (): void => {
   test("orders the authored pace above the walk with coincident lateral pairs", (): void => {
-    const table: AutoMovieArchetypeQuadrupedGait.ITable = camelQuadrupedLocomotionArchetype({
+    const table: AutoMovieArchetypeQuadrupedGait.ITable = requireArchetypeFixture(camelQuadrupedLocomotionArchetype({
       pace: [{ speed: 3, stride: 0.9, foreStance: 0.3, hindStance: 0.3 }],
-    });
+    }));
     assert.deepEqual(table.order, ["walk", "pace"]);
     const pace: AutoMovieArchetypeQuadrupedGait.IGait | undefined = table.gaits.pace;
     assert.ok(pace !== undefined);
@@ -20,13 +21,10 @@ describe("camelQuadrupedLocomotionArchetype", (): void => {
   });
 
   test("refuses a pace clock at or below the walk's starting speed", (): void => {
-    assert.throws(
-      (): unknown =>
-        camelQuadrupedLocomotionArchetype({
-          pace: [{ speed: 0.5, stride: 0.9, foreStance: 0.3, hindStance: 0.3 }],
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal && error.axis === "table.gaits.pace.rows",
-    );
+    const declined: ReturnType<typeof camelQuadrupedLocomotionArchetype> = camelQuadrupedLocomotionArchetype({
+      pace: [{ speed: 0.5, stride: 0.9, foreStance: 0.3, hindStance: 0.3 }],
+    });
+    assert.equal(declined.value, null);
+    assert.equal(requireArchetypeFinding(declined).axis, "table.gaits.pace.rows");
   });
 });

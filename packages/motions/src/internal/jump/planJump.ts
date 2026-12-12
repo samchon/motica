@@ -1,6 +1,7 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -11,16 +12,17 @@ import type {
   IAutoMovieMotionHumanStandUpright,
   IAutoMovieMotionHumanVariation,
   IAutoMovieResolveCenterOfMass,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
 import { humanFootHeading } from "../foot-support/humanFootHeading";
 import { humanFootPitch } from "../foot-support/humanFootPitch";
 import { prepareHumanFootPivotPlacement } from "../foot-support/prepareHumanFootPivotPlacement";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import type { IJumpCaptureCapture } from "./IJumpCaptureCapture";
 import type { IJumpEndpointsEnds } from "./IJumpEndpointsEnds";
@@ -50,15 +52,12 @@ import { prepareJumpTakeoff } from "./prepareJumpTakeoff";
  * Parameter context: The action's context.
  * Parameter supportFoot: The optional planted foot named by a composing sport
  * law.
- * Returns: The plan.
- * When no foot is planted to push off from, or the
- * apex is not positive or does not clear a raised landing (jumpFlight), or
- * the requested rotating landing is incompatible.
+ * Returns: The plan or the support, apex, or landing finding that prevented it.
  */
 export function planJump(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanJump.IParams>,
   supportFoot?: AutoMovieHumanSide,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const l: number = m.hipHeight;
@@ -84,18 +83,19 @@ export function planJump(
     };
   }
   if (!entry.feet.left.planted && !entry.feet.right.planted)
-    throw jumpTakeoffSupportRefusal(entry);
+    return jumpTakeoffSupportRefusal(context);
   if (
     supportFoot !== undefined &&
     !(supportFoot === "left" ? entry.feet.left : entry.feet.right).planted
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
       axis: "takeoffFoot",
       value: supportFoot,
       reason: `the named ${supportFoot} take-off foot is not planted`,
       fix: "end the approach on that foot or select the planted foot",
-    });
+      performer: context.subject,
+    }, context.offset);
   // A symmetric double support must choose the same foot after a rigid move.
   const takeoff: AutoMovieHumanSide =
     supportFoot ??
@@ -148,7 +148,10 @@ export function planJump(
     y: root0.y + JUMP_TAKEOFF_RISE * l,
     z: JUMP_TAKEOFF_AHEAD * l * along,
   });
-  const landingHeading: number = jumpLandingHeading(context.params, heading);
+  const headingResult: IAutoMovieResult<number, IAutoMovieMotionError, null> =
+    jumpLandingHeading(context.params, heading, context);
+  if (!headingResult.success) return headingResult;
+  const landingHeading: number = headingResult.value;
   const headingChange: number = landingHeading - heading;
   const landingAt: (back: number) => IJumpLandingLanding = prepareJumpLanding(
     body,
@@ -222,16 +225,7 @@ export function planJump(
   const startState: IJumpStateState = ends.start;
   const endState: IJumpStateState = ends.end;
 
-  const {
-    comT,
-    caught,
-    caughtEnds,
-    caughtCentre,
-    vy,
-    T,
-    launch,
-    land,
-  }: IJumpCaptureCapture = jumpCapture({
+  const captured: IAutoMovieResult<IJumpCaptureCapture, IAutoMovieMotionError, null> = jumpCapture({
     body,
     model,
     context,
@@ -243,6 +237,21 @@ export function planJump(
     startState,
     endState,
   });
+  if (!captured.success)
+    return {
+      ...captured,
+      errors: captured.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
+        ...error,
+        performer: context.subject,
+        location: {
+          ...error.location,
+          subject: context.subject,
+          filmTime: context.offset,
+        },
+      })),
+    };
+  const { comT, caught, caughtEnds, caughtCentre, vy, T, launch, land }: IJumpCaptureCapture =
+    captured.value;
   // The jumper's own push, absorption and rise, each read at their skill.
   const [push, absorb, rose] = [JUMP_PUSH, JUMP_ABSORB, JUMP_RISE].map(
     (range: IAutoMovieMotionHumanVariation.IRange) =>
@@ -252,7 +261,7 @@ export function planJump(
     IAutoMovieMotionHumanVariation.IQuantified,
     IAutoMovieMotionHumanVariation.IQuantified,
   ];
-  const plan: IAutoMovieMotionHumanActionPlan = jumpPhases({
+  const planned: ReturnType<typeof jumpPhases> = jumpPhases({
     context,
     PUSH: push.value,
     ABSORB: absorb.value,
@@ -291,8 +300,19 @@ export function planJump(
     launch,
     land,
   });
+  const warnings: readonly IAutoMovieMotionError[] | undefined =
+    captured.warnings === undefined
+      ? planned.warnings
+      : [...captured.warnings, ...(planned.warnings ?? [])];
+  if (!planned.success)
+    return { ...planned, ...(warnings === undefined ? {} : { warnings }) };
+  const plan: IAutoMovieMotionHumanActionPlan = planned.value;
   return {
-    ...plan,
-    variations: [...(plan.variations ?? []), push.use, absorb.use, rose.use],
+    ...planned,
+    ...(warnings === undefined ? {} : { warnings }),
+    value: {
+      ...plan,
+      variations: [...(plan.variations ?? []), push.use, absorb.use, rose.use],
+    },
   };
 }

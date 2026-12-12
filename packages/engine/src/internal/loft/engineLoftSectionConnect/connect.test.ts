@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieFamily, IAutoMovieLoftChain, IAutoMovieLoftViewRead } from "@automovie/interface";
 
 import { connect } from "./connect";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
 
 const lower: IAutoMovieLoftChain.ILayer = { y: 0, coefficients: [1, 1], slopes: [0, 0] };
 const upper: IAutoMovieLoftChain.ILayer = { y: 10, coefficients: [2, 2], slopes: [0, 0] };
@@ -15,10 +16,10 @@ const native = (r: number, slope: number): IAutoMovieFamily => ({ kind: "native"
 
 describe("connect", () => {
   test("refuses bounds that do not increase", () => {
-    assert.deepEqual(connect(basis, upper, basis, lower), {
-      success: false,
-      reason: "A continuation span needs increasing physical bounds.",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(connect(basis, upper, basis, lower)),
+      "A continuation span needs increasing physical bounds.",
+    );
   });
 
   test("connects two basis ends by the basis law", () => {

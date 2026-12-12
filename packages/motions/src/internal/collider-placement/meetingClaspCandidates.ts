@@ -1,4 +1,5 @@
 import {
+  AutoMovieEngineBoneIndex,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
@@ -64,6 +65,8 @@ export function meetingClaspCandidates(
     preparePlaceHumanHandSurface(palm.point);
   const bones: ReturnType<typeof humanClaspClearanceBones> =
     humanClaspClearanceBones(side);
+  const shoulder: IAutoMovieVector3 = role.bones[AutoMovieEngineBoneIndex[`${side}UpperArm`]]!.worldPosition;
+  const elbow: number = AutoMovieEngineBoneIndex[`${side}LowerArm`];
   const read: ReturnType<typeof preparePoseBones> = preparePoseBones(
     body,
     bones,
@@ -98,13 +101,16 @@ export function meetingClaspCandidates(
       [turn],
     );
     if (reach.miss > HUMAN_CLASP_REACHED) continue;
+    const placed = read(reach.pose);
+    const upper: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(placed[elbow]!.worldPosition, shoulder);
     fits.push({
       reach,
       palm: AutoMovieEngineVector3.add(
         reach.shown.point,
         AutoMovieEngineQuaternion.rotateVector(reach.shown.rotation, palm.point),
       ),
-      segments: place(read(reach.pose)),
+      elevation: Math.atan2(Math.hypot(upper.x, upper.z), -upper.y) * 180 / Math.PI,
+      segments: place(placed),
     });
   }
   return { segments, fits };

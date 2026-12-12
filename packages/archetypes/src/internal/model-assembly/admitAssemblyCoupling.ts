@@ -6,10 +6,15 @@ import type {
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
 import type { AutoMovieArchetypeAssembly } from "../../core/AutoMovieArchetypeAssembly";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /** Admit an assembly coupling and return independent affordances for the new assembly. */
-export function admitAssemblyCoupling<M extends Readonly<Record<string, AutoMovieArchetypeAssembly.IMember>>>(archetype: string, props: AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never>, follower: AutoMovieArchetypeAssembly.Ids<M>, follows: IAutoMovieAffordanceCoupling & { id: AutoMovieArchetypeAssembly.Ids<M> }): AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never> {
+export function admitAssemblyCoupling<M extends Readonly<Record<string, AutoMovieArchetypeAssembly.IMember>>>(
+  archetype: string,
+  props: AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never>,
+  follower: AutoMovieArchetypeAssembly.Ids<M>,
+  follows: IAutoMovieAffordanceCoupling & { id: AutoMovieArchetypeAssembly.Ids<M> },
+): AutoMovieArchetype.IAdmission<AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never>> {
   const found: IAutoMovieAffordance | undefined =
     props.affordances.find(
       (a: IAutoMovieAffordance): boolean => a.id === follower,
@@ -18,7 +23,7 @@ export function admitAssemblyCoupling<M extends Readonly<Record<string, AutoMovi
     found === undefined ||
     !AutoMovieArchetypeArticulation.KINDS.includes(found.kind)
   )
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "articulation",
       archetype: archetype,
       axis: "articulation",
@@ -35,7 +40,7 @@ export function admitAssemblyCoupling<M extends Readonly<Record<string, AutoMovi
       fix: "couple one of the assembly's articulations",
     });
   if (found.follows !== undefined)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "articulation",
       archetype: archetype,
       axis: follower,
@@ -44,10 +49,11 @@ export function admitAssemblyCoupling<M extends Readonly<Record<string, AutoMovi
       reason: `"${follower}" already follows "${found.follows.id}"`,
       fix: "couple an articulation that is set on its own",
     });
-  return {
+  const value: AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never> = {
     ...props,
-    affordances: props.affordances.map((a) => (a.id === follower
+    affordances: props.affordances.map((a: (typeof props.affordances)[number]): (typeof props.affordances)[number] => (a.id === follower
       ? { ...a, follows }
       : a)),
   };
+  return { success: true, value };
 }

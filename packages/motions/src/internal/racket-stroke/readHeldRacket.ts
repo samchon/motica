@@ -1,12 +1,13 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanStrikingHeld,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { motionHumanHeld } from "../compose/motionHumanHeld";
-import { prepareHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
+import { readHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
 import { readStrikingHeldFrame } from "../striking-held/readStrikingHeldFrame";
 
 /** Read the face point and perpendicular face and shaft axes of a held racket. */
@@ -14,23 +15,27 @@ export function readHeldRacket(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
   implement: string,
-): IAutoMovieMotionHumanStrikingHeld.ITool {
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+): IAutoMovieResult<IAutoMovieMotionHumanStrikingHeld.ITool, IAutoMovieMotionError, null> {
+  const held: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     side,
     implement,
   );
-  const tool: IAutoMovieMotionHumanStrikingHeld.ITool =
-    readStrikingHeldFrame(held, {
+  if (!held.success) return held;
+  const tool: ReturnType<typeof readStrikingHeldFrame> =
+    readStrikingHeldFrame(held.value, {
       tip: "face",
       edge: "face",
       from: "grip",
-    });
-  const point: ReturnType<typeof prepareHumanHeldPoint> =
-    prepareHumanHeldPoint(held);
+    }, context.entry.time);
+  if (!tool.success) return tool;
+  const point: ReturnType<typeof readHumanHeldPoint> = readHumanHeldPoint(held.value);
+  const axis: ReturnType<typeof point> = point("sweetSpot", context.entry.time);
+  if (!axis.success) return axis;
+  const edge: ReturnType<typeof point> = point("face", context.entry.time);
+  if (!edge.success) return edge;
   return {
     ...tool,
-    axis: point("sweetSpot").direction,
-    edge: point("face").direction,
+    value: { ...tool.value, axis: axis.value.direction, edge: edge.value.direction },
   };
 }

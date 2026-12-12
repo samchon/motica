@@ -28,8 +28,7 @@ export namespace IAutoMovieMaterializeCompiledFormation {
    * owns model geometry and any enclosure proof; this kernel does not verify
    * estimates against geometry. Missing tier estimates borrow the base
    * estimate, then 0.5m. The digest is SHA-256 over canonical JSON v2 computed
-   * without a Node built-in, equal to the Node builder's digest of the same
-   * canonical bytes.
+   * without a Node built-in.
    */
   export interface IProps {
     /** Formation design to compile. */

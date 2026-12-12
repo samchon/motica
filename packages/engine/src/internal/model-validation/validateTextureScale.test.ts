@@ -19,7 +19,7 @@ const normalized = { asset: "oak.png", texCoord: 0, colorSpace: "srgb", coordina
 
 const paths = (models: object[]): string[] => {
   const result = validateTextureScale({ models } as unknown as IAutoMovieValidateTextureScale.IProps);
-  const all: IAutoMovieConstraintViolation[] = result.success ? (result.warnings ?? []) : result.violations;
+  const all: IAutoMovieConstraintViolation[] = [...(result.success ? [] : result.errors), ...(result.warnings ?? [])];
   return all.map((v) => v.path);
 };
 

@@ -1,10 +1,16 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { AutoMovieEngineQuaternion } from "@automovie/engine";
+import type { IAutoMovieMotionHumanContactWindowGround, IAutoMovieMotionHumanPrepared } from "@automovie/interface";
+import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareReadHumanFoot } from "../foot-support/prepareReadHumanFoot";
+import { prepareHumanGroundFrame } from "../floor-contact-audit/prepareHumanGroundFrame";
+import { prepareHumanGroundClearance } from "../law/prepareHumanGroundClearance";
 import { prepareHumanSupportPatchPoint } from "../seeded-variation/prepareHumanSupportPatchPoint";
 import { prepareHumanSupportPatch } from "./prepareHumanSupportPatch";
 
@@ -22,6 +28,30 @@ describe("prepareHumanSupportPatch", async () => {
       support: { kind: "ground" },
     });
     assert.deepEqual(read(bones), prepareReadHumanFoot(body)(bones).base(["left"]));
+  });
+
+  test("publishing a stood foot's receiver keeps the displayed sole bearing outline", () => {
+    const incline: IAutoMovieMotionHumanContactWindowGround = {
+      kind: "ground",
+      frame: {
+        position: { x: 0, y: 0, z: 0 },
+        rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(10),
+      },
+    };
+    for (const support of [{ kind: "ground" } as const, incline]) {
+      const ready = motionActionContext(body, { hold: 1, sway: 0 }, {
+        supports: (["leftFoot", "rightFoot"] as const).map((part) => ({
+          part, kind: "plant", support,
+        })),
+      });
+      const stand: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(ready));
+      const displayed = body.poseResolution.resolveMap(ready.entry.pose);
+      const left = stand.contacts.find(({ part }) => part === "leftFoot")!;
+      const clearance = prepareHumanGroundClearance(prepareHumanGroundFrame(support));
+      const outline = prepareReadHumanFoot(body)(displayed).base(["left"], clearance);
+      assert.ok(outline.length > 1);
+      assert.deepEqual(prepareHumanSupportPatch(body, left)(displayed), outline);
+    }
   });
 
   test("transforms material patch points by the dynamic support transform when present", () => {

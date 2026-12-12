@@ -4,7 +4,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeScrewdriver } from "../../props/AutoMovieArchetypeScrewdriver";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { handleHandToolDraw } from "./handleHandToolDraw";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
@@ -15,19 +15,17 @@ export function createScrewdriverArchetype(
     "id" | "length" | "gripDiameter" | "mass" | "blade"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeScrewdriver.Affordance,
   AutoMovieArchetypeScrewdriver.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"screwdriver", AutoMovieArchetypeScrewdriver.Affordance> =
-    prepareHandToolDraw<"screwdriver", AutoMovieArchetypeScrewdriver.Affordance>(
-      "screwdriver",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"screwdriver", AutoMovieArchetypeScrewdriver.Affordance>(
+    "screwdriver",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
   const radius: number = d.gripDiameter / 2;
 
@@ -50,5 +48,5 @@ export function createScrewdriverArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

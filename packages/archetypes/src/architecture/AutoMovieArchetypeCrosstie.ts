@@ -14,14 +14,13 @@ export namespace AutoMovieArchetypeCrosstie {
    * @param params The scene identifier, optional section and length choices,
    *   and free mass.
    * @param seed Resolves unspecified values.
-   * @returns The fixed model with its typed contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a supplied override lies outside the
-   *   selected profile.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCrosstie.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCrosstie.Affordance,
     AutoMovieArchetypeCrosstie.Dimension
   > {

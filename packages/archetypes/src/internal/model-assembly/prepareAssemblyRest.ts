@@ -1,19 +1,21 @@
 import type {
   AutoMovieAcousticMaterial,
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieMaterial,
   IAutoMovieModelPart,
+  IAutoMovieResult,
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeAssembly } from "../../core/AutoMovieArchetypeAssembly";
 import type { AutoMovieArchetypeConvexCell } from "../../core/AutoMovieArchetypeConvexCell";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeFriction } from "../../core/AutoMovieArchetypeFriction";
 import { AutoMovieArchetypeMass } from "../../core/AutoMovieArchetypeMass";
 import type { AutoMovieArchetypeMaterial } from "../../core/AutoMovieArchetypeMaterial";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { meanArchetypeMassArithmetic } from "../physical-properties/meanArchetypeMassArithmetic";
 import { ownArchetypeRecordKeys } from "../seeded-parameters/ownArchetypeRecordKeys";
@@ -24,15 +26,18 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
   id: string,
   name: string,
   members: M,
-): [AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never>, Partial<Record<AutoMovieArchetypeAssembly.Ids<M>, number>>] {
+): AutoMovieArchetype.IAdmission<[
+  AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never>,
+  Partial<Record<AutoMovieArchetypeAssembly.Ids<M>, number>>,
+]> {
   const keys: (keyof M & string)[] = ownArchetypeRecordKeys(members);
   function refuse(
     axis: string,
     value: unknown,
     reason: string,
     fix: string,
-  ): never {
-    throw new AutoMovieArchetypeRefusal({
+  ): IAutoMovieResult.IFailure<null, IAutoMovieArchetypeError> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: archetype,
       axis,
@@ -43,7 +48,7 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
     });
   }
   if (keys.length === 0)
-    refuse("members", 0, "an assembly needs a member", "give it a member");
+    return refuse("members", 0, "an assembly needs a member", "give it a member");
 
   const parts: IAutoMovieModelPart[] = [];
   const cells: Map<string, AutoMovieArchetypeConvexCell.ICell> = new Map();
@@ -66,11 +71,11 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
   const surfaces: Record<string, AutoMovieArchetypeFriction.Material> = {};
   // One member at a time, through its own key, so the key and its ids stay
   // correlated in `Ids<M>`.
-  function absorb<K extends keyof M & string>(key: K): void {
+  function absorb<K extends keyof M & string>(key: K): AutoMovieArchetype.IAdmission<null> {
     const member: M[K] = members[key];
     const placement: IAutoMovieTransform = member.placement;
     if (key.length === 0 || key.includes("/"))
-      refuse(
+      return refuse(
         `members.${key}`,
         key,
         "a member's key names it before a `/` in every id it gives",
@@ -81,7 +86,7 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
         (s: number): boolean => s !== 1,
       )
     )
-      refuse(
+      return refuse(
         `members.${key}.placement.scale`,
         placement.scale,
         "a member is placed rigidly",
@@ -89,7 +94,9 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
       );
 
     // The member at rest, every id prefixed and every frame placed.
-    const rest: AutoMovieArchetype = member.archetype.articulate({});
+    const posed: ReturnType<typeof member.archetype.articulate> = member.archetype.articulate({});
+    if (!posed.success) return { ...posed, value: null };
+    const rest: AutoMovieArchetype = posed.value;
     const memberCells: AutoMovieArchetypeConvexCell.Table = rest.convexCells;
     function prefix<Own extends string>(own: Own): `${K}/${Own}` {
       return `${key}/${own}`;
@@ -183,8 +190,14 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
       const travel: number | undefined = member.archetype.state[named.id];
       if (travel !== undefined) state[prefix(named.id)] = travel;
     }
+    return { success: true, value: null, ...(posed.warnings === undefined ? {} : { warnings: posed.warnings }) };
   }
-  for (const key of keys) absorb(key);
+  const warnings: IAutoMovieArchetypeError[] = [];
+  for (const key of keys) {
+    const result: ReturnType<typeof absorb> = absorb(key);
+    warnings.push(...(result.warnings ?? []));
+    if (!result.success) return { ...result, warnings };
+  }
   const properties: AutoMovieArchetypeMass.IProperties =
     AutoMovieArchetypeMass.combine(placed);
   const weights: number[] = placed.map(
@@ -205,7 +218,7 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
     frictionValue = meanArchetypeMassArithmetic(friction, weights, true);
     kineticValue = meanArchetypeMassArithmetic(kinetic, weights, true);
   }
-  return [
+  return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: [
     {
       archetype: archetype,
       id,
@@ -234,7 +247,7 @@ export function prepareAssemblyRest<M extends Readonly<Record<string, AutoMovieA
       spans,
     },
     state,
-  ];
+  ] };
 }
 
 /**

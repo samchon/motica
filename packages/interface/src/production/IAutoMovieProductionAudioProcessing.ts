@@ -20,6 +20,8 @@ export namespace IAutoMovieProductionAudioProcessing {
     /**
      * Positive safe-integer output samples per second, validated by the ingest
      * decoder from the caller's request.
+     *
+     * @exclusiveMinimum 0
      */
     outputSampleRate: number;
   }

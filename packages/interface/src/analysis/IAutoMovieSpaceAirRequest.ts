@@ -17,7 +17,11 @@ export interface IAutoMovieSpaceAirRequest {
   /** Design revision being read; non-blank. */
   inputRevision: string;
 
-  /** Space volume in m^3; strictly positive. */
+  /**
+   * Space volume in m^3; strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   volume: number;
 
   /**
@@ -29,6 +33,9 @@ export interface IAutoMovieSpaceAirRequest {
   /**
    * Design occupant count; a whole number at or above zero, where zero makes
    * the per-person rate a gap.
+   *
+   * @minimum 0
+   * @multipleOf 1
    */
   occupants: number;
 

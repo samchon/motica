@@ -18,8 +18,9 @@ export namespace IAutoMovieAnalyzeAcoustics {
    * everything; Sabine would otherwise return a positive decay time for an
    * anechoic chamber.
    *
-   * Throws on a malformed request, a receiver within `1e-12` m of a source, or
-   * a sealed run that fails validation; otherwise the run is `solved`.
+   * A malformed request returns input findings. A receiver within `1e-12` m
+   * of a source returns its location alongside the independent measurements
+   * of the room and partitions.
    */
   export interface IProps {
     /** Study to solve; validated in full before any arithmetic. */

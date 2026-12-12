@@ -7,6 +7,8 @@ import { AutoMovieArchetypeBand } from "../../core/AutoMovieArchetypeBand";
 import type { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import type { IAutoMovieArchetypeBand } from "../../core/IAutoMovieArchetypeBand";
 import { installedFixtureDraw } from "./installedFixtureDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 type Dimension = "width" | "depth" | "mass";
 
@@ -25,11 +27,11 @@ const FAMILY: Readonly<Record<string, Readonly<Partial<Record<Dimension, IAutoMo
 describe("installedFixtureDraw", (): void => {
   test("hands the construction the measured bands and weighs the fixture at the drawn mass", (): void => {
     const seen: Partial<Record<Dimension, number>>[] = [];
-    const fixture = installedFixtureDraw<"top", Dimension>("appliance", "test fixture", UNITS, NARROW, FAMILY, { id: "unit" }, 1, (builder, dimensions): void => {
+    const fixture = requireArchetypeFixture(installedFixtureDraw<"top", Dimension>("appliance", "test fixture", UNITS, NARROW, FAMILY, { id: "unit" }, 1, (builder, dimensions): void => {
       seen.push(dimensions);
       const width: number = dimensions.width ?? NaN;
       builder.box("body", AutoMovieEngineVector3.create(width, 1, 1), AutoMovieEngineVector3.create(0, 0.5, 0));
-    });
+    }));
     assert.deepEqual(seen, [{ width: 0.5, mass: 2 }]);
     assert.equal(fixture.id, "unit");
     assert.equal(fixture.name, "test fixture");
@@ -40,10 +42,8 @@ describe("installedFixtureDraw", (): void => {
   });
 
   test("refuses a fixed dimension that only another variant's bands carry", (): void => {
-    assert.throws((): unknown =>
-      installedFixtureDraw<"top", Dimension>("appliance", "test fixture", UNITS, NARROW, FAMILY, { depth: 0.3 }, 1, (builder): void => {
+    assertArchetypeRefused(installedFixtureDraw<"top", Dimension>("appliance", "test fixture", UNITS, NARROW, FAMILY, { depth: 0.3 }, 1, (builder): void => {
         builder.box("body", AutoMovieEngineVector3.create(1, 1, 1), AutoMovieEngineVector3.create(0, 0.5, 0));
-      }),
-    );
+      }));
   });
 });

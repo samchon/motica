@@ -18,14 +18,13 @@ export namespace AutoMovieArchetypeHighChair {
    *   The ID defaults to `highChair`.
    * @param seed Numeric seed for omitted dimensions. Without it, the mass
    *   defaults to 3.25 kilograms.
-   * @returns The chair with its `seat` at the front edge of the physical seat.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeHighChair.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHighChair.Affordance,
     AutoMovieArchetypeHighChair.Dimension
   > {

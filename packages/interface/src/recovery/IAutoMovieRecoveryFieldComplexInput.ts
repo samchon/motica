@@ -6,7 +6,11 @@ import type {
 /** Named source-free charts and the producer's observation coverage. */
 
 export interface IAutoMovieRecoveryFieldComplexInput {
-  /** Nonempty topology domain for the assembled atlas. */
+  /**
+   * Nonempty topology domain for the assembled atlas.
+   *
+   * @minLength 1
+   */
   id: string;
 
   /** Caller-owned chart declarations in admission order. */

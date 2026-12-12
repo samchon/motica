@@ -1,6 +1,8 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanGaze,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -85,7 +87,7 @@ export function prepareHumanGazeLayer(
     )
       ? ["head"]
       : ["head", "trunk"],
-    apply: (context: IHumanGazeContext) => {
+    apply: (context: IHumanGazeContext): ReturnType<IHumanGazeModifier["apply"]> => {
       // What the person fixes, held once for each request and for the body.
       const direction: ReturnType<typeof prepareHumanGazeDirection> =
         prepareHumanGazeDirection(context.body);
@@ -99,87 +101,98 @@ export function prepareHumanGazeLayer(
       return (
         posture: IAutoMovieMotionHumanPosture,
         t: number,
-      ): IAutoMovieMotionHumanPosture => {
-      const last: number = after(t) - 1;
-      if (last < 0) return posture;
+      ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError> => {
+        const last: number = after(t) - 1;
+        if (last < 0) return { success: true, value: posture };
 
-      // The requests still showing: the latest, and each earlier one while
-      // the one after it may not yet have finished turning onto its own
-      // target, so a new gaze starts from where the last one has the eyes,
-      // head and trunk instead of from rest. A request whose return is
-      // over shows nothing.
-      // The earliest of them is the one before the first that started less
-      // than `longest` before the instant.
-      const first: number =
-        last > 0 && t - startAt(last) < longest
-          ? Math.max(0, after(t - longest) - 1)
-          : last;
-      const stages: IGazeLayerStage[] = [];
-      for (let k: number = first; k <= last; k++) {
-        const { end, aim, aimAt, split, turned }: IGazeLayerBound = bound[k]!;
-        if (end !== undefined && t - end >= longest) continue;
-        const point: IAutoMovieVector3 = aimAt(t).point;
-        const towards: IAutoMovieMotionHumanGaze.IDirectionResult = direction(
-          posture,
-          point,
-        );
-        const parts: IAutoMovieMotionHumanGaze.ISplit = split(
-          towards.yaw,
-          towards.pitch,
-        );
-        stages.push({
-          point,
-          towards,
-          aim,
-          eyes: turned(
-            t,
-            saccade(Math.min(Math.hypot(towards.yaw, towards.pitch), most)),
-          ),
-          head: turned(
-            t,
-            turn(Math.hypot(parts.head.yaw, parts.head.pitch)),
-          ),
-          trunk: turned(t, turn(parts.trunk)),
-        });
-      }
+        // The requests still showing: the latest, and each earlier one while
+        // the one after it may not yet have finished turning onto its own
+        // target, so a new gaze starts from where the last one has the eyes,
+        // head and trunk instead of from rest. A request whose return is
+        // over shows nothing.
+        // The earliest of them is the one before the first that started less
+        // than `longest` before the instant.
+        const first: number =
+          last > 0 && t - startAt(last) < longest
+            ? Math.max(0, after(t - longest) - 1)
+            : last;
+        const errors: IAutoMovieMotionError[] = [];
+        const warnings: IAutoMovieMotionError[] = [];
+        const stages: IGazeLayerStage[] = [];
+        for (let k: number = first; k <= last; k++) {
+          const { end, aim, aimAt, split, turned }: IGazeLayerBound = bound[k]!;
+          if (end !== undefined && t - end >= longest) continue;
+          const read: ReturnType<typeof aimAt> = aimAt(t);
+          if (read.warnings !== undefined) warnings.push(...read.warnings);
+          if (!read.success) {
+            errors.push(...read.errors);
+            continue;
+          }
+          const point: IAutoMovieVector3 = read.value.point;
+          const towards: IAutoMovieMotionHumanGaze.IDirectionResult = direction(
+            posture,
+            point,
+          );
+          const parts: IAutoMovieMotionHumanGaze.ISplit = split(
+            towards.yaw,
+            towards.pitch,
+          );
+          stages.push({
+            point,
+            towards,
+            aim,
+            eyes: turned(
+              t,
+              saccade(Math.min(Math.hypot(towards.yaw, towards.pitch), most)),
+            ),
+            head: turned(
+              t,
+              turn(Math.hypot(parts.head.yaw, parts.head.pitch)),
+            ),
+            trunk: turned(t, turn(parts.trunk)),
+          });
+        }
 
-      // Each stage is faded by every later onset: the products of what the
-      // later ones leave, by part, then the aims applied in authored order.
-      let remaining: IAutoMovieMotionHumanGaze.IAimWeights = {
-        eyes: 1,
-        head: 1,
-        trunk: 1,
-      };
-      const aims: IGazeLayerAim[] = [];
-      for (const stage of [...stages].reverse()) {
-        const { eyes, head, trunk }: IGazeLayerStage = stage;
-        aims.push({
-          stage,
-          weights: {
-            eyes: eyes.onset * (1 - eyes.release) * remaining.eyes,
-            head: head.onset * (1 - head.release) * remaining.head,
-            trunk: trunk.onset * (1 - trunk.release) * remaining.trunk,
-          },
-        });
-        remaining = {
-          eyes: remaining.eyes * (1 - eyes.onset),
-          head: remaining.head * (1 - head.onset),
-          trunk: remaining.trunk * (1 - trunk.onset),
+        // Each stage is faded by every later onset: the products of what the
+        // later ones leave, by part, then the aims applied in authored order.
+        let remaining: IAutoMovieMotionHumanGaze.IAimWeights = {
+          eyes: 1,
+          head: 1,
+          trunk: 1,
         };
-      }
-      return aims.reduceRight(
-        (
-          out: IAutoMovieMotionHumanPosture,
-          { stage, weights }: IGazeLayerAim,
-        ): IAutoMovieMotionHumanPosture =>
-          stage.aim(
-            out,
-            stage.point,
-            weights,
-            stage === stages[0] ? stage.towards : undefined,
-          ),
-        posture,
-      );
+        const aims: IGazeLayerAim[] = [];
+        for (const stage of [...stages].reverse()) {
+          const { eyes, head, trunk }: IGazeLayerStage = stage;
+          aims.push({
+            stage,
+            weights: {
+              eyes: eyes.onset * (1 - eyes.release) * remaining.eyes,
+              head: head.onset * (1 - head.release) * remaining.head,
+              trunk: trunk.onset * (1 - trunk.release) * remaining.trunk,
+            },
+          });
+          remaining = {
+            eyes: remaining.eyes * (1 - eyes.onset),
+            head: remaining.head * (1 - head.onset),
+            trunk: remaining.trunk * (1 - trunk.onset),
+          };
+        }
+        const value: IAutoMovieMotionHumanPosture = aims.reduceRight(
+          (
+            out: IAutoMovieMotionHumanPosture,
+            { stage, weights }: IGazeLayerAim,
+          ): IAutoMovieMotionHumanPosture =>
+            stage.aim(
+              out,
+              stage.point,
+              weights,
+              stage === stages[0] ? stage.towards : undefined,
+            ),
+          posture,
+        );
+        return errors.length === 0
+          ? { success: true, value, warnings }
+          : { success: false, value, warnings, errors };
       };
     },
   };

@@ -1,4 +1,8 @@
-import type { IAutoMovieHumanHeadNeckCurves } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieHumanHeadNeckCurves,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { humanHeadNeckCurvesClose } from "../internal/head/head-neck-curves/humanHeadNeckCurvesClose";
 import { humanHeadNeckCurvesDefine } from "../internal/head/head-neck-curves/humanHeadNeckCurvesDefine";
@@ -48,7 +52,7 @@ export namespace AutoMovieHumanHeadNeckCurves {
   export function of(
     input: IAutoMovieHumanHeadNeckCurves.IInputs,
     work?: IAutoMovieHumanHeadNeckCurves.IWork,
-  ): IAutoMovieHumanHeadNeckCurves.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckCurves.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadNeckCurvesOf(input, work);
   }
 
@@ -59,7 +63,7 @@ export namespace AutoMovieHumanHeadNeckCurves {
   export function define(
     input: IAutoMovieHumanHeadNeckCurves.IInputs,
     work?: IAutoMovieHumanHeadNeckCurves.IWork,
-  ): IAutoMovieHumanHeadNeckCurves.IDefinition {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckCurves.IDefinition, IAutoMovieGeometryError, null> {
     return humanHeadNeckCurvesDefine(input, work);
   }
 
@@ -70,7 +74,7 @@ export namespace AutoMovieHumanHeadNeckCurves {
   export function close(
     definition: IAutoMovieHumanHeadNeckCurves.IDefinition,
     work?: IAutoMovieHumanHeadNeckCurves.IWork,
-  ): IAutoMovieHumanHeadNeckCurves.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckCurves.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadNeckCurvesClose(definition, work);
   }
 }

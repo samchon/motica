@@ -11,7 +11,7 @@ import type {
 
 import { prepareSwingTwistRange } from "../kinematics/swing-twist/prepareSwingTwistRange";
 import type { IRomReport } from "./IRomReport";
-import { prepareAbductionRange } from "./prepareAbductionRange";
+import { prepareFlexedRange } from "./prepareFlexedRange";
 import { prepareScanJointRom } from "./prepareScanJointRom";
 
 export function prepareValidateJointRom(
@@ -23,10 +23,13 @@ export function prepareValidateJointRom(
   path: string,
   collector: IAutoMovieViolationAppendSink,
 ) => void {
-  const abductionRange: (
-    flexion: number | null,
-  ) => IAutoMovieAngleRange | null =
-    prepareAbductionRange(constraint);
+  const flexed: Record<
+    "abduction" | "twist",
+    (flexion: number | null) => IAutoMovieAngleRange | null
+  > = {
+    abduction: prepareFlexedRange(constraint, "abduction"),
+    twist: prepareFlexedRange(constraint, "twist"),
+  };
   // The faults and their distances come from `prepareScanJointRom`, the measure the solvers rank candidates by; only their wording is decided here.
   const scanned: (joint: IAutoMovieJointPose, report: IRomReport) => void =
     prepareScanJointRom(
@@ -75,9 +78,9 @@ export function prepareValidateJointRom(
         return;
       }
       const allowed: IAutoMovieAngleRange | null =
-        part === "abduction"
-          ? abductionRange(joint.flexion)
-          : constraint[part];
+        part === "flexion"
+          ? constraint.flexion
+          : flexed[part](joint.flexion);
       if (allowed === null)
         collector.push(
           "rom",

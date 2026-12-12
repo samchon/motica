@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 
 /**
@@ -25,7 +27,7 @@ export namespace IAutoMovieConstructionComposedEnd {
      * The section's point at a child phase, mm, with its derivative in the
      * phase; period `2 pi`.
      */
-    at: (psi: number) => ISectionAtResult;
+    at(psi: number): IAutoMovieResult<ISectionAtResult, IAutoMovieGeometryError, null>;
 
     /** The child's axis at the section, unit, into the child. */
     axis: AutoMovieVector3Tuple;
@@ -71,14 +73,14 @@ export namespace IAutoMovieConstructionComposedEnd {
      * derivative in `t` and, where the section supplies one, its second; the
      * first derivative turns at each whole `t`, a fork.
      */
-    at: (t: number) => IOutlineAtResult;
+    at(t: number): IAutoMovieResult<IOutlineAtResult, IAutoMovieGeometryError, null>;
 
     /**
      * The distance in the end plane from a point's foot on the plane to the
      * outline, mm: the least over the pieces, each solved on its section's own
      * curve from its nearest sample.
      */
-    distance: (point: AutoMovieVector3Tuple) => number;
+    distance(point: AutoMovieVector3Tuple): IAutoMovieResult<number, IAutoMovieGeometryError, null>;
   }
 
   /** What a composition is built from. */
@@ -95,7 +97,12 @@ export namespace IAutoMovieConstructionComposedEnd {
      */
     sections: readonly ISection[];
 
-    /** Phases round each section at which crossings are searched, at least 8. */
+    /**
+     * Phases round each section at which crossings are searched, at least 8.
+     *
+     * @minimum 8
+     * @multipleOf 1
+     */
     samples: number;
   }
 

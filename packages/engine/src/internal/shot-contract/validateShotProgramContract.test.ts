@@ -21,7 +21,7 @@ function program(over: object = {}): IAutoMovieShotProgram {
 }
 
 const facts = (over: object): string[] =>
-  validateShotProgramContract(shot, program(over)).map((diagnostic) => `${diagnostic.path}: ${diagnostic.fact}`);
+  validateShotProgramContract(shot, program(over)).map((diagnostic) => `${diagnostic.path}: ${diagnostic.reason}`);
 
 describe("validateShotProgramContract", (): void => {
   test("a program matching its registration has no diagnostic", (): void => {
@@ -41,7 +41,7 @@ describe("validateShotProgramContract", (): void => {
       "$program.performance.duration",
     ]);
     assert.equal(
-      validateShotProgramContract(shot, program({ blocking: { beat: "x", duration: 3 } }))[0]!.fact,
+      validateShotProgramContract(shot, program({ blocking: { beat: "x", duration: 3 } }))[0]!.reason,
       '$program.blocking.beat is "x" but the registration requires "pour".',
     );
   });

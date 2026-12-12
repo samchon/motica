@@ -1,6 +1,6 @@
-import {
-  IAutoMovieLight,
-  type IAutoMovieResolveProductionLighting,
+import type {
+  IAutoMovieResolveProductionLighting,
+  IAutoMovieShotLightingInput,
 } from "@automovie/interface";
 
 import { resolveShotLighting } from "../scene-graph/resolve/resolveShotLighting";
@@ -12,8 +12,8 @@ import { resolveShotLighting } from "../scene-graph/resolve/resolveShotLighting"
  * track, so it is resolved by {@link resolveShotLighting}, the code a shot's
  * `lightMotions` runs through: sampled, checked, accumulated per light and
  * applied the same way. A source no clip touches comes back by identity, and
- * a clip that addresses a missing light or a property its kind does not carry
- * throws, as it does for a shot. `inheritProductionLighting` calls it at the
+ * an unavailable light or unsupported property produces a finding.
+ * `inheritProductionLighting` calls it at the
  * story moment a pinned shot's instant maps to and merges the result into the
  * shot's staged lights.
  *
@@ -22,10 +22,10 @@ import { resolveShotLighting } from "../scene-graph/resolve/resolveShotLighting"
  */
 export function resolveProductionLighting(
   props: IAutoMovieResolveProductionLighting.IProps,
-): IAutoMovieLight[] {
+): IAutoMovieShotLightingInput.IResult {
   return resolveShotLighting({
     lights: props.lighting.lights,
     clips: props.lighting.motions,
     seconds: props.storySeconds,
-  });
+  }, "$production.lighting.motions");
 }

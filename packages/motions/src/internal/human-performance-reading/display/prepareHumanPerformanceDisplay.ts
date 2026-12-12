@@ -1,11 +1,9 @@
 import type {
-  IAutoMovieMotionHumanMeasureFailure,
+  IAutoMovieResult,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformance,
-  IAutoMovieMotionHumanRefusal,
-  IAutoMovieMotionPreparationSuccess,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import type { Show } from "./Show";
 import { prepareHumanDisplayBatch } from "./prepareHumanDisplayBatch";
@@ -22,22 +20,13 @@ export function prepareHumanPerformanceDisplay(
   end: number,
   demand: IAutoMovieMotionHumanPerformance.IDisplayDemand,
   show: (subject: string) => Show | undefined,
-):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionHumanPerformance.IDisplayReader>
-  | IAutoMovieMotionHumanMeasureFailure {
-  try {
-    const read: IAutoMovieMotionHumanPerformance.IDisplayReader =
-      prepareHumanDisplayBatch(self, end, demand, show);
-    return {
-      success: true,
-      value:
-        demand.instants === undefined
-          ? read
-          : prepareHumanDisplayInstants(read, demand.instants),
-    };
-  } catch (error) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-    const { kind, axis, value, feasible, reason, fix }: IAutoMovieMotionHumanRefusal = error;
-    return { success: false, kind, axis, value, feasible, reason, fix };
-  }
+): IAutoMovieResult<
+  IAutoMovieMotionHumanPerformance.IDisplayReader,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPerformance.IDisplayReader | null
+> {
+  const bound: ReturnType<typeof prepareHumanDisplayBatch> =
+    prepareHumanDisplayBatch(self, end, demand, show);
+  if (bound.value === null || demand.instants === undefined) return bound;
+  return { ...bound, value: prepareHumanDisplayInstants(bound.value, demand.instants) };
 }

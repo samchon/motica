@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
@@ -21,9 +22,9 @@ export function humanLegAnkleSeamRing(
   const foot: IAutoMovieLoftChain = calibration.chains.find(
     (c: IAutoMovieLoftChain): boolean => c.name === `foot.${side}`,
   )!;
-  return AutoMovieEngineLoftChain.ring(
+  return humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     foot,
     foot.layers[foot.layers.length - 1]!.y,
     HUMAN_LEG_SAMPLING_PHASES,
-  );
+  ));
 }

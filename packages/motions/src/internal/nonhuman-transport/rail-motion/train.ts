@@ -2,12 +2,11 @@ import {
   AutoMovieEngineMotionChain,
   AutoMovieEngineMotionProfile,
   type IAutoMovieEngineMotionChainAlong,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
   IAutoMovieMotionPose,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionProfile,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -23,14 +22,15 @@ import { tripRange } from "./tripRange";
  * The path and chain follow Godot `7c97c29`, `scene/3d/path_3d.cpp` and
  * `scene/3d/spline_ik_3d.cpp`.
  *
- * @throws {Error} When the profile refuses the travel limits.
  */
 export function train<Link extends string>(
   props: AutoMovieMotionRail.ITrain<Link>,
-): IAutoMovieMotionPreparationSuccess<AutoMovieMotionRail.IConsist<Link>> | AutoMovieMotionRail.IRailRefusal {
+): AutoMovieMotionRail.IRailResult<AutoMovieMotionRail.IConsist<Link>> {
   const { path, run, cars } = props;
-  const motion: IAutoMovieMotionProfile.IPlan =
+  const prepared: ReturnType<typeof AutoMovieEngineMotionProfile.prepare> =
     AutoMovieEngineMotionProfile.prepare({ ...run, type: "jerk-limited" });
+  if (!prepared.success) return prepared;
+  const motion: IAutoMovieMotionProfile.IPlan = prepared.value;
   const laid: ReturnType<typeof AutoMovieEngineMotionChain.alongCurve> =
     AutoMovieEngineMotionChain.alongCurve({
       path,
@@ -44,9 +44,9 @@ export function train<Link extends string>(
       head: (t: number): number => motion.at(t).value,
     });
   if (!laid.success) return laid;
-  const refused: IAutoMovieEngineRefusal<"head"> | null =
+  const refused: IAutoMovieEngineKernelError<"head"> | null =
     tripRange(props, laid.value.length);
-  if (refused !== null) return refused;
+  if (refused !== null) return { success: false, value: null, errors: [refused] };
   const entities: IAutoMovieEntity<Link>[] = cars.map(
     ({ entity }): IAutoMovieEntity<Link> => entity,
   );

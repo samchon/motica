@@ -16,14 +16,12 @@ export namespace AutoMovieArchetypeRhythmicBall {
    *   id.
    * @param seed Draws unspecified dimensions within their bands; absent selects
    *   their midpoints.
-   * @returns The ball with its handling and palm contacts.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension lies outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRhythmicBall.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRhythmicBall.Affordance,
     AutoMovieArchetypeRhythmicBall.Dimension
   > {

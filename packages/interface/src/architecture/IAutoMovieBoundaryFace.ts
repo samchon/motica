@@ -40,6 +40,10 @@ export interface IAutoMovieBoundaryFace {
    */
   outline: IAutoMoviePlanarPoint[];
 
-  /** Positive separation thickness along the boundary's local `+Z`, in metres. */
+  /**
+   * Positive separation thickness along the boundary's local `+Z`, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   thickness: number;
 }

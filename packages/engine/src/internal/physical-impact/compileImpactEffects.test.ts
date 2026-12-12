@@ -15,7 +15,10 @@ describe("compileImpactEffects", () => {
 
   it("bursts a geometric receipt only by an explicit formula estimate", () => {
     const geometric = receipt("touch", "geometric", null);
-    assert.throws(() => burst(geometric, {}));
+    assert.throws(() => burst(geometric, {}), {
+      name: "Error",
+      message: "Impact effect requires a measured or formula impulse for touch",
+    });
     assert.equal(burst(geometric, { touch: 3 }), 30);
   });
 
@@ -33,7 +36,10 @@ describe("compileImpactEffects", () => {
       },
     ];
     for (const forged of [{ ...geometric, impulse: 2 }, { ...geometric, samples }])
-      assert.throws(() => burst(forged, { touch: 3 }));
+      assert.throws(() => burst(forged, { touch: 3 }), {
+        name: "Error",
+        message: "Geometric contact cannot assert solved impulses",
+      });
   });
 });
 

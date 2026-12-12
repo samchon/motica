@@ -81,6 +81,9 @@ export namespace IAutoMovieSweep {
     /**
      * Finite normalized chord-length coordinate in [0, 1], increasing across
      * stations.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     at: number;
 
@@ -132,12 +135,17 @@ export namespace IAutoMovieSweep {
     /**
      * Finite normalized chord-length coordinate in [0, 1], ordered within its
      * profile.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     at: number;
 
     /**
      * Positive finite authored profile value. A guide interprets it in metres
      * and a scale profile interprets it as dimensionless.
+     *
+     * @exclusiveMinimum 0
      */
     value: number;
   }
@@ -161,6 +169,8 @@ export namespace IAutoMovieSweep {
     /**
      * Positive finite half-width in metres for the compact radial correction
      * band.
+     *
+     * @exclusiveMinimum 0
      */
     width: number;
   }
@@ -173,6 +183,9 @@ export namespace IAutoMovieSweep {
     /**
      * Finite normalized chord coordinate in [0, 1]. Feature order follows the
      * authored path.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     at: number;
 
@@ -185,6 +198,8 @@ export namespace IAutoMovieSweep {
     /**
      * Positive finite target radius in metres from the spine point,
      * consistently chosen across the feature when present.
+     *
+     * @exclusiveMinimum 0
      */
     radius?: number;
 

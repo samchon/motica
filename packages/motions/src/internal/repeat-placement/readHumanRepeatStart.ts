@@ -2,43 +2,45 @@ import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanRepeat,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanTrace } from "../../authoring/AutoMovieMotionHumanTrace";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanStrokeMeetingFrame } from "./humanStrokeMeetingFrame";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read the starting frame of the repeated stroke. */
 export function readHumanRepeatStart(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanRepeat.IStart,
-): IAutoMovieMotionFrameTarget {
+): IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> {
   const stroke: IAutoMovieMotionHumanRepeat.IStroke = props.stroke;
   switch (stroke.type) {
     case "between":
-      return stroke.from.target;
+      return { success: true, value: stroke.from.target };
     case "slide":
     case "pivot":
-      return stroke.goal;
+      return { success: true, value: stroke.goal };
     case "trace":
       return AutoMovieMotionHumanTrace.start(context, {
         path: stroke.path,
         frame: stroke.frame,
       });
-    case "meeting":
-      return {
-        type: "world",
-        transform: humanStrokeMeetingFrame(context, stroke),
-      };
+    case "meeting": {
+      const meeting: ReturnType<typeof humanStrokeMeetingFrame> = humanStrokeMeetingFrame(context, stroke);
+      return meeting.success ? { ...meeting, value: { type: "world", transform: meeting.value } } : meeting;
+    }
     case "twist":
     case "aim":
     case "joint":
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
+        performer: context.subject,
         kind: "parameter",
         axis: "stroke",
         value: stroke.type,
         reason: `a ${stroke.type} stroke starts wherever the hand or the joint already is`,
         fix: "approach the goal the hand holds the tool at instead",
-      });
+      }, context.offset);
   }
 }

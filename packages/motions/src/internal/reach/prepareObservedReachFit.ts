@@ -36,20 +36,23 @@ export function prepareObservedReachFit(
     AutoMovieEngineRigidTransform.inverse(reference);
   return {
     last,
-    delta(posture, time): IAutoMovieRigidTransform | undefined {
-      const current: IAutoMovieRigidTransform = live.at(
+    delta(posture: IAutoMovieMotionHumanPosture, time: number): ReturnType<IObservedReachFit["delta"]> {
+      const observed: ReturnType<typeof live.at> = live.at(
         (): IAutoMovieMotionHumanPosture => posture,
         time,
       );
+      if (!observed.success) return observed;
+      const current: IAutoMovieRigidTransform = observed.value;
       const a: IAutoMovieQuaternion = current.rotation;
       const b: IAutoMovieQuaternion = reference.rotation;
-      return a.x === b.x &&
+      const value: IAutoMovieRigidTransform | undefined = a.x === b.x &&
         a.y === b.y &&
         a.z === b.z &&
         a.w === b.w &&
         AutoMovieEngineVector3.equals(current.position, reference.position)
         ? undefined
         : AutoMovieEngineRigidTransform.prepareCompose(current)(inverse);
+      return { ...observed, value };
     },
   };
 }

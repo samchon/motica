@@ -15,11 +15,21 @@ export namespace IAutoMovieProductionFrameIntervalToGridTicks {
    * boundary map passes through.
    */
   export interface IProps {
-    /** Inclusive first film frame, a nonnegative safe integer. */
+    /**
+     * Inclusive first film frame, a nonnegative safe integer.
+     *
+     * @type int64
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
     startFrame: number;
     /**
      * Exclusive film-frame boundary after the last included frame; must be a
      * safe integer greater than startFrame.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     endFrame: number;
     /**
@@ -27,7 +37,13 @@ export namespace IAutoMovieProductionFrameIntervalToGridTicks {
      * converter.
      */
     frameRate: IAutoMovieProductionFrameRate;
-    /** Positive safe integer rate of the destination clock, in ticks per second. */
+    /**
+     * Positive safe integer rate of the destination clock, in ticks per second.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     ticksPerSecond: number;
     /**
      * One rounding rule for both absolute endpoints: nearest with half upward,
@@ -45,11 +61,19 @@ export namespace IAutoMovieProductionFrameIntervalToGridTicks {
     /**
      * Inclusive destination tick, a nonnegative safe integer owned by the
      * returned interval.
+     *
+     * @type int64
+     * @minimum 0
+     * @maximum 9007199254740991
      */
     start: number;
     /**
      * Exclusive destination tick, a safe integer strictly greater than start.
      * The duration in ticks is end - start.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     end: number;
   }

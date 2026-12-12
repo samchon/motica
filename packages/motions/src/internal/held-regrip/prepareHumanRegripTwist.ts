@@ -6,12 +6,16 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPropReader,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanRegripLine } from "./IHumanRegripLine";
 import { humanRegripStill } from "./humanRegripStill";
 import { prepareHumanRegripLine } from "./prepareHumanRegripLine";
@@ -24,7 +28,7 @@ import { prepareHumanRegripShape } from "./prepareHumanRegripShape";
  * where the wrist cannot meet the rotation the axis stays put and the
  * rotation gives way.
  *
- * Throws an `affordance` refusal on `move.axis` for a site the prop lacks.
+ * Returns the missing prop or site with the second of the attempted twist.
  */
 export function prepareHumanRegripTwist(
   context: IAutoMovieMotionHumanActionContext,
@@ -32,13 +36,16 @@ export function prepareHumanRegripTwist(
   prop: string,
   axis: string,
   angle: number,
-): (ratio: number) => IAutoMovieHumanLimbGoal {
-  const { hand, goal } = humanRegripStill(context, side);
-  const read: IAutoMovieMotionHumanPropReader = context.prop(prop);
-  const frame: IAutoMovieRigidTransform = read.frame(context.offset);
-  const found: IHumanRegripLine = prepareHumanRegripLine(read.prop, axis)(
-    frame,
-  );
+): IAutoMovieResult<(ratio: number) => IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
+  const read: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, prop);
+  if (!read.success) return read;
+  const line: ReturnType<typeof prepareHumanRegripLine> = prepareHumanRegripLine(read.value.prop, axis, context.offset);
+  if (!line.success) return withContactWarnings(line, read);
+  const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
+    readHumanValidation(context, (): IAutoMovieRigidTransform => read.value.frame(context.offset));
+  if (!frame.success) return withContactWarnings(frame, read, line);
+  const found: IHumanRegripLine = line.value(frame.value);
+  const { hand, goal }: ReturnType<typeof humanRegripStill> = humanRegripStill(context, side);
   // The goal turns about a world line: the preceding grasp's elbow choice
   // and joint reference would compete with the rotation that keeps it.
   const {
@@ -60,7 +67,8 @@ export function prepareHumanRegripTwist(
     found.direction,
   );
   const shape: (ratio: number) => number = prepareHumanRegripShape();
-  return (ratio: number): IAutoMovieHumanLimbGoal => {
+  return withContactWarnings({ ...frame, value }, read, line);
+  function value(ratio: number): IAutoMovieHumanLimbGoal {
     const turn: IAutoMovieQuaternion = turning(angle * shape(ratio));
     return {
       ...twisting,
@@ -73,5 +81,5 @@ export function prepareHumanRegripTwist(
         AutoMovieEngineQuaternion.multiply(turn, hand.rotation),
       ),
     };
-  };
+  }
 }

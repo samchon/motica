@@ -4,6 +4,7 @@ import type {
   IAutoMovieBodyDrag,
   IAutoMovieGeometry,
   IAutoMovieMesh,
+  IAutoMovieMeshPartSkin,
   IAutoMoviePrimitiveShape,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -11,6 +12,7 @@ import type {
 
 import { archetypeSpanAnchor } from "../internal/articulated-placement/archetypeSpanAnchor";
 import { stateSpanArchetype } from "../internal/articulated-placement/stateSpanArchetype";
+import { requireStockArchetype } from "../internal/seeded-parameters/requireStockArchetype";
 import type { IArchetypeBuilderParts } from "../internal/model-assembly/IArchetypeBuilderParts";
 import type { IArchetypeBuilderTypesOptions } from "../internal/model-assembly/IArchetypeBuilderTypesOptions";
 import type { IArchetypeBuilderTypesProps } from "../internal/model-assembly/IArchetypeBuilderTypesProps";
@@ -18,6 +20,7 @@ import { NEUTRAL_ARCHETYPE_COLOR } from "../internal/model-assembly/NEUTRAL_ARCH
 import { addArchetypeBuilderPart } from "../internal/model-assembly/addArchetypeBuilderPart";
 import { admitBuilderFractures } from "../internal/model-assembly/admitBuilderFractures";
 import { appendArchetypeConvexCell } from "../internal/model-assembly/appendArchetypeConvexCell";
+import { appendArchetypePartSkin } from "../internal/model-assembly/appendArchetypePartSkin";
 import { appendArchetypeRod } from "../internal/model-assembly/appendArchetypeRod";
 import { buildArchetypeModel } from "../internal/model-assembly/buildArchetypeModel";
 import { createArchetypeBuilderParts } from "../internal/model-assembly/createArchetypeBuilderParts";
@@ -187,13 +190,14 @@ export class AutoMovieArchetypeBuilder<
 
   /**
    * Place a visual mesh in model metres with an optional flat colour and
-   * rotation. The builder takes the mesh buffers as supplied.
+   * rotation. The builder takes the mesh buffers as supplied. An invisible
+   * mesh can carry a part skin without contributing a mass or convex cell.
    */
   public visualMesh(
     id: string,
     mesh: IAutoMovieMesh,
     at: IAutoMovieVector3,
-    options?: Pick<AutoMovieArchetypeBuilder.IOptions, "color" | "rotation">,
+    options?: Pick<AutoMovieArchetypeBuilder.IOptions, "color" | "rotation" | "opacity">,
   ): this {
     const geometry: IAutoMovieGeometry = { type: "mesh", mesh };
     addArchetypeBuilderPart(
@@ -204,6 +208,33 @@ export class AutoMovieArchetypeBuilder<
       options?.rotation,
       options,
     );
+    return this;
+  }
+
+  /**
+   * A display skin over parts already laid: one mesh whose vertices follow
+   * those parts as they move (`IAutoMovieMeshPartSkin`), as an animal's coat
+   * runs unbroken over the bars of its limbs. The builder binds each joint at
+   * the placement its part has at rest. The skin has no mass and no collider,
+   * and no carrier or link moves it; its joint parts keep their mass and
+   * colliders, and a producer makes the parts it covers transparent.
+   *
+   * @param id Part id, unique in the archetype.
+   * @param mesh The surface at rest, in the model's metres.
+   * @param skin The joint part ids and each vertex's four influences, grouped
+   *   in fours.
+   * @param options Colour.
+   * @returns This builder.
+   * @throws {Error} When the id repeats one already used, or a joint names no
+   *   part laid before, a producer's defect.
+   */
+  public partSkin(
+    id: string,
+    mesh: Omit<IAutoMovieMesh, "partSkin">,
+    skin: Omit<IAutoMovieMeshPartSkin, "binds">,
+    options?: Pick<AutoMovieArchetypeBuilder.IOptions, "color">,
+  ): this {
+    appendArchetypePartSkin(this.#inventory, id, mesh, skin, options);
     return this;
   }
 
@@ -223,7 +254,7 @@ export class AutoMovieArchetypeBuilder<
    *   reports itself slack whenever its ends are closer.
    * @returns This builder.
    * @throws {Error} When the id repeats one already used, a producer's defect.
-   * @throws {AutoMovieArchetypeRefusal} When an end names a part or affordance
+   * @throws {IAutoMovieArchetypeError} When an end names a part or affordance
    *   not yet recorded, or the two ends meet at rest.
    */
   public span(
@@ -242,12 +273,12 @@ export class AutoMovieArchetypeBuilder<
       length: length ?? null,
     };
     const endpoints: AutoMovieArchetypeSpan.IState =
-      stateSpanArchetype(
+      requireStockArchetype(stateSpanArchetype(
         this.#props.draw.archetype,
         span,
         this.#inventory.parts,
         this.#affordances,
-      );
+      ));
     this.rod(id, radius, endpoints.from, endpoints.to, {
       ...options,
       round: false,
@@ -261,6 +292,13 @@ export class AutoMovieArchetypeBuilder<
     id: string,
     point: IAutoMovieVector3,
   ): AutoMovieArchetypeSpan.IPartEnd {
+    const result: ReturnType<typeof archetypeSpanAnchor> = this.anchorResult(id, point);
+    if (!result.success) throw result.errors[0]!;
+    return result.value;
+  }
+
+  /** Bind an authored span endpoint and report the available carriers if it declines. */
+  public anchorResult(id: string, point: IAutoMovieVector3): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSpan.IPartEnd> {
     return archetypeSpanAnchor(
       this.#props.draw.archetype,
       this.#inventory.parts,
@@ -318,7 +356,7 @@ export class AutoMovieArchetypeBuilder<
    *   homogeneous material gives; a composite without one has none.
    * @returns The archetype at rest.
    * @throws {Error} As `AutoMovieArchetypeMass.of` does when no part has mass.
-   * @throws {AutoMovieArchetypeRefusal} When the physical material is missing
+   * @throws {IAutoMovieArchetypeError} When the physical material is missing
    *   or unknown, an explicit restitution is invalid, or no source measured a
    *   declared resting pair.
    */
@@ -388,6 +426,9 @@ export namespace AutoMovieArchetypeBuilder {
     /**
      * Explicit normal restitution ratio in [0, 1]; unknown when absent, since a
      * material never supplies one.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     restitution?: number;
 

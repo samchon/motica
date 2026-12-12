@@ -1,5 +1,6 @@
 import type {
   IAutoMovieAssessRenderBudgetProps,
+  IAutoMovieConstraintError,
   IAutoMovieRenderBudget,
   IAutoMovieRenderBudgetAssessment,
   IAutoMovieRenderBudgetEvidence,
@@ -10,6 +11,8 @@ import type {
   IAutoMovieRenderTargetRenderer,
   IAutoMovieRenderTargetSettings,
   IAutoMovieRenderTargetSettingsOfShotProps,
+  IAutoMovieResult,
+  IAutoMovieSemanticMaskError,
 } from "@automovie/interface";
 
 import {
@@ -94,11 +97,11 @@ export class AutoMovieRenderBudgetPreflight {
    * performed; a missing renderer returns `not-run`.
    *
    * @param props The shot, budget, renderer, settings, assets and observations.
-   * @returns The shot's assessment, report, inventory, mask and sealed target.
+   * A refused mask or shadow policy leaves a not-run assessment with the original findings.
    */
   public static assessBudget(
     props: IAutoMovieAssessRenderBudgetProps,
-  ): IAutoMovieRenderBudgetAssessment {
+  ): IAutoMovieResult<IAutoMovieRenderBudgetAssessment, IAutoMovieSemanticMaskError | IAutoMovieConstraintError> {
     return assessRenderBudget(props);
   }
 

@@ -16,6 +16,6 @@ describe("hashFnv1a64", () => {
   });
 
   test("reads only each value's low eight bits", () => {
-    assert.equal(hashFnv1a64([0x161]), hashFnv1a64([0x61]));
+    assert.equal(hashFnv1a64([0x161]), "af63dc4c8601ec8c");
   });
 });

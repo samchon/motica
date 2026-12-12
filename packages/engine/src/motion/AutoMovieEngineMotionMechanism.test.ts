@@ -2,12 +2,12 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieResult,
   IAutoMovieArticulatedRig,
   IAutoMovieArticulatedRigReader,
   IAutoMovieJoint,
   IAutoMovieJointCoupling,
   IAutoMovieJointCouplingTable,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -16,7 +16,7 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEngineMotionMechanism,
   type AutoMovieEngineMotionPath,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "../index";
 
 /** A revolute crank leading a prismatic slider. */
@@ -294,8 +294,13 @@ describe("AutoMovieEngineMotionMechanism.prepareAlong", (): void => {
     reverses("offset slider gives 180", engine, -0.10109884546605352, 180);
     // A 0.50 m retreat puts the pin at -0.25 m, the reflection of its
     // dead-centre position. The centred mechanism's entire stroke is 0.10 m.
-    assert.throws(() =>
-      drivenTip(centred, -0.5), "slider outside the stroke at the reflected pin");
+    const reflected: IAutoMovieArticulatedRigReader.IScalarResult = drive(rig(centred, ...SLIDER), -0.5);
+    assert.ok(!reflected.success, "slider outside the stroke at the reflected pin");
+    assert.equal(reflected.value, null);
+    assert.equal(reflected.errors[0]!.path, '$input.travels["follower"]');
+    assert.equal(reflected.errors[0]!.kind, "range");
+    assert.equal(reflected.errors[0]!.value, -0.5);
+    assert.match(reflected.errors[0]!.reason, /outside its stroke/u);
     refused(
       "short rod",
       AutoMovieEngineMotionMechanism.crankSlider({
@@ -355,25 +360,23 @@ describe("AutoMovieEngineMotionMechanism.prepareAlong", (): void => {
     assert.deepEqual(findings, [], "mechanism findings");
 
     function admitted<Value>(
-      result: IAutoMovieMotionPreparationSuccess<Value> | IAutoMovieEngineRefusal,
+      result: IAutoMovieResult<Value, IAutoMovieEngineKernelError<string>, null>,
     ): Value {
       if (result.success === false)
-        throw new Error(`refused ${result.type} at ${result.axis}`);
+        throw new Error(`refused ${result.errors[0]!.cause} at ${result.errors[0]!.axis}`);
       return result.value;
     }
 
     function refused(
       label: string,
-      result:
-        | IAutoMovieMotionPreparationSuccess<unknown>
-        | IAutoMovieEngineRefusal,
+      result: IAutoMovieResult<unknown, IAutoMovieEngineKernelError<string>, null>,
       type: string,
       axis: string,
     ): void {
       if (
         result.success === true ||
-        result.type !== type ||
-        result.axis !== axis
+        result.errors[0]!.cause !== type ||
+        result.errors[0]!.axis !== axis
       )
         findings.push(`${label}: ${JSON.stringify(result)}`);
     }
@@ -397,9 +400,11 @@ describe("AutoMovieEngineMotionMechanism.prepareAlong", (): void => {
       travels[driver] = leader;
       // The follower's mark stands 1 m along +X. Under its travel, the mark
       // translates along +X for a slide and swings about +Z for a turn.
-      const mark: IAutoMovieVector3 = reader
+      const placed: IAutoMovieArticulatedRigReader.IScalarResult = reader
         .demand(["mark"])
-        .read(undefined, undefined, travels, [driver])[markSlot]!.translation;
+        .read(undefined, undefined, travels, [driver]);
+      assert.ok(placed.success, label);
+      const mark: IAutoMovieVector3 = placed.value[markSlot]!.translation;
       const value: number =
         followerJoint === "prismatic"
           ? mark.x - 1
@@ -414,7 +419,10 @@ describe("AutoMovieEngineMotionMechanism.prepareAlong", (): void => {
       slider: number,
       crank: number,
     ): void {
-      const tip: IAutoMovieVector3 = drivenTip(coupling, slider);
+      const reader: IAutoMovieArticulatedRigReader<string> = rig(coupling, ...SLIDER);
+      const placed: IAutoMovieArticulatedRigReader.IScalarResult = drive(reader, slider);
+      assert.ok(placed.success, label);
+      const tip: IAutoMovieVector3 = placed.value[reader.bones.indexOf("tip")]!.translation;
       // The tip stands 1 m along +X from the driver's axis, turned by the crank.
       const radians: number = (crank * Math.PI) / 180;
       if (
@@ -424,22 +432,16 @@ describe("AutoMovieEngineMotionMechanism.prepareAlong", (): void => {
         findings.push(`${label}: tip at ${JSON.stringify(tip)}`);
     }
 
-    function drivenTip(
-      coupling: IAutoMovieJointCoupling,
+    function drive(
+      reader: IAutoMovieArticulatedRigReader<string>,
       slider: number,
-    ): IAutoMovieVector3 {
-      const reader: IAutoMovieArticulatedRigReader<string> = rig(
-        coupling,
-        "revolute",
-        "prismatic",
-      );
+    ): IAutoMovieArticulatedRigReader.IScalarResult {
       const follower: number = reader.bones.indexOf("follower");
-      const tipSlot: number = reader.bones.indexOf("tip");
       const travels: (number | undefined)[] = [];
       travels[follower] = slider;
       return reader
         .demand(["tip"])
-        .read(undefined, undefined, travels, [follower])[tipSlot]!.translation;
+        .read(undefined, undefined, travels, [follower]);
     }
   });
 });

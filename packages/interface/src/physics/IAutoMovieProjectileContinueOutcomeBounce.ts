@@ -6,7 +6,12 @@ export interface IAutoMovieProjectileContinueOutcomeBounce {
   /** It rebounds. */
   kind: "bounce";
 
-  /** Newton's coefficient of restitution of the normal speed, 0 to 1. */
+  /**
+   * Newton's coefficient of restitution of the normal speed, 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   restitution: number;
 
   /** Coulomb's friction coefficient of the contact. */

@@ -1,8 +1,10 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieConicFieldJet,
-  IAutoMovieResult,
   IAutoMovieViewChain,
   IAutoMovieViewSectionField,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineConicFieldJet } from "../../../geometry/AutoMovieEngineConicFieldJet";
@@ -20,7 +22,7 @@ export function controls(
   shoulders: readonly IAutoMovieViewSectionField.IStationJet[],
   touch: readonly IAutoMovieViewSectionField.IStationJet[] | undefined,
   quarters: readonly (readonly (readonly IAutoMovieViewSectionField.IStationJet[])[])[] | undefined,
-): IAutoMovieResult<IAutoMovieViewChain.IFieldInput> {
+): IAutoMovieResult<IAutoMovieViewChain.IFieldInput, IAutoMovieGeometryError, null> {
   if (
     extents.length !== 4 ||
     shoulders.length !== 4 ||
@@ -31,11 +33,7 @@ export function controls(
           list.some((split: readonly IAutoMovieViewSectionField.IStationJet[]): boolean => split.length !== 4),
         )))
   )
-    return {
-      success: false,
-      reason:
-        "a chain section needs four extents, shoulders and touch offsets and four quarters of four-role split points",
-    };
+    return refuseGeometry("surface", "a chain section needs four extents, shoulders and touch offsets and four quarters of four-role split points");
   type R = IAutoMovieConicFieldJet.IJet;
   function constant(c: number): R {
     return [c, 0, 0, 0, 0, 0];

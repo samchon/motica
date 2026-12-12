@@ -1,26 +1,32 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetypeWindow } from "../../architecture/AutoMovieArchetypeWindow";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { WINDOW_BANDS } from "./WINDOW_BANDS";
 import { WINDOW_SASH as SASH } from "./WINDOW_SASH";
 import { WINDOW_UNITS } from "./WINDOW_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** Build a casement, hung or sliding window above its floor-level base. */
 export function createWindowArchetype(
   params: AutoMovieArchetypeWindow.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWindow.Affordance,
   AutoMovieArchetypeWindow.Dimension
 > {
-  if (params.fractureEnergy !== undefined && params.fractureEnergy <= 0)
-    throw new AutoMovieArchetypeRefusal({
+  const errors: IAutoMovieArchetypeError[] = [];
+  if (params.fractureEnergy !== undefined && !(Number.isFinite(params.fractureEnergy) && params.fractureEnergy > 0))
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "window",
       axis: "fractureEnergy",
@@ -28,17 +34,23 @@ export function createWindowArchetype(
       feasible: null,
       reason: "a pane's authored fracture calibration must be positive",
       fix: "supply a measured or explicitly authored positive energy in joules, or leave it unknown",
-    });
+    }));
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeWindow.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeWindow.Dimension>(
       "window",
       WINDOW_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeWindow.Kind = params.kind;
+  if (!Object.hasOwn(WINDOW_BANDS, kind)) {
+    const variant = refuseArchetypeVariant(draw.archetype, "kind", kind, WINDOW_BANDS);
+    return { ...variant, errors: [...variant.errors, ...refusedArchetypeConstruction(errors).errors] };
+  }
   const d: Partial<Record<AutoMovieArchetypeWindow.Dimension, number>> =
     draw.dimensions(WINDOW_BANDS[kind], WINDOW_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const width: number = d.width!;
   const height: number = d.height!;
   const sill: number = d.sillHeight!;
@@ -203,11 +215,14 @@ export function createWindowArchetype(
   });
 
   builder.fracture([{ id: "shards", parts: ["pane"] }]);
-  return builder.build(d.mass!, {
-    ...(params.fractureEnergy === undefined
-      ? {}
-      : {
-          outcome: { fracture: params.fractureEnergy },
-        }),
-  });
+  return {
+    success: true,
+    value: builder.build(d.mass!, {
+      ...(params.fractureEnergy === undefined
+        ? {}
+        : {
+            outcome: { fracture: params.fractureEnergy },
+          }),
+    }),
+  };
 }

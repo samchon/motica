@@ -220,7 +220,7 @@ describe("prepareHumanArmTrajectoryEvaluate model", () => {
       sites: [[undefined, site, undefined]],
     };
     const coordinates: number[][][] = [
-      [fixture.zero(), fixture.zero(), fixture.zero()],
+      [fixture.rest(setup), fixture.rest(setup), fixture.rest(setup)],
     ];
     const siteShort: number = 1000 * (1 / 32 - 1 / 64);
     const limitShort: number = 1000 * (1 / 32 - 1 / 128) + 1;
@@ -274,7 +274,7 @@ describe("prepareHumanArmTrajectoryEvaluate model", () => {
     assert.ok(nclose(masked.worst.value, limitShort, MERIT_ROUNDING_MM) &&
         nclose(masked.violation, siteShort + limitShort, MERIT_ROUNDING_MM), "the masked merit has exactly the site and task shortfalls");
   
-    const atHold: readonly (readonly number[])[] = [fixture.zero()];
+    const atHold: readonly (readonly number[])[] = [fixture.rest(setup)];
     const unproved = prepareHumanArmTrajectoryInvalid(context)(1).hold(atHold);
     const proved = prepareHumanArmTrajectoryInvalid(context)(1, true).hold(
       atHold,
@@ -331,7 +331,7 @@ describe("prepareHumanArmTrajectoryEvaluate model", () => {
     const at: IAutoMovieMotionHumanArmGeometry.IPlaced = preparePlaceHumanArm(
       setup,
       false,
-    )(base)(fixture.zero());
+    )(base)(fixture.rest(setup));
     const centre: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       at.wrist,
       AutoMovieEngineQuaternion.rotateVector(at.hand, corner),
@@ -394,9 +394,9 @@ describe("prepareHumanArmTrajectoryEvaluate model", () => {
         },
       },
     };
-    const stillWrist: number[][] = times.map(fixture.zero);
+    const stillWrist: number[][] = times.map(() => fixture.rest(setup));
     const turningWrist: number[][] = [...stillWrist];
-    turningWrist[4] = fixture.zero();
+    turningWrist[4] = fixture.rest(setup);
     turningWrist[4]![6] = 45;
     prepareHumanArmTrajectoryEvaluate(context, [true, true, false, false, false])(
       [stillWrist],
@@ -472,7 +472,7 @@ describe("prepareHumanArmTrajectoryEvaluate site attitude", () => {
       [],
     );
     const hand: IAutoMovieQuaternion = preparePlaceHumanArm(setup, false)(frame)(
-      fixture.zero(),
+      fixture.rest(setup),
     ).hand;
     const axis: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
     const TURNED: number = 5;
@@ -499,11 +499,11 @@ describe("prepareHumanArmTrajectoryEvaluate site attitude", () => {
         sites: [[undefined, site, undefined]],
       };
       const coordinates: number[][][] = [
-        [fixture.zero(), fixture.zero(), fixture.zero()],
+        [fixture.rest(setup), fixture.rest(setup), fixture.rest(setup)],
       ];
       return {
         evaluation: prepareHumanArmTrajectoryEvaluate(context)(coordinates),
-        pinned: preparePinnedHumanArmContact(context, 0, 1)(fixture.zero()),
+        pinned: preparePinnedHumanArmContact(context, 0, 1)(fixture.rest(setup)),
       };
     }
     const asked: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(

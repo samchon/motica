@@ -133,6 +133,7 @@ export function observeRecoveryAtlas(
       const name: string = `chart.${interval}.${component.id}`;
       let reason: string | null = null;
       const reasons: string[] = [];
+      let chartFindings: Extract<ReturnType<typeof observeRecoveryAtlasChart>, { success: false }>["errors"] | undefined;
       function mark(value: string): void {
         reasons.push(value);
         reason ??= value;
@@ -318,7 +319,7 @@ export function observeRecoveryAtlas(
             });
             continue;
           }
-          observeRecoveryAtlasChart({
+          const prepared: ReturnType<typeof observeRecoveryAtlasChart> = observeRecoveryAtlasChart({
             occurrences,
             input,
             name,
@@ -337,7 +338,9 @@ export function observeRecoveryAtlas(
             generalDisk,
             ordered,
           });
-          continue;
+          if (prepared.success) continue;
+          chartFindings = prepared.errors;
+          for (const finding of chartFindings) mark(`chart-correspondence-or-fit: ${finding.reason}`);
         } catch (error) {
           mark(
             `chart-correspondence-or-fit: ${error instanceof Error ? error.message : String(error)}`,
@@ -351,6 +354,7 @@ export function observeRecoveryAtlas(
           chart: null,
           reason,
           reasons: [...new Set(reasons)],
+          ...(chartFindings === undefined ? {} : { findings: chartFindings }),
           creaseWitnessFaces: [...new Set(creaseFaces)],
         });
       }

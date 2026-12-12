@@ -34,7 +34,12 @@ export namespace IAutoMovieInspectionUnderlay {
     /** World height of the floor the image lies on, metres. */
     y: number;
 
-    /** Opacity of the image over the floor, in (0, 1]. */
+    /**
+     * Opacity of the image over the floor, in (0, 1].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
+     */
     opacity: number;
   }
 

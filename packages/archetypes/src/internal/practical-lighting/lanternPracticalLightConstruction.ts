@@ -14,13 +14,14 @@ import { drawPracticalLightConstruction } from "./drawPracticalLightConstruction
 export function lanternPracticalLightConstruction(
   params: Omit<AutoMovieArchetypeLight.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<PracticalLightConstructionLanternContact, AutoMovieArchetypeLight.Dimension> {
-  const { builder, d }: ReturnType<typeof drawPracticalLightConstruction<PracticalLightConstructionLanternContact>> =
-    drawPracticalLightConstruction<PracticalLightConstructionLanternContact>(
-      "lantern",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<PracticalLightConstructionLanternContact, AutoMovieArchetypeLight.Dimension> {
+  const admitted = drawPracticalLightConstruction<PracticalLightConstructionLanternContact>(
+    "lantern",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   // The fount up to the burner, the globe over it, the cap to the body's top, and the bail raised over all along X.
   const foot: number = LIGHT_LANTERN_ESTIMATES.fount;
   const crown: number = foot + d.height!;
@@ -107,5 +108,5 @@ export function lanternPracticalLightConstruction(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

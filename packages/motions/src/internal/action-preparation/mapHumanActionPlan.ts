@@ -1,4 +1,5 @@
 import type { IAutoMovieMotionHumanActionPlan } from "@automovie/interface";
+import { mapPreparedHumanPlan } from "./mapPreparedHumanPlan";
 
 /**
  * Decorate a provisional action and the action produced after placement.
@@ -13,5 +14,7 @@ export function mapHumanActionPlan(
   const { prepare }: IAutoMovieMotionHumanActionPlan = source;
   return prepare === undefined
     ? plan
-    : { ...plan, prepare: () => mapHumanActionPlan(prepare.call(source), map) };
+    : { ...plan, prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+        mapPreparedHumanPlan(source, (placed: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan =>
+          mapHumanActionPlan(placed, map)) };
 }

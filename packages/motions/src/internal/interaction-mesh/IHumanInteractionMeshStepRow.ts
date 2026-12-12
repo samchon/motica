@@ -19,6 +19,8 @@ export interface IHumanInteractionMeshStepRow {
 
   /**
    * The nonnegative energy curvature in the scalar quantity.
+   *
+   * @minimum 0
    */
   curvature: number;
 }

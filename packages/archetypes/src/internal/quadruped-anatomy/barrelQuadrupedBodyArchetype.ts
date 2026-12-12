@@ -7,7 +7,7 @@ import { solidsQuadrupedAttachments } from "../quadruped-equipment/solidsQuadrup
 
 /** The barrel of a rest rig. */
 export function barrelQuadrupedBodyArchetype(
-  rig: Pick<AutoMovieArchetypeQuadrupedBody.IRig, "back" | "trunk" | "barrel" | "quarters">,
+  rig: Pick<AutoMovieArchetypeQuadrupedBody.IRig, "back" | "trunk" | "barrel" | "quarters" | "quartersCapDepth">,
 ): AutoMovieArchetypeQuadrupedBody.IBarrel {
   const parents: Readonly<
     Record<QuadrupedAttachmentsParent, IQuadrupedAttachmentsBarrel>
@@ -18,6 +18,7 @@ export function barrelQuadrupedBodyArchetype(
       length: AutoMovieEngineVector3.length(
         AutoMovieEngineVector3.subtract(solid.to, solid.from),
       ),
+      ...(solid.capDepth === undefined ? {} : { capDepth: solid.capDepth }),
     };
   }
   return {

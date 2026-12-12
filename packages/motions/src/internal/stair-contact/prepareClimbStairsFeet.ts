@@ -1,6 +1,5 @@
 import type { AutoMovieHumanSide } from "@automovie/interface";
 
-import type { IClimbStairsFeetFoot } from "./IClimbStairsFeetFoot";
 import type { IClimbStairsPrintsEntry } from "./IClimbStairsPrintsEntry";
 import type { IClimbStairsFeetSwing } from "./prepare-climb-stairs-feet/IClimbStairsFeetSwing";
 import { prepareFoot } from "./prepare-climb-stairs-feet/prepareFoot";
@@ -17,7 +16,7 @@ export function prepareClimbStairsFeet(
     Record<AutoMovieHumanSide, readonly IClimbStairsPrintsEntry[]>
   >,
   swings: Readonly<Record<AutoMovieHumanSide, IClimbStairsFeetSwing>>,
-): Record<AutoMovieHumanSide, (t: number) => IClimbStairsFeetFoot> {
+): Record<AutoMovieHumanSide, ReturnType<typeof prepareFoot>> {
   return {
     left: prepareFoot(prints.left, swings.left),
     right: prepareFoot(prints.right, swings.right),

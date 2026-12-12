@@ -18,7 +18,7 @@ describe("validateMeshTopology", (): void => {
   test("fails an open shell at the indices of the given path when closure is expected", (): void => {
     const result = validateMeshTopology({ mesh: mesh(TETRA_POSITIONS, TETRA.slice(0, 9)), path: "$m", expectClosed: true });
     assert.ok(!result.success);
-    assert.deepEqual(result.violations.map(({ kind, path }) => [kind, path]), [
+    assert.deepEqual(result.errors.map(({ kind, path }) => [kind, path]), [
       ["topology", "$m.indices"],
       ["topology", "$m.indices"],
       ["topology", "$m.indices"],

@@ -3,6 +3,7 @@ import type {
   IAutoMovieFontSegment,
 } from "@automovie/interface";
 
+import { formatCount } from "../text/formatCount";
 import type { ITrueTypeBytes } from "./ITrueTypeBytes";
 import { readTrueTypeInt16 } from "./readTrueTypeInt16";
 import { readTrueTypeInt8 } from "./readTrueTypeInt8";
@@ -90,7 +91,7 @@ function read(
     );
   if (glyph < 0 || glyph + 1 >= props.loca.length)
     throw new Error(
-      `TrueType glyph ${glyph} is past the font's ${props.loca.length - 1} glyphs`,
+      `TrueType glyph ${glyph} is past the font's ${formatCount(props.loca.length - 1, "glyph")}`,
     );
 
   const start: number = props.glyf + props.loca[glyph]!;

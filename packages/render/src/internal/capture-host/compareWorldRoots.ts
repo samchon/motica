@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieResult,
+  IAutoMovieRetainedRootError,
   IAutoMovieRetainedWorldRootComparison,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -16,44 +18,50 @@ import { worldRootPhaseOf } from "./worldRootPhaseOf";
  */
 export async function compareWorldRoots(
   props: IAutoMovieRetainedWorldRootComparison.IProps,
-): Promise<IAutoMovieRetainedWorldRootComparison.IResult> {
+): Promise<IAutoMovieResult<IAutoMovieRetainedWorldRootComparison.ICompared, IAutoMovieRetainedRootError, null>> {
   const matched: IAutoMovieRetainedWorldRootComparison.IMatch = props.match;
   const earlier: WorldRootAdmission = await admitWorldRootSide(
     props.earlier,
     "earlier",
     matched.type === "played-cue" ? matched.earlier : undefined,
   );
-  if (!earlier.success) return earlier;
+  if (!earlier.success) {
+    const { success: _, ...detail } = earlier;
+    return refuse(detail);
+  }
   const current: WorldRootAdmission = await admitWorldRootSide(
     props.current,
     "current",
     matched.type === "played-cue" ? matched.current : undefined,
   );
-  if (!current.success) return current;
+  if (!current.success) {
+    const { success: _, ...detail } = current;
+    return refuse(detail);
+  }
 
   const left: IAutoMovieRetainedWorldRootComparison.IWitness = earlier.witness;
   const right: IAutoMovieRetainedWorldRootComparison.IWitness = current.witness;
   if (left.source.role !== right.source.role)
-    return { success: false, type: "incomparable", reason: "role" };
+    return refuse({ type: "incomparable", reason: "role" });
   if (left.source.worldFrameSha256 !== right.source.worldFrameSha256)
-    return { success: false, type: "incomparable", reason: "world-frame" };
+    return refuse({ type: "incomparable", reason: "world-frame" });
   if (
     matched.type === "native-time" &&
     left.time.seconds !== right.time.seconds
   )
-    return { success: false, type: "incomparable", reason: "clock" };
+    return refuse({ type: "incomparable", reason: "clock" });
   if (
     matched.type === "played-cue" &&
     (left.cue?.kind !== right.cue?.kind ||
       left.cue?.source !== right.cue?.source)
   )
-    return { success: false, type: "incomparable", reason: "cue" };
+    return refuse({ type: "incomparable", reason: "cue" });
   let phase: IAutoMovieRetainedWorldRootComparison.IComparedPhase | undefined;
   if (matched.type === "phase") {
     // A phase runs forward across a nonempty interval on each side.
     const span: number = matched.current.to - matched.current.from;
     if (matched.earlier.to <= matched.earlier.from || span <= 0)
-      return { success: false, type: "incomparable", reason: "phase" };
+      return refuse({ type: "incomparable", reason: "phase" });
     phase = {
       earlier: worldRootPhaseOf(matched.earlier, left.time.seconds),
       current: worldRootPhaseOf(matched.current, right.time.seconds),
@@ -66,7 +74,7 @@ export async function compareWorldRoots(
       ) ||
       Math.abs(phase.earlier - phase.current) > 0.5 / (current.fps * span)
     )
-      return { success: false, type: "incomparable", reason: "phase" };
+      return refuse({ type: "incomparable", reason: "phase" });
   }
 
   const displacement: IAutoMovieVector3 = {
@@ -76,18 +84,43 @@ export async function compareWorldRoots(
   };
   return {
     success: true,
-    match: matched.type,
-    basis: "world-metres",
-    displacement,
-    distance: Math.hypot(displacement.x, displacement.y, displacement.z),
-    ...(phase === undefined ? {} : { phase }),
-    projection:
-      earlier.projection === null || current.projection === null
-        ? "unavailable"
-        : earlier.projection === current.projection
-          ? "same"
-          : "different",
-    earlier: left,
-    current: right,
+    value: {
+      match: matched.type,
+      basis: "world-metres",
+      displacement,
+      distance: Math.hypot(displacement.x, displacement.y, displacement.z),
+      ...(phase === undefined ? {} : { phase }),
+      projection:
+        earlier.projection === null || current.projection === null
+          ? "unavailable"
+          : earlier.projection === current.projection
+            ? "same"
+            : "different",
+      earlier: left,
+      current: right,
+    },
   };
+
+  function refuse(
+    detail: IAutoMovieRetainedWorldRootComparison.IRefusal,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieRetainedRootError> {
+    const { side, reason, type } = detail;
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "inspection",
+        kind: "retained-root",
+        severity: "error",
+        detail,
+        path: side === undefined ? "$input.match" : `$input.${side}`,
+        value: reason,
+        expected: "Two sealed root samples in the same world frame at corresponding times",
+        reason: `The retained root comparison cannot use the ${reason}: ${type}.`,
+        fix: side === undefined
+          ? "Select retained samples with matching roles, world frames and times."
+          : "Provide the intact record, sealed source and still for the affected sample.",
+      }],
+    };
+  }
 }

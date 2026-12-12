@@ -33,10 +33,18 @@ export namespace IAutoMovieEvaluateCameraDepthPrecision {
     /** Stable scene camera identity. */
     camera: string;
 
-    /** Shot-local sample time in seconds, non-negative. */
+    /**
+     * Shot-local sample time in seconds, non-negative.
+     *
+     * @minimum 0
+     */
     time: number;
 
-    /** Near clip distance in metres, positive; null without a camera. */
+    /**
+     * Near clip distance in metres, positive; null without a camera.
+     *
+     * @exclusiveMinimum 0
+     */
     near: number | null;
 
     /** Far clip distance in metres, beyond `near`; null without a camera. */

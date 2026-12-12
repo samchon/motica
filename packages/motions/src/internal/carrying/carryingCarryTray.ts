@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanCarrying } from "../../carrying/AutoMovieMotionHumanCarrying";
@@ -10,7 +9,7 @@ import { AutoMovieMotionHumanCarrying } from "../../carrying/AutoMovieMotionHuma
  */
 export function carryingCarryTray(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanCarrying.IRigidRow>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanCarrying.carry> {
   return AutoMovieMotionHumanCarrying.carry({
     ...context,
     params: { ...context.params, type: "tray" },

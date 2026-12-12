@@ -6,7 +6,7 @@ import type { IEquineExpressionPoseTail } from "./IEquineExpressionPoseTail";
 /*
  * Re-pose one sample of an equid's ride through its rig: the neck and head,
  * each ear about its root, the jaw about its hinge, the upper lip about its
- * root and the tail about its dock.
+ * root and the tail curled from its dock.
  *
  * The sample's own bone frames are read by the shared FK reader; the neck, head
  * and tail get new frames and every other bone keeps its own, and a part or
@@ -52,8 +52,9 @@ export interface IEquineExpressionPoseChannels {
   roll: number;
 
   /**
-   * The tail's raise about the trunk's lateral axis and its swing about the
-   * trunk's long axis, degrees.
+   * The tail's whole raise about the trunk's lateral axis and swing about the
+   * trunk's long axis, degrees, shared equally by its caudal joints from the
+   * dock out (`curlQuadrupedTail`).
    */
   tail: IEquineExpressionPoseTail;
 }

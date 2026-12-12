@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieDesignLineage, IAutoMovieValidation } from "@automovie/interface";
+import type { IAutoMovieDesignLineage, IAutoMovieConstraintValidation } from "@automovie/interface";
 
 
 import { validateDesignLineageBinding } from "./validateDesignLineageBinding";
@@ -10,15 +10,15 @@ const lineage = (subjects: string[], derived: string[]): IAutoMovieDesignLineage
     subjects: subjects.map((id: string) => ({ id })),
     derived: derived.map((id: string) => ({ id })),
   }) as unknown as IAutoMovieDesignLineage;
-const paths = (result: IAutoMovieValidation): string[] =>
-  result.success ? [] : result.violations.map((violation) => violation.path);
+const paths = (result: IAutoMovieConstraintValidation): string[] =>
+  result.success ? [] : result.errors.map((violation) => violation.path);
 
 void test("binds subjects to published identities and keeps derived ids apart", (): void => {
   assert.equal(validateDesignLineageBinding({ lineage: lineage(["house"], ["plan"]), known: ["house"] }).success, true);
 });
 
 void test("refuses an unpublished subject and a derived id that collides", (): void => {
-  const result: IAutoMovieValidation = validateDesignLineageBinding({
+  const result: IAutoMovieConstraintValidation = validateDesignLineageBinding({
     lineage: lineage(["house", "shed"], ["plan", "house"]),
     known: ["house"],
   });

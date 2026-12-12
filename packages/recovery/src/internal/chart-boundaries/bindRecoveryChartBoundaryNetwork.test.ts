@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryChartBoundaryNetwork } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryChartBoundary } from "./createRecoveryChartBoundary";
 import { augmentRecoveryChartBoundaryNetwork } from "./augmentRecoveryChartBoundaryNetwork";
 import { bindRecoveryChartBoundaryNetwork } from "./bindRecoveryChartBoundaryNetwork";
@@ -35,9 +36,9 @@ describe("bindRecoveryChartBoundaryNetwork", (): void => {
 
   test("cuts boundary arcs at corners where the bordering charts change", (): void => {
     const input = network();
-    const context = createRecoveryChartBoundaryNetworkRegistry(input);
-    context.maximumPointChange = augmentRecoveryChartBoundaryNetwork(input, context);
-    const result = bindRecoveryChartBoundaryNetwork(input, context);
+    const context = requireRecoveryValue(createRecoveryChartBoundaryNetworkRegistry(input));
+    context.maximumPointChange = requireRecoveryValue(augmentRecoveryChartBoundaryNetwork(input, context));
+    const result = requireRecoveryValue(bindRecoveryChartBoundaryNetwork(input, context));
     // b and c join an edge bordering both charts to one bordering only one.
     assert.ok(context.canonicalBreaks.has("b") && context.canonicalBreaks.has("c"));
     assert.deepEqual(ids(result.charts[0])[1], ids(result.charts[1])[3]);
@@ -46,8 +47,8 @@ describe("bindRecoveryChartBoundaryNetwork", (): void => {
 
   test("keeps a lone chart's four sides as four boundaries", (): void => {
     const input = network([left]);
-    const context = createRecoveryChartBoundaryNetworkRegistry(input);
-    const result = bindRecoveryChartBoundaryNetwork(input, context);
+    const context = requireRecoveryValue(createRecoveryChartBoundaryNetworkRegistry(input));
+    const result = requireRecoveryValue(bindRecoveryChartBoundaryNetwork(input, context));
     assert.equal(new Set(ids(result.charts[0]).flat()).size, 4);
     assert.equal(input.owner.size(), 4);
   });

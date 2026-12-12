@@ -17,8 +17,8 @@ export namespace AutoMovieArchetypeComb {
    *   admitted by the bands. The ID defaults to `careItem`.
    * @param seed Numeric seed for omitted values. Omit it for 0.133 metres long,
    *   0.026 metres tall, 0.0035 metres thick and 0.015 kilograms.
-   * @returns The comb with a lateral spine grip and a full-length working edge.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -26,7 +26,7 @@ export namespace AutoMovieArchetypeComb {
       "id" | "length" | "width" | "mass" | "thickness"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeComb.Affordance,
     AutoMovieArchetypeComb.Dimension
   > {

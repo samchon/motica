@@ -3,8 +3,8 @@ import type {
   IAutoMovieMotionHumanTouchEffector,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_TOUCH_EFFECTOR_ADMITS } from "./HUMAN_TOUCH_EFFECTOR_ADMITS";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse an effector whose hand shape does not admit its contact (`ADMITS`):
@@ -17,12 +17,12 @@ import { HUMAN_TOUCH_EFFECTOR_ADMITS } from "./HUMAN_TOUCH_EFFECTOR_ADMITS";
  */
 export function humanTouchEffectorAdmit(
   effector: IAutoMovieMotionHumanTouchEffector.IEffector,
-): void {
+): ReturnType<typeof refuseHumanMotion> | undefined {
   if (effector.tool !== undefined) return;
   const admitted: readonly IAutoMovieMotionHumanHand.Shape[] =
     HUMAN_TOUCH_EFFECTOR_ADMITS[effector.surface];
   if (admitted.includes(effector.shape)) return;
-  throw new AutoMovieMotionHumanRefusal({
+  return refuseHumanMotion({
     kind: "parameter",
     axis: "shape",
     value: effector.shape,

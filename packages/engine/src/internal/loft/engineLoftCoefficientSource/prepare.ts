@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieConstructionOutlineParameter,
   IAutoMovieLoftChain,
   IAutoMovieLoftCoefficientSource,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -23,18 +25,17 @@ import { poleStation } from "./poleStation";
 export function prepare(
   chain: IAutoMovieLoftChain,
   parameter: IAutoMovieConstructionOutlineParameter,
-): IAutoMovieResult<IAutoMovieLoftChain> {
+): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> {
   const prepared: IAutoMovieResult<
-    IAutoMovieConstructionOutlineParameter | undefined
+    IAutoMovieConstructionOutlineParameter | undefined,
+    IAutoMovieGeometryError,
+    null
   > = prepareParameter(parameter);
   if (!prepared.success) return prepared;
   const admitted: IAutoMovieConstructionOutlineParameter | undefined =
     prepared.value;
   if (admitted === undefined)
-    return {
-      success: false,
-      reason: "a capped coefficient source needs a pole parameter",
-    };
+    return refuseGeometry("surface", "a capped coefficient source needs a pole parameter");
   const bottom: number | undefined = poleStation(admitted, "bottom");
   const top: number | undefined = poleStation(admitted, "top");
   if (
@@ -42,11 +43,7 @@ export function prepare(
       closed(chain, "bottom") ||
     (top !== undefined) !== closed(chain, "top")
   )
-    return {
-      success: false,
-      reason:
-        "coefficient parameter endpoints do not match the chain's actual closing ends",
-    };
+    return refuseGeometry("surface", "coefficient parameter endpoints do not match the chain's actual closing ends");
   const width: number = chain.layers[0]!.coefficients.length;
   const stations: number[] = [
     ...(bottom === undefined ? [] : [bottom]),
@@ -69,11 +66,7 @@ export function prepare(
       contains(admitted, station),
     )
   )
-    return {
-      success: false,
-      reason:
-        "coefficient source parameters do not increase through intervals",
-    };
+    return refuseGeometry("surface", "coefficient source parameters do not increase through intervals");
   const coordinates: number[] = stations.map((station: number): number =>
     at(admitted, station),
   );
@@ -83,11 +76,7 @@ export function prepare(
         k === 0 || coordinate > coordinates[k - 1]!,
     )
   )
-    return {
-      success: false,
-      reason:
-        "coefficient source parameters do not increase through intervals",
-    };
+    return refuseGeometry("surface", "coefficient source parameters do not increase through intervals");
   const curvatures: number[][] = readLoftSeamCurvatures(coordinates, values);
   const slopes: number[][] = readLoftSeamSlopes(
     coordinates,
@@ -112,10 +101,7 @@ export function prepare(
     const index: number = k + (bottom === undefined ? 0 : 1);
     const change: [number, number] | null = forward(admitted, layer.y);
     if (change === null)
-      return {
-        success: false,
-        reason: `principal layer ${layer.y} has no station coefficient 2-jet`,
-      };
+      return refuseGeometry("surface", `principal layer ${layer.y} has no station coefficient 2-jet`);
     const first: number[] = slopes[index]!.map(
       (value: number): number => value * change[0],
     );
@@ -135,5 +121,5 @@ export function prepare(
       },
     });
   }
-  return { success: true, value: { ...chain, layers } };
+  return { ...prepared, value: { ...chain, layers } };
 }

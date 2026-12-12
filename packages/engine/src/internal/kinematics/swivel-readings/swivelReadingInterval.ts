@@ -3,16 +3,18 @@ import type {
   IAutoMovieJointConstraint,
 } from "@automovie/interface";
 
-import { prepareAbductionRange } from "../../joint-rom/prepareAbductionRange";
+import { prepareFlexedRange } from "../../joint-rom/prepareFlexedRange";
 import type { SwivelReadingAxis } from "./SwivelReadingAxis";
 
 export function swivelReadingInterval(
   constraint: IAutoMovieJointConstraint,
   axis: SwivelReadingAxis,
 ): IAutoMovieAngleRange | null {
-  return axis === "abduction"
-    ? prepareAbductionRange(constraint)(
-        constraint.abductionFlexed?.flexion ?? null,
-      )
-    : constraint[axis];
+  if (axis === "flexion") return constraint.flexion;
+  return prepareFlexedRange(constraint, axis)(
+    (axis === "abduction"
+      ? constraint.abductionFlexed
+      : constraint.twistFlexed
+    )?.flexion ?? null,
+  );
 }

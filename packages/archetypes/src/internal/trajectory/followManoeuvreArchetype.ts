@@ -1,5 +1,6 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { sampledManoeuvre } from "./sampledManoeuvre";
 
@@ -13,7 +14,7 @@ export function followManoeuvreArchetype(
   from: number,
   to: number,
   step: number,
-): AutoMovieArchetypeTrajectory.ISample[] {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
   return sampledManoeuvre(from, to, step, (u: number): IAutoMovieVector3 => {
     const distance: number = plan.at(from + (to - from) * u).distance - gap;
     return plan.at(plan.when(Math.max(0, distance))).placement.translation;

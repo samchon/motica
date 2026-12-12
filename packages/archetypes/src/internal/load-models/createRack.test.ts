@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createRack } from "./createRack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 1e-12;
 
 test("seats the bar's axis at the rest height between hooks a rack's width apart", (): void => {
-  const model = createRack({ width: 1.1, rest: 1.3 }, 1);
+  const model = requireArchetypeFixture(createRack({ width: 1.1, rest: 1.3 }, 1));
   const rest = model.affordances.find(({ id }) => id === "rest");
   assert.ok(rest);
   assert.ok(Math.abs(rest.frame.translation.y - 1.3) <= ROUNDING);
@@ -22,7 +24,7 @@ test("seats the bar's axis at the rest height between hooks a rack's width apart
 });
 
 test("stands each upright on the floor at the rack's full height", (): void => {
-  const model = createRack({ height: 2 }, 5);
+  const model = requireArchetypeFixture(createRack({ height: 2 }, 5));
   const uprights = model.parts.filter(({ id }) => id.startsWith("upright-"));
   assert.deepEqual(uprights.map(({ id }) => id), ["upright-left", "upright-right"]);
   for (const upright of uprights) {
@@ -33,10 +35,5 @@ test("stands each upright on the floor at the rack's full height", (): void => {
 });
 
 test("refuses a rest height outside its band", (): void => {
-  assert.throws(() => createRack({ rest: 0.5 }, 1), {
-    name: "AutoMovieArchetypeRefusal",
-    archetype: "rack",
-    axis: "rest",
-    value: 0.5,
-  });
+  assertArchetypeRefused(createRack({ rest: 0.5 }, 1), { archetype: "rack", axis: "rest", value: 0.5 });
 });

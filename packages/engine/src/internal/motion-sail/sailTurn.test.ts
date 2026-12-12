@@ -38,12 +38,12 @@ describe("sailTurn", () => {
 
   test("refuses bad rates, a turn that crosses neither wind line and still air", () => {
     const rate = sailTurn({ before: boat, heading: 90, start: 0, rate: 0, acceleration: 1 });
-    assert.ok(!rate.success && rate.type === "size" && rate.axis === "rate");
+    assert.ok(!rate.success && "type" in rate && rate.type === "size" && rate.axis === "rate");
     const acceleration = sailTurn({ before: boat, heading: 90, start: 0, rate: 1, acceleration: -1 });
-    assert.ok(!acceleration.success && acceleration.axis === "acceleration");
+    assert.ok(!acceleration.success && "axis" in acceleration && acceleration.axis === "acceleration");
     const reach = sailTurn({ before: { ...boat, heading: 130 }, heading: 150, start: 0, rate: 10, acceleration: 5 });
-    assert.ok(!reach.success && reach.type === "luff");
+    assert.ok(!reach.success && "type" in reach && reach.type === "luff");
     const calm = sailTurn({ before: { ...boat, wind: { x: 0, y: 0, z: 0 } }, heading: 90, start: 0, rate: 10, acceleration: 5 });
-    assert.ok(!calm.success && calm.type === "luff");
+    assert.ok(!calm.success && "type" in calm && calm.type === "luff");
   });
 });

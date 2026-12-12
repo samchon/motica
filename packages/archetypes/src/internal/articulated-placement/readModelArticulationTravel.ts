@@ -1,10 +1,15 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /** Read one resolved articulation travel or list the model's authored choices. */
-export function readModelArticulationTravel(archetype: string, travels: ReadonlyMap<string, number>, id: string): number {
+export function readModelArticulationTravel(
+  archetype: string,
+  travels: ReadonlyMap<string, number>,
+  id: string,
+): AutoMovieArchetype.IAdmission<number> {
   const travel: number | undefined = travels.get(id);
-  if (travel !== undefined) return travel;
-  throw new AutoMovieArchetypeRefusal({
+  if (travel !== undefined) return { success: true, value: travel };
+  return refuseArchetypeOperation({
     kind: "articulation",
     archetype: archetype,
     axis: "articulation",

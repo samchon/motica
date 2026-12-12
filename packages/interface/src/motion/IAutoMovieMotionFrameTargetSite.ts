@@ -1,6 +1,6 @@
 /**
  * A site on an entity: a prop's affordance, a contact site, or a performer's
- * body region (a touch site such as `face`, `chest` or `rightPalm`).
+ * body region (a touch site such as `face`, `chest` or `palmRight`).
  */
 export interface IAutoMovieMotionFrameTargetSite {
   /** The variant. */

@@ -1,3 +1,4 @@
+import type { IAutoMovieNearClipError, IAutoMovieResult } from "@automovie/interface";
 import {
   Box3,
   BufferAttribute,
@@ -20,6 +21,7 @@ import { inspectionPlaneRoundingSlack } from "./inspectionPlaneRoundingSlack";
 import { leastDistance } from "./leastDistance";
 import { prepareCameraWorldVertices } from "./prepareCameraWorldVertices";
 import { readDrawnRanges } from "./readDrawnRanges";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 
 /**
  * Measure how far a required subject's drawn surface reaches in front of the
@@ -43,14 +45,13 @@ import { readDrawnRanges } from "./readDrawnRanges";
 export function measureCameraNearClip(
   props: AutoMovieRenderInspectionCamera.INearClipProps,
   shareVertices?: Parameters<typeof prepareCameraWorldVertices>[2],
-): AutoMovieRenderInspectionCamera.INearClipResult {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.INearClipClear | AutoMovieRenderInspectionCamera.INearClipClipped, IAutoMovieNearClipError, null> {
   const { camera, meshes, triangleBudget } = props;
   if (triangleBudget < 0)
-    return {
-      success: false,
-      type: "unmeasured",
-      reason: "Invalid near-clip triangle budget.",
-    };
+    return refuseCameraMeasurement(
+      "near-clip", "unmeasured", "$input.triangleBudget", triangleBudget,
+      "Invalid near-clip triangle budget.", "Give a nonnegative triangle budget.",
+    );
   const projection: Matrix4 = new Matrix4().multiplyMatrices(
     camera.projectionMatrix,
     camera.matrixWorldInverse,
@@ -78,15 +79,14 @@ export function measureCameraNearClip(
     world.min.set(min.x, min.y, min.z);
     world.max.set(max.x, max.y, max.z);
     if (!world.isEmpty() && excluded(world))
-      return { success: true, type: "clear", triangles: 0 };
+      return { success: true, value: { type: "clear", triangles: 0 } };
   }
   if (meshes === undefined)
-    return {
-      success: false,
-      type: "unmeasured",
-      reason:
-        "A drawable of the subject has vertices the CPU cannot reproduce.",
-    };
+    return refuseCameraMeasurement(
+      "near-clip", "unmeasured", "$input.meshes", null,
+      "A drawable of the subject has vertices the CPU cannot reproduce.",
+      "Supply meshes whose displayed vertices can be read.",
+    );
 
   // 1. Keep meshes whose world box can reach in front of the near plane in view.
   const selected: IMeasureCameraFrameEdgeSurfaceSelectedItem[] = [];
@@ -105,11 +105,11 @@ export function measureCameraNearClip(
     for (const range of ranges)
       triangles += Math.floor((range.end - range.start) / 3);
     if (triangles > triangleBudget)
-      return {
-        success: false,
-        type: "over-budget",
-        reason: `Near-clip check needs more than ${triangleBudget} triangles.`,
-      };
+      return refuseCameraMeasurement(
+        "near-clip", "over-budget", "$input.triangleBudget", triangleBudget,
+        `Near-clip check needs more than ${triangleBudget} triangles.`,
+        "Increase the triangle budget for the near-clip measurement.",
+      );
 
     // The owned skin's GPU result may differ by its rounding bound, in mesh units.
     const e: readonly number[] = mesh.matrixWorld.elements;
@@ -171,7 +171,7 @@ export function measureCameraNearClip(
       }
     }
   }
-  if (deepest === undefined) return { success: true, type: "clear", triangles };
+  if (deepest === undefined) return { success: true, value: { type: "clear", triangles } };
 
   // The same delivered pixel on the near plane: unproject at near-plane depth.
   const nearDepth: number = camera.reversedDepth
@@ -186,11 +186,13 @@ export function measureCameraNearClip(
   );
   return {
     success: true,
-    type: "clipped",
-    triangles,
-    depth: deepest.depth,
-    point: { x: deepest.point.x, y: deepest.point.y, z: deepest.point.z },
-    cut: { x: cut.x, y: cut.y, z: cut.z },
-    opaque: deepest.opaque,
+    value: {
+      type: "clipped",
+      triangles,
+      depth: deepest.depth,
+      point: { x: deepest.point.x, y: deepest.point.y, z: deepest.point.z },
+      cut: { x: cut.x, y: cut.y, z: cut.z },
+      opaque: deepest.opaque,
+    },
   };
 }

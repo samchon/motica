@@ -10,7 +10,7 @@ import type {
   IAutoMoviePlantingSupport,
   IAutoMovieSoftBounds,
   IAutoMovieValidatePlantingInstallations,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
@@ -33,7 +33,7 @@ import { validatePlantingDomain } from "./validatePlantingDomain";
  */
 export function validatePlantingInstallations(
   props: IAutoMovieValidatePlantingInstallations.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const { environment, installations, clusters, domains }: typeof props = props;
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   const root: string = "$input";

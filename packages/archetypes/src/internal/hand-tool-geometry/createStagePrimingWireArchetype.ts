@@ -4,7 +4,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeStagePrimingWire } from "../../props/AutoMovieArchetypeStagePrimingWire";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { PRIMING_WIRE } from "./PRIMING_WIRE";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
@@ -12,19 +12,17 @@ import { prepareHandToolDraw } from "./prepareHandToolDraw";
 export function createStagePrimingWireArchetype(
   params: Pick<IHandToolDrawParams, "id" | "length" | "mass"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStagePrimingWire.Affordance,
   AutoMovieArchetypeStagePrimingWire.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"primingWire", AutoMovieArchetypeStagePrimingWire.Affordance> =
-    prepareHandToolDraw<"primingWire", AutoMovieArchetypeStagePrimingWire.Affordance>(
-      "primingWire",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"primingWire", AutoMovieArchetypeStagePrimingWire.Affordance>(
+    "primingWire",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
 
   // The ring a finger and thumb pinch, then the stem to its point.
@@ -73,5 +71,5 @@ export function createStagePrimingWireArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass, { rests: "steel" }) };
 }

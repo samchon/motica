@@ -1,4 +1,4 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { solidDomainContains } from "../internal/solid-trace/solidDomainContains";
 import { solidDomainJet } from "../internal/solid-trace/solidDomainJet";
@@ -16,12 +16,12 @@ export namespace AutoMovieEngineSolidDomain {
     return solidDomainContains(surface, u);
   }
 
-  /** One admissible physical2 trial, or null before an unavailable evaluation. */
+  /** Read one admissible physical2 trial, skipping locations outside the owned chart. */
   export function jet(
     surface: IAutoMovieSolidSurface,
     u: number,
     v: number,
-  ): IAutoMovieSolidSurface.IJet | null {
+  ): IAutoMovieResult<IAutoMovieSolidSurface.IJet | null, IAutoMovieGeometryError, null> {
     return solidDomainJet(surface, u, v);
   }
 }

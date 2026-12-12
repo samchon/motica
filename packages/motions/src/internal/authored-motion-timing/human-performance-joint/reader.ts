@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionJointTiming,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { cast as humanPerformanceMeetingCast } from "../../human-performance-reading/human-performance-meeting/cast";
 import { place as humanPerformanceMeetingPlace } from "../../human-performance-reading/human-performance-meeting/place";
 import { plays as humanPerformanceMeetingPlays } from "../../human-performance-reading/human-performance-meeting/plays";
@@ -14,6 +13,7 @@ import type { IAgreeMotionJointTimingRole } from "../IAgreeMotionJointTimingRole
 import { agreeMotionJointTiming } from "../agreeMotionJointTiming";
 import type { IJointTimingRecord } from "./IJointTimingRecord";
 import type { IPartner } from "./IPartner";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * The action context's timing reader (`IAutoMovieMotionHumanActionContext.timing`):
@@ -21,14 +21,15 @@ import type { IPartner } from "./IPartner";
  * the meeting cache (`HumanPerformanceMeeting.key`) and agreed by the one
  * agreement a meeting's instants use (`agreeMotionJointTiming`).
  *
- * A role states its needs, then its partners are placed first
- * (`HumanPerformanceMeeting.place`): a partner placed whole states its own
- * needs in its own part and agrees the record from every role stated, and this
- * role reads it back. A partner whose part waits on this one (a cycle) is
- * agreed from its set-out second alone, and its needs are checked when it
- * plans. A role reads a record another role agreed only while the record's
- * last phase still lies ahead of its own start, so a later repeat of the act
- * agrees anew.
+ * A role states its needs, then its partners' earlier actions are placed, up
+ * to this role's start (`HumanPerformanceMeeting.place`). A partner whose part
+ * of the act starts earlier states its own needs in that part and agrees the
+ * record from every role stated, and this role reads it back. Any other
+ * partner, one whose part starts with this one or waits on it, is agreed from
+ * its set-out second alone, and its needs are checked against the record when
+ * it plans (`fits`), reading this role as finally placed. A role reads a
+ * record another role agreed only while the record's last phase still lies
+ * ahead of its own start, so a later repeat of the act agrees anew.
  */
 
 /**
@@ -49,7 +50,7 @@ export function reader(
     _role: string,
     partner: IPartner | readonly IPartner[],
     needs: readonly IAutoMovieMotionJointTiming.INeed[],
-  ): IAutoMovieMotionJointTiming => {
+  ): ReturnType<typeof agreeMotionJointTiming> => {
     const others: readonly IPartner[] =
       "subject" in partner ? [partner] : partner;
     const cast: string[] = [
@@ -89,7 +90,7 @@ export function reader(
     // least its need, from its own set-out second for a phase it starts in.
     function fits(
       record: IAutoMovieMotionJointTiming,
-    ): IAutoMovieMotionJointTiming {
+    ): ReturnType<typeof agreeMotionJointTiming> {
       for (const phase of record.phases) {
         const need: IAutoMovieMotionJointTiming.INeed | undefined =
           own.needs.find(
@@ -99,7 +100,9 @@ export function reader(
         if (need === undefined) continue;
         const given: number = phase.end - Math.max(phase.start, start);
         if (need.least > given + 1e-9)
-          throw new AutoMovieMotionHumanRefusal({
+          return refuseHumanMotion({
+            performer: subject,
+            act,
             kind: "participant",
             axis: "roles",
             value: subject,
@@ -111,9 +114,9 @@ export function reader(
             },
             reason: `${subject} needs ${need.least.toFixed(3)} s for the ${act}'s phase "${phase.name}", and the timing its partner agreed gives it ${given.toFixed(3)} s, to ${phase.end.toFixed(3)} s`,
             fix: "place this performer's earlier actions before the partner's part of the act, so its needs are agreed, or shorten what it does in that phase",
-          });
+          }, Math.max(start, phase.start));
       }
-      return record;
+      return { success: true, value: record };
     }
     const early: IAutoMovieMotionJointTiming | undefined = agreed();
     if (early !== undefined) return fits(early);
@@ -137,14 +140,14 @@ export function reader(
       }),
     );
     self.timings.push({ act, roles: stated });
-    humanPerformanceMeetingPlace(self, others);
+    humanPerformanceMeetingPlace(self, others, start);
     const planned: IAutoMovieMotionJointTiming | undefined = agreed();
     if (planned !== undefined) return fits(planned);
 
     // Agree from every role stated; a partner that stated nothing yet sets
     // out where its placed actions end.
     const all: IJointTimingRecord["roles"] = latest()?.roles ?? stated;
-    const record: IAutoMovieMotionJointTiming = agreeMotionJointTiming(
+    const record: ReturnType<typeof agreeMotionJointTiming> = agreeMotionJointTiming(
       cast.map((of: string): IAgreeMotionJointTimingRole => {
         const needs:
           | IAutoMovieMotionHumanPerformanceState.IJointNeeds
@@ -158,7 +161,8 @@ export function reader(
           : { subject: of, ...needs };
       }),
     );
-    self.timings.push({ act, roles: all, agreed: record, by: subject });
+    if (!record.success) return record;
+    self.timings.push({ act, roles: all, agreed: record.value, by: subject });
     return record;
   };
 }

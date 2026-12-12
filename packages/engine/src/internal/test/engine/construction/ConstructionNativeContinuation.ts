@@ -1,3 +1,5 @@
+import { readGeometryFailureReason } from "../../../geometry-result/readGeometryFailureReason";
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
 import { nclose } from "@automovie/config";
 import {
   AutoMovieEngineConstruction,
@@ -9,15 +11,16 @@ import {
   AutoMovieEngineViewLoft,
 } from "../../../../index";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionContinuation,
   IAutoMovieConstructionDiagnostic,
   IAutoMovieConstructionRealization,
   IAutoMovieFamily,
   IAutoMovieLoftChain,
   IAutoMovieLoftSurfaceJet,
-  IAutoMovieResult,
   IAutoMovieViewLoft,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -158,19 +161,19 @@ export namespace ConstructionNativeContinuation {
         );
         layer.liftCurvatures = new Array<number>(current.order).fill(0.6);
       }
-    const result: IAutoMovieResult<IAutoMovieLoftChain> =
+    const result: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> =
       AutoMovieEngineConstructionContinuation.apply(
         host,
         "top",
         part,
         "bottom",
       );
-    if (!result.success) throw new Error(result.reason);
-    const actual: IAutoMovieLoftSurfaceJet = AutoMovieEngineLoftJet.at(
+    if (!result.success) throw new Error(readGeometryFailureReason(result));
+    const actual: IAutoMovieLoftSurfaceJet = requireGeometryValue(AutoMovieEngineLoftJet.at(
       result.value,
       0,
       0.37,
-    );
+    ));
     const expected: IAutoMovieLoftSurfaceJet = oracle(1, 0.37, 1);
     expected.p[1] += 0.6;
     expected.s[1] += 0.8;
@@ -198,9 +201,9 @@ export namespace ConstructionNativeContinuation {
     derivative: number,
     delta: number,
   ): void {
-    const field: IAutoMovieResult<IAutoMovieFamily> =
+    const field: IAutoMovieResult<IAutoMovieFamily, IAutoMovieGeometryError, null> =
       AutoMovieEngineLoftSectionConnect.capture(chain, chain.layers[0]!.y);
-    if (!field.success) throw new Error(field.reason);
+    if (!field.success) throw new Error(readGeometryFailureReason(field));
     if (field.value.kind !== "native") throw new Error(String(field.value));
     (field.value.inputs[key][quarter] as [number, number, number])[
       derivative
@@ -209,7 +212,7 @@ export namespace ConstructionNativeContinuation {
       chain.layers[0]!,
       field.value,
     );
-    Object.assign(chain, AutoMovieEngineLoftSectionConnect.finish(chain));
+    Object.assign(chain, requireGeometryValue(AutoMovieEngineLoftSectionConnect.finish(chain)));
   }
 
   /**
@@ -298,7 +301,7 @@ export namespace ConstructionNativeContinuation {
       change(part);
       let refused: boolean = false;
       try {
-        const result: IAutoMovieResult<IAutoMovieLoftChain> =
+        const result: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> =
           AutoMovieEngineConstructionContinuation.apply(
             host,
             "top",
@@ -308,7 +311,7 @@ export namespace ConstructionNativeContinuation {
         refused =
           !result.success &&
           (!(name === "fullness interior" || name.startsWith("physical")) ||
-            result.reason.includes("native ends differ"));
+            readGeometryFailureReason(result).includes("native ends differ"));
       } catch (error: unknown) {
         refused =
           error instanceof Error &&
@@ -327,14 +330,14 @@ export namespace ConstructionNativeContinuation {
       AutoMovieEngineViewLoft.create(singular);
     if (unavailable.chain === null)
       throw new Error(JSON.stringify(unavailable.diagnostics));
-    const result: IAutoMovieResult<IAutoMovieLoftChain> =
+    const result: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> =
       AutoMovieEngineConstructionContinuation.apply(
         host,
         "top",
         unavailable.chain,
         "bottom",
       );
-    if (result.success || !/unavailable|singular/i.test(result.reason))
+    if (result.success || !/unavailable|singular/i.test(readGeometryFailureReason(result)))
       failures.push(
         "Unavailable physical source2 did not keep its named refusal.",
       );
@@ -453,11 +456,11 @@ export namespace ConstructionNativeContinuation {
             0.37,
             1,
           );
-          const actual: IAutoMovieLoftSurfaceJet = AutoMovieEngineLoftJet.at(
+          const actual: IAutoMovieLoftSurfaceJet = requireGeometryValue(AutoMovieEngineLoftJet.at(
             current,
             station,
             0.37,
-          );
+          ));
           for (const key of ["p", "s", "t", "ss", "st", "tt"] as const)
             if (
               actual[key].some(

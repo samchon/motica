@@ -1,33 +1,15 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import {
-  AutoMovieArchetypeBox,
-  AutoMovieArchetypeDie,
-  AutoMovieArchetypeSphericalBall,
-  AutoMovieArchetypeTable,
-  AutoMovieArchetypeUprightPiano,
-} from "@automovie/archetypes";
-import { nclose, qclose, vclose } from "@automovie/config";
-import {
-  AutoMovieEngineBoneIndex,
-  AutoMovieEngineFilmTolerance,
-  AutoMovieEngineKinematics,
-  AutoMovieEnginePhysics,
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineRigidTransform,
-  AutoMovieEngineRomTolerance,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
 import type {
-  AutoMovieHumanoidBone,
   AutoMovieHumanSide,
+  AutoMovieHumanoidBone,
   IAutoMovieAffordance,
   IAutoMovieComposition,
   IAutoMovieHumanLimbGoal,
   IAutoMovieJointPose,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPickUp,
   IAutoMovieMotionHumanPlay,
   IAutoMovieMotionHumanPosture,
@@ -49,6 +31,26 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import {
+  AutoMovieArchetypeBox,
+  AutoMovieArchetypeDie,
+  AutoMovieArchetypeSphericalBall,
+  AutoMovieArchetypeTable,
+  AutoMovieArchetypeUprightPiano,
+} from "@automovie/archetypes";
+import { nclose, qclose, vclose } from "@automovie/config";
+import {
+  AutoMovieEngineBoneIndex,
+  AutoMovieEngineFilmTolerance,
+  AutoMovieEngineKinematics,
+  AutoMovieEnginePhysics,
+  AutoMovieEngineQuaternion,
+  AutoMovieEngineRigidTransform,
+  AutoMovieEngineRomTolerance,
+  AutoMovieEngineVector3,
+} from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -65,17 +67,18 @@ import {
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanSelectiveSetDown,
 } from "../index";
 import { motionHumanChannel } from "../internal/action-channels/motionHumanChannel";
 import { humanMotionDrives } from "../internal/held-stroke/humanMotionDrives";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { testAffordance } from "../internal/test/motions/testAffordance";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import { FamilyCaseKit } from "../executable/cases/FamilyCaseKit";
 import {
   HUMAN_ARM_TRAJECTORY_TOLERANCE,
@@ -167,9 +170,9 @@ describe("handling harp plan", () => {
         props: [harp],
         offset: 7,
       });
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHandling.harp(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.harp(
       context,
-    );
+    ));
     const play: number = motion.events.find(({ name }) => name === "play")!.time;
     assert.deepEqual(motion.decisive, "note1", "first pluck is decisive");
     assert.ok(nclose(motion.end, 3, 1e-9), "the fixed action lasts 3 s");
@@ -179,7 +182,7 @@ describe("handling harp plan", () => {
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
       AutoMovieMotionHumanPosture.prepareDisplay(body);
     const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
-      ({ target }) => AutoMovieMotionHumanFrame.prepareSample(context, { target }),
+      ({ target }: IAutoMovieMotionHumanPrepared["inputs"][number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> => AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
     const right: ReturnType<typeof AutoMovieMotionHumanHandFrame.prepareOfPose> =
       AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "indexTip");
@@ -200,21 +203,19 @@ describe("handling harp plan", () => {
       const pose: IAutoMoviePose = display(
         read(
           t,
-          inputs.map((input) => input(t)),
+          inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
         ),
       );
       assert.ok(AutoMovieEngineVector3.distance((side === "left" ? left : right)(pose).point, point) <=
         AutoMovieEngineFilmTolerance.SITE, `${name} displays at its string`);
     }
-    const absent: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanHandling.harp({
-          ...context,
-          params: { ...params, notes: [{ ...params.notes[0]!, pitch: 68 }] },
-        }),
+    const absent: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanHandling.harp({
+        ...context,
+        params: { ...params, notes: [{ ...params.notes[0]!, pitch: 68 }] },
+      }),
     );
-    assert.deepEqual([absent?.kind, absent?.axis], ["affordance", "instrument.prop"], "missing intermediate string");
+    assert.deepEqual([absent.kind, absent.axis], ["affordance", "instrument.prop"], "missing intermediate string");
   });
 });
 
@@ -269,7 +270,7 @@ describe("handling instrument performance plan", () => {
       yaw: 0,
       depth: 0.45,
     };
-    const seating = AutoMovieMotionHumanBase.prepareSeating(standing, { seat });
+    const seating = requireMotionValue(AutoMovieMotionHumanBase.prepareSeating(standing, { seat }));
     const atSeat: IAutoMovieMotionHumanPosture = seating.read(
       seating.times.seated,
     );
@@ -288,8 +289,7 @@ describe("handling instrument performance plan", () => {
     };
     const seated = motionActionContext(body, {}, options);
     const [, ball] = AutoMovieMotionHumanFoot.prepareSockets(seated, { side: "right" })();
-    const piano: ReturnType<typeof AutoMovieArchetypeUprightPiano.create> =
-      AutoMovieArchetypeUprightPiano.create();
+    const piano = requireArchetypeFixture(AutoMovieArchetypeUprightPiano.create());
     const plate: IAutoMovieAffordance = piano.affordances.find(
       ({ id }) => id === "damperPedal",
     )!;
@@ -337,9 +337,9 @@ describe("handling instrument performance plan", () => {
         ],
       },
     };
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHandling.play(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.play(
       motionActionContext(body, params, { ...options, props: [keyboard, pedal] }),
-    );
+    ));
     const onset: number = eventTime(plan, "play") + 0.25;
     const release: number = onset + 0.5;
     assert.deepEqual(plan.decisive, "note1", "the first note is decisive");
@@ -425,9 +425,9 @@ describe("handling instrument performance plan", () => {
       posture: REST,
       props: [guitar],
     };
-    const stopped: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHandling.play(
+    const stopped: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.play(
       motionActionContext(body, params, { ...options, holds: { left: "pick" } }),
-    );
+    ));
     const note: number = eventTime(stopped, "note1");
     const finger: IAutoMovieMotionHumanPreparedContact | undefined = material(
       stopped,
@@ -441,7 +441,7 @@ describe("handling instrument performance plan", () => {
       stopped.contacts.every(({ part }): boolean => part !== "leftHand") &&
       stopped.holds.length === 0, "the specified fret finger sustains while the other hand stays free to hold");
     for (const sound of ["pluck", "strum"] as const) {
-      const open: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHandling.play(
+      const open: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.play(
         motionActionContext(body, {
           instrument: {
             type: "fretted", prop: guitar.subject, stop: "right", frets: 12,
@@ -449,7 +449,7 @@ describe("handling instrument performance plan", () => {
           },
           notes: [{ pitch: 40, time: 0, duration: 0.5 }],
         } satisfies IAutoMovieMotionHumanPlay, options),
-      );
+      ));
       const touch: IAutoMovieMotionHumanPreparedContact | undefined = material(
         open,
         "guitar",
@@ -463,14 +463,12 @@ describe("handling instrument performance plan", () => {
       [{ right: "pick" }, "sides"],
       [{ left: guitar.subject }, "instrument.prop"],
     ] as const) {
-      const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanHandling.play(
-            motionActionContext(body, params, { ...options, holds }),
-          ),
+      const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(
+        AutoMovieMotionHumanHandling.play(
+          motionActionContext(body, params, { ...options, holds }),
+        ),
       );
-      assert.deepEqual([refused?.kind, refused?.axis], ["affordance", axis], "custody refusal");
+      assert.deepEqual([refused.kind, refused.axis], ["affordance", axis], "custody refusal");
     }
   }
 
@@ -568,10 +566,10 @@ describe("perform carried grasp", () => {
    */
   test("A prop a hand took hold of and still holds is carried with the grasp the taking action closed on it: the carry captures that action's finger joints (`ICarry.digits`) and the displayed pose of every later action writes them, so the carrying action's own hand does not return under the held prop", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const model = AutoMovieArchetypeSphericalBall.create({
+    const model = requireArchetypeFixture(AutoMovieArchetypeSphericalBall.create({
       id: "ball",
       kind: "basketball",
-    });
+    }));
     const ball: IAutoMovieMotionHumanProp = {
       subject: "ball",
       frame: {
@@ -652,10 +650,10 @@ describe("perform carried grasp", () => {
     const emptyPose = empty.pose(performer.subject);
     const start: number = walk!.entryTime;
     const still: number = empty.segments("a")[0]!.entryTime;
-    const closed: number = carrying.time({
+    const closed: number = requireMotionValue(carrying.time({
       of: "pickup",
       event: "gripClosed",
-    });
+    }));
 
     // 1. Held.
     assert.ok(carrying
@@ -767,13 +765,13 @@ describe("handling pick up round rail reach", () => {
    */
   test("A pick up of a round rail whose untilted grasp the arm can only take with its wrist clamped off the asked attitude takes a grasp the arm meets", () => {
     const { body } = FamilyCaseKit.body("m-average");
-    const model: ReturnType<typeof AutoMovieArchetypeBox.create> =
-      AutoMovieArchetypeBox.create({
+    const model =
+      requireArchetypeFixture(AutoMovieArchetypeBox.create({
         width: 0.43,
         height: 0.33,
         depth: 0.36,
         sideHandles: true,
-      });
+      }));
     const carton: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "carton",
       model,
@@ -781,7 +779,7 @@ describe("handling pick up round rail reach", () => {
     );
     const bench = AutoMovieMotionHumanObject.prop(
       "bench",
-      AutoMovieArchetypeTable.create({ kind: "workbench", height: BENCH_HEIGHT }),
+      requireArchetypeFixture(AutoMovieArchetypeTable.create({ kind: "workbench", height: BENCH_HEIGHT })),
       { at: { x: 0, y: 0, z: 0.37 }, yaw: 0, fixed: true },
     );
     const film: AutoMovieMotionHumanPerformance =
@@ -810,7 +808,7 @@ describe("handling pick up round rail reach", () => {
             params: { hold: 0.2 },
           }).node,
       });
-    const closed: number = film.time({ of: "take", event: "gripClosed" });
+    const closed: number = requireMotionValue(film.time({ of: "take", event: "gripClosed" }));
     const palm = humanHandPrepareFrame(
       body,
       "left",
@@ -991,7 +989,7 @@ describe("handling pickup digit trajectory", () => {
         settled: true,
       };
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanHandling.pickUp(context);
+      requireMotionValue(AutoMovieMotionHumanHandling.pickUp(context));
     assert.deepStrictEqual([motion.decisive, ...motion.events.map((event) => event.name)], ["gripClosed", "gripClosed", "grip", "liftOff", "lifted", "upright"], "the decisive event and named instants");
     const [closed, grip, loaded, lifted, upright]: readonly number[] =
       motion.events.map((event): number => event.time);
@@ -1051,10 +1049,10 @@ describe("handling pickup digit trajectory", () => {
     }
 
     const inPlace: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanHandling.pickUp({
+      requireMotionValue(AutoMovieMotionHumanHandling.pickUp({
         ...context,
         params: { ...PARAMS, lift: 0 },
-      });
+      }));
     const closedInPlace = inPlace.events.find(
       (event) => event.name === "gripClosed",
     );
@@ -1064,28 +1062,36 @@ describe("handling pickup digit trajectory", () => {
         nclose(closedInPlace.time, liftedInPlace.time, CLOCK_ERROR) &&
         !inPlace.events.some((event) => event.name === "liftOff") &&
         inPlace.holds[0]?.prop === PARAMS.prop, "zero lift closes and keeps the grip without a lift-off");
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanHandling.pickUp({
+    const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanHandling.pickUp({
           ...context,
           params: { ...PARAMS, lift: -1e-6 },
         }),
     );
-    assert.deepStrictEqual([refused?.kind, refused?.axis, refused?.feasible], [
+    assert.deepStrictEqual([refused.kind, refused.axis, refused.feasible], [
         "parameter",
         "lift",
         { kind: "range", minimum: 0, maximum: null, unit: "m" },
       ], "negative lift refuses on the lift parameter");
-    const steadying: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanHandling.pickUp({
+    const steadying: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanHandling.pickUp({
           ...context,
           entry: { ...context.entry, holds: { left: PARAMS.prop } },
         }),
     );
-    assert.deepStrictEqual([steadying?.kind, steadying?.axis, steadying?.feasible], ["parameter", "lift", { kind: "range", minimum: 0, maximum: 0, unit: "m" }], "the steadying hand admits only zero lift");
+    assert.deepStrictEqual([steadying.kind, steadying.axis, steadying.feasible], ["parameter", "lift", { kind: "range", minimum: 0, maximum: 0, unit: "m" }], "the steadying hand admits only zero lift");
+    const supported: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.pickUp({
+      ...context,
+      params: { ...context.params, lift: 0 },
+      entry: { ...context.entry, holds: { left: PARAMS.prop } },
+    }));
+    assert.equal(supported.holds[0]?.side, "right", "the free hand keeps the new grip");
+    assert.equal(supported.holds[0]?.prop, PARAMS.prop);
+    assert.deepEqual(
+      supported.contacts.find(({ part, kind }) => part === "rightHand" && kind === "grip")?.support,
+      { kind: "prop", subject: PARAMS.prop, carries: false },
+      "the steadying window leaves the carry with the original hand",
+    );
   });
 });
 
@@ -1122,12 +1128,12 @@ describe("handling put down plan", () => {
           {
             ...AutoMovieMotionHumanObject.prop(
               "carton",
-              AutoMovieArchetypeBox.create({
+              requireArchetypeFixture(AutoMovieArchetypeBox.create({
                 width: 0.43,
                 height: 0.33,
                 depth: 0.36,
                 sideHandles: true,
-              }),
+              })),
               { at: { x: 0, y: 0.8, z: 0.45 }, yaw: 0 },
             ),
             held: { subject: "mover", side: "left", site: "left" },
@@ -1233,7 +1239,7 @@ describe("handling selective set down", () => {
   /** Stage the bench, the three dice and the episode chains once for the describe. */
   async function prepareStage() {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const bench = AutoMovieArchetypeTable.create({ kind: "workbench" });
+    const bench = requireArchetypeFixture(AutoMovieArchetypeTable.create({ kind: "workbench" }));
     const benchAt: IAutoMovieVector3 = { x: 0, y: 0, z: 0.72 };
     const top: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       benchAt,
@@ -1299,7 +1305,7 @@ describe("handling selective set down", () => {
         },
       });
     const staged: AutoMovieMotionHumanChain =
-      AutoMovieMotionHumanSelectiveSetDown.stage(params).chain;
+      requireMotionValue(AutoMovieMotionHumanSelectiveSetDown.stage(params)).chain;
     function film(
       composition: IAutoMovieComposition,
       props: readonly IAutoMovieMotionHumanProp[],
@@ -1378,19 +1384,20 @@ describe("handling selective set down", () => {
       { type: "sequence", parts: [lead.node, staged.node, follow.node] },
       [tabletop, selected, retained, other],
     );
-    const retainedGrip: number = performance.time({
+    assert.deepEqual(performance.errors, []);
+    const retainedGrip: number = requireMotionValue(performance.time({
       of: params.id,
       event: "retainedGrip",
-    });
-    const selectedGrip: number = performance.time({
+    }));
+    const selectedGrip: number = requireMotionValue(performance.time({
       of: params.id,
       event: "selectedGrip",
-    });
-    const settled: number = performance.time({ of: params.id, event: "settled" });
-    const released: number = performance.time({
+    }));
+    const settled: number = requireMotionValue(performance.time({ of: params.id, event: "settled" }));
+    const released: number = requireMotionValue(performance.time({
       of: params.id,
       event: "release",
-    });
+    }));
     const action: IAutoMovieMotionHumanSegment = performance
       .segments(params.performer)
       .find((segment) => segment.id === params.id)!;
@@ -1559,7 +1566,7 @@ describe("handling selective set down", () => {
     const centre: IAutoMovieVector3 = AutoMovieEngineRigidTransform
       .prepareCompose(landed)(selectedShape.transform).position;
     const mark: IAutoMovieVector3 = AutoMovieEngineRigidTransform
-      .prepareCompose(performance.site(tabletop.subject, "top")(settled))({
+      .prepareCompose(requireMotionValue(performance.site(tabletop.subject, "top")(settled)))({
         position: params.table.mark,
         rotation: AutoMovieEngineQuaternion.identity(),
       }).position;
@@ -1621,15 +1628,13 @@ describe("handling selective set down", () => {
    */
   test("A missing or oversized loose item and a second item in an occupied hand are refused", async () => {
     const { tabletop, selected, retained, base, staged, film } = await stage();
-    assert.throws(
-      () => film(take(take(base, selected, "right"), retained, "right").node,
-        [tabletop, selected, retained]),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "hand" &&
-        error.reason.includes("right hand, which holds chosen") &&
-        error.feasible?.kind === "alternatives" &&
-        error.feasible.values.includes("left"),
+    const occupied = film(take(take(base, selected, "right"), retained, "right").node,
+      [tabletop, selected, retained]).errors[0];
+    assert.ok(
+      occupied?.axis === "hand" &&
+      occupied.reason.includes("right hand, which holds chosen") &&
+      occupied.feasible?.kind === "alternatives" &&
+      occupied.feasible.values.includes("left"),
     );
     const retainedShape: IAutoMoviePhysicalShape = retained.shapes![0]!;
     assert.ok(retainedShape.kind === "box");
@@ -1646,8 +1651,16 @@ describe("handling selective set down", () => {
         },
       ],
     };
-    for (const unavailable of [[tabletop, selected], [tabletop, selected, oversized]])
-      assert.throws(() => film(staged.node, unavailable), AutoMovieMotionHumanRefusal);
+    const missing: AutoMovieMotionHumanPerformance = film(staged.node, [tabletop, selected]);
+    assert.equal(missing.errors.length, 1);
+    assert.equal(missing.errors[0]?.kind, "affordance");
+    assert.equal(missing.errors[0]?.axis, "prop");
+    assert.equal(missing.errors[0]?.value, retained.subject);
+    assert.deepEqual(missing.schedule.entries, []);
+    assert.deepEqual(missing.prop(selected.subject)(0), selected.frame);
+    const refused = film(staged.node, [tabletop, selected, oversized]).errors[0];
+    assert.ok(refused?.kind === "affordance" && refused.axis.startsWith("selectiveSetDown."),
+      "the oversized item still has no admissible acquisition");
   });
 
   /**
@@ -1672,7 +1685,7 @@ describe("handling selective set down", () => {
         },
       },
     };
-    const peeled: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHandling.pickUp(
+    const peeled: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.pickUp(
       motionActionContext(
         body,
         { prop: stackTop.subject, handle: "grip", hand: "left" } satisfies IAutoMovieMotionHumanPickUp.IParams,
@@ -1684,7 +1697,7 @@ describe("handling selective set down", () => {
           },
         },
       ),
-    );
+    ));
     assert.ok(
       peeled.contacts.some((contact): boolean =>
         contact.part === "leftHand" &&
@@ -1713,12 +1726,12 @@ describe("handling take from carrier plan", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const carton: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "carton",
-      AutoMovieArchetypeBox.create({
+      requireArchetypeFixture(AutoMovieArchetypeBox.create({
         width: 0.43,
         height: 0.33,
         depth: 0.36,
         sideHandles: true,
-      }),
+      })),
       { at: { x: 0, y: 0.8, z: 0.37 }, yaw: 0 },
     );
     const params: IAutoMovieMotionHumanPickUp.IParams = {
@@ -1732,19 +1745,19 @@ describe("handling take from carrier plan", () => {
       at: { x: -0.57, y: 0, z: 0 },
     });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanHandling.takeFromCarrier(context);
+      requireMotionValue(AutoMovieMotionHumanHandling.takeFromCarrier(context));
     assert.deepStrictEqual([motion.decisive, ...motion.holds.map(({ side, prop }) => [side, prop])], ["gripClosed", ["left", "carton"]], "take records closure and retains the carton");
     assert.deepStrictEqual(motion.interrupts.stand?.map(({ window, keep }) => [window.start, keep]), [
         [0, undefined],
         ["gripClosed", ["grip"]],
       ], "the standing cut takes the closed grip");
     assert.deepStrictEqual(motion.interrupts.walk?.[0]?.window.start, "lifted", "walking still waits for lift");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHandling.takeFromCarrier({
           ...context,
           params: { ...params, lift: -0.01 },
         }),
-      )?.axis, "lift", "negative lift stays refused");
+      ).axis, "lift", "negative lift stays refused");
   });
 });
 
@@ -1759,12 +1772,12 @@ describe("handling take from carrier plan", () => {
 describe("handling side handle rails", () => {
   test("closes the pads onto either carton rail without entering it on the way in", () => {
     const { body } = FamilyCaseKit.body("m-average");
-    const model = AutoMovieArchetypeBox.create({
+    const model = requireArchetypeFixture(AutoMovieArchetypeBox.create({
       width: 0.43,
       height: 0.33,
       depth: 0.36,
       sideHandles: true,
-    });
+    }));
     const rails = model
       .shapes()
       .filter(({ id }) => id === "left-handle" || id === "right-handle");
@@ -1810,11 +1823,11 @@ describe("handling side handle rails", () => {
           .play({
             name: "stand",
             template: (context: IAutoMovieMotionHumanActionContext<{ hold: number }>) => {
-              const phases = AutoMovieMotionHumanPhases.sequence(context, {
+              const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
                 phases: [{ name: "hold", length: context.params.hold, fixed: true }],
-              });
+              }));
               const base = AutoMovieMotionHumanBase.entered(context, { phases });
-              return AutoMovieMotionHumanAuthoring.prepare(context, {
+              return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
                 phases,
                 base: {
                   ...base,
@@ -1826,13 +1839,13 @@ describe("handling side handle rails", () => {
                   contacts: base.contacts.filter(({ part }) => part !== `${hand}Hand`),
                 },
                 parts: [],
-              });
+              }));
             },
             params: { hold: 0.2 },
           }).node,
       });
-      const closed: number = film.time({ of: "grasp", event: "gripClosed" });
-      const centre: IAutoMovieVector3 = film.site("carton", site)(closed).position;
+      const closed: number = requireMotionValue(film.time({ of: "grasp", event: "gripClosed" }));
+      const centre: IAutoMovieVector3 = requireMotionValue(film.site("carton", site)(closed)).position;
       const gapOf = (point: IAutoMovieVector3): number =>
         Math.hypot(
           point.x - centre.x,

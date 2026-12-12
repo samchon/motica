@@ -12,15 +12,31 @@ export interface IAutoMovieRecoveryMeshFrontierInput {
   /** Exact source and input binding expected in every journal. */
   expectedBinding: object;
 
-  /** Positive maximum journal population. */
+  /**
+   * Positive maximum journal population.
+   *
+   * @exclusiveMinimum 0
+   */
   maxJournals: number;
 
-  /** Positive maximum fragment population. */
+  /**
+   * Positive maximum fragment population.
+   *
+   * @exclusiveMinimum 0
+   */
   maxFragments: number;
 
-  /** Positive byte limit per journal. */
+  /**
+   * Positive byte limit per journal.
+   *
+   * @exclusiveMinimum 0
+   */
   maxJournalBytes: number;
 
-  /** Positive byte limit per fragment. */
+  /**
+   * Positive byte limit per fragment.
+   *
+   * @exclusiveMinimum 0
+   */
   maxFragmentBytes: number;
 }

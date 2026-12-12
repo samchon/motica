@@ -19,7 +19,7 @@ import { AutoMovieMotionHumanVerdicts } from "../../../../index";
  * @param take The placed performance.
  * @evidence contracts/development/common.md#meaningful-documentation States the report read, its rate, the windows and the failure message.
  * @evidence contracts/development/implementation.md#principled-implementation Delegates to HumanVerdicts, the motions package's own report of continuity, contact, range and interpenetration, over spans that overlap by more than two frames as its span contract requires.
- * @evidence contracts/development/implementation.md#clear-and-simple-structure One shared assertion for every sport play take.
+ * @evidence contracts/development/implementation.md#clear-and-simple-structure The full-take witness suites share one verdict assertion.
  * @evidence contracts/development/implementation.md#prohibited-implementation-shortcuts No check of its own and no relaxed limit: the report's limits apply over every action.
  * @evidence contracts/development/implementation.md#efficient-algorithms Merges the performers' acting windows once and reads one report per merged window at 24 Hz.
  * @evidenceExclude contracts/development/implementation.md#reuse-equivalent-work Nothing is cached.
@@ -47,6 +47,7 @@ export function assertTakeClean(
       }),
     )
     .sort((a: IWindow, b: IWindow): number => a.start - b.start);
+  assert.ok(acting.length > 0, `${label} must play at least one action`);
   const windows: IWindow[] = [];
   for (const window of acting) {
     const last: IWindow | undefined = windows.at(-1);

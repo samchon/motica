@@ -184,36 +184,30 @@ describe("geometry numeric admission", () => {
     const boundary = [highest - 2, highest - 1, highest];
     assert.deepStrictEqual(
       [
-        geometry.selectTriangleRegion({ indices: boundary, boundary }),
+        geometry.selectTriangleRegion({ indices: boundary, boundary }).value,
         geometry.selectTriangleRegion({
           indices: [0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3],
           boundary: [0, 2, 1],
-        }),
+        }).value,
       ],
       [[0], [0]],
       "admitted open surface identities and closed boundary",
     );
-    assert(
-      throwsError(
-        () =>
-          geometry.selectTriangleRegion({
-            indices: [-1, 1, 2],
-            boundary: [0, 1, 2],
-          }),
-        "nonnegative indices",
-      ),
-      "negative triangle region identity",
-    );
-    assert(
-      throwsError(
-        () =>
-          geometry.selectTriangleRegion({
-            indices: [0, 1, 2],
-            boundary: [0, 1, -1],
-          }),
-        "nonnegative indices",
-      ),
-      "negative boundary identity in valid triangle region",
-    );
+    const badIndices = geometry.selectTriangleRegion({
+      indices: [-1, 1, 2],
+      boundary: [0, 1, 2],
+    });
+    assert.ok(!badIndices.success);
+    assert.equal(badIndices.value, null);
+    assert.equal(badIndices.errors[0]?.path, "$input.indices");
+    assert.match(badIndices.errors[0]!.reason, /nonnegative indices/);
+    const badBoundary = geometry.selectTriangleRegion({
+      indices: [0, 1, 2],
+      boundary: [0, 1, -1],
+    });
+    assert.ok(!badBoundary.success);
+    assert.equal(badBoundary.value, null);
+    assert.equal(badBoundary.errors[0]?.path, "$input.boundary");
+    assert.match(badBoundary.errors[0]!.reason, /nonnegative indices/);
   });
 });

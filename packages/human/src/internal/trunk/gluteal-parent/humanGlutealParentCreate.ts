@@ -12,9 +12,10 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionView,
   IAutoMovieHumanGlutealParent,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieRootSearch,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanResultFailure } from "../../result/humanResultFailure";
@@ -31,18 +32,26 @@ import { humanGlutealParentTrunkChord } from "./humanGlutealParentTrunkChord";
 export function humanGlutealParentCreate(
   trunk: IAutoMovieViewPart,
   leg: IAutoMovieHumanGlutealParent.ICreateLeg,
-): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent> {
-  const upperResult: IAutoMovieResult<HumanGlutealParentField> = humanGlutealParentPrepare(
+): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent, IAutoMovieGeometryError, null> {
+  const upperResult: IAutoMovieResult<
+    HumanGlutealParentField,
+    IAutoMovieGeometryError,
+    null
+  > = humanGlutealParentPrepare(
     trunk,
   );
   if (!upperResult.success) return upperResult;
-  const lowerResult: IAutoMovieResult<HumanGlutealParentField> = humanGlutealParentPrepare(
+  const lowerResult: IAutoMovieResult<
+    HumanGlutealParentField,
+    IAutoMovieGeometryError,
+    null
+  > = humanGlutealParentPrepare(
     leg.part,
   );
   if (!lowerResult.success) return lowerResult;
   const upper: HumanGlutealParentField = upperResult.value;
   const lower: HumanGlutealParentField = lowerResult.value;
-  const readerResult: IAutoMovieResult<ChordReader> = legReader(
+  const readerResult: IAutoMovieResult<ChordReader, IAutoMovieGeometryError, null> = legReader(
     lower,
     leg.view,
   );
@@ -56,11 +65,11 @@ export function humanGlutealParentCreate(
       chord(
         y: number,
         z: number,
-      ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]> {
-        const a: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]> =
+      ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> {
+        const a: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> =
           humanGlutealParentTrunkChord(upper, y, z);
         if (!a.success) return a;
-        const b: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]> =
+        const b: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> =
           lowerReader(y, z);
         if (!b.success) return b;
         return { success: true, value: unite([...a.value, ...b.value]) };
@@ -81,10 +90,14 @@ const BRACKETS: number = 16;
 function legReader(
   field: HumanGlutealParentField,
   view: IAutoMovieConstructionView,
-): IAutoMovieResult<ChordReader> {
+): IAutoMovieResult<ChordReader, IAutoMovieGeometryError, null> {
   if (view.axis.type !== "jointed")
     return humanResultFailure(
       `${field.part.name}: gluteal contact needs the actual jointed leg declaration.`,
+      "$input.view.axis",
+      view.axis.type,
+      "the actual jointed leg declaration",
+      "construction",
     );
   const centres: Vec3[] = view.axis.centres.map(
     AutoMovieEngineConstructionViews.point,
@@ -100,12 +113,18 @@ function legReader(
   if (!runsResult.success) return runsResult;
   const runs: typeof runsResult.value = runsResult.value;
   if (runs[1] === undefined || centres[2] === undefined)
-    return humanResultFailure(`${field.part.name}: no actual proximal femur path.`);
+    return humanResultFailure(
+      `${field.part.name}: no actual proximal femur path.`,
+      "$input.view.axis",
+      view.axis,
+      "an admitted proximal femur path",
+      "construction",
+    );
   const domain: [number, number] = [
     field.source.domain[0],
     Math.min(field.source.domain[1], runs[1].end),
   ];
-  const boundsResult: IAutoMovieResult<[number, number]> = apBounds(
+  const boundsResult: IAutoMovieResult<[number, number], IAutoMovieGeometryError, null> = apBounds(
     field,
     domain,
     centres.slice(0, 3),
@@ -115,12 +134,12 @@ function legReader(
   function chords(
     y: number,
     z: number,
-  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]> {
-    const cache: Map<number, IAutoMovieResult<Reading | null>> = new Map();
-    function evaluate(x: number): IAutoMovieResult<Reading | null> {
-      const cached: IAutoMovieResult<Reading | null> | undefined = cache.get(x);
+  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> {
+    const cache: Map<number, IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null>> = new Map();
+    function evaluate(x: number): IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> {
+      const cached: IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> | undefined = cache.get(x);
       if (cached !== undefined) return cached;
-      const value: IAutoMovieResult<Reading | null> = radial(
+      const value: IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> = radial(
         field,
         [x, y, z],
         domain,
@@ -135,7 +154,7 @@ function legReader(
     );
     const readings: IBracketReading[] = [];
     for (const x of starts) {
-      const value: IAutoMovieResult<Reading | null> = evaluate(x);
+      const value: IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> = evaluate(x);
       if (!value.success) return value;
       readings.push({ x, value: value.value });
     }
@@ -152,7 +171,7 @@ function legReader(
       // A failed or empty reading has no residual and stops the root search.
       const found: IAutoMovieRootSearch = AutoMovieEngineIllinois.search(
         (x: number): number | null => {
-          const at: IAutoMovieResult<Reading | null> = evaluate(x);
+          const at: IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> = evaluate(x);
           return at.success && at.value !== null ? at.value.residual : null;
         },
         a.x,
@@ -160,14 +179,24 @@ function legReader(
         HUMAN_GLUTEAL_PARENT_TOLERANCE,
         100,
       );
-      if (!found.success && found.type === "evaluation")
+      if (typeof found.value !== "number" && found.value.type === "evaluation")
         return humanResultFailure(
           `${field.part.name}: AP contact has no admitted source residual.`,
+          "$input.z",
+          { y, z, bracket: [a.x, b.x] },
+          "an admitted AP residual inside the bracket",
+          "construction",
         );
-      if (!found.success)
-        return humanResultFailure(`${field.part.name}: AP contact root did not converge.`);
+      if (!found.success || typeof found.value !== "number")
+        return humanResultFailure(
+          `${field.part.name}: AP contact root did not converge.`,
+          "$input.z",
+          { y, z, bracket: [a.x, b.x] },
+          "an AP root that converges within the bracket",
+          "construction",
+        );
       const root: number = found.value;
-      const at: IAutoMovieResult<Reading | null> = evaluate(root);
+      const at: IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> = evaluate(root);
       if (
         !at.success ||
         at.value === null ||
@@ -175,6 +204,10 @@ function legReader(
       )
         return humanResultFailure(
           `${field.part.name}: AP contact has no admitted source residual.`,
+          "$input.z",
+          { y, z, root },
+          "an admitted source residual at the AP root",
+          "construction",
         );
       if (
         !intersections.some(
@@ -189,10 +222,18 @@ function legReader(
     if (intersections.length === 0)
       return humanResultFailure(
         `${field.part.name}: bounded AP search has no admitted contact bracket; absence is not established.`,
+        "$input.z",
+        { y, z, bounds },
+        "an admitted intersection bracket",
+        "construction",
       );
     if (intersections.length % 2 !== 0)
       return humanResultFailure(
         `${field.part.name}: AP contact leaves its proximal source domain or has an unresolved tangency.`,
+        "$input.z",
+        { y, z, intersections: intersections.length },
+        "an even set of resolved AP crossings",
+        "construction",
       );
     const out: IAutoMovieHumanGlutealParent.IChord[] = [];
     for (let i: number = 0; i < intersections.length; i += 2)
@@ -210,7 +251,7 @@ function radial(
   field: HumanGlutealParentField,
   point: Vec3,
   domain: [number, number],
-): IAutoMovieResult<Reading | null> {
+): IAutoMovieResult<Reading | null, IAutoMovieGeometryError, null> {
   function plane(station: number): number {
     const frame: ReturnType<IAutoMovieViewPart["axis"]["at"]> =
       field.part.axis.at(station);
@@ -222,7 +263,13 @@ function radial(
   const a: number = plane(domain[0]);
   const b: number = plane(domain[1]);
   if (Math.abs(a) === Infinity || Math.abs(b) === Infinity)
-    return humanResultFailure(`${field.part.name}: overflowed original path projection.`);
+    return humanResultFailure(
+      `${field.part.name}: overflowed original path projection.`,
+      "$input.point",
+      { point, domain },
+      "a representable normal-plane projection",
+      "construction",
+    );
   if (a * b > 0) return { success: true, value: null };
   const station: number | null = AutoMovieEngineIllinois.root(
     plane,
@@ -234,6 +281,10 @@ function radial(
   if (station === null || Math.abs(plane(station)) > HUMAN_GLUTEAL_PARENT_TOLERANCE)
     return humanResultFailure(
       `${field.part.name}: no admitted original source-plane projection.`,
+      "$input.point",
+      { point, domain },
+      "an admitted source-plane intersection",
+      "construction",
     );
   const frame: ReturnType<IAutoMovieViewPart["axis"]["at"]> =
     field.part.axis.at(station);
@@ -251,12 +302,15 @@ function radial(
       value: { residual: Math.hypot(u, v), station, phase },
     };
   try {
-    const local: [number, number] =
-      AutoMovieEngineLoftSectionNative.point(values)(phase);
+    const prepared: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
+      AutoMovieEngineLoftSectionNative.point(values);
+    if (!prepared.success) return prepared;
+    const sampled: ReturnType<typeof prepared.value> = prepared.value(phase);
+    if (!sampled.success) return sampled;
     return {
       success: true,
       value: {
-        residual: Math.hypot(u, v) - Math.hypot(...local),
+        residual: Math.hypot(u, v) - Math.hypot(...sampled.value),
         station,
         phase,
       },
@@ -264,6 +318,10 @@ function radial(
   } catch (error: unknown) {
     return humanResultFailure(
       `${field.part.name}: ${error instanceof Error ? error.message : String(error)}`,
+      "$input.point",
+      { point, station, phase },
+      "an admitted source profile at the projection",
+      "construction",
     );
   }
 }
@@ -276,7 +334,7 @@ function apBounds(
   field: HumanGlutealParentField,
   domain: [number, number],
   centres: Vec3[],
-): IAutoMovieResult<[number, number]> {
+): IAutoMovieResult<[number, number], IAutoMovieGeometryError, null> {
   let radius: number = 0;
   for (const outline of field.source.extents) {
     const stations: number[] = [
@@ -354,7 +412,7 @@ interface Reading {
 type ChordReader = (
   y: number,
   z: number,
-) => IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]>;
+) => IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null>;
 
 /**
  * One AP bracket start with its reading, or null where the plane misses.

@@ -4,11 +4,13 @@ import type {
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionPose,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { entityFromModel as entityFromModelInternal } from "../internal/entity-preparation/entityFromModel";
 import { prepareEntity as prepareEntityInternal } from "../internal/entity-preparation/prepareEntity";
 import { prepareEntityDraw as prepareEntityDrawInternal } from "../internal/entity-preparation/prepareEntityDraw";
+import { prepareEntityDrawFromLinks as prepareEntityDrawFromLinksInternal } from "../internal/entity-preparation/prepareEntityDrawFromLinks";
 import { prepareEntityReader as prepareEntityReaderInternal } from "../internal/entity-reader/prepareEntityReader";
 
 /**
@@ -58,7 +60,9 @@ export namespace AutoMovieEngineEntity {
    * Use it to show a non-human law's plan, such as `AutoMovieMotionLegged.move`
    * or `AutoMovieMotionVehicle.drive`: the plan gives the pose, this gives the
    * model to render, and the pose's `root` gives where to place it. Only parts
-   * listed in the entity's link bodies (`IAutoMovieLinkBody.parts`) move.
+   * listed in the entity's link bodies (`IAutoMovieLinkBody.parts`) move. A
+   * part-skinned part (`IAutoMovieMesh.partSkin`) deforms by its joint parts
+   * from where the model has it, so no link body may list it.
    *
    * @example
    *   const prepared = AutoMovieEngineEntity.prepare(entity);
@@ -71,13 +75,29 @@ export namespace AutoMovieEngineEntity {
    * @param prepared The model's entity, prepared.
    * @returns The reader of the pose to draw at, its `root` ignored: a new model,
    *   its parts moved; the input is unchanged.
-   * @throws {RangeError} As `prepared.pose` refuses the pose.
+   * @throws {RangeError} When a link body lists a part-skinned part, or as
+   *   `prepared.pose` refuses the pose.
    */
   export function prepareDraw<Link extends string, Site extends string>(
     model: IAutoMovieModel,
     prepared: IAutoMovieEntity.IPrepared<Link, Site>,
   ): (pose: IAutoMovieMotionPose<Link>) => IAutoMovieModel {
     return prepareEntityDrawInternal(model, prepared);
+  }
+
+  /**
+   * Prepare drawing from already resolved model-local entity links.
+   *
+   * Use the same neutral links as the caller's other rest readers, with the root
+   * at the model origin. Resolve each sampled pose with the same model-local
+   * root so the returned model can share that sample's sites and effectors.
+   */
+  export function prepareDrawFromLinks<Link extends string, Site extends string>(
+    model: IAutoMovieModel,
+    entity: IAutoMovieEntity<Link, Site>,
+    rest: Readonly<Record<Link, IAutoMovieRigidTransform>>,
+  ): (links: Readonly<Record<Link, IAutoMovieRigidTransform>>) => IAutoMovieModel {
+    return prepareEntityDrawFromLinksInternal(model, entity, rest);
   }
 
   /**

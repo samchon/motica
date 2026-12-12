@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
@@ -20,11 +21,12 @@ import {
   AutoMovieMotionHumanBar,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanObject,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 /** Seconds of agreement between an authored and a planned instant. */
 const SECONDS: number = 1e-6;
@@ -51,16 +53,16 @@ async function athlete<P extends object>(
   const props: IAutoMovieMotionHumanProp[] = [
     AutoMovieMotionHumanObject.prop(
       "bar",
-      AutoMovieArchetypePullUpBar.create({ kind: "gym", height: BAR_HEIGHT, length: 1.2 }),
+      requireArchetypeFixture(AutoMovieArchetypePullUpBar.create({ kind: "gym", height: BAR_HEIGHT, length: 1.2 })),
       { at: { x: 0, y: 0, z: 0 }, yaw: 0, fixed: true },
     ),
     AutoMovieMotionHumanObject.prop(
       "dips",
-      AutoMovieArchetypeParallelBars.create({
+      requireArchetypeFixture(AutoMovieArchetypeParallelBars.create({
         kind: "dipStation",
         height: DIPS.height,
         spacing: DIPS.spacing,
-      }),
+      })),
       { at: { x: 0, y: 0, z: 0 }, yaw: 0, fixed: true },
     ),
   ];
@@ -135,7 +137,7 @@ describe("AutoMovieMotionHumanBar", () => {
       bar: { type: "site", entity: "bar", site: "bar" },
       count: 2,
     });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanBar.pullUp(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanBar.pullUp(context));
     const cues: [string, number][] = [
       ["grip", 1],
       ["hang", 1.6],
@@ -197,7 +199,7 @@ describe("AutoMovieMotionHumanBar", () => {
       grip: "underhand",
       stay: true,
     });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanBar.pullUp(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanBar.pullUp(context));
     assert.ok(nclose(plan.end, 4.1, SECONDS), "the set ends hanging at bottom1, 4.1 s");
     assert.equal(at(plan, "stood"), -1, "a staying set does not stand");
     const sample = sampler(context, plan);
@@ -212,7 +214,7 @@ describe("AutoMovieMotionHumanBar", () => {
       bar: { type: "site", entity: "bar", site: "bar" },
       count: 1,
     });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanBar.hangingKneeRaise(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanBar.hangingKneeRaise(context));
     assert.ok(nclose(at(plan, "raised1"), 2.6, SECONDS) && nclose(at(plan, "lowered1"), 3.6, SECONDS), "raised at 2.6 s, lowered at 3.6 s");
     const sample = sampler(context, plan);
     const raised: IAutoMovieResolvedBones = sample(2.6);
@@ -227,7 +229,7 @@ describe("AutoMovieMotionHumanBar", () => {
       right: { type: "site", entity: "dips", site: "barRight" },
       count: 2,
     });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanBar.dip(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanBar.dip(context));
     const cues: [string, number][] = [
       ["grip", 1],
       ["support", 1.6],
@@ -262,7 +264,7 @@ describe("AutoMovieMotionHumanBar", () => {
       count: 1,
       stay: true,
     });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanBar.supportedKneeRaise(context);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanBar.supportedKneeRaise(context));
     assert.ok(nclose(plan.end, 3.6, SECONDS), "the set ends in the support at lowered1, 3.6 s");
     const raised: IAutoMovieResolvedBones = sampler(context, plan)(2.6);
     assert.ok(nclose(joint(raised, "rightLowerLeg").y, joint(raised, "rightUpperLeg").y, 0.15), "the thigh is level at raised1");
@@ -274,8 +276,8 @@ describe("AutoMovieMotionHumanBar", () => {
         bar: { type: "site", entity: "bar", site: "bar" },
         count,
       });
-      const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
+      const refused: HumanMotionAbort | null = captureRefusal(
+        isHumanMotionAbort,
         () => AutoMovieMotionHumanBar.pullUp(context),
       );
       assert.deepEqual([refused?.kind, refused?.axis], ["parameter", "count"], `count ${count}`);

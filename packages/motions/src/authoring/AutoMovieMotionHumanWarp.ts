@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanWarp,
 } from "@automovie/interface";
 
@@ -60,19 +59,13 @@ export namespace AutoMovieMotionHumanWarp {
    * @returns The part: a root track from the opening instant to the action's
    *   end, and a limb track for each limb a part beneath holds in the world
    *   and no contact pins, claiming no channel, emitting no events and
-   *   reporting no defaults.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `time`) when the
-   *   landing instant is not after the opening instant (fix: name a landing
-   *   instant after the opening instant); `parameter` (axis `mask`) for a
-   *   weight outside [0, 1] (fix: give every translation and rotation weight
-   *   in [0, 1]); `parameter` (axis `mask.rotationRate`) for a rotation rate
-   *   below 1 (fix: give a rotation rate of 1 or more). A limb key the limb
-   *   cannot take refuses with the limb fit's kind, its axis under `keys[i]`.
+   *   reporting no defaults, or findings for the window, mask, rotation rate
+   *   or a limb key. A limb key reports the fit's finding under `keys[i]`.
    */
   export function root<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWarp.IRoot<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanWarpRoot<Instant>> {
     return prepareHumanWarpRoot(context, props);
   }
 
@@ -107,21 +100,14 @@ export namespace AutoMovieMotionHumanWarp {
    *   the mode and the mask.
    * @returns The part: one limb track on the effector's arm or leg from the
    *   opening instant to the action's end, claiming no channel, emitting no
-   *   events and reporting no defaults.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `time`) when the
-   *   landing instant is not after the opening instant (fix: name a landing
-   *   instant after the opening instant); `parameter` (axis `effector`) for
-   *   an effector that is not a hand or a foot (fix: warp a hand or a foot,
-   *   or warp the root with a point); `parameter` (axis `mask`) for a weight
-   *   outside [0, 1] (fix: give every translation weight in [0, 1]). `reach`
-   *   (axis `target`) when re-aiming cannot place a key within its bound.
-   *   `parameter` (axis `to`) when film refinement cannot resolve the path.
-   *   A limb fit can also refuse an unreachable key on its own constraint.
+   *   events and reporting no defaults, or findings for the window, the
+   *   effector, the mask, the limb fit or film refinement. The result retains
+   *   the verified opening portion of a fitted limb track when available.
    */
   export function effector<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWarp.IEffector<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanWarpEffector<Instant>> {
     return prepareHumanWarpEffector(context, props);
   }
 }

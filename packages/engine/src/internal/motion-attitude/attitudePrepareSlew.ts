@@ -1,6 +1,7 @@
 import type {
   IAutoMovieMotionProfile,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -8,12 +9,15 @@ import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion"
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionAttitude } from "../../motion/AutoMovieEngineMotionAttitude";
 import { AutoMovieEngineMotionProfile } from "../../motion/AutoMovieEngineMotionProfile";
+import type { IAutoMovieEngineKernelError } from "../../motion/IAutoMovieEngineKernelError";
 
 /**
  * Turns a body between two attitudes about one fixed axis, from rest to rest
  * and within its limits.
  */
-export function attitudePrepareSlew(props: AutoMovieEngineMotionAttitude.ISlew): AutoMovieEngineMotionAttitude.ISlewPlan {
+export function attitudePrepareSlew(
+  props: AutoMovieEngineMotionAttitude.ISlew,
+): IAutoMovieResult<AutoMovieEngineMotionAttitude.ISlewPlan, IAutoMovieEngineKernelError<AutoMovieEngineMotionProfile.ProfileRefusal>, null> {
   const start: IAutoMovieQuaternion = AutoMovieEngineQuaternion.normalize(
     props.from,
   );
@@ -33,7 +37,7 @@ export function attitudePrepareSlew(props: AutoMovieEngineMotionAttitude.ISlew):
     (2 * Math.atan2(sine, sign * turn.w)) / AutoMovieEngineQuaternion.DEG2RAD;
   const about: (angleDeg: number) => IAutoMovieQuaternion =
     AutoMovieEngineQuaternion.prepareAxisAngle(axis);
-  const profile: IAutoMovieMotionProfile.IPlan =
+  const planned: ReturnType<typeof AutoMovieEngineMotionProfile.prepare> =
     AutoMovieEngineMotionProfile.prepare({
       type: "jerk-limited",
       from: 0,
@@ -43,7 +47,9 @@ export function attitudePrepareSlew(props: AutoMovieEngineMotionAttitude.ISlew):
       acceleration: props.acceleration,
       jerk: props.jerk,
     });
-  return {
+  if (!planned.success) return planned;
+  const profile: IAutoMovieMotionProfile.IPlan = planned.value;
+  return { ...planned, value: {
     start: profile.start,
     end: profile.end,
     angle,
@@ -59,5 +65,5 @@ export function attitudePrepareSlew(props: AutoMovieEngineMotionAttitude.ISlew):
         ),
       };
     },
-  };
+  } };
 }

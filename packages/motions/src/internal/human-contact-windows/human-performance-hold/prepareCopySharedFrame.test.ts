@@ -5,9 +5,9 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 import { prepareCopySharedFrame } from "./prepareCopySharedFrame";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareCopySharedFrame", () => {
   test("isolates both records returned by a re-used rigid-frame reader", () => {
@@ -15,35 +15,37 @@ describe("prepareCopySharedFrame", () => {
       position: { x: 0, y: 1, z: 2 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
     };
-    const read = prepareCopySharedFrame(episode((time) => {
+    const read: ReturnType<typeof prepareCopySharedFrame> = prepareCopySharedFrame(episode((time: number): IAutoMovieRigidTransform => {
       source.position.x = time;
       return source;
     }));
 
-    const held = read(2);
+    const held: IAutoMovieRigidTransform = requireMotionValue(read(2));
     held.position.y = 9;
     held.rotation.w = 0;
-    assert.deepEqual(read(1), {
+    assert.deepEqual(requireMotionValue(read(1)), {
       position: { x: 1, y: 1, z: 2 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
     });
     assert.equal(held.position.x, 2);
-    assert.equal(read(2).position.x, 2);
+    assert.equal(requireMotionValue(read(2)).position.x, 2);
   });
 
   test("rejects a non-unit rotation on the shared prop's input axis", () => {
-    const read = prepareCopySharedFrame(episode(() => ({
+    const read: ReturnType<typeof prepareCopySharedFrame> = prepareCopySharedFrame(episode((): IAutoMovieRigidTransform => ({
       position: { x: 0, y: 1, z: 2 },
       rotation: { x: 0, y: 0, z: 0, w: 2 },
     })));
 
-    assert.throws(() => read(2), (error: unknown): boolean => {
-      assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-      assert.equal(error.kind, "parameter");
-      assert.equal(error.axis, "sharedCarry.carton");
-      assert.equal(error.value, "carton");
-      return true;
-    });
+    const rejected: ReturnType<typeof read> = read(2);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    const [error]: typeof rejected.errors = rejected.errors;
+    assert.equal(error?.kind, "parameter");
+    assert.equal(error?.axis, "sharedCarry.carton");
+    assert.equal(error?.value, "carton");
+    assert.equal(error?.location?.filmTime, 2);
+    assert.deepEqual(error?.location?.point, { x: 0, y: 1, z: 2 });
   });
 });
 

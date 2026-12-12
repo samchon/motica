@@ -17,6 +17,7 @@ import {
   type IAutoMovieBeatEndActorState,
   type IAutoMovieCompileLaunch,
   type IAutoMovieCompiledPerformance,
+  type IAutoMovieConstraintError,
   type IAutoMovieGait,
   type IAutoMovieKeyframe,
   type IAutoMovieLaunchResult,
@@ -105,6 +106,7 @@ export namespace AutoMovieEnginePerformance {
     }
     function bindPrevious(
       previous: IAutoMovieBeatEndState | null | undefined,
+      report?: (action: IAutoMovieActionCall, actor: string, finding: IAutoMovieConstraintError) => void,
     ): IAutoMovieActionSynthesizer {
       const prior: ReadonlyMap<string, IAutoMovieBeatEndActorState> | undefined =
         indexPreviousActorSynthesis(previous);
@@ -112,7 +114,7 @@ export namespace AutoMovieEnginePerformance {
         const context: IAutoMovieActorContext | undefined = contexts.get(actor);
         return context === undefined
           ? null
-          : synthesizeActor(action, actor, context, prior);
+          : synthesizeActor(action, actor, context, prior, report);
       };
     }
     function synthesizeActor(
@@ -120,6 +122,7 @@ export namespace AutoMovieEnginePerformance {
       actor: string,
       context: IAutoMovieActorContext,
       prior: ReadonlyMap<string, IAutoMovieBeatEndActorState> | undefined,
+      report?: (action: IAutoMovieActionCall, actor: string, finding: IAutoMovieConstraintError) => void,
     ): IAutoMovieMotion | null {
       const previousActor: IAutoMovieBeatEndActorState | undefined = prior?.get(
         actor,
@@ -202,7 +205,7 @@ export namespace AutoMovieEnginePerformance {
         const travelSpeed: number =
           ctx.speed *
           (displacement.travelDistance / displacement.groundDistance);
-        return fitDeclaredSpan(
+        const travel: ReturnType<typeof AutoMovieEngineMotionTrajectory.locomoteMotion> =
           AutoMovieEngineMotionTrajectory.locomoteMotion(
             `${actor}:${action.gait}:travel`,
             cycle,
@@ -210,9 +213,15 @@ export namespace AutoMovieEnginePerformance {
             travelSpeed,
             local,
             action.faceTravel === true,
-          ),
-          action.duration,
-        );
+          );
+        if (report !== undefined) {
+          for (const warning of travel.warnings ?? []) report(action, actor, warning);
+          if (!travel.success)
+            for (const error of travel.errors) report(action, actor, error);
+        }
+        return travel.success
+          ? fitDeclaredSpan(travel.value, action.duration)
+          : travel.value;
       }
       if (action.verb === "hold")
         return AutoMovieEngineMotionClip.holdMotion(

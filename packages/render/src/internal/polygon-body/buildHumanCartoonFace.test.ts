@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import * as THREE from "three";
 
-import type { AutoMovieRenderHumanCartoon } from "../../scene/AutoMovieRenderHumanCartoon";
+import { AutoMovieRenderHumanCartoon } from "../../scene/AutoMovieRenderHumanCartoon";
+import { readCollisionTopology } from "../collision-inspection/readCollisionTopology";
 import { buildHumanCartoonFace } from "./buildHumanCartoonFace";
 
 /** A 0.2 m cube head whose front is the plane x = 0.1. */
@@ -20,6 +21,31 @@ function centre(face: THREE.Object3D, name: string): THREE.Vector3 {
 }
 
 describe("buildHumanCartoonFace", (): void => {
+  test("keeps each mounted face mark closed through expression and jaw changes", (): void => {
+    const expressions: AutoMovieRenderHumanCartoon.IExpression[] = [
+      { units: [] },
+      { units: [{ unit: "lipCornerPuller", side: "both", intensity: 0.8 }] },
+      { units: [{ unit: "browLowerer", side: "both", intensity: 0.8 }] },
+    ];
+    for (const expression of expressions)
+      for (const opening of [0, 20]) {
+        const face: ReturnType<typeof buildHumanCartoonFace> =
+          buildHumanCartoonFace(head, expression, { jaw: { opening } });
+        try {
+          for (const mark of face.object.children) {
+            assert.ok(mark instanceof THREE.Mesh);
+            assert.equal(
+              readCollisionTopology(mark.geometry)?.closed,
+              true,
+              `${mark.name} with ${opening} mm jaw opening`,
+            );
+          }
+        } finally {
+          face.dispose();
+        }
+      }
+  });
+
   test("draws a neutral face of nose, eyes and pupils seated on the head front, the left eye at +Z", (): void => {
     const face: ReturnType<typeof buildHumanCartoonFace> = buildHumanCartoonFace(head);
     try {
@@ -38,15 +64,38 @@ describe("buildHumanCartoonFace", (): void => {
     const neutral: ReturnType<typeof buildHumanCartoonFace> = buildHumanCartoonFace(head);
     const looking: ReturnType<typeof buildHumanCartoonFace> = buildHumanCartoonFace(
       head,
-      { units: [{ unit: "noseWrinkler", intensity: 0.5, side: "both" }] },
+      { units: [], mouth: { lips: { lipPucker: 0.5 } } },
       { eyes: { left: { horizontal: 20 }, right: { horizontal: 20 } } },
     );
     try {
       assert.notDeepEqual(centre(looking.object, "human.cartoon.pupil.left").toArray(), centre(neutral.object, "human.cartoon.pupil.left").toArray());
-      assert.deepEqual(looking.unsupported, ["noseWrinkler"]);
+      assert.deepEqual(looking.unsupported, ["lipPucker"]);
     } finally {
       neutral.dispose();
       looking.dispose();
+    }
+  });
+
+  test("uses the public action names and discloses an unsupported external name", (): void => {
+    const first: "innerBrowRaiser" = AutoMovieRenderHumanCartoon.SUPPORTED_UNITS[0];
+    assert.equal(first, "innerBrowRaiser");
+    const supported: ReturnType<typeof buildHumanCartoonFace> = buildHumanCartoonFace(head, {
+      units: AutoMovieRenderHumanCartoon.SUPPORTED_UNITS.map(
+        (unit: AutoMovieRenderHumanCartoon.ActionUnit): AutoMovieRenderHumanCartoon.IUnitIntensity => ({
+          unit, side: "both", intensity: 0.5,
+        }),
+      ),
+    });
+    const external: ReturnType<typeof buildHumanCartoonFace> = buildHumanCartoonFace(head, {
+      // @ts-expect-error External JavaScript can supply a numeric FACS name.
+      units: [{ unit: "AU12", side: "both", intensity: 0.5 }],
+    });
+    try {
+      assert.deepEqual(supported.unsupported, []);
+      assert.deepEqual(external.unsupported, ["AU12"]);
+    } finally {
+      supported.dispose();
+      external.dispose();
     }
   });
 

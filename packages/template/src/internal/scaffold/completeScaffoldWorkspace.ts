@@ -1,7 +1,12 @@
 import * as path from "node:path";
-import { isMap, parseDocument, visit, type Document } from "yaml";
+import type { Document } from "yaml";
 
-/** Complete missing pnpm catalogs while keeping the existing workspace settings. */
+/**
+ * Complete missing pnpm catalogs while keeping the existing workspace settings.
+ *
+ * `yaml` loads on the first completed workspace, not with the package, so a
+ * caller that only checks a name or an instruction path never loads it.
+ */
 export function completeScaffoldWorkspace(
   source: string,
   directory: string,
@@ -11,7 +16,8 @@ export function completeScaffoldWorkspace(
     name: string,
   ) => string | undefined,
 ): string {
-  const document: Document = parseDocument(source, { merge: true });
+  const yaml: typeof import("yaml") = require("yaml");
+  const document: Document = yaml.parseDocument(source, { merge: true });
   if (document.errors.length) throw document.errors[0];
   const root: Map<string, unknown> = mapping(
     document.toJS({ mapAsMap: true }),
@@ -59,10 +65,10 @@ export function completeScaffoldWorkspace(
     );
     if (missing.length === 0) continue;
     if (keys.length === 2 && !catalogsIsolated) {
-      isolateMapping(document, ["catalogs"], current);
+      isolateMapping(yaml, document, ["catalogs"], current);
       catalogsIsolated = true;
     }
-    isolateMapping(document, keys, entries);
+    isolateMapping(yaml, document, keys, entries);
     for (const [name, range] of missing) {
       const link: string | undefined =
         catalog === "automovie" && !overrides.has(name)
@@ -75,22 +81,23 @@ export function completeScaffoldWorkspace(
   return changed ? document.toString() : source;
 }
 
-/*
+/**
  * Give this path its own entries, preserving the old values at other uses of
  * its anchor.
  */
 function isolateMapping(
+  yaml: typeof import("yaml"),
   document: Document,
   keys: string[],
   values: Map<string, unknown>,
 ): void {
-  const node = document.getIn(keys, true);
-  if (!isMap(node)) {
+  const node: unknown = document.getIn(keys, true);
+  if (!yaml.isMap(node)) {
     document.setIn(keys, document.createNode(values));
     return;
   }
   if (node.anchor)
-    visit(document, {
+    yaml.visit(document, {
       Alias: (_key, alias) => {
         if (alias.resolve(document) === node)
           return document.createNode(values, { aliasDuplicateObjects: false });
@@ -98,7 +105,7 @@ function isolateMapping(
     });
 }
 
-/*
+/**
  * Read an optional YAML mapping, refusing malformed pnpm settings before edits.
  */
 function mapping(value: unknown, key: string): Map<string, unknown> {

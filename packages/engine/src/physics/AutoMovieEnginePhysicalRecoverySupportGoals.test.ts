@@ -477,13 +477,15 @@ describe("AutoMovieEnginePhysicalRecoverySupportGoals.prepareCompute", (): void 
     let seed: Record<string, IAutoMovieRigidTransform> = authored;
     let first: number[] | undefined;
     for (let frame: number = 0; frame < 10; frame++) {
-      const fitted: AutoMovieEnginePhysicalSwingReference.IPoseResult = fitPose({
+      const swing = fitPose({
         base: authored.pelvis!,
         seed,
         authored,
         goal: swingGoal,
         rotation: plannedFoot,
       });
+      assert(swing.success);
+      const fitted = swing.value;
       seed = { ...seed, ...fitted.targets };
       const angles: number[] = chainJoints.map(
         (link: IAutoMoviePhysicalJoint): number => relativeAngle(seed, link),

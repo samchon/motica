@@ -22,7 +22,7 @@ import type { IAutoMovieCompiledFormation } from "./IAutoMovieCompiledFormation"
 import type { IAutoMovieFormationMotion } from "./IAutoMovieFormationMotion";
 import type { IAutoMoviePracticalLightBinding } from "./IAutoMoviePracticalLightBinding";
 import type { IAutoMovieProductionFrameRate } from "./IAutoMovieProductionFrameRate";
-import type { IAutoMovieStagedSetSuccess } from "./IAutoMovieStagedSetSuccess";
+import type { IAutoMovieStagedSet } from "./IAutoMovieStagedSet";
 
 /**
  * The inputs of {@link performShot}: the script, the staged world and the beat's
@@ -37,7 +37,7 @@ export interface IAutoMoviePerformShotProps {
   script: IAutoMovieScript;
 
   /** The validated stage result, the one coordinate authority for the shot. */
-  staged: IAutoMovieStagedSetSuccess;
+  staged: IAutoMovieStagedSet;
 
   /** The beat's performance: beat id, duration, draft and revise pass. */
   performance: IAutoMoviePerformance;
@@ -230,6 +230,8 @@ export namespace IAutoMoviePerformShotProps {
      * fallback applies. Without `frameRate` it must be a positive safe integer;
      * with it, it must equal that rate's quotient. A violation of either is
      * reported at `$input.frameFormat.fps`.
+     *
+     * @exclusiveMinimum 0
      */
     fps?: number;
 

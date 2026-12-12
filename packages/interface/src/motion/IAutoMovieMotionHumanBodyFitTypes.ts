@@ -64,6 +64,12 @@ export namespace IAutoMovieMotionHumanBodyFitTypes {
      */
     residuals: IAutoMovieMotionHumanBodyFitTypes.IResidual[];
 
+    /**
+     * The signed height of each requested bearing region's lowest displayed
+     * point in millimetres. A null entry has no shape on the posed body.
+     */
+    bearing?: readonly (number | null)[];
+
     /** The closest exterior pair the fit read, when present. */
     exterior?: IExteriorResidual;
 

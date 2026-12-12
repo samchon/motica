@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMoviePlanVideoEncodingResult,
   IAutoMovieRenderSpec,
+  IAutoMovieVideoEncodingPlan,
 } from "@automovie/interface";
 
 import { planVideoEncoding } from "./planVideoEncoding";
 import { planVideoRawPipeEncoding } from "./planVideoRawPipeEncoding";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 describe("planVideoRawPipeEncoding", (): void => {
   const SPEC: IAutoMovieRenderSpec = {
@@ -19,20 +20,20 @@ describe("planVideoRawPipeEncoding", (): void => {
   };
 
   test("replaces only the image-sequence input with rawvideo RGBA pipe:0 while preserving every output flag", (): void => {
-    const filePlan: IAutoMoviePlanVideoEncodingResult = planVideoEncoding({
+    const filePlan: IAutoMovieVideoEncodingPlan = requireVideoValue(planVideoEncoding({
       spec: SPEC,
       durationSeconds: 2,
       frameDir: "frames",
       outputPath: "out/film.mp4",
       audio: "mix.wav",
-    });
-    const pipePlan: IAutoMoviePlanVideoEncodingResult = planVideoRawPipeEncoding({
+    }));
+    const pipePlan: IAutoMovieVideoEncodingPlan = requireVideoValue(planVideoRawPipeEncoding({
       spec: SPEC,
       durationSeconds: 2,
       frameDir: "frames",
       outputPath: "out/film.mp4",
       audio: "mix.wav",
-    });
+    }));
     assert.equal(pipePlan.frameCount, filePlan.frameCount);
     assert.deepEqual(pipePlan.frameRate, filePlan.frameRate);
     assert.deepEqual(pipePlan.args.slice(0, 13), [

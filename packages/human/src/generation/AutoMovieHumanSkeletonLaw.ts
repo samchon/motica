@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanCalibrationBone,
   IAutoMovieHumanSkeletonLaw,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSkeletonLawBody } from "../internal/kinematics/skeleton-law/humanSkeletonLawBody";
@@ -47,7 +49,7 @@ export namespace AutoMovieHumanSkeletonLaw {
   export function derive(
     root: IAutoMovieHumanBodyCalibration,
     inputs: IAutoMovieHumanSkeletonLaw.IInputs,
-  ): IAutoMovieHumanCalibrationBone[] {
+  ): IAutoMovieResult<IAutoMovieHumanCalibrationBone[], IAutoMovieGeometryError, null> {
     return humanSkeletonLawDerive(root, inputs);
   }
 
@@ -70,7 +72,7 @@ export namespace AutoMovieHumanSkeletonLaw {
   export function define(
     root: IAutoMovieHumanBodyCalibration,
     inputs: IAutoMovieHumanSkeletonLaw.IInputs,
-  ): IAutoMovieHumanSkeletonLaw.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null> {
     return humanSkeletonLawDefine(root, inputs);
   }
 
@@ -89,7 +91,7 @@ export namespace AutoMovieHumanSkeletonLaw {
   export function body(
     root: Pick<IAutoMovieHumanBodyCalibration, "stature" | "diagnostics">,
     inputs: IAutoMovieHumanSkeletonLaw.IBodyInputs,
-  ): IAutoMovieHumanSkeletonLaw.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null> {
     return humanSkeletonLawBody(root, inputs);
   }
 

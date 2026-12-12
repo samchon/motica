@@ -1,6 +1,8 @@
 import {
   IAutoMovieCompiledShotSource,
   IAutoMovieGeometryResult,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   IAutoMovieVector3,
   type IAutoMovieGeometryActorReader,
   type IAutoMovieGeometryMeasurementInput,
@@ -9,6 +11,7 @@ import {
   type IAutoMovieResolvedCamera,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "./geometry-result/refuseGeometry";
 import { AutoMovieEngineCamera } from "../film/AutoMovieEngineCamera";
 import { AutoMovieEngineProjection } from "../film/AutoMovieEngineProjection";
 import { createGeometryActorReader } from "./createGeometryActorReader";
@@ -21,7 +24,7 @@ import { createGeometryActorReader } from "./createGeometryActorReader";
 export function measureGeometryCamera(
   props: IAutoMovieGeometryMeasurementInput,
   request: IAutoMovieGeometryQueryCamera,
-): IAutoMovieGeometryResult {
+): IAutoMovieResult<IAutoMovieGeometryResult, IAutoMovieGeometryError, null> {
   const reader: IAutoMovieGeometryActorReader = createGeometryActorReader(
     props.compiled,
   );
@@ -36,21 +39,24 @@ export function measureGeometryCamera(
     props.design.shots.get(request.shot);
 
   if (compiled === undefined || contract === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${request.shot}" is not current compiled output. Compile it before a camera query.`,
+      { path: "$input.request.shot", value: request.shot },
     );
 
   if (request.time < 0 || request.time > compiled.shot.duration)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Camera sample time ${request.time} is outside shot "${request.shot}" duration 0..${compiled.shot.duration}. Choose a current in-range time.`,
+      { path: "$input.request.time", value: request.time },
     );
 
   if (
     request.subjects.length === 0 ||
     new Set(request.subjects).size !== request.subjects.length
   )
-    throw new Error(
+    return refuseGeometry("measurement",
       "Camera subjects must be a non-empty list of unique compiled scene-node ids. Correct the subjects.",
+      { path: "$input.request.subjects", value: request.subjects },
     );
 
   const camera:
@@ -61,13 +67,15 @@ export function measureGeometryCamera(
   );
 
   if (camera === undefined)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Shot "${request.shot}" references missing camera "${compiled.shot.camera}". Recompile corrected source.`,
+      { path: "$input.request.shot", value: request.shot },
     );
 
   if (props.design.production === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       "Camera measurement requires current production frame format. Restore production design and compile.",
+      { path: "$input.design.production", value: null },
     );
 
   const resolvedCamera: IAutoMovieResolvedCamera = AutoMovieEngineCamera.prepareResolveCameraAt(
@@ -88,9 +96,11 @@ export function measureGeometryCamera(
   const subjects: string[] = request.subjects.filter((subject) =>
     compiled.scene.nodes.some((node) => node.id === subject),
   );
-  const positions: IAutoMovieVector3[] = reader.preparePositions(compiled, subjects)(
+  const positionResult = reader.preparePositions(compiled, subjects)(
     request.time,
   );
+  if (!positionResult.success) return positionResult;
+  const positions = positionResult.value;
   const samples: IMeasureGeometryCameraSample[] = positions.map(
     (point: IAutoMovieVector3): IMeasureGeometryCameraSample => {
       const projection: IAutoMovieProjectToNdc.IResult = AutoMovieEngineProjection.projectToNdc(
@@ -128,19 +138,22 @@ export function measureGeometryCamera(
         );
 
   return {
-    kind: "measurement",
-    values: {
-      requestedSubjects: request.subjects.length,
-      resolvedSubjectRootPoints: samples.length,
-      missingSubjects: request.subjects.length - samples.length,
-      inDepthRangeRootPoints: inDepth.length,
-      inFrameRootPoints: inFrame.length,
-      clippedOrBehindRootPoints: samples.length - inDepth.length,
-      outsideFrameRootPoints: inDepth.length - inFrame.length,
-      minimumRootPointMargin,
-      maxAllowedOcclusionRatio: contract.camera.maxOcclusionRatio,
-      occlusionMeasured: false,
-      sampledTime: request.time,
+    success: true,
+    value: {
+      kind: "measurement",
+      values: {
+        requestedSubjects: request.subjects.length,
+        resolvedSubjectRootPoints: samples.length,
+        missingSubjects: request.subjects.length - samples.length,
+        inDepthRangeRootPoints: inDepth.length,
+        inFrameRootPoints: inFrame.length,
+        clippedOrBehindRootPoints: samples.length - inDepth.length,
+        outsideFrameRootPoints: inDepth.length - inFrame.length,
+        minimumRootPointMargin,
+        maxAllowedOcclusionRatio: contract.camera.maxOcclusionRatio,
+        occlusionMeasured: false,
+        sampledTime: request.time,
+      },
     },
   };
 }

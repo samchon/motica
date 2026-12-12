@@ -26,7 +26,6 @@ import {
   AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   prepareHumanHandMovingTarget,
@@ -36,6 +35,9 @@ import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { isHumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("affordance operate lean", () => {
   const ZERO: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -79,10 +81,10 @@ describe("affordance operate lean", () => {
     };
     let motion: IAutoMovieMotionHumanPrepared;
     try {
-      motion = AutoMovieMotionHumanAffordance.operate({
+      motion = requireMotionValue(AutoMovieMotionHumanAffordance.operate({
         ...context,
-        prepareAim: () => () => ({ point, normal: OUTWARD }),
-      });
+        prepareAim: (): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => (): ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>> => ({ success: true, value: ({ point, normal: OUTWARD }) }),
+      }));
     } finally {
       resolution.prepareBones = prepareBones;
     }
@@ -119,7 +121,7 @@ describe("affordance operate lean", () => {
     assert.throws(
       () => read(0),
       (error) =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+        isHumanMotionAbort(error) &&
         error.kind === "reach" && error.axis === "target",
     );
   }
@@ -193,7 +195,7 @@ describe("affordance operate lean", () => {
             travel,
           },
         },
-        prepareAim: () => () => ({ point: position, normal: OUTWARD }),
+        prepareAim: (): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => (): ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>> => ({ success: true, value: ({ point: position, normal: OUTWARD }) }),
         prop: () => ({ prop, frame: frameAt }),
       };
     const queried: number[] = [];
@@ -203,8 +205,8 @@ describe("affordance operate lean", () => {
       return { ...frame, position: { ...position, z: position.z + float(t) } };
     }
 
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAffordance.operate(
-      context,
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanAffordance.operate(context),
     );
     const read: IAutoMovieMotionHumanActionPlan.Read = trunk(motion);
     const ready: number = second(motion, "ready");
@@ -221,7 +223,7 @@ describe("affordance operate lean", () => {
 
     queried.length = 0;
     const over: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAffordance.operate({
+      requireMotionValue(AutoMovieMotionHumanAffordance.operate({
         ...context,
         carrier: {
           name: "stand",
@@ -233,7 +235,7 @@ describe("affordance operate lean", () => {
             acceleration: ZERO,
           }),
         },
-      });
+      }));
     const overStart: number = offset + second(over, "strokeStart");
     const overEnd: number = offset + second(over, "strokeEnd");
     assert.ok(
@@ -267,6 +269,25 @@ describe("affordance operate lean", () => {
     assert.deepEqual(sample(held, held), farther);
     assert.equal(motion.drives.length, 1);
     assert.equal(motion.drives[0]!.articulation, slider.id);
+
+    // The held contact follows the displayed part. A motion beyond reach
+    // during that hold must be located before the operation can drive it.
+    float = (time: number): number =>
+      3 * arm * Math.max(0, 1 - Math.abs(time - (offset + held)) / (held - end));
+    const refused: ReturnType<typeof AutoMovieMotionHumanAffordance.operate> =
+      AutoMovieMotionHumanAffordance.operate(context);
+    assert.ok(!refused.success && refused.value === null);
+    assert.equal(refused.errors[0]?.kind, "reach");
+    assert.equal(refused.errors[0]?.location?.filmTime, offset + held);
+
+    // At zero lean weight the wrist reads the last stroke endpoint.
+    // Subsequent motion of the released slider cannot reject the stroke.
+    float = (time: number): number => time === offset + motion.end ? 3 * arm : 0;
+    const released: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanAffordance.operate(context),
+    );
+    assert.equal(released.drives.length, 1);
+    assert.equal(trunk(released)(released.end).pitch, 0);
   }
 
   function trunk(
@@ -340,7 +361,7 @@ describe("affordance operate washer stop", () => {
    */
   test("Close a washer door from its previously open articulation through playback", async () => {
     const body = await humanFixtureBody("m-average");
-    const washer = AutoMovieArchetypeWashingMachine.create({}, 1);
+    const washer = requireArchetypeFixture(AutoMovieArchetypeWashingMachine.create({}, 1));
     const placement: IAutoMovieVector3 = { x: 0, y: 0.914, z: 0.77 };
     const film = new AutoMovieMotionHumanPerformance({
       seed: "washer-stop",
@@ -383,10 +404,10 @@ describe("affordance operate washer stop", () => {
           },
         }).node,
     });
-    const start = film.time({ of: "close", event: "strokeStart" });
-    const end = film.time({ of: "close", event: "strokeEnd" });
+    const start: number = requireMotionValue(film.time({ of: "close", event: "strokeStart" }));
+    const end: number = requireMotionValue(film.time({ of: "close", event: "strokeEnd" }));
     const travel = film.state("washer");
-    const handle = film.site("washer", "doorHandle");
+    const handle: ReturnType<AutoMovieMotionHumanPerformance["site"]> = film.site("washer", "doorHandle");
     const midway = travel((start + end) / 2).door!;
     assert.ok(nclose(midway, 47, 1e-9), `midstroke door angle was ${midway}°`);
     const rest = washer.affordance("doorHandle").frame.translation;
@@ -402,13 +423,13 @@ describe("affordance operate washer stop", () => {
         `closing door at ${second} s was ${degrees}°`,
       );
       assert.ok(
-        vclose(handle(second).position, closed, 1e-8),
+        vclose(requireMotionValue(handle(second)).position, closed, 1e-8),
         `door handle at ${second} s missed its rest site`,
       );
     }
-    assert.throws(
-      () => washer.articulate({ door: -0.25 }),
-      /cannot travel -0\.25/,
-    );
+    const refused = washer.articulate({ door: -0.25 });
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, washer);
+    assert.match(refused.errors[0]?.reason ?? "", /cannot travel -0\.25/);
   });
 });

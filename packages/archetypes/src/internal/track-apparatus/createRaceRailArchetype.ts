@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -7,6 +10,7 @@ import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDraw
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeOval } from "../../core/AutoMovieArchetypeOval";
 import { AutoMovieArchetypeRaceRail } from "../../sport/AutoMovieArchetypeRaceRail";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A racecourse's inner rail round an oval (`AutoMovieArchetypeOval`): a top
@@ -16,19 +20,22 @@ import { AutoMovieArchetypeRaceRail } from "../../sport/AutoMovieArchetypeRaceRa
 export function createRaceRailArchetype(
   params: AutoMovieArchetypeRaceRail.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRaceRail.Affordance,
   AutoMovieArchetypeRaceRail.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRaceRail.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeRaceRail.Dimension>(
       "raceRail",
       AutoMovieArchetypeRaceRail.UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeRaceRail.Dimension, number> =
     draw.dimensions(AutoMovieArchetypeRaceRail.BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const oval: AutoMovieArchetypeOval.IOval = AutoMovieArchetypeOval.lapped(
     AutoMovieArchetypeRaceRail.LAP,
     d.radius,
@@ -75,5 +82,5 @@ export function createRaceRailArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass * points.length);
+  return { success: true, value: builder.build(d.mass * points.length) };
 }

@@ -7,6 +7,7 @@ import type {
   IAutoMovieRecoverySectionReport,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { observeRecoveryOpenContinuation } from "./observeRecoveryOpenContinuation";
 
 const rectangle: IAutoMovieRecoveryInput = {
@@ -83,23 +84,23 @@ test("pairs the two open section lines and applies the registered material-side 
     pairs: [{ before: 0, after: 0, reverseAfter: false }],
     unresolved: [],
   }];
-  const forward = observeRecoveryOpenContinuation(
+  const forward = requireRecoveryValue(observeRecoveryOpenContinuation(
     rectangle,
     saved(rectangle, true),
     (completed, total): void => { progress.push([completed, total]); },
-  );
+  ));
   assert.deepEqual(forward.intervals, expected);
   assert.deepEqual(forward.orientations, [[-1], [-1]]);
   assert.deepEqual(progress, [[1, 2], [2, 2]]);
 
   const reversedMaterial: IAutoMovieRecoveryInput = { ...rectangle, sourceOrientationSign: -1 };
-  const reversed = observeRecoveryOpenContinuation(reversedMaterial, saved(reversedMaterial, true));
+  const reversed = requireRecoveryValue(observeRecoveryOpenContinuation(reversedMaterial, saved(reversedMaterial, true)));
   assert.deepEqual(reversed.intervals, expected);
   assert.deepEqual(reversed.orientations, [[1], [1]]);
 });
 
 test("retains the saved ordinals as unresolved when their endpoint order changes", (): void => {
-  const result = observeRecoveryOpenContinuation(rectangle, saved(rectangle, false));
+  const result = requireRecoveryValue(observeRecoveryOpenContinuation(rectangle, saved(rectangle, false)));
   assert.deepEqual(result.orientations, [[null], [null]]);
   assert.deepEqual(result.intervals, [{
     beforeSection: 0,
@@ -122,15 +123,23 @@ test("retains the saved ordinals as unresolved when their endpoint order changes
 
 test("refuses to reuse saved open sections after the registered policy or station addresses change", (): void => {
   const bundle = saved(rectangle, true);
-  assert.throws(
-    () => observeRecoveryOpenContinuation({ ...rectangle, sourceOrientationSign: -1 }, bundle),
-    /Saved fitting and station policy must remain unchanged/,
-  );
-  assert.throws(
-    () => observeRecoveryOpenContinuation(rectangle, {
-      ...bundle,
-      reports: [{ ...bundle.reports[0]!, coordinateMm: 1 / 4 }, bundle.reports[1]!],
-    }),
-    /Increasing aligned saved stations required/,
-  );
+  const policy = observeRecoveryOpenContinuation({ ...rectangle, sourceOrientationSign: -1 }, bundle);
+  assert.equal(policy.success, false);
+  assert.match(policy.errors[0]!.reason, /Saved fitting and station policy must remain unchanged/u);
+  assert.equal(policy.value, null);
+  const firstStation = observeRecoveryOpenContinuation(rectangle, {
+    ...bundle,
+    reports: [{ ...bundle.reports[0]!, coordinateMm: 1 / 4 }, bundle.reports[1]!],
+  });
+  assert.equal(firstStation.success, false);
+  assert.match(firstStation.errors[0]!.reason, /Increasing aligned saved stations required/u);
+  assert.equal(firstStation.value, null);
+  const station = observeRecoveryOpenContinuation(rectangle, {
+    ...bundle,
+    reports: [bundle.reports[0]!, { ...bundle.reports[1]!, coordinateMm: 1 / 4 }],
+  });
+  assert.equal(station.success, false);
+  assert.match(station.errors[0]!.reason, /Increasing aligned saved stations required/u);
+  assert.deepEqual(station.value?.orientations, [[-1]]);
+  assert.deepEqual(station.value?.intervals, []);
 });

@@ -1,21 +1,21 @@
-import { nclose } from "@automovie/config";
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
+import { nclose } from "@automovie/config";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
 
-import { captureRefusal } from "../../test/motions/captureRefusal";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanPose } from "../../../authoring/AutoMovieMotionHumanPose";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../../perform/AutoMovieMotionHumanEvaluator";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
 import { LIE_DOWN_POSES } from "./LIE_DOWN_POSES";
@@ -35,14 +35,14 @@ describe("motionHumanGetUp", async () => {
     {},
     { posture: lying, base: { kind: "lying" } },
   );
-  const phases: IAutoMovieMotionHumanPhases<string> = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "rising", length: 0.87, event: false },
       { name: "seated", length: 0.87 },
       { name: "squatting", length: 0.87 },
       { name: "standing", length: 0 },
     ],
-  });
+  }));
   const route: IAutoMovieMotionHumanBase.IRiseStage<string>[] = [
     { stage: "sit", time: "seated" },
     { stage: "squat", time: "squatting" },
@@ -52,11 +52,11 @@ describe("motionHumanGetUp", async () => {
     motionHumanGetUp(on, { phases, start: "rising", route: stages });
 
   test("rises through sitting and a squat over the phases and ends standing", () => {
-    const risen = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const risen: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: prepareHumanPlan(rise(context, route)),
+      base: prepareHumanPlan(requireMotionValue(rise(context, route))),
       parts: [],
-    });
+    }));
     assert.ok(nclose(risen.end, phases.end, 1e-9));
     assert.equal(risen.ends?.kind, "standing");
     // The postures read forward and shuffled agree.
@@ -72,8 +72,12 @@ describe("motionHumanGetUp", async () => {
   });
 
   test("refuses a standing entry on its base and a route not ending stood", () => {
-    assert.equal(captureRefusal(AutoMovieMotionHumanRefusal, () => rise(motionActionContext(body, {}), route))?.axis, "base");
-    const short = captureRefusal(AutoMovieMotionHumanRefusal, () => rise(context, route.slice(0, 2)));
+    const standing = rise(motionActionContext(body, {}), route);
+    assert.ok(!standing.success && standing.value === null);
+    assert.equal(standing.errors[0]?.axis, "base");
+    const interrupted = rise(context, route.slice(0, 2));
+    assert.ok(!interrupted.success && interrupted.value === null);
+    const short = interrupted.errors[0];
     assert.deepEqual([short?.kind, short?.axis, short?.value], ["parameter", "route", "squat"]);
   });
 });

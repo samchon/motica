@@ -11,9 +11,10 @@ import { EQUINE_SURCINGLE_PAD } from "./EQUINE_SURCINGLE_PAD";
 import { EQUINE_SURCINGLE_SEAT } from "./EQUINE_SURCINGLE_SEAT";
 import { EQUINE_SURCINGLE_SPREAD } from "./EQUINE_SURCINGLE_SPREAD";
 import { EQUINE_SURCINGLE_STRAP } from "./EQUINE_SURCINGLE_STRAP";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("layEquineSurcingle", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "surcingle" }, 93);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "surcingle" }, 93));
   const rig = rigEquineArchetype(horse.dimensions);
   const z: number = rig.hitch.z + EQUINE_SURCINGLE_AHEAD;
   const top: number = rig.back + EQUINE_SURCINGLE_PAD.thick;

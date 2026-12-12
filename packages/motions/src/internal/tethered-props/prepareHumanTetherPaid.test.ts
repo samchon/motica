@@ -26,7 +26,7 @@ describe("prepareHumanTetherPaid", async () => {
   };
 
   test("reads zero before the tied start instant and samples articulation travel from start onward", () => {
-    const tied: IAutoMovieMotionHumanPerformanceState.ITethered = {
+    const tied: Pick<IAutoMovieMotionHumanPerformanceState.ITethered, "start" | "owner" | "tether"> = {
       owner: reel,
       tether: { id: "line", from: "tip", to: { prop: "lure", point: "eye" }, length: driven },
       start: 0.5,

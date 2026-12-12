@@ -3,7 +3,7 @@ import type {
   IAutoMovieDesignLineage,
   IAutoMovieDesignSubject,
   IAutoMovieValidateDesignLineageBinding,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -11,7 +11,7 @@ import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/Aut
 
 export function validateDesignLineageBinding(
   props: IAutoMovieValidateDesignLineageBinding.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const lineage: IAutoMovieDesignLineage = props.lineage;
   const known: readonly string[] = props.known;
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();

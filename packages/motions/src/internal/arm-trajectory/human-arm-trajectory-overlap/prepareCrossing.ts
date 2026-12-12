@@ -170,7 +170,6 @@ export function prepareCrossing(
                 partOf(owners[i]!),
                 i,
               );
-              if (grip === Infinity) return;
               const rested: boolean = c.rested(
                 a,
                 k,

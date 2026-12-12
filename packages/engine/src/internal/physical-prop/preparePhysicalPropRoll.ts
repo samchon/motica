@@ -1,14 +1,15 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion as Quaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as Vector } from "../../math/AutoMovieEngineVector3";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { AutoMovieEnginePhysicalProp } from "../../physics/AutoMovieEnginePhysicalProp";
 import { FILM_REFINEMENT } from "../film-tolerance/FILM_REFINEMENT";
 import { FILM_REFINEMENT_ANGLE } from "../film-tolerance/FILM_REFINEMENT_ANGLE";
@@ -17,6 +18,7 @@ import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 import { shortestArcBetween } from "../rotation/shortestArcBetween";
 import { ZERO } from "../vectors/vector3/ZERO";
 import { holdPhysicalProp } from "./holdPhysicalProp";
+import type { IPhysicalPropRollRead } from "./IPhysicalPropRollRead";
 import { physicalPropRollStop } from "./physicalPropRollStop";
 import { preparePhysicalPropRollPhase } from "./preparePhysicalPropRollPhase";
 
@@ -24,8 +26,9 @@ import { preparePhysicalPropRollPhase } from "./preparePhysicalPropRollPhase";
 export function preparePhysicalPropRoll(
   props: AutoMovieEnginePhysicalProp.IRoll,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProp.IRollPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEnginePhysicalProp.IRollPlan, never>
+  | IAutoMovieResult.IFailure<AutoMovieEnginePhysicalProp.IRollPlan, IAutoMovieTrajectoryIntegrationError>
+  | IKernelRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
   const { radius, gyration, surface, start, end } = props;
   if (radius <= 0)
     return refuseKernel("size", "radius", radius, "give a positive radius");
@@ -132,9 +135,9 @@ export function preparePhysicalPropRoll(
     gyration <= 1 ? gyration / (1 + gyration) : 1 / (1 + 1 / gyration);
   const slipBrake: number = grip / carry;
   const lock: number = physicalPropRollStop(slip, pull, slipBrake);
-  const rolling: number = lock <= horizon ? start + lock : Infinity;
+  let rolling: number = lock <= horizon ? start + lock : Infinity;
   const skidDuration: number = Math.min(lock, horizon);
-  const skid: ((t: number) => IAutoMovieMotionFrameSample) | null =
+  const skidding =
     skidDuration === 0
       ? null
       : preparePhysicalPropRollPhase(
@@ -157,12 +160,48 @@ export function preparePhysicalPropRoll(
           },
           skidDuration,
         );
+  const skid = skidding?.value.at ?? null;
 
   const instants: IAutoMovieMotionTrajectory.IPlanInstant[] = [];
   let rest: number = Infinity;
   let last: number = end;
   let roll: ((t: number) => IAutoMovieMotionFrameSample) | null = null;
   let stopped: IAutoMovieMotionFrameSample = initial;
+  function plan(): AutoMovieEnginePhysicalProp.IRollPlan {
+    return {
+      start,
+      end: last,
+      rolling,
+      rest,
+      instants,
+      at: (t: number): IAutoMovieMotionFrameSample => {
+        if (t < start) return holdPhysicalProp(initial.transform.position, initial.transform.rotation);
+        if (t >= last) return holdPhysicalProp(stopped.transform.position, stopped.transform.rotation);
+        return t < rolling || roll === null
+          ? skid!(t - start)
+          : roll(t - rolling);
+      },
+    };
+  }
+  function partial(
+    phase: IAutoMovieResult.IFailure<IPhysicalPropRollRead, IAutoMovieTrajectoryIntegrationError>,
+    base: number,
+  ): IAutoMovieResult.IFailure<AutoMovieEnginePhysicalProp.IRollPlan, IAutoMovieTrajectoryIntegrationError> {
+    last = base + phase.value.duration;
+    stopped = phase.value.at(phase.value.duration);
+    return {
+      success: false,
+      value: plan(),
+      errors: phase.errors.map((error) => ({
+        ...error,
+        location: { filmTime: last, point: stopped.transform.position },
+      })),
+    };
+  }
+  if (skidding?.success === false) {
+    rolling = Infinity;
+    return partial(skidding, start);
+  }
   if (rolling < Infinity) {
     const resistance: number = drag / (1 + gyration);
     const entry: IAutoMovieMotionFrameSample = skid === null
@@ -199,7 +238,7 @@ export function preparePhysicalPropRoll(
     const stop: number = physicalPropRollStop(joined, downhill, resistance);
     const readTo: number = horizon - lock;
     const travel: number = Math.min(readTo, stop);
-    const moving: (t: number) => IAutoMovieMotionFrameSample =
+    const motion =
       preparePhysicalPropRollPhase(
         {
           from: rollingEntry,
@@ -213,7 +252,9 @@ export function preparePhysicalPropRoll(
         travel,
       );
     instants.push({ time: rolling, label: "rolling" });
+    const moving = motion.value.at;
     roll = moving;
+    if (!motion.success) return partial(motion, rolling);
     if (stop < Infinity && stop <= readTo) {
       stopped = moving(stop);
       if (Vector.length(twist) === 0) {
@@ -221,7 +262,7 @@ export function preparePhysicalPropRoll(
         last = rest;
         instants.push({ time: rest, label: "rest" });
       } else {
-        const settled: (t: number) => IAutoMovieMotionFrameSample =
+        const settling =
           preparePhysicalPropRollPhase(
             {
               from: {
@@ -238,28 +279,14 @@ export function preparePhysicalPropRoll(
             },
             readTo - stop,
           );
+        const settled = settling.value.at;
         roll = (t: number): IAutoMovieMotionFrameSample =>
           t < stop ? moving(t) : settled(t - stop);
+        if (!settling.success) return partial(settling, rolling + stop);
       }
     }
   }
   if (rest === Infinity && last < Infinity)
     stopped = roll === null ? skid!(horizon) : roll(horizon - lock);
-  return {
-    success: true,
-    value: {
-      start,
-      end: last,
-      rolling,
-      rest,
-      instants,
-      at: (t: number): IAutoMovieMotionFrameSample => {
-        if (t < start) return holdPhysicalProp(initial.transform.position, initial.transform.rotation);
-        if (t >= last) return holdPhysicalProp(stopped.transform.position, stopped.transform.rotation);
-        return t < rolling || roll === null
-          ? skid!(t - start)
-          : roll(t - rolling);
-      },
-    },
-  };
+  return { success: true, value: plan() };
 }

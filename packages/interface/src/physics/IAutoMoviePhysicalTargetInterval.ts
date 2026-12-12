@@ -58,12 +58,16 @@ export namespace IAutoMoviePhysicalTargetInterval {
     /**
      * Positive finite cached intervals per second; caller ensures a nonempty
      * interval.
+     *
+     * @exclusiveMinimum 0
      */
     rate: number;
 
     /**
      * Positive finite native ticks per second used to retain a completed
      * prefix.
+     *
+     * @exclusiveMinimum 0
      */
     nativeRate: number;
 

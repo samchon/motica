@@ -6,6 +6,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanChannel,
   AutoMovieMotionHumanChannelClaim,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -14,6 +15,7 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanSupport,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieSkeletonPoseResolution,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
@@ -23,6 +25,7 @@ import { prepareHumanArmSwing } from "../arm-trajectory/swing/prepareHumanArmSwi
 import { prepareSwingHumanArmTrajectory } from "../arm-trajectory/swing/prepareSwingHumanArmTrajectory";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareHumanFloorRestHeight } from "../floor-support/prepareHumanFloorRestHeight";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareSupportStationInterval } from "../stationing/prepareSupportStationInterval";
 import type { ISupportPlanKey } from "../support-contacts/ISupportPlanKey";
 import type { ISupportTrajectoryTrajectory } from "../support-contacts/ISupportTrajectoryTrajectory";
@@ -50,30 +53,68 @@ import { supportTrajectoryCarried } from "./supportTrajectoryCarried";
 /**
  * Build the plan from solved keys.
  * @param context The action's context.
- * @param keys The solved keys in time order, the first the entry's.
- * @param duration The sequence's seconds.
+ * @param requested The solved keys in time order, the first the entry's.
+ * @param end The sequence's seconds.
  * @param entry The posture the body enters with.
  * @param trajectory The staged route's requirements, if any. A key's `legs`
  * are the waypoint stretches of stepping feet over the interval before it; each
  * is carried by the root between that interval's keys, the foot turning from its
  * rotation at the key before to its rotation at the key after and the knee
  * keeping one trajectory of swivel between them (`prepareSupportLimbSeed`).
- * @returns The plan, balanced on request.
+ * @returns The plan through the last complete interval, balanced on request.
  */
 export function supportPlan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IParams>,
-  keys: readonly ISupportPlanKey[],
-  duration: number,
+  requested: readonly ISupportPlanKey[],
+  end: number,
   entry: IAutoMovieMotionHumanPosture,
   trajectory: ISupportTrajectoryTrajectory | undefined,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   // Each floor foot holds one sole socket through its window, which the
   // window declares and every interval of it turns the foot about.
   const socket: PrepareSupportHeldFramesSocket =
-    prepareSupportHeldSocket(body)(keys);
+    prepareSupportHeldSocket(body)(requested);
+  const floor: ReturnType<typeof prepareHumanFloorRestHeight> = prepareHumanFloorRestHeight(body);
+  const intervalOf: ReturnType<typeof prepareSupportInterval> =
+    prepareSupportInterval(
+      body,
+      socket,
+      trajectory?.material,
+      floor,
+      trajectory?.fixedStation === undefined
+        ? undefined
+        : prepareSupportStationInterval(body, {
+            offset: context.offset,
+            fixed: trajectory.fixedStation,
+          }),
+    );
+  // Publish windows only for intervals that can hold their material points.
+  const spans: ISpan[] = [];
+  const intervals: ISupportInterval[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  let failure: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
+  for (let i: number = 0; i < Math.max(1, requested.length - 1); ++i) {
+    const a: ISupportPlanKey = requested[i]!;
+    const b: ISupportPlanKey = requested[Math.min(i + 1, requested.length - 1)]!;
+    const interval: ReturnType<typeof intervalOf> = intervalOf(a, b, a.place);
+    warnings.push(...(interval.warnings ?? []));
+    if (!interval.success) {
+      failure = interval;
+      break;
+    }
+    spans.push({ a, b });
+    intervals.push(interval.value);
+  }
+  const notices: Pick<ReturnType<typeof supportPlan>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  const keys: readonly ISupportPlanKey[] =
+    failure === undefined ? requested : requested.slice(0, intervals.length + 1);
+  const duration: number = failure === undefined ? end : keys[keys.length - 1]!.time;
+  if (failure !== undefined && (intervals.length === 0 || duration <= 0))
+    return { ...failure, ...notices };
   const contacts: IAutoMovieMotionHumanActionPlan["contacts"] = supportWindows(
     context,
     keys,
@@ -92,40 +133,19 @@ export function supportPlan(
         contact.part === part,
     );
   }
-  const follow: SupportHelperFollow | undefined = prepareSupportHelperGrip(
+  const helper: ReturnType<typeof prepareSupportHelperGrip> = prepareSupportHelperGrip(
     context,
     contacts,
     duration,
   );
-  const floor: (
-  posture: IAutoMovieMotionHumanPosture,
-  projection?: IAutoMovieMotionHumanPosture.Projection,
-) => number =
-    prepareHumanFloorRestHeight(body);
-  const intervalOf: ReturnType<typeof prepareSupportInterval> =
-    prepareSupportInterval(
-      body,
-      socket,
-      trajectory?.material,
-      floor,
-      trajectory?.fixedStation === undefined
-        ? undefined
-        : prepareSupportStationInterval(body, {
-            offset: context.offset,
-            fixed: trajectory.fixedStation,
-          }),
-    );
-  // Each interval between a key and the next, the last key's own when alone.
-  const spans: readonly ISpan[] = Array.from(
-    { length: Math.max(1, keys.length - 1) },
-    (_: unknown, i: number): ISpan => ({
-      a: keys[i]!,
-      b: keys[Math.min(i + 1, keys.length - 1)]!,
-    }),
-  );
-  const intervals: ISupportInterval[] = spans.map(
-    ({ a, b }: ISpan): ISupportInterval => intervalOf(a, b, a.place),
-  );
+
+  if (!helper.success)
+    return {
+      ...helper,
+      warnings: [...warnings, ...(helper.warnings ?? [])],
+      errors: [...(failure?.errors ?? []), ...helper.errors],
+    };
+  const follow: SupportHelperFollow | undefined = helper.value;
 
   // A trajectory's level feet stay flat on their fixture at the keys and
   // through every interval that holds them at both ends.
@@ -347,5 +367,12 @@ export function supportPlan(
     posture: preparePosture(),
     preparePosture,
   };
-  return supportBalance(context, unbalanced);
+  const balanced: ReturnType<typeof supportBalance> = withContactWarnings(
+    supportBalance(context, unbalanced), notices, helper,
+  );
+  if (failure === undefined) return balanced;
+  return {
+    ...balanced, success: false,
+    errors: balanced.success ? failure.errors : [...failure.errors, ...balanced.errors],
+  };
 }

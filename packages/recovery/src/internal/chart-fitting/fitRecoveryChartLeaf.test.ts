@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { AutoMovieVector3Tuple, IAutoMovieRecoveryChartLeafFit } from "@automovie/interface";
 
 import { fitRecoveryBezierPolyline } from "../polyline-fitting/fitRecoveryBezierPolyline";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { fitRecoveryChartLeaf } from "./fitRecoveryChartLeaf";
 
 describe("fitRecoveryChartLeaf", (): void => {
@@ -15,7 +16,7 @@ describe("fitRecoveryChartLeaf", (): void => {
     triangles: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
     parameters: [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]],
     curves: sides.map((side: number[], k: number) =>
-      fitRecoveryBezierPolyline({
+      requireRecoveryValue(fitRecoveryBezierPolyline({
         name: `square.boundary.${k}`,
         pointsMm: side.map((id: number): AutoMovieVector3Tuple => verticesMm[id]),
         closed: false,
@@ -23,7 +24,7 @@ describe("fitRecoveryChartLeaf", (): void => {
         toleranceMm: 1e-4,
         maxSpans: 4,
         parameterization: "chord",
-      })),
+      }))),
     knots: [[0, 1], [0, 1], [0, 1], [0, 1]],
     toleranceMm: 1e-4,
     maxPatches: 9,
@@ -33,7 +34,9 @@ describe("fitRecoveryChartLeaf", (): void => {
   };
 
   test("reproduces the plane with a qualified collar of nine patches and its exact area", (): void => {
-    const fitted = fitRecoveryChartLeaf(input);
+    const result = fitRecoveryChartLeaf(input);
+    assert.ok(result.success);
+    const fitted = result.value;
     assert.ok(fitted.qualified, fitted.joint.diagnostics.join("\n"));
     assert.equal(fitted.patches.length, 9);
     // A bicubic surface reproduces an affine map exactly: every control stays on z = 0.
@@ -44,6 +47,20 @@ describe("fitRecoveryChartLeaf", (): void => {
   });
 
   test("refuses a collar larger than the patch budget", (): void => {
-    assert.throws(() => fitRecoveryChartLeaf({ ...input, maxPatches: 8 }), /exceeds maxLeaves/u);
+    const result = fitRecoveryChartLeaf({ ...input, maxPatches: 8 });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.path, "$input.maxPatches");
+    assert.match(result.errors[0]!.reason, /exceeds maxLeaves/u);
+  });
+
+  test("retains a point fit and the observed area when the quadrature budget refuses", (): void => {
+    const result = fitRecoveryChartLeaf({ ...input, maxObservationRows: 49 });
+    assert.ok(!result.success && result.value !== null);
+    assert.equal(result.value.qualified, false);
+    assert.equal(result.value.areaObservation.qualified, false);
+    assert.ok((result.value.areaObservation.integratedAreaMm2 ?? 0) > 0);
+    assert.equal(result.errors[0]?.path, "$input.maxObservations");
+    assert.equal(result.value.areaObservation.findings?.[0], result.errors[0]);
   });
 });

@@ -28,6 +28,8 @@ export namespace IAutoMovieApplySoftBodyFriction {
     /**
      * Zero-based particle index selecting xyz at 3 * particle; must be an
      * integer inside both position buffers.
+     *
+     * @multipleOf 1
      */
     particle: number;
 
@@ -52,6 +54,8 @@ export namespace IAutoMovieApplySoftBodyFriction {
     /**
      * Nonnegative Coulomb coefficient admitted by validateSoftBodyDomain; zero
      * leaves predicted unchanged.
+     *
+     * @minimum 0
      */
     friction: number;
   }

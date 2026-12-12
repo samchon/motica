@@ -1,6 +1,9 @@
 import { AutoMovieEngineTypography } from "@automovie/engine";
 import type {
   IAutoMovieFont,
+  IAutoMovieConstraintError,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSurfaceGraphicLayerText,
   IAutoMovieTessellation,
 } from "@automovie/interface";
@@ -28,8 +31,10 @@ export function createSurfaceGraphicText(
   faceDepth: number,
   layer: IAutoMovieSurfaceGraphicLayerText,
   font: IAutoMovieFont,
-): THREE.BufferGeometry {
-  const tessellation: IAutoMovieTessellation = AutoMovieEngineTypography.buildTextGeometry(
+  path: string,
+): IAutoMovieResult<THREE.BufferGeometry, IAutoMovieConstraintError | IAutoMovieGeometryError, THREE.BufferGeometry | null> {
+  const prepared: ReturnType<typeof AutoMovieEngineTypography.prepareTextGeometry> =
+    AutoMovieEngineTypography.prepareTextGeometry(
     {
       font,
       text: layer.text,
@@ -42,6 +47,17 @@ export function createSurfaceGraphicText(
       ...(layer.lineHeight === undefined ? {} : { lineHeight: layer.lineHeight }),
     },
   );
+  const errors: (IAutoMovieConstraintError | IAutoMovieGeometryError)[] =
+    prepared.success ? [] : prepared.errors.map((finding): IAutoMovieConstraintError | IAutoMovieGeometryError => ({
+      ...finding,
+      path: finding.path.startsWith("$input.font.") ? `${path}.font`
+        : `${path}.${finding.path.slice("$input.".length).replace(/^box\./u, "")}`,
+      value: finding.path.startsWith("$input.font.")
+        ? { font: layer.font, glyphPath: finding.path, observed: finding.value }
+        : finding.value,
+    }));
+  const tessellation: IAutoMovieTessellation | null = prepared.value;
+  if (tessellation === null) return { success: false, value: null, errors };
   const left: number = (layer.x - 0.5) * faceWidth;
   const bottom: number = (layer.y + layer.height - 0.5) * faceDepth;
 
@@ -58,5 +74,5 @@ export function createSurfaceGraphicText(
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geometry.setIndex(tessellation.indices);
-  return geometry;
+  return prepared.success ? { success: true, value: geometry } : { success: false, value: geometry, errors };
 }

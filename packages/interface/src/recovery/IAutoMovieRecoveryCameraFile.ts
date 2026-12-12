@@ -11,7 +11,11 @@ export interface IAutoMovieRecoveryCameraFile {
   /** Encoded image path resolved from the manifest directory. */
   path: string;
 
-  /** Expected lowercase SHA-256 of the encoded image bytes. */
+  /**
+   * Expected lowercase SHA-256 of the encoded image bytes.
+   *
+   * @pattern ^[0-9a-f]{64}$
+   */
   sha256: string;
 
   /**

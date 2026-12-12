@@ -1,7 +1,7 @@
 import type { PlanPhysicalCoupledTargetsPlan } from "./PlanPhysicalCoupledTargetsPlan";
 import type { PlanPhysicalCoupledTargetsTarget } from "./PlanPhysicalCoupledTargetsTarget";
 
-export type PlanPhysicalCoupledTargetsMember = {
+export interface PlanPhysicalCoupledTargetsMember {
   readonly body: string;
   /**
    * The active admitted interval goal.
@@ -11,4 +11,4 @@ export type PlanPhysicalCoupledTargetsMember = {
    * Actual support rows selected for that same interval.
    */
   readonly supports?: PlanPhysicalCoupledTargetsPlan["supports"];
-};
+}

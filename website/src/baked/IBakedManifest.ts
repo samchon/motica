@@ -8,6 +8,9 @@ export interface IBakedManifest {
   /** The manifest's format marker. Takes carry their own sample-width magic. */
   format: string;
 
+  /** Identifies the sources, scene checks and sample rate used by the bake. */
+  inputs?: string;
+
   /** The baked scenes by id. */
   scenes: Record<string, IBakedManifest.IEntry>;
 

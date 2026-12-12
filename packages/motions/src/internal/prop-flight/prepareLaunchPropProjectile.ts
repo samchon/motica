@@ -7,14 +7,16 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieBallisticSolution,
+  IAutoMovieMotionError,
   IAutoMovieMotionPropLaunch,
   IAutoMovieProjectile,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { aimHumanCustodyAngle } from "../prop-custody/aimHumanCustodyAngle";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Construct the flight state from the displayed prop origin at release. An
@@ -22,18 +24,18 @@ import { aimHumanCustodyAngle } from "../prop-custody/aimHumanCustodyAngle";
  * release, with the stated flight time, launch speed, or elevation.
  * Parameter launch: The published release request.
  * Parameter drag: The body's optional quadratic drag data.
- * Returns: Of the prop's displayed origin in world metres and its displayed
- * rotation, the admitted engine projectile with world initial position and
- * velocity.
- * For invalid sphere data, an invalid drag-free aim or an unreachable point.
+ * Returns: The preparation from the displayed prop frame, or findings for
+ * invalid sphere data and aim. Its result admits the projectile at release.
  */
 export function prepareLaunchPropProjectile(
   launch: IAutoMovieMotionPropLaunch,
   drag: IAutoMovieProjectile.IDrag | undefined,
-): (
-  origin: IAutoMovieVector3,
-  rotation: IAutoMovieQuaternion,
-) => IAutoMovieProjectile {
+  filmTime?: number,
+): IAutoMovieResult<
+  (origin: IAutoMovieVector3, rotation: IAutoMovieQuaternion) => IAutoMovieResult<IAutoMovieProjectile, IAutoMovieMotionError, null>,
+  IAutoMovieMotionError,
+  null
+> {
   const sphere: IAutoMovieMotionPropLaunch["sphere"] = launch.sphere;
   if (
     sphere !== undefined &&
@@ -42,14 +44,14 @@ export function prepareLaunchPropProjectile(
         sphere.tangentialFriction < 0) ||
       (launch.attitude !== undefined && launch.attitude.kind !== "fixed"))
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "sphere",
       value: sphere,
       reason:
         "a spherical launch needs a local centre, positive radius, fixed attitude and nonnegative optional friction",
       fix: "declare the ball's spherical collider and a valid release attitude and friction",
-    });
+    }, filmTime);
   const aim: IAutoMovieMotionPropLaunch["aim"] = launch.aim;
   if (
     aim !== undefined &&
@@ -57,19 +59,19 @@ export function prepareLaunchPropProjectile(
       ("duration" in aim ? aim.duration <= 0 :
         aim.type === "speed" && aim.speed <= 0))
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "aim",
       value: aim,
       reason:
         "an aimed launch needs a drag-free prop and a positive flight time or launch speed, when given",
       fix: "aim a drag-free prop or give an explicit release velocity",
-    });
+    }, filmTime);
 
-  return (
+  function released(
     origin: IAutoMovieVector3,
     rotation: IAutoMovieQuaternion,
-  ): IAutoMovieProjectile => {
+  ): IAutoMovieResult<IAutoMovieProjectile, IAutoMovieMotionError, null> {
     const centre: IAutoMovieVector3 =
       sphere === undefined
         ? origin
@@ -77,9 +79,11 @@ export function prepareLaunchPropProjectile(
             origin,
             AutoMovieEngineQuaternion.rotateVector(rotation, sphere.centre),
           );
+    const velocity: ReturnType<typeof releaseVelocity> = releaseVelocity(aim, launch.velocity, centre, filmTime);
+    if (!velocity.success) return velocity;
     const projectile: IAutoMovieProjectile = {
       origin: centre,
-      velocity: releaseVelocity(aim, launch.velocity, centre),
+      velocity: velocity.value,
       gravity: AutoMovieEngineGravity.DOWN,
       ...(drag === undefined ? {} : { drag }),
       attitude:
@@ -89,13 +93,12 @@ export function prepareLaunchPropProjectile(
             ? launch.attitude
             : { ...launch.attitude, rotation },
     };
-    return drag === undefined
-      ? projectile
-      : {
+    return { ...velocity, value: drag === undefined ? projectile : {
           ...projectile,
           flight: AutoMovieEnginePhysicalProjectile.dragFlight(projectile),
-        };
-  };
+        } };
+  }
+  return { success: true, value: released };
 }
 
 /** Resolve an aimed projectile's velocity from its displayed origin. */
@@ -103,10 +106,11 @@ function releaseVelocity(
   aim: IAutoMovieMotionPropLaunch["aim"],
   velocity: IAutoMovieVector3,
   origin: IAutoMovieVector3,
-): IAutoMovieVector3 {
-  if (aim === undefined) return velocity;
+  filmTime: number | undefined,
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
+  if (aim === undefined) return { success: true, value: velocity };
   if ("duration" in aim)
-    return AutoMovieEngineVector3.subtract(
+    return { success: true, value: AutoMovieEngineVector3.subtract(
       AutoMovieEngineVector3.scale(
         AutoMovieEngineVector3.subtract(aim.point, origin),
         1 / aim.duration,
@@ -115,8 +119,9 @@ function releaseVelocity(
         AutoMovieEngineGravity.DOWN,
         aim.duration / 2,
       ),
-    );
-  if (aim.type === "angle") return aimHumanCustodyAngle(origin, aim);
+    ) };
+  if (aim.type === "angle")
+    return aimHumanCustodyAngle(origin, aim, filmTime);
   const solution: IAutoMovieBallisticSolution | null =
     AutoMovieEngineAir.prepareSolveBallisticLaunch(
       origin,
@@ -125,13 +130,13 @@ function releaseVelocity(
       aim.arc === "high" ? "high" : "direct",
     )(aim.point);
   if (solution === null)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "target",
       value: aim.point,
       reason:
         "the prop cannot reach this point from the displayed release at the stated speed",
       fix: "aim at a closer point or raise the release speed",
-    });
-  return solution.velocity;
+    }, filmTime, origin);
+  return { success: true, value: solution.velocity };
 }

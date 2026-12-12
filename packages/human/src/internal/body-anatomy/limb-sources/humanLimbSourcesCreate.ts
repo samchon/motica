@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieGeometryError,
   IAutoMovieHumanArmSources,
   IAutoMovieHumanLegSources,
   IAutoMovieHumanLimbSources,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanArmSourcesCreate } from "../../arm/arm-sources/humanArmSourcesCreate";
@@ -17,20 +19,22 @@ export function humanLimbSourcesCreate(
   const legs: Map<AutoMovieHumanSide, IAutoMovieHumanLegSources.IOutput> =
     new Map();
   return {
-    arm(side: AutoMovieHumanSide): IAutoMovieHumanArmSources.IOutput {
+    arm(side: AutoMovieHumanSide): IAutoMovieResult<IAutoMovieHumanArmSources.IOutput, IAutoMovieGeometryError, null> {
       const previous: IAutoMovieHumanArmSources.IOutput | undefined =
         arms.get(side);
-      if (previous !== undefined) return previous;
+      if (previous !== undefined) return { success: true, value: previous };
+      const rest = input.rest.arm(side);
+      if (!rest.success) return rest;
       const actual: IAutoMovieHumanArmSources.IOutput =
         humanArmSourcesCreate({
           side,
-          rest: input.rest.arm(side),
+          rest: rest.value,
           arms: input.arms,
           measures: input.measures,
           scale: input.scale,
         });
       arms.set(side, actual);
-      return actual;
+      return { success: true, value: actual };
     },
     leg(side: AutoMovieHumanSide): IAutoMovieHumanLegSources.IOutput {
       const previous: IAutoMovieHumanLegSources.IOutput | undefined =

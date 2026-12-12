@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Admit an unoccupied hand for a hat gesture.
@@ -13,13 +15,14 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 export function requireHatHand(
   side: AutoMovieHumanSide,
   held: string | undefined,
-): void {
+): IAutoMovieResult<AutoMovieHumanSide, IAutoMovieMotionError, null> {
   if (held !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "hand",
       value: side,
       reason: `The ${side} hand already holds ${held}`,
       fix: "free the hand or choose the other hand",
     });
+  return { success: true, value: side };
 }

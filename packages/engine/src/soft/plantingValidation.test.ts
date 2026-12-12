@@ -98,7 +98,7 @@ describe("AutoMovieEnginePlanting.validatePlantingDomain", () => {
     const validate = (overrides: Partial<IAutoMoviePlantingDomain>) => AutoMovieEnginePlanting.validatePlantingDomain({ domain: plantingRecipe(overrides) });
     assert.equal(validate({ ...structure({ levels: Number.MAX_SAFE_INTEGER }), budget: { maxBranches: 1, maxLeaves: 0 } }).success, false);
     const fractional = validate({ budget: { maxBranches: 3.5, maxLeaves: 8 } });
-    assert.ok(!fractional.success && fractional.violations.every((item) => item.kind !== "range"));
+    assert.ok(!fractional.success && fractional.errors.every((item) => item.kind !== "range"));
   });
 });
 

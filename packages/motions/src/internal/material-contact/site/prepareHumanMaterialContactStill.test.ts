@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -33,7 +34,7 @@ const site: IHumanMaterialContactSite = {
       { position: { x: 0, y: 0, z: 0 }, rotation: identity },
       outline,
     ),
-  at: face,
+  at: (t: number): ReturnType<IHumanMaterialContactSite["at"]> => ({ success: true, value: face(t) }),
 };
 const table: IAutoMovieMotionHumanProp = {
   subject: "table",
@@ -66,12 +67,12 @@ test("holds the opening face through the end on a resting prop, and follows the 
     restsThrough: () => true,
   };
   const still = prepareHumanMaterialContactStill(reader, site)(1, 2);
-  assert.deepEqual(still.at(1.5), face(1));
-  assert.deepEqual(still.at(2), face(1));
-  assert.deepEqual(still.at(3), face(3));
+  assert.deepEqual(requireMotionValue(still.at(1.5)), face(1));
+  assert.deepEqual(requireMotionValue(still.at(2)), face(1));
+  assert.deepEqual(requireMotionValue(still.at(3)), face(3));
   const opening = face(0.5);
   assert.equal(
-    prepareHumanMaterialContactStill(reader, site)(1, 2, opening).at(1.9),
+    requireMotionValue(prepareHumanMaterialContactStill(reader, site)(1, 2, opening).at(1.9)),
     opening,
   );
 });

@@ -48,6 +48,8 @@ export interface IAutoMovieConstructionPort {
   /**
    * Positive distance in metres from the part end along its station into the
    * kept side. Used when rails is absent.
+   *
+   * @exclusiveMinimum 0
    */
   rail: number;
 
@@ -88,6 +90,9 @@ export interface IAutoMovieConstructionPort {
   /**
    * Positive integer number of transverse grid subdivisions across the band
    * face.
+   *
+   * @exclusiveMinimum 0
+   * @multipleOf 1
    */
   rows: number;
 }

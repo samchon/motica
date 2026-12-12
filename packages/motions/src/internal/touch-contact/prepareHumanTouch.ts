@@ -1,10 +1,10 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanTouch,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareHumanTouchAction } from "./prepareHumanTouchAction";
 
 /**
@@ -15,16 +15,17 @@ import { prepareHumanTouchAction } from "./prepareHumanTouchAction";
  *
  * @param context The occurrence with its touch parameters.
  * @param repetition The fixed seconds per repetition for a measured touch row.
- * @returns The prepared touch, with its contact and release events.
- * @throws {AutoMovieMotionHumanRefusal} When the touch parameters or reach
- *   cannot be admitted.
+ * @returns The prepared touch with its contact and release events, or findings for its parameters or reach.
  */
 export function prepareHumanTouch(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTouch.IParams>,
   repetition?: number,
-): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...prepareHumanTouchAction(context, repetition),
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const prepared: ReturnType<typeof prepareHumanTouchAction> = prepareHumanTouchAction(context, repetition);
+  if (!prepared.success) return prepared;
+  const value: typeof prepared.value = prepared.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...value,
     family: "touch",
-  });
+  }), prepared);
 }

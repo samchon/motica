@@ -1,10 +1,12 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanClimbStairs,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanSupport,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -48,17 +50,16 @@ export namespace AutoMovieMotionHumanTerrain {
    * feet planted. The head, arms and hands are available to overlays.
    *
    * @param context The standing entry, floor route and media.
-   * @returns The prepared walk with its foot cues and terminal cuts.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link AutoMovieMotionHumanStep.locomote},
-   *   including `parameter` on `medium.depth` outside the stated ranges or
-   *   `medium.friction` when a friction coefficient is given.
+   * @returns The prepared walk with its foot cues and terminal cuts, or the
+   *   admitted motion and findings. An invalid depth or a supplied friction
+   *   coefficient identifies `medium.depth` or `medium.friction`.
    * @see https://doi.org/10.1371/journal.pone.0138105
    * @see https://github.com/jrouwe/JoltPhysics/blob/7f019b736a52c6ab2585583d588308cd50615292/Jolt/Physics/Body/Body.cpp#L206-L226
    * @mechanics delegated
    */
   export function mediumWalk(
     context: IAutoMovieMotionHumanActionContext<IMediumWalk>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
     return terrainMediumWalk(context);
   }
 
@@ -71,14 +72,13 @@ export namespace AutoMovieMotionHumanTerrain {
    * The head and arms without hand contacts remain available to overlays.
    *
    * @param context The entry and the stances with their support targets.
-   * @returns The support sequence on the base command's clock.
-   * @throws {AutoMovieMotionHumanRefusal} When a stance is empty, a required
-   *   support is absent, or a contact cannot reach its target.
+   * @returns The support sequence on the base command's clock, with the
+   *   realized prefix and original findings if a later stance fails.
    * @mechanics delegated
    */
   export function support(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof terrainSupport> {
     return terrainSupport(context);
   }
 
@@ -90,12 +90,11 @@ export namespace AutoMovieMotionHumanTerrain {
    *
    * @param context The entry facing the ledge and its reachable top edge.
    * @returns The ledge ascent row of {@link support}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link support}.
    * @mechanics delegated
    */
   export function scramble(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof terrainScramble> {
     return terrainScramble(context);
   }
 
@@ -109,12 +108,11 @@ export namespace AutoMovieMotionHumanTerrain {
    * @param context The seated entry facing away from the edge and its support
    *   target.
    * @returns The seated descent row of {@link support}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link support}.
    * @mechanics delegated
    */
   export function slideOff(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof terrainSlideOff> {
     return terrainSlideOff(context);
   }
 
@@ -168,16 +166,13 @@ export namespace AutoMovieMotionHumanTerrain {
    * 72(1):45-53), as in `AutoMovieMotionHumanBase.footwork`.
    *
    * @param context The occurrence, with its authored steps and terrain.
-   * @returns The prepared traversal, with `arrived` as the decisive instant.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an unplanted entry foot,
-   *   `reach` for an unreachable footfall, or `parameter` for a nonpositive
-   *   step or hold, invalid lift, or slide that changes the sole's height.
-   *   The frame reader also refuses an unresolved support or contact target.
+   * @returns The traversal, with `arrived` as the decisive instant, or the
+   *   playable prefix and the duration, support or reach finding that ended it.
    * @mechanics delegated
    */
   export function traverse(
     context: IAutoMovieMotionHumanActionContext<ITraverse>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof terrainTraverse> {
     return terrainTraverse(context);
   }
 
@@ -217,15 +212,13 @@ export namespace AutoMovieMotionHumanTerrain {
    *
    * @param context The occurrence, with the flight, the pattern, the lead, the
    *   prop, the rail and the manner bound.
-   * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} As `AutoMovieMotionHumanStep.climbing`
-   *   and `AutoMovieMotionHumanStep.climb` refuse the stairs or a rail out of
-   *   reach.
+   * @returns The climb, or any admitted motion and the findings for the
+   *   stairs, timing or rail reach.
    * @mechanics delegated
    */
   export function climbStairs(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanClimbStairs.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof terrainClimbStairs> {
     return terrainClimbStairs(context);
   }
 }

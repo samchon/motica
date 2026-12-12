@@ -11,6 +11,8 @@ function box(material: THREE.Material | THREE.Material[] = new THREE.MeshStandar
 test("supports a plain mesh of one stock opaque material", () => {
   for (const material of [new THREE.MeshBasicMaterial(), new THREE.MeshStandardMaterial(), new THREE.MeshLambertMaterial(), new THREE.MeshPhongMaterial()])
     assert.equal(supportsRay(box(material)), true);
+  assert.equal(supportsRay(box(new THREE.MeshPhysicalMaterial())), true);
+  assert.equal(supportsRay(box(new THREE.MeshPhysicalMaterial({ transmission: 0.5 }))), false);
 });
 
 test("refuses subclasses, hooks, morph positions and missing positions", () => {
@@ -29,7 +31,6 @@ test("refuses subclasses, hooks, morph positions and missing positions", () => {
 
 test("refuses material arrays, foreign materials and any non-default drawing state", () => {
   assert.equal(supportsRay(box([new THREE.MeshBasicMaterial()])), false);
-  assert.equal(supportsRay(box(new THREE.MeshPhysicalMaterial())), false);
   assert.equal(supportsRay(box(new THREE.MeshToonMaterial())), false);
   const states: ((material: THREE.MeshStandardMaterial) => void)[] = [
     (material: THREE.MeshStandardMaterial): void => { material.transparent = true; },

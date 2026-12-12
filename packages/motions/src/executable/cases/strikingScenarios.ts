@@ -11,7 +11,7 @@ import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain
 import { prepareHumanColliderPlacement } from "../../internal/collider-placement/prepareHumanColliderPlacement";
 import { STRIKING_DISCIPLINE } from "../../internal/striking-actions/STRIKING_DISCIPLINE";
 import { kick } from "../../internal/striking-actions/kick";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import { AutoMovieMotionHumanStrike } from "../../striking/AutoMovieMotionHumanStrike";
 import { StrikingLimb } from "./StrikingLimb";
 import type { StrikingVerdicts } from "./StrikingVerdicts";
@@ -35,6 +35,9 @@ import type { StrikingVerdicts } from "./StrikingVerdicts";
  *   chamber key, which must be refused.
  * - `striking-fooled`: a cover bitten on a jab feint, the real cross landing on
  *   the head or the guard.
+ * - `striking-check`: a rear round kick at the outside of the defender's left
+ *   thigh, met by a check: the left knee raised level with its hip joint, the
+ *   shin hanging under it, meeting the kick on the leg.
  * - `striking-knee`: a rear knee to the abdomen from clinch range, meeting the
  *   trunk or the guard.
  * - `striking-air`: a jab and a high round kick at no target, by `a` alone.
@@ -118,7 +121,7 @@ export function strikingScenarios(
   return {
     "striking-jab-cover": (): strikingScenarios.IScenario => ({
       a: jab(),
-      b: cover(guardB(), {
+      b: defend(guardB(), {
         kind: "cover",
         against: "jab",
         outcome: "inTime",
@@ -131,7 +134,7 @@ export function strikingScenarios(
     }),
     "striking-observed-cover": (): strikingScenarios.IScenario => ({
       a: jab(),
-      b: cover(guardB(), { kind: "cover", against: "jab" }),
+      b: defend(guardB(), { kind: "cover", against: "jab" }),
       gap: strikingScenarios.JAB_RANGE * arm(A),
       ghost: undefined,
       late: undefined,
@@ -217,7 +220,7 @@ export function strikingScenarios(
         }),
       // Bitten on the feint: the cover answers the jab it reads, as late as
       // the defender's reaction and movement times make it.
-      b: cover(guardB(), {
+      b: defend(guardB(), {
         kind: "cover",
         against: "fake",
       }),
@@ -225,6 +228,24 @@ export function strikingScenarios(
       ghost: undefined,
       late: undefined,
       meets: { real: ["head", "guard"] },
+    }),
+    "striking-check": (): strikingScenarios.IScenario => ({
+      a: guardA().play({
+        name: "kick",
+        template: kick,
+        params: {
+          technique: "round",
+          at: { kind: "person", subject: "b", region: "thighOuterLeft" },
+        },
+        anchor: "low",
+      }),
+      // The rear round kick lands on the defender's left, which raises its
+      // left knee and turns the shin into it.
+      b: defend(guardB(), { kind: "check", against: "low" }),
+      gap: strikingScenarios.KICK_RANGE * leg(A),
+      ghost: undefined,
+      late: undefined,
+      meets: { low: ["leg"] },
     }),
     "striking-knee": (): strikingScenarios.IScenario => ({
       a: guardA().play({
@@ -273,7 +294,7 @@ export function strikingScenarios(
  * family names and the range shares.
  */
 export namespace strikingScenarios {
-  /** The cover scenarios' defence template. */
+  /** The defence scenarios' defence template. */
   export const DEFEND: IAutoMovieMotionHumanTemplate<IAutoMovieMotionHumanDefend.IParams> =
     AutoMovieMotionHumanStrike.defend;
 
@@ -334,6 +355,7 @@ export namespace strikingScenarios {
     "striking-kicks",
     "striking-redirect",
     "striking-fooled",
+    "striking-check",
     "striking-knee",
     "striking-air",
     "striking-observed-cover",
@@ -370,7 +392,10 @@ export namespace strikingScenarios {
   }
 }
 
-function cover(
+/*
+ * The chain's defence, played after it.
+ */
+function defend(
   chain: AutoMovieMotionHumanChain,
   params: IAutoMovieMotionHumanDefend.IParams,
 ): AutoMovieMotionHumanChain {
@@ -401,7 +426,7 @@ function touching(
 ): number {
   const apart: number = 2;
   const performance: IAutoMovieMotionHumanPerformance.IView =
-    new AutoMovieMotionHumanPerformance({
+    requireCapturePerformance({
       seed: "touching",
       performers: [
         {

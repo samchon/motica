@@ -1,12 +1,16 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMoviePlanarRegion,
   IAutoMoviePlanarRegionExtrusion,
   IAutoMovieRegionTriangulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { buildPlanarRegionFace } from "../internal/planar-region/buildPlanarRegionFace";
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import { extrudePlanarRegion } from "../internal/planar-region/extrudePlanarRegion";
+import { extrudeRegionTriangulation } from "../internal/planar-region/extrudeRegionTriangulation";
 import { planarRegionFailure } from "../internal/planar-region/planarRegionFailure";
 import { triangulateRegion } from "../internal/planar-region/triangulateRegion";
 
@@ -26,7 +30,8 @@ export namespace AutoMovieEnginePlanarRegion {
     region: IAutoMoviePlanarRegion,
     label: string = "polygon",
   ): string | null {
-    return planarRegionFailure(region, label);
+    const failure = planarRegionFailure(region, label);
+    return failure === null ? null : readGeometryFailureReason(failure);
   }
 
   /**
@@ -37,14 +42,13 @@ export namespace AutoMovieEnginePlanarRegion {
    *
    * @param region Borrowed XY metre contours. Omitted holes mean none.
    * @param label Region name in diagnostics, which defaults to `polygon`.
-   * @returns The copied canonical contours and their triangle indices.
-   * @throws Error with the first admission diagnostic or when no numerical hole
-   *   bridge or ear can be found.
+   * @returns The canonical contours and triangle indices, or the first ring finding.
+   * @throws Error when no numerical hole bridge or ear can be found.
    */
   export function triangulate(
     region: IAutoMoviePlanarRegion,
     label: string = "polygon",
-  ): IAutoMovieRegionTriangulation {
+  ): IAutoMovieResult<IAutoMovieRegionTriangulation, IAutoMovieGeometryError, null> {
     return triangulateRegion(region.outer, region.holes ?? [], label);
   }
 
@@ -53,10 +57,12 @@ export namespace AutoMovieEnginePlanarRegion {
    * faces +Z and the texture coordinates use the authored XY metres.
    *
    * @param props The visible region and optional cutouts in XY metres.
-   * @returns A single-sided mesh with new buffers and no skin.
-   * @throws Error when the region cannot be triangulated.
+   * @returns A single-sided mesh or the first ring finding.
+   * @throws Error when no numerical hole bridge or ear can be found.
    */
-  export function buildFace(props: IAutoMoviePlanarRegion): IAutoMovieMesh {
+  export function buildFace(
+    props: IAutoMoviePlanarRegion,
+  ): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
     return buildPlanarRegionFace(props);
   }
 
@@ -68,12 +74,24 @@ export namespace AutoMovieEnginePlanarRegion {
    *
    * @param input Region contours and positive depth in metres. The caps lie at
    *   local Z = ±depth/2.
-   * @returns A closed mesh with new buffers and no skin.
-   * @throws Error for an invalid depth or a region that cannot be triangulated.
+   * @returns A closed mesh or a depth or ring finding.
+   * @throws Error when no numerical hole bridge or ear can be found.
    */
   export function extrude(
     input: IAutoMoviePlanarRegionExtrusion,
-  ): IAutoMovieMesh {
+  ): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
     return extrudePlanarRegion(input);
+  }
+
+  /**
+   * Extrude a prepared triangulation in its XY plane.
+   *
+   * Reuses the canonical rings and cap triangles. Depth is in metres.
+   */
+  export function extrudeTriangulation(
+    plan: IAutoMovieRegionTriangulation,
+    depth: number,
+  ): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
+    return extrudeRegionTriangulation(plan, depth);
   }
 }

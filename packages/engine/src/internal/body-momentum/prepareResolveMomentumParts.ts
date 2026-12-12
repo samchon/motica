@@ -4,7 +4,7 @@ import type {
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
-import type { IMomentumPart } from "./IMomentumPart";
+import type { MomentumPart } from "./MomentumPart";
 import { prepareMomentumPart } from "./prepareMomentumPart";
 
 export function prepareResolveMomentumParts(
@@ -12,7 +12,7 @@ export function prepareResolveMomentumParts(
 ): (
   bones: IAutoMovieResolvedBones,
 ) => IAutoMovieCombinePhysicalMassProperties.IPart[] {
-  const pose: readonly IMomentumPart[] = model.segments.map(
+  const pose: readonly MomentumPart[] = model.segments.map(
     prepareMomentumPart,
   );
   return (
@@ -20,7 +20,7 @@ export function prepareResolveMomentumParts(
   ): IAutoMovieCombinePhysicalMassProperties.IPart[] =>
     pose.map(
       (
-        part: IMomentumPart,
+        part: MomentumPart,
       ): IAutoMovieCombinePhysicalMassProperties.IPart => part(bones),
     );
 }

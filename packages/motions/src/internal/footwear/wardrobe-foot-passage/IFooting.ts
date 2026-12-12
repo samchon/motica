@@ -49,7 +49,7 @@ export interface IFooting {
   pelvisRoom: number;
 
   /** The trunk's side bend that puts the working arm outside the bent leg. */
-  sideBend: number;
+  sideBend: (pitch: number) => number;
 
   /** Supported leans for both wrist sites or, when needed, each site. */
   common: IFootwearLean;

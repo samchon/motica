@@ -5,9 +5,10 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
 import { EQUINE_SADDLE_TREE_STOCK } from "./EQUINE_SADDLE_TREE_STOCK";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("layEquineSaddle", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "saddle" }, 95);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 95));
   const rig = rigEquineArchetype(horse.dimensions);
   const top: number = rig.back + 0.04;
 
@@ -37,7 +38,7 @@ describe("layEquineSaddle", (): void => {
   });
 
   test("sets a trick saddle's tree where a riding saddle's is", (): void => {
-    const trick = AutoMovieArchetypeHorse.create({ tack: "trick" }, 95);
+    const trick = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "trick" }, 95));
     assert.deepEqual(trick.affordance("seat").frame, horse.affordance("seat").frame);
     assert.deepEqual(trick.affordance("pommel").frame, horse.affordance("pommel").frame);
   });

@@ -14,13 +14,14 @@ import { drawTrayConstruction } from "./drawTrayConstruction";
 export function servingTrayTrayConstruction(
   params: Omit<AutoMovieArchetypeTray.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<TrayConstructionServingTrayContact, AutoMovieArchetypeTray.Dimension> {
-  const { builder, d }: ReturnType<typeof drawTrayConstruction<TrayConstructionServingTrayContact>> =
-    drawTrayConstruction<TrayConstructionServingTrayContact>(
-      "tray",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<TrayConstructionServingTrayContact, AutoMovieArchetypeTray.Dimension> {
+  const admitted = drawTrayConstruction<TrayConstructionServingTrayContact>(
+    "tray",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const hx: number = d.width / 2;
   const up: number = (d.height + TRAY_WALL) / 2;
   for (const [id, sign] of [
@@ -69,5 +70,5 @@ export function servingTrayTrayConstruction(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -19,6 +19,8 @@ export const CAR_RECIPE_UNITS: Readonly<
   pedalTravel: "m",
   bonnetSwing: "degrees",
   recline: "degrees",
+  bumpTravel: "m",
+  droopTravel: "m",
   bootSwing: "degrees",
   sideDoorWidth: "m",
   sideDoorHeight: "m",

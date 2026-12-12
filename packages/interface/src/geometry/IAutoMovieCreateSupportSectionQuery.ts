@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieSupportSectionVertex } from "./IAutoMovieSupportSectionVertex";
 
 /** Preparation and reuse of fixed-direction convex section intersection. */
@@ -29,10 +31,10 @@ export namespace IAutoMovieCreateSupportSectionQuery {
    * Synchronous fixed-normal query taking one finite metre offset per normal
    * and returning a new counterclockwise polygon.
    *
-   * Every call takes offsets in original direction order. A refused
-   * intersection throws without transferring a partial polygon.
+   * Each call takes offsets in original direction order and reports a refusal
+   * when the half-planes do not produce an admissible polygon.
    */
-  export type IResult = (
+  export type Query = (
     offsets: readonly number[],
-  ) => IAutoMovieSupportSectionVertex[];
+  ) => IAutoMovieResult<IAutoMovieSupportSectionVertex[], IAutoMovieGeometryError, null>;
 }

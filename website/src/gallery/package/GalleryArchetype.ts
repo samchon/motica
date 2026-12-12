@@ -5,7 +5,8 @@ import {
   type IAutoMovieArchetypeBand,
 } from "@automovie/archetypes";
 import { AutoMovieEngineAffordanceValidation } from "@automovie/engine";
-import type { IAutoMovieMark } from "@automovie/interface";
+import { ArchetypeRegistry } from "@automovie/gallery";
+import type { IAutoMovieArchetypeError, IAutoMovieMark, IAutoMovieResult } from "@automovie/interface";
 
 import type { IGalleryRequest } from "../structures/IGalleryRequest";
 import type { IGalleryView } from "../structures/IGalleryView";
@@ -41,15 +42,12 @@ export namespace GalleryArchetype {
    *
    * @param request The subject, its variant, the seed and the articulations'
    *   state.
-   * @returns The archetype and its listing.
-   * @throws {Error} When no producer has the subject's id; the package's
-   *   `AutoMovieArchetypeRefusal` when it refuses the variant or a travel.
+   * @returns The archetype and its listing, or the construction and articulation findings.
    */
-  export function build(request: IGalleryRequest): IBuilt {
+  export function build(request: IGalleryRequest): IAutoMovieResult<IBuilt, IAutoMovieArchetypeError, IBuilt | null> {
     const producer: GalleryCatalogue.IProducer | undefined =
       GalleryCatalogue.producer(request.subject);
-    if (producer === undefined)
-      throw new Error(`No archetype producer is named ${request.subject}`);
+    if (producer === undefined) return ArchetypeRegistry.missingProducer(request.subject);
 
     const key: string = GalleryCatalogue.variants(producer).key;
     // A dispatcher inherits the selected factory's reference only. A dog's
@@ -59,10 +57,9 @@ export namespace GalleryArchetype {
       ...referenceOf(producer.producers[request.variant]),
       ...(key === "" ? {} : { [key]: request.variant }),
     };
-    const rest: GalleryCatalogue.Model = producer.call(
-      params,
-      request.seed ?? undefined,
-    );
+    const prepared = ArchetypeRegistry.construct(producer, params, request.seed ?? undefined);
+    if (!prepared.success) return prepared;
+    const rest = prepared.value;
 
     // Only the articulations the archetype has are moved, so a state kept
     // from another subject asks for nothing.
@@ -71,8 +68,8 @@ export namespace GalleryArchetype {
         rest.affordances.some((a): boolean => a.id === id),
       ),
     );
-    const archetype: GalleryCatalogue.Model =
-      Object.keys(state).length === 0 ? rest : rest.articulate(state);
+    const posed = Object.keys(state).length === 0 ? prepared : rest.articulate(state);
+    const archetype = posed.value;
 
     // Each dimension is listed from the archetype's own record of where it came
     // from: a drawn one with the band it was drawn in, a picked model's figure
@@ -82,7 +79,7 @@ export namespace GalleryArchetype {
       rest.provenance;
     const drawn: Readonly<Partial<Record<string, number>>> =
       archetype.dimensions;
-    return {
+    const value: IBuilt = {
       archetype,
       view: {
         name: archetype.name ?? request.subject,
@@ -155,6 +152,8 @@ export namespace GalleryArchetype {
         ),
       },
     };
+    const warnings = [...(prepared.warnings ?? []), ...(posed === prepared ? [] : posed.warnings ?? [])];
+    return { ...posed, value, warnings };
   }
 
   /**

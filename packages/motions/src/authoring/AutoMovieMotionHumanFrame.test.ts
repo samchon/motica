@@ -34,7 +34,6 @@ import {
   AutoMovieMotionHumanHandFrame,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   prepareHumanPart,
@@ -44,8 +43,9 @@ import {
 } from "../internal/locomotion/prepareStandPosture";
 import { ZERO } from "../internal/reference-frames/ZERO";
 import { humanFixture } from "../internal/test/human/fixtures/humanFixture";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
@@ -88,15 +88,15 @@ describe("frame place body", () => {
     palm: IAutoMovieVector3,
   ): number {
     const { body, entry } = context;
-    const phases = AutoMovieMotionHumanPhases.of(context, { approach: 1 });
-    const flat = AutoMovieMotionHumanHand.shape(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 1 }));
+    const flat: ReturnType<typeof AutoMovieMotionHumanHand.shape> = AutoMovieMotionHumanHand.shape(context, {
       phases,
       side,
       shape: "flat",
       start: "start",
     });
     const flattened = AutoMovieMotionHumanEvaluator.prepareRead(body, {
-      ...flat,
+      ...requireMotionValue(flat),
       end: phases.end,
       interrupts: {},
     })(phases.time("contact"), [], undefined, entry.posture);
@@ -120,10 +120,10 @@ describe("frame place body", () => {
       },
       source: "provisional: flat hand on the behind-head place",
     });
-    const laid: IAutoMovieQuaternion = AutoMovieMotionHumanHand.facing({
+    const laid: IAutoMovieQuaternion = requireMotionValue(AutoMovieMotionHumanHand.facing({
       side,
       facing: { fingers: explicit(fingers), palm: explicit(palm) },
-    });
+    }));
     const posedDirection: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       wrist.worldRotation,
       AutoMovieEngineQuaternion.rotateVector(
@@ -208,7 +208,7 @@ describe("frame place body", () => {
         target: IFrame,
         time: number = 0,
       ): IAutoMovieRigidTransform =>
-        Frame.prepareAt(context, { target })(time);
+        requireMotionValue(Frame.prepareAt(context, { target })(time));
       const axis = (
         frame: IAutoMovieRigidTransform,
         v: IAutoMovieVector3,
@@ -382,9 +382,10 @@ describe("frame place body", () => {
           "leg",
         ],
       ] as const) {
-        const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-          read(target),
-        );
+        const result: ReturnType<ReturnType<typeof Frame.prepareAt>> =
+          Frame.prepareAt(context, { target })(0);
+        const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+        assert.equal(result.value, null);
         assert.deepEqual({
             kind: refusal?.kind,
             axis: refusal?.axis,
@@ -492,8 +493,10 @@ describe("frame place carry", () => {
         }),
       ],
     };
-    const read = (target: IAutoMovieMotionFrameTarget) =>
-      Frame.prepareAt(context, { target });
+    const read = (target: IAutoMovieMotionFrameTarget): (t: number) => IAutoMovieRigidTransform => {
+      const prepared: ReturnType<typeof Frame.prepareAt> = Frame.prepareAt(context, { target });
+      return (t: number): IAutoMovieRigidTransform => requireMotionValue(prepared(t));
+    };
     const hips = read({ type: "link", link: "hips" });
     const chest = read({ type: "link", link: "chest" });
     const box = read({ type: "place", name: "boxCarry" });
@@ -540,7 +543,7 @@ describe("frame place carry", () => {
       [{ type: "place", name: "boxCarry", limb: "leg" }, "target.limb"],
     ];
     for (const [target, axis] of invalid)
-      assert.deepEqual(captureRefusal(AutoMovieMotionHumanRefusal, () => read(target)(0))?.axis, axis, `invalid carry place ${JSON.stringify(target)}`);
+      assert.equal(readMotionFinding(Frame.prepareAt(context, { target })(0)).axis, axis, `invalid carry place ${JSON.stringify(target)}`);
   });
 });
 

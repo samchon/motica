@@ -13,10 +13,11 @@ export function hingedStorageMechanisms(
   kind: StorageMechanismsHingedKind,
   params: Omit<AutoMovieArchetypeStorage.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<StorageMechanismsHingedContact, AutoMovieArchetypeStorage.Dimension> {
-  const { builder, d }: ReturnType<typeof drawStorageMechanisms<StorageMechanismsHingedContact>> =
-    drawStorageMechanisms<StorageMechanismsHingedContact>(kind, params, seed);
+): AutoMovieArchetype.IConstruction<StorageMechanismsHingedContact, AutoMovieArchetypeStorage.Dimension> {
+  const admitted = drawStorageMechanisms<StorageMechanismsHingedContact>(kind, params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   if (kind === "wardrobe") wardrobeStorageConstruction(builder, d);
   else lockerStorageConstruction(builder, d);
-  return builder.build(d.mass!, kind === "locker" ? { rests: "steel" } : {});
+  return { success: true, value: builder.build(d.mass!, kind === "locker" ? { rests: "steel" } : {}) };
 }

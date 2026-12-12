@@ -15,6 +15,14 @@ import {
 const START = 4;
 const TOLERANCE = 1e-9;
 
+function prepare(profile: IAutoMovieMotionProfilePendulum): Profile.IPendulumPlan;
+function prepare(profile: IAutoMovieMotionProfile): IAutoMovieMotionProfile.IPlan;
+function prepare(profile: IAutoMovieMotionProfile): IAutoMovieMotionProfile.IPlan {
+  const result: ReturnType<typeof Profile.prepare> = Profile.prepare(profile);
+  assert.ok(result.success);
+  return result.value;
+}
+
 describe("AutoMovieEngineMotionProfile.transfer", () => {
   test("synchronizes signed axes and retains owned endpoint derivatives on a rewind", () => {
     const rise: Profile.ITransferJoint = {
@@ -48,9 +56,9 @@ describe("AutoMovieEngineMotionProfile.transfer", () => {
 
     const time = Profile.transfer({ start: START, duration: 0.75, joints: [fall] });
     assert.ok(!time.success);
-    assert.equal(time.type, "duration");
-    assert.equal(time.feasible?.type, "range");
-    near(time.feasible?.minimum ?? Infinity, 1);
+    assert.equal(time.errors[0]!.cause, "duration");
+    assert.equal(time.errors[0]!.feasible?.kind, "range");
+    near(time.errors[0]!.feasible?.minimum ?? Infinity, 1);
 
     const phase = Profile.transfer({
       start: START,
@@ -58,7 +66,7 @@ describe("AutoMovieEngineMotionProfile.transfer", () => {
       joints: [fall, { ...fall, to: { ...fall.to, rate: -0.75 } }],
     });
     assert.ok(!phase.success);
-    assert.equal(phase.type, "phase");
+    assert.equal(phase.errors[0]!.cause, "phase");
   });
 
   test("owns the blocked interval and allows an independent axis to arrive earlier", () => {
@@ -107,8 +115,8 @@ describe("AutoMovieEngineMotionProfile.transfer", () => {
 
     const result = Profile.transfer({ start: 5, joints: [{ ...reversal, minimum: -3 }] });
     assert.ok(!result.success);
-    assert.equal(result.type, "bounds");
-    assert.ok(result.value < -3);
+    assert.equal(result.errors[0]!.cause, "bounds");
+    assert.ok(result.errors[0]!.value < -3);
   });
 
   test("rejects an inter-knot extremum outside the requested limits", () => {
@@ -120,8 +128,8 @@ describe("AutoMovieEngineMotionProfile.transfer", () => {
       joints: [{ ...loop, minimum: -0.9, maximum: 0.9 }],
     });
     assert.ok(!result.success);
-    assert.equal(result.type, "bounds");
-    near(result.value, -23 / 24);
+    assert.equal(result.errors[0]!.cause, "bounds");
+    near(result.errors[0]!.value, -23 / 24);
   });
 });
 
@@ -204,7 +212,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
 
     // 1. Minimum jerk.
     const quintic: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "minimum-jerk",
         from: 2,
         to: 8,
@@ -244,7 +252,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
                   };
             const label: string = `${profile.type} D ${distance} v ${rate} a ${acceleration} j ${jerk}`;
             const plan: IAutoMovieMotionProfile.IPlan =
-              AutoMovieEngineMotionProfile.prepare(profile);
+              prepare(profile);
             if (jerk === Infinity) {
               const cruises: boolean = distance * acceleration >= rate * rate;
               close(
@@ -293,7 +301,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
             }
           }
     const elevator: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "jerk-limited",
         from: 0,
         to: 2,
@@ -308,7 +316,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
 
     // 4. A vast jerk cap tends to the trapezoid.
     const stiff: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "jerk-limited",
         from: 0,
         to: 5,
@@ -318,7 +326,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
         jerk: 1e9,
       });
     const bang: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "trapezoid",
         from: 0,
         to: 5,
@@ -346,11 +354,11 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
       jerk: 7,
     };
     const reference: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare(base);
+      prepare(base);
     const shifted: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({ ...base, start: 10 });
+      prepare({ ...base, start: 10 });
     const scaled: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         ...base,
         from: 3,
         to: 12,
@@ -359,7 +367,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
         jerk: 21,
       });
     const mirrored: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({ ...base, from: 4, to: 1 });
+      prepare({ ...base, from: 4, to: 1 });
     for (let k: number = 0; k <= 40; k++) {
       const t: number = (reference.end * k) / 40;
       close(
@@ -384,7 +392,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
 
     // 6. The closer.
     const closer: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "damped",
         from: 90,
         to: 0,
@@ -418,7 +426,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
     // 6b. The braked run: 0.6 m launched at 2 m/s from 3 s stops at 3.6 s, at
     // the constant deceleration v^2 / 2D = 10/3 m/s^2.
     const braked: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "braked",
         from: 0,
         to: 0.6,
@@ -450,7 +458,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
     if (braked.at(3.6).value !== 0.6 || braked.at(4).rate !== 0)
       findings.push("the braked run does not stop at its end");
     const recoil: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({
+      prepare({
         type: "braked",
         from: 0.6,
         to: 0,
@@ -466,7 +474,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
 
     // 7. Determinism under order and repetition.
     const again: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare(base);
+      prepare(base);
     const times: number[] = [];
     for (let k: number = 0; k < 97; k++) times.push(((k * 37) % 97) * 0.05);
     const forward: number[] = times.map(
@@ -486,8 +494,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
       { type: "damped", from: 0, to: 1, start: 0, frequency: 0 },
       { type: "braked", from: 0, to: 1, start: 0, rate: 0 },
     ] as IAutoMovieMotionProfile[])
-      assert.throws((): unknown =>
-        AutoMovieEngineMotionProfile.prepare(bad), `refuses ${JSON.stringify(bad)}`);
+      assert.equal(AutoMovieEngineMotionProfile.prepare(bad).success, false, `refuses ${JSON.stringify(bad)}`);
 
     assert.deepEqual(findings, [], "profiles match their closed forms");
   });
@@ -537,7 +544,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
     };
 
     // 1. The period.
-    const plan = AutoMovieEngineMotionProfile.prepare(release);
+    const plan: Profile.IPendulumPlan = prepare(release);
     const period: number = plan.period;
     const releaseAcceleration: number =
       (plan.at(release.start).acceleration * Math.PI) / 180;
@@ -595,7 +602,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
 
     // 5. The small swing.
     const small: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare({ ...release, release: 12 });
+      prepare({ ...release, release: 12 });
     const amplitude: number = (2 * Math.PI) / 180;
     for (const t of [3.2, 3.9, 4.6]) {
       const linear: number = 10 + 2 * Math.cos(omega * (t - 3));
@@ -613,7 +620,7 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
         ...release,
         release: 10 + offset,
       };
-      const widePlan = AutoMovieEngineMotionProfile.prepare(wide);
+      const widePlan: Profile.IPendulumPlan = prepare(wide);
       const widePeriod: number = widePlan.period;
       close(
         widePlan.at(3 + widePeriod).value,
@@ -628,12 +635,13 @@ describe("AutoMovieEngineMotionProfile.prepare", (): void => {
         `half at ${offset}`,
       );
     }
-    assert.throws((): unknown =>
-      AutoMovieEngineMotionProfile.prepare({ ...release, release: 190 }), "a release at the inverted balance throws");
+    const inverted: ReturnType<typeof Profile.prepare> = Profile.prepare({ ...release, release: 190 });
+    assert.ok(!inverted.success);
+    assert.equal(inverted.errors[0]!.cause, "libration");
 
     // 7. Determinism.
     const again: IAutoMovieMotionProfile.IPlan =
-      AutoMovieEngineMotionProfile.prepare(release);
+      prepare(release);
     const times: number[] = [9.5, 3.1, 1000.25, 4.75, 3];
     assert.deepEqual(times.map((t: number): number => plan.at(t).value), [...times]
         .reverse()

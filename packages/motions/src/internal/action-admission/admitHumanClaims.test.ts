@@ -6,7 +6,7 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanClaims } from "./admitHumanClaims";
 
 test("admits one slot claimed by two parts at times that only touch", () => {
-  assert.doesNotThrow(() =>
+  assert.equal(
     admitHumanClaims(
       [
         prepareHumanPart({}),
@@ -17,13 +17,13 @@ test("admits one slot claimed by two parts at times that only touch", () => {
       ],
       region,
     ),
+    undefined,
   );
 });
 
 test("refuses a slot two parts claim at overlapping times as an affordance", () => {
-  assert.throws(
-    () =>
-      admitHumanClaims(
+  const declined: ReturnType<typeof admitHumanClaims> =
+    admitHumanClaims(
         [
           prepareHumanPart({}),
           prepareHumanPart({ claims: [claim("cup", "handle", 0, 1)] }),
@@ -32,19 +32,16 @@ test("refuses a slot two parts claim at overlapping times as an affordance", () 
           }),
         ],
         region,
-      ),
-    {
-      name: "HumanRefusal",
-      kind: "affordance",
-      axis: "parts[1].claims[1]",
-      value: "cup.handle",
-    },
+    );
+  assert.deepEqual(
+    [declined?.finding.kind, declined?.finding.axis, declined?.finding.value],
+    ["affordance", "parts[1].claims[1]", "cup.handle"],
   );
 });
 
 test("admits both hands gripping one body region, and refuses both on a prop's site", () => {
-  const both = (entity: string, site: string): void =>
-    admitHumanClaims(
+  function both(entity: string, site: string): ReturnType<typeof admitHumanClaims> {
+    return admitHumanClaims(
       [
         prepareHumanPart({}),
         prepareHumanPart({ claims: [claim(entity, site, 0, 2, "leftHand")] }),
@@ -52,12 +49,13 @@ test("admits both hands gripping one body region, and refuses both on a prop's s
       ],
       region,
     );
-  assert.doesNotThrow(() => both("b", "nape"));
-  assert.throws(() => both("cup", "handle"), {
-    name: "HumanRefusal",
-    kind: "affordance",
-    value: "cup.handle",
-  });
+  }
+  assert.equal(both("b", "nape"), undefined);
+  const declined: ReturnType<typeof admitHumanClaims> = both("cup", "handle");
+  assert.deepEqual(
+    [declined?.finding.kind, declined?.finding.value],
+    ["affordance", "cup.handle"],
+  );
 });
 
 /** Whether a site is a body region: the nape is, a handle is not. */

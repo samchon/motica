@@ -7,8 +7,9 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { varyHumanFault } from "./varyHumanFault";
 
 const SOURCE: IAutoMovieMotionHumanVariation.IUse["source"] = {
@@ -58,32 +59,21 @@ describe("varyHumanFault", async () => {
   };
 
   test("refuses an undeclared fault key and lists declared keys as alternatives", () => {
-    assert.throws(
-      () =>
-        varyHumanFault(context, {
-          key: "unknown",
-          part: emptyPart(),
-          discipline,
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "key" &&
-        error.feasible?.kind === "alternatives" &&
-        error.feasible.values.includes("overstride"),
-    );
+    const finding = readMotionFinding(varyHumanFault(context, {
+      key: "unknown",
+      part: emptyPart(),
+      discipline,
+    }));
+    assert.equal(finding.path, "key");
+    assert.ok(finding.feasible?.kind === "alternatives" && finding.feasible.values.includes("overstride"));
   });
 
   test("refuses a part that carries events, contacts, or non-scalable tracks", () => {
-    assert.throws(
-      () =>
-        varyHumanFault(context, {
-          key: "overstride",
-          part: { ...emptyPart(), events: [{ name: "hit", time: 0.5 }] },
-          discipline,
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "part",
-    );
+    assert.equal(readMotionFinding(varyHumanFault(context, {
+      key: "overstride",
+      part: { ...emptyPart(), events: [{ name: "hit", time: 0.5 }] },
+      discipline,
+    })).path, "part");
   });
 
   test("scales joint track weights by the sampled fault strength and drops tracks when chance is zero", () => {
@@ -103,13 +93,13 @@ describe("varyHumanFault", async () => {
       ],
     };
 
-    const applied = varyHumanFault(context, { key: "overstride", part, discipline });
+    const applied = requireMotionValue(varyHumanFault(context, { key: "overstride", part, discipline }));
     assert.equal(applied.tracks.length, 2);
     // Unweighted track receives constant weight curve of 0.5; pre-weighted 0.8 scales to 0.4.
     assert.ok(Math.abs(applied.tracks[0]!.weight!.coefficients[0]! - 0.5) < 1e-12);
     assert.ok(Math.abs(applied.tracks[1]!.weight!.coefficients[0]! - 0.4) < 1e-12);
 
-    const suppressed = varyHumanFault(context, { key: "never", part, discipline });
+    const suppressed = requireMotionValue(varyHumanFault(context, { key: "never", part, discipline }));
     assert.deepEqual(suppressed.tracks, []);
     assert.deepEqual(suppressed.inputs, []);
   });

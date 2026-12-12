@@ -9,28 +9,51 @@ export namespace IAutoMovieRealizeConvexSupportLoft {
     /**
      * Finite positive metre limit for ruled-face interpolation within the
      * numerical event partition.
+     *
+     * @exclusiveMinimum 0
      */
     tolerance: number;
     /**
      * Positive safe-integer maximum of supplied support planes. The realizer
      * also requires at least three planes.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxPlanes: number;
     /**
      * Nonnegative safe-integer cap on retained feasible interior event
      * stations. Zero is supported.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxEvents: number;
-    /** Positive safe-integer cap on ruled-face planning cells. */
+    /**
+     * Positive safe-integer cap on ruled-face planning cells.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maxCells: number;
     /**
      * Positive safe-integer cap on emitted render vertices, checked before
      * transferring the lateral mesh.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxVertices: number;
     /**
      * Finite minimum absolute direction determinant in (0, 1) for unit plane
      * normals.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
      */
     minimumDirectionSine: number;
   }

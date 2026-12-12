@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -7,7 +7,7 @@ import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionAttitude } from "../../motion/AutoMovieEngineMotionAttitude";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -18,8 +18,8 @@ export function attitudePrepareCoordinated(
 ): (
   props: AutoMovieEngineMotionAttitude.ICoordinated,
 ) =>
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionAttitude.ICoordinatedResult>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionAttitude.CoordinatedRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionAttitude.ICoordinatedResult, never>
+  | IKernelRefusal<AutoMovieEngineMotionAttitude.CoordinatedRefusal> {
   const gravity: IAutoMovieVector3 = AutoMovieEngineVector3.copy(source);
   const weight: number = AutoMovieEngineVector3.length(gravity);
   const against: IAutoMovieVector3 | undefined =
@@ -29,8 +29,8 @@ export function attitudePrepareCoordinated(
   return (
     props: AutoMovieEngineMotionAttitude.ICoordinated,
   ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionAttitude.ICoordinatedResult>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionAttitude.CoordinatedRefusal> => {
+    | IAutoMovieResult.ISuccess<AutoMovieEngineMotionAttitude.ICoordinatedResult, never>
+    | IKernelRefusal<AutoMovieEngineMotionAttitude.CoordinatedRefusal> => {
     const force: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
       props.acceleration,
       gravity,

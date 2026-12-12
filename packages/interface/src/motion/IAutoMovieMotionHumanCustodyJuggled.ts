@@ -2,9 +2,6 @@ import type { IAutoMovieMotionHumanCustodyJuggledBeat } from "./IAutoMovieMotion
 
 /** A juggling schedule (`AutoMovieMotionHumanCustody.measureJuggle`). */
 export interface IAutoMovieMotionHumanCustodyJuggled {
-  /** Measured. */
-  success: true;
-
   /** How many props the pattern keeps in the air and the hands. */
   props: number;
 

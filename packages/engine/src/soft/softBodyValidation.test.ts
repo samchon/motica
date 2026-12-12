@@ -4,7 +4,7 @@ import type {
   AutoMovieViolationKind,
   IAutoMovieSoftBodyDomain,
   IAutoMovieSoftSkin,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
@@ -36,7 +36,7 @@ function sound(overrides: Partial<IAutoMovieSoftBodyDomain> = {}): IAutoMovieSof
 }
 
 /** Validate a domain. */
-function validate(domain: IAutoMovieSoftBodyDomain): IAutoMovieValidation {
+function validate(domain: IAutoMovieSoftBodyDomain): IAutoMovieConstraintValidation {
   return AutoMovieEngineSoftBody.validateSoftBodyDomain({ domain });
 }
 
@@ -229,7 +229,7 @@ describe("AutoMovieEngineSoftBody.validateSoftBodyDomain", () => {
   it("admits a step up to the travel limit and refuses past it without inventing an overflowed overshoot", () => {
     // Reference speed times dt may cross at most the 1/4 m structural edge.
     const base = softPanel({ columns: 2, rows: 1, spacing: { u: 1 / 4, v: 1 / 4 } });
-    const check = (step: number, speed: number = 1): IAutoMovieValidation =>
+    const check = (step: number, speed: number = 1): IAutoMovieConstraintValidation =>
       validate({ ...base, solver: { ...base.solver, fixedStepDuration: step, referenceSpeed: speed } });
     assert.ok(check(1 / 8).success);
     assert.ok(check(1 / 4).success);
@@ -242,7 +242,7 @@ describe("AutoMovieEngineSoftBody.validateSoftBodyDomain", () => {
       assert.ok(hasViolation(result, "range", "solver.fixedStepSeconds"), title);
       if (title !== "finite overshoot" && !result.success)
         assert.ok(
-          result.violations
+          result.errors
             .filter((item): boolean => item.path.includes("solver.fixedStepSeconds"))
             .every((item): boolean => item.overshoot === undefined),
           title,

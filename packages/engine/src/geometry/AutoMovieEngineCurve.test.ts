@@ -199,23 +199,24 @@ describe("AutoMovieEngineCurve", (): void => {
       maxVertices: 128,
     };
     const result = AutoMovieEngineCurveGrid64.tessellate(input);
-    assert.ok(result.counts.vertices > 0, "grid generated");
+    assert.ok(result.success && result.value.counts.vertices > 0, "grid generated");
+    for (const [partial, path] of [
+      [{ guides: [2] }, "$input.guides"],
+      [{ resolutionMm: 0 }, "$input.resolutionMm"],
+      [{ maxVertices: 3 }, "$input.maxVertices"],
+    ] as const) {
+      const refused = AutoMovieEngineCurveGrid64.tessellate({ ...input, ...partial });
+      assert.ok(!refused.success);
+      assert.equal(refused.value, null);
+      assert.equal(refused.errors[0]?.path, path);
+    }
     assert.ok(throwsError((): unknown =>
-        AutoMovieEngineCurveGrid64.tessellate({ ...input, guides: [2] }),
-      ) &&
-        throwsError((): unknown =>
-          AutoMovieEngineCurveGrid64.tessellate({ ...input, resolutionMm: 0 }),
-        ) &&
-        throwsError((): unknown =>
-          AutoMovieEngineCurveGrid64.tessellate({ ...input, maxVertices: 3 }),
-        ) &&
-        throwsError((): unknown =>
           AutoMovieEngineCurve.tessellateParametricAtlas64({
             domain: "empty-atlas",
             patches: [],
             maxVertices: 0,
           }),
-        ), "grid and atlas reject out-of-domain sampling options");
+        ), "atlas rejects an out-of-domain vertex budget");
     function largePath(z: number): IAutoMovieCubicBezierCurve64 {
       return {
         ...path(z),
@@ -234,11 +235,12 @@ describe("AutoMovieEngineCurve", (): void => {
       paths: [largePath(0), largePath(1e200)],
       resolutionMm: 1e200,
     });
-    const largeNormals = large.mesh.normals;
-    assert.ok(large.counts.omittedZeroAreaTriangles > 0 &&
+    assert.ok(large.success);
+    const largeNormals = large.value.mesh.normals;
+    assert.ok(large.value.counts.omittedZeroAreaTriangles > 0 &&
         largeNormals !== undefined &&
         largeNormals !== null &&
-        largeNormals.length === large.counts.vertices * 3 &&
+        largeNormals.length === large.value.counts.vertices * 3 &&
         ((): boolean => {
           for (let i: number = 0; i < largeNormals.length; i += 3) {
             const len: number = Math.hypot(

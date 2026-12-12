@@ -19,7 +19,7 @@ describe("stridePreparePlace", () => {
       stridePreparePlace({ ...base, stances: [{ start: 0, end: 2 }, { start: 1, end: 3 }] } as never),
       stridePreparePlace({ ...base, lift: -1, stances: [{ start: 0, end: 1 }] } as never),
       stridePreparePlace({ ...base, end: -1, stances: [{ start: 0, end: 1 }] } as never),
-    ].map((r) => (r.success ? "" : r.reason));
+    ].map((r) => (r.success ? "" : r.errors[0]!.reason));
     assert.deepEqual(reasons, [
       "no stance window is given",
       "stance 0 lifts at 0 s before it lands at 1 s",

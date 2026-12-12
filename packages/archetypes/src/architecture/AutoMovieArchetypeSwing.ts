@@ -24,14 +24,12 @@ export namespace AutoMovieArchetypeSwing {
    *
    * @param params Fixed dimensions.
    * @param seed The seed for any unfixed dimension.
-   * @returns The swing frame.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its band, or a
-   *   seat that would hang at or above the beam.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeSwing.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSwing.Affordance,
     AutoMovieArchetypeSwing.Dimension
   > {
@@ -128,14 +126,14 @@ export namespace AutoMovieArchetypeSwing {
    * @param placement Its world placement.
    * @param ride The start, the pumped half swings and the angle each adds.
    * @returns The seat's frame and the turning points on the ride's clock.
-   * @throws {AutoMovieArchetypeRefusal} For a hanging length, start angle or
+   * The failure reports these input findings. For a hanging length, start angle or
    *   increment out of range.
    */
   export function ride(
     swing: AutoMovieArchetype<"ground", AutoMovieArchetypeSwing.Dimension>,
     placement: IAutoMovieTransform,
     ride: AutoMovieArchetypeSwing.IRideParams,
-  ): AutoMovieArchetypeSwing.IRideResult {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSwing.IRideResult> {
     return rideSwing(swing, placement, ride);
   }
 
@@ -150,12 +148,16 @@ export namespace AutoMovieArchetypeSwing {
     /**
      * Whole number of half swings the ride lasts; each takes pi / sqrt(g /
      * length) seconds, with standard gravity g.
+     *
+     * @multipleOf 1
      */
     halves: number;
 
     /**
      * Whole number of leading half swings that gain `increment`, at most
      * `halves`; later half swings keep their amplitude.
+     *
+     * @multipleOf 1
      */
     pumps: number;
 

@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import type { AutoMovieArchetypeWheelchair } from "../../vehicles/AutoMovieArchetypeWheelchair";
 import { createWheelchairArchetype } from "./createWheelchairArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number | undefined, expected: number): void {
   assert.ok(actual !== undefined, `${expected} is stated`);
@@ -12,7 +13,7 @@ function near(actual: number | undefined, expected: number): void {
 
 describe("createWheelchairArchetype", (): void => {
   // The Ergo 3 sheet row at a 410 mm seat: 435 deep, 485 high at the edge, 595 mm wide overall, arms 220 mm up.
-  const chair = createWheelchairArchetype({ model: "ergo3-410-7" }, 1);
+  const chair = requireArchetypeFixture(createWheelchairArchetype({ model: "ergo3-410-7" }, 1));
 
   test("builds the read model's figures whole", (): void => {
     near(chair.dimensions.seatWidth, 0.41);
@@ -42,7 +43,7 @@ describe("createWheelchairArchetype", (): void => {
     near(chair.affordance("leftSpin").frame.translation.x, 0.595 / 2 - 0.015);
     near(chair.affordance("leftSpin").frame.translation.y, 12 * 0.0254);
     assert.ok(chair.affordances.some((site: IAutoMovieAffordance): boolean => site.id === "leftRim"));
-    const transport = createWheelchairArchetype({ kind: "transport" }, 1);
+    const transport = requireArchetypeFixture(createWheelchairArchetype({ kind: "transport" }, 1));
     assert.ok(transport.affordances.every((site: IAutoMovieAffordance): boolean => !site.id.endsWith("Rim")));
   });
 });

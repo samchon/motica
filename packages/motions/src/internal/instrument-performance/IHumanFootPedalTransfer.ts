@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanContactWindowGround,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanFoot,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /** The three placements shared by both directions of the raised transfer. */
@@ -15,5 +17,6 @@ export interface IHumanFootPedalTransfer {
   admit(
     displayed: IAutoMovieRigidTransform,
     target?: IAutoMovieMotionHumanFoot.IPlacement,
-  ): void;
+    filmTime?: number,
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

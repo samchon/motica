@@ -6,6 +6,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createShuttlecockArchetype } from "./createShuttlecockArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** BWF Laws of Badminton, Law 2.2: 16 feathers 62 to 70 mm from the base's top to the tip, their tips on a 58 to 68 mm circle, a 25 to 28 mm base, 4.74 to 5.50 g. */
 const SHUTTLE = { corkDiameter: 0.026, featherLength: 0.066, skirtDiameter: 0.062, mass: 0.0051 };
@@ -20,7 +21,7 @@ function mean(points: readonly IAutoMovieVector3[]): IAutoMovieVector3 {
 
 describe("createShuttlecockArchetype", (): void => {
   test("sets sixteen feathers on a cork base of the drawn diameter, at the drawn mass", (): void => {
-    const shuttle = createShuttlecockArchetype(SHUTTLE, 1);
+    const shuttle = requireArchetypeFixture(createShuttlecockArchetype(SHUTTLE, 1));
     const feathers = shuttle.shapes().filter((shape) => shape.id.startsWith("feather-"));
     assert.equal(feathers.length, 16);
     near(archetypeExtent(shuttle, "y", ["cork"]).size, SHUTTLE.corkDiameter, 1e-12, "cork diameter");
@@ -31,7 +32,7 @@ describe("createShuttlecockArchetype", (): void => {
   });
 
   test("lays each feather the drawn length from the base's top to its tip, the tips on the drawn circle", (): void => {
-    const shuttle = createShuttlecockArchetype(SHUTTLE, 1);
+    const shuttle = requireArchetypeFixture(createShuttlecockArchetype(SHUTTLE, 1));
     for (const shape of shuttle.shapes()) {
       if (!shape.id.startsWith("feather-")) continue;
       assert(shape.kind === "hull", `${shape.id} hull`);
@@ -48,7 +49,7 @@ describe("createShuttlecockArchetype", (): void => {
   });
 
   test("points the grip and the strike face down through the cork, which leads in flight", (): void => {
-    const shuttle = createShuttlecockArchetype(SHUTTLE, 1);
+    const shuttle = requireArchetypeFixture(createShuttlecockArchetype(SHUTTLE, 1));
     for (const id of ["grip", "strike"] satisfies ("grip" | "strike")[]) near(AutoMovieArchetypeFrame.axis(shuttle.affordance(id).frame, "y").y, -1, 1e-12, `${id} faces down`);
     assert.equal(shuttle.affordance("grip").aperture, SHUTTLE.corkDiameter);
   });

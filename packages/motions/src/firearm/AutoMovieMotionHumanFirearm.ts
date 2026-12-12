@@ -3,30 +3,35 @@ import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorHeld,
+  IAutoMovieMotionHumanLexiconParams,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionTarget,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
-import { AutoMovieMotionHumanBase } from "../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../authoring/AutoMovieMotionHumanCustody";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../authoring/AutoMovieMotionHumanReach";
 import { FIREARM_POSES } from "../internal/firearm/FIREARM_POSES";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import { firearmEyeFrame } from "../internal/firearm/firearmEyeFrame";
-import { AutoMovieMotionHumanRefusal } from "../law/AutoMovieMotionHumanRefusal";
+import { humanWeaponFirearmDraw } from "../internal/staged-motion/prop-poses/humanWeaponFirearmDraw";
+import { humanWeaponFirearmHolster } from "../internal/staged-motion/prop-poses/humanWeaponFirearmHolster";
+import { baseStand } from "../internal/base/baseStand";
+import { admitHumanNumericRange } from "../internal/human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../internal/human-refusal-diagnostics/humanValidationFailure";
 
 /**
- * A handgun already in hand, presented and fired, and the surrender it
- * compels.
+ * A handgun drawn from its holster, presented and fired, holstered again, and
+ * the surrender it compels.
  *
- * The gun is a prop the shooting hand holds from an earlier act, such as the
- * draw. Each act lays the gun's sights, its rear `sight` to its `frontSight`,
- * at a pose in the frame at the shooting side's eye aimed at the target as
- * the act starts: on the line of aim, or at a ready carriage below it. The
+ * The draw takes the gun into the shooting hand, and the hand keeps it for the
+ * acts after. Each act in hand lays the gun's sights, its rear `sight` to its
+ * `frontSight`, at a pose in the frame at the shooting side's eye aimed at the
+ * target as the act starts: on the line of aim, or at a ready carriage below
+ * it. The
  * shooting hand keeps its grip on the gun through the act and holds it past
  * the act, so the hand that drew the gun presents and fires it. The other
  * hand stays free.
@@ -52,12 +57,58 @@ export namespace AutoMovieMotionHumanFirearm {
     /** The carriage; `aim` when absent. */
     carriage?: Carriage;
 
-    /** Seconds the carriage is held once reached, at least 0; 1 when absent. */
+    /**
+     * Seconds the carriage is held once reached, at least 0; 1 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
   }
 
   /** One shot from a handgun in hand. */
   export type IFire = Omit<IPresent, "carriage" | "hold">;
+
+  /**
+   * Draw the holstered firearm the composition names (`prop`): take it by its
+   * grip, the bore continuing the forearm, and lift it 0.15 m clear, a row of
+   * `AutoMovieMotionHumanHandling.pickUp` (`handle: "grip"`, `lift` 0.15,
+   * `use` from the muzzle along the forearm).
+   *
+   * Events: the pick-up's.
+   *
+   * @param context The standing entry, with the firearm as `prop`.
+   * @returns The prepared draw.
+   * @throws {Error} Each refusal of
+   *   `AutoMovieMotionHumanHandling.pickUp`.
+   * @mechanics delegated
+   */
+  export function draw(
+    context: IAutoMovieMotionHumanActionContext<
+      IAutoMovieMotionHumanLexiconParams["weaponFirearm"]["draw"]
+    >,
+  ): ReturnType<typeof humanWeaponFirearmDraw> {
+    return humanWeaponFirearmDraw(context);
+  }
+
+  /**
+   * Holster the firearm in hand: put it back where the composition says its
+   * holster holds it, a row of `AutoMovieMotionHumanHandling.putDown`.
+   *
+   * Events: the put-down's.
+   *
+   * @param context The entry with the firearm in hand, the firearm as `prop`
+   *   and the holster's place: a world point (`to`), a bone's frame (`on`),
+   *   such as the hips', or a prop's socket (`onto`).
+   * @returns The placement result from `AutoMovieMotionHumanHandling.putDown`.
+   * @mechanics delegated
+   */
+  export function holster(
+    context: IAutoMovieMotionHumanActionContext<
+      IAutoMovieMotionHumanLexiconParams["weaponFirearm"]["holster"]
+    >,
+  ): ReturnType<typeof humanWeaponFirearmHolster> {
+    return humanWeaponFirearmHolster(context);
+  }
 
   /**
    * Bring a handgun in hand to the line of aim or a ready carriage and hold it.
@@ -72,32 +123,31 @@ export namespace AutoMovieMotionHumanFirearm {
    *
    * @param context The standing entry with the gun in hand and the carriage.
    * @returns The prepared presentation.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `hold` below 0, and
+   * @throws {Error} `parameter` on `hold` below 0, and
    *   the reach's refusals when the hand does not hold the gun or the pose is
    *   beyond the arm.
    * @mechanics delegated
    */
   export function present(
     context: IAutoMovieMotionHumanActionContext<IPresent>,
-  ): IAutoMovieMotionHumanPrepared {
-    const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
-      "hold",
-      context.params.hold ?? 1,
-      0,
-      "s",
-    );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  ): ReturnType<typeof wield> {
+    const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? 1, {
+      kind: "range", minimum: 0, maximum: null, unit: "s",
+    });
+    if (!hold.success) return humanValidationFailure(context, hold.errors);
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"raise" | "presented">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "raise", length: 0.7, event: false },
-        { name: "presented", length: hold, fixed: true },
+        { name: "presented", length: hold.value, fixed: true },
       ],
     });
-    return wield(context, phases, "presented", [
+    if (!clock.success) return clock;
+    return wield(context, clock.value, "presented", [
       {
         time: "presented",
         pose: FIREARM_POSES[context.params.carriage ?? "aim"],
       },
-    ]);
+    ], clock.warnings);
   }
 
   /**
@@ -112,30 +162,35 @@ export namespace AutoMovieMotionHumanFirearm {
    *
    * @param context The standing entry with the gun in hand and the target.
    * @returns The prepared shot.
-   * @throws {AutoMovieMotionHumanRefusal} The reach's refusals when the hand
+   * @throws {Error} The reach's refusals when the hand
    *   does not hold the gun or the line of aim is beyond the arm.
    * @mechanics delegated
    */
   export function fire(
     context: IAutoMovieMotionHumanActionContext<IFire>,
-  ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  ): ReturnType<typeof wield> {
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"press" | "break" | "risen">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "press", length: 0.1, event: false },
         { name: "break", length: 0.07 },
         { name: "risen", length: 0.25 },
       ],
     });
-    return wield(context, phases, "break", [
+    if (!clock.success) return clock;
+    return wield(context, clock.value, "break", [
       { time: "break", pose: FIREARM_POSES.aim },
       { time: "risen", pose: FIREARM_POSES.recoil },
       { time: "end", pose: FIREARM_POSES.aim },
-    ]);
+    ], clock.warnings);
   }
 
   /** A surrender held with the hands on the head. */
   export interface ISurrender {
-    /** Seconds held once the hands are on the head, at least 0; 2 when absent. */
+    /**
+     * Seconds held once the hands are on the head, at least 0; 2 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
   }
 
@@ -149,28 +204,31 @@ export namespace AutoMovieMotionHumanFirearm {
    *
    * @param context The standing entry with empty hands and the hold.
    * @returns The prepared surrender.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `hold` below 0, and
+   * @throws {Error} `parameter` on `hold` below 0, and
    *   the reach's refusals when a hand holds a prop or cannot reach the head.
    * @mechanics delegated
    */
   export function surrender(
     context: IAutoMovieMotionHumanActionContext<ISurrender>,
-  ): IAutoMovieMotionHumanPrepared {
-    const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
-      "hold",
-      context.params.hold ?? 2,
-      0,
-      "s",
-    );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? 2, {
+      kind: "range", minimum: 0, maximum: null, unit: "s",
+    });
+    if (!hold.success) return humanValidationFailure(context, hold.errors);
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"raise" | "surrendered">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "raise", length: 0.8, event: false },
-        { name: "surrendered", length: hold, fixed: true },
+        { name: "surrendered", length: hold.value, fixed: true },
       ],
     });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
+    const stood: ReturnType<typeof baseStand> = baseStand(context, { phases });
+    const base: ReturnType<typeof baseStand> = clock.warnings === undefined ? stood : { ...stood, warnings: [...clock.warnings, ...(stood.warnings ?? [])] };
+    if (!base.success) return base;
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: AutoMovieMotionHumanBase.stand(context, { phases }),
+      base,
       parts: (["left", "right"] as const).map((side: AutoMovieHumanSide) =>
         AutoMovieMotionHumanReach.arm(context, {
           phases,
@@ -201,22 +259,28 @@ export namespace AutoMovieMotionHumanFirearm {
     phases: IAutoMovieMotionHumanPhases<Instant | "start" | "end">,
     decisive: Instant,
     keys: readonly { time: Instant | "end"; pose: IAutoMovieRigidTransform }[],
-  ): IAutoMovieMotionHumanPrepared {
+    warnings: ReturnType<typeof baseStand>["warnings"],
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const stood: ReturnType<typeof baseStand> = baseStand(context, { phases });
+    const base: ReturnType<typeof baseStand> = warnings === undefined ? stood : { ...stood, warnings: [...warnings, ...(stood.warnings ?? [])] };
+    if (!base.success) return base;
     const hand: AutoMovieHumanSide = context.params.hand ?? "right";
-    const frame: IAutoMovieMotionFrameTarget = firearmEyeFrame(
+    const aimed: ReturnType<typeof firearmEyeFrame> = firearmEyeFrame(
       context,
       hand,
       context.params.target,
     );
+    if (!aimed.success) return withContactWarnings(aimed, base);
+    const frame: IAutoMovieMotionFrameTarget = aimed.value;
     const effector: IAutoMovieMotionHumanEffectorHeld = {
       type: "held",
       prop: context.params.gun,
       site: "frontSight",
       axis: { from: "sight", to: "frontSight" },
     };
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: AutoMovieMotionHumanBase.stand(context, { phases }),
+      base: aimed.warnings === undefined ? base : { ...base, warnings: [...(base.warnings ?? []), ...aimed.warnings] },
       parts: [
         AutoMovieMotionHumanReach.arm(context, {
           phases,
@@ -235,7 +299,7 @@ export namespace AutoMovieMotionHumanFirearm {
         // The shooting hand keeps the gun it entered with: a grip window on
         // it through the act and a hold past it, so the hand that holds the
         // gun is the one that lays it.
-        AutoMovieMotionHumanCustody.carry(context, {
+        AutoMovieMotionHumanCustody.prepareCarry(context, {
           phases,
           prop: context.params.gun,
           sides: [hand],

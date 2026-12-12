@@ -1,4 +1,5 @@
 export * from "./AutoMovieMotionAircraft";
+export * from "./AutoMovieMotionAnimalDraft";
 export * from "./AutoMovieMotionBird";
 export * from "./AutoMovieMotionCloth";
 export * from "./AutoMovieMotionFish";

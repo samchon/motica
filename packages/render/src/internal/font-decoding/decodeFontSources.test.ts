@@ -13,14 +13,27 @@ function embedded(id: string, data: string, digest: string = ABC_DIGEST): IAutoM
   return { kind: "embedded", id, data, digest, origin: "unit" };
 }
 
+async function refused(
+  input: Parameters<typeof decodeFontSources>[0],
+  reason: RegExp,
+  message?: string,
+): Promise<Extract<Awaited<ReturnType<typeof decodeFontSources>>, { success: false }>> {
+  const decoded: Awaited<ReturnType<typeof decodeFontSources>> = await decodeFontSources(input);
+  assert.equal(decoded.success, false);
+  assert.match(decoded.errors[0]!.reason, reason, message);
+  return decoded;
+}
+
 describe("decodeFontSources", (): void => {
   test("resolves an empty list to an empty map", async (): Promise<void> => {
-    assert.equal((await decodeFontSources({ sources: [] })).size, 0);
+    const decoded = await decodeFontSources({ sources: [] });
+    assert(decoded.success);
+    assert.equal(decoded.value.size, 0);
   });
 
   test("decodes asset bytes by source id in list order", async (): Promise<void> => {
     const reads: string[] = [];
-    const fonts = await decodeFontSources({
+    const decoded = await decodeFontSources({
       sources: [
         { kind: "asset", id: "second", asset: "b.ttf" },
         { kind: "asset", id: "first", asset: "a.ttf" },
@@ -31,13 +44,14 @@ describe("decodeFontSources", (): void => {
       },
     });
     assert.deepEqual(reads, ["b.ttf", "a.ttf"]);
-    assert.deepEqual([...fonts.keys()], ["second", "first"]);
+    assert(decoded.success);
+    assert.deepEqual([...decoded.value.keys()], ["second", "first"]);
   });
 
   test("refuses a source id listed twice without reading the repeat", async (): Promise<void> => {
     const reads: string[] = [];
-    await assert.rejects(
-      decodeFontSources({
+    const result = await refused(
+      {
         sources: [
           { kind: "asset", id: "f", asset: "a.ttf" },
           { kind: "asset", id: "f", asset: "b.ttf" },
@@ -46,50 +60,51 @@ describe("decodeFontSources", (): void => {
           reads.push(path);
           return syntheticTrueTypeFont();
         },
-      }),
+      },
       /Font source "f" is listed twice/,
     );
     assert.deepEqual(reads, ["a.ttf"]);
+    assert.deepEqual([...(result.value?.keys() ?? [])], ["f"]);
   });
 
   test("refuses empty, unpadded and non-alphabet base64", async (): Promise<void> => {
     for (const data of ["", "YWJ", "YWI=x", "YW-j", "YWJjZA"])
-      await assert.rejects(
-        decodeFontSources({ sources: [embedded("f", data)] }),
+      await refused(
+        { sources: [embedded("f", data)] },
         /data is not padded standard base64/,
         JSON.stringify(data),
       );
   });
 
   test("checks the recorded digest before decoding the bytes", async (): Promise<void> => {
-    await assert.rejects(
-      decodeFontSources({ sources: [embedded("f", "YWJj", "sha256:00")] }),
+    await refused(
+      { sources: [embedded("f", "YWJj", "sha256:00")] },
       new RegExp(`bytes hash to ${ABC_DIGEST}, not its recorded digest sha256:00`),
     );
     // With the right digest the bytes reach the font decoder, which refuses "abc".
-    await assert.rejects(
-      decodeFontSources({ sources: [embedded("f", "YWJj")] }),
+    await refused(
+      { sources: [embedded("f", "YWJj")] },
       /Font source "f" cannot be decoded: /,
     );
   });
 
   test("names the asset and keeps the reader's error as the cause", async (): Promise<void> => {
     const cause: Error = new Error("missing ledger entry");
-    await assert.rejects(
-      decodeFontSources({ sources: [{ kind: "asset", id: "g", asset: "fonts/g.otf" }] }),
+    await refused(
+      { sources: [{ kind: "asset", id: "g", asset: "fonts/g.otf" }] },
       /Font source "g" names asset "fonts\/g.otf" but no asset reader was supplied/,
     );
-    await assert.rejects(
-      decodeFontSources({
+    const result = await refused(
+      {
         sources: [{ kind: "asset", id: "g", asset: "fonts/g.otf" }],
         readAsset: async (): Promise<Uint8Array> => {
           throw cause;
         },
-      }),
-      (error: unknown): boolean =>
-        error instanceof Error &&
-        error.message === 'Font source "g" cannot read asset "fonts/g.otf": missing ledger entry' &&
-        error.cause === cause,
+      },
+      /Font source "g" cannot read asset "fonts\/g\.otf": missing ledger entry/u,
     );
+    const error: unknown = result.errors[0]?.value;
+    assert(error instanceof Error);
+    assert.equal(error.cause, cause);
   });
 });

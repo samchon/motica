@@ -6,7 +6,7 @@ import type {
   IAutoMovieMotion,
   IAutoMovieSkeleton,
   IAutoMovieTransform,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { makeMotion } from "../test/engine/makeMotion";
@@ -44,8 +44,8 @@ function key(time: number, y: number): IAutoMovieKeyframe {
 const DIP: IAutoMovieMotion = makeMotion([key(0, 0), key(0.5, -0.2), key(1, 0)], 1);
 const STILL: IAutoMovieMotion = makeMotion([key(0, 0), key(1, 0)], 1);
 
-function warnings(validation: IAutoMovieValidation): IAutoMovieConstraintViolation[] {
-  return validation.success ? (validation.warnings ?? []) : [];
+function warnings(validation: IAutoMovieConstraintValidation): IAutoMovieConstraintViolation[] {
+  return [...(validation.warnings ?? [])];
 }
 
 describe("validateGroundContact", (): void => {
@@ -63,7 +63,7 @@ describe("validateGroundContact", (): void => {
   });
 
   test("a declared physics intent or a tolerance deeper than the graze is clean", (): void => {
-    assert.deepEqual(validateGroundContact({ motion: DIP, skeleton: LEG, sampleRate: 4, physicsIntent: "phasing" }), { success: true });
+    assert.deepEqual(validateGroundContact({ motion: DIP, skeleton: LEG, sampleRate: 4, physicsIntent: "phasing" }), { success: true, value: null });
     assert.deepEqual(
       validateGroundContact({
         motion: makeMotion([key(0, 0), key(0.5, -0.02), key(1, 0)], 1),
@@ -71,7 +71,7 @@ describe("validateGroundContact", (): void => {
         footBones: ["leftFoot"],
         tolerance: 0.03,
       }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -84,7 +84,7 @@ describe("validateGroundContact", (): void => {
     );
     assert.deepEqual(
       validateGroundContact({ motion: STILL, skeleton: LEG, footBones: ["leftFoot"], groundY: (x: number): number => x - 0.2, sampleRate: 1 }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -105,7 +105,7 @@ describe("validateGroundContact", (): void => {
   test("a zero or unbounded sample rate is one range finding, not a sweep", (): void => {
     for (const sampleRate of [0, Infinity]) {
       const result = validateGroundContact({ motion: DIP, skeleton: LEG, sampleRate });
-      assert.deepEqual(result.success ? [] : result.violations.map(({ kind, path }) => [kind, path]), [["range", "$input.sampleRate"]]);
+      assert.deepEqual(result.success ? [] : result.errors.map(({ kind, path }) => [kind, path]), [["range", "$input.sampleRate"]]);
     }
   });
 });

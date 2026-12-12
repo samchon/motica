@@ -1,8 +1,5 @@
 import type { IAutoMovieSweptCapsuleCollision } from "@automovie/interface";
 
-/*
- * The motion cells of one layer and the sinks the observer shares with them.
- */
 /**
  * A source-certified motion cell between two named parts.
  */

@@ -189,9 +189,11 @@ export namespace IAutoMovieMotionHumanGuard {
     target: IAutoMovieMotionFrameTarget;
 
     /**
-     * The flexion the limb lands with at its middle joint (the elbow, or the
-     * knee), degrees: a bent limb reaches less, so the stance steps in by what
-     * it lacks bent. Straight (0) when absent.
+     * The flexion a hand or a foot lands with at the limb's middle joint (the
+     * elbow, or the knee), degrees: a bent limb reaches only its segments'
+     * chord, so the stance steps in by what it lacks bent. Straight (0) when
+     * absent. An elbow, forearm, knee or shin effector lands folded as the
+     * strike folds it, so it reads none.
      */
     flexion?: number;
   }

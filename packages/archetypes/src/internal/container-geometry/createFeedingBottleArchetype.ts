@@ -3,28 +3,33 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeFeedingBottle } from "../../props/AutoMovieArchetypeFeedingBottle";
 import { FEEDING_BOTTLE_BANDS } from "./FEEDING_BOTTLE_BANDS";
 import { FEEDING_BOTTLE_UNITS } from "./FEEDING_BOTTLE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A feeding bottle with a teat. */
 export function createFeedingBottleArchetype(
   params: AutoMovieArchetypeFeedingBottle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeFeedingBottle.Affordance,
   AutoMovieArchetypeFeedingBottle.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeFeedingBottle.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "feedingBottle",
       FEEDING_BOTTLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeFeedingBottle.Dimension, number> =
     draw.dimensions(FEEDING_BOTTLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeFeedingBottle.Affordance,
     AutoMovieArchetypeFeedingBottle.Dimension
@@ -77,5 +82,5 @@ export function createFeedingBottleArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

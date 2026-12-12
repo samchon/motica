@@ -16,13 +16,13 @@ export namespace AutoMovieArchetypeMachine {
    *   identifier.
    * @param seed The seed used by the selected producer under the original draw
    *   key.
-   * @returns The selected fixture in its original frame.
-   * @throws {AutoMovieArchetypeRefusal} For a rejected model or dimension.
+   * @returns The admitted fixture or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeMachine.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMachine.Affordance,
     AutoMovieArchetypeMachine.Dimension
   > {
@@ -142,6 +142,6 @@ export namespace AutoMovieArchetypeMachine {
     payStation: AutoMovieArchetypePayStation.create,
     atm: AutoMovieArchetypeAtm.create,
   } as const satisfies Readonly<
-    Record<Kind, (...args: never[]) => AutoMovieArchetype>
+    Record<Kind, (...args: never[]) => AutoMovieArchetype.IAdmission<AutoMovieArchetype>>
   >;
 }

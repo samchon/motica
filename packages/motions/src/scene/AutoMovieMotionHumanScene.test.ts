@@ -1,3 +1,15 @@
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanScene,
+  IAutoMovieMotionHumanSegment,
+  IAutoMovieMotionTarget,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -11,17 +23,6 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPerformer,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanScene,
-  IAutoMovieMotionHumanSegment,
-  IAutoMovieMotionTarget,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -31,14 +32,58 @@ import {
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanScene,
 } from "../index";
 import { pickUpBottle } from "../internal/test/motions/authoring/pickUpBottle";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("AutoMovieMotionHumanScene recipes", () => {
+  test("rejects conflicting prop cues before appending either action", (): void => {
+    const actor: AutoMovieMotionHumanChain = AutoMovieMotionHumanChain.subject("presenter");
+    const display: IAutoMovieMotionHumanScene.IPropCueResponse["display"] = {
+      prop: "card",
+      hand: "right",
+      pose: { position: { x: 0, y: 1, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+      approach: 0.5,
+      hold: 1,
+      recover: 0.5,
+    };
+    const same: ReturnType<typeof AutoMovieMotionHumanScene.propCueResponse> =
+      AutoMovieMotionHumanScene.propCueResponse(actor, actor, {
+        display, anchor: "show", response: { type: "fall" },
+      });
+    assert.ok(!same.success);
+    assert.equal(same.value, null);
+    assert.equal(same.errors[0]!.kind, "participant");
+    assert.equal(same.errors[0]!.axis, "responding");
+    assert.equal(same.errors[0]!.value, "presenter");
+    const ride: IAutoMovieMotionHumanScene.IMountedPropDisplay["ride"] = {
+      on: "cart", duration: 2, hands: { right: "rail" },
+    };
+    const mounted: ReturnType<typeof AutoMovieMotionHumanScene.mountedPropDisplay<AutoMovieMotionHumanChain>> =
+      AutoMovieMotionHumanScene.mountedPropDisplay(actor, { display, ride });
+    assert.ok(!mounted.success);
+    assert.equal(mounted.value, null);
+    assert.equal(mounted.errors[0]!.kind, "affordance");
+    assert.equal(mounted.errors[0]!.axis, "ride.hands.right");
+    assert.equal(mounted.errors[0]!.value, "rail");
+    const joined: ReturnType<typeof AutoMovieMotionHumanScene.propCueResponse> =
+      AutoMovieMotionHumanScene.propCueResponse(actor, AutoMovieMotionHumanChain.subject("partner"), {
+        display, anchor: "show", response: { type: "fall" },
+      });
+    assert.ok(joined.success);
+    assert.equal(joined.value.type, "parallel");
+    assert.equal(joined.value.parts.length, 2);
+    const seated: AutoMovieMotionHumanChain = requireMotionValue(
+      AutoMovieMotionHumanScene.mountedPropDisplay(actor, {
+        display, ride: { ...ride, hands: { left: "rail" } },
+      }),
+    );
+    assert.equal(seated.subject, actor.subject);
+  });
+
   const CLOCK_ERROR: number = 1e-9;
 
   const GRIP_ERROR: number = 1e-6;
@@ -79,14 +124,14 @@ describe("AutoMovieMotionHumanScene recipes", () => {
   function holdSpeakerStance(
     context: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "held", length: 1, fixed: true, event: false }],
-    });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    }));
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [],
-    });
+    }));
   }
 
   function checkResponse(
@@ -101,7 +146,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     const answer: IAutoMovieMotionHumanSegment = actions[0]!;
     const readStart = { of: "answer", event: "start" };
     assert.ok(nclose(answer.entryTime, start, CLOCK_ERROR) &&
-        nclose(take.time(readStart), start, CLOCK_ERROR), "the response starts on the cue and offset");
+        nclose(requireMotionValue(take.time(readStart)), start, CLOCK_ERROR), "the response starts on the cue and offset");
     assert.deepStrictEqual(answer.context.entry.holds.left, "parcel", "the response keeps the parcel in the left hand");
     assert.deepStrictEqual(answer.motion.contacts
         .filter(({ part, kind, support }) =>
@@ -111,7 +156,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
         .map(({ part }) => part)
         .sort((left, right): number => (left < right ? -1 : left > right ? 1 : 0)), ["leftFoot", "rightFoot"], "both feet stay planted on the ground during the response");
     if (answer.name === "look") {
-      const gaze: number = take.time({ of: "answer", event: "gazeOn" });
+      const gaze: number = requireMotionValue(take.time({ of: "answer", event: "gazeOn" }));
       assert.ok(start < gaze && gaze < answer.end, "gaze follows the response's cue and precedes its end");
     }
     const gesture: IAutoMovieMotionHumanSegment | undefined = actions[1];
@@ -133,7 +178,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     const middle: number = (start + answer.end) / 2;
     for (const second of [answer.end, middle, start, middle])
       assert.ok(vclose(relative(second), before, GRIP_ERROR), `the prop retains its grip-relative position at ${second} s`);
-    assert.ok(nclose(take.time(readStart), start, CLOCK_ERROR), "reverse-seeking does not change the cue");
+    assert.ok(nclose(requireMotionValue(take.time(readStart)), start, CLOCK_ERROR), "reverse-seeking does not change the cue");
   }
 
   /**
@@ -167,12 +212,12 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     const parcel: IAutoMovieMotionHumanProp = {
       ...AutoMovieMotionHumanObject.prop(
         "parcel",
-        AutoMovieArchetypeBox.create({
+        requireArchetypeFixture(AutoMovieArchetypeBox.create({
           width: 0.43,
           height: 0.33,
           depth: 0.36,
           sideHandles: true,
-        }),
+        })),
         { at: { x: 0.33, y: 0.9, z: 0.21 }, yaw: 0 },
       ),
       held: { subject: "listener", side: "left", site: "left" },
@@ -235,19 +280,16 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     checkResponse(look, body, SETTLED + OFFSET, ["look"]);
     checkResponse(nod, body, SETTLED + OFFSET, ["look", "gesture"]);
     checkResponse(still, body, TAPE + OFFSET, ["stand"]);
-    assert.ok(nclose(nod.time({ of: LIVE_CUE.of, event: "end" }), SETTLED, CLOCK_ERROR) &&
-        nclose(nod.time(LIVE_CUE), SETTLED + OFFSET, CLOCK_ERROR), "the exact boundary keeps the decisive cue");
-    assert.ok(nclose(still.time({ of: LIVE_CUE.of, event: "end" }), EARLY, CLOCK_ERROR) &&
+    assert.ok(nclose(requireMotionValue(nod.time({ of: LIVE_CUE.of, event: "end" })), SETTLED, CLOCK_ERROR) &&
+        nclose(requireMotionValue(nod.time(LIVE_CUE)), SETTLED + OFFSET, CLOCK_ERROR), "the exact boundary keeps the decisive cue");
+    assert.ok(nclose(requireMotionValue(still.time({ of: LIVE_CUE.of, event: "end" })), EARLY, CLOCK_ERROR) &&
         nclose(
-          still.time({ of: "speaker-replacement", event: "start" }),
+          requireMotionValue(still.time({ of: "speaker-replacement", event: "start" })),
           EARLY,
           CLOCK_ERROR,
         ) &&
-        nclose(still.time(RECORDED_CUE), TAPE + OFFSET, CLOCK_ERROR), "the replacement stops the first stand before the recorded line");
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => stage(early, LIVE_CUE, { type: "still", hold: 0.4 }),
-    );
+        nclose(requireMotionValue(still.time(RECORDED_CUE)), TAPE + OFFSET, CLOCK_ERROR), "the replacement stops the first stand before the recorded line");
+    const refused = stage(early, LIVE_CUE, { type: "still", hold: 0.4 }).errors[0];
     assert.ok(refused?.performer === "listener" &&
         refused.act === "stand" &&
         refused.kind === "parameter" &&
@@ -300,7 +342,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     );
     const tray: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "tray",
-      AutoMovieArchetypeServingTray.create(),
+      requireArchetypeFixture(AutoMovieArchetypeServingTray.create()),
       { at: mark, yaw: 0, fixed: true },
     );
 
@@ -332,8 +374,8 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     const actions: readonly IAutoMovieMotionHumanSegment[] =
       take.segments(mover.subject);
     assert.deepStrictEqual(actions.map(({ name }) => name), ["pickUp", "putDown", "stand"], "the same episode picks up, deposits and continues");
-    const placed: number = take.time({ of: "put-away", event: "placed" });
-    const release: number = take.time({ of: "put-away", event: "release" });
+    const placed: number = requireMotionValue(take.time({ of: "put-away", event: "placed" }));
+    const release: number = requireMotionValue(take.time({ of: "put-away", event: "release" }));
     const putDown: IAutoMovieMotionHumanSegment = actions[1]!;
     const stand: IAutoMovieMotionHumanSegment = actions[2]!;
     assert.ok(putDown.context.entry.holds.right === mug.subject &&
@@ -346,17 +388,13 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     for (const time of [take.end, placed, release])
       assert.ok(AutoMovieEngineVector3.distance(readMug(time).position, mark) <= 0.01, `the vessel rests within 10 mm of the mark at ${time} s`);
 
-    const missing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        stage(
-          {
-            type: "receptacle",
-            onto: { prop: tray.subject, point: "mugSocket" },
-          },
-          [mug, tray],
-        ),
-    );
+    const missing = stage(
+      {
+        type: "receptacle",
+        onto: { prop: tray.subject, point: "mugSocket" },
+      },
+      [mug, tray],
+    ).errors[0];
     assert.ok(missing?.kind === "affordance" &&
         missing.axis === "onto" &&
         missing.value === "tray.mugSocket", "a receptacle cannot receive the vessel without its named socket");
@@ -422,14 +460,10 @@ describe("AutoMovieMotionHumanScene recipes", () => {
         act.motion.events.some(({ name }) => name === "gazeOn"),
       ) &&
         travel.motion.events.some(({ name }) => name.includes("HeelStrike")), "the two looks publish gaze and walking retains its heel strikes");
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        stage({
-          type: "planted",
-          target: { kind: "point", at: { x: 0, y: 1.6, z: -2 }, frame: "world" },
-        }),
-    );
+    const refused = stage({
+      type: "planted",
+      target: { kind: "point", at: { x: 0, y: 1.6, z: -2 }, frame: "world" },
+    }).errors[0];
     assert.ok(refused?.kind === "parameter" && refused.axis === "yaw", "a willed look straight behind needs a stimulus");
   });
 
@@ -449,7 +483,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const subject: string = "handler";
     function stage(fitted: boolean): AutoMovieMotionHumanPerformance {
-      const model: ReturnType<typeof AutoMovieArchetypeDog.create> =
+      const created =
         AutoMovieArchetypeDog.create({
           mass: 22,
           cohort: "pet",
@@ -464,6 +498,9 @@ describe("AutoMovieMotionHumanScene recipes", () => {
               }
             : {}),
         });
+      if (!created.success)
+        assert.fail(created.errors.map(({ reason }): string => reason).join("\n"));
+      const model = created.value;
       return new AutoMovieMotionHumanPerformance({
         seed: "the station office dog",
         performers: [{ subject, body, at: GROUND, yaw: 0, proficiency: TRAINED }],
@@ -490,10 +527,7 @@ describe("AutoMovieMotionHumanScene recipes", () => {
     assert.ok(nclose(approach.entryTime, TAPE + OFFSET, CLOCK_ERROR) &&
         approach.motion.decisive === "arrive" &&
         approach.motion.events.some(({ name }) => name === "arrive"), "the approach starts on cue and publishes its arrival");
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => stage(false),
-    );
+    const refused = stage(false).errors[0];
     assert.ok(refused?.kind === "affordance" &&
         refused.axis === "target" &&
         refused.value === "dog.lead", "a bare dog refuses the absent lead");

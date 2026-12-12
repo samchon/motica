@@ -1,12 +1,17 @@
 import type {
   AutoMovieRecoveryCurveData,
   AutoMovieRecoveryCurveFormat,
+  IAutoMovieRecoveryError,
   IAutoMoviePolylineFit,
   IAutoMoviePolylineFitInput,
   IAutoMovieRecoveryObservationOptions,
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
+import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
 import {
@@ -38,63 +43,51 @@ export function observeRecoveryPolyline<
   };
   try {
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before fitting"],
-      };
+      return terminateRecovery(operator, "cancelled", ["Cancelled before fitting"]);
     if (!input.name.trim())
       return {
-        operator,
-        success: false,
-        type: "refused",
-        diagnostics: [
+        ...refuseRecoveryAdmission(
+          "$input.name", input.name,
+          "A named ordered physical polyline.",
           "A named ordered physical polyline, declared closure/corners and supported coefficient basis are required",
-        ],
+          "Supply the identity of the registered physical observations.",
+        ),
+        operator,
+        type: "refused",
       };
 
     options.onProgress?.("polyline-fit", 0, 1);
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before fitting"],
-      };
-    const fit: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(input);
+      return terminateRecovery(operator, "cancelled", ["Cancelled before fitting"]);
+    const fitted: ReturnType<typeof fitRecoveryBezierPolyline> = fitRecoveryBezierPolyline(input);
+    if (!fitted.success && fitted.value === null)
+      return { ...fitted, value: null, operator, type: "refused" };
+    const fit: IAutoMoviePolylineFit = fitted.value!;
     const value: AutoMovieRecoveryCurveData<IAutoMoviePolylineFit, Format> =
       convertRecoveryCurveBundle(fit, options.curveFormat);
-    if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before coefficient return"],
-      };
-    options.onProgress?.("polyline-fit", 1, 1);
-    if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before coefficient return"],
-      };
-    return {
+    let cancelled: boolean = pollRecoveryCancellation(cancellation);
+    if (!cancelled && fitted.success) {
+      options.onProgress?.("polyline-fit", 1, 1);
+      cancelled = pollRecoveryCancellation(cancellation);
+    }
+    const findings: IAutoMovieRecoveryError[] = [...(fitted.warnings ?? [])];
+    if (!fitted.success) findings.push(...fitted.errors);
+    if (cancelled)
+      findings.push(recoveryFinding(operator, "cancelled", "Cancelled before coefficient return"));
+    return completeRecovery(
       operator,
-      success: true,
-      type: fit.toleranceMet ? "complete" : "partial",
+      fit.toleranceMet ? "complete" : "partial",
       value,
-      diagnostics: fit.toleranceMet
+      fit.toleranceMet
         ? []
         : ["The requested finite-polyline tolerance remains unresolved"],
-    };
+      findings,
+    );
   } catch (error) {
-    return {
+    return terminateRecovery(
       operator,
-      success: false,
-      type: cancellation.requested ? "cancelled" : "failed",
-      diagnostics: [error instanceof Error ? error.message : String(error)],
-    };
+      cancellation.requested ? "cancelled" : "failed",
+      [error instanceof Error ? error.message : String(error)],
+    );
   }
 }

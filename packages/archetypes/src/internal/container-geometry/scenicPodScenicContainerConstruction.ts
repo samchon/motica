@@ -10,12 +10,14 @@ import { podScenicContainerConstruction } from "./podScenicContainerConstruction
 export function scenicPodScenicContainerConstruction(
   params: Omit<ICreateScenicContainerParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<"top", CreateScenicContainerDimension> {
-  const { builder, dimensions }: ReturnType<typeof drawScenicContainerConstruction<"top">> = drawScenicContainerConstruction<"top">(
+): AutoMovieArchetype.IConstruction<"top", CreateScenicContainerDimension> {
+  const admitted = drawScenicContainerConstruction<"top">(
     "cargoPod",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, dimensions } = admitted.value;
   const {
     width,
     depth,
@@ -23,5 +25,5 @@ export function scenicPodScenicContainerConstruction(
     mass,
   }: Record<CreateScenicContainerDimension, number> = dimensions;
   podScenicContainerConstruction(builder, width, depth, height);
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

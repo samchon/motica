@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
 import { readHumanAffordanceSpan } from "../object-affordances/readHumanAffordanceSpan";
 
@@ -10,6 +10,7 @@ export function frameAffordanceDistance(
   subject: string,
   site: string,
   share: number,
-): number {
-  return readHumanAffordanceSpan(context, subject, site, share).distance;
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  const span: ReturnType<typeof readHumanAffordanceSpan> = readHumanAffordanceSpan(context, subject, site, share);
+  return span.success ? { ...span, value: span.value.distance } : span;
 }

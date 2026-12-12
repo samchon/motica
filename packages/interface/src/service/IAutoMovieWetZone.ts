@@ -46,6 +46,8 @@ export interface IAutoMovieWetZone {
    * Fall of the floor toward the drains as a dimensionless rise-over-run ratio;
    * a finite number `>= 0`. A `wet` or `immersed` zone needs it greater than
    * `0` or the water stands where it lands.
+   *
+   * @minimum 0
    */
   slope: number;
 

@@ -29,6 +29,13 @@ export interface IDrawPlacement {
   /** Framing boxes by view text, one per selection and span of seconds. */
   readonly framings: Map<string, IDrawFraming[]>;
 
+  /** Most recent fitted preview view and its prepared framing. */
+  previewFraming?: {
+    readonly view: string;
+    readonly clock: string;
+    readonly framing: IDrawFraming;
+  };
+
   /** The dialogue mouths handed to the subject, which record what it reads. */
   spoken: IDialogueMouthRecord | null;
 

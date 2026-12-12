@@ -351,14 +351,19 @@ function drop(
 async function replay(
   input: IAutoMoviePhysicalSimulationInput.IInput,
 ): Promise<IAutoMoviePhysicalPlayback> {
-  const identity: string = Simulation.identity(input);
-  const run: Awaited<ReturnType<typeof Simulation.compute>> =
-    await Simulation.compute(input);
-  return Playback.decode(
-    await Playback.encode(run.cache, 4_000_000),
-    identity,
+  const identity = Simulation.identity(input);
+  assert(identity.success);
+  const run = await Simulation.compute(input);
+  assert(run.success);
+  const encoded: Awaited<ReturnType<typeof Playback.encode>> = await Playback.encode(run.value.cache, 4_000_000);
+  assert.ok(encoded.success);
+  const decoded: Awaited<ReturnType<typeof Playback.decode>> = await Playback.decode(
+    encoded.value,
+    identity.value,
     { maximumBytes: 4_000_000, maximumFrames: 121, maximumSegments: 1 },
   );
+  assert.ok(decoded.success);
+  return decoded.value;
 }
 
 /** The earliest solver step with a positive impulse and no separation. */

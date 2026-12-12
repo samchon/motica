@@ -1,21 +1,25 @@
 import type {
-  IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanSurface,
+  AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareSwungArms } from "../../carrier-support/prepareSwungArms";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { admitBoardContacts } from "../../surface-board/admitBoardContacts";
 import { prepareSurfaceBoardRide } from "../../surface-board/prepareSurfaceBoardRide";
-import { HUMAN_SURFACE_AT_END } from "./HUMAN_SURFACE_AT_END";
-import { HUMAN_SURFACE_YIELDS } from "./HUMAN_SURFACE_YIELDS";
 
-/**
- * Carry the acquired stance on a moving deck.
- */
-export const humanSurfaceBoardRide: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSurface.IBoardRideParams> =
-  {
-    name: "boardRide",
-    interrupts: HUMAN_SURFACE_AT_END,
-    yields: HUMAN_SURFACE_YIELDS,
-    plan: (context: Parameters<typeof prepareSurfaceBoardRide>[0]) =>
-      prepareSwungArms(prepareSurfaceBoardRide(context), context.body),
-  };
+/** Carry an admitted stance on the moving deck, swinging only the free arms. */
+export function humanSurfaceBoardRide(
+  context: Parameters<typeof prepareSurfaceBoardRide>[0],
+  board: IAutoMovieMotionHumanPropReader,
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
+  const contacts: ReturnType<typeof admitBoardContacts> = admitBoardContacts(context, board, sides);
+  if (!contacts.success) return contacts;
+  const ride: ReturnType<typeof prepareSurfaceBoardRide> = prepareSurfaceBoardRide(context, board, sides);
+  if (!ride.success) return withContactWarnings(ride, contacts);
+  return withContactWarnings({ ...ride, value: prepareSwungArms(ride.value, context.body) }, contacts);
+}

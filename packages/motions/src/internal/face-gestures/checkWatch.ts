@@ -1,22 +1,21 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { handToFace } from "../held-prop/handToFace";
-import { prepareHumanAuthoring } from "../part-composition/prepareHumanAuthoring";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { prepareHumanAuthoringResult } from "../part-composition/prepareHumanAuthoring";
 
 /** Read the left wrist at `atWatch` and bring it back after the hold. */
 export function checkWatch(
   context: IAutoMovieMotionHumanActionContext,
-): IAutoMovieMotionHumanPrepared {
-  AutoMovieMotionHumanEntry.free(context, { side: "left", axis: "hand" });
-  const motion: IHumanPlan = planHumanAction(
-    handToFace.plan({
+): ReturnType<typeof prepareHumanAuthoringResult> {
+  const hand = admitHumanEntryFreeHand(context, { side: "left", axis: "hand" });
+  if (!hand.success) return hand;
+  const task = handToFace.plan({
       ...context,
       params: {
         hand: "left",
@@ -39,12 +38,13 @@ export function checkWatch(
           },
         },
       },
-    }),
-    context,
-  );
-  return prepareHumanAuthoring(context, {
+    });
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(task, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: typeof placed.value = placed.value;
+  return prepareHumanAuthoringResult(context, {
     phases: { end: motion.end, events: () => [] },
-    base: prepareHumanPlan(motion),
+    base: { ...placed, value: prepareHumanPlan(motion) },
     parts: [],
     decisive: "atWatch",
     interrupts: handToFace.interrupts,

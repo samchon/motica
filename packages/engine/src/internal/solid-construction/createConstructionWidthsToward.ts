@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -37,12 +39,16 @@ export function createConstructionWidthsToward(
   curve: IAutoMovieConstructionWidths.ITraced,
   p: IAutoMovieSolidIntersection.IPoint,
   side: "part" | "host",
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const face: IAutoMovieSolidSurface = curve.host.faces[p.face]!;
-  const a: IAutoMovieSolidSurface.IJet = curve.part.jet(p.s, p.phi);
-  const b: IAutoMovieSolidSurface.IJet = face.jet(p.y, p.theta);
+  const part = curve.part.jet(p.s, p.phi);
+  if (!part.success) return part;
+  const host = face.jet(p.y, p.theta);
+  if (!host.success) return host;
+  const a = part.value;
+  const b = host.value;
   const speed: number = AutoMovieEngineSolidVector.dot(p.tangent, p.tangent);
-  if (speed <= 0) return 0;
+  if (speed <= 0) return { success: true, value: 0 };
 
   // The curve's curvature vector: the second derivative less its tangential part, over the squared speed.
   const along: number = AutoMovieEngineSolidVector.dot(p.second, p.tangent) / speed;
@@ -66,7 +72,7 @@ export function createConstructionWidthsToward(
     p.tangent,
   );
   const length: number = AutoMovieEngineSolidVector.norm(d);
-  if (length <= 0) return 0;
+  if (length <= 0) return { success: true, value: 0 };
   const target: AutoMovieVector3Tuple =
     side === "part"
       ? AutoMovieEngineSolidVector.scale(
@@ -78,6 +84,9 @@ export function createConstructionWidthsToward(
           curve.part.orientation,
         );
   const facing: number = AutoMovieEngineSolidVector.dot(d, target);
-  if (Math.abs(facing) <= 0) return 0;
-  return (AutoMovieEngineSolidVector.dot(k, d) / length) * Math.sign(facing);
+  if (Math.abs(facing) <= 0) return { success: true, value: 0 };
+  return {
+    success: true,
+    value: (AutoMovieEngineSolidVector.dot(k, d) / length) * Math.sign(facing),
+  };
 }

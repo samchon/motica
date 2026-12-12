@@ -10,9 +10,8 @@ import type {
  *
  * A scene environment supplies the beauty pass's curve, exposure and shadow
  * policy. Without one this helper projects delivery tone mapping, exposure one
- * and disabled shadows, assuming a host initialized to those defaults.
- * applyRendererEnvironment instead preserves existing host exposure/shadows on
- * that branch, so this projection is not a live settings observation.
+ * and disabled shadows, the state the scene pass sets for that beauty pass.
+ * It is a projection of intended settings, not a live settings observation.
  *
  * `shadowType` is `none` exactly when the supplied policy disables shadows,
  * preserving the render-target invariant without claiming a live shadow

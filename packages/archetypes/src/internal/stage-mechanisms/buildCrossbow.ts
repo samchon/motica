@@ -35,7 +35,8 @@ export function buildCrossbow(
   const centre: ReturnType<typeof AutoMovieEngineVector3.create> =
     AutoMovieEngineVector3.create(0, top, rest + d.brace!);
   const half: number = d.length! / 2;
-  const limb: number = Math.hypot(half, d.brace!);
+  const pocket: number = d.depth! / 2;
+  const limb: number = Math.hypot(half - pocket, d.brace!);
   const r: number = BOW_CROSSBOW.thickness / 2;
 
   // The stock, a box of its fore-end's section, the groove its top: the butt-stock from the butt to the nut and the fore-stock from the nut to the fore-end, which the bow hand holds.
@@ -58,7 +59,9 @@ export function buildCrossbow(
       surface: "wood",
     },
   );
-  // The bow's two halves, straight from its centre to its tips, braced level with the string at rest.
+  // The bow's two halves, straight working limbs from the stock's side faces —
+  // the prod's rigid middle is clamped across the stock — to their tips,
+  // braced level with the string at rest.
   for (const [id, sign] of [
     ["upperLimb", 1],
     ["lowerLimb", -1],
@@ -66,7 +69,7 @@ export function buildCrossbow(
     builder.rod(
       id,
       r,
-      centre,
+      AutoMovieEngineVector3.create(sign * pocket, top, rest + d.brace!),
       AutoMovieEngineVector3.create(sign * half, top, rest),
       {
         color: "#55595f",
@@ -148,6 +151,7 @@ export function buildCrossbow(
     half,
     d.brace!,
     BOW_CROSSBOW.travel,
+    pocket,
   ).map(
     ([leader, follower]: [
       number,
@@ -165,7 +169,7 @@ export function buildCrossbow(
       id,
       kind: "hinge",
       frame: AutoMovieArchetypeFrame.facing(
-        centre,
+        AutoMovieEngineVector3.create(sign * pocket, top, rest + d.brace!),
         AutoMovieEngineVector3.create(0, sign, 0),
         AutoMovieEngineVector3.create(0, 0, 1),
       ),

@@ -12,10 +12,12 @@ import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetyp
 import { rideQuadruped } from "../quadruped-placement/rideQuadruped";
 import { layerEquineSpanishWalkArchetype } from "./layerEquineSpanishWalkArchetype";
 import { startEquineBar } from "./startEquineBar";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("layerEquineSpanishWalkArchetype", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "saddle" }, 79);
-  const ride = rideQuadruped(horse, {
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 79));
+  const ride = requireArchetypeFixture(rideQuadruped(horse, {
     start: { x: 0, z: 0, heading: 0 },
     startSpeed: 0,
     cruise: 1.5,
@@ -24,7 +26,7 @@ describe("layerEquineSpanishWalkArchetype", (): void => {
     deceleration: 1,
     startFromStanding: true,
     legs: [{ kind: "straight", length: 8 }],
-  });
+  }));
   const spanish = layerEquineSpanishWalkArchetype(ride);
   const fores: ReadonlySet<string> = new Set<string>([...AutoMovieArchetypeQuadrupedBody.BONES.leftFore, ...AutoMovieArchetypeQuadrupedBody.BONES.rightFore]);
   const times: number[] = Array.from({ length: 41 }, (_, k: number): number => (k * ride.duration) / 40);
@@ -69,14 +71,14 @@ describe("layerEquineSpanishWalkArchetype", (): void => {
 
 describe("layerEquineSpanishWalkArchetype work", (): void => {
   // Both forefeet land at 0 s and 1 s on a 1 m line; the base pose lifts the body 0.5 m.
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare", tempo: 0 }, 43);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare", tempo: 0 }, 43));
   const visits: number[] = [];
-  const base: AutoMovieArchetypeRide.IRide<AutoMovieArchetypeEquine.Affordance, AutoMovieArchetypeEquine.Dimension> = AutoMovieArchetypeRide.along(
+  const base: AutoMovieArchetypeRide.IRide<AutoMovieArchetypeEquine.Affordance, AutoMovieArchetypeEquine.Dimension> = readArchetypeOperation(AutoMovieArchetypeRide.along(
     horse,
-    AutoMovieArchetypeTrajectory.timed("horse", [
+    readArchetypeOperation(AutoMovieArchetypeTrajectory.timed("horse", [
       { time: 0, x: 0, z: 0 },
       { time: 1, x: 0, z: 1 },
-    ]),
+    ])),
     (state: AutoMovieArchetypeTrajectory.IState, t: number) => {
       visits.push(t);
       return { archetype: horse, placement: { ...state.placement, translation: { ...state.placement.translation, y: state.placement.translation.y + 0.5 } } };
@@ -87,7 +89,7 @@ describe("layerEquineSpanishWalkArchetype work", (): void => {
       { time: 1, label: "leftForeOn" },
       { time: 1, label: "rightForeOn" },
     ],
-  );
+  ));
   const spanish = layerEquineSpanishWalkArchetype(base);
   const prepared: number[] = visits.splice(0);
   const pastern = (ride: typeof base, time: number): IAutoMovieTransform =>

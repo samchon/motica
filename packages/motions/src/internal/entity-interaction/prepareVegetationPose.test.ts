@@ -125,8 +125,8 @@ describe("prepareVegetationPose", () => {
         : prepareVegetationPose(input, branches);
       assert.equal(result.success, false, axis);
       if (result.success) continue;
-      assert.equal(result.type, type, axis);
-      assert.equal(result.axis, axis, type);
+      assert.equal(result.errors[0]!.cause, type, axis);
+      assert.equal(result.errors[0]!.axis, axis, type);
     }
   });
 });
@@ -140,7 +140,7 @@ type Frames = Readonly<Record<Link, IAutoMovieRigidTransform>>;
 const SHEAR: IAutoMovieWind["shear"] = { height: 4, exponent: 1 };
 const NARROW: IAutoMovieJoint = {
   type: "revolute",
-  axis: { x: -1, y: 0, z: 0 },
+  axis: { x: 0, y: 1, z: 0 },
   limit: { type: "range", min: -20, max: 20 },
 };
 const LOW: Hinge["branch"] = {
@@ -159,8 +159,10 @@ const BRANCHES: readonly [Hinge, Hinge] = [
 
 /**
  * A tree placed at (3, 1, 2), turned a quarter about +Y, whose fixed trunk
- * holds a low hinge 1 m up and 1 m out and a high hinge tilted 30 degrees,
- * under an 8 m/s wind along +X from 3 s to 7 s.
+ * holds a low upright hinge 1 m up and 1 m out and a high hinge tilted 30
+ * degrees, under an 8 m/s wind along +X from 3 s to 7 s. Each hinge frame
+ * lays its branch along its +X, a quarter turn about +Z from upright, and
+ * turns about its +Y or -Y, as a lowered archetype hinge does.
  */
 function orchard(shear?: IAutoMovieWind["shear"], wind?: IAutoMovieWind): IScene {
   const fixed: IAutoMovieJoint = { type: "fixed" };
@@ -170,10 +172,10 @@ function orchard(shear?: IAutoMovieWind["shear"], wind?: IAutoMovieWind): IScene
     {
       bone: "high",
       parent: "trunk",
-      rest: rest(2, 3, -1, 30),
-      joint: { type: "revolute", axis: { x: 1, y: 0, z: 0 }, limit: { type: "range", min: -90, max: 90 } },
+      rest: rest(2, 3, -1, 30 + 90),
+      joint: { type: "revolute", axis: { x: 0, y: -1, z: 0 }, limit: { type: "range", min: -90, max: 90 } },
     },
-    { bone: "low", parent: "trunk", rest: rest(0, 1, 1), joint: { type: "continuous", axis: { x: -1, y: 0, z: 0 } } },
+    { bone: "low", parent: "trunk", rest: rest(0, 1, 1, 90), joint: { type: "continuous", axis: { x: 0, y: 1, z: 0 } } },
   ];
   return {
     entity: { id: "orchard", profile: null, rig: { id: "orchard", bones }, bodies: [], sites: [], slots: [], effectors: [] },
@@ -236,7 +238,8 @@ function changeBone(
 
 /** The plan of an admitted pose. */
 function admitted(result: ReturnType<typeof prepareVegetationPose<Link>>): Plan {
-  if (!result.success) throw new Error(`${result.axis}: ${result.fix}`);
+  if (!result.success) throw new Error(`${result.errors[0]!.axis}: ${result.errors[0]!.fix}`);
+  assert.ok(result.value !== null);
   return result.value;
 }
 
@@ -246,9 +249,9 @@ function display(plan: Plan): (t: number) => Frames {
   return (t: number): Frames => shown.pose(plan.pose(t)).links;
 }
 
-/** The world tip of a branch frame. */
+/** The world tip of a branch frame, along its +X. */
 function tip(frame: IAutoMovieRigidTransform, length: number): IAutoMovieVector3 {
-  return AutoMovieEngineRigidTransform.preparePoint(frame)({ x: 0, y: length, z: 0 });
+  return AutoMovieEngineRigidTransform.preparePoint(frame)({ x: length, y: 0, z: 0 });
 }
 
 /** Assert two points agree within `tolerance` on every axis. */

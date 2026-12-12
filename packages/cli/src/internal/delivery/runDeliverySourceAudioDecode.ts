@@ -11,13 +11,14 @@ import { decodeDeliveryAudio } from "./decodeDeliveryAudio";
  * would shorten only the PCM. This is the source the encoded audio is compared
  * with. Uncompressed PCM has no codec padding, so every decoded sample is
  * presented.
- * Parameter binary: The FFmpeg executable already resolved by the delivery host.
- * Parameter soundtrack: The soundtrack file the encoder read.
- * Parameter seconds: The encoder's own `-t` argument, unchanged.
- * Parameter thresholds: The audio silence threshold and minimum duration.
- * Parameter run: The established FFmpeg process owner with separate output
- * consumers.
- * Returns: Source audio evidence as stream zero, or a reason it is uncovered.
+ *
+ * @param binary The FFmpeg executable already resolved by the delivery host.
+ * @param soundtrack The soundtrack file the encoder read.
+ * @param seconds The encoder's own `-t` argument, unchanged.
+ * @param thresholds The audio silence threshold and minimum duration.
+ * @param run The established FFmpeg process owner with separate output
+ *   consumers.
+ * @returns Source audio evidence as stream zero, or a reason it is uncovered.
  */
 export async function runDeliverySourceAudioDecode(
   binary: string,
@@ -33,7 +34,7 @@ export async function runDeliverySourceAudioDecode(
       type: "uncovered",
       reason: `The encoder's soundtrack duration "${seconds}" is not a decimal number of seconds`,
     };
-  const samples = Math.round(Number(seconds) * SOURCE_SAMPLE_RATE);
+  const samples: number = Math.round(Number(seconds) * SOURCE_SAMPLE_RATE);
   if (samples < 1)
     return {
       success: false,
@@ -77,4 +78,4 @@ export async function runDeliverySourceAudioDecode(
 /**
  * The delivery encoder's soundtrack rate, in Hz.
  */
-const SOURCE_SAMPLE_RATE = 48_000;
+const SOURCE_SAMPLE_RATE: number = 48_000;

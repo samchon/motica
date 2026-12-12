@@ -20,6 +20,7 @@ import type { IHumanNativeSourceLawJet3 } from "./IHumanNativeSourceLawJet3";
 import type { IHumanNativeSourceLawKnotPlace } from "./IHumanNativeSourceLawKnotPlace";
 import type { IHumanNativeSourceLawScaleJet } from "./IHumanNativeSourceLawScaleJet";
 import type { IHumanNativeSourceLawVaryingJet } from "./IHumanNativeSourceLawVaryingJet";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * The source under a station-varying scale: every coordinate c(s)·f(s), every
@@ -131,7 +132,7 @@ export function humanNativeSourceLawVarying(
       );
     const preparedResult: IAutoMovieViewOutline.IResult =
       AutoMovieEngineViewOutline.create(source, ends);
-    if (!preparedResult.success) throw new Error(preparedResult.detail);
+    if (!preparedResult.success) throw new Error(humanResultReason(preparedResult));
     const prepared: IAutoMovieViewOutline.IOutline = preparedResult.value;
     const span: number = prepared.spline.xs.at(-1)! - prepared.spline.xs[0]!;
     const [from, to]: readonly [number, number] = prepared.domain;

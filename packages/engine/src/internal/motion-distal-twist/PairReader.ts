@@ -1,8 +1,8 @@
 import { AutoMovieEngineMotionJointProjection } from "../../motion/AutoMovieEngineMotionJointProjection";
-import type { IAutoMovieEngineMotionJointProjectionPairReader } from "../../motion/IAutoMovieEngineMotionJointProjectionPairReader";
+import type { AutoMovieEngineMotionJointProjectionPairReader } from "../../motion/AutoMovieEngineMotionJointProjectionPairReader";
 
 /**
  * A paired effector projection, which may carry its wrist chord bound.
  */
-export type PairReader = IAutoMovieEngineMotionJointProjectionPairReader &
+export type PairReader = AutoMovieEngineMotionJointProjectionPairReader &
   AutoMovieEngineMotionJointProjection.IChorded;

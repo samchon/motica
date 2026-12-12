@@ -1,7 +1,7 @@
-import {
+import type {
   IAutoMovieSemanticMask,
   IAutoMovieSemanticMaskEntry,
-  type IAutoMovieSemanticMaskResolution,
+  IAutoMovieSemanticMaskResolution,
 } from "@automovie/interface";
 
 export function resolveSemanticMask(
@@ -9,23 +9,17 @@ export function resolveSemanticMask(
   color: string,
 ): IAutoMovieSemanticMaskResolution | null {
   const normalized: string = color.toUpperCase();
-  const byColor: Map<string, IAutoMovieSemanticMaskEntry> = new Map(
-    mask.entries.map(
-      (
-        entry: IAutoMovieSemanticMaskEntry,
-      ): [string, IAutoMovieSemanticMaskEntry] => [entry.color, entry],
-    ),
-  );
-  const entry: IAutoMovieSemanticMaskEntry | undefined =
-    byColor.get(normalized);
+  let entry: IAutoMovieSemanticMaskEntry | undefined;
+  for (let index: number = mask.entries.length - 1; index >= 0; index--) {
+    const candidate: IAutoMovieSemanticMaskEntry | undefined = mask.entries[index];
+    if (candidate?.color !== normalized) continue;
+    entry = candidate;
+    break;
+  }
   if (entry === undefined) return null;
-  const byId: Map<string, IAutoMovieSemanticMaskEntry> = new Map(
-    mask.entries.map(
-      (
-        item: IAutoMovieSemanticMaskEntry,
-      ): [string, IAutoMovieSemanticMaskEntry] => [item.id, item],
-    ),
-  );
+  if (entry.owner === null) return { entry, ancestors: [] };
+  const byId: Map<string, IAutoMovieSemanticMaskEntry> = new Map();
+  for (const item of mask.entries) byId.set(item.id, item);
   const ancestors: IAutoMovieSemanticMaskEntry[] = [];
   const seen: Set<string> = new Set<string>([entry.id]);
   let owner: string | null = entry.owner;

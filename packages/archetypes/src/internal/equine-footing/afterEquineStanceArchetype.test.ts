@@ -11,27 +11,29 @@ import type { AutoMovieArchetypeEquine } from "../../animals/AutoMovieArchetypeE
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { afterEquineStanceArchetype } from "./afterEquineStanceArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const HORSE: AutoMovieArchetype<
   AutoMovieArchetypeEquine.Affordance,
   AutoMovieArchetypeEquine.Dimension
-> = AutoMovieArchetypeHorse.create({}, 1);
+> = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
 type Ride = AutoMovieArchetypeRide.IRide<
   AutoMovieArchetypeEquine.Affordance,
   AutoMovieArchetypeEquine.Dimension
 >;
 
 /** A 4 m walk from rest to rest. */
-const RIDE: Ride = AutoMovieArchetypeQuadruped.ride(HORSE, {
+const RIDE: Ride = readArchetypeOperation(AutoMovieArchetypeQuadruped.ride(HORSE, {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 4 }],
   cruise: 1,
   acceleration: 1,
   deceleration: 1,
-});
+}));
 const HALT: number = RIDE.duration;
 
 const HOOF: AutoMovieArchetypeEquineStanceCue.IHoof = {
@@ -53,14 +55,8 @@ function trunk<Id extends string, D extends string>(
   return part.transform;
 }
 
-/** The refusal of a stance cue along the axis given. */
-function refused(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieArchetypeRefusal && error.axis === axis;
-}
-
 describe("afterEquineStanceArchetype", (): void => {
-  const after: Ride = afterEquineStanceArchetype(HORSE, RIDE, [HOOF]);
+  const after: Ride = requireArchetypeFixture(afterEquineStanceArchetype(HORSE, RIDE, [HOOF]));
 
   test("stands as the ride halted until the response begins", (): void => {
     for (const t of [HALT / 2, HALT, HALT + 0.5])
@@ -110,29 +106,24 @@ describe("afterEquineStanceArchetype", (): void => {
   });
 
   test("refuses overlapping, moving or out-of-range responses", (): void => {
-    assert.throws(
-      (): unknown =>
-        afterEquineStanceArchetype(HORSE, RIDE, [HOOF, { ...HOOF, from: HALT + 2 }]),
-      refused("phases"),
-    );
-    assert.throws(
-      (): unknown =>
-        afterEquineStanceArchetype(HORSE, RIDE, [{ ...HOOF, from: HALT / 2 }]),
-      refused("from"),
-    );
-    assert.throws(
-      (): unknown =>
-        afterEquineStanceArchetype(HORSE, RIDE, [
+    const overlap = afterEquineStanceArchetype(HORSE, RIDE, [HOOF, { ...HOOF, from: HALT + 2 }]);
+    assertArchetypeRefused(overlap, { axis: "phases" });
+    assert.deepEqual(overlap.value.instants, after.instants);
+    assert.equal(overlap.value.duration, after.duration);
+    const moving = afterEquineStanceArchetype(HORSE, RIDE, [{ ...HOOF, from: HALT / 2 }]);
+    assertArchetypeRefused(moving, { axis: "from" });
+    assert.equal(moving.value, RIDE);
+    assertArchetypeRefused(
+      afterEquineStanceArchetype(HORSE, RIDE, [
           { kind: "crowHops", count: 1.5, pitch: 10, from: HALT + 1, entry: 1, hold: 0, exit: 1 },
         ]),
-      refused("count"),
+      { axis: "count" },
     );
-    assert.throws(
-      (): unknown =>
-        afterEquineStanceArchetype(HORSE, RIDE, [
+    assertArchetypeRefused(
+      afterEquineStanceArchetype(HORSE, RIDE, [
           { kind: "rear", pitch: 90, from: HALT + 1, entry: 1, hold: 0, exit: 1 },
         ]),
-      refused("pitch"),
+      { axis: "pitch" },
     );
   });
 });

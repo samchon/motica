@@ -20,9 +20,14 @@ describe("prepareActorSpatialReader", (): void => {
     const actor = { compiled, node, model: { skeleton: null } } as unknown as IAutoMovieGeometryActorReader.ICompiledActor;
     const reader = prepareActorSpatialReader(actor);
     assert.equal(reader.held, true);
-    const sample: IAutoMovieGeometryActorReader.ISpatialSample = reader.sample(1);
+    const sampled = reader.sample(1);
+    assert.ok(sampled.success);
+    const sample = sampled.value;
     assert.deepEqual(sample.nodeTransform, REST);
     assert.deepEqual(sample.position, REST.translation);
-    assert.throws(() => reader.sample(3), /outside shot "s"/);
+    const rejected = reader.sample(3);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /outside shot "s"/);
   });
 });

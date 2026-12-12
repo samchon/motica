@@ -1,13 +1,14 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+
 import type { ISpan } from "./ISpan";
 
 /**
  * The span a speed refusal had and the span it needs, seconds; none for any
  * other refusal.
  */
-export function span(error: unknown): ISpan | undefined {
+export function span(error: IAutoMovieMotionError | undefined): ISpan | undefined {
   if (
-    !(error instanceof AutoMovieMotionHumanRefusal) ||
+    error === undefined ||
     error.kind !== "reach" ||
     error.axis !== "duration" ||
     error.feasible === null ||
@@ -15,7 +16,9 @@ export function span(error: unknown): ISpan | undefined {
     error.feasible.kind !== "range" ||
     error.feasible.unit !== "s" ||
     error.feasible.minimum === null ||
+    !Number.isFinite(error.feasible.minimum) ||
     typeof error.value !== "number" ||
+    !Number.isFinite(error.value) ||
     error.value <= 0
   )
     return undefined;

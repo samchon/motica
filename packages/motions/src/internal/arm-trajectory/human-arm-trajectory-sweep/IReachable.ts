@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionHumanArmGeometry } from "@automovie/interface";
 
-import { prepareFixedArmCollisionSolid } from "../../arm-shape/HumanArmShapes";
+import type { IContext } from "../human-arm-trajectory-model/IContext";
 import type { HumanArmTrajectoryBox } from "../clearance/HumanArmTrajectoryBox";
 import { prepareHumanArmSweepBound } from "../clearance/prepareHumanArmSweepBound";
 import { prepareHumanArmSweepHalfStepCarry } from "../clearance/prepareHumanArmSweepHalfStepCarry";
@@ -15,7 +15,7 @@ export interface IReachable {
   box: HumanArmTrajectoryBox;
   slot: number;
   shape: IAutoMovieMotionHumanArmGeometry.IShape;
-  fixedSolid: ReturnType<typeof prepareFixedArmCollisionSolid>;
+  fixedSolid: ReturnType<IContext["fixedSolid"]>;
   carries: readonly ReturnType<typeof prepareHumanArmSweepHalfStepCarry>[];
   bound: ReturnType<typeof prepareHumanArmSweepBound>;
   steps: readonly ReturnType<ReturnType<typeof prepareHumanArmTrajectoryDeepestStep>>[];

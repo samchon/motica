@@ -1,8 +1,11 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createCueTableArchetype } from "./createCueTableArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 /** WPA Recommended Equipment Specifications for a 9 ft table: the playing surface 100 (+1/8) by 50 (+1/8) in (5), the bed 29 1/4 to 31 in up (2), the cushion's nose 62.5 to 64.5% of the 2 1/4 in ball (7, 16), rails 4 to 7 1/2 in wide (6), the corner mouth 4.5 in and the side mouth 5 in at their lower ends (9). */
@@ -17,7 +20,7 @@ const SIDE: number = 5 * INCH;
 const BED = ["bed-center", "bed-side--1--1", "bed-side--1-1", "bed-side-1--1", "bed-side-1-1"];
 const SIDE_RAILS = ["rail-left", "rail-left-foot", "rail-right", "rail-right-foot"];
 
-type Table = ReturnType<typeof createCueTableArchetype>;
+type Table = Extract<ReturnType<typeof createCueTableArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 function near(actual: number | undefined, expected: number, label: string): void {
   assert(actual !== undefined, `${label}: undefined`);
@@ -30,7 +33,7 @@ function band(name: string, range: readonly [number, number], measure: (table: T
     minimum: range[0],
     maximum: range[1],
     source: "WPA Recommended Equipment Specifications",
-    measure: (s: number): number => measure(createCueTableArchetype({}, s)),
+    measure: (s: number): number => measure(requireArchetypeFixture(createCueTableArchetype({}, s))),
   };
 }
 
@@ -49,7 +52,7 @@ describe("createCueTableArchetype", (): void => {
   });
 
   test("seats the bed level on the cabinet and the rails on the cabinet's rim, flush round the bed", (): void => {
-    const table: Table = createCueTableArchetype({}, 2);
+    const table: Table = requireArchetypeFixture(createCueTableArchetype({}, 2));
     const bed = archetypeExtent(table, "y", BED);
     const tray: number = archetypeExtent(table, "y", ["cabinet"]).high;
     near(archetypeExtent(table, "y", ["cabinet"]).low, 0, "cabinet on the floor");
@@ -70,7 +73,7 @@ describe("createCueTableArchetype", (): void => {
   });
 
   test("opens each corner pocket 4.5 in across its mouth and each side pocket 5 in", (): void => {
-    const table: Table = createCueTableArchetype({}, 3);
+    const table: Table = requireArchetypeFixture(createCueTableArchetype({}, 3));
     const x = archetypeExtent(table, "x", BED);
     const z = archetypeExtent(table, "z", BED);
     // The rails stop `CORNER / √2` short of each corner along both legs, so the mouth's diagonal is the corner width.
@@ -81,7 +84,7 @@ describe("createCueTableArchetype", (): void => {
   });
 
   test("puts the six pockets at the bed's corners and the long sides' middles", (): void => {
-    const table: Table = createCueTableArchetype({ width: 50 * INCH, length: 100 * INCH, height: 30 * INCH }, 4);
+    const table: Table = requireArchetypeFixture(createCueTableArchetype({ width: 50 * INCH, length: 100 * INCH, height: 30 * INCH }, 4));
     const w: number = 25 * INCH;
     const l: number = 50 * INCH;
     const c: number = CORNER / Math.SQRT2 / 2;
@@ -102,7 +105,7 @@ describe("createCueTableArchetype", (): void => {
   });
 
   test("lays the bed surface and runs a ledge along each cushion's nose", (): void => {
-    const table: Table = createCueTableArchetype({}, 5);
+    const table: Table = requireArchetypeFixture(createCueTableArchetype({}, 5));
     const bed = table.affordance("bed");
     near(bed.frame.translation.y, archetypeExtent(table, "y", BED).high, "bed surface height");
     near(bed.width,archetypeExtent(table, "x", BED).size, "bed surface width");

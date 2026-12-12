@@ -22,7 +22,13 @@ export namespace IAutoMovieSkyIlluminance {
     /** Reference ground whose up direction is the horizon. */
     ground: IAutoMovieReferenceGround;
 
-    /** Number of hemisphere directions, a positive safe integer. */
+    /**
+     * Number of hemisphere directions, a positive safe integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
     count: number;
 
     /** Diffuse horizontal illuminance of the sky, in lux; at or above zero. */

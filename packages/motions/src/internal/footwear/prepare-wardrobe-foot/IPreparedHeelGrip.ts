@@ -1,7 +1,7 @@
-import type { IPreparedHeelGripFailure } from "./IPreparedHeelGripFailure";
-import type { IPreparedHeelGripSuccess } from "./IPreparedHeelGripSuccess";
+import type { AutoMovieGripKind, IAutoMovieRigidTransform } from "@automovie/interface";
 
-/** Prepared local heel-counter grip outcome for one footwear side. */
-export type IPreparedHeelGrip =
-  | IPreparedHeelGripSuccess
-  | IPreparedHeelGripFailure;
+/** Bound shoe-local removal grip frame and grip kind on one heel side. */
+export interface IPreparedHeelGrip {
+  readonly localFrame: IAutoMovieRigidTransform;
+  readonly grip: AutoMovieGripKind;
+}

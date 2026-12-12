@@ -26,11 +26,15 @@ export async function drawCallToEndpoint(
           parts.rawPixels.byteLength,
         )
       : Uint8Array.from(parts.rawPixels);
-  const response: Response = await fetch(endpoint, {
+  // Making the request copies a buffer body (Fetch, "extract a body"), so
+  // the buffer returns to the pool while the upload is under way.
+  const sending: Promise<Response> = fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream" },
     body,
   });
+  loaded.packedBuffers.push(parts.rawPixels);
+  const response: Response = await sending;
   if (!response.ok)
     throw new Error(
       `Binary frame transport POST to ${endpoint} failed with HTTP ${response.status}`,

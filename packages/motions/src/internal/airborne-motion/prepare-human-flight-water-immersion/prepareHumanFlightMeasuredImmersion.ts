@@ -1,5 +1,3 @@
-import type { IAutoMovieMotionHumanPreparedPart } from "@automovie/interface";
-
 import type { IFootProfile as IPrepareHumanFlightWaterImmersionFootProfile } from "./IFootProfile";
 import type { IImmersionClock as IPrepareHumanFlightWaterImmersionImmersionClock } from "./IImmersionClock";
 import type { IImmersionEntry as IPrepareHumanFlightWaterImmersionImmersionEntry } from "./IImmersionEntry";
@@ -11,9 +9,10 @@ export function prepareHumanFlightMeasuredImmersion(
   entry: IPrepareHumanFlightWaterImmersionImmersionEntry,
   clock: IPrepareHumanFlightWaterImmersionImmersionClock,
   profile: Omit<IPrepareHumanFlightWaterImmersionFootProfile, "lead">,
-): IAutoMovieMotionHumanPreparedPart {
+  offset: number,
+): ReturnType<typeof prepareImmersion> {
   return prepareImmersion(release, entry, clock, {
     lead: "foot",
     ...profile,
-  });
+  }, offset);
 }

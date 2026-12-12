@@ -1,12 +1,16 @@
 import { AutoMovieEngineEditorial } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMoviePlaybackEntry,
   IAutoMoviePlaybackEvent,
-  IAutoMoviePreparePlaybackTimeline,
   IAutoMovieSequence,
   IAutoMovieShot,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import { isDeepStrictEqual } from "node:util";
+
+import type { AutoMovieCliMotionTake } from "../../motionTake/AutoMovieCliMotionTake";
+import { motionTakeConstraint } from "./motionTakeConstraint";
 
 /**
  * Refuse a branch that changes the original editorial view through the Human
@@ -17,19 +21,11 @@ import { isDeepStrictEqual } from "node:util";
  * @evidence contracts/development/implementation.md#efficient-algorithms Uses the prepared layouts from anchor resolution to locate the join and compare the visible placements. Projects each full edit with the engine event reader, which builds its own playback layout, then compares only cues through the join. The input layouts and temporary event lists stay local to the check.
  */
 export function verifyMotionTakeEditPrefix(
-  original: {
-    sequence: IAutoMovieSequence;
-    prepared: IAutoMoviePreparePlaybackTimeline.IResult;
-    shots: readonly IAutoMovieShot[];
-  },
-  branch: {
-    sequence: IAutoMovieSequence;
-    prepared: IAutoMoviePreparePlaybackTimeline.IResult;
-    shots: readonly IAutoMovieShot[];
-  },
+  original: AutoMovieCliMotionTake.ICutTimeline,
+  branch: AutoMovieCliMotionTake.ICutTimeline,
   selected: number,
   sourceJoin: number,
-): void {
+): IAutoMovieResult<null, IAutoMovieConstraintError> {
   const selectedEntry: IAutoMoviePlaybackEntry =
     original.prepared.timeline.entries[selected]!;
   const selectedShot: IAutoMovieShot = original.prepared.shotById.get(
@@ -48,9 +44,8 @@ export function verifyMotionTakeEditPrefix(
     ) ||
     !isDeepStrictEqual(selectedShot.lightMotions, alternateShot.lightMotions)
   )
-    throw new Error(
-      `take-anchor: branch changes shot staging or camera ${selectedEntry.shot}`,
-    );
+    return refuse("shots", { original: selectedShot, branch: alternateShot },
+      `take-anchor: branch changes shot staging or camera ${selectedEntry.shot}`);
 
   let seam: number = original.prepared.timeline.runtime;
   for (const entry of original.prepared.timeline.entries.slice(selected)) {
@@ -69,7 +64,8 @@ export function verifyMotionTakeEditPrefix(
     break;
   }
   if (original.sequence.fps !== branch.sequence.fps)
-    throw new Error("take-anchor: branch changes the edit frame rate");
+    return refuse("sequence.fps", { original: original.sequence.fps, branch: branch.sequence.fps },
+      "take-anchor: branch changes the edit frame rate");
 
   const before: IAutoMoviePlaybackEntry[] =
     original.prepared.timeline.entries.filter(
@@ -80,7 +76,8 @@ export function verifyMotionTakeEditPrefix(
       (entry): boolean => entry.start <= seam,
     );
   if (before.length !== after.length)
-    throw new Error("take-anchor: branch changes the edit prefix entries");
+    return refuse("sequence.shots", { original: before.length, branch: after.length, seam },
+      "take-anchor: branch changes the edit prefix entries");
   for (const [index, entry] of before.entries()) {
     const candidate: IAutoMoviePlaybackEntry = after[index]!;
     if (
@@ -95,7 +92,8 @@ export function verifyMotionTakeEditPrefix(
         branch.sequence.shots[index]?.transition,
       )
     )
-      throw new Error(`take-anchor: branch changes edit prefix entry ${index}`);
+      return refuse(`sequence.shots[${index}]`, { original: entry, branch: candidate, seam },
+        `take-anchor: branch changes edit prefix entry ${index}`);
     if (
       entry.shot !== selectedEntry.shot &&
       !isDeepStrictEqual(
@@ -103,7 +101,7 @@ export function verifyMotionTakeEditPrefix(
         branch.prepared.shotById.get(entry.shot)?.shot,
       )
     )
-      throw new Error(`take-anchor: branch changes prior shot ${entry.shot}`);
+      return refuse("shots", { shot: entry.shot, seam }, `take-anchor: branch changes prior shot ${entry.shot}`);
   }
 
   /** Project the event plays that the audience has reached at the join. */
@@ -114,8 +112,16 @@ export function verifyMotionTakeEditPrefix(
       (event: IAutoMoviePlaybackEvent): boolean => event.globalTime <= seam,
     );
   }
-  if (!isDeepStrictEqual(events(original), events(branch)))
-    throw new Error(
-      "take-anchor: branch changes event ownership through the edit prefix",
-    );
+  const previousEvents: IAutoMoviePlaybackEvent[] = events(original);
+  const changedEvents: IAutoMoviePlaybackEvent[] = events(branch);
+  if (!isDeepStrictEqual(previousEvents, changedEvents))
+    return refuse("sequence.events", { original: previousEvents, branch: changedEvents, seam },
+      "take-anchor: branch changes event ownership through the edit prefix");
+  return { success: true, value: null };
+
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+    return { success: false, value: null, errors: [motionTakeConstraint(`$input.branch.${path}`, value,
+      "The original shared editorial prefix and source placement.", reason,
+      "Keep the source edit unchanged through the continuation seam.")] };
+  }
 }

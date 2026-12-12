@@ -1,10 +1,13 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
+  IAutoMovieResult,
   IAutoMovieViewConic,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../../geometry/AutoMovieEngineLoftAdmissionError";
 import type { Direction } from "./Direction";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { locate } from "./locate";
 import { polarPhase } from "./polarPhase";
 import { direction } from "./types/direction";
@@ -12,14 +15,16 @@ import { direction } from "./types/direction";
 /** Prepare the phase reader of prepared conic geometry. */
 export function phaseFrom(
   geometry: IAutoMovieViewConic.ICurve,
-): (phi: number) => IAutoMovieLoftSectionPhase {
-  if (geometry.failure !== null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      `Native value source: ${geometry.failure}`,
-    );
-  return (phi: number): IAutoMovieLoftSectionPhase => {
-    const ray: IAutoMovieViewConic.IRay = locate(geometry, phi);
-    const at: Direction = direction(ray);
-    return polarPhase(at, ray.radial);
+): IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase> {
+  if (geometry.failure !== null) {
+    const failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> =
+      refuseGeometry("surface", `Native value source: ${geometry.failure}`);
+    return (): IAutoMovieResult<IAutoMovieLoftSectionPhase, IAutoMovieGeometryError, null> => failure;
+  }
+  return (phi: number): IAutoMovieResult<IAutoMovieLoftSectionPhase, IAutoMovieGeometryError, null> => {
+    const ray: IAutoMovieResult<IAutoMovieViewConic.IRay, IAutoMovieGeometryError, null> = locate(geometry, phi);
+    if (!ray.success) return ray;
+    const at: IAutoMovieResult<Direction, IAutoMovieGeometryError, null> = direction(ray.value);
+    return at.success ? { ...at, value: polarPhase(at.value, ray.value.radial) } : at;
   };
 }

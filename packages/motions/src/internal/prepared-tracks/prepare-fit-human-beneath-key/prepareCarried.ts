@@ -1,10 +1,9 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedInput,
-  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
+import { prepareExternalHumanFrame } from "../../reference-frames/prepareExternalHumanFrame";
 
 /**
  * An input's frame as the evaluator reads it at a second.
@@ -12,9 +11,9 @@ import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHum
 export function prepareCarried(
   context: IAutoMovieMotionHumanActionContext,
   { target, delay }: IAutoMovieMotionHumanPreparedInput,
-): (t: number) => IAutoMovieRigidTransform {
+): ReturnType<typeof prepareExternalHumanFrame>["at"] {
   const late: number = delay ?? 0;
-  const frame: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target });
-  return (t: number): IAutoMovieRigidTransform => frame(t - late);
+  const frame: ReturnType<typeof prepareExternalHumanFrame>["at"] =
+    prepareExternalHumanFrame(context, target).at;
+  return (t: number): ReturnType<typeof frame> => frame(t - late);
 }

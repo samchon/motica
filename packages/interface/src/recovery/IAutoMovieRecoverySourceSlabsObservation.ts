@@ -5,6 +5,7 @@ import type {
   IAutoMovieRecoverySlabPair,
   IAutoMovieRecoverySourceLineage,
 } from "..";
+import type { AutoMovieRecoveryBudgetCallback } from "./AutoMovieRecoveryBudgetCallback";
 
 /** Callable source observation of requested physical slabs between known cuts. */
 
@@ -52,9 +53,9 @@ export namespace IAutoMovieRecoverySourceSlabsObservation {
     publications: readonly IAutoMovieRecoverySourceLineage[];
 
     /** Optional synchronous check called before a slab is observed. */
-    checkpoint?: () => void;
+    checkpoint?: AutoMovieRecoveryBudgetCallback.Checkpoint;
 
     /** Optional synchronous observer called with the completed slab record. */
-    observe?: (record: IAutoMovieRecoverySlabObservation) => void;
+    observe?: (record: IAutoMovieRecoverySlabObservation) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus;
   }
 }

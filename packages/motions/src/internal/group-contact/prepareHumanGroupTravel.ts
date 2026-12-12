@@ -31,7 +31,7 @@ export function prepareHumanGroupTravel(
       : bound(a, FIXED, window.end, base);
   if (speed === undefined) return undefined;
   const travel = AutoMovieEngineMotionBound.prepare([{ ...window, speed }]);
-  if (!travel.success) return undefined;
+  if (!travel.success || travel.value === null) return undefined;
   const covered = travel.value.prepareWindow(window);
-  return covered.success ? covered.value : undefined;
+  return covered.success ? (covered.value ?? undefined) : undefined;
 }

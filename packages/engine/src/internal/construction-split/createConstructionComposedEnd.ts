@@ -1,34 +1,28 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionComposedEnd,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import type { CreateConstructionComposedEndV2 } from "./CreateConstructionComposedEndV2";
-import type { ICreateConstructionComposedEndAtResult } from "./ICreateConstructionComposedEndAtResult";
 import type { ICreateConstructionComposedEndCut } from "./ICreateConstructionComposedEndCut";
 import type { ICreateConstructionComposedEndNearestItem } from "./ICreateConstructionComposedEndNearestItem";
 import type { ICreateConstructionComposedEndNext } from "./ICreateConstructionComposedEndNext";
-import type { ICreateConstructionComposedEndReadResult } from "./ICreateConstructionComposedEndReadResult";
 
 export function createConstructionComposedEnd(
   input: IAutoMovieConstructionComposedEnd.IInput,
-): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition> {
+): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition, IAutoMovieGeometryError, null> {
   const { sections, normal }: IAutoMovieConstructionComposedEnd.IInput =
     input;
   const m: number = input.samples;
   const turn: number = 2 * Math.PI;
   if (sections.length < 2)
-    return {
-      success: false,
-      reason: "an end is composed of at least two sections",
-    };
+    return refuseGeometry("construction", "an end is composed of at least two sections");
   if (m < 8)
-    return {
-      success: false,
-      reason: `the composition's ${m} samples are fewer than 8`,
-    };
+    return refuseGeometry("construction", `the composition's ${m} samples are fewer than 8`);
 
   // The plane's own axes: the world axis least along the normal, made square to it, and their cross product.
   const least: number = [0, 1, 2].reduce(
@@ -51,10 +45,7 @@ export function createConstructionComposedEnd(
     ),
   );
   if (axis === null)
-    return {
-      success: false,
-      reason: "the end plane has no normal",
-    };
+    return refuseGeometry("construction", "the end plane has no normal");
   // Bound after the refusal, so the hoisted readers below see a present axis.
   const e1: AutoMovieVector3Tuple = axis;
   const e2: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.cross(
@@ -80,14 +71,16 @@ export function createConstructionComposedEnd(
     ];
   }
 
-  const polygons: CreateConstructionComposedEndV2[][] = sections.map(
-    (s: IAutoMovieConstructionComposedEnd.ISection): CreateConstructionComposedEndV2[] =>
-      Array.from(
-        { length: m },
-        (_: unknown, k: number): CreateConstructionComposedEndV2 =>
-          flat(s.at((turn * k) / m).point),
-      ),
-  );
+  const polygons: CreateConstructionComposedEndV2[][] = [];
+  for (const section of sections) {
+    const points: CreateConstructionComposedEndV2[] = [];
+    for (let k = 0; k < m; k++) {
+      const read = section.at((turn * k) / m);
+      if (!read.success) return read;
+      points.push(flat(read.value.point));
+    }
+    polygons.push(points);
+  }
   const centres: CreateConstructionComposedEndV2[] = polygons.map(
     (q: CreateConstructionComposedEndV2[]): CreateConstructionComposedEndV2 => [
       q.reduce((sum: number, p: CreateConstructionComposedEndV2): number => sum + p[0], 0) / m,
@@ -118,7 +111,7 @@ export function createConstructionComposedEnd(
   function crossings(
     i: number,
     k: number,
-  ): IAutoMovieResult<[number, number][]> {
+  ): IAutoMovieResult<[number, number][], IAutoMovieGeometryError, null> {
     const found: [number, number][] = [];
     for (let a: number = 0; a < m; ++a) {
       const p: CreateConstructionComposedEndV2 = polygons[i]![a]!;
@@ -145,12 +138,12 @@ export function createConstructionComposedEnd(
         ];
         let settled: boolean = false;
         for (let step: number = 0; step < 32 && !settled; ++step) {
-          const A: { point: AutoMovieVector3Tuple; first: AutoMovieVector3Tuple } = sections[i]!.at(
-            x,
-          );
-          const B: { point: AutoMovieVector3Tuple; first: AutoMovieVector3Tuple } = sections[k]!.at(
-            y,
-          );
+          const first = sections[i]!.at(x);
+          if (!first.success) return first;
+          const second = sections[k]!.at(y);
+          if (!second.success) return second;
+          const A = first.value;
+          const B = second.value;
           const gap: CreateConstructionComposedEndV2 = lean(
             AutoMovieEngineSolidVector.sub(A.point, B.point),
           );
@@ -172,10 +165,7 @@ export function createConstructionComposedEnd(
           Math.abs(x - (turn * (a + t)) / m) > turn / m ||
           Math.abs(y - (turn * (b + w)) / m) > turn / m
         )
-          return {
-            success: false,
-            reason: `the sections of ${sections[i]!.name} and ${sections[k]!.name} touch where they cross, near phase ${(turn * (a + t)) / m} rad of the first`,
-          };
+          return refuseGeometry("construction", `the sections of ${sections[i]!.name} and ${sections[k]!.name} touch where they cross, near phase ${(turn * (a + t)) / m} rad of the first`);
         found.push([((x % turn) + turn) % turn, ((y % turn) + turn) % turn]);
       }
     }
@@ -193,10 +183,7 @@ export function createConstructionComposedEnd(
         inside(polygons[k]!, centres[i]!) ||
         inside(polygons[i]!, centres[k]!)
       )
-        return {
-          success: false,
-          reason: `the sections of ${sections[i]!.name} and ${sections[k]!.name}, which are not neighbours, overlap in the end plane`,
-        };
+        return refuseGeometry("construction", `the sections of ${sections[i]!.name} and ${sections[k]!.name}, which are not neighbours, overlap in the end plane`);
     }
 
   // Each neighbouring pair's forks and seam plane.
@@ -210,18 +197,13 @@ export function createConstructionComposedEnd(
     if (!crossing.success) return crossing;
     const met = crossing.value;
     if (met.length !== 2)
-      return {
-        success: false,
-        reason: `the sections of ${lower.name} and ${upper.name} cross ${met.length} times in the end plane, not twice`,
-      };
-    const forks: IAutoMovieConstructionComposedEnd.IFork[] = met.map(
-      (
-        phases: [number, number],
-      ): IAutoMovieConstructionComposedEnd.IFork => ({
-        point: lower.at(phases[0]).point,
-        phases,
-      }),
-    );
+      return refuseGeometry("construction", `the sections of ${lower.name} and ${upper.name} cross ${met.length} times in the end plane, not twice`);
+    const forks: IAutoMovieConstructionComposedEnd.IFork[] = [];
+    for (const phases of met) {
+      const fork = lower.at(phases[0]);
+      if (!fork.success) return fork;
+      forks.push({ point: fork.value.point, phases });
+    }
     const across: CreateConstructionComposedEndV2 = [
       centres[i + 1]![0] - centres[i]![0],
       centres[i + 1]![1] - centres[i]![1],
@@ -247,15 +229,9 @@ export function createConstructionComposedEnd(
       AutoMovieEngineSolidVector.add(lower.axis, upper.axis),
     );
     if (chord === null)
-      return {
-        success: false,
-        reason: `the forks between ${lower.name} and ${upper.name} coincide`,
-      };
+      return refuseGeometry("construction", `the forks between ${lower.name} and ${upper.name} coincide`);
     if (heading === null)
-      return {
-        success: false,
-        reason: `the axes of ${lower.name} and ${upper.name} are opposite, so they have no bisector`,
-      };
+      return refuseGeometry("construction", `the axes of ${lower.name} and ${upper.name} are opposite, so they have no bisector`);
     // The bisector's part square to the chord, the sine of their angle: at the rounding of two unit vectors it is no direction.
     const across2: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
       heading,
@@ -269,10 +245,7 @@ export function createConstructionComposedEnd(
         ? AutoMovieEngineSolidVector.unit(across2)
         : null;
     if (square === null)
-      return {
-        success: false,
-        reason: `the bisector of the axes of ${lower.name} and ${upper.name} runs along the chord between their forks, so no seam plane stands`,
-      };
+      return refuseGeometry("construction", `the bisector of the axes of ${lower.name} and ${upper.name} runs along the chord between their forks, so no seam plane stands`);
     const raw: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.cross(
       chord,
       square,
@@ -285,10 +258,7 @@ export function createConstructionComposedEnd(
       ),
     );
     if (toward === 0)
-      return {
-        success: false,
-        reason: `the seam plane between ${lower.name} and ${upper.name} holds the line through their centres`,
-      };
+      return refuseGeometry("construction", `the seam plane between ${lower.name} and ${upper.name} holds the line through their centres`);
     seams.push({
       forks: [first, second],
       normal: AutoMovieEngineSolidVector.scale(raw, Math.sign(toward)),
@@ -298,16 +268,21 @@ export function createConstructionComposedEnd(
 
   // Each section's lobes: the arcs between its forks whose middle lies outside its neighbours.
   // Each lobe remembers the fork at each of its ends, as `seam * 2 + fork`.
-  type Lobe = { from: number; to: number; first: number; last: number };
-  const tagged: Lobe[][] = sections.map(
-    (s: IAutoMovieConstructionComposedEnd.ISection, i: number): Lobe[] => {
+  interface ILobe {
+    from: number;
+    to: number;
+    first: number;
+    last: number;
+  }
+  const tagged: ILobe[][] = [];
+  for (const [i, s] of sections.entries()) {
       const cuts: ICreateConstructionComposedEndCut[] = [
         ...(i > 0
           ? seams[i - 1]!.forks.map(
               (
                 f: IAutoMovieConstructionComposedEnd.IFork,
                 k: number,
-              ): { phase: number; fork: number } => ({
+              ): ICreateConstructionComposedEndCut => ({
                 phase: f.phases[1],
                 fork: 2 * (i - 1) + k,
               }),
@@ -318,23 +293,23 @@ export function createConstructionComposedEnd(
               (
                 f: IAutoMovieConstructionComposedEnd.IFork,
                 k: number,
-              ): { phase: number; fork: number } => ({
+              ): ICreateConstructionComposedEndCut => ({
                 phase: f.phases[0],
                 fork: 2 * i + k,
               }),
             )
           : []),
       ].sort(
-        (a: { phase: number }, b: { phase: number }): number =>
-          a.phase - b.phase,
+        (a, b): number => a.phase - b.phase,
       );
-      const out: Lobe[] = [];
-      cuts.forEach(
-        (from: { phase: number; fork: number }, k: number): void => {
+      const out: ILobe[] = [];
+      for (const [k, from] of cuts.entries()) {
           const next: ICreateConstructionComposedEndNext = cuts[(k + 1) % cuts.length]!;
           const to: number =
             k + 1 < cuts.length ? next.phase : next.phase + turn;
-          const middle: CreateConstructionComposedEndV2 = flat(s.at((from.phase + to) / 2).point);
+          const sampled = s.at((from.phase + to) / 2);
+          if (!sampled.success) return sampled;
+          const middle = flat(sampled.value.point);
           const covered: boolean =
             (i > 0 && inside(polygons[i - 1]!, middle)) ||
             (i + 1 < sections.length && inside(polygons[i + 1]!, middle));
@@ -345,23 +320,18 @@ export function createConstructionComposedEnd(
               first: from.fork,
               last: next.fork,
             });
-        },
-      );
-      return out;
-    },
-  );
+      }
+      tagged.push(out);
+  }
 
   // The outline: from the first section's lobe, each piece ends in a fork at which the neighbouring section's lobe begins.
   const pieces: IAutoMovieConstructionComposedEnd.IPiece[] = [];
   const total: number = tagged.reduce(
-    (sum: number, list: Lobe[]): number => sum + list.length,
+    (sum: number, list: ILobe[]): number => sum + list.length,
     0,
   );
   if (tagged[0]!.length !== 1)
-    return {
-      success: false,
-      reason: `the section of ${sections[0]!.name} keeps ${tagged[0]!.length} lobes on the outline, not one`,
-    };
+    return refuseGeometry("construction", `the section of ${sections[0]!.name} keeps ${tagged[0]!.length} lobes on the outline, not one`);
   let section: number = 0;
   let fork: number = tagged[0]![0]!.last;
   pieces.push({
@@ -372,8 +342,8 @@ export function createConstructionComposedEnd(
   while (pieces.length < total) {
     const seam: number = Math.floor(fork / 2);
     const other: number = section === seam ? seam + 1 : seam;
-    const lobe: Lobe | undefined = tagged[other]!.find(
-      (l: Lobe): boolean => l.first === fork || l.last === fork,
+    const lobe: ILobe | undefined = tagged[other]!.find(
+      (l: ILobe): boolean => l.first === fork || l.last === fork,
     );
     if (lobe === undefined) break;
     const forward: boolean = lobe.first === fork;
@@ -390,40 +360,39 @@ export function createConstructionComposedEnd(
     section !== 1 ||
     fork !== tagged[0]![0]!.first
   )
-    return {
-      success: false,
-      reason: "the sections' lobes do not close into one outline",
-    };
+    return refuseGeometry("construction", "the sections' lobes do not close into one outline");
 
   function read(
     piece: IAutoMovieConstructionComposedEnd.IPiece,
     share: number,
-  ): ICreateConstructionComposedEndReadResult {
+  ): ReturnType<IAutoMovieConstructionComposedEnd.IOutline["at"]> {
     const span: number = piece.to - piece.from;
-    const r: { point: AutoMovieVector3Tuple; first: AutoMovieVector3Tuple; second?: AutoMovieVector3Tuple } = sections[
-      piece.section
-    ]!.at(piece.from + span * share);
-    return {
+    const reading = sections[piece.section]!.at(piece.from + span * share);
+    if (!reading.success) return reading;
+    const r = reading.value;
+    return { ...reading, value: {
       point: r.point,
       first: AutoMovieEngineSolidVector.scale(r.first, span),
       ...(r.second === undefined
         ? {}
         : { second: AutoMovieEngineSolidVector.scale(r.second, span * span) }),
-    };
+    } };
   }
   // Each piece at `samples + 1` equal shares, in the plane: where a distance to the outline starts from.
-  const samples: CreateConstructionComposedEndV2[][] = pieces.map(
-    (piece: IAutoMovieConstructionComposedEnd.IPiece): CreateConstructionComposedEndV2[] =>
-      Array.from(
-        { length: m + 1 },
-        (_: unknown, k: number): CreateConstructionComposedEndV2 =>
-          flat(read(piece, k / m).point),
-      ),
-  );
+  const samples: CreateConstructionComposedEndV2[][] = [];
+  for (const piece of pieces) {
+    const points: CreateConstructionComposedEndV2[] = [];
+    for (let k = 0; k <= m; k++) {
+      const reading = read(piece, k / m);
+      if (!reading.success) return reading;
+      points.push(flat(reading.value.point));
+    }
+    samples.push(points);
+  }
   const composition: IAutoMovieConstructionComposedEnd.IComposition = {
     seams,
-    lobes: tagged.map((list: Lobe[]): [number, number][] =>
-      list.map((l: Lobe): [number, number] => [l.from, l.to]),
+    lobes: tagged.map((list: ILobe[]): [number, number][] =>
+      list.map((l: ILobe): [number, number] => [l.from, l.to]),
     ),
     centres: centres.map(
       (c: CreateConstructionComposedEndV2): AutoMovieVector3Tuple =>
@@ -431,13 +400,13 @@ export function createConstructionComposedEnd(
     ),
     outline: {
       pieces,
-      at: (t: number): ICreateConstructionComposedEndAtResult => {
+      at(t: number): ReturnType<IAutoMovieConstructionComposedEnd.IOutline["at"]> {
         const x: number =
           ((t % pieces.length) + pieces.length) % pieces.length;
         const i: number = Math.min(pieces.length - 1, Math.floor(x));
         return read(pieces[i]!, x - i);
       },
-      distance: (point: AutoMovieVector3Tuple): number => {
+      distance(point: AutoMovieVector3Tuple): ReturnType<IAutoMovieConstructionComposedEnd.IOutline["distance"]> {
         const q: CreateConstructionComposedEndV2 = flat(point);
         // Each piece's nearest sample; then, on the two pieces whose samples stand nearest, the foot on the section itself: each
         // step moves the share by the gap's part along the tangent over the tangent's length, held inside the piece, until it
@@ -447,7 +416,7 @@ export function createConstructionComposedEnd(
             (
               list: CreateConstructionComposedEndV2[],
               i: number,
-            ): { piece: number; share: number; d: number } => {
+            ): ICreateConstructionComposedEndNearestItem => {
               let [share, least]: [number, number] = [0, Infinity];
               list.forEach((p: CreateConstructionComposedEndV2, k: number): void => {
                 const d: number = Math.hypot(p[0] - q[0], p[1] - q[1]);
@@ -456,15 +425,17 @@ export function createConstructionComposedEnd(
               return { piece: i, share, d: least };
             },
           )
-          .sort((a: { d: number }, b: { d: number }): number => a.d - b.d);
+          .sort((a, b): number => a.d - b.d);
         let best: number = nearest[0]!.d;
         for (const start of nearest.slice(0, 2)) {
           const piece: IAutoMovieConstructionComposedEnd.IPiece =
             pieces[start.piece]!;
           let share: number = start.share;
           for (let step: number = 0; step < 32; ++step) {
-            const r: { point: AutoMovieVector3Tuple; first: AutoMovieVector3Tuple } = read(piece, share);
-            const [p, d]: [CreateConstructionComposedEndV2, CreateConstructionComposedEndV2] = [flat(r.point), lean(r.first)];
+            const point = read(piece, share);
+            if (!point.success) return point;
+            const p = flat(point.value.point);
+            const d = lean(point.value.first);
             best = Math.min(best, Math.hypot(p[0] - q[0], p[1] - q[1]));
             const speed: number = d[0] * d[0] + d[1] * d[1];
             if (speed <= 0) break;
@@ -479,7 +450,7 @@ export function createConstructionComposedEnd(
             share = next;
           }
         }
-        return best;
+        return { success: true, value: best };
       },
     },
   };

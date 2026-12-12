@@ -6,7 +6,7 @@ import { bowlVesselConstruction } from "./bowlVesselConstruction";
 export function createBowlArchetype(
   params: AutoMovieArchetypeBowl.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBowl.Affordance,
   AutoMovieArchetypeBowl.Dimension
 > {

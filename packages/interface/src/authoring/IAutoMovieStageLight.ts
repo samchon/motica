@@ -46,6 +46,8 @@ export namespace IAutoMovieStageLight {
     /**
      * Finite non-negative intensity, lowered verbatim: lux for directional,
      * candela for point and spot, and nits for an area panel.
+     *
+     * @minimum 0
      */
     intensity: number;
   }

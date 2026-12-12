@@ -46,9 +46,7 @@ describe("AutoMovieEnginePhysicalFloorChainTarget.prepareSolve", (): void => {
         ],
       ),
     );
-    const lifted: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysicalFloorChainTarget.prepareSolve>
-    > = AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
+    const outcome = AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
       profile,
       chain: ["carrier", "source"],
       contacts: ["source"],
@@ -60,6 +58,8 @@ describe("AutoMovieEnginePhysicalFloorChainTarget.prepareSolve", (): void => {
       endpointHeight: 1.1,
       floor: 0.99,
     });
+    assert(outcome.success);
+    const lifted = outcome.value;
     assert.ok(
       lifted.residual < PhysicalTolerance.CONVERGED &&
         Math.abs(lifted.targets.source!.position.y - 1.1) <
@@ -192,7 +192,7 @@ describe("AutoMovieEnginePhysicalFloorChainTarget.prepareSolve", (): void => {
       >,
     ): number {
       const { goal, endpointHeight, ...fixed } = options;
-      const result = AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
+      const outcome = AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
         profile,
         chain,
         contacts: [sole],
@@ -204,6 +204,8 @@ describe("AutoMovieEnginePhysicalFloorChainTarget.prepareSolve", (): void => {
         floor: plane,
         ...(endpointHeight === undefined ? {} : { endpointHeight }),
       });
+      assert(outcome.success);
+      const result = outcome.value;
       const pose: IAutoMovieRigidTransform = result.targets[sole]!;
       function world(point: IAutoMovieVector3): IAutoMovieVector3 {
         return AutoMovieEngineVector3.add(

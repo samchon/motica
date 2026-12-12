@@ -5,7 +5,7 @@ import { runInspectCommand } from "../internal/inspect/runInspectCommand";
 import { serveInspectorPage } from "../internal/inspect/serveInspectorPage";
 import type { AutoMovieCliInspectTypes } from "./AutoMovieCliInspectTypes";
 
-/** Public operations for the `automovie inspect` command and Inspector page. */
+/** Public operations for the `automovie inspect` command and inspector page. */
 export namespace AutoMovieCliInspect {
   /**
    * Command options admitted by `readHostOptions`, written `--<name>`; every
@@ -14,14 +14,14 @@ export namespace AutoMovieCliInspect {
    */
   export const OPTIONS: readonly string[] = INSPECT_HOST_OPTIONS;
 
-  /** Separate Inspector host options from the page's request options. */
+  /** Separate inspector host options from the page's request options. */
   export function readHostOptions(
     values: ReadonlyMap<string, string>,
   ): AutoMovieCliInspectTypes.HostOptions {
     return readInspectHostOptions(values);
   }
 
-  /** Format request values as the Inspector URL's query in their given order. */
+  /** Format request values as the inspector URL's query in their given order. */
   export function formatUrl(
     base: string,
     values: readonly AutoMovieCliInspectTypes.QueryPair[],
@@ -36,7 +36,7 @@ export namespace AutoMovieCliInspect {
     return runInspectCommand(props, __dirname);
   }
 
-  /** Start the Inspector page and return its address and cleanup operation. */
+  /** Start the inspector page and return its address and cleanup operation. */
   export async function servePage(
     props: AutoMovieCliInspectTypes.ServePageProps,
   ): Promise<AutoMovieCliInspectTypes.ServedPage> {

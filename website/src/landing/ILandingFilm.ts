@@ -35,11 +35,8 @@ export interface ILandingFilm {
   /** The first beat's record, as the screenplay writes it. */
   record: string[];
 
-  /** The first module's source, which cites its beats. */
-  code: { text: string[] };
-
-  /** The second module's source, the code of the motion the hero plays from Kai's answer on, with the fragments of the lines to mark. */
-  second: { file: string; text: string[]; marked: string[] };
+  /** Fragments to mark in the second module's displayed source. */
+  marked: string[];
 
   /** A beat's written answers, as the Evidence pass files them: one heading per principle or decision the beat keeps. */
   answer: { file: string; text: string[] };

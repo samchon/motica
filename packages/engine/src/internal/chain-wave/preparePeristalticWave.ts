@@ -1,15 +1,16 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { IWaveClock } from "../motion-chain/IWaveClock";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { IPeristalticLink } from "./IPeristalticLink";
 import { axialFrame } from "./axialFrame";
+import { straightTurns } from "./straightTurns";
 
 /**
  * Prepares axial shortening in the chain's local frame.
@@ -24,8 +25,8 @@ export function preparePeristalticWave(
   strain: number,
   clock: IWaveClock,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionChainWave.IPrepared>
-  | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainWave.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieEngineMotionChainWave.IPrepared, never>
+  | IKernelRefusal<IAutoMovieEngineMotionChainWave.RefusalKind> {
   const minimumRatio: number = 1 - strain;
   const strainRate: number = (clock.omega / 2) * strain;
   const finalStart: number = distances[distances.length - 2]!;
@@ -88,6 +89,8 @@ export function preparePeristalticWave(
         }
         return velocities;
       },
+      turns: (): IAutoMovieEngineMotionChainWave.ITurn[] =>
+        straightTurns(linksWithSuccessor.length),
     },
   };
 }

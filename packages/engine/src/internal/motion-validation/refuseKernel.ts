@@ -1,6 +1,4 @@
-import type { IAutoMovieMotionTrajectory } from "@automovie/interface";
-
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "./IKernelRefusal";
 import type { IFeasible as IRefuseKernelFeasible } from "./refuse-kernel/IFeasible";
 
 /**
@@ -14,7 +12,7 @@ export function refuseKernel<Kind extends string>(
   value: number,
   fix: string,
   feasible: IRefuseKernelFeasible | null = null,
-): IAutoMovieEngineRefusal<Kind> {
+): IKernelRefusal<Kind> {
   return {
     success: false,
     type,
@@ -23,12 +21,12 @@ export function refuseKernel<Kind extends string>(
     feasible:
       feasible === null
         ? null
-        : ({
+        : {
             type: "range",
             minimum: feasible.minimum ?? null,
             maximum: feasible.maximum ?? null,
             unit: feasible.unit,
-          } satisfies IAutoMovieMotionTrajectory.IRange),
+          },
     fix,
   };
 }

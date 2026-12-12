@@ -1,9 +1,12 @@
 import {
   IAutoMovieCompiledShotSource,
   IAutoMovieVector3,
+  type IAutoMovieConstraintError,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { ISoundSubjectSample } from "../spatial-sound/ISoundSubjectSample";
+import { productionSoundFinding } from "../sound-rendering/productionSoundFinding";
 import { add } from "../vectors/vector3/add";
 import { create } from "../vectors/vector3/create";
 import { length } from "../vectors/vector3/length";
@@ -11,30 +14,31 @@ import { scale } from "../vectors/vector3/scale";
 import { subtract } from "../vectors/vector3/subtract";
 import type { ISoundMass } from "./ISoundMass";
 
-/*
- * Where an event's sound comes from, how much of it there is, and how far it is
- * spread: the extended incoherent source its subjects add up to. Each subject
- * is sampled as a source by sampleSoundSubject, which owns a group's own
- * uniform-box radius.
+/**
+ * Combine an event's sampled subjects into one extended incoherent source.
  *
- * ## Combining subjects
+ * The source says where the sound comes from, how much of it there is, and how
+ * far it is spread. Each member counts as one equal, mutually uncorrelated
+ * source, so subject centroids combine by member count. The parallel-axis
+ * identity combines each subject's modeled variance:
  *
- * The model treats each member as one equal, mutually uncorrelated source and
- * combines subject centroids by member count.
+ *     variance = sum_i n_i (variance_i + |centroid_i - centroid|^2) / sum_i n_i
  *
- * Given each modeled group variance, the parallel-axis identity combines it:
+ * The sampler of each subject owns a group's own uniform-box radius.
  *
- *     variance = sum_i n_i * (variance_i + |centroid_i - centroid|^2) / sum_i n_i
- *
- * Throwing when nothing resolves also covers the degenerate group: a subject
- * table that names only empty sets contributes no sources, and no sources is
- * silence, which is a contradiction in an event the contract says is audible.
+ * @param compiled The compiled shot, which names the shot in the refusal.
+ * @param subjects The event's subject ids, named in the refusal.
+ * @param current Each subject's current sample, or undefined where it has no
+ *   spatial resolution.
+ * @returns The combined centroid, member count and variance.
+ * A subject table with no resolved member produces a coverage finding.
  */
 export function resolveSourceMass(
   compiled: IAutoMovieCompiledShotSource,
   subjects: readonly string[],
   current: readonly (ISoundSubjectSample | undefined)[],
-): ISoundMass {
+  path: string,
+): IAutoMovieResult<ISoundMass, IAutoMovieConstraintError, null> {
   const resolved: ISoundSubjectSample[] = current.filter(
     (source) => source !== undefined,
   );
@@ -43,9 +47,11 @@ export function resolveSourceMass(
     0,
   );
   if (count === 0)
-    throw new Error(
+    return { success: false, value: null, errors: [productionSoundFinding(
+      "coverage", path, subjects, "At least one spatially resolved source member",
       `Sound event in shot "${compiled.shot.id}" has no spatially resolved subject among ${subjects.join(", ")}.`,
-    );
+      "Place a sound-producing subject or choose a subject present in the shot.",
+    )] };
   const centroid: IAutoMovieVector3 = scale(
     resolved.reduce(
       (sum: IAutoMovieVector3, mass: ISoundMass): IAutoMovieVector3 =>
@@ -61,5 +67,5 @@ export function resolveSourceMass(
       );
       return sum + mass.count * (mass.variance + offset * offset);
     }, 0) / count;
-  return { centroid, count, variance };
+  return { success: true, value: { centroid, count, variance } };
 }

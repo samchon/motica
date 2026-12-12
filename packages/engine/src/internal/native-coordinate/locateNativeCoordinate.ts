@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftViewRead,
   IAutoMovieNativeCoordinate,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../loft/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { point } from "../loft/engineLoftSectionNative/point";
 
 /**
@@ -17,8 +19,14 @@ export function locateNativeCoordinate(
   component: 0 | 1,
   half: 1 | -1,
   target: number,
-): IAutoMovieNativeCoordinate.IResult {
-  const read: (phase: number) => [number, number] = point(inputs);
+): IAutoMovieResult<
+  IAutoMovieNativeCoordinate.IResult,
+  IAutoMovieGeometryError,
+  IAutoMovieNativeCoordinate.IResult | null
+> {
+  const preparation = point(inputs);
+  if (!preparation.success) return preparation;
+  const read = preparation.value;
   let lo: number =
     component === 1
       ? half === 1
@@ -28,40 +36,41 @@ export function locateNativeCoordinate(
         ? 0
         : Math.PI;
   let hi: number = lo + Math.PI;
-  const first: [number, number] = read(lo);
-  const last: [number, number] = read(hi);
-  if (
-    target < Math.min(first[component], last[component]) ||
-    target > Math.max(first[component], last[component])
-  )
-    AutoMovieEngineLoftAdmissionError.refuse(
-      "Native coordinate target is outside the selected original half's reach.",
-    );
-  const rising: boolean = last[component] > first[component];
-  if (first[component] === last[component])
-    AutoMovieEngineLoftAdmissionError.refuse(
-      "Native coordinate half has no monotone nonzero reach.",
-    );
-  let best: IAutoMovieNativeCoordinate.IResult =
-    Math.abs(first[component] - target) <= Math.abs(last[component] - target)
-      ? {
-          phase: lo,
-          point: first,
-          residual: first[component] - target,
-          iterations: 0,
-        }
-      : {
-          phase: hi,
-          point: last,
-          residual: last[component] - target,
-          iterations: 0,
-        };
-  if (best.residual === 0) return best;
+  const first = read(lo);
+  if (!first.success) return first;
+  const last = read(hi);
+  const firstCoordinate = first.value[component];
+  let best: IAutoMovieNativeCoordinate.IResult = {
+    phase: lo,
+    point: first.value,
+    residual: firstCoordinate - target,
+    iterations: 0,
+  };
+  if (!last.success) return { ...last, value: best };
+  const lastCoordinate = last.value[component];
+  const lastResidual = lastCoordinate - target;
+  if (Math.abs(lastResidual) < Math.abs(best.residual))
+    best = { phase: hi, point: last.value, residual: lastResidual, iterations: 0 };
+  function refusal(reason: string) {
+    return {
+      ...refuseGeometry("surface", reason, { path: "$input.target", value: target }),
+      value: best,
+    };
+  }
+  if (target < Math.min(firstCoordinate, lastCoordinate) ||
+    target > Math.max(firstCoordinate, lastCoordinate))
+    return refusal("Native coordinate target is outside the selected original half's reach.");
+  const rising: boolean = lastCoordinate > firstCoordinate;
+  if (firstCoordinate === lastCoordinate)
+    return refusal("Native coordinate half has no monotone nonzero reach.");
+  if (best.residual === 0) return { success: true, value: best };
   let iterations: number = 0;
   for (; iterations < 64; ) {
     const phase: number = (lo + hi) / 2;
     if (phase === lo || phase === hi) break;
-    const sample: [number, number] = read(phase);
+    const observed = read(phase);
+    if (!observed.success) return { ...observed, value: best };
+    const sample = observed.value;
     iterations++;
     const residual: number = sample[component] - target;
     if (Math.abs(residual) < Math.abs(best.residual))
@@ -76,8 +85,6 @@ export function locateNativeCoordinate(
     Number.EPSILON *
     Math.max(1, Math.abs(target), ...inputs.extents.map(Math.abs));
   if (Math.abs(best.residual) > allowance)
-    AutoMovieEngineLoftAdmissionError.refuse(
-      "Native coordinate inverse has no admitted original-point residual.",
-    );
-  return best;
+    return refusal("Native coordinate inverse has no admitted original-point residual.");
+  return { success: true, value: best };
 }

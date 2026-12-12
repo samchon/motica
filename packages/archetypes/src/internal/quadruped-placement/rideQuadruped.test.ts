@@ -5,29 +5,42 @@ import { AutoMovieEngineFilmTolerance, AutoMovieEnginePhysics } from "@automovie
 import type { IAutoMovieQuaternion, IAutoMovieTransform } from "@automovie/interface";
 
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
-import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
 import { ofQuadrupedGaitArchetype } from "../quadruped-gait/ofQuadrupedGaitArchetype";
 import { planArchetypeTrajectoryTimed } from "../trajectory/planArchetypeTrajectoryTimed";
 import { rideQuadruped } from "./rideQuadruped";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function sameRotation(a: IAutoMovieQuaternion, b: IAutoMovieQuaternion): boolean {
   return Math.abs(a.x - b.x) <= 1e-12 && Math.abs(a.y - b.y) <= 1e-12 && Math.abs(a.z - b.z) <= 1e-12 && Math.abs(a.w - b.w) <= 1e-12;
 }
 
 describe("rideQuadruped", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
+
+  test("returns the source carriage finding before reading the malformed rig", (): void => {
+    const absent = "rightHindCannon";
+    const incomplete = horse.reposed(horse.parts.filter((part) => part.id !== absent));
+    const route = requireArchetypeFixture(planArchetypeTrajectoryTimed("horse", [
+      { time: 0, x: 0, z: 0 }, { time: 3, x: 0, z: 6 },
+    ]));
+    const refused = AutoMovieArchetypeQuadruped.ride(incomplete, route, "walk");
+    assert.ok(!refused.success);
+    assert.equal(refused.value, null);
+    assert.deepEqual(refused.errors.map(({ path, value }) => [path, value]), [["$input.animal.parts", absent]]);
+  });
 
   test("reads the same at a second however its seconds are read", (): void => {
     // A 3.6 m/s trot down a 6 s timed trajectory: placement, seat and stirrups, and every posed part.
-    const ride = rideQuadruped(
+    const ride = requireArchetypeFixture(rideQuadruped(
       horse,
-      planArchetypeTrajectoryTimed("horse", [
+      requireArchetypeFixture(planArchetypeTrajectoryTimed("horse", [
         { time: 0, x: 0, z: 0 },
         { time: 6, x: 0, z: 21.6 },
-      ]),
+      ])),
       "trot",
-    );
+    ));
     const contacts = ["seat", "leftStirrup", "rightStirrup"] as const;
     const seconds: number[] = Array.from({ length: 19 }, (_: unknown, i: number): number => i / 3);
     function reading(at: number, modelFirst: boolean): IAutoMovieTransform[] {
@@ -67,14 +80,14 @@ describe("rideQuadruped", (): void => {
     const species = speciesQuadrupedArchetype(horse);
     const withers: number = horse.dimensions.withersHeight ?? Number.NaN;
     const lift: number = ofQuadrupedGaitArchetype(species, "canter").lift.hind * withers;
-    const ride = rideQuadruped(
+    const ride = requireArchetypeFixture(rideQuadruped(
       horse,
-      planArchetypeTrajectoryTimed("horse", [
+      requireArchetypeFixture(planArchetypeTrajectoryTimed("horse", [
         { time: 0, x: 0, z: 0 },
         { time: 6, x: 0, z: 36 },
-      ]),
+      ])),
       "canter",
-    );
+    ));
     const heights: Record<"leftHindPastern" | "rightHindPastern", { seconds: number; y: number }[]> = {
       leftHindPastern: [],
       rightHindPastern: [],
@@ -82,8 +95,11 @@ describe("rideQuadruped", (): void => {
     for (let i: number = 0; i <= 6 * 240; ++i) {
       const seconds: number = i / 240;
       const at = ride.at(seconds);
+      const articulation: typeof at.articulation = at.articulation;
+      assert.ok(articulation !== undefined);
+      const posed: typeof at.archetype = requireArchetypeFixture(articulation);
       const placement = { position: at.placement.translation, rotation: at.placement.rotation };
-      for (const shape of at.archetype.shapes())
+      for (const shape of posed.shapes())
         if (shape.id === "leftHindPastern" || shape.id === "rightHindPastern")
           heights[shape.id].push({ seconds, y: AutoMovieEnginePhysics.preparePhysicalShapeBounds(shape)(placement).min.y });
     }
@@ -128,10 +144,13 @@ describe("rideQuadruped", (): void => {
       startFromStanding: true,
       legs: [{ kind: "straight", length: 4 }],
     } satisfies AutoMovieArchetypeQuadruped.IRideTrajectory;
-    assert.throws((): unknown => rideQuadruped(horse, trajectory, "reinBack"), { name: "AutoMovieArchetypeRefusal", axis: "gait" });
-    assert.throws(
-      (): unknown => rideQuadruped(horse, { ...trajectory, legs: [{ kind: "straight", length: 4, gait: "reinBack" }] }),
-      { name: "AutoMovieArchetypeRefusal", axis: "legs[0].gait" },
-    );
+    const full = rideQuadruped(horse, trajectory, "reinBack");
+    assert.ok(!full.success);
+    assert.equal(full.value, null);
+    assert.equal(full.errors[0]?.axis, "gait");
+    const leg = rideQuadruped(horse, { ...trajectory, legs: [{ kind: "straight", length: 4, gait: "reinBack" }] });
+    assert.ok(!leg.success);
+    assert.equal(leg.value, null);
+    assert.equal(leg.errors[0]?.axis, "legs[0].gait");
   });
 });

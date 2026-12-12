@@ -1,8 +1,12 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createJavelinArchetype } from "./createJavelinArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** World Athletics Technical Rules 38.8 and 38.10: length, thickest diameter and centre of gravity from the point, metres; admission mass, kilograms. */
 const RULE = {
@@ -11,7 +15,7 @@ const RULE = {
 } satisfies Record<string, Record<string, number | [number, number]>>;
 const KINDS = ["men", "women"] satisfies ("men" | "women")[];
 
-type Javelin = ReturnType<typeof createJavelinArchetype>;
+type Javelin = Extract<ReturnType<typeof createJavelinArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 /** The mass centre's height along the javelin, from the parts' masses at their colliders' middles. */
 function massCentre(javelin: Javelin): number {
@@ -35,21 +39,21 @@ describe("createJavelinArchetype", (): void => {
             minimum: RULE[kind].length[0],
             maximum: RULE[kind].length[1],
             source: "World Athletics Technical Rule 38.10",
-            measure: (s: number): number => archetypeExtent(createJavelinArchetype({ kind }, s), "y").size,
+            measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createJavelinArchetype({ kind }, s)), "y").size,
           },
           {
             name: `${kind}'s javelin shaft diameter`,
             minimum: RULE[kind].diameter[0],
             maximum: RULE[kind].diameter[1],
             source: "World Athletics Technical Rule 38.10",
-            measure: (s: number): number => archetypeExtent(createJavelinArchetype({ kind }, s), "x", ["shaft", "tail"]).size,
+            measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createJavelinArchetype({ kind }, s)), "x", ["shaft", "tail"]).size,
           },
           {
             name: `${kind}'s javelin centre of gravity`,
             minimum: RULE[kind].balance[0],
             maximum: RULE[kind].balance[1],
             source: "World Athletics Technical Rule 38.10",
-            measure: (s: number): number => massCentre(createJavelinArchetype({ kind }, s)),
+            measure: (s: number): number => massCentre(requireArchetypeFixture(createJavelinArchetype({ kind }, s))),
             tolerance: 1e-9,
           },
         ]),
@@ -61,7 +65,7 @@ describe("createJavelinArchetype", (): void => {
   test("balances the javelin on the cord's middle, where the hand grips it", (): void => {
     for (const kind of KINDS)
       for (const seed of [0, 7, 19]) {
-        const javelin: Javelin = createJavelinArchetype({ kind }, seed);
+        const javelin: Javelin = requireArchetypeFixture(createJavelinArchetype({ kind }, seed));
         const cord = archetypeExtent(javelin, "y", ["cord"]);
         const middle: number = (cord.low + cord.high) / 2;
         assert(Math.abs(massCentre(javelin) - middle) <= 1e-9, `${kind} ${seed}`);
@@ -72,11 +76,11 @@ describe("createJavelinArchetype", (): void => {
   });
 
   test("weighs each javelin at the rule's admission mass", (): void => {
-    for (const kind of KINDS) assert.equal(createJavelinArchetype({ kind }, 2).body.mass, RULE[kind].mass);
+    for (const kind of KINDS) assert.equal(requireArchetypeFixture(createJavelinArchetype({ kind }, 2)).body.mass, RULE[kind].mass);
   });
 
   test("wraps the cord proud of the shaft, gripped across its wrapped diameter", (): void => {
-    const javelin: Javelin = createJavelinArchetype({ kind: "men" }, 2);
+    const javelin: Javelin = requireArchetypeFixture(createJavelinArchetype({ kind: "men" }, 2));
     const cord: number = archetypeExtent(javelin, "x", ["cord"]).size;
     assert(cord > archetypeExtent(javelin, "x", ["shaft"]).size);
     const aperture: number | undefined = javelin.affordance("grip").aperture;
@@ -84,7 +88,7 @@ describe("createJavelinArchetype", (): void => {
   });
 
   test("stands the point on the floor and faces its surface down the shaft", (): void => {
-    const javelin: Javelin = createJavelinArchetype({ kind: "women" }, 2);
+    const javelin: Javelin = requireArchetypeFixture(createJavelinArchetype({ kind: "women" }, 2));
     assert(Math.abs(archetypeExtent(javelin, "y").low) <= 1e-12);
     assert.deepEqual(javelin.affordance("point").frame.translation, { x: 0, y: 0, z: 0 });
   });
@@ -93,7 +97,7 @@ describe("createJavelinArchetype", (): void => {
     for (const kind of KINDS)
       for (const length of RULE[kind].length)
         for (const balance of RULE[kind].balance) {
-          const javelin: Javelin = createJavelinArchetype({ kind, length, balance });
+          const javelin: Javelin = requireArchetypeFixture(createJavelinArchetype({ kind, length, balance }));
           const centre = javelin.properties.centerOfMass;
           const label: string = `${kind} ${length} m balanced at ${balance} m`;
           assert(Math.abs(centre.y - balance) <= 1e-9 && Math.hypot(centre.x, centre.z) <= 1e-9, label);
@@ -105,6 +109,6 @@ describe("createJavelinArchetype", (): void => {
     for (const kind of KINDS)
       for (const axis of ["length", "balance"] satisfies ("length" | "balance")[])
         for (const value of [RULE[kind][axis][0] - 0.001, RULE[kind][axis][1] + 0.001])
-          assert.throws((): unknown => createJavelinArchetype({ kind, [axis]: value }), { name: "AutoMovieArchetypeRefusal", axis }, `${kind} ${axis} ${value}`);
+          assertArchetypeRefused(createJavelinArchetype({ kind, [axis]: value }), { axis }, `${kind} ${axis} ${value}`);
   });
 });

@@ -124,6 +124,9 @@ export namespace IAutoMovieStepPlanner {
     /**
      * Fraction through the active interval in [0,1]; zero before all steps and
      * one after a completed step.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     ratio: number;
 
@@ -161,7 +164,11 @@ export namespace IAutoMovieStepPlanner {
      */
     end: number;
 
-    /** Positive finite scheduling ticks per second. */
+    /**
+     * Positive finite scheduling ticks per second.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /**
@@ -185,16 +192,26 @@ export namespace IAutoMovieStepPlanner {
      */
     reservations: IAutoMovieStepPlanner.IReservation[];
 
-    /** Positive finite duration of an automatically scheduled swing, seconds. */
+    /**
+     * Positive finite duration of an automatically scheduled swing, seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /**
      * Positive weighted placement-error trigger in metres; includes yawLever
      * and pitchLever contributions.
+     *
+     * @exclusiveMinimum 0
      */
     threshold: number;
 
-    /** Finite nonnegative peak vertical swing clearance in metres. */
+    /**
+     * Finite nonnegative peak vertical swing clearance in metres.
+     *
+     * @minimum 0
+     */
     height: number;
 
     /** Additional peak swing pitch, radians; defaults to zero. */
@@ -203,6 +220,8 @@ export namespace IAutoMovieStepPlanner {
     /**
      * Positive finite maximum horizontal step reach in metres, further limited
      * by the chosen limb's speed/stride table.
+     *
+     * @exclusiveMinimum 0
      */
     maximumStride: number;
 

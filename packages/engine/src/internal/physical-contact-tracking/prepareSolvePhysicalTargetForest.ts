@@ -2,17 +2,19 @@ import type {
   IAutoMoviePhysicalJoint,
   IAutoMoviePhysicalJointAxis,
   IAutoMoviePhysicalSegment,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieSolvePhysicalTargetStep,
 } from "@automovie/interface";
 
 import { solvePhysicalTargetStep } from "../physical-joint-targets/solvePhysicalTargetStep";
 import { PHYSICAL_TARGET_LIMITS } from "../physical-simulation/PHYSICAL_TARGET_LIMITS";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import { inverse, multiply } from "../rotation/quaternion";
 import type { IPhysicalTargetForestInput } from "./IPhysicalTargetForestInput";
 import type { IPhysicalTargetForestResult } from "./IPhysicalTargetForestResult";
 import type { ISolvePhysicalTargetForestCoordinate } from "./ISolvePhysicalTargetForestCoordinate";
-import { admitSolvePhysicalTargetForestResidual } from "./admitSolvePhysicalTargetForestResidual";
 import { prepareSolvePhysicalTargetForestBuild } from "./prepareSolvePhysicalTargetForestBuild";
 import { subtreeSolvePhysicalTargetForest } from "./subtreeSolvePhysicalTargetForest";
 
@@ -28,7 +30,7 @@ export function prepareSolvePhysicalTargetForest(
   fixed: Pick<IPhysicalTargetForestInput, "segments" | "joints" | "bones">,
 ): (
   moment: Omit<IPhysicalTargetForestInput, "segments" | "joints" | "bones">,
-) => IPhysicalTargetForestResult {
+) => IAutoMovieResult<IPhysicalTargetForestResult, IAutoMoviePhysicalSimulationError, IPhysicalTargetForestResult | null> {
   // Whether every fitted bone is a declared segment.
   const declared: boolean =
     fixed.bones.length !== 0 &&
@@ -58,14 +60,37 @@ export function prepareSolvePhysicalTargetForest(
           ): ISolvePhysicalTargetForestCoordinate => ({ at, joint, axis }),
         ),
   );
+  if (!declared)
+    return () => refusePhysicalSimulation({
+      kind: "target", path: "$input.bones", value: fixed.bones,
+      expected: "one or more declared segments",
+      reason: "The articulation solve cannot address the requested segments.",
+      fix: "Select only declared segments with physical targets.",
+    });
+  if (coordinates.length > PHYSICAL_TARGET_LIMITS.coordinates)
+    return () => refusePhysicalSimulation({
+      kind: "budget", path: "$input.bones", value: coordinates.length,
+      expected: `at most ${PHYSICAL_TARGET_LIMITS.coordinates} free coordinates`,
+      reason: "The selected articulation exceeds the coordinate budget.",
+      fix: "Reduce the number of adjustable segments or lock more joint coordinates.",
+    });
   // The bones each joint carries and its coordinates' places, in the joints'
   // order.
-  const descendants: string[][] = joints.map(
-    (joint: IAutoMoviePhysicalJoint): string[] =>
-      subtreeSolvePhysicalTargetForest(fixed.joints, joint.child),
-  );
+  const descendants: string[][] = [];
+  for (const joint of joints) {
+    const subtree = subtreeSolvePhysicalTargetForest(fixed.joints, joint.child);
+    if (subtree === null)
+      return () => refusePhysicalSimulation({
+        kind: "body", path: "$input.profile.joints", value: joint.id,
+        expected: "one acyclic articulation tree below each selected joint",
+        reason: "The articulated target solve found a repeated segment in its descendant tree.",
+        fix: "Give every segment a single parent and remove cycles.",
+      });
+    descendants.push(subtree);
+  }
   const places: number[][] = joints.map((): number[] => []);
   for (const [index, { at }] of coordinates.entries()) places[at]!.push(index);
+  const required = new Set(joints.flatMap((joint, index) => [joint.parent, ...descendants[index]!]));
   const build: (
     input: Omit<IPhysicalTargetForestInput, "segments" | "joints" | "bones">,
     parameters: readonly number[],
@@ -79,24 +104,19 @@ export function prepareSolvePhysicalTargetForest(
   );
   return (
     input: Omit<IPhysicalTargetForestInput, "segments" | "joints" | "bones">,
-  ): IPhysicalTargetForestResult => {
-    if (
-    input.iterations < 1 ||
-    input.iterations > 64 ||
-    input.tolerance <= 0 ||
-    !declared
-  )
-    throw new Error("Invalid articulated target solve");
-    if (coordinates.length > PHYSICAL_TARGET_LIMITS.coordinates)
-    throw new Error("Articulated target coordinate budget exceeded");
+  ): IAutoMovieResult<IPhysicalTargetForestResult, IAutoMoviePhysicalSimulationError, IPhysicalTargetForestResult | null> => {
+    if (input.iterations < 1 || input.iterations > 64)
+      return invalid("settings", "iterations", input.iterations, "1–64 bounded updates");
+    if (input.tolerance <= 0)
+      return invalid("settings", "tolerance", input.tolerance, "a positive residual tolerance");
+    const absent = [...required].find((bone) => !Object.hasOwn(input.targets, bone));
+    if (absent !== undefined)
+      return invalid("target", "targets", absent, "authored poses for the moving articulation and its parents");
     let values: number[] = coordinates.map(
     ({
       joint,
       axis,
-    }: {
-      joint: IAutoMoviePhysicalJoint;
-      axis: IAutoMoviePhysicalJointAxis;
-    }): number => {
+    }: ISolvePhysicalTargetForestCoordinate): number => {
       const relative: IAutoMovieRigidTransform["rotation"] =
         multiply(
           inverse(
@@ -123,21 +143,10 @@ export function prepareSolvePhysicalTargetForest(
       input,
       values,
     );
-    let errors: number[] = admitSolvePhysicalTargetForestResidual(
-      input.measure(targets),
-    );
-  // Residual dimensions remain invariant during every probe.
-    const rows: number = errors.length;
-    function measure(
-    poses: Readonly<Record<string, IAutoMovieRigidTransform>>,
-  ): number[] {
-      const result: number[] = admitSolvePhysicalTargetForestResidual(
-        input.measure(poses),
-      );
-      if (result.length !== rows)
-      throw new Error("Invalid articulated target residual budget");
-      return result;
-    }
+    let errors: number[] = input.measure(targets);
+    if (errors.length === 0 || errors.length > PHYSICAL_TARGET_LIMITS.rows)
+      return invalid("budget", "measure", errors.length,
+        `1–${PHYSICAL_TARGET_LIMITS.rows} residual rows`);
     let iterations: number = 0;
     while (
     iterations < input.iterations &&
@@ -148,17 +157,18 @@ export function prepareSolvePhysicalTargetForest(
       const model: (
       poses: Readonly<Record<string, IAutoMovieRigidTransform>>,
       moved?: readonly string[],
-    ) => number[] = input.linearize?.(targets) ?? measure;
+    ) => number[] = input.linearize?.(targets) ?? input.measure;
       const baseline: number[] = model(targets);
       if (baseline.length !== errors.length)
-      throw new Error("Invalid articulated target linearization");
+        return invalid("target", "linearize", baseline.length,
+          `exactly ${errors.length} linearized rows`, acceptedState(iterations - 1));
     // One-sided columns: a row that is the least of several linear pieces
     // (a contact patch) has a different slope each way. The one-sided step
     // solves with each coordinate's slope on the side it moves to, re-solving
     // while a coordinate changes side, so its model is exact to first order
     // in the orthant the step lands in (the orthant-wise linearization of
     // Andrew and Gao 2007).
-      function probe(index: number, direction: number): number[] {
+      function probe(index: number, direction: number): IAutoMovieResult<number[], IAutoMoviePhysicalSimulationError, null> {
         const { at, axis }: (typeof coordinates)[number] = coordinates[index]!;
         const room: number =
         direction > 0
@@ -174,7 +184,7 @@ export function prepareSolvePhysicalTargetForest(
                 ? values[index]! - axis.minimum
                 : axis.maximum - values[index]!,
             );
-        if (step === 0) return errors.map((): number => 0);
+        if (step === 0) return { success: true, value: errors.map((): number => 0) };
         const shifted: number[] = [...values];
         shifted[index] = shifted[index]! + step;
         const residual: number[] = model(
@@ -182,15 +192,21 @@ export function prepareSolvePhysicalTargetForest(
           descendants[at]!,
         );
         if (residual.length !== errors.length)
-        throw new Error("Invalid articulated target linearization");
-        return residual.map(
-        (value: number, row: number): number => (value - baseline[row]!) / step,
-      );
+          return { ...invalid("target", "linearize", residual.length,
+            `exactly ${errors.length} linearized rows`), value: null };
+        return {
+          success: true,
+          value: residual.map(
+            (value: number, row: number): number => (value - baseline[row]!) / step,
+          ),
+        };
       }
-      const forward: number[][] = coordinates.map(
-        (_: (typeof coordinates)[number], index: number): number[] =>
-          probe(index, 1),
-      );
+      const forward: number[][] = [];
+      for (const index of coordinates.keys()) {
+        const sampled = probe(index, 1);
+        if (!sampled.success) return { ...sampled, value: acceptedState(iterations - 1) };
+        forward.push(sampled.value);
+      }
       const bounds: IAutoMovieSolvePhysicalTargetStep.IInput["coordinates"] =
       coordinates.map(
         (
@@ -202,7 +218,7 @@ export function prepareSolvePhysicalTargetForest(
           maximum: axis.maximum,
         }),
       );
-      function solve(columns: number[][]): number[] {
+      function solve(columns: number[][]): ReturnType<typeof solvePhysicalTargetStep> {
         return solvePhysicalTargetStep({
           columns,
           errors,
@@ -212,41 +228,53 @@ export function prepareSolvePhysicalTargetForest(
       }
     // The ordinary step reads every slope forward; when no backtrack of it
     // lowers the measured residual, the one-sided step is tried.
-      const plain: number[] = solve(forward);
-      function oneSided(): number[] {
+      const plain = solve(forward);
+      if (!plain.success) return { ...plain, value: acceptedState(iterations - 1) };
+      const ordinary: number[] = plain.value;
+      function oneSided(): ReturnType<typeof solvePhysicalTargetStep> {
         const sides: number[] = coordinates.map((): number => 1);
         const backward: (number[] | undefined)[] = coordinates.map(
           (): undefined => undefined,
         );
-        let delta: number[] = plain;
+        let delta: number[] = ordinary;
         for (let round: number = 0; round < coordinates.length; round++) {
           let changed: boolean = false;
           for (let index: number = 0; index < coordinates.length; index++) {
             const side: number = delta[index]! < 0 ? -1 : 1;
             if (side === sides[index]) continue;
             sides[index] = side;
-            if (side < 0 && backward[index] === undefined)
-            backward[index] = probe(index, -1);
+            if (side < 0 && backward[index] === undefined) {
+              const sampled = probe(index, -1);
+              if (!sampled.success) return sampled;
+              backward[index] = sampled.value;
+            }
             changed = true;
           }
           if (!changed) break;
-          delta = solve(
+          const update = solve(
           coordinates.map(
             (_: (typeof coordinates)[number], index: number): number[] =>
               sides[index]! < 0 ? backward[index]! : forward[index]!,
           ),
         );
+          if (!update.success) return update;
+          delta = update.value;
         }
       // A coordinate still on the other side than its slope is held, so the
       // step stays inside the orthant its model describes.
-        return delta.map((value: number, index: number): number =>
-          (value < 0 ? -1 : 1) === sides[index] ? value : 0,
-        );
+        return {
+          success: true,
+          value: delta.map((value: number, index: number): number =>
+            (value < 0 ? -1 : 1) === sides[index] ? value : 0,
+          ),
+        };
       }
       let accepted: boolean = false;
       const before: number = Math.hypot(...errors);
-      for (const direction of [(): number[] => plain, oneSided]) {
-        const delta: number[] = direction();
+      for (const direction of [() => plain, oneSided]) {
+        const update = direction();
+        if (!update.success) return { ...update, value: acceptedState(iterations - 1) };
+        const delta: number[] = update.value;
         const scale: number = Math.min(
           1,
           0.25 / Math.max(1e-30, Math.hypot(...delta)),
@@ -268,7 +296,10 @@ export function prepareSolvePhysicalTargetForest(
             targets,
             values,
           );
-          const residual: number[] = measure(poses);
+          const residual: number[] = input.measure(poses);
+          if (residual.length !== errors.length)
+            return invalid("target", "measure", residual.length,
+              `exactly ${errors.length} residual rows`, acceptedState(iterations - 1));
           if (Math.hypot(...residual) >= before) continue;
           values = candidate;
           targets = poses;
@@ -285,6 +316,27 @@ export function prepareSolvePhysicalTargetForest(
     )
       break;
     }
-    return { targets, residual: Math.hypot(...errors), iterations };
+    return { success: true, value: acceptedState(iterations) };
+
+    function acceptedState(completed: number): IPhysicalTargetForestResult {
+      return { targets, residual: Math.hypot(...errors), iterations: completed };
+    }
+
+    function invalid(
+      kind: IAutoMoviePhysicalSimulationError["kind"],
+      field: string,
+      value: unknown,
+      expected: string,
+      accepted: IPhysicalTargetForestResult | null = null,
+    ): IAutoMovieResult.IFailure<IPhysicalTargetForestResult | null, IAutoMoviePhysicalSimulationError> {
+      return {
+        ...refusePhysicalSimulation({
+          kind, path: `$input.${field}`, value, expected,
+          reason: `The articulated target solver cannot apply its ${field} input.`,
+          fix: `Supply ${expected} consistently throughout the fitting step.`,
+        }),
+        value: accepted,
+      };
+    }
   };
 }

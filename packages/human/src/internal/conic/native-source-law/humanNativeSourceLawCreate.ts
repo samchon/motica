@@ -14,6 +14,7 @@ import type {
 import type { AutoMovieHumanNativeScaleProfile } from "../../../generation/AutoMovieHumanNativeScaleProfile";
 import { humanNativeScaleProfileConstant } from "../../shape-curves/native-scale-profile/humanNativeScaleProfileConstant";
 import { humanNativeSourceLawVarying } from "./humanNativeSourceLawVarying";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /** Build an actual native source under the requested directional scale. */
 export function humanNativeSourceLawCreate(
@@ -86,7 +87,7 @@ export function humanNativeSourceLawCreate(
     if (a === b) return source;
     const preparedResult: IAutoMovieViewOutline.IResult =
       AutoMovieEngineViewOutline.create(source);
-    if (!preparedResult.success) throw new Error(preparedResult.detail);
+    if (!preparedResult.success) throw new Error(humanResultReason(preparedResult));
     const prepared: IAutoMovieViewOutline.IOutline = preparedResult.value;
     const span: number = prepared.spline.xs.at(-1)! - prepared.spline.xs[0]!;
     function transform(theta: number): number {
@@ -98,7 +99,7 @@ export function humanNativeSourceLawCreate(
       knots: source.knots.map(
         (k: IAutoMovieViewPart.IKnot): IAutoMovieViewPart.IKnot => {
           const readResult = AutoMovieEngineViewOutlineRead.at(prepared, k.station);
-          if (!readResult.success) throw new Error(readResult.reason);
+          if (!readResult.success) throw new Error(humanResultReason(readResult));
           const read = readResult.value;
           const theta: number = read.value;
           const [c, s] = [Math.cos(theta), Math.sin(theta)];

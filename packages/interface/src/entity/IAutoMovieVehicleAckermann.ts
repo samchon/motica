@@ -5,10 +5,18 @@ export interface IAutoMovieVehicleAckermann<Link extends string = string> {
   /** Selects a four-wheeled vehicle steered by Ackermann geometry. */
   type: "ackermann";
 
-  /** Distance between the axles, metres; positive. */
+  /**
+   * Distance between the axles, metres; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   wheelbase: number;
 
-  /** Distance between the steered wheels' kingpins, metres; nonnegative. */
+  /**
+   * Distance between the steered wheels' kingpins, metres; nonnegative.
+   *
+   * @minimum 0
+   */
   track: number;
 
   /**
@@ -23,7 +31,11 @@ export interface IAutoMovieVehicleAckermann<Link extends string = string> {
    */
   column: Link;
 
-  /** Column degrees per road-wheel degree; positive. */
+  /**
+   * Column degrees per road-wheel degree; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   ratio: number;
 
   /**

@@ -4,15 +4,16 @@ import type { IAutoMovieMotionHumanKnockdown, IAutoMovieMotionHumanPrepared } fr
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { knockdown } from "./knockdown";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
-describe("knockdown", () => {
-  test("collapses through seated/stroke to supine down/relax with physicalWindow ending at down and no outgoing cuts", async () => {
-    const body = await humanFixtureBody("m-average");
-    const prepared: IAutoMovieMotionHumanPrepared = knockdown(
+describe("knockdown", (): void => {
+  test("collapses through seated/stroke to supine down/relax with physicalWindow ending at down and no outgoing cuts", async (): Promise<void> => {
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(knockdown(
       motionActionContext<IAutoMovieMotionHumanKnockdown.IParams>(body, { hold: 1.2 }),
-    );
+    ));
 
     assert.equal(prepared.physical, true);
     assert.equal(prepared.decisive, "seated");
@@ -31,17 +32,14 @@ describe("knockdown", () => {
     assert.deepEqual(prepared.physicalWindow, { start: 0, end: downTime });
   });
 
-  test("refuses negative hold durations on axis 'hold'", async () => {
-    const body = await humanFixtureBody("m-average");
-    assert.throws(
-      () =>
-        knockdown(
-          motionActionContext<IAutoMovieMotionHumanKnockdown.IParams>(body, { hold: -0.25 }),
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "hold",
+  test("refuses negative hold durations on axis 'hold'", async (): Promise<void> => {
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
+    const result: ReturnType<typeof knockdown> = knockdown(
+      motionActionContext<IAutoMovieMotionHumanKnockdown.IParams>(body, { hold: -0.25 }),
     );
+    assert.equal(result.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(result), {
+      kind: "parameter", axis: "hold", value: -0.25,
+    });
   });
 });

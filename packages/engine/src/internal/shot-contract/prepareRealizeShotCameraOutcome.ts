@@ -1,17 +1,24 @@
 import type {
+  IAutoMovieAuthoringDiagnostic,
   IAutoMovieCamera,
+  IAutoMovieDeliveryCrop,
+  IAutoMovieDeliveryCropNdc,
   IAutoMovieRealizeShotContractProps,
   IAutoMovieResolvedCamera,
+  IAutoMovieResult,
   IAutoMovieShotContractSubjectReader,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
-import { AutoMovieEngineCamera } from "../../film/AutoMovieEngineCamera";
 import { AutoMovieEngineCameraClearance } from "../../film/AutoMovieEngineCameraClearance";
 import { AutoMovieEngineProjection } from "../../film/AutoMovieEngineProjection";
+import { prepareResolveCameraAt } from "../camera-moves/prepareResolveCameraAt";
+import { DeliveryCropInputError } from "../camera-projection/DeliveryCropInputError";
 import { projectFrustumBox } from "../camera-projection/projectFrustumBox";
 import type { ICameraOutcome } from "./ICameraOutcome";
 import type { IShotCameraOutcomeInput } from "./IShotCameraOutcomeInput";
+import { prepareShotClip } from "./prepareShotClip";
+import { shotContractDiagnostic } from "./shotContractDiagnostic";
 
 /**
  * Prepare the camera, then grade its required subjects at a shot second.
@@ -25,15 +32,15 @@ import type { IShotCameraOutcomeInput } from "./IShotCameraOutcomeInput";
 export function prepareRealizeShotCameraOutcome(
   input: IShotCameraOutcomeInput,
   prepareSubjects: () => ReturnType<IAutoMovieShotContractSubjectReader["prepareCameraSubjects"]>,
-): (t: number) => ICameraOutcome {
+): (t: number) => IAutoMovieResult<ICameraOutcome, IAutoMovieAuthoringDiagnostic> {
   const required: readonly string[] = input.requiredSubjects;
   const camera: IAutoMovieCamera | undefined = input.cameras.find(
     (candidate: IAutoMovieCamera): boolean => candidate.id === input.camera,
   );
   const frameFormat: IAutoMovieRealizeShotContractProps["frameFormat"] =
     input.frameFormat;
-  if (camera === undefined || frameFormat === undefined)
-    return (t: number): ICameraOutcome => ({
+  function unmeasured(t: number): ICameraOutcome {
+    return {
       time: t,
       depthPrecision: AutoMovieEngineCameraClearance.evaluateAutoMovieCameraDepthPrecision({
         camera: input.camera,
@@ -48,33 +55,85 @@ export function prepareRealizeShotCameraOutcome(
       resolvedSubjects: 0,
       readableSubjects: 0,
       passed: false,
-    });
-  const resolveCamera: (t: number) => IAutoMovieResolvedCamera = AutoMovieEngineCamera.prepareResolveCameraAt(
-    camera.transform,
-    input.cameraMotion,
-    camera.id,
+    };
+  }
+  if (camera === undefined || frameFormat === undefined) {
+    const errors: IAutoMovieAuthoringDiagnostic[] = [];
+    if (camera === undefined)
+      errors.push(shotContractDiagnostic({
+        kind: "type",
+        path: "$shot.compiled.shot.camera",
+        value: input.camera,
+        location: { subject: input.camera },
+        expected: "The scene contains the shot's selected camera.",
+        reason: `camera "${input.camera}" is absent`,
+        fix: "Stage the selected camera or reference an existing camera.",
+      }));
+    if (frameFormat === undefined)
+      errors.push(shotContractDiagnostic({
+        kind: "type",
+        path: "$shot.frameFormat",
+        value: frameFormat,
+        expected: "The shot supplies a raster for the camera grade.",
+        reason: "The shot has no frame format.",
+        fix: "Supply the shot's frame format.",
+      }));
+    return (t) => ({ success: false, value: unmeasured(t), errors });
+  }
+  const resolveCamera = prepareShotClip(
+    () => prepareResolveCameraAt(
+      camera.transform,
+      input.cameraMotion,
+      camera.id,
+      "$shot.compiled.shot.cameraMotion",
+    ),
+    {
+      location: { subject: camera.id },
+      expected: "The moving camera's clip has sampleable channels.",
+      fix: "Correct the camera motion clip and track named by the finding.",
+    },
   );
+  if (!resolveCamera.success)
+    return (t) => ({ ...resolveCamera, value: unmeasured(t) });
   const halfY: number = Math.tan((camera.fovY * Math.PI) / 360);
   const aspect: number = frameFormat.width / frameFormat.height;
+  let crop: IAutoMovieResult<IAutoMovieDeliveryCropNdc, IAutoMovieAuthoringDiagnostic, null> | undefined;
   const sampleSubjects = prepareSubjects();
-  return (t: number): ICameraOutcome => {
-    const resolved: IAutoMovieResolvedCamera = resolveCamera(t);
+  return (t) => {
+    const resolved: IAutoMovieResolvedCamera = resolveCamera.value(t);
+    const errors: IAutoMovieAuthoringDiagnostic[] = [];
+    const warnings: IAutoMovieAuthoringDiagnostic[] = [];
     let resolvedSubjects: number = 0;
     let readableSubjects: number = 0;
+    let boxedSubjects: number = 0;
     let requiredNear: number = Number.POSITIVE_INFINITY;
     let requiredFar: number = Number.NEGATIVE_INFINITY;
     function readDepth(depth: number): void {
       requiredNear = Math.min(requiredNear, depth);
       requiredFar = Math.max(requiredFar, depth);
     }
-    for (const subject of sampleSubjects(t))
-    try {
+    for (const subject of sampleSubjects(t)) {
+      warnings.push(...(subject.warnings ?? []));
+      if (!subject.success) {
+        if (subject.value === null) errors.push(...subject.errors);
+        else {
+          ++resolvedSubjects;
+          const point = subject.value;
+          errors.push(...subject.errors.map((finding) => ({
+            ...finding,
+            location: { ...finding.location, point },
+          })));
+        }
+        continue;
+      }
       // A node subject is boxed through its orientation as well as its root,
       // because a yawed element fills a different world box than the same
       // geometry facing down an axis, and the solve framed it the same way.
-      const boxAtPlacement: () => IAutoMovieSubjectBox = subject();
       ++resolvedSubjects;
-      const box: IAutoMovieSubjectBox = boxAtPlacement();
+      ++boxedSubjects;
+      const box: IAutoMovieSubjectBox = subject.value;
+      const delivered = (crop ??= prepareCrop(frameFormat.crop));
+      if (!delivered.success) continue;
       if (
         projectFrustumBox(
           {
@@ -86,15 +145,14 @@ export function prepareRealizeShotCameraOutcome(
             halfY,
             aspect,
           },
-          AutoMovieEngineProjection.deliveryCropNdc(frameFormat.crop),
+          delivered.value,
           readDepth,
         )
       )
         ++readableSubjects;
-    } catch {
-      // Placement or boxing failure leaves this subject unreadable. A boxing
-      // failure may occur after its placement incremented resolvedSubjects.
     }
+    if (boxedSubjects > 0 && crop !== undefined && !crop.success)
+      errors.push(...crop.errors);
     const depthPrecision: ICameraOutcome["depthPrecision"] =
     AutoMovieEngineCameraClearance.evaluateAutoMovieCameraDepthPrecision({
       camera: camera.id,
@@ -105,24 +163,49 @@ export function prepareRealizeShotCameraOutcome(
       requiredFar: resolvedSubjects === 0 ? null : requiredFar,
       constraint: camera.depthPrecision,
     });
+    const value: ICameraOutcome = {
+      time: t,
+      ...(input.cameraMotion === null
+        ? {}
+        : {
+            placement: {
+              position: { ...resolved.position },
+              rotation: { ...resolved.rotation },
+            },
+          }),
+      depthPrecision,
+      requiredSubjects: required.length,
+      resolvedSubjects,
+      readableSubjects,
+      passed:
+        resolvedSubjects === required.length &&
+        readableSubjects === required.length &&
+        depthPrecision.passed,
+    };
+    return errors.length === 0
+      ? { success: true, value, ...(warnings.length > 0 ? { warnings } : {}) }
+      : { success: false, value, errors, ...(warnings.length > 0 ? { warnings } : {}) };
+  };
+}
+
+function prepareCrop(
+  crop: IAutoMovieDeliveryCrop | undefined,
+): IAutoMovieResult<IAutoMovieDeliveryCropNdc, IAutoMovieAuthoringDiagnostic, null> {
+  try {
+    return { success: true, value: AutoMovieEngineProjection.deliveryCropNdc(crop) };
+  } catch (error) {
+    if (!(error instanceof DeliveryCropInputError)) throw error;
     return {
-    time: t,
-    ...(input.cameraMotion === null
-      ? {}
-      : {
-          placement: {
-            position: { ...resolved.position },
-            rotation: { ...resolved.rotation },
-          },
-        }),
-    depthPrecision,
-    requiredSubjects: required.length,
-    resolvedSubjects,
-    readableSubjects,
-    passed:
-      resolvedSubjects === required.length &&
-      readableSubjects === required.length &&
-      depthPrecision.passed,
-  };
-  };
+      success: false,
+      value: null,
+      errors: [shotContractDiagnostic({
+        kind: "range",
+        path: "$shot.frameFormat.crop",
+        value: crop,
+        expected: "The crop has ordered edges in the delivery raster.",
+        reason: error.message,
+        fix: "Correct the crop edges in the frame format.",
+      })],
+    };
+  }
 }

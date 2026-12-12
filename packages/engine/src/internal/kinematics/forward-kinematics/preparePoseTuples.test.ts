@@ -199,10 +199,11 @@ describe("preparePoseTuples", () => {
   test("captures tuple values and gives each root query independent records", () => {
     const body: IAutoMovieSkeleton = skeleton();
     const angles: [null, null, number] = [null, null, 90];
-    const read: IAutoMovieSkeletonPoseResolution.ITupleRead = preparePoseTuples(
+    const prepared: ReturnType<typeof preparePoseTuples> = preparePoseTuples(
       rigOf(body),
       ["head"],
-    )({ spine: angles });
+    );
+    const read: ReturnType<typeof prepared> = prepared({ spine: angles });
     angles[2] = -90;
 
     const first = read({ skeleton: body.id, root: transform(3) });

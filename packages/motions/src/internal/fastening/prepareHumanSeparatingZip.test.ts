@@ -15,7 +15,7 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { prepareHumanSeparatingZip } from "./prepareHumanSeparatingZip";
 
@@ -135,19 +135,15 @@ function context(scene: IScene): IAutoMovieMotionHumanActionContext {
 function zip(
   scene: IScene = {},
   props: Partial<IAutoMovieMotionHumanHand.ISeparatingZip<Instant>> = {},
-): unknown {
+): ReturnType<typeof prepareHumanSeparatingZip<Instant>> {
   return prepareHumanSeparatingZip(context(scene), { ...ZIP, ...props });
 }
 
-function refused(axis: string, value: (value: unknown) => boolean, run: () => unknown): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === axis &&
-      value(error.value),
-  );
+function refused(axis: string, value: (value: unknown) => boolean, result: ReturnType<typeof zip>): void {
+  const error = readMotionFinding(result);
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, axis);
+  assert.ok(value(error.value));
 }
 
 describe("prepareHumanSeparatingZip", () => {
@@ -158,54 +154,41 @@ describe("prepareHumanSeparatingZip", () => {
       [{ ...TIMES, transfer: TIMES.first }, END],
       [{ ...TIMES, finish: TIMES.transfer }, END],
       [TIMES, TIMES.finish - 0.05],
-    ] as const)
-      assert.throws(
-        (): unknown => zip({}, { phases: phases(times, end) }),
-        (error: unknown): boolean => {
-          if (
-            !(error instanceof AutoMovieMotionHumanRefusal) ||
-            error.kind !== "parameter" ||
-            error.axis !== "times"
-          )
-            return false;
-          assert.deepStrictEqual(error.value, [
-            times.start,
-            times.first,
-            times.transfer,
-            times.finish,
-          ]);
-          return true;
-        },
-      );
+    ] as const) {
+      const error = readMotionFinding(zip({}, { phases: phases(times, end) }));
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.axis, "times");
+      assert.deepStrictEqual(error.value, [times.start, times.first, times.transfer, times.finish]);
+    }
   });
 
   test("refuses a hand that already holds something", () => {
     for (const holds of [{ left: "cup" }, { right: "cup" }]) {
-      refused("side", (value) => value === holds, () => zip({ holds }));
+      refused("side", (value) => value === holds, zip({ holds }));
     }
   });
 
   test("refuses faces that are not all on one fixed fixture", () => {
-    refused("pull", (value) => value === undefined, () =>
+    refused("pull", (value) => value === undefined,
       zip({}, { pull: { ...ZIP.pull, pull: [{ type: "site", site: "pullFront" }, face("pullBack")] } }),
     );
-    refused("pull", (value) => value === "jacket", () =>
+    refused("pull", (value) => value === "jacket",
       zip({}, { pin: { ...ZIP.pin, pull: [face("pinFront"), face("pinBack", "cloak")] } }),
     );
-    refused("pull", (value) => value === "jacket", () =>
+    refused("pull", (value) => value === "jacket",
       zip({}, { pull: { ...ZIP.pull, pull: [face("pullFront"), face("pullBack", "cloak")] } }),
     );
-    refused("pull", (value) => value === "jacket", () => zip({ prop: { fixed: false } }));
+    refused("pull", (value) => value === "jacket", zip({ prop: { fixed: false } }));
   });
 
   test("refuses one slider for both parts, and reads each through its checks", () => {
-    refused("pin", (value) => value === "pull", () =>
+    refused("pin", (value) => value === "pull",
       zip({}, { pin: { ...ZIP.pin, articulation: "pull" } }),
     );
-    refused("fastener.articulation", (value) => value === "pin", () =>
+    refused("fastener.articulation", (value) => value === "pin",
       zip({ sites: SITES.map((site) => (site.id === "pin" ? { ...PIN, reverse: 0.001 } : site)) }),
     );
-    refused("mouth", (value) => value === "mouth", () =>
+    refused("mouth", (value) => value === "mouth",
       zip({ sites: SITES.filter((site) => site.id !== "mouth") }),
     );
   });
@@ -217,13 +200,13 @@ describe("prepareHumanSeparatingZip", () => {
     };
     // Closing starts with both parts at their open stops, the pull waiting
     // until the transfer.
-    refused("fastener.state", state({ pin: 0.01, pull: 0, atTransfer: 0 }), () =>
+    refused("fastener.state", state({ pin: 0.01, pull: 0, atTransfer: 0 }),
       zip({ contact: { pin: 0.01 }, transfer: {} }),
     );
-    refused("fastener.state", state({ pin: 0, pull: 0.01, atTransfer: 0.01 }), () =>
+    refused("fastener.state", state({ pin: 0, pull: 0.01, atTransfer: 0.01 }),
       zip({ contact: { pull: 0.01 } }),
     );
-    refused("fastener.state", state({ pin: 0, pull: 0, atTransfer: 0.01 }), () =>
+    refused("fastener.state", state({ pin: 0, pull: 0, atTransfer: 0.01 }),
       zip({ contact: {}, transfer: { pull: 0.01 } }),
     );
     // Opening starts from a seated pin and a drawn pull, the pin waiting
@@ -235,7 +218,7 @@ describe("prepareHumanSeparatingZip", () => {
       [{ pin: 0.02, pull: 0.31 }, undefined, { pin: 0.02, pull: 0.31, atTransfer: 0.02 }],
       [{ pin: 0.02, pull: 0.1 }, { pin: 0.019 }, { pin: 0.02, pull: 0.1, atTransfer: 0.019 }],
     ] as const)
-      refused("fastener.state", state(refusal), () =>
+      refused("fastener.state", state(refusal),
         zip({ contact, ...(transfer === undefined ? {} : { transfer }) }, open),
       );
   });

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
 import type { IEvaluation as IHumanArmTrajectoryModelEvaluation } from "../../human-arm-trajectory-model/IEvaluation";
 import type { IHumanArmTrajectoryKnotRates } from "../IHumanArmTrajectoryKnotRates";
 
@@ -25,4 +26,7 @@ export interface IOptimised {
    * The merit coefficient the solve ended at.
    */
   penalty: number;
+
+  /** The convex step that stopped refinement, when the last path remains usable. */
+  quadratic?: IAutoMovieMotionError.IQuadraticTermination;
 }

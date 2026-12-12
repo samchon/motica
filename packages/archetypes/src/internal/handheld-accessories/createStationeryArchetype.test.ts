@@ -1,13 +1,16 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createStationeryArchetype } from "./createStationeryArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Kind = "clipboard" | "map";
 
-function make(kind: Kind, seed: number): ReturnType<typeof createStationeryArchetype> {
-  return createStationeryArchetype({ kind }, seed);
+function make(kind: Kind, seed: number): Extract<ReturnType<typeof createStationeryArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] {
+  return requireArchetypeFixture(createStationeryArchetype({ kind }, seed));
 }
 
 describe("createStationeryArchetype", (): void => {

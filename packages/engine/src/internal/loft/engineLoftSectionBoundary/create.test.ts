@@ -1,6 +1,8 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieResult, IAutoMovieViewSectionField } from "@automovie/interface";
+import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftViewRead, IAutoMovieViewSectionField, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { CHAIN } from "./CHAIN";
 import { create } from "./create";
@@ -18,7 +20,11 @@ const last: IAutoMovieLoftSectionBoundary.IEnd = { station: 10, inputs: jets([3,
 
 describe("create", () => {
   test("bridges copies of the endpoint jets with their transformed controls", () => {
-    const out: IAutoMovieResult<IAutoMovieLoftSectionBoundary.IBridge> = create(first, last);
+    const out: IAutoMovieResult<
+      IAutoMovieLoftSectionBoundary.IBridge,
+      IAutoMovieGeometryError,
+      null
+    > = create(first, last);
     assert.ok(out.success);
     if (!out.success) return;
     assert.equal(out.value.kind, "native");
@@ -32,7 +38,7 @@ describe("create", () => {
       station: 10,
       inputs: { ...last.inputs, touch: last.inputs.extents },
     };
-    assert.deepEqual(create(first, chain), { success: false, reason: CHAIN });
+    assert.deepEqual(readGeometryRefusal(create(first, chain)), CHAIN);
   });
 
   test("refuses stations that do not increase and invalid scalars", () => {
@@ -42,7 +48,7 @@ describe("create", () => {
     ] as const) {
       const out = create(a, b);
       assert.equal(out.success, false);
-      if (!out.success) assert.match(out.reason, /two increasing stations/);
+      if (!out.success) assert.match(readGeometryFailureReason(out), /two increasing stations/);
     }
   });
 
@@ -50,6 +56,6 @@ describe("create", () => {
     // 1 / 1e-310 = 1e310 rounds to an infinity.
     const out = create(first, { station: 10, inputs: jets([1e-310, 1, 0], [0.5, 0, 0]) });
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /not finitely representable/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /not finitely representable/);
   });
 });

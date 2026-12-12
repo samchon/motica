@@ -5,6 +5,7 @@ import { AutoMovieArchetypeStageHolster } from "../../weapons/AutoMovieArchetype
 import { AutoMovieArchetypeStagePouch } from "../../weapons/AutoMovieArchetypeStagePouch";
 import { AutoMovieArchetypeStageQuiver } from "../../weapons/AutoMovieArchetypeStageQuiver";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /**
  * A container worn on the body that a weapon or its ammunition is drawn from
@@ -14,7 +15,7 @@ import type { IArchetypeDispatch } from "./IArchetypeDispatch";
 export function createHolsterArchetype(
   params: AutoMovieArchetypeHolster.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHolster.Affordance,
   AutoMovieArchetypeHolster.Dimension
 > {
@@ -26,7 +27,7 @@ export function createHolsterArchetype(
       AutoMovieArchetypeHolster.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeHolster.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeHolster.Affordance,
           AutoMovieArchetypeHolster.Dimension
         >
@@ -39,5 +40,7 @@ export function createHolsterArchetype(
     quiver: { build: AutoMovieArchetypeStageQuiver.create },
     pouch: { build: AutoMovieArchetypeStagePouch.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("holster", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

@@ -1,3 +1,4 @@
+import { HUMAN_ARM_PREPARATION_ABORT } from "../../arm-pose-planning/HUMAN_ARM_PREPARATION_ABORT";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanArmPlanned } from "@automovie/interface";
@@ -10,7 +11,7 @@ describe("handover", () => {
     assert.deepEqual(first.warm, []);
     assert.deepEqual(first.last, []);
     assert.equal(first.seating, undefined);
-    assert.equal("refuse" in first, false);
+    assert.equal(HUMAN_ARM_PREPARATION_ABORT in first, false);
   });
 
   test("numbers its actions in order from zero", () => {
@@ -30,6 +31,6 @@ describe("handover", () => {
 
   test("passes the refusal hook on when given", () => {
     const refuse = (): void => {};
-    assert.equal(handover(undefined, refuse).refuse, refuse);
+    assert.equal(handover(undefined, refuse)[HUMAN_ARM_PREPARATION_ABORT], refuse);
   });
 });

@@ -43,6 +43,9 @@ export namespace IAutoMovieComposition {
     /**
      * Which occurrence of `event`, from 0, where the anchor has several of that
      * name; 0 when absent.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     index?: number;
 

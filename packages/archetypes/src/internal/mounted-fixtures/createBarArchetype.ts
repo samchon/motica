@@ -4,11 +4,14 @@ import type { AutoMovieArchetypeBar } from "../../architecture/AutoMovieArchetyp
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { BAR_BANDS } from "./BAR_BANDS";
 import { BAR_GAP } from "./BAR_GAP";
 import { BAR_UNITS } from "./BAR_UNITS";
 import { BAR_WALLS } from "./BAR_WALLS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A horizontal bar a person holds or hangs from: a high bar on two posts, a
@@ -17,18 +20,22 @@ import { BAR_WALLS } from "./BAR_WALLS";
 export function createBarArchetype(
   params: AutoMovieArchetypeBar.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBar.Affordance,
   AutoMovieArchetypeBar.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBar.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBar.Dimension>(
       "bar",
       BAR_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeBar.Kind = params.kind;
+  if (!Object.hasOwn(BAR_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, BAR_BANDS);
   const wall: Readonly<
     Partial<Record<AutoMovieArchetypeBar.Dimension, number>>
   > = draw.model<AutoMovieArchetypeBar.Wall>(
@@ -43,6 +50,7 @@ export function createBarArchetype(
     ),
     ...wall,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const radius: number = d.diameter! / 2;
 
   // A high bar's height is its upper edge by the norm; the others' is the top of the gripping surface.
@@ -88,5 +96,5 @@ export function createBarArchetype(
     aperture: d.diameter!,
     length: d.length!,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

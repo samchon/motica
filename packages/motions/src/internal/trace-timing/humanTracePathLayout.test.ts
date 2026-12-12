@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
@@ -30,7 +31,7 @@ describe("humanTracePathLayout", async () => {
 
   test("starts a near circle at the rim point nearest the performer and closes it there", () => {
     const centre: IAutoMovieVector3 = { x: -0.15, y: 0.55 * context.body.measure.stature, z: 0.4 };
-    const points = humanTracePathLayout(context, CIRCLE, levelAt(centre));
+    const points: IAutoMovieVector3[] = requireMotionValue(humanTracePathLayout(context, CIRCLE, levelAt(centre)));
     // Toward the entry root's horizontal direction from the centre.
     const toward: number = Math.atan2(root.z - centre.z, root.x - centre.x);
     const [first] = points;
@@ -54,7 +55,7 @@ describe("humanTracePathLayout", async () => {
         rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(90),
       },
     };
-    const [first] = humanTracePathLayout(context, CIRCLE, turned);
+    const [first]: IAutoMovieVector3[] = requireMotionValue(humanTracePathLayout(context, CIRCLE, turned));
     assert.ok(Math.abs(first!.x + 0.06) < 1e-9, `${first!.x}`);
     assert.ok(Math.abs(first!.z) < 1e-9, `${first!.z}`);
   });

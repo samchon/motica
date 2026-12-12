@@ -2,8 +2,9 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetypePayStation } from "../../architecture/AutoMovieArchetypePayStation";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { IServiceCabinetCabinet } from "./IServiceCabinetCabinet";
+
 import { PAY_STATION_HEAD as HEAD } from "./PAY_STATION_HEAD";
+import type { IServiceCabinetCabinet } from "./IServiceCabinetCabinet";
 import { beginServiceCabinet } from "./beginServiceCabinet";
 import { facesServiceCabinet } from "./facesServiceCabinet";
 
@@ -14,12 +15,13 @@ import { facesServiceCabinet } from "./facesServiceCabinet";
 export function createPayStationArchetype(
   params: AutoMovieArchetypePayStation.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePayStation.Affordance,
   AutoMovieArchetypePayStation.Dimension
 > {
-  const cabinet: IServiceCabinetCabinet<AutoMovieArchetypePayStation.Affordance> =
-    beginServiceCabinet("payStation", "pay station", "#2b5797", params, seed);
+  const admitted = beginServiceCabinet<AutoMovieArchetypePayStation.Affordance>("payStation", "pay station", "#2b5797", params, seed);
+  if (!admitted.success) return admitted;
+  const cabinet = admitted.value;
   const {
     builder,
     width,
@@ -40,5 +42,5 @@ export function createPayStationArchetype(
     { color: "#2b5797" },
   );
   facesServiceCabinet(cabinet);
-  return cabinet.builder.build(cabinet.mass);
+  return { success: true, value: cabinet.builder.build(cabinet.mass) };
 }

@@ -6,20 +6,22 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanRide,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPoseBones } from "../../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { HUMAN_FOOT_BEARING } from "../../foot-support/HUMAN_FOOT_BEARING";
 import type { IPlaceRideFeetRideFoot } from "./IPlaceRideFeetRideFoot";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse an exact-support request when the displayed sole cannot meet its
@@ -30,7 +32,7 @@ export function placeRideFeetAdmit(
   feet: readonly IPlaceRideFeetRideFoot[],
   posture: (t: number) => IAutoMovieMotionHumanPosture,
   start: number,
-): void {
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const supports = feet.map((foot: IPlaceRideFeetRideFoot) => {
     const socket: IAutoMovieHumanoidSurfaces.IFrame = context.body.surfaces.sockets[
       foot.side === "left" ? "ballLeft" : "ballRight"
@@ -63,7 +65,7 @@ export function placeRideFeetAdmit(
         foot.at(filmT).point,
       );
       if (gap > HUMAN_FOOT_BEARING)
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "reach",
           axis: "feet",
           value: foot.id,
@@ -83,7 +85,8 @@ export function placeRideFeetAdmit(
             t.toFixed(2) +
             " s",
           fix: "use a seat and foot support within the performer's seated reach",
-        });
+        }, filmT, shown);
     }
   }
+  return { success: true, value: null };
 }

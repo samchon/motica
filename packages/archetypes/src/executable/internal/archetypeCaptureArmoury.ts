@@ -25,9 +25,11 @@ import { AutoMovieArchetypeStageShaftToken } from "../../weapons/AutoMovieArchet
 import { AutoMovieArchetypeStageStockBowProp } from "../../weapons/AutoMovieArchetypeStageStockBowProp";
 import { AutoMovieArchetypeStageStoneProp } from "../../weapons/AutoMovieArchetypeStageStoneProp";
 import { AutoMovieArchetypeSword } from "../../weapons/AutoMovieArchetypeSword";
+import type { ArchetypeCaptureSubjectFactory } from "./capture-subjects/ArchetypeCaptureSubjectFactory";
 import type { IArchetypeCaptureSubject } from "./capture-subjects/IArchetypeCaptureSubject";
 import { archetypeCaptureKinds } from "./capture-subjects/archetypeCaptureKinds";
 import { createStillArchetypeCaptureSubject } from "./capture-subjects/createStillArchetypeCaptureSubject";
+import { requireArchetypeFixture } from "../../internal/seeded-parameters/requireArchetypeFixture";
 
 /**
  * The capture catalog's armoury: the firearms, their holsters and magazines,
@@ -39,15 +41,15 @@ import { createStillArchetypeCaptureSubject } from "./capture-subjects/createSti
  * @returns The subjects by name, in the catalog's order.
  */
 export function archetypeCaptureArmoury(): Readonly<
-  Record<string, IArchetypeCaptureSubject>
+  Record<string, ArchetypeCaptureSubjectFactory>
 > {
   return {
-    weapons: createStillArchetypeCaptureSubject({
+    weapons: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
       ...archetypeCaptureKinds(
         "handgun",
         AutoMovieArchetypeHandgun.FRAMES,
         (frame: AutoMovieArchetypeHandgun.Frame): AutoMovieArchetype =>
-          AutoMovieArchetypeHandgun.create({ frame }),
+          requireArchetypeFixture(AutoMovieArchetypeHandgun.create({ frame })),
       ),
       ...archetypeCaptureKinds(
         "holster",
@@ -59,7 +61,7 @@ export function archetypeCaptureArmoury(): Readonly<
         "magazine",
         AutoMovieArchetypeMagazine.KINDS,
         (kind: AutoMovieArchetypeMagazine.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeMagazine.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeMagazine.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "projectile",
@@ -76,13 +78,13 @@ export function archetypeCaptureArmoury(): Readonly<
         "cannon",
         AutoMovieArchetypeCannon.KINDS,
         (kind: AutoMovieArchetypeCannon.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeCannon.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeCannon.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "longGun",
         AutoMovieArchetypeLongGun.KINDS,
         (kind: AutoMovieArchetypeLongGun.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeLongGun.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeLongGun.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "club",
@@ -90,26 +92,26 @@ export function archetypeCaptureArmoury(): Readonly<
         (kind: AutoMovieArchetypeClub.Kind): AutoMovieArchetype => club(kind),
       ),
     }),
-    blades: createStillArchetypeCaptureSubject({
+    blades: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
       ...archetypeCaptureKinds(
         "sword",
         AutoMovieArchetypeSword.KINDS,
         (kind: AutoMovieArchetypeSword.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeSword.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeSword.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "shield",
         AutoMovieArchetypeShield.KINDS,
         (kind: AutoMovieArchetypeShield.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeShield.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeShield.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "polearm",
         AutoMovieArchetypePolearm.KINDS,
         (kind: AutoMovieArchetypePolearm.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypePolearm.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypePolearm.create({ kind })),
       ),
-      pell: AutoMovieArchetypePell.create(),
+      pell: requireArchetypeFixture(AutoMovieArchetypePell.create()),
     }),
   };
 }
@@ -119,10 +121,10 @@ export function archetypeCaptureArmoury(): Readonly<
  */
 function carrier(kind: AutoMovieArchetypeHolster.Kind): AutoMovieArchetype {
   if (kind === "scabbard" || kind === "sheath")
-    return AutoMovieArchetypeStageBladeCarrier.create({ kind });
-  if (kind === "quiver") return AutoMovieArchetypeStageQuiver.create();
-  if (kind === "pouch") return AutoMovieArchetypeStagePouch.create();
-  return AutoMovieArchetypeStageHolster.create();
+    return requireArchetypeFixture(AutoMovieArchetypeStageBladeCarrier.create({ kind }));
+  if (kind === "quiver") return requireArchetypeFixture(AutoMovieArchetypeStageQuiver.create());
+  if (kind === "pouch") return requireArchetypeFixture(AutoMovieArchetypeStagePouch.create());
+  return requireArchetypeFixture(AutoMovieArchetypeStageHolster.create());
 }
 
 /*
@@ -130,13 +132,13 @@ function carrier(kind: AutoMovieArchetypeHolster.Kind): AutoMovieArchetype {
  */
 function token(kind: AutoMovieArchetypeProjectile.Kind): AutoMovieArchetype {
   if (kind === "arrow" || kind === "bolt")
-    return AutoMovieArchetypeStageShaftToken.create({ kind });
-  if (kind === "ball") return AutoMovieArchetypeStageBallProp.create();
-  if (kind === "roundShot") return AutoMovieArchetypeStageRoundProp.create();
-  if (kind === "grenade") return AutoMovieArchetypeStageGrenadeProp.create();
+    return requireArchetypeFixture(AutoMovieArchetypeStageShaftToken.create({ kind }));
+  if (kind === "ball") return requireArchetypeFixture(AutoMovieArchetypeStageBallProp.create());
+  if (kind === "roundShot") return requireArchetypeFixture(AutoMovieArchetypeStageRoundProp.create());
+  if (kind === "grenade") return requireArchetypeFixture(AutoMovieArchetypeStageGrenadeProp.create());
   if (kind === "cartridge")
-    return AutoMovieArchetypeStageCartridgeProp.create();
-  return AutoMovieArchetypeStageStoneProp.create();
+    return requireArchetypeFixture(AutoMovieArchetypeStageCartridgeProp.create());
+  return requireArchetypeFixture(AutoMovieArchetypeStageStoneProp.create());
 }
 
 /*
@@ -144,8 +146,8 @@ function token(kind: AutoMovieArchetypeProjectile.Kind): AutoMovieArchetype {
  */
 function bow(kind: AutoMovieArchetypeBow.Kind): AutoMovieArchetype {
   return kind === "crossbow"
-    ? AutoMovieArchetypeStageStockBowProp.create()
-    : AutoMovieArchetypeStageHandBowProp.create({ kind });
+    ? requireArchetypeFixture(AutoMovieArchetypeStageStockBowProp.create())
+    : requireArchetypeFixture(AutoMovieArchetypeStageHandBowProp.create({ kind }));
 }
 
 /*
@@ -153,6 +155,6 @@ function bow(kind: AutoMovieArchetypeBow.Kind): AutoMovieArchetype {
  */
 function club(kind: AutoMovieArchetypeClub.Kind): AutoMovieArchetype {
   return kind === "bat"
-    ? AutoMovieArchetypeBaseballBat.create()
-    : AutoMovieArchetypePracticeBaton.create();
+    ? requireArchetypeFixture(AutoMovieArchetypeBaseballBat.create())
+    : requireArchetypeFixture(AutoMovieArchetypePracticeBaton.create());
 }

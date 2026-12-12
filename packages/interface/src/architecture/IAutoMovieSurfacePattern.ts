@@ -62,7 +62,12 @@ export interface IAutoMovieSurfacePattern {
    */
   adjacency: number;
 
-  /** Smallest acceptable surviving fraction of a module, within `(0, 1]`. */
+  /**
+   * Smallest acceptable surviving fraction of a module, within `(0, 1]`.
+   *
+   * @exclusiveMinimum 0
+   * @maximum 1
+   */
   minimumPiece: number;
 
   /**
@@ -71,9 +76,21 @@ export interface IAutoMovieSurfacePattern {
    */
   grainToleranceDeg: number | null;
 
-  /** Non-negative safe-integer seed driving every variant draw. */
+  /**
+   * Non-negative safe-integer seed driving every variant draw.
+   *
+   * @minimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   seed: number;
 
-  /** Positive safe-integer count of variants the seed may choose between. */
+  /**
+   * Positive safe-integer count of variants the seed may choose between.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   variants: number;
 }

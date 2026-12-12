@@ -74,14 +74,12 @@ export namespace AutoMovieArchetypeRock {
    * @param seed The seed that draws every dimension left free inside its band
    *   and the irregular form; absent, each dimension takes the middle of its
    *   band and the form is seed 0's.
-   * @returns The stone.
-   * @throws {AutoMovieArchetypeRefusal} For a kind or form it does not make, or
-   *   a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRock.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRock.Affordance,
     AutoMovieArchetypeRock.Dimension
   > {

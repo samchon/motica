@@ -67,7 +67,11 @@ export namespace IAutoMovieMotionHumanQuadraticProgram {
     l: number;
     /** The interval's upper end; `Infinity` for none. */
     u: number;
-    /** Finite nonnegative l1 penalty weight; absent for a hard row. */
+    /**
+     * Finite nonnegative l1 penalty weight; absent for a hard row.
+     *
+     * @minimum 0
+     */
     weight?: number;
   }
 

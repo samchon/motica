@@ -8,6 +8,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
 import type { IQuadrupedWorldPoseLink } from "./IQuadrupedWorldPoseLink";
 import type { IQuadrupedWorldPosePose } from "./IQuadrupedWorldPosePose";
@@ -18,17 +19,18 @@ import type { IQuadrupedWorldPosePose } from "./IQuadrupedWorldPosePose";
  * @param pose The world pose.
  * @param placement The placement whose model space the frames are in.
  * @returns Every bone's model-space joint frame, at its place in
- * AutoMovieArchetypeQuadrupedSkeleton.BONES.
+ * QUADRUPED_SKELETON_BONES; undefined for a bone with no link.
  */
 export function framesQuadrupedWorldPose(
   links: readonly IQuadrupedWorldPoseLink[],
   pose: IQuadrupedWorldPosePose,
   placement: IAutoMovieTransform,
-): IAutoMovieTransform[] {
+): (IAutoMovieTransform | undefined)[] {
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     placement.rotation,
   );
-  const result: IAutoMovieTransform[] = [];
+  const result: (IAutoMovieTransform | undefined)[] = [];
+  result.length = QUADRUPED_SKELETON_BONES.length;
   for (const link of links) {
     if (link.parent === null) {
       result[QUADRUPED_SKELETON_INDEX[link.bone]] = {

@@ -35,6 +35,7 @@ import { readNamedHumanNativeSource } from "../native-source-authority/readNamed
 import { reflectHumanNativeSourceAxis } from "../native-source-authority/reflectHumanNativeSourceAxis";
 import { sampleHumanNativeSourceRows } from "../native-source-authority/sampleHumanNativeSourceRows";
 import { humanNativeSourceLawCreate } from "../native-source-law/humanNativeSourceLawCreate";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Generate complete planar controls, independent fixed-direction features and native source functions together.
@@ -356,12 +357,12 @@ export function humanNativeFamilyCreate(spec: ISpec): IAutoMovieHumanConicLoft.I
         fullness,
       };
       const native = AutoMovieEngineLoftViewSource.create(resolved);
-      if (native === null || native.source === null)
+      if (native === null || !native.success)
         throw new Error("native sampling source unavailable: " + family.name);
       const girth: number = Math.max(
         ...resolved.stations.map((s: number): number => {
-          const rowResult = AutoMovieEngineLoftViewRead.values(native.source!, s);
-          if (!rowResult.success) throw new Error(rowResult.reason);
+          const rowResult = AutoMovieEngineLoftViewRead.values(native.value, s);
+          if (!rowResult.success) throw new Error(humanResultReason(rowResult));
           const row = rowResult.value;
           const a: number = (row.extents[0]! + row.extents[2]!) / 2,
             b: number = (row.extents[1]! + row.extents[3]!) / 2;

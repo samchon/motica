@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
@@ -32,7 +33,7 @@ describe("createConstructionWidthsConcave", () => {
   };
   const surface = (jet: IAutoMovieSolidSurface.IJet, orientation: 1 | -1): IAutoMovieSolidSurface => ({
     name: "s",
-    jet: (): IAutoMovieSolidSurface.IJet => jet,
+    jet: () => ({ success: true, value: jet }),
     orientation,
   });
   const zero: AutoMovieVector3Tuple = [0, 0, 0];
@@ -44,31 +45,31 @@ describe("createConstructionWidthsConcave", () => {
   const traced = (part: IAutoMovieSolidSurface, host: IAutoMovieSolidSurface, diff: boolean): IAutoMovieConstructionWidths.ITraced => ({
     curve: { part: "p", host: "h", parameter: { kind: "phase" }, points: [point], winding: 1, partWinding: 1, at: () => point },
     part,
-    host: { name: "h", faces: [host], kept: () => true, across: () => null },
+    host: { name: "h", faces: [host], kept: () => ({ success: true, value: true }), across: () => ({ success: true, value: null }) },
     diff,
   });
 
   test("reads a convex sphere's curvature as negative toward its outward normal", () => {
-    assert.equal(createConstructionWidthsConcave(traced(surface(cylinder, 1), surface(sphere, 1), false), point, "host"), -1 / R);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(cylinder, 1), surface(sphere, 1), false), point, "host")), -1 / R);
   });
 
   test("reads a sphere seen from inside as concave", () => {
-    assert.equal(createConstructionWidthsConcave(traced(surface(cylinder, 1), surface(sphere, -1), false), point, "host"), 1 / R);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(cylinder, 1), surface(sphere, -1), false), point, "host")), 1 / R);
   });
 
   test("takes the greater principal curvature", () => {
     // Toward the outward normal the cylinder's curvatures are -1/R and 0; toward the inward one, 1/R and 0.
-    assert.equal(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), false), point, "host"), 0);
-    assert.equal(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, -1), false), point, "host"), 1 / R);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), false), point, "host")), 0);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, -1), false), point, "host")), 1 / R);
   });
 
   test("turns the part's normal inward for a diff", () => {
-    assert.equal(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), false), point, "part"), -1 / R);
-    assert.equal(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), true), point, "part"), 1 / R);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), false), point, "part")), -1 / R);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(sphere, 1), surface(cylinder, 1), true), point, "part")), 1 / R);
   });
 
   test("reads zero where the chart degenerates", () => {
     const flat: IAutoMovieSolidSurface.IJet = { ...sphere, v: [0, R, 0] };
-    assert.equal(createConstructionWidthsConcave(traced(surface(flat, 1), surface(sphere, 1), false), point, "part"), 0);
+    assert.equal(requireGeometryValue(createConstructionWidthsConcave(traced(surface(flat, 1), surface(sphere, 1), false), point, "part")), 0);
   });
 });

@@ -1,12 +1,14 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanGuard,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPunch,
   IAutoMovieMotionHumanVariation,
@@ -19,9 +21,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFoot,
 } from "../../authoring/AutoMovieMotionHumanFoot";
@@ -49,9 +49,7 @@ import {
 import {
   AutoMovieMotionHumanWeapon,
 } from "../../authoring/AutoMovieMotionHumanWeapon";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
+import { HUMAN_PLACEMENT_BASIS, type IHumanPlacementBasisContext } from "../frame-composition/humanPlacementBasis";
 import { STRIKING_DISCIPLINE } from "./STRIKING_DISCIPLINE";
 import { STRIKING_MISS } from "./STRIKING_MISS";
 import { STRIKING_RANGES } from "./STRIKING_RANGES";
@@ -59,21 +57,26 @@ import { STRIKING_STANCE } from "./STRIKING_STANCE";
 import { PUNCH_GUARD_DROP } from "./prepare-human-strike-punch/PUNCH_GUARD_DROP";
 import { PUNCH_HOOK_FLEXION } from "./prepare-human-strike-punch/PUNCH_HOOK_FLEXION";
 import { PUNCH_TURN } from "./prepare-human-strike-punch/PUNCH_TURN";
+import { readStrikeParams } from "./readStrikeParams";
+import { isHumanMotionAbort, type IHumanMotionAbortFinding } from "../human-refusal-diagnostics/humanMotionAbort";
+
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Prepares a staged punch with its placement and recovery. */
 export function prepareHumanStrikePunch(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPunch.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const p: IAutoMovieMotionHumanPunch.IParams = context.params;
   if (p.feint !== undefined && (p.feint <= 0 || p.feint >= 1))
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "feint",
       value: p.feint,
       feasible: { kind: "range", minimum: 0, maximum: 1, unit: "", open: "both" },
       reason: `a feint shows ${p.feint} of the delivery`,
       fix: "give a feint share between 0 and 1",
-    });
+    }]);
   const stance: IAutoMovieMotionHumanGuard.IStance = AutoMovieMotionHumanGuard.stance(
     context,
   );
@@ -95,7 +98,7 @@ export function prepareHumanStrikePunch(
   // bounded by its radius, spread by the manner's variation and read at its
   // aim skill. The limb's own endpoint scatter is the strike's
   // (`Weapon.strike`), so none is joined here. An authored aim replaces it.
-  const spread: IAutoMovieMotionHumanVariation.ITangent | undefined =
+  const scattered: ReturnType<typeof AutoMovieMotionHumanVariation.strike> | undefined =
     p.at.kind === "person" &&
     typeof p.accuracy !== "object" &&
     (p.manner?.variation ?? 0) > 0
@@ -113,6 +116,8 @@ export function prepareHumanStrikePunch(
           },
         })
       : undefined;
+  if (scattered?.success === false) return scattered;
+  const spread: IAutoMovieMotionHumanVariation.ITangent | undefined = scattered?.value;
   // The spread is laid around the author's own point on the region, its
   // `tangent`, as one point on the body's curved surface: the point the
   // struck region's audit reads (`prepareStrikingRegion`).
@@ -125,9 +130,9 @@ export function prepareHumanStrikePunch(
             up: (p.at.tangent?.up ?? 0) + spread.up,
             out: (p.at.tangent?.out ?? 0) + spread.out,
           };
-  const target: IAutoMovieMotionFrameTarget =
+  const resolved: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
     p.at.kind === "none"
-      ? AutoMovieMotionHumanGuard.opponent(context, { at: p.at, limb: "arm" })
+      ? { success: true, value: AutoMovieMotionHumanGuard.opponent(context, { at: p.at, limb: "arm" }) }
       : AutoMovieMotionHumanFrame.of(context, {
           target:
             p.at.kind === "person" && aimed !== undefined
@@ -135,9 +140,14 @@ export function prepareHumanStrikePunch(
               : p.at,
           facing: "entry",
         });
+  if (!resolved.success) return withContactWarnings(resolved, scattered);
+  const target: IAutoMovieMotionFrameTarget = resolved.value;
+  // The interrupted strike as it was prepared: a row reads its own hand.
   const before: Partial<IAutoMovieMotionHumanPunch.IParams> | undefined =
-    context.entry.from?.params;
-  const delivery: number = AutoMovieMotionHumanGuard.delivery(context, {
+    context.entry.from === undefined
+      ? undefined
+      : readStrikeParams(context.entry.from);
+  const duration: ReturnType<typeof AutoMovieMotionHumanGuard.delivery> = AutoMovieMotionHumanGuard.delivery(context, {
     family: "punch",
     contact: "impact",
     side,
@@ -152,14 +162,15 @@ export function prepareHumanStrikePunch(
     },
     least: 0.12,
   });
+  if (!duration.success) return withContactWarnings(duration, scattered, resolved);
+  const delivery: number = duration.value;
   const recovery: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: STRIKING_RANGES.punchRecovery,
   }).value;
   const [drive] = AutoMovieMotionHumanPhases.partition(delivery, [0.5]);
   const [back] = AutoMovieMotionHumanPhases.partition(recovery, [0.5]);
-  const phases: IAutoMovieMotionHumanPhases<
-    "deliver" | "drive" | "impact" | "return" | "start" | "end" | "launch" | "recovered"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"deliver" | "drive" | "impact" | "return" | "start" | "end" | "launch" | "recovered", "launch" | "recovered">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "deliver", length: drive, event: false },
       { name: "drive", length: drive, event: false },
@@ -168,7 +179,9 @@ export function prepareHumanStrikePunch(
     ],
     names: { start: "launch", end: "recovered" },
   });
-  const travel: IAutoMovieVector3 =
+  if (!clock.success) return withContactWarnings(clock, scattered, resolved, duration);
+  const phases: IAutoMovieMotionHumanPhases<"deliver" | "drive" | "impact" | "return" | "start" | "end" | "launch" | "recovered"> = clock.value;
+  const advance: ReturnType<typeof AutoMovieMotionHumanGuard.advance> | undefined =
     p.feint === undefined
       ? AutoMovieMotionHumanGuard.advance(context, {
           side,
@@ -176,7 +189,9 @@ export function prepareHumanStrikePunch(
           target,
           ...(p.technique === "hook" ? { flexion: PUNCH_HOOK_FLEXION } : {}),
         })
-      : { x: 0, y: 0, z: 0 };
+      : undefined;
+  if (advance?.success === false) return withContactWarnings(advance, scattered, resolved, duration, clock);
+  const travel: IAutoMovieVector3 = advance?.value ?? { x: 0, y: 0, z: 0 };
   const steps: boolean = travel.x !== 0 || travel.z !== 0;
   const airborne: boolean =
     !context.entry.feet.left.planted || !context.entry.feet.right.planted;
@@ -186,7 +201,7 @@ export function prepareHumanStrikePunch(
       phases,
     },
   );
-  const body: readonly IAutoMovieMotionHumanPreparedPart[] = [
+  const body: readonly IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [
     ...(steps
       ? [
           AutoMovieMotionHumanStep.shuffle(context, {
@@ -248,89 +263,135 @@ export function prepareHumanStrikePunch(
         ]
       : []),
   ];
+  const preparedBody: IAutoMovieMotionHumanPreparedPart[] = [base];
+  for (const part of body) {
+    if (!("success" in part)) preparedBody.push(part);
+    else if (part.success) preparedBody.push(part.value);
+    else return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: body }), scattered, resolved, duration, clock, advance);
+  }
   const over: IAutoMovieMotionHumanActionContext = AutoMovieMotionHumanAuthoring.over(
     context,
-    [base, ...body],
+    preparedBody,
   );
   const aim: { x: number; z: number } | undefined =
     typeof p.accuracy === "object"
       ? { x: p.accuracy.x, z: p.accuracy.z }
       : undefined;
-  const prepared: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
-      rows: [
-        {
-          target: "punch",
-          window: { start: "impact", end: 1 },
-          blend: 0.12,
-          keep: ["stanceFoot"],
+  const publish = (context as IAutoMovieMotionHumanActionContext & IHumanPlacementBasisContext)[HUMAN_PLACEMENT_BASIS];
+  // A simultaneous partner aiming at this body can read the settled entry,
+  // shift and trunk while the arm fits to the partner's moving target.
+  const prepared: ReturnType<typeof finish> = publish === undefined || p.at.kind !== "person"
+    ? finish(() => false)
+    : publish(over, phases.end, finish);
+  return withContactWarnings(prepared, scattered, resolved, duration, clock, advance);
+
+  function finish(borrowed: () => boolean): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    try {
+      return complete();
+    } catch (error: unknown) {
+      if (!borrowed() || !(isHumanMotionAbort(error)) || error.structural)
+        throw error;
+      // Another placed action used this carrier's clock and frames already.
+      // Preserve those real tracks and report the incomplete arm fit.
+      const filmTime: number = context.offset + phases.time("impact");
+      const findings: readonly IHumanMotionAbortFinding[] = error.findings !== undefined ? error.findings : [{ refusal: error }];
+      const errors: readonly IAutoMovieMotionError[] = findings.map(
+        (finding: IHumanMotionAbortFinding): IAutoMovieMotionError => toHumanMotionError(
+          finding.refusal,
+          finding.time ?? filmTime,
+          finding.point ?? context.entry.posture.root,
+        ),
+      );
+      return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        family: "punch", phases, base, parts: [...body, { success: false, value: null, errors }],
+      });
+    }
+  }
+
+  function complete(): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    function drop(): ReturnType<typeof AutoMovieMotionHumanVariation.fault> {
+      const pose: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(context, {
+        phases,
+        start: "impact",
+        end: "end",
+        angles: {
+          [`${side}UpperArm`]: [PUNCH_GUARD_DROP.upperArm, 0, 0],
+          [`${side}LowerArm`]: [PUNCH_GUARD_DROP.lowerArm, 0, 0],
         },
+      });
+      if (!pose.success) return pose;
+      return withContactWarnings(AutoMovieMotionHumanVariation.fault(context, {
+        key: "guard.drop",
+        part: pose.value,
+        discipline: STRIKING_DISCIPLINE,
+      }), pose);
+    }
+    const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      family: "punch",
+      interrupts: defineHumanCuts({
+        rows: [
+          {
+            target: "punch",
+            window: { start: "impact", end: 1 },
+            blend: 0.12,
+            keep: ["stanceFoot"],
+          },
+          // The defender's own strike returns while the opponent's next
+          // strike is read: a defence takes over from the impact.
+          { target: "defend", window: { start: "impact", end: 1 }, blend: 0.1 },
+        ],
+      }),
+      phases,
+      base,
+      parts: [
+        ...body,
+        arm(),
+        // The returning glove may fall below its guard on a seeded strike.
+        ...(p.feint === undefined ? [drop()] : []),
+        AutoMovieMotionHumanGuard.hold(over, {
+          phases,
+          start: "start",
+          end: "end",
+          lead: stance.lead,
+          sides: [hand === "lead" ? stance.rear : stance.lead],
+        }),
       ],
-    }),
-    phases,
-    base,
-    parts: [
-      ...body,
-      AutoMovieMotionHumanWeapon.strike(over, {
-        phases,
-        limb: `${side}Arm`,
-        effector,
-        target,
-        outcome:
-          p.feint !== undefined
-            ? { type: "feint", share: p.feint }
-            : p.accuracy === "graze"
-              ? { type: "graze" }
-              : p.accuracy === "miss"
-                ? { type: "miss", clearance: STRIKING_MISS }
-                : p.at.kind === "person"
-                  ? { type: "stop" }
-                  : p.at.kind === "none"
-                    ? { type: "extend" }
-                    : { type: "land" },
-        peak: STRIKING_RANGES.punchPeak,
-        start: "start",
-        time: "impact",
-        end: "end",
-        bend:
-          p.technique === "hook"
-            ? { type: "forearmLevel" }
-            : p.technique === "uppercut"
-              ? { type: "preset", preset: "tucked" }
-              : p.technique === "hammerfist"
-                ? { type: "preset", preset: "front" }
-                : { type: "strain" },
-        ...(aim === undefined ? {} : { aim }),
-      }),
-      // The striking discipline's guard drop: the returning glove held low
-      // before it reaches the guard, weighed by the performer's skill and
-      // shown in a seeded share of punches. A feint never lands to drop.
-      ...(p.feint === undefined
-        ? [
-            AutoMovieMotionHumanVariation.fault(context, {
-              key: "guard.drop",
-              part: AutoMovieMotionHumanPose.add(context, {
-                phases,
-                start: "impact",
-                end: "end",
-                angles: {
-                  [`${side}UpperArm`]: [PUNCH_GUARD_DROP.upperArm, 0, 0],
-                  [`${side}LowerArm`]: [PUNCH_GUARD_DROP.lowerArm, 0, 0],
-                },
-              }),
-              discipline: STRIKING_DISCIPLINE,
-            }),
-          ]
-        : []),
-      AutoMovieMotionHumanGuard.hold(over, {
-        phases,
-        start: "start",
-        end: "end",
-        lead: stance.lead,
-        sides: [hand === "lead" ? stance.rear : stance.lead],
-      }),
-    ],
-    decisive: "impact",
-  });
-  return aimed === undefined ? prepared : { ...prepared, aimed };
+      decisive: "impact",
+    });
+    return !prepared.success || aimed === undefined ? prepared : { ...prepared, value: { ...prepared.value, aimed } };
+  }
+
+  function arm(): ReturnType<typeof AutoMovieMotionHumanWeapon.strike<string>> {
+    return AutoMovieMotionHumanWeapon.strike(over, {
+      phases,
+      limb: `${side}Arm`,
+      effector,
+      target,
+      outcome:
+        p.feint !== undefined
+          ? { type: "feint", share: p.feint }
+          : p.accuracy === "graze"
+            ? { type: "graze" }
+            : p.accuracy === "miss"
+              ? { type: "miss", clearance: STRIKING_MISS }
+              : p.at.kind === "person"
+                ? { type: "stop" }
+                : p.at.kind === "none"
+                  ? { type: "extend" }
+                  : { type: "land" },
+      peak: STRIKING_RANGES.punchPeak,
+      start: "start",
+      time: "impact",
+      end: "end",
+      bend:
+        p.technique === "hook"
+          ? { type: "forearmLevel" }
+          : p.technique === "uppercut"
+            ? { type: "preset", preset: "tucked" }
+            : p.technique === "hammerfist"
+              ? { type: "preset", preset: "front" }
+              : { type: "strain" },
+      ...(aim === undefined ? {} : { aim }),
+    });
+  }
 }

@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
@@ -13,6 +15,11 @@ import { motionHumanLieOn } from "../floor-support/recovery/motionHumanLieOn";
 export function baseLieOn<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ILieOn<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  return prepareHumanPlan(motionHumanLieOn(context, props));
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, (IAutoMovieMotionHumanPreparedPart & { end: number }) | null> {
+  const planned: ReturnType<typeof motionHumanLieOn<Instant>> = motionHumanLieOn(context, props);
+  if (planned.success) return { ...planned, value: prepareHumanPlan(planned.value) };
+  return {
+    ...planned,
+    value: planned.value === null ? null : { ...prepareHumanPlan(planned.value), end: planned.value.end },
+  };
 }

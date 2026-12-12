@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Stand or walk on with the taken prop still in the receiving grip. */
 export const RECEIVE_TAKEN_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

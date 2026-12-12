@@ -1,10 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareBaseSeatRide } from "../action-preparation/prepareBaseSeatRide";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareEnteredPose } from "../entry-support/prepareEnteredPose";
@@ -20,13 +21,17 @@ import { prepareBaseAstrideRide } from "../rider-placement/prepareBaseAstrideRid
 export function baseRide(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRide<string>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   if (props.posture === "astride" && props.feet !== undefined)
     return prepareBaseAstrideRide(context, props, props.feet, (carried) =>
       prepareEnteredPose(context, props.phases.end, carried),
     );
-  const plan: IHumanPlan = planHumanRide(context, props);
-  return props.posture === "seat"
-    ? prepareBaseSeatRide(context, plan)
-    : prepareHumanPlan(plan);
+  const plan: ReturnType<typeof planHumanRide> = planHumanRide(context, props);
+  if (!plan.success)
+    return { ...plan, value: plan.value === null ? null : prepareHumanPlan(plan.value) };
+  if (props.posture !== "seat") return { ...plan, value: prepareHumanPlan(plan.value) };
+  const seated: ReturnType<typeof prepareBaseSeatRide> = prepareBaseSeatRide(context, plan.value);
+  return plan.warnings === undefined
+    ? seated
+    : { ...seated, warnings: [...plan.warnings, ...(seated.warnings ?? [])] };
 }

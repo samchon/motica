@@ -6,22 +6,24 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { UP } from "../reference-frames/UP";
 import type { IHangRubbing } from "./IHangRubbing";
 import { hangFrictionBone } from "./hangFrictionBone";
 import { hangHoldPart } from "./hangHoldPart";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * A hang plan checked against its holds' friction cones: every window of a
@@ -31,14 +33,13 @@ import { hangHoldPart } from "./hangHoldPart";
  * Parameter context: The act's context.
  * Parameter props: The hang.
  * Parameter plan: The planned hang.
- * Returns: The same plan.
- * When a hold leans outside its friction cone.
+ * Returns: The plan or the holds outside their friction cones.
  */
 export function frictionalHang(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IHang<string>,
   plan: IAutoMovieMotionHumanActionPlan,
-): IHumanPlan {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> {
   const rubbing: readonly IHangRubbing[] = props.stances.flatMap(
     (
       stance: IAutoMovieMotionHumanBase.IHangStance<string>,
@@ -62,7 +63,13 @@ export function frictionalHang(
               ],
       ),
   );
-  if (rubbing.length === 0) return planHumanAction(plan, context);
+  function place(warnings: readonly IAutoMovieMotionError[]): ReturnType<typeof frictionalHang> {
+    const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+    const all: readonly IAutoMovieMotionError[] = [...warnings, ...(placed.warnings ?? [])];
+    const findings: Pick<typeof placed, "warnings"> = all.length === 0 ? {} : { warnings: all };
+    return placed.success ? { ...placed, ...findings } : { ...placed, ...findings, value: null };
+  }
+  if (rubbing.length === 0) return place([]);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(context.body);
   const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(
@@ -75,6 +82,8 @@ export function frictionalHang(
       window.kind === "grip" ? Math.min(least, window.start) : least,
     1,
   );
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
   for (const window of plan.contacts) {
     if (window.kind === "grip" || window.start >= gripped) continue;
     const middle: number =
@@ -94,6 +103,12 @@ export function frictionalHang(
     );
     // A seat bears the pelvis itself: no limb leans off its normal.
     if (own === undefined || own.bone === undefined) continue;
+    const frame: ReturnType<IHangRubbing["frame"]> = own.frame(middle);
+    warnings.push(...(frame.warnings ?? []));
+    if (!frame.success) {
+      errors.push(...frame.errors);
+      continue;
+    }
     const bones: IAutoMovieResolvedBones = posed(
       resolve(plan.posture(middle)).pose,
     );
@@ -102,7 +117,7 @@ export function frictionalHang(
       bones[own.bone]!.worldPosition,
     );
     const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-      own.frame(middle).rotation,
+      frame.value.rotation,
       UP,
     );
     const along: number = AutoMovieEngineVector3.dot(line, normal);
@@ -114,7 +129,7 @@ export function frictionalHang(
     );
     const lean: number = (Math.atan2(across, along) * 180) / Math.PI;
     if (along <= 0 || across / along > own.friction)
-      throw new AutoMovieMotionHumanRefusal({
+      errors.push(toHumanMotionError({
         kind: "base",
         axis: own.axis,
         value: own.friction,
@@ -126,7 +141,11 @@ export function frictionalHang(
         },
         reason: `the ${window.part} leans ${lean.toFixed(1)} degrees off its hold's normal, outside its friction cone of ${((Math.atan(own.friction) * 180) / Math.PI).toFixed(1)} degrees`,
         fix: "set the hold nearer under the hips, or bear on a rougher surface",
-      });
+      }, context.offset + middle, frame.value.position));
   }
-  return planHumanAction(plan, context);
+  const notices: Pick<ReturnType<typeof frictionalHang>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? place(warnings)
+    : { success: false, value: null, errors, ...notices };
 }

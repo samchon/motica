@@ -44,13 +44,18 @@ import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
  *
  * The hand reaches the region in the free-space transport time of the distance,
  * repeats the kind's stroke `count` times, dwells for the hold and goes back
- * in the reach's time; the manner's tempo scales every span and its extent the lift and the travel. The feet stay
+ * in the reach's time; the manner's tempo scales every span and its extent the
+ * lift and the travel. The lift, the travel and an unauthored hold are the
+ * performer's own: each scatters about the kind's value by the take's seed,
+ * a quarter of it for a novice and a tenth for an elite, half of that the
+ * performer's habit (provisional). The feet stay
  * planted and the body keeps the entry posture. A region of the performer's
  * limbs is read on the entry pose, so it must ride a limb the touch does not
- * move, except a region on the other arm: a person scratching or patting their
- * own forearm first brings it up, so that arm is carried on the same envelope
- * to its forearm held across the front of the waist, palm down, and the region
- * is read on the arm held there. A region above the shoulder that
+ * move, except a region on the other forearm or the back of its hand: a person
+ * scratching or patting their own forearm first brings it up, so that arm is
+ * carried on the same envelope to its forearm held across the front of the
+ * waist, palm down, and the region is read on the arm held there. A region of
+ * the other upper arm or palm is read on that arm as it hangs. A region above the shoulder that
  * the standing arm does not reach (a taller person's cheek) is risen to on the
  * toes, and a region beyond the standing arm (a thigh slapped while standing)
  * is leaned into, each as far as the hand needs, a leg's region then read
@@ -199,8 +204,11 @@ export namespace IAutoMovieMotionHumanTouch {
     effector?: IAutoMovieMotionHumanTouchEffectors.With;
 
     /**
-     * The hand; when absent, the one whose arm reaches the region with the
-     * least strain, or the hand holding `prop`.
+     * The hand; when absent, the hand holding `prop`, the other hand for a
+     * region on one of the performer's own arms, the performer's dominant
+     * hand (`IAutoMovieMotionHumanDominance`) for a region of their own on the
+     * body's midline (the forehead, the belly, the nape), or else the one whose
+     * arm reaches the region with the least strain.
      */
     hand?: AutoMovieHumanSide;
 
@@ -279,8 +287,9 @@ export namespace IAutoMovieMotionHumanTouch {
     count?: number;
 
     /**
-     * Seconds the hand stays after the repetitions; 0.4, or 1.2 for a press, a
-     * squeeze or a hold, when absent.
+     * Seconds the hand stays after the repetitions; when absent, the
+     * performer's own dwell about 0.4, or 1.2 for a press, a squeeze or a
+     * hold.
      */
     hold?: number;
 
@@ -334,7 +343,12 @@ export namespace IAutoMovieMotionHumanTouch {
     /** The kind. */
     kind: IAutoMovieMotionHumanTouchForm.Kind;
 
-    /** How many repetitions; a positive whole number. */
+    /**
+     * How many repetitions; a positive whole number.
+     *
+     * @exclusiveMinimum 0
+     * @multipleOf 1
+     */
     count: number;
 
     /** The travel's direction; `up` when absent. */

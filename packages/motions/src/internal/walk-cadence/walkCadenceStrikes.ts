@@ -1,9 +1,10 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanWalkCadence,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_ATTRIBUTE_EFFECTS } from "../ensemble/HUMAN_ATTRIBUTE_EFFECTS";
 import { prepareEffect as humanAttributePrepareEffect } from "../ensemble/human-attribute/prepareEffect";
 import { prepareJitter as humanSkillPrepareJitter } from "../striking-timing/human-skill/prepareJitter";
@@ -11,6 +12,9 @@ import { WALK_TEMPO_HOLD } from "../walk-tempo/WALK_TEMPO_HOLD";
 import type { IWalkCadenceContext } from "./IWalkCadenceContext";
 import { walkCadenceBeats } from "./walkCadenceBeats";
 import { walkCadencePeriod } from "./walkCadencePeriod";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * The film seconds a walker's heel strikes land at, entrained to a beat
@@ -30,24 +34,29 @@ export function walkCadenceStrikes(
   context: IWalkCadenceContext,
   cadence: IAutoMovieMotionHumanWalkCadence.ICadence,
   strikes: IAutoMovieMotionHumanWalkCadence.IStrikesStrikes,
-): number[] | null {
-  if (strikes.length < 2) return null;
+  drill?: IWalkDrill,
+): IAutoMovieResult<number[] | null, IAutoMovieMotionError, null> {
+  if (strikes.length < 2) return { success: true, value: null };
   const lock: number = humanAttributePrepareEffect(
     HUMAN_ATTRIBUTE_EFFECTS.discipline.lock,
   )(context.attributes?.discipline, 1);
-  if (context.random("cadence:lock").float(0) >= lock) return null;
-  const beats: number[] = walkCadenceBeats(context, cadence);
-  if (beats.length < 2) return null;
+  if (context.random("cadence:lock").float(0) >= lock) return { success: true, value: null };
+  const placed: ReturnType<typeof walkCadenceBeats> = drill === undefined
+    ? walkCadenceBeats(context, cadence)
+    : { success: true, value: drill.beats };
+  if (!placed.success) return placed;
+  const beats: number[] = placed.value;
+  if (beats.length < 2) return { ...placed, value: null };
 
   // The beat's period against the walk's own step: a beat period C within
   // `walkTempo.HOLD` of the step `own` is 60 / C steps a minute, so the
   // feasible cadences run from 60 / ((1 + HOLD) own) to 60 / ((1 - HOLD) own).
-  const C: number = walkCadencePeriod(beats);
+  const C: number = drill?.period ?? walkCadencePeriod(beats);
   const own: number =
     (strikes[strikes.length - 1]!.time - strikes[0]!.time) /
     (strikes.length - 1);
   if (Math.abs(C / own - 1) > WALK_TEMPO_HOLD)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "cadence",
       value: 60 / C,
@@ -59,7 +68,7 @@ export function walkCadenceStrikes(
       },
       reason: `the beat comes every ${C.toFixed(3)} s and the walk steps every ${own.toFixed(3)} s; a step stretched by more than ${WALK_TEMPO_HOLD} of itself leaves its gait`,
       fix: `keep step to a beat within ${WALK_TEMPO_HOLD} of the gait's own cadence, or march at the beat's time`,
-    });
+    }, context.offset), placed);
 
   // The beat the named foot's first strike answers, the one nearest it when
   // no index is given; the strikes before that one answer the beats before.
@@ -103,14 +112,14 @@ export function walkCadenceStrikes(
     // carry forward (none, or twice its plan) is a beat the steps cannot reach.
     const step: number = out[k]! - out[k - 1]!;
     if (step <= 0 || step >= 2 * planned)
-      throw new AutoMovieMotionHumanRefusal({
+      return withContactWarnings(refuseHumanMotion({
         kind: "parameter",
         axis: "cadence.index",
         value: cadence.index ?? b0 + anchor,
         feasible: null,
         reason: `strike ${k} would come ${step.toFixed(3)} s after the one before, where the walk steps every ${planned.toFixed(3)} s: the beat answered first lies too far from where the walker sets off`,
         fix: "name a beat nearer the walker's first strike, or leave the index out so the nearest is taken",
-      });
+      }, out[k]!), placed);
   }
-  return out;
+  return { ...placed, value: out };
 }

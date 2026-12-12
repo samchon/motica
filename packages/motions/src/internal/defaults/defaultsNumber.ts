@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * A numeric default for this occurrence, read as `value` reads it: every key
@@ -12,19 +11,13 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
  */
 export function defaultsNumber(
   context: IAutoMovieMotionHumanActionContext,
-  props: IAutoMovieMotionHumanDefault.IValue,
+  props: IAutoMovieMotionHumanDefault.INumericValue,
 ): IAutoMovieMotionHumanDefault.INumbered {
   const valued: IAutoMovieMotionHumanDefault.IValued = AutoMovieMotionHumanDefaults.value(
     context,
     props,
   );
   if (typeof valued.value !== "number")
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "parameter",
-      axis: "key",
-      value: props.key,
-      reason: `${props.key} holds a list, not a number`,
-      fix: "read a list-valued key with AutoMovieMotionHumanDefaults.value",
-    });
+    throw new Error(`Numeric default ${props.key} has a list-valued entry or override.`);
   return { value: valued.value, use: valued.use };
 }

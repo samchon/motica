@@ -5,9 +5,10 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanTrunkAxis,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanConstructionViewLength } from "../../construction/construction-view/humanConstructionViewLength";
@@ -38,21 +39,33 @@ export function humanTrunkAxisCreate(
   back: IAutoMovieViewPart.IOutline,
   radius: IAutoMovieViewPart.IOutline,
   ends: IAutoMovieViewOutline.IEnds,
-): IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult> {
+): IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult, IAutoMovieGeometryError, null> {
   const radialResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(radius, ends);
-  if (!radialResult.success) return humanResultFailure(radialResult.detail);
+  if (!radialResult.success) return radialResult;
   const radial: IAutoMovieViewOutline.IOutline = radialResult.value;
   if (
     back.knots[0]?.station !== radial.domain[0] ||
     back.knots.at(-1)?.station !== radial.domain[1]
   )
-    return humanResultFailure("Trunk back and radius need the same declared station span");
+    return humanResultFailure(
+      "Trunk back and radius need the same declared station span",
+      "$input.radius",
+      radial.domain,
+      "the same station span as the back",
+      "construction",
+    );
   const span: number =
     AutoMovieEngineViewParameter.at(radial.parameter, radial.domain[1]) -
     AutoMovieEngineViewParameter.at(radial.parameter, radial.domain[0]);
   if (Math.abs(span) === Infinity || span <= 0)
-    return humanResultFailure("Trunk source parameter has no positive span");
+    return humanResultFailure(
+      "Trunk source parameter has no positive span",
+      "$input.radius",
+      span,
+      "a positive source parameter span",
+      "construction",
+    );
   const world: IAutoMovieViewPart.IOutline = {
     ...back,
     parameter: radial.parameter,
@@ -70,7 +83,13 @@ export function humanTrunkAxisCreate(
     );
     const reading = AutoMovieEngineViewOutlineRead.at(radial, station);
     if (!reading.success) return reading;
-    if (knot === undefined) return humanResultFailure("Trunk back misses its radial closing station");
+    if (knot === undefined) return humanResultFailure(
+      "Trunk back misses its radial closing station",
+      "$input.back",
+      back,
+      "a back outline reaching the radial closing station",
+      "construction",
+    );
     if (knot.jet === undefined)
       knot.jet = {
         first: -reading.value.parameterJet[0] * span,
@@ -79,7 +98,7 @@ export function humanTrunkAxisCreate(
   }
   const preparedResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(world);
-  if (!preparedResult.success) return humanResultFailure(preparedResult.detail);
+  if (!preparedResult.success) return preparedResult;
   const prepared: IAutoMovieViewOutline.IOutline = preparedResult.value;
   const stations: number[] = [
     ...new Set(

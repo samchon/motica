@@ -10,7 +10,11 @@ export interface IAutoMovieCompilePracticalLightMotion {
   /** Unique id for the returned clip within the shot's lightMotions. */
   id: string;
 
-  /** Positive finite shot duration in seconds. */
+  /**
+   * Positive finite shot duration in seconds.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 
   /** The staged practical light. Its intensity is the on-state value. */
@@ -74,7 +78,11 @@ export namespace IAutoMovieCompilePracticalLightMotion {
     /** Whether each key lies inside `on`, or every key when `on` is omitted. */
     inside: readonly boolean[];
 
-    /** Mean area over the inside keys, square metres, positive. */
+    /**
+     * Mean area over the inside keys, square metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mean: number;
   }
 }

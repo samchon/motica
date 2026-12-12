@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieRecoveryCameraView,
   IAutoMovieRecoveryFeasibleMapLinearization,
   IAutoMovieRecoveryMapLandmark,
   IAutoMovieRecoveryMapObservation,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieRecoveryMapState,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { linearizeRecoveryFeasibleMap } from "./linearizeRecoveryFeasibleMap";
@@ -16,7 +18,7 @@ describe("linearizeRecoveryFeasibleMap", (): void => {
   // Three generating cameras (width 6 * 3 - 7 = 11) see six points at their
   // exact pixels, so the state has width 11 + 18 = 29 and eighteen disks.
   const fixture = createRecoveryMapNumericalFixture();
-  const intrinsics: number[][] = fixture.input.views.map((view) => createRecoveryCameraChart(view).matrix);
+  const intrinsics: number[][] = fixture.input.views.map((view: IAutoMovieRecoveryCameraView): number[] => requireRecoveryValue(createRecoveryCameraChart(view)).matrix);
   const policy = fixture.input.policy;
   function state(shift: number = 0, depth: number = 0): IAutoMovieRecoveryMapState {
     return {

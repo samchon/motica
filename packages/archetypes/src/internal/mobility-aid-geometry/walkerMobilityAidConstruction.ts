@@ -14,16 +14,17 @@ import { tipMobilityAidConstruction } from "./tipMobilityAidConstruction";
 export function walkerMobilityAidConstruction(
   params: Omit<AutoMovieArchetypeMobilityAid.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   MobilityAidConstructionWalkerContact,
   AutoMovieArchetypeMobilityAid.Dimension
 > {
-  const { builder, d }: ReturnType<typeof drawMobilityAidConstruction<MobilityAidConstructionWalkerContact>> =
-    drawMobilityAidConstruction<MobilityAidConstructionWalkerContact>(
-      "walker",
-      params,
-      seed,
-    );
+  const admitted = drawMobilityAidConstruction<MobilityAidConstructionWalkerContact>(
+    "walker",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const r: number = d.diameter! / 2;
   // Four legs, a rail along each side and a bar across the front, all at the handle height.
@@ -82,5 +83,5 @@ export function walkerMobilityAidConstruction(
   }
 
   tipMobilityAidConstruction(builder);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

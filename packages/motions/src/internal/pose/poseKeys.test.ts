@@ -11,9 +11,9 @@ import { beforeAll, describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanBone } from "../body-kinematics/readHumanBone";
-import { poseKeys } from "./poseKeys";
+import { poseKeysResult } from "./poseKeys";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("poseKeys", () => {
   let context: IAutoMovieMotionHumanActionContext;
@@ -23,7 +23,7 @@ describe("poseKeys", () => {
   beforeAll(async () => {
     const body = await humanFixtureBody("m-average");
     context = motionActionContext(body, {});
-    phases = AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 });
+    phases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, { approach: 0.6, hold: 0.5, release: 0.4 }));
     end = AutoMovieEngineKinematics.getConstraint("spine", readHumanBone(body, "spine")?.constraint ?? null)!
       .flexion!.max;
   });
@@ -54,19 +54,18 @@ describe("poseKeys", () => {
       // An even rise.
       [[0, (end - 0.5) / 2, end - 0.5], ["start", "contact", "end"]],
     ] as const)
-      assert.doesNotThrow((): unknown => poseKeys(context, keys(angles, at)));
+      requireMotionValue(poseKeysResult(context, keys(angles, at)));
   });
 
   test("refuses a key past the range on that key's posture with the range, never clamping it", () => {
-    assert.throws(
-      (): unknown => poseKeys(context, keys([0, end + 5], ["start", "contact"])),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "keys[1].posture" &&
-        error.feasible?.kind === "range" &&
-        error.feasible.maximum === end,
-    );
+    const result: ReturnType<typeof poseKeysResult> =
+      poseKeysResult(context, keys([0, end + 5], ["start", "contact"]));
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.kind, "parameter");
+    assert.equal(result.errors[0]?.axis, "keys[1].posture");
+    assert.ok(result.errors[0]?.feasible?.kind === "range");
+    assert.equal(result.errors[0].feasible.maximum, end);
   });
 
   test("refuses a key that changes the limb goals or states a lying attitude alone", () => {
@@ -85,11 +84,13 @@ describe("poseKeys", () => {
       ],
       [{ ...second, lying: { yaw: 0, turn: 0 } }, "keys[1].lying"],
     ];
-    for (const [changed, axis] of cases)
-      assert.throws(
-        (): unknown => poseKeys(context, { ...base, keys: [base.keys[0]!, changed] }),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.kind === "parameter" && error.axis === axis,
-      );
+    for (const [changed, axis] of cases) {
+      const result: ReturnType<typeof poseKeysResult> =
+        poseKeysResult(context, { ...base, keys: [base.keys[0]!, changed] });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.kind, "parameter");
+      assert.equal(result.errors[0]?.axis, axis);
+    }
   });
 });

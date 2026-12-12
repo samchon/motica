@@ -2,6 +2,7 @@ import { AutoMovieEngineMath } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IHumanColliderPlacementPlaced } from "../collider-placement/IHumanColliderPlacementPlaced";
+import type { IHumanColliderDistanceRead } from "./IHumanColliderDistanceRead";
 import type { IHumanPlacedColliderReading } from "./IHumanPlacedColliderReading";
 import type { IHumanPlacedColliderShape } from "./IHumanPlacedColliderShape";
 
@@ -13,12 +14,7 @@ import type { IHumanPlacedColliderShape } from "./IHumanPlacedColliderShape";
 export function prepareHumanPlacedColliderDistance<Result>(
   placements: readonly IHumanColliderPlacementPlaced<readonly IHumanPlacedColliderShape[]>[],
   result: (distance: number, bone: IHumanPlacedColliderReading["bone"]) => Result,
-): (
-  a: IAutoMovieVector3,
-  b: IAutoMovieVector3,
-  taper: readonly [number, number] | undefined,
-  widest: number,
-) => Result {
+): IHumanColliderDistanceRead<Result> {
   const readings: readonly IHumanPlacedColliderReading[] = placements.flatMap(
     ({ bone, pose, prepared }): IHumanPlacedColliderReading[] =>
       prepared.map(
@@ -29,12 +25,14 @@ export function prepareHumanPlacedColliderDistance<Result>(
         }),
       ),
   );
-  return (
+  return Object.assign(read, { empty: readings.length === 0 });
+
+  function read(
     a: IAutoMovieVector3,
     b: IAutoMovieVector3,
-    taper: readonly [number, number] | undefined,
-    widest: number,
-  ): Result => {
+    taper?: readonly [number, number],
+    widest: number = taper === undefined ? 0 : Math.max(taper[0], taper[1]),
+  ): Result {
     let best: IHumanPlacedColliderReading | undefined;
     let least: number = Infinity;
     for (const reading of readings) {
@@ -62,5 +60,5 @@ export function prepareHumanPlacedColliderDistance<Result>(
     if (best === undefined)
       throw new Error("A body without colliders has no distance");
     return result(least, best.bone);
-  };
+  }
 }

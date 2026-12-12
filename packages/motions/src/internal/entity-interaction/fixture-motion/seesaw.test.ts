@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionFixture } from "@automovie/interface";
+import type { IAutoMovieMotionEntityPlan, IAutoMovieMotionFixture } from "@automovie/interface";
 
 import { fixtureEntities } from "../../test/motions/fixtureEntities";
 import { seesaw } from "./seesaw";
 
 describe("seesaw", () => {
   test("drops to the positive stop on release, then swaps stops on each push-off, read in any order", () => {
-    const { plan } = run(props());
+    const plan = run(props());
     for (const [seconds, degrees] of [
       [7, -20],
       [3, 20],
@@ -22,7 +22,7 @@ describe("seesaw", () => {
   });
 
   test("cues the release, each push-off and each landing one rock later", () => {
-    assert.deepEqual(run(props()).plan.instants, [
+    assert.deepEqual(run(props()).instants, [
       { name: "release", time: 2 },
       { name: "landed", time: 3 },
       { name: "push1", time: 3 },
@@ -45,15 +45,15 @@ describe("seesaw", () => {
       const refused = seesaw({ ...props(), ...change });
       assert.equal(refused.success, false, axis);
       if (refused.success) continue;
-      assert.equal(refused.axis, axis);
+      assert.equal(refused.errors[0]?.axis, axis);
       assert.deepEqual(
-        refused.feasible?.type === "range" ? [refused.feasible.minimum, refused.feasible.maximum] : null,
+        refused.errors[0]?.feasible?.kind === "range" ? [refused.errors[0]?.feasible.minimum, refused.errors[0]?.feasible.maximum] : null,
         [minimum, maximum],
       );
     }
     const fixed = seesaw({ ...props(), beam: "frame" });
     assert.equal(fixed.success, false);
-    if (!fixed.success) assert.equal(fixed.axis, "beam");
+    if (!fixed.success) assert.equal(fixed.errors[0]?.axis, "beam");
   });
 });
 
@@ -73,8 +73,8 @@ function props(): IAutoMovieMotionFixture.ISeesawProps<Link> {
 }
 
 /** The admitted seesaw. */
-function run(input: IAutoMovieMotionFixture.ISeesawProps<Link>): IAutoMovieMotionFixture.ISuccess<Link> {
+function run(input: IAutoMovieMotionFixture.ISeesawProps<Link>): IAutoMovieMotionEntityPlan<Link> {
   const result = seesaw(input);
-  if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
-  return result;
+  if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join("\n"));
+  return result.value;
 }

@@ -8,17 +8,19 @@ import type {
   IAutoMovieMotionHumanSeated,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { AutoMovieMotionHumanChain } from "../../../chain/AutoMovieMotionHumanChain";
 import { AutoMovieMotionHumanEveryday } from "../../../everyday/AutoMovieMotionHumanEveryday";
 import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHumanObject";
 import { AutoMovieMotionHumanPerformance } from "../../../perform/AutoMovieMotionHumanPerformance";
+import { requireArchetypeFixture } from "../../test/requireArchetypeFixture";
 
 describe("HumanMountOnPlan", () => {
   it("prepares horse mount leather and iron drives with strictly increasing key times", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("f-small");
-    const horse: ReturnType<typeof AutoMovieArchetypeHorse.create> =
-      AutoMovieArchetypeHorse.create({});
+    const horse: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, { success: true }>["value"] =
+      requireArchetypeFixture(AutoMovieArchetypeHorse.create({}));
     const placement: IAutoMovieMotionHumanObject.IPlacement = {
       at: { x: 0, y: 0, z: 0 },
       yaw: 90,
@@ -29,11 +31,11 @@ describe("HumanMountOnPlan", () => {
       placement,
     );
     const seat: IAutoMovieMotionHumanSeated.ISeat =
-      AutoMovieMotionHumanObject.prepareSeat(
+      requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(
         horse,
         undefined,
         "horse",
-      )(placement);
+      ))(placement);
     const performance: AutoMovieMotionHumanPerformance =
       new AutoMovieMotionHumanPerformance({
         seed: "ride-out",
@@ -58,7 +60,7 @@ describe("HumanMountOnPlan", () => {
       performance.state("horse");
     const atStart: Record<string, number> = stateAt(0);
     const atEnd: Record<string, number> = stateAt(performance.end);
-    assert.ok(performance.end > 0);
+    assert.ok(performance.end > 0, performance.errors.map(({ reason }) => reason).join(", "));
     assert.ok(atStart["leftStirrupLeather"] !== undefined);
     assert.ok(atStart["rightStirrupLeather"] !== undefined);
     assert.equal(atStart["leftStirrupLeather"], atEnd["leftStirrupLeather"]);

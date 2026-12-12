@@ -1,4 +1,4 @@
-import type { IAutoMovieLoftChain } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieLoftChain, IAutoMovieResult } from "@automovie/interface";
 
 import { humanApertureSpanNearest } from "./humanApertureSpanNearest";
 
@@ -15,7 +15,7 @@ export function humanApertureSpanPhaseOf(
   s: number,
   point: readonly number[],
   guess: number,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   return humanApertureSpanNearest(
     chain,
     s,

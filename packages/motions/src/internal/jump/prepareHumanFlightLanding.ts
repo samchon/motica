@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -8,6 +9,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanFlight,
@@ -15,11 +17,11 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { humanFootHeading } from "../foot-support/humanFootHeading";
@@ -31,6 +33,8 @@ import { prepareFlightLandingPart } from "./prepareFlightLandingPart";
 import { prepareHumanFlightOneFootSupport } from "./prepareHumanFlightOneFootSupport";
 import { prepareHumanFootOffset } from "./prepareHumanFootOffset";
 import { refuseFlightLanding } from "./refuseFlightLanding";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Read the displayed touchdown and place a level landing on its bearing feet.
@@ -41,24 +45,23 @@ export function prepareHumanFlightLanding<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.ILand<Instant>,
   plane: number = 0,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { phases, feet, target }: IAutoMovieMotionHumanFlight.ILand<Instant> = props;
   const start: number = phases.time(props.time);
   const end: number = phases.time(props.end);
-  AutoMovieMotionHumanRefusal.Bound.within("time", start, 0, phases.end, "s");
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "end",
-    end,
-    start,
-    phases.end,
-    "s",
-    "minimum",
-  );
+  const touch = admitHumanNumericRange("time", start, {
+    kind: "range", minimum: 0, maximum: phases.end, unit: "s",
+  });
+  if (!touch.success) return touch;
+  const rest = admitHumanNumericRange("end", end, {
+    kind: "range", minimum: start, maximum: phases.end, unit: "s", open: "minimum",
+  });
+  if (!rest.success) return rest;
   if (feet === "left" || feet === "right") {
     const other: AutoMovieHumanSide = feet === "left" ? "right" : "left";
     const site: IAutoMovieMotionHumanBase.IFootTargets[AutoMovieHumanSide] | undefined = target?.[feet];
     if (target?.[other] !== undefined || (site !== undefined && site.type !== "world"))
-      throw refuseFlightLanding("target", target, "only the landing sole can have a fixed world target");
+      return refuseFlightLanding("target", target, "only the landing sole can have a fixed world target", context.offset + start);
     return prepareHumanFlightOneFootSupport(context, {
       type: "landing",
       start,
@@ -70,8 +73,15 @@ export function prepareHumanFlightLanding<Instant extends string>(
       ...(props.depth === undefined ? {} : { depth: props.depth }),
     });
   }
-  AutoMovieMotionHumanRefusal.Bound.one("feet", feet, ["both"]);
-  const { posture, speed } = flightLandingTouchdown(context, start);
+  if (feet !== "both") return refuseHumanMotion({
+    kind: "parameter", axis: "feet", value: feet,
+    feasible: { kind: "alternatives", values: ["both"] },
+    reason: "the landing needs one bearing foot or both feet together",
+    fix: "use one named foot or a simultaneous two-foot landing",
+  }, context.offset + start);
+  const incoming = flightLandingTouchdown(context, start);
+  if (!incoming.success) return incoming;
+  const { posture, speed } = incoming.value;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body, [
     "leftFoot",
@@ -80,11 +90,15 @@ export function prepareHumanFlightLanding<Instant extends string>(
   ])(
     prepareAssembleHumanPosture(body)(posture).pose,
   );
-  const left: IFlightLandingFoot = foot("left");
-  const right: IFlightLandingFoot = foot("right");
+  const leftReading = foot("left");
+  if (!leftReading.success) return withContactWarnings(leftReading, incoming);
+  const rightReading = foot("right");
+  if (!rightReading.success) return withContactWarnings(rightReading, incoming, leftReading);
+  const left = leftReading.value;
+  const right = rightReading.value;
   if (Math.abs(left.height - right.height) > AutoMovieEngineFilmTolerance.SITE)
-    throw refuseFlightLanding("target", left.height - right.height, "both soles must touch the same level plane");
-  return prepareFlightLandingPart(context, {
+    return withContactWarnings(refuseFlightLanding("target", left.height - right.height, "both soles must touch the same level plane", context.offset + start), incoming, leftReading, rightReading);
+  return withContactWarnings(prepareFlightLandingPart(context, {
     start,
     end,
     clockEnd: phases.end,
@@ -92,9 +106,9 @@ export function prepareHumanFlightLanding<Instant extends string>(
     speed,
     feet: { left, right },
     ...(props.depth === undefined ? {} : { depth: props.depth }),
-  });
+  }), incoming, leftReading, rightReading);
 
-  function foot(side: AutoMovieHumanSide): IFlightLandingFoot {
+  function foot(side: AutoMovieHumanSide): IAutoMovieResult<IFlightLandingFoot, IAutoMovieMotionError, null> {
     const bone: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[`${side}Foot`]]!;
     const offset: IAutoMovieVector3 = prepareHumanFootOffset(body, side, "sole")();
     const shown: IAutoMovieVector3 = AutoMovieEngineVector3.add(
@@ -103,19 +117,19 @@ export function prepareHumanFlightLanding<Instant extends string>(
     );
     const site: IAutoMovieMotionHumanBase.IFootTargets[AutoMovieHumanSide] | undefined = target?.[side];
     if (site !== undefined && site.type !== "world")
-      throw refuseFlightLanding("target", site, `the ${side} sole needs a fixed world target`);
+      return refuseFlightLanding("target", site, `the ${side} sole needs a fixed world target`, context.offset + start, shown);
     const frame: IAutoMovieRigidTransform = site === undefined
       ? { position: { ...shown, y: plane }, rotation: bone.worldRotation }
       : site.transform;
     if (isLevelFlightSupport(frame) && AutoMovieEngineVector3.distance(shown, frame.position) <= AutoMovieEngineFilmTolerance.SITE)
-      return {
+      return { success: true, value: {
         ankle: AutoMovieEngineVector3.subtract(
           frame.position,
           AutoMovieEngineQuaternion.rotateVector(frame.rotation, offset),
         ),
         rotation: frame.rotation,
         height: frame.position.y,
-      };
+      } };
     // A foot still on its ball with the heel raised, as the push left it, touches with the ball and lowers the heel about it.
     const suffix: "Left" | "Right" = side === "left" ? "Left" : "Right";
     const ball: IAutoMovieVector3 = point(`ball${suffix}`);
@@ -153,13 +167,13 @@ export function prepareHumanFlightLanding<Instant extends string>(
       Math.abs(sole.y - height) > AutoMovieEngineFilmTolerance.SITE ||
       heel.y < height - AutoMovieEngineFilmTolerance.SITE
     )
-      throw refuseFlightLanding("target", frame.position, `the displayed ${side} sole, or its ball with the heel raised, must arrive on a level world target`);
-    return {
+      return refuseFlightLanding("target", frame.position, `the displayed ${side} sole, or its ball with the heel raised, must arrive on a level world target`, context.offset + start, ball);
+    return { success: true, value: {
       ankle,
       rotation: flat,
       height,
       touch: { contact, rotation: bone.worldRotation, ball: local },
-    };
+    } };
   }
 
   function point(socket: `${"ball" | "heel"}${"Left" | "Right"}`): IAutoMovieVector3 {

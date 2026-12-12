@@ -35,7 +35,7 @@ export function prepareHumanTouchEffectorPoint(
       ? AutoMovieEngineBoneIndex.leftHand
       : AutoMovieEngineBoneIndex.rightHand;
   const { point }: IAutoMovieMotionHumanTouchEffector.ILocalResult =
-    prepareHumanTouchEffectorLocal(body, side)(effector);
+    prepareHumanTouchEffectorLocal(body, side)(effector).value;
   return (
     bones: readonly (
       | Pick<IAutoMovieResolvedBone, "worldPosition" | "worldRotation">

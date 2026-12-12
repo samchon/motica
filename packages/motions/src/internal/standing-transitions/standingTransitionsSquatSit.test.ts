@@ -7,10 +7,11 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { standingTransitionCueSeconds as second } from "../test/motions/everyday/standingTransitionCueSeconds";
 import { standingTransitionsSquatSit } from "./standingTransitionsSquatSit";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("standingTransitionsSquatSit", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const squat: IAutoMovieMotionHumanPrepared = standingTransitionsSquatSit(motionActionContext(body, {}));
+  const squat: IAutoMovieMotionHumanPrepared = requireMotionValue(standingTransitionsSquatSit(motionActionContext(body, {})));
 
   test("admits its lowest pose as the decisive one and holds it three seconds before rising", () => {
     assert.equal(squat.decisive, "lowest");

@@ -1,33 +1,38 @@
 import {
   AutoMovieRenderFrameGrid,
   AutoMovieRenderHumanPolygon,
+  AutoMovieRenderInspectionOverlay,
   AutoMovieRenderSceneLayout,
   AutoMovieRenderSceneRenderMode,
   AutoMovieRenderSceneResource,
   type IAutoMovieRenderModelObject,
 } from "@automovie/render";
+import type { IAutoMovieError, IAutoMovieRenderSoftPropFrame } from "@automovie/interface";
 import * as THREE from "three";
 
 import { BakedClient } from "../../baked/BakedClient";
 import {
   SceneTrack,
   SceneArchetype,
+  playgroundRefusal,
   scenePracticalLight,
 } from "@automovie/gallery";
 import type {
   IPlaygroundComposition,
+  IPlaygroundRefusal,
   ITake,
   IScene,
 } from "@automovie/gallery";
 import type { TakeClient } from "../../takes/TakeClient";
-import { SCENE_REFUSAL } from "../SCENE_REFUSAL";
 import { computeSceneTake } from "../computeSceneTake";
 import { expandSceneTrackBounds } from "../internal/scene-bounds/expandSceneTrackBounds";
 import type { IScenePlaybackFigure } from "../internal/scene-playback/IScenePlaybackFigure";
 import type { IScenePlaybackProp } from "../internal/scene-playback/IScenePlaybackProp";
 import { bindScenePropTargets } from "../internal/scene-playback/bindScenePropTargets";
+import { bindSceneWater } from "../internal/scene-playback/bindSceneWater";
 import { poseSceneFigures } from "../internal/scene-playback/poseSceneFigures";
 import { poseSceneProps } from "../internal/scene-playback/poseSceneProps";
+import { withSceneFractureParts } from "../internal/scene-playback/withSceneFractureParts";
 import type { IScenePlayer } from "../structures/IScenePlayer";
 
 /**
@@ -51,26 +56,25 @@ export namespace ScenePlayer {
   /**
    * Compute one take of a scene and build its player.
    *
-   * A refusal of a scene whose record marks `refusedUntil` is thrown as an
-   * error named `SCENE_REFUSAL`, its message the packages' words, which the
-   * view shows as the scene's known refusal; any other refusal is an error,
-   * since an unmarked scene record must plan.
+   * Retain the take worker's refusal and build its playable value when the
+   * author requested a preview.
    *
    * @param scene The scene's record.
    * @param take The take's index.
    * @param signal Aborted when the view stops waiting.
    * @param baked Where the first take was baked, which plays from its bytes; a
    *   take never baked is computed instead.
-   * @returns The player.
-   * @throws {Error} When the packages refuse the take, the worker fails, a
-   *   baked take is broken, or `signal` aborts.
+   * @param preview Whether to play a refused value with its diagnostics.
+   * @returns The player or the take worker's refusal and its drawable preview.
+   * @throws {Error} When the worker fails, a baked take is broken, or `signal` aborts.
    */
   export async function load(
     scene: IScene,
     take: number,
     signal?: AbortSignal,
     baked?: BakedClient.Kind,
-  ): Promise<IScenePlayer> {
+    preview?: boolean,
+  ): Promise<IScenePlayer.IResult> {
     // A take the build computed plays at once; the worker computes it only
     // when the site was served without a bake.
     if (baked !== undefined && take === 0) {
@@ -90,20 +94,16 @@ export namespace ScenePlayer {
       scene,
       take,
       signal,
+      preview,
     );
     if (result.kind === "take") return build(scene, result.take);
-    if (scene.refusedUntil !== undefined) {
-      const refused: Error = new Error(result.refusal.message);
-      refused.name = SCENE_REFUSAL;
-      throw refused;
-    }
-    throw new Error(
-      `The packages refused the scene ${scene.id}, take ${take}: ${result.refusal.message}`,
-    );
+    return preview === true && result.value !== null
+      ? build(scene, result.value, result.refusal)
+      : { success: false, value: null, refusal: result.refusal };
   }
 
   /** Build the scene of a computed take. */
-  function build(record: IScene, take: ITake): IScenePlayer {
+  function build(record: IScene, take: ITake, prior?: IPlaygroundRefusal): IScenePlayer.IResult {
     const track: SceneTrack.ITrack = take.track;
     const reader: SceneTrack.IReader = SceneTrack.prepare(track);
     const { width, offsets }: SceneTrack.IReader = reader;
@@ -149,8 +149,8 @@ export namespace ScenePlayer {
           (bone: string, entry: number): SceneTrack.IPlacement => {
             const placement: SceneTrack.IPlacement = {
               bone,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0, 1],
+              position: { x: 0, y: 0, z: 0 },
+              rotation: { x: 0, y: 0, z: 0, w: 1 },
             };
             reader.read(offset + entry * SceneTrack.STRIDE, placement);
             return placement;
@@ -171,6 +171,46 @@ export namespace ScenePlayer {
     // Each prop as its archetype, moved by its frame.
     const objects: readonly IPlaygroundComposition.IObject[] =
       record.composition?.objects ?? [];
+    const waterSubjects: ReadonlySet<string> = new Set(take.water?.map(({ subject }) => subject));
+    const cloth = take.cloth;
+    const textiles = take.textiles ?? [];
+    const softTracks: (ITake.ICloth & Pick<ITake.ITextile, "cordRadius">)[] =
+      cloth === undefined ? textiles : [cloth, ...textiles];
+    const hiddenParts = new Map<string, string>();
+    for (const textile of textiles) {
+      hiddenParts.set(textile.subject, textile.part);
+      if (textile.staff !== undefined) hiddenParts.set(textile.staff, "panel");
+    }
+    const clothDrape = softTracks.length === 0
+      ? undefined
+      : AutoMovieRenderSceneLayout.buildSoftProps(scene);
+    let drawnCloth: number = 0;
+    function softFrame(index: number): IAutoMovieRenderSoftPropFrame[] {
+      return softTracks.flatMap(({ subject, status, topology, frames, cordRadius }) => {
+        const frame = frames[index];
+        return frame === undefined ? [] : [{
+          subject,
+          status,
+          surface: { ...frame, mesh: { ...topology, ...frame.mesh, skin: null } },
+          ...(cordRadius === undefined ? {} : { cordRadius }),
+        }];
+      });
+    }
+    if (clothDrape !== undefined) {
+      clothDrape.update(softFrame(0));
+      disposers.push(clothDrape.dispose);
+    }
+    const drawWater: ((frame: number) => void) | undefined =
+      bindSceneWater(scene, take, disposers);
+    const fractures = new Map(take.fractures?.map((fracture) => [fracture.subject, fracture]));
+    const replacements: ((seconds: number) => void)[] = [];
+    const lightErrors: IAutoMovieError[] = [];
+    const lightsByProp = new Map<string, IScene.IPracticalLight[]>();
+    for (const light of record.practicalLights ?? []) {
+      const entries = lightsByProp.get(light.prop);
+      if (entries === undefined) lightsByProp.set(light.prop, [light]);
+      else entries.push(light);
+    }
     const props: IScenePlaybackProp[] = take.props.map(
       (subject: string, i: number): IScenePlaybackProp => {
         const placed: IPlaygroundComposition.IObject | undefined = objects.find(
@@ -183,17 +223,37 @@ export namespace ScenePlayer {
           { target: group, offset },
         ];
         const lights: ((seconds: number) => void)[] = [];
-        if (placed !== undefined) {
-          const archetype: SceneArchetype.Model = SceneArchetype.model(placed);
+        if (placed !== undefined && !waterSubjects.has(subject) && cloth?.subject !== subject) {
+          const archetype: SceneArchetype.Model = SceneArchetype.drawn(
+            placed,
+            take.figures,
+          );
+          const fracture = fractures.get(subject);
           const model: IAutoMovieRenderModelObject =
-            AutoMovieRenderSceneLayout.buildModel(archetype);
+            AutoMovieRenderSceneLayout.buildModel(withSceneFractureParts(archetype, fracture));
+          if (fracture !== undefined && !("partition" in fracture)) {
+            const intact = archetype.parts.map(({ id }) => model.parts.get(id)!);
+            const shards = fracture.parts.map(({ id }) => model.parts.get(id)!);
+            const visibleFrom: number = "impact" in fracture ? fracture.impact : fracture.from;
+            replacements.push((seconds): void => {
+              const broken = seconds >= visibleFrom;
+              for (const part of intact) part.visible = !broken;
+              for (const part of shards) part.visible = broken;
+            });
+          }
+          const hidden = hiddenParts.get(subject);
+          if (hidden !== undefined) {
+            const rest = model.parts.get(hidden);
+            if (rest !== undefined) rest.visible = false;
+          }
           group.add(model.object);
           bindings = bindScenePropTargets(order, offset, group, model.parts);
-          for (const light of record.practicalLights ?? [])
-            if (light.prop === subject)
-              lights.push(
-                scenePracticalLight(group, archetype, take.timeline, light),
-              );
+          for (const light of lightsByProp.get(subject) ?? []) {
+            const binding = scenePracticalLight(group, archetype, take.timeline, light);
+            if (binding.success) lights.push(binding.value);
+            else lightErrors.push(...binding.errors);
+          }
+          lightsByProp.delete(subject);
           disposers.push(
             AutoMovieRenderSceneResource.createSubtreeRetirement(model.object),
           );
@@ -202,18 +262,40 @@ export namespace ScenePlayer {
         return { bindings, lights };
       },
     );
+    for (const prop of lightsByProp.keys())
+      lightErrors.push({
+        domain: "constraint", kind: "type", severity: "error",
+        path: "practicalLights.prop", value: prop, location: { subject: prop },
+        expected: "a placed prop with a supported emitter",
+        reason: `No displayed prop named "${prop}" can host this practical light`,
+        fix: "Choose a displayed prop with a fixed emitter.",
+      });
 
     // One workspace row for every prop entry a seek decodes.
     const propTransform: SceneTrack.ITransform = {
-      position: [0, 0, 0],
-      rotation: [0, 0, 0, 1],
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
     };
+    let filmTime: number = 0;
     function seek(seconds: number): void {
+      filmTime = seconds;
       reader.seek(seconds);
       poseSceneFigures(reader, figures);
       poseSceneProps(reader, props, seconds, propTransform);
+      for (const replace of replacements) replace(seconds);
+      if (drawWater !== undefined || clothDrape !== undefined) {
+        const frame: number = AutoMovieRenderFrameGrid.nearest(
+          seconds, take.duration, track.fps, track.frames - 1,
+        );
+        drawWater?.(frame);
+        if (clothDrape !== undefined && frame !== drawnCloth) {
+          clothDrape.update(softFrame(frame));
+          drawnCloth = frame;
+        }
+      }
     }
     poseSceneProps(reader, props, 0, propTransform);
+    for (const replace of replacements) replace(0);
 
     // Start with the drawn bodies and props, then include every recorded
     // position. Interpolated positions lie between the recorded endpoints.
@@ -225,6 +307,22 @@ export namespace ScenePlayer {
       figures.length,
       reflect,
     );
+    const point: THREE.Vector3 = new THREE.Vector3();
+    for (const water of take.water ?? []) {
+      for (const { bounds } of water.surfaces)
+        if (bounds !== null) {
+          box.expandByPoint(point.set(bounds.min.x, bounds.min.y, bounds.min.z));
+          box.expandByPoint(point.set(bounds.max.x, bounds.max.y, bounds.max.z));
+        }
+      for (const spray of water.spray ?? [])
+        for (const { position } of spray?.particles ?? [])
+          box.expandByPoint(point.set(position.x, position.y, position.z));
+    }
+    for (const { bounds } of cloth?.frames ?? [])
+      if (bounds !== null) {
+        box.expandByPoint(point.set(bounds.min.x, bounds.min.y, bounds.min.z));
+        box.expandByPoint(point.set(bounds.max.x, bounds.max.y, bounds.max.z));
+      }
     box.min.y = Math.min(0, box.min.y);
     const centre: THREE.Vector3 = box.getCenter(new THREE.Vector3());
     const floor: THREE.Box3 = box.clone().expandByScalar(1);
@@ -309,12 +407,39 @@ export namespace ScenePlayer {
     }
     frame(record.camera.view);
 
-    return {
+    const warnings = take.warnings ?? prior?.warnings ?? [];
+    const errors = [...(prior?.errors ?? []), ...lightErrors];
+    const refusal = lightErrors.length === 0 ? prior : prior === undefined
+      ? playgroundRefusal(lightErrors, warnings)
+      : {
+          ...prior,
+          message: `${prior.message}\n${playgroundRefusal(lightErrors).message}`,
+          errors,
+        };
+    const overlay = [...errors, ...warnings].some(({ location }) => location?.point !== undefined)
+      ? AutoMovieRenderInspectionOverlay.createDiagnosticOverlay()
+      : undefined;
+    if (overlay !== undefined) disposers.push(overlay.dispose);
+
+    const value: IScenePlayer = {
       scene,
       camera,
       duration: take.duration,
       fps: track.fps,
       timeline: take.timeline,
+      ...(refusal === undefined ? {} : { refusal }),
+      ...(warnings.length === 0 ? {} : { warnings }),
+      ...(overlay === undefined ? {} : {
+        render: (width: number, height: number, draw: () => void): void => {
+          overlay.render({
+            scene, filmTime, width, height, stroke: 2, render: draw,
+            holdMotionWitnesses: true,
+            validation: errors.length === 0
+              ? { success: true, value: take, warnings }
+              : { success: false, value: take, errors, warnings },
+          });
+        },
+      }),
       centre: centre.toArray() as [number, number, number],
       seek,
       frame,
@@ -322,5 +447,6 @@ export namespace ScenePlayer {
         AutoMovieRenderSceneRenderMode.restoreState(disposers);
       }),
     };
+    return refusal === undefined ? { success: true, value } : { success: false, value, refusal };
   }
 }

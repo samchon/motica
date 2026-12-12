@@ -38,7 +38,13 @@ export namespace IAutoMovieFitSubdivisionRegions {
     /** Joined original controls and indexed face-varying UV topology, metres. */
     cage: IAutoMovieSubdivisionCage;
 
-    /** Whole refinement levels from 2 through 6, inclusive. Defaults to 2. */
+    /**
+     * Whole refinement levels from 2 through 6, inclusive. Defaults to 2.
+     *
+     * @minimum 2
+     * @maximum 6
+     * @multipleOf 1
+     */
     levels?: number;
 
     /**

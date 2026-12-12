@@ -3,10 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeClimbingRope } from "../../gym/AutoMovieArchetypeClimbingRope";
 import { CLIMBING_ROPE_BANDS } from "./CLIMBING_ROPE_BANDS";
 import { CLIMBING_ROPE_UNITS } from "./CLIMBING_ROPE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A climbing rope hanging from an overhead anchor, as in a gym or from a
@@ -23,24 +25,27 @@ import { CLIMBING_ROPE_UNITS } from "./CLIMBING_ROPE_UNITS";
  * @param seed The seed that draws every dimension left free inside its band;
  *   absent, each takes the middle of its band.
  * @returns The rope.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band.
  */
 export function createClimbingRope(
   params: AutoMovieArchetypeClimbingRope.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeClimbingRope.Affordance,
   AutoMovieArchetypeClimbingRope.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeClimbingRope.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeClimbingRope.Dimension>(
       "climbingRope",
       CLIMBING_ROPE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeClimbingRope.Dimension, number> =
     draw.dimensions(CLIMBING_ROPE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const length: number = Math.min(d.length, d.anchor);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeClimbingRope.Affordance,
@@ -71,5 +76,5 @@ export function createClimbingRope(
     length,
     radius: d.diameter / 2,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -4,7 +4,7 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type { ConstructionKnownPortVector } from "./ConstructionKnownPortVector";
 import { constructionKnownPortChartPoint } from "./constructionKnownPortChartPoint";
 
@@ -16,20 +16,20 @@ export function constructionKnownPortPullback(
   side: IAutoMovieConstructionKnownPortSide,
   u: number,
   v: number,
-): IAutoMovieSolidSurface.IJet {
+): ReturnType<IAutoMovieSolidSurface["jet"]> {
   const map: IAutoMovieConstructionKnownPortSource.IJet | null = side.map.jet(
     u,
     v,
   );
   if (map === null)
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry("construction",
       "A known port has unavailable actual chart total2.",
     );
-  constructionKnownPortChartPoint(side.field, map!.p);
-  const field: IAutoMovieSolidSurface.IJet = side.field.jet(
-    map!.p[0],
-    map!.p[1],
-  );
+  const admission = constructionKnownPortChartPoint(side.field, map.p);
+  if (!admission.success) return admission;
+  const source = side.field.jet(map.p[0], map.p[1]);
+  if (!source.success) return source;
+  const field = source.value;
 
   /*
    * First-order pullback preserves actual map direction and scale.
@@ -57,11 +57,14 @@ export function constructionKnownPortPullback(
     ) as ConstructionKnownPortVector;
   }
   return {
-    p: [...field.p],
-    u: first(map!.u),
-    v: first(map!.v),
-    uu: second(map!.u, map!.u, map!.uu),
-    uv: second(map!.u, map!.v, map!.uv),
-    vv: second(map!.v, map!.v, map!.vv),
+    success: true,
+    value: {
+      p: [...field.p],
+      u: first(map.u),
+      v: first(map.v),
+      uu: second(map.u, map.u, map.uu),
+      uv: second(map.u, map.v, map.uv),
+      vv: second(map.v, map.v, map.vv),
+    },
   };
 }

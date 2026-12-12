@@ -3,7 +3,9 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { AutoMovieArchetypeKayakPaddle } from "../../vehicles/AutoMovieArchetypeKayakPaddle";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { KAYAK_PADDLE_BANDS } from "./KAYAK_PADDLE_BANDS";
 import { KAYAK_PADDLE_UNITS } from "./KAYAK_PADDLE_UNITS";
 import { drawPaddleBlade } from "./drawPaddleBlade";
@@ -16,25 +18,27 @@ import { tipPaddleBlade } from "./tipPaddleBlade";
  * @param params Optional scene ID and fixed values within each dimension's
  *   band.
  * @param seed Draws within each free dimension's band. Omit for midpoints.
- * @returns The paddle.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @returns The paddle or independent invalid-dimension findings.
  */
 export function createKayakPaddleArchetype(
   params: AutoMovieArchetypeKayakPaddle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeKayakPaddle.Affordance,
   AutoMovieArchetypeKayakPaddle.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeKayakPaddle.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "kayakPaddle",
       KAYAK_PADDLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeKayakPaddle.Dimension, number> =
     draw.dimensions(KAYAK_PADDLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeKayakPaddle.Affordance,
     AutoMovieArchetypeKayakPaddle.Dimension
@@ -83,5 +87,5 @@ export function createKayakPaddleArchetype(
     );
     tipPaddleBlade(builder, `${side}Tip`, sign * half, sign, d.bladeWidth);
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

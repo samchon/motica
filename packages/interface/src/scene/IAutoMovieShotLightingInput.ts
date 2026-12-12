@@ -1,4 +1,6 @@
 import type { IAutoMovieClip } from "../core/IAutoMovieClip";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieLight } from "./IAutoMovieLight";
 
 /**
@@ -14,4 +16,12 @@ export interface IAutoMovieShotLightingInput {
 
   /** The instant to evaluate, in shot-local seconds. */
   seconds: number;
+}
+
+export namespace IAutoMovieShotLightingInput {
+  /**
+   * The sampled lights in staging order. Failure retains the lights after
+   * independently usable animation writes and reports the refused inputs.
+   */
+  export type IResult = IAutoMovieResult<IAutoMovieLight[], IAutoMovieConstraintError>;
 }

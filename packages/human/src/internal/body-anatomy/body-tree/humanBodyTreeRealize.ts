@@ -53,6 +53,7 @@ export function humanBodyTreeRealize(
         level: 3,
         contract: d.contract,
         detail: d.detail,
+        ...(d.findings === undefined ? {} : { findings: d.findings }),
       }),
     ),
   );

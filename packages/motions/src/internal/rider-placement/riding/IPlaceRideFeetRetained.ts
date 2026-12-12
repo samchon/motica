@@ -2,6 +2,8 @@ import { type AutoMovieEngineRigidCarrierSample } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -30,5 +32,5 @@ export interface IPlaceRideFeetRetained {
   at(
     t: number,
     sample?: AutoMovieEngineRigidCarrierSample.IRead,
-  ): IAutoMovieHumanLimbGoal;
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, IAutoMovieHumanLimbGoal | null>;
 }

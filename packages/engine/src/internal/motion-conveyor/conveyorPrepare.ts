@@ -14,13 +14,10 @@ import { prepareOrientation } from "./prepareOrientation";
  */
 export function conveyorPrepare(
   props: IAutoMovieMotionConveyor.IProps,
-): IAutoMovieMotionConveyor.ISuccess | IAutoMovieMotionConveyor.IFailure {
+): IAutoMovieMotionConveyor.IResult {
   const path: readonly IAutoMovieVector3[] = props.path;
   if (path.length < 2)
-    return {
-      success: false,
-      reason: `a closed path needs two vertices, not ${path.length}`,
-    };
+    return refuse(path.length, `a closed path needs two vertices, not ${path.length}`);
   const segments: ISegment[] = [];
   let length: number = 0;
   const rotation: (step: IAutoMovieVector3, span: number) => IAutoMovieQuaternion =
@@ -46,7 +43,7 @@ export function conveyorPrepare(
     length = end;
   }
   if (length <= 0)
-    return { success: false, reason: "the closed path has no length" };
+    return refuse(path.length, "the closed path has no length");
   return {
     success: true,
     value: {
@@ -62,4 +59,21 @@ export function conveyorPrepare(
       }),
     },
   };
+
+  function refuse(value: number, reason: string): IAutoMovieMotionConveyor.IResult {
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        path: "$input.path",
+        value,
+        expected: "a closed path through two distinct vertices",
+        reason,
+        fix: "give the band's closed path through at least two distinct vertices",
+      }],
+    };
+  }
 }

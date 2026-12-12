@@ -14,6 +14,11 @@ export interface IAutoMovieMotionHumanRangeScaled {
   /** The level. */
   level: AutoMovieMotionHumanRangeLevel;
 
-  /** The factor, in [0.5, 1.5]. */
+  /**
+   * The factor, in [0.5, 1.5].
+   *
+   * @minimum 0.5
+   * @maximum 1.5
+   */
   scale: number;
 }

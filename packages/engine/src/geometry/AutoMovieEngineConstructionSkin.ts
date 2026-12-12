@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConstructionRealization,
   IAutoMovieConstructionState,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidMesh,
 } from "@automovie/interface";
@@ -27,7 +29,7 @@ export namespace AutoMovieEngineConstructionSkin {
     body: IAutoMovieSolidBody.IBody,
     state: IAutoMovieConstructionState.IState,
     open: readonly (readonly IAutoMovieSolidMesh.IOpen[])[],
-  ): void {
+  ): IAutoMovieResult<IAutoMovieSolidBody.IBody, IAutoMovieGeometryError> {
     return closeConstructionSkin(body, state, open);
   }
 

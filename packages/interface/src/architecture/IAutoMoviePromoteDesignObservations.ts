@@ -36,6 +36,9 @@ export namespace IAutoMoviePromoteDesignObservations {
     /**
      * Inclusive confidence floor in `[0, 1]`. Defaults to `1`, so nothing but a
      * certain reading promotes unless the caller consciously lowers the bar.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     minimumConfidence?: number;
   }

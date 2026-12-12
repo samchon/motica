@@ -1,7 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanTypeText,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 
 import type { BoardContext } from "./BoardContext";
 import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
@@ -12,17 +16,18 @@ import { placeBoard as humanTypingPassagePlaceBoard } from "./placeBoard";
  * side, where `AutoMovieArchetypeKeyboard.create` puts the typist.
  * Parameter context: The action's context.
  * Parameter subject: The keyboard's prop subject.
- * Returns: The home row's middle and the typist's heading.
- * When the prop declares no `homeRow` or `keys`, or
- * its key field is narrower than the letter rows.
+ * Returns the home row's middle and the typist's heading, or a finding when
+ * the keyboard has no suitable key field.
  */
 export function board(
   context: Pick<IAutoMovieMotionHumanActionContext, BoardContext>,
   subject: string,
-): IAutoMovieMotionHumanTypeText.IBoard {
-  return humanTypingPassagePlaceBoard(
-    context.prop(subject),
-    subject,
-    context.offset,
-  );
+): IAutoMovieResult<IAutoMovieMotionHumanTypeText.IBoard, IAutoMovieMotionError, null> {
+  const prop: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, subject);
+  if (!prop.success) return prop;
+  const place: ReturnType<typeof humanTypingPassagePlaceBoard> =
+    humanTypingPassagePlaceBoard(prop.value, subject, context.offset);
+  if (!place.success) return place;
+  return { ...place, value: place.value(prop.value.frame(context.offset)) };
 }

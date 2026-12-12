@@ -11,6 +11,7 @@ import type {
 import { overflowsBinary64 } from "../binary64/overflowsBinary64";
 import type { IAuthoredShot } from "../film-shared/IAuthoredShot";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
+import { toValidation } from "../validation-shared/toValidation";
 import type { RequiredEvent } from "./RequiredEvent";
 import { checkCutPropContinuity } from "./checkCutPropContinuity";
 import { sequenceEventTimeline } from "./sequenceEventTimeline";
@@ -301,7 +302,8 @@ export function cutSequence(
     },
   );
 
-  if (out.items.length > 0) return { success: false, violations: out.items };
+  const admitted: ReturnType<typeof out.toValidation> = out.toValidation();
+  if (!admitted.success) return admitted;
 
   const sequence: IAutoMovieSequence = {
     id: assemble.sequence.id,
@@ -370,6 +372,5 @@ export function cutSequence(
         shots.find((shot: IAutoMovieShot): boolean => shot.id === id)!,
       out,
     );
-  if (out.items.length > 0) return { success: false, violations: out.items };
-  return { success: true, sequence, runtime };
+  return toValidation(out.items, (): IAutoMovieCut.IData => ({ sequence, runtime }));
 }

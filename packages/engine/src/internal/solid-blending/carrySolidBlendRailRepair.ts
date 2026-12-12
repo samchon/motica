@@ -1,8 +1,12 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieSolidSurface,
+} from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector as Vector } from "../../geometry/AutoMovieEngineSolidVector";
 import type { ICarrySolidBlendRailChart } from "./ICarrySolidBlendRailChart";
-import type { ICarrySolidBlendRailRibbon } from "./ICarrySolidBlendRailRibbon";
+import type { BlendRailRibbonReader } from "./BlendRailRibbonReader";
 import { carrySolidBlendRailRibbon } from "./carrySolidBlendRailRibbon";
 import { carrySolidBlendRailSquare } from "./carrySolidBlendRailSquare";
 import { carrySolidBlendRailWeight } from "./carrySolidBlendRailWeight";
@@ -22,34 +26,43 @@ export function carrySolidBlendRailRepair(
   widths: readonly number[],
   startSign: number,
   endSign: number,
-): IAutoMovieSolidSurface | null {
-  const across = carrySolidBlendRailSquare(parent, from, widths, startSign);
-  const beyond = carrySolidBlendRailSquare(part, to, widths, endSign);
-  if (across === null || beyond === null) return null;
+): IAutoMovieResult<IAutoMovieSolidSurface | null, IAutoMovieGeometryError, null> {
+  const first = carrySolidBlendRailSquare(parent, from, widths, startSign);
+  if (!first.success) return first;
+  const last = carrySolidBlendRailSquare(part, to, widths, endSign);
+  if (!last.success) return last;
+  const across = first.value;
+  const beyond = last.value;
+  if (across === null || beyond === null)
+    return { success: true, value: null };
   // Hestenes' cross parameter reaches 0.4 at the other side of the strip.
-  const left: ICarrySolidBlendRailRibbon | null = carrySolidBlendRailRibbon(
+  const left: BlendRailRibbonReader | null = carrySolidBlendRailRibbon(
     parent,
     from,
     across,
     0.4,
   );
-  const right: ICarrySolidBlendRailRibbon | null = carrySolidBlendRailRibbon(
+  const right: BlendRailRibbonReader | null = carrySolidBlendRailRibbon(
     part,
     to,
     beyond,
     0.4,
   );
-  if (left === null || right === null) return null;
-  const jet = (u: number, c: number): IAutoMovieSolidSurface.IJet => {
+  if (left === null || right === null) return { success: true, value: null };
+  const jet: IAutoMovieSolidSurface["jet"] = (u, c) => {
     const s: number = u / span;
     if (s < 0 || s > 1) return strip.jet(u, c);
-    const a = left(s, c);
-    const b = right(1 - s, c);
+    const first = left(s, c);
+    if (!first.success) return first;
+    const last = right(1 - s, c);
+    if (!last.success) return last;
+    const a = first.value;
+    const b = last.value;
     const [w, d1, d2] = carrySolidBlendRailWeight(s);
     const d: number = d1 / span;
     const dd: number = d2 / (span * span);
     const dx = Vector.sub(b.p, a.p);
-    return {
+    return { success: true, value: {
       p: Vector.combine([
         [1 - w, a.p],
         [w, b.p],
@@ -78,7 +91,17 @@ export function carrySolidBlendRailRepair(
         [1 - w, a.vv],
         [w, b.vv],
       ]),
-    };
+    } };
   };
-  return { ...strip, jet, point: (u, v) => jet(u, v).p };
+  return {
+    success: true,
+    value: {
+      ...strip,
+      jet,
+      point: (u, v) => {
+        const sampled = jet(u, v);
+        return sampled.success ? { success: true, value: sampled.value.p } : sampled;
+      },
+    },
+  };
 }

@@ -5,12 +5,15 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanGuard,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedRoot,
   IAutoMovieMotionHumanPreparedTrack,
@@ -21,7 +24,6 @@ import {
   AutoMovieMotionHumanDefaults,
 } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import type { IHumanGuardFoot } from "../guard-footwork/IHumanGuardFoot";
@@ -31,6 +33,7 @@ import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrac
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import { HUMAN_GUARD_TURNED_JOINTS } from "./HUMAN_GUARD_TURNED_JOINTS";
 import { HUMAN_STANCE_STAY } from "./HUMAN_STANCE_STAY";
+import type { IHumanGuardPreparedPrefix } from "./IHumanGuardPreparedPrefix";
 import type { IHumanGuardStanceKey } from "./IHumanGuardStanceKey";
 import type { IHumanGuardStanceState } from "./IHumanGuardStanceState";
 import { prepareHumanGuardStanceRead } from "./prepareHumanGuardStanceRead";
@@ -40,12 +43,13 @@ import { readHumanGuardBounceTimes } from "./readHumanGuardBounceTimes";
 import { readHumanGuardForm } from "./readHumanGuardForm";
 import { readHumanGuardHeading } from "./readHumanGuardHeading";
 import { readHumanGuardStance } from "./readHumanGuardStance";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Form the guard with its stance, root and joint keys. */
 export function prepareHumanGuardTake<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGuard.ITake<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IHumanGuardPreparedPrefix | null> {
   const start: number = props.phases.time(props.start);
   const formed: number = props.phases.time(props.end);
   const end: number =
@@ -53,7 +57,7 @@ export function prepareHumanGuardTake<Instant extends string>(
       ? props.phases.end
       : props.phases.time(props.holdEnd);
   if (formed <= start || end < formed)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: formed <= start ? "to" : "until",
       value: formed <= start ? props.end : props.holdEnd,
@@ -66,23 +70,19 @@ export function prepareHumanGuardTake<Instant extends string>(
       },
       reason: `the stance forms from ${start} s to ${formed} s and holds to ${end} s`,
       fix: "set the stance after it starts forming, and hold it no shorter than that",
-    });
+    }, context.offset + (formed <= start ? formed : end));
   const read: IAutoMovieMotionHumanGuard.IStance = readHumanGuardStance(
     context,
   );
   const entry: IAutoMovieMotionHumanActionContext["entry"] = context.entry;
-  const line: number =
-    props.facing !== undefined
-      ? readHumanGuardHeading(
-          AutoMovieEngineVector3.subtract(
-            AutoMovieMotionHumanFrame.prepareAt(context, {
-              target: props.facing,
-            })(start).position,
-            entry.posture.root,
-          ),
-          entry.posture.yaw,
-        )
-      : readHumanGuardHeading(read.line, entry.posture.yaw);
+  const facing: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> | undefined = props.facing === undefined
+    ? undefined
+    : AutoMovieMotionHumanFrame.prepareAt(context, { target: props.facing })(start);
+  if (facing !== undefined && !facing.success) return facing;
+  const line: number = readHumanGuardHeading(
+    facing === undefined ? read.line : AutoMovieEngineVector3.subtract(facing.value.position, entry.posture.root),
+    entry.posture.yaw,
+  );
   const clearance: IAutoMovieMotionHumanDefault.INumbered = AutoMovieMotionHumanDefaults.number(
     context,
     { key: "step.clearance" },
@@ -93,7 +93,7 @@ export function prepareHumanGuardTake<Instant extends string>(
     0.5,
   );
   // This performer's stance in this take, read once.
-  const { form, variations } = readHumanGuardForm(context);
+  const { form, variations }: ReturnType<typeof readHumanGuardForm> = readHumanGuardForm(context);
   const placed: Record<AutoMovieHumanSide, IAutoMovieMotionHumanFoot.IPlacement> =
     prepareHumanStanceFeet(context.body, lead, form.length)(line, centre);
   const turned: number = line + (lead === "left" ? -form.turn : form.turn);
@@ -145,7 +145,7 @@ export function prepareHumanGuardTake<Instant extends string>(
     (time: number): IHumanGuardStanceKey => ({ time, posture: stoodAt(time) }),
   );
   const head: IAutoMovieMotionHumanPreparedTrack[] = HUMAN_GUARD_TURNED_JOINTS.map(
-    ({ bone, angles }): IAutoMovieMotionHumanPreparedTrack => {
+    ({ bone, angles }: (typeof HUMAN_GUARD_TURNED_JOINTS)[number]): IAutoMovieMotionHumanPreparedTrack => {
       const [f, a, w] = angles(entry.posture) ?? [0, 0, 0];
       return prepareHumanJointTrack({
         ...window,
@@ -191,7 +191,7 @@ export function prepareHumanGuardTake<Instant extends string>(
     },
   ];
   const planned: readonly IHumanGuardFoot[] = feet.map(
-    ({ side, leaves, lands, step }): IHumanGuardFoot =>
+    ({ side, leaves, lands, step }: (typeof feet)[number]): IHumanGuardFoot =>
       !leaves.planted ||
       AutoMovieEngineVector3.distance(leaves.ankle, lands.ankle) >
         HUMAN_STANCE_STAY
@@ -199,17 +199,25 @@ export function prepareHumanGuardTake<Instant extends string>(
         : { side, leaves, lands: leaves },
   );
   const duration: number = props.phases.end;
-  return prepareHumanPart({
-    tracks: [
-      root,
-      ...head,
-      ...planned.map(
-        (foot: IHumanGuardFoot): IAutoMovieMotionHumanPreparedTrack =>
-          prepareHumanGuardFoot(context, foot, root, clearance.value),
-      ),
-    ],
-    contacts: planned.flatMap(
-      ({ side, step }): IAutoMovieMotionHumanPreparedContact[] => [
+  const feetTracks: ReturnType<typeof prepareHumanGuardFoot>[] = planned.map(
+    (foot: IHumanGuardFoot): ReturnType<typeof prepareHumanGuardFoot> =>
+      prepareHumanGuardFoot(context, foot, root, clearance.value),
+  );
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(facing?.warnings ?? [])];
+  const legs: IAutoMovieMotionHumanPreparedLimb[] = [];
+  for (const foot of feetTracks) {
+    warnings.push(...(foot.warnings ?? []));
+    if (!foot.success) errors.push(...foot.errors);
+    if (foot.value !== null) legs.push(foot.value);
+  }
+  const notices: Pick<ReturnType<typeof prepareHumanGuardFoot>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  if (legs.length !== planned.length) return { success: false, value: null, errors, ...notices };
+  const through: number = Math.min(end, ...legs.map((track: IAutoMovieMotionHumanPreparedLimb): number => track.end));
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [root, ...head, ...legs];
+  const contacts: IAutoMovieMotionHumanPreparedContact[] = planned.flatMap(
+      ({ side, step }: IHumanGuardFoot): IAutoMovieMotionHumanPreparedContact[] => [
         ...(step === undefined || side === airborne || step.start <= 0
           ? []
           : [
@@ -229,8 +237,20 @@ export function prepareHumanGuardTake<Instant extends string>(
           support: { kind: "ground" },
         },
       ],
-    ),
-    defaults: [clearance.use],
-    variations,
-  });
+    );
+  if (errors.length > 0) {
+    if (through <= start) return { success: false, value: null, errors, ...notices };
+    const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+      tracks: tracks.filter((track: IAutoMovieMotionHumanPreparedTrack): boolean => track.start < through)
+        .map((track: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack => ({ ...track, end: Math.min(track.end, through) })),
+      contacts: contacts.filter((contact: IAutoMovieMotionHumanPreparedContact): boolean => contact.start * duration < through)
+        .map((contact: IAutoMovieMotionHumanPreparedContact): IAutoMovieMotionHumanPreparedContact => ({ ...contact, start: contact.start * duration / through, end: Math.min(1, contact.end * duration / through) })),
+      defaults: [clearance.use],
+      variations,
+    });
+    return { success: false, value: { ...value, end: through }, errors, ...notices };
+  }
+  return { success: true, value: prepareHumanPart({
+    tracks, contacts, defaults: [clearance.use], variations,
+  }), ...notices };
 }

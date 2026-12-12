@@ -57,19 +57,12 @@ function decode(
   seconds: number,
 ): SceneTrack.ITransform {
   const into: SceneTrack.ITransform = {
-    position: [0, 0, 0],
-    rotation: [0, 0, 0, 1],
+    position: { x: 0, y: 0, z: 0 },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
   };
   reader.seek(seconds);
   reader.read(0, into);
   return into;
-}
-
-function same(actual: readonly number[], expected: readonly number[]): void {
-  assert.equal(actual.length, expected.length);
-  actual.forEach((value: number, i: number): void =>
-    assert.ok(Object.is(value, expected[i]), `${i}: ${value} vs ${expected[i]}`),
-  );
 }
 
 describe("SceneTrack.prepare", () => {
@@ -86,8 +79,8 @@ describe("SceneTrack.prepare", () => {
 
     // Repeated, reversed, shuffled and interleaved seeks.
     const into: SceneTrack.ITransform = {
-      position: [0, 0, 0],
-      rotation: [0, 0, 0, 1],
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
     };
     for (const seconds of [0, 0.25, 0.25, 1.25, 0.875, 0.5, -1, 9, 0.1, 1])
       for (let repeat: number = 0; repeat < 3; repeat++) {
@@ -107,8 +100,8 @@ describe("SceneTrack.prepare", () => {
     const reader: SceneTrack.IReader = SceneTrack.prepare(counted(none()));
     for (const seconds of [-1, 0]) {
       const read: SceneTrack.ITransform = decode(reader, seconds);
-      same(read.position, [0, 0, 0]);
-      same(read.rotation, [0, 0, 0, 1]);
+      assert.deepEqual(read.position, { x: 0, y: 0, z: 0 });
+      assert.deepEqual(read.rotation, { x: 0, y: 0, z: 0, w: 1 });
     }
   });
 
@@ -118,40 +111,40 @@ describe("SceneTrack.prepare", () => {
       0.25,
     );
     // Frame 0.5: half of (1000, -2000, 500) mm.
-    same(read.position, [0.5, -1, 0.25]);
-    same(read.rotation, [0, 0, 0, 1]);
+    assert.deepEqual(read.position, { x: 0.5, y: -1, z: 0.25 });
+    assert.deepEqual(read.rotation, { x: 0, y: 0, z: 0, w: 1 });
   });
 
   test("stretches the shortened last interval to the exact end", () => {
     const reader: SceneTrack.IReader = SceneTrack.prepare(counted(none()));
     // 0.875 s lies half way through the last interval [0.5, 1.25].
     const middle: SceneTrack.ITransform = decode(reader, 0.875);
-    same(middle.position, [1.25, -1, 0.25]);
+    assert.deepEqual(middle.position, { x: 1.25, y: -1, z: 0.25 });
     // Half way from the identity to a 90° turn about z is a 45° turn.
     const half: number = Math.PI / 8;
-    assert.ok(Math.abs(middle.rotation[2] - Math.sin(half)) < 1e-4);
-    assert.ok(Math.abs(middle.rotation[3] - Math.cos(half)) < 1e-4);
+    assert.ok(Math.abs(middle.rotation.z - Math.sin(half)) < 1e-4);
+    assert.ok(Math.abs(middle.rotation.w - Math.cos(half)) < 1e-4);
     assert.ok(
-      Math.abs(Math.hypot(...middle.rotation) - 1) < 1e-15,
+      Math.abs(Math.hypot(middle.rotation.x, middle.rotation.y, middle.rotation.z, middle.rotation.w) - 1) < 1e-15,
       "a unit quaternion",
     );
 
     for (const seconds of [1.25, 9]) {
       const end: SceneTrack.ITransform = decode(reader, seconds);
-      same(end.position, [1.5, 0, 0]);
-      assert.equal(end.rotation[2], end.rotation[3]);
-      assert.ok(Math.abs(end.rotation[3] - Math.SQRT1_2) < 1e-15);
+      assert.deepEqual(end.position, { x: 1.5, y: 0, z: 0 });
+      assert.equal(end.rotation.z, end.rotation.w);
+      assert.ok(Math.abs(end.rotation.w - Math.SQRT1_2) < 1e-15);
     }
   });
 
   test("decodes the same bits for a second however it is reached", () => {
     const reader: SceneTrack.IReader = SceneTrack.prepare(counted(none()));
     const first: SceneTrack.ITransform = decode(reader, 0.875);
-    const expected: number[] = [...first.position, ...first.rotation];
+    const expected: SceneTrack.ITransform = first;
     for (const before of [1.25, 0, 0.3, 0.875, -2]) {
       decode(reader, before);
       const again: SceneTrack.ITransform = decode(reader, 0.875);
-      same([...again.position, ...again.rotation], expected);
+      assert.deepEqual(again, expected);
     }
   });
 
@@ -162,13 +155,13 @@ describe("SceneTrack.prepare", () => {
     early.seek(0.25);
     late.seek(1.25);
     const into: SceneTrack.ITransform = {
-      position: [0, 0, 0],
-      rotation: [0, 0, 0, 1],
+      position: { x: 0, y: 0, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
     };
     early.read(0, into);
-    same(into.position, [0.5, -1, 0.25]);
+    assert.deepEqual(into.position, { x: 0.5, y: -1, z: 0.25 });
     late.read(0, into);
-    same(into.position, [1.5, 0, 0]);
+    assert.deepEqual(into.position, { x: 1.5, y: 0, z: 0 });
   });
 
   test("clamps a fixed-rate track to its frames", () => {
@@ -182,8 +175,8 @@ describe("SceneTrack.prepare", () => {
       orders: [["frame"]],
       values,
     });
-    same(decode(reader, 0.125).position, [1, 0, 0]);
-    same(decode(reader, 3).position, [2, 0, 0]);
+    assert.deepEqual(decode(reader, 0.125).position, { x: 1, y: 0, z: 0 });
+    assert.deepEqual(decode(reader, 3).position, { x: 2, y: 0, z: 0 });
   });
 });
 
@@ -191,32 +184,53 @@ describe("SceneTrack.encode", () => {
   test("widens to 32-bit values past ±32.767 m and decodes the stored millimetre", () => {
     function track(x: number): SceneTrack.ITrack {
       const orders: string[][] = [["frame"]];
+      const encoded = SceneTrack.encode(
+        [[[{ bone: "frame", position: { x, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: -1 } }]]],
+        orders,
+      );
+      assert(encoded.success);
       return {
         fps: 1,
         frames: 1,
         orders,
-        values: SceneTrack.encode(
-          [[[{ bone: "frame", position: [x, 0, 0], rotation: [0, 0, 0, -1] }]]],
-          orders,
-        ),
+        values: encoded.value.values,
       };
     }
     const compact: SceneTrack.ITrack = track(32.767);
     assert.ok(compact.values instanceof Int16Array);
-    same(decode(SceneTrack.prepare(compact), 0).position, [32.767, 0, 0]);
+    assert.deepEqual(decode(SceneTrack.prepare(compact), 0).position, { x: 32.767, y: 0, z: 0 });
 
     const wide: SceneTrack.ITrack = track(-32.768);
     assert.ok(wide.values instanceof Int32Array);
-    same(decode(SceneTrack.prepare(wide), 0).position, [-32.768, 0, 0]);
+    assert.deepEqual(decode(SceneTrack.prepare(wide), 0).position, { x: -32.768, y: 0, z: 0 });
     // q and -q are one rotation; the stored one has w ≥ 0.
-    same(decode(SceneTrack.prepare(wide), 0).rotation, [0, 0, 0, 1]);
+    assert.deepEqual(decode(SceneTrack.prepare(wide), 0).rotation, { x: 0, y: 0, z: 0, w: 1 });
+  });
+
+  test("returns only complete frames when a later coordinate cannot be packed", () => {
+    const frame = (x: number): SceneTrack.IPlacement[][] => [[{
+      bone: "frame", position: { x, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 },
+    }]];
+    const outcome = SceneTrack.encode([frame(1), frame(2), frame(3_000_000)], [["frame"]], {
+      subjects: ["object"], time: (index) => index / 2,
+    });
+    assert(!outcome.success && outcome.value !== null);
+    assert.equal(outcome.value.frames, 2);
+    assert.equal(outcome.value.values.length, 2 * SceneTrack.STRIDE);
+    assert.equal(outcome.value.values[SceneTrack.STRIDE], 2 * SceneTrack.POSITION_SCALE);
+    assert.equal(outcome.errors[0]?.path, "track.frames[2].groups[0].frame.position.x");
+    assert.deepEqual(outcome.errors[0]?.location, {
+      subject: "object", filmTime: 1, point: { x: 3_000_000, y: 0, z: 0 },
+    });
+    const refused = SceneTrack.encode([frame(NaN)], [["frame"]]);
+    assert(!refused.success && refused.value === null);
   });
 
   test("refuses a frame whose entries differ from the group's order", () => {
     assert.throws(
       () =>
         SceneTrack.encode(
-          [[[{ bone: "hips", position: [0, 0, 0], rotation: [0, 0, 0, 1] }]]],
+          [[[{ bone: "hips", position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }]]],
           [["frame"]],
         ),
       /other entries than its order/,

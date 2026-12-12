@@ -19,12 +19,12 @@ export function readReviewOptions(
 }
 
 /**
- * The longest Inspector recording in wall-clock seconds, one day.
+ * The longest inspector recording in wall-clock seconds, one day.
  */
 const LONGEST: number = 86_400;
 
 /**
- * Record only a loopback HTTP Inspector for a finite wall-clock duration.
+ * Record only a loopback HTTP inspector for a finite wall-clock duration.
  */
 function inspectorOptions(
   values: ReadonlyMap<string, string>,
@@ -74,7 +74,7 @@ function fileOptions(
 ): AutoMovieCliReviewTypes.FileOperation {
   if (values.has("url") || values.has("seconds"))
     throw new Error(
-      "Review --url and --seconds apply only to Inspector recording",
+      "Review --url and --seconds apply only to inspector recording",
     );
   const file: string | null = values.get("file") ?? null;
   const mark: string | null = values.get("mark") ?? null;
@@ -89,7 +89,7 @@ function fileOptions(
   const requested: AutoMovieCliReviewTypes.FileOptions["requested"] =
     at !== null ? { from: at, to: null } : from !== null ? { from, to } : null;
   if (requested !== null && file === null)
-    throw new Error("Review a new position with --file");
+    throw new Error("Review --at, --from and --to need --file");
   if (mark === null && (requested === null || note === null))
     throw new Error(
       "A new review mark needs --at or --from and --to, and --note",

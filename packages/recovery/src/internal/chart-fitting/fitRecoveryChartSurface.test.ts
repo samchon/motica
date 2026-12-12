@@ -18,7 +18,9 @@ const square: Input = {
 };
 
 test("registers the four sides and recovers a planar square in physical millimetres", (): void => {
-  const result = fitRecoveryChartSurface(square);
+  const fitted = fitRecoveryChartSurface(square);
+  assert.ok(fitted.success);
+  const result = fitted.value;
   assert.ok(result.qualified, result.joint.diagnostics.join("\n"));
   assert.deepEqual(result.map.parameters, [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]);
   assert.deepEqual(result.partition, { u: [0, 1], v: [0, 1] });
@@ -44,6 +46,10 @@ test("refuses incomplete and inconsistent boundary registration before fitting",
     [{ maxPatches: 8 }, /Boundary collar exceeds maxLeaves/],
     [{ maxObservationRows: 48 }, /Area-observation and refinement budgets/],
   ];
-  for (const [changes, error] of cases)
-    assert.throws(() => fitRecoveryChartSurface({ ...square, ...changes }), error);
+  for (const [changes, error] of cases) {
+    const result = fitRecoveryChartSurface({ ...square, ...changes });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.match(result.errors[0]!.reason, error);
+  }
 });

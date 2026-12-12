@@ -48,17 +48,18 @@ describe("bindRecoverySavedSectionCuts", (): void => {
       exactCoordinateAliases: false,
       sourceLineage: lineage,
     };
-    return bindRecoverySavedSectionCuts({ saved, contours: raw, prepared, checkpoint: (): void => {} });
+    return bindRecoverySavedSectionCuts({ saved, contours: raw, prepared, checkpoint: (): undefined => undefined });
   }
   function refusal(lineage: IAutoMovieRecoverySourceLineage[], raw?: IAutoMovieMeshPlaneContour[]): string {
     const result = bind(lineage, raw);
     assert.ok(!result.success);
-    return result.diagnostic;
+    assert.equal(result.value, null);
+    return result.errors[0]!.reason;
   }
 
   test("binds the saved closed loop to the fresh cut's face support", (): void => {
     const result = bind([closed]);
-    assert.ok(result.success);
+    assert.ok(result.success && result.value !== null);
     const [lineage] = result.value.sourceLineage;
     assert.ok(lineage !== undefined);
     assert.deepEqual(
@@ -74,7 +75,7 @@ describe("bindRecoverySavedSectionCuts", (): void => {
 
   test("leaves a failed publication's closure uncompared", (): void => {
     const result = bind([{ ...closed, publication: { success: false, type: "failed", diagnostic: "fit refused" } }]);
-    assert.ok(result.success);
+    assert.ok(result.success && result.value !== null);
     assert.equal(result.value.rawContours[0]?.savedClosureCompared, false);
   });
 

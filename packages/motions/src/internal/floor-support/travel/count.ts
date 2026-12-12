@@ -1,11 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanLogRoll,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * The half turns: the count, or as many as bring the pelvis nearest the
@@ -18,12 +18,12 @@ export function count(
   step: number,
   pelvis: IAutoMovieVector3,
   travel: IAutoMovieVector3,
-): number {
-  if (p.type === "halfTurns") return p.halfTurns;
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  if (p.type === "halfTurns") return { success: true, value: p.halfTurns };
   const along: number =
     (p.to.x - pelvis.x) * travel.x + (p.to.z - pelvis.z) * travel.z;
   if (along <= step / 2)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "to",
       value: p.to,
@@ -31,11 +31,12 @@ export function count(
       fix: "name a place farther along the side rolled toward",
     });
   const raw: number = Math.max(1, Math.round(along / step));
-  if (p.end === undefined) return raw;
+  if (p.end === undefined) return { success: true, value: raw };
   const flips: boolean = (p.end === "supine") !== Math.abs(turn) < 90;
-  if ((raw % 2 === 1) === flips) return raw;
-  return raw - 1 >= 1 &&
+  if ((raw % 2 === 1) === flips) return { success: true, value: raw };
+  const value: number = raw - 1 >= 1 &&
     Math.abs(along - (raw - 1) * step) <= Math.abs(along - (raw + 1) * step)
     ? raw - 1
     : raw + 1;
+  return { success: true, value };
 }

@@ -1,4 +1,4 @@
-import { throwsError, vclose } from "@automovie/config";
+import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
@@ -10,6 +10,8 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanTrunkPoseBow } from "./humanTrunkPoseBow";
 
@@ -30,10 +32,10 @@ describe("humanTrunkPoseBow", async () => {
     );
 
   test("writes the peak pitch times the clamped weight on the root and the trunk, the hips still", () => {
-    const bow: IAutoMovieMotionHumanPrimitive = humanTrunkPoseBow(
+    const bow: IAutoMovieMotionHumanPrimitive = requireMotionValue(humanTrunkPoseBow(
       { body, standing, peak: 40, start: 0, end: 2, weight: (seconds: number): number => seconds },
       null,
-    );
+    ));
     // Weight 0.5 gives half the peak; weight 2 clamps to 1, the whole peak.
     assert.equal(bow.write(standing, 0.5).pitch, 20);
     const full: IAutoMovieMotionHumanPosture = bow.write(standing, 2);
@@ -43,14 +45,23 @@ describe("humanTrunkPoseBow", async () => {
   });
 
   test("refuses a peak that is not positive", () => {
-    for (const peak of [0, -10])
-      assert.ok(
-        throwsError(
-          (): unknown =>
-            humanTrunkPoseBow({ body, standing, peak, start: 0, end: 1, weight: (): number => 1 }, null),
-          "A bow's peak pitch is positive",
-        ),
-        String(peak),
+    for (const peak of [0, -10]) {
+      const result: ReturnType<typeof humanTrunkPoseBow> = humanTrunkPoseBow(
+        { body, standing, peak, start: 0, end: 1, weight: (): number => 1 }, null,
       );
+      assert.equal(result.value, null);
+      assert.equal(readMotionFinding(result).axis, "peak");
+      assert.equal(readMotionFinding(result).value, peak);
+    }
+  });
+
+  test("declines a trunk correction that would overwrite the bow's pitch", () => {
+    const result: ReturnType<typeof humanTrunkPoseBow> = humanTrunkPoseBow(
+      { body, standing, peak: 20, start: 0, end: 1, weight: (): number => 1 },
+      { by: "trunk", start: 0, end: 1, weight: 1, ramp: { in: 0, out: 0 } },
+    );
+    assert.equal(result.value, null);
+    assert.equal(readMotionFinding(result).axis, "balance.by");
+    assert.equal(readMotionFinding(result).value, "trunk");
   });
 });

@@ -9,7 +9,12 @@ export interface IAutoMovieRecoveryObservationAnchor {
   /** Zero-based point ordinal in the incoming cycle. */
   previousIndex: number;
 
-  /** Retained incoming canonical phase in [0, 1). */
+  /**
+   * Retained incoming canonical phase in [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
+   */
   phase: number;
 
   /**

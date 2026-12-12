@@ -1,17 +1,18 @@
 import type { AutoMovieArchetypeEquineBreathing } from "../../animals/AutoMovieArchetypeEquineBreathing";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { EQUINE_BREATHING_REST_DEPTH } from "./EQUINE_BREATHING_REST_DEPTH";
 import { EQUINE_BREATHING_REST_RATE } from "./EQUINE_BREATHING_REST_RATE";
 
 /**
  * Admit the efforts: each a positive window from at least the rest rate and
  * depth, none overlapping.
- * @returns A fresh array in start order.
+ * @returns The efforts in start order or the refused effort's finding.
  */
 export function admitEquineBreathing(
   archetype: string,
   efforts: readonly AutoMovieArchetypeEquineBreathing.IEffort[],
-): readonly AutoMovieArchetypeEquineBreathing.IEffort[] {
+): AutoMovieArchetype.IAdmission<readonly AutoMovieArchetypeEquineBreathing.IEffort[]> {
   const sorted: AutoMovieArchetypeEquineBreathing.IEffort[] = [...efforts].sort(
     (
       p: AutoMovieArchetypeEquineBreathing.IEffort,
@@ -30,7 +31,7 @@ export function admitEquineBreathing(
             ? "recoveries do not overlap"
             : null;
     if (fault !== null)
-      throw new AutoMovieArchetypeRefusal({
+      return refuseArchetypeOperation({
         kind: "parameter",
         archetype,
         axis: "efforts",
@@ -38,8 +39,9 @@ export function admitEquineBreathing(
         feasible: null,
         reason: fault,
         fix: "Give each effort a positive recovery from at least rest rate and depth, one after another.",
+        location: { filmTime: effort.from },
       });
     last = effort.from + effort.duration;
   }
-  return sorted;
+  return { success: true, value: sorted };
 }

@@ -1,5 +1,7 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieConstructionOutlineParameter,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -11,7 +13,7 @@ import type {
  */
 export function prepare(
   parameter: IAutoMovieConstructionOutlineParameter | undefined,
-): IAutoMovieResult<IAutoMovieConstructionOutlineParameter | undefined> {
+): IAutoMovieResult<IAutoMovieConstructionOutlineParameter | undefined, IAutoMovieGeometryError, null> {
   if (parameter === undefined) return { success: true, value: undefined };
   if (parameter.type === "root")
     return { success: true, value: { ...parameter } };
@@ -19,9 +21,14 @@ export function prepare(
   return parameter.top > parameter.bottom &&
     parameter.top - parameter.bottom < Infinity
     ? { success: true, value: { ...parameter } }
-    : {
-        success: false,
-        reason:
-          "angle parameter needs increasing endpoints and a representable span",
-      };
+    : refuseGeometry(
+        "measurement",
+        "angle parameter needs increasing endpoints and a representable span",
+        {
+          path: "$input.parameter",
+          value: parameter,
+          expected: "An angle interval with top above bottom and a representable span.",
+          fix: "Use two increasing station endpoints whose difference is representable.",
+        },
+      );
 }

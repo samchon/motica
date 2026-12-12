@@ -1,10 +1,12 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionTargetPerson,
+  IAutoMovieMotionHumanPerformerReader,
 } from "@automovie/interface";
 
 import { humanArmTrajectoryGrid } from "../arm-trajectory/humanArmTrajectoryGrid";
@@ -19,12 +21,13 @@ import type { IPartnerOverlap } from "./prepare-human-kept-reach-admission/IPart
 export function prepareHumanKeptReachAdmission(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-  target: IAutoMovieMotionTargetPerson,
+  partner: IAutoMovieMotionHumanPerformerReader,
 ): (
   span: IAutoMovieMotionHumanArmPlanned.ISpan,
-  read: (t: number) => IAutoMovieMotionHumanPosture,
-) => IPartnerOverlap[] {
-  const partner = context.performer(target.subject);
+  read: (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>,
+) => IAutoMovieResult<IPartnerOverlap[], IAutoMovieMotionError, null> {
+  type Admission = ReturnType<typeof prepareHumanKeptReachAdmission>;
+  type Read = Parameters<Admission>[1];
   const own = context.body.tangle;
   const other = partner.body.tangle;
   const shape = prepareAssembleHumanPosture(context.body);
@@ -45,15 +48,19 @@ export function prepareHumanKeptReachAdmission(
     index / other.parts.length,
   )]!;
   const intoArm = (index: number): boolean => arm[index % own.parts.length]!;
-  return (span, read): IPartnerOverlap[] => {
-    const times = humanArmTrajectoryGrid(span);
+  return (span: IAutoMovieMotionHumanArmPlanned.ISpan, read: Read): ReturnType<Admission> => {
+    const times: readonly number[] = humanArmTrajectoryGrid(span);
+    const warnings: IAutoMovieMotionError[] = [];
     const failures: IPartnerOverlap[] = [];
-    function check(time: number): void {
-      const mine = entering(place(bones(shape(read(time)).pose)));
-      const theirs = enteringPartner(
+    function check(time: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
+      const observed: ReturnType<Read> = read(time);
+      if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+      if (!observed.success) return { ...observed, warnings };
+      const mine: ReturnType<typeof entering> = entering(place(bones(shape(observed.value).pose)));
+      const theirs: ReturnType<typeof enteringPartner> = enteringPartner(
         placePartner(partnerBones(context.offset + time)),
       );
-      const depth = Math.max(
+      const depth: number = Math.max(
         0,
         ...forward(mine, theirs, ownArm).map((pair) => pair.depth),
         ...reverse(theirs, mine, intoArm).map((pair) => pair.depth),
@@ -64,11 +71,14 @@ export function prepareHumanKeptReachAdmission(
     // Inspect the actual curve inside each solver interval as well as at its
     // ends. The regular swept pass still checks the whole path between poses.
     for (let i = 0; i + 1 < times.length; ++i) {
-      const start = times[i]!;
-      const width = times[i + 1]! - start;
-      for (const share of [0, 0.25, 0.5, 0.75]) check(start + share * width);
+      const start: number = times[i]!;
+      const width: number = times[i + 1]! - start;
+      for (const share of [0, 0.25, 0.5, 0.75]) {
+        const refused: ReturnType<typeof check> = check(start + share * width);
+        if (refused !== undefined) return refused;
+      }
     }
-    check(span.end);
-    return failures;
+    const refused: ReturnType<typeof check> = check(span.end);
+    return refused ?? { success: true, value: failures, ...(warnings.length ? { warnings } : {}) };
   };
 }

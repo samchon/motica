@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconPursuitParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { HUMAN_GAIT_CONFRONT } from "../locomotion/HUMAN_GAIT_CONFRONT";
@@ -13,7 +12,7 @@ export function prepareHumanConfrontAction(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconPursuitParams["confront"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanApproachAction> {
   return prepareHumanApproachAction(
     withHumanGaitPreset(context, HUMAN_GAIT_CONFRONT),
   );

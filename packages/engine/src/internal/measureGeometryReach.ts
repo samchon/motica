@@ -1,5 +1,7 @@
 import {
   IAutoMovieGeometryResult,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   IAutoMovieSkeleton,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -10,6 +12,7 @@ import {
   type IAutoMovieResolvedBone,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "./geometry-result/refuseGeometry";
 import { AutoMovieEngineHumanoidJointAxes } from "../kinematics/AutoMovieEngineHumanoidJointAxes";
 import { AutoMovieEngineQuaternion } from "../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineTransform } from "../math/AutoMovieEngineTransform";
@@ -27,29 +30,33 @@ import { prepareReachPose } from "./two-bone-reach/prepareReachPose";
 export function measureGeometryReach(
   props: IAutoMovieGeometryMeasurementInput,
   request: IAutoMovieGeometryQueryReach,
-): IAutoMovieGeometryResult {
+): IAutoMovieResult<IAutoMovieGeometryResult, IAutoMovieGeometryError, null> {
   const reader: IAutoMovieGeometryActorReader = createGeometryActorReader(
     props.compiled,
   );
 
   const sampledTime: number = request.time ?? 0;
 
-  const actor: ReturnType<typeof reader.find> = reader.find(
+  const found = reader.find(
     request.actor,
     request.shot,
   );
+  if (!found.success) return found;
+  const actor = found.value;
 
-  const target: IAutoMovieVector3 = reader.prepareSelector(
+  const target = reader.prepareSelector(
     request.target,
     props.design.world,
     actor.compiled.shot.id,
   )(sampledTime);
+  if (!target.success) return target;
 
-  const spatial: IAutoMovieGeometryActorReader.ISpatialSample =
-    reader.prepareSpatial(actor)(sampledTime);
+  const sampled = reader.prepareSpatial(actor)(sampledTime);
+  if (!sampled.success) return sampled;
+  const spatial = sampled.value;
 
   const nodeLocal: IAutoMovieVector3 | null = toModelPoint(
-    target,
+    target.value,
     spatial.nodeTransform,
   );
   const localTarget: IAutoMovieVector3 | null =
@@ -64,13 +71,23 @@ export function measureGeometryReach(
         );
 
   if (localTarget === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Actor "${request.actor}" has a degenerate current scale. Correct its compiled scene transform before reach measurement.`,
+      {
+        path: "$input.request.actor",
+        value: request.actor,
+        location: { subject: request.actor, point: spatial.position },
+      },
     );
 
   if (actor.model.skeleton === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Actor "${request.actor}" has no skeleton. Bind a rigged model before reach measurement.`,
+      {
+        path: "$input.request.actor",
+        value: request.actor,
+        location: { subject: request.actor, point: spatial.position },
+      },
     );
 
   const skeleton: IAutoMovieSkeleton = actor.model.skeleton;
@@ -98,27 +115,37 @@ export function measureGeometryReach(
   )(localTarget);
 
   if (left === null && right === null)
-    throw new Error(
+    return refuseGeometry("measurement",
       `Actor "${request.actor}" has no measurable upper-arm, lower-arm and hand chain. Correct the rig before reach measurement.`,
+      {
+        path: "$input.request.actor",
+        value: request.actor,
+        location: { subject: request.actor, point: spatial.position },
+      },
     );
 
   return {
-    kind: "measurement",
-    values: {
-      sampledTime,
-      reachable: Boolean(left?.reachable || right?.reachable),
-      leftMeasurable: left !== null,
-      leftGap: left?.gap ?? 0,
-      leftPoseWithinRom: left?.poseWithinRom ?? false,
-      rightMeasurable: right !== null,
-      rightGap: right?.gap ?? 0,
-      rightPoseWithinRom: right?.poseWithinRom ?? false,
+    success: true,
+    value: {
+      kind: "measurement",
+      values: {
+        sampledTime,
+        reachable: Boolean(left?.reachable || right?.reachable),
+        leftMeasurable: left !== null,
+        leftGap: left?.gap ?? 0,
+        leftPoseWithinRom: left?.poseWithinRom ?? false,
+        rightMeasurable: right !== null,
+        rightGap: right?.gap ?? 0,
+        rightPoseWithinRom: right?.poseWithinRom ?? false,
+      },
     },
   };
 }
 interface IArmReachMeasurement {
   /**
    * Positive rest-chain deficit in model metres, or zero within radial reach.
+   *
+   * @minimum 0
    */
   gap: number;
 

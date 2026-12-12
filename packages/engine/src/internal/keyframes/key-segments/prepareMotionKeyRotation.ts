@@ -5,7 +5,7 @@ import type {
 
 import type { AutoMovieEngineMotionKeyCurve as Curve } from "../../../motion/AutoMovieEngineMotionKeyCurve";
 import type { IAutoMovieEngineMotionKeyChannelRotation as Rotation } from "../../../motion/IAutoMovieEngineMotionKeyChannelRotation";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { dot as dotQuaternion } from "../../rotation/quaternion/dot";
 import { normalize as normalizeQuaternion } from "../../rotation/quaternion/normalize";
 import { create } from "../../vectors/vector3/create";
@@ -38,7 +38,7 @@ export function prepareMotionKeyRotation(
       IAutoMovieVector3 | undefined,
       Curve.IPreparedRotation
     >
-  | IAutoMovieEngineRefusal<"domain"> {
+  | IKernelRefusal<"domain"> {
   const values: IAutoMovieQuaternion[] = [];
   for (const [i, value] of channel.values.entries()) {
     const scale: number = Math.max(

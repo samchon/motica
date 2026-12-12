@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineQuaternion,
@@ -7,11 +8,13 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanReach,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -19,7 +22,7 @@ import type {
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import type { IHumanGripChoiceChosen } from "../../internal/grasp/IHumanGripChoiceChosen";
-import { motionHumanGripChoice } from "../../internal/grasp/motionHumanGripChoice";
+import { prepareHumanGripChoice } from "../grasp/motionHumanGripChoice";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
@@ -43,20 +46,25 @@ import { humanTravelLeafHoldsLostShoulder as prepareShoulder } from "./humanTrav
 export function humanTravelLeafHoldsLost(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanTravelLeafHoldsProps,
-): number | undefined {
+): IAutoMovieResult<number | undefined, IAutoMovieMotionError, null> {
   const left: boolean = props.side === "left";
-  const site: (t: number) => IAutoMovieRigidTransform =
+  const site: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, { target: props.handle });
-  const taken: IAutoMovieRigidTransform = site(props.take);
+  const opening: ReturnType<typeof site> = site(props.take);
+  if (!opening.success) return opening;
+  const taken: IAutoMovieRigidTransform = opening.value;
+  const observations: IAutoMovieMotionError[] = [...(opening.warnings ?? [])];
   const unturned: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     taken.rotation,
   );
-  const chosen: IHumanGripChoiceChosen = motionHumanGripChoice(context, {
+  const gripped: ReturnType<typeof prepareHumanGripChoice> = prepareHumanGripChoice(context, {
     prop: props.handle.entity ?? context.subject,
     site: props.handle.site,
     side: props.side,
     time: props.take,
   });
+  if (!gripped.success) return withContactWarnings({ ...gripped, value: null }, opening);
+  const chosen: IHumanGripChoiceChosen = gripped.value;
   // The wrist in the site's frame at the take, bound there.
   const point: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     unturned,
@@ -83,7 +91,7 @@ export function humanTravelLeafHoldsLost(
       humanHandPrepareOffset(context.body, props.side, "grip")().point,
     ),
   );
-  const reach: IAutoMovieMotionHumanReach.IMeasured =
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> =
     AutoMovieMotionHumanReach.prepareMeasure(context, {
       limb: left ? "leftArm" : "rightArm",
       side: props.side,
@@ -93,6 +101,9 @@ export function humanTravelLeafHoldsLost(
       },
       effector: { type: "hand", side: props.side, surface: "grip" },
     })(props.take);
+  if (!measured.success) return withContactWarnings(measured, opening, gripped);
+  observations.push(...(gripped.warnings ?? []), ...(measured.warnings ?? []));
+  const reach: IAutoMovieMotionHumanReach.IMeasured = measured.value;
   const lean: number = reach.slack < 0 ? reach.lean : 0;
   const tip: ReturnType<typeof prepareHumanTrunkPoseTip> =
     prepareHumanTrunkPoseTip(context.body);
@@ -121,8 +132,7 @@ export function humanTravelLeafHoldsLost(
   );
 
   // The arm's fit to the bound grasp at a second, on the standing posture.
-  function fit(t: number): IFit {
-    const now: IAutoMovieRigidTransform = site(t);
+  function fit(t: number, now: IAutoMovieRigidTransform): IFit {
     const at: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       now.position,
       AutoMovieEngineQuaternion.rotateVector(now.rotation, point),
@@ -139,7 +149,7 @@ export function humanTravelLeafHoldsLost(
     )[handAt]!;
     return { goal, bone, turn: now.rotation };
   }
-  const first: IFit = fit(props.take);
+  const first: IFit = fit(props.take, taken);
   const held: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
     AutoMovieEngineQuaternion.inverse(first.turn),
     first.bone.worldRotation,
@@ -179,6 +189,7 @@ export function humanTravelLeafHoldsLost(
     context.body,
     left,
   )(base(props.take));
+  const frames: Map<number, IAutoMovieRigidTransform> = new Map();
   let largest: IPeak = { time: props.take, value: 0 };
   let farthest: IPeak = { time: props.take, value: 0 };
   for (
@@ -186,7 +197,11 @@ export function humanTravelLeafHoldsLost(
     t <= props.rests + 1e-9;
     t += props.tick
   ) {
-    const now: IAutoMovieRigidTransform = site(t);
+    const sampled: ReturnType<typeof site> | undefined = t === props.take ? undefined : site(t);
+    if (sampled?.success === false) return withContactWarnings(sampled, { warnings: observations });
+    observations.push(...(sampled?.warnings ?? []));
+    const now: IAutoMovieRigidTransform = sampled?.value ?? taken;
+    frames.set(t, now);
     const turn: number = angle(now.rotation, taken.rotation);
     if (turn > largest.value) largest = { time: t, value: turn };
     const reach: number = AutoMovieEngineVector3.distance(
@@ -205,28 +220,36 @@ export function humanTravelLeafHoldsLost(
   // The fit at the knots, and between two knots at the interval's middle
   // wherever the miss there is farther than `HOLD` from the line between
   // its ends (AutoKnots, Vitenti et al. 2024), down to one reading apart.
-  function refine(a: IFittedKnot, b: IFittedKnot): number | undefined {
-    if (b.time - a.time <= props.tick) return undefined;
+  function refine(a: IFittedKnot, b: IFittedKnot): ReturnType<typeof humanTravelLeafHoldsLost> {
+    if (b.time - a.time <= props.tick) return { success: true, value: undefined };
     const middle: number = (a.time + b.time) / 2;
-    const value: IMiss =
-      middle === a.time ? a : middle === b.time ? b : miss(fit(middle));
-    if (value.lost) return middle;
+    if (middle === a.time || middle === b.time) return { success: true, value: undefined };
+    const sampled: ReturnType<typeof site> = site(middle);
+    if (!sampled.success) return sampled;
+    observations.push(...(sampled.warnings ?? []));
+    const value: IMiss = miss(fit(middle, sampled.value));
+    if (value.lost) return { success: true, value: middle };
     if (Math.abs(value.error - (a.error + b.error) / 2) <= HUMAN_TRAVEL_LEAF_HOLDS_HOLD)
-      return undefined;
+      return { success: true, value: undefined };
     const knot: IFittedKnot = { time: middle, ...value };
-    return refine(a, knot) ?? refine(knot, b);
+    const earlier: ReturnType<typeof refine> = refine(a, knot);
+    return !earlier.success || earlier.value !== undefined ? earlier : refine(knot, b);
   }
   const anchor: IMiss = miss(first);
   const fitted: IFittedKnot[] = [];
   for (const time of knots) {
     if (fitted.at(-1)?.time === time) continue;
-    const value: IMiss = time === props.take ? anchor : miss(fit(time));
-    if (value.lost) return time;
+    const saved: IAutoMovieRigidTransform | undefined = frames.get(time);
+    const sampled: ReturnType<typeof site> | undefined = saved === undefined ? site(time) : undefined;
+    if (sampled?.success === false) return withContactWarnings(sampled, { warnings: observations });
+    observations.push(...(sampled?.warnings ?? []));
+    const value: IMiss = time === props.take ? anchor : miss(fit(time, saved ?? sampled!.value));
+    if (value.lost) return withContactWarnings({ success: true, value: time }, { warnings: observations });
     fitted.push({ time, ...value });
   }
   for (let i: number = 1; i < fitted.length; ++i) {
-    const found: number | undefined = refine(fitted[i - 1]!, fitted[i]!);
-    if (found !== undefined) return found;
+    const found: ReturnType<typeof refine> = refine(fitted[i - 1]!, fitted[i]!);
+    if (!found.success || found.value !== undefined) return withContactWarnings(found, { warnings: observations });
   }
-  return undefined;
+  return withContactWarnings({ success: true, value: undefined }, { warnings: observations });
 }

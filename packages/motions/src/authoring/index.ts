@@ -6,6 +6,7 @@ export * from "./AutoMovieMotionHumanBearing";
 export * from "./AutoMovieMotionHumanBend";
 export * from "./AutoMovieMotionHumanClearance";
 export * from "./AutoMovieMotionHumanContactFreedom";
+export * from "./AutoMovieMotionHumanCrossing";
 export * from "./AutoMovieMotionHumanCustody";
 export * from "./AutoMovieMotionHumanCut";
 export * from "./AutoMovieMotionHumanDefaults";

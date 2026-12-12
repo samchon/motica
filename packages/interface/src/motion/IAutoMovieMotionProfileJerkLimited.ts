@@ -18,15 +18,25 @@ export interface IAutoMovieMotionProfileJerkLimited {
   /** The film second the move begins. */
   start: number;
 
-  /** The greatest rate, the joint's unit per second, positive. */
+  /**
+   * The greatest rate, the joint's unit per second, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   rate: number;
 
   /**
    * The greatest acceleration and braking, the joint's unit per second
    * squared, positive.
+   *
+   * @exclusiveMinimum 0
    */
   acceleration: number;
 
-  /** The greatest jerk, the joint's unit per second cubed, positive. */
+  /**
+   * The greatest jerk, the joint's unit per second cubed, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   jerk: number;
 }

@@ -1,7 +1,7 @@
 import type { IAutoMovieMotionProp } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeCannon } from "../../weapons/AutoMovieArchetypeCannon";
 import { FIELD_GUN_SERVICE } from "../firearm-geometry/FIELD_GUN_SERVICE";
 
@@ -19,7 +19,7 @@ import { FIELD_GUN_SERVICE } from "../firearm-geometry/FIELD_GUN_SERVICE";
  * @param gun A field gun.
  * @param start The film second of the shot.
  * @returns The recoil's track.
- * @throws {AutoMovieArchetypeRefusal} For a gun without a recoil slider.
+ * @throws {IAutoMovieArchetypeError} For a gun without a recoil slider.
  */
 export function cannonRecoil(
   gun: AutoMovieArchetype<
@@ -29,7 +29,7 @@ export function cannonRecoil(
   start: number,
 ): IAutoMovieMotionProp.ITrack<AutoMovieArchetypeCannon.Affordance> {
   if (!gun.affordances.some((a: { id: string }): boolean => a.id === "recoil"))
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: "cannon",
       axis: "kind",

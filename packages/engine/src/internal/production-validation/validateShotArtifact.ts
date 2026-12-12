@@ -9,7 +9,7 @@ import type {
   IAutoMovieShotCoverage,
   IAutoMovieShotPerformance,
   IAutoMovieSkeleton,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { AutoMovieEngineTypography } from "../../typography/AutoMovieEngineTypography";
@@ -40,7 +40,7 @@ export function validateShotArtifact(
   scene: IAutoMovieScene,
   motionIds: ReadonlySet<string> | null,
   skeleton?: (subject: string) => IAutoMovieSkeleton | null,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const collector: AutoMovieEngineViolationCollector =
     new AutoMovieEngineViolationCollector();
   const violations: IAutoMovieConstraintViolation[] = collector.items;
@@ -226,5 +226,5 @@ export function validateShotArtifact(
         camera,
       );
 
-  return toValidation(violations);
+  return toValidation(violations, (): null => null);
 }

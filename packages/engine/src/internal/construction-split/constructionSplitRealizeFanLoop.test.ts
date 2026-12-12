@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieConstructionSplitBand, IAutoMovieSolidSurface } from "@automovie/interface";
 
 
@@ -10,13 +11,16 @@ describe("constructionSplitRealizeFanLoop", () => {
   const host: IAutoMovieSolidSurface = {
     name: "host",
     orientation: 1,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [Math.cos(v), Math.sin(v), u],
-      u: [0, 0, 1],
-      v: [-Math.sin(v), Math.cos(v), 0],
-      uu: [0, 0, 0],
-      uv: [0, 0, 0],
-      vv: [-Math.cos(v), -Math.sin(v), 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [Math.cos(v), Math.sin(v), u],
+        u: [0, 0, 1],
+        v: [-Math.sin(v), Math.cos(v), 0],
+        uu: [0, 0, 0],
+        uv: [0, 0, 0],
+        vv: [-Math.cos(v), -Math.sin(v), 0],
+      },
     }),
   };
   // Four columns: one over phases 0..1, then three over phases 3..4.
@@ -37,15 +41,15 @@ describe("constructionSplitRealizeFanLoop", () => {
   const loop = constructionSplitRealizeFanLoop(host, 7, stretches, 4);
 
   test("reads the first stretch's ring at a phase linear in the clock", () => {
-    close(loop(step / 4), ring(0.25, 1 / step));
+    close(requireGeometryValue(loop(step / 4)), ring(0.25, 1 / step));
   });
 
   test("reads a later stretch from its own first column", () => {
-    close(loop(2.5 * step), ring(3 + 1.5 / 3, 1 / (3 * step)));
+    close(requireGeometryValue(loop(2.5 * step)), ring(3 + 1.5 / 3, 1 / (3 * step)));
   });
 
   test("wraps the clock into one turn", () => {
-    close(loop(-step / 2), ring(3 + 2.5 / 3, 1 / (3 * step)));
-    close(loop(2 * Math.PI + step / 4), ring(0.25, 1 / step));
+    close(requireGeometryValue(loop(-step / 2)), ring(3 + 2.5 / 3, 1 / (3 * step)));
+    close(requireGeometryValue(loop(2 * Math.PI + step / 4)), ring(0.25, 1 / step));
   });
 });

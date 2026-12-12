@@ -1,6 +1,6 @@
-import type { IAutoMovieMotionMeetingRole } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionMeetingRole, IAutoMovieResult } from "@automovie/interface";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Refuse a contact out of a role's reach.
@@ -11,9 +11,10 @@ export function refuseHumanMeetingKind(
   gap: number,
   minimum: number,
   maximum: number,
-): never {
-  throw new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return refuseHumanMotion({
     kind: "reach",
+    performer: role.subject,
     axis: "roles",
     value: gap,
     feasible: { kind: "range", minimum, maximum, unit: "m" },

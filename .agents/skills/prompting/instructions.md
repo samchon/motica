@@ -12,7 +12,7 @@ Prescribe a method only when it prevents a known failure.
 
 ## Contracts and checks
 
-Put a rule that every Evidence-selected declaration, document or record must meet in the responsible [contract](../contracts/SKILL.md) item.
+Put a shared quality rule for declarations, documents or records in the responsible [contract](../contracts/SKILL.md) item. Follow that skill's prohibition on evidence statements.
 
 Give each statement one checkable assertion with its exceptions. Say whether a failure list is exhaustive. When an item can fail by omission and by excess, judge both together.
 

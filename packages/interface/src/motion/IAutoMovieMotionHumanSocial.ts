@@ -18,29 +18,18 @@ export namespace IAutoMovieMotionHumanSocial {
   }
 
   /** The shared parameters of `armWrestle`. */
-  export interface IArmWrestle {
-    /** The table's point the hands meet over, world metres. */
-    table: IAutoMovieVector3;
-
+  export interface IArmWrestle extends IAutoMovieMotionHumanArmWrestle.IContest {
     /** Finite elbow pads keyed by the role each receives. */
     pads?: Partial<
       Record<
         "one" | "other",
-        NonNullable<IAutoMovieMotionHumanArmWrestle.IParams["pad"]>
+        IAutoMovieMotionHumanArmWrestle.IParamsPad
       >
     >;
 
     /** The role that pins the other. */
     winner: "one" | "other";
 
-    /** Seconds of struggle; 3 when absent. */
-    duration?: number;
-
-    /**
-     * The forearms' angle from upright at the pin, degrees; the law's own when
-     * absent.
-     */
-    pin?: number;
   }
 
   /** The shared parameters of `toastOfFour`. */

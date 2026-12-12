@@ -50,6 +50,8 @@ export namespace IAutoMovieSceneCollision {
     /**
      * Nonnegative allowed penetration in metres. The tightest active allowance
      * wins.
+     *
+     * @minimum 0
      */
     maxPenetration: number;
     /**

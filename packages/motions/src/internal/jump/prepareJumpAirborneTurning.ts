@@ -1,10 +1,13 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieHumanPostureRotation,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanJumpAirborne,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanPosturePreparationTurned } from "../body-kinematics/prepareHumanPosturePreparationTurned";
@@ -24,7 +27,7 @@ import { prepareJumpAirborneLanded } from "./prepareJumpAirborneLanded";
  * Parameter touchdown: Seconds of the jump at touchdown.
  * Parameter jumpEnd: The jump's end, seconds.
  * Parameter settled: Seconds of the jump where the landing's absorption ends.
- * Parameter touchdownRequirement: The native geometry target and check for the
+ * Parameter landing: The native geometry target and check for the
  * returned rotation.
  * Returns: The turning.
  */
@@ -35,14 +38,14 @@ export function prepareJumpAirborneTurning(
   touchdown: number,
   jumpEnd: number,
   settled: number,
-  touchdownRequirement?: IAutoMovieMotionHumanFlight.ITouchdown,
+  landing?: IAutoMovieMotionHumanFlight.ITouchdown,
 ): IJumpAirborneTurningTurning {
   const somersault: number =
     (rotation?.somersault ?? 0) * (rotation?.way === "backward" ? -1 : 1);
   const twist: number = rotation?.twist ?? 0;
   const sideways: boolean =
     rotation?.way === "left" || rotation?.way === "right";
-  const flight: IAutoMovieMotionHumanFlight | undefined =
+  const flight: IJumpAirborneTurningTurning["flight"] =
     somersault === 0 && twist === 0
       ? undefined
       : {
@@ -62,9 +65,7 @@ export function prepareJumpAirborneTurning(
                 }
               : {}),
           },
-          ...(touchdownRequirement === undefined
-            ? {}
-            : { touchdown: touchdownRequirement }),
+          ...(landing === undefined ? {} : { touchdown: landing }),
         };
   // Every reader reconstructs seconds from the public shares. Use those
   // same representable boundaries for both phase selection and handback.
@@ -73,42 +74,49 @@ export function prepareJumpAirborneTurning(
   const end: number = flight === undefined ? touchdown : flight.end * jumpEnd;
   // Turned footprints already place the body in the admitted terminal stance.
   const settles: boolean =
-    touchdownRequirement?.turnedLanding !== true && settled > end;
+    landing?.turnedLanding !== true && settled > end;
   return {
     start,
     end,
     flight,
-    turned: (
-      turn: ((t: number) => IAutoMovieHumanPostureRotation) | undefined,
-    ): IJumpAirborneTurningReaders => {
-      if (turn === undefined)
-        return {
-          flown: (
-            placed: IHumanPosturePreparationPlaced,
-          ): IHumanPosturePreparationPlaced => placed,
-          landed: (
-            posture: IAutoMovieMotionHumanPosture,
-          ): IAutoMovieMotionHumanPosture => posture,
-        };
-      if (touchdownRequirement?.turnedLanding === true)
-        touchdownRequirement.check(turn(end));
+    turned(
+      turn: Parameters<IJumpAirborneTurningTurning["turned"]>[0],
+    ): IAutoMovieResult<IJumpAirborneTurningReaders, IAutoMovieMotionError, null> {
+      const terminal: IAutoMovieHumanPostureRotation | undefined =
+        landing === undefined && !settles ? undefined : turn(end);
+      const checked:
+        | ReturnType<IAutoMovieMotionHumanFlight.ITouchdown["check"]>
+        | undefined =
+        landing === undefined || terminal === undefined
+          ? undefined
+          : landing.check(terminal);
+      if (checked?.success === false) return checked;
+      const settledTurn: IAutoMovieHumanPostureRotation | undefined =
+        checked?.value ?? terminal;
       const turnedAt: ReturnType<typeof prepareHumanPosturePreparationTurned> =
         prepareHumanPosturePreparationTurned(body);
       return {
-        flown: (
-          placed: IHumanPosturePreparationPlaced,
-          t: number,
-        ): IHumanPosturePreparationPlaced =>
-          // At touchdown itself the landing's offset is the flight's whole
-          // turn there, so the landing starts from the attitude flight ends on.
-          start <= t && t < end
-            ? turnedAt(placed)(turn(t))
-            : placed,
-        landed: settles
-          ? prepareJumpAirborneLanded(jumpAirborneTouchdownOf(turn(end)), end, settled)
-          : (
-              posture: IAutoMovieMotionHumanPosture,
-            ): IAutoMovieMotionHumanPosture => posture,
+        success: true,
+        ...(checked?.warnings === undefined
+          ? {}
+          : { warnings: checked.warnings }),
+        value: {
+          flown: (
+            placed: IHumanPosturePreparationPlaced,
+            t: number,
+            centre: IAutoMovieVector3,
+          ): IHumanPosturePreparationPlaced =>
+            start <= t && t < end ? turnedAt(placed)(turn(t, centre)) : placed,
+          landed: settles && settledTurn !== undefined
+            ? prepareJumpAirborneLanded(
+                jumpAirborneTouchdownOf(settledTurn),
+                end,
+                settled,
+              )
+            : (
+                posture: IAutoMovieMotionHumanPosture,
+              ): IAutoMovieMotionHumanPosture => posture,
+        },
       };
     },
   };

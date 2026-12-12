@@ -18,5 +18,5 @@ export function findIllinoisRoot(
     tolerance,
     iterations,
   );
-  return found.success ? found.value : null;
+  return typeof found.value === "number" ? found.value : null;
 }

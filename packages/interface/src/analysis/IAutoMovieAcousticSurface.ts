@@ -16,6 +16,9 @@ export interface IAutoMovieAcousticSurface {
   /**
    * Broadband Sabine absorption coefficient within `[0, 1]`, both ends
    * included.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   absorption: number;
 }

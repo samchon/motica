@@ -20,7 +20,7 @@ export function solidRailSection(
   from: Readonly<AutoMovieVector3Tuple>,
   m: Readonly<AutoMovieVector3Tuple>,
   width: number,
-): [number, number] | null {
+): ReturnType<typeof solidRailSolveSection> {
   return solidRailSolveSection(
     surface,
     start,

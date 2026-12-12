@@ -1,31 +1,32 @@
-import type { IAutoMovieMotionHumanInterruptRow } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanInterruptRow, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ICut } from "./ICut";
 import type { IEntered as IHumanSegmentCutEntered } from "./IEntered";
 import { find } from "./find";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * The interrupt row that legalises entering an action at a second, or
- * undefined when nothing is interrupted.
+ * null when nothing is interrupted.
  * Parameter subject: The person, for messages.
  * Parameter previous: The person's previous action.
  * Parameter before: Its schedule entry.
  * Parameter name: The action entered.
  * Parameter start: The entry second.
  * Parameter accepts: The entered action's own table of what may be cut into it.
- * Returns: The row, or undefined for a first action, a gap or a natural end.
- * When the previous action is cut outside every legal window,
- * listing them.
+ * Returns: The row, or null for a first action, a gap or a natural end.
+ * A cut outside every legal window reports all usable windows.
  */
 export function row(
   props: IHumanSegmentCutEntered,
-): IAutoMovieMotionHumanInterruptRow | undefined {
+): IAutoMovieResult<IAutoMovieMotionHumanInterruptRow | null, IAutoMovieMotionError> {
   const { subject, previous, before, name }: IHumanSegmentCutEntered = props;
-  if (previous === undefined || before === undefined) return undefined;
-  const cut: ICut | undefined = find(previous, before, props);
-  if (cut === undefined || cut.row !== undefined) return cut?.row;
-  const { rows, share } = cut;
+  if (previous === undefined || before === undefined) return { success: true, value: null };
+  const selected: ReturnType<typeof find> = find(previous, before, props);
+  if (!selected.success) return selected;
+  const cut: ICut | null = selected.value;
+  if (cut === null || cut.row !== undefined) return { ...selected, value: cut?.row ?? null };
+  const { rows, share }: ICut = cut;
   const legal: string =
     rows.length === 0
       ? "none declared"
@@ -40,7 +41,7 @@ export function row(
           )
           .join(", ");
   const next: string[] = Object.keys(previous.motion.interrupts);
-  throw new AutoMovieMotionHumanRefusal({
+  return { ...selected, success: false, value: null, errors: [toHumanMotionError({
     kind: "cut",
     performer: subject,
     axis: "cut",
@@ -57,5 +58,5 @@ export function row(
       rows.length === 0
         ? `let ${previous.name} end before ${name}, or cut it into an action it declares a window for (${next.join(", ") || "none"})`
         : `cut ${previous.name} inside one of those windows (a share or an event name of it), on its marker when the row names one, or let it end`,
-  });
+  }, props.start)] };
 }

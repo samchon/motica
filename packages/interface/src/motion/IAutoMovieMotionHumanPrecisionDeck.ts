@@ -29,6 +29,10 @@ export interface IAutoMovieMotionHumanPrecisionDeck {
   /**
    * Positive safe-integer budget on the number of 120 Hz intervals before
    * allocation.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maximumSteps: number;
 

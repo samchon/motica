@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createSeesawArchetype } from "./createSeesawArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("raises the post to the drawn pivot and spans the ground contact over the drawn length", (): void => {
   for (const seed of [1, 2, 3]) {
-    const seesaw = createSeesawArchetype({}, seed);
+    const seesaw = requireArchetypeFixture(createSeesawArchetype({}, seed));
     const { pivot, length } = seesaw.dimensions;
     assert.ok(pivot !== undefined && length !== undefined);
     const post = seesaw.parts.find(({ id }) => id === "post");
@@ -16,8 +17,8 @@ test("raises the post to the drawn pivot and spans the ground contact over the d
 });
 
 test("keeps an authored pivot and length", (): void => {
-  const fixed = createSeesawArchetype({}, 1);
+  const fixed = requireArchetypeFixture(createSeesawArchetype({}, 1));
   const { pivot, length } = fixed.dimensions;
   assert.ok(pivot !== undefined && length !== undefined);
-  assert.deepEqual(createSeesawArchetype({ pivot, length }, 2).dimensions.pivot, pivot);
+  assert.deepEqual(requireArchetypeFixture(createSeesawArchetype({ pivot, length }, 2)).dimensions.pivot, pivot);
 });

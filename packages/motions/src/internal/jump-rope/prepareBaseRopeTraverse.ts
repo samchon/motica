@@ -1,22 +1,27 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanRopeTraverseRope,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readRopeEntryPair } from "../rope/readRopeEntryPair";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
+import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import type { IStationaryHangOpening } from "../container-opening/IStationaryHangOpening";
 import { UP } from "../reference-frames/UP";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import { prepareMonkeyTraverseEntry } from "../rope/prepareMonkeyTraverseEntry";
 import type { IClock } from "../rope/rope-holds/IClock";
@@ -27,10 +32,14 @@ import { on as ropeHoldsOn } from "../rope/rope-holds/on";
 import { oneFootAtATime } from "../rope/rope-holds/oneFootAtATime";
 import type { ILine } from "../rope/rope-line/ILine";
 import { read } from "../rope/rope-line/read";
-import { refusal } from "../rope/rope-line/refusal";
 import { planHumanHang } from "../suspension-exercise/planHumanHang";
 import { ROPE_TRAVERSE_MONKEY } from "./ROPE_TRAVERSE_MONKEY";
 import { ROPE_TRAVERSE_TUCK } from "./ROPE_TRAVERSE_TUCK";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { ropeCourseRefusal } from "./ropeCourseRefusal";
 
 /**
  * Traverse a level rope hand over hand, hanging below it, or in a monkey
@@ -64,53 +73,68 @@ import { ROPE_TRAVERSE_TUCK } from "./ROPE_TRAVERSE_TUCK";
 export function prepareBaseRopeTraverse(
   context: IAutoMovieMotionHumanActionContext,
   p: IAutoMovieMotionHumanRopeTraverseRope | IAutoMovieMotionHumanBase.IHookedTraverseContinuation,
-): IAutoMovieMotionHumanBase.IPreparedRopeTraverse {
+): IAutoMovieResult<IAutoMovieMotionHumanBase.IPreparedRopeTraverse, IAutoMovieMotionError, IAutoMovieMotionHumanBase.IPreparedRopeTraverse | null> {
+  const prepared: IAutoMovieResult<ReturnType<typeof prepareBaseRopeTraverse>, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): ReturnType<typeof plan> => plan(context, p));
+  return prepared.success ? prepared.value : prepared;
+}
+
+function plan(
+  context: IAutoMovieMotionHumanActionContext,
+  p: IAutoMovieMotionHumanRopeTraverseRope | IAutoMovieMotionHumanBase.IHookedTraverseContinuation,
+): ReturnType<typeof prepareBaseRopeTraverse> {
   const monkey: boolean = p.style === "monkey";
   const fromHanging: boolean = "entry" in p && p.entry === "hanging";
   if (monkey) {
-    AutoMovieMotionHumanEntry.base(context, [
+    const entered: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, [
       fromHanging ? "hanging" : "standing",
     ]);
+    if (!entered.success) return entered;
     if (!fromHanging) {
-      AutoMovieMotionHumanEntry.planted(context);
-      AutoMovieMotionHumanEntry.free(context, {
-        side: "left",
-        axis: "leftHand",
-      });
-      AutoMovieMotionHumanEntry.free(context, {
-        side: "right",
-        axis: "rightHand",
-      });
+      const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
+      if (!planted.success) return planted;
+      for (const side of ["left", "right"] as const) {
+        const free: ReturnType<typeof admitHumanEntryFreeHand> =
+          admitHumanEntryFreeHand(context, { side, axis: `${side}Hand` });
+        if (!free.success) return free;
+      }
     }
     if (
       context.carrier !== undefined ||
       context.entry.time !== context.offset ||
       (context.beneath?.length ?? 0) !== 0
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "base",
         axis: "base",
         value: context.entry.base.kind,
         reason: "the crawl needs an unlayered entry at its opening instant on fixed support",
         fix: "start the crawl directly on its staged ground or bar support",
-      });
+      }, context.offset, context.entry.posture.root);
   }
-  const reader: IAutoMovieMotionHumanPropReader | undefined = monkey
-    ? readHumanFrameProp(context, p.rope)
-    : context.prop(p.rope);
+  const bound: ReturnType<typeof readHumanPropBinding> | undefined =
+    monkey ? undefined : readHumanPropBinding(context, p.rope);
+  if (bound?.success === false) return bound;
+  const reader: IAutoMovieMotionHumanPropReader | undefined =
+    bound === undefined ? readHumanFrameProp(context, p.rope) : bound.value;
   if (reader === undefined)
-    throw refusal("rope", p.rope, "the performance has no such rope");
-  const line: ILine = read(
-    { offset: context.offset, prop: () => reader },
+    return refuseCrossing("rope", p.rope, "the performance has no such rope");
+  const measured: ReturnType<typeof read> = read(
+    { ...context, prop: (): IAutoMovieMotionHumanPropReader => reader },
     p.rope,
     p.line,
     monkey ? "fixedRigid" : undefined,
   );
+  if (!measured.success) return measured;
+  const line: ILine = measured.value;
   if (monkey && Math.abs(line.axis.y) >= 1e-6)
-    throw refusal("line", p.line, "the crawl needs a level rope");
-  const entered: ReturnType<typeof prepareMonkeyTraverseEntry> | undefined = fromHanging
+    return refuseCrossing("line", p.line, "the crawl needs a level rope");
+  const entry: ReturnType<typeof prepareMonkeyTraverseEntry> | undefined = fromHanging
     ? prepareMonkeyTraverseEntry(context, p, line)
     : undefined;
+  if (entry?.success === false) return entry;
+  const entered: NonNullable<ReturnType<typeof prepareMonkeyTraverseEntry>["value"]> | undefined =
+    entry?.value;
   const measure: IAutoMovieMotionHumanActionContext["body"]["measure"] =
     context.body.measure;
   const stepped: IAutoMovieMotionHumanDefault.INumbered =
@@ -122,14 +146,16 @@ export function prepareBaseRopeTraverse(
   const arm: number = measure.upperArm + measure.forearm;
   const step: number = stepped.value * arm;
   if (!fromHanging && line.low.y - context.entry.posture.root.y > measure.shoulderHeight + arm)
-    throw refusal(
+    return refuseCrossing(
       "line",
       p.line,
       "the rope is beyond the standing reach",
     );
   // A hand hanging below a level rope lies over it, its palm pressing on the
   // rope's top (an overhand hang); a hooked foot presses on it from above.
-  const holds: IOn = ropeHoldsOn(context, p.rope, p.line);
+  const preparedHold: ReturnType<typeof ropeHoldsOn> = ropeHoldsOn(context, p.rope, p.line);
+  if (!preparedHold.success) return withContactWarnings(preparedHold, entry);
+  const holds: IOn = preparedHold.value;
   function onRope(s: number): IAutoMovieVector3 {
     return AutoMovieEngineVector3.add(
       line.low,
@@ -162,9 +188,7 @@ export function prepareBaseRopeTraverse(
       effector: { type: "foot", side },
       target: {
         type: "surface",
-        under: AutoMovieMotionHumanFrame.prepareAt(context, {
-          target: { type: "link", link: `${side}Toes` },
-        })(0).position,
+        under: toes!.value![side],
       },
     };
   }
@@ -185,14 +209,15 @@ export function prepareBaseRopeTraverse(
       });
   const end: number = here + p.along;
   if (end < 0 || end > line.length)
-    throw refusal("along", p.along, "the traverse runs past the rope's end");
+    return withContactWarnings(refuseCrossing("along", p.along, "the traverse runs past the rope's end"), entry, preparedHold);
+  const arms: ReturnType<typeof readRopeEntryPair> | undefined =
+    entered === undefined ? readRopeEntryPair(context, "UpperArm") : undefined;
+  if (arms?.success === false) return withContactWarnings(arms, entry, preparedHold);
+  const toes: ReturnType<typeof readRopeEntryPair> | undefined =
+    entered === undefined ? readRopeEntryPair(context, "Toes") : undefined;
+  if (toes?.success === false) return withContactWarnings(toes, entry, preparedHold, arms);
   function shoulder(side: AutoMovieHumanSide): number {
-    return AutoMovieEngineVector3.dot(
-      AutoMovieMotionHumanFrame.prepareAt(context, {
-        target: { type: "link", link: `${side}UpperArm` },
-      })(0).position,
-      line.axis,
-    );
+    return AutoMovieEngineVector3.dot(arms!.value![side], line.axis);
   }
   const leads: AutoMovieHumanSide =
     entered === undefined && sign * (shoulder("left") - shoulder("right")) > 0
@@ -214,9 +239,9 @@ export function prepareBaseRopeTraverse(
       : Math.min(place.left, place.right);
   }
   if (monkey && entered === undefined && (Math.min(start.left, start.right) < 0 || Math.max(start.left, start.right) > line.length))
-    throw refusal("line", p.line, "the opening hand span falls outside the rope");
+    return withContactWarnings(refuseCrossing("line", p.line, "the opening hand span falls outside the rope"), entry, preparedHold, arms, toes);
   if (monkey && sign * (end - front(start)) <= 1e-6)
-    throw refusal("along", p.along, "the destination must pass the opening leading hand");
+    return withContactWarnings(refuseCrossing("along", p.along, "the destination must pass the opening leading hand"), entry, preparedHold, arms, toes);
   function hands(
     place: Record<AutoMovieHumanSide, number>,
   ): IAutoMovieMotionHumanBase.IHold[] {
@@ -303,7 +328,7 @@ export function prepareBaseRopeTraverse(
   }
 
   // Each stance is reached one beat after the one before; the last at the end.
-  const clock: IClock = ropeHoldsClock(
+  const timed: ReturnType<typeof ropeHoldsClock> = ropeHoldsClock(
     context,
     oneFootAtATime(
       stances.map(
@@ -317,6 +342,8 @@ export function prepareBaseRopeTraverse(
     ),
     p.manner,
   );
+  if (!timed.success) return withContactWarnings(timed, entry, preparedHold, arms, toes);
+  const clock: IClock = timed.value;
   if (monkey) {
     const rest: boolean = reader.restsThrough?.(
       context.offset + clock.phases.end,
@@ -329,17 +356,25 @@ export function prepareBaseRopeTraverse(
       (reader.prop.articulate === undefined || reader.prop.hasArticulations === false)
     );
     if (!rest)
-      throw refusal("line", p.line, "the crawl needs a stationary rope");
+      return withContactWarnings(refuseCrossing("line", p.line, "the crawl needs a stationary rope"), entry, preparedHold, arms, toes, timed);
   }
-  const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(
-    planHumanHang(context, clock, undefined, monkey ? (opening ?? true) : false),
-  );
-  return {
+  const planned: ReturnType<typeof planHumanHang> =
+    planHumanHang(context, clock, undefined, monkey ? (opening ?? true) : false);
+  const prepared: ReturnType<typeof planHumanHang> = withContactWarnings(planned, entry, preparedHold, arms, toes, timed);
+  const motion: IHumanPlan | null = prepared.value;
+  if (motion === null) return noHumanMotionValue(prepared);
+  const base: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan(motion);
+  const value: IAutoMovieMotionHumanBase.IPreparedRopeTraverse = {
     phases: clock.phases,
     base: {
       ...base,
       defaults: [...base.defaults, stepped.use, beat.use, hooked.use],
-      ...(monkey ? { ends: { kind: "hanging" } } : {}),
+      ...(monkey && prepared.success ? { ends: { kind: "hanging" } } : {}),
     },
   };
+  return { ...prepared, value };
+
+  function refuseCrossing(axis: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return ropeCourseRefusal(context, "reach", axis, value, reason, "stage a longer rope or a nearer landing");
+  }
 }

@@ -6,8 +6,8 @@ import type {
 } from "@automovie/interface";
 
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readSolvedHumanSoftProp } from "./readSolvedHumanSoftProp";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 const SOFT_DOMAIN: IAutoMovieIndexedSoftCloth = {
   type: "indexed-cloth",
@@ -49,6 +49,7 @@ describe("readSolvedHumanSoftProp", async () => {
     prop("rigid"),
     prop("unprepared", SOFT_DOMAIN),
     prop("ready", SOFT_DOMAIN),
+    prop("failed", SOFT_DOMAIN),
   ]);
   const unpreparedState = state.props.find(({ prop: p }) => p.subject === "unprepared")!;
   unpreparedState.soft = undefined;
@@ -59,18 +60,32 @@ describe("readSolvedHumanSoftProp", async () => {
     hands: [],
     loads: [],
   };
-  readyState.soft = solved;
+  readyState.soft = { success: true, value: solved };
+  const failure = refuseHumanMotion({
+    kind: "parameter",
+    axis: "failed.soft.solver.maxSteps",
+    value: 1001,
+    reason: "the solve exceeded its step budget",
+    fix: "increase the authored solver step budget",
+  });
+  state.props.find(({ prop: p }) => p.subject === "failed")!.soft = failure;
 
   test("returns the prepared soft trajectory record when present", () => {
-    assert.equal(readSolvedHumanSoftProp(state, "ready"), solved);
+    const result = readSolvedHumanSoftProp(state, "ready");
+    assert.ok(result.success);
+    assert.equal(result.value, solved);
+  });
+
+  test("returns the solver's original finding when there is no trajectory", () => {
+    assert.equal(readSolvedHumanSoftProp(state, "failed"), failure);
   });
 
   test("refuses a rigid or missing prop with a parameter refusal", () => {
     for (const subject of ["rigid", "missing"]) {
-      assert.throws(
-        () => readSolvedHumanSoftProp(state, subject),
-        (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal,
-      );
+      const result = readSolvedHumanSoftProp(state, subject);
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.value, subject);
     }
   });
 

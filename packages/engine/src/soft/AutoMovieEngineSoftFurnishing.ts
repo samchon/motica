@@ -3,7 +3,7 @@ import {
   type IAutoMovieSoftFurnishing,
   type IAutoMovieSoftFurnishingFrame,
   type IAutoMovieValidateSoftFurnishings,
-  type IAutoMovieValidation,
+  type IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { prepareLowerSoftFurnishing as prepareLowerSoftFurnishingInternal } from "../internal/soft-furnishing/prepareLowerSoftFurnishing";
@@ -33,7 +33,7 @@ export namespace AutoMovieEngineSoftFurnishing {
    */
   export function validateAutoMovieSoftFurnishingDomainOwnership(
     furnishings: readonly IAutoMovieSoftFurnishing[],
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateAutoMovieSoftFurnishingDomainOwnershipInternal(furnishings);
   }
 
@@ -43,7 +43,7 @@ export namespace AutoMovieEngineSoftFurnishing {
    */
   export function validateSoftFurnishings(
     props: IAutoMovieValidateSoftFurnishings.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateSoftFurnishingsInternal(props);
   }
 }

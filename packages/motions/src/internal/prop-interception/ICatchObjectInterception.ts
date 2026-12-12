@@ -1,5 +1,7 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import type { IStagedCatchTime } from "./IStagedCatchTime";
+
 /**
  * A staged intercept read from the canonical prop at one authored second.
  */
@@ -19,11 +21,11 @@ export interface ICatchObjectInterception {
    */
   before(t: number): IAutoMovieVector3;
 
-  /** The radius already admitted from the staged ball's grip. */
-  radius?: number;
-
   /**
    * The explicit ungloved two-hand sphere uses its fitted palm material.
    */
   sphereHands?: true;
+
+  /** The explicitly prepared posture that carries the catch. */
+  staged?: IStagedCatchTime;
 }

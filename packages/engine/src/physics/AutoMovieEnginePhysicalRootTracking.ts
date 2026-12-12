@@ -195,13 +195,28 @@ export namespace AutoMovieEnginePhysicalRootTracking {
     seated: boolean;
     /** When the present seating or its pending change began, local seconds. */
     start: number;
-    /** The bearing share in [0, 1], ramping toward grounded. */
+    /**
+     * The bearing share in [0, 1], ramping toward grounded.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing?: number;
-    /** The flatness share in [0, 1], ramping toward grounded and seated. */
+    /**
+     * The flatness share in [0, 1], ramping toward grounded and seated.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     flat?: number;
     /** The low-passed floor load, newtons, deciding lift-off and touchdown. */
     load?: number;
-    /** The entry share in [0, 1]: zero while unloaded, ramping in on touch. */
+    /**
+     * The entry share in [0, 1]: zero while unloaded, ramping in on touch.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     entry?: number;
     /** The sole's own height spread latched when its stance began, metres. */
     relief?: number;

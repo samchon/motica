@@ -1,4 +1,6 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 
 /**
  * Refuse a malformed lunge.
@@ -6,18 +8,19 @@ import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal"
  * @param axis The refused parameter's path.
  * @param value The refused value.
  * @param reason Why it is refused.
- * @throws {AutoMovieArchetypeRefusal} Always.
+ * @returns The original parameter finding.
  */
 export function refuseEquineLunge(
   archetype: string,
   axis: string,
   value: unknown,
   reason: string,
-): never {
-  throw new AutoMovieArchetypeRefusal({
+): IAutoMovieArchetypeError {
+  return createArchetypeError({
     kind: "parameter",
     archetype,
     axis,
+    path: `$input.${axis}`,
     value,
     feasible: null,
     reason,

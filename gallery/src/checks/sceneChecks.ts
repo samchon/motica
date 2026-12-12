@@ -1,18 +1,25 @@
 import { SCENES } from "../scenes/SCENES";
-import { SCENES_ASSISTANCE } from "../scenes/data/SCENES_ASSISTANCE";
-import { SCENES_HOUSEHOLD } from "../scenes/data/SCENES_HOUSEHOLD";
-import { SCENES_VEHICLES } from "../scenes/data/SCENES_VEHICLES";
-import { SCENES_WARDROBE } from "../scenes/data/SCENES_WARDROBE";
 import type { IScene } from "../scenes/structures/IScene";
+import { TakeCompute } from "../takes/package/TakeCompute";
+import { checkAnimalDraft } from "./checkAnimalDraft";
+import { checkBalanceScene } from "./checkBalanceScene";
+import { checkBracedAidWalk } from "./checkBracedAidWalk";
 import { checkDrivingScrew } from "./checkDrivingScrew";
 import { checkEverydayScenes } from "./checkEverydayScenes";
 import { checkFarewellScene } from "./checkFarewellScene";
+import { checkLowTableScramble } from "./checkLowTableScramble";
+import { checkMartialForms } from "./checkMartialForms";
 import { checkPlaygroundCues } from "./checkPlaygroundCues";
 import { checkPlaygroundScheduleCuts } from "./checkPlaygroundScheduleCuts";
 import type { checkSceneTakes } from "./checkSceneTakes";
+import { checkSledEffort } from "./checkSledEffort";
+import { checkSportImpacts } from "./checkSportImpacts";
+import { checkTextileScenes } from "./checkTextileScenes";
 import { checkTourists } from "./checkTourists";
+import { checkTugOfWar } from "./checkTugOfWar";
 import { checkVehicleScenes } from "./checkVehicleScenes";
 import { checkVictoryLap } from "./checkVictoryLap";
+import { checkWheelService } from "./checkWheelService";
 
 /**
  * The named scene checks: which scenes play every take, what each check reads
@@ -23,37 +30,17 @@ import { checkVictoryLap } from "./checkVictoryLap";
  */
 export namespace sceneChecks {
   /**
-   * The scenes whose every take must play: the families these takes added and
-   * the scenes they repaired or restored, but those marked `refusedUntil`,
-   * which `MARKED` sets aside.
+   * The scenes whose every take must play: every scene with a composition but
+   * those marked `refusedUntil`, which `MARKED` sets aside.
+   *
+   * A take changes only a scene's seed, bodies and skill, and a page plans
+   * any of them on demand, so a take no check plays is first played by a
+   * visitor.
    */
-  export const PLAYED: readonly string[] = [
-    ...[
-      ...SCENES_ASSISTANCE,
-      ...SCENES_WARDROBE,
-      ...SCENES_HOUSEHOLD,
-      ...SCENES_VEHICLES,
-    ].map((scene: IScene): string => scene.id),
-    "office",
-    "fall-and-rise",
-    "farewell",
-    "tourists",
-    "charades",
-    "driving-a-screw",
-    "walk-and-talk",
-    "snap-and-flinch",
-    "schoolyard-games",
-    "toasts",
-    "victory-lap",
-    "victory-lap-low-five",
-  ].filter((id: string): boolean =>
-    SCENES.some(
-      (scene: IScene): boolean =>
-        scene.id === id &&
-        scene.composition !== null &&
-        scene.refusedUntil === undefined,
-    ),
-  );
+  export const PLAYED: readonly string[] = SCENES.filter(
+    (scene: IScene): boolean =>
+      scene.composition !== null && scene.refusedUntil === undefined,
+  ).map((scene: IScene): string => scene.id);
 
   /**
    * One named check that throws on failure. It reads played takes in their own
@@ -74,7 +61,7 @@ export namespace sceneChecks {
   /** Each named check; all run, so one failure does not hide another. */
   export const CHECKS: readonly ICheck[] = [
     {
-      name: "office and Fall and Rise",
+      name: "Office, Fall and Rise, Dinner, Sneaking In, Arm Wrestle, Fingers at Work, and Grappling Rehearsal",
       readers: checkEverydayScenes.READERS,
       probe: checkEverydayScenes.probe,
     },
@@ -84,6 +71,7 @@ export namespace sceneChecks {
       probe: checkFarewellScene.probe,
     },
     { name: "Tourists", readers: checkTourists.READERS, probe: null },
+    { name: "Martial forms", readers: [checkMartialForms], probe: null },
     {
       name: "Driving a Screw",
       readers: checkDrivingScrew.READERS,
@@ -94,6 +82,19 @@ export namespace sceneChecks {
       readers: checkVictoryLap.READERS,
       probe: checkVictoryLap.probe,
     },
+    {
+      name: "Low table scramble",
+      readers: checkLowTableScramble.READERS,
+      probe: null,
+    },
+    { name: "Golf, baseball and hammer releases", readers: checkSportImpacts.READERS, probe: null },
+    { name: "Wheel service", readers: [checkWheelService], probe: null },
+    { name: "Planted sled pressure and trailing sled custody", readers: checkSledEffort, probe: null },
+    { name: "Braced floor aids", readers: checkBracedAidWalk, probe: null },
+    { name: "Animal lead and draft", readers: [checkAnimalDraft], probe: null },
+    { name: "Cloth and rope material tracks", readers: [checkTextileScenes], probe: null },
+    { name: "Rehearsed tug of war", readers: [checkTugOfWar], probe: null },
+    { name: "Balance responses and bus braking", readers: [checkBalanceScene], probe: null },
     {
       name: "vehicles",
       readers: checkVehicleScenes.READERS,
@@ -109,8 +110,9 @@ export namespace sceneChecks {
 
   /**
    * The scenes marked `refusedUntil`, set aside until the open issue their mark
-   * names lands a missing command. Neither `scenes` nor the bake plays them;
-   * `scenes` checks only that each mark still names an open issue.
+   * names lands a missing command. Neither `scenes` nor the bake plays them,
+   * and a named check's reading of one waits with it; `scenes` checks only
+   * that each mark still names an open issue.
    */
   export const MARKED: readonly string[] = SCENES.filter(
     (scene: IScene): boolean => scene.refusedUntil !== undefined,
@@ -130,13 +132,17 @@ export namespace sceneChecks {
     job: checkSceneTakes.ITakeJob,
     result: checkSceneTakes.IResult,
   ): string | null {
-    if (result.success === false) return result.reason;
+    if (result.success === false)
+      return result.errors.map(({ job, reason }) => `${job.id} "${job.label}": ${reason}`).join("\n");
     const failures: string[] = [];
     for (const { name, readers } of CHECKS)
       for (const reader of readers)
         if (reader.scene === job.id && reader.takes.includes(job.index))
           try {
-            reader.read(result.played);
+            const { performance, ...played } = result.value;
+            if (performance === undefined)
+              throw new Error("This contact check requires a human performance");
+            reader.read({ ...played, performance });
           } catch (error: unknown) {
             failures.push(`${name}: ${reason(error)}`);
           }
@@ -150,6 +156,6 @@ export namespace sceneChecks {
    * @returns Its message, or the value as text.
    */
   export function reason(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return TakeCompute.describeThrown(error, "checking the scene");
   }
 }

@@ -22,11 +22,13 @@ function clock(length: number): IAutoMovieMotionCycle.IPlannedDistance {
     endSpeed: 1,
   });
   assert.ok(planned.success);
-  return AutoMovieEngineMotionCycle.prepareFromDistance({
+  const cycle = AutoMovieEngineMotionCycle.prepareFromDistance({
     name: "walk",
-    profile: planned.plan.profile!,
+    profile: planned.value.profile!,
     strides: [{ speed: 1, length }],
   });
+  assert.ok(cycle.success);
+  return cycle.value;
 }
 
 const CYCLE: IAutoMovieMotionCycle.IPlannedDistance = clock(1);

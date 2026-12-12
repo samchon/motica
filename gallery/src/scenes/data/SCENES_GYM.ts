@@ -92,16 +92,15 @@ export const SCENES_GYM: readonly IScene[] = [
         s4: "student",
       },
       needs: [],
-      refusedUntil: 4928,
     },
     "yoga",
     [
       person("tea", "f1", 0, 2.4, 180, [
         act("stand", { hold: 0.8 }),
-        act("warriorOne", { count: 1, hold: 0.8, stay: true }),
-        act("warriorTwo", { count: 1, hold: 0.8, stay: true }),
-        act("triangle", { count: 1, hold: 0.8 }),
-        act("drillDrill", { kind: "treePose", hold: 1 }),
+        act("stretch", { kind: "warriorOne", hold: 0.8 }),
+        act("stretch", { kind: "warriorTwo", hold: 0.8 }),
+        act("stretch", { kind: "triangle", hold: 0.8 }),
+        act("stretch", { kind: "tree", hold: 1 }),
       ]),
       ...[-1.5, -0.5, 0.5, 1.5].map(
         (x: number, i: number): SceneBuild.Performer =>
@@ -113,10 +112,10 @@ export const SCENES_GYM: readonly IScene[] = [
             0,
             [
               act("stand", { hold: 1 }),
-              act("warriorOne", { count: 1, hold: 0.8, stay: true }),
-              act("warriorTwo", { count: 1, hold: 0.8, stay: true }),
-              act("triangle", { count: 1, hold: 0.8 }),
-              act("drillDrill", { kind: "treePose", hold: 1 }),
+              act("stretch", { kind: "warriorOne", hold: 0.8 }),
+              act("stretch", { kind: "warriorTwo", hold: 0.8 }),
+              act("stretch", { kind: "triangle", hold: 0.8 }),
+              act("stretch", { kind: "tree", hold: 1 }),
             ],
             i % 2 === 0 ? "amateur" : "novice",
           ),
@@ -132,7 +131,6 @@ export const SCENES_GYM: readonly IScene[] = [
       setting: "gym",
       roles: { gi: "member", ha: "member", io: "member", ju: "member" },
       needs: [],
-      refusedUntil: 4928,
     },
     "core",
     [
@@ -146,7 +144,7 @@ export const SCENES_GYM: readonly IScene[] = [
       ]),
       person("io", "f2", 0.5, 0, 0, [
         act("russianTwist", { count: 6, hold: 0.2, stay: true }),
-        act("sidePlank", { count: 1, hold: 1.5 }),
+        act("sidePlank", { hold: 1.5 }),
       ]),
       person("ju", "m2", 1.5, 0, 0, [
         act("gluteBridge", { count: 2, hold: 0.3, stay: true }),
@@ -163,32 +161,31 @@ export const SCENES_GYM: readonly IScene[] = [
       setting: "gym",
       roles: { ka: "runner", lo: "runner", mi: "runner", no: "runner" },
       needs: [],
-      refusedUntil: 4929,
     },
     "stretch",
     [
       person("ka", "f1", 0, 0, 0, [
-        act("drillDrill", { kind: "quadStretch", side: "left", hold: 1.2 }),
-        act("drillDrill", { kind: "quadStretch", side: "right", hold: 1.2 }),
-        act("calfStretch", { count: 1, hold: 1 }),
+        act("stretch", { kind: "quadriceps", side: "left", hold: 1.2 }),
+        act("stretch", { kind: "quadriceps", side: "right", hold: 1.2 }),
+        act("stretch", { kind: "calf", hold: 1 }),
         act("workout", { kind: "legSwings", count: 2, hold: 0 }),
       ]),
       person("lo", "m1", 1.4, 1.4, 270, [
         act("workout", { kind: "legSwings", count: 2, hold: 0 }),
         act("workout", { kind: "chestStretch", count: 1, hold: 1 }),
-        act("drillDrill", { kind: "sideStretch", side: "right", hold: 1.2 }),
+        act("stretch", { kind: "overheadSide", side: "right", hold: 1.2 }),
         act("workout", { kind: "tricepsStretch", count: 1, hold: 1 }),
       ]),
       person("mi", "f2", 0, 2.8, 180, [
-        act("drillDrill", { kind: "shoulderStretch", side: "right", hold: 1.2 }),
-        act("drillDrill", { kind: "shoulderStretch", side: "left", hold: 1.2 }),
+        act("stretch", { kind: "crossBody", side: "right", hold: 1.2 }),
+        act("stretch", { kind: "crossBody", side: "left", hold: 1.2 }),
         act("workout", { kind: "armCircles", count: 2, hold: 0 }),
-        act("drillDrill", { kind: "neckStretch", hold: 0.6 }),
+        act("stretch", { kind: "neckSide", hold: 0.6 }),
       ]),
       person("no", "m2", -1.4, 1.4, 90, [
-        act("drillDrill", { kind: "sideStretch", side: "right", hold: 1.2 }),
-        act("drillDrill", { kind: "sideStretch", side: "left", hold: 1.2 }),
-        act("calfStretch", { count: 1, hold: 0.6 }),
+        act("stretch", { kind: "overheadSide", side: "right", hold: 1.2 }),
+        act("stretch", { kind: "overheadSide", side: "left", hold: 1.2 }),
+        act("stretch", { kind: "calf", hold: 0.6 }),
         act("workout", { kind: "armCircles", count: 2, hold: 0 }),
       ]),
     ],
@@ -202,7 +199,6 @@ export const SCENES_GYM: readonly IScene[] = [
       setting: "gym",
       roles: { coa: "coach", m1: "member", m2: "member", m3: "member" },
       needs: [],
-      refusedUntil: 4924,
       skill: "novice",
     },
     "boxing",
@@ -213,15 +209,10 @@ export const SCENES_GYM: readonly IScene[] = [
         act("strikeGuard"),
         act("kick", { technique: "push", leg: "lead", at: at("m2", "abdomen") }),
         act("strikeGuard", { duration: 0.6 }),
-        act("exercise", {
-          kind: "jumpingJack",
-          count: 4,
-          tempo: {
-            eccentricDuration: 0.5,
-            bottomPauseDuration: 0,
-            concentricDuration: 0.5,
-          },
-        }),
+        // The jumping jacks keep the template's own tempo: a 4 cm hop's
+        // flights, each 0.3 s on the floor shared between the landing's sink
+        // and the next take-off's push.
+        act("exercise", { kind: "jumpingJack", count: 4 }),
         act("exercise", {
           kind: "highKnees",
           count: 4,
@@ -246,15 +237,7 @@ export const SCENES_GYM: readonly IScene[] = [
               act("leadHook", { at: at("coa", "jawRight") }),
               act("rearUppercut", { at: at("coa", "chin") }),
               act("roundKick", { at: at("coa", "ribsLeft") }),
-              act("exercise", {
-                kind: "jumpingJack",
-                count: 4,
-                tempo: {
-                  eccentricDuration: 0.5,
-                  bottomPauseDuration: 0,
-                  concentricDuration: 0.5,
-                },
-              }),
+              act("exercise", { kind: "jumpingJack", count: 4 }),
               act("exercise", {
                 kind: "highKnees",
                 count: 4,

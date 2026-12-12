@@ -15,8 +15,8 @@ export namespace AutoMovieArchetypeHandSaw {
    *   and mass in their bands. The ID defaults to `tool`.
    * @param seed Numeric seed for omitted values. Omit it for 0.615 metres
    *   overall, a 0.525 metre blade and a 0.035 metre grip diameter.
-   * @returns The saw's heel grasp and tooth ledge.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -24,7 +24,7 @@ export namespace AutoMovieArchetypeHandSaw {
       "id" | "length" | "gripDiameter" | "mass" | "blade"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHandSaw.Affordance,
     AutoMovieArchetypeHandSaw.Dimension
   > {

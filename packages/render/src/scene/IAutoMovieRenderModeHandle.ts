@@ -24,7 +24,7 @@ export interface IAutoMovieRenderModeHandle {
 
   /**
    * What the `mask` pass segmented, or `null` for every other pass and for a
-   * mask pass drawn from the legacy index ramp.
+   * mask pass drawn from the index ramp.
    *
    * A structural pass is evidence, and evidence has to answer for what it left
    * out. These are the same three counts

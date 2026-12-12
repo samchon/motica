@@ -1,11 +1,11 @@
 import type * as THREE from "three";
 
-import type { IAutoMovieRenderTextureLoader } from "../../scene/IAutoMovieRenderTextureLoader";
+import type { AutoMovieRenderTextureLoader } from "../../scene/AutoMovieRenderTextureLoader";
 import type { ITextureCache } from "./ITextureCache";
 
 /** An empty, live texture cache over one host-owned loader. */
 export function createTextureCache(
-  load: IAutoMovieRenderTextureLoader,
+  load: AutoMovieRenderTextureLoader,
 ): ITextureCache {
   return {
     load,

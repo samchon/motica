@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionCycle,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import type { AutoMovieEngineMotionCycle } from "../../motion/AutoMovieEngineMotionCycle";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -14,8 +14,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function cycleMetachronal(
   props: AutoMovieEngineMotionCycle.IMetachronal,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionCycle.IFootfall[]>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionCycle.MetachronalRefusal> {
+  | IAutoMovieResult.ISuccess<IAutoMovieMotionCycle.IFootfall[], never>
+  | IKernelRefusal<AutoMovieEngineMotionCycle.MetachronalRefusal> {
   const count: number = props.pairs.length;
   if (count === 0)
     return refuseKernel("pairs", "pairs", 0, "give at least one pair", {

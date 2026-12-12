@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionPose,
-  IAutoMovieMotionPreparationSuccess,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionRail } from "../../../entity/AutoMovieMotionRail";
@@ -14,9 +13,7 @@ import { train } from "./train";
  */
 export function tram<Link extends string>(
   props: AutoMovieMotionRail.ITram<Link>,
-):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-  | AutoMovieMotionRail.IRailRefusal {
+): AutoMovieMotionRail.IRailResult<IAutoMovieMotionEntityPlan<Link>> {
   const { car, path, run } = props;
   const result = train({ path, run, cars: [car] });
   if (!result.success) return result;

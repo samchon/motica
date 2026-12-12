@@ -4,7 +4,6 @@ import {
   AutoMovieEnginePhysicalProjectile,
   AutoMovieEnginePhysicalProp,
   AutoMovieEngineWind,
-  type IAutoMovieEngineRefusal,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
@@ -13,12 +12,17 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanBowling,
   IAutoMovieMotionHumanPrecisionDeck,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSheath,
   IAutoMovieMotionHumanWaterPolo,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionProp,
+  IAutoMoviePhysicalCoupledTargetError,
+  IAutoMoviePhysicalSimulation,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
   IAutoMovieWind,
 } from "@automovie/interface";
@@ -63,9 +67,17 @@ export namespace AutoMovieMotionProp {
   }
 
   /** A placed prop plan or the physical kernel's original refusal. */
-  export type IRootResult<Link extends string> =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProp.RefusalKind>;
+  export type IRootResult<Link extends string, Cause extends string = AutoMovieEnginePhysicalProp.RefusalKind> =
+    IAutoMovieResult<IAutoMovieMotionEntityPlan<Link> | null, IAutoMovieMotionProp.IError<Cause>>;
+
+  /** A realized replacement, or available shard motion with the findings to repair. */
+  export type IFractureResult<T, Cause extends string> =
+    IAutoMovieResult<T | null, IAutoMovieMotionProp.IError<Cause>>;
+
+  /** Failed capture, release, or floor contact in a prepared fracture. */
+  export type FractureFallCause = "source" | "floor" | "span"
+    | AutoMovieEngineMotionBallistic.FlightLegRefusal
+    | AutoMovieEnginePhysicalProjectile.PlaneContactRefusal;
 
   /**
    * A convex prop hull and the sites that partition it in model metres.
@@ -232,9 +244,7 @@ export namespace AutoMovieMotionProp {
    */
   export function fracture<Link extends string>(
     props: IFracture<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFracturePlan>
-    | IAutoMovieEngineRefusal<"time" | "entity" | "geometry"> {
+  ): ReturnType<typeof fractureImplementation<Link>> {
     return fractureImplementation<Link>(props);
   }
 
@@ -257,14 +267,7 @@ export namespace AutoMovieMotionProp {
    */
   export function fractureFall(
     props: IFractureFall,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFractureFallPlan>
-    | IAutoMovieEngineRefusal<
-        | "source"
-        | "floor"
-        | AutoMovieEngineMotionBallistic.FlightLegRefusal
-        | AutoMovieEnginePhysicalProjectile.PlaneContactRefusal
-      > {
+  ): IFractureResult<IFractureFallPlan, FractureFallCause> {
     return fractureFallImplementation(props);
   }
 
@@ -284,15 +287,7 @@ export namespace AutoMovieMotionProp {
    */
   export function fractureSeparate(
     props: IFractureSeparation,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFractureSeparationPlan>
-    | IAutoMovieEngineRefusal<
-        | "source"
-        | "floor"
-        | "velocity-count"
-        | AutoMovieEngineMotionBallistic.FlightLegRefusal
-        | AutoMovieEnginePhysicalProjectile.PlaneContactRefusal
-      > {
+  ): IFractureResult<IFractureSeparationPlan, FractureFallCause | "velocity-count"> {
     return fractureSeparateImplementation(props);
   }
 
@@ -312,14 +307,7 @@ export namespace AutoMovieMotionProp {
    */
   export function fractureSettle(
     props: IFractureFall,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFractureSettlePlan>
-    | IAutoMovieEngineRefusal<
-        | "source"
-        | "floor"
-        | AutoMovieEngineMotionBallistic.FlightLegRefusal
-        | AutoMovieEnginePhysicalProjectile.PlaneContactRefusal
-      > {
+  ): IFractureResult<IFractureSettlePlan, FractureFallCause> {
     return fractureSettleImplementation(props);
   }
 
@@ -335,7 +323,10 @@ export namespace AutoMovieMotionProp {
    */
   export function roll<Link extends string>(
     props: IRootMotion<Link, AutoMovieEnginePhysicalProp.IRoll>,
-  ): IRootResult<Link> {
+  ): IAutoMovieResult<
+    IAutoMovieMotionEntityPlan<Link> | null,
+    IAutoMovieMotionProp.IError<AutoMovieEnginePhysicalProp.RefusalKind> | IAutoMovieTrajectoryIntegrationError
+  > {
     return rollImplementation<Link>(props);
   }
 
@@ -410,7 +401,7 @@ export namespace AutoMovieMotionProp {
    */
   export function flutterInWind<Link extends string>(
     props: IWindFlutter<Link>,
-  ): IRootResult<Link> | IAutoMovieEngineRefusal<AutoMovieEngineWind.RefusalKind> {
+  ): IRootResult<Link, AutoMovieEnginePhysicalProp.RefusalKind | AutoMovieEngineWind.RefusalKind> {
     return flutterInWindImplementation<Link>(props);
   }
 
@@ -442,7 +433,9 @@ export namespace AutoMovieMotionProp {
   }
 
   /**
-   * The beam properties and rig link of a rigid branch growing along link +Y.
+   * The beam properties and rig link of a rigid branch growing along link +X,
+   * the way an archetype's hinge frame lays its moving part; a lowered hinge
+   * turns about the link's +Y.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Names the local direction and the link's ownership of the beam's rest frame.
    * @evidence contracts/development/design.md#principled-representation A rig link identifies the hinge and its world rest frame. The Engine admits the remaining beam properties.
@@ -457,7 +450,7 @@ export namespace AutoMovieMotionProp {
   }
 
   /**
-   * A placed entity with one hinge carrying a branch along the link's +Y.
+   * A placed entity with one hinge carrying a branch along the link's +X.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Names the fixed placement, branch material and the film window in seconds.
    * @evidence contracts/development/design.md#principled-representation The posed hinge supplies the beam's rest origin and direction.
@@ -486,7 +479,7 @@ export namespace AutoMovieMotionProp {
    * Pose a rigid branch link using the prepared bend's tip direction.
    *
    * The hinge has to align with either direction of the world bend axis
-   * within the film angular resolution. The root holds its supplied frame.
+   * with a transverse component on the bending axis. The root holds its supplied frame.
    * The plan holds the first and last joint values outside the film window.
    * The link shows the tip tangent as a rotation about the branch's fixed
    * base. Use {@link vegetation} for the beam's curved tip displacement.
@@ -497,16 +490,12 @@ export namespace AutoMovieMotionProp {
    * @see AutoMovieEngineWind.sway
    * @mechanics delegated
    * @evidence contracts/development/common.md#meaningful-documentation Names the angular fit, fixed root, boundary ownership and the rigid link's tip-tangent representation.
-   * @evidence contracts/development/implementation.md#principled-implementation Maps the Engine's signed tip turn to the admitted hinge axis in the displayed rig.
-   * @evidence contracts/development/implementation.md#efficient-algorithms Binds the rest frame, axis sign, wind response and held ends once.
+   * @evidence contracts/development/implementation.md#principled-implementation Projects the free beam tangent into the admitted hinge's plane of rotation.
+   * @evidence contracts/development/implementation.md#efficient-algorithms Binds the rest frame, axis projection, wind response and held ends once.
    */
   export function vegetationPose<Link extends string>(
     props: IVegetationPose<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<
-        AutoMovieEngineWind.RefusalKind | "hinge" | "clock"
-      > {
+  ): IRootResult<Link, AutoMovieEngineWind.RefusalKind | "hinge" | "clock"> {
     return vegetationPoseImplementation<Link>(props);
   }
 
@@ -548,15 +537,7 @@ export namespace AutoMovieMotionProp {
    */
   export function vegetationSiblingPose<Link extends string>(
     props: IVegetationSiblingPose<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<
-        | AutoMovieEngineWind.RefusalKind
-        | "hinge"
-        | "clock"
-        | "duplicate"
-        | "non-sibling"
-      > {
+  ): IRootResult<Link, AutoMovieEngineWind.RefusalKind | "hinge" | "clock" | "duplicate" | "non-sibling"> {
     return vegetationSiblingPoseImplementation<Link>(props);
   }
 
@@ -587,7 +568,7 @@ export namespace AutoMovieMotionProp {
    */
   export function articulate<Link extends string>(
     props: IAutoMovieMotionProp.IArticulateProps<Link>,
-  ): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  ): IAutoMovieMotionProp.IArticulateResult<Link> {
     return articulateImplementation<Link>(props);
   }
 
@@ -608,13 +589,15 @@ export namespace AutoMovieMotionProp {
    *   simulated extent.
    * @returns The replay of every body and the first target the ball strikes, if
    *   any.
-   * @throws {RangeError} For a duration that is not whole 120 Hz intervals
-   *   inside its step budget, a negative release and a body of more than one
-   *   segment: correct the duration, the release or the profile.
+   * @returns The deck playback, or completed frames and the physical findings.
    */
   export function bake(
     input: IAutoMovieMotionHumanPrecisionDeck,
-  ): Promise<IAutoMovieMotionHumanPrecisionDeck.IResult> {
+  ): Promise<IAutoMovieResult<
+    IAutoMovieMotionHumanPrecisionDeck.IResult,
+    IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError,
+    IAutoMoviePhysicalSimulation.IPrefix | null
+  >> {
     return bakeImplementation(input);
   }
 
@@ -628,13 +611,12 @@ export namespace AutoMovieMotionProp {
    *
    * @param props The placed pins, each upright on its base with +Y along its
    *   axis, and the baked deck.
-   * @returns The ids of the pins down, in rack order.
-   * @throws {RangeError} For a pin with no hull base below its centre of mass or
-   *   one the cache lacks: give the pin its hull and bake it with the deck.
+   * @returns The ids of the pins down in rack order, with any findings about
+   *   pins whose support hull or baked track could not be read.
    */
   export function toppled(
     props: IAutoMovieMotionHumanBowling.IReadPinfall,
-  ): string[] {
+  ): ReturnType<typeof toppledImplementation> {
     return toppledImplementation(props);
   }
 
@@ -648,13 +630,12 @@ export namespace AutoMovieMotionProp {
    *
    * @param props The balls, each one rigid sphere about its centre of mass, the
    *   mouths at bed height and the baked shot.
-   * @returns The pocketed balls in the order they drop; empty when none does.
-   * @throws {RangeError} For a ball with no sphere, no mouth, or a ball the cache
-   *   lacks: give the sphere, a mouth, or bake the ball with the deck.
+   * @returns The credited balls in drop order and any findings about the sphere,
+   *   mouths or baked track needed to read the rest of the shot.
    */
   export function pocketed(
     props: IAutoMovieMotionHumanBilliards.IReadPocketed,
-  ): IAutoMovieMotionHumanPrecisionDeck.IPocketed[] {
+  ): ReturnType<typeof pocketedImplementation> {
     return pocketedImplementation(props);
   }
 
@@ -669,13 +650,13 @@ export namespace AutoMovieMotionProp {
    * @param props The film, the ball and the fixed goal.
    * @returns The goals in flight order, each at the second the ball clears the
    *   plane.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `goal` for a movable
+   * @throws {Error} `affordance` on `goal` for a movable
    *   goal or a mouth without positive dimensions or a level frame: fix the goal
    *   with its mouth facing the field.
    */
   export function goals(
     props: IAutoMovieMotionHumanWaterPolo.IGoal,
-  ): readonly IAutoMovieMotionHumanWaterPolo.ICue[] {
+  ): ReturnType<typeof goalsImplementation> {
     return goalsImplementation(props);
   }
 
@@ -696,7 +677,7 @@ export namespace AutoMovieMotionProp {
    * @param params The affordance ids and the drawn clearance, metres.
    * @returns The carrier with the seat, entry, slider and guide, the blade
    *   mounted on the seat, and the staged ids.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `mouth`, `tip` or
+   * Refuse `affordance` on `mouth`, `tip` or
    *   `handle` a prop lacks, or a tip off the blade's +Y: name one it has.
    *   `parameter` on `clearance` that is not positive, and on `blade` for one
    *   already worn, mounted, moving or fixed: give a free blade.
@@ -705,7 +686,7 @@ export namespace AutoMovieMotionProp {
     carrier: IAutoMovieMotionHumanProp,
     blade: IAutoMovieMotionHumanProp,
     params: IAutoMovieMotionHumanSheath.IParams,
-  ): IAutoMovieMotionHumanSheath.IStaging {
+  ): IAutoMovieResult<IAutoMovieMotionHumanSheath.IStaging, IAutoMovieMotionError, null> {
     return sheatheImplementation(carrier, blade, params);
   }
 

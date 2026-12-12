@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
@@ -5,8 +7,8 @@ import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPrepared } from "@
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { seatedTransitionsSit } from "./seatedTransitionsSit";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("seatedTransitionsSit", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -15,7 +17,7 @@ describe("seatedTransitionsSit", async () => {
   const seatZ: number = body.rest[AutoMovieEngineBoneIndex.leftFoot]!.z - 0.1;
 
   test("plans a seated ending with declared stand, rise, and shift cut windows", () => {
-    const plan: IAutoMovieMotionHumanPrepared = seatedTransitionsSit(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsSit(
       motionActionContext(body, {
         seat: {
           at: { x: 0, y: seatHeight, z: seatZ },
@@ -23,7 +25,7 @@ describe("seatedTransitionsSit", async () => {
           depth: 0.45,
         },
       }),
-    );
+    ));
     assert.equal(plan.ends?.kind, "seated");
     assert.ok(plan.end > 0);
     assert.deepEqual(plan.interrupts.stand?.[0]?.window, { start: 0, end: "commit" });
@@ -36,9 +38,8 @@ describe("seatedTransitionsSit", async () => {
   });
 
   test("refuses a seat placed out of reach behind the standing feet", () => {
-    assert.throws(
-      () =>
-        seatedTransitionsSit(
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(seatedTransitionsSit(
           motionActionContext(body, {
             seat: {
               at: { x: 0, y: seatHeight, z: seatZ - 4 },
@@ -46,8 +47,8 @@ describe("seatedTransitionsSit", async () => {
               depth: 0.45,
             },
           }),
-        ),
-      (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal,
-    );
+        ));
+      assert.ok(finding.domain === "motion");
+    }
   });
 });

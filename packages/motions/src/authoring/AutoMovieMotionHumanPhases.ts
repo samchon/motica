@@ -2,7 +2,9 @@ import type {
   AutoMovieMotionHumanTimingPause,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPhasesBeats,
+  IAutoMovieResult,
   IAutoMovieMotionPhases,
 } from "@automovie/interface";
 
@@ -11,9 +13,7 @@ import { prepareHumanBeatSequence } from "../internal/beat-clock/prepareHumanBea
 import { fitHumanPhaseDuration } from "../internal/phase-clock/fitHumanPhaseDuration";
 import { partitionHumanPhaseDuration } from "../internal/phase-clock/partitionHumanPhaseDuration";
 import { prepareAuthoredHumanPhase } from "../internal/phase-clock/prepareAuthoredHumanPhase";
-import {
-  prepareAuthoredHumanPhaseSequence,
-} from "../internal/phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../internal/phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareHumanPhaseProgress } from "../internal/phase-clock/prepareHumanPhaseProgress";
 import { readHumanPhasePause } from "../internal/phase-clock/readHumanPhasePause";
 import { readHumanPhaseSpan } from "../internal/phase-clock/readHumanPhaseSpan";
@@ -66,10 +66,12 @@ import { repeatHumanPhases } from "../internal/phase-clock/repeatHumanPhases";
  * the approach and the contact.
  *
  * @example
- *   const phases = AutoMovieMotionHumanPhases.of(context, {
+ *   const timing: ReturnType<typeof AutoMovieMotionHumanPhases.of> = AutoMovieMotionHumanPhases.of(context, {
  *     approach: { type: "transport", reach: 0.4 },
  *     hold: 0.5,
  *   });
+ *   if (!timing.success) return timing;
+ *   const phases: typeof timing.value = timing.value;
  *   const contact: number = phases.time("contact"); // seconds from the start
  *   const halfway: number = phases.ratio("approach", "contact")(
  *     contact / 2,
@@ -92,8 +94,7 @@ export namespace AutoMovieMotionHumanPhases {
    * @param context The action's context, whose performer, manner draws and
    *   tempo time the moving phases.
    * @param spec The phases.
-   * @returns The phases on one clock.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`: on a negative length
+   * @returns The phases or the findings for a negative length
    *   (axis `spec.<phase>`), a scaled `duration` below zero or `reference` at
    *   or below zero (axis `spec.<phase>.<field>`), when every length is 0
    *   (axis `spec`), on a name that repeats an instant (axis
@@ -107,7 +108,7 @@ export namespace AutoMovieMotionHumanPhases {
   export function of<Alias extends string = never>(
     context: IAutoMovieMotionHumanActionContext,
     spec: IAutoMovieMotionHumanPhases.ISpec<Alias>,
-  ): IAutoMovieMotionHumanPhases<IAutoMovieMotionHumanPhases.Instant | Alias> {
+  ): ReturnType<typeof prepareAuthoredHumanPhase<Alias>> {
     return prepareAuthoredHumanPhase<Alias>(context, spec);
   }
 
@@ -129,8 +130,8 @@ export namespace AutoMovieMotionHumanPhases {
    *   tempo time the moving phases.
    * @param props The phases in order.
    * @returns The phases, whose instants are the given names, `start`, `end`
-   *   and the added names.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`: on a repeated or
+   *   and the added names. Failure carries no clock. A `parameter` finding
+   *   identifies a repeated or
    *   reserved name (axis `phases[i].name`), a negative length (axis
    *   `phases[i].length`), a scaled `duration` below zero or `reference` at
    *   or below zero (axis `phases[i].length.<field>`), phases of no length
@@ -147,8 +148,19 @@ export namespace AutoMovieMotionHumanPhases {
   >(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPhases.ISequence<Name, Alias>,
-  ): IAutoMovieMotionHumanPhases<Name | "start" | "end" | Alias> {
-    return prepareAuthoredHumanPhaseSequence<Name, Alias>(context, props);
+  ): ReturnType<typeof prepareAuthoredHumanPhaseSequenceResult<Name, Alias>> {
+    return prepareAuthoredHumanPhaseSequenceResult<Name, Alias>(context, props);
+  }
+
+  /**
+   * Lay out the same clock as {@link sequence} and return a refusal when a
+   * phase, anchor or alias cannot be timed.
+   */
+  export function sequenceResult<Name extends string, Alias extends string = never>(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanPhases.ISequence<Name, Alias>,
+  ): IAutoMovieResult<IAutoMovieMotionHumanPhases<Name | "start" | "end" | Alias>, IAutoMovieMotionError, null> {
+    return prepareAuthoredHumanPhaseSequenceResult(context, props);
   }
 
   /**
@@ -200,7 +212,7 @@ export namespace AutoMovieMotionHumanPhases {
   export function repeat<Value>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPhases.IRepeatedSpec<Value>,
-  ): IAutoMovieMotionHumanPhases.IRepeated<Value> {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPhases.IRepeated<Value>, IAutoMovieMotionError, null> {
     return repeatHumanPhases<Value>(context, props);
   }
 
@@ -229,13 +241,11 @@ export namespace AutoMovieMotionHumanPhases {
    * `share`. Skill and seed change nothing.
    *
    * @param props The span's two ends and the profile.
-   * @returns The reader of a value: its progress, in [0, 1].
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `to`) when the
-   *   span's ends are equal: give the span two different ends.
+   * @returns A reader of progress in [0, 1], or a finding on `to` when the ends coincide.
    */
   export function prepareProgress(
     props: Omit<IAutoMovieMotionHumanPhases.IProgress, "value">,
-  ): (value: number) => number {
+  ): ReturnType<typeof prepareHumanPhaseProgress> {
     return prepareHumanPhaseProgress(props);
   }
 
@@ -258,7 +268,7 @@ export namespace AutoMovieMotionHumanPhases {
    * @param context The action's film offset and cue-track reader.
    * @param props The source, meter, accents and count.
    * @returns Beat, bar and accent times in action seconds, and consecutive spans.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for a nonpositive tempo,
+   * @throws {Error} `parameter` for a nonpositive tempo,
    *   an invalid count, meter or accent, or a nonpositive beat interval.
    *   A cue source refuses with `participant` for a missing track or no
    *   matching cues from the start, and `parameter` for too few matches.
@@ -266,7 +276,7 @@ export namespace AutoMovieMotionHumanPhases {
   export function beats(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPhases.IBeats,
-  ): IAutoMovieMotionHumanPhasesBeats {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPhasesBeats, IAutoMovieMotionError, IAutoMovieMotionHumanPhasesBeats | null> {
     return prepareHumanBeatClock(context, props);
   }
 
@@ -281,7 +291,7 @@ export namespace AutoMovieMotionHumanPhases {
   export function beatSequence(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanPhases.IBeatSequenceSpec,
-  ): IAutoMovieMotionHumanPhases.IBeatSequence {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPhases.IBeatSequence, IAutoMovieMotionError, IAutoMovieMotionHumanPhases.IBeatSequence | null> {
     return prepareHumanBeatSequence(context, props);
   }
 }

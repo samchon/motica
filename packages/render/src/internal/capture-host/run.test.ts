@@ -20,6 +20,7 @@ import { openCaptureFolder } from "../capture-evidence/openCaptureFolder";
 import { parseCapturePlanRequest } from "./parseCapturePlanRequest";
 import { planRenderCapture } from "./planRenderCapture";
 import { run } from "./run";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 type Draw = (cell: IAutoMovieCaptureCell) => Promise<IAutoMovieCaptureDrawing>;
 
@@ -167,11 +168,11 @@ function pair(drawn: string[]): IScene {
 }
 
 function planOf(scene: IScene): IAutoMovieCapturePlan {
-  return planRenderCapture({
+  return requireVideoValue(planRenderCapture({
     request: parseCapturePlanRequest(new URLSearchParams(scene.request)),
     subject: scene.subject,
     cuts: [],
-  });
+  }));
 }
 
 /** Plan the scene and run it into the root of the storage. */
@@ -195,7 +196,7 @@ async function capture(
     revision: "abc123",
     match: "cell",
     ...(resume === undefined ? {} : { resume }),
-  });
+  }).then(requireVideoValue);
 }
 
 /** A journaled run of source `s1` killed while it writes the still `still`. */
@@ -296,6 +297,86 @@ describe("run", (): void => {
       expected.map(([path]: [string, string]): string => path),
       [`${ROOT}/record.json`, `${ROOT}/sheet-001.png`, ...CELLS.map((name: string): string => `${ROOT}/${name}.png`)],
     );
+  });
+
+  test("asks for two cells ahead of the still it writes, and writes in plan order", async (): Promise<void> => {
+    const memory: createCaptureMemory.IMemory = createCaptureMemory();
+    const events: string[] = [];
+    const storage: IAutoMovieCaptureStorage = {
+      ...memory.storage,
+      writeFile: async (path: string, data: Uint8Array | string): Promise<void> => {
+        await memory.storage.writeFile(path, data);
+        if (path.endsWith(".png")) events.push(`write ${path.slice(ROOT.length + 1, -".png".length)}`);
+      },
+    };
+    const inner: Draw = four([]).draw;
+    const gates: Map<string, () => void> = new Map();
+    const draw: Draw = async (cell: IAutoMovieCaptureCell): Promise<IAutoMovieCaptureDrawing> => {
+      events.push(`draw ${cell.name}`);
+      await new Promise<void>((resolve: () => void): void => {
+        gates.set(cell.name, resolve);
+      });
+      return inner(cell);
+    };
+    /**
+     * Let the run go as far as its draws allow.
+     *
+     * The memory storage only resolves promises, and the PNG encode and the
+     * hashes are synchronous on Node, so the run's work up to its next draw
+     * is microtasks, which all run before one macrotask turn ends.
+     */
+    async function settle(): Promise<void> {
+      await new Promise<void>((resolve: () => void): void => {
+        setImmediate(resolve);
+      });
+    }
+
+    const running: Promise<IAutoMovieCaptureCompleteRecord> = capture({ ...four([]), draw }, storage);
+    await settle();
+    assert.deepEqual(events, CELLS.slice(0, 3).map((name: string): string => `draw ${name}`));
+    gates.get(CELLS[0])!();
+    await settle();
+    assert.deepEqual(events.slice(3), [`write ${CELLS[0]}`, `draw ${CELLS[3]}`]);
+    for (const name of CELLS.slice(1)) gates.get(name)!();
+    await running;
+    assert.deepEqual(events.slice(5), [...CELLS.slice(1).map((name: string): string => `write ${name}`), "write sheet-001"]);
+    assert.deepEqual(snapshot(memory), await reference());
+  });
+
+  test("asks for no draw once a write fails, and settles the draws in flight before it rejects", async (): Promise<void> => {
+    const memory: createCaptureMemory.IMemory = createCaptureMemory();
+    const storage: IAutoMovieCaptureStorage = {
+      ...memory.storage,
+      writeFile: async (path: string, data: Uint8Array | string): Promise<void> => {
+        if (path === `${ROOT}/${CELLS[0]}.png`) throw new Error("full");
+        await memory.storage.writeFile(path, data);
+      },
+    };
+    const events: string[] = [];
+    const inner: Draw = four([]).draw;
+    const draw: Draw = async (cell: IAutoMovieCaptureCell): Promise<IAutoMovieCaptureDrawing> => {
+      events.push(`draw ${cell.name}`);
+      const drawing: IAutoMovieCaptureDrawing = await inner(cell);
+      // The run reaches the failed write in microtasks, so a later cell that
+      // waits one macrotask turn is still drawing when the write fails.
+      if (cell.index !== 0)
+        await new Promise<void>((resolve: () => void): void => {
+          setImmediate(resolve);
+        });
+      events.push(`settled ${cell.name}`);
+      return drawing;
+    };
+    await assert.rejects(capture({ ...four([]), draw }, storage), /full/);
+    events.push("rejected");
+    // A draw asked after the failure would be asked within this turn.
+    await new Promise<void>((resolve: () => void): void => {
+      setImmediate(resolve);
+    });
+    assert.deepEqual(
+      events.filter((event: string): boolean => event.startsWith("draw ")),
+      CELLS.slice(0, 3).map((name: string): string => `draw ${name}`),
+    );
+    assert.deepEqual(events.slice(-3), [`settled ${CELLS[1]}`, `settled ${CELLS[2]}`, "rejected"]);
   });
 
   test("resumes a killed run by drawing only the stills it did not prove", async (): Promise<void> => {

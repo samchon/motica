@@ -20,7 +20,7 @@ export function prepareHumanCollidersReading(
   const distance: ReturnType<typeof prepareHumanColliderDistanceBody> =
     prepareHumanColliderDistanceBody(body);
   return (bones: IAutoMovieResolvedBones): IHumanCollidersReadingResult => {
-    const segment: IHumanCollidersReadingResult["segment"] = distance(bones);
+    const segment: ReturnType<typeof distance> = distance(bones);
     return {
       segment,
       cast: (
@@ -28,7 +28,10 @@ export function prepareHumanCollidersReading(
         direction: IAutoMovieVector3,
         reach: number,
       ): IAutoMovieMotionHumanColliders.IHit | undefined => {
-        const hit = AutoMovieEnginePhysicalShapeRay.cast(
+        if (segment.empty) return undefined;
+        const hit: AutoMovieEnginePhysicalShapeRay.IHit<
+          IAutoMovieMotionHumanColliders.IDistance
+        > | undefined = AutoMovieEnginePhysicalShapeRay.cast(
           (
             point: IAutoMovieVector3,
           ): IAutoMovieMotionHumanColliders.IDistance => segment(point, point),

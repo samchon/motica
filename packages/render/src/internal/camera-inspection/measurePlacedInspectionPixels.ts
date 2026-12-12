@@ -1,8 +1,10 @@
+import type { IAutoMoviePlacedPixelsError, IAutoMovieResult } from "@automovie/interface";
 import { Object3D } from "three";
 
 import type { IAutoMovieRenderDrawScene } from "../../draw/IAutoMovieRenderDrawScene";
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import { measureCameraOcclusionPixels } from "./measureCameraOcclusionPixels";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 
 /**
  * Measure native isolated and visible pixels for a unique semantic root.
@@ -12,18 +14,19 @@ import { measureCameraOcclusionPixels } from "./measureCameraOcclusionPixels";
 export function measurePlacedInspectionPixels(
   sample: IAutoMovieRenderDrawScene.IPlacedSample,
   target: Object3D | undefined,
-): AutoMovieRenderInspectionCamera.PlacedPixelMeasurement {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels, IAutoMoviePlacedPixelsError, null> {
   if (sample.mode === "viewer" || sample.auditRaster === undefined)
-    return {
-      success: false,
-      reason:
-        "Native placed pixels require a capture or delivery renderer audit.",
-    };
+    return refuseCameraMeasurement(
+      "placed-pixels", "unmeasured", "$input.sample.auditRaster", sample.mode,
+      "Native placed pixels require a capture or delivery renderer audit.",
+      "Measure the sample in a capture or delivery renderer with its raster audit enabled.",
+    );
   if (target === undefined)
-    return {
-      success: false,
-      reason: "The source supplied no placed target root.",
-    };
+    return refuseCameraMeasurement(
+      "placed-pixels", "unmeasured", "$input.target", null,
+      "The source supplied no placed target root.",
+      "Select the world root of a required drawable in the placed sample.",
+    );
   return measureCameraOcclusionPixels({
     ...sample.auditRaster,
     scene: sample.scene,

@@ -51,11 +51,11 @@ describe("entity vehicle wheel tracks", () => {
         time: 2,
       }),
     });
-    if (!drive.success) throw new Error(drive.reason);
+    if (!drive.success) throw new Error(drive.errors[0]!.reason);
     const wheels: readonly [Link, Link] = ["rearLeftSpin", "rearRightSpin"];
     const placed = AutoMovieEngineEntity.prepare(entity).links!(wheels);
     for (const t of [2, 3]) {
-      const frames = placed(drive.plan.pose(t));
+      const frames = placed(drive.value.pose(t));
       predicate(`both displayed rear centres at ${t} s`,
         vclose(frames[wheels[0]]!.position, { x: 0.75, y: 0.3, z: t }, 1e-10) &&
         vclose(frames[wheels[1]]!.position, { x: -0.75, y: 0.3, z: t }, 1e-10),
@@ -76,14 +76,14 @@ describe("entity vehicle wheel tracks", () => {
       section(3, wheels[1], -0.75, 600),
     ];
     const props: AutoMovieMotionVehicle.IImprint<Link> = {
-      plan: drive.plan,
+      plan: drive.value,
       vehicle,
       ground,
       material,
       contacts,
     };
     const result = vehicleImprint(props);
-    if (!result.success) throw new Error(`${result.axis}: ${result.fix}`);
+    if (!result.success) throw new Error(`${result.errors[0]!.path}: ${result.errors[0]!.fix}`);
     const { at, prints, sunk } = result.value;
     equals(
       "pair presses follow the drive's clock",
@@ -126,7 +126,7 @@ describe("entity vehicle wheel tracks", () => {
       const outcome = vehicleImprint(invalid);
       predicate(
         `contact refusal on ${field}`,
-        !outcome.success && outcome.type === "contact" && outcome.axis === `contacts[0].${field}`,
+        !outcome.success && outcome.errors[0]!.path === `$input.contacts[0].${field}`,
       );
     }
 

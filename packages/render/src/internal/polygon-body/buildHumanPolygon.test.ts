@@ -35,22 +35,26 @@ describe("buildHumanPolygon", (): void => {
       assert.ok(drawing.parts.has("head") && drawing.parts.has("chest"));
       // Every bone, emitted or not, is a scene node at its placement.
       for (const bone of fixture.bones) assert.ok(drawing.bones.has(bone.bone), bone.bone);
-      assert.equal(drawing.drawAt, undefined);
+      assert.deepEqual(drawing.object.position.toArray(), [0, 0, 0]);
     } finally {
       drawing.dispose();
     }
   });
 
   test("stages a presented draw before its single world refresh", (): void => {
-    const drawing: ReturnType<typeof buildHumanPolygon> = buildHumanPolygon(fixture, {
-      presentation: { subject: "actor", cues: [], poseAt: (): { posed: IAutoMovieHumanBonePlacement[] } => ({ posed: fixture.posed }) },
-    });
+    const drawing: ReturnType<typeof buildHumanPolygon> = buildHumanPolygon(fixture);
     try {
       const [probe, passes] = witness();
       drawing.bones.get("head")?.add(probe);
+      const prepared: ReturnType<typeof drawing.preparePresentation> = drawing.preparePresentation({
+        subject: "actor", cues: [],
+        poseAt: (): { posed: IAutoMovieHumanBonePlacement[] } => ({ posed: fixture.posed }),
+      });
+      assert.ok(prepared.success);
+      assert.equal(passes(), 0);
       const position: THREE.Vector3 = new THREE.Vector3(1, 2, 3);
       const rotation: THREE.Quaternion = new THREE.Quaternion(0, 1, 0, 0);
-      drawing.drawAt?.(0.5, { position, rotation });
+      assert.ok(prepared.value(0.5, { position, rotation }).success);
       assert.equal(passes(), 1);
       const staged: THREE.Matrix4 = new THREE.Matrix4().compose(position, rotation, new THREE.Vector3(1, 1, 1));
       assert.deepEqual(drawing.object.matrixWorld.elements, staged.elements);

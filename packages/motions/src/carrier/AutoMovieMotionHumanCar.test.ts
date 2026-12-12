@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeCar } from "@automovie/archetypes";
@@ -19,13 +20,15 @@ import {
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
-const model: ReturnType<typeof AutoMovieArchetypeCar.create> =
-  AutoMovieArchetypeCar.create({ kind: "sedan" });
+const model: NonNullable<ReturnType<typeof AutoMovieArchetypeCar.create>["value"]> =
+  requireArchetypeFixture(AutoMovieArchetypeCar.create({ kind: "sedan" }));
 const placement: IAutoMovieMotionHumanObject.IPlacement = {
   at: { x: 0, y: 0, z: 0 },
   yaw: 0,
@@ -33,7 +36,7 @@ const placement: IAutoMovieMotionHumanObject.IPlacement = {
 /** The stock sedan's driver seat and opening. */
 function driver(): IAutoMovieMotionHumanTravelCar.IParams {
   const seat: IAutoMovieMotionHumanSeated.ISeat =
-    AutoMovieMotionHumanObject.prepareSeat(model, "driverSeat")(placement);
+    requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(model, "driverSeat"))(placement);
   const through: IAutoMovieMotionObstacleAperture =
     AutoMovieMotionHumanObject.prepareApertures(model)(placement).find(
       (opening: IAutoMovieMotionObstacleAperture): boolean =>
@@ -75,7 +78,7 @@ function entry(
 function getIn(
   body: IAutoMovieMotionHumanBody,
   params: IAutoMovieMotionHumanTravelCar.IParams,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanCar.getIn> {
   return AutoMovieMotionHumanCar.getIn(
     motionActionContext(body, params, {
       at: entry(body, params),
@@ -108,7 +111,7 @@ describe("AutoMovieMotionHumanCar.getIn", () => {
   test("enters leg first through the stock driver door", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const params: IAutoMovieMotionHumanTravelCar.IParams = driver();
-    const prepared: IAutoMovieMotionHumanPrepared = getIn(body, params);
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(getIn(body, params));
     const time = (name: string): number =>
       prepared.events.find(
         (event: IAutoMovieMotionEvent): boolean => event.name === name,
@@ -126,12 +129,12 @@ describe("AutoMovieMotionHumanCar.getIn", () => {
     const context = motionActionContext(body, params, { at: entry(body, params), yaw: 90 });
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, prepared);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
-    const inputs = prepared.inputs.map(({ target }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = prepared.inputs.map(({ target }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
     );
     const bonesAt = (t: number) =>
       body.poseResolution.resolveMap(
-        display(read(t, inputs.map((input) => input(t)), undefined, context.entry.posture)),
+        display(read(t, inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))), undefined, context.entry.posture)),
       );
     const { seat, through } = params;
     // The seat's frame: forward is +Z turned by the seat's yaw, and its
@@ -175,15 +178,11 @@ describe("AutoMovieMotionHumanCar.getIn", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const params: IAutoMovieMotionHumanTravelCar.IParams = driver();
     const width: number = body.measure.chestBreadth - 0.001;
-    assert.throws(
-      () =>
-        getIn(body, {
-          ...params,
-          through: { ...params.through, width },
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "reach" &&
+    const error = readMotionFinding(getIn(body, {
+      ...params,
+      through: { ...params.through, width },
+    }));
+    assert.ok(error.kind === "reach" &&
         error.axis === "aperture" &&
         error.value === width &&
         error.feasible?.kind === "range" &&

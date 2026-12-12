@@ -1,9 +1,9 @@
 import type { IAutoMovieMotionHumanCrutchStairs } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ICrutchStairsFlightClimb } from "./ICrutchStairsFlightClimb";
 import type { ICrutchStairsFlightMove } from "./ICrutchStairsFlightMove";
 import { START } from "./crutchStairsFlightResolve-operations/START";
+import { HumanMotionBound } from "../../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * The climb's shape and clock from its parameters.
@@ -24,18 +24,18 @@ export function crutchStairsFlightResolve(
   hipHeight: number | undefined,
   footLength: number | undefined,
 ): ICrutchStairsFlightClimb {
-  const count: number = AutoMovieMotionHumanRefusal.Bound.whole(
+  const count: number = HumanMotionBound.whole(
     "count",
     params.count,
   );
   const riser: number = params.riser ?? 0.17;
   const tread: number = params.tread ?? 0.28;
   if (hipHeight !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.within("riser", riser, 0, 0.35 * hipHeight, "m", "minimum");
+    HumanMotionBound.within("riser", riser, 0, 0.35 * hipHeight, "m", "minimum");
   if (footLength !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.least("tread", tread, 0.6 * footLength, "m");
+    HumanMotionBound.least("tread", tread, 0.6 * footLength, "m");
   const step: number = params.duration ?? 2;
-  AutoMovieMotionHumanRefusal.Bound.above("seconds", step, 0, "s");
+  HumanMotionBound.above("seconds", step, 0, "s");
   const sign: number = (params.direction ?? "up") === "up" ? 1 : -1;
   const ready: number = step / 4;
   const moves: ICrutchStairsFlightMove[] = Array.from(

@@ -12,13 +12,14 @@ describe("measureCameraNearClip", (): void => {
       // front face intrudes by 0.5; 6 faces of 4 × 4 quads give 192 triangles.
       for (const camera of [perspective(), cropped(), orthographic()]) {
         const near = measureCameraNearClip({ camera, meshes: [mesh], triangleBudget: 192 });
-        assert.ok(near.success && near.type === "clipped");
-        assert.equal(near.triangles, 192);
-        close(near.depth, 0.5);
-        close(near.cut.z, -1);
-        assert.equal(near.opaque, true);
-        const original: THREE.Vector3 = new THREE.Vector3().copy(near.point).project(camera);
-        const clipped: THREE.Vector3 = new THREE.Vector3().copy(near.cut).project(camera);
+        assert.ok(near.success && near.value?.type === "clipped");
+        const { triangles, depth, cut, opaque, point } = near.value;
+        assert.equal(triangles, 192);
+        close(depth, 0.5);
+        close(cut.z, -1);
+        assert.equal(opaque, true);
+        const original: THREE.Vector3 = new THREE.Vector3().copy(point).project(camera);
+        const clipped: THREE.Vector3 = new THREE.Vector3().copy(cut).project(camera);
         close(clipped.x, original.x);
         close(clipped.y, original.y);
       }
@@ -31,19 +32,15 @@ describe("measureCameraNearClip", (): void => {
     const { mesh, dispose } = box();
     const share: IShare = createShare();
     try {
-      assert.deepEqual(
-        measureCameraNearClip({ camera: perspective(), meshes: [mesh], triangleBudget: 191 }, share.open),
-        {
-          success: false,
-          type: "over-budget",
-          reason: "Near-clip check needs more than 191 triangles.",
-        },
-      );
+      const stopped = measureCameraNearClip({ camera: perspective(), meshes: [mesh], triangleBudget: 191 }, share.open);
+      assert.ok(!stopped.success && stopped.value === null);
+      assert.equal(stopped.errors[0]?.cause, "over-budget");
+      assert.equal(stopped.errors[0]?.reason, "Near-clip check needs more than 191 triangles.");
       assert.equal(share.opens, 0);
-      assert.deepEqual(
-        measureCameraNearClip({ camera: perspective(), meshes: [mesh], triangleBudget: -1 }),
-        { success: false, type: "unmeasured", reason: "Invalid near-clip triangle budget." },
-      );
+      const invalid = measureCameraNearClip({ camera: perspective(), meshes: [mesh], triangleBudget: -1 });
+      assert.ok(!invalid.success && invalid.value === null);
+      assert.equal(invalid.errors[0]?.cause, "unmeasured");
+      assert.equal(invalid.errors[0]?.reason, "Invalid near-clip triangle budget.");
     } finally {
       dispose();
     }
@@ -71,7 +68,7 @@ describe("measureCameraNearClip", (): void => {
     try {
       assert.deepEqual(
         measureCameraNearClip({ camera: perspective(), meshes: [mesh], triangleBudget: 192 }, share.open),
-        { success: true, type: "clear", triangles: 0 },
+        { success: true, value: { type: "clear", triangles: 0 } },
       );
       assert.equal(share.opens, 0);
     } finally {
@@ -84,14 +81,12 @@ describe("measureCameraNearClip", (): void => {
     const bounds = { min: { x: -1, y: -1, z: -5 }, max: { x: 1, y: 1, z: -4 } };
     assert.deepEqual(measureCameraNearClip({ camera, meshes: undefined, bounds, triangleBudget: 0 }), {
       success: true,
-      type: "clear",
-      triangles: 0,
+      value: { type: "clear", triangles: 0 },
     });
-    assert.deepEqual(measureCameraNearClip({ camera, meshes: undefined, triangleBudget: 0 }), {
-      success: false,
-      type: "unmeasured",
-      reason: "A drawable of the subject has vertices the CPU cannot reproduce.",
-    });
+    const unavailable = measureCameraNearClip({ camera, meshes: undefined, triangleBudget: 0 });
+    assert.ok(!unavailable.success && unavailable.value === null);
+    assert.equal(unavailable.errors[0]?.cause, "unmeasured");
+    assert.equal(unavailable.errors[0]?.reason, "A drawable of the subject has vertices the CPU cannot reproduce.");
   });
 });
 

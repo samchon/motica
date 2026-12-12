@@ -13,9 +13,11 @@ import { sameReviewFile } from "../../review/sameReviewFile";
  * Check the existing review owner's explicit observation of the exact file. Its
  * author, activity, actual frame scope and decision are all required. A machine
  * locator or a still satisfies no playback or listening check.
- * Parameter check: The production's required file observation and frame interval.
- * Parameter root: The production directory that resolves both source files.
- * Returns: The current review outcome and its owning observation.
+ *
+ * @param check The production's required file observation and frame interval.
+ * @param root The production directory that resolves both source files.
+ * @param hashFile Digests a reviewed file's bytes with SHA-256.
+ * @returns The current review outcome and its owning observation.
  */
 export async function inspectProductionCheckReview(
   check: IAutoMovieProductionCheckReview,
@@ -31,6 +33,10 @@ export async function inspectProductionCheckReview(
     throw new Error(
       "A review check needs a nonempty zero-based frame interval.",
     );
+  const frames: string =
+    endFrame - fromFrame === 1
+      ? `frame ${fromFrame}`
+      : `frames ${fromFrame}–${endFrame - 1}`;
   function pending(message: string) {
     return {
       state: "awaiting-review" as const,
@@ -43,9 +49,7 @@ export async function inspectProductionCheckReview(
     source = await fs.readFile(path.resolve(root, evidence), "utf8");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return pending(
-      `Record ${check.viewed} review of frames ${fromFrame}–${endFrame - 1}.`,
-    );
+    return pending(`Record ${check.viewed} review of ${frames}.`);
   }
   let value: IAutoMovieCliReviewObservation;
   try {
@@ -59,7 +63,7 @@ export async function inspectProductionCheckReview(
           : String(error);
     return {
       state: "unobserved",
-      message: `${reason}. Select a valid ${check.viewed} receipt for frames ${fromFrame}–${endFrame - 1}.`,
+      message: `${reason}. Select a valid ${check.viewed} receipt for ${frames}.`,
       evidence,
     };
   }
@@ -97,7 +101,7 @@ export async function inspectProductionCheckReview(
         value.cut.shot !== check.occurrence.shot))
   )
     return pending(
-      `Record ${check.viewed} and a named decision for the current video over frames ${fromFrame}–${endFrame - 1}.`,
+      `Record ${check.viewed} and a named decision for the current video over ${frames}.`,
     );
   const observation: NonNullable<IAutoMovieCliReviewObservation["observed"]> =
     value.observed;

@@ -3,34 +3,33 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 
 import { meetingMeshKey } from "../test/motions/meetingMeshKey";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { requireHumanMeetingMeshBone } from "./requireHumanMeetingMeshBone";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-describe("requireHumanMeetingMeshBone", () => {
-  test("admits a joint the key pose resolves", async () => {
+describe("requireHumanMeetingMeshBone", (): void => {
+  test("admits a joint the key pose resolves", async (): Promise<void> => {
     const pose = await meetingMeshKey(["hips", "rightHand"]);
-    assert.doesNotThrow(() =>
-      requireHumanMeetingMeshBone(pose, "rightHand", "contacts[0].a", "lead"),
-    );
+    const admitted: ReturnType<typeof requireHumanMeetingMeshBone> = requireHumanMeetingMeshBone(pose, "rightHand", "contacts[0].a", "lead");
+    assert.ok(admitted.success);
+    assert.equal(admitted.value, undefined);
   });
 
-  test("refuses a joint the key pose lacks, offering the joints it has in index order", async () => {
+  test("refuses a joint the key pose lacks, offering the joints it has in index order", async (): Promise<void> => {
     const pose = await meetingMeshKey(["rightHand", "hips"]);
     const offered: string[] =
       AutoMovieEngineBoneIndex.hips < AutoMovieEngineBoneIndex.rightHand
         ? ["hips", "rightHand"]
         : ["rightHand", "hips"];
-    assert.throws(
-      () => requireHumanMeetingMeshBone(pose, "leftHand", "contacts[1].b", "follow"),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "contacts[1].b" &&
-        error.value === "leftHand" &&
-        error.reason.includes('"follow"') &&
-        JSON.stringify(error.feasible) ===
-          JSON.stringify({ kind: "alternatives", values: offered }),
-    );
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(requireHumanMeetingMeshBone(pose, "leftHand", "contacts[1].b", "follow"));
+      assert.ok(finding.kind === "parameter" &&
+        finding.axis === "contacts[1].b" &&
+        finding.value === "leftHand" &&
+        finding.reason.includes('"follow"') &&
+        JSON.stringify(finding.feasible) ===
+          JSON.stringify({ kind: "alternatives", values: offered }));
+    }
   });
 });

@@ -6,7 +6,12 @@ import { jet as jetImplementation } from "../internal/nonhuman-propulsion/squid-
 export namespace AutoMovieMotionSquid {
   /** The mantle and funnel dimensions, pulse timing and initial world course. */
   export interface IJet extends AutoMovieEngineMotionJet.IProps {
-    /** The later pulse whose thrust reverses, a zero-based index from 1 to `count - 1`. */
+    /**
+     * The later pulse whose thrust reverses, a zero-based index from 1 to `count - 1`.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     reverseAt?: number;
   }
 

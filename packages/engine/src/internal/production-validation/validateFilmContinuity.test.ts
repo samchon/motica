@@ -22,8 +22,8 @@ const run = (props: object) =>
 
 describe("validateFilmContinuity", (): void => {
   test("fewer than two beats have no boundary, so none is resolved", (): void => {
-    assert.deepEqual(run({ beats: [] }), { success: true });
-    assert.deepEqual(run({ beats: [untouchable] }), { success: true });
+    assert.deepEqual(run({ beats: [] }), { success: true, value: null });
+    assert.deepEqual(run({ beats: [untouchable] }), { success: true, value: null });
   });
 
   test("an invalid tolerance refuses before any beat is resolved", (): void => {
@@ -34,7 +34,7 @@ describe("validateFilmContinuity", (): void => {
     });
     assert.equal(result.success, false);
     assert.deepEqual(
-      result.success ? [] : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path),
+      result.success ? [] : result.errors.map((v: IAutoMovieConstraintViolation): string => v.path),
       ["$input.positionTolerance", "$input.facingToleranceDeg"],
     );
   });

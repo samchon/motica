@@ -1,6 +1,6 @@
 import type { IAutoMovieMesh } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { buildMeshQueryHierarchy } from "../mesh-query-hierarchy/buildMeshQueryHierarchy";
 import { triangleIndicesOf } from "../mesh-topology/triangleIndicesOf";
 import type { IMeshCrossingSnapshot } from "./IMeshCrossingSnapshot";
 import type { IMeshCrossingTriangle } from "./IMeshCrossingTriangle";
@@ -30,6 +30,6 @@ export function prepareMeshCrossingGeometry(
     hierarchy:
       triangles.length === 0
         ? undefined
-        : AutoMovieEngineGeometry.buildMeshQueryHierarchy([...triangles]),
+        : buildMeshQueryHierarchy([...triangles]),
   };
 }

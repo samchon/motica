@@ -76,8 +76,8 @@ export function preparePalm(
   );
   const align: ReturnType<typeof prepareAlignHumanHandSurface> =
     prepareAlignHumanHandSurface(hand);
-  return (posture, t) => {
-    const place: IAutoMovieRigidTransform = frame(() => posture).at(t);
+  return (posture: IAutoMovieMotionHumanPosture, t: number): ReturnType<BraceOnThighRead> => {
+    const place: IAutoMovieRigidTransform = frame((): IAutoMovieMotionHumanPosture => posture).pose(t);
     const out: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       place.rotation,
       { x: 0, y: 1, z: 0 },

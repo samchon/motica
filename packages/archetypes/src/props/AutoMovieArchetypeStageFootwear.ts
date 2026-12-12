@@ -14,14 +14,12 @@ export namespace AutoMovieArchetypeStageFootwear {
    *
    * @param params The form, model identity, and any fixed clearance in metres.
    * @param seed Selects dimensions left unbound by the author.
-   * @returns The shaped footwear and its five actor-facing contacts.
-   * @throws {AutoMovieArchetypeRefusal} For an unavailable form or an
-   *   out-of-band size.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeStageFootwear.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageFootwear.Affordance,
     AutoMovieArchetypeStageFootwear.Dimension
   > {

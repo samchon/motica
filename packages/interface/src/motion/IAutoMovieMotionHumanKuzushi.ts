@@ -26,6 +26,9 @@ export namespace IAutoMovieMotionHumanKuzushi {
      * How far forward the body tips about the ankles, degrees in (0, 30]; 15
      * degrees when absent (`kuzushi.DEPTH`, provisional: past the toes for an
      * adult). The tip takes 0.5 s each way (`kuzushi.TIP`, provisional).
+     *
+     * @exclusiveMinimum 0
+     * @maximum 30
      */
     depth?: number;
 

@@ -34,13 +34,13 @@ export namespace AutoMovieArchetypeBicycle {
    *
    * @param params Any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The bicycle.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeBicycle.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBicycle.Affordance,
     AutoMovieArchetypeBicycle.Dimension
   > {

@@ -1,23 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { kissRegionRefusal } from "./kissRegionRefusal";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 const MISS: string =
   "at 0.521 s the spine and the neck bring the head point no nearer than 516.2 mm of the goal";
 
 describe("kissRegionRefusal", () => {
   test("names the head command's reach on its goal as the kiss's region, keeping the miss", () => {
-    const head: AutoMovieMotionHumanRefusal = new AutoMovieMotionHumanRefusal({
+    const head: IAutoMovieMotionError = toHumanMotionError({
       kind: "reach",
       axis: "goal.target",
       value: 0.5162,
       reason: MISS,
       fix: "bring the target nearer the head, or step or lean closer first",
     });
-    const refusal: unknown = kissRegionRefusal(head, "cheekLeft");
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal);
+    const refusal = kissRegionRefusal(head, "cheekLeft");
     assert.equal(refusal.kind, "reach");
     assert.equal(refusal.axis, "region");
     assert.equal(refusal.value, "cheekLeft");
@@ -31,7 +31,7 @@ describe("kissRegionRefusal", () => {
   });
 
   test("keeps a place the head refusal already names", () => {
-    const head: AutoMovieMotionHumanRefusal = new AutoMovieMotionHumanRefusal({
+    const head: IAutoMovieMotionError = toHumanMotionError({
       kind: "reach",
       performer: "tia",
       act: "cheekKiss",
@@ -42,8 +42,7 @@ describe("kissRegionRefusal", () => {
       reason: MISS,
       fix: "bring the target nearer the head",
     });
-    const refusal: unknown = kissRegionRefusal(head, "forehead");
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal);
+    const refusal = kissRegionRefusal(head, "forehead");
     assert.deepEqual(
       [refusal.performer, refusal.act, refusal.instance, refusal.group],
       ["tia", "cheekKiss", 1, 2],
@@ -51,23 +50,21 @@ describe("kissRegionRefusal", () => {
   });
 
   test("passes every other error through as the very same object", () => {
-    const others: unknown[] = [
-      new AutoMovieMotionHumanRefusal({
+    const others: IAutoMovieMotionError[] = [
+      toHumanMotionError({
         kind: "parameter",
         axis: "goal.target",
         value: 1,
         reason: "the instants are out of order",
         fix: "order the instants",
       }),
-      new AutoMovieMotionHumanRefusal({
+      toHumanMotionError({
         kind: "reach",
         axis: "hold",
         value: 1,
         reason: "too long",
         fix: "shorten it",
       }),
-      new Error("goal.target"),
-      "goal.target",
     ];
     for (const error of others) assert.equal(kissRegionRefusal(error, "forehead"), error);
   });

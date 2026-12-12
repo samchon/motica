@@ -4,6 +4,8 @@ import {
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMoviePhysicalShapeBox,
   IAutoMovieVector3,
@@ -18,7 +20,8 @@ export function admitFaces(
   hinge: IAutoMovieAffordance,
   thumb: IAutoMovieAffordance,
   index: IAutoMovieAffordance,
-): void {
+  filmTime?: number,
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const point: ReturnType<typeof AutoMovieEngineRigidTransform.prepareLocalPoint> =
     AutoMovieEngineRigidTransform.prepareLocalPoint(box.transform);
   const turn: ReturnType<typeof AutoMovieEngineRigidTransform.prepareLocalDirection> =
@@ -34,6 +37,7 @@ export function admitFaces(
     );
     if (site.kind !== "surface" || site.rides !== hinge.id || site.follows !== undefined || site.materialPart !== box.id ||
         normal.y * face < 0.99 || Math.hypot(local.x, local.y - face * box.halfExtents.y, local.z) > AutoMovieEngineFilmTolerance.REFINEMENT)
-      buttonAffordance(site.id, "both working sites must face outward from the opposite broad face centres of the hinged box");
+      return buttonAffordance(site.id, "both working sites must face outward from the opposite broad face centres of the hinged box", filmTime);
   }
+  return { success: true, value: null };
 }

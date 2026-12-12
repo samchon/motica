@@ -6,6 +6,7 @@ import type {
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../../test/motions/requireMotionValue";
 import { preparePlan } from "./preparePlan";
 
 function posture(y: number): IAutoMovieMotionHumanPosture {
@@ -61,11 +62,11 @@ test("wraps each re-prepared plan the same way, recursively", () => {
     prepare(this: IAutoMovieMotionHumanActionPlan) {
       assert.equal(this, plan);
       ++built;
-      return { end: 1, events: [], contacts: [], posture: () => posture(2) };
+      return { success: true, value: { end: 1, events: [], contacts: [], posture: () => posture(2) } };
     },
   };
   const wrapped = preparePlan(plan, lift);
   assert.equal(built, 0);
-  assert.equal(wrapped.prepare!().posture(0).root.y, 12);
+  assert.equal(requireMotionValue(wrapped.prepare!()).posture(0).root.y, 12);
   assert.equal(built, 1);
 });

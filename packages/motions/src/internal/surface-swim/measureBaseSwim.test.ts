@@ -10,8 +10,9 @@ import { measureBaseSwim } from "./measureBaseSwim";
 
 /** The swum cycles and seconds, failing the case on a refusal. */
 function swum(measure: IAutoMovieMotionHumanBase.ISwimMeasure): { cycles: number; duration: number } {
-  if (!measure.success) assert.fail(`${measure.axis}: ${measure.reason}`);
-  return { cycles: measure.cycles, duration: measure.duration };
+  if (!measure.success)
+    assert.fail(measure.errors.map(({ axis, reason }) => `${axis}: ${reason}`).join(", "));
+  return measure.value;
 }
 
 const REPEATED: readonly IAutoMovieMotionHumanSwim.Kind[] = [
@@ -63,7 +64,7 @@ describe("measureBaseSwim", () => {
     for (const [context, request, axis] of cases) {
       const measure = measureBaseSwim(context, request);
       assert.equal(measure.success, false, axis);
-      if (!measure.success) assert.equal(measure.axis, axis);
+      if (!measure.success) assert.equal(measure.errors[0]?.axis, axis);
     }
   });
 });

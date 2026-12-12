@@ -31,7 +31,7 @@ export interface IAutoMovieRenderReport {
    * `not-run`, otherwise `within`.
    *
    * `within` means exactly "nothing measured exceeded a declared limit and no
-   * analysis is missing". It does not mean the production is budgeted: a legacy
+   * analysis is missing". It does not mean the production is budgeted: a
    * production that declares no budget reports `within` with every finding
    * `unbudgeted` and the tier spelled `unbudgeted`, distinguishable from a
    * production that declared limits and met them.

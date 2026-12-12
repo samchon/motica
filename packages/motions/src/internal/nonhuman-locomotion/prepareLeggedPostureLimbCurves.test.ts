@@ -10,6 +10,7 @@ import type {
 import type { ILimbKey } from "./ILimbKey";
 import type { IPostureLimb } from "./IPostureLimb";
 import { prepareLeggedPostureLimbCurves } from "./prepareLeggedPostureLimbCurves";
+import { validateLeggedPreparation } from "./validateLeggedPreparation";
 
 type Link = "pelvis" | "femur" | "tibia" | "cannon";
 
@@ -109,6 +110,23 @@ describe("prepareLeggedPostureLimbCurves", () => {
       ),
       "Give the limb compatible quaternion keys.",
     );
+  });
+
+  test("carries independent channel findings through the public posture result", () => {
+    const zero: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 0 };
+    const keys = limbKeys(true).map((key, i) => i === 1
+      ? { ...key, tip: { ...key.tip, rotation: zero }, distal: zero }
+      : key);
+    const prepared = prepareLeggedPostureLimbCurves(recordingLimb(keys, true).limb);
+    assert.ok("success" in prepared && !prepared.success);
+    assert.deepEqual(prepared.findings?.map(({ axis }) => axis), [
+      "channels[1].values[1]",
+      "channels[2].values[1]",
+    ]);
+    const result = validateLeggedPreparation(prepared, () => assert.fail(), "pose", "animal");
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ reason }) => reason), prepared.findings?.map(({ reason }) => reason));
   });
 });
 

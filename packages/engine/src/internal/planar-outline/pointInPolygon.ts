@@ -1,6 +1,6 @@
 import type { IAutoMoviePlanarPoint } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { pointInPlanarRing } from "../planar-intersection/pointInPlanarRing";
 import { pointOnSegment } from "./pointOnSegment";
 
 export function pointInPolygon(
@@ -16,5 +16,5 @@ export function pointInPolygon(
       )
     )
       return true;
-  return AutoMovieEngineGeometry.pointInPlanarRing(point, polygon);
+  return pointInPlanarRing(point, polygon);
 }

@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieJointPose } from "./IAutoMovieJointPose";
@@ -57,17 +59,11 @@ export namespace IAutoMovieArticulatedRigReader {
      * @param joints Spherical links' clinical degree coordinates, each at its
      *   link's place in `bones`; null axes mean neutral.
      * @param root Optional finite rigid model-space placement with unit scale.
-     * @param given Nothing, or the one-degree-of-freedom links' values, each at
-     *   its link's place in `bones` (degrees for revolute and continuous
-     *   joints, metres for prismatic ones; absent means zero), and the places
-     *   of those values in the order the caller gave them.
      * @returns A fresh list parallel to `bones` of independently owned world
      *   transforms; under a demand of some links, absent but for the requested
      *   links and their ancestors.
-     * @throws {RangeError} For unknown names, a value given to a link of
-     *   another joint type, a value outside its limit, a coupled joint named
-     *   without a reversible coupling, conflicting leader and follower values,
-     *   a non-rigid root or a derived world frame that finite binary64 rigid
+     * @throws {RangeError} For a value given to the wrong link type, a neutral
+     *   or spherical value outside its limit, a non-rigid root or a world frame that finite binary64 rigid
      *   data cannot represent.
      */
     read(
@@ -76,9 +72,17 @@ export namespace IAutoMovieArticulatedRigReader {
         | undefined
       )[],
       root?: IAutoMovieTransform,
-      ...given:
-        | []
-        | [travels: readonly (number | undefined)[], order: readonly number[]]
     ): readonly (IAutoMovieTransform | undefined)[];
+
+    /** Read authored scalar travels, with findings from limits, couplings and interlocks. */
+    read(
+      joints: readonly (Pick<IAutoMovieJointPose, "flexion" | "abduction" | "twist"> | undefined)[] | undefined,
+      root: IAutoMovieTransform | undefined,
+      travels: readonly (number | undefined)[],
+      order: readonly number[],
+    ): IScalarResult;
   }
+
+  /** The placed links or the constraint that prevents this scalar sample. */
+  export type IScalarResult = IAutoMovieResult<readonly (IAutoMovieTransform | undefined)[], IAutoMovieConstraintError, null>;
 }

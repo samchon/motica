@@ -40,18 +40,31 @@ export interface IAutoMovieFluidSpray {
    * Symmetric per-axis jitter amplitude in [0, 1], added to the normalized
    * launch direction before another normalization. Zero removes jitter;
    * derived-direction degeneracies are not independently admitted.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   spread: number;
 
   /** World billboard size of one particle in metres; finite and positive. */
   size: number;
 
-  /** Deterministic seed; any safe integer. */
+  /**
+   * Deterministic seed; any safe integer.
+   *
+   * @type int64
+   * @minimum -9007199254740991
+   * @maximum 9007199254740991
+   */
   seed: number;
 
   /**
    * Hard live-particle cap per sample, a safe integer within [1, 4096], applied
    * after distance thinning and retaining the newest survivors.
+   *
+   * @minimum 1
+   * @maximum 4096
+   * @type int64
    */
   maxParticles: number;
 
@@ -59,6 +72,8 @@ export interface IAutoMovieFluidSpray {
    * Strictly positive finite metres per thinning level. Spawn indices must be
    * divisible by 1 + floor(max(cameraDistance, 0) / lodDistance); distances
    * below lodDistance thin nothing.
+   *
+   * @exclusiveMinimum 0
    */
   lodDistance: number;
 }

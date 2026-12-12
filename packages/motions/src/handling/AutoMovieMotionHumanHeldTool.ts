@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanHeldWork,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanWrite,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -30,8 +29,8 @@ export namespace AutoMovieMotionHumanHeldTool {
    * Skill and seed preserve the authored points and times.
    *
    * @param context The entered grip, writing surface and timed stroke.
-   * @returns The prepared stroke, decisive at `strokeStart`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld pen, missing tip,
+   * @returns The prepared stroke, decisive at `strokeStart`, or the original
+   * findings for an unheld pen, missing tip,
    *   nonpositive `ready.y`, `lifted.y`, `approach` or `lift`, nonadvancing
    *   segment times, coincident waypoints, a course on the pen itself, or a
    *   point beyond the holding arm's fit.
@@ -41,7 +40,7 @@ export namespace AutoMovieMotionHumanHeldTool {
    */
   export function write(
     context: IAutoMovieMotionHumanActionContext<IWrite>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHeldToolWritingAction> {
     return prepareHeldToolWritingAction(context);
   }
 
@@ -58,7 +57,7 @@ export namespace AutoMovieMotionHumanHeldTool {
    *
    * @param context The held tool, working digit, timing and optional pose.
    * @returns The prepared tool cycle, decisive at `actuated`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld tool, a site riding
+   * @throws {Error} For an unheld tool, a site riding
    *   no joint with declared travel, nonpositive squeeze or return times,
    *   a negative dwell, nonpositive `position.seconds`, or an infeasible
    *   digit or arm goal.
@@ -66,7 +65,7 @@ export namespace AutoMovieMotionHumanHeldTool {
    */
   export function workHeld(
     context: IAutoMovieMotionHumanActionContext<IWorkHeld>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHeldToolWorkAction> {
     return prepareHeldToolWorkAction(context);
   }
 
@@ -88,9 +87,17 @@ export namespace AutoMovieMotionHumanHeldTool {
     segments: readonly [IWriteSegment, ...IWriteSegment[]];
     /** The last tip point in the site's frame, with positive Y. */
     lifted: IAutoMovieVector3;
-    /** Seconds from entry to the first mark, positive. */
+    /**
+     * Seconds from entry to the first mark, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
-    /** Seconds from the last mark to `lifted`, positive. */
+    /**
+     * Seconds from the last mark to `lifted`, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     lift: number;
   }
 
@@ -112,11 +119,19 @@ export namespace AutoMovieMotionHumanHeldTool {
     by: IAutoMovieMotionHumanHeldWork.IDigit;
     /** An approach to the working pose. Omit to operate in the entry pose. */
     position?: IWorkPosition;
-    /** Seconds from the entry travel to full travel, positive. */
+    /**
+     * Seconds from the entry travel to full travel, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     squeeze: number;
     /** Seconds at full travel, zero or greater. */
     dwell: number;
-    /** Seconds to return to the entry travel, positive. */
+    /**
+     * Seconds to return to the entry travel, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     release: number;
   }
 
@@ -126,7 +141,11 @@ export namespace AutoMovieMotionHumanHeldTool {
     frame: IAutoMovieMotionFrameTarget;
     /** The tool's reachable pose in that frame. */
     pose: IAutoMovieRigidTransform;
-    /** Seconds to place the tool at the working pose, positive. */
+    /**
+     * Seconds to place the tool at the working pose, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     seconds: number;
     /** Body recourse in order. An empty list admits only arm reach. */
     recourse?: readonly IAutoMovieMotionHumanDefault.Recourse[];

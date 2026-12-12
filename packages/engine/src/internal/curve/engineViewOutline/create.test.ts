@@ -39,14 +39,15 @@ describe("create", () => {
   test("refuses fewer than two increasing knots", () => {
     const result = create({ knots: [{ site: "a", station: 0, value: 1 }] });
     assert.equal(result.success, false);
-    assert.ok(!result.success && result.contract === "outline");
+    assert.equal(result.value, null);
+    assert.ok(!result.success && result.errors[0]?.contract === "outline");
     const unordered = create({
       knots: [
         { site: "a", station: 1, value: 0 },
         { site: "b", station: 0, value: 0 },
       ],
     });
-    assert.ok(!unordered.success && unordered.contract === "outline");
+    assert.ok(!unordered.success && unordered.errors[0]?.contract === "outline");
   });
 
   test("refuses a nonzero pole knot and crossed poles", () => {
@@ -55,7 +56,7 @@ describe("create", () => {
       { site: "b", station: 1, value: 1 },
     ];
     const nonzero = create({ knots }, { bottom: 0 });
-    assert.ok(!nonzero.success && nonzero.contract === "pole knot");
+    assert.ok(!nonzero.success && nonzero.errors[0]?.contract === "pole knot");
     const crossed = create(
       {
         knots: [
@@ -65,7 +66,7 @@ describe("create", () => {
       },
       { bottom: 1, top: 0 },
     );
-    assert.ok(!crossed.success && crossed.contract === "pole knot");
+    assert.ok(!crossed.success && crossed.errors[0]?.contract === "pole knot");
   });
 
   test("refuses an explicit parameter that disagrees with the pole", () => {
@@ -79,7 +80,7 @@ describe("create", () => {
       },
       { bottom: 0 },
     );
-    assert.ok(!result.success && result.contract === "pole parameter");
+    assert.ok(!result.success && result.errors[0]?.contract === "pole parameter");
   });
 
   test("builds a Hermite curve only when a jet or range is declared", () => {

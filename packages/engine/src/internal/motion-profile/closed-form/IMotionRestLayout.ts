@@ -5,7 +5,11 @@ import type { IAutoMovieMotionProfile } from "@automovie/interface";
  * phase, `cruising` seconds at `peak` and the mirrored braking phase.
  */
 export interface IMotionRestLayout {
-  /** The distance covered, in the joint's unit, at least 0. */
+  /**
+   * The distance covered, in the joint's unit, at least 0.
+   *
+   * @minimum 0
+   */
   distance: number;
 
   /** Seconds of the acceleration phase. */

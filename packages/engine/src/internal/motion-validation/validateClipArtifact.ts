@@ -1,6 +1,5 @@
 import type {
   IAutoMovieClip,
-  IAutoMovieClipChannelGate,
   IAutoMovieConstraintViolation,
   IAutoMovieTrack,
 } from "@automovie/interface";
@@ -20,7 +19,7 @@ export function validateClipArtifact(
   clip: IAutoMovieClip,
   path: string,
   violations: IAutoMovieConstraintViolation[],
-  channelGate: IAutoMovieClipChannelGate = validateHonorableChannel,
+  channelGate = validateHonorableChannel,
 ): void {
   validateRange(
     clip.duration,

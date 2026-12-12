@@ -28,6 +28,8 @@ export interface ICrawlTrajectoryInput {
 
   /**
    * Positive seconds from liftoff to touchdown.
+   *
+   * @exclusiveMinimum 0
    */
   swing: number;
 

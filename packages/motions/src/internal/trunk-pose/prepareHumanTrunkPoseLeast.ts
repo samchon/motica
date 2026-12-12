@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
 } from "@automovie/interface";
 
-import type { IHumanTrunkPoseWrist } from "./IHumanTrunkPoseWrist";
 import { prepareHumanTrunkPoseHingeWithin } from "./prepareHumanTrunkPoseHingeWithin";
 
 /**
@@ -27,7 +26,7 @@ import { prepareHumanTrunkPoseHingeWithin } from "./prepareHumanTrunkPoseHingeWi
 export function prepareHumanTrunkPoseLeast(
   context: IAutoMovieMotionHumanActionContext<object>,
   arms: readonly (AutoMovieHumanSide | null)[],
-): (wrists: readonly IHumanTrunkPoseWrist[]) => number {
+): ReturnType<ReturnType<typeof prepareHumanTrunkPoseHingeWithin>> {
   return prepareHumanTrunkPoseHingeWithin(
     context.body,
     arms,

@@ -36,6 +36,7 @@ export function createInstanceVariationPlacement(
       palette: ["#111111", "#222222", "#333333"],
       traits: [{ name: "lean", min: -1, max: 1 }],
     },
+    prototypes: [{ id: "default", model: "body", weight: 1 }],
     ...overrides,
   };
 }

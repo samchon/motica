@@ -18,6 +18,7 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeStorage } from "../furniture/AutoMovieArchetypeStorage";
 import { AutoMovieArchetypeEnvironment } from "./AutoMovieArchetypeEnvironment";
 import { AutoMovieArchetypeEnvironmentFurnishing } from "./AutoMovieArchetypeEnvironmentFurnishing";
+import { requireArchetypeFixture } from "../internal/seeded-parameters/requireArchetypeFixture";
 
 type Views = Readonly<Record<string, (seconds: number) => IAutoMovieRenderDrawView>>;
 
@@ -32,7 +33,7 @@ function planDistance(box: IAutoMovieSubjectBox, point: IAutoMovieVector3): numb
  * bedroom's `+x -z` corner.
  */
 function prepare() {
-  const wardrobe = AutoMovieArchetypeStorage.create({ kind: "wardrobe" });
+  const wardrobe = requireArchetypeFixture(AutoMovieArchetypeStorage.create({ kind: "wardrobe" }));
   const rest: IAutoMoviePropBox = AutoMovieEngineFraming.computeModelRestExtent(wardrobe)!;
   // The bedroom spans x 5 to 9 and z 0 to 4 on 0.15 m wall centrelines, so the
   // wardrobe's box meets the inner faces of the +x and -z walls.
@@ -56,7 +57,7 @@ function prepare() {
       ],
     }),
   };
-  const environment: IAutoMovieEnvironment = AutoMovieArchetypeEnvironment.create({
+  const environment: IAutoMovieEnvironment = requireArchetypeFixture(AutoMovieArchetypeEnvironment.create({
     id: "set",
     seed: 5,
     items: {
@@ -64,7 +65,7 @@ function prepare() {
       house,
       wardrobe: { at: corner, use: AutoMovieArchetypeEnvironmentFurnishing.prop({ model: wardrobe }) },
     },
-  });
+  }));
   const building: IAutoMovieBuiltEnvironment = environment.builtEnvironments[0]!;
   const box: IAutoMovieSubjectBox = {
     min: { x: corner.x + rest.min.x, y: corner.y + rest.min.y, z: corner.z + rest.min.z },

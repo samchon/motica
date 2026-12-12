@@ -132,6 +132,8 @@ export namespace IAutoMovieAuditPhysicalOutcomes {
     /**
      * Finite nonnegative permitted absolute timing difference, seconds;
      * equality passes.
+     *
+     * @minimum 0
      */
     tolerance: number;
   }

@@ -4,12 +4,14 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedRoot,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareSwingAnkle } from "../action-preparation/prepareSwingAnkle";
@@ -28,7 +30,7 @@ export function prepareRangedShuffleFoot(
   root: IAutoMovieMotionHumanPreparedRoot,
   nominal: IAutoMovieMotionHumanPreparedLimb,
   swings: readonly IHumanShuffleSpan[],
-): IAutoMovieMotionHumanPreparedLimb {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedLimb, IAutoMovieMotionError, null> {
   const read: ReturnType<typeof prepareReadPreparedLimbFrame> =
     prepareReadPreparedLimbFrame(nominal);
   const swing: ReturnType<typeof prepareSwingAnkle> =
@@ -43,7 +45,7 @@ export function prepareRangedShuffleFoot(
     ]),
   ].sort((a: number, b: number): number => a - b);
   let changed: boolean = false;
-  const path: readonly IHumanPathKey[] = prepareHumanPathKeys(
+  const path: ReturnType<typeof prepareHumanPathKeys> = prepareHumanPathKeys(
     (time: number): IAutoMovieRigidTransform => {
       const frame: IAutoMovieRigidTransform = read(time);
       const window: IHumanShuffleSpan | undefined = active(time);
@@ -61,21 +63,22 @@ export function prepareRangedShuffleFoot(
     [...new Set([...stops, ...nominal.position.times])]
       .sort((a: number, b: number): number => a - b),
   );
-  if (!changed) return nominal;
+  if (!path.success) return { ...path, value: null };
+  if (!changed) return { ...path, value: nominal };
 
   const position: IAutoMovieMotionHumanPreparedCurve = prepareHumanCurve({
     type: "vector",
-    keys: path.map(
+    keys: path.value.map(
       ({ type, time, point }: IHumanPathKey): AutoMovieEngineMotionKeyCurve.IVectorKey =>
         ({ type, time, value: point }),
     ),
   });
   const rotation: IAutoMovieMotionHumanPreparedCurve = prepareHumanCurve({
     type: "rotation",
-    keys: path.map(
+    keys: path.value.map(
       ({ type, time, rotation }: IHumanPathKey): AutoMovieEngineMotionKeyCurve.IRotationKey =>
         ({ type, time, value: rotation }),
     ),
   });
-  return { ...nominal, position, rotation };
+  return { ...path, value: { ...nominal, position, rotation } };
 }

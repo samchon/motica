@@ -81,6 +81,9 @@ export namespace IAutoMovieMotionHumanCarriedCouplingPose {
     /**
      * Lowering as a share of the body's squat drop in [0, 1]; zero is the
      * standing alignment.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     depth: number;
   }
@@ -96,6 +99,9 @@ export namespace IAutoMovieMotionHumanCarriedCouplingPose {
     /**
      * Lowering as a share of the body's squat drop in [0, 1]; zero is the
      * standing alignment.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     depth: number;
   }

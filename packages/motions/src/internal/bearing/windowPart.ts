@@ -1,11 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { holdingSide } from "./holdingSide";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The contact-window part a bearing effector's contact is recorded on: the
@@ -17,35 +19,37 @@ import { holdingSide } from "./holdingSide";
 export function windowPart(
   context: IAutoMovieMotionHumanActionContext,
   effector: IAutoMovieMotionHumanEffector,
-): IAutoMovieMotionHumanPreparedContact["part"] {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedContact["part"], IAutoMovieMotionError, null> {
   switch (effector.type) {
     case "hand":
-      return `${effector.side}Hand`;
+      return { success: true, value: `${effector.side}Hand` };
     case "foot":
-      return `${effector.side}Foot`;
+      return { success: true, value: `${effector.side}Foot` };
     case "pelvis":
-      return "seat";
+      return { success: true, value: "seat" };
     case "back":
-      return "back";
+      return { success: true, value: "back" };
     case "chest":
-      return "chest";
+      return { success: true, value: "chest" };
     case "head":
-      return "head";
+      return { success: true, value: "head" };
     case "knee":
     case "shin":
-      return `${effector.side}LowerLeg`;
+      return { success: true, value: `${effector.side}LowerLeg` };
     case "elbow":
     case "forearm":
-      return `${effector.side}LowerArm`;
-    case "held":
-      return `${holdingSide(context, effector)}Hand`;
+      return { success: true, value: `${effector.side}LowerArm` };
+    case "held": {
+      const held = holdingSide(context, effector);
+      return held.success ? { ...held, value: `${held.value}Hand` } : held;
+    }
     case "worn":
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "parameter",
         axis: "effector",
         value: effector,
         reason: `a point of the worn ${effector.prop} bears where the segment wearing it is`,
         fix: "bear the segment that wears it: the hand for a glove, the forearm for a strapped shield",
-      });
+      }, context.offset);
   }
 }

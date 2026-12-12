@@ -17,8 +17,12 @@ describe("prepareRecoveryChartFit", (): void => {
   };
 
   test("leaves no unknown for a fixed control and one for a free control", (): void => {
-    assert.equal(prepareRecoveryChartFit(sample).unknowns, 0);
-    const free = prepareRecoveryChartFit({ ...sample, controls: [null] });
+    const fixed = prepareRecoveryChartFit(sample);
+    assert.ok(fixed.success);
+    assert.equal(fixed.value.unknowns, 0);
+    const prepared = prepareRecoveryChartFit({ ...sample, controls: [null] });
+    assert.ok(prepared.success);
+    const free = prepared.value;
     assert.equal(free.unknowns, 1);
     assert.equal(free.totalWeight, 1);
     assert.deepEqual([free.lower, free.upper], [[0, 0, 0], [3, 4, 5]]);
@@ -26,24 +30,25 @@ describe("prepareRecoveryChartFit", (): void => {
 
   test("evaluates the cubic Bernstein basis for patch rows", (): void => {
     const prepared = prepareRecoveryChartFit(sample);
-    assert.deepEqual(prepared.basis(0.5), [1 / 8, 3 / 8, 3 / 8, 1 / 8]);
+    assert.ok(prepared.success);
+    assert.deepEqual(prepared.value.basis(0.5), [1 / 8, 3 / 8, 3 / 8, 1 / 8]);
   });
 
   test("refuses a fixed control outside the enclosure, a short patch and reversed bounds", (): void => {
-    assert.throws(() => prepareRecoveryChartFit({ ...sample, controls: [[9, 2, 3]] }), /lie in the declared enclosure/u);
-    assert.throws(
-      () => prepareRecoveryChartFit({ ...sample, patches: [{ ...sample.patches[0], controlIds: [0, 0, 0] }] }),
-      /sixteen valid control identities/u,
-    );
-    assert.throws(
-      () => prepareRecoveryChartFit({ ...sample, patches: [{ ...sample.patches[0], parameterBounds: [0.6, 0.2, 0.3, 0.9] }] }),
-      /ordered normalized U and V intervals/u,
-    );
-    assert.throws(() => prepareRecoveryChartFit({ ...sample, observations: [] }), /positive fit budgets are required/u);
     const [observation] = sample.observations;
-    assert.throws(
-      () => prepareRecoveryChartFit({ ...sample, observations: [{ ...observation, pointMm: [9, 2, 3] }] }),
-      /point correspondences are required/u,
-    );
+    const cases: [Partial<IAutoMovieRecoveryChartFit.IInput>, string, RegExp][] = [
+      [{ controls: [[9, 2, 3]] }, "$input.controls[0]", /lie in the declared enclosure/u],
+      [{ patches: [{ ...sample.patches[0], controlIds: [0, 0, 0] }] }, "$input.patches[0].controlIds", /sixteen valid control identities/u],
+      [{ patches: [{ ...sample.patches[0], parameterBounds: [0.6, 0.2, 0.3, 0.9] }] }, "$input.patches[0].parameterBounds", /ordered normalized U and V intervals/u],
+      [{ observations: [] }, "$input.observations", /positive fit budgets are required/u],
+      [{ observations: [{ ...observation, pointMm: [9, 2, 3] }] }, "$input.observations[0]", /point correspondences are required/u],
+    ];
+    for (const [changes, path, reason] of cases) {
+      const result = prepareRecoveryChartFit({ ...sample, ...changes });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.path, path);
+      assert.match(result.errors[0]!.reason, reason);
+    }
   });
 });

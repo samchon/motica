@@ -25,10 +25,10 @@ export interface IAutoMovieCompiledInstanceSet {
   model: string;
 
   /**
-   * Resolved prototype runtimes with base `default` weight one first; omitted
-   * for a legacy single-prototype set.
+   * Resolved prototype runtimes, the base `default` of weight one first; only
+   * that one when the set declares no prototypes.
    */
-  prototypes?: IAutoMovieCompiledInstancePrototype[];
+  prototypes: IAutoMovieCompiledInstancePrototype[];
 
   /** Exact compact placement law. */
   layout: IAutoMovieInstanceSetDesign["layout"];

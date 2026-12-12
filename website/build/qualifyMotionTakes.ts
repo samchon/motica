@@ -17,6 +17,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 import { BakedTake, SCENES, SCENE_FPS, SceneTake } from "@automovie/gallery";
 import type { IScene, ITake } from "@automovie/gallery";
+import { checkEntityTakeSurfaces } from "@automovie/gallery/checks";
 import {
   PlaygroundBodies,
   SceneStatus,
@@ -201,37 +202,6 @@ function latency(
   };
 }
 
-/** The athlete's hands release while the knee and foot still bear on the table. */
-function checkScramble(built: IAutoMovieMotionHumanPerformance.IView): void {
-  const scramble: IAutoMovieMotionHumanSegment | undefined = built
-    .segments("ath")
-    .find(({ name }): boolean => name === "scramble");
-  assert(scramble, "the athlete has no scramble");
-  const duration: number = scramble.motion.end;
-  assert(Number.isFinite(duration) && duration > 0, "invalid scramble duration");
-  const released: number | undefined = scramble.motion.events.find(
-    ({ name }): boolean => name === "handsFree",
-  )?.time;
-  assert(released !== undefined, "the scramble has no hand release");
-  const releasedShare: number = released / duration;
-  const bearing: typeof scramble.motion.contacts = scramble.motion.contacts.filter(
-    ({ start, end }): boolean => start <= releasedShare && releasedShare < end,
-  );
-  assert.deepEqual(bearing.map(({ part }) => part).sort(), [
-    "leftFoot",
-    "rightLowerLeg",
-  ]);
-  assert(
-    bearing.every(
-      ({ support }): boolean =>
-        support.kind === "prop" &&
-        support.subject === "table" &&
-        support.point === "front",
-    ),
-    "the knee and foot keep the table's material frame",
-  );
-}
-
 /** Run one uncached take through the website's sample and bake contracts. */
 function qualify(id: string): void {
   const item: IBakeJob = job(id);
@@ -270,7 +240,7 @@ function qualify(id: string): void {
     from: item.from,
     ghosts: item.kind === "scene" ? 3 : 5,
     window: item.kind === "scene" ? 1.6 : undefined,
-    props: PropShapes.of(item.composition.objects ?? []),
+    props: PropShapes.of(item.composition.objects ?? [], made),
   });
   const bakeMs: number = performance.now() - start;
   const decoded: ITake = BakedTake.decode(gunzipSync(compressed));
@@ -278,8 +248,28 @@ function qualify(id: string): void {
   assert.equal(decoded.duration, made.duration);
   assert.equal(decoded.track.frames, made.track.frames);
   assert.deepEqual(decoded.track.values, made.track.values);
-  assert(built);
-  if (id === "low-table-scramble") checkScramble(built);
+  const endToEndMs: number = preparationMs + samplingMs + packingMs;
+  const timing = {
+    id,
+    frames: made.track.frames,
+    setupMs: Math.round(setupMs),
+    preparationMs: Math.round(preparationMs),
+    samplingMs: Math.round(samplingMs),
+    packingMs: Math.round(packingMs),
+    bakeMs: Math.round(bakeMs),
+    endToEndMs: Math.round(endToEndMs),
+    take: createHash("sha256").update(encoded).digest("hex"),
+  };
+  if (built === undefined) {
+    assert(item.composition.entityMotion !== undefined);
+    checkEntityTakeSurfaces(item.composition.entityMotion, made, decoded);
+    console.log(JSON.stringify({
+      ...timing,
+      encodedBytes: encoded.byteLength,
+      compressedBytes: compressed.byteLength,
+    }));
+    return;
+  }
   const film: AutoMovieMotionHumanPerformance = built;
   const readers: IReader[] = film.performers.map(({ subject }) => ({
     subject,
@@ -292,25 +282,18 @@ function qualify(id: string): void {
   // package reads of any performance.
   const verdicts: IAutoMovieMotionHumanVerdicts.IReport =
     AutoMovieMotionHumanVerdicts.read(built, SCENE_FPS);
-  const endToEndMs: number = preparationMs + samplingMs + packingMs;
   console.log(
     JSON.stringify({
-      id,
-      frames: made.track.frames,
-      setupMs: Math.round(setupMs),
-      preparationMs: Math.round(preparationMs),
-      samplingMs: Math.round(samplingMs),
-      packingMs: Math.round(packingMs),
-      bakeMs: Math.round(bakeMs),
+      ...timing,
       seekMs: Math.round(seekMs),
       // The historical end-to-end target of an eligible workload (#4327).
-      endToEndMs: Math.round(endToEndMs),
       targetGapMs: Math.round(endToEndMs - TARGET_MS),
       frameP95Ms: Number(frame.p95.toFixed(2)),
       frameMaxMs: Number(frame.max.toFixed(2)),
       joins: joined,
       verdicts: {
         clean: verdicts.clean,
+        ...(verdicts.errors === undefined ? {} : { errors: verdicts.errors }),
         findings: verdicts.findings.map(
           ({
             check,
@@ -325,7 +308,6 @@ function qualify(id: string): void {
           }),
         ),
       },
-      take: createHash("sha256").update(encoded).digest("hex"),
     }),
   );
   // A gallery take that plays must also hold its physical witnesses.

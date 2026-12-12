@@ -3,31 +3,39 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypePlyoBox } from "../../gym/AutoMovieArchetypePlyoBox";
 import { PLYO_BOX_BANDS } from "./PLYO_BOX_BANDS";
 import { PLYO_BOX_UNITS } from "./PLYO_BOX_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** A plyometric box: a closed wooden box stepped or jumped onto. */
 export function createPlyoBoxArchetype(
   params: AutoMovieArchetypePlyoBox.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePlyoBox.Affordance,
   AutoMovieArchetypePlyoBox.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePlyoBox.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypePlyoBox.Dimension>(
       "plyoBox",
       PLYO_BOX_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypePlyoBox.Kind = params.kind ?? "wood";
+  if (!Object.hasOwn(PLYO_BOX_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, PLYO_BOX_BANDS);
   const d: Record<AutoMovieArchetypePlyoBox.Dimension, number> = draw.dimensions(
     PLYO_BOX_BANDS[kind],
     PLYO_BOX_BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypePlyoBox.Affordance,
     AutoMovieArchetypePlyoBox.Dimension
@@ -53,5 +61,5 @@ export function createPlyoBoxArchetype(
     width: d.width,
     depth: d.depth,
   });
-  return builder.build(d.mass, { rests: "wood" });
+  return { success: true, value: builder.build(d.mass, { rests: "wood" }) };
 }

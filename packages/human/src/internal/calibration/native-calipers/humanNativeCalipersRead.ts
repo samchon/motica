@@ -5,6 +5,7 @@ import {
 import type { IAutoMovieViewPart } from "@automovie/interface";
 
 import type { AutoMovieHumanNativeCalipers } from "../../../generation/AutoMovieHumanNativeCalipers";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Read a declared caliper on its actual native source and owned domain.
@@ -29,13 +30,13 @@ export function humanNativeCalipersRead(
         " is outside its actual source domain",
     );
   const prepared = AutoMovieEngineLoftViewSource.create(part);
-  if (prepared === null || prepared.source === null)
+  if (prepared === null || !prepared.success)
     throw new Error("native caliper source unavailable: " + part.name);
   const valuesResult = AutoMovieEngineLoftViewRead.values(
-    prepared.source,
+    prepared.value,
     station,
   );
-  if (!valuesResult.success) throw new Error(valuesResult.reason);
+  if (!valuesResult.success) throw new Error(humanResultReason(valuesResult));
   const values = valuesResult.value;
   return {
     depth: values.extents[0]! + values.extents[2]!,

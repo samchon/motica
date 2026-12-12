@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMeshTopologyValidationProps,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -13,7 +13,7 @@ import { appendMeshTopology } from "./appendMeshTopology";
  */
 export function validateMeshTopology(
   props: IAutoMovieMeshTopologyValidationProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const collector: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   appendMeshTopology(
     props.mesh,

@@ -11,23 +11,26 @@ export function prepareSplitForkSkinExtend(
   inward: number,
   s: number,
   c: number,
-): PrepareSplitForkSkinJet {
+): ReturnType<IAutoMovieSolidSurface["jet"]> {
   if (inward * s >= 0) return host.jet(station + s, c);
-  const edge: PrepareSplitForkSkinJet = host.jet(station, c);
-  const a: PrepareSplitForkSkinJet = host.jet(station - s, c);
-  const b: PrepareSplitForkSkinJet = host.jet(station - 2 * s, c);
+  const edge = host.jet(station, c);
+  if (!edge.success) return edge;
+  const a = host.jet(station - s, c);
+  if (!a.success) return a;
+  const b = host.jet(station - 2 * s, c);
+  if (!b.success) return b;
   const sample = (key: keyof PrepareSplitForkSkinJet, x: number, y: number, z: number): PrepareSplitForkSkinVec =>
     V.combine([
-      [x, edge[key]],
-      [y, a[key]],
-      [z, b[key]],
+      [x, edge.value[key]],
+      [y, a.value[key]],
+      [z, b.value[key]],
     ]);
-  return {
+  return { success: true, value: {
     p: sample("p", 3, -3, 1),
     u: sample("u", 0, 3, -2),
     v: sample("v", 3, -3, 1),
     uu: sample("uu", 0, -3, 4),
     uv: sample("uv", 0, 3, -2),
     vv: sample("vv", 3, -3, 1),
-  };
+  } };
 }

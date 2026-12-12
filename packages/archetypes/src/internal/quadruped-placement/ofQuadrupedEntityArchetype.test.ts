@@ -13,11 +13,13 @@ import type {
 
 import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
+import { AutoMovieArchetypeOx } from "../../animals/AutoMovieArchetypeOx";
 import { QUADRUPED_ENTITY_IDENTITY } from "./QUADRUPED_ENTITY_IDENTITY";
 import { ofQuadrupedEntityArchetype } from "./ofQuadrupedEntityArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("ofQuadrupedEntityArchetype", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
   const entity: IAutoMovieEntity<AutoMovieQuadrupedLink> = ofQuadrupedEntityArchetype(horse);
   const posed = AutoMovieEngineEntity.prepare(entity).pose({ root: QUADRUPED_ENTITY_IDENTITY, links: {}, travels: {} });
 
@@ -62,8 +64,21 @@ describe("ofQuadrupedEntityArchetype", (): void => {
     assert.ok(entity.slots.every((slot: IAutoMovieMotionSlot.ISlot): boolean => ids.has(slot.site)));
   });
 
+  test("puts each contact on the link that carries it in every ride", (): void => {
+    // The roper's head and horns targets ride the head; the heel target between the hocks the trunk.
+    const ox = requireArchetypeFixture(AutoMovieArchetypeOx.create({ ...AutoMovieArchetypeOx.REFERENCE }, 1));
+    const sites: ReadonlyMap<string, AutoMovieQuadrupedLink> = new Map(
+      ofQuadrupedEntityArchetype(ox).sites.map(
+        (site: IAutoMovieSite<AutoMovieQuadrupedLink>): [string, AutoMovieQuadrupedLink] => [site.id, site.link],
+      ),
+    );
+    assert.equal(sites.get("head"), "head");
+    assert.equal(sites.get("horns"), "head");
+    assert.equal(sites.get("hind"), "trunk");
+  });
+
   test("adds a pelvis contact only when asked", (): void => {
-    const dog = AutoMovieArchetypeDog.create({ ...AutoMovieArchetypeDog.REFERENCE }, 1);
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create({ ...AutoMovieArchetypeDog.REFERENCE }, 1));
     const ids = (options?: { pelvis: boolean }): string[] =>
       ofQuadrupedEntityArchetype(dog, options).effectors.map((e: IAutoMovieEffector<AutoMovieQuadrupedLink>): string => e.id);
     assert.deepEqual(ids(), ["leftFore", "rightFore", "leftHind", "rightHind"]);

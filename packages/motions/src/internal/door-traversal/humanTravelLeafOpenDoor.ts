@@ -1,28 +1,29 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanTravelLeaf,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareStand } from "../locomotion/prepareStand";
 import type { HumanTravelLeafOpenDoorInstant as Instant } from "./HumanTravelLeafOpenDoorInstant";
 import { humanTravelLeafWalkPlan } from "./humanTravelLeafWalkPlan";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * Opening a door by its handle and holding it while the leaf swings: the hand
@@ -59,12 +60,12 @@ import { humanTravelLeafWalkPlan } from "./humanTravelLeafWalkPlan";
  */
 export function humanTravelLeafOpenDoor(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTravelLeaf.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const p: IAutoMovieMotionHumanTravelLeaf.IParams = context.params;
   const side: AutoMovieHumanSide = p.hand ?? "right";
   const door: IAutoMovieMotionHumanPropReader = context.prop(p.door);
   if (door.prop.points[p.handle] === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "handle",
       value: p.handle,
@@ -87,14 +88,15 @@ export function humanTravelLeafOpenDoor(
     door.prop.affordances?.find(
       (a: IAutoMovieAffordance): boolean => a.id === p.handle,
     );
-  const reach: number = AutoMovieEngineVector3.distance(
-    AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "link", link: `${side}Hand` },
-    })(0).position,
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: handle })(0).position,
-  );
-  const phases: IAutoMovieMotionHumanPhases<Instant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const handAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
+    target: { type: "link", link: `${side}Hand` },
+  })(0);
+  if (!handAt.success) return handAt;
+  const handleAt: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, { target: handle })(0);
+  if (!handleAt.success) return withContactWarnings(handleAt, handAt);
+  const reach: number = AutoMovieEngineVector3.distance(handAt.value.position, handleAt.value.position);
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Instant>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "reach",
@@ -109,8 +111,11 @@ export function humanTravelLeafOpenDoor(
         { name: "held", length: { type: "at", time: p.duration } },
       ],
     });
+  if (!timed.success) return withContactWarnings(timed, handAt, handleAt);
+  const phases: IAutoMovieMotionHumanPhases<Instant> = timed.value;
+  const warnings: IAutoMovieMotionError[] = [...(handAt.warnings ?? []), ...(handleAt.warnings ?? []), ...(timed.warnings ?? [])];
   if (!(phases.time("held") < p.duration))
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "duration",
       value: p.duration,
@@ -123,16 +128,23 @@ export function humanTravelLeafOpenDoor(
       },
       reason: `the hand reaches the handle ${phases.time("held").toFixed(3)} s in, so a door held for ${p.duration} s is never held`,
       fix: "hold the door longer",
-    });
+    }), ...notices() };
   // Standing while the arm holds the handle from there; walking round
   // with the leaf, the take's stance kept in its frame, once standing
   // would lose it.
-  AutoMovieMotionHumanBase.requireStanding(context);
+  const entry: ReturnType<typeof AutoMovieMotionHumanBase.requireStanding> =
+    AutoMovieMotionHumanBase.requireStanding(context);
+  warnings.push(...(entry.warnings ?? []));
+  if (!entry.success) return { ...entry, ...notices() };
+  const stood: ReturnType<ReturnType<typeof prepareStand>> =
+    prepareStand({ ...context, params: {} })(phases.end);
+  warnings.push(...(stood.warnings ?? []));
+  if (!stood.success) return { ...stood, ...notices() };
   const standing: IAutoMovieMotionHumanActionPlan = {
-    ...prepareStand({ ...context, params: {} })(phases.end),
+    ...stood.value,
     events: [],
   };
-  const walked: IAutoMovieMotionHumanActionPlan | null =
+  const walked: ReturnType<typeof humanTravelLeafWalkPlan> =
     humanTravelLeafWalkPlan(context, {
       duration: phases.end,
       take: phases.time("held"),
@@ -140,19 +152,30 @@ export function humanTravelLeafOpenDoor(
       side,
       standing,
     });
-  const base: IAutoMovieMotionHumanActionPlan = walked ?? standing;
-  const preparedBase: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
-    planHumanAction(base, context),
+  if (!walked.success && (walked.value === null || walked.value.end <= 0))
+    return withContactWarnings({ ...walked, value: null }, { warnings });
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+    walked.success ? { ...walked, value: walked.value ?? standing } : walked, context,
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) {
+    if (placed.value === null) return { ...placed, value: null, ...notices() };
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { end: placed.value.end, events: (): [] => [] },
+      base: { ...placed, ...notices(), value: prepareHumanPlan(placed.value) },
+      parts: [],
+    });
+  }
+  const preparedBase: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(placed.value);
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    interrupts: defineHumanCuts({
       rows: [
         { target: "walk", window: { start: 0, end: 1 }, blend: "deliberate" },
       ],
     }),
     yields: ["head"],
     phases,
-    base: preparedBase,
+    base: { success: true, value: preparedBase, ...notices() },
     parts: [
       AutoMovieMotionHumanGrip.on(
         context,
@@ -178,4 +201,8 @@ export function humanTravelLeafOpenDoor(
       ),
     ],
   });
+
+  function notices(): Pick<ReturnType<typeof humanTravelLeafOpenDoor>, "warnings"> {
+    return warnings.length === 0 ? {} : { warnings };
+  }
 }

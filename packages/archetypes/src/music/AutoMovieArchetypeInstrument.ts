@@ -19,14 +19,13 @@ export namespace AutoMovieArchetypeInstrument {
    * @param params The saved kind, optional identifier and any dimensions or
    *   choices the author supplied.
    * @param seed The seed used by the selected producer.
-   * @returns The original model and its contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the saved kind, choice or
-   *   dimension cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeInstrument.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeInstrument.Affordance,
     AutoMovieArchetypeInstrument.Dimension
   > {
@@ -120,7 +119,7 @@ export namespace AutoMovieArchetypeInstrument {
    * - UprightPiano: `key1` to `key88` (buttons), `keybed` (surface), `lid` and
    *   `damperPedalHinge` (hinges), `damperPedal` (pedal);
    * - Guitar: `fret1` to `fret20` and `string1` to `string6` (bars), `neck`
-   *   (bar), `body` (surface);
+   *   (bar), `body` and `lap` (surfaces), `strapTail` and `strapHeel` (hooks);
    * - Violin: `string1` to `string4` (bars), `neck` (bar);
    * - SideDrum: `head` (surface), `sling` (hook);
    * - Bugle: `grip` (handle), `mouthpiece` (socket).
@@ -135,6 +134,9 @@ export namespace AutoMovieArchetypeInstrument {
     | `string${number}`
     | "neck"
     | "body"
+    | "lap"
+    | "strapTail"
+    | "strapHeel"
     | "head"
     | "sling"
     | "grip"

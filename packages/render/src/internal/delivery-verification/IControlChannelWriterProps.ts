@@ -1,4 +1,8 @@
-import type { AutoMovieGuidePass } from "@automovie/interface";
+import type {
+  AutoMovieGuidePass,
+  AutoMovieInspectionDepthPreset,
+  AutoMovieInspectionPosePreset,
+} from "@automovie/interface";
 
 /** The `props` argument of `createControlChannelWriter`. */
 export interface IControlChannelWriterProps {
@@ -16,4 +20,14 @@ export interface IControlChannelWriterProps {
    * Store one file whole.
    */
   write: (path: string, data: Uint8Array) => Promise<void>;
+
+  /**
+   * The depth pass's normalization the channels were drawn with.
+   */
+  depth?: AutoMovieInspectionDepthPreset;
+
+  /**
+   * What the pose pass drew.
+   */
+  pose?: AutoMovieInspectionPosePreset;
 }

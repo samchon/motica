@@ -1,7 +1,9 @@
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSeated,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -27,13 +29,15 @@ export function prepareMountMaterialSeatContext(
   seat: IAutoMovieMotionHumanSeated.ISeat,
   final: () => IHumanMountOnFrameFrame,
   state?: Readonly<Record<string, number>>,
-): IPrepareMountMaterialSeatContext | undefined {
-  const body: IBound | undefined = bind(source, seat, final, true, state);
-  if (body === undefined) return undefined;
+): IAutoMovieResult<IPrepareMountMaterialSeatContext | undefined, IAutoMovieMotionError, null> {
+  const bound: ReturnType<typeof bind> = bind(source, seat, final, true, state);
+  if (!bound.success) return bound;
+  const body: IBound | undefined = bound.value;
+  if (body === undefined) return { ...bound, value: undefined };
   const frame: IAutoMovieRigidTransform =
     body.frame ??
     AutoMovieEngineRigidTransform.prepareParent(body.named)(body.seat.frame);
-  const compose = AutoMovieEngineRigidTransform.prepareCompose(frame);
+  const compose: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(frame);
   function site(affordance: IAutoMovieAffordance): IPrepareMountMaterialSeatSite {
     return {
       affordance,
@@ -43,8 +47,9 @@ export function prepareMountMaterialSeatContext(
       }),
     };
   }
-  return {
+  const value: IPrepareMountMaterialSeatContext = {
     subject: body.subject,
+    reader: body.reader,
     frame,
     affordances: body.affordances,
     shapes: body.shapes,
@@ -53,4 +58,5 @@ export function prepareMountMaterialSeatContext(
     domain: body.domain,
     goal: body.goal,
   };
+  return { ...bound, value };
 }

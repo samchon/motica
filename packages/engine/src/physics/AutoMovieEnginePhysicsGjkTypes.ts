@@ -10,10 +10,18 @@ export namespace AutoMovieEnginePhysicsGjkTypes {
 
   /** Convex hull of the supplied points widened by a closed ball. */
   export interface ISolid {
-    /** Ordered, nonempty core vertices in one query frame, metres. */
+    /**
+     * Ordered, nonempty core vertices in one query frame, metres.
+     *
+     * @minItems 1
+     */
     points: readonly IAutoMovieVector3[];
 
-    /** Nonnegative widening radius, metres. */
+    /**
+     * Nonnegative widening radius, metres.
+     *
+     * @minimum 0
+     */
     radius: number;
   }
 

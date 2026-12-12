@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -11,23 +14,29 @@ import { TABLEWARE_BANDS } from "./TABLEWARE_BANDS";
 import { TABLEWARE_MODELS } from "./TABLEWARE_MODELS";
 import { TABLEWARE_OUTLINE } from "./TABLEWARE_OUTLINE";
 import { TABLEWARE_UNITS } from "./TABLEWARE_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build a level ceramic plate, platter or saucer with its base at model Y zero. */
 export function createTablewareArchetype(
   params: AutoMovieArchetypeTableware.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTableware.Affordance,
   AutoMovieArchetypeTableware.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTableware.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTableware.Dimension>(
       "tableware",
       TABLEWARE_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeTableware.Kind = params.kind;
+  if (!Object.hasOwn(TABLEWARE_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, TABLEWARE_BANDS);
   const drawn: Partial<
     Record<AutoMovieArchetypeTableware.Dimension, number>
   > = draw.dimensions(TABLEWARE_BANDS[kind], TABLEWARE_BANDS);
@@ -37,6 +46,7 @@ export function createTablewareArchetype(
     params.model,
     TABLEWARE_MODELS[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const d: Partial<Record<AutoMovieArchetypeTableware.Dimension, number>> = {
     ...drawn,
     ...model.figures,
@@ -132,5 +142,5 @@ export function createTablewareArchetype(
     width: length,
     depth: width,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

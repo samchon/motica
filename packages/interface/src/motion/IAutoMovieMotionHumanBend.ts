@@ -71,7 +71,11 @@ export namespace IAutoMovieMotionHumanBend {
     /** How the body lowers; `auto` when absent. */
     strategy?: IAutoMovieMotionHumanBend.Strategy;
 
-    /** Seconds the hand stays at the target, at least 0; 0.5 when absent. */
+    /**
+     * Seconds the hand stays at the target, at least 0; 0.5 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
   }
 

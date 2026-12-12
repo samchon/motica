@@ -14,6 +14,7 @@ import type { IResolvedArchetypeMasses } from "../physical-properties/IResolvedA
 import { resolveArchetypeMasses } from "../physical-properties/resolveArchetypeMasses";
 import type { IArchetypeBuilderParts } from "./IArchetypeBuilderParts";
 import { buildNativeArchetype } from "./buildNativeArchetype";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 /** Prepare the recorded parts, physical properties and contact fields of a model. */
 export function buildArchetypeModel<Id extends string, Dimension extends string>(
@@ -27,22 +28,22 @@ export function buildArchetypeModel<Id extends string, Dimension extends string>
   contact?: AutoMovieArchetypeBuilder.IBuildContact,
 ): AutoMovieArchetype<Id, Dimension> {
   const material: AutoMovieArchetypeMaterial.Kind =
-    AutoMovieArchetypeMaterial.admit(props.material, props.draw.archetype);
+    readArchetypeOperation(AutoMovieArchetypeMaterial.admit(props.material, props.draw.archetype));
   const acoustic: AutoMovieAcousticMaterial | null =
     props.acoustic ?? AutoMovieArchetypeMaterial.ACOUSTIC[material];
-  const restitution: number | null = AutoMovieArchetypeMaterial.restitution(
+  const restitution: number | null = readArchetypeOperation(AutoMovieArchetypeMaterial.restitution(
     material,
     contact?.restitution,
     props.draw.archetype,
-  );
+  ));
   const pair: AutoMovieArchetypeFriction.ICoefficients | null =
     contact?.rests === undefined
       ? null
-      : AutoMovieArchetypeMaterial.friction(
+      : readArchetypeOperation(AutoMovieArchetypeMaterial.friction(
           contact.rests,
           contact.ground ?? AutoMovieArchetypeFriction.GROUND,
           props.draw.archetype,
-        );
+        ));
   const resolvedMasses: IResolvedArchetypeMasses = resolveArchetypeMasses(
     inventory.parts,
     mass,

@@ -3,17 +3,16 @@ import {
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
-  IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropFlight,
   IAutoMovieMotionHumanPropOutcome,
   IAutoMovieMotionPropLaunch,
   IAutoMovieProjectile,
+  IAutoMovieProjectileContinue,
   IAutoMovieProjectileState,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
-import { prepareDecide as humanPropOutcomePrepareDecide } from "../../prop-flight/human-prop-outcome/prepareDecide";
 import { prepareRest as humanPropOutcomePrepareRest } from "../../prop-flight/human-prop-outcome/prepareRest";
 import { prepareOriginFrame } from "./prepareOriginFrame";
 import { prepareStruckFrame } from "./prepareStruckFrame";
@@ -24,29 +23,26 @@ import { prepareStruckFrame } from "./prepareStruckFrame";
  */
 export function prepareContactOf(
   self: IHumanPerformanceState,
-  prop: IAutoMovieMotionHumanProp,
   sphere: IAutoMovieMotionPropLaunch["sphere"],
 ): (
   meeting: IAutoMovieMotionHumanPropOutcome.IMeeting,
   projectile: IAutoMovieProjectile,
   zero: number,
+  outcome: IAutoMovieProjectileContinue.IOutcome | undefined,
 ) => IAutoMovieMotionHumanPropFlight.IContact {
   const origin: ReturnType<typeof prepareOriginFrame> =
     prepareOriginFrame(sphere);
-  const rest: ReturnType<typeof humanPropOutcomePrepareRest> =
-    humanPropOutcomePrepareRest(prop, sphere?.radius);
-  const decide: ReturnType<typeof humanPropOutcomePrepareDecide> =
-    humanPropOutcomePrepareDecide(prop, sphere?.radius);
   return (
     meeting: IAutoMovieMotionHumanPropOutcome.IMeeting,
     projectile: IAutoMovieProjectile,
     zero: number,
+    outcome: IAutoMovieProjectileContinue.IOutcome | undefined,
   ): IAutoMovieMotionHumanPropFlight.IContact => {
     const state: IAutoMovieProjectileState = AutoMovieEngineAir.prepareProjectile(
       projectile,
     )(meeting.hit.time);
     const world: IAutoMovieRigidTransform = origin(
-      rest(meeting.struck, state),
+      humanPropOutcomePrepareRest(state, outcome),
       state.rotation!,
     );
     const carrier: IAutoMovieRigidTransform | undefined = prepareStruckFrame(
@@ -62,7 +58,7 @@ export function prepareContactOf(
         carrier === undefined
           ? world
           : AutoMovieEngineRigidTransform.prepareRelative(carrier)(world),
-      outcome: decide(meeting.struck)?.kind ?? "stick",
+      outcome: outcome?.kind ?? "stick",
     };
   };
 }

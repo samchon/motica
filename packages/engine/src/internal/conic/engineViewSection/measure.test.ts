@@ -23,10 +23,14 @@ function perimeter(a: number, b: number): number {
 
 test("measures the ellipse at the fine target with the refinement difference", (): void => {
   const measured = measure(bare(box, shoulders));
-  assert.ok(Math.abs(measured.lengthMm - perimeter(3, 2)) < 1e-7);
-  assert.ok(measured.differenceMm >= 0 && measured.differenceMm < 1e-7);
+  assert.equal(measured.success, true);
+  assert.ok(Math.abs(measured.value.lengthMm - perimeter(3, 2)) < 1e-7);
+  assert.ok(measured.value.differenceMm >= 0 && measured.value.differenceMm < 1e-7);
 });
 
-test("throws for a source without a length", (): void => {
-  assert.throws((): unknown => measure(bare(box, [0, E, E, E])), /no admitted native length in the metric \[1, 1\]/);
+test("reports the metric for a source without a length", (): void => {
+  const measured = measure(bare(box, [0, E, E, E]));
+  assert.equal(measured.success, false);
+  assert.equal(measured.value, null);
+  assert.deepEqual(measured.errors[0]?.value, { x: 1, z: 1 });
 });

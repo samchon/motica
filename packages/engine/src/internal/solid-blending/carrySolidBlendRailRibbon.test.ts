@@ -13,13 +13,16 @@ describe("carrySolidBlendRailRibbon", () => {
     name: "owner",
     orientation: 1,
     ...(domain === undefined ? {} : { domain }),
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [u, v, u * v],
-      u: [1, 0, v],
-      v: [0, 1, u],
-      uu: [0, 0, 0],
-      uv: [0, 0, 1],
-      vv: [0, 0, 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [u, v, u * v],
+        u: [1, 0, v],
+        v: [0, 1, u],
+        uu: [0, 0, 0],
+        uv: [0, 0, 1],
+        vv: [0, 0, 0],
+      },
     }),
   });
   // The rail stands at stations 2..4; directions reach from -1 to 2 across.

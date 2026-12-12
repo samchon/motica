@@ -3,22 +3,29 @@ import type {
   IAutoMovieRgb8Image,
 } from "@automovie/interface";
 
+/**
+ * Decode one raw P6 RGB8 image under an explicitly supplied transfer
+ * convention.
+ *
+ * The subset admits maxval 255, comments before numeric header tokens and
+ * exactly one whitespace byte between maxval and raster. It refuses P3, 16-bit
+ * samples, image sequences and trailing bytes. A raster byte that happens to be
+ * whitespace or `#` is pixel data and is never skipped. Netpbm normally
+ * specifies BT.709, and sRGB is its documented common variation; the decoder
+ * keeps the samples as stored and converts no colour.
+ *
+ * @param bytes The complete file; it is only read.
+ * @param options The positive header and pixel budgets and the transfer the
+ *   image is declared under.
+ * @returns A new RGB8 raster under the declared transfer.
+ * @throws For a nonpositive budget, a header or raster outside the subset, or
+ *   dimensions beyond `maxPixels`.
+ * @see https://netpbm.sourceforge.net/doc/ppm.html
+ */
 export function decodePpmImage(
   bytes: Uint8Array,
   options: IAutoMoviePpmImageDecodeOptions,
 ): IAutoMovieRgb8Image {
-  /*
-   * Decode one raw P6 RGB8 image under an explicitly supplied transfer
-   * convention. This codec processes bytes without importing glTF SDK objects.
-   * The package's main entry also exposes SDK-backed operations with their own
-   * declaration dependencies. The initial subset admits maxval 255, comments
-   * before numeric header tokens and exactly one whitespace byte between maxval
-   * and raster. It rejects P3, 16-bit samples, image sequences and trailing
-   * bytes. A raster byte that happens to be whitespace or '#' is pixel data and
-   * is never skipped. Netpbm normally specifies BT.709; sRGB is its documented
-   * common variation. The decoder preserves samples without performing colour
-   * conversion. See https://netpbm.sourceforge.net/doc/ppm.html.
-   */
   if (options.maxPixels <= 0 || options.maxHeaderBytes <= 0)
     throw new Error("PPM decoding requires positive pixel and header budgets");
   function whitespace(byte: number): boolean {

@@ -36,7 +36,12 @@ export namespace IAutoMovieConstructionPortLoop {
   export interface ISemi {
     /** Semi-axis along station, metres. */
     stationMetres: number;
-    /** Semi-axis along phase, radians; strictly between 0 and pi. */
+    /**
+     * Semi-axis along phase, radians; strictly between 0 and pi.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 3.141592653589793
+     */
     phaseRadians: number;
   }
 }

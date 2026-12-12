@@ -40,12 +40,12 @@ export function encloseContact(
   maximumBracket: number,
 ): Result {
   const { start, end }: IAutoMovieMotionInterval = interval;
-  if (start === end) return { success: true, type: "clear" };
+  if (start === end) return { success: true, value: { type: "clear" } };
   if (travel === undefined) return unresolved(interval, "resolution");
   const window = travel.prepareWindow(interval);
   if (!window.success) return unresolved(interval, "coverage");
   const bound: AutoMovieEngineMotionBound.IWindow = window.value;
-  if (bound.speed === 0) return { success: true, type: "clear" };
+  if (bound.speed === 0) return { success: true, value: { type: "clear" } };
   const width: Scalar = toMotionKeyFraction(maximumBracket);
   let evaluations: number = 1;
   let atomic: number = Infinity;
@@ -92,7 +92,7 @@ export function encloseContact(
     cells = next;
   }
   return atomic === Infinity
-    ? { success: true, type: "clear" }
+    ? { success: true, value: { type: "clear" } }
     : unresolved({ start: atomic, end: witness?.time ?? end }, "resolution");
 
   function probe(time: number, state: IRoundState): IContactProbe {

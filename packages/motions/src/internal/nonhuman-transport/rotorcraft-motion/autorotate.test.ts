@@ -72,7 +72,8 @@ describe("entity rotorcraft autorotation", () => {
       },
     };
     const result = rotorcraftAutorotate(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]?.fix);
+    assert.ok(result.value !== null);
     const plan = result.value;
     equals<IAutoMovieMotionEntityPlan.IInstant[]>(
       "the body's cues and authored blade keys share a film clock",
@@ -120,11 +121,15 @@ describe("entity rotorcraft autorotation", () => {
     });
     predicate(
       "a fixed link refuses the rotor binding",
-      !fixed.success && fixed.type === "rotorBinding" && fixed.axis === "rotor",
+      !fixed.success && fixed.errors[0]?.cause === "rotorBinding" && fixed.errors[0].axis === "rotor" &&
+        fixed.value !== null && vclose(fixed.value.pose(cushion.time).root.position, cushion.position) &&
+        fixed.value.pose(cushion.time).travels.spindle === undefined,
     );
     predicate(
       "the entry height refusal keeps its original axis and value",
-      !low.success && low.type === "height" && low.axis === "position.y" && low.value === 8,
+      !low.success && low.errors[0]?.cause === "height" && low.errors[0].axis === "position.y" &&
+        low.errors[0].value === 8 && low.errors[0].location?.filmTime === low.value?.start &&
+        low.value !== null && vclose(low.value.pose(16).root.position, flare.position),
     );
   });
 });

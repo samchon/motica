@@ -8,6 +8,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSegment,
@@ -17,7 +19,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanPerformanceInstant } from "../performance-layers/readHumanPerformanceInstant";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { prepareHumanDisplaySpeed } from "./display/prepareHumanDisplaySpeed";
@@ -29,6 +30,7 @@ import type { ICuffPin } from "./prepare-human-performance-cuff-handoff/ICuffPin
 import type { IHandFrames } from "./prepare-human-performance-cuff-handoff/IHandFrames";
 import { prepareHumanPerformanceBones } from "./prepareHumanPerformanceBones";
 import { readHumanPerformancePerson } from "./readHumanPerformancePerson";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Resolve named cuff pins against the displayed holder and receiving foot. */
 export function prepareHumanPerformanceCuffHandoff(
@@ -38,29 +40,31 @@ export function prepareHumanPerformanceCuffHandoff(
   request: IAutoMovieMotionHumanProp.ICuffHandoff,
   rims: ReadonlyMap<string, readonly number[]> | undefined,
   grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[],
-): ICuffHandoff {
+): IAutoMovieResult<ICuffHandoff, IAutoMovieMotionError, null> {
   const { at, rim, anchors, wearer, side, motion } = request;
-  const time: number = readHumanPerformanceInstant(state, at);
+  const instant = readHumanPerformanceInstant(state, at);
+  if (!instant.success) return instant;
+  const time: number = instant.value;
   const dt: number = domain.solver.fixedStepDuration;
   if (time <= 0 || time >= state.end)
-    refuse("at", time, "the cuff needs an incoming boundary and a held interval");
+    return refused("at", time, "the cuff needs an incoming boundary and a held interval");
   const nearest: number = Math.round(time / dt);
   const nativeTime: number = nearest * dt;
   const step: number = nativeTime < time ? nearest + 1 : nearest;
   if (motion === "constant-velocity" && nativeTime !== time)
-    refuse("at", time, "a translating cuff needs its seam on a native cloth step");
+    return refused("at", time, "a translating cuff needs its seam on a native cloth step");
   if (grips.length !== 0)
-    refuse("anchors", rim, "cuff handoff requires authored hand anchors without separate grip windows");
+    return refused("anchors", rim, "cuff handoff requires authored hand anchors without separate grip windows");
 
   const cycle: readonly number[] | undefined = rims?.get(rim);
-  if (cycle === undefined) refuse("rim", rim, "the indexed cloth does not name this boundary");
+  if (cycle === undefined) return refused("rim", rim, "the indexed cloth does not name this boundary");
   const selected: Set<string> = new Set(anchors);
   const named: IAutoMovieSoftAnchor[] = domain.anchors.filter(
     ({ id }): boolean => selected.has(id),
   );
   if (selected.size !== anchors.length || named.length !== selected.size ||
       !named.some(({ particle }): boolean => particle === cycle[0]))
-    refuse("anchors", rim, "select distinct authored anchors including the named rim marker");
+    return refused("anchors", rim, "select distinct authored anchors including the named rim marker");
 
   const foot: AutoMovieHumanoidBone = side === "left"
     ? "leftFoot"
@@ -84,7 +88,7 @@ export function prepareHumanPerformanceCuffHandoff(
       ? undefined
       : prepareHumanDisplaySpeed(person, segment, window, true);
     if (velocity === undefined)
-      refuse("wearer", wearer, "the receiving foot needs one direct constant-velocity display with fixed joints and rotation through film end");
+      return refused("wearer", wearer, "the receiving foot needs one direct constant-velocity display with fixed joints and rotation through film end");
     const read: ReturnType<typeof prepareHumanPerformanceBones> =
       prepareHumanPerformanceBones(state, wearer, [foot]);
     const index: number = AutoMovieEngineBoneIndex[foot];
@@ -99,42 +103,43 @@ export function prepareHumanPerformanceCuffHandoff(
       AutoMovieEngineQuaternion.angle(from.rotation, to.rotation) * 180 >
         AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI
     )
-      refuse("at", time, "the translating ankle frame must meet the incoming ankle at the seam");
+      return refused("at", time, "the translating ankle frame must meet the incoming ankle at the seam");
   } else if (prepareStationaryHumanDisplay(person, [foot])(window) === undefined)
-    refuse("wearer", wearer, "the receiving foot needs a settled display through film end");
+    return refused("wearer", wearer, "the receiving foot needs a settled display through film end");
 
   const earlier: number = (step - 1) * dt;
   // Admit every pin's binding in declaration order before any frame is read.
-  const pins: ICuffPin[] = named.map(({ id, particle, binding }): ICuffPin => {
+  const pins: ICuffPin[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  for (const { id, particle, binding } of named) {
     if (!cycle.includes(particle) || binding?.kind !== "actor-bone" ||
         binding.actor === wearer ||
-        (binding.bone !== "leftHand" && binding.bone !== "rightHand"))
-      refuse("anchors", id, "each transferred cuff pin needs a separate holder's hand binding");
-    return { id, particle, actor: binding.actor, hand: binding.bone, offset: binding.offset };
-  });
+        (binding.bone !== "leftHand" && binding.bone !== "rightHand")) {
+      errors.push(finding("anchors", id, "each transferred cuff pin needs a separate holder's hand binding"));
+      continue;
+    }
+    pins.push({ id, particle, actor: binding.actor, hand: binding.bone, offset: binding.offset });
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors };
+
   // Bind each holder's named hand once and read it at the two seam seconds.
-  const hands: ReadonlyMap<string, Partial<Record<CuffHand, IHandFrames>>> = new Map(
-    [...new Set(pins.map(({ actor }): string => actor))].map(
-      (actor: string): [string, Partial<Record<CuffHand, IHandFrames>>] => [
-        actor,
-        Object.fromEntries(
-          (["leftHand", "rightHand"] as const)
-            .filter((hand: CuffHand): boolean =>
-              pins.some((pin: ICuffPin): boolean => pin.actor === actor && pin.hand === hand))
-            .map((hand: CuffHand) => [hand, prepareHandFrames(actor, hand)]),
-        ),
-      ],
-    ),
-  );
+  const hands: Map<string, Partial<Record<CuffHand, IHandFrames>>> = new Map();
+  for (const { actor, hand } of pins) {
+    const frames: Partial<Record<CuffHand, IHandFrames>> = hands.get(actor) ?? {};
+    frames[hand] ??= prepareHandFrames(actor, hand);
+    hands.set(actor, frames);
+  }
   const targets: Map<number, IAutoMovieVector3> = new Map();
   for (const { id, particle, actor, hand, offset } of pins) {
     const frames: IHandFrames = hands.get(actor)![hand]!;
     const incoming: IAutoMovieVector3 = frames.incoming(offset);
     if (AutoMovieEngineVector3.distance(incoming, frames.preceding(offset)) > AutoMovieEngineFilmTolerance.REFINEMENT)
-      refuse("anchors", id, "the holder must keep the cuff pin settled at the transfer seam");
+      errors.push(finding("anchors", id, "the holder must keep the cuff pin settled at the transfer seam"));
     targets.set(particle, incoming);
   }
-  return { step, targets, velocity };
+  return errors.length === 0
+    ? { success: true, value: { step, targets, velocity } }
+    : { success: false, value: null, errors };
 
   function prepareHandFrames(actor: string, hand: CuffHand): IHandFrames {
     const bone: number = AutoMovieEngineBoneIndex[hand];
@@ -152,13 +157,21 @@ export function prepareHumanPerformanceCuffHandoff(
     return { incoming: pointAt(time), preceding: pointAt(earlier) };
   }
 
-  function refuse(axis: string, value: string | number, reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
+  function refused(
+    axis: string,
+    value: string | number,
+    reason: string,
+  ): IAutoMovieResult<never, IAutoMovieMotionError, null> {
+    return { success: false, value: null, errors: [finding(axis, value, reason)] };
+  }
+
+  function finding(axis: string, value: string | number, reason: string): IAutoMovieMotionError {
+    return toHumanMotionError({
       kind: "affordance",
       axis: `${subject}.soft.cuffHandoff.${axis}`,
       value,
       reason,
       fix: "transfer to the settled foot or begin a continuous direct translation on the native cloth clock after insertion",
-    });
+    }, time);
   }
 }

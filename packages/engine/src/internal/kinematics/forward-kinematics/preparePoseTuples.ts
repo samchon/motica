@@ -39,7 +39,7 @@ import { selectPoseFrameTables } from "./selectPoseFrameTables";
 export function preparePoseTuples(
   rig: IPreparedSkeletonRig,
   requested?: readonly AutoMovieHumanoidBone[],
-): IAutoMovieSkeletonPoseResolution.ITupleReader {
+): ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> {
   const demand: IPreparedPoseDemand = preparePoseDemand(rig, requested);
   const selection: IPoseFrameSelection | undefined =
     demand.closure === undefined
@@ -87,7 +87,7 @@ export function preparePoseTuples(
 
   return (
     tuples: IAutoMovieSkeletonPoseResolution.IJoints,
-  ): IAutoMovieSkeletonPoseResolution.ITupleRead => {
+  ) => {
     const rows: Float64Array = identities.slice();
     try {
       for (const bone in tuples) {

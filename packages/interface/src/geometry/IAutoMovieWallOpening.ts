@@ -18,9 +18,17 @@ export interface IAutoMovieWallOpening {
   /** Bottom edge in metres from the wall's bottom edge, at least zero. */
   y: number;
 
-  /** Positive width in metres; `x + width` may not exceed the wall width. */
+  /**
+   * Positive width in metres; `x + width` may not exceed the wall width.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Positive height in metres; `y + height` may not exceed the wall height. */
+  /**
+   * Positive height in metres; `y + height` may not exceed the wall height.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 }

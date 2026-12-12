@@ -1,6 +1,8 @@
 import { AutoMovieEngineHingedArmSwivel } from "@automovie/engine";
 import type {
   AutoMovieHumanLimb,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionPlan,
@@ -51,7 +53,7 @@ export function prepareTrajectoryArmGoalShownRests(
   plan: IAutoMovieMotionHumanActionPlan,
   shown: (t: number) => IAutoMovieMotionHumanPosture,
   arms: readonly ITrajectoryArmGoalArm[],
-): (start: number) => readonly IAutoMovieMotionHumanArmAngles.IAngles[] {
+): (start: number) => Rests {
   const body: IAutoMovieMotionHumanBody = context.body;
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);
@@ -75,7 +77,7 @@ export function prepareTrajectoryArmGoalShownRests(
       };
     },
   );
-  return (start: number): readonly IAutoMovieMotionHumanArmAngles.IAngles[] => {
+  return (start: number): Rests => {
     const step: number = HUMAN_ARM_TRAJECTORY_STEP;
     const instants: number[] = events.filter(
       (t: number): boolean => t > 0 && t < start - 1e-9,
@@ -101,10 +103,10 @@ export function prepareTrajectoryArmGoalShownRests(
         ? resolve(withoutArms(at, members)).pose
         : undefined;
     if (written.length === 0)
-      return members.map(
+      return { success: true, value: members.map(
         ({ angles }: IArm): IAutoMovieMotionHumanArmAngles.IAngles =>
           angles(own!),
-      );
+      ) };
 
     // An arm on a goal before its trajectory: the display's trajectory of the goals,
     // its first knot placed at the arms as entered (`rest`, on the plan's own
@@ -121,16 +123,16 @@ export function prepareTrajectoryArmGoalShownRests(
       if (limb === "leftArm") entry.leftArm = seed;
       else entry.rightArm = seed;
     }
-    const seeds: Readonly<
-      Partial<Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed>>
-    > = trajectoryLimbSwivelsSwivels({
+    const path: ReturnType<typeof trajectoryLimbSwivelsSwivels> = trajectoryLimbSwivelsSwivels({
       body,
       posture: shown,
       limbs: written.map(({ limb }: IArm): TrajectoryArmGoalLimb => limb),
       span: { start: 0, end: last },
       instants,
       entry,
-    })(last);
+    });
+    if (!path.success) return path;
+    const seeds: ReturnType<typeof path.value> = path.value(last);
     const left: IAutoMovieSwivelSeed | undefined = written.some(
       ({ limb }: IArm): boolean => limb === "leftArm",
     )
@@ -147,15 +149,17 @@ export function prepareTrajectoryArmGoalShownRests(
         ...(right === undefined ? {} : { rightArm: prescribed(right) }),
       },
     }).pose;
-    return states.map(
+    return { ...path, value: states.map(
       ({
         member: { angles },
         placed,
       }: IState): IAutoMovieMotionHumanArmAngles.IAngles =>
         angles(placed ? pose : own!),
-    );
+    ) };
   };
 }
+
+type Rests = IAutoMovieResult<readonly IAutoMovieMotionHumanArmAngles.IAngles[], IAutoMovieMotionError, null>;
 
 /**
  * One arm that a trajectory takes over.

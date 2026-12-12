@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { CurrentSeat } from "./CurrentSeat";
 
@@ -8,5 +8,7 @@ import type { CurrentSeat } from "./CurrentSeat";
 export type Check = (
   left: IAutoMovieVector3,
   right: IAutoMovieVector3,
-  placed?: CurrentSeat,
-) => void;
+  filmTime: number,
+  placed: CurrentSeat | undefined,
+  world: (point: IAutoMovieVector3) => IAutoMovieVector3,
+) => IAutoMovieResult<null, IAutoMovieMotionError, null>;

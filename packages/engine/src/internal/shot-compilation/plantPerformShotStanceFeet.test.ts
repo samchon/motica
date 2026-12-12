@@ -94,7 +94,6 @@ describe("plantPerformShotStanceFeet", (): void => {
       const plants = plantPerformShotStanceFeet(
         {
           staged: {
-            success: true,
             scene: {
               id: "hall",
               name: null,

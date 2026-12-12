@@ -4,7 +4,6 @@ import { prepareAlternatingStride } from "./prepareAlternatingStride";
 /**
  * Time a spider's alternating tetrapod stride.
  *
- * @throws {Error} If frequency is nonpositive or end does not follow start.
  * @see {@link https://doi.org/10.1242/jeb.128.1.427 | Shultz on terrestrial spider footfalls}
  */
 export function spiderTetrapod(props: AutoMovieMotionInvertebrate.ITetrapod): AutoMovieMotionInvertebrate.IStrideResult {

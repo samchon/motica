@@ -9,7 +9,7 @@ import type {
 
 import { createLoudnessMeter } from "../loudness-metering/createLoudnessMeter";
 import { masterProductionSound } from "./masterProductionSound";
-import { renderProductionSound } from "../sound-rendering/renderProductionSound";
+import { requireProductionSoundMix as renderProductionSound } from "../test/engine/audio/requireProductionSoundMix";
 
 describe("masterProductionSound", (): void => {
   test("the master stage brings a mix to its integrated target and holds its true peak under the limiter ceiling", (): void => {

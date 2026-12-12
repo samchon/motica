@@ -8,6 +8,7 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmPlanned,
@@ -19,11 +20,11 @@ import type {
   IAutoMovieMotionHumanPrimitive,
   IAutoMovieMotionHumanResolveHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { BEND_LOWER_REACH } from "../arm-placement/BEND_LOWER_REACH";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { humanArmPlannedTogether } from "../arm-pose-planning/humanArmPlannedTogether";
@@ -64,6 +65,10 @@ import { prepareBendFloorHand } from "./prepareBendFloorHand";
 import { prepareBendLowerLateralTilt } from "./prepareBendLowerLateralTilt";
 import { prepareBendLowerLower } from "./prepareBendLowerLower";
 import { prepareBendSquat } from "./prepareBendSquat";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { locateHumanFrameFailure } from "../reference-frames/locateHumanFrameFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Fit one complete lowering of a bend: both arm trajectories and the held surface,
@@ -79,16 +84,21 @@ export function planBendStrategy(
   wristReach?: number,
   alignTrunk: boolean = false,
   authored?: IAuthoredBend,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
     context,
     context.params.hand,
   );
   const hold: number = context.params.hold ?? BEND_HOLD;
-  AutoMovieMotionHumanRefusal.Bound.least("hold", hold, 0, "s");
+  const heldDuration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", hold, {
+    kind: "range", minimum: 0, maximum: null, unit: "s",
+  });
+  if (!heldDuration.success) return humanValidationFailure(context, heldDuration.errors);
   const sway: number | undefined = authored === undefined ? undefined : 0;
-  const stand = prepareStandKeys(context, 1);
+  const planted: ReturnType<typeof prepareStandKeys> = prepareStandKeys(context, 1);
+  if (!planted.success) return planted;
+  const stand: typeof planted.value = planted.value;
   const upright: IAutoMovieMotionHumanPosture = stand.entry();
   // When the sagittal trajectory is obstructed, direct the upper trunk's
   // inclination toward the unilateral contact. The angle is the lateral
@@ -145,30 +155,33 @@ export function planBendStrategy(
     context.offset,
     { end: duration, events: clock.events() },
     context.time,
+    context.notice,
   );
   if (window !== null && window.by !== "hips")
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "balance.by",
       value: window.by,
       reason:
         "the bend carries its trunk inclination through the hips above planted feet",
       fix: "give hips for balance.by",
-    });
+    }]);
   // A changing balance window can move the body during its hold.
   const moving: number = window === null ? 2 * down : duration;
   const rise: number = moving - down;
   // The body stands under the bend, its sway signed in the bending side's
   // frame, so a left bend mirrors a right one (`stand.plan`).
-  const standing: IAutoMovieMotionHumanActionPlan = planStand(
+  const stood: ReturnType<typeof planStand> = planStand(
     {
       ...context,
       params: { hold: 2 * down, ...(sway === undefined ? {} : { sway }) },
     },
     side,
   );
+  if (!stood.success) return stood;
+  const standing: IAutoMovieMotionHumanActionPlan = stood.value;
   const atContact: IAutoMovieMotionHumanPosture = standing.posture(down);
-  const { strategy, lean, pitch }: IAutoMovieMotionHumanBendLower.ISolved =
+  const solved: IAutoMovieResult<IAutoMovieMotionHumanBendLower.ISolved, IAutoMovieMotionError, null> =
     prepareLowering(
       body,
       side,
@@ -182,6 +195,12 @@ export function planBendStrategy(
       wristAt,
       lateralTilt,
     );
+  if (!solved.success)
+    return withContactWarnings(
+      locateHumanFrameFailure(solved, context.subject, context.offset + down),
+      planted, stood,
+    );
+  const { strategy, lean, pitch }: IAutoMovieMotionHumanBendLower.ISolved = solved.value;
 
   const squat: ReturnType<typeof prepareBendSquat> =
     strategy === "stoop"
@@ -407,41 +426,51 @@ export function planBendStrategy(
     { name: "deepest", time: down },
     { name: "upright", time: moving },
   ]);
-  const armTrajectory: IAutoMovieMotionHumanActionPlan =
+  const reached: ReturnType<typeof composeMotionHumanAction> =
     composeMotionHumanAction({
       base,
       clock: travel,
       contact: "contact",
       primitives: [sink, reach, fingers(side), ...brace],
     });
-  const trajectory: IAutoMovieMotionHumanActionPlan = floorContact
+  if (!reached.success) return { ...reached, value: null };
+  const completed: ReturnType<typeof composeMotionHumanAction> = floorContact
     ? composeMotionHumanAction({
-        base: armTrajectory,
+        base: reached.value,
         clock: travel,
         contact: "contact",
         primitives: [
           prepareBendReleasedFingers(body, side, moving, ratio, target.y, D),
         ],
       })
-    : armTrajectory;
+    : reached;
+  if (!completed.success) return { ...completed, value: null };
+  const trajectory: IAutoMovieMotionHumanActionPlan = completed.value;
   // A bracing palm must bear on the front of its thigh (`admitBendBrace`).
-  const braced: IAutoMovieMotionHumanPosture | undefined =
+  const braced: ReturnType<ReturnType<typeof prepareAdmitBendBrace>> | undefined =
     region === undefined || brace.length === 0
       ? undefined
-      : prepareAdmitBendBrace(body, trajectory, free)(down);
+      : prepareAdmitBendBrace(body, trajectory, free)(down, context.offset + down);
+  if (braced?.success === false) return braced;
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(planted.warnings ?? []), ...(stood.warnings ?? []), ...(solved.warnings ?? []),
+    ...(reached.warnings ?? []), ...(completed === reached ? [] : completed.warnings ?? []),
+    ...(braced?.warnings ?? []),
+  ];
+  const notices: Pick<ReturnType<typeof planBendStrategy>, "warnings"> = warnings.length === 0 ? {} : { warnings };
   if (hold === 0 || window !== null)
-    return { ...trajectory, ...humanPhysicsDeclared(context.params, window) };
+    return { success: true, value: { ...trajectory, ...humanPhysicsDeclared(context.params, window) }, ...notices };
 
   // Nothing changes while holding a bend. Measure one actual lowest
   // body with both hands placed. The reaching and returning trajectories
   // meet on this single key regardless of how long it is held.
-  const held: IAutoMovieMotionHumanPosture = braced ?? trajectory.posture(down);
+  const held: IAutoMovieMotionHumanPosture = braced?.value ?? trajectory.posture(down);
   const withHold = (read: IAutoMovieMotionHumanActionPlan.Read): IAutoMovieMotionHumanActionPlan.Read =>
     (t, projection, evaluation) =>
       t < down || down + hold <= t
         ? read(t < down ? t : t - hold, projection, evaluation)
         : held;
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     ...trajectory,
     ...humanPhysicsDeclared(context.params, window),
     end: duration,
@@ -450,4 +479,5 @@ export function planBendStrategy(
     preparePosture: (channels) =>
       withHold(trajectory.preparePosture?.(channels) ?? trajectory.posture),
   };
+  return { success: true, value, ...notices };
 }

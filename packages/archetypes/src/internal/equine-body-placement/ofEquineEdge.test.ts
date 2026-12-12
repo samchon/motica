@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import { ofEquineEdge } from "./ofEquineEdge";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("ofEquineEdge", (): void => {
   // Level for 4 m, up 1 m over 4 m, then level again.
@@ -11,7 +12,7 @@ describe("ofEquineEdge", (): void => {
     { kind: "straight", length: 4, rise: 1 },
     { kind: "straight", length: 4 },
   ];
-  const plan = planArchetypeTrajectoryLegs("horse", {
+  const plan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
     start: { x: 0, z: 0, heading: 0 },
     startSpeed: 0,
     cruise: 1,
@@ -19,7 +20,7 @@ describe("ofEquineEdge", (): void => {
     acceleration: 1,
     deceleration: 1,
     legs,
-  });
+  }));
   const hooves = {
     leftFore: { x: 0.2, y: 0, z: 0.7 },
     rightFore: { x: -0.2, y: 0, z: 0.7 },

@@ -1,3 +1,4 @@
+import { formatCount } from "../../text/formatCount";
 import { object } from "../properties/object";
 import { accessorElementByteLength } from "./accessorElementByteLength";
 
@@ -37,6 +38,6 @@ export function validateAccessorRange(
   const end: number = offset + (count - 1) * stride + element;
   if (end > (view.byteLength as number))
     throw new Error(
-      `accessors[${index}] requires ${end} bytes inside a bufferView of ${String(view.byteLength)} bytes.`,
+      `accessors[${index}] requires ${formatCount(end, "byte")} inside a bufferView of ${formatCount(view.byteLength as number, "byte")}.`,
     );
 }

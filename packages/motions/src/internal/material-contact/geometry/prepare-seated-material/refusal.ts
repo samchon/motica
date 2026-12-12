@@ -1,4 +1,4 @@
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
+import type { IHumanMotionFinding } from "../../../human-refusal-diagnostics/IHumanMotionFinding";
 
 /**
  * Geometric refusal shared by the ordinary seated actions.
@@ -7,8 +7,8 @@ export function refusal(
   axis: "seat" | "back",
   value: string | undefined,
   detail?: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+): IHumanMotionFinding {
+  return {
     kind: "reach",
     axis,
     value,
@@ -21,5 +21,5 @@ export function refusal(
       axis === "seat"
         ? "use a level seat under both sides of the body"
         : "move the backrest into reach or sit upright",
-  });
+  };
 }

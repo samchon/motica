@@ -19,6 +19,14 @@ test("refuses a missing clock, a nonpositive extent and a closed shoulder", (): 
     [[jet(3), jet(2)], jet(1), 0.3],
   ] as const)
     assert.equal(read(extents, shoulder, ray(native, false)).success, false);
+  const refused = read([jet(0), jet(2)], jet(1), ray(null, false));
+  assert.equal(refused.success, false);
+  assert.equal(refused.value, null);
+  assert.deepEqual(refused.errors.map(({ path }) => path), [
+    "$input.ray.native",
+    "$input.extents[0]",
+    "$input.shoulder",
+  ]);
 });
 
 test("differentiates the point by the first extent as x / a and leaves y unchanged", (): void => {
@@ -30,11 +38,12 @@ test("differentiates the point by the first extent as x / a and leaves y unchang
   const x: number = (3 * (s * s + 2 * w * t * s)) / D;
   const y: number = (2 * (2 * w * t * s + t * t)) / D;
   const value = read([jet(3, 1), jet(2)], jet(E), ray(t, false));
-  if (!value.success) return assert.fail(value.detail);
-  assert.ok(Math.abs(value.point[0][0] - x) < 1e-15 && Math.abs(value.point[1][0] - y) < 1e-15);
-  assert.ok(Math.abs(value.point[0][1] - x / 3) < 1e-15);
-  assert.equal(value.point[1][1], 0);
-  assert.ok(Math.abs(value.point[0][3]) < 1e-15);
+  if (!value.success) return assert.fail(value.errors[0]?.reason);
+  const { point } = value.value;
+  assert.ok(Math.abs(point[0][0] - x) < 1e-15 && Math.abs(point[1][0] - y) < 1e-15);
+  assert.ok(Math.abs(point[0][1] - x / 3) < 1e-15);
+  assert.equal(point[1][1], 0);
+  assert.ok(Math.abs(point[0][3]) < 1e-15);
 });
 
 test("reads a reversed ray from the swapped extents and reflects it back", (): void => {
@@ -44,9 +53,10 @@ test("reads a reversed ray from the swapped extents and reflects it back", (): v
   const D: number = s * s + 2 * w * t * s + t * t;
   // Reversed, the second extent 2 is the first chart axis; the reflection swaps the coordinates back.
   const value = read([jet(3, 1), jet(2)], jet(E), ray(t, true));
-  if (!value.success) return assert.fail(value.detail);
+  if (!value.success) return assert.fail(value.errors[0]?.reason);
+  const { point } = value.value;
   const first: number = (3 * (2 * w * t * s + t * t)) / D;
-  assert.ok(Math.abs(value.point[0][0] - first) < 1e-15);
-  assert.ok(Math.abs(value.point[0][1] - first / 3) < 1e-15);
-  assert.ok(Math.abs(value.point[1][0] - (2 * (s * s + 2 * w * t * s)) / D) < 1e-15);
+  assert.ok(Math.abs(point[0][0] - first) < 1e-15);
+  assert.ok(Math.abs(point[0][1] - first / 3) < 1e-15);
+  assert.ok(Math.abs(point[1][0] - (2 * (s * s + 2 * w * t * s)) / D) < 1e-15);
 });

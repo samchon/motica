@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionLegacy } from "@automovie/interface";
 
@@ -16,7 +17,7 @@ describe("familyJet", () => {
         shoulders: [0.3, 0.4, 0.5, 0.6].map((v: number): [number, number, number] => [v, 0, 0]),
       },
     };
-    assert.deepEqual(familyJet(field)(0.7), nativeJet(field.inputs)(0.7));
+    assert.deepEqual(requireLoftSample(familyJet(field), 0.7), requireLoftSample(nativeJet(field.inputs), 0.7));
   });
 
   test("reads a basis family as a prepared legacy jet of its rows", () => {
@@ -28,6 +29,6 @@ describe("familyJet", () => {
     ];
     const field: Family = { kind: "basis", order: 1, rows };
     const prepared: IAutoMovieLoftSectionLegacy.IPrepared = { kind: "jet", order: 1, rows };
-    assert.deepEqual(familyJet(field)(0.7), legacyJet(prepared, 0.7));
+    assert.deepEqual(requireLoftSample(familyJet(field), 0.7), legacyJet(prepared, 0.7));
   });
 });

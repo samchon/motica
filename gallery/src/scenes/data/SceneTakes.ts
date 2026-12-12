@@ -27,7 +27,7 @@ export namespace SceneTakes {
           composition.performers.map(
             (
               performer: IPlaygroundComposition.IPerformer,
-            ): [string, string] => [
+            ) => [
               performer.subject,
               EXCHANGE[performer.body] ?? performer.body,
             ],
@@ -40,7 +40,7 @@ export namespace SceneTakes {
           composition.performers.map(
             (
               performer: IPlaygroundComposition.IPerformer,
-            ): [string, IPlaygroundComposition.Proficiency] => [
+            ) => [
               performer.subject,
               skill,
             ],

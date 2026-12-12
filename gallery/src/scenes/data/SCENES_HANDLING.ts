@@ -1,6 +1,7 @@
 import type { IScene } from "../structures/IScene";
 import { FIST_PUMP } from "./FIST_PUMP";
 import { SceneBuild } from "./SceneBuild";
+import { TAKE_OFF } from "./TAKE_OFF";
 
 const { act, counter, object, person, scene, to }: typeof SceneBuild =
   SceneBuild;
@@ -62,13 +63,11 @@ export const SCENES_HANDLING: readonly IScene[] = [
           on: { kind: "prop", subject: "table", point: "front" },
         }),
         act("gesture", { kind: "fistPump", count: 2, pump: FIST_PUMP }),
-        // Off the table to the floor 1.7 m on: the crouch and push take the
-        // 672 ms of a measured countermovement to take-off (Ferreira et al.
-        // 2023, Int J Exerc Sci 16(4):1038, Table 2); the 0.25 m apex is the
-        // scene's choice, and the landing's 0.6 s recovery is provisional.
-        act("jump", {
+        // Off the table to the floor 1.7 m on, at `TAKE_OFF`'s timing; the
+        // 0.25 m apex is the scene's choice.
+        act("aerialJump", {
           apex: 0.25,
-          push: 0.672,
+          push: TAKE_OFF.push,
           to: {
             type: "world",
             transform: {
@@ -77,7 +76,7 @@ export const SCENES_HANDLING: readonly IScene[] = [
             },
           },
         }),
-        act("land", { recover: 0.6 }),
+        act("land", { recover: TAKE_OFF.recover }),
         act("gesture", { kind: "cheer" }),
       ]),
     ],
@@ -140,13 +139,17 @@ export const SCENES_HANDLING: readonly IScene[] = [
       person("gst", "f1", 0, 0, 0, [
         act("pickUp", { prop: "mug", handle: "handle", hand: "right" }),
 
-        // Both grips belong to the real mug. The regrip reads the
-        // body's round grip after pickUp has established the handle hold.
+        // Both grips belong to the real mug. The shift takes the body's
+        // round grip after pickUp has established the handle hold, over the
+        // scene's 0.6 s: no measured time for an in-hand regrasp exists.
         act("regrasp", {
-          kind: "regrip",
           prop: "mug",
-          hand: "right",
-          to: "body",
+          side: "right",
+          move: {
+            type: "shift",
+            site: { type: "site", entity: "mug", site: "body" },
+          },
+          duration: 0.6,
         }),
         act("look", { target: point(-0.18, 1.05, 0.3), duration: 1 }),
         act("walk", { to: to(1.2, -0.6), face: 90 }),
@@ -159,10 +162,13 @@ export const SCENES_HANDLING: readonly IScene[] = [
         act("gestureNod", { count: 1 }),
         act("walk", { to: to(0, 0), face: 0 }),
         act("regrasp", {
-          kind: "regrip",
           prop: "mug",
-          hand: "right",
-          to: "handle",
+          side: "right",
+          move: {
+            type: "shift",
+            site: { type: "site", entity: "mug", site: "handle" },
+          },
+          duration: 0.6,
         }),
         act("gestureWave", { hand: "left", count: 1 }),
       ]),
@@ -320,20 +326,18 @@ export const SCENES_HANDLING: readonly IScene[] = [
       setting: "everyday",
       roles: { volunteer: "volunteer" },
       needs: [],
-      // A toss of a held bottle has no public template until #4916.
-      refusedUntil: 4916,
     },
     "sorting-recycling",
     [
       person("volunteer", "f1", 0, 0, 0, [
         act("pickUp", { prop: "bottle", handle: "body" }),
-        act("tossHeld", {
+        act("throwObject", {
           style: "overarm",
           prop: "bottle",
           target: { kind: "prop", subject: "basket", point: "inside" },
         }),
         act("pickUp", { prop: "bottle2", handle: "body", hand: "left" }),
-        act("tossHeld", {
+        act("throwObject", {
           style: "overarm",
           prop: "bottle2",
           hand: "left",

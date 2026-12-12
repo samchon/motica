@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -11,7 +11,7 @@ import { AutoMovieEngineQuaternion as Q } from "../../math/AutoMovieEngineQuater
 import { AutoMovieEngineVector3 as V } from "../../math/AutoMovieEngineVector3";
 import { AutoMovieEngineEnvelope as Envelope } from "../../motion/AutoMovieEngineEnvelope";
 import type { AutoMovieEngineMotionRotorcraft as Rotorcraft } from "../../motion/AutoMovieEngineMotionRotorcraft";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { IPreparedCubic as IBakeMotionPathPreparedCubic } from "../motion-path/bake-motion-path/IPreparedCubic";
 import { prepareCubic as bakeMotionPathPrepareCubic } from "../motion-path/bake-motion-path/prepareCubic";
 import type { IPathCubic as ICatmullRomSegmentPathCubic } from "../motion-path/catmull-rom-segment/IPathCubic";
@@ -23,8 +23,8 @@ import { ROTORCRAFT_AUTOROTATION_LABELS } from "./ROTORCRAFT_AUTOROTATION_LABELS
 export function prepareRotorcraftAutorotation(
   props: Rotorcraft.IAutorotation,
 ):
-  | IAutoMovieMotionPreparationSuccess<Rotorcraft.IPlan>
-  | IAutoMovieEngineRefusal<Rotorcraft.RefusalKind> {
+  | IAutoMovieResult.ISuccess<Rotorcraft.IPlan, never>
+  | IKernelRefusal<Rotorcraft.RefusalKind> {
   const [flare, cushion, touchdown] = props.keys;
   const start: number = props.time;
   const end: number = touchdown.time;

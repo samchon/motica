@@ -26,7 +26,11 @@ export namespace IAutoMoviePhysicalSupportRootDrop {
     goals: Readonly<
       Record<string, IAutoMovieVector3>
     >;
-    /** Nonnegative lowering cap in metres. */
+    /**
+     * Nonnegative lowering cap in metres.
+     *
+     * @minimum 0
+     */
     maximumRootDrop: number;
   }
 }

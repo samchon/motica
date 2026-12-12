@@ -1,9 +1,12 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { AutoMovieGripKind } from "../model/AutoMovieGripKind";
 import type { IAutoMovieMotionContactFreedom } from "./IAutoMovieMotionContactFreedom";
 import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
+import type { IAutoMovieMotionFrameTargetSegment } from "./IAutoMovieMotionFrameTargetSegment";
 import type {
   IAutoMovieMotionFrameTargetSite,
 } from "./IAutoMovieMotionFrameTargetSite";
@@ -49,6 +52,8 @@ import type { IAutoMovieMotionHumanEffector } from "./IAutoMovieMotionHumanEffec
 import type { IAutoMovieMotionHumanHandover } from "./IAutoMovieMotionHumanHandover";
 import type { IAutoMovieMotionHumanMeeting } from "./IAutoMovieMotionHumanMeeting";
 import type { IAutoMovieMotionHumanPhases } from "./IAutoMovieMotionHumanPhases";
+import type { IAutoMovieMotionHumanPhasesAimed } from "./IAutoMovieMotionHumanPhasesAimed";
+import type { IAutoMovieMotionHumanPreparedPart } from "./IAutoMovieMotionHumanPreparedPart";
 import type { IAutoMovieMotionHumanPutDownAperture } from "./IAutoMovieMotionHumanPutDownAperture";
 import type { IAutoMovieMotionHumanReach } from "./IAutoMovieMotionHumanReach";
 import type { IAutoMovieMotionHumanSelectiveSetDown } from "./IAutoMovieMotionHumanSelectiveSetDown";
@@ -384,6 +389,22 @@ export namespace IAutoMovieMotionHumanCustody {
     end?: Instant;
   }
 
+  /** Transfer an unheld prop to a contact on another prop at an authored cue. */
+  export interface IMount<
+    Instant extends string = IAutoMovieMotionHumanPhases.Instant,
+  > {
+    /** The act's phases. */
+    phases: IAutoMovieMotionHumanPhases<Instant>;
+    /** The instant the receiving prop takes custody. */
+    time: Instant;
+    /** A loose prop or a prop currently on another carrier. */
+    prop: string;
+    /** The prop that receives it. */
+    onto: string;
+    /** The receiving prop's contact that carries it. */
+    point: string;
+  }
+
   /**
    * A held prop moved along an authored path of poses.
    *
@@ -509,8 +530,8 @@ export namespace IAutoMovieMotionHumanCustody {
     start?: Instant;
     /** The release instant: custody ends and the flight begins. */
     time: Instant;
-    /** Where the prop goes. */
-    aim: IAim<Instant>;
+    /** The authored flight, or the velocity and spin of the displayed grip. */
+    aim: IAim<Instant> | { type: "inherit" };
     /**
      * The rigid grip's prepared pose has no live frame dependency. The placed
      * performance can then attach the prop directly to the displayed hand when
@@ -577,10 +598,18 @@ export namespace IAutoMovieMotionHumanCustody {
 
   /** A rocking sway (`cradle`). */
   export interface ISway {
-    /** Metres side to side, positive. */
+    /**
+     * Metres side to side, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     amplitude: number;
 
-    /** Seconds per sway, positive. */
+    /**
+     * Seconds per sway, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     period: number;
   }
 
@@ -595,14 +624,26 @@ export namespace IAutoMovieMotionHumanCustody {
     prop: string;
 
     /** The striking effector. */
-    effector: IAutoMovieMotionHumanEffector;
+    effector: StrikeEffector;
+
+    /** The carrying hand when a held effector is named. */
+    hand?: AutoMovieHumanSide;
 
     /** The instant of impact. */
     time: Instant;
 
     /** Aimed flight, a stated velocity, or a deflection off the effector. */
     aim: IStrikeAim;
+
+    /** Require the single sphere collider to meet the displayed effector. */
+    contact?: "sphere";
   }
+
+  /** A standard effector or a specified face of the performer's rig link. */
+  export type StrikeEffector = IAutoMovieMotionHumanEffector | (
+    Omit<IAutoMovieMotionFrameTargetSegment, "entity" | "face"> &
+    Required<Pick<IAutoMovieMotionFrameTargetSegment, "face">>
+  );
 
   /** Where a struck prop goes: a stated flight, or off the effector. */
   export type IStrikeAim =
@@ -766,8 +807,8 @@ export namespace IAutoMovieMotionHumanCustody {
     /** The hands on its handles, one or two. */
     handles: readonly IHandle[];
 
-    /** `push` from behind the carrier, `pull` from ahead of it. */
-    direction: "push" | "pull";
+    /** `push` forward, `pull` while facing the load, or `drag` behind the heading. */
+    direction: "push" | "pull" | "drag";
 
     /** What resists the travel. */
     resistance: IPushResistance;
@@ -793,6 +834,16 @@ export namespace IAutoMovieMotionHumanCustody {
     /** The path's frame; the world when absent. */
     frame?: IAutoMovieMotionFrameTarget;
 
+    /**
+     * The trunk starts leaning into the haul and the hands leave where they
+     * stand for the handles, at or before `start`: the lean reaches its full
+     * weight at `start`, where the hands close on the handles of the leaned
+     * trunk, so a handle past the upright arm's reach (a sled's low poles) is
+     * reached. Absent, the hands are on the handles as the act enters and the
+     * lean opens at `start`.
+     */
+    set?: Instant;
+
     /** The hands are on the handles and the carrier starts. */
     start: Instant;
 
@@ -801,6 +852,41 @@ export namespace IAutoMovieMotionHumanCustody {
 
     /** The hands let go, at or after `to`; they hold past the act when absent. */
     release?: Instant;
+  }
+
+  /** A stationary prop, its open-palm sites and the applied force (`press`). */
+  export interface IPress extends Omit<IMeasurePush, "direction" | "resistance"> {
+    /** Forward pressure for a push, backward pressure for a pull. */
+    direction: "push" | "pull";
+
+    /** The horizontal force the palms apply to the prop. */
+    resistance: IAutoMovieMotionHumanCustodyPushForce;
+  }
+
+  /** An open-palm press bound to the entry's material and load. */
+  export interface IPreparedPress {
+    /** The aimed movement of the slower palm, timed by the shared phase clock. */
+    aim: IAutoMovieMotionHumanPhasesAimed;
+
+    /** Place the lean and bearings on a planted base. */
+    place<Instant extends string>(
+      props: IPressPlacement<Instant>,
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>;
+  }
+
+  /** The planted support and the instants that bound the press. */
+  export interface IPressPlacement<Instant extends string> {
+    /** The act's clock. */
+    phases: IAutoMovieMotionHumanPhases<Instant | "start" | "end">;
+
+    /** The same stationary plant under the approach, press and return. */
+    base: IAutoMovieMotionHumanPreparedPart;
+
+    /** Both palms reach the material and begin bearing the force. */
+    start: Instant;
+
+    /** Both palms leave the material and return by the act's end. */
+    end: Instant;
   }
 
   /** A hand on a carrier's handle. */
@@ -872,13 +958,27 @@ export namespace IAutoMovieMotionHumanCustody {
      */
     pattern: string;
 
-    /** The highest throw's rise above the hands, metres, positive. */
+    /**
+     * The highest throw's rise above the hands, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** The share of a hand's cycle it holds a prop, in (0, 1); 0.75 when absent. */
+    /**
+     * The share of a hand's cycle it holds a prop, in (0, 1); 0.75 when absent.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     dwell?: number;
 
-    /** How many throws, a whole number of at least 1. */
+    /**
+     * How many throws, a whole number of at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     throws: number;
 
     /** The throws, counted from 1, whose prop is not caught; none when absent. */
@@ -914,10 +1014,19 @@ export namespace IAutoMovieMotionHumanCustody {
     /** The carried load, kilograms, 0 or more. */
     load: number;
 
-    /** The performer's unloaded walking speed, metres per second, positive. */
+    /**
+     * The performer's unloaded walking speed, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
-    /** The ground's grade, percent, 0 to 25; 0 when absent. */
+    /**
+     * The ground's grade, percent, 0 to 25; 0 when absent.
+     *
+     * @minimum 0
+     * @maximum 25
+     */
     grade?: number;
   }
 }

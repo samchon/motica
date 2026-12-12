@@ -10,7 +10,7 @@ import { prepareHumanSlotFrame } from "../internal/human-slot/prepareHumanSlotFr
 
 /**
  * A person occupying a site of any entity, over the one occupancy ledger
- * (`IAutoMovieMotionSlot`, admitted by `AutoMovieEngineMotionSlot.admit`): the
+ * (`IAutoMovieMotionSlot`, admitted by `AutoMovieEngineMotionSlot.prepareAdmit`): the
  * claim a law states for a site it uses without touching it, and where the body
  * goes to use a site.
  *
@@ -55,13 +55,13 @@ export namespace AutoMovieMotionHumanSlot {
    * Variation: none; skill and seed do not change a claim.
    *
    * Source: the claim, occupy and release rule of Unreal's Smart Objects,
-   * admitted by `AutoMovieEngineMotionSlot.admit`.
+   * admitted by `AutoMovieEngineMotionSlot.prepareAdmit`.
    *
    * @param context The occurrence's context.
    * @param props The phases, the entity and site, the role, the hand and the
    *   window's instants.
    * @returns The part with the claim.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance`, when the act and the
+   * @throws {Error} `affordance`, when the act and the
    *   performance admit the claim, in the two cases listed above, each with
    *   its fix.
    */

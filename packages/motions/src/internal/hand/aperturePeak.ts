@@ -1,13 +1,15 @@
 import { AutoMovieEngineMotionSampling } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { DigitAngles } from "./DigitAngles";
 import { digitTravel } from "./digitTravel";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The instant an aperture peaks: the digits open from their entry angles to
@@ -26,7 +28,8 @@ export function aperturePeak(
   target: IAutoMovieMotionHumanPosture["joints"],
   closed: number,
   closure: number,
-): number {
+  filmTime: number,
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   let openingTravel: number = 0;
   let closingTravel: number = 0;
   for (const bone of Object.keys(target) as AutoMovieHumanoidBone[]) {
@@ -41,7 +44,7 @@ export function aperturePeak(
   const earliest: number = approach.start + openingTravel * rate;
   const latest: number = closed - closingTravel * rate;
   if (earliest > latest)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "at",
       value: closed,
@@ -53,8 +56,8 @@ export function aperturePeak(
       },
       reason: "the fingers cannot open and close by the grip instant within 900°/s",
       fix: "allow more time before closing the grip",
-    });
-  return Math.max(
+    }, filmTime);
+  const value: number = Math.max(
     earliest,
     Math.min(
       latest,
@@ -62,4 +65,5 @@ export function aperturePeak(
       approach.start + approach.peakRatio * (closed - approach.start),
     ),
   );
+  return { success: true, value };
 }

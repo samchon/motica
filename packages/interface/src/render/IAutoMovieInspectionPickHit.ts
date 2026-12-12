@@ -45,7 +45,12 @@ export namespace IAutoMovieInspectionPickHit {
     /** The bone's name in its skeleton. */
     name: string;
 
-    /** Its blended skin weight at the hit, in [0, 1]. */
+    /**
+     * Its blended skin weight at the hit, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     weight: number;
   }
 }

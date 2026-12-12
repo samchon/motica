@@ -1,7 +1,7 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMovieLight } from "../scene/IAutoMovieLight";
-import type { IAutoMovieSceneEnvironment } from "../scene/IAutoMovieSceneEnvironment";
-import type { IAutoMovieResolveShadowProfileRefused } from "./IAutoMovieResolveShadowProfileRefused";
-import type { IAutoMovieResolveShadowProfileResolved } from "./IAutoMovieResolveShadowProfileResolved";
+import type { IAutoMovieSceneShadows } from "../scene/IAutoMovieSceneShadows";
 
 /**
  * Pure shadow-policy inputs and the supported allocation/submission profile.
@@ -18,9 +18,9 @@ export namespace IAutoMovieResolveShadowProfile {
    *
    * Enabled point VSM is refused with the original light path before any
    * resource or fictitious work is priced. Scalar and light-shape admission
-   * belong to their existing validators. An omitted policy retains enabled
-   * legacy PCF; callers with a renderer target supply that target's effective
-   * fallback.
+   * belong to their existing validators. A null policy, the policy of a scene
+   * with no environment, draws no shadow map; callers with a renderer target
+   * supply that target's effective policy.
    */
   export interface IProps {
     /**
@@ -28,11 +28,8 @@ export namespace IAutoMovieResolveShadowProfile {
      * participates.
      */
     lights: readonly Pick<IAutoMovieLight, "id" | "type" | "castShadow">[];
-    /**
-     * Null/omitted means enabled PCF. pcfSoft normalizes to pcf; vsm is
-     * retained.
-     */
-    shadows?: IAutoMovieSceneEnvironment["shadows"] | null;
+    /** Effective shadow policy, or null for a pass that draws no shadow map. */
+    shadows: IAutoMovieSceneShadows | null;
   }
 
   /**
@@ -45,13 +42,21 @@ export namespace IAutoMovieResolveShadowProfile {
    *
    * Enabled point VSM is refused with the original light path before any
    * resource or fictitious work is priced. Scalar and light-shape admission
-   * belong to their existing validators. An omitted policy retains enabled
-   * legacy PCF; callers with a renderer target supply that target's effective
-   * fallback.
+   * belong to their existing validators. A null policy, the policy of a scene
+   * with no environment, draws no shadow map; callers with a renderer target
+   * supply that target's effective policy.
    */
-  export type IResult =
-    | IAutoMovieResolveShadowProfileRefused
-    | IAutoMovieResolveShadowProfileResolved;
+  export type IResult = IAutoMovieResult<IProfile, IAutoMovieConstraintError, null>;
+
+  /** Supported effective policy and its casters in light order. */
+  export interface IProfile {
+    /** Effective global shadow enablement. A null policy is disabled. */
+    enabled: boolean;
+    /** Effective filtering mode. */
+    type: "pcf" | "vsm";
+    /** Casting lights. Empty on a disabled pass, and excludes area lights. */
+    casters: ICaster[];
+  }
 
   /** One shadow-casting light and the submissions its shadow map costs. */
   export interface ICaster {

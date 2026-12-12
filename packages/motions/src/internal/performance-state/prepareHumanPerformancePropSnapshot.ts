@@ -26,12 +26,20 @@ export function prepareHumanPerformancePropSnapshot(
       needsTravel ? travelAt(t) : undefined;
     const external: IAutoMovieMotionHumanProp.IPosed | undefined =
       prop.poseAt?.(t, travel ?? {});
+    const articulated =
+      external === undefined && travel !== undefined ? prop.articulate?.(travel) : undefined;
+    const posed = articulated !== undefined && "success" in articulated
+      ? articulated.value
+      : articulated;
+    const diagnostics = articulated === undefined || !("success" in articulated)
+      ? []
+      : articulated.success
+        ? (articulated.warnings ?? [])
+        : [...articulated.errors, ...(articulated.warnings ?? [])];
     return {
       frame: displayed,
-      posed:
-        external ??
-        (travel === undefined ? undefined : prop.articulate?.(travel)) ??
-        { ...rest },
+      posed: external ?? posed ?? { ...rest },
+      ...(diagnostics.length === 0 ? {} : { diagnostics }),
       external: external !== undefined,
       traveled: needsTravel,
       travel,

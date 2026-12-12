@@ -19,6 +19,8 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { HUMAN_BODY_FIT_TOLERANCE } from "./HUMAN_BODY_FIT_TOLERANCE";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { prepareHumanBodyFitExterior } from "./exterior/prepareHumanBodyFitExterior";
 import { prepareHumanBodyFitFit } from "./prepareHumanBodyFitFit";
 
 /** The left arm's clinical angles: the only variables the fit moves. */
@@ -118,8 +120,8 @@ describe("prepareHumanBodyFitFit balance forms", async () => {
 describe("prepareHumanBodyFitFit exterior", async () => {
   const RADIUS: number = 1 / 8;
   const ROUNDOFF: number = 1e-12;
-  // SCO's 0.0001 mm constraint accuracy, metres.
-  const REQUIRED_CONTACT_PRECISION: number = 1e-7;
+  // sco's constraint tolerance, metres: trajopt's 1e-4 m (0.1 mm in the fit's millimetre rows).
+  const REQUIRED_CONTACT_PRECISION: number = 1e-4;
   const ZERO: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
   const IDENTITY: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
   const SPHERE: IAutoMoviePhysicalShape = {
@@ -161,7 +163,7 @@ describe("prepareHumanBodyFitFit exterior", async () => {
     const fitted: IAutoMovieMotionHumanBodyFitTypes.IResult = prepareHumanBodyFitFit({
       body,
       variables: [{ kind: "place", axis: "x" }],
-    })({ posture, exterior: surrounding({ ...hip, x: hip.x + separation }) });
+    }, requireMotionValue(prepareHumanBodyFitExterior(body, surrounding({ ...hip, x: hip.x + separation }))))({ posture });
     assert.ok(nclose(fitted.posture.root.x, -1 / 16, HUMAN_BODY_FIT_TOLERANCE));
     assert.equal(fitted.exteriorContacts, undefined);
     assert.equal(fitted.feasible, separation - fitted.posture.root.x - 2 * RADIUS >= 0);
@@ -170,10 +172,10 @@ describe("prepareHumanBodyFitFit exterior", async () => {
   test("admits an exact touch and refuses a penetration inside the old row band when no variable moves the hips", () => {
     const overlap: number = HUMAN_BODY_FIT_TOLERANCE / 8;
     const held = (gap: number): IAutoMovieMotionHumanBodyFitTypes.IResult =>
-      prepareHumanBodyFitFit({ body, variables: [{ kind: "angle", bone: "head", axis: 0 }] })({
-        posture,
-        exterior: surrounding({ ...hip, x: hip.x + 2 * RADIUS + gap }),
-      });
+      prepareHumanBodyFitFit(
+        { body, variables: [{ kind: "angle", bone: "head", axis: 0 }] },
+        requireMotionValue(prepareHumanBodyFitExterior(body, surrounding({ ...hip, x: hip.x + 2 * RADIUS + gap }))),
+      )({ posture });
     const touching: IAutoMovieMotionHumanBodyFitTypes.IResult = held(0);
     assert.ok(touching.feasible);
     assert.equal(touching.exterior?.separation, 0);
@@ -243,10 +245,10 @@ describe("prepareHumanBodyFitFit exterior", async () => {
     const heldFit = (
       obstacles: IAutoMovieMotionHumanBodyFitTypes.IExterior["obstacles"],
     ): IAutoMovieMotionHumanBodyFitTypes.IResult =>
-      prepareHumanBodyFitFit({ body: turnedBody, variables: [{ kind: "angle", bone: "head", axis: 0 }] })({
-        posture: turned,
-        exterior: { ...tangent, obstacles, contacts: [group] },
-      });
+      prepareHumanBodyFitFit(
+        { body: turnedBody, variables: [{ kind: "angle", bone: "head", axis: 0 }] },
+        requireMotionValue(prepareHumanBodyFitExterior(turnedBody, { ...tangent, obstacles, contacts: [group] })),
+      )({ posture: turned });
     const matches: IAutoMovieMotionHumanBodyFitTypes.IResult = heldFit(tangent.obstacles);
     const witness = matches.exteriorContacts?.[0];
     assert.ok(matches.feasible);

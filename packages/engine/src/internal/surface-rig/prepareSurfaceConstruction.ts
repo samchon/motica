@@ -7,7 +7,7 @@ import type {
 
 import type { ISweepDomainPoint } from "../mesh-sweep/ISweepDomainPoint";
 import type { ISurfaceConstructionEntry } from "./ISurfaceConstructionEntry";
-import type { ISurfaceConstructionWriter } from "./ISurfaceConstructionWriter";
+import type { SurfaceConstructionWriter } from "./SurfaceConstructionWriter";
 
 /** Register observation writers and read them after the final rest solve. */
 export function prepareSurfaceConstruction(
@@ -51,7 +51,7 @@ export function prepareSurfaceConstruction(
       closed,
       writers: Array.from(
         { length: count + (closed ? 0 : 1) },
-        (_: unknown, i: number): ISurfaceConstructionWriter => make(i / count),
+        (_: unknown, i: number): SurfaceConstructionWriter => make(i / count),
       ),
     });
   }
@@ -68,7 +68,7 @@ export function prepareSurfaceConstruction(
       name,
       false,
       samples.line,
-      (u: number): ISurfaceConstructionWriter => {
+      (u: number): SurfaceConstructionWriter => {
         const frame: number = 12 * rig.frame(u);
         return (out: Float64Array, at: number): void => {
           for (let c: number = 0; c < 3; ++c)
@@ -82,7 +82,7 @@ export function prepareSurfaceConstruction(
         name,
         true,
         samples.station,
-        (v: number): ISurfaceConstructionWriter => point(station.at, v),
+        (v: number): SurfaceConstructionWriter => point(station.at, v),
       );
     for (const guide of sweep.guides ?? [])
       add(
@@ -90,7 +90,7 @@ export function prepareSurfaceConstruction(
         name,
         false,
         samples.line,
-        (u: number): ISurfaceConstructionWriter =>
+        (u: number): SurfaceConstructionWriter =>
           point(u, guide.angle / (2 * Math.PI)),
       );
     for (let index: number = 0; index < (sweep.features?.length ?? 0); ++index)
@@ -100,7 +100,7 @@ export function prepareSurfaceConstruction(
         false,
         samples.feature *
           Math.max(1, sweep.features![index]!.points.length - 1),
-        (t: number): ISurfaceConstructionWriter => {
+        (t: number): SurfaceConstructionWriter => {
           const domain: ISweepDomainPoint = rig.surface.feature(index, t);
           return point(domain.u, domain.v);
         },
@@ -113,7 +113,7 @@ export function prepareSurfaceConstruction(
       name,
       false,
       samples.curve,
-      (t: number): ISurfaceConstructionWriter =>
+      (t: number): SurfaceConstructionWriter =>
         (out: Float64Array, at: number): void =>
           rig.point(t, out, at),
     );
@@ -123,7 +123,7 @@ export function prepareSurfaceConstruction(
       (entry: ISurfaceConstructionEntry): IAutoMovieSurfaceConstruction => {
         const points: Float64Array = new Float64Array(3 * entry.writers.length);
         entry.writers.forEach(
-          (write: ISurfaceConstructionWriter, i: number): void =>
+          (write: SurfaceConstructionWriter, i: number): void =>
             write(points, 3 * i),
         );
         return {

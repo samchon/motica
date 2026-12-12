@@ -8,6 +8,7 @@ import type {
 export function readPlannedHumanActionEvents(
   segment: IAutoMovieMotionHumanSegment,
 ): IAutoMovieScheduleCue[] {
+  if (segment.attempted === true) return [];
   return segment.motion.events.map(
     (event: IAutoMovieMotionEvent): IAutoMovieScheduleCue => ({
       name: event.name,

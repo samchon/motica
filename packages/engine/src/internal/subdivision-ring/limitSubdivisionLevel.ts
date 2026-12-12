@@ -9,7 +9,7 @@ import type {
 import { decaySubdivisionSharpness } from "../subdivision-refinement/decaySubdivisionSharpness";
 import { refineSubdivisionPoints } from "../subdivision-refinement/refineSubdivisionPoints";
 import type { ILimitSubdivisionLevelLimit } from "./ILimitSubdivisionLevelLimit";
-import type { ISubdivisionRingEigenbasisReader } from "./ISubdivisionRingEigenbasisReader";
+import type { SubdivisionRingEigenbasisReader } from "./SubdivisionRingEigenbasisReader";
 import { prepareSubdivisionRingEigenbasis } from "./prepareSubdivisionRingEigenbasis";
 import { readSubdivisionRingLimit } from "./readSubdivisionRingLimit";
 import { stepSubdivisionRing } from "./stepSubdivisionRing";
@@ -32,13 +32,13 @@ export function limitSubdivisionLevel(
   const cornerNormals: number[] = new Array<number>(
     topology.faceVertices.length,
   );
-  const eigenbases: Map<string, ISubdivisionRingEigenbasisReader> = new Map();
+  const eigenbases: Map<string, SubdivisionRingEigenbasisReader> = new Map();
   function basisOf(
     ring: IAutoMovieSubdivisionRing,
   ): IAutoMovieSubdivisionRingEigenbasis.IResult {
     const faces: number = ring.diagonals.length / 3;
     const key: string = `${faces}:${ring.sharpness.join(",")}`;
-    let basis: ISubdivisionRingEigenbasisReader | undefined =
+    let basis: SubdivisionRingEigenbasisReader | undefined =
       eigenbases.get(key);
     if (basis === undefined) {
       basis = prepareSubdivisionRingEigenbasis(ring.sharpness, faces);

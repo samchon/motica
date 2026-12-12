@@ -167,7 +167,11 @@ export namespace IAutoMovieProjectileFirstContact {
      */
     tail?: IAutoMovieVector3;
 
-    /** The thinnest collider the search must not step over, metres; positive. */
+    /**
+     * The thinnest collider the search must not step over, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     thickness: number;
   }
 
@@ -212,12 +216,18 @@ export namespace IAutoMovieProjectileFirstContact {
      */
     referenceVelocity: IAutoMovieVector3;
 
-    /** Finite nonnegative bound on the velocity's deviation, metres per second. */
+    /**
+     * Finite nonnegative bound on the velocity's deviation, metres per second.
+     *
+     * @minimum 0
+     */
     velocityError: number;
 
     /**
      * Finite nonnegative bound on angular speed about the parent origin,
      * radians per second.
+     *
+     * @minimum 0
      */
     angularSpeed: number;
   }

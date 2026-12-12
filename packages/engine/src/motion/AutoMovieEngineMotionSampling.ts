@@ -6,11 +6,11 @@ import {
   type AutoMovieEasing,
   type AutoMovieMotionLoop,
   type AutoMovieMotionSampleSide,
+  type IAutoMovieConstraintError,
   type IAutoMovieInertializeOffset,
   type IAutoMovieMinimumJerk,
   type IAutoMovieMotionFrameSample,
   type IAutoMovieMotionInterval,
-  type IAutoMovieMotionPreparationSuccess,
   type IAutoMovieMotionSample,
   type IAutoMovieMotionTimePlacement,
   type IAutoMoviePoseJointCodec,
@@ -19,6 +19,7 @@ import {
   type IAutoMoviePoseState,
   type IAutoMovieQuaternion,
   type IAutoMovieRandom,
+  type IAutoMovieResult,
   type IAutoMovieRigidTransform,
   type IAutoMovieVector3,
 } from "@automovie/interface";
@@ -54,10 +55,10 @@ import {
   samplePoseVelocityRotationVector as samplePoseVelocityRotationVectorImplementation,
   samplePoseVelocityTolerance as samplePoseVelocityToleranceImplementation,
 } from "../internal/keyframes/motionSampling";
+import { prepareQuietMotionNoise as prepareQuietMotionNoiseImplementation } from "../internal/keyframes/prepareQuietMotionNoise";
 import {
   prepareSeededSmoothNoise as prepareSeededSmoothNoiseImplementation,
 } from "../internal/keyframes/prepareSeededSmoothNoise";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /** Public operations for Auto Movie Engine Motion Sampling. */
 export namespace AutoMovieEngineMotionSampling {
@@ -78,6 +79,14 @@ export namespace AutoMovieEngineMotionSampling {
 
   /** A constraint on the source clock, its placement or its window. */
   export type PlaybackTimeFailure = "interval" | "scale" | "loop";
+
+  /** A playback constraint and the clock rule that owns it. */
+  export interface IPlaybackTimeError extends IAutoMovieConstraintError {
+    cause: PlaybackTimeFailure;
+  }
+
+  /** The bound playback clock or the findings that prevent binding it. */
+  export type PlaybackTimeResult<T> = IAutoMovieResult<T, IPlaybackTimeError, null>;
 
   /** Select a source-side reader before sampling parent seconds. */
   export interface IBindPlaybackSide {
@@ -127,9 +136,7 @@ export namespace AutoMovieEngineMotionSampling {
    */
   export function preparePlaybackTime(
     props: IPlaybackTime,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IBindPlaybackSide>
-    | IAutoMovieEngineRefusal<PlaybackTimeFailure> {
+  ): PlaybackTimeResult<IBindPlaybackSide> {
     return preparePlaybackTimeImplementation(props);
   }
 
@@ -203,6 +210,19 @@ export namespace AutoMovieEngineMotionSampling {
       maxFrequency,
       terms,
     );
+  }
+
+  /**
+   * Bind the quiet-motion spectrum on elapsed seconds. The result is the
+   * sum of unit oscillations, normalized by their square-root count.
+   * Apply the owning action's contact envelope to limit an open-ended hold.
+   */
+  export function prepareQuietMotionNoise(
+    random: IAutoMovieRandom,
+    maxFrequency: number,
+    terms: number = 4,
+  ): (time: number) => number {
+    return prepareQuietMotionNoiseImplementation(random, maxFrequency, terms);
   }
 
   /**
@@ -710,10 +730,18 @@ export namespace AutoMovieEngineMotionSampling {
     /** The displayed pose and its velocity at the cut. */
     source: IAutoMoviePoseState;
 
-    /** Seconds the incoming motion takes to fade in, positive. */
+    /**
+     * Seconds the incoming motion takes to fade in, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
-    /** Seconds the outgoing velocity takes to halve, positive. */
+    /**
+     * Seconds the outgoing velocity takes to halve, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     halflife: number;
 
     /** The rig the joints are read through; rest-relative when absent. */
@@ -725,10 +753,18 @@ export namespace AutoMovieEngineMotionSampling {
     /** The displayed frame and its rates at the cut. */
     source: IAutoMovieMotionFrameSample;
 
-    /** Seconds the incoming motion takes to fade in, positive. */
+    /**
+     * Seconds the incoming motion takes to fade in, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
-    /** Seconds the outgoing velocity takes to halve, positive. */
+    /**
+     * Seconds the outgoing velocity takes to halve, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     halflife: number;
   }
 

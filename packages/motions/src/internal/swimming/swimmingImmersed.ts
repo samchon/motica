@@ -1,8 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSwimImmersed,
 } from "@automovie/interface";
 
@@ -17,11 +17,11 @@ import { AutoMovieMotionHumanWater } from "../../perform/AutoMovieMotionHumanWat
  */
 export function swimmingImmersed(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwimImmersed>,
-): IAutoMovieMotionHumanPrepared {
-  const base: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanWater.prepareImmersed(context);
-  const phases: IAutoMovieMotionHumanPhases<"start" | "immersed" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const base: ReturnType<typeof AutoMovieMotionHumanWater.prepareImmersed> = AutoMovieMotionHumanWater.prepareImmersed(context);
+  if (!base.success) return base;
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "immersed" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "immersed",
@@ -31,10 +31,19 @@ export function swimmingImmersed(
         },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base,
-    parts: [],
-    family: "swim",
-  });
+  if (!clock.success) return base.warnings === undefined ? clock : {
+    ...clock,
+    warnings: [...base.warnings, ...(clock.warnings ?? [])],
+  };
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: clock.value,
+      base,
+      parts: [],
+      family: "swim",
+    });
+  return clock.warnings === undefined ? prepared : {
+    ...prepared,
+    warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
+  };
 }

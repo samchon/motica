@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieMotionHumanCut } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanCut } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanCutRow } from "./prepareHumanCutRow";
 import { prepareHumanCutTable } from "./prepareHumanCutTable";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const walk: IAutoMovieMotionHumanCut.IRow = {
   target: "walk",
@@ -15,7 +16,7 @@ const named: IAutoMovieMotionHumanCut.IRow = {
   window: { start: "release", end: "end" },
 };
 
-test("groups the rows by target in authored order and admits rows that do not overlap", () => {
+test("groups the rows by target in authored order and admits rows that do not overlap", (): void => {
   const early: IAutoMovieMotionHumanCut.IRow = {
     ...walk,
     window: { start: 0.2, end: 0.6 },
@@ -25,38 +26,45 @@ test("groups the rows by target in authored order and admits rows that do not ov
     window: { start: "stroke", end: "end" },
   };
   assert.deepEqual(
-    { ...prepareHumanCutTable({ rows: [walk, named, early, { ...walk, target: "run" }, stroke] }) },
+    { ...requireMotionValue(prepareHumanCutTable({ rows: [walk, named, early, { ...walk, target: "run" }, stroke] })) },
     {
-      walk: [prepareHumanCutRow(walk), prepareHumanCutRow(early)],
-      any: [prepareHumanCutRow(named), prepareHumanCutRow(stroke)],
-      run: [prepareHumanCutRow(walk)],
+      walk: [requireMotionValue(prepareHumanCutRow(walk)), requireMotionValue(prepareHumanCutRow(early))],
+      any: [requireMotionValue(prepareHumanCutRow(named)), requireMotionValue(prepareHumanCutRow(stroke))],
+      run: [requireMotionValue(prepareHumanCutRow(walk))],
     },
   );
 });
 
-test("refuses the first row whose window overlaps an earlier row of its target", () => {
+test("refuses the first row whose window overlaps an earlier row of its target", (): void => {
   const cases: [IAutoMovieMotionHumanCut.IRow[], string][] = [
     [[{ ...walk, window: { start: 0.2, end: 0.7 } }, walk], "rows[1]"],
     [[named, { ...named, entry: 0.5 }], "rows[1]"],
     [[walk, named, { ...walk, target: "run" }, { ...walk, window: { start: 0.9, end: 1 } }, walk], "rows[3]"],
   ];
   for (const [rows, axis] of cases)
-    assert.throws(
-      (): unknown => prepareHumanCutTable({ rows }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "cut" &&
-        error.axis === axis,
-    );
+    assert.partialDeepStrictEqual(readMotionFinding(prepareHumanCutTable({ rows })), {
+      kind: "cut", axis,
+    });
 });
 
-test("refuses a bad row by the row's own refusal before any overlap", () => {
-  assert.throws(
-    (): unknown =>
-      prepareHumanCutTable({ rows: [walk, { ...walk, blend: -1 }] }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "blend",
-  );
+test("refuses a bad row by the row's own refusal before any overlap", (): void => {
+  const result: ReturnType<typeof prepareHumanCutTable> =
+    prepareHumanCutTable({ rows: [walk, { ...walk, blend: -1 }] });
+  assert.partialDeepStrictEqual(readMotionFinding(result), {
+    kind: "parameter", axis: "blend", path: "rows[1].blend",
+  });
+  assert.deepEqual(result.value?.walk, [requireMotionValue(prepareHumanCutRow(walk))]);
+});
+
+test("retains later independent cuts and indexes every finding in source order", (): void => {
+  const result: ReturnType<typeof prepareHumanCutTable> = prepareHumanCutTable({
+    rows: [walk, { ...walk, window: { start: -1, end: 2 }, entry: -1, blend: -1 }, walk, named],
+  });
+  assert.ok(!result.success);
+  assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.path), [
+    "rows[1].window.start", "rows[1].window.end", "rows[1].entry", "rows[1].blend", "rows[2]",
+  ]);
+  assert.deepEqual(result.value?.walk, [requireMotionValue(prepareHumanCutRow(walk))]);
+  assert.deepEqual(result.value?.any, [requireMotionValue(prepareHumanCutRow(named))]);
+  assert.equal(prepareHumanCutTable({ rows: [{ ...walk, blend: -1 }] }).value, null);
 });

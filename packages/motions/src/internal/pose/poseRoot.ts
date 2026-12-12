@@ -5,6 +5,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPose,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
@@ -17,7 +19,11 @@ import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import { IDENTITY } from "./IDENTITY";
 import { ZERO_VECTOR } from "./ZERO_VECTOR";
-import { timed } from "./timed";
+import { preparePoseKeyTimes } from "./timed";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { prepareHumanKeyReader } from "../prepared-tracks/prepareHumanKeyReader";
+import type { IHumanRootTrackKeys } from "../prepared-tracks/IHumanRootTrackKeys";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Places the root rigidly along keys, keeping no plant: a body falling,
@@ -26,8 +32,10 @@ import { timed } from "./timed";
 export function poseRoot<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanPose.IRoot<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  const times: readonly number[] = timed(props.phases, props.keys);
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const clock: ReturnType<typeof preparePoseKeyTimes<Instant>> = preparePoseKeyTimes(props.phases, props.keys);
+  if (!clock.success) return humanValidationFailure(context, clock.errors);
+  const times: readonly number[] = clock.value;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const base: IAutoMovieRigidTransform =
     (props.frame ?? "entry") === "entry"
@@ -50,46 +58,52 @@ export function poseRoot<Instant extends string>(
     return AutoMovieEngineQuaternion.rotateVector(base.rotation, velocity);
   }
   const last: number = times.length - 1;
-  return prepareHumanPart({
-    tracks: [
-      prepareHumanRootTrack({
-        start: times[0]!,
-        end: times[last]!,
-        position: placed.map(
-          (
-            key: IAutoMovieRigidTransform,
-            k: number,
-          ): AutoMovieEngineMotionKeyCurve.IVectorKey => {
-            const velocity: IAutoMovieVector3 | undefined =
-              props.keys[k]!.velocity;
-            const after: IAutoMovieVector3 | undefined =
-              props.keys[k]!.after;
-            if (velocity !== undefined)
-              return {
-                type: "velocity",
-                time: times[k]!,
-                value: key.position,
-                velocity: toWorld(velocity),
-                ...(after === undefined ? {} : { after: toWorld(after) }),
-              };
-            return {
-              type: k === 0 || k === last ? "stop" : "pass",
-              time: times[k]!,
-              value: key.position,
-            };
-          },
-        ),
-        rotation: placed.map(
-          (
-            key: IAutoMovieRigidTransform,
-            k: number,
-          ): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
-            type: k === 0 || k === last ? "stop" : "pass",
+  const keys: IHumanRootTrackKeys = {
+    start: times[0]!,
+    end: times[last]!,
+    position: placed.map(
+      (
+        key: IAutoMovieRigidTransform,
+        k: number,
+      ): AutoMovieEngineMotionKeyCurve.IVectorKey => {
+        const velocity: IAutoMovieVector3 | undefined =
+          props.keys[k]!.velocity;
+        const after: IAutoMovieVector3 | undefined =
+          props.keys[k]!.after;
+        if (velocity !== undefined)
+          return {
+            type: "velocity",
             time: times[k]!,
-            value: key.rotation,
-          }),
-        ),
+            value: key.position,
+            velocity: toWorld(velocity),
+            ...(after === undefined ? {} : { after: toWorld(after) }),
+          };
+        return {
+          type: k === 0 || k === last ? "stop" : "pass",
+          time: times[k]!,
+          value: key.position,
+        };
+      },
+    ),
+    rotation: placed.map(
+      (
+        key: IAutoMovieRigidTransform,
+        k: number,
+      ): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
+        type: k === 0 || k === last ? "stop" : "pass",
+        time: times[k]!,
+        value: key.rotation,
       }),
-    ],
+    ),
+  };
+  const position: ReturnType<typeof prepareHumanKeyReader> =
+    prepareHumanKeyReader({ type: "vector", keys: keys.position }, context);
+  if (!position.success) return position;
+  const rotation: ReturnType<typeof prepareHumanKeyReader> =
+    prepareHumanKeyReader({ type: "rotation", keys: keys.rotation }, context);
+  if (!rotation.success) return withContactWarnings(rotation, position);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    tracks: [prepareHumanRootTrack(keys, position.value, rotation.value)],
   });
+  return withContactWarnings({ success: true, value }, position, rotation);
 }

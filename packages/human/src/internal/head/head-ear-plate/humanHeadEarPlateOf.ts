@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -20,6 +21,7 @@ import { humanHeadMassPartSideAt } from "../head-mass-part/humanHeadMassPartSide
 import { HUMAN_HEAD_PRIOR_PRIOR } from "../head-prior/HUMAN_HEAD_PRIOR_PRIOR";
 import { humanHeadSourceAxisOf } from "../head-source-axis/humanHeadSourceAxisOf";
 import { humanHeadTreeSource } from "../head-tree/humanHeadTreeSource";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Author the plate and its named source/scalp endpoints together.
@@ -219,23 +221,23 @@ export function humanHeadEarPlateOf(
   const actualHigh: number = station("superaurale");
   const admitted: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(actual.part);
-  if (admitted === null || admitted.source === null)
+  if (admitted === null || !admitted.success)
     throw new Error(`Ear ${side} has no admitted original plate field`);
-  const original: IAutoMovieLoftViewSource.ISource = admitted.source;
+  const original: IAutoMovieLoftViewSource.ISource = admitted.value;
   function section(at: number): IAutoMovieHumanHeadEarPlate.ISection {
     const inputsResult = AutoMovieEngineLoftViewRead.values(original, at);
     if (!inputsResult.success)
-      throw new Error(`Ear source section: ${inputsResult.reason}`);
+      throw new Error(`Ear source section: ${humanResultReason(inputsResult)}`);
     const inputs = inputsResult.value;
     const jets = AutoMovieEngineLoftViewRead.jets(original, at);
     return {
       frame: actual.part.axis.at(at),
       inputs,
       jets: !jets.success ? null : jets.value,
-      jetFailure: !jets.success ? jets.reason : null,
+      jetFailure: !jets.success ? humanResultReason(jets) : null,
       phase: inputs.extents.every((value: number): boolean => value === 0)
         ? null
-        : AutoMovieEngineLoftSectionNative.phase(inputs),
+        : humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs)),
     };
   }
   return {

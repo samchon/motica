@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IHumanWalkPrint } from "../walk-footprints/IHumanWalkPrint";
 
@@ -9,10 +9,12 @@ export interface IHumanWalkGroundFoot {
    *
    * @param near The ankle's unfitted position.
    * @param yaw The print's heading, degrees.
-   * @returns The fitted ankle and contact, with the rotation when the support tilts.
+   * @param time The landing second on the walking route.
+   * @returns The fitted contact or findings at the requested foothold.
    */
   place(
     near: IAutoMovieVector3,
     yaw: number,
-  ): Omit<IHumanWalkPrint, "side" | "yaw">;
+    time: number,
+  ): IAutoMovieResult<Omit<IHumanWalkPrint, "side" | "yaw">, IAutoMovieMotionError, null>;
 }

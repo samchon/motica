@@ -29,7 +29,7 @@ function paths(keys: IAutoMovieKeyframe[], duration: number, skeletonId: string 
     motion: { ...makeMotion(keys, duration), skeleton: skeletonId },
     skeleton: createSkeleton(),
   });
-  return result.success ? [] : result.violations.map((v) => `${v.kind} ${v.path}`);
+  return result.success ? [] : result.errors.map((v) => `${v.kind} ${v.path}`);
 }
 
 describe("validateMotion", (): void => {

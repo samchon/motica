@@ -1,3 +1,5 @@
+import { requirePhysicalSimulationFixture } from "../internal/test/engine/requirePhysicalSimulationFixture";
+import { requirePhysicalPlaybackFixture as archiveValue } from "../internal/test/engine/requirePhysicalPlaybackFixture";
 import { nclose, qclose, throwsError, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -42,7 +44,7 @@ function header(): IAutoMoviePhysicalPlayback.IHeader {
     identity: "unit",
     end: 1,
     rate: 120,
-    segments: [["body", "root"]],
+    segments: [{ body: "body", bone: "root" }],
     contacts: [],
     recovery: {},
     ownership: [{ body: "body", bone: "root", time: 0, kind: "dynamic" }],
@@ -56,15 +58,15 @@ function header(): IAutoMoviePhysicalPlayback.IHeader {
 function wrench(
   seconds: number,
   pointCount: number,
-  requested: [number, number],
-  allocated: [number, number],
+  requested: IWrenchComponents,
+  allocated: IWrenchComponents,
 ): IAutoMoviePhysicalSupportWrench {
   function of(
-    value: [number, number],
+    value: IWrenchComponents,
   ): IAutoMoviePhysicalSupportWrench["requested"] {
     return {
-      force: { x: 0, y: value[0], z: 0 },
-      torque: { x: 0, y: value[1], z: 0 },
+      force: { x: 0, y: value.force, z: 0 },
+      torque: { x: 0, y: value.torque, z: 0 },
     };
   }
   return {
@@ -73,10 +75,22 @@ function wrench(
     origin: { x: 0, y: 1, z: 0 },
     requested: of(requested),
     allocated: of(allocated),
-    residual: of([requested[0] - allocated[0], requested[1] - allocated[1]]),
+    residual: of({ force: requested.force - allocated.force, torque: requested.torque - allocated.torque }),
     pointCount,
   };
 }
+
+interface IWrenchComponents {
+  force: number;
+  torque: number;
+}
+
+interface IWrenchVerdict {
+  label: string;
+  supportWrenches: IAutoMoviePhysicalSupportWrench[];
+  expected: string | null;
+}
+
 
 /**
  * The same prediction with its vertical force residual moved by `delta`
@@ -308,57 +322,50 @@ describe("AutoMovieEnginePhysicalPlayback.admitMetadata", (): void => {
     const unsupported: IAutoMoviePhysicalSupportWrench = wrench(
       0,
       0,
-      [100, 0],
-      [0, 0],
+      { force: 100, torque: 0 },
+      { force: 0, torque: 0 },
     );
     const partial: IAutoMoviePhysicalSupportWrench = wrench(
       1 / 120,
       4,
-      [100, 2],
-      [60, 0.5],
+      { force: 100, torque: 2 },
+      { force: 60, torque: 0.5 },
     );
-    const verdicts: [string, IAutoMoviePhysicalSupportWrench[], string | null][] =
+    const verdicts: IWrenchVerdict[] =
       [
-        ["unsupported prediction", [unsupported], null],
-        ["partial allocation", [unsupported, partial], null],
-        [
-          "rounding at the bound",
-          [nudge(partial, 32 * Number.EPSILON * 100)],
-          null,
-        ],
-        [
-          "false residual",
-          [nudge(partial, 1)],
-          "Inconsistent physical playback allocation residual",
-        ],
-        [
-          "residual past rounding",
-          [nudge(partial, 128 * Number.EPSILON * 100)],
-          "Inconsistent physical playback allocation residual",
-        ],
-        [
-          "negative witness count",
-          [{ ...partial, pointCount: -1 }],
-          "Malformed physical playback support-wrench prediction",
-        ],
-
-        [
-          "repeated instant",
-          [partial, partial],
-          "Malformed physical playback support-wrench prediction",
-        ],
+        { label: "unsupported prediction", supportWrenches: [unsupported], expected: null },
+        { label: "partial allocation", supportWrenches: [unsupported, partial], expected: null },
+        {
+          label: "rounding at the bound",
+          supportWrenches: [nudge(partial, 32 * Number.EPSILON * 100)],
+          expected: null,
+        },
+        {
+          label: "false residual",
+          supportWrenches: [nudge(partial, 1)],
+          expected: "Inconsistent physical playback allocation residual",
+        },
+        {
+          label: "residual past rounding",
+          supportWrenches: [nudge(partial, 128 * Number.EPSILON * 100)],
+          expected: "Inconsistent physical playback allocation residual",
+        },
+        {
+          label: "negative witness count",
+          supportWrenches: [{ ...partial, pointCount: -1 }],
+          expected: "Malformed physical playback support-wrench prediction",
+        },
+        {
+          label: "repeated instant",
+          supportWrenches: [partial, partial],
+          expected: "Malformed physical playback support-wrench prediction",
+        },
       ];
     const failures: string[] = [];
-    for (const [label, supportWrenches, expected] of verdicts) {
-      let refusal: string | null = null;
-      try {
-        AutoMovieEnginePhysicalPlayback.admitMetadata({
-          ...header(),
-          supportWrenches,
-        });
-      } catch (error: unknown) {
-        refusal = error instanceof Error ? error.message : String(error);
-      }
+    for (const { label, supportWrenches, expected } of verdicts) {
+      const accepted: ReturnType<typeof AutoMovieEnginePhysicalPlayback.admitMetadata> =
+        AutoMovieEnginePhysicalPlayback.admitMetadata({ ...header(), supportWrenches });
+      const refusal: string | null | undefined = accepted.success ? null : accepted.errors[0]?.reason;
       if (refusal !== expected)
         failures.push(`${label}: ${refusal ?? "admitted"}`);
     }
@@ -390,10 +397,10 @@ describe("AutoMovieEnginePhysicalPlayback.admitMetadata", (): void => {
       ...contact,
       samples: [completed, { ...completed, start: 1, end: 1 + 1 / 120 }],
     };
-    AutoMovieEnginePhysicalPlayback.admitMetadata({
+    assert.ok(AutoMovieEnginePhysicalPlayback.admitMetadata({
       ...header(),
       contacts: [valid],
-    });
+    }).success);
     const earlier: IAutoMovieContactReceipt[] =
       AutoMovieEnginePhysics.prepareSamplePhysicalContactEvents(valid)(0.5);
     const all: IAutoMovieContactReceipt[] =
@@ -408,29 +415,15 @@ describe("AutoMovieEnginePhysicalPlayback.admitMetadata", (): void => {
       samples: [completed, { ...completed, start: -1, end: -1 + 1 / 120 }],
     };
     const contactFailures: string[] = [];
-    for (const [label, receipt, archiveError, liveError] of [
-      ["completed clock", noncausalSamples, "sample", "completed contact sample"],
-    ] as const) {
-      if (
-        !throwsError(
-          () =>
-            AutoMovieEnginePhysicalPlayback.admitMetadata({
-              ...header(),
-              contacts: [receipt],
-            }),
-          `Malformed physical playback contact ${archiveError}`,
-        )
-      )
-        contactFailures.push(`archive ${label}`);
-      if (
-        !throwsError(
-          () =>
-            AutoMovieEnginePhysics.prepareSamplePhysicalContactEvents(receipt)(),
-          liveError,
-        )
-      )
-        contactFailures.push(`live ${label}`);
-    }
+    const admitted: ReturnType<typeof AutoMovieEnginePhysicalPlayback.admitMetadata> =
+      AutoMovieEnginePhysicalPlayback.admitMetadata({ ...header(), contacts: [noncausalSamples] });
+    if (admitted.success || admitted.errors[0]?.reason !== "Malformed physical playback contact sample")
+      contactFailures.push("archive completed clock");
+    if (!throwsError(
+      () => AutoMovieEnginePhysics.prepareSamplePhysicalContactEvents(noncausalSamples)(),
+      "completed contact sample",
+    ))
+      contactFailures.push("live completed clock");
     assert.deepEqual(contactFailures, [], "contact readers refuse noncausal clocks");
   });
 });
@@ -530,15 +523,15 @@ describe("AutoMovieEnginePhysicalPlayback.decode", (): void => {
       maximumFrames: duration * rate + 1,
       maximumSegments: 2,
     };
-    const bytes: Uint8Array = await AutoMovieEnginePhysicalPlayback.encode(
+    const bytes: Uint8Array = archiveValue(await AutoMovieEnginePhysicalPlayback.encode(
       cache,
       budget.maximumBytes,
-    );
+    ));
     const playback: IAutoMoviePhysicalPlayback =
-      await AutoMovieEnginePhysicalPlayback.decode(bytes, cache.identity, budget);
+      archiveValue(await AutoMovieEnginePhysicalPlayback.decode(bytes, cache.identity, budget));
     const seeks: number[] = [0.5, 0.15, 0, 0.25, 0.37, 0.35, 0.1];
     assert.deepEqual({
-        records: (
+        records: archiveValue(
           await AutoMovieEnginePhysicalPlayback.decodeResult(
             bytes,
             cache.identity,
@@ -617,23 +610,23 @@ describe("AutoMovieEnginePhysicalPlayback.decode", (): void => {
       maximumSegments: bodies.length * bones.length,
     };
     const reader: IAutoMoviePhysicalPlayback =
-      await AutoMovieEnginePhysicalPlayback.decode(
-        await AutoMovieEnginePhysicalPlayback.encode(cache, budget.maximumBytes),
+      archiveValue(await AutoMovieEnginePhysicalPlayback.decode(
+        archiveValue(await AutoMovieEnginePhysicalPlayback.encode(cache, budget.maximumBytes)),
         cache.identity,
         budget,
-      );
+      ));
     const seeks: number[] = [0, 0.1, 0.25, 0.4, 0.5];
-    for (const [order, seconds] of [
-      ["in time", seeks],
-      ["out of time", [...seeks].reverse()],
-    ] satisfies [string, number[]][])
+    for (const { order, seconds } of [
+      { order: "in time", seconds: seeks },
+      { order: "out of time", seconds: [...seeks].reverse() },
+    ])
       assert.deepEqual(JSON.stringify(seconds.map((t: number) => reader.at(t))), JSON.stringify(seconds.map((t: number) => cache.at(t))), order);
 
     // 3. first/limb rests from frame 0 and second/trunk from frame 1.
-    for (const [body, bone, from] of [
-      ["first", "limb", 0],
-      ["second", "trunk", 1],
-    ] as const) {
+    for (const { body, bone, from } of [
+      { body: "first", bone: "limb", from: 0 },
+      { body: "second", bone: "trunk", from: 1 },
+    ]) {
       const rest: IAutoMoviePhysicalSegmentState = {
         ...cache.frames[from]!.bodies[body]![bone]!,
         velocity: { x: 0, y: 0, z: 0 },
@@ -643,20 +636,20 @@ describe("AutoMovieEnginePhysicalPlayback.decode", (): void => {
         cache.frames[frame]!.bodies[body]![bone] = structuredClone(rest);
     }
     const archive: Uint8Array<ArrayBuffer> =
-      await AutoMovieEnginePhysicalPlayback.encode(cache, budget.maximumBytes);
-    const decoded: Awaited<
-      ReturnType<typeof AutoMovieEnginePhysicalPlayback.decodeResult>
-    > = await AutoMovieEnginePhysicalPlayback.decodeResult(
+      archiveValue(await AutoMovieEnginePhysicalPlayback.encode(cache, budget.maximumBytes));
+    const result: Awaited<ReturnType<typeof AutoMovieEnginePhysicalPlayback.decodeResult>> =
+      await AutoMovieEnginePhysicalPlayback.decodeResult(
       archive,
       cache.identity,
       budget,
     );
+    const decoded = archiveValue(result);
     const resting: IAutoMoviePhysicalPlayback =
-      await AutoMovieEnginePhysicalPlayback.decode(
+      archiveValue(await AutoMovieEnginePhysicalPlayback.decode(
         archive,
         cache.identity,
         budget,
-      );
+      ));
     assert.deepEqual({
         held: decoded.header.held,
         records: (archive.length - decoded.offset - 32) / (13 * 8),
@@ -716,7 +709,7 @@ describe("AutoMovieEnginePhysicalPlayback", (): void => {
       impulse: { x: 0, y: 0, z: 0.02 },
     });
     const baseline: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(input);
+      requirePhysicalSimulationFixture(await Simulation.compute(input));
     const cache = baseline.cache;
 
     // 1. The authority sequence and the join.
@@ -852,11 +845,11 @@ describe("AutoMovieEnginePhysicalPlayback", (): void => {
       point: { x: 0, y: 1.5, z: 0 },
       impulse: { x: 0, y: 0, z: 0 },
     });
-    const fresh: IAutoMoviePhysicalSimulation = await Simulation.compute(changed);
-    const resumed: IAutoMoviePhysicalSimulation = await Simulation.compute(
+    const fresh: IAutoMoviePhysicalSimulation = requirePhysicalSimulationFixture(await Simulation.compute(changed));
+    const resumed: IAutoMoviePhysicalSimulation = requirePhysicalSimulationFixture(await Simulation.compute(
       changed,
       baseline,
-    );
+    ));
     assert.deepEqual([
         JSON.stringify(resumed.cache.frames) ===
           JSON.stringify(fresh.cache.frames),
@@ -864,10 +857,12 @@ describe("AutoMovieEnginePhysicalPlayback", (): void => {
           JSON.stringify(fresh.cache.ownership),
         resumed.recomputedSteps,
       ], [true, true, 36], "a resumed run is the uninterrupted one");
-    const playback: IAutoMoviePhysicalPlayback = await Playback.decode(
-      await Playback.encode(fresh.cache, 1_000_000),
-      fresh.cache.identity,
-      { maximumBytes: 1_000_000, maximumFrames: 121, maximumSegments: 2 },
+    const playback: IAutoMoviePhysicalPlayback = archiveValue(
+      await Playback.decode(
+        archiveValue(await Playback.encode(fresh.cache, 1_000_000)),
+        fresh.cache.identity,
+        { maximumBytes: 1_000_000, maximumFrames: 121, maximumSegments: 2 },
+      ),
     );
     assert.deepEqual([0, 0.174, 0.4, 0.471, 0.8, 1].map(
         (seconds: number): boolean =>
@@ -920,7 +915,7 @@ describe("AutoMovieEnginePhysicalPlayback.ownershipAt", (): void => {
       const input: IAutoMoviePhysicalSimulationInput.IInput =
         PhysicalFixtures.input([ball], 0.6);
       input.substeps = substeps;
-      const run: IAutoMoviePhysicalSimulation = await Simulation.compute(input);
+      const run: IAutoMoviePhysicalSimulation = requirePhysicalSimulationFixture(await Simulation.compute(input));
       let previous: number = 0;
       for (const entry of run.cache.ownership) {
         assert.ok(entry.time >= previous &&
@@ -933,11 +928,13 @@ describe("AutoMovieEnginePhysicalPlayback.ownershipAt", (): void => {
       }
       assert.equal(run.cache.ownershipAt(ball.id, "root", 0), "dynamic", "first-interval activation begins at zero");
       assert.equal(run.cache.ownershipAt(ball.id, "root", 0.4), "dynamic", "reactivation owns the exact completion boundary");
-      const encoded: Uint8Array = await Playback.encode(run.cache, 1_000_000);
-      const replay: IAutoMoviePhysicalPlayback = await Playback.decode(
-        encoded,
-        run.cache.identity,
-        { maximumBytes: 1_000_000, maximumFrames: 73, maximumSegments: 1 },
+      const encoded: Uint8Array = archiveValue(await Playback.encode(run.cache, 1_000_000));
+      const replay: IAutoMoviePhysicalPlayback = archiveValue(
+        await Playback.decode(
+          encoded,
+          run.cache.identity,
+          { maximumBytes: 1_000_000, maximumFrames: 73, maximumSegments: 1 },
+        ),
       );
       assert.deepEqual(JSON.stringify(replay.ownership), JSON.stringify(run.cache.ownership), "rational boundary metadata round trip");
     }
@@ -953,7 +950,7 @@ describe("AutoMovieEnginePhysicalPlayback.ownershipAt", (): void => {
       PhysicalFixtures.input([inherited], 0.4);
     inheritedInput.substeps = 8;
     const returned: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(inheritedInput);
+      requirePhysicalSimulationFixture(await Simulation.compute(inheritedInput));
     const initial: (typeof returned.cache.frames)[number]["bodies"][string][string] =
       returned.cache.at(0).bodies[inherited.id]!.child!;
     const first: typeof initial = returned.cache.at(1 / 120).bodies[inherited.id]!
@@ -984,7 +981,7 @@ describe("AutoMovieEnginePhysicalPlayback.ownershipAt", (): void => {
       impulse: { x: 2, y: 0, z: 0 },
     });
     const attached: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(mixedInput);
+      requirePhysicalSimulationFixture(await Simulation.compute(mixedInput));
     assert.equal(attached.cache.ownershipAt(mixed.id, "root", 0.2), "return", "parent returns while child remains dynamic");
     assert.equal(attached.cache.ownershipAt(mixed.id, "child", 0.35), "dynamic", "mixed child retains native authority");
     assert.equal(attached.cache.ownershipAt(mixed.id, "root", 0.4), "authored", "parent completes authored return");
@@ -1002,7 +999,7 @@ describe("AutoMovieEnginePhysicalPlayback.ownershipAt", (): void => {
     softInput.floor = 0;
     softInput.substeps = 8;
     const compressed: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(softInput);
+      requirePhysicalSimulationFixture(await Simulation.compute(softInput));
     assert.equal(compressed.cache.ownershipAt(soft.id, "root", 0.3), "authored", "material compression remains admissible during return");
   });
 });

@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "@automovie/interface";
+
 import type { AutoMovieEngineSolidTraceSolve } from "../../geometry/AutoMovieEngineSolidTraceSolve";
 
 /**
@@ -8,7 +10,9 @@ export function rejectSolidTraceTrial(
   reason: AutoMovieEngineSolidTraceSolve.Reason,
   chart: readonly number[],
   face: number,
+  errors?: readonly IAutoMovieGeometryError[],
 ): null {
-  if (state !== undefined) state.trial = { reason, chart: [...chart], face };
+  if (state !== undefined)
+    state.trial = { reason, chart: [...chart], face, ...(errors === undefined ? {} : { errors }) };
   return null;
 }

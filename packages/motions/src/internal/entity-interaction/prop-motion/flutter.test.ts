@@ -8,7 +8,8 @@ import { flutter } from "./flutter";
 describe("flutter", () => {
   test("binds the falling sheet to the entity on the film clock, cueing its landing", () => {
     const result = flutter({ entity: ENTITY, motion: MOTION });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
+    assert.ok(result.value !== null);
     const plan: IAutoMovieMotionEntityPlan<"body"> = result.value;
     assert.equal(plan.entity, ENTITY);
     assert.equal(plan.start, 9);
@@ -26,7 +27,7 @@ describe("flutter", () => {
   test("passes the kernel's refusal of a drop through the floor through", () => {
     const result = flutter({ entity: ENTITY, motion: { ...MOTION, ground: 1.5 } });
     assert.equal(result.success, false);
-    if (!result.success) assert.equal(result.type, "ground");
+    if (!result.success) assert.equal(result.errors[0]!.cause, "ground");
   });
 });
 

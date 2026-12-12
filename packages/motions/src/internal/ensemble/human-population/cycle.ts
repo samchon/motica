@@ -1,18 +1,21 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPopulation,
   IAutoMoviePose,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { WALK_LANDING_EVENT } from "../../walk-step-schedule/WALK_LANDING_EVENT";
 import type { ICycleNextS } from "./ICycleNextS";
 import type { ICycleStrikesB } from "./ICycleStrikesB";
 import type { IPerformance as IHumanPopulationPerformance } from "./IPerformance";
 import type { ISegment as IHumanPopulationSegment } from "./ISegment";
 import { prepareTravelled } from "./prepareTravelled";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * Background members handed to the instanced population layer: their places as
@@ -39,8 +42,7 @@ import { prepareTravelled } from "./prepareTravelled";
  * @param template The template's subject.
  * @param from The film second the cycle is sought from.
  * @param samples How many phases; positive.
- * @returns The cycle.
- * @throws {AutoMovieMotionHumanRefusal} When no stepping action of the template holds a
+ * @returns The cycle, or a finding when no stepping action of the template holds a
  * whole stride from `from`.
  */
 export function cycle(
@@ -48,7 +50,7 @@ export function cycle(
   template: string,
   from: number,
   samples: number,
-): IAutoMovieMotionHumanPopulation.ICycle {
+): IAutoMovieResult<IAutoMovieMotionHumanPopulation.ICycle, IAutoMovieMotionError, null> {
   const segment: IHumanPopulationSegment | undefined = performance
     .segments(template)
     .find(
@@ -57,7 +59,7 @@ export function cycle(
     );
   const strikes: ICycleNextS[] = (segment?.motion.events ?? [])
     .filter((e: IAutoMovieMotionEvent): boolean =>
-      /^(left|right)HeelStrike\d+$/.test(e.name),
+      WALK_LANDING_EVENT.test(e.name),
     )
     .map(
       (e: IAutoMovieMotionEvent): ICycleNextS => ({
@@ -81,7 +83,7 @@ export function cycle(
     next === undefined ||
     samples <= 0
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       performer: template,
       axis: "cycle",
@@ -91,7 +93,7 @@ export function cycle(
           ? `${template} performs nothing at ${from.toFixed(3)} s`
           : `${template}'s ${segment.name} holds no whole stride from ${from.toFixed(3)} s, so it is no steady cycle`,
       fix: "take the cycle from a template stepping steadily through a whole stride",
-    });
+    }, from);
 
   // The poses over the stride, moved to the origin facing +Z with the travel taken out.
   const period: number = next.time - start.time;
@@ -120,10 +122,10 @@ export function cycle(
     const ratio: number = i / samples;
     poses.push(travelled(ratio, shown(start.time + ratio * period)));
   }
-  return {
+  return { success: true, value: {
     gait: segment.name,
     period: period,
     strideMeters: stride,
     poses,
-  };
+  } };
 }

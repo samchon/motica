@@ -15,9 +15,10 @@ import { readMp4BoxHeader } from "./readMp4BoxHeader";
  * that overruns its parent, a field past its box's end and, where one box is
  * required, its absence or repetition. Offsets are bytes within the buffer the
  * caller holds; nothing reads the media data.
+ *
+ * @param path The MP4 file.
+ * @returns Each payload, or `undefined` when that box is absent.
  * @see https://www.iso.org/standard/85596.html
- * Parameter path: The MP4 file.
- * Returns: Each payload, or `undefined` when that box is absent.
  */
 export async function readMp4File(path: string): Promise<IMp4File> {
   const handle: fs.FileHandle = await fs.open(path, "r");

@@ -133,7 +133,7 @@ function readSide(
     0.5,
   );
   const around: number = distanceVector3(middle, bounds.max);
-  const distance: AutoMovieEnginePhysics.ISegmentDistance =
+  const distance: AutoMovieEnginePhysics.SegmentDistance =
     other.distance(otherFrame);
   if ("corners" in wires) {
     const corners: IAutoMovieVector3[] = wires.corners.map(world);

@@ -12,14 +12,13 @@ export namespace AutoMovieArchetypeLampPost {
    * @param params The scene identifier and any dimensions to fix inside their
    *   bands.
    * @param seed Resolves unspecified values.
-   * @returns The fixed model with its typed contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a supplied override lies outside the
-   *   selected profile.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLampPost.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLampPost.Affordance,
     AutoMovieArchetypeLampPost.Dimension
   > {

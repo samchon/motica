@@ -154,12 +154,13 @@ export namespace recoveryPrismOracle {
   export function measure(
     result: ReturnType<typeof AutoMovieRecoveryReconstruction.reconstructModel>,
   ): void {
-    if (!("value" in result))
+    const value = result.value;
+    if (value === null)
       throw new Error("Expected retained source-free geometry");
     let area: number = 0;
     const boundaryLengths: number[] = [0, 0];
     const edges: Map<string, RecoveryPrismEdge> = new Map();
-    for (const part of result.value.model.parts) {
+    for (const part of value.model.parts) {
       if (part.geometry.type !== "mesh")
         throw new Error("Expected generated mesh geometry");
       const mesh: IAutoMovieMesh = part.geometry.mesh;
@@ -281,9 +282,9 @@ export namespace recoveryPrismOracle {
       "each open square perimeter remains",
     );
     assert.equal(
-      result.value.primitiveRanges.length > 0 &&
-        result.value.primitiveRanges.every(
-          (range: (typeof result.value.primitiveRanges)[number]): boolean =>
+      value.primitiveRanges.length > 0 &&
+        value.primitiveRanges.every(
+          (range: (typeof value.primitiveRanges)[number]): boolean =>
             range.group === 0,
         ),
       true,

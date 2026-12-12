@@ -9,6 +9,7 @@ import type {
 import { findRecoverySourceOrientation } from "../mesh-measurement/findRecoverySourceOrientation";
 import { cutExact } from "../mesh-observations/cutExact";
 import { observeRecoverySection } from "./observeRecoverySection";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("observeRecoverySection", (): void => {
   /** A closed right tetrahedron with outward faces and legs of 3 mm. */
@@ -42,7 +43,7 @@ describe("observeRecoverySection", (): void => {
   }
 
   test("fits the closed triangular section on its plane and reports its supporting faces", (): void => {
-    const observed: IAutoMovieRecoverySectionObservation.IResult = observeRecoverySection(at(1));
+    const observed: IAutoMovieRecoverySectionObservation.IResult = requireRecoveryValue(observeRecoverySection(at(1)));
     assert.equal(observed.section.coordinateMm, 1);
     assert.equal(observed.section.loops.length, 1);
     assert.equal(observed.report.fits.length, 1);
@@ -59,7 +60,7 @@ describe("observeRecoverySection", (): void => {
   });
 
   test("retains an isolated apex contact as an unsupported defect instead of a curve", (): void => {
-    const observed: IAutoMovieRecoverySectionObservation.IResult = observeRecoverySection(at(3));
+    const observed: IAutoMovieRecoverySectionObservation.IResult = requireRecoveryValue(observeRecoverySection(at(3)));
     assert.equal(observed.section.loops.length, 0);
     assert.deepEqual(observed.report.isolatedContactsMm, [[0, 0, 3]]);
     assert.deepEqual(observed.report.diagnostics, ["Degenerate contour or isolated contact retained as unsupported"]);

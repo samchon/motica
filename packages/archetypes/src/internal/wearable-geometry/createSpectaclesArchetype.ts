@@ -14,20 +14,17 @@ export function createSpectaclesArchetype(
     "id" | "width" | "depth" | "height" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSpectacles.Affordance,
   AutoMovieArchetypeSpectacles.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareWornPropDraw<AutoMovieArchetypeSpectacles.Affordance>
-  > = prepareWornPropDraw<AutoMovieArchetypeSpectacles.Affordance>(
+  const admitted = prepareWornPropDraw<AutoMovieArchetypeSpectacles.Affordance>(
     "spectacles",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
 
   // The front standing on its lenses' bottom edge, the temples back from its ends.
   builder.box(
@@ -84,5 +81,5 @@ export function createSpectaclesArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

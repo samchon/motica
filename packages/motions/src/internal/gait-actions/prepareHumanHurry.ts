@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type {
@@ -13,6 +12,6 @@ import { withHumanGaitPreset } from "./withHumanGaitPreset";
 /** Prepare the brisk walking row with longer steps and greater arm swing. */
 export function prepareHumanHurry(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanGait.IStrideRow>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanWalkAction> {
   return prepareHumanWalkAction(withHumanGaitPreset(context, HUMAN_GAIT_HURRY));
 }

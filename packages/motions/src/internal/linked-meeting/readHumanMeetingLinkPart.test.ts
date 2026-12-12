@@ -3,12 +3,10 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 
 import { readHumanMeetingLinkPart } from "./readHumanMeetingLinkPart";
@@ -37,12 +35,11 @@ function pair(
 }
 
 /** Whether `error` refuses the entry on its pair. */
-function refusesPair(error: unknown): boolean {
-  return (
-    error instanceof AutoMovieMotionHumanRefusal &&
-    error.kind === "participant" &&
-    error.axis === "pair"
-  );
+function refusesPair(result: ReturnType<typeof readHumanMeetingLinkPart>): void {
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, "participant");
+  assert.equal(result.errors[0]?.axis, "pair");
 }
 
 describe("readHumanMeetingLinkPart", () => {
@@ -51,11 +48,11 @@ describe("readHumanMeetingLinkPart", () => {
     const two: IAutoMovieMotionHumanBody = await humanFixtureBody("f-small");
     const props: IAutoMovieMotionHumanMeeting.ILinkPairPart = pair(one, two);
     assert.equal(
-      readHumanMeetingLinkPart(motionActionContext(one, {}, { subject: "a", offset: 0.5 }), props),
+      readHumanMeetingLinkPart(motionActionContext(one, {}, { subject: "a", offset: 0.5 }), props).value,
       props.pair.leader.part,
     );
     assert.equal(
-      readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "b", offset: 1.25 }), props),
+      readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "b", offset: 1.25 }), props).value,
       props.pair.follower.part,
     );
   });
@@ -65,19 +62,10 @@ describe("readHumanMeetingLinkPart", () => {
     const two: IAutoMovieMotionHumanBody = await humanFixtureBody("f-small");
     const props: IAutoMovieMotionHumanMeeting.ILinkPairPart = pair(one, two);
     // Same subject, another body.
-    assert.throws(
-      (): IAutoMovieMotionHumanPreparedPart => readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "a", offset: 0.5 }), props),
-      refusesPair,
-    );
+    refusesPair(readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "a", offset: 0.5 }), props));
     // Same subject and body, another action clock.
-    assert.throws(
-      (): IAutoMovieMotionHumanPreparedPart => readHumanMeetingLinkPart(motionActionContext(one, {}, { subject: "a", offset: 0.75 }), props),
-      refusesPair,
-    );
+    refusesPair(readHumanMeetingLinkPart(motionActionContext(one, {}, { subject: "a", offset: 0.75 }), props));
     // A third performer reads the follower's role and is refused.
-    assert.throws(
-      (): IAutoMovieMotionHumanPreparedPart => readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "c", offset: 1.25 }), props),
-      refusesPair,
-    );
+    refusesPair(readHumanMeetingLinkPart(motionActionContext(two, {}, { subject: "c", offset: 1.25 }), props));
   });
 });

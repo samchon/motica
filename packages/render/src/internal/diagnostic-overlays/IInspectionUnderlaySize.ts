@@ -1,6 +1,3 @@
-/*
- * Types of the underlay placement.
- */
 /**
  * The texture's size in pixels.
  */

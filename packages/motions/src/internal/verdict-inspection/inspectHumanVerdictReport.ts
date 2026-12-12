@@ -9,7 +9,7 @@ export function inspectHumanVerdictReport(
   performers: readonly IAutoMovieMotionHumanVerdicts.IPerformer[],
   start: number = 0,
 ): Packet {
-  return inspectHumanVerdictReportGroups(
+  const packet: Packet = inspectHumanVerdictReportGroups(
     start === 0
       ? report
       : {
@@ -25,4 +25,12 @@ export function inspectHumanVerdictReport(
         },
     performers,
   );
+  if (report.errors === undefined) return packet;
+  return {
+    ...packet,
+    motionDiagnostics: report.errors.map((error) => {
+      const time: number | undefined = error.location?.filmTime;
+      return time === undefined ? error : { ...error, location: { ...error.location, filmTime: time - start } };
+    }),
+  };
 }

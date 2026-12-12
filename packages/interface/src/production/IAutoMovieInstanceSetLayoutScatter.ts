@@ -5,7 +5,11 @@ export interface IAutoMovieInstanceSetLayoutScatter {
   /** Uniform seeded disk scatter. */
   kind: "scatter";
 
-  /** Positive disk radius in meters. */
+  /**
+   * Positive disk radius in meters.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
   /**

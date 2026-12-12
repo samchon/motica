@@ -100,6 +100,8 @@ export interface IAutoMovieMotionGoal<Effector> {
    * site. Seconds, at least 0; the vocabulary's default delay when absent
    * (for a person, the performer's seeded draw of the generic reaction range,
    * `AutoMovieMotionHumanVariation.reaction`).
+   *
+   * @minimum 0
    */
   delay?: number;
 }

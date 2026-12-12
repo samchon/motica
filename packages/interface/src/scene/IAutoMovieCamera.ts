@@ -31,7 +31,12 @@ export interface IAutoMovieCamera {
    */
   transform: IAutoMovieTransform;
 
-  /** Vertical field of view in degrees, `(0, 180)`. */
+  /**
+   * Vertical field of view in degrees, `(0, 180)`.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 180
+   */
   fovY: number;
 
   /** Near clip plane distance, meters. */
@@ -46,8 +51,9 @@ export interface IAutoMovieCamera {
   /**
    * Physical camera-body and optional parent-rig clearance envelopes.
    *
-   * Optional for legacy scenes. When present, a shot builder must evaluate this
-   * camera on the current scene revision before publishing the take.
+   * Omitted when the camera declares no physical envelope. When present, a shot
+   * builder must evaluate this camera on the current scene revision before
+   * publishing the take.
    */
   clearance?: IAutoMovieCameraClearanceEnvelope;
 }

@@ -14,11 +14,10 @@ import type { IEquineStanceRowsState } from "./IEquineStanceRowsState";
  * standing as they began.
  */
 /**
- * Plans one stance response from a state. The row dispatcher passes itself,
- * so a repeating response plans its unit without importing the dispatcher.
+ * Plans the buck repeated by a crow hop.
  */
 export type EquineStanceMovesPlanner = <Id extends string, D extends string>(
   body: IEquineBodyPosePrepared<Id, D>,
   start: IEquineStanceRowsState,
-  cue: AutoMovieArchetypeEquineStanceCue.Cue,
+  cue: AutoMovieArchetypeEquineStanceCue.IBuck,
 ) => IEquineStanceRowsPlan;

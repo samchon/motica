@@ -175,10 +175,12 @@ export namespace AutoMovieEngineSwivelJointReadings {
 
   /**
    * The interval a swivel analysis reads an axis of a three-angle box by: the
-   * axis's own interval, and for an abduction ceiling that rises with flexion
-   * (`abductionRange`) the highest ceiling the coupling reaches, which bounds
-   * it at every flexion since the coupled ceiling is at least the neutral one
-   * (`validateJointConstraint`).
+   * axis's own interval, and for an abduction or external-rotation ceiling
+   * that rises with flexion (`AutoMovieEngineKinematics.prepareFlexedRange`)
+   * the highest ceiling the coupling reaches, which bounds it at every flexion
+   * since the coupled ceiling is at least the neutral one
+   * (`validateJointConstraint`). A box's refused arcs then read the coupled
+   * ceiling itself at the flexion each swivel reads, on the cone's piece grid.
    *
    * @param constraint The joint's box.
    * @param axis The axis.

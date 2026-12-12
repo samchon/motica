@@ -15,8 +15,8 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { testAffordance } from "../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanRegripTwist } from "./prepareHumanRegripTwist";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const IDENTITY: IAutoMovieRigidTransform = {
   position: { x: 0, y: 0, z: 0 },
@@ -24,7 +24,7 @@ const IDENTITY: IAutoMovieRigidTransform = {
 };
 
 describe("prepareHumanRegripTwist", () => {
-  test("orbits the hand rigidly around the prop site +X line and keeps the world pivot invariant at goal.contact", async () => {
+  test("orbits the hand rigidly around the prop site +X line and keeps the world pivot invariant at goal.contact", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const pivotWorld: IAutoMovieVector3 = { x: -0.2, y: 0.95, z: 0.35 };
     const screwdriver: IAutoMovieMotionHumanProp = {
@@ -57,7 +57,9 @@ describe("prepareHumanRegripTwist", () => {
       },
     );
 
-    const twist = prepareHumanRegripTwist(context, "right", "driver", "shaft", 180);
+    const twist: (ratio: number) => IAutoMovieHumanLimbGoal = requireMotionValue(
+      prepareHumanRegripTwist(context, "right", "driver", "shaft", 180),
+    );
     const atStart: IAutoMovieHumanLimbGoal = twist(0);
     const atHalf: IAutoMovieHumanLimbGoal = twist(0.5);
     const atEnd: IAutoMovieHumanLimbGoal = twist(1);
@@ -103,11 +105,12 @@ describe("prepareHumanRegripTwist", () => {
       );
     }
 
-    assert.throws(
-      () => prepareHumanRegripTwist(context, "right", "driver", "missingSite", 90),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance",
-    );
+    const missing: ReturnType<typeof prepareHumanRegripTwist> =
+      prepareHumanRegripTwist(context, "right", "driver", "missingSite", 90);
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]!.kind, "affordance");
+    assert.equal(missing.errors[0]!.value, "missingSite");
+    assert.equal(missing.errors[0]!.location?.filmTime, context.offset);
   });
 });

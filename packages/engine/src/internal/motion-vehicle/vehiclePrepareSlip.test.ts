@@ -23,18 +23,23 @@ describe("vehiclePrepareSlip", () => {
   test("refuses curvature, grip and drift angle at their feasible bounds", () => {
     const radius = vehiclePrepareSlip(car)({ ...path, curvature: 1 });
     assert.ok(!radius.success);
-    assert.equal(radius.type, "radius");
-    assert.equal(radius.feasible?.maximum, 1 / 1.2);
+    assert.equal(radius.errors[0]!.cause, "radius");
+    assert.equal(radius.errors[0]!.feasible?.maximum, 1 / 1.2);
     const grip = vehiclePrepareSlip(car)({ ...path, speed: 20, curvature: 0.1 });
     assert.ok(!grip.success);
-    assert.equal(grip.type, "friction");
-    assert.ok(nclose(grip.feasible!.maximum!, Math.sqrt(g / 0.1), 1e-12));
+    assert.equal(grip.errors[0]!.cause, "friction");
+    assert.ok(nclose(grip.errors[0]!.feasible!.maximum!, Math.sqrt(g / 0.1), 1e-12));
     const pushed = vehiclePrepareSlip(car)({ ...path, acceleration: 2 * g });
     assert.ok(!pushed.success);
-    assert.equal(pushed.feasible, null);
+    assert.equal(pushed.errors[0]!.feasible, null);
     const angle = vehiclePrepareSlip(car)({ ...path, angle: 120 });
     assert.ok(!angle.success);
-    assert.equal(angle.type, "angle");
+    assert.equal(angle.errors[0]!.cause, "angle");
+    assert.equal(angle.errors[0]!.feasible?.open, "both");
+
+    const combined = vehiclePrepareSlip(car)({ ...path, curvature: 1, speed: 20, angle: 120 });
+    assert.ok(!combined.success);
+    assert.deepEqual(combined.errors.map(({ path }) => path), ["$input.curvature", "$input.speed"]);
   });
 
   test("locks the wheels and loses grip under a handbrake on a bend", () => {
@@ -125,7 +130,7 @@ describe("vehiclePrepareSlip > chassis", () => {
     for (const [path, type] of cases) {
       const result = slip(path);
       assert.ok(!result.success);
-      assert.equal(result.type, type);
+      assert.equal(result.errors[0]!.cause, type);
     }
   });
 });

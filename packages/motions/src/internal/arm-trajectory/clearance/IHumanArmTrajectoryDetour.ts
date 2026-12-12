@@ -4,6 +4,9 @@
 export interface IHumanArmTrajectoryDetour {
   /**
    * The ratio of the transport's path the change is whole at, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   ratio: number;
 

@@ -13,6 +13,7 @@ export interface ISearchDirection {
   posed: AutoMovieRenderInspectionGeometry.ISurface;
   solid: ICollisionSolid;
   allowance: IFindCollisionWitnessProps["allowance"];
+  observeAllowed?: IFindCollisionWitnessProps["observeAllowed"];
   budget: IFindCollisionWitnessProps["budget"];
   /**
    * Symmetric separation margin already proven between the pair's two closed

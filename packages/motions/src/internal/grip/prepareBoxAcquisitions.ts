@@ -1,16 +1,20 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrip,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareSelectiveSetDownPinch } from "../grasp/prepareSelectiveSetDownPinch";
+import { mapHumanGripGeometryFinding } from "../grasp/mapHumanGripGeometryFinding";
 import type { IGrasp } from "./IGrasp";
 import { acquiredGrip } from "./acquiredGrip";
 import { prepareHandBackTurn } from "./prepareHandBackTurn";
@@ -23,7 +27,7 @@ export function prepareBoxAcquisitions<Instant extends string>(
   subject: string,
   grasp: IGrasp,
   closed: number,
-): IGrasp[] {
+): IAutoMovieResult<readonly IGrasp[], IAutoMovieMotionError, null> {
   const [collider, extra] = grasp.colliders ?? [];
   if (
     grasp.kind !== "precision" ||
@@ -33,27 +37,28 @@ export function prepareBoxAcquisitions<Instant extends string>(
     Math.abs(2 * collider.shape.halfExtents.x - grasp.aperture) >
       AutoMovieEngineFilmTolerance.REFINEMENT
   )
-    return [];
+    return { success: true, value: [] };
   const shape = collider.shape;
-  let pinch: ReturnType<typeof prepareSelectiveSetDownPinch>;
-  try {
-    pinch = prepareSelectiveSetDownPinch(context.body, props.side, shape);
-  } catch (error) {
-    if (
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "item"
-    )
-      return [];
-    throw error;
+  const fitted: ReturnType<typeof prepareSelectiveSetDownPinch> = prepareSelectiveSetDownPinch(context.body, props.side, shape);
+  function finding(source: NonNullable<typeof fitted.warnings>[number]): IAutoMovieMotionError {
+    return source.domain === "motion" ? source : mapHumanGripGeometryFinding(source, context.offset + closed, context.subject);
   }
-  if (pinch?.item === undefined) return [];
+  const warnings: readonly IAutoMovieMotionError[] | undefined = fitted.warnings?.map(finding);
+  const findings: Pick<IAutoMovieResult.ISuccess<readonly IGrasp[], IAutoMovieMotionError>, "warnings"> =
+    warnings === undefined ? {} : { warnings };
+  if (!fitted.success) {
+    if (fitted.errors.every((error) => error.domain === "motion" && error.kind === "affordance" && error.axis === "item"))
+      return { success: true, value: [], ...findings };
+    return { success: false, value: null, errors: fitted.errors.map(finding), ...findings };
+  }
+  const pinch: typeof fitted.value = fitted.value;
+  if (pinch?.item === undefined) return { success: true, value: [], ...findings };
   const wristAt = AutoMovieEngineRigidTransform.prepareParent(pinch.item);
-  const local = AutoMovieEngineRigidTransform.prepareRelative(
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target })(
-      closed,
-    ),
-  );
+  const target: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target })(closed);
+  if (!target.success) return withContactWarnings(target, findings);
+  const local: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
+    AutoMovieEngineRigidTransform.prepareRelative(target.value);
   const rest = readGripSocket(context.body, props.side);
   const symmetry = context.prop(subject).prop.affordances?.find(
     ({ id }) => id === props.target.site,
@@ -73,8 +78,8 @@ export function prepareBoxAcquisitions<Instant extends string>(
       }),
     );
   }
-  return frames.map((frame) => {
-    const wrist = wristAt(frame);
+  const value: readonly IGrasp[] = frames.map((frame: IAutoMovieRigidTransform): IGrasp => {
+    const wrist: IAutoMovieRigidTransform = wristAt(frame);
     return acquiredGrip(
       { ...grasp, opposedPads: true },
       props.target,
@@ -84,4 +89,5 @@ export function prepareBoxAcquisitions<Instant extends string>(
       pinch.joints,
     );
   });
+  return withContactWarnings({ ...target, value }, findings);
 }

@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineConstruction,
   AutoMovieEngineLoftSectionNative,
@@ -5,12 +6,14 @@ import {
   AutoMovieEngineLoftViewSource,
 } from "@automovie/engine";
 import type {
+  IAutoMovieLoftSectionPhase,
   AutoMovieVector3Tuple,
   IAutoMovieHumanHeadLipContact,
   IAutoMovieLoftSectionFrame,
   IAutoMovieLoftViewSource,
   IAutoMovieViewPart,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Admit one original level field, retaining the actual source and axis.
@@ -22,11 +25,11 @@ export function humanHeadLipContactCreate(
 ): IAutoMovieHumanHeadLipContact.IContact {
   const admitted: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(parent);
-  if (admitted?.source === null || admitted === null)
+  if (admitted === null || !admitted.success)
     throw new Error(
       "Lip material parent has no admitted original direct field",
     );
-  const source: IAutoMovieLoftViewSource.ISource = admitted.source;
+  const source: IAutoMovieLoftViewSource.ISource = admitted.value;
   const frame: IAutoMovieLoftSectionFrame = parent.axis.at(height);
 
   /**
@@ -36,7 +39,7 @@ export function humanHeadLipContactCreate(
   function field(y: number, z: number): IField {
     const inputsResult = AutoMovieEngineLoftViewRead.values(source, y);
     if (!inputsResult.success)
-      throw new Error(`Lip parent field: ${inputsResult.reason}`);
+      throw new Error(`Lip parent field: ${humanResultReason(inputsResult)}`);
     const inputs = inputsResult.value;
     const plane: IAutoMovieLoftSectionFrame = parent.axis.at(y);
     if (
@@ -53,8 +56,8 @@ export function humanHeadLipContactCreate(
       throw new Error(
         "Lip material parent requires its declared world-level X/Z chart",
       );
-    const point: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
-      AutoMovieEngineLoftSectionNative.point(inputs);
+    const point: (phase: number) => [number, number] =
+      humanCalibratedSection(AutoMovieEngineLoftSectionNative.point(inputs));
     const target: number = z - plane.origin[2];
     const lower: number = point(-Math.PI / 2)[1];
     const upper: number = point(Math.PI / 2)[1];
@@ -75,9 +78,7 @@ export function humanHeadLipContactCreate(
         : target === upper
           ? Math.PI / 2
           : (low + high) / 2;
-    const local: ReturnType<
-      ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>
-    > = AutoMovieEngineLoftSectionNative.phase(inputs)(phase);
+    const local: IAutoMovieLoftSectionPhase = humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs))(phase);
     const first: number = local.t[0] / local.t[1];
     const second: number =
       (local.tt[0] * local.t[1] - local.t[0] * local.tt[1]) / local.t[1] ** 3;

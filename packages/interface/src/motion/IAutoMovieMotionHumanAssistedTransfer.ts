@@ -22,6 +22,8 @@ export interface IAutoMovieMotionHumanAssistedTransfer {
    * times it; above 0, 0.55 s when absent, 3.85 s in all. The hands hold from
    * the `clasped` event, at twice it, to `destinationSupported`, at six times
    * it.
+   *
+   * @exclusiveMinimum 0
    */
   duration?: number;
 }

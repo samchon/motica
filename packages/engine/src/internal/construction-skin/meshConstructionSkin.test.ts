@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieSolidBody } from "@automovie/interface";
+import type { IAutoMovieSolidBody, IAutoMovieSolidMesh } from "@automovie/interface";
 
 
 import { meshConstructionSkin } from "./meshConstructionSkin";
 
 describe("meshConstructionSkin", () => {
-  const owner = (name: string) => ({ name, point: (): [number, number, number] => [0, 0, 0] });
+  const owner = (name: string): IAutoMovieSolidMesh.IOwner => ({
+    name,
+    point: () => ({ success: true, value: [0, 0, 0] }),
+  });
   const body: IAutoMovieSolidBody.IBody = {
     name: "skin",
     faces: [],

@@ -61,9 +61,9 @@ export interface IAutoMovieSubjectContribution {
   /**
    * Observation documents the building source read, carried as provenance.
    *
-   * A reading is not a design. These travel beside the building so the builder
-   * can hold each one against the bytes it claims to have observed, and they
-   * never become geometry on their own.
+   * A reading is not a design. These travel beside the building so
+   * `AutoMovieEngineArchitecture.validateDesignEvidence` can hold each citation
+   * against them, and they never become geometry on their own.
    */
   designReferences?: readonly IAutoMovieDesignReference[];
 

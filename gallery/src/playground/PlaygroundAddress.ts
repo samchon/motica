@@ -1,4 +1,4 @@
-import { AutoMovieEngineScheduleCut } from "@automovie/engine";
+import { AutoMovieEngineHumanoidSurfaceRegions, AutoMovieEngineScheduleCut } from "@automovie/engine";
 import type {
   IAutoMovieHumanForceSite,
   IAutoMovieIntent,
@@ -66,7 +66,7 @@ export namespace PlaygroundAddress {
     if (typeof value !== "object" || value === null)
       throw new Error("The address carries a composition that cannot be read");
 
-    const version: unknown = (value as { version?: unknown }).version;
+    const version: unknown = (value as IVersionedAddress).version;
     if (typeof version !== "number" || !READS.includes(version))
       throw new Error(
         `The address carries a composition of version ${String(version)}; this page reads versions ${READS.join(" and ")}`,
@@ -86,7 +86,16 @@ export namespace PlaygroundAddress {
           typeof mutual.name === "string" &&
           record(mutual.cast) &&
           record(mutual.params),
-      )
+      ) ||
+      (composition.entityMotion !== undefined &&
+        !entityMotion(composition.entityMotion)) ||
+      (composition.water !== undefined &&
+        (composition.entityMotion !== undefined ||
+          !Array.isArray(composition.water) ||
+          !composition.water.every((law: unknown): boolean =>
+            record(law) && law.name === "AutoMovieMotionWave.ocean" &&
+            token(law.subject) && record(law.params),
+          )))
     )
       throw new Error("The address carries a composition that cannot be read");
     admitForces(composition);
@@ -97,6 +106,25 @@ export namespace PlaygroundAddress {
         ? {}
         : { forces: migrateForces(composition.forces) }),
     });
+  }
+
+  /** Check the stored entity-motion envelope before preparing any law. */
+  function entityMotion(value: unknown): boolean {
+    return record(value) && numeric(value.end) && Array.isArray(value.laws) &&
+      value.laws.every((law: unknown): boolean =>
+        record(law) && token(law.name) && token(law.subject) && record(law.params),
+      ) && (value.groups === undefined || (Array.isArray(value.groups) &&
+        value.groups.every((law: unknown): boolean => record(law) && token(law.name) &&
+          Array.isArray(law.subjects) && law.subjects.every(token) && record(law.params),
+        )
+      )) && (value.water === undefined || (Array.isArray(value.water) &&
+        value.water.every((law: unknown): boolean =>
+          record(law) && token(law.name) && token(law.subject) && record(law.params),
+        ))) && (value.cloth === undefined || (record(value.cloth) &&
+          value.cloth.name === "AutoMovieMotionCloth.capsuleExchange" &&
+          token(value.cloth.subject) && token(value.cloth.capsule) &&
+          record(value.cloth.velocity) && numeric(value.cloth.velocity.x) &&
+          numeric(value.cloth.velocity.y) && numeric(value.cloth.velocity.z)));
   }
 
   /** Canonicalize cuts without changing a saved composition's other data. */
@@ -120,12 +148,83 @@ export namespace PlaygroundAddress {
   ): IPlaygroundComposition.IAction {
     return {
       ...action,
+      params: savedParams(action),
       ...(action.until === undefined
         ? {}
         : { until: savedCut(action.until) }),
       ...(action.over === undefined
         ? {}
         : { over: action.over.map(normalizeAction) }),
+    };
+  }
+
+  /**
+   * Convert the earlier stand and face-contact action inputs into current
+   * template parameters.
+   */
+  function savedParams(
+    action: IPlaygroundComposition.IAction,
+  ): IPlaygroundComposition.IAction["params"] {
+    if (action.name === "handToFace" && "contact" in action.params)
+      return savedFaceContact(action.params);
+    if (
+      action.name !== "stand" ||
+      action.params.hold !== undefined ||
+      !("seconds" in action.params)
+    )
+      return action.params;
+    const { seconds, ...params } = action.params;
+    return { ...params, hold: seconds };
+  }
+
+  /** Preserve the hand, dwell and working point of a saved face-contact task. */
+  function savedFaceContact(
+    input: IPlaygroundComposition.IAction["params"],
+  ): IPlaygroundComposition.IAction["params"] {
+    const { contact, hold, ...params } = input;
+    if (!record(contact) || (hold !== undefined && typeof hold !== "number"))
+      throw new Error("The address carries a face contact that cannot be read");
+    const { type } = contact;
+    if (type === "drink" || type === "phone") {
+      if (contact.prop !== undefined && !token(contact.prop))
+        throw new Error("The address carries a face prop that cannot be read");
+      const dwell: number = hold ?? (type === "drink" ? 1.71 : 3);
+      return {
+        ...params,
+        kind: type,
+        ...(contact.prop === undefined
+          ? { hand: params.hand ?? "right" }
+          : { prop: contact.prop }),
+        strokeSeconds: type === "drink" ? dwell : 0,
+        hold: type === "drink" ? 0 : dwell,
+      };
+    }
+    if ((type !== "touch" && type !== "cover" && type !== "wipe") || !token(contact.region))
+      throw new Error("The address carries a face contact that cannot be read");
+    const dwell: number = hold ?? (type === "wipe" ? 0.6 : type === "cover" ? 1.2 : 1);
+    // The current row names the right-hand reference even for a left action.
+    const region: string = params.hand === "left"
+      ? contact.region.replace(/(?:Left|Right)$/u, (side) => side === "Left" ? "Right" : "Left")
+      : contact.region;
+    return {
+      ...params,
+      hand: params.hand ?? "right",
+      strokeSeconds: type === "wipe" ? dwell : 0,
+      kind: {
+        type: "row",
+        row: {
+          region,
+          effector: type === "touch"
+            ? { surface: "indexTip", shape: "point" }
+            : { surface: "palm", shape: "flat" },
+          kind: type === "wipe" ? "rub" : "hold",
+          count: 1,
+          hold: type === "wipe" ? 0 : dwell,
+          tangent: "across",
+          head: 0,
+          at: "atFace",
+        },
+      },
     };
   }
 
@@ -206,7 +305,7 @@ export namespace PlaygroundAddress {
    * Whether a subject or anatomical token names something rather than empty
    * text.
    */
-  function token(value: unknown): boolean {
+  function token(value: unknown): value is string {
     return typeof value === "string" && value.trim().length !== 0;
   }
 
@@ -266,7 +365,7 @@ export namespace PlaygroundAddress {
     return forces.map(
       ({
         seconds, time, at, ...force
-      }: IAutoMovieMotionHumanForceImpulseInput & { seconds?: number }): IAutoMovieMotionHumanImpulse => ({
+      }: IAutoMovieMotionHumanForceImpulseInput & IWithoutDuration): IAutoMovieMotionHumanImpulse => ({
         ...force,
         time: time ?? seconds!,
         at: taggedSite(at),
@@ -292,6 +391,11 @@ export namespace PlaygroundAddress {
       record(value) &&
       typeof value.name === "string" &&
       record(value.params) &&
+      (value.catching === undefined ||
+        (record(value.catching) &&
+          typeof value.catching.prop === "string" &&
+          Array.isArray(value.catching.hands) &&
+          value.catching.hands.every((hand) => hand === "left" || hand === "right"))) &&
       (value.over === undefined ||
         (Array.isArray(value.over) && value.over.every(action)))
     );
@@ -326,6 +430,11 @@ export namespace PlaygroundAddress {
           value[field] === undefined || numeric(value[field]),
       ) &&
       (value.at === undefined || seconds(value.at)) &&
+      (value.water === undefined || token(value.water)) &&
+      (value.row === undefined ||
+        (record(value.row) && numeric(value.row.stroke) &&
+          numeric(value.row.driveEnd) && numeric(value.row.recoveryStart) &&
+          numeric(value.row.bladeClearance))) &&
       (value.speeds === undefined ||
         (Array.isArray(value.speeds) && value.speeds.every(numeric)))
     );
@@ -350,6 +459,11 @@ export namespace PlaygroundAddress {
     );
   }
 
+  function objectParameter(value: unknown): boolean {
+    return typeof value === "number" || typeof value === "string" ||
+      (record(value) && Object.values(value).every(objectParameter));
+  }
+
   function object(value: unknown): value is IPlaygroundComposition.IObject {
     return (
       record(value) &&
@@ -358,16 +472,14 @@ export namespace PlaygroundAddress {
       (value.kind === undefined || typeof value.kind === "string") &&
       (value.seed === undefined || typeof value.seed === "number") &&
       (value.params === undefined ||
-        (record(value.params) &&
-          Object.values(value.params).every(
-            (n: unknown): boolean =>
-              typeof n === "number" || typeof n === "string",
-          ))) &&
+        (record(value.params) && Object.values(value.params).every(objectParameter))) &&
       typeof value.x === "number" &&
       typeof value.z === "number" &&
       (value.y === undefined || typeof value.y === "number") &&
       (value.rotation === undefined || quaternion(value.rotation)) &&
       (value.trajectory === undefined || trajectory(value.trajectory)) &&
+      (value.tow === undefined || (record(value.tow) && value.trajectory === undefined &&
+        token(value.tow.leader) && token(value.tow.site))) &&
       (value.aidWalk === undefined ||
         (record(value.aidWalk) && token(value.aidWalk.subject))) &&
       (value.joints === undefined ||
@@ -382,18 +494,31 @@ export namespace PlaygroundAddress {
               ),
           ))) &&
       (value.worn === undefined ||
+        // A piece fitted to its wearer names the slot it covers; the fitting
+        // refuses a slot its kind does not cover.
         (record(value.worn) &&
           typeof value.worn.subject === "string" &&
+          typeof value.worn.slot === "string" &&
+          value.worn.bone === undefined &&
+          value.worn.offset === undefined &&
+          value.worn.contact === undefined &&
+          value.worn.hip === undefined) ||
+        (record(value.worn) &&
+          typeof value.worn.subject === "string" &&
+          value.worn.slot === undefined &&
           typeof value.worn.bone === "string" &&
           record(value.worn.offset) &&
           record(value.worn.offset.position) &&
           ["x", "y", "z"].every(
             (k: string): boolean =>
-              typeof (
-                value.worn as { offset: { position: Record<string, unknown> } }
-              ).offset.position[k] === "number",
+              typeof (value.worn as IWornPosition).offset.position[k] === "number",
           ) &&
           quaternion(value.worn.offset.rotation) &&
+          (value.worn.contact === undefined ||
+            (value.worn.hip === undefined && record(value.worn.contact) &&
+              typeof value.worn.contact.site === "string" &&
+              typeof value.worn.contact.region === "string" &&
+              Object.hasOwn(AutoMovieEngineHumanoidSurfaceRegions.TABLE, value.worn.contact.region))) &&
           (value.worn.hip === undefined ||
             (record(value.worn.hip) &&
               (value.worn.hip.side === "left" ||
@@ -404,7 +529,7 @@ export namespace PlaygroundAddress {
               record(value.worn.hip.mouth) &&
               ["x", "y", "z"].every((k: string): boolean =>
                 numeric(
-                  (value.worn as { hip: { mouth: Record<string, unknown> } })
+                  (value.worn as IWornMouth)
                     .hip.mouth[k],
                 ),
               ))))) &&
@@ -417,8 +542,67 @@ export namespace PlaygroundAddress {
               typeof (value.sheath as Record<string, unknown>)[k] === "string",
           ) &&
           typeof value.sheath.clearance === "number")) &&
+      (value.mounted === undefined ||
+        (record(value.mounted) &&
+          value.sheath === undefined &&
+          value.worn === undefined &&
+          typeof value.mounted.prop === "string" &&
+          typeof value.mounted.point === "string" &&
+          record(value.mounted.offset) &&
+          vector(value.mounted.offset.position) &&
+          quaternion(value.mounted.offset.rotation))) &&
+      (value.soft === undefined ||
+        (value.worn === undefined && value.fixed !== true &&
+          value.mounted === undefined && value.sheath === undefined &&
+          value.trajectory === undefined && value.tow === undefined &&
+          value.joints === undefined && value.aidWalk === undefined &&
+          textile(value.soft))) &&
       typeof value.yaw === "number"
     );
+  }
+
+  /** Check the saved shape and let the native solver admit the numbers. */
+  function textile(value: unknown): boolean {
+    const material = (row: unknown): row is Record<string, unknown> =>
+      record(row) && ["structural", "shear", "bend"].every((name) => numeric(row[name]));
+    return record(value) &&
+      numeric(value.columns) && numeric(value.rows) && numeric(value.friction) &&
+      (value.staff === undefined || token(value.staff)) &&
+      record(value.solver) && vector(value.solver.gravity) &&
+      ["fixedStepDuration", "drag", "iterations", "referenceSpeed", "maxSteps"].every(
+        (name) => numeric((value.solver as Record<string, unknown>)[name]),
+      ) &&
+      material(value.solver.stiffness) &&
+      (value.solver.compliance === undefined || value.solver.compliance === null ||
+        (material(value.solver.compliance) &&
+          (value.solver.compliance.dihedral === undefined ||
+            value.solver.compliance.dihedral === null ||
+            numeric(value.solver.compliance.dihedral)))) &&
+      (value.anchors === undefined ||
+        (Array.isArray(value.anchors) && value.anchors.every((anchor: unknown) =>
+          record(anchor) && token(anchor.id) && numeric(anchor.particle) &&
+          (anchor.position === null || vector(anchor.position)) &&
+          (anchor.binding === undefined || (record(anchor.binding) &&
+            vector(anchor.binding.offset) &&
+            (anchor.binding.kind === "node" && token(anchor.binding.node) ||
+              anchor.binding.kind === "actor-bone" && token(anchor.binding.actor) && token(anchor.binding.bone)))),
+        ))) &&
+      (value.colliders === undefined ||
+        (Array.isArray(value.colliders) && value.colliders.every(textileCollider)));
+  }
+
+  /** Validate the JSON shape of the solver's static and actor-bound colliders. */
+  function textileCollider(value: unknown): boolean {
+    if (!record(value) || !token(value.id)) return false;
+    switch (value.kind) {
+      case "plane": return vector(value.normal) && numeric(value.offset);
+      case "sphere": return vector(value.center) && numeric(value.radius);
+      case "box": return vector(value.min) && vector(value.max);
+      case "body-capsule":
+        return token(value.actor) && record(value.capsule) &&
+          token(value.capsule.from) && token(value.capsule.to) && numeric(value.capsule.radius);
+      default: return false;
+    }
   }
 
   /** Whether a value has the members the editor reads of a performer. */
@@ -435,5 +619,29 @@ export namespace PlaygroundAddress {
       Array.isArray(value.actions) &&
       value.actions.every(action)
     );
+  }
+
+  interface IVersionedAddress {
+    version?: unknown;
+  }
+
+  interface IWithoutDuration {
+    seconds?: number;
+  }
+
+  interface IPositionRecord {
+    position: Record<string, unknown>;
+  }
+
+  interface IWornPosition {
+    offset: IPositionRecord;
+  }
+
+  interface IMouthRecord {
+    mouth: Record<string, unknown>;
+  }
+
+  interface IWornMouth {
+    hip: IMouthRecord;
   }
 }

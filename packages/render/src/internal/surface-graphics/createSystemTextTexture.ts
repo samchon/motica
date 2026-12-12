@@ -1,4 +1,8 @@
-import type { IAutoMovieSurfaceGraphicLayerText } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
+  IAutoMovieSurfaceGraphicLayerText,
+} from "@automovie/interface";
 import * as THREE from "three";
 
 import { SYSTEM_TEXT_EM } from "./SYSTEM_TEXT_EM";
@@ -23,19 +27,35 @@ export function createSystemTextTexture(
   faceWidth: number,
   faceDepth: number,
   layer: IAutoMovieSurfaceGraphicLayerText,
-): THREE.CanvasTexture<OffscreenCanvas> {
+  path: string,
+): IAutoMovieResult<THREE.CanvasTexture<OffscreenCanvas>, IAutoMovieConstraintError, null> {
+  function refuse(
+    field: string,
+    value: unknown,
+    expected: string,
+    reason: string,
+    fix: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+    return { success: false, value: null, errors: [{
+      domain: "constraint", kind: "range", severity: "error",
+      path: `${path}.${field}`, value, expected, reason, fix,
+    }] };
+  }
   const em: number = layer.size * faceDepth;
   const width: number = (layer.width * faceWidth * SYSTEM_TEXT_EM) / em;
   const height: number = (layer.height * faceDepth * SYSTEM_TEXT_EM) / em;
   const lineHeight: number = layer.lineHeight ?? 1;
-  if (
-    [width, height, lineHeight].some(
-      (value: number): boolean => value <= 0 || value > SYSTEM_TEXT_MAX_BOX,
-    )
-  )
-    throw new Error(
+  if (em <= 0)
+    return refuse("size", layer.size, "A positive font size",
       "System surface text needs positive, bounded box and font sizes",
+      "Set a positive font size for the surface text.",
     );
+  for (const [field, value] of [["width", width], ["height", height], ["lineHeight", lineHeight]] as const)
+    if (value <= 0 || value > SYSTEM_TEXT_MAX_BOX)
+      return refuse(field, value, `A text extent within (0, ${SYSTEM_TEXT_MAX_BOX}]`,
+        "System surface text needs positive, bounded box and font sizes",
+        "Bring the text box and line spacing into the supported font scale.",
+      );
   if (typeof OffscreenCanvas === "undefined")
     throw new Error(
       "System surface text requires a browser with OffscreenCanvas",
@@ -62,14 +82,20 @@ export function createSystemTextTexture(
   for (const paragraph of layer.text.split("\n")) {
     const [first, ...rest]: string[] = paragraph.split(" ");
     let line: string = first!;
-    if (context.measureText(line).width > width)
-      throw new Error(`System text word "${line}" is wider than its box`);
+    const firstWidth: number = context.measureText(line).width;
+    if (firstWidth > width)
+      return refuse("text", { word: line, width: firstWidth }, `A word at most ${width} px wide at the measuring em`,
+        `System text word "${line}" is wider than its box`,
+        "Widen the box, reduce the font size or shorten the word.");
     for (const word of rest) {
       const joined: string = `${line} ${word}`;
       if (context.measureText(joined).width <= width) line = joined;
       else {
-        if (context.measureText(word).width > width)
-          throw new Error(`System text word "${word}" is wider than its box`);
+        const wordWidth: number = context.measureText(word).width;
+        if (wordWidth > width)
+          return refuse("text", { word, width: wordWidth }, `A word at most ${width} px wide at the measuring em`,
+            `System text word "${word}" is wider than its box`,
+            "Widen the box, reduce the font size or shorten the word.");
         lines.push(line);
         line = word;
       }
@@ -87,9 +113,11 @@ export function createSystemTextTexture(
   }
   const lineSize: number = ascent + descent;
   const pitch: number = lineSize * lineHeight;
-  if (lineSize + (lines.length - 1) * pitch > height)
-    throw new Error(
+  const occupiedHeight: number = lineSize + (lines.length - 1) * pitch;
+  if (occupiedHeight > height)
+    return refuse("text", { lines: lines.length, height: occupiedHeight }, `Text at most ${height} px high at the measuring em`,
       `System text's ${lines.length} lines are taller than its box`,
+      "Increase the box height or reduce the font size, line spacing, or line count.",
     );
 
   const align: "start" | "center" | "end" = layer.align ?? "start";
@@ -111,5 +139,5 @@ export function createSystemTextTexture(
   );
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.flipY = false;
-  return texture;
+  return { success: true, value: texture };
 }

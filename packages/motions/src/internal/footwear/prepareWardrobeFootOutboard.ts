@@ -2,6 +2,7 @@ import {
   AutoMovieEngineMath,
   AutoMovieEnginePhysics,
   AutoMovieEngineRigidTransform,
+  AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -14,6 +15,7 @@ import type {
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
+import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../body-kinematics/HUMAN_ARM_TRAJECTORY_TOLERANCE";
 import { prepareHumanColliderPlacementPlace } from "../collider-placement/prepareHumanColliderPlacementPlace";
 
 /** Read the upper-arm center's lateral clearance from the posed working leg. */
@@ -22,7 +24,7 @@ export function prepareWardrobeFootOutboard(
   side: AutoMovieHumanSide,
   shoulder: IAutoMovieVector3,
   outward: IAutoMovieVector3,
-): (posture: IAutoMovieMotionHumanPosture) => number {
+): (posture: IAutoMovieMotionHumanPosture, wrist: IAutoMovieVector3) => number {
   const thigh: AutoMovieHumanoidBone = `${side}UpperLeg`;
   const shank: AutoMovieHumanoidBone = `${side}LowerLeg`;
   const requested: readonly AutoMovieHumanoidBone[] = [thigh, shank];
@@ -41,16 +43,22 @@ export function prepareWardrobeFootOutboard(
   const place = prepareHumanColliderPlacementPlace(segments, ({ shapes }) =>
     shapes.map(AutoMovieEnginePhysics.preparePhysicalShapeBounds),
   );
-  return (posture): number => {
+  const upperShare = body.measure.upperArm / (body.measure.upperArm + body.measure.forearm);
+  return (posture, wrist): number => {
     let outside: number = 0;
     for (const { pose, prepared } of place(read(resolve(posture).pose))) {
       const frame: IAutoMovieRigidTransform = lateral(pose);
       for (const bounds of prepared)
         outside = Math.max(
           outside,
-          bounds(frame).max.x + body.measure.upperArmRadius,
+          bounds(frame).max.x + body.measure.upperArmRadius + HUMAN_ARM_TRAJECTORY_TOLERANCE / 1000,
         );
     }
-    return outside;
+    const wristOffset = AutoMovieEngineVector3.dot(
+      AutoMovieEngineVector3.subtract(wrist, shoulder), outward,
+    );
+    // Set the shoulder far enough out for the inward shoulder–wrist chord at
+    // the upper arm's share of the reach. The arm fit still checks true poses.
+    return outside + Math.max(0, outside - wristOffset) * upperShare / (1 - upperShare);
   };
 }

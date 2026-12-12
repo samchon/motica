@@ -1,7 +1,8 @@
 import type {
   IAutoMovieMotionTrajectory,
-  IAutoMovieMotionVehicleDriveFailure,
 } from "@automovie/interface";
+
+import { refuseVehicleDriveError, type VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 /**
  * A bend tighter than the root's distance to the axle the turn centre lies
@@ -10,16 +11,15 @@ import type {
 export function admitVehicleRadius(
   rear: number,
   trajectory: IAutoMovieMotionTrajectory.IPlan,
-): IAutoMovieMotionVehicleDriveFailure | null {
+): VehicleDriveRefusal | null {
   for (const bend of trajectory.bends)
     if (bend.radius < rear)
-      return {
-        success: false,
+      return refuseVehicleDriveError({
         axis: bend.radiusField,
         value: bend.radius,
-        feasible: { type: "range", minimum: rear, maximum: null, unit: "m" },
+        feasible: { kind: "range", minimum: rear, maximum: null, unit: "m" },
         reason: `a ${bend.radius} m bend at ${bend.time} s is tighter than the ${rear} m from the vehicle's root to its axle`,
         fix: "widen the bend",
-      };
+      });
   return null;
 }

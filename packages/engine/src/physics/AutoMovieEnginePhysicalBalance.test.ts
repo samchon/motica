@@ -40,6 +40,7 @@ import {
   PhysicalSupportFixtures,
 } from "../internal/test/engine/PhysicalSupportFixtures";
 import { PhysicalTolerance } from "../internal/test/engine/PhysicalTolerance";
+import { requirePhysicalSimulationFixture } from "../internal/test/engine/requirePhysicalSimulationFixture";
 
 /** Rectangular support geometry and declared timing, without a species name. */
 function supports(count: number): IAutoMovieFootfallPattern {
@@ -450,11 +451,7 @@ describe("AutoMovieEnginePhysicalBalance.preparePlanTargets", (): void => {
     floorTargets = tilt(floorTargets, planted[0]!, 6);
     floorTargets = tilt(floorTargets, planted[1]!, -5);
     const original: string = JSON.stringify({ goals, pattern });
-    const fitted: ReturnType<
-      ReturnType<
-        typeof AutoMovieEnginePhysics.preparePlanPhysicalFloorSupportTargets
-      >
-    > = AutoMovieEnginePhysics.preparePlanPhysicalFloorSupportTargets({
+    const fitted = requirePhysicalSimulationFixture(AutoMovieEnginePhysics.preparePlanPhysicalFloorSupportTargets({
       profile,
       pattern,
       floor: plane,
@@ -469,7 +466,7 @@ describe("AutoMovieEnginePhysicalBalance.preparePlanTargets", (): void => {
       endpointHeights: Object.fromEntries(
         planted.map((bone: string): [string, number] => [bone, goals[bone]!.y]),
       ),
-    });
+    }));
 
     const geometry: IAutoMoviePreparePhysicalGeometry.IQueries =
       await AutoMovieEnginePhysicalGeometry.prepare();
@@ -509,24 +506,18 @@ describe("AutoMovieEnginePhysicalBalance.preparePlanTargets", (): void => {
         };
       },
     );
-    const contacted: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = contact(bounds);
+    const contacted = requirePhysicalSimulationFixture(contact(bounds));
     const invalid: IAutoMoviePhysicalPointBound = {
       ...bounds[0]!,
       minimum: bounds[0]!.minimum! + 2,
       maximum: undefined,
     };
-    const missed: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = contact([invalid]);
+    const missed = requirePhysicalSimulationFixture(contact([invalid]));
 
     const elevated: Poses = translated(0.0004);
     const limb: IAutoMovieFootfallPattern["limbs"][number] = pattern.limbs[0]!;
     const elevatedGoal: IAutoMovieVector3 = { ...elevated[limb.bone]!.position };
-    const elevatedFit: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysicalBalance.preparePlanTargets>
-    > = AutoMovieEnginePhysicalBalance.preparePlanTargets({
+    const elevatedFit = requirePhysicalSimulationFixture(AutoMovieEnginePhysicalBalance.preparePlanTargets({
       profile,
       pattern: {
         ...pattern,
@@ -542,7 +533,7 @@ describe("AutoMovieEnginePhysicalBalance.preparePlanTargets", (): void => {
       targets: elevated,
       goals: { [limb.bone]: { ...elevatedGoal } },
       planted: [limb.bone],
-    });
+    }));
 
     const findings: string[] = [];
     const observations: {

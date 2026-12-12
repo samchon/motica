@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { resolve } from "../../ensemble/human-ensemble-members/resolve";
 import { travelSpeeds } from "./travelSpeeds";
 
@@ -39,13 +40,13 @@ describe("travelSpeeds", async () => {
   function members(...hips: number[]): IAutoMovieMotionHumanEnsemble.IMember[] {
     return hips.map(
       (hipHeight: number, index: number): IAutoMovieMotionHumanEnsemble.IMember =>
-        resolve({
+        requireMotionValue(resolve({
           id: "squad",
           seed: "s",
           count: 1,
           bodies: [{ ...base, measure: { ...base.measure, hipHeight } }],
           places: [{ at: { x: index, y: 0, z: 0 }, yaw: 0 }],
-        }).members[0]!,
+        })).members[0]!,
     );
   }
   test("walks and runs at a Froude speed, so four times the leg goes twice as fast", () => {

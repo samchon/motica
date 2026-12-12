@@ -1,18 +1,20 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanoidBone,
-  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBindPartner,
   IAutoMovieMotionHumanBindPartnerLink,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { partner as admitHumanBindingPartner } from "../law/admit-human-binding/partner";
 import { planDressPartner } from "./planDressPartner";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Bind another performer with a held restraint: handcuffs closed on a wrist and
@@ -32,12 +34,12 @@ import { planDressPartner } from "./planDressPartner";
  */
 export function bindPartner(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBindPartner>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const link: IAutoMovieMotionHumanBindPartnerLink = admitHumanBindingPartner(
     context.params.link,
   );
   if (link.slack < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "link.slack",
       value: link.slack,
@@ -48,24 +50,28 @@ export function bindPartner(
     context.performer(context.params.partner).body.surfaces.regions;
   const worn: AutoMovieHumanoidBone = regions[context.params.region].bone;
   if (link.type === "region" && regions[link.region].bone === worn)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "link.region",
       value: link.region,
       reason: "the linked region lies on the bone the restraint is worn on",
       fix: "link a region of another limb, such as the other wrist",
     });
-  const to: IAutoMovieMotionFrameTarget =
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
     link.type === "region"
-      ? {
+      ? { success: true, value: {
           type: "link",
           entity: context.params.partner,
           link: regions[link.region].bone,
-        }
+        } }
       : AutoMovieMotionHumanFrame.of(context, { target: link.target });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...planDressPartner(context, { to, length: link.slack }),
+  if (!target.success) return target;
+  const planned: ReturnType<typeof planDressPartner> = planDressPartner(context, { to: target.value, length: link.slack });
+  if (!planned.success) return withContactWarnings(planned, target);
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...planned.value,
     family: "bindPartner",
     interrupts: {},
   });
+  return withContactWarnings(prepared, target, planned);
 }

@@ -8,6 +8,9 @@ export interface IHumanToolWork {
    */
   on: IAutoMovieVector3;
 
+  /** Outward unit normal of an explicitly oriented work surface, in world axes. */
+  normal?: IAutoMovieVector3;
+
   /**
    * A stir's circle radius, metres; 0 for the other kinds.
    */

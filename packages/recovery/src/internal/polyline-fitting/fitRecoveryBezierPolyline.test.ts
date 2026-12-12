@@ -6,6 +6,8 @@ import type {
   IAutoMoviePolylineFitInput,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
+
 import { fitRecoveryBezierPolyline } from "./fitRecoveryBezierPolyline";
 
 describe("fitRecoveryBezierPolyline", (): void => {
@@ -30,12 +32,12 @@ describe("fitRecoveryBezierPolyline", (): void => {
     input: IAutoMoviePolylineFitInput,
   ): { fit: IAutoMoviePolylineFit; spans: [number, number, number][] } {
     const spans: [number, number, number][] = [];
-    const fit: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(
+    const fit: IAutoMoviePolylineFit = requireRecoveryValue(fitRecoveryBezierPolyline(
       input,
       (span: number, first: number, last: number): void => {
         spans.push([span, first, last]);
       },
-    );
+    ));
     return { fit, spans };
   }
 
@@ -47,12 +49,12 @@ describe("fitRecoveryBezierPolyline", (): void => {
   }
 
   test("fits a straight three-millimetre path in one span with thirds as handles", (): void => {
-    const fit: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(
+    const fit: IAutoMoviePolylineFit = requireRecoveryValue(fitRecoveryBezierPolyline(
       path([
         [0, 0, 0],
         [3, 0, 0],
       ]),
-    );
+    ));
     // Two points leave the handle equations singular, so each handle is a third of the chord.
     assert.deepEqual(fit.curve.spans, [
       [
@@ -84,13 +86,12 @@ describe("fitRecoveryBezierPolyline", (): void => {
     ];
     for (const [input, diagnostic] of refusals) {
       let observations: number = 0;
-      assert.throws(
-        () =>
-          fitRecoveryBezierPolyline(input, (): void => {
-            observations++;
-          }),
-        diagnostic,
-      );
+      const result = fitRecoveryBezierPolyline(input, (): void => {
+        observations++;
+      });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.match(result.errors[0]!.reason, diagnostic);
       assert.equal(observations, 0);
     }
   });
@@ -152,10 +153,21 @@ describe("fitRecoveryBezierPolyline", (): void => {
   });
 
   test("refuses a curved path that needs more spans than the budget", (): void => {
-    assert.throws(
-      () => fitRecoveryBezierPolyline(path(quarterCircle(9), { toleranceMm: 0.001, maxSpans: 1 })),
-      /Fitted span budget exhausted/u,
-    );
+    const result = fitRecoveryBezierPolyline(path(quarterCircle(9), { toleranceMm: 0.001, maxSpans: 1 }));
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.match(result.errors[0]!.reason, /Fitted span budget exhausted/u);
+  });
+
+  test("preserves only the fitted prefix when a later corner span spends the budget", (): void => {
+    const points: AutoMovieVector3Tuple[] = [[5, 0, 0], ...quarterCircle(9)];
+    const result = fitRecoveryBezierPolyline(path(points, { corners: [1], toleranceMm: 0.001, maxSpans: 2 }));
+    assert.ok(!result.success && result.value !== null);
+    assert.equal(result.errors[0]?.path, "$input.maxSpans");
+    assert.equal(result.value.curve.closed, false);
+    assert.equal(result.value.toleranceMet, false);
+    assert.equal(result.value.curve.spans.length, 1);
+    assert.deepEqual(result.value.curve.spans[0]?.[3], points[1]);
   });
 
   test("parameterizes by centripetal distance when asked", (): void => {
@@ -165,12 +177,12 @@ describe("fitRecoveryBezierPolyline", (): void => {
       [5, 0, 0],
     ];
     const parameters: number[][] = [];
-    fitRecoveryBezierPolyline(
+    requireRecoveryValue(fitRecoveryBezierPolyline(
       path(points, { parameterization: "centripetal", toleranceMm: 10 }),
       (_span: number, _first: number, _last: number, u: readonly number[]): void => {
         parameters.push([...u]);
       },
-    );
+    ));
     // Square roots of the 1 mm and 4 mm chords: 1 / (1 + 2); the loose tolerance admits the first fit.
     assert.ok(Math.abs(parameters[0]![1]! - 1 / 3) <= 1e-12);
     assert.equal(parameters[0]![0], 0);

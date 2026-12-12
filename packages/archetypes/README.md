@@ -14,7 +14,9 @@ Make a dining chair and read where its seat is.
 import { AutoMovieArchetypeSeat } from "@automovie/archetypes";
 
 const chair = AutoMovieArchetypeSeat.create({ kind: "dining" }, 31);
-const seat = chair.affordance("seat").frame;
+if (chair.success) {
+  const seat = chair.value.affordance("seat").frame;
+}
 ```
 
 The seed draws the dimensions the parameters leave free, so the same parameters and seed make the same chair.

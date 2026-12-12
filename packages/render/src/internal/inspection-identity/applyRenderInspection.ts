@@ -370,6 +370,8 @@ export function applyRenderInspection(
     const shade: IApplyInspectionShade = applyInspectionShade({
       scene,
       shade: request.shade,
+      depth: request.depth,
+      pose: request.pose,
     });
     undo.push(shade.restore);
 

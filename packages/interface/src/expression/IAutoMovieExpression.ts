@@ -16,7 +16,12 @@ export interface IAutoMovieExpression {
   /** Coarse emotion, viseme or eye intent. */
   preset: AutoMovieExpressionPreset;
 
-  /** How strongly `preset` applies, in `[0, 1]`. */
+  /**
+   * How strongly `preset` applies, in `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   intensity: number;
 
   /**

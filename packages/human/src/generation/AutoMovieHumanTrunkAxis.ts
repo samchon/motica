@@ -1,8 +1,9 @@
 import type {
   IAutoMovieHumanTrunkAxis,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkAxisCreate } from "../internal/trunk/trunk-axis/humanTrunkAxisCreate";
@@ -49,7 +50,7 @@ export namespace AutoMovieHumanTrunkAxis {
     back: IAutoMovieViewPart.IOutline,
     radius: IAutoMovieViewPart.IOutline,
     ends: IAutoMovieViewOutline.IEnds,
-  ): IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult> {
+  ): IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult, IAutoMovieGeometryError, null> {
     return humanTrunkAxisCreate(back, radius, ends);
   }
 }

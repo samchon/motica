@@ -6,11 +6,15 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieConstraintError,
   IAutoMovieFilmOptics,
   IAutoMovieFont,
+  IAutoMovieGeometryError,
   IAutoMovieModel,
   IAutoMovieModelPart,
+  IAutoMovieResult,
   IAutoMovieSurfaceGraphicLayerFeed,
+  IAutoMovieSurfaceGraphicLayerImage,
   IAutoMovieSurfaceGraphicTrack,
 } from "@automovie/interface";
 import * as THREE from "three";
@@ -55,13 +59,12 @@ import { surfaceGraphicImageKey } from "./surfaceGraphicImageKey";
  *
  * @param props The shot, scene, model registry and mounted model lookup.
  * @returns A shot-owned graphics handle. Dispose it when the shot retires.
- * @throws When a listed font cannot decode or a track lacks its mounted
- *   model, a sized surface, its rigid carrier or a required image. Resources
- *   already created are released on refusal.
+ * A refusal keeps independently mounted tracks. Missing host bindings and
+ * unsupported image resources can throw and release the acquired resources.
  */
 export async function prepare(
   props: IAutoMovieRenderPrepareSurfaceGraphicsProps,
-): Promise<IAutoMovieRenderSurfaceGraphicsObject> {
+): Promise<IAutoMovieResult<IAutoMovieRenderSurfaceGraphicsObject, IAutoMovieConstraintError | IAutoMovieGeometryError, IAutoMovieRenderSurfaceGraphicsObject | null>> {
   const tracks: readonly IAutoMovieSurfaceGraphicTrack[] =
     props.shot.surfaceGraphics ?? [];
   const models: Map<string, IAutoMovieModel> = new Map(
@@ -82,7 +85,9 @@ export async function prepare(
   const textures: Map<string, THREE.Texture> = new Map();
   const roots: THREE.Group[] = [];
   const keyGroups: THREE.Group[][] = [];
+  const activeTracks: IAutoMovieSurfaceGraphicTrack[] = [];
   const feeds: ISurfaceGraphicFeed[] = [];
+  const errors: (IAutoMovieConstraintError | IAutoMovieGeometryError)[] = [];
 
   // Whether the feed targets hold display-encoded pictures from the film
   // response stage, which their materials decode, or plain linear light.
@@ -99,18 +104,14 @@ export async function prepare(
   }
 
   try {
-    // Every listed font decodes before anything is built, so a font the
-    // decoder refuses refuses the shot before any frame is drawn.
-    const fonts: Map<string, IAutoMovieFont> =
-      (props.shot.fonts ?? []).length === 0
-        ? new Map()
-        : await decodeFontSources({
-            sources: props.shot.fonts!,
-            ...(props.readFontAsset === undefined
-              ? {}
-              : { readAsset: props.readFontAsset }),
-          });
-    for (const track of tracks) {
+    const decoded: Awaited<ReturnType<typeof decodeFontSources>> = await decodeFontSources({
+      sources: props.shot.fonts ?? [],
+      ...(props.readFontAsset === undefined ? {} : { readAsset: props.readFontAsset }),
+    });
+    if (!decoded.success) errors.push(...decoded.errors);
+    const fonts: Map<string, IAutoMovieFont> = decoded.value ?? new Map();
+    for (const [trackIndex, track] of tracks.entries()) {
+      const path: string = `$input.shot.surfaceGraphics[${trackIndex}]`;
       const label: string =
         AutoMovieEngineRenderNode.autoMovieSurfaceGraphicNodeName(
           track.node,
@@ -127,16 +128,32 @@ export async function prepare(
       ).find(
         (entry: IAutoMovieAffordance): boolean => entry.id === track.surface,
       );
-      if (model === undefined || object === undefined)
+      if (model === undefined) {
+        errors.push({
+          domain: "constraint", kind: "type", severity: "error",
+          path: `${path}.node`, value: track.node,
+          expected: "A scene node naming a declared model",
+          reason: `Surface graphic "${label}" has no declared prop model`,
+          fix: "Name a staged model that carries the graphic's reading surface.",
+        });
+        continue;
+      }
+      if (object === undefined)
         throw new Error(`Surface graphic "${label}" has no mounted prop model`);
       if (
         surface?.kind !== "surface" ||
         surface.width! <= 0 ||
         surface.depth! <= 0
-      )
-        throw new Error(
-          `Surface graphic "${label}" names no sized "surface" affordance of model "${model.id}"`,
-        );
+      ) {
+        errors.push({
+          domain: "constraint", kind: "type", severity: "error",
+          path: `${path}.surface`, value: track.surface,
+          expected: "A model surface with a positive width and depth.",
+          reason: `Surface graphic "${label}" names no sized "surface" affordance of model "${model.id}"`,
+          fix: "Name a sized surface on the intended prop model.",
+        });
+        continue;
+      }
 
       const carrier: IAutoMovieModelPart | undefined =
         AutoMovieEngineAffordanceArticulation.surfaceCarrier(
@@ -157,24 +174,21 @@ export async function prepare(
 
       // Decode each distinct image the track's layers name, model-scoped for
       // carried images, path-scoped for project assets.
+      const images: Map<string, IAutoMovieSurfaceGraphicLayerImage> = new Map();
       for (const key of track.keys)
-        for (const layer of key.graphic.layers)
-          if (layer.kind === "image") {
-            const id: string = surfaceGraphicImageKey(model, layer.asset);
-            if (!textures.has(id)) {
-              const texture: THREE.Texture = await loadSurfaceGraphicImage(
-                model,
-                layer,
-                label,
-                props,
-              );
-              textures.set(id, texture);
-              // Surface images are sRGB with their first row at v = 0.
-              texture.colorSpace = THREE.SRGBColorSpace;
-              texture.flipY = false;
-              texture.needsUpdate = true;
-            }
-          }
+        for (const layer of key.graphic.layers) {
+          if (layer.kind !== "image") continue;
+          const id: string = surfaceGraphicImageKey(model, layer.asset);
+          if (!textures.has(id) && !images.has(id)) images.set(id, layer);
+        }
+      for (const [id, layer] of images) {
+        const texture: THREE.Texture = await loadSurfaceGraphicImage(model, layer, label, props);
+        textures.set(id, texture);
+        // Surface images are sRGB with their first row at v = 0.
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false;
+        texture.needsUpdate = true;
+      }
 
       const root: THREE.Group = new THREE.Group();
       root.name = label;
@@ -188,11 +202,12 @@ export async function prepare(
       lifted.position.y = SURFACE_GRAPHIC_LIFT;
       root.add(lifted);
       const groups: THREE.Group[] = track.keys.map(
-        (key: IAutoMovieSurfaceGraphicTrack["keys"][number]): THREE.Group => {
+        (key: IAutoMovieSurfaceGraphicTrack["keys"][number], keyIndex: number): THREE.Group => {
           const made: ISurfaceGraphicFeed[] = [];
           const meshes: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
-          const group: THREE.Group = buildSurfaceGraphicKey({
+          const built: ReturnType<typeof buildSurfaceGraphicKey> = buildSurfaceGraphicKey({
             graphic: key.graphic,
+            path: `${path}.keys[${keyIndex}].graphic`,
             feed: (layer: IAutoMovieSurfaceGraphicLayerFeed): THREE.Texture => {
               // As wide as the box's aspect on the face, `pixels` high, by the
               // rule the render inventory counts the target with.
@@ -235,16 +250,11 @@ export async function prepare(
               : { outline: surface.outline }),
             image: (asset: string): THREE.Texture =>
               textures.get(surfaceGraphicImageKey(model, asset))!,
-            font: (id: string): IAutoMovieFont => {
-              const font: IAutoMovieFont | undefined = fonts.get(id);
-              if (font === undefined)
-                throw new Error(
-                  `Surface graphic "${label}" names font "${id}", which the shot does not list`,
-                );
-              return font;
-            },
+            font: (id: string): IAutoMovieFont | undefined => fonts.get(id),
             owned,
           });
+          if (!built.success) errors.push(...built.errors);
+          const group: THREE.Group = built.value;
           made.forEach((feed: ISurfaceGraphicFeed, index: number): void => {
             feed.mesh = meshes[index]!;
             feed.group = group;
@@ -261,6 +271,7 @@ export async function prepare(
       parent.add(root);
       roots.push(root);
       keyGroups.push(groups);
+      activeTracks.push(track);
     }
   } catch (error) {
     release();
@@ -268,13 +279,13 @@ export async function prepare(
   }
 
   let disposed: boolean = false;
-  return {
+  const mounted: IAutoMovieRenderSurfaceGraphicsObject = {
     apply: (seconds: number): void => {
       if (seconds < 0 || seconds >= props.shot.duration)
         throw new RangeError(
           `Surface graphics sample ${seconds} s must be inside the shot`,
         );
-      tracks.forEach(
+      activeTracks.forEach(
         (track: IAutoMovieSurfaceGraphicTrack, index: number): void => {
           const shown: number = AutoMovieEnginePractical.sampleSurfaceGraphicKey(
             track,
@@ -360,4 +371,7 @@ export async function prepare(
       release();
     },
   };
+  return errors.length === 0
+    ? { success: true, value: mounted }
+    : { success: false, value: roots.length === 0 ? null : mounted, errors };
 }

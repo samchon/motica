@@ -9,19 +9,21 @@ export function createConstructionLocalScaleMinorant(
   certifyColumn: IAutoMovieConstructionLocalScaleMinorant.Certify,
 ): IAutoMovieConstructionLocalScaleMinorant.IResult {
   if (lastField.length === 0)
-    return createConstructionLocalScaleMinorantRefuse("input-field", null, "the field has no columns");
+    return createConstructionLocalScaleMinorantRefuse("input-field", null, "the field has no columns", lastField);
   for (let index: number = 0; index < lastField.length; ++index)
     if (lastField[index]! <= 0 || lastField[index]! > 1)
       return createConstructionLocalScaleMinorantRefuse(
         "input-field",
         index,
         "the field value must be in (0, 1]",
+        lastField[index],
       );
   if (forwardCaps.length === 0)
     return createConstructionLocalScaleMinorantRefuse(
       "input-cap",
       null,
       "the field has no admitted forward constraints",
+      forwardCaps,
     );
   const caps: Map<number, IAutoMovieConstructionLocalScaleMinorant.ICap> =
     new Map<number, IAutoMovieConstructionLocalScaleMinorant.ICap>();
@@ -31,24 +33,28 @@ export function createConstructionLocalScaleMinorant(
         "input-cap",
         null,
         "a forward index is not an integer in the field",
+        cap.index,
       );
     if (caps.has(cap.index))
       return createConstructionLocalScaleMinorantRefuse(
         "input-cap",
         cap.index,
         "the forward index is duplicated",
+        cap.index,
       );
     if (cap.factor <= 0 || cap.factor > 1)
       return createConstructionLocalScaleMinorantRefuse(
         "input-cap",
         cap.index,
         "the admitted factor must be in (0, 1]",
+        cap.factor,
       );
     if (cap.logarithm > 0)
       return createConstructionLocalScaleMinorantRefuse(
         "input-cap",
         cap.index,
         "the logarithmic upper bound must be nonpositive",
+        cap.logarithm,
       );
     caps.set(cap.index, cap);
   }
@@ -57,7 +63,7 @@ export function createConstructionLocalScaleMinorant(
   // actual geometry before using its numeric constraint as a certificate.
   for (const cap of forwardCaps) {
     const reason: string | null = certifyColumn(cap.index, cap.factor, true);
-    if (reason !== null) return createConstructionLocalScaleMinorantRefuse("held-certificate", cap.index, reason);
+    if (reason !== null) return createConstructionLocalScaleMinorantRefuse("held-certificate", cap.index, reason, cap.factor);
   }
   let ratio: number = 1;
   let violated: boolean = false;
@@ -71,6 +77,7 @@ export function createConstructionLocalScaleMinorant(
         "ratio",
         cap.index,
         "the violated-cap ratio is not in (0, 1]",
+        quotient,
       );
     if (quotient < ratio) {
       ratio = quotient;
@@ -85,6 +92,7 @@ export function createConstructionLocalScaleMinorant(
       "alpha",
       null,
       "the single attenuation candidate is not in (0, 1]",
+      alpha,
     );
   const field: number[] = [];
   for (let index: number = 0; index < lastField.length; ++index) {
@@ -94,6 +102,7 @@ export function createConstructionLocalScaleMinorant(
         "candidate-field",
         index,
         "the attenuated factor is not in (0, 1]",
+        factor,
       );
     const cap: IAutoMovieConstructionLocalScaleMinorant.ICap | undefined =
       caps.get(index);
@@ -103,12 +112,14 @@ export function createConstructionLocalScaleMinorant(
           "candidate-cap",
           index,
           "the attenuated factor exceeds its admitted factor",
+          factor,
         );
       if (Math.log(factor) > cap.logarithm)
         return createConstructionLocalScaleMinorantRefuse(
           "candidate-log",
           index,
           "the attenuated logarithm exceeds its existing upper bound",
+          factor,
         );
     }
     field.push(factor);
@@ -123,7 +134,7 @@ export function createConstructionLocalScaleMinorant(
       caps.has(index),
     );
     if (reason !== null)
-      return createConstructionLocalScaleMinorantRefuse("candidate-certificate", index, reason);
+      return createConstructionLocalScaleMinorantRefuse("candidate-certificate", index, reason, field[index]);
   }
-  return { success: true, field, alpha, limitingIndices };
+  return { success: true, value: { field, alpha, limitingIndices } };
 }

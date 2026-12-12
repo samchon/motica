@@ -22,12 +22,17 @@ export namespace IAutoMovieMotionHumanChiSau {
     /**
      * Roll cycles, a whole number of at least 1; 4 when absent, each
      * `chiSau.CYCLE` (1.2 s, provisional), so 4.8 s of rolling.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 
     /**
      * The drill's seconds, positive; the cycles at the provisional cycle length
      * when absent.
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }

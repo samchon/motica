@@ -1,7 +1,9 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -22,14 +24,14 @@ import { HOUSEHOLD_END_CUT } from "../household-placement/HOUSEHOLD_END_CUT";
  */
 export function prepareHumanDishWash(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHousehold.IWashDish>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     sponge, side, dish, contact, far, clear, approachSeconds, outSeconds,
     backSeconds, liftSeconds,
   }: AutoMovieMotionHumanHousehold.IWashDish = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "scrubStart" | "scrubTurn" | "scrubEnd" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approachSeconds, fixed: true, event: false },
       { name: "scrubStart", length: outSeconds, fixed: true },
@@ -37,7 +39,11 @@ export function prepareHumanDishWash(
       { name: "scrubEnd", length: liftSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "scrubStart" | "scrubTurn" | "scrubEnd" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -56,5 +62,5 @@ export function prepareHumanDishWash(
     ],
     decisive: "scrubStart",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), timing);
 }

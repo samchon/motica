@@ -18,44 +18,43 @@ import { readMp4TrackClock } from "./readMp4TrackClock";
 import { readMp4TrackEdits } from "./readMp4TrackEdits";
 import { readMp4TrackHandler } from "./readMp4TrackHandler";
 
-/** Read picture and sound metadata from an MP4 file header. */
+/**
+ * Read the picture and sound facts a delivery profile is checked against from
+ * an MP4 file's own boxes, as ISO/IEC 14496-12 and 14496-14 lay them out.
+ *
+ * The video probe comes from the one `vide` track: `ftyp` brands; the `avc1`
+ * sample entry's coded raster with its `pasp` and `nclx` `colr` children; the
+ * track header's 16.16 display raster and matrix; the movie, track and media
+ * clocks and the edit list; and the sample timing from `stts` and `ctts`. A
+ * sample table with more than one sample duration is reported with duration 0,
+ * which the profile refuses as not constant. Composition times are decode times
+ * plus the `ctts` offsets, and the first and last are their minimum and
+ * maximum. `color.resolved` is `srgb` only when the `nclx` code points equal
+ * `srgb`, the sRGB identity the caller passes from `render`, so the probe and
+ * the profile read one definition.
+ *
+ * The audio probe comes from the one `soun` track, or is `null` when the file
+ * has none: the sample entry's channel count and rate, for an `mp4a` entry the
+ * `esds` AudioSpecificConfig's object type, rate and channel configuration, the
+ * clocks and the edit list, with the priming samples taken as a single edit's
+ * media time. Another sample entry is reported by its type with a zero
+ * AudioSpecificConfig, which the profile refuses.
+ *
+ * @param file The file's `ftyp` and `moov` payloads; only these headers are
+ *   read.
+ * @param srgb The H.273 code points that spell sRGB
+ *   (`AutoMovieRenderMp4SrgbColour`).
+ * @returns The video facts, and the audio facts or `null`.
+ * @throws Naming the box, when the file has no movie box, no video track, a
+ *   second track of one kind, a video track that is not `avc1` or a malformed
+ *   or truncated box.
+ * @see https://www.iso.org/standard/85596.html
+ * @see https://www.iso.org/standard/79110.html
+ */
 export function readMp4DeliveryProbe(
   { fileType, movie }: IMp4File,
   srgb: Readonly<IAutoMovieProductionVideoProfile["color"]>,
 ): IAutoMovieCliDeliveryProbe {
-  /*
-   * Read the picture and sound facts a delivery profile is checked against from
-   * an MP4 file's own boxes, as ISO/IEC 14496-12 and 14496-14 lay them out.
-   *
-   * The video probe comes from the one `vide` track: `ftyp` brands; the `avc1`
-   * sample entry's coded raster with its `pasp` and `colr` children; the track
-   * header's 16.16 display raster and matrix; the movie, track and media clocks
-   * and the edit list; and the sample timing from `stts` and `ctts`. A sample
-   * table with more than one sample duration is reported with duration 0, which
-   * the profile refuses as not constant. Composition times are decode times plus
-   * the `ctts` offsets, and the first and last are their minimum and maximum.
-   * `color.resolved` is `srgb` only when the `nclx` code points equal `srgb`, the
-   * sRGB identity the caller passes from `render`, so the probe and the profile
-   * read one definition.
-   *
-   * The audio probe comes from the one `soun` track, or is `null` when the file
-   * has none: the `mp4a` sample entry's channel count and rate, the `esds`
-   * AudioSpecificConfig's object type, rate and channel configuration, the clocks
-   * and the edit list, with the priming samples taken as a single edit's media
-   * time.
-   * ://www.iso.org/standard/85596.html
-   * ://www.iso.org/standard/79110.html
-   *
-   * It throws naming the box when the file has no movie box, no video track, a
-   * second track of one kind, a video track that is not `avc1` or a malformed or
-   * truncated box.
-   * Parameter path: The encoded delivery file; only its headers are read.
-   * Parameter srgb: The H.273 code points that spell sRGB
-   * (`AutoMovieRenderMp4SrgbColour`).
-   * Returns: The video facts and the audio facts or `null`.
-   * @see https://www.iso.org/standard/85596.html
-   * @see https://www.iso.org/standard/79110.html
-   */
   if (movie === undefined) throw new Error("the file has no moov box");
   const root: IMp4Box = {
     type: "moov",
@@ -214,7 +213,10 @@ function readVideo(
   for (let k: number = 0; k < 9; k++)
     matrix.push(movie.readInt32BE(readMp4Field(header, matrixAt + k * 4, 4)));
 
-  const samples = readMp4SampleTiming(movie, timing.table);
+  const samples: ReturnType<typeof readMp4SampleTiming> = readMp4SampleTiming(
+    movie,
+    timing.table,
+  );
   const container: IAutoMovieProductionVideoProbe["color"]["container"] =
     colour === undefined
       ? { kind: "absent" }
@@ -234,11 +236,7 @@ function readVideo(
     kind: "video",
     container: "mp4",
     codec: "h264",
-    width,
-    height,
     runtimeSeconds: timing.mediaDuration / timing.mediaTimescale,
-    frameCount: samples.count,
-    fps: samples.duration === 0 ? 0 : timing.mediaTimescale / samples.duration,
     frameRate: {
       numerator: timing.mediaTimescale / divisor,
       denominator: samples.duration / divisor,

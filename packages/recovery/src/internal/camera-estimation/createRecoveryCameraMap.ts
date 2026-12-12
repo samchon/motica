@@ -1,11 +1,13 @@
 import { AutoMovieEngineMatrix3 } from "@automovie/engine";
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraMapEstimate,
   IAutoMovieRecoveryCameraMapInput,
   IAutoMovieRecoveryCameraPairEstimate,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryCameraPointTriangulation,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageFeaturesExtraction,
   IAutoMovieRecoveryMapJointResult,
   IAutoMovieRecoveryMapLandmark,
@@ -14,6 +16,7 @@ import type {
   IAutoMovieRecoveryResectionConsensus,
   IAutoMovieRecoveryTrackLinkage,
   IAutoMovieRecoveryTrackPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { projectRecoveryMapPoint } from "../camera-calibration/projectRecoveryMapPoint";
@@ -40,8 +43,8 @@ export function createRecoveryCameraMap(
   charts: readonly IAutoMovieRecoveryCameraChartCreation.IResult[],
   pairs: readonly IAutoMovieRecoveryTrackPair[],
   descriptorComparisons: number,
-  checkpoint: (phase: string, completed: number, total: number) => void,
-): IAutoMovieRecoveryCameraMapEstimate {
+  checkpoint: AutoMovieRecoveryBudgetCallback.Progress,
+): IAutoMovieResult<IAutoMovieRecoveryCameraMapEstimate, IAutoMovieRecoveryError, IAutoMovieRecoveryCameraMapEstimate | null> {
   const seedInput: IAutoMovieRecoveryCameraPairInput = {
     schema: "automovie-recovery-camera-pair-v1",
     objectId: input.objectId,
@@ -51,7 +54,7 @@ export function createRecoveryCameraMap(
     policy: input.seedPolicy,
     budget: input.seedBudget,
   };
-  const seed: IAutoMovieRecoveryCameraPairEstimate =
+  const seeded: ReturnType<typeof createRecoveryCameraEstimate> =
     createRecoveryCameraEstimate(
       seedInput,
       features.slice(0, 2),
@@ -59,11 +62,16 @@ export function createRecoveryCameraMap(
       [charts[0]!, charts[1]!],
       checkpoint,
     );
-  const linked: IAutoMovieRecoveryTrackLinkage = linkRecoveryCameraTracks(
+  if (!seeded.success && seeded.value === null) return { ...seeded, value: null };
+  const seed: IAutoMovieRecoveryCameraPairEstimate = seeded.value!;
+  const linkage: ReturnType<typeof linkRecoveryCameraTracks> = linkRecoveryCameraTracks(
     features,
     pairs,
     input.budget,
   );
+  if (!linkage.success)
+    return seeded.success ? linkage : { ...linkage, errors: [...seeded.errors, ...linkage.errors] };
+  const linked: IAutoMovieRecoveryTrackLinkage = linkage.value;
   const third: (typeof input.views)[number] = input.views[2]!;
   const result: IAutoMovieRecoveryCameraMapEstimate = {
     schema: "automovie-recovery-camera-map-estimate-v1",
@@ -101,7 +109,7 @@ export function createRecoveryCameraMap(
     linkedObservations: linked.linkedObservations,
     linkedTracks: linked.components,
     conflictingTracks: linked.conflictingComponents,
-    untriangulatedTracks: 0,
+    untriangulatedTracks: linked.tracks.length,
     refusedSeedPoints: 0,
     unresolvedSeedPoints: 0,
     nonpositiveSeedPoints: 0,
@@ -112,10 +120,10 @@ export function createRecoveryCameraMap(
     maximumReprojectionErrorPx: null,
     minimumPointParallaxDegrees: null,
   };
+  if (!seeded.success) return { ...seeded, value: result };
   if (seed.pose === null) {
-    result.untriangulatedTracks = linked.tracks.length;
     result.refusalReasons.push("seed-refused");
-    return result;
+    return { success: true, value: result };
   }
   result.status = "seed-only";
   const firstPose: IAutoMovieRecoveryMapPose = {
@@ -139,7 +147,8 @@ export function createRecoveryCameraMap(
   );
   const candidates: ICreateRecoveryCameraMapCandidate[] = [];
   for (let at: number = 0; at < linked.tracks.length; at++) {
-    checkpoint("seed-landmarks", at, linked.tracks.length);
+    const polled: ReturnType<typeof checkpoint> = checkpoint("seed-landmarks", at, linked.tracks.length);
+    if (polled?.success === false) return { ...polled, value: result };
     const track: (typeof linked.tracks)[number] = linked.tracks[at]!;
     const first: (typeof track.observations)[number] | undefined =
       track.observations.find(
@@ -154,10 +163,8 @@ export function createRecoveryCameraMap(
       !first ||
       !second ||
       !support.has(`${first.featureIndex}:${second.featureIndex}`)
-    ) {
-      result.untriangulatedTracks++;
-      continue;
-    }
+    ) continue;
+    result.untriangulatedTracks--;
     const triangulated: IAutoMovieRecoveryCameraPointTriangulation.IResult =
       triangulateRecoveryCameraPoint(
         first.pixel,
@@ -219,9 +226,9 @@ export function createRecoveryCameraMap(
   }
   if (candidates.length < input.policy.minimumResectionInliers) {
     result.refusalReasons.push("insufficient-existing-map-observations");
-    return result;
+    return { success: true, value: result };
   }
-  const resection: IAutoMovieRecoveryResectionConsensus =
+  const resected: ReturnType<typeof fitRecoveryResectionConsensus> =
     fitRecoveryResectionConsensus(
       candidates.map(
         (candidate: (typeof candidates)[number]): [number, number, number] =>
@@ -235,8 +242,9 @@ export function createRecoveryCameraMap(
       charts[2]!.inverse,
       input.policy,
       input.budget,
-      (): void => checkpoint("camera-resection", 0, 1),
+      (): AutoMovieRecoveryBudgetCallback.ICheckpointStatus => checkpoint("camera-resection", 0, 1),
     );
+  const resection: IAutoMovieRecoveryResectionConsensus = resected.value;
   result.resection = {
     candidates: candidates.length,
     inliers: resection.indices.length,
@@ -249,9 +257,10 @@ export function createRecoveryCameraMap(
     converged: resection.refinement?.converged ?? null,
     refusalReasons: resection.refusalReasons.slice(),
   };
+  if (!resected.success) return { ...resected, value: result };
   if (resection.pose === null) {
     result.refusalReasons.push(...resection.refusalReasons);
-    return result;
+    return { success: true, value: result };
   }
   const joined: IAutoMovieRecoveryMapLandmark[] = result.landmarks.map(
     (
@@ -279,14 +288,19 @@ export function createRecoveryCameraMap(
   }
   let joint: IAutoMovieRecoveryMapJointResult;
   try {
-    joint = refineRecoveryCameraMap(
+    const fitted: ReturnType<typeof refineRecoveryCameraMap> = refineRecoveryCameraMap(
       [firstPose, seedPose, resection.pose],
       joined,
       charts.map((chart: (typeof charts)[number]): number[] => chart.matrix),
       input.policy,
       input.budget,
-      (): void => {},
+      (): undefined => undefined,
     );
+    if (!fitted.success) {
+      result.refusalReasons.push(...fitted.errors.map(({ reason }): string => reason));
+      return { ...fitted, value: result };
+    }
+    joint = fitted.value;
   } catch (error: unknown) {
     if (
       !(error instanceof Error) ||
@@ -295,10 +309,11 @@ export function createRecoveryCameraMap(
     )
       throw error;
     result.refusalReasons.push(`joint-numerical-refusal: ${error.message}`);
-    return result;
+    return { success: true, value: result };
   }
-  checkpoint("joint-refinement", 1, 1);
   result.joint = joint.report;
+  const fitted: ReturnType<typeof checkpoint> = checkpoint("joint-refinement", 1, 1);
+  if (fitted?.success === false) return { ...fitted, value: result };
   if (!joint.report.converged)
     result.refusalReasons.push("joint-not-converged");
   const back: number[] = AutoMovieEngineMatrix3.transpose(
@@ -380,7 +395,7 @@ export function createRecoveryCameraMap(
     result.poses = joint.poses;
     result.landmarks = joint.landmarks;
   }
-  return result;
+  return { success: true, value: result };
 }
 
 interface ICreateRecoveryCameraMapCandidate {

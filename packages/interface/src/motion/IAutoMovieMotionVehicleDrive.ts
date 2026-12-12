@@ -1,10 +1,12 @@
 import type { IAutoMovieEntity } from "../entity/IAutoMovieEntity";
 import type { IAutoMovieVehicle } from "../entity/IAutoMovieVehicle";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieErrorRange } from "../errors/IAutoMovieErrorRange";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionEntityPlan } from "./IAutoMovieMotionEntityPlan";
 import type { IAutoMovieMotionEntityReader } from "./IAutoMovieMotionEntityReader";
 import type { IAutoMovieMotionGround } from "./IAutoMovieMotionGround";
 import type { IAutoMovieMotionTrajectory } from "./IAutoMovieMotionTrajectory";
-import type { IAutoMovieMotionVehicleDriveFailure } from "./IAutoMovieMotionVehicleDriveFailure";
-import type { IAutoMovieMotionVehicleDriveSuccess } from "./IAutoMovieMotionVehicleDriveSuccess";
 
 /**
  * Data and callback contracts of a vehicle's planned ride: what
@@ -63,6 +65,8 @@ export namespace IAutoMovieMotionVehicleDrive {
      * choose, against above 90 for professionals (Mater, Clos and Lepers,
      * Effect of Cycling Cadence on Neuromuscular Function: A Systematic Review,
      * 2021, https://pmc.ncbi.nlm.nih.gov/articles/PMC8345521/).
+     *
+     * @exclusiveMinimum 0
      */
     cadence?: number;
   }
@@ -115,7 +119,11 @@ export namespace IAutoMovieMotionVehicleDrive {
 
   /** A stretch an `ackermann` vehicle slides along. */
   export interface ISlip {
-    /** Where it begins, trajectory metres from the start; nonnegative. */
+    /**
+     * Where it begins, trajectory metres from the start; nonnegative.
+     *
+     * @minimum 0
+     */
     from: number;
 
     /** Where it ends, after `from`. */
@@ -130,19 +138,35 @@ export namespace IAutoMovieMotionVehicleDrive {
     /** Whether the handbrake locks the rear wheels; false when absent. */
     handbrake?: boolean;
 
-    /** The tyres' friction, dimensionless, positive. */
+    /**
+     * The tyres' friction, dimensionless, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     friction: number;
 
-    /** The slip angle a tyre's side force peaks at, degrees, positive. */
+    /**
+     * The slip angle a tyre's side force peaks at, degrees, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     peak: number;
 
-    /** From the front axle to the centre of mass, metres, positive. */
+    /**
+     * From the front axle to the centre of mass, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     front: number;
   }
 
   /** A freewheeling stretch of the trajectory. */
   export interface ICoast {
-    /** Where it begins, trajectory metres from the start; nonnegative. */
+    /**
+     * Where it begins, trajectory metres from the start; nonnegative.
+     *
+     * @minimum 0
+     */
     from: number;
 
     /** Where it ends, trajectory metres from the start; after `from`. */
@@ -150,7 +174,15 @@ export namespace IAutoMovieMotionVehicleDrive {
   }
 
   /** A planned ride or why it cannot be made. */
-  export type IResult<Link extends string = string> =
-    | IAutoMovieMotionVehicleDriveSuccess<Link>
-    | IAutoMovieMotionVehicleDriveFailure;
+  export type IResult<Link extends string = string> = IAutoMovieResult<
+    IAutoMovieMotionEntityPlan<Link>,
+    IError,
+    null
+  >;
+
+  /** A named vehicle constraint with an admissible repair range when available. */
+  export interface IError extends IAutoMovieConstraintError {
+    /** The values that satisfy the constraint, if a numeric range is known. */
+    readonly feasible: IAutoMovieErrorRange | null;
+  }
 }

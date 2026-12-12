@@ -17,7 +17,7 @@ describe("AutoMovieRenderHumanPolygon playback", (): void => {
     const parent: Group = new Group();
     parent.quaternion.set(0, 1, 0, 0);
     let reenter: boolean = true;
-    const actor: AutoMovieRenderHumanPolygon.IShotActor =
+    const prepared: ReturnType<typeof AutoMovieRenderHumanPolygon.buildShotActor> =
       AutoMovieRenderHumanPolygon.buildShotActor({
         shot: { id: "shot" },
         subject: "actor",
@@ -27,7 +27,7 @@ describe("AutoMovieRenderHumanPolygon playback", (): void => {
         ): Pick<IAutoMovieHumanSkeleton.IOutput, "posed"> => {
           if (seconds === 1 && reenter) {
             reenter = false;
-            actor.drawLayer({ shot: "shot", sourceFrame: 48, weight: 1 });
+            assert(actor.drawLayer({ shot: "shot", sourceFrame: 48, weight: 1 }).success);
           }
           return { posed: translatedPose(opening.posed, seconds) };
         },
@@ -37,6 +37,8 @@ describe("AutoMovieRenderHumanPolygon playback", (): void => {
         }),
         frameRate: { numerator: 24, denominator: 1 },
       });
+    assert(prepared.success);
+    const actor: AutoMovieRenderHumanPolygon.IShotActor = prepared.value;
     const { drawing }: AutoMovieRenderHumanPolygon.IShotActor = actor;
     const diagnostic: WorldMatrixWitness = new WorldMatrixWitness();
     drawing.bindings.get("head")![1]!.add(diagnostic);
@@ -44,14 +46,14 @@ describe("AutoMovieRenderHumanPolygon playback", (): void => {
     try {
       parent.position.set(9, 8, 7);
       assert.equal(drawing.sections.visible, false);
-      actor.drawLayer({ shot: "shot", sourceFrame: 24, weight: 1 });
+      assert(actor.drawLayer({ shot: "shot", sourceFrame: 24, weight: 1 }).success);
       drawing.sections.visible = true;
       // A half turn subtracts the local X offset from the staged X.
       assert.equal(diagnostic.matrixWorld.elements[12], 3);
       assert.equal(diagnostic.matrixWorld.elements[13], 3.6);
       assert.equal(diagnostic.matrixWorld.elements[14], 0);
       parent.position.set(-6, -5, -4);
-      actor.drawLayer({ shot: "shot", sourceFrame: 0, weight: 1 });
+      assert(actor.drawLayer({ shot: "shot", sourceFrame: 0, weight: 1 }).success);
       assert.equal(diagnostic.matrixWorld.elements[12], 0);
       assert.equal(diagnostic.matrixWorld.elements[13], 3.6);
       assert.equal(diagnostic.matrixWorld.elements[14], 0);
@@ -84,13 +86,13 @@ describe("AutoMovieRenderHumanPolygon playback", (): void => {
 
       const extra: IAutoMovieHumanBonePlacement = {
         bone: "extra",
-        position: [0, 0, 0],
-        rotation: [0, 0, 0, 1],
+        position: { x: 0, y: 0, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
       };
       drawing.setPose({ posed: [extra, ...shuffled] });
       assert.equal(drawing.head.object.matrixWorld.elements[12], 3);
 
-      ordered[0] = { ...ordered[0]!, rotation: [0, 0, 0, 2] };
+      ordered[0] = { ...ordered[0]!, rotation: { x: 0, y: 0, z: 0, w: 2 } };
       assert.throws(
         (): void => drawing.setPose({ posed: ordered }),
         /Invalid or duplicate polygon placement: hips/u,
@@ -132,11 +134,7 @@ function translatedPose(
   return posed.map(
     (placement: IAutoMovieHumanBonePlacement): IAutoMovieHumanBonePlacement => ({
       ...placement,
-      position: [
-        placement.position[0] + offset,
-        placement.position[1],
-        placement.position[2],
-      ],
+      position: { ...placement.position, x: placement.position.x + offset },
     }),
   );
 }

@@ -13,11 +13,11 @@ describe("archetypeQuadrupedMarks", (): void => {
     ["rest-dog", "collar-wall-1"],
     ["rest-horse", "saddle-twist"],
   ] as const) {
-    const member = subjects[name]!.members[0]!;
-    const anchor: string = `set/${member.name}`;
-    const marks: ReturnType<typeof archetypeQuadrupedMarks> = archetypeQuadrupedMarks(member.reference);
-
     test(`marks four soles and a vertical floor ruler under ${fitting} through the ${name} capture`, (): void => {
+      const member = subjects[name]!().members[0]!;
+      const anchor: string = `set/${member.name}`;
+      const marks: ReturnType<typeof archetypeQuadrupedMarks> =
+        archetypeQuadrupedMarks(member.reference);
       for (const seconds of [0, 1, 2.5, 4, 5]) {
         const sample: ReturnType<typeof member.at> = member.at(seconds);
         const observed: ReturnType<typeof marks> = marks(sample.archetype, anchor, sample.goals);
@@ -35,6 +35,7 @@ describe("archetypeQuadrupedMarks", (): void => {
     });
 
     test(`folds every ${name} limb toward the floor during the hold`, (): void => {
+      const member = subjects[name]!().members[0]!;
       const joints: ReturnType<typeof readQuadrupedJoints> = readQuadrupedJoints(member.at(2.5).archetype);
       for (const [limb, [attachment, joint]] of Object.entries(joints.limbs)) {
         const proximal = AutoMovieEngineVector3.subtract(joint!, attachment!);

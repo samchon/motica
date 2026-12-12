@@ -20,13 +20,14 @@ import type {
 import {
   AutoMovieMotionHumanAquatic,
   AutoMovieMotionHumanEvaluator,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { variationBand } from "../internal/test/motions/variationBand";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("sport aquatic surface plan", () => {
   /** The independent neutral cadence and extra cycle cues of one row. */
@@ -61,7 +62,20 @@ describe("sport aquatic surface plan", () => {
     { kind, period, cycles = kind === "falter" ? 1 : 3, beats }: IRow,
     tempo: number,
   ): void {
-    const seconds: number = period * tempo;
+    // A crawl or tread cycle is drawn for the swimmer and the take (Kapus et
+    // al. 2008: no stroke-rate split by level, so the mean is fixed and the
+    // scatter is the skill's); read this plan's draw from its reported
+    // variations. The paddle rows keep their fixed cycle.
+    const drawn: number | undefined =
+      kind === "frontCrawl" || kind === "treadWater"
+        ? plan.variations?.find(
+            (use) =>
+              use.key ===
+              `swim.${kind === "frontCrawl" ? "crawl" : "tread"}.period`,
+          )?.value
+        : undefined;
+    assert.ok(drawn === undefined || Math.abs(drawn - period) < 3 * 0.06 * period, `${kind} drawn period ${drawn} within the scatter of ${period}`);
+    const seconds: number = (drawn ?? period) * tempo;
     const end: number = cycles * seconds;
     const expected: IAutoMovieMotionEvent[] = [{ name: "relax", time: end }];
     for (let cycle: number = 0; cycle < cycles; ++cycle) {
@@ -163,12 +177,12 @@ describe("sport aquatic surface plan", () => {
       if (fixed === undefined) continue;
 
       checkSurface(
-        fixed(motionActionContext(body, { water: 0.8 }, options)),
+        requireMotionValue(fixed(motionActionContext(body, { water: 0.8 }, options))),
         { ...row, cycles: 3 },
         1,
       );
       checkSurface(
-        fixed(
+        requireMotionValue(fixed(
           motionActionContext(
             body,
             { water: 0.8, cycles: 2 },
@@ -178,7 +192,7 @@ describe("sport aquatic surface plan", () => {
               seed: "fixed-surface-second-take",
             },
           ),
-        ),
+        )),
         { ...row, cycles: 2 },
         1.25,
       );
@@ -186,18 +200,14 @@ describe("sport aquatic surface plan", () => {
         [1, { base: { kind: "standing" } }, "base", "base"],
         [1.5, {}, "parameter", "cycles"],
       ] as const) {
-        const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-          AutoMovieMotionHumanRefusal,
-          () =>
-            fixed(
+        const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(fixed(
               motionActionContext(
                 body,
                 { water: 0.8, cycles },
                 { ...options, ...override },
               ),
-            ),
-        );
-        assert.deepStrictEqual([refusal?.kind, refusal?.axis], [kind, axis], `${row.kind} fixed row refusal on ${axis}`);
+        ));
+        assert.deepStrictEqual([refusal.kind, refusal.axis], [kind, axis], `${row.kind} fixed row refusal on ${axis}`);
       }
     }
 
@@ -243,17 +253,21 @@ describe("sport aquatic surface plan", () => {
       [{ ...tread, cycles: 1.5 }, {}, "parameter", "cycles"],
       [{ ...falter, cycles: 2 }, {}, "parameter", "cycles"],
     ] as const) {
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => planAt(row, overrides),
-      );
-      assert.deepStrictEqual([refusal?.kind, refusal?.axis], [kind, axis], `${row.kind} refuses ${axis}`);
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(prepare(row, overrides));
+      assert.deepStrictEqual([refusal.kind, refusal.axis], [kind, axis], `${row.kind} refuses ${axis}`);
     }
 
     function planAt(
-      { kind, cycles }: IRow,
+      row: IRow,
       override: motionActionContext.IOptions = {},
     ): IAutoMovieMotionHumanPrepared {
+      return requireMotionValue(prepare(row, override));
+    }
+
+    function prepare(
+      { kind, cycles }: IRow,
+      override: motionActionContext.IOptions = {},
+    ): ReturnType<typeof AutoMovieMotionHumanAquatic.surfaceInPlace> {
       return AutoMovieMotionHumanAquatic.surfaceInPlace(
         motionActionContext<AutoMovieMotionHumanAquatic.ISurfaceInPlace>(
           body,
@@ -261,6 +275,88 @@ describe("sport aquatic surface plan", () => {
           { ...options, ...override },
         ),
       );
+    }
+  });
+});
+
+/**
+ * Each swimmer's crawl cadence is their own, varied by the take and spread by
+ * skill (#4875).
+ *
+ * Scenarios:
+ *
+ * 1. The same seed and skill replay the same cycle period.
+ * 2. Another take seed draws another period.
+ * 3. Over the same six seeds a novice's period varies more, relative to its
+ *    mean, than an elite's: the drawn scatter is 6 % against 2 %, the stroke
+ *    rate itself even across levels (Kapus et al. 2008; Matsuda et al. 2014).
+ * 4. At a novice's, a trained and an elite skill each draw lies within the
+ *    cited 1.4 s cycle and its scatter at that skill.
+ *
+ * @evidence contracts/development/common.md#meaningful-documentation Names the drawn period, the replay, the seed and skill dependence and the cited band.
+ * @evidence contracts/development/testing.md#behavioral-verification Prepares the public surface row on seeded contexts and reads the plan's reported variations.
+ * @evidence contracts/development/testing.md#independent-expectations Replay and seed dependence compare plans with each other; the skill comparison reads each sample's own coefficient of variation; the band is computed from the cited figures written here, not from the plan.
+ */
+describe("swim variation", async () => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+
+  /** The drawn crawl cycle period, seconds before tempo. */
+  function period(seed: string, p: number): number {
+    const plan: IAutoMovieMotionHumanPrepared =
+      requireMotionValue(AutoMovieMotionHumanAquatic.surfaceInPlace({
+        ...motionActionContext<AutoMovieMotionHumanAquatic.ISurfaceInPlace>(
+          body,
+          { kind: "frontCrawl", water: 0.8, cycles: 1 },
+          {
+            seed,
+            posture: {
+              root: { x: 1, y: 0.8, z: -2 },
+              yaw: 25,
+              pitch: 0,
+              roll: 0,
+              limbs: {},
+              joints: body.relaxed,
+            },
+            base: { kind: "immersed" },
+            supports: [],
+          },
+        ),
+        skill: motionActionContext.skill(p, seed),
+      }));
+    const use = plan.variations?.find((use) => use.key === "swim.crawl.period");
+    assert.ok(use !== undefined, "the crawl period is drawn and reported");
+    return use.value;
+  }
+
+  test("replays the same period for the same seed and skill", () => {
+    assert.equal(period("take", 2 / 3), period("take", 2 / 3));
+  });
+
+  test("draws another period under another take seed", () => {
+    assert.notEqual(period("take-a", 2 / 3), period("take-b", 2 / 3));
+  });
+
+  test("scatters a novice's period more than an elite's", () => {
+    const spread = (p: number): number => {
+      const values: number[] = Array.from({ length: 6 }, (_, i: number): number => period(`spread-${i}`, p));
+      const mean: number = values.reduce((sum: number, v: number): number => sum + v, 0) / values.length;
+      const variance: number = values.reduce((sum: number, v: number): number => sum + (v - mean) ** 2, 0) / values.length;
+      return Math.sqrt(variance) / mean;
+    };
+    const novice: number = spread(0);
+    const elite: number = spread(1);
+    assert.ok(novice > elite, `novice ${novice} elite ${elite}`);
+  });
+
+  test("draws each period within the cited cycle's scatter at the skill", () => {
+    // The crawl's 1.4 s cycle at every level, scattered 6 % at novice and 2 %
+    // at elite (Kapus et al. 2008; Matsuda et al. 2014).
+    for (const p of [0, 2 / 3, 1]) {
+      const [shortest, longest] = variationBand(p, 1.4, 1.4, [0.06, 0.02]);
+      for (let i: number = 0; i < 6; ++i) {
+        const drawn: number = period(`band-${i}`, p);
+        assert.ok(shortest <= drawn && drawn <= longest, `skill ${p}: the drawn ${drawn} s cycle lies within [${shortest}, ${longest}] s`);
+      }
     }
   });
 });
@@ -411,8 +507,9 @@ describe("sport double scull template plan", () => {
   test("Publish one placed double-scull stroke as a shared cue track", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const props: IAutoMovieMotionHumanAquaticCrew.IProps<"hull"> = fixture(body);
-    const plan: AutoMovieMotionHumanAquatic.IDoubleScull =
-      AutoMovieMotionHumanAquatic.doubleScull(props);
+    const result = AutoMovieMotionHumanAquatic.doubleScull(props);
+    assert.ok(result.success);
+    const plan = result.value;
     assert.deepStrictEqual(plan.cues.map(({ name }): string => name), ["catch", "extraction", "nextCatch"], "film cue names");
     for (const [index, expected] of [13, 14.47, 16].entries())
       assert.ok(nclose(plan.cues[index]!.time, expected, 1e-9), `cue ${index} uses the placed hull clock`);
@@ -423,16 +520,21 @@ describe("sport double scull template plan", () => {
         plan.stroke.crew.stroke.rightFoot,
         plan.stroke.crew.stroke.performer,
       ], ["shell", "bowSeat", "bowLeftHandle", "strokeRightFoot", "Ben"], "prepared hull and each station's identities");
-    const atDrive: ReturnType<typeof plan.stroke.at> = plan.stroke.at(13.75);
-    const atCatch: ReturnType<typeof plan.stroke.at> = plan.stroke.at(13);
+    function read(time: number): IAutoMovieMotionHumanAquaticCrew.IStations<IAutoMovieMotionHumanAquaticCrew.IStationFrame> {
+      const sample: ReturnType<typeof plan.stroke.at> = plan.stroke.at(time);
+      assert.ok(sample.success);
+      return sample.value;
+    }
+    const atDrive: ReturnType<typeof read> = read(13.75);
+    const atCatch: ReturnType<typeof read> = read(13);
     assert.ok(nclose(atDrive.bow.seatPoint.z - atCatch.bow.seatPoint.z, 0.5, 1e-9) &&
         nclose(atDrive.stroke.seatPoint.z - atCatch.stroke.seatPoint.z, 0.5, 1e-9) &&
-        nclose(plan.stroke.at(12).bow.seatPoint.z, atCatch.bow.seatPoint.z, 1e-9) &&
-        nclose(plan.stroke.at(13.75).bow.seatPoint.z, atDrive.bow.seatPoint.z, 1e-9), "both station readers use the same placed clock and hold at the catch");
-    const incomplete: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => AutoMovieMotionHumanAquatic.doubleScull({ ...props, stroke: 2 }),
-    );
-    assert.deepStrictEqual([incomplete?.kind, incomplete?.axis, incomplete?.value], ["parameter", "stroke", 2], "incomplete stroke refusal");
+        nclose(read(12).bow.seatPoint.z, atCatch.bow.seatPoint.z, 1e-9) &&
+        nclose(read(13.75).bow.seatPoint.z, atDrive.bow.seatPoint.z, 1e-9), "both station readers use the same placed clock and hold at the catch");
+    const incomplete = AutoMovieMotionHumanAquatic.doubleScull({ ...props, stroke: 2 });
+    assert.ok(!incomplete.success);
+    assert.equal(incomplete.value, null);
+    const finding = incomplete.errors[0];
+    assert.deepStrictEqual([finding?.kind, finding?.path, finding?.value], ["parameter", "stroke", 2], "incomplete stroke refusal");
   });
 });

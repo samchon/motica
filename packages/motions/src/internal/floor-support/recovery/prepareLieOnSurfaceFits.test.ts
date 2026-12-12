@@ -3,9 +3,9 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ILieOnSurfaceFitsBody } from "./ILieOnSurfaceFitsBody";
 import { prepareLieOnSurfaceFits } from "./prepareLieOnSurfaceFits";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
 
 describe("prepareLieOnSurfaceFits", () => {
   // A 1.7 m body whose shoulder joints stand 0.4 m apart, each arm 0.05 m in radius: lying takes
@@ -15,26 +15,24 @@ describe("prepareLieOnSurfaceFits", () => {
   rest[AutoMovieEngineBoneIndex.rightUpperArm] = { x: -0.2, y: 1.4, z: 0 };
   const body: ILieOnSurfaceFitsBody = { measure: { stature: 1.7, upperArmRadius: 0.05 }, rest };
   const fits = prepareLieOnSurfaceFits(body, 0.05);
-  function refused(axis: string, minimum: number) {
-    return (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "reach" &&
-      error.axis === axis &&
-      error.feasible?.kind === "range" &&
-      Math.abs(error.feasible.minimum! - minimum) <= 1e-12;
+  function refused(result: ReturnType<typeof fits>, axis: string, minimum: number): void {
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.deepEqual([finding.kind, finding.axis], ["reach", axis]);
+    assert.ok(finding.feasible?.kind === "range");
+    assert.ok(Math.abs(finding.feasible.minimum! - minimum) <= 1e-12);
   }
 
   test("admits a surface a body and its margins fit on", () => {
-    fits({ depth: 1.76, width: 0.61 });
+    assert.equal(fits({ depth: 1.76, width: 0.61 }).success, true);
   });
 
   test("refuses a surface shorter than the body and its margin, naming the length it needs", () => {
-    assert.throws(() => fits({ depth: 1.74, width: 2 }), refused("length", 1.75));
-    assert.throws(() => fits({ width: 2 }), refused("length", 1.75));
+    refused(fits({ depth: 1.74, width: 2 }), "length", 1.75);
+    refused(fits({ width: 2 }), "length", 1.75);
   });
 
   test("refuses a surface narrower than the shoulders, their flesh and both margins", () => {
-    assert.throws(() => fits({ depth: 2, width: 0.59 }), refused("width", 0.6));
-    assert.throws(() => fits({ depth: 2 }), refused("width", 0.6));
+    refused(fits({ depth: 2, width: 0.59 }), "width", 0.6);
+    refused(fits({ depth: 2 }), "width", 0.6);
   });
 });

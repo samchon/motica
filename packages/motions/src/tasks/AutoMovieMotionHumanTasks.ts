@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanTracePolyline,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -57,15 +56,15 @@ export namespace AutoMovieMotionHumanTasks {
    * in place and the carrying grip persists at the `relax` cut.
    *
    * @param context The held prop, free support hand and cradle clock.
-   * @returns The prepared cradle, decisive at `held`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld prop, occupied support
+   * @returns The prepared cradle, decisive at `held`, or the preparation findings.
+   * Reports an unheld prop, occupied support
    *   hand, missing nape or crook site, or invalid timing or sway.
    * @see AutoMovieMotionHumanCustody.cradle
    * @mechanics delegated
    */
   export function holdInfant(
     context: IAutoMovieMotionHumanActionContext<IHoldInfant>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanInfantCradle> {
     return prepareHumanInfantCradle(context);
   }
 
@@ -80,8 +79,8 @@ export namespace AutoMovieMotionHumanTasks {
    * and duration.
    *
    * @param context The entering grip, brush, surface and stroke.
-   * @returns The prepared stroke on the entry supports.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld brush, missing tip,
+   * @returns The prepared stroke or the available preparation and its findings.
+   * Reports an unheld brush, missing tip,
    *   circular dependency on the brush, invalid duration or path, or a
    *   waypoint beyond the holding arm's fit.
    * @see https://www.benjaminmoore.com/en-ca/interior-exterior-paints-stains/how-to-advice/painting-101/paint-trim
@@ -89,7 +88,7 @@ export namespace AutoMovieMotionHumanTasks {
    */
   export function paintStroke(
     context: IAutoMovieMotionHumanActionContext<IPaintStroke>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanPaintStroke> {
     return prepareHumanPaintStroke(context);
   }
 
@@ -103,15 +102,15 @@ export namespace AutoMovieMotionHumanTasks {
    * performer stays on the entry supports and keeps the hoe in hand.
    *
    * @param context The held hoe, bed frame, waypoints and phase lengths.
-   * @returns The prepared hand-hoe stroke, decisive at `bite`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld hoe, missing blade
+   * @returns The stroke, decisive at `bite`, or the available preparation and its findings.
+   * Reports an unheld hoe, missing blade
    *   site, nonadvancing phases or a blade point outside the arm's fit.
    * @see https://extension.umn.edu/gardening-minnesota/controlling-weeds-home-gardens
    * @mechanics delegated
    */
   export function hoeBed(
     context: IAutoMovieMotionHumanActionContext<IHoeBed>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanHoeStroke> {
     return prepareHumanHoeStroke(context);
   }
 
@@ -126,14 +125,14 @@ export namespace AutoMovieMotionHumanTasks {
    *
    * @param context The brick, holding hand, bedding frames and phase lengths.
    * @returns The prepared placement and timed custody release.
-   * @throws {AutoMovieMotionHumanRefusal} For absent custody, a missing
+   * @throws {Error} For absent custody, a missing
    *   placement site, an infeasible approach, or a timing refusal.
    * @see https://stacks.cdc.gov/view/cdc/217924/cdc_217924_DS1.pdf#page=50
    * @mechanics delegated
    */
   export function setBrick(
     context: IAutoMovieMotionHumanActionContext<ISetBrick>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanBrickPlacement> {
     return prepareHumanBrickPlacement(context);
   }
 
@@ -150,7 +149,7 @@ export namespace AutoMovieMotionHumanTasks {
    *
    * @param context The standing performer, common load course and local route.
    * @returns The carry plan with the arrival cue at `carried`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unsuitable base or floor route,
+   * @throws {Error} For an unsuitable base or floor route,
    *   invalid clock, absent holder or site, discontinuous custody, or a grip
    *   beyond reach on the route.
    * @see https://stacks.cdc.gov/view/cdc/213018
@@ -160,7 +159,7 @@ export namespace AutoMovieMotionHumanTasks {
    */
   export function carryWorkLoad(
     context: IAutoMovieMotionHumanActionContext<ICarryWorkLoad>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanWorkLoadCarry> {
     return prepareHumanWorkLoadCarry(context);
   }
 
@@ -173,15 +172,13 @@ export namespace AutoMovieMotionHumanTasks {
    * The other arm and the entry bearing contacts stay in place.
    *
    * @param context The lying entry, working hand, inspection frame and clock.
-   * @returns The supported reach, decisive at `contact`.
-   * @throws {AutoMovieMotionHumanRefusal} For a non-lying entry, occupied hand,
-   *   invalid timing, unavailable target or an unreachable contact.
+   * @returns The supported reach, decisive at `contact`, or the entry, hand, timing or contact findings with any admitted motion.
    * @see https://www.ccohs.ca/oshanswers/safety_haz/garages/working_under.html
    * @mechanics delegated
    */
   export function workUnderCar(
     context: IAutoMovieMotionHumanActionContext<IWorkUnderCar>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanUnderbodyReach> {
     return prepareHumanUnderbodyReach(context);
   }
 
@@ -195,15 +192,15 @@ export namespace AutoMovieMotionHumanTasks {
    * Skill and seed preserve the course and seconds.
    *
    * @param context The entering roll grip, receiving frame and one timed pass.
-   * @returns The prepared wrapping stroke, decisive at `wrapped`.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld roll, missing site,
+   * @returns The wrapping stroke, decisive at `wrapped`, or the available preparation and its findings.
+   * Reports an unheld roll, missing site,
    *   invalid path or timing, circular target or an unreachable waypoint.
    * @see https://www.stjohn.org.nz/first-aid/first-aid-library/immediate-first-aid1/dressings-and-bandages/
    * @mechanics delegated
    */
   export function wrapBandage(
     context: IAutoMovieMotionHumanActionContext<IWrapBandage>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanBandageWrap> {
     return prepareHumanBandageWrap(context);
   }
 
@@ -217,15 +214,15 @@ export namespace AutoMovieMotionHumanTasks {
    * and fabric state from the scene.
    *
    * @param context The held needle, fabric frame, path, clock and digit keys.
-   * @returns The prepared needle-arm and digit tracks, decisive at `pierced`.
-   * @throws {AutoMovieMotionHumanRefusal} For a missing grip or tip, a
+   * @returns The stitch, decisive at `pierced`, or the available preparation and its findings.
+   * Reports a missing grip or tip, a
    *   nonadvancing stitch, an unfittable trace or invalid digit contacts.
    * @see https://extension.usu.edu/sanpete/files/Sewing_Curriculum_1.pdf#page=10
    * @mechanics delegated
    */
   export function sewStitch(
     context: IAutoMovieMotionHumanActionContext<ISewStitch>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanSewStitch> {
     return prepareHumanSewStitch(context);
   }
 
@@ -240,15 +237,15 @@ export namespace AutoMovieMotionHumanTasks {
    *
    * @param context Both entry grips, the working tip's fixed-second waypoints
    *   in the resting needle's frame, and the working hand's digit keys.
-   * @returns The prepared needle and digit tracks, decisive at `drawn`.
-   * @throws {AutoMovieMotionHumanRefusal} For missing needle custody or
+   * @returns The stitch, decisive at `drawn`, or the available preparation and its findings.
+   * Reports missing needle custody or
    *   tip, a nonadvancing stitch, an unfittable trace or invalid digit keys.
    * @see https://media.craftyarncouncil.com/?q=node%2F313
    * @mechanics delegated
    */
   export function knitStitch(
     context: IAutoMovieMotionHumanActionContext<IKnitStitch>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanKnitStitch> {
     return prepareHumanKnitStitch(context);
   }
 
@@ -257,19 +254,20 @@ export namespace AutoMovieMotionHumanTasks {
    *
    * Supply the two resting palm frames for the hand stack on the stationary
    * casualty. The palms arrive at `handsPlaced` and stay through the end.
-   * Position the knees and torso so that both goals fit from that base.
-   * The fixed clock lets the placement precede a separate press action.
+   * The trunk leans over the hands as far as the palms need; a placement
+   * beyond that lean is refused. The fixed clock lets the placement precede a
+   * separate press action.
    *
    * @param context The prepared kneeling entry, palm goals and cue lengths.
    * @returns The prepared reach, decisive at `handsPlaced`.
-   * @throws {AutoMovieMotionHumanRefusal} On `base` unless kneeling,
+   * @throws {Error} On `base` unless kneeling,
    *   for absent targets, an infeasible palm placement, or invalid timing.
    * @see https://www.resus.org.uk/professional-library/2025-resuscitation-guidelines/adult-basic-life-support-guidelines
    * @mechanics delegated
    */
   export function cprReach(
     context: IAutoMovieMotionHumanActionContext<ICprReach>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanCprReach> {
     return prepareHumanCprReach(context);
   }
 
@@ -283,7 +281,7 @@ export namespace AutoMovieMotionHumanTasks {
    *
    * @param context The casualty, pressing frame, depth limit and window.
    * @returns The lying base with one live chest compression track.
-   * @throws {AutoMovieMotionHumanRefusal} On `base` unless lying, on
+   * @throws {Error} On `base` unless lying, on
    *   `by` for a missing frame, and on `depth` outside the body's yield.
    *   The clock refuses a nonpositive duration.
    * @see https://cpr.heart.org/en/resuscitation-science/cpr-and-ecc-guidelines/adult-basic-life-support-
@@ -291,7 +289,7 @@ export namespace AutoMovieMotionHumanTasks {
    */
   export function cprChestResponse(
     context: IAutoMovieMotionHumanActionContext<ICprChestResponse>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanCprChestResponse> {
     return prepareHumanCprChestResponse(context);
   }
 
@@ -301,7 +299,11 @@ export namespace AutoMovieMotionHumanTasks {
     prop: string;
     /** The carrying hand, inferred from entry custody when absent. */
     hand?: AutoMovieHumanSide;
-    /** Positive seconds from entry to the cradle. */
+    /**
+     * Positive seconds from entry to the cradle.
+     *
+     * @exclusiveMinimum 0
+     */
     approachSeconds: number;
     /** Seconds in the cradle before the end cut. */
     holdSeconds: number;

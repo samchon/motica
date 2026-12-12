@@ -4,8 +4,9 @@ import { AutoMovieArchetypeEquineBank } from "../../animals/AutoMovieArchetypeEq
 import { AutoMovieArchetypeEquineScramble } from "../../animals/AutoMovieArchetypeEquineScramble";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /** Admit a scramble on one trajectory leg. */
 export function admitEquineScrambleArchetype(
@@ -17,9 +18,9 @@ export function admitEquineScrambleArchetype(
   plan: AutoMovieArchetypeTrajectory.IPlan,
   footing: AutoMovieArchetypeQuadrupedFooting.IScene | undefined,
   reach: number,
-): AutoMovieArchetypeEquineScramble.IWindow {
-  function refuse(reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineScramble.IWindow> {
+  function refuse(reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: `legs[${index}].equineFootwork`,
@@ -69,12 +70,14 @@ export function admitEquineScrambleArchetype(
       plan.when(span.from + (span.span * k) / count),
   );
   return {
-    from,
-    to,
-    entry,
-    exit,
-    bounds,
-    place: (t: number): IAutoMovieTransform =>
-      plan.at(t).placement,
+    success: true,
+    value: {
+      from,
+      to,
+      entry,
+      exit,
+      bounds,
+      place: (t: number): IAutoMovieTransform => plan.at(t).placement,
+    },
   };
 }

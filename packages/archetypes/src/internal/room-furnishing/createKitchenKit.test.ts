@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentContribution, IAutoMovieEnvironmentModule, IAutoMovieModel, IAutoMoviePropBox } from "@automovie/interface";
 
 import { createKitchenKit } from "./createKitchenKit";
+import { requireFurnishingRefusal } from "./requireFurnishingRefusal";
 import { measureFurnishRoom } from "./measureFurnishRoom";
 
 const context = (seed: number | undefined): IAutoMovieEnvironmentModule.IContext => ({
@@ -35,7 +37,7 @@ const close = (a: number, b: number): void => assert.ok(Math.abs(a - b) <= 1e-12
 
 test("runs the refrigerator from the -z wall's corner, each piece abutting the one before", (): void => {
   for (const seed of [undefined, 11]) {
-    const run = spans(createKitchenKit({ room: { width: 6, depth: 4 } })(context(seed)));
+    const run = spans(requireArchetypeFixture(createKitchenKit({ room: { width: 6, depth: 4 } })(context(seed))));
     close(run[0]?.minX ?? NaN, -3);
     for (const piece of run) close(piece.minZ, -2);
     // Each piece starts where the one before it ends.
@@ -44,14 +46,14 @@ test("runs the refrigerator from the -z wall's corner, each piece abutting the o
 });
 
 test("keeps the NKBA aisle for one cook, refusing a room that fits only that for two", (): void => {
-  const run = spans(createKitchenKit({ room: { width: 6, depth: 4 } })(context(undefined)));
+  const run = spans(requireArchetypeFixture(createKitchenKit({ room: { width: 6, depth: 4 } })(context(undefined))));
   // Front of the deepest worked piece, from the -z wall.
   const front: number = Math.max(...run.slice(1).map(({ box }) => box.max.z - box.min.z));
   // Between the one-cook 1.067 m and the two-cook 1.219 m aisle.
   const depth: number = front + 1.15;
-  assert.doesNotThrow(() => createKitchenKit({ room: { width: 6, depth } })(context(undefined)));
-  assert.throws(
-    () => createKitchenKit({ room: { width: 6, depth }, cooks: 2 })(context(undefined)),
-    /^Error: kitchen (counter-1|range|counter-2) work aisle clearance is outside the usable room$/,
+  assert.doesNotThrow(() => requireArchetypeFixture(createKitchenKit({ room: { width: 6, depth } })(context(undefined))));
+  assert.match(
+    requireFurnishingRefusal(createKitchenKit({ room: { width: 6, depth }, cooks: 2 })(context(undefined))).reason,
+    /^kitchen (counter-1|range|counter-2) work aisle clearance is outside the usable room$/,
   );
 });

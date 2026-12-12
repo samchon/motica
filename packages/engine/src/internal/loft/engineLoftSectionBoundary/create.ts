@@ -1,6 +1,8 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieLoftSectionBoundary,
   IAutoMovieLoftSectionBoundaryControls,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -20,27 +22,19 @@ import { valid } from "./valid";
 export function create(
   first: IAutoMovieLoftSectionBoundary.IEnd,
   last: IAutoMovieLoftSectionBoundary.IEnd,
-): IAutoMovieResult<IAutoMovieLoftSectionBoundary.IBridge> {
+): IAutoMovieResult<IAutoMovieLoftSectionBoundary.IBridge, IAutoMovieGeometryError, null> {
   if (chained(first.inputs) || chained(last.inputs))
-    return { success: false, reason: CHAIN };
+    return refuseGeometry("surface", CHAIN);
   if (
     last.station <= first.station ||
     !valid(first.inputs) ||
     !valid(last.inputs)
   )
-    return {
-      success: false,
-      reason:
-        "A native continuation needs two increasing stations and actual positive extent/effective shoulder source2.",
-    };
+    return refuseGeometry("surface", "A native continuation needs two increasing stations and actual positive extent/effective shoulder source2.");
   const a: IAutoMovieLoftSectionBoundaryControls = transform(first.inputs);
   const b: IAutoMovieLoftSectionBoundaryControls = transform(last.inputs);
   if (!control(a) || !control(b))
-    return {
-      success: false,
-      reason:
-        "The native continuation's log/logit endpoint2 is not finitely representable.",
-    };
+    return refuseGeometry("surface", "The native continuation's log/logit endpoint2 is not finitely representable.");
   return {
     success: true,
     value: {

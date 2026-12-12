@@ -25,6 +25,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { prepareRubEyes } from "./prepareRubEyes";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareRubEyes", () => {
   test("rubs both ways twice, dwells on the nose bridge, and returns to entry", async () => {
@@ -34,7 +35,7 @@ describe("prepareRubEyes", () => {
       {},
       { subject: "dee" },
     );
-    const motion: IAutoMovieMotionHumanPrepared = prepareRubEyes(context);
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareRubEyes(context));
     const atEyes: number = event("atEyes");
     const taskEnd: number = event("taskEnd");
     const relax: number = event("relax");

@@ -1,3 +1,15 @@
+import type {
+  IAutoMovieIntegrateMotionTrajectory,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanSwimImmersed,
+  IAutoMovieMotionHumanWater,
+  IAutoMovieQuaternion,
+  IAutoMovieResolvedBone,
+  IAutoMovieResolvedBones,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -7,30 +19,20 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieIntegrateMotionTrajectory,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanSwimImmersed,
-  IAutoMovieMotionHumanWater,
-  IAutoMovieQuaternion,
-  IAutoMovieResolvedBone,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanWater,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 /**
  * Pin the buoyant trim and travel of an immersed body at yaw 90.
@@ -151,18 +153,18 @@ describe("perform human water immersed", () => {
         base: { kind: "immersed" },
         supports: [],
       });
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "water"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "water", length: params.duration, fixed: true, event: false },
         ],
-      });
+      }));
       return AutoMovieMotionHumanEvaluator.prepareRead(
         body,
-        AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
-          base: AutoMovieMotionHumanWater.prepareImmersed(context),
+          base: requireMotionValue(AutoMovieMotionHumanWater.prepareImmersed(context)),
           parts: [],
-        }),
+        })),
       );
     }
 
@@ -360,34 +362,34 @@ describe("perform human water", () => {
         water,
       );
     const raised: IAutoMovieResolvedBones = preparePosed(1)();
-    const down: number | null = trim(raised);
-    const up: number | null = trim(wet);
-    assert.ok(down !== null &&
-        up !== null &&
-        nclose(down, surface - 1, 1e-6) &&
+    const down: number = requireMotionValue(trim(raised));
+    const up: number = requireMotionValue(trim(wet));
+    assert.ok(nclose(down, surface - 1, 1e-6) &&
         nclose(up, surface + 1, 1e-6), "half displacement meets weight at the authored plane");
-    assert.deepStrictEqual(AutoMovieMotionHumanWater.prepareFloat(
+    const unfloated: ReturnType<typeof trim> = AutoMovieMotionHumanWater.prepareFloat(
         sphere(fixture, 2 * density * VOLUME),
         water,
-      )(raised), null, "full displacement cannot support twice the water mass");
+      )(raised);
+    assert.equal(unfloated.value, null, "full displacement cannot support twice the water mass");
+    assert.equal(readMotionFinding(unfloated).axis, "water.density");
 
     const stroke: ReturnType<typeof AutoMovieMotionHumanWater.prepareStroke> =
       AutoMovieMotionHumanWater.prepareStroke(body, WATER);
-    const wetStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = stroke({
+    const wetStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = requireMotionValue(stroke({
       direction: HEADING,
       duration: 1,
       bonesAt: preparePull(-1, 1),
-    });
-    const slowStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = stroke({
+    }));
+    const slowStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = requireMotionValue(stroke({
       direction: HEADING,
       duration: 2,
       bonesAt: preparePull(-1, 2),
-    });
-    const dryStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = stroke({
+    }));
+    const dryStroke: IAutoMovieIntegrateMotionTrajectory.ITrajectory = requireMotionValue(stroke({
       direction: HEADING,
       duration: 1,
       bonesAt: preparePull(1, 1),
-    });
+    }));
     const finish: IAutoMovieIntegrateMotionTrajectory.IState = wetStroke.at(1);
     const coast: IAutoMovieIntegrateMotionTrajectory.IState = wetStroke.at(0.5);
     const slow: IAutoMovieIntegrateMotionTrajectory.IState = slowStroke.at(2);
@@ -402,13 +404,8 @@ describe("perform human water", () => {
     assert.ok(slowStroke.end === 2 &&
         nclose(slow.x[0]!, finish.x[0]!, 1e-6) &&
         nclose(slow.x[1]!, finish.x[1]! / 2, 1e-6), "duration rescales the speed on the stroke clock");
-    let refusal: unknown;
-    try {
-      stroke({ direction: HEADING, duration: 0, bonesAt: preparePull(-1, 1) });
-    } catch (error) {
-      refusal = error;
-    }
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal &&
+    const refusal = readMotionFinding(stroke({ direction: HEADING, duration: 0, bonesAt: preparePull(-1, 1) }));
+    assert.ok(
         refusal.kind === "parameter" &&
         refusal.axis === "duration", "a stroke needs a positive duration");
   });

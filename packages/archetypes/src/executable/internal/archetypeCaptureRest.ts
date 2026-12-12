@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { AutoMovieArchetypeEquine } from "../../animals/AutoMovieArchetypeEquine";
@@ -12,37 +12,30 @@ import { posedQuadrupedBarrel } from "../../internal/quadruped-anatomy/posedQuad
 import { ofQuadrupedCarriage } from "../../internal/quadruped-placement/ofQuadrupedCarriage";
 import type { IArchetypeCaptureInstant } from "./capture-subjects/IArchetypeCaptureInstant";
 import type { IArchetypeCaptureMember } from "./capture-subjects/IArchetypeCaptureMember";
+import type { ArchetypeCaptureSubjectFactory } from "./capture-subjects/ArchetypeCaptureSubjectFactory";
 import type { IArchetypeCaptureSubject } from "./capture-subjects/IArchetypeCaptureSubject";
+import { requireArchetypeFixture } from "../../internal/seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../../internal/seeded-parameters/readArchetypeOperation";
 
 /**
  * Draw canonical dog and saddle-horse authored rest cycles.
  *
- * The two-second transitions, one-second hold, horizontal resting tail and
- * distal carriage are presentation choices, not measured greyhound timings.
+ * The two-second transitions, one-second hold and preferred distal carriage
+ * are authored presentation choices. Each tail keeps its
+ * carriage and drapes over the floor where the floor reaches it.
  * Ordinary producers build the dog with its authored collar/lead and the
  * short-stirrup saddle horse. Its torso pitch aligns the trunk/rear capsule
  * axes for floor support; it is not a measured horse rest angle. Their rest
- * samples supply geometry, contacts and terminal goals; no second sampling or
- * second root placement supplies marks.
+ * samples supply geometry, contacts and terminal goals. Each clip is planned when its subject
+ * is selected, so a fold the joints' ranges refuse fails that subject alone,
+ * not the catalog that lists every other subject beside it.
  *
  * @returns Dog/horse rest subjects with declared goals, current geometry and
  *   cycle events.
  */
 export function archetypeCaptureRest(): Readonly<
-  Record<string, IArchetypeCaptureSubject>
+  Record<string, ArchetypeCaptureSubjectFactory>
 > {
-  const dog: ReturnType<typeof AutoMovieArchetypeDog.create> =
-    AutoMovieArchetypeDog.create({
-      ...AutoMovieArchetypeDog.REFERENCE,
-      cohort: "pet",
-      tempo: 0,
-      collar: {
-        width: 0.02,
-        thickness: 0.003,
-        leadLength: 0.6,
-        leadRadius: 0.004,
-      },
-    });
   const params: Omit<
     AutoMovieArchetypeQuadrupedRestPlan.IParams,
     "parts" | "contacts" | "folded"
@@ -52,61 +45,76 @@ export function archetypeCaptureRest(): Readonly<
     restingSeconds: 1,
     risingSeconds: 2,
     restPitch: 0,
-    tailDirection: -90,
     windows: {
       body: { startShare: 0, endShare: 1 },
       fore: { startShare: 0, endShare: 1 },
       hind: { startShare: 0, endShare: 1 },
     },
   };
-  const dogCarriers: ReturnType<typeof ofQuadrupedCarriage> =
-    ofQuadrupedCarriage(dog, AutoMovieArchetypeQuadruped.species(dog));
-  const clip: AutoMovieArchetypeQuadrupedRestPlan.IClip<
-    AutoMovieArchetypeDog.Affordance,
-    AutoMovieArchetypeQuadrupedBody.Dimension
-  > = AutoMovieArchetypeQuadrupedRest.plan(dog, {
-    ...params,
-    ...dogCarriers,
-    folded: {
-      fore: { thirdDegrees: -120, fourthDegrees: -50 },
-      hind: { thirdDegrees: -95, fourthDegrees: 80 },
-    },
-    parts: dogCarriers.parts.map(
-      (
-        carrier: AutoMovieArchetypeQuadrupedBody.Bone | undefined,
-        place: number,
-      ): AutoMovieArchetypeQuadrupedBody.Bone | undefined =>
-        dog.parts[place]!.id === "leftEar" || dog.parts[place]!.id === "rightEar"
-          ? "head"
-          : carrier,
-    ),
-  });
-  const horse: ReturnType<typeof AutoMovieArchetypeHorse.create> =
-    AutoMovieArchetypeHorse.create({
-      tack: "saddle",
-      withersHeight: AutoMovieArchetypeEquine.JENSEN.withers,
-      stirrupDrop: AutoMovieArchetypeHorse.BANDS.stirrupDrop.minimum,
-      tempo: 0,
-    });
-  const front: IAutoMovieVector3 = axisEnd(horse, "trunk");
-  const rear: IAutoMovieVector3 = axisEnd(horse, "hindquarters");
-  const carriers: ReturnType<typeof ofQuadrupedCarriage> =
-    ofQuadrupedCarriage(horse, AutoMovieArchetypeQuadruped.species(horse));
-  const horseClip: AutoMovieArchetypeQuadrupedRestPlan.IClip<
-    AutoMovieArchetypeEquine.Affordance,
-    AutoMovieArchetypeEquine.Dimension
-  > = AutoMovieArchetypeQuadrupedRest.plan(horse, {
-    ...params,
-    ...carriers,
-    folded: {
-      fore: { thirdDegrees: -110, fourthDegrees: 5 },
-      hind: { thirdDegrees: -105, fourthDegrees: 55 },
-    },
-    restPitch: (Math.atan2(front.y - rear.y, front.z - rear.z) * 180) / Math.PI,
-  });
   return {
-    "rest-dog": subject("dog", dog, clip),
-    "rest-horse": subject("horse", horse, horseClip),
+    "rest-dog": (): IArchetypeCaptureSubject => {
+      const dog: Extract<ReturnType<typeof AutoMovieArchetypeDog.create>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+        requireArchetypeFixture(AutoMovieArchetypeDog.create({
+          ...AutoMovieArchetypeDog.REFERENCE,
+          cohort: "pet",
+          tempo: 0,
+          collar: {
+            width: 0.02,
+            thickness: 0.003,
+            leadLength: 0.6,
+            leadRadius: 0.004,
+          },
+        }));
+      const dogCarriers: ReturnType<typeof ofQuadrupedCarriage> =
+        ofQuadrupedCarriage(dog, AutoMovieArchetypeQuadruped.species(dog));
+      return subject(
+        "dog",
+        dog,
+        (): AutoMovieArchetypeQuadrupedRestPlan.IClip<
+          AutoMovieArchetypeDog.Affordance,
+          AutoMovieArchetypeQuadrupedBody.Dimension
+        > =>
+          readArchetypeOperation(AutoMovieArchetypeQuadrupedRest.plan(dog, {
+            ...params,
+            ...dogCarriers,
+            folded: {
+              fore: { thirdDegrees: -120, fourthDegrees: -50, support: "projected" },
+              hind: { thirdDegrees: -95, fourthDegrees: 80, support: "projected" },
+            },
+          })),
+      );
+    },
+    "rest-horse": (): IArchetypeCaptureSubject => {
+      const horse: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+        requireArchetypeFixture(AutoMovieArchetypeHorse.create({
+          tack: "saddle",
+          withersHeight: AutoMovieArchetypeEquine.JENSEN.withers,
+          stirrupDrop: AutoMovieArchetypeHorse.BANDS.stirrupDrop.minimum,
+          tempo: 0,
+        }));
+      const front: IAutoMovieVector3 = axisEnd(horse, "trunk");
+      const rear: IAutoMovieVector3 = axisEnd(horse, "hindquarters");
+      const carriers: ReturnType<typeof ofQuadrupedCarriage> =
+        ofQuadrupedCarriage(horse, AutoMovieArchetypeQuadruped.species(horse));
+      return subject(
+        "horse",
+        horse,
+        (): AutoMovieArchetypeQuadrupedRestPlan.IClip<
+          AutoMovieArchetypeEquine.Affordance,
+          AutoMovieArchetypeEquine.Dimension
+        > =>
+          readArchetypeOperation(AutoMovieArchetypeQuadrupedRest.plan(horse, {
+            ...params,
+            ...carriers,
+            folded: {
+              fore: { thirdDegrees: -110, fourthDegrees: 5, support: "projected" },
+              hind: { thirdDegrees: -105, fourthDegrees: 55, support: "projected" },
+            },
+            restPitch:
+              (Math.atan2(front.y - rear.y, front.z - rear.z) * 180) / Math.PI,
+          })),
+      );
+    },
   };
 }
 
@@ -123,13 +131,14 @@ function axisEnd(
 
 /*
  * Preserve one sample for both drawing and its independently observable
- * terminal goals.
+ * terminal goals. The clip belongs to that subject's prepared sampling state.
  */
 function subject<Id extends string, Dimension extends string>(
   name: string,
   animal: AutoMovieArchetype<Id, Dimension>,
-  clip: AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, Dimension>,
+  plan: () => AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, Dimension>,
 ): IArchetypeCaptureSubject {
+  const clip: AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, Dimension> = plan();
   return {
     members: [
       {
@@ -159,12 +168,16 @@ function subject<Id extends string, Dimension extends string>(
         },
       },
     ],
-    duration: clip.duration,
-    instants: Object.entries(clip.events).map(
-      ([label, time]: [string, number]): IArchetypeCaptureInstant => ({
-        time,
-        label,
-      }),
-    ),
+    get duration(): number {
+      return clip.duration;
+    },
+    get instants(): readonly IArchetypeCaptureInstant[] {
+      return Object.entries(clip.events).map(
+        ([label, time]: [string, number]): IArchetypeCaptureInstant => ({
+          time,
+          label,
+        }),
+      );
+    },
   };
 }

@@ -4,12 +4,13 @@ import { AutoMovieArchetypeStageFencingProp } from "../../props/AutoMovieArchety
 import { AutoMovieArchetypeStagePracticeSwordProp } from "../../props/AutoMovieArchetypeStagePracticeSwordProp";
 import { AutoMovieArchetypeStageTwoHandedSwordProp } from "../../props/AutoMovieArchetypeStageTwoHandedSwordProp";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** A digital padded blade silhouette for sport or theatrical staging. */
 export function createStageBladePropArchetype(
   params: AutoMovieArchetypeStageBladeProp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageBladeProp.Affordance,
   AutoMovieArchetypeStageBladeProp.Dimension
 > {
@@ -21,7 +22,7 @@ export function createStageBladePropArchetype(
       AutoMovieArchetypeStageBladeProp.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeStageBladeProp.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeStageBladeProp.Affordance,
           AutoMovieArchetypeStageBladeProp.Dimension
         >
@@ -34,5 +35,7 @@ export function createStageBladePropArchetype(
     shinai: { build: AutoMovieArchetypeStagePracticeSwordProp.create },
     longsword: { build: AutoMovieArchetypeStageTwoHandedSwordProp.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("stageBladeProp", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

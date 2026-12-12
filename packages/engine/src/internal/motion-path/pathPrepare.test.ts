@@ -9,15 +9,18 @@ const near = (a: { x: number; y: number; z: number }, b: { x: number; y: number;
 describe("pathPrepare", () => {
   test("refuses too few points, coincident neighbours, a tilt per point missing and an up along the first tangent", () => {
     const few = pathPrepare({ points: [L[0]!] });
-    assert.ok(!few.success && few.type === "points");
+    assert.ok(!few.success && few.errors[0]?.cause === "points");
     const closedFew = pathPrepare({ points: [L[0]!, L[1]!], closed: true });
-    assert.ok(!closedFew.success && closedFew.type === "points");
+    assert.ok(!closedFew.success && closedFew.errors[0]?.cause === "points");
     const same = pathPrepare({ points: [L[0]!, L[1]!, L[1]!] });
-    assert.ok(!same.success && same.type === "coincident" && same.axis === "points[2]");
+    assert.ok(!same.success && same.errors[0]?.cause === "coincident" && same.errors[0]?.path === "$input.points[2]");
     const tilt = pathPrepare({ points: L, tilt: [0, 0] });
-    assert.ok(!tilt.success && tilt.type === "tilt");
+    assert.ok(!tilt.success && tilt.errors[0]?.cause === "tilt");
     const up = pathPrepare({ points: L, join: "straight", up: { x: 0, y: 0, z: 3 } });
-    assert.ok(!up.success && up.type === "up");
+    assert.ok(!up.success && up.errors[0]?.cause === "up");
+    const combined = pathPrepare({ points: L, tilt: [0], join: "straight", up: { x: 0, y: 0, z: 3 } });
+    assert.ok(!combined.success);
+    assert.deepEqual(combined.errors.map(({ path }) => path), ["$input.tilt", "$input.up"]);
   });
 
   test("measures straight joins by arc length and runs on past both ends", () => {
@@ -34,7 +37,9 @@ describe("pathPrepare", () => {
   });
 
   test("faces the first tangent with +Y up and carries the frame around the corner without twist", () => {
-    const path = (pathPrepare({ points: L, join: "straight" }) as { value: { at: (d: number) => { rotation: { x: number; y: number; z: number; w: number } } } }).value;
+    const result = pathPrepare({ points: L, join: "straight" });
+    assert.ok(result.success);
+    const path = result.value;
     const start = path.at(1).rotation;
     assert.ok(Math.abs(Math.abs(start.w) - 1) < 1e-12);
     const turned = path.at(9).rotation;

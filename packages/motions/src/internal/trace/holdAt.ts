@@ -13,13 +13,15 @@ import type {
   IAutoMovieResolvedBones,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
 import { humanTracePlace } from "../trace-placement/humanTracePlace";
 import type { IHeld } from "./IHeld";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The hand held through the path, read on the body as it is entered and in
@@ -36,7 +38,8 @@ export function holdAt(
   surface: IAutoMovieMotionHumanHand.Surface,
   points: readonly IAutoMovieVector3[],
   count: number,
-): IHeld {
+  time: number,
+): IAutoMovieResult<IHeld, IAutoMovieMotionError, null> {
   const left: boolean = side === "left";
   const bones: IAutoMovieResolvedBones = preparePoseBones(context.body)(pose);
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
@@ -67,23 +70,22 @@ export function holdAt(
     context.body.measure.upperArm +
     context.body.measure.forearm +
     AutoMovieEngineVector3.length(offset);
-  points.forEach((point: IAutoMovieVector3, index: number): void => {
+  for (const [index, point] of points.entries()) {
     const k: number = index % count;
-    const distance: number = AutoMovieEngineVector3.distance(
-      shoulder,
-      humanTracePlace(frame, point),
-    );
+    const world: IAutoMovieVector3 = humanTracePlace(frame, point);
+    const distance: number = AutoMovieEngineVector3.distance(shoulder, world);
     if (distance > span)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
+        performer: context.subject,
         kind: "reach",
         axis: `path.points[${k}]`,
         value: distance,
         feasible: { kind: "range", minimum: 0, maximum: span, unit: "m" },
         reason: `point ${k} lies up to ${(distance * 1000).toFixed(0)} mm from the ${side} shoulder over the sizes a pass may be drawn at, beyond the arm's ${(span * 1000).toFixed(0)} mm`,
         fix: "move the path or the performer nearer, so every point is within the arm's reach at the path's smallest and largest drawn size",
-      });
-  });
-  return {
+      }, context.offset + time, world);
+  }
+  return { success: true, value: {
     rotation: AutoMovieEngineQuaternion.multiply(inverse, wrist.worldRotation),
     elbow: AutoMovieEngineQuaternion.rotateVector(
       inverse,
@@ -97,5 +99,5 @@ export function holdAt(
       ),
     ),
     offset,
-  };
+  } };
 }

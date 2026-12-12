@@ -10,9 +10,10 @@ export interface ISurfaceVertexAdapter {
    */
   point: (index: number) => IAutoMovieVector3;
   /**
-   * Convert a posed mesh-local delta back to the source position attribute.
+   * Prepare the current pose's conversion from mesh-local deltas to source
+   * positions.
    */
-  displacement: (
+  prepareDisplacement: () => (
     index: number,
     value: IAutoMovieVector3,
   ) => IAutoMovieVector3;

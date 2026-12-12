@@ -85,7 +85,7 @@ export function prepareSkeletonPoseResolution(
       ),
     prepareTuples: (
       requested?: readonly AutoMovieHumanoidBone[],
-    ): IAutoMovieSkeletonPoseResolution.ITupleReader =>
+    ): ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> =>
       preparePoseTuples(rig, requested),
     preparePose: (
       source: IAutoMoviePose,

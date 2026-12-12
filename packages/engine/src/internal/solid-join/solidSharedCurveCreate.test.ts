@@ -20,20 +20,23 @@ const host: IAutoMovieSolidSurface = {
   name: "plane",
   orientation: 1,
   domain: [-2, 2],
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({ p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] }),
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({ success: true, value: { p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] } }),
 };
 const part: IAutoMovieSolidSurface = {
   name: "cylinder",
   orientation: -1,
   period: 2 * Math.PI,
   domain: [-2, 2],
-  jet: (station: number, phase: number): IAutoMovieSolidSurface.IJet => ({
-    p: [Math.cos(phase), Math.sin(phase), station],
-    u: [0, 0, 1],
-    v: [-Math.sin(phase), Math.cos(phase), 0],
-    uu: [0, 0, 0],
-    uv: [0, 0, 0],
-    vv: [-Math.cos(phase), -Math.sin(phase), 0],
+  jet: (station: number, phase: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+    success: true,
+    value: {
+      p: [Math.cos(phase), Math.sin(phase), station],
+      u: [0, 0, 1],
+      v: [-Math.sin(phase), Math.cos(phase), 0],
+      uu: [0, 0, 0],
+      uv: [0, 0, 0],
+      vv: [-Math.cos(phase), -Math.sin(phase), 0],
+    },
   }),
 };
 const input: IAutoMovieSolidSharedCurve.IInput = {

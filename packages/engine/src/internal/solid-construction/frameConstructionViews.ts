@@ -1,7 +1,8 @@
 import type {
-  IAutoMovieConstructionAxis,
   IAutoMovieResult,
+  IAutoMovieConstructionAxis,
   IAutoMovieViewAxis,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineViewAxis } from "../../geometry/AutoMovieEngineViewAxis";
@@ -14,7 +15,7 @@ import { vectorConstructionViews } from "./vectorConstructionViews";
 
 export function frameConstructionViews(
   axis: IAutoMovieConstructionAxis,
-): IAutoMovieResult<IAutoMovieViewAxis.IAxis> {
+): IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> {
   switch (axis.type) {
     case "straight":
       return {
@@ -51,7 +52,7 @@ export function frameConstructionViews(
         ),
       };
     case "jointed": {
-      const base: IAutoMovieResult<IAutoMovieViewAxis.IAxis> =
+      const base: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> =
         AutoMovieEngineViewAxis.jointed(
           axis.centres.map(pointConstructionViews),
           axis.halves.map((h: number): number => h * CONSTRUCTION_VIEWS_SCALE),

@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type {
+  IAutoMovieVector3,
   IAutoMovieMotionHumanObstacle,
   IAutoMovieMotionObstacleAperture,
 } from "@automovie/interface";
 
 import { prepareHumanTravelDoorWay } from "./prepareHumanTravelDoorWay";
+import type { IHumanTravelDoorWayWay } from "./IHumanTravelDoorWayWay";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { vclose } from "@automovie/config";
 
 const DOOR: IAutoMovieMotionObstacleAperture = {
   id: "door",
@@ -27,36 +31,38 @@ const WALL: IAutoMovieMotionHumanObstacle = {
   apertures: [DOOR],
 };
 
-describe("doorway crossing", () => {
-  it("points away from either side of the same opening", () => {
-    const read = prepareHumanTravelDoorWay([WALL], { through: "hall" });
-    const fromEast = read({ x: 12, y: 0, z: 3 });
-    const fromWest = read({ x: 7, y: 0, z: 3 });
+describe("doorway crossing", (): void => {
+  it("points away from either side of the same opening", (): void => {
+    const read: (here: IAutoMovieVector3) => IHumanTravelDoorWayWay = requireMotionValue(
+      prepareHumanTravelDoorWay([WALL], { through: "hall" }, 0),
+    );
+    const fromEast: IHumanTravelDoorWayWay = read({ x: 12, y: 0, z: 3 });
+    const fromWest: IHumanTravelDoorWayWay = read({ x: 7, y: 0, z: 3 });
     assert.equal(fromEast.opening, DOOR);
     assert.equal(fromEast.out.x, -1);
     assert.equal(fromWest.out.x, 1);
-    assert.deepEqual(fromEast.along(1.5), { x: 8.5, y: 0, z: 3 });
-    assert.deepEqual(fromWest.along(1.5), { x: 11.5, y: 0, z: 3 });
+    assert.ok(vclose(fromEast.along(1.5), { x: 8.5, y: 0, z: 3 }, 0));
+    assert.ok(vclose(fromWest.along(1.5), { x: 11.5, y: 0, z: 3 }, 0));
   });
 
-  it("lists authored alternatives when there is no unique opening", () => {
+  it("lists authored alternatives when there is no unique opening", (): void => {
     const entry: IAutoMovieMotionHumanObstacle = {
       ...WALL,
       apertures: [DOOR, { ...DOOR, id: "arch" }],
     };
-    assert.throws(
-      () => prepareHumanTravelDoorWay([entry], { through: "hall" }),
-      {
-        kind: "affordance",
-        axis: "aperture",
-        value: null,
-        feasible: { kind: "alternatives", values: ["door", "arch"] },
-      },
-    );
-    const read = prepareHumanTravelDoorWay([entry], {
+    const missing: ReturnType<typeof prepareHumanTravelDoorWay> =
+      prepareHumanTravelDoorWay([entry], { through: "hall" }, 3);
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]?.kind, "affordance");
+    assert.equal(missing.errors[0]?.path, "aperture");
+    assert.equal(missing.errors[0]?.value, null);
+    assert.equal(missing.errors[0]?.location?.filmTime, 3);
+    assert.deepEqual(missing.errors[0]?.feasible, { kind: "alternatives", values: ["door", "arch"] });
+    const read: (here: IAutoMovieVector3) => IHumanTravelDoorWayWay = requireMotionValue(prepareHumanTravelDoorWay([entry], {
       through: "hall",
       aperture: "arch",
-    });
+    }, 3));
     assert.equal(read({ x: 12, y: 0, z: 3 }).opening.id, "arch");
   });
 });

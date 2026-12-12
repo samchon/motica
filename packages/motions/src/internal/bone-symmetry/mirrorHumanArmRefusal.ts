@@ -1,4 +1,4 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError } from "@automovie/interface";
 
 /**
  * A refusal read in the mirror image, told in the author's world: every side
@@ -9,8 +9,8 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
  * to the other.
  */
 export function mirrorHumanArmRefusal(
-  refusal: AutoMovieMotionHumanRefusal,
-): AutoMovieMotionHumanRefusal {
+  refusal: IAutoMovieMotionError,
+): IAutoMovieMotionError {
   function swap(text: string): string {
     return text.replace(
       /(left)|(right)|(Left)|Right/g,
@@ -29,15 +29,10 @@ export function mirrorHumanArmRefusal(
               : "Left",
     );
   }
-  return new AutoMovieMotionHumanRefusal({
-    kind: refusal.kind,
-    ...(refusal.performer === "" ? {} : { performer: refusal.performer }),
-    ...(refusal.act === "" ? {} : { act: refusal.act }),
-    ...(refusal.instance === 0 ? {} : { instance: refusal.instance }),
-    axis: refusal.axis,
-    value: refusal.value,
-    feasible: refusal.feasible,
+  return {
+    ...refusal,
+    expected: swap(refusal.expected),
     reason: swap(refusal.reason),
     fix: swap(refusal.fix),
-  });
+  };
 }

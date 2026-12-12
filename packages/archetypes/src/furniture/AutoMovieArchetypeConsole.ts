@@ -18,14 +18,13 @@ export namespace AutoMovieArchetypeConsole {
    *   defaults to `console`.
    * @param seed Numeric seed for omitted options. Without it the width is 48
    *   inches and the top is 0.73104375 metres high.
-   * @returns The work `surface` and its front `edge` along X.
-   * @throws {AutoMovieArchetypeRefusal} If size or a fixed option is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeConsole.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeConsole.Affordance,
     AutoMovieArchetypeConsole.Dimension
   > {

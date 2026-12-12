@@ -19,7 +19,7 @@ describe("readReviewOptions", () => {
   const reviewer: readonly [string, string] = ["reviewer", "Director"];
   const decision: readonly [string, string] = ["decision", "accepted"];
 
-  test("admits a local Inspector recording and keeps its path and duration", () => {
+  test("admits a local inspector recording and keeps its path and duration", () => {
     const cases: readonly [string, string, number, string | null][] = [
       ["http://127.0.0.1:5173/?subject=starter", "12.5", 12.5, null],
       ["http://localhost:5173/", "86400", 86_400, "media/review"],
@@ -36,7 +36,7 @@ describe("readReviewOptions", () => {
     }
   });
 
-  test("refuses incomplete, nonlocal and out-of-budget Inspector requests", () => {
+  test("refuses incomplete, nonlocal and out-of-budget inspector requests", () => {
     const cases: readonly [
       ReadonlyArray<readonly [string, string]>,
       RegExp,
@@ -113,7 +113,8 @@ describe("readReviewOptions", () => {
         [file, from, to, note, reviewer, decision, ["viewed", "still"]],
         /Still review needs --at/u,
       ],
-      [[mark, at], /with --file/u],
+      [[mark, at], /Review --at, --from and --to need --file/u],
+      [[file, at, note, url], /apply only to inspector recording/u],
       [[mark, note], /explicit position/u],
       [[file, from, to, note, pick, module], /with --at/u],
       [[file, at, note, pick], /--module/u],

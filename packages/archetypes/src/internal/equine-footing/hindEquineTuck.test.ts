@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { prepareQuadrupedLimb } from "../quadruped-anatomy/prepareQuadrupedLimb";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IQuadrupedRidePoseGoal } from "../quadruped-placement/IQuadrupedRidePoseGoal";
 import { hindEquineTuck } from "./hindEquineTuck";
 
@@ -21,7 +22,7 @@ describe("hindEquineTuck", (): void => {
     );
     assert.ok(
       Math.abs(
-        prepareQuadrupedLimb(CHAIN, false).range(tucked.fold).maximum - 0.85,
+        requireArchetypeFixture(prepareQuadrupedLimb(CHAIN, false, undefined, { archetype: "horse", path: "$input.limb" })).range(tucked.fold).maximum - 0.85,
       ) < 1e-9,
     );
     assert.ok(Math.abs(tucked.lift - 0.4) < 1e-9);

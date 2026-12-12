@@ -1,14 +1,20 @@
+import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanBikeTransfer,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRide,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../authoring/AutoMovieMotionHumanBase";
+import { HumanBikeTransfer } from "../internal/bicycle-transfers/HumanBikeTransfer";
+import { prepareMobilityPlan } from "../internal/door-traversal/scene-mobility/prepareMobilityPlan";
 import { vehicleRidingKitesurf } from "../internal/vehicle-riding/vehicleRidingKitesurf";
 import { vehicleRidingRideElephant } from "../internal/vehicle-riding/vehicleRidingRideElephant";
 import { vehicleRidingRideMechanicalBull } from "../internal/vehicle-riding/vehicleRidingRideMechanicalBull";
@@ -21,18 +27,42 @@ import { vehicleRidingWindsurf } from "../internal/vehicle-riding/vehicleRidingW
 
 /** Riding and gliding actions on authored carrier and runner motion. */
 export namespace AutoMovieMotionHumanVehicleRiding {
+  /**
+   * Mount or dismount an independently placed bicycle at a standing transfer.
+   *
+   * @param context The rider, bicycle and the permitted side of the race line.
+   * @returns The prepared body, bicycle contacts and ground-contact cue.
+   */
+  export function bikeTransfer(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBikeTransfer>,
+  ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+    return prepareMobilityPlan(context, HumanBikeTransfer, HumanBikeTransfer.plan(context));
+  }
+
   /** Timed travel on two worn skate runners. */
   export interface IRollerSkate extends Omit<
     IAutoMovieMotionHumanBase.IGlideTravel,
     "start" | "end" | "strokes"
   > {
-    /** Positive seconds for the left push and return. */
+    /**
+     * Positive seconds for the left push and return.
+     *
+     * @exclusiveMinimum 0
+     */
     leftPush: number;
 
-    /** Positive seconds for the right push and return. */
+    /**
+     * Positive seconds for the right push and return.
+     *
+     * @exclusiveMinimum 0
+     */
     rightPush: number;
 
-    /** Positive seconds to coast after the two pushes. */
+    /**
+     * Positive seconds to coast after the two pushes.
+     *
+     * @exclusiveMinimum 0
+     */
     coast: number;
 
     /** Knee flexion in degrees, or the glide command's stance when absent. */
@@ -41,10 +71,18 @@ export namespace AutoMovieMotionHumanVehicleRiding {
 
   /** The supported feet, live pull, and two hand contacts for a water glide. */
   export interface IWaterGlide {
-    /** Positive seconds of glide after the hands reach the control. */
+    /**
+     * Positive seconds of glide after the hands reach the control.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
-    /** Positive seconds to reach the boom, bar or handle. */
+    /**
+     * Positive seconds to reach the boom, bar or handle.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
 
     /** The deck or ski sites that bear the two feet. */
@@ -68,7 +106,11 @@ export namespace AutoMovieMotionHumanVehicleRiding {
     IAutoMovieMotionHumanBase.IRide,
     "site" | "share" | "attitude"
   > {
-    /** Positive seconds carried after any grip approach. */
+    /**
+     * Positive seconds carried after any grip approach.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
   }
 
@@ -80,7 +122,11 @@ export namespace AutoMovieMotionHumanVehicleRiding {
 
   /** A one-handed ride on a mechanical bull. */
   export interface IMechanicalBull extends ISeatRide {
-    /** Positive seconds to reach the handle. */
+    /**
+     * Positive seconds to reach the handle.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
 
     /** The bull's handle. */
@@ -95,7 +141,11 @@ export namespace AutoMovieMotionHumanVehicleRiding {
     ISeatRide,
     "share" | "attitude"
   > {
-    /** Positive seconds to reach the bar grips. */
+    /**
+     * Positive seconds to reach the bar grips.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
 
     /** The two peg sites fixed to the motorcycle seat's prop, or live scooter rests. */
@@ -112,13 +162,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * world metres and a speed cap. The base follows the route and banks
    * into bends using the shared glide command.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For an unsupported entry, invalid
+   * @throws {Error} For an unsupported entry, invalid
    *   route or speed cap, missing runner sites, or infeasible stance.
    * @mechanics delegated
    */
   export function rollerSkate(
     context: IAutoMovieMotionHumanActionContext<IRollerSkate>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingRollerSkate> {
     return vehicleRidingRollerSkate(context);
   }
 
@@ -126,13 +176,12 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Carry a seated unicyclist on its saddle, with both balls of the feet on
    * the live pedals. The cycle and its balance come from the authored carrier.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a nonseated entry, nonpositive
-   *   duration or pedal out of reach.
+   * @returns The prepared rider or the entry, duration or pedal findings.
    * @mechanics delegated
    */
   export function unicycle(
     context: IAutoMovieMotionHumanActionContext<IUnicycle>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingUnicycle> {
     return vehicleRidingUnicycle(context);
   }
 
@@ -140,13 +189,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Follow a sailboard's deck sites while taking the boom in both hands.
    * The deck stance responds to the sail's supplied pull.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For an unsupported stance, an
+   * @throws {Error} For an unsupported stance, an
    *   occupied hand, nonpositive timing, invalid pull, or unreachable boom.
    * @mechanics delegated
    */
   export function windsurf(
     context: IAutoMovieMotionHumanActionContext<IWaterGlide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingWindsurf> {
     return vehicleRidingWindsurf(context);
   }
 
@@ -154,13 +203,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Follow a kiteboard's deck sites while taking the kite bar in both hands.
    * The deck stance responds to the kite's supplied pull.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For an unsupported stance, an
+   * @throws {Error} For an unsupported stance, an
    *   occupied hand, nonpositive timing, invalid pull, or unreachable bar.
    * @mechanics delegated
    */
   export function kitesurf(
     context: IAutoMovieMotionHumanActionContext<IWaterGlide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingKitesurf> {
     return vehicleRidingKitesurf(context);
   }
 
@@ -168,13 +217,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Follow two ski sites while taking the tow handle in both hands. The
    * deck stance responds to the boat's supplied pull.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For an unsupported stance, an
+   * @throws {Error} For an unsupported stance, an
    *   occupied hand, nonpositive timing, invalid pull, or unreachable handle.
    * @mechanics delegated
    */
   export function waterSki(
     context: IAutoMovieMotionHumanActionContext<IWaterGlide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingWaterSki> {
     return vehicleRidingWaterSki(context);
   }
 
@@ -182,12 +231,12 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Ride a moving elephant astride, with the seat and both thighs carried at
    * the declared site. Enter in the supported pose that will ride the animal.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a nonseated entry or nonpositive duration.
+   * @returns The prepared rider or the entry, duration or saddle findings.
    * @mechanics delegated
    */
   export function rideElephant(
     context: IAutoMovieMotionHumanActionContext<ISeatRide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingRideElephant> {
     return vehicleRidingRideElephant(context);
   }
 
@@ -196,13 +245,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * The entry pose rides the translated and tilted saddle. The optional
    * attitude share controls how much the rider counter-tilts.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a nonseated entry, occupied
+   * @throws {Error} For a nonseated entry, occupied
    *   gripping hand, nonpositive timing, or unreachable handle.
    * @mechanics delegated
    */
   export function rideMechanicalBull(
     context: IAutoMovieMotionHumanActionContext<IMechanicalBull>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingRideMechanicalBull> {
     return vehicleRidingRideMechanicalBull(context);
   }
 
@@ -211,14 +260,14 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Reach its moving bar grips. The carrier includes cornering lean, as in Jolt's
    * MotorcycleController (MIT, 7f019b736a52c6ab2585583d588308cd50615292).
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a nonseated entry, occupied
+   * @throws {Error} For a nonseated entry, occupied
    *   hand, nonpositive timing, a peg outside the entered sole or its
    *   carrier, or an unreachable grip.
    * @mechanics delegated
    */
   export function rideMotorcycle(
     context: IAutoMovieMotionHumanActionContext<IHandlebarRide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingRideMotorcycle> {
     return vehicleRidingRideMotorcycle(context);
   }
 
@@ -226,13 +275,13 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * Ride a seated scooter with both soles on its floorboard and the hands on
    * its moving bar grips. The rider follows the scooter's authored lean.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a nonseated entry, occupied
+   * @throws {Error} For a nonseated entry, occupied
    *   hand, nonpositive timing, or unreachable floorboard site or grip.
    * @mechanics delegated
    */
   export function rideScooter(
     context: IAutoMovieMotionHumanActionContext<IHandlebarRide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof vehicleRidingRideScooter> {
     return vehicleRidingRideScooter(context);
   }
 
@@ -247,21 +296,23 @@ export namespace AutoMovieMotionHumanVehicleRiding {
    * over the ride, and any action may cut into it with an inertialized blend.
    *
    * @param context The seated occurrence and the support, feet and hands.
-   * @returns The prepared ride, one `riding` span with no decisive instant.
-   * @throws {AutoMovieMotionHumanRefusal} As `AutoMovieMotionHumanBase.seatedRide`.
+   * @returns The prepared ride, one `riding` span, or the support findings with
+   *   any usable part of the ride already prepared.
    * @see AutoMovieMotionHumanBase.seatedRide
    * @mechanics delegated
    */
   export function rideSeated(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRide.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
-    const { phases, base } = AutoMovieMotionHumanBase.seatedRide(
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const fitted: ReturnType<typeof AutoMovieMotionHumanBase.seatedRide> = AutoMovieMotionHumanBase.seatedRide(
       context,
       context.params,
     );
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    if (fitted.value === null) return noHumanMotionValue(fitted);
+    const { phases, base }: IAutoMovieMotionHumanBase.IPreparedSeatedRide = fitted.value;
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base,
+      base: { ...fitted, value: base },
       parts: [],
       interrupts: {
         any: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],

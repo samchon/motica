@@ -1,5 +1,16 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+
 /** Data and callback contracts shared by the SolidCycle operations. */
 export namespace IAutoMovieSolidCycle {
+  /** A point in the kernel chart of a face. */
+  export interface IChartPoint {
+    /** First chart parameter. */
+    u: number;
+
+    /** Second chart parameter. */
+    v: number;
+  }
   /**
    * One mutable face boundary, with coindexed chart/mesh vertices and one
    * neighbour mapping per closing polygon segment.
@@ -31,7 +42,7 @@ export namespace IAutoMovieSolidCycle {
      * through them; a vertex inserted later off the curve leaves its segments
      * read as chords. Absent, every segment is a chord.
      */
-    along?: (v: number) => number;
+    along?: (v: number) => IAutoMovieResult<number, IAutoMovieGeometryError, null>;
 
     /**
      * The exact boundary this cycle samples, when one generating owner supplies
@@ -81,7 +92,12 @@ export namespace IAutoMovieSolidCycle {
     /** The segment, `k` to `k + 1`. */
     segment: number;
 
-    /** The share along it, `[0, 1]`. */
+    /**
+     * The share along it, `[0, 1]`.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     share: number;
 
     /**
@@ -120,13 +136,13 @@ export namespace IAutoMovieSolidCycle {
      * it; absent where the cycle's own chart is already the exact curve (a
      * band's station line).
      */
-    kept?: (u: number, v: number) => boolean;
+    kept?: (u: number, v: number) => IAutoMovieResult<boolean, IAutoMovieGeometryError, null>;
 
     /**
      * Project onto an intact boundary by its owner's correspondence. Absent,
      * the atlas selects the nearest polygon segment in chart space.
      */
-    foot?: (u: number, v: number) => IFoot;
+    foot?: (u: number, v: number) => IAutoMovieResult<IFoot, IAutoMovieGeometryError, null>;
 
     /**
      * The neighbour's chart point corresponding to a chart point past the
@@ -138,6 +154,6 @@ export namespace IAutoMovieSolidCycle {
       v: number,
       foot?: IFoot,
       neighbour?: INeighbour,
-    ) => [number, number];
+    ) => IAutoMovieResult<IChartPoint, IAutoMovieGeometryError, null>;
   }
 }

@@ -27,13 +27,9 @@ describe("assertRecoverySceneLinearRetention", (): void => {
     };
   }
 
-  function refusal(call: () => void): string | null {
-    try {
-      call();
-      return null;
-    } catch (error) {
-      return error instanceof Error ? error.name : null;
-    }
+  function refusal(call: () => ReturnType<typeof assertRecoverySceneLinearRetention>): string | null {
+    const result: ReturnType<typeof assertRecoverySceneLinearRetention> = call();
+    return result.success ? null : (result.errors[0]?.kind ?? null);
   }
 
   test("charges the scene's reduced linear storage at its inclusive limit", (): void => {
@@ -47,14 +43,14 @@ describe("assertRecoverySceneLinearRetention", (): void => {
         refusal(() => assertRecoverySceneLinearRetention(budget(725), 2, 1, 1, 10)),
         refusal(() => assertRecoverySceneLinearRetention(budget(1_000_000), 1, 1, 1)),
       ],
-      [null, "RecoverySceneBudget", null, "RecoverySceneBudget", "RecoverySceneBudget"],
+      [null, "scene-budget", null, "scene-budget", "scene-budget"],
       "the slots",
     );
     assert.deepEqual(
       [464, 463].map((amount: number): string | null =>
         refusal(() => assertRecoverySceneLinearRetention(budget(amount), 2, 0, 0, 0)),
       ),
-      [null, "RecoverySceneBudget"],
+      [null, "scene-budget"],
       "zero populations consume only base slots",
     );
   });
@@ -69,12 +65,12 @@ describe("assertRecoverySceneLinearRetention", (): void => {
     ] as const)
       assert.equal(
         refusal(() => assertRecoverySceneLinearRetention(budget(capacity), cameras, observations, landmarks, transient)),
-        "RecoverySceneBudget",
+        "scene-budget",
         `negative ${label} refuses`,
       );
     assert.equal(
       refusal(() => assertRecoverySceneLinearRetention(budget(Number.MAX_SAFE_INTEGER), Number.MAX_SAFE_INTEGER, 0, 0)),
-      "RecoverySceneBudget",
+      "scene-budget",
       "safe inputs with an unsafe derived total refuse",
     );
   });

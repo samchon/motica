@@ -10,22 +10,21 @@ import { admitPhysicalPlaybackMetadata } from "./admitPhysicalPlaybackMetadata";
 
 describe("admitPhysicalPlaybackMetadata", () => {
   it("admits a one-segment header with initial dynamic ownership", () => {
-    admitPhysicalPlaybackMetadata(header());
+    assert.ok(admitPhysicalPlaybackMetadata(header()).success);
   });
 
   it("refuses a malformed clock, an empty segment list and a duplicate identity", () => {
     for (const malformed of [{ end: 0 }, { rate: 1.5 }, { segments: [] }])
-      assert.throws(
-        () => admitPhysicalPlaybackMetadata({ ...header(), ...malformed }),
-        /^Error: Malformed physical playback metadata$/,
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), ...malformed }),
+        /^Malformed physical playback metadata$/,
       );
-    assert.throws(
-      () =>
-        admitPhysicalPlaybackMetadata({
+    refused(
+      admitPhysicalPlaybackMetadata({
           ...header(),
           segments: [
-            ["body", "root"],
-            ["body", "root"],
+            { body: "body", bone: "root" },
+            { body: "body", bone: "root" },
           ],
         }),
       /Duplicate physical playback segment identity/,
@@ -33,8 +32,8 @@ describe("admitPhysicalPlaybackMetadata", () => {
   });
 
   it("refuses ownership that does not start at zero or skips the return", () => {
-    assert.throws(
-      () => admitPhysicalPlaybackMetadata({ ...header(), ownership: [] }),
+    refused(
+      admitPhysicalPlaybackMetadata({ ...header(), ownership: [] }),
       /Missing physical playback initial ownership/,
     );
     for (const ownership of [
@@ -44,34 +43,33 @@ describe("admitPhysicalPlaybackMetadata", () => {
         { body: "body", bone: "root", time: 0.5, kind: "authored" as const },
       ],
     ])
-      assert.throws(
-        () => admitPhysicalPlaybackMetadata({ ...header(), ownership }),
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), ownership }),
         /Malformed physical playback ownership transition/,
       );
   });
 
   it("admits support predictions whose residual is requested minus allocated within 64 ulps", () => {
-    const unsupported = wrench(0, 0, [100, 0], [0, 0]);
-    const partial = wrench(1 / 120, 4, [100, 2], [60, 0.5]);
-    admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [unsupported] });
-    admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [unsupported, partial] });
-    admitPhysicalPlaybackMetadata({
+    const unsupported = wrench(0, 0, { force: 100, torque: 0 }, { force: 0, torque: 0 });
+    const partial = wrench(1 / 120, 4, { force: 100, torque: 2 }, { force: 60, torque: 0.5 });
+    assert.ok(admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [unsupported] }).success);
+    assert.ok(admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [unsupported, partial] }).success);
+    assert.ok(admitPhysicalPlaybackMetadata({
       ...header(),
       supportWrenches: [nudge(partial, 32 * Number.EPSILON * 100)],
-    });
+    }).success);
     for (const delta of [1, 128 * Number.EPSILON * 100])
-      assert.throws(
-        () =>
-          admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [nudge(partial, delta)] }),
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), supportWrenches: [nudge(partial, delta)] }),
         /Inconsistent physical playback allocation residual/,
       );
   });
 
   it("refuses a negative witness count and two predictions at one instant", () => {
-    const partial = wrench(1 / 120, 4, [100, 2], [60, 0.5]);
+    const partial = wrench(1 / 120, 4, { force: 100, torque: 2 }, { force: 60, torque: 0.5 });
     for (const supportWrenches of [[{ ...partial, pointCount: -1 }], [partial, partial]])
-      assert.throws(
-        () => admitPhysicalPlaybackMetadata({ ...header(), supportWrenches }),
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), supportWrenches }),
         /Malformed physical playback support-wrench prediction/,
       );
   });
@@ -81,20 +79,19 @@ describe("admitPhysicalPlaybackMetadata", () => {
       { body: "other", time: 0.5 },
       { body: "body", time: 1.5 },
     ])
-      assert.throws(
-        () => admitPhysicalPlaybackMetadata({ ...header(), impulses: [impulse] }),
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), impulses: [impulse] }),
         /Malformed physical playback impulse/,
       );
   });
 
   it("admits a contact episode with causal completed steps and refuses an earlier step", () => {
-    admitPhysicalPlaybackMetadata({
+    assert.ok(admitPhysicalPlaybackMetadata({
       ...header(),
       contacts: [{ ...contact, samples: [completed, { ...completed, start: 1, end: 1 + 1 / 120 }] }],
-    });
-    assert.throws(
-      () =>
-        admitPhysicalPlaybackMetadata({
+    }).success);
+    refused(
+      admitPhysicalPlaybackMetadata({
           ...header(),
           contacts: [
             { ...contact, samples: [completed, { ...completed, start: -1, end: -1 + 1 / 120 }] },
@@ -109,12 +106,19 @@ describe("admitPhysicalPlaybackMetadata", () => {
       { ...contact, a: { ...contact.a, bone: "tip" } },
       { ...contact, end: 1.5 },
     ])
-      assert.throws(
-        () => admitPhysicalPlaybackMetadata({ ...header(), contacts: [receipt] }),
+      refused(
+        admitPhysicalPlaybackMetadata({ ...header(), contacts: [receipt] }),
         /Malformed physical playback contact episode/,
       );
   });
 });
+
+function refused(result: ReturnType<typeof admitPhysicalPlaybackMetadata>, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, "metadata");
+  assert.match(result.errors[0]!.reason, reason);
+}
 
 const contact: IAutoMovieContactReceipt = {
   id: "floor-contact",
@@ -147,7 +151,7 @@ function header(): IAutoMoviePhysicalPlayback.IHeader {
     identity: "unit",
     end: 1,
     rate: 120,
-    segments: [["body", "root"]],
+    segments: [{ body: "body", bone: "root" }],
     contacts: [],
     recovery: {},
     ownership: [{ body: "body", bone: "root", time: 0, kind: "dynamic" }],
@@ -161,11 +165,11 @@ function header(): IAutoMoviePhysicalPlayback.IHeader {
 function wrench(
   seconds: number,
   pointCount: number,
-  requested: [number, number],
-  allocated: [number, number],
+  requested: IWrenchComponents,
+  allocated: IWrenchComponents,
 ): IAutoMoviePhysicalSupportWrench {
-  function of(value: [number, number]): IAutoMoviePhysicalSupportWrench["requested"] {
-    return { force: { x: 0, y: value[0], z: 0 }, torque: { x: 0, y: value[1], z: 0 } };
+  function of(value: IWrenchComponents): IAutoMoviePhysicalSupportWrench["requested"] {
+    return { force: { x: 0, y: value.force, z: 0 }, torque: { x: 0, y: value.torque, z: 0 } };
   }
   return {
     body: "body",
@@ -173,9 +177,14 @@ function wrench(
     origin: { x: 0, y: 1, z: 0 },
     requested: of(requested),
     allocated: of(allocated),
-    residual: of([requested[0] - allocated[0], requested[1] - allocated[1]]),
+    residual: of({ force: requested.force - allocated.force, torque: requested.torque - allocated.torque }),
     pointCount,
   };
+}
+
+interface IWrenchComponents {
+  force: number;
+  torque: number;
 }
 
 /** The prediction with its vertical force residual moved by `delta` newtons. */

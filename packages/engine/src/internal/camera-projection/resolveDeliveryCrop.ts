@@ -1,5 +1,6 @@
 import type { IAutoMovieDeliveryCrop } from "@automovie/interface";
 
+import { DeliveryCropInputError } from "./DeliveryCropInputError";
 import { WHOLE_DELIVERY_CROP } from "./WHOLE_DELIVERY_CROP";
 
 export function resolveDeliveryCrop(
@@ -13,7 +14,7 @@ export function resolveDeliveryCrop(
     resolved.left >= resolved.right ||
     resolved.top >= resolved.bottom
   )
-    throw new RangeError(
+    throw new DeliveryCropInputError(
       "Delivery crop edges must be normalized to [0, 1], and ordered left < right and top < bottom.",
     );
   return { ...resolved };

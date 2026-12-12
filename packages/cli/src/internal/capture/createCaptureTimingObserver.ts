@@ -14,7 +14,9 @@ export function createCaptureTimingObserver(
 ): AutoMovieCliCaptureHost.Observer {
   const started: number = now();
   return (activity: AutoMovieCliCaptureHost.Activity): void => {
-    const event = {
+    const event: AutoMovieCliCaptureHost.Activity & {
+      sinceStartMilliseconds: number;
+    } = {
       ...activity,
       sinceStartMilliseconds: now() - started,
     };

@@ -1,7 +1,7 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionFoothold } from "../../motion/AutoMovieEngineMotionFoothold";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { prepareFootholdAtPoint } from "../motion-stance/prepareFootholdAtPoint";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
@@ -11,8 +11,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function footholdFind(
   props: AutoMovieEngineMotionFoothold.IProps,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionFoothold.IFoothold>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionFoothold.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionFoothold.IFoothold, never>
+  | IKernelRefusal<AutoMovieEngineMotionFoothold.RefusalKind> {
   const { radius, near }: AutoMovieEngineMotionFoothold.IProps = props;
   const prepared: ReturnType<typeof prepareFootholdAtPoint> =
     prepareFootholdAtPoint(props);

@@ -1,11 +1,13 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * The refusal of a balance missing a field neither the caller nor the law
  * gives.
  */
-export function HumanPhysicsMissing(field: string): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+export function HumanPhysicsMissing(field: string): IAutoMovieMotionError {
+  return toHumanMotionError({
     kind: "parameter",
     axis: `balance.${field}`,
     value: undefined,

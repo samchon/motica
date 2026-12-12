@@ -22,7 +22,7 @@ import {
   type IAutoMovieSkeleton,
   type IAutoMovieStageSetPiece,
   type IAutoMovieTransform,
-  type IAutoMovieValidation,
+  type IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import {
@@ -194,7 +194,7 @@ function refuses(
   const result: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(spec);
   return (
     result.success === false &&
-    result.violations.some(
+    result.errors.some(
       (item: IAutoMovieConstraintViolation): boolean =>
         item.path === path && item.expected.includes(message),
     )
@@ -369,7 +369,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
     const spec: IAutoMoviePropSpec = createDoorPropSpec();
     const forged: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(spec);
     assert.equal(forged.success, true, "articulated prop passes");
-    assert.equal(forged.success === true ? forged.prop.node : null, "door", "accepted spec echoed");
+    assert.equal(forged.success === true ? forged.value?.node : null, "door", "accepted spec echoed");
 
     const rigid: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp({
       ...spec,
@@ -439,7 +439,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
     );
     assert.ok(hasViolation(unknown, "type", "$input.articulation.nodes[1].mesh"), "a joint driving a part the model does not declare violates");
     assert.equal(unknown.success === false
-        ? unknown.violations.filter(
+        ? unknown.errors.filter(
             (violation: IAutoMovieConstraintViolation): boolean =>
               violation.path.endsWith(".mesh"),
           ).length
@@ -459,7 +459,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
           "namesFirstClaim",
           (): boolean =>
             twice.success === false &&
-            twice.violations.some(
+            twice.errors.some(
               (violation: IAutoMovieConstraintViolation): boolean =>
                 violation.expected.includes("$input.articulation.nodes[1]"),
             ),
@@ -467,6 +467,80 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
       ]), { refused: true, namesFirstClaim: true }, "the refusal names the joint that claimed it first");
 
     assert.equal(AutoMovieEngineProp.forgeProp(createDoorPropSpec()).success, true, "a prop whose joints drive nothing still forges");
+  });
+
+  test("reports independent authored driver defects before resolving the staged graph", (): void => {
+    const spec: IAutoMoviePropSpec = createDoorPropSpec();
+    const articulation = spec.articulation!;
+    assert.ok(AutoMovieEngineProp.forgeProp(spec).success);
+    const result = AutoMovieEngineProp.forgeProp({
+      ...spec,
+      articulation: {
+        ...articulation,
+        profile: {
+          ...articulation.profile,
+          drivers: [
+            ...articulation.profile.drivers,
+            {
+              type: "copy",
+              owner: "pivot",
+              source: "mirror",
+              rotation: true,
+              translation: false,
+              scale: false,
+              influence: -1,
+            },
+            {
+              type: "aim",
+              owner: "mirror",
+              target: "pivot",
+              aimAxis: { x: 0, y: 0, z: 0 },
+              upAxis: { x: 0, y: 1, z: 0 },
+              worldUp: { x: 0, y: 0, z: 0 },
+              influence: 2,
+            },
+            {
+              type: "driven",
+              source: { kind: "node", node: "mirror", path: "weights" },
+              output: { kind: "node", node: "pivot", path: "weights" },
+            },
+            {
+              type: "driven",
+              source: { kind: "node", node: "pivot", path: "weights" },
+              output: { kind: "node", node: "mirror", path: "translation" },
+              curve: { points: [{ source: 1, output: 1 }, { source: 0, output: 2 }] },
+            },
+            {
+              type: "ik",
+              solver: "ccd",
+              chain: ["pivot"],
+              goal: "mirror",
+              pole: null,
+              iterations: 0,
+              influence: 1,
+            },
+          ],
+        },
+      },
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map(({ kind, path, value }) => [kind, path, value]),
+      [
+        ["range", "$input.articulation.profile.drivers[1].influence", -1],
+        ["range", "$input.articulation.profile.drivers[2].influence", 2],
+        ["range", "$input.articulation.profile.drivers[2].aimAxis", { x: 0, y: 0, z: 0 }],
+        ["range", "$input.articulation.profile.drivers[2].worldUp", { x: 0, y: 0, z: 0 }],
+        ["type", "$input.articulation.profile.drivers[3].inRange", undefined],
+        ["type", "$input.articulation.profile.drivers[3].outRange", undefined],
+        ["type", "$input.articulation.profile.drivers[4].output", { kind: "node", node: "mirror", path: "translation" }],
+        ["temporal", "$input.articulation.profile.drivers[4].curve.points[1].source", 0],
+        ["range", "$input.articulation.profile.drivers[5].iterations", 0],
+        ["range", "$input.articulation.profile.drivers[5].chain", ["pivot"]],
+        ["type", "$input.articulation.profile.drivers[0]", [0, 1, 0]],
+      ],
+    );
   });
 
   /**
@@ -495,8 +569,9 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
     );
     assert.equal(forged.success, true, "the door forges");
     if (forged.success !== true) return;
+    assert.ok(forged.value !== null);
 
-    const articulation: IAutoMoviePropArticulation = forged.prop.articulation!;
+    const articulation: IAutoMoviePropArticulation = forged.value.articulation!;
     const open: IAutoMovieResolveOutput = AutoMovieEngineResolve.resolveFrame({
       nodes: articulation.nodes,
       clip: swing(90),
@@ -584,7 +659,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
       spec.articulation.binding.boneMap = {};
       const inherited: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(spec);
       assert.ok(inherited.success === false &&
-          inherited.violations.some(
+          inherited.errors.some(
             (item: IAutoMovieConstraintViolation): boolean =>
               item.path === "$input.articulation.binding.boneMap" &&
               item.expected.includes(`references "${key}"`) &&
@@ -718,7 +793,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
       }),
     );
     assert.equal(unmapped.success === false
-        ? unmapped.violations.filter(
+        ? unmapped.errors.filter(
             (v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("does not map it"),
           ).length
@@ -773,14 +848,14 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
     const forged: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(
       createImportedPropSpec(),
     );
-    assert.ok(forged.success === true &&
-        forged.prop.node === "chair" &&
-        forged.prop.modelRef === "chair-model" &&
-        forged.prop.model.origin === "imported" &&
-        forged.prop.model.body !== null &&
-        forged.prop.model.body !== undefined &&
-        nclose(forged.prop.model.body.mass, 6, 0) &&
-        forged.prop.model.affordances?.[0]?.kind === "stack-top", "an imported chair forges");
+    assert.ok(forged.success === true && forged.value !== null &&
+        forged.value.node === "chair" &&
+        forged.value.modelRef === "chair-model" &&
+        forged.value.model.origin === "imported" &&
+        forged.value.model.body !== null &&
+        forged.value.model.body !== undefined &&
+        nclose(forged.value.model.body.mass, 6, 0) &&
+        forged.value.model.affordances?.[0]?.kind === "stack-top", "an imported chair forges");
 
     assert.deepEqual(namedFacts([
         [
@@ -797,7 +872,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
               AutoMovieEngineProp.forgeProp(spec);
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path === "$input.model.origin" &&
                   item.expected ===
@@ -815,7 +890,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
               AutoMovieEngineProp.forgeProp(spec);
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path === "$input.model.origin" &&
                   item.expected ===
@@ -878,7 +953,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
               AutoMovieEngineProp.forgeProp(spec);
             return (
               result.success === false &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.path.startsWith("$input.model.imported."),
               )
@@ -966,7 +1041,7 @@ describe("AutoMovieEngineProp.forgeProp", (): void => {
               AutoMovieEngineProp.forgeProp(spec);
             return (
               result.success === false &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("is declared twice"),
               )
@@ -1110,7 +1185,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1146,7 +1221,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1201,7 +1276,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1246,7 +1321,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1362,18 +1437,18 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
             props[LAMP]!.placement!.clearance[0]!.min.x =
               props[LAMP]!.placement!.clearance[0]!.max.x + 1;
             set[CHARGER]!.position = { x: 1.5, y: 0.9, z: 0 };
-            const result: IAutoMovieValidation = validate(
+            const result: IAutoMovieConstraintValidation = validate(
               props,
               set,
               environments,
             );
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path === "$input.props[1].placement.clearance[0].x",
               ) &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("intersects staged prop"),
               )
@@ -1403,18 +1478,18 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
             ];
             props[CABINET]!.placement!.footprint!.min.x =
               props[CABINET]!.placement!.footprint!.max.x + 1;
-            const result: IAutoMovieValidation = validate(
+            const result: IAutoMovieConstraintValidation = validate(
               props,
               set,
               environments,
             );
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path === "$input.props[6].placement.footprint.x",
               ) &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("leaves logical space"),
               )
@@ -1515,20 +1590,20 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
             ];
             props.push(props[TABLE]!);
             set[LAMP]!.position.y = 1.2;
-            const result: IAutoMovieValidation = validate(
+            const result: IAutoMovieConstraintValidation = validate(
               props,
               set,
               environments,
             );
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path ===
                     "$input.props[1].placement.relations[1].target.prop" &&
                   item.expected.includes("ambiguous"),
               ) &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("floats above"),
               )
@@ -1551,20 +1626,20 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
                 affordance: "top",
               },
             };
-            const result: IAutoMovieValidation = validate(
+            const result: IAutoMovieConstraintValidation = validate(
               props,
               set,
               environments,
             );
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path ===
                     "$input.props[0].placement.relations[1].target.prop" &&
                   item.expected.includes("cannot rest on"),
               ) &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("sinks into"),
               )
@@ -1648,10 +1723,10 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         [
           "unrelatedPairStillRefused",
           (): boolean => {
-            const result: IAutoMovieValidation = validate(pairProps, pairSet);
+            const result: IAutoMovieConstraintValidation = validate(pairProps, pairSet);
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.kind === "range" &&
                   item.path === "$input.props[3].placement.footprint" &&
@@ -1690,7 +1765,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1772,7 +1847,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         props?: IAutoMoviePropSpec[],
         set?: IAutoMovieStageSetPiece[],
         builtEnvironments?: IAutoMovieBuiltEnvironment[],
-      ) => IAutoMovieValidation;
+      ) => IAutoMovieConstraintValidation;
       violated: (
         mutate: (
           props: IAutoMoviePropSpec[],
@@ -1846,7 +1921,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         }),
       );
       prop.placement!.relations = relations;
-      const distinct: IAutoMovieValidation = AutoMovieEngineProp.validatePropPlacements(
+      const distinct: IAutoMovieConstraintValidation = AutoMovieEngineProp.validatePropPlacements(
         {
           props: [prop],
           set: [],
@@ -1854,12 +1929,12 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         },
       );
       if (distinct.success) throw new Error("unresolved targets must fail");
-      assert.equal(distinct.violations.filter(
+      assert.equal(distinct.errors.filter(
           (item: IAutoMovieConstraintViolation): boolean =>
             item.expected.includes("declared twice for the same target"),
         ).length, 0, `${targets[0].kind} distinct fields retain identity`);
       relations.push(relations[0]!);
-      const repeated: IAutoMovieValidation = AutoMovieEngineProp.validatePropPlacements(
+      const repeated: IAutoMovieConstraintValidation = AutoMovieEngineProp.validatePropPlacements(
         {
           props: [prop],
           set: [],
@@ -1867,7 +1942,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
         },
       );
       if (repeated.success) throw new Error("repeated target must fail");
-      assert.deepEqual(repeated.violations
+      assert.deepEqual(repeated.errors
           .filter((item: IAutoMovieConstraintViolation): boolean =>
             item.expected.includes("declared twice for the same target"),
           )
@@ -2273,7 +2348,7 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
     props: IAutoMoviePropSpec[] = registry(),
     pieces: IAutoMovieStageSetPiece[] = set(),
     environments: IAutoMovieBuiltEnvironment[] = [propEnvironment()],
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return AutoMovieEngineProp.validatePropPlacements({
       props,
       set: pieces,
@@ -2295,10 +2370,10 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
     const pieces: IAutoMovieStageSetPiece[] = set();
     const environments: IAutoMovieBuiltEnvironment[] = [propEnvironment()];
     mutate(props, pieces, environments);
-    const result: IAutoMovieValidation = validate(props, pieces, environments);
+    const result: IAutoMovieConstraintValidation = validate(props, pieces, environments);
     return (
       result.success === false &&
-      result.violations.some(
+      result.errors.some(
         (item: IAutoMovieConstraintViolation): boolean =>
           item.path === path && item.expected.includes(message),
       )
@@ -2462,18 +2537,18 @@ describe("AutoMovieEngineProp.validatePropPlacements", (): void => {
             ];
             props[CHAIR]!.model.imported!.lod[0]!.digest = "sha256:not-a-digest";
             pieces[CHAIR]!.position.y = 0.95;
-            const result: IAutoMovieValidation = validate(
+            const result: IAutoMovieConstraintValidation = validate(
               props,
               pieces,
               environments,
             );
             return (
               result.success === false &&
-              result.violations.some(
+              result.errors.some(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   item.path === "$input.props[0].model.imported.lod[0].digest",
               ) &&
-              result.violations.every(
+              result.errors.every(
                 (item: IAutoMovieConstraintViolation): boolean =>
                   !item.expected.includes("floats above support surface"),
               )
@@ -2688,14 +2763,14 @@ describe("AutoMovieEngineProp.propBlockedPassages", (): void => {
       "a probe clear of everything blocks nothing",
     );
 
-    const validation: IAutoMovieValidation =
+    const validation: IAutoMovieConstraintValidation =
       AutoMovieEngineArchitecture.validateBuiltEnvironment({
         environment: corridors(),
       });
     assert.deepEqual(
       validation.success === true
         ? []
-        : validation.violations.map(
+        : validation.errors.map(
             (violation: IAutoMovieConstraintViolation): string =>
               violation.path,
           ),

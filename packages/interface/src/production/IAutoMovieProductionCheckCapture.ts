@@ -40,9 +40,9 @@ export interface IAutoMovieProductionCheckCapture
    * input. The resulting receipt binds the declared input bytes and the
    * captured record bytes.
    *
-   * With inputs omitted, status can use a legacy record without a scoped
-   * receipt when the production is the checkout root and the record's
-   * revision matches the current revision exactly.
+   * With inputs omitted, status can use a record a plain `capture` wrote,
+   * without a scoped receipt, when the production is the checkout root and the
+   * record's revision matches the current revision exactly.
    */
   readonly inputs?: readonly string[];
 

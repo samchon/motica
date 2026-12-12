@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieEnvironmentContribution,
+  IAutoMovieEnvironmentItem,
   IAutoMovieEnvironmentModule,
   IAutoMovieModel,
   IAutoMoviePropBox,
@@ -8,12 +8,15 @@ import type {
 import type { AutoMovieArchetypeEnvironmentFurnishing } from "../../environments/AutoMovieArchetypeEnvironmentFurnishing";
 import { createSeat } from "../seat-geometry/createSeat";
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
+import { requireStockArchetype } from "../seeded-parameters/requireStockArchetype";
 import { createBookcaseArchetype } from "../storage-mechanisms/createBookcaseArchetype";
 import { createDrawerUnitArchetype } from "../storage-mechanisms/createDrawerUnitArchetype";
 import { createTableArchetype } from "../table-geometry/createTableArchetype";
 import { ROOM_CLEARANCES } from "./ROOM_CLEARANCES";
 import { furnishRoom } from "./furnishRoom";
 import { measureFurnishRoom } from "./measureFurnishRoom";
+import { prepareFurnishRoomLayout } from "./prepareFurnishRoomLayout";
+import { refuseFurnishRoomLayout } from "./refuseFurnishRoomLayout";
 
 /**
  * Furnish an office: repeated desks, each with an office chair facing it, on
@@ -32,40 +35,43 @@ import { measureFurnishRoom } from "./measureFurnishRoom";
  * rule, not an accessibility claim.
  *
  * @param params The room layout and the positive number of desks.
- * @returns The placed-room module.
- * @throws {Error} When a piece or clearance leaves the room or overlaps, or the
- *   desks do not fit, naming the role or the `desks` count.
+ * @returns A reusable room definition that reports the role, clearance or
+ *   desk capacity that prevented furnishing.
  */
 export function createOfficeKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.IOfficeKitParams,
-): IAutoMovieEnvironmentModule {
+): IAutoMovieEnvironmentItem["use"] {
+  const desks: number = params.desks;
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params, { count: desks, capacity: "desks" });
+  const approach: number = ROOM_CLEARANCES.clearFloor.width!;
   return (
     context: IAutoMovieEnvironmentModule.IContext,
-  ): IAutoMovieEnvironmentContribution => {
+  ): IAutoMovieEnvironmentModule.IResult => {
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
     function draw(role: string): number | undefined {
       return seed === undefined ? undefined : deriveArchetypeSeed(seed, role);
     }
-    const desk: IAutoMovieModel = createTableArchetype(
+    const desk: IAutoMovieModel = requireStockArchetype(createTableArchetype(
       { kind: "desk" },
       draw("desk"),
-    );
-    const chair: IAutoMovieModel = createSeat(
+    ));
+    const chair: IAutoMovieModel = requireStockArchetype(createSeat(
       { kind: "office" },
       draw("chair"),
-    );
-    const filing: IAutoMovieModel = createDrawerUnitArchetype(
+    ));
+    const filing: IAutoMovieModel = requireStockArchetype(createDrawerUnitArchetype(
       { kind: "filingCabinet" },
       draw("filing"),
-    );
-    const bookcase: IAutoMovieModel = createBookcaseArchetype(
+    ));
+    const bookcase: IAutoMovieModel = requireStockArchetype(createBookcaseArchetype(
       {},
       draw("bookcase"),
-    );
+    ));
     const deskBox: IAutoMoviePropBox = measureFurnishRoom(desk);
     const chairBox: IAutoMoviePropBox = measureFurnishRoom(chair);
     const filingBox: IAutoMoviePropBox = measureFurnishRoom(filing);
-    const approach: number = ROOM_CLEARANCES.clearFloor.width!;
 
     // A clear floor wider than the cabinet overhangs it equally on both sides,
     // so the cabinet stands that overhang from the corner.
@@ -74,7 +80,7 @@ export function createOfficeKit(
       (approach - (filingBox.max.x - filingBox.min.x)) / 2,
     );
     return furnishRoom(context, {
-      layout: params,
+      layout,
       pieces: {
         filing: {
           model: filing,
@@ -95,7 +101,7 @@ export function createOfficeKit(
         },
       },
       grid: {
-        count: params.desks,
+        count: desks,
         capacity: "desks",
         prefix: "desk",
         group: [

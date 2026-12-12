@@ -75,7 +75,8 @@ describe("AutoMovieEngineMotionRetargeting.retargetChains", (): void => {
       }),
     };
     const result = AutoMovieEngineMotionRetargeting.retargetChains(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors.map(({ fix }) => fix).join(" "));
+    assert.ok(result.value);
     if (result.value.plants.length !== 4)
       throw new Error("Expected four held feet.");
     for (const t of [0.83, 0.15, 1]) {
@@ -101,7 +102,7 @@ describe("AutoMovieEngineMotionRetargeting.retargetChains", (): void => {
       ...props,
       chains: [{ name: "leg", source: ["missing"], target: ["body"] }],
     });
-    if (invalid.success || invalid.type !== "chains")
+    if (invalid.success || invalid.errors[0]!.cause !== "chains")
       throw new Error("Unknown bone admitted.");
   });
 });
@@ -138,10 +139,8 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
       target,
       contacts: { enabled: false },
     });
-    assert.deepEqual({
-        validation: accepted.validation,
-        target: accepted.motion?.skeleton,
-      }, { validation: { success: true }, target: "target-rig" }, "source-valid motion reaches target conversion");
+    assert.ok(accepted.success && accepted.value !== null);
+    assert.equal(accepted.value.motion.skeleton, "target-rig", "source-valid motion reaches target conversion");
 
     const sourceRomFailure: ReturnType<
       typeof AutoMovieEngineMotionRetargeting.retargetHumanoidMotion
@@ -152,9 +151,9 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
       contacts: { enabled: false },
     });
     assert.deepEqual({
-        refused: sourceRomFailure.motion === null,
+        refused: !sourceRomFailure.success && sourceRomFailure.value === null,
         located: hasViolation(
-          sourceRomFailure.validation,
+          sourceRomFailure,
           "rom",
           "$input.motion.keyframes[0].pose.joints[0].flexion",
         ),
@@ -169,9 +168,9 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
       contacts: { enabled: false },
     });
     assert.deepEqual({
-        refused: sourceClockFailure.motion === null,
+        refused: !sourceClockFailure.success && sourceClockFailure.value === null,
         located: hasViolation(
-          sourceClockFailure.validation,
+          sourceClockFailure,
           "temporal",
           "$input.motion.keyframes[1].time",
         ),
@@ -219,8 +218,8 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
         contacts: entry.contacts,
       });
       assert.deepEqual({
-          nullMotion: result.motion === null,
-          located: hasViolation(result.validation, entry.kind, entry.path),
+          nullMotion: !result.success && result.value === null,
+          located: hasViolation(result, entry.kind, entry.path),
         }, { nullMotion: true, located: true }, `contact policy refuses ${entry.path}`);
     }
     for (const contacts of [
@@ -232,7 +231,7 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
             source,
             target,
             contacts,
-          }).motion !== null, "unused disabled policy and inclusive zero-tolerance boundary remain valid");
+          }).success, "unused disabled policy and inclusive zero-tolerance boundary remain valid");
   });
 
   /**
@@ -284,9 +283,9 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
       requiredBones: ["rightHand", "head", "rightHand"],
       contacts: { enabled: false },
     });
-    if (refused.validation.success)
+    if (refused.success)
       throw new Error("Expected missing target joints.");
-    assert.deepEqual(refused.validation.violations
+    assert.deepEqual(refused.errors
         .map((violation): string => violation.path)
         .filter((path: string): boolean => path.startsWith("$input.target.bones[")), [
         '$input.target.bones["head"]',
@@ -304,6 +303,7 @@ describe("AutoMovieEngineMotionRetargeting.retargetHumanoidMotion", (): void => 
       target,
       contacts: { enabled: false },
     });
-    assert.deepEqual({ validation: accepted.validation, skeleton: accepted.motion?.skeleton }, { validation: { success: true }, skeleton: "target-rig" }, "a new call has no leftover bone requirements");
+    assert.ok(accepted.success && accepted.value !== null);
+    assert.equal(accepted.value.motion.skeleton, "target-rig", "a new call has no leftover bone requirements");
   });
 });

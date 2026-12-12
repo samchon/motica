@@ -82,12 +82,16 @@ export namespace IAutoMovieProjectileContinue {
      * Finite nonnegative radius in metres used as the strict rebound-height
      * threshold; admitted whenever roll is supplied, even when no roll is
      * selected.
+     *
+     * @minimum 0
      */
     radius: number;
 
     /**
      * Dimensionless finite nonnegative rolling resistance; admitted whenever
      * this bounce supplies roll, before selecting its continuation.
+     *
+     * @minimum 0
      */
     resistance: number;
   }

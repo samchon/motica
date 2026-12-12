@@ -6,7 +6,7 @@ import type {
 
 import { AutoMovieEngineKinematicsJointRotation } from "../../kinematics/AutoMovieEngineKinematicsJointRotation";
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
-import type { IAutoMovieEngineMotionJointProjectionReader } from "../../motion/IAutoMovieEngineMotionJointProjectionReader";
+import type { AutoMovieEngineMotionJointProjectionReader } from "../../motion/AutoMovieEngineMotionJointProjectionReader";
 import type { IMiss } from "./IMiss";
 import type { PairReader } from "./PairReader";
 
@@ -15,7 +15,7 @@ import type { PairReader } from "./PairReader";
  * in paired mode the projection it shows.
  */
 export function prepareMissed(
-  project: IAutoMovieEngineMotionJointProjectionReader,
+  project: AutoMovieEngineMotionJointProjectionReader,
   projectWithQuaternion: PairReader | undefined,
   composeEffector: AutoMovieEngineKinematicsJointRotation.IComposer,
   paired: boolean,

@@ -5,8 +5,9 @@ import type { IAutoMovieEnvironmentModule, IAutoMovieTransform } from "@automovi
 import { AutoMovieArchetypeElevator } from "../../architecture/AutoMovieArchetypeElevator";
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { buildLiftEnvironment } from "./buildLiftEnvironment";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const CAR = AutoMovieArchetypeElevator.create(undefined, 7);
+const CAR = requireArchetypeFixture(AutoMovieArchetypeElevator.create(undefined, 7));
 /** A shaft at (10, 2, 5) turned a quarter about +Y, so local (x, z) lies at world (z, -x). */
 const FRAME: IAutoMovieTransform = {
   translation: { x: 10, y: 2, z: 5 },
@@ -45,12 +46,15 @@ const close = (a: number, b: number, what: string): void => assert.ok(Math.abs(a
 
 test("refuses a sill gap no wider than the cab leaf, and admits one just wider", (): void => {
   const leaf: number = box("leftDoor-leaf").depth;
-  assert.throws(() => build(leaf), new RegExp(`^Error: Lift atrium/lift gap must exceed the cab leaf thickness of ${leaf} metres\\.$`));
-  assert.doesNotThrow(() => build(leaf + 1e-9));
+  const refused = build(leaf);
+  assert.ok(!refused.success);
+  assert.equal(refused.value, null);
+  assert.equal(refused.errors[0]?.reason, `Lift atrium/lift gap must exceed the cab leaf thickness of ${leaf} metres.`);
+  assert.ok(build(leaf + 1e-9).success);
 });
 
 test("sizes the shaft from the cab's floor, aperture, wall and the gap, and cuts one door row per stop", (): void => {
-  const { environment } = build();
+  const { environment } = requireArchetypeFixture(build());
   const wall: number = box("side-left").width;
   const aperture: number = measure("entrance", "width");
   const door: number = measure("entrance", "height");
@@ -72,7 +76,7 @@ test("sizes the shaft from the cab's floor, aperture, wall and the gap, and cuts
 });
 
 test("runs one prismatic carriage over the full rise and seats middle landings at their fraction of it", (): void => {
-  const [connector] = build().environment.connectors;
+  const [connector] = requireArchetypeFixture(build()).environment.connectors;
   assert.ok(connector?.operation);
   assert.deepEqual(connector.landings, [{ space: "stops/mezzanine", at: 4 / 9 }]);
   const [carriage] = connector.operation.carriages;
@@ -86,7 +90,7 @@ test("runs one prismatic carriage over the full rise and seats middle landings a
 });
 
 test("anchors each sill on the shaft axis and its approach a gap and landing out along the turned +Z", (): void => {
-  const { anchors, environment } = build();
+  const { anchors, environment } = requireArchetypeFixture(build());
   for (const { id, height } of STOPS) {
     const sill = anchors[id];
     const approach = anchors[`${id}/approach`];

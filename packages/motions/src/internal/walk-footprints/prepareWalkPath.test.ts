@@ -13,6 +13,7 @@ const PATH: IWalkPath = prepareWalkPath([
 
 test("measures horizontal arc length and reads its points on the floor, clamped to the ends", () => {
   assert.equal(PATH.length, 7);
+  assert.deepEqual(PATH.knots, [0, 3, 7]);
   assert.deepEqual(PATH.at(1.5), { x: 0, y: 0, z: 1.5 });
   assert.deepEqual(PATH.at(5), { x: 2, y: 0, z: 3 });
   assert.deepEqual(PATH.at(-1), { x: 0, y: 0, z: 0 });

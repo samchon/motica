@@ -19,7 +19,7 @@ const SEGMENT_DISTANCE_BY_SHAPE: WeakMap<
 export function prepareHumanArmShapeGap(
   at: IAutoMovieMotionHumanArmGeometry.IFrame,
   shape: number,
-): AutoMovieEnginePhysics.ISegmentDistance {
+): AutoMovieEnginePhysics.SegmentDistance {
   const s: IAutoMovieMotionHumanArmGeometry.IShape = at.shapes[shape]!;
   try {
     let reader:

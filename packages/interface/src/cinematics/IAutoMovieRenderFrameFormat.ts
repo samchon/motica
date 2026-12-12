@@ -13,6 +13,8 @@ export interface IAutoMovieRenderFrameFormat {
   /**
    * Finite positive output frame rate; sets the frame count `round(duration *
    * fps)` and the sample times `t = i / fps`.
+   *
+   * @exclusiveMinimum 0
    */
   fps: number;
 
@@ -21,6 +23,9 @@ export interface IAutoMovieRenderFrameFormat {
    * chroma subsampling can only encode even axes, and the pose-keypoint sidecar
    * projects through the resulting `width / height` camera aspect. The render
    * package does not check this; the caller must.
+   *
+   * @multipleOf 2
+   * @exclusiveMinimum 0
    */
   width: number;
 

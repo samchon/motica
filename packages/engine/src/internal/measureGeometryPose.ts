@@ -1,5 +1,7 @@
 import {
   IAutoMovieGeometryResult,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   type IAutoMovieGeometryActorReader,
   type IAutoMovieGeometryMeasurementInput,
   type IAutoMovieGeometryQueryPose,
@@ -9,13 +11,12 @@ import { createGeometryActorReader } from "./createGeometryActorReader";
 
 /**
  * Summarize an actor's sampled or held pose at shot-local seconds, reporting
- * world root position, joint count and motion-held status; lookup and time
- * failures throw.
+ * world root position, joint count and motion-held status.
  */
 export function measureGeometryPose(
   props: IAutoMovieGeometryMeasurementInput,
   request: IAutoMovieGeometryQueryPose,
-): IAutoMovieGeometryResult {
+): IAutoMovieResult<IAutoMovieGeometryResult, IAutoMovieGeometryError, null> {
   const reader: IAutoMovieGeometryActorReader = createGeometryActorReader(
     props.compiled,
   );
@@ -24,9 +25,13 @@ export function measureGeometryPose(
     request.actor,
     request.shot,
   )(request.time);
+  if (!sampled.success) return sampled;
 
   return {
-    kind: "measurement",
-    values: sampled,
+    success: true,
+    value: {
+      kind: "measurement",
+      values: sampled.value,
+    },
   };
 }

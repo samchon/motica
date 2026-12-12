@@ -2,6 +2,8 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieMotionHumanActionContext } from "./IAutoMovieMotionHumanActionContext";
 import type { IAutoMovieMotionHumanActionLaw } from "./IAutoMovieMotionHumanActionLaw";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMotionHumanActionPlan } from "./IAutoMovieMotionHumanActionPlan";
 
 /**
@@ -76,6 +78,8 @@ export namespace IAutoMovieMotionHumanCatchObject {
      * `stageCatch` reads the realized interception; `stageCatch` admits it only
      * inside the source action's surviving window. The ordinary throw's
      * approach when absent.
+     *
+     * @exclusiveMinimum 0
      */
     intercept?: number;
   }
@@ -95,13 +99,13 @@ export namespace IAutoMovieMotionHumanCatchObject {
    * The staged catch law: a catch law whose plan publishes its object path
    * (`IPlan`), so a law built on it reads the path.
    */
-  export interface IStageLaw extends IAutoMovieMotionHumanActionLaw<IStageParams> {
+  export interface IStageLaw extends Omit<IAutoMovieMotionHumanActionLaw<IStageParams>, "plan"> {
     /**
      * Plan a staged catch.
      *
      * @param context The action's context.
      * @returns The plan with its object path.
      */
-    plan(context: IAutoMovieMotionHumanActionContext<IStageParams>): IPlan;
+    plan(context: IAutoMovieMotionHumanActionContext<IStageParams>): IAutoMovieResult<IPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null>;
   }
 }

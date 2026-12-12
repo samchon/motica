@@ -28,10 +28,10 @@ describe("approximateRecoveryConicsGhosh", (): void => {
         ],
       };
       const result: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsGhosh(ellipse, options);
-      assert.equal(result.success ? result.type : "refused", "complete", "ellipse complete");
-      assert.equal(result.arcs.length, 1, "one bitangent conic");
-      assert.equal(result.certified, false, "sampled, not certified");
-      const arc: IAutoMovieRegisteredConicArc = result.arcs[0]!;
+      assert.ok(result.success && result.value.coverage === "complete", "ellipse complete");
+      assert.equal(result.value.arcs.length, 1, "one bitangent conic");
+      assert.equal(result.value.certified, false, "sampled, not certified");
+      const arc: IAutoMovieRegisteredConicArc = result.value.arcs[0]!;
       assert.ok(nclose(arc.weight, Math.SQRT1_2, 1e-6), "quarter-conic weight");
       for (let i: number = 0; i <= 97; ++i) {
         // Independent Bernstein evaluation of the saved controls and weight.
@@ -54,14 +54,18 @@ describe("approximateRecoveryConicsGhosh", (): void => {
       derivative: (t: number, order: 1 | 2 | 3 | 4 | 5): Readonly<AutoMovieVector2Tuple> => [order === 1 ? 1 : 0, Math.exp(t)],
     };
     const fit: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsGhosh(exponential, options);
-    assert.equal(fit.success ? fit.type : "refused", "complete", "broken graph complete");
+    assert.ok(fit.success && fit.value.coverage === "complete", "broken graph complete");
     assert.ok(
-      fit.arcs.every((arc: IAutoMovieRegisteredConicArc): boolean => !(arc.domain[0] < 0.3 && arc.domain[1] > 0.3)),
+      fit.value.arcs.every((arc: IAutoMovieRegisteredConicArc): boolean => !(arc.domain[0] < 0.3 && arc.domain[1] > 0.3)),
       "no arc spans the break",
     );
     assert.deepEqual(exponential.breaks, [0.3], "break list unchanged");
     const unbudgeted: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsGhosh(exponential, { ...options, maximumArcs: 0 });
-    assert.ok(!unbudgeted.success || unbudgeted.type !== "complete", "a zero arc budget is not complete");
+    assert.ok(!unbudgeted.success, "zero arc budget refused");
+    assert.equal(unbudgeted.value.coverage, "unavailable");
+    assert.deepEqual(unbudgeted.value.arcs, []);
+    assert.equal(unbudgeted.value.maximumSampleErrorMm, null);
+    assert.ok(unbudgeted.errors.length > 0, "invalid budget explained");
   });
 
   test("retains the admitted prefix in a partial fit", (): void => {
@@ -84,14 +88,15 @@ describe("approximateRecoveryConicsGhosh", (): void => {
     };
     const complete: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsGhosh(line, limits);
     const partial: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsGhosh(halt, { ...limits, maximumArcs: 2, maximumDepth: 1 });
-    assert.ok(complete.success && complete.type === "complete", "complete line");
-    assert.ok(partial.success && partial.type === "partial", "partial halt");
+    assert.ok(complete.success && complete.value.coverage === "complete", "complete line");
+    assert.ok(partial.success && partial.value.coverage === "partial", "partial halt");
+    assert.equal(partial.value.maximumSampleErrorMm, partial.value.arcs[0]?.maximumSampleErrorMm);
     assert.ok(
-      complete.arcs.length === 1 && nclose(complete.arcs[0]!.domain[0], 0) && nclose(complete.arcs[0]!.domain[1], 2),
+      complete.value.arcs.length === 1 && nclose(complete.value.arcs[0]!.domain[0], 0) && nclose(complete.value.arcs[0]!.domain[1], 2),
       "complete line retains the full domain",
     );
     assert.ok(
-      partial.arcs.length === 1 && nclose(partial.arcs[0]!.domain[0], 0) && nclose(partial.arcs[0]!.domain[1], 1),
+      partial.value.arcs.length === 1 && nclose(partial.value.arcs[0]!.domain[0], 0) && nclose(partial.value.arcs[0]!.domain[1], 1),
       "partial fit retains only the moving interval",
     );
   });

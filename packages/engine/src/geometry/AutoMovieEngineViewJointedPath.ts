@@ -1,8 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
-  IAutoMovieResult,
   IAutoMovieViewAxis,
   IAutoMovieViewJointedPath,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/surface-frame/engineViewJointedPath";
@@ -17,7 +18,7 @@ export namespace AutoMovieEngineViewJointedPath {
   export function prepare(
     centres: readonly AutoMovieVector3Tuple[],
     halves: readonly number[],
-  ): IAutoMovieResult<IAutoMovieViewJointedPath.IPath> {
+  ): IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> {
     return implementation.prepare(centres, halves);
   }
 

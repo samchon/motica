@@ -1,3 +1,10 @@
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieHumanBonePlacement,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
+} from "@automovie/interface";
+
 /**
  * The placements of one computed take, and how a pose at any second is read
  * from them.
@@ -35,19 +42,10 @@ export namespace SceneTrack {
   export type Values = Int16Array | Int32Array;
 
   /** The decoded transform of one packed entry. */
-  export interface ITransform {
-    /** World position, metres. */
-    position: [number, number, number];
-
-    /** Rotation, unit quaternion `[x, y, z, w]`. */
-    rotation: [number, number, number, number];
-  }
+  export type ITransform = IAutoMovieRigidTransform;
 
   /** One entry's placement, the shape `buildHumanPolygon`'s `setPose` takes. */
-  export interface IPlacement extends ITransform {
-    /** Bone id, or `frame` for a prop. */
-    bone: string;
-  }
+  export type IPlacement = IAutoMovieHumanBonePlacement;
 
   /** A track ready to be read. */
   export interface ITrack {
@@ -67,79 +65,110 @@ export namespace SceneTrack {
     values: Values;
   }
 
+  /** Packed values and the number of complete frames they hold. */
+  export interface IEncoded {
+    /** The complete packed frame rows in film order. */
+    values: Values;
+
+    /** The number of complete frame rows. */
+    frames: number;
+  }
+
+  /** The film address of a sampled placement. */
+  export interface IFilmAddress {
+    /** One subject per group in track order. */
+    subjects: readonly string[];
+
+    /** The original presentation second of a frame. */
+    time: (frame: number) => number;
+  }
+
   /**
    * Write placements into a track's values.
    *
    * @param frames For each frame, for each group, its placements in that
    *   group's order.
    * @param orders Each group's order.
-   * @returns The values.
-   * @throws {Error} When a frame has the wrong entries or a position cannot be
-   *   stored in signed 32-bit millimetres.
+   * @param address The subjects and film clock of the packed values.
+   * @returns The encoded track or its complete frame prefix and the refused coordinate.
+   * @throws {Error} When a frame's groups or entries differ from its declared layout.
    */
   export function encode(
     frames: readonly (readonly (readonly IPlacement[])[])[],
     orders: readonly (readonly string[])[],
-  ): Values {
+    address?: IFilmAddress,
+  ): IAutoMovieResult<IEncoded, IAutoMovieConstraintError, IEncoded | null> {
     const width: number = orders.reduce(
       (sum: number, order: readonly string[]): number => sum + order.length,
       0,
     );
-    let values: Values = new Int16Array(frames.length * width * STRIDE);
-    function position(metres: number): number {
-      const stored: number = Math.round(metres * POSITION_SCALE);
-      if (stored < -2147483648 || stored > 2147483647)
-        throw new Error(
-          `A position of ${metres} m cannot be stored in the track`,
-        );
-      if ((stored < -32767 || stored > 32767) && values instanceof Int16Array)
-        values = new Int32Array(values);
-      return stored;
-    }
+    const stride: number = width * STRIDE;
+    let values: Values = new Int16Array(frames.length * stride);
     let k: number = 0;
-    frames.forEach(
-      (groups: readonly (readonly IPlacement[])[], frame: number): void =>
-        groups.forEach(
-          (placements: readonly IPlacement[], group: number): void => {
-            const order: readonly string[] = orders[group]!;
-            if (
-              placements.length !== order.length ||
-              placements.some(
-                (p: IPlacement, i: number): boolean => p.bone !== order[i],
-              )
-            )
-              throw new Error(
-                `Frame ${frame} gives group ${group} other entries than its order`,
-              );
-            for (const p of placements) {
-              const x: number = position(p.position[0]);
-              const y: number = position(p.position[1]);
-              const z: number = position(p.position[2]);
-              values[k] = x;
-              values[k + 1] = y;
-              values[k + 2] = z;
+    for (const [frame, groups] of frames.entries()) {
+      if (groups.length !== orders.length)
+        throw new Error(`Frame ${frame} gives other groups than its order`);
+      for (const [group, placements] of groups.entries()) {
+        const order = orders[group]!;
+        if (placements.length !== order.length ||
+            placements.some((p, index) => p.bone !== order[index]))
+          throw new Error(`Frame ${frame} gives group ${group} other entries than its order`);
+        for (const placement of placements) {
+          const { position } = placement;
+          const x = Math.round(position.x * POSITION_SCALE);
+          const y = Math.round(position.y * POSITION_SCALE);
+          const z = Math.round(position.z * POSITION_SCALE);
+          const axis = !fitsWide(x) ? "x" : !fitsWide(y) ? "y" : !fitsWide(z) ? "z" : undefined;
+          if (axis !== undefined)
+            return {
+              success: false,
+              value: frame === 0 ? null : { frames: frame, values: values.slice(0, frame * stride) },
+              errors: [{
+                domain: "constraint", kind: "range", severity: "error",
+                path: `track.frames[${frame}].groups[${group}].${placement.bone}.position.${axis}`,
+                value: position[axis], axis,
+                expected: "a finite position representable in signed 32-bit millimetres",
+                reason: `A position of ${position[axis]} m cannot be stored in the track`,
+                fix: "Place the subject or its local part within the track's position range.",
+                location: {
+                  subject: address?.subjects[group],
+                  filmTime: address?.time(frame),
+                  ...(placement.bone === "frame" &&
+                      Number.isFinite(position.x) && Number.isFinite(position.y) && Number.isFinite(position.z)
+                    ? { point: position } : {}),
+                },
+              }],
+            };
+          if (values instanceof Int16Array &&
+              (x < -32767 || x > 32767 || y < -32767 || y > 32767 || z < -32767 || z > 32767))
+            values = new Int32Array(values);
+          values[k] = x;
+          values[k + 1] = y;
+          values[k + 2] = z;
 
-              // q and -q are one rotation; storing the one with w ≥ 0 keeps
-              // neighbouring frames on one side, so interpolation turns the
-              // short way.
-              const sign: number = p.rotation[3] < 0 ? -1 : 1;
-              for (let c: number = 0; c < 4; c++)
-                values[k + 3 + c] = Math.round(
-                  sign * p.rotation[c]! * ROTATION_SCALE,
-                );
-              k += STRIDE;
-            }
-          },
-        ),
-    );
-    return values;
+          // Keep equivalent quaternion signs consistent between neighbouring frames.
+          const { x: qx, y: qy, z: qz, w: qw } = placement.rotation;
+          const sign: number = qw < 0 ? -1 : 1;
+          values[k + 3] = Math.round(sign * qx * ROTATION_SCALE);
+          values[k + 4] = Math.round(sign * qy * ROTATION_SCALE);
+          values[k + 5] = Math.round(sign * qz * ROTATION_SCALE);
+          values[k + 6] = Math.round(sign * qw * ROTATION_SCALE);
+          k += STRIDE;
+        }
+      }
+    }
+    return { success: true, value: { values, frames: frames.length } };
+  }
+
+  function fitsWide(stored: number): boolean {
+    return stored >= -2147483648 && stored <= 2147483647;
   }
 
   /**
    * A track's packed layout and a cursor on its frames, bound once.
    *
    * After `seek`, every `read` decodes at that second into caller-owned
-   * tuples, so a seek allocates nothing and reads no field of the track.
+   * frames, so a seek allocates nothing and reads no field of the track.
    */
   export interface IReader {
     /** The number of packed values in one frame. */
@@ -186,18 +215,21 @@ export namespace SceneTrack {
       b = upper * width;
     }
     function read(offset: number, into: ITransform): void {
-      for (let axis: number = 0; axis < 3; axis++) {
-        const first: number = values[a + offset + axis]!;
-        const last: number = values[b + offset + axis]!;
-        into.position[axis] = (first + (last - first) * t) / POSITION_SCALE;
-      }
+      into.position.x = translation(offset);
+      into.position.y = translation(offset + 1);
+      into.position.z = translation(offset + 2);
       slerp(values, a + offset + 3, b + offset + 3, t, into.rotation);
+    }
+    function translation(offset: number): number {
+      const first = values[a + offset]!;
+      const last = values[b + offset]!;
+      return (first + (last - first) * t) / POSITION_SCALE;
     }
     return { width, offsets, seek, read };
   }
 
   /**
-   * The placements of every group at a second, with tuples owned by the caller.
+   * The placements of every group at a second.
    *
    * @param track The track.
    * @param seconds The film second; held at the ends outside the film.
@@ -210,8 +242,8 @@ export namespace SceneTrack {
       order.map((bone: string, entry: number): IPlacement => {
         const placement: IPlacement = {
           bone,
-          position: [0, 0, 0],
-          rotation: [0, 0, 0, 1],
+          position: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
         };
         read(offsets[group]! + entry * STRIDE, placement);
         return placement;
@@ -284,9 +316,9 @@ export namespace SceneTrack {
     const z: number = p * az + q * bz;
     const w: number = p * aw + q * bw;
     const length: number = Math.hypot(x, y, z, w) || 1;
-    into[0] = x / length;
-    into[1] = y / length;
-    into[2] = z / length;
-    into[3] = w / length;
+    into.x = x / length;
+    into.y = y / length;
+    into.z = z / length;
+    into.w = w / length;
   }
 }

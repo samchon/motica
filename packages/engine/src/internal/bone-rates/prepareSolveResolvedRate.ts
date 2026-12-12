@@ -1,5 +1,6 @@
 import type { AutoMovieEngineKinematicsTypes } from "../../kinematics/AutoMovieEngineKinematicsTypes";
 import { prepareDenseSolver } from "../dense-linear-algebra/prepareDenseSolver";
+import { refuseResolvedRate } from "./refuseResolvedRate";
 import { resolvedRateOverflow } from "./resolvedRateOverflow";
 import { rowDot } from "./rowDot";
 
@@ -23,10 +24,10 @@ export function prepareSolveResolvedRate(
     rowScale.length !== size ||
     !supported
   )
-    return { success: false, type: "unsupported" };
+    return refuseResolvedRate("unsupported", { rows: size, goal: goalRate.length, scales: rowScale.length });
     for (let row: number = 0; row < size; ++row)
     if (jacobian[row]!.length !== size)
-      return { success: false, type: "unsupported" };
+      return refuseResolvedRate("unsupported", { row, columns: jacobian[row]!.length });
 
     const scaled: number[][] = jacobian.map(
       (row: readonly number[], index: number): number[] =>
@@ -42,21 +43,21 @@ export function prepareSolveResolvedRate(
       resolvedRateOverflow(right[row]!) ||
       (goalRate[row] !== 0 && right[row] === 0)
     )
-      return { success: false, type: "unrepresentable" };
+      return refuseResolvedRate("unrepresentable", { row, goalRate: goalRate[row], scale: rowScale[row] });
       for (let column: number = 0; column < size; ++column)
       if (
         resolvedRateOverflow(scaled[row]![column]!) ||
         (jacobian[row]![column] !== 0 && scaled[row]![column] === 0)
       )
-        return { success: false, type: "unrepresentable" };
+        return refuseResolvedRate("unrepresentable", { row, column, value: jacobian[row]![column], scale: rowScale[row] });
     }
     const solve: ((right: readonly number[]) => number[]) | null =
     prepareDenseSolver(scaled);
-    if (solve === null) return { success: false, type: "singular" };
+    if (solve === null) return refuseResolvedRate("singular");
     const velocity: number[] = solve(right);
   // Detects arithmetic overflow of the solved rate, not an invalid input.
     if (velocity.some(resolvedRateOverflow))
-    return { success: false, type: "unrepresentable" };
+    return refuseResolvedRate("unrepresentable");
     const inverse: number[][] = [];
     const identity: number[] = new Array<number>(size).fill(0);
     const inverseRows: number[] = new Array<number>(size).fill(0);
@@ -66,7 +67,7 @@ export function prepareSolveResolvedRate(
       identity[column] = 0;
     // Detects arithmetic overflow of the inverse column, not an invalid input.
       if (values.some(resolvedRateOverflow))
-      return { success: false, type: "unrepresentable" };
+      return refuseResolvedRate("unrepresentable");
       inverse.push(values);
       for (let row: number = 0; row < size; ++row)
       inverseRows[row]! += Math.abs(values[row]!);
@@ -85,7 +86,7 @@ export function prepareSolveResolvedRate(
     const conditionEstimate: number = matrixNorm * inverseNorm;
   // Detects arithmetic overflow of the norm product, not an invalid input.
     if (resolvedRateOverflow(conditionEstimate))
-    return { success: false, type: "unrepresentable" };
+    return refuseResolvedRate("unrepresentable", conditionEstimate);
     let inverseDefect: number = 0;
     for (let row: number = 0; row < size; ++row) {
       let sum: number = 0;
@@ -103,7 +104,7 @@ export function prepareSolveResolvedRate(
     }
   // Detects arithmetic overflow of the defect sum, not an invalid input.
     if (resolvedRateOverflow(inverseDefect))
-    return { success: false, type: "unrepresentable" };
+    return refuseResolvedRate("unrepresentable", inverseDefect);
 
     const residual: number[] = [];
     const scaledResidual: number[] = [];
@@ -121,7 +122,7 @@ export function prepareSolveResolvedRate(
       const magnitude: number = scratch[2]! + scratch[3]!;
     // Detects arithmetic overflow of the residual sums, not an invalid input.
       if (resolvedRateOverflow(error) || resolvedRateOverflow(magnitude))
-      return { success: false, type: "unrepresentable" };
+      return refuseResolvedRate("unrepresentable", { row, error, magnitude });
 
       residual.push(error);
       componentwiseBackwardError = Math.max(
@@ -136,7 +137,7 @@ export function prepareSolveResolvedRate(
       const scaledError: number = scratch[0]! + scratch[1]!;
     // Detects arithmetic overflow of the scaled residual, not an invalid input.
       if (resolvedRateOverflow(scaledError))
-      return { success: false, type: "unrepresentable" };
+      return refuseResolvedRate("unrepresentable", { row, scaledError });
       scaledResidual.push(scaledError);
       residualNorm = Math.max(residualNorm, Math.abs(scaledError));
     }
@@ -144,7 +145,7 @@ export function prepareSolveResolvedRate(
   // Detects arithmetic overflow of the backward-error scale, not an invalid
   // input.
     if (resolvedRateOverflow(denominator))
-    return { success: false, type: "unrepresentable" };
+    return refuseResolvedRate("unrepresentable", denominator);
     const normwiseBackwardError: number =
     denominator === 0
       ? residualNorm === 0
@@ -156,16 +157,19 @@ export function prepareSolveResolvedRate(
     componentwiseBackwardError === Infinity ||
     normwiseBackwardError === Infinity
   )
-    return { success: false, type: "unrepresentable" };
+    return refuseResolvedRate("unrepresentable", { componentwiseBackwardError, normwiseBackwardError });
     return {
       success: true,
-      velocity,
-      residual,
-      scaledResidual,
-      conditionEstimate,
-      inverseDefect,
-      componentwiseBackwardError,
-      normwiseBackwardError,
+      value: {
+        type: "solved",
+        velocity,
+        residual,
+        scaledResidual,
+        conditionEstimate,
+        inverseDefect,
+        componentwiseBackwardError,
+        normwiseBackwardError,
+      },
     };
   };
 }

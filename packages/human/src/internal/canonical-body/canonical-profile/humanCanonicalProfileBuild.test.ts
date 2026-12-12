@@ -523,7 +523,7 @@ async function audit(floor: number): Promise<IAutoMovieMotionAudit.IFinding[]> {
       ),
     },
   };
-  const result = await AutoMovieEngineMotionAudit.run({
+  const result: Awaited<ReturnType<typeof AutoMovieEngineMotionAudit.run>> = await AutoMovieEngineMotionAudit.run({
     bodies: [
       {
         id: profile.id,
@@ -542,7 +542,8 @@ async function audit(floor: number): Promise<IAutoMovieMotionAudit.IFinding[]> {
     sample: (): IAutoMoviePhysicalFrame => frame,
     allowed: (): boolean => false,
   });
-  return result.findings.filter(
+  assert.ok(result.success);
+  return result.value.findings.filter(
     (finding: IAutoMovieMotionAudit.IFinding): boolean => finding.kind === "floor",
   );
 }

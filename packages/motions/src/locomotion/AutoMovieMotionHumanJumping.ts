@@ -1,15 +1,17 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanJump,
-  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../internal/action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../internal/action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
 import { planJump } from "../internal/jump/planJump";
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 
 /**
  * Jumps from the feet: a ballistic flight from one take-off to a landing.
@@ -35,9 +37,8 @@ export namespace AutoMovieMotionHumanJumping {
    *
    * @param context The occurrence, with the landing point, apex and rotation
    *   bound.
-   * @returns The prepared jump.
-   * @throws {AutoMovieMotionHumanRefusal} `base` when no foot is planted to
-   *   push off from; `reach` on `apex` when the flight cannot reach the
+   * @returns The prepared jump or its findings. Returns `base` when no foot
+   *   is planted to push off from; `reach` on `apex` when the flight cannot reach the
    *   landing, and on `turns` when the rotation cannot land feet first;
    *   `parameter` on `turns` for an incomplete net rotation; `affordance` on
    *   `to` or `on` for a landing the feet cannot bear on.
@@ -46,22 +47,28 @@ export namespace AutoMovieMotionHumanJumping {
    */
   export function jump(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanJump.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
-    const motion: ReturnType<typeof planHumanAction> = planHumanAction(
-      planJump(context),
-      context,
-    );
-    const phases: IAutoMovieMotionHumanPhases<"jump" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanPrepared,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanPrepared | null
+  > {
+    const planned: ReturnType<typeof planJump> = planJump(context);
+    if (!planned.success) return planned;
+    const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+    if (!placed.success && placed.value === null) return { ...placed, value: null };
+    const motion: NonNullable<typeof placed.value> = placed.value!;
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"jump">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "jump", length: motion.end, fixed: true, event: false },
         ],
       });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases: { ...phases, events: () => [] },
-      base: prepareHumanPlan(motion),
+    if (!clock.success) return withContactWarnings(placed.success ? clock : { ...clock, errors: [...placed.errors, ...clock.errors] }, placed);
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: { ...clock.value, events: (): never[] => [] },
+      base: { ...placed, value: prepareHumanPlan(motion) },
       parts: [],
-      ...(motion.decisive === undefined ? {} : { decisive: motion.decisive }),
-    });
+      ...(!placed.success || motion.decisive === undefined ? {} : { decisive: motion.decisive }),
+    }), clock);
   }
 }

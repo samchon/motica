@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieViewPart } from "@automovie/interface";
@@ -36,14 +37,14 @@ describe("viewHermiteDerivativeRange", () => {
         jet: { first: entry.first[k]!, second: entry.second[k]! },
       }));
       const created = createViewHermite(createNaturalSpline([entry.from, entry.to], [...entry.values]), knots, undefined);
-      if (!created.success) assert.fail(created.reason);
+      if (!created.success) assert.fail(readGeometryFailureReason(created));
       const curve = created.value;
       const before: typeof curve = structuredClone(curve);
       for (const [at, expected] of entry.probes)
         assert.ok(Math.abs(deriveViewHermite(curve, at)[0] - expected) <= epsilon * Math.max(1, Math.abs(expected)), `derivative at ${at}`);
       const range = viewHermiteDerivativeRange(curve);
       assert.deepEqual(curve, before);
-      if (!range.success) assert.fail(range.reason);
+      if (!range.success) assert.fail(readGeometryFailureReason(range));
       const [lower, upper] = range.value;
       const [minimum, maximum] = entry.extrema;
       assert.ok(lower <= minimum && upper >= maximum, `[${lower}, ${upper}] holds [${minimum}, ${maximum}]`);

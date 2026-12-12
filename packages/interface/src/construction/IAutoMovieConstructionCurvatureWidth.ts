@@ -43,10 +43,17 @@ export interface IAutoMovieConstructionCurvatureWidth {
   /**
    * The chord's share of the radius of curvature across the curve, inside `(0,
    * 1)`.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   share: number;
 
-  /** The largest chord, metres, positive. */
+  /**
+   * The largest chord, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   cap: number;
 
   /**
@@ -67,6 +74,9 @@ export interface IAutoMovieConstructionCurvatureWidth {
   /**
    * The chord's share of the station distance from the traced point to the rail
    * surface's nearer end, inside `(0, 1)`; null for no end bound.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   end: number | null;
 }

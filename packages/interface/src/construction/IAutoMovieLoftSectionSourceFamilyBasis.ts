@@ -9,6 +9,8 @@ export interface IAutoMovieLoftSectionSourceFamilyBasis {
   /**
    * Positive integer basis order; each of the three coefficient rows must
    * have exactly twice this many dense finite entries.
+   *
+   * @exclusiveMinimum 0
    */
   order: number;
 

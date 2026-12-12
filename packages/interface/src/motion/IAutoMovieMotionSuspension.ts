@@ -1,5 +1,7 @@
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /**
  * Data and callback contracts of a sprung body's response to its chassis's
@@ -13,10 +15,18 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 export namespace IAutoMovieMotionSuspension {
   /** A rotational mode of the body on its springs: pitch or roll. */
   export interface IRotation {
-    /** The mode's undamped natural frequency, hertz; positive. */
+    /**
+     * The mode's undamped natural frequency, hertz; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
-    /** Its damping ratio; nonnegative. */
+    /**
+     * Its damping ratio; nonnegative.
+     *
+     * @minimum 0
+     */
     damping: number;
 
     /**
@@ -30,10 +40,18 @@ export namespace IAutoMovieMotionSuspension {
 
   /** The body's vertical mode on its springs. */
   export interface IHeave {
-    /** The mode's undamped natural frequency, hertz; positive. */
+    /**
+     * The mode's undamped natural frequency, hertz; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
-    /** Its damping ratio; nonnegative. */
+    /**
+     * Its damping ratio; nonnegative.
+     *
+     * @minimum 0
+     */
     damping: number;
   }
 
@@ -116,21 +134,6 @@ export namespace IAutoMovieMotionSuspension {
     sample: (t: number) => ISample;
   }
 
-  /** A prepared sprung body. */
-  export interface ISuccess {
-    /** The discriminator. */
-    success: true;
-
-    /** The prepared body. */
-    value: IPrepared;
-  }
-
-  /** A body outside the oscillator's domain. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the body breaks. */
-    reason: string;
-  }
+  /** The prepared body or the authored conditions outside its oscillator's domain. */
+  export type IResult = IAutoMovieResult<IPrepared, IAutoMovieConstraintError, null>;
 }

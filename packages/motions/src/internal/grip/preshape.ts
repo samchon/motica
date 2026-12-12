@@ -1,6 +1,8 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieCurlChainUntilContact,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMovieMotionHumanPreparedPart,
@@ -36,7 +38,7 @@ export function preshape(
   window: { start: number; end: number },
   peak: number,
   reach: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedJoint[] {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedJoint[], IAutoMovieMotionError, null> {
   const { start, end } = window;
   const top: number = start + peak * Math.max(0, end - start);
   const colliders:
@@ -48,7 +50,7 @@ export function preshape(
     grasp.fingers === undefined ||
     end <= top
   )
-    return digitTracks(
+    return { success: true, value: digitTracks(
       [{ time: top, joints: grasp.open }],
       weightKeys([
         { time: start, value: 0 },
@@ -56,9 +58,8 @@ export function preshape(
         { time: end, value: 0 },
       ]),
       window,
-    );
-  return digitTracks(
-    clearPreshape(
+    ) };
+  const cleared: ReturnType<typeof clearPreshape> = clearPreshape(
       context,
       side,
       grasp.open,
@@ -67,11 +68,14 @@ export function preshape(
       prop,
       { start: top, end },
       reach,
-    ),
+    );
+  if (!cleared.success) return cleared;
+  return { ...cleared, value: digitTracks(
+    cleared.value,
     weightKeys([
       { time: start, value: 0 },
       { time: top, value: 1 },
     ]),
     window,
-  );
+  ) };
 }

@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieConicFieldJet, IAutoMovieViewChain } from "@automovie/interface";
@@ -26,7 +27,7 @@ const R = (s: number, phi: number): number => ((3 + s) * 2) / Math.hypot(2 * Mat
 
 test("reads the radius Hessian over station and phase", (): void => {
   const made = jets(input);
-  if (!made.success) return assert.fail(made.reason);
+  if (!made.success) return assert.fail(readGeometryFailureReason(made));
   const h: number = 1e-4;
   for (const phi of [0.3, 1, 2.2, 4.4]) {
     const reading = made.value(phi)!;

@@ -6,13 +6,15 @@ import { VESSEL_BANDS } from "./VESSEL_BANDS";
 import { VESSEL_MODELS } from "./VESSEL_MODELS";
 import { VESSEL_WALL } from "./VESSEL_WALL";
 import { drawVesselConstruction } from "./drawVesselConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function close(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-12, `${label}: ${actual} is not ${expected}`);
 }
 
 function vessel(kind: "bowl" | "ashtray" | "saucepan" | "stockpot" | "vase", seed: number) {
-  const { builder, d } = drawVesselConstruction(kind, {}, seed);
+  const { builder, d } = requireArchetypeFixture(drawVesselConstruction(kind, {}, seed));
   return { model: builder.build(d.mass), d };
 }
 
@@ -24,15 +26,15 @@ test("draws a pot or a vase from its bands, and a bowl or an ashtray whole from 
     for (const dimension of ["diameter", "height", "mass"] satisfies ("diameter" | "height" | "mass")[]) {
       const band = VESSEL_BANDS[kind][dimension];
       assert(band !== undefined, `${kind} ${dimension}`);
-      rows.push({ name: `${kind} ${dimension}`, minimum: band.minimum, maximum: band.maximum, source: band.source, measure: (seed: number): number => drawVesselConstruction(kind, {}, seed).d[dimension] });
+      rows.push({ name: `${kind} ${dimension}`, minimum: band.minimum, maximum: band.maximum, source: band.source, measure: (seed: number): number => requireArchetypeFixture(drawVesselConstruction(kind, {}, seed)).d[dimension] });
     }
   assert.deepEqual(archetypeBandSweep(rows), []);
-  assert.deepEqual(drawVesselConstruction("bowl", {}).d, VESSEL_MODELS.bowl?.ikea365);
-  assert.deepEqual(drawVesselConstruction("ashtray", { model: "harris" }, 4).d, VESSEL_MODELS.ashtray?.harris);
+  assert.deepEqual(requireArchetypeFixture(drawVesselConstruction("bowl", {})).d, VESSEL_MODELS.bowl?.ikea365);
+  assert.deepEqual(requireArchetypeFixture(drawVesselConstruction("ashtray", { model: "harris" }, 4)).d, VESSEL_MODELS.ashtray?.harris);
 });
 
 test("refuses a fixed figure that the chosen model owns", (): void => {
-  assert.throws(() => drawVesselConstruction("bowl", { diameter: 0.2 }), { name: "AutoMovieArchetypeRefusal", axis: "diameter" });
+  assertArchetypeRefused(drawVesselConstruction("bowl", { diameter: 0.2 }), { axis: "diameter" });
 });
 
 test("walls a floor disc into a square well as wide as the diameter and as tall as the height", (): void => {

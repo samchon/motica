@@ -22,7 +22,11 @@ export interface IAutoMovieRecoveryCameraMapFiles {
    */
   capture: Omit<IAutoMovieRecoveryCameraMapInput, "views">;
 
-  /** Positive per-image bound on P6 header bytes consumed by the decoder. */
+  /**
+   * Positive per-image bound on P6 header bytes consumed by the decoder.
+   *
+   * @exclusiveMinimum 0
+   */
   maxHeaderBytes: number;
 
   /**

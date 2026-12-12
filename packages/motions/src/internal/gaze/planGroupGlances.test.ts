@@ -8,8 +8,9 @@ import type {
   IAutoMovieRandom,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { planGroupGlances } from "./planGroupGlances";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 type Group = IAutoMovieMotionHumanConversation.IGroupGaze;
 type Turn = IAutoMovieMotionHumanConversation.IGroupTurn;
@@ -40,7 +41,7 @@ describe("planGroupGlances", () => {
       ["b", ["a", "a", "a"]],
       ["c", ["a", "a", "b"]],
     ] as const) {
-      const glances: Glance[] = planGroupGlances({ ...props, subject });
+      const glances: Glance[] = requireMotionValue(planGroupGlances({ ...props, subject }));
       assert.equal(glances.length, 3, subject);
       for (const [i, glance] of glances.entries()) {
         assert.deepEqual(
@@ -60,12 +61,12 @@ describe("planGroupGlances", () => {
 
   test("replays an anchored reply's clock, recruitment and targets whatever turns precede it", () => {
     const reply: Turn = { ...turns[2]!, anchor: "reply", end: 30 };
-    const isolated: Glance[] = planGroupGlances({ ...props, turns: [reply], random: seeded });
-    const preceded: Glance[] = planGroupGlances({
+    const isolated: Glance[] = requireMotionValue(planGroupGlances({ ...props, turns: [reply], random: seeded }));
+    const preceded: Glance[] = requireMotionValue(planGroupGlances({
       ...props,
       turns: [turns[0]!, reply],
       random: seeded,
-    }).filter((glance: Glance): boolean => glance.start >= 3);
+    })).filter((glance: Glance): boolean => glance.start >= 3);
     assert.ok(isolated.length > 1);
     assert.equal(preceded.length, isolated.length);
     for (const [i, glance] of isolated.entries()) {
@@ -99,12 +100,9 @@ describe("planGroupGlances", () => {
         "turns.anchor",
         { turns: turns.slice(0, 2).map((turn: Turn): Turn => ({ ...turn, anchor: "same" })) },
       ],
-    ] satisfies readonly [string, string, Partial<Group>][])
-      assert.throws(
-        () => planGroupGlances({ ...props, ...patch }),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.kind === kind && error.axis === axis,
-        axis,
-      );
+    ] satisfies readonly [string, string, Partial<Group>][]) {
+      const finding = readMotionFinding(planGroupGlances({ ...props, ...patch }));
+      assert.deepEqual([finding.kind, finding.path], [kind, axis], axis);
+    }
   });
 });

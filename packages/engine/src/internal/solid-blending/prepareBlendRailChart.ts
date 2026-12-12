@@ -1,4 +1,4 @@
-import { AutoMovieEngineSolidCycle } from "../../geometry/AutoMovieEngineSolidCycle";
+import { solidCycleShift } from "../solid-cycle/solidCycleShift";
 import { periodicConstructionPortField } from "../construction-port/periodicConstructionPortField";
 import { CARRY_SOLID_BLEND_RAIL_TURN } from "./CARRY_SOLID_BLEND_RAIL_TURN";
 import type { CarrySolidBlendRailV2 } from "./CarrySolidBlendRailV2";
@@ -15,7 +15,7 @@ export function prepareBlendRailChart(
   const unwrapped: number[] = [points[0]![1]];
   for (const [, phase] of points.slice(1))
     unwrapped.push(
-      AutoMovieEngineSolidCycle.shift(phase, unwrapped.at(-1)!, period),
+      solidCycleShift(phase, unwrapped.at(-1)!, period),
     );
   const frequency: number =
     period === undefined

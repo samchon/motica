@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -28,7 +29,7 @@ function segment(
   context: IAutoMovieMotionHumanActionContext,
   target: Omit<IAutoMovieMotionFrameTargetSegment, "type">,
 ) {
-  return prepareHumanFrameReader(context, { type: "segment", ...target })().at(0.2);
+  return requireMotionValue(prepareHumanFrameReader(context, { type: "segment", ...target })().at(0.2));
 }
 
 function interpolate(a: IAutoMovieVector3, b: IAutoMovieVector3, t: number): IAutoMovieVector3 {

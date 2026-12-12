@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanInterruptRow } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { entry } from "./entry";
+import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 describe("entry", () => {
   const motion = {
@@ -31,7 +31,7 @@ describe("entry", () => {
     assert.throws(
       () => entry(motion, row({ kind: "phase", marker: "kick", entry: 0 })),
       (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+        isHumanMotionAbort(error) &&
         error.kind === "cut" &&
         error.axis === "event" &&
         error.value === "kick" &&

@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -21,18 +20,20 @@ import type {
  */
 export function prepareHumanWrenchTurn(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IWrenchTurn>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { wrench, side, frame, via, turned, firstSeconds, finishSeconds }: AutoMovieMotionHumanUtensilTasks.IWrenchTurn =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "turning" | "via" | "turned" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"turning" | "via" | "turned">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "turning", length: firstSeconds, fixed: true, event: false },
         { name: "via", length: finishSeconds, fixed: true, event: false },
         { name: "turned", length: 0, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "turning" | "via" | "turned" | "end"> = clock.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [

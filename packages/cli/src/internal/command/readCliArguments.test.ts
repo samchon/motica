@@ -17,6 +17,18 @@ describe("readCliArguments", () => {
       assert.deepEqual(readCliArguments(args), expected);
   });
 
+  test("reads a help flag alone after a command as a help request", () => {
+    for (const command of ["create", "add", "capture", "render", "motion-take"])
+      for (const flag of ["-h", "--help"])
+        assert.deepEqual(readCliArguments([command, flag]), { command: "help" });
+    // With another token the flag is the command's own argument again.
+    assert.deepEqual(readCliArguments(["render", "--help", "x"]), {
+      command: "render",
+      args: ["--help", "x"],
+    });
+    assert.throws(() => readCliArguments(["unknown", "--help"]), /Unknown command/u);
+  });
+
   test("routes scaffold commands to their typed requests", () => {
     const cases: readonly [readonly string[], AutoMovieCommand][] = [
       [

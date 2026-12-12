@@ -1,5 +1,6 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -17,6 +18,9 @@ export interface IBound {
    * The carrier whose posed material this provides.
    */
   readonly subject: string;
+
+  /** The same reader that supplied the bound seat and treads. */
+  readonly reader: IAutoMovieMotionHumanPropReader;
 
   /**
    * The exact carrier pose when the reader has a same-film snapshot.

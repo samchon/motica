@@ -6,7 +6,11 @@ export interface IAutoMovieMotionTrajectoryTurn
   /** The discriminator. */
   kind: "turn";
 
-  /** The radius of the path seen from above, metres, positive. */
+  /**
+   * The radius of the path seen from above, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
   /** The change of the heading, degrees, nonzero: positive to the left. */

@@ -5,5 +5,5 @@ import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
  */
 export type SitCarriedContext = Pick<
   IAutoMovieMotionHumanActionContext,
-  "prop" | "offset"
+  "prop" | "offset" | "notice"
 >;

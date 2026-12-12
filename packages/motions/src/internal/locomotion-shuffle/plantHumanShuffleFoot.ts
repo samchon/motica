@@ -14,6 +14,7 @@ export function plantHumanShuffleFoot(
   shuffle: IHumanShuffle,
   side: AutoMovieHumanSide,
   windows: readonly IHumanShuffleSpan[],
+  duration: number = shuffle.end,
 ): IAutoMovieMotionHumanPreparedContact[] {
   // Each plant starts where a swing ends and ends where the next one starts.
   const starts: readonly IHumanShuffleSpan[] = [
@@ -28,8 +29,8 @@ export function plantHumanShuffleFoot(
       ): IAutoMovieMotionHumanPreparedContact => ({
         part: side === "left" ? "leftFoot" : "rightFoot",
         kind: "plant",
-        start: (k === 0 ? 0 : starts[k - 1]!.end) / shuffle.end,
-        end: start / shuffle.end,
+        start: (k === 0 ? 0 : starts[k - 1]!.end) / duration,
+        end: start / duration,
         support: { kind: "ground" },
       }),
     )

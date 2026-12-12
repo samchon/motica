@@ -53,9 +53,17 @@ export interface IAutoMovieConstructionSearchSeed {
   /**
    * The share of the part face's station range the search starts at, inside
    * `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   from: number;
 
-  /** The share it ends at, inside `[0, 1]`. */
+  /**
+   * The share it ends at, inside `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   to: number;
 }

@@ -1,7 +1,7 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { IEquineHeadClearanceSegment } from "./IEquineHeadClearanceSegment";
 
 /**
@@ -11,14 +11,14 @@ import type { IEquineHeadClearanceSegment } from "./IEquineHeadClearanceSegment"
  * @param moving The head or neck bar.
  * @param other The forelimb bar.
  * @param point The reach target, for the refusal.
- * @throws {AutoMovieArchetypeRefusal} On an overlap.
+ * @returns The original overlap finding when the clearance is insufficient.
  */
 export function requireClearEquineHeadClearance(
   archetype: string,
   moving: IEquineHeadClearanceSegment,
   other: IEquineHeadClearanceSegment,
   point: IAutoMovieVector3,
-): void {
+): IAutoMovieArchetypeError | undefined {
   const gap: number =
     AutoMovieEngineMath.segmentSegmentDistance(
       moving.from,
@@ -29,7 +29,7 @@ export function requireClearEquineHeadClearance(
     moving.radius -
     other.radius;
   if (gap < 0)
-    throw new AutoMovieArchetypeRefusal({
+    return createArchetypeError({
       kind: "parameter",
       archetype,
       axis: "target",
@@ -38,4 +38,5 @@ export function requireClearEquineHeadClearance(
       reason: `the ${moving.id} reaches the target only through the ${other.id}, by ${-gap} m`,
       fix: "Place the target where the muzzle can reach it clear of the forelimbs.",
     });
+  return undefined;
 }

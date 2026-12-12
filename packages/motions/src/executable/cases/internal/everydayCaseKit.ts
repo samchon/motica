@@ -13,7 +13,7 @@ import type {
 import { AutoMovieMotionHumanBody } from "../../../body/AutoMovieMotionHumanBody";
 import type { AutoMovieMotionHumanChain } from "../../../chain/AutoMovieMotionHumanChain";
 import { preparePoseBones } from "../../../internal/body-kinematics/preparePoseBones";
-import { AutoMovieMotionHumanPerformance } from "../../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./requireCapturePerformance";
 import type { IMotionCaptureCase } from "../../internal/IMotionCaptureCase";
 import type { humanPolygonMan } from "../../internal/humanPolygonMan";
 
@@ -73,7 +73,7 @@ export namespace everydayCaseKit {
     chain: AutoMovieMotionHumanChain,
     props: readonly IAutoMovieMotionHumanProp[] = [],
   ): IAutoMovieMotionHumanPerformance.IView {
-    return new AutoMovieMotionHumanPerformance({
+    return requireCapturePerformance({
       seed: "everyday",
       props: [...props],
       performers: people.map(([man, at, yaw], i: number) => ({

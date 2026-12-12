@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeBicycle } from "../../vehicles/AutoMovieArchetypeBicycle";
 import { createBicycleArchetype } from "./createBicycleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual} is not ${expected}`);
@@ -14,7 +15,7 @@ function near(actual: number, expected: number, label: string): void {
  * length, which climbs `90 - headAngle - 6` degrees above the horizontal.
  */
 function head(
-  bicycle: ReturnType<typeof createBicycleArchetype>,
+  bicycle: Extract<ReturnType<typeof createBicycleArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"],
   headAngle: number,
   stem: number,
 ): IAutoMovieVector3 {
@@ -34,7 +35,7 @@ describe("createBicycleArchetype", (): void => {
       [72.5, 0.0475, 0.105],
       [74, 0.055, 0.13],
     ] satisfies [number, number, number][]) {
-      const bicycle = createBicycleArchetype({ headAngle, forkOffset, stem });
+      const bicycle = requireArchetypeFixture(createBicycleArchetype({ headAngle, forkOffset, stem }));
       const axle: IAutoMovieVector3 = bicycle.affordance("frontSpin").frame.translation;
       const top: IAutoMovieVector3 = head(bicycle, headAngle, stem);
       const radians: number = (headAngle * Math.PI) / 180;
@@ -49,7 +50,7 @@ describe("createBicycleArchetype", (): void => {
 
   test("lands every drawn frame's wheelbase within a road bicycle's 0.95 to 1.06 m", (): void => {
     for (let seed: number = 1; seed <= 24; ++seed) {
-      const bicycle = createBicycleArchetype({}, seed);
+      const bicycle = requireArchetypeFixture(createBicycleArchetype({}, seed));
       const wheelbase: number =
         bicycle.affordance("frontSpin").frame.translation.z -
         bicycle.affordance("rearSpin").frame.translation.z;
@@ -58,7 +59,7 @@ describe("createBicycleArchetype", (): void => {
   });
 
   test("holds the bars the reach ahead of the saddle's front, level with its top", (): void => {
-    const bicycle = createBicycleArchetype({ reach: 0.5, seatAngle: 73, saddleHeight: 0.7 });
+    const bicycle = requireArchetypeFixture(createBicycleArchetype({ reach: 0.5, seatAngle: 73, saddleHeight: 0.7 }));
     const grip: IAutoMovieVector3 = bicycle.affordance("leftGrip").frame.translation;
     const saddle: IAutoMovieVector3 = bicycle.affordance("saddle").frame.translation;
     // The saddle affordance sits on the saddle's front.
@@ -69,7 +70,7 @@ describe("createBicycleArchetype", (): void => {
 
   test("moves the front axle forward with a slacker head or a longer offset", (): void => {
     const axle = (headAngle: number, forkOffset: number): number =>
-      createBicycleArchetype({ headAngle, forkOffset }).affordance("frontSpin").frame.translation.z;
+      requireArchetypeFixture(createBicycleArchetype({ headAngle, forkOffset })).affordance("frontSpin").frame.translation.z;
     assert.ok(axle(71, 0.045) > axle(74, 0.045));
     assert.ok(axle(72.5, 0.055) > axle(72.5, 0.04));
   });

@@ -4,7 +4,11 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeStageFittedCarrier } from "../../props/AutoMovieArchetypeStageFittedCarrier";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import type { IStageFittedCarrierEnvelope } from "./IStageFittedCarrierEnvelope";
 import { STAGE_FITTED_CARRIER_GAP } from "./STAGE_FITTED_CARRIER_GAP";
 import { STAGE_FITTED_CARRIER_MASS } from "./STAGE_FITTED_CARRIER_MASS";
@@ -15,7 +19,7 @@ import { invalidEnvelopeStageFittedCarrier } from "./invalidEnvelopeStageFittedC
 /** Fit a hollow digital carrier to a separate padded two-handed display model. */
 export function createStageFittedCarrierArchetype(
   params: AutoMovieArchetypeStageFittedCarrier.IParams,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageFittedCarrier.Affordance,
   AutoMovieArchetypeStageFittedCarrier.Dimension
 > {
@@ -23,15 +27,29 @@ export function createStageFittedCarrierArchetype(
     display,
     id = "stageFittedCarrier",
   }: AutoMovieArchetypeStageFittedCarrier.IParams = params;
-  if (
-    display.archetype !== "stageBladeProp" ||
-    display.name !== "padded longsword stage prop" ||
-    id === display.id
-  )
-    throw invalidEnvelopeStageFittedCarrier(display.id);
-  const { tip, guardTop, radius }: IStageFittedCarrierEnvelope = envelopeStageFittedCarrier(
-    display,
-  );
+  const errors: IAutoMovieArchetypeError[] = [];
+  if (id === display?.id)
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "stageFittedCarrier",
+      axis: "id",
+      value: id,
+      feasible: null,
+      reason: "the carrier and the padded display share a scene identity",
+      fix: "give the carrier its own scene id",
+    }));
+  let envelope: IStageFittedCarrierEnvelope | undefined;
+  if (display?.archetype !== "stageBladeProp" || display.name !== "padded longsword stage prop")
+    errors.push(invalidEnvelopeStageFittedCarrier(display?.id));
+  else
+    try {
+      envelope = envelopeStageFittedCarrier(display);
+    } catch (error) {
+      if (!(isArchetypeError(error))) throw error;
+      errors.push(error);
+    }
+  if (envelope === undefined || errors.length > 0) return refusedArchetypeConstruction(errors);
+  const { tip, guardTop, radius }: IStageFittedCarrierEnvelope = envelope;
   const inner: number = 2 * (radius + STAGE_FITTED_CARRIER_GAP);
   const outer: number = inner + 2 * STAGE_FITTED_CARRIER_WALL;
   const mouthY: number = STAGE_FITTED_CARRIER_WALL + tip - guardTop;
@@ -122,5 +140,5 @@ export function createStageFittedCarrierArchetype(
     ),
     extent: null,
   });
-  return builder.build(STAGE_FITTED_CARRIER_MASS);
+  return { success: true, value: builder.build(STAGE_FITTED_CARRIER_MASS) };
 }

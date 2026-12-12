@@ -2,13 +2,13 @@ import type { IAutoMovieMotionProp } from "@automovie/interface";
 
 /** Publish a bounded actuator's departure and arrival. */
 export function announceStroke<Link extends string>(
-  result: IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+  result: IAutoMovieMotionProp.IArticulateResult<Link>,
+): IAutoMovieMotionProp.IArticulateResult<Link> {
   if (!result.success) return result;
-  const { plan } = result;
+  const { value: plan } = result;
   return {
-    success: true,
-    plan: {
+    ...result,
+    value: {
       ...plan,
       instants: [
         { name: "depart", time: plan.start },

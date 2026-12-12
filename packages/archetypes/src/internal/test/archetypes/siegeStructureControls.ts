@@ -5,12 +5,14 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
   IAutoMovieModelPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { nclose } from "@automovie/config";
 import { archetypeSpanObservation } from "./archetypeSpanObservation";
+import { requireStockArchetype } from "../../seeded-parameters/requireStockArchetype";
 
 /**
  * Observe the actual pin/drawbar, fixed trestle and cross-post windlass.
@@ -61,7 +63,7 @@ export function siegeStructureControls(
   });
   near(
     `${label} original winch ratio`,
-    posed.travel("winch"),
+    requireStockArchetype(posed.travel("winch")),
     -d.winchRatio! * angle,
   );
   const shaft: readonly [IAutoMovieVector3, IAutoMovieVector3] = ends(
@@ -94,7 +96,7 @@ export function siegeStructureControls(
     `${label} actual drum surrounds its shaft`,
     rod(posed, "winch-drum").radius > rod(posed, "winch-shaft").radius,
   );
-  const pulled: Engine = source.articulate({ arm: angle, pin: 0.3 });
+  const pulled: Engine = requireStockArchetype(source.articulate({ arm: angle, pin: 0.3 }));
   const pin: readonly [IAutoMovieVector3, IAutoMovieVector3] = ends(
     pulled,
     "release-pin",
@@ -232,7 +234,7 @@ export function siegeStructureControls(
       rod(source, "release-link").radius,
     );
     for (const travel of [0, 0.15, 0.3]) {
-      const retained: Engine = source.articulate({ arm: angle, pin: travel });
+      const retained: Engine = requireStockArchetype(source.articulate({ arm: angle, pin: travel }));
       const current: readonly [IAutoMovieVector3, IAutoMovieVector3] = ends(
         retained,
         "release-pin",
@@ -362,4 +364,4 @@ export function siegeStructureControls(
 }
 
 /** The actual public launcher and its current real controls. */
-type Engine = ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>;
+type Engine = Extract<ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>, IAutoMovieResult.ISuccess<unknown>>["value"];

@@ -6,6 +6,7 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import { prepareQuadrupedFrames } from "./prepareQuadrupedFrames";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function length(part: IAutoMovieModelPart): number {
   assert.equal(part.geometry.type, "primitive");
@@ -16,7 +17,7 @@ function length(part: IAutoMovieModelPart): number {
 }
 
 describe("prepareQuadrupedFrames", (): void => {
-  const horse = AutoMovieArchetypeHorse.create();
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create());
   const chain: readonly AutoMovieArchetypeQuadrupedBody.Bone[] = [
     "leftForeHumerus",
     "leftForeRadius",

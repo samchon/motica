@@ -1,11 +1,14 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
 } from "@automovie/engine";
 import type {
+  IAutoMovieLoftSectionPhase,
   IAutoMovieHumanHeadDomeHost,
   IAutoMovieLoftSectionFrame,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Original transverse curvature in the supplied query point's radial
@@ -28,7 +31,7 @@ export function humanHeadDomeHostRadius(host: IAutoMovieHumanHeadDomeHost.IHost)
     host.station,
   );
   if (!inputsResult.success)
-    throw new Error(`Dome parent ${host.part.name}: ${inputsResult.reason}`);
+    throw new Error(`Dome parent ${host.part.name}: ${humanResultReason(inputsResult)}`);
   const inputs = inputsResult.value;
   const frame: IAutoMovieLoftSectionFrame = host.frame;
   const local: [number, number] = [frame.u, frame.v].map(
@@ -39,9 +42,7 @@ export function humanHeadDomeHostRadius(host: IAutoMovieHumanHeadDomeHost.IHost)
         0,
       ),
   ) as [number, number];
-  const read: ReturnType<
-    ReturnType<typeof AutoMovieEngineLoftSectionNative.phase>
-  > = AutoMovieEngineLoftSectionNative.phase(inputs)(
+  const read: IAutoMovieLoftSectionPhase = humanCalibratedSection(AutoMovieEngineLoftSectionNative.phase(inputs))(
     Math.atan2(local[1], local[0]),
   );
   const speed: number = Math.hypot(...read.t);

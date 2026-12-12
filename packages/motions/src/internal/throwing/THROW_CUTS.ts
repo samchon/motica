@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/index";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Standing can take over the delivery once the ball leaves. */
 export const THROW_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       { target: "stand", window: { start: "release", end: 1 }, blend: "smooth" },
     ],

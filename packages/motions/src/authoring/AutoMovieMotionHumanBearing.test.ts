@@ -27,7 +27,6 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanRefusal,
   IAutoMoviePose,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
@@ -43,7 +42,6 @@ import {
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   prepareHumanCarriedCouplingPoseBones,
@@ -95,6 +93,9 @@ import {
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
 import { AutoMovieMotionHumanBase } from "./AutoMovieMotionHumanBase";
+import { refuseHumanMissing } from "../internal/human-performance-reading/refuseHumanMissing";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 /**
  * `AutoMovieMotionHumanBearing.compress` lets a chest yield under a partner's
@@ -138,19 +139,6 @@ describe("bearing compress", () => {
     ) => IAutoMovieMotionHumanPosture;
   }
 
-  /*
-   * The refusal a call throws, if any.
-   */
-  function refusal(call: () => unknown): AutoMovieMotionHumanRefusal | undefined {
-    try {
-      call();
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return undefined;
-  }
-
   test("`AutoMovieMotionHumanBearing.compress` lets a chest yield under a partner's contact: the posture's `compression` is the contact's penetration along the chest site's −Y, clamped to `[0, depth]`, and nothing else moves", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(
@@ -158,10 +146,10 @@ describe("bearing compress", () => {
       {},
     );
     const rest: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 2, release: 0.5 },
-    );
+    ));
     function world(x: number, y: number): IAutoMovieMotionFrameTarget {
       return {
         type: "world",
@@ -190,23 +178,24 @@ describe("bearing compress", () => {
       site: IAutoMovieMotionFrameTarget = world(0, 0.2),
     ): ICompressed {
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanBearing.compress(context, { ...props(by), site });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanBearing.compress(context, { ...props(by), site }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
-      const inputs = motion.inputs.map(({ target }) =>
-        AutoMovieMotionHumanFrame.prepareSample(context, { target }),
+      const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = motion.inputs.map(
+        (input: typeof motion.inputs[number]): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
+          AutoMovieMotionHumanFrame.prepareSample(context, input),
       );
       return {
         part,
         read: (t, posture, contact): IAutoMovieMotionHumanPosture =>
           read(
             t,
-            inputs.map((input) => {
-              const sampled = input(t);
+            inputs.map((input: typeof inputs[number]): NonNullable<ReturnType<typeof input>["value"]> => {
+              const sampled: NonNullable<ReturnType<typeof input>["value"]> = requireMotionValue(input(t));
               return contact === undefined
                 ? sampled
                 : { ...sampled, transform: contact };
@@ -235,11 +224,11 @@ describe("bearing compress", () => {
     // 2. Nothing else moves.
     const baseline = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [],
-      }),
+      })),
     )(at, [], undefined, rest);
     assert.deepEqual({ ...display(written), compression: undefined }, { ...display(baseline), compression: undefined }, "the posture is unchanged but for the compression");
 
@@ -262,37 +251,29 @@ describe("bearing compress", () => {
 
     // 5. Refusals.
     const most: number = body.measure.chestDepth / 3;
-    const zero: AutoMovieMotionHumanRefusal | undefined = refusal((): unknown =>
-      AutoMovieMotionHumanBearing.compress(context, props(world(0, 0.17), 0)),
-    );
-    const deep: AutoMovieMotionHumanRefusal | undefined = refusal((): unknown =>
-      AutoMovieMotionHumanBearing.compress(
+    const zero = readMotionFinding(AutoMovieMotionHumanBearing.compress(context, props(world(0, 0.17), 0)));
+    const deep = readMotionFinding(AutoMovieMotionHumanBearing.compress(
         context,
         props(world(0, 0.17), most + 0.01),
-      ),
-    );
-    const ghost: AutoMovieMotionHumanRefusal | undefined = refusal((): unknown =>
-      AutoMovieMotionHumanBearing.compress(
+      ));
+    const ghost = readMotionFinding(AutoMovieMotionHumanBearing.compress(
         context,
         props({ type: "root", entity: "ghost" }),
-      ),
-    );
-    const empty: AutoMovieMotionHumanRefusal | undefined = refusal((): unknown =>
-      AutoMovieMotionHumanBearing.compress(context, {
+      ));
+    const empty = readMotionFinding(AutoMovieMotionHumanBearing.compress(context, {
         ...props(world(0, 0.17)),
         end: "contact",
-      }),
-    );
-    assert.ok(zero?.kind === "parameter" &&
+      }));
+    assert.ok(zero.kind === "parameter" &&
         zero.axis === "depth" &&
-        deep?.kind === "reach" &&
+        deep.kind === "reach" &&
         deep.axis === "depth" &&
         deep.feasible?.kind === "range" &&
         deep.feasible.maximum !== null &&
         nclose(deep.feasible.maximum, most, 1e-15) &&
-        ghost?.kind === "participant" &&
+        ghost.kind === "participant" &&
         ghost.axis === "by" &&
-        empty?.kind === "parameter" &&
+        empty.kind === "parameter" &&
         empty.axis === "end", "a zero depth, excessive depth, unplaced contact and empty window are refused");
 
     // 6. Window membership and live placement of both sides of the contact.
@@ -306,7 +287,7 @@ describe("bearing compress", () => {
       site: "sternum",
     };
     const frame: IAutoMovieRigidTransform =
-      AutoMovieMotionHumanFrame.prepareAt(context, { target: sternum })(at);
+      requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target: sternum })(at));
     const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       frame.rotation,
       { x: 0, y: 1, z: 0 },
@@ -517,24 +498,13 @@ describe("bearing couple", () => {
   function phases(
     c: IAutoMovieMotionHumanActionContext,
   ): IAutoMovieMotionHumanPhases<string> {
-    return AutoMovieMotionHumanPhases.sequence(c, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(c, {
       phases: [
         { name: "reach", length: 0.4 },
         { name: "hold", length: 2, still: true },
         { name: "release", length: 0.4 },
       ],
-    });
-  }
-
-  /** The refusal a call throws, or null. */
-  function refusal(run: () => unknown): IAutoMovieMotionHumanRefusal | null {
-    try {
-      run();
-    } catch (error) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return null;
+    }));
   }
 
   /** A region's surface point on a body in a posture, world metres. */
@@ -572,11 +542,11 @@ describe("bearing couple", () => {
     clock: IAutoMovieMotionHumanPhases<string>,
     part: IAutoMovieMotionHumanPreparedPart,
   ): IAutoMovieMotionHumanPrepared {
-    return AutoMovieMotionHumanAuthoring.prepare(c, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(c, {
       phases: clock,
       base: AutoMovieMotionHumanBase.entered(c, { phases: clock }),
       parts: [part],
-    });
+    }));
   }
 
   /** How far apart two locking palms may lie, metres: a hand's thickness. */
@@ -649,7 +619,7 @@ describe("bearing couple", () => {
         solves,
       );
       const p: IAutoMovieMotionHumanPhases<string> = phases(c);
-      const part = AutoMovieMotionHumanBearing.couple(c, {
+      const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanBearing.couple(c, {
         role: who === "a" ? "bearer" : "second",
         partners: TRIO,
         key,
@@ -659,7 +629,7 @@ describe("bearing couple", () => {
         end: "release",
         reach: "start",
         back: "end",
-      });
+      }));
       return {
         c,
         motion: preparePartMotion(c, p, part),
@@ -1028,7 +998,7 @@ describe("bearing couple", () => {
     // 1. Load shares.
     // The borne body is lifted from the start and rides to the release.
     const borne: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.couple(b, {
+      requireMotionValue(AutoMovieMotionHumanBearing.couple(b, {
         role: "borne",
         partners: PARTNERS,
         key: PIGGYBACK,
@@ -1037,7 +1007,7 @@ describe("bearing couple", () => {
         end: "release",
         reach: "start",
         back: "end",
-      });
+      }));
     const coupling: IAutoMovieMotionCoupling = solves[0]!;
     const bearing: readonly IAutoMovieMotionCoupling.IContact[] =
       coupling.contacts.filter(
@@ -1094,7 +1064,7 @@ describe("bearing couple", () => {
 
     // 4b. A lowering lays the body on the floor.
     const lowered = (side: "supine" | "left"): IAutoMovieMotionHumanPosture =>
-      readPart(b, bp, AutoMovieMotionHumanBearing.couple(b, {
+      readPart(b, bp, requireMotionValue(AutoMovieMotionHumanBearing.couple(b, {
         role: "borne",
         partners: PARTNERS,
         key: PIGGYBACK,
@@ -1103,7 +1073,7 @@ describe("bearing couple", () => {
         end: "release",
         back: "end",
         down: { type: "lie", side },
-      }))(bp.end * (1 - Number.EPSILON));
+      })))(bp.end * (1 - Number.EPSILON));
     const supine: IAutoMovieMotionHumanPosture = lowered("supine");
     const onLeft: IAutoMovieMotionHumanPosture = lowered("left");
     assert.ok(nclose(
@@ -1126,7 +1096,7 @@ describe("bearing couple", () => {
     // 5. One coupling for every role.
     const solved: number = solves.length;
     const carrying: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.couple(a, props("bearer", a));
+      requireMotionValue(AutoMovieMotionHumanBearing.couple(a, props("bearer", a)));
     assert.ok(solves.length === solved + 1 &&
         JSON.stringify(solves[solved]) === JSON.stringify(solves[0]), "the bearer's law solves the borne law's coupling");
 
@@ -1155,9 +1125,9 @@ describe("bearing couple", () => {
     const c: IAutoMovieMotionHumanActionContext = context("c", bodies, solves);
     const before: number = solves.length;
     const first: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.couple(a, trio("bearer", a));
+      requireMotionValue(AutoMovieMotionHumanBearing.couple(a, trio("bearer", a)));
     const second: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.couple(c, trio("second", c));
+      requireMotionValue(AutoMovieMotionHumanBearing.couple(c, trio("second", c)));
     const clasp = first.contacts.find(
       (w) =>
         w.kind === "grip" &&
@@ -1193,14 +1163,8 @@ describe("bearing couple", () => {
     // 9. Refusals.
     const absent: IAutoMovieMotionHumanActionContext = {
       ...a,
-      performer: (subject: string) => {
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "participant",
-          axis: "subject",
-          value: subject,
-          reason: `no performer "${subject}" is in the scene`,
-          fix: "place the performer",
-        });
+      performer: (subject: string): never => {
+        throw refuseHumanMissing("performer", subject, [a.subject]);
       },
     };
     for (const [title, kind, axis, run] of [
@@ -1298,8 +1262,8 @@ describe("bearing couple", () => {
           }),
       ],
     ] as const) {
-      const found: IAutoMovieMotionHumanRefusal | null = refusal(run);
-      assert.ok(found !== null && found.kind === kind && found.axis === axis, `${title} is refused on its axis`);
+      const found: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+      assert.deepEqual([found.kind, found.axis], [kind, axis], `${title} is refused on its axis`);
     }
   });
 });
@@ -1365,12 +1329,12 @@ describe("interfaces published", () => {
       chest.y - hips.y,
     );
     const expected: number = upperShare * Math.tan(angle);
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.5, hold: 1, release: 0.5 },
-    );
+    ));
     const [contact]: readonly IAutoMovieMotionHumanPreparedContact[] =
-      AutoMovieMotionHumanBearing.bear(context, {
+      requireMotionValue(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "back" },
         target: {
           type: "world",
@@ -1383,7 +1347,7 @@ describe("interfaces published", () => {
         start: "contact",
         end: "release",
         load: { type: "lean" },
-      }).contacts;
+      })).contacts;
     assert.ok(contact?.part === "back" &&
         contact.kind === "bear" &&
         contact.support.kind === "ground" &&
@@ -1419,17 +1383,9 @@ describe("interfaces published", () => {
  */
 describe("support bear", () => {
   /* Whether a call refuses with the kind on the axis. */
-  function refusedAs(run: () => unknown, kind: string, axis: string): boolean {
-    try {
-      run();
-      return false;
-    } catch (error: unknown) {
-      return (
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === kind &&
-        error.axis === axis
-      );
-    }
+  function refusedAs(run: () => ReturnType<typeof AutoMovieMotionHumanBearing.bear>, kind: string, axis: string): boolean {
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+    return finding.kind === kind && finding.axis === axis;
   }
 
   test("`AutoMovieMotionHumanBearing.bear` records a body part bearing on a surface: its contact window on the support the target names, its slot claim on an entity's site, and the refusal of a bearing that would leave the body unsupported", async () => {
@@ -1438,28 +1394,24 @@ describe("support bear", () => {
       { x: 0, y: 0, z: 0 },
       0,
     );
-    const context: IAutoMovieMotionHumanActionContext<object> = {
-      ...motionActionContext(body, {}, { subject: "a", posture: rest }),
-      performer: (): never => {
-        throw new Error("no performer");
-      },
-    };
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const context: IAutoMovieMotionHumanActionContext<object> =
+      motionActionContext(body, {}, { subject: "a", posture: rest });
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "opening" | "contact" | "release"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "opening", length: 1, fixed: true },
         { name: "contact", length: 2, fixed: true },
         { name: "release", length: 1, fixed: true },
       ],
-    });
+    }));
 
     // 1. The seat on a chair.
     const seated: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.bear(context, {
+      requireMotionValue(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "pelvis" },
         target: { type: "site", entity: "chair", site: "seat" },
         phases,
         start: "contact",
-      });
+      }));
     const window: IAutoMovieMotionHumanPreparedContact | undefined =
       seated.contacts?.[0];
     assert.ok(seated.tracks.length === 0 &&
@@ -1480,7 +1432,7 @@ describe("support bear", () => {
 
     // 2. The back on a wall.
     const leaning: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.bear(context, {
+      requireMotionValue(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "back" },
         target: {
           type: "world",
@@ -1493,7 +1445,7 @@ describe("support bear", () => {
         start: "contact",
         end: "release",
         load: { type: "segments", segments: ["head"], share: 0.5 },
-      });
+      }));
     const headMass: number = body.massModel.segments.find(
       ({ bone }) => bone === "head",
     )!.mass;
@@ -1512,9 +1464,7 @@ describe("support bear", () => {
       { type: "foot", side: "left" },
       { type: "foot", side: "right" },
     ];
-    let refused: boolean = false;
-    try {
-      AutoMovieMotionHumanBearing.bear(context, {
+    const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "back" },
         target: {
           type: "world",
@@ -1527,16 +1477,10 @@ describe("support bear", () => {
         start: "contact",
         end: "release",
         replaces,
-      });
-    } catch (error) {
-      refused =
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "base" &&
-        error.axis === "replaces";
-    }
-    assert.ok(refused, "bearing that leaves no support is refused");
+      }));
+    assert.deepEqual([refused.kind, refused.axis], ["base", "replaces"], "bearing that leaves no support is refused");
     const past: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanBearing.bear(context, {
+      requireMotionValue(AutoMovieMotionHumanBearing.bear(context, {
         effector: { type: "back" },
         target: {
           type: "world",
@@ -1548,7 +1492,7 @@ describe("support bear", () => {
         phases,
         start: "contact",
         replaces,
-      });
+      }));
     assert.ok(past.contacts?.length === 1, "bearing past the action keeps a support");
 
     // 4. Prop points: a held prop no hand holds, and a worn one.
@@ -1574,7 +1518,7 @@ describe("support bear", () => {
       ],
     ] as const)
       assert.ok(refusedAs(
-          (): unknown =>
+          (): ReturnType<typeof AutoMovieMotionHumanBearing.bear> =>
             AutoMovieMotionHumanBearing.bear(context, {
               effector,
               target: floor,

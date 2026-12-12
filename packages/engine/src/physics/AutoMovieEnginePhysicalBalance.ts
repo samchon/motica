@@ -11,7 +11,6 @@ import type {
   IAutoMoviePhysicalRecoveryState,
   IAutoMoviePhysicalSupportPatch,
   IAutoMoviePlanPhysicalBalanceTargets,
-  IAutoMoviePlanPhysicalSupportTargets,
   IAutoMovieRigidTransform,
   IAutoMovieStepPlanner,
   IAutoMovieVector3,
@@ -600,7 +599,7 @@ export namespace AutoMovieEnginePhysicalBalance {
    */
   export function preparePlanTargets(
     fixed: IPlanTargetsFixed,
-  ): (moment: IPlanTargetsMoment) => IAutoMoviePlanPhysicalSupportTargets.IResult {
+  ): ReturnType<typeof preparePhysicalBalancePlanTargets> {
     return preparePhysicalBalancePlanTargets(fixed);
   }
 
@@ -1150,7 +1149,12 @@ export namespace AutoMovieEnginePhysicalBalance {
     /** Every endpoint goal, world metres, by bone. */
     goals: Record<string, IAutoMovieVector3>;
 
-    /** The root's tracking strength in [0, 1]. */
+    /**
+     * The root's tracking strength in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     rootStrength: number;
 
     /** The bracing policy's horizontal root-target shift, world metres. */

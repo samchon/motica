@@ -6,7 +6,9 @@
 
 Use inexpensive playback of the timed cut to judge pace, action and framing. Locate spatial defects with [frames](../../visual-debugging/capture.md#times) around the decisive action and joins. Use a timed export if the preview drops frames.
 
-Before a costly full render, inspect a short beauty passage at the output raster with the intended effects. Include the cut, support change or focus move that makes it representative. Use the same production source and placements. The render command takes a subject's complete clock. For a shorter render, register a subject that preserves the relevant intervals and joins.
+Use `pnpm run render --draft --subject <name> --from <s> --to <s>` for an interval preview. The clip goes to `media/automovie/<name>/previews/draft.mp4` by default. Give each retained variant its own `--out` directory. Omit `--views` to use the delivery camera. For a hidden relationship, choose an inspection view with `--views` and add `--grid`, `--trail` or `--overlay` for the needed witness. A `--slow-motion 0.2` clip advances by 0.2 source seconds per playback second. Record the observed rate and keep the source-speed review open until someone watches it.
+
+Before a costly full render, inspect a short beauty passage at the output raster with the intended effects. Include the cut, support change or focus move that makes it representative. Use the same production source and placements. For a shorter delivery-quality render, register a subject that preserves the relevant intervals and joins.
 
 ## Beauty checks
 

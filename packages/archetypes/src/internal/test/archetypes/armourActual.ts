@@ -34,7 +34,7 @@ export namespace armourActual {
    * @evidence contracts/development/implementation.md#bound-retention-and-release-resources Only newly observed scalar coordinates escape; source arrays, model and completed observations are not retained.
    */
   export function points(
-    piece: ReturnType<typeof AutoMovieArchetypeArmour.create>,
+    piece: AutoMovieArchetypeArmour.IAssemblyModel,
     prefix?: string,
   ): IAutoMovieVector3[] {
     const output: IAutoMovieVector3[] = [];
@@ -79,7 +79,7 @@ export namespace armourActual {
    * @evidence contracts/development/implementation.md#bound-retention-and-release-resources Returns two independent vectors and retains neither model nor observed arrays.
    */
   export function bounds(
-    piece: ReturnType<typeof AutoMovieArchetypeArmour.create>,
+    piece: AutoMovieArchetypeArmour.IAssemblyModel,
     prefix?: string,
   ): { low: IAutoMovieVector3; high: IAutoMovieVector3 } {
     const vertices: IAutoMovieVector3[] = points(piece, prefix);
@@ -110,7 +110,7 @@ export namespace armourActual {
    */
   export function plate(
     kind: AutoMovieArchetypeArmour.Kind,
-    piece: ReturnType<typeof AutoMovieArchetypeArmour.create>,
+    piece: AutoMovieArchetypeArmour.IAssemblyModel,
     measure: IAutoMovieBodyMeasure,
   ): number {
     if (kind === "mail") return 0;
@@ -172,7 +172,7 @@ export namespace armourActual {
    * @evidence contracts/development/implementation.md#bound-retention-and-release-resources Query records are local; no model, collider list or signed-distance result is cached.
    */
   export function distance(
-    piece: ReturnType<typeof AutoMovieArchetypeArmour.create>,
+    piece: AutoMovieArchetypeArmour.IAssemblyModel,
     point: IAutoMovieVector3,
     prefix?: string,
   ): number {

@@ -8,12 +8,12 @@ import type {
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTouch,
+  IAutoMovieMotionHumanTouchEffector,
   IAutoMovieMotionHumanTouchForm,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareMotionClockWave } from "../phase-clock/prepareMotionClockWave";
 import { prepareHumanFrameLocal } from "../reference-frames/prepareHumanFrameLocal";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
@@ -37,12 +37,12 @@ import { prepareHumanTouchUprightTip } from "./prepareHumanTouchUprightTip";
  * same goal.
  * Parameter props: The touch.
  * Returns: The goal reader and, for a turn, its selected-goal preparation.
- * When the count is not a positive whole number.
+ * The action has admitted the stroke count before either goal is bound.
  */
 export function prepareTouchGoal(
   props: IAutoMovieMotionHumanTouch.ITouch,
+  rest: IAutoMovieMotionHumanTouchEffector.ILocalResult,
 ): Pick<IAutoMovieMotionHumanArmCarry.ICarry, "goal" | "prepareChosenGoal"> {
-  AutoMovieMotionHumanRefusal.Bound.whole("count", props.count);
   const { body, clock, side } = props;
   const form: IAutoMovieMotionHumanTouchForm.IForm =
     HUMAN_TOUCH_FORM_FORMS[props.kind];
@@ -67,6 +67,7 @@ export function prepareTouchGoal(
       side,
       props.effector,
       props.lay === "reach",
+      rest,
     );
   const lie: ReturnType<typeof prepareHumanTouchLaidLie> =
     prepareHumanTouchLaidLie(body, side, props.lay, props.elbow);

@@ -1,23 +1,24 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPhases, IAutoMovieMotionHumanPreparedPart } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { turned } from "./turned";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
-describe("turned", () => {
-  test("refuses an unplanted foot and emits a world leg track for a planted foot pivot", async () => {
+describe("turned", (): void => {
+  test("refuses an unplanted foot and emits a world leg track for a planted foot pivot", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await BODY;
-    const standing = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(standing, {
+    const standing: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const phases: IAutoMovieMotionHumanPhases<"start" | "turn" | "end"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(standing, {
       phases: [{ name: "turn", length: 0.6, fixed: true, event: false }],
-    });
-    const unplanted = {
+    }));
+    const unplanted: IAutoMovieMotionHumanActionContext = {
       ...standing,
       entry: {
         ...standing.entry,
@@ -27,9 +28,7 @@ describe("turned", () => {
         },
       },
     };
-    assert.throws(
-      () =>
-        turned(
+    const refused: IAutoMovieMotionError = readMotionFinding(turned(
           unplanted,
           {
             phases,
@@ -45,16 +44,11 @@ describe("turned", () => {
             stops: [0, 0.6],
             turn: (t: number): number => 50 * t,
           },
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "base" &&
-        error.axis === "side" &&
-        error.value === "left",
-    );
+        ));
+    assert.deepEqual([refused.kind, refused.axis, refused.value], ["base", "side", "left"]);
 
     // Planted left foot turning 45 degrees about the ball emits a leftLeg limb track.
-    const part = turned(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(turned(
       standing,
       {
         phases,
@@ -70,7 +64,7 @@ describe("turned", () => {
         stops: [0, 0.6],
         turn: (t: number): number => (45 * t) / 0.6,
       },
-    );
+    ));
     assert.equal(part.tracks.length, 1);
     assert.equal(part.tracks[0]!.type, "limb");
     if (part.tracks[0]!.type === "limb") {

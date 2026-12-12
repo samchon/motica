@@ -11,6 +11,7 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 import type { IKey } from "./IKey";
 import { prepareDucked } from "./prepareDucked";
 import { sunk } from "./sunk";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("sunk", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -24,7 +25,8 @@ describe("sunk", async () => {
   ];
 
   test("prepares the root and both legs over the duck's window", () => {
-    const tracks: IAutoMovieMotionHumanPreparedTrack[] = sunk(context, keys, { start: 1, end: 1.6 });
+    const tracks: IAutoMovieMotionHumanPreparedTrack[] =
+      requireMotionValue(sunk(context, keys, { start: 1, end: 1.6 }));
     assert.deepEqual(
       tracks.map((track) => (track.type === "limb" ? track.limb : track.type)),
       ["root", "leftLeg", "rightLeg"],

@@ -1,9 +1,10 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieConicArc,
   IAutoMovieConicFieldJet,
   IAutoMovieConicHermite,
   IAutoMoviePolarSector,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/conic/engineConicHermite";
@@ -41,7 +42,7 @@ export namespace AutoMovieEngineConicHermite {
     b: number,
     r: number,
     shared: number,
-  ): IAutoMovieResult<IAutoMovieConicHermite.IPatch | null> {
+  ): IAutoMovieResult<IAutoMovieConicHermite.IPatch | null, IAutoMovieGeometryError, null> {
     return implementation.create(a, b, r, shared);
   }
 
@@ -52,7 +53,7 @@ export namespace AutoMovieEngineConicHermite {
     b: T,
     r: T,
     shared: T,
-  ): IAutoMovieResult<IAutoMovieConicHermite.IPatch<T> | null> {
+  ): IAutoMovieResult<IAutoMovieConicHermite.IPatch<T> | null, IAutoMovieGeometryError, null> {
     return implementation.prepare<T>(ops, a, b, r, shared);
   }
 
@@ -93,16 +94,11 @@ export namespace AutoMovieEngineConicHermite {
     return implementation.point(patch, angle);
   }
 
-  /**
-   * Read only the radius of the same admitted projective source point.
-   *
-   * @throws Error when the angle has no admitted ray on the patch, or the
-   *   radius there is not positive.
-   */
+  /** Read the radius of the admitted projective point. */
   export function value(
     patch: IAutoMovieConicHermite.IPatch,
     angle: number,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return implementation.value(patch, angle);
   }
 }

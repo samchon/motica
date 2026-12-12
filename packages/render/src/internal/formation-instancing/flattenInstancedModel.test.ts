@@ -16,7 +16,15 @@ import { IDENTITY_TRANSFORM } from "../test/engine/IDENTITY_TRANSFORM";
 import { createModel } from "../test/engine/createModel";
 import { vertexColourMesh } from "../test/render/vertexColourMesh";
 import { vertexColourModel } from "../test/render/vertexColourModel";
-import { flattenInstancedModel } from "./flattenInstancedModel";
+import { flattenInstancedModel as prepareInstancedModel } from "./flattenInstancedModel";
+
+function flattenInstancedModel(
+  ...inputs: Parameters<typeof prepareInstancedModel>
+): NonNullable<ReturnType<typeof prepareInstancedModel>["value"]> {
+  const result: ReturnType<typeof prepareInstancedModel> = prepareInstancedModel(...inputs);
+  assert.ok(result.success);
+  return result.value;
+}
 
 /**
  * Exercises generated-model RGB lowering and material groups across bare
@@ -206,23 +214,16 @@ test("bakes a given pose table into each take's part matrices and refuses uneven
     findings.push("two takes were not both baked");
 
   // 4. Uneven takes.
-  try {
-    flattenInstancedModel(model, "poses", {
-      takes: [take("march", 8, 0.1), take("stand", 6, 0)],
-    });
-    findings.push("takes of 8 and 6 poses were baked");
-  } catch (error: unknown) {
-    // Refused: every take of a table holds the same count of poses. Any other
-    // error is a crash.
-    if (
-      !(
-        error instanceof Error &&
-        error.message ===
-          "bakeFormationCycle: every pose take holds the same positive count of poses"
-      )
-    )
-      findings.push(`takes of 8 and 6 poses failed for another reason: ${String(error)}`);
-  }
+  const uneven: ReturnType<typeof prepareInstancedModel> = prepareInstancedModel(model, "poses", {
+    takes: [take("march", 8, 0.1), take("stand", 6, 0)],
+  });
+  assert.equal(uneven.success, false);
+  assert.equal(uneven.errors[0]?.path, "$input.takes[1].poses");
+  assert.equal(uneven.errors[0]?.value, 6);
+  assert.deepEqual([...(uneven.value?.cycle?.takes.keys() ?? [])], ["march"]);
+  uneven.value?.geometry.dispose();
+  for (const material of uneven.value?.materials ?? []) material.dispose();
+  for (const baked of uneven.value?.cycle?.takes.values() ?? []) baked.texture.dispose();
 
   // 5. No takes, no gaits.
   const none: ReturnType<typeof flattenInstancedModel> = flattenInstancedModel(

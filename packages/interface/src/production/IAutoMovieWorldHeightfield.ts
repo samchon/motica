@@ -27,11 +27,19 @@ export namespace IAutoMovieWorldHeightfield {
     /**
      * Safe integer at least two. Each row contains this many samples; the
      * product with rows has no separate allocation budget here.
+     *
+     * @minimum 2
+     * @type int64
+     * @maximum 9007199254740991
      */
     columns: number;
     /**
      * Safe integer at least two. Rows are sampled in increasing positive-Z
      * order, with columns increasing inside each row.
+     *
+     * @minimum 2
+     * @type int64
+     * @maximum 9007199254740991
      */
     rows: number;
     /**

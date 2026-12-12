@@ -4,12 +4,15 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Resolves a normalized contact position within the current affordance. */
 export function atSiteArchetype(
@@ -17,13 +20,11 @@ export function atSiteArchetype(
   affordance: IAutoMovieAffordance,
   u: number = 0.5,
   v: number = 0.5,
-): IAutoMovieTransform {
-  for (const [name, value] of [
-    ["u", u],
-    ["v", v],
-  ] as const)
+): AutoMovieArchetype.IAdmission<IAutoMovieTransform> {
+  const errors: IAutoMovieArchetypeError[] = [];
+  for (const [name, value] of Object.entries({ u, v }))
     if (value < 0 || value > 1)
-      throw new AutoMovieArchetypeRefusal({
+      errors.push(createArchetypeError({
         kind: "site",
         archetype,
         axis: `${affordance.id}.${name}`,
@@ -31,7 +32,17 @@ export function atSiteArchetype(
         feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
         reason: `site coordinate ${name} of "${affordance.id}" is ${value}`,
         fix: "give a site coordinate from 0 to 1",
-      });
+      }));
+  if (errors.length !== 0) return refusedArchetypeConstruction(errors);
+  return { success: true, value: frameAtSite(affordance, u, v) };
+}
+
+/** Projects admitted coordinates into the current contact's frame. */
+function frameAtSite(
+  affordance: IAutoMovieAffordance,
+  u: number,
+  v: number,
+): IAutoMovieTransform {
   const frame: IAutoMovieTransform = affordance.frame;
   function offset(local: IAutoMovieVector3): IAutoMovieTransform {
     return {

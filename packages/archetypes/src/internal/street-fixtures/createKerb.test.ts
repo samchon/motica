@@ -4,6 +4,8 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { createKerb } from "./createKerb";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 1e-12;
 
@@ -12,7 +14,7 @@ function near(actual: IAutoMovieVector3 | undefined, expected: IAutoMovieVector3
 }
 
 test("stands the block on the ground with its back at the origin and its front toward +Z", (): void => {
-  const step = createKerb({ kind: "step", length: 1, height: 0.196, depth: 0.254, mass: 60 });
+  const step = requireArchetypeFixture(createKerb({ kind: "step", length: 1, height: 0.196, depth: 0.254, mass: 60 }));
   const [block] = step.parts;
   assert.ok(block?.geometry.type === "primitive" && block.geometry.shape.type === "box" && block.transform !== null);
   assert.deepEqual([block.geometry.shape.width, block.geometry.shape.height, block.geometry.shape.depth], [1, 0.196, 0.254]);
@@ -21,7 +23,7 @@ test("stands the block on the ground with its back at the origin and its front t
 });
 
 test("lands a foot on the top face and clears the top's front edge along +X", (): void => {
-  const kerb = createKerb({ kind: "kerb", height: 0.12 });
+  const kerb = requireArchetypeFixture(createKerb({ kind: "kerb", height: 0.12 }));
   const top = kerb.affordances.find(({ id }) => id === "top");
   const edge = kerb.affordances.find(({ id }) => id === "edge");
   assert.ok(top !== undefined && edge !== undefined);
@@ -36,5 +38,5 @@ test("lands a foot on the top face and clears the top's front edge along +X", ()
 });
 
 test("refuses a fixed dimension outside its kind's band", (): void => {
-  assert.throws(() => createKerb({ kind: "kerb", height: 0.2 }), { name: "AutoMovieArchetypeRefusal", archetype: "kerb", axis: "height", value: 0.2 });
+  assertArchetypeRefused(createKerb({ kind: "kerb", height: 0.2 }), { archetype: "kerb", axis: "height", value: 0.2 });
 });

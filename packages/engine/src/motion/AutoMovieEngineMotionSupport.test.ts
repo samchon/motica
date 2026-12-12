@@ -25,11 +25,9 @@ describe("AutoMovieEngineMotionSupport", (): void => {
 
   /** Unwrap a successful support result. */
   function value<Value>(
-    result:
-      | IAutoMovieMotionSupport.ISuccess<Value>
-      | IAutoMovieMotionSupport.IFailure,
+    result: IAutoMovieMotionSupport.IResult<Value>,
   ): Value {
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) throw new Error(result.errors[0]!.reason);
     return result.value;
   }
 
@@ -97,25 +95,22 @@ describe("AutoMovieEngineMotionSupport", (): void => {
     const refused = AutoMovieEngineMotionSupport.prepareMasses([
       body("trunk", 6, { x: 0, y: 0, z: 0 }),
       body("neck", 2, null),
+      body("tail", 1, null),
     ]);
+    const rejected = refused((): never => { throw new Error("a refused body requested a frame"); });
+    if (rejected.success) assert.fail("both positive masses lack a centre");
     assert.deepEqual(
-      refused((): never => {
-        throw new Error("a refused body requested a frame");
-      }),
-      {
-        success: false,
-        reason: "the body of link neck declares no centre of mass",
-      },
-      "the first positive mass without a centre refuses before placing any link",
+      rejected.errors.map(({ domain, path, reason }) => [domain, path, reason]),
+      [
+        ["constraint", "$input[1].body.centerOfMass", "the body of link neck declares no centre of mass"],
+        ["constraint", "$input[2].body.centerOfMass", "the body of link tail declares no centre of mass"],
+      ],
+      "every positive mass without a centre refuses before placing any link",
     );
-    assert.deepEqual(
-      centre([]),
-      {
-        success: false,
-        reason: "no mass carries the centre",
-      },
-      "zero mass has no centre",
-    );
+    const empty = centre([]);
+    if (empty.success) assert.fail("zero mass has no centre");
+    assert.deepEqual(empty.errors.map(({ kind, path, value, reason }) => [kind, path, value, reason]),
+      [["range", "$input", 0, "no mass carries the centre"]]);
 
     const polygon = AutoMovieEngineMotionSupport.preparePolygon();
     const corners: IAutoMovieVector3[] = [

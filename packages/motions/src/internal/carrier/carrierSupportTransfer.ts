@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSupportTransfer,
 } from "@automovie/interface";
 
@@ -15,8 +14,8 @@ import { DOCK_CUTS } from "./DOCK_CUTS";
  */
 export function carrierSupportTransfer(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupportTransfer>,
-): IAutoMovieMotionHumanPrepared {
-  const { phases, base } = AutoMovieMotionHumanStep.dock(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const dock: ReturnType<typeof AutoMovieMotionHumanStep.dock> = AutoMovieMotionHumanStep.dock(context, {
     ...context.params,
     cues: {
       leadToeOff: "leadToeOff",
@@ -25,7 +24,9 @@ export function carrierSupportTransfer(
       trailContact: "trailContact",
     },
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!dock.success) return dock;
+  const { phases, base }: typeof dock.value = dock.value;
+  const placed: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [],
@@ -33,4 +34,5 @@ export function carrierSupportTransfer(
     family: "supportTransfer",
     interrupts: DOCK_CUTS,
   });
+  return dock.warnings === undefined ? placed : { ...placed, warnings: [...dock.warnings, ...(placed.warnings ?? [])] };
 }

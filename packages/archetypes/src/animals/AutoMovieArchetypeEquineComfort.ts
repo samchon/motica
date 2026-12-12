@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import { afterEquineComfortArchetype } from "../internal/equine-body-placement/afterEquineComfortArchetype";
@@ -32,7 +34,7 @@ export namespace AutoMovieArchetypeEquineComfort {
    * @param ride Its ride, halted where the acts start.
    * @param acts The acts, not overlapping.
    * @returns The ride with the acts layered over its halt.
-   * @throws {AutoMovieArchetypeRefusal} For an act asked for while the horse is
+   * The failure reports these input findings. For an act asked for while the horse is
    *   moving, a window that is not positive, pawing with a stroke count that is
    *   not a positive whole number, overlapping acts, or anything the stance or
    *   the expression layer refuses.
@@ -41,8 +43,12 @@ export namespace AutoMovieArchetypeEquineComfort {
     animal: AutoMovieArchetype<Id, D>,
     ride: AutoMovieArchetypeRide.IRide<Id, D>,
     acts: readonly AutoMovieArchetypeEquineComfortCue.Act[],
-  ): AutoMovieArchetypeEquineExpression.IRide<Id, D> {
-    return afterEquineComfortArchetype<Id, D>(animal, ride, acts);
+  ): IAutoMovieResult<
+    AutoMovieArchetypeEquineExpression.IRide<Id, D>,
+    IAutoMovieArchetypeError,
+    AutoMovieArchetypeRide.IRide<Id, D>
+  > {
+    return afterEquineComfortArchetype(animal, ride, acts);
   }
 
   /**

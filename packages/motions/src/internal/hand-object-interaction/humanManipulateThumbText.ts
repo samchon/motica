@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanLexiconParams,
   IAutoMovieMotionHumanManipulate,
 } from "@automovie/interface";
@@ -30,10 +29,8 @@ export const humanManipulateThumbText: IAutoMovieMotionHumanActionLaw<
     overlay: true,
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanManipulate.IParams>,
-    ): IAutoMovieMotionHumanActionPlan =>
-      context.carrier === undefined
-        ? planManipulateAction(context)
-        : manipulateHeld(context),
+    ): ReturnType<typeof planManipulateAction> =>
+      context.carrier === undefined ? planManipulateAction(context) : manipulateHeld(context),
   },
   { hand: "right", digit: "thumb" },
 );

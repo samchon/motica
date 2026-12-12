@@ -1,15 +1,18 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCaptureCompleteRecord,
   IAutoMovieCaptureFolderOpenProps,
   IAutoMovieCapturePlan,
   IAutoMovieCapturePlanProps,
-  IAutoMovieDialogueMouthTrack,
-  IAutoMovieDialogueSpeakerBinding,
-  IAutoMovieMixFilmSound,
+  IAutoMovieConstraintError,
+  IAutoMovieInspectionViewError,
   IAutoMovieProductionFrameRate,
+  IAutoMovieResult,
   IAutoMovieRunCaptureProps,
+  IAutoMovieVideoEncodingError,
 } from "@automovie/interface";
 import type {
+  AutoMovieRenderAudio,
   AutoMovieRenderCaptureFolder,
   AutoMovieRenderDrawSession,
   IAutoMovieRenderDrawActivity,
@@ -74,7 +77,11 @@ export class AutoMovieCliCaptureHost {
    */
   public async capture(
     props: IAutoMovieCliCaptureHostInput,
-  ): Promise<IAutoMovieCaptureCompleteRecord> {
+  ): Promise<IAutoMovieResult<
+    IAutoMovieCaptureCompleteRecord,
+    IAutoMovieVideoEncodingError | IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError,
+    IAutoMovieCaptureCompleteRecord | null
+  >> {
     const session: AutoMovieRenderDrawSession = await this.session({
       subject: props.request.subject,
       props: props.props,
@@ -102,8 +109,7 @@ export namespace AutoMovieCliCaptureHost {
   /** Host operations outside the draw-session protocol. */
   export type Stage =
     | "capture-command"
-    | "vite-build"
-    | "vite-preview"
+    | "vite-serve"
     | "chromium-launch"
     | "source-digest"
     | "browser-new-page"
@@ -174,45 +180,13 @@ export namespace AutoMovieCliCaptureHost {
   }
 
   /** The dialogue operations of `AutoMovieRenderAudio`. */
-  export interface IAudio {
-    /**
-     * Admit dialogue on the film clock and retain the input line order.
-     *
-     * @param props The film sound, clock, frame count and file reader.
-     * @returns Admitted lines in list order, with speech spans and samples.
-     */
-    admitDialogue(
-      props: IAdmitDialogueInput,
-    ): Promise<IAutoMovieMixFilmSound.ILine[]>;
-
-    /**
-     * Bind dialogue mouth tracks to the speakers' actors.
-     *
-     * @param props The admitted lines, speaker bindings and frame rate.
-     * @returns The film's dialogue mouth track.
-     */
-    planDialogueMouths(
-      props: IPlanDialogueMouthsInput,
-    ): IAutoMovieDialogueMouthTrack;
-  }
+  export type IAudio = Pick<typeof AutoMovieRenderAudio, "admitDialogue" | "planDialogueMouths">;
 
   /** What dialogue admission reads: the film sound, clock, frames and reader. */
-  export type IAdmitDialogueInput = Pick<
-    IAutoMovieMixFilmSound.IProps,
-    "sound" | "frameRate" | "totalFrames" | "read"
-  >;
+  export type IAdmitDialogueInput = Parameters<IAudio["admitDialogue"]>[0];
 
   /** What mouth planning reads. */
-  export interface IPlanDialogueMouthsInput {
-    /** The admitted dialogue lines. */
-    lines: readonly IAutoMovieMixFilmSound.ILine[];
-
-    /** The speaker-to-actor bindings. */
-    speakers: readonly IAutoMovieDialogueSpeakerBinding[];
-
-    /** The frame rate the lines were admitted at. */
-    frameRate: IAutoMovieProductionFrameRate;
-  }
+  export type IPlanDialogueMouthsInput = Parameters<IAudio["planDialogueMouths"]>[0];
 
   /** The capture operations of `AutoMovieRenderCapture`. */
   export interface ICapture {
@@ -220,19 +194,23 @@ export namespace AutoMovieCliCaptureHost {
      * Admit capture layout before any drawing.
      *
      * @param props The request and the subject it is checked against.
-     * @returns The plan's cells and layout.
+     * @returns The plan's cells and layout or its admission findings.
      */
-    plan(props: IAutoMovieCapturePlanProps): IAutoMovieCapturePlan;
+    plan(props: IAutoMovieCapturePlanProps): IAutoMovieResult<
+      IAutoMovieCapturePlan,
+      IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError,
+      null
+    >;
 
     /**
      * Draw the plan and publish its stills, contact sheets and record.
      *
      * @param props The plan, the draw function and the folder.
-     * @returns The capture's complete record.
+     * @returns The capture record, with a finding if the comparison was refused.
      */
     run(
       props: IAutoMovieRunCaptureProps,
-    ): Promise<IAutoMovieCaptureCompleteRecord>;
+    ): Promise<IAutoMovieResult<IAutoMovieCaptureCompleteRecord, IAutoMovieCaptureAdmissionError>>;
   }
 
   /** The folder operation of `AutoMovieRenderCaptureFolder`. */
@@ -270,6 +248,6 @@ export namespace AutoMovieCliCaptureHost {
      * @param fps The frame rate, frames per second.
      * @returns The rate as numerator and denominator.
      */
-    frameRate(fps: number): readonly [number, number];
+    frameRate(fps: number): IAutoMovieResult<IAutoMovieProductionFrameRate, IAutoMovieVideoEncodingError, null>;
   }
 }

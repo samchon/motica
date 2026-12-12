@@ -1,6 +1,8 @@
 import type { IAutoMovieQuaternion } from "../geometry/IAutoMovieQuaternion";
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieSecondaryChainCapsule } from "./IAutoMovieSecondaryChainCapsule";
 import type { IAutoMovieSecondaryChainPlane } from "./IAutoMovieSecondaryChainPlane";
 import type { IAutoMovieSecondaryChainSphere } from "./IAutoMovieSecondaryChainSphere";
@@ -29,6 +31,8 @@ export namespace IAutoMovieSecondaryChain {
     /**
      * The segment's damping ratio; nonnegative. 1 settles without overshoot,
      * below 1 overshoots and rings, 0 never settles.
+     *
+     * @minimum 0
      */
     damping: number;
 
@@ -38,7 +42,11 @@ export namespace IAutoMovieSecondaryChain {
      */
     gravity: number;
 
-    /** The segment's collision radius about its tip, metres; nonnegative. */
+    /**
+     * The segment's collision radius about its tip, metres; nonnegative.
+     *
+     * @minimum 0
+     */
     radius: number;
   }
 
@@ -71,9 +79,10 @@ export namespace IAutoMovieSecondaryChain {
 
     /**
      * The world colliders at a film second, resolved in order; none when
-     * absent.
+     * absent. The supplied anchor is the frame used to place the chain at
+     * that second.
      */
-    colliders?: (t: number) => readonly ICollider[];
+    colliders?: (t: number, anchor: IAutoMovieTransform) => readonly ICollider[];
 
     /**
      * World air velocity in metres per second at a point and film second.
@@ -131,26 +140,12 @@ export namespace IAutoMovieSecondaryChain {
   export interface IPrepared {
     /**
      * The chain at a film second; the same for repeated and shuffled reads and
-     * for any read rate.
+     * for any read rate. Supply the already evaluated anchor for that second
+     * when the caller has it. Otherwise the chain reads its anchor callback.
      */
-    sample: (t: number) => IPose;
+    sample: (t: number, anchor?: IAutoMovieTransform) => IPose;
   }
 
-  /** A prepared chain. */
-  export interface ISuccess {
-    /** The discriminator. */
-    success: true;
-
-    /** The prepared chain. */
-    value: IPrepared;
-  }
-
-  /** A chain outside the oscillator's domain. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the chain breaks. */
-    reason: string;
-  }
+  /** The prepared chain or every independent invalid input. */
+  export type IResult = IAutoMovieResult<IPrepared, IAutoMovieConstraintError, null>;
 }

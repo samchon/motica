@@ -5,15 +5,14 @@ import type {
   IAutoMovieServicePort,
   IAutoMovieServiceSchematic,
   IAutoMovieServiceSegment,
-  IAutoMovieServiceSystem,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { routeLength } from "../service-geometry/routeLength";
 import { portOwners } from "../service-network/portOwners";
-import { requireSystem } from "../service-network/requireSystem";
+import { findServiceSystem } from "../service-network/findServiceSystem";
 import { serviceSystemLoad } from "../service-network/serviceSystemLoad";
-import { serviceSystemReach } from "../service-network/serviceSystemReach";
+import { walkServiceSystem } from "../service-network/walkServiceSystem";
 import type {
   IServiceNetworkSchematicEdge,
 } from "./IServiceNetworkSchematicEdge";
@@ -21,11 +20,10 @@ import type {
 /** Project a service network into plan space with lengths and reach. */
 export function serviceNetworkSchematic(
   props: IAutoMovieServiceNetworkSchematic.IProps,
-): IAutoMovieServiceSchematic {
-  const system: IAutoMovieServiceSystem = requireSystem(
-    props.network,
-    props.system,
-  );
+): IAutoMovieServiceNetworkSchematic.IResult {
+  const selected = findServiceSystem(props.network, props.system);
+  if (!selected.success) return selected;
+  const system = selected.value;
   const owner: Map<string, IAutoMovieServiceNode> = portOwners(props.network);
   const nodes: IAutoMovieServiceNode[] = props.network.nodes.filter(
     (node: IAutoMovieServiceNode): boolean =>
@@ -61,9 +59,9 @@ export function serviceNetworkSchematic(
       }),
     );
   const reached: Set<string> = new Set(
-    serviceSystemReach({ network: props.network, system: system.id }),
+    walkServiceSystem(props.network, system, false, owner),
   );
-  return {
+  const value: IAutoMovieServiceSchematic = {
     system: system.id,
     discipline: system.discipline,
     medium: system.medium,
@@ -103,4 +101,5 @@ export function serviceNetworkSchematic(
       .filter((node: IAutoMovieServiceNode): boolean => !reached.has(node.id))
       .map((node: IAutoMovieServiceNode): string => node.id),
   };
+  return { success: true, value };
 }

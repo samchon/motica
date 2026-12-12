@@ -37,7 +37,7 @@ const reading = prepareLeggedTableReading<"walk", "a" | "b">({
     follow: { support: 0 },
   },
   body: { withers: 1, hip: 1 },
-  trajectory: TIMED.plan,
+  trajectory: TIMED.value,
 });
 
 /** A clock of strides `length` metres long along a steady 1 m/s straight of 20 m. */
@@ -50,11 +50,13 @@ function clock(length: number): IAutoMovieMotionCycle.IPlannedDistance {
     endSpeed: 1,
   });
   assert.ok(planned.success);
-  return AutoMovieEngineMotionCycle.prepareFromDistance({
+  const cycle = AutoMovieEngineMotionCycle.prepareFromDistance({
     name: "walk",
-    profile: planned.plan.profile!,
+    profile: planned.value.profile!,
     strides: [{ speed: 1, length }],
   });
+  assert.ok(cycle.success);
+  return cycle.value;
 }
 
 const CYCLE: IAutoMovieMotionCycle.IPlannedDistance = clock(1);

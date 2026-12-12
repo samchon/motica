@@ -15,6 +15,7 @@ import type {
 import type {
   IHumanPathParameterizationResult,
 } from "../../path-timing/IHumanPathParameterizationResult";
+import type { IHumanPathParameterizationTimed } from "../../path-timing/IHumanPathParameterizationTimed";
 import { parametrizeHumanPath } from "../../path-timing/parametrizeHumanPath";
 import { timeHumanPath } from "../../path-timing/timeHumanPath";
 import type {
@@ -34,11 +35,12 @@ import { prepareBoundedHumanArmKnotRates } from "./prepareBoundedHumanArmKnotRat
 /*
  * A laid trajectory's time-optimal timing along its own path, and the trajectory
  * retimed on it: TOPP-RA (`parametrizeHumanPath`, Pham and Pham 2018) on
- * the path the trajectory plays, its parameter the trajectory's own seconds. The joints
+ * the bounded quintic the trajectory plays, in a dimensionless path parameter.
+ * The joints
  * stay within their velocity and acceleration limits, and each probe against
  * its base within the law's own pace (`HumanArmTrajectoryModel.IContext.speed`). The path's
- * derivatives at the gridpoints are those of the bounded quintic path the
- * trajectory plays (`prepareBoundedHumanArmKnotRates`). The paper's premise is a
+ * derivatives at the geometric stations come from the same bounded quintic
+ * (`prepareBoundedHumanArmKnotRates`). The paper's premise is a
  * fixed path: a retimed trajectory is read again in full, so whatever moves around
  * it in time is read at the new instants.
  *
@@ -62,7 +64,10 @@ import { prepareBoundedHumanArmKnotRates } from "./prepareBoundedHumanArmKnotRat
 export function prepareHumanArmTrajectoryTiming(
   c: IHumanArmTrajectoryRetimePath,
 ): (x: readonly (readonly (readonly number[])[])[]) => IHumanArmTrajectoryTiming {
-  const s: readonly number[] = c.times;
+  const clock: readonly number[] = c.times;
+  const firstSecond: number = clock[0]!;
+  const span: number = clock.at(-1)! - firstSecond;
+  const s: readonly number[] = clock.map((t: number): number => (t - firstSecond) / span);
   const bounded: ReturnType<typeof prepareBoundedHumanArmKnotRates> =
     prepareBoundedHumanArmKnotRates(c);
   const bases: readonly (readonly IBase[])[] = c.setups.map(
@@ -83,7 +88,7 @@ export function prepareHumanArmTrajectoryTiming(
       });
     },
   );
-  const speeds: readonly number[] = s.map((t: number): number => c.speed(t));
+  const speeds: readonly number[] = clock.map((t: number): number => c.speed(t));
   const highest: readonly number[] = c.setups.flatMap(
     () => HUMAN_ARM_COORDINATE_RATES,
   );
@@ -116,10 +121,11 @@ export function prepareHumanArmTrajectoryTiming(
   return (x: readonly (readonly (readonly number[])[])[]): IHumanArmTrajectoryTiming => {
     const rates: IHumanArmTrajectoryKnotRates = bounded(x);
     const first: number[][] = s.map((_, k: number): number[] =>
-      rates.velocities.flatMap((arm: number[][]): number[] => arm[k]!),
+      rates.velocities.flatMap((arm: number[][]): number[] => arm[k]!.map((rate) => rate * span)),
     );
+    const square: number = span * span;
     const second: number[][] = s.map((_, k: number): number[] =>
-      rates.accelerations.flatMap((arm: number[][]): number[] => arm[k]!),
+      rates.accelerations.flatMap((arm: number[][]): number[] => arm[k]!.map((rate) => rate * square)),
     );
 
   // Each speed-bounded probe's place against its base at each instant, and
@@ -169,10 +175,13 @@ export function prepareHumanArmTrajectoryTiming(
         end: 0,
       },
     );
-    return {
-      status: parametrization.status,
-      timed: timeHumanPath(s, parametrization.parametrization),
-    };
+    if (parametrization.status !== "ok")
+      return { success: false, type: parametrization.status };
+    const timed: IHumanPathParameterizationTimed | undefined =
+      timeHumanPath(s, parametrization.parametrization);
+    return timed === undefined
+      ? { success: false, type: "untraversable" }
+      : { success: true, timed, parameter: s };
   };
 }
 

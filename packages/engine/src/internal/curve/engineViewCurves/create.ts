@@ -42,12 +42,13 @@ export function create(
       const prepared: IAutoMovieViewOutline.IResult =
         createViewOutline(part[view][sign], ends);
       if (!prepared.success)
-        diagnostics.push({
-          producer: `view.${part.name}`,
-          level: 2,
-          contract: prepared.contract,
-          detail: `${name}: ${prepared.detail}`,
-        });
+        for (const error of prepared.errors)
+          diagnostics.push({
+            producer: `view.${part.name}`,
+            level: 2,
+            contract: error.contract,
+            detail: `${name}: ${error.reason}`,
+          });
       curves.push({
         name,
         direction,

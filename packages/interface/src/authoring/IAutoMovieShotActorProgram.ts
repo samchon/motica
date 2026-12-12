@@ -17,9 +17,17 @@ export interface IAutoMovieShotActorProgram {
    */
   model: string;
 
-  /** Finite positive locomotion speed in world metres per second. */
+  /**
+   * Finite positive locomotion speed in world metres per second.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 
-  /** Finite non-negative eye height above the staged root, in metres. */
+  /**
+   * Finite non-negative eye height above the staged root, in metres.
+   *
+   * @minimum 0
+   */
   eyeHeight: number;
 }

@@ -8,11 +8,11 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { UP } from "../reference-frames/UP";
 import { ZERO } from "../reference-frames/ZERO";
 import { prepareMotionMeetingPlace } from "./prepareMotionMeetingPlace";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 
 /** `v` turned `yaw` degrees about the world's up. */
@@ -58,10 +58,10 @@ type PlaceReader = (
 describe("prepareMotionMeetingPlace", () => {
   test("places the contact at the meeting frame's turned and moved local point", () => {
     for (const yaw of [0, 40, -90, 180]) {
-      const place: IAutoMovieMotionHumanTarget.IPlace = prepareMotionMeetingPlace(
+      const place: IAutoMovieMotionHumanTarget.IPlace = requireMotionValue(prepareMotionMeetingPlace(
         meeting(yaw, true),
         "palms",
-      )({ root: { x: 5, y: 0, z: 5 }, yaw: 0 });
+      ))({ root: { x: 5, y: 0, z: 5 }, yaw: 0 });
       const local: IAutoMovieVector3 = yawed({ x: 0.1, y: 1.6, z: 0.3 }, yaw);
       close(place.point, { x: 1 + local.x, y: local.y, z: -2 + local.z });
       assert.equal(place.solid, true);
@@ -69,7 +69,7 @@ describe("prepareMotionMeetingPlace", () => {
   });
 
   test("faces the contact back at the performer along the floor", () => {
-    const place: PlaceReader = prepareMotionMeetingPlace(meeting(0, false), "palms");
+    const place: PlaceReader = requireMotionValue(prepareMotionMeetingPlace(meeting(0, false), "palms"));
     const point: IAutoMovieVector3 = place({ root: ZERO, yaw: 0 }).point;
     const roots: IAutoMovieVector3[] = [
       { x: 4, y: 0.3, z: -2 },
@@ -85,7 +85,7 @@ describe("prepareMotionMeetingPlace", () => {
   });
 
   test("faces a performer standing on the point straight behind its own heading", () => {
-    const place: PlaceReader = prepareMotionMeetingPlace(meeting(30, true), "palms");
+    const place: PlaceReader = requireMotionValue(prepareMotionMeetingPlace(meeting(30, true), "palms"));
     const point: IAutoMovieVector3 = place({ root: ZERO, yaw: 0 }).point;
     for (const yaw of [0, 75, -150])
       close(
@@ -95,24 +95,24 @@ describe("prepareMotionMeetingPlace", () => {
   });
 
   test("keeps a declared contact normal, turned with the frame, whatever the performer", () => {
-    const place: PlaceReader = prepareMotionMeetingPlace(
+    const place: PlaceReader = requireMotionValue(prepareMotionMeetingPlace(
       meeting(90, true, { palms: { x: 0, y: 0, z: 1 } }),
       "palms",
-    );
+    ));
     const expected: IAutoMovieVector3 = yawed({ x: 0, y: 0, z: 1 }, 90);
     close(place({ root: { x: 9, y: 0, z: 9 }, yaw: 0 }).normal, expected);
     close(place({ root: { x: -9, y: 0, z: 2 }, yaw: 120 }).normal, expected);
   });
 
-  test("refuses a contact the meeting lacks when the place is read, listing its contacts", () => {
-    const read: PlaceReader = prepareMotionMeetingPlace(meeting(0, true), "fists");
-    assert.throws(
-      (): IAutoMovieMotionHumanTarget.IPlace => read({ root: ZERO, yaw: 0 }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "contact" &&
-        error.value === "fists" &&
-        JSON.stringify(error.feasible) === JSON.stringify({ kind: "alternatives", values: ["palms"] }),
+  test("refuses an absent contact before playback and lists the available contacts", (): void => {
+    const result: ReturnType<typeof prepareMotionMeetingPlace> = prepareMotionMeetingPlace(
+      meeting(0, true), "fists",
     );
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]!.axis, "contact");
+    assert.equal(result.errors[0]!.value, "fists");
+    assert.deepEqual(result.errors[0]!.feasible, { kind: "alternatives", values: ["palms"] });
   });
 });

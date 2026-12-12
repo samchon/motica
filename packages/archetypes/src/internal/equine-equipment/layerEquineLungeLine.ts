@@ -5,6 +5,7 @@ import {
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineLunge } from "../../animals/AutoMovieArchetypeEquineLunge";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import type { IEquineLungeLineChange } from "./IEquineLungeLineChange";
 import type { IEquineLungeLineHand } from "./IEquineLungeLineHand";
@@ -22,9 +23,7 @@ import { layerEquineLine } from "./layerEquineLine";
  * @param length The line's whole length, metres.
  * @param change When the line passes to the other hand at a change of rein;
  *   kept in the one hand when absent.
- * @returns The ride with the line laid.
- * @throws {AutoMovieArchetypeRefusal} As `EquineLine.layer` refuses a
- *   stretched line.
+ * @returns The ride with its admitted line and measured sample findings.
  */
 export function layerEquineLungeLine<Id extends string, D extends string>(
   ride: AutoMovieArchetypeRide.IRide<Id, D>,
@@ -34,7 +33,7 @@ export function layerEquineLungeLine<Id extends string, D extends string>(
   hand: IEquineLungeLineHand,
   length: number,
   change?: IEquineLungeLineChange,
-): AutoMovieArchetypeRide.IRide<Id, D> {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRide.IRide<Id, D>> {
   const sign: number = side === "left" ? 1 : -1;
   const { share: eased }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();

@@ -4,7 +4,7 @@ import type { AutoMovieArchetypeFireHydrant } from "../../architecture/AutoMovie
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
-import type { IStreetFixtureDrawFixture } from "./IStreetFixtureDrawFixture";
+
 import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
 
 /**
@@ -14,22 +14,20 @@ import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
 export function createFireHydrantArchetype(
   params: AutoMovieArchetypeFireHydrant.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeFireHydrant.Affordance,
   AutoMovieArchetypeFireHydrant.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IStreetFixtureDrawFixture<AutoMovieArchetypeFireHydrant.Affordance> =
-    beginStreetFixtureDraw(
-      "hydrant",
-      "fire hydrant",
-      "composite",
-      params,
-      seed,
-      "metal",
-    );
+  const admitted = beginStreetFixtureDraw<AutoMovieArchetypeFireHydrant.Affordance>(
+    "hydrant",
+    "fire hydrant",
+    "composite",
+    params,
+    seed,
+    "metal",
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const radius: number = d.diameter! / 2;
   const y: number = d.nozzleHeight!;
@@ -106,7 +104,7 @@ export function createFireHydrantArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }
 
 /**

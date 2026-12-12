@@ -6,14 +6,17 @@ import type { IAutoMovieTransform } from "@automovie/interface";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
+import type { IQuadrupedStridePlanPlan } from "../quadruped-gait/IQuadrupedStridePlanPlan";
 import type { IQuadrupedStridePlanStride } from "../quadruped-gait/IQuadrupedStridePlanStride";
 import { buildQuadrupedStridePlan } from "../quadruped-gait/buildQuadrupedStridePlan";
 import { createQuadrupedRideClock } from "../quadruped-placement/createQuadrupedRideClock";
 import { trialEquineFlight } from "./trialEquineFlight";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("trialEquineFlight", (): void => {
   test("samples the posed archetype parts, convex cells and placement at each second", (): void => {
-    const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 11);
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 11));
     const species = speciesQuadrupedArchetype(horse);
     const trajectory = {
       start: { x: 0, z: 0, heading: 0 },
@@ -24,7 +27,7 @@ describe("trialEquineFlight", (): void => {
       deceleration: 2,
       legs: [{ kind: "straight" as const, length: 12 }],
     };
-    const plan = AutoMovieArchetypeTrajectory.plan("horse", trajectory);
+    const plan = readArchetypeOperation(AutoMovieArchetypeTrajectory.plan("horse", trajectory));
     const tempo = horse.dimensions.tempo;
     const withersHeight = horse.dimensions.withersHeight;
     assert.ok(tempo !== undefined && withersHeight !== undefined);
@@ -36,12 +39,12 @@ describe("trialEquineFlight", (): void => {
       withersHeight,
     );
     const canter: IQuadrupedStridePlanStride = { gait: "canter", lead: "left" };
-    const strides = buildQuadrupedStridePlan(
+    const strides: IQuadrupedStridePlanPlan = requireArchetypeFixture(buildQuadrupedStridePlan(
       species,
       clock,
       (): IQuadrupedStridePlanStride => canter,
       canter,
-    );
+    ));
     const centre = AutoMovieEngineVector3.create(0, 1.1, 0);
     const seen: number[] = [];
     const trial = trialEquineFlight(

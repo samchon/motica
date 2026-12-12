@@ -68,6 +68,8 @@ export namespace IAutoMovieMotionHumanAffect {
     /**
      * How long, seconds, positive; the display's own length when absent
      * (a laugh is brief, a weep long).
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
 

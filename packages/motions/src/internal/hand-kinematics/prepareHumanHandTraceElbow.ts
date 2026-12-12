@@ -15,10 +15,12 @@ import type {
   IAutoMovieRigidTransform,
   IAutoMovieSwivelSeed,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { locateHumanBend } from "../bend-search/locateHumanBend";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { HUMAN_ARM_TRAJECTORY_DEPTH } from "../body-kinematics/HUMAN_ARM_TRAJECTORY_DEPTH";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
@@ -27,6 +29,8 @@ import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareArm as autoMovieMotionHumanAuditTanglePrepareArm } from "../collider-audit/auto-movie-motion-human-audit-tangle/prepareArm";
 import { preparePoint as humanHandPreparePoint } from "../hand-placement/human-hand/preparePoint";
 import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Bind an explicit elbow rule to the wrist and hand surface Trace displays.
@@ -40,11 +44,11 @@ export function prepareHumanHandTraceElbow(
   side: AutoMovieHumanSide,
   surface: IAutoMovieMotionHumanHand.Surface,
   rule: IAutoMovieMotionHumanReach.IElbow,
-): (posture: IAutoMovieMotionHumanPosture, time: number) => ITraceElbowAt {
+): (posture: IAutoMovieMotionHumanPosture, time: number) => IAutoMovieResult<ITraceElbowAt, IAutoMovieMotionError, null> {
   const { body } = context;
   const limb = `${side}Arm` as const;
   const chain = body.chains[limb]!.chain;
-  const fitWrist = prepareFitHumanLimb(body, limb);
+  const fitWrist: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(body, limb);
   const upper: number = AutoMovieEngineBoneIndex[chain.upper];
   const lower: number = AutoMovieEngineBoneIndex[chain.lower];
   const hand: number = AutoMovieEngineBoneIndex[chain.effector];
@@ -85,78 +89,103 @@ export function prepareHumanHandTraceElbow(
       wrist: { position: wrist.worldPosition, rotation: wrist.worldRotation },
     };
   }
-  return (posture, time): ITraceElbowAt => {
+  return (
+    posture: IAutoMovieMotionHumanPosture,
+    time: number,
+  ): IAutoMovieResult<ITraceElbowAt, IAutoMovieMotionError, null> => {
+    const placed: ReturnType<NonNullable<typeof pole>["at"]> | undefined =
+      pole?.at((): IAutoMovieMotionHumanPosture => posture, time);
+    if (placed?.success === false) return placed;
     const hint: IAutoMovieVector3 | undefined =
-      preset?.(posture) ?? pole?.at(() => posture, time).position;
-    const rank = strain?.({ posture });
-    function bend({ position, rotation }: IAutoMovieRigidTransform): IAutoMovieVector3 {
-      return hint ?? rank?.({ point: position, rotation }) ??
-        level!({ posture, point: position, rotation });
+      preset?.(posture) ?? placed?.value.position;
+    const rank: ReturnType<NonNullable<typeof strain>> | undefined = strain?.({ posture });
+    function bend({ position, rotation }: IAutoMovieRigidTransform): ReturnType<typeof locateHumanBend> {
+      if (hint !== undefined) return { success: true, value: hint };
+      return locateHumanBend(rank?.({ point: position, rotation }) ??
+        level!({ posture, point: position, rotation }), context, time, position);
     }
-    return {
+    return { success: true, ...(placed?.warnings === undefined ? {} : { warnings: placed.warnings }), value: {
       bend,
-      fit(pose, wrist, branch, lay): ITraceArmTrial {
-        const desired: IAutoMovieVector3 = bend(wrist);
-        const trial: ITraceArmTrial = at(desired);
-        if (hint !== undefined) return trial;
+      fit(
+        pose: IAutoMoviePose,
+        wrist: IAutoMovieRigidTransform,
+        branch: number | undefined,
+        lay: (seed: IAutoMovieSwivelSeed) => IAutoMovieMotionHumanPosture,
+      ): IAutoMovieResult<ITraceArmTrial, IAutoMovieMotionError, null> {
+        const desired: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend(wrist);
+        if (!desired.success) return desired;
+        const trial: ReturnType<typeof at> = at(desired.value);
+        if (!trial.success || hint !== undefined) return withContactWarnings(trial, desired);
         // A projected hand can give way in rotation. Refit the elbow under
         // the attained turn before the caller measures the material point.
-        const reached: IAutoMovieVector3 = bend({
+        const reached: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend({
           position: wrist.position,
-          rotation: trial.shown.wrist.rotation,
+          rotation: trial.value.shown.wrist.rotation,
         });
-        return AutoMovieEngineVector3.distance(desired, reached) >
+        if (!reached.success) return withContactWarnings(reached, desired, trial);
+        return AutoMovieEngineVector3.distance(desired.value, reached.value) >
           AutoMovieEngineFilmTolerance.REFINEMENT / 2
-          ? at(reached)
-          : trial;
+          ? withContactWarnings(at(reached.value), desired, trial, reached)
+          : withContactWarnings({ success: true, value: trial.value }, desired, trial, reached);
 
-        function at(bend: IAutoMovieVector3): ITraceArmTrial {
+        function at(bend: IAutoMovieVector3): IAutoMovieResult<ITraceArmTrial, IAutoMovieMotionError, null> {
           context.work?.({
             kind: "fit",
             operation: "fitHumanLimb",
             command: "AutoMovieMotionHumanTrace.along",
           });
-          const seed: IAutoMovieSwivelSeed | null = fitWrist(
+          const fitted: ReturnType<typeof fitWrist> = fitWrist(
             pose,
             { point: wrist.position, rotation: wrist.rotation, bend, elbow: "placed" },
             [],
-          ).seed;
+            undefined, undefined, context.offset + time,
+          );
+          if (!fitted.success) return fitted;
+          const seed: IAutoMovieSwivelSeed | null = fitted.value.seed;
           if (seed === null || (branch !== undefined && seed.branch !== branch))
-            throw new AutoMovieMotionHumanRefusal({
+            return withContactWarnings(refuseHumanMotion({
+              performer: context.subject,
               kind: "reach",
               axis: "elbow",
               value: time,
               reason: `the fitted ${limb} leaves its hinged branch at ${time.toFixed(4)} s`,
               fix: "move the course so one elbow branch can follow it",
-            });
+            }, context.offset + time, wrist.position), fitted);
           const laid: IAutoMovieMotionHumanPosture = lay(seed);
-          return { seed, laid, shown: read(laid) };
+          return { ...fitted, value: { seed, laid, shown: read(laid) } };
         }
       },
       read,
-      problem(laid, { bones, wrist }): string | undefined {
+      problem(
+        laid: IAutoMovieMotionHumanPosture,
+        { bones, wrist }: ITraceArmRead,
+      ): IAutoMovieResult<string | readonly IAutoMovieMotionError[] | undefined, IAutoMovieMotionError, null> {
         if (ranges.some(([bone, range]) =>
           range(laid.joints[bone]!) > AutoMovieEngineRomTolerance,
         ))
-          return "a displayed joint leaves its range of motion";
+          return { success: true, value: "a displayed joint leaves its range of motion" };
         const shoulder: IAutoMovieVector3 = bones[upper]!.worldPosition;
         const elbow: IAutoMovieVector3 = bones[lower]!.worldPosition;
         let gap: number;
+        let warnings: readonly IAutoMovieMotionError[] | undefined;
         if (hint !== undefined)
           gap = poleGap(shoulder, wrist.position, elbow, hint);
-        else
-          try {
-            gap = AutoMovieEngineVector3.distance(elbow, bend(wrist));
-          } catch (error: unknown) {
-            if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach")
-              throw error;
-            return error.reason;
+        else {
+          const placed: IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> = bend(wrist);
+          if (!placed.success) {
+            if (placed.errors.some(({ kind }: IAutoMovieMotionError): boolean => kind !== "reach")) return placed;
+            // The caller can refine an intermediate pose before refusing the course.
+            return withContactWarnings({ success: true, value: placed.errors }, placed);
           }
+          warnings = placed.warnings;
+          gap = AutoMovieEngineVector3.distance(elbow, placed.value);
+        }
         if (gap > AutoMovieEngineFilmTolerance.REFINEMENT)
-          return `the displayed elbow misses the ${rule.type} rule by ${(gap * 1000).toFixed(3)} mm`;
-        if (tangle(bones) > 0) return "the displayed arm crosses the body's clearance";
+          return { success: true, value: `the displayed elbow misses the ${rule.type} rule by ${(gap * 1000).toFixed(3)} mm`, ...(warnings === undefined ? {} : { warnings }) };
+        if (tangle(bones) > 0) return { success: true, value: "the displayed arm crosses the body's clearance", ...(warnings === undefined ? {} : { warnings }) };
+        return { success: true, value: undefined, ...(warnings === undefined ? {} : { warnings }) };
       },
-    };
+    } };
   };
 }
 
@@ -167,15 +196,15 @@ interface ITraceArmRead {
 }
 
 interface ITraceElbowAt {
-  bend: (wrist: IAutoMovieRigidTransform) => IAutoMovieVector3;
+  bend: (wrist: IAutoMovieRigidTransform) => ReturnType<typeof locateHumanBend>;
   fit: (
     pose: IAutoMoviePose,
     wrist: IAutoMovieRigidTransform,
     branch: number | undefined,
     lay: (seed: IAutoMovieSwivelSeed) => IAutoMovieMotionHumanPosture,
-  ) => ITraceArmTrial;
+  ) => IAutoMovieResult<ITraceArmTrial, IAutoMovieMotionError, null>;
   read: (laid: IAutoMovieMotionHumanPosture) => ITraceArmRead;
-  problem: (laid: IAutoMovieMotionHumanPosture, shown: ITraceArmRead) => string | undefined;
+  problem: (laid: IAutoMovieMotionHumanPosture, shown: ITraceArmRead) => IAutoMovieResult<string | readonly IAutoMovieMotionError[] | undefined, IAutoMovieMotionError, null>;
 }
 
 interface ITraceArmTrial {

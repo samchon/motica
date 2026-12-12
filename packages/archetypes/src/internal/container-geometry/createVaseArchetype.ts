@@ -6,7 +6,7 @@ import { vaseVesselConstruction } from "./vaseVesselConstruction";
 export function createVaseArchetype(
   params: AutoMovieArchetypeVase.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeVase.Affordance,
   AutoMovieArchetypeVase.Dimension
 > {

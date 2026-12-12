@@ -3,7 +3,7 @@ import {
   IAutoMovieModel,
   IAutoMovieMotion,
   IAutoMovieScene,
-  type IAutoMovieViolationAppendSink,
+  type IAutoMovieViolationAppendItemsSink,
 } from "@automovie/interface";
 
 export interface IMeasureObstaclesProps {
@@ -11,5 +11,5 @@ export interface IMeasureObstaclesProps {
   motions: Readonly<Record<string, IAutoMovieMotion>>;
   objectMotions: readonly IAutoMovieClip[];
   models: readonly IAutoMovieModel[];
-  out: IAutoMovieViolationAppendSink;
+  out: IAutoMovieViolationAppendItemsSink;
 }

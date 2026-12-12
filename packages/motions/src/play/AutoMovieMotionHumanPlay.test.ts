@@ -10,13 +10,12 @@ import type {
 import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPlay,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("play rock paper scissors plan", () => {
   /**
@@ -49,7 +48,7 @@ describe("play rock paper scissors plan", () => {
         { subject: side, offset: 3, seed: sign },
       );
       const plan: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanPlay.rockPaperScissors(context);
+        requireMotionValue(AutoMovieMotionHumanPlay.rockPaperScissors(context));
       const cues = [
         ["pump1", 0.2],
         ["pump2", 0.4],
@@ -83,21 +82,17 @@ describe("play rock paper scissors plan", () => {
       side: "right",
       sign: "rock",
     };
-    const occupied: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanPlay.rockPaperScissors(
-          motionActionContext(body, params, { holds: { right: "cup" } }),
-        ),
+    const occupied = AutoMovieMotionHumanPlay.rockPaperScissors(
+      motionActionContext(body, params, { holds: { right: "cup" } }),
     );
-    assert.deepStrictEqual([occupied?.kind, occupied?.axis], ["affordance", "side"], "hand occupied");
-    const zero: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanPlay.rockPaperScissors(
-          motionActionContext(body, { ...params, beat: 0 }),
-        ),
+    assert.equal(occupied.success, false);
+    assert.equal(occupied.value, null);
+    assert.deepStrictEqual([occupied.errors[0]?.kind, occupied.errors[0]?.axis], ["affordance", "side"], "hand occupied");
+    const zero = AutoMovieMotionHumanPlay.rockPaperScissors(
+      motionActionContext(body, { ...params, beat: 0 }),
     );
-    assert.deepStrictEqual([zero?.kind, zero?.axis], ["parameter", "beat"], "zero beat");
+    assert.equal(zero.success, false);
+    assert.equal(zero.value, null);
+    assert.deepStrictEqual([zero.errors[0]?.kind, zero.errors[0]?.axis], ["parameter", "beat"], "zero beat");
   });
 });

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanApparatus } from "../../exercise/AutoMovieMotionHumanApparatus";
@@ -10,7 +9,7 @@ import type { AutoMovieMotionHumanWorkout } from "../../exercise/AutoMovieMotion
 export function prepareWorkoutApparatusHang(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWorkout.IHang>,
   apparatus: "bar" | "rings",
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanApparatus.hold> {
   return AutoMovieMotionHumanApparatus.hold({
     ...context,
     params: { ...context.params, apparatus },

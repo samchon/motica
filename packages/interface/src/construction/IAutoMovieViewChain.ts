@@ -140,7 +140,12 @@ export namespace IAutoMovieViewChain {
     /** Index of the selected arc in prepared chain order. */
     index: number;
 
-    /** Selected rational arc parameter in [0, 1]. */
+    /**
+     * Selected rational arc parameter in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     t: number;
 
     /** Local [u, v] point in chart millimetres on the requested ray. */

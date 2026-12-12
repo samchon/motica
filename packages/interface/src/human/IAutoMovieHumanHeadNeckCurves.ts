@@ -9,6 +9,21 @@ import type { IAutoMovieHumanHeadNeck } from "./IAutoMovieHumanHeadNeck";
  * with AutoMovieHumanHeadNeckCurves in Human.
  */
 export namespace IAutoMovieHumanHeadNeckCurves {
+  /** Retained horizontal supports, in calibration millimetres. */
+  export interface ISupportExtents {
+    /** Anterior support from the retained origin. */
+    readonly front: number;
+
+    /** Positive lateral support from the retained origin. */
+    readonly left: number;
+
+    /** Posterior support from the retained origin. */
+    readonly back: number;
+
+    /** Negative lateral support from the retained origin. */
+    readonly right: number;
+  }
+
   /**
    * The source declarations and their explicitly limited measurement metadata.
    *
@@ -57,7 +72,7 @@ export namespace IAutoMovieHumanHeadNeckCurves {
     lateral: number;
 
     /** Constant horizontal supports, front/left/back/right, calibration mm. */
-    extents: readonly [number, number, number, number];
+    extents: ISupportExtents;
 
     /**
      * Actual native normal metric at targets 1e-7/5e-8 mm; its difference is

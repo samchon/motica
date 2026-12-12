@@ -10,21 +10,18 @@ import { smallGripsHandheldDevice } from "./smallGripsHandheldDevice";
 export function createRemoteArchetype(
   params: AutoMovieArchetypeRemote.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRemote.Affordance,
   AutoMovieArchetypeRemote.Dimension
 > {
-  const {
-    builder,
-    size,
-  }: ReturnType<
-    typeof drawHandheldDevice<AutoMovieArchetypeRemote.Affordance>
-  > = drawHandheldDevice<AutoMovieArchetypeRemote.Affordance>(
+  const admitted = drawHandheldDevice<AutoMovieArchetypeRemote.Affordance>(
     "remote",
     "remote control",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, size } = admitted.value;
   const {
     width,
     height,
@@ -40,5 +37,5 @@ export function createRemoteArchetype(
     frame: frontHandheldDevice(height * 0.75, depth),
     extent: null,
   });
-  return builder.build(size.mass);
+  return { success: true, value: builder.build(size.mass) };
 }

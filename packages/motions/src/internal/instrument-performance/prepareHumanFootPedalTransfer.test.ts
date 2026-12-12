@@ -15,9 +15,10 @@ import type { IHumanFootPedalTransfer } from "./IHumanFootPedalTransfer";
 import { prepareHumanFootPedalTransfer } from "./prepareHumanFootPedalTransfer";
 import { readHumanFootSocketHeight } from "./readHumanFootSocketHeight";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const STAGING: IAutoMovieMotionHumanFoot.IPedalStaging = { start: 0, end: 0.5, clearance: 0.04 };
 
@@ -38,12 +39,13 @@ function transfer(
   pivot: "heel" | "ankle",
   staging: IAutoMovieMotionHumanFoot.IPedalStaging,
   at: IAutoMovieRigidTransform = plate(context, 0.05),
-): IHumanFootPedalTransfer {
+): ReturnType<typeof prepareHumanFootPedalTransfer> {
   return prepareHumanFootPedalTransfer(context, "right", pivot, staging, at, HALF_DEPTH, 0);
 }
 
-function refused(error: unknown): boolean {
-  return error instanceof AutoMovieMotionHumanRefusal && error.kind === "reach" && error.axis === "staging";
+function assertRefused(result: Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.deepEqual([error.kind, error.axis], ["reach", "staging"]);
 }
 
 function near(a: IAutoMovieVector3, b: IAutoMovieVector3): boolean {
@@ -53,7 +55,7 @@ function near(a: IAutoMovieVector3, b: IAutoMovieVector3): boolean {
 test("rocks the released foot on its grounded heel until the ball bears just inside the plate's near rim", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context = motionActionContext(body, {});
-  const { rest }: IHumanFootPedalTransfer = transfer(context, "heel", STAGING);
+  const { rest }: IHumanFootPedalTransfer = requireMotionValue(transfer(context, "heel", STAGING));
   const socket = (name: IAutoMovieMotionHumanFoot.Socket): IAutoMovieVector3 =>
     prepareHumanFootOffset(body, "right", name)(0);
   assert.ok(Math.abs(readHumanFootSocketHeight(rest, socket("heel"))) < 1e-9);
@@ -72,7 +74,7 @@ test("raises the path's apex by the clearance over the midpoint of the entry and
     ankle: { ...entry.ankle, z: entry.ankle.z + 0.2 },
     rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(20),
   };
-  const moved: IHumanFootPedalTransfer = transfer(context, "ankle", { ...STAGING, at });
+  const moved: IHumanFootPedalTransfer = requireMotionValue(transfer(context, "ankle", { ...STAGING, at }));
   assert.equal(moved.entry, entry);
   assert.equal(moved.rest, at);
   assert.equal(moved.plant.part, "rightFoot");
@@ -87,12 +89,12 @@ test("admits a displayed foot above the floor on its target, and nothing else", 
   const context = motionActionContext(await humanFixtureBody("m-average"), {});
   const entry: IAutoMovieMotionHumanFoot.IPlacement = context.entry.feet.right;
   const at: IAutoMovieMotionHumanFoot.IPlacement = { ...entry, ankle: { ...entry.ankle, z: entry.ankle.z + 0.2 } };
-  const { apex, admit }: IHumanFootPedalTransfer = transfer(context, "ankle", { ...STAGING, at });
+  const { apex, admit }: IHumanFootPedalTransfer = requireMotionValue(transfer(context, "ankle", { ...STAGING, at }));
   const shown: IAutoMovieRigidTransform = { position: apex.ankle, rotation: apex.rotation };
-  admit(shown);
-  admit(shown, apex);
-  assert.throws(() => admit(shown, at), refused);
-  assert.throws(() => admit({ ...shown, position: { ...apex.ankle, y: apex.ankle.y - 0.1 } }), refused);
+  assert.equal(admit(shown).success, true);
+  assert.equal(admit(shown, apex).success, true);
+  assertRefused(admit(shown, at));
+  assertRefused(admit({ ...shown, position: { ...apex.ankle, y: apex.ankle.y - 0.1 } }));
 });
 
 test("refuses a foot without a ground plant, a staged heel off the ground, or a plate the heel cannot rock to", async () => {
@@ -101,18 +103,18 @@ test("refuses a foot without a ground plant, a staged heel off the ground, or a 
   const unplanted = motionActionContext(body, {}, {
     supports: [{ part: "leftFoot", kind: "plant", support: { kind: "ground" } }],
   });
-  assert.throws(() => transfer(unplanted, "heel", STAGING), refused);
+  assertRefused(transfer(unplanted, "heel", STAGING));
   const entry: IAutoMovieMotionHumanFoot.IPlacement = context.entry.feet.right;
   const raised: IAutoMovieMotionHumanFoot.IPlacement = { ...entry, ankle: { ...entry.ankle, y: entry.ankle.y + 0.05 } };
-  assert.throws(() => transfer(context, "heel", { ...STAGING, at: raised }), refused);
+  assertRefused(transfer(context, "heel", { ...STAGING, at: raised }));
   // Without a staged foot only a heel pivot places one.
-  assert.throws(() => transfer(context, "ankle", STAGING), refused);
+  assertRefused(transfer(context, "ankle", STAGING));
   // A plate on the floor, beyond the ball's rocker arc, or tilted.
-  assert.throws(() => transfer(context, "heel", STAGING, plate(context, 0)), refused);
-  assert.throws(() => transfer(context, "heel", STAGING, plate(context, 0.5)), refused);
+  assertRefused(transfer(context, "heel", STAGING, plate(context, 0)));
+  assertRefused(transfer(context, "heel", STAGING, plate(context, 0.5)));
   const tilted: IAutoMovieRigidTransform = {
     ...plate(context, 0.05),
     rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(10),
   };
-  assert.throws(() => transfer(context, "heel", STAGING, tilted), refused);
+  assertRefused(transfer(context, "heel", STAGING, tilted));
 });

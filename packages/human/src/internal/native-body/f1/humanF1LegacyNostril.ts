@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineNaturalSpline,
@@ -48,7 +49,7 @@ export function humanF1LegacyNostril(
     { length: 4 * HUMAN_F1_NOSE_COLUMNS },
     (_: unknown, j: number): IHumanF1Chart => {
       const psi: number = (2 * Math.PI * j) / (4 * HUMAN_F1_NOSE_COLUMNS);
-      return chart(AutoMovieEngineLoftPoint.point(chain, along(psi), psi));
+      return chart(humanCalibratedValue(AutoMovieEngineLoftPoint.point(chain, along(psi), psi)));
     },
   );
   const radius: number =

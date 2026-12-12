@@ -46,6 +46,8 @@ export namespace InspectionScene {
       parts: [],
       hide: [],
       shade: "beauty",
+      depth: "linear",
+      pose: "coco18",
       surface: true,
       marks: [],
       sliver: null,

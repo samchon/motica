@@ -10,16 +10,23 @@ import type {
 import { HUMAN_GUARD_LEVEL_TOLERANCE } from "./HUMAN_GUARD_LEVEL_TOLERANCE";
 
 /**
- * Read the leading foot and stance alignment from the entry ankles. Feet level
- * across the heading lead with the foot opposite the dominant hand, the rear
- * hand the power hand (orthodox for a right-hander, southpaw for a
- * left-hander); the left foot without a dominance.
+ * Read the leading foot and stance alignment from the entry ankles of the feet
+ * that bear. Feet level across the heading lead with the foot opposite the
+ * dominant hand, the rear hand the power hand (orthodox for a right-hander,
+ * southpaw for a left-hander); the left foot without a dominance. With one
+ * foot planted and the other lifted (a chambered kick, a step in flight),
+ * only the planted foot stands the stance: the lifted foot leads, and the
+ * line is the heading with no length. With neither planted, both ankles are
+ * read.
  */
 export function readHumanGuardStance(
   context: {
     entry: {
       posture: Pick<IAutoMovieMotionHumanActionContext["entry"]["posture"], "yaw">;
-      feet: Record<AutoMovieHumanSide, Pick<IAutoMovieMotionHumanActionContext["entry"]["feet"]["left"], "ankle">>;
+      feet: Record<
+        AutoMovieHumanSide,
+        Pick<IAutoMovieMotionHumanActionContext["entry"]["feet"]["left"], "ankle" | "planted">
+      >;
     };
     dominance?: Pick<IAutoMovieMotionHumanDominance, "hand">;
   },
@@ -27,6 +34,17 @@ export function readHumanGuardStance(
   const heading: IAutoMovieVector3 = AutoMovieEngineVector3.fromHeading(
     context.entry.posture.yaw,
   );
+  if (context.entry.feet.left.planted !== context.entry.feet.right.planted) {
+    const lead: AutoMovieHumanSide = context.entry.feet.left.planted
+      ? "right"
+      : "left";
+    return {
+      lead,
+      rear: lead === "left" ? "right" : "left",
+      line: heading,
+      length: 0,
+    };
+  }
   const apart: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     context.entry.feet.right.ankle,
     context.entry.feet.left.ankle,

@@ -6,14 +6,11 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { findHumanProp } from "../../action-placement/index";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { collectHumanGrips } from "../../prop-custody/collectHumanGrips";
 import { prepareSelectHumanFlight } from "../../prop-custody/prepareSelectHumanFlight";
 import type { IApproach as IHumanPropCatchHandsApproach } from "../../prop-interception/human-prop-catch-hands/IApproach";
-import type { Flights as HumanPropFlightFlights } from "./Flights";
-import { prepareActive as humanPropFlightPrepareActive } from "./prepareActive";
-import { prepareFlights as humanPropFlightPrepareFlights } from "./prepareFlights";
+import { prepareSweep } from "./prepareSweep";
 
 /*
  * Props that fly: every launch an action publishes
@@ -51,84 +48,82 @@ import { prepareFlights as humanPropFlightPrepareFlights } from "./prepareFlight
  * Read two frames of one approach, and any other on the same flight, without
  * resweeping it (`IAutoMovieMotionHumanPropReader.flightApproach`).
  * Parameter self: The performance.
- * Parameter subject: The prop.
- * Parameter reserved: The hands a catch being planned takes the prop with
- * (`prepareFlights`).
+ * Parameter state: The placed prop and its current flight selection.
  * Returns: Of the film second at interception and an earlier one on the same
  * launch, the approach, if one flight owns both seconds.
  */
 export function prepareApproach(
   self: IHumanPerformanceState,
-  subject: string,
-  reserved: readonly IHumanPropCatchHandsApproach[] = [],
+  state: IAutoMovieMotionHumanPerformanceState.IPropState,
 ): (
   t: number,
   before: number,
-) => IAutoMovieMotionHumanPropReader.IFlightApproach | undefined {
-  function prepareReserved(): (
-    t: number,
-  ) => IAutoMovieMotionHumanPropFlight.IFlight | undefined {
-    const flights: HumanPropFlightFlights = humanPropFlightPrepareFlights(
-      self,
-      subject,
-    );
-    const state: IAutoMovieMotionHumanPerformanceState.IPropState | undefined =
-      findHumanProp(self, subject);
-    return (t: number): IAutoMovieMotionHumanPropFlight.IFlight | undefined => {
-      const swept: readonly IAutoMovieMotionHumanPropFlight.IFlight[] =
-        flights(t, reserved);
-      const active: IAutoMovieMotionHumanPropFlight.IFlight | undefined =
-        prepareSelectHumanFlight(swept)(t);
-      if (active !== undefined) return active;
-
-      // Final placement prepares a catch again with its provisional
-      // holds already on the film. Those hands can read their own
-      // incoming boundary even though the held state owns that instant.
-      let incoming: IAutoMovieMotionHumanPropFlight.IFlight | undefined;
-      for (let i: number = swept.length - 1; i >= 0; --i) {
-        const candidate: IAutoMovieMotionHumanPropFlight.IFlight = swept[i]!;
-        if (candidate.launch > t) continue;
-        incoming = candidate;
-        break;
-      }
-      if (
-        incoming === undefined ||
-        incoming.capturedAt !== t ||
-        incoming.supersededAt !== t ||
-        state === undefined
-      )
-        return undefined;
-      const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] =
-        (state.grips ?? collectHumanGrips(self, subject, state.prop)).filter(
-          (grip): boolean => grip.start === t,
-        );
-      const receipt: IAutoMovieMotionPropHold.ICapture | undefined =
-        grips[0]?.caught;
-      return receipt?.launch === incoming.published &&
-        grips.length === reserved.length &&
-        reserved.every(({ subject, side, end }): boolean =>
-          end === t &&
-          grips.some(
-            (grip): boolean =>
-              grip.subject === subject &&
-              grip.side === side &&
-              grip.caught === receipt,
-          ),
-        )
-        ? incoming
-        : undefined;
-    };
-  }
-  const active =
-    reserved.length === 0
-      ? humanPropFlightPrepareActive(self, subject)
-      : prepareReserved();
+  reserved?: readonly IHumanPropCatchHandsApproach[],
+) => ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>> {
+  const sweep: ReturnType<typeof prepareSweep> = prepareSweep(self, state);
+  type Approach = ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["flightApproach"]>>;
   return (
     t: number,
     before: number,
-  ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined => {
-    const flight: IAutoMovieMotionHumanPropFlight.IFlight | undefined =
-      active(t);
+    reserved: readonly IHumanPropCatchHandsApproach[] = [],
+  ): Approach => {
+    if (reserved.length === 0 && state.activeFlight !== undefined)
+      return { success: true, value: sample(state.activeFlight(t), t, before) };
+    const swept: ReturnType<typeof sweep> = sweep(t, reserved);
+    if (!swept.success) return { ...swept, value: null };
+    const active: IAutoMovieMotionHumanPropFlight.IFlight | undefined =
+      prepareSelectHumanFlight(swept.value)(t);
+    const selected: IAutoMovieMotionHumanPropFlight.IFlight | undefined =
+      active ?? (reserved.length === 0 ? undefined : incomingAt(swept.value, t, reserved));
+    return { ...swept, value: sample(selected, t, before) };
+  };
+
+  function incomingAt(
+    swept: readonly IAutoMovieMotionHumanPropFlight.IFlight[],
+    t: number,
+    reserved: readonly IHumanPropCatchHandsApproach[],
+  ): IAutoMovieMotionHumanPropFlight.IFlight | undefined {
+    // Final placement prepares a catch again with its provisional
+    // holds already on the film. Those hands can read their own
+    // incoming boundary even though the held state owns that instant.
+    let incoming: IAutoMovieMotionHumanPropFlight.IFlight | undefined;
+    for (let i: number = swept.length - 1; i >= 0; --i) {
+      const candidate: IAutoMovieMotionHumanPropFlight.IFlight = swept[i]!;
+      if (candidate.launch > t) continue;
+      incoming = candidate;
+      break;
+    }
+    if (
+      incoming === undefined ||
+      incoming.capturedAt !== t ||
+      incoming.supersededAt !== t
+    )
+      return undefined;
+    const grips: readonly IAutoMovieMotionHumanPerformanceState.IGrip[] =
+      (state.grips ?? collectHumanGrips(self, state.prop.subject, state.prop)).filter(
+        (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean => grip.start === t && (grip.caught === undefined || grip.retained === true),
+      );
+    const receipt: IAutoMovieMotionPropHold.ICapture | undefined =
+      grips[0]?.caught;
+    return receipt?.launch === incoming.published &&
+      grips.length === reserved.length &&
+      reserved.every(({ subject, side, end }: IHumanPropCatchHandsApproach): boolean =>
+        end === t &&
+        grips.some(
+          (grip: IAutoMovieMotionHumanPerformanceState.IGrip): boolean =>
+            grip.subject === subject &&
+            grip.side === side &&
+            grip.caught === receipt,
+        ),
+      )
+      ? incoming
+      : undefined;
+  }
+  function sample(
+    flight: IAutoMovieMotionHumanPropFlight.IFlight | undefined,
+    t: number,
+    before: number,
+  ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined {
     if (flight === undefined || before < flight.launch || before > t)
       return undefined;
     const frame: IAutoMovieRigidTransform = flight.frame(t);
@@ -138,5 +133,5 @@ export function prepareApproach(
       frame,
       before: before === t ? frame : flight.frame(before),
     };
-  };
+  }
 }

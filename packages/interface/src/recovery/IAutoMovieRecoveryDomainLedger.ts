@@ -5,8 +5,8 @@ import type {
 
 /**
  * Source-free ownership and observed lifecycle of declared reconstruction
- * domains. Null means the legacy operator did not publish that stage's
- * observation; it must not be interpreted as success or failure. Emitted ranges
+ * domains. Null means the operator did not publish that stage's observation;
+ * it must not be interpreted as success or failure. Emitted ranges
  * address triangles in the named output model part. Delegated groups retain
  * their own identities while their analytic owner carries ranges that cannot be
  * attributed per group.

@@ -1,7 +1,13 @@
 import { IAutoMovieSoundPropagationProfile } from "@automovie/interface";
 
-/*
- * Defensively retain the exact selected propagation profile in the plan.
+/**
+ * Copy the selected propagation profile for the plan.
+ *
+ * A later change to the caller's profile leaves the plan's unchanged.
+ *
+ * @param profile The selected profile.
+ * @returns A copy whose distance gain, spectral terms and assumptions are its
+ *   own.
  */
 export function clonePropagationProfile(
   profile: IAutoMovieSoundPropagationProfile,

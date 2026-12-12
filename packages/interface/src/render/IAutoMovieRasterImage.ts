@@ -7,10 +7,16 @@ export interface IAutoMovieRasterImage {
   /**
    * Positive integral width in pixels; raster codecs/comparison validate
    * extents where they consume them.
+   *
+   * @exclusiveMinimum 0
    */
   width: number;
 
-  /** Positive integral height in pixels. */
+  /**
+   * Positive integral height in pixels.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /**

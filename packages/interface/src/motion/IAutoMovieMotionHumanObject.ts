@@ -1,3 +1,6 @@
+import type { IAutoMovieArchetypeError } from "../errors/IAutoMovieArchetypeError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionHumanSeated } from "./IAutoMovieMotionHumanSeated";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
@@ -25,6 +28,8 @@ import type { IAutoMovieMotionHumanProp } from "./IAutoMovieMotionHumanProp";
  * the contact the object names instead of to coordinates written by hand.
  */
 export namespace IAutoMovieMotionHumanObject {
+  /** Place a declared seat and its linked supports in world space. */
+  export type SeatReader = (placement: IPlacement) => IAutoMovieMotionHumanSeated.ISeat;
   /** Select the attachment frame for a held or worn prop. */
   export interface IGrip {
     /** Selects a grip socket when `bone` is omitted. */
@@ -50,7 +55,7 @@ export namespace IAutoMovieMotionHumanObject {
     affordances?: readonly IAutoMovieAffordance[] | null;
 
     /** Endpoints of a declared span at this model's current articulation state. */
-    span?(id: string): ISpanEnds;
+    span?: SpanReader;
 
     /** Its colliders in its own space, for a hand to close on. */
     shapes?(): IAutoMoviePhysicalShape[];
@@ -61,11 +66,11 @@ export namespace IAutoMovieMotionHumanObject {
      * method on rigid models with `hasArticulations: false`.
      *
      * @param state Travel by articulation id.
-     * @returns The posed object.
+     * @returns A total pose or the modeled result with its original findings.
      */
     articulate?(
       state: Readonly<Record<string, number>>,
-    ): IAutoMovieMotionHumanObject.IModel;
+    ): IModel | IAutoMovieResult<IModel, IAutoMovieArchetypeError>;
 
     /**
      * Prepare a single-contact projection of the same absolute articulation as
@@ -85,6 +90,9 @@ export namespace IAutoMovieMotionHumanObject {
     /** The second endpoint in the model's posed space, in metres. */
     to: IAutoMovieVector3;
   }
+
+  /** Read a declared span's endpoints or the model's placement findings. */
+  export type SpanReader = (id: string) => IAutoMovieResult<ISpanEnds, IAutoMovieArchetypeError, null>;
 
   /** The model's declared span geometry and its current endpoint reader. */
   export type ISpanModel = IModel &

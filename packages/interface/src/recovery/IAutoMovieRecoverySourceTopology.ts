@@ -39,6 +39,8 @@ export interface IAutoMovieRecoverySourceTopology {
   /**
    * Nonnegative orientable genus derived from Euler and complete cycle
    * evidence, or null.
+   *
+   * @minimum 0
    */
   genus: number | null;
 }

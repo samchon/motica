@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -19,12 +21,12 @@ export interface IOverheadPlacement {
   /**
    * Complete the path from the presented loop and the chosen hands' gaps.
    */
-  path: (start: IAutoMovieRigidTransform, handGap?: IOverheadHandGap) => IOverheadPath;
+  path: (start: IAutoMovieRigidTransform, handGap?: IOverheadHandGap) => IAutoMovieResult<IOverheadPath, IAutoMovieMotionError, null>;
 
   /** Select and certify the stop keys of an independently driven loop. */
   stops: (
     start: IAutoMovieRigidTransform,
     handGap: IOverheadHandGap,
     admit: AdmitOverheadSpan,
-  ) => IOverheadStops;
+  ) => IAutoMovieResult<IOverheadStops, IAutoMovieMotionError, null>;
 }

@@ -12,9 +12,8 @@ export namespace AutoMovieArchetypeFork {
    * @param seed Numeric seed for omitted band values. The default handle
    *   diameter is 0.0095 metres. Length is 0.19 metres and mass 0.045
    *   kilograms.
-   * @returns A handle with a `grip` facing `-Z` and the axial `face` at the
-   *   tines.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.tines.
+
    */
   export function create(
     params: Pick<
@@ -22,7 +21,7 @@ export namespace AutoMovieArchetypeFork {
       "id" | "length" | "gripDiameter" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeFork.Affordance,
     AutoMovieArchetypeFork.Dimension
   > {

@@ -6,16 +6,20 @@ import type { IStageBladeConstructionProfile } from "./IStageBladeConstructionPr
 import { STAGE_FENCING_PROP_SABRE_EDGE } from "./STAGE_FENCING_PROP_SABRE_EDGE";
 import { buildStageBladeConstruction } from "./buildStageBladeConstruction";
 import { roundGuardStageBladeConstruction } from "./roundGuardStageBladeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { STAGE_FENCING_PROP_KINDS } from "./STAGE_FENCING_PROP_KINDS";
 
 /** Padded fencing stage prop. */
 export function createStageFencingPropArchetype(
   params: AutoMovieArchetypeStageFencingProp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageFencingProp.Affordance,
   AutoMovieArchetypeStageFencingProp.Dimension
 > {
   const kind: AutoMovieArchetypeStageFencingProp.Kind = params.kind;
+  if (!STAGE_FENCING_PROP_KINDS.includes(kind))
+    return refuseArchetypeVariant("stageFencingProp", "kind", kind, STAGE_FENCING_PROP_KINDS);
   return buildStageBladeConstruction(
     kind,
     params,

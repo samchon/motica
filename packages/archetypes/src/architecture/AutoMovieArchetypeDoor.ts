@@ -1,3 +1,5 @@
+import type { IAutoMovieHingeResistance } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeDrawSession } from "../core/AutoMovieArchetypeDrawSession";
 import { CREATE_DOOR_MEASURES_BREAKING } from "../internal/building-openings/CREATE_DOOR_MEASURES_BREAKING";
@@ -12,6 +14,7 @@ import type { CreateDoorMeasuresKind } from "../internal/building-openings/Creat
 import { DOOR_BANDS } from "../internal/building-openings/DOOR_BANDS";
 import { DOOR_UNITS } from "../internal/building-openings/DOOR_UNITS";
 import { createDoorArchetype } from "../internal/building-openings/createDoorArchetype";
+import { readDoorHingeResistance } from "../internal/building-openings/readDoorHingeResistance";
 
 /** Creates framed doors with articulated leaves and named hand contacts. */
 export namespace AutoMovieArchetypeDoor {
@@ -40,19 +43,32 @@ export namespace AutoMovieArchetypeDoor {
    * @param seed The seed that draws each size and style not given and every
    *   dimension left free inside its band; absent, the first of each list and
    *   the middle of each band.
-   * @returns The door.
-   * @throws {AutoMovieArchetypeRefusal} For a size or style the standard or the
-   *   maker does not list, a backset or lever named for hardware without one, a
-   *   fixed dimension outside its band or one the door's hardware lacks.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeDoor.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDoor.Affordance,
     AutoMovieArchetypeDoor.Dimension
   > {
     return createDoorArchetype(params, seed);
+  }
+
+  /**
+   * Read a hinged door's moving inertia and effective opening resistance.
+   *
+   * The drawn opening force is the continuous force at the pull. Represent it
+   * as an equivalent constant dry-friction torque about the hinge.
+   *
+   * @param door An admitted door from `create`, at rest.
+   * @returns Inertia and opposing torque for a hinged door, or a finding
+   *   identifying the missing hinge of a sliding door.
+   */
+  export function hingeResistance(
+    door: AutoMovieArchetype<Affordance, Dimension>,
+  ): AutoMovieArchetype.IAdmission<IAutoMovieHingeResistance> {
+    return readDoorHingeResistance(door);
   }
 
   /** Prototype impact threshold in joules for releasing a hinged leaf. */

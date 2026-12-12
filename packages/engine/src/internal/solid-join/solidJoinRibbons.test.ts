@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieSolidIntersection, IAutoMovieSolidJoin, IAutoMovieSolidRail, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { solidJoinRibbons } from "./solidJoinRibbons";
@@ -8,12 +9,12 @@ import { solidJoinRibbons } from "./solidJoinRibbons";
 const host: IAutoMovieSolidSurface = {
   name: "host",
   orientation: -1,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({ p: [2 * u, v, 0], u: [2, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] }),
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({ success: true, value: { p: [2 * u, v, 0], u: [2, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] } }),
 };
 const part: IAutoMovieSolidSurface = {
   name: "part",
   orientation: 1,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({ p: [0, v, 3 * u], u: [0, 0, 3], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] }),
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({ success: true, value: { p: [0, v, 3 * u], u: [0, 0, 3], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] } }),
 };
 const curve: IAutoMovieSolidIntersection.IPoint = {
   t: 0, s: 0, phi: 0, face: 0, y: 0, theta: 0,
@@ -37,7 +38,7 @@ describe("solidJoinRibbons", () => {
       hostPoint: [2, 0, 0],
     };
     const chord: number = Math.sqrt(13);
-    const column: IAutoMovieSolidJoin.IColumn = solidJoinRibbons(part, host, rail);
+    const column: IAutoMovieSolidJoin.IColumn = requireGeometryValue(solidJoinRibbons(part, host, rail));
     assert.equal(column.rail, rail);
     // Host ribbon leaves against `across` at world speed 2, scaled by chord / 2: first = chord (1, 0, 0).
     assert.deepEqual(column.start.point, [2, 0, 0]);

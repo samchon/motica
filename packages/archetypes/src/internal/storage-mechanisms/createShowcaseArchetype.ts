@@ -9,25 +9,31 @@ import type { IShowcaseModelFigures } from "./IShowcaseModelFigures";
 import { SHOWCASE_CASE as CASE } from "./SHOWCASE_CASE";
 import { SHOWCASE_MODELS } from "./SHOWCASE_MODELS";
 import { SHOWCASE_UNITS } from "./SHOWCASE_UNITS";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build a closed display-case model from a Full Vision catalogue entry. */
 export function createShowcaseArchetype(
   params: AutoMovieArchetypeShowcase.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeShowcase.Affordance,
   AutoMovieArchetypeShowcase.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeShowcase.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeShowcase.Dimension>(
       "showcase",
       SHOWCASE_UNITS,
       seed,
+      {},
+      errors,
     );
   const model: AutoMovieArchetypeDrawSession.IModelEntry<
     AutoMovieArchetypeShowcase.Model,
     Readonly<IShowcaseModelFigures>
   > = draw.model("model", params.model, SHOWCASE_MODELS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeShowcase.Affordance,
     AutoMovieArchetypeShowcase.Dimension
@@ -68,5 +74,5 @@ export function createShowcaseArchetype(
     extent: null,
     length,
   });
-  return builder.build(model.figures.mass);
+  return { success: true, value: builder.build(model.figures.mass) };
 }

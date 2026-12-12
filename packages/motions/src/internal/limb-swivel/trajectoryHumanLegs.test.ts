@@ -6,6 +6,8 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { TrajectoryHumanLegsSeeded } from "../rider-placement/mount-transfers/TrajectoryHumanLegsSeeded";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { trajectoryHumanLegs } from "./trajectoryHumanLegs";
@@ -20,12 +22,12 @@ describe("trajectoryHumanLegs", async () => {
       ...stand,
       root: { ...stand.root, y: stand.root.y - 0.08 * Math.sin(Math.PI * t) },
     });
-    const stamp = trajectoryHumanLegs({
+    const stamp: TrajectoryHumanLegsSeeded = requireMotionValue(trajectoryHumanLegs({
       body,
       posture: postureAt,
       span: { start: 0, end: 0.5 },
       entry: context.entry.pose,
-    });
+    }));
 
     const times: readonly number[] = [0, 0.25, 0.5];
     const forward = times.map((t) => stamp(postureAt(t), t));

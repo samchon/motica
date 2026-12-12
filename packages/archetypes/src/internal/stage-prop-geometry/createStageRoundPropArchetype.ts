@@ -1,13 +1,15 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { AutoMovieArchetypeProjectile } from "../../weapons/AutoMovieArchetypeProjectile";
 import { AutoMovieArchetypeStageRoundProp } from "../../weapons/AutoMovieArchetypeStageRoundProp";
 import { buildStageTokenConstruction } from "./buildStageTokenConstruction";
 import { stageTokenSphere } from "./stageTokenSphere";
 
 /** Heavy round display silhouette. */
 export function createStageRoundPropArchetype(
-  params: AutoMovieArchetypeStageRoundProp.IParams = {},
+  params: Omit<AutoMovieArchetypeStageRoundProp.IParams, "model"> &
+    Pick<AutoMovieArchetypeProjectile.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageRoundProp.Affordance,
   AutoMovieArchetypeStageRoundProp.Dimension
 > {

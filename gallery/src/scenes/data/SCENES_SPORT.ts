@@ -1,6 +1,9 @@
 import type { IScene } from "../structures/IScene";
+import { CATCHER_GLOVE } from "./CATCHER_GLOVE";
 import { SceneBuild } from "./SceneBuild";
 import { SceneTakes } from "./SceneTakes";
+import { racketReady, racketSplit } from "./sportAddress";
+import { floorTumble } from "./tumblingCourse";
 
 const { person, to }: typeof SceneBuild = SceneBuild;
 
@@ -20,20 +23,13 @@ function highKnees(count: number): SceneBuild.Action {
   };
 }
 
-/** Jumping jacks, `count` of them. */
+/**
+ * Jumping jacks, `count` of them, at the template's own tempo: each jump's
+ * flight is a 4 cm hop's, and each 0.3 s on the floor is shared between the
+ * landing's sink and the next take-off's push.
+ */
 function jumpingJack(count: number): SceneBuild.Action {
-  return {
-    name: "exercise",
-    params: {
-      kind: "jumpingJack",
-      count,
-      tempo: {
-        eccentricDuration: 0.5,
-        bottomPauseDuration: 0,
-        concentricDuration: 0.5,
-      },
-    },
-  };
+  return { name: "exercise", params: { kind: "jumpingJack", count } };
 }
 
 /** Two lunges on one side. */
@@ -65,7 +61,7 @@ const WARM_UP: SceneBuild.Composition = scene("warm-up", [
   person("jo", "m1", -2.4, 0, 0, [
     { name: "run", params: { to: to(-2.4, 4), pace: "jog" } },
     { name: "run", params: { to: to(-2.4, 0.5), pace: "jog" } },
-    { name: "buttKicks", params: { count: 4 } },
+    { name: "exercise", params: { kind: "buttKicks", count: 4 } },
     highKnees(4),
   ]),
   person("kim", "f1", -0.8, 1.5, 180, [
@@ -77,7 +73,7 @@ const WARM_UP: SceneBuild.Composition = scene("warm-up", [
     jumpingJack(4),
     { name: "stand", params: { hold: 0.4 } },
     {
-      name: "jump",
+      name: "aerialJump",
       params: {
         apex: 0.25,
         push: 0.4,
@@ -96,12 +92,12 @@ const WARM_UP: SceneBuild.Composition = scene("warm-up", [
   ]),
   person("mo", "f2", 2.4, 1.5, 180, [
     {
-      name: "drillDrill",
-      params: { kind: "quadStretch", side: "left", hold: 1.5 },
+      name: "stretch",
+      params: { kind: "quadriceps", side: "left", hold: 1.5 },
     },
     {
-      name: "drillDrill",
-      params: { kind: "sideStretch", side: "right", hold: 1.5 },
+      name: "stretch",
+      params: { kind: "overheadSide", side: "right", hold: 1.5 },
     },
     highKnees(4),
   ]),
@@ -153,24 +149,30 @@ const COURT: SceneBuild.Composition = scene("court", [
     { name: "ballSport", params: { kind: "set" } },
   ]),
   person("sol", "m1", 0.8, 0, 0, [
-    { name: "baseball", params: { kind: "catcherCrouch", hold: 2 } },
+    {
+      name: "baseball",
+      params: { kind: "catcherCrouch", hold: 2, glove: CATCHER_GLOVE },
+    },
     { name: "baseball", params: { kind: "groundBall", hold: 1.8 } },
-    { name: "baseball", params: { kind: "catcherCrouch", hold: 2 } },
+    {
+      name: "baseball",
+      params: { kind: "catcherCrouch", hold: 2, glove: CATCHER_GLOVE },
+    },
     { name: "baseball", params: { kind: "groundBall", hold: 1.8 } },
   ]),
   person("tam", "f2", 2.3, 0, 0, [
-    { name: "racket", params: { kind: "readyPosition", hold: 1.35 } },
-    { name: "racket", params: { kind: "splitStep", hold: 1.35 } },
-    { name: "racket", params: { kind: "readyPosition", hold: 1.35 } },
-    { name: "racket", params: { kind: "splitStep", hold: 1.35 } },
+    { name: "racket", params: racketReady(1.35) },
+    { name: "splitStep", params: { split: racketSplit() } },
+    { name: "racket", params: racketReady(1.35) },
+    { name: "splitStep", params: { split: racketSplit() } },
     { name: "athletics", params: { hold: 2 } },
   ]),
 ]);
 
 const GYMNASTICS: SceneBuild.Composition = scene("gymnastics-floor", [
   person("uma", "f1", -1, 0, 0, [
-    { name: "gymnastics", params: { hold: 1.5 } },
-    { name: "cartwheelRight", params: {} },
+    { name: "handstand", params: { hold: 1.5 } },
+    { name: "tumble", params: floorTumble("cartwheel", "right", -1, 0, 0) },
     { name: "stand", params: { hold: 0.3 } },
     { name: "forwardRoll", params: {} },
     { name: "kneel", params: { kind: "both", hold: 0.5 } },
@@ -178,7 +180,7 @@ const GYMNASTICS: SceneBuild.Composition = scene("gymnastics-floor", [
   person("vic", "m1", 1, 0, 0, [
     { name: "forwardRoll", params: {} },
     { name: "backwardRoll", params: {} },
-    { name: "gymnastics", params: { hold: 1 } },
+    { name: "handstand", params: { hold: 1 } },
     { name: "crawl", params: { count: 2 } },
   ]),
 ]);
@@ -215,7 +217,6 @@ export const SCENES_SPORT: readonly IScene[] = [
     camera: { view: "three-quarter" },
     needs: [],
     featured: 3,
-    refusedUntil: 4924,
   },
   {
     id: "dance-circle",
@@ -233,7 +234,6 @@ export const SCENES_SPORT: readonly IScene[] = [
     camera: { view: "three-quarter" },
     needs: [],
     featured: 4,
-    refusedUntil: 4923,
   },
   {
     id: "court-drills",
@@ -251,7 +251,6 @@ export const SCENES_SPORT: readonly IScene[] = [
     takes: SceneTakes.of(COURT),
     camera: { view: "front" },
     needs: [],
-    refusedUntil: 4934,
   },
   {
     id: "gymnastics-floor",
@@ -267,7 +266,6 @@ export const SCENES_SPORT: readonly IScene[] = [
     takes: SceneTakes.of(GYMNASTICS),
     camera: { view: "side" },
     needs: [],
-    refusedUntil: 4930,
   },
   {
     id: "pool",

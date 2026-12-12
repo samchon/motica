@@ -1,12 +1,15 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCarriedLift,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { Instant } from "./Instant";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The carry's phases inside its seconds: the lift (`take` when unstated), the
@@ -16,27 +19,21 @@ export function timed(
   context: IAutoMovieMotionHumanActionContext,
   params: { hold?: number } & IAutoMovieMotionHumanCarriedLift.IParams,
   take: number,
-): IAutoMovieMotionHumanPhases<Instant> {
-  const duration: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "hold",
-    params.hold ?? 2,
-    0,
-    "s",
-  );
-  const lift: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "lift",
-    params.lift ?? take,
-    0,
-    "s",
-  );
-  const setDown: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "setDown",
-    params.setDown ?? 0,
-    0,
-    "s",
-  );
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<Instant>, IAutoMovieMotionError, null> {
+  const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", params.hold ?? 2,
+    { kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum" });
+  if (!hold.success) return hold;
+  const rising: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("lift", params.lift ?? take,
+    { kind: "range", minimum: 0, maximum: null, unit: "s" });
+  if (!rising.success) return rising;
+  const lower: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("setDown", params.setDown ?? 0,
+    { kind: "range", minimum: 0, maximum: null, unit: "s" });
+  if (!lower.success) return lower;
+  const duration: number = hold.value;
+  const lift: number = rising.value;
+  const setDown: number = lower.value;
   if (lift + setDown >= duration)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "lift",
       value: lift,
@@ -49,8 +46,8 @@ export function timed(
       },
       reason: `the lift (${lift} s) and the set-down (${setDown} s) leave nothing of the carry's ${duration} s to hold`,
       fix: "shorten the lift or the set-down, or lengthen the carry",
-    });
-  return AutoMovieMotionHumanPhases.sequence(context, {
+    }]);
+  return AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lift", length: lift, fixed: true },
       { name: "held", length: duration - lift - setDown, fixed: true },

@@ -4,7 +4,7 @@ import type { IAutoMovieCliReviewObservation } from "./IAutoMovieCliReviewObserv
 export namespace AutoMovieCliReviewTypes {
   /** Inspector playback recording options. */
   export interface InspectorOptions {
-    /** URL of the Inspector page to record. */
+    /** URL of the inspector page to record. */
     url: string;
     /** Wall-clock playback seconds to record. */
     seconds: number;
@@ -48,9 +48,9 @@ export namespace AutoMovieCliReviewTypes {
     props?: string;
   }
 
-  /** Admitted Inspector playback recording. */
+  /** Admitted inspector playback recording. */
   export interface IInspectorOperation extends InspectorOptions {
-    /** Discriminates an Inspector recording. */
+    /** Discriminates an inspector recording. */
     type: "inspector";
   }
 
@@ -110,22 +110,7 @@ export namespace AutoMovieCliReviewTypes {
   /** One admitted file review operation. */
   export type FileOperation = ICreateMark | IRebindMark | IReplayMark;
 
-  /**
-   * File review options without a mode, accepted as legacy input.
-   *
-   * Direct callers passed these before operations were named; name the
-   * operation with a {@link FileOperation} instead.
-   *
-   * `AutoMovieCliReview.reviewFile` replays a mark without a requested time,
-   * rebinds a mark given a file and time, and creates a mark from a file, time
-   * and note. Other untagged combinations name no mode and are refused.
-   */
-  export interface ILegacyFileOptions extends FileOptions {
-    /** Absent, so the mode is derived from the other fields. */
-    type?: never;
-  }
-
-  /** The admitted Inspector or file review option shape. */
+  /** The admitted inspector or file review option shape. */
   export type Options = IInspectorOperation | FileOperation;
 
   /** Inputs for running `automovie review`. */
@@ -142,11 +127,8 @@ export namespace AutoMovieCliReviewTypes {
 
   /** Inputs for creating, rebinding or replaying a file review mark. */
   export interface ReviewFileProps {
-    /**
-     * A named file review operation, used as given, or older untagged options,
-     * which take the mode the command line gives the same fields.
-     */
-    options: FileOperation | ILegacyFileOptions;
+    /** The file review operation, used as given. */
+    options: FileOperation;
 
     /** The production root for user paths and project-installed packages. */
     root: string;
@@ -181,12 +163,12 @@ export namespace AutoMovieCliReviewTypes {
     text: string;
   }
 
-  /** Inputs for recording Inspector playback. */
+  /** Inputs for recording inspector playback. */
   export interface PlaybackProps {
     /** Playwright's `chromium`, loaded from the production. */
     chromium: unknown;
 
-    /** URL of the Inspector page to record. */
+    /** URL of the inspector page to record. */
     url: string;
 
     /** Wall-clock seconds observed after Play is pressed. */
@@ -199,11 +181,11 @@ export namespace AutoMovieCliReviewTypes {
     env: Readonly<Record<string, string | undefined>>;
   }
 
-  /** One reading of the Inspector time readout. */
+  /** One reading of the inspector time readout. */
   export interface PlaybackReading {
     /** Wall-clock seconds elapsed since Play was pressed. */
     elapsedSeconds: number;
-    /** The time readout displayed by the Inspector. */
+    /** The time readout displayed by the inspector. */
     text: string;
   }
 

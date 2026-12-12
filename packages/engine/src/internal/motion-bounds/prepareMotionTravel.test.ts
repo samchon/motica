@@ -51,11 +51,14 @@ describe("prepareMotionTravel", () => {
   test("refuses a window outside the coverage", () => {
     assert.ok(prepared.success);
     const early = prepared.value.prepareWindow({ start: -0.5, end: 1 });
-    assert.ok(!early.success && early.axis === "interval.start" && early.value === -0.5);
+    assert.ok(!early.success);
+    assert.deepEqual(early.errors.map(({ path, value }) => [path, value]), [["$input.interval.start", -0.5]]);
     const late = prepared.value.prepareWindow({ start: 1, end: 3.5 });
-    assert.ok(!late.success && late.axis === "interval.end" && late.value === 3.5);
+    assert.ok(!late.success);
+    assert.deepEqual(late.errors.map(({ path, value }) => [path, value]), [["$input.interval.end", 3.5]]);
     const reversed = prepared.value.prepareWindow({ start: 2, end: 1 });
-    assert.ok(!reversed.success && reversed.axis === "interval.end");
+    assert.ok(!reversed.success);
+    assert.deepEqual(reversed.errors.map(({ path, value }) => [path, value]), [["$input.interval.end", 1]]);
   });
 
   test("reads no travel or advance outside the window", () => {

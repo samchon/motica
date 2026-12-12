@@ -1,17 +1,28 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAssistedTransfer,
+  IAutoMovieMotionHumanCarried,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanGroup,
   IAutoMovieMotionHumanManoeuvre,
+  IAutoMovieMotionHumanMutual,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { assistedTransferMutual } from "../internal/assisted-transitions/assistedTransferMutual";
+import { humanCarriedBearing } from "../internal/assisted-transitions/humanCarriedBearing";
+import { humanCarriedBorne } from "../internal/assisted-transitions/humanCarriedBorne";
+import { prepareAssistedTransferRole } from "../internal/assisted-transitions/prepareAssistedTransferRole";
 import { resolve as humanEnsembleMembersResolve } from "../internal/ensemble/human-ensemble-members/resolve";
 import { performers as humanEnsemblePerformers } from "../internal/ensemble/human-ensemble/performers";
 import { groupApplause } from "../internal/group/groupApplause";
 import { groupCrowd } from "../internal/group/groupCrowd";
 import { groupManoeuvre } from "../internal/group/groupManoeuvre";
 import { groupQueue } from "../internal/group/groupQueue";
+import { prepareGroupReaction } from "../internal/group/prepareGroupReaction";
 import { groupStation } from "../internal/group/groupStation";
 import { groupWave } from "../internal/group/groupWave";
 
@@ -20,6 +31,65 @@ import { groupWave } from "../internal/group/groupWave";
  * stadium waves and applause.
  */
 export namespace AutoMovieMotionHumanGroup {
+  /** Assign the helper and helped roles to the same supported transfer. */
+  export const assistedTransfer: IAutoMovieMotionHumanMutual<
+    IAutoMovieMotionHumanAssistedTransfer,
+    IAutoMovieMotionHumanAssistedTransfer.Role
+  > = assistedTransferMutual;
+
+  /**
+   * Prepare one role of a supported transfer between two seats.
+   *
+   * @param context The performer, role, partner and named support sites.
+   * @returns The role's prepared body on the shared transfer clock.
+   */
+  export function assistedTransferBody(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanAssistedTransfer.IRoleParams>,
+  ): ReturnType<typeof prepareAssistedTransferRole> {
+    return prepareAssistedTransferRole(context);
+  }
+
+  /**
+   * Be carried by another performer through a shared span.
+   *
+   * @param context The carried performer and its bearer.
+   * @returns The prepared body following the bearer's displayed support.
+   */
+  export function borne(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCarried.IBorne>,
+  ): ReturnType<typeof humanCarriedBorne> {
+    return humanCarriedBorne(context);
+  }
+
+  /**
+   * Carry another performer through a shared span with the available support.
+   *
+   * @param context The bearer and carried partner.
+   * @returns The prepared bearing role on the shared clock.
+   */
+  export function bearing(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCarried.IBearing>,
+  ): ReturnType<typeof humanCarriedBearing> {
+    return humanCarriedBearing(context);
+  }
+
+  /**
+   * Track a group's shared focus and perform one brief individual reaction.
+   *
+   * Sync each actor's action to the same cue. Each actor's seed sets its
+   * onset and gesture size. The existing gesture law returns the moving
+   * limbs to rest while the gaze continues tracking the focal target.
+   *
+   * @param context The reacting performer, focus and response.
+   * @returns The prepared response with its `reaction` and `reactionSettled` events.
+   * @mechanics delegated
+   */
+  export function reactToCue(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanGroup.IReaction>,
+  ): ReturnType<typeof prepareGroupReaction> {
+    return prepareGroupReaction(context);
+  }
+
   /**
    * Resolve a group's members: their bodies, roles, places and proficiency.
    *
@@ -33,14 +103,13 @@ export namespace AutoMovieMotionHumanGroup {
    *
    * @param input The group: its count, bodies, roles and formation.
    * @param read Reads a guide's place; required by a formation on a guide.
-   * @returns The group.
-   * @throws {AutoMovieMotionHumanRefusal} If the count, body pool, placement,
+   * @returns The group, or findings if the count, body pool, placement,
    *   distribution or role allocation cannot supply the requested members.
    */
   export function create(
     input: IAutoMovieMotionHumanEnsemble.IInput,
     read?: IAutoMovieMotionHumanFormation.Reader,
-  ): IAutoMovieMotionHumanEnsemble.IEnsemble {
+  ): ReturnType<typeof humanEnsembleMembersResolve> {
     return humanEnsembleMembersResolve(input, read);
   }
 
@@ -72,14 +141,13 @@ export namespace AutoMovieMotionHumanGroup {
    * anchor.
    *
    * @param props The group, the member, the formation and its end.
-   * @returns The station.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` on `member` without a place
+   * @returns The station, or a `participant` finding on `member` without a place
    *   in the formation: give it one; `parameter` on `formation` when the group has
    *   none: pass one.
    */
   export function station(
     props: IAutoMovieMotionHumanGroup.IStationProps,
-  ): IAutoMovieMotionHumanFormation.IStation {
+  ): ReturnType<typeof groupStation> {
     return groupStation(props);
   }
 
@@ -94,15 +162,13 @@ export namespace AutoMovieMotionHumanGroup {
    *
    * @param ensemble The group, from `create`.
    * @param props The two formations, the rule, the cue and the gait.
-   * @returns The parts, in member order.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `to` with another count:
-   *   match it; `parameter` on `rule` two members cannot walk without crossing: use
-   *   another rule.
+   * @returns The parts in member order, or the finding and any steered
+   *   frames prepared before the first persistent overlap.
    */
   export function manoeuvre(
     ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
     props: IAutoMovieMotionHumanManoeuvre,
-  ): readonly IAutoMovieMotionHumanManoeuvre.IPart[] {
+  ): IAutoMovieMotionHumanManoeuvre.IResult {
     return groupManoeuvre(ensemble, props);
   }
 
@@ -125,7 +191,8 @@ export namespace AutoMovieMotionHumanGroup {
    *   pressure law for panic.
    * @returns The frames and arrivals, or why it cannot be steered: `parameter` on
    *   `goals` without a list for each member, `end` not after `start`, invalid
-   *   group membership, or the shared crowd planner's contact refusal.
+   *   group membership, or the shared crowd planner's contact refusal. A
+   *   persistent overlap retains the frames through the preceding integration knot.
    */
   export function crowd(
     props: IAutoMovieMotionHumanGroup.ICrowd,
@@ -144,13 +211,11 @@ export namespace AutoMovieMotionHumanGroup {
    * Modeled on gdx-ai `6726e34`, `fma/BoundedSlotAssignmentStrategy.java`.
    *
    * @param props The group, exit, time and delay.
-   * @returns The moves, in member order.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` on `ensemble` without
-   *   members: create it with one; `parameter` on `delay` below 0: give 0 or more.
+   * @returns The moves in member order, or a finding for missing members, invalid wait or queue spacing.
    */
   export function queue(
     props: IAutoMovieMotionHumanGroup.IQueue,
-  ): readonly IAutoMovieMotionHumanGroup.IMove[] {
+  ): ReturnType<typeof groupQueue> {
     return groupQueue(props);
   }
 
@@ -165,13 +230,11 @@ export namespace AutoMovieMotionHumanGroup {
    * @see {@link https://arxiv.org/abs/cond-mat/0210073 | Farkas, Helbing and Vicsek (2002), stadium wave speed and width}
    *
    * @param props The group, from, direction, time, speed and width.
-   * @returns The members' parts, in member order.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `speed` or `width`
-   *   outside their positive finite ranges.
+   * @returns The members' parts in member order, or a `parameter` finding on a nonpositive speed or width.
    */
   export function wave(
     props: IAutoMovieMotionHumanGroup.IWave,
-  ): readonly IAutoMovieMotionHumanGroup.IRaised[] {
+  ): ReturnType<typeof groupWave> {
     return groupWave(props);
   }
 
@@ -186,14 +249,15 @@ export namespace AutoMovieMotionHumanGroup {
    * @see {@link https://arxiv.org/abs/cond-mat/0006423 | Neda et al. (2000), period doubling in rhythmic applause}
    *
    * @param props The group, window and synchrony.
-   * @returns The members' claps, in member order.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `sync` outside [0, 1],
-   *   `start` outside finite film seconds or `end` outside finite seconds after `start`.
-   * @throws {Error} If the cue count exceeds array capacity.
+   * @returns The admitted members' claps and any timing findings.
    */
   export function applause(
     props: IAutoMovieMotionHumanGroup.IApplause,
-  ): readonly IAutoMovieMotionHumanGroup.IClaps[] {
+  ): IAutoMovieResult<
+    readonly IAutoMovieMotionHumanGroup.IClaps[],
+    IAutoMovieMotionError,
+    readonly IAutoMovieMotionHumanGroup.IClaps[] | null
+  > {
     return groupApplause(props);
   }
 }

@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanParameters,
   IAutoMovieHumanPoseEvaluator,
   IAutoMovieHumanSkeleton,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSkeletonGenerate } from "../internal/kinematics/skeleton/humanSkeletonGenerate";
@@ -31,7 +33,7 @@ export namespace AutoMovieHumanSkeleton {
   export function generate(
     params: IAutoMovieHumanParameters,
     clamp: boolean | undefined = undefined,
-  ): IAutoMovieHumanSkeleton.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanSkeleton.IOutput, IAutoMovieGeometryError, null> {
     return humanSkeletonGenerate(params, clamp);
   }
 
@@ -45,7 +47,7 @@ export namespace AutoMovieHumanSkeleton {
   export function prepare(
     params: IAutoMovieHumanParameters,
     options: IAutoMovieHumanSkeleton.IPrepareOptions | undefined = undefined,
-  ): IAutoMovieHumanPoseEvaluator {
+  ): IAutoMovieResult<IAutoMovieHumanPoseEvaluator, IAutoMovieGeometryError, null> {
     return humanSkeletonPrepare(params, options);
   }
 }

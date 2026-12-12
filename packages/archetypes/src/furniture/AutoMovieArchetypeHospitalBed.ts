@@ -15,13 +15,13 @@ export namespace AutoMovieArchetypeHospitalBed {
    *   The ID defaults to `bed`.
    * @param seed Numeric seed for omitted dimensions. Without it the patient
    *   surface is 0.7025 metres above the floor.
-   * @returns Patient surface, side-edge seats and the two fixed rail bars.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeHospitalBed.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHospitalBed.Affordance,
     AutoMovieArchetypeHospitalBed.Dimension
   > {

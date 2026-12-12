@@ -25,8 +25,8 @@ export namespace IAutoMovieEvaluateRenderBudget {
    * fluid cost, and a report that said `within` would be the exact false
    * capability claim this evidence exists to prevent.
    *
-   * A budget limit that is negative or fractional is an authoring mistake and
-   * throws, rather than becoming a budget that can never be met.
+   * A negative budget limit or a contributor bound below one is reported at
+   * the authored field before an inventory verdict is produced.
    *
    * An `over` finding names somewhere the author can actually go. The limit is
    * compared against the inventory's own total, frame passes and all, but the

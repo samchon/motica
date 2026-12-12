@@ -7,6 +7,7 @@ import {
 import { prepareHumanColliderPlacement } from "./prepareHumanColliderPlacement";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { footwearEntryFixture } from "../test/motions/authoring/footwearEntryFixture";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * Put the opposite hand on the real held pull while the foot goes into the
@@ -20,12 +21,12 @@ describe("prepareHumanColliderPlacement", () => {
   test("keeps the pulling forearm outside the moving leg while the foot enters the shoe", async () => {
     const body = await humanFixtureBody("m-average");
     const { entry, shoe } = footwearEntryFixture(body);
-    const prepared = prepareWardrobeFoot(
+    const prepared = requireMotionValue(prepareWardrobeFoot(
       { ...entry, params: { prop: shoe.subject } },
       "right",
       "left",
       false,
-    );
+    ));
     const { opening, clear } = prepared.clock;
     const crossing = prepared.keys.filter(
       ({ time }) => opening <= time && time <= clear,

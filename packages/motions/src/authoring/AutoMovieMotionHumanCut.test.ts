@@ -1,15 +1,17 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
-import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanVerdicts,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
+import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -18,10 +20,8 @@ import {
   AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanVerdicts,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 
 /**
@@ -49,33 +49,33 @@ describe("cut phase", () => {
     targetMarker: string = "leftHeelStrike1",
   ): AutoMovieMotionHumanPerformance {
     function source(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "opening" | "leftHeelStrike1" | "leftHeelStrikeLead" | "leftHeelStrike2"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "opening", length: 0.25, fixed: true },
           { name: "leftHeelStrike1", length: 0.25, fixed: true },
           { name: "leftHeelStrikeLead", length: 0.25, fixed: true },
           { name: "leftHeelStrike2", length: 0.5, fixed: true },
         ],
-      });
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-        interrupts: AutoMovieMotionHumanCut.table({
+        interrupts: requireMotionValue(AutoMovieMotionHumanCut.table({
           rows: [
-            AutoMovieMotionHumanCut.phase({
+            requireMotionValue(AutoMovieMotionHumanCut.phase({
               target: "nextCycle",
               marker: "leftHeelStrike",
               blend: 0,
               ...(window === undefined ? {} : { window }),
-            }),
+            })),
           ],
-        }),
-      });
+        })),
+      }));
     }
 
     function target(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
-      const phases = AutoMovieMotionHumanPhases.sequence(context, {
+      const phases: IAutoMovieMotionHumanPhases<string> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "opening", length: 0.125, fixed: true },
           { name: "leftHeelStrikeLead", length: 0.125, fixed: true },
@@ -88,12 +88,12 @@ describe("cut phase", () => {
             fixed: true,
           },
         ],
-      });
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [],
-      });
+      }));
     }
 
     return new AutoMovieMotionHumanPerformance({
@@ -126,13 +126,14 @@ describe("cut phase", () => {
     assert.ok(nclose(from!.end, cut, 1e-12) &&
         nclose(to!.entryTime, cut, 1e-12) &&
         nclose(to!.offset, 0.5, 1e-12) &&
-        nclose(take.time({ of: "source", event: "leftHeelStrike2" }), cut, 1e-12) &&
-        nclose(take.time({ of: "target", event: "leftHeelStrike1" }), cut, 1e-12), "both named occurrences meet at the cut, with the target entered at local 0.25 s");
-    const beforeEntry: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => take.time({ of: "target", event: "leftHeelStrikeLead" }),
-    );
-    assert.ok(beforeEntry !== null, "target events before the matching marker are skipped");
+        nclose(requireMotionValue(take.time({ of: "source", event: "leftHeelStrike2" })), cut, 1e-12) &&
+        nclose(requireMotionValue(take.time({ of: "target", event: "leftHeelStrike1" })), cut, 1e-12), "both named occurrences meet at the cut, with the target entered at local 0.25 s");
+    const beforeEntry: ReturnType<typeof take.time> = take.time({
+      of: "target",
+      event: "leftHeelStrikeLead",
+    });
+    assert.ok(!beforeEntry.success, "target events before the matching marker are skipped");
+    assert.equal(beforeEntry.errors[0]?.path, "event");
 
     const bones: ReturnType<typeof take.bones> = take.bones("actor");
     function foot(time: number): IAutoMovieVector3 {
@@ -148,18 +149,9 @@ describe("cut phase", () => {
     );
     assert.ok(report.findings.every(({ check }) => check !== "skate" && check !== "slip"), "the take's cut window has no skate or slip");
 
-    const prefix: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => performance(body, "leftHeelStrikeLead"),
-    );
-    const outside: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => performance(body, "leftHeelStrike2", { start: 0, end: 0.5 }),
-    );
-    const missing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => performance(body, "leftHeelStrike2", undefined, "rightHeelStrike1"),
-    );
+    const [prefix] = performance(body, "leftHeelStrikeLead").errors;
+    const [outside] = performance(body, "leftHeelStrike2", { start: 0, end: 0.5 }).errors;
+    const [missing] = performance(body, "leftHeelStrike2", undefined, "rightHeelStrike1").errors;
     assert.ok(prefix?.kind === "cut" && prefix.axis === "cut" &&
         outside?.kind === "cut" && outside.axis === "cut", "source admission distinguishes the real marker from a prefix and checks its window");
     assert.ok(missing?.kind === "cut" && missing.axis === "event" &&

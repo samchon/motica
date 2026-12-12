@@ -19,6 +19,6 @@ export function radius(
   phi: number,
 ): IAutoMoviePolarSector.Jet {
   const ray: IAutoMovieConicArc.IRay | null = locate(a, b, r, phi);
-  if (ray === null) throw outside(phi);
+  if (ray === null) throw new Error(outside(phi));
   return ray.radial;
 }

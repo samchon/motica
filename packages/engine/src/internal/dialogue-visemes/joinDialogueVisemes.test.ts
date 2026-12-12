@@ -1,7 +1,7 @@
 import { throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieJoinDialogueVisemes, IAutoMovieProductionDialogueLine } from "@automovie/interface";
+import type { IAutoMovieJoinDialogueVisemes, IAutoMovieProductionDialogueLine, IAutoMovieProductionLipSyncJoin } from "@automovie/interface";
 
 import { joinDialogueVisemes } from "./joinDialogueVisemes";
 import type { IAutoMovieDialogueExpressionLayers, IAutoMovieDialogueVisemeCompilation, IAutoMovieExpression, IAutoMovieHumanVisemeWeights, IAutoMovieProductionViseme } from "@automovie/interface";
@@ -9,6 +9,14 @@ import { test12ValuesClose } from "../test/engine/test12ValuesClose";
 import { sampleDialogueExpression } from "./sampleDialogueExpression";
 
 const LINE: IAutoMovieProductionDialogueLine = { id: "l1", text: "map", language: "en", speaker: "ana", startFrame: 10, endFrame: 20 };
+
+function unavailableJoin(compiled: IAutoMovieDialogueVisemeCompilation): IAutoMovieProductionLipSyncJoin.IUnavailable {
+  const { join, timeline } = compiled;
+  assert.ok(!join.success && join.value.type === "not-run");
+  assert.equal(join.errors.length, 1);
+  assert.equal(timeline, null);
+  return join.value;
+}
 
 function props(overrides: Partial<IAutoMovieJoinDialogueVisemes.IProps>): IAutoMovieJoinDialogueVisemes.IProps {
   return {
@@ -59,7 +67,7 @@ describe("joinDialogueVisemes", (): void => {
   test("binds the unique speaker, starts at the first viseme and fills gaps between visemes with silence on the film clock", (): void => {
     // 2000 samples per frame at 24 fps from the line's frame 10.
     assert.deepEqual(joinDialogueVisemes(props({})), {
-      join: { success: true, actor: "actor-1", timing: "emission", composition: "mouth-layer-over-authored-expression" },
+      join: { success: true, value: { type: "available", actor: "actor-1", timing: "emission", composition: "mouth-layer-over-authored-expression" } },
       timeline: {
         line: "l1",
         actor: "actor-1",
@@ -82,11 +90,11 @@ describe("joinDialogueVisemes", (): void => {
 
   test("reports an undeclared, unbound or ambiguous speaker without a timeline", (): void => {
     const { speaker: _, ...unspoken } = LINE;
-    assert.deepEqual(joinDialogueVisemes(props({ line: unspoken })).join, { success: false, reason: "speaker-not-declared" });
-    assert.deepEqual(joinDialogueVisemes(props({ bindings: [] })).join, { success: false, reason: "speaker-actor-not-found" });
+    assert.deepEqual(unavailableJoin(joinDialogueVisemes(props({ line: unspoken }))), { type: "not-run", reason: "speaker-not-declared" });
+    assert.deepEqual(unavailableJoin(joinDialogueVisemes(props({ bindings: [] }))), { type: "not-run", reason: "speaker-actor-not-found" });
     assert.deepEqual(
-      joinDialogueVisemes(props({ bindings: [{ speaker: "ana", actor: "a" }, { speaker: "ana", actor: "b" }] })).join,
-      { success: false, reason: "speaker-actor-ambiguous" },
+      unavailableJoin(joinDialogueVisemes(props({ bindings: [{ speaker: "ana", actor: "a" }, { speaker: "ana", actor: "b" }] }))),
+      { type: "not-run", reason: "speaker-actor-ambiguous" },
     );
   });
 
@@ -118,9 +126,12 @@ describe("joinDialogueVisemes", (): void => {
       }, {
         join: {
           success: true,
-          actor: "actor",
-          timing: "emission",
-          composition: "mouth-layer-over-authored-expression",
+          value: {
+            type: "available",
+            actor: "actor",
+            timing: "emission",
+            composition: "mouth-layer-over-authored-expression",
+          },
         },
         ranges: [
           { startFrame: 12, endFrame: 15, viseme: "aa" },
@@ -168,19 +179,19 @@ describe("joinDialogueVisemes", (): void => {
         gapAfterSeek.authored === authored, "mouth-only sampling preserves authored emotion and arbitrary seek");
 
     assert.deepEqual({
-        missingSpeaker: joinDialogueVisemes({
+        missingSpeaker: unavailableJoin(joinDialogueVisemes({
           line: line(null),
           bindings: [],
           visemes,
           ...rates,
-        }).join,
-        missingActor: joinDialogueVisemes({
+        })),
+        missingActor: unavailableJoin(joinDialogueVisemes({
           line: line(),
           bindings: [],
           visemes,
           ...rates,
-        }).join,
-        ambiguous: joinDialogueVisemes({
+        })),
+        ambiguous: unavailableJoin(joinDialogueVisemes({
           line: line(),
           bindings: [
             { speaker: "narrator", actor: "one" },
@@ -188,11 +199,11 @@ describe("joinDialogueVisemes", (): void => {
           ],
           visemes,
           ...rates,
-        }).join,
+        })),
       }, {
-        missingSpeaker: { success: false, reason: "speaker-not-declared" },
-        missingActor: { success: false, reason: "speaker-actor-not-found" },
-        ambiguous: { success: false, reason: "speaker-actor-ambiguous" },
+        missingSpeaker: { type: "not-run", reason: "speaker-not-declared" },
+        missingActor: { type: "not-run", reason: "speaker-actor-not-found" },
+        ambiguous: { type: "not-run", reason: "speaker-actor-ambiguous" },
       }, "missing and ambiguous speaker facts remain closed not-run outcomes");
 
     assert.deepEqual({

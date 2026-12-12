@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { drawTrayConstruction } from "./drawTrayConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** The floor's and walls' 12 mm board. */
 const WALL: number = 0.012;
 
 describe("drawTrayConstruction", (): void => {
   test("builds IKEA's SMULA tray whole: 520 by 350 mm outside, 30 mm tall", (): void => {
-    const { builder, d } = drawTrayConstruction<never>("tray", { model: "smula" }, 4);
+    const { builder, d } = requireArchetypeFixture(drawTrayConstruction<never>("tray", { model: "smula" }, 4));
     assert.equal(d.width, 0.52);
     assert.equal(d.depth, 0.35);
     assert.equal(d.height, 0.03);
@@ -29,7 +30,7 @@ describe("drawTrayConstruction", (): void => {
       ["tray", "smorling"],
       ["basket", "risatorp42"],
     ] satisfies ["tray" | "basket", "smorling" | "risatorp42"][]) {
-      const { builder, d } = drawTrayConstruction<never>(kind, { model }, 1);
+      const { builder, d } = requireArchetypeFixture(drawTrayConstruction<never>(kind, { model }, 1));
       const tray = builder.build(d.mass);
       const floor = archetypeExtent(tray, "y", ["floor"]);
       assert.ok(Math.abs(floor.size - WALL) <= 1e-12);
@@ -47,9 +48,6 @@ describe("drawTrayConstruction", (): void => {
   });
 
   test("refuses a mass outside the kind's band", (): void => {
-    assert.throws(
-      (): unknown => drawTrayConstruction<never>("basket", { mass: 1.5 }, 1),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "mass",
-    );
+    assertArchetypeRefused(drawTrayConstruction<never>("basket", { mass: 1.5 }, 1), { axis: "mass" });
   });
 });

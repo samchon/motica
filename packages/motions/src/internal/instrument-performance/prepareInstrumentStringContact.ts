@@ -23,6 +23,7 @@ import { refuseInstrumentStringContact } from "./refuseInstrumentStringContact";
 export function prepareInstrumentStringContact(
   affordances: ReadonlyMap<string, IAutoMovieAffordance>,
   string: IAutoMovieAffordance,
+  performer?: string,
 ): IInstrumentStringContact {
   const length: number = string.length!;
   const fretboard: boolean = affordances.get("fret1")?.kind === "bar";
@@ -38,10 +39,10 @@ export function prepareInstrumentStringContact(
   }
 
   /** Bind the physical crossing of the named fret with this string. */
-  function crossed(id: string): number {
+  function crossed(id: string, filmTime?: number): ReturnType<IInstrumentStringContact["stop"]> {
     const fret: IAutoMovieAffordance | undefined = affordances.get(id);
     if (fret?.kind !== "bar" || (fret.length ?? 0) <= 0)
-      refuseInstrumentStringContact(id, "a fretted note needs a sized fret bar", string.id);
+      return refuseInstrumentStringContact(id, "a fretted note needs a sized fret bar", string.id, performer, filmTime);
     const span: IInstrumentStringBar = prepareInstrumentStringBar(fret);
     const crossing: IAutoMovieClosestSegmentPoints =
       AutoMovieEngineMath.closestPointsBetweenSegments(
@@ -57,25 +58,25 @@ export function prepareInstrumentStringContact(
       Math.abs(AutoMovieEngineVector3.dot(axis.axis, span.axis)) >=
         1 - INSTRUMENT_STRING_COINCIDENCE
     )
-      refuseInstrumentStringContact(id, "the fret must cross the playing span of the string", string.id);
-    return offset;
+      return refuseInstrumentStringContact(id, "the fret must cross the playing span of the string", string.id, performer, filmTime);
+    return { success: true, value: offset };
   }
 
   return {
-    stop(fret: number): number {
+    stop(fret: number, filmTime?: number): ReturnType<IInstrumentStringContact["stop"]> {
       return fretboard
-        ? crossed(`fret${fret}`)
-        : length * (0.5 - (2 ** (-(fret - 1) / 12) + 2 ** (-fret / 12)) / 2);
+        ? crossed(`fret${fret}`, filmTime)
+        : { success: true, value: length * (0.5 - (2 ** (-(fret - 1) / 12) + 2 ** (-fret / 12)) / 2) };
     },
-    sound(): number {
-      if (board?.kind !== "surface") return length / 4;
+    sound(filmTime?: number): ReturnType<IInstrumentStringContact["sound"]> {
+      if (board?.kind !== "surface") return { success: true, value: length / 4 };
       const point: IAutoMovieVector3 = board.frame.translation;
       const projected: IAutoMovieClosestSegmentPoints =
         AutoMovieEngineMath.closestPointsBetweenSegments(axis.start, axis.end, point, point);
       const sounding: number = local(projected.pointA);
       if (Math.abs(sounding) >= length / 2 - INSTRUMENT_STRING_COINCIDENCE)
-        refuseInstrumentStringContact(board.id, "the soundboard centre must project inside the string", string.id);
-      return sounding;
+        return refuseInstrumentStringContact(board.id, "the soundboard centre must project inside the string", string.id, performer, filmTime);
+      return { success: true, value: sounding };
     },
   };
 }

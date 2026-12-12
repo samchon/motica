@@ -1,6 +1,7 @@
-import type { IAutoMovieProfilePoint } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieProfilePoint, IAutoMovieResult } from "@automovie/interface";
 
 import { offsetPlanarMiter } from "../path-clearance/offsetPlanarMiter";
+import { refuseBuildingInput } from "./refuseBuildingInput";
 
 /**
  * Intersect inward parallel edge lines at each miter, refusing a reversed
@@ -10,7 +11,7 @@ export function insetBuildingRing(
   ring: readonly IAutoMovieProfilePoint[],
   distance: number,
   path: string,
-): IAutoMovieProfilePoint[] {
+): IAutoMovieResult<IAutoMovieProfilePoint[], IAutoMovieArchetypeError, null> {
   const normals: IAutoMovieProfilePoint[] = ring.map(
     (a: IAutoMovieProfilePoint, i: number): IAutoMovieProfilePoint => {
       const b: IAutoMovieProfilePoint = ring[(i + 1) % ring.length]!;
@@ -37,9 +38,11 @@ export function insetBuildingRing(
     const advance: number =
       (to.x - from.x) * normal.y - (to.y - from.y) * normal.x;
     if (advance <= 0)
-      throw new Error(
+      return refuseBuildingInput(
+        path, distance,
         `${path} has a collapsed wall setback; widen the room or use thinner walls`,
+        "Widen the room or reduce the wall thickness.",
       );
   }
-  return inner;
+  return { success: true, value: inner };
 }

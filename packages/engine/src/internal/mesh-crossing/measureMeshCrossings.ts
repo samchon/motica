@@ -5,7 +5,7 @@ import type {
   IAutoMovieMeshQueryHierarchy,
 } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { collectSpatialQueryCandidates } from "../mesh-query-hierarchy/collectSpatialQueryCandidates";
 import type { IMeshCrossingTriangle } from "./IMeshCrossingTriangle";
 import { coplanarTrianglesOverlap } from "./coplanarTrianglesOverlap";
 import { indexMeshCrossingTriangles } from "./indexMeshCrossingTriangles";
@@ -35,7 +35,7 @@ export function measureMeshCrossings(
   const crossings: IAutoMovieMeshCrossing[] = [];
   for (const triangle of ours) {
     const candidates: IMeshCrossingTriangle[] =
-      AutoMovieEngineGeometry.collectSpatialQueryCandidates(
+      collectSpatialQueryCandidates(
         hierarchy,
         triangle,
         cell,

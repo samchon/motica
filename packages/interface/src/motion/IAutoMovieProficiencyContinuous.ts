@@ -6,7 +6,12 @@ export interface IAutoMovieProficiencyContinuous
   /** Discriminant of the continuous value. */
   type: "continuous";
 
-  /** A continuous value in [0, 1]. */
+  /**
+   * A continuous value in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   p: number;
 
   /** Never present: a continuous value names no level. */

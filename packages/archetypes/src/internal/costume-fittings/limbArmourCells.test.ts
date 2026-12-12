@@ -5,6 +5,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeArmour } from "../../weapons/AutoMovieArchetypeArmour";
 import { ZERO } from "../world-axes/ZERO";
+import { ARMOUR_PALM_SHARE } from "./ARMOUR_PALM_SHARE";
 import type { IArmourProfileCell } from "./IArmourProfileCell";
 import type { IArmourProfileProfile } from "./IArmourProfileProfile";
 import { distanceArmourCell } from "./distanceArmourCell";
@@ -86,20 +87,51 @@ describe("limbArmourCells", (): void => {
     }
   });
 
-  test("stops a gauntlet's cuff a third below its top and puts the thumb on the record's side", (): void => {
-    const left: readonly IArmourProfileCell[] = limbArmourCells(
+  test("cuffs a gauntlet's wrist third at +Y and closes its fingers and thumb toward -Y, the thumb on +Z, each on its bone", (): void => {
+    const cells: readonly IArmourProfileCell[] = limbArmourCells(
       profile("gauntlet", "met23255", false),
     );
-    const cuff: readonly IArmourProfileCell[] = left.filter(
-      (c: IArmourProfileCell): boolean => c.id.startsWith("cuff-"),
-    );
+    const of = (prefix: string): readonly IArmourProfileCell[] =>
+      cells.filter((c: IArmourProfileCell): boolean => c.id.startsWith(prefix));
+    const cuff: readonly IArmourProfileCell[] = of("cuff-");
+    const hand: readonly IArmourProfileCell[] = of("hand-");
+    const fingers: readonly IArmourProfileCell[] = of("fingers-");
     assert.equal(cuff.length, 16);
-    assert.ok(Math.abs(extreme(cuff, "y", 1) + 0.135 / 3) < 1e-12);
-    assert.equal(left.length, 16 + 10);
-    assert.ok(extreme(thumb(left), "x", -1) > 0, "met23255's thumb toward +X");
-    const right: readonly IArmourProfileCell[] = limbArmourCells(
-      profile("gauntlet", "met23256", false),
+    assert.equal(cells.length, 16 + 4 + 5 + 5);
+    // The cuff spans the third at the wrist end, up the arm.
+    assert.ok(Math.abs(extreme(cuff, "y", -1) - 0.135 / 3) < 1e-12);
+    assert.ok(Math.abs(extreme(cuff, "y", 1) - 0.135) < 1e-12);
+    // The fingers part from the back of the hand at the palm's share of the
+    // length from the wrist end, and close at the fingertips.
+    const knuckle: number = 0.135 - 0.27 * ARMOUR_PALM_SHARE;
+    assert.ok(Math.abs(extreme(hand, "y", -1) - knuckle) < 1e-12);
+    assert.ok(Math.abs(extreme(hand, "y", 1) - 0.135 / 3) < 1e-12);
+    assert.ok(Math.abs(extreme(fingers, "y", 1) - knuckle) < 1e-12);
+    assert.ok(Math.abs(extreme(fingers, "y", -1) + 0.135) < 1e-12);
+    assert.deepEqual(
+      cells
+        .filter((c: IArmourProfileCell): boolean => c.id.endsWith("-tip"))
+        .map((c: IArmourProfileCell): string => c.id),
+      ["fingers-tip", "thumb-tip"],
     );
-    assert.ok(extreme(thumb(right), "x", 1) < 0, "met23256 mirrors its hand");
+    assert.ok(extreme(thumb(cells), "z", -1) > 0, "the thumb on +Z");
+    assert.ok(
+      [...cuff, ...hand].every((c: IArmourProfileCell): boolean => c.bone === undefined) &&
+        fingers.every((c: IArmourProfileCell): boolean => c.bone === "MiddleProximal") &&
+        thumb(cells).every((c: IArmourProfileCell): boolean => c.bone === "ThumbProximal"),
+    );
+    // Each hand wall has its mirror across X, the back and the palm, so one
+    // shape fits either hand.
+    const box = (c: IArmourProfileCell): string =>
+      [extreme([c], "x", -1), extreme([c], "x", 1), extreme([c], "y", -1), extreme([c], "y", 1), extreme([c], "z", -1), extreme([c], "z", 1)]
+        .map((v: number): string => v.toFixed(12))
+        .join();
+    const mirrored = (c: IArmourProfileCell): string =>
+      [-extreme([c], "x", 1), -extreme([c], "x", -1), extreme([c], "y", -1), extreme([c], "y", 1), extreme([c], "z", -1), extreme([c], "z", 1)]
+        .map((v: number): string => v.toFixed(12))
+        .join();
+    const walls: readonly IArmourProfileCell[] = [...hand, ...fingers, ...thumb(cells)];
+    const boxes: Set<string> = new Set(walls.map(box));
+    for (const wall of walls) assert.ok(boxes.has(mirrored(wall)), `${wall.id} has its mirror`);
   });
 });

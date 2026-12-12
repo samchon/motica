@@ -18,13 +18,14 @@ import { prepareHumanFootSwing } from "../foot-support/prepareHumanFootSwing";
 import type { IHumanShuffle } from "./IHumanShuffle";
 import type { IHumanShuffleFeet } from "./IHumanShuffleFeet";
 import { prepareCircled } from "./prepare-swing-human-shuffle-foot/prepareCircled";
+import { prepareHumanShufflePivotRise } from "./prepareHumanShufflePivotRise";
 import { prepareStraight } from "./prepare-swing-human-shuffle-foot/prepareStraight";
 
 /**
- * A foot's place part of the way through a step: a pivot foot turns about its
- * ball on the floor, a foot of a turning stance circles its centre, and any
- * other moves straight, lifted by the clearance when it steps and not at all
- * when it is dragged.
+ * A foot's place part of the way through a step: a pivot foot rises onto its
+ * ball and turns about it on the floor (`prepareHumanShufflePivotRise`), a
+ * foot of a turning stance circles its centre, and any other moves straight,
+ * lifted by the clearance when it steps and not at all when it is dragged.
  */
 export function prepareSwingHumanShuffleFoot(
   body: IAutoMovieMotionHumanBody,
@@ -45,6 +46,8 @@ export function prepareSwingHumanShuffleFoot(
     const ball: (
       foot: IAutoMovieMotionHumanFoot.IPlacement,
     ) => IAutoMovieVector3 = prepareHumanFootPoint(body, side, "ball")();
+    const rise: (index: number, ratio: number) => number =
+      prepareHumanShufflePivotRise(body, shuffle, side);
     return (
       index: number,
     ): ((ratio: number) => IAutoMovieMotionHumanFoot.IPlacement) => {
@@ -52,8 +55,13 @@ export function prepareSwingHumanShuffleFoot(
       const point: IAutoMovieVector3 = ball(from);
       const heading: number = humanFootHeading(from.rotation);
       const pitch: number = humanFootPitch(from.rotation);
+      // The heel's rise pitches the foot toes down about the ball.
       return (ratio: number): IAutoMovieMotionHumanFoot.IPlacement =>
-        pivot(point, heading + shuffle.turn * share(ratio), pitch);
+        pivot(
+          point,
+          heading + shuffle.turn * share(ratio),
+          pitch - rise(index, ratio),
+        );
     };
   }
   const rise: number =

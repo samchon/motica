@@ -1,4 +1,5 @@
 import type { IAutoMoviePhysicalCoupledTargetFit } from "./IAutoMoviePhysicalCoupledTargetFit";
+import type { IAutoMoviePhysicalFrame } from "./IAutoMoviePhysicalFrame";
 import type { IAutoMoviePhysicalSimulationInput } from "./IAutoMoviePhysicalSimulationInput";
 import type { IAutoMoviePhysicsCache } from "./IAutoMoviePhysicsCache";
 
@@ -59,4 +60,16 @@ export interface IAutoMoviePhysicalSimulation {
    * intentionally differ from the original authored goal.
    */
   trackingAt(t: number): IAutoMoviePhysicalSimulationInput.IDiagnostic[];
+}
+
+export namespace IAutoMoviePhysicalSimulation {
+  /** Read-only fixed frames completed before a recoverable constraint failure. */
+  export interface IPrefix {
+    /** Fixed steps per second. */
+    readonly rate: number;
+    /** Time of the last completed frame, in local seconds. */
+    readonly end: number;
+    /** Displayed frames through that instant, including frame zero. */
+    readonly frames: readonly IAutoMoviePhysicalFrame[];
+  }
 }

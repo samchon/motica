@@ -25,15 +25,13 @@ export namespace AutoMovieArchetypeTableware {
    *   `tableware`.
    * @param seed Numeric seed for an omitted model or band value. Omit it for
    *   the side plate, 27 cm serving platter or recorded saucer.
-   * @returns The slab with `top` at full height, rim pinches at opposite X
-   *   edges and a downward `underside` at its base.
-   * @throws {AutoMovieArchetypeRefusal} If the shape, model or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.edges and a downward `underside` at its base.
+
    */
   export function create(
     params: AutoMovieArchetypeTableware.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTableware.Affordance,
     AutoMovieArchetypeTableware.Dimension
   > {

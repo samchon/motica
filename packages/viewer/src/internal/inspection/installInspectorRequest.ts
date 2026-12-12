@@ -1,5 +1,6 @@
 import type {
   IAutoMovieCapturePlanRequest,
+  IAutoMovieConstraintError,
   IAutoMovieMark,
 } from "@automovie/interface";
 import { AutoMovieRenderDraw } from "@automovie/render";
@@ -8,11 +9,15 @@ import type { IInspectorLive } from "./IInspectorLive";
 import { inspectInspectorRequest } from "./inspectInspectorRequest";
 
 /**
- * Install a request's inspection on the mount's subject with the marks of the
- * placed second; when the scene refuses it, install the applied request again,
- * so the preceding inspection stays in force, and hand the refusal to
- * `refused`.
- * Returns: Whether the request's own inspection was installed.
+ * Install a request's inspection on the mount's subject.
+ *
+ * The inspection carries the placed second's marks. When the scene refuses it,
+ * the applied request is installed again, so the preceding inspection stays in
+ * force, and the refusal goes to `refused`.
+ *
+ * @param props The mount's live state, the request, the placed second, its
+ *   trail marks and the refusal handler.
+ * @returns Whether the request's own inspection was installed.
  */
 export function installInspectorRequest(
   props: IInstallInspectorRequestProps,
@@ -24,6 +29,7 @@ export function installInspectorRequest(
       : AutoMovieRenderDraw.prepareInspectionMarks(
           now.instance,
           props.request.inspection,
+          props.reportMarkFindings,
         );
   const marks: readonly IAutoMovieMark[] | undefined = readMarks?.(
     props.seconds,
@@ -77,6 +83,9 @@ interface IInstallInspectorRequestProps {
 
   /** World trail marks at the same settled second. */
   trailMarks?: readonly IAutoMovieMark[];
+
+  /** Observe original mark failures alongside the marks that were placed. */
+  reportMarkFindings?: (findings: readonly IAutoMovieConstraintError[]) => void;
 
   /**
    * Told the refusal's error when the request is refused.

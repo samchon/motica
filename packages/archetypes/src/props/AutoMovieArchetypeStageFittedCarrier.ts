@@ -14,13 +14,11 @@ export namespace AutoMovieArchetypeStageFittedCarrier {
    * display clears the mouth. The "belt" hook faces the wearer along −X.
    *
    * @param params A generated padded display model and optional carrier id.
-   * @returns The carrier and its model-space contact frames, in metres.
-   * @throws {AutoMovieArchetypeRefusal} If the display model or the proposed
-   *   identity cannot be fitted.
+   * @returns The carrier with its model-space contacts, or findings about the display and identity.
    */
   export function create(
     params: AutoMovieArchetypeStageFittedCarrier.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageFittedCarrier.Affordance,
     AutoMovieArchetypeStageFittedCarrier.Dimension
   > {
@@ -49,8 +47,9 @@ export namespace AutoMovieArchetypeStageFittedCarrier {
   /** The separately modelled padded display and carrier identity. */
   export interface IParams {
     /** The generated digital display that fits this carrier. */
-    display: ReturnType<
-      typeof AutoMovieArchetypeStageTwoHandedSwordProp.create
+    display: AutoMovieArchetype<
+      AutoMovieArchetypeStageTwoHandedSwordProp.Affordance,
+      AutoMovieArchetypeStageTwoHandedSwordProp.Dimension
     >;
     /** The carrier model's own id, distinct from the display's id. */
     id?: string;

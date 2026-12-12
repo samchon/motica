@@ -1,4 +1,4 @@
-import type { IAutoMovieMesh, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieMesh, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { solidSplitSplitByPlane } from "../internal/solid-split/solidSplitSplitByPlane";
 
@@ -39,12 +39,14 @@ export namespace AutoMovieEngineSolidSplit {
    *
    * @param mesh A closed rigid surface in metres.
    * @param plane A point and nonzero normal for the cutting plane.
-   * @returns The solids on either side of the plane in source coordinates.
-   * @throws Error for unsupported topology, a plane on a source vertex, or
-   * an unrepresentable section or output solid.
+   * @returns The solids on either side of the plane in source coordinates and
+   * the findings for any refusal. A closed half can survive an invalid opposite half.
    * @see https://doi.org/10.5220/0006097201870194 §§4.2–4.5
    */
-  export function splitByPlane(mesh: IAutoMovieMesh, plane: IPlane): ISplit {
+  export function splitByPlane(
+    mesh: IAutoMovieMesh,
+    plane: IPlane,
+  ): IAutoMovieResult<ISplit, IAutoMovieGeometryError, ISplit | null> {
     return solidSplitSplitByPlane(mesh, plane);
   }
 }

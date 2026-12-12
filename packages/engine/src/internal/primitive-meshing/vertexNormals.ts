@@ -1,8 +1,14 @@
-/*
+import type { IAutoMovieVector3 } from "@automovie/interface";
+
+/**
  * Normalized sum of the area-weighted normals of the triangles around each
- * vertex.
+ * vertex. A caller may supply the normal for vertices outside its triangles.
  */
-export function vertexNormals(positions: number[], indices: number[]): number[] {
+export function vertexNormals(
+  positions: number[],
+  indices: number[],
+  unusedVertexNormal?: IAutoMovieVector3,
+): number[] {
   const normals: number[] = new Array<number>(positions.length).fill(0);
   for (let index: number = 0; index < indices.length; index += 3) {
     const a: number = indices[index]! * 3;
@@ -29,9 +35,15 @@ export function vertexNormals(positions: number[], indices: number[]): number[] 
       normals[index + 1]!,
       normals[index + 2]!,
     );
-    normals[index] /= length;
-    normals[index + 1] /= length;
-    normals[index + 2] /= length;
+    if (length === 0 && unusedVertexNormal !== undefined) {
+      normals[index] = unusedVertexNormal.x;
+      normals[index + 1] = unusedVertexNormal.y;
+      normals[index + 2] = unusedVertexNormal.z;
+    } else {
+      normals[index] /= length;
+      normals[index + 1] /= length;
+      normals[index + 2] /= length;
+    }
   }
   return normals;
 }

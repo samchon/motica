@@ -68,7 +68,7 @@ export namespace AutoMovieEngineSolidRailSolve {
     width: number,
     steps: number,
     rounding: number,
-  ): [number, number] | null {
+  ): ReturnType<typeof solidRailSolveSection> {
     return solidRailSolveSection(
       surface,
       start,

@@ -13,13 +13,14 @@ import { drawPracticalLightConstruction } from "./drawPracticalLightConstruction
 export function pendantPracticalLightConstruction(
   params: Omit<AutoMovieArchetypeLight.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<PracticalLightConstructionPendantContact, AutoMovieArchetypeLight.Dimension> {
-  const { builder, d }: ReturnType<typeof drawPracticalLightConstruction<PracticalLightConstructionPendantContact>> =
-    drawPracticalLightConstruction<PracticalLightConstructionPendantContact>(
-      "pendant",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<PracticalLightConstructionPendantContact, AutoMovieArchetypeLight.Dimension> {
+  const admitted = drawPracticalLightConstruction<PracticalLightConstructionPendantContact>(
+    "pendant",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   // A shade whose mouth faces down, hanging on its cord from the hook at the origin.
   const drop: number = d.cord!;
   const mouth: number = -drop - d.height!;
@@ -74,5 +75,5 @@ export function pendantPracticalLightConstruction(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

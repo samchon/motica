@@ -5,6 +5,7 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { BedConstructionHospitalContact } from "./BedConstructionHospitalContact";
 import { drawBedConstruction } from "./drawBedConstruction";
 import { hospitalCareBedConstruction } from "./hospitalCareBedConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual}, ${expected} expected`);
@@ -12,7 +13,7 @@ function near(actual: number, expected: number, label: string): void {
 
 /** A GoBed II with its litter at 0.5 m: a 0.91 m by 2.13 m surface, 1.016 m overall, a 0.15 m Isoflex mattress and 0.22 m siderails. */
 function hospital() {
-  const { builder, d } = drawBedConstruction<BedConstructionHospitalContact>("hospital", { litter: 0.5 }, 3);
+  const { builder, d } = requireArchetypeFixture(drawBedConstruction<BedConstructionHospitalContact>("hospital", { litter: 0.5 }, 3));
   hospitalCareBedConstruction(builder, d);
   return builder.build(200);
 }

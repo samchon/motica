@@ -8,6 +8,9 @@ import { PROJECTILE_MODELS } from "./PROJECTILE_MODELS";
 import { PROJECTILE_UNITS } from "./PROJECTILE_UNITS";
 import { STAGE_TOKEN_NAMES } from "./STAGE_TOKEN_NAMES";
 import type { StageTokenConstructionBuild } from "./StageTokenConstructionBuild";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Resolve an inert digital display token.
@@ -20,25 +23,27 @@ import type { StageTokenConstructionBuild } from "./StageTokenConstructionBuild"
  *   dimensions.
  * @param params The model choice, admitted dimensions and scene identifier.
  * @param seed Uses the original named draw session to resolve omitted settings.
- * @returns The digital model and its authored contact frames.
- * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue profile
- *   cannot use.
+ * @returns The admitted digital model or authored input findings.
  */
 export function buildStageTokenConstruction(
   kind: AutoMovieArchetypeProjectile.Kind,
   params: Omit<AutoMovieArchetypeProjectile.IParams, "kind">,
   seed: number | undefined,
   build: StageTokenConstructionBuild,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeProjectile.Affordance,
   AutoMovieArchetypeProjectile.Dimension
 > {
+  if (!Object.hasOwn(PROJECTILE_BANDS, kind))
+    return refuseArchetypeVariant("projectile", "kind", kind, PROJECTILE_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeProjectile.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeProjectile.Dimension>(
       "projectile",
       PROJECTILE_UNITS,
       seed,
       params,
+      errors,
     );
 
   // An arrow, a bolt and a round shot are each one read object whole; a band is drawn only for a figure its object does not give.
@@ -52,6 +57,7 @@ export function buildStageTokenConstruction(
     ...draw.dimensions(PROJECTILE_BANDS[kind], PROJECTILE_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
 
   // A stone's diameter is the sphere its drawn mass fills at its drawn specific gravity, water being 1000 kg per cubic metre: derived, not drawn.
   if (kind === "stone")
@@ -76,5 +82,5 @@ export function buildStageTokenConstruction(
     name: STAGE_TOKEN_NAMES[kind],
     draw,
   });
-  return build(builder, d, model.name);
+  return { success: true, value: build(builder, d, model.name) };
 }

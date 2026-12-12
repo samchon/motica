@@ -1,14 +1,17 @@
 import type {
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
   IAutoMovieSingularDecomposition,
   IAutoMovieSolvePhysicalTargetStep,
 } from "@automovie/interface";
 
 import { decomposeSingularMatrix } from "../dense-linear-algebra/matrixReduction";
 import { PHYSICAL_SINGULAR_BUDGET } from "../physical-singular-budget/PHYSICAL_SINGULAR_BUDGET";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 
 export function solvePhysicalTargetStep(
   input: IAutoMovieSolvePhysicalTargetStep.IInput,
-): number[] {
+): IAutoMovieResult<number[], IAutoMoviePhysicalSimulationError, null> {
   /*
    * Damped least-squares target update with an active set at box boundaries.
    * Re-solve on free columns when a bound coordinate requests outward travel;
@@ -26,17 +29,18 @@ export function solvePhysicalTargetStep(
         column.length !== input.errors.length,
     ) ||
     input.coordinates.some(
-      (coordinate: {
-        value: number;
-        minimum: number;
-        maximum: number;
-      }): boolean =>
+      (coordinate): boolean =>
         coordinate.minimum > coordinate.maximum ||
         coordinate.value < coordinate.minimum ||
         coordinate.value > coordinate.maximum,
     )
   )
-    throw new Error("Invalid bounded physical target step");
+    return refusePhysicalSimulation({
+      kind: "target", path: "$input", value: input,
+      expected: "nonempty residuals, at most 64 columns, matching coordinate and row counts, positive damping, and coordinates within ordered bounds",
+      reason: "The bounded physical target step cannot be solved from these rows and coordinates.",
+      fix: "Compare the residual and coordinate dimensions, damping and limits with the requested solve.",
+    });
   let free: number[] = input.coordinates
     .map((_: unknown, index: number): number => index)
     .filter(
@@ -89,8 +93,8 @@ export function solvePhysicalTargetStep(
           delta[index]! <= 0)
       );
     });
-    if (retained.length === free.length) return delta;
+    if (retained.length === free.length) return { success: true, value: delta };
     free = retained;
   }
-  return delta.fill(0);
+  return { success: true, value: delta.fill(0) };
 }

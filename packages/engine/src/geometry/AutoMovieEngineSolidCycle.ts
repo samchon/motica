@@ -96,7 +96,7 @@ export namespace AutoMovieEngineSolidCycle {
     u: number,
     v: number,
     period: number | undefined,
-  ): boolean {
+  ): ReturnType<typeof solidCycleHeld> {
     return solidCycleHeld(cycle, u, v, period);
   }
 
@@ -129,7 +129,7 @@ export namespace AutoMovieEngineSolidCycle {
     u: number,
     v: number,
     period: number | undefined,
-  ): boolean {
+  ): ReturnType<typeof solidCycleRead> {
     return solidCycleRead(cycle, u, v, period);
   }
 
@@ -141,7 +141,7 @@ export namespace AutoMovieEngineSolidCycle {
   export function prepare(
     cycle: Pick<IAutoMovieSolidCycle.ICycle, "kind" | "chart" | "along">,
     period: number | undefined,
-  ): (u: number, v: number) => boolean {
+  ): ReturnType<typeof solidCyclePrepare> {
     return solidCyclePrepare(cycle, period);
   }
 

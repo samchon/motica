@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { createBathtubArchetype } from "./createBathtubArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A 60 by 30 in alcove bath with a 14 in rim.
 const INCH: number = 0.0254;
@@ -15,7 +16,7 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 }
 
 test("draws the alcove bath's 60 in length, 30 to 30.25 in width and 14 in rim", (): void => {
-  const bath = createBathtubArchetype({}, 3);
+  const bath = requireArchetypeFixture(createBathtubArchetype({}, 3));
   for (const [dimension, inches] of [
     [bath.dimensions.length, 60],
     [bath.dimensions.rim, 14],
@@ -26,7 +27,7 @@ test("draws the alcove bath's 60 in length, 30 to 30.25 in width and 14 in rim",
 });
 
 test("offers the front rim and its step-over edge along the whole length at the rim's height", (): void => {
-  const bath = createBathtubArchetype({}, 3);
+  const bath = requireArchetypeFixture(createBathtubArchetype({}, 3));
   const width: number = bath.dimensions.width ?? Number.NaN;
   for (const id of ["rim", "edge"] satisfies ("rim" | "edge")[]) {
     const ledge = bath.affordance(id);
@@ -36,7 +37,7 @@ test("offers the front rim and its step-over edge along the whole length at the 
 });
 
 test("seats a bather on the well floor below the rim, the back against the -X end wall", (): void => {
-  const bath = createBathtubArchetype({}, 3);
+  const bath = requireArchetypeFixture(createBathtubArchetype({}, 3));
   const bottom = bath.affordance("bottom");
   const seat = bath.affordance("seat");
   assert.equal(bottom.kind, "surface");

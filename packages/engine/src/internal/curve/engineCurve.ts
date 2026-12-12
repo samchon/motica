@@ -22,6 +22,7 @@ export { planLocalHermite64 } from "./engineCurve/planLocalHermite64";
 export { prepareBicubicAtlasBoundary64 } from "./engineCurve/prepareBicubicAtlasBoundary64";
 export { prepareContourBoundaries64 } from "./engineCurve/prepareContourBoundaries64";
 export { prepareContourDocument64 } from "./engineCurve/prepareContourDocument64";
+export { realizeContourLoft64 } from "./engineCurve/realizeContourLoft64";
 export { refineContourInteractions64 } from "./engineCurve/refineContourInteractions64";
 export { rootsCubicBernstein64 } from "./engineCurve/rootsCubicBernstein64";
 export { sampleContourRing64 } from "./engineCurve/sampleContourRing64";

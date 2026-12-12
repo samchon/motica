@@ -10,9 +10,10 @@ import { drawScenicContainerConstruction } from "./drawScenicContainerConstructi
 export function openCrateScenicContainerConstruction(
   params: Omit<ICreateScenicContainerParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<"inside", CreateScenicContainerDimension> {
-  const { builder, dimensions }: ReturnType<typeof drawScenicContainerConstruction<"inside">> =
-    drawScenicContainerConstruction<"inside">("moldedCrate", params, seed);
+): AutoMovieArchetype.IConstruction<"inside", CreateScenicContainerDimension> {
+  const admitted = drawScenicContainerConstruction<"inside">("moldedCrate", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, dimensions } = admitted.value;
   const {
     width,
     depth,
@@ -20,5 +21,5 @@ export function openCrateScenicContainerConstruction(
     mass,
   }: Record<CreateScenicContainerDimension, number> = dimensions;
   crate(builder, width, depth, height);
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

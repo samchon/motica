@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -13,7 +13,7 @@ import {
 } from "../../math/index";
 import { AutoMovieEngineMotionBallistic } from "../../motion/AutoMovieEngineMotionBallistic";
 import type { AutoMovieEngineMotionJet } from "../../motion/AutoMovieEngineMotionJet";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { IAxialMotion } from "./IAxialMotion";
 import type { IAxialState } from "./IAxialState";
 import type { IReversePulse } from "./IReversePulse";
@@ -25,10 +25,10 @@ export function jetPrepare(
   props: AutoMovieEngineMotionJet.IProps,
   reverseAt: (number) | undefined,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionJet.IPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionJet.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionJet.IPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionJet.RefusalKind> {
   const { start, count, period, drag, closing, density = 1000 } = props;
-  function refuse(type: AutoMovieEngineMotionJet.RefusalKind, axis: string, value: number, fix: string): IAutoMovieEngineRefusal<AutoMovieEngineMotionJet.RefusalKind> {
+  function refuse(type: AutoMovieEngineMotionJet.RefusalKind, axis: string, value: number, fix: string): IKernelRefusal<AutoMovieEngineMotionJet.RefusalKind> {
     return { success: false, type, axis, value, feasible: null, fix };
   }
   for (const axis of ["radius", "depth", "opening", "period", "mass"] as const)

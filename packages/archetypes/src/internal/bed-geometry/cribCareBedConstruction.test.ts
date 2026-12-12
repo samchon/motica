@@ -5,6 +5,7 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { BedConstructionCribContact } from "./BedConstructionCribContact";
 import { cribCareBedConstruction } from "./cribCareBedConstruction";
 import { drawBedConstruction } from "./drawBedConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 
@@ -14,11 +15,11 @@ function near(actual: number, expected: number, label: string): void {
 
 /** A full-size crib at the nominal 28 in by 52 3/8 in interior, its rails 35 in up, the support 26 in under them and a 6 in mattress. */
 function crib() {
-  const { builder, d } = drawBedConstruction<BedConstructionCribContact>(
+  const { builder, d } = requireArchetypeFixture(drawBedConstruction<BedConstructionCribContact>(
     "crib",
     { width: 28 * INCH, length: (52 + 3 / 8) * INCH },
     2,
-  );
+  ));
   cribCareBedConstruction(builder, d);
   return builder.build(25);
 }

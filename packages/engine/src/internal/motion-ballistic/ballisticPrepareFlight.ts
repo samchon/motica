@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieProjectile,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -8,7 +8,7 @@ import type {
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionBallistic } from "../../motion/AutoMovieEngineMotionBallistic";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { copyFlightBoundary } from "./copyFlightBoundary";
 import { prepareFlightAttitude } from "./prepareFlightAttitude";
 import { prepareFree } from "./prepareFree";
@@ -20,8 +20,8 @@ import { refuseFlight } from "./refuseFlight";
 export function ballisticPrepareFlight(
   input: AutoMovieEngineMotionBallistic.IFlightLegInput,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBallistic.IFlightLeg>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionBallistic.FlightLegRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionBallistic.IFlightLeg, never>
+  | IKernelRefusal<AutoMovieEngineMotionBallistic.FlightLegRefusal> {
   const { projectile, radius, scope }: AutoMovieEngineMotionBallistic.IFlightLegInput = input;
   const time: number = input.time ?? scope.start;
   const scale: number = input.placement?.scale ?? 1;

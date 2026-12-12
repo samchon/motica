@@ -4,24 +4,26 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { HumanFootRotation } from "../foot-support/HumanFootRotation";
 import { humanFootHeadingPitch } from "../foot-support/humanFootHeadingPitch";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { prepareLiveHumanLegGoal as prepareHumanLegGoal } from "../pool-transitions/prepareLiveHumanLegGoal";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import type { ITurning } from "./ITurning";
 import { prepareSplit } from "./prepareSplit";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * A planted foot turned about one sole socket, as a leg track keyed in the
@@ -41,17 +43,17 @@ export function turned<Instant extends string>(
     | IAutoMovieMotionHumanFoot.IRock<Instant>
     | IAutoMovieMotionHumanFoot.IPivot<Instant>,
   turning: ITurning,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const foot: IAutoMovieMotionHumanEntryState.IFoot =
     props.side === "left" ? context.entry.feet.left : context.entry.feet.right;
   if (!foot.planted)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "base",
       axis: "side",
       value: props.side,
       reason: `the ${props.side} foot does not enter planted`,
       fix: "plant the foot first (the base or Foot.plant) or turn the other foot",
-    });
+    }], 0, foot.ankle);
   const offset: IAutoMovieVector3 = prepareHumanFootOffset(
     context.body,
     props.side,
@@ -102,48 +104,42 @@ export function turned<Instant extends string>(
       );
     },
   );
-  return prepareHumanPart({
-    tracks: [
-      prepareHumanLimbTrack({
-        body: context.body,
-        limb: `${props.side}Leg`,
-        start: stops[0]!,
-        end: stops[stops.length - 1]!,
-        command: turning.command,
-        ...(context.work === undefined ? {} : { work: context.work }),
-        keys: times.map(
-          (at: {
-            type: "stop" | "pass";
-            time: number;
-          }): IHumanLimbKey => {
-            const added: number = turning.turn(at.time);
-            const rotation: IAutoMovieQuaternion = HumanFootRotation(
-              attitude.heading + (turning.axis === "heading" ? added : 0),
-              attitude.pitch +
-                (turning.axis === "pitch" ? added : (turning.pitch?.(at.time) ?? 0)),
-            );
-            return {
-              type: at.type,
-              time: at.time,
-              goal: {
-                ...leg(
-                  context.entry.posture,
-                  {
-                    rotation,
-                    ankle: AutoMovieEngineVector3.subtract(
-                      socket,
-                      AutoMovieEngineQuaternion.rotateVector(rotation, offset),
-                    ),
-                  },
-                  true,
-                ),
+  const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
+    body: context.body,
+    limb: `${props.side}Leg`,
+    start: stops[0]!,
+    end: stops[stops.length - 1]!,
+    command: turning.command,
+    ...(context.work === undefined ? {} : { work: context.work }),
+    keys: times.map(
+      (at: (typeof times)[number]): IHumanLimbKey => {
+        const added: number = turning.turn(at.time);
+        const rotation: IAutoMovieQuaternion = HumanFootRotation(
+          attitude.heading + (turning.axis === "heading" ? added : 0),
+          attitude.pitch +
+            (turning.axis === "pitch" ? added : (turning.pitch?.(at.time) ?? 0)),
+        );
+        return {
+          type: at.type,
+          time: at.time,
+          goal: {
+            ...leg(
+              context.entry.posture,
+              {
                 rotation,
+                ankle: AutoMovieEngineVector3.subtract(
+                  socket,
+                  AutoMovieEngineQuaternion.rotateVector(rotation, offset),
+                ),
               },
-              pose: context.entry.pose,
-            };
+              true,
+            ),
+            rotation,
           },
-        ),
-      }),
-    ],
+          pose: context.entry.pose,
+        };
+      },
+    ),
   });
+  return track.success ? { ...track, value: prepareHumanPart({ tracks: [track.value] }) } : track;
 }

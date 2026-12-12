@@ -3,7 +3,6 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieChannel,
   IAutoMovieClip,
-  IAutoMovieClipChannelGate,
   IAutoMovieConstraintViolation,
   IAutoMovieTrack,
 } from "@automovie/interface";
@@ -30,7 +29,7 @@ function clip(duration: number, tracks: IAutoMovieTrack[]): IAutoMovieClip {
 
 function check(
   value: IAutoMovieClip,
-  channelGate?: IAutoMovieClipChannelGate,
+  channelGate?: Parameters<typeof validateClipArtifact>[3],
 ): IAutoMovieConstraintViolation[] {
   const violations: IAutoMovieConstraintViolation[] = [];
   validateClipArtifact(value, "$c", violations, channelGate);

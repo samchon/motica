@@ -13,9 +13,17 @@ export interface IAutoMovieMotionLeadSlack {
   /** The hand's claim on the line's held run (role `lead`). */
   claim: IAutoMovieMotionSlot.IClaim;
 
-  /** The line's length from hand to site, metres, positive. */
+  /**
+   * The line's length from hand to site, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   length: number;
 
-  /** The station kept behind the hand along its path, metres, positive. */
+  /**
+   * The station kept behind the hand along its path, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   distance: number;
 }

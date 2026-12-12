@@ -6,9 +6,9 @@ import {
 import type {
   IAutoMovieMotionCycle,
   IAutoMovieMotionLegged,
-  IAutoMovieMotionLeggedFailure,
   IAutoMovieMotionTrajectory,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
 
 import { type ILeggedTableSlot } from "../leggedTable-operations/ILeggedTableSlot";
 import { prepareLeggedTableCall } from "../leggedTable-operations/prepareLeggedTableCall";
@@ -35,7 +35,7 @@ import { shiftLeggedStride } from "./shiftLeggedStride";
  */
 export function planLeggedStrides<Gait extends string, Effector extends string>(
   props: ILeggedStridesProps<Gait, Effector>,
-): ILeggedStride<Gait>[] | IAutoMovieMotionLeggedFailure {
+): ILeggedStride<Gait>[] | ILeggedRefusal {
   const { reading, trajectory, profile } = props;
   const order: readonly Gait[] = reading.table.order;
   const cueStarts: number[] = props.cues.map(
@@ -77,8 +77,25 @@ export function planLeggedStrides<Gait extends string, Effector extends string>(
     const duties: ReturnType<typeof prepareLeggedTableDuties> =
       prepareLeggedTableDuties(reading, gait);
     if (!duties.success) return duties;
+    const prepared = AutoMovieEngineMotionCycle.prepareFromDistance({
+      name: gait,
+      profile,
+      strides: readLeggedTableStrides(reading, gait),
+    });
+    if (!prepared.success) {
+      const finding = prepared.errors[0]!;
+      return {
+        success: false,
+        axis: `gait.${gait}.${finding.axis}`,
+        value: finding.value,
+        feasible: finding.feasible?.kind === "range" ? finding.feasible : null,
+        reason: finding.reason,
+        fix: finding.fix,
+        findings: prepared.errors,
+      };
+    }
     readers.push({
-      clock: clock(gait),
+      clock: prepared.value,
       departure: prepareLeggedStrideDeparture(reading, gait),
       rows: {
         left: prepareLeggedTableRow(reading, gait, "left", duties.value),
@@ -86,13 +103,6 @@ export function planLeggedStrides<Gait extends string, Effector extends string>(
       },
       leaded: readLeggedTableLead(reading, gait),
       admit: prepareLeggedStrideAdmit(reading, gait),
-    });
-  }
-  function clock(gait: Gait): IAutoMovieMotionCycle.IPlannedDistance {
-    return AutoMovieEngineMotionCycle.prepareFromDistance({
-      name: gait,
-      profile,
-      strides: readLeggedTableStrides(reading, gait),
     });
   }
   const { share }: ReturnType<
@@ -160,7 +170,7 @@ export function planLeggedStrides<Gait extends string, Effector extends string>(
     const lead: IAutoMovieMotionLegged.Lead = prepared.leaded
       ? (props.cues[cue]?.lead ?? props.lead(state.distance))
       : "left";
-    const refused: IAutoMovieMotionLeggedFailure | null = prepared.admit(
+    const refused: ILeggedRefusal | null = prepared.admit(
       state,
       cue,
     );

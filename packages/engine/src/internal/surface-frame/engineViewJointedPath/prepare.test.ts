@@ -1,6 +1,8 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieViewJointedPath } from "@automovie/interface";
+import type { IAutoMovieViewJointedPath, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { prepare } from "./prepare";
@@ -30,7 +32,7 @@ void test("prepares lengths, unit directions and a dated straight turn", (): voi
 });
 
 void test("sets a right-angle turn back symmetrically about its centre", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> = prepare(
+  const result: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> = prepare(
     [
       [0, 0, 0],
       [10, 0, 0],
@@ -48,54 +50,54 @@ void test("sets a right-angle turn back symmetrically about its centre", (): voi
 });
 
 void test("refuses a malformed path with its diagnostic", (): void => {
-  assert.deepEqual(prepare([[0, 0, 0]], []), { success: false, reason: "1 centres, at least two needed" });
+  assert.deepEqual(readGeometryRefusal(prepare([[0, 0, 0]], [])), "1 centres, at least two needed");
   assert.deepEqual(
-    prepare(
+    readGeometryRefusal(prepare(
       [
         [0, 0, 0],
         [1, 0, 0],
         [2, 0, 0],
       ],
       [],
-    ),
-    { success: false, reason: "0 half lengths for 1 interior centres" },
+    )),
+    "0 half lengths for 1 interior centres",
   );
   assert.deepEqual(
-    prepare(
+    readGeometryRefusal(prepare(
       [
         [0, 0, 0],
         [0, 0, 0],
       ],
       [],
-    ),
-    { success: false, reason: "centres 0 and 1 have no positive separation without overflow" },
+    )),
+    "centres 0 and 1 have no positive separation without overflow",
   );
   assert.deepEqual(
-    prepare(
+    readGeometryRefusal(prepare(
       [
         [0, 0, 0],
         [1, 0, 0],
         [0, 0, 0],
       ],
       [1],
-    ),
-    { success: false, reason: "segments 0 and 1 are opposite" },
+    )),
+    "segments 0 and 1 are opposite",
   );
   assert.deepEqual(
-    prepare(
+    readGeometryRefusal(prepare(
       [
         [0, 0, 0],
         [1, 0, 0],
         [1, 1, 0],
       ],
       [0],
-    ),
-    { success: false, reason: "half length 0 at centre 1 must be nonnegative, and positive for a nonzero turn" },
+    )),
+    "half length 0 at centre 1 must be nonnegative, and positive for a nonzero turn",
   );
 });
 
 void test("refuses set-backs that overrun a segment", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> = prepare(
+  const result: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> = prepare(
     [
       [0, 0, 0],
       [1, 0, 0],
@@ -104,5 +106,5 @@ void test("refuses set-backs that overrun a segment", (): void => {
     [5],
   );
   if (result.success) assert.fail("an overrun turn is admitted");
-  assert.match(result.reason, /overrun segment 0 of length 1$/);
+  assert.match(readGeometryFailureReason(result), /overrun segment 0 of length 1$/);
 });

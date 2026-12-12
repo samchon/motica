@@ -13,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanHandParentReadSection } from "./humanHandParentReadSection";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Solve actual normal-plane roots and preserve whole scalar/frame jets or
@@ -74,7 +75,7 @@ export function humanHandParentReadLocate(
       parent.source,
       station,
     );
-    if (!valuesResult.success) throw new Error(valuesResult.reason);
+    if (!valuesResult.success) throw new Error(humanResultReason(valuesResult));
     const values = valuesResult.value;
     let zero: boolean = false;
     if (!values.extents.every((extent: number): boolean => extent > 0)) {

@@ -5,7 +5,7 @@ import type {
   IAutoMovieSoftBodyDomain,
   IAutoMovieSoftFurnishing,
   IAutoMovieValidateSoftFurnishings,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { validateSoftFurnishings } from "./validateSoftFurnishings";
@@ -108,14 +108,14 @@ function props(
   return { environment, furnishings: [drape()], domains: [panel()], ...partial };
 }
 
-function refusals(validation: IAutoMovieValidation): [string, string][] {
+function refusals(validation: IAutoMovieConstraintValidation): [string, string][] {
   return validation.success
     ? []
-    : validation.violations.map((v) => [v.path, v.expected]);
+    : validation.errors.map((v) => [v.path, v.expected]);
 }
 
 test("admits a resolved furnishing whose held particles stay in its room", () => {
-  assert.deepEqual(validateSoftFurnishings(props()), { success: true });
+  assert.deepEqual(validateSoftFurnishings(props()), { success: true, value: null });
 });
 
 test("reports the first particle a held named state carries out of the room", () => {
@@ -123,11 +123,15 @@ test("reports the first particle a held named state carries out of the room", ()
     validateSoftFurnishings(props({ furnishings: [drape({ state: "drawn" })] })),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.furnishings[0].domain",
           expected: 'particle 1 of "panel" is held outside space "room"',
+          reason: 'particle 1 of "panel" is held outside space "room"',
+          fix: "Use a value for $input.furnishings[0].domain that meets the requirement (particle 1 of \"panel\" is held outside space \"room\")",
           value: { x: 3, y: 1, z: 0 },
           severity: "error",
         },
@@ -141,7 +145,7 @@ test("inspects no particle in a space without a volume or with a malformed rest"
   assert.equal(validateSoftFurnishings(props({ domains: [outside] })).success, false);
   assert.deepEqual(
     validateSoftFurnishings(props({ domains: [outside], furnishings: [drape({ space: "yard" })] })),
-    { success: true },
+    { success: true, value: null },
   );
   assert.deepEqual(
     refusals(validateSoftFurnishings(props({ domains: [panel({ rest: [0, 1, 0] })] }))).length > 0,
@@ -156,16 +160,16 @@ test("reports ownership duplicates unless they are prevalidated", () => {
   ]);
   assert.deepEqual(
     validateSoftFurnishings(props({ furnishings, domainOwnership: "prevalidated" })),
-    { success: true },
+    { success: true, value: null },
   );
 });
 
 test("re-paths each domain's own findings and refuses a duplicated domain id", () => {
   const broken: IAutoMovieSoftBodyDomain = panel({ mass: [1] });
-  const validation: IAutoMovieValidation = validateSoftFurnishings(
+  const validation: IAutoMovieConstraintValidation = validateSoftFurnishings(
     props({ domains: [panel(), broken], furnishings: [] }),
   );
-  const paths: string[] = validation.success ? [] : validation.violations.map((v) => v.path);
+  const paths: string[] = validation.success ? [] : validation.errors.map((v) => v.path);
   assert.equal(paths[0], "$input.domains[1].id");
   assert.ok(paths.length > 1);
   for (const path of paths.slice(1)) assert.ok(path.startsWith("$input.domains[1]"), path);

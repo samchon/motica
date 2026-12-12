@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieModelPart } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieModelPart } from "@automovie/interface";
 
 import { createJerseyBarrierArchetype } from "./createJerseyBarrierArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 1e-12;
 
-function box(barrier: ReturnType<typeof createJerseyBarrierArchetype>, id: string): { part: IAutoMovieModelPart; height: number; depth: number; bottom: number; top: number } {
+interface IBarrierSection {
+  part: IAutoMovieModelPart;
+  height: number;
+  depth: number;
+  bottom: number;
+  top: number;
+}
+
+function box(barrier: Extract<ReturnType<typeof createJerseyBarrierArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"], id: string): IBarrierSection {
   const part = barrier.parts.find((candidate) => candidate.id === id);
   assert.ok(part?.geometry.type === "primitive" && part.geometry.shape.type === "box" && part.transform !== null, id);
   const { height, depth } = part.geometry.shape;
@@ -15,7 +24,7 @@ function box(barrier: ReturnType<typeof createJerseyBarrierArchetype>, id: strin
 }
 
 test("stacks the curb, the 55-degree lower face and the upper face from the ground to the barrier's height", (): void => {
-  const barrier = createJerseyBarrierArchetype({}, 4);
+  const barrier = requireArchetypeFixture(createJerseyBarrierArchetype({}, 4));
   const { height, width, lowerFace, top } = barrier.dimensions;
   assert.ok(height !== undefined && width !== undefined && lowerFace !== undefined && top !== undefined);
   const curb = box(barrier, "curb");
@@ -32,7 +41,7 @@ test("stacks the curb, the 55-degree lower face and the upper face from the grou
 });
 
 test("stands on the top face along the barrier and weighs its mass per metre over its length", (): void => {
-  const barrier = createJerseyBarrierArchetype({}, 4);
+  const barrier = requireArchetypeFixture(createJerseyBarrierArchetype({}, 4));
   const { height, width, length, top, massPerMetre } = barrier.dimensions;
   assert.ok(height !== undefined && width !== undefined && length !== undefined && top !== undefined && massPerMetre !== undefined);
   const surface = barrier.affordances.find(({ id }) => id === "top");

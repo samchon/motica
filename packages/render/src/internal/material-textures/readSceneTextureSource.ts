@@ -16,47 +16,35 @@ import { extentOf } from "./extentOf";
 import { readTextureUploadFormat } from "./readTextureUploadFormat";
 
 /**
- * Observe positive two-dimensional decoded texture extents and current
- * supported upload declarations without changing image, sampling or GPU
- * state. Compressed, array/volume, depth, framebuffer and render-target
- * products remain unsupported or allocation-uncertain under this ordinary
- * decoded-image path. Manual mip data cannot certify native history.
+ * Observe a decoded texture's extent and supported upload declarations.
+ *
+ * The extent is two-dimensional, and the read changes no image, sampling or
+ * GPU state. Compressed, array, volume, depth, framebuffer and render-target
+ * textures report an unsupported format or an unknown allocation state on this
+ * decoded image path. Manual mip data cannot certify native upload history.
  *
  * The Source and Texture uuids, which Three assigns once per object, describe
- * their sharing in this host. Engine retains the sharing relation rather than
- * token spelling; current representation and upload-state metadata still
- * determine allocation equivalence.
+ * their sharing in this host. The engine keeps the sharing relation, not the
+ * token spelling; representation and upload-state metadata still decide
+ * allocation equivalence.
  *
- * Environment conversion reports configured and factory sampler intent
- * because sharp conversion can temporarily upload with another sampler
- * without a later version change. Current properties do not prove an old
- * native state was retired. Hosts retain previous upload phases until their
- * owning release/transition is observed; this read reports neither GLuint
- * count nor independent kernel storage.
+ * Environment conversion reports both the configured and the conversion
+ * sampler, because the conversion can upload with another sampler without a
+ * later version change. Current properties do not prove an earlier native
+ * state was retired, so hosts keep earlier upload phases until their owning
+ * release or transition is observed. The read reports neither a GL texture
+ * count nor kernel storage.
+ *
+ * @param asset The asset name the record and refusal carry.
+ * @param texture The host's texture.
+ * @returns The texture's extent, upload, sampler, colour space, identity and
+ *   mipmap facts.
+ * @throws When the texture has no decoded two-dimensional extent.
  */
 export function readSceneTextureSource(
   asset: string,
   texture: THREE.Texture,
 ): IAutoMovieRenderTextureSource {
-  /*
-   * Observe positive two-dimensional decoded texture extents and current
-   * supported upload declarations without changing image, sampling or GPU state.
-   * Compressed, array/volume, depth, framebuffer and render-target products
-   * remain unsupported or allocation-uncertain under this ordinary decoded-image
-   * path. Manual mip data cannot certify native history.
-   *
-   * The Source and Texture uuids, which Three assigns once per object, describe
-   * their sharing in this host. Engine retains the sharing relation rather than
-   * token spelling; current representation and upload-state metadata still
-   * determine allocation equivalence.
-   *
-   * Environment conversion reports configured and factory sampler intent because
-   * sharp conversion can temporarily upload with another sampler without a later
-   * version change. Current properties do not prove an old native state was
-   * retired. Hosts retain previous upload phases until their owning
-   * release/transition is observed; this read reports neither GLuint count nor
-   * independent kernel storage.
-   */
   // three reads a source's size from its own data: a raw texture's fields, a
   // video's frame size or an image's size, and zero for no image.
   const original: ITextureExtent | undefined = extentOf(texture);

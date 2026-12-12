@@ -4,6 +4,8 @@ import {
   AutoMovieEnginePlanarGeometry,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMoviePlanarPoint,
   IAutoMoviePropBox,
   IAutoMovieVector3,
@@ -24,7 +26,7 @@ export function prepareTube(
   project: Projection,
   offset: number,
   clothKeys: ReadonlyMap<number, readonly number[]>,
-): ITrouserTube {
+): IAutoMovieResult<ITrouserTube, IAutoMovieMotionError, null> {
   const origin: IAutoMoviePlanarPoint = { x: 0, y: 0 };
   const polygon: typeof AutoMovieEnginePlanarGeometry = AutoMovieEnginePlanarGeometry;
   let radius: number = Infinity;
@@ -50,7 +52,7 @@ export function prepareTube(
     }
     if (!polygon.pointInPolygon(origin, waist.map((index) => vertices[index]!)) ||
       !polygon.pointInPolygon(origin, cuff.map((index) => vertices[index]!)))
-      refuse("affordance", "opening", offset + time, "the selected cuff line must stay inside both openings");
+      return refuse("affordance", "opening", offset + time, "the selected cuff line must stay inside both openings");
     let margin: number = Infinity;
     for (const [i, face] of triangles.entries()) {
       const wall: IAutoMoviePropBox = walls[i]!;
@@ -71,7 +73,7 @@ export function prepareTube(
     prior = { vertices, margin };
   }
   if (radius <= AutoMovieEngineFilmTolerance.SITE)
-    refuse("affordance", "opening", radius, "the cloth walls leave no clear straight trouser passage");
+    return refuse("affordance", "opening", radius, "the cloth walls leave no clear straight trouser passage");
   const margin: number = AutoMovieEngineFilmTolerance.REFINEMENT;
   for (const wall of walls) {
     addToBox(wall, {
@@ -85,5 +87,5 @@ export function prepareTube(
       z: wall.max.z + margin,
     });
   }
-  return { min, max, radius, walls, triangles };
+  return { success: true, value: { min, max, radius, walls, triangles } };
 }

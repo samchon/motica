@@ -1,9 +1,10 @@
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionPortCurve,
   IAutoMovieConstructionPortLoop,
   IAutoMovieConstructionSplitBand,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { chartConstructionPortCurve } from "../internal/construction-port/chartConstructionPortCurve";
@@ -43,7 +44,7 @@ export namespace AutoMovieEngineConstructionPortCurve {
     loop: IAutoMovieConstructionPortLoop,
     count: number,
     period: number | undefined,
-  ): IAutoMovieResult<IAutoMovieConstructionPortCurve.ICurve> {
+  ): IAutoMovieResult<IAutoMovieConstructionPortCurve.ICurve, IAutoMovieGeometryError, null> {
     return curveConstructionPortCurve(loop, count, period);
   }
 
@@ -55,7 +56,7 @@ export namespace AutoMovieEngineConstructionPortCurve {
     child: IAutoMovieConstructionSplitBand.ISide,
     loop: readonly AutoMovieVector3Tuple[],
     kind: "angle" | "length",
-  ): IAutoMovieResult<number[]> {
+  ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
     return correspondenceConstructionPortCurve(child, loop, kind);
   }
 }

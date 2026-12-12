@@ -17,14 +17,12 @@ export namespace AutoMovieArchetypeCamel {
    *   reference, timing coordinate and equipment.
    * @param seed Without a fixed cohort, selects one whole Maur1-Maur5 mean;
    *   seedless construction retains the pooled mean.
-   * @returns The shared quadruped with one coarse identifying hump.
-   * @throws {AutoMovieArchetypeRefusal} For invalid mass, tempo or authored
-   *   equipment.
+   * @returns The camel or independent findings for its cohort, mass, timing and equipment.
    */
   export function create(
     params: AutoMovieArchetypeCamel.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     CreateCohortQuadrupedAffordance,
     AutoMovieArchetypeQuadrupedBody.Dimension
   > {

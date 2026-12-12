@@ -52,6 +52,8 @@ export namespace IAutoMovieMotionHumanLook {
     /**
      * How long the action lasts, seconds, positive; 0.6 s after `settled` when
      * absent.
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }

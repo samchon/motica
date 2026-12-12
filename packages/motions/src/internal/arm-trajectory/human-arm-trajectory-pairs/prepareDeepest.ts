@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 
 import {
-  prepareFixedArmCollisionSolid,
   prepareHumanArmShapeGap,
   type IPlacedHumanArmColliders,
 } from "../../arm-shape/HumanArmShapes";
@@ -117,9 +116,8 @@ export function prepareDeepest(
       k,
     );
     const exact: (index: number) => boolean = exactAt(k);
-    // A segment no human body carries is read exactly as a solid
-    // (`HumanArmTrajectoryOverlap.prepareEmbedded`), unless the hand rests on
-    // it, whose contact its probes read.
+    // External segments are read as solids by prepareEmbedded, including a
+    // target the arm holds.
     const near: readonly INear[] = c.reachable[a]![k]!.flatMap(
       (shape: number): INear[] => {
         if (exact(shape)) return [];
@@ -131,7 +129,7 @@ export function prepareDeepest(
             shape: s,
             box: prepareHumanArmShapeBoxDistance(s),
             bounds: certifies ? humanArmTrajectoryShapeBox(s) : undefined,
-            solid: certifies ? prepareFixedArmCollisionSolid(frame, shape) : undefined,
+            solid: certifies ? c.fixedSolid(s) : undefined,
             query: prepareHumanArmShapeGap(frame, shape),
           },
         ];

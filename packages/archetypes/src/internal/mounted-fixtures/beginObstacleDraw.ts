@@ -1,4 +1,9 @@
-import type { AutoMovieAcousticMaterial } from "@automovie/interface";
+import type {
+  AutoMovieAcousticMaterial,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
+
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 
 import type { AutoMovieArchetypeObstacle } from "../../architecture/AutoMovieArchetypeObstacle";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -8,6 +13,8 @@ import { OBSTACLE_BANDS } from "../outdoor-structures/OBSTACLE_BANDS";
 import { TIE_SIZES } from "../track-construction/TIE_SIZES";
 import type { IObstacleDrawObstacle } from "./IObstacleDrawObstacle";
 import { fixtureDrawObstacle } from "./fixtureDrawObstacle";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Admit a saved obstacle's section and length choices and draw its free
@@ -21,7 +28,7 @@ import { fixtureDrawObstacle } from "./fixtureDrawObstacle";
  * @param seed The seed for unresolved dimensions and choices.
  * @param acoustic Its acoustic class, which a composite declares.
  * @returns The dimensions and the builder awaiting the selected geometry.
- * @throws {AutoMovieArchetypeRefusal} For a model or dimension the given
+ * @throws {IAutoMovieArchetypeError} For a model or dimension the given
  *   profile cannot admit.
  */
 export function beginObstacleDraw<Id extends string>(
@@ -31,13 +38,17 @@ export function beginObstacleDraw<Id extends string>(
   params: Omit<AutoMovieArchetypeObstacle.IParams, "kind">,
   seed?: number,
   acoustic?: AutoMovieAcousticMaterial,
-): IObstacleDrawObstacle<Id> {
+): AutoMovieArchetype.IAdmission<IObstacleDrawObstacle<Id>> {
+  if (!Object.hasOwn(OBSTACLE_BANDS, kind))
+    return refuseArchetypeVariant("obstacle", "kind", kind, OBSTACLE_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeObstacle.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "obstacle",
       fixtureDrawObstacle,
       seed,
       params,
+      errors,
     );
   const section: Readonly<
     Partial<Record<AutoMovieArchetypeObstacle.Dimension, number>>
@@ -50,6 +61,7 @@ export function beginObstacleDraw<Id extends string>(
     ...section,
     ...length,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     Id,
     AutoMovieArchetypeObstacle.Dimension
@@ -60,5 +72,5 @@ export function beginObstacleDraw<Id extends string>(
     name,
     draw,
   });
-  return { builder, d };
+  return { success: true, value: { builder, d } };
 }

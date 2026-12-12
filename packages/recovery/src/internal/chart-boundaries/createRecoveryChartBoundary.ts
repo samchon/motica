@@ -4,8 +4,11 @@ import type {
   IAutoMovieCubicBezierCurve64,
   IAutoMoviePolylineFit,
   IAutoMovieRecoveryChartBoundary,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { fitRecoveryBezierPolyline } from "../polyline-fitting/fitRecoveryBezierPolyline";
 import { isReversedRecoveryWord } from "./isReversedRecoveryWord";
 
@@ -54,43 +57,50 @@ export function createRecoveryChartBoundary(
   const get: IAutoMovieRecoveryChartBoundary.IResult["get"] = (
     word: readonly string[],
     pointsMm: readonly Readonly<AutoMovieVector3Tuple>[],
-  ): IAutoMovieRecoveryChartBoundary.IFittedBoundary => {
+  ): ReturnType<IAutoMovieRecoveryChartBoundary.IResult["get"]> => {
+    function refuse(path: string, observed: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+      return refuseRecoveryAdmission(
+        path, observed,
+        "A complete private boundary with consistent physical observations and strict normalized phases.",
+        reason,
+        "Supply consistent private identities and distinct neighboring physical observations.",
+      );
+    }
     const length: number = word.length;
     if (
       length !== pointsMm.length ||
       length < 2 ||
       word.some((id: string): boolean => !id)
     )
-      throw new Error(
+      return refuse(
+        "$input.word", { word, observationCount: pointsMm.length },
         "A complete private boundary word and physical observations are required",
       );
     const reversed: boolean = isReversedRecoveryWord(word);
     const last: number = length - 1;
-    function registerCorner(i: number): string {
+    for (const i of [0, last]) {
       const id: string = word[i]!;
       const observed: Readonly<AutoMovieVector3Tuple> = pointsMm[i]!;
-      const previous: IRecoveryChartBoundaryPrevious | undefined =
-        corners.get(id);
+      const previous: Readonly<AutoMovieVector3Tuple> | undefined =
+        corners.get(id)?.point ?? (i === last && word[0] === id ? pointsMm[0] : undefined);
       if (
         previous &&
-        (previous.point[0] !== observed[0] ||
-          previous.point[1] !== observed[1] ||
-          previous.point[2] !== observed[2])
+        (previous[0] !== observed[0] || previous[1] !== observed[1] || previous[2] !== observed[2])
       )
-        throw new Error(
+        return refuse(
+          `$input.pointsMm[${i}]`, { id, previous, observed },
           "One private corner identity has conflicting physical observations",
         );
-      const corner: IRecoveryChartBoundaryCorner = previous ?? {
+    }
+    function registerCorner(i: number): string {
+      const id: string = word[i]!;
+      const corner: IRecoveryChartBoundaryCornersEntry = corners.get(id) ?? {
         id: `corner.${corners.size}`,
-        point: observed,
+        point: pointsMm[i]!,
       };
       corners.set(id, corner);
       return corner.id;
     }
-    const cornerIds: [string, string] = [
-      registerCorner(0),
-      registerCorner(last),
-    ];
     let value: Value | undefined = findBoundaryNode(
       word,
       reversed,
@@ -106,7 +116,8 @@ export function createRecoveryChartBoundary(
           stored[1] !== incoming[1] ||
           stored[2] !== incoming[2]
         )
-          throw new Error(
+          return refuse(
+            `$input.pointsMm[${reversed ? last - step : step}]`, { stored, incoming },
             "One private boundary identity has conflicting physical observations",
           );
       }
@@ -127,7 +138,8 @@ export function createRecoveryChartBoundary(
         const denominator: number = Math.hypot(...a) * Math.hypot(...b);
         // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
         if (denominator <= 0 || denominator === Infinity)
-          throw new Error(
+          return refuse(
+            `$input.pointsMm[${reversed ? last - i : i}]`, { adjacentLengthProduct: denominator },
             "A private boundary observation edge is collapsed or unrepresentable",
           );
         const cosine: number =
@@ -141,8 +153,8 @@ export function createRecoveryChartBoundary(
         )
           corners.push(i);
       }
-      const id: string = `boundary.${registrySize}`,
-        fit: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(
+      const id: string = `boundary.${registrySize}`;
+      const fitted: ReturnType<typeof fitRecoveryBezierPolyline> = fitRecoveryBezierPolyline(
           {
             name: id,
             pointsMm: points,
@@ -161,6 +173,18 @@ export function createRecoveryChartBoundary(
             accepted.push({ span, first, last, parameters });
           },
         );
+      if (!fitted.success)
+        return {
+          ...fitted,
+          value: null,
+          errors: fitted.errors.map((finding): IAutoMovieRecoveryError.IAdmission => {
+            const index: RegExpMatchArray | null = finding.path.match(/^\$input\.pointsMm\[(\d+)\]$/);
+            return index !== null && reversed
+              ? { ...finding, path: `$input.pointsMm[${last - Number(index[1])}]` }
+              : finding;
+          }),
+        };
+      const fit: IAutoMoviePolylineFit = fitted.value;
       const total: number = fit.curve.phaseIntervals.reduce(
         (sum: number, width: number): number => sum + width,
         0,
@@ -183,7 +207,8 @@ export function createRecoveryChartBoundary(
           (x: number, i: number): boolean => i > 0 && x <= parameters[i - 1]!,
         )
       )
-        throw new Error(
+        return refuse(
+          "$input.pointsMm", parameters,
           "The canonical boundary correspondence is not a strict normalized chart",
         );
       const canonicalIntervals: number[] = knots
@@ -225,32 +250,25 @@ export function createRecoveryChartBoundary(
       phaseIntervals: [...value.canonicalIntervals],
     };
     return {
-      id: value.id,
-      reversed,
-      corners: cornerIds,
-      fit: { ...value.fit, curve },
-      parameters: reversed
-        ? [...value.parameters].reverse().map((x: number): number => 1 - x)
-        : [...value.parameters],
-      knots,
-      canonicalCurve,
-      canonicalKnots: [...value.knots],
+      success: true,
+      value: {
+        id: value.id,
+        reversed,
+        corners: [registerCorner(0), registerCorner(last)],
+        fit: { ...value.fit, curve },
+        parameters: reversed
+          ? [...value.parameters].reverse().map((x: number): number => 1 - x)
+          : [...value.parameters],
+        knots,
+        canonicalCurve,
+        canonicalKnots: [...value.knots],
+      },
     };
   };
   return { get, size: (): number => registrySize };
 }
 
 interface IRecoveryChartBoundaryCornersEntry {
-  id: string;
-  point: Readonly<AutoMovieVector3Tuple>;
-}
-
-interface IRecoveryChartBoundaryPrevious {
-  id: string;
-  point: Readonly<AutoMovieVector3Tuple>;
-}
-
-interface IRecoveryChartBoundaryCorner {
   id: string;
   point: Readonly<AutoMovieVector3Tuple>;
 }

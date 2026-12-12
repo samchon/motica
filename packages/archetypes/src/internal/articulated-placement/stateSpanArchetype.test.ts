@@ -5,6 +5,8 @@ import type { IAutoMovieAffordance } from "@automovie/interface";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { stateSpanArchetype } from "./stateSpanArchetype";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const HAND: IAutoMovieAffordance = {
   id: "hand",
@@ -34,7 +36,7 @@ test("extends both overhangs before judging the slack", (): void => {
     from: { type: "affordance", affordance: "hand", overhang: 0.5 },
     to: { type: "affordance", affordance: "pin", overhang: 0.25 },
   };
-  assert.deepEqual(stateSpanArchetype("line", span, [], [HAND, PIN]), {
+  assert.deepEqual(requireArchetypeFixture(stateSpanArchetype("line", span, [], [HAND, PIN])), {
     from: { x: 0, y: 1, z: -0.5 },
     to: { x: 0, y: 1, z: 3.25 },
     length: 3.75,
@@ -45,7 +47,7 @@ test("extends both overhangs before judging the slack", (): void => {
 test("admits the largest representable length between finite anchors", (): void => {
   const maximum: number = Number.MAX_VALUE;
   assert.equal(
-    stateSpanArchetype("line", STRAIGHT, [], anchors(-maximum / 2, maximum / 2)).length,
+    requireArchetypeFixture(stateSpanArchetype("line", STRAIGHT, [], anchors(-maximum / 2, maximum / 2))).length,
     maximum,
   );
 });
@@ -59,8 +61,8 @@ test("refuses finite anchors or overhangs whose line overflows", (): void => {
       anchors(0, end),
     ],
   ] satisfies [AutoMovieArchetypeSpan.ISpan, IAutoMovieAffordance[]][])
-    assert.throws(() => stateSpanArchetype("line", span, [], at), {
-      name: "AutoMovieArchetypeRefusal",
+    assertArchetypeRefused(stateSpanArchetype("line", span, [], at), {
+      domain: "archetype",
       axis: "run",
       value: Infinity,
     });

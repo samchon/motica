@@ -1,12 +1,16 @@
 import type {
+  IAutoMovieEnvironmentItem,
   IAutoMovieEnvironment,
   IAutoMovieEnvironmentModel,
   IAutoMovieEnvironmentModule,
   IAutoMovieEnvironmentRecipe,
+  IAutoMovieError,
   IAutoMovieMotionHumanSupportTransfer,
+  IAutoMovieResult,
   IAutoMovieTerrainRecipe,
 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeDoor } from "../architecture/AutoMovieArchetypeDoor";
 import type { AutoMovieArchetypeElevator } from "../architecture/AutoMovieArchetypeElevator";
 import { createBuilding } from "../internal/building-construction/createBuilding";
@@ -100,7 +104,12 @@ export namespace AutoMovieArchetypeEnvironment {
     readonly from: number;
     /** Shot-local second when the swing reaches its final angle. */
     readonly to: number;
-    /** Positive hinge rotation in degrees, below 180 and within travel. */
+    /**
+     * Positive hinge rotation in degrees, below 180 and within travel.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 180
+     */
     readonly degrees: number;
   };
 
@@ -319,7 +328,11 @@ export namespace AutoMovieArchetypeEnvironment {
      */
     gap: number;
 
-    /** Positive landing floor depth beyond its edge, metres along local +Z. */
+    /**
+     * Positive landing floor depth beyond its edge, metres along local +Z.
+     *
+     * @exclusiveMinimum 0
+     */
     landingDepth: number;
 
     /** The catalogue car choices. The composer owns the instance id. */
@@ -375,15 +388,17 @@ export namespace AutoMovieArchetypeEnvironment {
    * schedule drives the placed lift and checks timing for a crossing of any
    * occurrence. The support-transfer law checks the actor's motion.
    */
-  export interface ILiftDefinition extends IAutoMovieEnvironmentModule {
+  export interface ILiftDefinition {
+    (context: IAutoMovieEnvironmentModule.IContext): IAutoMovieEnvironmentModule.IResult;
+
     /**
      * Turn an authored crossing into an existing support-transfer input.
      *
      * @param crossing The occurrence, stop, direction and planned interval.
-     * @returns The two support selectors and existing transfer parameters.
-     * @throws When the known stop is not open and docked during that interval.
+     * @returns The support selectors and transfer parameters, or findings
+     *   when the named stop is not docked throughout the interval.
      */
-    transfer(crossing: ILiftCrossing): ILiftTransfer;
+    transfer(crossing: ILiftCrossing): AutoMovieArchetype.IAdmission<ILiftTransfer>;
   }
 
   /** A generated opening anchor carrying clear section frames. */
@@ -471,12 +486,12 @@ export namespace AutoMovieArchetypeEnvironment {
    *   relations hung pieces on and each building's own sweep at its placement
    *   height, and the clearance findings where each building opening's moving
    *   leaf meets a staged piece.
-   * @throws For malformed identity or placement, missing or cyclic references,
-   *   conflicting emitted identities or invalid support or prop declarations.
+   *   A failed placement reports its input and reference findings alongside
+   *   any usable environment. A failed composition leaves no environment.
    */
   export function create(
     recipe: IAutoMovieEnvironmentRecipe,
-  ): IAutoMovieEnvironment {
+  ): IAutoMovieResult<IAutoMovieEnvironment, IAutoMovieError, IAutoMovieEnvironment | null> {
     return createEnvironment(recipe);
   }
 
@@ -489,11 +504,10 @@ export namespace AutoMovieArchetypeEnvironment {
    * pointing from the first room toward the second or outdoors.
    *
    * @param props Floor plans or an exterior shell.
-   * @returns A reusable environment module.
-   * @throws Error for malformed plans, unresolved openings or non-upright
-   *   placements.
+   * @returns A reusable environment module. Placement reports plan, opening
+   *   and orientation findings.
    */
-  export function building(props: IBuildingProps): IAutoMovieEnvironmentModule {
+  export function building(props: IBuildingProps): IAutoMovieEnvironmentItem["use"] {
     return createBuilding(props);
   }
 
@@ -514,11 +528,10 @@ export namespace AutoMovieArchetypeEnvironment {
    * while the lift's clip drives the leaves on screen.
    *
    * @param input Lift geometry, named stops and timeline in shot-local seconds.
-   * @returns A reusable environment definition and its boarding query.
-   * @throws If the timeline is invalid, or on placement if the stops or shaft
-   *   are not aligned.
+   * @returns A reusable definition with a boarding query, or findings on
+   *   the dimensions and clock. Placement checks the shaft and its stops.
    */
-  export function lift(input: ILiftProps): ILiftDefinition {
+  export function lift(input: ILiftProps): AutoMovieArchetype.IAdmission<ILiftDefinition> {
     return createLift(input);
   }
 
@@ -533,11 +546,11 @@ export namespace AutoMovieArchetypeEnvironment {
    * A fitted opening requires a normal approach to its clear section.
    *
    * @param props Named endpoints and the connector's physical dimensions.
-   * @returns A placed environment module supplying geometry, support and route.
-   * @throws Error for missing anchors, incompatible landing heights, an oblique
-   *   fitted opening or invalid flight dimensions.
+   * @returns A module that supplies geometry, support and a route. When it
+   *   cannot connect the endpoints, placement reports anchor, landing,
+   *   alignment or flight dimension findings.
    */
-  export function passage(props: IPassageProps): IAutoMovieEnvironmentModule {
+  export function passage(props: IPassageProps): IAutoMovieEnvironmentItem["use"] {
     return createPassage(props);
   }
 
@@ -551,7 +564,7 @@ export namespace AutoMovieArchetypeEnvironment {
    */
   export function model(
     input: IAutoMovieEnvironmentModel,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return environmentModel(input);
   }
 
@@ -572,7 +585,7 @@ export namespace AutoMovieArchetypeEnvironment {
    */
   export function terrain(
     recipe: IAutoMovieTerrainRecipe,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return terrainEnvironmentArchetype(recipe);
   }
 

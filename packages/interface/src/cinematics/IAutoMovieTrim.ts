@@ -6,9 +6,17 @@
  * `[0, shot.duration]`.
  */
 export interface IAutoMovieTrim {
-  /** Shot-local seconds where the trim begins; finite and at least `0`. */
+  /**
+   * Shot-local seconds where the trim begins; finite and at least `0`.
+   *
+   * @minimum 0
+   */
   start: number;
 
-  /** Finite positive length of the trimmed span, in seconds. */
+  /**
+   * Finite positive length of the trimmed span, in seconds.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 }

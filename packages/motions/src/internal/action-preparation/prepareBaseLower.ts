@@ -1,49 +1,55 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { planBendStrategy } from "../bend-lowering/planBendStrategy";
-import { admitBasePhaseSupport } from "../phase-clock/admitBasePhaseSupport";
+import { prepareBasePhaseSupport } from "../phase-clock/prepareBasePhaseSupport";
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
 import { prepareBasePhasePlan } from "./prepareBasePhasePlan";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /** Fit the chosen lowering and place its deepest pose on the authored clock. */
 export function prepareBaseLower<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ILower<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { phases, times, goal, hand = "right", strategy = "auto", brace } = props;
   const start: number = phases.time(times.start);
   const deepest: number = phases.time(times.deepest);
   const end: number = phases.time(times.end);
   if (!(0 <= start && start < deepest && deepest < end && end <= phases.end))
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "times",
       value: { start, deepest, end },
       reason: "the lowering and return each need positive time",
       fix: "order start, deepest and end within the phases",
-    });
+    }]);
   if (brace === hand)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "brace",
       value: brace,
       reason: "the reaching palm cannot bear on its thigh at the same time",
       fix: "choose the other hand for brace or omit it",
-    });
+    }]);
 
-  const { left, right }: ReturnType<typeof admitBasePhaseSupport> =
-    admitBasePhaseSupport(context, phases.end);
-  const target: IAutoMovieVector3 = prepareExternalHumanFrame(context, goal)
-    .at(deepest).position;
+  const supported: ReturnType<typeof prepareBasePhaseSupport> = prepareBasePhaseSupport(context, phases.end);
+  if (!supported.success) return supported;
+  const { left, right }: typeof supported.value = supported.value;
+  const frame: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, goal).at(deepest);
+  if (!frame.success) return withContactWarnings(frame, supported);
+  const target: IAutoMovieVector3 = frame.value.position;
   const floor: boolean =
     left.kind === "ground" &&
     right.kind === "ground" &&
@@ -51,10 +57,7 @@ export function prepareBaseLower<Instant extends string>(
       AutoMovieEngineFilmTolerance.SITE &&
     Math.abs(target.y - (right.height ?? 0)) <=
       AutoMovieEngineFilmTolerance.SITE;
-  let source: IHumanPlan;
-  try {
-    source = planHumanAction(
-      planBendStrategy(
+  const planned: ReturnType<typeof planBendStrategy> = planBendStrategy(
         {
           ...context,
           params: {
@@ -68,29 +71,29 @@ export function prepareBaseLower<Instant extends string>(
         undefined,
         false,
         { brace: brace !== undefined },
+  );
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(supported.warnings ?? []), ...(frame.warnings ?? []), ...(planned.warnings ?? []),
+  ];
+  const notices: Pick<IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  if (!planned.success)
+    return {
+      ...planned,
+      errors: planned.errors.map((finding: IAutoMovieMotionError): IAutoMovieMotionError =>
+        finding.kind === "reach" && finding.axis === "target"
+          ? { ...finding, axis: "goal", path: "goal" }
+          : finding,
       ),
-      context,
-    );
-  } catch (error) {
-    if (
-      !(error instanceof AutoMovieMotionHumanRefusal) ||
-      error.kind !== "reach" ||
-      error.axis !== "target"
-    )
-      throw error;
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "reach",
-      axis: "goal",
-      value: error.value,
-      feasible: error.feasible,
-      reason: error.reason,
-      fix: error.fix,
-    });
-  }
+      ...notices,
+    };
+  const placed: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(planned.value, context);
+  if (!placed.success) return withContactWarnings({ ...placed, value: null }, notices);
+  const source: IHumanPlan = placed.value;
   const nativeDeepest: number = source.events.find(
     ({ name }): boolean => name === "deepest",
   )!.time;
-  return prepareBasePhasePlan(
+  const retimed: ReturnType<typeof prepareBasePhasePlan> = prepareBasePhasePlan(
     { ...source, hands: brace === undefined ? [hand] : [hand, brace] },
     [
       { time: start, source: 0 },
@@ -102,5 +105,7 @@ export function prepareBaseLower<Instant extends string>(
       { name: "deepest", time: deepest },
       { name: "upright", time: end },
     ],
+    context,
   );
+  return withContactWarnings(retimed, notices, placed);
 }

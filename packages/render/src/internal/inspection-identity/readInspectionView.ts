@@ -1,9 +1,8 @@
 import type {
+  IAutoMovieInspectionViewError,
   IAutoMovieInspectionFocus,
   IAutoMovieInspectionView,
   IAutoMovieResult,
-  IAutoMovieResultFailure,
-  IAutoMovieResultSuccess,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -34,7 +33,7 @@ import { switchKey } from "./switchKey";
  * space. Whether a name exists is decided by `AutoMovieRenderInspectionCamera.resolveView`,
  * which knows the subject.
  *
- * The failure's reason names the text and lists the accepted forms for empty
+ * The error names the text and lists the accepted forms for empty
  * text, coordinates that are not two finite triples or that coincide, a switch
  * on `film`, a switch a form does not take (a fit's switches on a fixed camera,
  * `@up` or a valued `@ortho` on a name, a bare `@ortho` on a fixed camera), an
@@ -44,16 +43,31 @@ import { switchKey } from "./switchKey";
  */
 export function readInspectionView(
   text: string,
-): IAutoMovieResult<IAutoMovieInspectionView> {
-  function refuse(problem: string): IAutoMovieResultFailure {
+): IAutoMovieResult<IAutoMovieInspectionView, IAutoMovieInspectionViewError, null> {
+  function refuse(
+    problem: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieInspectionViewError> {
     return {
       success: false,
-      reason: `Inspection view "${text}" ${problem}; a view is ${INSPECTION_VIEW_FORMS}`,
+      value: null,
+      errors: [{
+        domain: "inspection",
+        kind: "view-request",
+        severity: "error",
+        path: "$input",
+        value: text,
+        expected: INSPECTION_VIEW_FORMS,
+        reason: `Inspection view "${text}" ${problem}; a view is ${INSPECTION_VIEW_FORMS}`,
+        fix: "Use a permitted view and its switches.",
+      }],
     };
   }
   function accept(
     value: IAutoMovieInspectionView,
-  ): IAutoMovieResultSuccess<IAutoMovieInspectionView> {
+  ): IAutoMovieResult.ISuccess<
+    IAutoMovieInspectionView,
+    IAutoMovieInspectionViewError
+  > {
     return { success: true, value };
   }
   if (text.trim() === "") return refuse("is empty");

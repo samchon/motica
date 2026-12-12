@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { ISelectorPlan } from "./ISelectorPlan";
 import type { ObjectRowReader } from "./ObjectRowReader";
@@ -13,12 +12,12 @@ describe("bindSelectorPlan", (): void => {
       keys: [],
       bind: (slots: readonly number[]) => {
         bound.push(slots);
-        return (t: number, row: ObjectRowReader): IAutoMovieVector3 => ({ x: t, y: row(t).length, z: 0 });
+        return (t: number, row: ObjectRowReader) => ({ success: true, value: { x: t, y: row(t).length, z: 0 } });
       },
     };
     const read = bindSelectorPlan(plan);
     assert.deepEqual(bound, [[]]);
-    assert.deepEqual(read(0.25), { x: 0.25, y: 0, z: 0 });
+    assert.deepEqual(read(0.25), { success: true, value: { x: 0.25, y: 0, z: 0 } });
   });
 
   test("binds an actor selector to its own channels' slots in the projected row", (): void => {
@@ -32,14 +31,14 @@ describe("bindSelectorPlan", (): void => {
         },
       },
       keys: ["mine:s", "missing", "mine:t"],
-      bind: (slots: readonly number[]) => (t: number, row: ObjectRowReader): IAutoMovieVector3 => {
+      bind: (slots: readonly number[]) => (t: number, row: ObjectRowReader) => {
         assert.deepEqual(slots, [0, -1, 1]);
         const values = row(t);
-        return { x: values[slots[2]!]![0]!, y: 0, z: values[slots[0]!]![2]! };
+        return { success: true, value: { x: values[slots[2]!]![0]!, y: 0, z: values[slots[0]!]![2]! } };
       },
     };
     const read = bindSelectorPlan(plan);
     assert.deepEqual(places, [2, 1]);
-    assert.deepEqual(read(0.5), { x: 0.5, y: 0, z: 7 });
+    assert.deepEqual(read(0.5), { success: true, value: { x: 0.5, y: 0, z: 7 } });
   });
 });

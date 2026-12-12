@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
@@ -23,7 +25,7 @@ export interface ISeat {
   bearing(
     posture: IAutoMovieMotionHumanPosture,
     t?: number,
-  ): IAutoMovieMotionHumanContactWindow.IMaterial | undefined;
+  ): IAutoMovieResult<IAutoMovieMotionHumanContactWindow.IMaterial | undefined, IAutoMovieMotionError, null>;
   /**
    * The separate finite backrest when the seat declares one.
    */

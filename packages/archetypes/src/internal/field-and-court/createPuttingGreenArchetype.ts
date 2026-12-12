@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBand } from "../../core/AutoMovieArchetypeBand";
@@ -10,6 +13,7 @@ import { AutoMovieArchetypePuttingGreen } from "../../sport/AutoMovieArchetypePu
 import { PUTTING_GREEN_CUP_DEPTH } from "./PUTTING_GREEN_CUP_DEPTH";
 import { PUTTING_GREEN_CUP_DIAMETER } from "./PUTTING_GREEN_CUP_DIAMETER";
 import { PUTTING_GREEN_SECTORS } from "./PUTTING_GREEN_SECTORS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A square putting green with its cup at the centre, the putting surface at Y =
@@ -18,9 +22,10 @@ import { PUTTING_GREEN_SECTORS } from "./PUTTING_GREEN_SECTORS";
 export function createPuttingGreenArchetype(
   params: AutoMovieArchetypePuttingGreen.IParams = {},
   seed?: number,
-): AutoMovieArchetype<AutoMovieArchetypePuttingGreen.Affordance, "side"> {
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypePuttingGreen.Affordance, "side"> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<"side"> =
-  new AutoMovieArchetypeDrawSession("puttingGreen", { side: "m" }, seed, {});
+  new AutoMovieArchetypeDrawSession("puttingGreen", { side: "m" }, seed, {}, errors);
   const { side }: Record<"side", number> = draw.dimensions({
     side: AutoMovieArchetypeBand.metres(
       6,
@@ -28,6 +33,7 @@ export function createPuttingGreenArchetype(
       "Provisional practice putting green side, metres",
     ),
   });
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
   AutoMovieArchetypePuttingGreen.Affordance,
   "side"
@@ -92,5 +98,5 @@ export function createPuttingGreenArchetype(
   });
 
 // A fixed green uses a nominal assembly mass; it never moves.
-  return builder.build(1000);
+  return { success: true, value: builder.build(1000) };
 }

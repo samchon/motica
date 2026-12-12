@@ -1,7 +1,9 @@
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyStripClamp } from "./humanBodyStripClamp";
@@ -11,7 +13,7 @@ export function humanBodyStripSurface(
   chain: IAutoMovieLoftChain,
   s: number,
   t: number,
-): AutoMovieVector3Tuple {
+): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
   return AutoMovieEngineLoftPoint.point(
     chain,
     humanBodyStripClamp(chain, s),

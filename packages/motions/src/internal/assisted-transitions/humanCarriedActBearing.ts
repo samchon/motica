@@ -1,13 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanCarried,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanBearing } from "../../authoring/AutoMovieMotionHumanBearing";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_CARRIED_COUPLING_FIRST } from "./HUMAN_CARRIED_COUPLING_FIRST";
 import type { Instant } from "./Instant";
 import type { Rows } from "./Rows";
@@ -15,6 +16,7 @@ import { humanCarriedCouplingKey } from "./humanCarriedCouplingKey";
 import { paired } from "./paired";
 import { timed } from "./timed";
 import { window } from "./window";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * A bearer's act: the first bearer's, or the second helper's when its carry
@@ -30,18 +32,18 @@ export function humanCarriedActBearing(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCarried.IBearing>,
   rows: Rows,
   take: number,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
+): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepareResult, IAutoMovieMotionError, null> {
   const params: IAutoMovieMotionHumanCarried.IBearing = context.params;
   const of: string | undefined = params.of;
   if (of === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "of",
       value: null,
       reason:
         "a bearer's hands hold the person carried, and no person carried is named",
       fix: "name the performer this one carries",
-    });
+    }]);
   const carry: IAutoMovieMotionHumanCarried.Carry =
     params.carry ?? "piggyback";
   // With two helpers, the one whose carry is the other side of a paired
@@ -51,16 +53,20 @@ export function humanCarriedActBearing(
       ? undefined
       : HUMAN_CARRIED_COUPLING_FIRST[carry];
   const lead: IAutoMovieMotionHumanCarried.Carry = first ?? carry;
-  const other: IAutoMovieMotionHumanCarried.Carry | undefined =
+  const pairedCarry: ReturnType<typeof paired> | undefined =
     params.beside === undefined
       ? undefined
       : paired(lead, params.beside, "beside");
-  const phases: IAutoMovieMotionHumanPhases<Instant> = timed(
+  if (pairedCarry?.success === false) return pairedCarry;
+  const other: IAutoMovieMotionHumanCarried.Carry | undefined = pairedCarry?.value;
+  const clock: ReturnType<typeof timed> = timed(
     context,
     params,
     take,
   );
-  return {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<Instant> = clock.value;
+  const value: IAutoMovieMotionHumanAuthoring.IPrepareResult = {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -82,4 +88,5 @@ export function humanCarriedActBearing(
       }),
     ],
   };
+  return { ...clock, value };
 }

@@ -27,16 +27,15 @@ import {
   AutoMovieMotionHumanCarrier,
   AutoMovieMotionHumanGrip,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   motionCoveringArray,
 } from "../internal/test/motions/authoring/motionCoveringArray";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * Pin the footsteps, carrier course, handle windows and exit of one loaded leg.
@@ -119,6 +118,35 @@ describe("carrier loaded push plan", () => {
     };
   }
 
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation A successful approach plants both feet before closing on two different sites; duplicate handles refuse.
+   * @evidence contracts/development/testing.md#behavioral-verification The public approach prepares a standing occurrence with a named rigid bar and two measured handle sites.
+   * @evidence contracts/development/testing.md#independent-expectations A grasp starts at the final handle event, without making either hand move the stationary cart.
+   */
+  test("approaches the two handle sites from a planted stance", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const prop: IAutoMovieMotionHumanProp = gripBar(body);
+    const context = motionActionContext<AutoMovieMotionHumanCarrier.IApproachCart>(
+      body, { cart: prop.subject }, { props: [prop] },
+    );
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanCarrier.approachCart(context));
+    const lastFootfall: number = time(motion, "lastFootfall");
+    const closed: number = time(motion, "handlesOn");
+    assert.ok(lastFootfall > 0 && closed > lastFootfall && closed < motion.end);
+    assert.equal(motion.decisive, "handlesOn");
+    assert.deepEqual(motion.contacts.filter(({ kind }) => kind === "grip").map(({ part }) => part), ["leftHand", "rightHand"]);
+    assert.ok(motion.contacts.filter(({ kind }) => kind === "grip").every(({ start, end, support }) =>
+      nclose(start * motion.end, closed, 1e-9) && end === 1 &&
+      support.kind === "prop" && support.subject === prop.subject && support.carries === false,
+    ));
+    const refused = AutoMovieMotionHumanCarrier.approachCart({
+      ...context, params: { ...context.params, right: "leftHandle" },
+    });
+    assert.ok(!refused.success);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]!.axis, "handles");
+  });
+
   test("Pin the footsteps, carrier course, handle windows and exit of one loaded leg", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const prop: IAutoMovieMotionHumanProp = gripBar(body);
@@ -157,7 +185,7 @@ describe("carrier loaded push plan", () => {
         settle,
         retain,
       };
-      const motion: IAutoMovieMotionHumanPrepared = plan(params);
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(plan(params));
       const roll: number = time(motion, "roll");
       const stop: number = time(motion, "stop");
       const footfall: number = Math.max(
@@ -223,18 +251,18 @@ describe("carrier loaded push plan", () => {
         rotation: prop.frame.rotation,
       },
     };
-    const first: IAutoMovieMotionHumanPrepared = plan(boundary);
-    const second: IAutoMovieMotionHumanPrepared = plan(boundary);
+    const first: IAutoMovieMotionHumanPrepared = requireMotionValue(plan(boundary));
+    const second: IAutoMovieMotionHumanPrepared = requireMotionValue(plan(boundary));
     const stop: number = time(first, "stop");
     assert.ok(stop > 0 &&
         nclose(stop, first.end, tolerance) &&
         nclose(time(first, "release"), stop, tolerance), "with no settle, the advancing carrier stops and releases at the action end");
     for (const event of ["release", "stop", "roll"])
       assert.ok(nclose(time(first, event), time(second, event), tolerance), `${event} replays with the same seed`);
-    const invalid: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => plan({ ...boundary, resistance: { type: "force", newtons: -0.01 } }),
-    );
+    const failure = plan({ ...boundary, resistance: { type: "force", newtons: -0.01 } });
+    assert.ok(!failure.success);
+    assert.equal(failure.value, null);
+    const invalid = failure.errors[0];
     assert.ok(invalid?.kind === "parameter" &&
         invalid.axis === "resistance" &&
         invalid.feasible?.kind === "range" &&
@@ -244,7 +272,7 @@ describe("carrier loaded push plan", () => {
     /** Prepare the public template against one fixed carrier and seed. */
     function plan(
       params: AutoMovieMotionHumanCarrier.IParams,
-    ): IAutoMovieMotionHumanPrepared {
+    ): ReturnType<typeof AutoMovieMotionHumanCarrier.push> {
       const standing = motionActionContext(body, params, {
         props: [prop],
         seed: "carrier-plan",
@@ -257,10 +285,10 @@ describe("carrier loaded push plan", () => {
       const grips = params.handles.map(({ side, site }) => ({
         side,
         site,
-        grip: AutoMovieMotionHumanGrip.prepareAt(standing, {
+        grip: requireMotionValue(requireMotionValue(AutoMovieMotionHumanGrip.prepareAt(standing, {
           side,
           target: { type: "site", entity: prop.subject, site },
-        })(0),
+        }))(0)),
       }));
       for (const { side, grip } of grips) {
         posture.limbs[`${side}Arm`] = { ...grip.goal, planted: true };

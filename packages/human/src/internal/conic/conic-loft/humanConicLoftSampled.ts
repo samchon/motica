@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineViewLoft,
@@ -93,10 +94,10 @@ function spaced(
     return d.map((x: number): number => x / l);
   }
   for (const s of stations) {
-    const at: (t: number) => number[] = AutoMovieEngineLoftPoint.sampler(
+    const at: (t: number) => number[] = humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(
       chain,
       s,
-    );
+    ));
     const ring: number[][] = Array.from(
       { length: SPACING_SAMPLES },
       (_: unknown, j: number): number[] => at(j * step),

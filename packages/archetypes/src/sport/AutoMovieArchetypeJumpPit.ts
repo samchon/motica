@@ -20,13 +20,12 @@ export namespace AutoMovieArchetypeJumpPit {
    * @param params Any figure the author fixes.
    * @param seed The seed that draws each figure left free inside its band;
    *   absent, the middle of each band.
-   * @returns The jump pit.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed figure outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeJumpPit.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeJumpPit.Affordance,
     AutoMovieArchetypeJumpPit.Dimension
   > {

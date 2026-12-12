@@ -150,21 +150,25 @@ export function layEquineHarness(
 
   // The backstrap from behind the saddle along the back to the croup, the crupper down to the tail's root.
   // The rear end's median section is a circle of the half-depth, the dock in its plane.
+  // The backstrap spans the pad and the hindquarters, so it stays on both where the hindquarters turn or the barrel breathes.
   const quarters: IAutoMovieVector3 = rig.quarters;
   const croup: IAutoMovieVector3 = AutoMovieEngineVector3.create(
     0,
     quarters.y + barrel.halfDepth + r,
     quarters.z,
   );
-  builder.rod(
+  builder.span(
     "backstrap",
-    r,
-    AutoMovieEngineVector3.create(
-      0,
-      rig.back + r,
-      saddle - EQUINE_HARNESS_ESTIMATES.pad.length / 2,
+    builder.anchor(
+      "pad",
+      AutoMovieEngineVector3.create(
+        0,
+        rig.back + r,
+        saddle - EQUINE_HARNESS_ESTIMATES.pad.length / 2,
+      ),
     ),
-    croup,
+    builder.anchor("hindquarters", croup),
+    r,
     strap,
   );
   builder.rod(

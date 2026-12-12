@@ -1,10 +1,12 @@
 import { AutoMovieEngineSchedule } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionHumanAuditMotion,
   IAutoMovieMotionHumanAuditTangle,
   IAutoMovieMotionHumanAuditTangleModel,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanColliders,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanColliderPlacement } from "../../collider-placement/prepareHumanColliderPlacement";
@@ -93,7 +95,7 @@ export function measure(
   subject: string,
   body: IAutoMovieMotionHumanBody,
   rate: number = 24,
-): IAutoMovieMotionHumanAuditTangle.IResult {
+): IAutoMovieResult<IAutoMovieMotionHumanAuditTangle.IResult, IAutoMovieConstraintError> {
   const m: IAutoMovieMotionHumanAuditTangleModel.IModel = body.tangle;
   const exempt: IAutoMovieMotionHumanAuditExemption[] = exemptions(
     motion,
@@ -101,6 +103,7 @@ export function measure(
     body,
   );
   const pairs: IAutoMovieMotionHumanAuditTangle.IPair[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
   const times: number[] = readHumanAuditSampleTimes(0, motion.end, rate);
 
   // Every instant's placed segments and each segment's travel to it, so a
@@ -161,10 +164,14 @@ export function measure(
       // before the two travel the gap between them.
       const record: IPairRecord = records[index]!;
       record.recorded = Math.max(record.recorded, depth);
-      record.due = record.advance(
+      const advance: ReturnType<IPairRecord["advance"]> = record.advance(
         k,
         apart ? base : base + record.recorded,
       );
+      record.due = advance.value;
+      if (!advance.success)
+        for (const error of advance.errors)
+          errors.push({ ...error, location: { ...error.location, subject, filmTime: t } });
       if (pair === undefined) continue;
       if (record.kept < 0) {
         record.kept = pairs.length;
@@ -179,7 +186,7 @@ export function measure(
       y: IAutoMovieMotionHumanAuditTangle.IPair,
     ): number => y.depth - x.depth,
   );
-  return {
+  const value: IAutoMovieMotionHumanAuditTangle.IResult = {
     worst:
       pairs.length === 0
         ? { value: 0, time: 0, where: "none" }
@@ -190,4 +197,5 @@ export function measure(
           },
     pairs,
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

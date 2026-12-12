@@ -13,9 +13,8 @@ export function listFiles(root: string): string[] {
   const out: string[] = [];
   function walk(dir: string): void {
     // UTF-16 code-unit order, the order of the engine's
-    // `AutoMovieEngineText.compareCodeUnits`. This package declares no
-    // package dependencies, so it keeps this one local copy rather than import
-    // the engine's.
+    // `AutoMovieEngineText.compareCodeUnits`. This package does not depend on
+    // the engine, so it keeps this one local copy.
     const entries: fs.Dirent[] = fs
       .readdirSync(dir, { withFileTypes: true })
       .sort(
@@ -34,7 +33,7 @@ export function listFiles(root: string): string[] {
   return out;
 }
 
-/*
+/**
  * Directory names that hold local project work rather than scaffold inputs.
  */
 const UNSHIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
@@ -43,7 +42,7 @@ const UNSHIPPED_DIRECTORIES: ReadonlySet<string> = new Set([
   "node_modules",
 ]);
 
-/*
+/**
  * Compiler output files that are never authored scaffold inputs.
  */
 const UNSHIPPED_FILES: RegExp =

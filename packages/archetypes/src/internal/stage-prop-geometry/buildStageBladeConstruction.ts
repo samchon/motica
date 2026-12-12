@@ -10,6 +10,9 @@ import { STAGE_BLADE_PROFILES } from "./STAGE_BLADE_PROFILES";
 import { STAGE_BLADE_UNITS } from "./STAGE_BLADE_UNITS";
 import type { StageBladeConstructionDecorate } from "./StageBladeConstructionDecorate";
 import type { StageBladeConstructionSpan } from "./StageBladeConstructionSpan";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Build a padded hand-held silhouette.
@@ -24,10 +27,7 @@ import type { StageBladeConstructionSpan } from "./StageBladeConstructionSpan";
  *   for a silhouette that cuts; none for a point weapon.
  * @param params The scene identifier and display length in metres.
  * @param seed Uses the original named draw session to resolve omitted settings.
- * @returns The digital model and its authored contact frames: the grip, the
- *   point and any edge.
- * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue profile
- *   cannot use.
+ * @returns The admitted digital model or authored input findings.
  */
 export function buildStageBladeConstruction(
   kind: AutoMovieArchetypeStageBladeProp.Kind,
@@ -36,10 +36,13 @@ export function buildStageBladeConstruction(
   twoHand: boolean,
   decorate: StageBladeConstructionDecorate,
   edge?: StageBladeConstructionSpan,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageBladeProp.Affordance,
   AutoMovieArchetypeStageBladeProp.Dimension
 > {
+  if (!Object.hasOwn(STAGE_BLADE_PROFILES, kind))
+    return refuseArchetypeVariant("stageBladeProp", "kind", kind, STAGE_BLADE_PROFILES);
+  const errors: IAutoMovieArchetypeError[] = [];
   const profile: (typeof STAGE_BLADE_PROFILES)[AutoMovieArchetypeStageBladeProp.Kind] =
     STAGE_BLADE_PROFILES[kind];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStageBladeProp.Dimension> =
@@ -50,11 +53,13 @@ export function buildStageBladeConstruction(
       {
         length: params.length,
       },
+      errors,
     );
   const length: number =
     params.length === undefined
       ? draw.derive("length", profile.length)
       : draw.dimensions({ length: STAGE_BLADE_LENGTH }).length;
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeStageBladeProp.Affordance,
     AutoMovieArchetypeStageBladeProp.Dimension
@@ -147,5 +152,5 @@ export function buildStageBladeConstruction(
       length: to - from,
     });
   }
-  return builder.build(0.2);
+  return { success: true, value: builder.build(0.2) };
 }

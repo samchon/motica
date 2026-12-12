@@ -15,28 +15,24 @@ export function prepareReadPhysicalFrame(
   settled?: IAutoMovieEnginePhysicalBinding["settled"],
 ): (t: number) => IAutoMoviePhysicalFrame {
   return (t: number): IAutoMoviePhysicalFrame => {
-    const bodies: IAutoMoviePhysicalFrame["bodies"] = Object.fromEntries(
-      bound.segments.map((segments, at) => {
-        const bones: readonly string[] = bound.bones[at]!;
-        const held: Record<string, IAutoMoviePhysicalSegmentState> | undefined =
-          settled?.[at];
-        const states: Record<string, IAutoMoviePhysicalSegmentState> =
-          Object.fromEntries(
-            segments.map((rigid, segment) => {
-              const bone: string = bones[segment]!;
-              const state: IAutoMoviePhysicalSegmentState =
-                held !== undefined && Object.hasOwn(held, bone)
-                  ? structuredClone(held[bone]!)
-                  : readPhysicalFrame(rigid);
-              return [bone, state] as const;
-            }),
-          );
-        if (held !== undefined)
-          for (const [bone, state] of Object.entries(held))
-            if (!Object.hasOwn(states, bone)) states[bone] = structuredClone(state);
-        return [bound.ids[at]!, states] as const;
-      }),
-    );
-    return { time: t, bodies };
+    const bodies: Map<string, IAutoMoviePhysicalFrame["bodies"][string]> = new Map();
+    for (const [at, segments] of bound.segments.entries()) {
+      const bones: readonly string[] = bound.bones[at]!;
+      const held = settled?.[at];
+      const states: Map<string, IAutoMoviePhysicalSegmentState> = new Map();
+      for (const [segment, rigid] of segments.entries()) {
+        const bone: string = bones[segment]!;
+        const state: IAutoMoviePhysicalSegmentState =
+          held !== undefined && Object.hasOwn(held, bone)
+            ? structuredClone(held[bone]!)
+            : readPhysicalFrame(rigid);
+        states.set(bone, state);
+      }
+      if (held !== undefined)
+        for (const [bone, state] of Object.entries(held))
+          if (!states.has(bone)) states.set(bone, structuredClone(state));
+      bodies.set(bound.ids[at]!, Object.fromEntries(states));
+    }
+    return { time: t, bodies: Object.fromEntries(bodies) };
   };
 }

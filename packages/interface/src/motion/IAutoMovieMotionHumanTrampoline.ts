@@ -15,7 +15,12 @@ export namespace IAutoMovieMotionHumanTrampoline {
      */
     on: string;
 
-    /** How many bounces, a whole number of at least 1; 4 when absent. */
+    /**
+     * How many bounces, a whole number of at least 1; 4 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     bounces?: number;
 
     /**

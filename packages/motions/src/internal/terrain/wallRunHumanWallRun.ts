@@ -1,6 +1,8 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -10,6 +12,7 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanWallRun,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -53,11 +56,11 @@ import { wallRunHumanWallRunFace as face } from "./wallRunHumanWallRunFace";
  */
 export function wallRunHumanWallRun(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWallRun.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const p: IAutoMovieMotionHumanWallRun.IParams = context.params;
   const measure: IAutoMovieMotionHumanBody["measure"] = context.body.measure;
   function read(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }
@@ -103,17 +106,25 @@ export function wallRunHumanWallRun(
   const first: number = firstRead.value * measure.hipHeight;
   const stepIn: number = stepInRead.value * measure.hipHeight;
 
-  const wall: IWall = face(context, p.wall, p.face);
+  const faced: ReturnType<typeof face> = face(context, p.wall, p.face);
+  if (!faced.success) return faced;
+  const wall: IWall = faced.value;
+  const located: IAutoMovieMotionError[] = [...(faced.warnings ?? [])];
   const lead: AutoMovieHumanSide = p.foot ?? "right";
   const trail: AutoMovieHumanSide = lead === "left" ? "right" : "left";
-  const leftToe: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  const leftToeFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: "leftToes" } },
-  )(0).position;
-  const rightToe: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+  )(0);
+  if (!leftToeFrame.success) return withContactWarnings(leftToeFrame, faced);
+  const leftToe: IAutoMovieVector3 = leftToeFrame.value.position;
+  const rightToeFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(
     context,
     { target: { type: "link", link: "rightToes" } },
-  )(0).position;
+  )(0);
+  if (!rightToeFrame.success) return withContactWarnings(rightToeFrame, faced, leftToeFrame);
+  const rightToe: IAutoMovieVector3 = rightToeFrame.value.position;
+  located.push(...(leftToeFrame.warnings ?? []), ...(rightToeFrame.warnings ?? []));
   function toe(side: AutoMovieHumanSide): IAutoMovieVector3 {
     return side === "left" ? leftToe : rightToe;
   }
@@ -160,8 +171,8 @@ export function wallRunHumanWallRun(
   const arrivals: readonly WallInstant[] = run
     ? ["set", "approach", "wallStep", "catch", "catHang"]
     : ["set", "approach", "wallStep"];
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "opening", length: timed("opening", set), event: false },
         ...arrivals.slice(0, -1).map(
@@ -175,6 +186,9 @@ export function wallRunHumanWallRun(
       ],
       names: { end: arrivals.at(-1)! },
     });
+  if (!clock.success) return withContactWarnings(clock, { warnings: located });
+  located.push(...(clock.warnings ?? []));
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
   function at(arrival: WallInstant): WallInstant | "end" {
     return arrival === arrivals.at(-1) ? "end" : arrival;
   }
@@ -195,8 +209,14 @@ export function wallRunHumanWallRun(
   ];
   const hung: IAutoMovieMotionHumanDefault.INumbered[] = [];
   if (p.kind === "run") {
-    const top: IAutoMovieVector3 = edge(context, p.wall, p.top);
-    admitWallTop(top.y, wall.floor, measure, first / measure.hipHeight, p.top);
+    const crest: ReturnType<typeof edge> = edge(context, p.wall, p.top);
+    located.push(...(crest.warnings ?? []));
+    if (!crest.success) return { ...crest, warnings: located };
+    const top: IAutoMovieVector3 = crest.value;
+    const admitted: ReturnType<typeof admitWallTop> =
+      admitWallTop(top.y, wall.floor, measure, first / measure.hipHeight, p.top);
+    if (!admitted.success) return withContactWarnings(admitted, { warnings: located });
+    located.push(...(admitted.warnings ?? []));
     // Each hand takes the top on its own side, the climber's left read off
     // the feet as they enter, whichever way the face's axis runs: a hand sent
     // to the other side crosses the forearms.
@@ -252,37 +272,80 @@ export function wallRunHumanWallRun(
       },
     );
   }
-  const base: IAutoMovieMotionHumanPreparedPart = {
-    ...AutoMovieMotionHumanBase.hang(context, { phases, stances }),
-    ends: { kind: "standing" },
-  };
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const hanging: ReturnType<typeof AutoMovieMotionHumanBase.hang> = AutoMovieMotionHumanBase.hang(context, { phases, stances });
+  if (!hanging.success) return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base: located.length === 0 ? hanging : {
+      ...hanging,
+      warnings: [...located, ...(hanging.warnings ?? [])],
+    },
+    parts: [],
+  });
+  const base: IAutoMovieMotionHumanPreparedPart = hanging.value;
+  const arc = run
+    ? AutoMovieMotionHumanFlight.arc(
+        AutoMovieMotionHumanAuthoring.over(context, [base]),
+        { phases, start: "wallStep", end: "catch" },
+      )
+    : undefined;
+  const defaults = prepareHumanPart({
+    defaults: [
+      beatRead,
+      setRead,
+      soleRead,
+      frictionRead,
+      firstRead,
+      stepInRead,
+      ...hung,
+    ].map(({ use }): IAutoMovieMotionHumanDefault.IUse => use),
+  });
+  if (arc?.success === false) {
+    const end: number = arc.value?.tracks.find(({ type }) => type === "root")?.end
+      ?? phases.time("wallStep");
+    const share: number = end / phases.end;
+    const { ends: _end, ...hang } = base;
+    const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: {
+        ...phases,
+        end,
+        events: () => phases.events().filter(({ name, time }) =>
+          time <= end && name !== "catch" && name !== "catHang",
+        ),
+      },
+      base: {
+        ...hang,
+        tracks: hang.tracks
+          .filter(({ start }) => start < end)
+          .map((track) => ({ ...track, end: Math.min(track.end, end) })),
+        events: hang.events.filter(({ name, time }) =>
+          time <= end && name !== "catch" && name !== "catHang",
+        ),
+        contacts: hang.contacts
+          .filter(({ start }) => start < share)
+          .map((contact) => ({
+            ...contact,
+            start: contact.start / share,
+            end: Math.min(contact.end, share) / share,
+          })),
+      },
+      parts: arc.value === null ? [defaults] : [arc.value, defaults],
+      interrupts: {},
+      yields: [],
+    });
+    return {
+      ...arc,
+      value: prepared.value,
+      errors: prepared.success ? arc.errors : [...arc.errors, ...prepared.errors],
+      warnings: [...located, ...(hanging.warnings ?? []), ...(arc.warnings ?? []), ...(prepared.warnings ?? [])],
+    };
+  }
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {},
     yields: [],
     phases,
-    base,
-    parts: [
-      // The projectile joins the actual wall-step root to the actual catch
-      // root on the prepared hang base.
-      ...(run
-        ? [
-            AutoMovieMotionHumanFlight.arc(
-              AutoMovieMotionHumanAuthoring.over(context, [base]),
-              { phases, start: "wallStep", end: "catch" },
-            ),
-          ]
-        : []),
-      prepareHumanPart({
-        defaults: [
-          beatRead,
-          setRead,
-          soleRead,
-          frictionRead,
-          firstRead,
-          stepInRead,
-          ...hung,
-        ].map(({ use }): IAutoMovieMotionHumanDefault.IUse => use),
-      }),
-    ],
+    base: { ...base, ends: { kind: "standing" } },
+    parts: arc === undefined ? [defaults] : [arc.value, defaults],
   });
+  const warnings: IAutoMovieMotionError[] = [...located, ...(hanging.warnings ?? []), ...(arc?.warnings ?? []), ...(prepared.warnings ?? [])];
+  return warnings.length === 0 ? prepared : { ...prepared, warnings };
 }

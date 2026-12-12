@@ -1,6 +1,8 @@
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
-import type { IQuadrupedStridePlanMoved } from "../quadruped-gait/IQuadrupedStridePlanMoved";
 import { EQUINE_JUMP_LONGEST } from "./EQUINE_JUMP_LONGEST";
 import { EQUINE_JUMP_SPOTS } from "./EQUINE_JUMP_SPOTS";
 import type { IEquineJumpCandidate } from "./IEquineJumpCandidate";
@@ -10,6 +12,7 @@ import type { IEquineJumpSpot } from "./IEquineJumpSpot";
 import type { IEquineJumpTrial } from "./IEquineJumpTrial";
 import type { IEquineObstacleObstacle } from "./IEquineObstacleObstacle";
 import type { IEquineObstacleSample } from "./IEquineObstacleSample";
+import type { PrepareEquineJumpTrial } from "./PrepareEquineJumpTrial";
 import { flownEquineJump } from "./flownEquineJump";
 import { leastEquineFlight } from "./leastEquineFlight";
 
@@ -29,32 +32,35 @@ import { leastEquineFlight } from "./leastEquineFlight";
  * flight's.
  * @param candidate The candidate's event phases.
  * @param gait The candidate stride's gait.
- * @returns The spot's flight and its seconds, or undefined when no spot takes
- * off before the first obstacle and clears it within the leg.
+ * @returns The spot's flight and seconds, the trial's finding, or an admitted
+ * search without a spot that clears the first obstacle within the leg.
  */
 export function spotEquineTakeoff(
   request: IEquineJumpRequest,
   plan: AutoMovieArchetypeTrajectory.IPlan,
-  trial: (
-    moved: readonly IQuadrupedStridePlanMoved[],
-    flight: IEquineJumpFlight | undefined,
-  ) => IEquineJumpTrial,
+  trial: PrepareEquineJumpTrial,
   candidate: IEquineJumpCandidate,
   gait: AutoMovieArchetypeQuadrupedGait.Gait,
-): IEquineJumpSpot | undefined {
-  const unflown: IEquineJumpTrial = trial(candidate.moved, undefined);
+): AutoMovieArchetype.IAdmission<IEquineJumpSpot | undefined> {
+  const approach: AutoMovieArchetype.IAdmission<IEquineJumpTrial> = trial(candidate.moved, undefined);
+  if (!approach.success) return approach;
+  const warnings: IAutoMovieArchetypeError[] = [...(approach.warnings ?? [])];
+  const unflown: IEquineJumpTrial = approach.value;
   function at(phase: number): number {
     return unflown.strides.secondsAt(phase);
   }
   // A takeoff at or past the first obstacle has nothing left to jump.
   if (plan.at(at(candidate.takeoff)).distance >= request.obstacles[0]!.from)
-    return undefined;
+    return { success: true, value: undefined, ...(warnings.length === 0 ? {} : { warnings }) };
   const nominal: IEquineJumpFlight = flownEquineJump(
     unflown.strides,
     candidate,
     EQUINE_JUMP_LONGEST,
   );
-  const midair: IEquineObstacleSample = trial(candidate.moved, nominal).sample(
+  const flown: AutoMovieArchetype.IAdmission<IEquineJumpTrial> = trial(candidate.moved, nominal);
+  warnings.push(...(flown.warnings ?? []));
+  if (!flown.success) return { ...flown, warnings };
+  const midair: IEquineObstacleSample = flown.value.sample(
     nominal.hold.start + nominal.hold.duration / 2,
   );
 
@@ -62,9 +68,11 @@ export function spotEquineTakeoff(
   const push: number = at(candidate.push);
   const window: number =
     push - Math.max(unflown.clock.start, plan.when(request.start));
-  const timing: AutoMovieArchetypeQuadrupedGait.ITiming = unflown.clock.timing[gait](
-    push,
-  );
+  const reading: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =
+    unflown.clock.timing[gait](push);
+  warnings.push(...(reading.warnings ?? []));
+  if (!reading.success) return { ...reading, warnings };
+  const timing: AutoMovieArchetypeQuadrupedGait.ITiming = reading.value;
   const shifts: number[] = [0];
   if (window > 0 && timing.deviation > 0 && timing.stride > timing.deviation)
     for (const sign of [-1, 1]) {
@@ -105,5 +113,5 @@ export function spotEquineTakeoff(
         ),
       };
   }
-  return best;
+  return { success: true, value: best, ...(warnings.length === 0 ? {} : { warnings }) };
 }

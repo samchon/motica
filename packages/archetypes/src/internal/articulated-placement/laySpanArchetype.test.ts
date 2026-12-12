@@ -9,6 +9,8 @@ import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder"
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { laySpanArchetype } from "./laySpanArchetype";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // Line `second` hangs 0.25 m along line `first`'s local +Y; `b` and `c` then move.
 const SOURCE: AutoMovieArchetype<never, never> = new AutoMovieArchetypeBuilder<never, never>({
@@ -38,7 +40,7 @@ const MOVED: IAutoMovieModelPart[] = SOURCE.parts.map((part: IAutoMovieModelPart
 test("lays a dependent line from its carrier line's current frame in any declaration order", (): void => {
   // `first` now runs from the origin to (0, 4, 0), so `second` starts at (0, 2.25, 0).
   for (const spans of [SOURCE.spans, [...SOURCE.spans].reverse()]) {
-    const laid: IAutoMovieModelPart[] = laySpanArchetype("line-graph", spans, MOVED, []);
+    const laid: IAutoMovieModelPart[] = requireArchetypeFixture(laySpanArchetype("line-graph", spans, MOVED, []));
     const [firstFrom, firstTo] = ends(laid, "first");
     const [secondFrom, secondTo] = ends(laid, "second");
     near(firstFrom, { x: 0, y: 0, z: 0 });
@@ -66,7 +68,7 @@ test("refuses cyclic, repeated, missing, non-cylinder and radiusless lines witho
     ["sphere", SOURCE.spans, sphere],
     ["radiusless", SOURCE.spans.map((span) => ({ ...span, radius: 0 })), MOVED],
   ] satisfies [string, readonly AutoMovieArchetypeSpan.ISpan[], IAutoMovieModelPart[]][])
-    assert.throws(() => laySpanArchetype("line-graph", lines, [...current], []), { name: "AutoMovieArchetypeRefusal" }, name);
+    assertArchetypeRefused(laySpanArchetype("line-graph", lines, [...current], []), { domain: "archetype" }, name);
   assert.equal(JSON.stringify(MOVED), parts);
   assert.equal(JSON.stringify(SOURCE.spans), spans);
 });

@@ -1,5 +1,6 @@
-import type { IAutoMovieConicApproximationFitted } from "./IAutoMovieConicApproximationFitted";
-import type { IAutoMovieConicApproximationRefused } from "./IAutoMovieConicApproximationRefused";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
+import type { IAutoMovieRegisteredConicArc } from "./IAutoMovieRegisteredConicArc";
 
 /**
  * Work limits and results for planar conic fitting in millimetres. Each arc
@@ -19,24 +20,27 @@ export namespace IAutoMovieConicApproximation {
     maximumDepth: number;
   }
 
-  /**
-   * Outcome of fitting the supplied source intervals. A partial result carries
-   * only the admitted arcs. A refusal carries diagnostics and an empty arc
-   * list.
-   */
-  export type IResult =
-    | IAutoMovieConicApproximationFitted
-    | IAutoMovieConicApproximationRefused;
+  /** Fit coverage, measurements and findings for the supplied source intervals. */
+  export type IResult = IAutoMovieResult<IValue, IAutoMovieRecoveryError>;
 
-  /** Observations retained for every outcome. */
-  export interface IObservation {
-    /** Algorithm or adaptation that performed the fit. */
-    method: string;
-
-    /** Admission failures, unresolved intervals and method qualifications. */
-    diagnostics: readonly string[];
+  /** The fit coverage and measurements returned by an attempted fit. */
+  export interface IValue {
+    /** Algorithm or adaptation that attempted the fit. */
+    readonly method: string;
 
     /** Number of source evaluation and derivative calls. */
-    queries: number;
+    readonly queries: number;
+
+    /** Complete, partial, or no available fit coverage of the source intervals. */
+    readonly coverage: "complete" | "partial" | "unavailable";
+
+    /** Admitted arc coefficients in source interval order. */
+    readonly arcs: readonly IAutoMovieRegisteredConicArc[];
+
+    /** Maximum sampled error in millimetres, or null when no arc was admitted. */
+    readonly maximumSampleErrorMm: number | null;
+
+    /** Whether the method proved a continuous error bound. */
+    readonly certified: boolean;
   }
 }

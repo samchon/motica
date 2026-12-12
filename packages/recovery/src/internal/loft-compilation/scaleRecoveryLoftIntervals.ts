@@ -4,7 +4,10 @@ import type {
   IAutoMoviePhysicalYInterval,
 } from "@automovie/interface";
 
-/** Saved recipes used two endpoints before the SDK introduced named Y fields. */
+/**
+ * Scale saved loft span intervals about the first span's lower anchor,
+ * refusing a span whose Y endpoints do not increase.
+ */
 export function scaleRecoveryLoftIntervals(
   spans: readonly (
     | IAutoMovieConvexSupportLoftSpan
@@ -13,14 +16,8 @@ export function scaleRecoveryLoftIntervals(
   scale: number,
 ): IAutoMoviePhysicalYInterval[] {
   const intervals: IAutoMoviePhysicalYInterval[] = spans.map(
-    ({ interval }): IAutoMoviePhysicalYInterval => {
-      // Boundary decoding of persisted recipes saved with two-endpoint arrays.
-      if (!Array.isArray(interval))
-        return checkedInterval(interval?.lowerY, interval?.upperY);
-      if (interval.length !== 2)
-        throw new Error("A saved loft span requires two Y endpoints");
-      return checkedInterval(interval[0], interval[1]);
-    },
+    ({ interval }): IAutoMoviePhysicalYInterval =>
+      checkedInterval(interval.lowerY, interval.upperY),
   );
   const anchor: number = intervals[0]!.lowerY;
   return intervals.map(({ lowerY, upperY }): IAutoMoviePhysicalYInterval =>

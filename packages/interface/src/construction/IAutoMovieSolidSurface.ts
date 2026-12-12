@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 
 /**
@@ -24,13 +26,13 @@ export interface IAutoMovieSolidSurface {
    * @param v Second chart parameter, such as a chain's phase in radians.
    * @returns The surface's 2-jet there.
    */
-  jet(u: number, v: number): IAutoMovieSolidSurface.IJet;
+  jet(u: number, v: number): IAutoMovieResult<IAutoMovieSolidSurface.IJet, IAutoMovieGeometryError, null>;
 
   /**
    * Actual Point0 where regular physical2 may be unavailable, such as a
    * retained collapsed tip.
    */
-  point?(u: number, v: number): AutoMovieVector3Tuple;
+  point?(u: number, v: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null>;
 
   /**
    * Period of `v`, such as `2 pi` for a chain's phase. Absent, `v` is not

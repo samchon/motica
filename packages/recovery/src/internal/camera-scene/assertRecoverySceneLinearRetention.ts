@@ -1,4 +1,10 @@
-import type { IAutoMovieRecoveryCameraSceneBudget } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryCameraSceneBudget,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoverySceneBudget } from "./refuseRecoverySceneBudget";
 
 /**
  * Check scalar slots for the retained joint design and optional transient
@@ -10,7 +16,7 @@ export function assertRecoverySceneLinearRetention(
   observations: number,
   landmarks: number,
   transientEntries: number = 0,
-): void {
+): IAutoMovieResult<null, IAutoMovieRecoveryError.ISceneBudget> {
   const width: number = 6 * cameras - 7;
   const slots: number =
     16 * observations * (width + 4) +
@@ -29,11 +35,13 @@ export function assertRecoverySceneLinearRetention(
       budget.maxResidentLinearEntries,
     ].some((value: number): boolean => value < 0) ||
     slots > budget.maxResidentLinearEntries
-  ) {
-    const error: Error = new Error(
+  )
+    return refuseRecoverySceneBudget(
+      "resident",
+      "$budget.maxResidentLinearEntries",
+      slots,
+      budget.maxResidentLinearEntries,
       "camera-scene-budget: retained linear scalar slots exhausted",
     );
-    error.name = "RecoverySceneBudget";
-    throw error;
-  }
+  return { success: true, value: null };
 }

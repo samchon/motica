@@ -1,11 +1,13 @@
+import type { IAutoMovieConstructionProfile } from "@automovie/interface";
+
 /**
  * Whether a restriction stays inside its original interval.
  *
  * It keeps the original parameter support without extending ownership.
  */
 export function createConstructionProfileInside(
-  value: readonly [number, number],
-  owner: readonly [number, number],
+  value: IAutoMovieConstructionProfile.IInterval,
+  owner: IAutoMovieConstructionProfile.IInterval,
 ): boolean {
-  return value[0] >= owner[0] && value[1] <= owner[1];
+  return value.start >= owner.start && value.end <= owner.end;
 }

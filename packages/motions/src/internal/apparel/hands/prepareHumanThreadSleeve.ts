@@ -1,3 +1,5 @@
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineRigidTransform,
@@ -6,28 +8,27 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanChannel,
-  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobeSide,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../../arm-placement/trajectoryArmGoal";
-import { motionHumanHeld } from "../../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { humanBaseUnder } from "../../partner-contact/humanBaseUnder";
-import type { IWardrobeSleeve } from "../../wardrobe/IWardrobeSleeve";
 import { wardrobeCollar } from "../../wardrobe/wardrobeCollar";
 import { wardrobeSleeve } from "../../wardrobe/wardrobeSleeve";
 import type { HumanThreadInput } from "../overhead/HumanThreadInput";
 import type { IHumanThreadMeasure } from "../overhead/IHumanThreadMeasure";
 import { refuseHumanThreadTimes as threadTimes } from "../overhead/refuseHumanThreadTimes";
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
 import type { IThreadPlan } from "./prepare-human-thread-sleeve/IThreadPlan";
 import { prepareHumanThreadRoll } from "./prepareHumanThreadRoll";
 import { prepareVerifyWardrobeGrip } from "./prepareVerifyWardrobeGrip";
@@ -38,6 +39,7 @@ import { readWardrobeAffordance } from "./readWardrobeAffordance";
 import { requireWardrobeSleeveMount } from "./requireWardrobeSleeveMount";
 import { wardrobeAffordanceFrame } from "./wardrobeAffordanceFrame";
 import { wardrobeContact } from "./wardrobeContact";
+import { wardrobeFinding } from "./wardrobeFinding";
 import { wardrobeTransferDuration } from "./wardrobeTransferDuration";
 
 /**
@@ -50,76 +52,87 @@ import { wardrobeTransferDuration } from "./wardrobeTransferDuration";
 function prepareSleeve(
   context: IAutoMovieMotionHumanActionContext,
   props: HumanThreadInput,
-): IThreadPlan {
+): IAutoMovieResult<IThreadPlan, IAutoMovieMotionError, null> {
   if (props.limb !== "leftArm" && props.limb !== "rightArm")
-    throw createWardrobeRefusal(
+    return refuseHumanMotion(wardrobeFinding(
       "opening",
       props.opening,
       "a collar needs its own head passage geometry",
-    );
+    ));
   const side: AutoMovieHumanSide = props.limb === "leftArm" ? "left" : "right";
   const reverse: boolean = props.direction === "off";
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const holder: AutoMovieHumanSide | undefined = props.held?.hand;
   if (entry.holds[side] !== undefined || holder === side)
-    throw createWardrobeRefusal("side", side, "free the hand that threads the sleeve");
+    return refuseHumanMotion(wardrobeFinding("side", side, "free the hand that threads the sleeve"));
   if (props.opening !== `${side}SleeveOpening`)
-    throw createWardrobeRefusal(
+    return refuseHumanMotion(wardrobeFinding(
       "opening", props.opening, `use the staged garment's ${side}SleeveOpening aperture`,
-    );
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(props.garment);
+    ));
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.garment);
+  if (!binding.success) return binding;
+  const reader: typeof binding.value = binding.value;
   if (reader.prop.soft !== undefined)
-    throw createWardrobeRefusal(
+    return refuseHumanMotion(wardrobeFinding(
       "opening",
       props.opening,
       "sleeve threading requires a rigid staged aperture",
-    );
-  const socket: IAutoMovieRigidTransform = wardrobeAffordanceFrame(
-    readWardrobeAffordance(reader.prop, "wear", "socket"),
-  );
-  const collar: IAutoMovieRigidTransform = wardrobeCollar(context);
-  const held: IAutoMovieMotionHumanHeld.IHeld | undefined =
+    ));
+  const worn = readWardrobeAffordance(reader.prop, "wear", "socket");
+  if (!worn.success) return worn;
+  const socket: IAutoMovieRigidTransform = wardrobeAffordanceFrame(worn.value);
+  const collarAt: ReturnType<typeof wardrobeCollar> = wardrobeCollar(context);
+  if (!collarAt.success) return withContactWarnings(collarAt, worn);
+  const collar: IAutoMovieRigidTransform = collarAt.value;
+  const custody: ReturnType<typeof readMotionHumanHeld> | undefined =
     holder === undefined
       ? undefined
-      : motionHumanHeld(context, holder, props.garment);
+      : readMotionHumanHeld(context, holder, props.garment);
+  if (custody?.success === false) return withContactWarnings(custody, worn, collarAt);
+  const held: IAutoMovieMotionHumanHeld.IHeld | undefined = custody?.value;
   if (props.held !== undefined) {
-    const handle: IAutoMovieAffordance = readWardrobeAffordance(
+    const handle = readWardrobeAffordance(
       reader.prop,
       props.held.site,
       "handle",
     );
+    if (!handle.success) return withContactWarnings(handle, worn, collarAt, custody);
     const gripInProp: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareParent(held!.frame)({
         position: { x: 0, y: 0, z: 0 },
         rotation: { x: 0, y: 0, z: 0, w: 1 },
       });
-    if (AutoMovieEngineVector3.distance(gripInProp.position, handle.frame.translation) >
+    if (AutoMovieEngineVector3.distance(gripInProp.position, handle.value.frame.translation) >
       AutoMovieEngineFilmTolerance.SITE)
-      throw createWardrobeRefusal("opening", props.held.site, "the named grip site must be held at entry");
+      return withContactWarnings(refuseHumanMotion(wardrobeFinding("opening", props.held.site, "the named grip site must be held at entry"), context.entry.time), worn, collarAt, custody, handle);
   }
   const model: IAutoMovieRigidTransform = held === undefined
     ? reader.frame(context.entry.time)
     : AutoMovieEngineRigidTransform.prepareParent(socket)(collar);
-  if (held === undefined)
-    requireWardrobeSleeveMount(
+  if (held === undefined) {
+    const mounted = requireWardrobeSleeveMount(
       props.garment,
       AutoMovieEngineVector3.distance(
         AutoMovieEngineRigidTransform.prepareCompose(model)(socket).position,
         collar.position,
       ),
     );
+    if (!mounted.success) return withContactWarnings(mounted, worn, collarAt, custody);
+  }
   const row: IAutoMovieMotionHumanWardrobeSide = {
     kind: reverse ? "sleeveOut" : "sleeveIn",
     prop: props.garment,
     side,
   };
-  const sleeve: IWardrobeSleeve = wardrobeSleeve(
+  const fitted = wardrobeSleeve(
     { ...context, params: row },
     reader,
     model,
     side,
     prepareHumanThreadRoll(context, side),
   );
+  if (!fitted.success) return withContactWarnings(fitted, worn, collarAt, custody);
+  const sleeve = fitted.value;
   const first: IAutoMovieRigidTransform = reverse
     ? sleeve.after
     : sleeve.before;
@@ -147,12 +160,12 @@ function prepareSleeve(
     clear: approach + pass,
     end: approach + pass + 0.18,
   };
-  return {
+  const value: IThreadPlan = {
     measure,
-    plan: ({ opening, clear, end }: IHumanThreadMeasure): IAutoMovieMotionHumanActionPlan => {
+    plan: ({ opening, clear, end }: IHumanThreadMeasure) => {
       const duration: number = (clear - opening) / (1 - crossing);
       const ready: number = clear - duration;
-      if (ready <= 0) throw threadTimes(opening);
+      if (ready <= 0) return threadTimes(opening);
       const approach = prepareWardrobeHandPath(home, first);
       const passage = prepareWardrobeHandPath(first, last);
       const path = (t: number): IAutoMovieRigidTransform =>
@@ -183,18 +196,20 @@ function prepareSleeve(
       }
       const posture: IAutoMovieMotionHumanActionPlan.Read = preparePosture();
       const verify = prepareVerifyWardrobeGrip(context, side, AutoMovieEngineFilmTolerance.SITE);
-      verify(posture(ready), first);
-      verify(posture(opening), passage(crossing));
-      verify(posture(clear), last);
-      if (holder !== undefined)
-        prepareVerifyWardrobeGrip(context, holder, AutoMovieEngineFilmTolerance.SITE)(
-          posture(ready), keeper!,
-        );
+      const readyPose = posture(ready);
+      const failed = verify(readyPose, first, context.offset + ready) ??
+        verify(posture(opening), passage(crossing), context.offset + opening) ??
+        verify(posture(clear), last, context.offset + clear);
+      if (failed !== undefined) return failed;
+      if (holder !== undefined) {
+        const lost = prepareVerifyWardrobeGrip(context, holder, AutoMovieEngineFilmTolerance.SITE)(readyPose, keeper!, context.offset + ready);
+        if (lost !== undefined) return lost;
+      }
       const events: IAutoMovieMotionEvent[] = [
         { name: "opening", time: opening },
         { name: "clear", time: clear },
       ];
-      return trajectoryArmGoal({
+      const value = trajectoryArmGoal({
         context, side, span, rest: prepareHumanArmAnglesAngles(side)(entry.pose),
         ...(holder === undefined ? {} : {
           with: [{ side: holder, span, rest: prepareHumanArmAnglesAngles(holder)(entry.pose) }],
@@ -213,8 +228,10 @@ function prepareSleeve(
           posture, preparePosture,
         },
       });
+      return { success: true, value };
     },
   };
+  return withContactWarnings({ ...fitted, value }, worn, collarAt, custody);
 }
 
 export { prepareSleeve as prepareHumanThreadSleeve };

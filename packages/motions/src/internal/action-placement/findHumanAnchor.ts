@@ -7,5 +7,6 @@ export function findHumanAnchor(
   self: Pick<IHumanPerformanceState, "index">,
   anchor: string,
 ): IAutoMovieMotionHumanPerformanceState.IPlacedSubject | undefined {
-  return self.index.anchors.get(anchor);
+  const placed = self.index.anchors.get(anchor);
+  return placed?.attempted === true ? undefined : placed;
 }

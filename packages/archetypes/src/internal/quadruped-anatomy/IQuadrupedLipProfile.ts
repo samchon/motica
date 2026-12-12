@@ -14,12 +14,20 @@
  */
 /** Authored lip construction as fractions of the head. */
 export interface IQuadrupedLipProfile {
-  /** The lip capsule's radius over the head capsule's, in (0, 1). */
+  /**
+   * The lip capsule's radius over the head capsule's, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
+   */
   radius: number;
 
   /**
    * The root's distance from the poll along poll to nose over the head's
    * length, in [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   root: number;
 }

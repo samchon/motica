@@ -32,12 +32,16 @@ export namespace IAutoMovieSoftBodyHeldLoads {
     /**
      * Positive integer row-major lattice width, shared with the solve that
      * produced lambda.
+     *
+     * @exclusiveMinimum 0
      */
     columns: number;
 
     /**
      * Positive integer lattice height; P = columns * rows determines all buffer
      * layouts.
+     *
+     * @exclusiveMinimum 0
      */
     rows: number;
 
@@ -68,6 +72,8 @@ export namespace IAutoMovieSoftBodyHeldLoads {
     /**
      * Finite positive step duration in seconds used by the solve; forces scale
      * by 1 / dt squared, without a local representability check.
+     *
+     * @exclusiveMinimum 0
      */
     dt: number;
 

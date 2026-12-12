@@ -4,7 +4,7 @@ import type { IAutoMovieRenderSoftPropFrame, IAutoMovieSoftBodySurface } from "@
 import * as THREE from "three";
 import { nclose } from "@automovie/config";
 
-import { AutoMovieRenderThreeKind } from "../../index";
+import { AutoMovieRenderSceneLayout, AutoMovieRenderThreeKind } from "../../index";
 
 import { readBoundCollisionCord } from "../collision-inspection/readBoundCollisionCord";
 import type { IAutoMovieRenderSceneSoftProps } from "../../scene/IAutoMovieRenderSceneSoftProps";
@@ -34,7 +34,7 @@ function frame(subject: string, surface: IAutoMovieSoftBodySurface, cordRadius?:
 describe("buildSceneSoftProps", (): void => {
   test("mounts each subject once, shadow-participating, and updates it in place", (): void => {
     const scene: THREE.Scene = new THREE.Scene();
-    const props: IAutoMovieRenderSceneSoftProps = buildSceneSoftProps(scene);
+    const props: IAutoMovieRenderSceneSoftProps = AutoMovieRenderSceneLayout.buildSoftProps(scene);
     props.update([frame("cloth", sheet)]);
     const [cloth] = scene.children;
     assert.ok(cloth !== undefined);

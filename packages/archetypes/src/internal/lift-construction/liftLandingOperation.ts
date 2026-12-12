@@ -17,7 +17,7 @@ import { liftBoxPart } from "./liftBoxPart";
  * states and the stop's state at film second zero.
  */
 export function liftLandingOperation(
-  car: ReturnType<typeof AutoMovieArchetypeElevator.create>,
+  car: NonNullable<ReturnType<typeof AutoMovieArchetypeElevator.create>["value"]>,
   doors: string,
   opened: boolean,
 ): IAutoMovieOpeningOperation {

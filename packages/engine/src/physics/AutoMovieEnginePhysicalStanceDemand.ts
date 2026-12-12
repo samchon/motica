@@ -75,7 +75,12 @@ export namespace AutoMovieEnginePhysicalStanceDemand {
      * measured from (`prepareHip`); absent, no hip strategy.
      */
     intended?: IAutoMovieQuaternion;
-    /** The tracking strength in [0, 1]. */
+    /**
+     * The tracking strength in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     strength: number;
     /** The centre-of-pressure integral's bias, world metres (`integrate`). */
     bias?: IAutoMovieVector3;
@@ -182,11 +187,17 @@ export namespace AutoMovieEnginePhysicalStanceDemand {
     /**
      * The bearing share in [0, 1], which bounds the foot's normal force and is
      * zero once it bears nothing.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     bearing: number;
     /**
      * The flatness share in [0, 1], which draws the foot's centre-of-pressure
      * rows from its shrunken outline toward its ankle joint centre.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     flat: number;
     /** The ankle joint centre, world metres. */

@@ -16,14 +16,12 @@ export namespace AutoMovieArchetypeUnevenBars {
    * @param params Fixed dimensions inside the admitted bands and its model id.
    * @param seed Draws unspecified dimensions inside their bands; absent selects
    *   midpoints.
-   * @returns The uneven bars with both round grip surfaces.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension lies outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeUnevenBars.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeUnevenBars.Affordance,
     AutoMovieArchetypeUnevenBars.Dimension
   > {

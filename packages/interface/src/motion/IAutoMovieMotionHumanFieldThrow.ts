@@ -32,6 +32,8 @@ export namespace IAutoMovieMotionHumanFieldThrow {
     /**
      * The recorded result, metres, positive, from the circle's inside edge or
      * the arc to the landing mark.
+     *
+     * @exclusiveMinimum 0
      */
     distance: number;
   }

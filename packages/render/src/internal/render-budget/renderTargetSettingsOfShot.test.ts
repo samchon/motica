@@ -46,7 +46,7 @@ describe("renderTargetSettingsOfShot", (): void => {
 
   test("reports shadow type none exactly when the policy disables shadows", (): void => {
     const settings = renderTargetSettingsOfShot({
-      compiled: createCompiledShotSourceFixture(environment({ enabled: false, type: "pcfSoft" })),
+      compiled: createCompiledShotSourceFixture(environment({ enabled: false, type: "pcf" })),
       width: 2,
       height: 2,
       pixelRatio: 1,

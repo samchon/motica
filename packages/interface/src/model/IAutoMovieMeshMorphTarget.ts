@@ -13,6 +13,8 @@ export interface IAutoMovieMeshMorphTarget {
   /**
    * Nonempty name, unique within the mesh. Expressions write ARKit channel and
    * preset names, matching exactly first and then ignoring case.
+   *
+   * @minLength 1
    */
   name: string;
 

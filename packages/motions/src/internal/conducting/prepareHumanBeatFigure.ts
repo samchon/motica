@@ -2,9 +2,11 @@ import { AutoMovieEngineMath, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetRoot,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPhasesBeats,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -14,10 +16,14 @@ import type {
   AutoMovieMotionHumanInstrumentStroke,
 } from "../../authoring/AutoMovieMotionHumanInstrumentStroke";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law";
 import { AutoMovieMotionHumanObject } from "../../perform";
+import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { HUMAN_BEAT_FIGURE_HALF } from "./HUMAN_BEAT_FIGURE_HALF";
 import { HUMAN_BEAT_FIGURE_REBOUND } from "./HUMAN_BEAT_FIGURE_REBOUND";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Bind the baton, meter and cues to the root-local beat figure.
@@ -27,28 +33,29 @@ import { HUMAN_BEAT_FIGURE_REBOUND } from "./HUMAN_BEAT_FIGURE_REBOUND";
 export function prepareHumanBeatFigure(
   context: IAutoMovieMotionHumanActionContext,
   { baton, ictuses, hand, bars = 2, bpm = 120, lock }: AutoMovieMotionHumanInstrumentStroke.IBeatFigure,
-): AutoMovieMotionHumanInstrumentStroke.IBeatFigurePlan {
-  const side: AutoMovieHumanSide = AutoMovieMotionHumanEntry.held(context, {
+): IAutoMovieResult<AutoMovieMotionHumanInstrumentStroke.IBeatFigurePlan, IAutoMovieMotionError, AutoMovieMotionHumanInstrumentStroke.IBeatFigurePlan | null> {
+  const held: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, {
     prop: baton,
     axis: "baton",
     ...(hand === undefined ? {} : { side: hand }),
   });
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "baton holders",
-    AutoMovieMotionHumanEntry.holding(context, baton).length,
-    1,
-    1,
-    "hands",
-  );
-  AutoMovieMotionHumanRefusal.unwrap(
-    AutoMovieMotionHumanObject.check(context, { prop: baton, sites: ["tip"] }),
-    "baton",
-  );
+  if (!held.success) return held;
+  const side: AutoMovieHumanSide = held.value;
+  const holders: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("baton holders", AutoMovieMotionHumanEntry.holding(context, baton).length, {
+    kind: "range", minimum: 1, maximum: 1, unit: "hands",
+  });
+  if (!holders.success) return withContactWarnings(humanValidationFailure(context, holders.errors), held);
+  const tipSite: ReturnType<typeof AutoMovieMotionHumanObject.check> = AutoMovieMotionHumanObject.check(context, { prop: baton, sites: ["tip"] });
+  if (!tipSite.success) {
+    return withContactWarnings({ ...tipSite, errors: tipSite.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
+      ({ ...error, axis: "baton", path: "baton", source: error.source ?? error })) }, held);
+  }
   const meter: number = ictuses.length;
-  const count: number =
-    AutoMovieMotionHumanRefusal.Bound.integer("bars", bars) * meter;
-  const { beats, spans }: IAutoMovieMotionHumanPhasesBeats =
-    AutoMovieMotionHumanPhases.beats(context, {
+  const barCount: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("bars", bars, {
+    kind: "range", minimum: 1, maximum: null, unit: "", whole: true,
+  });
+  if (!barCount.success) return withContactWarnings(humanValidationFailure(context, barCount.errors), held, tipSite);
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.beats> = AutoMovieMotionHumanPhases.beats(context, {
       source:
         lock === undefined
           ? { type: "tempo", bpm, offset: 60 / bpm }
@@ -58,18 +65,25 @@ export function prepareHumanBeatFigure(
               mode: lock.mode ?? "regularized",
               ...(lock.event === undefined ? {} : { event: lock.event }),
             },
-      count,
+      count: barCount.value * meter,
       meter,
     });
-  const first: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "first beat",
-    beats[0]!,
-    0,
-    "s",
-  );
-  const period: number = spans.at(-1)!;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  if (clock.value === null) return withContactWarnings(noHumanMotionValue(clock), held, tipSite);
+  const { beats, spans }: IAutoMovieMotionHumanPhasesBeats = clock.value;
+  const opening: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("first beat", beats[0]!, {
+    kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!opening.success) {
+    const failure: ReturnType<typeof humanValidationFailure> = humanValidationFailure(context, opening.errors);
+    return withContactWarnings({
+      ...failure,
+      errors: [...(clock.success ? [] : clock.errors), ...failure.errors],
+    }, held, tipSite, clock);
+  }
+  const first: number = opening.value;
+  const period: number = spans.at(-1) ?? first;
+  const placed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, "strokeStart" | "strokeEnd">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "prepare", length: first, event: false, fixed: true },
         ...beats.map(
@@ -85,11 +99,15 @@ export function prepareHumanBeatFigure(
         [`beat.${beats.length}`]: "strokeEnd",
       },
     });
+  if (!placed.success) return withContactWarnings({ ...placed, errors: [...(clock.success ? [] : clock.errors), ...placed.errors] }, held, tipSite, clock);
+  const phases: IAutoMovieMotionHumanPhases<string> = placed.value;
   const frame: IAutoMovieMotionFrameTargetRoot = { type: "root" };
-  const tip: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareRelative(
+  const traced: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> = AutoMovieMotionHumanFrame.prepareRelative(
     context,
     { target: { type: "site", entity: baton, site: "tip" }, in: frame },
-  )(0).position;
+  )(0);
+  if (!traced.success) return withContactWarnings({ ...traced, errors: [...(clock.success ? [] : clock.errors), ...traced.errors] }, held, tipSite, clock, placed);
+  const tip: IAutoMovieVector3 = traced.value.position;
   const { shoulderHalfWidth, shoulderHeight, forearm, upperArm } =
     context.body.measure;
   const inward: number = side === "right" ? 1 : -1;
@@ -134,5 +152,6 @@ export function prepareHumanBeatFigure(
   }
   points.push(tip);
   ratios.push(1);
-  return { phases, side, path: { type: "polyline", points }, ratios };
+  const warnings: readonly IAutoMovieMotionError[] = [...(held.warnings ?? []), ...(tipSite.warnings ?? []), ...(clock.warnings ?? []), ...(placed.warnings ?? []), ...(traced.warnings ?? [])];
+  return { ...clock, value: { phases, side, path: { type: "polyline", points }, ratios }, ...(warnings.length === 0 ? {} : { warnings }) };
 }

@@ -15,14 +15,13 @@ export namespace AutoMovieArchetypeStandingLamp {
    *   applicable measurements. The ID defaults to `light`.
    * @param seed Numeric seed for omitted values. Seedless overall heights are
    *   0.41 metres for table and 1.53 metres for floor.
-   * @returns The base, stem and shade with grip and emitter socket.
-   * @throws {AutoMovieArchetypeRefusal} If a kind or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeStandingLamp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStandingLamp.Affordance,
     AutoMovieArchetypeStandingLamp.Dimension
   > {

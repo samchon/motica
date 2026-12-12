@@ -18,7 +18,6 @@ import { mirrorHumanLimbGoal } from "../bone-symmetry/mirrorHumanLimbGoal";
 import { mirrorHumanPose } from "../bone-symmetry/mirrorHumanPose";
 import { mirrorHumanSide } from "../bone-symmetry/mirrorHumanSide";
 import { HumanLimbFitFrame } from "./HumanLimbFitFrame";
-import { HumanLimbVanishedRefusal } from "./HumanLimbVanishedRefusal";
 import type { IHumanLimbView } from "./IHumanLimbView";
 import type { ISolveHumanLimbFitProps } from "./ISolveHumanLimbFitProps";
 import { frameHumanLimbGoal } from "./frameHumanLimbGoal";
@@ -117,21 +116,16 @@ export function prepareSolveHumanLimbFit({
       framed === null || coming === undefined
         ? coming
         : frameHumanLimbPoint(framed, coming);
-    let out: IAutoMovieSeededChainFit;
-    try {
-      out = solve(
-        own,
-        aim,
-        others,
-        away,
-        near,
-        // A held seed starts a swept fit's bounded search; a continued fit has
-        // its own seed.
-        near === undefined ? incumbent : undefined,
-      );
-    } catch (error) {
-      throw left ? HumanLimbVanishedRefusal.reflected(error) : error;
-    }
+    const out: IAutoMovieSeededChainFit = solve(
+      own,
+      aim,
+      others,
+      away,
+      near,
+      // A held seed starts a swept fit's bounded search; a continued fit has
+      // its own seed.
+      near === undefined ? incumbent : undefined,
+    );
     const merged: IAutoMoviePose = merge(
       pose,
       view,

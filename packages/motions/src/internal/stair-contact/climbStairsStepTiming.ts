@@ -1,13 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
+  IAutoMovieResult,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
 import { WALK_ROOT_REFERENCE_HIP } from "../locomotion/WALK_ROOT_REFERENCE_HIP";
 import { CLIMB_STAIRS_STEP_CADENCE } from "./climb-stairs-step-timing/CLIMB_STAIRS_STEP_CADENCE";
+import { admitStairCount } from "./admitStairCount";
+import type { IStairTiming } from "./IStairTiming";
 
 /*
  * The solver behind `AutoMovieMotionHumanStep.climbing` and `climb`: a flight
@@ -37,16 +38,13 @@ import { CLIMB_STAIRS_STEP_CADENCE } from "./climb-stairs-step-timing/CLIMB_STAI
 export function climbStairsStepTiming(
   body: Pick<IAutoMovieMotionHumanBody, "measure">,
   props: IAutoMovieMotionHumanStep.IClimbing,
-): { steps: number; period: number } {
-  const count: number = AutoMovieMotionHumanRefusal.Bound.whole(
-    "count",
-    props.count,
-  );
+): IAutoMovieResult<IStairTiming, IAutoMovieMotionError, null> {
+  const admitted: ReturnType<typeof admitStairCount> = admitStairCount(props.count);
+  if (!admitted.success) return admitted;
+  const count: number = admitted.value;
   const steps: number = props.pattern === "stepByStep" ? 2 * count : count + 1;
-  return {
-    steps,
-    period:
-      (60 / CLIMB_STAIRS_STEP_CADENCE) *
-      Math.sqrt(body.measure.hipHeight / WALK_ROOT_REFERENCE_HIP),
-  };
+  const period: number =
+    (60 / CLIMB_STAIRS_STEP_CADENCE) *
+    Math.sqrt(body.measure.hipHeight / WALK_ROOT_REFERENCE_HIP);
+  return { success: true, value: { count, steps, period } };
 }

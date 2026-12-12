@@ -44,7 +44,7 @@ export namespace AutoMovieHumanCrotchBinding {
   export function height(
     calibration: IAutoMovieHumanBodyCalibration,
     scale: number,
-  ): number {
+  ): ReturnType<typeof humanCrotchBindingHeight> {
     return humanCrotchBindingHeight(calibration, scale);
   }
 

@@ -9,6 +9,7 @@ import type {
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Author root contact and retained distal depth together; unavailable parent jets are not invented.
@@ -238,7 +239,7 @@ function prepare(
       outline,
       radial ? { bottom: parameter.bottom, top: parameter.top } : {},
     );
-  if (!sourceResult.success) throw new Error(sourceResult.detail);
+  if (!sourceResult.success) throw new Error(humanResultReason(sourceResult));
   return sourceResult.value;
 }
 
@@ -250,6 +251,6 @@ function read(
   station: number,
 ): IAutoMovieViewOutline.IReading {
   const valueResult = AutoMovieEngineViewOutlineRead.at(source, station);
-  if (!valueResult.success) throw new Error(valueResult.reason);
+  if (!valueResult.success) throw new Error(humanResultReason(valueResult));
   return valueResult.value;
 }

@@ -1,4 +1,7 @@
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import type { AutoMovieVector3Tuple, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { createConstructionProfileGridSame } from "./createConstructionProfileGridSame";
 
 /**
  * Check that two pieces meet at one queried boundary.
@@ -6,18 +9,15 @@ import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngin
  * Claims nothing about equivalence over the whole domain.
  */
 export function createConstructionProfileJoined(
-  end: readonly number[],
-  start: readonly number[],
+  end: AutoMovieVector3Tuple,
+  start: AutoMovieVector3Tuple,
   loop: string,
-): void {
-  if (
-    end.some(
-      (value: number, k: number): boolean =>
-        Math.abs(value - start[k]!) >
-        32 * Number.EPSILON * Math.max(1, Math.abs(value), Math.abs(start[k]!)),
-    )
-  )
-    AutoMovieEngineLoftAdmissionError.refuse(
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  if (!createConstructionProfileGridSame(end, start))
+    return refuseGeometry(
+      "construction",
       `Original loop ${loop} has a mismatched actual boundary query.`,
+      { path: `loops.${loop}`, value: { end, start } },
     );
+  return { success: true, value: null };
 }

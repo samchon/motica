@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieProfilePoint } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertBuildingRefusal } from "./assertBuildingRefusal";
 import { buildingWalkable } from "./buildingWalkable";
 
 const ANCHOR: IAutoMovieProfilePoint = { x: 0.5, y: 0.5 };
@@ -22,7 +24,7 @@ test("insets a concave room's wall lines to meet at its inner corner, holding an
     { x: 1.2, y: 1.2 },
     { x: 1.2, y: 0.8 },
   ];
-  const floor = buildingWalkable([room], [room, opening], ANCHOR, 0.25, "test");
+  const floor = requireArchetypeFixture(buildingWalkable([room], [room, opening], ANCHOR, 0.25, "test"));
   ring(floor.rings[0], [
     { x: 0.25, y: 0.25 },
     { x: 3.75, y: 0.25 },
@@ -42,7 +44,7 @@ test("refuses a setback that collapses a narrow room's walls", (): void => {
     { x: 1, y: 3 },
     { x: 0, y: 3 },
   ];
-  assert.throws(() => buildingWalkable([narrow], [narrow], ANCHOR, 0.6, "test"), /has a collapsed wall setback/);
+  assertBuildingRefusal(buildingWalkable([narrow], [narrow], ANCHOR, 0.6, "test"), /has a collapsed wall setback/);
 });
 
 function ring(actual: readonly IAutoMovieProfilePoint[] | undefined, expected: readonly IAutoMovieProfilePoint[]): void {

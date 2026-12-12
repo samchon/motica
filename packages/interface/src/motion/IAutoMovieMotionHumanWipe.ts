@@ -33,7 +33,12 @@ export namespace IAutoMovieMotionHumanWipe {
     /** The hand; `right` when absent. */
     hand?: AutoMovieHumanSide;
 
-    /** How many circles, a whole number of at least 1. Uses `wipe.count` (3) when absent. */
+    /**
+     * How many circles, a whole number of at least 1. Uses `wipe.count` (3) when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count?: number;
 
     /** How it is performed. */

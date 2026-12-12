@@ -65,10 +65,22 @@ export namespace IAutoMovieHeightRule {
     /** Finite spacing along positive Z in metres, greater than zero. */
     spacingZ: number;
 
-    /** Number of columns along positive X, a safe integer of at least two. */
+    /**
+     * Number of columns along positive X, a safe integer of at least two.
+     *
+     * @minimum 2
+     * @type int64
+     * @maximum 9007199254740991
+     */
     columns: number;
 
-    /** Number of rows along positive Z, a safe integer of at least two. */
+    /**
+     * Number of rows along positive Z, a safe integer of at least two.
+     *
+     * @minimum 2
+     * @type int64
+     * @maximum 9007199254740991
+     */
     rows: number;
 
     /**

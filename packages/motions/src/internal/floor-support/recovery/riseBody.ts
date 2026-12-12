@@ -6,8 +6,10 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -24,6 +26,7 @@ import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolve
 import { prepareRisePalmRoll } from "../../body-kinematics/prepareRisePalmRoll";
 import { prepareHands as seatedHandsPrepareHands } from "../../body-kinematics/seated-hands/prepareHands";
 import { trajectoryHumanLegs } from "../../limb-swivel/trajectoryHumanLegs";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { ZERO_TUPLE } from "../../reference-frames/ZERO_TUPLE";
 import type { TrajectoryHumanLegsSeeded } from "../../rider-placement/mount-transfers/TrajectoryHumanLegsSeeded";
 import { prepareSeatedPalms } from "../../rider-placement/mount-transfers/prepareSeatedPalms";
@@ -50,9 +53,12 @@ import type { IScope as IRiseBodyScope } from "./rise-body/IScope";
  * trajectory, feet and timing.
  * Parameter scope: What the plan's body is read from.
  * Returns: The risen posture at a second, and the hands that settle onto
- * their rests while the feet are drawn.
+ * their rests while the feet are drawn. An incomplete bearing trajectory
+ * leaves no posture reader for the rise.
  */
-export function riseBody(scope: IRiseBodyScope): IRiseBodyBody {
+export function riseBody(
+  scope: IRiseBodyScope,
+): IAutoMovieResult<IRiseBodyBody, IAutoMovieMotionError, null> {
   const {
     context,
     body,
@@ -148,13 +154,15 @@ export function riseBody(scope: IRiseBodyScope): IRiseBodyBody {
   // The legs planned once over the rise from the legs it is entered with,
   // on the lowered body the hands rest on (`trajectoryHumanLegs`): every reader
   // places the thighs the hands lie on alike.
-  const legs: TrajectoryHumanLegsSeeded = trajectoryHumanLegs({
+  const seeded: ReturnType<typeof trajectoryHumanLegs> = trajectoryHumanLegs({
     body,
     posture: (t: number): IAutoMovieMotionHumanPosture => lower(bodyAt(t)),
     span: { start: 0, end: duration },
     instants: [prepared, seatOff],
     entry: context.entry.pose,
   });
+  if (!seeded.success) return seeded;
+  const legs: TrajectoryHumanLegsSeeded = seeded.value;
   // The palms bear where they lie as the rise begins
   // (`seated.prepareEntered`) and stay there as the trunk leans over them: a
   // bearing hand does not slide along its thigh.
@@ -336,16 +344,15 @@ export function riseBody(scope: IRiseBodyScope): IRiseBodyBody {
   // fitted (`angles`), so a second reads only the rising body beneath them:
   // the hands' rest on the moving thighs is solved at the trajectory's instants,
   // never per read.
-  const bearing: (
-    t: number,
-    now?: IAutoMovieMotionHumanPosture,
-  ) => IAutoMovieMotionHumanPosture = prepareHumanArmChainContinued(
+  const arms: ReturnType<typeof prepareHumanArmChainContinued> = withContactWarnings(prepareHumanArmChainContinued(
     body,
     released,
     supported,
     ["left", "right"],
     "angles",
-  );
+  ), seeded);
+  if (!arms.success) return arms;
+  const bearing: typeof arms.value = arms.value;
   // The rising body at a second with no hands resting: the base the trajectory's
   // arms are written on.
   function bare(t: number): IAutoMovieMotionHumanPosture {
@@ -397,5 +404,5 @@ export function riseBody(scope: IRiseBodyScope): IRiseBodyBody {
     return handing(fitted, share((t - handover) / (released - handover)));
   }
 
-  return { posture: rose, settles };
+  return { ...arms, value: { posture: rose, settles } };
 }

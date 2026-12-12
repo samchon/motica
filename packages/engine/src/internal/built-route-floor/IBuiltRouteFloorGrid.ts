@@ -15,6 +15,9 @@ export interface IBuiltRouteFloorGrid {
   columns: number;
   rows: number;
 
+  /** Half the shorter side of the plan bounds of all floor edges. */
+  maximumDiscRadius: number;
+
   /**
    * Distance every cell reach is widened by, so a rounding error in the
    * cell arithmetic only ever adds cells.

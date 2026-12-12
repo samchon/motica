@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -21,7 +23,7 @@ export function constructionPortBandSide(
   m: IConstructionPortBandCurve2,
   t: number,
   nodes: readonly (readonly [number, number])[],
-): IConstructionPortBandJet2 {
+): IAutoMovieResult<IConstructionPortBandJet2, IAutoMovieGeometryError, null> {
   let out: IConstructionPortBandJet2 = {
     p: [0, 0, 0],
     s: [0, 0, 0],
@@ -41,10 +43,12 @@ export function constructionPortBandSide(
       x.d2[0] + lambda * t * m.d2[0],
       x.d2[1] + lambda * t * m.d2[1],
     ];
-    const j: IAutoMovieSolidSurface.IJet = surface.jet(
+    const sample = surface.jet(
       x.p[0] + lambda * t * m.p[0],
       x.p[1] + lambda * t * m.p[1],
     );
+    if (!sample.success) return sample;
+    const j = sample.value;
     /** Push a chart vector through the surface's first derivatives. */
     function J(a: ConstructionPortBandV2): AutoMovieVector3Tuple {
       return AutoMovieEngineSolidVector.combine([
@@ -81,5 +85,5 @@ export function constructionPortBandSide(
       ),
     });
   }
-  return out;
+  return { success: true, value: out };
 }

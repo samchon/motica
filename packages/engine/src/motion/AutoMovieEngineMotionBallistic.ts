@@ -1,8 +1,8 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieHit,
   IAutoMovieModel,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionTimePlacement,
   IAutoMoviePhysicalShapeCapsule,
   IAutoMoviePhysicalShapeSphere,
@@ -12,7 +12,7 @@ import type {
   IAutoMovieProjectileState,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
-  IAutoMovieStagedSetSuccess,
+  IAutoMovieStagedSet,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -34,7 +34,8 @@ import { ballisticPrepareTorusDistance } from "../internal/motion-ballistic/ball
 import { ballisticRebound } from "../internal/motion-ballistic/ballisticRebound";
 import { ballisticRelease } from "../internal/motion-ballistic/ballisticRelease";
 import { ballisticTouch } from "../internal/motion-ballistic/ballisticTouch";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * A ball's flight under gravity and optional Magnus lift, joined at impact
@@ -122,10 +123,8 @@ export namespace AutoMovieEngineMotionBallistic {
    */
   export function prepareFlight(
     input: IFlightLegInput,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFlightLeg>
-    | IAutoMovieEngineRefusal<FlightLegRefusal> {
-    return ballisticPrepareFlight(input);
+  ): IAutoMovieResult<IFlightLeg, IAutoMovieEngineKernelError<FlightLegRefusal>, null> {
+    return admitKernelResult(ballisticPrepareFlight(input));
   }
 
   /** A plane a ball rebounds from. */
@@ -146,6 +145,8 @@ export namespace AutoMovieEngineMotionBallistic {
      * Nonnegative Coulomb friction, zero when absent. Applied when the
      * flight supplies spin data and the ball has positive radius, including
      * a ball that arrives with zero angular velocity.
+     *
+     * @minimum 0
      */
     friction?: number;
   }
@@ -155,16 +156,32 @@ export namespace AutoMovieEngineMotionBallistic {
     /** The angular velocity at the start, world radians per second. */
     angular: IAutoMovieVector3;
 
-    /** The ball's mass, kilograms, positive. */
+    /**
+     * The ball's mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** Its moment of inertia over mass times radius squared, positive. */
+    /**
+     * Its moment of inertia over mass times radius squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gyration: number;
 
-    /** Nonnegative multiplier of the displaced-air mass; defaults to 1. */
+    /**
+     * Nonnegative multiplier of the displaced-air mass; defaults to 1.
+     *
+     * @minimum 0
+     */
     magnus?: number;
 
-    /** Positive seconds per halving in air, with a constant rate when absent. */
+    /**
+     * Positive seconds per halving in air, with a constant rate when absent.
+     *
+     * @exclusiveMinimum 0
+     */
     halflife?: number;
 
     /** Kilograms per cubic metre; `AutoMovieEngineAir.DENSITY` when absent. */
@@ -436,7 +453,11 @@ export namespace AutoMovieEngineMotionBallistic {
     /** The target's place by seconds of flight, world metres. */
     target: (t: number) => IAutoMovieVector3;
 
-    /** The launch speed, metres per second, positive. */
+    /**
+     * The launch speed, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
     /** Gravity, metres per second squared. */
@@ -455,7 +476,7 @@ export namespace AutoMovieEngineMotionBallistic {
   /** Props and launch rates for one loose sphere in a staged set. */
   export interface ISceneFlightInput {
     /** The staged set that places every participant. */
-    readonly staged: IAutoMovieStagedSetSuccess;
+    readonly staged: IAutoMovieStagedSet;
 
     /** The participants' models, matched to their nodes. */
     readonly models: readonly IAutoMovieModel[];
@@ -547,13 +568,11 @@ export namespace AutoMovieEngineMotionBallistic {
     launchSpeed?: number,
     arc?: IAim["arc"],
   ): IAimResult {
-    return ballisticAim(input, target, launchSpeed, arc);
+    return admitKernelResult(ballisticAim(input, target, launchSpeed, arc));
   }
 
   /** A fixed-speed answer or a typed reason the launch is unavailable. */
-  export type IAimResult =
-    | IAutoMovieMotionPreparationSuccess<ILaunch>
-    | IAutoMovieEngineRefusal<AimRefusal>;
+  export type IAimResult = IAutoMovieResult<ILaunch, IAutoMovieEngineKernelError<AimRefusal>, null>;
 
   /** A free flight that may touch a round shape. */
   export interface ITouch {

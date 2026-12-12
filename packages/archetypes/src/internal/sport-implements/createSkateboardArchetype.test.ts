@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createSkateboardArchetype } from "./createSkateboardArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const INCH: number = 0.0254;
 /** The read decks: width, length and wheelbase, inches. */
@@ -24,7 +25,7 @@ function near(actual: number, expected: number, label: string): void {
 describe("createSkateboardArchetype", (): void => {
   test("cuts each read deck at its width and length, seven plies thick", (): void => {
     for (const [model, m] of Object.entries(MODELS) as [keyof typeof MODELS, (typeof MODELS)[keyof typeof MODELS]][]) {
-      const board = createSkateboardArchetype({ model }, 1);
+      const board = requireArchetypeFixture(createSkateboardArchetype({ model }, 1));
       near(archetypeExtent(board, "x", ["deck"]).size, m.width * INCH, `${model} width`);
       near(archetypeExtent(board, "z", ["deck"]).size, m.length * INCH, `${model} length`);
       near(archetypeExtent(board, "y", ["deck"]).size, THICKNESS, `${model} thickness`);
@@ -33,7 +34,7 @@ describe("createSkateboardArchetype", (): void => {
   });
 
   test("stands on all four 52 mm wheels, the axles the read wheelbase apart", (): void => {
-    const board = createSkateboardArchetype({ model: "8.5x33.5" }, 1);
+    const board = requireArchetypeFixture(createSkateboardArchetype({ model: "8.5x33.5" }, 1));
     for (const wheel of WHEELS) {
       near(archetypeExtent(board, "y", [wheel]).low, 0, `${wheel} on the ground`);
       near(archetypeExtent(board, "y", [wheel]).size, WHEEL, `${wheel} diameter`);
@@ -44,7 +45,7 @@ describe("createSkateboardArchetype", (): void => {
   });
 
   test("sets the deck's underside the truck's 55 mm above the axles, the trucks filling that gap", (): void => {
-    const board = createSkateboardArchetype({}, 4);
+    const board = requireArchetypeFixture(createSkateboardArchetype({}, 4));
     const under: number = archetypeExtent(board, "y", ["deck"]).low;
     near(under - WHEEL / 2, TRUCK, "truck height");
     for (const truck of ["truck-front", "truck-back"]) {
@@ -54,7 +55,7 @@ describe("createSkateboardArchetype", (): void => {
   });
 
   test("keeps the wheels inside the deck's width", (): void => {
-    const board = createSkateboardArchetype({ model: "7.75x31.75" }, 4);
+    const board = requireArchetypeFixture(createSkateboardArchetype({ model: "7.75x31.75" }, 4));
     const deck = archetypeExtent(board, "x", ["deck"]);
     const wheels = archetypeExtent(board, "x", WHEELS);
     near(wheels.low, deck.low, "left");
@@ -62,7 +63,7 @@ describe("createSkateboardArchetype", (): void => {
   });
 
   test("stands the feet on the deck's top over each truck, nose toward -Z and tail toward +Z", (): void => {
-    const board = createSkateboardArchetype({ model: "7.75x31.75" }, 4);
+    const board = requireArchetypeFixture(createSkateboardArchetype({ model: "7.75x31.75" }, 4));
     const top: number = archetypeExtent(board, "y", ["deck"]).high;
     const front = board.affordance("frontStance").frame.translation;
     const rear = board.affordance("rearStance").frame.translation;
@@ -77,9 +78,9 @@ describe("createSkateboardArchetype", (): void => {
 
   test("draws the mass inside its band and refuses one outside it", (): void => {
     for (let seed: number = 0; seed < 40; ++seed) {
-      const mass: number = createSkateboardArchetype({}, seed).body.mass;
+      const mass: number = requireArchetypeFixture(createSkateboardArchetype({}, seed)).body.mass;
       assert(mass >= 3 && mass <= 4);
     }
-    assert.throws((): unknown => createSkateboardArchetype({ mass: 5 }, 1), AutoMovieArchetypeRefusal);
+    assertArchetypeRefused(createSkateboardArchetype({ mass: 5 }, 1));
   });
 });

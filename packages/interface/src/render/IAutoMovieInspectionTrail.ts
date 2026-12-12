@@ -67,7 +67,12 @@ export namespace IAutoMovieInspectionTrail {
     /** Source-owned path baseline at this sample, in world metres. */
     readonly baseline?: IAutoMoviePathFrame;
 
-    /** Producer-owned gait phase in cycles, in the half-open range [0, 1). */
+    /**
+     * Producer-owned gait phase in cycles, in the half-open range [0, 1).
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     readonly phase?: number;
 
     /** Unit world direction of the selected node's producer-declared forward. */

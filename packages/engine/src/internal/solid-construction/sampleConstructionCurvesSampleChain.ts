@@ -1,9 +1,12 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieConstructionCurve,
   IAutoMovieLoftChain,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { sampleConstructionCurvesSampleRing } from "./sampleConstructionCurvesSampleRing";
 import { sampleConstructionCurvesStationsOf } from "./sampleConstructionCurvesStationsOf";
 
@@ -25,7 +28,7 @@ export function sampleConstructionCurvesSampleChain(
   phases: number,
   steps: number,
   blamed: boolean,
-): IAutoMovieConstructionCurve[] {
+): IAutoMovieResult<IAutoMovieConstructionCurve[], IAutoMovieGeometryError> {
   /*
    * Lowest owned station, mm: the surface's own bound, else the first layer.
    */
@@ -37,9 +40,10 @@ export function sampleConstructionCurvesSampleChain(
   const high: number | undefined =
     surface.domain?.[1] ?? chain.layers[chain.layers.length - 1]?.y;
   if (low === undefined || high === undefined || low > high)
-    throw new Error(
-      `sampleAutoMovieConstructionCurves: chain "${chain.name}" owns no station range, from ${low} to ${high}`,
-    );
+    return {
+      ...refuseGeometry("surface", `sampleAutoMovieConstructionCurves: chain "${chain.name}" owns no station range, from ${low} to ${high}`),
+      value: [],
+    };
 
   /*
    * Ascending stations of the guides and the axis, and per station its layer
@@ -87,8 +91,14 @@ export function sampleConstructionCurvesSampleChain(
    * The current station's ring in metres, flat xyz; reused across stations.
    */
   const ring: Float64Array = new Float64Array(3 * phases);
+  function available(): IAutoMovieConstructionCurve[] {
+    return [...sections, ...guides, axis].filter(
+      (curve: IAutoMovieConstructionCurve): boolean => curve.points.length >= 6,
+    );
+  }
   for (let s: number = 0; s < stations.length; ++s) {
-    sampleConstructionCurvesSampleRing(surface, stations[s]!, ring);
+    const sampled = sampleConstructionCurvesSampleRing(surface, stations[s]!, ring);
+    if (!sampled.success) return { ...sampled, value: available() };
 
     // A principal layer station publishes its whole ring as a section.
     if (ordinals[s]! >= 0) {
@@ -131,7 +141,5 @@ export function sampleConstructionCurvesSampleChain(
     }
     axis.points.push(sum[0] / phases, sum[1] / phases, sum[2] / phases);
   }
-  return [...sections, ...guides, axis].filter(
-    (curve: IAutoMovieConstructionCurve): boolean => curve.points.length >= 6,
-  );
+  return { success: true, value: available() };
 }

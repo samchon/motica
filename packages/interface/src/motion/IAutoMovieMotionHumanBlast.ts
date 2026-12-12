@@ -31,12 +31,18 @@ export namespace IAutoMovieMotionHumanBlast {
     /** Film second it bursts, or a named instant of an action or a cue track. */
     time: AutoMovieMotionHumanScheduledInstant;
 
-    /** How far it reaches, metres; positive. */
+    /**
+     * How far it reaches, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
     /**
      * The impulse it delivers one metre from its centre, newton seconds;
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     impulse: number;
   }

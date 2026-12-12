@@ -10,7 +10,7 @@ import { prepareLinearizePhysicalSeparation } from "../compliant-contact/prepare
 import { preparePhysicalGeometryContact } from "../physical-geometry/preparePhysicalGeometryContact";
 import { preparePhysicalGeometryShape } from "../physical-geometry/preparePhysicalGeometryShape";
 import { isPhysicalProfilePairExcluded } from "../physical-profile/isPhysicalProfilePairExcluded";
-import type { IBindSelfRow } from "./IBindSelfRow";
+import type { BindSelfRow } from "./BindSelfRow";
 import type { IPhysicalContactTargetRowsFixedSelf } from "./IPhysicalContactTargetRowsFixedSelf";
 import type { IPreparePhysicalContactTargetRowsShape } from "./IPreparePhysicalContactTargetRowsShape";
 import type { PhysicalContactTargetRowList } from "./PhysicalContactTargetRowList";
@@ -28,7 +28,7 @@ export function preparePhysicalContactTargetRowsSelf(
         shape,
       })),
     );
-  const pairs: IBindSelfRow[] = [];
+  const pairs: BindSelfRow[] = [];
   if (!fixed.selfAvoidance) return { shapeCount: shapes.length, pairs };
   const prepared: (ReturnType<typeof preparePhysicalGeometryShape> | undefined)[] = [];
   function geometryAt(index: number): ReturnType<typeof preparePhysicalGeometryShape> {

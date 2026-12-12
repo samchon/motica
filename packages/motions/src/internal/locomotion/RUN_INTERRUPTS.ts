@@ -2,6 +2,7 @@ import type { IAutoMovieMotionHumanActionLaw } from "@automovie/interface";
 
 import { RUN_BLEND } from "./RUN_BLEND";
 import { RUN_TAKEOFF_BLEND } from "./RUN_TAKEOFF_BLEND";
+import { WALK_SETTLED } from "./WALK_SETTLED";
 
 /**
  * Cancel table: as a walk's, any step may be cut into another locomotion, and
@@ -11,14 +12,7 @@ import { RUN_TAKEOFF_BLEND } from "./RUN_TAKEOFF_BLEND";
  * at its target first.
  */
 export const RUN_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] = {
-  stand: [
-    {
-      window: { start: "lastFootfall", end: 1 },
-      kind: "inertialize",
-      entry: 0,
-      blend: RUN_BLEND,
-    },
-  ],
+  stand: WALK_SETTLED,
   walk: [
     {
       window: { start: 0, end: 1 },
@@ -51,4 +45,5 @@ export const RUN_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] = {
       blend: RUN_TAKEOFF_BLEND,
     },
   ],
+  any: WALK_SETTLED,
 };

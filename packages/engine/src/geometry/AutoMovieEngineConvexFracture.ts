@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMoviePhysicalHullFaces,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -17,6 +19,7 @@ import {
   toMotionKeyFraction,
   type IMotionKeyFraction,
 } from "../internal/exact-polynomials/motionKeyFraction";
+import { refuseGeometry } from "../internal/geometry-result/refuseGeometry";
 import { AutoMovieEnginePhysicalHullFaces } from "../physics/AutoMovieEnginePhysicalHullFaces";
 import { AutoMovieEngineGeometry } from "./AutoMovieEngineGeometry";
 
@@ -84,62 +87,90 @@ export namespace AutoMovieEngineConvexFracture {
    *
    * @param corners Finite shape-local points defining the convex hull, metres.
    * @param sites Distinct finite sites on or inside the hull, in the same frame.
-   * @returns Closed shards in site order. Their shared faces belong to both
-   *   closed cells and do not contribute an overlapping interior volume.
-   * @throws {Error} A hull is degenerate, supporting loops lack exact
-   *   planarity, a site is invalid, or the rounded cell cannot emit a closed
-   *   shard within the original half-spaces.
+   * @returns Closed shards in site order and findings from unresolved cells.
+   *   Their shared faces belong to both cells without overlapping volume.
    * @see https://github.com/bulletphysics/bullet3/blob/d3afe76132fc76b0f9b2359cbaef47a3766e7fbb/examples/VoronoiFracture/VoronoiFractureDemo.cpp
    */
   export function partition(
     corners: readonly IAutoMovieVector3[],
     sites: readonly IAutoMovieVector3[],
-  ): IShard[] {
+  ): IAutoMovieResult<IShard[], IAutoMovieGeometryError, IShard[] | null> {
     if (sites.length === 0)
-      throw new Error("Convex fracture needs at least one site.");
+      return refuseGeometry("mesh", "Convex fracture needs at least one site.", {
+        path: "$input.sites",
+        value: sites,
+      });
     const hull: IAutoMoviePhysicalHullFaces.IHull =
       AutoMovieEnginePhysicalHullFaces.build(corners);
     if (hull.faces.length === 0)
-      throw new Error("Convex fracture needs a hull with positive volume.");
+      return refuseGeometry("mesh", "Convex fracture needs a hull with positive volume.", {
+        path: "$input.corners",
+        value: corners,
+      });
     const authored: Map<IAutoMovieVector3, IPoint> = new Map();
     for (const corner of corners) authored.set(corner, exactPoint(corner));
-    const planes: IPlane[] = hull.faces.map(
-      (face: IAutoMoviePhysicalHullFaces.IFace): IPlane =>
-        supportPlane(face, authored),
-    );
-    for (const point of authored.values())
-      if (planes.some((plane: IPlane): boolean => side(plane, point) > 0))
-        throw new Error("A convex fracture face does not support the input hull.");
+    const planes: IPlane[] = [];
+    for (const face of hull.faces) {
+      const plane = supportPlane(face, authored);
+      if (!plane.success) return plane;
+      planes.push(plane.value);
+    }
+    for (const [point, exact] of authored)
+      if (planes.some((plane: IPlane): boolean => side(plane, exact) > 0))
+        return refuseGeometry("mesh", "A convex fracture face does not support the input hull.", {
+          path: "$input.corners",
+          value: point,
+        });
 
     const seeds: IPoint[] = sites.map(exactPoint);
     const keys: Set<string> = new Set();
-    for (const seed of seeds) {
+    for (const [site, seed] of seeds.entries()) {
       const key: string = pointKey(seed);
-      if (keys.has(key)) throw new Error("Convex fracture sites must be distinct.");
+      if (keys.has(key))
+        return refuseGeometry("mesh", "Convex fracture sites must be distinct.", {
+          path: `$input.sites[${site}]`,
+          value: sites[site],
+        });
       if (planes.some((plane: IPlane): boolean => side(plane, seed) > 0))
-        throw new Error("A convex fracture site lies outside the source hull.");
+        return refuseGeometry("mesh", "A convex fracture site lies outside the source hull.", {
+          path: `$input.sites[${site}]`,
+          value: sites[site],
+        });
       keys.add(key);
     }
 
     const vertices: IPoint[] = hull.vertices.map(
       (point: IAutoMovieVector3): IPoint => authored.get(point)!,
     );
-    return seeds.map((seed: IPoint, site: number): IShard => {
-      const mesh: IAutoMovieMesh = AutoMovieEngineGeometry.buildConvexHull(
-        clipCell(planes, vertices, seeds, site, seed),
-      );
+    const shards: IShard[] = [];
+    const errors: IAutoMovieGeometryError[] = [];
+    for (const [site, seed] of seeds.entries()) {
+      const clipped = clipCell(planes, vertices, seeds, site, seed);
+      if (!clipped.success) {
+        errors.push(...clipped.errors);
+        continue;
+      }
+      const mesh: IAutoMovieMesh = AutoMovieEngineGeometry.buildConvexHull(clipped.value);
       const report = AutoMovieEngineGeometry.inspectMeshTopology(mesh);
-      if (!report.watertight || report.degenerate !== 0 || !(report.volume > 0))
-        throw new Error("A convex fracture cell did not produce a closed shard.");
-      return { site, mesh };
-    });
+      if (!report.watertight || report.degenerate !== 0 || !(report.volume > 0)) {
+        errors.push(...refuseGeometry("mesh", "A convex fracture cell did not produce a closed shard.", {
+          path: `$input.sites[${site}]`,
+          value: sites[site],
+        }).errors);
+        continue;
+      }
+      shards.push({ site, mesh });
+    }
+    if (errors.length !== 0)
+      return { success: false, value: shards.length === 0 ? null : shards, errors };
+    return { success: true, value: shards };
   }
 }
 
 function supportPlane(
   face: IAutoMoviePhysicalHullFaces.IFace,
   authored: ReadonlyMap<IAutoMovieVector3, IPoint>,
-): IPlane {
+): IAutoMovieResult<IPlane, IAutoMovieGeometryError, null> {
   const origin: IPoint = authored.get(face.loop[0]!)!;
   const axis: IPoint = subtract(authored.get(face.loop[1]!)!, origin);
   for (let i: number = 2; i < face.loop.length; i++) {
@@ -155,11 +186,15 @@ function supportPlane(
           side(plane, authored.get(point)!) !== 0,
       )
     )
-      throw new Error("Convex fracture requires planar supporting faces.");
-    return plane;
+      return refuseGeometry("mesh", "Convex fracture requires planar supporting faces.", {
+        path: "$input.corners",
+        value: face.loop,
+      });
+    return { success: true, value: plane };
   }
-  throw new Error(
+  return refuseGeometry("mesh",
     "Convex fracture requires supporting faces of positive area.",
+    { path: "$input.corners", value: face.loop },
   );
 }
 
@@ -169,7 +204,7 @@ function clipCell(
   sites: readonly IPoint[],
   site: number,
   seed: IPoint,
-): IAutoMovieVector3[] {
+): IAutoMovieResult<IAutoMovieVector3[], IAutoMovieGeometryError, null> {
   const neighbors: INeighbor[] = [];
   for (const [index, other] of sites.entries()) {
     if (index === site) continue;
@@ -208,7 +243,8 @@ function clipCell(
     );
     reach = cellReach(vertices, seed);
   }
-  return vertices.map((point: IPoint): IAutoMovieVector3 => {
+  const roundedVertices: IAutoMovieVector3[] = [];
+  for (const point of vertices) {
     const rounded: IAutoMovieVector3 = roundedPoint(point);
     const represented: IPoint = exactPoint(rounded);
     if (
@@ -217,9 +253,13 @@ function clipCell(
         ({ plane }: INeighbor): boolean => side(plane, represented) > 0,
       )
     )
-      throw new Error("Convex fracture rounding moves a corner outside its cell.");
-    return rounded;
-  });
+      return refuseGeometry("mesh", "Convex fracture rounding moves a corner outside its cell.", {
+        path: `$input.sites[${site}]`,
+        value: rounded,
+      });
+    roundedVertices.push(rounded);
+  }
+  return { success: true, value: roundedVertices };
 }
 
 function clipVertices(

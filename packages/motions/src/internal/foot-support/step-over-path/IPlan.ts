@@ -116,14 +116,4 @@ export interface IPlan {
     ]
   >;
 
-  /**
-   * Forward correction on a trail socket's landing ramp past the far face,
-   * infinity elsewhere. One per socket, in the sockets' order: heel, ball,
-   * toe.
-   */
-  advance: readonly [
-    (ankle: IAutoMovieVector3, point: IAutoMovieVector3) => number,
-    (ankle: IAutoMovieVector3, point: IAutoMovieVector3) => number,
-    (ankle: IAutoMovieVector3, point: IAutoMovieVector3) => number,
-  ];
 }

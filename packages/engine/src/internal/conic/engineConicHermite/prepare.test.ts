@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
 import { NUMBER } from "../engineConicFieldJet/NUMBER";
 import { create } from "./create";
 import { prepare } from "./prepare";
@@ -10,8 +11,8 @@ test("creates no replacement end for equal own and shared curvature", (): void =
 });
 
 test("refuses a nonpositive shared curvature with the end's reason", (): void => {
-  assert.deepEqual(create(2, 3, 0.5, 0), {
-    success: false,
-    reason: "G2 conic end needs positive extents/curvatures and shared curvature no greater than own",
-  });
+  assert.equal(
+    readMissingGeometryRefusal(create(2, 3, 0.5, 0)),
+    "G2 conic end needs positive extents/curvatures and shared curvature no greater than own",
+  );
 });

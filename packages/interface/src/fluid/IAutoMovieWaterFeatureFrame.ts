@@ -12,11 +12,11 @@ export interface IAutoMovieWaterFeatureFrame {
   /** Id of the `IAutoMovieWaterFeature` the frame belongs to. */
   feature: string;
 
-  /** The solved fluid state, step 0 for a `static` feature. */
-  state: IAutoMovieFluidState;
+  /** The solved fluid state, frozen at step 0 for a `static` feature. */
+  readonly state: Readonly<IAutoMovieFluidState>;
 
-  /** Free-surface geometry derived from `state`. */
-  surface: IAutoMovieFluidSurface;
+  /** Frozen free-surface geometry derived from `state`, shared by reads of its step. */
+  readonly surface: Readonly<IAutoMovieFluidSurface>;
 
   /**
    * Bounded decorative spray sampled from `state` at the requested camera

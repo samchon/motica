@@ -17,14 +17,13 @@ export namespace AutoMovieArchetypeCarryBasket {
    *   basket band. The default ID is `tray`.
    * @param seed Numeric seed for omitted values. Omit it to select
    *   `risatorp25`, a 0.25 by 0.26 by 0.18 metre basket body.
-   * @returns The open basket with its supported floor and carrying bar.
-   * @throws {AutoMovieArchetypeRefusal} If the model or fixed mass is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCarryBasket.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCarryBasket.Affordance,
     AutoMovieArchetypeCarryBasket.Dimension
   > {

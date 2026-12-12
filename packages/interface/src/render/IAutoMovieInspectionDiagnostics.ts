@@ -1,3 +1,4 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieDiagnostic } from "../production/IAutoMovieDiagnostic";
 
@@ -88,6 +89,9 @@ export namespace IAutoMovieInspectionDiagnostics {
 
     /** Time, geometry and measured values the checker can substantiate. */
     readonly witness: IWitness;
+
+    /** Original SDK finding when an operation used by the inspection was refused. */
+    readonly source?: IAutoMovieConstraintError;
   }
 
   /** The measurements and location of one finding. */
@@ -191,6 +195,9 @@ export namespace IAutoMovieInspectionDiagnostics {
 
     /** The first observation in sample order. */
     readonly first: IObservation;
+
+    /** First inspected sample when its film clock differs from the first witness. */
+    readonly firstSample?: ITime;
 
     /**
      * Strongest confidence, then category, then rank. The earlier observation

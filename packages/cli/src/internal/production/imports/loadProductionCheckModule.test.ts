@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, test } from "vitest";
 
 import { loadProductionCheckModule } from "./loadProductionCheckModule";
@@ -31,6 +34,46 @@ describe("loadProductionCheckModule", () => {
       assert.deepEqual([...loaded.sources(undefined)], [digest("src/check.ts"), digest("src/id.ts"), digest("src/target.ts")]);
       // A loaded source's own subtree.
       assert.deepEqual([...loaded.sources(path.join(root, "src", "target.ts"))], [digest("src/id.ts"), digest("src/target.ts")]);
+    });
+  });
+
+  test("binds a source a compiling runtime resolved without a format to its authored bytes", async () => {
+    await withProduction(async (root: string): Promise<void> => {
+      const files: Record<"src/check.ts" | "src/target.ts", string> = {
+        "src/check.ts": 'import { target } from "./target";\nexport default [target];\n',
+        "src/target.ts": 'export const target: { id: string; checks: [] } = { id: "desk", checks: [] };\n',
+      };
+      for (const [file, text] of Object.entries(files)) await write(root, file, text);
+
+      // Like ttsx, rescue an extensionless import without naming its format
+      // and serve every TypeScript source compiled.
+      const runtime: ReturnType<typeof registerHooks> = registerHooks({
+        resolve: (specifier, context, next) => {
+          try {
+            return next(specifier, context);
+          } catch (error) {
+            if (!specifier.startsWith("./")) throw error;
+            return { shortCircuit: true, url: new URL(`${specifier}.ts`, context.parentURL).href };
+          }
+        },
+        load: (url, context, next) =>
+          url.endsWith(".ts")
+            ? { shortCircuit: true, format: "module", source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), "utf8")) }
+            : next(url, context),
+      });
+      try {
+        const loaded: Loaded = await loadProductionCheckModule(root, "src/check.ts");
+        assert.deepEqual(loaded.targets, [{ id: "desk", checks: [] }]);
+        assert.deepEqual(
+          [...loaded.sources(undefined)],
+          (["src/check.ts", "src/target.ts"] as const).map((file): [string, string] => [
+            path.join(...file.split("/")),
+            createHash("sha256").update(files[file]).digest("hex"),
+          ]),
+        );
+      } finally {
+        runtime.deregister();
+      }
     });
   });
 

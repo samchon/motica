@@ -5,16 +5,18 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPoseBones } from "../../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import type { IJudgedContext } from "./IJudgedContext";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a lift the plan's hand falls short of.
@@ -43,8 +45,8 @@ export function judged(
   plan: IAutoMovieMotionHumanActionPlan,
   closed: number,
   lifted: number,
-): void {
-  if (lift <= 0) return;
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  if (lift <= 0) return { success: true, value: undefined };
   const body: IAutoMovieMotionHumanBody = context.body;
   const requested: readonly AutoMovieHumanoidBone[] = [`${side}Hand`];
   const readHand: IHumanPoseBones = preparePoseBones(body, requested);
@@ -58,7 +60,7 @@ export function judged(
   const short: number = 1000 * (lift - (wrist(lifted) - wrist(closed)));
   const allowed: number = 1000 * AutoMovieEngineFilmTolerance.SELF;
   if (short > allowed)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "lift",
       value: short,
@@ -70,5 +72,6 @@ export function judged(
       },
       reason: `${context.params.prop} taken by ${context.params.handle} cannot be lifted ${lift.toFixed(3)} m: the ${side} hand rises ${short.toFixed(1)} mm short of it, with the trunk and the legs taking what the arm cannot`,
       fix: "lift it less (`lift`), take it with the other hand, or stand where the arm can raise it",
-    });
+    }, context.offset + lifted);
+  return { success: true, value: undefined };
 }

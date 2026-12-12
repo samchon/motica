@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanWalkCadence,
+  IAutoMovieResult,
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
@@ -15,12 +17,14 @@ import type { IWalkCadenceTrack } from "./IWalkCadenceTrack";
 export function walkCadenceBeats(
   context: IWalkCadenceTrack,
   cadence: IAutoMovieMotionHumanWalkCadence.ICadence,
-): number[] {
-  const track: readonly IAutoMovieScheduleCue[] = context.cue(cadence.cue);
+): IAutoMovieResult<number[], IAutoMovieMotionError, null> {
+  const placed = context.cue(cadence.cue);
+  if (!placed.success) return placed;
+  const track: readonly IAutoMovieScheduleCue[] = placed.value;
   const named: readonly IAutoMovieScheduleCue[] = track.filter(
     (c: IAutoMovieScheduleCue): boolean => c.name === "beat",
   );
-  return (named.length === 0 ? track : named).map(
+  return { ...placed, value: (named.length === 0 ? track : named).map(
     (c: IAutoMovieScheduleCue): number => c.time,
-  );
+  ) };
 }

@@ -13,6 +13,7 @@ import {
   AutoMovieEngineSolidMerge,
 } from "../index";
 import { HumanSolidShapes } from "../internal/test/engine/HumanSolidShapes";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 
 describe("AutoMovieEngineSolidMerge.create", (): void => {
   /**
@@ -110,7 +111,7 @@ describe("AutoMovieEngineSolidMerge.create", (): void => {
       throw new Error(solved.diagnostics.map((d) => d.detail).join("; "));
     const t: number = solved.join.curve.points[0]!.t;
     const read: IAutoMovieSolidRail.IExplanation | null = solved.join.explain(t);
-    const rail: IAutoMovieSolidRail.IRail | null = solved.join.rail(t);
+    const rail = requireGeometryValue(solved.join.rail(t));
     if (read === null || read.rail === null || rail === null)
       throw new Error(`no explained rail at ${t}`);
     assert.equal(read.refusal, null, "no refusal");

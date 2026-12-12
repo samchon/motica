@@ -1,15 +1,17 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformance,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSegment,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -30,16 +32,16 @@ describe("prepareReadAuthoredHumanDisplay", () => {
     const body = await humanFixtureBody("m-average");
     const stand: IAutoMovieMotionHumanPlaying = {
       name: "stand",
-      params: {},
+      params: { sway: 0 },
       template(context: IAutoMovieMotionHumanActionContext) {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 2, fixed: true, event: false }],
-        });
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        }));
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [],
-        });
+        }));
       },
     };
     const state = new HumanPerformanceState({
@@ -97,7 +99,7 @@ describe("prepareReadAuthoredHumanDisplay", () => {
     const body = await humanFixtureBody("m-average");
     const slide: IAutoMovieMotionHumanPlaying = {
       name: "slide",
-      params: {},
+      params: { sway: 0 },
       template(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared {
         const end: number = 1;
         const { translation, rotation } = context.entry.pose.root!;

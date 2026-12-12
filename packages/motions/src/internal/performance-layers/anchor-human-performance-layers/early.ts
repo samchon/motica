@@ -19,5 +19,5 @@ export function early(
   if (source.type === "film") return source.time;
   return self.cues[source.of] === undefined
     ? undefined
-    : readHumanPerformanceInstant(self, source);
+    : (readHumanPerformanceInstant(self, source).value ?? undefined);
 }

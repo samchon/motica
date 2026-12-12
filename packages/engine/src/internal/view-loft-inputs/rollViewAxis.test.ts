@@ -1,3 +1,5 @@
+import { readGeometryRefusal } from "../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector3Tuple, IAutoMovieViewAxis } from "@automovie/interface";
@@ -41,13 +43,10 @@ describe("rollViewAxis", () => {
 
   test("refuses stations that do not increase, a zero target and a target along the normal", () => {
     const up: AutoMovieVector3Tuple = [0, 0, 1];
-    assert.deepEqual(rollViewAxis(base, 10, 10, up), {
-      success: false,
-      reason: "material roll needs increasing stations with positive separation",
-    });
-    assert.deepEqual(rollViewAxis(base, 0, 10, [0, 0, 0]), { success: false, reason: "material roll target is zero" });
+    assert.deepEqual(readGeometryRefusal(rollViewAxis(base, 10, 10, up)), "material roll needs increasing stations with positive separation");
+    assert.deepEqual(readGeometryRefusal(rollViewAxis(base, 0, 10, [0, 0, 0])), "material roll target is zero");
     const along = rollViewAxis(base, 0, 10, [0, 1, 0]);
     assert.equal(along.success, false);
-    assert.match(!along.success ? along.reason : "", /relative normal projection 0 must exceed/);
+    assert.match(!along.success ? readGeometryFailureReason(along) : "", /relative normal projection 0 must exceed/);
   });
 });

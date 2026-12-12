@@ -56,6 +56,8 @@ export interface IAutoMovieInteractionEvent {
   /**
    * Integer index of the source action in the performance action list, or
    * `null` when the event has no single source action.
+   *
+   * @multipleOf 1
    */
   actionIndex: number | null;
 

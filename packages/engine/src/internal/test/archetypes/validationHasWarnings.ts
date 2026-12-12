@@ -1,4 +1,4 @@
-import type { IAutoMovieValidation } from "@automovie/interface";
+import type { IAutoMovieConstraintValidation } from "@automovie/interface";
 
 import { reportValidation } from "./reportValidation";
 
@@ -6,7 +6,7 @@ import { reportValidation } from "./reportValidation";
 /** Preserve validation evidence when no warning was produced on a successful result. */
 export function validationHasWarnings(
   context: string,
-  validation: IAutoMovieValidation,
+  validation: IAutoMovieConstraintValidation,
 ): boolean {
   const matches: boolean =
     validation.success === true && (validation.warnings ?? []).length > 0;

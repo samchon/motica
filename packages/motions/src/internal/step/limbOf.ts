@@ -1,10 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * The limb that carries an effector to its goal, for `stance`'s reach reads:
@@ -12,21 +14,22 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
  * prop on the arm whose hand holds it at the entry.
  */
 export function limbOf(
+  context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
   effector: IAutoMovieMotionHumanEffector,
   holds: IAutoMovieMotionHumanActionContext["entry"]["holds"],
-): IAutoMovieMotionHumanReach.Limb {
+): IAutoMovieResult<IAutoMovieMotionHumanReach.Limb, IAutoMovieMotionError, null> {
   switch (effector.type) {
     case "hand":
     case "elbow":
     case "forearm":
-      return effector.side === "left" ? "leftArm" : "rightArm";
+      return { success: true, value: effector.side === "left" ? "leftArm" : "rightArm" };
     case "foot":
     case "knee":
     case "shin":
-      return effector.side === "left" ? "leftLeg" : "rightLeg";
+      return { success: true, value: effector.side === "left" ? "leftLeg" : "rightLeg" };
     case "held":
-      if (holds.left === effector.prop) return "leftArm";
-      if (holds.right === effector.prop) return "rightArm";
+      if (holds.left === effector.prop) return { success: true, value: "leftArm" };
+      if (holds.right === effector.prop) return { success: true, value: "rightArm" };
       break;
     case "head":
     case "pelvis":
@@ -35,11 +38,11 @@ export function limbOf(
     case "worn":
       break;
   }
-  throw new AutoMovieMotionHumanRefusal({
+  return humanValidationFailure(context, [{
     kind: "parameter",
     axis: "goals",
     value: effector.type,
     reason: `a ${effector.type} goal is carried by no limb a stance can bring within reach`,
     fix: "give stance hand, foot, knee, elbow, forearm or held-prop goals",
-  });
+  }]);
 }

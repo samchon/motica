@@ -3,6 +3,8 @@ import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { assertArchetypeSurface } from "../test/archetypes/assertArchetypeSurface";
 import { createScenicStandardArchetype } from "./createScenicStandardArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** The stage's positioned-contact tolerance, metres. */
 const MILLIMETRE: number = 0.001;
@@ -16,7 +18,7 @@ describe("createScenicStandardArchetype", (): void => {
     for (const kind of ["banner", "roundel"] satisfies ("banner" | "roundel")[])
       for (const seed of [1, 2, 3])
         assertArchetypeSurface(
-          createScenicStandardArchetype({ kind }, seed),
+          requireArchetypeFixture(createScenicStandardArchetype({ kind }, seed)),
           "face",
           "upright",
         );
@@ -24,7 +26,7 @@ describe("createScenicStandardArchetype", (): void => {
 
   test("grounds the shaft and grips its clear length below a square or round head", (): void => {
     for (const kind of ["banner", "roundel"] satisfies ("banner" | "roundel")[]) {
-      const model = createScenicStandardArchetype({ kind, length: 1.7, shaftDiameter: 0.036, headSpan: 0.53, faceDepth: 0.016 });
+      const model = requireArchetypeFixture(createScenicStandardArchetype({ kind, length: 1.7, shaftDiameter: 0.036, headSpan: 0.53, faceDepth: 0.016 }));
       const shapes = model.shapes();
       const shaft = archetypeExtent(shapes, "y", ["shaft"]);
       const panel = archetypeExtent(shapes, "y", ["panel"]);
@@ -45,6 +47,6 @@ describe("createScenicStandardArchetype", (): void => {
   });
 
   test("refuses a head without size", (): void => {
-    assert.throws((): unknown => createScenicStandardArchetype({ kind: "roundel", headSpan: 0 }));
+    assertArchetypeRefused(createScenicStandardArchetype({ kind: "roundel", headSpan: 0 }));
   });
 });

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieClip,
-  IAutoMovieClipChannelGate,
   IAutoMovieConstraintViolation,
   IAutoMovieLightPointer,
   IAutoMovieTrack,
@@ -29,7 +28,7 @@ export function appendLightMotionsArtifact(
 ): void {
   if (lightMotions === undefined) return;
   validateUniqueIds(lightMotions, path, "light motion clip id", violations);
-  const gate: IAutoMovieClipChannelGate = lightClipChannelGate(stagedLights);
+  const gate = lightClipChannelGate(stagedLights);
   const addressed: IAutoMovieValidateUniqueBy.IEntriesItem[] = [];
   lightMotions.forEach((clip: IAutoMovieClip, i: number): void => {
     const clipPath: string = `${path}[${i}]`;

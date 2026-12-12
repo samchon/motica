@@ -3,7 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetypeJerseyBarrier } from "../../architecture/AutoMovieArchetypeJerseyBarrier";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
-import type { IObstacleDrawObstacle } from "../mounted-fixtures/IObstacleDrawObstacle";
+
 import { beginObstacleDraw } from "../mounted-fixtures/beginObstacleDraw";
 import { ledgeObstacleDraw } from "../mounted-fixtures/ledgeObstacleDraw";
 import { JERSEY_BARRIER_LOWER_FACE } from "./JERSEY_BARRIER_LOWER_FACE";
@@ -15,21 +15,19 @@ import { JERSEY_BARRIER_LOWER_FACE } from "./JERSEY_BARRIER_LOWER_FACE";
 export function createJerseyBarrierArchetype(
   params: AutoMovieArchetypeJerseyBarrier.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeJerseyBarrier.Affordance,
   AutoMovieArchetypeJerseyBarrier.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IObstacleDrawObstacle<AutoMovieArchetypeJerseyBarrier.Affordance> =
-    beginObstacleDraw(
-      "jerseyBarrier",
-      "concrete barrier",
-      "concrete",
-      params,
-      seed,
-    );
+  const admitted = beginObstacleDraw<AutoMovieArchetypeJerseyBarrier.Affordance>(
+    "jerseyBarrier",
+    "concrete barrier",
+    "concrete",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const base: number = d.width!;
   const curb: number = d.curb!;
@@ -68,5 +66,5 @@ export function createJerseyBarrierArchetype(
     },
   );
   ledgeObstacleDraw(builder, d.height!, length, top, centre);
-  return builder.build(d.massPerMetre! * d.length!);
+  return { success: true, value: builder.build(d.massPerMetre! * d.length!) };
 }

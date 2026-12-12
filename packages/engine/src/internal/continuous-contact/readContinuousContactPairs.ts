@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionInterval,
   IAutoMovieResolveContactEvents,
-  IAutoMovieResolveContactEventsContinuousInvalidTime,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBound } from "../../geometry/AutoMovieEngineMotionBound";
 import type { IContinuousContactActiveWindow } from "./IContinuousContactActiveWindow";
+import { unresolvedContinuousContact } from "./unresolvedContinuousContact";
 
 /** Reduce the earliest nonclear result per pair to one batch decision. */
 export function readContinuousContactPairs(
@@ -15,9 +15,7 @@ export function readContinuousContactPairs(
   end: number,
   terminal: boolean,
   maximumBracket?: number,
-):
-  | IAutoMovieResolveContactEvents.IContinuousResult
-  | IAutoMovieResolveContactEventsContinuousInvalidTime {
+): IAutoMovieResolveContactEvents.IContinuousResult {
   const hits: IAutoMovieResolveContactEvents.IContinuousHit[] = [];
   const issues: IAutoMovieResolveContactEvents.IContinuousIssue[] = [];
   const finished: boolean[] = [];
@@ -44,21 +42,20 @@ export function readContinuousContactPairs(
       finished[slot] = true;
       continue;
     }
-    const result:
-      | IAutoMovieResolveContactEvents.IContinuousResult
-      | IAutoMovieResolveContactEventsContinuousInvalidTime = terminal
+    const result: IAutoMovieResolveContactEvents.IContinuousResult = terminal
         ? impact.terminal(start)
         : impact.first(window, maximumBracket);
-    if (result.type === "clear") continue;
-    if (result.type === "times") return result;
+    const decision: IAutoMovieResolveContactEvents.IContinuousResult["value"] = result.value;
+    if (decision.type === "clear") continue;
+    if (decision.type === "times") return result;
     finished[slot] = true;
-    if (result.type === "hits")
-      for (const hit of result.hits) {
+    if (decision.type === "hits")
+      for (const hit of decision.hits) {
         deadline = Math.min(deadline, hit.bracket.end);
         hits.push({ ...hit, pair: slot });
       }
     else
-      for (const issue of result.issues) issues.push({ ...issue, pair: slot });
+      for (const issue of decision.issues) issues.push({ ...issue, pair: slot });
   }
 
   const earliest: IAutoMovieResolveContactEvents.IContinuousHit[] = hits.filter(
@@ -86,9 +83,9 @@ export function readContinuousContactPairs(
         b: IAutoMovieResolveContactEvents.IContinuousIssue,
       ): number => a.window.start - b.window.start || a.pair - b.pair,
     );
-    return { success: false, type: "unresolved", issues: pending };
+    return unresolvedContinuousContact(pending);
   }
-  if (earliest.length === 0) return { success: true, type: "clear" };
+  if (earliest.length === 0) return { success: true, value: { type: "clear" } };
   earliest.sort(
     (
       a: IAutoMovieResolveContactEvents.IContinuousHit,
@@ -97,8 +94,6 @@ export function readContinuousContactPairs(
   );
   return {
     success: true,
-    type: "hits",
-    time: earliest[0]!.time,
-    hits: earliest,
+    value: { type: "hits", time: earliest[0]!.time, hits: earliest },
   };
 }

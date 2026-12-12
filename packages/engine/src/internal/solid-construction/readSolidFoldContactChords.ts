@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -43,9 +45,17 @@ export function readSolidFoldContactChords(
   diff: boolean,
   p: IAutoMovieSolidIntersection.IPoint,
   radius: number,
-): ISolidFoldContactChords | null {
-  const a: IAutoMovieSolidSurface.IJet = part.jet(p.s, p.phi);
-  const b: IAutoMovieSolidSurface.IJet = face.jet(p.y, p.theta);
+): IAutoMovieResult<ISolidFoldContactChords | null, IAutoMovieGeometryError, null> {
+  const partSample = part.jet(p.s, p.phi);
+  if (!partSample.success) return partSample;
+  const hostSample = face.jet(p.y, p.theta);
+  if (!hostSample.success) return hostSample;
+  return { success: true, value: solve(partSample.value, hostSample.value) };
+
+  function solve(
+    a: IAutoMovieSolidSurface.IJet,
+    b: IAutoMovieSolidSurface.IJet,
+  ): ISolidFoldContactChords | null {
   const direction: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
     p.tangent,
   );
@@ -212,4 +222,5 @@ export function readSolidFoldContactChords(
         part: AutoMovieEngineSolidVector.norm(m.point),
       }
     : null;
+  }
 }

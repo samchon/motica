@@ -11,6 +11,8 @@ export interface IAutoMovieWorldSurface {
   /**
    * At least three distinct finite XZ vertices forming a simple,
    * non-self-intersecting polygon with non-zero area.
+   *
+   * @minItems 3
    */
   polygon: Array<IAutoMovieWorldSurface.IPolygonItem>;
 

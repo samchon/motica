@@ -15,6 +15,7 @@ import { AutoMovieArchetypeQuadrupedSkeleton } from "../../animals/AutoMovieArch
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { IQuadrupedBarrelBar } from "../../internal/quadruped-anatomy/IQuadrupedBarrelBar";
 import { findQuadrupedBarrel } from "../../internal/quadruped-anatomy/findQuadrupedBarrel";
+import { preparePoseQuadrupedRestFloor } from "../../internal/quadruped-footing/preparePoseQuadrupedRestFloor";
 import { prepareQuadrupedRestFloor } from "../../internal/quadruped-footing/prepareQuadrupedRestFloor";
 
 /**
@@ -42,6 +43,8 @@ export function archetypeQuadrupedMarks(
     return (): readonly IAutoMovieMark[] => [];
   const rig: IAutoMovieArticulatedRig<AutoMovieArchetypeQuadrupedBody.Bone> =
     AutoMovieArchetypeQuadrupedSkeleton.prepareOf(reference)(reference);
+  const floors: ReturnType<typeof preparePoseQuadrupedRestFloor> =
+    preparePoseQuadrupedRestFloor(reference);
 
   return (
     animal: AutoMovieArchetype,
@@ -134,11 +137,10 @@ export function archetypeQuadrupedMarks(
     }
 
     const cells: AutoMovieArchetype["convexCells"] = animal.convexCells;
-    // The rulers report exact heights at each part's horizontal centre.
-    for (const part of animal.parts) {
-      const height: number = prepareQuadrupedRestFloor(part, cells)(
-        part.transform,
-      );
+    // The rulers report exact heights at each solid's horizontal centre.
+    for (const [index, part] of animal.parts.entries()) {
+      const height: number = floors[index]!(part, part.transform);
+      if (!Number.isFinite(height)) continue;
       const centre: IAutoMovieVector3 = part.transform!.translation;
       marks.push(
         mark(
@@ -259,6 +261,7 @@ function barrel(animal: AutoMovieArchetype, id: string): Bar | undefined {
 
 /*
  * Decode the part directly so a disconnected posed chain remains observable.
+ * A bar is a rod along its local Y, or a plate (an ear) laid along it.
  */
 function bar(part: IAutoMovieModelPart | undefined): Bar {
   if (
@@ -266,7 +269,8 @@ function bar(part: IAutoMovieModelPart | undefined): Bar {
     part.transform === null ||
     part.geometry.type !== "primitive" ||
     (part.geometry.shape.type !== "cylinder" &&
-      part.geometry.shape.type !== "capsule")
+      part.geometry.shape.type !== "capsule" &&
+      part.geometry.shape.type !== "box")
   )
     throw new RangeError(
       "Quadruped inspection requires each actual transformed bar",

@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanTrunkInputs,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkConstructionLoft } from "./humanTrunkConstructionLoft";
@@ -18,7 +20,7 @@ export function humanTrunkConstructionApply(
   calibration: IAutoMovieHumanBodyCalibration,
   inputs: IAutoMovieHumanTrunkInputs,
   floor: number,
-): IAutoMovieHumanBodyCalibration {
+): IAutoMovieResult<IAutoMovieHumanBodyCalibration, IAutoMovieGeometryError, null> {
   return humanTrunkConstructionLoft(
     humanTrunkConstructionPrepare(calibration, inputs, floor),
   );

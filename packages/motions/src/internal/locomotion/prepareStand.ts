@@ -1,9 +1,11 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanStand,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IPrepareStandReading } from "./IPrepareStandReading";
@@ -18,13 +20,15 @@ import { prepareStandReading } from "./prepareStandReading";
 export function prepareStand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStand.IParams>,
   side: AutoMovieHumanSide = "right",
-): (duration: number) => IAutoMovieMotionHumanActionPlan {
-  const read: (duration: number) => IPrepareStandReading = prepareStandReading(
+): (duration: number) => IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
+  const read: ReturnType<typeof prepareStandReading> = prepareStandReading(
     context,
     side,
   );
-  return (duration: number): IAutoMovieMotionHumanActionPlan => {
-    const { posture, preparePosture, stand, settle } = read(duration);
+  return (duration: number): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
+    const admitted: ReturnType<typeof read> = read(duration);
+    if (!admitted.success) return admitted;
+    const { posture, preparePosture, stand, settle }: IPrepareStandReading = admitted.value;
     const { on } = stand;
     function plant(
       part: "leftFoot" | "rightFoot",
@@ -41,7 +45,7 @@ export function prepareStand(
             : { kind: "prop", subject: on.prop },
       };
     }
-    return {
+    return { ...admitted, value: {
       end: duration,
       events: [{ name: "settled", time: settle }],
       // Once settled, without sway or a moving support, every term is constant.
@@ -54,6 +58,6 @@ export function prepareStand(
       ],
       posture,
       preparePosture,
-    };
+    } };
   };
 }

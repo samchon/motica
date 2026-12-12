@@ -1,5 +1,6 @@
 import {
   AutoMovieEngineGravity,
+  AutoMovieEngineKeyframeSearch,
   AutoMovieEngineHumanoidJointAxes,
   AutoMovieEngineHumanoidRestFrame,
   AutoMovieEngineKinematics,
@@ -7,15 +8,18 @@ import {
   AutoMovieEnginePhysicsCache,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanSimulationWindow,
   IAutoMoviePerformanceMode,
-  IAutoMoviePhysicalSimulation,
+  IAutoMoviePhysicalCoupledTargetError,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMoviePhysicalFrame,
   IAutoMoviePhysicalSimulationInput,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanPerformanceInstant } from "../performance-layers/readHumanPerformanceInstant";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { IHumanSimulatedPerformer } from "./IHumanSimulatedPerformer";
@@ -40,6 +44,7 @@ import { prepareReadHumanSimulatedPose } from "./prepareReadHumanSimulatedPose";
 import type { IBox as IReachHumanSimulationBox } from "./reach-human-simulation/IBox";
 import { reachHumanSimulation } from "./reachHumanSimulation";
 import { sampleHumanSimulationTargets } from "./sampleHumanSimulationTargets";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Admit a film window before sampling targets and preparing its physical solve. */
 export async function bakeHumanSimulationWindow(
@@ -47,7 +52,7 @@ export async function bakeHumanSimulationWindow(
   state: IHumanPerformanceState,
   window: IAutoMovieMotionHumanSimulationWindow,
   mode: IAutoMoviePerformanceMode,
-): Promise<IHumanSimulationReading> {
+): Promise<IAutoMovieResult<IHumanSimulationReading, IAutoMovieMotionError | IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError, IHumanSimulationReading | null>> {
   const count: number = Math.round((window.end - window.start) * RATE);
   const duration: number = count / RATE;
   const windowEnd: number = window.start + duration;
@@ -57,41 +62,36 @@ export async function bakeHumanSimulationWindow(
     windowEnd > performance.end + 1e-9 ||
     duration * RATE !== count
   )
-    throw refusal(
-      "window",
-      window,
-      `a window must lie within the film's ${performance.end} s and last at least one ${RATE} Hz interval`,
-    );
-  const subjects: readonly string[] =
-    window.subjects ??
-    performance.performers.map(
-      ({ subject }: IAutoMovieMotionHumanPerformer): string => subject,
-    );
-  function missingSubject(subject: string): AutoMovieMotionHumanRefusal {
-    return refusal(
-      "window.subjects",
-      subject,
-      `${subject} is not a simulated performer of the performance`,
-    );
-  }
-  const performers: readonly IBoundPerformer[] = subjects.map(
-    (subject: string): IBoundPerformer => {
-      try {
-        return { subject, displayed: performance.preparePerformer(subject) };
-      } catch (error: unknown) {
-        if (
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "participant" &&
-          error.axis === "performer" &&
-          error.value === subject
-        )
-          throw missingSubject(subject);
-        throw error;
-      }
-    },
+    return {
+      success: false,
+      value: null,
+      errors: [refusal(
+        "window",
+        window,
+        `a window must lie within the film's ${performance.end} s and last at least one ${RATE} Hz interval`,
+      )],
+    };
+  const available: readonly string[] = performance.performers.map(
+    ({ subject }: IAutoMovieMotionHumanPerformer): string => subject,
   );
+  const subjects: readonly string[] = window.subjects ?? available;
+  const errors: IAutoMovieMotionError[] = [];
+  if (window.subjects !== undefined) {
+    const known: ReadonlySet<string> = new Set(available);
+    for (const subject of subjects)
+      if (!known.has(subject))
+        errors.push(toHumanMotionError({
+          kind: "parameter",
+          axis: "window.subjects",
+          value: subject,
+          feasible: { kind: "alternatives", values: available },
+          reason: `the simulation window names an unknown performer ${subject}`,
+          fix: "choose a performer from the performance for this window",
+        }, window.start));
+  }
   for (const subject of window.released ?? [])
-    if (!subjects.includes(subject)) throw missingSubject(subject);
+    if (!subjects.includes(subject))
+      errors.push(refusal("window.released", subject, "release a performer selected by the simulation window"));
   if (mode.kind !== "kinematic" && state.groupContacts !== undefined)
     for (const [segment, span] of state.groupContacts)
       if (
@@ -99,31 +99,40 @@ export async function bakeHumanSimulationWindow(
         span.start <= windowEnd &&
         subjects.includes(segment.context.subject)
       )
-        throw new AutoMovieMotionHumanRefusal({
+        errors.push(toHumanMotionError({
           kind: "affordance",
           axis: "window",
           value: segment.context.subject,
           reason: "simulation would replace a certified group contact trajectory",
           fix: "place the physical bake outside the group contact span",
-        });
+        }, Math.max(window.start, span.start), segment.context.entry.posture.root));
   if (mode.kind !== "kinematic")
-    for (const { prop: { subject, soft } } of state.props) {
+    for (const { prop: { subject, soft, frame } } of state.props) {
       const handoff = soft !== undefined && !("lattice" in soft)
         ? soft.cuffHandoff
         : undefined;
-      if (
-        handoff?.motion === "constant-velocity" &&
-        subjects.includes(handoff.wearer) &&
-        windowEnd > readHumanPerformanceInstant(state, handoff.at)
-      )
-        throw new AutoMovieMotionHumanRefusal({
+      if (handoff?.motion !== "constant-velocity" || !subjects.includes(handoff.wearer)) continue;
+      const start = readHumanPerformanceInstant(state, handoff.at);
+      if (!start.success) {
+        errors.push(...start.errors);
+        continue;
+      }
+      if (windowEnd > start.value)
+        errors.push(toHumanMotionError({
           kind: "affordance",
           axis: "window",
           value: handoff.wearer,
           reason: `simulation would replace the certified wearer trajectory carrying ${subject}`,
           fix: "place the physical bake before the cuff handoff or keep the receiver kinematic",
-        });
+        }, Math.max(window.start, start.value), frame.position));
     }
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  const performers: readonly IBoundPerformer[] = subjects.map(
+    (subject: string): IBoundPerformer => ({
+      subject,
+      displayed: performance.preparePerformer(subject),
+    }),
+  );
   const clock: IBindHumanSimulationGripsClock = {
     start: window.start,
     count,
@@ -187,10 +196,11 @@ export async function bakeHumanSimulationWindow(
     : count + 1 - Math.ceil(PLAN_HUMAN_SIMULATION_BODY_HANDOFF * RATE);
   // Kinematic mode shows the authored motion, whose grips already close,
   // so it asks the solver for no binding fit.
-  const grips: IBindHumanSimulationGripsGrip[] =
-    mode.kind === "kinematic"
-      ? []
-      : bindHumanSimulationGrips(performance, members, clock);
+  const binding = mode.kind === "kinematic"
+    ? undefined
+    : bindHumanSimulationGrips(performance, members, clock);
+  if (binding?.success === false) return binding;
+  const grips: IBindHumanSimulationGripsGrip[] = binding?.value ?? [];
   const groups: ReturnType<typeof prepareHumanSimulationGripGroups> =
     prepareHumanSimulationGripGroups(grips, releases, members);
   const humans: IAutoMoviePhysicalSimulationInput.IBody[] = members.map(
@@ -223,7 +233,7 @@ export async function bakeHumanSimulationWindow(
       ({ body }: IHumanSimulationMember): number => body.measure.stature,
     ),
   );
-  const solids: IPlaceHumanSimulationCollidersResult =
+  const obstacles =
     placeHumanSimulationColliders(
       state,
       subjects,
@@ -231,6 +241,8 @@ export async function bakeHumanSimulationWindow(
       reach,
       humans[0]!.profile.materials[0]!,
     );
+  if (!obstacles.success) return obstacles;
+  const solids: IPlaceHumanSimulationCollidersResult = obstacles.value;
   const input: IAutoMoviePhysicalSimulationInput.IInput = {
     duration,
     rate: RATE,
@@ -254,42 +266,68 @@ export async function bakeHumanSimulationWindow(
       0,
     ),
   };
-  const simulation: IAutoMoviePhysicalSimulation =
-    await AutoMovieEnginePhysicalSimulation.compute(input);
+  const baked = await AutoMovieEnginePhysicalSimulation.compute(input);
+  if (!baked.success) {
+    const prefix = baked.value;
+    const errors = baked.errors.map((error) => {
+      const filmTime: number | undefined = error.location?.filmTime;
+      return filmTime === undefined
+        ? error
+        : { ...error, location: { ...error.location, filmTime: window.start + filmTime } };
+    });
+    if (prefix === null || prefix.frames.length === 0) return { ...baked, value: null, errors };
+    const after = AutoMovieEngineKeyframeSearch.prepareFirstAfter(
+      prefix.frames.length,
+      (index: number): number => prefix.frames[index]!.time,
+    );
+    return {
+      ...baked,
+      value: {
+        record: null,
+        start: window.start,
+        end: window.start + prefix.end,
+        last: false,
+        performers: performersFor((subject) => (time: number) =>
+          prefix.frames[Math.max(0, after(time) - 1)]!.bodies[subject]!),
+      },
+      errors,
+    };
+  }
+  const simulation = baked.value;
   const cache = simulation.cache;
   const native = cache instanceof AutoMovieEnginePhysicsCache ? cache : null;
   return {
-    record: {
-      window: structuredClone(window),
-      mode: structuredClone(mode),
-      simulation,
-    },
-    owned:
-      native === null
+    ...baked,
+    value: {
+      record: { window: structuredClone(window), mode: structuredClone(mode), simulation },
+      owned: native === null
         ? (subject, bone) => (t) => cache.ownershipAt(subject, bone, t)
         : native.prepareCompletedOwnership(),
-    end: windowEnd,
-    last,
-    performers: members.map(
-      ({ subject, body, profile }: IHumanSimulationMember): IHumanSimulatedPerformer => {
-        return {
-          subject,
-          profile,
-          read: prepareReadHumanSimulatedPose(
-            body,
-            AutoMovieEngineKinematics.preparePoseJointCodec({
-              skeleton: body.skeleton,
-              jointAxes: AutoMovieEngineHumanoidJointAxes,
-              restFrames: AutoMovieEngineHumanoidRestFrame,
-            }),
-            profile,
-          ),
-          frame:
-            native === null
-              ? (t: number) => cache.at(t).bodies[subject]!
-              : native.prepareCompletedBodyAt(subject),
-        };
-      },
-    ),
+      start: window.start,
+      end: windowEnd,
+      last,
+      performers: performersFor((subject) => native === null
+        ? (time: number) => cache.at(time).bodies[subject]!
+        : native.prepareCompletedBodyAt(subject)),
+    },
   };
+
+  function performersFor(
+    prepareFrame: (subject: string) => (time: number) => IAutoMoviePhysicalFrame["bodies"][string],
+  ): readonly IHumanSimulatedPerformer[] {
+    return members.map(({ subject, body, profile }): IHumanSimulatedPerformer => ({
+      subject,
+      profile,
+      read: prepareReadHumanSimulatedPose(
+        body,
+        AutoMovieEngineKinematics.preparePoseJointCodec({
+          skeleton: body.skeleton,
+          jointAxes: AutoMovieEngineHumanoidJointAxes,
+          restFrames: AutoMovieEngineHumanoidRestFrame,
+        }),
+        profile,
+      ),
+      frame: prepareFrame(subject),
+    }));
+  }
 }

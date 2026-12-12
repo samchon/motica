@@ -1,24 +1,30 @@
 import type * as THREE from "three";
 
 import type { IDrawDownsampler } from "./IDrawDownsampler";
+import type { IDrawPixelPackContext } from "./IDrawPixelPackContext";
 
 /**
  * Create a lazy WebGL2 GPU 1x / 2x2 filter and async PBO readback helper for
  * one draw renderer.
  *
- * Allocates no GPU objects until the first draw readback and requires Three's
- * WebGL2 `readRenderTargetPixelsAsync` (`PIXEL_PACK_BUFFER` + `gl.fenceSync`).
+ * Allocates no GPU objects until the first draw readback and requires a
+ * WebGL2 context, whose `PIXEL_PACK_BUFFER` and `fenceSync` carry the readback.
  */
 export function createDrawDownsampler(
   renderer: IDownsamplerRenderer,
 ): IDrawDownsampler {
-  const isWebGL2: boolean = renderer.capabilities?.isWebGL2 === true;
+  const context: WebGLRenderingContext | IDrawPixelPackContext =
+    renderer.getContext();
+  const pack: IDrawPixelPackContext | undefined =
+    renderer.capabilities?.isWebGL2 === true && "fenceSync" in context
+      ? context
+      : undefined;
   const enabled: boolean =
-    isWebGL2 &&
-    typeof renderer.copyFramebufferToTexture === "function" &&
-    typeof renderer.readRenderTargetPixelsAsync === "function";
+    pack !== undefined &&
+    typeof renderer.copyFramebufferToTexture === "function";
   return {
     enabled,
+    context: enabled ? pack : undefined,
     sourceWidth: 0,
     sourceHeight: 0,
     targetWidth: 0,
@@ -29,6 +35,8 @@ export function createDrawDownsampler(
     material: undefined,
     scene: undefined,
     camera: undefined,
+    packs: [],
+    packBytes: 0,
     disposed: false,
   };
 }
@@ -38,9 +46,7 @@ interface IDownsamplerCapabilities {
 }
 
 interface IDownsamplerRenderer
-  extends Pick<
-    THREE.WebGLRenderer,
-    "copyFramebufferToTexture" | "readRenderTargetPixelsAsync"
-  > {
+  extends Pick<THREE.WebGLRenderer, "copyFramebufferToTexture"> {
   readonly capabilities?: IDownsamplerCapabilities;
+  getContext(): WebGLRenderingContext | IDrawPixelPackContext;
 }

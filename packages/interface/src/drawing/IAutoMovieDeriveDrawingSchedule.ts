@@ -1,12 +1,16 @@
 import type { IAutoMovieBuiltEnvironment } from "../architecture/IAutoMovieBuiltEnvironment";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieDrawingScheduleSubject } from "./AutoMovieDrawingScheduleSubject";
+import type { IAutoMovieDrawingSchedule } from "./IAutoMovieDrawingSchedule";
 
 /** Data and callback contracts shared by the DeriveDrawingSchedule operations. */
 export namespace IAutoMovieDeriveDrawingSchedule {
   /**
    * Schedule every declared space, opening or connector of one design.
    *
-   * Throws an `Error` naming the first violation when the design fails
+   * Returns the originating findings when the design fails
    * `validateBuiltEnvironment`. The schedule and the drawing are two readings
    * of one graph: rows come from the design's own records, so `total` is the
    * number of spaces, openings or connectors it declares, and the row counts
@@ -42,4 +46,11 @@ export namespace IAutoMovieDeriveDrawingSchedule {
     /** What to count. */
     subject: AutoMovieDrawingScheduleSubject;
   }
+
+  /** The measured rows, or null when the design cannot be admitted. */
+  export type IResult = IAutoMovieResult<
+    IAutoMovieDrawingSchedule,
+    IAutoMovieConstraintError | IAutoMovieGeometryError,
+    IAutoMovieDrawingSchedule | null
+  >;
 }

@@ -5,6 +5,7 @@ import {
 import type {
   IAutoMovieQuaternion,
   IAutoMovieVector3,
+  IAutoMovieArchetypeError,
 } from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
@@ -19,6 +20,7 @@ import { STARTING_BLOCK_BANDS } from "./STARTING_BLOCK_BANDS";
 import { STARTING_BLOCK_MODELS } from "./STARTING_BLOCK_MODELS";
 import { STARTING_BLOCK_PLATE_THICKNESS } from "./STARTING_BLOCK_PLATE_THICKNESS";
 import { STARTING_BLOCK_UNITS } from "./STARTING_BLOCK_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A sprinter's starting block: a rail along the lane with a front and a rear
@@ -27,16 +29,18 @@ import { STARTING_BLOCK_UNITS } from "./STARTING_BLOCK_UNITS";
 export function createStartingBlockArchetype(
   params: AutoMovieArchetypeStartingBlock.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStartingBlock.Affordance,
   AutoMovieArchetypeStartingBlock.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStartingBlock.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeStartingBlock.Dimension>(
       "startingBlock",
       STARTING_BLOCK_UNITS,
       seed,
       params,
+      errors,
     );
   const model: IStartingBlockModel = draw.model(
     "model",
@@ -47,6 +51,7 @@ export function createStartingBlockArchetype(
     ...draw.dimensions(STARTING_BLOCK_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeStartingBlock.Affordance,
     AutoMovieArchetypeStartingBlock.Dimension
@@ -126,5 +131,5 @@ export function createStartingBlockArchetype(
       depth: plate.height,
     });
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

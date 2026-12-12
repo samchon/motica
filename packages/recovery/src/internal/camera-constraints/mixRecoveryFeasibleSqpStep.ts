@@ -9,10 +9,21 @@ import {
 } from "../camera-calibration/isRecoveryCameraArithmeticOverflow";
 
 /**
- * Try the nominal physical blend of the untilted and tilted steps. If it
- * violates an original row, try a larger weight supported by all rows and
- * return the resulting step or a refusal. Use the objective descent and each
- * original constraint offset in the caller's chart.
+ * Blend the untilted and tilted SQP steps in the caller's chart.
+ *
+ * The blend takes the nominal physical weight, or one larger weight that every
+ * original row supports. The first row is the objective's descent and each
+ * later row an original constraint with its offset. When the nominal blend
+ * violates a row, an operation-scaled rounding margin chooses the smallest
+ * supported larger weight. The margin selects a new step and never relaxes a
+ * row. This numerical branch is not the ideal cubic-rate mixture.
+ *
+ * @param rows The objective row, then the original constraint rows.
+ * @param sqp The untilted step.
+ * @param tilted The tilted step.
+ * @param nominal The nominal physical weight of the tilted step.
+ * @returns The accepted step or `null`, its weight, and whether the numerical
+ *   weight was attempted and supported.
  */
 export function mixRecoveryFeasibleSqpStep(
   rows: readonly IAutoMovieSimplexAtom[],
@@ -20,11 +31,6 @@ export function mixRecoveryFeasibleSqpStep(
   tilted: readonly number[],
   nominal: number,
 ): IAutoMovieRecoverySqpMix {
-  /**
-   * Try nominal physical mixing, then one original-row-supported coefficient. The
-   * numerical branch is not the ideal cubic-rate mixture. Its operation- scaled
-   * margin chooses a new vector, never an allowance on that vector's rows.
-   */
   const result: IAutoMovieRecoverySqpMix = {
     step: null,
     weight: nominal,

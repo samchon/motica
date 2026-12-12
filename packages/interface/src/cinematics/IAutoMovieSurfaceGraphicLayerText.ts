@@ -19,7 +19,11 @@ export interface IAutoMovieSurfaceGraphicLayerText
   /** Id in the shot's `fonts` list. Omit to use the browser's system UI font. */
   font?: string;
 
-  /** The text to set; nonempty. */
+  /**
+   * The text to set; nonempty.
+   *
+   * @minLength 1
+   */
   text: string;
 
   /**

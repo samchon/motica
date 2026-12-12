@@ -16,12 +16,16 @@ The inspector URL and the CLI accept the same capture request keys. In a command
 
 The default view is `film`. A fixed view uses `x,y,z:tx,ty,tz` for the eye and target, with optional `@ortho=<metres per pixel>` or `@up=x,y,z`. A named view such as `front` fits the drawn geometry. Add `@ortho` for an orthographic view, `@focus=<pattern>` for a part or `@flagged` for marked findings. Add `@follow` to fit independently at each second. A subject may also offer views of its own, such as a built set's `station/<space>/<station>` observation stations. Reuse a recorded cell's fixed camera text to repeat its framing.
 
+`side@focus=actor@follow` fits the same right-profile camera as `right` to the selected actor at each sampled second.
+
 ## Drawn content
 
 | Key | What it selects |
 | --- | --- |
 | `parts`, `hide` | Objects and marks by path pattern |
 | `shade`, `surface` | Shade such as `clay` or `faces`, and whether to draw surfaces |
+| `depth` | The `depth` shade's normalization: `linear` over a fixed metric range (the default) or `relative`, inverse depth stretched to each frame's own minimum and maximum, near bright, as control adapters' depth annotators normalize |
+| `pose` | What the `pose` shade draws: `coco18`, the OpenPose COCO-18 keypoints with 21-keypoint hands drawn as DWPose draws them (the default), or `bone-segments`, a white line per bone connection |
 | `marks`, `sliver` | Marks by kind and optional `edge` overlay for triangle edges |
 | `section` | A world-space section for inspection |
 | `xray`, `stroke` | Whether marks draw through surfaces, and their width in pixels |
@@ -43,6 +47,7 @@ The default view is `film`. A fixed view uses `x,y,z:tx,ty,tz` for the eye and t
 | Key | What it controls |
 | --- | --- |
 | `longest`, `smallest` | Reader's longest edge and minimum cell edge, 1568 and 200 pixels by default |
+| `pixels` | Reader's largest sheet area, 1,176,000 pixels (1,568 visual tokens) by default, at least `smallest` squared |
 | `reduction` | Area or nearest-pixel reduction into cells |
 | `round`, `compare` | The new named round and the earlier round to compare against |
 | `tolerance` | Per-channel difference from 0 to 255 that counts as unchanged in a comparison |
@@ -56,8 +61,8 @@ The default view is `film`. A fixed view uses `x,y,z:tx,ty,tz` for the eye and t
 | `--pick` | `u:v` points a `review` mark at `--at` asks the current source what lies under |
 | `--file` | Encoded video for `capture` or file `review` |
 | `--out` | Destination for capture, render or review records and media |
-| `--backend` | `gpu` by default or `software` (SwiftShader on the CPU) for capture and render |
-| `--timeout-ms` | Per-call browser timeout for capture and render, 120000 ms by default |
+| `--backend` | `gpu` by default or `software` (SwiftShader on the CPU) for a drawn capture and render |
+| `--timeout-ms` | Per-call browser timeout for a drawn capture and render, 120000 ms by default |
 | `--port` | Inspector server port |
 | `--background` | `scene` by default or `transparent` for a straight-alpha render without audio |
 | `--url`, `--seconds` | Inspector URL and wall-clock duration for a playback recording |

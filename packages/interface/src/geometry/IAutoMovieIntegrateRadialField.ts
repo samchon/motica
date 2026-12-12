@@ -72,12 +72,16 @@ export namespace IAutoMovieIntegrateRadialField {
      * Borrowed dense list of at most 512 equal-radius sphere centres; empty
      * gives zero scalar and gradient integrals while preserving footprint
      * area.
+     *
+     * @maxItems 512
      */
     sites: readonly ISite[];
 
     /**
      * Positive finite common support radius in the footprint's unit. Its square
      * must also be positive and finite.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
 

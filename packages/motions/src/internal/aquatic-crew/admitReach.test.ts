@@ -7,7 +7,6 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admitReach } from "./admitReach";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -56,7 +55,7 @@ describe("admitReach", () => {
       leftGrip: { position: { x: 0.18, y: 0.85, z: 0.15 }, rotation: IDENTITY },
       rightGrip: { position: { x: -0.18, y: 0.85, z: 0.15 }, rotation: IDENTITY },
     });
-    assert.doesNotThrow(() => admitReach(station, catchFrame, finishFrame));
+    assert.deepEqual(admitReach(station, catchFrame, finishFrame), []);
   });
 
   test("refuses an unreachable foot at catch and an unreachable grip at extraction, naming the site", async () => {
@@ -72,42 +71,23 @@ describe("admitReach", () => {
       leftBlade: "sBladeL",
       rightBlade: "sBladeR",
     };
-    const reachable = frameAt();
-
-    assert.throws(
-      () =>
-        admitReach(
-          station,
-          frameAt({
-            leftFoot: { position: { x: 0.1, y: 0.25, z: 3.0 }, rotation: IDENTITY },
-          }),
-          reachable,
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "reach" &&
-        error.performer === "stroke" &&
-        error.axis === "hull.site" &&
-        error.value === "sFootL" &&
-        error.reason.includes("the catch"),
+    const failures = admitReach(
+      station,
+      frameAt({
+        leftFoot: { position: { x: 0.1, y: 0.25, z: 3.0 }, rotation: IDENTITY },
+      }),
+      frameAt({
+        rightGrip: { position: { x: -0.18, y: 0.85, z: 2.5 }, rotation: IDENTITY },
+      }),
+      2,
+      3,
     );
-
-    assert.throws(
-      () =>
-        admitReach(
-          station,
-          reachable,
-          frameAt({
-            rightGrip: { position: { x: -0.18, y: 0.85, z: 2.5 }, rotation: IDENTITY },
-          }),
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "reach" &&
-        error.performer === "stroke" &&
-        error.axis === "hull.site" &&
-        error.value === "sGripR" &&
-        error.reason.includes("extraction"),
-    );
+    assert.deepEqual(failures.map((error) => error.value), ["sFootL", "sGripR"]);
+    assert.deepEqual(failures.map((error) => error.location?.filmTime), [2, 3]);
+    assert.ok(failures[0]?.reason.includes("the catch"));
+    assert.ok(failures[1]?.reason.includes("extraction"));
+    assert.ok(failures.every((error) =>
+      error.kind === "reach" && error.performer === "stroke" && error.axis === "hull.site",
+    ));
   });
 });

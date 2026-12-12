@@ -1,4 +1,5 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /**
  * Admit one phase-cell advance before the ride enumerates stride boundaries.
@@ -17,9 +18,7 @@ import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal"
  * @param seconds Positive finite width of this plan's phase cell, seconds.
  * @param stride Positive finite effective period at the cell, seconds.
  * @param cells Positive safe-integer count of cells in the phase plan.
- * @returns The strictly advancing, finite cumulative phase within capacity.
- * @throws {AutoMovieArchetypeRefusal} Before enumeration for nonrepresentable
- * arithmetic or a plan requiring more than one complete cycle per cell.
+ * @returns The cumulative phase, or the capacity finding before enumeration.
  */
 export function admitQuadrupedPhase(
   archetype: string,
@@ -27,7 +26,7 @@ export function admitQuadrupedPhase(
   seconds: number,
   stride: number,
   cells: number,
-): number {
+): AutoMovieArchetype.IAdmission<number> {
   const advance: number = seconds / stride;
   const next: number = phase + advance;
   const from: number = Math.floor(phase);
@@ -45,7 +44,7 @@ export function admitQuadrupedPhase(
     crossed < 0 ||
     crossed > 1
   )
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "gait.phasePlan",
@@ -59,5 +58,5 @@ export function admitQuadrupedPhase(
       reason: `the ${cells}-cell phase plan permits one stride decision per cell; advance ${advance} and next phase ${next} must be representable and within that capacity`,
       fix: "Shorten the trajectory or supply a declared stride no shorter than its phase-cell width.",
     });
-  return next;
+  return { success: true, value: next };
 }

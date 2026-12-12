@@ -2,7 +2,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetypeLampPost } from "../../architecture/AutoMovieArchetypeLampPost";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { IStreetFixtureDrawFixture } from "./IStreetFixtureDrawFixture";
+
 import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
 import { shaftStreetFixtureDraw } from "./shaftStreetFixtureDraw";
 
@@ -10,22 +10,20 @@ import { shaftStreetFixtureDraw } from "./shaftStreetFixtureDraw";
 export function createLampPostArchetype(
   params: AutoMovieArchetypeLampPost.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLampPost.Affordance,
   AutoMovieArchetypeLampPost.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IStreetFixtureDrawFixture<AutoMovieArchetypeLampPost.Affordance> =
-    beginStreetFixtureDraw(
-      "lampPost",
-      "lamp post",
-      "composite",
-      params,
-      seed,
-      "metal",
-    );
+  const admitted = beginStreetFixtureDraw<AutoMovieArchetypeLampPost.Affordance>(
+    "lampPost",
+    "lamp post",
+    "composite",
+    params,
+    seed,
+    "metal",
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const diameter: number = d.diameter!;
   const foot: number = d.baseHeight!;
@@ -52,5 +50,5 @@ export function createLampPostArchetype(
     { color: "#f4f1e0" },
   );
   shaftStreetFixtureDraw(builder, foot, height, diameter);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

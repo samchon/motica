@@ -1,8 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanAttribute,
   IAutoMovieRandom,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { normal as humanSkillNormal } from "../../striking-timing/human-skill/normal";
 import { stream as humanAttributeStream } from "./stream";
 
@@ -26,39 +29,40 @@ import { stream as humanAttributeStream } from "./stream";
  *
  * @param seed The chain seed.
  * @param ensemble The ensemble's id.
- * @param index The member's index.
  * @param name The quantity drawn.
  * @param distribution The group's distribution.
- * @returns The value, in [0, 1].
- * @throws {Error} When the mean lies outside [0, 1] or the spread is
- * negative.
+ * @returns A member-indexed draw in [0, 1], or a finding about the distribution.
  */
 export function draw(
   seed: string,
   ensemble: string,
-  index: number,
   name: string,
   distribution: IAutoMovieMotionHumanAttribute.IDistribution,
-): number {
+): IAutoMovieResult<(index: number) => number, IAutoMovieMotionError, null> {
   const { mean, spread } = distribution;
   if (mean < 0 || mean > 1)
-    throw new Error(
-      `The ${name} distribution's mean ${mean} lies outside [0, 1]`,
-    );
+    return refuseHumanMotion({
+      kind: "parameter", axis: `${ensemble}.${name}.mean`, value: mean,
+      feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
+      reason: `The ${name} distribution's mean ${mean} lies outside [0, 1]`,
+      fix: "give the distribution a mean between zero and one",
+    });
   if (spread < 0)
-    throw new Error(
-      `The ${name} distribution's spread ${spread} is negative`,
-    );
-  if (spread === 0) return mean;
-  const random: IAutoMovieRandom = humanAttributeStream(
-    seed,
-    ensemble,
-    index,
-    name,
-  );
-  const deviate: number =
-    distribution.shape === "uniform"
-      ? Math.sqrt(3) * (2 * random.float(0) - 1)
-      : humanSkillNormal(random, 0);
-  return Math.min(1, Math.max(0, mean + spread * deviate));
+    return refuseHumanMotion({
+      kind: "parameter", axis: `${ensemble}.${name}.spread`, value: spread,
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: "" },
+      reason: `The ${name} distribution's spread ${spread} is negative`,
+      fix: "give the distribution a nonnegative spread",
+    });
+  if (spread === 0) return { success: true, value: (): number => mean };
+  return {
+    success: true,
+    value: (index: number): number => {
+      const random: IAutoMovieRandom = humanAttributeStream(seed, ensemble, index, name);
+      const deviate: number = distribution.shape === "uniform"
+        ? Math.sqrt(3) * (2 * random.float(0) - 1)
+        : humanSkillNormal(random, 0);
+      return Math.min(1, Math.max(0, mean + spread * deviate));
+    },
+  };
 }

@@ -9,23 +9,22 @@ import type {
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
+import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
+import { curlQuadrupedTail } from "../quadruped-anatomy/curlQuadrupedTail";
 import { betweenQuadrupedRigDelta } from "../quadruped-placement/betweenQuadrupedRigDelta";
+import { carryQuadrupedRigChildren } from "../quadruped-placement/carryQuadrupedRigChildren";
 import { copyApplyQuadrupedCarrierPose } from "../quadruped-placement/copyApplyQuadrupedCarrierPose";
 import { moveQuadrupedRigDelta } from "../quadruped-placement/moveQuadrupedRigDelta";
 import { UP } from "../world-axes/UP";
 import { ZERO } from "../world-axes/ZERO";
 import { EQUINE_LATERAL } from "./EQUINE_LATERAL";
 import type { IEquineExpressionPoseChannels } from "./IEquineExpressionPoseChannels";
-import type { IEquineExpressionPosePart } from "./IEquineExpressionPosePart";
 import type { IEquineExpressionPosePrepared } from "./IEquineExpressionPosePrepared";
-import { aboutEquineExpressionPose } from "./aboutEquineExpressionPose";
 import { earEquineExpressionPose } from "./earEquineExpressionPose";
-import { startEquineExpressionPose } from "./startEquineExpressionPose";
 
 /**
  * Prepare the re-pose of one sample.
@@ -122,72 +121,82 @@ export function preparePoseEquineExpressionPose(
       };
     }
 
-    // The tail turns about its dock in the trunk's frame.
-    if (channels.tail.raise !== 0 || channels.tail.swing !== 0) {
-      const tail: IAutoMovieTransform = current[QUADRUPED_SKELETON_INDEX.tail]!;
-      const local: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
-        swing(channels.tail.swing),
-        raise(channels.tail.raise),
-      );
-      posed[QUADRUPED_SKELETON_INDEX.tail] = {
-        ...tail,
-        rotation: AutoMovieEngineQuaternion.normalize(
+    // The tail curls through its turn in the trunk's frame, each caudal joint taking an equal share.
+    if (channels.tail.raise !== 0 || channels.tail.swing !== 0)
+      curlQuadrupedTail(
+        current,
+        AutoMovieEngineQuaternion.multiply(
           AutoMovieEngineQuaternion.multiply(
+            body,
             AutoMovieEngineQuaternion.multiply(
-              AutoMovieEngineQuaternion.multiply(body, local),
-              AutoMovieEngineQuaternion.inverse(body),
+              swing(channels.tail.swing),
+              raise(channels.tail.raise),
             ),
-            tail.rotation,
           ),
+          AutoMovieEngineQuaternion.inverse(body),
         ),
-      };
+      ).forEach((frame: IAutoMovieTransform, k: number): void => {
+        posed[QUADRUPED_SKELETON_INDEX[AutoMovieArchetypeQuadrupedBody.TAIL[k]!]] = frame;
+      });
+
+    // The face bones ride the head, then each turns about its own joint: the ears toward their carriage, the jaw and the lip about the head's lateral axis.
+    const carried: (IAutoMovieTransform | undefined)[] =
+      carryQuadrupedRigChildren(current, posed);
+    const head: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
+      carried[QUADRUPED_SKELETON_INDEX.head]!.rotation,
+      inverseHead,
+    );
+    const hinge: (angleDeg: number) => IAutoMovieQuaternion =
+      AutoMovieEngineQuaternion.prepareAxisAngle(
+        AutoMovieEngineQuaternion.rotateVector(head, EQUINE_LATERAL),
+      );
+    for (const [bone, sign] of [
+      ["leftEar", 1],
+      ["rightEar", -1],
+    ] as const) {
+      const ear: IAutoMovieTransform | undefined =
+        carried[QUADRUPED_SKELETON_INDEX[bone]];
+      if (ear !== undefined)
+        carried[QUADRUPED_SKELETON_INDEX[bone]] = earEquineExpressionPose(
+          ear,
+          channels.ears[sign === 1 ? "left" : "right"],
+          sign,
+          head,
+        );
+    }
+    for (const [bone, angle] of [
+      ["jaw", channels.jaw],
+      ["lip", -channels.lip],
+    ] as const) {
+      const bar: IAutoMovieTransform | undefined =
+        carried[QUADRUPED_SKELETON_INDEX[bone]];
+      if (bar !== undefined && angle !== 0)
+        carried[QUADRUPED_SKELETON_INDEX[bone]] = {
+          ...bar,
+          rotation: AutoMovieEngineQuaternion.normalize(
+            AutoMovieEngineQuaternion.multiply(hinge(angle), bar.rotation),
+          ),
+        };
     }
 
     const deltas: readonly (AutoMovieArchetypeFrame.IMotion | undefined)[] =
-      betweenQuadrupedRigDelta(current, posed);
-    const head: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
-      posed[QUADRUPED_SKELETON_INDEX.head]!.rotation,
-      inverseHead,
-    );
+      betweenQuadrupedRigDelta(current, carried);
     const parts: IAutoMovieModelPart[] = animal.parts.map(
       (part: IAutoMovieModelPart, index: number): IAutoMovieModelPart => {
-        const place: IEquineExpressionPosePart = prepared.parts[index]!;
-        const carrier: AutoMovieArchetypeQuadrupedBody.Bone = place.carrier;
+        const carrier: AutoMovieArchetypeQuadrupedBody.Bone | undefined =
+          prepared.parts[index];
+        // A part skin stays where the model has it; its joint parts deform it.
+        if (carrier === undefined) return copyApplyQuadrupedCarrierPose(part);
         const source: IAutoMovieTransform =
           part.transform ??
           AutoMovieArchetypeFrame.upright(ZERO);
-        let frame: IAutoMovieTransform =
-          posed[QUADRUPED_SKELETON_INDEX[carrier]] !==
-          current[QUADRUPED_SKELETON_INDEX[carrier]]
-            ? moveQuadrupedRigDelta(source, carrier, deltas, part.id)
-            : AutoMovieArchetypeFrame.copy(source);
-        if (place.role === "leftEar" || place.role === "rightEar")
-          frame = earEquineExpressionPose(
-            part,
-            frame,
-            channels.ears[place.role === "leftEar" ? "left" : "right"],
-            place.role === "leftEar" ? 1 : -1,
-            head,
-          );
-        else if (place.role === "jaw" && channels.jaw !== 0)
-          frame = aboutEquineExpressionPose(
-            frame,
-            startEquineExpressionPose(part, frame),
-            AutoMovieEngineQuaternion.prepareAxisAngle(
-              AutoMovieEngineQuaternion.rotateVector(head, EQUINE_LATERAL),
-            )(channels.jaw),
-          );
-        else if (place.role === "lip" && channels.lip !== 0)
-          frame = aboutEquineExpressionPose(
-            frame,
-            startEquineExpressionPose(part, frame),
-            AutoMovieEngineQuaternion.prepareAxisAngle(
-              AutoMovieEngineQuaternion.rotateVector(head, EQUINE_LATERAL),
-            )(-channels.lip),
-          );
         return {
           ...copyApplyQuadrupedCarrierPose(part),
-          transform: frame,
+          transform:
+            carried[QUADRUPED_SKELETON_INDEX[carrier]] !==
+            current[QUADRUPED_SKELETON_INDEX[carrier]]
+              ? moveQuadrupedRigDelta(source, carrier, deltas, part.id)
+              : AutoMovieArchetypeFrame.copy(source),
         };
       },
     );
@@ -195,7 +204,7 @@ export function preparePoseEquineExpressionPose(
       (contact: IAutoMovieAffordance, index: number): IAutoMovieTransform => {
         const carrier: AutoMovieArchetypeQuadrupedBody.Bone =
           prepared.contacts[index]!;
-        return posed[QUADRUPED_SKELETON_INDEX[carrier]] !==
+        return carried[QUADRUPED_SKELETON_INDEX[carrier]] !==
           current[QUADRUPED_SKELETON_INDEX[carrier]]
           ? moveQuadrupedRigDelta(
               contact.frame,

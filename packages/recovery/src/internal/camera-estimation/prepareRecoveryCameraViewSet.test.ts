@@ -4,6 +4,8 @@ import type { IAutoMovieRecoveryCameraMapInput, IAutoMovieRecoveryCameraView } f
 
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
 import type { IRecoveryCameraViewSet } from "./IRecoveryCameraViewSet";
+import { assertRecoveryAdmissionFailure } from "../test/assertRecoveryAdmissionFailure";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { prepareRecoveryCameraViewSet } from "./prepareRecoveryCameraViewSet";
 
 describe("prepareRecoveryCameraViewSet", (): void => {
@@ -14,7 +16,7 @@ describe("prepareRecoveryCameraViewSet", (): void => {
 
   test("counts every admitted pixel and builds one chart per view in source order", (): void => {
     const source: IAutoMovieRecoveryCameraMapInput = input();
-    const result: IRecoveryCameraViewSet = prepareRecoveryCameraViewSet(source, 18, 12);
+    const result: IRecoveryCameraViewSet = requireRecoveryValue(prepareRecoveryCameraViewSet(source, 18, 12));
     assert.equal(result.pixels, 18);
     assert.deepEqual(
       result.charts.map((chart) => [chart.matrix[0], chart.matrix[1], chart.matrix[2]]),
@@ -23,15 +25,15 @@ describe("prepareRecoveryCameraViewSet", (): void => {
   });
 
   test("admits both pixel bounds inclusively and checks the seed bound on the second view", (): void => {
-    assert.throws(() => prepareRecoveryCameraViewSet(input(), 17, 12), /aggregate pixels exceed/u, "aggregate");
-    assert.throws(() => prepareRecoveryCameraViewSet(input(), 18, 11), /seed pixels exceed/u, "seed pair");
+    assertRecoveryAdmissionFailure(prepareRecoveryCameraViewSet(input(), 17, 12), /aggregate pixels exceed/u, "aggregate");
+    assertRecoveryAdmissionFailure(prepareRecoveryCameraViewSet(input(), 18, 11), /seed pixels exceed/u, "seed pair");
     // The seed bound covers only the first two views.
-    assert.equal(prepareRecoveryCameraViewSet(input(), 18, 12).pixels, 18);
-    assert.throws(() => prepareRecoveryCameraViewSet(input(), 5, 100), /aggregate pixels exceed/u, "first view alone");
+    assert.equal(requireRecoveryValue(prepareRecoveryCameraViewSet(input(), 18, 12)).pixels, 18);
+    assertRecoveryAdmissionFailure(prepareRecoveryCameraViewSet(input(), 5, 100), /aggregate pixels exceed/u, "first view alone");
   });
 
   test("refuses a blank scene identity and every invalid view", (): void => {
-    assert.throws(() => prepareRecoveryCameraViewSet({ ...input(), objectId: "  " }, 18, 12), /scene identity/u);
+    assertRecoveryAdmissionFailure(prepareRecoveryCameraViewSet({ ...input(), objectId: "  " }, 18, 12), /scene identity/u);
     const views: IAutoMovieRecoveryCameraView[] = input().views;
     const variants: readonly [string, IAutoMovieRecoveryCameraView][] = [
       ["a duplicate ID", { ...views[1], id: views[0].id }],
@@ -43,8 +45,7 @@ describe("prepareRecoveryCameraViewSet", (): void => {
       ["a negative uncertainty", { ...views[1], camera: { ...views[1].camera, uncertaintyPx: -1 } }],
     ];
     for (const [label, view] of variants)
-      assert.throws(
-        () => prepareRecoveryCameraViewSet({ ...input(), views: [views[0], view, views[2]] }, 18, 12),
+      assertRecoveryAdmissionFailure(prepareRecoveryCameraViewSet({ ...input(), views: [views[0], view, views[2]] }, 18, 12),
         /view 1 requires a unique ID/u,
         label,
       );

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createRampArchetype } from "./createRampArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -17,7 +19,7 @@ const RAMP = { slope: 1 / 12, rise: 0.6, width: 1, mass: 300 };
 const RUN: number = 0.6 * 12;
 
 /** Every corner of a box part, placed by its transform. */
-function corners(ramp: ReturnType<typeof createRampArchetype>, id: string): IAutoMovieVector3[] {
+function corners(ramp: Extract<ReturnType<typeof createRampArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"], id: string): IAutoMovieVector3[] {
   const part = ramp.parts.find((candidate) => candidate.id === id);
   assert.ok(part?.transform && part.geometry.type === "primitive" && part.geometry.shape.type === "box", id);
   const { transform } = part;
@@ -33,7 +35,7 @@ function corners(ramp: ReturnType<typeof createRampArchetype>, id: string): IAut
 }
 
 test("lays the slope contact mid-incline, its normal square to the rise over the run", (): void => {
-  const ramp = createRampArchetype(RAMP);
+  const ramp = requireArchetypeFixture(createRampArchetype(RAMP));
   const slope = ramp.affordance("slope");
   near(slope.frame.translation, { x: 0, y: 0.3, z: RUN / 2 });
   const length: number = Math.hypot(RUN, 0.6);
@@ -43,7 +45,7 @@ test("lays the slope contact mid-incline, its normal square to the rise over the
 });
 
 test("keeps the incline's upper face in the slope and every corner above the floor", (): void => {
-  const ramp = createRampArchetype(RAMP);
+  const ramp = requireArchetypeFixture(createRampArchetype(RAMP));
   const all = corners(ramp, "incline");
   // The four upper corners lie in the plane y = slope * z; the other four sit a slab below it.
   const offsets = all.map(({ y, z }) => y - z / 12).sort((a, b) => b - a);
@@ -52,7 +54,7 @@ test("keeps the incline's upper face in the slope and every corner above the flo
 });
 
 test("stands the landing on the floor at the top of the run, level with the rise", (): void => {
-  const ramp = createRampArchetype(RAMP);
+  const ramp = requireArchetypeFixture(createRampArchetype(RAMP));
   const landing = corners(ramp, "landing");
   assert.equal(Math.min(...landing.map(({ y }) => y)), 0);
   assert.ok(Math.abs(Math.max(...landing.map(({ y }) => y)) - 0.6) <= 1e-12);
@@ -61,6 +63,6 @@ test("stands the landing on the floor at the top of the run, level with the rise
 });
 
 test("refuses a slope steeper than ADA 405.2's 1:12", (): void => {
-  assert.doesNotThrow(() => createRampArchetype(RAMP));
-  assert.throws(() => createRampArchetype({ ...RAMP, slope: 1 / 10 }), { name: "AutoMovieArchetypeRefusal", axis: "slope" });
+  assert.doesNotThrow(() => requireArchetypeFixture(createRampArchetype(RAMP)));
+  assertArchetypeRefused(createRampArchetype({ ...RAMP, slope: 1 / 10 }), { axis: "slope" });
 });

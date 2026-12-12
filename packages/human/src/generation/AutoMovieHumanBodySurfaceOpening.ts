@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanApertureSpan,
   IAutoMovieHumanBodyApertures,
   IAutoMovieHumanBranchEvent,
   IAutoMovieHumanConstructionPath,
   IAutoMovieHumanSurfaceContext,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodySurfaceOpeningOpen } from "../internal/body-surface/body-surface-opening/humanBodySurfaceOpeningOpen";
@@ -35,7 +37,7 @@ export namespace AutoMovieHumanBodySurfaceOpening {
     prepared: IAutoMovieHumanBodyApertures.IPrepared,
     span: IAutoMovieHumanApertureSpan.ISpan,
     events: readonly IAutoMovieHumanBranchEvent[],
-  ): IAutoMovieHumanConstructionPath[] {
+  ): IAutoMovieResult<IAutoMovieHumanConstructionPath[], IAutoMovieGeometryError, null> {
     return humanBodySurfaceOpeningOpen(context, prepared, span, events);
   }
 }

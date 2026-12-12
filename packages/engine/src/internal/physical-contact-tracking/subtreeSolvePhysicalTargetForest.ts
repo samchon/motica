@@ -6,11 +6,19 @@ import type { IAutoMoviePhysicalJoint } from "@automovie/interface";
 export function subtreeSolvePhysicalTargetForest(
   joints: readonly IAutoMoviePhysicalJoint[],
   bone: string,
-): string[] {
-  return [
-    bone,
-    ...joints
-      .filter((joint): boolean => joint.parent === bone)
-      .flatMap((joint): string[] => subtreeSolvePhysicalTargetForest(joints, joint.child)),
-  ];
+): string[] | null {
+  const pending: string[] = [bone];
+  const seen: Set<string> = new Set();
+  const ordered: string[] = [];
+  while (pending.length > 0) {
+    const parent = pending.pop()!;
+    if (seen.has(parent)) return null;
+    seen.add(parent);
+    ordered.push(parent);
+    for (let index = joints.length - 1; index >= 0; index--) {
+      const joint = joints[index]!;
+      if (joint.parent === parent) pending.push(joint.child);
+    }
+  }
+  return ordered;
 }

@@ -1,7 +1,8 @@
 import { admitQuadrupedLocomotionArchetype } from "../internal/quadruped-gait/admitQuadrupedLocomotionArchetype";
 import { camelQuadrupedLocomotionArchetype } from "../internal/quadruped-gait/camelQuadrupedLocomotionArchetype";
 import { deerQuadrupedLocomotionArchetype } from "../internal/quadruped-gait/deerQuadrupedLocomotionArchetype";
-import { AutoMovieArchetypeQuadrupedGait } from "./AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetypeQuadrupedGait } from "./AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 
 /**
  * Builds camel and sika speed tables from authored periods and contact times
@@ -13,13 +14,27 @@ export namespace AutoMovieArchetypeQuadrupedLocomotion {
     /**
      * Positive speed in metres per second. Speeds increase strictly across
      * rows.
+     *
+     * @exclusiveMinimum 0
      */
     speed: number;
-    /** Positive stride period in seconds. */
+    /**
+     * Positive stride period in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     stride: number;
-    /** Positive fore contact seconds, strictly shorter than the stride. */
+    /**
+     * Positive fore contact seconds, strictly shorter than the stride.
+     *
+     * @exclusiveMinimum 0
+     */
     foreStance: number;
-    /** Positive hind contact seconds, strictly shorter than the stride. */
+    /**
+     * Positive hind contact seconds, strictly shorter than the stride.
+     *
+     * @exclusiveMinimum 0
+     */
     hindStance: number;
   }
 
@@ -59,12 +74,12 @@ export namespace AutoMovieArchetypeQuadrupedLocomotion {
    *
    * @param params One or more pace clocks in increasing speed order.
    * @returns A validated absolute table with walk and pace.
-   * @throws {AutoMovieArchetypeRefusal} For an empty or invalid authored clock
+   * The failure reports these input findings. For an empty or invalid authored clock
    *   sequence, including a pace that starts at or below the walk.
    */
   export function camel(
     params: ICamel,
-  ): AutoMovieArchetypeQuadrupedGait.ITable {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITable> {
     return camelQuadrupedLocomotionArchetype(params);
   }
 
@@ -79,10 +94,10 @@ export namespace AutoMovieArchetypeQuadrupedLocomotion {
    *   clocks increase by speed. Trot starts below gallop when both are
    *   present.
    * @returns The validated absolute table containing the supplied gaits.
-   * @throws {AutoMovieArchetypeRefusal} If both authored sequences are absent
+   * The failure reports these input findings. If both authored sequences are absent
    *   or the admitted clock or gait order is invalid.
    */
-  export function deer(params: IDeer): AutoMovieArchetypeQuadrupedGait.ITable {
+  export function deer(params: IDeer): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITable> {
     return deerQuadrupedLocomotionArchetype(params);
   }
 
@@ -99,13 +114,13 @@ export namespace AutoMovieArchetypeQuadrupedLocomotion {
    * @param table Caller-owned gait table with declared clocks and pose inputs.
    * @returns An independent snapshot of the admitted table, including copied
    *   row, phase and pose records.
-   * @throws {AutoMovieArchetypeRefusal} For other limbs, invalid scalar
+   * The failure reports these input findings. For other limbs, invalid scalar
    *   measurements, gait choices, ordering, touchdown phases or transition
    *   rules.
    */
   export function admit(
     table: AutoMovieArchetypeQuadrupedGait.ITable,
-  ): AutoMovieArchetypeQuadrupedGait.ITable {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITable> {
     return admitQuadrupedLocomotionArchetype(table);
   }
 }

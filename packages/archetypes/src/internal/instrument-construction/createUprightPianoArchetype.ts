@@ -7,7 +7,7 @@ import { createInstrumentBuild as instrumentBuildCreate } from "./createInstrume
 export function createUprightPianoArchetype(
   params: AutoMovieArchetypeUprightPiano.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeUprightPiano.Affordance,
   AutoMovieArchetypeUprightPiano.Dimension
 > {

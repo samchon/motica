@@ -1,8 +1,5 @@
 /** A pushed carrier's effort (`AutoMovieMotionHumanCustody.measurePush`). */
 export interface IAutoMovieMotionHumanCustodyPushed {
-  /** Measured. */
-  success: true;
-
   /** The force at the handles, newtons. */
   newtons: number;
 

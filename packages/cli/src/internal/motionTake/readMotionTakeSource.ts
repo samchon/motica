@@ -124,13 +124,10 @@ export async function readMotionTakeSource(
   const recipe: IAutoMovieCliMotionTakeSource = await withProductionImports(
     root,
     async (): Promise<IAutoMovieCliMotionTakeSource> => {
-      const producer = (await importProductionCheckEntry(
-        pathToFileURL(sourcePath).href,
-      )) as {
-        createMotionTakeSource?: () =>
-          | IAutoMovieCliMotionTakeSource
-          | Promise<IAutoMovieCliMotionTakeSource>;
-      };
+      const producer: IMotionTakeSourceModule =
+        (await importProductionCheckEntry(
+          pathToFileURL(sourcePath).href,
+        )) as IMotionTakeSourceModule;
       if (typeof producer.createMotionTakeSource !== "function")
         throw new Error(
           `Motion take source ${module} must export ${exportName}()`,
@@ -176,3 +173,10 @@ const LOADED_FILES: Map<string, string> = new Map();
 
 /** Installed dependency identities already used under each production root. */
 const LOADED_INSTALL: Map<string, string> = new Map();
+
+/** The export a motion take source module may provide. */
+interface IMotionTakeSourceModule {
+  createMotionTakeSource?: () =>
+    | IAutoMovieCliMotionTakeSource
+    | Promise<IAutoMovieCliMotionTakeSource>;
+}

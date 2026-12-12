@@ -2,7 +2,7 @@ import type {
   AutoMovieGuidePass,
   IAutoMovieSceneEnvironment,
 } from "@automovie/interface";
-import * as THREE from "three";
+import type * as THREE from "three";
 
 import type { IAutoMovieRenderScenePassRenderer } from "../../scene/IAutoMovieRenderScenePassRenderer";
 import { applyRendererEnvironment } from "../environment-lighting/applyRendererEnvironment";
@@ -44,17 +44,11 @@ export function renderScenePass(
     enabled: renderer.shadowMap.enabled,
     type: renderer.shadowMap.type,
   };
-  const requestedShadows: IAutoMovieSceneEnvironment["shadows"] =
-    pass === "beauty" && environment !== null && environment !== undefined
-      ? environment.shadows
-      : {
-          enabled: pass === "beauty" && priorShadows.enabled,
-          type:
-            priorShadows.type === THREE.VSMShadowMap
-              ? ("vsm" as const)
-              : ("pcf" as const),
-        };
-  assertSceneShadowProfile(scene, requestedShadows);
+  // Only a beauty pass's own environment draws shadow maps.
+  assertSceneShadowProfile(
+    scene,
+    pass === "beauty" ? (environment?.shadows ?? null) : null,
+  );
   const handle: ReturnType<typeof applyRendererEnvironment> =
     applyRendererEnvironment(renderer, environment, pass, delivery);
   const shadowProgramsChanged: boolean =

@@ -21,6 +21,9 @@ export interface IAutoMovieMotionHumanLexiconStageFightParams {
   /** Perform a preauthored blocking, flourish or contact cue with an inert prop. */
   HumanStageProp: IAutoMovieMotionHumanStageProp;
 
+  /** Display an inert held prop on an authored cue and return it to its entry pose. */
+  propCue: IAutoMovieMotionHumanStageProp.ICue;
+
   /** Perform a role in a staged grappling exchange. */
   grapple: IAutoMovieMotionHumanGrapple.IParams;
 

@@ -26,13 +26,15 @@ import {
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
 /** A standing swordsman at the origin facing +Z, an arming sword in the right hand. */
 async function swordsman(): Promise<IAutoMovieMotionHumanActionContext> {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const sword: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
     "sword",
-    AutoMovieArchetypeSword.create({ kind: "armingSword" }),
+    requireArchetypeFixture(AutoMovieArchetypeSword.create({ kind: "armingSword" })),
     { at: { x: -0.25, y: 0.9, z: 0.2 }, yaw: 0, fixed: false },
   );
   return motionActionContext(body, {}, {
@@ -52,10 +54,10 @@ function staged(
   context: IAutoMovieMotionHumanActionContext,
   staging: AutoMovieMotionHumanWeapon.StagedBlade,
 ): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(
+  return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
     context,
-    AutoMovieMotionHumanWeapon.stageBlade(context, staging),
-  );
+    requireMotionValue(AutoMovieMotionHumanWeapon.stageBlade(context, staging)),
+  ));
 }
 
 /** A plan's world bones at an action second. */
@@ -171,14 +173,12 @@ describe("AutoMovieMotionHumanWeapon.stageBlade guards and cut lines", () => {
   };
 
   for (const from of ["above", "below"] as const)
-    // Skipped until #4994 fixes the motion it measures.
-    test.skip(`a cut from ${from} is staged and winds the hand`, async () => {
+    test(`a cut from ${from} is staged and winds the hand`, async () => {
       const [top, bottom]: [number, number] = wind(await swordsman(), from);
       assert.ok(top > bottom, `${from}: the hand travels from ${top} to ${bottom}`);
     });
 
-  // Skipped until #4994 fixes the motion it measures.
-  test.skip("a cut keeps its authored line, from above when none is given", async () => {
+  test("a cut keeps its authored line, from above when none is given", async () => {
     const context: IAutoMovieMotionHumanActionContext = await swordsman();
     const above: [number, number] = wind(context, "above");
     const below: [number, number] = wind(context, "below");

@@ -32,6 +32,9 @@ export namespace IAutoMovieSequenceRenderFrame {
     /**
      * Progress through the transition in `[0, 1)`; the incoming weight of a
      * `crossDissolve`.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
      */
     alpha: number;
     /**

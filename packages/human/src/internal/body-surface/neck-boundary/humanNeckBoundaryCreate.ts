@@ -5,14 +5,16 @@ import {
   AutoMovieEngineViewSection,
 } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadNeckCurves,
   IAutoMovieHumanNeckBoundary,
   IAutoMovieHumanTrunkConnection,
+  IAutoMovieResult,
   IAutoMovieViewOutline,
-  IAutoMovieViewPart,
 } from "@automovie/interface";
 
 import { HUMAN_TRUNK_NECK_SEAT_STEP } from "../../trunk/trunk-neck-seat/HUMAN_TRUNK_NECK_SEAT_STEP";
+import { humanResultFailure } from "../../result/humanResultFailure";
 
 /**
  * Admit the native section and prepare its neck seat at a physical Y station in millimetres.
@@ -28,20 +30,32 @@ import { HUMAN_TRUNK_NECK_SEAT_STEP } from "../../trunk/trunk-neck-seat/HUMAN_TR
 export function humanNeckBoundaryCreate(
   controls: IAutoMovieHumanHeadNeckCurves.IOutput,
   station: number,
-): IAutoMovieHumanNeckBoundary.IOutput {
-  const radius: IAutoMovieViewOutline.IOutline = prepare(controls.radius);
-  const centre: IAutoMovieViewOutline.IOutline = prepare(controls.centre);
-  const origin: IAutoMovieViewOutline.IReading = read(centre, station);
-  const r: IAutoMovieViewOutline.IReading = read(radius, station);
+): IAutoMovieResult<IAutoMovieHumanNeckBoundary.IOutput, IAutoMovieGeometryError, null> {
+  const radius = AutoMovieEngineViewOutline.create(controls.radius);
+  if (!radius.success) return radius;
+  const centre = AutoMovieEngineViewOutline.create(controls.centre);
+  if (!centre.success) return centre;
+  const originAt = read(centre.value, station);
+  if (!originAt.success) return originAt;
+  const radiusAt = read(radius.value, station);
+  if (!radiusAt.success) return radiusAt;
+  const origin = originAt.value;
+  const r = radiusAt.value;
+  function extent(value: number): IAutoMovieHumanTrunkConnection.IDefinition["field"]["inputs"]["extents"][number] {
+    return [
+      (value * r.value) / controls.lateral,
+      (value * r.stationJet![0]) / controls.lateral,
+      (value * r.stationJet![1]) / controls.lateral,
+    ];
+  }
   const inputs: IAutoMovieHumanTrunkConnection.IDefinition["field"]["inputs"] =
     {
-      extents: controls.extents.map(
-        (extent: number): [number, number, number] => [
-          (extent * r.value) / controls.lateral,
-          (extent * r.stationJet![0]) / controls.lateral,
-          (extent * r.stationJet![1]) / controls.lateral,
-        ],
-      ) as IAutoMovieHumanTrunkConnection.IDefinition["field"]["inputs"]["extents"],
+      extents: [
+        extent(controls.extents.front),
+        extent(controls.extents.left),
+        extent(controls.extents.back),
+        extent(controls.extents.right),
+      ],
       shoulders: [
         [AutoMovieEngineViewSection.ELLIPSE, 0, 0],
         [AutoMovieEngineViewSection.ELLIPSE, 0, 0],
@@ -49,7 +63,10 @@ export function humanNeckBoundaryCreate(
         [AutoMovieEngineViewSection.ELLIPSE, 0, 0],
       ],
     };
-  AutoMovieEngineLoftSectionNative.jet(inputs)(0);
+  const native = AutoMovieEngineLoftSectionNative.jet(inputs);
+  if (!native.success) return native;
+  const admitted = native.value(0);
+  if (!admitted.success) return admitted;
   const connection: IAutoMovieHumanTrunkConnection.IDefinition = {
     boundary: {
       y: station,
@@ -72,12 +89,16 @@ export function humanNeckBoundaryCreate(
     field: { kind: "native", inputs },
   };
   const z0: number = r.value;
-  const z1: number = read(radius, station + HUMAN_TRUNK_NECK_SEAT_STEP).value;
-  const z2: number = read(
-    radius,
+  const nearby = read(radius.value, station + HUMAN_TRUNK_NECK_SEAT_STEP);
+  if (!nearby.success) return nearby;
+  const far = read(
+    radius.value,
     station + 2 * HUMAN_TRUNK_NECK_SEAT_STEP,
-  ).value;
-  return {
+  );
+  if (!far.success) return far;
+  const z1 = nearby.value.value;
+  const z2 = far.value.value;
+  const value: IAutoMovieHumanNeckBoundary.IOutput = {
     connection,
     seat: {
       y: station,
@@ -98,18 +119,7 @@ export function humanNeckBoundaryCreate(
       },
     },
   };
-}
-
-/**
- * Admit the actual numeric scalar in its original parameter.
- */
-function prepare(
-  outline: IAutoMovieViewPart.IOutline,
-): IAutoMovieViewOutline.IOutline {
-  const result: IAutoMovieViewOutline.IResult =
-    AutoMovieEngineViewOutline.create(outline);
-  if (!result.success) throw new Error(result.detail);
-  return result.value;
+  return { success: true, value };
 }
 
 /**
@@ -118,11 +128,15 @@ function prepare(
 function read(
   outline: IAutoMovieViewOutline.IOutline,
   station: number,
-): IAutoMovieViewOutline.IReading {
+): IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> {
   const outcome = AutoMovieEngineViewOutlineRead.at(outline, station);
-  if (!outcome.success) throw new Error(outcome.reason);
-  const result = outcome.value;
-  if (result.stationJet === null)
-    throw new Error("Original neck boundary has no qualified physical2");
-  return result;
+  if (!outcome.success) return outcome;
+  if (outcome.value.stationJet === null)
+    return humanResultFailure(
+      "The original neck boundary has no qualified physical second derivative.",
+      "station",
+      station,
+      "a station with admitted physical second derivatives",
+    );
+  return outcome;
 }

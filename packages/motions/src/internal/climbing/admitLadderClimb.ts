@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanLadder,
@@ -12,9 +14,10 @@ import type {
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFrameLocal } from "../reference-frames/prepareHumanFrameLocal";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IAdmitted } from "./admit-ladder-climb/IAdmitted";
+import { admitLadderRange } from "./admitLadderRange";
 
 /**
  * Admit a standing entry before a fixed ladder (`climbLadder`): facing it
@@ -34,7 +37,7 @@ export function admitLadderClimb(
   context: IAutoMovieMotionHumanActionContext,
   ladder: IAutoMovieMotionHumanLadder.ILadder,
   count: number,
-): IAdmitted {
+): IAutoMovieResult<IAdmitted, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const facing: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "ladder.facing" });
@@ -42,8 +45,8 @@ export function admitLadderClimb(
     AutoMovieMotionHumanDefaults.number(context, { key: "ladder.near" });
   const drop: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "ladder.gripDrop" });
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "facing",
+  const facingCheck: ReturnType<typeof admitLadderRange> = admitLadderRange(
+    context, "facing",
     Math.abs(
       AutoMovieEngineMath.wrapDegrees(
         context.entry.posture.yaw - ladder.frame.yaw,
@@ -53,19 +56,21 @@ export function admitLadderClimb(
     facing.value,
     "degrees",
   );
-  function entered(link: string): IAutoMovieVector3 {
-    return AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "link", link },
-    })(0).position;
-  }
+  if (!facingCheck.success) return facingCheck;
+  const leftToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "leftToes" } })(0);
+  if (!leftToe.success) return leftToe;
+  const rightToe: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "rightToes" } })(0);
+  if (!rightToe.success) return withContactWarnings(rightToe, leftToe);
   const local: ReturnType<typeof prepareHumanFrameLocal> =
     prepareHumanFrameLocal(ladder.frame);
   const toes: Record<AutoMovieHumanSide, IAutoMovieVector3> = {
-    left: entered("leftToes"),
-    right: entered("rightToes"),
+    left: leftToe.value.position,
+    right: rightToe.value.position,
   };
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "toes",
+  const toesCheck: ReturnType<typeof admitLadderRange> = admitLadderRange(
+    context, "toes",
     -Math.max(
       local(toes.left).z,
       local(toes.right).z,
@@ -74,17 +79,25 @@ export function admitLadderClimb(
     near.value,
     "m",
   );
+  if (!toesCheck.success) return withContactWarnings(toesCheck, leftToe, rightToe);
+  const leftFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "leftFoot" } })(0);
+  if (!leftFoot.success) return withContactWarnings(leftFoot, leftToe, rightToe);
+  const rightFoot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "rightFoot" } })(0);
+  if (!rightFoot.success) return withContactWarnings(rightFoot, leftToe, rightToe, leftFoot);
   const feet: Record<AutoMovieHumanSide, number> = {
-    left: local(entered("leftFoot")).x,
-    right: local(entered("rightFoot")).x,
+    left: local(leftFoot.value.position).x,
+    right: local(rightFoot.value.position).x,
   };
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "beside",
+  const besideCheck: ReturnType<typeof admitLadderRange> = admitLadderRange(
+    context, "beside",
     Math.abs((feet.left + feet.right) / 2),
     0,
     ladder.width / 2,
     "m",
   );
+  if (!besideCheck.success) return withContactWarnings(besideCheck, leftToe, rightToe, leftFoot, rightFoot);
   const rungs: readonly IAutoMovieMotionHumanLadder.IRung[] = ladder.rungs!;
   const grip: number =
     body.measure.shoulderHeight - drop.value * body.measure.upperArm;
@@ -101,23 +114,27 @@ export function admitLadderClimb(
       ): number => (off(index) < off(nearest) ? index : nearest),
       0,
     );
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "rungs",
+  const rungsCheck: ReturnType<typeof admitLadderRange> = admitLadderRange(
+    context, "rungs",
     hands + count,
     1,
     ladder.count,
     "",
   );
+  if (!rungsCheck.success) return withContactWarnings(rungsCheck, leftToe, rightToe, leftFoot, rightFoot);
   for (const rung of rungs.slice(0, count))
-    for (const side of ["left", "right"] as const)
-      AutoMovieMotionHumanRefusal.Bound.within(
+    for (const side of ["left", "right"] as const) {
+      const lane: ReturnType<typeof admitLadderRange> = admitLadderRange(
+        context,
         `${rung.id}.${side}Foot`,
         Math.abs(feet[side]),
         0,
         rung.width / 2,
         "m",
       );
-  return {
+      if (!lane.success) return withContactWarnings(lane, leftToe, rightToe, leftFoot, rightFoot);
+    }
+  const value: IAdmitted = {
     hands,
     lane: {
       left: body.rest[AutoMovieEngineBoneIndex.leftUpperArm]!.x,
@@ -127,4 +144,5 @@ export function admitLadderClimb(
     toes,
     defaults: [facing.use, near.use, drop.use],
   };
+  return withContactWarnings({ success: true, value }, leftToe, rightToe, leftFoot, rightFoot);
 }

@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieInspectionCamera,
-  IAutoMovieResult,
-} from "@automovie/interface";
+import type { IAutoMovieInspectionCamera } from "@automovie/interface";
 
 import { createInspectionProjectionKey } from "../camera-inspection/createInspectionProjectionKey";
 import { decodeRecordedInspectionCamera } from "../camera-inspection/decodeRecordedInspectionCamera";
@@ -11,9 +8,9 @@ import { decodeRecordedInspectionCamera } from "../camera-inspection/decodeRecor
  * that named it, or null when the text is not a recorded camera.
  */
 export function inspectionCameraSettings(text: string): string | null {
-  const decoded: IAutoMovieResult<IAutoMovieInspectionCamera> =
+  const decoded: ReturnType<typeof decodeRecordedInspectionCamera> =
     decodeRecordedInspectionCamera(text);
-  if (!decoded.success) return null;
+  if (!decoded.success || decoded.value === null) return null;
   const {
     projection,
     position,

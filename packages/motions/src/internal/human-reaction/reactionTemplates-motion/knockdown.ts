@@ -2,35 +2,33 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanKnockdown,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /**
  * Go down backward when the legs give way: sit onto the floor, fall back to
  * lie supine, and stay down.
  *
- * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `hold`) for a
- *   negative hold; give 0 or more.
+ * @returns The realized descent or its phase, hold and floor findings.
  * @mechanics delegated
  */
 export function knockdown(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKnockdown.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "hold",
-    context.params.hold ?? 1,
-    0,
-    "s",
-  );
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "falling" | "seated" | "stroke" | "down" | "relax" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const hold: ReturnType<typeof admitHumanNumericRange> =
+    admitHumanNumericRange("hold", context.params.hold ?? 1, {
+      kind: "range", minimum: 0, maximum: null, unit: "s",
+    });
+  if (!hold.success) return hold;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<
+    "falling" | "seated" | "down", "stroke" | "relax"
+  >> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     ...(context.params.manner === undefined ? {} : { manner: context.params.manner }),
     names: { seated: "stroke", down: "relax" },
     phases: [
@@ -73,16 +71,20 @@ export function knockdown(
         },
         fixed: true,
       },
-      { name: "down", length: hold, still: true },
+      { name: "down", length: hold.value, still: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "falling" | "seated" | "stroke" | "down" | "relax" | "end"
+  > = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     physical: true,
     physicalWindow: { start: 0, end: phases.time("down") },
     // A knocked-down performer stays down for the count.
     interrupts: {},
     // A reaction interrupts whatever the body was doing, at any instant.
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     phases,
@@ -96,5 +98,5 @@ export function knockdown(
     }),
     parts: [],
     decisive: "seated",
-  });
+  }), clock);
 }

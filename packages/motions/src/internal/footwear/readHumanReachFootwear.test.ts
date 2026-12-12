@@ -5,9 +5,10 @@ import type {
   IAutoMovieMotionHumanEntryState,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { HumanThreadInput } from "../apparel/overhead/HumanThreadInput";
 import { readHumanReachFootwear } from "./readHumanReachFootwear";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("readHumanReachFootwear", () => {
   test("works the foot with the cross-body hand unless a hold names one", () => {
@@ -17,22 +18,22 @@ describe("readHumanReachFootwear", () => {
       ["leftLeg", "left", "left"],
       ["rightLeg", "right", "right"],
     ] as const) {
-      const [, side, read, off] = readHumanReachFootwear(
+      const { foot, hand: read, remove } = requireMotionValue(readHumanReachFootwear(
         context({}),
         thread({
           limb,
           ...(held === undefined ? {} : { held: { hand: held, site: "heelLeft" } }),
         }),
-      );
-      assert.equal(side, limb === "leftLeg" ? "left" : "right");
+      ));
+      assert.equal(foot, limb === "leftLeg" ? "left" : "right");
       assert.equal(read, hand);
-      assert.equal(off, false);
+      assert.equal(remove, false);
     }
-    const [, , , off] = readHumanReachFootwear(
+    const { remove } = requireMotionValue(readHumanReachFootwear(
       context({}),
       thread({ direction: "off" }),
-    );
-    assert.equal(off, true);
+    ));
+    assert.equal(remove, true);
   });
 
   test("admits only the staged footwear's opening site", () => {
@@ -40,25 +41,20 @@ describe("readHumanReachFootwear", () => {
       ["on", "use the staged footwear's opening site"],
       ["off", "use the opening and let removal select its heel-counter grip"],
     ] as const)
-      assert.throws(
-        () => readHumanReachFootwear(context({}), thread({ direction, opening: "cuff" })),
-        refusal("affordance", "opening", "cuff", reason),
+      refusal(
+        readHumanReachFootwear(context({}), thread({ direction, opening: "cuff" })),
+        "affordance", "opening", "cuff", reason,
       );
   });
 
   test("lets removal select its own grip", () => {
-    assert.throws(
-      () =>
-        readHumanReachFootwear(
-          context({}),
-          thread({ direction: "off", held: { hand: "right", site: "heelLeft" } }),
-        ),
-      refusal(
-        "affordance",
-        "opening",
-        "heelLeft",
-        "use the opening and let removal select its heel-counter grip",
+    refusal(
+      readHumanReachFootwear(
+        context({}),
+        thread({ direction: "off", held: { hand: "right", site: "heelLeft" } }),
       ),
+      "affordance", "opening", "heelLeft",
+      "use the opening and let removal select its heel-counter grip",
     );
   });
 
@@ -67,13 +63,12 @@ describe("readHumanReachFootwear", () => {
       [{ site: "hold" }, "the right hand holds the staged footwear at hold"],
       [{}, "the right hand has no recorded grip site for the staged footwear"],
     ] as const)
-      assert.throws(
-        () =>
-          readHumanReachFootwear(
-            context({ holds: { right: "shoe" }, holdSites: { right: record } }),
-            thread({ held: { hand: "right", site: "heelLeft" } }),
-          ),
-        refusal("parameter", "site", "heelLeft", reason),
+      refusal(
+        readHumanReachFootwear(
+          context({ holds: { right: "shoe" }, holdSites: { right: record } }),
+          thread({ held: { hand: "right", site: "heelLeft" } }),
+        ),
+        "parameter", "site", "heelLeft", reason,
       );
   });
 
@@ -84,10 +79,10 @@ describe("readHumanReachFootwear", () => {
       holds: { right: "bag" },
       holdSites: { left, right: { site: "strap" } },
     });
-    const [bound] = readHumanReachFootwear(
+    const { context: bound } = requireMotionValue(readHumanReachFootwear(
       fresh,
       thread({ held: { hand: "right", site: "heelLeft" } }),
-    );
+    ));
     assert.deepStrictEqual(bound.entry.holdSites, {
       left,
       right: { site: "heelLeft" },
@@ -104,17 +99,17 @@ describe("readHumanReachFootwear", () => {
       [{}, undefined],
     ] as const) {
       const given: IAutoMovieMotionHumanActionContext = context(entry);
-      const [kept] = readHumanReachFootwear(
+      const { context: kept } = requireMotionValue(readHumanReachFootwear(
         given,
         thread(held === undefined ? {} : { held: { hand: "right", site: held } }),
-      );
+      ));
       assert.equal(kept.entry, given.entry);
     }
   });
 
   test("passes the staged footwear as the exchange's prop", () => {
     const given: IAutoMovieMotionHumanActionContext = context({});
-    const [bound] = readHumanReachFootwear(given, thread({}));
+    const { context: bound } = requireMotionValue(readHumanReachFootwear(given, thread({})));
 
     assert.deepStrictEqual(bound.params, { prop: "shoe" });
     assert.equal(bound.subject, given.subject);
@@ -136,16 +131,13 @@ function thread(props: Partial<HumanThreadInput>): HumanThreadInput {
 }
 
 function refusal(
+  result: ReturnType<typeof readHumanReachFootwear>,
   kind: string,
   axis: string,
   value: string,
   reason: string,
-): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal &&
-    error.kind === kind &&
-    error.axis === axis &&
-    error.value === value &&
-    error.feasible === null &&
-    error.reason === reason;
+): void {
+  assert.equal(result.value, null);
+  const error = readMotionFinding(result);
+  assert.deepEqual([error.kind, error.path, error.value, error.feasible, error.reason], [kind, axis, value, null, reason]);
 }

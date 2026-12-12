@@ -79,13 +79,11 @@ export function renderTextureDigest(
       String(source.height),
       source.format ?? null,
       source.mipmapped,
-      source.allocationStateKnown ?? null,
+      source.allocationStateKnown,
       source.generateMipmaps ?? null,
       source.explicitMipmaps ?? null,
       source.uploadState ?? null,
-      source.samplerState === undefined
-        ? ["legacy-unreported"]
-        : source.samplerState,
+      source.samplerState,
       source.environmentColorSpace ?? null,
       source.environmentBackgroundFormat ?? null,
       source.environmentSampler === undefined
@@ -96,9 +94,7 @@ export function renderTextureDigest(
             source.environmentSampler.minFilter,
             source.environmentSampler.magFilter,
           ],
-      source.environmentSamplerState === undefined
-        ? ["legacy-unreported-factory"]
-        : source.environmentSamplerState,
+      source.environmentSamplerState,
       role === "runtime" ? (source.colorSpace ?? null) : null,
       source.sourceIdentity !== undefined,
       role === "environment" && source.textureIdentity !== undefined,
@@ -255,8 +251,8 @@ export function renderTextureDigest(
             target.depthBytesPerTexel === null
               ? null
               : String(target.depthBytesPerTexel),
-            target.depthTexture ?? false,
-            target.faces ?? 1,
+            target.depthTexture,
+            target.faces,
             target.shadow === undefined
               ? null
               : [target.shadow.scope, target.shadow.light, target.shadow.role],

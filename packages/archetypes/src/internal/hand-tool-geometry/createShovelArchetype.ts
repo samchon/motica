@@ -4,7 +4,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeShovel } from "../../props/AutoMovieArchetypeShovel";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { LONG_IMPLEMENT_DRAW_BLADE_WIDTH } from "./LONG_IMPLEMENT_DRAW_BLADE_WIDTH";
 import { LONG_IMPLEMENT_DRAW_D_GRIP } from "./LONG_IMPLEMENT_DRAW_D_GRIP";
 import { groundToolLongImplementDraw } from "./groundToolLongImplementDraw";
@@ -17,19 +17,17 @@ export function createShovelArchetype(
     "id" | "length" | "shaftDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeShovel.Affordance,
   AutoMovieArchetypeShovel.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"shovel", AutoMovieArchetypeShovel.Affordance> =
-    prepareLongImplementDraw<"shovel", AutoMovieArchetypeShovel.Affordance>(
-      "shovel",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"shovel", AutoMovieArchetypeShovel.Affordance>(
+    "shovel",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const radius: number = d.shaftDiameter / 2;
   const length: number = d.length;
   const top: number = length - 0.1;
@@ -80,5 +78,5 @@ export function createShovelArchetype(
     aperture: 2 * radius,
     length: LONG_IMPLEMENT_DRAW_D_GRIP,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

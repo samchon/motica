@@ -6,6 +6,7 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeLight } from "../../props/AutoMovieArchetypeLight";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 const { FOOT, INCH, POUND } = AutoMovieArchetypeUnits;
 
@@ -15,7 +16,7 @@ const LANTERN: string = "Dietz #20 Junior, lanternnet.com and the Morehead State
 const SEEDS: readonly number[] = [0, 1, 2];
 
 function light(kind: AutoMovieArchetypeLight.IParams["kind"], seed: number) {
-  return AutoMovieArchetypeLight.create({ kind }, seed);
+  return requireArchetypeFixture(AutoMovieArchetypeLight.create({ kind }, seed));
 }
 
 function row(name: string, minimum: number, maximum: number, source: string, measure: (seed: number) => number): archetypeBandSweep.IRow {

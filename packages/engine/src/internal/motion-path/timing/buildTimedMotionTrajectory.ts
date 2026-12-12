@@ -17,40 +17,43 @@ import { MOTION_TRAJECTORY_TIMED_GAUSS } from "./MOTION_TRAJECTORY_TIMED_GAUSS";
 import { MOTION_TRAJECTORY_TIMED_PIECES } from "./MOTION_TRAJECTORY_TIMED_PIECES";
 import { limitMonotoneTangents } from "./limitMonotoneTangents";
 import { prepareMotionTrajectoryTimedMix } from "./prepareMotionTrajectoryTimedMix";
+import { readMotionTrajectoryError } from "./readMotionTrajectoryError";
 import { refuseTrajectory } from "./refuseTrajectory";
 
 /**
- * A timed trajectory made ready to sample, as
- * `AutoMovieEngineMotionTrajectoryPlanner.timed` documents it; refuses through
- * `refuseTrajectory`.
+ * Prepare a timed trajectory from admitted samples.
  */
 export function buildTimedMotionTrajectory(
   samples: readonly IAutoMovieMotionTrajectory.ISample[],
-): IAutoMovieMotionTrajectory.IPlan {
+): IAutoMovieMotionTrajectory.IResult {
   if (samples.length < 2)
-    refuseTrajectory(
+    return refuseTrajectory(
       "samples",
       samples.length,
       "a timed trajectory needs two samples",
       MOTION_TRAJECTORY_TIMED_FIX,
     );
-  samples.forEach(
-    (sample: IAutoMovieMotionTrajectory.ISample, i: number): void => {
-      if (i > 0 && sample.time <= samples[i - 1]!.time)
-        refuseTrajectory(
+  const errors: IAutoMovieMotionTrajectory.IError[] = [];
+  const times: number[] = [];
+  samples.forEach(({ time }, i: number): void => {
+    const previous: number | undefined = times.at(-1);
+    times.push(time);
+    if (previous !== undefined && time <= previous)
+      errors.push(
+        readMotionTrajectoryError(
           `samples[${i}].time`,
-          sample.time,
-          `a sample's second must come after ${samples[i - 1]!.time}`,
+          time,
+          `a sample's second must come after ${previous}`,
           MOTION_TRAJECTORY_TIMED_FIX,
-        );
-    },
-  );
+          null,
+          "temporal",
+        ),
+      );
+  });
+  if (errors.length !== 0) return { success: false, value: null, errors };
 
   // Each sample's point and the tangent of the parabola through it and its neighbours.
   const n: number = samples.length;
-  const times: number[] = samples.map(
-    (s: IAutoMovieMotionTrajectory.ISample): number => s.time,
-  );
   const points: IAutoMovieVector3[] = samples.map(
     (s: IAutoMovieMotionTrajectory.ISample): IAutoMovieVector3 => ({
       x: s.x,
@@ -184,15 +187,19 @@ export function buildTimedMotionTrajectory(
       boundaryDirection(i, true),
     );
     if (AutoMovieEngineVector3.distance(before, after) > 1e-8)
-      refuseTrajectory(
-        "samples[" + i + "]",
-        samples[i],
-        "the departure changes the trajectory facing after a hold at " +
-          times[i] +
-          " s",
-        "give the stop a common approach and departure direction or author a continuous turn",
-      );
+      errors.push({
+        ...readMotionTrajectoryError(
+          `samples[${i}]`,
+          samples[i],
+          `the departure changes the trajectory facing after a hold at ${times[i]} s`,
+          "give the stop a common approach and departure direction or author a continuous turn",
+          null,
+          "temporal",
+        ),
+        location: { filmTime: times[i]!, point: points[i]! },
+      });
   });
+  if (errors.length !== 0) return { success: false, value: null, errors };
   function facingOf(direction: IAutoMovieVector3): IMotionTrajectoryTimedFacing {
     return {
       heading: Math.atan2(direction.x, direction.z) / DEGREE,
@@ -521,7 +528,7 @@ export function buildTimedMotionTrajectory(
     return t;
   }
 
-  return {
+  const value: IAutoMovieMotionTrajectory.IPlan = {
     kind: "plan",
     trajectory: { kind: "timed", samples },
     length: total,
@@ -542,4 +549,5 @@ export function buildTimedMotionTrajectory(
     when,
     at: state,
   };
+  return { success: true, value };
 }

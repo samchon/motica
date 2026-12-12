@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconPoseParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { everydayCrouch } from "../everyday/everydayCrouch";
@@ -14,7 +13,7 @@ export function standingTransitionsSquatSit(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconPoseParams["squatSit"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof everydayCrouch> {
   return everydayCrouch({
     ...context,
     params: { ...context.params, ...HUMAN_STANCE_SQUAT_SIT },

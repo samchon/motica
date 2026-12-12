@@ -1,57 +1,82 @@
 import type { IAutoMovieMotionSlot } from "@automovie/interface";
 
+import type { IIndexedSlotClaim } from "./IIndexedSlotClaim";
 import { prepareSlotSweep } from "./prepareSlotSweep";
 
 /**
  * Prepare the admission of claims on declared slots, in film seconds.
  *
- * Each claim must name a declared slot, by its entity and site, whose roles
- * include the claim's role; otherwise the claim is refused as `role`. Then,
- * slot by slot in declaration order, the claims are swept in time over
- * half-open windows (a window closing at a second does not overlap one
- * opening then; at equal seconds closings go first, then openings in claim
- * order). Where more claims are open at once than the slot's `capacity`, the
- * verdict is `capacity` with the open claims, the one beyond capacity last;
- * where the open claims' `weight` sums past the slot's `load`, it is `load`
- * with those claims. The first refusal in that order is returned, so the
- * verdict is the same for the same input every time.
- *
  * @param slots The declared slots.
- * @returns The admission of a set of claims, in film seconds: success, or the
- *   first refusal.
+ * @returns The authored claim findings followed by each slot's sweep findings.
  */
 export function prepareAdmit(
   slots: IAutoMovieMotionSlot.IAdmit["slots"],
 ): (
   claims: IAutoMovieMotionSlot.IAdmit["claims"],
 ) => IAutoMovieMotionSlot.IAdmission {
-  const sweeps: ((
-    claims: readonly IAutoMovieMotionSlot.IClaim[],
-  ) => IAutoMovieMotionSlot.IAdmission | null)[] = slots.map(
+  const sweeps: ReturnType<typeof prepareSlotSweep>[] = slots.map(
     (owned: IAutoMovieMotionSlot.IOwned) => prepareSlotSweep(owned.slot),
   );
+  const byEntity: Map<string, Map<string, number>> = new Map();
+  for (const [index, { entity, slot }] of slots.entries()) {
+    let sites: Map<string, number> | undefined = byEntity.get(entity);
+    if (sites === undefined) {
+      sites = new Map();
+      byEntity.set(entity, sites);
+    }
+    if (!sites.has(slot.site)) sites.set(slot.site, index);
+  }
   return (
     claims: IAutoMovieMotionSlot.IAdmit["claims"],
   ): IAutoMovieMotionSlot.IAdmission => {
-    const groups: IAutoMovieMotionSlot.IClaim[][] = slots.map(
-      (): IAutoMovieMotionSlot.IClaim[] => [],
+    const errors: IAutoMovieMotionSlot.IError[] = [];
+    const groups: IIndexedSlotClaim[][] = slots.map(
+      (): IIndexedSlotClaim[] => [],
     );
-    for (const claim of claims) {
-      // The authored entity, site and role resolve to the declared slot here.
-      const index: number = slots.findIndex(
-        (owned: IAutoMovieMotionSlot.IOwned): boolean =>
-          owned.entity === claim.entity && owned.slot.site === claim.site,
-      );
-      if (index < 0 || !slots[index]!.slot.roles.includes(claim.role))
-        return { success: false, type: "role", claim };
-      groups[index]!.push(claim);
+    for (const [index, claim] of claims.entries()) {
+      const slotIndex: number | undefined = byEntity.get(claim.entity)?.get(claim.site);
+      const slot: IAutoMovieMotionSlot.ISlot | undefined = slotIndex === undefined
+        ? undefined
+        : slots[slotIndex]!.slot;
+      const path: string = `$input.claims[${index}]`;
+      const before: number = errors.length;
+      if (slot === undefined || !slot.roles.includes(claim.role))
+        errors.push({
+          domain: "constraint",
+          kind: "type",
+          severity: "error",
+          cause: "role",
+          path: `${path}.${slot === undefined ? "site" : "role"}`,
+          claim,
+          value: slot === undefined ? claim.site : claim.role,
+          expected: "A declared slot that admits the claim's role.",
+          reason: slot === undefined
+            ? `${claim.entity} has no slot at ${claim.site}.`
+            : `${claim.site} admits ${slot.roles.join(", ")}.`,
+          fix: "Choose a declared slot that supports the role of this claim.",
+          location: { subject: claim.holder.entity, filmTime: claim.start },
+        });
+      if (claim.end <= claim.start)
+        errors.push({
+          domain: "constraint",
+          kind: "temporal",
+          severity: "error",
+          cause: "window",
+          path: `${path}.end`,
+          claim,
+          value: claim.end,
+          expected: `A closing second after ${claim.start}.`,
+          reason: "A claim must occupy the slot for positive duration.",
+          fix: "Move the claim's end after its start.",
+          location: { subject: claim.holder.entity, filmTime: claim.start },
+        });
+      if (slotIndex !== undefined && errors.length === before)
+        groups[slotIndex]!.push({ claim, index });
     }
-    for (let index: number = 0; index < slots.length; ++index) {
-      const refusal: IAutoMovieMotionSlot.IAdmission | null = sweeps[index]!(
-        groups[index]!,
-      );
-      if (refusal !== null) return refusal;
-    }
-    return { success: true };
+    for (let index: number = 0; index < slots.length; ++index)
+      sweeps[index]!(groups[index]!, errors);
+    return errors.length === 0
+      ? { success: true, value: null }
+      : { success: false, value: null, errors };
   };
 }

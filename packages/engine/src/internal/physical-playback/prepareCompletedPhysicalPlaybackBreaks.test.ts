@@ -1,14 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import type { IAutoMovieContactReceipt } from "@automovie/interface";
+import type {
+  IAutoMovieContactReceipt,
+  IAutoMoviePhysicalImpulseEvent,
+} from "@automovie/interface";
 
 import { prepareCompletedPhysicalPlaybackBreaks } from "./prepareCompletedPhysicalPlaybackBreaks";
+import { prepareLivePhysicalPlaybackBreaks } from "./prepareLivePhysicalPlaybackBreaks";
 
-describe("prepareCompletedPhysicalPlaybackBreaks", () => {
+// The completed playback's breaks are the contract a running simulation's
+// live reader keeps step by step, so each contract case runs once over both.
+describe.each([
+  ["prepareCompletedPhysicalPlaybackBreaks", prepareCompletedPhysicalPlaybackBreaks],
+  [
+    "prepareLivePhysicalPlaybackBreaks",
+    (
+      contacts: readonly IAutoMovieContactReceipt[],
+      impulses: readonly IAutoMoviePhysicalImpulseEvent[],
+      rate: number,
+    ): ReturnType<typeof prepareCompletedPhysicalPlaybackBreaks> => {
+      const live = prepareLivePhysicalPlaybackBreaks(contacts, impulses, rate);
+      return (body: string, bone: string) => (step: number): boolean =>
+        live(step)(body, bone);
+    },
+  ],
+] as const)("%s", (_: string, prepare: typeof prepareCompletedPhysicalPlaybackBreaks) => {
   // At 10 Hz the contact 0.2..0.3 stamps the frames closing intervals 1 and
   // 2, and the impulse at 0.3 strikes its body's interval 3.
   it("breaks the contact's two bones and the struck body at their steps", () => {
-    const completed = prepareCompletedPhysicalPlaybackBreaks(
+    const breaks = prepare(
       [receipt(0.2, 0.3)],
       [{ body: "box", time: 0.3 }],
       10,
@@ -19,21 +39,19 @@ describe("prepareCompletedPhysicalPlaybackBreaks", () => {
       ["floor", "floor", [false, true, true, false, false]],
       ["box", "side", [false, false, false, true, false]],
     ] as const)
-      assert.deepEqual([0, 1, 2, 3, 4].map(completed(body, bone)), expected);
+      assert.deepEqual([0, 1, 2, 3, 4].map(breaks(body, bone)), expected);
   });
 
   it("merges overlapping episodes of one bone", () => {
-    const completed = prepareCompletedPhysicalPlaybackBreaks(
-      [receipt(0.4, 0.6), receipt(0.2, 0.5)],
-      [],
-      10,
-    );
+    const breaks = prepare([receipt(0.4, 0.6), receipt(0.2, 0.5)], [], 10);
     assert.deepEqual(
-      [0, 1, 2, 3, 4, 5, 6].map(completed("ball", "root")),
+      [0, 1, 2, 3, 4, 5, 6].map(breaks("ball", "root")),
       [false, true, true, true, true, true, false],
     );
   });
+});
 
+describe("prepareCompletedPhysicalPlaybackBreaks", () => {
   it("indexes the receipts it was given and ignores later ones", () => {
     const contacts: IAutoMovieContactReceipt[] = [receipt(0.2, 0.3)];
     const completed = prepareCompletedPhysicalPlaybackBreaks(contacts, [], 10);

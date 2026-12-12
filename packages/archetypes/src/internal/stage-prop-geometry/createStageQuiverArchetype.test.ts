@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createStageQuiverArchetype } from "./createStageQuiverArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("spreads the arrows over the mouth on Vogel's spiral, each a golden angle round from the last", (): void => {
   const golden: number = Math.PI * (3 - Math.sqrt(5));
   for (const count of [1, 12, 50]) {
-    const quiver = createStageQuiverArchetype({ slots: count }, 2);
+    const quiver = requireArchetypeFixture(createStageQuiverArchetype({ slots: count }, 2));
     const { length, diameter } = quiver.dimensions;
     assert.ok(length !== undefined && diameter !== undefined);
     for (let k: number = 0; k < count; k++) {
@@ -19,7 +20,7 @@ test("spreads the arrows over the mouth on Vogel's spiral, each a golden angle r
 });
 
 test("opens the socket at the mouth and hangs belt and strap from the back at the mouth and halfway down", (): void => {
-  const quiver = createStageQuiverArchetype({}, 3);
+  const quiver = requireArchetypeFixture(createStageQuiverArchetype({}, 3));
   const { length, diameter } = quiver.dimensions;
   assert.ok(length !== undefined && diameter !== undefined);
   assert.deepEqual(quiver.affordance("socket").frame.translation, { x: 0, y: length, z: 0 });

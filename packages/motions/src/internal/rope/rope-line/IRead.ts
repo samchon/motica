@@ -5,5 +5,5 @@ import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
  */
 export type IRead = Pick<
   IAutoMovieMotionHumanActionContext,
-  "prop" | "offset"
+  "prop" | "offset" | "subject" | "handover"
 >;

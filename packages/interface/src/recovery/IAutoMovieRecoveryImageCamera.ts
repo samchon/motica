@@ -14,7 +14,11 @@ export interface IAutoMovieRecoveryImageCamera {
   /** Angle of positive image U in radians, measured from +X toward +Z. */
   azimuthRadians: number;
 
-  /** Finite positive millimetres per pixel along both square-pixel axes. */
+  /**
+   * Finite positive millimetres per pixel along both square-pixel axes.
+   *
+   * @exclusiveMinimum 0
+   */
   pixelPitchMm: number;
 
   /** Pixel-edge coordinates [u0, v0] of the common metric origin. */

@@ -1,4 +1,4 @@
-import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
+import type { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
 import { prepareModelArticulation } from "./prepareModelArticulation";
 import { prepareProjectionArticulation } from "./prepareProjectionArticulation";
 
@@ -6,7 +6,7 @@ import { prepareProjectionArticulation } from "./prepareProjectionArticulation";
 export function prepareArticulationArchetype(
   archetype: string,
   rest: AutoMovieArchetypeArticulation.IPosed,
-): (state: ReadonlyMap<string, number>) => AutoMovieArchetypeArticulation.IProjection {
+): AutoMovieArchetypeArticulation.Project {
   return prepareProjectionArticulation(
     rest,
     prepareModelArticulation(archetype, rest),

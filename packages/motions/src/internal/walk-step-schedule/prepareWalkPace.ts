@@ -6,7 +6,6 @@ import type { IWalkPaceProps } from "./IWalkPaceProps";
 import { WALK_PACE_DOUBLINGS } from "./WALK_PACE_DOUBLINGS";
 import { WALK_PACE_FIRST } from "./WALK_PACE_FIRST";
 import { WALK_PACE_FLOOR } from "./WALK_PACE_FLOOR";
-import { WALK_PACE_PASSES } from "./WALK_PACE_PASSES";
 import { WALK_PACE_SETTLED } from "./WALK_PACE_SETTLED";
 import { WALK_PACE_SHORTEST_RAMP } from "./WALK_PACE_SHORTEST_RAMP";
 import { walkPaceIntegral } from "./walkPaceIntegral";
@@ -49,9 +48,9 @@ import { walkPaceIntegral } from "./walkPaceIntegral";
  *
  * The cruise holds the asked speed. A gait whose cadence is neither called nor
  * set by its path plans its period from its cruising step: the longest step
- * first, then scaled by the cruise's share of the asked speed until the
- * cruise holds it, so a way the whole steps divide into shorter ones is
- * crossed at a quicker cadence, not a slower speed.
+ * where its cruise holds the asked speed, else the step at which the cruise
+ * crosses it, one bracketed root, so a way the whole steps divide into
+ * shorter ones is crossed at a quicker cadence, not a slower speed.
  *
  * Parameter props: The distance in metres, the number of steps, the longest
  * step in metres, the asked speed in m/s, the swing in step periods, and the
@@ -61,24 +60,49 @@ import { walkPaceIntegral } from "./walkPaceIntegral";
 export function prepareWalkPace(
   props: IAutoMovieMotionHumanWalkPace.IProps & IWalkPaceProps,
 ): IWalkPace {
-  let pace: IWalkPace = paceAt(props, props.longest);
+  const pace: IWalkPace = paceAt(props, props.longest);
   if (
     props.travel !== undefined ||
     props.called === true ||
     props.distance <= WALK_PACE_FLOOR
   )
     return pace;
-  // The planned step scales by the cruise's share of the asked speed: a
-  // shorter one gives a shorter period and a quicker cruise.
-  let step: number = props.longest;
-  for (let k: number = 0; k < WALK_PACE_PASSES; k++) {
-    const cruise: number = pace.stride / pace.period;
-    if (Math.abs(cruise - props.speed) <= WALK_PACE_SETTLED * props.speed)
-      break;
-    step *= cruise / props.speed;
-    pace = paceAt(props, step);
+  // The cruise falls as the planned step grows: the period grows with the
+  // step, and with it the way's last instant and both ramps, over which the
+  // fixed distance is spread (`speed = D / (last - (up + down) / 2)`). The
+  // step whose cruise holds the asked speed is therefore one bracketed root:
+  // the bracket grows from the longest step by doublings or halvings to the
+  // first crossing, and the shared crossing search closes it.
+  function excess(at: IWalkPace): number {
+    return at.stride / at.period - props.speed;
   }
-  return pace;
+  const first: number = excess(pace);
+  if (Math.abs(first) <= WALK_PACE_SETTLED * props.speed) return pace;
+  const grows: boolean = first > 0;
+  let near: number = props.longest;
+  let nearExcess: number = first;
+  let far: number = props.longest;
+  let farExcess: number = first;
+  for (let i: number = 0; i < WALK_PACE_DOUBLINGS && farExcess > 0 === grows; i++) {
+    near = far;
+    nearExcess = farExcess;
+    far = grows ? far * 2 : far / 2;
+    farExcess = excess(paceAt(props, far));
+  }
+  if (farExcess > 0 === grows) return paceAt(props, far);
+  const [low, high]: readonly [number, number] = grows ? [near, far] : [far, near];
+  const crossing: AutoMovieEngineMath.IBracketedCrossingResult =
+    AutoMovieEngineMath.bracketedCrossing({
+      f: (step: number): number => excess(paceAt(props, step)),
+      past: (residual: number): boolean => residual <= 0,
+      low,
+      high,
+      known: grows
+        ? { low: nearExcess, high: farExcess }
+        : { low: farExcess, high: nearExcess },
+      tolerance: WALK_PACE_SETTLED * props.longest,
+    });
+  return paceAt(props, crossing.high);
 }
 
 /*
@@ -113,22 +137,9 @@ function paceAt(
   // periods: from `front` periods after the heel strike to the toe-off.
   const trail: number = Math.max(floor, 2 - props.ratio - front);
 
-  // The ramp up and the period depend on each other: the period lengthens
-  // by the ramp's excess over its formula, shared over the 2n half-ramps
-  // of cruising, and the excess is read at that period. The excess grows
-  // with the period at about the ramp's own rate, so one pass shrinks a
-  // period error by about 1 / (2n), a quarter at two steps; the passes run
-  // until the period moves by less than `WALK_PACE_SETTLED`,
-  // `WALK_PACE_PASSES` bounding them. A fixed-cadence way or an unchanged
-  // base period has no next iterate.
-  const fixedCadence: boolean = props.travel !== undefined || props.called === true;
-  let T: number = base;
-  let accel: number = 0;
-  let excess: number = 0;
-  for (let k: number = 0; k < WALK_PACE_PASSES; k++) {
-    // When the cadence is called or the path is set, keep the asked period.
-    const was: number = T;
-    T = base + (fixedCadence ? 0 : excess / (2 * n));
+  // The ramp up at a period: its formula, and its length, longer where the
+  // formula's ramp would carry the pelvis past the standing foot.
+  function rampAt(T: number): { formula: number; accel: number } {
     const first: number = opening(T);
     const formula: number = Math.max(
       WALK_PACE_SHORTEST_RAMP,
@@ -141,22 +152,23 @@ function paceAt(
     function over(a: number): number {
       return a * walkPaceIntegral(Math.min(1, lifts / a)) + Math.max(0, lifts - a) - limit;
     }
-    accel = formula;
     const beyond: number = over(formula);
-    if (beyond > 0 && formula <= lifts && limit >= lifts / 2) {
-      // A ramp that ends by toe-off has covered half its own length
-      // plus the remaining cruise: lifts - accel / 2.
-      accel = Math.max(formula, 2 * (lifts - limit));
-    } else if (beyond > 0) {
-      // The longer ramp is still accelerating at toe-off. Keep the
-      // non-overshooting side of the bracket within the period resolution.
-      let high: number = formula * 2;
-      let upper: number = over(high);
-      for (let i: number = 0; i < WALK_PACE_DOUBLINGS && upper > 0; i++) {
-        high *= 2;
-        upper = over(high);
-      }
-      accel =
+    if (beyond <= 0) return { formula, accel: formula };
+    // A ramp that ends by toe-off has covered half its own length plus the
+    // remaining cruise: lifts - accel / 2.
+    if (formula <= lifts && limit >= lifts / 2)
+      return { formula, accel: Math.max(formula, 2 * (lifts - limit)) };
+    // The longer ramp is still accelerating at toe-off. Keep the
+    // non-overshooting side of the bracket within the period resolution.
+    let high: number = formula * 2;
+    let upper: number = over(high);
+    for (let i: number = 0; i < WALK_PACE_DOUBLINGS && upper > 0; i++) {
+      high *= 2;
+      upper = over(high);
+    }
+    return {
+      formula,
+      accel:
         upper > 0
           ? high
           : AutoMovieEngineMath.bracketedCrossing({
@@ -166,16 +178,57 @@ function paceAt(
               high,
               known: { low: beyond, high: upper },
               tolerance: WALK_PACE_SETTLED,
-            }).high;
-    }
-    excess = accel - formula;
-    if (
-      fixedCadence ||
-      (T === base && excess === 0) ||
-      (k > 0 && Math.abs(T - was) < WALK_PACE_SETTLED)
-    )
-      break;
+            }).high,
+    };
   }
+
+  // The ramp up and the period depend on each other: the period lengthens
+  // by the ramp's excess over its formula, shared over the 2n half-ramps
+  // of cruising, and the excess is read at that period. The period is so
+  // the root of g(T) = T - base - excess(T) / (2n). g(base) <= 0, since the
+  // ramp is never shorter than its formula, and g rises with T, since the
+  // excess grows at about the ramp's own rate, below 2n; the bracket grows
+  // from the base by doublings and the shared crossing search closes it on
+  // its upper side, whose period never quickens the cruise. A fixed-cadence
+  // way keeps the asked period, and a ramp no longer than its formula leaves
+  // the base period.
+  const fixedCadence: boolean = props.travel !== undefined || props.called === true;
+  const opened: { formula: number; accel: number } = rampAt(base);
+  const surplus: number = opened.accel - opened.formula;
+  // Each period read keeps its ramp, so the chosen one is not read again.
+  const lengths: Map<number, number> = new Map([[base, opened.accel]]);
+  function lengthened(period: number): number {
+    const ramp: { formula: number; accel: number } = rampAt(period);
+    lengths.set(period, ramp.accel);
+    return period - base - (ramp.accel - ramp.formula) / (2 * n);
+  }
+  let T: number = base;
+  if (!fixedCadence && surplus > 0) {
+    let low: number = base;
+    let lowReading: number = -surplus / (2 * n);
+    let reach: number = surplus / (2 * n);
+    let high: number = base + reach;
+    let highReading: number = lengthened(high);
+    for (let i: number = 0; i < WALK_PACE_DOUBLINGS && highReading <= 0; i++) {
+      low = high;
+      lowReading = highReading;
+      reach *= 2;
+      high = base + reach;
+      highReading = lengthened(high);
+    }
+    T =
+      highReading <= 0
+        ? high
+        : AutoMovieEngineMath.bracketedCrossing({
+            f: lengthened,
+            past: (residual: number): boolean => residual > 0,
+            low,
+            high,
+            known: { low: lowReading, high: highReading },
+            tolerance: WALK_PACE_SETTLED,
+          }).high;
+  }
+  let accel: number = lengths.get(T)!;
   const swing: number = props.ratio * T;
   const first: number = opening(T);
   const last: number = first + swing + n * T;

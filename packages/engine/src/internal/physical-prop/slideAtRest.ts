@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEnginePhysicalProp } from "../../physics/AutoMovieEnginePhysicalProp";
@@ -9,7 +9,7 @@ import type { AutoMovieEnginePhysicalProp } from "../../physics/AutoMovieEngineP
 export function slideAtRest(
   start: number,
   at: () => IAutoMovieMotionFrameSample,
-): IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProp.ISlidePlan> {
+): IAutoMovieResult.ISuccess<AutoMovieEnginePhysicalProp.ISlidePlan, never> {
   return {
     success: true,
     value: {

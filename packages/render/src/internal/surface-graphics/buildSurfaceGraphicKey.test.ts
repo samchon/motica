@@ -17,8 +17,9 @@ interface IBuilt {
 function build(graphic: IAutoMovieSurfaceGraphic, image: THREE.Texture, outline?: { x: number; z: number }[]): IBuilt {
   const owned: { dispose(): void }[] = [];
   const feeds: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
-  const group: THREE.Group = buildSurfaceGraphicKey({
+  const result: ReturnType<typeof buildSurfaceGraphicKey> = buildSurfaceGraphicKey({
     graphic,
+    path: "$input.graphic",
     width: 2,
     depth: 1,
     ...(outline === undefined ? {} : { outline }),
@@ -30,7 +31,8 @@ function build(graphic: IAutoMovieSurfaceGraphic, image: THREE.Texture, outline?
     feeds,
     owned,
   });
-  return { group, owned, feeds };
+  assert.ok(result.success);
+  return { group: result.value, owned, feeds };
 }
 
 function meshAt(group: THREE.Group, index: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial | THREE.MeshLambertMaterial> {
@@ -69,15 +71,29 @@ describe("buildSurfaceGraphicKey", (): void => {
     assert.equal(owned.includes(wide), false);
   });
 
-  test("asks for a named text layer's font by its id and refuses a font the shot does not list", (): void => {
+  test("leaves valid graphics on a key with a missing font and invalid system text box", (): void => {
     const graphic: IAutoMovieSurfaceGraphic = {
       emission: { kind: "printed" },
       background: null,
       layers: [
         { kind: "text", font: "serif", text: "Hi", x: 0, y: 0, width: 0.5, height: 0.5, size: 0.125, color: red },
+        { kind: "text", text: "No room", x: 0, y: 0, width: 0, height: 0.5, size: 0.125, color: red },
+        { kind: "rect", color: red, x: 0, y: 0, width: 1, height: 1 },
       ],
     };
-    assert.throws((): IBuilt => build(graphic, wide), /^Error: font serif$/);
+    const owned: { dispose(): void }[] = [];
+    const result: ReturnType<typeof buildSurfaceGraphicKey> = buildSurfaceGraphicKey({
+      graphic, path: "$input.graphic", width: 2, depth: 1,
+      image: (): THREE.Texture => wide, feed: (): THREE.Texture => wide,
+      font: (id: string): undefined => { assert.equal(id, "serif"); return undefined; },
+      owned,
+    });
+    assert.equal(result.success, false);
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.graphic.layers[0].font", "$input.graphic.layers[1].width",
+    ]);
+    assert.deepEqual(result.value.children.map(({ renderOrder }) => renderOrder), [ORDER, ORDER + 3, ORDER + 4]);
+    for (const resource of owned) resource.dispose();
   });
 
   test("fits a wider image inside its box by contain and crops it by cover", (): void => {

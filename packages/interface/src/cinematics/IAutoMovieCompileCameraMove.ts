@@ -80,6 +80,8 @@ export namespace IAutoMovieCompileCameraMove {
     /**
      * Positive finite shot duration in seconds; clips explicit action ends and
      * becomes the output clip duration.
+     *
+     * @exclusiveMinimum 0
      */
     shotDuration: number;
 

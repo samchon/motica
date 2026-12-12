@@ -1,3 +1,20 @@
+import type {
+  AutoMovieHumanLimb,
+  AutoMovieHumanSide,
+  AutoMovieHumanoidBone,
+  IAutoMovieHumanLimbGoal,
+  IAutoMovieJointPose,
+  IAutoMovieMotionFrameSample,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedTrack,
+  IAutoMovieResolvedBone,
+  IAutoMovieResolvedBones,
+  IAutoMovieVector3,
+} from "@automovie/interface";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -7,21 +24,6 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanLimb,
-  AutoMovieHumanoidBone,
-  AutoMovieHumanSide,
-  IAutoMovieHumanLimbGoal,
-  IAutoMovieJointPose,
-  IAutoMovieMotionFrameSample,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedTrack,
-  IAutoMovieResolvedBone,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -165,10 +167,10 @@ describe("perform evaluator tracks", () => {
     assert.ok(nclose(prepareKnee([base, joint(10, "add", 0.5)])(0.5)!, 45), "a weight scales an added track");
     assert.ok(nclose(prepareKnee([base, joint(60, "replace", 0.5)])(0.5)!, 50), "a weight blends a replacing hinge");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "steady"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "steady", length: 1, fixed: true }],
-    });
-    const added = AutoMovieMotionHumanPose.add(context, {
+    }));
+    const added: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(context, {
       phases,
       start: "start",
       end: "end",
@@ -177,7 +179,8 @@ describe("perform evaluator tracks", () => {
       peak: 0.5,
       angles: { rightLowerLeg: [20, 0, 0] },
     });
-    const authored = prepareKnee([base, ...added.tracks]);
+    assert.ok(added.success);
+    const authored: ReturnType<typeof prepareKnee> = prepareKnee([base, ...added.value.tracks]);
     assert.ok(nclose(authored(0.25)!, 50) && nclose(authored(0.75)!, 50), "an authored add reaches half weight at the end of its rise");
     const windowed: (t: number) => number | undefined = prepareKnee([
       joint(20, "replace"),
@@ -250,7 +253,8 @@ describe("perform prepared kept legs", () => {
       legsStill: { start: 0, end },
       posture: (): IAutoMovieMotionHumanPosture => open,
     };
-    const fits = prepareHumanLimbSeeds({ ...plan, body, entry: pose });
+    const fits: NonNullable<ReturnType<typeof prepareHumanLimbSeeds>["value"]> =
+      requireMotionValue(prepareHumanLimbSeeds({ ...plan, body, entry: pose }));
     assert.ok(fits.legs, "expected a reusable still-leg fit");
     for (const bone of [
       "leftUpperLeg",
@@ -267,10 +271,10 @@ describe("perform prepared kept legs", () => {
     }
 
     const base = prepareHumanPlan(plan);
-    const phases = AutoMovieMotionHumanPhases.sequence(standing, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
       phases: [{ name: "hold", length: end, fixed: true, event: false }],
-    });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(standing, {
+    }));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
       phases,
       base: {
         ...base,
@@ -279,7 +283,7 @@ describe("perform prepared kept legs", () => {
         ),
       },
       parts: [],
-    });
+    }));
     const replay = AutoMovieMotionHumanEvaluator.prepareSample(
       body,
       motion,

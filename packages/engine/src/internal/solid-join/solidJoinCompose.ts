@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
-  IAutoMovieLoftContract,
   IAutoMovieResult,
+  IAutoMovieLoftContract,
   IAutoMovieSolidAtlas,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidJoin,
@@ -8,11 +9,11 @@ import type {
   IAutoMovieSolidRail,
   IAutoMovieSolidRailPartWidth,
   IAutoMovieSolidRailStation,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { solidJoinCrossing } from "../solid-construction/solidJoinCrossing";
 import { solidJoinNormalCheck } from "../solid-construction/solidJoinNormalCheck";
-import { solidRailAt } from "../solid-rail/solidRailAt";
 import { solidRailExplain } from "../solid-rail/solidRailExplain";
 import { solidIntersectionTrace } from "../solid-trace/solidIntersectionTrace";
 import { solidIntersectionTraceAtlas } from "../solid-trace/solidIntersectionTraceAtlas";
@@ -46,9 +47,10 @@ export function solidJoinCompose(
     contract: string,
     detail: string,
     faults: number[] = [],
+    errors?: readonly IAutoMovieGeometryError[],
   ): IAutoMovieSolidJoin.IResult {
     diagnostics.push({ producer, level: 6, contract, detail });
-    return { join: null, diagnostics, faults };
+    return { join: null, diagnostics, faults, ...(errors === undefined ? {} : { errors }) };
   }
   if (traced.curve === null) return { join: null, diagnostics };
   if (diagnostics.length !== 0) return { join: null, diagnostics };
@@ -78,63 +80,74 @@ export function solidJoinCompose(
       : partWidth;
   }
 
-  // Rails by parameter, solved once: the join's checks, the blend's columns and the clip ask for the same
-  // parameters (the traced points' and the columns', bitwise the same values), and callers only read them.
-  const rails: Map<number, IAutoMovieSolidRail.IRail | null> = new Map();
-
-  /**
-   * Solve the rail at `t`, or null.
-   *
-   * Each parameter's rail or failure is cached for the join's lifetime.
-   */
-  const rail: IAutoMovieSolidJoin.IJoin["rail"] = (
+  // The join, columns and clip can ask for the same parameter.
+  const explanations = new Map<number, IAutoMovieSolidRail.IExplanation | null>();
+  const solve: IAutoMovieSolidJoin.IJoin["explain"] = (
     t: number,
-  ): IAutoMovieSolidRail.IRail | null => {
-    const known: IAutoMovieSolidRail.IRail | null | undefined = rails.get(t);
+  ) => {
+    const known = explanations.get(t);
     if (known !== undefined) return known;
     const p: IAutoMovieSolidIntersection.IPoint | null = curve.at(t);
-
-    // A declared loop's sides where it supplies them; a point at which it cannot name them has no rail.
-    const sides: IAutoMovieSolidRail.IToward | null | undefined =
-      p === null ? null : input.toward?.(p);
-    const solved: IAutoMovieSolidRail.IRail | null =
-      p === null || sides === null
-        ? null
-        : solidRailAt(
-            input.part,
-            host,
-            p,
-            keep,
-            widthAt(t),
-            input.width.host(t),
-            mode,
-            sides,
-            input.width.lean?.(t),
-            projectLeanAtRail,
-          );
-    rails.set(t, solved);
-    return solved;
+    if (p === null) {
+      explanations.set(t, null);
+      return null;
+    }
+    const sides = input.toward?.(p);
+    let result: IAutoMovieSolidRail.IExplanation;
+    if (sides !== undefined && !sides.success) {
+      result = {
+        rail: null,
+        refusal: readGeometryFailureReason(sides),
+        quantities: {},
+        errors: sides.errors,
+      };
+    } else if (sides?.value === null) {
+      result = { rail: null, refusal: "the loop has no kept direction", quantities: {} };
+    } else {
+      result = solidRailExplain(
+        input.part,
+        host,
+        p,
+        keep,
+        widthAt(t),
+        input.width.host(t),
+        mode,
+        sides?.value,
+        input.width.lean?.(t),
+        projectLeanAtRail,
+      );
+    }
+    const warnings = sides?.warnings;
+    if (warnings !== undefined && warnings.length !== 0)
+      result.warnings = [...warnings, ...(result.warnings ?? [])];
+    explanations.set(t, result);
+    return result;
   };
-
-  /** Explain the same solve as `rail`. */
-  const explain: IAutoMovieSolidJoin.IJoin["explain"] = (
-    t: number,
-  ): IAutoMovieSolidRail.IExplanation | null => {
-    const p: IAutoMovieSolidIntersection.IPoint | null = curve.at(t);
-    return p === null
-      ? null
-      : solidRailExplain(
-          input.part,
-          host,
-          p,
-          keep,
-          widthAt(t),
-          input.width.host(t),
-          mode,
-          input.toward?.(p) ?? undefined,
-          input.width.lean?.(t),
-          projectLeanAtRail,
-        );
+  const explain: IAutoMovieSolidJoin.IJoin["explain"] = (t: number) => {
+    const result = solve(t);
+    if (result === null) return null;
+    const rail = result.rail;
+    return {
+      ...result,
+      quantities: { ...result.quantities },
+      rail: rail === null
+        ? null
+        : {
+            ...rail,
+            partAcross: [...rail.partAcross],
+            partPoint: [...rail.partPoint],
+            host: [...rail.host],
+            across: [...rail.across],
+            hostPoint: [...rail.hostPoint],
+          },
+    };
+  };
+  const rail: IAutoMovieSolidJoin.IJoin["rail"] = (t: number) => {
+    const solved = solve(t);
+    const warnings = solved?.warnings === undefined ? {} : { warnings: solved.warnings };
+    return solved?.errors === undefined
+      ? { success: true, value: solved?.rail ?? null, ...warnings }
+      : { success: false, value: null, errors: solved.errors, ...warnings };
   };
 
   /**
@@ -144,7 +157,7 @@ export function solidJoinCompose(
    * rail solved.
    */
   function missing(t: number): string {
-    const read: IAutoMovieSolidRail.IExplanation | null = explain(t);
+    const read: IAutoMovieSolidRail.IExplanation | null = solve(t);
     if (read === null) return "the curve has no point there";
     const numbers: string = Object.entries(read.quantities)
       .map(
@@ -160,32 +173,42 @@ export function solidJoinCompose(
   /** Rebuild both ribbons at the cached rail; columns are not cached. */
   const column: IAutoMovieSolidJoin.IJoin["column"] = (
     t: number,
-  ): IAutoMovieSolidJoin.IColumn | null => {
-    const r: IAutoMovieSolidRail.IRail | null = rail(t);
-    return r === null
-      ? null
-      : solidJoinRibbons(input.part, host.faces[r.hostFace]!, r);
+  ) => {
+    const sampled = rail(t);
+    if (!sampled.success) return sampled;
+    const r = sampled.value;
+    if (r === null) return { ...sampled, value: null };
+    const ribbons = solidJoinRibbons(input.part, host.faces[r.hostFace]!, r);
+    return sampled.warnings === undefined
+      ? ribbons
+      : { ...ribbons, warnings: [...sampled.warnings, ...(ribbons.warnings ?? [])] };
   };
 
   /** Read the host rail loop at uniform curve parameters from the seed. */
-  const loop: IAutoMovieSolidJoin.IJoin["loop"] = (
-    count: number,
-  ): [number, number][] | null => {
+  const loop: IAutoMovieSolidJoin.IJoin["loop"] = (count: number) => {
     const out: [number, number][] = [];
+    const warnings: IAutoMovieGeometryError[] = [];
     for (let i: number = 0; i < count; i++) {
-      const r: IAutoMovieSolidRail.IRail | null = rail(
-        t0 + (period * i) / count,
-      );
-      if (r === null) return null;
-      out.push(r.host);
+      const sampled = rail(t0 + (period * i) / count);
+      if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+      if (!sampled.success || sampled.value === null)
+        return warnings.length === 0
+          ? { ...sampled, value: null }
+          : { ...sampled, value: null, warnings };
+      out.push(sampled.value.host);
     }
-    return out;
+    return warnings.length === 0
+      ? { success: true, value: out }
+      : { success: true, value: out, warnings };
   };
 
   // Every traced point carries both rails.
   const columns: IAutoMovieSolidJoin.IColumn[] = [];
   for (const [index, p] of curve.points.entries()) {
-    const c: IAutoMovieSolidJoin.IColumn | null = column(p.t);
+    const sampled = column(p.t);
+    if (!sampled.success)
+      return fail("rails", readGeometryFailureReason(sampled), [index], sampled.errors);
+    const c = sampled.value;
     if (c === null)
       return fail(
         "rails",
@@ -193,13 +216,13 @@ export function solidJoinCompose(
         input.clamp === true
           ? curve.points.flatMap(
               (q: IAutoMovieSolidIntersection.IPoint, k: number): number[] =>
-                column(q.t) === null ? [k] : [],
+                column(q.t).value === null ? [k] : [],
             )
           : [index],
       );
-    const partDomain: IAutoMovieResult<undefined> =
+    const partDomain: IAutoMovieResult<null, IAutoMovieGeometryError, null> =
       solidIntersectionTraceBeyond(input.part, c.rail.s);
-    const domain: IAutoMovieResult<undefined> = !partDomain.success
+    const domain: IAutoMovieResult<null, IAutoMovieGeometryError, null> = !partDomain.success
       ? partDomain
       : solidIntersectionTraceBeyond(
           host.faces[c.rail.hostFace]!,
@@ -208,8 +231,9 @@ export function solidJoinCompose(
     if (!domain.success)
       return fail(
         "inside the layers",
-        `the rails at t ${p.t}: ${domain.reason}`,
+        `the rails at t ${p.t}: ${readGeometryFailureReason(domain)}`,
         [index],
+        domain.errors,
       );
     columns.push(c);
   }
@@ -306,6 +330,7 @@ export function solidJoinCompose(
                 : [k],
           )
         : [],
+      normalCheck.findings,
     );
 
   /** Read the chord laws; only a sampled part has a varying part chord. */

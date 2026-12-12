@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -17,13 +19,13 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { LIE_DOWN_POSES } from "../floor-support/recovery/LIE_DOWN_POSES";
 import {
   prepareStuntFallLowest,
 } from "../human-reaction/fall/stunt-fall-pose/prepareStuntFallLowest";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import type { IEdgeRescueScene } from "./IEdgeRescueScene";
 import { edgeRescueTimeline } from "./edgeRescueTimeline";
 
@@ -33,7 +35,7 @@ export function prepareEdgeRescueScene(
   p: IAutoMovieMotionHumanEdgeRescue.IParams,
   rescuer: IAutoMovieMotionHumanBody,
   faller: IAutoMovieMotionHumanBody,
-): IEdgeRescueScene {
+): IAutoMovieResult<IEdgeRescueScene, IAutoMovieMotionError, null> {
   const reader: IAutoMovieMotionHumanPropReader = context.prop(p.ledge);
   const edge: IAutoMovieAffordance | undefined =
     reader.prop.affordances?.find(
@@ -41,7 +43,7 @@ export function prepareEdgeRescueScene(
         item.id === p.edge && item.kind === "ledge",
     );
   if (edge === undefined)
-    throw refusal("edge", p.edge, `${p.ledge} has no ledge ${p.edge}`);
+    return refusal(context, "edge", p.edge, `${p.ledge} has no ledge ${p.edge}`);
   const world: IAutoMovieRigidTransform = reader.frame(context.offset);
   const turn: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
     world.rotation,
@@ -72,7 +74,8 @@ export function prepareEdgeRescueScene(
   );
   const hold: number = p.hold ?? HOLD;
   if (hold < DROP)
-    throw refusal(
+    return refusal(
+      context,
       "hold",
       hold,
       `the rescuer needs ${DROP} s to get down at the lip before the grip goes`,
@@ -85,7 +88,8 @@ export function prepareEdgeRescueScene(
   const holdable: number = GROUND_FRICTION * rescuer.massModel.mass * g;
   const holds: boolean = (p.outcome ?? "caught") === "caught";
   if (holds && pull > holdable)
-    throw refusal(
+    return refusal(
+      context,
       "partner",
       p.partner,
       `the faller's pull over the lip, ${pull.toFixed(0)} N, exceeds the ${holdable.toFixed(0)} N the rescuer's supports hold`,
@@ -93,7 +97,8 @@ export function prepareEdgeRescueScene(
   const reach: number = p.reach ?? REACH;
   const margin: number = COM_BEHIND * rescuer.measure.hipHeight - reach;
   if (margin < MARGIN)
-    throw refusal(
+    return refusal(
+      context,
       "reach",
       reach,
       `the rescuer's centre of mass would lie ${margin.toFixed(3)} m behind the lip, under the ${MARGIN} m margin`,
@@ -113,7 +118,7 @@ export function prepareEdgeRescueScene(
     AutoMovieEngineVector3.add(lip, AutoMovieEngineVector3.scale(out, reach)),
     { x: 0, y: shoulder - HANG * arm, z: 0 },
   );
-  return edgeRescueTimeline({ lip, reach, out, along, hold, holds, grip });
+  return { success: true, value: edgeRescueTimeline({ lip, reach, out, along, hold, holds, grip }) };
 }
 
 /** Read the shoulder height above the prone support surface in metres. */
@@ -139,17 +144,18 @@ function proneShoulder(body: IAutoMovieMotionHumanBody): number {
 
 /** Report an infeasible grip or reach before placing the rescue. */
 function refusal(
+  context: IAutoMovieMotionHumanActionContext,
   axis: string,
   value: unknown,
   reason: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return humanValidationFailure(context, [{
     kind: "reach",
     axis,
     value,
     reason,
     fix: "brace a heavier rescuer, reach less far over, or let the catch miss",
-  });
+  }]);
 }
 
 /** Default seconds of staged hang before release. */

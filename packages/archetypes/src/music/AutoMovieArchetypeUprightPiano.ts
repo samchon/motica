@@ -15,14 +15,13 @@ export namespace AutoMovieArchetypeUprightPiano {
    *   recorded bands.
    * @param seed The seed for free dimensions. The band midpoints apply without
    *   a seed.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeUprightPiano.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeUprightPiano.Affordance,
     AutoMovieArchetypeUprightPiano.Dimension
   > {

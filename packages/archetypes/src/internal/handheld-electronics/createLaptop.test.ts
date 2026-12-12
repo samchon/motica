@@ -6,6 +6,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createLaptop } from "./createLaptop";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The lid's opening from the deck, degrees. */
 const OPEN: number = 110;
@@ -13,7 +14,7 @@ const OPEN: number = 110;
 describe("createLaptop", (): void => {
   test("leans the screen back from the deck's rear edge at 110 degrees, centred half a deck depth up the lid", (): void => {
     for (const model of ["air13", "air15"] satisfies ("air13" | "air15")[]) {
-      const laptop = createLaptop({ model }, 3);
+      const laptop = requireArchetypeFixture(createLaptop({ model }, 3));
       const deck = { y: archetypeExtent(laptop, "y", ["base"]), z: archetypeExtent(laptop, "z", ["base"]) };
       const pivot: IAutoMovieVector3 = { x: 0, y: deck.y.high, z: deck.z.low };
       const screen = laptop.affordance("screen");
@@ -31,7 +32,7 @@ describe("createLaptop", (): void => {
 
   test("hands the articulation the hinge line and lid angle, and rides the screen and lid on its carrier", (): void => {
     const seen: { pivot: IAutoMovieVector3; tilt: number }[] = [];
-    const laptop = createLaptop<"hinge">({ model: "air13" }, 1, (builder, pivot, tilt): string => {
+    const laptop = requireArchetypeFixture(createLaptop<"hinge">({ model: "air13" }, 1, (builder, pivot, tilt): string => {
       seen.push({ pivot, tilt });
       builder.affordance({
         id: "hinge",
@@ -42,7 +43,7 @@ describe("createLaptop", (): void => {
         parts: ["lid"],
       });
       return "hinge";
-    });
+    }));
     const deck = { y: archetypeExtent(laptop, "y", ["base"]), z: archetypeExtent(laptop, "z", ["base"]) };
     assert.equal(seen.length, 1);
     const [call] = seen;

@@ -24,7 +24,11 @@ export namespace IAutoMovieEvaluateStorySync {
     /** Addressed shot-and-event pairs in their declared order. */
     events: ReadonlyArray<IPropsEvent>;
 
-    /** Finite non-negative tolerance in story seconds; the caller validates it. */
+    /**
+     * Finite non-negative tolerance in story seconds; the caller validates it.
+     *
+     * @minimum 0
+     */
     toleranceSeconds: number;
 
     /**

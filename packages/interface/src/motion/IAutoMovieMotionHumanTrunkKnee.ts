@@ -15,7 +15,11 @@ export interface IAutoMovieMotionHumanTrunkKnee {
   /** The variant. */
   type: "knee";
 
-  /** The knee's flexion at the lowest pose, degrees; positive. */
+  /**
+   * The knee's flexion at the lowest pose, degrees; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   degrees: number;
 
   /**

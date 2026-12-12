@@ -13,16 +13,15 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { RADIANS } from "../../angle-units/RADIANS";
 import { FORWARD } from "../../reference-frames/FORWARD";
 import { LEFT } from "../../reference-frames/LEFT";
-import type { CurrentSeat } from "./prepareFixedSeatGripReach-operations/CurrentSeat";
 import type { OptionalCheck } from "./prepareFixedSeatGripReach-operations/OptionalCheck";
 import { angle } from "./prepareFixedSeatGripReach-operations/angle";
 import { clavicleCone } from "./prepareFixedSeatGripReach-operations/clavicleCone";
 import { restTurn } from "./prepareFixedSeatGripReach-operations/restTurn";
 import { trunkTurn } from "./prepareFixedSeatGripReach-operations/trunkTurn";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Exclude two wrist goals only when the same grounded pelvis and thorax cannot
@@ -221,11 +220,7 @@ export function prepareFixedSeatGripReach(
   }
   const projectedRest: ReturnType<typeof prepareProjected> =
     prepareProjected(rest);
-  return (
-    leftWrist: IAutoMovieVector3,
-    rightWrist: IAutoMovieVector3,
-    placed?: CurrentSeat,
-  ): void => {
+  return (leftWrist, rightWrist, filmTime, placed, world) => {
     const midpoint: IAutoMovieVector3 = AutoMovieEngineVector3.prepareLerp(
       leftWrist,
       rightWrist,
@@ -235,20 +230,21 @@ export function prepareFixedSeatGripReach(
       midpoint,
     );
     let minimum: number = projectedRest(midpoint, halfSplit);
-    if (minimum <= arm) return;
+    if (minimum <= arm) return { success: true, value: null };
     if (placed !== undefined) {
       const actual: IAutoMovieRigidTransform | undefined = placed();
-      if (actual === undefined) return;
+      if (actual === undefined) return { success: true, value: null };
       minimum = prepareProjected(actual)(midpoint, halfSplit);
     }
     if (minimum > arm)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "affordance",
         axis: "hands",
         value: minimum,
         feasible: { kind: "range", minimum: 0, maximum: arm, unit: "m" },
         reason: `the two wrist goals require a mean shoulder distance of at least ${minimum.toFixed(4)} m across this seat; the arms reach ${arm.toFixed(4)} m on average`,
         fix: "choose grips within the seated body's reach",
-      });
+      }, filmTime, world(midpoint));
+    return { success: true, value: null };
   };
 }

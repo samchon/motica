@@ -35,10 +35,18 @@ export type IAutoMovieMotionProfile =
 export namespace IAutoMovieMotionProfile {
   /** A body hung on a hinge, as the pendulum equation reads it. */
   export interface IBody {
-    /** The moment of inertia about the hinge's axis, kg m squared, positive. */
+    /**
+     * The moment of inertia about the hinge's axis, kg m squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     moment: number;
 
-    /** The swinging mass, kilograms, positive. */
+    /**
+     * The swinging mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
     /**

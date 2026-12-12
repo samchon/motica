@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -6,8 +8,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { groupApplause } from "./groupApplause";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const props: IAutoMovieMotionHumanGroup.IApplause = {
   ensemble: seats(24),
@@ -19,13 +21,13 @@ const beat: readonly number[] = [5, 5.5];
 describe("groupApplause", () => {
   test("locks every member of a synchronized ensemble to the opening cue's half-second beat", () => {
     assert.deepEqual(
-      groupApplause({ ...props, sync: 1 }),
+      requireMotionValue(groupApplause({ ...props, sync: 1 })),
       Array.from({ length: 24 }, (_: unknown, member: number) => ({ member, claps: beat })),
     );
   });
 
   test("claps each solo member near 4 Hz inside the window, the first member on the cue", () => {
-    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = groupApplause(props);
+    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = requireMotionValue(groupApplause(props));
     assert.equal(solo[0]!.claps[0], 5);
     for (const [index, { member, claps }] of solo.entries()) {
       assert.equal(member, index);
@@ -36,14 +38,14 @@ describe("groupApplause", () => {
   });
 
   test("keeps every seeded solo track when a seat joins", () => {
-    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = groupApplause(props);
-    assert.deepEqual(groupApplause({ ...props, ensemble: seats(25) }).slice(0, 24), solo);
+    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = requireMotionValue(groupApplause(props));
+    assert.deepEqual(requireMotionValue(groupApplause({ ...props, ensemble: seats(25) })).slice(0, 24), solo);
   });
 
   test("gives each member under partial synchrony either the whole beat or its whole solo track", () => {
-    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = groupApplause(props);
+    const solo: readonly IAutoMovieMotionHumanGroup.IClaps[] = requireMotionValue(groupApplause(props));
     let joined: number = 0;
-    for (const [index, { claps }] of groupApplause({ ...props, sync: 0.5 }).entries())
+    for (const [index, { claps }] of requireMotionValue(groupApplause({ ...props, sync: 0.5 })).entries())
       if (claps === beat || (claps.length === 2 && claps[0] === 5 && claps[1] === 5.5)) ++joined;
       else assert.deepEqual(claps, solo[index]!.claps);
     assert.ok(0 < joined && joined < 24);
@@ -56,13 +58,11 @@ describe("groupApplause", () => {
       [{ end: 5 }, "end"],
       [{ end: 4 }, "end"],
     ] as const)
-      assert.throws(
-        (): unknown => groupApplause({ ...props, ...change }),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === axis,
-      );
+      {
+        const finding: IAutoMovieMotionError = readMotionFinding(groupApplause({ ...props, ...change }));
+        assert.ok(finding.kind === "parameter" &&
+          finding.axis === axis);
+      }
   });
 });
 

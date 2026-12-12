@@ -1,24 +1,43 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieModelPart } from "@automovie/interface";
+import type { IAutoMovieModelPart, IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
+import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import { AutoMovieArchetypeQuadrupedSkeleton } from "../../animals/AutoMovieArchetypeQuadrupedSkeleton";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { EquineQuartered } from "../equine-body-placement/EquineQuartered";
+import type { QuadrupedSkeletonRotation } from "../quadruped-anatomy/QuadrupedSkeletonRotation";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
+import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
 import { EQUINE_HARNESS_ESTIMATES } from "./EQUINE_HARNESS_ESTIMATES";
 import { saddleEquinePack } from "./saddleEquinePack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("layEquinePack", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "pack" }, 99);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "pack" }, 99));
   const rig = rigEquineArchetype(horse.dimensions);
   const withers: number | undefined = horse.dimensions.withersHeight;
   assert.ok(withers !== undefined, "withers height");
   const size = saddleEquinePack(withers);
   const r: number = EQUINE_HARNESS_ESTIMATES.strap;
-  function part(id: string): IAutoMovieModelPart {
-    const found: IAutoMovieModelPart | undefined = horse.parts.find((each: IAutoMovieModelPart): boolean => each.id === id);
+  function of(model: Pick<AutoMovieArchetype, "parts">, id: string): IAutoMovieModelPart {
+    const found: IAutoMovieModelPart | undefined = model.parts.find((each: IAutoMovieModelPart): boolean => each.id === id);
     assert.ok(found !== undefined, id);
     return found;
+  }
+  function part(id: string): IAutoMovieModelPart {
+    return of(horse, id);
+  }
+  function placed(model: Pick<AutoMovieArchetype, "parts">, id: string): IAutoMovieTransform {
+    const found: IAutoMovieTransform | null = of(model, id).transform;
+    assert.ok(found !== null, id);
+    return found;
+  }
+  // A point in a frame's local space.
+  function local(frame: IAutoMovieTransform, point: IAutoMovieVector3): IAutoMovieVector3 {
+    return AutoMovieEngineQuaternion.rotateVector(AutoMovieEngineQuaternion.inverse(frame.rotation), AutoMovieEngineVector3.subtract(point, frame.translation));
   }
 
   test("lays each side's pads in arcs at the hitch, mirrored across the spine", (): void => {
@@ -61,5 +80,29 @@ describe("layEquinePack", (): void => {
     for (const prefix of ["cinch", "breast", "breeching"])
       for (let k = 1; k <= EQUINE_HARNESS_ESTIMATES.arc; k++) part(`${prefix}-${k}`);
     for (const id of ["breast-left", "breast-right", "hip-left", "hip-right"]) part(id);
+  });
+
+  test("carries the breeching on the hindquarters and joins the croup piece to both bones when the croup turns", (): void => {
+    const carriage = ofQuadrupedCarriage(horse, AutoMovieArchetypeQuadruped.species(horse));
+    const joints: (QuadrupedSkeletonRotation | undefined)[] = [];
+    joints[AutoMovieArchetypeQuadrupedSkeleton.INDEX.hindquarters] = { flexion: 12, abduction: 0, twist: 0 };
+    const posed = AutoMovieArchetypeQuadrupedSkeleton.pose(horse, joints, carriage.parts, carriage.contacts);
+    const rest: IAutoMovieTransform = placed(horse, "hindquarters");
+    const now: IAutoMovieTransform = placed(posed, "hindquarters");
+    const rear: readonly string[] = EquineQuartered.filter((id: string): boolean => horse.parts.some((each: IAutoMovieModelPart): boolean => each.id === id));
+    assert.deepEqual(rear, [
+      ...Array.from({ length: EQUINE_HARNESS_ESTIMATES.arc }, (_: unknown, k: number): string => `breeching-${k + 1}`),
+      "hip-left",
+      "hip-right",
+    ]);
+    for (const id of rear)
+      assert.ok(AutoMovieEngineVector3.distance(local(now, placed(posed, id).translation), local(rest, placed(horse, id).translation)) <= 1e-9, id);
+    // The croup piece leaves the pads where it did and meets the turned croup.
+    const before: NonNullable<ReturnType<typeof horse.span>["value"]> = requireArchetypeFixture(horse.span("croup"));
+    const after: typeof before = requireArchetypeFixture(posed.span("croup"));
+    assert.ok(AutoMovieEngineVector3.distance(after.from, before.from) <= 1e-9);
+    assert.ok(AutoMovieEngineVector3.distance(local(now, after.to), local(rest, before.to)) <= 1e-9);
+    assert.ok(AutoMovieEngineVector3.distance(after.to, before.to) > 1e-3);
+    assert.ok(AutoMovieEngineVector3.distance(placed(posed, "croup").translation, AutoMovieEngineVector3.prepareLerp(after.from, after.to)(0.5)) <= 1e-9);
   });
 });

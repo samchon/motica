@@ -1,16 +1,15 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanAuthoring,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieMotionHumanLexiconBladeParams,
-  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionHumanSwordGuard,
   IAutoMovieMotionHumanWeapon,
 } from "@automovie/interface";
 
-import type { FeintInstant } from "../internal/weapon/FeintInstant";
 import { weaponDefend } from "../internal/weapon/weaponDefend";
 import { weaponFeint } from "../internal/weapon/weaponFeint";
 import { weaponOffer } from "../internal/weapon/weaponOffer";
@@ -41,7 +40,7 @@ export namespace AutoMovieMotionHumanWeapon {
   export function stageBlade(
     context: IAutoMovieMotionHumanActionContext,
     staging: StagedBlade,
-  ): IAutoMovieMotionHumanAuthoring.IPrepare {
+  ): ReturnType<typeof weaponStageBlade> {
     return weaponStageBlade(context, staging);
   }
 
@@ -81,14 +80,14 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param context The occurrence's context.
    * @param props The phases, the weapon, the window and the record.
    * @returns The part: the limb's three capsules as weapons.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `end`) when the
+   *   Returns `parameter` (axis `end`) when the
    *   window closes at or before its opening: name a closing instant after the
    *   opening one.
    */
   export function offer<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IOffer<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
     return weaponOffer<Instant>(context, props);
   }
 
@@ -106,13 +105,13 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param context The occurrence's context.
    * @param props The full delivery's time and the share shown.
    * @returns The feint's phases: `start`, `delivery`, `shown` and `end`.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `share`) for a
+   * The result carries a `parameter` finding on `share` for a
    *   share outside (0, 1): give a share between 0 and 1, such as 0.4.
    */
   export function feint(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IFeint,
-  ): IAutoMovieMotionHumanPhases<FeintInstant> {
+  ): ReturnType<typeof weaponFeint> {
     return weaponFeint(context, props);
   }
 
@@ -139,10 +138,12 @@ export namespace AutoMovieMotionHumanWeapon {
    * depend on the seed.
    *
    * @param context The defender's context: its skill and its seeded stream.
-   * @param props The strike's timing, the defence's movement time and the
-   *   forced outcome.
+   * @param props The strike's timing, the defence's movement time, the
+   *   forced outcome and the second the defender is free to move: the
+   *   movement starts no earlier, so a defender still busy defends late or
+   *   fails, and a forced outcome that start cannot reach refuses.
    * @returns The decision.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `outcome`) when no
+   *   Returns `parameter` (axis `outcome`) when no
    *   plausible timing at any allowed stretch reaches the forced outcome, with
    *   `feasible` the outcomes it reaches: force one of those, or change the
    *   attack's telegraph or the defender's proficiency. `parameter` (axis
@@ -155,7 +156,7 @@ export namespace AutoMovieMotionHumanWeapon {
   export function defend(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IDefend,
-  ): IAutoMovieMotionHumanDefenceOutcome.IDecision {
+  ): IAutoMovieResult<IAutoMovieMotionHumanDefenceOutcome.IDecision, IAutoMovieMotionError, null> {
     return weaponDefend(context, props);
   }
 
@@ -205,10 +206,11 @@ export namespace AutoMovieMotionHumanWeapon {
    * @param props The strike.
    * @returns The part: the limb's path, its event and, for a `stop`, its
    *   weapon.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, each with its fix:
+   *   Returns `parameter`, each with its fix:
    *   (axis `start`) unless `start`, `time` and `end` run in order: order them;
    *   (axis `limb`) for a limb surface with no limb: name the limb, or strike
-   *   with the head; (axis `effector`) for a surface the limb does not carry:
+   *   with the head; (axis `peak`) for a limb strike with no peak speed: state
+   *   its range; (axis `effector`) for a surface the limb does not carry:
    *   name one of its surfaces, or for a `stop` with a held weapon: use
    *   `land`; (axis `through`) for a drive not into the surface (-Y): point it
    *   into the surface; (axis `outcome`) for a head strike that stops or
@@ -218,13 +220,17 @@ export namespace AutoMovieMotionHumanWeapon {
    *   state the share of peak speed it lands at; (axis `end`) when the
    *   follow-through outruns the return: move the return later; (axis
    *   `tracking`) when a head strike or feint would have an online correction:
-   *   choose `live` or `launch`. As
-   *   `AutoMovieMotionHumanReach.strike` refuses the path.
+   *   choose `live` or `launch`. `reach` (axis `target`) for a `land`, `stop`
+   *   or `graze` with a hand, held, worn or foot effector whose surface, laid
+   *   on the target, puts the limb's end joint past its two segments' length
+   *   from its root at the contact, on the body the parts beneath carry: stage
+   *   the striker closer, or step in first (`AutoMovieMotionHumanGuard.advance`).
+   *   As `AutoMovieMotionHumanReach.strike` refuses the path.
    */
   export function strike<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanWeapon.IStrike<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof weaponStrike<Instant>> {
     return weaponStrike<Instant>(context, props);
   }
 

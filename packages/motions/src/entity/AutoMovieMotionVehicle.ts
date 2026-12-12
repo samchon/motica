@@ -138,7 +138,7 @@ export namespace AutoMovieMotionVehicle {
    *
    * @param props The entity, its sheet, the trajectory, the surface, the coasts and
    *   the rider's cadence.
-   * @returns The plan, or the first refusal: a sheet link the rig lacks or of
+   * @returns The plan, or located constraints: a sheet link the rig lacks or of
    *   the wrong joint type; a bend tighter than the lock, than the root's
    *   distance to its axle, or than the lean limit allows at its speed; a
    *   curvature step taken at speed under a steered or leaning vehicle; a
@@ -242,7 +242,7 @@ export namespace AutoMovieMotionVehicle {
    *     from: 0,
    *     to: 12,
    *   });
-   *   if (result.success) result.plan.pose(6);
+   *   if (result.success) result.value.pose(6);
    *
    * @param props The towed entity, its sheet, the leader, its site and the
    *   window.

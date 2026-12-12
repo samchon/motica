@@ -20,19 +20,27 @@ export namespace IAutoMovieSolvePhysicalTargetStep {
     /**
      * Residual-derivative columns, one per coordinate and one entry per error
      * row, with at most 64 columns.
+     *
+     * @maxItems 64
      */
     columns: readonly (readonly number[])[];
 
     /**
      * Nonempty finite residual vector in the caller's common residual unit,
      * metres for articulation fitting.
+     *
+     * @minItems 1
      */
     errors: readonly number[];
 
     /** Current coordinates and inclusive limits. */
     coordinates: readonly IInputCoordinate[];
 
-    /** Positive damping in Jacobian units. */
+    /**
+     * Positive damping in Jacobian units.
+     *
+     * @exclusiveMinimum 0
+     */
     damping: number;
   }
 

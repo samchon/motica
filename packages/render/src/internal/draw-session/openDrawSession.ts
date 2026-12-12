@@ -72,6 +72,7 @@ export async function openDrawSession(
     subject: description.subject,
     renderer: description.renderer,
     backend: `${props.backend}; ${description.renderer}`,
+    answered: Promise.resolve(),
     ...(props.frameTransport === undefined
       ? {}
       : {

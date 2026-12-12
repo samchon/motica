@@ -12,7 +12,11 @@ import type { IAutoMovieBodyDrag } from "./IAutoMovieBodyDrag";
  * by `@automovie/engine`, not by the type.
  */
 export interface IAutoMovieBody {
-  /** Mass in kilograms, strictly positive. */
+  /**
+   * Mass in kilograms, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   mass: number;
 
   /**

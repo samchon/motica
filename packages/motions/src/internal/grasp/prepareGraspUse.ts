@@ -15,24 +15,22 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
-  IAutoMovieRigidTransform,
   IAutoMovieSeededChainFit,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "../arm-pose-planning/prepareProjectHumanLimb";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { humanFreedomChoiceChosen } from "../contact-freedom/humanFreedomChoiceChosen";
 import { humanFreedomChoiceTurns } from "../contact-freedom/humanFreedomChoiceTurns";
 import { STRIKING_ROLL_LIMITS } from "../striking-held/STRIKING_ROLL_LIMITS";
 import { readStrikingHeldFrame } from "../striking-held/readStrikingHeldFrame";
-import { prepareWornGraspKey } from "../worn-prop/prepareWornGraspKey";
+import type { IWornGraspUseGeometry } from "./IWornGraspUseGeometry";
 import type { IGraspUseRequest } from "./IGraspUseRequest";
 import type { IPreparedGraspUseGeometry } from "./IPreparedGraspUseGeometry";
 import { prepareGraspDemandKey } from "./prepareGraspDemandKey";
-import { prepareGraspUseGeometry } from "./prepareGraspUseGeometry";
 import { prepareHumanHeldGrasped } from "./prepareHumanHeldGrasped";
 
 /*
@@ -57,46 +55,28 @@ import { prepareHumanHeldGrasped } from "./prepareHumanHeldGrasped";
  * Parameter props: The action's context, the prop and its handle, the hand,
  * the use, and how far the closed hand at a wrist keeps out of the body's
  * other parts, metres, negative inside (every roll alike when absent).
- * Parameter closure: The prop's world frame at grasp closure, or the entry
- * frame when omitted.
+ * Parameter geometry: The established material frame and body region of the use.
  * Returns: The key pose for the hand the arm shows for a candidate grasp.
- * An `affordance` refusal on `use` when the prop
- * declares no such working point, listing its contacts; a `parameter`
- * refusal on `use` for an `along` line ahead of the body, listing the other
- * lines.
  */
 export function prepareGraspUse(
   props: IGraspUseRequest,
-  closure?: IAutoMovieRigidTransform,
+  geometry: IPreparedGraspUseGeometry | IWornGraspUseGeometry,
 ): (
   wrist: IAutoMovieMotionHumanHand.IWrist,
 ) => IAutoMovieMotionHumanGrasp.IKey {
+  if (geometry.type === "worn") return geometry.key;
   const {
     context,
     held,
     world,
     tip,
-    at,
     site,
     turn,
     ahead,
     socket,
     roll: rollAt,
-  }: IPreparedGraspUseGeometry = prepareGraspUseGeometry(props, closure);
+  }: IPreparedGraspUseGeometry = geometry;
 
-  // Worn: the key is the thing on the place it is worn (`HumanGraspWorn`).
-  if (props.use.line === "worn")
-    return prepareWornGraspKey({
-      context,
-      held,
-      world,
-      tip,
-      at: at!,
-      site: site!,
-      side: props.side,
-      ...(props.use.round === undefined ? {} : { round: props.use.round }),
-      ...(props.clear === undefined ? {} : { clear: props.clear }),
-    });
   const affordances: readonly IAutoMovieAffordance[] =
     held.prop.affordances ?? [];
   const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
@@ -131,7 +111,7 @@ export function prepareGraspUse(
       world,
       affordances,
     );
-  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+  const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
     context.body,
     limb,
   );
@@ -166,10 +146,13 @@ export function prepareGraspUse(
         wrist.point,
       ),
     );
-    const tool: IAutoMovieMotionHumanStrikingHeld.ITool | undefined =
-    props.use.line === "along"
-      ? undefined
-      : readStrikingHeldFrame(grasp(wrist), { tip: props.use.tip });
+    const framed: ReturnType<typeof readStrikingHeldFrame> | undefined =
+      props.use.line === "along"
+        ? undefined
+        : readStrikingHeldFrame(grasp(wrist), { tip: tip.id }, context.offset);
+    if (framed?.success === false)
+      throw new Error("The prepared grasp lost its admitted working point.", { cause: framed.errors });
+    const tool: IAutoMovieMotionHumanStrikingHeld.ITool | undefined = framed?.value;
     const back: number =
     tool === undefined || site !== undefined
       ? 0

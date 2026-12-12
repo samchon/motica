@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieBody,
@@ -10,11 +12,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { stockCourtBall } from "../test/motions/stockCourtBall";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IBallCourtSphere } from "./IBallCourtSphere";
 import { ballCourtSphere } from "./ballCourtSphere";
 
@@ -49,22 +49,33 @@ async function context(
 }
 
 describe("ballCourtSphere", () => {
-  test("publishes the held collider's radius and centre", async () => {
+  test("reports a missing ball at the authored opening", async (): Promise<void> => {
+    const result: ReturnType<typeof ballCourtSphere> = ballCourtSphere(
+      motionActionContext(await BODY, {}, { offset: 3 }), "absent", ["left"],
+    );
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.deepEqual([finding.kind, finding.axis, finding.value], ["affordance", "prop", "absent"]);
+    assert.equal(finding.location?.filmTime, 3);
+    assert.deepEqual(finding.feasible, { kind: "alternatives", values: [] });
+  });
+
+  test("publishes the held collider's radius and centre", async (): Promise<void> => {
     const prop: IAutoMovieMotionHumanProp = ball({
       mass: 0.6,
       centerOfMass: null,
       friction: 0.5,
     });
-    const admitted: IBallCourtSphere = ballCourtSphere(
+    const admitted: IBallCourtSphere = requireMotionValue(ballCourtSphere(
       await context(prop, "right"),
       prop.subject,
       ["right"],
-    );
+    ));
     assert.equal(admitted.reader.prop.subject, prop.subject);
     assert.deepEqual(admitted.sphere, { radius: RADIUS, centre: CENTRE });
   });
 
-  test("drops tangential loss only for a restitution without friction", async () => {
+  test("drops tangential loss only for a restitution without friction", async (): Promise<void> => {
     for (const [body, frictionless] of [
       [{ mass: 0.6, centerOfMass: null, restitution: 0.8 }, true],
       [{ mass: 0.6, centerOfMass: null, restitution: 0.8, friction: 0.5 }, false],
@@ -81,32 +92,31 @@ describe("ballCourtSphere", () => {
       [{ mass: 0.6, centerOfMass: null }, false],
     ] as const satisfies readonly (readonly [IAutoMovieBody, boolean])[]) {
       const prop: IAutoMovieMotionHumanProp = ball(body);
-      const { sphere }: IBallCourtSphere = ballCourtSphere(
+      const { sphere }: IBallCourtSphere = requireMotionValue(ballCourtSphere(
         await context(prop, "left"),
         prop.subject,
         ["left", "right"],
-      );
+      ));
       assert.equal(sphere.tangentialFriction, frictionless ? 0 : undefined);
     }
   });
 
-  test("refuses a ball no releasing hand holds", async () => {
+  test("refuses a ball no releasing hand holds", async (): Promise<void> => {
     const prop: IAutoMovieMotionHumanProp = ball({
       mass: 0.6,
       centerOfMass: null,
     });
     const c: IAutoMovieMotionHumanActionContext = await context(prop, "right");
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => ballCourtSphere(c, prop.subject, ["left"]),
-    );
-    assert.equal(refusal?.kind, "affordance");
-    assert.equal(refusal?.axis, "prop");
-    assert.equal(refusal?.value, prop.subject);
-    assert.match(refusal?.reason ?? "", /already held by a releasing hand/u);
+    const declined: ReturnType<typeof ballCourtSphere> = ballCourtSphere(c, prop.subject, ["left"]);
+    assert.equal(declined.value, null);
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+    assert.equal(refusal.kind, "affordance");
+    assert.equal(refusal.axis, "prop");
+    assert.equal(refusal.value, prop.subject);
+    assert.match(refusal.reason, /already held by a releasing hand/u);
   });
 
-  test("refuses a held prop that is fixed or not one sphere", async () => {
+  test("refuses a held prop that is fixed or not one sphere", async (): Promise<void> => {
     const body: IAutoMovieBody = { mass: 0.6, centerOfMass: null };
     for (const prop of [
       { ...ball(body), fixed: true },
@@ -119,13 +129,12 @@ describe("ballCourtSphere", () => {
       }),
     ] satisfies IAutoMovieMotionHumanProp[]) {
       const c: IAutoMovieMotionHumanActionContext = await context(prop, "right");
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => ballCourtSphere(c, prop.subject, ["right"]),
-      );
-      assert.equal(refusal?.kind, "affordance");
-      assert.equal(refusal?.axis, "prop");
-      assert.match(refusal?.reason ?? "", /one portable spherical prop/u);
+      const declined: ReturnType<typeof ballCourtSphere> = ballCourtSphere(c, prop.subject, ["right"]);
+    assert.equal(declined.value, null);
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+      assert.equal(refusal.kind, "affordance");
+      assert.equal(refusal.axis, "prop");
+      assert.match(refusal.reason, /one portable spherical prop/u);
     }
   });
 });

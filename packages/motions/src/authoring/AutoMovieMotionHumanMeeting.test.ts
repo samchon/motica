@@ -1,3 +1,30 @@
+import type {
+  AutoMovieHumanSide,
+  AutoMovieHumanoidBone,
+  IAutoMovieMotionEntityReader,
+  IAutoMovieMotionError,
+  IAutoMovieMotionFrameSample,
+  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanFrame,
+  IAutoMovieMotionHumanMeeting,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPlacedAction,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionMeeting,
+  IAutoMovieMotionMeetingKind,
+  IAutoMovieMotionMeetingRole,
+  IAutoMoviePose,
+  IAutoMovieQuaternion,
+  IAutoMovieResolvedBone,
+  IAutoMovieResolvedBones,
+  IAutoMovieResult,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, qclose, vclose } from "@automovie/config";
@@ -9,30 +36,6 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanoidBone,
-  AutoMovieHumanSide,
-  IAutoMovieMotionEntityReader,
-  IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanFrame,
-  IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPlacedAction,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanRefusal,
-  IAutoMovieMotionMeeting,
-  IAutoMovieMotionMeetingKind,
-  IAutoMovieMotionMeetingRole,
-  IAutoMoviePose,
-  IAutoMovieQuaternion,
-  IAutoMovieResolvedBone,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -43,7 +46,6 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanStep,
 } from "../index";
 import {
@@ -56,7 +58,8 @@ import { motionHumanBody } from "../internal/test/human/motionHumanBody";
 import {
   meetingLinkArmBearing,
 } from "../internal/test/motions/authoring/meetingLinkArmBearing";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -139,6 +142,21 @@ describe("meeting clasp", () => {
         (bone: AutoMovieHumanoidBone): boolean =>
           !nclose(closed.fingers[bone]![0], closed.offered[bone]![0], 0.1),
       ), "the clasp curls at least one offered digit");
+
+    const fixed: IAutoMovieMotionHumanMeeting.IClasped = AutoMovieMotionHumanMeeting.clasp({
+      side: "right",
+      point,
+      amplitude: 0.025,
+      hands: [b, a],
+      close: true,
+      fixedAttitude: true,
+    });
+    // The canonical right hand's fingers point along its local -X axis.
+    const fingers: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+      fixed.wrist.rotation,
+      { x: -1, y: 0, z: 0 },
+    );
+    assert.ok(vclose(fingers, b.fingers, 1e-9), "the closed fingers fit the wrist used by playback");
   });
 });
 
@@ -215,7 +233,7 @@ describe("meeting group mesh", () => {
       },
     );
     const result: IAutoMovieMotionHumanMeeting.IMeshed =
-      AutoMovieMotionHumanMeeting.mesh(context, input);
+      requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context, input));
     const expectedLength: number = AutoMovieEngineVector3.distance(
       target.rest[hip]!,
       target.rest[spine]!,
@@ -274,7 +292,7 @@ describe("meeting group mesh", () => {
       { role: "middle", bone: "hips", point: placed.middle! },
     ];
     const fitted: IAutoMovieMotionHumanMeeting.IMeshed =
-      AutoMovieMotionHumanMeeting.mesh(context, {
+      requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context, {
         ...input,
         anchors,
         contacts: contacts.map(({ a, b }) => ({
@@ -285,7 +303,7 @@ describe("meeting group mesh", () => {
             placed[b.role]!,
           ),
         })),
-      });
+      }));
     for (const role of roles) {
       const expected: IAutoMovieVector3 = placed[role]!;
       assert.ok(vclose(
@@ -325,15 +343,9 @@ describe("meeting group mesh", () => {
       );
     }
 
-    function assertParameter(axis: string, run: () => unknown): void {
-      let failure: unknown = undefined;
-      try {
-        run();
-      } catch (error) {
-        failure = error;
-      }
-      assert.ok(failure instanceof AutoMovieMotionHumanRefusal &&
-          failure.kind === "parameter" &&
+    function assertParameter(axis: string, run: () => ReturnType<typeof AutoMovieMotionHumanMeeting.mesh>): void {
+      const failure: IAutoMovieMotionError = readMotionFinding(run());
+      assert.ok(failure.kind === "parameter" &&
           failure.axis === axis, `refuse malformed geometry on ${axis}`);
     }
   });
@@ -401,20 +413,6 @@ describe("meeting kinds", () => {
     second: IAutoMovieMotionMeetingRole;
   }
 
-  /*
-   * The refusal a call throws, if any.
-   */
-  function refusal(
-    call: () => unknown,
-  ): AutoMovieMotionHumanRefusal | undefined {
-    try {
-      call();
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return undefined;
-  }
 
   test("`AutoMovieMotionHumanMeeting.KINDS` entries evaluated by `share`: one contact both performers read, placed by the entry-independent rule, whichever plans first", async () => {
     const tall: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -443,14 +441,14 @@ describe("meeting kinds", () => {
       };
     }
     // Both performers' reads of one meeting, the tall one first.
-    function reads(
+    function prepareReads(
       kind: IAutoMovieMotionHumanMeeting.IShareOrdinary["kind"],
       names: readonly [string, string],
       gap: number,
       hold?: number,
       side: AutoMovieHumanSide = "right",
       responderFirst: boolean = false,
-    ): IReads {
+    ): IAutoMovieResult<IReads, IAutoMovieMotionError, null> {
       const yaw: number = kind === "backToBack" ? 180 : 0;
       const ra: IAutoMovieMotionMeetingRole = role(names[0], "a", tall, 0, yaw);
       const rb: IAutoMovieMotionMeetingRole = role(
@@ -468,7 +466,7 @@ describe("meeting kinds", () => {
         ],
         ...(hold === undefined ? {} : { hold }),
       };
-      let meeting: IAutoMovieMotionMeeting | undefined;
+      let meeting: IAutoMovieMotionMeeting.IResult | undefined;
       let preparations: number = 0;
       function context(
         body: IAutoMovieMotionHumanBody,
@@ -483,7 +481,7 @@ describe("meeting kinds", () => {
             subject,
             at: { x: 0, y: 0, z },
             yaw,
-            meeting: (k: IAutoMovieMotionMeetingKind): IAutoMovieMotionMeeting => {
+            meeting: (k: IAutoMovieMotionMeetingKind): IAutoMovieMotionMeeting.IResult => {
               if (meeting === undefined) {
                 ++preparations;
                 meeting = prepareMotionMeeting(k)(
@@ -496,17 +494,26 @@ describe("meeting kinds", () => {
           },
         );
       }
-      const a = () => AutoMovieMotionHumanMeeting.share(
-        context(tall, "a", 0, yaw),
-        props,
-      );
-      const b = () => AutoMovieMotionHumanMeeting.share(
-        context(small, "b", gap, 180 - yaw),
-        props,
-      );
-      const reading = responderFirst ? { b: b(), a: a() } : { a: a(), b: b() };
-      assert.deepEqual(1, preparations, "one preparation supplies both reads");
-      return { ...reading, first: ra, second: rb };
+      type Share = ReturnType<typeof AutoMovieMotionHumanMeeting.share>;
+      function a(): Share {
+        return AutoMovieMotionHumanMeeting.share(context(tall, "a", 0, yaw), props);
+      }
+      function b(): Share {
+        return AutoMovieMotionHumanMeeting.share(context(small, "b", gap, 180 - yaw), props);
+      }
+      const first: Share = responderFirst ? b() : a();
+      if (!first.success) return first;
+      const second: Share = responderFirst ? a() : b();
+      if (!second.success) return second;
+      assert.equal(preparations, 1, "one preparation supplies both reads");
+      return { success: true, value: {
+        a: responderFirst ? second.value : first.value,
+        b: responderFirst ? first.value : second.value,
+        first: ra, second: rb,
+      } };
+    }
+    function reads(...args: Parameters<typeof prepareReads>): IReads {
+      return requireMotionValue(prepareReads(...args));
     }
     function shoulder(r: IAutoMovieMotionMeetingRole): IAutoMovieVector3 {
       return r.bones[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
@@ -678,16 +685,16 @@ describe("meeting kinds", () => {
         sum + Math.sqrt(handshakeReach(r) ** 2 - (band - shoulder(r).y) ** 2),
       0,
     );
-    const far: AutoMovieMotionHumanRefusal | undefined = refusal((): unknown =>
-      reads("handshake", ["initiator", "responder"], 3),
+    const far: IAutoMovieMotionError = readMotionFinding(
+      prepareReads("handshake", ["initiator", "responder"], 3),
     );
     assert.ok(far?.kind === "reach" &&
         far.axis === "roles" &&
         far.feasible?.kind === "range" &&
         far.feasible.maximum !== null &&
         nclose(far.feasible.maximum, widest, 1e-9), `a handshake 3 m apart is refused with reach on roles, within ${widest.toFixed(3)} m`);
-    const unnamed: AutoMovieMotionHumanRefusal | undefined = refusal(
-      (): unknown => reads("handshake", ["giver", "responder"], 0.9),
+    const unnamed: IAutoMovieMotionError = readMotionFinding(
+      prepareReads("handshake", ["giver", "responder"], 0.9),
     );
     assert.ok(unnamed?.kind === "parameter" && unnamed.axis === "roles[0].name", "a role the entry does not declare is refused with parameter");
   });
@@ -733,24 +740,24 @@ describe("meeting link", () => {
       },
     };
     const route: IAutoMovieMotionHumanBase.IRouted =
-      AutoMovieMotionHumanBase.route(entry, { target });
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+      requireMotionValue(AutoMovieMotionHumanBase.route(entry, { target }));
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "wait" | "joined" | "midway" | "apart"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [
         { name: "wait", length: 0.2, fixed: true },
         { name: "joined", length: route.duration / 2, fixed: true },
         { name: "midway", length: route.duration / 2, fixed: true },
         { name: "apart", length: 0.4, fixed: true },
       ],
-    });
+    }));
     const open: number = phases.time("joined");
     const close: number = phases.time("apart");
     const middle: number = (open + close) / 2;
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(entry, { phases });
-    const steps: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanStep.toward(
+    const steps: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanStep.toward(
       entry,
       { phases, target, start: "joined", end: "apart" },
-    );
+    ));
     const footfall: number = steps.events.find(
       ({ name, time }): boolean =>
         name.includes("HeelStrike") &&
@@ -760,10 +767,10 @@ describe("meeting link", () => {
     )!.time;
     const footfallRadius: number =
       Math.min(footfall - open, close - footfall, Math.abs(footfall - middle)) / 2;
-    const walk: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    const walk: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       entry,
       { phases, base, parts: [steps] },
-    );
+    ));
     const walkRead: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, walk);
     const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
@@ -893,14 +900,16 @@ describe("meeting link", () => {
       grasp,
     ]) {
       const hold: IAutoMovieMotionHumanMeeting.ILinkHold = props.holds[0]!;
-      const part: IAutoMovieMotionHumanPreparedPart =
+      const linked: ReturnType<typeof AutoMovieMotionHumanMeeting.link> =
         AutoMovieMotionHumanMeeting.link(context, props);
+      assert.ok(linked.success);
+      const part: IAutoMovieMotionHumanPreparedPart = linked.value;
       const motion: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanAuthoring.prepare(context, {
+        requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base,
           parts: [steps, part],
-        });
+        }));
       const sample: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
         AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const inputs = motion.inputs.map(({ target }) =>
@@ -909,7 +918,8 @@ describe("meeting link", () => {
       function read(t: number): IAutoMovieMotionHumanPosture {
         return sample(
           t,
-          inputs.map((frame) => frame(t)),
+          inputs.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+            requireMotionValue(frame(t))),
           undefined,
           entry.entry.posture,
         );
@@ -963,19 +973,22 @@ describe("meeting link", () => {
     const stride = linked("palm", "footfall");
     function refused(
       name: string,
-      kind: AutoMovieMotionHumanRefusal["kind"],
+      kind: IAutoMovieMotionError["kind"],
       axis: string,
       change: Partial<typeof bear.props>,
       context: IAutoMovieMotionHumanActionContext = bear.context,
     ): void {
-      const result: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanMeeting.link(context, { ...bear.props, ...change }),
-      );
-      assert.ok(result?.kind === kind && result.axis === axis, name);
+      const result: ReturnType<typeof AutoMovieMotionHumanMeeting.link> =
+        AutoMovieMotionHumanMeeting.link(context, { ...bear.props, ...change });
+      assert.equal(result.success, false, name);
+      assert.ok(result.errors.some((error): boolean => error.kind === kind && error.axis === axis), name);
     }
-    refused("missing partner", "participant", "partner", { partner: "absent" });
+    refused("missing partner", "participant", "performer", { partner: "absent" });
+    const corruptReader = new Error("broken placement reader");
+    assert.throws(() => AutoMovieMotionHumanMeeting.link({
+      ...bear.context,
+      performer: () => { throw corruptReader; },
+    }, bear.props), (error: unknown) => error === corruptReader);
     refused("self partner", "participant", "partner", {
       partner: bear.context.subject,
     });
@@ -1322,13 +1335,13 @@ describe("meeting link two hands", () => {
         ],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: 0.4, fixed: true },
         { name: "settle", length: 0.4, fixed: true },
       ],
-    });
-    const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanMeeting.link(
+    }));
+    const linked: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(
       context,
       {
         role: "lead",
@@ -1349,16 +1362,18 @@ describe("meeting link two hands", () => {
         ],
       },
     );
+    assert.ok(linked.success);
+    const part: IAutoMovieMotionHumanPreparedPart = linked.value;
     const expectedReads: readonly number[] = [2, 2.4, 2.8];
     assert.ok(reads.length === expectedReads.length &&
       reads.every((value, index): boolean => nclose(value, expectedReads[index]!, 1e-9)), "both hands share each prepared partner pose");
 
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [part],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const frames = motion.inputs.map(({ target }) =>
       AutoMovieMotionHumanFrame.prepareSample(context, { target }),
@@ -1368,7 +1383,8 @@ describe("meeting link two hands", () => {
     for (const t of [0.6, 0, 0.2, phases.end, 0.6]) {
       const shown: IAutoMovieMotionHumanPosture = read(
         t,
-        frames.map((frame) => frame(t)),
+        frames.map((frame: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(frame(t))),
         undefined,
         context.entry.posture,
       );
@@ -1510,17 +1526,6 @@ describe("meeting mesh", () => {
     );
   }
 
-  /** The refusal a call throws, or null. */
-  function refusal(run: () => unknown): IAutoMovieMotionHumanRefusal | null {
-    try {
-      run();
-    } catch (error) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return null;
-  }
-
   /** Whether two records hold the same joints, shifts and limb goals exactly. */
   function same(
     x: IAutoMovieMotionHumanMeeting.IMeshed,
@@ -1555,12 +1560,12 @@ describe("meeting mesh", () => {
 
     // 1. The reference bodies keep the key pose, carried by the frame.
     const turned: IAutoMovieMotionHumanMeeting.IMeshed =
-      AutoMovieMotionHumanMeeting.mesh(context("a", { a: lead, b: follow }), {
+      requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context("a", { a: lead, b: follow }), {
         meeting: meeting({ origin: { x: 2, y: 0, z: 1 }, yaw: 90 }),
         roles: ["lead", "follow"],
         pose,
         contacts: CONTACTS,
-      });
+      }));
     for (const role of ["lead", "follow"] as const) {
       const adapted: IAutoMovieMotionHumanMeeting.IMeshRole = turned.roles[role]!;
       assert.ok([...KEY_BONES].every((bone: AutoMovieHumanoidBone): boolean => {
@@ -1605,7 +1610,7 @@ describe("meeting mesh", () => {
       contacts: CONTACTS,
     };
     const adapted: IAutoMovieMotionHumanMeeting.IMeshed =
-      AutoMovieMotionHumanMeeting.mesh(context("a", bodies), props);
+      requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context("a", bodies), props));
     for (const [role, body] of [
       ["lead", small],
       ["follow", large],
@@ -1648,11 +1653,11 @@ describe("meeting mesh", () => {
     // 3. Every role reads one record, again on every call.
     assert.ok(same(
         adapted,
-        AutoMovieMotionHumanMeeting.mesh(context("b", bodies), props),
+        requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context("b", bodies), props)),
       ), "the follower's law reads the lead's record");
     assert.ok(same(
         adapted,
-        AutoMovieMotionHumanMeeting.mesh(context("a", bodies), props),
+        requireMotionValue(AutoMovieMotionHumanMeeting.mesh(context("a", bodies), props)),
       ), "a second call returns the same record");
 
     // 4. Refusals.
@@ -1692,14 +1697,13 @@ describe("meeting mesh", () => {
         },
       ],
     ] as const) {
-      const found: IAutoMovieMotionHumanRefusal | null = refusal(() =>
+      const found: IAutoMovieMotionError = readMotionFinding(
         AutoMovieMotionHumanMeeting.mesh(
           a,
           faulty as IAutoMovieMotionHumanMeeting.IMesh,
         ),
       );
-      assert.ok(found !== null &&
-          found.kind === kind &&
+      assert.ok(found.kind === kind &&
           found.axis === axis &&
           found.fix.length > 0 &&
           found.fix.split(". ").length === 1, `${title} is refused on its axis`);
@@ -1713,7 +1717,8 @@ describe("meeting mesh", () => {
  * Scenarios:
  * 1. Both bodies keep their own ground paths and remain joined as their roots
  *    respond in proportion to the other body's mass.
- * 2. The follower uses the leader's ordered footfalls at the declared lag.
+ * 2. The follower, its native walk entrained to the leader's step times, uses
+ *    the leader's ordered footfalls at the declared lag.
  * 3. A different opening foot refuses on the authored follower walk.
  *
  * @evidence contracts/development/common.md#meaningful-documentation Names the independent gait geometry, retained palm contact and lagged schedule.
@@ -1729,7 +1734,8 @@ describe("meeting mixed rig link", () => {
     return (time: number): IAutoMovieMotionHumanPosture =>
       read(
         time,
-        inputs.map((sample) => sample(time)),
+        inputs.map((sample: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample =>
+          requireMotionValue(sample(time))),
         undefined,
         context.entry.posture,
       );
@@ -1755,16 +1761,16 @@ describe("meeting mixed rig link", () => {
       {},
       { subject: "leader", offset: 8 },
     );
-    const leadingClock = AutoMovieMotionHumanPhases.sequence(leader, {
+    const leadingClock: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(leader, {
       phases: [
         { name: "settle", length: 0.5, fixed: true },
         { name: "walk", length: 3.5, fixed: true },
       ],
-    });
+    }));
     const distance: number = 0.8;
     const speed: number = 1.05;
     const followingStride: number = (leaderBody.measure.hipHeight / followerBody.measure.hipHeight) ** 0.75;
-    const leadingWalk = AutoMovieMotionHumanStep.locomote(leader, {
+    const leadingWalk = requireMotionValue(AutoMovieMotionHumanStep.locomote(leader, {
       phases: leadingClock,
       mode: "walk",
       speed,
@@ -1773,25 +1779,25 @@ describe("meeting mixed rig link", () => {
       armSwing: 0,
       start: "walk",
       end: "end",
-    });
+    }));
     const raised: IAutoMovieMotionHumanPosture = {
       ...leader.entry.posture,
       joints: { leftLowerArm: [65, 0, 0] },
       limbs: {},
     };
-    const leadingArm = AutoMovieMotionHumanPose.keys(leader, {
+    const leadingArm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(leader, {
       phases: leadingClock,
       channels: ["leftArm"],
       keys: [
         { time: "start", posture: raised },
         { time: "end", posture: raised },
       ],
-    });
-    const plainLeader = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    }));
+    const plainLeader: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leadingClock,
       base: leadingWalk,
       parts: [leadingArm],
-    });
+    }));
     const plainLeaderAt = prepareMotion(leader, plainLeader);
     const leadDisplay = motionActionContext.prepareDisplay(leaderBody);
     const followDisplay = motionActionContext.prepareDisplay(followerBody);
@@ -1812,14 +1818,15 @@ describe("meeting mixed rig link", () => {
       {},
       { subject: "follower", offset: 8.25, at: mark },
     );
-    const followingClock = AutoMovieMotionHumanPhases.sequence(follower, {
+    const followingClock: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(follower, {
       phases: [
         { name: "settle", length: 0.25, fixed: true },
         { name: "walk", length: 3.5, fixed: true },
       ],
-    });
+    }));
     // A shared speed and size-adjusted step scale give the two native walks the
-    // same step period while their own measured stance and leg lengths differ.
+    // same step count while their own measured stance and leg lengths differ;
+    // the follower keeps the leader's step times, as a pair holding hands does.
     const gait = {
       phases: followingClock,
       mode: "walk",
@@ -1827,13 +1834,14 @@ describe("meeting mixed rig link", () => {
       stride: followingStride,
       path: [{ ...mark, z: mark.z + distance }],
       armSwing: 0,
+      entrain: leadingWalk,
       start: "walk",
       end: "end",
     } as const;
-    const followingWalk = AutoMovieMotionHumanStep.locomote(follower, {
+    const followingWalk = requireMotionValue(AutoMovieMotionHumanStep.locomote(follower, {
       ...gait,
       lead: "right",
-    });
+    }));
     const reaching: IAutoMovieMotionHumanPosture = {
       ...follower.entry.posture,
       joints: {
@@ -1842,14 +1850,14 @@ describe("meeting mixed rig link", () => {
         rightLowerArm: [45, 0, 0],
       },
     };
-    const followingArm = AutoMovieMotionHumanPose.keys(follower, {
+    const followingArm: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(follower, {
       phases: followingClock,
       channels: ["rightArm"],
       keys: [
         { time: "start", posture: reaching },
         { time: "end", posture: reaching },
       ],
-    });
+    }));
     const delay: number = 0.125;
     const preload: number = 0.008;
     const pairInput: IAutoMovieMotionHumanMeeting.ILinkPair<"start" | "settle" | "walk" | "end"> = {
@@ -1879,25 +1887,29 @@ describe("meeting mixed rig link", () => {
         z: follower.entry.posture.root.z - openingLeader.root.z,
       },
     };
-    const wrongFoot = AutoMovieMotionHumanStep.locomote(follower, {
+    const wrongFoot = requireMotionValue(AutoMovieMotionHumanStep.locomote(follower, {
       ...gait,
       lead: "left",
+    }));
+    const mismatch = AutoMovieMotionHumanMeeting.prepareLinkPair({
+      ...pairInput,
+      follower: { ...pairInput.follower, walk: wrongFoot },
     });
-    const mismatch = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-      AutoMovieMotionHumanMeeting.prepareLinkPair({
-        ...pairInput,
-        follower: { ...pairInput.follower, walk: wrongFoot },
-      }),
-    );
-    assert.equal(mismatch?.kind, "parameter");
-    assert.equal(mismatch?.axis, "follower.walk");
+    assert.equal(mismatch.success, false);
+    assert.equal(mismatch.value, null);
+    assert.equal(mismatch.errors[0]?.kind, "parameter");
+    assert.equal(mismatch.errors[0]?.axis, "follower.walk");
 
-    const pair = AutoMovieMotionHumanMeeting.prepareLinkPair(pairInput);
-    const leaderMotion = AutoMovieMotionHumanAuthoring.prepare(leader, {
+    const preparedPair = AutoMovieMotionHumanMeeting.prepareLinkPair(pairInput);
+    assert.ok(preparedPair.success);
+    const pair = preparedPair.value;
+    const leaderPart: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(leader, { pair });
+    assert.ok(leaderPart.success);
+    const leaderMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(leader, {
       phases: leadingClock,
-      base: AutoMovieMotionHumanMeeting.link(leader, { pair }),
+      base: leaderPart.value,
       parts: [],
-    });
+    }));
     const leaderAt = prepareMotion(leader, leaderMotion);
     const placedFollower = motionActionContext(
       followerBody,
@@ -1922,17 +1934,19 @@ describe("meeting mixed rig link", () => {
         ],
       },
     );
-    const followerMotion = AutoMovieMotionHumanAuthoring.prepare(placedFollower, {
+    const followerPart: ReturnType<typeof AutoMovieMotionHumanMeeting.link> = AutoMovieMotionHumanMeeting.link(placedFollower, { pair });
+    assert.ok(followerPart.success);
+    const followerMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(placedFollower, {
       phases: followingClock,
-      base: AutoMovieMotionHumanMeeting.link(placedFollower, { pair }),
+      base: followerPart.value,
       parts: [],
-    });
+    }));
     const followerAt = prepareMotion(placedFollower, followerMotion);
-    const plainFollower = AutoMovieMotionHumanAuthoring.prepare(follower, {
+    const plainFollower: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(follower, {
       phases: followingClock,
       base: followingWalk,
       parts: [],
-    });
+    }));
     const plainFollowerAt = prepareMotion(follower, plainFollower);
     const leadingEvents = leaderMotion.events.filter(({ name }) =>
       /(?:ToeOff|HeelStrike)\d+$/.test(name),
@@ -2048,19 +2062,6 @@ describe("meeting mixed rig link", () => {
  *    6 + 0.1 - 4; an instant the plan lacks is refused.
  */
 describe("meeting share", () => {
-  function refusedOn(axis: string, run: () => unknown): boolean {
-    try {
-      run();
-      return false;
-    } catch (error: unknown) {
-      return (
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "participant" &&
-        error.axis === axis
-      );
-    }
-  }
-
   test("`AutoMovieMotionHumanMeeting.share` gives every role the context's meeting with each contact's frame and the meeting second; `wait` times a partner's event", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const rest: IAutoMovieMotionHumanPosture = prepareStandPosture(body)(
@@ -2098,8 +2099,9 @@ describe("meeting share", () => {
         events: [{ name: "release", time: 1 }],
       },
     };
+    const authored: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { subject: "a", posture: rest });
     const context: IAutoMovieMotionHumanActionContext<object> = {
-      ...motionActionContext(body, {}, { subject: "a", posture: rest }),
+      ...authored,
       offset: 4,
       meeting: (
         kind: IAutoMovieMotionMeetingKind,
@@ -2107,29 +2109,27 @@ describe("meeting share", () => {
         partner?:
           | IAutoMovieMotionHumanActionContext.IPartner
           | readonly IAutoMovieMotionHumanActionContext.IPartner[],
-      ): IAutoMovieMotionMeeting => {
+      ): IAutoMovieMotionMeeting.IResult => {
         const partners: readonly IAutoMovieMotionHumanActionContext.IPartner[] =
           partner === undefined ? [] : "subject" in partner ? [partner] : partner;
         asked.push(
           `${kind.name}:${kind.roles.join("+")}:${role}:${partners.map((p: IAutoMovieMotionHumanActionContext.IPartner): string => `${p.role}=${p.subject}`).join(",")}`,
         );
-        return meeting;
+        return { success: true, value: meeting };
       },
-      action: (anchor: string): IAutoMovieMotionHumanPlacedAction => {
-        if (anchor !== "give-1") throw new Error(`no anchor ${anchor}`);
-        return partner;
-      },
+      action: (anchor: string): ReturnType<IAutoMovieMotionHumanActionContext["action"]> =>
+        anchor === "give-1" ? { success: true, value: partner } : authored.action(anchor),
     };
 
     // 1. Share.
     const shared: IAutoMovieMotionHumanMeeting.IShared =
-      AutoMovieMotionHumanMeeting.share(context, {
+      requireMotionValue(AutoMovieMotionHumanMeeting.share(context, {
         kind: "handover",
         roles: [
           { name: "giver", subject: "a", side: "right" },
           { name: "receiver", subject: "b", side: "right" },
         ],
-      });
+      }));
     const heading: IAutoMovieQuaternion = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(
       30,
     );
@@ -2150,40 +2150,37 @@ describe("meeting share", () => {
         nclose(shared.time, 1.5, 1e-12), "shared meeting, frames and second");
 
     // 2. Not a role.
-    assert.ok(refusedOn("roles", (): unknown =>
-        AutoMovieMotionHumanMeeting.share(context, {
+    assert.equal(readMotionFinding(AutoMovieMotionHumanMeeting.share(context, {
           kind: "handover",
           roles: [
             { name: "giver", subject: "c", side: "right" },
             { name: "receiver", subject: "b", side: "right" },
           ],
-        }),
-      ), "no role for the acting performer is refused");
+        })).axis, "roles", "no role for the acting performer is refused");
 
     // 3. Wait.
-    assert.ok(nclose(
+    const release: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> =
         AutoMovieMotionHumanMeeting.wait(context, {
           partner: "give-1",
           event: "release",
           delay: 0.25,
-        }),
-        0.25,
-        1e-12,
-      ), "wait on the partner's release");
-    assert.ok(refusedOn("partner", (): unknown =>
+        });
+    assert.ok(release.success && nclose(release.value, 0.25, 1e-12), "wait on the partner's release");
+    const graspWait: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> =
         AutoMovieMotionHumanMeeting.wait(context, {
           partner: "give-1",
           event: "grasp",
           delay: 0,
-        }),
-      ), "an unknown event is refused");
+        });
+    assert.equal(graspWait.success, false, "an unknown event is refused");
+    assert.equal(graspWait.errors[0]?.axis, "partner");
 
     // 4. A cue to an entity, and waiting on an entity's instant.
     const cued: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanMeeting.cue(context, {
-        phases: AutoMovieMotionHumanPhases.of(context, {
+        phases: requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
           approach: { type: "at", time: 1.25 },
-        }),
+        })),
         entity: "horse",
         name: "legAid",
         at: "contact",
@@ -2203,22 +2200,21 @@ describe("meeting share", () => {
         } as unknown as IAutoMovieMotionEntityReader;
       },
     };
-    assert.ok(nclose(
+    const touchdown: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> =
         AutoMovieMotionHumanMeeting.wait(riding, {
           partner: "horse",
           event: "leftForeTouchdown3",
           delay: 0.1,
-        }),
-        6 + 0.1 - 4,
-        1e-12,
-      ) &&
-        refusedOn("partner", (): unknown =>
+        });
+    assert.ok(touchdown.success && nclose(touchdown.value, 6 + 0.1 - 4, 1e-12), "wait on an entity's instant");
+    const missingTouchdown: ReturnType<typeof AutoMovieMotionHumanMeeting.wait> =
           AutoMovieMotionHumanMeeting.wait(riding, {
             partner: "horse",
             event: "rightHindTouchdown9",
             delay: 0,
-          }),
-        ), "wait on an entity's instant");
+          });
+    assert.equal(missingTouchdown.success, false);
+    assert.equal(missingTouchdown.errors[0]?.axis, "partner");
   });
 });
 
@@ -2248,26 +2244,18 @@ describe("meeting share cast", () => {
       subject: "a",
       side: "right",
     };
-    const repeatRole: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanMeeting.share(context, {
+    const repeatRole = readMotionFinding(AutoMovieMotionHumanMeeting.share(context, {
           kind: "backToBack",
           roles: [first, { ...first, subject: "b" }],
-        }),
-    );
+        }));
     assert.ok(repeatRole?.kind === "parameter" &&
         repeatRole.axis === "roles[1].name" &&
         repeatRole.value === "first", "the second use of a role name is refused");
 
-    const repeatSubject: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanMeeting.share(context, {
+    const repeatSubject = readMotionFinding(AutoMovieMotionHumanMeeting.share(context, {
           kind: "backToBack",
           roles: [first, { ...first, name: "second" }],
-        }),
-    );
+        }));
     assert.ok(repeatSubject?.kind === "participant" &&
         repeatSubject.axis === "roles[1].subject" &&
         repeatSubject.value === "a", "the second use of a performer is refused");
@@ -2347,21 +2335,21 @@ describe("meeting share window", () => {
             _role: string,
             _partner?: unknown,
             window?: IAutoMovieMotionMeeting.IWindow,
-          ): IAutoMovieMotionMeeting =>
+          ): IAutoMovieMotionMeeting.IResult =>
             prepareMotionMeeting(kind)([initiator, responder], { start: 0 }, window),
         },
       );
     function share(
       extra: Pick<IAutoMovieMotionHumanMeeting.IShareOrdinary, "time" | "hold" | "window">,
     ): IAutoMovieMotionHumanMeeting.IShared {
-      return AutoMovieMotionHumanMeeting.share(context, {
+      return requireMotionValue(AutoMovieMotionHumanMeeting.share(context, {
         kind: "fistBump",
         roles: [
           { name: "initiator", subject: "a", side: "right" },
           { name: "responder", subject: "b", side: "right" },
         ],
         ...extra,
-      });
+      }));
     }
 
     // 1. An authored contact window.
@@ -2404,24 +2392,18 @@ describe("meeting share window", () => {
           _role: string,
           _partner?: unknown,
           window?: IAutoMovieMotionMeeting.IWindow,
-        ): IAutoMovieMotionMeeting =>
+        ): IAutoMovieMotionMeeting.IResult =>
           prepareMotionMeeting(kind)([initiator, responder], { start: 0 }, window),
       },
     );
-    let refused: unknown;
-    try {
-      AutoMovieMotionHumanMeeting.share(late, {
+    const refused = readMotionFinding(AutoMovieMotionHumanMeeting.share(late, {
         kind: "fistBump",
         roles: [
           { name: "initiator", subject: "a", side: "right" },
           { name: "responder", subject: "b", side: "right" },
         ],
-      });
-    } catch (error: unknown) {
-      refused = error;
-    }
-    assert.ok(refused instanceof AutoMovieMotionHumanRefusal &&
-        refused.kind === "participant" &&
+      }));
+    assert.ok(refused.kind === "participant" &&
         refused.axis === "roles" &&
         typeof refused.value === "number" &&
         nclose(refused.value, natural, 1e-12), "a contact before this action starts is refused");

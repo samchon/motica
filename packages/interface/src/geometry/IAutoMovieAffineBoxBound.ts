@@ -20,16 +20,32 @@ export namespace IAutoMovieAffineBoxBound {
     /** Target observation in millimetres, within or outside the box. */
     targetMm: readonly [number, number, number];
 
-    /** Positive finite threshold in millimetres. Exact equality is feasible. */
+    /**
+     * Positive finite threshold in millimetres. Exact equality is feasible.
+     *
+     * @exclusiveMinimum 0
+     */
     toleranceMm: number;
 
-    /** Positive safe integer cap on supplied terms, including repetitions. */
+    /**
+     * Positive safe integer cap on supplied terms, including repetitions.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maxTerms: number;
   }
 
   /** One signed coefficient assigned to an independent control. */
   export interface ITerm {
-    /** Nonnegative safe integer ordinal in the owning control registry. */
+    /**
+     * Nonnegative safe integer ordinal in the owning control registry.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     id: number;
 
     /** Finite dimensionless coefficient for this control. */

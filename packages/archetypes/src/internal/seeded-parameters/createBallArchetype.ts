@@ -4,12 +4,13 @@ import { AutoMovieArchetypeOvalBall } from "../../sport/AutoMovieArchetypeOvalBa
 import { AutoMovieArchetypePuck } from "../../sport/AutoMovieArchetypePuck";
 import { AutoMovieArchetypeSphericalBall } from "../../sport/AutoMovieArchetypeSphericalBall";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Reads a saved ball recipe using its canonical producer. */
 export function createBallArchetype(
   params: AutoMovieArchetypeBall.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBall.Affordance,
   AutoMovieArchetypeBall.Dimension
 > {
@@ -23,7 +24,7 @@ export function createBallArchetype(
       AutoMovieArchetypeBall.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeBall.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeBall.Affordance,
           AutoMovieArchetypeBall.Dimension
         >
@@ -51,5 +52,7 @@ export function createBallArchetype(
     lacrosse: { build: AutoMovieArchetypeSphericalBall.create },
     puck: { build: AutoMovieArchetypePuck.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("ball", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

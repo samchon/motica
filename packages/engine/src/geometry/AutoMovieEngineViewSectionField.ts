@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieConicArcField,
   IAutoMovieViewConic,
   IAutoMovieViewSectionField,
 } from "@automovie/interface";
@@ -19,12 +18,12 @@ export namespace AutoMovieEngineViewSectionField {
   /**
    * Prepare finite extent and effective shoulder jets at one regular station.
    * Each quarter supplies [value, first, second] in physical millimetre
-   * station. The first invalid input returns its field and quarter diagnostic.
+   * station. Invalid inputs retain their field and quarter diagnostics.
    */
   export function prepare(
     extents: readonly IAutoMovieViewSectionField.IStationJet[],
     shoulders: readonly IAutoMovieViewSectionField.IStationJet[],
-  ): IAutoMovieViewSectionField.IPrepared | IAutoMovieConicArcField.IFailure {
+  ): IAutoMovieViewSectionField.IPreparation {
     return implementation.prepare(extents, shoulders);
   }
 

@@ -13,10 +13,19 @@ export interface IAutoMovieStageLightSpot extends IAutoMovieStageLight.IBase {
   /** Finite world origin in metres. */
   position: IAutoMovieVector3;
 
-  /** Finite nonnegative cutoff in metres; omitted or zero is unbounded. */
+  /**
+   * Finite nonnegative cutoff in metres; omitted or zero is unbounded.
+   *
+   * @minimum 0
+   */
   range?: number;
 
-  /** Cone half-angle in degrees, within (0, 90]; omitted means 45. */
+  /**
+   * Cone half-angle in degrees, within (0, 90]; omitted means 45.
+   *
+   * @exclusiveMinimum 0
+   * @maximum 90
+   */
   coneAngle?: number;
 
   /** A spot source has no panel width. */

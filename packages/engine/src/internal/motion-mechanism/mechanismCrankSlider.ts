@@ -1,10 +1,10 @@
 import type {
   IAutoMovieJointCouplingCrankSlider,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionMechanism } from "../../motion/AutoMovieEngineMotionMechanism";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -14,8 +14,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function mechanismCrankSlider(
   props: AutoMovieEngineMotionMechanism.ICrankSlider,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingCrankSlider>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieJointCouplingCrankSlider, never>
+  | IKernelRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
   if (props.crank <= 0)
     return refuseKernel(
       "radius",

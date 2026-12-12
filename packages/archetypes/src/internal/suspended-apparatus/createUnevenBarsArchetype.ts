@@ -3,28 +3,33 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeUnevenBars } from "../../gym/AutoMovieArchetypeUnevenBars";
 import { UNEVEN_BARS_BANDS } from "./UNEVEN_BARS_BANDS";
 import { UNEVEN_BARS_UNITS } from "./UNEVEN_BARS_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Competition uneven bars at the chosen inner diagonal distance. */
 export function createUnevenBarsArchetype(
   params: AutoMovieArchetypeUnevenBars.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeUnevenBars.Affordance,
   AutoMovieArchetypeUnevenBars.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeUnevenBars.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "unevenBars",
       UNEVEN_BARS_UNITS,
       seed,
       params,
+      errors,
     );
   const values: Record<AutoMovieArchetypeUnevenBars.Dimension, number> =
     draw.dimensions(UNEVEN_BARS_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeUnevenBars.Affordance,
     AutoMovieArchetypeUnevenBars.Dimension
@@ -93,5 +98,5 @@ export function createUnevenBarsArchetype(
       symmetry: "round",
     });
   }
-  return builder.build(values.mass);
+  return { success: true, value: builder.build(values.mass) };
 }

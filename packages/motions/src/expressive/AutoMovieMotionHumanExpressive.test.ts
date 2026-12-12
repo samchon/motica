@@ -10,6 +10,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
@@ -23,13 +24,13 @@ import {
   AutoMovieMotionHumanExpressive,
   AutoMovieMotionHumanHandFrame,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 /** Exercise the fingerspelling, wall mime and coin reveal templates. */
 describe("expressive plan", () => {
@@ -62,18 +63,18 @@ describe("expressive plan", () => {
     };
     const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExpressive.IFingerspell> =
       motionActionContext(body, params, { posture: REST });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpressive.fingerspell(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpressive.fingerspell(
       context,
-    );
+    ));
     checkSchedule(plan, 1, "letter.2", "spellingEnded", [
       ["letter.1", 0.25],
       ["letter.2", 0.375],
       ["spellingEnded", 0.625],
     ]);
 
-    const replay: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpressive.fingerspell(
+    const replay: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpressive.fingerspell(
       motionActionContext(body, params, { posture: REST, seed: "different" }),
-    );
+    ));
     checkSchedule(replay, 1, "letter.2", "spellingEnded", [
       ["letter.1", 0.25],
       ["letter.2", 0.375],
@@ -99,7 +100,7 @@ describe("expressive plan", () => {
       }
     }
 
-    checkRefusal("coincident letter keys", "parameter", "keys[1].time", () =>
+    checkResultRefusal("coincident letter keys", "parameter", "keys[1].time",
       AutoMovieMotionHumanExpressive.fingerspell({
         ...context,
         params: {
@@ -108,7 +109,7 @@ describe("expressive plan", () => {
         },
       }),
     );
-    checkRefusal("occupied signing hand", "affordance", "side", () =>
+    checkResultRefusal("occupied signing hand", "affordance", "side",
       AutoMovieMotionHumanExpressive.fingerspell(
         motionActionContext(body, params, {
           posture: REST,
@@ -159,9 +160,7 @@ describe("expressive plan", () => {
     };
     const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExpressive.IMimeWall> =
       { ...entry, params };
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpressive.mimeWall(
-      context,
-    );
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpressive.mimeWall(context));
     checkSchedule(plan, 2, "wallTouched", "wallReleased", [
       ["wallTouched", 0.75],
       ["wallReleased", 1.25],
@@ -187,10 +186,7 @@ describe("expressive plan", () => {
     }
     assert.ok(AutoMovieEngineVector3.distance(palm(shown(read(2))).point, point) > bound, "the palm leaves the wall by the end");
 
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpressive.mimeWall({
+    const refused: ReturnType<typeof AutoMovieMotionHumanExpressive.mimeWall> = AutoMovieMotionHumanExpressive.mimeWall({
           ...context,
           params: {
             ...params,
@@ -202,9 +198,8 @@ describe("expressive plan", () => {
               },
             },
           },
-        }),
-    );
-    assert.deepEqual(refused?.kind, "reach", "the unreachable wall refuses");
+        });
+    assert.equal(readMotionFinding(refused).kind, "reach", "the unreachable wall refuses");
   }
 
   /**
@@ -244,9 +239,9 @@ describe("expressive plan", () => {
         props: [coin],
         holds: { left: coin.subject },
       });
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpressive.coinVanishReveal(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpressive.coinVanishReveal(
       context,
-    );
+    ));
     checkSchedule(plan, 1, "emptyHandShown", "displayEnded", [
       ["emptyHandShown", 0.25],
       ["displayEnded", 0.75],
@@ -276,12 +271,12 @@ describe("expressive plan", () => {
         nclose(pose.joints.leftMiddleProximal?.[0] ?? 0, 4, ANGLE_EPS), `the reveal and retained grip at ${time} s`);
     }
 
-    checkRefusal("missing palmed coin", "affordance", "coin", () =>
+    checkResultRefusal("missing palmed coin", "affordance", "coin",
       AutoMovieMotionHumanExpressive.coinVanishReveal(
         motionActionContext(body, params, { posture, props: [coin] }),
       ),
     );
-    checkRefusal("occupied displaying hand", "affordance", "side", () =>
+    checkResultRefusal("occupied displaying hand", "affordance", "side",
       AutoMovieMotionHumanExpressive.coinVanishReveal({
         ...context,
         params: { ...params, side: "left" },
@@ -324,18 +319,15 @@ describe("expressive plan", () => {
     }
   }
 
-  /** Check the public refusal kind and input axis. */
-  function checkRefusal(
+  /** Check the kind and input path returned by an authored digit command. */
+  function checkResultRefusal(
     label: string,
-    kind: AutoMovieMotionHumanRefusal["kind"],
-    axis: string,
-    plan: () => IAutoMovieMotionHumanPrepared,
+    kind: IAutoMovieMotionError["kind"],
+    path: string,
+    result: ReturnType<typeof AutoMovieMotionHumanExpressive.fingerspell>,
   ): void {
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      plan,
-    );
-    assert.deepEqual([refused?.kind, refused?.axis], [kind, axis], label);
+    assert.ok(!result.success, label);
+    assert.deepEqual([result.errors[0]?.kind, result.errors[0]?.path], [kind, path], label);
   }
 
   const REST: IAutoMovieMotionHumanPosture = {

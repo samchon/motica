@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionTrajectory } from "@automovie/interface";
+import type { IAutoMovieMotionTrajectory, IAutoMovieResult } from "@automovie/interface";
 
 import { refuseTrajectory } from "../timing/refuseTrajectory";
 import type { IMotionTrajectoryPathCursor } from "./IMotionTrajectoryPathCursor";
@@ -31,7 +31,7 @@ export function prepareLayMotionTrajectoryRow(
       | IMotionTrajectoryPathStraight
       | IMotionTrajectoryPathTurn
       | IMotionTrajectoryPathLaidCurve,
-  ): IMotionTrajectoryPathLaid => {
+  ): IAutoMovieResult<IMotionTrajectoryPathLaid, IAutoMovieMotionTrajectory.IError, null> => {
     const rise: number =
       legRise === 0 ? 0 : run === legRun ? legRise : (legRise * run) / legRun;
     const grade: number = rise === 0 ? 0 : rise / run;
@@ -41,7 +41,7 @@ export function prepareLayMotionTrajectoryRow(
       Math.abs(ordinary) === Infinity ? Math.hypot(run, rise) : ordinary;
     const next: number = cursor.length + span;
     if (next <= cursor.length || Math.abs(next) === Infinity)
-      refuseTrajectory(
+      return refuseTrajectory(
         `trajectory.legs[${index}]`,
         span,
         "the trajectory must gain a representable distance along each leg",
@@ -74,14 +74,17 @@ export function prepareLayMotionTrajectoryRow(
     };
     const { x, y, z, heading } = row.advance(span);
     return {
-      row,
-      cursor: {
-        x,
-        y,
-        z,
-        heading,
-        length: next,
-        progress: cursor.progress + (reverse ? -span : span),
+      success: true,
+      value: {
+        row,
+        cursor: {
+          x,
+          y,
+          z,
+          heading,
+          length: next,
+          progress: cursor.progress + (reverse ? -span : span),
+        },
       },
     };
   };

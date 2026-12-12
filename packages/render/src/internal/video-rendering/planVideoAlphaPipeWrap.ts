@@ -7,10 +7,6 @@ import type { IAutoMoviePlanAlphaWrapProps } from "@automovie/interface";
 export function planVideoAlphaPipeWrap(
   props: Omit<IAutoMoviePlanAlphaWrapProps, "frameDir">,
 ): string[] {
-  if (props.frameCount <= 0)
-    throw new Error(
-      `An alpha wrap needs a positive whole number of frames, not ${props.frameCount}`,
-    );
   return [
     "-y",
     "-v",

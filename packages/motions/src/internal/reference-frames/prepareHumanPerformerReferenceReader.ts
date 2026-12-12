@@ -6,7 +6,6 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieHumanoidSurfaces,
-  IAutoMovieMotionEntityReader,
   IAutoMovieMotionFrameTargetSegment,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformerReader,
@@ -17,6 +16,7 @@ import type {
 } from "@automovie/interface";
 
 import type { HumanFrameDelay } from "./HumanFrameDelay";
+import type { IHumanFrameEntityReader } from "./IHumanFrameEntityReader";
 import { prepareHumanBoneSurfaceFrame } from "./prepareHumanBoneSurfaceFrame";
 import { preparePointHumanLink } from "./preparePointHumanLink";
 import { readHumanBodySurfaceFrame } from "./readHumanBodySurfaceFrame";
@@ -27,7 +27,7 @@ export function prepareHumanPerformerReferenceReader(
   entity: string,
   performer: IAutoMovieMotionHumanPerformerReader,
   delay: HumanFrameDelay = 0,
-): IAutoMovieMotionEntityReader {
+): IHumanFrameEntityReader {
   function earlier(t: number): number {
     return t - (typeof delay === "number" ? delay : delay(t));
   }
@@ -45,6 +45,8 @@ export function prepareHumanPerformerReferenceReader(
     AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 });
   return {
     entity,
+    type: "body",
+    body: performer.body,
     root: (t: number): IAutoMovieRigidTransform => {
       const root: IAutoMovieMotionHumanActionContext.IRoot =
         performer.root(earlier(t));
@@ -61,15 +63,16 @@ export function prepareHumanPerformerReferenceReader(
       share: number,
       face: IAutoMovieMotionFrameTargetSegment["face"],
     ): ((t: number) => IAutoMovieRigidTransform) => {
-      const point: IAutoMovieRigidTransform = preparePointHumanLink(
+      const point: ReturnType<ReturnType<typeof preparePointHumanLink>> = preparePointHumanLink(
         performer.body,
         link as AutoMovieHumanoidBone,
       )(share, face);
+      if (!point.success) throw new Error("Invalid prebound performer segment", { cause: point });
       const bone: (t: number) => IAutoMovieResolvedBone = boneAt(
         link as AutoMovieHumanoidBone,
       );
       return (t: number): IAutoMovieRigidTransform =>
-        AutoMovieEngineRigidTransform.prepareCompose(readPosedBoneRigidFrame(bone(t)))(point);
+        AutoMovieEngineRigidTransform.prepareCompose(readPosedBoneRigidFrame(bone(t)))(point.value);
     },
     site: (site: string): ((t: number) => IAutoMovieRigidTransform) => {
       const frame: IAutoMovieHumanoidSurfaces.IFrame = readHumanBodySurfaceFrame(

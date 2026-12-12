@@ -1,11 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanGroup,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { station as humanEnsembleStation } from "../ensemble/human-ensemble/station";
 import { count as humanFormationCount } from "../ensemble/human-formation/count";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Read a member's moving place in a formation, for `station` of
@@ -13,12 +15,12 @@ import { count as humanFormationCount } from "../ensemble/human-formation/count"
  */
 export function groupStation(
   props: IAutoMovieMotionHumanGroup.IStationProps,
-): IAutoMovieMotionHumanFormation.IStation {
+): IAutoMovieResult<IAutoMovieMotionHumanFormation.IStation, IAutoMovieMotionError, null> {
   const { ensemble, member, end } = props;
   const formation: IAutoMovieMotionHumanFormation | undefined =
     props.formation ?? ensemble.input.formation;
   if (formation === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "formation",
       value: formation,
@@ -29,12 +31,12 @@ export function groupStation(
     ensemble.members[member.index]?.subject !== member.subject ||
     member.index >= humanFormationCount(formation)
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "member",
       value: member.subject,
       reason: "the member has no slot in this group's formation",
       fix: "give a group member and a formation with its slot",
     });
-  return humanEnsembleStation(ensemble, member, formation, end);
+  return { success: true, value: humanEnsembleStation(ensemble, member, formation, end) };
 }

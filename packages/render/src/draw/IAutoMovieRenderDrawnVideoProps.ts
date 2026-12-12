@@ -1,6 +1,9 @@
 import type {
+  AutoMovieInspectionDepthPreset,
+  AutoMovieInspectionPosePreset,
   IAutoMovieDrawnVideoResult,
   IAutoMovieInspectionDiagnostics,
+  IAutoMovieProductionFrameRate,
   IAutoMovieRenderSpec,
 } from "@automovie/interface";
 
@@ -66,6 +69,16 @@ export namespace IAutoMovieRenderDrawnVideoProps {
      * `frame_<i>.<pass>.png`.
      */
     frameDir: string;
+    /**
+     * The depth pass's normalization; `linear` when absent. Written to the
+     * channel's convention record.
+     */
+    depth?: AutoMovieInspectionDepthPreset;
+    /**
+     * What the pose pass draws; `coco18` when absent. Written to the
+     * channel's convention record.
+     */
+    pose?: AutoMovieInspectionPosePreset;
   }
 
   /** Raster, clock and alpha metadata handed to a streaming encoder at start. */
@@ -76,8 +89,8 @@ export namespace IAutoMovieRenderDrawnVideoProps {
     readonly height: number;
     /** Exact number of frames to be streamed. */
     readonly frameCount: number;
-    /** Exact rational presentation rate `[numerator, denominator]`. */
-    readonly frameRate: readonly [number, number];
+    /** Exact rational presentation rate. */
+    readonly frameRate: IAutoMovieProductionFrameRate;
     /** True when wrapping straight-alpha PNGs into `.mov`; false for opaque raw RGBA. */
     readonly transparent: boolean;
   }

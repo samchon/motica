@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
@@ -81,7 +82,7 @@ function at(
   const reader: IAutoMovieMotionHumanPropReader = {
     prop: { subject: "thing", frame, points: {} },
     frame: (): IAutoMovieRigidTransform => frame,
-    prepareSite: () => (): IAutoMovieRigidTransform => frame,
+    prepareSite: (): (() => IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError>) => (): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> => ({ success: true, value: frame }),
   };
   return {
     ...context,

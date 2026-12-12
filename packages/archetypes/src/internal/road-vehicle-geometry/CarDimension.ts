@@ -14,6 +14,8 @@
  * - `pedalTravel`: how far a pedal is pressed.
  * - `bonnetSwing`: the bonnet's widest opening, degrees.
  * - `recline`: how far a seat back reclines from its upright setting, degrees.
+ * - `bumpTravel`, `droopTravel`: each road wheel's suspension travel from rest,
+ *   up toward the chassis and down away from it.
  * - `bootSwing`: a boot lid's or tailgate's widest opening, degrees; a sedan and
  *   a hatchback.
  * - `sideDoorWidth`, `sideDoorHeight`: a van's sliding door opening; `sideStep`:
@@ -42,6 +44,8 @@ export type CarDimension =
   | "pedalTravel"
   | "bonnetSwing"
   | "recline"
+  | "bumpTravel"
+  | "droopTravel"
   | "bootSwing"
   | "sideDoorWidth"
   | "sideDoorHeight"

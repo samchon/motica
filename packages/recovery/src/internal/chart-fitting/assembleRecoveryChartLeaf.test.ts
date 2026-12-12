@@ -9,6 +9,7 @@ import type {
 
 import { createRecoveryChartBoundary } from "../chart-boundaries/createRecoveryChartBoundary";
 import { fitRecoveryBezierPolyline } from "../polyline-fitting/fitRecoveryBezierPolyline";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { assembleRecoveryChartLeaf } from "./assembleRecoveryChartLeaf";
 import { fitRecoveryChartLeaf } from "./fitRecoveryChartLeaf";
 
@@ -22,7 +23,7 @@ describe("assembleRecoveryChartLeaf", (): void => {
     triangles: [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]],
     parameters: [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]],
     curves: sides.map(([a, b], k: number) =>
-      fitRecoveryBezierPolyline({
+      requireRecoveryValue(fitRecoveryBezierPolyline({
         name: `square.boundary.${k}`,
         pointsMm: [verticesMm[a], verticesMm[b]],
         closed: false,
@@ -30,7 +31,7 @@ describe("assembleRecoveryChartLeaf", (): void => {
         toleranceMm: 1e-4,
         maxSpans: 4,
         parameterization: "chord",
-      })),
+      }))),
     knots: [[0, 1], [0, 1], [0, 1], [0, 1]],
     toleranceMm: 1e-4,
     maxPatches: 9,
@@ -38,10 +39,12 @@ describe("assembleRecoveryChartLeaf", (): void => {
     maxObservationRows: 250_000,
     maxRefinements: 0,
   };
-  const fitted: IAutoMovieRecoveryChartLeafFit.IResult = fitRecoveryChartLeaf(input);
+  const result = fitRecoveryChartLeaf(input);
+  assert.ok(result.success);
+  const fitted: IAutoMovieRecoveryChartLeafFit.IResult = result.value;
   const owner = createRecoveryChartBoundary({ toleranceMm: 1e-4, maxSpans: 4, cornerDegrees: 45 });
   const boundaries: IAutoMovieRecoveryChartBoundary.IFittedBoundary[] = sides.map(([a, b]) =>
-    owner.get([`v${a}`, `v${b}`], [verticesMm[a], verticesMm[b]]));
+    requireRecoveryValue(owner.get([`v${a}`, `v${b}`], [verticesMm[a], verticesMm[b]])));
   const chart: IAutoMovieRecoveryChartLeafAssembly.IChartsItem = {
     name: "square",
     controlsMm: fitted.controlsMm,
@@ -51,7 +54,7 @@ describe("assembleRecoveryChartLeaf", (): void => {
   };
 
   test("binds every outer edge to one canonical span authority per side", (): void => {
-    const result = assembleRecoveryChartLeaf([chart]);
+    const result: IAutoMovieRecoveryChartLeafAssembly.IResult = requireRecoveryValue(assembleRecoveryChartLeaf([chart]));
     assert.deepEqual(result.patches, fitted.patches.map((p) => ({ id: p.id, controlIds: [...p.controlIds] })));
     const outer = result.boundaryAuthorities.filter((a): boolean => !a.id.startsWith("square.master."));
     assert.deepEqual(outer.map((a) => a.id).sort(), boundaries.map((b) => `${b.id}.span.0`).sort());
@@ -70,9 +73,12 @@ describe("assembleRecoveryChartLeaf", (): void => {
 
   test("refuses an outer leaf whose master crosses a canonical knot", (): void => {
     const split = { ...boundaries[0], knots: [0, 0.4, 1], canonicalKnots: [0, 0.4, 1] };
-    assert.throws(
-      () => assembleRecoveryChartLeaf([{ ...chart, boundaries: [split, ...boundaries.slice(1)] }]),
-      /crosses a canonical cubic knot/u,
-    );
+    const rejected: ReturnType<typeof assembleRecoveryChartLeaf> = assembleRecoveryChartLeaf([
+      { ...chart, boundaries: [split, ...boundaries.slice(1)] },
+    ]);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]?.path ?? "", /^\$input\.charts\[0\]\.leafLayout\.edges\[\d+\]$/u);
+    assert.match(rejected.errors[0]?.reason ?? "", /crosses a canonical cubic knot/u);
   });
 });

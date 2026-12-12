@@ -106,6 +106,8 @@ export namespace IAutoMoviePhysicalBalance {
     /**
      * Positive finite downward acceleration magnitude in metres per second
      * squared.
+     *
+     * @exclusiveMinimum 0
      */
     gravity: number;
 
@@ -130,6 +132,8 @@ export namespace IAutoMoviePhysicalBalance {
     /**
      * Positive finite maximum horizontal endpoint travel in metres; invalid
      * limits throw.
+     *
+     * @exclusiveMinimum 0
      */
     maximumStep: number;
 

@@ -23,8 +23,9 @@ export interface IAutoMovieRenderWaterBody {
    * When present it is authoritative and {@link cells} and {@link particles} are
    * ignored: the grid states the cell count exactly and the emitters state the
    * particle cap, so a number derived from the record cannot drift from the
-   * record the way a hand-copied one does. It also carries the drawn free
-   * surface, one vertex per cell, into the geometry metrics.
+   * record the way a hand-copied one does. The active surface uses a vertex
+   * per grid corner and at most two triangles per nonsolid cell. A grid with
+   * no nonsolid cell has no surface draw or surface material cost.
    */
   domain: IAutoMovieFluidDomain | null;
 

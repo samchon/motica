@@ -1,5 +1,6 @@
+import type { IAutoMoviePlacedPixelsError, IAutoMovieResult } from "@automovie/interface";
+import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import type { ICameraOcclusionLease } from "./ICameraOcclusionLease";
-import type { ICameraOcclusionPixelMeasurement } from "./ICameraOcclusionPixelMeasurement";
 import type { ICameraOcclusionScratch } from "./ICameraOcclusionScratch";
 import type { IRenderCameraOcclusionMasksProps } from "./IRenderCameraOcclusionMasksProps";
 import { renderMasks } from "./renderMasks";
@@ -21,11 +22,11 @@ import { withCameraOcclusionScratch } from "./withCameraOcclusionScratch";
 export function renderCameraOcclusionMasks(
   props: IRenderCameraOcclusionMasksProps,
   lease?: ICameraOcclusionLease,
-): ICameraOcclusionPixelMeasurement {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels, IAutoMoviePlacedPixelsError, null> {
   return lease !== undefined && lease.renderer === props.renderer
     ? renderMasks(props, lease.scratch)
     : withCameraOcclusionScratch(
-        (owned: ICameraOcclusionScratch): ICameraOcclusionPixelMeasurement =>
+        (owned: ICameraOcclusionScratch): IAutoMovieResult<AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels, IAutoMoviePlacedPixelsError, null> =>
           renderMasks(props, owned),
       );
 }

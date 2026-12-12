@@ -1,14 +1,14 @@
 import type {
   AutoMovieMotionHumanChannel,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanLayer,
   IAutoMovieMotionHumanLayerWholeFilm,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
-  IAutoMovieMotionHumanRefusal,
   IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { findHumanAnchor } from "../action-placement";
 import { FADE as HUMAN_SEGMENT_CLOCK_FADE } from "../action-placement/human-segment-clock/FADE";
 import { readHumanLayerAction } from "../performance-cues/readHumanLayerAction";
@@ -18,6 +18,8 @@ import { createHumanLayerInstants } from "./createHumanLayerInstants";
 import { findHumanLayer } from "./findHumanLayer";
 import { prepareHumanRamp } from "./prepareHumanRamp";
 import { readHumanPerformanceInstant } from "./readHumanPerformanceInstant";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /**
  * Place a layer and refuse overlap with held channels. A whole-film track
@@ -29,16 +31,23 @@ export function prepareHumanLayerWindow(
   scheduled:
     | IAutoMovieMotionHumanLayer.IScheduled
     | IAutoMovieMotionHumanLayerWholeFilm,
-): IAutoMovieMotionHumanSegment.ILayered {
+): IAutoMovieResult<IAutoMovieMotionHumanSegment.ILayered, IAutoMovieMotionError, null> {
   const wholeFilm: boolean = scheduled.type === "wholeFilm";
-  const start: number =
-    scheduled.start === undefined
-      ? 0
-      : readHumanPerformanceInstant(self, scheduled.start);
-  const end: number =
-    scheduled.end === undefined
-      ? self.schedule.end
-      : readHumanPerformanceInstant(self, scheduled.end);
+  const from = readHumanPerformanceInstant(self, scheduled.start ?? 0);
+  const to = readHumanPerformanceInstant(self, scheduled.end ?? self.schedule.end);
+  const subject: string = person.performer.subject;
+  const errors: IAutoMovieMotionError[] = [];
+  for (const boundary of [from, to])
+    if (!boundary.success)
+      for (const finding of boundary.errors)
+        errors.push({
+          ...finding,
+          performer: subject,
+          location: { ...finding.location, subject },
+        });
+  if (!from.success || !to.success) return { success: false, value: null, errors };
+  const start: number = from.value;
+  const end: number = to.value;
   const layer: IAutoMovieMotionHumanLayer =
     scheduled.type === "factory"
       ? scheduled.factory({ start: start, end: end })
@@ -46,21 +55,21 @@ export function prepareHumanLayerWindow(
         ? scheduled.layer({ start: start, end: end })
         : scheduled.layer;
   function located(
-    refusal: IAutoMovieMotionHumanRefusal.IProps,
-  ): IAutoMovieMotionHumanRefusal {
-    return new AutoMovieMotionHumanRefusal({
-      performer: person.performer.subject,
+    refusal: IHumanMotionAbortProps,
+  ): IAutoMovieMotionError {
+    return toHumanMotionError({
+      performer: subject,
       ...refusal,
-    });
+    }, start, person.initial.root);
   }
   if (end <= start)
-    throw located({
+    return { success: false, value: null, errors: [located({
       kind: "parameter",
       axis: "layers",
       value: layer.name,
       reason: `the layer ${layer.name} would run from ${start.toFixed(2)} s to ${end.toFixed(2)} s`,
       fix: "end the layer after it starts",
-    });
+    })] };
   const fade: number = Math.min(
     scheduled.fade ?? (wholeFilm ? 0 : HUMAN_SEGMENT_CLOCK_FADE),
     (end - start) / 2,
@@ -98,27 +107,29 @@ export function prepareHumanLayerWindow(
         segment.offset + contact.end * D,
       );
       if (taken.length !== 0 && until > since + 1e-9)
-        throw located({
+        errors.push(located({
           kind: "channel",
           axis: "layers",
           value: layer.name,
           reason: `the layer ${layer.name} writes ${taken.join(", ")}, which ${segment.name} holds by a ${contact.kind} of the ${contact.part} from ${since.toFixed(2)} s to ${until.toFixed(2)} s`,
           fix: "end the layer before that contact or start it after, or use a layer that leaves that limb alone",
-        });
+        }));
     }
   }
   if (scheduled.anchor !== undefined) {
     if (findHumanAnchor(self, scheduled.anchor) !== undefined)
-      throw located({
+      errors.push(located({
         kind: "parameter",
         axis: "layers",
         value: scheduled.anchor,
         reason: `the layer anchor ${scheduled.anchor} is also the anchor of an action, so an instant of that name would be ambiguous`,
         fix: "give the layer a name no action is anchored under",
-      });
-    findHumanLayer(self, scheduled.anchor)!.cues =
-      createHumanLayerInstants(start, end, scheduled.fade);
+      }));
+    if (errors.length === 0)
+      findHumanLayer(self, scheduled.anchor)!.cues =
+        createHumanLayerInstants(start, end, scheduled.fade);
   }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const part: IAutoMovieMotionHumanPreparedPart = layer.prepare(
     {
       ...person.layer,
@@ -138,13 +149,13 @@ export function prepareHumanLayerWindow(
     },
     { start: start, end: end },
   );
-  if (part.tracks.length === 0) return { layer, start, end, fade, part };
+  if (part.tracks.length === 0) return { success: true, value: { layer, start, end, fade, part } };
   const mask: ReturnType<typeof prepareHumanRamp> = prepareHumanRamp(
     start,
     end,
     fade,
   );
-  return {
+  return { success: true, value: {
     layer,
     start: start,
     end: end,
@@ -170,5 +181,5 @@ export function prepareHumanLayerWindow(
         },
       ),
     },
-  };
+  } };
 }

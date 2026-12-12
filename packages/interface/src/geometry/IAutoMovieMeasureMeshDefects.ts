@@ -41,6 +41,8 @@ export namespace IAutoMovieMeasureMeshDefects {
     /**
      * Positive finite lattice cells per coordinate unit. Omission uses 1e9,
      * corresponding to a nanometre grid for metre positions.
+     *
+     * @exclusiveMinimum 0
      */
     weld?: number;
 
@@ -51,6 +53,8 @@ export namespace IAutoMovieMeasureMeshDefects {
      * For three distinct lattice cells, the threshold compares against the
      * longest stored edge divided by its altitude. Collinear stored corners
      * yield an infinite aspect.
+     *
+     * @exclusiveMinimum 0
      */
     sliver?: number;
   }

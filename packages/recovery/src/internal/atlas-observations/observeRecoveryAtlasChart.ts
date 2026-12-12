@@ -7,9 +7,11 @@ import type {
   IAutoMovieRecoveryChartInventory,
   IAutoMovieRecoveryDiskChart,
   IAutoMovieRecoveryEventRegion,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMultiBoundaryChart,
   IAutoMovieRecoveryPendingChartObservation,
   IAutoMovieRecoverySourceComponent,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -22,6 +24,7 @@ import {
   prepareRecoveryAnnularChart,
 } from "../chart-topology/prepareRecoveryAnnularChart";
 import { prepareRecoveryDiskChart } from "../chart-topology/prepareRecoveryDiskChart";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import type { IRecoveryPreparedChartBatchItem } from "./IRecoveryPreparedChartBatchItem";
 
 /**
@@ -30,7 +33,7 @@ import type { IRecoveryPreparedChartBatchItem } from "./IRecoveryPreparedChartBa
  */
 export function observeRecoveryAtlasChart(
   context: IAutoMovieRecoveryAtlasObservationChart.IContext,
-): void {
+): IAutoMovieResult<null, IAutoMovieRecoveryError.IAdmission> {
   let {
     positions,
     triangles,
@@ -101,10 +104,8 @@ export function observeRecoveryAtlasChart(
   let diskConstruction: IRecoveryAtlasObservationChartDiskConstruction | null =
     null;
   if (annular) {
-    const cycles: IRecoveryAtlasObservationChartCycle[] = component.cycles.map(
-      (
-        cycle: (typeof component.cycles)[number],
-      ): { side: "before" | "after"; nodes: number[] } => {
+    const cycles: IRecoveryAtlasObservationChartCycle[] = [];
+    for (const [index, cycle] of component.cycles.entries()) {
         const labels: Set<string> = new Set(
           cycle.occurrences.map(
             (row: (typeof cycle.occurrences)[number]): string =>
@@ -115,15 +116,14 @@ export function observeRecoveryAtlasChart(
           labels.size !== 1 ||
           (!labels.has("before") && !labels.has("after"))
         )
-          throw new Error(
-            "An ordinary annulus requires one complete boundary on each cut plane",
-          );
-        return {
+          return refuseRecoveryAdmission(`$input.component.cycles[${index}]`, [...labels],
+            "One complete boundary cycle on either cut plane.", "An ordinary annulus requires one complete boundary on each cut plane",
+            "Keep the registered lower and upper cut cycles distinct.");
+        cycles.push({
           side: labels.has("before") ? "before" : "after",
           nodes: cycle.nodes.map((id: string): number => slots.get(id)!),
-        };
-      },
-    );
+        });
+    }
     const before: (typeof cycles)[number] | undefined = cycles.find(
       (cycle: (typeof cycles)[number]): boolean => cycle.side === "before",
     ),
@@ -131,10 +131,10 @@ export function observeRecoveryAtlasChart(
         (cycle: (typeof cycles)[number]): boolean => cycle.side === "after",
       );
     if (!before || !after)
-      throw new Error(
-        "An annulus must join distinct lower and upper cut cycles",
-      );
-    const cut: IAutoMovieRecoveryAnnularChartPreparation.IResult =
+      return refuseRecoveryAdmission("$input.component.cycles", cycles.map(({ side }): string => side),
+        "A lower and an upper source boundary.", "An annulus must join distinct lower and upper cut cycles",
+        "Supply the two boundaries on opposite cut planes.");
+    const prepared: ReturnType<typeof prepareRecoveryAnnularChart> =
       prepareRecoveryAnnularChart({
         verticesMm: positions,
         triangles,
@@ -142,6 +142,8 @@ export function observeRecoveryAtlasChart(
         before: before.nodes,
         after: after.nodes,
       });
+    if (!prepared.success) return prepared;
+    const cut: IAutoMovieRecoveryAnnularChartPreparation.IResult = prepared.value;
     positions = cut.verticesMm;
     triangles = cut.triangles;
     keys = cut.vertexKeys;
@@ -182,8 +184,10 @@ export function observeRecoveryAtlasChart(
     });
     sides = disk.sides;
     insertions = disk.insertedBoundaryVertices;
-    const refined: IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult =
+    const refinement: ReturnType<typeof refineRecoveryChartBoundaryChords> =
       refineRecoveryChartBoundaryChords(disk);
+    if (!refinement.success) return refinement;
+    const refined: IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult = refinement.value;
     positions = refined.verticesMm;
     triangles = refined.triangles;
     keys = refined.vertexKeys;
@@ -222,7 +226,7 @@ export function observeRecoveryAtlasChart(
       sourceFaces: component.faces,
       reason: "inventory-only-candidate-not-fitted",
     });
-    return;
+    return { success: true, value: null };
   }
   pending.push({
     chart: {
@@ -258,6 +262,7 @@ export function observeRecoveryAtlasChart(
     externalBoundaryAuthorityQualified: !generalDisk,
     outcomes,
   });
+  return { success: true, value: null };
 }
 
 interface IRecoveryAtlasObservationChartSeam {

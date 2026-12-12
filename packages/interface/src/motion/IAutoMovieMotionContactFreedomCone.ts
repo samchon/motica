@@ -17,12 +17,18 @@ export interface IAutoMovieMotionContactFreedomCone {
   /** The site's line, the cone's axis. The contact lies on it. */
   axis: IAutoMovieVector3;
 
-  /** The least angle of the line from `axis`, degrees, at least 0. */
+  /**
+   * The least angle of the line from `axis`, degrees, at least 0.
+   *
+   * @minimum 0
+   */
   from: number;
 
   /**
    * The greatest angle of the line from `axis`, degrees, at least `from`
    * and at most 180.
+   *
+   * @maximum 180
    */
   to: number;
 }

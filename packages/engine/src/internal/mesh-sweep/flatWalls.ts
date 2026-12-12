@@ -4,14 +4,15 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { emptyMeshTarget } from "../mesh-building/emptyMeshTarget";
+import { pushFlatTriangle } from "../mesh-building/pushFlatTriangle";
 import type { ISweepMeshRing } from "./ISweepMeshRing";
 import { ringGap } from "./ringGap";
 
 /** Build walls whose triangles own their corners and plane normals. */
 export function flatWalls(rings: ISweepMeshRing[]): IAutoMovieMesh {
   const target: IAutoMovieMeshTarget =
-    AutoMovieEngineGeometry.emptyMeshTarget();
+    emptyMeshTarget();
   for (const span of rings[0]!.plan.rings)
     for (let leg: number = 0; leg + 1 < rings.length; ++leg) {
       const near: ISweepMeshRing = rings[leg]!;
@@ -31,12 +32,12 @@ export function flatWalls(rings: ISweepMeshRing[]): IAutoMovieMesh {
           [near.points[tail]!, nearAround + nearLength, near.along],
           [far.points[tail]!, farAround + farLength, far.along],
         ];
-        AutoMovieEngineGeometry.pushFlatTriangle(target, [
+        pushFlatTriangle(target, [
           corners[0]!,
           corners[1]!,
           corners[2]!,
         ]);
-        AutoMovieEngineGeometry.pushFlatTriangle(target, [
+        pushFlatTriangle(target, [
           corners[0]!,
           corners[2]!,
           corners[3]!,

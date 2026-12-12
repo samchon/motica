@@ -38,6 +38,8 @@ export interface IAutoMovieActionBase {
    * `compilePerformance` concatenates the synthesized clip that many times, so
    * the motion runs `repeat` clip lengths, while `performShot`'s span and
    * overlap checks read only `start + duration`.
+   *
+   * @exclusiveMinimum 0
    */
   repeat?: number;
 

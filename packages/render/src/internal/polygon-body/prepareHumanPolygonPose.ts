@@ -80,13 +80,8 @@ export function prepareHumanPolygonPose(
       placement.position;
     const rotation: IAutoMovieHumanBonePlacement["rotation"] =
       placement.rotation;
-    const px: number = position[0];
-    const py: number = position[1];
-    const pz: number = position[2];
-    const qx: number = rotation[0];
-    const qy: number = rotation[1];
-    const qz: number = rotation[2];
-    const qw: number = rotation[3];
+    const { x: px, y: py, z: pz } = position;
+    const { x: qx, y: qy, z: qz, w: qw } = rotation;
     const fx: number = flattened
       ? px - (compression / 2) * (1 - 2 * (qy * qy + qz * qz))
       : px;

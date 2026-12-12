@@ -11,6 +11,10 @@ export interface IAutoMovieFootContactWindow {
   /** Inclusive finite end in seconds, strictly greater than start. */
   end: number;
 
-  /** Finite nonnegative horizontal speed in metres/second; omitted means 0.02. */
+  /**
+   * Finite nonnegative horizontal speed in metres/second; omitted means 0.02.
+   *
+   * @minimum 0
+   */
   maxHorizontalSpeed?: number;
 }

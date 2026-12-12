@@ -1,8 +1,8 @@
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeCarryBasket } from "../../props/AutoMovieArchetypeCarryBasket";
-import { AutoMovieArchetypeServingTray } from "../../props/AutoMovieArchetypeServingTray";
 import { AutoMovieArchetypeTray } from "../../props/AutoMovieArchetypeTray";
-import { admitVariantOption } from "./admitVariantOption";
+import { servingTrayTrayConstruction } from "../tableware-geometry/servingTrayTrayConstruction";
+import { basketTrayConstruction } from "../tableware-geometry/basketTrayConstruction";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /**
  * Replay a saved tray variant with the original dimensions, identifier and
@@ -11,50 +11,23 @@ import { admitVariantOption } from "./admitVariantOption";
 export function createTrayArchetype(
   params: AutoMovieArchetypeTray.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTray.Affordance,
   AutoMovieArchetypeTray.Dimension
 > {
-  const kind: AutoMovieArchetypeTray.Kind = params.kind;
-
-  // Saved inputs are a wider record. The selected producer checks them with its own draw.
-  // The saved input spans every variant, so each variant narrows its own kind
-  // and model against the lists it makes before it draws.
-  const variants: Readonly<
-    Record<
-      AutoMovieArchetypeTray.Kind,
-      (
-        params: AutoMovieArchetypeTray.IParams,
-        seed?: number,
-      ) => AutoMovieArchetype<
-        AutoMovieArchetypeTray.Affordance,
-        AutoMovieArchetypeTray.Dimension
-      >
-    >
-  > = {
-    tray: (p, s) =>
-      AutoMovieArchetypeServingTray.create(
-        {
-          ...p,
-          model: admitVariantOption("tray", "model", p.model, [
-            "smorling",
-            "grilltider",
-            "smula",
-          ] as const),
-        },
-        s,
-      ),
-    basket: (p, s) =>
-      AutoMovieArchetypeCarryBasket.create(
-        {
-          ...p,
-          model: admitVariantOption("tray", "model", p.model, [
-            "risatorp25",
-            "risatorp42",
-          ] as const),
-        },
-        s,
-      ),
-  };
-  return variants[kind](params, seed);
+  const kind = params.kind;
+  if (!Object.hasOwn(PRODUCERS, kind))
+    return refuseArchetypeVariant("tray", "kind", kind, PRODUCERS);
+  return PRODUCERS[kind](params, seed);
 }
+
+const PRODUCERS: Readonly<Record<
+  AutoMovieArchetypeTray.Kind,
+  (params: AutoMovieArchetypeTray.IParams, seed?: number) => AutoMovieArchetype.IConstruction<
+    AutoMovieArchetypeTray.Affordance,
+    AutoMovieArchetypeTray.Dimension
+  >
+>> = {
+  tray: servingTrayTrayConstruction,
+  basket: basketTrayConstruction,
+};

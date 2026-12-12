@@ -15,7 +15,7 @@ import { AutoMovieMotionHumanBody } from "../../body/AutoMovieMotionHumanBody";
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { prepareHumanFootSockets } from "../../internal/foot-support/prepareHumanFootSockets";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
 
@@ -56,7 +56,7 @@ export function standCases(
     chain = chain === undefined ? one : chain.with(one);
   });
   const performance: IAutoMovieMotionHumanPerformance.IView =
-    new AutoMovieMotionHumanPerformance({
+    requireCapturePerformance({
       seed: "stand",
       performers: bodies.map((body: IAutoMovieMotionHumanBody, i: number) => ({
         subject: `s${i}`,

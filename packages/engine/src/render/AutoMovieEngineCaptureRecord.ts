@@ -1,7 +1,10 @@
 import type {
+  IAutoMovieCaptureObservationError,
   IAutoMovieCaptureRecord,
   IAutoMovieDeliveryContentAudit,
+  IAutoMovieCaptureClockError,
   IAutoMovieInspectionPick,
+  IAutoMovieResult,
   IAutoMovieRetainedWorldRootComparison,
 } from "@automovie/interface";
 
@@ -105,12 +108,12 @@ export namespace AutoMovieEngineCaptureRecord {
   }
 
   /** An exact decoder clock or the reason none is available. */
-  export type IRetainedVideoClock = IExactClock | IUnusableClock;
+  export type IRetainedVideoClock = IAutoMovieResult<IExactClock, IAutoMovieCaptureClockError, IUnusableClock>;
 
   /** Presentation timestamps bound to one file and stream. */
   export interface IExactClock {
     /** The extraction recorded every selected frame's ticks. */
-    readonly success: true;
+    readonly type: "exact";
 
     /** SHA-256 of the decoded file. */
     readonly fileSha256: string;
@@ -128,7 +131,7 @@ export namespace AutoMovieEngineCaptureRecord {
   /** A decoded record whose clock cannot address its frames. */
   export interface IUnusableClock {
     /** No exact clock is available. */
-    readonly success: false;
+    readonly type: "unusable";
 
     /** The clock is absent, or names an invalid or repeated frame. */
     readonly reason: "missing" | "invalid-frame";
@@ -158,7 +161,7 @@ export namespace AutoMovieEngineCaptureRecord {
    */
   export function observe(
     value: unknown,
-  ): IAutoMovieCaptureRecord.IObservation {
+  ): IAutoMovieResult<IAutoMovieCaptureRecord.IObserved, IAutoMovieCaptureObservationError, null> {
     return readCaptureObservation(value);
   }
 }

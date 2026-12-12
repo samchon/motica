@@ -5,29 +5,32 @@ import type * as Playwright from "playwright-core";
 
 import type { AutoMovieCliReviewTypes } from "../../review/AutoMovieCliReviewTypes";
 import { loadProductionDependency } from "../production/imports/loadProductionDependency";
+import { formatCount } from "../text/formatCount";
 import { readReviewOptions } from "./readReviewOptions";
 import { recordReviewPlayback } from "./recordReviewPlayback";
 import { reviewPublishedFile } from "./reviewPublishedFile";
 
-/** Dispatch the requested production review operation. */
+/**
+ * Run `automovie review` in a production, recording inspector playback or
+ * marking and reopening a file-bound observation.
+ *
+ * Options are read by the production's `AutoMovieRenderCapture.readArguments`
+ * and admitted by `readReviewOptions`. Inspector mode records with
+ * `recordReviewPlayback` and the production's `playwright-core`; the video and
+ * `playback.json`, holding the video's path, the time readings and the page's
+ * script errors, go into `--out` or `media/automovie/review`, and the command
+ * prints the video and the number of errors. File mode creates, rebinds or
+ * replays a mark with `reviewPublishedFile`.
+ *
+ * @param props The production folder, the command's arguments and the
+ *   environment.
+ * @returns 1 when the recorded page reported a script error, else 0; a file
+ *   mark or replay resolves to 0 once it succeeds.
+ */
 export async function runReviewCommand(
   props: AutoMovieCliReviewTypes.ReviewProps,
 ): Promise<number> {
-  /**
-   * Run `automovie review` in a production, recording Inspector playback or
-   * marking and reopening a file-bound observation.
-   *
-   * Options are read by `readCaptureArguments` and admitted by
-   * `readReviewOptions`. The recording is
-   * `recordReviewPlayback` with
-   * the production's `playwright-core`; it and `playback.json`, holding the time
-   * readings and the page's script errors, go into `--out` or
-   * `media/automovie/review`. It prints the video and the number of errors and
-   * resolves to 1 when the page reported a script error. File mode delegates to
-   * the published-file review host and resolves to 0 after the mark or replay
-   * succeeds.
-   */
-  const { root } = props;
+  const { root }: AutoMovieCliReviewTypes.ReviewProps = props;
   const render: typeof Render = loadProductionDependency<typeof Render>(
     root,
     "@automovie/render",
@@ -69,7 +72,7 @@ async function reviewInspector(
     JSON.stringify(recorded, null, 2),
   );
   process.stdout.write(
-    `review: ${recorded.video}\n${recorded.errors.length} page errors\n`,
+    `review: ${recorded.video}\n${formatCount(recorded.errors.length, "page error")}\n`,
   );
   return recorded.errors.length === 0 ? 0 : 1;
 }

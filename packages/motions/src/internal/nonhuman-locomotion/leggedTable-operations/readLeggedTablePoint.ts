@@ -1,7 +1,7 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
+  IAutoMovieErrorRange,
   IAutoMovieGaitTable,
-  IAutoMovieMotionLegged,
 } from "@automovie/interface";
 
 import type { ILeggedTableReading } from "./ILeggedTableReading";
@@ -30,8 +30,8 @@ export function readLeggedTablePoint<Gait extends string, Effector extends strin
   if (rule.type === "mass")
     return rule.speed * (reading.mass! / rule.mass) ** rule.exponent;
   if (rule.type === "speed") return rule.speed * reading.scale;
-  const a: IAutoMovieMotionLegged.IRange = readLeggedTableRange(reading, low);
-  const b: IAutoMovieMotionLegged.IRange = readLeggedTableRange(reading, high);
+  const a: IAutoMovieErrorRange = readLeggedTableRange(reading, low);
+  const b: IAutoMovieErrorRange = readLeggedTableRange(reading, high);
   return (
     (Math.max(a.minimum!, b.minimum!) + Math.min(a.maximum!, b.maximum!)) / 2
   );

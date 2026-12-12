@@ -23,7 +23,12 @@ export namespace IAutoMovieMotionWarp {
      */
     translation?: IAutoMovieVector3;
 
-    /** The rotation weight in [0, 1]; 1 when absent. */
+    /**
+     * The rotation weight in [0, 1]; 1 when absent.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     rotation?: number;
 
     /**
@@ -35,6 +40,8 @@ export namespace IAutoMovieMotionWarp {
     /**
      * How much faster than the translation the turn completes, at least 1: a
      * rate of 2 finishes the turn halfway through the window. 1 when absent.
+     *
+     * @minimum 1
      */
     rotationRate?: number;
   }

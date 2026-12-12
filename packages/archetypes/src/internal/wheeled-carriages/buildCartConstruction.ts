@@ -1,10 +1,11 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
-import type { ICartBuild } from "./ICartBuild";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import type { CartBuild } from "./CartBuild";
 import type { ICartConstructionModel } from "./ICartConstructionModel";
-import type { ICartHarnessFit } from "./ICartHarnessFit";
 import { fitCartModels } from "./fitCartModels";
 
 /**
@@ -17,18 +18,20 @@ export function buildCartConstruction(
   kind: AutoMovieArchetypeCart.Kind,
   params: Omit<AutoMovieArchetypeCart.IParams, "kind">,
   seed: number | undefined,
-  build: ICartBuild,
-  fit?: ICartHarnessFit,
-): AutoMovieArchetype<
+  build: CartBuild,
+  fit?: (draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCart.Dimension>) => void,
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCart.Affordance,
   AutoMovieArchetypeCart.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCart.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeCart.Dimension>(
       "cart",
       AutoMovieArchetypeCart.UNITS,
       seed,
       params,
+      errors,
     );
   const model: ICartConstructionModel =
     draw.model<AutoMovieArchetypeCart.Model>(
@@ -46,13 +49,14 @@ export function buildCartConstruction(
     params.castor,
     AutoMovieArchetypeCart.MODELS.castors[kind],
   );
-  draw.model<AutoMovieArchetypeCart.Shaft>(
-    "shaft",
-    params.shaft,
-    model.name === undefined
-      ? undefined
-      : AutoMovieArchetypeCart.MODELS.shafts[model.name],
-  );
+  if (model.name !== undefined || params.model === undefined)
+    draw.model<AutoMovieArchetypeCart.Shaft>(
+      "shaft",
+      params.shaft,
+      model.name === undefined
+        ? undefined
+        : AutoMovieArchetypeCart.MODELS.shafts[model.name],
+    );
   draw.dimensions(
     {
       ...AutoMovieArchetypeCart.BANDS[kind],
@@ -62,6 +66,7 @@ export function buildCartConstruction(
     },
     AutoMovieArchetypeCart.BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   fit?.(draw);
   const d: Partial<Record<AutoMovieArchetypeCart.Dimension, number>> = {
     ...draw.values,
@@ -77,5 +82,5 @@ export function buildCartConstruction(
     draw,
   });
   build(builder, d);
-  return builder.build(d.mass!, AutoMovieArchetypeCart.RESTS[kind]);
+  return { success: true, value: builder.build(d.mass!, AutoMovieArchetypeCart.RESTS[kind]) };
 }

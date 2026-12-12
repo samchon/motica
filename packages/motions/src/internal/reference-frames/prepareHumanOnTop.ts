@@ -5,6 +5,8 @@ import {
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFrame,
@@ -24,9 +26,10 @@ import { readHumanFrameProp } from "./readHumanFrameProp";
 export function prepareHumanOnTop(
   context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "prop">,
   props: IAutoMovieMotionHumanFrame.IOnTopProps,
-): (query: IAutoMovieMotionHumanFrame.IOnTopQuery) => boolean {
+): (query: IAutoMovieMotionHumanFrame.IOnTopQuery) => IAutoMovieResult<boolean, IAutoMovieMotionError, boolean | null> {
+  type Read = (query: IAutoMovieMotionHumanFrame.IOnTopQuery) => IAutoMovieResult<boolean, IAutoMovieMotionError, boolean | null>;
   const id: string = props.site ?? "surface";
-  const bind = prepareFirstHumanBinding(() => {
+  const bind: () => Read | undefined = prepareFirstHumanBinding((): Read | undefined => {
     const reader: IAutoMovieMotionHumanPropReader | undefined =
       readHumanFrameProp(context, props.prop);
     const surface: IAutoMovieAffordance | undefined =
@@ -36,9 +39,7 @@ export function prepareHumanOnTop(
       position: surface.frame.translation,
       rotation: surface.frame.rotation,
     };
-    const frame = reader.prepareSite?.(id) ??
-      ((film: number): IAutoMovieRigidTransform =>
-        AutoMovieEngineRigidTransform.prepareCompose(reader.frame(film))(local));
+    const frame: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined = reader.prepareSite?.(id);
     const outline: readonly IAutoMoviePlanarPoint[] | undefined =
       humanMaterialContactPerimeter(surface)?.map((point) => ({ x: point.x, y: point.z }));
     // vault.ts at 2c653dcd24ccf875a80650c74d3017e8d8fe2265 treats each unstated
@@ -49,18 +50,27 @@ export function prepareHumanOnTop(
     const halfDepth: number = surface.depth === undefined
       ? Infinity
       : (surface.depth * surface.frame.scale.z) / 2;
-    return (query: IAutoMovieMotionHumanFrame.IOnTopQuery): boolean => {
-      const top: IAutoMovieRigidTransform = frame(context.offset + query.time);
-      const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(top.rotation, UP);
-      if (up.y < HUMAN_ON_TOP_LEVEL) return false;
-      const point: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(
-        AutoMovieEngineRigidTransform.inverse(top),
-      )(query.point);
-      if (Math.abs(point.y) > AutoMovieEngineFilmTolerance.REFINEMENT) return false;
-      return outline === undefined
-        ? Math.abs(point.x) <= halfWidth && Math.abs(point.z) <= halfDepth
-        : AutoMovieEnginePlanarGeometry.pointInPolygon({ x: point.x, y: point.z }, outline);
+    return (query: IAutoMovieMotionHumanFrame.IOnTopQuery): ReturnType<Read> => {
+      const film: number = context.offset + query.time;
+      const placed: ReturnType<NonNullable<typeof frame>> | undefined = frame?.(film);
+      if (placed?.value === null && !placed.success) return { ...placed, value: null };
+      const top: IAutoMovieRigidTransform = placed?.value ??
+        AutoMovieEngineRigidTransform.prepareCompose(reader.frame(film))(local);
+      function contains(): boolean {
+        const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(top.rotation, UP);
+        if (up.y < HUMAN_ON_TOP_LEVEL) return false;
+        const point: IAutoMovieVector3 = AutoMovieEngineRigidTransform.preparePoint(
+          AutoMovieEngineRigidTransform.inverse(top),
+        )(query.point);
+        if (Math.abs(point.y) > AutoMovieEngineFilmTolerance.REFINEMENT) return false;
+        return outline === undefined
+          ? Math.abs(point.x) <= halfWidth && Math.abs(point.z) <= halfDepth
+          : AutoMovieEnginePlanarGeometry.pointInPolygon({ x: point.x, y: point.z }, outline);
+      }
+      const value: boolean = contains();
+      return placed === undefined ? { success: true, value } : { ...placed, value };
     };
   });
-  return (query) => bind()?.(query) ?? false;
+  return (query: IAutoMovieMotionHumanFrame.IOnTopQuery): ReturnType<Read> =>
+    bind()?.(query) ?? { success: true, value: false };
 }

@@ -19,6 +19,8 @@ export interface IAutoMovieConvexSpaceCell {
    * At least four world-space planes with finite, non-zero normals and finite
    * offsets; a point is inside when `dot(normal, point) <= offset` holds for
    * every plane, so a point on a plane counts as inside.
+   *
+   * @minItems 4
    */
   planes: IAutoMovieHalfSpacePlane[];
 }

@@ -1,7 +1,7 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeForestAxe } from "../../props/AutoMovieArchetypeForestAxe";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { buildForestAxe } from "./buildForestAxe";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
 
@@ -12,19 +12,17 @@ export function createForestAxeArchetype(
     "id" | "length" | "edge" | "headLength" | "headMass" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeForestAxe.Affordance,
   AutoMovieArchetypeForestAxe.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"forestAxe", AutoMovieArchetypeForestAxe.Affordance> =
-    prepareLongImplementDraw<"forestAxe", AutoMovieArchetypeForestAxe.Affordance>(
-      "forestAxe",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"forestAxe", AutoMovieArchetypeForestAxe.Affordance>(
+    "forestAxe",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   buildForestAxe(builder, d);
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

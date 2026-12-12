@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDress,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanWardrobe } from "../../dressing/AutoMovieMotionHumanWardrobe";
@@ -11,7 +10,7 @@ import { prepareWardrobeHeadwear } from "./prepareWardrobeHeadwear";
 export function prepareWardrobeHeadwearItem(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWardrobe.IDressRow>,
   item: IAutoMovieMotionHumanDress.IParams["item"],
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareWardrobeHeadwear> {
   return prepareWardrobeHeadwear({
     ...context,
     params: { ...context.params, item },

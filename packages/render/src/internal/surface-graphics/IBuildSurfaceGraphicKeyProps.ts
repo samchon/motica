@@ -15,6 +15,9 @@ export interface IBuildSurfaceGraphicKeyProps {
    */
   graphic: IAutoMovieSurfaceGraphic;
 
+  /** Source address of the authored graphic. */
+  path: string;
+
   /**
    * Face width along the frame's `+X`, metres.
    */
@@ -39,7 +42,7 @@ export interface IBuildSurfaceGraphicKeyProps {
   /**
    * The decoded font for a text layer's explicit font id.
    */
-  font: (id: string) => IAutoMovieFont;
+  font: (id: string) => IAutoMovieFont | undefined;
 
   /**
    * The colour texture of a feed layer's own render target.

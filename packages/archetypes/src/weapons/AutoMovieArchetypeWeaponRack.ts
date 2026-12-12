@@ -26,14 +26,13 @@ export namespace AutoMovieArchetypeWeaponRack {
    * @param params The model and any dimension the author fixes.
    * @param seed The seed that picks the model left free and draws the mass
    *   inside its band; absent, the first model and the middle of the band.
-   * @returns The rack.
-   * @throws {AutoMovieArchetypeRefusal} For a model not read, a fixed mass
-   *   outside its band, or a fixed dimension the model gives.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeWeaponRack.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWeaponRack.Affordance,
     AutoMovieArchetypeWeaponRack.Dimension
   > {

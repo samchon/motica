@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
-import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { prepareHumanFlightRotation } from "../airborne-motion/prepareHumanFlightRotation";
+import type { IFlightRotationWindow } from "../airborne-motion/IFlightRotationWindow";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { flightPrepareRotate } from "./flightPrepareRotate";
 
 /**
  * Fly with somersaults and twists: leave, close into a shape, open and touch.
@@ -14,38 +16,20 @@ import { prepareHumanFlightRotation } from "../airborne-motion/prepareHumanFligh
 export function flightRotate<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IRotate<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  const start: number = props.phases.time(props.start);
-  const end: number = props.phases.time(props.end);
-  const turn: ReturnType<typeof prepareHumanFlightRotation> =
-    prepareHumanFlightRotation(context, props, {
-      start,
-      end,
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
+  const clock: IAutoMovieResult<IFlightRotationWindow, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): IFlightRotationWindow => ({
+      start: props.phases.time(props.start),
+      end: props.phases.time(props.end),
       ...(props.closed === undefined
         ? {}
         : { closed: props.phases.time(props.closed) }),
       ...(props.open === undefined
         ? {}
         : { open: props.phases.time(props.open) }),
-    });
-  return prepareHumanPart({
-    tracks: [{
-      type: "posture",
-      name: `flightRotate:${start}:${end}`,
-      slot: 0,
-      start,
-      end,
-      over: true,
-      channels: HUMAN_CHANNEL_ORDER,
-      driven: HUMAN_CHANNEL_ORDER,
-      read: turn.read,
-    }],
-    events: [
-      { name: "closed", time: turn.closed },
-      { name: "apex", time: turn.apex },
-      { name: "opened", time: turn.open },
-    ].sort((a, b): number => a.time - b.time),
-    ends: { kind: "airborne" },
-    flights: 1,
-  });
+    }));
+  if (!clock.success) return clock;
+  const prepared: ReturnType<typeof flightPrepareRotate> =
+    flightPrepareRotate(context, props, clock.value);
+  return prepared.success ? { ...prepared, value: prepared.value.part } : prepared;
 }

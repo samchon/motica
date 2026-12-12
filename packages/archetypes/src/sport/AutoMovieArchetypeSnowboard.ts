@@ -12,12 +12,12 @@ export namespace AutoMovieArchetypeSnowboard {
    *
    * @param params Optional scene id and mass in kilograms.
    * @param seed Draws the mass if the author leaves it open.
-   * @returns A board with a deck, binding sites and both edge markers.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSnowboard.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<AutoMovieArchetypeSnowboard.Affordance, "mass"> {
+  ): AutoMovieArchetype.IConstruction<AutoMovieArchetypeSnowboard.Affordance, "mass"> {
     return createSnowboardArchetype(params, seed);
   }
 

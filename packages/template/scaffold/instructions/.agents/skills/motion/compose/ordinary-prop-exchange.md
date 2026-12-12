@@ -128,7 +128,7 @@ pnpm exec automovie capture --module src/subjects.ts --subject ordinary-prop-exc
 
 Keep the camera and participant and prop identities across both windows. Check the carton's counter rest, the receiving grip and its entry into the next stand. Review the quiet lead-in at speed before deciding if the pause reads as deliberate.
 
-Try `passage: "withdraw"` to retain the carton with the giver during the hold. Try `passage: "receiver-unavailable"` to play the giver's lead-in and set-down with no decisive receiving witness. Record the usable interval and keep transfer pending. Run `prepareIndependentSetup(body)` separately to exercise an unrelated refusal without blocking the exchange.
+Try `passage: "withdraw"` to retain the carton with the giver during the hold. Try `passage: "receiver-unavailable"` to play the giver's lead-in and set-down with no decisive receiving witness. Record the usable interval and keep transfer pending. Run `prepareIndependentSetup(body)` separately and read the invalid `hold` parameter in its failed result's `errors`. The exchange remains available for review.
 
 Label people who only show layout. Include a new participant if they change reach, custody or visibility and recheck the affected window. For a camera comparison, frame the lift while letting the counter or an actor hide the set-down. The lift check can still pass. Ask the viewer what caused the transfer before disclosing the intended reading.
 

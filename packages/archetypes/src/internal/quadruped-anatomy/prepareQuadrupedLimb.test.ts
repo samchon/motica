@@ -2,8 +2,15 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IQuadrupedLimbPrepared } from "./IQuadrupedLimbPrepared";
 import { prepareQuadrupedLimb } from "./prepareQuadrupedLimb";
+
+const OWNER = { archetype: "horse", path: "$input.animal.limbs.leftFore" };
+
+function limb(source: readonly IAutoMovieVector3[], fore: boolean): IQuadrupedLimbPrepared {
+  return requireArchetypeFixture(prepareQuadrupedLimb(source, fore, undefined, OWNER));
+}
 
 /** Five sagittal controls hanging straight down, one link per `scale`. */
 function straight(scale: number): IAutoMovieVector3[] {
@@ -20,27 +27,27 @@ describe("QuadrupedLimb.prepare", (): void => {
   test("bands the reach from the upper link against the lower three", (): void => {
     // One upper link against a straight lower carriage of three spans their
     // difference to their sum: two to four link lengths.
-    assert.deepEqual(prepareQuadrupedLimb(straight(1), true).range(0), {
+    assert.deepEqual(limb(straight(1), true).range(0), {
       minimum: 2,
       maximum: 4,
     });
   });
 
   test("keeps the reach band at large and subnormal scales", (): void => {
-    const large = prepareQuadrupedLimb(straight(2.5e306), true).range(0);
+    const large = limb(straight(2.5e306), true).range(0);
     assert.ok(Math.abs(large.minimum / 5e306 - 1) <= 1e-15);
     assert.ok(Math.abs(large.maximum / 1e307 - 1) <= 1e-15);
-    assert.deepEqual(prepareQuadrupedLimb(straight(Number.MIN_VALUE), true).range(0), {
+    assert.deepEqual(limb(straight(Number.MIN_VALUE), true).range(0), {
       minimum: 2 * Number.MIN_VALUE,
       maximum: 4 * Number.MIN_VALUE,
     });
   });
 
   test("solves five controls that keep the root, the goal and every length", (): void => {
-    const limb: IQuadrupedLimbPrepared = prepareQuadrupedLimb(straight(1), true);
+    const prepared: IQuadrupedLimbPrepared = limb(straight(1), true);
     const root: IAutoMovieVector3 = { x: 0, y: 4, z: 0 };
     const goal: IAutoMovieVector3 = { x: 0, y: 4 - 3 * Math.cos(0.3), z: 3 * Math.sin(0.3) };
-    const solved: IAutoMovieVector3[] = limb.solve(root, goal, 10);
+    const solved: IAutoMovieVector3[] = prepared.solve(root, goal, 10);
     assert.equal(solved.length, 5);
     assert.deepEqual(solved[0], root);
     assert.deepEqual(solved[4], goal);
@@ -53,11 +60,11 @@ describe("QuadrupedLimb.prepare", (): void => {
   });
 
   test("refuses a goal outside the folded band", (): void => {
-    const limb: IQuadrupedLimbPrepared = prepareQuadrupedLimb(straight(1), true);
+    const prepared: IQuadrupedLimbPrepared = limb(straight(1), true);
     const root: IAutoMovieVector3 = { x: 0, y: 4, z: 0 };
     for (const y of [4 - 1.5, 4 - 4.5])
       assert.throws(
-        (): unknown => limb.solve(root, { x: 0, y, z: 0 }, 0),
+        (): unknown => prepared.solve(root, { x: 0, y, z: 0 }, 0),
         RangeError,
       );
   });
@@ -66,19 +73,23 @@ describe("QuadrupedLimb.prepare", (): void => {
     const points: IAutoMovieVector3[] = straight(1);
     const [root] = points;
     assert.ok(root !== undefined, "the limb has a root");
-    for (const source of [
-      points.slice(1),
-      [root, root, ...points.slice(2)],
-      points.map((point: IAutoMovieVector3, index: number): IAutoMovieVector3 =>
+    for (const [source, path, value] of [
+      [points.slice(1), OWNER.path, 4],
+      [[root, root, ...points.slice(2)], `${OWNER.path}[1]`, 0],
+      [points.map((point: IAutoMovieVector3, index: number): IAutoMovieVector3 =>
         index === 2 ? { ...point, x: 1e-6 } : point,
-      ),
-    ])
-      assert.throws((): unknown => prepareQuadrupedLimb(source, true), RangeError);
+      ), `${OWNER.path}[2].x`, 1e-6],
+    ] as const) {
+      const refused = prepareQuadrupedLimb(source, true, undefined, OWNER);
+      assert.ok(!refused.success);
+      assert.equal(refused.value, null);
+      assert.deepEqual(refused.errors.map((error) => [error.path, error.value]), [[path, value]]);
+    }
   });
 
   test("solves an oriented terminal from the endpoint less the last bar", (): void => {
-    const limb: IQuadrupedLimbPrepared = prepareQuadrupedLimb(straight(1), false);
-    const oriented = limb.oriented({ x: 0, y: -2, z: 0 });
+    const prepared: IQuadrupedLimbPrepared = limb(straight(1), false);
+    const oriented = prepared.oriented({ x: 0, y: -2, z: 0 });
     const endpoint: IAutoMovieVector3 = { x: 0, y: 1.5, z: 0.5 };
     assert.deepEqual(oriented.target(endpoint), { x: 0, y: 2.5, z: 0.5 });
     const solved: IAutoMovieVector3[] = oriented.solve(
@@ -91,8 +102,8 @@ describe("QuadrupedLimb.prepare", (): void => {
   });
 
   test("refuses a lateral or empty terminal direction", (): void => {
-    const limb: IQuadrupedLimbPrepared = prepareQuadrupedLimb(straight(1), false);
-    assert.throws((): unknown => limb.oriented({ x: 1, y: -1, z: 0 }), RangeError);
-    assert.throws((): unknown => limb.oriented({ x: 0, y: 0, z: 0 }), RangeError);
+    const prepared: IQuadrupedLimbPrepared = limb(straight(1), false);
+    assert.throws((): unknown => prepared.oriented({ x: 1, y: -1, z: 0 }), RangeError);
+    assert.throws((): unknown => prepared.oriented({ x: 0, y: 0, z: 0 }), RangeError);
   });
 });

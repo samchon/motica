@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type {
   IAutoMoviePhysicalSegmentState,
+  IAutoMoviePhysicalPlaybackError,
   IAutoMoviePhysicsCache,
 } from "@automovie/interface";
 
@@ -13,12 +14,19 @@ describe("decodePhysicalPlayback", () => {
   const budget = { maximumBytes: 1_000_000, maximumFrames: 3, maximumSegments: 2 };
 
   it("admits an archive, returning an owned copy, its frozen header and the record offset", async () => {
-    const source = await encodePhysicalPlayback(cache(), 1_000_000);
-    const result = await decodePhysicalPlayback(source, IDENTITY, budget);
+    const source: Uint8Array<ArrayBuffer> = await archive();
+    const decoded: Awaited<ReturnType<typeof decodePhysicalPlayback>> =
+      await decodePhysicalPlayback(source, IDENTITY, budget);
+    assert.ok(decoded.success);
+    const result: typeof decoded.value = decoded.value;
     assert.notEqual(result.bytes, source);
     assert.deepEqual([...result.bytes], [...source]);
     source[8] = 0;
     assert.notEqual(result.bytes[8], 0);
+    assert.deepEqual(result.header.segments, [
+      { body: "ball", bone: "root" },
+      { body: "ball", bone: "tip" },
+    ]);
     assert.deepEqual(result.header.held, [{ segment: 1, from: 0, to: 2 }]);
     assert.ok(Object.isFrozen(result.header) && Object.isFrozen(result.header.segments[0]));
     assert.equal(result.offset % 8, 0);
@@ -26,41 +34,48 @@ describe("decodePhysicalPlayback", () => {
   });
 
   it("refuses a malformed identity, a short archive and an oversized one", async () => {
-    const source = await encodePhysicalPlayback(cache(), 1_000_000);
-    for (const [bytes, identity, limits] of [
-      [source, "sha256:abc", budget],
-      [source.subarray(0, 39), IDENTITY, budget],
-      [source, IDENTITY, { ...budget, maximumBytes: source.length - 1 }],
-    ] as const)
-      await assert.rejects(
-        decodePhysicalPlayback(bytes, identity, limits),
-        /Invalid physical playback archive or allocation budget/,
-      );
+    const source: Uint8Array<ArrayBuffer> = await archive();
+    const reason: RegExp = /Invalid physical playback archive or allocation budget/;
+    refused(await decodePhysicalPlayback(source, "sha256:abc", budget), "identity", reason);
+    refused(await decodePhysicalPlayback(source.subarray(0, 39), IDENTITY, budget), "format", reason);
+    refused(await decodePhysicalPlayback(source, IDENTITY, { ...budget, maximumBytes: source.length - 1 }), "budget", reason);
   });
 
   it("refuses another magic and a damaged byte", async () => {
-    const source = await encodePhysicalPlayback(cache(), 1_000_000);
+    const source: Uint8Array<ArrayBuffer> = await archive();
     const foreign = source.slice();
     foreign[0] = 0;
-    await assert.rejects(decodePhysicalPlayback(foreign, IDENTITY, budget), /Unknown physical playback archive format/);
+    refused(await decodePhysicalPlayback(foreign, IDENTITY, budget), "format", /Unknown physical playback archive format/);
     const damaged = source.slice();
     damaged[damaged.length - 40] = damaged[damaged.length - 40]! ^ 1;
-    await assert.rejects(decodePhysicalPlayback(damaged, IDENTITY, budget), /Damaged physical playback archive/);
+    refused(await decodePhysicalPlayback(damaged, IDENTITY, budget), "integrity", /Damaged physical playback archive/);
   });
 
   it("refuses a stale identity and a film past the frame or segment budget", async () => {
-    const source = await encodePhysicalPlayback(cache(), 1_000_000);
-    for (const [identity, limits] of [
-      ["sha256:" + "1".repeat(64), budget],
-      [IDENTITY, { ...budget, maximumFrames: 2 }],
-      [IDENTITY, { ...budget, maximumSegments: 1 }],
-    ] as const)
-      await assert.rejects(
-        decodePhysicalPlayback(source, identity, limits),
-        /Incompatible or malformed physical playback metadata/,
-      );
+    const source: Uint8Array<ArrayBuffer> = await archive();
+    const reason: RegExp = /Incompatible or malformed physical playback metadata/;
+    refused(await decodePhysicalPlayback(source, "sha256:" + "1".repeat(64), budget), "identity", reason);
+    refused(await decodePhysicalPlayback(source, IDENTITY, { ...budget, maximumFrames: 2 }), "budget", reason);
+    refused(await decodePhysicalPlayback(source, IDENTITY, { ...budget, maximumSegments: 1 }), "budget", reason);
   });
 });
+
+async function archive(): Promise<Uint8Array<ArrayBuffer>> {
+  const result: Awaited<ReturnType<typeof encodePhysicalPlayback>> = await encodePhysicalPlayback(cache(), 1_000_000);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function refused(
+  result: Awaited<ReturnType<typeof decodePhysicalPlayback>>,
+  kind: IAutoMoviePhysicalPlaybackError["kind"],
+  reason: RegExp,
+): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, kind);
+  assert.match(result.errors[0]!.reason, reason);
+}
 
 /** Three frames at 2 Hz: the root moves, the tip holds its first record. */
 function cache(): IAutoMoviePhysicsCache {

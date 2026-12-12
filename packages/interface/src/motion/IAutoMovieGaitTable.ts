@@ -127,6 +127,8 @@ export namespace IAutoMovieGaitTable {
     /**
      * The clock at measured speeds: nonempty, speeds strictly increasing. One
      * row admits one speed.
+     *
+     * @minItems 1
      */
     rows: readonly IAutoMovieGaitTable.IRow<Pair>[];
 
@@ -164,24 +166,40 @@ export namespace IAutoMovieGaitTable {
 
   /** The clock at one speed. */
   export interface IRow<Pair extends string = "fore" | "hind"> {
-    /** Speed, metres per second; positive. */
+    /**
+     * Speed, metres per second; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
-    /** One stride's duration, seconds; positive. */
+    /**
+     * One stride's duration, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     stride: number;
 
     /**
      * The stride time's spread, seconds; nonnegative and below `stride`. 0
      * gives one timing; a body's tempo moves the stride through it.
+     *
+     * @minimum 0
      */
     deviation: number;
 
-    /** Default ground contact, seconds; positive and below `stride`. */
+    /**
+     * Default ground contact, seconds; positive and below `stride`.
+     *
+     * @exclusiveMinimum 0
+     */
     stance: number;
 
     /**
      * A hind foot's ground contact, seconds; positive and below `stride`.
      * Absent, the hind pair defaults to `stance`.
+     *
+     * @exclusiveMinimum 0
      */
     hindStance?: number;
 
@@ -201,7 +219,11 @@ export namespace IAutoMovieGaitTable {
 
   /** The head's nod in a stride. */
   export interface INod {
-    /** The pitch range, degrees; nonnegative. */
+    /**
+     * The pitch range, degrees; nonnegative.
+     *
+     * @minimum 0
+     */
     range: number;
 
     /**

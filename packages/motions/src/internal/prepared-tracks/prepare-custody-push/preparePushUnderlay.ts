@@ -4,14 +4,14 @@ import type {
   IAutoMovieMotionHumanPreparedTrack,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 
 /** Read the outgoing support pose at the closing handle key. */
 export function preparePushUnderlay(
   context: IAutoMovieMotionHumanActionContext,
   end: number,
-): ReturnType<typeof prepareHumanBeneath> {
-  return prepareHumanBeneath({
+): ReturnType<typeof prepareHumanBeneathObservation> {
+  return prepareHumanBeneathObservation({
     ...context,
     // Match the placed action's terminal hold. Only this fitting reader sees
     // the ending tracks at the exact boundary; their curves keep their keys.

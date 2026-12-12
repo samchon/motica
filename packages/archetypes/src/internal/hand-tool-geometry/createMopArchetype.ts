@@ -4,7 +4,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeMop } from "../../props/AutoMovieArchetypeMop";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { LONG_IMPLEMENT_DRAW_HEAD_WIDTH } from "./LONG_IMPLEMENT_DRAW_HEAD_WIDTH";
 import { MOP_PAD } from "./MOP_PAD";
 import { groundToolLongImplementDraw } from "./groundToolLongImplementDraw";
@@ -17,19 +17,17 @@ export function createMopArchetype(
     "id" | "length" | "shaftDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeMop.Affordance,
   AutoMovieArchetypeMop.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"mop", AutoMovieArchetypeMop.Affordance> =
-    prepareLongImplementDraw<"mop", AutoMovieArchetypeMop.Affordance>(
-      "mop",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"mop", AutoMovieArchetypeMop.Affordance>(
+    "mop",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const radius: number = d.shaftDiameter / 2;
 
   groundToolLongImplementDraw(
@@ -63,5 +61,5 @@ export function createMopArchetype(
       grip: "power",
       aperture: 2 * radius,
     });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -36,8 +36,8 @@ export function humanCanonicalBodyDisplay(
       ? prepared.bones.map(
           (b: IAutoMovieHumanBindBone): IAutoMovieHumanBonePlacement => ({
             bone: b.bone,
-            position: [...b.position],
-            rotation: [0, 0, 0, 1],
+            position: { x: b.position[0], y: b.position[1], z: b.position[2] },
+            rotation: { x: 0, y: 0, z: 0, w: 1 },
           }),
         )
       : prepared.posed(pose);

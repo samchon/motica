@@ -15,6 +15,8 @@ export interface IBuiltRouteFloor {
   space: string;
   surface: IAutoMovieSurface;
   radius: number;
+  minimumClearance: number;
+  canFitDisc: boolean;
   headroom: (point: IAutoMovieVector3) => boolean;
 
   /**

@@ -54,7 +54,8 @@ describe("AutoMovieEngineSoftBody live wearable selection", () => {
     assert.deepEqual(AutoMovieEngineSoftBody.readProductionLiveWearableSoftBodies(["coat", "cape"]), ["coat", "cape"]);
     assert.deepEqual(AutoMovieEngineSoftBody.readProductionLiveWearableSoftBodies([]), []);
     assert.throws(() => AutoMovieEngineSoftBody.readProductionLiveWearableSoftBodies(["coat", "coat"]), {
-      message: 'simulation.liveWearableSoftBodies repeats domain id "coat".',
+      message:
+        'the live wearable soft-body selection repeats domain id "coat".',
     });
   });
 
@@ -80,7 +81,7 @@ describe("AutoMovieEngineSoftBody live wearable selection", () => {
       message: /Compiled soft-body domain ids must be unique\./,
     });
     assert.throws(() => AutoMovieEngineSoftBody.selectProductionLiveWearableSoftBodies(domains, ["coat"]), {
-      message: /Live wearable soft body "cape" declares a moving boundary but simulation\.liveWearableSoftBodies does not select it\./,
+      message: /Live wearable soft body "cape" declares a moving boundary but the live wearable soft-body selection does not select it\./,
     });
     assert.throws(() => AutoMovieEngineSoftBody.selectProductionLiveWearableSoftBodies(domains, ["coat", "cape", "flag"]), {
       message: /Live wearable soft body "flag" is selected for a live solve but declares no moving boundary\./,

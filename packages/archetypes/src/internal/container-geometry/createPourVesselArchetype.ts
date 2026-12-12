@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -13,22 +16,29 @@ import { POUR_VESSEL_UNITS } from "./POUR_VESSEL_UNITS";
 import type { PourVesselAffordance } from "./PourVesselAffordance";
 import type { PourVesselDimension } from "./PourVesselDimension";
 import { pourVesselSection } from "./pourVesselSection";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** Build a rigid, empty ceramic serving cup or pouring pitcher. */
 export function createPourVesselArchetype(
   params: AutoMovieArchetypePourVessel.IParams,
   seed?: number,
-): AutoMovieArchetype<PourVesselAffordance, PourVesselDimension> {
+): AutoMovieArchetype.IConstruction<PourVesselAffordance, PourVesselDimension> {
   const kind: AutoMovieArchetypePourVessel.Kind = params.kind;
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<PourVesselDimension> =
     new AutoMovieArchetypeDrawSession(
       "pourVessel",
       POUR_VESSEL_UNITS,
       seed,
       params,
+      errors,
     );
+  if (!Object.hasOwn(POUR_VESSEL_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, POUR_VESSEL_BANDS);
   const { height, diameter, mass }: Record<PourVesselDimension, number> =
     draw.dimensions(POUR_VESSEL_BANDS[kind]);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const pitcher: boolean = kind === "pitcher";
   const builder: AutoMovieArchetypeBuilder<PourVesselAffordance, PourVesselDimension> =
     new AutoMovieArchetypeBuilder({
@@ -153,5 +163,5 @@ export function createPourVesselArchetype(
     ),
     extent: null,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

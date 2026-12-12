@@ -6,7 +6,7 @@ import { openCrateScenicContainerConstruction } from "./openCrateScenicContainer
 export function createMoldedCrateArchetype(
   params: AutoMovieArchetypeMoldedCrate.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeMoldedCrate.Affordance,
   AutoMovieArchetypeMoldedCrate.Dimension
 > {

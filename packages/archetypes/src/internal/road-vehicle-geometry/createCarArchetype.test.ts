@@ -3,11 +3,11 @@ import type { IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interfac
 import { describe, test } from "vitest";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { createCarArchetype } from "./createCarArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("fits a Transit the requested tyre and records it", (): void => {
   // A tyre's outer diameter: the rim plus twice the section height, metres.
@@ -15,7 +15,7 @@ test("fits a Transit the requested tyre and records it", (): void => {
     ["r16c", 16 * 0.0254 + 2 * 0.215 * 0.65],
     ["r17c", 17 * 0.0254 + 2 * 0.215 * 0.6],
   ] satisfies [NonNullable<AutoMovieArchetypeCar.IVanParams["tyre"]>, number][]) {
-    const van = createCarArchetype({ kind: "van", model: "transitL1", tyre }, 31);
+    const van = requireArchetypeFixture(createCarArchetype({ kind: "van", model: "transitL1", tyre }, 31));
     assert.equal(van.provenance.models.tyre, tyre);
     const drawn: number | undefined = van.dimensions.wheelDiameter;
     assert.ok(drawn !== undefined, `${tyre} sets the wheel diameter`);
@@ -29,7 +29,7 @@ test("stands a sedan's driver seat on its own cushion's front top edge at both C
     ["corolla", 0.127],
     ["camry", 0.405],
   ] satisfies [NonNullable<AutoMovieArchetypeCar.ISedanParams["model"]>, number][]) {
-    const car = createCarArchetype({ kind: "sedan", model, seatHeight: height });
+    const car = requireArchetypeFixture(createCarArchetype({ kind: "sedan", model, seatHeight: height }));
     const cushion = car.shapes().find((shape): boolean => shape.id === "cushion-driver");
     assert.ok(cushion?.kind === "box", `${model} has a driver cushion`);
     const { x, y, z } = cushion.transform.position;
@@ -56,7 +56,7 @@ function tyre(width: number, aspect: number, rim: number): number {
 
 function figures(kind: AutoMovieArchetypeCar.Kind, names: readonly AutoMovieArchetypeCar.Dimension[]): (seed: number) => number[] {
   return (seed: number): number[] => {
-    const dimensions = createCarArchetype({ kind }, seed).dimensions;
+    const dimensions = requireArchetypeFixture(createCarArchetype({ kind }, seed)).dimensions;
     return names.map((name): number => dimensions[name]!);
   };
 }
@@ -114,11 +114,10 @@ describe("createCarArchetype models", (): void => {
     );
   });
 
-  test("refuses a dimension the picked model supplies instead of dropping it", (): void => {
-    assert.throws(
-      () => createCarArchetype({ kind: "hatchback", length: 4.2 }, 3),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "length",
-    );
+  test("refuses each authored dimension that belongs to the picked model", (): void => {
+    const result = AutoMovieArchetypeCar.create({ kind: "hatchback", length: 4.2, width: 2 }, 3);
+    assert.equal(result.success, false);
+    assert.deepEqual(result.errors.map((error) => error.path).sort(), ["$input.length", "$input.width"]);
   });
 });
 
@@ -135,7 +134,7 @@ describe("createCarArchetype packaging", (): void => {
   };
 
   /** A van's drawn side step, otherwise the provisional cabin floor. */
-  const floorOf = (car: ReturnType<typeof createCarArchetype>, kind: AutoMovieArchetypeCar.Kind): number => (kind === "van" ? car.dimensions.sideStep! : AutoMovieArchetypeCar.FLOOR);
+  const floorOf = (car: NonNullable<ReturnType<typeof createCarArchetype>["value"]>, kind: AutoMovieArchetypeCar.Kind): number => (kind === "van" ? car.dimensions.sideStep! : AutoMovieArchetypeCar.FLOOR);
 
   /** The ball of foot under the accelerator plate's 5 mm lift along the sole. */
   const ballOf = (pedal: IAutoMovieTransform, angle: number): IAutoMovieVector3 => ({
@@ -146,7 +145,7 @@ describe("createCarArchetype packaging", (): void => {
 
   test("lays the accelerator on J1516's pedal plane at the ball of foot, under the right foot of the driver's centreline", (): void => {
     for (const { kind, drive, seed, label } of CASES) {
-      const car = createCarArchetype({ kind, drive }, seed);
+      const car = requireArchetypeFixture(createCarArchetype({ kind, drive }, seed));
       const angle: number = pedalAngle(car.dimensions.seatHeight!);
       const pedal: IAutoMovieTransform = car.affordance("accelerator").frame;
       const sole: IAutoMovieVector3 = AutoMovieArchetypeFrame.axis(pedal, "y");
@@ -161,7 +160,7 @@ describe("createCarArchetype packaging", (): void => {
 
   test("centres the steering wheel on the driver 550 mm aft of the ball of foot and 646 mm above the heel point", (): void => {
     for (const { kind, drive, seed, label } of CASES) {
-      const car = createCarArchetype({ kind, drive }, seed);
+      const car = requireArchetypeFixture(createCarArchetype({ kind, drive }, seed));
       const ball: IAutoMovieVector3 = ballOf(car.affordance("accelerator").frame, pedalAngle(car.dimensions.seatHeight!));
       const wheel: IAutoMovieVector3 = car.affordance("wheel").frame.translation;
       close(wheel.x, (drive === "left" ? 1 : -1) * 0.381, `${label} centreline`);
@@ -172,7 +171,7 @@ describe("createCarArchetype packaging", (): void => {
 
   test("hangs the front door from the Accord's stations and seats the ball of foot J1516's distance ahead of the seating reference", (): void => {
     for (const { kind, drive, seed, label } of CASES) {
-      const car = createCarArchetype({ kind, drive }, seed);
+      const car = requireArchetypeFixture(createCarArchetype({ kind, drive }, seed));
       const h30: number = car.dimensions.seatHeight!;
       const floor: number = floorOf(car, kind);
       if (kind !== "van") assert.ok(floor > 0.176 && floor < 0.176 + 0.745, `${label} floor between rocker and belt`);
@@ -194,7 +193,7 @@ describe("createCarArchetype packaging", (): void => {
   test("seats the rear bench 963 mm behind the driver at the driver's height, the rear opening 904 mm long", (): void => {
     for (const { kind, drive, seed, label } of CASES) {
       if (kind === "van") continue;
-      const car = createCarArchetype({ kind, drive }, seed);
+      const car = requireArchetypeFixture(createCarArchetype({ kind, drive }, seed));
       const front: IAutoMovieVector3 = car.affordance("driverSeat").frame.translation;
       const rear: IAutoMovieVector3 = car.affordance("rearSeat").frame.translation;
       close(rear.z - front.z, -2.059 + 0.203 + 1.155 - 0.262, `${label} rear seat`);

@@ -19,6 +19,8 @@ export interface IAutoMovieFontSourceEmbedded {
   /**
    * `sha256:` and 64 lowercase hex digits of the SHA-256 of the decoded bytes;
    * `render` refuses bytes that do not hash to it.
+   *
+   * @pattern ^sha256:[0-9a-f]{64}$
    */
   digest: string;
 

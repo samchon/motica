@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { prepareQuadrupedLimb } from "../quadruped-anatomy/prepareQuadrupedLimb";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IQuadrupedRidePoseGoal } from "../quadruped-placement/IQuadrupedRidePoseGoal";
 import type { EquineTuckTuck } from "./EquineTuckTuck";
 import { prepareEquineTuck } from "./prepareEquineTuck";
@@ -14,7 +15,7 @@ const CHAIN: readonly IAutoMovieVector3[] = [1.25, 0.875, 0.5, 0.25, 0].map(
 
 /** The fore's greatest reach at a fold, degrees: the hang's radius. */
 function reach(fold: number): number {
-  return prepareQuadrupedLimb(CHAIN, true).range(fold).maximum;
+  return requireArchetypeFixture(prepareQuadrupedLimb(CHAIN, true, undefined, { archetype: "horse", path: "$input.limb" })).range(fold).maximum;
 }
 
 describe("prepareEquineTuck", (): void => {

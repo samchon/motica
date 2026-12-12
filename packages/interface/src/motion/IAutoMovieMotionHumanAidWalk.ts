@@ -1,6 +1,10 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieMotionHumanActionContext } from "./IAutoMovieMotionHumanActionContext";
 import type { IAutoMovieMotionHumanActionLaw } from "./IAutoMovieMotionHumanActionLaw";
+import type { IAutoMovieMotionHumanActionPlan } from "./IAutoMovieMotionHumanActionPlan";
 import type { IAutoMovieMotionHumanAidWalkHeld } from "./IAutoMovieMotionHumanAidWalkHeld";
 import type { IAutoMovieMotionHumanAidWalkWalker } from "./IAutoMovieMotionHumanAidWalkWalker";
 
@@ -35,8 +39,16 @@ export namespace IAutoMovieMotionHumanAidWalk {
     origin?: IAutoMovieVector3;
   }
 
+  /** Read the aid's rigid world frame at a film second. */
+  export type Track = (filmSecond: number) => IAutoMovieRigidTransform;
+
   /** The aided-walk law and the prop track that moves its aid on the same clock. */
-  export interface ILaw extends IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanAidWalk> {
+  export interface ILaw extends Omit<IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanAidWalk>, "plan"> {
+    /** Prepare the body over the stations that were admitted. */
+    plan(
+      context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanAidWalk>,
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null>;
+
     /**
      * From the aid's staged floor frame, the walk's parameters and the walk's
      * first film second (zero when absent), the aid's world frame in metres at
@@ -46,7 +58,7 @@ export namespace IAutoMovieMotionHumanAidWalk {
       start: IAutoMovieRigidTransform,
       props: IAutoMovieMotionHumanAidWalk,
       startsAt?: number,
-    ) => (filmSecond: number) => IAutoMovieRigidTransform;
+    ) => IAutoMovieResult<Track, IAutoMovieMotionError, Track | null>;
   }
 
   /** A floor endpoint, the film time to reach it and an optional grounded hold. */
@@ -63,15 +75,55 @@ export namespace IAutoMovieMotionHumanAidWalk {
      */
     turn?: number;
 
-    /** Positive film seconds to advance the aid and both feet once. */
+    /**
+     * Positive film seconds to advance the aid and both feet once.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
+    /** An aid-first step with an authored period of supported travel. */
+    brace?: IBrace;
+
     /**
-     * Finite, nonnegative film seconds after both feet reach this station. The
+     * Nonnegative film seconds after both feet reach this station. The
      * aid and both feet stay planted and the chosen hands keep their grips. A
      * positive hold emits `aidPauseN` and `aidResumeN`, where `N` is the
      * station number starting at one. The default is zero.
+     *
+     * @minimum 0
      */
     pause?: number;
+  }
+
+  /** The timing and support share for one displayed braced station. */
+  export interface IBrace {
+    /**
+     * Positive seconds of aid travel while both feet stay planted.
+     *
+     * @exclusiveMinimum 0
+     */
+    advance: number;
+
+    /**
+     * Positive seconds from planting the aid to loading it and taking the first step.
+     *
+     * @exclusiveMinimum 0
+     */
+    settle: number;
+
+    /**
+     * Positive seconds of the first step. The second step takes the rest of the station.
+     *
+     * @exclusiveMinimum 0
+     */
+    lead: number;
+
+    /**
+     * Total aid load during the two steps, as a share of body weight strictly between 0 and 1.
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
+    load: number;
   }
 }

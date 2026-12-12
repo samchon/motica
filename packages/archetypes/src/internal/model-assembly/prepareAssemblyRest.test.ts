@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieTransform } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { archetypeBoxCorners } from "../test/archetypes/archetypeBoxCorners";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { prepareAssemblyRest } from "./prepareAssemblyRest";
 
 const size = { x: 1, y: 1, z: 1 };
@@ -29,7 +31,9 @@ test("shares each member's convex cell under its prefixed id at the member's pla
     rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
     scale: size,
   };
-  const [assembled] = prepareAssemblyRest("unit", "panels", "panels", { panel: { archetype: panel, placement } });
+  const assembled: AutoMovieArchetype.IProps<never, never> = requireArchetypeFixture(
+    prepareAssemblyRest("unit", "panels", "panels", { panel: { archetype: panel, placement } }),
+  )[0];
   const cell = panel.convexCells.get("cell");
   assert.equal(assembled.cells?.get("panel/cell"), cell);
   const part = assembled.parts.find((candidate): boolean => candidate.id === "panel/cell")!;
@@ -62,7 +66,8 @@ test("adopts the heavier member's acoustic class in either member order", (): vo
   assert.equal(cover.acoustic, "wood");
   assert.equal(ballast.acoustic, "metal");
   for (const members of [{ light, heavy }, { heavy, light }]) {
-    const [assembled] = prepareAssemblyRest("unit", "block", "mixed block", members);
+    const assembled: AutoMovieArchetype.IProps<never, never> =
+      requireArchetypeFixture(prepareAssemblyRest("unit", "block", "mixed block", members))[0];
     assert.equal(assembled.properties.mass, 9);
     assert.equal(assembled.acoustic, "metal");
   }

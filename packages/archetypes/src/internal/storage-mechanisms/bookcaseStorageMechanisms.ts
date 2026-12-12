@@ -10,13 +10,14 @@ import { drawStorageMechanisms } from "./drawStorageMechanisms";
 export function bookcaseStorageMechanisms(
   params: Omit<AutoMovieArchetypeStorage.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<StorageMechanismsBookcaseContact, AutoMovieArchetypeStorage.Dimension> {
-  const { builder, d }: ReturnType<typeof drawStorageMechanisms<StorageMechanismsBookcaseContact>> =
-    drawStorageMechanisms<StorageMechanismsBookcaseContact>(
-      "bookcase",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<StorageMechanismsBookcaseContact, AutoMovieArchetypeStorage.Dimension> {
+  const admitted = drawStorageMechanisms<StorageMechanismsBookcaseContact>(
+    "bookcase",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   bookcaseStorageConstruction(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

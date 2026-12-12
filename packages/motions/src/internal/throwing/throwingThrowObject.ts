@@ -5,22 +5,26 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
+
+import { prepareReleaseHand } from "./prepareReleaseHand";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
   AutoMovieMotionHumanEntry,
-  AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
 } from "../../authoring/index";
-import { AutoMovieMotionHumanRefusal } from "../../law/index";
 import type { AutoMovieMotionHumanThrowing } from "../../sport/AutoMovieMotionHumanThrowing";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
+import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
 import { THROW_CUTS } from "./THROW_CUTS";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Deliver a sports ball one-handed from planted feet, with the parts of a
@@ -30,47 +34,45 @@ import { THROW_CUTS } from "./THROW_CUTS";
 export function throwingThrowObject(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanThrowing.IThrow>,
   extra: readonly IAutoMovieMotionHumanPreparedPart[] = [],
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { side, ball, release, velocity, deliver, recover, follow } =
     context.params;
   if (context.carrier !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
       axis: "over",
       value: context.carrier.name,
       reason: "the delivery needs a planted standing base through recovery",
       fix: "place the delivery after a planted stand",
     });
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context);
-  if (ball === undefined)
-    AutoMovieMotionHumanEntry.free(context, { side, axis: "side" });
-  else {
-    AutoMovieMotionHumanEntry.held(context, {
-      prop: ball,
-      side,
-      axis: "ball",
-    });
-    if (AutoMovieMotionHumanEntry.holding(context, ball).length > 1)
-      throw new AutoMovieMotionHumanRefusal({
+  const entered: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
+  if (!entered.success) return entered;
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context);
+  if (!planted.success) return planted;
+  const hand: ReturnType<typeof admitHumanEntryHeld> = ball === undefined
+    ? admitHumanEntryFreeHand(context, { side, axis: "side" })
+    : admitHumanEntryHeld(context, { prop: ball, side, axis: "ball" });
+  if (!hand.success) return hand;
+  if (ball !== undefined && AutoMovieMotionHumanEntry.holding(context, ball).length > 1)
+      return refuseHumanMotion({
         kind: "affordance",
         axis: "ball",
         value: ball,
         reason: `${ball} enters in both hands; this delivery uses one`,
         fix: `enter with ${ball} held solely in the ${side} hand`,
       });
-  }
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "deliver" | "release" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  type Phase = "deliver" | "release";
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Phase>> = AutoMovieMotionHumanPhases.sequenceResult<Phase>(context, {
     phases: [
       { name: "deliver", length: deliver, fixed: true, event: false },
       { name: "release", length: recover, fixed: true },
     ],
   });
+  if (!timed.success) return timed;
+  const phases: IAutoMovieMotionHumanPhases<Phase | "start" | "end"> = timed.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
-  const arm: IAutoMovieMotionHumanPreparedPart =
+  const arm: ReturnType<typeof AutoMovieMotionHumanReach.strike<Phase | "start" | "end">> =
     AutoMovieMotionHumanReach.strike(
       AutoMovieMotionHumanAuthoring.over(context, [base]),
       {
@@ -99,11 +101,11 @@ export function throwingThrowObject(
         end: "end",
       },
     );
-  const launch: IAutoMovieMotionHumanPreparedPart | undefined =
-    ball === undefined
+  const launch: ReturnType<typeof AutoMovieMotionHumanCustody.prepareLaunch> | undefined =
+    ball === undefined || !arm.success
       ? undefined
-      : AutoMovieMotionHumanCustody.launch(
-          AutoMovieMotionHumanAuthoring.over(context, [base, arm]),
+      : AutoMovieMotionHumanCustody.prepareLaunch(
+          AutoMovieMotionHumanAuthoring.over(context, [base, arm.value]),
           {
             phases,
             prop: ball,
@@ -113,18 +115,17 @@ export function throwingThrowObject(
             followDisplayedHand: true,
           },
         );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
       arm,
-      ...(launch === undefined ? [] : [launch]),
-      AutoMovieMotionHumanHand.shape(context, {
+      ...prepareReleaseHand(context, {
         phases,
         side,
         shape: "flat",
         start: "release",
-      }),
+      }, launch),
       ...extra,
     ],
     decisive: "release",

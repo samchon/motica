@@ -1,12 +1,15 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetypeStairs } from "../../architecture/AutoMovieArchetypeStairs";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { IStairsOccupancyModel } from "./IStairsOccupancyModel";
 import { STAIRS_BANDS } from "./STAIRS_BANDS";
 import { STAIRS_CLEARANCE } from "./STAIRS_CLEARANCE";
@@ -15,44 +18,53 @@ import { STAIRS_LANDING } from "./STAIRS_LANDING";
 import { STAIRS_OCCUPANCIES } from "./STAIRS_OCCUPANCIES";
 import { STAIRS_STEPS } from "./STAIRS_STEPS";
 import { STAIRS_UNITS } from "./STAIRS_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Creates a straight flight rising along `+Z`, with a level landing at its top. */
 export function createStairsArchetype(
   params: AutoMovieArchetypeStairs.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStairs.Affordance,
   AutoMovieArchetypeStairs.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStairs.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeStairs.Dimension>(
       "stairs",
       STAIRS_UNITS,
       seed,
       params,
+      errors,
     );
-  const requested: number = params.steps ?? 12;
-  const stepNumbers: number[] = Array.from(
-    { length: Math.min(requested, STAIRS_STEPS) },
-    (_: unknown, index: number): number => index + 1,
-  );
-  const steps: number = stepNumbers.length;
-  if (steps < 2 || steps !== requested)
-    throw new AutoMovieArchetypeRefusal({
+  const steps: number = params.steps ?? 12;
+  if (!Number.isInteger(steps) || steps < 2 || steps > STAIRS_STEPS)
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "stairs",
       axis: "steps",
-      value: requested,
+      value: steps,
       feasible: {
         kind: "range",
         minimum: 2,
         maximum: STAIRS_STEPS,
         unit: "",
       },
-      reason: `a flight has 2 to ${STAIRS_STEPS} risers between landings, not ${requested}`,
+      reason: `a flight has 2 to ${STAIRS_STEPS} risers between landings, not ${steps}`,
       fix: "give a whole number of risers, and join flights with landings for a taller rise",
-    });
+    }));
   const rail: AutoMovieArchetypeStairs.Rail = params.rail ?? "both";
+  const railChoices: readonly AutoMovieArchetypeStairs.Rail[] = ["left", "right", "both", "none"];
+  if (!railChoices.includes(rail))
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "stairs",
+      axis: "rail",
+      value: rail,
+      feasible: { kind: "alternatives", values: railChoices },
+      reason: "the stair flight has no rail layout with this name",
+      fix: "choose one of the listed rail layouts",
+    }));
   const occupancy: IStairsOccupancyModel =
     draw.model<AutoMovieArchetypeStairs.Occupancy>(
       "occupancy",
@@ -63,6 +75,11 @@ export function createStairsArchetype(
     ...draw.dimensions(STAIRS_BANDS),
     width: occupancy.figures.width!,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
+  const stepNumbers: number[] = Array.from(
+    { length: steps },
+    (_: unknown, index: number): number => index + 1,
+  );
   const {
     riser,
     tread,
@@ -186,5 +203,5 @@ export function createStairsArchetype(
       ),
     });
   }
-  return builder.build(d.mass * steps);
+  return { success: true, value: builder.build(d.mass * steps) };
 }

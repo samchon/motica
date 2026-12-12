@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionVehicleDriveFailure } from "@automovie/interface";
+import { refuseVehicleDriveError, type VehicleDriveRefusal } from "../../refuseVehicleDrive";
 
 /** A refusal at a field. */
 export function refuse(
@@ -6,6 +6,6 @@ export function refuse(
   value: unknown,
   reason: string,
   fix: string,
-): IAutoMovieMotionVehicleDriveFailure {
-  return { success: false, axis, value, feasible: null, reason, fix };
+): VehicleDriveRefusal {
+  return refuseVehicleDriveError({ axis, value, feasible: null, reason, fix });
 }

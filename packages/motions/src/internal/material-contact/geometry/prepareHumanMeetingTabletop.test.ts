@@ -6,8 +6,8 @@ import type { IAutoMovieMotionMeetingKind } from "@automovie/interface";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanMeetingTabletop } from "./prepareHumanMeetingTabletop";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareHumanMeetingTabletop", () => {
   const baseKind: IAutoMovieMotionMeetingKind = {
@@ -37,7 +37,7 @@ describe("prepareHumanMeetingTabletop", () => {
       second: { prop: "table", point: "padB" },
     };
 
-    const posClasp = prepareHumanMeetingTabletop(
+    const posClasp: IAutoMovieMotionMeetingKind = requireMotionValue(prepareHumanMeetingTabletop(
       ctx,
       {
         kind: "armWrestle",
@@ -52,8 +52,8 @@ describe("prepareHumanMeetingTabletop", () => {
         },
       },
       baseKind,
-    );
-    const negClasp = prepareHumanMeetingTabletop(
+    ));
+    const negClasp: IAutoMovieMotionMeetingKind = requireMotionValue(prepareHumanMeetingTabletop(
       ctx,
       {
         kind: "armWrestle",
@@ -68,10 +68,10 @@ describe("prepareHumanMeetingTabletop", () => {
         },
       },
       baseKind,
-    );
+    ));
     assert.equal(posClasp.name, negClasp.name);
 
-    const surfaces = posClasp.surfaces!([]);
+    const surfaces = requireMotionValue(posClasp.surfaces!([]));
     assert.ok(
       vclose(
         surfaces.first!.normal,
@@ -86,17 +86,15 @@ describe("prepareHumanMeetingTabletop", () => {
 
     const bones = body.poseResolution.resolveMap(ctx.entry.pose);
     const posture = { root: ctx.entry.posture.root, yaw: ctx.entry.posture.yaw };
-    assert.throws(
-      () =>
+    const refused: ReturnType<NonNullable<IAutoMovieMotionMeetingKind["tabletop"]>> =
         posClasp.tabletop!(
           [
             { name: "first", subject: "a", body, posture, bones, seated: false },
             { name: "second", subject: "b", body, posture, bones, seated: true },
           ],
           { ready: 0.3, stroke: 0.8, relax: 1.4 },
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "roles.first",
-    );
+        );
+    assert.ok(!refused.success);
+    assert.equal(refused.errors[0]?.axis, "roles.first");
   });
 });

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { prepareRecoveryAnnularChart } from "./prepareRecoveryAnnularChart";
 
 describe("prepareRecoveryAnnularChart", (): void => {
@@ -19,13 +20,13 @@ describe("prepareRecoveryAnnularChart", (): void => {
 
   test("opens the annulus at its nearest admitted anchor and represents both seam banks", (): void => {
     for (const order of [triangles, [...triangles].reverse()]) {
-      const chart = prepareRecoveryAnnularChart({
+      const chart = requireRecoveryValue(prepareRecoveryAnnularChart({
         verticesMm,
         vertexKeys,
         triangles: order,
         before: [0, 1, 2, 3],
         after: [4, 7, 6, 5],
-      });
+      }));
       // Every radial edge has length sqrt(2); the first physical key wins the tie.
       assert.deepStrictEqual(chart.seam, [0, 4]);
       assert.equal(chart.seamLengthMm, Math.SQRT2);

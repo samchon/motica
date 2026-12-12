@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import type {
   IPrepareHumanSampledTrajectoryProps,
 } from "./IPrepareHumanSampledTrajectoryProps";
@@ -6,6 +8,7 @@ import {
 } from "./humanSampledTrajectoryClock";
 import {
   prepareHumanSampledTrajectoryLay as lay,
+  prepareHumanSampledTrajectoryLayResult as layResult,
 } from "./prepareHumanSampledTrajectoryLay";
 
 /**
@@ -31,4 +34,13 @@ export function prepareHumanSampledTrajectory(
   props: IPrepareHumanSampledTrajectoryProps,
 ): (t: number) => number[] {
   return lay(props, clock(props));
+}
+
+/** Prepare a trajectory whose exact samples can decline with a finding. */
+export function prepareHumanSampledTrajectoryResult(
+  props: Omit<IPrepareHumanSampledTrajectoryProps, "sample"> & {
+    sample(t: number): IAutoMovieResult<readonly number[], IAutoMovieMotionError, null>;
+  },
+): IAutoMovieResult<(t: number) => number[], IAutoMovieMotionError, null> {
+  return layResult(props, clock(props));
 }

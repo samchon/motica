@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createParallelBarsArchetype } from "./createParallelBarsArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The upright posts' radius and their set-in from the bars' ends, as a share of half the length. */
 const UPRIGHT: number = 0.025;
@@ -13,7 +14,7 @@ function near(actual: number, expected: number, label: string): void {
 
 describe("createParallelBarsArchetype", (): void => {
   test("lays two level bars of the drawn length side by side at the drawn spacing", (): void => {
-    const bars = createParallelBarsArchetype({ kind: "parallelBars", spacing: 0.48, diameter: 0.045 }, 1);
+    const bars = requireArchetypeFixture(createParallelBarsArchetype({ kind: "parallelBars", spacing: 0.48, diameter: 0.045 }, 1));
     for (const bar of ["bar-left", "bar-right"]) {
       near(archetypeExtent(bars, "z", [bar]).size, 3.5, `${bar} length`);
       near(archetypeExtent(bars, "y", [bar]).size, 0.045, `${bar} thickness`);
@@ -25,7 +26,7 @@ describe("createParallelBarsArchetype", (): void => {
   });
 
   test("stands each bar on two uprights from the floor to its underside, set in from its ends", (): void => {
-    const bars = createParallelBarsArchetype({ kind: "dipStation", length: 0.6 }, 2);
+    const bars = requireArchetypeFixture(createParallelBarsArchetype({ kind: "dipStation", length: 0.6 }, 2));
     for (const side of ["left", "right"]) {
       const under: number = archetypeExtent(bars, "y", [`bar-${side}`]).low;
       for (const [end, sign] of [
@@ -42,7 +43,7 @@ describe("createParallelBarsArchetype", (): void => {
   });
 
   test("offers each bar to the hands along its axis with its length and thickness", (): void => {
-    const bars = createParallelBarsArchetype({ kind: "dipStation", length: 0.6, diameter: 0.04, height: 1.3, spacing: 0.55 }, 3);
+    const bars = requireArchetypeFixture(createParallelBarsArchetype({ kind: "dipStation", length: 0.6, diameter: 0.04, height: 1.3, spacing: 0.55 }, 3));
     for (const [id, x] of [
       ["barLeft", 0.275],
       ["barRight", -0.275],
@@ -57,7 +58,7 @@ describe("createParallelBarsArchetype", (): void => {
   });
 
   test("names and sounds a dip station apart from competition bars", (): void => {
-    assert.equal(createParallelBarsArchetype({ kind: "dipStation" }, 1).name, "dip station");
-    assert.equal(createParallelBarsArchetype({ kind: "parallelBars" }, 1).name, "parallel bars");
+    assert.equal(requireArchetypeFixture(createParallelBarsArchetype({ kind: "dipStation" }, 1)).name, "dip station");
+    assert.equal(requireArchetypeFixture(createParallelBarsArchetype({ kind: "parallelBars" }, 1)).name, "parallel bars");
   });
 });

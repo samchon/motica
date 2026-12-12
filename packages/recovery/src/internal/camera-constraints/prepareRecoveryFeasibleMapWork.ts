@@ -1,17 +1,18 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraMapBudget,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryFeasibleJointOptions,
   IAutoMovieRecoveryFeasibleMapWork,
   IAutoMovieRecoveryMapLandmark,
   IAutoMovieRecoveryMapPose,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
-  AutoMovieRecoveryFeasibleCapacityError,
-} from "../../observation/AutoMovieRecoveryFeasibleCapacityError";
-import {
   isRecoveryMapIdentityGauge,
 } from "../camera-calibration/isRecoveryMapIdentityGauge";
+import { refuseRecoveryFeasibleCapacity } from "./refuseRecoveryFeasibleCapacity";
 
 /**
  * Size numerical storage and work for a fixed map with at least two cameras,
@@ -23,13 +24,14 @@ export function prepareRecoveryFeasibleMapWork(
   intrinsics: readonly (readonly number[])[],
   budget: IAutoMovieRecoveryCameraMapBudget,
   options: IAutoMovieRecoveryFeasibleJointOptions,
-  charge: (work: number) => void,
-): IAutoMovieRecoveryFeasibleMapWork {
+  charge: AutoMovieRecoveryBudgetCallback.Charge,
+): IAutoMovieResult<IAutoMovieRecoveryFeasibleMapWork, IAutoMovieRecoveryError, null> {
   const cameras: number = initialPoses.length;
   const points: number = initialLandmarks.length;
   if (points < 6 || cameras < 2 || points > budget.maxTracks)
     throw new Error("camera-feasible: bounded landmark metadata required");
-  charge(4 * points);
+  const charged: ReturnType<typeof charge> = charge(4 * points);
+  if (charged?.success === false) return charged;
   const observations: number = initialLandmarks.reduce(
     (sum: number, landmark: IAutoMovieRecoveryMapLandmark): number =>
       sum + landmark.observations.length,
@@ -110,19 +112,22 @@ export function prepareRecoveryFeasibleMapWork(
   // Unsafe arithmetic, malformed configuration and the original gauge above
   // remain core errors even when a declared resource ceiling is also too small.
   if (retained > options.maxResidentLinearEntries)
-    throw new AutoMovieRecoveryFeasibleCapacityError("resident");
+    return refuseRecoveryFeasibleCapacity("resident", "$options.maxResidentLinearEntries", retained, options.maxResidentLinearEntries);
   if (directionEntries > options.directionBudget.maxEntries)
-    throw new AutoMovieRecoveryFeasibleCapacityError("direction-entries");
+    return refuseRecoveryFeasibleCapacity("direction-entries", "$options.directionBudget.maxEntries", directionEntries, options.directionBudget.maxEntries);
   if (minimumDirectionWork > options.directionBudget.maxWork)
-    throw new AutoMovieRecoveryFeasibleCapacityError("direction-work");
+    return refuseRecoveryFeasibleCapacity("direction-work", "$options.directionBudget.maxWork", minimumDirectionWork, options.directionBudget.maxWork);
   return {
-    observations,
-    cameraWidth,
-    width,
-    adaptive,
-    agreementWork,
-    retained,
-    evaluationWork,
-    modelWork,
+    success: true,
+    value: {
+      observations,
+      cameraWidth,
+      width,
+      adaptive,
+      agreementWork,
+      retained,
+      evaluationWork,
+      modelWork,
+    },
   };
 }

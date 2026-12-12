@@ -23,10 +23,19 @@ export namespace IAutoMovieMotionHumanAttribute {
 
   /** A group's distribution of one quantity on [0, 1]. */
   export interface IDistribution {
-    /** The mean, in [0, 1]. */
+    /**
+     * The mean, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     mean: number;
 
-    /** The standard deviation, at least 0; 0 gives every member the mean. */
+    /**
+     * The standard deviation, at least 0; 0 gives every member the mean.
+     *
+     * @minimum 0
+     */
     spread: number;
 
     /**

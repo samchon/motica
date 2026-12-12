@@ -5,7 +5,7 @@ import type { AutoMovieCliProductionPageTypes } from "../../production/AutoMovie
 
 /**
  * Linked SDK packages and the production must use the same Three prototypes.
- * Vite 5.4 resolves deduplicated packages from the page root and walks its
+ * Vite 7.3.8 resolves deduplicated packages from the page root and walks its
  * ancestor node_modules folders (`tryNodeResolve` and `resolvePackageData`).
  * Keep importer-based resolution when Three is only a dependency of the SDK.
  */

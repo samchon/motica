@@ -17,6 +17,7 @@ import type {
 import {
   type AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPosture,
+  AutoMovieMotionHumanVerdicts,
 } from "@automovie/motions";
 import { strict as assert } from "node:assert";
 import type { IPlaygroundComposition } from "../playground/structures/IPlaygroundComposition";
@@ -24,7 +25,6 @@ import { SceneArchetype } from "../scenes/package/SceneArchetype";
 import type { IScene } from "../scenes/structures/IScene";
 import type { checkSceneTakes } from "./checkSceneTakes";
 import { sceneAffordanceFrame } from "./sceneAffordanceFrame";
-import { preparePose as autoMovieMotionHumanAuditTanglePreparePose } from "../../../packages/motions/src/internal/collider-audit/auto-movie-motion-human-audit-tangle/preparePose";
 
 /**
  * The bound, metres, for the screen at the nose bridge, the support hand on the
@@ -83,7 +83,7 @@ function read(played: checkSceneTakes.IPlayed): void {
   const nose = body.surfaces.regions.noseBridge;
   const nosePoint = AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(nose);
   const place = AutoMovieMotionHumanPosture.prepareColliderPlacement(body);
-  const tangle = autoMovieMotionHumanAuditTanglePreparePose(body);
+  const tangle = AutoMovieMotionHumanVerdicts.prepareTangle(body);
   const bonesAt = performance.bones("ivy");
   const propAt = performance.prop("camera");
   for (const share of [

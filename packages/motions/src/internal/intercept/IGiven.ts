@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanPreparedCurve } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPreparedCurve, IAutoMovieResult } from "@automovie/interface";
 
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 
@@ -8,5 +8,5 @@ export interface IGiven {
   keys: readonly IHumanLimbKey[];
 
   /** The wrist's position, refined between the landmarks and the window's end. */
-  position(): IAutoMovieMotionHumanPreparedCurve;
+  position(): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, null>;
 }

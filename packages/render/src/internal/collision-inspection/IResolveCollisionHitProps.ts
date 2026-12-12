@@ -3,9 +3,6 @@ import type { IAutoMovieSceneCollision } from "@automovie/interface";
 import type { AutoMovieRenderInspectionGeometry } from "../../scene/AutoMovieRenderInspectionGeometry";
 import type { IFindCollisionWitnessProps } from "./IFindCollisionWitnessProps";
 
-/*
- * Inputs and resolutions of one candidate pair.
- */
 /**
  * One hit and the frame state that decides it.
  */
@@ -40,4 +37,9 @@ export interface IResolveCollisionHitProps {
    * Comparisons and triangle visits the observation may still spend.
    */
   readonly budget: IFindCollisionWitnessProps["budget"];
+  /**
+   * The margin at which the pair's rigid separation proofs already failed;
+   * see `IFindCollisionWitnessProps.rejected`.
+   */
+  readonly rejected?: number;
 }

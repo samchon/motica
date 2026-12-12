@@ -55,23 +55,20 @@ test("observes a camera's framing, clipping and pixel coverage", (): void => {
   assert.deepEqual(observe().framing,
     "outside",
   );
-  assert.deepEqual(AutoMovieRenderInspectionCamera.measurePlacedPixels(
-      {
-        scene,
-        camera,
-        width: 80,
-        height: 60,
-        mode: "viewer",
-        time: { filmTime: 0 },
-      },
-      target,
-    ),
+  const pixels = AutoMovieRenderInspectionCamera.measurePlacedPixels(
     {
-      success: false,
-      reason:
-        "Native placed pixels require a capture or delivery renderer audit.",
+      scene,
+      camera,
+      width: 80,
+      height: 60,
+      mode: "viewer",
+      time: { filmTime: 0 },
     },
+    target,
   );
+  assert.ok(!pixels.success && pixels.value === null);
+  assert.equal(pixels.errors[0]?.path, "$input.sample.auditRaster");
+  assert.equal(pixels.errors[0]?.reason, "Native placed pixels require a capture or delivery renderer audit.");
   for (const [x, framing] of [
     [3.5, "possible"],
     [5, "crosses-side"],

@@ -1,9 +1,11 @@
 import type {
   AutoMovieHumanSex,
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadInputs,
   IAutoMovieHumanHeadLane,
   IAutoMovieHumanHeadPlacement,
   IAutoMovieHumanNeckSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_HEAD_LANE_SEARCH } from "../internal/head/head-lane/HUMAN_HEAD_LANE_SEARCH";
@@ -54,7 +56,7 @@ export namespace AutoMovieHumanHeadLane {
     sex: AutoMovieHumanSex,
     neck: IAutoMovieHumanNeckSource.IOutput,
     prepared?: IAutoMovieHumanHeadLane.IPrepared,
-  ): IAutoMovieHumanHeadLane.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadLane.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadLaneCreate(inputs, sex, neck, prepared);
   }
 
@@ -74,7 +76,7 @@ export namespace AutoMovieHumanHeadLane {
     sex: AutoMovieHumanSex,
     neck: IAutoMovieHumanNeckSource.IOutput,
     shared?: IAutoMovieHumanHeadPlacement.IOutput,
-  ): IAutoMovieHumanHeadLane.IPrepared {
+  ): IAutoMovieResult<IAutoMovieHumanHeadLane.IPrepared, IAutoMovieGeometryError, null> {
     return humanHeadLanePrepare(inputs, sex, neck, shared);
   }
 

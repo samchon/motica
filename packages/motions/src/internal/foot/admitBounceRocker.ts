@@ -6,17 +6,18 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameSample,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedLimb,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareLayPreparedLimb } from "../prepared-track-sampling/prepareLayPreparedLimb";
 import { preparePlacePreparedBone } from "../prepared-track-sampling/preparePlacePreparedBone";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { humanBeneathPosed } from "../reference-frames/humanBeneathPosed";
 import type { IBounceKey } from "./IBounceKey";
 
 /** Confirm the fitted forefoot and heel at each distinct rise key. */
@@ -28,8 +29,8 @@ export function admitBounceRocker(
   frame: IAutoMovieRigidTransform | undefined,
   ball: IAutoMovieVector3,
   heel: IAutoMovieVector3,
-  refuse: () => AutoMovieMotionHumanRefusal,
-): void {
+  refuse: () => IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const lay: ReturnType<typeof prepareLayPreparedLimb> = prepareLayPreparedLimb(
     context.body,
     frame === undefined ? track : { ...track, source: 0 },
@@ -37,7 +38,7 @@ export function admitBounceRocker(
   const foot: ReturnType<typeof preparePlacePreparedBone> =
     preparePlacePreparedBone(context.body, `${side}Foot`);
   const neutral: IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath({ ...context, beneath: [] })(0);
+    humanBeneathPosed(context.entry.pose, context.entry.posture);
   const zero: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
   const inputs: readonly IAutoMovieMotionFrameSample[] = frame === undefined
     ? []
@@ -69,6 +70,7 @@ export function admitBounceRocker(
       AutoMovieEngineVector3.distance(shown(ball), asked(ball)) > AutoMovieEngineFilmTolerance.RIGID ||
       AutoMovieEngineVector3.distance(shown(heel), asked(heel)) > AutoMovieEngineFilmTolerance.RIGID
     )
-      throw refuse();
+      return refuse();
   }
+  return { success: true, value: undefined };
 }

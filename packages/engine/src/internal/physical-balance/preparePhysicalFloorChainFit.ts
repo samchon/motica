@@ -1,7 +1,6 @@
 import type {
   IAutoMoviePhysicalSegment,
   IAutoMovieRigidTransform,
-  IAutoMovieSolvePhysicalArticulationTargets,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -9,21 +8,15 @@ import type { AutoMovieEnginePhysicalFloorChainTarget } from "../../physics/Auto
 import { preparePhysicalShapeBoundsLowest } from "../physical-bounds/preparePhysicalShapeBoundsLowest";
 import { prepareSolvePhysicalArticulationTargets } from "../physical-joint-targets/prepareSolvePhysicalArticulationTargets";
 import { preparePhysicalSupportPoint } from "../physical-shape-reads/preparePhysicalSupportPoint";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
+import type { IPhysicalFloorChainFit } from "./IPhysicalFloorChainFit";
 import type { IPhysicalFloorChainFitPatch } from "./IPhysicalFloorChainFitPatch";
 import type { PhysicalFloorChainFitMeasure } from "./PhysicalFloorChainFitMeasure";
 
 export function preparePhysicalFloorChainFit(
   input: AutoMovieEnginePhysicalFloorChainTarget.FixedInput,
   minimum?: (poses: Readonly<Record<string, IAutoMovieRigidTransform>>) => number,
-): {
-  solve(
-    moment: AutoMovieEnginePhysicalFloorChainTarget.MomentInput,
-  ): IAutoMovieSolvePhysicalArticulationTargets.IResult;
-  residual(
-    moment: AutoMovieEnginePhysicalFloorChainTarget.MomentInput,
-    clearance?: number,
-  ): number;
-} {
+): IPhysicalFloorChainFit {
   const invalid: string | undefined =
     input.iterations < 1 ||
     input.iterations > 64 ||
@@ -36,19 +29,12 @@ export function preparePhysicalFloorChainFit(
           (input.floorPoints !== undefined &&
             (input.floorPoints.length > 64 ||
               input.floorPoints.some(
-                (point: {
-                  bone: string;
-                  localPoint: IAutoMovieVector3;
-                }): boolean => !input.contacts.includes(point.bone),
+                (point): boolean => !input.contacts.includes(point.bone),
               )))
         ? "Invalid physical support-plane or endpoint witness"
         : undefined;
-  if (invalid !== undefined) {
-    const refuse = (): never => {
-      throw new Error(invalid);
-    };
-    return { solve: refuse, residual: refuse };
-  }
+  if (invalid !== undefined)
+    return rejected(invalid);
   const floorPoints = (input.floorPoints ?? []).map((point) => ({
     bone: point.bone,
     place: preparePhysicalSupportPoint(point.localPoint),
@@ -69,6 +55,11 @@ export function preparePhysicalFloorChainFit(
       };
     },
   ) : [];
+  if (minimum === undefined && (
+    patches.some((patch) => patch.shapes === undefined) ||
+    !patches.some((patch) => (patch.shapes?.length ?? 0) > 0)
+  ))
+    return rejected("The declared floor chain does not have a complete physical patch.");
   const lowest = minimum ?? readLowest;
   const solve = prepareSolvePhysicalArticulationTargets({
     profile: input.profile,
@@ -84,7 +75,7 @@ export function preparePhysicalFloorChainFit(
   }
   function fit(
     moment: AutoMovieEnginePhysicalFloorChainTarget.MomentInput,
-  ): IAutoMovieSolvePhysicalArticulationTargets.IResult {
+  ): ReturnType<IPhysicalFloorChainFit["solve"]> {
     const floorLowerBound: boolean = lowerBound(moment);
     const measure: PhysicalFloorChainFitMeasure = prepareMeasure(
       moment,
@@ -111,30 +102,38 @@ export function preparePhysicalFloorChainFit(
   }
   return {
     solve: fit,
-    residual: (moment, clearance) =>
-      Math.hypot(
+    residual: (moment, clearance) => {
+      const absent = [endpointBone, ...(clearance === undefined ? input.contacts : []), ...floorPoints.map(({ bone }) => bone)]
+        .find((bone) => !Object.hasOwn(moment.targets, bone));
+      if (absent !== undefined)
+        return rejected(`The floor chain has no target pose for ${absent}.`).residual(moment);
+      return { success: true, value: Math.hypot(
         ...prepareMeasure(moment, lowerBound(moment))(
           moment.targets, undefined, clearance,
         ),
-      ),
+      ) };
+    },
   };
 
   function readLowest(
     poses: Readonly<Record<string, IAutoMovieRigidTransform>>,
   ): number {
     let result: number = Infinity;
-    let hasShape: boolean = false;
     for (const { bone, shapes } of patches) {
-      const pose: IAutoMovieRigidTransform | undefined = poses[bone];
-      if (!shapes || !pose)
-        throw new Error(`Missing floor-chain patch ${bone}`);
-      for (const read of shapes) {
-        hasShape = true;
-        result = Math.min(result, read(pose));
-      }
+      const pose: IAutoMovieRigidTransform = poses[bone]!;
+      for (const read of shapes!) result = Math.min(result, read(pose));
     }
-    if (!hasShape) throw new Error("Empty physical floor-chain patch");
     return result;
+  }
+
+  function rejected(reason: string): IPhysicalFloorChainFit {
+    const failure = refusePhysicalSimulation({
+      kind: "relationship", path: "$input.chain", value: input.chain,
+      expected: "an admitted floor chain, a known endpoint and a nonempty declared support patch",
+      reason,
+      fix: "Name valid chain and support geometry and use a supported solve budget.",
+    });
+    return { solve: () => failure, residual: () => failure };
   }
 
   /**

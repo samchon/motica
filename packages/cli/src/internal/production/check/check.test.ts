@@ -108,7 +108,7 @@ describe("check", () => {
 /** The production-relative receipt of one `film` check. */
 function receipt(id: string): string {
   const digest: string = createHash("sha256").update(JSON.stringify(["film", id])).digest("hex");
-  return path.join(".cache", "automovie", "verify", `${digest}.json`);
+  return path.join(".cache", "automovie", "check", `${digest}.json`);
 }
 
 async function withProduction(run: (root: string) => Promise<void>): Promise<void> {

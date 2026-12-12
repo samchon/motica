@@ -27,6 +27,8 @@ export interface IAutoMovieExternalMotionRetargetDecision {
   /**
    * Non-empty node-to-bone mapping that covers every node the take animates;
    * ingest never derives it from names.
+   *
+   * @minItems 1
    */
   mapping: IAutoMovieImportedNodeBoneMapping[];
 

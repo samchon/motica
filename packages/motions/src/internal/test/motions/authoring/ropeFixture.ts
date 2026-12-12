@@ -1,18 +1,21 @@
+import type {
+  AutoMovieHumanSide,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBaseClimbRope,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieResolvedBones,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanSide,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBaseClimbRope,
-  IAutoMovieMotionHumanPreparedContact,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -22,10 +25,13 @@ import {
 } from "../../../../index";
 import assert from "node:assert/strict";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
 import { humanFixtureBody } from "../humanFixtureBody";
 import { motionActionContext } from "../motionActionContext";
+import { requireMotionValue } from "../requireMotionValue";
 import { testAffordance } from "../testAffordance";
 
 /** Stage a rope course and read its displayed grip and foot contacts. */
@@ -99,22 +105,22 @@ export async function ropeFixture() {
     climb: IAutoMovieMotionHumanBaseClimbRope,
     hands?: readonly AutoMovieHumanSide[],
   ) {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "course"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "course", length: 7, fixed: true, event: false }],
-    });
-    const part = AutoMovieMotionHumanBase.climb(context, {
+    }));
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanBase.climb(context, {
       route: climb,
       phases,
       start: "start",
       end: "end",
       ...(hands === undefined ? {} : { hands }),
-    });
+    }));
     assert.equal(part.ends?.kind, "hanging");
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: part,
       parts: [],
-    });
+    }));
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const read = (t: number) => posture(
       t,

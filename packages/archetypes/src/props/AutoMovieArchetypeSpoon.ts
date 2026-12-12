@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeSpoon {
    *   their bands. The ID defaults to `tool`.
    * @param seed Numeric seed for omitted band values. Seedless defaults are
    *   0.15 metres long, 0.0095 metres grip diameter and 0.04 kilograms.
-   * @returns The spoon with a precision `grip` and a normal bowl `face`.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeSpoon {
       "id" | "length" | "gripDiameter" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSpoon.Affordance,
     AutoMovieArchetypeSpoon.Dimension
   > {

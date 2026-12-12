@@ -15,8 +15,8 @@ export namespace AutoMovieArchetypeBook {
    *   defaults to `stationery`.
    * @param seed Numeric seed for omitted dimensions. Without it the book is
    *   0.133 by 0.206 metres and 0.024 metres thick.
-   * @returns The book and its local fixed and moving contact frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -24,7 +24,7 @@ export namespace AutoMovieArchetypeBook {
       "id" | "width" | "length" | "thickness" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBook.Affordance,
     AutoMovieArchetypeBook.Dimension
   > {

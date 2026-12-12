@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieConstructionCurve,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanF1,
   IAutoMovieMark,
   IAutoMovieViewLoft,
@@ -33,7 +35,7 @@ export namespace AutoMovieHumanCaptureCurves {
   /*
    * The generated construction-curve marks.
    */
-  export type IOutput = IAutoMovieMark[];
+  export type IOutput = IAutoMovieResult<IAutoMovieMark[], IAutoMovieGeometryError>;
 
   /*
    * The construction of a person as inspection marks: each authored family's
@@ -60,7 +62,9 @@ export namespace AutoMovieHumanCaptureCurves {
    * Returns: The marks, family by family.
    */
   export function mark(input: IInput): IOutput {
-    const { person, members } = input;
+    const { person, members }: IInput = input;
+    const errors: IAutoMovieGeometryError[] = [];
+    const warnings: IAutoMovieGeometryError[] = [];
     const curves: IAutoMovieConstructionCurve[] = [];
     for (const { family, mirrored } of members) {
       // Stations: every knot, and enough between consecutive knots to keep them at most STEP apart.
@@ -82,31 +86,32 @@ export namespace AutoMovieHumanCaptureCurves {
 
       // One ring per station, millimetres converted to metres; a sample the chain refuses is null.
       let flagged: boolean = loft.diagnostics.length !== 0;
-      const rings: (number[] | null)[][] = stations.map(
-        (station: number): (number[] | null)[] =>
-          Array.from(
-            { length: PHASES },
-            (_: unknown, j: number): number[] | null => {
-              try {
-                const p: number[] = AutoMovieEngineLoftPoint.point(
-                  chain,
-                  station,
-                  (2 * Math.PI * j) / PHASES,
-                );
-                if (
-                  ![p[0]!, p[1]!, p[2]!].every(
-                    (v: number): boolean => Math.abs(v) !== Infinity,
-                  )
-                )
-                  throw new Error("overflowed");
-                return [p[0]! / 1000, p[1]! / 1000, p[2]! / 1000];
-              } catch {
-                flagged = true;
-                return null;
-              }
-            },
-          ),
-      );
+      const rings: (number[] | null)[][] = [];
+      for (const station of stations) {
+        const source: ReturnType<typeof AutoMovieEngineLoftPoint.sampler> =
+          AutoMovieEngineLoftPoint.sampler(chain, station);
+        if (source.warnings !== undefined) warnings.push(...source.warnings);
+        if (!source.success) {
+          errors.push(...source.errors);
+          flagged = true;
+          rings.push(new Array<null>(PHASES).fill(null));
+          continue;
+        }
+        const ring: (number[] | null)[] = [];
+        for (let j: number = 0; j < PHASES; ++j) {
+          const sample: ReturnType<typeof source.value> = source.value((2 * Math.PI * j) / PHASES);
+          if (sample.warnings !== undefined) warnings.push(...sample.warnings);
+          if (!sample.success) {
+            errors.push(...sample.errors);
+            flagged = true;
+            ring.push(null);
+            continue;
+          }
+          const [x, y, z]: typeof sample.value = sample.value;
+          ring.push([x / 1000, y / 1000, z / 1000]);
+        }
+        rings.push(ring);
+      }
       const own: IAutoMovieConstructionCurve[] = [];
       function curve(
         id: string,
@@ -164,7 +169,10 @@ export namespace AutoMovieHumanCaptureCurves {
             ),
           });
     }
-    return AutoMovieEngineConstruction.markConstructionCurves(curves, person);
+    const value: IAutoMovieMark[] = AutoMovieEngineConstruction.markConstructionCurves(curves, person);
+    return errors.length === 0
+      ? { success: true, value, warnings }
+      : { success: false, value, errors, warnings };
   }
 }
 

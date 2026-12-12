@@ -5,8 +5,8 @@ import { readRigidDisplayedGeometry } from "../displayed-geometry/readRigidDispl
 import type { ICollisionGeometryReadings } from "./ICollisionGeometryReadings";
 import type { ITopologyInput } from "./ITopologyInput";
 import type { IVersionedRigidGeometry } from "./IVersionedRigidGeometry";
+import { matchesTopologyInput } from "./matchesTopologyInput";
 import { readTopologyInput } from "./readTopologyInput";
-import { sameTopologyInput } from "./sameTopologyInput";
 
 /**
  * Create a cross-frame rigid geometry reading registry whose entries invalidate
@@ -23,18 +23,18 @@ export function createVersionedGeometryReadings(): ICollisionGeometryReadings {
   const entries: WeakMap<THREE.BufferGeometry, IVersionedRigidGeometry> =
     new WeakMap();
   function readRigid(geometry: THREE.BufferGeometry): IRigidGeometry {
-    const input: ITopologyInput | null = readTopologyInput(geometry);
     const hasMorphTargets: boolean = Boolean(
       geometry.morphAttributes.position?.length,
     );
     const previous: IVersionedRigidGeometry | undefined = entries.get(geometry);
+    // A synced proxy reads its geometry every frame, so a hit builds nothing.
     if (
       previous !== undefined &&
       previous.hasMorphTargets === hasMorphTargets &&
-      ((previous.input === null && input === null) ||
-        (input !== null && sameTopologyInput(previous.input ?? undefined, input)))
+      matchesTopologyInput(previous.input, geometry)
     )
       return previous.rigid;
+    const input: ITopologyInput | null = readTopologyInput(geometry);
     const rigid: IRigidGeometry = readRigidDisplayedGeometry(geometry);
     entries.set(geometry, { input, hasMorphTargets, rigid });
     return rigid;

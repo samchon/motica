@@ -18,7 +18,12 @@ export interface IAutoMoviePatternTextureTransform {
   /** Normalized UV scale; a negative `x` is the mirrored piece. */
   scale: IAutoMoviePatternTextureTransform.IScale;
 
-  /** UV rotation in degrees, within `[-180, 180]`. */
+  /**
+   * UV rotation in degrees, within `[-180, 180]`.
+   *
+   * @minimum -180
+   * @maximum 180
+   */
   rotationDeg: number;
 }
 

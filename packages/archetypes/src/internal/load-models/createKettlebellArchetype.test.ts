@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createKettlebellArchetype } from "./createKettlebellArchetype";
 import { KETTLEBELL_WINDOW } from "./KETTLEBELL_WINDOW";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 1e-12;
 
 test("rests the body on the floor and tops the handle at the bell's height", (): void => {
   for (const seed of [0, 4]) {
-    const model = createKettlebellArchetype({}, seed);
+    const model = requireArchetypeFixture(createKettlebellArchetype({}, seed));
     const { diameter, handleDiameter, height } = model.dimensions;
     assert.ok(diameter !== undefined && handleDiameter !== undefined && height !== undefined);
     const body = model.parts.find(({ id }) => id === "body");
@@ -22,7 +24,7 @@ test("rests the body on the floor and tops the handle at the bell's height", ():
 });
 
 test("spreads the horns a handle radius outside the hand's window, from the handle to the body's middle", (): void => {
-  const model = createKettlebellArchetype({ diameter: 0.21, handleDiameter: 0.035, height: 0.28 }, 1);
+  const model = requireArchetypeFixture(createKettlebellArchetype({ diameter: 0.21, handleDiameter: 0.035, height: 0.28 }, 1));
   const horn = model.parts.find(({ id }) => id === "horn-left");
   assert.ok(horn?.transform && horn.geometry.type === "primitive" && horn.geometry.shape.type === "cylinder");
   assert.ok(Math.abs(horn.transform.translation.x - (KETTLEBELL_WINDOW / 2 + 0.0175)) <= ROUNDING);
@@ -31,10 +33,5 @@ test("spreads the horns a handle radius outside the hand's window, from the hand
 });
 
 test("refuses a fixed dimension outside its band", (): void => {
-  assert.throws(() => createKettlebellArchetype({ height: 1 }, 1), {
-    name: "AutoMovieArchetypeRefusal",
-    archetype: "kettlebell",
-    axis: "height",
-    value: 1,
-  });
+  assertArchetypeRefused(createKettlebellArchetype({ height: 1 }, 1), { archetype: "kettlebell", axis: "height", value: 1 });
 });

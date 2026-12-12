@@ -1,8 +1,6 @@
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
-import type { IAutoMovieMotionSlotCapacity } from "./IAutoMovieMotionSlotCapacity";
-import type { IAutoMovieMotionSlotLoad } from "./IAutoMovieMotionSlotLoad";
-import type { IAutoMovieMotionSlotRole } from "./IAutoMovieMotionSlotRole";
-import type { IAutoMovieMotionSlotSuccess } from "./IAutoMovieMotionSlotSuccess";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /**
  * Where an entity lets another occupy it, and the claims that occupy it: the
@@ -30,6 +28,8 @@ export namespace IAutoMovieMotionSlot {
     /**
      * How many claims it admits at once, a positive integer: a saddle 1, a
      * bench's seat 3.
+     *
+     * @exclusiveMinimum 0
      */
     capacity: number;
 
@@ -75,7 +75,7 @@ export namespace IAutoMovieMotionSlot {
     start: number;
 
     /**
-     * Seconds since the action's start at which it closes, after `from`;
+     * Seconds since the action's start at which it closes, after `start`;
      * `Infinity` when it outlasts the action.
      */
     end: number;
@@ -131,10 +131,18 @@ export namespace IAutoMovieMotionSlot {
     slot: ISlot;
   }
 
-  /** The ledger's verdict on a set of claims. */
-  export type IAdmission =
-    | IAutoMovieMotionSlotSuccess
-    | IAutoMovieMotionSlotCapacity
-    | IAutoMovieMotionSlotRole
-    | IAutoMovieMotionSlotLoad;
+  /** A claim whose window, role or simultaneous occupancy fails admission. */
+  export interface IError extends IAutoMovieConstraintError {
+    /** The constraint that the claim breaches. */
+    readonly cause: "role" | "window" | "capacity" | "load";
+
+    /** The refused claim, or the new claim that caused an overload. */
+    readonly claim: IClaim;
+
+    /** The open claims that exceed capacity or load, newest last. */
+    readonly conflicts?: readonly IClaim[];
+  }
+
+  /** The ledger admits every claim or returns their authored constraints. */
+  export type IAdmission = IAutoMovieResult<null, IError>;
 }

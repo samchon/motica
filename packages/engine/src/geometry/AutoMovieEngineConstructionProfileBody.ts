@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConstructionProfileBody,
+  IAutoMovieGeometryError,
   IAutoMoviePreparedConstructionProfile,
+  IAutoMovieResult,
   IAutoMovieSolidBody,
 } from "@automovie/interface";
 
@@ -18,14 +20,13 @@ import { appendConstructionProfileBody } from "../internal/construction-profile/
  */
 export namespace AutoMovieEngineConstructionProfileBody {
   /**
-   * Append prepared original faces; the realizing leaf owns rollback on any
-   * failure.
+   * Append prepared original faces after admitting their source samples.
    */
   export function append(
     body: IAutoMovieSolidBody.IBody,
     prepared: IAutoMoviePreparedConstructionProfile.IPrepared,
     tolerance: number,
-  ): IAutoMovieConstructionProfileBody.IEnd[] {
+  ): IAutoMovieResult<IAutoMovieConstructionProfileBody.IEnd[], IAutoMovieGeometryError, null> {
     return appendConstructionProfileBody(body, prepared, tolerance);
   }
 }

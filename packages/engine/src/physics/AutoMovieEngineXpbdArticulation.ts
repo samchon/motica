@@ -365,15 +365,10 @@ export namespace AutoMovieEngineXpbdArticulation {
    *
    * @param forestAt The world's current forest.
    * @returns A reader of the struck body, world point and world linear impulse.
-   * @throws {Error} When the struck body's tree has a singular inertia.
    */
   export function prepareImpulse(
     forestAt: () => IForest,
-  ): (
-    body: AutoMovieEngineXpbdBody,
-    point: IAutoMovieVector3,
-    impulse: IAutoMovieVector3,
-  ) => void {
+  ): ReturnType<typeof prepareXpbdArticulationImpulse> {
     return prepareXpbdArticulationImpulse(forestAt);
   }
 }

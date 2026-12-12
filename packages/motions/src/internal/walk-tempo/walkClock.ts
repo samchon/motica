@@ -1,19 +1,20 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanWalkGait,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareWalkStation } from "../locomotion/prepareWalkStation";
-import { prepareWalkStationPoint } from "../locomotion/prepareWalkStationPoint";
-import { walkStationRests } from "../locomotion/walkStationRests";
+import type { IPreparedWalkStation } from "../locomotion/IPreparedWalkStation";
 import { type IWalkStationPlan } from "./IWalkStationPlan";
 import { type IWalkTempoClock } from "./IWalkTempoClock";
 import { type IWalkTempoPlan } from "./IWalkTempoPlan";
 import { retimeWalk } from "./retimeWalk";
 import { prepareUnevenness } from "./walk-clock/prepareUnevenness";
 import { walkClockEntrainment } from "./walkClockEntrainment";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
 import { walkTempo } from "./walkTempo";
 
 /**
@@ -44,24 +45,45 @@ export function walkClock(
   >,
   planned: IWalkTempoPlan,
   gait: IAutoMovieMotionHumanWalkGait,
-  clock: IWalkTempoClock | null = walkClockEntrainment(context, planned),
-): IWalkStationPlan {
+  clock?: IWalkTempoClock | null,
+  station?: IPreparedWalkStation,
+  drill?: IWalkDrill,
+): IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError> {
+  const entrained: ReturnType<typeof walkClockEntrainment> = clock === undefined
+    ? walkClockEntrainment(context, planned, drill)
+    : { success: true as const, value: clock, warnings: undefined };
+  const placed: IWalkTempoClock | null = entrained.value;
   const tempo: IWalkStationPlan =
-    clock !== null
-      ? retimeWalk(planned, clock)
+    placed !== null
+      ? retimeWalk(planned, placed)
       : gait.called === true
         ? planned
         : walkTempo(planned, prepareUnevenness(context, gait), gait.limp);
 
   // A gait that draws its own tempo keeps its station by matching the slot's speed; a cadenced one keeps its count.
-  const station: IAutoMovieMotionHumanFormation.IStation | undefined =
-    context.params.station;
-  return station === undefined || gait.called === true
-    ? tempo
+  const stationed: IAutoMovieResult<IWalkStationPlan, IAutoMovieMotionError> =
+    station === undefined || gait.called === true
+    ? { success: true, value: tempo }
     : prepareWalkStation(
+        context,
         tempo,
-        prepareWalkStationPoint(context, station),
+        station.point,
         context.offset,
-        walkStationRests(context, station),
+        station.end,
       );
+  const warnings: IAutoMovieMotionError[] = [...(entrained.warnings ?? []), ...(stationed.warnings ?? [])];
+  const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (entrained.success && stationed.success) return { ...stationed, ...notes };
+  return {
+    success: false,
+    value: {
+      ...stationed.value,
+      events: stationed.value.events.filter(({ name }) => name !== "arrive"),
+    },
+    errors: [
+      ...(entrained.success ? [] : entrained.errors),
+      ...(stationed.success ? [] : stationed.errors),
+    ],
+    ...notes,
+  };
 }

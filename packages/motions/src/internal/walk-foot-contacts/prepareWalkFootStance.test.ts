@@ -39,6 +39,37 @@ function pitchOf(
 }
 
 describe("prepareWalkFootStance", () => {
+  /**
+   * A forefoot arrival keeps its contact point and does not flatten the foot.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification Reads the ordinary stance primitive at opening, push-off and arrival keys.
+   * @evidence contracts/development/testing.md#independent-expectations Counter-rotation keeps the toe pad at its flat-foot world position while the heel lifts. The already raised entry and the prescribed arrival pitch are retained at their seams.
+   */
+  test("keeps a walking arrival on its forefoot and preserves the pad while the toes articulate", async () => {
+    const offsets: IHumanFootOffsetBody = await body();
+    const stance = prepareWalkFootStance(offsets, "left");
+    const elevation = 14.7;
+    const arrival = stance(FLAT, 0, 2, Infinity, -40, 1, elevation, false, 1, true);
+    const toeAt = prepareHumanFootPoint(offsets, "left", "toe");
+    const heelAt = prepareHumanFootPoint(offsets, "left", "heel")();
+    const flatToe = toeAt()(FLAT);
+    const flatHeel = heelAt(FLAT);
+    const entered = stance(FLAT, 0, -Infinity, 2, -40, 1, elevation, false, 1, true, 8);
+    const passing = stance(FLAT, 0, 1, 2, -40, 1, elevation, false, 1, true);
+    for (const frame of [arrival(2), arrival(2.2), passing(1.5), passing(2)]) {
+      assert.equal(frame.forefoot, true);
+      assert.ok(frame.toes >= elevation - DEGREES);
+      assert.ok(heelAt(frame.placement).y > flatHeel.y);
+      const pad = toeAt(frame.toes)(frame.placement);
+      for (const axis of ["x", "y", "z"] as const)
+        assert.ok(Math.abs(pad[axis] - flatToe[axis]) < 1e-12, axis);
+    }
+    assert.ok(Math.abs(pitchOf(arrival, 2) + elevation) < DEGREES);
+    assert.ok(Math.abs(pitchOf(arrival, 2.2) + elevation) < DEGREES);
+    assert.ok(Math.abs(pitchOf(entered, 0) + 8) < DEGREES);
+    assert.ok(Math.abs(pitchOf(entered, 0.5) + elevation) < DEGREES);
+  });
+
   test("strikes a raised gait's closing stance toes-up and lays it flat at the walking hand-over", async () => {
     // A 0.3 s step period lands on a walking stance of (2 - 0.8) x 0.3 = 0.36 s.
     const landing: number = 0.36;

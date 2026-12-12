@@ -2,6 +2,7 @@ import { AutoMovieEngineAffordanceArticulation } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionError,
 } from "@automovie/interface";
 
 import { readHumanPerformanceInstant } from "../performance-layers/readHumanPerformanceInstant";
@@ -12,6 +13,7 @@ import { prepareReadPreparedScalar } from "../prepared-track-sampling/prepareRea
 export function collectHumanObjectWriters(
   self: IHumanPerformanceState,
   prop: IAutoMovieMotionHumanProp,
+  refuseTrack?: (error: IAutoMovieMotionError) => void,
 ): IAutoMovieMotionHumanPerformanceState.IWriter[] {
   const out: IAutoMovieMotionHumanPerformanceState.IWriter[] = [];
   for (const person of self.people)
@@ -44,7 +46,12 @@ export function collectHumanObjectWriters(
         });
       }
   for (const track of prop.tracks ?? []) {
-    const start: number = readHumanPerformanceInstant(self, track.start);
+    const resolved = readHumanPerformanceInstant(self, track.start);
+    if (!resolved.success) {
+      for (const finding of resolved.errors) refuseTrack?.(finding);
+      continue;
+    }
+    const start: number = resolved.value;
     out.push({
       articulation: track.articulation,
       leader:

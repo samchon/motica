@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetypeOx } from "../../animals/AutoMovieArchetypeOx";
 import { type AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
@@ -23,7 +26,7 @@ import { buildOxBody } from "./buildOxBody";
 export function createOxArchetype(
   params: AutoMovieArchetypeOx.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   CreateCohortQuadrupedAffordance,
   AutoMovieArchetypeQuadrupedBody.Dimension
 > {
@@ -39,6 +42,8 @@ export function createOxArchetype(
     seed,
     prepare: (
       rig: AutoMovieArchetypeQuadrupedBody.IRig,
+      _cohort: "kathani-working-bullock",
+      errors: IAutoMovieArchetypeError[],
     ): CreateCohortQuadrupedAddition => {
       const equipment:
         | ReturnType<typeof prepareQuadrupedEquipmentArchetype>
@@ -50,6 +55,7 @@ export function createOxArchetype(
               params.equipment,
               "ox",
             );
+      if (equipment?.success === false) errors.push(...equipment.errors);
       return (
         builder: AutoMovieArchetypeBuilder<
           CreateCohortQuadrupedAffordance,
@@ -138,7 +144,7 @@ export function createOxArchetype(
             rig.limbs.rightHind[2]!,
           ),
         });
-        equipment?.emit(builder);
+        equipment?.value?.emit(builder);
       };
     },
   });

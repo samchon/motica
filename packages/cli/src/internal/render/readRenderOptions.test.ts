@@ -76,4 +76,47 @@ describe("readRenderOptions", () => {
     for (const [input, reason] of cases)
       assert.throws(() => readRenderOptions(new Map(input)), reason);
   });
+
+  test("separates draft playback speed from source sampling and inspection", (): void => {
+    const result: AutoMovieCliRenderTypes.Options = readRenderOptions(new Map([
+      ["module", "scene.ts"],
+      ["draft", ""],
+      ["overlay", ""],
+      ["from", "2"],
+      ["to", "5"],
+      ["size", "640x360"],
+      ["fps", "10"],
+      ["slow-motion", "0.2"],
+      ["views", "side@focus=actor@follow"],
+      ["grid", "-4,-4,4,4"],
+    ]));
+    assert.deepEqual(result.draft, { width: 640, height: 360, slowMotion: 0.2, overlay: true });
+    assert.deepEqual([...result.request], [
+      ["from", "2"],
+      ["to", "5"],
+      ["views", "side@focus=actor@follow"],
+      ["grid", "-4,-4,4,4"],
+      ["rate", "10"],
+      ["shade", "clay"],
+    ]);
+  });
+
+  test("refuses options for the wrong mode and unsupported draft rasters or speeds", (): void => {
+    const module: readonly [string, string] = ["module", "scene.ts"];
+    const draft: readonly [string, string] = ["draft", ""];
+    const cases: readonly [ReadonlyArray<readonly [string, string]>, RegExp][] = [
+      [[["draft", "yes"]], /--draft is a switch/u],
+      [[["overlay", ""]], /--overlay needs --draft/u],
+      [[["fps", "15"]], /--fps needs --draft/u],
+      [[draft, ["background", "scene"]], /--draft does not take --background/u],
+      [[draft, ["passes", "depth"]], /--draft does not take --passes/u],
+      [[draft, ["pick", "0.5:0.5"]], /--draft does not take --pick/u],
+      [[draft, ["rate", "5"]], /--draft does not take --rate/u],
+      [[draft, ["size", "479x270"]], /positive even pixel dimensions/u],
+      [[draft, ["slow-motion", "0.0"]], /playback speed above 0/u],
+      [[draft, ["slow-motion", "1.1"]], /playback speed above 0/u],
+    ];
+    for (const [input, message] of cases)
+      assert.throws(() => readRenderOptions(new Map([module, ...input])), { message });
+  });
 });

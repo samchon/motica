@@ -50,10 +50,10 @@ export interface IEquineBodyPosePrepared<Id extends string, D extends string> {
   ): number;
 
   /**
-   * The posed equid in the base model's space.
+   * The posed equid in model space or the limb and floor findings.
    */
   solve(
     goal: IEquineBodyPoseGoal,
     placement: IAutoMovieTransform,
-  ): AutoMovieArchetype<Id, D>;
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetype<Id, D>>;
 }

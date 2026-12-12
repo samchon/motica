@@ -5,6 +5,8 @@ import type {
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanKiss,
   IAutoMovieMotionHumanMeeting,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPhases,
 } from "@automovie/interface";
 
@@ -13,8 +15,9 @@ import { AutoMovieMotionHumanMeeting } from "../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { HumanKissInstant } from "./HumanKissInstant";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * A shared hand kiss: the presenter's hand and the kisser's mouth meet on the
@@ -24,7 +27,11 @@ export function prepareHumanKissHand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKiss.IParams>,
   hold: number,
   turn: number,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
+): IAutoMovieResult<
+  IAutoMovieMotionHumanAuthoring.IPrepareResult & Pick<IAutoMovieMotionHumanAuthoring.IPrepare, "phases">,
+  IAutoMovieMotionError,
+  null
+> {
   const p: IAutoMovieMotionHumanKiss.IParams = context.params;
   const side: AutoMovieHumanSide | undefined =
     p.region === "handBackLeft"
@@ -33,7 +40,7 @@ export function prepareHumanKissHand(
         ? "right"
         : undefined;
   if (side === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "region",
       value: p.region,
@@ -43,9 +50,9 @@ export function prepareHumanKissHand(
       },
       reason: "a hand kiss role presents or kisses the named back of a hand",
       fix: "name the hand the participants share",
-    });
+    }, context.offset);
   const kisses: boolean = p.handRole === "kisser";
-  const meeting: IAutoMovieMotionHumanMeeting.IShared =
+  const met: ReturnType<typeof AutoMovieMotionHumanMeeting.share> =
     AutoMovieMotionHumanMeeting.share(context, {
       kind: "kissHand",
       roles: [
@@ -58,13 +65,15 @@ export function prepareHumanKissHand(
       ],
       hold,
     });
+  if (!met.success) return met;
+  const meeting: IAutoMovieMotionHumanMeeting.IShared = met.value;
   const role: IAutoMovieMotionHumanKiss.HandRole = p.handRole!;
   const target: IAutoMovieMotionFrameTarget = {
     type: "world",
     transform: meeting.frames[role]!,
   };
-  const phases: IAutoMovieMotionHumanPhases<HumanKissInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "contact" | "part", "ready" | "relax">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: meeting.time, fixed: true, event: false },
         {
@@ -77,7 +86,9 @@ export function prepareHumanKissHand(
       ],
       names: { contact: "ready", part: "relax" },
     });
-  return {
+  if (!clock.success) return withContactWarnings(clock, met);
+  const phases: IAutoMovieMotionHumanPhases<HumanKissInstant> = clock.value;
+  return withContactWarnings({ success: true, value: {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     decisive: "contact",
@@ -117,5 +128,5 @@ export function prepareHumanKissHand(
             shape: "flat",
           }),
     ],
-  };
+  } }, met, clock);
 }

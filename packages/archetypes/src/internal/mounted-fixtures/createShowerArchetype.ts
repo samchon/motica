@@ -13,7 +13,7 @@ import { installedFixtureDraw } from "./installedFixtureDraw";
 export function createShowerArchetype(
   params: AutoMovieArchetypeShower.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeShower.Affordance,
   AutoMovieArchetypeShower.Dimension
 > {

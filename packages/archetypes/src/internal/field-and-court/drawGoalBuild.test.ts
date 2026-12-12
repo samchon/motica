@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeGoal } from "../../sport/AutoMovieArchetypeGoal";
 import { drawGoalBuild } from "./drawGoalBuild";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function built(kind: AutoMovieArchetypeGoal.Kind, params: Omit<AutoMovieArchetypeGoal.IParams, "kind">, seed: number) {
-  const { builder, d } = drawGoalBuild<AutoMovieArchetypeGoal.Affordance>(kind, params, seed);
+  const { builder, d } = requireArchetypeFixture(drawGoalBuild<AutoMovieArchetypeGoal.Affordance>(kind, params, seed));
   builder.box("frame", AutoMovieEngineVector3.create(1, 1, 1), AutoMovieEngineVector3.create(0, 0.5, 0));
   return { archetype: builder.build(1), d };
 }
@@ -35,6 +36,6 @@ describe("drawGoalBuild", (): void => {
   });
 
   test("refuses a dimension only another kind draws", (): void => {
-    assert.throws((): unknown => built("footballGoal", { ring: 0.45 }, 1), AutoMovieArchetypeRefusal);
+    assertArchetypeRefused(drawGoalBuild("footballGoal", { ring: 0.45 }, 1), { axis: "ring", value: 0.45 });
   });
 });

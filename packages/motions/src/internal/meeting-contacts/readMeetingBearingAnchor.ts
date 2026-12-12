@@ -1,20 +1,21 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPlacedAction,
 } from "@automovie/interface";
 
-import { meetingBearingRefusal } from "./meetingBearingRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
+/** Read the action whose material frame bears the performer. */
 export function readMeetingBearingAnchor(
   context: IAutoMovieMotionHumanActionContext,
   anchor: string | undefined,
-): IAutoMovieMotionHumanPlacedAction {
+): ReturnType<IAutoMovieMotionHumanActionContext["action"]> {
   if (anchor === undefined)
-    throw meetingBearingRefusal("participant", "anchor", anchor, "a segment hold needs the partner's earlier placed action");
-  try {
-    return context.action(anchor);
-  } catch (error: unknown) {
-    if (!(error instanceof Error)) throw error;
-    throw meetingBearingRefusal("participant", "anchor", anchor, error.message);
-  }
+    return refuseHumanMotion({
+      kind: "participant",
+      axis: "anchor",
+      value: anchor,
+      reason: "a segment hold needs the partner's earlier placed action",
+      fix: "Name the partner's earlier placed action in the anchor.",
+    });
+  return context.action(anchor);
 }

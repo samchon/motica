@@ -6,9 +6,19 @@
  * a one-wide cord produces no panel triangles.
  */
 export interface IAutoMovieSoftLattice {
-  /** Particle count along the panel's first axis; at least 1. */
+  /**
+   * Particle count along the panel's first axis; at least 1.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   columns: number;
 
-  /** Particle count along the panel's second axis; at least 1. */
+  /**
+   * Particle count along the panel's second axis; at least 1.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   rows: number;
 }

@@ -1,4 +1,9 @@
-import type { IAutoMovieMotionHumanAquaticCrew } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanAquaticCrew,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { aquaticCrewPrepareScull } from "../internal/aquatic-crew/aquaticCrewPrepareScull";
 
@@ -16,13 +21,16 @@ export namespace AutoMovieMotionHumanAquaticCrew {
    * et al., doi:10.1111/sms.12800, corrected in doi:10.1111/sms.13507).
    *
    * @param props The hull plan, stroke, film placement, waterline and crew.
-   * @returns The placed events and both stations' contact reader.
-   * @throws {AutoMovieMotionHumanRefusal} For an uncertified stroke, absent
-   * or shared site, shared occupant, invalid clock, or unreachable key.
+   * @returns The placed events and both stations' contact reader, or the
+   *   findings that prevent preparing a complete stroke.
    */
   export function prepareScull<Link extends string>(
     props: IAutoMovieMotionHumanAquaticCrew.IProps<Link>,
-  ): IAutoMovieMotionHumanAquaticCrew.IPrepared {
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanAquaticCrew.IPrepared,
+    IAutoMovieMotionError | IAutoMovieConstraintError,
+    null
+  > {
     return aquaticCrewPrepareScull<Link>(props);
   }
 }

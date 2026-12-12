@@ -4,26 +4,29 @@ import { applyTruePeakGain } from "./applyTruePeakGain";
 import { measureTruePeakFrames } from "./measureTruePeakFrames";
 
 /**
- * Hold the true peak of an interleaved stereo master at or below a ceiling with
- * a deterministic look-ahead limiter, in place.
+ * Hold the true peak of a stereo master at or below a ceiling, in place.
  *
- * Each sample frame's peak is the largest absolute value over both channels of
- * the sample and the three 4× interpolants between it and the next (BS.1770-5
- * Annex 2, `TRUE_PEAK_PHASES`), and its required gain is the ceiling
- * over that peak, at most 1. The applied gain is the required gain held at its
- * minimum over the next `lookAheadSeconds`, released toward 1 with time
- * constant `releaseSeconds`, then averaged over the look-ahead. The average of
- * held values at every frame is at most that frame's required gain, so the
- * attack is a straight ramp that reaches each peak's gain by the peak.
+ * A deterministic look-ahead limiter rewrites the interleaved samples. Each
+ * sample frame's peak is the largest absolute value over both channels of the
+ * sample and the three 4× interpolants between it and the next (BS.1770-5
+ * Annex 2, `TRUE_PEAK_PHASES`), and its required gain is the ceiling over that
+ * peak, at most 1. The applied gain is the required gain held at its minimum
+ * over the next `lookAheadSeconds`, released toward 1 with time constant
+ * `releaseSeconds`, then averaged over the look-ahead. The average of held
+ * values at every frame is at most that frame's required gain, so the attack
+ * is a straight ramp that reaches each peak's gain by the peak.
  *
  * Interpolants read twelve samples on each side, so a gain that changes within
  * that window can leave an interpolant slightly over the ceiling, and Float32
  * storage rounds each product. The limiter therefore aims 2^−16 (0.00013 dB)
  * under the ceiling, re-measures its output, and limits again where a peak
- * remains over; it throws when four passes leave one.
- * Parameter props: The master, its rate, the ceiling and the limiter lengths.
- * Returns: The smallest gain any pass applied to a frame in dB, and the
- * accepted master peak over frames starting at sample zero.
+ * remains over.
+ *
+ * @param props The master, its rate, the ceiling and the limiter lengths.
+ * @returns The smallest gain any pass applied to a frame in dB, and the
+ *   accepted master peak over frames starting at sample zero.
+ * @throws When a length is out of range, the master is not whole stereo
+ *   frames, or four passes leave a peak over the ceiling.
  */
 export function limitTruePeak(props: ILimitTruePeakProps): ILimitTruePeakResult {
   const { pcm }: typeof props = props;

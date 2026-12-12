@@ -13,6 +13,11 @@ import { SCENES } from "@automovie/gallery";
 import type { IScene } from "@automovie/gallery";
 import { LANDING_FILM } from "./LANDING_FILM";
 import { LANDING_RAIL } from "./LANDING_RAIL";
+import { landingFilmSource } from "./landingFilmSource";
+
+const SCENE: IScene | undefined = SCENES.find((scene) => scene.id === LANDING_FILM.scene);
+if (SCENE === undefined) throw new Error(`Cannot find ${LANDING_FILM.scene} in the gallery`);
+const [FIRST_EXCHANGE, SECOND_EXCHANGE] = landingFilmSource(SCENE, LANDING_FILM);
 
 /**
  * The landing page. It follows one scene from the decisions it rests on to the
@@ -25,9 +30,7 @@ import { LANDING_RAIL } from "./LANDING_RAIL";
  */
 export function Landing(): ReactElement {
   const manifest: IBakedManifest = BakedManifest.read();
-  const scene: IScene = SCENES.find(
-    (s: IScene): boolean => s.id === LANDING_FILM.scene,
-  )!;
+  const scene: IScene = SCENE!;
   const rail: string[] = LANDING_RAIL.filter(
     (name: string): boolean => manifest.motions[name] !== undefined,
   );
@@ -153,7 +156,7 @@ export function Landing(): ReactElement {
             <div className="am-chain-panel">
               <p className="am-panel-file">{LANDING_FILM.modules[0]!.file}</p>
               <pre className="am-doc am-doc-code">
-                {lines(LANDING_FILM.code.text)}
+                {lines(FIRST_EXCHANGE!)}
               </pre>
             </div>
           </Reveal>
@@ -341,9 +344,9 @@ export function Landing(): ReactElement {
           </Link>
         </div>
         <figure className="am-chain-panel am-motion-code">
-          <p className="am-panel-file">{LANDING_FILM.second.file}</p>
+          <p className="am-panel-file">{LANDING_FILM.modules[1]!.file}</p>
           <pre className="am-doc am-doc-code">
-            {lines(LANDING_FILM.second.text, LANDING_FILM.second.marked)}
+            {lines(SECOND_EXCHANGE!, LANDING_FILM.marked)}
           </pre>
           <figcaption className="am-panel-note">
             The code of the round at the top of this page from Kai&apos;s answer

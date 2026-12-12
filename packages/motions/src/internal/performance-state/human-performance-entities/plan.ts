@@ -5,8 +5,8 @@ import type {
   IAutoMovieMotionHumanPerformanceState,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { track } from "./track";
+import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Plan entities in order, each on its cue track with the readers of what it
@@ -42,7 +42,7 @@ export function plan(
         cues: tracks.read(entity.id),
         entity: (id: string): IAutoMovieMotionEntityReader => {
           if (!reads.includes(id))
-            throw new AutoMovieMotionHumanRefusal({
+            throw createHumanMotionAbort({
               kind: "participant",
               axis: "reads",
               value: id,

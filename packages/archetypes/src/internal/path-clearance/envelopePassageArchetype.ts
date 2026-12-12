@@ -1,3 +1,5 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+
 import {
   AutoMovieEngineFraming,
   AutoMovieEngineQuaternion,
@@ -9,8 +11,9 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
+import { admitWindowPassageSearch } from "./admitWindowPassageSearch";
 
 /**
  * A ride's footprint over a window: the floor rectangle holding every posed
@@ -25,7 +28,9 @@ export function envelopePassageArchetype(
   carried: (
     seconds: number,
   ) => readonly IAutoMovieVector3[] = (): readonly IAutoMovieVector3[] => [],
-): AutoMovieArchetypePassage.IFootprint {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypePassage.IFootprint> {
+  const window = admitWindowPassageSearch("passage", from, to, step, true);
+  if (!window.success) return window;
   const low: IAutoMovieVector3 = { x: Infinity, y: 0, z: Infinity };
   const high: IAutoMovieVector3 = { x: -Infinity, y: 0, z: -Infinity };
   function grow(x: number, z: number): void {
@@ -62,7 +67,7 @@ export function envelopePassageArchetype(
     }
   }
   if (low.x === Infinity)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "passage",
       axis: "ride",
@@ -71,12 +76,15 @@ export function envelopePassageArchetype(
       fix: "give the passage the body's footprint outline instead",
     });
   return {
-    outline: [
-      { x: low.x, y: 0, z: low.z },
-      { x: high.x, y: 0, z: low.z },
-      { x: high.x, y: 0, z: high.z },
-      { x: low.x, y: 0, z: high.z },
-    ],
-    radius: 0,
+    success: true,
+    value: {
+      outline: [
+        { x: low.x, y: 0, z: low.z },
+        { x: high.x, y: 0, z: low.z },
+        { x: high.x, y: 0, z: high.z },
+        { x: low.x, y: 0, z: high.z },
+      ],
+      radius: 0,
+    },
   };
 }

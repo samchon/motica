@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanPickUpMoving,
   IAutoMovieMotionHumanProp,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { pickUpMoving } from "./pickUpMoving";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { testAffordance } from "../test/motions/testAffordance";
@@ -71,14 +75,14 @@ describe("pickUpMoving", () => {
       const fixture = motionActionContext(body, params, { props: [support, part] });
       // The socket and local mount are identity frames, so the mounted part
       // follows the belt exactly until the pickup takes over.
-      const source = pickUpMoving.plan({
+      const source: IAutoMovieMotionHumanActionPlan = requireMotionValue(pickUpMoving.plan({
         ...fixture,
-        prop: (subject) =>
+        prop: (subject: string): IAutoMovieMotionHumanPropReader =>
           subject === part.subject
             ? { prop: part, frame: support.motion! }
             : fixture.prop(subject),
-      });
-      const prepared = source.prepare?.() ?? source;
+      }));
+      const prepared: IAutoMovieMotionHumanActionPlan = requireMotionValue(readPreparedHumanPlan(source));
       const inspected = prepared.goals ?? source.goals ?? source;
       const keys = prepared.events;
       const closed = keys.find(({ name }) => name === "gripClosed")!.time;

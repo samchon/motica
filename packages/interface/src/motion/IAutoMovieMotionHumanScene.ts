@@ -2,8 +2,10 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieMotionHumanAidWalk } from "./IAutoMovieMotionHumanAidWalk";
 import type { IAutoMovieMotionHumanGait } from "./IAutoMovieMotionHumanGait";
+import type { IAutoMovieMotionHumanGroup } from "./IAutoMovieMotionHumanGroup";
 import type { IAutoMovieMotionHumanHandrimStroke } from "./IAutoMovieMotionHumanHandrimStroke";
 import type { IAutoMovieMotionHumanPunch } from "./IAutoMovieMotionHumanPunch";
+import type { IAutoMovieMotionHumanRide } from "./IAutoMovieMotionHumanRide";
 import type { IAutoMovieMotionHumanSceneAcknowledgeResponse } from "./IAutoMovieMotionHumanSceneAcknowledgeResponse";
 import type { IAutoMovieMotionHumanSceneGlanceBack } from "./IAutoMovieMotionHumanSceneGlanceBack";
 import type { IAutoMovieMotionHumanSceneHeldDoorway } from "./IAutoMovieMotionHumanSceneHeldDoorway";
@@ -18,6 +20,7 @@ import type { IAutoMovieMotionHumanSceneStillResponse } from "./IAutoMovieMotion
 import type { IAutoMovieMotionHumanSceneWalkTravel } from "./IAutoMovieMotionHumanSceneWalkTravel";
 import type { IAutoMovieMotionHumanSeated } from "./IAutoMovieMotionHumanSeated";
 import type { IAutoMovieMotionHumanSit } from "./IAutoMovieMotionHumanSit";
+import type { IAutoMovieMotionHumanStageProp } from "./IAutoMovieMotionHumanStageProp";
 import type { IAutoMovieMotionHumanSurface } from "./IAutoMovieMotionHumanSurface";
 import type { IAutoMovieMotionHumanWalkParams } from "./IAutoMovieMotionHumanWalkParams";
 import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
@@ -37,6 +40,55 @@ export namespace IAutoMovieMotionHumanScene {
 
     /** Seconds after that instant; 0 when absent. */
     offset?: number;
+  }
+
+  /** Display of a held digital prop while a carrier keeps the actor seated. */
+  export interface IMountedPropDisplay {
+    /** The carrier, its seat and any hands or feet that take its sites. */
+    ride: IAutoMovieMotionHumanRide.IParams;
+    /** Seat placement before the ride. The actor enters seated when absent. */
+    mount?: IAutoMovieMotionHumanSit.IParams;
+    /** The prop pose and its approach, display and return durations. */
+    display: IAutoMovieMotionHumanStageProp.ICue;
+    /** The film cue the display's accent meets. Start with the ride when absent. */
+    cue?: ICue;
+  }
+
+  /** One digital prop display synchronized with a second actor's independent response. */
+  export interface IPropCueResponse {
+    /** The display's action anchor. */
+    anchor: string;
+    /** The first actor's held prop cue. */
+    display: IAutoMovieMotionHumanStageProp.ICue;
+    /** What the second actor independently does when the accent plays. */
+    response: PropCueResponse;
+  }
+
+  /** A screen posture, planned exit or brief group reaction. */
+  export type PropCueResponse = IFallResponse | IExitResponse | IGroupResponse;
+
+  /** A performer settles to the floor at their own mark. */
+  export interface IFallResponse {
+    /** The response is a screen fall. */
+    type: "fall";
+    /** Seconds the actor stays down after landing. */
+    hold?: number;
+  }
+
+  /** A performer leaves along their authored route. */
+  export interface IExitResponse {
+    /** The response is a walk away. */
+    type: "exit";
+    /** The actor's path or final mark. */
+    walk: IAutoMovieMotionHumanWalkParams;
+  }
+
+  /** A performer gives a brief reaction on the cue. */
+  export interface IGroupResponse {
+    /** The response uses a grounded group reaction. */
+    type: "react";
+    /** The subject's focus and visible response. */
+    reaction: IAutoMovieMotionHumanGroup.IReaction;
   }
 
   /**
@@ -89,6 +141,9 @@ export namespace IAutoMovieMotionHumanScene {
      * Share of the first reach at which the target changes, from 0 to 1: an
      * early correction near 0.2, a late one near 0.6. It must fall before the
      * first reach's grip closes.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     change: number;
 

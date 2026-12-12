@@ -5,8 +5,9 @@ import type {
   IAutoMovieMotionHumanGetUp,
   IAutoMovieMotionHumanLieDown,
   IAutoMovieMotionHumanLieOnSurface,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanLogRoll,
   IAutoMovieMotionHumanRoll,
+  IAutoMovieMotionHumanTurnOver,
 } from "@automovie/interface";
 
 import { floorBackwardRoll } from "../internal/floor/floorBackwardRoll";
@@ -23,19 +24,53 @@ import { floorLieStill } from "../internal/floor/floorLieStill";
 import { floorRoll } from "../internal/floor/floorRoll";
 import { floorSitCrossLegged } from "../internal/floor/floorSitCrossLegged";
 import { floorSitSideways } from "../internal/floor/floorSitSideways";
+import { logRoll as prepareLogRoll } from "../internal/floor/logRoll";
 import { sitOnFloorImplementation } from "../internal/floor/sitOnFloorImplementation";
+import { turnOver as prepareTurnOver } from "../internal/floor/turnOver";
 
 /**
  * The floor templates: going down to the floor, moving over it and lying on a
  * surface. Play each template with `AutoMovieMotionHumanChain.play`.
  */
 export namespace AutoMovieMotionHumanFloor {
+  /**
+   * Roll a lying body toward the chosen side, then let it settle.
+   *
+   * @param context The lying entry and the desired side.
+   * @returns The prepared roll and settled cut window.
+   */
+  export function logRoll(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLogRoll>,
+  ): ReturnType<typeof prepareLogRoll> {
+    return prepareLogRoll(context);
+  }
+
+  /**
+   * Reorient a lying body in quarter turns, keeping the pelvis in place.
+   *
+   * @param context The desired facing, turn side, support and optional hold.
+   * @returns The prepared turn or a finding about the base, support or hold.
+   */
+  export function turnOver(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTurnOver>,
+  ): ReturnType<typeof prepareTurnOver> {
+    return prepareTurnOver(context);
+  }
+
   /** Authored seconds for transferring from standing to hands and knees. */
   export interface ICrawlDown {
-    /** Positive seconds from entry until both palms plant. */
+    /**
+     * Positive seconds from entry until both palms plant.
+     *
+     * @exclusiveMinimum 0
+     */
     toPalms: number;
 
-    /** Positive seconds from palm contact until the body settles. */
+    /**
+     * Positive seconds from palm contact until the body settles.
+     *
+     * @exclusiveMinimum 0
+     */
     settle: number;
 
     /** Seconds to hold the settled stance, zero when absent. */
@@ -51,16 +86,14 @@ export namespace AutoMovieMotionHumanFloor {
    * skill, seed and tempo.
    *
    * @param context The standing entry and the authored descent and hold.
-   * @returns The prepared descent with `down` decisive.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding entry,
-   *   `affordance` for raised or moving support, and `parameter` for a
-   *   negative phase length or a palm cue at the start or end of the descent.
+   * @returns The prepared descent with `down` decisive, or the entry, support
+   *   or clock finding.
    * @see https://github.com/mit-biomimetics/Cheetah-Software/blob/c71c5a1/user/MIT_Controller/FSM_States/FSM_State_RecoveryStand.cpp#L104-L121
    * @mechanics delegated
    */
   export function crawlDown(
     context: IAutoMovieMotionHumanActionContext<ICrawlDown>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorCrawlDown> {
     return floorCrawlDown(context);
   }
 
@@ -78,14 +111,14 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry, crawl pattern, count and optional balance.
    * @returns The prepared crawl with its gait clock and support windows.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link AutoMovieMotionHumanBase.crawl}
+   * @throws {Error} As {@link AutoMovieMotionHumanBase.crawl}
    *   refuses an unsupported entry, invalid count or infeasible stance.
    * @see https://doi.org/10.1152/jn.91125.2008
    * @mechanics delegated
    */
   export function crawl(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrawl.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorCrawl> {
     return floorCrawl(context);
   }
 
@@ -94,12 +127,12 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry, count, manner and optional balance.
    * @returns The bear row of {@link crawl}, ending crouched.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link crawl}.
+   * @throws {Error} As {@link crawl}.
    * @mechanics delegated
    */
   export function bearCrawl(
     context: IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanCrawl.IParams, "kind">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorBearCrawl> {
     return floorBearCrawl(context);
   }
 
@@ -108,12 +141,12 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry, count, manner and optional balance.
    * @returns The inchworm row of {@link crawl}, with its plank and fold cues.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link crawl}.
+   * @throws {Error} As {@link crawl}.
    * @mechanics delegated
    */
   export function inchworm(
     context: IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanCrawl.IParams, "kind">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorInchworm> {
     return floorInchworm(context);
   }
 
@@ -133,14 +166,12 @@ export namespace AutoMovieMotionHumanFloor {
    * from `settled` to the action end.
    *
    * @param context The entry posture and authored position, hold and manner.
-   * @returns The prepared motion, ending lying or seated.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `hold` below zero,
-   *   or `base` on entry other than standing, kneeling or crouched.
+   * @returns The prepared motion ending lying or seated, or the hold or entry finding.
    * @mechanics delegated
    */
   export function lieDown(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLieDown.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorLieDown> {
     return floorLieDown(context);
   }
 
@@ -149,12 +180,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry, optional lying position and manner.
    * @returns The three-second hold row of {@link lieDown}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link lieDown}.
    * @mechanics delegated
    */
   export function lieStill(
     context: IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanLieDown.IParams, "hold">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorLieStill> {
     return floorLieStill(context);
   }
 
@@ -163,12 +193,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry and manner.
    * @returns The long-sit row of {@link lieDown}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link lieDown}.
    * @mechanics delegated
    */
   export function sitOnFloor(
     context: IAutoMovieMotionHumanActionContext<Pick<IAutoMovieMotionHumanLieDown.IParams, "manner">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof sitOnFloorImplementation> {
     return sitOnFloorImplementation(context);
   }
 
@@ -177,12 +206,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry and manner.
    * @returns The cross-legged row of {@link lieDown}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link lieDown}.
    * @mechanics delegated
    */
   export function sitCrossLegged(
     context: IAutoMovieMotionHumanActionContext<Pick<IAutoMovieMotionHumanLieDown.IParams, "manner">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorSitCrossLegged> {
     return floorSitCrossLegged(context);
   }
 
@@ -191,12 +219,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entry and manner.
    * @returns The side-sit row of {@link lieDown}.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link lieDown}.
    * @mechanics delegated
    */
   export function sitSideways(
     context: IAutoMovieMotionHumanActionContext<Pick<IAutoMovieMotionHumanLieDown.IParams, "manner">>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorSitSideways> {
     return floorSitSideways(context);
   }
 
@@ -205,12 +232,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entered performer.
    * @returns The forward row of {@link roll}, with its tuck and rise cues.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link roll}.
    * @mechanics delegated
    */
   export function forwardRoll(
     context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorForwardRoll> {
     return floorForwardRoll(context);
   }
 
@@ -219,12 +245,11 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The entered performer.
    * @returns The backward row of {@link roll}, with its tuck and rise cues.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link roll}.
    * @mechanics delegated
    */
   export function backwardRoll(
     context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorBackwardRoll> {
     return floorBackwardRoll(context);
   }
 
@@ -235,6 +260,8 @@ export namespace AutoMovieMotionHumanFloor {
    * half-kneel and stand. An entry on hands and knees starts at the half kneel.
    * From the back, the default is to sit and squat. Set `pattern` to `rotation`
    * to roll onto the front and rise through the same route.
+   * From a seat on the floor, plant both feet and press through the hands
+   * before lifting into the squat.
    *
    * VanSant (1988, Phys Ther 68:185) describes the two patterns. Ulbrich et al.
    * (2000, J Am Geriatr Soc 48:1626) measured 2.6 s for young adults rising
@@ -244,12 +271,12 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The displayed floor entry, pattern, leading foot and manner.
    * @returns The prepared motion, ending standing.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on an unsupported entry.
+   * @throws {Error} `base` on an unsupported entry.
    * @mechanics delegated
    */
   export function getUp(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanGetUp.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorGetUp> {
     return floorGetUp(context);
   }
 
@@ -271,7 +298,7 @@ export namespace AutoMovieMotionHumanFloor {
    */
   export function roll(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRoll.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorRoll> {
     return floorRoll(context);
   }
 
@@ -294,7 +321,7 @@ export namespace AutoMovieMotionHumanFloor {
    */
   export function crabWalk(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrabWalk.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorCrabWalk> {
     return floorCrabWalk(context);
   }
 
@@ -313,14 +340,12 @@ export namespace AutoMovieMotionHumanFloor {
    *
    * @param context The occurrence, with the `prop`, its `edge` and `surface`,
    *   the `position`, `rise`, `hold` and `manner`.
-   * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `hold`) for a
-   *   negative hold; give 0 or more.
+   * @returns The prepared motion or the finding and any completed floor stage.
    * @mechanics delegated
    */
   export function lieOnSurface(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLieOnSurface>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof floorLieOnSurface> {
     return floorLieOnSurface(context);
   }
 }

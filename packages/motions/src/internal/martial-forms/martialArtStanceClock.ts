@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionClock,
   IAutoMovieMotionManner,
 } from "@automovie/interface";
 
@@ -21,15 +20,15 @@ export function martialArtStanceClock(
   form: Pick<IForm, "step" | "shift">,
   hold: number,
   manner: IAutoMovieMotionManner.IModifiers,
-): IAutoMovieMotionClock {
-  return motionMannerTime(
-    motionClockPhrase({
+  filmTime: number,
+): ReturnType<typeof motionClockPhrase> {
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
       prepare: form.step,
       attack: form.shift[0],
       follow: form.shift[1],
       hold,
       retract: form.step,
-    }),
-    manner,
-  );
+    }, filmTime);
+  if (!phrase.success) return phrase;
+  return { ...phrase, value: motionMannerTime(phrase.value, manner) };
 }

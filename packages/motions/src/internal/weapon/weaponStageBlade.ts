@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanAuthoring,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanWeapon } from "../../authoring/AutoMovieMotionHumanWeapon";
@@ -20,7 +19,7 @@ import { prepareBlade } from "./prepareBlade";
 export function weaponStageBlade(
   context: IAutoMovieMotionHumanActionContext,
   staging: AutoMovieMotionHumanWeapon.StagedBlade,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
+): ReturnType<typeof prepareBlade> {
   switch (staging.type) {
     case "stageBladeFootwork":
       return prepareBlade(context, stageBladeFootwork, staging.params);

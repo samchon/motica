@@ -15,6 +15,8 @@ export namespace IAutoMovieMotionHumanDining {
     /**
      * Additional opening in degrees within the door's remaining travel;
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     swing: number;
 

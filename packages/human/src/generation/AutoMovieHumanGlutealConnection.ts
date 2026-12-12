@@ -1,5 +1,6 @@
 import type {
   IAutoMovieHumanGlutealConnection,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -13,7 +14,7 @@ export namespace AutoMovieHumanGlutealConnection {
    */
   export function create(
     input: IAutoMovieHumanGlutealConnection.IInput,
-  ): IAutoMovieResult<IAutoMovieHumanGlutealConnection.IConnection> {
+  ): IAutoMovieResult<IAutoMovieHumanGlutealConnection.IConnection, IAutoMovieGeometryError, null> {
     return humanGlutealConnectionCreate(input);
   }
 }

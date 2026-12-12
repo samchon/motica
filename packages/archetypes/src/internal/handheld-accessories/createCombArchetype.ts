@@ -13,20 +13,17 @@ export function createCombArchetype(
     "id" | "length" | "width" | "mass" | "thickness"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeComb.Affordance,
   AutoMovieArchetypeComb.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeComb.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeComb.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeComb.Affordance>(
     "comb",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
   const thick: number = d.thickness ?? width;
@@ -70,5 +67,5 @@ export function createCombArchetype(
     extent: null,
     length,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

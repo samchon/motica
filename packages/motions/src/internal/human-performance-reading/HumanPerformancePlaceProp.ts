@@ -2,6 +2,8 @@ import { AutoMovieEngineBoneNames } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPropReader,
@@ -36,6 +38,7 @@ import type { IHumanPerformancePropFlightReader } from "../prop-flight/IHumanPer
 import type { IApproach as IHumanPropCatchHandsApproach } from "../prop-interception/human-prop-catch-hands/IApproach";
 import { prepareActive as humanPropFlightPrepareActive } from "./human-prop-flight/prepareActive";
 import { prepareApproach } from "./human-prop-flight/prepareApproach";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareOwnership } from "./human-prop-flight/prepareOwnership";
 import {
   prepareHumanPerformanceProp,
@@ -56,6 +59,8 @@ import { refuseHumanMissing } from "./refuseHumanMissing";
  * second as the overlay is laid on them: the carrier and the overlays placed
  * before it, without it and those after it; none for any other action.
  * Parameter named: The parameter an id was named through, for a refusal.
+ * Parameter entry: The holds and instant at the incoming side of the cut.
+ * Parameter prepareEntered: The bones before this action moves its own hands.
  * Parameter catching: The flying prop the action declares it takes and its
  * hands (`IAutoMovieMotionHumanPlaying.catching`); none when it takes none.
  * Returns: The reader by prop.
@@ -70,8 +75,13 @@ export function HumanPerformancePlaceProp(
       ) => (t: number) => IAutoMovieResolvedBones)
     | undefined,
   named: (id: string, otherwise: string) => string,
+  entry: IAutoMovieMotionHumanEntryState,
+  prepareEntered: (
+    requested: readonly AutoMovieHumanoidBone[],
+  ) => () => IAutoMovieResolvedBones,
   catching?: IAutoMovieMotionHumanPlaying.ICatching,
 ): (subject: string) => IHumanPerformancePropMaterialReader {
+  const entered: (() => IAutoMovieResolvedBones)[] = [];
   const demands: ((t: number) => IAutoMovieResolvedBones)[] = [];
   function bones(index: number, t: number): IAutoMovieResolvedBones {
     const read = (demands[index] ??= laid!([AutoMovieEngineBoneNames[index]!]));
@@ -91,19 +101,25 @@ export function HumanPerformancePlaceProp(
     const { prop }: IAutoMovieMotionHumanPerformanceState.IPropState = state;
     const displayed: ReturnType<typeof prepareHumanPerformanceProp> =
       prepareHumanPerformanceProp(self, subject);
-    // Read a carried prop on the overlay's base pose for the prop frame and
-    // every named contact on it.
+    // On re-preparation the first displayed pose already includes this
+    // action. A grip that entered with the performer must be read on the
+    // incoming wrist, just as it was during the initial placement.
+    const held: boolean = entry.holds.left === subject || entry.holds.right === subject;
+    function before(index: number): IAutoMovieResolvedBones {
+      const read: () => IAutoMovieResolvedBones =
+        entered[index] ??= prepareEntered([AutoMovieEngineBoneNames[index]!]);
+      return read();
+    }
     const frame: (t: number) => IAutoMovieRigidTransform = (
       t: number,
     ): IAutoMovieRigidTransform =>
       displayed(
         t,
-        laid === undefined
-          ? undefined
-          : {
-              subject: own,
-              bones: (bone) => bones(bone, t),
-            },
+        laid !== undefined
+          ? { subject: own, bones: (bone: number): IAutoMovieResolvedBones => bones(bone, t) }
+          : held && t === entry.time
+            ? { subject: own, bones: before }
+            : undefined,
       );
     const travels: (t: number) => Readonly<Record<string, number>> =
       prepareHumanObjectState(self, prop);
@@ -114,30 +130,36 @@ export function HumanPerformancePlaceProp(
     // leaves them out of the colliders from launch through interception.
     const caught: readonly AutoMovieHumanSide[] =
       catching?.prop === subject ? catching.hands : [];
-    const ordinaryApproach =
-      caught.length === 0 ? prepareApproach(self, subject) : undefined;
+    const approach: ReturnType<typeof prepareApproach> = prepareApproach(self, state);
     function flightApproach(
       t: number,
       before: number,
-    ): IAutoMovieMotionHumanPropReader.IFlightApproach | undefined {
+    ): ReturnType<typeof approach> {
       // A sweep reads placed colliders. While placing an interception, put
       // pending paths through its horizon on the same clock before the sweep.
       // The action being solved and a partner waiting on it keep their placed
       // poses under the schedule's existing cycle rule.
+      const warnings: IAutoMovieMotionError[] = [];
+      const errors: IAutoMovieMotionError[] = [];
       if (self.demand !== undefined && state!.flying === undefined)
         for (const actor of self.people)
-          if (actor.performer.subject !== own)
-            preparePlaceDemandedHumanPerformer(
+          if (actor.performer.subject !== own) {
+            const placed: ReturnType<ReturnType<typeof preparePlaceDemandedHumanPerformer>> = preparePlaceDemandedHumanPerformer(
               self,
               actor,
               actor.performer.subject,
               (): string => named(subject, "prop"),
             )(t, self.meeting?.(actor.performer.subject) !== undefined);
-
-      if (ordinaryApproach !== undefined) return ordinaryApproach(t, before);
-      return prepareApproach(
-        self,
-        subject,
+            warnings.push(...(placed.warnings ?? []));
+            if (!placed.success) errors.push(...placed.errors);
+          }
+      if (errors.length !== 0) return {
+        success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }),
+      };
+      if (caught.length === 0) return withContactWarnings(approach(t, before), { warnings });
+      return withContactWarnings(approach(
+        t,
+        before,
         caught.map(
           (side: AutoMovieHumanSide): IHumanPropCatchHandsApproach => ({
             subject: own,
@@ -146,19 +168,20 @@ export function HumanPerformancePlaceProp(
             end: t,
           }),
         ),
-      )(t, before);
+      ), { warnings });
     }
     const snapshot: (t: number) => IHumanPerformancePropSnapshot =
       prepareHumanPerformancePropSnapshot(prop, frame, (t) => state.travel(t));
     // Each reader prepares a site once, in its own preparation.
-    const prepareSite = (id: string): ReturnType<typeof prepareHumanPropSite> =>
-      prepareHumanPropSite(state, frame, id);
+    function prepareSite(id: string): ReturnType<typeof prepareHumanPropSite> {
+      return prepareHumanPropSite(state!, frame, id);
+    }
     return {
       prop,
       frame,
       snapshot: (t: number): IAutoMovieMotionHumanPropReader.ISnapshot => {
-        const { frame, posed } = snapshot(t);
-        return { frame, posed };
+        const { frame, posed, diagnostics } = snapshot(t);
+        return { frame, posed, ...(diagnostics === undefined ? {} : { diagnostics }) };
       },
       [HUMAN_PERFORMANCE_PROP_MATERIAL]: {
         fixed: prop.poseAt === undefined && prop.articulate === undefined,

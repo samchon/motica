@@ -14,7 +14,11 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 export interface IAutoMovieFootfallPattern {
   /** Stable description identity. */
   id: string;
-  /** Nonempty unique support limbs. */
+  /**
+   * Nonempty unique support limbs.
+   *
+   * @minItems 1
+   */
   limbs: IAutoMovieFootfallPattern.ILimb[];
   /** Minimum simultaneous planted supports; zero explicitly permits suspension. */
   minimumSupports: number;
@@ -57,10 +61,18 @@ export namespace IAutoMovieFootfallPattern {
    * `IAutoMovieFootfallPattern`.
    */
   export interface ILimbStrideItem {
-    /** Nonnegative travel speed in metres per second. */
+    /**
+     * Nonnegative travel speed in metres per second.
+     *
+     * @minimum 0
+     */
     speed: number;
 
-    /** Positive stride length in metres at that speed. */
+    /**
+     * Positive stride length in metres at that speed.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
   }
 
@@ -87,9 +99,19 @@ export namespace IAutoMovieFootfallPattern {
      * rigid during root-reach planning.
      */
     reach?: IAutoMovieFootfallPattern.ILimbReach;
-    /** Relative lift phase in [0,1). */
+    /**
+     * Relative lift phase in [0,1).
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     phase: number;
-    /** Planted fraction in [0,1]; zero declares no mandatory planted dwell. */
+    /**
+     * Planted fraction in [0,1]; zero declares no mandatory planted dwell.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     duty: number;
     /** Neutral support location in the forward/left plane, metres. */
     offset: IAutoMovieFootfallPattern.ILimbOffset;

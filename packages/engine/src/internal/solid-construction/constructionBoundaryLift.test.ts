@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
 
@@ -21,17 +22,20 @@ describe("constructionBoundaryLift", () => {
 
   test("refuses a lift missing an order or a row of another order", () => {
     const reason: string = "A shared native end needs actual complete lift2.";
-    assert.deepEqual(constructionBoundaryLift(layer({ lift: [1, 1, 1] }), 3), { success: false, reason });
-    assert.deepEqual(
-      constructionBoundaryLift(layer({ lift: [1, 1], liftSlopes: [2, 2, 2], liftCurvatures: [3, 3, 3] }), 3),
-      { success: false, reason },
+    assert.equal(
+      readMissingGeometryRefusal(constructionBoundaryLift(layer({ lift: [1, 1, 1] }), 3)),
+      reason,
+    );
+    assert.equal(
+      readMissingGeometryRefusal(constructionBoundaryLift(layer({ lift: [1, 1], liftSlopes: [2, 2, 2], liftCurvatures: [3, 3, 3] }), 3)),
+      reason,
     );
   });
 
   test("refuses a phase-dependent lift", () => {
-    assert.deepEqual(
-      constructionBoundaryLift(layer({ lift: [1, 2, 1], liftSlopes: [2, 2, 2], liftCurvatures: [3, 3, 3] }), 3),
-      { success: false, reason: "Different section orders do not support phase-dependent lift2." },
+    assert.equal(
+      readMissingGeometryRefusal(constructionBoundaryLift(layer({ lift: [1, 2, 1], liftSlopes: [2, 2, 2], liftCurvatures: [3, 3, 3] }), 3)),
+      "Different section orders do not support phase-dependent lift2.",
     );
   });
 });

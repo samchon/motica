@@ -34,7 +34,12 @@ export namespace IAutoMovieMotionHumanPreparedAim {
     /** The bone turned. */
     bone: AutoMovieHumanoidBone;
 
-    /** The bone's share of the turn, in [0, 1]. */
+    /**
+     * The bone's share of the turn, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     weight: number;
   }
 }

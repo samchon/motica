@@ -6,7 +6,7 @@ import { basketTrayConstruction } from "./basketTrayConstruction";
 export function createCarryBasketArchetype(
   params: AutoMovieArchetypeCarryBasket.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCarryBasket.Affordance,
   AutoMovieArchetypeCarryBasket.Dimension
 > {

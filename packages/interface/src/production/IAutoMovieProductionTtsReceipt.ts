@@ -32,6 +32,8 @@ export interface IAutoMovieProductionTtsReceipt {
    * automovie.canonical-json.v2 (object keys sorted by code unit, no
    * whitespace). Admission recomputes it and refuses a receipt whose stored key
    * differs.
+   *
+   * @pattern ^sha256:[0-9a-f]{64}$
    */
   cacheKey: string;
 
@@ -69,18 +71,28 @@ export interface IAutoMovieProductionTtsReceipt {
   /**
    * Model-native sample rate in samples per second, a positive safe integer;
    * the WAVE file declares the same rate.
+   *
+   * @type int64
+   * @minimum 1
+   * @maximum 9007199254740991
    */
   sourceSampleRate: number;
 
   /**
    * Exact mono sample count of the WAVE file at `sourceSampleRate`, a positive
    * safe integer.
+   *
+   * @type int64
+   * @minimum 1
+   * @maximum 9007199254740991
    */
   sourceSamples: number;
 
   /**
    * `sha256:` and the lowercase SHA-256 of the WAVE file's samples as
    * little-endian Float32 bytes, which is its `data` chunk.
+   *
+   * @pattern ^sha256:[0-9a-f]{64}$
    */
   pcmDigest: string;
 

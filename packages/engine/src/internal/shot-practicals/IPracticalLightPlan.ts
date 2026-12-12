@@ -1,5 +1,6 @@
 import type {
   IAutoMovieCompilePracticalLightMotion,
+  IAutoMovieFlameCue,
   IAutoMoviePracticalLightBinding,
   IAutoMovieSceneNode,
 } from "@automovie/interface";
@@ -22,4 +23,7 @@ export interface IPracticalLightPlan {
 
   /** The staged prop the emitter rides. */
   prop: IAutoMovieSceneNode;
+
+  /** Admitted cue whose area drives this practical light when present. */
+  flame?: IAutoMovieFlameCue;
 }

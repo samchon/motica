@@ -6,8 +6,9 @@ import type {
   IAutoMovieViolationAppendSink,
 } from "@automovie/interface";
 
+import { portOwners } from "./portOwners";
 import { serviceSystemLoad } from "./serviceSystemLoad";
-import { serviceSystemReach } from "./serviceSystemReach";
+import { walkServiceSystem } from "./walkServiceSystem";
 
 /** Report declared demand and reach issues for each service system. */
 export function appendServiceNetworkCapacity(
@@ -15,6 +16,8 @@ export function appendServiceNetworkCapacity(
   root: string,
   out: IAutoMovieViolationAppendSink,
 ): void {
+  const firstSystems: Map<string, IAutoMovieServiceSystem> = new Map();
+  let owners: ReturnType<typeof portOwners> | undefined;
   network.systems.forEach(
     (system: IAutoMovieServiceSystem, index: number): void => {
       // Read at the end facing away from the root, so a drainage stack is
@@ -22,6 +25,8 @@ export function appendServiceNetworkCapacity(
       // supply-shaped reading would hand it. This is a declaration check, not a
       // hydraulic or electrical one: nothing here diversifies, and
       // `serviceAnalysisSupport` says so by name.
+      const first: IAutoMovieServiceSystem | undefined = firstSystems.get(system.id);
+      if (first === undefined) firstSystems.set(system.id, system);
       const load: number = serviceSystemLoad({ network, system });
       if (load > system.capacity)
         out.push(
@@ -38,7 +43,7 @@ export function appendServiceNetworkCapacity(
       )
         return;
       const reached: Set<string> = new Set(
-        serviceSystemReach({ network, system: system.id }),
+        walkServiceSystem(network, first ?? system, false, (owners ??= portOwners(network))),
       );
       network.nodes.forEach((node: IAutoMovieServiceNode, at: number): void => {
         if (

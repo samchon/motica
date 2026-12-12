@@ -7,9 +7,10 @@ import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
 import { poseQuadrupedSkeletonArchetype } from "./poseQuadrupedSkeletonArchetype";
 import { speciesQuadrupedArchetype } from "./speciesQuadrupedArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("poseQuadrupedSkeletonArchetype", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 31);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 31));
   const carriers = ofQuadrupedCarriage(horse, speciesQuadrupedArchetype(horse));
 
   test("leaves every part where it stands when no joint turns", (): void => {

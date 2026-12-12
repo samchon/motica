@@ -2,10 +2,14 @@ import type {
   IAutoMoviePhysicalContactBinding,
   IAutoMoviePhysicalPointBound,
   IAutoMoviePhysicalShape,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { admitPhysicalPointBounds } from "../physical-point-bounds/admitPhysicalPointBounds";
 import { PHYSICAL_TARGET_LIMITS } from "../physical-simulation/PHYSICAL_TARGET_LIMITS";
+import { PHYSICAL_SIMULATION_ADMITTED } from "../physical-simulation/PHYSICAL_SIMULATION_ADMITTED";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import type { PhysicalContactBindingAdmissionAdmit } from "./PhysicalContactBindingAdmissionAdmit";
 import type { PhysicalContactBindingAdmissionBody } from "./PhysicalContactBindingAdmissionBody";
 import type { PhysicalContactBindingAdmissionCoordinates } from "./PhysicalContactBindingAdmissionCoordinates";
@@ -38,14 +42,14 @@ export function preparePhysicalContactBindingAdmissionBody(
     ? preparePhysicalContactBindingAdmissionCoordinates(body, hasSelf)
     : undefined;
   const maximum: number = body.maximumBindings ?? 16;
-  return (authoredBindings, authoredBounds): void => {
+  return (authoredBindings, authoredBounds): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> => {
     const bindings: IAutoMoviePhysicalContactBinding[] = authoredBindings ?? [];
     const pointBounds: IAutoMoviePhysicalPointBound[] = authoredBounds ?? [];
     if (bindings.length + pointBounds.length > maximum)
-      throw new Error(body.id + ": invalid contact binding budget");
+      return budget(bindings.length + pointBounds.length, maximum, "relationships");
 
     const ids: string[] = [];
-    for (const binding of bindings) {
+    for (const [index, binding] of bindings.entries()) {
       const receiver: PhysicalContactBindingAdmissionBody | undefined = receivers.get(
         binding.target.body,
       );
@@ -86,7 +90,8 @@ export function preparePhysicalContactBindingAdmissionBody(
         ) ||
         (receiver === body && binding.source.bone === binding.target.bone)
       )
-        throw new Error(body.id + ": invalid contact binding " + binding.id);
+        return invalid(index, binding,
+          "a unique id, declared source and target geometry, and a bounded actuator fit");
       ids.push(binding.id);
       if (
         binding.target.normal !== undefined &&
@@ -97,10 +102,12 @@ export function preparePhysicalContactBindingAdmissionBody(
         ) === 0 ||
           binding.kind !== "contact")
       )
-        throw new Error(body.id + ": invalid contact binding surface normal");
+        return invalid(index, binding, "a nonzero surface normal for a contact binding");
     }
-    admitPhysicalPointBounds(profiles, body.id, pointBounds, ids);
-    if (!hasSelf && bindings.length + pointBounds.length === 0) return;
+    const bounds = admitPhysicalPointBounds(profiles, body.id, pointBounds, ids);
+    if (!bounds.success) return bounds;
+    if (!hasSelf && bindings.length + pointBounds.length === 0)
+      return PHYSICAL_SIMULATION_ADMITTED;
     // A live coupled member may supply rows not present in its stored targets.
     fixedRows ??= deferPhysicalContactPreparation(() => witnessPhysicalContactBindingAdmissionRows(body, hasSelf));
     coordinates ??= preparePhysicalContactBindingAdmissionCoordinates(body, hasSelf);
@@ -120,8 +127,32 @@ export function preparePhysicalContactBindingAdmissionBody(
         0,
       );
     if (rows > PHYSICAL_TARGET_LIMITS.rows)
-      throw new Error(body.id + ": contact target residual budget exceeded");
-    if (coordinates(bindings, pointBounds) > PHYSICAL_TARGET_LIMITS.coordinates)
-      throw new Error(body.id + ": contact target coordinate budget exceeded");
+      return budget(rows, PHYSICAL_TARGET_LIMITS.rows, "scalar residual rows");
+    const count = coordinates(bindings, pointBounds);
+    if (count > PHYSICAL_TARGET_LIMITS.coordinates)
+      return budget(count, PHYSICAL_TARGET_LIMITS.coordinates, "free coordinates");
+    return PHYSICAL_SIMULATION_ADMITTED;
   };
+
+  function budget(value: number, limit: number, unit: string): IAutoMovieResult.IFailure<null, IAutoMoviePhysicalSimulationError> {
+    return refusePhysicalSimulation({
+      kind: "budget", path: "$input.bindings", value, expected: `at most ${limit} ${unit}`,
+      reason: `The target uses ${value} ${unit}, exceeding the available ${limit}.`,
+      fix: "Simplify the relationship geometry or reduce the number of concurrent constraints.",
+      location: { subject: body.id },
+    });
+  }
+
+  function invalid(
+    index: number,
+    value: IAutoMoviePhysicalContactBinding,
+    expected: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMoviePhysicalSimulationError> {
+    return refusePhysicalSimulation({
+      kind: "relationship", path: `$input.bindings[${index}]`, value, expected,
+      reason: `Contact binding ${value.id} cannot be prepared.`,
+      fix: "Correct the named colliders, normal, actuator chain or fit settings.",
+      location: { subject: body.id },
+    });
+  }
 }

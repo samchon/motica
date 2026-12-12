@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieInspectionDiagnostics,
   IAutoMoviePreparePhysicalGeometry,
 } from "@automovie/interface";
 
 import type { IAutoMovieRenderDrawScene } from "../../draw/IAutoMovieRenderDrawScene";
 import type { IAutoMovieRenderFilmProduction } from "../../film/IAutoMovieRenderFilmProduction";
+import type { projectMotionDiagnostics } from "./projectMotionDiagnostics";
 
 /**
  * Film identity, production inspection sources, prepared geometry queries, the
@@ -27,6 +29,15 @@ export interface IInspectFilmProductionProps {
 
   /** The run's verdict reader; asked only in a capture or delivery sample. */
   verdicts?: () => IAutoMovieRenderFilmProduction.IVerdicts;
+
+  /** Located preparation findings sampled during interactive review. */
+  previewMotion?: ReturnType<typeof projectMotionDiagnostics>;
+
+  /** Located motion diagnostics from the capture or delivery verdicts. */
+  motionDiagnostics?: ReturnType<typeof projectMotionDiagnostics>;
+
+  /** Admission findings from the independently supplied film cut. */
+  playbackDiagnostics?: Pick<IAutoMovieInspectionDiagnostics, "findings" | "coverage">;
 
   /** The one settled draw sample. */
   sample: IAutoMovieRenderDrawScene.IPlacedSample;

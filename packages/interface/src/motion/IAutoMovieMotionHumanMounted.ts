@@ -49,6 +49,9 @@ export interface IAutoMovieMotionHumanMounted {
    * the rider's trunk leans against, 0 to 1: the seat response that leans
    * forward while the horse rears and back while it bucks. The pelvis stays
    * carried on the saddle. None when absent.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   respond?: number;
 
@@ -244,6 +247,9 @@ export namespace IAutoMovieMotionHumanMounted {
     /**
      * How far its transfer has gone, 0 to 1 eased by minimum jerk; 1 through
      * its hold.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     ratio: number;
   }

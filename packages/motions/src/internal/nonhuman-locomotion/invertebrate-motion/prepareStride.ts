@@ -1,23 +1,29 @@
 import { AutoMovieEngineMotionCycle } from "@automovie/engine";
+import type { IAutoMovieMotionCycle } from "@automovie/interface";
 
 import type { AutoMovieMotionInvertebrate } from "../../../legged/AutoMovieMotionInvertebrate";
 
 /** Put prepared footfalls on the authored film clock. */
 export function prepareStride(
-  stride: AutoMovieMotionInvertebrate.IStride,
+  stride: Omit<IAutoMovieMotionCycle.ITime, "name" | "footfalls">,
   gait: AutoMovieEngineMotionCycle.IMetachronal,
 ): AutoMovieMotionInvertebrate.IStrideResult {
-  const feet: ReturnType<typeof AutoMovieEngineMotionCycle.metachronal> =
-    AutoMovieEngineMotionCycle.metachronal(gait);
-  if (!feet.success) return feet;
-  return {
-    success: true,
-    value: AutoMovieEngineMotionCycle.prepareFromTime({
-      start: stride.start,
-      end: stride.end,
-      frequency: stride.frequency,
-      name: "stride",
-      footfalls: feet.value,
-    }),
-  };
+  const feet = AutoMovieEngineMotionCycle.metachronal(gait);
+  const clock = AutoMovieEngineMotionCycle.prepareFromTime({
+    ...stride,
+    name: "stride",
+    ...(feet.success ? { footfalls: feet.value } : {}),
+  });
+  const warnings = [...(feet.warnings ?? []), ...(clock.warnings ?? [])];
+  if (!feet.success || !clock.success)
+    return {
+      success: false,
+      value: null,
+      errors: [
+        ...(feet.success ? [] : feet.errors),
+        ...(clock.success ? [] : clock.errors),
+      ],
+      warnings,
+    };
+  return { ...clock, warnings };
 }

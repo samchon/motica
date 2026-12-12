@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -14,6 +17,7 @@ import { BICYCLE_PEDAL } from "./BICYCLE_PEDAL";
 import { BICYCLE_SADDLE } from "./BICYCLE_SADDLE";
 import { BICYCLE_STEM_RISE } from "./BICYCLE_STEM_RISE";
 import { BICYCLE_UNITS } from "./BICYCLE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A bicycle: two wheels, a frame, a saddle, handlebars, and a crank with its
@@ -22,24 +26,27 @@ import { BICYCLE_UNITS } from "./BICYCLE_UNITS";
  * @param params Any free dimension fixed to a value inside its band.
  * @param seed Draws within each free dimension's band. Omit for midpoints.
  * @returns The bicycle.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band.
  */
 export function createBicycleArchetype(
   params: AutoMovieArchetypeBicycle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBicycle.Affordance,
   AutoMovieArchetypeBicycle.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBicycle.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBicycle.Dimension>(
       "bicycle",
       BICYCLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeBicycle.Dimension, number> =
     draw.dimensions(BICYCLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeBicycle.Affordance,
     AutoMovieArchetypeBicycle.Dimension
@@ -275,5 +282,5 @@ export function createBicycleArchetype(
       rides: "crank",
     });
   }
-  return builder.build(d.mass, { rests: "rubber", ground: "asphalt" });
+  return { success: true, value: builder.build(d.mass, { rests: "rubber", ground: "asphalt" }) };
 }

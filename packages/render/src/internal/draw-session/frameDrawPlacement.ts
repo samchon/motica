@@ -28,19 +28,33 @@ export async function frameDrawPlacement(
     );
   }
   const request: IAutoMovieDrawCall["request"] = call.request;
-  const framings: IDrawFraming[] = placement.framings.get(call.view) ?? [];
-  const known: IDrawFraming | undefined = framings.find(
-    (framing: IDrawFraming): boolean =>
+  function sameSelection(framing: IDrawFraming): boolean {
+    return (
       framing.request.surface === request.surface &&
       framing.request.reach === request.reach &&
       framing.request.ticks === request.ticks &&
       same(framing.request.parts, request.parts) &&
       same(framing.request.hide, request.hide) &&
       same(framing.request.marks, request.marks) &&
-      same(framing.request.trail, request.trail) &&
-      same(framing.frame, call.frame),
-  );
-  if (known !== undefined) return known.bounds;
+      same(framing.request.trail, request.trail)
+    );
+  }
+  if (call.framing?.type === "reuse") {
+    const prepared: IDrawPlacement["previewFraming"] = placement.previewFraming;
+    if (prepared?.view !== call.view ||
+        prepared.clock !== call.framing.clock ||
+        !sameSelection(prepared.framing))
+      throw new Error(`No prepared preview framing matches ${call.view}`);
+    return prepared.framing.bounds;
+  }
+  const framings: IDrawFraming[] = placement.framings.get(call.view) ?? [];
+  if (call.framing === undefined) {
+    const known: IDrawFraming | undefined = framings.find(
+      (framing: IDrawFraming): boolean =>
+        sameSelection(framing) && same(framing.frame, call.frame),
+    );
+    if (known !== undefined) return known.bounds;
+  }
   let union: IAutoMovieRenderViewerSubjectBounds | null = null;
   for (const seconds of call.frame) {
     const handle: IAutoMovieRenderInspectionHandle = await inspectDrawPlacement(
@@ -50,7 +64,7 @@ export async function frameDrawPlacement(
     );
     union = uniteSubjectBounds(union, handle.bounds(view.focus));
   }
-  framings.push({
+  const framing: IDrawFraming = {
     request: {
       parts: [...request.parts],
       hide: [...request.hide],
@@ -62,7 +76,13 @@ export async function frameDrawPlacement(
     },
     frame: [...call.frame],
     bounds: union,
-  });
-  placement.framings.set(call.view, framings);
+  };
+  if (call.framing?.type === "prepare")
+    placement.previewFraming = { view: call.view, clock: call.framing.clock, framing };
+  else {
+    if (view.follow) framings.length = 0;
+    framings.push(framing);
+    placement.framings.set(call.view, framings);
+  }
   return union;
 }

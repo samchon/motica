@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -5,11 +6,12 @@ import {
   AutoMovieEngineViewOutlineRead,
 } from "../index";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionOutlineParameter,
   IAutoMovieConstructionOutlineRange,
-  IAutoMovieResult,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -35,7 +37,7 @@ test("view outline tolerance owns tolerance boundaries for outline reads and rej
     label: string,
     created: Created,
   ): IAutoMovieViewOutline.IOutline {
-    if (!created.success) throw new Error(`${label}: ${created.detail}`);
+    if (!created.success) throw new Error(`${label}: ${created.errors.map(({ reason }) => reason).join("\n")}`);
     return created.value;
   }
   function refused(
@@ -46,8 +48,7 @@ test("view outline tolerance owns tolerance boundaries for outline reads and rej
   ): void {
     return assert(
       !created.success &&
-        created.contract === contract &&
-        created.detail.includes(text),
+        created.errors.some((error) => error.contract === contract && error.reason.includes(text)),
       label,
     );
   }
@@ -55,9 +56,9 @@ test("view outline tolerance owns tolerance boundaries for outline reads and rej
     source: IAutoMovieViewOutline.IOutline,
     station: number,
   ): IAutoMovieViewOutline.IReading {
-    const reading: IAutoMovieResult<IAutoMovieViewOutline.IReading> =
+    const reading: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> =
       AutoMovieEngineViewOutlineRead.at(source, station);
-    if (!reading.success) throw new Error(reading.reason);
+    if (!reading.success) throw new Error(readGeometryFailureReason(reading));
     return reading.value;
   }
   const range: IAutoMovieConstructionOutlineRange = {
@@ -106,11 +107,11 @@ test("view outline tolerance owns tolerance boundaries for outline reads and rej
     [end.value, end.parameter],
     "4.004 reads the endpoint",
   );
-  const far: IAutoMovieResult<IAutoMovieViewOutline.IReading> =
+  const far: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> =
     AutoMovieEngineViewOutlineRead.at(angle, 4.1);
   assert(
     !far.success &&
-      far.reason.includes("overflows inside the source parameter domain"),
+      readGeometryFailureReason(far).includes("overflows inside the source parameter domain"),
     "4.1 outside the domain",
   );
 });

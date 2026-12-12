@@ -1,5 +1,9 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Admit a trajectory for a support that cannot follow a path tighter than a
@@ -10,10 +14,11 @@ export function admitRadiusTrajectoryArchetype(
   planned: AutoMovieArchetypeTrajectory.IPlan,
   least: number,
   reason: string,
-): void {
+): AutoMovieArchetype.IAdmission<null> {
+  const errors: IAutoMovieArchetypeError[] = [];
   for (const bend of planned.bends)
     if (bend.radius < least)
-      throw new AutoMovieArchetypeRefusal({
+      errors.push(createArchetypeError({
         kind: "parameter",
         archetype,
         axis: bend.radiusField,
@@ -21,5 +26,8 @@ export function admitRadiusTrajectoryArchetype(
         feasible: { kind: "range", minimum: least, maximum: null, unit: "m" },
         reason: `a ${bend.radius} m ${bend.radiusField.startsWith("samples") ? `bend at ${bend.time} s` : "turn"} ${reason}`,
         fix: "widen the turn to at least the least radius",
-      });
+      }));
+  return errors.length === 0
+    ? { success: true, value: null }
+    : refusedArchetypeConstruction(errors);
 }

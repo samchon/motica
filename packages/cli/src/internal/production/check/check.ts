@@ -11,8 +11,9 @@ import { runProductionCheck } from "./runProductionCheck";
  * runtime and print the selected observations. The module is editable trusted
  * production code, loaded without building unrelated sources. Status does not
  * execute checks. Only a requested and unsatisfied stage returns 1.
- * Parameter props: Raw command tokens, production root and capture environment.
- * Returns: The requested stage's exit status, or zero for an ordinary read.
+ *
+ * @param props Raw command tokens, production root and capture environment.
+ * @returns The requested stage's exit status, or zero for an ordinary read.
  */
 export async function check(props: ICheckProps): Promise<number> {
   const options: ReturnType<typeof readCheckOptions> = readCheckOptions(

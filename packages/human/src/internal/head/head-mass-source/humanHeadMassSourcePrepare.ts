@@ -9,10 +9,11 @@ import type {
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanHeadMassSource,
   IAutoMovieLoftSectionFrame,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewAxis,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { readHumanQuinticShare } from "../../shape-curves/readHumanQuinticShare";
@@ -26,6 +27,7 @@ import { humanHeadSectionConstraintsLateral } from "../head-section-constraints/
 import { humanHeadSourceAxisOf } from "../head-source-axis/humanHeadSourceAxisOf";
 import { humanHeadVaultBackProfile } from "../head-vault/humanHeadVaultBackProfile";
 import { humanHeadVaultCranialWidth } from "../head-vault/humanHeadVaultCranialWidth";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Prepare the common axis, outlines and two lower named calipers once. Only
@@ -48,7 +50,7 @@ export function humanHeadMassSourcePrepare(
   const preparedRadius: IAutoMovieViewOutline.IResult | null =
     neck === undefined ? null : AutoMovieEngineViewOutline.create(neck.radius);
   if (preparedRadius !== null && !preparedRadius.success)
-    throw new Error(`Head neck radius: ${preparedRadius.detail}`);
+    throw new Error(`Head neck radius: ${humanResultReason(preparedRadius)}`);
   const radius: IAutoMovieViewOutline.IOutline | null =
     preparedRadius === null ? null : preparedRadius.value;
 
@@ -173,13 +175,13 @@ export function humanHeadMassSourcePrepare(
       top: last,
     });
   if (!preparedFrontResult.success)
-    throw new Error(`Head front declaration: ${preparedFrontResult.detail}`);
+    throw new Error(`Head front declaration: ${humanResultReason(preparedFrontResult)}`);
   const preparedFront: IAutoMovieViewOutline.IOutline =
     preparedFrontResult.value;
   function readFront(y: number): number {
     const valueResult = AutoMovieEngineViewOutlineRead.value(preparedFront, y);
     if (!valueResult.success)
-      throw new Error(`Head front declaration: ${valueResult.reason}`);
+      throw new Error(`Head front declaration: ${humanResultReason(valueResult)}`);
     return valueResult.value;
   }
 
@@ -251,12 +253,12 @@ export function humanHeadMassSourcePrepare(
     const frame: IAutoMovieLoftSectionFrame = axis.at(station);
     const atPole: boolean = site === "vertex";
     // Null above the neck's band or without a neck: the back profile reads.
-    const radialResult: IAutoMovieResult<IAutoMovieViewOutline.IReading> | null =
+    const radialResult: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> | null =
       radius !== null && station <= neck!.band[1]
         ? AutoMovieEngineViewOutlineRead.at(radius, station)
         : null;
     if (radialResult !== null && !radialResult.success)
-      throw new Error(`Head neck radial source: ${radialResult.reason}`);
+      throw new Error(`Head neck radial source: ${humanResultReason(radialResult)}`);
     const radial: IAutoMovieViewOutline.IReading | null =
       radialResult === null ? null : radialResult.value;
     const p: number = readFront(station);
@@ -264,7 +266,7 @@ export function humanHeadMassSourcePrepare(
       ? 0
       : radial === null
         ? frame.origin[0] - humanHeadBackProfileAt(profile, station)
-        : (neck!.extents[2] * radial.value) / neck!.lateral;
+        : (neck!.extents.back * radial.value) / neck!.lateral;
     const l: number = atPole
       ? 0
       : radial === null
@@ -286,8 +288,8 @@ export function humanHeadMassSourcePrepare(
       const first: number = radial.parameterJet[0] * rootSpan;
       const second: number = radial.parameterJet[1] * rootSpan * rootSpan;
       back.at(-1)!.jet = {
-        first: (-neck!.extents[2] * first) / neck!.lateral,
-        second: (-neck!.extents[2] * second) / neck!.lateral,
+        first: (-neck!.extents.back * first) / neck!.lateral,
+        second: (-neck!.extents.back * second) / neck!.lateral,
       };
       left.at(-1)!.jet = { first, second };
       right.at(-1)!.jet = { first: -first, second: -second };

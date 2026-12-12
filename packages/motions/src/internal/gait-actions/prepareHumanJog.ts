@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type {
@@ -12,7 +11,7 @@ import { withHumanGaitPreset } from "./withHumanGaitPreset";
 /** Prepare the jog pace on the authored running route. */
 export function prepareHumanJog(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanGait.IRunRow>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanRunAction> {
   return prepareHumanRunAction(
     withHumanGaitPreset(context, { pace: "jog" } as const),
   );

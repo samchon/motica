@@ -1,10 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { planHumanHang } from "../suspension-exercise/planHumanHang";
 
 /**
@@ -17,6 +20,10 @@ import { planHumanHang } from "../suspension-exercise/planHumanHang";
 export function baseHang(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IHang<string>,
-): IAutoMovieMotionHumanPreparedPart {
-  return prepareHumanPlan(planHumanHang(context, props));
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
+  const prepared = planHumanHang(context, props);
+  const plan = prepared.value;
+  return plan === null
+    ? noHumanMotionValue(prepared)
+    : { ...prepared, value: prepareHumanPlan(plan) };
 }

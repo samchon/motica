@@ -16,7 +16,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { prepareHumanHandGoal } from "../../hand-kinematics/prepareHumanHandGoal";
 import { HumanHandShape } from "../../hand-kinematics/presets/HumanHandShape";
@@ -26,6 +25,7 @@ import type {
 import { SECOND } from "./prepare-human-carried-coupling-pose-posture/SECOND";
 import { given } from "./prepare-human-carried-coupling-pose-posture/given";
 import { prepareHumanCarriedCouplingPoseKey } from "./prepareHumanCarriedCouplingPoseKey";
+import { createHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Prepare the fixed carried key and actual clinging palm geometry. Each
@@ -102,7 +102,8 @@ export function prepareHumanCarriedCouplingPosePosture(
       carrier,
     ).bones[index];
     if (anchored === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      throw createHumanMotionAbort({
+        structural: true,
         kind: "participant",
         axis: "partner",
         value: anchor,

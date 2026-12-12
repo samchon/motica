@@ -5,18 +5,23 @@ import {
 import type {
   AutoMovieGripKind,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanHand,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanContactFreedom } from "../contact-freedom/humanContactFreedom";
 import { prepareHumanGraspHand } from "../grasp-target/prepareHumanGraspHand";
+import { prepareHumanGraspTargetModel } from "../grasp-target/HumanGraspTarget";
 import type { IHumanGripOnGrip } from "./IHumanGripOnGrip";
 import type { IHumanGripOnHeld } from "./IHumanGripOnHeld";
-import { prepareHumanGraspTarget } from "./prepareHumanGraspTarget";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * A hand holding a prop's affordance, read at a film second from the prop's
@@ -44,35 +49,46 @@ import { prepareHumanGraspTarget } from "./prepareHumanGraspTarget";
  * affordance.
  */
 export function prepareHumanGripOnAt(
-  context: Pick<IAutoMovieMotionHumanActionContext, "prop">,
+  context: Pick<IAutoMovieMotionHumanActionContext, "prop"> & Partial<Pick<IAutoMovieMotionHumanActionContext, "subject" | "offset">>,
   body: IAutoMovieMotionHumanBody,
   grip: IHumanGripOnGrip,
-): (t: number) => IHumanGripOnHeld {
-  const affordance: IAutoMovieAffordance | undefined = context
-    .prop(grip.subject)
-    .prop.affordances?.find(
-      (a: IAutoMovieAffordance): boolean => a.id === grip.affordance,
-    );
+  filmTime?: number,
+): IAutoMovieResult<(t: number) => IGripSample, IAutoMovieMotionError, null> {
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(
+    filmTime === undefined ? context : { prop: (name: string): ReturnType<typeof context.prop> => context.prop(name), offset: filmTime },
+    grip.subject,
+  );
+  if (!bound.success) return bound;
+  const reader: ReturnType<typeof context.prop> = bound.value;
+  const affordance: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
+    (a: IAutoMovieAffordance): boolean => a.id === grip.affordance,
+  );
   if (affordance === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "affordance",
       value: grip.affordance,
       feasible: null,
       reason: `the prop ${grip.subject} declares no affordance ${grip.affordance}`,
       fix: "name an affordance the prop declares",
-    });
-  const targetAt: (t: number) => IAutoMovieMotionHumanGrasp.ITarget =
-    prepareHumanGraspTarget(context, grip.subject, grip.affordance);
+    }, filmTime);
+  const model: ReturnType<typeof prepareHumanGraspTargetModel> = prepareHumanGraspTargetModel(reader.prop, affordance, filmTime);
+  if (!model.success) return model;
   const hand: ReturnType<typeof prepareHumanGraspHand> = prepareHumanGraspHand(
     body,
     grip.side,
   );
-  return (t: number): IHumanGripOnHeld => {
-    const target: IAutoMovieMotionHumanGrasp.ITarget = targetAt(t);
+  const value: (t: number) => IGripSample = (t: number): IGripSample => {
+    const sampled: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
+      readHumanValidation(
+        { offset: t, subject: context.subject ?? "" },
+        (): IAutoMovieRigidTransform => reader.frame(t),
+      );
+    if (!sampled.success) return sampled;
+    const target: IAutoMovieMotionHumanGrasp.ITarget = model.value.at(sampled.value);
     const wrist: IAutoMovieMotionHumanHand.IWrist = hand(target);
     const kind: AutoMovieGripKind = grip.kind ?? target.grip;
-    return {
+    const held: IHumanGripOnHeld = {
       // The hand holds the part: a contact, met exactly or refused with its
       // shortfall, never clamped short of it (`IAutoMovieHumanLimbGoal.reach`).
       goal: {
@@ -96,5 +112,9 @@ export function prepareHumanGripOnAt(
       target,
       aperture: target.width,
     };
+    return { ...sampled, value: held };
   };
+  return { ...model, value };
 }
+
+type IGripSample = IAutoMovieResult<IHumanGripOnHeld, IAutoMovieMotionError, null>;

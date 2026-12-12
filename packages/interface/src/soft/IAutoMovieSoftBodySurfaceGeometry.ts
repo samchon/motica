@@ -28,6 +28,6 @@ export namespace IAutoMovieSoftBodySurfaceGeometry {
     /**
      * Compatible particle xyz positions in world metres and output step label.
      */
-    state: IAutoMovieSoftBodyState;
+    state: Pick<IAutoMovieSoftBodyState, "positions" | "step">;
   }
 }

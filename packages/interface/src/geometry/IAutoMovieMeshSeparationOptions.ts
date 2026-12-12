@@ -10,6 +10,8 @@ export interface IAutoMovieMeshSeparationOptions {
    * Nonnegative finite separation target in resident-frame metres. At zero, any
    * proved positive separation suffices away from admitted attachment
    * supports.
+   *
+   * @minimum 0
    */
   clearance: number;
 

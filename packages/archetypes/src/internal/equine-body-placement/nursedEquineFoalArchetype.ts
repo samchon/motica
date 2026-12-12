@@ -3,19 +3,22 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeEquineFoal } from "../../animals/AutoMovieArchetypeEquineFoal";
+import { AutoMovieArchetypeEquineExpression } from "../../animals/AutoMovieArchetypeEquineExpression";
+import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
-import { rideQuadruped } from "../quadruped-placement/rideQuadruped";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { EQUINE_FOAL_NURSE } from "./EQUINE_FOAL_NURSE";
-import { layerEquineExpressionArchetype } from "./layerEquineExpressionArchetype";
 import { sucklingEquineFoalArchetype } from "./sucklingEquineFoalArchetype";
 import { udderEquineFoalArchetype } from "./udderEquineFoalArchetype";
 
@@ -36,9 +39,9 @@ export function nursedEquineFoalArchetype<Id extends string, D extends string>(
     D | AutoMovieArchetypeQuadrupedBody.Dimension
   >,
   nurse: AutoMovieArchetypeEquineFoal.INurse,
-): AutoMovieArchetypeRide.IRide<
-  Id,
-  D | AutoMovieArchetypeQuadrupedBody.Dimension
+): IAutoMovieResult<
+  AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
+  IAutoMovieArchetypeError
 > {
   /**
    * The source dimensions with the quadruped size the ride solves.
@@ -84,16 +87,19 @@ export function nursedEquineFoalArchetype<Id extends string, D extends string>(
   const radius: number = Math.abs(across) / 2;
   const straight: number = before.z - from.z - 2 * radius;
   if (straight < 0)
-    throw new RangeError(
-      "The foal stands too near the udder to walk round to the flank",
-    );
+    return { success: false, value: born, errors: [createArchetypeError({
+      kind: "site", archetype: foal.archetype, axis: "suckle", value: straight,
+      path: "$input.suckle",
+      reason: `The foal stands ${-straight} m too near the udder to walk around to the flank.`,
+      fix: "Place the foal farther behind the mare before requesting the approach.",
+      location: { point: stood.placement.translation },
+    })] };
   const ahead: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     stood.placement.rotation,
     { x: 0, y: 0, z: 1 },
   );
   const sign: number = across >= 0 ? 1 : -1;
-  const approach: AutoMovieArchetypeRide.IRide<Id, Dimension> =
-    rideQuadruped(
+  const planned = AutoMovieArchetypeQuadruped.ride(
       foal,
       {
         start: {
@@ -122,6 +128,8 @@ export function nursedEquineFoalArchetype<Id extends string, D extends string>(
       },
       "walk",
     );
+  if (!planned.success) return { ...planned, value: born };
+  const approach: AutoMovieArchetypeRide.IRide<Id, Dimension> = planned.value;
   function at(
     t: number,
   ): AutoMovieArchetypeRide.ISample<Id, Dimension> {
@@ -151,7 +159,7 @@ export function nursedEquineFoalArchetype<Id extends string, D extends string>(
   };
   // It walks up with its head lowered, then reaches from that carriage up to the udder, its trajectory planned around the mare.
   const arrive: number = walked.duration + EQUINE_FOAL_NURSE.settle;
-  return layerEquineExpressionArchetype(foal, walked, [
+  const layered = AutoMovieArchetypeEquineExpression.layer(foal, walked, [
     {
       kind: "carriage",
       carriage: "doze",
@@ -165,4 +173,7 @@ export function nursedEquineFoalArchetype<Id extends string, D extends string>(
       ease: EQUINE_FOAL_NURSE.ease,
     }),
   ]);
+  const warnings: IAutoMovieArchetypeError[] = [...(planned.warnings ?? []), ...(layered.warnings ?? [])];
+  const advisory = warnings.length === 0 ? {} : { warnings };
+  return layered.success ? { ...layered, ...advisory } : { ...layered, value: walked, ...advisory };
 }

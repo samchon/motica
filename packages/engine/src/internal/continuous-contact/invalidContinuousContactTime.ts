@@ -1,18 +1,32 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionInterval,
-  IAutoMovieResolveContactEventsContinuousInvalidTime,
+  IAutoMovieResolveContactEvents,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /** Locate a query with nonfinite or reversed seconds. */
 export function invalidContinuousContactTime(
   value: IAutoMovieMotionInterval | number,
-): IAutoMovieResolveContactEventsContinuousInvalidTime {
+  axis: "time" | "maximumBracket" = "time",
+): IAutoMovieResult.IFailure<IAutoMovieResolveContactEvents.IContinuousInvalidTime, IAutoMovieConstraintError> {
+  const expected: string = axis === "time"
+    ? "Finite seconds in ascending order"
+    : "A positive finite bracket width in seconds";
   return {
     success: false,
-    type: "times",
-    axis: "time",
-    value,
-    feasible: null,
-    fix: "Supply seconds in ascending order.",
+    value: { type: "times" },
+    errors: [
+      {
+        domain: "constraint",
+        kind: "temporal",
+        severity: "error",
+        path: `$input.${axis}`,
+        value: typeof value === "number" ? value : { ...value },
+        expected,
+        reason: "The contact query's time or bracket width is invalid.",
+        fix: `Supply ${expected.toLowerCase()}.`,
+      },
+    ],
   };
 }

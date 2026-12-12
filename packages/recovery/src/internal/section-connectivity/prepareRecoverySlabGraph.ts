@@ -1,9 +1,12 @@
 import type {
+  IAutoMovieRecoveryError,
   IAutoMovieRecoverySlabConnectivityGroup,
   IAutoMovieRecoverySlabGraph,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { findRecoveryComponentRoot } from "../connectivity/findRecoveryComponentRoot";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { joinRecoverySlabComponents } from "./joinRecoverySlabComponents";
 
 /**
@@ -11,39 +14,46 @@ import { joinRecoverySlabComponents } from "./joinRecoverySlabComponents";
  *
  * Keep source arrays unchanged. Candidate faces must cover the open slab in
  * source order. Supports and probes use original face IDs.
- *
- * @throws On misaligned charts, unordered bounds or invalid face addresses.
  */
 export function prepareRecoverySlabGraph(
   source: IAutoMovieRecoverySlabGraph.IPrepareSource,
-): (
-  input: Omit<
-    IAutoMovieRecoverySlabGraph.IObserveInput,
-    "triangles" | "canon" | "heights"
-  >,
-) => IAutoMovieRecoverySlabConnectivityGroup[] {
+): IAutoMovieResult<
+  (input: Omit<IAutoMovieRecoverySlabGraph.IObserveInput, "triangles" | "canon" | "heights">) =>
+    IAutoMovieResult<IAutoMovieRecoverySlabConnectivityGroup[], IAutoMovieRecoveryError.IAdmission, null>,
+  IAutoMovieRecoveryError.IAdmission,
+  null
+> {
   const count: number = source.triangles.length;
+  const size: number = source.heights.length;
   if (source.canon.length !== source.heights.length)
-    throw new Error("An aligned scalar chart is required");
+    return refuseRecoveryAdmission("$input.canon", { canonical: source.canon.length, heights: size },
+      "One canonical source address for each scalar height.", "An aligned scalar chart is required",
+      "Use the canonical addresses and heights of the same source vertices.");
   const incidenceError: string =
     "Slab triangle addresses do not align with the scalar chart";
-  for (const triangle of source.triangles) {
-    for (const address of triangle) {
-      if (address < 0 || address >= source.heights.length)
-        throw new Error(incidenceError);
+  for (const [face, triangle] of source.triangles.entries()) {
+    for (const [corner, address] of triangle.entries()) {
+      if (!Number.isInteger(address) || address < 0 || address >= size)
+        return refuseRecoveryAdmission(`$input.triangles[${face}][${corner}]`, address,
+          `An integer source address in [0, ${size}).`, incidenceError,
+          "Use an original vertex address inside the scalar chart.");
       const canonical: number = source.canon[address]!;
-      if (canonical < 0 || canonical >= source.heights.length)
-        throw new Error(incidenceError);
+      if (canonical < 0 || canonical >= size)
+        return refuseRecoveryAdmission(`$input.canon[${address}]`, canonical,
+          `A canonical source address in [0, ${size}).`, incidenceError,
+          "Use a reference to an existing source vertex.");
     }
   }
-  return (
+  function query(
     input: Omit<
       IAutoMovieRecoverySlabGraph.IObserveInput,
       "triangles" | "canon" | "heights"
     >,
-  ): IAutoMovieRecoverySlabConnectivityGroup[] => {
+  ): IAutoMovieResult<IAutoMovieRecoverySlabConnectivityGroup[], IAutoMovieRecoveryError.IAdmission, null> {
     if (input.beforeMm >= input.afterMm)
-      throw new Error("Increasing slab bounds are required");
+      return refuseRecoveryAdmission("$input.afterMm", { beforeMm: input.beforeMm, afterMm: input.afterMm },
+        "An upper slab plane strictly above its lower plane.", "Increasing slab bounds are required",
+        "Order the physical slab bounds in millimetres.");
     const capacity: number = input.candidates?.length ?? count;
     const parent: Int32Array = new Int32Array(capacity).fill(-1);
     const rank: Uint8Array = new Uint8Array(capacity);
@@ -55,10 +65,11 @@ export function prepareRecoverySlabGraph(
     for (let ti: number = 0; ti < capacity; ti++) {
       const face: number =
         input.candidates === undefined ? ti : input.candidates[ti]!;
-      if (face <= previous || face >= count)
-        throw new Error(
+      if (!Number.isInteger(face) || face <= previous || face >= count)
+        return refuseRecoveryAdmission(`$input.candidates[${ti}]`, face,
+          `An original face address greater than ${previous} and below ${count}.`,
           "Slab candidates must be increasing original face addresses",
-        );
+          "Use unique source face addresses in increasing order.");
       previous = face;
       slots.set(face, ti);
       const triangle: [number, number, number] = source.triangles[face]!;
@@ -99,17 +110,17 @@ export function prepareRecoverySlabGraph(
     }
     const groups: Map<number, IAutoMovieRecoverySlabConnectivityGroup> =
       new Map();
-    function roots(support: ReadonlySet<number>): Set<number> {
+    function roots(support: ReadonlySet<number>, path: string): IAutoMovieResult<Set<number>, IAutoMovieRecoveryError.IAdmission, null> {
       const result: Set<number> = new Set();
       for (const triangle of support) {
-        if (triangle < 0 || triangle >= count)
-          throw new Error(
+        if (!Number.isInteger(triangle) || triangle < 0 || triangle >= count)
+          return refuseRecoveryAdmission(path, triangle, `A source face address in [0, ${count}).`,
             "Slab boundary support contains an invalid source face",
-          );
+            "Reference a face from the registered source chart.");
         const slot: number | undefined = slots.get(triangle);
         if (slot !== undefined && parent[slot] !== -1) result.add(findRecoveryComponentRoot(parent, slot));
       }
-      return result;
+      return { success: true, value: result };
     }
     function ensure(id: number): IAutoMovieRecoverySlabConnectivityGroup {
       if (!groups.has(id))
@@ -124,7 +135,9 @@ export function prepareRecoverySlabGraph(
     let orphan: number = -1;
     for (const side of ["before", "after"] as const) {
       for (let i: number = 0; i < input[side].length; i++) {
-        const found: Set<number> = roots(input[side][i]!);
+        const observed: ReturnType<typeof roots> = roots(input[side][i]!, `$input.${side}[${i}]`);
+        if (!observed.success) return observed;
+        const found: Set<number> = observed.value;
         if (found.size === 1) ensure([...found][0]!)[side].push(i);
         else {
           const group: IAutoMovieRecoverySlabConnectivityGroup = ensure(
@@ -145,7 +158,9 @@ export function prepareRecoverySlabGraph(
       }
     }
     for (let i: number = 0; i < (input.probes?.length ?? 0); i++) {
-      const found: Set<number> = roots(input.probes![i]!);
+      const observed: ReturnType<typeof roots> = roots(input.probes![i]!, `$input.probes[${i}]`);
+      if (!observed.success) return observed;
+      const found: Set<number> = observed.value;
       if (found.size === 1) {
         const group: IAutoMovieRecoverySlabConnectivityGroup = ensure(
           [...found][0]!,
@@ -162,13 +177,16 @@ export function prepareRecoverySlabGraph(
         }
       }
     }
-    for (const support of input.defects)
-      for (const id of roots(support)) {
+    for (const [index, support] of input.defects.entries()) {
+      const observed: ReturnType<typeof roots> = roots(support, `$input.defects[${index}]`);
+      if (!observed.success) return observed;
+      for (const id of observed.value) {
         const group: IAutoMovieRecoverySlabConnectivityGroup = ensure(id);
         group.supported = false;
         group.reason =
           "Open, isolated or unrepresented source contour in this slab component";
       }
+    }
     for (const triangle of invalid) {
       const group: IAutoMovieRecoverySlabConnectivityGroup = ensure(
         findRecoveryComponentRoot(parent, triangle),
@@ -190,8 +208,9 @@ export function prepareRecoverySlabGraph(
             "Active source component has no represented slab boundary";
         }
       }
-    return [...groups.values()];
-  };
+    return { success: true, value: [...groups.values()] };
+  }
+  return { success: true, value: query };
 }
 
 interface IPrepareEdgeOwnerEntry {

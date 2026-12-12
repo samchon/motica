@@ -27,10 +27,16 @@ export interface IAutoMovieMotionHumanRopeDescend {
    * Each stepping transfer lasts at least `rope.beat`. The terminal rappel
    * sets the duration from the foot's drop divided by this rate. The
    * alternating descent uses twice the rope step instead.
+   *
+   * @exclusiveMinimum 0
    */
   speed?: number;
 
-  /** Positive travel along the line in metres, required for `fastRope`. */
+  /**
+   * Positive travel along the line in metres, required for `fastRope`.
+   *
+   * @exclusiveMinimum 0
+   */
   distance?: number;
 
   /** The performer's manner, which varies each stepping transfer's beat. */

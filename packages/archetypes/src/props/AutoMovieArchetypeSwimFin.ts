@@ -19,13 +19,12 @@ export namespace AutoMovieArchetypeSwimFin {
    * @param params Optional subject ID and fixed dimensions.
    * @param seed Draws omitted dimensions within their bands. Omit it to use
    *   0.375 m blade length, 0.20 m blade width, and 0.80 kg mass.
-   * @returns The fin with the foot socket and the upper blade face.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed value outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSwimFin.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSwimFin.Affordance,
     AutoMovieArchetypeSwimFin.Dimension
   > {

@@ -89,7 +89,7 @@ export interface IAutoMovieRecoveryMapJointFit {
 
   /**
    * Completed feasible-fit diagnostics, with explicit JSON values for nonfinite
-   * entries. This field can be absent for ordinary fits and older artifacts.
+   * entries. Absent for an ordinary fit.
    */
   feasible?: IAutoMovieRecoveryFeasibleDiagnostics;
 }

@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import { AutoMovieArchetypeDrawSession } from "../core/AutoMovieArchetypeDrawSession";
@@ -322,17 +322,18 @@ export namespace AutoMovieArchetypeEquine {
    * @param profile The equid's name, bands and body.
    * @param params The tack, the seat and reins by their read sizes, and any
    *   free dimension the author fixes.
-   * @param draw The equid's draw session, opened with its name, the seed and
-   *   the dimensions the author fixed; a pony's has already picked its breed.
-   * @returns The equid.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @param seed Seed for profile dimensions the author leaves open.
+   * @returns The equid or all independent construction findings.
    */
   export function equid(
     profile: IProfile,
     params: IParams,
-    draw: AutoMovieArchetypeDrawSession<Dimension>,
-  ): AutoMovieArchetype<Affordance, Dimension> {
-    return equidEquineArchetype(profile, params, draw);
+    seed?: number,
+  ): AutoMovieArchetype.IConstruction<Affordance, Dimension> {
+    const errors: IAutoMovieArchetypeError[] = [];
+    const draw: AutoMovieArchetypeDrawSession<Dimension> =
+      new AutoMovieArchetypeDrawSession(profile.archetype, UNITS, seed, params, errors);
+    return equidEquineArchetype(profile, params, draw, errors);
   }
 
   /** An equid's build: what `equid` builds one from. */

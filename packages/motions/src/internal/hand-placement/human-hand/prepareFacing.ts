@@ -23,6 +23,9 @@ export function prepareFacing(
     prepareSolveHumanHandDirection(side, facing.fingers);
   const palm: ReturnType<typeof prepareSolveHumanHandDirection> =
     prepareSolveHumanHandDirection(side, facing.palm);
+  // Only built-in gesture and meet orientations arrive here.
+  if (!fingers.success || !palm.success)
+    throw new Error("A built-in hand orientation needs two valid directions.");
   return (yaw: number): IAutoMovieQuaternion =>
-    rotation({ fingers: fingers(yaw), palm: palm(yaw) });
+    rotation({ fingers: fingers.value(yaw), palm: palm.value(yaw) });
 }

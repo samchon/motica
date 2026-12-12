@@ -1,11 +1,11 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
-  AutoMovieVector3Tuple,
-  IAutoMovieBlendCrossJet,
-  IAutoMovieLoftContract,
   IAutoMovieResult,
-  IAutoMovieSolidFoot,
+  AutoMovieVector3Tuple,
+  IAutoMovieLoftContract,
   IAutoMovieSolidSurface,
   IAutoMovieSolidTrim,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineSolidTrim } from "../../geometry/AutoMovieEngineSolidTrim";
@@ -18,6 +18,14 @@ import { solidIntersectionTraceBeyond } from "../solid-trace/solidIntersectionTr
 import { SOLID_TRIM_DENSITY } from "./SOLID_TRIM_DENSITY";
 import { solidTrimSelfCrossing } from "./solidTrimSelfCrossing";
 
+/** Point and normalized transverse direction of the trim on its chart. */
+interface ITrimDirection {
+  u: number;
+  v: number;
+  du: number;
+  dv: number;
+}
+
 export function solidTrimCreate(
   surface: IAutoMovieSolidSurface,
   landmarks: readonly Readonly<AutoMovieVector3Tuple>[],
@@ -26,12 +34,19 @@ export function solidTrimCreate(
 ): IAutoMovieSolidTrim.IResult {
   const producer: string = `solid.trim.${surface.name}`;
   const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
+  const warnings: IAutoMovieGeometryError[] = [];
   function fail(
     contract: string,
     detail: string,
+    errors?: readonly IAutoMovieGeometryError[],
   ): IAutoMovieSolidTrim.IResult {
     diagnostics.push({ producer, level: 5, contract, detail });
-    return { trim: null, diagnostics };
+    return {
+      trim: null,
+      diagnostics,
+      ...(errors === undefined ? {} : { errors }),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   }
   if (landmarks.length < 4 || guesses.length !== landmarks.length)
     return fail(
@@ -42,24 +57,29 @@ export function solidTrimCreate(
   // The feet.
   const feet: [number, number][] = [];
   for (let m: number = 0; m < landmarks.length; m++) {
-    const foot: IAutoMovieSolidFoot.IFoot | null =
-      solidFootOf(
-        surface,
-        landmarks[m]!,
-        [guesses[m]!.station, guesses[m]!.phase],
-        tolerance,
-      );
+    const sampled = solidFootOf(
+      surface,
+      landmarks[m]!,
+      [guesses[m]!.station, guesses[m]!.phase],
+      tolerance,
+    );
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success)
+      return fail("landmark foot", `landmark ${m}: ${readGeometryFailureReason(sampled)}`, sampled.errors);
+    const foot = sampled.value;
     if (foot === null)
       return fail(
         "landmark foot",
         `no foot for landmark ${m} at ${landmarks[m]!.join(", ")}`,
       );
-    const placement: IAutoMovieResult<undefined> =
+    const placement: IAutoMovieResult<null, IAutoMovieGeometryError, null> =
       solidIntersectionTraceBeyond(surface, foot.u);
+    if (placement.warnings !== undefined) warnings.push(...placement.warnings);
     if (!placement.success)
       return fail(
         "landmark foot",
-        `landmark ${m}'s foot lies past the face: ${placement.reason}`,
+        `landmark ${m}'s foot lies past the face: ${readGeometryFailureReason(placement)}`,
+        placement.errors,
       );
     feet.push([foot.u, foot.v]);
   }
@@ -128,11 +148,14 @@ export function solidTrimCreate(
 
   // Square to the loop in the first fundamental form, of unit world speed,
   // turned toward the opening; null where the chart degenerates.
-  function square(t: number): [number, number, number, number] | null {
+  function square(
+    t: number,
+  ): IAutoMovieResult<ITrimDirection | null, IAutoMovieGeometryError, null> {
     const [u, v, du, dv]: [number, number, number, number] = at(t);
-    const j: IAutoMovieSolidSurface.IJet | null =
-      solidDomainJet(surface, u, v);
-    if (j === null) return null;
+    const sampled = solidDomainJet(surface, u, v);
+    if (!sampled.success) return sampled;
+    const j = sampled.value;
+    if (j === null) return { ...sampled, value: null };
     const E: number = AutoMovieEngineSolidVector.dot(j.u, j.u);
     const F: number = AutoMovieEngineSolidVector.dot(j.u, j.v);
     const G: number = AutoMovieEngineSolidVector.dot(j.v, j.v);
@@ -143,32 +166,47 @@ export function solidTrimCreate(
       G,
       [-dv, du],
     );
-    if (e === null) return null;
+    if (e === null) return { ...sampled, value: null };
     // Rounding can leave a degenerate metric's quadratic form below zero.
     const squared: number =
       E * e[0] * e[0] + 2 * F * e[0] * e[1] + G * e[1] * e[1];
-    if (squared <= 0) return null;
+    if (squared <= 0) return { ...sampled, value: null };
     const speed: number = Math.sqrt(squared);
     const k: number = turning / speed;
-    return [u, v, e[0] * k, e[1] * k];
+    return { ...sampled, value: { u, v, du: e[0] * k, dv: e[1] * k } };
   }
-  for (let i: number = 0; i < polygon.length; i++)
-    if (square((2 * Math.PI * i) / polygon.length) === null)
+  for (let i: number = 0; i < polygon.length; i++) {
+    const sampled = square((2 * Math.PI * i) / polygon.length);
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success)
+      return fail("regular chart", `sample ${i}: ${readGeometryFailureReason(sampled)}`, sampled.errors);
+    if (sampled.value === null)
       return fail(
         "regular chart",
         `the surface's chart degenerates on the loop at sample ${i}`,
       );
-  function ribbon(t: number, a: number): IAutoMovieBlendCrossJet {
+  }
+  function ribbon(t: number, a: number): ReturnType<typeof solidRibbonOf> {
     // Sampled regularity does not certify the intervals between samples;
     // the existing zero-direction fallback remains an explicit limitation.
-    const [u, v, du, dv]: [number, number, number, number] =
-      square(t) ??
-      ([...at(t).slice(0, 2), 0, 0] as [number, number, number, number]);
-    return solidRibbonOf(surface, u, v, du, dv, a);
+    const sampled = square(t);
+    if (!sampled.success) return sampled;
+    const direction = sampled.value;
+    let value: ReturnType<typeof solidRibbonOf>;
+    if (direction === null) {
+      const [u, v] = at(t);
+      value = solidRibbonOf(surface, u, v, 0, 0, a);
+    } else {
+      value = solidRibbonOf(surface, direction.u, direction.v, direction.du, direction.dv, a);
+    }
+    return sampled.warnings === undefined
+      ? value
+      : { ...value, warnings: [...sampled.warnings, ...(value.warnings ?? [])] };
   }
 
   return {
     trim: { surface: surface.name, loop, feet, at, inside, ribbon },
     diagnostics,
+    ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

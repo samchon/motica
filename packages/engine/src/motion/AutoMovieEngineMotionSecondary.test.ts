@@ -56,11 +56,10 @@ describe("AutoMovieEngineMotionSecondary.prepare", (): void => {
   function prepared(
     props: IAutoMovieSecondaryChain.IProps,
   ): IAutoMovieSecondaryChain.IPrepared {
-    const result:
-      | IAutoMovieSecondaryChain.ISuccess
-      | IAutoMovieSecondaryChain.IFailure =
+    const result: IAutoMovieSecondaryChain.IResult =
       AutoMovieEngineMotionSecondary.prepare(props);
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join(". "));
+    assert.ok(result.value);
     return result.value;
   }
 
@@ -202,7 +201,7 @@ describe("AutoMovieEngineMotionSecondary.prepare", (): void => {
     const chain: IAutoMovieSecondaryChain.IPrepared = prepared(swinging);
     const shared: readonly number[] = [-0.25, 0, 1 / 12, 5 / 12, 2.5, 3, 3.5];
     const forward: readonly IAutoMovieSecondaryChain.IPose[] = shared.map(
-      chain.sample,
+      (time: number): IAutoMovieSecondaryChain.IPose => chain.sample(time),
     );
     for (const index of [6, 4, 2, 5, 3, 1, 0, 4, 2]) {
       const t: number = shared[index]!;
@@ -437,7 +436,8 @@ describe("AutoMovieEngineMotionSecondary.prepare", (): void => {
         end: 2,
         step: 0.5,
       });
-      if (!result.success) throw new Error(result.reason);
+      if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join(". "));
+      assert.ok(result.value);
       const chain: IAutoMovieSecondaryChain.IPrepared = result.value;
       for (const t of [1.5, 0.5, 1.5, 0.5])
         assert.ok(
@@ -566,9 +566,10 @@ describe("AutoMovieEngineMotionSecondary.prepare", (): void => {
     function prepare(
       input: IAutoMovieSecondaryChain.IProps,
     ): IAutoMovieSecondaryChain.IPrepared {
-      const result: IAutoMovieSecondaryChain.ISuccess | IAutoMovieSecondaryChain.IFailure =
+      const result: IAutoMovieSecondaryChain.IResult =
         AutoMovieEngineMotionSecondary.prepare(input);
-      if (!result.success) throw new Error(result.reason);
+      if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join(". "));
+      assert.ok(result.value);
       return result.value;
     }
   });

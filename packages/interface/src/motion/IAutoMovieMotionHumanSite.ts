@@ -23,7 +23,11 @@ export namespace IAutoMovieMotionHumanSite {
     /** The place's id among the target's places. */
     id: string;
 
-    /** Its relative weight, positive. */
+    /**
+     * Its relative weight, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     weight: number;
   }
 

@@ -14,7 +14,7 @@ import { createDefaultRenderMaterial } from "../internal/material-textures/creat
 import { readMaterialTextureSources as readMaterialTextureSourcesImplementation } from "../internal/material-textures/readMaterialTextureSources";
 import type { IAutoMovieRenderMaterialShaderPatch } from "./IAutoMovieRenderMaterialShaderPatch";
 import type { IAutoMovieRenderModelObject } from "./IAutoMovieRenderModelObject";
-import type { IAutoMovieRenderTextureResolver } from "./IAutoMovieRenderTextureResolver";
+import type { AutoMovieRenderTextureResolver } from "./AutoMovieRenderTextureResolver";
 
 /** Public operations for Auto Movie Render Material. */
 export namespace AutoMovieRenderMaterial {
@@ -47,7 +47,7 @@ export namespace AutoMovieRenderMaterial {
   /** Build one owned Three physical material for a canonical material record. */
   export function build(
     material: IAutoMovieMaterial,
-    resolveTexture?: IAutoMovieRenderTextureResolver,
+    resolveTexture?: AutoMovieRenderTextureResolver,
   ): THREE.MeshPhysicalMaterial {
     return buildRenderMaterial(material, resolveTexture);
   }

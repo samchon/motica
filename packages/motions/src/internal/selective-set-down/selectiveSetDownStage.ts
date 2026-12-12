@@ -1,9 +1,13 @@
-import type { IAutoMovieMotionHumanSelectiveSetDown } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanSelectiveSetDown,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import type { AutoMovieMotionHumanSelectiveSetDown } from "../../handling/AutoMovieMotionHumanSelectiveSetDown";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepare } from "./prepare";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Stage the named episode for its performer. The native motion carries its
@@ -11,9 +15,9 @@ import { prepare } from "./prepare";
  */
 export function selectiveSetDownStage(
   input: IAutoMovieMotionHumanSelectiveSetDown.IStage,
-): AutoMovieMotionHumanSelectiveSetDown.IStaged {
+): IAutoMovieResult<AutoMovieMotionHumanSelectiveSetDown.IStaged, IAutoMovieMotionError, null> {
   if (input.id.trim().length === 0 || input.performer.trim().length === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "selectiveSetDown.id",
       value: input.id,
@@ -27,11 +31,14 @@ export function selectiveSetDownStage(
     table: { ...input.table, mark: { ...input.table.mark } },
   };
   return {
-    chain: AutoMovieMotionHumanChain.subject(episode.performer).play({
-      name: `selectiveSetDown/${episode.id}`,
-      anchor: episode.id,
-      template: prepare,
-      params: episode,
-    }),
+    success: true,
+    value: {
+      chain: AutoMovieMotionHumanChain.subject(episode.performer).play({
+        name: `selectiveSetDown/${episode.id}`,
+        anchor: episode.id,
+        template: prepare,
+        params: episode,
+      }),
+    },
   };
 }

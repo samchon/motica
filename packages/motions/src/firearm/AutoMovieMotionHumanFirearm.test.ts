@@ -17,12 +17,14 @@ import type {
 import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanFirearm,
+  AutoMovieMotionHumanHandling,
   AutoMovieMotionHumanObject,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
 /** Seconds of agreement between an authored and a planned instant. */
 const SECONDS: number = 1e-6;
@@ -45,7 +47,7 @@ async function shooter<P extends object>(
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const gun: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
     "gun",
-    AutoMovieArchetypeHandgun.create({ frame: "compact" }),
+    requireArchetypeFixture(AutoMovieArchetypeHandgun.create({ frame: "compact" })),
     { at: { x: 0.25, y: 0.9, z: 0.2 }, yaw: 0, fixed: false },
   );
   return motionActionContext(body, params, {
@@ -134,7 +136,7 @@ function onRay(
 describe("firearm template plan", () => {
   test("Aiming lays the gun on the line to the mark at 0.7 s and holds a second", async () => {
     const context = await shooter({ gun: "gun", target: DOWNRANGE });
-    const aim: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFirearm.present(context);
+    const aim: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFirearm.present(context));
     assert.ok(nclose(at(aim, "presented"), 0.7, SECONDS) && nclose(aim.end, 1.7, SECONDS), "presented at 0.7 s, held to 1.7 s");
     assert.deepStrictEqual(aim.yields, ["head", "leftArm", "leftHand"], "the head and the support arm stay free");
     const entry: IAutoMovieResolvedBones = motionActionContext.prepareDisplay(context.body)(context.entry.posture).bones;
@@ -149,7 +151,7 @@ describe("firearm template plan", () => {
     const wrists: Record<"highReady" | "lowReady", number> = { highReady: 0, lowReady: 0 };
     for (const carriage of ["highReady", "lowReady"] as const) {
       const context = await shooter({ gun: "gun", target: DOWNRANGE, carriage, hold: 0.5 });
-      const ready: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFirearm.present(context);
+      const ready: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFirearm.present(context));
       assert.ok(nclose(at(ready, "presented"), 0.7, SECONDS) && nclose(ready.end, 1.2, SECONDS), `${carriage} reached at 0.7 s and held 0.5 s`);
       const bones: IAutoMovieResolvedBones = sampler(context, ready)(0.95);
       wrists[carriage] = joint(bones, "rightEye").y - joint(bones, "rightHand").y;
@@ -158,10 +160,9 @@ describe("firearm template plan", () => {
     assert.ok(wrists.highReady > 0 && wrists.highReady < wrists.lowReady, "the high ready wrist is below the eye and above the low ready one");
   });
 
-  // Skipped until #4994 fixes the motion it measures.
-  test.skip("A shot breaks, rises and returns", async () => {
+  test("A shot breaks, rises and returns", async () => {
     const context = await shooter({ gun: "gun", target: DOWNRANGE });
-    const shot: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFirearm.fire(context);
+    const shot: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFirearm.fire(context));
     assert.ok(nclose(at(shot, "break"), 0.1, SECONDS) &&
         nclose(at(shot, "risen"), 0.17, SECONDS) &&
         nclose(shot.end, 0.42, SECONDS), "break at 0.1 s, risen at 0.17 s, back by 0.42 s");
@@ -184,7 +185,7 @@ describe("firearm template plan", () => {
   test("A surrender lays both hands on the head and holds", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const surrender: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFirearm.surrender(context);
+    const surrender: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFirearm.surrender(context));
     assert.ok(nclose(at(surrender, "surrendered"), 0.8, SECONDS) && nclose(surrender.end, 2.8, SECONDS), "hands on the head at 0.8 s, held to 2.8 s");
     assert.deepStrictEqual(surrender.yields, ["head"], "both arms stay with the surrender");
     const bones: IAutoMovieResolvedBones = sampler(context, surrender)(1.8);
@@ -202,7 +203,7 @@ describe("firearm template plan", () => {
       ["fire", AutoMovieMotionHumanFirearm.fire],
     ] as const) {
       const context = await shooter({ gun: "gun", target: DOWNRANGE });
-      const plan: IAutoMovieMotionHumanPrepared = act(context);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(act(context));
       const grip = plan.contacts.find(
         (c) => c.part === "rightHand" && c.kind === "grip" && c.support.kind === "prop" && c.support.subject === "gun",
       );
@@ -217,9 +218,75 @@ describe("firearm template plan", () => {
 
   test("A negative hold refuses", async () => {
     const context = await shooter({ gun: "gun", hold: -1 });
-    const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanFirearm.present(context),
     );
     assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["parameter", "hold"], "a negative hold refuses");
+  });
+});
+
+/**
+ * A plan's projection a row must share with its base command: the end, the
+ * decisive instant and every event's name and second.
+ */
+function outline(prepare: () => IAutoMovieMotionHumanPrepared): Pick<
+  IAutoMovieMotionHumanPrepared, "end" | "decisive" | "events"
+> {
+  const plan: IAutoMovieMotionHumanPrepared = prepare();
+  return {
+    end: plan.end,
+    decisive: plan.decisive,
+    events: plan.events.map(({ name, time }) => ({ name, time })),
+  };
+}
+
+/**
+ * The draw and the holster are rows of the pick-up and the put-down.
+ *
+ * Scenarios:
+ *
+ * 1. A draw is the pick-up of the holstered gun by its grip, lifted 0.15 m
+ *    clear, its bore continuing the forearm from the muzzle.
+ * 2. A holster is the put-down of the gun in hand where the holster holds it,
+ *    here on the hips.
+ *
+ * @evidence contracts/development/common.md#meaningful-documentation The scenarios name each row and the parameters it fixes.
+ * @evidence contracts/development/testing.md#behavioral-verification Each public row produces a plan on its in-memory standing entry.
+ * @evidence contracts/development/testing.md#independent-expectations Each row's plan is compared with its base command's plan for the parameters written in the test.
+ */
+describe("firearm draw and holster rows", () => {
+  test("The draw and the holster are rows of the pick-up and the put-down", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    // The gun holstered on the right hip, grip up.
+    const holstered: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
+      "gun",
+      requireArchetypeFixture(AutoMovieArchetypeHandgun.create({ frame: "compact" })),
+      { at: { x: -0.2, y: 0.95, z: 0 }, yaw: 0, fixed: false },
+    );
+    const drawing = motionActionContext(body, { prop: "gun" }, { props: [holstered] });
+    assert.deepStrictEqual(
+      outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanFirearm.draw(drawing))),
+      outline((): IAutoMovieMotionHumanPrepared =>
+        requireMotionValue(AutoMovieMotionHumanHandling.pickUp({
+          ...drawing,
+          params: { prop: "gun", handle: "grip", lift: 0.15, use: { tip: "muzzle", line: "forearm" } },
+        })),
+      ),
+      "draw",
+    );
+
+    const holstering = await shooter({
+      type: "bone" as const,
+      prop: "gun",
+      on: {
+        bone: "hips" as const,
+        offset: { position: { x: -0.2, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+      },
+    });
+    assert.deepStrictEqual(
+      outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanFirearm.holster(holstering))),
+      outline((): IAutoMovieMotionHumanPrepared => requireMotionValue(AutoMovieMotionHumanHandling.putDown(holstering))),
+      "holster",
+    );
   });
 });

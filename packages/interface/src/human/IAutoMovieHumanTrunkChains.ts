@@ -21,5 +21,11 @@ export namespace IAutoMovieHumanTrunkChains {
    * @param sampling The chains' ring sampling.
    * @returns `trunk` and `upper`, bottom first.
    */
-  export type BuildResult = [IAutoMovieLoftChain, IAutoMovieLoftChain];
+  export interface IChains {
+    /** Lower trunk through the axillary vault. */
+    trunk: IAutoMovieLoftChain;
+
+    /** Upper trunk from the vault to the neck. */
+    upper: IAutoMovieLoftChain;
+  }
 }

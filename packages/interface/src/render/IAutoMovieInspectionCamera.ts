@@ -42,8 +42,9 @@ export interface IAutoMovieInspectionCamera {
   far: number;
 
   /**
-   * Exact state used to project geometry. An older or inadmissible record
-   * can omit it, leaving the descriptive settings available for display.
+   * Exact state used to project geometry. A record whose view or projection
+   * matrix is singular omits it, leaving the descriptive settings available
+   * for display.
    */
   projectionIdentity?: IAutoMovieInspectionCamera.IProjectionIdentity;
 }
@@ -64,7 +65,11 @@ export namespace IAutoMovieInspectionCamera {
     /** Applied column-major view-to-clip matrix, 16 finite numbers. */
     readonly viewToClip: readonly number[];
 
-    /** Camera's active layer mask, a signed 32-bit integer. */
+    /**
+     * Camera's active layer mask, a signed 32-bit integer.
+     *
+     * @type int32
+     */
     readonly layers: number;
   }
 }

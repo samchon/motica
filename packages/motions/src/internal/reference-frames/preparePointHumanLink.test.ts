@@ -8,17 +8,19 @@ import {
 } from "@automovie/engine";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IAutoMovieRigidTransform } from "@automovie/interface";
 import { preparePointHumanLink } from "./preparePointHumanLink";
 
 describe("preparePointHumanLink", async () => {
   const body = await humanFixtureBody("m-average");
 
   test("interpolates along the longest child axis when face is omitted and builds right-handed surface frames on collider faces", () => {
-    const readUpperArm = preparePointHumanLink(body, "leftUpperArm");
+    const readUpperArm: ReturnType<typeof preparePointHumanLink> = preparePointHumanLink(body, "leftUpperArm");
     const childEnd =
       body.bones[AutoMovieEngineBoneIndex.leftLowerArm]!.rest.translation;
 
-    const midAxis = readUpperArm(0.5, undefined);
+    const midAxis: IAutoMovieRigidTransform = requireMotionValue(readUpperArm(0.5, undefined));
     assert.ok(
       vclose(
         midAxis.position,
@@ -28,12 +30,12 @@ describe("preparePointHumanLink", async () => {
     );
     assert.deepEqual(midAxis.rotation, { x: 0, y: 0, z: 0, w: 1 });
 
-    const front = readUpperArm(0.5, "front");
-    const back = readUpperArm(0.5, "back");
+    const front: IAutoMovieRigidTransform = requireMotionValue(readUpperArm(0.5, "front"));
+    const back: IAutoMovieRigidTransform = requireMotionValue(readUpperArm(0.5, "back"));
     assert.ok(front.position.z > midAxis.position.z);
     assert.ok(back.position.z < midAxis.position.z);
 
-    for (const face of [front, back, readUpperArm(0.5, "left"), readUpperArm(0.5, "right")]) {
+    for (const face of [front, back, requireMotionValue(readUpperArm(0.5, "left")), requireMotionValue(readUpperArm(0.5, "right"))]) {
       const x = AutoMovieEngineQuaternion.rotateVector(face.rotation, { x: 1, y: 0, z: 0 });
       const y = AutoMovieEngineQuaternion.rotateVector(face.rotation, { x: 0, y: 1, z: 0 });
       const z = AutoMovieEngineQuaternion.rotateVector(face.rotation, { x: 0, y: 0, z: 1 });

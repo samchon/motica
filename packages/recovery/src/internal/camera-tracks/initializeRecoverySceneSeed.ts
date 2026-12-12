@@ -1,12 +1,15 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraPairEstimate,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryCameraSceneInput,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageFeaturesExtraction,
   IAutoMovieRecoveryMapObservation,
   IAutoMovieRecoveryTrackLinkage,
   IAutoMovieRecoveryTrackPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -20,8 +23,8 @@ export function initializeRecoverySceneSeed(
   charts: readonly IAutoMovieRecoveryCameraChartCreation.IResult[],
   pairs: readonly IAutoMovieRecoveryTrackPair[],
   tracks: IAutoMovieRecoveryTrackLinkage["tracks"],
-  checkpoint: (phase: string, completed: number, total: number) => void,
-): IAutoMovieRecoveryCameraPairEstimate {
+  checkpoint: AutoMovieRecoveryBudgetCallback.Progress,
+): IAutoMovieResult<IAutoMovieRecoveryCameraPairEstimate, IAutoMovieRecoveryError, IAutoMovieRecoveryCameraPairEstimate | null> {
   const seedKeys: Set<string> = new Set();
   for (const track of tracks) {
     const first: IAutoMovieRecoveryMapObservation | undefined =

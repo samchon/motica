@@ -7,18 +7,17 @@ import type {
   IAutoMovieColor,
   IAutoMovieCompiledFormationLod,
   IAutoMovieCompiledInstancePrototype,
+  IAutoMovieConstraintError,
   IAutoMovieDeliveryCrop,
   IAutoMovieInstanceChunk,
   IAutoMovieInstanceSlot,
-  IAutoMovieModel,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IAutoMovieRenderBuildInstancedInstanceSetProps } from "../../scene/IAutoMovieRenderBuildInstancedInstanceSetProps";
-import type { IAutoMovieRenderFormationCycle } from "../../scene/IAutoMovieRenderFormationCycle";
 import type { IAutoMovieRenderInstanceSetViewerObject } from "../../scene/IAutoMovieRenderInstanceSetViewerObject";
 import type { IAutoMovieRenderInstanceSetViewerStats } from "../../scene/IAutoMovieRenderInstanceSetViewerStats";
-import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
 import { readSceneDeliveryCrop } from "../camera-inspection/readSceneDeliveryCrop";
 import type { IPrimaryFailure } from "../render-modes/IPrimaryFailure";
 import type { IOwnedResource } from "../scene-assembly/IOwnedResource";
@@ -28,68 +27,41 @@ import { toThreeVector } from "../scene-assembly/toThreeVector";
 import type { IInstanceChunkObject } from "./IInstanceChunkObject";
 import type { IInstancePrototypeChunkObject } from "./IInstancePrototypeChunkObject";
 import type { IInstanceRepresentation } from "./IInstanceRepresentation";
-import type { IInstancedModelRepresentation } from "./IInstancedModelRepresentation";
 import { INSTANCE_SET_PREFIX } from "./INSTANCE_SET_PREFIX";
 import { boundsRadius } from "./boundsRadius";
-import { exactPaletteMaterial } from "./exactPaletteMaterial";
-import { flattenInstancedModel } from "./flattenInstancedModel";
-import { flattenInstancedObject } from "./flattenInstancedObject";
 import { instanceMatrix } from "./instanceMatrix";
 import { maximumInstanceScale } from "./maximumInstanceScale";
+import { prepareInstanceSetPrototypeRepresentation } from "./prepareInstanceSetPrototypeRepresentation";
 
 /**
- * Build one non-formation crowd, vegetation, prop, facade, or ornament set.
+ * Build one non-formation crowd, vegetation, prop, facade or ornament set.
  *
- * Matrices, colors, scales, and numeric trait attributes are regenerated from
- * compact runtime data. No slot is promoted into a scene node: a set of a
- * hundred thousand members holds one batch per chunk, prototype and LOD tier,
- * and each member costs one instance matrix rather than one object.
+ * Matrices, colours, scales and numeric trait attributes are regenerated from
+ * compact runtime data. No slot becomes a scene node: the set holds one batch
+ * per chunk, prototype and LOD tier, and each member costs one instance
+ * matrix.
  *
- * A prototype is either a portable model the builder flattens or a
- * host-loaded object; passing `prototypeObjects` is what lets a registered
- * static glTF be the prototype, and it is flattened by the same rigid path a
- * portable model takes. Rigid is the whole condition: a skinned, morphed, or
- * multi-material source mesh is refused by name rather than instanced as
- * something else. Generated prototype materials are owned and reused as white
+ * A prototype is a portable model the builder flattens or a host-loaded object
+ * from `prototypeObjects`, such as a registered static glTF, flattened by the
+ * same rigid path. A skinned, morphed or multi-material source mesh is refused
+ * by name. Generated prototype materials are owned and reused as white
  * instance-only variants; loaded prototype materials are borrowed and cloned
  * before whitening.
  *
- * The Medieval Manor's createManorInstanceConsumer calls this builder during
- * scene assembly and supplies a camera-update route. Its website also bakes
- * supported meshes before mounting; this source connection establishes
- * neither an observed instanced frame nor compiled-shot capture integration.
+ * @param input The compact set, its portable prototype models and any
+ *   host-loaded prototype objects.
+ * @returns The set's group, its LOD and culling accounting, the per-camera
+ *   visibility update and its release.
  */
 export function buildInstancedInstanceSet(
   input: IAutoMovieRenderBuildInstancedInstanceSetProps,
-): IAutoMovieRenderInstanceSetViewerObject {
-  /*
-   * Build one non-formation crowd, vegetation, prop, facade, or ornament set.
-   *
-   * Matrices, colors, scales, and numeric trait attributes are regenerated from
-   * compact runtime data. No slot is promoted into a scene node: a set of a
-   * hundred thousand members holds one batch per chunk, prototype and LOD tier,
-   * and each member costs one instance matrix rather than one object.
-   *
-   * A prototype is either a portable model the builder flattens or a host-loaded
-   * object; passing `prototypeObjects` is what lets a registered static glTF be
-   * the prototype, and it is flattened by the same rigid path a portable model
-   * takes. Rigid is the whole condition: a skinned, morphed, or multi-material
-   * source mesh is refused by name rather than instanced as something else.
-   * Generated prototype materials are owned and reused as white instance-only
-   * variants; loaded prototype materials are borrowed and cloned before
-   * whitening.
-   *
-   * The Medieval Manor's createManorInstanceConsumer calls this builder during
-   * scene assembly and supplies a camera-update route. Its website also bakes
-   * supported meshes before mounting; this source connection establishes neither
-   * an observed instanced frame nor compiled-shot capture integration.
-   */
+): IAutoMovieResult<IAutoMovieRenderInstanceSetViewerObject, IAutoMovieConstraintError, IAutoMovieRenderInstanceSetViewerObject | null> {
   return constructOwnedSceneResources(
     (
       own: <Resource extends IOwnedResource>(
         resource: Resource,
       ) => Resource,
-    ): IAutoMovieRenderInstanceSetViewerObject => {
+    ): IAutoMovieResult<IAutoMovieRenderInstanceSetViewerObject, IAutoMovieConstraintError, IAutoMovieRenderInstanceSetViewerObject | null> => {
       const root: THREE.Group<THREE.Object3DEventMap> = new THREE.Group();
       // One decoded carrier per authored swatch. `setColorAt` copies its
       // components, and a block may hold a hundred thousand slots, so neither the
@@ -100,85 +72,25 @@ export function buildInstancedInstanceSet(
       >();
       root.name = `${INSTANCE_SET_PREFIX}${input.instanceSet.id}`;
       root.position.copy(toThreeVector(input.instanceSet.anchor));
-      const prototypes: IAutoMovieCompiledInstancePrototype[] = input
-        .instanceSet.prototypes ?? [
-        {
-          id: "default",
-          model: input.instanceSet.model,
-          weight: 1,
-          lod: input.instanceSet.lod,
-          projectionRadius: input.instanceSet.projectionRadius,
-        },
-      ];
-      // Keyed by prototype and then by tier rather than by one joined string: a
-      // prototype id is author-owned text, so `"panel:near"` and a `"panel"` tier
-      // named `"near"` would otherwise be the same entry and one prototype would
-      // silently draw the other's geometry.
-      const representations: Map<
-        string,
-        Map<"hero" | "near" | "far", IInstanceRepresentation>
-      > = new Map<
-        string,
-        Map<IAutoMovieCompiledFormationLod["tier"], IInstanceRepresentation>
-      >(
-        prototypes.map(
-          (
-            prototype: IAutoMovieCompiledInstancePrototype,
-          ): [
-            string,
-            Map<
-              IAutoMovieCompiledFormationLod["tier"],
-              IInstanceRepresentation
-            >,
-          ] => [
-            prototype.id,
-            new Map(
-              prototype.lod.map(
-                (
-                  lod: IAutoMovieCompiledFormationLod,
-                ): readonly [
-                  IAutoMovieCompiledFormationLod["tier"],
-                  IInstanceRepresentation,
-                ] => {
-                  const model: IAutoMovieModel | undefined = input.models.get(
-                    lod.runtimeModel,
-                  );
-                  if (model === undefined)
-                    throw new Error(
-                      `Instance set "${input.instanceSet.id}" prototype "${prototype.id}" LOD "${lod.tier}" references missing runtime model "${lod.runtimeModel}".`,
-                    );
-                  const owner: string = `Instance set "${input.instanceSet.id}" prototype "${prototype.id}" LOD "${lod.tier}"`;
-                  const loaded: IAutoMovieRenderModelObject | undefined =
-                    input.prototypeObjects?.get(lod.runtimeModel);
-                  const representation: IInstancedModelRepresentation<IAutoMovieRenderFormationCycle | null> =
-                    loaded === undefined
-                      ? flattenInstancedModel(model, owner)
-                      : flattenInstancedObject(loaded, owner);
-                  own(representation.geometry);
-                  if (loaded === undefined)
-                    for (const material of representation.materials)
-                      own(material);
-                  return [
-                    lod.tier,
-                    {
-                      geometry: representation.geometry,
-                      materials: representation.materials.map(
-                        (material: THREE.Material): THREE.Material =>
-                          own(
-                            exactPaletteMaterial(
-                              material,
-                              loaded !== undefined,
-                            ),
-                          ),
-                      ),
-                    },
-                  ] as const;
-                },
-              ),
-            ),
-          ],
-        ),
-      );
+      const prototypes: IAutoMovieCompiledInstancePrototype[] = [];
+      const representations: Map<string, Map<IAutoMovieCompiledFormationLod["tier"], IInstanceRepresentation>> = new Map();
+      const errors: IAutoMovieConstraintError[] = [];
+      for (const [index, prototype] of input.instanceSet.prototypes.entries()) {
+        const built: ReturnType<typeof prepareInstanceSetPrototypeRepresentation> =
+          prepareInstanceSetPrototypeRepresentation(input, prototype, index);
+        if (!built.success) {
+          errors.push(...built.errors);
+          continue;
+        }
+        for (const representation of built.value.values()) {
+          own(representation.geometry);
+          for (const material of representation.materials) own(material);
+        }
+        prototypes.push(prototype);
+        representations.set(prototype.id, built.value);
+      }
+      if (errors.length !== 0 && prototypes.length === 0)
+        return { success: false, value: null, errors };
       // The largest axis scale any slot of this set can reach, measured once. It is
       // read for every chunk of every frame, and an explicit block may hold a
       // hundred thousand transforms, so measuring it per frame would both cost the
@@ -198,7 +110,7 @@ export function buildInstancedInstanceSet(
               slotOf(chunk.start + index),
           );
           const visibleSlots: IAutoMovieInstanceSlot[] = slots.filter(
-            (slot: IAutoMovieInstanceSlot): boolean => slot.visible !== false,
+            (slot: IAutoMovieInstanceSlot): boolean => slot.visible,
           );
           const prototypeObjects: IInstancePrototypeChunkObject[] =
             prototypes.flatMap(
@@ -208,7 +120,7 @@ export function buildInstancedInstanceSet(
                 const selectedSlots: IAutoMovieInstanceSlot[] =
                   visibleSlots.filter(
                     (slot: IAutoMovieInstanceSlot): boolean =>
-                      (slot.prototype ?? "default") === prototype.id,
+                      slot.prototype === prototype.id,
                   );
                 if (selectedSlots.length === 0) return [];
                 const tiers: Map<
@@ -351,7 +263,7 @@ export function buildInstancedInstanceSet(
       let disposed: boolean = false;
       let disposalFailure: IPrimaryFailure | undefined;
       let retirements: (() => void)[] | undefined;
-      return {
+      const value: IAutoMovieRenderInstanceSetViewerObject = {
         object: root,
         stats,
         dispose(): void {
@@ -497,6 +409,7 @@ export function buildInstancedInstanceSet(
           }
         },
       };
+      return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
     },
   );
 }

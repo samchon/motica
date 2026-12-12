@@ -18,10 +18,18 @@ export interface IAutoMovieStageLightArea extends IAutoMovieStageLight.IBase {
   /** A rectangular panel has no spot cone. */
   coneAngle?: never;
 
-  /** Finite positive panel width along local X, in metres. */
+  /**
+   * Finite positive panel width along local X, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Finite positive panel height along local Y, in metres. */
+  /**
+   * Finite positive panel height along local Y, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /** Area lights render no shadow map. */

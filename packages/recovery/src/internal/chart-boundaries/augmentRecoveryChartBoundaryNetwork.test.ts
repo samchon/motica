@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryChartBoundaryNetwork } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryChartBoundary } from "./createRecoveryChartBoundary";
 import { augmentRecoveryChartBoundaryNetwork } from "./augmentRecoveryChartBoundaryNetwork";
 import { createRecoveryChartBoundaryNetworkRegistry } from "./createRecoveryChartBoundaryNetworkRegistry";
@@ -30,15 +31,25 @@ describe("augmentRecoveryChartBoundaryNetwork", (): void => {
 
   test("moves no point when no chart declares a base-edge cut", (): void => {
     const input = network();
-    const context = createRecoveryChartBoundaryNetworkRegistry(input);
-    assert.equal(augmentRecoveryChartBoundaryNetwork(input, context), 0);
+    const context = requireRecoveryValue(createRecoveryChartBoundaryNetworkRegistry(input));
+    assert.equal(requireRecoveryValue(augmentRecoveryChartBoundaryNetwork(input, context)), 0);
     assert.deepEqual(context.charts.map((chart): number => chart.verticesMm.length), [4, 4]);
   });
 
   test("refuses a private triangle with a repeated vertex and a collapsed source triangle", (): void => {
     const repeated = network([{ ...left, triangles: [[0, 1, 1], [0, 2, 3]] }]);
-    assert.throws(() => augmentRecoveryChartBoundaryNetwork(repeated, createRecoveryChartBoundaryNetworkRegistry(repeated)), /triangle identities are invalid/u);
     const flat = network([{ ...left, verticesMm: [[0, 0, 0], [4, 0, 0], [8, 0, 0], [0, 4, 0]] }]);
-    assert.throws(() => augmentRecoveryChartBoundaryNetwork(flat, createRecoveryChartBoundaryNetworkRegistry(flat)), /collapsed or unrepresentable/u);
+    const cases: [IAutoMovieRecoveryChartBoundaryNetwork.IInput, RegExp][] = [
+      [repeated, /triangle identities are invalid/u],
+      [flat, /collapsed or unrepresentable/u],
+    ];
+    for (const [input, reason] of cases) {
+      const context = requireRecoveryValue(createRecoveryChartBoundaryNetworkRegistry(input));
+      const result = augmentRecoveryChartBoundaryNetwork(input, context);
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]?.path, "$input.charts[0].triangles[0]");
+      assert.match(result.errors[0]!.reason, reason);
+    }
   });
 });

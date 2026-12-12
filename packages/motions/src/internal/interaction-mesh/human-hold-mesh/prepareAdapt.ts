@@ -4,11 +4,13 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanInteractionMesh,
   IAutoMovieMotionHumanMeeting,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -33,7 +35,7 @@ export function prepareAdapt(
   anchors?: readonly IHumanHoldMeshAnchor[],
 ): (
   key: readonly IAutoMovieMotionHumanMeeting.IMeshKey[],
-) => readonly IAutoMovieMotionHumanMeeting.IMeshRole[] {
+) => IAutoMovieResult<readonly IAutoMovieMotionHumanMeeting.IMeshRole[], IAutoMovieMotionError, null> {
   const links: readonly (readonly ILink[])[] = to.map(
     (body: IAutoMovieMotionHumanBody): readonly ILink[] =>
       body.skeleton.bones.flatMap((bone): ILink[] => {
@@ -53,7 +55,7 @@ export function prepareAdapt(
   );
   return (
     key: readonly IAutoMovieMotionHumanMeeting.IMeshKey[],
-  ): readonly IAutoMovieMotionHumanMeeting.IMeshRole[] => {
+  ): IAutoMovieResult<readonly IAutoMovieMotionHumanMeeting.IMeshRole[], IAutoMovieMotionError, null> => {
     const points: IAutoMovieVector3[] = [];
     // Each role's joints' places among the points, by bone index.
     const index: readonly (readonly (number | undefined)[])[] = key.map(
@@ -80,7 +82,7 @@ export function prepareAdapt(
           bones.push({ from: a, to: b, length });
       }
     });
-    const result: IAutoMovieMotionHumanInteractionMesh.IResult =
+    const adapted: ReturnType<typeof humanInteractionMeshAdapt> =
       humanInteractionMeshAdapt({
         reference: points,
         bones,
@@ -108,7 +110,9 @@ export function prepareAdapt(
               ),
             }),
       });
-    return key.map(
+    if (!adapted.success) return adapted;
+    const result: IAutoMovieMotionHumanInteractionMesh.IResult = adapted.value;
+    return { ...adapted, value: key.map(
       (
         own: IAutoMovieMotionHumanMeeting.IMeshKey,
         role: number,
@@ -136,7 +140,7 @@ export function prepareAdapt(
           limbs,
         };
       },
-    );
+    ) };
 
     function at(role: number, bone: AutoMovieHumanoidBone): number {
       return index[role]![AutoMovieEngineBoneIndex[bone]]!;

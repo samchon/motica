@@ -106,13 +106,15 @@ export function assertContourLoftMalformedCurves(
       },
       ...admissionSections.slice(1),
     ];
-    const retained: IAutoMovieContourLoft64.IResult =
-      AutoMovieEngineCurve.tessellateContourLoft64({
+    const realized = AutoMovieEngineCurve.realizeContourLoft64({
         sections: changed,
         intervals: complete,
         events: [],
         chordToleranceMm: 0.25,
       });
+    assert.ok(!realized.success && realized.value !== null);
+    assert.ok(realized.errors.some(({ reason }) => reason.toLowerCase().includes("curve")));
+    const retained: IAutoMovieContourLoft64.IResult = realized.value;
     assert.deepEqual(intervalTriangles(retained), [8, 16], `${scenario.name} keeps independent strip geometry`);
     assert.ok(retained.unresolved.some(
         (

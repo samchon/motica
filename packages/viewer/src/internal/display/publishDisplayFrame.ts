@@ -1,30 +1,23 @@
 import type { AutoMovieViewerDisplay } from "../../display/AutoMovieViewerDisplay";
 
 /**
- * Dispatch `automovie:completed-frame` on a canvas that opted in with
- * `data-automovie-frame-observer="on"`; an explicit redraw always reports a
- * change.
+ * Dispatch `automovie:completed-frame` on a canvas that opted in.
+ *
+ * A canvas opts in with `data-automovie-frame-observer="on"`. The draw
+ * producer that completed the frame calls it. An unobserved canvas allocates
+ * no event. The canvas's own synchronous `dispatchEvent` delivers it, so
+ * separately bundled consumers receive it, typed through
+ * `HTMLElementEventMap`. An explicit redraw reports a change even when camera,
+ * clock and model match the preceding frame, because graphics recovery needs
+ * its new pixels; any other frame keeps the producer's idle or change
+ * classification. The event grants capture authority and checks no validation
+ * or delivery gate.
  *
  * @param request Canvas, completed frame and whether it was an explicit redraw.
  */
 export function publishDisplayFrame(
   request: AutoMovieViewerDisplay.IPublishCompletedFrameRequest,
 ): void {
-  /**
-   * Notify a supported canvas subscriber from the actual draw-completion owner.
-   * The application explicitly subscribes with the public canvas attribute;
-   * ordinary unobserved renders allocate no event. Native synchronous DOM
-   * delivery avoids SDK replacements and also works across separately bundled
-   * consumers. An explicit original redraw is meaningful even when camera, clock
-   * and model facts match the preceding frame: graphics recovery still needs new
-   * pixels. Ordinary producers retain their supplied idle/change classification.
-   *
-   * A canvas's own `dispatchEvent` serves, and its listeners receive the event
-   * typed through `HTMLElementEventMap`.
-   *
-   * Completion belongs to the original draw producer. This publisher contributes
-   * capture authority without implementing validation or delivery gates.
-   */
   const { canvas, frame, explicitDraw = false } = request;
   if (canvas.getAttribute?.("data-automovie-frame-observer") !== "on") return;
   canvas.dispatchEvent?.(

@@ -25,13 +25,13 @@ export function preparePointAim(
     return (
       _: number,
       posture: IAutoMovieMotionHumanPosture,
-    ): IAutoMovieMotionHumanPerformanceAim.IResult => ({
+    ): ReturnType<HumanAimReader> => ({ success: true, value: {
       point: target.at,
       normal:
         normal === undefined
           ? AutoMovieEngineVector3.scale(heading(posture.yaw), -1)
           : { ...normal },
-    });
+    } });
   }
   // A point stated in statures is the performer's own measure times its
   // stature, so it fits any body.
@@ -42,9 +42,9 @@ export function preparePointAim(
   return (
     _: number,
     posture: IAutoMovieMotionHumanPosture,
-  ): IAutoMovieMotionHumanPerformanceAim.IResult => {
+  ): ReturnType<HumanAimReader> => {
     const forward: IAutoMovieVector3 = heading(posture.yaw);
-    return {
+    return { success: true, value: {
       point: AutoMovieEngineVector3.add(
         { x: posture.root.x, y: 0, z: posture.root.z },
         turned(forward, at),
@@ -53,6 +53,6 @@ export function preparePointAim(
         target.normal === undefined
           ? AutoMovieEngineVector3.scale(forward, -1)
           : AutoMovieEngineVector3.normalize(turned(forward, target.normal)),
-    };
+    } };
   };
 }

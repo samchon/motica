@@ -1,26 +1,30 @@
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { IQuadrupedRootRangeBound } from "./IQuadrupedRootRangeBound";
 import type { IQuadrupedRootRangeConstraint } from "./IQuadrupedRootRangeConstraint";
+import type { QuadrupedScapulaFore } from "./QuadrupedScapulaFore";
 import { highQuadrupedPelvis as quadrupedPelvisHigh } from "./highQuadrupedPelvis";
 import { limbBoundsQuadrupedRootRange } from "./limbBoundsQuadrupedRootRange";
 import { loadedQuadrupedRootRange } from "./loadedQuadrupedRootRange";
 import { slackQuadrupedRootRange } from "./slackQuadrupedRootRange";
 
 /**
- * Intersect the four limbs' bounds with the body floor, naming the binding
- * limbs.
+ * Intersect the limbs' fixed bounds with the body floor, naming the binding
+ * limbs. A fore swing solved separately for longitude supplies no fixed
+ * bound from its original position.
  */
 export function boundsQuadrupedRootRange(
   constraints: Readonly<
     Record<AutoMovieArchetypeQuadrupedBody.Limb, IQuadrupedRootRangeConstraint>
   >,
   floorMinimum: number,
+  freeFore?: ReadonlySet<QuadrupedScapulaFore>,
 ): IQuadrupedRootRangeBound {
   const bound: IQuadrupedRootRangeBound = {
     minimum: floorMinimum,
     maximum: Infinity,
   };
   for (const limb of AutoMovieArchetypeQuadrupedBody.LIMBS) {
+    if ((limb === "leftFore" || limb === "rightFore") && freeFore?.has(limb) === true) continue;
     const [low, high] = limbBoundsQuadrupedRootRange(limb, constraints[limb]);
     // The planted hooves set the body's height and a swinging hoof adapts: the less a hoof bears, the less its reach caps the root.
     const capped: number = slackQuadrupedRootRange(high, constraints[limb]);

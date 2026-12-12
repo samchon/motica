@@ -22,12 +22,13 @@ import { rigQuadrupedBodyArchetype } from "../internal/quadruped-anatomy/rigQuad
  *
  * The animal stands square on level ground, facing `+Z`, with the middle of its
  * trunk over the origin. Its bones are a trunk, the hindquarters behind it, a
- * neck, a head and a tail, and four bones down each limb; each is a bar from
- * joint to joint, so the animal is posed by moving joints. The trunk and the
- * hindquarters are the barrel, an oval capsule whose section's perimeter is the
- * heart girth. A species differs from another only by its `IBody`: bone lengths
- * and standing angles as fractions of the height at the withers and degrees,
- * mass shares as percentages, and the few shapes of the head, neck and tail.
+ * neck, a head, a tail of three caudal bars, and four bones down each limb;
+ * each is a bar from joint to joint, so the animal is posed by moving joints.
+ * The trunk and the hindquarters are the barrel, an oval capsule whose
+ * section's perimeter is the heart girth. A species differs from another only
+ * by its `IBody`: bone lengths and standing angles as fractions of the height
+ * at the withers and degrees, mass shares as percentages, and the few shapes
+ * of the head, neck and tail.
  */
 export namespace AutoMovieArchetypeQuadrupedBody {
   /** The four limbs. */
@@ -45,9 +46,10 @@ export namespace AutoMovieArchetypeQuadrupedBody {
    * The bones, each also the id of the part that draws it: the trunk (with the
    * shoulder blades and the pelvis's front), the hindquarters (the pelvis
    * behind the hip joints and the buttock's muscles, out to the point of
-   * buttock), the neck, the head and the tail; down a fore limb the humerus,
-   * the radius, the cannon and the pastern (with the hoof or the paw); down a
-   * hind limb the femur, the tibia, the cannon and the pastern. The cannon is
+   * buttock), the neck, the head, the head's optional jaw, lip and ears
+   * (`FACE`) and the tail's three caudal bars (`TAIL`); down a fore limb the
+   * humerus, the radius, the cannon and the pastern (with the hoof or the paw);
+   * down a hind limb the femur, the tibia, the cannon and the pastern. The cannon is
    * the metacarpus or metatarsus and the pastern the digit, under the names a
    * horse's carry. Every limb bone hangs from the one above it; a fore limb's
    * uppermost hangs from its shoulder blade, which hangs from the trunk, and a
@@ -59,16 +61,46 @@ export namespace AutoMovieArchetypeQuadrupedBody {
     | "neck"
     | "head"
     | "tail"
+    | "tailMiddle"
+    | "tailTip"
+    | FaceBone
     | QuadrupedScapulaBone
+    | LimbBone;
+
+  /**
+   * A bar of the head that only some species lay, hung from the head: the
+   * lower jaw, the upper lip and the ears.
+   */
+  export type FaceBone = "jaw" | "lip" | "leftEar" | "rightEar";
+
+  /** A bone down a limb, from the humerus or the femur to the pastern. */
+  export type LimbBone =
     | `${"leftFore" | "rightFore"}${"Humerus" | "Radius" | "Cannon" | "Pastern"}`
     | `${"leftHind" | "rightHind"}${"Femur" | "Tibia" | "Cannon" | "Pastern"}`;
+
+  /**
+   * The tail's caudal bars from the dock out, each a third of the tail and
+   * hanging from the one before; the first hangs from the hindquarters. They
+   * are also the ids of the parts that draw them.
+   */
+  export const TAIL: readonly ["tail", "tailMiddle", "tailTip"] = [
+    "tail",
+    "tailMiddle",
+    "tailTip",
+  ];
+
+  /**
+   * The head's optional bars, each a bone hung from the head where the species
+   * lays its part, and the id of that part.
+   */
+  export const FACE: readonly FaceBone[] = ["jaw", "lip", "leftEar", "rightEar"];
 
   /**
    * Each limb's four bones from the top down, which are also the ids of the
    * parts that draw them.
    */
   export const BONES: Readonly<
-    Record<Limb, readonly [Bone, Bone, Bone, Bone]>
+    Record<Limb, readonly [LimbBone, LimbBone, LimbBone, LimbBone]>
   > = {
     leftFore: [
       "leftForeHumerus",
@@ -295,10 +327,12 @@ export namespace AutoMovieArchetypeQuadrupedBody {
 
     /**
      * The centre of the hindquarters' rounded rear end, a half-ellipsoid whose
-     * rearmost point is the point of buttock, the barrel's half-depth behind
-     * it.
+     * rearmost point is the point of buttock on a short croup.
      */
     quarters: IAutoMovieVector3;
+
+    /** The short croup's cap along its axis, when shorter than the barrel section. */
+    quartersCapDepth?: number;
 
     /**
      * The tail's root, just inside the hindquarters' rounded rear end, up and
@@ -346,6 +380,9 @@ export namespace AutoMovieArchetypeQuadrupedBody {
 
     /** The axis between the rounded ends' centres, metres. */
     length: number;
+
+    /** Each cap's axial depth, metres. Defaults to the section's half-depth. */
+    capDepth?: number;
   }
 
   /**
@@ -355,7 +392,7 @@ export namespace AutoMovieArchetypeQuadrupedBody {
    * @returns The barrel `lay` generates the trunk and the hindquarters from.
    */
   export function barrel(
-    rig: Pick<IRig, "back" | "trunk" | "barrel" | "quarters">,
+    rig: Pick<IRig, "back" | "trunk" | "barrel" | "quarters" | "quartersCapDepth">,
   ): IBarrel {
     return barrelQuadrupedBodyArchetype(rig);
   }

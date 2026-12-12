@@ -1,3 +1,19 @@
+import type {
+  IAutoMovieMotionFrameSample,
+  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanWarp,
+  IAutoMoviePose,
+  IAutoMovieQuaternion,
+  IAutoMovieTransform,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { qclose, vclose } from "@automovie/config";
@@ -7,19 +23,6 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanWarp,
-  IAutoMoviePose,
-  IAutoMovieQuaternion,
-  IAutoMovieTransform,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -27,7 +30,6 @@ import {
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanWarp,
 } from "../index";
 import {
@@ -39,11 +41,12 @@ import {
 import {
   prepareStandPosture,
 } from "../internal/locomotion/prepareStandPosture";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * An effector warp moves a hand's or a foot's authored path onto a target by
@@ -98,13 +101,13 @@ describe("warp effector", () => {
       motionActionContext(body, {}, { subject: "a", posture: rest });
     type Instant = "lead" | "warp" | "hold" | "start" | "end";
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lead", length: FROM, fixed: true },
           { name: "warp", length: AT - FROM, fixed: true },
           { name: "hold", length: 2 - AT, fixed: true },
         ],
-      });
+      }));
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
     const demand = body.poseResolution.prepareBones([
       "rightHand",
@@ -158,17 +161,17 @@ describe("warp effector", () => {
           : [],
       });
       const owner = AutoMovieMotionHumanAuthoring.over(context, [base]);
-      const part = AutoMovieMotionHumanWarp.effector(owner, {
+      const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanWarp.effector(owner, {
         phases,
         start: "warp",
         time: "hold",
         ...props,
-      });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const frames = motion.inputs.map(({ target, delay }) =>
         AutoMovieMotionHumanFrame.prepareSample(owner, {
@@ -181,7 +184,8 @@ describe("warp effector", () => {
           const active = time === motion.end ? time * (1 - Number.EPSILON) : time;
           return read(
             active,
-            frames.map((frame) => frame(active)),
+              frames.map((frame: typeof frames[number]): IAutoMovieMotionFrameSample =>
+                requireMotionValue(frame(active))),
             undefined,
             context.entry.posture,
           );
@@ -374,18 +378,13 @@ describe("warp effector", () => {
     assert.deepEqual(backward, forward, "the postures do not depend on read order");
 
     // 6. Refusals.
-    const refused = (axis: string, run: () => unknown): boolean =>
-      captureRefusal(AutoMovieMotionHumanRefusal, run)?.axis === axis;
-    assert.ok(refused("effector", () =>
-        plan(() => raised, { effector: { type: "head" }, target: point(goal) }),
-      ) &&
-        refused("mask", () =>
-          plan(() => raised, {
-            effector: { type: "hand", side: "right" },
-            target: point(goal),
-            mask: { translation: { x: 1, y: -0.1, z: 1 } },
-          }),
-        ), "a head effector and a negative weight are refused");
+    assert.equal(readMotionFinding(AutoMovieMotionHumanWarp.effector(context, {
+      phases, start: "warp", time: "hold", effector: { type: "head" }, target: point(goal),
+    })).axis, "effector");
+    assert.equal(readMotionFinding(AutoMovieMotionHumanWarp.effector(context, {
+      phases, start: "warp", time: "hold", effector: { type: "hand", side: "right" },
+      target: point(goal), mask: { translation: { x: 1, y: -0.1, z: 1 } },
+    })).axis, "mask");
   });
 });
 
@@ -506,13 +505,13 @@ describe("warp root", () => {
     }
     type Instant = "lead" | "warp" | "hold" | "start" | "end";
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lead", length: FROM, fixed: true },
           { name: "warp", length: AT - FROM, fixed: true },
           { name: "hold", length: 2 - AT, fixed: true },
         ],
-      });
+      }));
     function authoredRoot(seconds: number): IAutoMovieVector3 {
       return { x: rest.root.x, y: rest.root.y, z: rest.root.z + SPEED * seconds };
     }
@@ -571,18 +570,18 @@ describe("warp root", () => {
         props === undefined
           ? []
           : [
-              AutoMovieMotionHumanWarp.root(owner, {
+              requireMotionValue(AutoMovieMotionHumanWarp.root(owner, {
                 phases,
                 start: "warp",
                 time: "hold",
                 ...props,
-              }),
+              })),
             ];
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts,
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const frames = motion.inputs.map(({ target, delay }) =>
         AutoMovieMotionHumanFrame.prepareSample(owner, {
@@ -594,7 +593,8 @@ describe("warp root", () => {
         display(
           read(
             time,
-            frames.map((frame) => frame(time)),
+              frames.map((frame: typeof frames[number]): IAutoMovieMotionFrameSample =>
+                requireMotionValue(frame(time))),
             undefined,
             context.entry.posture,
           ),
@@ -934,24 +934,21 @@ describe("warp root", () => {
     );
 
     // 10. Refusals.
-    const refused = (axis: string, run: () => unknown): boolean =>
-      captureRefusal(AutoMovieMotionHumanRefusal, run)?.axis === axis;
     expect(
       "a landing not after the opening, a weight above 1 and a slow turn are refused",
-      refused("time", () =>
-        AutoMovieMotionHumanWarp.root(context, {
+      readMotionFinding(AutoMovieMotionHumanWarp.root(context, {
           phases,
           target,
           start: "hold",
           time: "warp",
-        }),
-      ) &&
-        refused("mask", () =>
-          plan(loose, { target, mask: { translation: { x: 1.5, y: 1, z: 1 } } }),
-        ) &&
-        refused("mask.rotationRate", () =>
-          plan(loose, { target, mask: { rotationRate: 0.5 } }),
-        ),
+      })).axis === "time" &&
+        readMotionFinding(AutoMovieMotionHumanWarp.root(context, {
+          phases, start: "warp", time: "hold", target,
+          mask: { translation: { x: 1.5, y: 1, z: 1 } },
+        })).axis === "mask" &&
+        readMotionFinding(AutoMovieMotionHumanWarp.root(context, {
+          phases, start: "warp", time: "hold", target, mask: { rotationRate: 0.5 },
+        })).axis === "mask.rotationRate",
     );
 
     // 11. The full displacement still holds at the exact terminal second.

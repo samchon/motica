@@ -12,6 +12,7 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieHumanLimbReference,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
@@ -23,6 +24,7 @@ import type {
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -45,7 +47,8 @@ import { readCarriedTargetBone } from "../prop-custody/readCarriedTargetBone";
 import { STRIKING_ROLL_LIMITS } from "../striking-held/STRIKING_ROLL_LIMITS";
 import { prepareReachableStrikingRoll } from "../striking-held/prepareReachableStrikingRoll";
 import { prepareStrikingHeldGoal } from "../striking-held/prepareStrikingHeldGoal";
-import { readStrikingHeldTool } from "../striking-held/readStrikingHeldTool";
+import { readStrikingHeldFrame } from "../striking-held/readStrikingHeldFrame";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { humanReachStance } from "../whole-body-reach/humanReachStance";
 import type { IPreparedPutDownWrist } from "./IPreparedPutDownWrist";
 import type { IPutDownRoute } from "./IPutDownRoute";
@@ -77,7 +80,7 @@ export function preparePutDownPlan(
   aperture?: IAutoMovieVector3,
   route?: IPutDownRoute,
   rested?: IAutoMovieVector3,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPutDownPlacement> =
     { ...input, params: admitPutDown(input.params) };
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
@@ -133,16 +136,19 @@ export function preparePutDownPlan(
   // bow out between them; the hand is then laid from that body, which may
   // rest the prop at another heading or the elbow on another hint. Over a
   // carrier the carrier keeps the body.
-  const { first, refit }: IPreparedPutDownWrist = preparePutDownWrist(
+  const wrist: ReturnType<typeof preparePutDownWrist> = preparePutDownWrist(
     context,
     side,
     body,
     held,
     rested,
   );
+  if (!wrist.success) return wrist;
+  const { first, refit }: IPreparedPutDownWrist = wrist.value;
+  const warnings: IAutoMovieMotionError[] = [...(wrist.warnings ?? [])];
   const initial: IPutDownTravel | undefined =
     context.carrier === undefined ? travelOf(first) : undefined;
-  const stance: IPickUpPostureStance | null =
+  const based: ReturnType<typeof humanReachStance> | undefined =
     initial !== undefined
       ? humanReachStance(
           context,
@@ -150,10 +156,15 @@ export function preparePutDownPlan(
           first.chosen.rotation,
           putDownStops(first.chosen.point, initial),
         )
-      : null;
+      : undefined;
+  warnings.push(...(based?.warnings ?? []));
+  if (based?.success === false) return warnings.length === 0 ? based : { ...based, warnings };
+  const stance: IPickUpPostureStance | null = based?.value ?? null;
   const bottom: IAutoMovieMotionHumanPosture = stance?.posture ?? held;
-  const laid: IPutDownWrist =
-    stance === null ? first : refit(bottom);
+  const refitted: ReturnType<typeof refit> | undefined = stance === null ? undefined : refit(bottom);
+  warnings.push(...(refitted?.warnings ?? []));
+  if (refitted?.success === false) return warnings.length === 0 ? refitted : { ...refitted, warnings };
+  const laid: IPutDownWrist = refitted?.value ?? first;
   const { offset, bend, on, onto, attitude, chosen }: IPutDownWrist =
     laid;
 
@@ -166,12 +177,16 @@ export function preparePutDownPlan(
 
   // A socket placement is a contact task: the source socket must remain
   // on the receiver when the wrist cannot retain the whole attitude.
-  const tool: IAutoMovieMotionHumanStrikingHeld.ITool | undefined =
-    onto?.via === undefined
-      ? undefined
-      : readStrikingHeldTool(context, side, context.params.prop, {
-          tip: onto.via,
-        });
+  let tool: IAutoMovieMotionHumanStrikingHeld.ITool | undefined;
+  if (onto?.via !== undefined) {
+    const grip: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(context, side, context.params.prop);
+    warnings.push(...(grip.warnings ?? []));
+    if (!grip.success) return warnings.length === 0 ? grip : { ...grip, warnings };
+    const point: ReturnType<typeof readStrikingHeldFrame> = readStrikingHeldFrame(grip.value, { tip: onto.via }, context.offset);
+    warnings.push(...(point.warnings ?? []));
+    if (!point.success) return warnings.length === 0 ? point : { ...point, warnings };
+    tool = point.value;
+  }
   const frame: IAutoMovieMotionHumanStrikingHeld.IHandFrame = {
     point: AutoMovieEngineVector3.add(
       place,
@@ -231,44 +246,72 @@ export function preparePutDownPlan(
   const reaches: ReturnType<
     ReturnType<typeof prepareReachable>
   > = prepareReachable(context, side)(bottom);
-  for (const target of targets) {
-    reaches(AutoMovieEngineVector3.add(place, target));
-    if (tool !== undefined)
-      prepareReachableStrikingRoll(
-        context,
-        tool,
-        0,
-        "take the prop by a grasp that aligns with the aperture",
-      )(
-        { ...frame, point: AutoMovieEngineVector3.add(frame.point, target) },
-        bottom,
-      );
+  const admitStop: ReturnType<typeof prepareReachableStrikingRoll> | undefined =
+    tool === undefined || targets.length === 0
+      ? undefined
+      : prepareReachableStrikingRoll(
+          context,
+          tool,
+          0,
+          "take the prop by a grasp that aligns with the aperture",
+        );
+  for (const [index, target] of targets.entries()) {
+    const film: number = context.offset + (travel.stops === undefined ? free : travel.stops[index]!);
+    const reached: ReturnType<typeof reaches> = reaches(AutoMovieEngineVector3.add(place, target), film);
+    warnings.push(...(reached.warnings ?? []));
+    if (!reached.success) return { ...reached, warnings };
+    if (admitStop === undefined) continue;
+    const aligned: ReturnType<typeof admitStop> = admitStop(
+      { ...frame, point: AutoMovieEngineVector3.add(frame.point, target) },
+      bottom,
+      film,
+    );
+    warnings.push(...(aligned.warnings ?? []));
+    if (!aligned.success) return { ...aligned, warnings };
   }
   // Over a carrier, a receiver this performer carries (a holster on the
   // hips of a rider rounding a marker) is still in the bone it rides, and
   // the hand's goal rides that bone (`prepareCarriedHandPlan`), so its
   // world track is not the placement's: only a receiver in the world must
   // keep a constant-velocity track.
-  const ridden: boolean =
-    context.carrier !== undefined &&
-    onto !== undefined &&
-    readCarriedTargetBone(context, onto.prop) !== undefined;
-  const displacement: ((seconds: number) => IAutoMovieVector3) | undefined =
+  const riding: ReturnType<typeof readCarriedTargetBone> | undefined =
+    context.carrier !== undefined && onto !== undefined
+      ? readCarriedTargetBone(context, onto.prop)
+      : undefined;
+  warnings.push(...(riding?.warnings ?? []));
+  if (riding?.success === false) return { ...riding, warnings };
+  const ridden: boolean = riding?.value !== undefined;
+  const routeResult: ReturnType<typeof putDownTargetTranslation> | undefined =
     ridden ? undefined : putDownTargetTranslation(context, duration, aperture);
-  if (tool !== undefined && displacement === undefined)
-    prepareReachableStrikingRoll(
+  warnings.push(...(routeResult?.warnings ?? []));
+  if (routeResult?.success === false) return { ...routeResult, warnings };
+  const displacement: ((seconds: number) => IAutoMovieVector3) | undefined = routeResult?.value;
+  if (tool !== undefined && displacement === undefined) {
+    const aligned: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> = prepareReachableStrikingRoll(
       context,
       tool,
       0,
       "take the prop by a grasp that places its socket on the receiver",
-    )(frame, bottom);
-  reaches(
+    )(frame, bottom, context.offset + down);
+    warnings.push(...(aligned.warnings ?? []));
+    if (!aligned.success) return { ...aligned, warnings };
+  }
+  const placed: ReturnType<typeof reaches> = reaches(
     displacement === undefined
       ? place
       : AutoMovieEngineVector3.add(place, displacement(down)),
+    context.offset + down,
   );
-  if (displacement !== undefined)
-    reaches(AutoMovieEngineVector3.add(place, displacement(opened)));
+  warnings.push(...(placed.warnings ?? []));
+  if (!placed.success) return { ...placed, warnings };
+  if (displacement !== undefined) {
+    const released: ReturnType<typeof reaches> = reaches(
+      AutoMovieEngineVector3.add(place, displacement(opened)),
+      context.offset + opened,
+    );
+    warnings.push(...(released.warnings ?? []));
+    if (!released.success) return { ...released, warnings };
+  }
   // The stance is taken over the carry the arm moves freely in, to the
   // placement or to an aperture passage's first stop, held through the
   // placement or the passage, and left over the free return, on the pick
@@ -323,6 +366,11 @@ export function preparePutDownPlan(
       (s: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
         s.part === "leftFoot" || s.part === "rightFoot",
     );
+  const mounted: ReturnType<typeof preparePutDownTargetSeated> | undefined = onto === undefined
+    ? undefined
+    : preparePutDownTargetSeated(context, onto, rested);
+  warnings.push(...(mounted?.warnings ?? []));
+  if (mounted?.success === false) return { ...mounted, warnings };
   const plan: IAutoMovieMotionHumanActionPlan = {
     end: duration,
     events: [
@@ -361,7 +409,7 @@ export function preparePutDownPlan(
         support: { kind: "prop", subject: context.params.prop },
       },
     ],
-    ...(onto === undefined
+    ...(onto === undefined || mounted === undefined
       ? {}
       : {
           mounts: [
@@ -373,7 +421,7 @@ export function preparePutDownPlan(
               // Set exactly on its seat, its own `via` socket on the
               // receiving one, or where it rests from the socket; the hand
               // brings it there.
-              offset: preparePutDownTargetSeated(context)(rested),
+              offset: mounted.value,
             },
           ],
         }),
@@ -450,11 +498,14 @@ export function preparePutDownPlan(
       };
     },
   };
-  if (displacement !== undefined)
-    preparePutDownTargetCheckContact(context, side, offset)(
+  if (displacement !== undefined) {
+    const contact: ReturnType<ReturnType<typeof preparePutDownTargetCheckContact>> = preparePutDownTargetCheckContact(context, side, offset)(
       plan.posture(down),
       down,
     );
+    warnings.push(...(contact.warnings ?? []));
+    if (!contact.success) return { ...contact, warnings };
+  }
   // A placement that stays where it is laid is planned as one admitted
   // trajectory of the arm (`trajectoryArmGoal`), as the pick up's reach is: the
   // carry from the arm the entry shows to the placing arm, the hold on the
@@ -471,7 +522,7 @@ export function preparePutDownPlan(
     displacement === undefined &&
     mouth === undefined
   )
-    return trajectoryArmGoal({
+    return finish(trajectoryArmGoal({
       context,
       plan,
       side,
@@ -484,7 +535,7 @@ export function preparePutDownPlan(
       // Read past its end, the arm keeps the angles its return ended
       // with, never a fresh fit of the hanging goal on another branch.
       after: "angles",
-    });
+    }));
   // An aperture's passage, from its first fixed stop through the opening to
   // the seat and back, is a route the hand keeps; the transports to that
   // stop and back from it are the planner's, as a placement's carry and
@@ -493,7 +544,7 @@ export function preparePutDownPlan(
   // washer, 23 mm at 0.72 s on f1) and passed through the neck on the way
   // back. A receiver that moves keeps the whole trajectory tracked.
   if (context.carrier === undefined && mouth !== undefined)
-    return trajectoryArmGoal({
+    return finish(trajectoryArmGoal({
       context,
       plan,
       side,
@@ -506,20 +557,21 @@ export function preparePutDownPlan(
               end: duration,
             }
           : { start: 0, ready: 0, relax: duration, end: duration },
-    });
+    }));
   // Over a carrier the carrier keeps the body: the hand's work alone, its
   // goal riding the bone the target rides (a holster on the hips).
   if (context.carrier !== undefined)
-    return prepareCarriedHandPlan(
+    return finish(prepareCarriedHandPlan(
       plan,
       context,
       side,
-      context.params.on?.bone ??
-        (onto === undefined
-          ? undefined
-          : readCarriedTargetBone(context, onto.prop)),
-    );
-  return plan;
+      context.params.on?.bone ?? riding?.value,
+    ));
+  return finish(plan);
+
+  function finish(value: IAutoMovieMotionHumanActionPlan): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError> {
+    return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
+  }
 }
 
 /**

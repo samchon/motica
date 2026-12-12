@@ -4,7 +4,6 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanSeatNamedSupport } from "./prepareHumanSeatNamedSupport";
 
 const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
@@ -26,10 +25,10 @@ const HANDLE: IAutoMovieAffordance = {
 };
 
 describe("prepareHumanSeatNamedSupport", () => {
-  test("returns undefined when unnamed, transforms named support into world coordinates, and refuses unknown ids", () => {
-    assert.equal(
+  test("admits unnamed sides, places named support and reports unknown ids", () => {
+    assert.deepEqual(
       prepareHumanSeatNamedSupport([SEAT, HANDLE], SEAT, "handholds", "left", undefined),
-      undefined,
+      { success: true, value: null },
     );
 
     const bound = prepareHumanSeatNamedSupport(
@@ -38,23 +37,22 @@ describe("prepareHumanSeatNamedSupport", () => {
       "handholds",
       "left",
       "gripLeft",
-    )!;
-    assert.equal(bound.id, "gripLeft");
+    );
+    assert.ok(bound.success && bound.value !== null);
+    assert.equal(bound.value.id, "gripLeft");
 
     const turn90 = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(90);
-    const world = bound.frame({ position: { x: 10, y: 0, z: 5 }, rotation: turn90 });
+    const world = bound.value.frame({ position: { x: 10, y: 0, z: 5 }, rotation: turn90 });
     // +90 deg yaw rotates (0.3, 1.0, 0.4) -> (0.4, 1.0, -0.3) + (10, 0, 5) = (10.4, 1.0, 4.7).
     assert.ok(vclose(world.position, { x: 10.4, y: 1.0, z: 4.7 }, 1e-12));
     assert.ok(qclose(world.rotation, turn90, 1e-12));
     assert.equal(world.aperture, 0.032);
 
-    assert.throws(
-      () =>
-        prepareHumanSeatNamedSupport([SEAT, HANDLE], SEAT, "footrests", "right", "missingPeg"),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "footrests" &&
-        err.value === "missingPeg",
-    );
+    const missing = prepareHumanSeatNamedSupport([SEAT, HANDLE], SEAT, "footrests", "right", "missingPeg");
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]?.axis, "footrests");
+    assert.equal(missing.errors[0]?.path, "footrests.right");
+    assert.equal(missing.errors[0]?.value, "missingPeg");
   });
 });

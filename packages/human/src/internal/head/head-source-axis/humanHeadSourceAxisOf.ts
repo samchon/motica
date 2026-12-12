@@ -8,6 +8,7 @@ import type {
   IAutoMovieViewAxis,
   IAutoMovieViewParallelAxis,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Prepare authored world-mm origin curves and fixed unit chart directions.
@@ -36,6 +37,6 @@ export function humanHeadSourceAxisOf(
     v: { x: v[0], y: v[1], z: v[2] },
   };
   const axisResult = AutoMovieEngineViewParallelAxis.from(declaration);
-  if (!axisResult.success) throw new Error(`Head source axis: ${axisResult.reason}`);
+  if (!axisResult.success) throw new Error(`Head source axis: ${humanResultReason(axisResult)}`);
   return axisResult.value;
 }

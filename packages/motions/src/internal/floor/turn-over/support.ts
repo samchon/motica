@@ -1,13 +1,14 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanTurnOver,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 
 /**
  * The surface the body lies on: the named prop's lying surface, or the floor
@@ -16,23 +17,21 @@ import {
 export function support(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTurnOver>,
   on: IAutoMovieMotionHumanTurnOver.IOn | undefined,
-): IAutoMovieMotionFrameTarget {
+): IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> {
   if (on === undefined)
-    return { type: "surface", under: context.entry.posture.root };
+    return { success: true, value: { type: "surface", under: context.entry.posture.root } };
   const id: string = on.surface ?? "surface";
   if (
-    context
-      .prop(on.prop)
-      .prop.affordances?.some(
-        (a: IAutoMovieAffordance): boolean => a.id === id && a.kind === "surface",
-      ) !== true
+    readHumanFrameProp(context, on.prop)?.prop.affordances?.some(
+      (a: IAutoMovieAffordance): boolean => a.id === id && a.kind === "surface",
+    ) !== true
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "on",
       value: id,
       reason: `the prop declares no lying surface named ${id}`,
       fix: "name the bed's lying surface",
-    });
-  return { type: "site", entity: on.prop, site: id };
+    }]);
+  return { success: true, value: { type: "site", entity: on.prop, site: id } };
 }

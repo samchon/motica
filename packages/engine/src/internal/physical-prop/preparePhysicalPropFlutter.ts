@@ -1,15 +1,16 @@
 import type {
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionTrajectoryInterval,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion as Quaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as Vector } from "../../math/AutoMovieEngineVector3";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
+import type { IAutoMovieEngineKernelError } from "../../motion/IAutoMovieEngineKernelError";
 import type { AutoMovieEnginePhysicalProp } from "../../physics/AutoMovieEnginePhysicalProp";
 import { FILM_REFINEMENT_ANGLE } from "../film-tolerance/FILM_REFINEMENT_ANGLE";
 import { integrateMotionTrajectoryStepImplementation } from "../motion-trajectory/integrateMotionTrajectoryStepImplementation";
@@ -17,6 +18,7 @@ import { integrateMotionTrajectoryDynamics } from "../motion-trajectory/integrat
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { AIR_DENSITY } from "../physical-air/AIR_DENSITY";
 import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
+import { describeKernelRefusal } from "../validation-shared/describeKernelRefusal";
 import { UP } from "../vectors/vector3/UP";
 import { ZERO } from "../vectors/vector3/ZERO";
 import type { IPhysicalPropFlutterAcceleration } from "./IPhysicalPropFlutterAcceleration";
@@ -30,27 +32,39 @@ import { readPhysicalPropFlutterRegime } from "./readPhysicalPropFlutterRegime";
 /** Integrate free fall until the first rectangular cross-section touches ground. */
 export function preparePhysicalPropFlutter(
   props: AutoMovieEnginePhysicalProp.IFlutter,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProp.IFlutterPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
+): AutoMovieEnginePhysicalProp.IFlutterResult {
   const { chord, thickness, density, start, ground, wind } = props;
-  if (chord <= 0) return refuseKernel("size", "chord", chord, "give a positive chord");
+  function refuse(
+    refusal: IKernelRefusal<AutoMovieEnginePhysicalProp.RefusalKind>,
+  ): IAutoMovieResult.IFailure<AutoMovieEnginePhysicalProp.IFlutterPreview, IAutoMovieEngineKernelError<AutoMovieEnginePhysicalProp.RefusalKind>> {
+    const position: IAutoMovieVector3 = { ...props.from.position };
+    const rotation: IAutoMovieQuaternion = { ...props.from.rotation };
+    return {
+      success: false,
+      value: { type: "partial", start, end: start, instants: [], at: () => holdPhysicalProp(position, rotation) },
+      errors: [{
+        ...describeKernelRefusal(refusal),
+        location: { filmTime: start, point: { ...position } },
+      }],
+    };
+  }
+  if (chord <= 0) return refuse(refuseKernel("size", "chord", chord, "give a positive chord"));
   if (thickness <= 0 || thickness >= chord)
-    return refuseKernel(
+    return refuse(refuseKernel(
       "size",
       "thickness",
       thickness,
       "give a positive thickness smaller than the chord",
-    );
+    ));
   if (density <= AIR_DENSITY)
-    return refuseKernel("size", "density", density, "give a plate denser than the air");
+    return refuse(refuseKernel("size", "density", density, "give a plate denser than the air"));
   const rawSpan: IAutoMovieVector3 = Quaternion.rotateVector(
     props.from.rotation,
     PHYSICAL_PROP_FLUTTER_Z,
   );
   const spanTilt: number = Math.asin(Math.min(1, Math.abs(rawSpan.y))) / Quaternion.DEG2RAD;
   if (spanTilt > FILM_REFINEMENT_ANGLE)
-    return refuseKernel(
+    return refuse(refuseKernel(
       "tilt",
       "from.rotation",
       spanTilt,
@@ -60,7 +74,7 @@ export function preparePhysicalPropFlutter(
         maximum: FILM_REFINEMENT_ANGLE,
         unit: "deg",
       },
-    );
+    ));
   const span: IAutoMovieVector3 = Vector.normalize(Vector.horizontal(rawSpan));
   const forward: IAutoMovieVector3 = Vector.cross(UP, span);
   const rawChord: IAutoMovieVector3 = Quaternion.rotateVector(
@@ -75,10 +89,10 @@ export function preparePhysicalPropFlutter(
   }
   const gap: number = clearance(height, angle);
   if (gap <= 0)
-    return refuseKernel("ground", "ground", ground, "start with the plate clear of the ground", {
+    return refuse(refuseKernel("ground", "ground", ground, "start with the plate clear of the ground", {
       maximum: ground + gap,
       unit: "m",
-    });
+    }));
   const alongSpan: number = Vector.dot(props.velocity, span);
   const alongChord: number = Vector.dot(props.velocity, forward);
   const vertical: number = props.velocity.y;
@@ -146,22 +160,10 @@ export function preparePhysicalPropFlutter(
         );
         return { dx: [x[2]!, x[3]!, rate.x, rate.y, x[5]!, rate.pitch] };
       },
-    });
-  if (trajectory.stopped === undefined)
-    return refuseKernel(
-      "interval",
-      "wind",
-      horizon,
-      "use a drop and wind that bring the plate to ground within the solve window",
-    );
-
+    }).value;
   const duration: number = trajectory.end;
-  const landing: number = start + duration;
-  const touch: number[] = trajectory.at(duration).x;
-  const rest: IAutoMovieQuaternion = rotation(
-    Math.round(touch[4]! / Math.PI) * Math.PI,
-  );
-  const final: IAutoMovieVector3 = position(duration, touch[0]!, thickness / 2);
+  const end: number = start + duration;
+  const touch: readonly number[] = trajectory.at(duration).x;
   const initial: IAutoMovieQuaternion = rotation(angle);
   const interval: (t: number) => IAutoMovieMotionTrajectoryInterval = trajectory.interval!;
   const spanVelocity: IAutoMovieVector3 = Vector.scale(span, alongSpan);
@@ -170,39 +172,61 @@ export function preparePhysicalPropFlutter(
     world.y = y;
     return world;
   }
+  function sampleAt(t: number): IAutoMovieMotionFrameSample {
+    const elapsed: number = t - start;
+    const x: number[] = trajectory.at(elapsed).x;
+    const knot: IAutoMovieMotionTrajectoryInterval = interval(elapsed);
+    // Differentiate the retained Hermite velocity. This keeps sampling
+    // independent of the wind callback and consistent with the bake.
+    const width: number = knot.end - knot.start;
+    const u: number = (elapsed - knot.start) / width;
+    return {
+      transform: {
+        position: position(elapsed, x[0]!, x[1]!),
+        rotation: rotation(x[4]!),
+      },
+      velocity: velocity(x[2]!, x[3]!),
+      acceleration: Vector.addScaled(
+        { x: 0, y: derivativePhysicalPropFlutter(knot, 3, u, width), z: 0 },
+        forward,
+        derivativePhysicalPropFlutter(knot, 2, u, width),
+      ),
+      angularVelocity: Vector.scale(span, x[5]!),
+    };
+  }
+  if (trajectory.stopped === undefined) {
+    const final: IAutoMovieVector3 = position(duration, touch[0]!, touch[1]!);
+    const rest: IAutoMovieQuaternion = rotation(touch[4]!);
+    return {
+      success: false,
+      value: {
+        type: "partial",
+        start, end, instants: [],
+        at: (t: number): IAutoMovieMotionFrameSample => t < start
+          ? holdPhysicalProp(origin, initial)
+          : t >= end ? holdPhysicalProp(final, rest) : sampleAt(t),
+      },
+      errors: [{
+        ...describeKernelRefusal(refuseKernel(
+          "interval", "wind", horizon,
+          "use a drop and wind that bring the plate to ground within the solve window",
+        )),
+        location: { filmTime: end, point: { ...final } },
+      }],
+    };
+  }
+  const rest: IAutoMovieQuaternion = rotation(Math.round(touch[4]! / Math.PI) * Math.PI);
+  const final: IAutoMovieVector3 = position(duration, touch[0]!, thickness / 2);
   return {
     success: true,
     value: {
-      start,
-      end: landing,
-      landing,
-      rest: { ...rest },
+      type: "landed",
+      start, end, landing: end, rest: { ...rest },
       regime: readPhysicalPropFlutterRegime(trajectory, angle),
-      instants: [{ time: landing, label: "landing" }],
-      at: (t: number): IAutoMovieMotionFrameSample => {
-        if (t < start) return holdPhysicalProp(origin, initial);
-        if (t >= landing) return holdPhysicalProp(final, rest);
-        const elapsed: number = t - start;
-        const x: number[] = trajectory.at(elapsed).x;
-        const knot: IAutoMovieMotionTrajectoryInterval = interval(elapsed);
-        // Differentiate the retained Hermite velocity. This keeps sampling
-        // independent of the wind callback and consistent with the bake.
-        const width: number = knot.end - knot.start;
-        const u: number = (elapsed - knot.start) / width;
-        return {
-          transform: {
-            position: position(elapsed, x[0]!, x[1]!),
-            rotation: rotation(x[4]!),
-          },
-          velocity: velocity(x[2]!, x[3]!),
-          acceleration: Vector.addScaled(
-            { x: 0, y: derivativePhysicalPropFlutter(knot, 3, u, width), z: 0 },
-            forward,
-            derivativePhysicalPropFlutter(knot, 2, u, width),
-          ),
-          angularVelocity: Vector.scale(span, x[5]!),
-        };
-      },
+      instants: [{ time: end, label: "landing" }],
+      at: (t: number): IAutoMovieMotionFrameSample => t < start
+        ? holdPhysicalProp(origin, initial)
+        : t >= end ? holdPhysicalProp(final, rest) : sampleAt(t),
     },
   };
 }

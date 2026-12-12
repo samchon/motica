@@ -4,14 +4,12 @@ import type {
 } from "@automovie/interface";
 
 import { createStationaryMotionProfileState } from "./createStationaryMotionProfileState";
-import { requirePositiveMotionProfileValue } from "./requirePositiveMotionProfileValue";
 
 /** Prepare a move that starts at a rate and brakes uniformly to rest at `to`. */
 export function prepareBrakedMotionProfile(
   profile: IAutoMovieMotionProfileBraked,
 ): IAutoMovieMotionProfile.IPlan {
-  const { from, to, start }: IAutoMovieMotionProfileBraked = profile;
-  const rate: number = requirePositiveMotionProfileValue("rate", profile.rate);
+  const { from, to, start, rate }: IAutoMovieMotionProfileBraked = profile;
   const travel: number = to - from;
   const duration: number = (2 * Math.abs(travel)) / rate;
   const end: number = start + duration;

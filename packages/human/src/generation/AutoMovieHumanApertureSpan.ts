@@ -3,6 +3,7 @@ import type {
   IAutoMovieHumanBodyApertures,
   IAutoMovieHumanBranchEvent,
   IAutoMovieLoftChain,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -63,7 +64,7 @@ export namespace AutoMovieHumanApertureSpan {
     prepared: IAutoMovieHumanBodyApertures.IPrepared,
     chains: readonly IAutoMovieLoftChain[],
     events: readonly IAutoMovieHumanBranchEvent[],
-  ): IAutoMovieResult<IAutoMovieHumanApertureSpan.ISpan> {
+  ): IAutoMovieResult<IAutoMovieHumanApertureSpan.ISpan, IAutoMovieGeometryError, null> {
     return humanApertureSpanOf(prepared, chains, events);
   }
 
@@ -81,7 +82,7 @@ export namespace AutoMovieHumanApertureSpan {
     s: number,
     point: readonly number[],
     guess: number,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return humanApertureSpanPhaseOf(chain, s, point, guess);
   }
 }

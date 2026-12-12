@@ -12,6 +12,8 @@ export interface IAutoMovieSweepSectionRadial {
   /**
    * At least three positive finite metre radii at angles 2?k divided by
    * sample count, starting on the positive first axis.
+   *
+   * @minItems 3
    */
   radii: number[];
 }

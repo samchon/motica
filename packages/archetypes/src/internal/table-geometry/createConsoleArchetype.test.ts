@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { IAutoMovieModelPart } from "@automovie/interface";
 
 import { createConsoleArchetype } from "./createConsoleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** A box part's axis-aligned extent. */
 function extent(parts: readonly IAutoMovieModelPart[], id: string) {
@@ -17,7 +18,7 @@ const close = (a: number, b: number, what: string): void => assert.ok(Math.abs(a
 
 test("abuts the work surface on the equipment bay and hangs it on two full-width side panels", (): void => {
   for (const seed of [1, 2, 3]) {
-    const station = createConsoleArchetype({}, seed);
+    const station = requireArchetypeFixture(createConsoleArchetype({}, seed));
     const { height, width } = station.dimensions;
     assert.ok(height !== undefined && width !== undefined);
     const surface = extent(station.parts, "surface");

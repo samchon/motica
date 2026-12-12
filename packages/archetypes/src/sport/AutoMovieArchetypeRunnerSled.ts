@@ -27,13 +27,12 @@ export namespace AutoMovieArchetypeRunnerSled {
    *
    * @param params The sled model and the scene id.
    * @param seed Draws the model when it is not given; absent, the first model.
-   * @returns The sled at rest.
-   * @throws {AutoMovieArchetypeRefusal} For a model Paricon does not list.
+   * @returns The sled at rest or a finding for an unavailable catalogue model.
    */
   export function create(
     params: IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<Affordance, Dimension> {
+  ): AutoMovieArchetype.IConstruction<Affordance, Dimension> {
     return createRunnerSledArchetype(params, seed);
   }
 

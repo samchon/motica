@@ -58,7 +58,12 @@ export namespace IAutoMovieSoftSkin {
     /** Humanoid bone of the skin's actor. */
     bone: AutoMovieHumanoidBone;
 
-    /** Share of the blend, in `(0, 1]`. */
+    /**
+     * Share of the blend, in `(0, 1]`.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
+     */
     weight: number;
   }
 

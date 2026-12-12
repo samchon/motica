@@ -4,7 +4,6 @@ import type {
   IAutoMovieMotionHumanClearanceOwn,
 } from "@automovie/interface";
 
-import type { IHumanClearanceFramed } from "./IHumanClearanceFramed";
 import type {
   IHumanClearanceFramedReader,
 } from "./IHumanClearanceFramedReader";
@@ -41,15 +40,20 @@ export function prepareHumanClearanceSubjectsFramed(
     IAutoMovieMotionHumanClearanceOwn
   >,
 ): IHumanClearanceFramedReader {
-  const lay: () => IHumanClearanceSubjectReader =
+  const lay: IHumanClearanceSubjectReader =
     prepareHumanClearanceSubjectsLay(context, subject);
   return {
-    profile: () => lay().profile,
-    read: (t: number): readonly IHumanClearanceFramed[] => {
-      const laid: IHumanClearanceSubjectsLaid = lay().read(t);
-      return laid.external.length === 0
-        ? laid.clear
-        : [...laid.clear, ...laid.external];
+    profile: (): IHumanClearanceSubjectReader["profile"] => lay.profile,
+    read: (t: number): ReturnType<IHumanClearanceFramedReader["read"]> => {
+      const result: ReturnType<typeof lay.read> = lay.read(t);
+      if (!result.success) return result;
+      const laid: IHumanClearanceSubjectsLaid = result.value;
+      return {
+        ...result,
+        value: laid.external.length === 0
+          ? laid.clear
+          : [...laid.clear, ...laid.external],
+      };
     },
   };
 }

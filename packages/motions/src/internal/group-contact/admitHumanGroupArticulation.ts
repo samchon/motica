@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMovieMotionHumanPreparedRoot,
   IAutoMovieMotionHumanSegment,
@@ -18,7 +20,7 @@ export function admitHumanGroupArticulation(
   segment: IAutoMovieMotionHumanSegment,
   sites: readonly IEndpoint[],
   to: number,
-): IHumanGroupArticulation | undefined {
+): IAutoMovieResult<IHumanGroupArticulation | undefined, IAutoMovieMotionError, null> {
   const { motion } = segment.composed;
   const roots: IAutoMovieMotionHumanPreparedRoot[] = motion.tracks.filter(
     (track) => track.type === "root",
@@ -29,14 +31,14 @@ export function admitHumanGroupArticulation(
   const joints: IAutoMovieMotionHumanPreparedJoint[] = motion.tracks
     .filter((track) => track.type === "joint")
     .filter(({ angles }) => !isHumanGroupCurveConstant(angles));
-  if (turn === undefined && joints.length === 0) return undefined;
+  if (turn === undefined && joints.length === 0) return { success: true, value: undefined };
   if (
     roots.length > 1 ||
     to > segment.offset + segment.motion.end ||
     segment.motion.contacts.length !== 0 ||
     motion.contacts.length !== 0
   )
-    throw refuse(axis, person.performer.subject, "an articulated group member needs an unplanted root and direct joints");
+    return refuse(axis, person.performer.subject, "an articulated group member needs an unplanted root and direct joints");
   const articulation: ReturnType<typeof prepareHumanGroupArticulation> = prepareHumanGroupArticulation(
     person.performer.body,
     turn?.rotation,
@@ -44,6 +46,6 @@ export function admitHumanGroupArticulation(
     sites.map(({ bone, local }) => ({ bone, point: local })),
   );
   if (!articulation.success)
-    throw refuse(axis, person.performer.subject, articulation.reason);
-  return articulation;
+    return refuse(axis, person.performer.subject, articulation.reason);
+  return { success: true, value: articulation };
 }

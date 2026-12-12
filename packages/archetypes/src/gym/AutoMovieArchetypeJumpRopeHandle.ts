@@ -17,9 +17,8 @@ export namespace AutoMovieArchetypeJumpRopeHandle {
    *   and the model's scene id.
    * @param seed Draws the handle family when omitted from params. Without a
    *   seed the default is SR-1.
-   * @returns The independent handle with `grip` and `cordSocket` affordances.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown handle family or a grip
-   *   diameter outside the rope's measured band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -27,7 +26,7 @@ export namespace AutoMovieArchetypeJumpRopeHandle {
       "handle" | "id" | "gripDiameter"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<"grip" | "cordSocket", JumpRopeHandleDimension> {
+  ): AutoMovieArchetype.IConstruction<"grip" | "cordSocket", JumpRopeHandleDimension> {
     return createJumpRopeHandleArchetype(params, seed);
   }
 }

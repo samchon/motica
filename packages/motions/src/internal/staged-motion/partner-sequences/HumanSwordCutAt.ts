@@ -4,14 +4,19 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieMotionHumanSword,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
+
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 import { HUMAN_ARM_TRAJECTORY_TOLERANCE } from "../../body-kinematics/HUMAN_ARM_TRAJECTORY_TOLERANCE";
 import { prepareTurnedHandFrame } from "../../rider-placement/riding/prepareTurnedHandFrame";
@@ -53,14 +58,15 @@ import { isTakenSwordAttack } from "./isTakenSwordAttack";
  */
 export function HumanSwordCutAt(
   speed: readonly [number, number],
-): IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSword.ICut> {
+): IStagedBladeLaw<IAutoMovieMotionHumanSword.ICut> {
   return {
     name: "swordCut",
     interrupts: readStrikingHeldInterrupts("strokeEnd"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.ICut>,
-    ): IAutoMovieMotionHumanActionPlan => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
       // What lands is the held thing's own striking part: `LANDS.cut` along
       // its edge from the hand's end, or its working point when it declares
       // no edge.
@@ -69,11 +75,13 @@ export function HumanSwordCutAt(
           ? 0
           : s.tool.span[1] -
             HUMAN_SWORD_LANDS.cut * (s.tool.span[1] - s.tool.span[0]);
-      const a: IAutoMovieMotionHumanSword.IAim = humanSwordAim(
+      const measured: ReturnType<typeof humanSwordAim> = humanSwordAim(
         context,
         s,
-        s.tool.length - back,
+        back,
       );
+      if (!measured.success) return measured;
+      const a: IAutoMovieMotionHumanSword.IAim = measured.value;
       const [out, up]: readonly [number, number] =
         HUMAN_SWORD_LINES[context.params.from ?? "above"];
       const origin: IAutoMovieVector3 = s.world({ out, up, forward: 0 }, a.yaw);
@@ -94,13 +102,14 @@ export function HumanSwordCutAt(
           cone: HUMAN_SWORD_CONE,
           posture: a.posture,
         });
-      if (context.params.target !== undefined)
-        prepareReachableStrikingRoll(
+      const checked: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> | undefined =
+        context.params.target === undefined ? undefined : prepareReachableStrikingRoll(
           context,
           s.tool,
           back,
           HUMAN_SWORD_FIX,
-        )(chosen, a.posture);
+        )(chosen, a.posture, context.offset);
+      if (checked?.success === false) return withContactWarnings(checked, measured);
       // The cut states its edge, so only the blade's lean about its travel
       // through the target is free, inside the cone (`leanReach`). The arm
       // is laid from its entry hold through the cut as one admitted trajectory
@@ -127,7 +136,7 @@ export function HumanSwordCutAt(
           AutoMovieEngineVector3.scale(origin, context.body.measure.forearm),
         ),
       );
-      return lay(chosen);
+      return withContactWarnings(lay(chosen), measured, checked);
 
       // The cut's path from the chamber through a landing: the blade turned
       // back `SWING` about the cut's own axis at the chamber, and past the
@@ -179,7 +188,7 @@ export function HumanSwordCutAt(
       // leaned paths keep its timing.
       function lay(
         landed: IAutoMovieMotionHumanStrikingHeld.IHandFrame,
-      ): IAutoMovieMotionHumanActionPlan {
+      ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
         const about: IAutoMovieVector3 = aboutOf(landed);
         const path: (
           ratio: number,
@@ -211,7 +220,7 @@ export function HumanSwordCutAt(
             AutoMovieEngineVector3.scale(s.tool.axis, back),
           ),
         );
-        const clock: IAutoMovieMotionClock = humanSwordTimingTimed(
+        const timed: ReturnType<typeof humanSwordTimingTimed> = humanSwordTimingTimed(
           context,
           AutoMovieEngineVector3.length(
             AutoMovieEngineVector3.add(
@@ -230,14 +239,18 @@ export function HumanSwordCutAt(
             ? 0
             : humanSwordTimingTravel(s.tool, path(2), entered),
         );
+        if (!timed.success) return timed;
+        const clock: IAutoMovieMotionClock = timed.value;
 
         // The landing follows a target that moves after the start.
-        const follow: IHumanSwordFollowFollower = HumanSwordFollow(
+        const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
           context,
           a.target,
           clock.time("stroke"),
         );
-        return planTracedStrikingBlade(
+        if (!followed.success) return withContactWarnings(followed, timed);
+        const follow: IHumanSwordFollowFollower = followed.value;
+        const planned: ReturnType<typeof planTracedStrikingBlade> = planTracedStrikingBlade(
           context,
           {
             tool: s.tool,
@@ -286,8 +299,9 @@ export function HumanSwordCutAt(
           },
           armTravel,
         );
+        return withContactWarnings(planned, timed, followed);
       }
-    },
+    }),
   };
 }
 
@@ -295,11 +309,11 @@ export function HumanSwordCutAt(
  * How far a blade may lean either way about a cut's travel and keep its axis
  * within a cone of the asked direction, degrees: the nearer end of the leans
  * that keep it, 180 where every lean keeps it, 0 where the blade's own lean is
- * outside. Turned by λ about the unit travel `k` (Rodrigues), the blade's axis
- * `d` meets the asked direction `a` at a cosine `P cos λ + Q sin λ + C`, with
- * `P = a·d − (k·d)(a·k)`, `Q = a·(k × d)` and `C = (k·d)(a·k)`. So the leans
- * within the cone are one interval about the phase `φ = atan2(Q, P)`, half
- * `acos((cos cone − C) / √(P² + Q²))` wide.
+ * outside. Turned by 貫 about the unit travel `k` (Rodrigues), the blade's axis
+ * `d` meets the asked direction `a` at a cosine `P cos 貫 + Q sin 貫 + C`, with
+ * `P = a쨌d ??(k쨌d)(a쨌k)`, `Q = a쨌(k 횞 d)` and `C = (k쨌d)(a쨌k)`. So the leans
+ * within the cone are one interval about the phase `? = atan2(Q, P)`, half
+ * `acos((cos cone ??C) / ??P짼 + Q짼))` wide.
  * Parameter axis: The blade's unit axis at the landing, world.
  * Parameter travel: The cut's unit travel, world.
  * Parameter asked: The unit direction the cone is about, world.

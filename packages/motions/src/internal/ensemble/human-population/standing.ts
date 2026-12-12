@@ -1,18 +1,20 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPopulation,
   IAutoMoviePose,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareFindEnteredHumanSegment } from "../../action-placement/prepareFindEnteredHumanSegment";
 import { floor as humanSupportFrameFloor } from "../../carrier-support/human-support-frame/floor";
 import { humanFrameHeading } from "../../reference-frames/humanFrameHeading";
 import { humanFrameTurn } from "../../reference-frames/humanFrameTurn";
 import type { IPerformance as IHumanPopulationPerformance } from "./IPerformance";
 import type { ISegment as IHumanPopulationSegment } from "./ISegment";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Hold the displayed pose at the chosen stand's `settled` event. Every phase
@@ -27,8 +29,7 @@ import type { ISegment as IHumanPopulationSegment } from "./ISegment";
  * @param from Film second used to select the template's active stand.
  * @param samples Positive integral phase count below 2^32, matching other
  * takes baked with this one.
- * @returns A held `stand` take.
- * @throws {AutoMovieMotionHumanRefusal} When the selected action has no settled stand on
+ * @returns A held `stand` take, or a finding when the selected action has no settled stand on
  * ground within its placed span or the sample count is invalid.
  */
 export function standing(
@@ -36,16 +37,16 @@ export function standing(
   template: string,
   from: number,
   samples: number,
-): IAutoMovieMotionHumanPopulation.ICycle {
+): IAutoMovieResult<IAutoMovieMotionHumanPopulation.ICycle, IAutoMovieMotionError, null> {
   if (!Number.isInteger(samples) || samples <= 0 || samples >= 2 ** 32)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       performer: template,
       axis: "samples",
       value: samples,
       reason: "a standing take needs a positive whole phase count",
       fix: "give the same positive phase count as the other pose takes",
-    });
+    }, from);
   const segments: readonly IHumanPopulationSegment[] =
     performance.segments(template);
   const terminal: IHumanPopulationSegment | undefined = segments.at(-1);
@@ -76,14 +77,14 @@ export function standing(
         contact.support.kind !== "ground",
     )
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       performer: template,
       axis: "standing",
       value: segment?.name ?? null,
       reason: `${template} has no settled stand on ground to hold at ${from.toFixed(3)} s`,
       fix: "select a stand whose settled pose is displayed on ground",
-    });
+    }, from);
 
   const pose: IAutoMoviePose = performance.pose(template)(t);
   const floor: number = humanSupportFrameFloor(
@@ -104,10 +105,10 @@ export function standing(
             ),
           },
         };
-  return {
+  return { success: true, value: {
     gait: "stand",
     period: segment.end - segment.entryTime,
     strideMeters: 0,
     poses: new Array<IAutoMoviePose>(samples).fill(held),
-  };
+  } };
 }

@@ -13,15 +13,15 @@ import { prepareHumanRangeChecked } from "./prepareHumanRangeChecked";
  */
 export function prepareHumanRangeLean(): (
   input: IAutoMovieMotionHumanRange.Amount,
-) => number {
+) => ReturnType<typeof humanRangeShareOf> {
   const end: number = HUMAN_REACH_LEAN_LIMIT;
   const check: ReturnType<typeof prepareHumanRangeChecked> =
     prepareHumanRangeChecked(end, "the trunk's lean");
-  return (input: IAutoMovieMotionHumanRange.Amount): number => {
+  return (input: IAutoMovieMotionHumanRange.Amount): ReturnType<typeof humanRangeShareOf> => {
     const amount: IAutoMovieMotionHumanRange.IAmountSource =
       humanRangeAdmitAmount(input);
-    if (amount.type !== "explicit") return humanRangeShareOf(amount) * end;
-    check(amount);
-    return amount.degrees;
+    if (amount.type === "explicit") return check(amount);
+    const share: ReturnType<typeof humanRangeShareOf> = humanRangeShareOf(amount);
+    return share.success ? { ...share, value: share.value * end } : share;
   };
 }

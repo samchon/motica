@@ -1,5 +1,7 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMoviePhysicalShapeBounds,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -20,12 +22,13 @@ export function certifyOpening(
   direction: "close" | "open",
   travel: IAutoMovieVector3,
   read: (share: number) => IAutoMoviePhysicalShapeBounds.IResult,
-): void {
+  filmTime?: number,
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const first: IAutoMoviePhysicalShapeBounds.IResult = read(0);
   const last: IAutoMoviePhysicalShapeBounds.IResult = read(1);
   const [back, front] = direction === "close" ? [first, last] : [last, first];
   if (back.max.z > 0 || front.min.z < 0)
-    prepareHumanHandTurningButtonBlocked(id, "the turning box must start and finish wholly on opposite sides of the placket");
+    return prepareHumanHandTurningButtonBlocked(id, "the turning box must start and finish wholly on opposite sides of the placket", filmTime);
   const film: number = AutoMovieEngineFilmTolerance.RIGID;
   const speed: number = Math.max(travel.x, travel.y, travel.z);
   let bounds: IAutoMoviePhysicalShapeBounds.IResult = first;
@@ -35,16 +38,17 @@ export function certifyOpening(
     const across: number = Math.min(width / 2 + min.x, width / 2 - max.x) + film;
     const along: number = Math.min(min.y, height - max.y) + film;
     if (axial <= 0 && (across < 0 || along < 0))
-      prepareHumanHandTurningButtonBlocked(id, "the turning box exceeds the aperture's permitted intrusion");
+      return prepareHumanHandTurningButtonBlocked(id, "the turning box exceeds the aperture's permitted intrusion", filmTime);
     let end: number = 1;
     for (;;) {
       const span: number = end - start;
       if (axial > travel.z * span || (across >= travel.x * span && along >= travel.y * span)) break;
       end = start + span / 2;
       if (end === start || speed * (end - start) <= AutoMovieEngineFilmTolerance.REFINEMENT)
-        prepareHumanHandTurningButtonBlocked(id, "continuous clearance of the turning box cannot be established at the aperture");
+        return prepareHumanHandTurningButtonBlocked(id, "continuous clearance of the turning box cannot be established at the aperture", filmTime);
     }
     start = end;
     if (start < 1) bounds = read(start);
   }
+  return { success: true, value: null };
 }

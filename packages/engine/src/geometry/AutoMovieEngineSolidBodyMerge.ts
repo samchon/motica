@@ -1,4 +1,4 @@
-import type { IAutoMovieSolidBody } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidBody } from "@automovie/interface";
 
 import { solidBodyMergeAtlas } from "../internal/solid-body/solidBodyMergeAtlas";
 import { solidBodyMergeKept } from "../internal/solid-body/solidBodyMergeKept";
@@ -33,7 +33,7 @@ export namespace AutoMovieEngineSolidBodyMerge {
   export function merge(
     body: IAutoMovieSolidBody.IBody,
     input: IAutoMovieSolidBody.IMerge,
-  ): IAutoMovieSolidBody.IMerged {
+  ): IAutoMovieResult<IAutoMovieSolidBody.IMerged, IAutoMovieGeometryError> {
     return solidBodyMergeMerge(body, input);
   }
 
@@ -50,7 +50,7 @@ export namespace AutoMovieEngineSolidBodyMerge {
     face: IAutoMovieSolidBody.IFace,
     u: number,
     v: number,
-  ): boolean {
+  ): IAutoMovieResult<boolean, IAutoMovieGeometryError, null> {
     return solidBodyMergeKept(face, u, v);
   }
 }

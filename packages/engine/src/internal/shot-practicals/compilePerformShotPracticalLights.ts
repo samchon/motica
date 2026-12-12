@@ -10,6 +10,7 @@ import type {
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
+import { AutoMovieEngineFlame } from "../../film/AutoMovieEngineFlame";
 import { appendLightMotionsArtifact } from "../shot-artifacts/appendLightMotionsArtifact";
 import type { IPracticalLightBake } from "./IPracticalLightBake";
 import type { IPracticalLightPlan } from "./IPracticalLightPlan";
@@ -17,7 +18,7 @@ import type { IPracticalLightRefused } from "./IPracticalLightRefused";
 import type { IPracticalPropGroup } from "./IPracticalPropGroup";
 import { admitPracticalLightBinding } from "./admitPracticalLightBinding";
 import { compilePracticalLightClip } from "./compilePracticalLightClip";
-import { preparePracticalLightTimes } from "./preparePracticalLightTimes";
+import { preparePracticalLightTimesOutcome } from "./preparePracticalLightTimes";
 import { samplePracticalPropWorlds } from "./samplePracticalPropWorlds";
 import { selectPracticalPropClips } from "./selectPracticalPropClips";
 import { selectPracticalPropWorlds } from "./selectPracticalPropWorlds";
@@ -99,41 +100,29 @@ export function compilePerformShotPracticalLights(
     const timed: [IPracticalLightPlan, number[]][] = [];
     const seconds: number[] = [];
     for (const plan of group.plans) {
-      try {
-        const own: number[] = preparePracticalLightTimes(
-          plan.input,
-          group.clips.length !== 0,
-        );
-        timed.push([plan, own]);
-        seconds.push(...own);
-      } catch (error) {
-        if (!(error instanceof Error)) throw error;
+      const prepared = preparePracticalLightTimesOutcome(plan.input, group.clips.length !== 0);
+      if (!prepared.success) {
         bakes[plan.index] = {
-          success: false,
-          refusals: [
-            { path: plan.path, expected: error.message, value: plan.binding },
-          ],
+          ...prepared,
+          errors: prepared.errors.map((finding) => {
+            const path = finding.path === "$input.duration"
+              ? "$input.performance.duration"
+              : finding.path === "$input.light.intensity"
+                ? `$input.staged.scene.lights[${scene.lights.indexOf(plan.input.light)}].intensity`
+                : plan.path + finding.path.slice("$input".length);
+            return { ...finding, path, fix: finding.fix.replace(finding.path, path) };
+          }),
         };
+        continue;
       }
+      timed.push([plan, prepared.value]);
+      seconds.push(...prepared.value);
     }
     if (timed.length === 0) continue;
     const union: number[] = [...new Set(seconds)].sort(
       (a: number, b: number): number => a - b,
     );
-    let sampled: IAutoMovieTransform[];
-    try {
-      sampled = samplePracticalPropWorlds(prop, group.clips, union);
-    } catch (error) {
-      if (!(error instanceof Error)) throw error;
-      for (const [plan] of timed)
-        bakes[plan.index] = {
-          success: false,
-          refusals: [
-            { path: plan.path, expected: error.message, value: plan.binding },
-          ],
-        };
-      continue;
-    }
+    const sampled: IAutoMovieTransform[] = samplePracticalPropWorlds(prop, group.clips, union);
     for (const [plan, own] of timed)
       bakes[plan.index] = {
         success: true,
@@ -145,20 +134,27 @@ export function compilePerformShotPracticalLights(
   // 4. File findings and bake clips in source order.
   for (const admission of admissions) {
     if (!admission.success) {
-      for (const item of admission.refusals)
-        out.push("type", item.path, item.expected, item.value);
+      out.items.push(...admission.errors);
       continue;
     }
     const bake: IPracticalLightBake | IPracticalLightRefused =
       bakes[admission.index]!;
     if (!bake.success) {
-      for (const item of bake.refusals)
-        out.push("type", item.path, item.expected, item.value);
+      out.items.push(...bake.errors);
       continue;
     }
     sources.set(clips.length, admission.path);
+    const input = admission.flame === undefined
+      ? admission.input
+      : {
+          ...admission.input,
+          flicker: AutoMovieEngineFlame.compileAutoMovieFlameFlicker(
+            { ...admission.flame, on: admission.input.on },
+            admission.input.duration,
+          ),
+        };
     clips.push(
-      compilePracticalLightClip(admission.input, bake.times, bake.worlds),
+      compilePracticalLightClip(input, bake.times, bake.worlds),
     );
   }
 

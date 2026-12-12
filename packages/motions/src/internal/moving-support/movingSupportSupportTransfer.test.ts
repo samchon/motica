@@ -1,16 +1,17 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionFrameTargetOffset, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanEntryState, IAutoMovieMotionHumanPrepared, IAutoMovieMotionHumanProp, IAutoMovieQuaternion } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { movingSupportSupportTransfer } from "./movingSupportSupportTransfer";
 
-describe("movingSupportSupportTransfer", () => {
-  const identity = { x: 0, y: 0, z: 0, w: 1 };
+describe("movingSupportSupportTransfer", (): void => {
+  const identity: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
   const ferry: IAutoMovieMotionHumanProp = {
     subject: "ferry",
     frame: { position: { x: 0, y: 0, z: 0.35 }, rotation: identity },
@@ -31,18 +32,18 @@ describe("movingSupportSupportTransfer", () => {
     ],
   };
 
-  function deckFoot(x: number) {
+  function deckFoot(x: number): IAutoMovieMotionFrameTargetOffset {
     return {
-      type: "offset" as const,
-      of: { type: "site" as const, entity: "ferry", site: "deck" },
-      axes: "of" as const,
+      type: "offset",
+      of: { type: "site", entity: "ferry", site: "deck" },
+      axes: "of",
       transform: { position: { x, y: 0, z: 0 }, rotation: identity },
     };
   }
 
-  test("boards a shared deck over approach + transfer + settle seconds and publishes ride cuts when hands are free", async () => {
-    const body = await humanFixtureBody("m-average");
-    const context = motionActionContext(
+  test("boards a shared deck over approach + transfer + settle seconds and publishes ride cuts when hands are free", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: Parameters<typeof movingSupportSupportTransfer>[0] = motionActionContext(
       body,
       {
         lead: "right" as const,
@@ -54,20 +55,20 @@ describe("movingSupportSupportTransfer", () => {
       { props: [ferry] },
     );
 
-    const prepared = movingSupportSupportTransfer(context);
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(movingSupportSupportTransfer(context));
     assert.ok(nclose(prepared.end, 1.3, 1e-12));
     assert.equal(prepared.family, "supportTransfer");
     assert.equal(prepared.decisive, "boarded");
     assert.ok("rideMovingSupport" in prepared.interrupts);
   });
 
-  test("omits ride cuts when stepping onto world ground and refuses non-positive settle", async () => {
-    const body = await humanFixtureBody("m-average");
-    const deckSupports = [
+  test("omits ride cuts when stepping onto world ground and refuses non-positive settle", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const deckSupports: IAutoMovieMotionHumanEntryState["supports"] = [
       { part: "leftFoot" as const, kind: "plant" as const, support: { kind: "prop" as const, subject: "ferry", point: "deck" } },
       { part: "rightFoot" as const, kind: "plant" as const, support: { kind: "prop" as const, subject: "ferry", point: "deck" } },
     ];
-    const disembark = movingSupportSupportTransfer(
+    const disembark: IAutoMovieMotionHumanPrepared = requireMotionValue(movingSupportSupportTransfer(
       motionActionContext(
         body,
         {
@@ -92,12 +93,10 @@ describe("movingSupportSupportTransfer", () => {
           supports: deckSupports,
         },
       ),
-    );
+    ));
     assert.deepEqual(disembark.interrupts, {});
 
-    assert.throws(
-      () =>
-        movingSupportSupportTransfer(
+    const refused: IAutoMovieMotionError = readMotionFinding(movingSupportSupportTransfer(
           motionActionContext(
             body,
             {
@@ -109,9 +108,7 @@ describe("movingSupportSupportTransfer", () => {
             },
             { props: [ferry] },
           ),
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "settle",
-    );
+        ));
+    assert.deepEqual([refused.kind, refused.axis], ["parameter", "settle"]);
   });
 });

@@ -5,8 +5,8 @@ import {
 } from "@automovie/interface";
 
 import {
-  prepareActorWeightedArmPose,
-} from "../../actor-synthesis/prepareActorWeightedArmPose";
+  weightActorArmPose,
+} from "../../actor-synthesis/weightActorArmPose";
 import { prepareEase } from "../motion-sampling/prepareEase";
 import { createDynamicActorPoseClip } from "./createDynamicActorPoseClip";
 
@@ -27,7 +27,7 @@ export function createDynamicActorExtendClip(
       const pose: IAutoMoviePose | null = props.poseAt(t);
       if (pose === null) return null;
       const weight: number = t >= extended ? 1 : ease(t / extended);
-      return prepareActorWeightedArmPose(props.skeleton, pose)(weight);
+      return weightActorArmPose(props.skeleton, pose, weight);
     },
   });
 }

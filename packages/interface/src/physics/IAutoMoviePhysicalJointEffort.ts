@@ -9,7 +9,12 @@ export namespace IAutoMoviePhysicalJointEffort {
    * joint effort is further multiplied by the declared compliance fraction.
    */
   export interface IInput {
-    /** Body tracking fraction for this interval, in [0, 1]. */
+    /**
+     * Body tracking fraction for this interval, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     effort: number;
     /** Explicit per-joint fraction, when the target declares one. */
     override?: number;
@@ -24,7 +29,12 @@ export namespace IAutoMoviePhysicalJointEffort {
     softenedEnd?: number;
     /** Current native tick time, seconds. */
     time: number;
-    /** Tracking fraction while compliant, in [0, 1]. */
+    /**
+     * Tracking fraction while compliant, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     compliance: number;
   }
 }

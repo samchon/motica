@@ -3,7 +3,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { measureTowingAxle } from "./measureTowingAxle";
 
 /**
  * Read a wheel pair's shared transverse axis without guessing part names.
@@ -19,42 +19,13 @@ export function towingAxle(
   left: IAutoMovieAffordance,
   right: IAutoMovieAffordance,
 ): IAutoMovieVector3 {
-  const a: IAutoMovieVector3 = left.frame.translation;
-  const b: IAutoMovieVector3 = right.frame.translation;
-  if (a.y <= 0 || b.y <= 0)
-    throw new RangeError(
-      "Towing requires actual wheel centres with positive ground clearance",
-    );
-  const scale: number = Math.max(
-    Math.abs(a.x),
-    Math.abs(a.y),
-    Math.abs(a.z),
-    Math.abs(b.x),
-    Math.abs(b.y),
-    Math.abs(b.z),
+  const axle: IAutoMovieVector3 | null = measureTowingAxle(
+    left,
+    right,
+    (_contact: IAutoMovieAffordance, reason: string): never => {
+      throw new RangeError(reason);
+    },
   );
-  if (
-    Math.abs(a.y - b.y) > 64 * Number.EPSILON * scale ||
-    Math.abs(a.z - b.z) > 64 * Number.EPSILON * scale ||
-    a.x === b.x
-  )
-    throw new RangeError(
-      "The declared towing wheels must share one transverse axle",
-    );
-  for (const contact of [left, right]) {
-    const axis: IAutoMovieVector3 = AutoMovieArchetypeFrame.axis(
-      contact.frame,
-      "y",
-    );
-    if (
-      contact.kind !== "knob" ||
-      Math.abs(Math.abs(axis.x) - 1) > 64 * Number.EPSILON ||
-      Math.abs(axis.y) > 64 * Number.EPSILON ||
-      Math.abs(axis.z) > 64 * Number.EPSILON
-    )
-      throw new RangeError(
-        "Declared towing wheel spins must rotate about the transverse axle",
-      );
-  }
-  return { x: a.x / 2 + b.x / 2, y: a.y / 2 + b.y / 2, z: a.z / 2 + b.z / 2 };
+  if (axle === null) throw new Error("Declared stock wheel pair has no axle");
+  return axle;
 }

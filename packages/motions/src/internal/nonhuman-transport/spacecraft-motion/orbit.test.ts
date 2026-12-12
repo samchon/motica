@@ -166,11 +166,11 @@ describe("entity spacecraft plans", () => {
       });
     predicate(
       "orbit refusal follows the elements",
-      !badOrbit.success && badOrbit.axis === "elements.semiMajor",
+      !badOrbit.success && badOrbit.errors[0]?.axis === "elements.semiMajor",
     );
     predicate(
       "dock refusal follows the corridor clock",
-      !badDock.success && badDock.type === "time" && badDock.axis === "end",
+      !badDock.success && badDock.errors[0]?.cause === "time" && badDock.errors[0].axis === "end",
     );
   }
 
@@ -231,7 +231,7 @@ describe("entity spacecraft plans", () => {
       });
     predicate(
       "exact escape speed preserves the parabolic conversion refusal",
-      !escape.success && escape.type === "parabolic" && escape.axis === "velocity",
+      !escape.success && escape.errors[0]?.cause === "parabolic" && escape.errors[0].axis === "velocity",
     );
 
     const landing: AutoMovieMotionSpacecraft.ILanding<"hull"> = {
@@ -277,7 +277,7 @@ describe("entity spacecraft plans", () => {
       });
     predicate(
       "touchdown at ignition preserves the time refusal",
-      !noBurn.success && noBurn.type === "time" && noBurn.axis === "touchdown",
+      !noBurn.success && noBurn.errors[0]?.cause === "time" && noBurn.errors[0].axis === "touchdown",
     );
 
     const turn: AutoMovieMotionSpacecraft.ISlew<"hull"> = {
@@ -293,7 +293,7 @@ describe("entity spacecraft plans", () => {
       },
     };
     const slew: IAutoMovieMotionEntityPlan<"hull"> =
-      spacecraftSlew(turn).value;
+      admitted(spacecraftSlew(turn));
     equals(
       "slew cues",
       slew.instants.map(({ name }): string => name),
@@ -376,15 +376,19 @@ describe("entity spacecraft plans", () => {
         course: { ...launch.course, coast: -0.1 },
       });
     predicate(
-      "negative interstage coast keeps the engine's time refusal",
-      !noCoast.success && noCoast.type === "time" && noCoast.axis === "coast",
+      "negative interstage coast keeps the time refusal and the actual pad pose",
+      !noCoast.success && noCoast.errors[0]?.cause === "time" && noCoast.errors[0].axis === "coast" &&
+        noCoast.errors[0].location?.filmTime === launch.course.start &&
+        vclose(noCoast.errors[0].location.point!, launch.course.pad) &&
+        noCoast.value !== null && vclose(noCoast.value.pose(21).root.position, launch.course.pad),
     );
   }
 
   function admitted(
-    result: AutoMovieMotionSpacecraft.IResult<"hull">,
+    result: AutoMovieMotionSpacecraft.IResult<"hull"> | ReturnType<typeof spacecraftSlew<"hull">>,
   ): IAutoMovieMotionEntityPlan<"hull"> {
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]?.fix);
+    assert.ok(result.value !== null);
     return result.value;
   }
 });

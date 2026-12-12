@@ -15,12 +15,11 @@ import { rendererToneMapping } from "./rendererToneMapping";
  *
  * Precedence, settled once here so no caller has to decide it: a scene that
  * declares an `environment` owns the renderer's curve, exposure and shadow
- * policy for its own beauty pass. `delivery` is the render spec's
- * `toneMapping`, the value a whole sequence carries, and it applies only to a
- * scene that declared no environment. Omitting it leaves the host renderer's
- * own curve, exposure and shadow policy exactly as it found them: a caller that
- * knows no delivery curve states none rather than imposing `none`, which is how
- * a pre-environment production keeps rendering what it always rendered.
+ * policy for its own beauty pass. A beauty pass of a scene that declares none
+ * draws with `delivery`, the render spec's `toneMapping` that a whole sequence
+ * carries, or with no curve when the caller states none, at exposure one and
+ * with no shadow map: the settings its render budget projection prices. No
+ * pass inherits the host renderer's own curve, exposure or shadow policy.
  *
  * This precedence governs the compiled-scene pass (`AutoMovieRenderScenePass.render`)
  * and its budget projection, which draw straight to their target. On the draw
@@ -43,16 +42,17 @@ export function applyRendererEnvironment(
     shadows: renderer.shadowMap.enabled,
     shadowType: renderer.shadowMap.type,
   };
-  const beauty: boolean = pass === "beauty";
+  // The environment that owns this pass: a beauty pass's own, never a
+  // structural pass's.
+  const lit: IAutoMovieSceneEnvironment | null =
+    pass === "beauty" ? (environment ?? null) : null;
   // Resolve every potentially refusing policy before mutating renderer state.
-  const curve: THREE.ToneMapping | undefined =
-    beauty && environment !== null && environment !== undefined
-      ? rendererToneMapping(environment.toneMapping)
-      : undefined;
-  const filter: THREE.ShadowMapType | undefined =
-    beauty && environment !== null && environment !== undefined
-      ? rendererShadowType(environment.shadows.type)
-      : undefined;
+  const curve: THREE.ToneMapping =
+    pass === "beauty"
+      ? rendererToneMapping(lit?.toneMapping ?? delivery ?? "none")
+      : THREE.NoToneMapping;
+  const filter: THREE.ShadowMapType | null =
+    lit === null ? null : rendererShadowType(lit.shadows.type);
   let restored: boolean = false;
   function restore(): void {
     if (restored) return;
@@ -86,17 +86,10 @@ export function applyRendererEnvironment(
     restored = true;
   }
   try {
-    if (!beauty) {
-      renderer.toneMapping = THREE.NoToneMapping;
-      renderer.toneMappingExposure = 1;
-      renderer.shadowMap.enabled = false;
-    } else if (environment !== null && environment !== undefined) {
-      renderer.toneMapping = curve!;
-      renderer.toneMappingExposure = environment.exposure;
-      renderer.shadowMap.enabled = environment.shadows.enabled;
-      renderer.shadowMap.type = filter!;
-    } else if (delivery !== undefined)
-      renderer.toneMapping = rendererToneMapping(delivery);
+    renderer.toneMapping = curve;
+    renderer.toneMappingExposure = lit?.exposure ?? 1;
+    renderer.shadowMap.enabled = lit?.shadows.enabled ?? false;
+    if (filter !== null) renderer.shadowMap.type = filter;
   } catch (error) {
     try {
       restore();

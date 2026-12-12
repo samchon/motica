@@ -2,9 +2,7 @@ import type { IAutoMovieCaptureCellRecord } from "./IAutoMovieCaptureCellRecord"
 import type { IAutoMovieCaptureCompleteRecord } from "./IAutoMovieCaptureCompleteRecord";
 import type { IAutoMovieCaptureRecordDrawnCell } from "./IAutoMovieCaptureRecordDrawnCell";
 import type { IAutoMovieCaptureRecordFailedCell } from "./IAutoMovieCaptureRecordFailedCell";
-import type { IAutoMovieCaptureRecordObserved } from "./IAutoMovieCaptureRecordObserved";
 import type { IAutoMovieCaptureRecordRunning } from "./IAutoMovieCaptureRecordRunning";
-import type { IAutoMovieCaptureRecordUnobserved } from "./IAutoMovieCaptureRecordUnobserved";
 import type { IAutoMovieCaptureTime } from "./IAutoMovieCaptureTime";
 import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiagnostics";
 
@@ -38,10 +36,17 @@ export namespace IAutoMovieCaptureRecord {
     readonly diagnostics?: IAutoMovieInspectionDiagnostics.IAudit;
   }
 
-  /** A usable diagnostic record, or why the stored value supplies none. */
-  export type IObservation =
-    | IAutoMovieCaptureRecordObserved
-    | IAutoMovieCaptureRecordUnobserved;
+  /** The already recorded facts for one diagnostic selection. */
+  export interface IObserved extends IAutoMovieInspectionDiagnostics.IObservations {
+    /** Name of the captured subject. */
+    readonly subject: string;
+
+    /** Cell identity, clock and still information in capture order. */
+    readonly rows: readonly IObservationCell[];
+
+    /** Compared errors with incomplete coverage, in record order. */
+    readonly unmatched: readonly IUnmatchedError[];
+  }
 
   /** One recorded cell and its draw outcome. */
   export type IObservationCell =

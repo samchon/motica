@@ -1,6 +1,11 @@
-/*
- * Allocate a fresh opaque dark RGBA canvas; allocation failure propagates
- * before any raster is published.
+/**
+ * Allocate a fresh opaque dark RGBA canvas.
+ *
+ * An allocation failure propagates before any raster is published.
+ *
+ * @param width Canvas width in pixels.
+ * @param height Canvas height in pixels.
+ * @returns Row-major RGBA bytes, every pixel the background colour.
  */
 export function rasterBackground(
   width: number,

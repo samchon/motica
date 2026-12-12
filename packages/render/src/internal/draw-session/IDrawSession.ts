@@ -13,8 +13,20 @@ export interface IDrawSession {
   /** The page, owned until {@link closeDrawSession}. */
   readonly page: IAutoMovieRenderDrawPage;
 
-  /** Milliseconds any one page call may take. */
+  /**
+   * Milliseconds any one page call may take.
+   *
+   * A draw call's time counts from {@link answered}, not from its ask.
+   */
   readonly timeout: number;
+
+  /**
+   * Settles once the latest draw call has answered or run out of time.
+   *
+   * It never rejects. The page takes draw calls in the order they are asked,
+   * so the next one's timeout starts when this settles.
+   */
+  answered: Promise<void>;
 
   /** Receives requests and acknowledged completions during the session. */
   readonly observe:

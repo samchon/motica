@@ -26,6 +26,7 @@ import type {
   IAutoMovieMotionMeeting,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import {
   AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEveryday,
@@ -40,11 +41,11 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
   AutoMovieMotionHumanReach,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   humanFixtureBody,
 } from "../internal/test/motions/humanFixtureBody";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import {
   testAffordance,
 } from "../internal/test/motions/testAffordance";
@@ -58,12 +59,8 @@ import {
 import {
   AutoMovieArchetypeDrinkware,
 } from "@automovie/archetypes";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
-import {
-  captureRefusal,
-} from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { syntheticHumanPlan } from "../internal/test/motions/synthetic/syntheticHumanPlan";
 
 /*
  * The pump frequency of a greeting handshake, hertz (Tagne et al. 2016),
@@ -150,7 +147,7 @@ function shake(
   body: IAutoMovieMotionHumanBody,
   params: Partial<AutoMovieMotionHumanExchange.IHandshakeParams>,
   dominance?: Partial<IAutoMovieMotionHumanDominance>,
-): IAutoMovieMotionHumanPerformance.IView {
+): AutoMovieMotionHumanPerformance {
   return new AutoMovieMotionHumanPerformance({
     seed: "exchange-shake",
     performers: (["a", "b"] as const).map((subject, i) => ({
@@ -286,13 +283,11 @@ describe("AutoMovieMotionHumanExchange", () => {
 
   test("a pump count that is not a whole number of at least one is refused beside an admitted one", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    for (const count of [0, 1.5])
-      assert.throws(
-        () => shake(body, { count }),
-        /count/,
-        `count ${count} is refused`,
-      );
-    assert.doesNotThrow(() => shake(body, { count: 1 }));
+    for (const count of [0, 1.5]) {
+      const refused = shake(body, { count }).errors[0];
+      assert.deepEqual([refused?.kind, refused?.axis, refused?.value], ["parameter", "count", count]);
+    }
+    assert.deepEqual(shake(body, { count: 1 }).errors, []);
   });
 
   test("an unnamed hand is the performer's dominant hand", async () => {
@@ -367,19 +362,19 @@ describe("handling handshake offer entry", () => {
       position(standBones, "leftUpperArm"),
     )(0.5);
     const phases: IAutoMovieMotionHumanPhases<"approach" | "touch" | "start" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(standing, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
         phases: [
           { name: "approach", length: 0.5, fixed: true, event: false },
           { name: "touch", length: 0.5, fixed: true },
         ],
-      });
-    const palms: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      }));
+    const palms: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       standing,
       {
         phases,
         base: AutoMovieMotionHumanBase.entered(standing, { phases }),
         parts: [
-          AutoMovieMotionHumanReach.meet(standing, {
+          requireMotionValue(AutoMovieMotionHumanReach.meet(standing, {
             phases,
             site: {
               type: "world",
@@ -394,10 +389,10 @@ describe("handling handshake offer entry", () => {
             },
             contact: "palms",
             times: { contact: "touch" },
-          }),
+          })),
         ],
       },
-    );
+    ));
     const entering: IAutoMovieMotionHumanPosture = AutoMovieMotionHumanEvaluator
       .prepareRead(body, palms)(phases.time("touch") / 2, [], undefined, standing.entry.posture);
     const site: IAutoMovieVector3 = {
@@ -438,16 +433,14 @@ describe("handling handshake offer entry", () => {
             offset,
             posture,
             pose: posture === entering ? display(entering) : standing.entry.pose,
-            meeting: () => meeting,
+            meeting: () => ({ success: true, value: meeting }),
           },
         ),
         work: (item: IAutoMovieMotionHumanWork): void => {
           if (item.kind === "fit" && item.operation === "fitHumanLimb") ++fits;
         },
       };
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExchange.handshake(
-        context,
-      );
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExchange.handshake(context));
       assert.deepEqual(fits, 1, "one fit of the offered hand");
       const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
         AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
@@ -490,7 +483,9 @@ describe("handling handshake offer entry", () => {
         const bones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
           display(at),
         );
-        assert.ok(clearance(at, time)[0]!.distance >= -AutoMovieEngineFilmTolerance.SELF, `the ring clears its own thigh at ${time} s`);
+        const [distance]: NonNullable<ReturnType<ReturnType<typeof AutoMovieMotionHumanClearance.prepareQuery>>["value"]> =
+          requireMotionValue(clearance(at, time));
+        assert.ok(distance!.distance >= -AutoMovieEngineFilmTolerance.SELF, `the ring clears its own thigh at ${time} s`);
         assert.ok(vclose(
             position(bones, "leftHand"),
             position(initial, "leftHand"),
@@ -520,15 +515,15 @@ describe("handling handshake offer entry", () => {
         { partner: "offerer", outcome: "refuse" },
         {
           subject: "refuser",
+          // The refuser takes the offerer's hand, read from the offerer.
+          partners: [{ subject: "offerer", body, plan: syntheticHumanPlan({ duration: 1 }) }],
           offset,
           posture: standing.entry.posture,
           pose: standing.entry.pose,
-          meeting: () => meeting,
+          meeting: () => ({ success: true, value: meeting }),
         },
       );
-    const refusal: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExchange.handshake(
-      other,
-    );
+    const refusal: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExchange.handshake(other));
     checkRole(refusal);
     const still: IAutoMovieMotionHumanPosture = AutoMovieMotionHumanEvaluator
       .prepareRead(body, refusal)(approach, [], undefined, other.entry.posture);
@@ -580,7 +575,8 @@ describe("handling handshake declined", () => {
    *    publishes a clasp, closure, release or grip window.
    * 2. At `ready` the offerer's hand has travelled more than 100 mm and the
    *    refuser keeps its entry pose. At the end the offered hand is back.
-   * 3. The prepared take passes the shipped 24 Hz motion verdicts.
+   *
+   * Take-wide verdicts belong to the bake and the e2e template (#5009).
    */
   test("Check a declined handshake on the shared clock and in the displayed take", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -652,7 +648,6 @@ describe("handling handshake declined", () => {
     assert.ok(AutoMovieEngineVector3.distance(offeredHand(offer.entryTime), offeredHand(ready)) > 0.1 &&
         AutoMovieEngineVector3.distance(refusingHand(refusal.entryTime), refusingHand(ready)) < 1e-6 &&
         AutoMovieEngineVector3.distance(offeredHand(offer.entryTime), offeredHand(offer.end)) < 0.005, "only the offering hand leaves its entry pose and returns to it");
-    assertTakeClean("declined handshake", take);
   });
 });
 
@@ -702,7 +697,7 @@ describe("handling receive kept offer", () => {
     const mug: ReturnType<typeof AutoMovieMotionHumanObject.prop> =
       AutoMovieMotionHumanObject.prop(
         "mug",
-        AutoMovieArchetypeDrinkware.create({ id: "mug", kind: "mug" }),
+        requireArchetypeFixture(AutoMovieArchetypeDrinkware.create({ id: "mug", kind: "mug" })),
         { at: contact, yaw: 0 },
       );
     const site = { prop: "mug", handle: "handle" };
@@ -718,9 +713,11 @@ describe("handling receive kept offer", () => {
           {
             offset: 2,
             subject: "a",
+            // Each role reads the other's dominant hand.
+            partners: [{ subject: "b", body, plan: syntheticHumanPlan({ duration: 1 }) }],
             holds: { right: "mug" },
             props: [mug],
-            meeting: () => met,
+            meeting: () => ({ success: true, value: met }),
           },
         );
       const to: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExchange.IReceiveParams> =
@@ -730,16 +727,13 @@ describe("handling receive kept offer", () => {
           {
             offset: 2,
             subject: "b",
+            partners: [{ subject: "a", body, plan: syntheticHumanPlan({ duration: 1 }) }],
             props: [mug],
-            meeting: () => met,
+            meeting: () => ({ success: true, value: met }),
           },
         );
-      const giver: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExchange.handOver(
-        from,
-      );
-      const receiver: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExchange.receive(
-        to,
-      );
+      const giver: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExchange.handOver(from));
+      const receiver: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExchange.receive(to));
       const withdrawing: boolean = outcome === "withdraw";
       assert.deepStrictEqual(giver.events.map(({ name }) => name), ["offered", "offerEnd"], `${outcome} giver events`);
       assert.deepStrictEqual(receiver.events.map(({ name }) => name), withdrawing ? ["stopped"] : [], `${outcome} receiver events`);
@@ -764,15 +758,16 @@ describe("handling receive kept offer", () => {
         assert.ok(cut?.[0]?.window.start === "offerEnd" && cut[0].keep?.includes("grip") === true, `${outcome} cut preserves custody from offerEnd`);
       if (withdrawing)
         assert.ok(receiver.defaults.some(({ key }) => key === "place.setback"), "withdrawal reports its short reach");
-      const missing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanExchange.handOver({
-            ...from,
-            params: { ...from.params, handle: "missing" },
-          }),
-      );
-      assert.ok(missing?.kind === "affordance" && missing.axis === "handle", "a missing grip is refused on handle");
+      const declined: ReturnType<typeof AutoMovieMotionHumanExchange.handOver> =
+        AutoMovieMotionHumanExchange.handOver({
+          ...from,
+          params: { ...from.params, handle: "missing" },
+        });
+      const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+      assert.equal(declined.value, null);
+      assert.equal(missing.value, "missing");
+      assert.equal(missing.location?.filmTime, from.offset);
+      assert.ok(missing.kind === "affordance" && missing.axis === "handle", "a missing grip is refused on handle");
     }
   });
 });

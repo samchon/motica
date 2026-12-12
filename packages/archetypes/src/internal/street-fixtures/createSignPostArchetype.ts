@@ -4,29 +4,28 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import type { AutoMovieArchetypeSignPost } from "../../architecture/AutoMovieArchetypeSignPost";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import type { IStreetFixtureDrawFixture } from "./IStreetFixtureDrawFixture";
+
 import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
+import type { AutoMovieArchetypeStreetFixture } from "../../architecture/AutoMovieArchetypeStreetFixture";
 
 /** An upright square post carrying a STOP sign blank above its grip span. */
 export function createSignPostArchetype(
-  params: AutoMovieArchetypeSignPost.IParams = {},
+  params: Omit<AutoMovieArchetypeSignPost.IParams, "model"> & Pick<AutoMovieArchetypeStreetFixture.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSignPost.Affordance,
   AutoMovieArchetypeSignPost.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IStreetFixtureDrawFixture<AutoMovieArchetypeSignPost.Affordance> =
-    beginStreetFixtureDraw(
-      "signPost",
-      "sign post",
-      "composite",
-      params,
-      seed,
-      "metal",
-    );
+  const admitted = beginStreetFixtureDraw<AutoMovieArchetypeSignPost.Affordance>(
+    "signPost",
+    "sign post",
+    "composite",
+    params,
+    seed,
+    "metal",
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const bottom: number = d.height!;
   const size: number = d.head!;
   const side: number = d.diameter!;
@@ -102,7 +101,7 @@ export function createSignPostArchetype(
     aperture: side,
     length: bottom,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }
 
 /**

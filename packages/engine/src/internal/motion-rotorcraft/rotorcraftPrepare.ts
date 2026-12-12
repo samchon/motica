@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
@@ -10,7 +10,7 @@ import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionRotorcraft } from "../../motion/AutoMovieEngineMotionRotorcraft";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 import { prepareRotorcraftVariableArc } from "../rotorcraft-motion/prepareRotorcraftVariableArc";
@@ -22,8 +22,8 @@ import { isBalancedQuad } from "./isBalancedQuad";
 export function rotorcraftPrepare(
   props: AutoMovieEngineMotionRotorcraft.IProps,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionRotorcraft.IPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionRotorcraft.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionRotorcraft.IPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionRotorcraft.RefusalKind> {
   const { waypoints, rotors, mass, inertia, tilt }: AutoMovieEngineMotionRotorcraft.IProps = props;
   if (waypoints.length < 2)
     return refuseKernel(

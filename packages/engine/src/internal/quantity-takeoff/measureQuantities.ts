@@ -5,7 +5,7 @@ import type {
   IAutoMovieMeasureQuantities,
   IAutoMovieQuantityFinding,
   IAutoMovieQuantityReport,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { AutoMovieEngineRenderTarget } from "../../render/AutoMovieEngineRenderTarget";
@@ -36,12 +36,12 @@ export function measureQuantities(
     throw new Error(
       `quantity report contributor bound must be at least 1, but was ${bound}`,
     );
-  const validated: IAutoMovieValidation = validateBuiltEnvironment({
+  const validated: IAutoMovieConstraintValidation = validateBuiltEnvironment({
     environment,
   });
   if (validated.success === false) {
-    const first: (typeof validated.violations)[number] =
-      validated.violations[0]!;
+    const first: (typeof validated.errors)[number] =
+      validated.errors[0]!;
     throw new Error(
       `built environment "${environment.id}" is invalid at ${first.path}: ${first.expected}`,
     );

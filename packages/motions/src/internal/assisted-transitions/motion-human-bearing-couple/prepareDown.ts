@@ -38,7 +38,7 @@ export function prepareDown(
   at: IWindow,
   bearer: IAutoMovieMotionHumanPerformerReader,
   ridden: Posture,
-): Posture {
+): ReturnType<typeof prepareHumanSettle> {
   const { phases }: typeof props = props;
   const back: string = props.back ?? props.end;
   const leaving: IAutoMovieMotionHumanPosture = ridden(at.end);

@@ -1,7 +1,11 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieAffordance,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanContactWindowSocketSelection,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieResolvedBone,
@@ -27,7 +31,9 @@ import { prepareHumanMountOffSupportsMaterial } from "./prepareHumanMountOffSupp
 export function prepareHumanMountOffSupportsFeet(
   context: IHumanMountOffSupportsContext,
   off: (side: AutoMovieHumanSide) => number,
-): Partial<Record<AutoMovieHumanSide, IHumanMountOffSupportsContactFoot>> {
+): IAutoMovieResult<Partial<Record<AutoMovieHumanSide, IHumanMountOffSupportsContactFoot>>, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   const { body, entry, offset: start }: IHumanMountOffSupportsContext = context;
   const held: IAutoMovieMotionHumanEntryState.ISupport[] = [];
   const requested: AutoMovieHumanoidBone[] = [];
@@ -57,16 +63,21 @@ export function prepareHumanMountOffSupportsFeet(
     requested.push(side === "left" ? "leftLowerLeg" : "rightLowerLeg");
   }
   const out: Partial<Record<AutoMovieHumanSide, IHumanMountOffSupportsContactFoot>> = {};
-  if (requested.length === 0) return out;
+  if (requested.length === 0) return { success: true, value: out };
   const bones: IAutoMovieResolvedBones = preparePoseBones(
     body,
     requested,
   )(entry.pose);
   for (const bearing of held) {
     if (bearing.support.kind !== "prop") continue;
-    const prop: ReturnType<IHumanMountOffSupportsContext["prop"]> = context.prop(
-      bearing.support.subject,
-    );
+    const binding: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding(context, bearing.support.subject);
+    warnings.push(...(binding.warnings ?? []));
+    if (!binding.success) {
+      errors.push(...binding.errors);
+      continue;
+    }
+    const prop: ReturnType<IHumanMountOffSupportsContext["prop"]> = binding.value;
     const name: string | undefined = bearing.support.point;
     const socket:
       | IAutoMovieMotionHumanContactWindowSocketSelection
@@ -74,7 +85,7 @@ export function prepareHumanMountOffSupportsFeet(
     if (
       socket?.type === "point" &&
       !prop.prop.affordances?.some(
-        (site) => site.id === name && site.kind === "stirrup",
+        (site: IAutoMovieAffordance): boolean => site.id === name && site.kind === "stirrup",
       )
     )
       continue;
@@ -88,7 +99,7 @@ export function prepareHumanMountOffSupportsFeet(
           : AutoMovieEngineBoneIndex.rightLowerLeg
       ];
     if (knee === undefined) continue;
-    const frame: IHumanMountOffSupportsFrame | undefined = prepareHumanMountOffSupportsMaterial(
+    const measured: ReturnType<typeof prepareHumanMountOffSupportsMaterial> = prepareHumanMountOffSupportsMaterial(
       prop,
       name,
       start,
@@ -98,6 +109,12 @@ export function prepareHumanMountOffSupportsFeet(
         rotation: displayed.rotation,
       },
     );
+    warnings.push(...(measured.warnings ?? []));
+    if (!measured.success) {
+      errors.push(...measured.errors);
+      continue;
+    }
+    const frame: IHumanMountOffSupportsFrame | undefined = measured.value;
     if (frame === undefined) continue;
     const limb: "leftLeg" | "rightLeg" =
       side === "left" ? "leftLeg" : "rightLeg";
@@ -124,5 +141,7 @@ export function prepareHumanMountOffSupportsFeet(
       contact: bearing,
     };
   }
-  return out;
+  return errors.length === 0
+    ? { success: true, value: out, warnings }
+    : { success: false, value: null, errors, warnings };
 }

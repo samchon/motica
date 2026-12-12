@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftChain } from "../construction/IAutoMovieLoftChain";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieLoftContract } from "../construction/IAutoMovieLoftContract";
 import type { IAutoMovieLoftRelief } from "../construction/IAutoMovieLoftRelief";
 import type { IAutoMovieHumanArmRootOval } from "./IAutoMovieHumanArmRootOval";
@@ -49,7 +51,7 @@ export interface IAutoMovieHumanTrunkSolution {
    * Explicit raw demand used only by the legacy chain builder; ordinary
    * property/JSON reads do not execute it.
    */
-  rawNeck?: () => IAutoMovieLoftChain;
+  rawNeck?: () => IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null>;
 
   /** The trapezius line from the shoulder point to the neck's ring. */
   line: IAutoMovieHumanShoulderOutline;

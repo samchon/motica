@@ -10,18 +10,27 @@ import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDraw
 import type { AutoMovieArchetypeFracture } from "../../core/AutoMovieArchetypeFracture";
 import { ZERO } from "../world-axes/ZERO";
 import { splitFractureArchetype } from "./splitFractureArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 
 const MOMENTUM: IAutoMovieVector3 = { x: 2, y: -1, z: 1 };
 
+function split<Id extends string, Dimension extends string>(
+  rest: AutoMovieArchetype.IProps<Id, Dimension>,
+  hit: AutoMovieArchetypeFracture.IHit,
+): AutoMovieArchetypeFracture.IBroken<Id, Dimension> | null {
+  return requireArchetypeFixture(splitFractureArchetype(rest, hit));
+}
+
 test("keeps a subthreshold hit, a still touch and an unbreakable body whole", (): void => {
-  assert.equal(splitFractureArchetype(boxes(), { energy: 0, momentum: ZERO }), null);
-  assert.equal(splitFractureArchetype(boxes(), { energy: 4, momentum: MOMENTUM }), null);
-  assert.equal(splitFractureArchetype(boxes({ breakable: false }), { energy: 1000, momentum: MOMENTUM }), null);
+  assert.equal(split(boxes(), { energy: 0, momentum: ZERO }), null);
+  assert.equal(split(boxes(), { energy: 4, momentum: MOMENTUM }), null);
+  assert.equal(split(boxes({ breakable: false }), { energy: 1000, momentum: MOMENTUM }), null);
 });
 
 test("sends both departing fragments at the hit's momentum over their mass", (): void => {
   // Two 1 kg end boxes depart together: (2, -1, 1) kg m/s over 2 kg.
-  const broken = splitFractureArchetype(boxes(), { energy: 5, momentum: MOMENTUM });
+  const broken: ReturnType<typeof split<never, never>> = split(boxes(), { energy: 5, momentum: MOMENTUM });
   assert.ok(broken !== null);
   assert.equal(broken.fragments.length, 2);
   const carried: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -33,54 +42,53 @@ test("sends both departing fragments at the hit's momentum over their mass", ():
     carried.z += mass * fragment.velocity.z;
   }
   near(carried, MOMENTUM);
-  const still = splitFractureArchetype(boxes(), { energy: 5, momentum: ZERO });
+  const still: ReturnType<typeof split<never, never>> = split(boxes(), { energy: 5, momentum: ZERO });
   assert.ok(still !== null);
   for (const fragment of still.fragments) assert.deepEqual(fragment.velocity, ZERO);
 });
 
 test("returns velocities owned by neither the hit nor another fragment", (): void => {
   const rest = boxes();
-  const broken = splitFractureArchetype(rest, { energy: 5, momentum: MOMENTUM });
+  const broken: ReturnType<typeof split<never, never>> = split(rest, { energy: 5, momentum: MOMENTUM });
   const [first, second] = broken?.fragments ?? [];
   assert.ok(first !== undefined && second !== undefined);
   first.velocity.x = 99;
   assert.equal(second.velocity.x, 1);
   assert.equal(MOMENTUM.x, 2);
-  const again = splitFractureArchetype(rest, { energy: 5, momentum: MOMENTUM });
+  const again: ReturnType<typeof split<never, never>> = split(rest, { energy: 5, momentum: MOMENTUM });
   assert.equal(again?.fragments[0]?.velocity.x, 1);
 });
 
 test("refuses negative energy, a nonpositive threshold and an overflowing velocity", (): void => {
   for (const rest of [boxes(), boxes({ breakable: false })])
-    assert.throws(() => splitFractureArchetype(rest, { energy: -1, momentum: MOMENTUM }), { axis: "energy" });
+    assert.equal(requireArchetypeFinding(splitFractureArchetype(rest, { energy: -1, momentum: MOMENTUM })).axis, "energy");
   for (const threshold of [0, -1])
-    assert.throws(() => splitFractureArchetype(boxes({ threshold }), { energy: 5, momentum: MOMENTUM }), {
-      axis: "fracture",
-    });
-  assert.throws(
-    () => splitFractureArchetype(boxes({ mass: 0.001 }), { energy: 5, momentum: { x: Number.MAX_VALUE, y: 0, z: 0 } }),
-    { axis: "momentum" },
+    assert.equal(requireArchetypeFinding(splitFractureArchetype(boxes({ threshold }), { energy: 5, momentum: MOMENTUM })).axis, "fracture");
+  const overflow: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+    splitFractureArchetype(boxes({ mass: 0.001 }), { energy: 5, momentum: { x: Number.MAX_VALUE, y: 0, z: 0 } }),
   );
+  assert.equal(overflow.axis, "momentum");
 });
 
 test("refuses nonpositive, underflowed or overflowing part masses before reducing them", (): void => {
-  for (const mass of [0, -1, Number.MIN_VALUE])
-    assert.throws(() => splitFractureArchetype(boxes({ mass }), { energy: 5, momentum: ZERO }), {
-      name: "AutoMovieArchetypeRefusal",
-      axis: "fractureMass",
-    });
-  // MAX_VALUE's ULP is 2^971, so three 2^969 terms add 3/4 ULP: past the overflow midpoint.
-  for (const grouped of [true, false])
-    assert.throws(
-      () => splitFractureArchetype(units([Number.MAX_VALUE, 2 ** 969, 2 ** 969, 2 ** 969], grouped), { energy: 1, momentum: ZERO }),
-      { name: "AutoMovieArchetypeRefusal", axis: "fractureMass" },
-      grouped ? "one piece" : "departing pieces",
+  for (const mass of [0, -1, Number.MIN_VALUE]) {
+    const finding: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+      splitFractureArchetype(boxes({ mass }), { energy: 5, momentum: ZERO }),
     );
+    assert.deepEqual([finding.domain, finding.axis], ["archetype", "fractureMass"]);
+  }
+  // MAX_VALUE's ULP is 2^971, so three 2^969 terms add 3/4 ULP: past the overflow midpoint.
+  for (const grouped of [true, false]) {
+    const finding: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+      splitFractureArchetype(units([Number.MAX_VALUE, 2 ** 969, 2 ** 969, 2 ** 969], grouped), { energy: 1, momentum: ZERO }),
+    );
+    assert.deepEqual([finding.domain, finding.axis], ["archetype", "fractureMass"], grouped ? "one piece" : "departing pieces");
+  }
 });
 
 test("breaks four 1 kg parts in one or four pieces into still fragments of 4 kg in all", (): void => {
   for (const grouped of [true, false]) {
-    const broken = splitFractureArchetype(units([1, 1, 1, 1], grouped), { energy: 1, momentum: ZERO });
+    const broken: ReturnType<typeof split<never, never>> = split(units([1, 1, 1, 1], grouped), { energy: 1, momentum: ZERO });
     assert.ok(broken !== null);
     assert.equal(broken.remainder, null);
     assert.equal(broken.fragments.length, grouped ? 1 : 4);
@@ -94,7 +102,7 @@ test("breaks four 1 kg parts in one or four pieces into still fragments of 4 kg 
 
 test("rebuilds pieces from large representable part masses", (): void => {
   // Two unit boxes of 5e299 kg: each piece weighs half and keeps m (1 + 1) / 12.
-  const broken = splitFractureArchetype(props(["a", "b"], [5e299, 5e299], 1e300, [{ id: "piece", parts: ["a"] }], 1), {
+  const broken: ReturnType<typeof split<never, never>> = split(props(["a", "b"], [5e299, 5e299], 1e300, [{ id: "piece", parts: ["a"] }], 1), {
     energy: 1,
     momentum: ZERO,
   });
@@ -110,22 +118,22 @@ test("demands the common-velocity energy p^2 / 2M exactly, even at overflow scal
   // 2 kg m/s over the 2 kg departing at a 0.5 J threshold needs exactly 1 J.
   const low = boxes({ threshold: 0.5 });
   const push: IAutoMovieVector3 = { x: 2, y: 0, z: 0 };
-  for (const energy of [0.75, 1 - Number.EPSILON / 2])
-    assert.throws(() => splitFractureArchetype(low, { energy, momentum: push }), {
-      axis: "energy",
-      feasible: { kind: "range", minimum: 1, maximum: null, unit: "J" },
-    });
-  assert.ok(splitFractureArchetype(low, { energy: 1, momentum: push }) !== null);
+  for (const energy of [0.75, 1 - Number.EPSILON / 2]) {
+    const finding: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+      splitFractureArchetype(low, { energy, momentum: push }),
+    );
+    assert.deepEqual([finding.axis, finding.feasible], ["energy", { kind: "range", minimum: 1, maximum: null, unit: "J" }]);
+  }
+  assert.ok(split(low, { energy: 1, momentum: push }) !== null);
   const large: IAutoMovieVector3 = { x: 1.5 * Math.sqrt(Number.MAX_VALUE), y: 0, z: 0 };
-  assert.ok(splitFractureArchetype(boxes(), { energy: Number.MAX_VALUE, momentum: large }) !== null);
-  assert.throws(
-    () =>
+  assert.ok(split(boxes(), { energy: Number.MAX_VALUE, momentum: large }) !== null);
+  const error: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
       splitFractureArchetype(boxes(), {
         energy: Number.MAX_VALUE,
         momentum: { x: Number.MAX_VALUE / 2, y: 0, z: 0 },
       }),
-    { axis: "energy", feasible: null },
   );
+  assert.deepEqual([error.axis, error.feasible], ["energy", null]);
 });
 
 test("keeps each convex wall cell on its own piece with its own mass", (): void => {
@@ -143,7 +151,7 @@ test("keeps each convex wall cell on its own piece with its own mass", (): void 
     properties: made.properties,
     cells: made.convexCells,
   };
-  const broken = splitFractureArchetype(rest, { energy: 1, momentum: ZERO });
+  const broken: ReturnType<typeof split<never, never>> = split(rest, { energy: 1, momentum: ZERO });
   assert.ok(broken !== null && broken.remainder !== null && broken.fragments.length === 1);
   const [fragment] = broken.fragments;
   assert.ok(fragment !== undefined);

@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMoviePropBox,
+  IAutoMovieResult,
   IAutoMovieServiceSegment,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -7,12 +9,23 @@ import type {
 /** Enclose a service route with one radius-padded box. */
 export function serviceSegmentBounds(
   segment: IAutoMovieServiceSegment,
-): IAutoMoviePropBox {
-  const first: IAutoMovieVector3 = segment.route[0];
+): IAutoMovieResult<IAutoMoviePropBox, IAutoMovieConstraintError, null> {
+  const first: IAutoMovieVector3 | undefined = segment.route[0];
   if (first === undefined)
-    throw new Error(
-      `service segment "${segment.id}" has no route to take a bound from`,
-    );
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        path: "$service.segment.route",
+        value: segment.route,
+        expected: "At least one point to bound.",
+        reason: `service segment "${segment.id}" has no route to take a bound from`,
+        fix: "Supply the points of the service segment's route.",
+      }],
+    };
   const min: IAutoMovieVector3 = {
     x: first.x,
     y: first.y,
@@ -29,15 +42,18 @@ export function serviceSegmentBounds(
       max[axis] = Math.max(max[axis], point[axis]);
     }
   return {
-    min: {
-      x: min.x - segment.radius,
-      y: min.y - segment.radius,
-      z: min.z - segment.radius,
-    },
-    max: {
-      x: max.x + segment.radius,
-      y: max.y + segment.radius,
-      z: max.z + segment.radius,
+    success: true,
+    value: {
+      min: {
+        x: min.x - segment.radius,
+        y: min.y - segment.radius,
+        z: min.z - segment.radius,
+      },
+      max: {
+        x: max.x + segment.radius,
+        y: max.y + segment.radius,
+        z: max.z + segment.radius,
+      },
     },
   };
 }

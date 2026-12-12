@@ -86,7 +86,7 @@ export namespace IAutoMoviePhysicalPlayback {
    * Validated archive metadata accompanying the binary segment records.
    *
    * Format is the literal binary layout version; duration times integer rate
-   * plus one gives the frame count, and segments lists unique [body,bone] keys
+   * plus one gives the frame count, and segments lists unique body and bone keys
    * in record order. Records are segment-major: each segment's records follow
    * the previous segment's, one per frame in frame order, except the frames a
    * `held` run omits. `AutoMovieEnginePhysicalPlayback.encode` writes metadata
@@ -111,23 +111,30 @@ export namespace IAutoMoviePhysicalPlayback {
     /**
      * Exact sha256:<64 lowercase hex digits> identity of complete sampled
      * simulation inputs, matched to the caller's expected identity.
+     *
+     * @pattern ^sha256:[0-9a-f]{64}$
      */
     identity: string;
 
     /**
      * Positive finite local film duration in seconds; duration times rate must
      * be a safe integer.
+     *
+     * @exclusiveMinimum 0
      */
     end: number;
 
-    /** Positive safe-integer cached intervals per second. */
+    /**
+     * Positive safe-integer cached intervals per second.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /**
-     * Nonempty unique [scene body id, bone id] pairs in binary record order;
-     * each name must be nonblank.
+     * Unique body and bone identifiers in binary record order.
      */
-    segments: [string, string][];
+    segments: ISegment[];
 
     /** Causal native/geometric contact measurements. */
     contacts: IAutoMovieContactReceipt[];
@@ -154,6 +161,12 @@ export namespace IAutoMoviePhysicalPlayback {
      * not stored.
      */
     held: IHeld[];
+  }
+
+  /** A body and bone whose poses occupy one run of binary records. */
+  export interface ISegment {
+    body: string;
+    bone: string;
   }
 
   /** One run of `held` frames of {@link IHeader}. */

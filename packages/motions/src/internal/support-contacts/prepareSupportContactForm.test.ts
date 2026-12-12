@@ -31,4 +31,12 @@ describe("prepareSupportContactForm", async () => {
   test("constrains no axis of an unaimed contact", () => {
     assert.deepEqual(forms(contact("back"))(null).target.axes, []);
   });
+
+  test("a back bearing uses the upper trunk even when the seat also touches", () => {
+    const back = forms(contact("back"))(null);
+    assert.ok(back.bearing?.test("chest"));
+    assert.ok(back.bearing?.test("upperChest"));
+    assert.ok(!back.bearing?.test("hips"));
+    assert.ok(!back.bearing?.test("leftUpperLeg"));
+  });
 });

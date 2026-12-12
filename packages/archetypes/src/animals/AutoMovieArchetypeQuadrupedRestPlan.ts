@@ -24,13 +24,36 @@ export namespace AutoMovieArchetypeQuadrupedRestPlan {
     readonly endShare: number;
   }
 
-  /** Authored directions of the third and fourth bars in a folded limb chain. */
+  /** Authored carriage of the third and fourth bars in a folded limb chain. */
   export interface IFoldedDirections {
     /** Third bar angle from down toward `+Z`, in degrees from −180 to 180. */
     readonly thirdDegrees: number;
 
-    /** Downward terminal bar angle toward `+Z`, strictly between −90° and 90°. */
+    /** Terminal bar angle from down toward `+Z`, in degrees from −180 to 180. */
     readonly fourthDegrees: number;
+
+    /** Optional lifted transfer to a different resting footprint. */
+    readonly reposition?: IReposition;
+
+    /**
+     * Treat the angles as preferences and select a joint-limited floor
+     * support. Its chosen rest footprint is held through the hold. During the
+     * transfer the terminal may move along the sagittal plane.
+     */
+    readonly support?: "projected";
+  }
+
+  /** The spatial transfer made during the named fore or hind movement window. */
+  export interface IReposition {
+    /** Resting terminal offset from the standing footprint along model `+Z`, metres. */
+    readonly distance: number;
+
+    /**
+     * Positive peak clearance above the terminal's supported height, metres.
+     *
+     * @exclusiveMinimum 0
+     */
+    readonly lift: number;
   }
 
   /**
@@ -40,32 +63,48 @@ export namespace AutoMovieArchetypeQuadrupedRestPlan {
   export type Rotation = quadrupedPosePlanRotation;
 
   /**
-   * Authors the full stand, lower, hold and rise cycle at fixed footprints.
+   * Authors the full stand, lower, hold and rise cycle. Feet keep their
+   * standing footprints unless that pair provides a lifted transfer or
+   * selects projected support.
    *
-   * Supply the floor, three durations, trunk pitch, tail direction, fore and
-   * hind fold settings, normalized movement windows and complete carriers.
+   * Supply the floor, three durations, trunk pitch, fore and hind fold
+   * settings, normalized movement windows and complete carriers. The tail
+   * keeps its carriage on the hindquarters and drapes over the floor where the
+   * floor reaches it, as on the ground of a ride.
    */
   export interface IParams {
     /** Horizontal floor position on the model's `+Y` axis, in metres. */
     floorY: number;
 
-    /** Positive standing-to-belly transition time in seconds. */
+    /**
+     * Positive standing-to-belly transition time in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     loweringSeconds: number;
 
-    /** Nonnegative duration in seconds for the belly-supported hold. */
+    /**
+     * Nonnegative duration in seconds for the belly-supported hold.
+     *
+     * @minimum 0
+     */
     restingSeconds: number;
 
-    /** Positive belly-to-standing transition time in seconds. */
+    /**
+     * Positive belly-to-standing transition time in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     risingSeconds: number;
 
     /**
      * Rest angle about model `+X`, with absolute value below 90°. Positive
      * raises the rear.
+     *
+     * @exclusiveMinimum -90
+     * @exclusiveMaximum 90
      */
     restPitch: number;
-
-    /** Resting tail direction from down toward `+Z`, −180° through 180°. */
-    tailDirection: number;
 
     /** Third and fourth bar directions shared by each fore or hind limb pair. */
     folded: Readonly<Record<"fore" | "hind", IFoldedDirections>>;
@@ -76,7 +115,10 @@ export namespace AutoMovieArchetypeQuadrupedRestPlan {
      */
     windows: Readonly<Record<"body" | "fore" | "hind", IWindow>>;
 
-    /** Explicit carrier bone for each part at its place, none for a bone part; ears and tack included. */
+    /**
+     * Explicit carrier bone for each part at its place, none for a bone part
+     * or the part-skinned coat; ears and tack included.
+     */
     parts: readonly (AutoMovieArchetypeQuadrupedBody.Bone | undefined)[];
 
     /** Explicit carrier bone for each source contact at its place. */
@@ -106,8 +148,7 @@ export namespace AutoMovieArchetypeQuadrupedRestPlan {
     root: IAutoMovieTransform;
 
     /**
-     * Four terminal cap centres at their source X/Z footprints and posed sole
-     * heights.
+     * Four terminal cap centres at their posed positions, in model metres.
      */
     feet: ReadonlyMap<AutoMovieArchetypeQuadrupedBody.Limb, IAutoMovieVector3>;
 
@@ -149,8 +190,10 @@ export namespace AutoMovieArchetypeQuadrupedRestPlan {
      * @param t Time in seconds from the cycle's start, including both
      *   ends.
      * @returns A new pose sample and its support measurements.
-     * @throws {RangeError} For an out-of-range time, unattainable foot goals or
-     *   below-floor geometry.
+     * @throws {RangeError} For an out-of-range time, or, on the way down or
+     *   up, unattainable foot goals, a joint turned past its anatomical range
+     *   or below-floor geometry; the plan has already refused a resting pose
+     *   with any of them.
      */
     sample(t: number): ISample<Id, Dimension>;
   }

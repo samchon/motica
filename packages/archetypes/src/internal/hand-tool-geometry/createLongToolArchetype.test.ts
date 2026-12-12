@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import { describe, test } from "vitest";
@@ -6,11 +8,12 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeLongTool } from "../../props/AutoMovieArchetypeLongTool";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-type LongTool = ReturnType<typeof AutoMovieArchetypeLongTool.create>;
+type LongTool = Extract<ReturnType<typeof AutoMovieArchetypeLongTool.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
-const rod = (seed: number): LongTool => AutoMovieArchetypeLongTool.create({ kind: "fishingRod" }, seed);
-const axe = (seed: number): LongTool => AutoMovieArchetypeLongTool.create({ kind: "forestAxe" }, seed);
+const rod = (seed: number): LongTool => requireArchetypeFixture(AutoMovieArchetypeLongTool.create({ kind: "fishingRod" }, seed));
+const axe = (seed: number): LongTool => requireArchetypeFixture(AutoMovieArchetypeLongTool.create({ kind: "forestAxe" }, seed));
 
 describe("createLongToolArchetype", (): void => {
   test("keeps a fishing rod and a forest axe inside their cited bands over 200 seeds", (): void => {

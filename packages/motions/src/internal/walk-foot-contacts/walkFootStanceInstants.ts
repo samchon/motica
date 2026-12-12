@@ -20,6 +20,7 @@ import { walkFootStanceSpan } from "./walkFootStanceSpan";
  * Parameter raised: How far the heel is held up, degrees; 0 for a flat foot.
  * Parameter backward: Whether the stance is a backward step's.
  * Parameter landing: A raised gait's closing stance, seconds.
+ * Parameter forefoot: Whether to retain the forefoot at the arrival.
  * Returns: The hand-overs strictly inside the stance, in order.
  */
 export function walkFootStanceInstants(
@@ -29,6 +30,7 @@ export function walkFootStanceInstants(
   raised: number,
   backward: boolean,
   landing: number,
+  forefoot: boolean = false,
 ): number[] {
   const struck: boolean = strike > -Infinity;
   const leaves: boolean = toeOff < Infinity;
@@ -44,7 +46,7 @@ export function walkFootStanceInstants(
   if (backward && raised <= 0) {
     if (struck) out.push(strike + WALK_FOOT_STANCE_PUSH_SHARE * length);
     if (leaves) out.push(Math.max(begun, toeOff - WALK_FOOT_STANCE_HEEL_SHARE * length));
-  } else if (raised > 0 && !(struck && !leaves)) {
+  } else if (raised > 0 && (forefoot || !(struck && !leaves))) {
     if (!struck) out.push(WALK_FOOT_STANCE_RISE);
     if (leaves) out.push(Math.max(begun, toeOff - WALK_FOOT_STANCE_PUSH_SHARE * length));
   } else {

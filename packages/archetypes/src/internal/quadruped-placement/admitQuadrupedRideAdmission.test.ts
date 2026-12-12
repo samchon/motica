@@ -4,26 +4,26 @@ import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchety
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { readQuadrupedJoints } from "../quadruped-anatomy/readQuadrupedJoints";
 import { ofQuadrupedTimedRoute } from "../quadruped-gait/ofQuadrupedTimedRoute";
 import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
 import { QuadrupedRecord } from "./QuadrupedRecord";
 import { admitQuadrupedRideAdmission } from "./admitQuadrupedRideAdmission";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("admitQuadrupedRideAdmission", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
   const species = QuadrupedRecord(horse).species;
   const withers: number = horse.dimensions.withersHeight ?? Number.NaN;
   const tempo: number = horse.dimensions.tempo ?? 0;
   const rig = readQuadrupedJoints(horse);
 
-  /** Plan the route, then return its admission alone. */
+  /** Plan the route, then read its independent gait and footing admission. */
   function admit(
     route: Partial<AutoMovieArchetypeQuadruped.IRideTrajectory>,
     gait?: AutoMovieArchetypeQuadrupedGait.Gait,
-  ): () => void {
-    const { plan, trajectory } = ofQuadrupedTimedRoute(
+  ): ReturnType<typeof admitQuadrupedRideAdmission> {
+    const { plan, trajectory } = requireArchetypeFixture(ofQuadrupedTimedRoute(
       species,
       {
         start: { x: 0, z: 0, heading: 0 },
@@ -37,31 +37,33 @@ describe("admitQuadrupedRideAdmission", (): void => {
       },
       withers,
       gait,
-    );
-    return (): void => admitQuadrupedRideAdmission(species, trajectory, plan, gait, tempo, withers, rig, horse.dimensions);
+    ));
+    return admitQuadrupedRideAdmission(species, trajectory, plan, gait, tempo, withers, rig, horse.dimensions);
   }
-  function refusedOn(axis: string): (error: unknown) => boolean {
-    return (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === axis;
+  function refusedOn(result: ReturnType<typeof admitQuadrupedRideAdmission>, axis: string): void {
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.ok(result.errors.some((error) => error.axis === axis));
   }
 
   test("admits a walk, and a crawl below the slowest gait's floor that the walk bridges", (): void => {
-    admit({})();
+    assert.equal(admit({}).success, true);
     const floor: number = rangeQuadrupedGaitArchetype(species, species.table.order[0] ?? "walk", withers).minimum;
-    admit({ cruise: floor / 2 })();
+    assert.equal(admit({ cruise: floor / 2 }).success, true);
   });
 
   test("refuses the backward gait named for the ride or for a leg", (): void => {
     const backward = species.table.backward;
     assert.ok(backward !== undefined);
-    assert.throws(admit({}, backward), refusedOn("gait"));
-    assert.throws(admit({ legs: [{ kind: "straight", length: 20, gait: backward }] }), refusedOn("legs[0].gait"));
+    refusedOn(admit({}, backward), "gait");
+    refusedOn(admit({ legs: [{ kind: "straight", length: 20, gait: backward }] }), "legs[0].gait");
   });
 
   test("refuses a cruise no declared gait covers", (): void => {
     const fastest: number = Math.max(
       ...species.table.order.map((gait): number => rangeQuadrupedGaitArchetype(species, gait, withers).maximum),
     );
-    assert.throws(admit({ cruise: fastest * 2, legs: [{ kind: "straight", length: 400 }] }), refusedOn("speed"));
+    refusedOn(admit({ cruise: fastest * 2, legs: [{ kind: "straight", length: 400 }] }), "speed");
   });
 
   test("refuses a yield as deep as the lowest carpus or hock stands, and admits one just shallower", (): void => {
@@ -82,7 +84,7 @@ describe("admitQuadrupedRideAdmission", (): void => {
         },
       ],
     });
-    assert.throws(admit({ footing: footing(clear) }), refusedOn("footing"));
-    admit({ footing: footing(clear * 0.99) })();
+    refusedOn(admit({ footing: footing(clear) }), "footing");
+    assert.equal(admit({ footing: footing(clear * 0.99) }).success, true);
   });
 });

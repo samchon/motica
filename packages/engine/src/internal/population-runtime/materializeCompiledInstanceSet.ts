@@ -36,38 +36,6 @@ export function materializeCompiledInstanceSet(
             candidate.id === layout.route,
         ) ?? null)
       : null;
-  const placement: IAutoMovieInstanceSetPlacement = {
-    id: instanceSet.id,
-    count: instanceSet.count,
-    model: instanceSet.model,
-    layout,
-    route,
-    anchor: instanceSet.anchor,
-    facingDeg: instanceSet.facingDeg,
-    seed: instanceSet.seed,
-    variation: instanceSet.variation,
-    ...(instanceSet.prototypes === undefined
-      ? {}
-      : {
-          prototypes: [
-            { id: "default", model: instanceSet.model, weight: 1 },
-            ...instanceSet.prototypes,
-          ],
-        }),
-  };
-  const slotOf: (slot: number) => IAutoMovieInstanceSlot =
-    prepareInstanceSlot(placement);
-  function position(slot: number): IAutoMovieVector3 {
-    return slotOf(slot).position;
-  }
-  const measured: IAutoMovieSummarizeCompiledSlotChunks.IResult =
-    summarizeCompiledSlotChunks(
-      instanceSet.count,
-      AutoMovieEngineInstanceChunkSize,
-      position,
-    );
-  const chunks: typeof measured.chunks = measured.chunks;
-  const summary: typeof measured.summary = measured.summary;
   function compilePrototype(prototype: {
     id: string;
     model: string;
@@ -96,16 +64,43 @@ export function materializeCompiledInstanceSet(
       lod: instanceSet.lod,
     },
   );
-  const prototypes: IAutoMovieCompiledInstancePrototype[] | undefined =
-    instanceSet.prototypes === undefined
-      ? undefined
-      : [defaultPrototype, ...instanceSet.prototypes.map(compilePrototype)];
+  // The base `default` heads the table even when the design declares no
+  // prototypes of its own, so every compiled slot's `prototype` resolves.
+  const prototypes: IAutoMovieCompiledInstancePrototype[] = [
+    defaultPrototype,
+    ...(instanceSet.prototypes ?? []).map(compilePrototype),
+  ];
+  const placement: IAutoMovieInstanceSetPlacement = {
+    id: instanceSet.id,
+    count: instanceSet.count,
+    model: instanceSet.model,
+    layout,
+    route,
+    anchor: instanceSet.anchor,
+    facingDeg: instanceSet.facingDeg,
+    seed: instanceSet.seed,
+    variation: instanceSet.variation,
+    prototypes,
+  };
+  const slotOf: (slot: number) => IAutoMovieInstanceSlot =
+    prepareInstanceSlot(placement);
+  function position(slot: number): IAutoMovieVector3 {
+    return slotOf(slot).position;
+  }
+  const measured: IAutoMovieSummarizeCompiledSlotChunks.IResult =
+    summarizeCompiledSlotChunks(
+      instanceSet.count,
+      AutoMovieEngineInstanceChunkSize,
+      position,
+    );
+  const chunks: typeof measured.chunks = measured.chunks;
+  const summary: typeof measured.summary = measured.summary;
   const core: Omit<IAutoMovieCompiledInstanceSet, "digest"> = {
     version: 1 as const,
     id: instanceSet.id,
     count: instanceSet.count,
     model: instanceSet.model,
-    ...(prototypes === undefined ? {} : { prototypes }),
+    prototypes,
     layout: structuredClone(layout),
     route: route === null ? null : structuredClone(route),
     anchor: structuredClone(instanceSet.anchor),
@@ -113,15 +108,12 @@ export function materializeCompiledInstanceSet(
     seed: instanceSet.seed,
     variation: structuredClone(instanceSet.variation),
     ...summary,
-    projectionRadius:
-      prototypes === undefined
-        ? defaultPrototype.projectionRadius
-        : Math.max(
-            ...prototypes.map(
-              (prototype: IAutoMovieCompiledInstancePrototype): number =>
-                prototype.projectionRadius,
-            ),
-          ),
+    projectionRadius: Math.max(
+      ...prototypes.map(
+        (prototype: IAutoMovieCompiledInstancePrototype): number =>
+          prototype.projectionRadius,
+      ),
+    ),
     chunks,
     lod: defaultPrototype.lod,
   };

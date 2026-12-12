@@ -6,15 +6,16 @@ import {
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanFastenGeometry as IPrepareHumanFastenGeometryHumanFastenGeometry } from "./IHumanFastenGeometry";
 import { OPPOSITION as PREPARE_HUMAN_FASTEN_GEOMETRY_OPPOSITION } from "./OPPOSITION";
 import { X as PREPARE_HUMAN_FASTEN_GEOMETRY_X } from "./X";
@@ -25,6 +26,8 @@ import { fixedFastenProp } from "./fixedFastenProp";
 import { flatButtonIndex } from "./flatButtonIndex";
 import { flatButtonOpening } from "./flatButtonOpening";
 import { outward as prepareHumanFastenGeometryOutward } from "./outward";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Port the fixed button and zip admissions into the hand command. */
 export function prepare(
@@ -34,7 +37,8 @@ export function prepare(
   time: number,
   wrist: IAutoMovieVector3,
   touch: number,
-): IPrepareHumanFastenGeometryHumanFastenGeometry {
+): IAutoMovieResult<IPrepareHumanFastenGeometryHumanFastenGeometry, IAutoMovieMotionError, null> {
+  const film: number = context.offset + time;
   const thumbSite: IAutoMovieMotionFrameTargetSite =
     fastener.type === "zip" ? fastener.pull[0] : fastener.button;
   const axis: string = fastener.type === "zip"
@@ -42,17 +46,23 @@ export function prepare(
     : "fastener.button";
   const subject: string | undefined = thumbSite.entity;
   if (subject === undefined)
-    fastenAffordance(axis, thumbSite.site, "the fastener site needs a prop", "name its prop");
-  const reader: IAutoMovieMotionHumanPropReader = fixedFastenProp(
+    return fastenAffordance(axis, thumbSite.site, "the fastener site needs a prop", "name its prop", film);
+  const bound: ReturnType<typeof fixedFastenProp> = fixedFastenProp(
     context,
     subject,
     axis,
+    time,
   );
-  const thumb: IAutoMovieAffordance = prepareHumanFastenGeometryFastenSite(
+  if (!bound.success) return bound;
+  const reader: IAutoMovieMotionHumanPropReader = bound.value;
+  const faced: ReturnType<typeof prepareHumanFastenGeometryFastenSite> = prepareHumanFastenGeometryFastenSite(
     reader,
     thumbSite.site,
     axis,
+    film,
   );
+  if (!faced.success) return faced;
+  const thumb: IAutoMovieAffordance = faced.value;
   const id: string | undefined = fastener.type === "zip"
     ? fastener.articulation
     : thumb.rides;
@@ -70,15 +80,18 @@ export function prepare(
     thumb.follows !== undefined ||
     reader.prop.articulate === undefined
   )
-    fastenAffordance(
+    return fastenAffordance(
       fastener.type === "zip" ? "fastener.articulation" : axis,
       id,
       "the moving face must ride an independent geometry slider with positive travel",
       "bind the fastener geometry and its working sites to the slider",
+      film,
     );
   const min: number = -(slider.reverse ?? 0);
   const max: number = slider.travel;
-  const from: number = reader.state?.(context.offset + time)?.[slider.id] ?? 0;
+  const state: ReturnType<typeof readHumanValidation<number>> = readHumanValidation(context, () => reader.state?.(film)?.[slider.id] ?? 0, time);
+  if (!state.success) return state;
+  const from: number = state.value;
   // On the stock pouch increasing travel opens the coupled lips. The button
   // slider's upper stop is the fastened one.
   const to: number = fastener.type === "zip"
@@ -87,14 +100,14 @@ export function prepare(
       ? max
       : min;
   if (to < min || to > max || from < min || from > max)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "fastener.travel",
       value: to < min || to > max ? to : from,
       feasible: { kind: "range", minimum: min, maximum: max, unit: "m" },
       reason: "the slider needs both travels within its stops",
       fix: "set its starting and ending travels within the slider's stops",
-    });
+    }, film);
   const deltaAxis: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     slider.frame.rotation,
     PREPARE_HUMAN_FASTEN_GEOMETRY_X,
@@ -107,7 +120,9 @@ export function prepare(
     deltaAxis,
     to - from,
   );
-  const frame: IAutoMovieRigidTransform = reader.frame(context.offset + time);
+  const located: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(context, () => reader.frame(film), time);
+  if (!located.success) return located;
+  const frame: IAutoMovieRigidTransform = located.value;
   const world: (point: IAutoMovieVector3) => IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.preparePoint(frame);
   const worldDirection: (direction: IAutoMovieVector3) => IAutoMovieVector3 =
@@ -125,12 +140,15 @@ export function prepare(
     // YKK specifies drawing the slider straight along the teeth.
     const target: IAutoMovieMotionFrameTargetSite = fastener.pull[1];
     if (target.entity !== subject || target.site === thumb.id)
-      fastenAffordance(axis, fastener.pull, "the pull needs two distinct sites on one prop", "name its thumb and index faces");
-    const index: IAutoMovieAffordance = prepareHumanFastenGeometryFastenSite(
+      return fastenAffordance(axis, fastener.pull, "the pull needs two distinct sites on one prop", "name its thumb and index faces", film);
+    const received: ReturnType<typeof prepareHumanFastenGeometryFastenSite> = prepareHumanFastenGeometryFastenSite(
       reader,
       target.site,
       axis,
+      film,
     );
+    if (!received.success) return received;
+    const index: IAutoMovieAffordance = received.value;
     const gap: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
       thumb.frame.translation,
       index.frame.translation,
@@ -143,18 +161,21 @@ export function prepare(
       AutoMovieEngineVector3.dot(gap, normal) < PREPARE_HUMAN_FASTEN_GEOMETRY_OPPOSITION * width ||
       AutoMovieEngineVector3.dot(gap, prepareHumanFastenGeometryOutward(index)) > -PREPARE_HUMAN_FASTEN_GEOMETRY_OPPOSITION * width
     )
-      fastenAffordance(axis, fastener.pull, "the two pull faces must oppose along their gap and ride the same slider", "set each site's +Y outward along the line between the sites");
+      return fastenAffordance(axis, fastener.pull, "the two pull faces must oppose along their gap and ride the same slider", "set each site's +Y outward along the line between the sites", film);
     opposite = AutoMovieEngineVector3.add(index.frame.translation, initial);
     indexSite = index.id;
   } else {
     const openingAxis: string = "fastener.opening";
     if (fastener.opening.entity !== reader.prop.subject)
-      fastenAffordance(openingAxis, fastener.opening, "the opening must be on the button's prop", "name a stationary opening on the same prop");
-    const opening: IAutoMovieAffordance = prepareHumanFastenGeometryFastenSite(
+      return fastenAffordance(openingAxis, fastener.opening, "the opening must be on the button's prop", "name a stationary opening on the same prop", film);
+    const aperture: ReturnType<typeof prepareHumanFastenGeometryFastenSite> = prepareHumanFastenGeometryFastenSite(
       reader,
       fastener.opening.site,
       openingAxis,
+      film,
     );
+    if (!aperture.success) return aperture;
+    const opening: IAutoMovieAffordance = aperture.value;
     const shapes: readonly IAutoMoviePhysicalShape[] = reader.prop.shapes?.filter(
       (shape: IAutoMoviePhysicalShape): boolean => slider.parts!.includes(shape.id),
     ) ?? [];
@@ -162,26 +183,32 @@ export function prepare(
       ? shapes[0]
       : undefined;
     if (fastener.opposite === undefined) {
-      opposite = prepareHumanFastenGeometryButtonOpposite(opening, shape, thumb, initial, localDelta, direction);
+      const received: ReturnType<typeof prepareHumanFastenGeometryButtonOpposite> = prepareHumanFastenGeometryButtonOpposite(opening, shape, thumb, initial, localDelta, direction, film);
+      if (!received.success) return received;
+      opposite = received.value;
     } else {
       if (shape?.kind !== "box" || shape.halfExtents.y <= 0 ||
           shape.halfExtents.y >= Math.min(shape.halfExtents.x, shape.halfExtents.z))
-        fastenAffordance(axis, thumb.id, "the slider needs one flat box for the named button faces", "bind a box that is thinnest along its local Y to the slider");
-      const index: IAutoMovieAffordance = flatButtonIndex(
+        return fastenAffordance(axis, thumb.id, "the slider needs one flat box for the named button faces", "bind a box that is thinnest along its local Y to the slider", film);
+      const received: ReturnType<typeof flatButtonIndex> = flatButtonIndex(
         reader,
         fastener.opposite,
         slider,
         shape,
         thumb,
+        film,
       );
-      flatButtonOpening(reader, opening, shape, initial, localDelta, direction);
+      if (!received.success) return received;
+      const index: IAutoMovieAffordance = received.value;
+      const cleared: ReturnType<typeof flatButtonOpening> = flatButtonOpening(reader, opening, shape, initial, localDelta, direction, film);
+      if (!cleared.success) return cleared;
       opposite = AutoMovieEngineVector3.add(index.frame.translation, initial);
       indexSite = index.id;
     }
     if (AutoMovieEngineVector3.dot(worldDirection(normal), AutoMovieEngineVector3.subtract(wrist, world(first))) <= touch)
-      fastenAffordance(axis, thumb.id, "the button's working face points away from the approaching hand", "move the hand to the +Y side of the face");
+      return fastenAffordance(axis, thumb.id, "the button's working face points away from the approaching hand", "move the hand to the +Y side of the face", film);
   }
-  return {
+  const value: IPrepareHumanFastenGeometryHumanFastenGeometry = {
     subject,
     articulation: slider.id,
     from,
@@ -198,4 +225,5 @@ export function prepare(
     thumbSite: thumb.id,
     ...(indexSite === undefined ? {} : { indexSite }),
   };
+  return { success: true, value };
 }

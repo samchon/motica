@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import type { IQuadrupedEquipmentPlan } from "./IQuadrupedEquipmentPlan";
 import { packQuadrupedEquipmentBearing } from "./packQuadrupedEquipmentBearing";
 import { prepareQuadrupedEquipmentPlan } from "./prepareQuadrupedEquipmentPlan";
@@ -24,9 +24,12 @@ const PACK: Parameters<typeof packQuadrupedEquipmentBearing>[2] = {
 
 function recording(): { plan: IQuadrupedEquipmentPlan; rods: Rod[] } {
   const rods: Rod[] = [];
-  const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
-  plan.rod = (...rod: Rod): void => {
-    rods.push(rod);
+  const plan: IQuadrupedEquipmentPlan = {
+    ...prepareQuadrupedEquipmentPlan("ox"),
+    rod: (...rod: Rod): boolean => {
+      rods.push(rod);
+      return true;
+    },
   };
   return { plan, rods };
 }
@@ -81,12 +84,8 @@ describe("packQuadrupedEquipmentBearing", (): void => {
 
   test("refuses a frame rail too close to the flank for any vertex", (): void => {
     const { plan } = recording();
-    assert.throws(
-      (): void => packQuadrupedEquipmentBearing(plan, RIG, PACK, "left", { x: 0.31, y: 1.25, z: 0 }, "#000000"),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal &&
-        error.archetype === "ox" &&
-        error.axis.endsWith("pack.bearing"),
-    );
+    assert.equal(packQuadrupedEquipmentBearing(plan, RIG, PACK, "left", { x: 0.31, y: 1.25, z: 0 }, "#000000"), false);
+    const error: (typeof plan.findings)[number] | undefined = plan.findings[0];
+    assert.ok(isArchetypeError(error) && error.archetype === "ox" && error.axis.endsWith("pack.bearing"));
   });
 });

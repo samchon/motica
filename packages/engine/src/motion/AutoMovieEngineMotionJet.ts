@@ -1,11 +1,12 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { jetPrepare } from "../internal/motion-jet/jetPrepare";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Swimming by pulsed jets, as a jellyfish's bell or a squid's mantle does.
@@ -19,37 +20,74 @@ import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 export namespace AutoMovieEngineMotionJet {
   /** A jetting body. */
   export interface IProps {
-    /** The bell's radius at rest, metres, positive. */
+    /**
+     * The bell's radius at rest, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
-    /** The bell's depth, metres, positive. */
+    /**
+     * The bell's depth, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
 
-    /** Seconds a pulse takes, positive. */
+    /**
+     * Seconds a pulse takes, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     period: number;
 
-    /** The share of a pulse spent contracting, above 0 and under 1. */
+    /**
+     * The share of a pulse spent contracting, above 0 and under 1.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     contraction: number;
 
-    /** The share of a pulse spent refilling, above 0. */
+    /**
+     * The share of a pulse spent refilling, above 0.
+     *
+     * @exclusiveMinimum 0
+     */
     refill: number;
 
     /** The share of the bell's radius closed at full contraction, 0 to 1. */
     closing: number;
 
-    /** The jet opening's radius at rest, metres, positive. */
+    /**
+     * The jet opening's radius at rest, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     opening: number;
 
-    /** The body's drag factor, per metre, positive. */
+    /**
+     * The body's drag factor, per metre, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     drag: number;
 
-    /** The body's mass with the water it carries, kilograms, positive. */
+    /**
+     * The body's mass with the water it carries, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
     /** The film second the first contraction begins. */
     start: number;
 
-    /** Pulses in the run, at least 1. */
+    /**
+     * Pulses in the run, at least 1.
+     *
+     * @minimum 1
+     */
     count: number;
 
     /** Where it starts, world metres. */
@@ -107,9 +145,7 @@ export namespace AutoMovieEngineMotionJet {
   export function prepare(
     props: IProps,
     reverseAt?: number,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return jetPrepare(props, reverseAt);
+  ): IAutoMovieResult<IPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(jetPrepare(props, reverseAt));
   }
 }

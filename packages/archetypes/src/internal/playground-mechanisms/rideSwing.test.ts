@@ -4,8 +4,9 @@ import { AutoMovieEngineGravity, AutoMovieEngineQuaternion, AutoMovieEngineVecto
 import type { IAutoMovieTransform } from "@automovie/interface";
 
 import { AutoMovieArchetypeSwing } from "../../architecture/AutoMovieArchetypeSwing";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { rideSwing } from "./rideSwing";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const PLACEMENT: IAutoMovieTransform = {
   translation: { x: 0, y: 0, z: 0 },
@@ -23,38 +24,31 @@ function defined(value: number | undefined, label: string): number {
   return value;
 }
 
-function refusal(thrown: unknown): AutoMovieArchetypeRefusal {
-  assert(thrown instanceof AutoMovieArchetypeRefusal, String(thrown));
-  return thrown;
-}
-
-function caught(run: () => unknown): unknown {
-  try {
-    run();
-  } catch (error) {
-    return error;
-  }
-  return null;
+function refusal(result: ReturnType<typeof rideSwing>): IAutoMovieArchetypeError {
+  assert.equal(result.success, false);
+  const [error] = result.errors;
+  assert.ok(error);
+  return error;
 }
 
 describe("rideSwing", (): void => {
   test("swings each half in the pendulum's half period, π √(L / g)", (): void => {
-    const ride = rideSwing(AutoMovieArchetypeSwing.create({}, 1), PLACEMENT, RIDE);
+    const ride = requireArchetypeFixture(rideSwing(requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 1)), PLACEMENT, RIDE));
     near(ride.half, Math.PI * Math.sqrt(RIDE.length / AutoMovieEngineGravity.STANDARD), 1e-12, "half period");
   });
 
   test("alternates the turning points, widening each pumped half by the increment and keeping the rest", (): void => {
-    const ride = rideSwing(AutoMovieArchetypeSwing.create({}, 1), PLACEMENT, RIDE);
+    const ride = requireArchetypeFixture(rideSwing(requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 1)), PLACEMENT, RIDE));
     assert.deepEqual(ride.turns, [10, -14, 18, -22, 26, -30, 30, -30, 30]);
   });
 
   test("caps the amplitude below 60 degrees", (): void => {
-    const ride = rideSwing(AutoMovieArchetypeSwing.create({}, 1), PLACEMENT, { ...RIDE, start: 50, halves: 4, pumps: 4, increment: 14 });
+    const ride = requireArchetypeFixture(rideSwing(requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 1)), PLACEMENT, { ...RIDE, start: 50, halves: 4, pumps: 4, increment: 14 }));
     assert.deepEqual(ride.turns, [50, -59, 59, -59, 59]);
   });
 
   test("passes each turning point at rest on its half swing's cosine", (): void => {
-    const ride = rideSwing(AutoMovieArchetypeSwing.create({}, 1), PLACEMENT, RIDE);
+    const ride = requireArchetypeFixture(rideSwing(requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 1)), PLACEMENT, RIDE));
     for (let k: number = 0; k < RIDE.halves; ++k) {
       const turn: number = defined(ride.turns[k], `turn ${k}`);
       near(ride.angle(k * ride.half), turn, 1e-9, `turn ${k}`);
@@ -67,8 +61,8 @@ describe("rideSwing", (): void => {
   });
 
   test("hangs the seat from the pivot and swings it toward +Z for a positive angle", (): void => {
-    const swing = AutoMovieArchetypeSwing.create({}, 2);
-    const ride = rideSwing(swing, PLACEMENT, RIDE);
+    const swing = requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 2));
+    const ride = requireArchetypeFixture(rideSwing(swing, PLACEMENT, RIDE));
     const seat: IAutoMovieTransform = ride.seat(0);
     assert.deepEqual(seat.translation, { x: 0, y: defined(swing.dimensions.pivot, "pivot"), z: 0 });
     const down = AutoMovieEngineQuaternion.rotateVector(seat.rotation, AutoMovieEngineVector3.create(0, -1, 0));
@@ -76,26 +70,26 @@ describe("rideSwing", (): void => {
   });
 
   test("refuses a pendulum length out of range, naming the length", (): void => {
-    const swing = AutoMovieArchetypeSwing.create({}, 3);
+    const swing = requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 3));
     for (const length of [0, -1, defined(swing.dimensions.pivot, "pivot") - defined(swing.dimensions.clearance, "clearance") + 1.01])
-      assert.equal(refusal(caught((): unknown => rideSwing(swing, PLACEMENT, { ...RIDE, length }))).axis, "length", `length ${length}`);
+      assert.equal(refusal(rideSwing(swing, PLACEMENT, { ...RIDE, length })).axis, "length", `length ${length}`);
   });
 
   test("refuses a start of 60 degrees or more either way, naming the start", (): void => {
-    const swing = AutoMovieArchetypeSwing.create({}, 3);
+    const swing = requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 3));
     for (const start of [60, -60, 75]) {
-      const thrown: AutoMovieArchetypeRefusal = refusal(caught((): unknown => rideSwing(swing, PLACEMENT, { ...RIDE, start })));
-      assert.equal(thrown.axis, "start");
-      assert.equal(thrown.value, start);
+      const error: IAutoMovieArchetypeError = refusal(rideSwing(swing, PLACEMENT, { ...RIDE, start }));
+      assert.equal(error.axis, "start");
+      assert.equal(error.value, start);
     }
   });
 
   test("refuses a negative increment or one of 15 degrees or more, naming the increment", (): void => {
-    const swing = AutoMovieArchetypeSwing.create({}, 3);
+    const swing = requireArchetypeFixture(AutoMovieArchetypeSwing.create({}, 3));
     for (const increment of [-1, 15, 20]) {
-      const thrown: AutoMovieArchetypeRefusal = refusal(caught((): unknown => rideSwing(swing, PLACEMENT, { ...RIDE, increment })));
-      assert.equal(thrown.axis, "increment");
-      assert.equal(thrown.value, increment);
+      const error: IAutoMovieArchetypeError = refusal(rideSwing(swing, PLACEMENT, { ...RIDE, increment }));
+      assert.equal(error.axis, "increment");
+      assert.equal(error.value, increment);
     }
   });
 });

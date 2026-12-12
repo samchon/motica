@@ -44,7 +44,12 @@ export namespace IAutoMovieMotionHumanRepeat {
      * slide's blade): a hand surface or a held prop's point.
      */
     effector?: IAutoMovieMotionHumanEffector;
-    /** How many cycles; a positive whole number. */
+    /**
+     * How many cycles; a positive whole number.
+     *
+     * @exclusiveMinimum 0
+     * @multipleOf 1
+     */
     count: number;
     /** The instant the first cycle starts. */
     start: Instant;

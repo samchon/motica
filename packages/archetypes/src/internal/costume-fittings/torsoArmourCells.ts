@@ -6,7 +6,7 @@ import type { IArmourProfileProfile } from "./IArmourProfileProfile";
 import { boxArmourCell } from "./boxArmourCell";
 
 /**
- * Open torso walls and, for mail, a coarse shirt's hollow sleeves.
+ * Open torso walls, a mail shirt's without its sleeves.
  *
  * Neck/arm openings and the sleeve course use thirds and sixths as explicit
  * coarse authoring topology, not measurements of a historical neckline or body.
@@ -61,25 +61,8 @@ export function torsoArmourCells(
       z - t,
     );
   }
-  if (profile.kind === "mail") {
-    const spread: number = profile.record.x / 2;
-    for (const side of [-1, 1] as const) {
-      const lowX: number = side === -1 ? -spread : x;
-      const highX: number = side === -1 ? -x : spread;
-      panel(`sleeve-${side}-front`, lowX, highX, armpit, y, z - t, z);
-      panel(`sleeve-${side}-back`, lowX, highX, armpit, y, -z, -z + t);
-      panel(`sleeve-${side}-top`, lowX, highX, y - t, y, -z + t, z - t);
-      panel(
-        `sleeve-${side}-bottom`,
-        lowX,
-        highX,
-        armpit,
-        armpit + t,
-        -z + t,
-        z - t,
-      );
-    }
-  }
+  // A shirt's sleeves are left out: one rigid shell on the chest cannot move
+  // them with the arms.
   return cells;
 
   /**

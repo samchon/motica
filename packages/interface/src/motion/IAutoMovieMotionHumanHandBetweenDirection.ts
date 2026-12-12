@@ -9,7 +9,12 @@ export interface IAutoMovieMotionHumanHandBetweenDirection {
     AutoMovieMotionHumanHandAxis,
     AutoMovieMotionHumanHandAxis,
   ];
-  /** How far from the first to the second, in [0, 1]. */
+  /**
+   * How far from the first to the second, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   share: number;
 
   /** Never present: a blend names no single axis. */

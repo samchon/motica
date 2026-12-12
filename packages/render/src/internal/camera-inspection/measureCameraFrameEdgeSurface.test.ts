@@ -10,16 +10,17 @@ test("counts the visible cube's faces and refuses an exhausted triangle budget",
 
   assert.deepEqual(measure(1000), {
     success: true,
-    type: "clear",
-    triangles: 12,
+    value: { type: "clear", triangles: 12 },
   });
   mesh.position.x = 5;
   const cut = measure(1000);
-  assert.ok(cut.success && cut.type === "cut");
-  assert.ok(cut.fraction !== undefined && cut.fraction > 0 && cut.fraction < 1);
+  assert.ok(cut.success && cut.value?.type === "cut");
+  const fraction = cut.value.fraction;
+  assert.ok(fraction !== undefined && fraction > 0 && fraction < 1);
 
   const noBudget = measure(0);
-  assert.ok(!noBudget.success && noBudget.type === "over-budget");
+  assert.ok(!noBudget.success && noBudget.value === null);
+  assert.equal(noBudget.errors[0]?.cause, "over-budget");
 });
 
 test("uses repeated readings when a mesh supplies its own live vertex positions", () => {
@@ -35,8 +36,8 @@ test("uses repeated readings when a mesh supplies its own live vertex positions"
   };
 
   const live = measure(1000);
-  assert.ok(live.success && live.type === "cut");
-  assert.equal(live.triangles, 12);
+  assert.ok(live.success && live.value?.type === "cut");
+  assert.equal(live.value.triangles, 12);
 });
 
 /** A centered 90-degree square camera has a 5-metre half-width at the cube. */

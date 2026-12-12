@@ -6,7 +6,7 @@ import { selectFilmSubject } from "./selectFilmSubject";
 
 /**
  * Build the subject factory a production's `src/subjects.ts` exports. Each
- * key selects that film in any host. The optional verdict reader applies to
+ * key selects that film in any host. The optional readers apply to
  * every film that supplies a human performance.
  */
 export function selectFilmSubjects<VerdictSource>(
@@ -14,6 +14,9 @@ export function selectFilmSubjects<VerdictSource>(
   readVerdicts?: (
     source: VerdictSource,
   ) => IAutoMovieRenderFilmProduction.IVerdicts,
+  readPreparedMotion?: (
+    source: VerdictSource,
+  ) => IAutoMovieRenderFilmProduction.IVerdicts["motionDiagnostics"],
 ): AutoMovieRenderDrawSubjects {
   return (): Readonly<Record<string, IAutoMovieRenderDrawSubject>> =>
     Object.fromEntries(
@@ -21,7 +24,7 @@ export function selectFilmSubjects<VerdictSource>(
         ([name, film]: [string, IAutoMovieRenderFilm<VerdictSource>]): [
           string,
           IAutoMovieRenderDrawSubject,
-        ] => [name, selectFilmSubject(name, film, readVerdicts)],
+        ] => [name, selectFilmSubject(name, film, readVerdicts, readPreparedMotion)],
       ),
     );
 }

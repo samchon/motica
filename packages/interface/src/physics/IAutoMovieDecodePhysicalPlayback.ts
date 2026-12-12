@@ -11,8 +11,7 @@ export namespace IAutoMovieDecodePhysicalPlayback {
    * Every limit is a positive safe integer; frame count includes frame zero and
    * segment count is per frame. decodePhysicalPlayback checks bytes before
    * copying, then checks header frame and segment counts before scanning
-   * records. Exceeding any bound rejects the decode promise; these are caller
-   * limits, not defaults or declared archive sizes.
+   * records. Exceeding any bound produces an archive budget finding.
    */
   export interface IBudget {
     /**
@@ -35,21 +34,14 @@ export namespace IAutoMovieDecodePhysicalPlayback {
   }
 
   /**
-   * Asynchronous admission result carrying an owned archive and its decoded
-   * metadata.
+   * An owned archive and its decoded metadata.
    *
    * Offset addresses the first eight-byte-aligned Float64 record in bytes;
    * header identifies the complete sampled performance. decodePhysicalPlayback
    * copies source bytes and recursively freezes header records; the returned
    * byte array remains mutable and is transferred to the playback reader.
-   * Malformed records, incompatible identity or protocol, bad digest and
-   * exceeded budgets reject the promise; WebCrypto and fatal UTF-8/JSON
-   * decoding errors also propagate.
    */
-  export type IResult = Promise<IResultValue>;
-
-  /** The `IResult`. */
-  export interface IResultValue {
+  export interface IDecoded {
     /**
      * Owned copy of the complete admitted archive; mutable Uint8Array storage
      * must be preserved while a playback reader uses it.

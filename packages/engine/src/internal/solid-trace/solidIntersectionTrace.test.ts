@@ -14,13 +14,16 @@ test("solidIntersectionTrace returns every lean intersection to its first point 
     name: "plane",
     orientation: 1,
     domain: [-100, 100],
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [u, v, 0],
-      u: [1, 0, 0],
-      v: [0, 1, 0],
-      uu: [0, 0, 0],
-      uv: [0, 0, 0],
-      vv: [0, 0, 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [u, v, 0],
+        u: [1, 0, 0],
+        v: [0, 1, 0],
+        uu: [0, 0, 0],
+        uv: [0, 0, 0],
+        vv: [0, 0, 0],
+      },
     }),
   };
   function post(lean: number): IAutoMovieSolidSurface {
@@ -35,16 +38,16 @@ test("solidIntersectionTrace returns every lean intersection to its first point 
       orientation: 1,
       domain: [-100, 100],
       period: 2 * Math.PI,
-      jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => {
+      jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
         const [cv, sv]: [number, number] = [Math.cos(v), Math.sin(v)];
-        return {
+        return { success: true, value: {
           p: turned(r * cv, r * sv, u),
           u: turned(0, 0, 1),
           v: turned(-r * sv, r * cv, 0),
           uu: [0, 0, 0],
           uv: [0, 0, 0],
           vv: turned(-r * cv, -r * sv, 0),
-        };
+        } };
       },
     };
   }

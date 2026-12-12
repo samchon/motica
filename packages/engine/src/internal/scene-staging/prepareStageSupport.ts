@@ -1,7 +1,7 @@
 import type {
   IAutoMoviePreparedSurface,
   IAutoMovieStageSupportWindow,
-  IAutoMovieStagedSetSuccess,
+  IAutoMovieStagedSet,
   IAutoMovieSurface,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -17,7 +17,7 @@ import type { IStageSupportSurface } from "./IStageSupportSurface";
  * queries.
  */
 export function prepareStageSupport(
-  staged: IAutoMovieStagedSetSuccess,
+  staged: IAutoMovieStagedSet,
 ): readonly IStageGround[] {
   if (staged.supports === undefined) return [];
 

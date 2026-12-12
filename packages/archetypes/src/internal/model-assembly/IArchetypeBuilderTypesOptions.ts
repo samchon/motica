@@ -17,6 +17,9 @@ export interface IArchetypeBuilderTypesOptions {
    * Opacity in [0, 1]: zero for an explicitly transparent collision and mass
    * proxy, a value below one for a blended translucent surface such as a
    * lantern's glass globe. The default surface is opaque.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   opacity?: number;
 
@@ -24,6 +27,8 @@ export interface IArchetypeBuilderTypesOptions {
    * The part's density relative to the other parts, positive; 1 when absent.
    * It only shifts the centre of mass and inertia, since the total mass is
    * stated.
+   *
+   * @exclusiveMinimum 0
    */
   density?: number;
 

@@ -2,9 +2,6 @@ import * as THREE from "three";
 
 import type { IFilmKernelTargets } from "./IFilmKernelTargets";
 
-/*
- * The target records `allocateFilmTargets` makes.
- */
 /**
  * The targets of one raster.
  */

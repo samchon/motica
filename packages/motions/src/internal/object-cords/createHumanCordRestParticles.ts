@@ -1,11 +1,13 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanObject,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { sagDirection } from "./create-human-cord-rest-particles/sagDirection";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Sample a two-leg rest cord in world space between endpoints using projected gravity. */
 export function createHumanCordRestParticles(
@@ -14,7 +16,7 @@ export function createHumanCordRestParticles(
   length: number,
   links: number,
   gravity: IAutoMovieVector3,
-): number[] {
+): IAutoMovieResult<number[], IAutoMovieMotionError, null> {
   const chord: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(to, from);
   const distance: number = Math.hypot(chord.x, chord.y, chord.z);
   const precision: number =
@@ -29,13 +31,13 @@ export function createHumanCordRestParticles(
       length,
     );
   if (length <= 0 || distance <= 0 || distance - length > precision)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "span",
       value: id,
       reason: `the starting endpoints must leave a positive span no longer than its ${length} m rest length`,
       fix: "start with distinct endpoints within the declared cord length",
-    });
+    }, 0);
 
   const fraction: number = Math.min(1, distance / length);
   const sag: number =
@@ -64,5 +66,5 @@ export function createHumanCordRestParticles(
     out.push(point.x, point.y, point.z);
   }
   out.push(to.x, to.y, to.z);
-  return out;
+  return { success: true, value: out };
 }

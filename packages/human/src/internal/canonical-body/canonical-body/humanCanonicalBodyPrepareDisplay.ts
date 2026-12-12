@@ -121,8 +121,8 @@ export function humanCanonicalBodyPrepareDisplay(
         }
         out[i] = {
           bone: jointNames[i]!,
-          position: [pz, py, px],
-          rotation: [-wr.z, -wr.y, -wr.x, wr.w],
+          position: { x: pz, y: py, z: px },
+          rotation: { x: -wr.z, y: -wr.y, z: -wr.x, w: wr.w },
         };
       }
       return out;

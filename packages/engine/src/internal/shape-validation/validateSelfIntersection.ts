@@ -4,7 +4,7 @@ import type {
   IAutoMovieCapsuleProxyPair,
   IAutoMovieSkeletonTopology,
   IAutoMovieValidateSelfIntersection,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
@@ -26,7 +26,7 @@ import { validateCapsule } from "./validateCapsule";
  */
 export function validateSelfIntersection(
   props: IAutoMovieValidateSelfIntersection.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   const suppressed: boolean = props.physicsIntent !== undefined;

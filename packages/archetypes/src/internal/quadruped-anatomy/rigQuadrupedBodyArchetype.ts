@@ -82,12 +82,23 @@ export function rigQuadrupedBodyArchetype(
     poll.z + body.head.nose.ahead * h,
   );
 
-  // The hindquarters' rear end is a half-ellipsoid whose rearmost point is the point of buttock.
-  const quarters: IAutoMovieVector3 = AutoMovieEngineVector3.create(
-    0,
-    buttock.y,
-    buttock.z + barrel.halfDepth,
+  // When a full barrel-depth cap would place its centre on the wrong side of
+  // the trunk join, the measured croup bounds the axial cap and its collar.
+  const rear: IAutoMovieVector3 = { x: 0, y: back - barrel.halfDepth, z: -trunk / 2 };
+  if (!(buttock.z < rear.z)) throw new RangeError("The point of buttock must lie behind the trunk join");
+  const shortCroup: boolean = rear.z - buttock.z < barrel.halfDepth;
+  const quarters: IAutoMovieVector3 = shortCroup
+    ? AutoMovieEngineVector3.scale(AutoMovieEngineVector3.add(rear, buttock), 0.5)
+    : { x: 0, y: buttock.y, z: buttock.z + barrel.halfDepth };
+  const quartersCapDepth: number | undefined = shortCroup
+    ? AutoMovieEngineVector3.distance(quarters, buttock)
+    : undefined;
+  const limbs: ReturnType<typeof conformQuadrupedAttachments> = conformQuadrupedAttachments(
+    joints,
+    solidsQuadrupedAttachments({ back, trunk, barrel, quarters, quartersCapDepth }),
+    body.bones.pastern * h,
   );
+  const dock: IAutoMovieVector3 = tailDock();
   const neck: IAutoMovieVector3 = AutoMovieEngineVector3.create(
     0,
     back - body.neck.root * h,
@@ -97,11 +108,7 @@ export function rigQuadrupedBodyArchetype(
   return {
     back,
     trunk,
-    limbs: conformQuadrupedAttachments(
-      joints,
-      solidsQuadrupedAttachments({ back, trunk, barrel, quarters }),
-      body.bones.pastern * h,
-    ),
+    limbs,
     buttock,
     neck,
     neckRadius,
@@ -116,10 +123,36 @@ export function rigQuadrupedBodyArchetype(
     ),
     barrel,
     quarters,
-    dock: AutoMovieEngineVector3.create(
-      0,
-      quarters.y + body.tail.dock * barrel.halfDepth,
-      quarters.z - body.tail.dock * barrel.halfDepth,
-    ),
+    quartersCapDepth,
+    dock,
   };
+
+  /** The tail follows the croup's rearward axis and its dorsal semi-axis. */
+  function tailDock(): IAutoMovieVector3 {
+    const drop: number = body.tail.dock * barrel.halfDepth;
+    if (quartersCapDepth === undefined)
+      return { x: 0, y: quarters.y + drop, z: quarters.z - drop };
+    const axis: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(buttock, quarters);
+    const uy: number = axis.y / quartersCapDepth;
+    const uz: number = axis.z / quartersCapDepth;
+    // The measured dock height is relative to the standing hip. The
+    // provisional buttock predates the digit cylinder’s sole clearance.
+    const y: number = limbs.leftHind[0]!.y + drop;
+    const dy: number = y - quarters.y;
+    // Intersect the authored tail-base height with the sagittal cap ellipse.
+    const a: number = (uz / quartersCapDepth) ** 2 + (uy / barrel.halfDepth) ** 2;
+    const b: number = dy * uy * uz * (1 / quartersCapDepth ** 2 - 1 / barrel.halfDepth ** 2);
+    const c: number = (dy * uy / quartersCapDepth) ** 2 + (dy * uz / barrel.halfDepth) ** 2 - 1;
+    const discriminant: number = b * b - a * c;
+    if (discriminant >= 0) {
+      const dz: number = (-b - Math.sqrt(discriminant)) / a;
+      if (dy * uy + dz * uz >= 0) return { x: 0, y, z: quarters.z + dz };
+    }
+    const upward: IAutoMovieVector3 = { x: 0, y: -uz, z: uy };
+    return AutoMovieEngineVector3.addScaled(
+      AutoMovieEngineVector3.addScaled(quarters, axis, body.tail.dock),
+      upward,
+      drop,
+    );
+  }
 }

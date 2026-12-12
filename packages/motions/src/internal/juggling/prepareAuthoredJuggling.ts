@@ -1,32 +1,38 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedCuts,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { AutoMovieMotionHumanJuggling } from "../../exercise/AutoMovieMotionHumanJuggling";
 
 /** Prepare the entry and toss windows on the authored clock. */
 export function prepareAuthoredJuggling(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanJuggling.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { prepare, perform, ...pattern }: AutoMovieMotionHumanJuggling.IParams = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "prepare" | "juggling" | "end" | "relax"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "prepare", length: prepare, fixed: true, event: false },
       { name: "juggling", length: perform, fixed: true, event: false },
     ],
     names: { end: "relax" },
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "prepare" | "juggling" | "end" | "relax"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "juggle",
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -39,10 +45,10 @@ export function prepareAuthoredJuggling(
     ],
     decisive: "relax",
     interrupts: CUTS,
-  });
+  }), timing);
 }
 
-const CUTS: IAutoMovieMotionHumanPreparedCuts = AutoMovieMotionHumanCut.table({
+const CUTS: IAutoMovieMotionHumanPreparedCuts = defineHumanCuts({
   rows: [
     { target: "stand", window: "fromRelax", blend: "smooth" },
     { target: "juggle", window: "fromRelax", blend: "smooth" },

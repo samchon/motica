@@ -1,15 +1,19 @@
-import assert from "node:assert/strict";
-import { test } from "vitest";
-import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -89,13 +93,13 @@ test("reads the moving rigid bar once for each bilateral placement", async () =>
       return reader;
     },
   };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "settle" | "support"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "settle", length: 0.5, fixed: true },
       { name: "support", length: 1, fixed: true },
     ],
-  });
-  const plan = planHumanHang(context, {
+  }));
+  const plan = requireMotionValue(planHumanHang(context, {
     phases,
     stances: [{
       time: "support",
@@ -104,7 +108,7 @@ test("reads the moving rigid bar once for each bilateral placement", async () =>
         target: { type: "site", entity: SUBJECT, site: side },
       })),
     }],
-  });
+  }));
 
   const preparationReads = calls.slice();
   assert.deepEqual(plan.contacts.map(({ support }) => support), [
@@ -157,14 +161,14 @@ test("binds independently moving apparatus sites and never reads their parent's 
     frame(): never {
       throw new Error("Articulated sites supply their own world frames");
     },
-    prepareSite(name) {
+    prepareSite(name: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> {
       binding.push(name);
-      return (film): IAutoMovieRigidTransform => {
+      return (film: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
         sampled.push([name, film]);
-        return {
+        return { success: true, value: {
           position: { x: name === "left" ? film : -film, y: 2, z: 6 },
           rotation: name === "left" ? IDENTITY : TURN_Z,
-        };
+        } };
       };
     },
   };
@@ -217,7 +221,9 @@ function hold(
   context: IAutoMovieMotionHumanActionContext,
   site: string,
 ): (t: number) => IAutoMovieRigidTransform {
-  return prepareReferenceFrameAt(context, { target: { type: "site", entity: SUBJECT, site } });
+  const read: ReturnType<typeof prepareReferenceFrameAt> =
+    prepareReferenceFrameAt(context, { target: { type: "site", entity: SUBJECT, site } });
+  return (t: number): IAutoMovieRigidTransform => requireMotionValue(read(t));
 }
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3, tolerance: number = 1e-12): void {

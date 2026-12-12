@@ -22,12 +22,15 @@ function shot(id: string): IAutoMovieCompiledShotSource {
 describe("prepareActorPose", (): void => {
   test("summarizes the found actor's root and joint count", (): void => {
     const read = prepareActorPose(new Map([["one", shot("one")]]), "hero", undefined);
-    assert.deepEqual(read(1), { shot: "one", actor: "hero", held: true, rootX: 1, rootY: 2, rootZ: 3, jointCount: 2 });
+    assert.deepEqual(read(1), { success: true, value: { shot: "one", actor: "hero", held: true, rootX: 1, rootY: 2, rootZ: 3, jointCount: 2 } });
   });
 
   test("passes the shot choice to the actor search", (): void => {
     const shots = new Map([["one", shot("one")], ["two", shot("two")]]);
-    assert.equal(prepareActorPose(shots, "hero", "two")(0).shot, "two");
-    assert.throws(() => prepareActorPose(shots, "hero", undefined), /appears in multiple compiled shots/);
+    assert.equal(prepareActorPose(shots, "hero", "two")(0).value?.shot, "two");
+    const rejected = prepareActorPose(shots, "hero", undefined)(0);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /appears in multiple compiled shots/);
   });
 });

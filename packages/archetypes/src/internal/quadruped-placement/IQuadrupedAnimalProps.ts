@@ -34,6 +34,8 @@ export interface IQuadrupedAnimalProps<Id extends string> {
    * Coarse proportions, with any unknown physical fields left absent.
    */
   body: AutoMovieArchetypeQuadrupedBody.IBody;
+  /** Neutral rig prepared from the admitted body dimensions. */
+  rig: AutoMovieArchetypeQuadrupedBody.IRig;
   /**
    * Add the species' identifying parts and authored tack to this model.
    */

@@ -19,11 +19,11 @@ import type {
   IAutoMovieDrawingOpeningMark,
   IAutoMovieDrawingPoint,
   IAutoMovieDrawingRange,
-  IAutoMovieDrawingSchedule,
   IAutoMovieDrawingScheduleBox,
   IAutoMovieDrawingToSvg,
   IAutoMovieDrawingTriangle,
   IAutoMovieDrawingView,
+  IAutoMovieGeometryError,
   IAutoMovieHalfSpacePlane,
   IAutoMovieMeasureQuantities,
   IAutoMovieModel,
@@ -35,6 +35,7 @@ import type {
   IAutoMovieOpeningProfile,
   IAutoMoviePlanarPoint,
   IAutoMovieQuantityReport,
+  IAutoMovieResult,
   IAutoMovieSectionDrawingSpaces,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -519,8 +520,8 @@ export namespace AutoMovieEngineDrawing {
    * keeps its first sorted member's placement and names only a bounded member
    * prefix.
    *
-   * An invalid design throws. Report gaps and hash the canonical JSON of the
-   * other fields with SHA-256.
+   * Invalid designs return their original admission findings. Report gaps
+   * and hash the canonical JSON of the other fields with SHA-256.
    *
    * @param props.environment Design the schedule is derived from.
    * @param props.subject What to schedule.
@@ -528,7 +529,7 @@ export namespace AutoMovieEngineDrawing {
    */
   export function deriveAutoMovieDrawingSchedule(
     props: IAutoMovieDeriveDrawingSchedule.IProps,
-  ): IAutoMovieDrawingSchedule {
+  ): IAutoMovieDeriveDrawingSchedule.IResult {
     return deriveDrawingSchedule(props);
   }
   /**
@@ -696,8 +697,8 @@ export namespace AutoMovieEngineDrawing {
   /**
    * Ear-clip a simple planar ring into counter-clockwise index triples.
    *
-   * Accept either winding. A ring with fewer than three corners or without one
-   * unambiguous region throws.
+   * Accept either winding. Reports a finding when the ring has too few corners
+   * or lacks one unambiguous interior.
    *
    * @param polygon Simple ring in a planar frame, either winding.
    * @returns `n - 2` triples of indices into `polygon`, each wound
@@ -705,7 +706,7 @@ export namespace AutoMovieEngineDrawing {
    */
   export function triangulateAutoMoviePolygon(
     polygon: readonly IAutoMoviePlanarPoint[],
-  ): Array<[number, number, number]> {
+  ): IAutoMovieResult<[number, number, number][], IAutoMovieGeometryError, null> {
     return triangulatePolygon(polygon);
   }
 }

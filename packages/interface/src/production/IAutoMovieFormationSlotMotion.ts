@@ -33,6 +33,8 @@ export interface IAutoMovieFormationSlotMotion {
    *
    * Several slots share one cue when the same thing happens to each of them at
    * the same time; a member that needs its own timing gets its own cue.
+   *
+   * @minItems 1
    */
   slots: number[];
 

@@ -87,14 +87,12 @@ export namespace AutoMovieArchetypeHighJump {
    * @param params The kind, `highJump` when absent, and any dimension the
    *   author fixes; `height` is the bar's.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The apparatus.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band,
-   *   or one only the other kind has.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeHighJump.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHighJump.Affordance,
     AutoMovieArchetypeHighJump.Dimension
   > {

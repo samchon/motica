@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanCrossAnkleOverKnee,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSeatedHeelBounce,
   IAutoMovieMotionHumanSit,
 } from "@automovie/interface";
@@ -31,19 +30,31 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
     push?: "thighs" | "armrests";
   }
 
-  /** A shift along the current seat with named cue seconds. */
+  /**
+   * A shift along the current seat. Each cue second the author leaves out
+   * comes from the body's measured slide (`AutoMovieMotionHumanBase.measureScoot`).
+   */
   export interface IShift extends Omit<
     IAutoMovieMotionHumanBase.IScoot,
     "phases" | "times"
   > {
-    /** The second the hips lift. */
-    seatOff: number;
+    /**
+     * The second the hips have unweighted. When absent, the slide's
+     * unweighting share of its seconds, so the slide starts as the act does.
+     */
+    seatOff?: number;
 
-    /** The second the hips reseat. */
-    seatContact: number;
+    /**
+     * The second the hips reseat. When absent, `seatOff` plus the slide's
+     * seconds between its two seat events.
+     */
+    seatContact?: number;
 
-    /** The whole action's seconds, including any hold on the seat. */
-    seconds: number;
+    /**
+     * The whole action's seconds, including any hold on the seat. When
+     * absent, the act ends as the slide does, with the seat bearing fully.
+     */
+    seconds?: number;
   }
 
   /**
@@ -60,7 +71,7 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    *
    * @param context The entered performer, seat and seated posture options.
    * @returns Seat and limb supports on the fitted clock, ending seated.
-   * @throws {AutoMovieMotionHumanRefusal} When the seat is too low or out of
+   * @throws {Error} When the seat is too low or out of
    *   reach, the entry faces too far aside, a requested lean lacks a backrest,
    *   or the hold cannot accommodate the requested leg posture.
    * @see https://doi.org/10.1016/0021-9290(90)90005-N
@@ -68,7 +79,7 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    */
   export function sit(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSit.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsSit> {
     return seatedTransitionsSit(context);
   }
 
@@ -86,14 +97,14 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    *
    * @param context The performer, seat, optional carrier and seated hold.
    * @returns The fitted seat transfer, ending seated.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link sit}, or for a mount
+   * @throws {Error} As {@link sit}, or for a mount
    *   started on a side the seat excludes.
    * @see https://doi.org/10.1016/j.tvjl.2007.03.025
    * @mechanics delegated
    */
   export function sitCarried(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSit.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsSitCarried> {
     return seatedTransitionsSitCarried(context);
   }
 
@@ -105,31 +116,33 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    *
    * @param context The seated entry, push preference and authored seconds.
    * @returns The prepared seat release and standing stance.
-   * @throws {AutoMovieMotionHumanRefusal} For invalid timing, unavailable
+   * @throws {Error} For invalid timing, unavailable
    *   hand supports, or a seat that needs a dismount.
    * @mechanics delegated
    */
   export function rise(
     context: IAutoMovieMotionHumanActionContext<IRise>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsRise> {
     return seatedTransitionsRise(context);
   }
 
   /**
    * Shift one place along the current stationary seat.
    *
-   * Follow the authored `seatOff` and `seatContact` cues. The decisive
+   * Follow the authored `seatOff` and `seatContact` cues. Each cue the author
+   * leaves out, and the act's seconds, come from the slide this body takes
+   * for the distance (`AutoMovieMotionHumanBase.measureScoot`). The decisive
    * `seatContact` opens a cut into another shift or rise.
    *
-   * @param context The seated entry, shift direction and authored seconds.
+   * @param context The seated entry, shift direction and any authored seconds.
    * @returns The prepared shift and reseated stance.
-   * @throws {AutoMovieMotionHumanRefusal} For invalid timing, a moving seat,
+   * @throws {Error} For invalid timing, a moving seat,
    *   or a shift beyond the reach of the feet.
    * @mechanics delegated
    */
   export function shift(
     context: IAutoMovieMotionHumanActionContext<IShift>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsShift> {
     return seatedTransitionsShift(context);
   }
 
@@ -137,20 +150,22 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    * Rest one ankle across the other knee and return it to the floor.
    *
    * Start seated with both feet on the ground. The seat and the opposite
-   * foot keep their supports. `ankleContact` begins the hold, `ankleRelease`
+   * foot keep their supports. The fitted leg remains inside its clinical hip
+   * and knee limits and clears the other leg and named stationary chair solids.
+   * `ankleContact` begins the hold, `ankleRelease`
    * starts the return, and `footDown` opens the cuts into a rise or a repeat.
    * The lift and return each use a provisional 0.85 s at normal tempo.
    *
    * @param context The seated entry, raised side and authored hold seconds.
    * @returns The prepared cross and return, ending on the entered seat.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible seat or entry,
+   * @throws {Error} For an incompatible seat or entry,
    *   an unreachable knee or sweep, or an invalid hold or travel time.
    * @see https://doi.org/10.1186/s12891-021-04487-z
    * @mechanics delegated
    */
   export function crossAnkleOverKnee(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrossAnkleOverKnee>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsCrossAnkleOverKnee> {
     return seatedTransitionsCrossAnkleOverKnee(context);
   }
 
@@ -164,14 +179,14 @@ export namespace AutoMovieMotionHumanSeatedTransitions {
    *
    * @param context The seated entry, foot, count, cadence and rocker angle.
    * @returns The prepared beats and their retained seat and foot supports.
-   * @throws {AutoMovieMotionHumanRefusal} For a missing or moving seat,
+   * @throws {Error} For a missing or moving seat,
    *   unplanted feet, invalid timing, or an unreachable rocker angle.
    * @see https://doi.org/10.1038/s41598-019-43824-0
    * @mechanics delegated
    */
   export function seatedHeelBounce(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSeatedHeelBounce>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof seatedTransitionsSeatedHeelBounce> {
     return seatedTransitionsSeatedHeelBounce(context);
   }
 }

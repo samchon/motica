@@ -140,6 +140,8 @@ export namespace IAutoMovieMotionHumanMeeting {
     hands: readonly [IClaspHand, IClaspHand];
     /** Whether to close the digits around the other hand. */
     close: boolean;
+    /** Keep the authored finger directions when the shared meeting has fitted them. */
+    fixedAttitude?: boolean;
   }
 
   /** The first hand's fitted wrist and fingers, with its pair's clearance. */
@@ -468,10 +470,18 @@ export namespace IAutoMovieMotionHumanMeeting {
     /** Seconds the follower's steps lag the leader's, 0 or more. */
     delay: number;
 
-    /** The spring's natural frequency, hertz, positive. */
+    /**
+     * The spring's natural frequency, hertz, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     frequency: number;
 
-    /** The spring's damping ratio, positive; 1 is critical. */
+    /**
+     * The spring's damping ratio, positive; 1 is critical.
+     *
+     * @exclusiveMinimum 0
+     */
     damping: number;
   }
 
@@ -516,7 +526,9 @@ export namespace IAutoMovieMotionHumanMeeting {
      * The follower's own complete straight walk, fitted to its own entry and
      * placed on its action clock starting at `start`, before the lag is added.
      * Its toe-offs and heel strikes must match the leader's relative gait
-     * schedule. When absent, the follower reuses the walk of the same rig.
+     * schedule: plan it with the leader's lead foot and `entrain` set to the
+     * leader's walk (`IAutoMovieMotionHumanStep.IMeasureLocomote`). When
+     * absent, the follower reuses the walk of the same rig.
      */
     walk?: IAutoMovieMotionHumanPreparedPart;
   }

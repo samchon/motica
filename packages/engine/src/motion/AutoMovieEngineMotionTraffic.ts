@@ -1,9 +1,11 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
+
 
 import { prepareMotionTraffic } from "../internal/traffic-motion/prepareMotionTraffic";
 import type { AutoMovieEngineMotionPath } from "./AutoMovieEngineMotionPath";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Vehicles on a street that follow the one ahead, change lanes and obey
@@ -22,10 +24,18 @@ export namespace AutoMovieEngineMotionTraffic {
     /** Its centreline, in the way of travel. */
     path: AutoMovieEngineMotionPath.IPrepared;
 
-    /** Its width, metres, positive. */
+    /**
+     * Its width, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
 
-    /** Its speed limit, metres per second, positive. */
+    /**
+     * Its speed limit, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     limit: number;
 
     /** The lane to its left it may change to, run in the same direction. */
@@ -55,10 +65,18 @@ export namespace AutoMovieEngineMotionTraffic {
     /** The film second it enters. */
     start: number;
 
-    /** Front to rear, metres, positive. */
+    /**
+     * Front to rear, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
-    /** Its width, metres, positive. */
+    /**
+     * Its width, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
 
     /** The lanes it takes at successive forks. Omitted choices take the first. */
@@ -73,16 +91,32 @@ export namespace AutoMovieEngineMotionTraffic {
 
   /** Car-following and lane-change figures. */
   export interface IDriver {
-    /** The time gap kept, seconds, positive. */
+    /**
+     * The time gap kept, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     headway: number;
 
-    /** The least standing gap, metres, positive. */
+    /**
+     * The least standing gap, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gap: number;
 
-    /** The greatest acceleration, metres per second squared, positive. */
+    /**
+     * The greatest acceleration, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     acceleration: number;
 
-    /** The comfortable braking, metres per second squared, positive. */
+    /**
+     * The comfortable braking, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     braking: number;
 
     /** How much the others' slowing weighs in a lane change, 0 to 1. */
@@ -94,7 +128,11 @@ export namespace AutoMovieEngineMotionTraffic {
     /** The hardest braking a change may force, metres per second squared. */
     safe: number;
 
-    /** Seconds a lane change takes, positive. */
+    /**
+     * Seconds a lane change takes, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     change: number;
   }
 
@@ -232,9 +270,7 @@ export namespace AutoMovieEngineMotionTraffic {
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IDrive[]>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareMotionTraffic(props, DRIVER);
+  ): IAutoMovieResult<IDrive[], IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareMotionTraffic(props, DRIVER));
   }
 }

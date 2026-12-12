@@ -1,8 +1,9 @@
 import type { IAutoMovieEntity } from "../entity/IAutoMovieEntity";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieMotionEntityPlan } from "./IAutoMovieMotionEntityPlan";
 import type { IAutoMovieMotionProfile } from "./IAutoMovieMotionProfile";
-import type { IAutoMovieMotionTrajectoryFailure } from "./IAutoMovieMotionTrajectoryFailure";
 
 /**
  * Data contracts of the prop laws (`AutoMovieMotionProp`): an entity's own
@@ -42,15 +43,13 @@ export namespace IAutoMovieMotionProp {
     launch?: number;
   }
 
-  /** A planned movement. */
-  export interface ISuccess<Link extends string = string> {
-    /** Marks the planned result, as against a refusal. */
-    success: true;
-
-    /** The plan. */
-    plan: IAutoMovieMotionEntityPlan<Link>;
+  /** A prop motion finding with the originating condition. */
+  export interface IError<Cause extends string = string> extends IAutoMovieMotionError {
+    /** Constraint reported by the motion's owner. */
+    readonly cause: Cause;
   }
 
-  /** Why the movement cannot be planned; the trajectory's failure's fields. */
-  export type IFailure = IAutoMovieMotionTrajectoryFailure;
+  /** Planned articulation or the available motion and its findings. */
+  export type IArticulateResult<Link extends string = string> =
+    IAutoMovieResult<IAutoMovieMotionEntityPlan<Link>, IError<"track" | "pose">>;
 }

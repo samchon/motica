@@ -2,6 +2,8 @@ import type {
   IAutoMovieFontGlyph,
   IAutoMovieFontKerning,
   IAutoMovieLayoutText,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { FIT } from "./FIT";
@@ -10,22 +12,37 @@ import { codePointName } from "./codePointName";
 
 export function layoutText(
   props: IAutoMovieLayoutText.IProps,
-): IAutoMovieLayoutText.IResult {
+): IAutoMovieResult<IAutoMovieLayoutText.IResult, IAutoMovieConstraintError, null> {
+  function finding(
+    kind: "range" | "type",
+    field: string,
+    value: unknown,
+    expected: string,
+    reason: string,
+    fix: string,
+  ): IAutoMovieConstraintError {
+    return { domain: "constraint", kind, severity: "error", path: `$input.${field}`, value, expected, reason, fix };
+  }
+  const errors: IAutoMovieConstraintError[] = [];
   const { font, box }: IAutoMovieLayoutText.IProps = props;
   const lineHeight: number = props.lineHeight ?? 1;
   const align: "start" | "center" | "end" = props.align ?? "start";
-  for (const [label, value] of [
-    ["text size", props.size],
-    ["box width", box.width],
-    ["box height", box.height],
-    ["line height", lineHeight],
+  for (const [field, label, value] of [
+    ["size", "text size", props.size],
+    ["box.width", "box width", box.width],
+    ["box.height", "box height", box.height],
+    ["lineHeight", "line height", lineHeight],
   ] as const)
     if (value <= 0)
-      throw new Error(`Text ${label} must be positive, not ${value}`);
+      errors.push(finding("range", field, value, `A positive ${label}`,
+        `Text ${label} must be positive, not ${value}`,
+        `Use a positive ${label}.`));
   if (align !== "start" && align !== "center" && align !== "end")
-    throw new Error(
+    errors.push(finding("type", "align", align, "Start, center or end",
       `Text align must be start, center or end, not ${String(align)}`,
-    );
+      "Choose one of the declared text alignments.",
+    ));
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const scale: number = props.size / font.unitsPerEm;
 
   const glyphs: Map<number, IAutoMovieFontGlyph> = new Map(
@@ -52,16 +69,19 @@ export function layoutText(
   // Every code point must be drawable before anything is set.
   const paragraphs: number[][] = props.text
     .split("\n")
-    .map((paragraph: string): number[] =>
-      [...paragraph].map((character: string): number => {
+    .map((paragraph: string, line: number): number[] =>
+      [...paragraph].map((character: string, column: number): number => {
         const codePoint: number = character.codePointAt(0)!;
         if (!glyphs.has(codePoint))
-          throw new Error(
+          errors.push(finding("type", "text", { character, codePoint, line, column },
+            "A glyph for each authored code point",
             `The font maps no glyph to ${codePointName(codePoint)}; it is never substituted`,
-          );
+            "Choose a font covering this code point or replace the character.",
+          ));
         return codePoint;
       }),
     );
+  if (errors.length !== 0) return { success: false, value: null, errors };
 
   // Width in metres of a run of code points, kerning between neighbours.
   function width(run: readonly number[]): number {
@@ -75,7 +95,7 @@ export function layoutText(
 
   // Greedy wrap: break before the character that overflows, at the last space.
   const lines: number[][] = [];
-  for (const paragraph of paragraphs) {
+  for (const [paragraphIndex, paragraph] of paragraphs.entries()) {
     let line: number[] = [];
     let measured: number = 0;
     for (const codePoint of paragraph) {
@@ -87,17 +107,27 @@ export function layoutText(
       line.push(codePoint);
       if (measured <= box.width + FIT) continue;
       const space: number = line.lastIndexOf(SPACE);
-      if (space < 0)
-        throw new Error(
-          `The word "${String.fromCodePoint(...line)}" is wider than the ${box.width} m box`,
-        );
+      if (space < 0) {
+        const word: string = String.fromCodePoint(...line);
+        return { success: false, value: null, errors: [finding("range", "text",
+          { word, width: measured, paragraph: paragraphIndex },
+          `A word at most ${box.width} m wide`,
+          `The word "${word}" is wider than the ${box.width} m box`,
+          "Use a wider box, a smaller font size or a shorter word.",
+        )] };
+      }
       lines.push(line.slice(0, space));
       line = line.slice(space + 1);
       measured = width(line);
-      if (measured > box.width + FIT)
-        throw new Error(
-          `The word "${String.fromCodePoint(...line)}" is wider than the ${box.width} m box`,
-        );
+      if (measured > box.width + FIT) {
+        const word: string = String.fromCodePoint(...line);
+        return { success: false, value: null, errors: [finding("range", "text",
+          { word, width: measured, paragraph: paragraphIndex },
+          `A word at most ${box.width} m wide`,
+          `The word "${word}" is wider than the ${box.width} m box`,
+          "Use a wider box, a smaller font size or a shorter word.",
+        )] };
+      }
     }
     lines.push(line);
   }
@@ -108,9 +138,12 @@ export function layoutText(
   const bottom: number =
     first - (lines.length - 1) * pitch + font.descender * scale;
   if (bottom < -FIT)
-    throw new Error(
+    return { success: false, value: null, errors: [finding("range", "text",
+      { lines: lines.length, height: box.height - bottom },
+      `Lines requiring at most ${box.height} m of height`,
       `The text's ${lines.length} lines need ${box.height - bottom} m and overflow the ${box.height} m box height`,
-    );
+      "Increase the box height or reduce the font size, line spacing, or line count.",
+    )] };
 
   const placed: IAutoMovieLayoutText.IGlyph[] = [];
   const set: IAutoMovieLayoutText.ILine[] = lines.map(
@@ -133,5 +166,5 @@ export function layoutText(
       return { width: lineWidth, baseline };
     },
   );
-  return { glyphs: placed, lines: set, scale };
+  return { success: true, value: { glyphs: placed, lines: set, scale } };
 }

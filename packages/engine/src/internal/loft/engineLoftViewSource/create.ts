@@ -10,32 +10,29 @@ import type {
   IAutoMovieViewPartTop,
 } from "@automovie/interface";
 
+import { readViewOutlineError } from "../../curve/engineViewOutline/readViewOutlineError";
 import { curve } from "./curve";
 import { group } from "./group";
 
 /**
  * Build the loft view source of a part's outlines.
  *
- * Returns `null` for a girth-fullness part. Failed outlines are collected as
- * diagnostics.
+ * Returns `null` for a girth-fullness part. Collect independent outline failures.
  */
 export function create(
   part: IAutoMovieLoftViewSource.IInput,
 ): IAutoMovieLoftViewSource.IResult | null {
   if (part.fullness.kind === "girth") return null;
-  const diagnostics: IAutoMovieViewOutline.IFailure[] = [];
+  const findings: IAutoMovieViewOutline.IError[] = [];
   const first: number | undefined = part.stations[0];
   const last: number | undefined = part.stations[part.stations.length - 1];
   if (first === undefined || last === undefined || last <= first)
     return {
-      source: null,
-      diagnostics: [
-        {
-          contract: "outline",
-          detail:
-            "The view source has no increasing declared station interval.",
-        },
-      ],
+      success: false,
+      value: null,
+      errors: [readViewOutlineError("outline", "$input.stations", part.stations,
+        "The view source has no increasing declared station interval.",
+      )],
     };
   const ends: IAutoMovieViewOutline.IEnds = {};
   if (part.pole === "bottom" || part.pole === "both") ends.bottom = first;
@@ -50,25 +47,29 @@ export function create(
     part.front.positive,
     ends,
     "front positive",
-    diagnostics,
+    findings,
+    "$input.front.positive",
   );
   const medial: IAutoMovieViewOutline.IOutline | null = curve(
     part.front.negative,
     ends,
     "front negative",
-    diagnostics,
+    findings,
+    "$input.front.negative",
   );
   const ahead: IAutoMovieViewOutline.IOutline | null = curve(
     part.side.positive,
     ends,
     "side positive",
-    diagnostics,
+    findings,
+    "$input.side.positive",
   );
   const behind: IAutoMovieViewOutline.IOutline | null = curve(
     part.side.negative,
     ends,
     "side negative",
-    diagnostics,
+    findings,
+    "$input.side.negative",
   );
   const extents: AutoMovieLoftViewSourceOutlines | null =
     lateral === null || medial === null || ahead === null || behind === null
@@ -82,23 +83,25 @@ export function create(
       fullness.shoulders,
       {},
       "top shoulder",
-      diagnostics,
+      findings,
+      "$input.fullness.shoulders",
     );
     // A touch offset and a split's point are chart coordinates of the section like the extents, so at a pole they close in the same pole
     // parameter and every coordinate of a cap section falls together; an angle or a shoulder is no length and keeps its own parameter.
     const touch: AutoMovieLoftViewSourceOutlines | null =
       fullness.touch === undefined
         ? null
-        : group(fullness.touch, ends, "touch", diagnostics);
+        : group(fullness.touch, ends, "touch", findings, "$input.fullness.touch");
     function admit(
       split: IAutoMovieViewPart.ISplit,
       name: string,
+      path: string,
     ): AutoMovieLoftViewSourceSplit | null {
       const parts: (IAutoMovieViewOutline.IOutline | null)[] = [
-        curve(split.u, ends, `${name} u`, diagnostics),
-        curve(split.v, ends, `${name} v`, diagnostics),
-        curve(split.angle, {}, `${name} angle`, diagnostics),
-        curve(split.shoulder, {}, `${name} shoulder`, diagnostics),
+        curve(split.u, ends, `${name} u`, findings, `${path}.u`),
+        curve(split.v, ends, `${name} v`, findings, `${path}.v`),
+        curve(split.angle, {}, `${name} angle`, findings, `${path}.angle`),
+        curve(split.shoulder, {}, `${name} shoulder`, findings, `${path}.shoulder`),
       ];
       return parts.some(
         (p: IAutoMovieViewOutline.IOutline | null): boolean => p === null,
@@ -114,7 +117,7 @@ export function create(
               split: IAutoMovieViewPart.ISplit,
               q: number,
             ): AutoMovieLoftViewSourceSplit | null =>
-              admit(split, `split ${q}`),
+              admit(split, `split ${q}`, `$input.fullness.splits[${q}]`),
           );
     const pieces: (AutoMovieLoftViewSourceSplit | null)[][] | null =
       fullness.pieces === undefined
@@ -129,17 +132,17 @@ export function create(
                   split: IAutoMovieViewPart.ISplit,
                   j: number,
                 ): AutoMovieLoftViewSourceSplit | null =>
-                  admit(split, `quarter ${q} point ${j}`),
+                  admit(split, `quarter ${q} point ${j}`, `$input.fullness.pieces[${q}][${j}]`),
               ),
           );
     const both: boolean =
       fullness.splits !== undefined && fullness.pieces !== undefined;
     if (both)
-      diagnostics.push({
-        contract: "outline",
-        detail:
-          "A top fullness declares both one split per quarter and a split list per quarter; it declares one of them.",
-      });
+      findings.push(readViewOutlineError("outline", "$input.fullness", ["splits", "pieces"],
+        "A top fullness declares both one split per quarter and a split list per quarter; it declares one of them.",
+      ));
+    if (pieces !== null && pieces.length !== 4)
+      findings.push(readViewOutlineError("outline", "$input.fullness.pieces", pieces.length, "A top fullness split list needs four quarters."));
     const failed: boolean =
       both ||
       shoulders === null ||
@@ -182,20 +185,31 @@ export function create(
       fullness.shoulder,
       {},
       "shoulder",
-      diagnostics,
+      findings,
+      "$input.fullness.shoulder",
     );
     const departures: AutoMovieLoftViewSourceOutlines | null =
       fullness.departures === undefined
         ? null
-        : group(fullness.departures, {}, "departure", diagnostics);
+        : group(fullness.departures, {}, "departure", findings, "$input.fullness.departures");
     admitted =
       owner === null ||
       (fullness.departures !== undefined && departures === null)
         ? null
         : { kind: "shoulder", owner, departures };
   }
+  const warnings: IAutoMovieViewOutline.IError[] = findings.filter(
+    (finding: IAutoMovieViewOutline.IError): boolean => finding.severity === "warning",
+  );
   if (extents === null || admitted === null)
-    return { source: null, diagnostics };
+    return {
+      success: false,
+      value: null,
+      errors: findings.filter(
+        (finding: IAutoMovieViewOutline.IError): boolean => finding.severity === "error",
+      ),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   const tips: number[] = [ends.bottom, ends.top].flatMap(
     (s: number | undefined): number[] => (s === undefined ? [] : [s]),
   );
@@ -222,13 +236,14 @@ export function create(
       })
     : [];
   return {
-    source: {
+    success: true,
+    ...(warnings.length === 0 ? {} : { warnings }),
+    value: {
       kind: "view",
       extents,
       fullness: admitted,
       domain: [first, last],
       caps,
     },
-    diagnostics,
   };
 }

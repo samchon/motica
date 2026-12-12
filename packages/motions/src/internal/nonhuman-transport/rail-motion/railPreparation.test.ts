@@ -39,11 +39,11 @@ test("gives the first offending endpoint and the available head range", () => {
     [6, 15, "run.to", 15],
   ] as const) {
     const refusal = tripRange(trip(from, to, false), 3);
-    assert.equal(refusal?.type, "head");
+    assert.equal(refusal?.cause, "head");
     assert.equal(refusal?.axis, axis);
     assert.equal(refusal?.value, value);
     assert.deepEqual(refusal?.feasible, {
-      type: "range",
+      kind: "range",
       minimum: 3,
       maximum: 12,
       unit: "m",

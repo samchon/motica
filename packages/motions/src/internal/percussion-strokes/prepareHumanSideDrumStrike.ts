@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSideDrumStrike,
 } from "@automovie/interface";
 
@@ -13,7 +12,7 @@ import { prepareHumanPercussionStroke } from "./prepareHumanPercussionStroke";
  */
 export function prepareHumanSideDrumStrike(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSideDrumStrike>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanPercussionStroke> {
   const { drum, hand, stick }: IAutoMovieMotionHumanSideDrumStrike =
     context.params;
   return prepareHumanPercussionStroke(

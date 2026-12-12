@@ -6,9 +6,11 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
+import { admitLapSupport } from "./admitLapSupport";
 import { prepareLap } from "./prepareLap";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { ILap } from "./ILap";
 
 describe("prepareLap", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -38,8 +40,8 @@ describe("prepareLap", async () => {
       ],
     });
     const host = seatedContext.performer("host");
-    const readLap = prepareLap(host, "host");
-    const lap = readLap(host.prepareBones()(0));
+    const readLap: ReturnType<typeof prepareLap> = prepareLap(host);
+    const lap: ILap = requireMotionValue(admitLapSupport("host", readLap(host.prepareBones()(0)), body.measure.thigh, 0));
 
     assert.ok(nclose(lap.frame.position.z, 0, 1e-4));
     assert.ok(lap.frame.position.x > 0.1);
@@ -55,11 +57,10 @@ describe("prepareLap", async () => {
       ],
     });
     const standingHost = standingContext.performer("standingHost");
-    const readStanding = prepareLap(standingHost, "standingHost");
-    assert.throws(
-      () => readStanding(standingHost.prepareBones()(0)),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "partner",
-    );
+    const readStanding: ReturnType<typeof prepareLap> = prepareLap(standingHost);
+    const absent: ReturnType<typeof admitLapSupport> = admitLapSupport("standingHost", readStanding(standingHost.prepareBones()(0)), body.measure.thigh, 4);
+    assert.ok(!absent.success);
+    assert.equal(absent.errors[0]!.axis, "partner");
+    assert.equal(absent.errors[0]!.location?.filmTime, 4);
   });
 });

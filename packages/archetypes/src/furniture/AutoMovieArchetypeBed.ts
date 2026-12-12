@@ -20,14 +20,13 @@ export namespace AutoMovieArchetypeBed {
    *   loose mattress accepts `size`. The ID defaults to `bed`.
    * @param seed Numeric seed for free dimensions and the loose mattress size.
    *   Omit it for band midpoints and a single loose mattress.
-   * @returns Geometry and the selected variant's local contact frames.
-   * @throws {AutoMovieArchetypeRefusal} If the kind, size or a fixed dimension
-   *   is inadmissible for the selected construction.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeBed.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBed.Affordance,
     AutoMovieArchetypeBed.Dimension
   > {

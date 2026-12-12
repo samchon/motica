@@ -47,6 +47,12 @@ export namespace AutoMovieArchetypeSphericalBall {
   > {
     /** The sport profile. Omission selects football. */
     kind?: Kind;
+
+    /** The authored normal restitution for the staged contact pair, 0 to 1. */
+    restitution?: number;
+
+    /** The authored rolling resistance coefficient on the staged ground, 0 to 1. */
+    rolling?: number;
   }
 
   /**
@@ -59,14 +65,13 @@ export namespace AutoMovieArchetypeSphericalBall {
    *   their bands. Omission selects football.
    * @param seed The seed for free dimensions. The band midpoints apply without
    *   a seed.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The ball and its local contacts, or independent findings for its
+   *   profile, dimensions and authored contact coefficients.
    */
   export function create(
     params: AutoMovieArchetypeSphericalBall.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSphericalBall.Affordance,
     AutoMovieArchetypeSphericalBall.Dimension
   > {

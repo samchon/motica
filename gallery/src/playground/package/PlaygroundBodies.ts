@@ -1,4 +1,7 @@
-import { AutoMovieHumanCanonicalBody } from "@automovie/human";
+import {
+  AutoMovieHumanBodyAnatomy,
+  AutoMovieHumanCanonicalBody,
+} from "@automovie/human";
 import type {
   IAutoMovieHumanCanonicalBody,
   IAutoMovieMotionHumanBody,
@@ -10,7 +13,9 @@ import { PLAYGROUND_BODIES } from "../data/PLAYGROUND_BODIES";
 /**
  * The prepared bodies of the playground: each person of `PLAYGROUND_BODIES` as
  * the canonical body `@automovie/human` builds and the body
- * `@automovie/motions` performs with.
+ * `@automovie/motions` performs with, made as a production makes it: from the
+ * canonical body's rig, profile and anthropometry and the person's sex, which
+ * the laws measured by sex read.
  *
  * Preparing a body takes about two seconds, so each is prepared once, when a
  * composition first names it, and kept for the life of the page.
@@ -27,6 +32,11 @@ export namespace PlaygroundBodies {
 
   const prepared: Map<string, IPrepared> = new Map();
 
+  /** Whether the installed playground declares this body. */
+  export function has(id: string): boolean {
+    return Object.hasOwn(PLAYGROUND_BODIES, id);
+  }
+
   /**
    * The prepared body of an id.
    *
@@ -38,11 +48,11 @@ export namespace PlaygroundBodies {
     const known: IPrepared | undefined = prepared.get(id);
     if (known !== undefined) return known;
 
-    const entry: PLAYGROUND_BODIES.IEntry | undefined = PLAYGROUND_BODIES[id];
-    if (entry === undefined)
+    if (!has(id))
       throw new Error(
         `No body is named ${id}; the playground has ${Object.keys(PLAYGROUND_BODIES).join(", ")}`,
       );
+    const entry: PLAYGROUND_BODIES.IEntry = PLAYGROUND_BODIES[id]!;
 
     const canonical: IAutoMovieHumanCanonicalBody.IBody =
       AutoMovieHumanCanonicalBody.prepare(entry.parameters, {
@@ -54,6 +64,8 @@ export namespace PlaygroundBodies {
       body: AutoMovieMotionHumanBody.create(
         canonical.skeleton,
         canonical.profile,
+        canonical.anthropometry,
+        AutoMovieHumanBodyAnatomy.sexOf(entry.parameters),
       ),
     };
     prepared.set(id, made);

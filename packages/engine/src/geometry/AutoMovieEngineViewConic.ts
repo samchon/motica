@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConicFieldJet,
+  IAutoMovieGeometryError,
   IAutoMoviePolarSector,
+  IAutoMovieResult,
   IAutoMovieViewConic,
 } from "@automovie/interface";
 
@@ -39,16 +41,11 @@ export namespace AutoMovieEngineViewConic {
     return implementation.radius(curve, phi);
   }
 
-  /**
-   * Same native radial value without requesting phase derivatives.
-   *
-   * @throws Error for a failed curve, a phase without an admitted ray or a
-   *   nonpositive radius.
-   */
+  /** Read the native radial value without computing phase derivatives. */
   export function value(
     curve: IAutoMovieViewConic.ICurve,
     phi: number,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return implementation.value(curve, phi);
   }
 

@@ -5,7 +5,7 @@ import { badHumanFrameBeyondClearance } from "./badHumanFrameBeyondClearance";
 describe("badHumanFrameBeyondClearance", () => {
   test("offers the landing room left after one foot length as the clearance range", () => {
     const failure = badHumanFrameBeyondClearance(0.5, 0.3);
-    assert.equal(failure.success, false);
+    assert.equal(failure.kind, "reach");
     assert.equal(failure.value, 0.5);
     assert.deepEqual(failure.feasible, { kind: "range", minimum: 0, maximum: 0.3, unit: "m" });
     assert.ok(failure.reason.includes("0.3 m"));

@@ -7,6 +7,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import type { LongImplementDrawGroundToolBuilt } from "./LongImplementDrawGroundToolBuilt";
 import { groundToolLongImplementDraw } from "./groundToolLongImplementDraw";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -24,7 +25,7 @@ const HEAD = { width: 0.25, height: 0.3, depth: 0.03, color: "#6f7378", density:
 const SHAFT = { radius: 0.017, top: 1.1 };
 
 function tool() {
-  const { builder } = prepareLongImplementDraw<"shovel", LongImplementDrawGroundToolBuilt>("shovel", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareLongImplementDraw<"shovel", LongImplementDrawGroundToolBuilt>("shovel", {}, 1));
   groundToolLongImplementDraw(builder, HEAD, SHAFT);
   return builder.build(2.5);
 }

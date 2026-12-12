@@ -1,12 +1,15 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createBagArchetype } from "./createBagArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Kind = "suitcase" | "briefcase" | "toolbox" | "handbag" | "duffel";
-type Bag = ReturnType<typeof createBagArchetype>;
+type Bag = Extract<ReturnType<typeof createBagArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 const ATTACHE: string = "Samsonite and Rimowa attaches";
 const STANLEY: string = "Stanley STST1-75520";
@@ -16,7 +19,7 @@ const TNF: string = "The North Face Base Camp Duffel M";
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 
 function bag(kind: Kind, seed: number): Bag {
-  return createBagArchetype({ kind }, seed);
+  return requireArchetypeFixture(createBagArchetype({ kind }, seed));
 }
 
 /** The body part's size along one axis. */

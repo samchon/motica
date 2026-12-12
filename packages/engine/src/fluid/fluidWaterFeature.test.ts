@@ -4,7 +4,7 @@ import { describe, it } from "vitest";
 import type {
   AutoMovieViolationKind,
   IAutoMovieFluidDomain,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieWaterFeature,
 } from "@automovie/interface";
 
@@ -32,12 +32,12 @@ function waterFeature(overrides: Partial<IAutoMovieWaterFeature> = {}): IAutoMov
 }
 
 /** Validate the default feature against one domain in an environment. */
-function bind(domain: IAutoMovieFluidDomain, environment = basinEnvironment()): IAutoMovieValidation {
+function bind(domain: IAutoMovieFluidDomain, environment = basinEnvironment()): IAutoMovieConstraintValidation {
   return AutoMovieEngineFluid.validateWaterFeatures({ environment, features: [waterFeature()], domains: [domain] });
 }
 
 /** Assert each expected violation kind is reported at its path. */
-function reports(result: IAutoMovieValidation, expected: [AutoMovieViolationKind, string][]): void {
+function reports(result: IAutoMovieConstraintValidation, expected: [AutoMovieViolationKind, string][]): void {
   for (const [kind, path] of expected) assert.ok(hasViolation(result, kind, path), `${kind} at ${path}`);
 }
 
@@ -106,7 +106,7 @@ describe("AutoMovieEngineFluid.validateWaterFeatures", () => {
     // 1 s * sqrt(8 * 2) * sqrt(1/0.25 + 1/0.25) = 4 sqrt(8), one past the limit of 1.
     assert.ok(!unstable.success);
     assert.ok(
-      unstable.violations.some(
+      unstable.errors.some(
         (item): boolean =>
           item.path === "$input.domains[0].solver.fixedStepSeconds" &&
           item.kind === "range" &&

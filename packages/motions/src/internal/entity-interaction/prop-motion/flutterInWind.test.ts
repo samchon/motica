@@ -12,8 +12,9 @@ describe("flutterInWind", () => {
       const mean: IAutoMovieVector3 = { x, y: 0, z: 0 };
       const result = flutterInWind({ entity: ENTITY, motion: MOTION, wind: { mean } });
       const reference = flutter({ entity: ENTITY, motion: { ...MOTION, wind: (): IAutoMovieVector3 => ({ ...mean }) } });
-      if (!result.success) throw new Error(result.fix);
-      if (!reference.success) throw new Error(reference.fix);
+      if (!result.success) throw new Error(result.errors[0]!.fix);
+      if (!reference.success) throw new Error(reference.errors[0]!.fix);
+      assert.ok(result.value !== null && reference.value !== null);
       const plan = result.value;
       assert.equal(plan.entity, ENTITY);
       assert.equal(plan.start, 9);
@@ -35,14 +36,14 @@ describe("flutterInWind", () => {
     });
     assert.equal(gusty.success, false);
     if (!gusty.success) {
-      assert.equal(gusty.type, "gusts");
-      assert.equal(gusty.axis, "gusts.length");
+      assert.equal(gusty.errors[0]!.cause, "gusts");
+      assert.equal(gusty.errors[0]!.axis, "gusts.length");
     }
     const grounded = flutterInWind({ entity: ENTITY, motion: { ...MOTION, ground: MOTION.from.position.y }, wind: { mean } });
     assert.equal(grounded.success, false);
     if (!grounded.success) {
-      assert.equal(grounded.type, "ground");
-      assert.equal(grounded.axis, "ground");
+      assert.equal(grounded.errors[0]?.cause, "ground");
+      assert.equal(grounded.errors[0]?.axis, "ground");
     }
   });
 });

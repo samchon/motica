@@ -7,6 +7,8 @@ import {
   type IAutoMovieCreateSupportSectionQuery,
   type IAutoMovieDisplaceSurface,
   type IAutoMovieEvaluateSupportSection,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   type IAutoMovieExtrudeProfile,
   type IAutoMovieFeatureEdgeDistance,
   type IAutoMovieFitSubdivisionDomain,
@@ -128,7 +130,7 @@ import { intersectConvexPolygons as intersectConvexPolygonsImplementation } from
 import { planarCross as planarCrossImplementation } from "../internal/planar-intersection/planarCross";
 import { planarSegmentsMeet as planarSegmentsMeetImplementation } from "../internal/planar-intersection/planarSegmentsMeet";
 import { pointInPlanarRing as pointInPlanarRingImplementation } from "../internal/planar-intersection/pointInPlanarRing";
-import { realizeGeometry as realizeGeometryImplementation } from "../internal/primitive-meshing/realizeGeometry";
+import { realizeGeometryResult as realizeGeometryImplementation } from "../internal/primitive-meshing/realizeGeometryResult";
 import { tessellate as tessellateImplementation } from "../internal/primitive-meshing/tessellate";
 import { tessellateSurface as tessellateSurfaceImplementation } from "../internal/primitive-meshing/tessellateSurface";
 import { tessellateToMesh as tessellateToMeshImplementation } from "../internal/primitive-meshing/tessellateToMesh";
@@ -203,7 +205,11 @@ export namespace AutoMovieEngineGeometry {
    */
   export function admitBicubicAtlas(
     input: IAutoMovieBicubicAtlasGeometry,
-  ): IAutoMovieAdmitBicubicAtlas.IResult {
+  ): IAutoMovieResult<
+    IAutoMovieAdmitBicubicAtlas.IResult,
+    IAutoMovieGeometryError,
+    IAutoMovieAdmitBicubicAtlas.IResult | null
+  > {
     return admitBicubicAtlasImplementation(input);
   }
 
@@ -410,7 +416,7 @@ export namespace AutoMovieEngineGeometry {
    */
   export function createEllipticLoftAtlas(
     input: IAutoMovieCreateEllipticLoftAtlas.IInput,
-  ): IAutoMovieCreateEllipticLoftAtlas.IResult {
+  ): IAutoMovieResult<IAutoMovieCreateEllipticLoftAtlas.IResult, IAutoMovieGeometryError, null> {
     return createEllipticLoftAtlasImplementation(input);
   }
 
@@ -480,7 +486,7 @@ export namespace AutoMovieEngineGeometry {
   export function createMeshDepthSampler(
     mesh: IAutoMovieMesh,
     axis: "x" | "y" | "z",
-  ): IAutoMovieCreateMeshDepthSampler.IResult {
+  ): IAutoMovieCreateMeshDepthSampler.Sample {
     return createMeshDepthSamplerImplementation(mesh, axis);
   }
 
@@ -558,14 +564,13 @@ export namespace AutoMovieEngineGeometry {
    *
    * @param mesh Resident mesh, copied into the selected representation.
    * @param representation Source coordinates or Float32 coordinates.
-   * @returns Full separation and early decision reads.
-   * @throws Error for malformed geometry, unrepresentable Float32 coordinates,
-   *   negative clearance or budget, or exhausted required work.
+   * @returns Full separation and early decision reads, or the first resident
+   *   geometry or Float32 representation finding.
    */
   export function createMeshSeparationQuery(
     mesh: IAutoMovieMesh,
     representation: "source" | "float32" = "source",
-  ): IAutoMovieMeshSeparationQuery {
+  ): IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null> {
     return buildMeshSeparation(mesh, representation);
   }
 
@@ -583,7 +588,11 @@ export namespace AutoMovieEngineGeometry {
     vertexCount: number,
     indices: readonly number[],
     representation: "source" | "float32" = "source",
-  ): (positions: readonly number[]) => IAutoMovieMeshSeparationQuery {
+  ): IAutoMovieResult<
+    (positions: readonly number[]) => IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null>,
+    IAutoMovieGeometryError,
+    null
+  > {
     return bindMeshSeparation(vertexCount, indices, representation);
   }
 
@@ -629,7 +638,7 @@ export namespace AutoMovieEngineGeometry {
    */
   export function createSupportSectionQuery(
     input: IAutoMovieCreateSupportSectionQuery.IInput,
-  ): IAutoMovieCreateSupportSectionQuery.IResult {
+  ): IAutoMovieCreateSupportSectionQuery.Query {
     return createSupportSectionQueryImplementation(input);
   }
 
@@ -645,7 +654,7 @@ export namespace AutoMovieEngineGeometry {
    */
   export function evaluateSupportSection(
     input: IAutoMovieEvaluateSupportSection.IInput,
-  ): IAutoMovieEvaluateSupportSection.IResult {
+  ): IAutoMovieResult<IAutoMovieEvaluateSupportSection.IResult, IAutoMovieGeometryError, null> {
     return evaluateSupportSectionImplementation(input);
   }
 
@@ -972,7 +981,11 @@ export namespace AutoMovieEngineGeometry {
   export function realizeBicubicAtlas64(
     input: IAutoMovieBicubicAtlasGeometry,
     options: IAutoMovieRealizeBicubicAtlas64.IOptions = {},
-  ): IAutoMovieRealizeBicubicAtlas64.IResult {
+  ): IAutoMovieResult<
+    IAutoMovieRealizeBicubicAtlas64.IResult,
+    IAutoMovieGeometryError,
+    IAutoMovieRealizeBicubicAtlas64.IResult | null
+  > {
     return realizeBicubicAtlas64Implementation(input, options);
   }
 
@@ -980,22 +993,21 @@ export namespace AutoMovieEngineGeometry {
    * Resolve a geometry recipe to its mesh and processing diagnostics.
    *
    * Mesh input is returned by reference. A primitive produces fresh arrays and
-   * follows the dimension rule in {@link tessellate}. The default `display` mode
-   * returns the retained mesh of a partially processed bicubic atlas. Use
-   * `complete` to require a fully processed atlas. Completion describes recipe
-   * processing.
+   * follows the dimension rule in {@link tessellate}. Partial atlas processing
+   * reports its findings with the retained mesh, when one exists.
    *
    * @param geometry The mesh, primitive or atlas recipe to resolve.
-   * @param requirement Atlas processing requirement, defaulting to `display`.
-   * @returns The mesh, processing completion and diagnostics.
-   * @throws Error for an invalid primitive, unknown recipe or incomplete atlas
-   *   requested in `complete` mode.
+   * @returns The mesh and its processing findings.
+   * @throws Error for an invalid primitive or unknown recipe.
    */
   export function realizeGeometry(
     geometry: IAutoMovieGeometry,
-    requirement: "complete" | "display" = "display",
-  ): IAutoMovieRealizeGeometry.IResult {
-    return realizeGeometryImplementation(geometry, requirement);
+  ): IAutoMovieResult<
+    IAutoMovieRealizeGeometry.IResult,
+    IAutoMovieGeometryError,
+    IAutoMovieRealizeGeometry.IResult | null
+  > {
+    return realizeGeometryImplementation(geometry);
   }
 
   /**
@@ -1044,7 +1056,7 @@ export namespace AutoMovieEngineGeometry {
    */
   export function selectTriangleRegion(
     props: IAutoMovieSelectTriangleRegion.IProps,
-  ): number[] {
+  ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
     return selectTriangleRegionImplementation(props);
   }
 
@@ -1678,9 +1690,12 @@ export namespace AutoMovieEngineGeometry {
    * @param props.depth Wall thickness along Z in metres.
    * @param props.openings Rectangles to cut, in wall-local metres from the
    *   bottom-left corner.
-   * @returns A closed mesh with flat normals and no UVs.
+   * @returns A closed mesh with flat normals and no UVs, or a layout finding
+   *   with no mesh.
    */
-  export function buildWall(props: IAutoMovieBuildWall.IProps): IAutoMovieMesh {
+  export function buildWall(
+    props: IAutoMovieBuildWall.IProps,
+  ): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
     return buildWallImplementation(props);
   }
 

@@ -4,6 +4,7 @@ import type { IWalkTempoClock } from "./IWalkTempoClock";
 import type { IWalkTempoPlan } from "./IWalkTempoPlan";
 import { retimeWalk } from "./retimeWalk";
 import { walkTempoEntrainment } from "./walkTempoEntrainment";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const SPAN: number = 1.25;
 const AMPLITUDE: number = 2 * (1 / SPAN - 1);
@@ -18,13 +19,14 @@ function integrated(u: number): number {
 
 /** A walk clock whose two maps count their calls. */
 function countedClock(): { clock: IWalkTempoClock; calls: { forward: number; inverse: number } } {
-  const clock: IWalkTempoClock = walkTempoEntrainment(
+  const clock: IWalkTempoClock = requireMotionValue(walkTempoEntrainment(
+    { subject: "walker", offset: 0 },
     [
       { time: 1, side: "left" },
       { time: 2, side: "right" },
     ],
     [START, LAST],
-  )!;
+  ))!;
   const calls = { forward: 0, inverse: 0 };
   return {
     calls,

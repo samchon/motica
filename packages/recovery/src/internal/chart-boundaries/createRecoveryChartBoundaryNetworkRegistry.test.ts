@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryChartBoundaryNetwork } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryChartBoundary } from "./createRecoveryChartBoundary";
 import { createRecoveryChartBoundaryNetworkRegistry } from "./createRecoveryChartBoundaryNetworkRegistry";
 
@@ -28,7 +29,7 @@ describe("createRecoveryChartBoundaryNetworkRegistry", (): void => {
   }
 
   test("registers each physical key once with its observed point", (): void => {
-    const context = createRecoveryChartBoundaryNetworkRegistry(network());
+    const context = requireRecoveryValue(createRecoveryChartBoundaryNetworkRegistry(network()));
     assert.deepEqual([...context.points.keys()].sort(), ["a", "b", "c", "d", "e", "f"]);
     assert.deepEqual(context.points.get("c"), [4, 4, 0]);
     assert.equal(context.maximumPointChange, 0);
@@ -37,14 +38,16 @@ describe("createRecoveryChartBoundaryNetworkRegistry", (): void => {
 
   test("refuses a key observed at two points, an unnamed key and a reversed side path", (): void => {
     const moved: IAutoMovieRecoveryChartBoundaryNetwork.IInputChart = { ...right, verticesMm: [[4, 0, 0], [8, 0, 0], [8, 4, 0], [4, 5, 0]] };
-    assert.throws(() => createRecoveryChartBoundaryNetworkRegistry(network([left, moved])), /conflicting points/u);
-    assert.throws(
-      () => createRecoveryChartBoundaryNetworkRegistry(network([{ ...left, physicalKeys: ["a", "", "c", "d"] }])),
-      /must be named/u,
-    );
-    assert.throws(
-      () => createRecoveryChartBoundaryNetworkRegistry(network([{ ...left, sides: [[0, 1], [1, 2], [3, 2], [0, 9]] }])),
-      /ordered point path/u,
-    );
+    const cases: [IAutoMovieRecoveryChartBoundaryNetwork.IInputChart[], RegExp][] = [
+      [[left, moved], /conflicting points/u],
+      [[{ ...left, physicalKeys: ["a", "", "c", "d"] }], /must be named/u],
+      [[{ ...left, sides: [[0, 1], [1, 2], [3, 2], [0, 9]] }], /ordered point path/u],
+    ];
+    for (const [charts, reason] of cases) {
+      const result = createRecoveryChartBoundaryNetworkRegistry(network(charts));
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.match(result.errors[0]!.reason, reason);
+    }
   });
 });

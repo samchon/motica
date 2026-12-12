@@ -6,11 +6,11 @@ import type { IAutoMovieArticulatedRigReader, IAutoMovieEntity, IAutoMovieMotion
 import { fixtureEntities } from "../../test/motions/fixtureEntities";
 import { articulate as propArticulate } from "./articulate";
 import { AutoMovieArchetypeCanoe, AutoMovieArchetypeCanoePaddle, AutoMovieArchetypeDinghy, AutoMovieArchetypeKayak, AutoMovieArchetypeKayakPaddle } from "@automovie/archetypes";
-import { AutoMovieMotionHumanAquaticCrew, AutoMovieMotionHumanRefusal } from "../../../index";
-import { captureRefusal } from "../../test/motions/captureRefusal";
+import { AutoMovieMotionHumanAquaticCrew } from "../../../index";
 import { motionHumanBody } from "../../test/human/motionHumanBody";
 import { vehicleEntities } from "../../test/motions/vehicleEntities";
 import { drive as vehicleDrive } from "../../nonhuman-transport/vehicle-motion/drive";
+import { requireArchetypeFixture } from "../../test/requireArchetypeFixture";
 
 /** Assert a condition, naming the check. */
 function predicate(title: string, condition: boolean): void {
@@ -116,12 +116,14 @@ describe("entity prop articulate", () => {
       const theta: number = door.pose(seconds).travels.leaf!;
       const travels: (number | undefined)[] = [];
       travels[leafSlot] = theta;
-      const leaf: IAutoMovieTransform = leafDemand.read(
+      const positioned: IAutoMovieArticulatedRigReader.IScalarResult = leafDemand.read(
         undefined,
         undefined,
         travels,
         [leafSlot],
-      )[leafSlot]!;
+      );
+      assert.ok(positioned.success);
+      const leaf: IAutoMovieTransform = positioned.value[leafSlot]!;
       const turned: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
         leaf.rotation,
         panel.transform.position,
@@ -178,7 +180,7 @@ describe("entity prop articulate", () => {
     );
 
     // 4. Refusals.
-    const gap: IAutoMovieMotionProp.ISuccess | IAutoMovieMotionProp.IFailure =
+    const gap: IAutoMovieMotionProp.IArticulateResult =
       propArticulate({
         entity,
         placement: fixtureEntities.ORIGIN,
@@ -189,9 +191,9 @@ describe("entity prop articulate", () => {
       });
     predicate(
       "a track away from the last value is refused",
-      !gap.success && gap.axis === "tracks[1].profile",
+      !gap.success && gap.errors[0]!.axis === "tracks[1].profile",
     );
-    const overlap: IAutoMovieMotionProp.ISuccess | IAutoMovieMotionProp.IFailure =
+    const overlap: IAutoMovieMotionProp.IArticulateResult =
       propArticulate({
         entity,
         placement: fixtureEntities.ORIGIN,
@@ -202,7 +204,7 @@ describe("entity prop articulate", () => {
       });
     predicate(
       "an overlapping track is refused",
-      !overlap.success && overlap.axis === "tracks[1].profile.start",
+      !overlap.success && overlap.errors[0]!.axis === "tracks[1].profile.start",
     );
 
     // 5. A locked door.
@@ -215,7 +217,7 @@ describe("entity prop articulate", () => {
       start: 1,
       end: 2.5,
     };
-    const forced: IAutoMovieMotionProp.ISuccess | IAutoMovieMotionProp.IFailure =
+    const forced: IAutoMovieMotionProp.IArticulateResult =
       propArticulate({
         entity: locked,
         placement: fixtureEntities.ORIGIN,
@@ -224,12 +226,11 @@ describe("entity prop articulate", () => {
     predicate(
       "a locked leaf does not swing",
       !forced.success &&
-        forced.axis === "tracks" &&
-        forced.reason.includes("locked"),
+        forced.errors[0]!.axis === "tracks" &&
+        forced.errors[0]!.reason.includes("locked"),
     );
     const unlocked:
-      | IAutoMovieMotionProp.ISuccess
-      | IAutoMovieMotionProp.IFailure = propArticulate({
+      IAutoMovieMotionProp.IArticulateResult = propArticulate({
       entity: locked,
       placement: fixtureEntities.ORIGIN,
       tracks: [
@@ -241,7 +242,7 @@ describe("entity prop articulate", () => {
       ],
     });
     predicate("unlocked first, it swings", unlocked.success);
-    const beyond: IAutoMovieMotionProp.ISuccess | IAutoMovieMotionProp.IFailure =
+    const beyond: IAutoMovieMotionProp.IArticulateResult =
       propArticulate({
         entity: fixtureEntities.door(),
         placement: fixtureEntities.ORIGIN,
@@ -261,7 +262,7 @@ describe("entity prop articulate", () => {
       });
     predicate(
       "a swing past the hinge is refused",
-      !beyond.success && beyond.axis === "tracks",
+      !beyond.success && beyond.errors[0]!.axis === "tracks",
     );
   });
 
@@ -271,13 +272,12 @@ describe("entity prop articulate", () => {
     props: IAutoMovieMotionProp.IArticulateProps<"frame" | "leaf">,
   ): IAutoMovieMotionEntityPlan<"frame" | "leaf"> {
     const result:
-      | IAutoMovieMotionProp.ISuccess<"frame" | "leaf">
-      | IAutoMovieMotionProp.IFailure = propArticulate(props);
+      IAutoMovieMotionProp.IArticulateResult<"frame" | "leaf"> = propArticulate(props);
     if (!result.success)
       throw new Error(
-        `the movement is refused: ${result.axis}: ${result.reason}`,
+        `the movement is refused: ${result.errors[0]!.axis}: ${result.errors[0]!.reason}`,
       );
-    return result.plan;
+    return result.value;
   }
 });
 
@@ -329,8 +329,9 @@ describe("sport aquatic crew closeout", () => {
       placement: { offset: 7, scale: 1.5 },
     };
     for (const stroke of [1, 4]) {
-      const prepared: IAutoMovieMotionHumanAquaticCrew.IPrepared =
-        AutoMovieMotionHumanAquaticCrew.prepareScull({ ...props, stroke });
+      const result = AutoMovieMotionHumanAquaticCrew.prepareScull({ ...props, stroke });
+      if (!result.success) throw new Error(result.errors[0]!.reason);
+      const prepared = result.value;
       // Two metres at one metre per second. At 30 strokes/min the drive
       // lasts 49 percent of each cycle.
       const start: number = 2 + 2 * stroke;
@@ -343,7 +344,9 @@ describe("sport aquatic crew closeout", () => {
       for (const driving of [true, false, true]) {
         const local: number = start + (driving ? 0.49 : 1.49);
         const film: number = 7 + 1.5 * local;
-        const frame = prepared.at(film);
+        const placed: ReturnType<typeof prepared.at> = prepared.at(film);
+        assert.ok(placed.success);
+        const frame: typeof placed.value = placed.value;
         const root: IAutoMovieRigidTransform = read.root(local);
         const distance: number = local - 2;
         const turn: number = Math.max(0, distance - 6) / 4;
@@ -403,21 +406,18 @@ describe("sport aquatic crew closeout", () => {
         }
       }
     }
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanAquaticCrew.prepareScull({
-          ...props,
-          crew: {
-            ...crew,
-            stroke: { ...crew.stroke, performer: crew.bow.performer },
-          },
-        }),
-    );
+    const refusal = AutoMovieMotionHumanAquaticCrew.prepareScull({
+      ...props,
+      crew: {
+        ...crew,
+        stroke: { ...crew.stroke, performer: crew.bow.performer },
+      },
+    });
+    const finding = refusal.success ? undefined : refusal.errors[0];
     equals(
       "crew stations cannot share a performer",
-      [refusal?.kind, refusal?.axis, refusal?.value],
-      ["participant", "crew.stroke", "bowRower"],
+      [refusal.success, refusal.value, finding?.kind, finding?.path, finding?.value],
+      [false, null, "participant", "crew.stroke", "bowRower"],
     );
   }
 
@@ -432,8 +432,8 @@ describe("sport aquatic crew closeout", () => {
    *    course, with two opposing working ends on its paddle.
    */
   function paddleEquipment(): void {
-    const canoe = AutoMovieArchetypeCanoe.create({ id: "canoe" }, 7);
-    const kayak = AutoMovieArchetypeKayak.create({ id: "kayak" }, 7);
+    const canoe = requireArchetypeFixture(AutoMovieArchetypeCanoe.create({ id: "canoe" }, 7));
+    const kayak = requireArchetypeFixture(AutoMovieArchetypeKayak.create({ id: "kayak" }, 7));
     const course = vehicleEntities.plan({
       start: { x: 2, z: 3, heading: 0 },
       legs: [{ kind: "turn", radius: 4, angle: 90 }],
@@ -478,8 +478,8 @@ describe("sport aquatic crew closeout", () => {
         left(end).position.z < seat(end).position.z &&
         right(end).position.z > seat(end).position.z,
     );
-    const single = AutoMovieArchetypeCanoePaddle.create({}, 7);
-    const double = AutoMovieArchetypeKayakPaddle.create({}, 7);
+    const single = requireArchetypeFixture(AutoMovieArchetypeCanoePaddle.create({}, 7));
+    const double = requireArchetypeFixture(AutoMovieArchetypeKayakPaddle.create({}, 7));
     equals(
       "one blade and two distinct grips on the canoe paddle",
       single.affordances.map(({ id }) => id).sort((a, b) => a.localeCompare(b)),
@@ -504,7 +504,7 @@ describe("sport aquatic crew closeout", () => {
    *    same hull. Scrubbing across the branch point preserves its neutral pose.
    */
   function dinghyControls(): void {
-    const dinghy = AutoMovieArchetypeDinghy.create({ id: "dinghy" }, 7);
+    const dinghy = requireArchetypeFixture(AutoMovieArchetypeDinghy.create({ id: "dinghy" }, 7));
     const entity = AutoMovieEngineEntity.fromModel(dinghy);
     const placement: IAutoMovieRigidTransform = {
       position: { x: 2, y: 0.1, z: 4 },
@@ -542,8 +542,8 @@ describe("sport aquatic crew closeout", () => {
           },
         ]),
       });
-      if (!result.success) throw new Error(result.reason);
-      return AutoMovieEngineEntity.prepareReader(result.plan);
+      if (!result.success) throw new Error(result.errors[0]!.reason);
+      return AutoMovieEngineEntity.prepareReader(result.value);
     }
     const crossed: IAutoMovieMotionEntityReader = plan(false);
     const returned: IAutoMovieMotionEntityReader = plan(true);
@@ -733,8 +733,8 @@ describe("sport aquatic crew closeout", () => {
   ): IAutoMovieMotionEntityPlan<Link> {
     const result: IAutoMovieMotionVehicleDrive.IResult<Link> =
       vehicleDrive({ entity, trajectory, vehicle });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /** A level rigid frame before hull placement. */

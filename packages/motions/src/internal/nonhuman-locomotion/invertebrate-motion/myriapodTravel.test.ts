@@ -64,12 +64,18 @@ describe("myriapodTravel", () => {
     const base = travel(() => 0.5, [[], [PAIRS[0]!], [PAIRS[1]!]], { lag: 0.875 });
     const short = myriapodTravel({ ...base, segments: [{ link: "long", length: 1.125, pairs: [] }] });
     assert.ok(!short.success);
-    assert.deepEqual([short.type, short.axis], ["length", "path"]);
-    assert.ok(short.feasible?.type === "range");
-    assert.equal(short.feasible.minimum, 1.125);
+    const span = short.errors.find(({ cause }) => cause === "length");
+    assert.ok(span?.feasible?.kind === "range");
+    assert.equal(span.axis, "path");
+    assert.equal(span.feasible.minimum, 1.125);
+    assert.ok(short.errors.some(({ path }) => path === "$input.segments"));
+    assert.equal(short.value, null);
     const duty = myriapodTravel({ ...base, stride: { ...base.stride, duty: 0 } });
     assert.ok(!duty.success);
-    assert.deepEqual([duty.type, duty.axis], ["duty", "duty"]);
+    assert.deepEqual(duty.errors.map(({ cause, path }) => [cause, path]), [["duty", "$input.stride.duty"]]);
+    assert.ok(duty.value !== null && duty.value.body !== null);
+    assert.equal(duty.value.stride, null);
+    assert.equal(duty.value.body.at(2).length, base.segments.length);
   });
 });
 

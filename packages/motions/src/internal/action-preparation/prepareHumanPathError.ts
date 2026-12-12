@@ -1,20 +1,8 @@
-import {
-  AutoMovieEngineFilmTolerance,
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineVector3,
-  type AutoMovieEngineMotionKeyCurve,
-} from "@automovie/engine";
-import type {
-  IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
-  IAutoMovieVector3,
-} from "@automovie/interface";
+import type { IAutoMovieRigidTransform } from "@automovie/interface";
 
-import { prepareReadPreparedRotation } from "../prepared-track-sampling/prepareReadPreparedRotation";
-import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import type { IHumanPathKey } from "../prepared-tracks/IHumanPathKey";
-import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { prepareKeyHumanPath } from "../prepared-tracks/prepareKeyHumanPath";
+import { prepareHumanPathDeviation } from "./prepareHumanPathDeviation";
 
 /**
  * How far the curves the evaluator reads through a rigid path's keys lie from
@@ -28,50 +16,7 @@ export function prepareHumanPathError(
   const key: (times: readonly number[]) => IHumanPathKey[] =
     prepareKeyHumanPath(path, stops);
   return (times: readonly number[]): ((t: number) => number) => {
-    const keys: readonly IHumanPathKey[] = key(times);
-    const position: (t: number) => IAutoMovieVector3 =
-      prepareReadPreparedVector(
-        prepareHumanCurve({
-          type: "vector",
-          keys: keys.map(
-            ({
-              type,
-              time,
-              point,
-            }: IHumanPathKey): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
-              type,
-              time,
-              value: point,
-            }),
-          ),
-        }),
-      );
-    const rotation: (t: number) => IAutoMovieQuaternion =
-      prepareReadPreparedRotation(
-        prepareHumanCurve({
-          type: "rotation",
-          keys: keys.map(
-            ({
-              type,
-              time,
-              rotation,
-            }: IHumanPathKey): AutoMovieEngineMotionKeyCurve.IRotationKey => ({
-              type,
-              time,
-              value: rotation,
-            }),
-          ),
-        }),
-      );
-    return (t: number): number => {
-      const read: IAutoMovieRigidTransform = path(t);
-      return Math.max(
-        AutoMovieEngineVector3.distance(position(t), read.position) /
-          AutoMovieEngineFilmTolerance.REFINEMENT,
-        (AutoMovieEngineQuaternion.angle(rotation(t), read.rotation) * 180) /
-          Math.PI /
-          AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE,
-      );
-    };
+    const deviation: ReturnType<typeof prepareHumanPathDeviation> = prepareHumanPathDeviation(key(times));
+    return (t: number): number => deviation(t, path(t));
   };
 }

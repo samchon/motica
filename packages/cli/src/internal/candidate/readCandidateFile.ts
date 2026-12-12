@@ -3,6 +3,7 @@ import path from "node:path";
 
 import type { IAutoMovieCliCandidateRecord } from "../../candidate/IAutoMovieCliCandidateRecord";
 import { hashFile } from "../file/hashFile";
+import { parseJsonFile } from "../file/parseJsonFile";
 import { isProductionCheckPathWithin } from "../production/imports/isProductionCheckPathWithin";
 import type { ICandidateSource } from "./ICandidateSource";
 
@@ -31,8 +32,9 @@ export async function readCandidateFile(
     };
   }
   const reportPath: string = inside(root, source.report);
-  const report: IRenderReport = JSON.parse(
+  const report: IRenderReport = parseJsonFile(
     await readFile(reportPath, "utf8"),
+    source.report,
   ) as IRenderReport;
   if (report.status !== "published" || report.video === null)
     throw new Error(

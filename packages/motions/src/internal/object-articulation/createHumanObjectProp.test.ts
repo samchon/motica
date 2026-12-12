@@ -63,7 +63,9 @@ describe("createHumanObjectProp", () => {
     assert.equal(prop.shapes?.length, 1);
     assert.ok(vclose(prop.points.handle!.point, { x: 0.8, y: 1.0, z: 0 }, 1e-12));
     assert.ok(vclose(prop.points.handle!.normal, { x: -1, y: 0, z: 0 }, 1e-12));
-    assert.equal(prop.articulate!({ swing: 0.4 }).affordances[0]!.frame.translation.z, 0.4);
+    const posed = prop.articulate!({ swing: 0.4 });
+    assert.ok("success" in posed && posed.success);
+    assert.equal(posed.value.affordances[0]!.frame.translation.z, 0.4);
     assert.equal(prop.point!("unknown")(1, {}), undefined);
     assert.ok(
       vclose(

@@ -11,8 +11,10 @@ import type { IAutoMovieStagedSet } from "./IAutoMovieStagedSet";
  * `resolveBeatEnd` at the shot's duration; `validateFilmContinuity` takes one
  * record per beat in playback order and compares each beat's opening with the
  * previous beat's end. `compileDefinedShot` builds the record from its staged
- * scene, performed shot and motions. Duplicate motion ids, performance nodes,
- * mount riders or plant nodes make the snapshot throw.
+ * scene, performed shot and motions. Direct snapshots throw for duplicate
+ * motion IDs, performance nodes, mount riders, plant nodes, or missing
+ * referenced motions. The film validator and registered shot compiler report
+ * these findings at the affected bindings and retain independent results.
  */
 export interface IAutoMovieResolveBeatProps {
   /** Beat id the shot realizes, stamped onto both snapshots. */
@@ -28,7 +30,7 @@ export interface IAutoMovieResolveBeatProps {
   motions: IAutoMovieMotion[];
 
   /**
-   * Persistent mount couplings from staging (`IAutoMovieStagedSetSuccess`
+   * Persistent mount couplings from staging (`IAutoMovieStagedSet`
    * `mounts`), carried to each rider's snapshot so the next beat re-couples
    * without re-declaring. Omit when nothing is mounted.
    */

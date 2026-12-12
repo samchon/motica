@@ -2,6 +2,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieResolvedBones,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -44,4 +45,6 @@ export interface IContact {
    * Optional moving finite support.
    */
   site?: IHumanMaterialContactSite;
+  /** The material frame already measured at the opening. */
+  origin?: IAutoMovieRigidTransform;
 }

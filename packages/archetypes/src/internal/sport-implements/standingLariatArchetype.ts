@@ -1,10 +1,12 @@
 import {
   AutoMovieEngineMotionCatenary,
   AutoMovieEngineVector3,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
-import { type IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeLariat } from "../../sport/AutoMovieArchetypeLariat";
 import { LARIAT_SEGMENTS } from "./LARIAT_SEGMENTS";
 
@@ -22,25 +24,25 @@ export function standingLariatArchetype(
   to: IAutoMovieVector3,
   length: number,
   segments: number = LARIAT_SEGMENTS,
-): AutoMovieArchetypeLariat.IStanding {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeLariat.IStanding> {
   const chord: number = AutoMovieEngineVector3.distance(from, to);
   if (chord >= length) {
     const line: (ratio: number) => IAutoMovieVector3 =
       AutoMovieEngineVector3.prepareLerp(from, to);
     const points: IAutoMovieVector3[] = [];
     for (let k: number = 0; k <= segments; ++k) points.push(line(k / segments));
-    return { points, taut: true, sag: 0 };
+    return { success: true, value: { points, taut: true, sag: 0 } };
   }
-  const prepared = AutoMovieEngineMotionCatenary.prepare({ from, to, length });
-  if (prepared.success === false)
-    throw new AutoMovieArchetypeRefusal({
-      kind: "parameter",
-      archetype: "lariat",
-      axis: "length",
-      value: length,
-      reason: "the rope's catenary between these ends is not representable",
-      fix: prepared.fix,
+  const prepared: ReturnType<typeof AutoMovieEngineMotionCatenary.prepare> = AutoMovieEngineMotionCatenary.prepare({ from, to, length });
+  function finding(source: IAutoMovieEngineKernelError<AutoMovieEngineMotionCatenary.RefusalKind>): IAutoMovieArchetypeError {
+    return createArchetypeError({
+      kind: "parameter", archetype: "lariat", axis: source.axis, value: source.value,
+      reason: source.reason, fix: source.fix, feasible: source.feasible, source,
     });
+  }
+  const warnings: readonly IAutoMovieArchetypeError[] | undefined = prepared.warnings?.map(finding);
+  if (!prepared.success)
+    return { success: false, value: null, errors: prepared.errors.map(finding), ...(warnings === undefined ? {} : { warnings }) };
   const curve: AutoMovieEngineMotionCatenary.ICurve = prepared.value;
   const points: IAutoMovieVector3[] = [];
   for (let k: number = 0; k <= segments; ++k)
@@ -54,8 +56,8 @@ export function standingLariatArchetype(
       ? 0.5
       : Math.hypot(middle.x - from.x, middle.z - from.z) / horizontal;
   return {
-    points,
-    taut: false,
-    sag: from.y + share * (to.y - from.y) - middle.y,
+    success: true,
+    value: { points, taut: false, sag: from.y + share * (to.y - from.y) - middle.y },
+    ...(warnings === undefined ? {} : { warnings }),
   };
 }

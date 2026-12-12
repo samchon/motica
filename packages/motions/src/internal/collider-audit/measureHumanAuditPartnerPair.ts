@@ -1,4 +1,8 @@
-import type { IAutoMovieMotionHumanAuditPartner } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionHumanAuditPartner,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import type { IHumanAuditPartnerDirection } from "./IHumanAuditPartnerDirection";
 import type { IHumanAuditPartnerPlaced } from "./IHumanAuditPartnerPlaced";
@@ -25,8 +29,9 @@ export function measureHumanAuditPartnerPair(
   other: IHumanAuditPartnerPlaced,
   times: readonly number[],
   meets: Uint8Array,
-): IAutoMovieMotionHumanAuditPartner.IResult {
+): IAutoMovieResult<IAutoMovieMotionHumanAuditPartner.IResult, IAutoMovieConstraintError> {
   const pairs: IAutoMovieMotionHumanAuditPartner.IPair[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
   const pairIndex: Map<string, number> = new Map();
   let sampleIndex: number = 0;
   const directions: readonly (IHumanAuditPartnerDirection & {
@@ -63,7 +68,15 @@ export function measureHumanAuditPartnerPair(
         const record: IHumanAuditPartnerRecord = (records[index] ??=
           prepareHumanAuditPartnerRecord(direction, index, times.length));
         record.recorded = Math.max(record.recorded, depth);
-        record.due = record.advance(k, apart ? base : base + record.recorded);
+        const advance: ReturnType<IHumanAuditPartnerRecord["advance"]> =
+          record.advance(k, apart ? base : base + record.recorded);
+        record.due = advance.value;
+        if (!advance.success)
+          for (const error of advance.errors)
+            errors.push({
+              ...error,
+              location: { ...error.location, subject: from.person.subject, filmTime: times[k]! },
+            });
         if (pair === undefined) continue;
         const subject: string = from.person.subject;
         const found: IAutoMovieMotionHumanAuditPartner.IPair = {
@@ -93,7 +106,7 @@ export function measureHumanAuditPartnerPair(
     ): number => y.depth - x.depth,
   );
   const top: IAutoMovieMotionHumanAuditPartner.IPair | undefined = pairs[0];
-  return {
+  const value: IAutoMovieMotionHumanAuditPartner.IResult = {
     worst:
       top === undefined
         ? { value: 0, time: 0, where: "none" }
@@ -104,4 +117,5 @@ export function measureHumanAuditPartnerPair(
           },
     pairs,
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

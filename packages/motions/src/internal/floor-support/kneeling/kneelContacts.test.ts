@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionClockPhase,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
@@ -10,6 +11,7 @@ import type {
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 import { motionClockSequence } from "../../phase-clock/motionClockSequence";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import type { IKneelFootKey } from "./IKneelFootKey";
 import type { IKneelKey } from "./IKneelKey";
 import type { IKneelContactsSpanPhase } from "./kneel-contacts/IKneelContactsSpanPhase";
@@ -42,9 +44,9 @@ describe("kneelContacts", () => {
     { name: "stand", from: 2, to: 1 },
     { name: "return", from: 1, to: 0 },
   ];
-  const clock: IAutoMovieMotionClock = motionClockSequence(
-    phases.map(({ name }: IKneelContactsSpanPhase) => ({ name, duration: 1 })),
-  );
+  const clock: IAutoMovieMotionClock = requireMotionValue(motionClockSequence(
+    phases.map(({ name }: IKneelContactsSpanPhase): IAutoMovieMotionClockPhase => ({ name, duration: 1 })),
+  ));
   const mat: IAutoMovieMotionHumanContactWindow.ISupport = { kind: "prop", subject: "mat" };
   const entered = async (): Promise<IAutoMovieMotionHumanActionContext> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");

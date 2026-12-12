@@ -8,8 +8,9 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanStrokeMeetingFrame } from "./humanStrokeMeetingFrame";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("humanStrokeMeetingFrame", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -39,15 +40,10 @@ describe("humanStrokeMeetingFrame", () => {
     };
 
     const participantCtx = motionActionContext(body, {}, { subject: "a" });
-    assert.equal(humanStrokeMeetingFrame(participantCtx, stroke), roleFrame);
+    assert.equal(requireMotionValue(humanStrokeMeetingFrame(participantCtx, stroke)), roleFrame);
 
     const bystanderCtx = motionActionContext(body, {}, { subject: "c" });
-    assert.throws(
-      () => humanStrokeMeetingFrame(bystanderCtx, stroke),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "participant" &&
-        err.axis === "stroke.meeting",
-    );
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(humanStrokeMeetingFrame(bystanderCtx, stroke));
+    assert.deepEqual([error.kind, error.axis], ["participant", "stroke.meeting"]);
   });
 });

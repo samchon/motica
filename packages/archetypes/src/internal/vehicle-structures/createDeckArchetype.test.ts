@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieAffordance, IAutoMoviePhysicalShape } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { createDeckArchetype } from "./createDeckArchetype";
 
 // ISO 5480 as the bands read it: toprail top 1 m, toprail 34 mm, lower rails
@@ -23,24 +24,9 @@ function shape(
   return found;
 }
 
-function refusal(axis: string, minimum: number): (error: unknown) => boolean {
-  return (error: unknown): boolean => {
-    if (!(error instanceof AutoMovieArchetypeRefusal)) return false;
-    // A deck refusal always states its feasible range; null fails the case.
-    const feasible: AutoMovieArchetypeRefusal.Feasible | null = error.feasible;
-    return (
-      error.archetype === "deck" &&
-      error.axis === axis &&
-      feasible !== null &&
-      feasible.kind === "range" &&
-      feasible.minimum === minimum
-    );
-  };
-}
-
 describe("createDeckArchetype", (): void => {
   test("spans the walking surface between the two stanchions' inner faces", (): void => {
-    const deck = createDeckArchetype({ length: 4, beam: 1.4 });
+    const deck = requireArchetypeFixture(createDeckArchetype({ length: 4, beam: 1.4 }));
     const surface: IAutoMovieAffordance = deck.affordance("deck");
     assert.equal(surface.kind, "surface");
     // 1.4 m of beam less a 60 mm stanchion on each side.
@@ -65,10 +51,10 @@ describe("createDeckArchetype", (): void => {
       // Exactly two spacings: no third bay.
       [3, [-1.5, 0, 1.5]],
     ] satisfies [number, number[]][]) {
-      const shapes: IAutoMoviePhysicalShape[] = createDeckArchetype({
+      const shapes: IAutoMoviePhysicalShape[] = requireArchetypeFixture(createDeckArchetype({
         length,
         beam: 1.4,
-      }).shapes();
+      })).shapes();
       const stations: number[] = shapes
         .filter((candidate: IAutoMoviePhysicalShape): boolean =>
           candidate.id.startsWith("stanchion-left-"),
@@ -84,7 +70,7 @@ describe("createDeckArchetype", (): void => {
   });
 
   test("tops the toprail at 1 m and fills below it with two lower rails, every opening within bound", (): void => {
-    const deck = createDeckArchetype({ length: 4, beam: 1.4 });
+    const deck = requireArchetypeFixture(createDeckArchetype({ length: 4, beam: 1.4 }));
     const rail: IAutoMovieAffordance = deck.affordance("leftRail");
     const aperture: number | undefined = rail.aperture;
     assert.ok(aperture !== undefined, "the toprail states its aperture");
@@ -112,18 +98,17 @@ describe("createDeckArchetype", (): void => {
   });
 
   test("refuses a length that is not positive and a beam no wider than the two stanchions", (): void => {
-    assert.throws(
-      (): unknown => createDeckArchetype({ length: 0, beam: 1.4 }),
-      refusal("length", 0),
-    );
-    assert.throws(
-      (): unknown => createDeckArchetype({ length: 4, beam: 0.12 }),
-      refusal("beam", 0.12),
-    );
-    const narrowest: number | undefined = createDeckArchetype({
+    const result = createDeckArchetype({ length: 0, beam: 0.12 });
+    for (const [axis, minimum] of [["length", 0], ["beam", 0.12]] as const)
+      assertArchetypeRefused(result, {
+        archetype: "deck",
+        axis,
+        feasible: { kind: "range", minimum, maximum: null, open: "minimum", unit: "m" },
+      });
+    const narrowest: number | undefined = requireArchetypeFixture(createDeckArchetype({
       length: 4,
       beam: 0.13,
-    }).affordance("deck").width;
+    })).affordance("deck").width;
     assert.ok(narrowest !== undefined && narrowest > 0);
   });
 });

@@ -17,13 +17,11 @@ describe("flightAlong", (): void => {
       endSpeed: 20,
     });
     assert.ok(laid.success);
-    if (!laid.success) return;
 
-    const flight = flightAlong({ plan: laid.plan });
+    const flight = flightAlong({ plan: laid.value });
     assert.equal(flight.success, true);
-    if (!flight.success) return;
 
-    assert.equal(flight.value.length, laid.plan.length);
+    assert.equal(flight.value.length, laid.value.length);
     assert.equal(flight.value.legs.length, 2);
 
     // Mid-straight (t = 0.5 s): bank = 0, load = 1, speed = 20 m/s.
@@ -54,10 +52,9 @@ describe("flightAlong", (): void => {
       endSpeed: 20,
     });
     assert.ok(laid.success);
-    if (!laid.success) return;
 
-    const refused = flightAlong({ plan: laid.plan, bank: 30 });
+    const refused = flightAlong({ plan: laid.value, bank: 30 });
     assert.equal(refused.success, false);
-    if (!refused.success) assert.equal(refused.type, "bank");
+    assert.equal(refused.errors[0]?.cause, "bank");
   });
 });

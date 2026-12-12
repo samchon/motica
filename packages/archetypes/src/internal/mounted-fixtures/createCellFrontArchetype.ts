@@ -5,10 +5,12 @@ import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { CELL_FRONT_BANDS } from "./CELL_FRONT_BANDS";
 import { CELL_FRONT_ESTIMATES as ESTIMATES } from "./CELL_FRONT_ESTIMATES";
 import { CELL_FRONT_UNITS } from "./CELL_FRONT_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A prison cell's barred front across the cell's width: upright round bars at
@@ -18,16 +20,18 @@ import { CELL_FRONT_UNITS } from "./CELL_FRONT_UNITS";
 export function createCellFrontArchetype(
   params: AutoMovieArchetypeCellFront.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCellFront.Affordance,
   AutoMovieArchetypeCellFront.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCellFront.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeCellFront.Dimension>(
       "cellFront",
       CELL_FRONT_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeCellFront.Dimension, number> =
     draw.dimensions(CELL_FRONT_BANDS);
@@ -35,21 +39,22 @@ export function createCellFrontArchetype(
   // round section and then one centre per further bar.
   const width: number = params.width;
   const narrowest: number = d.spacing + d.diameter;
-  if (width < narrowest)
-    throw new AutoMovieArchetypeRefusal({
+  if (!Number.isFinite(width) || (Number.isFinite(narrowest) && width < narrowest))
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "cellFront",
       axis: "width",
       value: width,
-      feasible: {
+      feasible: Number.isFinite(narrowest) ? {
         kind: "range",
         minimum: narrowest,
         maximum: null,
         unit: "m",
-      },
+      } : null,
       reason: `a cell front holds at least two bars at ${d.spacing} m centres, not in ${width} m`,
       fix: `give the cell's width, at least ${narrowest} m`,
-    });
+    }));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const bars: number = Math.floor((width - d.diameter) / d.spacing) + 1;
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCellFront.Affordance,
@@ -103,5 +108,5 @@ export function createCellFrontArchetype(
       AutoMovieEngineVector3.create(0, y, -d.diameter / 2 - d.flat / 2),
       { color: "#5d6166", surface: "steel" },
     );
-  return builder.build(d.mass * bars);
+  return { success: true, value: builder.build(d.mass * bars) };
 }

@@ -3,23 +3,15 @@ import type {
   IAutoMovieMotionHumanBody,
 } from "@automovie/interface";
 
-/** Read a body region or socket and report an absent name. */
+import { findHumanBodySurfaceFrame } from "./findHumanBodySurfaceFrame";
+
+/** Read a required rig site for a predeclared body operation. */
 export function readHumanBodySurfaceFrame(
   body: IAutoMovieMotionHumanBody,
   site: string,
 ): IAutoMovieHumanoidSurfaces.IFrame {
-  const found: IAutoMovieHumanoidSurfaces.IFrame | undefined =
-    (
-      body.surfaces.regions as Partial<
-        Record<string, IAutoMovieHumanoidSurfaces.IFrame>
-      >
-    )[site] ??
-    (
-      body.surfaces.sockets as Partial<
-        Record<string, IAutoMovieHumanoidSurfaces.IFrame>
-      >
-    )[site];
-  if (found === undefined)
-    throw new Error(`The body has no region or socket ${site}`);
-  return found;
+  const found: ReturnType<typeof findHumanBodySurfaceFrame> =
+    findHumanBodySurfaceFrame(body, site);
+  if (!found.success) throw new Error(found.errors[0]!.reason, { cause: found });
+  return found.value;
 }

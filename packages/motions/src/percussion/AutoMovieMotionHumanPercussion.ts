@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCymbalStrike,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSideDrumStrike,
 } from "@automovie/interface";
 
@@ -18,8 +17,8 @@ export namespace AutoMovieMotionHumanPercussion {
    * The stick rebounds to entry in the same grip.
    *
    * @param context The cymbal and stick subjects and the holding hand.
-   * @returns The prepared full stroke, decisive at `contact1`.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `stick` for missing
+   * @returns The full stroke, decisive at `contact1`, or findings.
+   *   Returns `affordance` on `stick` for missing
    *   custody or stick sites, or on `cymbal` for a missing fixture or level
    *   edge. The arm reach also refuses an infeasible stroke.
    * @see https://zenodo.org/records/21360429
@@ -27,7 +26,7 @@ export namespace AutoMovieMotionHumanPercussion {
    */
   export function cymbalStrike(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCymbalStrike>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanCymbalStrike> {
     return prepareHumanCymbalStrike(context);
   }
 
@@ -40,8 +39,8 @@ export namespace AutoMovieMotionHumanPercussion {
    *
    * @param context The drum and stick subjects and the holding hand.
    * @returns The prepared `ready`, `contact1` and `recover` keys, decisive at
-   *   `contact1`.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `stick` for missing
+   *   `contact1`, or findings.
+   *   Returns `affordance` on `stick` for missing
    *   custody or stick sites, or on `drum` for a missing fixture or level
    *   head. The arm reach also refuses an infeasible stroke.
    * @see https://ae.vicfirth.com/wp-content/uploads/FA-Drumset-Lessons-1-2.pdf
@@ -49,7 +48,7 @@ export namespace AutoMovieMotionHumanPercussion {
    */
   export function sideDrumStrike(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSideDrumStrike>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanSideDrumStrike> {
     return prepareHumanSideDrumStrike(context);
   }
 }

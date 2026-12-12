@@ -14,12 +14,12 @@ export namespace AutoMovieArchetypeChoppingBlock {
    *
    * @param params Scene identity and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The block with its surface.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeChoppingBlock.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeChoppingBlock.Affordance,
     AutoMovieArchetypeChoppingBlock.Dimension
   > {

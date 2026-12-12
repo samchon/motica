@@ -1,4 +1,5 @@
 import type { IAutoMovieRootSearch } from "@automovie/interface";
+import { refuseRootSearch } from "./refuseRootSearch";
 
 /**
  * Search a bracket for a root by the Illinois rule, stopping at the first
@@ -19,21 +20,21 @@ export function searchIllinoisRoot(
   let x0: number = a;
   let x1: number = b;
   const r0: number | null = f(x0);
-  if (r0 === null) return { success: false, type: "evaluation", at: x0 };
+  if (r0 === null) return refuseRootSearch({ type: "evaluation", at: x0 }, x0);
   const r1: number | null = f(x1);
-  if (r1 === null) return { success: false, type: "evaluation", at: x1 };
+  if (r1 === null) return refuseRootSearch({ type: "evaluation", at: x1 }, x1);
   let f0: number = r0;
   let f1: number = r1;
   if (f0 === 0) return { success: true, value: x0 };
   if (f1 === 0) return { success: true, value: x1 };
   // A product that underflows to zero brackets no sign change either.
-  if (f0 * f1 >= 0) return { success: false, type: "bracket" };
+  if (f0 * f1 >= 0) return refuseRootSearch({ type: "bracket" }, { a, b, fa: f0, fb: f1 });
   let side: number = 0;
   let x: number = x0;
   for (let i: number = 0; i < iterations; i++) {
     x = (x0 * f1 - x1 * f0) / (f1 - f0);
     const fx: number | null = f(x);
-    if (fx === null) return { success: false, type: "evaluation", at: x };
+    if (fx === null) return refuseRootSearch({ type: "evaluation", at: x }, x);
     if (Math.abs(fx) <= tolerance) return { success: true, value: x };
     if (fx * f1 < 0) {
       // The root lies between x and x1: x0's end is replaced, and x1's end

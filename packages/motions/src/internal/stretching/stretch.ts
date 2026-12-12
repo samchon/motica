@@ -2,26 +2,29 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanLimits,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStretch,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
-import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { baseStand } from "../base/baseStand";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
 import { AutoMovieMotionHumanLook } from "../../authoring/AutoMovieMotionHumanLook";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_HEAD_NECK } from "../partner-contact/HUMAN_HEAD_NECK";
+import { stretchCalf } from "./stretchCalf";
+import { stretchSelfContact } from "./stretchSelfContact";
+import { stretchYoga } from "./stretchYoga";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /** The stretch's instants. */
 type StretchInstant = "start" | "enter" | "reachEnd" | "release" | "end";
@@ -50,45 +53,48 @@ const SPINE: readonly AutoMovieHumanoidBone[] = ["spine", "chest"];
  *   palms facing in as they hang; the spine bends toward the other side by the
  *   share of its joints' summed lateral range, the feet planted and the arms
  *   riding the chest, since their angles are the shoulders' own.
+ * - `calf`: the `side` foot steps back into a split stance and the straight
+ *   rear leg leans forward by the share of that ankle's dorsiflexion range
+ *   over a bending front knee, the heel down (`stretchCalf`).
+ * - `warriorOne`, `warriorTwo` and `triangle`: the other foot steps back into
+ *   a split stance in front of the `side` leg and lands turned out, and the
+ *   body takes the yoga pose as deep as the share of each joint's range
+ *   allows (`stretchYoga`), reading the overhead arms of `warriorOne` from
+ *   `stretch.overheadShoulder` and `stretch.overheadElbow`.
  *
  * Parameter context: The standing entry and the stretch.
  * Returns: The prepared stretch, with `enter`, `reachEnd` and `release`.
- * Refuses `parameter` on `kind` for the poses waiting on their laws (#4892),
- * on `hold` when negative, and as the commands refuse.
+ * Refuses `parameter` on a negative `hold`, and as the commands refuse.
  */
 export function stretch(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStretch.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const { kind, manner } = context.params;
-  if (kind !== "neckSide" && kind !== "overheadSide")
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "parameter",
-      axis: "kind",
-      value: kind,
-      reason: `the ${kind} stretch needs an own-body contact law no command holds yet (#4892)`,
-      fix: "choose neckSide or overheadSide",
-    });
+): ReturnType<typeof stretchSelfContact> {
+  const { kind, manner }: typeof context.params = context.params;
   const side: AutoMovieHumanSide = context.params.side ?? "right";
   const toward: AutoMovieHumanSide = side === "right" ? "left" : "right";
   const uses: IAutoMovieMotionHumanDefault.IUse[] = [];
-  function read(key: IAutoMovieMotionHumanDefault.Key): number {
+  function read(key: IAutoMovieMotionHumanDefault.INumericValue["key"]): number {
     const numbered: IAutoMovieMotionHumanDefault.INumbered =
       AutoMovieMotionHumanDefaults.number(context, { key });
     uses.push(numbered.use);
     return numbered.value;
   }
   const enter: number = read("stretch.enter");
-  const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "hold",
-    context.params.hold ?? read("stretch.hold"),
-    0,
-    "s",
-  );
+  const held: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? read("stretch.hold"), {
+    kind: "range", minimum: 0, maximum: null, unit: "s",
+  });
+  if (!held.success) return held;
+  const hold: number = held.value;
   const share: number = read(
     context.params.depth === "mild" ? "stretch.mild" : "stretch.moderate",
   );
-  const phases: IAutoMovieMotionHumanPhases<StretchInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  if (kind === "crossBody" || kind === "quadriceps" || kind === "tree")
+    return stretchSelfContact(context, { kind, side, enter, hold, share, uses });
+  if (kind === "calf") return stretchCalf(context, { enter, hold, share, uses });
+  if (kind === "warriorOne" || kind === "warriorTwo" || kind === "triangle")
+    return stretchYoga(context, { kind, enter, hold, share, read, uses });
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<StretchInstant>> =
+    AutoMovieMotionHumanPhases.sequenceResult<StretchInstant>(context, {
       ...(manner === undefined ? {} : { manner }),
       phases: [
         { name: "enter", length: enter },
@@ -96,6 +102,8 @@ export function stretch(
         { name: "release", length: enter },
       ],
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<StretchInstant> = clock.value;
   const rise: number = phases.time("reachEnd") - phases.time("start");
   const fall: number = phases.end - phases.time("release");
   const limits: IAutoMovieMotionHumanLimits = AutoMovieMotionHumanLimits.of(
@@ -113,11 +121,9 @@ export function stretch(
     const room: number = toward === "right" ? range.maximum : -range.minimum;
     return Number.isFinite(room) ? Math.max(0, room) : undefined;
   }
-  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.stand(
-    context,
-    { phases },
-  );
-  const parts: IAutoMovieMotionHumanPreparedPart[] =
+  const base: ReturnType<typeof baseStand> = baseStand(context, { phases });
+  if (!base.success) return withContactWarnings(base, clock);
+  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] =
     kind === "neckSide"
       ? [
           AutoMovieMotionHumanLook.tilt(context, {
@@ -138,8 +144,8 @@ export function stretch(
           }),
         ]
       : overhead();
-  function overhead(): IAutoMovieMotionHumanPreparedPart[] {
-    const lean: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanTrunk.lean(
+  function overhead(): IAutoMovieMotionHumanAuthoring.IPartOutcome[] {
+    const lean: ReturnType<typeof AutoMovieMotionHumanTrunk.lean<StretchInstant>> = AutoMovieMotionHumanTrunk.lean(
       context,
       {
         phases,
@@ -158,6 +164,7 @@ export function stretch(
         share: "spine",
       },
     );
+    if (!lean.success) return [lean];
     // The arms rise by their own clinical angles, so they ride the chest the
     // lean bends: each joint adds what the entry posture leaves to its target.
     const shoulder: number = read("stretch.overheadShoulder");
@@ -184,14 +191,12 @@ export function stretch(
       }),
     ];
   }
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    interrupts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "smooth" }],
     }),
     phases,
-    base,
-    parts: parts.map((part: IAutoMovieMotionHumanPreparedPart, index: number) =>
-      index === 0 ? { ...part, defaults: [...part.defaults, ...uses] } : part,
-    ),
+    base: withContactWarnings({ ...base, value: { ...base.value, defaults: [...base.value.defaults, ...uses] } }, clock),
+    parts,
   });
 }

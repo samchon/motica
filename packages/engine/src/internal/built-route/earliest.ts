@@ -1,8 +1,5 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
-import {
-  holdsBuiltRouteFloorPoint,
-} from "../built-route-floor/holdsBuiltRouteFloorPoint";
 import type { ILaterFloor } from "./ILaterFloor";
 
 /**
@@ -16,8 +13,8 @@ export function earliest(
   let best: ILaterFloor | null = null;
   for (const candidate of later)
     if (
-      holdsBuiltRouteFloorPoint(candidate.floor, point) &&
-      (best === null || candidate.availableFrom < best.availableFrom)
+      (best === null || candidate.availableFrom < best.availableFrom) &&
+      candidate.holds(point)
     )
       best = candidate;
   return best;

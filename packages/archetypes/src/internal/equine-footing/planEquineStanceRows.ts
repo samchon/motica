@@ -4,10 +4,12 @@ import {
 } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import type { AutoMovieArchetypeEquineLibertyCue } from "../../animals/AutoMovieArchetypeEquineLibertyCue";
 import type { AutoMovieArchetypeEquineStanceCue } from "../../animals/AutoMovieArchetypeEquineStanceCue";
 import type { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IEquineBodyPoseGoal } from "../equine-body-placement/IEquineBodyPoseGoal";
 import type { IEquineBodyPosePrepared } from "../equine-body-placement/IEquineBodyPosePrepared";
+import type { EquineHobbleCueRow } from "../equine-equipment/EquineHobbleCueRow";
 import { caprioleEquineAirs } from "../equine-flight/caprioleEquineAirs";
 import { heldEquineAirs } from "../equine-flight/heldEquineAirs";
 import { EQUINE_STANCE_BAULK } from "./EQUINE_STANCE_BAULK";
@@ -40,7 +42,7 @@ import { transferEquineStanceSupport } from "./transferEquineStanceSupport";
 export function planEquineStanceRows<Id extends string, D extends string>(
   body: IEquineBodyPosePrepared<Id, D>,
   start: IEquineStanceRowsState,
-  cue: AutoMovieArchetypeEquineStanceCue.Cue,
+  cue: Exclude<AutoMovieArchetypeEquineStanceCue.Cue, EquineHobbleCueRow | AutoMovieArchetypeEquineLibertyCue.Row>,
 ): IEquineStanceRowsPlan {
   const base: Pick<IEquineStanceRowsPlan, "cue" | "start" | "end"> = {
     cue,

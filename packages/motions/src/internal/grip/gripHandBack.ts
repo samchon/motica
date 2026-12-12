@@ -14,10 +14,10 @@ import { prepareHandBackTurn } from "./prepareHandBackTurn";
 export function gripHandBack<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: AutoMovieMotionHumanGrip.IHandBack<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof AutoMovieMotionHumanReach.arm<Instant>> {
   const { phases, side, site, contact, release, back }: AutoMovieMotionHumanGrip.IHandBack<Instant> =
     props;
-  const reached: IAutoMovieMotionHumanPreparedPart =
+  const reached: ReturnType<typeof AutoMovieMotionHumanReach.arm<Instant>> =
     AutoMovieMotionHumanReach.arm(context, {
       phases,
       side,
@@ -42,6 +42,10 @@ export function gripHandBack<Instant extends string>(
         },
       ],
     });
+  if (!reached.success) return reached;
+  const arm: IAutoMovieMotionHumanPreparedPart = reached.value;
+  const start: number = phases.time(contact);
+  const end: number = phases.time(release);
   const slot: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanSlot.claim(context, {
       phases,
@@ -52,18 +56,16 @@ export function gripHandBack<Instant extends string>(
       start: contact,
       end: release,
     });
-  const start: number = phases.time(contact);
-  const end: number = phases.time(release);
-  return {
-    ...reached,
-    claims: [...reached.claims, ...slot.claims],
+  const value: IAutoMovieMotionHumanPreparedPart = {
+    ...arm,
+    claims: [...arm.claims, ...slot.claims],
     events: [
-      ...reached.events,
+      ...arm.events,
       { name: "grip", time: start },
       { name: "release", time: end },
     ],
     contacts: [
-      ...reached.contacts,
+      ...arm.contacts,
       {
         part: `${side}Hand`,
         kind: "grip",
@@ -79,4 +81,5 @@ export function gripHandBack<Instant extends string>(
       },
     ],
   };
+  return { ...reached, value };
 }

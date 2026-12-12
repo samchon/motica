@@ -8,10 +8,8 @@
   "devDependencies": {
     "@ttsc/evidence": "catalog:samchon",
     "@ttsc/lint": "catalog:samchon",
-    "@ttsc/unplugin": "catalog:samchon",
     "@types/node": "catalog:utils",
     "@wrtnlabs/evidence": "catalog:samchon",
-    "tinyglobby": "catalog:utils",
     "ttsc": "catalog:samchon",
     "typescript": "catalog:typescript",
     "vitest": "catalog:vite"

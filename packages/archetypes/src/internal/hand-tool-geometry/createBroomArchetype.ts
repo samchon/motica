@@ -1,7 +1,7 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBroom } from "../../props/AutoMovieArchetypeBroom";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { LONG_IMPLEMENT_DRAW_HEAD_WIDTH } from "./LONG_IMPLEMENT_DRAW_HEAD_WIDTH";
 import { groundToolLongImplementDraw } from "./groundToolLongImplementDraw";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
@@ -13,19 +13,17 @@ export function createBroomArchetype(
     "id" | "length" | "shaftDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBroom.Affordance,
   AutoMovieArchetypeBroom.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"broom", AutoMovieArchetypeBroom.Affordance> =
-    prepareLongImplementDraw<"broom", AutoMovieArchetypeBroom.Affordance>(
-      "broom",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"broom", AutoMovieArchetypeBroom.Affordance>(
+    "broom",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const radius: number = d.shaftDiameter / 2;
 
   groundToolLongImplementDraw(
@@ -39,5 +37,5 @@ export function createBroomArchetype(
     },
     { radius, top: d.length },
   );
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -7,7 +7,8 @@ export namespace AutoMovieCliCommand {
   /**
    * Parse command tokens after the executable and script.
    *
-   * An empty list requests help. Help and version flags must stand alone.
+   * An empty list requests help. A version flag must stand alone. A help
+   * flag stands alone or follows a command name as its only argument.
    * `create` accepts one directory and `add` accepts one `shorts/` or
    * `series/` target. Options may precede or follow the target and may occur
    * once each. A name must be nonblank and cannot start with `-`.
@@ -31,7 +32,9 @@ export namespace AutoMovieCliCommand {
    *
    * Create and add resolve their targets from the working directory. A failed
    * write can leave earlier files and catalog changes in place. With
-   * `--force`, only shipped instructions replace existing files.
+   * `--force`, the installed instructions replace `AGENTS.md` and `.agents/`,
+   * whose files this version no longer ships are removed, and every other
+   * existing file stays.
    *
    * @param argv Full process vector starting with the executable and script.
    * @returns 0 on success and 1 on a reported command failure.
@@ -39,6 +42,6 @@ export namespace AutoMovieCliCommand {
    *   promise rejects.
    */
   export async function run(argv: readonly string[]): Promise<number> {
-    return runCliCommand(argv, __dirname);
+    return runCliCommand(argv, __dirname, process.cwd());
   }
 }

@@ -6,6 +6,7 @@ import { SCENES_COMBAT } from "./data/SCENES_COMBAT";
 import { SCENES_COMPOSITION } from "./data/SCENES_COMPOSITION";
 import { SCENES_DAILY } from "./data/SCENES_DAILY";
 import { SCENES_EVERYDAY } from "./data/SCENES_EVERYDAY";
+import { SCENES_ENTITY } from "./data/SCENES_ENTITY";
 import { SCENES_FIELD } from "./data/SCENES_FIELD";
 import { SCENES_FIGHT } from "./data/SCENES_FIGHT";
 import { SCENES_GAMES } from "./data/SCENES_GAMES";
@@ -26,6 +27,7 @@ import { SCENES_VEHICLES } from "./data/SCENES_VEHICLES";
 import { SCENES_WARDROBE } from "./data/SCENES_WARDROBE";
 import { SCENES_WORKOUT } from "./data/SCENES_WORKOUT";
 import { SCENE_VICTORY_LOW_FIVE } from "./data/SCENE_VICTORY_LOW_FIVE";
+import { SCENE_WHEEL_SERVICE } from "./data/SCENE_WHEEL_SERVICE";
 import type { IScene } from "./structures/IScene";
 
 /**
@@ -61,6 +63,8 @@ export const SCENES: readonly IScene[] = [
   ...SCENES_PARTNER,
   ...SCENES_VEHICLES,
   ...SCENES_LABOUR,
+  SCENE_WHEEL_SERVICE,
   ...GALLERY_MOTION_EXAMPLES,
+  ...SCENES_ENTITY,
   ...SCENES_PLANNED,
 ];

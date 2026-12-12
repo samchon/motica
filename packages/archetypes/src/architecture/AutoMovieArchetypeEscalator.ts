@@ -41,15 +41,12 @@ export namespace AutoMovieArchetypeEscalator {
    *
    * @param params Fixed dimensions, the inclination and the rated speed.
    * @param seed The seed for any unfixed dimension.
-   * @returns The escalator with its landings and handrail contacts.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its band, an
-   *   inclination or speed EN 115-1 does not admit at the rise, or a rise too
-   *   low for both transition curves.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeEscalator.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeEscalator.Affordance,
     AutoMovieArchetypeEscalator.Dimension
   > {
@@ -185,12 +182,12 @@ export namespace AutoMovieArchetypeEscalator {
    *
    * @param escalator The escalator, or its recorded dimensions.
    * @returns The band's lengths in metres.
-   * @throws {AutoMovieArchetypeRefusal} When the rise is too low for both
+   * The failure reports these input findings. When the rise is too low for both
    *   transitions.
    */
   export function profile(
     escalator: Pick<AutoMovieArchetype<Affordance, Dimension>, "dimensions">,
-  ): IProfile {
+  ): AutoMovieArchetype.IAdmission<IProfile> {
     return profileEscalatorArchetype(escalator);
   }
 
@@ -249,7 +246,7 @@ export namespace AutoMovieArchetypeEscalator {
     >,
     placement: IAutoMovieTransform,
     direction: AutoMovieArchetypeEscalator.RideDirection,
-  ): AutoMovieArchetypeEscalator.IRideResult {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEscalator.IRideResult> {
     return rideEscalatorArchetype(escalator, placement, direction);
   }
 
@@ -300,14 +297,14 @@ export namespace AutoMovieArchetypeEscalator {
    * @param heading The climb's direction on the steps.
    * @param against Whether the author stages walking against the steps.
    * @returns The flight's world frame on the ride's clock.
-   * @throws {AutoMovieArchetypeRefusal} When the climb runs against the steps
+   * The failure reports these input findings. When the climb runs against the steps
    *   and `against` is not set.
    */
   export function climb(
     ride: IRideResult,
     heading: RideDirection,
     against?: boolean,
-  ): (t: number) => IAutoMovieTransform {
+  ): AutoMovieArchetype.IAdmission<(t: number) => IAutoMovieTransform> {
     return climbEscalatorArchetype(ride, heading, against);
   }
 }

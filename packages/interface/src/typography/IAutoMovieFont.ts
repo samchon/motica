@@ -14,6 +14,8 @@ export interface IAutoMovieFont {
   /**
    * Font units per em from `head`, a positive integer; a size in metres divided
    * by it scales every length.
+   *
+   * @exclusiveMinimum 0
    */
   unitsPerEm: number;
 

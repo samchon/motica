@@ -23,8 +23,12 @@ export function humanFootSourceFromRegion(
     axis: region.axis,
     region,
     part: { name: region.name, axis: region.axis },
-    complete: (): IAutoMovieHumanFootSource.IComplete =>
-      humanFootSourcePrepare(resolve()),
+    complete: () => {
+      const original = resolve();
+      return original.success
+        ? { success: true, value: humanFootSourcePrepare(original.value) }
+        : original;
+    },
   };
   return owner;
 }

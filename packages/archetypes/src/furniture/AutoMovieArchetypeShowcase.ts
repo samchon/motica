@@ -16,14 +16,13 @@ export namespace AutoMovieArchetypeShowcase {
    * @param params Optional catalogue model and scene object ID.
    * @param seed Numeric seed for an omitted model. Without either choice the 48
    *   inch `PW/SC482` model is selected.
-   * @returns The case's solid geometry, upper `top` surface and customer side
-   *   `edge` on that surface's boundary.
-   * @throws {AutoMovieArchetypeRefusal} If the catalogue model is unavailable.
+   * @returns The case with its upper `top` surface and customer-side `edge`,
+   *   or a finding for an unavailable catalogue model.
    */
   export function create(
     params: AutoMovieArchetypeShowcase.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeShowcase.Affordance,
     AutoMovieArchetypeShowcase.Dimension
   > {

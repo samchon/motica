@@ -6,6 +6,8 @@ import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interfac
 import type { AutoMovieArchetypeStartingBlock } from "../../sport/AutoMovieArchetypeStartingBlock";
 import { createStartingBlockArchetype } from "./createStartingBlockArchetype";
 import { STARTING_BLOCK_PLATE_THICKNESS } from "./STARTING_BLOCK_PLATE_THICKNESS";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 1e-12;
 const THICK: number = STARTING_BLOCK_PLATE_THICKNESS;
@@ -21,13 +23,13 @@ function corner(part: IAutoMovieModelPart, local: IAutoMovieVector3): IAutoMovie
 }
 
 function plate(id: string): IAutoMovieModelPart {
-  const found = createStartingBlockArchetype(PARAMS, 4).parts.find((part) => part.id === id);
+  const found = requireArchetypeFixture(createStartingBlockArchetype(PARAMS, 4)).parts.find((part) => part.id === id);
   assert.ok(found?.geometry.type === "primitive" && found.geometry.shape.type === "box", id);
   return found;
 }
 
 test("lays the model's rail from the front end back past the rear plate", (): void => {
-  const rail = createStartingBlockArchetype(PARAMS, 4).parts.find(({ id }) => id === "rail");
+  const rail = requireArchetypeFixture(createStartingBlockArchetype(PARAMS, 4)).parts.find(({ id }) => id === "rail");
   assert.ok(rail?.geometry.type === "primitive" && rail.geometry.shape.type === "box");
   assert.deepEqual([rail.geometry.shape.width, rail.geometry.shape.height], [0.075, 0.0375]);
   assert.ok(Math.abs(rail.geometry.shape.depth - (0.2 + 0.35 + 0.19)) <= ROUNDING);
@@ -47,7 +49,7 @@ test("rests each plate's lowest edge on the rail and its face's foot its setback
 
 test("pushes each foot off its plate's face, looking forward and up at the set angle", (): void => {
   const tilt: number = (40 * Math.PI) / 180;
-  const block = createStartingBlockArchetype(PARAMS, 4);
+  const block = requireArchetypeFixture(createStartingBlockArchetype(PARAMS, 4));
   for (const [id, side] of [["front", -1], ["rear", 1]] satisfies [string, number][]) {
     const pedal = block.affordances.find((contact) => contact.id === id);
     assert.ok(pedal !== undefined && pedal.kind === "pedal");
@@ -60,5 +62,5 @@ test("pushes each foot off its plate's face, looking forward and up at the set a
 });
 
 test("refuses a plate angle outside its band", (): void => {
-  assert.throws(() => createStartingBlockArchetype({ ...PARAMS, angle: 60 }), { name: "AutoMovieArchetypeRefusal", archetype: "startingBlock", axis: "angle", value: 60 });
+  assertArchetypeRefused(createStartingBlockArchetype({ ...PARAMS, angle: 60 }), { archetype: "startingBlock", axis: "angle", value: 60 });
 });

@@ -47,6 +47,6 @@ export namespace AutoMovieEngineSolidFoot {
     guess: readonly [number, number],
     tolerance: number,
   ): IAutoMovieSolidFoot.IFoot | null {
-    return solidFootOf(surface, q, guess, tolerance);
+    return solidFootOf(surface, q, guess, tolerance).value;
   }
 }

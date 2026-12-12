@@ -1,6 +1,10 @@
+import type {
+  IAutoMovieInspectionDiagnostics,
+  IAutoMovieNearSurfaceError,
+  IAutoMovieResult,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieInspectionDiagnostics } from "@automovie/interface";
 import {
   AutoMovieRenderFilm,
   AutoMovieRenderInspectionCamera,
@@ -64,7 +68,7 @@ test("measures near surfaces apart from subjects and refuses a frame a near wall
     subjects: readonly THREE.Object3D[],
   ): AutoMovieRenderInspectionCamera.INearSurface {
     stage.updateMatrixWorld(true);
-    const result: AutoMovieRenderInspectionCamera.INearSurfaceResult =
+    const result: IAutoMovieResult<AutoMovieRenderInspectionCamera.INearSurface, IAutoMovieNearSurfaceError, null> =
       AutoMovieRenderInspectionCamera.measureNearSurface({
         scene: stage,
         camera,
@@ -72,7 +76,8 @@ test("measures near surfaces apart from subjects and refuses a frame a near wall
         distance: 1,
         triangleBudget: Number.MAX_SAFE_INTEGER,
       });
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    assert.ok(result.value !== null);
     return result.value;
   }
 
@@ -262,9 +267,7 @@ test("measures near surfaces apart from subjects and refuses a frame a near wall
   material.dispose();
   (relief.material as THREE.Material).dispose();
 
-  /*
-   * An instanced mesh of 0.1 m boxes at the given x offsets and depth.
-   */
+  /** An instanced mesh of 0.1 m boxes at the given x offsets and depth. */
   function instanced(
     name: string,
     offsets: readonly number[],

@@ -1,9 +1,12 @@
 import { AutoMovieHumanoidBone } from "@automovie/interface";
 
 /**
- * The OpenPose-style BODY keypoint set: the load-bearing humanoid bones, minus
- * the 30 finger bones (the dimensional tail that pose-conditioned diffusion
- * does not use). A rig that omits a bone simply produces no keypoint for it.
+ * The humanoid bones whose heads a keypoint projection reports by default: the
+ * trunk, head and limb bones, without the eyes, jaw, toes and 30 finger bones.
+ * They are bones, not OpenPose COCO-18 joints: `leftShoulder` is the clavicle,
+ * and there is no nose, eye, ear or hand keypoint. The render's `pose` guide
+ * pass derives the COCO-18 joints, face and hands DWPose draws from the rig
+ * instead. A rig that omits a bone produces no keypoint for it.
  */
 export const AutoMovieEngineDefaultKeypointBones: readonly AutoMovieHumanoidBone[] = [
   "hips",

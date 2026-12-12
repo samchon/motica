@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidMesh,
 } from "@automovie/interface";
@@ -65,16 +66,13 @@ export namespace AutoMovieEngineSolidBody {
    * Tessellate every face.
    *
    * @param body The body; its mesh receives the triangles.
-   * @param onFailure Optional face-name/detail receiver for named planning
-   *   failures; absence preserves the throwing default.
-   * @returns Each face's explicit native boundary occurrences and complete
-   *   endpoint classification, by face.
+   * @returns The admitted native boundaries by face, with any refused faces
+   *   reported alongside the usable draw.
    */
   export function draw(
     body: IAutoMovieSolidBody.IBody,
-    onFailure?: (face: string, detail: string) => void,
-  ): IAutoMovieSolidMesh.IOpen[][] {
-    return solidBodyDraw(body, onFailure);
+  ): IAutoMovieResult<IAutoMovieSolidMesh.IOpen[][], IAutoMovieSolidMesh.IDrawError> {
+    return solidBodyDraw(body);
   }
 
   /**

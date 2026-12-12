@@ -14,7 +14,11 @@ export namespace IAutoMovieMotionHumanVariationPlace {
     /** The distance the hand travels in the arriving phase, metres. */
     distance: number;
 
-    /** The length of the arriving phase, seconds; positive. */
+    /**
+     * The length of the arriving phase, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /**

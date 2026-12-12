@@ -86,10 +86,18 @@ export interface IAutoMovieDesignSourceFrame {
 export namespace IAutoMovieDesignSourceFrame {
   /** Source-space extent of a frame: pixels for raster, user units for vector. */
   export interface IBounds {
-    /** Finite, strictly positive width in source units. */
+    /**
+     * Finite, strictly positive width in source units.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
 
-    /** Finite, strictly positive height in source units. */
+    /**
+     * Finite, strictly positive height in source units.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
   }
 

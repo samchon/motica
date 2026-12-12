@@ -1,14 +1,13 @@
-import {
-  AutoMovieEngineMotionHop,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
+import { AutoMovieEngineMotionHop } from "@automovie/engine";
 import type {
-  IAutoMovieMotionFixture,
   IAutoMovieMotionPose,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionFixture } from "../../../entity/AutoMovieMotionFixture";
+import { holdEntityPlan } from "../../nonhuman-transport/holdEntityPlan";
 import { admitFixtureRange } from "../fixtureAdmission-operations/admitFixtureRange";
+import { refuseFixture } from "../fixtureAdmission-operations/refuseFixture";
 
 /**
  * Bounce a pogo stick repeatedly against one fixed ground point.
@@ -19,31 +18,44 @@ import { admitFixtureRange } from "../fixtureAdmission-operations/admitFixtureRa
  */
 export function pogo<Link extends string>(
   props: AutoMovieMotionFixture.IPogo<Link>,
-):
-  | IAutoMovieMotionFixture.ISuccess<Link>
-  | IAutoMovieMotionFixture.IFailure
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionHop.RefusalKind> {
+): AutoMovieMotionFixture.IPogoResult<Link> {
   const { entity, tip, start, hop }: AutoMovieMotionFixture.IPogo<Link> = props;
+  const entry: IAutoMovieRigidTransform | null = hop.ground === undefined && hop.leg > 0
+    ? { position: { ...hop.origin, y: hop.origin.y + hop.leg }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
+    : null;
   const joint = entity.rig.bones.find(({ bone }) => bone === tip)?.joint;
   if (
     joint?.type !== "prismatic" ||
     joint.coupling !== undefined ||
     joint.interlock !== undefined
-  )
+  ) {
+    const reason: string = "The tip requires an independent prismatic joint.";
+    const fix: string = "Name a free prismatic tip link with travel along +Y.";
+    if (entry !== null)
+      return refuseFixture({ entity, placement: entry }, "pogo", start,
+        { axis: "tip", value: tip, feasible: null, reason, fix });
     return {
       success: false,
-      axis: "tip",
-      value: tip,
-      feasible: null,
-      reason: "The tip requires an independent prismatic joint.",
-      fix: "Name a free prismatic tip link with travel along +Y.",
+      value: null,
+      errors: [{
+        domain: "motion", kind: "affordance", severity: "error", performer: entity.id, act: "pogo", instance: 0,
+        axis: "tip", path: "$input.tip", value: tip, feasible: null, reason, expected: fix, fix,
+        location: { subject: entity.id, filmTime: start },
+      }],
     };
+  }
   const result = AutoMovieEngineMotionHop.prepare({
     ...hop,
     direction: { x: 0, y: 0, z: 1 },
     distance: 0,
   });
-  if (!result.success) return result;
+  if (!result.success)
+    return {
+      ...result, value: entry === null ? null : holdEntityPlan(entity, entry, start),
+      errors: result.errors.map((error) => ({
+        ...error, location: { subject: entity.id, filmTime: start, ...(entry === null ? {} : { point: entry.position }), ...error.location },
+      })),
+    };
   const { end, hops, instants, at, sample } = result.value;
   const { min, max } = joint.limit;
   const compression: number = hops[0]!.compression;
@@ -52,7 +64,8 @@ export function pogo<Link extends string>(
     admitFixtureRange(
       "tip.limit.max", max, compression, null, "m", max >= compression,
     );
-  if (travelRefusal !== null) return travelRefusal;
+  if (travelRefusal !== null)
+    return refuseFixture({ entity, placement: sample(0).frame.transform }, "pogo", start, travelRefusal);
   const length: number = hop.leg;
   const endTime: number = start + end;
   const cues = instants.map(({ time, label }) => ({
@@ -60,18 +73,17 @@ export function pogo<Link extends string>(
     name: label,
   }));
   if (cues.some(({ time }, index) => index > 0 && time <= cues[index - 1]!.time))
-    return {
-      success: false,
+    return refuseFixture({ entity, placement: sample(0).frame.transform }, "pogo", start, {
       axis: "start",
       value: start,
       feasible: null,
       reason: "The placed hop cues cannot be distinguished on the film clock.",
       fix: "Use a start closer to zero.",
-    };
+    });
   const local = (t: number): number => (t === endTime ? end : t - start);
   return {
-    success: true,
-    plan: {
+    ...result,
+    value: {
       entity,
       start,
       end: endTime,

@@ -15,20 +15,17 @@ export function createWatchArchetype(
     "id" | "width" | "depth" | "height" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWatch.Affordance,
   AutoMovieArchetypeWatch.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareWornPropDraw<AutoMovieArchetypeWatch.Affordance>
-  > = prepareWornPropDraw<AutoMovieArchetypeWatch.Affordance>(
+  const admitted = prepareWornPropDraw<AutoMovieArchetypeWatch.Affordance>(
     "watch",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
 
   // The strap flat along Z, the case on its middle.
   builder.box(
@@ -81,5 +78,5 @@ export function createWatchArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

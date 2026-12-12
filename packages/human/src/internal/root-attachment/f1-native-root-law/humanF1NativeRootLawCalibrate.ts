@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftViewFullSource,
@@ -11,7 +12,7 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { readOriginalHumanF1RootLevels } from "../f1-native-root-level/readOriginalHumanF1RootLevels";
+import { readHumanRootLevels } from "../root-level/readHumanRootLevels";
 
 /** Original source controls and exact existing operator correspondence, prepared once without lofting. */
 export function humanF1NativeRootLawCalibrate(
@@ -22,9 +23,9 @@ export function humanF1NativeRootLawCalibrate(
       "complete original root clock/rail required: " + input.name,
     );
   const parentReader: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(input.parent);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(input.parent));
   const childReader: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(input.child);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(input.child));
   const charts: [number, number][] =
     AutoMovieEngineConstructionPortCurve.chart(
       input.loop,
@@ -32,7 +33,7 @@ export function humanF1NativeRootLawCalibrate(
     ).addresses;
   const parent: AutoMovieVector3Tuple[] = charts.map(
     ([s, t]: [number, number]): AutoMovieVector3Tuple =>
-      parentReader.point(s, t),
+      humanCalibratedValue(parentReader.point(s, t)),
   );
   const childRail: (phase: number) => number =
     input.rails.length === 1
@@ -42,22 +43,22 @@ export function humanF1NativeRootLawCalibrate(
     surface: surface(input.child.name, childReader),
     station: input.rails[0]!,
     into: 1,
-    along: childRail,
+    along: (phase: number): ReturnType<NonNullable<IAutoMovieConstructionSplitBand.ISide["along"]>> => ({ success: true, value: childRail(phase) }),
   };
-  const phasesResult = AutoMovieEngineConstructionPortCurve.correspondence(
+  const phasesResult: ReturnType<typeof AutoMovieEngineConstructionPortCurve.correspondence> = AutoMovieEngineConstructionPortCurve.correspondence(
     side,
     parent,
     input.correspondence,
   );
   if (!phasesResult.success)
-    throw new Error(input.name + ": original " + phasesResult.reason);
+    throw new AggregateError(phasesResult.errors, input.name + ": original correspondence", { cause: phasesResult });
   const phases: number[] = phasesResult.value;
   const child: AutoMovieVector3Tuple[] = phases.map(
     (phase: number): AutoMovieVector3Tuple =>
-      childReader.point(childRail(phase), phase),
+      humanCalibratedValue(childReader.point(childRail(phase), phase)),
   );
   const level: IAutoMovieHumanF1NativeRoot.ILevelOriginal =
-    readOriginalHumanF1RootLevels(input, parentReader, charts, parent);
+    readHumanRootLevels(input, parentReader, charts, parent);
   return {
     input,
     charts,

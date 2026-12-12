@@ -1,8 +1,7 @@
 import type { IAutoMovieMotionHumanBase } from "@automovie/interface";
 
-export interface IPrepareHumanKeyedSupportPreferred {
+export interface IPrepareHumanKeyedSupportPreferred
+  extends Omit<IAutoMovieMotionHumanBase.ISupportKey, "time"> {
   name: string;
   time: number;
-  posture: IAutoMovieMotionHumanBase.ISupportKey["posture"];
-  stop?: boolean;
 }

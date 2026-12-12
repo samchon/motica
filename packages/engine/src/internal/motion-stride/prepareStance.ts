@@ -57,12 +57,20 @@ export function prepareStance(
       );
       return fitted.success
         ? {
-            success: true,
+            ...fitted,
             value: { index, start, end, heading, ...fitted.value },
           }
         : {
-            success: false,
-            reason: `stance ${index} at ${start} s: ${fitted.reason}`,
+            ...fitted,
+            errors: fitted.errors.map((error) => ({
+              ...error,
+              reason: `stance ${index} at ${start} s: ${error.reason}`,
+              location: {
+                ...error.location,
+                filmTime: error.location?.filmTime ?? middle,
+                point: error.location?.point ?? point,
+              },
+            })),
           };
     }
     const support: IAutoMovieWorldGroundSample | undefined = ground.sample?.(

@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { prepareAuthoredJuggling } from "../internal/juggling/prepareAuthoredJuggling";
@@ -28,14 +27,13 @@ export namespace AutoMovieMotionHumanJuggling {
    * `relax` cue and the cut are at the end of the authored juggling window.
    *
    * @param context The performer, staged props, pattern and phase lengths.
-   * @returns The prepared hand course, launches and catches.
-   * @throws {AutoMovieMotionHumanRefusal} For unordered phases, an invalid
-   *   siteswap, mismatched entry custody or a pattern that cannot fit the clock.
+   * @returns The prepared hand course, launches and catches or findings from
+   *   the siteswap, entry custody and available time.
    * @mechanics delegated
    */
   export function juggle(
     context: IAutoMovieMotionHumanActionContext<IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareAuthoredJuggling> {
     return prepareAuthoredJuggling(context);
   }
 }

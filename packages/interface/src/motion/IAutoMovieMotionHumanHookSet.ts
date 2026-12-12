@@ -9,12 +9,19 @@ export interface IAutoMovieMotionHumanHookSet {
   /** The held rod's scene subject. */
   rod: string;
 
-  /** How far the tip rises toward up, in degrees from 0 to 90 inclusive. */
+  /**
+   * How far the tip rises toward up, in degrees from 0 to 90 inclusive.
+   *
+   * @minimum 0
+   * @maximum 90
+   */
   angle: number;
 
   /**
    * How long the lift takes, seconds, at least 0.001. Given explicitly so
    * skill, seed and the performer's tempo leave the `set` cue at that time.
+   *
+   * @minimum 0.001
    */
   duration: number;
 

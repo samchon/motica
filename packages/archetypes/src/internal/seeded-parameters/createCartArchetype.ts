@@ -1,5 +1,6 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
+import { createArchetypeError } from "./createArchetypeError";
+import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { createCarriageArchetype } from "../wheeled-carriages/createCarriageArchetype";
 import { createChariotArchetype } from "../wheeled-carriages/createChariotArchetype";
 import { createHorseCartArchetype } from "../wheeled-carriages/createHorseCartArchetype";
@@ -8,7 +9,7 @@ import { createRickshawArchetype } from "../wheeled-carriages/createRickshawArch
 import { createShoppingTrolleyArchetype } from "../wheeled-carriages/createShoppingTrolleyArchetype";
 import { createWagonArchetype } from "../wheeled-carriages/createWagonArchetype";
 import { createWheelbarrowArchetype } from "../wheeled-carriages/createWheelbarrowArchetype";
-import { admitVariantOption } from "./admitVariantOption";
+import { refusedArchetypeConstruction } from "./refusedArchetypeConstruction";
 
 /**
  * A wheeled load carrier, pushed by hand or drawn: a shopping trolley, a
@@ -18,7 +19,7 @@ import { admitVariantOption } from "./admitVariantOption";
 export function createCartArchetype(
   params: AutoMovieArchetypeCart.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCart.Affordance,
   AutoMovieArchetypeCart.Dimension
 > {
@@ -32,58 +33,25 @@ export function createCartArchetype(
     case "wheelbarrow":
       return createWheelbarrowArchetype(params, seed);
     case "cart":
-      return createHorseCartArchetype(
-        {
-          ...params,
-          model: admitVariantOption("cart", "model", params.model, [
-            "multiUse",
-            "dennettGig",
-          ]),
-        },
-        seed,
-      );
+      return createHorseCartArchetype(params, seed);
     case "rickshaw":
-      return createRickshawArchetype(
-        {
-          ...params,
-          model: admitVariantOption("cart", "model", params.model, [
-            "edo89210382",
-            "edo90360001",
-            "powerhouse245268",
-          ]),
-        },
-        seed,
-      );
+      return createRickshawArchetype(params, seed);
     case "chariot":
-      return createChariotArchetype(
-        {
-          ...params,
-          model: admitVariantOption("cart", "model", params.model, [
-            "carter120",
-            "carter121",
-            "carter122",
-            "carter161",
-            "carter332",
-            "carter333",
-          ]),
-        },
-        seed,
-      );
+      return createChariotArchetype(params, seed);
     case "limber":
       return createLimberArchetype(params, seed);
     case "wagon":
       return createWagonArchetype(params, seed);
     case "carriage":
-      return createCarriageArchetype(
-        {
-          ...params,
-          model: admitVariantOption("cart", "model", params.model, [
-            "brewster",
-            "minerStevens",
-            "peters",
-          ]),
-        },
-        seed,
-      );
+      return createCarriageArchetype(params, seed);
   }
+  return refusedArchetypeConstruction([createArchetypeError({
+    kind: "parameter",
+    archetype: "cart",
+    axis: "kind",
+    value: kind,
+    feasible: { kind: "alternatives", values: AutoMovieArchetypeCart.KINDS },
+    reason: "the cart family has no such kind",
+    fix: "select a documented wheeled carrier kind",
+  })]);
 }

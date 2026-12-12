@@ -85,7 +85,7 @@ function refusals(
   result: IPracticalLightPlan | IPracticalLightRefused,
 ): [string, string, unknown][] {
   assert.equal(result.success, false);
-  return (result as IPracticalLightRefused).refusals.map(
+  return (result as IPracticalLightRefused).errors.map(
     ({ path, expected, value }): [string, string, unknown] => [path, expected, value],
   );
 }

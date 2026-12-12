@@ -57,7 +57,11 @@ export namespace AutoMovieEnginePhysicalBalanceTypes {
     time: number;
     /** The substep, seconds. */
     dt: number;
-    /** Gravity's magnitude, metres per second squared, positive. */
+    /**
+     * Gravity's magnitude, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gravity: number;
     /** The floor's height, metres. */
     floor: number;

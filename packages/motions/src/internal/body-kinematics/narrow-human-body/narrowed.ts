@@ -43,5 +43,13 @@ export function narrowed(
             max: Math.min(own.abductionFlexed.max, joint.abduction.maximum),
           },
         }),
+    ...(own.twistFlexed === undefined || own.twistFlexed === null
+      ? {}
+      : {
+          twistFlexed: {
+            ...own.twistFlexed,
+            max: Math.min(own.twistFlexed.max, joint.twist.maximum),
+          },
+        }),
   };
 }

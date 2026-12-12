@@ -12,5 +12,6 @@ export function renderShadowTargetFixture(): IAutoMovieRenderTextureTarget {
     samples: 0,
     depthBytesPerTexel: 4,
     depthTexture: true,
+    faces: 1,
   };
 }

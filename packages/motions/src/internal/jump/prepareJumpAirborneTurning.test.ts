@@ -12,8 +12,10 @@ import type {
 } from "@automovie/interface";
 
 import type { IJumpAirborneTurningTurning } from "./IJumpAirborneTurningTurning";
+import type { IJumpAirborneTurningReaders } from "./IJumpAirborneTurningReaders";
 import { prepareJumpAirborneTurning } from "./prepareJumpAirborneTurning";
 import { motionHumanBody } from "../test/human/motionHumanBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** Rounding of a few square roots and products. */
 const ROUNDING: number = 1e-12;
@@ -92,11 +94,11 @@ describe("prepareJumpAirborneTurning", () => {
       about: { x: 0, y: 1, z: 1 },
       turn: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(60),
     };
-    const readers = backward.turned(
-      (seconds: number): IAutoMovieHumanPostureRotation => {
+    const readers: IJumpAirborneTurningReaders = requireMotionValue(
+      backward.turned((seconds: number): IAutoMovieHumanPostureRotation => {
         asked.push(seconds);
         return turn;
-      },
+      }),
     );
     const at = (t: number): IAutoMovieMotionHumanPosture => readers.landed(STILL, t);
     const decayed: number =

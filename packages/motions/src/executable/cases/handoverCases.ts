@@ -23,7 +23,7 @@ import { AutoMovieMotionHumanExchange } from "../../handling/AutoMovieMotionHuma
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
 import { handshakeStance } from "../../internal/partner-exchange/handshakeStance";
 import { readHandshakeGap } from "../../internal/partner-exchange/readHandshakeGap";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
 import type { humanPolygonMan } from "../internal/humanPolygonMan";
@@ -86,7 +86,7 @@ export function handoverCases(): IMotionCaptureCase[] {
     const performance = FamilyCaseKit.attempt(
       out,
       name,
-      (): IAutoMovieMotionHumanPerformance.IView => new AutoMovieMotionHumanPerformance({
+      (): IAutoMovieMotionHumanPerformance.IView => requireCapturePerformance({
         seed: `handling-handover-${first}-${second}`,
         performers: [
           {

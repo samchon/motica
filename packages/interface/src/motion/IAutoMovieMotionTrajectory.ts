@@ -1,16 +1,13 @@
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieErrorRange } from "../errors/IAutoMovieErrorRange";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type {
   IAutoMovieMotionTrajectoryClothoid,
 } from "./IAutoMovieMotionTrajectoryClothoid";
 import type {
-  IAutoMovieMotionTrajectoryFailure,
-} from "./IAutoMovieMotionTrajectoryFailure";
-import type {
   IAutoMovieMotionTrajectoryStraight,
 } from "./IAutoMovieMotionTrajectoryStraight";
-import type {
-  IAutoMovieMotionTrajectorySuccess,
-} from "./IAutoMovieMotionTrajectorySuccess";
 import type {
   IAutoMovieMotionTrajectoryTurn,
 } from "./IAutoMovieMotionTrajectoryTurn";
@@ -109,18 +106,24 @@ export namespace IAutoMovieMotionTrajectory {
     /**
      * The cruising speed, metres per second, positive: the top speed of a
      * trajectory without speed marks, and of a leg between two stops.
+     *
+     * @exclusiveMinimum 0
      */
     cruise: number;
 
     /**
      * The acceleration, metres per second squared, positive; absent for a
      * trajectory that never speeds up, and refused as missing when it does.
+     *
+     * @exclusiveMinimum 0
      */
     acceleration?: number;
 
     /**
      * The braking, metres per second squared, positive; absent for a trajectory
      * that never slows, and refused as missing when it does.
+     *
+     * @exclusiveMinimum 0
      */
     deceleration?: number;
 
@@ -134,12 +137,16 @@ export namespace IAutoMovieMotionTrajectory {
     /**
      * The speed at the start, metres per second, at least 0: above 0 for an
      * entity already moving when the scene begins. Absent, 0.
+     *
+     * @minimum 0
      */
     startSpeed?: number;
 
     /**
      * The speed at the end of a trajectory without speed marks, metres per second,
      * at least 0. Absent, 0.
+     *
+     * @minimum 0
      */
     endSpeed?: number;
 
@@ -467,25 +474,14 @@ export namespace IAutoMovieMotionTrajectory {
   }
 
   /**
-   * The result of planning a trajectory: the plan, or the first defect found, in
-   * the fields an author changes.
+   * The result of planning a trajectory or reporting its authored defects.
    */
-  export type IResult =
-    | IAutoMovieMotionTrajectorySuccess
-    | IAutoMovieMotionTrajectoryFailure;
+  export type IResult = IAutoMovieResult<IPlan, IError, null>;
 
-  /** A range of values a refused field may take. */
-  export interface IRange {
-    /** The discriminator. */
-    type: "range";
-
-    /** The least value, or null for none. */
-    minimum: number | null;
-
-    /** The greatest value, or null for none. */
-    maximum: number | null;
-
-    /** The unit, such as `m` or `m/s`. */
-    unit: string;
+  /** A trajectory constraint and the range of admissible repairs, if known. */
+  export interface IError extends IAutoMovieConstraintError {
+    /** A repair range, or null when one cannot be stated. */
+    readonly feasible: IAutoMovieErrorRange | null;
   }
+
 }

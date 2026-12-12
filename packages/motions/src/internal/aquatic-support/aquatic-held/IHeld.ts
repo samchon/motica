@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanLimb,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
@@ -23,5 +25,5 @@ export interface IHeld {
   readings: readonly IAquaticHeldReading[];
 
   /** Verify fitted and additional poses against the prepared clearance. */
-  clear(readings: readonly IAquaticHeldReading[], fix: string): void;
+  clear(readings: readonly IAquaticHeldReading[], fix: string): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

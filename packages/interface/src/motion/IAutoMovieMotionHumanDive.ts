@@ -1,3 +1,6 @@
+import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+
 /**
  * A fall onto the floor on purpose from a stance: a goalkeeper's dive to the
  * side, or a sliding tackle forward on the hip.
@@ -39,5 +42,46 @@ export namespace IAutoMovieMotionHumanDive {
 
     /** The side a dive goes to; `left` when absent; unread by a slide. */
     side?: "left" | "right";
+  }
+
+  /** The push, world launch and final ground slide. */
+  export interface IGroundArrival {
+    /** The last supporting foot, or both feet for a standing push. */
+    feet: AutoMovieHumanSide | "both";
+
+    /** How long the supported push lasts, positive seconds. */
+    push: number;
+
+    /** Centre of mass velocity at release, world metres per second. */
+    velocity: IAutoMovieVector3;
+
+    /**
+     * Sliding friction coefficient of the body against the ground, positive.
+     *
+     * @exclusiveMinimum 0
+     */
+    friction: number;
+
+    /** Seconds after touchdown, including the friction stop. */
+    settle: number;
+  }
+
+  /** A keeper's sideways push and ground arrival on the selected side. */
+  export interface IGoalkeeperDive extends IGroundArrival {
+    /** The side the keeper moves toward and lands on. */
+    side: AutoMovieHumanSide;
+  }
+
+  /** A forward release from the last footfall into a hip slide. */
+  export interface ISlidingTackle extends IGroundArrival {
+    /** The side of the pelvis that meets the ground. */
+    side: AutoMovieHumanSide;
+
+    /**
+     * A positive twist in turns that brings the named hip down.
+     *
+     * @exclusiveMinimum 0
+     */
+    lean: number;
   }
 }

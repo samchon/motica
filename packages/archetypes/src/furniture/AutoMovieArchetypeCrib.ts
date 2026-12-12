@@ -11,13 +11,13 @@ export namespace AutoMovieArchetypeCrib {
    *   ID defaults to `bed`.
    * @param seed Numeric seed for omitted settings. Without it the interior is
    *   28 by 52.375 inches and the mattress top is 0.381 metres high.
-   * @returns The mattress `surface` and two side-bar grasp frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCrib.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCrib.Affordance,
     AutoMovieArchetypeCrib.Dimension
   > {

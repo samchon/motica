@@ -10,7 +10,11 @@ export interface IAutoMovieFontGlyph {
   /** Unicode scalar value the font's `cmap` maps to this glyph. */
   codePoint: number;
 
-  /** Horizontal advance from the `hmtx` table, font units, nonnegative. */
+  /**
+   * Horizontal advance from the `hmtx` table, font units, nonnegative.
+   *
+   * @minimum 0
+   */
   advance: number;
 
   /**

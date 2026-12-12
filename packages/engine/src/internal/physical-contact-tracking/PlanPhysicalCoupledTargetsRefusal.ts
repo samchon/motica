@@ -1,9 +1,6 @@
-import type {
-  IAutoMoviePhysicalCoupledTargetFit,
-  IAutoMoviePhysicalCoupledTargetFitRefused,
-} from "@automovie/interface";
+import type { IAutoMoviePhysicalCoupledTargetFit } from "@automovie/interface";
 
 export type PlanPhysicalCoupledTargetsRefusal = Omit<
-  IAutoMoviePhysicalCoupledTargetFitRefused,
+  IAutoMoviePhysicalCoupledTargetFit.IRefused,
   keyof IAutoMoviePhysicalCoupledTargetFit.IInterval
 >;

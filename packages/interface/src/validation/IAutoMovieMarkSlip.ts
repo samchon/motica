@@ -36,6 +36,8 @@ export namespace IAutoMovieMarkSlip {
     /**
      * Finite nonnegative allowed XZ displacement in metres; equality remains
      * unflagged.
+     *
+     * @minimum 0
      */
     limit: number;
   }

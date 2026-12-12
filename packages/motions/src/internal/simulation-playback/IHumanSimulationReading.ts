@@ -10,10 +10,13 @@ export interface IHumanSimulationReading {
   /**
    * The engine's record of the window.
    */
-  record: IAutoMovieMotionHumanSimulation;
+  record: IAutoMovieMotionHumanSimulation | null;
+
+  /** The first displayable sample, on the film clock. */
+  start: number;
 
   /** Prepared segment history over the baked cache. */
-  owned: (
+  owned?: (
     subject: string,
     bone: string,
   ) => (t: number) => IAutoMoviePhysicalOwnershipEvent["kind"];

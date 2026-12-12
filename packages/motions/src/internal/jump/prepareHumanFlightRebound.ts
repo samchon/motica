@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { prepareHumanFlightOneFootSupport } from "./prepareHumanFlightOneFootSupport";
@@ -10,7 +9,7 @@ import { prepareHumanFlightOneFootSupport } from "./prepareHumanFlightOneFootSup
 export function prepareHumanFlightRebound<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IOneFootSupport<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanFlightOneFootSupport> {
   const { phases, side, depth, heel, velocity, height = 0 } = props;
   return prepareHumanFlightOneFootSupport(context, {
     type: "rebound",

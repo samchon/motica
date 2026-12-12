@@ -18,7 +18,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { prepareHumanPerformanceCuffHandoff } from "../human-performance-reading/prepareHumanPerformanceCuffHandoff";
+import type { ICuffHandoff } from "../human-performance-reading/prepare-human-performance-cuff-handoff/ICuffHandoff";
 import {
   prepareHumanPerformanceProp,
 } from "../human-performance-reading/prepareHumanPerformanceProp";
@@ -40,7 +40,7 @@ export function prepareHumanPerformanceSoftBoundary(
   bones: HumanSoftBoundaryBoneReader,
   dt: number,
   spans: readonly IAutoMovieMotionHumanObject.ISpanEnds[] | undefined,
-  handoff: ReturnType<typeof prepareHumanPerformanceCuffHandoff> | undefined,
+  handoff: ICuffHandoff | undefined,
 ): (
   declared: readonly IAutoMovieSoftAnchor[],
 ) => (

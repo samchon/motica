@@ -20,12 +20,13 @@ export async function decodeDelivery(
   meter?: (channels: 1 | 2) => IAutoMovieLoudnessMeter,
 ): Promise<IAutoMovieDeliveryContentAudit.IProps["streams"]> {
   try {
-    const log = await run(
+    const log: string = await run(
       binary,
       planDeliveryDecode(artifact, expected.frameRate, thresholds),
     );
-    const decoded = await readDeliveryDecode(log, expected);
-    const audio =
+    const decoded: Awaited<ReturnType<typeof readDeliveryDecode>> =
+      await readDeliveryDecode(log, expected);
+    const audio: IAutoMovieDeliveryContentAudit.IStream =
       decoded.audioIndex === undefined
         ? decoded.audio
         : await runDeliveryAudioDecode(
@@ -38,7 +39,8 @@ export async function decodeDelivery(
           );
     return { video: decoded.video, audio };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason: string =
+      error instanceof Error ? error.message : String(error);
     return {
       video: { success: false, type: "uncovered", reason },
       audio: {

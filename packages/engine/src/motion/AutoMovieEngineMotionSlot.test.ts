@@ -13,8 +13,8 @@ describe("AutoMovieEngineMotionSlot.prepareAdmit", () => {
     assert.equal(admit([next, first]).success, true);
     const overlapping = claim("b", 1, 3);
     const verdict = admit([first, overlapping]);
-    assert.ok(!verdict.success && verdict.type === "capacity");
-    assert.deepEqual(verdict.conflicts, [first, overlapping]);
+    assert.ok(!verdict.success && verdict.errors[0]?.cause === "capacity");
+    assert.deepEqual(verdict.errors[0]?.conflicts, [first, overlapping]);
   });
 
   test("sweeps simultaneous windows independently for each declared entity", () => {
@@ -33,8 +33,8 @@ describe("AutoMovieEngineMotionSlot.prepareAdmit", () => {
     const claims = ["a", "b", "c", "d"].map((holder, index) => claim(holder, index, 5));
     assert.equal(admit(claims.slice(0, 3)).success, true);
     const verdict = admit(claims);
-    assert.ok(!verdict.success && verdict.type === "capacity");
-    assert.strictEqual(verdict.conflicts[3], claims[3]);
+    assert.ok(!verdict.success && verdict.errors[0]?.cause === "capacity");
+    assert.strictEqual(verdict.errors[0]?.conflicts?.[3], claims[3]);
   });
 
   test("checks simultaneous load independently of the holder count", () => {
@@ -44,8 +44,8 @@ describe("AutoMovieEngineMotionSlot.prepareAdmit", () => {
     }));
     assert.equal(admit(loads.slice(0, 2)).success, true);
     const verdict = admit(loads);
-    assert.ok(!verdict.success && verdict.type === "load");
-    assert.deepEqual(verdict.conflicts, loads);
+    assert.ok(!verdict.success && verdict.errors[0]?.cause === "load");
+    assert.deepEqual(verdict.errors[0]?.conflicts, loads);
   });
 
   test("refuses a missing site and a role the site does not provide", () => {
@@ -53,9 +53,24 @@ describe("AutoMovieEngineMotionSlot.prepareAdmit", () => {
     const base = claim("a", 0, 1);
     for (const input of [{ ...base, site: "missing" }, { ...base, role: "load" }] as const) {
       const verdict = admit([input]);
-      assert.ok(!verdict.success && verdict.type === "role");
-      assert.strictEqual(verdict.claim, input);
+      assert.ok(!verdict.success && verdict.errors[0]?.cause === "role");
+      assert.strictEqual(verdict.errors[0]?.claim, input);
     }
+  });
+
+  test("collects slot role, window, capacity and load errors in one result", () => {
+    const verdict = prepare(1, 500, "seat")([
+      { ...claim("a", 0, 1), role: "load", end: 0 },
+      { ...claim("b", 0, 2), weight: 300 },
+      { ...claim("c", 1, 3), weight: 300 },
+    ]);
+    assert.ok(!verdict.success);
+    assert.deepEqual(verdict.errors.map(({ cause, path }) => [cause, path]), [
+      ["role", "$input.claims[0].role"],
+      ["window", "$input.claims[0].end"],
+      ["capacity", "$input.claims[2].start"],
+      ["load", "$input.claims[2].weight"],
+    ]);
   });
 });
 

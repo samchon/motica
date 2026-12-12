@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMeshSeparationOptions } from "./IAutoMovieMeshSeparationOptions";
 import type { IAutoMovieMeshSeparationResult } from "./IAutoMovieMeshSeparationResult";
 import type { IAutoMovieMeshSeparationVerdict } from "./IAutoMovieMeshSeparationVerdict";
@@ -13,14 +15,15 @@ import type { IAutoMovieVector3 } from "./IAutoMovieVector3";
  * measurement gives the target-capped lower bound and any attachment caps. The
  * decision method stops at the first refuting triangle. Both spend the budget
  * before each counted operation. Invalid numeric inputs are refused before
- * spending. Work that needs another unit at a zero balance throws.
+ * spending. If another work unit is needed at a zero balance, the query
+ * reports an exhausted budget and no separation verdict.
  */
 export interface IAutoMovieMeshSeparationQuery {
   /** Measure one feature, including subtrees qualified by their box bounds. */
   (
     vertices: readonly IAutoMovieVector3[],
     options: IAutoMovieMeshSeparationOptions,
-  ): IAutoMovieMeshSeparationResult;
+  ): IAutoMovieResult<IAutoMovieMeshSeparationResult, IAutoMovieGeometryError, null>;
 
   /**
    * Decide whether one feature is separated by the requested clearance,
@@ -31,5 +34,5 @@ export interface IAutoMovieMeshSeparationQuery {
   separated(
     vertices: readonly IAutoMovieVector3[],
     options: IAutoMovieMeshSeparationOptions,
-  ): IAutoMovieMeshSeparationVerdict;
+  ): IAutoMovieResult<IAutoMovieMeshSeparationVerdict, IAutoMovieGeometryError, null>;
 }

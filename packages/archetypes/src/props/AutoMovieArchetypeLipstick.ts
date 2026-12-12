@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeLipstick {
    *   mass admitted by the bands. The ID defaults to `careItem`.
    * @param seed Numeric seed for omitted values. Omit it for 0.074 metres long,
    *   0.021 metres in case diameter and 0.02 kilograms.
-   * @returns The case's round precision grip and axial tip contact.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeLipstick {
       "id" | "length" | "width" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLipstick.Affordance,
     AutoMovieArchetypeLipstick.Dimension
   > {

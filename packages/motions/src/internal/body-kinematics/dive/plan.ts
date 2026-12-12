@@ -6,6 +6,7 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -15,6 +16,7 @@ import type {
   IAutoMovieMotionHumanFrame,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -91,16 +93,17 @@ import { TURN as DIVE_TURN } from "./TURN";
  */
 export function plan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDive.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const kind: IAutoMovieMotionHumanDive.Kind = context.params.kind ?? "dive";
   const toLeft: number = (context.params.side ?? "left") === "left" ? 1 : -1;
   const feet: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDive.IParams>["entry"]["feet"] =
     context.entry.feet;
-  prepareFloorEntryFeetCheck(
+  const placed: ReturnType<ReturnType<typeof prepareFloorEntryFeetCheck>> = prepareFloorEntryFeetCheck(
     `a ${kind} starts from both feet on the floor`,
     "stand before it",
-  )(feet.left.planted, feet.right.planted);
+  )(feet.left.planted, feet.right.planted, context.offset, context.entry.posture.root);
+  if (!placed.success) return placed;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const stature: number = body.measure.stature;
   const [crouch, travel, rest]: readonly [number, number, number] =
@@ -280,7 +283,7 @@ export function plan(
     travel,
     toLeft,
   });
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     end: duration,
     events: [
       { name: "takeOff", time: crouch },
@@ -314,4 +317,5 @@ export function plan(
       };
     },
   };
+  return { success: true, value };
 }

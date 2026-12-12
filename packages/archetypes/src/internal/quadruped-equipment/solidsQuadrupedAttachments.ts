@@ -11,7 +11,7 @@ import type { QuadrupedAttachmentsParent } from "./QuadrupedAttachmentsParent";
 export function solidsQuadrupedAttachments(
   rig: Pick<
     AutoMovieArchetypeQuadrupedBody.IRig,
-    "back" | "trunk" | "barrel" | "quarters"
+    "back" | "trunk" | "barrel" | "quarters" | "quartersCapDepth"
   >,
 ): Readonly<Record<QuadrupedAttachmentsParent, IQuadrupedAttachmentsBarrel>> {
   const rear: IAutoMovieVector3 = {
@@ -29,6 +29,7 @@ export function solidsQuadrupedAttachments(
       from: { ...rear },
       to: { ...rig.quarters },
       section: { ...rig.barrel },
+      capDepth: rig.quartersCapDepth,
     },
   };
 }

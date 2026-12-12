@@ -1,8 +1,10 @@
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanFrameTurn } from "../reference-frames/humanFrameTurn";
@@ -19,13 +21,14 @@ import { prepareStandKeys } from "./prepareStandKeys";
  */
 export function standFootprints<Params extends object>(
   context: IAutoMovieMotionHumanActionContext<Params>,
-): IStandFootprints {
+): IAutoMovieResult<IStandFootprints, IAutoMovieMotionError, null> {
   const stood: ReturnType<typeof prepareStandKeys> = prepareStandKeys(
     context,
     1,
   );
-  const standing: IAutoMovieMotionHumanPosture = stood.entry();
-  const settled: IAutoMovieMotionHumanPosture = stood.settled();
+  if (!stood.success) return stood;
+  const standing: IAutoMovieMotionHumanPosture = stood.value.entry();
+  const settled: IAutoMovieMotionHumanPosture = stood.value.settled();
   function placement(
     { yaw }: IAutoMovieMotionHumanPosture,
     goal: IAutoMovieHumanLimbGoal,
@@ -35,7 +38,7 @@ export function standFootprints<Params extends object>(
       rotation: goal.rotation ?? humanFrameTurn(yaw),
     };
   }
-  return {
+  return { ...stood, value: {
     standing,
     entered: {
       left: placement(standing, standing.limbs.leftLeg!),
@@ -45,5 +48,5 @@ export function standFootprints<Params extends object>(
       left: placement(settled, settled.limbs.leftLeg!),
       right: placement(settled, settled.limbs.rightLeg!),
     },
-  };
+  } };
 }

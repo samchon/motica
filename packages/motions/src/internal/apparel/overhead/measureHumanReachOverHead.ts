@@ -1,11 +1,10 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
 import type { HumanOverHeadInput } from "./HumanOverHeadInput";
 import type { IHumanOverHeadMeasure } from "./IHumanOverHeadMeasure";
-import type { IOverHeadRoute } from "./IOverHeadRoute";
 import { measureHumanReachNeckLoop } from "./measureHumanReachNeckLoop";
 import { measureHumanReachRemoveHelmet } from "./measureHumanReachRemoveHelmet";
 import { prepareHumanOverHeadRoute as prepareRoute } from "./prepareHumanOverHeadRoute";
@@ -14,22 +13,21 @@ import { prepareHumanOverHeadRoute as prepareRoute } from "./prepareHumanOverHea
 export function measureHumanReachOverHead(
   context: IAutoMovieMotionHumanActionContext,
   props: HumanOverHeadInput,
-): IHumanOverHeadMeasure {
+): IAutoMovieResult<IHumanOverHeadMeasure, IAutoMovieMotionError, null> {
   if ("type" in props) return measureHumanReachNeckLoop(context, props);
   if (props.direction === "off") return measureHumanReachRemoveHelmet(context, props);
-  const { entry, lifted, placed }: IOverHeadRoute = prepareRoute(
-    context,
-    props,
-  );
+  const prepared = prepareRoute(context, props);
+  if (!prepared.success) return prepared;
+  const { entry, lifted, placed } = prepared.value;
   const raised: number = humanTimingTransport(
     AutoMovieEngineVector3.distance(entry.position, lifted.position),
   );
   const landed: number = raised + humanTimingTransport(
     AutoMovieEngineVector3.distance(lifted.position, placed.position),
   );
-  return {
+  return { success: true, value: {
     lifted: raised,
     placed: landed,
-    release: landed + humanTimingSeconds("brief"),
-  };
+    release: landed + HUMAN_TIMING_PAUSES.brief,
+  } };
 }

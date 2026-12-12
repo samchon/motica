@@ -18,5 +18,5 @@ export interface IPlacedHumanArmColliders {
    * The reader of a shape's convex solid at this placement.
    */
   solid: (index: number) => AutoMovieEnginePhysicsGjkTypes.ISolid;
-  distance: (index: number) => AutoMovieEnginePhysics.ISegmentDistance;
+  distance: (index: number) => AutoMovieEnginePhysics.SegmentDistance;
 }

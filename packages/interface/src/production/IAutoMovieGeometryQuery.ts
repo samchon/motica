@@ -1,7 +1,6 @@
 import type { IAutoMovieGeometryQueryCamera } from "./IAutoMovieGeometryQueryCamera";
 import type { IAutoMovieGeometryQueryDistance } from "./IAutoMovieGeometryQueryDistance";
 import type { IAutoMovieGeometryQueryEffect } from "./IAutoMovieGeometryQueryEffect";
-import type { IAutoMovieGeometryQueryFilmTime } from "./IAutoMovieGeometryQueryFilmTime";
 import type { IAutoMovieGeometryQueryFormation } from "./IAutoMovieGeometryQueryFormation";
 import type { IAutoMovieGeometryQueryGround } from "./IAutoMovieGeometryQueryGround";
 import type { IAutoMovieGeometryQueryPose } from "./IAutoMovieGeometryQueryPose";
@@ -20,7 +19,6 @@ export type IAutoMovieGeometryQuery =
   | IAutoMovieGeometryQueryGround
   | IAutoMovieGeometryQueryFormation
   | IAutoMovieGeometryQueryEffect
-  | IAutoMovieGeometryQueryFilmTime
   | IAutoMovieGeometryQueryCamera;
 
 /** Named shapes of `IAutoMovieGeometryQuery`. */

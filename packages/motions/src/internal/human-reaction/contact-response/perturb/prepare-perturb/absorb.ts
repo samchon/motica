@@ -5,6 +5,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -14,9 +15,11 @@ import type {
   IAutoMovieMotionHumanPerturb,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolveBalanceOutcome,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { noHumanMotionValue } from "../../../../human-refusal-diagnostics/noHumanMotionValue";
 import {
   composeMotionHumanAction,
 } from "../../../../phase-clock/composeMotionHumanAction";
@@ -49,7 +52,7 @@ export function absorb(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPerturb.IParams>,
   outcome: IAutoMovieResolveBalanceOutcome.IOutcome,
   push: IAutoMovieVector3,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const w0: number =
@@ -76,7 +79,7 @@ export function absorb(
   > = readStrikingEntryFeet(context.entry);
   const legsAt: ReturnType<typeof prepareStrikingLegGoals> =
     prepareStrikingLegGoals(body, feet);
-  const composed: IAutoMovieMotionHumanActionPlan = composeMotionHumanAction({
+  const composed = composeMotionHumanAction({
     base: humanBaseStill(duration, {
       root: entry.root,
       yaw: entry.yaw,
@@ -114,6 +117,8 @@ export function absorb(
       },
     ],
   });
+  const plan = composed.value;
+  if (plan === null) return noHumanMotionValue(composed);
 
   // Both feet stay planted through the absorb.
   function plant(part: AbsorbPlantPart): IAutoMovieMotionHumanContactWindow {
@@ -127,7 +132,10 @@ export function absorb(
   }
   return {
     ...composed,
-    contacts: [plant("leftFoot"), plant("rightFoot")],
-    physicalWindow: speed === 0 ? null : { start: 0, end: duration },
+    value: {
+      ...plan,
+      contacts: plan.end === 0 ? [] : [plant("leftFoot"), plant("rightFoot")],
+      physicalWindow: speed === 0 || plan.end === 0 ? null : { start: 0, end: plan.end },
+    },
   };
 }

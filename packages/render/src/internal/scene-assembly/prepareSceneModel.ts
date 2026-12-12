@@ -1,9 +1,11 @@
 import type {
   AutoMovieHumanoidBone,
   AutoMovieSkinJoint,
+  IAutoMovieGeometryError,
   IAutoMovieJointAxes,
   IAutoMovieMaterial,
   IAutoMovieMeshMorphTarget,
+  IAutoMovieMeshPartSkin,
   IAutoMovieMeshSkin,
   IAutoMovieModel,
   IAutoMovieModelPart,
@@ -17,7 +19,7 @@ import type { IAutoMovieRenderModelInstance } from "../../scene/IAutoMovieRender
 import type { IAutoMovieRenderModelObject } from "../../scene/IAutoMovieRenderModelObject";
 import type { IAutoMovieRenderPreparedModel } from "../../scene/IAutoMovieRenderPreparedModel";
 import type { IAutoMovieRenderRollHelper } from "../../scene/IAutoMovieRenderRollHelper";
-import type { IAutoMovieRenderTextureResolver } from "../../scene/IAutoMovieRenderTextureResolver";
+import type { AutoMovieRenderTextureResolver } from "../../scene/AutoMovieRenderTextureResolver";
 import { bindCollisionAssembly } from "../collision-inspection/bindCollisionAssembly";
 import { INSPECTION_IDENTITY_KEY } from "../inspection-identity/INSPECTION_IDENTITY_KEY";
 import { buildRenderMaterial } from "../material-textures/buildRenderMaterial";
@@ -28,16 +30,23 @@ import { applySceneObjectTransform } from "../skeletal-pose/applySceneObjectTran
 import { prepareApplyPose } from "../skeletal-pose/prepareApplyPose";
 import { applyReliefWeightShading } from "../surface-shaders/applyReliefWeightShading";
 import { isSkinnedMesh } from "../three-kinds/isSkinnedMesh";
+import type { IPartSkinBinding } from "./IPartSkinBinding";
+import { bindPartSkins } from "./bindPartSkins";
 import { buildGeometry } from "./buildGeometry";
+import { placeUndrawnModelPart } from "./placeUndrawnModelPart";
 
 /**
  * Prepare an immutable render model template whose geometries, bind buffers,
  * morph deltas and materials are constructed once and shared across any number
  * of independent posed instances (#3183).
+ *
+ * Each instance builds its own bones, skeletons and shadow materials. A part
+ * skin binds to that instance's joint parts by {@link bindPartSkins}, as in
+ * {@link buildSceneModel}.
  */
 export function prepareSceneModel(
   model: IAutoMovieModel,
-  resolveTexture?: IAutoMovieRenderTextureResolver,
+  resolveTexture?: AutoMovieRenderTextureResolver,
 ): IAutoMovieRenderPreparedModel {
   const sharedGeometries: THREE.BufferGeometry[] = [];
   const sharedMaterials: THREE.Material[] = [];
@@ -49,10 +58,18 @@ export function prepareSceneModel(
   );
   const materialCache: Map<string, THREE.MeshStandardMaterial> = new Map();
 
-  const templates: IPreparedPartTemplate[] = [];
+  const templates: (IPreparedPartTemplate | IUndrawnPartTemplate)[] = [];
+  const geometryFindings: Map<string, readonly IAutoMovieGeometryError[]> = new Map();
   try {
     for (const part of model.parts) {
-      const geo: THREE.BufferGeometry = buildGeometry(part.geometry);
+      const built: ReturnType<typeof buildGeometry> = buildGeometry(part.geometry);
+      const findings: readonly IAutoMovieGeometryError[] = [...(built.success ? [] : built.errors), ...(built.warnings ?? [])];
+      if (findings.length !== 0) geometryFindings.set(part.id, findings);
+      if (built.value === null) {
+        templates.push({ part, geometry: null });
+        continue;
+      }
+      const geo: THREE.BufferGeometry = built.value;
       sharedGeometries.push(geo);
       const colored: boolean = geo.hasAttribute("color");
       const weighted: boolean = geo.hasAttribute("reliefWeight");
@@ -60,7 +77,12 @@ export function prepareSceneModel(
         part.attachedBone === null && part.geometry.type === "mesh"
           ? part.geometry.mesh.skin
           : null;
-      const dualQuaternion: boolean = skin?.method === "dual-quaternion";
+      const partSkin: IAutoMovieMeshPartSkin | undefined =
+        part.attachedBone === null && part.geometry.type === "mesh"
+          ? part.geometry.mesh.partSkin
+          : undefined;
+      const dualQuaternion: boolean =
+        (skin ?? partSkin)?.method === "dual-quaternion";
       const definition: IAutoMovieMaterial | undefined =
         part.material === null ? undefined : definitions.get(part.material);
       const cacheKey: string = `${part.material ?? "__default__"}|c=${colored ? 1 : 0}|w=${weighted ? 1 : 0}|dq=${dualQuaternion ? 1 : 0}`;
@@ -97,6 +119,7 @@ export function prepareSceneModel(
         geometry: geo,
         material: mat,
         skin,
+        partSkin,
         dualQuaternion,
         driven,
       });
@@ -111,6 +134,7 @@ export function prepareSceneModel(
   const liveInstances: Set<IAutoMovieRenderModelInstance> = new Set();
 
   return {
+    ...(geometryFindings.size === 0 ? {} : { geometryFindings }),
     get id(): string {
       return model.id;
     },
@@ -168,7 +192,7 @@ export function prepareSceneModel(
       > = new Map();
       const rollHelpers: IAutoMovieRenderRollHelper[] = [];
       for (const tpl of templates) {
-        if (tpl.skin === null) continue;
+        if (tpl.geometry === null || tpl.skin === null) continue;
         for (const helper of tpl.skin.rollHelpers ?? []) {
           if (helperBones.has(helper.name)) continue;
           const parentBone: THREE.Bone | undefined = bones.get(helper.parent);
@@ -198,17 +222,38 @@ export function prepareSceneModel(
       group.updateMatrixWorld(true);
       const skeletons: Map<string, THREE.Skeleton> = new Map();
       const parts: Map<string, THREE.Object3D> = new Map();
+      const partSkins: IPartSkinBinding[] = [];
 
       try {
         for (const tpl of templates) {
+          if (tpl.geometry === null) {
+            placeUndrawnModelPart(tpl.part, group, bones, parts, geometryFindings.get(tpl.part.id) ?? []);
+            continue;
+          }
+          const deformation:
+            | IAutoMovieMeshSkin
+            | IAutoMovieMeshPartSkin
+            | undefined = tpl.skin ?? tpl.partSkin;
           const mesh: THREE.Mesh | PosedSkinnedMesh =
-            tpl.skin !== null
+            deformation !== undefined
               ? new PosedSkinnedMesh(
                   tpl.geometry,
                   tpl.material,
-                  tpl.skin.method ?? "linear",
+                  deformation.method ?? "linear",
                 )
               : new THREE.Mesh(tpl.geometry, tpl.material);
+          if (tpl.dualQuaternion) {
+            const depth: THREE.MeshDepthMaterial =
+              new THREE.MeshDepthMaterial();
+            const distance: THREE.MeshDistanceMaterial =
+              new THREE.MeshDistanceMaterial();
+            applyDualQuaternionSkinning(depth);
+            applyDualQuaternionSkinning(distance);
+            ownedShadowMaterials.push(depth, distance);
+            mesh.customDepthMaterial = depth;
+            mesh.customDistanceMaterial = distance;
+            mesh.userData.automovieDualQuaternionSkinning = true;
+          }
           mesh.visible = tpl.material.visible;
           mesh.name = tpl.part.name ?? tpl.part.id;
           if (mesh.name !== tpl.part.id)
@@ -242,18 +287,10 @@ export function prepareSceneModel(
             group.add(mesh);
             mesh.updateMatrixWorld(true);
             mesh.bind(skeleton, mesh.matrixWorld);
-            if (tpl.dualQuaternion) {
-              const depth: THREE.MeshDepthMaterial =
-                new THREE.MeshDepthMaterial();
-              const distance: THREE.MeshDistanceMaterial =
-                new THREE.MeshDistanceMaterial();
-              applyDualQuaternionSkinning(depth);
-              applyDualQuaternionSkinning(distance);
-              ownedShadowMaterials.push(depth, distance);
-              mesh.customDepthMaterial = depth;
-              mesh.customDistanceMaterial = distance;
-              mesh.userData.automovieDualQuaternionSkinning = true;
-            }
+          } else if (isSkinnedMesh(mesh) && tpl.partSkin !== undefined) {
+            // Its joints are parts, bound once every part is built and placed.
+            group.add(mesh);
+            partSkins.push({ part: tpl.part.id, mesh, skin: tpl.partSkin });
           } else if (tpl.part.attachedBone !== null) {
             const parentBone: THREE.Bone | undefined = bones.get(
               tpl.part.attachedBone,
@@ -267,6 +304,15 @@ export function prepareSceneModel(
             group.add(mesh);
           }
         }
+        bindPartSkins(
+          group,
+          parts,
+          partSkins,
+          (skeleton: THREE.Skeleton): THREE.Skeleton => {
+            ownedSkeletons.push(skeleton);
+            return skeleton;
+          },
+        );
       } catch (error: unknown) {
         for (const mat of ownedShadowMaterials) mat.dispose();
         for (const skel of ownedSkeletons) skel.dispose();
@@ -279,6 +325,7 @@ export function prepareSceneModel(
         object: group,
         bones,
         parts,
+        ...(geometryFindings.size === 0 ? {} : { geometryFindings }),
         ...(rollHelpers.length === 0 ? {} : { rollHelpers }),
         ...(model.lookAt === undefined ? {} : { lookAt: model.lookAt }),
       };
@@ -340,6 +387,13 @@ interface IPreparedPartTemplate {
   readonly geometry: THREE.BufferGeometry;
   readonly material: THREE.MeshStandardMaterial;
   readonly skin: IAutoMovieMeshSkin | null;
+  readonly partSkin: IAutoMovieMeshPartSkin | undefined;
   readonly dualQuaternion: boolean;
   readonly driven: readonly Pick<IAutoMovieMeshMorphTarget, "name" | "driver">[];
+}
+
+/** An authored placement whose geometry preparation yielded no surface. */
+interface IUndrawnPartTemplate {
+  part: IAutoMovieModelPart;
+  geometry: null;
 }

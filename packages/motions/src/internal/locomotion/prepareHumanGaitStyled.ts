@@ -1,13 +1,9 @@
 import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanGait,
-  IAutoMovieMotionHumanWalkGait,
 } from "@automovie/interface";
 
-import { planHumanGait } from "../gait-admission/planHumanGait";
-import { WALK_YIELDS } from "./WALK_YIELDS";
+import type { IHumanStyledGait } from "./IHumanStyledGait";
+import { GAIT_YIELDS } from "./GAIT_YIELDS";
 import { walkCuts } from "./walkCuts";
 
 /**
@@ -16,18 +12,13 @@ import { walkCuts } from "./walkCuts";
  */
 export function prepareHumanGaitStyled<P extends IAutoMovieMotionHumanGait.IParams>(
   name: string,
-  gait: (
-    context: IAutoMovieMotionHumanActionContext<P>,
-  ) => IAutoMovieMotionHumanWalkGait,
-): IAutoMovieMotionHumanActionLaw<P> {
+  plan: IHumanStyledGait<P>["plan"],
+): IHumanStyledGait<P> {
   return {
     name,
     family: "walk",
     interrupts: walkCuts,
-    yields: WALK_YIELDS,
-    plan: (
-      context: IAutoMovieMotionHumanActionContext<P>,
-    ): IAutoMovieMotionHumanActionPlan =>
-      planHumanGait(context, { gait: gait(context) }),
+    yields: GAIT_YIELDS,
+    plan,
   };
 }

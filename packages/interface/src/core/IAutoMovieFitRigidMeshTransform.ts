@@ -28,6 +28,8 @@ export namespace IAutoMovieFitRigidMeshTransform {
     /**
      * Nonempty distinct integer vertex indices resident in both buffers; their
      * selected coordinates must be finite.
+     *
+     * @minItems 1
      */
     vertices: readonly number[];
   }

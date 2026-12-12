@@ -34,7 +34,7 @@ function close(actual: readonly number[], expected: readonly number[]): void {
 describe("jet", () => {
   test("adds a fixed-axis relief's height jet along the axis", () => {
     const value: IAutoMovieLoftSurfaceJet = zero();
-    jet(value, [bump], 20, 0.5);
+    assert.ok(jet(value, [bump], 20, 0.5).success);
     close(value.p, [4, 0, 0]);
     close(value.s, [0, 0, 0]);
     close(value.t, [0, 0, 0]);
@@ -46,7 +46,7 @@ describe("jet", () => {
   test("adds the turning direction's phase partials by the product rule", () => {
     // At the centre e = a, e' = b and e'' = -a.
     const value: IAutoMovieLoftSurfaceJet = zero();
-    jet(value, [{ ...bump, turn: [0, 0, 1] }], 20, 0.5);
+    assert.ok(jet(value, [{ ...bump, turn: [0, 0, 1] }], 20, 0.5).success);
     close(value.p, [4, 0, 0]);
     close(value.t, [0, 0, 4]);
     close(value.tt, [FTT - 4, 0, 0]);
@@ -55,14 +55,14 @@ describe("jet", () => {
   test("adds a constant direction field's heights along its turned axis", () => {
     const angle: number = 0.3;
     const value: IAutoMovieLoftSurfaceJet = zero();
-    jet(value, [{ ...bump, turn: [0, 0, 1], bearing: { turn: new Array<number>(49).fill(angle) } }], 20, 0.5);
+    assert.ok(jet(value, [{ ...bump, turn: [0, 0, 1], bearing: { turn: new Array<number>(49).fill(angle) } }], 20, 0.5).success);
     close(value.p, [4 * Math.cos(angle), 0, 4 * Math.sin(angle)]);
     close(value.ss, [FSS * Math.cos(angle), 0, FSS * Math.sin(angle)]);
   });
 
   test("skips a relief whose jet vanishes", () => {
     const value: IAutoMovieLoftSurfaceJet = zero();
-    jet(value, [bump], 40, 0.5);
+    assert.ok(jet(value, [bump], 40, 0.5).success);
     assert.deepEqual(value, zero());
   });
 });

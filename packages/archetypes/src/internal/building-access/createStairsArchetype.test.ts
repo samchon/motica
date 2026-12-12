@@ -4,6 +4,8 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeStairs } from "../../architecture/AutoMovieArchetypeStairs";
 import { createStairsArchetype } from "./createStairsArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const INCH: number = 0.0254;
 const FLIGHT: AutoMovieArchetypeStairs.IParams = {
@@ -24,7 +26,7 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 }
 
 test("puts each nosing one riser up and one tread on, the last onto the landing", (): void => {
-  const stairs = createStairsArchetype(FLIGHT);
+  const stairs = requireArchetypeFixture(createStairsArchetype(FLIGHT));
   for (const k of [1, 2, 3, 4]) near(stairs.affordance(`step${k}`).frame.translation, { x: 0, y: k * 0.15, z: (k - 1) * 0.3 });
   // The landing is as deep as the flight is wide, here 1.118 m, under the 48 in cap.
   assert.ok(1.118 < 48 * INCH);
@@ -33,7 +35,7 @@ test("puts each nosing one riser up and one tread on, the last onto the landing"
 });
 
 test("holds each rail's gripping top the rail height above every nosing", (): void => {
-  const stairs = createStairsArchetype(FLIGHT);
+  const stairs = requireArchetypeFixture(createStairsArchetype(FLIGHT));
   const radius: number = 0.02;
   const hyp: number = Math.hypot(0.15, 0.3);
   for (const side of ["leftRail", "rightRail"] satisfies ("leftRail" | "rightRail")[]) {
@@ -51,14 +53,14 @@ test("holds each rail's gripping top the rail height above every nosing", (): vo
 });
 
 test("extends the rail 12 in level past the top nosing", (): void => {
-  const stairs = createStairsArchetype(FLIGHT);
+  const stairs = requireArchetypeFixture(createStairsArchetype(FLIGHT));
   const post = stairs.parts.find((part) => part.id === "post-high-left");
   assert.ok(post?.transform);
   assert.ok(Math.abs(post.transform.translation.z - (0.9 + 0.305)) <= 1e-12);
 });
 
 test("rails only the side asked for", (): void => {
-  const stairs = createStairsArchetype({ ...FLIGHT, rail: "left" });
+  const stairs = requireArchetypeFixture(createStairsArchetype({ ...FLIGHT, rail: "left" }));
   const ids = stairs.parts.map(({ id }) => id);
   assert.ok(ids.includes("rail-left"));
   assert.equal(ids.some((id) => id.endsWith("-right")), false);
@@ -66,9 +68,5 @@ test("rails only the side asked for", (): void => {
 
 test("refuses a flight of fewer than 2, more than 20 or a fractional number of risers", (): void => {
   for (const steps of [1, 21, 2.5])
-    assert.throws(() => createStairsArchetype({ ...FLIGHT, steps }), {
-      name: "AutoMovieArchetypeRefusal",
-      axis: "steps",
-      feasible: { kind: "range", minimum: 2, maximum: 20, unit: "" },
-    });
+    assertArchetypeRefused(createStairsArchetype({ ...FLIGHT, steps }), { axis: "steps", feasible: { kind: "range", minimum: 2, maximum: 20, unit: "" } });
 });

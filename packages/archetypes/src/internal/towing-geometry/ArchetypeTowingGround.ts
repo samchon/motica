@@ -1,3 +1,4 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { IArchetypeTowingPlane } from "./IArchetypeTowingPlane";
 
 /**
@@ -6,4 +7,5 @@ import type { IArchetypeTowingPlane } from "./IArchetypeTowingPlane";
  * sloped ground. The plane may slope along the tow's heading but not across
  * the axle.
  */
-export type ArchetypeTowingGround = (x: number, z: number) => IArchetypeTowingPlane;
+export type ArchetypeTowingGround = (x: number, z: number) =>
+  IArchetypeTowingPlane | AutoMovieArchetype.IAdmission<IArchetypeTowingPlane>;

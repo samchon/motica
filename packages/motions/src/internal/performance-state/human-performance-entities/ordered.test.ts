@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ordered } from "./ordered";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /** The refusal `run` throws. */
-function refusal(run: () => unknown): AutoMovieMotionHumanRefusal {
+function refusal(run: () => unknown): HumanMotionAbort {
   try {
     run();
   } catch (error) {
-    if (error instanceof AutoMovieMotionHumanRefusal) return error;
+    if (isHumanMotionAbort(error)) return error;
     throw error;
   }
   assert.fail("expected a refusal");
@@ -43,7 +43,7 @@ describe("ordered", () => {
   });
 
   test("refuses the first repeated id at its own place", () => {
-    const error: AutoMovieMotionHumanRefusal = refusal(() =>
+    const error: HumanMotionAbort = refusal(() =>
       ordered(PEOPLE, [{ id: "x" }, { id: "y" }, { id: "x" }, { id: "y" }]),
     );
     assert.equal(error.axis, "entities[2].id");
@@ -56,7 +56,7 @@ describe("ordered", () => {
   });
 
   test("refuses a read of an unknown id with the entities and unique performers as alternatives", () => {
-    const error: AutoMovieMotionHumanRefusal = refusal(() =>
+    const error: HumanMotionAbort = refusal(() =>
       ordered(PEOPLE, [{ id: "x" }, { id: "y", reads: ["x", "cup"] }]),
     );
     assert.equal(error.axis, "entities[1].reads");
@@ -68,7 +68,7 @@ describe("ordered", () => {
   });
 
   test("refuses a cycle with the entities left unplanned", () => {
-    const error: AutoMovieMotionHumanRefusal = refusal(() =>
+    const error: HumanMotionAbort = refusal(() =>
       ordered(PEOPLE, [
         { id: "free" },
         { id: "p", reads: ["q"] },

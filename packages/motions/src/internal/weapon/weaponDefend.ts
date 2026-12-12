@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanDefenceOutcome,
   IAutoMovieMotionHumanWeapon,
 } from "@automovie/interface";
 
@@ -13,7 +12,7 @@ import { humanWeaponDefenceDecide } from "../weapon-defence/humanWeaponDefenceDe
 export function weaponDefend(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanWeapon.IDefend,
-): IAutoMovieMotionHumanDefenceOutcome.IDecision {
+): ReturnType<typeof humanWeaponDefenceDecide> {
   return humanWeaponDefenceDecide(
     {
       launch: props.attack.launch,
@@ -24,8 +23,10 @@ export function weaponDefend(
       ...(props.attack.stretch === undefined
         ? {}
         : { stretch: props.attack.stretch }),
+      ...(props.earliest === undefined ? {} : { earliest: props.earliest }),
     },
     context.random("defence"),
     props.forced,
+    context.subject,
   );
 }

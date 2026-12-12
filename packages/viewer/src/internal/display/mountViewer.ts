@@ -42,7 +42,7 @@ export function mountViewer(
   let scheduled: number | undefined;
   let frameControl: AutoMovieViewerDisplay.IFrameControl | undefined;
   try {
-    const resize: AutoMovieViewerDisplay.IViewportResizer =
+    const resize: ReturnType<typeof createViewportResize> =
       createViewportResize({ renderer, camera });
     function synchronizeViewport(): boolean {
       return resize(

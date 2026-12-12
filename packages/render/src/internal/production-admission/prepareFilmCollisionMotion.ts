@@ -53,9 +53,7 @@ export function prepareFilmCollisionMotion(
   const relation: string =
     classified === null
       ? "continuous"
-      : classified.success
-        ? classified.boundary
-        : "unavailable";
+      : classified.value?.boundary ?? "unavailable";
   return {
     time: sample.time,
     fromSeconds: Math.max(0, from),

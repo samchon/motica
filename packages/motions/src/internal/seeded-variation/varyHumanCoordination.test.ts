@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { varyHumanCoordination } from "./varyHumanCoordination";
 
 describe("varyHumanCoordination", async () => {
@@ -15,20 +16,16 @@ describe("varyHumanCoordination", async () => {
       [{ segments: 3, duration: 0 }, "duration"],
       [{ segments: 3, duration: -0.5 }, "duration"],
     ] as const) {
-      assert.throws(
-        () => varyHumanCoordination(context, props),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.axis === axis,
-      );
+      assert.equal(readMotionFinding(varyHumanCoordination(context, props)).path, axis);
     }
   });
 
   test("distributes gains linearly from 1 down to 1 - frozen and delays linearly by i * lag * duration", () => {
-    const out = varyHumanCoordination(context, {
+    const out = requireMotionValue(varyHumanCoordination(context, {
       segments: 4,
       duration: 2,
       skill: motionActionContext.skill(0, "coord"),
-    });
+    }));
     const frozen: number = out.uses[0]!.value;
     const lag: number = out.uses[1]!.value;
     const coupling: number = out.uses[2]!.value;
@@ -41,7 +38,7 @@ describe("varyHumanCoordination", async () => {
     }
 
     // Single segment keeps gain 1 and delay 0.
-    const single = varyHumanCoordination(context, { segments: 1, duration: 1 });
+    const single = requireMotionValue(varyHumanCoordination(context, { segments: 1, duration: 1 }));
     assert.deepEqual(single.gains, [1]);
     assert.deepEqual(single.delays, [0]);
   });

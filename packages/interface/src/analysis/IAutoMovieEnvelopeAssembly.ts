@@ -25,10 +25,18 @@ export interface IAutoMovieEnvelopeAssembly {
    */
   layers: readonly IAutoMovieEnvelopeLayer[];
 
-  /** Interior surface film resistance in m^2*K/W; finite, strictly positive. */
+  /**
+   * Interior surface film resistance in m^2*K/W; finite, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   interiorFilm: number;
 
-  /** Exterior surface film resistance in m^2*K/W; finite, strictly positive. */
+  /**
+   * Exterior surface film resistance in m^2*K/W; finite, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   exteriorFilm: number;
 
   /**

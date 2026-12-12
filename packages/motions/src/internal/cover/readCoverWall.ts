@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -25,7 +27,7 @@ export function readCoverWall(
   context: ICoverWallContext,
   subject: string,
   face: string,
-): ICoverFace {
+): IAutoMovieResult<ICoverFace, IAutoMovieMotionError, null> {
   const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
   const affordance: IAutoMovieAffordance | undefined =
     reader.prop.affordances?.find(
@@ -36,16 +38,17 @@ export function readCoverWall(
     affordance?.width === undefined ||
     affordance.width <= 0
   )
-    throw refuseCoverWall(
+    return refuseCoverWall(
       "face",
       face,
       `${subject} has no fixed face ${face} with a width`,
+      context.offset,
     );
   const world: IAutoMovieRigidTransform = reader.frame(context.offset);
   function flat(v: IAutoMovieVector3): IAutoMovieVector3 {
     return AutoMovieEngineVector3.normalize({ x: v.x, y: 0, z: v.z });
   }
-  return {
+  const value: ICoverFace = {
     center: { ...world.position, y: 0 },
     normal: flat(
       AutoMovieEngineQuaternion.rotateVector(world.rotation, {
@@ -63,4 +66,5 @@ export function readCoverWall(
     ),
     half: affordance.width / 2,
   };
+  return { success: true, value };
 }

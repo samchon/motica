@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhasesScaled,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareAuthoredHumanPhase } from "./prepareAuthoredHumanPhase";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const HIP_SCALED: IAutoMovieMotionHumanPhasesScaled = {
   type: "scaled",
@@ -49,12 +52,12 @@ function scaledContext(
 
 describe("prepareAuthoredHumanPhase", () => {
   test("lays the delay, approach, hold and release out as a phrase, the release mirroring the approach", async () => {
-    const context = await baseContext();
-    const phases = prepareAuthoredHumanPhase(context, {
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(prepareAuthoredHumanPhase(context, {
       approach: 1,
       hold: 0.5,
       delay: 0.25,
-    });
+    }));
     assert.deepEqual(
       (["start", "approach", "contact", "release", "end"] as const).map(phases.time),
       [0, 0.25, 1.25, 1.75, 2.75],
@@ -75,21 +78,21 @@ describe("prepareAuthoredHumanPhase", () => {
   });
 
   test("takes the release's own length when given and mirrors scaled lengths by default", async () => {
-    const context = await baseContext();
-    const phases = prepareAuthoredHumanPhase(context, { approach: 1, release: 0.5 });
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(prepareAuthoredHumanPhase(context, { approach: 1, release: 0.5 }));
     assert.equal(phases.time("contact"), 1);
     assert.equal(phases.end, 1.5);
 
     // hipHeight 3 m vs 0.75 m scales by sqrt(4) = 2 (1.5 s); stature 1.75 m vs 7 m scales by sqrt(1/4) = 0.5 (1 s).
     const taller: IAutoMovieMotionHumanActionContext = scaledContext(context, 3);
-    const mirrored = prepareAuthoredHumanPhase(taller, {
+    const mirrored: IAutoMovieMotionHumanPhases = requireMotionValue(prepareAuthoredHumanPhase(taller, {
       approach: HIP_SCALED,
       hold: 0.25,
-    });
-    const explicit = prepareAuthoredHumanPhase(taller, {
+    }));
+    const explicit: IAutoMovieMotionHumanPhases = requireMotionValue(prepareAuthoredHumanPhase(taller, {
       approach: HIP_SCALED,
       release: STATURE_SCALED,
-    });
+    }));
     assert.deepEqual(
       [mirrored.time("contact"), mirrored.time("release"), mirrored.end],
       [1.5, 1.75, 3.25],
@@ -98,32 +101,34 @@ describe("prepareAuthoredHumanPhase", () => {
   });
 
   test("refuses a negative delay, a collapsed phrase, or an invalid scaled duration on its own axis", async () => {
-    const context = await baseContext();
-    assert.throws(
-      (): unknown => prepareAuthoredHumanPhase(context, { approach: 1, delay: -0.25 }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "spec.wait",
+    const context: IAutoMovieMotionHumanActionContext = await baseContext();
+    const delay: IAutoMovieMotionError = readMotionFinding(
+      prepareAuthoredHumanPhase(context, { approach: 1, delay: -0.25 }),
     );
-    assert.throws(
-      (): unknown => prepareAuthoredHumanPhase(context, { approach: 0 }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "spec",
+    assert.equal(delay.kind, "parameter");
+    assert.equal(delay.axis, "spec.wait");
+    const empty: IAutoMovieMotionError = readMotionFinding(
+      prepareAuthoredHumanPhase(context, { approach: 0 }),
     );
-    assert.throws(
-      (): unknown =>
-        prepareAuthoredHumanPhase(scaledContext(context, 3), {
-          approach: HIP_SCALED,
-          release: { ...HIP_SCALED, duration: -0.25 },
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "spec.release.duration" &&
-        error.value === -0.25,
+    assert.equal(empty.kind, "parameter");
+    assert.equal(empty.axis, "spec");
+    const release: IAutoMovieMotionError = readMotionFinding(
+      prepareAuthoredHumanPhase(scaledContext(context, 3), {
+        approach: HIP_SCALED,
+        release: { ...HIP_SCALED, duration: -0.25 },
+      }),
+    );
+    assert.equal(release.kind, "parameter");
+    assert.equal(release.axis, "spec.release.duration");
+    assert.equal(release.value, -0.25);
+    const invalid: ReturnType<typeof prepareAuthoredHumanPhase> = prepareAuthoredHumanPhase(
+      context, { approach: 1, delay: -0.25, hold: -1 },
+    );
+    assert.ok(!invalid.success);
+    assert.equal(invalid.value, null);
+    assert.deepEqual(
+      invalid.errors.map((finding: IAutoMovieMotionError): string => finding.axis),
+      ["spec.wait", "spec.hold"],
     );
   });
 });

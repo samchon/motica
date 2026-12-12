@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieRecoveryCameraView,
   IAutoMovieRecoveryFeasibleJointOptions,
   IAutoMovieRecoveryMapJointResult,
   IAutoMovieRecoveryMapLandmark,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieRecoveryMapProjection,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { projectRecoveryMapPoint } from "../camera-calibration/projectRecoveryMapPoint";
@@ -16,7 +18,7 @@ import { refineRecoveryCameraMapFeasible } from "./refineRecoveryCameraMapFeasib
 describe("refineRecoveryCameraMapFeasible", (): void => {
   // Three generating cameras see all forty points at their exact pixels.
   const fixture = createRecoveryMapNumericalFixture();
-  const intrinsics: number[][] = fixture.input.views.map((view) => createRecoveryCameraChart(view).matrix);
+  const intrinsics: number[][] = fixture.input.views.map((view: IAutoMovieRecoveryCameraView): number[] => requireRecoveryValue(createRecoveryCameraChart(view)).matrix);
   const { policy, budget } = fixture.input;
   const options: IAutoMovieRecoveryFeasibleJointOptions = {
     directionBudget: { maxIterations: 100_000, maxEntries: 10_000_000, maxWork: 1e13 },
@@ -33,7 +35,10 @@ describe("refineRecoveryCameraMapFeasible", (): void => {
     );
   }
   function refine(offset: number): IAutoMovieRecoveryMapJointResult {
-    return refineRecoveryCameraMapFeasible(fixture.poses, landmarks(offset), intrinsics, policy, budget, options, (): void => {}, (): void => {});
+    const result: ReturnType<typeof refineRecoveryCameraMapFeasible> =
+      refineRecoveryCameraMapFeasible(fixture.poses, landmarks(offset), intrinsics, policy, budget, options, (): undefined => undefined, (): undefined => undefined);
+    assert.ok(result.success);
+    return result.value;
   }
 
   test("qualifies the exact map as a pixel KKT point without moving it", (): void => {
@@ -79,8 +84,8 @@ describe("refineRecoveryCameraMapFeasible", (): void => {
           policy,
           budget,
           { ...options, laggedLagrangianMetric: true },
-          (): void => {},
-          (): void => {},
+          (): undefined => undefined,
+          (): undefined => undefined,
         ),
       /lagged metric requires explicit SQP acceleration/u,
     );

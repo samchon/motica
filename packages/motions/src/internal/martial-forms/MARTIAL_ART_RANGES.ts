@@ -13,6 +13,9 @@ import type { IAutoMovieMotionHumanVariation } from "@automovie/interface";
  * - `taiChiStep`, `taiChiPush`, `taiChiStride`: the tai chi push's step and
  *   shift seconds and its stride as a share of stature (Wu and Hitt 2005: a
  *   slow, continuous form; the spread provisional).
+ * - `frontStride`, `frontWeight`: the front stance's length as a share of
+ *   stature and the share of it the hips stand forward; a novice's shorter
+ *   and more even.
  * - `depth`: the stance forms' knee flexion and stride as a share of their
  *   blocking; a novice stands taller and shorter.
  * - `tempo`: the stance forms' step and transfer seconds as a share of their
@@ -118,6 +121,30 @@ export const MARTIAL_ART_RANGES = {
     source: {
       type: "provisional",
       missing: "measured step and transfer times of each form by skill",
+    },
+  },
+  frontStride: {
+    key: "martialArt.front.stride",
+    novice: 0.34,
+    elite: 0.4,
+    unit: "",
+    scatter: [0.1, 0.04],
+    axis: "path",
+    source: {
+      type: "provisional",
+      missing: "a measured zenkutsu-dachi length by skill",
+    },
+  },
+  frontWeight: {
+    key: "martialArt.front.weight",
+    novice: 0.55,
+    elite: 0.6,
+    unit: "",
+    scatter: [0.06, 0.03],
+    axis: "path",
+    source: {
+      type: "provisional",
+      missing: "a measured zenkutsu-dachi weight share by skill",
     },
   },
 } as const satisfies Record<string, IAutoMovieMotionHumanVariation.IRange>;

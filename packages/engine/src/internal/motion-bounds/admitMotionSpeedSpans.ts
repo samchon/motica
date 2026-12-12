@@ -1,18 +1,18 @@
 import type {
   IAutoMovieMotionInterval,
   IAutoMovieMotionLinearSpeedBound,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { motionCoverageRefusal as refuse } from "./motionCoverageRefusal";
 
 /** Admits adjacent speed spans and locates the resulting closed coverage. */
 export function admitMotionSpeedSpans(
   bounds: readonly IAutoMovieMotionLinearSpeedBound[],
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionInterval>
-  | IAutoMovieEngineRefusal<"coverage"> {
+  | IAutoMovieResult.ISuccess<IAutoMovieMotionInterval, never>
+  | IKernelRefusal<"coverage"> {
   if (bounds.length === 0) return refuse("bounds.length", 0);
   const start: number = bounds[0]!.start;
   let end: number = start;

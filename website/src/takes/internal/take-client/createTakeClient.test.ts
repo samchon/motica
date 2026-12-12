@@ -7,7 +7,9 @@ import type {
   ITake,
   ITakeRequest,
   ITakeResponse,
+  IVerdictsReady,
 } from "@automovie/gallery";
+import type { IAutoMovieConstraintError } from "@automovie/interface";
 import type { ITakeResult } from "../../structures/ITakeResult";
 import type { ICostCache } from "../cost-cache/ICostCache";
 import { createCostCache } from "../cost-cache/createCostCache";
@@ -260,13 +262,35 @@ describe("createTakeClient", () => {
     const pending: Promise<ITakeResult> = client.take("refused", composition("refused"), 24);
     const request: ITakeRequest | undefined = started[0]?.posted[0];
     assert.ok(request !== undefined);
-    started[0]?.answer({ kind: "refusal", id: request.id, refusal: REFUSAL });
+    started[0]?.answer({ kind: "refusal", id: request.id, refusal: REFUSAL, value: null });
     const result: ITakeResult = await pending;
-    assert.deepEqual(result, { kind: "refusal", refusal: REFUSAL });
+    assert.deepEqual(result, { kind: "refusal", refusal: REFUSAL, value: null });
     assert.equal(recent.entries.size, 1);
     assert.equal(recent.cost, 0);
     assert.equal(await client.take("refused", composition("refused"), 24), result);
     assert.equal(posts(started), 1);
+  });
+
+  test("reuses a drawable refusal only as a preview and charges its packed motion", async () => {
+    const { host: h, started } = host(1);
+    const recent: ICostCache<ITakeResult> = createCostCache(1024, 8);
+    const client = createTakeClient(h, recent);
+    const input = composition("blocked");
+    const preview = client.take("blocked", input, 24, undefined, true);
+    const worker = started[0]!;
+    const request = worker.posted[0];
+    assert(request?.kind === "take" && request.preview === true);
+    const value = made(96);
+    worker.answer({ kind: "refusal", id: request.id, refusal: REFUSAL, value });
+    const drawable = await preview;
+    assert.deepEqual(drawable, { kind: "refusal", refusal: REFUSAL, value });
+    assert.equal(recent.cost, 96);
+    assert.equal(await client.take("blocked", input, 24, undefined, true), drawable);
+    const strict = client.take("blocked", input, 24);
+    const normal = worker.posted[1];
+    assert(normal?.kind === "take" && normal.preview === undefined);
+    worker.answer({ kind: "refusal", id: normal.id, refusal: REFUSAL, value: null });
+    assert.deepEqual(await strict, { kind: "refusal", refusal: REFUSAL, value: null });
   });
 
   test("replaces a failed worker, retains nothing and retries the request", async () => {
@@ -303,6 +327,28 @@ describe("createTakeClient", () => {
     assert.equal(request?.kind, "verdicts");
     started[1]?.answer({ kind: "error", id: request?.id ?? -1, message: "no bounds" });
     assert.equal((await rejection(verdicts)).message, "no bounds");
+  });
+
+  test("returns original verdict findings with or without a partial report", async (): Promise<void> => {
+    const { host: h, started } = host(1);
+    const client: ITakeClient = createTakeClient(h, createCostCache(1024, 8));
+    const error: IAutoMovieConstraintError = {
+      domain: "constraint", kind: "coverage", severity: "error", path: "performers.body",
+      value: "absent", expected: "An installed body.", reason: "The named body is absent.",
+      fix: "Select an installed body.", location: { subject: "reader", filmTime: 0 },
+    };
+    const warning: IAutoMovieConstraintError = {
+      ...error, severity: "warning", path: "sway", location: { subject: "actor", filmTime: 1 },
+    };
+    for (const value of [null, { clean: false, text: "Bounds for the admitted actor", findings: [] }]) {
+      const verdict: IVerdictsReady["verdicts"] = { success: false, value, errors: [error], warnings: [warning] };
+      const pending = client.verdicts("a", composition("a"));
+      const worker = started[0]!;
+      const request = worker.posted.at(-1);
+      assert(request?.kind === "verdicts");
+      worker.answer(structuredClone({ kind: "verdicts", id: request.id, verdicts: verdict }));
+      assert.deepEqual(await pending, verdict);
+    }
   });
 
   test("names a composition by its caller's key alone, never by its contents", async () => {

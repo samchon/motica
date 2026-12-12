@@ -12,10 +12,22 @@ export namespace IAutoMovieEncodePng {
    * allocation failures still propagate.
    */
   export interface IProps {
-    /** Positive safe integer columns in pixels, checked by the encoder. */
+    /**
+     * Positive safe integer columns in pixels, checked by the encoder.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     width: number;
 
-    /** Positive safe integer rows in pixels, checked by the encoder. */
+    /**
+     * Positive safe integer rows in pixels, checked by the encoder.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     height: number;
 
     /**

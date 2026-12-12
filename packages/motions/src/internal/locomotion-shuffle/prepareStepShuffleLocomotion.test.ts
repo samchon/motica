@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionHumanPhases } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -5,8 +6,8 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareStepShuffleLocomotion } from "./prepareStepShuffleLocomotion";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareStepShuffleLocomotion", () => {
   test("plans non-crossing lateral shuffle steps led by the nearer foot and refuses forward, crossing, or rotated requests", async () => {
@@ -16,46 +17,39 @@ describe("prepareStepShuffleLocomotion", () => {
     const midZ = 0.5 * (ctx.entry.feet.left.ankle.z + ctx.entry.feet.right.ankle.z);
 
     // Facing +Z, +X is to the left foot's side -> left leads!
-    const shuffle = prepareStepShuffleLocomotion(ctx, {
+    const shuffle = requireMotionValue(prepareStepShuffleLocomotion(ctx, {
       mode: "walk",
       path: [{ x: midX + 0.4, y: 0, z: midZ }],
       speed: 0.8,
-    });
+    }));
     const measured = shuffle.measure();
-    assert.equal(measured.success, true);
     assert.ok(nclose(measured.duration, shuffle.end, 1e-12));
     assert.equal(measured.footfalls[0]!.side, "left");
     assert.equal(measured.footfalls[1]!.side, "right");
 
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [{ name: "walk", length: shuffle.end + 0.4, fixed: true, event: false }],
-    });
-    const placed = shuffle.place({ phases, start: "start", end: "end" });
+    }));
+    const placed = requireMotionValue(shuffle.place({ phases, start: "start", end: "end" }));
     assert.equal(placed.ends?.kind, "standing");
     assert.equal(placed.defaults.length, 3);
     assert.ok(placed.events.some((e) => e.name === "arrive"));
 
     // Crossing lead (right foot leading toward +X) is refused.
-    assert.throws(
-      () =>
-        prepareStepShuffleLocomotion(ctx, {
-          mode: "walk",
-          path: [{ x: midX + 0.4, y: 0, z: midZ }],
-          lead: "right",
-        }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "lead",
-    );
+    const crossing = prepareStepShuffleLocomotion(ctx, {
+      mode: "walk",
+      path: [{ x: midX + 0.4, y: 0, z: midZ }],
+      lead: "right",
+    });
+    assert.ok(!crossing.success && crossing.value === null);
+    assert.equal(crossing.errors[0]?.axis, "lead");
 
     // Forward travel along +Z is not a pure lateral shuffle -> refused.
-    assert.throws(
-      () =>
-        prepareStepShuffleLocomotion(ctx, {
-          mode: "walk",
-          path: [{ x: midX, y: 0, z: midZ + 0.5 }],
-        }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "path",
-    );
+    const forward = prepareStepShuffleLocomotion(ctx, {
+      mode: "walk",
+      path: [{ x: midX, y: 0, z: midZ + 0.5 }],
+    });
+    assert.ok(!forward.success && forward.value === null);
+    assert.equal(forward.errors[0]?.axis, "path");
   });
 });

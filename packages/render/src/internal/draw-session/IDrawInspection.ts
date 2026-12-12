@@ -13,6 +13,7 @@ export interface IDrawInspection {
     byShot: boolean,
     placed: IReuseDrawInspection["placed"],
     beforeRestore: () => void,
+    witnessWindow?: IAutoMovieInspectionDiagnostics.IInterval,
   ): IAutoMovieInspectionDiagnostics | undefined;
   complete(): void;
 }

@@ -6,6 +6,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createStagePrimingWireArchetype } from "./createStagePrimingWireArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -24,7 +25,7 @@ const RING: number = 2 * INCH;
 const WIRE: number = 0.175 * INCH;
 
 test("stands the ring on the origin and the stem from the ring to the 10 in point", (): void => {
-  const wire = createStagePrimingWireArchetype({}, 1);
+  const wire = requireArchetypeFixture(createStagePrimingWireArchetype({}, 1));
   const ring = archetypeExtent(wire, "y", ["ring"]);
   close(ring.low, 0, "ring foot");
   close(ring.high, RING, "ring top");
@@ -38,11 +39,11 @@ test("stands the ring on the origin and the stem from the ring to the 10 in poin
 test("weighs the garrison wire's 0.08 lb scaled by the wire in each", (): void => {
   const length = (stem: number): number => stem + Math.PI * (RING - WIRE);
   const mass: number = (0.08 * AutoMovieArchetypeUnits.POUND * length(8 * INCH)) / length(14 * INCH);
-  assert.ok(Math.abs(createStagePrimingWireArchetype({}, 1).body.mass - mass) <= 1e-15);
+  assert.ok(Math.abs(requireArchetypeFixture(createStagePrimingWireArchetype({}, 1)).body.mass - mass) <= 1e-15);
 });
 
 test("pinches the ring in a precision grip and points the face out of the stem's tip", (): void => {
-  const wire = createStagePrimingWireArchetype({}, 1);
+  const wire = requireArchetypeFixture(createStagePrimingWireArchetype({}, 1));
   const grip: IAutoMovieAffordance = wire.affordance("grip");
   near(grip.frame.translation, { x: 0, y: RING / 2, z: 0 });
   near(AutoMovieEngineQuaternion.rotateVector(grip.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 1, y: 0, z: 0 });

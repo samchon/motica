@@ -1,11 +1,13 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedLimb,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { closeHumanArmPaceDuration } from "../arm-trajectory/timing/closeHumanArmPaceDuration";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * Square the speed to bracket its largest sampled value with nine reads and
@@ -21,7 +23,7 @@ import { closeHumanArmPaceDuration } from "../arm-trajectory/timing/closeHumanAr
 export function admitHumanLimbSpeed(
   track: IAutoMovieMotionHumanPreparedLimb,
   limit: number,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const curve: IAutoMovieMotionHumanPreparedCurve = track.position;
   const total: number =
     curve.times
@@ -33,7 +35,7 @@ export function admitHumanLimbSpeed(
       ) / limit;
   const span: number = curve.times[curve.times.length - 1]! - curve.times[0]!;
   if (total > 1)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "duration",
       value: span,
@@ -46,6 +48,7 @@ export function admitHumanLimbSpeed(
       reason: `the path of the ${track.limb.startsWith("left") ? "left" : "right"} arm over the action moves faster than the law's own pace`,
       fix: "give the action more time",
     });
+  return { success: true, value: undefined };
 }
 
 /**

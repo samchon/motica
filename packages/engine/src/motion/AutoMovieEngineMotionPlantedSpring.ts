@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError, IAutoMovieResult } from "@automovie/interface";
+
 import { PLANTED_SPRING_STEP } from "../internal/motion-planted-spring/PLANTED_SPRING_STEP";
 import { plantedSpringPrepare } from "../internal/motion-planted-spring/plantedSpringPrepare";
 
@@ -60,25 +62,13 @@ export namespace AutoMovieEngineMotionPlantedSpring {
     at(t: number): ISample;
   }
 
-  /** A prepared recoil or the reason the model could not reach one. */
-  export type Outcome = ISuccess | IFailure;
+  /** Completed recoil or safely sampled compression before the failure. */
+  export type Outcome =
+    IAutoMovieResult<ISwing, ICompressionError, ISwing | null>;
 
-  /** The strut recovered its unloaded chord while still above the pivot. */
-  export interface ISuccess {
-    /** Marks a prepared recoil. */
-    success: true;
-
-    /** The prepared compression history. */
-    value: ISwing;
-  }
-
-  /** The request did not produce a complete compressive response. */
-  export interface IFailure {
-    /** Marks a refused request. */
-    success: false;
-
-    /** Why the model reached no recoil. */
-    reason: string;
+  /** Why the plant could not produce a complete recoil. */
+  export interface ICompressionError extends IAutoMovieConstraintError {
+    readonly cause: "parameter" | "pivot" | "separation" | "height" | "reversal" | "recoil";
   }
 
   /**

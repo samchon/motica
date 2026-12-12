@@ -8,6 +8,15 @@ export namespace AutoMovieRenderFormation {
   export function buildInstancedFormation(
     input: IBuildInstancedFormationProps,
   ): IAutoMovieRenderFormationViewerObject {
+    const built: ReturnType<typeof buildInstancedFormationInternal> = buildInstancedFormationInternal(input);
+    if (built.success) return built.value;
+    throw new Error(built.errors[0]!.reason);
+  }
+
+  /** Prepare all of a formation's required tiers or return their original findings. */
+  export function prepareInstancedFormation(
+    input: IBuildInstancedFormationProps,
+  ): ReturnType<typeof buildInstancedFormationInternal> {
     return buildInstancedFormationInternal(input);
   }
 }

@@ -13,14 +13,13 @@ export namespace AutoMovieArchetypeLimber {
    * @param params The scene identity and the dimensions and catalogue choices
    *   this carrier admits.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The digital model and its contacts, or the independent findings
+   *   for the selected catalogue profile.
    */
   export function create(
     params: AutoMovieArchetypeLimber.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLimber.Affordance,
     AutoMovieArchetypeLimber.Dimension
   > {

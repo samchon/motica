@@ -1,9 +1,9 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionFoothold } from "../../motion/AutoMovieEngineMotionFoothold";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 /** Admit a sole against the terrain at one plan position. */
 export type FitAtPoint = (x: number, z: number) =>
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionFoothold.IFoothold>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionFoothold.RefusalKind>;
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionFoothold.IFoothold, never>
+  | IKernelRefusal<AutoMovieEngineMotionFoothold.RefusalKind>;

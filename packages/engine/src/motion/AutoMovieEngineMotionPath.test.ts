@@ -48,6 +48,7 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
       closed: true,
     });
     if (!open.success || !closed.success) throw new Error("The two paths admit.");
+    assert.ok(open.value !== null && closed.value !== null);
     const links = [
       { link: "first", length: 2, gap: 0.25 },
       { link: "second", length: 0.25 },
@@ -60,7 +61,8 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
       twist: (distance: number): number => 120 * distance,
     };
     const route = along(args);
-    if (!route.success) throw new Error(route.fix);
+    if (!route.success) throw new Error(route.errors[0]!.fix);
+    assert.ok(route.value !== null);
     const forward: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
     const read = (): boolean => {
       const [first, second] = route.value.at(0);
@@ -98,7 +100,8 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
       path: closed.value,
       head: (t: number): number => t,
     });
-    if (!circuit.success) throw new Error(circuit.fix);
+    if (!circuit.success) throw new Error(circuit.errors[0]!.fix);
+    assert.ok(circuit.value !== null);
     for (const t of [-7.5, 0.5, 8.5]) {
       const [first, second] = circuit.value.at(t);
       assert.ok(
@@ -116,24 +119,24 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
     const closedShort = along({ ...args, path: closed.value, links: tooLong });
     assert.ok(
       !empty.success &&
-        empty.type === "links" &&
-        empty.feasible?.minimum === 1 &&
+        empty.errors[0]!.cause === "links" &&
+        empty.errors[0]!.feasible?.minimum === 1 &&
         !zero.success &&
-        zero.type === "length" &&
-        zero.axis === "links[0].length" &&
-        zero.value === 0 &&
+        zero.errors[0]!.cause === "length" &&
+        zero.errors[0]!.axis === "links[0].length" &&
+        zero.errors[0]!.value === 0 &&
         !gap.success &&
-        gap.type === "length" &&
-        gap.axis === "links[0].gap" &&
-        gap.value === -1 &&
+        gap.errors[0]!.cause === "length" &&
+        gap.errors[0]!.axis === "links[0].gap" &&
+        gap.errors[0]!.value === -1 &&
         !openShort.success &&
-        openShort.type === "length" &&
-        openShort.axis === "path" &&
+        openShort.errors[0]!.cause === "length" &&
+        openShort.errors[0]!.axis === "path" &&
         !closedShort.success &&
-        closedShort.type === "closed" &&
-        closedShort.axis === "path" &&
-        nclose(closedShort.value, 8, 1e-12) &&
-        closedShort.feasible?.minimum === 9,
+        closedShort.errors[0]!.cause === "closed" &&
+        closedShort.errors[0]!.axis === "path" &&
+        nclose(closedShort.errors[0]!.value, 8, 1e-12) &&
+        closedShort.errors[0]!.feasible?.minimum === 9,
       "typed preparation failures identify the required input",
     );
   });
@@ -156,19 +159,20 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
   ): AutoMovieEngineMotionPath.IPrepared {
     const result: ReturnType<typeof AutoMovieEngineMotionPath.prepare> =
       AutoMovieEngineMotionPath.prepare(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
+    assert.ok(result.value !== null);
     return result.value;
   }
 
   function refuses(
-    type: AutoMovieEngineMotionPath.RefusalKind,
+    type: AutoMovieEngineMotionPath.IError["cause"],
     at: string,
     props: AutoMovieEngineMotionPath.IProps,
   ): void {
     const result: ReturnType<typeof AutoMovieEngineMotionPath.prepare> =
       AutoMovieEngineMotionPath.prepare(props);
     assert.ok(
-      !result.success && result.type === type && result.axis === at,
+      !result.success && result.errors.some((error) => error.cause === type && error.path === `$input.${at}`),
       `a path is refused as ${type}`,
     );
   }
@@ -397,8 +401,9 @@ describe("AutoMovieEngineMotionPath.prepare", (): void => {
         deceleration: 1,
       });
     if (!plan.success) throw new Error("the route must plan");
+    assert.ok(plan.value !== null);
     const route: AutoMovieEngineMotionPath.IPrepared =
-      AutoMovieEngineMotionPath.fromPlan(plan.plan);
+      AutoMovieEngineMotionPath.fromPlan(plan.value);
     const bend: AutoMovieEngineMotionPath.ISample = route.at(5 + Math.PI);
     assert.ok(
       nclose(route.length, 5 + 2 * Math.PI, 1e-9) &&

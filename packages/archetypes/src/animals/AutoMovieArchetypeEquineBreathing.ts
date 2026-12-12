@@ -17,11 +17,14 @@ import type { AutoMovieArchetypeQuadrupedGait } from "./AutoMovieArchetypeQuadru
  * rate and the depth start at the effort's peak and fall monotonically on a
  * minimum-jerk curve to the rest values over the effort's recovery time, the
  * clock being the closed-form integral of that rate. The girth swing grows both
- * semi-axes of the barrel's oval by the same length; every part and contact the
- * barrel carries (saddle, girth, harness, rider contacts) moves out with its
- * surface by the same growth, so none separates from it or sinks into it. The
- * nostrils, where the head has them, widen on each breath in proportion to the
- * rate. The depths and the flare are authored.
+ * semi-axes of the coat's oval by the same length through its dedicated
+ * ribcage joint, preserving the trunk's collision frame. The barrel's
+ * fittings and contacts (saddle, girth, harness, rider contacts) follow
+ * that joint's axes and keep their own shape. The
+ * nostrils, where the head has them, widen through their scale on each breath
+ * in proportion to the rate. Every part keeps its rest geometry, and the
+ * animal its rest record, convex cells and mass. The depths and the flare are
+ * authored.
  */
 export namespace AutoMovieArchetypeEquineBreathing {
   /** An effort the horse recovers from. */
@@ -56,7 +59,12 @@ export namespace AutoMovieArchetypeEquineBreathing {
 
   /** One second's breath. */
   export interface IBreath {
-    /** The cycle's phase in [0, 1), zero at the girth's fullest. */
+    /**
+     * The cycle's phase in [0, 1), zero at the girth's fullest.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     phase: number;
 
     /** Breaths per minute. */
@@ -85,14 +93,14 @@ export namespace AutoMovieArchetypeEquineBreathing {
    * @param ride Any ride of it.
    * @param options The ride's first gait and the efforts.
    * @returns The breathing ride.
-   * @throws {AutoMovieArchetypeRefusal} For an effort whose window is not
+   * The failure reports these input findings. For an effort whose window is not
    *   positive, whose rate or depth is below rest, or that overlaps another.
    */
   export function layer<Id extends string, D extends string>(
     animal: AutoMovieArchetype<Id, D>,
     ride: AutoMovieArchetypeRide.IRide<Id, D>,
     options: IOptions,
-  ): IRide<Id, D> {
-    return layerEquineBreathingArchetype<Id, D>(animal, ride, options);
+  ): AutoMovieArchetype.IAdmission<IRide<Id, D>> {
+    return layerEquineBreathingArchetype(animal, ride, options);
   }
 }

@@ -13,6 +13,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanHeadMassPartSectionAtResult } from "./IHumanHeadMassPartSectionAtResult";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Prepare the original source section shared by anatomical point readers.
@@ -32,7 +33,7 @@ export function humanHeadMassPartSectionAt(
       );
     const valueResult = AutoMovieEngineViewOutlineRead.value(outline, y);
     if (!valueResult.success)
-      throw new Error(`Head attachment: ${valueResult.reason}`);
+      throw new Error(`Head attachment: ${humanResultReason(valueResult)}`);
     return valueResult.value;
   }
   const extents: [number, number, number, number] = [
@@ -53,11 +54,11 @@ export function humanHeadMassPartSectionAt(
     const preparedResult: IAutoMovieViewOutline.IResult =
       AutoMovieEngineViewOutline.create(outline);
     if (!preparedResult.success)
-      throw new Error(`Head attachment fullness: ${preparedResult.detail}`);
+      throw new Error(`Head attachment fullness: ${humanResultReason(preparedResult)}`);
     const prepared: IAutoMovieViewOutline.IOutline = preparedResult.value;
     const valueResult = AutoMovieEngineViewOutlineRead.value(prepared, y);
     if (!valueResult.success)
-      throw new Error(`Head attachment fullness: ${valueResult.reason}`);
+      throw new Error(`Head attachment fullness: ${humanResultReason(valueResult)}`);
     return valueResult.value;
   }
   const common: number = read(part.fullness.shoulder);

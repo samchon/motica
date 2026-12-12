@@ -6,6 +6,10 @@ export interface IAutoMovieGaitTableSpeed {
   /** The discriminator. */
   type: "speed";
 
-  /** The change speed at the reference height, metres per second; positive. */
+  /**
+   * The change speed at the reference height, metres per second; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 }

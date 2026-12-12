@@ -1,8 +1,9 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionBandEdge,
   IAutoMovieConstructionPortBand,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { IConstructionPortBandCurve2 } from "../internal/construction-port/IConstructionPortBandCurve2";
@@ -46,7 +47,7 @@ export namespace AutoMovieEngineConstructionPortBand {
    */
   export function create(
     input: IAutoMovieConstructionPortBand.IInput,
-  ): IAutoMovieResult<IAutoMovieConstructionBandEdge> {
+  ): IAutoMovieResult<IAutoMovieConstructionBandEdge, IAutoMovieGeometryError, null> {
     return createConstructionPortBand(input);
   }
 
@@ -80,7 +81,7 @@ export namespace AutoMovieEngineConstructionPortBand {
     edge: IConstructionPortBandCurve2,
     direction: IConstructionPortBandCurve2,
     share: number,
-  ): IConstructionPortBandJet2 {
+  ): IAutoMovieResult<IConstructionPortBandJet2, IAutoMovieGeometryError, null> {
     return extendKeptSideConstructionPortBand(surface, edge, direction, share);
   }
 }

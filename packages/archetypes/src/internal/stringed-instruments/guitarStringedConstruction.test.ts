@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeInstrument } from "../../music/AutoMovieArchetypeInstrument";
 import { INSTRUMENT_BUILD_UNITS } from "../instrument-construction/INSTRUMENT_BUILD_UNITS";
 import { guitarStringedConstruction } from "./guitarStringedConstruction";
@@ -33,6 +34,36 @@ function near(actual: number | undefined, expected: number, label: string): void
 }
 
 describe("guitarStringedConstruction", (): void => {
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation The lap rim and end hooks use the faces that the displayed body actually draws.
+   * @evidence contracts/development/testing.md#behavioral-verification Checks the actual named site's frame, shape, span and body ownership.
+   * @evidence contracts/development/testing.md#independent-expectations Measures the displayed material part separately from the published site.
+   */
+  test("puts the thigh bearing and both strap sites on their declared body faces", (): void => {
+    const g = guitar();
+    const lap = g.affordance("lap");
+    const tail = g.affordance("strapTail");
+    const heel = g.affordance("strapHeel");
+    const bodyX = archetypeExtent(g, "x", ["body"]);
+    const bodyY = archetypeExtent(g, "y", ["body"]);
+    const bodyZ = archetypeExtent(g, "z", ["body"]);
+    assert.equal(lap.kind, "surface");
+    near(lap.frame.translation.x, (bodyX.low + bodyX.high) / 2, "lap along the rim");
+    near(lap.frame.translation.z, bodyZ.high, "lap on the rim");
+    near(lap.width, bodyX.size, "lap span");
+    near(lap.depth, bodyY.size, "lap depth");
+    near(AutoMovieArchetypeFrame.axis(lap.frame, "y").z, 1, "lap outward normal");
+    for (const [hook, x, out] of [[tail, bodyX.low, -1], [heel, bodyX.high, 1]] as const) {
+      assert.equal(hook.kind, "hook");
+      near(hook.frame.translation.x, x, hook.id);
+      near(AutoMovieArchetypeFrame.axis(hook.frame, "y").x, out, `${hook.id} outward normal`);
+    }
+    for (const site of [lap, tail, heel]) {
+      assert.equal(site.materialPart, "body");
+      near(site.frame.translation.y, (bodyY.low + bodyY.high) / 2, `${site.id} body depth`);
+    }
+  });
+
   test("lays the body on its back from the tail at -X to the neck joint at the origin", (): void => {
     const g = guitar();
     near(archetypeExtent(g, "x", ["body"]).low, -D.bodyLength, "tail");

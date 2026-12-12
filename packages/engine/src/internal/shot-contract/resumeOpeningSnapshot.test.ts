@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieBeatEndActorState, IAutoMovieBeatEndState, IAutoMovieStagedSetSuccess } from "@automovie/interface";
+import type { IAutoMovieBeatEndActorState, IAutoMovieBeatEndState, IAutoMovieStagedSet } from "@automovie/interface";
 
 import { resumeOpeningSnapshot } from "./resumeOpeningSnapshot";
 
@@ -35,7 +35,7 @@ describe("resumeOpeningSnapshot", (): void => {
   });
 
   test("keeps the opening plants of an actor whose first support window has no surface", (): void => {
-    const supports = [{ node: "a", windows: [{ surfaces: [] }] }] as unknown as IAutoMovieStagedSetSuccess["supports"];
+    const supports = [{ node: "a", windows: [{ surfaces: [] }] }] as unknown as IAutoMovieStagedSet["supports"];
     const [a] = resumeOpeningSnapshot(opening, new Map([["a", state]]), supports).actors;
     assert.equal(a!.footPlants, openingPlants);
     assert.equal(a!.gaitPhase, 0.5);

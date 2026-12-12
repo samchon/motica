@@ -9,6 +9,8 @@ import type {
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
+import { humanResultReason } from "../../result/humanResultReason";
+
 /** Prepare the final normalized parent once; failed originals never become substitutes. */
 export function humanHandParentPrepare(
   definition: IAutoMovieHumanSourceDefinition,
@@ -20,19 +22,17 @@ export function humanHandParentPrepare(
     );
   const admitted: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(part);
-  if (
-    admitted === null ||
-    admitted.source === null ||
-    admitted.diagnostics.length !== 0
-  )
+  if (admitted === null)
     throw new Error(
-      `The actual ${part.name} has no direct original hand field: ${JSON.stringify(admitted)}`,
+      `The actual ${part.name} has no direct original hand field: null`,
     );
+  if (!admitted.success)
+    throw new Error(`The actual ${part.name} has no direct original hand field: ${humanResultReason(admitted)}`);
   return {
     definition,
     part,
-    domain: admitted.source.domain,
-    source: admitted.source,
+    domain: admitted.value.domain,
+    source: admitted.value,
     coordinates: {
       length: "calibration-mm",
       phase: "radians",

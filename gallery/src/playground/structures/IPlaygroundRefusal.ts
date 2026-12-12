@@ -1,6 +1,9 @@
+import type {
+  IAutoMovieError,
+} from "@automovie/interface";
+
 /**
- * Why a composition was not performed, with the facts of the package's
- * `AutoMovieMotionHumanRefusal` copied field for field.
+ * Why the packages refused a take, including any located SDK findings.
  *
  * Package refusals retain their original text. A missing prepared action has
  * kind `dependency` and names the action. Other runtime errors have kind
@@ -19,7 +22,12 @@ export interface IPlaygroundRefusal {
   /** The action refused; empty when unknown. */
   act: string;
 
-  /** Which occurrence of that action in the performer's chain, from 1; 0 when unknown. */
+  /**
+   * Which occurrence of that action in the performer's chain, from 1; 0 when unknown.
+   *
+   * @minimum 0
+   * @multipleOf 1
+   */
   instance: number;
 
   /** The axis at fault; empty for an error. */
@@ -36,4 +44,17 @@ export interface IPlaygroundRefusal {
 
   /** One sentence naming what to change; empty for an error. */
   fix: string;
+
+  /** The SDK's located findings when preparation returned a failed result. */
+  errors?: readonly IAutoMovieError[];
+
+  /** Non-blocking findings emitted alongside a failed preparation. */
+  warnings?: readonly IAutoMovieError[];
+
+  /**
+   * Where a runtime error of kind `error` was thrown, as its stack reads, for
+   * the bake and scene reports; absent for a refusal, a missing action and a
+   * thrown value that is not an `Error`.
+   */
+  stack?: string;
 }

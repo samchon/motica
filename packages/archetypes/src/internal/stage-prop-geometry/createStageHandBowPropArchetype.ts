@@ -6,27 +6,39 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeStageHandBowProp } from "../../weapons/AutoMovieArchetypeStageHandBowProp";
 import { BOW_BRACE } from "./BOW_BRACE";
 import { BOW_DRAW_LENGTH } from "./BOW_DRAW_LENGTH";
+import { BOW_RISER } from "./BOW_RISER";
 import { BOW_STRING } from "./BOW_STRING";
 import type { IStageHandBowPropWood } from "./IStageHandBowPropWood";
 import { bowLimbs } from "./bowLimbs";
 import { buildStageBowConstruction } from "./buildStageBowConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { STAGE_HAND_BOW_PROP_KINDS } from "./STAGE_HAND_BOW_PROP_KINDS";
 
 /** Hand-held bow silhouette for screen staging. */
 export function createStageHandBowPropArchetype(
   params: AutoMovieArchetypeStageHandBowProp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageHandBowProp.Affordance,
   AutoMovieArchetypeStageHandBowProp.Dimension
 > {
   const kind: AutoMovieArchetypeStageHandBowProp.Kind = params.kind;
+  if (!STAGE_HAND_BOW_PROP_KINDS.includes(kind))
+    return refuseArchetypeVariant("stageHandBowProp", "kind", kind, STAGE_HAND_BOW_PROP_KINDS);
   return buildStageBowConstruction(kind, params, seed, (builder, d) => {
-    // The string a brace height clear of the belly; each limb a straight rod from the grip to its nock, lifted so the lower limb's tilted collider, a capsule as long as the rod, rests on the floor.
+    // The string a brace height clear of the belly. A longbow's stave bends
+    // through the hand; a recurve or horse bow keeps a rigid riser and hinges
+    // each working limb at its fadeout, the riser's end. Each limb is a
+    // straight rod from its hinge to its nock, lifted so the lower limb's
+    // tilted collider, a capsule as long as the rod, rests on the floor.
     const length: number = d.length!;
     const r: number = d.depth! / 2;
     const string: number = r + (d.brace ?? length * BOW_BRACE);
-    const limb: number = Math.hypot(length / 2, string);
-    const floor: number = r * (1 - length / 2 / limb);
+    const fade: number =
+      kind === "longbow" ? 0 : (length * BOW_RISER) / 2;
+    const span: number = length / 2 - fade;
+    const limb: number = Math.hypot(span, string);
+    const floor: number = r * (1 - span / limb);
     const centre: number = floor + length / 2;
     const low: ReturnType<typeof AutoMovieEngineVector3.create> =
       AutoMovieEngineVector3.create(0, floor, string);
@@ -36,8 +48,28 @@ export function createStageHandBowPropArchetype(
       AutoMovieEngineVector3.create(0, centre, 0);
     const wood: IStageHandBowPropWood =
       kind === "longbow" ? { surface: "wood" } : {};
-    builder.rod("lowerLimb", r, low, grip, { color: "#a8743f", ...wood });
-    builder.rod("upperLimb", r, grip, high, { color: "#a8743f", ...wood });
+    if (fade > 0)
+      builder.rod(
+        "riser",
+        r * 1.1,
+        AutoMovieEngineVector3.create(0, centre - fade, 0),
+        AutoMovieEngineVector3.create(0, centre + fade, 0),
+        { color: "#8a5a2b" },
+      );
+    builder.rod(
+      "lowerLimb",
+      r,
+      low,
+      AutoMovieEngineVector3.create(0, centre - fade, 0),
+      { color: "#a8743f", ...wood },
+    );
+    builder.rod(
+      "upperLimb",
+      r,
+      AutoMovieEngineVector3.create(0, centre + fade, 0),
+      high,
+      { color: "#a8743f", ...wood },
+    );
     builder.ball("grip", r, grip, { color: "#8a5a2b", ...wood });
     builder.ball(
       "nockingPoint",
@@ -74,11 +106,15 @@ export function createStageHandBowPropArchetype(
       rides: "string",
     });
 
-    // Each limb turns about the grip's sideways axis, the upper's positive turn and the lower's bringing its tip back toward the string, by the table that keeps the tip the string's half length from the nocking point.
+    // Each limb turns about its hinge's sideways axis — the riser's fadeout,
+    // or the grip itself for a longbow — the upper's positive turn and the
+    // lower's bringing its tip back toward the string, by the table that keeps
+    // the tip the string's half length from the nocking point.
     const table: IAutoMovieAffordanceCoupling.IPoint[] = bowLimbs(
       length / 2,
       string,
       travel,
+      fade,
     ).map(
       ([leader, follower]: [
         number,
@@ -96,7 +132,7 @@ export function createStageHandBowPropArchetype(
         id,
         kind: "hinge",
         frame: AutoMovieArchetypeFrame.facing(
-          grip,
+          AutoMovieEngineVector3.create(0, centre + sign * fade, 0),
           AutoMovieEngineVector3.create(sign, 0, 0),
           AutoMovieEngineVector3.create(0, 0, 1),
         ),

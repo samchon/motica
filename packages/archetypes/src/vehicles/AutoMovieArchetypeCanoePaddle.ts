@@ -19,14 +19,12 @@ export namespace AutoMovieArchetypeCanoePaddle {
    * @param params Optional scene ID and explicit reference figures in metres or
    *   kilograms as listed in {@link UNITS}.
    * @param seed Optional seed for the factory. The dimension bands are fixed.
-   * @returns The wooden paddle with its two grips and blade tip.
-   * @throws {AutoMovieArchetypeRefusal} For a value other than the fixed
-   *   figure.
+   * @returns The canoe paddle and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeCanoePaddle.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCanoePaddle.Affordance,
     AutoMovieArchetypeCanoePaddle.Dimension
   > {

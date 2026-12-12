@@ -1,8 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -11,29 +9,32 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
 } from "../../authoring";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 
 /**
- * Stage the kneeling performer's palms on the supplied contact frames.
+ * Stage the kneeling performer's palms on the supplied contact frames, the
+ * trunk leaning over them as far as the palms need, since the rescuer kneels
+ * beside the casualty with the shoulders brought over the hands.
  *
  * @see https://www.resus.org.uk/professional-library/2025-resuscitation-guidelines/adult-basic-life-support-guidelines
  */
 export function prepareHumanCprReach(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTasks.ICprReach>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { leftPalm, rightPalm, reachSeconds, holdSeconds }: AutoMovieMotionHumanTasks.ICprReach =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "handsPlaced" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "handsPlaced", never>> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: reachSeconds, fixed: true, event: false },
       { name: "handsPlaced", length: holdSeconds, fixed: true },
     ],
   });
-  const base: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanBase.kneel(context, { phases });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "handsPlaced" | "end"> = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.kneel> = AutoMovieMotionHumanBase.kneel(context, { phases });
+  if (!base.success) return withContactWarnings(base, clock);
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [
@@ -41,7 +42,7 @@ export function prepareHumanCprReach(
         left: {
           phases,
           side: "left",
-          recourse: [],
+          recourse: ["lean"],
           stages: [
             {
               type: "goal",
@@ -60,7 +61,7 @@ export function prepareHumanCprReach(
         right: {
           phases,
           side: "right",
-          recourse: [],
+          recourse: ["lean"],
           stages: [
             {
               type: "goal",
@@ -79,5 +80,5 @@ export function prepareHumanCprReach(
       }),
     ],
     decisive: "handsPlaced",
-  });
+  }), clock);
 }

@@ -1,11 +1,11 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMoviePhysicalShapeCapsule,
   IAutoMoviePhysicalShapeSphere,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBound } from "../../geometry/AutoMovieEngineMotionBound";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { bindRoundShapes } from "./bindRoundShapes";
 import { prepareRoundShape } from "./prepareRoundShape";
 
@@ -14,8 +14,8 @@ export function prepareRoundImpact(
   a: IAutoMoviePhysicalShapeSphere | IAutoMoviePhysicalShapeCapsule,
   b: IAutoMoviePhysicalShapeSphere | IAutoMoviePhysicalShapeCapsule,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBound.IImpactBinding>
-  | IAutoMovieEngineRefusal<"pair"> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionBound.IImpactBinding, never>
+  | IKernelRefusal<"pair"> {
   const first = prepareRoundShape(a, "a");
   if (!first.success) return first;
   const second = prepareRoundShape(b, "b");

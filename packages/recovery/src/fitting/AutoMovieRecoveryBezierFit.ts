@@ -1,6 +1,8 @@
 import type {
   IAutoMoviePolylineFit,
   IAutoMoviePolylineFitInput,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { fitRecoveryBezierPolyline } from "../internal/polyline-fitting/fitRecoveryBezierPolyline";
@@ -26,7 +28,7 @@ export namespace AutoMovieRecoveryBezierFit {
       last: number,
       parameters: readonly number[],
     ) => void,
-  ): IAutoMoviePolylineFit {
+  ): IAutoMovieResult<IAutoMoviePolylineFit, IAutoMovieRecoveryError.IAdmission, IAutoMoviePolylineFit | null> {
     return fitRecoveryBezierPolyline(input, observeCorrespondence);
   }
 }

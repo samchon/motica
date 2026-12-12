@@ -37,7 +37,7 @@ import { posedQuadrupedBarrel } from "./posedQuadrupedBarrel";
  *   root-local rigid transforms.
  * @returns Independent limb/neck points and admitted fixed parent
  *   coordinates.
- * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's.
+ * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's.
  * @throws {RangeError} For malformed, missing, repeated or nonrigid bars,
  *   broken chains or detached upper joints.
  */
@@ -58,7 +58,7 @@ export function readQuadrupedJoints(animal: {
     "hindquarters",
     "neck",
     "head",
-    "tail",
+    ...AutoMovieArchetypeQuadrupedBody.TAIL,
     ...AutoMovieArchetypeQuadrupedBody.LIMBS.flatMap(
       (
         limb: AutoMovieArchetypeQuadrupedBody.Limb,

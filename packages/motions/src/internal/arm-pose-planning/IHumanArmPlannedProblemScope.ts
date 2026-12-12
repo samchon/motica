@@ -50,11 +50,6 @@ export interface IHumanArmPlannedProblemScope {
   travel: IHumanArmPlannedReads["travel"];
 
   /**
-   * The least waypoints a second (`AutoMovieMotionHumanArmPlanned.LEAST`).
-   */
-  least: number;
-
-  /**
    * The farthest probe's travel between two waypoints of a first cut, metres.
    */
   spacing: number;

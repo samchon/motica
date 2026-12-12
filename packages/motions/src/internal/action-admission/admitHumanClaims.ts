@@ -2,8 +2,9 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionSlot,
 } from "@automovie/interface";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import type { IHumanPartRefusal } from "./IHumanPartRefusal";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Refuse a claim on a slot an earlier part holds at the same time, in part
@@ -17,10 +18,10 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 export function admitHumanClaims(
   parts: readonly IAutoMovieMotionHumanPreparedPart[],
   region: (site: string) => boolean,
-): void {
+): IHumanPartRefusal | undefined {
   const held: IAutoMovieMotionSlot.IClaim[] = [];
-  parts.forEach((part: IAutoMovieMotionHumanPreparedPart, i: number): void => {
-    part.claims.forEach((claim: IAutoMovieMotionSlot.IClaim, j: number): void => {
+  for (const [i, part] of parts.entries()) {
+    for (const [j, claim] of part.claims.entries()) {
       const clash: IAutoMovieMotionSlot.IClaim | undefined = held.find(
         (other: IAutoMovieMotionSlot.IClaim): boolean =>
           other.entity === claim.entity &&
@@ -30,16 +31,17 @@ export function admitHumanClaims(
           !shared(other, claim),
       );
       if (clash !== undefined)
-        throw new AutoMovieMotionHumanRefusal({
+        return { part: i, finding: toHumanMotionError({
           kind: "affordance",
           axis: `parts[${i - 1}].claims[${j}]`,
           value: `${claim.entity}.${claim.site}`,
           reason: `two parts of the act claim ${claim.entity}'s ${claim.site} from ${Math.max(clash.start, claim.start)} s to ${Math.min(clash.end, claim.end)} s`,
           fix: "claim the slot in one part, or at times that do not overlap",
-        });
-    });
+        }) };
+    }
     held.push(...part.claims);
-  });
+  }
+  return undefined;
 
   /** Two hands of one holder gripping one body region. */
   function shared(

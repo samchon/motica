@@ -1,4 +1,4 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieConstructionBandEdge, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import type { ConstructionSplitEdgeVec3 } from "./ConstructionSplitEdgeVec3";
@@ -6,16 +6,18 @@ import type { ConstructionSplitEdgeVec3 } from "./ConstructionSplitEdgeVec3";
 export function carrySurfaceConstructionSplitEdge(
   strip: IAutoMovieSolidSurface,
   length: number,
-  edge: (clock: number) => { p: ConstructionSplitEdgeVec3; d1: ConstructionSplitEdgeVec3; d2: ConstructionSplitEdgeVec3 },
-  start?: (clock: number) => { p: ConstructionSplitEdgeVec3; d1: ConstructionSplitEdgeVec3; d2: ConstructionSplitEdgeVec3 },
+  edge: IAutoMovieConstructionBandEdge.Loop,
+  start?: IAutoMovieConstructionBandEdge.Loop,
 ): IAutoMovieSolidSurface {
   return {
     name: strip.name,
     orientation: strip.orientation,
     ...(strip.period === undefined ? {} : { period: strip.period }),
     ...(strip.domain === undefined ? {} : { domain: strip.domain }),
-    jet: (u: number, c: number): IAutoMovieSolidSurface.IJet => {
-      const base: IAutoMovieSolidSurface.IJet = strip.jet(u, c);
+    jet(u: number, c: number): ReturnType<IAutoMovieSolidSurface["jet"]> {
+      const read = strip.jet(u, c);
+      if (!read.success) return read;
+      const base: IAutoMovieSolidSurface.IJet = read.value;
       const s: number = u / length;
       const V: number = s * s * s * (10 - 15 * s + 6 * s * s);
       const V1: number = (30 * s * s * (1 - s) * (1 - s)) / length;
@@ -23,27 +25,30 @@ export function carrySurfaceConstructionSplitEdge(
       const zero: ConstructionSplitEdgeVec3 = [0, 0, 0];
 
       // Each edge's displacement onto its owner's curve; its weight vanishes with its first two derivatives at the other edge.
-      let [D, D1, D2]: [ConstructionSplitEdgeVec3, ConstructionSplitEdgeVec3, ConstructionSplitEdgeVec3] = [zero, zero, zero];
-      if (s !== 0) {
-        const last: IAutoMovieSolidSurface.IJet = strip.jet(length, c);
-        const E: { p: ConstructionSplitEdgeVec3; d1: ConstructionSplitEdgeVec3; d2: ConstructionSplitEdgeVec3 } = edge(c);
-        [D, D1, D2] = [
-          AutoMovieEngineSolidVector.sub(E.p, last.p),
-          AutoMovieEngineSolidVector.sub(E.d1, last.v),
-          AutoMovieEngineSolidVector.sub(E.d2, last.vv),
-        ];
+      const blank: IAutoMovieConstructionBandEdge.ILoopJet = { p: zero, d1: zero, d2: zero };
+      function displacement(
+        on: IAutoMovieConstructionBandEdge.Loop,
+        station: number,
+      ): ReturnType<IAutoMovieConstructionBandEdge.Loop> {
+        const edgeJet = on(c);
+        if (!edgeJet.success) return edgeJet;
+        const original = strip.jet(station, c);
+        if (!original.success) return original;
+        return { success: true, value: {
+          p: AutoMovieEngineSolidVector.sub(edgeJet.value.p, original.value.p),
+          d1: AutoMovieEngineSolidVector.sub(edgeJet.value.d1, original.value.v),
+          d2: AutoMovieEngineSolidVector.sub(edgeJet.value.d2, original.value.vv),
+        } };
       }
-      let [A, A1, A2]: [ConstructionSplitEdgeVec3, ConstructionSplitEdgeVec3, ConstructionSplitEdgeVec3] = [zero, zero, zero];
-      if (start !== undefined && s !== 1) {
-        const first: IAutoMovieSolidSurface.IJet = strip.jet(0, c);
-        const E: { p: ConstructionSplitEdgeVec3; d1: ConstructionSplitEdgeVec3; d2: ConstructionSplitEdgeVec3 } = start(c);
-        [A, A1, A2] = [
-          AutoMovieEngineSolidVector.sub(E.p, first.p),
-          AutoMovieEngineSolidVector.sub(E.d1, first.v),
-          AutoMovieEngineSolidVector.sub(E.d2, first.vv),
-        ];
-      }
-      return {
+      const last = s === 0 ? { success: true as const, value: blank } : displacement(edge, length);
+      if (!last.success) return last;
+      const first = start === undefined || s === 1
+        ? { success: true as const, value: blank }
+        : displacement(start, 0);
+      if (!first.success) return first;
+      const { p: D, d1: D1, d2: D2 }: IAutoMovieConstructionBandEdge.ILoopJet = last.value;
+      const { p: A, d1: A1, d2: A2 }: IAutoMovieConstructionBandEdge.ILoopJet = first.value;
+      return { ...read, value: {
         p: AutoMovieEngineSolidVector.combine([
           [1, base.p],
           [V, D],
@@ -74,7 +79,7 @@ export function carrySurfaceConstructionSplitEdge(
           [V, D2],
           [1 - V, A2],
         ]),
-      };
+      } };
     },
   };
 }

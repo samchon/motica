@@ -11,6 +11,7 @@ test("replaces a drawn or catalogue dimension's provenance with its own unit", (
     units: { width: "m", mass: "kg" },
     root: null,
     fixed: {},
+    errors: undefined,
     values: { width: 1.5, mass: 2 },
     bands: { width: BAND },
     models: { size: "large" },

@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 
 import { CATCH_INTERRUPTS } from "./catch-object/CATCH_INTERRUPTS";
-import { planCatchObject } from "./catch-object/planCatchObject";
 
 /**
  * Catching an object thrown by another action: the hands meet it where its path
@@ -56,10 +55,9 @@ import { planCatchObject } from "./catch-object/planCatchObject";
  * running catch (McLeod and Dienes 1996), a fumble, the catch against the
  * chest, and a held prop handed from the throw.
  */
-export const catchObject: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanCatchObject.IParams> =
+export const catchObject: Pick<IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanCatchObject.IParams>, "name" | "interrupts" | "overlay"> =
   {
     name: "catchObject",
     interrupts: CATCH_INTERRUPTS,
     overlay: true,
-    plan: planCatchObject,
   };

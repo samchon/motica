@@ -4,12 +4,15 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
+  IAutoMovieResult,
   IAutoMoviePlanarPoint,
   IAutoMovieTerrainRecipe,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { ITerrainGradePad } from "./ITerrainGradePad";
 
 /**
@@ -22,8 +25,6 @@ import type { ITerrainGradePad } from "./ITerrainGradePad";
  * @param name The pad's recipe key.
  * @param pad The authored pad.
  * @returns The pad in world plan coordinates with its level and shoulder.
- * @throws {Error} When the pad's frame is not upright, its ring is not a simple
- *   region inside the parcel, or its shoulder is not positive.
  */
 export function prepareTerrainGradePad(
   context: IAutoMovieEnvironmentModule.IContext,
@@ -31,12 +32,31 @@ export function prepareTerrainGradePad(
   family: string,
   name: string,
   pad: IAutoMovieTerrainRecipe.IPad,
-): ITerrainGradePad {
+): IAutoMovieResult<ITerrainGradePad, IAutoMovieError, null> {
   const id: string = `${context.id}/${family}/${name}`;
-  const frame: IAutoMovieTransform =
-    pad.at === undefined ? context.frame : context.anchor(pad.at);
+  type IAnchor = ReturnType<typeof context.anchor>;
+  const placed: IAnchor | undefined = pad.at === undefined ? undefined : context.anchor(pad.at);
+  const reference: IAnchor | undefined = typeof pad.height === "object" && pad.height.anchor !== undefined
+    ? (pad.height.anchor === pad.at ? placed : context.anchor(pad.height.anchor))
+    : undefined;
+  const errors: IAutoMovieError[] = [];
+  const warnings: IAutoMovieError[] = [];
+  for (const result of reference === placed ? [placed] : [placed, reference]) {
+    if (result === undefined) continue;
+    warnings.push(...(result.warnings ?? []));
+    if (!result.success) errors.push(...result.errors);
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  const frame: IAutoMovieTransform = placed?.value ?? context.frame;
   if (frame.rotation.x !== 0 || frame.rotation.z !== 0)
-    throw new Error(`Terrain grade "${id}" requires an upright pad frame.`);
+    return {
+      success: false, value: null, warnings,
+      errors: [createArchetypeError({
+        archetype: context.id, kind: "site", axis: "at",
+        path: `$input.${family}[${JSON.stringify(name)}].at`, value: pad.at,
+        reason: `Terrain grade "${id}" requires an upright pad frame.`, fix: "Use an upright anchor.",
+      })],
+    };
   const outline: IAutoMoviePlanarPoint[] = pad.outline.map(
     ({ x, z }: IAutoMovieTerrainRecipe.IXzPoint): IAutoMoviePlanarPoint => {
       const point: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -59,7 +79,15 @@ export function prepareTerrainGradePad(
     },
     id,
   );
-  if (failure !== null) throw new Error(failure);
+  if (failure !== null)
+    return {
+      success: false, value: null, warnings,
+      errors: [createArchetypeError({
+        archetype: context.id, kind: "site", axis: "outline",
+        path: `$input.${family}[${JSON.stringify(name)}].outline`, value: pad.outline,
+        reason: failure, fix: "Supply a simple ring within the terrain parcel.",
+      })],
+    };
   const origin: IAutoMovieVector3 = context.frame.translation;
   if (
     outline.some(
@@ -70,7 +98,14 @@ export function prepareTerrainGradePad(
         point.y > origin.z + size.depth,
     )
   )
-    throw new Error(`Terrain grade "${id}" is outside its parcel.`);
+    return {
+      success: false, value: null, warnings,
+      errors: [createArchetypeError({
+        archetype: context.id, kind: "site", axis: "outline",
+        path: `$input.${family}[${JSON.stringify(name)}].outline`, value: pad.outline,
+        reason: `Terrain grade "${id}" is outside its parcel.`, fix: "Supply a simple ring within the terrain parcel.",
+      })],
+    };
   const height: number =
     pad.height === undefined
       ? frame.translation.y
@@ -78,11 +113,16 @@ export function prepareTerrainGradePad(
         ? context.frame.translation.y + pad.height
         : pad.height.type === "local"
           ? context.frame.translation.y + pad.height.height
-          : context.anchor(pad.height.anchor).translation.y;
+          : reference!.value!.translation.y;
   const shoulder: number = pad.shoulder ?? 1;
   if (shoulder <= 0)
-    throw new Error(
-      `Terrain grade "${id}" requires a height and positive shoulder.`,
-    );
-  return { id, outline, height, shoulder, cut: pad.cut ?? false };
+    return {
+      success: false, value: null, warnings,
+      errors: [createArchetypeError({
+        archetype: context.id, kind: "site", axis: "shoulder",
+        path: `$input.${family}[${JSON.stringify(name)}].shoulder`, value: pad.shoulder,
+        reason: `Terrain grade "${id}" requires a height and positive shoulder.`, fix: "Choose a positive shoulder width.",
+      })],
+    };
+  return { success: true, value: { id, outline, height, shoulder, cut: pad.cut ?? false }, warnings };
 }

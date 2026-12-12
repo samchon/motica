@@ -5,17 +5,19 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanRide,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFootOffset } from "../../../jump/prepareHumanFootOffset";
 import type { IPlaceRideFeetRideFoot } from "../IPlaceRideFeetRideFoot";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Resolve an explicitly acquired support to its live pedal or tread surface.
@@ -26,7 +28,7 @@ export function placeRideFeetPlacedRideFoot(
   side: AutoMovieHumanSide,
   id: string,
   rest: IAutoMovieMotionHumanProp.IPointsEntry,
-): IPlaceRideFeetRideFoot {
+): IAutoMovieResult<IPlaceRideFeetRideFoot, IAutoMovieMotionError, null> {
   const contact: IAutoMovieVector3 = prepareHumanFootOffset(
     context.body,
     side,
@@ -40,18 +42,18 @@ export function placeRideFeetPlacedRideFoot(
     surface === undefined ||
     !["pedal", "bar", "stirrup", "surface"].includes(surface.kind)
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "feet",
       value: id,
       feasible: null,
       reason: id + " is not a material foot support",
       fix: "name a pedal, tread, stirrup or bearing surface",
-    });
+    }, context.offset);
   const pointAt:
     | ReturnType<NonNullable<typeof support.prop.point>>
     | undefined = support.prop.point?.(id);
-  return {
+  const value: IPlaceRideFeetRideFoot = {
     side,
     id,
     contact,
@@ -72,4 +74,5 @@ export function placeRideFeetPlacedRideFoot(
       };
     },
   };
+  return { success: true, value };
 }

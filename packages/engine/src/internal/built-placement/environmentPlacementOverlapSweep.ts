@@ -1,11 +1,12 @@
 import type {
   IAutoMovieBuiltElement,
   IAutoMovieBuiltEnvironmentPlacementOverlapSweep,
-  IAutoMovieBuiltPlacementBody,
   IAutoMovieBuiltPlacementBodyLocator,
   IAutoMovieBuiltPlacementOverlapPair,
   IAutoMovieBuiltPlacementOverlapReport,
   IAutoMovieBuiltPopulation,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -18,7 +19,7 @@ import { solidVolume } from "./solidVolume";
 
 export function environmentPlacementOverlapSweep(
   props: IAutoMovieBuiltEnvironmentPlacementOverlapSweep.IProps,
-): IAutoMovieBuiltPlacementOverlapReport {
+): IAutoMovieResult<IAutoMovieBuiltPlacementOverlapReport, IAutoMovieConstraintError> {
   const boxes: (IAutoMovieSubjectBox[] | undefined)[] =
     environmentPartBoxes(props.environment);
   const locators: IAutoMovieBuiltPlacementBodyLocator[] = [
@@ -41,8 +42,10 @@ export function environmentPlacementOverlapSweep(
   ];
   const resolved: ISweptBody[] = [];
   const unresolved: IAutoMovieBuiltPlacementBodyLocator[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
+  const warnings: IAutoMovieConstraintError[] = [];
   for (const locator of locators) {
-    const body: IAutoMovieBuiltPlacementBody | null = resolvePlacementBody(
+    const result = resolvePlacementBody(
       {
         environment: props.environment,
         target: locator,
@@ -55,6 +58,9 @@ export function environmentPlacementOverlapSweep(
           ],
       },
     );
+    if (!result.success) errors.push(...result.errors);
+    warnings.push(...(result.warnings ?? []));
+    const body = result.value;
     if (body === null) unresolved.push(locator);
     else resolved.push({ ...body, locator, index: resolved.length });
   }
@@ -101,7 +107,7 @@ export function environmentPlacementOverlapSweep(
     }
     active.push(subject);
   }
-  return {
+  const value: IAutoMovieBuiltPlacementOverlapReport = {
     measured: resolved.length,
     compared,
     pairs: pairs.sort(
@@ -115,4 +121,8 @@ export function environmentPlacementOverlapSweep(
     ),
     unresolved,
   };
+  const findings = warnings.length > 0 ? { warnings } : {};
+  return errors.length === 0
+    ? { success: true, value, ...findings }
+    : { success: false, value, errors, ...findings };
 }

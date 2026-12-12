@@ -1,10 +1,13 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieResolveContactEvents } from "../geometry/IAutoMovieResolveContactEvents";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieHumanPostureRotation } from "./IAutoMovieHumanPostureRotation";
 import type { IAutoMovieMotionEvent } from "./IAutoMovieMotionEvent";
 import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
 import type { IAutoMovieMotionFrameTargetSite } from "./IAutoMovieMotionFrameTargetSite";
+import type { IAutoMovieMotionHumanAuthoring } from "./IAutoMovieMotionHumanAuthoring";
 import type { IAutoMovieMotionHumanBase } from "./IAutoMovieMotionHumanBase";
 import type { IAutoMovieMotionHumanContactWindow } from "./IAutoMovieMotionHumanContactWindow";
 import type { IAutoMovieMotionHumanContactWindowGround } from "./IAutoMovieMotionHumanContactWindowGround";
@@ -17,9 +20,9 @@ import type { IAutoMovieMotionHumanFlightRotated } from "./IAutoMovieMotionHuman
 import type { IAutoMovieMotionHumanFlightTethered } from "./IAutoMovieMotionHumanFlightTethered";
 import type { IAutoMovieMotionHumanFlightTurns } from "./IAutoMovieMotionHumanFlightTurns";
 import type { IAutoMovieMotionHumanFlightVelocity } from "./IAutoMovieMotionHumanFlightVelocity";
-import type { IAutoMovieMotionHumanMeasureFailure } from "./IAutoMovieMotionHumanMeasureFailure";
 import type { IAutoMovieMotionHumanPhases } from "./IAutoMovieMotionHumanPhases";
 import type { IAutoMovieMotionHumanPosture } from "./IAutoMovieMotionHumanPosture";
+import type { IAutoMovieMotionHumanPrepared } from "./IAutoMovieMotionHumanPrepared";
 import type { IAutoMovieMotionHumanPreparedPart } from "./IAutoMovieMotionHumanPreparedPart";
 
 /**
@@ -75,7 +78,10 @@ export namespace IAutoMovieMotionHumanFlight {
     /** The hips' world velocity at release, metres per second. */
     velocity: IAutoMovieVector3;
 
-    /** Downward acceleration, m/s², positive. Defaults to standard gravity. */
+    /**
+     * Downward acceleration, m/s², positive. Defaults to standard gravity.
+     * @exclusiveMinimum 0
+     */
     gravity?: number;
   }
 
@@ -119,7 +125,7 @@ export namespace IAutoMovieMotionHumanFlight {
      */
     prepareImmersion<Instant extends string>(
       props: IWaterImmersion<Instant>,
-    ): IAutoMovieMotionHumanPreparedPart;
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null>;
   }
 
   /** Named action instants for a fixed-shape water entry and its arrest. */
@@ -190,7 +196,7 @@ export namespace IAutoMovieMotionHumanFlight {
     /** Place the airborne shape keys, terminal flight, braking and stopped hold. */
     prepareImmersion<Instant extends string>(
       props: IFeetFirstWaterImmersion<Instant>,
-    ): IAutoMovieMotionHumanPreparedPart;
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null>;
   }
 
   /** A single-foot plant, ball pivot and rebound between flights. */
@@ -283,7 +289,7 @@ export namespace IAutoMovieMotionHumanFlight {
     entry: IWaterEntryPrepared;
 
     /** Prepare dry flight up to the opening instant of the terminal flight. */
-    prepareLineup<Instant extends string>(props: IDiveLineup<Instant>): IAutoMovieMotionHumanPreparedPart;
+    prepareLineup<Instant extends string>(props: IDiveLineup<Instant>): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null>;
   }
 
   /**
@@ -302,11 +308,17 @@ export namespace IAutoMovieMotionHumanFlight {
     angularTolerance: number;
 
     /**
-     * Verify the actual rigid rotation received from the flight pass.
+     * Admit the actual rigid rotation received from the flight pass.
      *
      * @param rotation The rotation the flight hands back.
      */
-    check(rotation: IAutoMovieHumanPostureRotation): void;
+    check(
+      rotation: IAutoMovieHumanPostureRotation,
+    ): IAutoMovieResult<
+      IAutoMovieHumanPostureRotation,
+      IAutoMovieMotionError,
+      null
+    >;
   }
 
   /**
@@ -337,6 +349,7 @@ export namespace IAutoMovieMotionHumanFlight {
     /**
      * The flight's seconds from `from` to `to`; positive. Absent when `apex`
      * is given.
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }
@@ -346,7 +359,10 @@ export namespace IAutoMovieMotionHumanFlight {
     /** The body measurement used to scale the apex. */
     type: "leg-length";
 
-    /** The positive share of the measurement. */
+    /**
+     * The positive share of the measurement.
+     * @exclusiveMinimum 0
+     */
     share: number;
   }
 
@@ -428,22 +444,30 @@ export namespace IAutoMovieMotionHumanFlight {
 
     /**
      * The share of the landing's energy the bed and legs return, in (0, 1].
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     keep: number;
 
     /**
      * The metres of apex height the legs add at each contact; positive. The
      * first flight, from a standing push, rises this high.
+     * @exclusiveMinimum 0
      */
     push: number;
 
     /**
      * The highest apex, metres above the bed at rest; positive, at most
      * `push / (1 - keep)`. The apexes build up to it and then hold.
+     * @exclusiveMinimum 0
      */
     apex: number;
 
-    /** The flights, a whole number of at least 1. */
+    /**
+     * The flights, a whole number of at least 1.
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
   }
 
@@ -452,7 +476,10 @@ export namespace IAutoMovieMotionHumanFlight {
    * (Jaques 2008).
    */
   export interface IStiffness {
-    /** `K1`, newtons per metre; positive. */
+    /**
+     * `K1`, newtons per metre; positive.
+     * @exclusiveMinimum 0
+     */
     linear: number;
 
     /** `K3`, newtons per cubic metre; not negative. */
@@ -573,7 +600,10 @@ export namespace IAutoMovieMotionHumanFlight {
     /** The instant the lowered body stands on the floor. */
     end: Instant;
 
-    /** How far the body falls free before the line takes it, metres; positive. */
+    /**
+     * How far the body falls free before the line takes it, metres; positive.
+     * @exclusiveMinimum 0
+     */
     drop: number;
 
     /**
@@ -590,6 +620,21 @@ export namespace IAutoMovieMotionHumanFlight {
 
     /** How long the body hangs still at the stop, seconds; 0.4 when absent. */
     hold?: number;
+  }
+
+  /** A push whose release is known before the flight's final duration. */
+  export interface IPreparedTakeoff {
+    /** The push on its initial clock for measuring the motion above it. */
+    part: IAutoMovieMotionHumanPreparedPart;
+
+    /**
+     * Place the same push under a flight starting at the same release second.
+     * The supplied flight parts use the final clock. If a part refuses, the
+     * action ends at the last admitted track or at release when none remain.
+     */
+    compose(
+      props: Pick<IAutoMovieMotionHumanAuthoring.IPrepareResult, "phases" | "parts" | "decisive" | "family">,
+    ): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null>;
   }
 
   /**
@@ -609,13 +654,26 @@ export namespace IAutoMovieMotionHumanFlight {
     /** The last foot leaves. */
     time: Instant;
 
-    /** Both feet or the sole bearing foot of a still one-foot stance. */
+    /**
+     * Both feet of a still stance, or the sole bearing foot of a still or
+     * running one-foot stance, whose linear velocity the push carries.
+     */
     feet: "both" | AutoMovieHumanSide;
 
-    /** The velocity at `time`, world metres per second. A two-foot push is vertical. */
+    /**
+     * The velocity at `time`, world metres per second. A two-foot push with a
+     * level component, a standing broad jump's, releases its hips ahead of
+     * the still feet by that component's course.
+     */
     velocity: IAutoMovieVector3;
 
-    /** Knee flexion at the deepest, degrees, 0 to 130; 70 when absent. */
+    /**
+     * Knee flexion at the deepest, degrees, 0 to 130. When absent, a one-foot
+     * push uses 70 and a two-foot push starts from 70, lowering farther if
+     * its launch speed requires the time and travel.
+     * @minimum 0
+     * @maximum 130
+     */
     depth?: number;
 
     /** Whether the arms swing up with the push; they do when absent. */
@@ -645,7 +703,11 @@ export namespace IAutoMovieMotionHumanFlight {
     /** Fixed world sole targets for the bearing feet. Defaults to the displayed footprints on the floor. */
     target?: Partial<IAutoMovieMotionHumanBase.IFootTargets>;
 
-    /** Knee flexion at the deepest, degrees, 0 to 130; by the speed when absent. */
+    /**
+     * Knee flexion at the deepest, degrees, 0 to 130; by the speed when absent.
+     * @minimum 0
+     * @maximum 130
+     */
     depth?: number;
   }
 
@@ -669,14 +731,43 @@ export namespace IAutoMovieMotionHumanFlight {
     /** The centre of mass's velocity at take-off, world metres per second. */
     velocity: IAutoMovieVector3;
 
-    /** Where the feet land; the take-off's own level when absent. */
+    /** Where the body lands; the take-off's own level when absent. */
     land?: IAutoMovieMotionFrameTarget;
+
+    /**
+     * The landing height datum. `feet` uses the soles. `body` uses the
+     * lowest posed exterior for an arrival on a mat, where `landOnMat`
+     * identifies the part that actually hits the face. `feet` when absent.
+     */
+    landing?: "feet" | "body";
+
+    /**
+     * Use the landing frame's height with the ballistic horizontal travel.
+     * A following support law can then admit the extent of a named surface.
+     * The default `frame` also checks horizontal arrival at the frame origin.
+     */
+    landingPlacement?: "frame" | "height";
+
+    /**
+     * When the feet leave, seconds from the action's start: the flight leaves
+     * from the displayed posture of the parts beneath at that second, as
+     * `rotate` reads it at its `start`, such as a take-off's release. Action
+     * second zero when absent.
+     */
+    release?: number;
   }
 
   /** `measureRotate`'s result. */
-  export type IRotateMeasure =
-    | IAutoMovieMotionHumanFlightRotated
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type IRotateMeasure = IAutoMovieResult<IAutoMovieMotionHumanFlightRotated, IAutoMovieMotionError, null>;
+
+  /** A turning flight and the timing measured by the same solve. */
+  export interface IPreparedRotate {
+    /** Ballistic duration, momentum and rise above release. */
+    measure: IAutoMovieMotionHumanFlightRotated;
+
+    /** The solved motion on the action clock starting at release. */
+    part: IAutoMovieMotionHumanPreparedPart;
+  }
 
   /**
    * A somersaulting and twisting flight (`AutoMovieMotionHumanFlight.rotate`).
@@ -685,7 +776,7 @@ export namespace IAutoMovieMotionHumanFlight {
    */
   export interface IRotate<
     Instant extends string = IAutoMovieMotionHumanPhases.Instant,
-  > extends IMeasureRotate {
+  > extends Omit<IMeasureRotate, "release"> {
     /** The act's phases. */
     phases: IAutoMovieMotionHumanPhases<Instant>;
 
@@ -719,20 +810,27 @@ export namespace IAutoMovieMotionHumanFlight {
 
   /** A parachute. */
   export interface ICanopy {
-    /** Metres above the landing at which it opens, positive. */
+    /**
+     * Metres above the landing at which it opens, positive.
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** Inflated drag area `Cd A`, m², positive. */
+    /**
+     * Inflated drag area `Cd A`, m², positive.
+     * @exclusiveMinimum 0
+     */
     drag: number;
 
-    /** Seconds to inflate, positive. */
+    /**
+     * Seconds to inflate, positive.
+     * @exclusiveMinimum 0
+     */
     inflation: number;
   }
 
   /** `measureFall`'s result. */
-  export type IFallMeasure =
-    | IAutoMovieMotionHumanFlightFallen
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type IFallMeasure = IAutoMovieResult<IAutoMovieMotionHumanFlightFallen, IAutoMovieMotionError, null>;
 
   /** The measured path and its placement on the prepared exit clock. */
   export interface IPreparedFall {
@@ -745,7 +843,7 @@ export namespace IAutoMovieMotionHumanFlight {
     /** Lay out the fall from its prepared exit and add the window's posture keys. */
     place<Instant extends string>(
       window: IFallWindow<Instant>,
-    ): IAutoMovieMotionHumanPreparedPart;
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null>;
   }
 
   /**
@@ -834,9 +932,7 @@ export namespace IAutoMovieMotionHumanFlight {
   }
 
   /** `measureLeap`'s result. */
-  export type ILeapMeasure =
-    | IAutoMovieMotionHumanFlightLeapt
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type ILeapMeasure = IAutoMovieResult<IAutoMovieMotionHumanFlightLeapt, IAutoMovieMotionError, null>;
 
   /**
    * A leap from a moving support (`AutoMovieMotionHumanFlight.leap`).
@@ -864,20 +960,28 @@ export namespace IAutoMovieMotionHumanFlight {
     /** Where the cord is fixed. */
     anchor: IAutoMovieMotionFrameTarget;
 
-    /** The cord's unstretched length, metres, positive. */
+    /**
+     * The cord's unstretched length, metres, positive.
+     * @exclusiveMinimum 0
+     */
     length: number;
 
-    /** The cord's stiffness, newtons per metre, positive. */
+    /**
+     * The cord's stiffness, newtons per metre, positive.
+     * @exclusiveMinimum 0
+     */
     stiffness: number;
 
-    /** The cord's damping ratio, 0 to 1; 0.1 when absent. */
+    /**
+     * The cord's damping ratio, 0 to 1; 0.1 when absent.
+     * @minimum 0
+     * @maximum 1
+     */
     damping?: number;
   }
 
   /** `measureTether`'s result. */
-  export type ITetherMeasure =
-    | IAutoMovieMotionHumanFlightTethered
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type ITetherMeasure = IAutoMovieResult<IAutoMovieMotionHumanFlightTethered, IAutoMovieMotionError, null>;
 
   /**
    * A fall on an elastic cord (`AutoMovieMotionHumanFlight.tether`).

@@ -1,4 +1,4 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { BOW_STRING } from "./BOW_STRING";
 
@@ -11,9 +11,12 @@ import { BOW_STRING } from "./BOW_STRING";
  * @param brace The positive braced-string distance behind the grip, metres.
  * @param travel Nonnegative full string travel, metres, admitting the fixed
  *   limb/string triangle.
+ * @param pivot The hinge's height above the grip, metres: zero for a stave
+ *   bending through the hand, positive for a limb hinged at its riser's end
+ *   (fadeout), shortening the working limb. Below `half`.
  * @returns Rows of string travel, metres, and limb turn, degrees, from brace to
  *   full draw; a zero stroke has just the neutral row.
- * @throws {AutoMovieArchetypeRefusal} For invalid or impossible geometry,
+ * @throws {IAutoMovieArchetypeError} For invalid or impossible geometry,
  *   unrepresentable intermediate geometry or insufficient binary64 travel
  *   resolution.
  */
@@ -21,6 +24,7 @@ export function bowLimbs(
   half: number,
   brace: number,
   travel: number,
+  pivot: number = 0,
 ): [number, number][] {
   for (const [axis, value] of [
     ["half", half],
@@ -34,7 +38,13 @@ export function bowLimbs(
       );
   if (travel < 0)
     refuse("travel", travel, "a string draw needs nonnegative travel");
-  const reach: number = Math.hypot(half, brace);
+  if (pivot < 0 || pivot >= half)
+    refuse(
+      "pivot",
+      pivot,
+      "a limb's hinge sits between the grip and halfway to its tip",
+    );
+  const reach: number = Math.hypot(half - pivot, brace);
   const nock: number = brace + travel;
   if (reach === Infinity || nock === Infinity)
     refuse(
@@ -49,7 +59,7 @@ export function bowLimbs(
       "the positive draw is below the drawn nock's representable resolution",
     );
   if (nock - reach > half)
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: "bow",
       axis: "travel",
@@ -65,21 +75,44 @@ export function bowLimbs(
       fix: "keep the travel nonnegative and within the limb/string triangle",
     });
   if (travel === 0) return [[0, 0]];
-  const alpha: number = Math.atan2(brace, half);
+  const alpha: number = Math.atan2(brace, half - pivot);
+  // A fadeout-hinged limb turns about its pivot: its tip solves
+  // A cos θ + B sin θ = C in closed form, the branch continuous from rest.
+  let epsilon: 1 | -1 | null = null;
   function turn(x: number): number {
     const n: number = brace + x;
-    const ratio: number = (n / reach + (brace / n) * (brace / reach)) / 2;
-    const result: number =
-      (Math.asin(ratio) - alpha) / AutoMovieArchetypeUnits.DEGREE;
+    if (pivot === 0) {
+      const ratio: number = (n / reach + (brace / n) * (brace / reach)) / 2;
+      const result: number =
+        (Math.asin(ratio) - alpha) / AutoMovieArchetypeUnits.DEGREE;
+      if (Math.abs(ratio) > 1)
+        refuse("geometry", x, "the limb's turn has no real inverse-sine value");
+      return result;
+    }
+    const a: number = 2 * pivot * reach;
+    const b: number = -2 * n * reach;
+    const c: number =
+      half * half - pivot * pivot - reach * reach - n * n;
+    const hypotenuse: number = Math.hypot(a, b);
+    const ratio: number = c / hypotenuse;
     if (Math.abs(ratio) > 1)
       refuse("geometry", x, "the limb's turn has no real inverse-sine value");
-    return result;
+    const delta: number = Math.atan2(b, a);
+    const omega: number = Math.acos(Math.min(1, Math.max(-1, ratio)));
+    if (epsilon === null)
+      epsilon =
+        Math.abs(delta + omega - alpha) <= Math.abs(delta - omega - alpha)
+          ? 1
+          : -1;
+    return (
+      (delta + epsilon * omega - alpha) / AutoMovieArchetypeUnits.DEGREE
+    );
   }
 
   // The string's half length read between rows from the linearly read turn.
   function gap(x: number, turned: number): number {
     const phi: number = turned * AutoMovieArchetypeUnits.DEGREE;
-    const y: number = reach * Math.cos(alpha + phi);
+    const y: number = pivot + reach * Math.cos(alpha + phi);
     const z: number = reach * Math.sin(alpha + phi);
     const result: number = Math.abs(Math.hypot(y, z - (brace + x)) - half);
     if (result === Infinity)
@@ -110,7 +143,7 @@ export function bowLimbs(
    * nonterminating subdivision escapes.
    */
   function refuse(axis: string, value: number, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: "bow",
       axis,

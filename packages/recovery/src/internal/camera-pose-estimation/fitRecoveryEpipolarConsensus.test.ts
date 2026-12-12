@@ -8,22 +8,23 @@ import type {
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { fitRecoveryEpipolarConsensus } from "./fitRecoveryEpipolarConsensus";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("fitRecoveryEpipolarConsensus", (): void => {
   const fixture = createRecoveryMapNumericalFixture();
-  const first: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[0]);
-  const second: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[1]);
+  const first: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[0]));
+  const second: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[1]));
 
   function fit(firstPoints: [number, number][], secondPoints: [number, number][]): IAutoMovieRecoveryEpipolarConsensusFitting.IResult {
-    return fitRecoveryEpipolarConsensus(
+    return requireRecoveryValue(fitRecoveryEpipolarConsensus(
       firstPoints,
       secondPoints,
       first,
       second,
       fixture.input.seedPolicy,
       fixture.input.seedBudget,
-      (): void => {},
-    );
+      (): undefined => undefined,
+    ));
   }
 
   /** The algebraic epipolar residual x2ᵀ F x1 of one pair, for a unit-norm F. */

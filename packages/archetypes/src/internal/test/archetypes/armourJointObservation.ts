@@ -33,7 +33,7 @@ export namespace armourJointObservation {
    * @evidence contracts/development/implementation.md#bound-retention-and-release-resources Returns independent scalar vectors and retains no model, collider list, completed observation or external resource.
    */
   export function cells(
-    piece: ReturnType<typeof AutoMovieArchetypeArmour.create>,
+    piece: AutoMovieArchetypeArmour.IAssemblyModel,
   ): ReadonlyMap<string, readonly IAutoMovieVector3[]> {
     const output: Map<string, readonly IAutoMovieVector3[]> = new Map();
     for (const shape of piece.shapes()) {

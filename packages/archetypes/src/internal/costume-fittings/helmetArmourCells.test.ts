@@ -9,6 +9,7 @@ import type { IArmourProfileCell } from "./IArmourProfileCell";
 import type { IArmourProfileProfile } from "./IArmourProfileProfile";
 import { distanceArmourCell } from "./distanceArmourCell";
 import { helmetArmourCells } from "./helmetArmourCells";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const WALL: number = 0.002;
 
@@ -58,9 +59,9 @@ function bowl(cells: readonly IArmourProfileCell[]): readonly IArmourProfileCell
 describe("helmetArmourCells", (): void => {
   test("meets an unfitted record's height, width and depth with its bowl", (): void => {
     const record: IAutoMovieVector3 = { x: 0.286, y: 0.241, z: 0.337 };
-    const cells: readonly IArmourProfileCell[] = helmetArmourCells(
+    const cells: readonly IArmourProfileCell[] = requireArchetypeFixture(helmetArmourCells(
       unfitted("openHelmet", "met26453", record),
-    );
+    ));
     for (const axis of ["x", "y", "z"] satisfies ("x" | "y" | "z")[]) {
       assert.ok(Math.abs(extreme(cells, axis, 1) - record[axis] / 2) < 1e-12, axis);
       assert.ok(Math.abs(extreme(cells, axis, -1) + record[axis] / 2) < 1e-12, axis);
@@ -83,7 +84,7 @@ describe("helmetArmourCells", (): void => {
     ];
     for (const [kind, model, count] of rows)
       assert.equal(
-        bowl(helmetArmourCells(unfitted(kind, model, { x: 0.22, y: 0.29, z: 0.3 })))
+        bowl(requireArchetypeFixture(helmetArmourCells(unfitted(kind, model, { x: 0.22, y: 0.29, z: 0.3 }))))
           .length,
         count,
         model,
@@ -92,9 +93,9 @@ describe("helmetArmourCells", (): void => {
 
   test("rims a brimmed helmet with sixteen brim cells out to the record's ellipse", (): void => {
     const record: IAutoMovieVector3 = { x: 0.2381, y: 0.27, z: 0.343 };
-    const cells: readonly IArmourProfileCell[] = helmetArmourCells(
+    const cells: readonly IArmourProfileCell[] = requireArchetypeFixture(helmetArmourCells(
       unfitted("brimmedHelmet", "met26512", record),
-    );
+    ));
     const brim: readonly IArmourProfileCell[] = cells.filter(
       (c: IArmourProfileCell): boolean => c.id.startsWith("brim-"),
     );
@@ -119,7 +120,7 @@ describe("helmetArmourCells", (): void => {
       wall: WALL,
     };
     let nearest: number = Infinity;
-    for (const cell of bowl(helmetArmourCells(fitted))) {
+    for (const cell of bowl(requireArchetypeFixture(helmetArmourCells(fitted)))) {
       const points: readonly IAutoMovieVector3[] = placed(cell);
       nearest = Math.min(
         nearest,

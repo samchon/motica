@@ -6,9 +6,10 @@ import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
 import { EQUINE_SIDE_SADDLE_HEAD } from "./EQUINE_SIDE_SADDLE_HEAD";
 import { EQUINE_SIDE_SADDLE_WIDTH } from "./EQUINE_SIDE_SADDLE_WIDTH";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("layEquineSideSaddle", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "sidesaddle" }, 97);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "sidesaddle" }, 97));
   const rig = rigEquineArchetype(horse.dimensions);
   const top: number = rig.back + 0.04;
   const size: number = horse.dimensions.seatSize ?? Number.NaN;

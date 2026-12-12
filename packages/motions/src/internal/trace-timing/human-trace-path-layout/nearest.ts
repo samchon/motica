@@ -7,6 +7,8 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
@@ -18,14 +20,14 @@ import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHum
 export function nearest(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTarget,
-): number {
-  const frame: IAutoMovieRigidTransform =
-    target.type === "world"
-      ? target.transform
-      : AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  const placed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
+  if (!placed.success) return placed;
+  const frame: IAutoMovieRigidTransform = placed.value;
   const local: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     AutoMovieEngineQuaternion.inverse(frame.rotation),
     AutoMovieEngineVector3.subtract(context.entry.posture.root, frame.position),
   );
-  return Math.atan2(local.z, local.x);
+  return { ...placed, value: Math.atan2(local.z, local.x) };
 }

@@ -75,7 +75,9 @@ export namespace IAutoMovieMotionHumanSeated {
      * The seat's own contact id on its `carrier`, read only with it: the sit
      * also follows that contact as it moves within the carrier, as a saddle
      * rises and falls on a walking horse's back, the way a ride follows its
-     * seat. Carried with the carrier alone when absent.
+     * seat. When absent, the seat is carried with the carrier alone and the
+     * sit settles on the carrier's one `seat` affordance; a carrier with
+     * several refuses until the seat names its point.
      */
     point?: string;
 

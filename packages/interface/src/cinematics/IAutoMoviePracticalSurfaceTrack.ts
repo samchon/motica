@@ -14,6 +14,8 @@ export interface IAutoMoviePracticalSurfaceTrack {
    * Nonempty list of keys in strictly increasing order. The first is at zero. A
    * following shot authors its own opening key, including when it continues the
    * last material from this shot.
+   *
+   * @minItems 1
    */
   keys: readonly IAutoMoviePracticalSurfaceTrack.IKey[];
 }

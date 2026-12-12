@@ -1,4 +1,6 @@
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /**
  * Data contracts of static support: an entity's centre of mass over its link
@@ -11,28 +13,18 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 export namespace IAutoMovieMotionSupport {
   /** A point mass, or the total of several. */
   export interface IMass {
-    /** Mass, kilograms; positive. */
+    /**
+     * Mass, kilograms; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
     /** Its centre, world metres. */
     centre: IAutoMovieVector3;
   }
 
-  /** Point masses placed, or their total at its centre. */
-  export interface ISuccess<Value> {
-    /** The discriminator. */
-    success: true;
-
-    /** The world point masses, or the total mass at its centre. */
-    value: Value;
-  }
-
-  /** Masses or a centre that cannot be formed. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the bodies break. */
-    reason: string;
-  }
+  /** World point masses or a combined centre, with any authored mass findings. */
+  export type IResult<Value> =
+    IAutoMovieResult<Value, IAutoMovieConstraintError, null>;
 }

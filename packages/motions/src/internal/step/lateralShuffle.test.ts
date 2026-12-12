@@ -1,23 +1,25 @@
-import { nclose } from "@automovie/config";
-import assert from "node:assert/strict";
-import { test } from "vitest";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { nclose } from "@automovie/config";
+import assert from "node:assert/strict";
+import { test } from "vitest";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { stepLocomote } from "./stepLocomote";
 import { stepMeasureLocomote } from "./stepMeasureLocomote";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 test("alternates shuffle landings and preserves the final stance separation", async () => {
   const { context, route, target } = await shuffle();
   const { left, right } = context.entry.feet;
-  const measure = stepMeasureLocomote(context, route);
-  assert.ok(measure.success);
+  const measure: NonNullable<ReturnType<typeof stepMeasureLocomote>["value"]> = requireMotionValue(stepMeasureLocomote(context, route));
   const [near, far] = left.ankle.x > right.ankle.x ? ["left", "right"] : ["right", "left"];
   assert.ok(measure.footfalls.length >= 2);
   measure.footfalls.forEach(({ side }, i) => assert.equal(side, i % 2 === 0 ? near : far));
@@ -29,18 +31,18 @@ test("alternates shuffle landings and preserves the final stance separation", as
 
 test("places the arrival at the lateral distance divided by the authored speed", async () => {
   const { context, route } = await shuffle();
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "slide" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "slide", length: 1, fixed: true },
       { name: "settle", length: 0.2, fixed: true },
     ],
-  });
-  const part = stepLocomote(context, {
+  }));
+  const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(stepLocomote(context, {
     ...route,
     phases,
     start: "slide",
     end: "settle",
-  });
+  }));
   const arrival = part.events.find(({ name }) => name === "arrive");
   assert.ok(arrival);
   assert.ok(nclose(arrival.time, 0.86, 1e-9));
@@ -53,7 +55,8 @@ test("refuses a diagonal shuffle on the path axis", async () => {
     path: [{ ...target, z: target.z + 0.1 }],
   });
   assert.ok(!result.success);
-  assert.equal(result.axis, "path");
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.axis, "path");
 });
 
 interface IShuffle {

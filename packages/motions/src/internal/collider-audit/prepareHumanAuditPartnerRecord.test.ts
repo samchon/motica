@@ -59,14 +59,14 @@ describe("prepareHumanAuditPartnerRecord", async () => {
   test("advances over the two indexed parts' summed travel, 0.3 m per sample", () => {
     // Sample 1 has moved 0.3 m < 0.5 m and is certified; sample 2 has moved
     // 0.6 m and is the first one read again.
-    assert.equal(record.advance(0, 0.5), 2);
-    assert.equal(record.advance(1, 0.5), 3);
+    assert.deepEqual(record.advance(0, 0.5), { success: true, value: 2 });
+    assert.deepEqual(record.advance(1, 0.5), { success: true, value: 3 });
     // 1.2 m to the last sample stays under a 2 m margin: past the grid's end.
-    assert.equal(record.advance(0, 2), times.length);
+    assert.deepEqual(record.advance(0, 2), { success: true, value: times.length });
   });
 
   test("reads the next sample where the margin certifies nothing or the grid ends", () => {
-    assert.equal(record.advance(0, 0), 1);
-    assert.equal(record.advance(times.length - 1, 2), times.length);
+    assert.deepEqual(record.advance(0, 0), { success: true, value: 1 });
+    assert.deepEqual(record.advance(times.length - 1, 2), { success: true, value: times.length });
   });
 });

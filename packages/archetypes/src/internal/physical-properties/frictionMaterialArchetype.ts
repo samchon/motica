@@ -1,12 +1,17 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeMaterial } from "../../core/AutoMovieArchetypeMaterial";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /** Finds the catalogued friction for two surfaces in either order. */
-export function frictionMaterialArchetype(a: AutoMovieArchetypeMaterial.Kind, b: AutoMovieArchetypeMaterial.Kind, archetype: string): AutoMovieArchetypeMaterial.IFriction {
+export function frictionMaterialArchetype(
+  a: AutoMovieArchetypeMaterial.Kind,
+  b: AutoMovieArchetypeMaterial.Kind,
+  archetype: string,
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeMaterial.IFriction> {
   const key: string = a < b ? `${a}/${b}` : `${b}/${a}`;
   const row: AutoMovieArchetypeMaterial.IFriction | undefined = AutoMovieArchetypeMaterial.FRICTION[key];
-  if (row !== undefined) return row;
-  throw new AutoMovieArchetypeRefusal({
+  if (row !== undefined) return { success: true, value: row };
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype,
     axis: "friction",

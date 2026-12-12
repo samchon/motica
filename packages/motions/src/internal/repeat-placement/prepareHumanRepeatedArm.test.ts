@@ -1,3 +1,8 @@
+import type {
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPreparedPart,
+} from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -15,13 +20,13 @@ describe("prepareHumanRepeatedArm", () => {
   test("keys an out-and-back arm limb track across repeated cycles with matching endpoint frames", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {}, { seed: "arm-repeat" });
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "open" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 0.2, fixed: true, event: false },
         { name: "open", length: 1.6, fixed: true },
         { name: "close", length: 0.2, fixed: true },
       ],
-    });
+    }));
     const effector = { type: "hand" as const, side: "right" as const, surface: "palm" as const };
     const fromTarget = {
       type: "world" as const,
@@ -32,7 +37,7 @@ describe("prepareHumanRepeatedArm", () => {
       transform: { position: { x: -0.22, y: 1.22, z: 0.36 }, rotation: identity },
     };
 
-    const part = prepareHumanRepeatedArm(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanRepeatedArm(
       ctx,
       {
         phases,
@@ -48,7 +53,7 @@ describe("prepareHumanRepeatedArm", () => {
       },
       0.2,
       1.8,
-    );
+    ));
 
     assert.equal(part.tracks.length, 1);
     const limb = part.tracks[0]!;
@@ -64,7 +69,7 @@ describe("prepareHumanRepeatedArm", () => {
     );
 
     // prepareHumanRepeatedStroke dispatches arm strokes identically and refuses end <= start.
-    const dispatched = prepareHumanRepeatedStroke(ctx, {
+    const dispatched: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanRepeatedStroke(ctx, {
       phases,
       start: "open",
       end: "close",
@@ -74,7 +79,7 @@ describe("prepareHumanRepeatedArm", () => {
         from: { effector, target: fromTarget },
         to: { effector, target: toTarget },
       },
-    });
+    }));
     assert.equal(dispatched.tracks[0]?.type, "limb");
   });
 });

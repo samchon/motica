@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformanceSoft,
   IAutoMovieMotionHumanPerformanceState,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { findHumanProp } from "../action-placement";
@@ -13,10 +15,10 @@ import type { IHumanPerformanceState } from "../performance-state/IHumanPerforma
 export function readSolvedHumanSoftProp(
   state: IHumanPerformanceState,
   subject: string,
-): IAutoMovieMotionHumanPerformanceSoft.ISolved {
+): IAutoMovieResult<IAutoMovieMotionHumanPerformanceSoft.ISolved, IAutoMovieMotionError, IAutoMovieMotionHumanPerformanceSoft.ISolved | null> {
   const found: IAutoMovieMotionHumanPerformanceState.IPropState | undefined =
     findHumanProp(state, subject);
   if (found?.soft !== undefined) return found.soft;
-  if (found?.prop.soft === undefined) throw refuseRigid(state, subject);
+  if (found?.prop.soft === undefined) return refuseRigid(state, subject);
   throw new Error(`Soft prop ${subject} has not been prepared`);
 }

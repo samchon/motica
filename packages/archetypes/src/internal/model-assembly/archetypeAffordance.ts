@@ -1,7 +1,7 @@
 import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /**
  * Locate a model contact or report its complete alternatives.
@@ -10,12 +10,12 @@ export function archetypeAffordance(
   model: Pick<AutoMovieArchetype, "id" | "name" | "affordances">,
   id: string,
   archetype: string,
-): IAutoMovieAffordance {
+): AutoMovieArchetype.IAdmission<IAutoMovieAffordance> {
   const found: IAutoMovieAffordance | undefined = model.affordances.find(
     (a: IAutoMovieAffordance): boolean => a.id === id,
   );
-  if (found !== undefined) return found;
-  throw new AutoMovieArchetypeRefusal({
+  if (found !== undefined) return { success: true, value: found };
+  return refuseArchetypeOperation({
     kind: "affordance",
     archetype,
     axis: "affordance",

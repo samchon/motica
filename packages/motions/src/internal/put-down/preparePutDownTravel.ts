@@ -84,18 +84,14 @@ export function preparePutDownTravel(
       0,
     );
     const withdraw: number = nominal(distance(home.position, first.position));
+    const stops: number[] = [approach];
+    for (let i: number = 1; i < openings.length - 1; i++)
+      stops.push(stops[i - 1]! + along[i - 1]!.duration);
     return {
       carry: joinRoute([transport(entry, first, approach, 0), ...along]),
       retreat: joinRoute([transport(home, first, withdraw, 0), ...along]),
-      aperture: along
-        .slice(0, route.approach.length)
-        .reduce(
-          (
-            sum: number,
-            span: IAutoMovieMotionHumanPrehension.ITransport,
-          ): number => sum + span.duration,
-          approach,
-        ),
+      stops,
+      aperture: stops[route.approach.length]!,
       free: { carry: approach, retreat: withdraw },
     };
   }

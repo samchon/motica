@@ -20,6 +20,9 @@ export interface IAutoMovieConnectorLanding {
    * strictly between `0` (the {@link IAutoMovieBuiltConnector.from} end) and `1`
    * (the {@link IAutoMovieBuiltConnector.to} end), and strictly greater than the
    * previous landing's fraction.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   at: number;
 }

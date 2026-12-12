@@ -1,6 +1,6 @@
-import type { IAutoMoviePhysicalCoupledTargetFit } from "@automovie/interface";
+import type { IAutoMoviePhysicalCoupledTargetError, IAutoMoviePhysicalCoupledTargetFit, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieEnginePhysicalCoupledTargetError } from "../../physics/AutoMovieEnginePhysicalCoupledTargetError";
+import { reportPhysicalCoupledTargetError } from "../physical-coupled-targets-error/reportPhysicalCoupledTargetError";
 import type { IFitPhysicalCoupledTargetGroupResult } from "./IFitPhysicalCoupledTargetGroupResult";
 import { preparePlanPhysicalCoupledTargets } from "./preparePlanPhysicalCoupledTargets";
 
@@ -14,7 +14,8 @@ export function prepareFitPhysicalCoupledTargetGroup(
   admission: Parameters<typeof preparePlanPhysicalCoupledTargets>[2],
 ): (
   moment: Parameters<ReturnType<typeof preparePlanPhysicalCoupledTargets>>[0],
-) => IFitPhysicalCoupledTargetGroupResult {
+  filmTime: number,
+) => IAutoMovieResult<IFitPhysicalCoupledTargetGroupResult, IAutoMoviePhysicalCoupledTargetError, null> {
   const frame: IAutoMoviePhysicalCoupledTargetFit.IInterval = {
     step: interval.step,
     group: interval.group,
@@ -22,7 +23,7 @@ export function prepareFitPhysicalCoupledTargetGroup(
   };
   const plan: ReturnType<typeof preparePlanPhysicalCoupledTargets> =
     preparePlanPhysicalCoupledTargets(fixed, interval.members, admission);
-  return (input) => {
+  return (input, filmTime) => {
     const active: string[] = input.members.map(
       (member: (typeof input.members)[number]): string => member.body,
     );
@@ -31,19 +32,19 @@ export function prepareFitPhysicalCoupledTargetGroup(
       active.some((body, index) => active.indexOf(body) !== index) ||
       interval.members.some((body: string): boolean => !active.includes(body))
     )
-      throw new AutoMovieEnginePhysicalCoupledTargetError({
+      return { success: false, value: null, errors: [reportPhysicalCoupledTargetError({
         ...frame,
         kind: "refused",
         reason: "membership",
         detail: "The active targets differ from the admitted group.",
-      });
+      }, filmTime)] };
     const result: ReturnType<typeof plan> = plan(input);
     if (result.kind !== "converged")
-      throw new AutoMovieEnginePhysicalCoupledTargetError({
+      return { success: false, value: null, errors: [reportPhysicalCoupledTargetError({
         ...frame,
         ...result,
-      });
+      }, filmTime)] };
     const { targets, ...fit } = result;
-    return { targets, report: { ...frame, ...fit } };
+    return { success: true, value: { targets, report: { ...frame, ...fit } } };
   };
 }

@@ -1,7 +1,6 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanTarget,
   IAutoMovieMotionTargetPerson,
   IAutoMovieMotionTargetPoint,
   IAutoMovieMotionTargetShadow,
@@ -11,7 +10,7 @@ import type {
 import { HUMAN_TARGET_DEFAULTS } from "./HUMAN_TARGET_DEFAULTS";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { IEntityReader } from "./IEntityReader";
-import type { IEntityStage } from "./IEntityStage";
+import type { EntityStage } from "./EntityStage";
 import { ORIGIN } from "./ORIGIN";
 import { frameHumanSurface } from "./frameHumanSurface";
 import {
@@ -35,7 +34,7 @@ export function prepareSurfacePatchAim(
     | IAutoMovieMotionTargetPoint
     | IAutoMovieMotionTargetShadow
     | IAutoMovieMotionTargetPerson,
-): IEntityStage {
+): EntityStage {
   const resolve = prepareFirstHumanBinding(() =>
     prepareResolveHumanTarget(context, target, HUMAN_TARGET_DEFAULTS.ahead),
   );
@@ -44,13 +43,14 @@ export function prepareSurfacePatchAim(
     const read = prepareHumanFramePosture(context, binding.before);
     return {
       shape: { type: "world", transform: ORIGIN },
-      at: (film, input) => {
-        const aim: IAutoMovieMotionHumanTarget.IPlace = resolve()(
+      at: (film, input): ReturnType<IEntityReader["at"]> => {
+        const aim: ReturnType<ReturnType<typeof prepareResolveHumanTarget>> = resolve()(
           film,
           read(film - offset, input),
         );
+        if (!aim.success) return aim;
         const normal: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
-          aim.normal,
+          aim.value.normal,
         );
         const rise: IAutoMovieVector3 = squareHumanFrameVector(
           { x: 0, y: 1, z: 0 },
@@ -62,8 +62,11 @@ export function prepareSurfacePatchAim(
             : squareHumanFrameVector({ x: 0, y: 0, z: 1 }, normal),
         );
         return {
-          type: "world",
-          transform: frameHumanSurface(aim.point, normal, tangent),
+          ...aim,
+          value: {
+            type: "world",
+            transform: frameHumanSurface(aim.value.point, normal, tangent),
+          },
         };
       },
     };

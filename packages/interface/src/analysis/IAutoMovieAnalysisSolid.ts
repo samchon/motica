@@ -15,6 +15,8 @@ export interface IAutoMovieAnalysisSolid {
   /**
    * Half-spaces `dot(normal, x) <= offset` whose intersection is the solid; at
    * least four, with normals of any non-zero length.
+   *
+   * @minItems 4
    */
   planes: readonly IAutoMovieHalfSpacePlane[];
 }

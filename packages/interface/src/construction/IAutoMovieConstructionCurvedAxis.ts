@@ -22,6 +22,10 @@ export interface IAutoMovieConstructionCurvedAxis {
    */
   u: IAutoMovieVector3;
 
-  /** Largest station step of the double reflection, metres, positive. */
+  /**
+   * Largest station step of the double reflection, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   step: number;
 }

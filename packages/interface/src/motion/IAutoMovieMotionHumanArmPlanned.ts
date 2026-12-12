@@ -65,15 +65,15 @@ export namespace IAutoMovieMotionHumanArmPlanned {
      */
     last?: IWarm[];
 
-    /** The preparation's recipient for this group's original refusal. */
-    refuse?(group: string, error: unknown): void;
-
     /**
      * The group's place among the groups its action's plan makes, from 0, in
      * the order the law makes them, which a replan of the same law repeats: it
      * keys the group's handover with its arms, so two groups of one action that
      * move the same arms (two strokes) do not read each other's solutions.
      * Absent for a group made outside an action's plan.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     ordinal?: number;
 

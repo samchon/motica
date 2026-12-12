@@ -5,11 +5,14 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
+  IAutoMovieResult,
   IAutoMovieSurface,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { TRACKED_RIDE_LEVEL_TOLERANCE } from "./TRACKED_RIDE_LEVEL_TOLERANCE";
 import { TRACKED_RIDE_PLATFORM_WIDTH } from "./TRACKED_RIDE_PLATFORM_WIDTH";
 
@@ -21,10 +24,8 @@ import { TRACKED_RIDE_PLATFORM_WIDTH } from "./TRACKED_RIDE_PLATFORM_WIDTH";
  * @param threshold The boarding surface's placed frame at the stop.
  * @param boarding The car's boarding surface.
  * @param width The boarding surface's positive width, metres.
- * @returns A platform from the threshold's outer edge outward, as deep as the
- *   threshold and at least 3 m, at the threshold's height.
- * @throws {Error} When the threshold is not level, upward and aligned with the
- *   car's side.
+ * @returns A level platform at the threshold height or the stop's measured
+ *   boarding-frame refusal.
  */
 export function createTrackedRidePlatform(
   id: string,
@@ -32,7 +33,7 @@ export function createTrackedRidePlatform(
   threshold: IAutoMovieTransform,
   boarding: IAutoMovieAffordance,
   width: number,
-): IAutoMovieSurface {
+): IAutoMovieResult<IAutoMovieSurface, IAutoMovieArchetypeError, null> {
   const lateral: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     threshold.rotation,
     { x: 1, y: 0, z: 0 },
@@ -52,9 +53,12 @@ export function createTrackedRidePlatform(
     Math.abs(forward.y) > TRACKED_RIDE_LEVEL_TOLERANCE ||
     Math.abs(alignment) < 1 - TRACKED_RIDE_LEVEL_TOLERANCE
   )
-    throw new Error(
-      `Tracked ride stop "${id}" boarding surface must be level, upward and side-aligned`,
-    );
+    return refuseArchetypeOperation({
+      kind: "site", archetype: id, axis: "boarding", value: threshold,
+      reason: `Tracked ride stop "${id}" boarding surface must be level, upward and side-aligned`,
+      fix: "Stop on level rail and align the threshold with the car's side.",
+      location: { point: threshold.translation },
+    });
 
   const side: number = Math.sign(alignment * boarding.frame.translation.x);
   const near: number = (side * width) / 2;
@@ -79,10 +83,13 @@ export function createTrackedRidePlatform(
     },
   );
   return {
-    id,
-    kind: "platform",
-    polygon,
-    height: { kind: "constant", value: threshold.translation.y },
-    color: AutoMovieEngineMath.srgbHexToLinearColor("#b9b4a9"),
+    success: true,
+    value: {
+      id,
+      kind: "platform",
+      polygon,
+      height: { kind: "constant", value: threshold.translation.y },
+      color: AutoMovieEngineMath.srgbHexToLinearColor("#b9b4a9"),
+    },
   };
 }

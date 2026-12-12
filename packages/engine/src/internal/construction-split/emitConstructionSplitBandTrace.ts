@@ -54,15 +54,6 @@ export function emitConstructionSplitBandTrace(
       ),
     });
   } else if (event.kind === "minorant") {
-    sink({
-      kind: "minorant",
-      result: event.result.success
-        ? {
-            ...event.result,
-            field: [...event.result.field],
-            limitingIndices: [...event.result.limitingIndices],
-          }
-        : { ...event.result },
-    });
+    sink({ kind: "minorant", result: structuredClone(event.result) });
   } else sink({ ...event });
 }

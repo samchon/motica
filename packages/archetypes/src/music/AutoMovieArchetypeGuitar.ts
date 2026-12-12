@@ -15,14 +15,13 @@ export namespace AutoMovieArchetypeGuitar {
    *   recorded bands.
    * @param seed The seed for free dimensions. The band midpoints apply without
    *   a seed.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeGuitar.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGuitar.Affordance,
     AutoMovieArchetypeGuitar.Dimension
   > {
@@ -44,8 +43,7 @@ export namespace AutoMovieArchetypeGuitar {
 
   /**
    * The affordance ids. The guitar lies on its back with its neck toward `+X`,
-   * and every contact lies in the soundboard's plane, the body's depth above
-   * the floor, with `+Y` up:
+   * with `+Y` up. The playing contacts lie on the soundboard plane:
    *
    * - `body`: the soundboard between the neck's joint and the saddle, where the
    *   strumming hand meets the strings; it runs that length along `X` and the
@@ -61,10 +59,17 @@ export namespace AutoMovieArchetypeGuitar {
    *   framed at its middle with `+X` along it toward the nut. `string1` is the
    *   high E on the `-Z` edge; the outer strings span the nut's width at the
    *   nut and the saddle's at the saddle.
+   * - `lap`: the `+Z` body face, centred on the rim with its normal toward
+   *   the player's thigh when the neck points left and the board faces out.
+   * - `strapTail` and `strapHeel`: strap attachment hooks at the centres of
+   *   the `-X` and `+X` body faces, with their normals pointing out of the body.
    */
   export type Affordance =
     | "body"
+    | "lap"
     | "neck"
+    | "strapTail"
+    | "strapHeel"
     | `fret${number}`
     | `string${number}`;
 

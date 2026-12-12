@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createPlyoBoxArchetype } from "./createPlyoBoxArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const INCH: number = 0.0254;
 
@@ -20,7 +21,7 @@ describe("createPlyoBoxArchetype", (): void => {
           minimum: 20 * INCH,
           maximum: 30 * INCH,
           source: "plyometric box sizes",
-          measure: (s: number): number => archetypeExtent(createPlyoBoxArchetype({}, s), axis).size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createPlyoBoxArchetype({}, s)), axis).size,
         })),
       ),
       [],
@@ -28,7 +29,7 @@ describe("createPlyoBoxArchetype", (): void => {
   });
 
   test("stands centred on the floor with its top as the jumping surface", (): void => {
-    const box = createPlyoBoxArchetype({ kind: "wood", height: 0.6, width: 0.7, depth: 0.55 }, 1);
+    const box = requireArchetypeFixture(createPlyoBoxArchetype({ kind: "wood", height: 0.6, width: 0.7, depth: 0.55 }, 1));
     near(archetypeExtent(box, "y").low, 0, "on the floor");
     near(archetypeExtent(box, "x").low + archetypeExtent(box, "x").high, 0, "centred across");
     const surface = box.affordance("surface");
@@ -38,8 +39,8 @@ describe("createPlyoBoxArchetype", (): void => {
   });
 
   test("weighs the box in its band and refuses a side outside it", (): void => {
-    const mass: number = createPlyoBoxArchetype({}, 2).body.mass;
+    const mass: number = requireArchetypeFixture(createPlyoBoxArchetype({}, 2)).body.mass;
     assert(mass >= 15 && mass <= 25, `mass ${mass}`);
-    assert.throws((): unknown => createPlyoBoxArchetype({ height: 0.9 }, 1), AutoMovieArchetypeRefusal);
+    assertArchetypeRefused(createPlyoBoxArchetype({ height: 0.9 }, 1));
   });
 });

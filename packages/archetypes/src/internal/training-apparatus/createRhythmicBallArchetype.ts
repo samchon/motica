@@ -3,28 +3,33 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRhythmicBall } from "../../gym/AutoMovieArchetypeRhythmicBall";
 import { RHYTHMIC_BALL_BANDS } from "./RHYTHMIC_BALL_BANDS";
 import { RHYTHMIC_BALL_UNITS } from "./RHYTHMIC_BALL_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A rubber competition ball for rhythmic gymnastics. */
 export function createRhythmicBallArchetype(
   params: AutoMovieArchetypeRhythmicBall.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRhythmicBall.Affordance,
   AutoMovieArchetypeRhythmicBall.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRhythmicBall.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "rhythmicBall",
       RHYTHMIC_BALL_UNITS,
       seed,
       params,
+      errors,
     );
   const values: Record<AutoMovieArchetypeRhythmicBall.Dimension, number> =
     draw.dimensions(RHYTHMIC_BALL_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeRhythmicBall.Affordance,
     AutoMovieArchetypeRhythmicBall.Dimension
@@ -54,5 +59,5 @@ export function createRhythmicBallArchetype(
       AutoMovieEngineVector3.create(0, -1, 0),
     ),
   });
-  return builder.build(values.mass);
+  return { success: true, value: builder.build(values.mass) };
 }

@@ -1,8 +1,5 @@
-/** The `type: "unsupported"` failure variant of `IResult`. */
+/** The available observations do not cover the pair. */
 export interface IAutoMoviePlacedContinuityResultUnsupported {
-  /** The pair was not checked. */
-  readonly success: false;
-
   /** Discriminant: the check does not cover this pair. */
   readonly type: "unsupported";
 }

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { solidChainSurface } from "./solidChainSurface";
 
 /*
@@ -41,18 +43,18 @@ describe("solidChainSurface", () => {
       [-3 / 7, 0],
       [0, 1],
     ] satisfies [number, number][]) {
-      const surface = solidChainSurface(tube(lo, hi));
-      assert(surface?.point !== undefined && surface.jet !== undefined);
+      const surface = requireGeometryValue(solidChainSurface(tube(lo, hi)));
+      assert(surface.point !== undefined);
       assert.deepEqual(surface.domain, [lo, hi]);
-      assert.equal(surface.point(lo, 0)[1], lo);
-      assert.equal(surface.point(hi, 0)[1], hi);
+      assert.equal(requireGeometryValue(surface.point(lo, 0))[1], lo);
+      assert.equal(requireGeometryValue(surface.point(hi, 0))[1], hi);
       for (const share of [0.25, 0.5, 0.75]) {
         const station: number = lo + (hi - lo) * share;
-        assert(Math.abs(surface.point(station, 0)[1] - station) < 1e-12);
+        assert(Math.abs(requireGeometryValue(surface.point(station, 0))[1] - station) < 1e-12);
       }
       for (const outside of [lo - Number.EPSILON, hi + Number.EPSILON]) {
-        assert.throws(() => surface.point!(outside, 0), /owned original domain/);
-        assert.throws(() => surface.jet(outside, 0), /owned original domain/);
+        assert.match(readMissingGeometryRefusal(surface.point(outside, 0)), /owned original domain/);
+        assert.match(readMissingGeometryRefusal(surface.jet(outside, 0)), /owned original domain/);
       }
     }
   });

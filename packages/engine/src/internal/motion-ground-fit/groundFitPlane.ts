@@ -4,17 +4,16 @@ import type {
 } from "@automovie/interface";
 
 import { COLLINEAR } from "./COLLINEAR";
+import { refuseEmptyGroundFit } from "./refuseEmptyGroundFit";
 
 /**
  * The least-squares height plane `y = a + b x + c z` through world points.
  */
 export function groundFitPlane(
   points: readonly IAutoMovieVector3[],
-):
-  | IAutoMovieMotionGroundFit.ISuccess<IAutoMovieMotionGroundFit.IPlane>
-  | IAutoMovieMotionGroundFit.IFailure {
+): IAutoMovieMotionGroundFit.IResult<IAutoMovieMotionGroundFit.IPlane> {
   if (points.length === 0)
-    return { success: false, reason: "no support point carries the plane" };
+    return refuseEmptyGroundFit("$input");
   let cx: number = 0;
   let cy: number = 0;
   let cz: number = 0;

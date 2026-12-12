@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanAquatic } from "../../sport/AutoMovieMotionHumanAquatic";
@@ -12,7 +11,7 @@ export function prepareFixedSurfaceSwim(
     Omit<AutoMovieMotionHumanAquatic.ISurfaceInPlace, "kind">
   >,
   kind: "treadWater" | "float",
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareSurfaceSwimInPlace> {
   return prepareSurfaceSwimInPlace({
     ...context,
     params: { ...context.params, kind },

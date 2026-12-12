@@ -10,7 +10,9 @@ import {
 import type {
   AutoMovieHumanoidBone,
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -20,6 +22,7 @@ import type {
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPhasesScaled,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionTarget,
@@ -37,15 +40,13 @@ import {
 import {
   resolve as humanSkillResolve,
 } from "../internal/striking-timing/human-skill/resolve";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { AutoMovieMotionHumanDefaults } from "./AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanLook } from "./AutoMovieMotionHumanLook";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
@@ -86,10 +87,10 @@ describe("look aim", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.turn",
     }).value;
@@ -119,7 +120,7 @@ describe("look aim", () => {
     }
     function build(
       props: Partial<IAutoMovieMotionHumanLook.IAim<IAutoMovieMotionHumanPhases.Instant>>,
-    ): IAutoMovieMotionHumanPreparedPart {
+    ): ReturnType<typeof AutoMovieMotionHumanLook.aim> {
       return AutoMovieMotionHumanLook.aim(context, {
         phases,
         start: "start",
@@ -138,25 +139,34 @@ describe("look aim", () => {
       });
     }
 
-    const part: IAutoMovieMotionHumanPreparedPart = build({});
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base: preparedMotion.part(),
-      parts: [part],
-    });
-    const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
-    const inputs = motion.inputs.map(({ target, delay }) =>
-      AutoMovieMotionHumanFrame.prepareSample(context, {
-        target,
-        ...(delay === undefined ? {} : { delay }),
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(build({}));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
+      AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base: preparedMotion.part(),
+        parts: [part],
       }),
     );
-    const read = (t: number) => evaluate(
-      t,
-      inputs.map((input) => input(t)),
-      undefined,
-      entry,
+    const evaluate: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+      AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
+    type Sample = ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>;
+    const inputs: Sample[] = motion.inputs.map(
+      ({ target, delay }: (typeof motion.inputs)[number]): Sample =>
+        AutoMovieMotionHumanFrame.prepareSample(context, {
+          target,
+          ...(delay === undefined ? {} : { delay }),
+        }),
     );
+    function read(t: number): IAutoMovieMotionHumanPosture {
+      return evaluate(
+        t,
+        inputs.map((input: Sample): IAutoMovieMotionFrameSample =>
+          requireMotionValue(input(t)),
+        ),
+        undefined,
+        entry,
+      );
+    }
     const aimed = read(phases.end / 2);
     const turned = head(aimed);
     const pointing: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -196,31 +206,29 @@ describe("look aim", () => {
       );
     assert.deepEqual(shuffled, forward, "shuffled sampling matches forward");
 
-    const root: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => build({ root: "leftHand" }),
+    function refused(result: ReturnType<typeof build>): IAutoMovieMotionError {
+      const finding: IAutoMovieMotionError = readMotionFinding(result);
+      assert.equal(result.value, null);
+      assert.equal(finding.path, finding.axis);
+      return finding;
+    }
+    const root: IAutoMovieMotionError = refused(build({ root: "leftHand" }));
+    assert.deepEqual([root.kind, root.axis], ["parameter", "root"], "a root the carrier does not descend from is refused");
+    const held: IAutoMovieMotionError = refused(
+      build({ effector: { type: "held", prop: "torch" } }),
     );
-    assert.deepEqual([root?.kind, root?.axis], ["parameter", "root"], "a root the carrier does not descend from is refused");
-    const held: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => build({ effector: { type: "held", prop: "torch" } }),
-    );
-    assert.deepEqual([held?.kind, held?.axis], ["affordance", "effector.prop"], "a prop no hand holds is refused");
-    const behind: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        build({
-          root: "head",
-          target: {
-            type: "world",
-            transform: {
-              position: target(180),
-              rotation: { x: 0, y: 0, z: 0, w: 1 },
-            },
-          },
-        }),
-    );
-    assert.deepEqual([behind?.kind, behind?.axis], ["reach", "target"], "a target behind the head joint alone is refused as out of reach");
+    assert.deepEqual([held.kind, held.axis], ["affordance", "effector.prop"], "a prop no hand holds is refused");
+    const behind: IAutoMovieMotionError = refused(build({
+      root: "head",
+      target: {
+        type: "world",
+        transform: {
+          position: target(180),
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      },
+    }));
+    assert.deepEqual([behind.kind, behind.axis], ["reach", "target"], "a target behind the head joint alone is refused as out of reach");
 
     assert.ok(part.tracks.length > 0 &&
         JSON.stringify(
@@ -287,10 +295,10 @@ describe("look at", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const contact: number = phases.time("contact");
 
     const bones = body.poseResolution.prepareBones(["leftEye", "rightEye"]).map(
@@ -321,7 +329,7 @@ describe("look at", () => {
       at: (seconds: number) => IAutoMovieMotionHumanPosture;
     } {
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanLook.at(context, {
+        requireMotionValue(AutoMovieMotionHumanLook.at(context, {
           phases,
           start: "start",
           end: "end",
@@ -330,13 +338,16 @@ describe("look at", () => {
           peak,
           hanging,
           cue,
-        });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
-        phases,
-        base: preparedMotion.part(),
-        parts: [part],
-      });
-      const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
+        }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
+        AutoMovieMotionHumanAuthoring.prepareResult(context, {
+          phases,
+          base: preparedMotion.part(),
+          parts: [part],
+        }),
+      );
+      const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+        AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return { part, at: (seconds) => read(seconds, [], undefined, entry) };
     }
     function twist(
@@ -385,10 +396,10 @@ describe("look at", () => {
     const headTime: number = 0.15 + 0.004 * 60;
     const trunkTime: number = 0.15 + 0.004 * 15;
     const measured: IAutoMovieMotionHumanLook.IMeasured =
-      AutoMovieMotionHumanLook.prepareMeasure(context, {
+      requireMotionValue(AutoMovieMotionHumanLook.prepareMeasure(context, {
         target: world(side(1)),
         recruit: "trunk",
-      })(0);
+      })(0));
     assert.ok(nclose(measured.yaw, 90, 1e-6) &&
         nclose(measured.pitch, 0, 1e-6) &&
         nclose(measured.eyes, eyeTime, 1e-9) &&
@@ -458,24 +469,24 @@ describe("look at", () => {
 
     // A quiet eye rests the gaze on the target its duration before the aimed
     // movement opens, an elite's longer, and reports that one reading.
-    const aimed: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const aimed: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { delay: 2, approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const quiet = (level: "novice" | "elite") => {
       const skilled: IAutoMovieMotionHumanActionContext = {
         ...context,
         skill: humanSkillResolve({ type: "level", level }, "unit"),
       };
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanLook.at(skilled, {
+        requireMotionValue(AutoMovieMotionHumanLook.at(skilled, {
           phases: aimed,
           start: "approach",
           end: "end",
           target: world(side(1)),
           recruit: "eyes",
           quiet: { opens: "approach", decisive: "contact" },
-        });
+        }));
       return {
         gaze: AutoMovieMotionHumanVariation.anticipation(skilled, {}).gaze,
         from: Math.min(...part.tracks.map((track) => track.start)),
@@ -528,10 +539,10 @@ describe("look tilt", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     function tilted(
       roll: IAutoMovieMotionHumanLook.ITilt["roll"],
       performer: IAutoMovieMotionHumanActionContext = context,
@@ -541,19 +552,22 @@ describe("look tilt", () => {
       posture: IAutoMovieMotionHumanPosture;
     } {
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanLook.tilt(performer, {
+        requireMotionValue(AutoMovieMotionHumanLook.tilt(performer, {
           phases,
           start: "start",
           end: "end",
           roll,
           ...(toward === undefined ? {} : { toward }),
-        });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(performer, {
-        phases,
-        base: preparedMotion.part(),
-        parts: [part],
-      });
-      const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
+        }));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(
+        AutoMovieMotionHumanAuthoring.prepareResult(performer, {
+          phases,
+          base: preparedMotion.part(),
+          parts: [part],
+        }),
+      );
+      const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+        AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return {
         part,
         posture: read(phases.time("contact"), [], undefined, entry),
@@ -641,14 +655,14 @@ describe("sdk published mz", () => {
       },
     ];
     assert.ok(nclose(
-        AutoMovieMotionHumanLook.share({ layers, start: 0, end: 2 }),
+        requireMotionValue(AutoMovieMotionHumanLook.share({ layers, start: 0, end: 2 })),
         0.5,
         0,
       ), "one of two seconds is on the partner");
 
     /** Plan both turns from the same stream. */
     function glances(): IAutoMovieMotionHumanGaze.ILayer[] {
-      return AutoMovieMotionHumanLook.glances({
+      return requireMotionValue(AutoMovieMotionHumanLook.glances({
         subject: "a",
         turns: [
           { speaker: "a", start: 0, end: 4 },
@@ -659,7 +673,7 @@ describe("sdk published mz", () => {
           AutoMovieEngineRandom.deriveSeed("glances"),
         ),
         eyes: 1.6,
-      });
+      }));
     }
 
     const first: IAutoMovieMotionHumanGaze.ILayer[] = glances();
@@ -693,13 +707,13 @@ describe("sdk published mz", () => {
       by: "hipHeight",
       reference: 0.92,
     };
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       {
         approach: scaled,
         release: 0,
       },
-    );
+    ));
     assert.ok(nclose(
         phases.time("contact"),
         0.6 * Math.sqrt(body.measure.hipHeight / 0.92),

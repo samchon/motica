@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -9,15 +11,16 @@ export function solidMeshWriteOutward(
   surface: IAutoMovieSolidSurface,
   u: number,
   v: number,
-): AutoMovieVector3Tuple {
-  const jet: IAutoMovieSolidSurface.IJet = surface.jet(u, v);
+): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
+  const jet = surface.jet(u, v);
+  if (!jet.success) return jet;
   const value: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.cross(
-    jet.u,
-    jet.v,
+    jet.value.u,
+    jet.value.v,
   );
-  return [
+  return { ...jet, value: [
     value[0] * surface.orientation,
     value[1] * surface.orientation,
     value[2] * surface.orientation,
-  ];
+  ] };
 }

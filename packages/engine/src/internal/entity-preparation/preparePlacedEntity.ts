@@ -19,11 +19,11 @@ import { admitEffectors } from "../entity-admission/admitEffectors";
 import { admitSites } from "../entity-admission/admitSites";
 import { admitSlots } from "../entity-admission/admitSlots";
 import type { IPlacedPart } from "../entity-reader/IPlacedPart";
-import { prepareDecomposeJointRotation } from "../pose-resolution/prepareDecomposeJointRotation";
 import type { IJointRotation } from "./IJointRotation";
 import type { IPlacedEntity } from "./IPlacedEntity";
 import type { IPlacedFrames } from "./IPlacedFrames";
 import { prepareCompose } from "./prepareCompose";
+import { prepareReadPlacedJointRotation } from "./prepareReadPlacedJointRotation";
 
 export function preparePlacedEntity<Link extends string, Site extends string>(
   entity: IAutoMovieEntity<Link, Site>,
@@ -44,7 +44,7 @@ export function preparePlacedEntity<Link extends string, Site extends string>(
     (index: number): ((q: IAutoMovieQuaternion) => IJointRotation) | undefined => {
       const joint: IAutoMovieJoint = sheet[index]!.joint;
       return joint.type === "spherical"
-        ? prepareDecomposeJointRotation(joint.axes)
+        ? prepareReadPlacedJointRotation(joint)
         : undefined;
     },
   );
@@ -121,8 +121,7 @@ export function preparePlacedEntity<Link extends string, Site extends string>(
           travels[at] = value;
           order.push(at);
         }
-        return demand
-          .read(
+        const posed: IAutoMovieArticulatedRigReader.IScalarResult = demand.read(
             angles,
             {
               translation: pose.root.position,
@@ -131,8 +130,9 @@ export function preparePlacedEntity<Link extends string, Site extends string>(
             },
             travels,
             order,
-          )
-          .map(
+          );
+        if (!posed.success) throw new RangeError(posed.errors[0]!.reason);
+        return posed.value.map(
             (
               frame: IAutoMovieTransform | undefined,
             ): IAutoMovieRigidTransform | undefined =>

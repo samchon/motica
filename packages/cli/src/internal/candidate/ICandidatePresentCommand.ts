@@ -23,6 +23,10 @@ export interface ICandidatePresentCommand {
   /** Recorded cost of producing the candidate; null when unrecorded. */
   cost: IAutoMovieCliCandidateRecord.ICost | null;
 
-  /** ISO 8601 UTC instant of presentation. */
+  /**
+   * ISO 8601 UTC instant of presentation.
+   *
+   * @format date-time
+   */
   at: string;
 }

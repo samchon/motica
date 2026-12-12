@@ -1,12 +1,30 @@
 import type {
   IAutoMovieBuiltEnvironment,
   IAutoMovieBuiltRoute,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { builtRouteSimplify } from "../internal/built-route/builtRouteSimplify";
 import { planBuiltRoute } from "../internal/built-route/planBuiltRoute";
 
 /** Plan walking routes through a built environment. */
 export namespace AutoMovieEngineBuiltRoute {
+  /**
+   * Simplify a route with Ramer–Douglas–Peucker, preserving its endpoints.
+   *
+   * @param points The route's ordered world positions.
+   * @param tolerance The maximum discarded deviation, in metres.
+   * @param shortcut Whether the chord between two kept positions is clear.
+   * @returns The retained positions, in route order.
+   */
+  export function simplify(
+    points: readonly IAutoMovieVector3[],
+    tolerance: number,
+    shortcut: (from: IAutoMovieVector3, to: IAutoMovieVector3) => boolean,
+  ): IAutoMovieVector3[] {
+    return builtRouteSimplify(points, tolerance, shortcut);
+  }
+
   /**
    * Plan the shortest clear walking route between two points of a built
    * environment, or refuse with the cause and a fix.
@@ -43,11 +61,13 @@ export namespace AutoMovieEngineBuiltRoute {
    * coordinates within one, lowest first. Clearance is compared with a relative
    * slack of 1e-9 of the radius.
    *
-   * An unreachable goal is refused, never replaced by the nearest reachable
-   * point. A refusal is `off-floor`, `cramped`, `unavailable` or `low-headroom`
-   * for an end, or `unreachable` with the spaces reached and the typed blockers
-   * on their frontier. Moving obstacles are not read; crowd steering owns
-   * them.
+   * An unreachable goal produces findings and any clear progress for preview.
+   * The planner resolves the named endpoint spaces and reports
+   * independent dimension constraints before preparing floor geometry. With
+   * admitted dimensions it checks both endpoints in walking order. When both
+   * endpoints are admitted but no route exists, the error lists reached spaces
+   * and the typed blockers on their frontier.
+   * Moving obstacles belong to crowd steering.
    *
    * The polyline search follows Godot Engine's `NavMeshQueries3D` (MIT). The
    * simplification is ported from its `simplify_path_segment`. Clearance tests
@@ -58,9 +78,9 @@ export namespace AutoMovieEngineBuiltRoute {
    * @param props The ends, the radius, the mover's height, the planned second,
    *   the tolerance and any obstacles.
    * @returns The route, with world waypoints for `followPathMotion` or a crowd
-   *   agent's goal and the legs it is made of, or the refusal.
-   * @throws {Error} When the radius is not positive or an end names an
-   *   undeclared space.
+   *   agent's goal and the legs it is made of. An unsuccessful plan carries
+   *   its findings and a partial route or an available origin.
+   * @throws {Error} When an endpoint names an undeclared space.
    */
   export function plan(
     environment: IAutoMovieBuiltEnvironment,

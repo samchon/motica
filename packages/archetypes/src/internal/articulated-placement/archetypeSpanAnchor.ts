@@ -8,7 +8,8 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 
 /**
@@ -18,21 +19,19 @@ import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
  * @param parts Current builder parts, with unit-scale rigid transforms.
  * @param id The real part carrying the anchor.
  * @param point Construction point in model metres.
- * @returns A part-local span endpoint derived from that part frame.
- * @throws {AutoMovieArchetypeRefusal} For a missing carrier or a non-rigid
- *   frame.
+ * @returns A part-local span endpoint, or a finding for the carrier and point.
  */
 export function archetypeSpanAnchor(
   archetype: string,
   parts: readonly IAutoMovieModelPart[],
   id: string,
   point: IAutoMovieVector3,
-): AutoMovieArchetypeSpan.IPartEnd {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSpan.IPartEnd> {
   const part: IAutoMovieModelPart | undefined = parts.find(
     (candidate: IAutoMovieModelPart): boolean => candidate.id === id,
   );
   if (part === undefined)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "span.anchor",
@@ -58,9 +57,11 @@ export function archetypeSpanAnchor(
     ![frame.scale.x, frame.scale.y, frame.scale.z].every(
       (scale: number): boolean => scale === 1,
     ) ||
-    Math.abs(norm - 1) > 64 * Number.EPSILON
+    !Number.isFinite(norm) ||
+    Math.abs(norm - 1) > 64 * Number.EPSILON ||
+    ![point.x, point.y, point.z].every(Number.isFinite)
   )
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "span.anchor",
@@ -74,5 +75,5 @@ export function archetypeSpanAnchor(
     AutoMovieEngineQuaternion.inverse(frame.rotation),
     AutoMovieEngineVector3.subtract(point, frame.translation),
   );
-  return { type: "part", part: id, at: local };
+  return { success: true, value: { type: "part", part: id, at: local } };
 }

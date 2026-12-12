@@ -12,12 +12,18 @@ export interface IAutoMovieBeat {
   /** Stable id, referenced by the shot built from it. */
   id: string;
 
-  /** Short, non-empty title ("the charge", "the rear"). */
+  /**
+   * Short, non-empty title ("the charge", "the rear").
+   *
+   * @minLength 1
+   */
   name: string;
 
   /**
    * What happens in this beat, in non-empty prose: the brief the blocking stage
    * works to.
+   *
+   * @minLength 1
    */
   summary: string;
 

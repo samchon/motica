@@ -1,8 +1,8 @@
-import type { IAutoMovieBodyMeasure } from "@automovie/interface";
+import type { IAutoMovieBodyMeasure, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { CRAB_WALK_BOUNDS_HIGHEST } from "./CRAB_WALK_BOUNDS_HIGHEST";
 import { CRAB_WALK_BOUNDS_LOWEST } from "./CRAB_WALK_BOUNDS_LOWEST";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The pelvis's height over the floor.
@@ -13,13 +13,13 @@ import { CRAB_WALK_BOUNDS_LOWEST } from "./CRAB_WALK_BOUNDS_LOWEST";
  */
 export function prepareCrabWalkBoundsHeight(
   measure: Pick<IAutoMovieBodyMeasure, "stature" | "hipHeight">,
-): (share: number) => number {
+): (share: number) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const lowest: number = CRAB_WALK_BOUNDS_LOWEST * measure.stature;
   const highest: number = CRAB_WALK_BOUNDS_HIGHEST * measure.hipHeight;
-  return (share: number): number => {
+  return (share: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
     const metres: number = share * measure.stature;
-    if (metres < lowest || metres > highest)
-      throw new AutoMovieMotionHumanRefusal({
+    if (!(lowest <= metres && metres <= highest))
+      return refuseHumanMotion({
         kind: "parameter",
         axis: "height",
         value: share,
@@ -33,6 +33,6 @@ export function prepareCrabWalkBoundsHeight(
           "the bent arms and legs hold the pelvis only within this height",
         fix: "give a pelvis height inside the range",
       });
-    return metres;
+    return { success: true, value: metres };
   };
 }

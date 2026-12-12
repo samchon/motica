@@ -5,6 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { LONG_IMPLEMENT_DRAW_ROD_GRIP } from "./LONG_IMPLEMENT_DRAW_ROD_GRIP";
 import { createFishingRodArchetype } from "./createFishingRodArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -19,7 +20,7 @@ function close(actual: number, expected: number, label: string): void {
 
 test("draws the chosen Daiwa rod at its read length and weight", (): void => {
   // NJX802HFS: 244 cm and 165 g.
-  const rod = createFishingRodArchetype({ model: "NJX802HFS" }, 1);
+  const rod = requireArchetypeFixture(createFishingRodArchetype({ model: "NJX802HFS" }, 1));
   const drawn = archetypeExtent(rod, "y");
   close(drawn.low, 0, "butt");
   close(drawn.high, 2.44, "tip");
@@ -27,7 +28,7 @@ test("draws the chosen Daiwa rod at its read length and weight", (): void => {
 });
 
 test("grips the butt over a hand's length and marks the tip at the far end", (): void => {
-  const rod = createFishingRodArchetype({}, 1);
+  const rod = requireArchetypeFixture(createFishingRodArchetype({}, 1));
   const length: number = archetypeExtent(rod, "y").high;
   const grip: IAutoMovieAffordance = rod.affordance("grip");
   near(grip.frame.translation, { x: 0, y: LONG_IMPLEMENT_DRAW_ROD_GRIP / 2, z: 0 });

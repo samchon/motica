@@ -4,6 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import { runFfmpeg } from "../ffmpeg/runFfmpeg";
+import type { IDeliveryAudioTiming } from "./IDeliveryAudioTiming";
 import { createDeliveryAudioLog } from "./createDeliveryAudioLog";
 import { createDeliveryAudioScan } from "./createDeliveryAudioScan";
 
@@ -11,18 +12,19 @@ import { createDeliveryAudioScan } from "./createDeliveryAudioScan";
  * Runs one FFmpeg audio decode that writes f32le PCM to stdout and an
  * `ashowinfo` frame log to stderr, and feeds both to the frame log and the
  * silence scan, which also feeds the presented PCM to the loudness meter.
- * Parameter binary: The FFmpeg executable already resolved by the delivery host.
- * Parameter args: Decode arguments whose PCM and frame log describe the same
- * samples.
- * Parameter streamIndex: The stream index reported with the evidence.
- * Parameter thresholds: The audio silence threshold and minimum duration.
- * Parameter run: The established FFmpeg process owner with separate output
- * consumers.
- * Parameter presented: The container's presented span, or undefined when every
- * decoded sample is presented.
- * Parameter meter: Creates the render's loudness meter, when the presented PCM's
- * loudness and true peak are measured.
- * Returns: Audio evidence or a reason decoded content is uncovered.
+ *
+ * @param binary The FFmpeg executable already resolved by the delivery host.
+ * @param args Decode arguments whose PCM and frame log describe the same
+ *   samples.
+ * @param streamIndex The stream index reported with the evidence.
+ * @param thresholds The audio silence threshold and minimum duration.
+ * @param run The established FFmpeg process owner with separate output
+ *   consumers.
+ * @param presented The container's presented span, or undefined when every
+ *   decoded sample is presented.
+ * @param meter Creates the render's loudness meter, when the presented PCM's
+ *   loudness and true peak are measured.
+ * @returns Audio evidence or a reason decoded content is uncovered.
  */
 export async function decodeDeliveryAudio(
   binary: string,
@@ -30,18 +32,19 @@ export async function decodeDeliveryAudio(
   streamIndex: number,
   thresholds: IAutoMovieDeliveryContentAudit.IThresholds["silence"],
   run: typeof runFfmpeg,
-  presented: IDecodeDeliveryAudioPresented | undefined,
+  presented: IDeliveryAudioTiming | undefined,
   meter?: (channels: 1 | 2) => IAutoMovieLoudnessMeter,
 ): Promise<IAutoMovieDeliveryContentAudit.IStream> {
-  const audioLog = createDeliveryAudioLog();
-  let partialLine = "";
-  let pendingBytes = 0;
+  const audioLog: ReturnType<typeof createDeliveryAudioLog> =
+    createDeliveryAudioLog();
+  let partialLine: string = "";
+  let pendingBytes: number = 0;
   const pending: Buffer[] = [];
   const state: IDecodeDeliveryAudioState = {};
 
   function consumeLine(line: string): void {
     audioLog.push(line);
-    const format = audioLog.format();
+    const format: ReturnType<typeof audioLog.format> = audioLog.format();
     if (state.scan !== undefined || format === undefined) return;
     state.scan = createDeliveryAudioScan(
       format,
@@ -68,7 +71,7 @@ export async function decodeDeliveryAudio(
         pending.push(chunk);
       },
       stderr(chunk): void {
-        const lines = (partialLine + chunk).split(/\r?\n/u);
+        const lines: string[] = (partialLine + chunk).split(/\r?\n/u);
         partialLine = lines.pop() ?? "";
         for (const line of lines) consumeLine(line);
       },
@@ -94,12 +97,7 @@ export async function decodeDeliveryAudio(
 /**
  * Caps PCM received before the first matching frame log reaches the other pipe.
  */
-const MAXIMUM_PENDING_PCM = 1024 * 1024;
-
-interface IDecodeDeliveryAudioPresented {
-  timescale: number;
-  duration: number;
-}
+const MAXIMUM_PENDING_PCM: number = 1024 * 1024;
 
 interface IDecodeDeliveryAudioState {
   scan?: ReturnType<typeof createDeliveryAudioScan>;

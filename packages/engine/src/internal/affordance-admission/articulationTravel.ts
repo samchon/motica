@@ -39,9 +39,9 @@ export function articulationTravel(
         ),
         authored,
       )(requested);
-    if (!resolved.success) return null;
+    if (!resolved.success || resolved.value === null) return null;
     found = true;
-    value = resolved.travel;
+    value = resolved.value.travel;
   }
   for (let k: number = path.length - 2; k >= 0; k--)
     value = affordanceFollowedTravel(path[k]!.follows!, value);

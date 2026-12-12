@@ -6,9 +6,17 @@ export interface IAutoMovieFurnishingRectangle {
   /** Lower corner coordinate along positive Z, in metres. */
   readonly z: number;
 
-  /** Positive extent along X, in metres. */
+  /**
+   * Positive extent along X, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   readonly width: number;
 
-  /** Positive extent along Z, in metres. */
+  /**
+   * Positive extent along Z, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   readonly depth: number;
 }

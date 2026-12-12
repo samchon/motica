@@ -5,6 +5,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanClearance,
@@ -17,7 +19,6 @@ import type {
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { HUMAN_ARM_TRAJECTORY_STEP } from "../arm-trajectory/HUMAN_ARM_TRAJECTORY_STEP";
 import { HUMAN_BONES_ARMS } from "../body-kinematics/HUMAN_BONES_ARMS";
@@ -27,7 +28,7 @@ import { humanChainBetween } from "../limb-chain-placement/humanChainBetween";
 import { prepareHumanChain } from "../limb-chain-placement/prepareHumanChain";
 import { prepareHumanChainWrite } from "../limb-chain-placement/prepareHumanChainWrite";
 import type { IPrepareHumanAdaptiveKnotsKnots } from "../posture-curves/IPrepareHumanAdaptiveKnotsKnots";
-import { prepareHumanAdaptiveKnots } from "../posture-curves/prepareHumanAdaptiveKnots";
+import { prepareHumanAdaptiveKnotsResult } from "../posture-curves/prepareHumanAdaptiveKnots";
 import { humanSampledKnotLimit } from "../posture-curves/sampling/humanSampledKnotLimit";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
 import { ZERO_TUPLE } from "../reference-frames/ZERO_TUPLE";
@@ -38,86 +39,80 @@ import type { IPrepareKeepHumanClearanceKeptMargin as IKeptMargin } from "./IPre
 import { PREPARE_KEEP_HUMAN_CLEARANCE_SOLVER as KEEP_SOLVER } from "./PREPARE_KEEP_HUMAN_CLEARANCE_SOLVER";
 import { prepareKeepHumanClearanceKept as prepareKept } from "./prepareKeepHumanClearanceKept";
 import { prepareMeasuredPart } from "./prepareMeasuredPart";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /** Restore the requested clearance at every sampled posture. */
 export function prepareKeepHumanClearance<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanClearance.IKeep<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const arm: AutoMovieHumanoidBone | undefined = props.parts.find(
     (part: AutoMovieHumanoidBone): boolean => HUMAN_BONES_ARMS.includes(part),
   );
   if (arm !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "parts",
       value: arm,
       reason: `the ${arm} moves on the arm planner's trajectory, which a clearance modifier after it cannot reach`,
       fix: "keep the arm clear through `Reach.arm`'s `keep`",
+    }]);
+  const chains: IKeptChain[] = [];
+  for (const part of props.parts) {
+    const measured: IMeasuredPart = prepareMeasuredPart(context, part, props.subjects);
+    if (measured.profile.length === 0)
+      return humanValidationFailure(context, [{
+        kind: "parameter",
+        axis: "parts",
+        value: part,
+        reason: `the ${part} carries no collider on this body, so it has no distance to keep`,
+        fix: "name a bone that carries a collider segment",
+      }]);
+    const side: AutoMovieHumanSide | undefined = part.startsWith("left")
+      ? "left"
+      : part.startsWith("right")
+        ? "right"
+        : undefined;
+    const leg: AutoMovieHumanoidBone[] | null =
+      side === undefined
+        ? null
+        : humanChainBetween(context.body, `${side}UpperLeg`, part);
+    const bones: AutoMovieHumanoidBone[] | null =
+      leg ?? humanChainBetween(context.body, "spine", part);
+    if (bones === null)
+      return humanValidationFailure(context, [{
+        kind: "parameter",
+        axis: "parts",
+        value: part,
+        reason: `the ${part} moves with the root, so no joint of its own keeps it clear`,
+        fix: "place the root clear of the subject in the act, or keep a bone above the hips",
+      }]);
+    const prepared: IHumanChainPrepared = prepareHumanChain(
+      context.body,
+      bones,
+    );
+    chains.push({
+      ...measured,
+      prepared,
+      place: prepareHumanChainPlace(context.body, prepared),
+      reach: prepareFirstHumanBinding((): ReturnType<typeof AutoMovieEngineMotionChain.prepareReach> =>
+        AutoMovieEngineMotionChain.prepareReach({
+          chain: prepared.links,
+          point: measured.profile[0]!.offset,
+          solver: KEEP_SOLVER,
+        }),
+      ),
+      write: prepareHumanChainWrite(context.body, prepared),
+      held:
+        leg === null
+          ? (): boolean => false
+          : side === "left"
+            ? (posture: IAutoMovieMotionHumanPosture): boolean =>
+                posture.limbs.leftLeg !== undefined
+            : (posture: IAutoMovieMotionHumanPosture): boolean =>
+                posture.limbs.rightLeg !== undefined,
     });
-  const carriers: readonly AutoMovieHumanoidBone[] =
-    context.body.colliders.bones;
-  const chains: IKeptChain[] = props.parts.map(
-    (part: AutoMovieHumanoidBone): IKeptChain => {
-      if (!carriers.includes(part))
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "parameter",
-          axis: "parts",
-          value: part,
-          reason: `the ${part} carries no collider on this body, so it has no distance to keep`,
-          fix: "name a bone that carries a collider segment",
-        });
-      const side: AutoMovieHumanSide | undefined = part.startsWith("left")
-        ? "left"
-        : part.startsWith("right")
-          ? "right"
-          : undefined;
-      const leg: AutoMovieHumanoidBone[] | null =
-        side === undefined
-          ? null
-          : humanChainBetween(context.body, `${side}UpperLeg`, part);
-      const bones: AutoMovieHumanoidBone[] | null =
-        leg ?? humanChainBetween(context.body, "spine", part);
-      if (bones === null)
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "parameter",
-          axis: "parts",
-          value: part,
-          reason: `the ${part} moves with the root, so no joint of its own keeps it clear`,
-          fix: "place the root clear of the subject in the act, or keep a bone above the hips",
-        });
-      const prepared: IHumanChainPrepared = prepareHumanChain(
-        context.body,
-        bones,
-      );
-      const measured: IMeasuredPart = prepareMeasuredPart(
-        context,
-        part,
-        props.subjects,
-      );
-      return {
-        ...measured,
-        prepared,
-        place: prepareHumanChainPlace(context.body, prepared),
-        reach: prepareFirstHumanBinding(() =>
-          AutoMovieEngineMotionChain.prepareReach({
-            chain: prepared.links,
-            point: measured.profile[0]!.offset,
-            solver: KEEP_SOLVER,
-          }),
-        ),
-        write: prepareHumanChainWrite(context.body, prepared),
-        held:
-          leg === null
-            ? (): boolean => false
-            : side === "left"
-              ? (posture: IAutoMovieMotionHumanPosture): boolean =>
-                  posture.limbs.leftLeg !== undefined
-              : (posture: IAutoMovieMotionHumanPosture): boolean =>
-                  posture.limbs.rightLeg !== undefined,
-      };
-    },
-  );
+  }
   // The bones measured each second: the parts and the own bones they keep
   // clear of. The bones posed: those, and every chain with its parent.
   const measured: readonly AutoMovieHumanoidBone[] = [
@@ -212,10 +207,7 @@ export function prepareKeepHumanClearance<Instant extends string>(
       ): boolean => all.indexOf(bone) === i,
     );
   // Fit clinical angles at the knots AutoKnots places.
-  const kept: (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ) => IAutoMovieMotionHumanPosture = prepareKept(
+  const kept: ReturnType<typeof prepareKept> = prepareKept(
     context,
     props.subjects,
     minimum,
@@ -223,15 +215,19 @@ export function prepareKeepHumanClearance<Instant extends string>(
     chains,
     requested,
   );
-  const knots: IPrepareHumanAdaptiveKnotsKnots = prepareHumanAdaptiveKnots({
+  const sampled: ReturnType<typeof prepareHumanAdaptiveKnotsResult> = prepareHumanAdaptiveKnotsResult({
     start,
     end,
-    evaluate: (t: number): number[] => {
-      const posture: IAutoMovieMotionHumanPosture = kept(entry, t);
-      return bones.flatMap(
-        (bone: AutoMovieHumanoidBone): readonly number[] =>
-          posture.joints[bone] ?? ZERO_TUPLE,
-      );
+    evaluate: (t: number): IAutoMovieResult<readonly number[], IAutoMovieMotionError, null> => {
+      const held: ReturnType<typeof kept> = kept(entry, t);
+      if (!held.success) return held;
+      return {
+        ...held,
+        value: bones.flatMap(
+          (bone: AutoMovieHumanoidBone): readonly number[] =>
+            held.value.joints[bone] ?? ZERO_TUPLE,
+        ),
+      };
     },
     tolerance: {
       kind: "absolute",
@@ -239,8 +235,10 @@ export function prepareKeepHumanClearance<Instant extends string>(
     },
     maxKnots: humanSampledKnotLimit(end - start, HUMAN_ARM_TRAJECTORY_STEP),
   });
+  if (!sampled.success) return sampled;
+  const knots: IPrepareHumanAdaptiveKnotsKnots = sampled.value;
   const last: number = knots.times.length - 1;
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: bones.flatMap(
       (
         bone: AutoMovieHumanoidBone,
@@ -293,4 +291,5 @@ export function prepareKeepHumanClearance<Instant extends string>(
     ),
     variations,
   });
+  return { ...sampled, value };
 }

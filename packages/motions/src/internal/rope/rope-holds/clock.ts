@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionManner,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
@@ -23,10 +25,10 @@ export function clock(
   context: IAutoMovieMotionHumanActionContext,
   steps: readonly IStep[],
   manner: IAutoMovieMotionManner | undefined,
-): IClock {
+): IAutoMovieResult<IClock, IAutoMovieMotionError, null> {
   const names: string[] = steps.map((step: IStep): string => step.stance.time);
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, string>> =
+    AutoMovieMotionHumanPhases.sequenceResult<string, string>(context, {
       phases: steps.map(
         (step: IStep, i: number): IAutoMovieMotionHumanPhases.IPhase<string> => ({
           name: i === 0 ? OPEN : names[i - 1]!,
@@ -38,11 +40,13 @@ export function clock(
       names: { end: names.at(-1)! },
       ...(manner === undefined ? {} : { manner }),
     });
-  return {
-    phases,
+  if (!timed.success) return timed;
+  const value: IClock = {
+    phases: timed.value,
     stances: steps.map(
       (step: IStep, i: number): IAutoMovieMotionHumanBase.IHangStance<string> =>
         i === steps.length - 1 ? { ...step.stance, time: "end" } : step.stance,
     ),
   };
+  return { ...timed, value };
 }

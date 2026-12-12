@@ -42,7 +42,7 @@ export function prepareHumanForceExchangeSwing(props: IHumanForceExchangeSwingPr
         start: t0,
         end: t0 + span,
         h: AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep(),
-      });
+      }).value;
     spans.push(trajectory);
     const ended: readonly number[] = trajectory.at(t0 + span).x;
     if (ended[0]! >= Math.PI / 2) break;

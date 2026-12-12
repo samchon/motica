@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconPursuitParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { HUMAN_GAIT_FOLLOW } from "../locomotion/HUMAN_GAIT_FOLLOW";
@@ -13,7 +12,7 @@ export function prepareHumanFollowAction(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconPursuitParams["follow"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanApproachAction> {
   return prepareHumanApproachAction(
     withHumanGaitPreset(context, HUMAN_GAIT_FOLLOW),
   );

@@ -6,25 +6,45 @@ import type { IAutoMovieRecoveryImageCamera } from "./IAutoMovieRecoveryImageCam
  * these exact image coordinates.
  */
 export interface IAutoMovieRecoveryImageChart {
-  /** Nonempty view identity, unique within the capture or observation. */
+  /**
+   * Nonempty view identity, unique within the capture or observation.
+   *
+   * @minLength 1
+   */
   id: string;
 
   /**
    * SHA-256 of original image bytes, as 64 hexadecimal characters. The file
    * host verifies it before decoding.
+   *
+   * @pattern ^[0-9A-Fa-f]{64}$
    */
   sourceSha256: string;
 
   /**
    * Nonempty account of any producer orientation, crop or rectification for the
    * current pixels.
+   *
+   * @minLength 1
    */
   pixelProvenance: string;
 
-  /** Positive safe integer number of columns in the current raster. */
+  /**
+   * Positive safe integer number of columns in the current raster.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   width: number;
 
-  /** Positive safe integer number of rows in the current raster. */
+  /**
+   * Positive safe integer number of rows in the current raster.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   height: number;
 
   /** Supplied camera calibrated for this exact pixel grid. */

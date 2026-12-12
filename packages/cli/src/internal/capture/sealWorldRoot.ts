@@ -5,6 +5,7 @@ import * as path from "node:path";
 import type { AutoMovieCliCaptureTypes } from "../../capture/AutoMovieCliCaptureTypes";
 import { hashFile } from "../file/hashFile";
 import { hashText } from "../file/hashText";
+import { parseJsonFile } from "../file/parseJsonFile";
 import type { IWorldRootSeal } from "./IWorldRootSeal";
 import type { IWorldRootSealWritten } from "./IWorldRootSealWritten";
 
@@ -37,9 +38,11 @@ export async function sealWorldRoot(
       hashFile(path.join(root, name)),
     ),
   );
-  const manifest: IPackageManifest = JSON.parse(
-    await fs.readFile(path.join(root, "package.json"), "utf8"),
-  );
+  const manifestFile: string = path.join(root, "package.json");
+  const manifest: IPackageManifest = parseJsonFile(
+    await fs.readFile(manifestFile, "utf8"),
+    manifestFile,
+  ) as IPackageManifest;
   const source: IAutoMovieRetainedWorldRootComparison.ISource = {
     role: query.role,
     entity: query.path.split("/")[0]!,

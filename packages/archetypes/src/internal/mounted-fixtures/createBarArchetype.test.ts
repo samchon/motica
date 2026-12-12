@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AutoMovieArchetypeBar } from "../../architecture/AutoMovieArchetypeBar";
 import { createBarArchetype } from "./createBarArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 test("tops a FIG high bar's upper edge at its authored height", (): void => {
   // FIG Apparatus Norms: upper edge 280 cm, a 2.8 cm bar 240 cm between the attachments.
-  const bar = createBarArchetype({ kind: "high", height: 2.8 });
+  const bar = requireArchetypeFixture(createBarArchetype({ kind: "high", height: 2.8 }));
   const grip = bar.affordance("bar");
   assert.ok(Math.abs(grip.frame.translation.y + 0.014 - 2.8) <= 1e-12);
   assert.equal(grip.length, 2.4);
@@ -18,7 +20,7 @@ test("gives each ADA grab bar its wall's least length and stands it 38 mm off th
     ["rear", 0.915],
     ["side", 1.065],
   ] satisfies [AutoMovieArchetypeBar.Wall, number][]) {
-    const bar = createBarArchetype({ kind: "grab", wall, diameter: 0.04, height: 0.9 });
+    const bar = requireArchetypeFixture(createBarArchetype({ kind: "grab", wall, diameter: 0.04, height: 0.9 }));
     assert.equal(bar.affordance("bar").length, length, wall);
     // 609.4: the top of the gripping surface at the authored height.
     assert.ok(Math.abs(bar.affordance("bar").frame.translation.y + 0.02 - 0.9) <= 1e-12, wall);
@@ -33,10 +35,5 @@ test("gives each ADA grab bar its wall's least length and stands it 38 mm off th
 });
 
 test("refuses a grab bar outside ADA 609.4's 33 to 36 in", (): void => {
-  assert.throws(() => createBarArchetype({ kind: "grab", height: 0.95 }), {
-    name: "AutoMovieArchetypeRefusal",
-    archetype: "bar",
-    axis: "height",
-    feasible: { kind: "range", minimum: 0.84, maximum: 0.915, unit: "m" },
-  });
+  assertArchetypeRefused(createBarArchetype({ kind: "grab", height: 0.95 }), { archetype: "bar", axis: "height", feasible: { kind: "range", minimum: 0.84, maximum: 0.915, unit: "m" } });
 });

@@ -50,9 +50,7 @@ export namespace AutoMovieEngineMotionGroundFit {
    */
   export function plane(
     points: readonly IAutoMovieVector3[],
-  ):
-    | IAutoMovieMotionGroundFit.ISuccess<IAutoMovieMotionGroundFit.IPlane>
-    | IAutoMovieMotionGroundFit.IFailure {
+  ): IAutoMovieMotionGroundFit.IResult<IAutoMovieMotionGroundFit.IPlane> {
     return groundFitPlane(points);
   }
 

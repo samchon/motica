@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { authoredQuadrupedLocomotion } from "./authoredQuadrupedLocomotion";
 
@@ -22,7 +23,7 @@ const PACE: AutoMovieArchetypeQuadrupedGait.IGait["phases"] = {
 
 describe("authoredQuadrupedLocomotion", (): void => {
   test("turns each clock into a row without spread and changes in at the first speed", (): void => {
-    const gait: AutoMovieArchetypeQuadrupedGait.IGait = authoredQuadrupedLocomotion(
+    const gait: AutoMovieArchetypeQuadrupedGait.IGait = requireArchetypeFixture(authoredQuadrupedLocomotion(
       [
         { speed: 3, stride: 0.75, foreStance: 0.25, hindStance: 0.3 },
         { speed: 4, stride: 0.7, foreStance: 0.2, hindStance: 0.25 },
@@ -30,7 +31,7 @@ describe("authoredQuadrupedLocomotion", (): void => {
       PACE,
       POSE,
       "pace",
-    );
+    ));
     assert.deepEqual(gait.rows, [
       { speed: 3, stride: 0.75, deviation: 0, stance: 0.25, hindStance: 0.3 },
       { speed: 4, stride: 0.7, deviation: 0, stance: 0.2, hindStance: 0.25 },
@@ -40,12 +41,12 @@ describe("authoredQuadrupedLocomotion", (): void => {
   });
 
   test("keeps the construction pose of the gait it borrows", (): void => {
-    const gait: AutoMovieArchetypeQuadrupedGait.IGait = authoredQuadrupedLocomotion(
+    const gait: AutoMovieArchetypeQuadrupedGait.IGait = requireArchetypeFixture(authoredQuadrupedLocomotion(
       [{ speed: 3, stride: 0.75, foreStance: 0.25, hindStance: 0.3 }],
       PACE,
       POSE,
       "pace",
-    );
+    ));
     assert.equal(gait.bob, POSE.bob);
     assert.equal(gait.nod, POSE.nod);
     assert.equal(gait.fold, POSE.fold);
@@ -57,11 +58,6 @@ describe("authoredQuadrupedLocomotion", (): void => {
       ["no clocks", [], "pace.rows"],
       ["a zero hind stance", [{ speed: 3, stride: 0.75, foreStance: 0.25, hindStance: 0 }], "pace.rows[0].hindStance"],
     ] as const)
-      assert.throws(
-        (): unknown => authoredQuadrupedLocomotion(clocks, PACE, POSE, "pace"),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieArchetypeRefusal && error.axis === axis,
-        label,
-      );
+      assertArchetypeRefused(authoredQuadrupedLocomotion(clocks, PACE, POSE, "pace"), { axis }, label);
   });
 });

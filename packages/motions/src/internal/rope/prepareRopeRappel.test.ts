@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -8,11 +9,11 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { prepareRopeRappel } from "./prepareRopeRappel";
 import { upright } from "./rope-support/upright";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 describe("prepareRopeRappel", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -47,7 +48,7 @@ describe("prepareRopeRappel", () => {
       { kind: "climb" as const, rope: "rope", line: "line", rise: 0 },
       { at: { x: 0, y: 0, z: -0.35 }, yaw: 0, props: [rope] },
     );
-    const climbed = upright(climbCtx, climbCtx.params);
+    const climbed = requireMotionValue(upright(climbCtx, climbCtx.params));
     const lockTime = climbed.events.find((e) => e.name === "lock")?.time ?? climbed.end;
     const lockPose = AutoMovieMotionHumanPosture.prepareDisplay(body)(
       AutoMovieMotionHumanEvaluator.prepareRead(body, climbed)(lockTime, []),
@@ -81,7 +82,7 @@ describe("prepareRopeRappel", () => {
       },
     );
 
-    const prepared = prepareRopeRappel(rappelCtx, rappelCtx.params);
+    const prepared = requireMotionValue(prepareRopeRappel(rappelCtx, rappelCtx.params));
     assert.equal(prepared.ends?.kind, "standing");
     assert.equal(prepared.defaults.length, 2);
 
@@ -101,10 +102,6 @@ describe("prepareRopeRappel", () => {
         ],
       },
     );
-    assert.throws(
-      () => prepareRopeRappel(twoBrakesCtx, twoBrakesCtx.params),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "hand",
-    );
+    assert.equal(readMotionFinding(prepareRopeRappel(twoBrakesCtx, twoBrakesCtx.params)).axis, "hand");
   });
 });

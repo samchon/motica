@@ -1,14 +1,11 @@
 import { ArchetypeRegistry } from "@automovie/gallery";
 import type { IPlaygroundComposition, ISceneChainNames } from "@automovie/gallery";
-import {
-  MotionInventory,
-  PLAYGROUND_BODIES,
-  PlaygroundChain,
-} from "@automovie/gallery/compute";
+import { MotionInventory, PlaygroundChain } from "@automovie/gallery/compute";
 
 /** Read the template names and cast for the scene's displayed program. */
 export namespace SceneChainNames {
-  export function read(composition: IPlaygroundComposition): ISceneChainNames {
+  /** Resolve the laws the performed chains and their mutual parts call. */
+  export function actions(composition: IPlaygroundComposition): Pick<ISceneChainNames, "rows" | "mutuals"> {
     const rows: ISceneChainNames["rows"] = Object.create(null);
     function add(name: string): void {
       const source: MotionInventory.ISource | undefined =
@@ -24,11 +21,16 @@ export namespace SceneChainNames {
 
     const mutuals = composition.mutuals.map((mutual) => {
       if (MotionInventory.mutual(mutual.name) === undefined) return null;
-      const parts = PlaygroundChain.parts(mutual, composition.objects ?? []);
+      const prepared = PlaygroundChain.parts(mutual, composition.objects ?? []);
+      if (!prepared.success) return null;
+      const parts = prepared.value;
       for (const { act } of parts) add(act.name);
       return parts;
     });
+    return { rows: { ...rows }, mutuals };
+  }
 
+  export function read(composition: IPlaygroundComposition): ISceneChainNames {
     const frames: string[] = [];
     const formats: string[] = [];
     for (const name of ArchetypeRegistry.rootIds()) {
@@ -36,12 +38,6 @@ export namespace SceneChainNames {
       if (producer?.variant.key === "frame") frames.push(name);
       else if (producer?.variant.key === "format") formats.push(name);
     }
-    const bodySex: ISceneChainNames["bodySex"] = Object.fromEntries(
-      Object.entries(PLAYGROUND_BODIES).map(([id, body]) => [
-        id,
-        body.parameters.body.anatomy.sex,
-      ]),
-    );
-    return { bodySex, rows: { ...rows }, mutuals, frames, formats };
+    return { ...actions(composition), frames, formats };
   }
 }

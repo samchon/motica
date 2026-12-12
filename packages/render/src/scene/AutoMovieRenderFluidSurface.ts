@@ -36,9 +36,8 @@ export namespace AutoMovieRenderFluidSurface {
    * compatible owned buffers when available. A supplied shader can read
    * `aFlow` and `flowing`.
    *
-   * Structural passes swap this ordinary mesh's material. Its bounding sphere
-   * uses the supplied wet bounds; copied Float32 positions do not establish
-   * pixel equality with the numerical depth field.
+   * Each update puts the supplied wet bounds on the mesh for framing and
+   * culling. A dry surface stays hidden.
    */
   export function buildFluidSurfaceObject(
     props: IBuildFluidSurfaceObjectProps,

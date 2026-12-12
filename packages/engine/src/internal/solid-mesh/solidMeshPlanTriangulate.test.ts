@@ -1,7 +1,8 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieSolidMeshConstraints, IAutoMovieSolidMeshPlan } from "@automovie/interface";
+import type { IAutoMovieSolidMeshConstraints, IAutoMovieSolidMeshPlan } from "@automovie/interface";
 
 import { solidMeshPlanTriangulate } from "./solidMeshPlanTriangulate";
 
@@ -33,7 +34,7 @@ describe("solidMeshPlanTriangulate", () => {
       for (const scale of [1, 40]) {
         const label: string = `offset ${offset} scale ${scale}`;
         const { points, constraints } = annulus(offset);
-        const result: IAutoMovieResult<IAutoMovieSolidMeshPlan.IPlan> = solidMeshPlanTriangulate(
+        const result: IAutoMovieSolidMeshPlan.IResult = solidMeshPlanTriangulate(
           points,
           constraints,
           inside,
@@ -42,7 +43,7 @@ describe("solidMeshPlanTriangulate", () => {
           undefined,
           scale,
         );
-        assert(result.success, result.success ? label : `${label}: ${result.reason}`);
+        assert(result.success, result.success ? label : `${label}: ${readGeometryFailureReason(result)}`);
         // A strip between two n-gons has n + n triangles; the lifted charts tile the 1 x 2 pi annulus.
         assert.equal(result.value.triangles.length, 2 * n, `${label} triangles`);
         let total: number = 0;
@@ -66,19 +67,24 @@ describe("solidMeshPlanTriangulate", () => {
     const occupied: Set<string> = new Set();
     for (let a: number = 0; a < n; ++a) for (let b: number = n; b < 2 * n; ++b) occupied.add(`${a}/${b}`);
     const blocked: IAutoMovieSolidMeshPlan.IResult = solidMeshPlanTriangulate(points, constraints, inside, period, true, occupied);
-    assert.deepEqual(blocked, {
-      success: false,
-      type: "construction",
-      reason: "visibility left a kept boundary without an admitted component bridge",
-    });
+    assert.ok(!blocked.success);
+    assert.deepEqual(blocked.errors.map(({ type, reason }) => [type, reason]), [
+      ["construction", "visibility left a kept boundary without an admitted component bridge"],
+    ]);
   });
 
   test("refuses a constraint with a missing endpoint", () => {
-    const invalid: IAutoMovieResult<IAutoMovieSolidMeshPlan.IPlan> = solidMeshPlanTriangulate(
+    const constraint: IAutoMovieSolidMeshConstraints.ISegment = { a: 0, b: 1, turn: 0 };
+    const invalid: IAutoMovieSolidMeshPlan.IResult = solidMeshPlanTriangulate(
       new Map<number, readonly [number, number]>([[0, [0, 0]]]),
-      [{ a: 0, b: 1, turn: 0 }],
+      [constraint],
       (): boolean => true,
     );
-    assert.deepEqual(invalid, { success: false, type: "construction", reason: "constraint 0 has an unavailable endpoint or invalid turn" });
+    assert.ok(!invalid.success);
+    const fault: IAutoMovieSolidMeshPlan.IError = invalid.errors[0]!;
+    assert.equal(fault.type, "construction");
+    assert.equal(fault.path, "$input.constraints[0]");
+    assert.deepEqual(fault.value, constraint);
+    assert.equal(fault.reason, "constraint 0 has an unavailable endpoint or invalid turn");
   });
 });

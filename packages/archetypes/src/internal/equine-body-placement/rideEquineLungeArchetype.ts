@@ -3,23 +3,24 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineLunge } from "../../animals/AutoMovieArchetypeEquineLunge";
 import type { AutoMovieArchetypeEquineStanceCue } from "../../animals/AutoMovieArchetypeEquineStanceCue";
-import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import { AutoMovieArchetypeEquineStance } from "../../animals/AutoMovieArchetypeEquineStance";
+import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
-import { afterEquineStanceArchetype } from "../equine-footing/afterEquineStanceArchetype";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
-import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
-import { rideQuadruped } from "../quadruped-placement/rideQuadruped";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { ZERO } from "../world-axes/ZERO";
 import type { IEquineLungeSegment } from "./IEquineLungeSegment";
 import { endpointEquineLunge } from "./endpointEquineLunge";
@@ -34,15 +35,18 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
     D | AutoMovieArchetypeQuadrupedBody.Dimension
   >,
   params: AutoMovieArchetypeEquineLunge.IParams,
-): AutoMovieArchetypeRide.IRide<
-  Id,
-  D | AutoMovieArchetypeQuadrupedBody.Dimension
+): IAutoMovieResult<
+  AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
+  IAutoMovieArchetypeError,
+  AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension> | null
 > {
   type Ride = AutoMovieArchetypeRide.IRide<
     Id,
     D | AutoMovieArchetypeQuadrupedBody.Dimension
   >;
   const { centre, radius, bearing, reins, acceleration, turn, face } = params;
+  const warnings: IAutoMovieArchetypeError[] = [];
+  const errors: IAutoMovieArchetypeError[] = [];
   if (
     radius <= 0 ||
     acceleration <= 0 ||
@@ -51,39 +55,48 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
     reins.length === 0 ||
     reins.some((rein: AutoMovieArchetypeEquineLunge.IRein): boolean => rein.work.length === 0)
   )
-    refuseEquineLunge(
+    errors.push(refuseEquineLunge(
       animal.archetype,
       "params",
       params,
       "a lunge needs a positive radius, acceleration and turn, a nonnegative face and reins with works",
-    );
+    ));
   reins.forEach((rein: AutoMovieArchetypeEquineLunge.IRein, k: number): void => {
     if (k > 0 && reins[k - 1]!.side === rein.side)
-      refuseEquineLunge(
+      errors.push(refuseEquineLunge(
         animal.archetype,
         `reins[${k}].side`,
         rein.side,
         "consecutive reins change sides",
-      );
+      ));
   });
-  const species: AutoMovieArchetypeQuadruped.ISpecies =
-    speciesQuadrupedArchetype(animal);
+  const record: ReturnType<typeof admitQuadrupedRecord> = admitQuadrupedRecord(animal);
+  if (!record.success) return { ...record, errors: [...errors, ...record.errors] };
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  const species: AutoMovieArchetypeQuadruped.ISpecies = record.value.species;
   const withers: number | undefined = animal.dimensions.withersHeight;
   const half: number = halfTrackEquineLunge(animal.parts);
 
   // Each work's speed, admitted against the circle.
   const speeds: number[][] = reins.map((rein: AutoMovieArchetypeEquineLunge.IRein, k: number): number[] =>
     rein.work.map((work: AutoMovieArchetypeEquineLunge.IWork, w: number): number => {
-      const range: ReturnType<typeof rangeQuadrupedGaitArchetype> =
-        rangeQuadrupedGaitArchetype(species, work.gait, withers);
+      const measured = AutoMovieArchetypeQuadrupedGait.range(species, work.gait, withers);
+      warnings.push(...(measured.warnings ?? []));
+      if (!measured.success) {
+        errors.push(...measured.errors);
+        return 0;
+      }
+      const range: AutoMovieArchetypeQuadrupedGait.IRangeResult = measured.value;
       const speed: number = work.speed ?? (range.minimum + range.maximum) / 2;
-      if (work.laps <= 0 || speed < range.minimum || speed > range.maximum)
-        refuseEquineLunge(
+      if (work.laps <= 0 || speed < range.minimum || speed > range.maximum) {
+        errors.push(refuseEquineLunge(
           animal.archetype,
           `reins[${k}].work[${w}]`,
           work,
           `a work takes positive laps at a speed within the ${work.gait}'s admitted ${range.minimum} to ${range.maximum} m/s`,
-        );
+        ));
+        return speed;
+      }
       const least: number = Math.max(
         speed > range.minimum
           ? (half * speed) / (speed - range.minimum)
@@ -93,10 +106,11 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
           : Infinity,
       );
       if (radius < least)
-        throw new AutoMovieArchetypeRefusal({
+        errors.push(createArchetypeError({
           kind: "parameter",
           archetype: animal.archetype,
           axis: "radius",
+          path: "$input.radius",
           value: radius,
           feasible: {
             kind: "range",
@@ -106,10 +120,11 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
           },
           reason: `on a ${radius} m circle at ${speed} m/s the inside or outside hooves would leave the ${work.gait}'s admitted speeds`,
           fix: "Widen the circle, or take the work at a speed nearer the middle of its gait.",
-        });
+        }));
       return speed;
     }),
   );
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
 
   const segments: IEquineLungeSegment<
     Id,
@@ -122,7 +137,7 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
   };
   let film: number = 0;
   const faces: AutoMovieArchetypeRide.IRideInstant[] = [];
-  reins.forEach((rein: AutoMovieArchetypeEquineLunge.IRein, k: number): void => {
+  for (const [k, rein] of reins.entries()) {
     const sign: number = rein.side === "left" ? 1 : -1;
     function arc(length: number): number {
       return (sign * length * 180) / (Math.PI * radius);
@@ -160,7 +175,7 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
       cursor += 2 * Math.PI * radius * work.laps;
     });
     shift(0);
-    const going: Ride = rideQuadruped(animal, {
+    const ridden = AutoMovieArchetypeQuadruped.ride(animal, {
       start,
       time: film,
       cruise: Math.max(...speeds[k]!),
@@ -172,6 +187,12 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
       legs,
       speeds: marks,
     });
+    warnings.push(...(ridden.warnings ?? []));
+    if (!ridden.success) {
+      errors.push(...ridden.errors);
+      break;
+    }
+    const going: Ride = ridden.value;
     const halt: number = going.duration;
     const last: boolean = k === reins.length - 1;
     const settle: number = turn / 4;
@@ -196,13 +217,18 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
         hold: 0,
         exit: settle,
       });
-    segments.push({
-      from: film,
-      ride: afterEquineStanceArchetype(animal, going, cues),
-    });
-    faces.push({ time: halt + turn, label: `rein${k + 1}:face` });
+    const stance = AutoMovieArchetypeEquineStance.after(animal, going, cues);
+    warnings.push(...(stance.warnings ?? []));
+    segments.push({ from: film, ride: stance.value });
+    if (stance.value.duration >= halt + turn)
+      faces.push({ time: halt + turn, label: `rein${k + 1}:face` });
+    if (!stance.success) {
+      errors.push(...stance.errors);
+      film = stance.value.duration;
+      break;
+    }
     film = cues.at(-1)!.from + turn + cues.at(-1)!.hold + settle;
-    if (last) return;
+    if (last) break;
 
     // Two turns on the centre carry the root through the hooves' middle to its far side.
     const stopped: AutoMovieArchetypeRide.ISample<
@@ -236,7 +262,8 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
       z: root.z,
       heading: headingEquineLunge(stopped.placement) + 180,
     };
-  });
+  }
+  if (segments.length === 0) return { success: false, value: null, errors, warnings };
 
   const total: number = film;
   const nextRein: (t: number) => number =
@@ -278,7 +305,7 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
     .concat(faces)
     .sort((p: AutoMovieArchetypeRide.IRideInstant, q: AutoMovieArchetypeRide.IRideInstant): number => p.time - q.time);
   const first: Ride = segments[0]!.ride;
-  return {
+  const value: Ride = {
     plan: {
       ...first.plan,
       end: total,
@@ -299,4 +326,7 @@ export function rideEquineLungeArchetype<Id extends string, D extends string>(
       );
     },
   };
+  return errors.length === 0
+    ? { success: true, value, warnings }
+    : { success: false, value, errors, warnings };
 }

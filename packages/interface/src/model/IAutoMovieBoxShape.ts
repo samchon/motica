@@ -3,12 +3,24 @@ export interface IAutoMovieBoxShape {
   /** Discriminator. */
   type: "box";
 
-  /** Finite positive full size along local X, metres. */
+  /**
+   * Finite positive full size along local X, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Finite positive full size along local Y, metres. */
+  /**
+   * Finite positive full size along local Y, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
-  /** Finite positive full size along local Z, metres. */
+  /**
+   * Finite positive full size along local Z, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   depth: number;
 }

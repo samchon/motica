@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanVariationProfile,
-  IAutoMovieMotionHumanVariationProfiled,
 } from "@automovie/interface";
 
 import { prepareHumanVariationProfile } from "../seeded-variation/prepareHumanVariationProfile";
@@ -12,6 +11,6 @@ import { prepareHumanVariationProfile } from "../seeded-variation/prepareHumanVa
 export function variationProfile(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanVariationProfile,
-): IAutoMovieMotionHumanVariationProfiled {
+): ReturnType<typeof prepareHumanVariationProfile> {
   return prepareHumanVariationProfile(context.body, props);
 }

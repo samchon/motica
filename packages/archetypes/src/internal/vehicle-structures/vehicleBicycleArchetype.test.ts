@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeBicycle } from "../../vehicles/AutoMovieArchetypeBicycle";
 import { vehicleBicycleArchetype } from "./vehicleBicycleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number, expected: number, tolerance: number = 1e-9): void {
   assert.ok(Math.abs(actual - expected) < tolerance, `${actual} is not ${expected}`);
@@ -9,7 +10,7 @@ function near(actual: number, expected: number, tolerance: number = 1e-9): void 
 
 describe("vehicleBicycleArchetype", (): void => {
   // Midpoint draws: a 0.687 m wheel, a 72.5 degree head and a 47.5 mm offset.
-  const bicycle = AutoMovieArchetypeBicycle.create();
+  const bicycle = requireArchetypeFixture(AutoMovieArchetypeBicycle.create());
   const sheet = vehicleBicycleArchetype(bicycle);
 
   test("spans axle to axle with its root ahead of the rear axle", (): void => {

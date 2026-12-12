@@ -2,16 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { placePassageSearch } from "./placePassageSearch";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 // 12 m along the heading at 3 m/s, from (1, 2).
 const plan = (heading: number): AutoMovieArchetypeTrajectory.IPlan =>
-  AutoMovieArchetypeTrajectory.plan("cart", {
+  readArchetypeOperation(AutoMovieArchetypeTrajectory.plan("cart", {
     start: { x: 1, z: 2, heading },
     legs: [{ kind: "straight", length: 12 }],
     cruise: 3,
     startSpeed: 3,
     endSpeed: 3,
-  });
+  }));
 const close = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-12, `${what}: ${a} is not ${b}`);
 
 test("carries a body's outline to its planned place, turned by its heading and flattened to the ground", (): void => {

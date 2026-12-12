@@ -1,10 +1,13 @@
 import {
   AutoMovieEngineMotionHop,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
+  IAutoMovieMotionEntityPlan,
+  IAutoMovieMotionError,
   IAutoMovieMotionFixture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { conveyor as conveyorImplementation } from "../internal/entity-interaction/fixture-motion/conveyor";
@@ -35,7 +38,12 @@ export namespace AutoMovieMotionFixture {
     /** The cradle's revolute link, with its axis through both anchors. */
     hanger: Link;
 
-    /** The first turning angle in degrees, from -15 through 15. */
+    /**
+     * The first turning angle in degrees, from -15 through 15.
+     *
+     * @minimum -15
+     * @maximum 15
+     */
     start: number;
   }
 
@@ -48,13 +56,13 @@ export namespace AutoMovieMotionFixture {
    * holds the first and last turning angles outside the authored span.
    *
    * @param props The installed cradle and its release angle and clock.
-   * @returns The sway with `turn` cues in film seconds or a fixture refusal.
+   * @returns The sway with `turn` cues in film seconds, or a held cradle and its findings.
    * @see {@link swing} for the pendulum's clock and angle reader.
    * @see {@link https://github.com/google-deepmind/dm_control/blob/9a220fc061bdd180eaf318b02b2b27afeeebbab1/dm_control/suite/pendulum.xml#L16-L20 | dm_control's gravity-loaded hinge, Apache-2.0}
    */
   export function hammock<Link extends string>(
     props: IHammock<Link>,
-  ): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IResult<Link> {
     return hammockImplementation<Link>(props);
   }
 
@@ -73,6 +81,13 @@ export namespace AutoMovieMotionFixture {
     hop: Omit<AutoMovieEngineMotionHop.IProps, "direction" | "distance">;
   }
 
+  /** The spring motion or its available entry with fixture or hop findings. */
+  export type IPogoResult<Link extends string> =
+    IAutoMovieResult<IAutoMovieMotionEntityPlan<Link> | null, IPogoError>;
+
+  /** Binding and placement findings or the original spring kernel constraint. */
+  export type IPogoError = IAutoMovieMotionError | IAutoMovieEngineKernelError<AutoMovieEngineMotionHop.RefusalKind>;
+
   /**
    * Bounce a pogo stick repeatedly against one fixed ground point.
    *
@@ -82,17 +97,14 @@ export namespace AutoMovieMotionFixture {
    * touchdown, takeoff and apex uses the same film clock as the entity pose.
    *
    * @param props The stick rig, first touchdown and spring-mass settings.
-   * @returns The posed stick or the original hop or fixture refusal.
+   * @returns The posed stick, or the available entry with the original hop or fixture findings.
    * @see {@link AutoMovieEngineMotionHop.prepare} for the spring and flight phases.
    * @see {@link https://github.com/erincatto/box2d/blob/178495ba35695aefe9c321e569d2277f06db3b90/src/prismatic_joint.c | Box2D's axial spring and joint limits, MIT}
    * @see {@link https://github.com/ethz-adrl/towr/blob/d6c6787aba07302b44cb6e19b9356abdb34be594/towr/src/monoped_gait_generator.cc | TOWR's alternating support and flight, BSD-3-Clause}
    */
   export function pogo<Link extends string>(
     props: IPogo<Link>,
-  ):
-    | IAutoMovieMotionFixture.ISuccess<Link>
-    | IAutoMovieMotionFixture.IFailure
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionHop.RefusalKind> {
+  ): IPogoResult<Link> {
     return pogoImplementation<Link>(props);
   }
 
@@ -110,16 +122,14 @@ export namespace AutoMovieMotionFixture {
    * Escalator planning guide, section 5.4).
    *
    * @param props The fixture, its band, speed, direction and rails.
-   * @returns The running conveyor, or a refusal: a speed that is not positive
+   * @returns The running conveyor, or the installed pose with a refusal: a speed that is not positive
    *   or exceeds its bound, an incline past its kind's, a pitch that is not
    *   positive, a band link the rig lacks or that is not prismatic, rails that
    *   share a name, or a path with no loop.
    */
   export function conveyor<Link extends string>(
     props: IAutoMovieMotionFixture.IConveyorProps<Link>,
-  ):
-    | IAutoMovieMotionFixture.IConveyor<Link>
-    | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IConveyorResult<Link> {
     return conveyorImplementation<Link>(props);
   }
   /**
@@ -136,13 +146,13 @@ export namespace AutoMovieMotionFixture {
    * `turn<k>` instant at each turning point after the first.
    *
    * @param props The frame, its hanger, the pendulum and the pumping.
-   * @returns The plan, or a refusal: a hanger the rig lacks or that is not
+   * @returns The plan, or the installed pose with a refusal: a hanger the rig lacks or that is not
    *   revolute, a length that is not positive, a start at 60 degrees or more,
    *   or an increment outside `[0, 15)`, or more pumps than half swings.
    */
   export function swing<Link extends string>(
     props: IAutoMovieMotionFixture.ISwingProps<Link>,
-  ): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IResult<Link> {
     return swingImplementation<Link>(props);
   }
 
@@ -160,14 +170,14 @@ export namespace AutoMovieMotionFixture {
    *
    * @param props The installed fixture and the explicit release and push-off
    *   times in film seconds. An empty `pushes` list leaves the first end down.
-   * @returns The plan or a refusal. On `beam`, name a revolute link. On
+   * @returns The admitted rocks and their cues, with any refusal. On `beam`, name a revolute link. On
    *   `limit`, give a positive angle below 90 degrees whose positive and
    *   negative stops fit the joint. On `rock`, give a positive duration. On
    *   `pushes[index]`, leave at least one rock from the previous cue.
    */
   export function seesaw<Link extends string>(
     props: IAutoMovieMotionFixture.ISeesawProps<Link>,
-  ): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IResult<Link> {
     return seesawImplementation<Link>(props);
   }
 
@@ -183,7 +193,7 @@ export namespace AutoMovieMotionFixture {
    *
    * @param props The installed fixture, its continuous spindle, the angle
    *   profile in degrees and the release time in film seconds.
-   * @returns The plan or a refusal. On `spindle`, name a continuous link. On
+   * @returns The admitted spindle motion or held pose, with any refusal. On `spindle`, name a continuous link. On
    *   `release`, choose a film second within the push's span, including either
    *   endpoint.
    * @throws {Error} If `AutoMovieEngineMotionProfile.prepare` from
@@ -191,7 +201,7 @@ export namespace AutoMovieMotionFixture {
    */
   export function turntable<Link extends string>(
     props: IAutoMovieMotionFixture.ITurntableProps<Link>,
-  ): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IResult<Link> {
     return turntableImplementation<Link>(props);
   }
 
@@ -207,7 +217,7 @@ export namespace AutoMovieMotionFixture {
    * trip from 1.
    *
    * @param props The elevator, its landings, ride, doors and trips.
-   * @returns The plan, or a refusal: a car link the rig lacks or that is not
+   * @returns The completed trips or available landing pose, with any refusal: a car link the rig lacks or that is not
    *   prismatic, a door link that is neither prismatic nor revolute, a landing
    *   index outside the landings, a rated cap or door time that is not
    *   positive, or a trip that starts before the previous trip's doors are
@@ -215,7 +225,7 @@ export namespace AutoMovieMotionFixture {
    */
   export function elevator<Link extends string>(
     props: IAutoMovieMotionFixture.IElevatorProps<Link>,
-  ): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+  ): IAutoMovieMotionFixture.IResult<Link> {
     return elevatorImplementation<Link>(props);
   }
 }

@@ -1,6 +1,8 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieConstraintError,
+  IAutoMovieErrorRange,
   IAutoMovieMotionVehicle,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { vehiclePrepareAckermann } from "../internal/motion-vehicle/vehiclePrepareAckermann";
@@ -10,7 +12,6 @@ import { vehiclePrepareRate } from "../internal/motion-vehicle/vehiclePrepareRat
 import { vehiclePrepareSlip } from "../internal/motion-vehicle/vehiclePrepareSlip";
 import { vehiclePrepareTow } from "../internal/motion-vehicle/vehiclePrepareTow";
 import { vehiclePrepareTracked } from "../internal/motion-vehicle/vehiclePrepareTracked";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /**
  * Vehicle kinematics in closed form: Ackermann steering, each wheel's path
@@ -51,7 +52,7 @@ export namespace AutoMovieEngineMotionVehicle {
     >,
   ): (
     path: Pick<IAutoMovieMotionVehicle.IAckermann, "curvature" | "reverse">,
-  ) => IAutoMovieMotionVehicle.ISuccess | IAutoMovieMotionVehicle.IFailure {
+  ) => IAutoMovieResult<IAutoMovieMotionVehicle.ISteer, IRadiusError, null> {
     return vehiclePrepareAckermann(props);
   }
 
@@ -159,7 +160,11 @@ export namespace AutoMovieEngineMotionVehicle {
 
   /** A tracked vehicle on a curve. */
   export interface ITracked {
-    /** Between the belts' centrelines, metres, positive. */
+    /**
+     * Between the belts' centrelines, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     track: number;
 
     /** The path's curvature, one over metres, positive turning left. */
@@ -219,19 +224,35 @@ export namespace AutoMovieEngineMotionVehicle {
 
   /** A four-wheeled vehicle whose tyres slide. */
   export interface ISlip extends IAutoMovieMotionVehicle.IAckermann {
-    /** Metres per second along the path, positive. */
+    /**
+     * Metres per second along the path, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
     /** The path's acceleration along it, metres per second squared. */
     acceleration: number;
 
-    /** From the front axle to the centre of mass, metres, positive. */
+    /**
+     * From the front axle to the centre of mass, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     front: number;
 
-    /** The tyres' friction, dimensionless, positive. */
+    /**
+     * The tyres' friction, dimensionless, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     friction: number;
 
-    /** The slip angle a tyre's side force peaks at, degrees, positive. */
+    /**
+     * The slip angle a tyre's side force peaks at, degrees, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     peak: number;
 
     /** The body's angle from its path, degrees, positive nose left. */
@@ -259,8 +280,25 @@ export namespace AutoMovieEngineMotionVehicle {
     held: boolean;
   }
 
-  /** Why a slide is refused. */
-  export type SlipRefusal = "radius" | "friction" | "angle";
+  /** A path radius the rear axle cannot follow. */
+  export interface IRadiusError extends IAutoMovieConstraintError {
+    /** The limit that prevented steering. */
+    readonly cause: "radius";
+
+    /** Curvatures for which a turn centre exists on the rear axle. */
+    readonly feasible: IAutoMovieErrorRange;
+  }
+
+  /** A limit that prevents a vehicle from following an authored slide. */
+  export type ISlipError =
+    | IRadiusError
+    | (IAutoMovieConstraintError & {
+        /** The tire grip or longitudinal axle-velocity limit. */
+        readonly cause: "friction" | "angle";
+
+        /** A repair range when the measured input can resolve the finding. */
+        readonly feasible: IAutoMovieErrorRange | null;
+      });
 
   /**
    * Reads the steer and wheel speeds of a car drifting or skidding at a stated
@@ -277,7 +315,7 @@ export namespace AutoMovieEngineMotionVehicle {
    *
    * @param vehicle The vehicle and its tyres.
    * @returns A reader of the wheels by the path, the speed and the angle, or a
-   *   refusal: `radius` (axis `curvature`) as
+   *   list of findings: `radius` (path `curvature`) as
    *   `ackermann` refuses: widen the bend; `friction` (axis `speed`) under the
    *   bend's demand: slow into `feasible`; `angle` (axis `angle`) the steer
    *   cannot hold: use one in `feasible`.
@@ -292,9 +330,7 @@ export namespace AutoMovieEngineMotionVehicle {
       ISlip,
       "wheelbase" | "track" | "rear" | "front" | "friction" | "peak"
     >,
-  ) =>
-    | IAutoMovieMotionPreparationSuccess<ISlipResult>
-    | IAutoMovieEngineRefusal<SlipRefusal> {
+  ) => IAutoMovieResult<ISlipResult, ISlipError, null> {
     return vehiclePrepareSlip(vehicle);
   }
 }

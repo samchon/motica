@@ -105,8 +105,9 @@ export function prepareArticulatedRigReader<Bone extends string>(
       for (let k: number = at; k >= 0 && !needed[k]!; k = parents[k]!)
         needed[k] = true;
     }
-    return {
-      read: (
+    function read(joints?: readonly (ArticulatedRotation | undefined)[], root?: IAutoMovieTransform): readonly (IAutoMovieTransform | undefined)[];
+    function read(joints: readonly (ArticulatedRotation | undefined)[] | undefined, root: IAutoMovieTransform | undefined, travels: readonly (number | undefined)[], order: readonly number[]): IAutoMovieArticulatedRigReader.IScalarResult;
+    function read(
         joints: readonly (ArticulatedRotation | undefined)[] = [],
         root?: IAutoMovieTransform,
         ...given:
@@ -115,7 +116,7 @@ export function prepareArticulatedRigReader<Bone extends string>(
               travels: readonly (number | undefined)[],
               order: readonly number[],
             ]
-      ): readonly (IAutoMovieTransform | undefined)[] => {
+      ): readonly (IAutoMovieTransform | undefined)[] | IAutoMovieArticulatedRigReader.IScalarResult {
         const [travels = [], order = []] = given;
         for (let k: number = 0; k < joints.length; k++)
           if (
@@ -130,10 +131,15 @@ export function prepareArticulatedRigReader<Bone extends string>(
             throw new RangeError(
               `No one-axis articulated bone ${names[k] ?? k}`,
             );
-        const values: readonly (number | undefined)[] = resolveTravels(
+        const admitted: ReturnType<ITravels> = resolveTravels(
           travels,
           order,
         );
+        if (!admitted.success) {
+          if (given.length === 0) throw new RangeError(admitted.errors[0]!.reason);
+          return admitted;
+        }
+        const values: readonly (number | undefined)[] = admitted.value;
         const world: (IAutoMovieTransform | undefined)[] = [];
         const origin: IAutoMovieTransform =
           root === undefined
@@ -150,9 +156,9 @@ export function prepareArticulatedRigReader<Bone extends string>(
             node.parent === null ? origin : world[parents[k]!]!;
           world[k] = placeLink(k, parent, joints[k], values[k]);
         }
-        return world;
-      },
-    };
+        return given.length === 0 ? world : { ...admitted, value: world };
+    }
+    return { read };
   }
 
   function prepareSphericalPath(
@@ -173,7 +179,9 @@ export function prepareArticulatedRigReader<Bone extends string>(
       path.push(row);
       previous = row;
     }
-    const travel: readonly (number | undefined)[] = resolveTravels([], []);
+    const neutral: ReturnType<ITravels> = resolveTravels([], []);
+    if (!neutral.success) throw new RangeError(neutral.errors[0]!.reason);
+    const travel: readonly (number | undefined)[] = neutral.value;
     return (frame, angles) => {
       // The previously admitted parent already owns its normalized rotation.
       let placed: Pick<IAutoMovieTransform, "translation" | "rotation"> = {

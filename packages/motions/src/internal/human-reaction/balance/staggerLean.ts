@@ -12,7 +12,6 @@ import {
   prepareHumanFramePoint,
 } from "../../reference-frames/prepareHumanFramePoint";
 import type { StaggerBendAxis } from "./StaggerBendAxis";
-import { humanTimingSeconds } from "./humanTimingSeconds";
 import { STAGGER_PENDULUM } from "./stagger-bounds/STAGGER_PENDULUM";
 import { STAGGER_REACTION } from "./stagger-bounds/STAGGER_REACTION";
 import { STAGGER_TRANSFER } from "./stagger-bounds/STAGGER_TRANSFER";
@@ -66,8 +65,8 @@ export function staggerLean(
   })({ x: 0, y: 0, z: 1 });
   const across: IAutoMovieVector3 = { x: forward.z, y: 0, z: -forward.x };
   const length: number = STAGGER_PENDULUM * body.measure.hipHeight;
-  const onset: number = humanTimingSeconds(STAGGER_REACTION);
-  const rise: number = humanTimingSeconds(STAGGER_TRANSFER);
+  const onset: number = STAGGER_REACTION.seconds;
+  const rise: number = STAGGER_TRANSFER.seconds;
   const rolling: number =
     AutoMovieEngineVector3.dot(bend.roll, across) < 0 ? -1 : 1;
   const root: IAutoMovieVector3 = entry.posture.root;

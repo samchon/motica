@@ -129,7 +129,7 @@ export function triangulateRecoveryCameraPoint(
  */
 const PARALLEL_RAY_RESOLUTION: number = 16 * Number.EPSILON;
 
-/* A point at infinity has no triangulated position. */
+/** A point at infinity has no triangulated position. */
 // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
 function isInfinite(value: number): boolean {
   return Math.abs(value) === Infinity;

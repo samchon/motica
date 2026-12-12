@@ -7,6 +7,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { LONG_IMPLEMENT_DRAW_HEAD_WIDTH } from "./LONG_IMPLEMENT_DRAW_HEAD_WIDTH";
 import { MOP_PAD } from "./MOP_PAD";
 import { createMopArchetype } from "./createMopArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -27,7 +28,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("lays the pad on the ground and the shaft up to the drawn length", (): void => {
   for (const seed of [0, 1, 2]) {
-    const mop = createMopArchetype({}, seed);
+    const mop = requireArchetypeFixture(createMopArchetype({}, seed));
     const pad = archetypeExtent(mop, "y", ["head"]);
     close(pad.low, 0, `ground ${seed}`);
     close(pad.high, MOP_PAD, `pad ${seed}`);
@@ -40,7 +41,7 @@ test("lays the pad on the ground and the shaft up to the drawn length", (): void
 
 test("pushes with the upper hand at 0.73 and the lower at 0.53 of the clear shaft", (): void => {
   for (const seed of [0, 1]) {
-    const mop = createMopArchetype({}, seed);
+    const mop = requireArchetypeFixture(createMopArchetype({}, seed));
     const clear: number = figure(mop.dimensions, "length") - MOP_PAD;
     for (const [id, share] of [
       ["upperGrip", 0.73],

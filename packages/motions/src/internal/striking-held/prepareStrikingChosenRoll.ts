@@ -5,13 +5,16 @@ import type {
   IAutoMovieMotionHumanStrikingRoll,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanFreedomChoiceChosen } from "../contact-freedom/humanFreedomChoiceChosen";
+import type { IStrikingWristReach } from "./prepare-striking-wrist-reach/IStrikingWristReach";
 import { prepareStrikingReachMiss } from "./prepareStrikingReachMiss";
+import { prepareStrikingWristReach } from "./prepareStrikingWristReach";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Choose within the authored freedoms by physical fit. A named pose refusal
- * excludes its candidate.
+ * excludes its candidate, and so does a frame that stands the wrist beyond the
+ * straight arm, which `prepareReachableStrikingRoll` would refuse.
  */
 export function prepareStrikingChosenRoll(
   context: Pick<IAutoMovieMotionHumanActionContext, "body">,
@@ -20,6 +23,8 @@ export function prepareStrikingChosenRoll(
 ): (
   props: Omit<IAutoMovieMotionHumanStrikingRoll.IChoice, "back">,
 ) => IAutoMovieMotionHumanStrikingHeld.IHandFrame {
+  const wrist: ReturnType<typeof prepareStrikingWristReach> =
+    prepareStrikingWristReach(context, tool);
   const miss: ReturnType<typeof prepareStrikingReachMiss> = prepareStrikingReachMiss(
     context,
     tool,
@@ -39,9 +44,11 @@ export function prepareStrikingChosenRoll(
           try {
             const current: IAutoMovieMotionHumanPosture =
               typeof posture === "function" ? posture(posed) : posture;
+            const reach: IStrikingWristReach = wrist(posed, current);
+            if (reach.distance > reach.limit) return [Infinity];
             return [miss(posed, current)];
           } catch (error) {
-            if (error instanceof AutoMovieMotionHumanRefusal) return [Infinity];
+            if (isHumanMotionAbort(error)) return [Infinity];
             throw error;
           }
         },

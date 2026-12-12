@@ -1,15 +1,16 @@
 import {
   AutoMovieEngineMotionFlight,
   AutoMovieEngineMotionWing,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieEntity,
+  IAutoMovieErrorRange,
   IAutoMovieGaitTable,
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionLegged,
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieMotionTrajectory,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -108,36 +109,40 @@ export namespace AutoMovieMotionBird {
   }
 
   /** A rig or binding that cannot show the prepared wing motion. */
-  export interface IJointRefusal {
-    /** The discriminator. */
-    success: false;
-
+  export interface IJointError extends IAutoMovieConstraintError {
     /** Distinguishes wing binding refusals from wing and course refusals. */
-    type: "wing-joint";
+    readonly cause: "wing-joint";
 
     /** The faulty rig or binding field. */
-    axis: string;
-
-    /** The authored value at fault. */
-    value: unknown;
+    readonly axis: string;
 
     /** The allowed range, when the refusal concerns hinge travel. */
-    feasible: IAutoMovieMotionTrajectory.IRange | null;
-
-    /** The change needed to bind the wings. */
-    fix: string;
+    readonly feasible: IAutoMovieErrorRange | null;
   }
 
-  /** An admitted pose plan or the first refusal from binding or stroke preparation. */
-  export type IBindingResult<Link extends string> =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionWing.RefusalKind>
-    | IJointRefusal;
+  /** A named hinge, wing stroke or wingbeat clock finding. */
+  export type IBindingError =
+    | IAutoMovieEngineKernelError<AutoMovieEngineMotionWing.RefusalKind | "end">
+    | IJointError;
 
-  /** An admitted pose plan or the first refusal from the course or wings. */
-  export type IFlightResult<Link extends string> =
-    | IBindingResult<Link>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionFlight.RefusalKind>;
+  /** An admitted wing plan or an attempted course with the wings at rest. */
+  export type IBindingResult<Link extends string> = IAutoMovieResult<
+    IAutoMovieMotionEntityPlan<Link>,
+    IBindingError,
+    IAutoMovieMotionEntityPlan<Link> | null
+  >;
+
+  /** A finding from the course, the wing stroke, or its binding. */
+  export type IFlightError =
+    | IBindingError
+    | IAutoMovieEngineKernelError<AutoMovieEngineMotionFlight.RefusalKind>;
+
+  /** The attempted bird flight and its course or wing findings. */
+  export type IFlightResult<Link extends string> = IAutoMovieResult<
+    IAutoMovieMotionEntityPlan<Link>,
+    IFlightError,
+    IAutoMovieMotionEntityPlan<Link> | null
+  >;
 
   /**
    * Walk with alternating planted feet.
@@ -176,10 +181,9 @@ export namespace AutoMovieMotionBird {
    *
    * @param props The entity, wing law and rig links.
    * @param course The prepared course on the film clock.
-   * @returns The entity plan, a wing-kernel refusal, or a `wing-joint` refusal
-   *   for an inadmissible rig, a missing or shared hinge, a coupled or
-   *   interlocked wing binding, or a fold that lacks tucked travel or hangs
-   *   from the wrong shoulder. The full stroke must fit every binding's range.
+   * @returns The bound entity plan, or findings on the wing law and binding.
+   *   An admitted rig can display the course with its wings at rest when the
+   *   stroke cannot be bound.
    */
   export function bindWings<Link extends string>(
     props: IBindWings<Link>,
@@ -195,7 +199,8 @@ export namespace AutoMovieMotionBird {
    * Include any updraft climb in the course.
    *
    * @param props The bird, its wing motion and the course.
-   * @returns The pose plan or the first refusal from course or wing binding.
+   * @returns The admitted or attempted pose plan and any course or wing findings.
+   *   The value is null when the rig itself cannot display a pose.
    * @see https://doi.org/10.1242/jeb.150.1.171 for harmonic stroke.
    * @see https://doi.org/10.1242/jeb.000273 for intermittent timing.
    */

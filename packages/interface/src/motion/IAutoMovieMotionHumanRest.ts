@@ -10,8 +10,10 @@
  * - `side`: no goal; the arm hangs relaxed as the body under the rest holds it.
  * - `pocket`: the palm on the front pocket region of the same side's thigh,
  *   fingers down, as a hand slipped into a front pocket shows from outside.
- * - `hip`: the palm on the side of the pelvis midway between the hip region and
- *   the waist, fingers forward, elbow out (akimbo).
+ * - `hip`: the palm on the hip region, the side of the pelvis facing out and
+ *   up over the iliac crest, fingers forward and turned down from the crest,
+ *   thumb back round the waist, elbow out (akimbo). Each hand's turn is the
+ *   performer's own draw (`rest.hip.drop`), so people and hands differ.
  * - `crossed`: arms folded, the right forearm over and in front of the left.
  *   Each palm lies on the front of the other upper arm, fingers round its
  *   outside: the right palm down at the left elbow and the left palm as far up

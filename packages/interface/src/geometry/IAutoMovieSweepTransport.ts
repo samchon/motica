@@ -1,3 +1,6 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+
 /**
  * Reusable spine transport with writable control arrays and packed point,
  * tangent and frame queries.
@@ -39,6 +42,9 @@ export interface IAutoMovieSweepTransport {
    *   controls, a reversal or unavailable frame tangent.
    */
   update(): void;
+
+  /** Compile the current controls and report an unavailable chart or frame. */
+  updateChecked(): IAutoMovieResult<null, IAutoMovieGeometryError, null>;
 
   /**
    * Return the current control-polygon length in metres, used to scale the

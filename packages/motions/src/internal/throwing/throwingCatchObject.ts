@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanCourt } from "../../sport/AutoMovieMotionHumanCourt";
@@ -11,7 +10,7 @@ import type { AutoMovieMotionHumanThrowing } from "../../sport/AutoMovieMotionHu
  */
 export function throwingCatchObject(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanThrowing.ICatch>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanCourt.stageCatch> {
   return AutoMovieMotionHumanCourt.stageCatch({
     ...context,
     params: { ...context.params, hands: ["left", "right"] },

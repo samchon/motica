@@ -1,8 +1,8 @@
-import { AutoMovieEngineWind } from "@automovie/engine";
+import type { AutoMovieEngineWind } from "@automovie/engine";
 
 export interface IWorldHinge<Link extends string> {
   link: Link;
   branch: AutoMovieEngineWind.IBranch;
-  sign: number;
+  projection: number;
   path: string;
 }

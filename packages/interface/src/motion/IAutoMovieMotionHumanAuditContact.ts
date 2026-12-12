@@ -45,6 +45,9 @@ export namespace IAutoMovieMotionHumanAuditContact {
     /**
      * The part of the film's steps in which a socket skates faster than
      * `SPEED`, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
      */
     share: number;
 

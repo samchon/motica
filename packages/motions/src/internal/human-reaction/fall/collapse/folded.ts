@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPose,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
@@ -21,7 +20,7 @@ import { FOLD } from "./FOLD";
 export function folded(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCollapse.IParams>,
   phases: IAutoMovieMotionHumanPhases<CollapseInstant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof AutoMovieMotionHumanPose.keys<CollapseInstant>> {
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   function key(
     at: "knees" | "hands" | "down",

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrunk,
 } from "@automovie/interface";
 
@@ -11,7 +10,7 @@ import type { IShareReachKey } from "./IShareReachKey";
 export function prepareShareLean(
   context: IAutoMovieMotionHumanActionContext,
   keys: readonly IShareReachKey[],
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof AutoMovieMotionHumanTrunk.within> {
   const leans: readonly IAutoMovieMotionHumanTrunk.IWithinLean[] = keys.map(
     (key: IShareReachKey): IAutoMovieMotionHumanTrunk.IWithinLean => ({
       start: key.before,

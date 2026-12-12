@@ -4,11 +4,12 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { STAND_TOE_OUT } from "../../foot-support/STAND_TOE_OUT";
 import { prepareHumanFootOffset } from "../../jump/prepareHumanFootOffset";
 import { humanFrameTurn } from "../../reference-frames/humanFrameTurn";
@@ -18,6 +19,7 @@ import type { IHumanMountPlacePlace } from "./IHumanMountPlacePlace";
 import { hipFlexion } from "./hipFlexion";
 import { hipRange } from "./hipRange";
 import { humanMountSpan } from "./humanMountSpan";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A foot's end on a high seat.
@@ -43,7 +45,8 @@ export function HumanMountPlace(
   astride: boolean,
   tread: IAutoMovieVector3 | undefined,
   under: number,
-): IHumanMountPlacePlace {
+  filmTime: number,
+): IAutoMovieResult<IHumanMountPlacePlace, IAutoMovieMotionError, null> {
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const sign: number = side === "left" ? 1 : -1;
   const heading: number = yaw + sign * STAND_TOE_OUT;
@@ -70,7 +73,7 @@ export function HumanMountPlace(
       const flexion: number = hipFlexion(body, hip, ankle, bend, yaw, pitch);
       const most: number = hipRange(body, side);
       if (flexion > most)
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "reach",
           axis: "footrests",
           value: flexion,
@@ -82,12 +85,15 @@ export function HumanMountPlace(
           },
           reason: `the ${side} foot's rest asks the hip ${flexion.toFixed(1)} degrees of flexion from the seated pelvis, past its ${most.toFixed(1)}`,
           fix: 'sit back against the seat\'s backrest (`back: "lean"`), which opens the hip, or use a seat whose rest the leg reaches',
-        });
+        }, filmTime, tread);
       return {
-        foot: { ankle, bend, yaw: heading },
-        rests: true,
-        tread: true,
-        height: tread.y,
+        success: true,
+        value: {
+          foot: { ankle, bend, yaw: heading },
+          rests: true,
+          tread: true,
+          height: tread.y,
+        },
       };
     }
   }
@@ -99,16 +105,19 @@ export function HumanMountPlace(
     z: thigh[2] * m.thigh,
   });
   return {
-    foot: {
-      ankle: {
-        ...knee,
-        y: Math.max(under + m.ankleHeight, knee.y - m.shank),
+    success: true,
+    value: {
+      foot: {
+        ankle: {
+          ...knee,
+          y: Math.max(under + m.ankleHeight, knee.y - m.shank),
+        },
+        bend: knee,
+        yaw: heading,
       },
-      bend: knee,
-      yaw: heading,
+      rests: knee.y - m.shank <= under + m.ankleHeight,
+      tread: false,
+      height: under,
     },
-    rests: knee.y - m.shank <= under + m.ankleHeight,
-    tread: false,
-    height: under,
   };
 }

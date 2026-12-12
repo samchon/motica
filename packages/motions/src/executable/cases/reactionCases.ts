@@ -15,7 +15,7 @@ import { prepareHumanCollidersLowest } from "../../internal/collider-placement/b
 import { flinch } from "../../internal/human-reaction/contact-response/flinch";
 import { prepareStrikingRegion } from "../../internal/striking-body/prepareStrikingRegion";
 import { measureStrikingFistRadius } from "../../internal/striking-contact/measureStrikingFistRadius";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import { AutoMovieMotionHumanReaction } from "../../reaction/AutoMovieMotionHumanReaction";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
@@ -38,8 +38,12 @@ import { everydayVerdicts } from "./internal/everydayVerdicts";
  *   for the neck's duck), and each wrist before the face at the peak, within
  *   the cover's own reach of the face point (the forearm's radius, two fists
  *   and one hand).
- * - `reaction-stagger-back` and `reaction-stagger-side`: refused until the
- *   standalone template can stage a 1 m/s push from ahead and from the left.
+ * - `reaction-stagger-back` and `reaction-stagger-side`: a 1 m/s push from the
+ *   threat ahead and from the one at the left, caught by the stagger's
+ *   recovery steps; foot slip at most 5 mm, each planted foot within 5 mm of
+ *   the floor, the lowest point of the body's collision shapes never below the
+ *   floor by more than 10 mm (a swinging foot clears it), and the hips carried
+ *   away from the push along the floor by the end.
  * - `reaction-knockdown`: a knockdown from a blow ahead; the lowest point of the
  *   body's collision shapes never below the floor by more than 10 mm, the seat
  *   and the feet both within 10 mm of the floor as the seat lands, and the
@@ -146,13 +150,70 @@ export function* reactionCases(
       });
     }
 
-    for (const label of ["back", "side"])
-      out.push(
-        FamilyCaseKit.refused(
-          `reaction-stagger-${label}${suffix}`,
-          "The standalone stagger has no playable template for a directed push.",
-        ),
+    for (const [label, at] of [
+      ["back", threats[0]![1]],
+      ["side", threats[1]![1]],
+    ] as const) {
+      const name: string = `reaction-stagger-${label}${suffix}`;
+      const staged = FamilyCaseKit.attempt(out, name, () => {
+        const performance: IAutoMovieMotionHumanPerformance.IView = perform(
+          body,
+          AutoMovieMotionHumanChain.subject("a").play({
+            name: "stagger",
+            template: AutoMovieMotionHumanReaction.stagger,
+            params: {
+              target: { kind: "point", at, frame: "world" },
+              speed: STAGGER_SPEED,
+            },
+          }),
+        );
+        return {
+          performance,
+          caught: FamilyCaseKit.event(performance, "caught"),
+        };
+      });
+      if (staged === null) continue;
+      const { performance, caught } = staged;
+      const end: number = performance.end;
+      const bonesOf: ReturnType<typeof performance.bones> =
+        performance.bones("a");
+      let deepest: number = Infinity;
+      for (let t: number = 0; t <= end + 1e-9; t += 1 / 120)
+        deepest = Math.min(deepest, lowestOf(bonesOf(t)));
+      // The push's way along the floor: from the threat through the body.
+      const away: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
+        x: -at.x,
+        y: 0,
+        z: -at.z,
+      });
+      const hips = (t: number): IAutoMovieVector3 =>
+        bonesOf(t)[AutoMovieEngineBoneIndex.hips]!.worldPosition;
+      const carried: number = AutoMovieEngineVector3.dot(
+        AutoMovieEngineVector3.subtract(hips(end), hips(0)),
+        away,
       );
+      out.push({
+        name,
+        times: FamilyCaseKit.times(performance, 0.05, [[caught, "caught"]]),
+        performers: [FamilyCaseKit.figure(performance, man)],
+        targets: [{ at, radius: 0.04, color: 0xd04040 }],
+        verdicts: [
+          ...everydayVerdicts.standard(performance, "a", body),
+          planted(performance, body),
+          everydayVerdicts.within(
+            "deepest point below the floor",
+            Math.max(0, -deepest),
+            0.01,
+            "mm",
+          ),
+          {
+            name: "hips carried away from the push by the end",
+            passed: carried > 0,
+            detail: `${(carried * 1000).toFixed(1)} mm along the push`,
+          },
+        ],
+      });
+    }
 
     {
       const at: IAutoMovieVector3 = threats[0]![1];
@@ -230,6 +291,12 @@ const FLINCH_LEAN: number = 11.25 * 1.6;
 const FLINCH_SHIFT: number = 0.018 * 1.6;
 
 /*
+ * The push both stagger cases stage: the centre of mass's speed away from the
+ * threat, m/s.
+ */
+const STAGGER_SPEED: number = 1;
+
+/*
  * A planted foot stays on the floor: within 5 mm in its plant windows.
  */
 function planted(
@@ -253,7 +320,7 @@ function perform(
   body: IAutoMovieMotionHumanBody,
   chain: AutoMovieMotionHumanChain,
 ): IAutoMovieMotionHumanPerformance.IView {
-  return new AutoMovieMotionHumanPerformance({
+  return requireCapturePerformance({
     seed: "reaction",
     performers: [
       {

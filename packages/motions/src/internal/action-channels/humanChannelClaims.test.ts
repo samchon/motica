@@ -22,9 +22,10 @@ test("covers a named claim and every digit of a named hand, and nothing else", (
     ["rightThumb", false],
     ["rightMiddle", false],
     ["head", false],
-    ["trunkTurn", false],
+    ["trunkTurn", true],
   ];
   for (const [claim, covered] of cases)
     assert.equal(humanChannelClaims(claims, claim), covered, claim);
   assert.equal(humanChannelClaims([], "leftThumb"), false);
+  assert.equal(humanChannelClaims(["trunkTurn"], "trunk"), false);
 });

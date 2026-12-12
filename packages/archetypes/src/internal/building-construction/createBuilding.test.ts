@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { describe, test } from "vitest";
 import { qclose, vclose } from "@automovie/config";
 import {
@@ -51,37 +52,37 @@ function about(axis: [number, number, number], degrees: number): IAutoMovieTrans
 }
 
 test("admits an upright yawed unit-scale placement", (): void => {
-  const contribution = createBuilding(FACADE)(context(buildingFrame({ x: 1, y: 0, z: 2 }, about([0, 1, 0], 135))));
+  const contribution = requireArchetypeFixture(createBuilding(FACADE)(context(buildingFrame({ x: 1, y: 0, z: 2 }, about([0, 1, 0], 135)))));
   assert.equal(contribution.builtEnvironments?.[0]?.id, "house");
 });
 
 test("refuses a tilted or scaled placement", (): void => {
   const module = createBuilding(FACADE);
-  assert.throws(
-    () => module(context(buildingFrame({ x: 0, y: 0, z: 0 }, about([1, 0, 0], 5)))),
-    /^Error: building "house" requires an upright unit-scale placement$/,
-  );
-  assert.throws(
-    () => module(context({ ...buildingFrame({ x: 0, y: 0, z: 0 }), scale: { x: 1, y: 2, z: 1 } })),
-    /requires an upright unit-scale placement/,
-  );
+  const tilted = module(context(buildingFrame({ x: 0, y: 0, z: 0 }, about([1, 0, 0], 5))));
+  assert.ok(!tilted.success && tilted.value === null);
+  assert.match(tilted.errors[0]!.reason, /^building "house" requires an upright unit-scale placement$/);
+  const scaled = module(context({ ...buildingFrame({ x: 0, y: 0, z: 0 }), scale: { x: 1, y: 2, z: 1 } }));
+  assert.ok(!scaled.success && scaled.value === null);
+  assert.match(scaled.errors[0]!.reason, /requires an upright unit-scale placement/);
 });
 
 test("refuses an invalid plan when the module is created, before placement", (): void => {
-  assert.throws(() => createBuilding({ type: "levels", levels: [] }), /^Error: building\.levels is empty$/);
+  const result = createBuilding({ type: "levels", levels: [] })(context(buildingFrame({ x: 0, y: 0, z: 0 })));
+  assert.ok(!result.success && result.value === null);
+  assert.match(result.errors[0]!.reason, /^building\.levels is empty$/);
 });
 
 test("plans once and places the same plan at each placement", (): void => {
   const module = createBuilding(FACADE);
-  const here = module(context(buildingFrame({ x: 0, y: 0, z: 0 })));
-  const there = module(context(buildingFrame({ x: 5, y: 0, z: 0 })));
+  const here = requireArchetypeFixture(module(context(buildingFrame({ x: 0, y: 0, z: 0 }))));
+  const there = requireArchetypeFixture(module(context(buildingFrame({ x: 5, y: 0, z: 0 }))));
   assert.deepEqual(here.models, there.models);
 });
 
 describe("createBuilding door operations", (): void => {
   // Both hinge sides through one partition and both out to the yard, each with its own swing and window.
   const swings: Readonly<Record<string, number>> = { a: 90, b: 80, c: 60, d: 45 };
-  const environment: IAutoMovieEnvironment = createEnvironment({
+  const environment: IAutoMovieEnvironment = requireArchetypeFixture(createEnvironment({
     id: "doors",
     items: {
       house: {
@@ -105,7 +106,7 @@ describe("createBuilding door operations", (): void => {
         }),
       },
     },
-  });
+  }));
   const building: IAutoMovieBuiltEnvironment = environment.builtEnvironments[0]!;
   const doors: IAutoMovieBuiltOpening[] = building.openings.filter((opening) => opening.kind === "door");
 
@@ -157,8 +158,8 @@ describe("createBuilding door operations", (): void => {
 
   test("lowers each closed leaf where the same record without operations stages it", (): void => {
     const bare: IAutoMovieBuiltEnvironment = { ...building, openings: building.openings.map(({ operation: _, ...rest }) => rest) };
-    const lowered = AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(building).set!;
-    const reference = AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(bare).set!;
+    const lowered = requireArchetypeFixture(AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(building)).set!;
+    const reference = requireArchetypeFixture(AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(bare)).set!;
     for (const opening of doors) {
       const node: string = `${building.id}/${opening.fill!}`;
       const staged: IAutoMovieStageSetPiece = lowered.find((entry) => entry.node === node)!;

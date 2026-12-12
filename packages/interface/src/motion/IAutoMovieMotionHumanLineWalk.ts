@@ -34,6 +34,9 @@ export namespace IAutoMovieMotionHumanLineWalk {
     /**
      * How many steps, a whole number of at least 1; the fewest heel-to-toe
      * steps that reach `to` when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     steps?: number;
 
@@ -48,6 +51,8 @@ export namespace IAutoMovieMotionHumanLineWalk {
      * How far a rope or wire sags at its middle under the walker, metres, at
      * least 0; the line's footprints follow the sag. Refused when the tension
      * it needs exceeds the line's working load. Straight when absent.
+     *
+     * @minimum 0
      */
     sag?: number;
   }

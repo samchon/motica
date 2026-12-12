@@ -24,18 +24,24 @@ const network = (flow: string, root: string, valve: number | null = null): IAuto
   }) as unknown as IAutoMovieServiceNetwork;
 
 void test("follows a from-root system downstream and a to-root system upstream", (): void => {
-  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A"), system: "w" }), ["A", "B", "C"]);
-  assert.deepEqual(serviceSystemReach({ network: network("from-root", "B"), system: "w" }), ["B", "C"]);
-  assert.deepEqual(serviceSystemReach({ network: network("to-root", "C"), system: "w" }), ["A", "B", "C"]);
-  assert.deepEqual(serviceSystemReach({ network: network("to-root", "B"), system: "w" }), ["A", "B"]);
+  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A"), system: "w" }), { success: true, value: ["A", "B", "C"] });
+  assert.deepEqual(serviceSystemReach({ network: network("from-root", "B"), system: "w" }), { success: true, value: ["B", "C"] });
+  assert.deepEqual(serviceSystemReach({ network: network("to-root", "C"), system: "w" }), { success: true, value: ["A", "B", "C"] });
+  assert.deepEqual(serviceSystemReach({ network: network("to-root", "B"), system: "w" }), { success: true, value: ["A", "B"] });
 });
 
 void test("stops at a closed valve only when asked", (): void => {
-  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A", 0), system: "w" }), ["A", "B", "C"]);
-  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A", 0), system: "w", closedValvesBlock: true }), ["A", "B"]);
+  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A", 0), system: "w" }), { success: true, value: ["A", "B", "C"] });
+  assert.deepEqual(serviceSystemReach({ network: network("from-root", "A", 0), system: "w", closedValvesBlock: true }), { success: true, value: ["A", "B"] });
 });
 
 void test("reaches nothing from an undeclared root and refuses an unknown system", (): void => {
-  assert.deepEqual(serviceSystemReach({ network: network("from-root", "Z"), system: "w" }), []);
-  assert.throws(() => serviceSystemReach({ network: network("from-root", "A"), system: "x" }), /service network "n" has no system "x"/);
+  assert.deepEqual(serviceSystemReach({ network: network("from-root", "Z"), system: "w" }), { success: true, value: [] });
+  const result = serviceSystemReach({ network: network("from-root", "A"), system: "x" });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.deepEqual(
+    result.errors.map(({ kind, path, value, reason }) => [kind, path, value, reason]),
+    [["type", "$service.system", "x", 'service network "n" has no system "x"']],
+  );
 });

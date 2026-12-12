@@ -12,6 +12,9 @@ export interface IAutoMovieMeshCrossingOptions {
   /**
    * Finite dimensionless margin in [0, 0.5) applied to segment and triangle
    * interior coordinates. Omission uses zero.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 0.5
    */
   interiorTolerance?: number;
 

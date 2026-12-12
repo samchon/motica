@@ -7,7 +7,7 @@ import { createLaptop } from "./createLaptop";
 export function createLaptopArchetype(
   params: AutoMovieArchetypeLaptop.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLaptop.Affordance,
   AutoMovieArchetypeLaptop.Dimension
 > {

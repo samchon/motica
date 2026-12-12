@@ -13,6 +13,7 @@ import { PerspectiveCamera } from "three";
 
 import { planCaptureLayout } from "../capture-layout/planCaptureLayout";
 import { createCaptureFolderDouble } from "../test/render/capture/createCaptureFolderDouble";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 /**
  * `compareCaptureRounds` pairs this round's cells with an earlier round's,
@@ -81,6 +82,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
       success: true,
       file,
       hash: "h",
+      fileSha256: "0".repeat(64),
       backend: "gl",
       camera: null,
       repeat: null,
@@ -94,14 +96,14 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
       cause: "boom",
     };
   }
-  const budget = { longest: 4096, smallest: 16, reduction: "area" as const };
-  const layout = planCaptureLayout({
+  const budget = { longest: 4096, pixels: 4096 * 4096, smallest: 16, reduction: "area" as const };
+  const layout = requireVideoValue(planCaptureLayout({
     ...raster,
     count: 3,
     group: 3,
     captions: [],
     budget,
-  });
+  }));
   const earlier: Extract<IAutoMovieCaptureRecord, { state: "complete" }> = {
     state: "complete",
     subject: { name: "hero", durationSeconds: 4, fps: 1, ...raster },
@@ -146,7 +148,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
     tolerance: 0,
     budget,
     raster,
-  });
+  }).then(requireVideoValue);
   assert.deepEqual(result.entries.map((entry): [string, string | null, string | null] => [
       entry.state,
       entry.current,
@@ -209,7 +211,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
       tolerance: 0,
       budget,
       raster,
-    });
+    }).then(requireVideoValue);
     return entries.map(({ state }) => state);
   }
   assert.deepEqual([
@@ -242,7 +244,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
   const full = resolve();
   camera.setViewOffset(2, 2, 0, 0, 1, 2);
   const cropped = resolve();
-  const { projectionIdentity: _uncopied, ...legacy } = full;
+  const { projectionIdentity: _uncopied, ...unprojected } = full;
   async function byProjection(
     previous: string,
     current: string,
@@ -262,7 +264,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
       tolerance: 0,
       budget,
       raster,
-    });
+    }).then(requireVideoValue);
     return entries.map(({ state }) => state);
   }
   const exact: string = JSON.stringify(full);
@@ -272,7 +274,7 @@ test("pairs, measures and sheets two rounds, keeping unmatched cells and distinc
   assert.deepEqual(await byProjection(exact, JSON.stringify(cropped)),
     ["unmatched"],
   );
-  assert.deepEqual(await byProjection(JSON.stringify(legacy), exact),
+  assert.deepEqual(await byProjection(JSON.stringify(unprojected), exact),
     ["unmatched"],
   );
 });

@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -17,10 +19,14 @@ import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidV
 export function createConstructionWidthsTurn(
   curve: IAutoMovieConstructionWidths.ITraced,
   p: IAutoMovieSolidIntersection.IPoint,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const face: IAutoMovieSolidSurface = curve.host.faces[p.face]!;
-  const h: IAutoMovieSolidSurface.IJet = face.jet(p.y, p.theta);
-  const q: IAutoMovieSolidSurface.IJet = curve.part.jet(p.s, p.phi);
+  const host = face.jet(p.y, p.theta);
+  if (!host.success) return host;
+  const part = curve.part.jet(p.s, p.phi);
+  if (!part.success) return part;
+  const h = host.value;
+  const q = part.value;
   const nh: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.scale(
     AutoMovieEngineSolidVector.cross(h.u, h.v),
     face.orientation,
@@ -30,5 +36,5 @@ export function createConstructionWidthsTurn(
     curve.part.orientation * (curve.diff ? -1 : 1),
   );
   const c: number = AutoMovieEngineSolidVector.dot(nh, np) / (AutoMovieEngineSolidVector.norm(nh) * AutoMovieEngineSolidVector.norm(np));
-  return Math.acos(Math.max(-1, Math.min(1, c)));
+  return { success: true, value: Math.acos(Math.max(-1, Math.min(1, c))) };
 }

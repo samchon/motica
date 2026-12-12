@@ -37,9 +37,7 @@ export namespace AutoMovieEngineConstructionSharedLoop {
     part: IAutoMovieSolidSurface,
     host: IAutoMovieSolidAtlas,
     face: number,
-  ):
-    | IAutoMovieConstructionSharedLoop.IPrepared
-    | IAutoMovieConstructionSharedLoop.IRefusal {
+  ): IAutoMovieConstructionSharedLoop.IResult {
     return createConstructionSharedLoop(node, part, host, face);
   }
 }

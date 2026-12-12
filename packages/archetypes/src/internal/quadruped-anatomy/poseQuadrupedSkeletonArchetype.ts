@@ -10,6 +10,8 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { emitApplyQuadrupedCarrierPose } from "../quadruped-placement/emitApplyQuadrupedCarrierPose";
 import type { QuadrupedSkeletonRotation } from "./QuadrupedSkeletonRotation";
 import { prepareOfQuadrupedSkeletonArchetype } from "./prepareOfQuadrupedSkeletonArchetype";
+import { prepareQuadrupedRigOrder } from "./prepareQuadrupedRigOrder";
+import type { IQuadrupedRigOrder } from "./IQuadrupedRigOrder";
 
 /**
  * Pose an animal's real links and explicitly attached parts/contacts by generic
@@ -27,10 +29,12 @@ export function poseQuadrupedSkeletonArchetype<Id extends string, Dimension exte
   const reader: IAutoMovieArticulatedRigReader<AutoMovieArchetypeQuadrupedBody.Bone> =
     AutoMovieEngineKinematics.prepareArticulatedRig(rig);
   const whole: IAutoMovieArticulatedRigReader.IDemand = reader.demand();
+  // The reader lists its links in its own order; the carriers read them at the skeleton's places.
+  const order: IQuadrupedRigOrder = prepareQuadrupedRigOrder(reader.bones);
   return emitApplyQuadrupedCarrierPose(
     animal,
-    whole.read(),
-    whole.read(joints, root),
+    order.skeleton(whole.read()),
+    order.skeleton(whole.read(order.reader(joints), root)),
     parts,
     contacts,
   );

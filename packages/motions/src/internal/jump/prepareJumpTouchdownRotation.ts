@@ -4,15 +4,17 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanPostureRotation,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFlight,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
 import { HUMAN_MOTION_AUDIT_LIMITS } from "../human-motion-verdict/HUMAN_MOTION_AUDIT_LIMITS";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { humanFrameTurn } from "../reference-frames/humanFrameTurn";
 import type { IJumpLandingLanding } from "./IJumpLandingLanding";
 
@@ -24,6 +26,7 @@ import type { IJumpLandingLanding } from "./IJumpLandingLanding";
  * Parameter centre: The planned touchdown COM in world metres.
  * Parameter headingChange: Signed degrees from flight heading to landing heading.
  * Parameter subject: The performer, for a located refusal.
+ * Parameter filmTime: The touchdown instant in film seconds, when placed.
  * Returns: The terminal target and its check on the returned rotation.
  */
 export function prepareJumpTouchdownRotation(
@@ -32,6 +35,7 @@ export function prepareJumpTouchdownRotation(
   centre: IAutoMovieVector3,
   headingChange: number,
   subject: string,
+  filmTime?: number,
 ): IAutoMovieMotionHumanFlight.ITouchdown {
   const turn: IAutoMovieQuaternion = humanFrameTurn(headingChange);
   let radius: number = AutoMovieEngineVector3.length(
@@ -64,7 +68,9 @@ export function prepareJumpTouchdownRotation(
   return {
     turnedLanding: headingChange !== 0,
     angularTolerance,
-    check: (actual: IAutoMovieHumanPostureRotation): void => {
+    check(
+      actual: IAutoMovieHumanPostureRotation,
+    ): IAutoMovieResult<IAutoMovieHumanPostureRotation, IAutoMovieMotionError, null> {
       const angle: number = AutoMovieEngineQuaternion.angle(actual.turn, turn);
       const pivotDelta: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
         actual.about,
@@ -79,16 +85,20 @@ export function prepareJumpTouchdownRotation(
       const displacement: number =
         pivotDrift + 2 * radius * Math.sin(angle / 2);
       if (displacement > limit)
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "reach",
-          axis: "turns",
-          value: displacement,
-          reason:
-            "the flight's terminal rotation cannot meet its planted landing within the continuity limit",
-          fix: "choose a compatible flight and landing outcome",
-          performer: subject,
-          act: "jump",
-        });
+        return refuseHumanMotion(
+          {
+            kind: "reach",
+            axis: "turns",
+            value: displacement,
+            reason:
+              "the flight's terminal rotation cannot meet its planted landing within the continuity limit",
+            fix: "choose a compatible flight and landing outcome",
+            performer: subject,
+            act: "jump",
+          },
+          filmTime,
+        );
+      return { success: true, value: actual };
     },
   };
 }

@@ -2,15 +2,16 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { UP } from "../world-axes/UP";
 import { createSwimFinArchetype } from "./createSwimFinArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createSwimFinArchetype", (): void => {
   test("extends the drawn blade from the foot pocket's toe", (): void => {
-    const model: ReturnType<typeof createSwimFinArchetype> = createSwimFinArchetype({}, 31);
+    const model: Extract<ReturnType<typeof createSwimFinArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(createSwimFinArchetype({}, 31));
     const { width, length, mass }: typeof model.dimensions = model.dimensions;
     assert.ok(
       width !== undefined && length !== undefined && mass !== undefined,

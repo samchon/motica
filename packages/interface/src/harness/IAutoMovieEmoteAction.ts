@@ -18,6 +18,11 @@ export interface IAutoMovieEmoteAction extends IAutoMovieActionBase {
   /** Named expression preset applied by the action. */
   preset: AutoMovieExpressionPreset;
 
-  /** Expression strength in `[0, 1]`, where `1` is the full preset. */
+  /**
+   * Expression strength in `[0, 1]`, where `1` is the full preset.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   intensity: number;
 }

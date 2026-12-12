@@ -16,5 +16,5 @@ export function builtEnvironmentTestRefusalPaths(
   });
   return validation.success === true
     ? []
-    : validation.violations.map((violation) => violation.path);
+    : validation.errors.map((violation) => violation.path);
 }

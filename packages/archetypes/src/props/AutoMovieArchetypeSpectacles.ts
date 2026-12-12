@@ -15,8 +15,8 @@ export namespace AutoMovieArchetypeSpectacles {
    *   admitted by the bands. The default ID is `wearable`.
    * @param seed Numeric seed for omitted values. Omit it for a front 0.122
    *   metres across and 0.041 metres high with 0.15 metre temple depth.
-   * @returns The front, two temples and their two contact frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -24,7 +24,7 @@ export namespace AutoMovieArchetypeSpectacles {
       "id" | "width" | "depth" | "height" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSpectacles.Affordance,
     AutoMovieArchetypeSpectacles.Dimension
   > {

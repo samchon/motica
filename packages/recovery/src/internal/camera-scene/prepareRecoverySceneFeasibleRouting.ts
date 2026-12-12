@@ -1,8 +1,10 @@
 import type {
   IAutoMovieRecoveryCameraSceneBudget,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryFeasibleJointOptions,
   IAutoMovieRecoverySceneFeasibleRouting,
   IAutoMovieRecoverySceneWork,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { spendRecoverySceneWork } from "./spendRecoverySceneWork";
@@ -12,10 +14,12 @@ export function prepareRecoverySceneFeasibleRouting(
   budget: IAutoMovieRecoveryCameraSceneBudget,
   options: IAutoMovieRecoveryFeasibleJointOptions,
   work: IAutoMovieRecoverySceneWork,
-): IAutoMovieRecoverySceneFeasibleRouting {
+): IAutoMovieResult<IAutoMovieRecoverySceneFeasibleRouting, IAutoMovieRecoveryError.ISceneBudget, null> {
   if (budget.maxResidentLinearEntries <= 64)
     throw new Error("camera-scene-feasible: fixed routing retention required");
-  spendRecoverySceneWork(work, budget, "linearWork", 256);
+  const charged: ReturnType<typeof spendRecoverySceneWork> =
+    spendRecoverySceneWork(work, budget, "linearWork", 256);
+  if (!charged.success) return charged;
   const declared: IAutoMovieRecoveryCameraSceneBudget = {
     maxPixels: budget.maxPixels,
     maxDescriptorPairs: budget.maxDescriptorPairs,
@@ -70,5 +74,5 @@ export function prepareRecoverySceneFeasibleRouting(
     feasible.maxResidentLinearEntries,
     execution.maxResidentLinearEntries,
   );
-  return { declared, execution, feasible };
+  return { success: true, value: { declared, execution, feasible } };
 }

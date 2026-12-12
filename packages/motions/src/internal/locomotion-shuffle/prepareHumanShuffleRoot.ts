@@ -10,14 +10,15 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedRoot,
   IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_POSTURE_KNEE } from "../body-kinematics/HUMAN_POSTURE_KNEE";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanFootHeadingPitch } from "../foot-support/humanFootHeadingPitch";
@@ -32,6 +33,7 @@ import type { IHumanShuffle } from "./IHumanShuffle";
 import type { IHumanShuffleFootWindows } from "./IHumanShuffleFootWindows";
 import type { IHumanShuffleSpan } from "./IHumanShuffleSpan";
 import type { IFoot } from "./prepare-human-shuffle-root/IFoot";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Prepare the shuffle root over both ankles.
@@ -47,7 +49,7 @@ export function prepareHumanShuffleRoot(
   legs: readonly IAutoMovieMotionHumanPreparedLimb[],
   feetWindows: readonly IHumanShuffleFootWindows[],
   ranged?: readonly IAutoMovieMotionHumanPreparedLimb[],
-): IAutoMovieMotionHumanPreparedRoot {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedRoot, IAutoMovieMotionError, null> {
   const times: readonly number[] = [
     shuffle.lift,
     ...legs.flatMap(
@@ -120,85 +122,85 @@ export function prepareHumanShuffleRoot(
     context.body,
   );
   const dorsal: number = AutoMovieEngineAnkleDorsiflexion.unloaded - WALK_LEG_ANKLE;
-  const position: IAutoMovieMotionHumanPreparedCurve = prepareHumanCurve({
-    type: "vector",
-    keys: times.map(
-      (time: number, i: number): AutoMovieEngineMotionKeyCurve.IVectorKey => {
-        const ankles: IAutoMovieVector3[] = feet.map(
-          ({ ankle }: IFoot): IAutoMovieVector3 => ankle(time),
-        );
-        const nominal: readonly IAutoMovieVector3[] = ranged === undefined
-          ? ankles
-          : feet.map(({ nominal }: IFoot): IAutoMovieVector3 => nominal(time));
-        const root: IAutoMovieVector3 = feet.reduce(
-          (
-            previous: IAutoMovieVector3,
-            { entered }: IFoot,
-            j: number,
-          ): IAutoMovieVector3 =>
-            AutoMovieEngineVector3.addScaled(
-              previous,
-              AutoMovieEngineVector3.horizontal(
-                AutoMovieEngineVector3.subtract(nominal[j]!, entered),
-              ),
-              0.5,
-            ),
-          posture.root,
-        );
-        let y: number = root.y;
-        if (i !== 0) {
-          const place: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
-            AutoMovieEngineRigidTransform.preparePoint({
-              position: root,
-              rotation: heading(time),
-            });
-          let drop: number = -Infinity;
-          const ranged: ((height: number) => number)[] = [];
-          for (const [j, { side, rotation, unloaded }] of feet.entries()) {
-            const hip: IAutoMovieVector3 = place(hipOffsets[side]);
-            const ankle: IAutoMovieVector3 = ankles[j]!;
-            const needed: number = short(hip, ankle);
-            if (needed === -Infinity)
-              throw new AutoMovieMotionHumanRefusal({
-                kind: "reach",
-                axis: "travel",
-                value: shuffle.travel,
-                reason: `the ${side} ankle lies beyond its hip's horizontal reach at ${time} s`,
-                fix: "take shorter steps",
-              });
-            drop = Math.max(drop, needed);
-            if (unloaded(time)) {
-              const { heading, pitch } = humanFootHeadingPitch(rotation(time));
-              const lean: ReturnType<typeof leanOf> = leanOf(heading);
-              ranged.push((height: number): number =>
-                pitch + lean({ ...hip, y: hip.y + height - root.y }, ankle),
-              );
-            }
-          }
-          y -= Math.max(0, drop);
-          const highest: number = root.y - drop;
-          if (highest > y && ranged.some((test): boolean => test(y) > dorsal)) {
-            function excess(height: number): number {
-              return Math.max(...ranged.map((test): number => test(height))) - dorsal;
-            }
-            y = excess(highest) >= 0
-              ? highest
-              : AutoMovieEngineMath.bracketedRoot(excess, y, highest, AutoMovieEngineFilmTolerance.REFINEMENT);
-          }
+  const keys: AutoMovieEngineMotionKeyCurve.IVectorKey[] = [];
+  for (const [i, time] of times.entries()) {
+    const ankles: IAutoMovieVector3[] = feet.map(
+      ({ ankle }: IFoot): IAutoMovieVector3 => ankle(time),
+    );
+    const nominal: readonly IAutoMovieVector3[] = ranged === undefined
+      ? ankles
+      : feet.map(({ nominal }: IFoot): IAutoMovieVector3 => nominal(time));
+    const root: IAutoMovieVector3 = feet.reduce(
+      (
+        previous: IAutoMovieVector3,
+        { entered }: IFoot,
+        j: number,
+      ): IAutoMovieVector3 =>
+        AutoMovieEngineVector3.addScaled(
+          previous,
+          AutoMovieEngineVector3.horizontal(
+            AutoMovieEngineVector3.subtract(nominal[j]!, entered),
+          ),
+          0.5,
+        ),
+      posture.root,
+    );
+    let y: number = root.y;
+    if (i !== 0) {
+      const place: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
+        AutoMovieEngineRigidTransform.preparePoint({
+          position: root,
+          rotation: heading(time),
+        });
+      let drop: number = -Infinity;
+      const ranged: ((height: number) => number)[] = [];
+      for (const [j, { side, rotation, unloaded }] of feet.entries()) {
+        const hip: IAutoMovieVector3 = place(hipOffsets[side]);
+        const ankle: IAutoMovieVector3 = ankles[j]!;
+        const needed: number = short(hip, ankle);
+        if (needed === -Infinity)
+          return humanValidationFailure(context, [{
+            kind: "reach",
+            axis: "travel",
+            value: shuffle.travel,
+            reason: `the ${side} ankle lies beyond its hip's horizontal reach at ${time} s`,
+            fix: "take shorter steps",
+          }], time, ankle);
+        drop = Math.max(drop, needed);
+        if (unloaded(time)) {
+          const { heading, pitch } = humanFootHeadingPitch(rotation(time));
+          const lean: ReturnType<typeof leanOf> = leanOf(heading);
+          ranged.push((height: number): number =>
+            pitch + lean({ ...hip, y: hip.y + height - root.y }, ankle),
+          );
         }
-        return {
-          type: i === 0 || i === times.length - 1 ? "stop" : "pass",
-          time,
-          value: { ...root, y },
-        };
-      },
-    ),
-  });
+      }
+      y -= Math.max(0, drop);
+      const highest: number = root.y - drop;
+      if (highest > y && ranged.some((test): boolean => test(y) > dorsal)) {
+        function excess(height: number): number {
+          return Math.max(...ranged.map((test): number => test(height))) - dorsal;
+        }
+        y = excess(highest) >= 0
+          ? highest
+          : AutoMovieEngineMath.bracketedRoot(excess, y, highest, AutoMovieEngineFilmTolerance.REFINEMENT);
+      }
+    }
+    keys.push({
+      type: i === 0 || i === times.length - 1 ? "stop" : "pass",
+      time,
+      value: { ...root, y },
+    });
+  }
+  const position: IAutoMovieMotionHumanPreparedCurve = prepareHumanCurve({ type: "vector", keys });
   return {
-    type: "root",
-    start: shuffle.lift,
-    end: shuffle.end,
-    position,
-    rotation,
+    success: true,
+    value: {
+      type: "root",
+      start: shuffle.lift,
+      end: shuffle.end,
+      position,
+      rotation,
+    },
   };
 }

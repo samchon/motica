@@ -145,8 +145,21 @@ export class AutoMovieEnginePhysicsCache {
   }
 
   /**
-   * Prepare one displayed body's reads over a finished, fixed cache.
-   * @internal
+   * Prepare one body's reads over a finished cache, for a reader that takes
+   * many seconds of one body, such as a playback of its performer.
+   *
+   * Each read returns what `at(t).bodies[id]` returns: a cached instant's
+   * record exactly, and between records each segment's velocity-consistent
+   * cubic, or its chord over a contact or after an impulse. The contact and
+   * impulse breaks are indexed once per cache, each segment's break once per
+   * reader, and the curves of one interval are reused while reads stay in it.
+   * The cache must take no further writes once a reader is prepared.
+   *
+   * Rejects, when read, out-of-film time, an empty cache, and a bracketing
+   * frame that lacks the body or one of its segments.
+   *
+   * @param id The body's id in the cache's frames.
+   * @returns The body's segment states by local film second.
    */
   public prepareCompletedBodyAt(
     id: string,
@@ -208,12 +221,22 @@ export class AutoMovieEnginePhysicsCache {
   }
 
   /**
-   * Prepare fixed ownership histories once their native run has finished.
-   * @internal
+   * Prepare `ownershipAt` over a finished cache, for a reader that takes many
+   * seconds: each read returns what `ownershipAt` returns, but each segment's
+   * ownership history is indexed once and a read finds its event by binary
+   * search. The cache must take no further ownership events once a reader is
+   * prepared.
+   *
+   * Rejects, when read, a second outside the film and a body and bone with no
+   * ownership event at or before it.
+   *
+   * @returns The recorded native authority by body, bone and local film
+   *   second.
    */
-  public prepareCompletedOwnership(): ReturnType<
-    typeof prepareCompletedPhysicalOwnership
-  > {
+  public prepareCompletedOwnership(): (
+    body: string,
+    bone: string,
+  ) => (t: number) => IAutoMoviePhysicalOwnershipEvent["kind"] {
     return prepareCompletedPhysicalOwnership(this.ownership, this.end);
   }
 }

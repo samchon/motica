@@ -21,7 +21,11 @@ export namespace AutoMovieArchetypeQuadrupedEntity {
    *
    * - **Rig:** the animal's bars as typed links (`AutoMovieQuadrupedLink`), the
    *   trunk the root, each joint as the skeleton reads it
-   *   (`AutoMovieArchetypeQuadrupedSkeleton.prepareOf`). A pose's `root` places the
+   *   (`AutoMovieArchetypeQuadrupedSkeleton.prepareOf`), within its
+   *   anatomical range. The tail is its three caudal links, `tail`,
+   *   `tailMiddle` and `tailTip`, so a curl shares its turn among their
+   *   joints. The face bones (jaw, lip, ears), which the link vocabulary
+   *   does not name, ride the head rigidly. A pose's `root` places the
    *   model's origin, so a trajectory's placement poses the animal standing on it.
    * - **Effectors:** one per limb, its id the limb's (`leftFore`, `rightFore`,
    *   `leftHind`, `rightHind`, the gait table's limbs), of the species' foot
@@ -38,12 +42,15 @@ export namespace AutoMovieArchetypeQuadrupedEntity {
    *   roots in place.
    * - **Sites and slots:** the animal's contacts as the engine lowers a model's
    *   affordances (`AutoMovieEngineEntity.fromModel`), each carried by the link
-   *   it rides: a contact the species nods with the head
-   *   (`ISpecies.noddingContacts`) rides the head, every other contact the
-   *   trunk, at the frame it has at rest.
+   *   it rides in every ride of the animal: a contact the species' head carries
+   *   (`ISpecies.headedContacts`) rides the head, another it nods
+   *   (`ISpecies.noddingContacts`) the neck, every other contact the trunk, at
+   *   the frame it has at rest.
    * - **Bodies:** one per link that draws a part. Each bar's link carries its own
-   *   bar and the accessories that ride it, the nodding tack on the head and
-   *   the rest on the trunk, so `AutoMovieEngineEntity.draw` moves every part
+   *   bar and the accessories that ride it: the tack the head carries
+   *   (`ISpecies.headed`) on the head, the other nodding tack on the neck, the
+   *   tack the species quarters (`ISpecies.quartered`) on the hindquarters and
+   *   the rest on the trunk, so `AutoMovieEngineEntity.prepareDraw` moves every part
    *   with its link. A link's mass is the sum of its parts' masses as the
    *   producer distributed the animal's (`AutoMovieArchetype.masses`, the
    *   species' cited segment shares where it has them, else by volume), so the
@@ -53,7 +60,7 @@ export namespace AutoMovieArchetypeQuadrupedEntity {
    * @param options Additional supports a posture reader will use.
    * @returns The admitted entity, with the animal's id and the `quadruped`
    *   profile.
-   * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's.
+   * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's.
    * @throws {RangeError} For a missing or malformed bar, as the skeleton's
    *   reader refuses it.
    */

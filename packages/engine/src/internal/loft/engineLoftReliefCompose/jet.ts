@@ -1,7 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
   IAutoMovieLoftSurfaceJet,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../../geometry/AutoMovieEngineSolidVector";
@@ -11,24 +13,28 @@ import { jet as reliefJet } from "../engineLoftRelief/jet";
 
 /** Add every relief's displacement jet to a surface jet in place. */
 export function jet(
-  value: IAutoMovieLoftSurfaceJet,
+  target: IAutoMovieLoftSurfaceJet,
   reliefs: readonly IAutoMovieLoftRelief[],
   s: number,
   t: number,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  if (reliefs.length === 0) return { success: true, value: null };
+  const value: IAutoMovieLoftSurfaceJet = { ...target };
   for (const relief of reliefs) {
     const h: number[] = reliefJet(relief, s, t);
     if (h.every((x: number): boolean => x === 0)) continue;
     if (relief.bearing !== undefined) {
       // A direction field varies along the station as well: the product rule over `h e` with every partial of `e`.
-      const [e, es, et, ess, est, ett] = bearing(relief, s, t) as [
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-      ];
+      const field: ReturnType<typeof bearing> = bearing(relief, s, t);
+      if (!field.success) return field;
+      const {
+        direction: e,
+        station: es,
+        phase: et,
+        stationSecond: ess,
+        stationPhase: est,
+        phaseSecond: ett,
+      } = field.value;
       value.p = AutoMovieEngineSolidVector.sum(value.p, AutoMovieEngineSolidVector.scale(e, h[0]!));
       value.s = AutoMovieEngineSolidVector.sum(value.s, AutoMovieEngineSolidVector.scale(e, h[1]!), AutoMovieEngineSolidVector.scale(es, h[0]!));
       value.t = AutoMovieEngineSolidVector.sum(value.t, AutoMovieEngineSolidVector.scale(e, h[2]!), AutoMovieEngineSolidVector.scale(et, h[0]!));
@@ -68,4 +74,6 @@ export function jet(
       AutoMovieEngineSolidVector.scale(e2, h[0]!),
     );
   }
+  Object.assign(target, value);
+  return { success: true, value: null };
 }

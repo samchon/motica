@@ -17,6 +17,10 @@ export interface IAutoMovieMotionProfileDamped {
   /** The film second the closer is released. */
   start: number;
 
-  /** The closer's natural frequency, hertz, positive. */
+  /**
+   * The closer's natural frequency, hertz, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   frequency: number;
 }

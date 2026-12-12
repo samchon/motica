@@ -1,32 +1,32 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanGroup,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Time a stadium wave: when each seated member rises, peaks and sits.
  */
 export function groupWave(
   props: IAutoMovieMotionHumanGroup.IWave,
-): readonly IAutoMovieMotionHumanGroup.IRaised[] {
-  const speed: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "speed",
-    props.speed ?? 12,
-    0,
-    "m/s",
-  );
-  const width: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "width",
-    props.width ?? 9,
-    0,
-    "m",
-  );
+): IAutoMovieResult<readonly IAutoMovieMotionHumanGroup.IRaised[], IAutoMovieMotionError, null> {
+  const admittedSpeed: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("speed", props.speed ?? 12, {
+    kind: "range", minimum: 0, maximum: null, unit: "m/s", open: "minimum",
+  });
+  if (!admittedSpeed.success) return admittedSpeed;
+  const admittedWidth: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("width", props.width ?? 9, {
+    kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum",
+  });
+  if (!admittedWidth.success) return admittedWidth;
+  const speed: number = admittedSpeed.value;
+  const width: number = admittedWidth.value;
   const duration: number = width / speed;
   const midpoint: number = duration / 2;
-  return props.ensemble.members.map(
+  const raised: IAutoMovieMotionHumanGroup.IRaised[] = props.ensemble.members.map(
     (
       member: IAutoMovieMotionHumanEnsemble.IMember,
     ): IAutoMovieMotionHumanGroup.IRaised => {
@@ -43,4 +43,5 @@ export function groupWave(
       };
     },
   );
+  return { success: true, value: raised };
 }

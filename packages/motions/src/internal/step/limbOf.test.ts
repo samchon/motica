@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { limbOf } from "./limbOf";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
 describe("step/limbOf", () => {
   const holds = { left: "mug", right: "key" };
+  const context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject"> = { subject: "walker", offset: 0 };
 
   test("maps arm, leg, and held effectors to their carrying limb", () => {
-    assert.equal(limbOf({ type: "hand", side: "left" }, holds), "leftArm");
-    assert.equal(limbOf({ type: "elbow", side: "right" }, holds), "rightArm");
-    assert.equal(limbOf({ type: "forearm", side: "left" }, holds), "leftArm");
-    assert.equal(limbOf({ type: "foot", side: "right" }, holds), "rightLeg");
-    assert.equal(limbOf({ type: "knee", side: "left" }, holds), "leftLeg");
-    assert.equal(limbOf({ type: "shin", side: "right" }, holds), "rightLeg");
-    assert.equal(limbOf({ type: "held", prop: "mug", site: "grip" }, holds), "leftArm");
-    assert.equal(limbOf({ type: "held", prop: "key", site: "grip" }, holds), "rightArm");
+    assert.equal(requireMotionValue(limbOf(context, { type: "hand", side: "left" }, holds)), "leftArm");
+    assert.equal(requireMotionValue(limbOf(context, { type: "elbow", side: "right" }, holds)), "rightArm");
+    assert.equal(requireMotionValue(limbOf(context, { type: "forearm", side: "left" }, holds)), "leftArm");
+    assert.equal(requireMotionValue(limbOf(context, { type: "foot", side: "right" }, holds)), "rightLeg");
+    assert.equal(requireMotionValue(limbOf(context, { type: "knee", side: "left" }, holds)), "leftLeg");
+    assert.equal(requireMotionValue(limbOf(context, { type: "shin", side: "right" }, holds)), "rightLeg");
+    assert.equal(requireMotionValue(limbOf(context, { type: "held", prop: "mug", site: "grip" }, holds)), "leftArm");
+    assert.equal(requireMotionValue(limbOf(context, { type: "held", prop: "key", site: "grip" }, holds)), "rightArm");
   });
 
   test("refuses unheld props and trunk/head/worn effectors on the goals axis", () => {
@@ -26,14 +28,13 @@ describe("step/limbOf", () => {
       { type: "back" } as const,
       { type: "worn", prop: "hat" } as const,
     ]) {
-      assert.throws(
-        () => limbOf(effector, holds),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === "goals" &&
-          error.value === effector.type,
-      );
+      const outcome: ReturnType<typeof limbOf> = limbOf(context, effector, holds);
+      assert.equal(outcome.success, false);
+      assert.equal(outcome.value, null);
+      const [error] = outcome.errors;
+      assert.equal(error?.kind, "parameter");
+      assert.equal(error.axis, "goals");
+      assert.equal(error.value, effector.type);
     }
   });
 });

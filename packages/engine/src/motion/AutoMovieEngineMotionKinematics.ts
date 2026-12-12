@@ -33,7 +33,7 @@ import { kinematicsPrepareFitHingedRotationError } from "../internal/motion-kine
 import { kinematicsPrepareFitSeededChainToTarget } from "../internal/motion-kinematics/kinematicsPrepareFitSeededChainToTarget";
 import { kinematicsPrepareHingedChainAt } from "../internal/motion-kinematics/kinematicsPrepareHingedChainAt";
 import { kinematicsPrepareReadHingedChainSeed } from "../internal/motion-kinematics/kinematicsPrepareReadHingedChainSeed";
-import type { IAutoMovieEngineChainContinuationObserver } from "./IAutoMovieEngineChainContinuationObserver";
+import type { AutoMovieEngineChainContinuationObserver } from "./AutoMovieEngineChainContinuationObserver";
 
 /** Public articulated-chain fitting operations for Auto Movie Engine Motion. */
 export namespace AutoMovieEngineMotionKinematics {
@@ -342,7 +342,7 @@ export namespace AutoMovieEngineMotionKinematics {
   export type ISolveContinuedChainFit = (
     target: IAutoMovieVector3,
     near: IAutoMovieSwivelNear,
-    observe?: IAutoMovieEngineChainContinuationObserver,
+    observe?: AutoMovieEngineChainContinuationObserver,
   ) => IAutoMovieSeededChainFit;
 
   /**

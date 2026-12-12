@@ -129,7 +129,6 @@ import type { ISwivelJoint as ISwivelJointOwner } from "../internal/joint-rom/IS
 import { borrowClampJoint as borrowClampJointOwner } from "../internal/joint-rom/borrowClampJoint";
 import { clampJointToSkeletonOwnsConstraint as clampJointToSkeletonOwnsConstraintOwner } from "../internal/joint-rom/clampJointToSkeletonOwnsConstraint";
 import { markRomOvershoot } from "../internal/joint-rom/markRomOvershoot";
-import { prepareAbductionRange as prepareAbductionRangeOwner } from "../internal/joint-rom/prepareAbductionRange";
 import { prepareBoxExcludedSwivels as prepareBoxExcludedSwivelsOwner } from "../internal/joint-rom/prepareBoxExcludedSwivels";
 import { prepareBoxLeastSwivels as prepareBoxLeastSwivelsOwner } from "../internal/joint-rom/prepareBoxLeastSwivels";
 import { prepareClampJointRom as prepareClampJointRomOwner } from "../internal/joint-rom/prepareClampJointRom";
@@ -140,6 +139,7 @@ import { prepareClampPose as prepareClampPoseOwner } from "../internal/joint-rom
 import { prepareDistalEndSwivelArcs as prepareDistalEndSwivelArcsOwner } from "../internal/joint-rom/prepareDistalEndSwivelArcs";
 import { prepareDistalEndSwivelMiss as prepareDistalEndSwivelMissOwner } from "../internal/joint-rom/prepareDistalEndSwivelMiss";
 import { prepareDistalEndSwivelNearest as prepareDistalEndSwivelNearestOwner } from "../internal/joint-rom/prepareDistalEndSwivelNearest";
+import { prepareFlexedRange as prepareFlexedRangeOwner } from "../internal/joint-rom/prepareFlexedRange";
 import { prepareHingedSwivelFeasible as prepareHingedSwivelFeasibleOwner } from "../internal/joint-rom/prepareHingedSwivelFeasible";
 import { prepareImmobileAxisSwivels as prepareImmobileAxisSwivelsOwner } from "../internal/joint-rom/prepareImmobileAxisSwivels";
 import { prepareJointRomOvershoot as prepareJointRomOvershootOwner } from "../internal/joint-rom/prepareJointRomOvershoot";
@@ -451,9 +451,9 @@ export namespace AutoMovieEngineKinematics {
    * bound is then a sinusoid's sign, in either chart the decomposition reads
    * (`swivelJointReadings.bounds`). Where one such sinusoid exceeds `MARGIN`,
    * its exact roots bound an arc of swivels (`φ ± acos((MARGIN - a) / R)`), and
-   * a reading is refused on the union of its axes' arcs. An abduction ceiling
-   * that rises with flexion (`prepareAbductionRange`) couples two axes, so its
-   * abduction is refused only past the highest ceiling the coupling reaches,
+   * a reading is refused on the union of its axes' arcs. An abduction or twist
+   * ceiling that rises with flexion (`prepareFlexedRange`) couples two axes, so
+   * that axis is refused only past the highest ceiling the coupling reaches,
    * which bounds it at every flexion (`swivelJointReadings.interval`). A swing
    * cone (`swingDeg`) couples flexion and abduction too, so no arc of one
    * sinusoid bounds it: each one-degree piece of the turn the axes leave is
@@ -813,14 +813,12 @@ export namespace AutoMovieEngineKinematics {
    * @param props The body's mass, length, reach, half foot length, step time and
    *   gravity.
    * @returns The reader of the body's state, the impulse, the support and the
-   *   first foot's landing: the outcome, the steps and the bounds.
-   * @throws {Error} When the mass, the length, the reach or a step time is not
-   *   positive, there is no support point, or the gravity is not positive, in
-   *   that order, at the read.
+   *   first foot's landing: the outcome, steps and bounds, or the body, timing
+   *   or support finding that prevented a classification.
    */
   export function prepareResolveAutoMovieBalanceOutcome(
     props: Omit<IAutoMovieResolveBalanceOutcome.IProps, keyof IBalanceMoment>,
-  ): (moment: IBalanceMoment) => IAutoMovieResolveBalanceOutcome.IOutcome {
+  ): ReturnType<typeof prepareResolveBalanceOutcome> {
     return prepareResolveBalanceOutcome(props);
   }
 
@@ -882,8 +880,10 @@ export namespace AutoMovieEngineKinematics {
    * aligns the rigid foot and toe rings. Otherwise, each region follows the
    * joint-based shape. The forefoot rings centre on the toe roots' span across
    * the foot and reach its borders, each root's girth radius beyond its centre,
-   * so the drawn breadth across the metatarsal heads is that span. The supplied
-   * joints remain the pivots of the finished modules.
+   * so the drawn breadth across the metatarsal heads is that span. A trapezius
+   * section rounds the shoulder slope, and the adjoining elbow, wrist and
+   * knee sections bevel onto each hinge's shared sphere. The supplied joints
+   * remain the pivots of the finished modules.
    *
    * @param bones Required torso, arm, finger, leg and toe rest joints in
    *   parent-before-child order. Coordinates and half-dimensions use metres in
@@ -1648,20 +1648,23 @@ export namespace AutoMovieEngineKinematics {
   }
 
   /**
-   * Prepare a joint's admitted abduction interval at a flexion: its `abduction`
-   * interval, the ceiling raised linearly with flexion by its `abductionFlexed`
-   * coupling up to that coupling's flexion and held beyond
-   * (`IAutoMovieFlexedAbduction`); extension keeps the neutral ceiling.
+   * Prepare a joint's admitted abduction or twist interval at a flexion: the
+   * axis's interval, its ceiling raised linearly with flexion by the axis's
+   * coupling (`abductionFlexed`, `twistFlexed`) up to that coupling's flexion
+   * and held beyond (`IAutoMovieFlexedCeiling`); extension keeps the neutral
+   * ceiling. A hip abducts and rotates outward further flexed.
    *
    * @param constraint The joint's range.
+   * @param axis The axis whose interval is read.
    * @returns The reader of its flexion, degrees, or null at rest: the interval,
    *   the constraint's own when it has no coupling or the flexion adds nothing;
    *   null for an immobile axis.
    */
-  export function prepareAbductionRange(
+  export function prepareFlexedRange(
     constraint: IAutoMovieJointConstraint,
+    axis: "abduction" | "twist",
   ): (flexion: number | null) => IAutoMovieAngleRange | null {
-    return prepareAbductionRangeOwner(constraint);
+    return prepareFlexedRangeOwner(constraint, axis);
   }
 
   /**

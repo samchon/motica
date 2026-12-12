@@ -10,6 +10,7 @@ import type { IWindowsStance } from "./walk-step-foot-windows/IWindowsStance";
  * @param steps The footfalls, in order.
  * @param last The last footfall, seconds.
  * @param duration The walk's length, seconds.
+ * @param forefoot Whether landings first touch at the forefoot.
  * @returns Each foot's numbered toe-offs and heel strikes with the last
  * footfall and the arrival, in time order, and each foot's stances from the
  * start to the end.
@@ -18,6 +19,7 @@ export function walkStepFootWindows(
   steps: readonly IWalkStepFootStep[],
   last: number,
   duration: number,
+  forefoot: boolean = false,
 ): IWindowsResult {
   let left: number = 0;
   let right: number = 0;
@@ -26,7 +28,7 @@ export function walkStepFootWindows(
     const count: number = side === "left" ? ++left : ++right;
     events.push(
       { name: `${side}ToeOff${count}`, time: toeOff },
-      { name: `${side}HeelStrike${count}`, time: heelStrike },
+      { name: `${side}${forefoot ? "ForefootStrike" : "HeelStrike"}${count}`, time: heelStrike },
     );
   }
   events.push(

@@ -6,8 +6,9 @@ import {
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanStrikingHeld,
@@ -16,7 +17,10 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
+
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
 import { prepareTurnedHandFrame } from "../../rider-placement/riding/prepareTurnedHandFrame";
@@ -45,6 +49,7 @@ import { humanSwordTimingTimed } from "./humanSwordTimingTimed";
 import { humanSwordTimingTravel } from "./humanSwordTimingTravel";
 import { humanSwordWeak } from "./humanSwordWeak";
 import { isTakenSwordAttack } from "./isTakenSwordAttack";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Thrust: the point driven straight onto the target at the decisive instant
@@ -53,19 +58,19 @@ import { isTakenSwordAttack } from "./isTakenSwordAttack";
  * within `NEAR` of the arm from the shoulder in a pose the arm cannot hold,
  * is refused on `target`.
  */
-export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSword.IAttack> =
+export const humanSwordThrustThrust: IStagedBladeLaw<IAutoMovieMotionHumanSword.IAttack> =
   {
     name: "swordThrust",
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
-    ): IAutoMovieMotionHumanActionPlan => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
-      const a: IAutoMovieMotionHumanSword.IAim = humanSwordAim(
-        context,
-        s,
-        s.tool.length,
-      );
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
+      // A thrust lands the working point itself.
+      const measured: ReturnType<typeof humanSwordAim> = humanSwordAim(context, s, 0);
+      if (!measured.success) return measured;
+      const a: IAutoMovieMotionHumanSword.IAim = measured.value;
 
       // A thrust states no edge, so the blade is turned about its own line
       // the way the arm holds it with the least strain.
@@ -77,44 +82,41 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
           AutoMovieEngineVector3.subtract(a.target, a.reach),
           HUMAN_SWORD_CONE,
         )(a.target, a.posture);
-      if (context.params.target !== undefined)
-        try {
-          prepareReachableStrikingRoll(
+      const checked: ReturnType<ReturnType<typeof prepareReachableStrikingRoll>> | undefined =
+        context.params.target === undefined ? undefined : prepareReachableStrikingRoll(
             context,
             s.tool,
             0,
             HUMAN_SWORD_FIX,
-          )(least, a.posture);
-        } catch (error) {
-          // A pose the arm cannot hold with the hand folded in against the
-          // shoulder fails for one cause: the target stands inside the
-          // tool's own length, and no turn of the wrist makes room.
-          // The room is what the tool leaves of the line from the shoulder
-          // to the target: where the hand stands before the shoulder with
-          // the tool on that line, behind it when negative.
-          const room: number =
-            AutoMovieEngineVector3.length(
-              AutoMovieEngineVector3.subtract(a.target, a.reach),
-            ) - s.tool.length;
-          if (
-            !(error instanceof AutoMovieMotionHumanRefusal) ||
-            room >= HUMAN_SWORD_THRUST_NEAR * s.arm
-          )
-            throw error;
-          throw new AutoMovieMotionHumanRefusal({
-            kind: "reach",
-            axis: "target",
-            value: room,
-            feasible: {
-              kind: "range",
-              minimum: HUMAN_SWORD_THRUST_NEAR * s.arm,
-              maximum: HUMAN_SWORD_REACH * s.arm,
-              unit: "m",
-            },
-            reason: `the target is ${(room + s.tool.length).toFixed(3)} m from the ${s.tool.side} shoulder and the tool is ${s.tool.length.toFixed(2)} m long, so the hand would stand ${room.toFixed(3)} m before its shoulder (behind it when negative), and the arm cannot hold the tool there`,
-            fix: "step back first (a retreat or a void), thrust from farther away, or answer with a cut",
-          });
-        }
+          )(least, a.posture, context.offset);
+      if (checked?.success === false) {
+        // A pose the arm cannot hold with the hand folded in against the
+        // shoulder fails for one cause: the target stands inside the
+        // tool's own length, and no turn of the wrist makes room.
+        // The room is what the tool leaves of the line from the shoulder
+        // to the target: where the hand stands before the shoulder with
+        // the tool on that line, behind it when negative.
+        const room: number =
+          AutoMovieEngineVector3.length(
+            AutoMovieEngineVector3.subtract(a.target, a.reach),
+          ) - s.tool.length;
+        if (checked.errors.length !== 1 || room >= HUMAN_SWORD_THRUST_NEAR * s.arm)
+          return withContactWarnings(checked, measured);
+        return withContactWarnings(refuseHumanMotion({
+          source: checked.errors[0]!,
+          kind: "reach",
+          axis: "target",
+          value: room,
+          feasible: {
+            kind: "range",
+            minimum: HUMAN_SWORD_THRUST_NEAR * s.arm,
+            maximum: HUMAN_SWORD_REACH * s.arm,
+            unit: "m",
+          },
+          reason: `the target is ${(room + s.tool.length).toFixed(3)} m from the ${s.tool.side} shoulder and the tool is ${s.tool.length.toFixed(2)} m long, so the hand would stand ${room.toFixed(3)} m before its shoulder (behind it when negative), and the arm cannot hold the tool there`,
+          fix: "step back first (a retreat or a void), thrust from farther away, or answer with a cut",
+        }, context.offset, checked.errors[0]!.location?.point), measured, checked);
+      }
 
       // The chamber: the hilt drawn back by the side, the upper arm held
       // out from the trunk by `CHAMBER` so it never lies inside it, and the
@@ -183,7 +185,7 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
       // The thrust laid from a landing: its chamber, timing and traced plan.
       function lay(
         landed: IAutoMovieMotionHumanStrikingHeld.IHandFrame,
-      ): IAutoMovieMotionHumanActionPlan {
+      ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
         const reached: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
           landed.point,
           travel,
@@ -238,7 +240,7 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
 
         // A one-handed thrust recovers along its line to the guard
         // (`planTracedStrikingBlade`); a supported one back to the entry hold.
-        const clock: IAutoMovieMotionClock = humanSwordTimingTimed(
+        const timed: ReturnType<typeof humanSwordTimingTimed> = humanSwordTimingTimed(
           context,
           AutoMovieEngineVector3.length(
             AutoMovieEngineVector3.subtract(
@@ -258,13 +260,17 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
                 s.support === null ? drawn : entered,
               ),
         );
+        if (!timed.success) return timed;
+        const clock: IAutoMovieMotionClock = timed.value;
 
         // The landing follows a target that moves after the start.
-        const follow: IHumanSwordFollowFollower = HumanSwordFollow(
+        const followed: ReturnType<typeof HumanSwordFollow> = HumanSwordFollow(
           context,
           a.target,
           clock.time("stroke"),
         );
+        if (!followed.success) return withContactWarnings(followed, timed);
+        const follow: IHumanSwordFollowFollower = followed.value;
         const drawing: (ratio: number) => IAutoMovieVector3 =
           AutoMovieEngineVector3.prepareLerp(drawn.point, landed.point);
         const turning: (ratio: number) => IAutoMovieQuaternion =
@@ -278,7 +284,7 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
           point: drawing(ratio),
           rotation: turning(Math.min(1, ratio)),
         });
-        const planned: IAutoMovieMotionHumanActionPlan = planTracedStrikingBlade(
+        const planned: ReturnType<typeof planTracedStrikingBlade> = planTracedStrikingBlade(
           context,
           {
             tool: s.tool,
@@ -317,15 +323,15 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
           },
           armTravel,
         );
-        return planned;
+        return withContactWarnings(planned, timed, followed);
       }
 
       // The arm lays the thrust from its chamber to its landing as one
       // trajectory, the blade's turn about the stroke's line the planner's to
       // choose (the stroke's `family`); where no turn's trajectory is admitted,
       // the least-strained roll's refusal stands.
-      return lay(least);
-    },
+      return withContactWarnings(lay(checked?.value ?? least), measured, checked);
+    }),
   };
 
 /**
@@ -338,7 +344,7 @@ export const humanSwordThrustThrust: IAutoMovieMotionHumanActionLaw<IAutoMovieMo
  * along a line that passes before the trunk, the hand folds in against the
  * shoulder and the forearm lies inside the chest. The draw is therefore cut
  * where the line first meets the sphere of the chamber's reach about the
- * shoulder, the nearer root of |from − line·d| = r (a quadratic in d); a line
+ * shoulder, the nearer root of |from ??line쨌d| = r (a quadratic in d); a line
  * that never comes that near keeps the whole draw, and a landing already inside
  * the sphere is not drawn nearer.
  * Parameter shoulder: The thrusting shoulder, world metres.

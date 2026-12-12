@@ -1,7 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSurfaceJet,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/surface-frame/engineLoftJet";
@@ -50,7 +52,7 @@ export namespace AutoMovieEngineLoftJet {
     chain: IAutoMovieLoftChain,
     s: number,
     t: number,
-  ): IAutoMovieLoftSurfaceJet {
+  ): IAutoMovieResult<IAutoMovieLoftSurfaceJet, IAutoMovieGeometryError, null> {
     return implementation.at(chain, s, t);
   }
 

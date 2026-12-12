@@ -14,7 +14,7 @@ export namespace IAutoMovieValidateSceneEnvironment {
    * sRGB label contract. Intensity is finite and nonnegative, exposure finite
    * and positive, and rotation finite degrees. The tone curve is one of the
    * closed `AutoMovieToneMapping` members, which the type alone admits; shadows
-   * require a boolean enabled flag and pcf, pcfSoft or vsm filter.
+   * require a boolean enabled flag and a pcf or vsm filter.
    *
    * Supplying admitted light traits also checks the supported shadow profile,
    * retaining its original scene-light paths on refusal. With no light context,

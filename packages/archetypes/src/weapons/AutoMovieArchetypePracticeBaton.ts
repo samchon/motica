@@ -15,14 +15,13 @@ export namespace AutoMovieArchetypePracticeBaton {
    * @param seed The seed selects an unspecified profile and draws free
    *   dimensions. Without a seed, it uses the first profile and band
    *   midpoints.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypePracticeBaton.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePracticeBaton.Affordance,
     AutoMovieArchetypePracticeBaton.Dimension
   > {

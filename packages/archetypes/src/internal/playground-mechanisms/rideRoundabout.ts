@@ -1,9 +1,11 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetypeRoundaboutRide } from "../../architecture/AutoMovieArchetypeRoundaboutRide";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { UP } from "../world-axes/UP";
 import { ROUNDABOUT_RATE } from "./ROUNDABOUT_RATE";
 import { UNIT_SCALE } from "./UNIT_SCALE";
@@ -17,14 +19,14 @@ import { UNIT_SCALE } from "./UNIT_SCALE";
  * @param placement The installed roundabout's world placement.
  * @param ride The driven angle and the release second.
  * @returns The disc's angle and frame on the ride's clock.
- * @throws {AutoMovieArchetypeRefusal} For a release before the ride starts.
+ * A release before the ride starts produces a finding.
  */
 export function rideRoundabout(
   placement: IAutoMovieTransform,
   ride: AutoMovieArchetypeRoundaboutRide.IRideParams,
-): AutoMovieArchetypeRoundaboutRide.IRideResult {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRoundaboutRide.IRideResult> {
   if (ride.release <= ROUNDABOUT_RATE)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "roundabout",
       axis: "release",
@@ -43,13 +45,16 @@ export function rideRoundabout(
       : released + speed * (t - ride.release);
   }
   return {
-    speed,
-    angle,
-    disc: (t: number): IAutoMovieTransform =>
-      AutoMovieArchetypeFrame.compose(placement, {
-        scale: UNIT_SCALE,
-        translation: { x: 0, y: 0, z: 0 },
-        rotation: spin(angle(t)),
-      }),
+    success: true,
+    value: {
+      speed,
+      angle,
+      disc: (t: number): IAutoMovieTransform =>
+        AutoMovieArchetypeFrame.compose(placement, {
+          scale: UNIT_SCALE,
+          translation: { x: 0, y: 0, z: 0 },
+          rotation: spin(angle(t)),
+        }),
+    },
   };
 }

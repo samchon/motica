@@ -125,8 +125,8 @@ test("places an axle pair and locates the empty support refusal", () => {
   const refusal = readVehicleFittedRide(ground, path(state), [], "placement");
   assert.ok(typeof refusal !== "function");
   assert.equal(refusal.success, false);
-  assert.equal(refusal.axis, "vehicle.samples");
-  assert.equal(refusal.value, 0);
+  assert.equal(refusal.errors[0]?.path, "$input.vehicle.samples");
+  assert.equal(refusal.errors[0]?.value, 0);
 });
 
 test("settles pitch and roll to the signed constant chassis drive without live reads", () => {
@@ -167,6 +167,6 @@ test("settles pitch and roll to the signed constant chassis drive without live r
     { ...modes, pitch: { ...modes.pitch, frequency: 0 } },
     path(() => assert.fail("Invalid modes must refuse before sampling the path")),
   );
-  assert.ok("axis" in refusal);
-  assert.equal(refusal.axis, "vehicle.suspension");
+  assert.ok("success" in refusal && !refusal.success);
+  assert.equal(refusal.errors[0]?.path, "$input.vehicle.suspension.pitch.frequency");
 });

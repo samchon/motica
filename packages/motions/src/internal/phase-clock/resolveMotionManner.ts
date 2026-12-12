@@ -1,15 +1,18 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEffort,
   IAutoMovieMotionManner,
   IAutoMovieRandom,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { modifiers as humanEffortModifiers } from "../human-effort/human-effort/modifiers";
 import type { IMotionMannerVariationAxes } from "./IMotionMannerVariationAxes";
 import { MOTION_MANNER_BOUNDS } from "./MOTION_MANNER_BOUNDS";
 import { MOTION_MANNER_HOLD } from "./MOTION_MANNER_HOLD";
 import { readMotionMannerOffset } from "./readMotionMannerOffset";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /**
  * The modifiers of a manner.
@@ -26,7 +29,7 @@ import { readMotionMannerOffset } from "./readMotionMannerOffset";
  * @param axes The performer's temporal and spatial skills, used when the
  *   manner leaves consistency unspecified.
  * @returns The modifiers.
- * @throws {AutoMovieMotionHumanRefusal} `parameter` when the intensity is
+ * The result reports a `parameter` finding when the intensity is
  *   outside (0, 1], the pace is not positive, or the consistency or the
  *   variation is outside [0, 1].
  */
@@ -34,25 +37,31 @@ export function resolveMotionManner(
   manner: IAutoMovieMotionManner,
   random: IAutoMovieRandom,
   axes: IMotionMannerVariationAxes,
-): IAutoMovieMotionManner.IModifiers {
+): IAutoMovieResult<IAutoMovieMotionManner.IModifiers, IAutoMovieMotionError, null> {
   const intensity: number = manner.intensity ?? 1;
   const pace: number = manner.pace ?? 1;
   const consistency: number | undefined = manner.consistency;
   const variation: number = manner.variation ?? 0;
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "manner.intensity",
-    intensity,
-    0,
-    1,
-    "",
-    "minimum",
-  );
-  AutoMovieMotionHumanRefusal.Bound.above("manner.pace", pace, 0);
-  if (consistency !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.within("manner.consistency", consistency, 0, 1);
-  AutoMovieMotionHumanRefusal.Bound.within("manner.variation", variation, 0, 1);
-  const effort: IAutoMovieMotionHumanEffort.IModifiers =
-    humanEffortModifiers(manner.effort);
+  for (const [name, value, maximum, open] of [
+    ["intensity", intensity, 1, "minimum"],
+    ["pace", pace, null, "minimum"],
+    ["consistency", consistency, 1, undefined],
+    ["variation", variation, 1, undefined],
+  ] as const) {
+    if (value === undefined) continue;
+    const admitted: ReturnType<typeof admitHumanNumericRange> =
+      admitHumanNumericRange(`manner.${name}`, value, {
+        kind: "range", minimum: 0, maximum, unit: "",
+        ...(open === undefined ? {} : { open }),
+      });
+    if (!admitted.success) return admitted;
+  }
+  const resolved: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanEffort.IModifiers>> =
+    readHumanValidation(undefined, (): IAutoMovieMotionHumanEffort.IModifiers =>
+      humanEffortModifiers(manner.effort),
+    );
+  if (!resolved.success) return resolved;
+  const effort: IAutoMovieMotionHumanEffort.IModifiers = resolved.value;
   const tempo: number =
     (effort.tempo / pace) *
     readMotionMannerOffset(
@@ -62,7 +71,7 @@ export function resolveMotionManner(
       random,
       0,
     );
-  return {
+  const value: IAutoMovieMotionManner.IModifiers = {
     tempo,
     hold: tempo * (1 + MOTION_MANNER_HOLD * (manner.effort?.flow ?? 0)),
     extent:
@@ -80,4 +89,5 @@ export function resolveMotionManner(
     step: effort.step,
     swing: effort.swing,
   };
+  return { ...resolved, value };
 }

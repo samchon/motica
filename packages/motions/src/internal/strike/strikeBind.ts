@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconBladeParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { prepareStagedBladeAction } from "../striking-actions/prepareStagedBladeAction";
@@ -11,6 +10,6 @@ import { prepareStagedBladeAction } from "../striking-actions/prepareStagedBlade
  */
 export function strikeBind(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["bind"]>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareStagedBladeAction> {
   return prepareStagedBladeAction(context, "bind");
 }

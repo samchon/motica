@@ -19,6 +19,7 @@ describe("readSceneRenderTarget", (): void => {
       // A depth buffer without a texture is bounded by D24/D24S8.
       depthBytesPerTexel: 4,
       depthTexture: false,
+      faces: 1,
     });
     target.dispose();
   });
@@ -84,7 +85,7 @@ describe("readSceneRenderTarget", (): void => {
       const target = new THREE.WebGLRenderTarget(4, 4);
       target.texture = layered;
       assert.deepEqual(readSceneRenderTarget("layered", target).formats, [undefined]);
-      assert.equal(readSceneRenderTarget("layered", target).faces, undefined);
+      assert.equal(readSceneRenderTarget("layered", target).faces, 1);
     }
   });
 });

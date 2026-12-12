@@ -1,8 +1,15 @@
 import { overflowsBinary64 } from "../binary64/overflowsBinary64";
 
-/*
- * Add one value to the Float32 mix, refusing the sum where it leaves the
- * Float32 range: the limiter downstream would otherwise read an infinity.
+/**
+ * Add one value to the Float32 mix.
+ *
+ * A sum that leaves the Float32 range is refused, since the limiter downstream
+ * would otherwise read an infinity.
+ *
+ * @param pcm The interleaved mix.
+ * @param at The sample index to add to.
+ * @param value The value to add.
+ * @throws When the sum overflows the Float32 range.
  */
 export function accumulateMixSample(
   pcm: Float32Array<ArrayBufferLike>,

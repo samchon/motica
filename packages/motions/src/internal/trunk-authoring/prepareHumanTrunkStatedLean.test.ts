@@ -10,28 +10,30 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedTrack,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import type { IAuthoredHumanTrunkLean } from "./IAuthoredHumanTrunkLean";
 import { prepareHumanTrunkStatedLean } from "./prepareHumanTrunkStatedLean";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHumanTrunkStatedLean", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.4,
     hold: 0.4,
     release: 0.4,
-  });
+  }));
 
   function props(angle: number): IAuthoredHumanTrunkLean {
     return {
@@ -49,15 +51,16 @@ describe("prepareHumanTrunkStatedLean", async () => {
   }
 
   test("builds posture change tracks that reach full forward pitch and shift on the hold plateau", () => {
-    const tracks = prepareHumanTrunkStatedLean(context, props(12));
+    const tracks: readonly IAutoMovieMotionHumanPreparedTrack[] =
+      requireMotionValue(prepareHumanTrunkStatedLean(context, props(12)));
     assert.ok(tracks.length > 0);
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [prepareHumanPart({ tracks })],
-      }),
+      })),
     );
     const mid = read(0.6, [], undefined, entry);
     const restHips = body.rest[AutoMovieEngineBoneIndex.hips]!;
@@ -72,14 +75,9 @@ describe("prepareHumanTrunkStatedLean", async () => {
   });
 
   test("refuses a stated lean whose peak exceeds the joint room at window opening", () => {
-    assert.throws(
-      () =>
-        prepareHumanTrunkStatedLean(context, {
-          ...props(30),
-          share: "ankles",
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "angle",
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareHumanTrunkStatedLean(context, { ...props(30), share: "ankles" }),
     );
+    assert.equal(finding.axis, "angle");
   });
 });

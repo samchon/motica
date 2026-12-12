@@ -1,5 +1,6 @@
 import type { AutoMovieArchetypeEquineJointLimits } from "../../animals/AutoMovieArchetypeEquineJointLimits";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
+import { EQUINE_JOINT_FLEXION_SIDES } from "./EQUINE_JOINT_FLEXION_SIDES";
 import { EQUINE_JOINT_LIMIT_OBSERVATIONS } from "./EQUINE_JOINT_LIMIT_OBSERVATIONS";
 
 /**
@@ -8,11 +9,14 @@ import { EQUINE_JOINT_LIMIT_OBSERVATIONS } from "./EQUINE_JOINT_LIMIT_OBSERVATIO
  * The bone identifies its proximal joint. Right-side lookup returns the same
  * study population, with its measured side retained; it asserts no symmetry.
  * These are included landmark angles, not offsets from the model's rest pose.
- * Means, standard deviations and standing extension are not anatomical bounds.
- * Shoulder, hip and axial observations, and every local rotation limit, remain
- * unknown. Skin-marker rays also differ from the model's coarse bone bars.
+ * The bounds are the cohorts' envelope two standard deviations past their
+ * means, on the side the joint's flexion closes; a rig converts them to its
+ * rest (`prepareQuadrupedJointLimit`). Shoulder, hip and axial observations
+ * remain unknown. Skin-marker rays also differ from the model's coarse bone
+ * bars.
  * @param bone The bone whose proximal joint is being inspected.
- * @returns Read-only source observations and explicitly unknown runtime limits.
+ * @returns Read-only source observations and the joint's included-angle
+ * bounds; null for a bone whose joint no retained table measures.
  */
 export function readEquineJointLimits(
   bone: AutoMovieArchetypeQuadrupedBody.Bone,
@@ -53,29 +57,50 @@ export function readEquineJointLimits(
     case "rightForeHumerus":
     case "rightHindFemur":
     case "tail":
+    case "tailMiddle":
+    case "tailTip":
+    case "jaw":
+    case "lip":
+    case "leftEar":
+    case "rightEar":
     case "trunk":
       joint = null;
       break;
   }
 
-  return joint === null
-    ? { joint: null, observations: null, limits: null }
-    : {
-        joint,
-        observations: EQUINE_JOINT_LIMIT_OBSERVATIONS[joint].map(
-          (
-            row: AutoMovieArchetypeEquineJointLimits.IObservation,
-          ): AutoMovieArchetypeEquineJointLimits.IObservation => ({
-            ...row,
-            study: { ...row.study },
-            flexion: [row.flexion[0], row.flexion[1]],
-            extension: [row.extension[0], row.extension[1]],
-            reportedRom:
-              row.reportedRom === null
-                ? null
-                : [row.reportedRom[0], row.reportedRom[1]],
-          }),
+  if (joint === null) return { joint: null, observations: null, limits: null };
+  const rows: readonly AutoMovieArchetypeEquineJointLimits.IObservation[] =
+    EQUINE_JOINT_LIMIT_OBSERVATIONS[joint];
+  return {
+    joint,
+    observations: rows.map(
+      (
+        row: AutoMovieArchetypeEquineJointLimits.IObservation,
+      ): AutoMovieArchetypeEquineJointLimits.IObservation => ({
+        ...row,
+        study: { ...row.study },
+        flexion: [row.flexion[0], row.flexion[1]],
+        extension: [row.extension[0], row.extension[1]],
+        reportedRom:
+          row.reportedRom === null
+            ? null
+            : [row.reportedRom[0], row.reportedRom[1]],
+      }),
+    ),
+    limits: {
+      side: EQUINE_JOINT_FLEXION_SIDES[joint],
+      flexion: Math.min(
+        ...rows.map(
+          (row: AutoMovieArchetypeEquineJointLimits.IObservation): number =>
+            row.flexion[0] - 2 * row.flexion[1],
         ),
-        limits: null,
-      };
+      ),
+      extension: Math.max(
+        ...rows.map(
+          (row: AutoMovieArchetypeEquineJointLimits.IObservation): number =>
+            row.extension[0] + 2 * row.extension[1],
+        ),
+      ),
+    },
+  };
 }

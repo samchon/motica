@@ -6,6 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieEngineConstruction } from "../../../../index";
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
 import { ConstructionRead } from "./ConstructionRead";
 import { ConstructionShapes } from "./ConstructionShapes";
 
@@ -287,7 +288,7 @@ export namespace ConstructionSplitCompose {
     c: number,
   ): readonly number[] {
     const band: IAutoMovieSolidSurface = ConstructionRead.surface(r, name);
-    return band.jet(band.domain![1], c).p;
+    return requireGeometryValue(band.jet(band.domain![1], c)).p;
   }
 
   /** A band's loop at its column k, mm. */
@@ -296,6 +297,6 @@ export namespace ConstructionSplitCompose {
     name: string,
     k: number,
   ): IAutoMovieSolidSurface.IJet {
-    return ConstructionRead.surface(r, name).jet(0, (TURN * k) / COLUMNS);
+    return requireGeometryValue(ConstructionRead.surface(r, name).jet(0, (TURN * k) / COLUMNS));
   }
 }

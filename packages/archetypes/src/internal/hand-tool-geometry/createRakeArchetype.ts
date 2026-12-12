@@ -3,10 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRake } from "../../props/AutoMovieArchetypeRake";
 import { RAKE_BANDS } from "./RAKE_BANDS";
 import { RAKE_UNITS } from "./RAKE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A garden rake or a hoe: a crosswise head on a long handle, pulled along the
@@ -15,14 +17,16 @@ import { RAKE_UNITS } from "./RAKE_UNITS";
 export function createRakeArchetype(
   params: AutoMovieArchetypeRake.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRake.Affordance,
   AutoMovieArchetypeRake.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRake.Dimension> =
-    new AutoMovieArchetypeDrawSession("rake", RAKE_UNITS, seed, params);
+    new AutoMovieArchetypeDrawSession("rake", RAKE_UNITS, seed, params, errors);
   const d: Record<AutoMovieArchetypeRake.Dimension, number> =
     draw.dimensions(RAKE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const hoe: boolean = params.kind === "hoe";
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeRake.Affordance,
@@ -85,5 +89,5 @@ export function createRakeArchetype(
     aperture: 0.028,
     length: d.length - 0.03,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

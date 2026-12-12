@@ -1,39 +1,32 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionParams,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFoot,
-  IAutoMovieMotionHumanFrame,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { PUSH as STEP_OVER_PUSH } from "../body-kinematics/step-over/PUSH";
-import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
-import { prepareHumanFrame } from "../floor-support/crawl/prepareHumanFrame";
-import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import type { IObstacle as IHumanObstacleObstacle } from "../obstacle-clearance/human-obstacle/IObstacle";
 import type { ILanding as IStepOverLandingLanding } from "../obstacle-clearance/step-over-landing/ILanding";
 import type { ISwing as IStepOverPathSwingSwing } from "../obstacle-clearance/step-over-path-swing/ISwing";
 import { stepOverLanding } from "../obstacle-clearance/stepOverLanding";
 import { stepOverPathSwing } from "../obstacle-clearance/stepOverPathSwing";
-import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
-import { BEYOND } from "./BEYOND";
-import { HIGH } from "./HIGH";
 import { HumanFootRotation } from "./HumanFootRotation";
-import { LOW } from "./LOW";
 import { RISE } from "./RISE";
 import { STAND_TOE_OUT } from "./STAND_TOE_OUT";
-import { STRIDE } from "./STRIDE";
 import { prepareHumanFootRotation } from "./prepareHumanFootRotation";
-import { prepareStandFeet } from "./prepareStandFeet";
 import type { IClock as IStepOverPathClock } from "./step-over-path/IClock";
 import type { IOfFootAtResult } from "./step-over-path/IOfFootAtResult";
 import type { IPlan as IStepOverPathPlan } from "./step-over-path/IPlan";
 import type { IWindow } from "./step-over-path/IWindow";
+import { measureStart } from "./step-over-path/measureStart";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The footprints, timing and swings of a step over.
@@ -50,7 +43,7 @@ export function stepOverPath(
   >,
   clock: IStepOverPathClock,
   obstacle: IHumanObstacleObstacle,
-): IStepOverPathPlan {
+): IAutoMovieResult<IStepOverPathPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const lead: AutoMovieHumanSide = AutoMovieMotionHumanDominance.foot(
@@ -59,81 +52,41 @@ export function stepOverPath(
   );
   const trail: AutoMovieHumanSide = lead === "left" ? "right" : "left";
   const yaw: number = context.entry.posture.yaw;
-  const feet: Record<AutoMovieHumanSide, IAutoMovieVector3> =
-    prepareStandFeet(body)(context.entry, yaw).flat;
-  const origin: IAutoMovieVector3 = {
-    x: (feet.left.x + feet.right.x) / 2,
-    y: (feet.left.y + feet.right.y) / 2 - m.ankleHeight,
-    z: (feet.left.z + feet.right.z) / 2,
-  };
-  const frame: IAutoMovieMotionHumanFrame = { origin, yaw };
-  const framed: IHumanFramePrepared = prepareHumanFrame(frame);
-  const near: number = framed.local(obstacle.at).z;
-  const leg: number = m.thigh + m.shank;
-
-  // A foot whose toe already stands over the near side starts inside the
-  // obstacle: the nearest admitted near side is the farther toe as entered.
-  const toes: number = Math.max(
-    framed.local(
-      prepareHumanFootPoint(body, "left", "toe")()(context.entry.feet.left),
-    ).z,
-    framed.local(
-      prepareHumanFootPoint(body, "right", "toe")()(context.entry.feet.right),
-    ).z,
-  );
+  const measured: ReturnType<typeof measureStart> = measureStart(context, obstacle, lead);
+  if (!measured.success) return measured;
+  const { feet, origin, framed, leg, heelRoom, farthestLanding: farthest, standOff } = measured.value;
+  const { minimum: toes, actual: near } = standOff;
   if (near < toes || near > leg)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "reach",
       axis: "obstacle",
       value: near,
       feasible: {
         kind: "range",
         minimum: toes,
-        maximum: leg,
+        maximum: standOff.maximum,
         unit: "m",
       },
-      reason: `the obstacle's near side is ${near.toFixed(3)} m ahead; stand ${toes.toFixed(3)} to ${leg.toFixed(3)} m before it`,
+      reason: `the obstacle's near side is ${near.toFixed(3)} m ahead; stand ${toes.toFixed(3)} to ${standOff.maximum.toFixed(3)} m before it`,
       fix: "stand before the obstacle within that distance of its near side",
-    });
-  if (obstacle.height > HIGH * m.hipHeight)
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "parameter",
-      axis: "obstacle",
-      value: obstacle.height,
-      feasible: {
-        kind: "range",
-        minimum: 0,
-        maximum: HIGH * m.hipHeight,
-        unit: "m",
-      },
-      reason: `an obstacle ${obstacle.height.toFixed(3)} m high is above the ${(HIGH * m.hipHeight).toFixed(3)} m this body steps over`,
-      fix: "use an obstacle no higher than that",
-    });
+    }], 0, obstacle.at);
   const far: number = near + obstacle.depth;
-  const heelBack: number = -prepareHumanFootOffset(body, lead, "heel")().z;
-  const nearest: number = far + BEYOND * m.footLength + heelBack;
-  const farthest: number =
-    framed.local(feet[trail]).z +
-    STRIDE *
-      2 *
-      Math.sqrt(
-        Math.max(0, leg * leg - (LOW * m.hipHeight - m.ankleHeight) ** 2),
-      );
+  const nearest: number = far + heelRoom;
   if (nearest > farthest)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "obstacle",
       value: obstacle.depth,
       reason: `an obstacle ${obstacle.depth.toFixed(3)} m deep is too deep to cross in one step`,
       fix: "use a shallower obstacle",
-    });
+    }], 0, obstacle.at);
   // Footprints: each foot from its start to beside the other beyond the
   // obstacle, on the floor it left or on the named landing surface.
   const rest: Record<AutoMovieHumanSide, number> = {
     left: body.rest[AutoMovieEngineBoneIndex.leftFoot]!.x,
     right: body.rest[AutoMovieEngineBoneIndex.rightFoot]!.x,
   };
-  const { height: ground, z: landing }: IStepOverLandingLanding =
+  const landed: ReturnType<typeof stepOverLanding> =
     stepOverLanding(
       context,
       framed,
@@ -144,6 +97,8 @@ export function stepOverPath(
         Math.max(nearest, near + far - framed.local(feet[lead]).z),
       ),
     );
+  if (!landed.success) return landed;
+  const { height: ground, z: landing }: IStepOverLandingLanding = landed.value;
   const end: Record<AutoMovieHumanSide, IAutoMovieVector3> = {
     left: framed.point({
       x: rest.left,
@@ -190,7 +145,6 @@ export function stepOverPath(
       : { left: trailing, right: leading };
 
   const {
-    top,
     heeled,
     landingRocker,
     surface,
@@ -282,28 +236,7 @@ export function stepOverPath(
       prepareNeeded("right", "toe"),
     ],
   };
-  function prepareAdvance(
-    socket: IAutoMovieMotionHumanFoot.Socket,
-  ): (ankle: IAutoMovieVector3, point: IAutoMovieVector3) => number {
-    const finish: number = framed.local(
-      prepareHumanFootPoint(body, trail, socket)()(flat[trail](end[trail])),
-    ).z;
-    return (ankle: IAutoMovieVector3, point: IAutoMovieVector3): number => {
-      const z: number = framed.local(point).z;
-      if (framed.local(ankle).z <= far || z < near || z > far) return Infinity;
-      const fallen: number = Math.min(
-        1,
-        Math.max(0, 1 - (point.y - origin.y - ground) / (top[trail] - ground)),
-      );
-      return far + (finish - far) * fallen - z;
-    };
-  }
-  const advance: IStepOverPathPlan["advance"] = [
-    prepareAdvance("heel"),
-    prepareAdvance("ball"),
-    prepareAdvance("toe"),
-  ];
-  return {
+  const value: IStepOverPathPlan = {
     body,
     lead,
     trail,
@@ -321,8 +254,8 @@ export function stepOverPath(
     rocker: prepareRocker(),
     footAt,
     needed,
-    advance,
   };
+  return { ...measured, value };
 
   function prepareRocker(): IStepOverPathPlan["rocker"] {
     const rise: (height: number) => number = prepareSmooth(departure, summit);

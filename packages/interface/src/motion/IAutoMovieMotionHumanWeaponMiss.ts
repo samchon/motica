@@ -18,6 +18,8 @@ export interface IAutoMovieMotionHumanWeaponMiss {
    * (Lecure), and never nearer than an outstretched hand span from the chin
    * or nose (BYU Theatre Education); a swing over a duck passes 0.2 to
    * 0.3 m above the head.
+   *
+   * @exclusiveMinimum 0
    */
   clearance: number;
 }

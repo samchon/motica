@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanTouch } from "../../touch/AutoMovieMotionHumanTouch";
@@ -19,7 +18,7 @@ export function humanSocialFlickOff(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconParams["social"]["flickOff"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanTouch.touch> {
   return AutoMovieMotionHumanTouch.touch(
     {
       ...context,

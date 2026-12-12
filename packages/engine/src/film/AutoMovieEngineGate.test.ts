@@ -99,7 +99,6 @@ describe("AutoMovieEngineGate.gatePerformShotStageAction", (): void => {
     const context: IAutoMovieEnginePerformShotGateContext = {
       out,
       staged: {
-        success: true,
         scene: { id: "studio", name: null, nodes: [], cameras: [], lights: [] },
         mounts: [],
       },
@@ -165,7 +164,6 @@ describe("AutoMovieEngineGate.gatePerformShotStageAction", (): void => {
     const context: IAutoMovieEnginePerformShotGateContext = {
       out,
       staged: {
-        success: true,
         scene: { id: "stage", name: null, nodes: [], cameras: [], lights: [] },
         mounts: [],
       },
@@ -264,7 +262,6 @@ describe("AutoMovieEngineGate.gatePerformShotStageAction", (): void => {
     const context: IAutoMovieEnginePerformShotGateContext = {
       out,
       staged: {
-        success: true,
         scene: { id: "stage", name: null, nodes: [], cameras: [], lights: [] },
         mounts: [],
       },

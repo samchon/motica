@@ -3,16 +3,14 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHoldHandles,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { HandlesInstant } from "./HandlesInstant";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Keep both of a walker's hands on a moving implement's two handles, as a
@@ -33,7 +31,7 @@ import type { HandlesInstant } from "./HandlesInstant";
  */
 export function HumanHoldHandles(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanHoldHandles>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     on,
     left = "leftHandle",
@@ -42,7 +40,7 @@ export function HumanHoldHandles(
     transition,
   } = context.params;
   if (transition <= 0 || 2 * transition >= duration)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "transition",
       value: transition,
@@ -55,17 +53,17 @@ export function HumanHoldHandles(
       },
       reason: "the reach and the release leave no hold between them",
       fix: "give a transition above 0 and shorter than half the duration",
-    });
+    }]);
   if (context.carrier === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "base",
       axis: "carrier",
       value: context.entry.base.kind,
       reason: "the handles are held over a walk that owns the steps",
       fix: "put holdHandles over an authored walk",
-    });
-  const phases: IAutoMovieMotionHumanPhases<HandlesInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    }], 0, context.entry.posture.root);
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "held" | "letGo", "handlesOn" | "handlesOff">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: transition, fixed: true },
         { name: "held", length: duration - 2 * transition, still: true },
@@ -73,12 +71,14 @@ export function HumanHoldHandles(
       ],
       names: { held: "handlesOn", letGo: "handlesOff" },
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<HandlesInstant> = clock.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     overlay: true,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base: { ...clock, value: AutoMovieMotionHumanBase.entered(context, { phases }) },
     parts: (["left", "right"] as const).map(
-      (side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart =>
+      (side: AutoMovieHumanSide) =>
         AutoMovieMotionHumanGrip.on(context, {
           phases,
           target: {

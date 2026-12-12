@@ -4,6 +4,7 @@ import type {
   IAutoMovieHumanLegWalk,
   IAutoMovieHumanSourceRealization,
   IAutoMovieHumanWalkPart,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -134,7 +135,7 @@ export namespace AutoMovieHumanLegWalk {
     bones: Pick<IAutoMovieHumanLegBones.IBones, "hip" | "knee" | "ankle">,
     law: IAutoMovieHumanLegWalk.ILaw,
     gap: number,
-  ): IAutoMovieResult<IAutoMovieHumanWalkPart.ISource> {
+  ): IAutoMovieResult<IAutoMovieHumanWalkPart.ISource, IAutoMovieGeometryError, null> {
     return humanLegWalkSource(name, bones, law, gap);
   }
 }

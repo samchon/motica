@@ -13,9 +13,11 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanPostureHeading } from "./humanPostureHeading";
 import { preparePoseBones } from "./preparePoseBones";
 import { prepareRailCatch } from "./prepareRailCatch";
@@ -25,37 +27,43 @@ import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
 export function prepareBaseFreeCoast<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ICoast<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareRailCatch<Instant>> {
   const { body, entry } = context;
   const { end } = props.phases;
-  AutoMovieMotionHumanRefusal.Bound.above("end", end, 0, "s");
+  const timed: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("end", end, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
+  });
+  if (!timed.success) return timed;
   if (props.push !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "push",
       value: props.push,
       reason: "a weightless push needs a fitted contact and release law",
       fix: "enter the coast already drifting",
-    });
+    }], 0, entry.posture.root);
   if (entry.base.kind !== "airborne" && entry.base.kind !== "immersed")
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "base",
       axis: "base",
       value: entry.base.kind,
       reason: "free drift starts without a bearing contact",
       fix: "enter airborne or immersed",
-    });
+    }], 0, entry.posture.root);
   if ((context.beneath?.length ?? 0) !== 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "base",
       axis: "base",
       value: entry.base.kind,
       reason: "a preceding track would supply an independent drift trajectory",
       fix: "use free drift as the base",
-    });
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+    }], 0, entry.posture.root);
+  const reading: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!reading.success) return reading;
+  const pose: IAutoMovieMotionHumanPosture = reading.value;
   if (props.catch !== undefined)
-    return prepareRailCatch(context, props.phases, props.catch, pose, props.spin);
+    return withContactWarnings(prepareRailCatch(context, props.phases, props.catch, pose, props.spin), reading);
   const attitude: IAutoMovieQuaternion =
     entry.pose.root?.rotation ?? humanPostureHeading(pose);
   const angular: IAutoMovieVector3 =
@@ -97,7 +105,7 @@ export function prepareBaseFreeCoast<Instant extends string>(
       gravity: { x: 0, y: 0, z: 0 },
     });
   const degreesPerSecond: number = rate / AutoMovieEngineQuaternion.DEG2RAD;
-  return prepareHumanPlan({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPlan({
     end,
     events: [],
     contacts: [],
@@ -115,4 +123,5 @@ export function prepareBaseFreeCoast<Instant extends string>(
       };
     },
   });
+  return { ...reading, value };
 }

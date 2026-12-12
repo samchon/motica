@@ -2,10 +2,20 @@
 export namespace IAutoMovieProjectSoftClothSelfContact {
   /** A sheet's particles at one step. */
   export interface IProps {
-    /** Particles along the first axis, at least 2. */
+    /**
+     * Particles along the first axis, at least 2.
+     *
+     * @minimum 2
+     * @multipleOf 1
+     */
     columns: number;
 
-    /** Particles along the second axis, at least 2. */
+    /**
+     * Particles along the second axis, at least 2.
+     *
+     * @minimum 2
+     * @multipleOf 1
+     */
     rows: number;
 
     /** Packed positions before the step, world metres. */
@@ -17,7 +27,11 @@ export namespace IAutoMovieProjectSoftClothSelfContact {
     /** Inverse masses, per kilogram; 0 holds a particle. */
     inverseMass: Float64Array<ArrayBufferLike>;
 
-    /** The sheet's half thickness, metres, positive. */
+    /**
+     * The sheet's half thickness, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     thickness: number;
 
     /** Coulomb friction, not negative. */

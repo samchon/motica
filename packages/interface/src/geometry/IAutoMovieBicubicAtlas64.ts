@@ -66,13 +66,33 @@ export namespace IAutoMovieBicubicAtlas64 {
      * chart ownership.
      */
     patch: string;
-    /** Lower normalized u coordinate of the owning retained cell in [0,1]. */
+    /**
+     * Lower normalized u coordinate of the owning retained cell in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     u0: number;
-    /** Upper normalized u coordinate of the owning retained cell in [0,1]. */
+    /**
+     * Upper normalized u coordinate of the owning retained cell in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     u1: number;
-    /** Lower normalized v coordinate of the owning retained cell in [0,1]. */
+    /**
+     * Lower normalized v coordinate of the owning retained cell in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     v0: number;
-    /** Upper normalized v coordinate of the owning retained cell in [0,1]. */
+    /**
+     * Upper normalized v coordinate of the owning retained cell in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     v1: number;
     /**
      * The owning cell's actual Taylor error estimate in millimetres, including
@@ -216,9 +236,19 @@ export namespace IAutoMovieBicubicAtlas64 {
    * phase.
    */
   export interface ISample {
-    /** Normalized coordinate in this patch's u direction, in [0,1]. */
+    /**
+     * Normalized coordinate in this patch's u direction, in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     u: number;
-    /** Normalized coordinate in this patch's v direction, in [0,1]. */
+    /**
+     * Normalized coordinate in this patch's v direction, in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     v: number;
     /**
      * Exact boundary phase when explicitly attached by the emitter; absence

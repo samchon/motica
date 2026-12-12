@@ -72,7 +72,7 @@ export function assertFilmImportedLodClosure(
           const result: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(spec);
           return (
             result.success === false &&
-            result.violations.every(
+            result.errors.every(
               (item: IAutoMovieConstraintViolation): boolean =>
                 !item.expected.includes("while the sealed ledger carries"),
             )
@@ -133,7 +133,7 @@ export function assertFilmImportedLodClosure(
           const result: IAutoMovieForgedProp = AutoMovieEngineProp.forgeProp(spec);
           return (
             result.success === false &&
-            result.violations.every(
+            result.errors.every(
               (item: IAutoMovieConstraintViolation): boolean =>
                 !item.expected.includes("one appearance is one set of bytes"),
             )

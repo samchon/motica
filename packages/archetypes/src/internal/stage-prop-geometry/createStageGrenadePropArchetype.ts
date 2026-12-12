@@ -10,7 +10,7 @@ import { stageTokenSphere } from "./stageTokenSphere";
 export function createStageGrenadePropArchetype(
   params: AutoMovieArchetypeStageGrenadeProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageGrenadeProp.Affordance,
   AutoMovieArchetypeStageGrenadeProp.Dimension
 > {

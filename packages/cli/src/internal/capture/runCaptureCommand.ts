@@ -15,8 +15,10 @@ import type { FfmpegStaticPath } from "../ffmpeg/FfmpegStaticPath";
 import { resolveFfmpeg } from "../ffmpeg/resolveFfmpeg";
 import { runFfmpeg } from "../ffmpeg/runFfmpeg";
 import { hashFile } from "../file/hashFile";
+import { parseJsonFile } from "../file/parseJsonFile";
 import { loadProductionDependency } from "../production/imports/loadProductionDependency";
 import { readProductionRevision } from "../production/readProductionRevision";
+import { describeCliFinding } from "../text/describeCliFinding";
 import type { IWorldRootSeal } from "./IWorldRootSeal";
 import type { IWorldRootSealWritten } from "./IWorldRootSealWritten";
 import { assertDeclaredCaptureRecord } from "./assertDeclaredCaptureRecord";
@@ -37,7 +39,7 @@ import { sealWorldRoot } from "./sealWorldRoot";
 export async function runCaptureCommand(
   props: AutoMovieCliCaptureTypes.Props,
 ): Promise<number> {
-  const { root } = props;
+  const { root }: AutoMovieCliCaptureTypes.Props = props;
   const write: (text: string) => void =
     props.write ??
     ((text: string): void => {
@@ -117,6 +119,7 @@ export async function runCaptureCommand(
   let sealed: IWorldRootSealWritten | undefined;
   let drawn: (() => void) | undefined;
   let reused: number = 0;
+  let comparisonRefused: boolean = false;
   const module: string | null = options.module;
   if (options.file !== null) {
     // A video file: probe it, then capture its own frames.
@@ -149,7 +152,8 @@ export async function runCaptureCommand(
           "-",
         ]),
       );
-    record = await render.AutoMovieRenderCapture.runVideo({
+    const captured: Awaited<ReturnType<typeof render.AutoMovieRenderCapture.runVideo>> =
+      await render.AutoMovieRenderCapture.runVideo({
       file,
       subject: { name, ...probe },
       streamIndex: probe.streamIndex,
@@ -177,6 +181,15 @@ export async function runCaptureCommand(
       },
       revision: readProductionRevision(root),
     });
+    for (const warning of captured.warnings ?? [])
+      process.stderr.write(`${describeCliFinding(warning)}\n`);
+    if (!captured.success) {
+      for (const error of captured.errors)
+        process.stderr.write(`${describeCliFinding(error)}\n`);
+      comparisonRefused = true;
+    }
+    if (captured.value === null) return 1;
+    record = captured.value;
     backend = `ffmpeg ${ffmpeg}`;
   } else if (module !== null) {
     // A drawn subject, through the draw page in headless Chromium.
@@ -215,7 +228,7 @@ export async function runCaptureCommand(
         throw new Error(
           "Capture --resume needs the production in a git checkout, which proves the source each still was drawn from",
         );
-      record = await host.capture({
+      const captured: Awaited<ReturnType<typeof host.capture>> = await host.capture({
         request,
         ...(source === null
           ? {}
@@ -231,8 +244,9 @@ export async function runCaptureCommand(
         props:
           options.props === null
             ? null
-            : JSON.parse(
+            : parseJsonFile(
                 await fs.readFile(path.resolve(root, options.props), "utf8"),
+                options.props,
               ),
         ...(options.out === null ? { admitFolder } : { out: options.out }),
         storage,
@@ -241,6 +255,15 @@ export async function runCaptureCommand(
           ? {}
           : { section: { worldRoot: seal.section.worldRoot } }),
       });
+      for (const warning of captured.warnings ?? [])
+        process.stderr.write(`${describeCliFinding(warning)}\n`);
+      if (!captured.success) {
+        for (const error of captured.errors)
+          process.stderr.write(`${describeCliFinding(error)}\n`);
+        comparisonRefused = true;
+      }
+      if (captured.value === null) return 1;
+      record = captured.value;
     } finally {
       await host.close();
     }
@@ -275,7 +298,7 @@ export async function runCaptureCommand(
   const output: string = `${lines.join("\n")}\n`;
   drawn?.();
   write(output);
-  return record.rows.every(
+  return !comparisonRefused && record.rows.every(
     (row: IAutoMovieCaptureCellRecord): boolean => row.success,
   )
     ? 0

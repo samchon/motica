@@ -14,7 +14,9 @@ export function admits(mesh: THREE.InstancedMesh, cyclic: boolean): boolean {
   const materials: THREE.Material[] = [mesh.material].flat();
   return (
     materials.length !== 0 &&
-    materials.every(supportsStockDisplayedSurface) &&
+    materials.every((material: THREE.Material): boolean =>
+      supportsStockDisplayedSurface(material, "collision"),
+    ) &&
     materials.every((material: THREE.Material): boolean =>
       cyclic
         ? isFormationCycleMaterial(material) &&

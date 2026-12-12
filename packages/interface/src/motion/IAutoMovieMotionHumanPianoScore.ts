@@ -15,6 +15,8 @@ export interface IAutoMovieMotionHumanPianoScore {
    * seconds or later. Notes on one hand form a chord when all four times match
    * and the keys and digits are distinct. Leave time for the hand to travel
    * between successive voicings.
+   *
+   * @minItems 1
    */
   notes: readonly IAutoMovieMotionHumanPianoScore.INote[];
 }

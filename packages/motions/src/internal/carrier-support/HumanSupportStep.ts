@@ -6,6 +6,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
@@ -15,13 +16,19 @@ import type {
   IAutoMovieMotionHumanSupportCarry,
   IAutoMovieMotionHumanSurface,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
+import { readSupportObservation } from "./readSupportObservation";
 import { prepareHumanFootSole } from "../foot-support/prepareHumanFootSole";
-import { planWalk } from "../gait-admission/planWalk";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { planWalkResult } from "../gait-admission/planWalkResult";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../reference-frames/UP";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
 import { prepareHumanMountPushTip } from "../rider-placement/mount-transfers/prepareHumanMountPushTip";
@@ -40,6 +47,7 @@ import type { PrepareMoved as HumanSupportStepPlantsPrepareMoved } from "./human
 import { holds as humanSupportStepPlantsHolds } from "./human-support-step-plants/holds";
 import { prepareAssign as humanSupportStepPlantsPrepareAssign } from "./human-support-step-plants/prepareAssign";
 import { prepareSurfaces } from "./human-support-step-plants/prepareSurfaces";
+import type { ISurfacesContext } from "./human-support-step-plants/ISurfacesContext";
 import { admitRise as humanSupportStepAdmitRise } from "./human-support-step/admitRise";
 
 /**
@@ -71,49 +79,51 @@ import { admitRise as humanSupportStepAdmitRise } from "./human-support-step/adm
  */
 export function HumanSupportStep(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.ISupportStepParams>,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planWalkResult> {
   const { to, from, onto }: IAutoMovieMotionHumanSurface.ISupportStepParams =
     context.params;
 
-  /**
-   * Resolve the current displayed material frame when the plant named one.
-   */
-  function prepareFrame(
-    prop: string,
-    site?: string,
-  ): (t: number) => IAutoMovieRigidTransform {
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(prop);
-    const siteAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
-      site === undefined ? undefined : reader.prepareSite?.(site);
-    return (t: number): IAutoMovieRigidTransform => {
-      const filmTime: number = context.offset + t;
-      return siteAt?.(filmTime) ?? reader.frame(filmTime);
-    };
+  /** Move the support as a whole, before assigning a material surface. */
+  function prepareFrame(prop: string): (t: number) => IAutoMovieRigidTransform {
+    const reader: IAutoMovieMotionHumanPropReader = carriers.get(prop)!;
+    return (t: number): IAutoMovieRigidTransform => reader.frame(context.offset + t);
   }
 
   // A material frame is read only when its plant is observed. At planning time
   // later parts of the support's motion may still be unplaced.
   function prepareMaterial(
     prop: string | undefined,
-    site: string | undefined,
+    surface: IHumanSupportStepPlantsSurface | undefined,
     start: number,
   ): IMaterial | undefined {
-    if (prop === undefined || site === undefined) return undefined;
-    const frame: (t: number) => IAutoMovieRigidTransform = prepareFrame(
-      prop,
-      site,
-    );
+    if (prop === undefined || surface?.id === undefined) return undefined;
+    const reader: IAutoMovieMotionHumanPropReader = carriers.get(prop)!;
+    const siteAt: ReturnType<NonNullable<typeof reader.prepareSite>> | undefined =
+      reader.prepareSite?.(surface.id);
+    const frame: (t: number) => IAutoMovieRigidTransform | null =
+      siteAt === undefined
+        ? prepareFrame(prop)
+        : (t: number): IAutoMovieRigidTransform | null =>
+            readSupportObservation(context, siteAt(context.offset + t));
+    // A rigid carrier without a site reader uses its own frame at both ends.
+    // Never mix a displayed touchdown with a later unmeasured prop origin.
     const fixed: IAutoMovieRigidTransform | undefined =
-      context.settled === true ? frame(start) : undefined;
+      context.settled !== true
+        ? undefined
+        : siteAt === undefined
+          ? reader.frame(context.offset + start)
+          : { position: surface.origin, rotation: surface.rotation };
     const unturn: IAutoMovieQuaternion | undefined =
       fixed === undefined
         ? undefined
         : AutoMovieEngineQuaternion.inverse(fixed.rotation);
     return {
-      point: (t, point) => {
+      point: (t: number, point: IAutoMovieVector3): IAutoMovieVector3 => {
         if (start === t) return point;
-        const from: IAutoMovieRigidTransform = fixed ?? frame(start);
-        const to: IAutoMovieRigidTransform = frame(t);
+        const from: IAutoMovieRigidTransform | null = fixed ?? frame(start);
+        if (from === null) return point;
+        const to: IAutoMovieRigidTransform | null = frame(t);
+        if (to === null) return point;
         return AutoMovieEngineVector3.add(
           to.position,
           AutoMovieEngineQuaternion.rotateVector(
@@ -125,12 +135,16 @@ export function HumanSupportStep(
           ),
         );
       },
-      turn: (t) => {
+      turn: (t: number): number => {
         if (start === t) return 0;
+        const from: IAutoMovieRigidTransform | null = fixed ?? frame(start);
+        if (from === null) return 0;
+        const to: IAutoMovieRigidTransform | null = frame(t);
+        if (to === null) return 0;
         const inverse: IAutoMovieQuaternion =
-          unturn ?? AutoMovieEngineQuaternion.inverse(frame(start).rotation);
+          unturn ?? AutoMovieEngineQuaternion.inverse(from.rotation);
         const delta: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
-          frame(t).rotation,
+          to.rotation,
           inverse,
         );
         return (2 * Math.atan2(delta.y, delta.w)) / AutoMovieEngineQuaternion.DEG2RAD;
@@ -143,15 +157,11 @@ export function HumanSupportStep(
   const prepareMoved: HumanSupportStepPlantsPrepareMoved = (
     prop: string | undefined,
     start: number,
-    site?: string,
   ): ((end: number, point: IAutoMovieVector3) => IAutoMovieVector3) => {
     if (prop === undefined)
       return (_end: number, point: IAutoMovieVector3): IAutoMovieVector3 =>
         point;
-    const frameAt: (t: number) => IAutoMovieRigidTransform = prepareFrame(
-      prop,
-      site,
-    );
+    const frameAt: (t: number) => IAutoMovieRigidTransform = prepareFrame(prop);
     const a: IAutoMovieRigidTransform = frameAt(start);
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       a.rotation,
@@ -177,13 +187,9 @@ export function HumanSupportStep(
   function prepareTurnOf(
     prop: string | undefined,
     start: number,
-    site?: string,
   ): (end: number) => number {
     if (prop === undefined) return (): number => 0;
-    const frameAt: (t: number) => IAutoMovieRigidTransform = prepareFrame(
-      prop,
-      site,
-    );
+    const frameAt: (t: number) => IAutoMovieRigidTransform = prepareFrame(prop);
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       frameAt(start).rotation,
     );
@@ -218,7 +224,21 @@ export function HumanSupportStep(
   // leaves by more than a tread's thickness is a step up or down, the
   // swing clearing the edge and landing at the surface's height, which a
   // one-tread climb plans (`climbStairs`).
-  humanSupportStepAdmitRise(to.y - level, onto);
+  const rise: ReturnType<typeof humanSupportStepAdmitRise> = humanSupportStepAdmitRise(to.y - level, onto);
+  if (!rise.success) return humanValidationFailure(context, rise.errors);
+  // The gait, support motion and displayed surfaces all use the same two bindings.
+  const carriers: Map<string, IAutoMovieMotionHumanPropReader> = new Map();
+  for (const subject of new Set([from, onto])) {
+    if (subject === undefined) continue;
+    const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+    if (!binding.success) return binding;
+    carriers.set(subject, binding.value);
+  }
+  const surfaces: ISurfacesContext = {
+    offset: context.offset,
+    prop: (subject: string): IAutoMovieMotionHumanPropReader => carriers.get(subject)!,
+    ...(context.notice === undefined ? {} : { notice: context.notice }),
+  };
   const lower: IAutoMovieMotionHumanSupportCarry.ICarry = translate(-level);
   const raise: IAutoMovieMotionHumanSupportCarry.ICarry = translate(level);
   const entry: IAutoMovieMotionHumanEntryState = context.entry;
@@ -226,13 +246,15 @@ export function HumanSupportStep(
   // against it: a rider standing on a moving tread is at rest on it, and a
   // walk handed the tread's own speed would start as if already walking,
   // its first swing sweeping the toe along the tread.
-  const carried: IAutoMovieVector3 =
-    from === undefined
-      ? { x: 0, y: 0, z: 0 }
-      : humanSupportFramePrepareAt(context, {
-          kind: "prop",
-          subject: from,
-        })(context.offset).velocity;
+  const departureFrame: ReturnType<ReturnType<typeof humanSupportFramePrepareAt>> | undefined =
+    from === undefined ? undefined : humanSupportFramePrepareAt(
+      context,
+      { kind: "prop", subject: from },
+      (t: number): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> =>
+        ({ success: true, value: carriers.get(from)!.frame(t) }),
+    )(context.offset);
+  if (departureFrame?.success === false) return { ...departureFrame, value: null };
+  const carried: IAutoMovieVector3 = departureFrame?.value.velocity ?? { x: 0, y: 0, z: 0 };
   const lowered: IAutoMovieMotionHumanEntryState = {
     ...entry,
     velocity: {
@@ -258,17 +280,22 @@ export function HumanSupportStep(
       },
     },
   };
-  function planned(target: IAutoMovieVector3): IAutoMovieMotionHumanActionPlan {
-    const floor: IAutoMovieMotionHumanActionPlan = planWalk({
+  function planned(target: IAutoMovieVector3): ReturnType<typeof planWalkResult> {
+    const gait: ReturnType<typeof planWalkResult> = planWalkResult({
       ...context,
       params: { to: lower.point(target) },
       entry: lowered,
     });
+    const floor: IAutoMovieMotionHumanActionPlan | null = gait.value;
+    if (floor === null) return noHumanMotionValue(gait);
     return {
-      ...floor,
-      ...transformPosture(floor, (posture) =>
-        humanSupportCarryPosture(raise, posture),
-      ),
+      ...gait,
+      value: {
+        ...floor,
+        ...transformPosture(floor, (posture: IAutoMovieMotionHumanPosture): IAutoMovieMotionHumanPosture =>
+          humanSupportCarryPosture(raise, posture),
+        ),
+      },
     };
   }
   function touchdowns(plan: IAutoMovieMotionHumanActionPlan): number {
@@ -292,15 +319,18 @@ export function HumanSupportStep(
     context.entry.feet.left.ankle,
     context.entry.feet.right.ankle,
   )(0.5);
-  const fromSurfaces: ((t: number) => IHumanSupportStepPlantsSurface[]) | undefined =
-    from === undefined ? undefined : prepareSurfaces(context, from);
-  const ontoSurfaces: ((t: number) => IHumanSupportStepPlantsSurface[]) | undefined =
-    onto === undefined ? undefined : prepareSurfaces(context, onto);
+  const fromSurfaces: ReturnType<typeof prepareSurfaces> | undefined =
+    from === undefined ? undefined : prepareSurfaces(surfaces, from);
+  const ontoSurfaces: ReturnType<typeof prepareSurfaces> | undefined =
+    onto === undefined ? undefined : prepareSurfaces(surfaces, onto);
+  const opening: ReturnType<NonNullable<typeof fromSurfaces>> | undefined = fromSurfaces?.(0);
+  if (opening?.success === false) return { ...opening, value: null };
+  const warnings: IAutoMovieMotionError[] = [...(opening?.warnings ?? [])];
   const settled: number =
-    fromSurfaces === undefined
+    opening === undefined
       ? 0
       : level -
-        (fromSurfaces(0).find((s: IHumanSupportStepPlantsSurface): boolean =>
+        (opening.value.find((s: IHumanSupportStepPlantsSurface): boolean =>
           humanSupportStepPlantsHolds(s, { ...feet, y: level }),
         )?.origin.y ?? level);
   // Each foot's plants and the support each bears on
@@ -310,6 +340,7 @@ export function HumanSupportStep(
       context,
       prepareMoved,
       fromSurfaces,
+      opening: opening?.value ?? [],
       ontoSurfaces,
       soles: {
         left: prepareHumanFootSole(context.body, "left"),
@@ -337,17 +368,32 @@ export function HumanSupportStep(
 
   // Aim where the arrival point will be when the last foot lands, in the
   // frame of the support left as it stood when the first foot left it.
-  let walked: IAutoMovieMotionHumanActionPlan = planned(to);
+  let gait: ReturnType<typeof planned> = planned(to);
+  if (gait.value === null) return withContactWarnings(noHumanMotionValue(gait), { warnings });
+  let walked: IAutoMovieMotionHumanActionPlan = gait.value;
   let land: number = touchdowns(walked);
   let leave: number = land;
-  let plants: IHumanSupportStepPlantsAssigned = assign(walked, land, leave);
-  for (let pass: number = 0; pass < 2; ++pass) {
+  let plants: IHumanSupportStepPlantsAssigned;
+  for (let pass: number = 0; ; ++pass) {
+    warnings.push(...(gait.warnings ?? []));
+    const assigned: ReturnType<typeof assign> = assign(walked, land, leave);
+    warnings.push(...(assigned.warnings ?? []));
+    if (!assigned.success) {
+      const errors: readonly IAutoMovieMotionError[] = [
+        ...(gait.success ? [] : gait.errors),
+        ...assigned.errors,
+      ];
+      return { ...assigned, errors, warnings };
+    }
+    plants = assigned.value;
+    // A prefix already ends at the last admitted stride. Do not aim it at
+    // the destination that the refused stride would have reached.
+    if (!gait.success || pass === 2) break;
     leave = arriving(plants, land);
-    walked = planned(
-      prepareMoved(from, leave)(0, prepareMoved(onto, 0)(land, to)),
-    );
+    gait = planned(prepareMoved(from, leave)(0, prepareMoved(onto, 0)(land, to)));
+    if (gait.value === null) return withContactWarnings(noHumanMotionValue(gait), { warnings });
+    walked = gait.value;
     land = touchdowns(walked);
-    plants = assign(walked, land, leave);
   }
   const duration: number = walked.end;
   const fromStart: ReturnType<HumanSupportStepPlantsPrepareMoved> =
@@ -368,14 +414,14 @@ export function HumanSupportStep(
     previous: IHumanSupportStepPlantsPlant | undefined,
   ): IBore {
     const down: number = plant.down;
-    const site: string | undefined = plant.site;
+    const site: string | undefined = plant.surface?.id;
     const start: number = plant.window.start * duration;
     const end: number = plant.window.end * duration;
     const gap: number =
       previous === undefined ? 0 : plant.window.start - previous.window.end;
     const material: IMaterial | undefined = prepareMaterial(
       plant.arrived ? onto : from,
-      site,
+      plant.surface,
       down,
     );
     if (!plant.arrived) {
@@ -526,7 +572,7 @@ export function HumanSupportStep(
     left: prepareHumanMountPushTip(context.body, "left"),
     right: prepareHumanMountPushTip(context.body, "right"),
   };
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     ...walked,
     contacts: plants.contacts,
     ...transformPosture(walked, (posture, t) => {
@@ -607,4 +653,5 @@ export function HumanSupportStep(
       return out;
     }),
   };
+  return { ...gait, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

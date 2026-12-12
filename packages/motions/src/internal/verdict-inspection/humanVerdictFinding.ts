@@ -26,6 +26,7 @@ export function humanVerdictFinding(group: IHumanVerdictGroup): IAutoMovieInspec
     witness: {
       // A non-finite angle reads infinitely out of range; a rank is finite.
       rank: rank === Infinity ? Number.MAX_VALUE : rank,
+      ...(timing ? {} : { time: { filmTime: worst.time } }),
       measurements: timing
         ? [{ name: "faults", value: rank, unit }]
         : [

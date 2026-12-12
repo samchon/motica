@@ -1,15 +1,17 @@
-import {
-  AutoMovieEngineBoneIndex,
-  AutoMovieEngineKinematics,
-} from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
+import {
+  AutoMovieEngineBoneIndex,
+  AutoMovieEngineKinematics,
+} from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -51,9 +53,9 @@ export namespace proximityDisplayFixture {
       anchor: subject,
       params: {},
       template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "travel"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "travel", length, fixed: true }],
-        });
+        }));
         const entered: IAutoMovieMotionHumanPreparedPart =
           AutoMovieMotionHumanBase.entered(context, { phases });
         const { x, y, z }: IAutoMovieVector3 = context.entry.pose.root!.translation;
@@ -71,11 +73,11 @@ export namespace proximityDisplayFixture {
                   },
                 },
         );
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: { ...entered, tracks },
           parts: [],
-        });
+        }));
       },
     });
   }

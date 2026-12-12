@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -11,6 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanHeadTapeStationVector } from "./humanHeadTapeStationVector";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Own the actual scalar values once; numeric conics remain a lazy explicit
@@ -26,7 +28,7 @@ export function humanHeadTapeStationPrepare(
     station,
   );
   if (!inputsResult.success)
-    throw new Error(`Head tape original value: ${inputsResult.reason}`);
+    throw new Error(`Head tape original value: ${humanResultReason(inputsResult)}`);
   const inputs = inputsResult.value;
   let curve: IAutoMovieLoftSectionNative.ICurve | undefined;
   let pointReader: ((phase: number) => AutoMovieVector3Tuple) | undefined;
@@ -36,7 +38,7 @@ export function humanHeadTapeStationPrepare(
    * station.
    */
   function native(): IAutoMovieLoftSectionNative.ICurve {
-    curve ??= AutoMovieEngineLoftSectionNative.curve(inputs);
+    curve ??= humanCalibratedValue(AutoMovieEngineLoftSectionNative.curve(inputs));
     return curve;
   }
   return {
@@ -46,7 +48,7 @@ export function humanHeadTapeStationPrepare(
       if (pointReader !== undefined) return pointReader(phase);
       const frame: IAutoMovieLoftSectionFrame = reader.part.axis.at(station);
       function read(phi: number): AutoMovieVector3Tuple {
-        return humanHeadTapeStationVector(frame, native().point(phi)).map(
+        return humanHeadTapeStationVector(frame, humanCalibratedValue(native().point(phi))).map(
           (x: number, i: number): number => x + frame.origin[i]!,
         ) as AutoMovieVector3Tuple;
       }
@@ -57,7 +59,7 @@ export function humanHeadTapeStationPrepare(
     value(phase: number): IAutoMovieHumanHeadTapeStation.IReading {
       const frame: IAutoMovieLoftSectionFrame = reader.part.axis.at(station);
       const local: IAutoMovieHumanHeadTapeStation.IReading["local"] =
-        native().phase(phase);
+        humanCalibratedValue(native().phase(phase));
       const point: AutoMovieVector3Tuple = humanHeadTapeStationVector(frame, local.p).map(
         (x: number, i: number): number => x + frame.origin[i]!,
       ) as AutoMovieVector3Tuple;

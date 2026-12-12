@@ -14,15 +14,17 @@ import type {
   IAutoMovieHumanToePart,
   IAutoMovieLoftContract,
   IAutoMovieLoftSectionFrame,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewOutline,
   IAutoMovieViewParallelAxis,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanToePartDefine } from "../../digit/toe-part/humanToePartDefine";
 import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanFootPartDefine } from "../foot-part/humanFootPartDefine";
+import { humanResultContext } from "../../result/humanResultContext";
 
 /**
  * Read the host and all toes over the same closed foot-along region.
@@ -39,12 +41,17 @@ export function humanFootBreadthMeasure(
   foot: IAutoMovieHumanFootPart.IInput,
   toes: readonly IAutoMovieHumanToePart.IInput[],
   definition?: IAutoMovieHumanFootBreadth.IDefinition,
-): IAutoMovieResult<IAutoMovieHumanFootBreadth.ISupport> {
+): IAutoMovieResult<IAutoMovieHumanFootBreadth.ISupport, IAutoMovieGeometryError, null> {
   if (
     foot.metatarsal === undefined ||
     foot.metatarsal.span[1] <= foot.metatarsal.span[0]
   )
-    return humanResultFailure("Metatarsal group breadth needs an increasing foot-along region");
+    return humanResultFailure(
+      "Metatarsal group breadth needs an increasing foot-along region",
+      "$input.foot.metatarsal",
+      foot.metatarsal,
+      "an increasing foot-along region",
+    );
   const declarations: (IAutoMovieHumanFootBreadth.IDefinition & {
     origin?: IAutoMovieViewParallelAxis.IOrigin;
   })[] = [definition ?? humanFootPartDefine(foot)];
@@ -88,33 +95,56 @@ export function humanFootBreadthMeasure(
         declaration.diagnostics
           .map((d: IAutoMovieLoftContract.IDiagnostic): string => d.detail)
           .join("; ") || "Group breadth has no prepared source",
+        "$input.definition",
+        declaration.diagnostics,
+        "an admitted foot source declaration",
       );
     const axis: IAutoMovieViewPart["axis"] = part.axis;
-    const velocityResult: IAutoMovieResult<IAffineResult> = affine(
+    const velocityResult: IAutoMovieResult<IAffineResult, IAutoMovieGeometryError, null> = affine(
       chart,
       foot.along,
       across,
       declaration.origin,
     );
     if (!velocityResult.success)
-      return humanResultFailure(`${part.name}: ${velocityResult.reason}`);
+      return humanResultContext(velocityResult, `${part.name}`);
     const velocity: IAffineResult = velocityResult.value;
     if (part.pole !== "both")
-      return humanResultFailure(`${part.name}: group breadth requires the closed two-pole source`);
+      return humanResultFailure(
+        `${part.name}: group breadth requires the closed two-pole source`,
+        "$input.definition",
+        part.pole,
+        "a closed two-pole source",
+      );
     const first: number = part.stations[0]!;
     const last: number = part.stations.at(-1)!;
     const start: IAutoMovieLoftSectionFrame = axis.at(first);
     if (start.u[0] !== 0 || start.u[1] !== 1 || start.u[2] !== 0)
-      return humanResultFailure(`${part.name}: breadth requires the fixed world-up chart`);
+      return humanResultFailure(
+        `${part.name}: breadth requires the fixed world-up chart`,
+        "$input.definition",
+        start,
+        "a fixed up-axis source frame",
+      );
     if (
       start.v[0] !== foot.along[2] ||
       start.v[1] !== 0 ||
       start.v[2] !== -foot.along[0]
     )
-      return humanResultFailure(`${part.name}: breadth requires the defining foot's fixed across chart`);
+      return humanResultFailure(
+        `${part.name}: breadth requires the defining foot's fixed across chart`,
+        "$input.definition",
+        start.v,
+        "a source across axis aligned with the defining foot",
+      );
     const alongSlope: number = velocity.along;
     if (alongSlope <= 0 || Math.abs(alongSlope) === Infinity)
-      return humanResultFailure(`${part.name}: affine origin does not advance along the foot`);
+      return humanResultFailure(
+        `${part.name}: affine origin does not advance along the foot`,
+        "$input.definition",
+        alongSlope,
+        "a positive station advance along the foot",
+      );
     const firstAlong: number = AutoMovieEngineSolidVector.dot(
       start.origin.map(
         (value: number, c: number): number => value - foot.heel[c]!,
@@ -138,7 +168,7 @@ export function humanFootBreadthMeasure(
           quarter === 1 ? part.side.positive : part.side.negative,
           { bottom: first, top: last },
         );
-      if (!outlineResult.success) return humanResultFailure(`${part.name}: ${outlineResult.detail}`);
+      if (!outlineResult.success) return humanResultContext(outlineResult, part.name);
       const outline: IAutoMovieViewOutline.IOutline = outlineResult.value;
       const candidates: ReturnType<typeof AutoMovieEngineViewOutline.supportStations> = domain[0] === domain[1]
         ? { success: true as const, value: [domain[0]] }
@@ -149,13 +179,13 @@ export function humanFootBreadthMeasure(
             domain,
           );
       if (!candidates.success)
-        return humanResultFailure(`${part.name}: ${candidates.reason}`);
+        return humanResultContext(candidates, `${part.name}`);
       for (const station of candidates.value) {
         const edgeResult = AutoMovieEngineViewOutlineRead.value(
           outline,
           station,
         );
-        if (!edgeResult.success) return humanResultFailure(`${part.name}: ${edgeResult.reason}`);
+        if (!edgeResult.success) return humanResultContext(edgeResult, `${part.name}`);
         const edge = edgeResult.value;
         const frame: IAutoMovieLoftSectionFrame = axis.at(station);
         const point: AutoMovieVector3Tuple = frame.origin.map(
@@ -173,7 +203,12 @@ export function humanFootBreadthMeasure(
           across: AutoMovieEngineSolidVector.dot(offset, across),
         };
         if (![...point, reading.along, reading.across].every((value: number): boolean => Math.abs(value) !== Infinity))
-          return humanResultFailure(`${part.name}: overflowed source support`);
+          return humanResultFailure(
+            `${part.name}: overflowed source support`,
+            "$input.definition",
+            reading,
+            "representable foot support coordinates",
+          );
         if (minimum === undefined || reading.across < minimum.across)
           minimum = reading;
         if (maximum === undefined || reading.across > maximum.across)
@@ -186,7 +221,12 @@ export function humanFootBreadthMeasure(
     maximum === undefined ||
     maximum.across <= minimum.across
   )
-    return humanResultFailure("Metatarsal group has no positive source breadth");
+    return humanResultFailure(
+      "Metatarsal group has no positive source breadth",
+      "$input.foot.metatarsal",
+      foot.metatarsal,
+      "two admitted support points spanning positive breadth",
+    );
   return {
     success: true,
     value: { minimum, maximum, breadth: maximum.across - minimum.across },
@@ -201,9 +241,14 @@ function affine(
   along: AutoMovieVector3Tuple,
   across: AutoMovieVector3Tuple,
   origin?: IAutoMovieViewParallelAxis.IOrigin,
-): IAutoMovieResult<IAffineResult> {
+): IAutoMovieResult<IAffineResult, IAutoMovieGeometryError, null> {
   if (along[1] !== 0 || across[1] !== 0)
-    return humanResultFailure("Planar support requires horizontal measuring directions");
+    return humanResultFailure(
+      "Planar support requires horizontal measuring directions",
+      "$input.along",
+      { along, across },
+      "two horizontal measuring directions",
+    );
   if (axis.type === "straight") {
     const velocity: AutoMovieVector3Tuple = [
       axis.v.y * axis.u.z - axis.v.z * axis.u.y,
@@ -219,7 +264,12 @@ function affine(
     };
   }
   if (axis.type !== "parallel")
-    return humanResultFailure("Across support requires a straight or explicitly affine parallel source");
+    return humanResultFailure(
+      "Across support requires a straight or explicitly affine parallel source",
+      "$input.axis",
+      axis.type,
+      "a straight or affine parallel source",
+    );
   const x: IAutoMovieConstructionOutline = origin?.x ?? axis.origin.x;
   const stations: number[] = x.knots.map(
     (k: IAutoMovieConstructionKnot): number => k.station,
@@ -237,7 +287,12 @@ function affine(
           k.jet !== undefined || k.station !== stations[i],
       )
     )
-      return humanResultFailure("Parallel horizontal origin must declare two common physical-station endpoint knots without parameter, jets or range");
+      return humanResultFailure(
+        "Parallel horizontal origin must declare two common physical-station endpoint knots without parameter, jets or range",
+        "$input.origin",
+        source,
+        "two common physical-station endpoint knots without parameter, jets or range",
+      );
 
     // The actual mm owner takes precedence over serialization: a unit
 
@@ -254,7 +309,12 @@ function affine(
     );
   }
   return values.some((value: number): boolean => Math.abs(value) === Infinity)
-    ? humanResultFailure("Affine source projections overflow")
+    ? humanResultFailure(
+      "Affine source projections overflow",
+      "$input.origin",
+      values,
+      "representable affine projections",
+    )
     : {
         success: true,
         value: {

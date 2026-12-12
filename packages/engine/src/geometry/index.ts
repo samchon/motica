@@ -56,7 +56,6 @@ export * from "./AutoMovieEngineGeometryObservation";
 export * from "./AutoMovieEngineHarmonicCurve";
 export * from "./AutoMovieEngineIllinois";
 export * from "./AutoMovieEngineLocalHermiteField64";
-export * from "./AutoMovieEngineLoftAdmissionError";
 export * from "./AutoMovieEngineLoftCapRead";
 export * from "./AutoMovieEngineLoftCapSource";
 export * from "./AutoMovieEngineLoftChain";

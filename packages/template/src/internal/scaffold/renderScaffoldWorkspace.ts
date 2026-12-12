@@ -1,17 +1,20 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { stringify } from "yaml";
 
 import type { IAutoMovieTemplateWorkspaceRequest } from "../../scaffold/IAutoMovieTemplateWorkspaceRequest";
 import { SCAFFOLD_PACKAGE_ROOT } from "./SCAFFOLD_PACKAGE_ROOT";
 import { completeScaffoldWorkspace } from "./completeScaffoldWorkspace";
 
-/** Read packaged catalog settings and apply them to the requested workspace. */
+/**
+ * Read packaged catalog settings and apply them to the requested workspace.
+ *
+ * `yaml` loads on the first rendered workspace, not with the package, so a
+ * caller that only checks a name or an instruction path never loads it.
+ */
 export function renderScaffoldWorkspace(
-  input: IAutoMovieTemplateWorkspaceRequest.Input,
+  workspace: IAutoMovieTemplateWorkspaceRequest.Input,
   packageRoot: string = SCAFFOLD_PACKAGE_ROOT,
 ): string {
-  const workspace: IAutoMovieTemplateWorkspaceRequest.Mode = readRequest(input);
   const settings: IScaffoldSettings = JSON.parse(
     fs.readFileSync(
       path.join(packageRoot, "generated", "pnpm-workspace.json"),
@@ -27,7 +30,8 @@ export function renderScaffoldWorkspace(
     ),
     ...settings.catalogs,
   };
-  if (workspace.type === "create")
+  if (workspace.type === "create") {
+    const { stringify }: typeof import("yaml") = require("yaml");
     return stringify({
       ...(workspace.kind === "workspace"
         ? { packages: ["movies/shorts/*", "movies/series/*", "packages/*"] }
@@ -35,7 +39,7 @@ export function renderScaffoldWorkspace(
       catalogs,
       allowBuilds: settings.allowBuilds,
     });
-
+  }
   return completeScaffoldWorkspace(
     workspace.source,
     workspace.directory,
@@ -44,20 +48,7 @@ export function renderScaffoldWorkspace(
   );
 }
 
-/*
- * Name the requested mode. The older bare kind string creates new settings,
- * and an untagged request completes catalogs.
- */
-function readRequest(
-  input: IAutoMovieTemplateWorkspaceRequest.Input,
-): IAutoMovieTemplateWorkspaceRequest.Mode {
-  if (input === "production" || input === "workspace")
-    return { type: "create", kind: input };
-  if (input.type === "create") return input;
-  return { type: "complete", directory: input.directory, source: input.source };
-}
-
-/*
+/**
  * Catalog dependencies and build policy collected from shipped manifests.
  */
 interface IScaffoldSettings {
@@ -66,7 +57,7 @@ interface IScaffoldSettings {
   allowBuilds: Record<string, boolean>;
 }
 
-/*
+/**
  * Resolve a missing scoped SDK package beside the workspace's linked SDK
  * packages.
  */

@@ -15,7 +15,7 @@ import type {
   IAutoMovieValidatePlantingCluster,
   IAutoMovieValidatePlantingDomain,
   IAutoMovieValidatePlantingInstallations,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -155,7 +155,7 @@ export namespace AutoMovieEnginePlanting {
    */
   export function validatePlantingCluster(
     props: IAutoMovieValidatePlantingCluster.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validatePlantingClusterInternal(props);
   }
 
@@ -165,7 +165,7 @@ export namespace AutoMovieEnginePlanting {
    */
   export function validatePlantingDomain(
     props: IAutoMovieValidatePlantingDomain.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validatePlantingDomainInternal(props);
   }
 
@@ -175,7 +175,7 @@ export namespace AutoMovieEnginePlanting {
    */
   export function validatePlantingInstallations(
     props: IAutoMovieValidatePlantingInstallations.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validatePlantingInstallationsInternal(props);
   }
 }

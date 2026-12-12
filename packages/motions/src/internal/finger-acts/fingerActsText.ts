@@ -1,8 +1,8 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -12,6 +12,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
 import type { AutoMovieMotionHumanFingerActs } from "../../handling/AutoMovieMotionHumanFingerActs";
 import { SIDES } from "../reference-frames/SIDES";
 import type { IStroke } from "./IStroke";
+import { prepareHeldText } from "./prepareHeldText";
 import { recoveredCuts } from "./recoveredCuts";
 import { thumbKeys } from "./thumbKeys";
 
@@ -20,8 +21,9 @@ import { thumbKeys } from "./thumbKeys";
  */
 export function fingerActsText(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFingerActs.IText>,
-): IAutoMovieMotionHumanPrepared {
-  const { taps, settle } = context.params;
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const { taps, settle, held }: AutoMovieMotionHumanFingerActs.IText =
+    context.params;
   const strokes: readonly IStroke[] = taps.map(
     (tap: AutoMovieMotionHumanFingerActs.IThumbTap, i: number): IStroke => ({
       ...tap,
@@ -31,8 +33,8 @@ export function fingerActsText(
       approaching: `tap${i + 1}Approach`,
     }),
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: strokes.flatMap(
         (stroke: IStroke, i: number): IAutoMovieMotionHumanPhases.IPhase[] => [
           {
@@ -51,20 +53,27 @@ export function fingerActsText(
         ],
       ),
     });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
   const last: IStroke = strokes.at(-1)!;
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
-    parts: SIDES.map((side: AutoMovieHumanSide) =>
-      AutoMovieMotionHumanHand.sequence(context, {
-        phases,
-        side,
-        keys: thumbKeys(strokes, side),
-        back: "end",
-      }),
-    ),
+    parts: held === undefined
+      ? SIDES.map((side: AutoMovieHumanSide): IAutoMovieMotionHumanAuthoring.IPartOutcome =>
+          AutoMovieMotionHumanHand.sequence(context, {
+            phases,
+            side,
+            keys: thumbKeys(strokes, side),
+            back: "end",
+          }),
+        )
+      : prepareHeldText(context, held, phases, strokes),
     family: "text",
     decisive: last.landed,
     interrupts: recoveredCuts(last.lifted),
   });
+  return clock.warnings === undefined ? prepared : {
+    ...prepared, warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
+  };
 }

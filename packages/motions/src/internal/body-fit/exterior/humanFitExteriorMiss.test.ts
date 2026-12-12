@@ -9,6 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import type { HumanFitExteriorReader } from "./HumanFitExteriorReader";
 import type { IHumanFitExteriorPair } from "./IHumanFitExteriorPair";
 import { humanFitExteriorMiss } from "./humanFitExteriorMiss";
@@ -18,8 +19,8 @@ import { humanFitExteriorPrepare } from "./humanFitExteriorPrepare";
 const RADIUS: number = 1 / 8;
 /** The positions' rounding through the rigid transforms, metres. */
 const ROUNDOFF: number = 1e-12;
-/** SCO's 0.0001 mm constraint accuracy, metres. */
-const REQUIRED_CONTACT_PRECISION: number = 1e-7;
+/** sco's constraint tolerance, metres: trajopt's 1e-4 m (0.1 mm in the fit's millimetre rows). */
+const REQUIRED_CONTACT_PRECISION: number = 1e-4;
 const ZERO: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
 const IDENTITY: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 /** An equal-radius sphere, whose signed distance is known in closed form. */
@@ -45,8 +46,8 @@ const REMOTE: IAutoMovieMotionHumanBodyFitTypes.IExterior = surrounding({ x: 1 /
 const FARTHER: IAutoMovieMotionHumanBodyFitTypes.IExterior = surrounding({ x: 1 / 4, y: 0, z: -1 / 2 });
 
 test("measures a held pair's miss from the middle of the contact interval", () => {
-  const held: IHumanFitExteriorPair = humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
+  const held: IHumanFitExteriorPair = requireMotionValue(humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
     OFFSET_PLACED,
-  )(OFFSET_PLACED)[0]!;
+  ))(OFFSET_PLACED)[0]!;
   assert.ok(nclose(humanFitExteriorMiss(held), 1 / 8 - REQUIRED_CONTACT_PRECISION / 2, ROUNDOFF));
 });

@@ -5,6 +5,7 @@ import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { createElevatorArchetype } from "./createElevatorArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A millimetre, the tolerance of #3368 for a placed contact.
 const MM: number = 1e-3;
@@ -28,7 +29,7 @@ test("draws ADA's clear door width and every KONE car and lower door height pair
         {
           name: "lift car door clear width",
           measure: (seed: number): number =>
-            stated(createElevatorArchetype({}, seed).affordance("entrance").width, "entrance width"),
+            stated(requireArchetypeFixture(createElevatorArchetype({}, seed)).affordance("entrance").width, "entrance width"),
           minimum: ADA.door[0],
           maximum: ADA.door[1],
           source: "ADA Table 407.4.1",
@@ -36,7 +37,7 @@ test("draws ADA's clear door width and every KONE car and lower door height pair
         {
           // ADA 308's 15 to 48 in reach.
           name: "landing call button height",
-          measure: (seed: number): number => createElevatorArchetype({}, seed).affordance("call").frame.translation.y,
+          measure: (seed: number): number => requireArchetypeFixture(createElevatorArchetype({}, seed)).affordance("call").frame.translation.y,
           minimum: 0.38,
           maximum: 1.22,
           source: "ADA 407.2.1.1 and 308.2.1",
@@ -46,7 +47,7 @@ test("draws ADA's clear door width and every KONE car and lower door height pair
         {
           name: "lift car and door heights",
           measure: (seed: number): readonly number[] => {
-            const car = createElevatorArchetype({}, seed);
+            const car = requireArchetypeFixture(createElevatorArchetype({}, seed));
             return [
               archetypeExtent(car, "y", ["roof"]).low,
               stated(car.affordance("entrance").height, "entrance height"),
@@ -65,7 +66,7 @@ test("draws ADA's clear door width and every KONE car and lower door height pair
 
 test("lays ADA's inside plan with a clear entrance under the roof", (): void => {
   for (const seed of [0, 8, 21]) {
-    const car = createElevatorArchetype({}, seed);
+    const car = requireArchetypeFixture(createElevatorArchetype({}, seed));
     const back: number = archetypeExtent(car, "z", ["back"]).high;
     near(archetypeExtent(car, "x", ["side-left"]).low - archetypeExtent(car, "x", ["side-right"]).high, ADA.width);
     near(archetypeExtent(car, "z", ["leftDoor-leaf"]).low - back, ADA.depth);
@@ -82,20 +83,20 @@ test("lays ADA's inside plan with a clear entrance under the roof", (): void => 
 
 test("slides each leaf by half the clear width from the middle", (): void => {
   for (const seed of [0, 8, 21]) {
-    const car = createElevatorArchetype({}, seed);
+    const car = requireArchetypeFixture(createElevatorArchetype({}, seed));
     const half: number = stated(car.affordance("entrance").width, "entrance width") / 2;
     near(archetypeExtent(car, "x", ["leftDoor-leaf"]).low, archetypeExtent(car, "x", ["rightDoor-leaf"]).high);
-    const open = car.articulate({
+    const open = requireArchetypeFixture(car.articulate({
       leftDoor: stated(car.affordance("leftDoor").travel, "left travel"),
       rightDoor: stated(car.affordance("rightDoor").travel, "right travel"),
-    });
+    }));
     near(archetypeExtent(open, "x", ["leftDoor-leaf"]).low, half);
     near(archetypeExtent(open, "x", ["rightDoor-leaf"]).high, -half);
   }
 });
 
 test("puts the call button on the +X front return's landing face", (): void => {
-  const lift = createElevatorArchetype({}, 4);
+  const lift = requireArchetypeFixture(createElevatorArchetype({}, 4));
   const at = lift.affordance("call").frame.translation;
   assert.ok(at.x > stated(lift.affordance("entrance").width, "entrance width") / 2);
   assert.ok(at.x < archetypeExtent(lift, "x", ["return-left"]).high);

@@ -1,24 +1,26 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieContactReceipt,
   IAutoMovieMark,
   IAutoMovieMarkContacts,
   IAutoMovieMarkSupportWrenches,
   IAutoMovieMeasureContact,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMoviePhysicalOwnershipEvent,
   IAutoMoviePhysicalSegment,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalSupportWrench,
   IAutoMoviePreparePhysicalGeometry,
   IAutoMovieResolveContactEvents,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareContinuousContact } from "../internal/continuous-contact/prepareContinuousContact";
 import { prepareResolveContactEvents } from "../internal/continuous-contact/prepareResolveContactEvents";
-import type { IAutoMovieEngineRefusal } from "../motion/IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "../motion/IAutoMovieEngineKernelError";
 
 /** Public operations for Auto Movie Engine Composition Contact. */
 export namespace AutoMovieEngineCompositionContact {
@@ -28,7 +30,11 @@ export namespace AutoMovieEngineCompositionContact {
     readonly a: number;
     /** The second collider's slot in the props' `shapes`. */
     readonly b: number;
-    /** Nonempty, ascending, disjoint windows of positive width in seconds. */
+    /**
+     * Nonempty, ascending, disjoint windows of positive width in seconds.
+     *
+     * @minItems 1
+     */
     readonly windows: readonly IAutoMovieMotionInterval[];
   }
 
@@ -45,9 +51,11 @@ export namespace AutoMovieEngineCompositionContact {
     /** Binds one path per shape slot, in seconds on the windows' clock. */
     preparePaths(
       paths: readonly IAutoMovieResolveContactEvents.IContinuousPath[],
-    ):
-      | IAutoMovieMotionPreparationSuccess<IAutoMovieResolveContactEvents.IContinuousRead>
-      | IAutoMovieEngineRefusal<"count" | "path">;
+    ): IAutoMovieResult<
+      IAutoMovieResolveContactEvents.IContinuousRead,
+      IAutoMovieEngineKernelError<"count" | "path">,
+      null
+    >;
   }
 
   /**
@@ -63,10 +71,8 @@ export namespace AutoMovieEngineCompositionContact {
    */
   export function prepareContinuous(
     props: IContinuousProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IContinuousBinding>
-    | IAutoMovieEngineRefusal<"pair" | "times"> {
-    return prepareContinuousContact(props);
+  ): IAutoMovieResult<IContinuousBinding, IAutoMovieEngineKernelError<"pair" | "times">, null> {
+    return admitKernelResult(prepareContinuousContact(props));
   }
 
   /**
@@ -303,27 +309,49 @@ export namespace AutoMovieEngineCompositionContact {
   export function prepareMarkContacts(
     props: Omit<IAutoMovieMarkContacts.IProps, "time">,
   ): (t: number) => IAutoMovieMark[] {
+    const prepared = prepareMarkContactsOutcome(props);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.reason);
+    return (t) => {
+      const sampled = prepared.value(t);
+      if (!sampled.success) throw new Error(sampled.errors[0]!.reason);
+      return sampled.value;
+    };
+  }
+
+  /** Prepare inspection marks with located findings and independently sampled marks. */
+  export function prepareMarkContactsOutcome(
+    props: Omit<IAutoMovieMarkContacts.IProps, "time">,
+  ): IAutoMovieResult<SampleMarks, IAutoMovieConstraintError, null> {
+    const errors: IAutoMovieConstraintError[] = [];
     if (props.metresPerNewton <= 0)
-      throw new Error(
+      errors.push(markRange(
+        "$input.metresPerNewton",
+        props.metresPerNewton,
         `markAutoMovieContacts: metres per newton ${props.metresPerNewton} is not positive`,
-      );
+        "Use a positive length in metres per newton",
+      ));
     const maximum: number | undefined = props.maximumLength;
     if (maximum !== undefined && maximum <= 0)
-      throw new Error(
+      errors.push(markRange(
+        "$input.maximumLength",
+        maximum,
         `markAutoMovieContacts: maximum length ${maximum} is not positive`,
-      );
+        "Use a positive maximum arrow length in metres",
+      ));
+    if (errors.length !== 0) return { success: false, value: null, errors };
     const clamped: string =
       maximum === undefined
         ? ""
         : `contact force clamped at ${maximum} m (at least ${Number((maximum / props.metresPerNewton).toPrecision(3))} N)`;
 
     const episodes: readonly IContactEpisode[] = props.receipts.flatMap(
-      (receipt: IAutoMovieContactReceipt): IContactEpisode[] =>
+      (receipt: IAutoMovieContactReceipt, index: number): IContactEpisode[] =>
         receipt.source !== "solver"
           ? []
           : [
               {
                 receipt,
+                index,
                 steps: receipt.samples ?? [],
                 sides: (["a", "b"] as const).map(
                   (side: "a" | "b"): IContactSide => ({
@@ -339,21 +367,25 @@ export namespace AutoMovieEngineCompositionContact {
               },
             ],
     );
-    return (t: number): IAutoMovieMark[] => {
+    const sample: SampleMarks = (t) => {
       const marks: IAutoMovieMark[] = [];
-      for (const { receipt, steps, sides } of episodes) {
-        let step: (typeof steps)[number] | undefined;
-        for (let i: number = steps.length - 1; i >= 0; i--)
-        if (steps[i]!.start <= t + 1e-9) {
-          step = steps[i];
-          break;
-        }
+      const errors: IAutoMovieConstraintError[] = [];
+      for (const { receipt, index, steps, sides } of episodes) {
+        let stepIndex = steps.length - 1;
+        while (stepIndex >= 0 && !(steps[stepIndex]!.start <= t + 1e-9))
+          --stepIndex;
+        const step = steps[stepIndex];
         if (step === undefined || step.impulse <= 0 || step.separation > 0)
-        continue;
-        if (step.end <= step.start)
-        throw new Error(
-          `markAutoMovieContacts: contact ${receipt.id} has a step without a positive duration`,
-        );
+          continue;
+        if (step.end <= step.start) {
+          errors.push(markRange(
+            `$input.receipts[${index}].samples[${stepIndex}].end`,
+            step.end,
+            `markAutoMovieContacts: contact ${receipt.id} has a step without a positive duration`,
+            `Use a step end later than its start at ${step.start} seconds`,
+          ));
+          continue;
+        }
         if (t >= step.end) continue;
         const scaled: number =
         (step.impulse / (step.end - step.start)) * props.metresPerNewton;
@@ -386,8 +418,11 @@ export namespace AutoMovieEngineCompositionContact {
         });
         }
       }
-      return marks;
+      return errors.length === 0
+        ? { success: true, value: marks }
+        : { success: false, value: marks.length === 0 ? null : marks, errors };
     };
+    return { success: true, value: sample };
   }
 
   /**
@@ -429,36 +464,53 @@ export namespace AutoMovieEngineCompositionContact {
   export function prepareMarkSupportWrenches(
     props: Omit<IAutoMovieMarkSupportWrenches.IProps, "time">,
   ): (t: number) => IAutoMovieMark[] {
+    const prepared = prepareMarkSupportWrenchesOutcome(props);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.reason);
+    return (t) => {
+      const sampled = prepared.value(t);
+      if (!sampled.success) throw new Error(sampled.errors[0]!.reason);
+      return sampled.value;
+    };
+  }
+
+  /** Prepare support-force marks from the admitted interval and arrow scale. */
+  export function prepareMarkSupportWrenchesOutcome(
+    props: Omit<IAutoMovieMarkSupportWrenches.IProps, "time">,
+  ): IAutoMovieResult<SampleMarks, IAutoMovieConstraintError, null> {
+    const errors: IAutoMovieConstraintError[] = [];
     if (props.interval <= 0)
-      throw new Error(
+      errors.push(markRange(
+        "$input.interval",
+        props.interval,
         `markAutoMovieSupportWrenches: interval ${props.interval} is not positive`,
-      );
+        "Use a positive recorded support interval",
+      ));
     if (props.metresPerNewton <= 0)
-      throw new Error(
+      errors.push(markRange(
+        "$input.metresPerNewton",
+        props.metresPerNewton,
         `markAutoMovieSupportWrenches: metres per newton ${props.metresPerNewton} is not positive`,
-      );
+        "Use a positive length in metres per newton",
+      ));
+    if (errors.length !== 0) return { success: false, value: null, errors };
 
     // Records are ordered by time, so the last one at or before the time is each
     // body's latest, and the bodies stand in the order of their first records.
-    const bodies: readonly IWrenchBody[] = props.wrenches
-      .map((wrench: IAutoMoviePhysicalSupportWrench): string => wrench.body)
-      .filter(
-        (body: string, at: number, list: string[]): boolean =>
-          list.indexOf(body) === at,
-      )
-      .map(
-        (body: string): IWrenchBody => ({
-          wrenches: props.wrenches.filter(
-            (wrench: IAutoMoviePhysicalSupportWrench): boolean =>
-              wrench.body === body,
-          ),
+    const bodies = new Map<string, IWrenchBody>();
+    for (const wrench of props.wrenches) {
+      const body = wrench.body;
+      const entry = bodies.get(body);
+      if (entry !== undefined) entry.wrenches.push(wrench);
+      else
+        bodies.set(body, {
+          wrenches: [wrench],
           allocated: prepareArrow(body, "allocated", props.metresPerNewton),
           shortfall: prepareArrow(body, "shortfall", props.metresPerNewton),
-        }),
-      );
-    return (t: number): IAutoMovieMark[] => {
+        });
+    }
+    const sample: SampleMarks = (t) => {
       const marks: IAutoMovieMark[] = [];
-      for (const body of bodies) {
+      for (const body of bodies.values()) {
         let wrench: IAutoMoviePhysicalSupportWrench | undefined;
         for (const candidate of body.wrenches)
         if (candidate.time <= t + 1e-9) wrench = candidate;
@@ -477,8 +529,19 @@ export namespace AutoMovieEngineCompositionContact {
         if (norm(wrench.residual.force) > admitted)
         marks.push(body.shortfall(tip, wrench.residual.force));
       }
-      return marks;
+      return { success: true, value: marks };
     };
+    return { success: true, value: sample };
+  }
+
+  type SampleMarks = (t: number) => IAutoMovieResult<
+    IAutoMovieMark[],
+    IAutoMovieConstraintError,
+    IAutoMovieMark[] | null
+  >;
+
+  function markRange(path: string, value: number, reason: string, fix: string): IAutoMovieConstraintError {
+    return { domain: "constraint", kind: "range", severity: "error", path, value, expected: fix, reason, fix };
   }
 
   /*
@@ -529,6 +592,7 @@ export namespace AutoMovieEngineCompositionContact {
    */
   interface IContactEpisode {
     receipt: IAutoMovieContactReceipt;
+    index: number;
     steps: NonNullable<IAutoMovieContactReceipt["samples"]>;
     sides: readonly IContactSide[];
   }
@@ -568,7 +632,7 @@ export namespace AutoMovieEngineCompositionContact {
    * One body's support wrenches in time and its two arrows.
    */
   interface IWrenchBody {
-    wrenches: readonly IAutoMoviePhysicalSupportWrench[];
+    wrenches: IAutoMoviePhysicalSupportWrench[];
     allocated: IArrow;
     shortfall: IArrow;
   }

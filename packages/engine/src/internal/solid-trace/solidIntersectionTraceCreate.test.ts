@@ -11,21 +11,21 @@ const cylinder: IAutoMovieSolidSurface = {
   orientation: 1,
   domain: [-100, 100],
   period: 2 * Math.PI,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
+  jet: (u, v) => ({ success: true, value: {
     p: [R * Math.cos(v), R * Math.sin(v), u],
     u: [0, 0, 1],
     v: [-R * Math.sin(v), R * Math.cos(v), 0],
     uu: [0, 0, 0],
     uv: [0, 0, 0],
     vv: [-R * Math.cos(v), -R * Math.sin(v), 0],
-  }),
+  } }),
 };
 /* The plane z = 0, charted by x and y. */
 const plane: IAutoMovieSolidSurface = {
   name: "plane",
   orientation: 1,
   domain: [-100, 100],
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({ p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] }),
+  jet: (u, v) => ({ success: true, value: { p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] } }),
 };
 const seed: IAutoMovieSolidIntersection.IInputSeed = { s: 0.05, phi: 0.3, y: R * Math.cos(0.3), theta: R * Math.sin(0.3) };
 const input = (over: Partial<IAutoMovieSolidIntersection.IInput> = {}): IAutoMovieSolidIntersection.IInput => ({

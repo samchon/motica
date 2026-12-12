@@ -54,7 +54,7 @@ export function prepareReadHumanDigitDepth(
     placed: readonly IHumanDigitColliderPlacement[],
     threshold: number = Infinity,
   ): number => {
-    const near: AutoMovieEnginePhysics.ISegmentDistance[] = nearBody(
+    const near: AutoMovieEnginePhysics.SegmentDistance[] = nearBody(
       bones,
       placed,
     );

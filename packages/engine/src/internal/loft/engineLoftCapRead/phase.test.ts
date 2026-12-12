@@ -18,8 +18,8 @@ const chain: IAutoMovieLoftChain = {
 
 describe("phase", () => {
   test("prepares no cap reader inside the layers or without a retained source", () => {
-    assert.equal(phase(chain, 0), null);
-    assert.equal(phase(chain, 10), null);
-    assert.equal(phase(chain, 11), null);
+    assert.deepEqual(phase(chain, 0), { success: true, value: null });
+    assert.deepEqual(phase(chain, 10), { success: true, value: null });
+    assert.deepEqual(phase(chain, 11), { success: true, value: null });
   });
 });

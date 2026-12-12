@@ -4,12 +4,14 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Refuses a planted ankle farther from the hip than the straight leg: the
@@ -19,7 +21,7 @@ import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 export function prepareReachable(
   context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
-): (ankle: IAutoMovieVector3) => void {
+): (ankle: IAutoMovieVector3, time?: number) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const upper: number =
     side === "left"
       ? AutoMovieEngineBoneIndex.leftUpperLeg
@@ -35,10 +37,10 @@ export function prepareReachable(
     context.body.rest[upper]!,
     context.body.rest[foot]!,
   );
-  return (ankle: IAutoMovieVector3): void => {
+  return (ankle: IAutoMovieVector3, time: number = 0): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
     const distance: number = AutoMovieEngineVector3.distance(hip, ankle);
     if (distance > length)
-      throw new AutoMovieMotionHumanRefusal({
+      return humanValidationFailure(context, [{
         kind: "reach",
         axis: "target",
         value: distance,
@@ -50,6 +52,7 @@ export function prepareReachable(
         },
         reason: `the ${side} ankle would lie ${distance.toFixed(3)} m from the hip, beyond the ${length.toFixed(3)} m leg`,
         fix: "bring the target nearer or move the base first",
-      });
+      }], time, ankle);
+    return { success: true, value: undefined };
   };
 }

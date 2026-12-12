@@ -26,7 +26,13 @@ export namespace IAutoMovieMotionHumanBallet {
     /** The step. */
     kind: Kind;
 
-    /** The position of the feet, a whole number from 1 to 5; first when absent. */
+    /**
+     * The position of the feet, a whole number from 1 to 5; first when absent.
+     *
+     * @minimum 1
+     * @maximum 5
+     * @multipleOf 1
+     */
     position?: number;
 
     /** What the legs do in the position; `plie` when absent. */
@@ -57,12 +63,19 @@ export namespace IAutoMovieMotionHumanBallet {
      */
     side?: AutoMovieHumanSide;
 
-    /** Beats per minute, positive; the dance law's `BPM` when absent. */
+    /**
+     * Beats per minute, positive; the dance law's `BPM` when absent.
+     *
+     * @exclusiveMinimum 0
+     */
     bpm?: number;
 
     /**
      * How many beats a position is danced over, a whole number of at least 1; 4
      * when absent, at the dance law's tempo (`dance.BPM`, 0.5 s a beat): 2 s.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 

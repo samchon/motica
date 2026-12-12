@@ -2,7 +2,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionParams,
   IAutoMovieMotionHumanLexiconPoseParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { standingTransitionsBraceForImpact } from "../internal/standing-transitions/standingTransitionsBraceForImpact";
@@ -19,14 +18,14 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The performer, knee placement and optional kneeling style.
    * @returns The held row of {@link AutoMovieMotionHumanEveryday.kneel}.
-   * @throws {AutoMovieMotionHumanRefusal} As the kneeling template refuses.
+   * @throws {Error} As the kneeling template refuses.
    * @mechanics delegated
    */
   export function takeAKnee(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconPoseParams["takeAKnee"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsTakeAKnee> {
     return standingTransitionsTakeAKnee(context);
   }
 
@@ -35,14 +34,14 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The performer, knee placement and optional kneeling style.
    * @returns The returning row of {@link AutoMovieMotionHumanEveryday.kneel}.
-   * @throws {AutoMovieMotionHumanRefusal} As the kneeling template refuses.
+   * @throws {Error} As the kneeling template refuses.
    * @mechanics delegated
    */
   export function kneelBriefly(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconPoseParams["kneelBriefly"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsKneelBriefly> {
     return standingTransitionsKneelBriefly(context);
   }
 
@@ -51,14 +50,14 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The performer, leading knee and optional knee placement.
    * @returns The heels-seated row of {@link AutoMovieMotionHumanEveryday.kneel}.
-   * @throws {AutoMovieMotionHumanRefusal} As the kneeling template refuses.
+   * @throws {Error} As the kneeling template refuses.
    * @mechanics delegated
    */
   export function kneelSit(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconPoseParams["kneelSit"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsKneelSit> {
     return standingTransitionsKneelSit(context);
   }
 
@@ -67,14 +66,14 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The standing entry, manner and optional balance.
    * @returns The deep row of {@link AutoMovieMotionHumanEveryday.crouch}.
-   * @throws {AutoMovieMotionHumanRefusal} As the crouch template refuses.
+   * @throws {Error} As the crouch template refuses.
    * @mechanics delegated
    */
   export function squatSit(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconPoseParams["squatSit"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsSquatSit> {
     return standingTransitionsSquatSit(context);
   }
 
@@ -83,14 +82,13 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The performer, optional force source, balance and duration.
    * @returns The impact row of {@link AutoMovieMotionHumanEveryday.brace}.
-   * @throws {AutoMovieMotionHumanRefusal} As the brace template refuses.
    * @mechanics delegated
    */
   export function braceForImpact(
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanLexiconPoseParams["braceForImpact"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsBraceForImpact> {
     return standingTransitionsBraceForImpact(context);
   }
 
@@ -115,7 +113,7 @@ export namespace AutoMovieMotionHumanStandingTransitions {
    *
    * @param context The performer, obstacle, optional lead, manner and landing surface.
    * @returns The standing exit, the four crossing events and the foot plants.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding or
+   * @throws {Error} `base` for a nonstanding or
    *   unplanted entry, `participant` for an unknown obstacle, `affordance`
    *   for invalid fixed geometry or landing surface, `reach` for an obstacle
    *   outside the stride, or `parameter` for excessive height or depth or
@@ -129,7 +127,7 @@ export namespace AutoMovieMotionHumanStandingTransitions {
     context: IAutoMovieMotionHumanActionContext<
       IAutoMovieMotionHumanActionParams["stepOver"]
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof standingTransitionsStepOver> {
     return standingTransitionsStepOver(context);
   }
 }

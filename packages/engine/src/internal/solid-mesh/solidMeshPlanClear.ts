@@ -1,10 +1,11 @@
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshConstraints,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../geometry/AutoMovieEngineConstruction";
+import { orientSolidChart } from "../solid-chart-mesh/orientSolidChart";
 import { isOnSolidChartSegment } from "../solid-construction/isOnSolidChartSegment";
 import { solidMeshConstraintsImages } from "./solidMeshConstraintsImages";
 import { solidMeshConstraintsKey } from "./solidMeshConstraintsKey";
@@ -15,7 +16,7 @@ export function solidMeshPlanClear(
   edges: readonly IAutoMovieSolidMeshConstraints.ISegment[],
   candidate: IAutoMovieSolidMeshConstraints.ISegment,
   period: number | undefined,
-): IAutoMovieResult<boolean> {
+): IAutoMovieResult<boolean, IAutoMovieGeometryError, null> {
   const a: Readonly<AutoMovieVector2Tuple> = vertices.get(candidate.a)!;
   const stored: Readonly<AutoMovieVector2Tuple> = vertices.get(candidate.b)!;
   const b: Readonly<AutoMovieVector2Tuple> = [
@@ -69,8 +70,8 @@ export function solidMeshPlanClear(
         last[1] + (turn + edge.turn) * (period ?? 0),
       ];
       if (
-        AutoMovieEngineConstruction.orientSolidChart(a, b, c) * AutoMovieEngineConstruction.orientSolidChart(a, b, d) < 0 &&
-        AutoMovieEngineConstruction.orientSolidChart(c, d, a) * AutoMovieEngineConstruction.orientSolidChart(c, d, b) < 0
+        orientSolidChart(a, b, c) * orientSolidChart(a, b, d) < 0 &&
+        orientSolidChart(c, d, a) * orientSolidChart(c, d, b) < 0
       )
         return { success: true, value: false };
     }

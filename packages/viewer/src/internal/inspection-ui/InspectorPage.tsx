@@ -499,9 +499,6 @@ export function InspectorPage(
   );
 }
 
-/*
- * No labels, the state before a paused picture places any.
- */
 /**
  * Plain words for why a requested label is missing, so the omission reads
  * without hue or the picture.
@@ -515,6 +512,7 @@ const DROP_REASONS: Readonly<
   "depth-clipped": "outside the camera's depth range",
 };
 
+/** No labels, the state before a paused picture places any. */
 const UNLABELLED: IAutoMovieViewerInspectorScene.ILabels = {
   labels: [],
   lineHeight: 0,

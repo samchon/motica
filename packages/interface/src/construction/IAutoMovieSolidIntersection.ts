@@ -140,7 +140,12 @@ export namespace IAutoMovieSolidIntersection {
     /** The parameter; absent, the part's phase. */
     parameter?: IAutoMovieSolidIntersection.IParameter;
 
-    /** Traced points over one turn, at least 8. */
+    /**
+     * Traced points over one turn, at least 8.
+     *
+     * @minimum 8
+     * @multipleOf 1
+     */
     count: number;
 
     /**

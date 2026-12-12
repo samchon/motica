@@ -93,7 +93,7 @@ describe("reposeArchetype", (): void => {
     );
   });
 
-  test("replaces only the reshaped parts' cells and takes the reshaped record", (): void => {
+  test("keeps the rest record and convex cells", (): void => {
     const before: Props = rest();
     const cell = (side: number): AutoMovieArchetypeConvexCell.ICell =>
       ofConvexCellArchetype([
@@ -102,21 +102,13 @@ describe("reposeArchetype", (): void => {
         { x: 0, y: side, z: 0 },
         { x: 0, y: 0, z: side },
       ]);
-    const kept = cell(0.1);
-    const old = cell(0.2);
-    const fresh = cell(0.3);
     before.cells = new Map([
-      ["decoy", kept],
-      ["carrier", old],
+      ["decoy", cell(0.1)],
+      ["carrier", cell(0.2)],
     ]);
-    const record = { kind: "reshaped" } as unknown as NonNullable<Props["record"]>;
-    const after: Props = reposeArchetype(before, before.parts, undefined, {
-      record,
-      cells: new Map([["carrier", fresh]]),
-    });
-    assert.equal(after.record, record);
-    assert.equal(after.cells!.get("decoy"), kept);
-    assert.equal(after.cells!.get("carrier"), fresh);
-    assert.equal(before.cells!.get("carrier"), old);
+    before.record = { kind: "rest" } as unknown as NonNullable<Props["record"]>;
+    const after: Props = reposeArchetype(before, before.parts);
+    assert.equal(after.record, before.record);
+    assert.equal(after.cells, before.cells);
   });
 });

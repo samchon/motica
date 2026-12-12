@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieRandom } from "../core/IAutoMovieRandom";
 import type { AutoMovieMotionHumanActionKey } from "./AutoMovieMotionHumanActionKey";
 import type { AutoMovieMotionHumanChannel } from "./AutoMovieMotionHumanChannel";
@@ -90,7 +92,7 @@ export namespace IAutoMovieMotionHumanLayer {
      */
     prepareAim(
       target: IAutoMovieMotionTarget,
-    ): (t: number) => IAutoMovieMotionHumanPerformanceAim.IResult;
+    ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
 
     /**
      * The actions the person performs, in film order, so a layer can follow

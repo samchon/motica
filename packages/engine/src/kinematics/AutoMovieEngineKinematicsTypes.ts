@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieHingedArmArticulation,
   IAutoMovieHingedArmSwivel,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSwivelSeed,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -193,6 +195,8 @@ export namespace AutoMovieEngineKinematicsTypes {
      * The positive width of the buckets two deviations are one in, the unit of
      * `deviation`, for a score with a second key (`tiebreak`); omitted,
      * deviations are compared exactly and `tiebreak` is not read.
+     *
+     * @exclusiveMinimum 0
      */
     tie?: number;
 
@@ -248,15 +252,14 @@ export namespace AutoMovieEngineKinematicsTypes {
    * Actual solved relation and diagnostics, or the precise numerical refusal
    * category.
    */
-  export type IAutoMovieEngineKinematicsSolveResolvedRateResult =
-    | IAutoMovieEngineKinematicsSolveResolvedRateSolved
-    | IAutoMovieEngineKinematicsSolveResolvedRateRefusal;
+  export type IAutoMovieEngineKinematicsSolveResolvedRateResult = IAutoMovieResult<
+    IAutoMovieEngineKinematicsSolveResolvedRateSolved,
+    IAutoMovieConstraintError,
+    IAutoMovieEngineKinematicsSolveResolvedRateRefusal
+  >;
 
   /** A named tagged refusal for invalid, singular, or unrepresentable systems. */
   export interface IAutoMovieEngineKinematicsSolveResolvedRateRefusal {
-    /** Always false: the solve refused. */
-    success: false;
-
     /**
      * Unsupported means invalid/non-square inputs; singular is the existing LU
      * pivot gate; unrepresentable means arithmetic or diagnostics lost
@@ -269,11 +272,8 @@ export namespace AutoMovieEngineKinematicsTypes {
    * bound.
    */
   export interface IAutoMovieEngineKinematicsSolveResolvedRateSolved {
-    /**
-     * Actual completed square numerical solve, subject to the measured
-     * diagnostics.
-     */
-    success: true;
+    /** Discriminant of a solved system. */
+    type: "solved";
     /** Coordinate units/second, in the supplied Jacobian's column order. */
     velocity: number[];
     /** J*velocity-goalRate, in each original task row's units/second. */

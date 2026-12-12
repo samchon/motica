@@ -16,6 +16,9 @@ export interface IAutoMovieSubdivisionCrease {
   /**
    * Finite sharpness from `0` (smooth) to `10` (infinitely sharp); fractional
    * values blend the sharp and smooth rules for one step.
+   *
+   * @minimum 0
+   * @maximum 10
    */
   sharpness: number;
 }

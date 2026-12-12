@@ -42,7 +42,7 @@ describe("prepareHumanSoftGripLoad", async () => {
     soft: DOMAIN,
   };
   const { state } = await standingPerformanceState([bag]);
-  state.props[0]!.soft = {
+  state.props[0]!.soft = { success: true, value: {
     dt: 0.5,
     steps: [new Float64Array(9), new Float64Array(9), new Float64Array(9)],
     hands: [
@@ -54,10 +54,12 @@ describe("prepareHumanSoftGripLoad", async () => {
       [{ x: 2, y: -20, z: 0 }, { x: 0, y: -15, z: 0 }],
       [{ x: 3, y: -30, z: 0 }, { x: 0, y: -25, z: 0 }],
     ],
-  };
+  } };
 
   test("holds each solver step's world force across its dt interval and clamps outside bounds", () => {
-    const right = prepareHumanSoftGripLoad(state, "bag", "actor", "right");
+    const prepared = prepareHumanSoftGripLoad(state, "bag", "actor", "right");
+    assert.ok(prepared.success);
+    const right = prepared.value;
     assert.deepEqual(right(-1), { x: 0, y: -5, z: 0 });
     assert.deepEqual(right(0.49), { x: 0, y: -5, z: 0 });
     assert.deepEqual(right(0.5), { x: 0, y: -15, z: 0 });
@@ -66,7 +68,9 @@ describe("prepareHumanSoftGripLoad", async () => {
   });
 
   test("returns zero force for a hand that never bears the soft prop", () => {
-    const other = prepareHumanSoftGripLoad(state, "bag", "stranger", "left");
+    const prepared = prepareHumanSoftGripLoad(state, "bag", "stranger", "left");
+    assert.ok(prepared.success);
+    const other = prepared.value;
     assert.deepEqual(other(0.5), { x: 0, y: 0, z: 0 });
   });
 });

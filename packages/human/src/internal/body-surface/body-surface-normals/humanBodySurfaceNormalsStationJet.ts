@@ -1,7 +1,9 @@
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodySurfaceNormals,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_BODY_SURFACE_NORMALS_STEP } from "./HUMAN_BODY_SURFACE_NORMALS_STEP";
@@ -10,19 +12,27 @@ import { HUMAN_BODY_SURFACE_NORMALS_STEP } from "./HUMAN_BODY_SURFACE_NORMALS_ST
 export function humanBodySurfaceNormalsStationJet(
   target: IAutoMovieLoftChain,
   s: number,
-): IAutoMovieHumanBodySurfaceNormals.IStationJet {
+): IAutoMovieResult<
+  IAutoMovieHumanBodySurfaceNormals.IStationJet,
+  IAutoMovieGeometryError,
+  null
+> {
   const bottom: number = target.layers[0]!.y;
   const top: number = target.layers[target.layers.length - 1]!.y;
-  function sample(
-    y: number,
-  ): IAutoMovieHumanBodySurfaceNormals.IStationSample {
-    return {
-      at: AutoMovieEngineLoftPoint.sampler(target, y),
-    };
-  }
+  const here = AutoMovieEngineLoftPoint.phaseSampler(target, s);
+  if (!here.success) return here;
+  const lo = AutoMovieEngineLoftPoint.sampler(
+    target,
+    Math.max(bottom, s - HUMAN_BODY_SURFACE_NORMALS_STEP),
+  );
+  if (!lo.success) return lo;
+  const hi = AutoMovieEngineLoftPoint.sampler(
+    target,
+    Math.min(top, s + HUMAN_BODY_SURFACE_NORMALS_STEP),
+  );
+  if (!hi.success) return hi;
   return {
-    here: AutoMovieEngineLoftPoint.phaseSampler(target, s),
-    lo: sample(Math.max(bottom, s - HUMAN_BODY_SURFACE_NORMALS_STEP)),
-    hi: sample(Math.min(top, s + HUMAN_BODY_SURFACE_NORMALS_STEP)),
+    success: true,
+    value: { here: here.value, lo: { at: lo.value }, hi: { at: hi.value } },
   };
 }

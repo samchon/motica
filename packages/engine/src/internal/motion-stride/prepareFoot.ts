@@ -1,9 +1,9 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionGround,
   IAutoMovieMotionStride,
 } from "@automovie/interface";
 
-import { FILM_REFINEMENT } from "../film-tolerance/FILM_REFINEMENT";
 import type { IFrame } from "./IFrame";
 import type { IIndexed } from "./IIndexed";
 import type { IStanceResult } from "./IStanceResult";
@@ -18,35 +18,21 @@ export function prepareFoot(
   props: IFrame,
   ground: IAutoMovieMotionGround,
   windows: readonly IIndexed[],
-): IAutoMovieMotionStride.ISuccess | IAutoMovieMotionStride.IFailure {
-  const search: IAutoMovieMotionStride.IFootholdSearch | undefined =
-    props.foothold;
-  const minimum: number = FILM_REFINEMENT;
-  const spacing: number = search?.spacing ?? minimum;
-  if (search !== undefined) {
-    // The search visits a bounded grid.
-    if (search.radius < 0 || search.radius === Infinity)
-      return {
-        success: false,
-        reason: `the foothold radius ${search.radius} m must be bounded and nonnegative`,
-      };
-    if (spacing < minimum)
-      return {
-        success: false,
-        reason: `the foothold spacing ${spacing} m must be at least ${minimum} m`,
-      };
-  }
+  spacing: number,
+): IAutoMovieMotionStride.IResult {
   const stance: ReturnType<typeof prepareStance> = prepareStance(
     props,
     ground,
     spacing,
   );
   const stances: IAutoMovieMotionStride.IStance[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
   for (const window of windows) {
     const planted: IStanceResult = stance(window);
-    if (!planted.success) return planted;
-    stances.push(planted.value);
+    if (planted.success) stances.push(planted.value);
+    else errors.push(...planted.errors);
   }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const sample: (t: number) => IAutoMovieMotionStride.IFoot = prepareSample(
     props,
     stances,

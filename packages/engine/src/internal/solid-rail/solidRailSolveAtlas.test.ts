@@ -19,13 +19,16 @@ const sheet: IAutoMovieSolidSurface = {
   orientation: 1,
   domain: [-20, 20],
   period: 2 * Math.PI,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-    p: [R * Math.cos(v), u, R * Math.sin(v)],
-    u: [0, 1, 0],
-    v: [-R * Math.sin(v), 0, R * Math.cos(v)],
-    uu: [0, 0, 0],
-    uv: [0, 0, 0],
-    vv: [-R * Math.cos(v), 0, -R * Math.sin(v)],
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+    success: true,
+    value: {
+      p: [R * Math.cos(v), u, R * Math.sin(v)],
+      u: [0, 1, 0],
+      v: [-R * Math.sin(v), 0, R * Math.cos(v)],
+      uu: [0, 0, 0],
+      uv: [0, 0, 0],
+      vv: [-R * Math.cos(v), 0, -R * Math.sin(v)],
+    },
   }),
 };
 const band: IAutoMovieSolidSurface = {
@@ -33,13 +36,16 @@ const band: IAutoMovieSolidSurface = {
   orientation: 1,
   domain: [-20, 0],
   period: 2 * Math.PI,
-  jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-    p: [R * Math.cos(v), g(v) + u, R * Math.sin(v)],
-    u: [0, 1, 0],
-    v: [-R * Math.sin(v), -5 * Math.sin(v), R * Math.cos(v)],
-    uu: [0, 0, 0],
-    uv: [0, 0, 0],
-    vv: [-R * Math.cos(v), -5 * Math.cos(v), -R * Math.sin(v)],
+  jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+    success: true,
+    value: {
+      p: [R * Math.cos(v), g(v) + u, R * Math.sin(v)],
+      u: [0, 1, 0],
+      v: [-R * Math.sin(v), -5 * Math.sin(v), R * Math.cos(v)],
+      uu: [0, 0, 0],
+      uv: [0, 0, 0],
+      vv: [-R * Math.cos(v), -5 * Math.cos(v), -R * Math.sin(v)],
+    },
   }),
 };
 const n: number = 24;
@@ -60,7 +66,7 @@ function atlas(): IAutoMovieSolidAtlas {
       from: [0, v] satisfies [number, number],
       to: [0, next(k)] satisfies [number, number],
     })),
-    along: g,
+    along: (v: number) => ({ success: true, value: g(v) }),
   });
   body.faces[1]!.cycles.push({
     kind: "end",

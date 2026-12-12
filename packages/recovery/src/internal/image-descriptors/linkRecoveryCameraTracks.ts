@@ -1,19 +1,22 @@
 import type {
   IAutoMovieRecoveryCameraMapBudget,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageFeaturesExtraction,
   IAutoMovieRecoveryMapObservation,
   IAutoMovieRecoveryTrackLinkage,
   IAutoMovieRecoveryTrackPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { findRecoveryComponentRoot } from "../connectivity/findRecoveryComponentRoot";
+import { refuseRecoveryCameraBudget } from "../operation-results/refuseRecoveryCameraBudget";
 
 /** Link reciprocal appearance matches into tracks in source view order. */
 export function linkRecoveryCameraTracks(
   features: readonly IAutoMovieRecoveryImageFeaturesExtraction.IResult[],
   pairs: readonly IAutoMovieRecoveryTrackPair[],
   budget: IAutoMovieRecoveryCameraMapBudget,
-): IAutoMovieRecoveryTrackLinkage {
+): IAutoMovieResult<IAutoMovieRecoveryTrackLinkage, IAutoMovieRecoveryError.ICameraBudget, null> {
   const offsets: number[] = [0];
   for (const feature of features)
     offsets.push(offsets[offsets.length - 1]! + feature.points.length);
@@ -41,7 +44,10 @@ export function linkRecoveryCameraTracks(
         linked.add(b);
         intersectionMatches++;
         if (linked.size > budget.maxObservations)
-          throw new Error("camera-map: linked observation budget exhausted");
+          return refuseRecoveryCameraBudget(
+            "$input.budget.maxObservations", linked.size, budget.maxObservations,
+            "camera-map: linked observation budget exhausted",
+          );
       }
   }
   const grouped: Map<number, IAutoMovieRecoveryMapObservation[]> = new Map();
@@ -61,7 +67,10 @@ export function linkRecoveryCameraTracks(
     });
     grouped.set(root, observations);
     if (grouped.size > budget.maxTracks)
-      throw new Error("camera-map: linked track budget exhausted");
+      return refuseRecoveryCameraBudget(
+        "$input.budget.maxTracks", grouped.size, budget.maxTracks,
+        "camera-map: linked track budget exhausted",
+      );
   }
   const tracks: IAutoMovieRecoveryTrackLinkage["tracks"] = [];
   let conflictingComponents: number = 0;
@@ -78,10 +87,13 @@ export function linkRecoveryCameraTracks(
     else tracks.push({ id, observations });
   }
   return {
-    tracks,
-    linkedObservations: linked.size,
-    components: grouped.size,
-    conflictingComponents,
-    intersectionMatches,
+    success: true,
+    value: {
+      tracks,
+      linkedObservations: linked.size,
+      components: grouped.size,
+      conflictingComponents,
+      intersectionMatches,
+    },
   };
 }

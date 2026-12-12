@@ -10,7 +10,7 @@ import { facingWearerStageCarrierConstruction } from "./facingWearerStageCarrier
 export function createStageQuiverArchetype(
   params: AutoMovieArchetypeStageQuiver.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageQuiver.Affordance,
   AutoMovieArchetypeStageQuiver.Dimension
 > {

@@ -1,3 +1,7 @@
+import type {
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPreparedPart,
+} from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -6,21 +10,22 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanRepeatedJoints } from "./prepareHumanRepeatedJoints";
 
 describe("prepareHumanRepeatedJoints", () => {
   test("creates additive joint tracks that return to zero at cycle boundaries and emits numbered decisive events", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {}, { seed: "joint-repeat" });
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "open" | "close"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 0.2, fixed: true, event: false },
         { name: "open", length: 1.6, fixed: true },
         { name: "close", length: 0.2, fixed: true },
       ],
-    });
+    }));
 
-    const swingPart = prepareHumanRepeatedJoints(
+    const swingPart: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanRepeatedJoints(
       ctx,
       {
         phases,
@@ -35,7 +40,7 @@ describe("prepareHumanRepeatedJoints", () => {
       },
       0.2,
       1.8,
-    );
+    ));
 
     assert.equal(swingPart.tracks.length, 1);
     const track = swingPart.tracks[0]!;
@@ -52,7 +57,7 @@ describe("prepareHumanRepeatedJoints", () => {
       ["nod1", "nod2"],
     );
 
-    const orbitPart = prepareHumanRepeatedJoints(
+    const orbitPart: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanRepeatedJoints(
       ctx,
       {
         phases,
@@ -67,7 +72,7 @@ describe("prepareHumanRepeatedJoints", () => {
       },
       0.2,
       1.8,
-    );
+    ));
     assert.equal(orbitPart.tracks.length, 2);
   });
 });

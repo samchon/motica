@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieProfilePoint,
   IAutoMovieRegionRing,
   IAutoMovieRegionTriangulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { measurePlanarArea } from "../planar-area/measurePlanarArea";
@@ -17,7 +19,7 @@ import { planarRegionFailure } from "./planarRegionFailure";
  * `sourceIndices` records each canonical point's index in the flattened input.
  * The input rings are only read.
  *
- * `label` names the region in the thrown diagnostic, so `triangulateRegion`
+ * `label` names the region in the returned diagnostic, so `triangulateRegion`
  * says `polygon` while a loft names the failing section, and the author learns
  * which of several sections holds the bad ring. Triangles are left to
  * `trianglesOf` because a loft validates and lays out every section but
@@ -31,9 +33,9 @@ export function canonicalRegion(
   outer: readonly IAutoMovieProfilePoint[],
   holes: ReadonlyArray<readonly IAutoMovieProfilePoint[]>,
   label: string,
-): Omit<IAutoMovieRegionTriangulation, "triangles"> {
-  const failure: string | null = planarRegionFailure({ outer, holes }, label);
-  if (failure !== null) throw new Error(failure);
+): IAutoMovieResult<Omit<IAutoMovieRegionTriangulation, "triangles">, IAutoMovieGeometryError, null> {
+  const failure = planarRegionFailure({ outer, holes }, label);
+  if (failure !== null) return failure;
   const points: IAutoMovieProfilePoint[] = [];
   const sourceIndices: number[] = [];
   const rings: IAutoMovieRegionRing[] = [];
@@ -65,5 +67,5 @@ export function canonicalRegion(
       area += measurePlanarArea(copy);
     },
   );
-  return { points, sourceIndices, rings, area };
+  return { success: true, value: { points, sourceIndices, rings, area } };
 }

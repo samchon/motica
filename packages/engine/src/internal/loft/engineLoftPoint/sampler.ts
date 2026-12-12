@@ -1,10 +1,14 @@
 import type {
+  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
+  IAutoMovieLoftSectionNative,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
 import { present } from "../engineLoftSection/present";
-import { readLoftChainLayerBracket } from "../loftChainSampling/readLoftChainLayerBracket";
+import { admitLayerStation } from "../loftChainSampling/admitLayerStation";
 import { lazy } from "./lazy";
 import { whole } from "./whole";
 
@@ -16,14 +20,17 @@ import { whole } from "./whole";
 export function sampler(
   chain: IAutoMovieLoftChain,
   s: number,
-): (t: number) => [number, number, number] {
+): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>, IAutoMovieGeometryError, null> {
   if (chain.solid !== undefined) {
-    readLoftChainLayerBracket(chain, s);
+    const admitted: ReturnType<typeof admitLayerStation> = admitLayerStation(chain, s);
+    if (!admitted.success) return admitted;
     const surface: IAutoMovieSolidSurface = chain.solid.surface;
-    return (t: number): [number, number, number] =>
-      surface.point?.(s, t) ?? surface.jet(s, t).p;
+    return { success: true, value(t: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
+      if (surface.point !== undefined) return surface.point(s, t);
+      const at: ReturnType<typeof surface.jet> = surface.jet(s, t);
+      return at.success ? { ...at, value: at.value.p } : at;
+    } };
   }
-  return chain.basis === "spline" && !present(chain)
-    ? lazy(chain, s)
-    : whole(chain, s);
+  if (chain.basis !== "spline" || present(chain)) return whole(chain, s);
+  return lazy(chain, s);
 }

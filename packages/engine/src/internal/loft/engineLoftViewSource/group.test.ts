@@ -16,7 +16,7 @@ describe("group", () => {
   const single = { knots: [{ site: "a", station: 0, value: 1 }] } as IAutoMovieViewPart.IOutline;
 
   test("prepares all four quarter outlines in order", () => {
-    const diagnostics: IAutoMovieViewOutline.IFailure[] = [];
+    const diagnostics: IAutoMovieViewOutline.IError[] = [];
     const made = group([line(0), line(1), line(2), line(3)], ends, "extent", diagnostics);
     assert.deepEqual(
       made?.map((outline) => outline.spline.ys),
@@ -31,15 +31,17 @@ describe("group", () => {
   });
 
   test("reads null for any refused quarter, recording every refusal under its ordinal", () => {
-    const diagnostics: IAutoMovieViewOutline.IFailure[] = [];
+    const diagnostics: IAutoMovieViewOutline.IError[] = [];
     assert.equal(group([line(0), single, line(2), single], ends, "extent", diagnostics), null);
     assert.deepEqual(
-      diagnostics.map((d) => d.detail.split(":")[0]),
+      diagnostics.map((d) => d.reason.split(":")[0]),
       ["extent 1", "extent 3"],
     );
   });
 
   test("reads null for other than four quarters", () => {
-    assert.equal(group([line(0), line(1), line(2)], ends, "extent", []), null);
+    const diagnostics: IAutoMovieViewOutline.IError[] = [];
+    assert.equal(group([line(0), line(1), line(2)], ends, "extent", diagnostics), null);
+    assert.equal(diagnostics[0]?.value, 3);
   });
 });

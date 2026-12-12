@@ -5,26 +5,30 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanHeld,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanStageProp,
   IAutoMovieMotionHumanStrikingAdvance,
   IAutoMovieMotionHumanStrikingBlade,
   IAutoMovieMotionHumanStrikingHeld,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanPhases } from "../../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
+import { noHumanMotionValue } from "../../human-refusal-diagnostics/noHumanMotionValue";
 import { prepareHumanPlan } from "../../action-preparation/prepareHumanPlan";
-import { motionHumanHeld } from "../../compose/motionHumanHeld";
-import { prepareHumanHeldPoint } from "../../held-prop/prepareHumanHeldPoint";
+import { readMotionHumanHeld } from "../../compose/motionHumanHeld";
+import { readHumanHeldPoint } from "../../held-prop/prepareHumanHeldPoint";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import { motionClockPhrase } from "../../staged-motion/partner-sequences/motionClockPhrase";
 import { planStrikingBlade } from "../../striking-blade/planStrikingBlade";
@@ -39,6 +43,9 @@ import {
   type IHumanStagePropBeatPose,
   type IHumanStagePropBeatVector,
 } from "./humanStagePropBeat";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { readHumanObjectArticulation } from "../../object-articulation/readHumanObjectArticulation";
 
 /**
  * A held digital prop display law. `stroke` is the authored screen beat,
@@ -47,20 +54,29 @@ import {
  */
 export function HumanStageProp(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStageProp>,
-): IAutoMovieMotionHumanPrepared {
-  const { wields: _wields, ...motion }: IHumanPlan = planHumanAction(
-    plan(context),
-    context,
-  );
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const planned: ReturnType<typeof plan> = plan(context);
+  if (!planned.success) return planned;
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const { wields: _wields, ...motion }: IHumanPlan = placed.value;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"beat">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "beat", length: motion.end, fixed: true, event: false }],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const warnings: IAutoMovieMotionError[] = [...(placed.warnings ?? []), ...(timed.warnings ?? [])];
+  if (!timed.success) return {
+    ...timed,
+    errors: placed.success ? timed.errors : [...placed.errors, ...timed.errors],
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: readStrikingHeldInterrupts("stroke"),
-    phases,
-    base: prepareHumanPlan(motion),
+    phases: timed.value,
+    base: placed.success ? prepareHumanPlan(motion) : { success: false, value: prepareHumanPlan(motion), errors: placed.errors },
     parts: [],
   });
+  warnings.push(...(prepared.warnings ?? []));
+  return warnings.length === 0 ? prepared : { ...prepared, warnings };
 }
 
 /**
@@ -70,7 +86,7 @@ export function HumanStageProp(
  */
 function plan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStageProp>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const params: IAutoMovieMotionHumanStageProp = context.params;
   const beat: IHumanStagePropBeatBeat = humanStagePropBeat(params.beat);
   const hand: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
@@ -80,36 +96,47 @@ function plan(
   const other: AutoMovieHumanSide = hand === "left" ? "right" : "left";
   const duration: number = params.duration ?? beat.duration;
   if (duration <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "duration",
       value: duration,
       reason: "the stage beat needs a positive duration",
       fix: "give it a positive duration in seconds",
-    });
+    }]);
   const at: IAutoMovieVector3 | undefined = params.at;
-  const clock: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
     prepare: 0.19 * duration,
     attack: 0.57 * duration,
     hold: 0.06 * duration,
     retract: 0.18 * duration,
-  });
+  }, context.offset);
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = phrase.value;
   const mark: string = params.mark ?? beat.mark;
-  const held: IAutoMovieMotionHumanHeld.IHeld = heldAtStroke(
+  const prepared: ReturnType<typeof heldAtStroke> = heldAtStroke(
     context,
     hand,
     mark,
     clock.time("stroke"),
   );
-  const read: IAutoMovieMotionHumanStrikingHeld.ITool = readStrikingHeldFrame(
+  const warnings: IAutoMovieMotionError[] = [...(phrase.warnings ?? []), ...(prepared.warnings ?? [])];
+  if (!prepared.success) return { ...prepared, ...notices() };
+  const held: IAutoMovieMotionHumanHeld.IHeld = prepared.value;
+  const time: number = clock.time("stroke");
+  const read: ReturnType<typeof readStrikingHeldFrame> = readStrikingHeldFrame(
     held,
     { tip: mark },
+    context.offset + time,
   );
+  warnings.push(...(read.warnings ?? []));
+  if (!read.success) return { ...read, ...notices() };
   const marker: IAutoMovieAffordance = held.affordances.find(
     (site: IAutoMovieAffordance): boolean => site.id === mark,
   )!;
-  const gripToMark: IAutoMovieMotionHumanHeld.IPointResult =
-    prepareHumanHeldPoint(held)(mark);
+  const gripToMark: ReturnType<ReturnType<typeof readHumanHeldPoint>> =
+    readHumanHeldPoint(held)(mark, context.offset + time);
+  warnings.push(...(gripToMark.warnings ?? []));
+  if (!gripToMark.success) return { ...gripToMark, ...notices() };
   const roll: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     AutoMovieEngineQuaternion.multiply(
       held.frame.rotation,
@@ -118,14 +145,16 @@ function plan(
     AutoMovieEngineVector3.create(1, 0, 0),
   );
   const tool: IAutoMovieMotionHumanStrikingHeld.ITool = {
-    ...read,
-    axis: gripToMark.direction,
-    edge: readStrikingHeldEdgeDirection(gripToMark.direction, roll),
+    ...read.value,
+    axis: gripToMark.value.direction,
+    edge: readStrikingHeldEdgeDirection(gripToMark.value.direction, roll),
     rolls: false,
   };
 
-  const support: IAutoMovieMotionHumanStrikingBlade.ISupport | null =
-    supportGrip(context, held, tool, other);
+  const supporting: ReturnType<typeof supportGrip> = supportGrip(context, held, tool, other, time);
+  warnings.push(...(supporting.warnings ?? []));
+  if (!supporting.success) return { ...supporting, value: null, ...notices() };
+  const support: IAutoMovieMotionHumanStrikingBlade.ISupport | null = supporting.value;
   const yaw: number = context.entry.posture.yaw;
   const sign: number = hand === "left" ? 1 : -1;
   const origin: IAutoMovieVector3 = AutoMovieEngineVector3.create(0, 0, 0);
@@ -149,7 +178,7 @@ function plan(
     support === null ? undefined : supportPoint(tool, support);
   const handAt: ReturnType<typeof prepareStrikingHeldHandOffset> =
     prepareStrikingHeldHandOffset(tool, 0);
-  const staged: IAutoMovieMotionHumanActionPlan = planStrikingBlade(context, {
+  const staged: ReturnType<typeof planStrikingBlade> = planStrikingBlade(context, {
     tool,
     clock,
     support,
@@ -195,8 +224,14 @@ function plan(
       };
     },
   });
-  const { contact: _contact, wields: _wields, ...visual } = staged;
-  return visual;
+  warnings.push(...(staged.warnings ?? []));
+  if (!staged.success) return { ...staged, ...notices() };
+  const { contact: _contact, wields: _wields, ...visual } = staged.value;
+  return { success: true, value: visual, ...notices() };
+
+  function notices(): Pick<ReturnType<typeof plan>, "warnings"> {
+    return warnings.length === 0 ? {} : { warnings };
+  }
 }
 
 /**
@@ -232,12 +267,14 @@ function heldAtStroke(
   hand: AutoMovieHumanSide,
   mark: string,
   stroke: number,
-): IAutoMovieMotionHumanHeld.IHeld {
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+): ReturnType<typeof readMotionHumanHeld> {
+  const read: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     hand,
     context.params.prop,
   );
+  if (!read.success) return read;
+  const held: IAutoMovieMotionHumanHeld.IHeld = read.value;
   if (
     !held.affordances.some(
       (site: IAutoMovieAffordance): boolean =>
@@ -245,16 +282,29 @@ function heldAtStroke(
         (site.id === mark || site.id === context.params.support),
     )
   )
-    return held;
+    return read;
   const reader: ReturnType<typeof context.prop> = context.prop(held.prop);
-  const posed:
-    | ReturnType<NonNullable<typeof reader.prop.articulate>>
-    | undefined = reader.prop.articulate?.(
-      reader.state?.(context.offset + stroke) ?? {},
-    );
-  return posed === undefined
-    ? held
-    : { ...held, affordances: posed.affordances };
+  if (reader.prop.articulate === undefined) return read;
+  const time: number = context.offset + stroke;
+  const posed: IAutoMovieMotionHumanProp.ArticulationResult =
+    readHumanObjectArticulation(reader.prop, reader.state?.(time) ?? {});
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(read.warnings ?? []),
+    ...(posed.warnings ?? []).map(report),
+  ];
+  const notices: Pick<ReturnType<typeof readMotionHumanHeld>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return posed.success
+    ? { success: true, value: { ...held, affordances: posed.value.affordances }, ...notices }
+    : { success: false, value: null, errors: posed.errors.map(report), ...notices };
+
+  function report(source: IAutoMovieArchetypeError): IAutoMovieMotionError {
+    return toHumanMotionError({
+      kind: "affordance", axis: source.path, value: source.value,
+      performer: context.subject, feasible: source.feasible, reason: source.reason,
+      fix: source.fix, source,
+    }, source.location?.filmTime ?? time, source.location?.point, source.severity);
+  }
 }
 
 /**
@@ -265,28 +315,33 @@ function supportGrip(
   held: IAutoMovieMotionHumanHeld.IHeld,
   tool: IAutoMovieMotionHumanStrikingHeld.ITool,
   other: AutoMovieHumanSide,
-): IAutoMovieMotionHumanStrikingBlade.ISupport | null {
+  time: number,
+): IAutoMovieResult<IAutoMovieMotionHumanStrikingBlade.ISupport | null, IAutoMovieMotionError> {
   const site: string | undefined = context.params.support;
   if (context.entry.holds[other] !== held.prop) {
-    if (site === undefined) return null;
-    throw new AutoMovieMotionHumanRefusal({
+    if (site === undefined) return { success: true, value: null };
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "support",
       value: site,
       reason: "the support hand does not hold this stage prop",
       fix: "take the named grip with the support hand before the beat",
-    });
+    }], time);
   }
   if (site === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "affordance",
       axis: "support",
       value: other,
       reason: "both hands hold the prop but no support site is declared",
       fix: "name the support hand's grip on the stage prop",
-    });
-  const point: IAutoMovieVector3 = prepareHumanHeldPoint(held)(site).point;
+    }], time);
+  const read: ReturnType<ReturnType<typeof readHumanHeldPoint>> = readHumanHeldPoint(held)(site, context.offset + time);
+  if (!read.success) return read;
+  const point: IAutoMovieVector3 = read.value.point;
   return {
+    ...read,
+    value: {
     offset: {
       x: AutoMovieEngineVector3.dot(point, tool.axis),
       y: AutoMovieEngineVector3.dot(point, tool.edge),
@@ -296,5 +351,6 @@ function supportGrip(
       ),
     },
     handle: "axis",
+    },
   };
 }

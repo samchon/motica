@@ -40,7 +40,13 @@ export namespace IAutoMovieSubdivideSurface {
     /** The control cage, only read. */
     cage: IAutoMovieSubdivisionCage;
 
-    /** Number of refinement steps, an integer from 1 to 6. */
+    /**
+     * Number of refinement steps, an integer from 1 to 6.
+     *
+     * @minimum 1
+     * @maximum 6
+     * @multipleOf 1
+     */
     levels: number;
   }
 }

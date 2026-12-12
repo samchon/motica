@@ -10,10 +10,11 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeConvexCell } from "../../core/AutoMovieArchetypeConvexCell";
+import { skinnedArchetypePart } from "../model-assembly/skinnedArchetypePart";
 
 /**
  * Prepare a part's local collider, matching the visible solid's bounds
- * including flat ends; none for a plane.
+ * including flat ends; none for a plane or a part skin.
  */
 export function solidQuadrupedFootingClip(
   part: IAutoMovieModelPart,
@@ -24,6 +25,8 @@ export function solidQuadrupedFootingClip(
     rotation: AutoMovieEngineQuaternion.identity(),
   };
   const base = { id: part.id, material: "footing", transform };
+  // A part skin's joint parts are its solids.
+  if (skinnedArchetypePart(part)) return undefined;
   if (part.geometry.type !== "primitive") {
     const cell: AutoMovieArchetypeConvexCell.ICell | undefined = cells?.get(
       part.id,

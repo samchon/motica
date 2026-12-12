@@ -1,15 +1,23 @@
-import { IAutoMovieSemanticMask } from "@automovie/interface";
+import type {
+  IAutoMovieResult,
+  IAutoMovieSemanticMask,
+  IAutoMovieSemanticMaskError,
+} from "@automovie/interface";
 
-import { canonicalSemanticMaskPayload } from "./canonicalSemanticMaskPayload";
 import { verifySemanticMask } from "./verifySemanticMask";
 
+/** Serialize the canonical mask only after verification. */
 export function renderSemanticMaskSidecar(
-  mask: IAutoMovieSemanticMask,
-): string {
-  verifySemanticMask(mask);
-  return `${JSON.stringify(
-    { ...canonicalSemanticMaskPayload(mask), digest: mask.digest },
-    null,
-    2,
-  )}\n`;
+  input: unknown,
+): IAutoMovieResult<string, IAutoMovieSemanticMaskError, null> {
+  const result: IAutoMovieResult<
+    IAutoMovieSemanticMask,
+    IAutoMovieSemanticMaskError,
+    null
+  > = verifySemanticMask(input);
+  if (!result.success) return result;
+  return {
+    success: true,
+    value: `${JSON.stringify(result.value, null, 2)}\n`,
+  };
 }

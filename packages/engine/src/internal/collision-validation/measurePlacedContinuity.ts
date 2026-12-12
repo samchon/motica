@@ -3,6 +3,7 @@ import type { IAutoMoviePlacedContinuity } from "@automovie/interface";
 import { validateTransformScalars } from "../model-validation/validateTransformScalars";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
 import { measureStep } from "./measureStep";
+import { unsupportedPlacedCheck } from "./unsupportedPlacedCheck";
 
 /**
  * Check one raw placed transform, a declared continuous pair, or a custody
@@ -18,7 +19,7 @@ export function measurePlacedContinuity(
     new AutoMovieEngineViolationCollector();
   if (props.kind === "transform") {
     if (props.observation === undefined)
-      return { success: false, type: "unsupported" };
+      return unsupportedPlacedCheck(path, "An authoritative placed transform");
     if (props.observation.kind === "present")
       validateTransformScalars({
         transform: props.observation.transform,
@@ -35,7 +36,7 @@ export function measurePlacedContinuity(
       );
   } else {
     if (props.holder === undefined)
-      return { success: false, type: "unsupported" };
+      return unsupportedPlacedCheck(`${path}.holder`, "The observed holder or explicit free custody");
     if (props.allowed.length === 0)
       collector.push(
         "type",
@@ -51,5 +52,5 @@ export function measurePlacedContinuity(
         props.holder,
       );
   }
-  return { success: true, violations: collector.items };
+  return { success: true, value: { type: "checked", violations: collector.items } };
 }

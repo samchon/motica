@@ -25,8 +25,8 @@ export namespace IAutoMovieBuiltEnvironmentPlacementOverlapSweep {
    * in cubic metres and that volume's share of the smaller body's summed part
    * volume, clamped to `1` because two parts of one body may themselves meet.
    * Pairs are sorted by share and then by volume, both descending. `measured`
-   * counts resolved bodies and `unresolved` lists the rest in body order. A
-   * population with an `along-route` layout makes the placement fold throw.
+   * counts resolved bodies and `unresolved` lists the rest in body order.
+   * A population that cannot be placed contributes its original findings.
    */
   export interface IProps {
     /**

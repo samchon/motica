@@ -1,7 +1,8 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieConstructionView } from "../construction/IAutoMovieConstructionView";
 import type { IAutoMovieLoftViewSource } from "../construction/IAutoMovieLoftViewSource";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
-import type { IAutoMovieResult } from "../core/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 
 /**
  * Shared original parents and native AP chord boundaries with explicit
@@ -19,7 +20,7 @@ export namespace IAutoMovieHumanGlutealParent {
      */
     sources: readonly IParentSource[];
     /** Admitted source-native AP intervals, or the explicit unavailable premise. */
-    chord(y: number, z: number): IAutoMovieResult<IChord[]>;
+    chord(y: number, z: number): IAutoMovieResult<IChord[], IAutoMovieGeometryError, null>;
   }
 
   /** One occupied AP interval at the queried world height/across position. */
@@ -47,7 +48,7 @@ export namespace IAutoMovieHumanGlutealParent {
    * identical original parent, or a failure carrying the original unavailable
    * reason. A failure is not an empty successful cut.
    */
-  export type LevelCutResult = IAutoMovieResult<[number, number][]>;
+  export type LevelCutResult = IAutoMovieResult<[number, number][], IAutoMovieGeometryError, null>;
 
   /**
    * The actual leg's millimetre view part and its corresponding metre

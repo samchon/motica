@@ -8,9 +8,10 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
 import { prepareOfQuadrupedSkeletonArchetype } from "../quadruped-anatomy/prepareOfQuadrupedSkeletonArchetype";
 import { prepareEquineSwimPose } from "./prepareEquineSwimPose";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("prepareEquineSwimPose", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 73);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 73));
   const neutral: readonly (IAutoMovieTransform | undefined)[] = AutoMovieEngineKinematics.prepareArticulatedRig(
     prepareOfQuadrupedSkeletonArchetype(horse)(horse),
   )

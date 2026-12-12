@@ -1,7 +1,7 @@
-import { AutoMovieEngineMotionOrbit } from "@automovie/engine";
+import { AutoMovieEngineMotionOrbit, AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import type { AutoMovieMotionSpacecraft } from "../../../entity/AutoMovieMotionSpacecraft";
-import { bindEntityRootMotion } from "../bindEntityRootMotion";
+import { bindSpacecraftCourse } from "./bindSpacecraftCourse";
 
 /**
  * Stage a launch and gravity turn from a level pad.
@@ -13,7 +13,7 @@ export function launch<Link extends string>(
 ): AutoMovieMotionSpacecraft.IResult<Link> {
   const course: ReturnType<typeof AutoMovieEngineMotionOrbit.ascend> =
     AutoMovieEngineMotionOrbit.ascend(props.course);
-  return course.success
-    ? bindEntityRootMotion(props.entity, course.value)
-    : course;
+  const { heading, pad, start } = props.course;
+  return bindSpacecraftCourse(props.entity, course, { point: pad, filmTime: start },
+    () => AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(heading % 360));
 }

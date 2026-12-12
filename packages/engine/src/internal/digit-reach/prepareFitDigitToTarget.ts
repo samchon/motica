@@ -92,7 +92,8 @@ export function prepareFitDigitToTarget(
         claimed[index] !== true &&
         (constraint?.swingDeg ?? null) === null &&
         (constraint?.swingTwist ?? null) === null &&
-        (constraint?.abductionFlexed ?? null) === null;
+        (constraint?.abductionFlexed ?? null) === null &&
+        (constraint?.twistFlexed ?? null) === null;
       claimed[index] = true;
       const from: number = variables.length;
       for (const axis of DIGIT_AXES)

@@ -2,6 +2,7 @@ import type {
   IAutoMovieModelPart,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
+  IAutoMovieArchetypeError,
 } from "@automovie/interface";
 
 import { aboutMassArchetype } from "../internal/physical-properties/aboutMassArchetype";
@@ -10,7 +11,6 @@ import { ofMassArchetype } from "../internal/physical-properties/ofMassArchetype
 import { partsMassArchetype } from "../internal/physical-properties/partsMassArchetype";
 import { visualOnlyMassArchetype } from "../internal/physical-properties/visualOnlyMassArchetype";
 import type { AutoMovieArchetypeConvexCell } from "./AutoMovieArchetypeConvexCell";
-import { AutoMovieArchetypeRefusal } from "./AutoMovieArchetypeRefusal";
 
 /**
  * The mass properties of primitive or convex-cell parts under one total mass.
@@ -158,7 +158,7 @@ export namespace AutoMovieArchetypeMass {
    * @param archetype The producer's name.
    * @returns The refusal to throw.
    */
-  export function visualOnly(archetype: string): AutoMovieArchetypeRefusal {
+  export function visualOnly(archetype: string): IAutoMovieArchetypeError {
     return visualOnlyMassArchetype(archetype);
   }
 

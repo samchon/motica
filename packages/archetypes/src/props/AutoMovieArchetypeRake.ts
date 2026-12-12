@@ -15,12 +15,12 @@ export namespace AutoMovieArchetypeRake {
    *
    * @param params Scene identity, the kind and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The tool with its contacts.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRake.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRake.Affordance,
     AutoMovieArchetypeRake.Dimension
   > {

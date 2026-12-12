@@ -22,10 +22,10 @@ export function fractureHumanPerformanceProp<
   performance: Pick<AutoMovieMotionHumanPerformance, "hits" | "prop">,
   state: Pick<IHumanPerformanceState, "props" | "index">,
   request: IAutoMovieMotionHumanPropFracture.IRequest<Piece>,
-): IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null {
+): ReturnType<typeof prepareHumanPropFracture<Piece>> {
   const placed: boolean = findHumanProp(state, request.subject) !== undefined;
   const subject: string = request.subject;
-  if (!placed) return null;
+  if (!placed) return { success: true, value: null };
   const hit: IAutoMovieInteractionEvent | undefined = performance
     .hits(subject)
     .find(
@@ -33,6 +33,6 @@ export function fractureHumanPerformanceProp<
         event.kind === "hit" && event.id === request.hit,
     );
   return hit === undefined
-    ? null
+    ? { success: true, value: null }
     : prepareHumanPropFracture(request, hit, performance.prop(subject));
 }

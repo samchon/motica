@@ -1,6 +1,24 @@
+import type {
+  AutoMovieHumanoidBone,
+  AutoMovieMotionHumanChannel,
+  AutoMovieMotionHumanChannelClaim,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanComposed,
+  IAutoMovieMotionHumanLayer,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanPreparedCurve,
+  IAutoMovieMotionHumanPreparedInput,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanSegment,
+  IAutoMoviePose,
+} from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test, describe } from "vitest";
-import type { IAutoMovieMotionEvent, IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanComposed, IAutoMovieMotionHumanPosture, IAutoMovieMotionHumanPreparedContact, IAutoMovieMotionHumanPreparedInput, IAutoMovieMotionHumanProp, IAutoMovieMotionHumanSegment, AutoMovieHumanoidBone, AutoMovieMotionHumanChannelClaim, IAutoMoviePose, AutoMovieMotionHumanChannel, IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionHumanLayer } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -8,7 +26,7 @@ import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { composeHumanSegment } from "./composeHumanSegment";
 import type { IPerson, IPerson as IComposeHumanSegmentPerson } from "./compose-human-segment/IPerson";
 import type { ISegment, ISegment as IComposeHumanSegmentSegment } from "./compose-human-segment/ISegment";
-import { prepareHumanAuthoring } from "./prepareHumanAuthoring";
+import { prepareHumanAuthoringResult } from "./prepareHumanAuthoring";
 
 import {
   preparePosedHumanFrame,
@@ -145,7 +163,7 @@ function segment(
       return entry.prop(name);
     },
   };
-  const motion = prepareHumanAuthoring(context, {
+  const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanAuthoringResult(context, {
     phases: { end: 2, events: () => [] },
     base: prepareHumanPart({
       inputs: [input],
@@ -160,7 +178,7 @@ function segment(
       contacts,
     }),
     parts: [],
-  });
+  }));
   return {
     index,
     entry: index,

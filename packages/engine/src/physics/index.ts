@@ -5,7 +5,6 @@ export * from "./AutoMovieEnginePhysicalAngularMomentumIntegrator";
 export * from "./AutoMovieEnginePhysicalBalance";
 export * from "./AutoMovieEnginePhysicalBalanceTypes";
 export * from "./AutoMovieEnginePhysicalBipedPressure";
-export * from "./AutoMovieEnginePhysicalCoupledTargetError";
 export * from "./AutoMovieEnginePhysicalDisturbanceBranches";
 export * from "./AutoMovieEnginePhysicalDisturbanceFollow";
 export * from "./AutoMovieEnginePhysicalDisturbanceForm";

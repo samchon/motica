@@ -46,6 +46,46 @@ test("bears nothing from the takeoff of a segment that ends airborne", () => {
   assert.deepEqual(read(6), []);
 });
 
+/**
+ * The closing foot's contact and its named footfall share a boundary on the film clock.
+ *
+ * @evidence contracts/development/common.md#meaningful-documentation Names the last-footfall cut and the closing plant it should carry.
+ * @evidence contracts/development/testing.md#behavioral-verification Reads the same prepared support once before the footfall and once at the cut.
+ * @evidence contracts/development/testing.md#independent-expectations The independently placed footfall is offset plus 0.245 seconds. The new foot must open at that instant.
+ */
+test("a cut at the last footfall enters with the closing foot planted", () => {
+  const offset: number = 0.1;
+  const duration: number = 0.5;
+  const footfall: number = 0.245;
+  const read = prepareReadHumanSupports({
+    offset,
+    motion: {
+      ...preparedMotion.of([]),
+      end: duration,
+      events: [{ name: "lastFootfall", time: footfall }],
+      contacts: [
+        {
+          part: "leftFoot",
+          kind: "plant",
+          support: { kind: "ground" },
+          start: 0,
+          end: 1,
+        },
+        {
+          part: "rightFoot",
+          kind: "plant",
+          support: { kind: "ground" },
+          start: footfall / duration,
+          end: 1,
+        },
+      ],
+    },
+  });
+  const cut: number = offset + footfall;
+  assert.deepEqual(read(cut - 1e-9).map(({ part }) => part), ["leftFoot"]);
+  assert.deepEqual(read(cut).map(({ part }) => part), ["leftFoot", "rightFoot"]);
+});
+
 test("releases an interior window at its end share and clamps seconds outside the segment", () => {
   // The left foot bears over shares [0, 0.5), the right foot from 0.25 on; a strike is no support.
   const read = prepareReadHumanSupports({

@@ -9,7 +9,6 @@ import type {
   IAutoMovieMotionHumanPopulation,
   IAutoMoviePose,
 } from "@automovie/interface";
-import { AutoMovieMotionHumanRefusal } from "../../index";
 import { HumanPopulation } from "./HumanPopulation";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -18,6 +17,8 @@ import { cycle as humanPopulationCycle } from "./human-population/cycle";
 import type { ISegment as IHumanPopulationSegment } from "./human-population/ISegment";
 import type { IPerformance as IHumanPopulationPerformance } from "./human-population/IPerformance";
 import { assertDeepClose } from "../test/motions/assertDeepClose";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** A take's placed action. */
 type ISegment = IHumanPopulationSegment;
@@ -116,12 +117,12 @@ describe("HumanPopulation", () => {
     const stand: IPerformance = performance([
       segment({ offset: 1, end: 3 }, settled, 2),
     ]);
-    const held: IAutoMovieMotionHumanPopulation.ICycle = humanPopulationStanding(
+    const held: IAutoMovieMotionHumanPopulation.ICycle = requireMotionValue(humanPopulationStanding(
       stand,
       "t",
       1.2,
       3,
-    );
+    ));
     assert.ok(asked.at(-1) === 1.5 &&
         held.gait === "stand" &&
         held.period === 2 &&
@@ -132,26 +133,21 @@ describe("HumanPopulation", () => {
             vclose(p.root!.translation, { x: 0, y: 0.9, z: 0 }, ROUNDING) &&
             qclose(p.root!.rotation, { x: 0, y: 0, z: 0, w: 1 }, ROUNDING),
         ), "a held stand");
-    assertDeepClose(humanPopulationStanding(
+    assertDeepClose(requireMotionValue(humanPopulationStanding(
         performance([
           segment({ offset: 0, end: 0.25 }, [{ name: "settled", time: 0.25 }], 0.25),
         ]),
         "t",
         0,
         1,
-      ).period, 0.25, "settled at a short final stand's end");
+      )).period, 0.25, "settled at a short final stand's end");
     function refused(
       of: IPerformance,
       from: number,
       samples: number,
       take: "standing" | "cycle" = "standing",
-    ): string | undefined {
-      try {
-        HumanPopulation[take](of, "t", from, samples);
-      } catch (error: unknown) {
-        if (error instanceof AutoMovieMotionHumanRefusal) return error.axis;
-      }
-      return undefined;
+    ): string {
+      return readMotionFinding(HumanPopulation[take](of, "t", from, samples)).path;
     }
     assert.deepStrictEqual([
         refused(stand, 1.2, 0),
@@ -186,12 +182,12 @@ describe("HumanPopulation", () => {
         2,
       ),
     ]);
-    const cycle: IAutoMovieMotionHumanPopulation.ICycle = humanPopulationCycle(
+    const cycle: IAutoMovieMotionHumanPopulation.ICycle = requireMotionValue(humanPopulationCycle(
       walk,
       "t",
       0.1,
       4,
-    );
+    ));
     assert.ok(cycle.gait === "walk" &&
         Math.abs(cycle.period - 1) < ROUNDING &&
         Math.abs(cycle.strideMeters! - 1) < ROUNDING &&

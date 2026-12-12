@@ -8,8 +8,8 @@ function prepared() {
     [[3, 1, 0], [2, 0, 0], [4, 0, 0], [1, 0, 0]],
     [[0.2, 0, 0], [0.4, 0, 0], [0.6, 0, 0], [0.3, 0, 0]],
   );
-  if (!made.success) throw new Error(made.detail);
-  return made;
+  if (!made.success) throw new Error(made.errors[0]?.reason);
+  return made.value;
 }
 
 test("certifies a preparation against its own numeric copy", (): void => {

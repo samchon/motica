@@ -11,16 +11,13 @@ import { drawStickBuild } from "./drawStickBuild";
 export function createCricketBatArchetype(
   params: AutoMovieArchetypeCricketBat.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCricketBat.Affordance,
   AutoMovieArchetypeCricketBat.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawStickBuild<AutoMovieArchetypeCricketBat.Affordance>
-  > = drawStickBuild("cricketBat", params, seed);
+  const admitted = drawStickBuild<AutoMovieArchetypeCricketBat.Affordance>("cricketBat", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const head: number = d.head!;
   const width: number = d.width!;
@@ -50,5 +47,5 @@ export function createCricketBatArchetype(
   );
   const faceWidth: number = width;
   contactsStickBuild(builder, length, head, face, faceWidth, "round");
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

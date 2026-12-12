@@ -1,16 +1,20 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IWardrobePropParams } from "./IWardrobePropParams";
 import { WARDROBE_GRIP_MISS } from "./WARDROBE_GRIP_MISS";
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareWardrobeArmGrip } from "./prepareWardrobeArmGrip";
 import { prepareWardrobeGrip } from "./prepareWardrobeGrip";
+import { wardrobeFinding } from "./wardrobeFinding";
 
 /**
  * Choose a hand roll that reaches both endpoints of a fully defined path.
@@ -22,7 +26,7 @@ export function fitWardrobeGrip(
   b: IAutoMovieVector3,
   rotations: readonly IAutoMovieRigidTransform["rotation"][],
   reason: string,
-): IAutoMovieRigidTransform["rotation"] {
+): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> {
   const { body, entry }: typeof context = context;
   const place: ReturnType<typeof prepareWardrobeArmGrip> = prepareWardrobeArmGrip(
     body,
@@ -50,6 +54,7 @@ export function fitWardrobeGrip(
     }
     if (best < WARDROBE_GRIP_MISS / 2) break;
   }
-  if (best > WARDROBE_GRIP_MISS) throw createWardrobeRefusal("reach", best, reason);
-  return answer;
+  if (best > WARDROBE_GRIP_MISS)
+    return refuseHumanMotion(wardrobeFinding("reach", best, reason), entry.time);
+  return { success: true, value: answer };
 }

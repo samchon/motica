@@ -5,6 +5,7 @@ import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPrepared } from "@
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
 
 /** Read a required event at its action-relative second. */
@@ -18,11 +19,11 @@ describe("floorCrabWalk", () => {
   async function walks() {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { to: { x: 0, y: 0, z: 0.16 * body.measure.stature } });
-    const oneStride: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFloor.crabWalk(context);
-    const crab: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFloor.crabWalk({
+    const oneStride: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFloor.crabWalk(context));
+    const crab: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFloor.crabWalk({
       ...context,
       params: { to: { ...context.params.to, z: 0.2 * body.measure.stature } },
-    });
+    }));
     return { oneStride, crab };
   }
 

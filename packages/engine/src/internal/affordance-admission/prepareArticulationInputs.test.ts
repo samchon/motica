@@ -25,14 +25,25 @@ const byId = new Map<string, IAutoMovieAffordance>(
 describe("prepareArticulationInputs", (): void => {
   test("every articulating joint reads through one shared link table", (): void => {
     const read = prepareArticulationInputs(byId);
-    assert.deepEqual(read("door", 45), { success: true, id: "door", travel: 45 });
-    assert.deepEqual(read("handle", 90), { success: true, id: "door", travel: 45 });
-    assert.deepEqual(read("door", 91), { success: false, kind: "range", id: "door", travel: 91 });
+    assert.deepEqual(read("door", 45), { success: true, value: { id: "door", travel: 45 } });
+    assert.deepEqual(read("handle", 90), { success: true, value: { id: "door", travel: 45 } });
+    const outside = read("door", 91);
+    assert.ok(!outside.success);
+    assert.deepEqual(
+      outside.errors.map(({ type, path, id, travel }) => [type, path, id, travel]),
+      [["range", '$input["door"]', "door", 91]],
+    );
   });
 
   test("a surface, an unknown id or a cyclic chain is a bad reference", (): void => {
     const read = prepareArticulationInputs(byId);
-    for (const id of ["deck", "missing", "a", "b"])
-      assert.deepEqual(read(id, 0.5), { success: false, kind: "reference", id, travel: 0.5 });
+    for (const id of ["deck", "missing", "a", "b"]) {
+      const result = read(id, 0.5);
+      assert.ok(!result.success);
+      assert.deepEqual(
+        result.errors.map(({ type, path, id, travel }) => [type, path, id, travel]),
+        [["reference", `$input["${id}"]`, id, 0.5]],
+      );
+    }
   });
 });

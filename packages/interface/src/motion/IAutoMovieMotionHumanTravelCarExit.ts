@@ -52,12 +52,20 @@ export namespace IAutoMovieMotionHumanTravelCarExit {
      */
     duckDegrees: number;
 
-    /** Share of the turn by which to delay the trailing foot, in [0, 1). */
+    /**
+     * Share of the turn by which to delay the trailing foot, in [0, 1).
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     stagger: number;
 
     /**
      * Share of each foot flight devoted to lifting and, separately, lowering,
      * in (0, 0.5).
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 0.5
      */
     liftShare: number;
   }

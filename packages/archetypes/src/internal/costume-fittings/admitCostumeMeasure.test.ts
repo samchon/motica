@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieBodyMeasure } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeArmour } from "../../weapons/AutoMovieArchetypeArmour";
 import { admitCostumeMeasure } from "./admitCostumeMeasure";
 
@@ -23,13 +22,7 @@ function refusedAxis(
   kind: AutoMovieArchetypeArmour.Kind,
   measure: Partial<IAutoMovieBodyMeasure>,
 ): string | null {
-  try {
-    admitCostumeMeasure(kind, measure);
-    return null;
-  } catch (error) {
-    assert.ok(error instanceof AutoMovieArchetypeRefusal);
-    return error.axis;
-  }
+  return admitCostumeMeasure(kind, measure)[0]?.axis ?? null;
 }
 
 describe("admitCostumeMeasure", (): void => {

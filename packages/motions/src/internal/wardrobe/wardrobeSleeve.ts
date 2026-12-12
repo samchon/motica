@@ -6,21 +6,23 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanWardrobe,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { createWardrobeRefusal } from "../apparel/hands/createWardrobeRefusal";
 import { fitWardrobeGrip } from "../apparel/hands/fitWardrobeGrip";
 import { readWardrobeAffordance } from "../apparel/hands/readWardrobeAffordance";
 import { wardrobeAffordanceFrame } from "../apparel/hands/wardrobeAffordanceFrame";
+import { wardrobeFinding } from "../apparel/hands/wardrobeFinding";
 import { wardrobeOpeningMidpoint } from "../apparel/hands/wardrobeOpeningMidpoint";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IWardrobeSleeve } from "./IWardrobeSleeve";
 import type { SelectWardrobeSleeveRoll } from "./SelectWardrobeSleeveRoll";
 import { CLEAR } from "./wardrobe-sleeve/CLEAR";
@@ -35,23 +37,23 @@ export function wardrobeSleeve(
   model: IAutoMovieRigidTransform,
   side: AutoMovieHumanSide,
   selectRoll?: SelectWardrobeSleeveRoll,
-): IWardrobeSleeve {
+): IAutoMovieResult<IWardrobeSleeve, IAutoMovieMotionError, null> {
   const name: string = side + "Sleeve";
-  const opening: IAutoMovieAffordance = readWardrobeAffordance(
+  const aperture = readWardrobeAffordance(
     reader.prop,
     name + "Opening",
     "aperture",
   );
+  if (!aperture.success) return aperture;
+  const opening = aperture.value;
   const placed: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> =
     AutoMovieEngineRigidTransform.prepareCompose(model);
-  const middle: IAutoMovieRigidTransform = placed(
-    wardrobeOpeningMidpoint(opening),
-  );
-  const exit: IAutoMovieRigidTransform = placed(
-    wardrobeAffordanceFrame(
-      readWardrobeAffordance(reader.prop, name + "Exit", "socket"),
-    ),
-  );
+  const midpoint = wardrobeOpeningMidpoint(opening);
+  if (!midpoint.success) return midpoint;
+  const middle: IAutoMovieRigidTransform = placed(midpoint.value);
+  const outlet = readWardrobeAffordance(reader.prop, name + "Exit", "socket");
+  if (!outlet.success) return outlet;
+  const exit: IAutoMovieRigidTransform = placed(wardrobeAffordanceFrame(outlet.value));
   const delta: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     exit.position,
     middle.position,
@@ -74,11 +76,11 @@ export function wardrobeSleeve(
     opening.width! < clearance ||
     opening.height! < clearance
   )
-    throw createWardrobeRefusal(
+    return refuseHumanMotion(wardrobeFinding(
       "opening",
       opening.id,
       "the named sleeve has no clear aligned hand passage",
-    );
+    ), context.entry.time, middle.position);
   const before: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     middle.position,
     AutoMovieEngineVector3.scale(openingOut, CLEAR),
@@ -127,7 +129,7 @@ export function wardrobeSleeve(
       AutoMovieEngineVector3.subtract(before, after),
       openingOut,
     );
-  const rotation: IAutoMovieQuaternion = selectRoll === undefined
+  const fit: ReturnType<SelectWardrobeSleeveRoll> = selectRoll === undefined
     ? fitWardrobeGrip(
         context,
         side,
@@ -144,9 +146,11 @@ export function wardrobeSleeve(
         ],
         rotations,
       );
-  return {
+  if (!fit.success) return fit;
+  const rotation: IAutoMovieQuaternion = fit.value;
+  return { ...fit, value: {
     before: { position: before, rotation },
     after: { position: after, rotation },
     passage: AutoMovieEngineMotionSampling.prepareMinimumJerkTime()(crossing),
-  };
+  } };
 }

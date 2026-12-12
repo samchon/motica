@@ -19,6 +19,8 @@ export interface IAutoMovieMotionHumanFasten {
   /**
    * Positive stroke duration at unit tempo, seconds. Required: no natural value
    * is defined, so the author sets it (provisional: no timing study was read).
+   *
+   * @exclusiveMinimum 0
    */
   duration: number;
 

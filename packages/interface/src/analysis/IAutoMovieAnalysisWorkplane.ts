@@ -30,9 +30,21 @@ export interface IAutoMovieAnalysisWorkplane {
   /** Extent along {@link axisV} in metres; finite and strictly positive. */
   sizeV: number;
 
-  /** Cells along {@link axisU}; a safe integer at or above one. */
+  /**
+   * Cells along {@link axisU}; a safe integer at or above one.
+   *
+   * @minimum 1
+   * @type int64
+   * @maximum 9007199254740991
+   */
   countU: number;
 
-  /** Cells along {@link axisV}; a safe integer at or above one. */
+  /**
+   * Cells along {@link axisV}; a safe integer at or above one.
+   *
+   * @minimum 1
+   * @type int64
+   * @maximum 9007199254740991
+   */
   countV: number;
 }

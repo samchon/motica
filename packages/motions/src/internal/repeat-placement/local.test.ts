@@ -1,11 +1,14 @@
+import type { IAutoMovieRigidTransform } from "@automovie/interface";
 import { qclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { local } from "./local";
+import type { ILocal } from "./ILocal";
 import { prepareCarried } from "./prepareCarried";
 
 describe("local", () => {
@@ -14,13 +17,13 @@ describe("local", () => {
     const ctx = motionActionContext(body, {});
     const effector = { type: "hand" as const, side: "right" as const, surface: "palm" as const };
 
-    const inHand = local(ctx, effector, 0);
-    const wrist = AutoMovieMotionHumanFrame.prepareAt(ctx, {
+    const inHand: ILocal = requireMotionValue(local(ctx, effector, 0));
+    const wrist: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(ctx, {
       target: { type: "link", link: "rightHand" },
-    })(0);
-    const expectedWorld = AutoMovieMotionHumanFrame.prepareAt(ctx, {
+    })(0));
+    const expectedWorld: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(ctx, {
       target: { type: "site", site: "palmRight" },
-    })(0);
+    })(0));
 
     const recovered = prepareCarried(inHand)({
       point: wrist.position,

@@ -43,6 +43,9 @@ export namespace IAutoMovieMotionHumanSeatedReach {
      * room. Zero is returned when joints is empty, even if the target cannot be
      * reached; 1 may mean a feasible endpoint or saturation while still
      * unreachable. The subsequent arm fit judges the actual miss.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     share: number;
     /**

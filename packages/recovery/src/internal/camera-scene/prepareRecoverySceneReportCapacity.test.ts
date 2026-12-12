@@ -11,31 +11,44 @@ import { prepareRecoverySceneReportCapacity } from "./prepareRecoverySceneReport
 describe("prepareRecoverySceneReportCapacity", (): void => {
   test("reserves one report per camera attempt plus the seed inside the execution limit", (): void => {
     const work: IAutoMovieRecoverySceneWork = ledger();
-    const result: IAutoMovieRecoverySceneFeasibleRouting = prepareRecoverySceneReportCapacity(routing(1), work);
+    const result: ReturnType<typeof prepareRecoverySceneReportCapacity> = prepareRecoverySceneReportCapacity(routing(1), work);
     // Two retained reports and the pending slot reserve 3 * 512 entries.
-    assert.deepEqual(result.reporting, { sceneEntries: 2496, fitEntries: 1536, reservedEntries: 1536 });
-    assert.equal(result.execution.maxResidentLinearEntries, 2496, "execution keeps only the remainder");
+    assert.ok(result.success);
+    assert.deepEqual(result.value.reporting, { sceneEntries: 2496, fitEntries: 1536, reservedEntries: 1536 });
+    assert.equal(result.value.execution.maxResidentLinearEntries, 2496, "execution keeps only the remainder");
     assert.equal(work.linearWork, 256, "fixed reporting work");
   });
 
   test("leaves the declared limits and the fit request untouched", (): void => {
     const input: IAutoMovieRecoverySceneFeasibleRouting = routing(1);
-    const result: IAutoMovieRecoverySceneFeasibleRouting = prepareRecoverySceneReportCapacity(input, ledger());
+    const result: ReturnType<typeof prepareRecoverySceneReportCapacity> = prepareRecoverySceneReportCapacity(input, ledger());
     assert.equal(input.execution.maxResidentLinearEntries, 4032, "input execution");
-    assert.equal(result.declared, input.declared, "declared limits");
-    assert.equal(result.feasible, input.feasible, "fit request");
+    assert.ok(result.success);
+    assert.equal(result.value.declared, input.declared, "declared limits");
+    assert.equal(result.value.feasible, input.feasible, "fit request");
   });
 
   test("refuses when the reports fill the execution limit, after charging", (): void => {
     const work: IAutoMovieRecoverySceneWork = ledger();
     // Eight attempts reserve 9 * 512 = 4608 entries, more than 4032.
-    assert.throws(() => prepareRecoverySceneReportCapacity(routing(7), work), /resident/u);
+    const result: ReturnType<typeof prepareRecoverySceneReportCapacity> = prepareRecoverySceneReportCapacity(routing(7), work);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map(({ kind, value }) => [kind, value]),
+      [["feasible-capacity", { resource: "resident", required: 4608, limit: 4032 }]],
+    );
     assert.equal(work.linearWork, 256);
   });
 
   test("refuses reporting work beyond the execution budget", (): void => {
     const work: IAutoMovieRecoverySceneWork = { ...ledger(), linearWork: 745 };
-    assert.throws(() => prepareRecoverySceneReportCapacity(routing(1), work), { name: "RecoverySceneBudget" });
+    const result: ReturnType<typeof prepareRecoverySceneReportCapacity> = prepareRecoverySceneReportCapacity(routing(1), work);
+    assert.ok(!result.success);
+    assert.deepEqual(
+      result.errors.map(({ kind, value }) => [kind, value]),
+      [["scene-budget", { resource: "linearWork", required: 256, limit: 255 }]],
+    );
     assert.equal(work.linearWork, 745);
   });
 });

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameSample, IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 import { AutoMovieArchetypeBar } from "@automovie/archetypes";
 import {
   AutoMovieEngineBoneIndex,
@@ -25,6 +26,8 @@ import {
 } from "../../../../index";
 
 import { motionActionContext } from "../motionActionContext";
+import { requireMotionValue } from "../requireMotionValue";
+import { requireArchetypeFixture } from "../../requireArchetypeFixture";
 
 /** A translated carrier and material sites for isolated riding actions. */
 export namespace vehicleRiderFixture {
@@ -63,10 +66,12 @@ export namespace vehicleRiderFixture {
       z: (standing.entry.feet.left.ankle.z + standing.entry.feet.right.ankle.z - body.measure.thigh) / 2,
     };
     const seating = seated
-      ? AutoMovieMotionHumanBase.prepareSeating(
-          standing,
-          { seat: { at: seatEdge, yaw: 0, depth: 0.22 } },
-          { contact: 3.2, seated: 5.7, end: 6.7 },
+      ? requireMotionValue(
+          AutoMovieMotionHumanBase.prepareSeating(
+            standing,
+            { seat: { at: seatEdge, yaw: 0, depth: 0.22 } },
+            { contact: 3.2, seated: 5.7, end: 6.7 },
+          ),
         )
       : undefined;
     const posture: IAutoMovieMotionHumanPosture =
@@ -96,7 +101,7 @@ export namespace vehicleRiderFixture {
         rightPedal: { point: point(sockets.ballRight), normal },
       },
     };
-    const rail = AutoMovieArchetypeBar.create({ kind: "rail" }, 1);
+    const rail = requireArchetypeFixture(AutoMovieArchetypeBar.create({ kind: "rail" }, 1));
     const bar: IAutoMovieVector3 = rail.affordance("bar").frame.translation;
     function grip(side: AutoMovieHumanSide): IAutoMovieMotionHumanProp {
       const shoulder: IAutoMovieVector3 =
@@ -142,7 +147,7 @@ export namespace vehicleRiderFixture {
     context: IAutoMovieMotionHumanActionContext,
     plan: IAutoMovieMotionHumanPrepared,
   ): (t: number) => IAutoMovieMotionHumanPosture {
-    const inputs = plan.inputs.map(({ target, delay }) =>
+    const inputs: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] = plan.inputs.map(({ target, delay }: IAutoMovieMotionHumanPreparedInput): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
       AutoMovieMotionHumanFrame.prepareSample(context, {
         target,
         ...(delay === undefined ? {} : { delay }),
@@ -152,7 +157,7 @@ export namespace vehicleRiderFixture {
     return (t: number): IAutoMovieMotionHumanPosture =>
       read(
         t,
-        inputs.map((input) => input(t)),
+        inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
         undefined,
         context.entry.posture,
       );

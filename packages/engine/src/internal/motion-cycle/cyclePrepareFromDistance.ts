@@ -1,10 +1,12 @@
 import type {
   IAutoMovieMotionCycle,
+  IAutoMovieResult,
   IAutoMovieSpeedProfile,
 } from "@automovie/interface";
 
 import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyframeSearch";
 import { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
+import type { IAutoMovieEngineKernelError } from "../../motion/IAutoMovieEngineKernelError";
 import type { IPhase as IMotionCycleDistancePhase } from "../motion-profile/motion-cycle-distance/IPhase";
 import type { IPrepared as IMotionCycleDistancePrepared } from "../motion-profile/motion-cycle-distance/IPrepared";
 import { prepare as motionCycleDistancePrepare } from "../motion-profile/motion-cycle-distance/prepare";
@@ -16,12 +18,14 @@ import { prepareCycle } from "./prepareCycle";
  */
 export function cyclePrepareFromDistance(
   props: IAutoMovieMotionCycle.IDistance,
-): IAutoMovieMotionCycle.IPlannedDistance {
+): IAutoMovieResult<IAutoMovieMotionCycle.IPlannedDistance, IAutoMovieEngineKernelError<"stride-table" | "stride-speed" | "stride-length">, null> {
   const { profile, strides }: IAutoMovieMotionCycle.IDistance = props;
-  const prepared: IMotionCycleDistancePrepared = motionCycleDistancePrepare(
+  const result = motionCycleDistancePrepare(
     profile,
     strides,
   );
+  if (!result.success) return result;
+  const prepared: IMotionCycleDistancePrepared = result.value;
   const offset: number = props.offset ?? 0;
   const { phases, length }: IMotionCycleDistancePrepared = prepared;
   const { start, end, at }: IAutoMovieSpeedProfile.IProfile = profile;
@@ -64,10 +68,11 @@ export function cyclePrepareFromDistance(
       },
     },
   );
-  return {
+  const value: IAutoMovieMotionCycle.IPlannedDistance = {
     ...cycle,
     periodAtEnd(): number {
       return end > start ? periodAt(end) : Infinity;
     },
   };
+  return { ...result, value };
 }

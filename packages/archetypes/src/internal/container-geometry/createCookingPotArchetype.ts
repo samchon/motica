@@ -6,7 +6,7 @@ import { cookingPotVesselConstruction } from "./cookingPotVesselConstruction";
 export function createCookingPotArchetype(
   params: AutoMovieArchetypeCookingPot.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCookingPot.Affordance,
   AutoMovieArchetypeCookingPot.Dimension
 > {

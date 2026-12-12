@@ -24,11 +24,11 @@ import {
   AutoMovieMotionHumanCustody,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { IDENTITY } from "../internal/reference-frames/IDENTITY";
 import { ZERO } from "../internal/reference-frames/ZERO";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -58,13 +58,13 @@ describe("carrying rigid load", () => {
       { props: [prop] },
     );
     const phases: IAutoMovieMotionHumanPhases<"start" | "grip" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "grip", length: 1, fixed: true }],
-      });
+      }));
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const grips: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanCustody.share(context, {
+      requireMotionValue(AutoMovieMotionHumanCustody.share(context, {
         phases,
         prop: prop.subject,
         frame: { type: "world", transform: prop.frame },
@@ -73,13 +73,13 @@ describe("carrying rigid load", () => {
           { side: "left", site: "left-handle", start: "start" },
           { side: "right", site: "right-handle", start: "start" },
         ],
-      });
+      }));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [grips],
-      });
+      }));
     const frame: IAutoMovieMotionFrameSample = {
       transform: prop.frame,
       velocity: ZERO,
@@ -178,7 +178,7 @@ describe("carrying rigid load", () => {
         type === "box"
           ? AutoMovieMotionHumanCarrying.carryBox
           : AutoMovieMotionHumanCarrying.carryTray;
-      const motion: IAutoMovieMotionHumanPrepared = prepare(context);
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(context));
       const courses: IAutoMovieMotionHumanPreparedProp[] = motion.tracks.filter(
         (track): track is IAutoMovieMotionHumanPreparedProp => track.type === "prop",
       );
@@ -221,14 +221,156 @@ describe("carrying rigid load", () => {
         ), type === "box", `${type} retains the authored pitch only for the box`);
     }
 
-    const release: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanCarrying.carryBox({
+    const release: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanCarrying.carryBox({
           ...context,
           entry: { ...context.entry, holds: { left: prop.subject } },
         }),
     );
     assert.ok(release?.kind === "affordance" && release.axis === "holders[1].site", "the right grip must already hold the prop");
+  });
+
+  /**
+   * Pin the two-hand turn in place.
+   *
+   * Scenarios:
+   *
+   * 1. A quarter turn to the left within 5 s, held 0.2 s more, ends at 5.2 s
+   *    with `arrive` at 5 s, writes one course of the load, keeps both grips
+   *    over the whole act and past it, and opens the stand cut at `arrive`
+   *    keeping them.
+   * 2. A window too short for the turn refuses on `end`, and a nonpositive
+   *    window on `seconds`.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the turn's window, its cues, its grips and its refusals.
+   * @evidence contracts/development/testing.md#behavioral-verification The public turn is prepared from a gripped standing entry and read only for its cues, prop course, contact windows, holds, cuts and refusals.
+   * @evidence contracts/development/testing.md#independent-expectations The cue times follow from the authored window, as the documented clock states.
+   */
+  test("turns in place with the load kept in both hands", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const prop: IAutoMovieMotionHumanProp = load(body);
+    const params: AutoMovieMotionHumanCarrying.ITurn = {
+      prop: prop.subject,
+      leftSite: "left-handle",
+      rightSite: "right-handle",
+      facing: { type: "yaw", yaw: 90 },
+      seconds: 5,
+      hold: 0.2,
+    };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanCarrying.ITurn> =
+      motionActionContext(body, params, {
+        posture: gripped(body, prop),
+        props: [prop],
+        holds: { left: prop.subject, right: prop.subject },
+      });
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanCarrying.turn(context));
+    assert.ok(nclose(motion.end, 5.2, 1e-9) &&
+        nclose(motion.events.find(({ name }) => name === "arrive")?.time ?? -1, 5, 1e-9), "the turn settles at the end of its window and holds");
+    assert.deepEqual(motion.tracks.flatMap((track) => (track.type === "prop" ? [track.prop] : [])), [prop.subject], "one course of the load");
+    assert.deepEqual(motion.contacts.flatMap(({ part, kind, start, end, support }) =>
+        kind === "grip" && support.kind === "prop"
+          ? [[part, support.subject, support.point, start, end]]
+          : [],
+      ), [
+        ["leftHand", prop.subject, "left-handle", 0, 1],
+        ["rightHand", prop.subject, "right-handle", 0, 1],
+      ], "both grips over the whole turn");
+    assert.deepEqual(motion.holds.map(({ side, prop }) => [side, prop]), [
+        ["left", prop.subject],
+        ["right", prop.subject],
+      ], "both grips continue");
+    assert.ok(motion.interrupts.stand?.every(({ window, keep }) => window.start === "arrive" && keep?.includes("grip")), "the stand cut opens at arrive and keeps the grips");
+    for (const [seconds, axis] of [[0.01, "end"], [0, "seconds"]] as const) {
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
+        AutoMovieMotionHumanCarrying.turn({ ...context, params: { ...params, seconds } }),
+      );
+      assert.deepEqual([refusal?.kind, refusal?.axis], ["parameter", axis], `a ${seconds} s window`);
+    }
+  });
+});
+
+describe("carrying hanging loads", () => {
+  /** A bag's round handle, held in a hand at entry. */
+  function bag(subject: string): IAutoMovieMotionHumanProp {
+    return {
+      subject,
+      frame: { position: ZERO, rotation: IDENTITY },
+      points: {},
+      affordances: [],
+      shapes: [
+        {
+          id: "handle",
+          kind: "capsule",
+          material: "solid",
+          radius: 0.012,
+          halfLength: 0.06,
+          transform: { position: ZERO, rotation: IDENTITY },
+        },
+      ],
+    };
+  }
+
+  /**
+   * Pin the hanging carry's plan.
+   *
+   * Scenarios, on m-average standing with a bag held in each hand:
+   *
+   * 1. Both bags carried for 3 s: the act lasts the authored 3 s and may be
+   *    played over another act; `settled`, the decisive cue, comes once the
+   *    hands are down, inside the act; each hand keeps its own bag over the
+   *    whole act, and both holds continue past it.
+   * 2. The right bag alone keeps only the right hand's grip and hold.
+   * 3. Refusals: naming no bag refuses on `left`; a carry of 0.01 s, shorter
+   *    than any let-down, on `duration`; and a right bag the right hand does
+   *    not hold, on `prop`.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the carry's length, its decisive cue, its grips and holds and each refusal.
+   * @evidence contracts/development/testing.md#behavioral-verification The public hanging carry is prepared from a standing entry holding the bags and read only for its cues, contact windows, holds and refusals.
+   * @evidence contracts/development/testing.md#independent-expectations The length is the authored seconds, the grips and holds follow from the bags each hand holds at entry, and each refusal names the documented parameter.
+   */
+  test("lets the held bags hang at the sides for the authored seconds", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const bags: readonly IAutoMovieMotionHumanProp[] = [bag("bagL"), bag("bagR")];
+    const params: AutoMovieMotionHumanCarrying.IHang = { left: "bagL", right: "bagR", duration: 3 };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanCarrying.IHang> =
+      motionActionContext(body, params, {
+        props: bags,
+        holds: { left: "bagL", right: "bagR" },
+        carried: {
+          left: { position: ZERO, rotation: IDENTITY },
+          right: { position: ZERO, rotation: IDENTITY },
+        },
+      });
+    const grips = (motion: IAutoMovieMotionHumanPrepared) =>
+      motion.contacts.flatMap(({ part, kind, start, end, support }) =>
+        kind === "grip" && support.kind === "prop" ? [[part, support.subject, start, end]] : [],
+      );
+    const both: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanCarrying.carryHang(context));
+    const settled: number | undefined = both.events.find(({ name }) => name === "settled")?.time;
+    assert.ok(nclose(both.end, 3, 1e-9), `the carry lasts its 3 s, not ${both.end} s`);
+    assert.ok(both.overlay === true, "the carry plays over another act");
+    assert.ok(both.decisive === "settled" && settled !== undefined && settled > 0 && settled < both.end, `the bags hang inside the act, at ${settled} s`);
+    assert.deepEqual(grips(both), [
+      ["leftHand", "bagL", 0, 1],
+      ["rightHand", "bagR", 0, 1],
+    ], "each hand keeps its bag over the whole act");
+    assert.deepEqual(both.holds.map(({ side, prop }) => [side, prop]), [
+      ["left", "bagL"],
+      ["right", "bagR"],
+    ], "both holds continue");
+    const right: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanCarrying.carryHang({
+      ...context,
+      params: { right: "bagR", duration: 3 },
+    }));
+    assert.deepEqual(grips(right), [["rightHand", "bagR", 0, 1]], "the right bag alone keeps the right grip");
+    assert.deepEqual(right.holds.map(({ side, prop }) => [side, prop]), [["right", "bagR"]], "the right hold alone continues");
+    for (const [label, changed, kind, axis] of [
+      ["no bag", { ...context, params: { duration: 3 } }, "parameter", "left"],
+      ["a 0.01 s carry", { ...context, params: { ...params, duration: 0.01 } }, "parameter", "duration"],
+      ["an empty right hand", { ...context, entry: { ...context.entry, holds: { left: "bagL" } } }, "affordance", "prop"],
+    ] as const) {
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanCarrying.carryHang(changed));
+      assert.deepEqual([refusal.kind, refusal.axis], [kind, axis], label);
+    }
   });
 });

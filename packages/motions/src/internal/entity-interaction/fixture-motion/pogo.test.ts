@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineEntity } from "@automovie/engine";
-import type { IAutoMovieEntity, IAutoMovieJoint, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieEntity, IAutoMovieJoint, IAutoMovieMotionEntityPlan, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieMotionFixture } from "../../../entity/AutoMovieMotionFixture";
 import { pogo } from "./pogo";
 
 describe("pogo", () => {
   test("publishes each hop's stance and flight cues in order, from the start to the last touchdown", () => {
-    const { plan } = success(pogo(props()));
+    const plan = success(pogo(props()));
     assert.deepEqual(
       plan.instants.map(({ name }) => name),
       ["touchdown1", "takeoff1", "apex1", "touchdown2", "takeoff2", "apex2", "touchdown3"],
@@ -21,7 +21,7 @@ describe("pogo", () => {
   });
 
   test("holds the tip on the support while the spring compresses and lifts it by the apex in flight", () => {
-    const { plan } = success(pogo(props()));
+    const plan = success(pogo(props()));
     const times: number[] = plan.instants.map(({ time }) => time);
     const read = AutoMovieEngineEntity.prepare(ENTITY);
     const support: IAutoMovieVector3 = { x: 4, y: 1.5, z: -2 };
@@ -45,7 +45,7 @@ describe("pogo", () => {
 
   test("reads the ground once in preparation and none while sampling", () => {
     const ground = { reads: 0 };
-    const { plan } = success(pogo(props(ground)));
+    const plan = success(pogo(props(ground)));
     assert.equal(ground.reads, 1);
     for (const t of [plan.end, plan.start, (plan.start + plan.end) / 2, plan.end + 1, plan.start])
       plan.pose(t), plan.rate(t);
@@ -61,9 +61,12 @@ describe("pogo", () => {
       limit: { type: "range", min: 0, max: 0 },
     });
     const travel = pogo({ ...props(), entity: short });
-    assert.ok(!travel.success && "axis" in travel, "a refusal on an axis");
-    assert.equal(travel.axis, "tip.limit.max");
-    assert.ok((travel.feasible as { minimum: number }).minimum > 0);
+    assert.ok(!travel.success, "a refusal on an axis");
+    const issue = travel.errors[0];
+    assert.ok(issue?.feasible?.kind === "range");
+    assert.equal(issue.axis, "tip.limit.max");
+    assert.ok(issue.feasible.minimum !== null && issue.feasible.minimum > 0);
+    assert.deepEqual(travel.value?.pose(9).root.position, { x: 4, y: 2.3, z: -2 });
   });
 
   test("refuses a tip that is no independent prismatic joint", () => {
@@ -72,13 +75,13 @@ describe("pogo", () => {
       entity: withCar({ type: "revolute", axis: { x: 1, y: 0, z: 0 }, limit: { type: "range", min: -90, max: 90 } }),
     });
     assert.equal(hinged.success, false);
-    if (!hinged.success && "axis" in hinged) assert.equal(hinged.axis, "tip");
+    if (!hinged.success) assert.equal(hinged.errors[0]?.axis, "tip");
   });
 
   test("refuses a start so late that its cues collapse on the film clock", () => {
     const clock = pogo({ ...props(), start: Number.MAX_VALUE });
     assert.equal(clock.success, false);
-    if (!clock.success && "axis" in clock) assert.equal(clock.axis, "start");
+    if (!clock.success) assert.equal(clock.errors[0]?.axis, "start");
   });
 });
 
@@ -139,7 +142,8 @@ function props(ground: { reads: number } = { reads: 0 }): AutoMovieMotionFixture
 }
 
 /** The plan of an admitted pogo. */
-function success(result: ReturnType<typeof pogo>): Extract<ReturnType<typeof pogo>, { success: true }> {
-  if (!result.success) throw new Error(result.fix);
-  return result;
+function success(result: AutoMovieMotionFixture.IPogoResult<Link>): IAutoMovieMotionEntityPlan<Link> {
+  if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join("\n"));
+  assert.ok(result.value !== null);
+  return result.value;
 }

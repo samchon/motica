@@ -75,7 +75,11 @@ export namespace IAutoMovieEngineMotionRetargetChains {
     /** The source's pose at a clip second. */
     pose: (t: number) => IPose;
 
-    /** The clip's length, seconds, positive. */
+    /**
+     * The clip's length, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /** Keys a second planted tips are found at, hertz; 60 when absent. */

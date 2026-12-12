@@ -1,11 +1,15 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanCustodyPaced,
-  IAutoMovieMotionHumanMeasureFailure,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { invalid } from "./measure-custody-pace/invalid";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /**
  * Equate Pandolf, Givoni and Goldman's loaded and unloaded metabolic rates.
@@ -17,11 +21,15 @@ import { invalid } from "./measure-custody-pace/invalid";
 export function measureCustodyPace(
   mass: number,
   { load, speed, grade = 0 }: IAutoMovieMotionHumanCustody.IPace,
-): IAutoMovieMotionHumanCustodyPaced | IAutoMovieMotionHumanMeasureFailure {
-  if (load < 0) return invalid("load", load, 0, Infinity, "kg");
-  if (speed <= 0) return invalid("speed", speed, Number.MIN_VALUE, Infinity, "m/s");
-  if (grade < 0 || grade > 25) return invalid("grade", grade, 0, 25, "%");
-  if (load === 0) return { success: true, speed, share: 1 };
+  context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
+  root?: IAutoMovieVector3,
+): IAutoMovieResult<IAutoMovieMotionHumanCustodyPaced, IAutoMovieMotionError, null> {
+  const findings: IHumanMotionAbortProps[] = [];
+  if (load < 0) findings.push(invalid("load", load, 0, null, "kg"));
+  if (speed <= 0) findings.push(invalid("speed", speed, 0, null, "m/s", "minimum"));
+  if (grade < 0 || grade > 25) findings.push(invalid("grade", grade, 0, 25, "%"));
+  if (findings.length !== 0) return humanValidationFailure(context, findings, 0, root);
+  if (load === 0) return { success: true, value: { speed, share: 1 } };
 
   const slope: number = 0.35 * grade;
   const unloaded: number = speed * (1.5 * speed + slope);
@@ -35,9 +43,30 @@ export function measureCustodyPace(
       Number.EPSILON,
       "lower",
     ) * mass;
-    return invalid("load", load, 0, limit, "kg");
+    return humanValidationFailure(context, [invalid("load", load, 0, limit, "kg")], 0, root);
   }
   // Rationalizing the positive root avoids cancellation near the load limit.
   const paced: number = (2 * moving) / (slope + Math.sqrt(slope * slope + 6 * moving));
-  return { success: true, speed: paced, share: paced / speed };
+  return { success: true, value: { speed: paced, share: paced / speed } };
+}
+
+/** Describe the measured bound of an authored pace input. */
+function invalid(
+  axis: string,
+  value: number,
+  minimum: number,
+  maximum: number | null,
+  unit: string,
+  open?: "minimum",
+): IHumanMotionAbortProps {
+  return {
+    kind: "parameter",
+    axis,
+    value,
+    feasible: { kind: "range", minimum, maximum, unit, ...(open === undefined ? {} : { open }) },
+    reason: `${axis} cannot be ${value} at this walking rate`,
+    fix: maximum === null
+      ? `give a ${axis} ${open === undefined ? "at or above" : "above"} ${minimum} ${unit}`
+      : `give a ${axis} between ${minimum} and ${maximum} ${unit}`,
+  };
 }

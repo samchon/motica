@@ -7,6 +7,7 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieClampPose,
   IAutoMovieJointPose,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanResolveHumanPosture,
@@ -213,6 +214,7 @@ export function preparePlantPreparedPosture(
       ...posture,
       joints: placed,
     };
+    let admission: IPlanted["admission"];
     const planted: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["seeds"] =
       {};
     for (let c: number = 0; c < closed.length; ++c) {
@@ -238,6 +240,18 @@ export function preparePlantPreparedPosture(
         plants,
         near ?? nearPrepared(seeds),
       );
+      if (fitted.admission !== undefined) {
+        const errors: readonly IAutoMovieMotionError[] = [
+          ...(admission?.success === false ? admission.errors : []),
+          ...(fitted.admission.success ? [] : fitted.admission.errors),
+        ];
+        const warnings: readonly IAutoMovieMotionError[] = [
+          ...(admission?.warnings ?? []), ...(fitted.admission.warnings ?? []),
+        ];
+        admission = errors.length === 0
+          ? { success: true, value: null, warnings }
+          : { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
+      }
       Object.assign(planted, fitted.seeds);
       const fittedJoints: readonly IAutoMovieJointPose[] = fitted.pose.joints;
       for (let j: number = 0; j < fittedJoints.length; ++j) {
@@ -252,6 +266,8 @@ export function preparePlantPreparedPosture(
           );
       }
     }
-    return { posture: written, seeds: planted };
+    return admission === undefined
+      ? { posture: written, seeds: planted }
+      : { posture: written, seeds: planted, admission };
   };
 }

@@ -1,6 +1,6 @@
 import {
   IAutoMovieAngleRange,
-  IAutoMovieFlexedAbduction,
+  IAutoMovieFlexedCeiling,
   IAutoMovieJointConstraint,
   type IAutoMovieViolationAppendSink,
 } from "@automovie/interface";
@@ -42,22 +42,20 @@ export function validateJointConstraint(
         );
   }
 
-  // A flexed abduction ceiling rises from a moving abduction's own ceiling
-  // at a positive flexion.
-  if (
-    constraint.abductionFlexed !== undefined &&
-    constraint.abductionFlexed !== null
-  ) {
-    const flexed: IAutoMovieFlexedAbduction = constraint.abductionFlexed;
-    if (
-      constraint.abduction === null ||
-      flexed.flexion <= 0 ||
-      flexed.max < constraint.abduction.max
-    )
+  // A flexed ceiling rises from a moving axis's own ceiling at a positive
+  // flexion.
+  for (const [axis, key] of [
+    ["abduction", "abductionFlexed"],
+    ["twist", "twistFlexed"],
+  ] as const) {
+    const flexed: IAutoMovieFlexedCeiling | null | undefined = constraint[key];
+    if (flexed === undefined || flexed === null) continue;
+    const allowed: IAutoMovieAngleRange | null = constraint[axis];
+    if (allowed === null || flexed.flexion <= 0 || flexed.max < allowed.max)
       collector.push(
         "range",
-        `${path}.abductionFlexed`,
-        `a flexed abduction ceiling needs a moving abduction, a flexion above 0 and a ceiling at least the abduction's own max, but was flexion ${flexed.flexion}, max ${flexed.max}`,
+        `${path}.${key}`,
+        `a flexed ${axis} ceiling needs a moving ${axis}, a flexion above 0 and a ceiling at least the ${axis}'s own max, but was flexion ${flexed.flexion}, max ${flexed.max}`,
         flexed.max,
       );
   }

@@ -6,6 +6,11 @@ export interface IAutoMovieMotionHumanTreeClimbClimb {
   /** Subject of the tree prop. */
   tree: string;
 
-  /** The branch stood on at the end, from 0, the lowest. */
+  /**
+   * The branch stood on at the end, from 0, the lowest.
+   *
+   * @multipleOf 1
+   * @minimum 0
+   */
   branch: number;
 }

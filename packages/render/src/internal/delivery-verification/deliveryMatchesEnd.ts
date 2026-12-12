@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieDeliveryContentAudit,
-  IAutoMovieDeliveryContentAuditDecodedStream,
-} from "@automovie/interface";
+import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
 import { compareDeliveryTimestamps } from "./compareDeliveryTimestamps";
 import { deliveryTimestampDenominator } from "./deliveryTimestampDenominator";
@@ -12,7 +9,7 @@ import { deliveryTimestampNumerator } from "./deliveryTimestampNumerator";
  */
 export function deliveryMatchesEnd(
   media: IAutoMovieDeliveryContentAudit.Media,
-  stream: IAutoMovieDeliveryContentAuditDecodedStream,
+  stream: IAutoMovieDeliveryContentAudit.IDecodedStream,
   filmEnd: IAutoMovieDeliveryContentAudit.ITimestamp,
 ): boolean {
   if (media === "video")

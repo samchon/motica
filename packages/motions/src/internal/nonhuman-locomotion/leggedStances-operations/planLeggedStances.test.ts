@@ -49,7 +49,7 @@ function planned(
     endSpeed,
   });
   assert.ok(result.success);
-  const trajectory: IAutoMovieMotionTrajectory.IPlan = result.plan;
+  const trajectory: IAutoMovieMotionTrajectory.IPlan = result.value;
   const reading = prepareLeggedTableReading<"trot", Effector>({
     table: {
       limbs: [

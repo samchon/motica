@@ -8,7 +8,8 @@ import { beforeAll, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanBeatSequence } from "./prepareHumanBeatSequence";
 
 /** Drum cues: pulses 0.5, 1, 1.75 and 2.5 s after the action's start at 10 s. */
@@ -36,19 +37,18 @@ beforeAll(async (): Promise<void> => {
   context = {
     ...entry,
     tempo: 2,
-    cue: (track: string): readonly IAutoMovieScheduleCue[] =>
-      track === "drums" ? DRUM : [],
+    cue: (track: string) => ({ success: true, value: track === "drums" ? DRUM : [] }),
   };
 });
 
 test("pins each lift a lead share of its interval before its beat, despite the action tempo", () => {
-  const prepared = prepareHumanBeatSequence(context, {
+  const prepared = requireMotionValue(prepareHumanBeatSequence(context, {
     source: SOURCE,
     bpm: 120,
     count: 3,
     lead: 0.5,
     finish: "settled",
-  });
+  }));
   assert.deepEqual(prepared.windows, [
     { leave: "lift1", time: "beat1" },
     { leave: "lift2", time: "beat2" },
@@ -69,16 +69,14 @@ test("pins each lift a lead share of its interval before its beat, despite the a
 });
 
 test("holds a lone beat for one nominal period and refuses a lead outside [0, 1]", () => {
-  const tempo = prepareHumanBeatSequence(context, { bpm: 120, count: 1, lead: 0.5 });
+  const tempo = requireMotionValue(prepareHumanBeatSequence(context, { bpm: 120, count: 1, lead: 0.5 }));
   // At 120 bpm the default source's first beat lies one period, 0.5 s, in.
   assert.equal(tempo.phases.time("lift1"), 0.25);
   assert.equal(tempo.phases.time("beat1"), 0.5);
   assert.equal(tempo.phases.end, 1);
-  assert.throws(
-    () => prepareHumanBeatSequence(context, { bpm: 120, count: 1, lead: 1.5 }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "lead",
-  );
+  const invalid = prepareHumanBeatSequence(context, { bpm: 120, count: 1, lead: 1.5 });
+  assert.equal(invalid.value, null);
+  const finding = readMotionFinding(invalid);
+  assert.equal(finding.kind, "parameter");
+  assert.equal(finding.path, "lead");
 });

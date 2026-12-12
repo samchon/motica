@@ -15,6 +15,8 @@ import { RUNNER_SLED_RUNNER } from "./RUNNER_SLED_RUNNER";
 import { RUNNER_SLED_RUNNER_HEIGHT } from "./RUNNER_SLED_RUNNER_HEIGHT";
 import { RUNNER_SLED_SEAT } from "./RUNNER_SLED_SEAT";
 import { RUNNER_SLED_UNITS } from "./RUNNER_SLED_UNITS";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A steel-runner sled: a birch deck on two runners, with a steering bar ahead
@@ -23,17 +25,21 @@ import { RUNNER_SLED_UNITS } from "./RUNNER_SLED_UNITS";
 export function createRunnerSledArchetype(
   params: AutoMovieArchetypeRunnerSled.IParams = {},
   seed?: number,
-): AutoMovieArchetype<AutoMovieArchetypeRunnerSled.Affordance, AutoMovieArchetypeRunnerSled.Dimension> {
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypeRunnerSled.Affordance, AutoMovieArchetypeRunnerSled.Dimension> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRunnerSled.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeRunnerSled.Dimension>(
       "runnerSled",
       RUNNER_SLED_UNITS,
       seed,
+      {},
+      errors,
     );
   const model: AutoMovieArchetypeDrawSession.IModelEntry<
     AutoMovieArchetypeRunnerSled.Model,
     Readonly<Record<AutoMovieArchetypeRunnerSled.Dimension, number>>
   > = draw.model("model", params.model, RUNNER_SLED_MODELS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const length: number = model.figures.length;
   const width: number = model.figures.width;
   const height: number = model.figures.height;
@@ -136,5 +142,5 @@ export function createRunnerSledArchetype(
       ),
       extent: null,
     });
-  return builder.build(model.figures.mass);
+  return { success: true, value: builder.build(model.figures.mass) };
 }

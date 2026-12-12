@@ -1,7 +1,8 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMoviePhysicalSimulationError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieEngineXpbdArticulation } from "../../physics/AutoMovieEngineXpbdArticulation";
 import type { AutoMovieEngineXpbdBody } from "../../physics/AutoMovieEngineXpbdBody";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import { subtract as subtractVector3 } from "../vectors/vector3/subtract";
 import { applyXpbdArticulationVelocityChange } from "./applyXpbdArticulationVelocityChange";
 import { prepareXpbdArticulationFactor } from "./prepareXpbdArticulationFactor";
@@ -22,8 +23,7 @@ import { singletonXpbdArticulationImpulse } from "./singletonXpbdArticulationImp
  * tree, and the change is the rigid body's own.
  * @param forestAt The world's current forest.
  * @returns The blow of a struck body, the world point it acts at, metres, and
- * its world linear impulse, newton seconds. It throws when the struck body's
- * tree has a singular inertia.
+ * its world linear impulse, newton seconds.
  */
 export function prepareXpbdArticulationImpulse(
   forestAt: () => AutoMovieEngineXpbdArticulation.IForest,
@@ -31,13 +31,14 @@ export function prepareXpbdArticulationImpulse(
   body: AutoMovieEngineXpbdBody,
   point: IAutoMovieVector3,
   impulse: IAutoMovieVector3,
-) => void {
+) => IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
   // An instant's impulse: no motor's damping acts over it.
   const factor: ReturnType<
     typeof prepareXpbdArticulationFactor
   > = prepareXpbdArticulationFactor(0);
+  const applied: IAutoMovieResult.ISuccess<null, IAutoMoviePhysicalSimulationError> = { success: true, value: null };
   return (body, point, impulse) => {
-    if (!body.dynamic) return;
+    if (!body.dynamic) return applied;
     const kept: AutoMovieEngineXpbdArticulation.IForest = forestAt();
     const top: AutoMovieEngineXpbdArticulation.INode | undefined = kept.rootsByHandle[body.handle];
     const tree: AutoMovieEngineXpbdArticulation.ITree =
@@ -47,7 +48,15 @@ export function prepareXpbdArticulationImpulse(
     const factored: AutoMovieEngineXpbdArticulation.IFactor | null =
       factor(tree);
     if (factored === null)
-      throw new Error("A struck articulation has a singular inertia");
+      return refusePhysicalSimulation({
+        kind: "body",
+        path: "$input.impulse.body",
+        value: body.handle,
+        expected: "An articulated body with a solvable inertia.",
+        reason: "A struck articulation has a singular inertia",
+        fix: "Supply positive masses and nondegenerate inertia for the struck body and its articulated links.",
+        location: { point },
+      });
     applyXpbdArticulationVelocityChange(
       tree,
       prepareXpbdArticulationPropagation(tree, factored, false)({
@@ -58,5 +67,6 @@ export function prepareXpbdArticulationImpulse(
         ),
       }),
     );
+    return applied;
   };
 }

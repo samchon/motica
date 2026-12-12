@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
@@ -16,8 +18,8 @@ import { check } from "./check";
 export function retain(
   chain: IAutoMovieLoftChain,
   axis: IAutoMovieViewPart["axis"],
-): IAutoMovieLoftChain {
-  if (chain.nativeSource === undefined) return chain;
+): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> {
+  if (chain.nativeSource === undefined) return { success: true, value: chain };
   const copy: IAutoMovieLoftChain = { ...chain };
   for (const key of ["pole", "opposite"] as const) {
     const pole: Pole | undefined = chain[key];
@@ -41,7 +43,10 @@ export function retain(
   // The one full check: every reader after this trusts the retained source.
   for (const key of ["pole", "opposite"] as const) {
     const pole: Pole | undefined = copy[key];
-    if (pole?.source !== undefined) check(copy, pole);
+    if (pole?.source !== undefined) {
+      const admitted = check(copy, pole);
+      if (!admitted.success) return admitted;
+    }
   }
-  return copy;
+  return { success: true, value: copy };
 }

@@ -1,8 +1,10 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -15,17 +17,19 @@ import { prepareHumanFlightMeasuredImmersion } from "./prepare-human-flight-wate
 export function prepareHumanFlightFeetFirstImmersion(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IFeetFirstWaterEntry,
-  resolveSupportHeight: () => number,
-): IAutoMovieMotionHumanFlight.IPreparedFeetFirstWaterEntry {
+  resolveSupportHeight: () => IAutoMovieResult<number, IAutoMovieMotionError, null>,
+): IAutoMovieResult<IAutoMovieMotionHumanFlight.IPreparedFeetFirstWaterEntry, IAutoMovieMotionError, null> {
   const { release } = props;
-  const { entry, takeoff, certifyLineup, highestGap, admitPatch } =
-    measureHumanFlightFeetFirstImmersion(context, props, resolveSupportHeight);
+  const measured = measureHumanFlightFeetFirstImmersion(context, props, resolveSupportHeight);
+  if (!measured.success) return measured;
+  const { entry, takeoff, certifyLineup, highestGap, admitPatch } = measured.value;
   const rootFromHips: IAutoMovieVector3 =
     AutoMovieEngineVector3.subtract(entry.posture.root, entry.hips);
   const placeLineup: ReturnType<typeof prepareHumanFlightMeasuredLineup> =
     prepareHumanFlightMeasuredLineup(
       context.body,
       {
+        offset: context.offset,
         release,
         takeoff,
         shape: entry.posture,
@@ -36,27 +40,34 @@ export function prepareHumanFlightFeetFirstImmersion(
       certifyLineup,
     );
 
-  return { entry, prepareImmersion };
+  return { ...measured, value: { entry, prepareImmersion } };
 
   function prepareImmersion<Instant extends string>(
     props: IAutoMovieMotionHumanFlight.IFeetFirstWaterImmersion<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<IAutoMovieMotionHumanFlight.IPreparedFeetFirstWaterEntry["prepareImmersion"]> {
     const { phases, keys } = props;
     const start: number = phases.time(props.start);
     const stop: number = phases.time(props.stop);
     const startHips: IAutoMovieVector3 = entry.hipsAt(start);
-    const dry: IAutoMovieMotionHumanPreparedPart = placeLineup(
+    const dry = placeLineup(
       start,
       keys?.map(({ time, posture }) => ({ time: phases.time(time), posture })),
       startHips,
     );
-    const wet: IAutoMovieMotionHumanPreparedPart =
-      prepareHumanFlightMeasuredImmersion(
+    if (!dry.success) return dry;
+    const wet = prepareHumanFlightMeasuredImmersion(
         release,
         entry,
         { start, stop, end: phases.end },
         { highestGap, startHips, rootFromHips, admitStop: admitPatch },
+        context.offset,
       );
-    return joinHumanParts([dry, wet]);
+    if (!wet.success) return withContactWarnings({ ...wet, value: dry.value }, dry);
+    const warnings = [...(dry.warnings ?? []), ...(wet.warnings ?? [])];
+    return {
+      success: true,
+      value: joinHumanParts([dry.value, wet.value]),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   }
 }

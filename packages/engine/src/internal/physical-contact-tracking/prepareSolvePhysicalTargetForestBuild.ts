@@ -41,21 +41,14 @@ export function prepareSolvePhysicalTargetForestBuild(
         changed[at] = true;
     let poses: Record<string, IAutoMovieRigidTransform> = base
       ? { ...base }
-      : Object.fromEntries(
-          Object.entries(input.targets).map(
-            ([bone, pose]: [string, IAutoMovieRigidTransform]): [
-              string,
-              IAutoMovieRigidTransform,
-            ] => [
-              bone,
-              {
-                position: { ...pose.position },
-                rotation: { ...pose.rotation },
-              },
-            ],
-          ),
-        );
-    if (base)
+      : Object.create(null);
+    if (base === undefined)
+      for (const [bone, pose] of Object.entries(input.targets))
+        poses[bone] = {
+          position: { ...pose.position },
+          rotation: { ...pose.rotation },
+        };
+    else
       for (const [at, bones] of descendants.entries())
         if (changed[at])
           for (const bone of bones) poses[bone] = { ...base[bone]! };

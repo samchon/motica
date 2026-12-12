@@ -1,4 +1,6 @@
 import type { IAutoMovieSectionPlane } from "../index";
+import type { AutoMovieInspectionDepthPreset } from "./AutoMovieInspectionDepthPreset";
+import type { AutoMovieInspectionPosePreset } from "./AutoMovieInspectionPosePreset";
 import type { AutoMovieInspectionShade } from "./AutoMovieInspectionShade";
 import type { IAutoMovieInspectionColorAssignment } from "./IAutoMovieInspectionColorAssignment";
 import type { IAutoMovieInspectionGrid } from "./IAutoMovieInspectionGrid";
@@ -30,6 +32,22 @@ export interface IAutoMovieInspectionRequest {
 
   /** How surfaces are coloured. */
   shade: AutoMovieInspectionShade;
+
+  /**
+   * How the `depth` shade normalizes camera-space distance. `linear` keeps a
+   * fixed metric range; `relative` stretches inverse depth to each frame's own
+   * minimum and maximum, near bright, as control adapters' depth annotators
+   * normalize. Read only when `shade` is `depth`.
+   */
+  depth: AutoMovieInspectionDepthPreset;
+
+  /**
+   * What the `pose` shade draws of a rig. `coco18` draws the OpenPose COCO-18
+   * keypoints with the 21-point hands as the DWPose annotators draw them;
+   * `bone-segments` draws every bone-to-child segment as a white line. Read
+   * only when `shade` is `pose`.
+   */
+  pose: AutoMovieInspectionPosePreset;
 
   /** Whether surfaces are drawn. False leaves the marks alone in the picture. */
   surface: boolean;
@@ -95,6 +113,8 @@ export interface IAutoMovieInspectionRequest {
   /**
    * Trail samples per second, positive: one tick per sample, on a grid through
    * the drawn second.
+   *
+   * @exclusiveMinimum 0
    */
   ticks: number;
 

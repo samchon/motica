@@ -1,11 +1,11 @@
 import type {
   AutoMovieHumanLimb,
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanComposed,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanSegment,
-  IAutoMovieSeededChainFit,
   IAutoMovieSwivelSeed,
 } from "@automovie/interface";
 
@@ -123,6 +123,8 @@ export function prepareLeaf(
       // A carrying hand keeps the grasp it took hold with.
       joints,
     };
+    const errors: IAutoMovieMotionError[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
     const seeds: Partial<
       Record<AutoMovieHumanLimb, IAutoMovieSwivelSeed | null>
     > = {};
@@ -130,7 +132,7 @@ export function prepareLeaf(
       const { side, carry }: IAutoMovieMotionHumanSegment.IHeld = own[i]!;
       if (carry === undefined) continue;
       const limb: AutoMovieHumanLimb = ARM[side];
-      const fitted: IAutoMovieSeededChainFit = single[limb](
+      const fitted: ReturnType<typeof single[typeof limb]> = single[limb](
         posed(posture),
         humanCarriedGoal(carry),
         SIDES,
@@ -140,11 +142,25 @@ export function prepareLeaf(
           : near.placed === limb
             ? placedAt(near.fits.carried, limb)
             : continued(near.fits.carried, near.tolerance)[limb],
+        undefined,
+        undefined,
+        t,
       );
-      seeds[limb] = fitted.seed;
-      admitCarry(side, carry, fitted.pose);
-      posture = written(posture, fitted.pose);
+      if (fitted.warnings !== undefined) warnings.push(...fitted.warnings);
+      if (!fitted.success) {
+        errors.push(...fitted.errors);
+        continue;
+      }
+      seeds[limb] = fitted.value.seed;
+      const checked: ReturnType<typeof admitCarry> = admitCarry(side, carry, fitted.value.pose, t);
+      if (!checked.success) errors.push(...checked.errors);
+      if (checked.warnings !== undefined) warnings.push(...checked.warnings);
+      posture = written(posture, fitted.value.pose);
     }
+    const admission: IAutoMovieMotionHumanComposed.IFits["admission"] =
+      errors.length > 0
+        ? { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) }
+        : warnings.length > 0 ? { success: true, value: null, warnings } : undefined;
     return {
       posture,
       closed: evaluated.closed,
@@ -152,6 +168,7 @@ export function prepareLeaf(
       fits: {
         leaf,
         carried: seeds,
+        ...(admission === undefined ? {} : { admission }),
       },
     };
   };

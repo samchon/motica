@@ -10,12 +10,12 @@ export namespace AutoMovieArchetypeBowlingLane {
    *
    * @param params Optional lane id.
    * @param seed Seed for permitted lane width.
-   * @returns A coarse lane, lowered gutters, foul line and ten pin sockets.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeBowlingLane.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<AutoMovieArchetypeBowlingLane.Affordance, "width"> {
+  ): AutoMovieArchetype.IConstruction<AutoMovieArchetypeBowlingLane.Affordance, "width"> {
     return createBowlingLaneArchetype(params, seed);
   }
 

@@ -8,8 +8,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 
 /**
@@ -22,7 +23,7 @@ import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
  *   alignment.
  * @returns Changed held frames and unchanged other contacts, without input
  *   mutation.
- * @throws {AutoMovieArchetypeRefusal} For incompatible shared axes, non-rigid
+ * Reports incompatible shared axes, non-rigid
  *   held frames or a rein whose complete held run does not fit its physical
  *   line.
  */
@@ -31,15 +32,9 @@ export function poseArchetypeSpanGrips(
   spans: readonly AutoMovieArchetypeSpan.ISpan[],
   states: readonly AutoMovieArchetypeSpan.IState[],
   affordances: IAutoMovieAffordance[],
-): IAutoMovieAffordance[] {
-  const contacts: Map<string, IAutoMovieAffordance> = new Map(
-    affordances.map(
-      (contact: IAutoMovieAffordance): [string, IAutoMovieAffordance] => [
-        contact.id,
-        contact,
-      ],
-    ),
-  );
+): AutoMovieArchetype.IAdmission<IAutoMovieAffordance[]> {
+  const contacts: Map<string, IAutoMovieAffordance> = new Map();
+  for (const contact of affordances) contacts.set(contact.id, contact);
   const axes: Map<string, IAutoMovieVector3> = new Map();
   for (let index: number = 0; index < spans.length; index++) {
     const current: AutoMovieArchetypeSpan.IState = states[index]!;
@@ -58,7 +53,7 @@ export function poseArchetypeSpanGrips(
           axis,
         );
         if (Math.hypot(cross.x, cross.y, cross.z) > 64 * Number.EPSILON)
-          refuse(
+          return refuse(
             end.affordance,
             axis,
             "one held contact cannot follow incompatible span axes",
@@ -91,7 +86,7 @@ export function poseArchetypeSpanGrips(
           before < held / 2 - roundoff ||
           after < held / 2 - roundoff
         )
-          refuse(
+          return refuse(
             contact.id,
             contact.length,
             "the complete rein grip must fit on both sides of its hand origin",
@@ -100,11 +95,14 @@ export function poseArchetypeSpanGrips(
       axes.set(end.affordance, axis);
     }
   }
-  if (axes.size === 0) return affordances;
-  return affordances.map(
-    (contact: IAutoMovieAffordance): IAutoMovieAffordance => {
+  if (axes.size === 0) return { success: true, value: affordances };
+  const value: IAutoMovieAffordance[] = [];
+  for (const contact of affordances) {
       const line: IAutoMovieVector3 | undefined = axes.get(contact.id);
-      if (line === undefined) return contact;
+      if (line === undefined) {
+        value.push(contact);
+        continue;
+      }
       const q: IAutoMovieAffordance["frame"]["rotation"] =
         contact.frame.rotation;
       const norm: number = Math.hypot(q.x, q.y, q.z, q.w);
@@ -116,7 +114,7 @@ export function poseArchetypeSpanGrips(
           contact.frame.scale.z,
         ].every((scale: number): boolean => scale === 1)
       )
-        refuse(
+        return refuse(
           contact.id,
           contact.frame,
           "a held span requires a unit-scale rigid grip frame",
@@ -129,7 +127,7 @@ export function poseArchetypeSpanGrips(
         AutoMovieEngineVector3.dot(old, line) < 0
           ? AutoMovieEngineVector3.scale(line, -1)
           : line;
-      return {
+      value.push({
         ...contact,
         frame: {
           translation: { ...contact.frame.translation },
@@ -141,16 +139,16 @@ export function poseArchetypeSpanGrips(
           ),
           scale: { ...contact.frame.scale },
         },
-      };
-    },
-  );
+      });
+  }
+  return { success: true, value };
 
   /**
    * The original request identifies an unsupported physical held-line
    * condition.
    */
-  function refuse(id: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+  function refuse(id: string, value: unknown, reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: id,

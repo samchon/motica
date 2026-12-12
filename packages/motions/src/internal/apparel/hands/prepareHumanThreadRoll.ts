@@ -4,24 +4,30 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { SelectWardrobeSleeveRoll } from "../../wardrobe/SelectWardrobeSleeveRoll";
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareWardrobeArmGrip } from "./prepareWardrobeArmGrip";
 import { prepareWardrobeGrip } from "./prepareWardrobeGrip";
+import { wardrobeFinding } from "./wardrobeFinding";
 
 /** Choose one roll that takes the passage keys within the site limit. */
 export function prepareHumanThreadRoll(
   { body, entry }: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
 ): SelectWardrobeSleeveRoll {
-  const put = prepareWardrobeArmGrip(body, side);
-  const read = prepareWardrobeGrip(body, side);
-  return (points, rotations): IAutoMovieQuaternion => {
+  const put: ReturnType<typeof prepareWardrobeArmGrip> = prepareWardrobeArmGrip(body, side);
+  const read: ReturnType<typeof prepareWardrobeGrip> = prepareWardrobeGrip(body, side);
+  return (
+    points: readonly IAutoMovieVector3[],
+    rotations: readonly IAutoMovieQuaternion[],
+  ): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> => {
     let least: number = Infinity;
     for (const rotation of rotations) {
       let miss: number = 0;
@@ -32,13 +38,13 @@ export function prepareHumanThreadRoll(
         miss = Math.max(miss, AutoMovieEngineVector3.distance(actual, position));
         if (miss >= least) break;
       }
-      if (miss <= AutoMovieEngineFilmTolerance.SITE) return rotation;
+      if (miss <= AutoMovieEngineFilmTolerance.SITE) return { success: true, value: rotation };
       least = Math.min(least, miss);
     }
-    throw createWardrobeRefusal(
+    return refuseHumanMotion(wardrobeFinding(
       "reach",
       least,
       "the posed grip cannot take the sleeve's entry, opening and exit in one roll",
-    );
+    ), entry.time);
   };
 }

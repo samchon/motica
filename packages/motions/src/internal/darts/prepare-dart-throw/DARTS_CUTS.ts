@@ -1,9 +1,9 @@
 import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../../authoring";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 
 /** Stand can take over when the throwing arm begins recovery. */
 export const DARTS_CUTS: IAutoMovieMotionHumanPrepared["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [{ target: "stand", window: "fromRelax", blend: "smooth" }],
   });

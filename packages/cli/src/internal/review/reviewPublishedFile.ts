@@ -16,8 +16,8 @@ import { runFfmpeg } from "../ffmpeg/runFfmpeg";
 import { hashFile } from "../file/hashFile";
 import { readErrorCode } from "../file/readErrorCode";
 import { loadProductionDependency } from "../production/imports/loadProductionDependency";
+import type { IResolvedReviewCut } from "./IResolvedReviewCut";
 import { captureReviewPick } from "./captureReviewPick";
-import { readReviewFileOperation } from "./readReviewFileOperation";
 import { readReviewObservation } from "./readReviewObservation";
 import { record } from "./record";
 import { sameReviewFile } from "./sameReviewFile";
@@ -26,9 +26,7 @@ import { sameReviewFile } from "./sameReviewFile";
 export async function reviewPublishedFile(
   props: AutoMovieCliReviewTypes.ReviewFileProps,
 ): Promise<IAutoMovieCliReviewObservation> {
-  const { root } = props;
-  const options: AutoMovieCliReviewTypes.FileOperation =
-    readReviewFileOperation(props.options);
+  const { root, options }: AutoMovieCliReviewTypes.ReviewFileProps = props;
   const out: string = path.resolve(
     root,
     options.out ?? path.join("media", "automovie", "review", randomUUID()),
@@ -41,9 +39,8 @@ export async function reviewPublishedFile(
     const file: string = path.resolve(root, options.file ?? previous.file);
     const sha256: string = await hashReviewFile(file, previous);
     if (sha256 !== previous.sha256) {
-      const replacement = await readPublishedReview(file, sha256).catch(
-        (): null => null,
-      );
+      const replacement: IReadPublishedReviewResult | null =
+        await readPublishedReview(file, sha256).catch((): null => null);
       throw new Error(
         `Stale review file at ${file}. Expected SHA-256 ${previous.sha256}. ` +
           `${originalAddress(previous, replacement)}\n` +
@@ -69,7 +66,10 @@ export async function reviewPublishedFile(
   const pick: IReviewPick | null = readPick(options, previous);
   const file: string = path.resolve(root, options.file);
   const sha256: string = await hashReviewFile(file, previous);
-  const report = await readPublishedReview(file, sha256);
+  const report: IReadPublishedReviewResult = await readPublishedReview(
+    file,
+    sha256,
+  );
   if (previous !== null && previous.subject !== report.subject)
     throw new Error(
       `Review rebind needs the same subject, ${previous.subject}, but this delivery reports ${report.subject}`,
@@ -190,7 +190,7 @@ function readPick(
 async function drawPicks(
   props: IDrawPicksProps,
 ): Promise<IAutoMovieCliReviewObservation.IPicks> {
-  const { pick, root } = props;
+  const { pick, root }: IDrawPicksProps = props;
   const captured: AutoMovieCliReviewTypes.IPickCaptureRecord =
     await props.capture([
       "--module",
@@ -223,7 +223,9 @@ async function drawPicks(
     Array.isArray(entry) && typeof entry[1] === "string"
       ? entry[1].split(",").length
       : 0;
-  const { AutoMovieEngineCaptureRecord } = await import("@automovie/engine");
+  const {
+    AutoMovieEngineCaptureRecord,
+  }: typeof import("@automovie/engine") = await import("@automovie/engine");
   const results: IAutoMovieInspectionPick[] | null =
     record(row) && row.success === true
       ? AutoMovieEngineCaptureRecord.picks(row.picks)
@@ -342,7 +344,9 @@ async function readClock(
   delivery: unknown,
   sha256: string,
 ): Promise<IAutoMovieReviewClock | null> {
-  const { AutoMovieEngineFrameClock } = await import("@automovie/engine");
+  const {
+    AutoMovieEngineFrameClock,
+  }: typeof import("@automovie/engine") = await import("@automovie/engine");
   if (
     !record(delivery) ||
     !record(delivery.source) ||
@@ -529,12 +533,16 @@ function resolveCut(
  * capture planner.
  */
 async function replay(props: IReplayProps): Promise<void> {
-  const { mark, root, out, file } = props;
+  const { mark, root, out, file }: IReplayProps = props;
   process.stdout.write(
     `review source: ${file}\n${reviewFileImplementationAddress(mark)}\n`,
   );
   if (mark.observed === null) return;
-  const { firstFrame, endFrame, frameCount } = mark.observed;
+  const {
+    firstFrame,
+    endFrame,
+    frameCount,
+  }: IAutoMovieCliReviewObservation.IObserved = mark.observed;
   const frames: number[] = [
     ...new Set([
       Math.max(0, firstFrame - 1),
@@ -590,14 +598,17 @@ async function replay(props: IReplayProps): Promise<void> {
  * coverage.
  */
 function reviewFileImplementationAddress(mark: IAutoMovieCliReviewObservation): string {
-  const { requested, observed } = mark;
+  const { requested, observed }: IAutoMovieCliReviewObservation = mark;
   const position: string =
     requested.to === null
       ? `requested ${requested.from} s`
       : `requested ${requested.from}–${requested.to} s`;
-  return observed === null
-    ? `${position}. ${mark.unavailable}`
-    : `${position}. Frames ${observed.firstFrame}–${observed.endFrame - 1}, PTS ${observed.start.ticks}–${observed.end.ticks} at ${observed.start.timeBase.join("/")} s per tick`;
+  if (observed === null) return `${position}. ${mark.unavailable}`;
+  const frames: string =
+    observed.endFrame - observed.firstFrame === 1
+      ? `Frame ${observed.firstFrame}`
+      : `Frames ${observed.firstFrame}–${observed.endFrame - 1}`;
+  return `${position}. ${frames}, PTS ${observed.start.ticks}–${observed.end.ticks} at ${observed.start.timeBase.join("/")} s per tick`;
 }
 
 /**
@@ -607,10 +618,10 @@ function originalAddress(
   old: IAutoMovieCliReviewObservation,
   replacement: IOriginalAddressReplacement | null,
 ): string {
-  const description = `Original ${old.file}. ${reviewFileImplementationAddress(old)}.`;
+  const description: string = `Original ${old.file}, ${reviewFileImplementationAddress(old)}.`;
   if (!old.cut.success) return `${description} Cut: ${old.cut.reason}.`;
-  const { entry, shot } = old.cut;
-  const occurrence = `${description} Cut: entry ${entry} (${shot}).`;
+  const { entry, shot }: IResolvedReviewCut = old.cut;
+  const occurrence: string = `${description} Cut: entry ${entry} (${shot}).`;
   return replacement?.subject === old.subject &&
     Array.isArray(replacement.cut) &&
     replacement.cut.length > 0 &&

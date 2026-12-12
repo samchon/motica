@@ -13,7 +13,11 @@ export interface IAutoMovieStageLightPoint extends IAutoMovieStageLight.IBase {
   /** Finite world origin in metres. */
   position: IAutoMovieVector3;
 
-  /** Finite nonnegative cutoff in metres; omitted or zero is unbounded. */
+  /**
+   * Finite nonnegative cutoff in metres; omitted or zero is unbounded.
+   *
+   * @minimum 0
+   */
   range?: number;
 
   /** An omnidirectional source has no cone. */

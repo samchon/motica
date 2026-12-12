@@ -75,7 +75,7 @@ describe("prepareStillTrackEnd", () => {
       1,
     );
     assert.equal(
-      prepareStillTrackEnd({ tracks: [posture({ preparePlaced: () => undefined })], inputs: [] }, 1, 4),
+      prepareStillTrackEnd({ tracks: [posture({ preparePlaced: () => ({ success: true, value: undefined }) })], inputs: [] }, 1, 4),
       1,
     );
   });

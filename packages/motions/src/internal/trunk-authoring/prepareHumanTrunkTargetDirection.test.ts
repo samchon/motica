@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieMotionHumanActionContext, IAutoMovieMotionHumanPosture, IAutoMovieVector3 } from "@automovie/interface";
 
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareHumanTrunkTargetDirection } from "./prepareHumanTrunkTargetDirection";
@@ -25,19 +26,19 @@ describe("prepareHumanTrunkTargetDirection", async () => {
   });
 
   test("points from the hips, the root plus the rest hips, to the target's origin", (): void => {
-    const toward = prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(0), 0);
+    const toward: IAutoMovieVector3 = requireMotionValue(prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(0), 0));
     assert.ok(vclose(toward, { x: 2 - 0.5 - rest.x, y: 1.5 - rest.y, z: -1 - 0.25 - rest.z }, 1e-12));
   });
 
   test("turns the rest hips by the posture's heading", (): void => {
     // A half turn about +Y negates the hips' rest x and z.
-    const toward = prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(180), 0);
+    const toward: IAutoMovieVector3 = requireMotionValue(prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(180), 0));
     assert.ok(vclose(toward, { x: 2 - 0.5 + rest.x, y: 1.5 - rest.y, z: -1 - 0.25 + rest.z }, 1e-9));
   });
 
   test("points the opposite way when asked away", (): void => {
-    const toward = prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(0), 0);
-    const away = prepareHumanTrunkTargetDirection(context, { type: "target", target, away: true })(posture(0), 0);
+    const toward: IAutoMovieVector3 = requireMotionValue(prepareHumanTrunkTargetDirection(context, { type: "target", target })(posture(0), 0));
+    const away: IAutoMovieVector3 = requireMotionValue(prepareHumanTrunkTargetDirection(context, { type: "target", target, away: true })(posture(0), 0));
     assert.ok(vclose(away, { x: -toward.x, y: -toward.y, z: -toward.z }, 1e-12));
   });
 });

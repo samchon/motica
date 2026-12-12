@@ -1,14 +1,17 @@
 import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorHeld,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanChainPlace } from "../body-kinematics/prepareHumanChainPlace";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IHumanChainPrepared } from "../limb-chain-placement/IHumanChainPrepared";
 import type { IHumanFrameReader } from "../reference-frames/IHumanFrameReader";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
@@ -23,7 +26,8 @@ export function prepareHeldSite(
   chain: IHumanChainPrepared,
   effector: IAutoMovieMotionHumanEffectorHeld,
   posture: IAutoMovieMotionHumanPosture,
-): (t: number) => IAutoMovieRigidTransform {
+  time: number,
+): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> {
   const hand: IAutoMovieRigidTransform = prepareHumanChainPlace(
     context.body,
     chain,
@@ -32,31 +36,33 @@ export function prepareHeldSite(
   const inHand: (world: IAutoMovieRigidTransform) => IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareRelative(hand);
   const reader: IAutoMovieMotionHumanPropReader = context.prop(effector.prop);
-  const siteAt: ((t: number) => IAutoMovieRigidTransform) | undefined =
-    effector.site === undefined
-      ? undefined
-      : reader.prepareSite?.(effector.site);
   const prop: IHumanFrameReader = prepareHumanFrame(context, {
     type: "held",
     prop: effector.prop,
   })((): IAutoMovieMotionHumanPosture => posture);
-  return (t: number): IAutoMovieRigidTransform => {
-    const film: number = context.offset + t;
-    const held: IAutoMovieRigidTransform = prop.at(t);
-    if (effector.site === undefined) return inHand(held);
-    const site: IAutoMovieRigidTransform | undefined = siteAt?.(film);
-    if (site === undefined)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "affordance",
-        axis: "effector.site",
-        value: effector.site,
-        reason: `${effector.prop} has no site ${effector.site}`,
-        fix: "name a site the prop has, or aim its origin",
-      });
-    return inHand(
+  const posed: ReturnType<IHumanFrameReader["at"]> = prop.at(time);
+  if (!posed.success) return posed;
+  const held: IAutoMovieRigidTransform = posed.value;
+  if (effector.site === undefined) return { ...posed, value: inHand(held) };
+  const film: number = context.offset + time;
+  const site: ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> | undefined =
+    reader.prepareSite?.(effector.site)(film);
+  if (site === undefined)
+    return withContactWarnings(refuseHumanMotion({
+      kind: "affordance",
+      performer: context.subject,
+      axis: "effector.site",
+      value: effector.site,
+      reason: `${effector.prop} has no site ${effector.site}`,
+      fix: "name a site the prop has, or aim its origin",
+    }, film), posed);
+  if (site.value === null) return withContactWarnings(site, posed);
+  return withContactWarnings({
+    ...site,
+    value: inHand(
       AutoMovieEngineRigidTransform.prepareCompose(held)(
-        AutoMovieEngineRigidTransform.prepareRelative(reader.frame(film))(site),
+        AutoMovieEngineRigidTransform.prepareRelative(reader.frame(film))(site.value),
       ),
-    );
-  };
+    ),
+  }, posed);
 }

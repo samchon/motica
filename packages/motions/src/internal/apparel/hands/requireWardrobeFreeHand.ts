@@ -1,8 +1,11 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import { wardrobeFinding } from "./wardrobeFinding";
 
 /**
  * Admit a hand that is free to work the closure.
@@ -10,7 +13,8 @@ import { createWardrobeRefusal } from "./createWardrobeRefusal";
 export function requireWardrobeFreeHand(
   side: AutoMovieHumanSide,
   held: string | undefined,
-): void {
+): IAutoMovieResult<AutoMovieHumanSide, IAutoMovieMotionError, null> {
   if (held !== undefined)
-    throw createWardrobeRefusal("side", side, "free the hand that works the zip");
+    return refuseHumanMotion(wardrobeFinding("side", side, "free the hand that works the zip"));
+  return { success: true, value: side };
 }

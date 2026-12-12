@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmTarget,
@@ -48,7 +50,7 @@ import { prepare as operateStatePrepare } from "./operate-state/prepare";
 export function operateHand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanOperate.IParams>,
   props: IOperateHandProps,
-): IOperateHandResult {
+): IAutoMovieResult<IOperateHandResult, IAutoMovieMotionError, null> {
   const mechanism: IAutoMovieMotionHumanOperate.IMechanism =
     context.params.kind;
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
@@ -63,13 +65,16 @@ export function operateHand(
         props.inserted!,
         props.place,
       );
-    return {
+    const wristAt: IOperateHandResult["wristAt"] = (
+      posture: IAutoMovieMotionHumanPosture,
+      ratio: number,
+    ): IAutoMovieVector3 => insertion.wrist(posture, ratio).point;
+    return { success: true, value: {
       target: insertion.target,
-      wrist: (
-        posture: IAutoMovieMotionHumanPosture,
-        ratio: number,
-      ): IAutoMovieVector3 => insertion.wrist(posture, ratio).point,
-    };
+      wristAt,
+      wrist: (posture: IAutoMovieMotionHumanPosture, ratio: number): ReturnType<IOperateHandResult["wrist"]> =>
+        ({ success: true, value: wristAt(posture, ratio) }),
+    } };
   }
   const options: IAutoMovieMotionHumanTarget.IHand = {
     surface: mechanism.kind === "button" ? "indexTip" : "grip",
@@ -131,20 +136,11 @@ export function operateHand(
   function frame(
     posture: IAutoMovieMotionHumanPosture,
     ratio: number,
-    t?: number,
+    contact?: IAutoMovieMotionHumanOperateDrive.IPlace,
   ): IOperateHandFrame {
-    const now: ReturnType<ReturnType<typeof operateStatePrepare>> =
-      props.part === undefined
-        ? rigid!(ratio)
-        : {
-            // At an actual second the part is where it is then, so a reach to a
-            // moving part intercepts it; a plan-time read takes its stroke time.
-            ...props.part.place(ratio, context.offset + (t ?? reached(ratio))),
-            roll:
-              rolls && mechanism.kind === "knob"
-                ? mechanism.turn * ratio
-                : 0,
-          };
+    const now: ReturnType<ReturnType<typeof operateStatePrepare>> = contact === undefined
+      ? rigid!(ratio)
+      : { ...contact, roll: rolls && mechanism.kind === "knob" ? mechanism.turn * ratio : 0 };
     const ahead: IAutoMovieVector3 = prepareHumanFramePoint({
       origin: { x: 0, y: 0, z: 0 },
       yaw: posture.yaw,
@@ -216,18 +212,24 @@ export function operateHand(
           contact,
         )(entry);
       // The elbow's hint solved at the stroke's knots, not at every sample.
-      const elbow: OperateHandBend = operateHandBend(
+      const fitted: ReturnType<typeof operateHandBend> = operateHandBend(
         context,
         side,
-        (ratio: number) => {
+        (ratio: number): ReturnType<Parameters<typeof operateHandBend>[2]> => {
           const placed: IAutoMovieMotionHumanHand.IWrist = wrist.place(
             rigid(ratio).point,
           );
-          return { wrist: placed.point, rotation: placed.rotation };
+          return { success: true, value: placed };
         },
       );
-      return {
-        target: (posture, ratio) => {
+      if (!fitted.success) return fitted;
+      const elbow: OperateHandBend = fitted.value;
+      const wristAt: IOperateHandResult["wristAt"] = (
+        _posture: IAutoMovieMotionHumanPosture,
+        ratio: number,
+      ): IAutoMovieVector3 => wrist.place(rigid(ratio).point).point;
+      return { ...fitted, value: {
+        target: (posture: IAutoMovieMotionHumanPosture, ratio: number): IAutoMovieMotionHumanArmTarget.ITarget => {
           const point: IAutoMovieVector3 = rigid(ratio).point;
           return emit({
             point,
@@ -236,7 +238,9 @@ export function operateHand(
             ...(contact.curl === undefined ? {} : { curl: contact.curl }),
           });
         },
-        wrist: (_posture, ratio) => wrist.place(rigid(ratio).point).point,
+        wristAt,
+        wrist: (posture: IAutoMovieMotionHumanPosture, ratio: number): ReturnType<IOperateHandResult["wrist"]> =>
+          ({ success: true, value: wristAt(posture, ratio) }),
         linearWrist: {
           get origin(): IAutoMovieVector3 {
             return props.place.point;
@@ -245,7 +249,7 @@ export function operateHand(
             return mechanism.travel;
           },
         },
-      };
+      } };
     }
   }
   const hand: ReturnType<typeof prepareHumanHandMovingTarget> =
@@ -253,29 +257,46 @@ export function operateHand(
   // The elbow's hint solved at the stroke's knots on the entry posture, the
   // part read at its stroke time, not at every sample.
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const elbow: OperateHandBend = operateHandBend(
+  const fitted: ReturnType<typeof operateHandBend> = operateHandBend(
     context,
     side,
-    (ratio: number) => {
-      const current: ReturnType<typeof frame> = frame(entry, ratio);
+    (ratio: number): ReturnType<Parameters<typeof operateHandBend>[2]> => {
+      const contact: ReturnType<IAutoMovieMotionHumanOperateDrive.IPart["place"]> | undefined =
+        part?.place(ratio, context.offset + reached(ratio));
+      if (contact?.success === false) return { ...contact, value: null };
+      const current: ReturnType<typeof frame> = frame(entry, ratio, contact?.value);
       const turned: ReturnType<typeof hand.frame> = hand.frame(
         entry,
         current.place.normal,
         current.forward,
       );
       return {
-        wrist: turned.place(current.place.point).point,
-        rotation: turned.rotation,
+        success: true,
+        value: { point: turned.place(current.place.point).point, rotation: turned.rotation },
+        ...(contact?.warnings === undefined ? {} : { warnings: contact.warnings }),
       };
     },
   );
-  return {
+  if (!fitted.success) return fitted;
+  const elbow: OperateHandBend = fitted.value;
+  function displayed(posture: IAutoMovieMotionHumanPosture, ratio: number, t?: number): IOperateHandFrame {
+    const contact: ReturnType<IAutoMovieMotionHumanOperateDrive.IPart["place"]> | undefined =
+      part?.place(ratio, context.offset + (t ?? reached(ratio)));
+    for (const warning of contact?.warnings ?? []) context.notice?.(warning);
+    if (contact?.success === false) {
+      for (const error of contact.errors) context.notice?.(error);
+      if (contact.value === null)
+        throw new Error("An admitted operation lost its displayed contact.", { cause: contact });
+    }
+    return frame(posture, ratio, contact?.value ?? undefined);
+  }
+  return { ...fitted, value: {
     target: (
       posture: IAutoMovieMotionHumanPosture,
       ratio: number,
       t?: number,
     ): IAutoMovieMotionHumanArmTarget.ITarget => {
-      const current: ReturnType<typeof frame> = frame(posture, ratio, t);
+      const current: ReturnType<typeof frame> = displayed(posture, ratio, t);
       const turned: ReturnType<typeof hand.frame> = hand.frame(
         posture,
         current.place.normal,
@@ -292,9 +313,24 @@ export function operateHand(
       posture: IAutoMovieMotionHumanPosture,
       ratio: number,
       t?: number,
+    ): ReturnType<IOperateHandResult["wrist"]> => {
+      const contact: ReturnType<IAutoMovieMotionHumanOperateDrive.IPart["place"]> | undefined =
+        part?.place(ratio, context.offset + (t ?? reached(ratio)));
+      if (contact?.success === false) return { ...contact, value: null };
+      const current: IOperateHandFrame = frame(posture, ratio, contact?.value);
+      return {
+        success: true,
+        value: hand.wrist(posture, current.place, current.forward).point,
+        ...(contact?.warnings === undefined ? {} : { warnings: contact.warnings }),
+      };
+    },
+    wristAt: (
+      posture: IAutoMovieMotionHumanPosture,
+      ratio: number,
+      t?: number,
     ): IAutoMovieVector3 => {
-      const current: ReturnType<typeof frame> = frame(posture, ratio, t);
+      const current: ReturnType<typeof frame> = displayed(posture, ratio, t);
       return hand.wrist(posture, current.place, current.forward).point;
     },
-  };
+  } };
 }

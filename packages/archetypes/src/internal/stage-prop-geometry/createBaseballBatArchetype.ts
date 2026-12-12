@@ -2,28 +2,32 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBaseballBat } from "../../sport/AutoMovieArchetypeBaseballBat";
+import { splitTwoHandGrip } from "../sport-implements/splitTwoHandGrip";
 import { CLUB_BUILD_BARREL } from "./CLUB_BUILD_BARREL";
 import { CLUB_BUILD_HANDS } from "./CLUB_BUILD_HANDS";
 import { CLUB_BUILD_KNOB } from "./CLUB_BUILD_KNOB";
 import { CLUB_BUILD_KNOB_LENGTH } from "./CLUB_BUILD_KNOB_LENGTH";
 import { contactsClubBuild } from "./contactsClubBuild";
 import { drawClubBuild } from "./drawClubBuild";
+import type { AutoMovieArchetypeClub } from "../../weapons/AutoMovieArchetypeClub";
 
 /** A wooden baseball bat with its own grip and barrel contact. */
 export function createBaseballBatArchetype(
-  params: AutoMovieArchetypeBaseballBat.IParams = {},
+  params: Omit<AutoMovieArchetypeBaseballBat.IParams, "model"> & Pick<AutoMovieArchetypeClub.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBaseballBat.Affordance,
   AutoMovieArchetypeBaseballBat.Dimension
 > {
-  const { builder, d }: ReturnType<typeof drawClubBuild> = drawClubBuild(
+  const admitted = drawClubBuild(
     "bat",
     params,
     seed,
     "baseball bat",
     "wood",
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const thick: number = d.diameter! / 2;
 
@@ -61,6 +65,8 @@ export function createBaseballBatArchetype(
     handle - CLUB_BUILD_KNOB_LENGTH,
   );
   const middle: number = CLUB_BUILD_KNOB_LENGTH + span / 2;
-  contactsClubBuild(builder, length, thick, slim, middle, span, "two-hand");
-  return builder.build(d.mass!);
+  contactsClubBuild(builder.affordance.bind(builder), length, thick, slim, middle, span, "two-hand");
+  for (const grip of splitTwoHandGrip(middle, span, 2 * slim, true))
+    builder.affordance(grip);
+  return { success: true, value: builder.build(d.mass!) };
 }

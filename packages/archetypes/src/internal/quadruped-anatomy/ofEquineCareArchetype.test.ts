@@ -6,11 +6,12 @@ import type {
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { ofEquineCareArchetype } from "./ofEquineCareArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
-const HORSE = AutoMovieArchetypeHorse.create();
+const HORSE = requireArchetypeFixture(AutoMovieArchetypeHorse.create());
 const IDENTITY: IAutoMovieTransform = {
   translation: { x: 0, y: 0, z: 0 },
   rotation: { x: 0, y: 0, z: 0, w: 1 },
@@ -83,12 +84,12 @@ describe("ofEquineCareArchetype", (): void => {
     };
     for (const record of care.affordances) {
       close(
-        care.frame({ archetype: HORSE, placement: IDENTITY }, record.id),
+        requireArchetypeFixture(care.frame({ archetype: HORSE, placement: IDENTITY }, record.id)),
         record.frame,
         record.id,
       );
       close(
-        care.frame({ archetype: HORSE, placement: moved }, record.id),
+        requireArchetypeFixture(care.frame({ archetype: HORSE, placement: moved }, record.id)),
         {
           ...record.frame,
           translation: {
@@ -103,10 +104,9 @@ describe("ofEquineCareArchetype", (): void => {
   });
 
   test("refuses a point the equid does not have", (): void => {
-    assert.throws(
-      (): unknown =>
-        care.frame({ archetype: HORSE, placement: IDENTITY }, "withers"),
-      AutoMovieArchetypeRefusal,
+    assertArchetypeRefused(
+      care.frame({ archetype: HORSE, placement: IDENTITY }, "withers"),
+      { axis: "point", value: "withers" },
     );
   });
 });

@@ -6,14 +6,10 @@ import type { IAutoMovieMotionSupport } from "@automovie/interface";
  */
 export function supportPrepareCentre(): (
   masses: readonly IAutoMovieMotionSupport.IMass[],
-) =>
-  | IAutoMovieMotionSupport.ISuccess<IAutoMovieMotionSupport.IMass>
-  | IAutoMovieMotionSupport.IFailure {
+) => IAutoMovieMotionSupport.IResult<IAutoMovieMotionSupport.IMass> {
   return (
     masses: readonly IAutoMovieMotionSupport.IMass[],
-  ):
-    | IAutoMovieMotionSupport.ISuccess<IAutoMovieMotionSupport.IMass>
-    | IAutoMovieMotionSupport.IFailure => {
+  ): IAutoMovieMotionSupport.IResult<IAutoMovieMotionSupport.IMass> => {
     let mass: number = 0;
     let x: number = 0;
     let y: number = 0;
@@ -25,7 +21,15 @@ export function supportPrepareCentre(): (
       z += point.mass * point.centre.z;
     }
     if (mass <= 0)
-      return { success: false, reason: "no mass carries the centre" };
+      return {
+        success: false,
+        value: null,
+        errors: [{
+          domain: "constraint", kind: "range", severity: "error",
+          path: "$input", value: mass, expected: "positive total mass in kilograms",
+          reason: "no mass carries the centre", fix: "give the system a positive total mass",
+        }],
+      };
     return {
       success: true,
       value: { mass, centre: { x: x / mass, y: y / mass, z: z / mass } },

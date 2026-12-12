@@ -29,7 +29,7 @@ const FOLLOWER: AutoMovieEngineMotionTraffic.IVehicle = { ...LEADER, id: "follow
 function props(): AutoMovieMotionTraffic.IStreet {
   assert.ok(ROUTE.success);
   return {
-    lanes: [{ id: "main", trajectory: ROUTE.plan, width: 3.5, limit: 10 }],
+    lanes: [{ id: "main", trajectory: ROUTE.value, width: 3.5, limit: 10 }],
     vehicles: [FOLLOWER, LEADER],
     start: 8,
     end: 10,
@@ -65,7 +65,7 @@ describe("street", () => {
   test("refuses an unconnected entry lane on the vehicle", () => {
     const refused: AutoMovieMotionTraffic.IResult = street({ ...props(), vehicles: [{ ...LEADER, lane: "unconnected" }] });
     assert.ok(!refused.success);
-    assert.equal(refused.type, "lanes");
-    assert.equal(refused.axis, "vehicles[0].lane");
+    assert.equal(refused.errors[0]!.cause, "lanes");
+    assert.equal(refused.errors[0]!.axis, "vehicles[0].lane");
   });
 });

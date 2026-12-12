@@ -27,7 +27,7 @@ describe("prepareClipSequence", () => {
   const sequence = prepareClipSequence(clips);
 
   test("lists each channel once in first-seen order and admits every clip", () => {
-    const own = clips.map(prepareTracks);
+    const own = clips.map((clip) => prepareTracks(clip));
     assert.deepEqual(sequence.keys, [own[0]!.keys[0], own[0]!.keys[1], own[1]!.keys[1]]);
     assert.equal(sequence.clips.length, 2);
     assert.equal(sequence.select.length, 3);

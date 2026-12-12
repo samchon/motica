@@ -5,7 +5,7 @@ import type { IAutoMovieSubjectBox } from "./IAutoMovieSubjectBox";
  * basis.
  */
 export interface IAutoMovieSubjectBounds {
-  /** Authored or builder-declared extent, or null when none exists. */
+  /** Extent the subject's authored data declares, or null when none does. */
   declared: IAutoMovieSubjectBox | null;
 
   /** Extent measured from resident compiled content, or null when empty. */

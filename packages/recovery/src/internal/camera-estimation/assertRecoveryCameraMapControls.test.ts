@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
+import { assertRecoveryAdmissionFailure } from "../test/assertRecoveryAdmissionFailure";
 import { assertRecoveryCameraMapControls } from "./assertRecoveryCameraMapControls";
 
 describe("assertRecoveryCameraMapControls", (): void => {
@@ -24,7 +25,7 @@ describe("assertRecoveryCameraMapControls", (): void => {
       { minimumPointParallaxDegrees: 89.999 },
     ];
     for (const change of admitted)
-      assert.doesNotThrow(() => assertRecoveryCameraMapControls({ ...policy, ...change }, budget), JSON.stringify(change));
+      assert.ok(assertRecoveryCameraMapControls({ ...policy, ...change }, budget).success, JSON.stringify(change));
   });
 
   test("refuses each policy value outside its interval", (): void => {
@@ -46,15 +47,14 @@ describe("assertRecoveryCameraMapControls", (): void => {
       { lossScalePx: 0 },
     ];
     for (const change of refused)
-      assert.throws(() => assertRecoveryCameraMapControls({ ...policy, ...change }, budget), /invalid map policy/u, JSON.stringify(change));
+      assertRecoveryAdmissionFailure(assertRecoveryCameraMapControls({ ...policy, ...change }, budget), /invalid map policy/u, JSON.stringify(change));
   });
 
   test("refuses a nonpositive limit and a minimum above the resection cap", (): void => {
     for (const limit of Object.keys(budget) as (keyof IAutoMovieRecoveryCameraMapBudget)[])
-      assert.throws(() => assertRecoveryCameraMapControls(policy, { ...budget, [limit]: 0 }), /invalid map budget/u, limit);
-    assert.doesNotThrow(() => assertRecoveryCameraMapControls(policy, { ...budget, minimumResectionTrials: budget.maxResectionTrials }));
-    assert.throws(
-      () => assertRecoveryCameraMapControls(policy, { ...budget, minimumResectionTrials: budget.maxResectionTrials + 1 }),
+      assertRecoveryAdmissionFailure(assertRecoveryCameraMapControls(policy, { ...budget, [limit]: 0 }), /invalid map budget/u, limit);
+    assert.ok(assertRecoveryCameraMapControls(policy, { ...budget, minimumResectionTrials: budget.maxResectionTrials }).success);
+    assertRecoveryAdmissionFailure(assertRecoveryCameraMapControls(policy, { ...budget, minimumResectionTrials: budget.maxResectionTrials + 1 }),
       /invalid map budget/u,
     );
   });

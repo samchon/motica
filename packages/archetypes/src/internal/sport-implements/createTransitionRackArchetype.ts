@@ -3,30 +3,35 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTransitionRack } from "../../sport/AutoMovieArchetypeTransitionRack";
 import { TRANSITION_RACK_BANDS } from "./TRANSITION_RACK_BANDS";
 import { TRANSITION_RACK_BAR } from "./TRANSITION_RACK_BAR";
 import { TRANSITION_RACK_STEEL } from "./TRANSITION_RACK_STEEL";
 import { TRANSITION_RACK_UNITS } from "./TRANSITION_RACK_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** One bay of a triathlon transition rack: a horizontal bar on two A-frame ends. */
 export function createTransitionRackArchetype(
   params: AutoMovieArchetypeTransitionRack.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTransitionRack.Affordance,
   AutoMovieArchetypeTransitionRack.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTransitionRack.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "transitionRack",
       TRANSITION_RACK_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeTransitionRack.Dimension, number> =
     draw.dimensions(TRANSITION_RACK_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeTransitionRack.Affordance,
     AutoMovieArchetypeTransitionRack.Dimension
@@ -79,5 +84,5 @@ export function createTransitionRackArchetype(
     width: d.length,
     depth: TRANSITION_RACK_BAR,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

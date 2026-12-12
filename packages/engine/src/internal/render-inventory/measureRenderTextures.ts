@@ -3,20 +3,17 @@ import type {
   IAutoMovieMaterial,
   IAutoMovieModel,
   IAutoMovieRenderTextureCost,
-  IAutoMovieResolveShadowProfile,
 } from "@automovie/interface";
 
 import { measureRenderTextureClosure } from "../render-texture/measureRenderTextureClosure";
 import { sumRenderTextureAllocations } from "../render-texture/sumRenderTextureAllocations";
-import { resolveShadowProfile } from "../shadow-admission/resolveShadowProfile";
 import type { IMeasureRenderTexturesProps } from "./IMeasureRenderTexturesProps";
 import type { IMeasureRenderTexturesResult } from "./IMeasureRenderTexturesResult";
 import { sumTextureBytes } from "./sumTextureBytes";
 import { textureDiagnosticName } from "./textureDiagnosticName";
 
 /**
- * The render inventory's material and texture phase: resolve the shadow
- * profile, complete the material table with every drawn model's part materials,
+ * The render inventory's material and texture phase: complete the material table with every drawn model's part materials,
  * close the textures over it and attribute each texture's bytes and
  * allocations.
  *
@@ -28,41 +25,21 @@ import { textureDiagnosticName } from "./textureDiagnosticName";
  * runtime cost for a renderer-made texture. A texture whose bytes or the
  * combined bytes are unknown, and an uncertified allocation population, each
  * append a `not-run` gap rather than an invented number.
- * Returns: The shadow casters the pass phase counts, the texture closure rows
- * and their summed bytes and allocations, each `null` when not known.
- * The shadow profile the scene and settings ask for is not
- * supported.
+ * Return the texture closure rows and their summed bytes and allocations, each
+ * `null` when not known.
  */
 export function measureRenderTextures(
   props: IMeasureRenderTexturesProps,
 ): IMeasureRenderTexturesResult {
   const {
     subject,
+    casters,
     materials,
     byId,
     drawnModels,
     add,
     gaps,
   }: IMeasureRenderTexturesProps = props;
-  const shadowProfile: IAutoMovieResolveShadowProfile.IResult = resolveShadowProfile({
-    lights: subject.scene.lights,
-    shadows:
-      subject.scene.environment?.shadows ??
-      (props.settings === undefined
-        ? undefined
-        : {
-            enabled: props.settings.shadows,
-            type:
-              props.settings.shadowType === "none"
-                ? "pcf"
-                : props.settings.shadowType,
-          }),
-  });
-  if (!shadowProfile.success)
-    throw new Error(
-      "Unsupported shadow profile: " + JSON.stringify(shadowProfile.violations),
-    );
-  const casters: IAutoMovieResolveShadowProfile.ICaster[] = shadowProfile.casters;
   for (const id of drawnModels) {
     const definition: IAutoMovieModel = byId.get(id)!;
     for (const part of definition.parts) {
@@ -83,7 +60,7 @@ export function measureRenderTextures(
       "materials",
       1,
     );
-  const textures: IAutoMovieRenderTextureCost[] = measureRenderTextureClosure({
+  const closure: ReturnType<typeof measureRenderTextureClosure> = measureRenderTextureClosure({
     materials: materials.values(),
     sources: subject.textures ?? [],
     environment: subject.scene.environment?.image ?? null,
@@ -98,12 +75,13 @@ export function measureRenderTextures(
       (light: IAutoMovieLight): boolean => light.type === "area",
     ),
   });
+  const textures: IAutoMovieRenderTextureCost[] = closure.value;
   const missing: IAutoMovieRenderTextureCost[] = textures.filter(
     (texture: IAutoMovieRenderTextureCost): boolean => texture.bytes === null,
   );
-  const textureBytes: number | null = sumTextureBytes(textures);
+  const textureBytes: number | null = closure.success ? sumTextureBytes(textures) : null;
   const textureAllocations: number | null =
-    sumRenderTextureAllocations(textures);
+    closure.success ? sumRenderTextureAllocations(textures) : null;
   for (const texture of textures) {
     const owner: string =
       texture.asset === null
@@ -130,11 +108,19 @@ export function measureRenderTextures(
         owner,
         path,
         "textures",
-        texture.allocations ?? 1,
+        texture.allocations,
         texture.asset === null ? "runtime" : "own",
       );
   }
-  if (missing.length !== 0)
+  if (!closure.success)
+    for (const metric of ["textureBytes", "textures"] as const)
+      gaps.push({
+        metric,
+        status: "not-run",
+        reason: "resident texture facts contradict one another",
+        remedy: "Correct the texture records located in the inventory result.",
+      });
+  else if (missing.length !== 0)
     gaps.push({
       metric: "textureBytes",
       status: "not-run",
@@ -151,7 +137,7 @@ export function measureRenderTextures(
       remedy:
         "reduce resident upload dimensions or representation count before measuring the budget",
     });
-  if (textureAllocations === null)
+  if (closure.success && textureAllocations === null)
     gaps.push({
       metric: "textures",
       status: "not-run",
@@ -159,5 +145,5 @@ export function measureRenderTextures(
       remedy:
         "supply actual host allocation authority and safe aggregate counts; current manual-mip properties cannot certify native sharing",
     });
-  return { casters, textures, textureBytes, textureAllocations };
+  return { textures, textureBytes, textureAllocations, errors: closure.success ? [] : closure.errors };
 }

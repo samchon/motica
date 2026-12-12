@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieContourLoft64 } from "@automovie/interface";
 
 import { contourStripOracle as O } from "../../test/engine/contourStripOracle";
+import { realizeContourLoft64 } from "./realizeContourLoft64";
 import { tessellateContourLoft64 } from "./tessellateContourLoft64";
 
 // A 6 by 3 mm rectangle about the y axis, at y.
@@ -58,5 +59,75 @@ describe("tessellateContourLoft64", () => {
       assert.ok(ring.points.every((q) => q[1] === 0.003 * i));
       assert.ok(ring.points.some((q) => q[0] === 0.003 && q[2] === 0.0015));
     });
+  });
+
+  test("retains the original ordinal of an unresolved group in unsorted intervals", () => {
+    const result = realizeContourLoft64({
+      ...prism,
+      sections: [...prism.sections, {
+        coordinateMm: 6,
+        loops: [{ curve: O.curve("prism-2", rectangle(6)), winding: 1 }],
+      }],
+      intervals: [
+        { beforeMm: 3, afterMm: 6, groups: [{ before: [0], after: [0], supported: true, reason: null }] },
+        { beforeMm: 0, afterMm: 3, groups: [{ before: [0], after: [0], supported: false, reason: "Saved gap" }] },
+      ],
+    });
+    assert.ok(!result.success);
+    assert.ok(result.value !== null && result.value.mesh.indices!.length > 0);
+    assert.equal(result.errors[0]!.path, "$input.intervals[1].groups[0]");
+    assert.deepEqual(result.value.unresolved, [{
+      interval: 1,
+      group: 0,
+      beforeMm: 0,
+      afterMm: 3,
+      incoming: 1,
+      outgoing: 1,
+      reason: "Saved gap",
+    }]);
+  });
+
+  test("reports explicit brackets against their original intervals and events", () => {
+    const interval: IAutoMovieContourLoft64.IInterval = {
+      beforeMm: 0, afterMm: 6, groups: [],
+    };
+    const event: IAutoMovieContourLoft64.IEvent = {
+      name: "unbracketed cap",
+      kind: "maximum",
+      regular: true,
+      coordinateMm: 4,
+      beforeMm: 0,
+      afterMm: 6,
+      before: [0],
+      after: [],
+      terminal: [0, 4, 0],
+    };
+    const result = realizeContourLoft64({
+      ...prism,
+      sections: [...prism.sections, { coordinateMm: 6, loops: [] }],
+      intervals: [interval],
+      events: [event],
+    });
+
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ path, value }) => [path, value]), [
+      ["$input.intervals[0]", interval],
+      ["$input.events[0]", event],
+    ]);
+  });
+
+  test("retains a valid slab alongside an unaddressable declared interval", () => {
+    const invalid: IAutoMovieContourLoft64.IInterval = { beforeMm: 0, afterMm: 6, groups: [] };
+    const result = realizeContourLoft64({
+      ...prism,
+      intervals: [invalid, ...prism.intervals!],
+    });
+
+    assert.ok(!result.success && result.value !== null);
+    assert.equal(result.errors[0]?.path, "$input.intervals[0]");
+    assert.equal(result.errors[0]?.value, invalid);
+    assert.equal(result.value.primitiveRanges?.length, 1);
+    assert.ok(result.value.mesh.indices!.length > 0);
   });
 });

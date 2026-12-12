@@ -4,7 +4,8 @@ import { beforeAll, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { readHumanBeatTimes } from "./readHumanBeatTimes";
 
 /** A drum track's film cues: beats before, at and after the action's start at 2 s. */
@@ -25,58 +26,54 @@ beforeAll(async (): Promise<void> => {
   );
   context = {
     ...entry,
-    cue: (track: string): readonly IAutoMovieScheduleCue[] => (track === "drum" ? DRUM : []),
+    cue: (track: string) => ({ success: true, value: track === "drum" ? DRUM : [] }),
   };
 });
 
-function refuses(kind: string, axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.kind === kind && error.axis === axis;
-}
-
 test("spaces tempo beats one period apart from their offset", () => {
   // 120 bpm: 0.5 s apart.
-  assert.deepEqual(readHumanBeatTimes(context, { type: "tempo", bpm: 120, offset: 0.25 }, 3), [
+  assert.deepEqual(requireMotionValue(readHumanBeatTimes(context, { type: "tempo", bpm: 120, offset: 0.25 }, 3)), [
     0.25, 0.75, 1.25,
   ]);
-  assert.deepEqual(readHumanBeatTimes(context, { type: "tempo", bpm: 60 }, 2), [0, 1]);
-  assert.throws(
-    (): unknown => readHumanBeatTimes(context, { type: "tempo", bpm: 0 }, 2),
-    refuses("parameter", "source.bpm"),
-  );
+  assert.deepEqual(requireMotionValue(readHumanBeatTimes(context, { type: "tempo", bpm: 60 }, 2)), [0, 1]);
+  const invalid = readHumanBeatTimes(context, { type: "tempo", bpm: 0 }, 2);
+  assert.equal(invalid.value, null);
+  const error = readMotionFinding(invalid);
+  assert.equal(error.kind, "parameter");
+  assert.equal(error.path, "source.bpm");
 });
 
 test("reads a track's named cues from the action's start, in action seconds", () => {
-  assert.deepEqual(readHumanBeatTimes(context, { type: "cues", entity: "drum" }, 3), [0, 0.5, 1.25]);
-  assert.deepEqual(readHumanBeatTimes(context, { type: "cues", entity: "drum", event: "clap" }, 1), [0.25]);
+  assert.deepEqual(requireMotionValue(readHumanBeatTimes(context, { type: "cues", entity: "drum" }, 3)), [0, 0.5, 1.25]);
+  assert.deepEqual(requireMotionValue(readHumanBeatTimes(context, { type: "cues", entity: "drum", event: "clap" }, 1)), [0.25]);
 });
 
 test("keeps a cue within a nanosecond before the start, at 0, and drops an earlier one", () => {
   const jittered: IAutoMovieMotionHumanActionContext = {
     ...context,
-    cue: (): readonly IAutoMovieScheduleCue[] => [
+    cue: () => ({ success: true, value: [
       { name: "beat", time: 2 - 2e-9 },
       { name: "beat", time: 2 - 0.5e-9 },
       { name: "beat", time: 2.5 },
-    ],
+    ] }),
   };
-  assert.deepEqual(readHumanBeatTimes(jittered, { type: "cues", entity: "drum" }, 2), [0, 0.5]);
+  assert.deepEqual(requireMotionValue(readHumanBeatTimes(jittered, { type: "cues", entity: "drum" }, 2)), [0, 0.5]);
 });
 
 test("spreads the inner cues evenly between the first and last when regularized", () => {
   assert.deepEqual(
-    readHumanBeatTimes(context, { type: "cues", entity: "drum", mode: "regularized" }, 3),
+    requireMotionValue(readHumanBeatTimes(context, { type: "cues", entity: "drum", mode: "regularized" }, 3)),
     [0, 0.625, 1.25],
   );
 });
 
 test("refuses a track with no cue from the start, then a count beyond its cues", () => {
-  assert.throws(
-    (): unknown => readHumanBeatTimes(context, { type: "cues", entity: "bass" }, 1),
-    refuses("participant", "source.entity"),
-  );
-  assert.throws(
-    (): unknown => readHumanBeatTimes(context, { type: "cues", entity: "drum" }, 4),
-    refuses("parameter", "count"),
-  );
+  const empty = readHumanBeatTimes(context, { type: "cues", entity: "bass" }, 1);
+  assert.equal(empty.value, null);
+  assert.equal(readMotionFinding(empty).kind, "participant");
+  assert.equal(readMotionFinding(empty).path, "source.entity");
+  const short = readHumanBeatTimes(context, { type: "cues", entity: "drum" }, 4);
+  assert.deepEqual(short.value, [0, 0.5, 1.25]);
+  assert.equal(readMotionFinding(short).kind, "parameter");
+  assert.equal(readMotionFinding(short).path, "count");
 });

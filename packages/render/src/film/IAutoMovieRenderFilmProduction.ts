@@ -1,11 +1,17 @@
 import type {
+  IAutoMovieActingRhythmError,
+  IAutoMovieConstraintError,
+  IAutoMovieCompiledEffect,
   IAutoMovieContactReceipt,
   IAutoMovieDeliveryContentAudit,
   IAutoMovieDialogueMouths,
   IAutoMovieFilmOptics,
   IAutoMovieFilmShading,
   IAutoMovieFilmSound,
+  IAutoMovieFluidDomain,
   IAutoMovieInspectionDiagnostics,
+  IAutoMovieMotionError,
+  IAutoMovieLowerFilmSoundEvents,
   IAutoMovieMark,
   IAutoMoviePathLocomotion,
   IAutoMoviePhysicalFrame,
@@ -14,6 +20,8 @@ import type {
   IAutoMoviePhysicalSupportWrench,
   IAutoMovieRenderSoftPropFrame,
   IAutoMovieShot,
+  IAutoMovieSoundPropagationProfile,
+  IAutoMovieWaterFeature,
 } from "@automovie/interface";
 import type * as THREE from "three";
 
@@ -21,6 +29,7 @@ import type { IAutoMovieRenderDrawScene } from "../draw/IAutoMovieRenderDrawScen
 import type { IAutoMovieRenderDrawView } from "../draw/IAutoMovieRenderDrawView";
 import type { AutoMovieRenderInspection } from "../scene/AutoMovieRenderInspection";
 import type { AutoMovieRenderInspectionCamera } from "../scene/AutoMovieRenderInspectionCamera";
+import type { IAutoMovieRenderMaterialLibrary } from "../scene/IAutoMovieRenderMaterialLibrary";
 import type { IAutoMovieRenderObservePlacedSceneCheck } from "../scene/IAutoMovieRenderObservePlacedSceneCheck";
 import type { IAutoMovieRenderSelectPlacedChecksContinuity } from "../scene/IAutoMovieRenderSelectPlacedChecksContinuity";
 
@@ -44,6 +53,19 @@ export interface IAutoMovieRenderFilmProduction<VerdictSource = never> {
   /** Supply soft prop surfaces after the placement, using its output second. */
   softPropsAt?: (seconds: number) => readonly IAutoMovieRenderSoftPropFrame[];
 
+  /**
+   * Declare each shot's particle effects and water features by shot id.
+   *
+   * The host builds every one once into `scene` and, after each placement,
+   * samples the placed shot's at its shot-local second through `camera`,
+   * hiding every other shot's. `seekShot` names the shot and its second;
+   * `seek` takes them from the playback entry on screen, and without
+   * `playback` it samples every declared shot at the film second.
+   */
+  shotEffects?: Readonly<
+    Record<string, IAutoMovieRenderFilmProduction.IShotEffects>
+  >;
+
   /** Supply diagnostics before inspection masks or review cameras are applied. */
   inspectPlaced?: IAutoMovieRenderDrawScene["inspectPlaced"];
 
@@ -56,7 +78,13 @@ export interface IAutoMovieRenderFilmProduction<VerdictSource = never> {
     sample: IAutoMovieRenderDrawScene.IPlacedSample,
   ) => AutoMovieRenderInspection.IPlacedSceneCollisionProps["layers"];
 
-  /** Supply support, grip, custody and continuity expectations for the placement. */
+  /**
+   * Supply support, grip, custody and continuity expectations for the output placement.
+   *
+   * Return the array from `AutoMovieRenderInspection.selectPlacedChecks` to
+   * reuse its declared contact windows during collision subdivision. The
+   * subdivision reads the active part ownership without invoking these checks.
+   */
   inspectionChecks?: (
     sample: IAutoMovieRenderDrawScene.IPlacedSample,
   ) => readonly IAutoMovieRenderObservePlacedSceneCheck[];
@@ -74,10 +102,10 @@ export interface IAutoMovieRenderFilmProduction<VerdictSource = never> {
   ) => IAutoMovieRenderFilmProduction.IInspectionCamera;
 
   /**
-   * Supply physical verdict inputs once per capture or delivery run.
+   * Supply the mounted performance once when its findings are requested.
    *
-   * The interactive Viewer omits this read. A confirmed violation blocks
-   * delivery.
+   * The interactive Viewer reads preparation findings through its reader.
+   * Capture and delivery read full verdicts. A confirmed violation blocks delivery.
    */
   humanPerformance?: () => VerdictSource;
 
@@ -113,6 +141,17 @@ export interface IAutoMovieRenderFilmProduction<VerdictSource = never> {
    * Leave `delivery.audio.path` unset when providing this list.
    */
   sound?: IAutoMovieFilmSound;
+
+  /**
+   * Declare the shots whose realized events and footfalls the delivery mixes.
+   *
+   * Each entry of `playback` plays its shot's events on the film's frames,
+   * heard from the shot camera; without `playback`, every declared shot plays
+   * from second zero for the whole film. A film may declare this without
+   * `sound`, and then mixes only its events. Leave `delivery.audio.path` unset
+   * when providing it.
+   */
+  eventSound?: IAutoMovieRenderFilmProduction.IEventSound;
 
   /**
    * Accept rendered dialogue mouths once before capture or delivery.
@@ -237,6 +276,44 @@ export interface IAutoMovieRenderFilmProduction<VerdictSource = never> {
 
 /** The support, verdict, camera and path-walk records a film reports. */
 export namespace IAutoMovieRenderFilmProduction {
+  /**
+   * One shot's compiled effects and water features, with the field names of
+   * `IAutoMovieCompiledShotSource`.
+   */
+  export interface IShotEffects {
+    /** Effect streams on the shot clock from `materializeCompiledEffects`. */
+    readonly effects?: readonly IAutoMovieCompiledEffect[];
+
+    /** The admitted fluid domains that `waterFeatures` bind. */
+    readonly fluidDomains?: readonly IAutoMovieFluidDomain[];
+
+    /**
+     * Admitted water features, each drawn as its domain's free surface and
+     * spray at the shot second.
+     */
+    readonly waterFeatures?: readonly IAutoMovieWaterFeature[];
+
+    /**
+     * The shot's material library, which resolves every material a water
+     * feature names; a feature naming none uses the default water material.
+     */
+    readonly materials?: Pick<IAutoMovieRenderMaterialLibrary, "resolve">;
+  }
+
+  /** The shots a film's event sound is lowered from, and how it propagates. */
+  export interface IEventSound {
+    /** Every shot the film plays, by shot id: its contract and compiled source. */
+    readonly shots: Readonly<
+      Record<string, IAutoMovieLowerFilmSoundEvents.IShot>
+    >;
+
+    /**
+     * The direct-path propagation every event is derived with; absent, the
+     * events carry none.
+     */
+    readonly propagationProfile?: IAutoMovieSoundPropagationProfile;
+  }
+
   /** Support records and the duration in seconds each measurement governs. */
   export interface ISupportHistory {
     /** The support wrenches in the film's world and clock. */
@@ -247,10 +324,10 @@ export namespace IAutoMovieRenderFilmProduction {
   }
 
   /** The whole-performance findings and coverage shared by inspection samples. */
-  export type IVerdicts = Pick<
-    IAutoMovieInspectionDiagnostics,
-    "findings" | "coverage"
-  >;
+  export interface IVerdicts extends Pick<IAutoMovieInspectionDiagnostics, "findings" | "coverage"> {
+    /** Recoverable motion refusals and acting warnings on the film clock. */
+    motionDiagnostics?: readonly (IAutoMovieMotionError | IAutoMovieActingRhythmError | IAutoMovieConstraintError)[];
+  }
 
   /** The camera requirements of one placed sample. */
   export interface IInspectionCamera {

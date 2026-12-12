@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { coilBasket } from "./coilBasket";
 import { drawScenicContainerConstruction } from "./drawScenicContainerConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function close(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-12, `${label}: ${actual} is not ${expected}`);
@@ -13,7 +14,7 @@ const D: number = 0.3;
 const H: number = 0.2;
 
 function basket() {
-  const { builder } = drawScenicContainerConstruction<"top">("coilBasket", {}, 1);
+  const { builder } = requireArchetypeFixture(drawScenicContainerConstruction<"top">("coilBasket", {}, 1));
   coilBasket(builder, W, D, H);
   return builder.build(0.5);
 }

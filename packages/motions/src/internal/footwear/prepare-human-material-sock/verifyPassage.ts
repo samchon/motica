@@ -37,7 +37,7 @@ export function verifyPassage(
   cuff: readonly number[],
   indices: number[],
   { ready, opening, clear, approach, first, last, sight }: ISockPassage,
-): void {
+): ReturnType<typeof refuse> | undefined {
   const lay: ReturnType<typeof prepareLayPreparedLimb> = prepareLayPreparedLimb(
     body,
     track,
@@ -135,17 +135,18 @@ export function verifyPassage(
   for (const [order, { after, read, fresh }] of intervals.entries()) {
     for (const observation of fresh) {
       const { time, broken }: ISockObservation = observed[observation]!;
-      if (broken !== undefined) refuse("opening", offset + time, broken);
+      if (broken !== undefined) return refuse("opening", offset + time, broken, offset + time);
     }
     for (const screen of screens[order]!) {
       const clearance: ReturnType<typeof readSockFaceClearance> =
         readSockFaceClearance(screen, probes, solids, admitted, queries);
       if (clearance.success) continue;
       const probe: ISockProbe = probes[clearance.probe]!;
-      refuse(
+      return refuse(
         "opening",
         clearance.distance,
         `sock face ${screen.face} leaves insufficient clearance for ${probe.bone}/${probe.id} at film second ${offset + after.time}`,
+        offset + after.time,
       );
     }
     if (after.time < clear) continue;
@@ -166,7 +167,8 @@ export function verifyPassage(
       if (!AutoMovieEnginePlanarGeometry.pointInPolygon(point, rim) ||
           ray.blocked(origin, [0, 0, -1], Infinity) ||
           !ray.blocked(origin, [0, 0, 1], Infinity))
-        refuse("opening", offset + after.time, "the displayed foot must stay within the sock's closed chamber");
+        return refuse("opening", offset + after.time, "the displayed foot must stay within the sock's closed chamber", offset + after.time);
     }
   }
+  return undefined;
 }

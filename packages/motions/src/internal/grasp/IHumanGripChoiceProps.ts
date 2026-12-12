@@ -2,6 +2,7 @@ import type {
   AutoMovieGripKind,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanGraspUse,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -17,6 +18,8 @@ export interface IHumanGripChoiceProps {
   grip?: AutoMovieGripKind;
   use?: IAutoMovieMotionHumanGraspUse.IUse;
   time: number;
+  /** The fitted posture at closure, when the support joins a moving grip. */
+  posture?: IAutoMovieMotionHumanPosture;
   /**
    * The world motions the gripped prop makes after the closure to fixed
    * placements, each from its frame at the closure to its frame there.

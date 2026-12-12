@@ -1,9 +1,10 @@
-import type { IAutoMovieMotionHumanRefusal } from "@automovie/interface";
+import type { IAutoMovieErrorFeasible } from "@automovie/interface";
+import type { IHumanMotionAbortProps } from "./IHumanMotionAbortProps";
+import { describeHumanRefusalFeasible } from "./describeHumanRefusalFeasible";
 
 /** Include the place and feasible set only when they are known. */
 export function formatHumanRefusal(
-  props: IAutoMovieMotionHumanRefusal.IProps,
-  describe: (feasible: IAutoMovieMotionHumanRefusal.IFeasible) => string,
+  props: IHumanMotionAbortProps,
 ): string {
   const place: string =
     (props.performer ?? "") === "" && (props.act ?? "") === ""
@@ -11,9 +12,9 @@ export function formatHumanRefusal(
       : `${props.performer ?? ""}${props.performer && props.act ? "." : ""}${props.act ?? ""}${
           (props.instance ?? 0) === 0 ? "" : `#${props.instance}`
         } `;
-  const feasible: IAutoMovieMotionHumanRefusal.IFeasible | null =
+  const feasible: IAutoMovieErrorFeasible | null =
     props.feasible ?? null;
   return `${place}${props.axis}: ${props.reason}${
-    feasible === null ? "" : `; feasible: ${describe(feasible)}`
+    feasible === null ? "" : `; feasible: ${describeHumanRefusalFeasible(feasible)}`
   }; fix: ${props.fix}`;
 }

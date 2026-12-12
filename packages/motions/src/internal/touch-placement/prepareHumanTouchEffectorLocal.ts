@@ -1,6 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanTouchEffector,
@@ -24,7 +26,7 @@ export function prepareHumanTouchEffectorLocal(
   side: AutoMovieHumanSide,
 ): (
   effector: IAutoMovieMotionHumanTouchEffector.IEffector,
-) => IAutoMovieMotionHumanTouchEffector.ILocalResult {
+) => IAutoMovieResult<IAutoMovieMotionHumanTouchEffector.ILocalResult, IAutoMovieMotionError> {
   const hand: number = body.measure.hand;
   const axisOf: ReturnType<typeof prepareHumanTouchEffectorAxis> =
     prepareHumanTouchEffectorAxis(side);
@@ -32,7 +34,7 @@ export function prepareHumanTouchEffectorLocal(
     prepareHumanTouchEffectorDirection(side);
   return (
     effector: IAutoMovieMotionHumanTouchEffector.IEffector,
-  ): IAutoMovieMotionHumanTouchEffector.ILocalResult => {
+  ): IAutoMovieResult<IAutoMovieMotionHumanTouchEffector.ILocalResult, IAutoMovieMotionError> => {
     const surface: IAutoMovieMotionHumanHand.IFrame = humanHandPrepareOffset(
       body,
       side,
@@ -48,16 +50,26 @@ export function prepareHumanTouchEffectorLocal(
         point,
         AutoMovieEngineVector3.scale(axisOf(name), share * hand),
       );
-    return {
+    const errors: IAutoMovieMotionError[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    function direction(axis: "facing" | "along", own: IAutoMovieVector3): IAutoMovieVector3 {
+      const input: typeof effector.facing = effector[axis];
+      if (input === undefined) return own;
+      const result: ReturnType<typeof directionOf> = directionOf(input);
+      if (result.warnings !== undefined) warnings.push(...result.warnings);
+      if (result.success) return result.value;
+      for (const error of result.errors) errors.push({ ...error, path: axis, axis });
+      return own;
+    }
+    // A point or skin-depth read does not depend on either orientation.
+    const value: IAutoMovieMotionHumanTouchEffector.ILocalResult = {
       point,
-      normal:
-        effector.facing === undefined
-          ? surface.normal
-          : directionOf(effector.facing),
-      forward:
-        effector.along === undefined
-          ? surface.forward
-          : directionOf(effector.along),
+      normal: direction("facing", surface.normal),
+      forward: direction("along", surface.forward),
     };
+    const notes: Pick<ReturnType<typeof directionOf>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+    return errors.length === 0
+      ? { success: true, value, ...notes }
+      : { success: false, value, errors, ...notes };
   };
 }

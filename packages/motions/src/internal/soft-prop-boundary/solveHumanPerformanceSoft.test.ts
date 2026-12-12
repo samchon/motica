@@ -6,7 +6,6 @@ import type {
 } from "@automovie/interface";
 
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { solveHumanPerformanceSoft } from "./solveHumanPerformanceSoft";
 
 const CLOTH: IAutoMovieIndexedSoftCloth = {
@@ -55,15 +54,17 @@ describe("solveHumanPerformanceSoft", async () => {
 
   test("refuses a prop without a soft domain", () => {
     const boxState = state.props.find(({ prop }) => prop.subject === "box")!;
-    assert.throws(
-      () => solveHumanPerformanceSoft(state, boxState),
-      (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal,
-    );
+    const refused = solveHumanPerformanceSoft(state, boxState);
+    assert.ok(!refused.success);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.value, "box");
   });
 
   test("integrates the soft cloth across the full performance duration while keeping anchored particles fixed", () => {
     const patchState = state.props.find(({ prop }) => prop.subject === "patch")!;
-    const solved = solveHumanPerformanceSoft(state, patchState);
+    const result = solveHumanPerformanceSoft(state, patchState);
+    assert.ok(result.success);
+    const solved = result.value;
     // Performance is 2 s at dt = 0.5 s => 4 steps + initial rest = 5 snapshots.
     assert.equal(solved.dt, 0.5);
     assert.equal(solved.steps.length, 5);

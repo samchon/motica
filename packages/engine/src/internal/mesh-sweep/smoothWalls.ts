@@ -4,7 +4,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { meshOf } from "../mesh-building/meshOf";
 import type { ISweepMeshRing } from "./ISweepMeshRing";
 import { ringGap } from "./ringGap";
 
@@ -48,5 +48,5 @@ export function smoothWalls(rings: ISweepMeshRing[]): IAutoMovieMesh {
         );
       }
   }
-  return AutoMovieEngineGeometry.meshOf(positions, indices, uvs, groups);
+  return meshOf(positions, indices, uvs, groups);
 }

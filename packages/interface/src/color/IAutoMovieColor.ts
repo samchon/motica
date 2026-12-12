@@ -12,18 +12,36 @@
  * Level 4.
  */
 export interface IAutoMovieColor {
-  /** Linear red, `[0, 1]`. */
+  /**
+   * Linear red, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   r: number;
 
-  /** Linear green, `[0, 1]`. */
+  /**
+   * Linear green, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   g: number;
 
-  /** Linear blue, `[0, 1]`. */
+  /**
+   * Linear blue, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   b: number;
 
   /**
    * Linear alpha in `[0, 1]`, `1` fully opaque. Null when the slot ignores
    * opacity, such as a light or emissive color, distinct from `0`.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   a: number | null;
 

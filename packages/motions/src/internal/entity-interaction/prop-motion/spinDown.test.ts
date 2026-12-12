@@ -8,7 +8,8 @@ import { spinDown } from "./spinDown";
 describe("spinDown", () => {
   test("binds the settling disc to the entity on the film clock, cueing flat", () => {
     const result = spinDown({ entity: ENTITY, motion: MOTION });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
+    assert.ok(result.value !== null);
     const plan: IAutoMovieMotionEntityPlan<"body"> = result.value;
     assert.equal(plan.entity, ENTITY);
     assert.equal(plan.start, 7);
@@ -26,7 +27,7 @@ describe("spinDown", () => {
   test("passes the kernel's refusal of an edge-on release through", () => {
     const result = spinDown({ entity: ENTITY, motion: { ...MOTION, tilt: 90 } });
     assert.equal(result.success, false);
-    if (!result.success) assert.equal(result.type, "tilt");
+    if (!result.success) assert.equal(result.errors[0]!.cause, "tilt");
   });
 });
 

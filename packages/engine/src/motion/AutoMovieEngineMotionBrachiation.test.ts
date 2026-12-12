@@ -41,7 +41,7 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
     };
     const prepared: ReturnType<typeof AutoMovieEngineMotionBrachiation.prepare> =
       AutoMovieEngineMotionBrachiation.prepare(props);
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.fix);
     const plan: AutoMovieEngineMotionBrachiation.IPlan = prepared.value;
     const firstFlight: AutoMovieEngineMotionBrachiation.IFlight =
       plan.flights[0]!;
@@ -113,7 +113,7 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
     for (const planned of cases) {
       const failed: ReturnType<typeof AutoMovieEngineMotionBrachiation.prepare> =
         AutoMovieEngineMotionBrachiation.prepare({ ...props, ...planned.patch });
-      assert.ok(!failed.success && failed.type === planned.type, planned.type);
+      assert.ok(!failed.success && failed.errors[0]!.cause === planned.type, planned.type);
     }
 
     for (const direction of [1, -1]) {
@@ -131,7 +131,7 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
       };
       const decimal: ReturnType<typeof AutoMovieEngineMotionBrachiation.prepare> =
         AutoMovieEngineMotionBrachiation.prepare(decimalProps);
-      if (!decimal.success) throw new Error(decimal.fix);
+      if (!decimal.success) throw new Error(decimal.errors[0]!.fix);
       const course: AutoMovieEngineMotionBrachiation.IPlan = decimal.value;
       // Equal-height flight advances 0.08 m at 30 degrees above horizontal.
       const flightSeconds: number = Math.sqrt(0.16 / (Math.sqrt(3) * g));
@@ -164,7 +164,7 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
         angle: 30,
         mode: "ricochetal",
       });
-    assert.ok(!uneven.success && uneven.type === "holds" && uneven.axis === "holds[3]", "a micrometre of uneven spacing exceeds binary64 roundoff");
+    assert.ok(!uneven.success && uneven.errors[0]!.cause === "holds" && uneven.errors[0]!.axis === "holds[3]", "a micrometre of uneven spacing exceeds binary64 roundoff");
 
     const atReach: ReturnType<typeof AutoMovieEngineMotionBrachiation.prepare> =
       AutoMovieEngineMotionBrachiation.prepare({
@@ -178,7 +178,7 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
         angle: 30,
         mode: "ricochetal",
       });
-    assert.ok(!atReach.success && atReach.type === "reach" && atReach.axis === "holds[3]", "a roundoff-sized step difference can remove positive flight clearance");
+    assert.ok(!atReach.success && atReach.errors[0]!.cause === "reach" && atReach.errors[0]!.axis === "holds[3]", "a roundoff-sized step difference can remove positive flight clearance");
 
     const origin: number = 2 ** 52;
     const collapsed: ReturnType<typeof AutoMovieEngineMotionBrachiation.prepare> =
@@ -192,8 +192,8 @@ describe("AutoMovieEngineMotionBrachiation.prepare", (): void => {
         mode: "ricochetal",
       });
     assert.ok(!collapsed.success &&
-        collapsed.type === "holds" &&
-        collapsed.axis === "holds[1]" &&
-        collapsed.value === 0, "distinct holds can place both ends of a positive local flight at one world coordinate");
+        collapsed.errors[0]!.cause === "holds" &&
+        collapsed.errors[0]!.axis === "holds[1]" &&
+        collapsed.errors[0]!.value === 0, "distinct holds can place both ends of a positive local flight at one world coordinate");
   });
 });

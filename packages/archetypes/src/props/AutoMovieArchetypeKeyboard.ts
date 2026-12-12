@@ -24,14 +24,13 @@ export namespace AutoMovieArchetypeKeyboard {
    *
    * @param params The saved kind, model and optional identifier.
    * @param seed The seed used by the selected producer.
-   * @returns An input device with its original contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For an unsupported model or any
-   *   dimension override.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeKeyboard.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeKeyboard.Affordance,
     AutoMovieArchetypeKeyboard.Dimension
   > {

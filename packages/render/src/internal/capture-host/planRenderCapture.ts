@@ -1,24 +1,28 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCaptureCell,
   IAutoMovieCaptureInstant,
   IAutoMovieCapturePlan,
   IAutoMovieCapturePlanProps,
   IAutoMovieCaptureSelection,
   IAutoMovieCaptureTime,
-  IAutoMovieInspectionView,
+  IAutoMovieConstraintError,
+  IAutoMovieInspectionViewError,
   IAutoMoviePlaybackEvent,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { planCaptureFrames } from "../capture-layout/planCaptureFrames";
 import { planCaptureLayout } from "../capture-layout/planCaptureLayout";
 import { matchInspectionPath } from "../inspection-identity/matchInspectionPath";
-import { parseInspectionView } from "../inspection-identity/parseInspectionView";
+import { readInspectionView } from "../inspection-identity/readInspectionView";
 import type { ICaptureStage } from "./ICaptureStage";
 import { captureFileSlug } from "./captureFileSlug";
 import { passDrawsColors } from "./passDrawsColors";
 import { planCaptureCaption } from "./planCaptureCaption";
 import { planCaptureStage } from "./planCaptureStage";
 import { planCaptureSweep } from "./planCaptureSweep";
+import { refuseCaptureAdmission } from "./refuseCaptureAdmission";
 import { resolveCaptureCue } from "./resolveCaptureCue";
 import { stageCaptureInspection } from "./stageCaptureInspection";
 
@@ -59,73 +63,102 @@ import { stageCaptureInspection } from "./stageCaptureInspection";
  * its `identities`, so a model or part with a display name still matches the
  * id a lineage names it by.
  *
- * It throws, before anything is drawn and naming what it refuses: a subject
+ * It reports, before anything is drawn and naming what it refuses: a subject
  * without a name or with a raster that is not a positive whole number of
  * pixels; a view the subject does not offer, listing those it does; a `marks`
  * pattern that matches none of the subject's mark kinds; a sweep that matches
  * no drawn object; times outside the subject; and two cells that would take
- * one name. Every view text is read by `parseInspectionView`, which refuses
+ * one name. Every view text is read by `readInspectionView`, which refuses
  * malformed text; `film` and a fixed camera need no name. With `stages` it
- * also throws for a subject without a build-up or without stages, for
+ * also reports a subject without a build-up or without stages,
  * build-up parts whose patterns match no drawable path, listing them, for
  * `color` with more stages than the palette has stage colours, and for the
  * build-up refusals of `AutoMovieEngineBuildup.resolve`.
  */
 export function planRenderCapture(
   props: IAutoMovieCapturePlanProps,
-): IAutoMovieCapturePlan {
+): IAutoMovieResult<IAutoMovieCapturePlan, IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError, null> {
   const { request, subject } = props;
+  const warnings: (IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError)[] = [];
   if (subject.name.trim() === "")
-    throw new Error("A capture subject has no name");
+    return refuseCaptureAdmission(
+      "source", "subject.name", subject.name, "A nonempty subject name.",
+      "A capture subject has no name", "Name the subject being captured.",
+    );
   if (
-    ![subject.width, subject.height].every((size: number): boolean => size > 0)
+    ![subject.width, subject.height].every(
+      (size: number): boolean => Number.isSafeInteger(size) && size > 0,
+    )
   )
-    throw new Error(
+    return refuseCaptureAdmission(
+      "source", "subject", { width: subject.width, height: subject.height },
+      "Positive whole pixel dimensions.",
       `Subject ${subject.name}'s raster ${subject.width}x${subject.height} is not a positive whole number of pixels`,
+      "Use the subject's actual whole-pixel raster dimensions.",
     );
 
   // Views: well-formed, and a named one offered by the subject.
-  for (const view of request.views) {
-    const parsed: IAutoMovieInspectionView = parseInspectionView(view);
+  for (const [index, view] of request.views.entries()) {
+    const read: ReturnType<typeof readInspectionView> = readInspectionView(view);
+    if (!read.success)
+      return { ...read, errors: read.errors.map((error) => ({ ...error, path: `request.views[${index}]` })) };
+    warnings.push(...(read.warnings ?? []));
+    const parsed = read.value;
     if (parsed.type === "named" && !subject.views.includes(parsed.name))
-      throw new Error(
+      return refuseCaptureAdmission(
+        "selection", `request.views[${index}]`, view,
+        "A subject view, the film camera, or a camera by coordinates.",
         `Subject ${subject.name} has no view "${parsed.name}"; it offers ${subject.views.join(", ")}, film, or a camera by coordinates`,
+        "Choose an offered view or specify a camera.",
       );
   }
 
   // Marks: every kind pattern matches a kind the subject supplies.
-  for (const pattern of request.inspection.marks)
+  for (const [index, pattern] of request.inspection.marks.entries())
     if (
       !subject.marks.some((kind: string): boolean =>
         matchInspectionPath(kind, pattern),
       )
     )
-      throw new Error(
+      return refuseCaptureAdmission(
+        "selection", `request.inspection.marks[${index}]`, pattern,
+        "A pattern matching a mark kind the subject supplies.",
         `Mark pattern "${pattern}" matches none of subject ${subject.name}'s mark kinds: ${subject.marks.join(", ") || "none"}`,
+        "Choose a mark kind the subject reports.",
       );
 
   // Selections: the request's own, or each swept unit alone and with its neighbours.
-  const selections: IAutoMovieCaptureSelection[] =
+  const swept: ReturnType<typeof planCaptureSweep> | undefined =
     request.sweep === null
-      ? [{ kind: "whole", parts: request.inspection.parts }]
+      ? undefined
       : planCaptureSweep(request, subject);
+  if (swept !== undefined && !swept.success) return swept;
+  warnings.push(...(swept?.warnings ?? []));
+  const selections: IAutoMovieCaptureSelection[] =
+    swept?.value ?? [{ kind: "whole", parts: request.inspection.parts }];
 
   // Stages: each completed stage of the subject's build-up, or one unstaged pass.
-  const stages: (ICaptureStage | null)[] =
+  const stagedPlan: ReturnType<typeof planCaptureStage> | undefined =
     request.stages === undefined
-      ? [null]
+      ? undefined
       : planCaptureStage(
           request.stages,
           subject,
           request.inspection,
           request.passes.some(passDrawsColors),
         );
+  if (stagedPlan !== undefined && !stagedPlan.success) return stagedPlan;
+  warnings.push(...(stagedPlan?.warnings ?? []));
+  const stages: (ICaptureStage | null)[] = stagedPlan?.value ?? [null];
 
   // Times, then every cell.
-  const playedCue: Readonly<IAutoMoviePlaybackEvent> | undefined =
+  const cue: ReturnType<typeof resolveCaptureCue> | undefined =
     request.cue === undefined
       ? undefined
       : resolveCaptureCue(subject, request.cue);
+  if (cue !== undefined && !cue.success) return cue;
+  warnings.push(...(cue?.warnings ?? []));
+  const playedCue: Readonly<IAutoMoviePlaybackEvent> | undefined = cue?.value;
   const frames: ReturnType<typeof planCaptureFrames> = planCaptureFrames({
     durationSeconds: subject.durationSeconds,
     fps: subject.fps,
@@ -135,7 +168,9 @@ export function planRenderCapture(
     cuts: props.cuts,
     window: request.window,
   });
-  const { times, windows } = frames;
+  if (!frames.success) return frames;
+  warnings.push(...(frames.warnings ?? []));
+  const { times, windows } = frames.value;
   if (
     playedCue !== undefined &&
     !times.some(
@@ -184,8 +219,11 @@ export function planRenderCapture(
             const key: string = name.toLowerCase();
             const previous: string | undefined = names.get(key);
             if (previous !== undefined)
-              throw new Error(
+              return refuseCaptureAdmission(
+                "layout", "request", { previous, name },
+                "One portable file name per planned still.",
                 `Capture cells "${previous}" and "${name}" would write the same PNG on a case-insensitive file system. Choose times, views, swept units or stage ids that give distinct file names.`,
+                "Choose times, views, swept units or stages with distinct names.",
               );
             names.set(key, name);
             const label: string | null = atCue
@@ -219,14 +257,7 @@ export function planRenderCapture(
             });
           }
 
-  return {
-    subject,
-    request,
-    times,
-    windows,
-    ...(playedCue === undefined ? {} : { playedCue }),
-    cells,
-    layout: planCaptureLayout({
+  const layout: ReturnType<typeof planCaptureLayout> = planCaptureLayout({
       width: subject.width,
       height: subject.height,
       count: cells.length,
@@ -236,6 +267,17 @@ export function planRenderCapture(
       captions: cells.map(
         (cell: IAutoMovieCaptureCell): string => `${cell.caption} not drawn`,
       ),
-    }),
+  });
+  if (!layout.success) return layout;
+  warnings.push(...(layout.warnings ?? []));
+  const value: IAutoMovieCapturePlan = {
+    subject,
+    request,
+    times,
+    windows,
+    ...(playedCue === undefined ? {} : { playedCue }),
+    cells,
+    layout: layout.value,
   };
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

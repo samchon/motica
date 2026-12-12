@@ -19,6 +19,7 @@ import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanP
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan";
 import { prepareHumanFrameReader } from "./prepareHumanFrameReader";
 import { resolveHumanReferenceTarget } from "./resolveHumanReferenceTarget";
@@ -59,10 +60,10 @@ describe("resolveHumanReferenceTarget", () => {
       )(bones[AutoMovieEngineBoneIndex[frame.bone]]!).point;
     }
     function read(target: IAutoMovieMotionTargetPerson): IAutoMovieVector3 {
-      return prepareHumanFrameReader(
+      return requireMotionValue(prepareHumanFrameReader(
         context,
-        resolveHumanReferenceTarget(context, { target }),
-      )().at(0.5).position;
+        requireMotionValue(resolveHumanReferenceTarget(context, { target })),
+      )().at(0.5)).position;
     }
     const tangent: IAutoMovieHumanoidSurfaces.ITangent = { up: 0.03, out: 0.04 };
     const laid: IAutoMovieVector3 = world(

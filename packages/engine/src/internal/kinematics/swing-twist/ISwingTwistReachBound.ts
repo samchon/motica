@@ -5,6 +5,9 @@ export interface ISwingTwistReachBound {
   /**
    * The upper bound, degrees within [0, 180], of every swing the intervals
    * reach; 0 when none is reached.
+   *
+   * @minimum 0
+   * @maximum 180
    */
   most: number;
 

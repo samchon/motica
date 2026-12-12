@@ -58,8 +58,6 @@ describe("renderScaffoldWorkspace", (): void => {
         parse(renderScaffoldWorkspace({ type: "create", kind: "production" }, root)),
         expected,
       );
-      // The bare kind string is the same request.
-      assert.deepEqual(parse(renderScaffoldWorkspace("production", root)), expected);
     });
   });
 
@@ -74,7 +72,6 @@ describe("renderScaffoldWorkspace", (): void => {
         parse(renderScaffoldWorkspace({ type: "create", kind: "workspace" }, root)),
         expected,
       );
-      assert.deepEqual(parse(renderScaffoldWorkspace("workspace", root)), expected);
     });
   });
 
@@ -101,11 +98,6 @@ describe("renderScaffoldWorkspace", (): void => {
       };
       assert.deepEqual(
         parse(renderScaffoldWorkspace({ type: "complete", directory, source }, root)),
-        expected,
-      );
-      // An untagged request completes as well.
-      assert.deepEqual(
-        parse(renderScaffoldWorkspace({ directory, source }, root)),
         expected,
       );
     });

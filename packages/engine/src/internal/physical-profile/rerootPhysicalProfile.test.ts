@@ -11,10 +11,15 @@ describe("rerootPhysicalProfile", () => {
   it("inverts each joint on the path to the new root and mirrors its range", () => {
     const profile = chain();
     const [first, second, side] = profile.joints;
-    const rerooted = rerootPhysicalProfile(profile, "tip");
+    const outcome = rerootPhysicalProfile(profile, "tip");
+    assert(outcome.success);
+    const rerooted = outcome.value;
     const [a, b, c] = rerooted.joints;
     assert.equal(c, side);
-    for (const [inverted, original] of [[a!, first!], [b!, second!]] as const) {
+    for (const { inverted, original } of [
+      { inverted: a!, original: first! },
+      { inverted: b!, original: second! },
+    ]) {
       assert.equal(inverted.parent, original.child);
       assert.equal(inverted.child, original.parent);
       assert.equal(inverted.parentFrame, original.childFrame);
@@ -25,7 +30,12 @@ describe("rerootPhysicalProfile", () => {
   });
 
   it("refuses an unknown segment", () => {
-    assert.throws(() => rerootPhysicalProfile(chain(), "missing"), /Unknown physical reroot segment missing/);
+    const profile = chain();
+    const outcome = rerootPhysicalProfile(profile, "missing");
+    assert(!outcome.success);
+    assert.equal(outcome.value, profile);
+    assert.equal(outcome.errors[0]!.kind, "relationship");
+    assert.equal(outcome.errors[0]!.value, "missing");
   });
 });
 

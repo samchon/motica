@@ -19,7 +19,20 @@
  *
  * @evidence contracts/development/common.md#meaningful-documentation States the encoder, the exact filter, how each source and delivery was made, their clocks and how the logs were trimmed.
  */
-export const deliveryDecodeRecordings = {
+export const deliveryDecodeRecordings: Readonly<
+  Record<
+    | "deliveredOk"
+    | "deliveredBlack"
+    | "deliveredFrozen"
+    | "deliveredFade"
+    | "deliveredHold"
+    | "deliveredLong"
+    | "sourcePlain"
+    | "sourceFade"
+    | "sourceHold",
+    string
+  >
+> = {
   deliveredOk: [
     "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'ok.mp4':",
     "  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 16x16 [SAR 1:1 DAR 1:1], 8 kb/s, 10 fps, 10 tbr, 10240 tbn (default)",
@@ -233,4 +246,4 @@ export const deliveryDecodeRecordings = {
     "[Parsed_showinfo_0 @ 00000255e916cf80] n:  11 pts:     11 pts_time:1.1     duration:      1 duration_time:0.1     fmt:rgb24 cl:unspecified sar:1/1 s:16x16 i:P iskey:1 type:I ",
     "  Stream #0:0: Video: wrapped_avframe, yuv444p(tv, progressive), 16x16 [SAR 1:1 DAR 1:1], q=2-31, 200 kb/s, 10 fps, 10 tbn",
   ].join("\n"),
-} as const;
+};

@@ -4,6 +4,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -23,22 +25,22 @@ export function continuedPlane(
   entry: IAutoMovieMotionHumanEntryState,
   requested: IAutoMovieRigidTransform,
   duration: number,
-): IAutoMovieRigidTransform {
+): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
   const from: IAutoMovieMotionHumanEntryState.IFrom | undefined = entry.from;
   if (from === undefined)
-    throw entryRefusal("a sliding entry needs a preceding placed action");
+    return entryRefusal("a sliding entry needs a preceding placed action", entry.time, requested.position);
   if (from.offset + from.motion.end !== entry.time ||
     Math.min(from.motion.end, duration) < 2 * STEP)
-    throw clockRefusal("the sliding actions must meet at the preceding action's end with a pose-rate window on each side", duration);
+    return clockRefusal("the sliding actions must meet at the preceding action's end with a pose-rate window on each side", duration, entry.time, requested.position);
 
   const left: IAutoMovieMotionHumanEntryState.ISupport | undefined =
-    entry.supports.find(({ part }): boolean => part === "leftFoot");
+    entry.supports.find(({ part }: IAutoMovieMotionHumanEntryState.ISupport): boolean => part === "leftFoot");
   const right: IAutoMovieMotionHumanEntryState.ISupport | undefined =
-    entry.supports.find(({ part }): boolean => part === "rightFoot");
+    entry.supports.find(({ part }: IAutoMovieMotionHumanEntryState.ISupport): boolean => part === "rightFoot");
   if (entry.supports.length !== 2 || left?.kind !== "bear" || right?.kind !== "bear" ||
     left.support.kind !== "ground" || right.support.kind !== "ground" ||
     left.support.frame === undefined || right.support.frame === undefined)
-    throw entryRefusal("a sliding entry needs both soles bearing on a fixed inclined plane");
+    return entryRefusal("a sliding entry needs both soles bearing on a fixed inclined plane", entry.time, requested.position);
 
   const plane: IAutoMovieRigidTransform = left.support.frame;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -56,7 +58,7 @@ export function continuedPlane(
     );
     if (AutoMovieEngineVector3.dot(direction, normal) < Math.cos(REFINEMENT_RADIANS) ||
       Math.abs(separation) > AutoMovieEngineFilmTolerance.REFINEMENT)
-      throw planeRefusal("a sliding entry needs the same fixed bearing plane", frame);
+      return planeRefusal("a sliding entry needs the same fixed bearing plane", frame, entry.time, requested.position);
   }
-  return plane;
+  return { success: true, value: plane };
 }

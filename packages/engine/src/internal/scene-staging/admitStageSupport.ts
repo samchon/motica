@@ -3,7 +3,7 @@ import type {
   IAutoMovieSpace,
   IAutoMovieStageActor,
   IAutoMovieStageSupportWindow,
-  IAutoMovieStagedSetSuccess,
+  IAutoMovieStagedSet,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -19,7 +19,7 @@ export function admitStageSupport(
   actors: readonly IAutoMovieStageActor[],
   space: IAutoMovieSpace | undefined,
   out: IAutoMovieViolationCollector,
-): NonNullable<IAutoMovieStagedSetSuccess["supports"]> {
+): NonNullable<IAutoMovieStagedSet["supports"]> {
   const admitted: Array<IStageSupportAdmission> = [];
   if (
     !actors.some(

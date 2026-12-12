@@ -10,7 +10,7 @@ import { installedFixtureDraw } from "./installedFixtureDraw";
 export function createWashbasinArchetype(
   params: AutoMovieArchetypeWashbasin.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWashbasin.Affordance,
   AutoMovieArchetypeWashbasin.Dimension
 > {

@@ -2,8 +2,10 @@ import {
   IAutoMovieRenderTarget,
   IAutoMovieRenderTargetAsset,
   type IAutoMovieCompareRenderTarget,
+  type IAutoMovieConstraintError,
   type IAutoMovieEvaluateRenderBudget,
   type IAutoMovieRenderReport,
+  type IAutoMovieResult,
   type IAutoMovieSealRenderTarget,
 } from "@automovie/interface";
 
@@ -115,8 +117,8 @@ export namespace AutoMovieEngineRenderTarget {
    * fluid cost, and a report that said `within` would be the exact false
    * capability claim this evidence exists to prevent.
    *
-   * A budget limit that is negative or fractional is an authoring mistake and
-   * throws, rather than becoming a budget that can never be met.
+   * A negative budget limit or a contributor bound below one is returned as an
+   * authoring finding before an inventory verdict is produced.
    *
    * An `over` finding names somewhere the author can actually go. The limit is
    * compared against the inventory's own total, frame passes and all, but the
@@ -128,7 +130,7 @@ export namespace AutoMovieEngineRenderTarget {
    */
   export function evaluateAutoMovieRenderBudget(
     props: IAutoMovieEvaluateRenderBudget.IProps,
-  ): IAutoMovieRenderReport {
+  ): IAutoMovieResult<IAutoMovieRenderReport, IAutoMovieConstraintError, null> {
     return evaluateRenderBudgetInternal(props);
   }
 

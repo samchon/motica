@@ -50,6 +50,8 @@ export namespace IAutoMovieMotionHumanSwordParry {
      * Seconds the blades stay together after they meet, at least 0: a beat
      * leaves at once, a bind stays; as long as the stopped attack stays where
      * it was met when absent, none for a drill.
+     *
+     * @minimum 0
      */
     hold?: number;
   }

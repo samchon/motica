@@ -1,4 +1,5 @@
-import type { AutoMovieEngineMotionTrajectoryFailure } from "../../../motion/AutoMovieEngineMotionTrajectoryFailure";
+import type { IAutoMovieTrajectoryIntegrationError } from "@automovie/interface";
+
 import type { IMotionTrajectoryDenseStep } from "../sampling/IMotionTrajectoryDenseStep";
 
 /** A dense extension and the physical defect that admits or rejects it. */
@@ -15,7 +16,5 @@ export interface IMotionTrajectoryDenseResult {
    * Owned first failing physical probe; absent on acceptance or numeric
    * rejection.
    */
-  probe?: NonNullable<
-    AutoMovieEngineMotionTrajectoryFailure["rejection"]
-  >["probe"];
+  probe?: IAutoMovieTrajectoryIntegrationError.IProbe | undefined;
 }

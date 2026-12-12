@@ -1,16 +1,15 @@
+import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionHumanActionContext,
+  IAutoMovieQuaternion,
   IAutoMovieMotionHumanBend,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanRest,
 } from "@automovie/interface";
 
-import { IDENTITY } from "../reference-frames/IDENTITY";
 import { ZERO } from "../reference-frames/ZERO";
 import { REVERSED } from "./REVERSED";
 import { TOWARD_MINUS_X } from "./TOWARD_MINUS_X";
-import { TOWARD_X } from "./TOWARD_X";
 
 /**
  * One hand's rest goal on the performer's own body: the hand surface laid on
@@ -23,10 +22,9 @@ import { TOWARD_X } from "./TOWARD_X";
  * - `side`: no goal.
  * - `pocket`: the palm on the same side's front pocket region; the region's +Z
  *   runs down the thigh, so the fingers point down.
- * - `hip`: the palm on the side of the pelvis, raised from the hip region by
- *   half the hip-to-waist height, midway to the waist, fingers forward along
- *   the iliac crest (the right region's +X, the left's -X, the regions being
- *   mirrored), elbow out (akimbo).
+ * - `hip`: the palm on the hip region, the side of the pelvis facing out and
+ *   up over the iliac crest, fingers forward and turned down from the crest
+ *   by `drop`, thumb back round the waist, elbow out (akimbo).
  * - `crossed`: each palm on the front of the other upper arm, fingers round
  *   its outside, the right forearm over and in front of the left, at the
  *   place `AutoMovieMotionHumanBend.crossed` sets with both upper arms, stated on the chest so
@@ -42,20 +40,21 @@ import { TOWARD_X } from "./TOWARD_X";
  *   named `chinOnFists` place, the fists stacked.
  * - `elbowSupport`: the palm under the point of the other elbow, while that
  *   hand is at `chinRest`.
- * Parameter context: The action's context, whose body's measure places the
- * akimbo hand and whose quiet stance sets the crossed arms.
  * Parameter side: The hand.
  * Parameter place: The hand's place.
  * Parameter otherPlace: The other hand's place.
+ * Parameter drop: The akimbo hand's turn of its fingers down from forward,
+ * degrees: laid along the crest unturned, the thumb's base sinks past the
+ * skin into the pelvis.
  * Parameter crossed: The crossed arms' places, set once for both hands; given
  * when the hands are crossed.
  * Returns: The goal, or nothing for a hand left at its side.
  */
 export function restGoal(
-  context: IAutoMovieMotionHumanActionContext,
   side: AutoMovieHumanSide,
   place: IAutoMovieMotionHumanRest.Place,
   otherPlace: IAutoMovieMotionHumanRest.Place,
+  drop: number,
   crossed:
     | Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanBend.ICrossedArm>>
     | undefined,
@@ -75,31 +74,17 @@ export function restGoal(
         target: { type: "site", site: `pocketFront${suffix}` },
       };
     case "hip":
+      // The hip region faces out and up over the iliac crest, its +Z forward
+      // along it and its +X up on the right side and down on the left, the
+      // two regions mirroring each other. The fingers turn down from the
+      // crest by `drop` about the region's normal.
       return {
         effector: palm,
-        target: {
-          type: "offset",
-          of: { type: "site", site: `hip${suffix}` },
-          transform: {
-            position: {
-              x: 0,
-              y:
-                (context.body.measure.waistHeight -
-                  context.body.measure.hipHeight) /
-                2,
-              z: 0,
-            },
-            rotation: IDENTITY,
-          },
-          axes: "world",
-        },
+        target: { type: "site", site: `hip${suffix}` },
         align: "contact",
-        // The two hip regions mirror each other, so the turn that points the
-        // right fingers forward along the crest is the region's +X, the left's
-        // its -X.
         offset: {
           position: ZERO,
-          rotation: side === "right" ? TOWARD_X : TOWARD_MINUS_X,
+          rotation: ABOUT_NORMAL(side === "right" ? -drop : drop),
         },
       };
     case "crossed":
@@ -152,3 +137,10 @@ export function restGoal(
       };
   }
 }
+
+/**
+ * A turn about a contact frame's outward normal (+Y), right-handed, by
+ * degrees.
+ */
+const ABOUT_NORMAL: (degrees: number) => IAutoMovieQuaternion =
+  AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 });

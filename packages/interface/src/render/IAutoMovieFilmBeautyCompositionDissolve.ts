@@ -13,6 +13,11 @@ export interface IAutoMovieFilmBeautyCompositionDissolve<
   outgoing: Layer;
   /** Later layer whose contribution is alpha. */
   incoming: Layer;
-  /** Incoming contribution, in [0,1] after complementary-weight admission. */
+  /**
+   * Incoming contribution, in [0,1] after complementary-weight admission.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   alpha: number;
 }

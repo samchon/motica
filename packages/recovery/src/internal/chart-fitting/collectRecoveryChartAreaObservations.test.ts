@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieRecoveryChartAreaObservations } from "@automovie/interface";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 import { collectRecoveryChartAreaObservations } from "./collectRecoveryChartAreaObservations";
 
@@ -14,7 +15,7 @@ const triangle: IAutoMovieRecoveryChartAreaObservations.IInput = {
 };
 
 test("clips a physical triangle at the middle knot and integrates its area and centroid", (): void => {
-  const result = collectRecoveryChartAreaObservations(triangle);
+  const result = requireRecoveryValue(collectRecoveryChartAreaObservations(triangle));
   // The right child has half the altitude and base of the original 4 mm²
   // triangle. The left trapezoid covers the other 3 mm².
   assert.equal(result.sourceAreaMm2, 4);
@@ -42,12 +43,12 @@ test("clips a physical triangle at the middle knot and integrates its area and c
 });
 
 test("refuses the first child that would exceed the row budget and rejects reversed UV winding", (): void => {
-  assert.throws(
-    () => collectRecoveryChartAreaObservations({ ...triangle, maxObservations: 146 }),
-    /area-observation budget exhausted/,
-  );
-  assert.throws(
-    () => collectRecoveryChartAreaObservations({ ...triangle, triangles: [[0, 2, 1]] }),
-    /UV and physical source triangles/,
-  );
+  const limited = collectRecoveryChartAreaObservations({ ...triangle, maxObservations: 146 });
+  assert.equal(limited.success, false);
+  assert.match(limited.errors[0]!.reason, /area-observation budget exhausted/u);
+  assert.deepEqual([limited.value?.observations.length, limited.value?.integratedAreaMm2], [98, 3]);
+  const reversed = collectRecoveryChartAreaObservations({ ...triangle, triangles: [[0, 2, 1]] });
+  assert.equal(reversed.success, false);
+  assert.match(reversed.errors[0]!.reason, /UV and physical source triangles/u);
+  assert.equal(reversed.value, null);
 });

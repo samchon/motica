@@ -9,7 +9,7 @@ describe("restoreConstructionState", () => {
   const surface = (name: string): IAutoMovieSolidSurface => ({
     name,
     orientation: 1,
-    jet: (): IAutoMovieSolidSurface.IJet => ({ p: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] }),
+    jet: (): ReturnType<IAutoMovieSolidSurface["jet"]> => ({ success: true, value: { p: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] } }),
   });
   const cycle = (kind: IAutoMovieSolidCycle.ICycle["kind"]): IAutoMovieSolidCycle.ICycle => ({ kind, vertices: [0], chart: [[0, 0]], neighbours: [] });
   // The state after a failed node added face c, its chain, mesh rows and an inversion of face a.

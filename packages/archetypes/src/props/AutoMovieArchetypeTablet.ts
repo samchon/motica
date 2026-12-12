@@ -16,13 +16,13 @@ export namespace AutoMovieArchetypeTablet {
    *
    * @param params Optional scene ID and model. The ID defaults to `device`.
    * @param seed Numeric seed for an omitted model. Omit it for `wifi`.
-   * @returns The tablet slab and its rear `grip` and full-face `screen`.
-   * @throws {AutoMovieArchetypeRefusal} If the catalogue model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeTablet.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTablet.Affordance,
     AutoMovieArchetypeTablet.Dimension
   > {

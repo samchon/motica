@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp } from "@automovie/interface";
@@ -5,10 +6,10 @@ import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp } from "@automovie
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../../posture/AutoMovieMotionHumanPosture";
 import { upright } from "./upright";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
 
 describe("upright", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -44,7 +45,7 @@ describe("upright", () => {
       { at: { x: 0, y: 0, z: -0.35 }, yaw: 0, props: [tallRope] },
     );
 
-    const climbed = upright(climbCtx, climbCtx.params);
+    const climbed = requireMotionValue(upright(climbCtx, climbCtx.params));
     assert.equal(climbed.ends?.kind, "hanging");
     assert.equal(climbed.defaults.length, 6);
     assert.ok(climbed.end > 0);
@@ -55,11 +56,7 @@ describe("upright", () => {
       { kind: "climb" as const, rope: "rope", line: "line", rise: 0.8 },
       { at: { x: 0, y: 0, z: -0.35 }, yaw: 0, props: [shortRope] },
     );
-    assert.throws(
-      () => upright(shortCtx, shortCtx.params),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "rise",
-    );
+    assert.equal(readMotionFinding(upright(shortCtx, shortCtx.params)).axis, "rise");
   });
 
   test("plans an upright hand-over-hand descent ending standing and refuses non-positive speed", async () => {
@@ -70,7 +67,7 @@ describe("upright", () => {
       { kind: "climb" as const, rope: "rope", line: "line", rise: 0.8 },
       { at: { x: 0, y: 0, z: -0.35 }, yaw: 0, props: [tallRope] },
     );
-    const climbed = upright(climbCtx, climbCtx.params);
+    const climbed = requireMotionValue(upright(climbCtx, climbCtx.params));
     const endPose = AutoMovieMotionHumanPosture.prepareDisplay(body)(
       AutoMovieMotionHumanEvaluator.prepareRead(body, climbed)(climbed.end, []),
     );
@@ -86,20 +83,16 @@ describe("upright", () => {
         props: [tallRope],
       },
     );
-    const descended = upright(descendCtx, descendCtx.params);
+    const descended = requireMotionValue(upright(descendCtx, descendCtx.params));
     assert.equal(descended.ends?.kind, "standing");
     assert.equal(descended.defaults.length, 7);
 
-    assert.throws(
-      () =>
-        upright(descendCtx, {
+    const refused = readMotionFinding(upright(descendCtx, {
           kind: "descend",
           rope: "rope",
           line: "line",
           speed: 0,
-        }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "speed",
-    );
+    }));
+    assert.equal(refused.axis, "speed");
   });
 });

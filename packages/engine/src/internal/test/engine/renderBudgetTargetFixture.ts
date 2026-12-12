@@ -9,12 +9,13 @@ export function renderBudgetTargetFixture() {
       height: 720,
       pixelRatio: 1,
       shadows: true,
-      shadowType: "pcfSoft",
+      shadowType: "pcf",
       toneMapping: "acesFilmic",
       exposure: 1,
     },
     assets: [
       { path: "textures/stone.png", digest: `sha256:${"a".repeat(64)}` },
     ],
+    textureDigest: `sha256:${"b".repeat(64)}`,
   });
 }

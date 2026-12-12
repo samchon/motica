@@ -4,8 +4,10 @@ import type { IAutoMovieMotionHumanHand } from "@automovie/interface";
 
 import { prepare } from "./prepare";
 import type { IVoiceClock } from "./IVoiceClock";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import type { IHumanVoiceStrum } from "./IHumanVoiceStrum";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 const GUITAR: IAutoMovieMotionHumanHand.IVoiceInstrument = {
   type: "fretted",
@@ -31,18 +33,18 @@ function voice(
   };
 }
 
-function refusal(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === axis;
+function assertAxis(result: ReturnType<typeof prepare>, axis: string, message?: string): void {
+  assert.equal(readMotionFinding(result).axis, axis, message);
 }
 
 test("places each envelope on the action clock under its chord's beat", () => {
-  const windows = prepare(
+  const windows: ReadonlyMap<number, IHumanVoiceStrum> | undefined = requireMotionValue(prepare(
     voice([
       { time: 0, start: -0.25, end: 0.25 },
       { time: 1, start: 0.75, end: 1.5 },
     ]),
     CLOCK,
-  );
+  ));
   assert.deepEqual(
     [...(windows ?? [])],
     [
@@ -53,31 +55,30 @@ test("places each envelope on the action clock under its chord's beat", () => {
 });
 
 test("authors no envelope when no strum is given", () => {
-  assert.equal(prepare(voice(undefined), CLOCK), undefined);
-  assert.equal(prepare(voice([]), CLOCK), undefined);
+  assert.equal(requireMotionValue(prepare(voice(undefined), CLOCK)), undefined);
+  assert.equal(requireMotionValue(prepare(voice([]), CLOCK)), undefined);
 });
 
 test("refuses strums on an instrument that is not strummed", () => {
   const strums = [{ time: 0, start: -0.25, end: 0.25 }];
-  assert.throws(() => prepare(voice(strums, { instrument: { ...GUITAR, sound: "pluck" } }), CLOCK), refusal("strums"));
-  assert.throws(
-    () => prepare(voice(strums, { instrument: { type: "keys", prop: "piano", travel: 0.01 } }), CLOCK),
-    refusal("strums"),
+  assertAxis(prepare(voice(strums, { instrument: { ...GUITAR, sound: "pluck" } }), CLOCK), "strums");
+  assertAxis(
+    prepare(voice(strums, { instrument: { type: "keys", prop: "piano", travel: 0.01 } }), CLOCK),
+    "strums",
   );
 });
 
 test("refuses an envelope off a chord onset or sharing another's beat", () => {
-  assert.throws(() => prepare(voice([{ time: 0.25, start: 0, end: 0.5 }]), CLOCK), refusal("strums[0].time"));
-  assert.throws(
-    () =>
-      prepare(
+  assertAxis(prepare(voice([{ time: 0.25, start: 0, end: 0.5 }]), CLOCK), "strums[0].time");
+  assertAxis(
+    prepare(
         voice([
           { time: 0.5, start: 0.25, end: 0.75 },
           { time: 0.5, start: 0.3, end: 0.7 },
         ]),
         CLOCK,
       ),
-    refusal("strums[1].time"),
+    "strums[1].time",
   );
 });
 
@@ -88,9 +89,9 @@ test("keeps an envelope strictly inside the hands' movement window", () => {
     [0.25, 0.25],
     [-0.25, 3.5],
   ] as const)
-    assert.throws(() => prepare(voice([{ time: 0, start, end }]), CLOCK), refusal("strums[0]"), `${start} ${end}`);
+    assertAxis(prepare(voice([{ time: 0, start, end }]), CLOCK), "strums[0]", `${start} ${end}`);
   // Ending with the movement holds the strum when the hands stay, not when they leave.
   const last = [{ time: 1, start: 0.75, end: 3 }];
-  assert.deepEqual(prepare(voice(last), CLOCK)?.get(2), { index: 0, start: 1.75, end: 4 });
-  assert.throws(() => prepare(voice(last, { end: "end" }), CLOCK), refusal("strums[0]"));
+  assert.deepEqual(requireMotionValue(prepare(voice(last), CLOCK))?.get(2), { index: 0, start: 1.75, end: 4 });
+  assertAxis(prepare(voice(last, { end: "end" }), CLOCK), "strums[0]");
 });

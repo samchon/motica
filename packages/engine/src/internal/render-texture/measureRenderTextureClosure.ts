@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMaterial,
   IAutoMovieMeasureRenderTextureClosure,
   IAutoMovieRenderTextureCost,
   IAutoMovieRenderTextureResident,
   IAutoMovieRenderTextureSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { materialTextureSlots } from "../model-validation/materialTextureSlots";
@@ -21,8 +23,8 @@ import { textureBindingStateKey } from "./textureBindingStateKey";
 
 export function measureRenderTextureClosure(
   props: IAutoMovieMeasureRenderTextureClosure.IProps,
-): IAutoMovieRenderTextureCost[] {
-  const scopes: IAutoMovieRenderTextureResident[] = [
+): IAutoMovieResult<IAutoMovieRenderTextureCost[], IAutoMovieConstraintError> {
+  const candidates: IAutoMovieRenderTextureResident[] = [
     {
       owner: props.residency?.owner ?? "current",
       materials: [...props.materials],
@@ -35,13 +37,28 @@ export function measureRenderTextureClosure(
     },
     ...(props.residency?.residents ?? []),
   ];
-  const owners: Set<string> = new Set<string>();
-  for (const scope of scopes) {
-    if (owners.has(scope.owner))
-      throw new Error(
-        `Texture resident owner "${scope.owner}" must be unique.`,
-      );
-    owners.add(scope.owner);
+  const errors: IAutoMovieConstraintError[] = [];
+  function conflict(path: string, value: unknown, reason: string, fix: string): void {
+    errors.push({
+      domain: "constraint", kind: "type", severity: "error", path, value,
+      expected: "One consistent record per resident allocation", reason, fix,
+    });
+  }
+  const scopePaths: Map<string, string> = new Map();
+  const conflictedScopes: Set<string> = new Set();
+  const conflictedTextureOwners: Set<string> = new Set();
+  const conflictedVariants: Set<string> = new Set();
+  const scopes: IAutoMovieRenderTextureResident[] = [];
+  for (const [index, scope] of candidates.entries()) {
+    const path: string = index === 0 ? "$input" : `$input.residency.residents[${index - 1}]`;
+    if (scopePaths.has(scope.owner)) {
+      conflict(`${path}.owner`, scope.owner, `Texture resident owner "${scope.owner}" must be unique.`,
+        "Give each resident scope its own owner name.");
+      conflictedScopes.add(scope.owner);
+      continue;
+    }
+    scopePaths.set(scope.owner, path);
+    scopes.push(scope);
   }
   const multi: boolean = scopes.length > 1;
   const variants: Map<string, IMeasureRenderTextureClosureVariantsEntry> =
@@ -78,24 +95,34 @@ export function measureRenderTextureClosure(
     props.residency?.pmremRetained !== undefined;
   const blurOwners: Set<string> = new Set<string>();
   for (const scope of scopes) {
+    const path: string = scopePaths.get(scope.owner)!;
     const sources: Map<string, IAutoMovieRenderTextureSource> = new Map<
       string,
       IAutoMovieRenderTextureSource
     >();
-    for (const source of scope.sources) {
+    const sourcePaths: Map<string, string> = new Map();
+    const repeatedSources: Set<string> = new Set();
+    for (const [index, source] of scope.sources.entries()) {
       const previous: IAutoMovieRenderTextureSource | undefined = sources.get(
         source.asset,
       );
-      if (previous !== undefined && previous !== source)
-        throw new Error(
+      const sourcePath: string = `${path}.sources[${index}]`;
+      if (previous !== undefined && previous !== source) {
+        conflict(`${sourcePath}.asset`, source.asset,
           `Texture resident "${scope.owner}" repeats source asset "${source.asset}".`,
+          "Supply one decoded source fact record per asset in this resident.",
         );
+        repeatedSources.add(source.asset);
+        continue;
+      }
       sources.set(source.asset, source);
+      sourcePaths.set(source.asset, sourcePath);
     }
     function bind(
       asset: string,
       variant: string,
       source: IAutoMovieRenderTextureSource | undefined,
+      sourcePath: string,
       material?: string,
       explicitSampler: boolean = false,
     ): void {
@@ -105,7 +132,7 @@ export function measureRenderTextureClosure(
           : source.explicitMipmaps === true || source.generateMipmaps;
       const allocationKnown: boolean =
         source !== undefined &&
-        source.allocationStateKnown !== false &&
+        source.allocationStateKnown &&
         (source.samplerState !== null || explicitSampler) &&
         (!multi ||
           (source.sourceIdentity !== undefined &&
@@ -139,10 +166,14 @@ export function measureRenderTextureClosure(
         };
         variants.set(key, entry);
       } else {
-        if (entry.bytes !== null && bytes !== null && entry.bytes !== bytes)
-          throw new Error(
+        if (entry.bytes !== null && bytes !== null && entry.bytes !== bytes) {
+          conflict(sourcePath, { asset, firstBytes: entry.bytes, bytes },
             `Texture source "${asset}" has contradictory resident storage facts.`,
+            "Use the same observed storage facts for readers of one source identity.",
           );
+          entry.bytes = null;
+          entry.allocations = null;
+        }
         if (bytes === null) entry.bytes = null;
         if (!allocationKnown) entry.allocations = null;
       }
@@ -153,8 +184,12 @@ export function measureRenderTextureClosure(
     for (const material of scope.materials)
       for (const slot of materialTextureSlots(material)) {
         const asset: string = slot.reference.asset;
-        const source: IAutoMovieRenderTextureSource | undefined =
+        const declared: IAutoMovieRenderTextureSource | undefined =
           sources.get(asset);
+        const source: IAutoMovieRenderTextureSource | undefined =
+          repeatedSources.has(asset) && declared !== undefined
+            ? { ...declared, allocationStateKnown: false }
+            : declared;
         bind(
           asset,
           textureBindingStateKey(
@@ -164,6 +199,7 @@ export function measureRenderTextureClosure(
             source?.samplerState,
           ),
           source,
+          sourcePaths.get(asset) ?? `${path}.sources`,
           material.id,
           slot.reference.sampler !== undefined,
         );
@@ -176,24 +212,36 @@ export function measureRenderTextureClosure(
       for (const material of scope.materials) pbrMaterials.add(material.id);
     }
     if (scope.environment === null) continue;
-    const source: IAutoMovieRenderTextureSource | undefined =
+    const environmentPath: string = scope.environmentTexture === undefined
+      ? (sourcePaths.get(scope.environment) ?? `${path}.sources`)
+      : path === "$input" ? "$input.residency.environmentTexture" : `${path}.environmentTexture`;
+    let source: IAutoMovieRenderTextureSource | undefined =
       scope.environmentTexture ?? sources.get(scope.environment);
-    if (source !== undefined && source.asset !== scope.environment)
-      throw new Error(
+    if (source !== undefined && source.asset !== scope.environment) {
+      conflict(`${environmentPath}.asset`, source.asset,
         `Texture resident "${scope.owner}" has environment facts for a different asset.`,
+        "Supply facts for the environment asset referenced by this resident.",
       );
+      source = { ...source, allocationStateKnown: false };
+    } else if (scope.environmentTexture === undefined && source !== undefined && repeatedSources.has(scope.environment))
+      source = { ...source, allocationStateKnown: false };
     const environmentColorSpace: "srgb" | "linear-environment" =
       source?.environmentColorSpace ??
       (source?.format === "rgba8" ? "srgb" : "linear-environment");
+    // The host reports its sharp-background factory's sampling by a sampler
+    // or a native key. A null key leaves an inherited or mip-linear sampler
+    // uncertified; a known non-mip-linear sampler needs no factory key.
     const factoryReported: boolean =
-      source?.environmentSampler !== undefined ||
-      source?.environmentSamplerState !== undefined;
+      source !== undefined &&
+      (source.environmentSampler !== undefined ||
+        source.environmentSamplerState !== null);
     const factoryRequired: boolean =
       source?.sampler === undefined ||
       source.sampler.minFilter === "linearMipmapLinear";
     const factoryKnown: boolean =
-      source?.environmentSamplerState !== null &&
-      (factoryReported || !factoryRequired);
+      source === undefined ||
+      source.environmentSamplerState !== null ||
+      !factoryRequired;
     const bounded: IAutoMovieRenderTextureSource | undefined =
       source === undefined || factoryKnown
         ? source
@@ -207,6 +255,7 @@ export function measureRenderTextureClosure(
         source?.samplerState,
       ),
       bounded,
+      environmentPath,
     );
     if (factoryReported)
       bind(
@@ -218,6 +267,7 @@ export function measureRenderTextureClosure(
           source?.environmentSamplerState,
         ),
         bounded,
+        environmentPath,
       );
     const knownIdentity: boolean =
       !multi ||
@@ -229,14 +279,10 @@ export function measureRenderTextureClosure(
         : scope.owner;
     let rows: IAutoMovieRenderTextureCost[] | undefined =
       derivatives.get(derivativeKey);
-    const atlasBytes: number | null =
-      knownIdentity && source?.allocationStateKnown !== false
-        ? pmremBytes(source)
-        : null;
-    const cubeBytes: number | null =
-      knownIdentity && source?.allocationStateKnown !== false
-        ? backgroundBytes(source)
-        : null;
+    const allocated: boolean =
+      knownIdentity && (source === undefined || source.allocationStateKnown);
+    const atlasBytes: number | null = allocated ? pmremBytes(source) : null;
+    const cubeBytes: number | null = allocated ? backgroundBytes(source) : null;
     if (rows === undefined) {
       rows = [
         {
@@ -245,7 +291,7 @@ export function measureRenderTextureClosure(
           materials: [],
           residents: [],
           bytes: cubeBytes,
-          ...(!knownIdentity ? { allocations: null } : {}),
+          allocations: knownIdentity ? 1 : null,
         },
       ];
       derivatives.set(derivativeKey, rows);
@@ -254,10 +300,13 @@ export function measureRenderTextureClosure(
         rows[0]!.bytes !== null &&
         cubeBytes !== null &&
         rows[0]!.bytes !== cubeBytes
-      )
-        throw new Error(
+      ) {
+        conflict(environmentPath, { asset: scope.environment, firstBytes: rows[0]!.bytes, bytes: cubeBytes },
           `Environment texture "${scope.environment}" has contradictory background extents.`,
+          "Report the observed background dimensions of the shared environment texture.",
         );
+        rows[0]!.bytes = null;
+      }
       if (cubeBytes === null) rows[0]!.bytes = null;
       if (!knownIdentity) rows[0]!.allocations = null;
     }
@@ -283,7 +332,7 @@ export function measureRenderTextureClosure(
           materials: [],
           residents: [],
           bytes: atlasBytes,
-          ...(!knownIdentity ? { allocations: null } : {}),
+          allocations: knownIdentity ? 1 : null,
         };
         rows.push(output);
       } else {
@@ -291,10 +340,14 @@ export function measureRenderTextureClosure(
           output.bytes !== null &&
           atlasBytes !== null &&
           output.bytes !== atlasBytes
-        )
-          throw new Error(
+        ) {
+          conflict(environmentPath, { asset: scope.environment, firstBytes: output.bytes, bytes: atlasBytes },
             `Environment texture "${scope.environment}" has contradictory PMREM extents.`,
+            "Report the observed source dimensions for the shared PMREM texture.",
           );
+          output.bytes = null;
+          blurBytes = null;
+        }
         if (atlasBytes === null) output.bytes = null;
         if (!knownIdentity) output.allocations = null;
       }
@@ -313,11 +366,16 @@ export function measureRenderTextureClosure(
   }
   const runtimeOwners: Set<string> = new Set<string>();
   const builtinUses: Set<string> = new Set<string>();
-  for (const runtime of props.residency?.runtimeTextures ?? []) {
-    if (runtimeOwners.has(runtime.owner))
-      throw new Error(
+  for (const [index, runtime] of (props.residency?.runtimeTextures ?? []).entries()) {
+    const path: string = `$input.residency.runtimeTextures[${index}]`;
+    if (runtimeOwners.has(runtime.owner)) {
+      conflict(`${path}.owner`, runtime.owner,
         `Runtime texture owner "${runtime.owner}" must be unique.`,
+        "Name each independently owned runtime texture once.",
       );
+      conflictedTextureOwners.add(runtime.owner);
+      continue;
+    }
     runtimeOwners.add(runtime.owner);
     const source: Omit<IAutoMovieRenderTextureSource, "asset"> =
       runtime.texture;
@@ -337,7 +395,7 @@ export function measureRenderTextureClosure(
       source.format ?? null,
     ]);
     const allocationKnown: boolean =
-      source.allocationStateKnown !== false &&
+      source.allocationStateKnown &&
       source.samplerState !== null &&
       source.colorSpace !== undefined &&
       source.sourceIdentity !== undefined &&
@@ -364,10 +422,14 @@ export function measureRenderTextureClosure(
       };
       variants.set(key, entry);
     } else {
-      if (entry.bytes !== null && bytes !== null && entry.bytes !== bytes)
-        throw new Error(
+      if (entry.bytes !== null && bytes !== null && entry.bytes !== bytes) {
+        conflict(`${path}.texture`, { owner: runtime.owner, firstBytes: entry.bytes, bytes },
           `Runtime texture "${runtime.owner}" has contradictory resident storage facts.`,
+          "Report the same storage facts for every binding of this texture identity.",
         );
+        entry.bytes = null;
+        entry.allocations = null;
+      }
       if (bytes === null) entry.bytes = null;
       if (!allocationKnown) entry.allocations = null;
     }
@@ -389,7 +451,7 @@ export function measureRenderTextureClosure(
       runtimeOwners: Set<string>;
     }): {
       runtimeOwners: string[];
-      allocations?: null | undefined;
+      allocations: number | null;
       assets: string[];
       materials: string[];
       residents: string[];
@@ -405,16 +467,21 @@ export function measureRenderTextureClosure(
       materials: [...entry.materials].sort(compareCodeUnits),
       residents: [...entry.residents].sort(compareCodeUnits),
       bytes: entry.bytes,
-      ...(entry.allocations === null ? { allocations: null } : {}),
+      allocations: entry.allocations,
       runtimeOwners: [...entry.runtimeOwners].sort(compareCodeUnits),
     }),
   );
   const targetOwners: Set<string> = new Set<string>();
   const transmissionScopes: Set<string> = new Set<string>();
   const shadowRoles: Set<string> = new Set<string>();
-  for (const target of props.residency?.renderTargets ?? []) {
-    if (targetOwners.has(target.owner))
-      throw new Error(`Render target owner "${target.owner}" must be unique.`);
+  for (const [index, target] of (props.residency?.renderTargets ?? []).entries()) {
+    if (targetOwners.has(target.owner)) {
+      conflict(`$input.residency.renderTargets[${index}].owner`, target.owner,
+        `Render target owner "${target.owner}" must be unique.`,
+        "Name each independently owned render target once.");
+      conflictedVariants.add(`render-target:${target.owner}`);
+      continue;
+    }
     targetOwners.add(target.owner);
     if (target.transmissionScope !== undefined)
       transmissionScopes.add(target.transmissionScope);
@@ -433,8 +500,7 @@ export function measureRenderTextureClosure(
           ? "render-target"
           : "transmission-target",
       variant: `render-target:${target.owner}`,
-      allocations:
-        target.formats.length + (target.depthTexture === true ? 1 : 0),
+      allocations: target.formats.length + (target.depthTexture ? 1 : 0),
       materials: [],
       residents:
         target.transmissionScope === undefined
@@ -535,6 +601,7 @@ export function measureRenderTextureClosure(
       materials: [...pbrMaterials].sort(compareCodeUnits),
       residents: [...pbrOwners].sort(compareCodeUnits),
       bytes: 16 * 16 * 2 * 2,
+      allocations: 1,
     });
   if (blur)
     rows.push({
@@ -544,13 +611,19 @@ export function measureRenderTextureClosure(
       materials: [],
       residents: [...blurOwners].sort(compareCodeUnits),
       bytes: blurBytes,
+      allocations: 1,
     });
   const compositors: Set<string> = new Set<string>();
-  for (const compositor of props.residency?.displayCompositors ?? []) {
-    if (compositors.has(compositor.owner))
-      throw new Error(
+  for (const [index, compositor] of (props.residency?.displayCompositors ?? []).entries()) {
+    if (compositors.has(compositor.owner)) {
+      conflict(`$input.residency.displayCompositors[${index}].owner`, compositor.owner,
         `Display compositor owner "${compositor.owner}" must be unique.`,
+        "Name each independently owned display compositor once.",
       );
+      for (const role of ["incoming", "outgoing", "completed"])
+        conflictedVariants.add(`display-compositor:${compositor.owner}:${role}`);
+      continue;
+    }
     compositors.add(compositor.owner);
     const copyBytes: number | null = measureTextureStorage({
       ...compositor,
@@ -565,14 +638,23 @@ export function measureRenderTextureClosure(
         materials: [],
         residents: [],
         bytes: copyBytes,
+        allocations: 1,
       });
   }
-  for (const row of rows)
+  for (const row of rows) {
     row.residents = [...new Set(row.residents)].sort(compareCodeUnits);
-  return rows.sort(
+    if (row.residents.some((owner: string): boolean => conflictedScopes.has(owner)) ||
+      row.runtimeOwners?.some((owner: string): boolean => row.runtime === "data-texture" && conflictedTextureOwners.has(owner)) ||
+      ((row.runtime === "render-target" || row.runtime === "transmission-target" || row.runtime === "display-compositor") &&
+        conflictedVariants.has(row.variant))) {
+      row.bytes = null;
+      row.allocations = null;
+    }
+  }
+  rows.sort(
     (a: IAutoMovieRenderTextureCost, b: IAutoMovieRenderTextureCost): number =>
       compareCodeUnits(a.asset ?? "", b.asset ?? "") ||
-      compareCodeUnits(a.variant ?? "", b.variant ?? "") ||
+      compareCodeUnits(a.variant, b.variant) ||
       compareCodeUnits(
         JSON.stringify(a.residents),
         JSON.stringify(b.residents),
@@ -582,4 +664,7 @@ export function measureRenderTextureClosure(
         JSON.stringify(b.runtimeOwners ?? []),
       ),
   );
+  return errors.length === 0
+    ? { success: true, value: rows }
+    : { success: false, value: rows, errors };
 }

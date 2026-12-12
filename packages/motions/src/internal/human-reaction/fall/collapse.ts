@@ -1,9 +1,9 @@
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCollapse,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
@@ -13,9 +13,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanPhases,
 } from "../../../authoring/AutoMovieMotionHumanPhases";
@@ -25,9 +23,6 @@ import {
 import {
   AutoMovieMotionHumanVariation,
 } from "../../../authoring/AutoMovieMotionHumanVariation";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import type { CollapseInstant } from "./collapse/CollapseInstant";
 import { HANDS } from "./collapse/HANDS";
@@ -39,6 +34,7 @@ import { away } from "./collapse/away";
 import { braced } from "./collapse/braced";
 import { folded } from "./collapse/folded";
 import { route } from "./collapse/route";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * A collapse's act: the sag, the fall along the direction's route, the hold.
@@ -47,28 +43,24 @@ import { route } from "./collapse/route";
  *
  * @param context The authored direction, tone, side, target, sag and hold.
  * @returns The act.
- * @throws When the sag or the hold is negative.
+ * Refuses a negative sag or hold.
  */
 export function collapse(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCollapse.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const p: IAutoMovieMotionHumanCollapse.IParams = context.params;
   const direction: IAutoMovieMotionHumanCollapse.Direction =
     p.direction ?? "forward";
-  const sag: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "sag",
-    p.sag ?? 0,
-    0,
-    "s",
-  );
-  const hold: number = AutoMovieMotionHumanRefusal.Bound.least(
-    "hold",
-    p.hold ?? 1,
-    0,
-    "s",
-  );
-  const phases: IAutoMovieMotionHumanPhases<CollapseInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const sag: number = p.sag ?? 0;
+  const hold: number = p.hold ?? 1;
+  for (const [axis, duration] of [["sag", sag], ["hold", hold]] as const) {
+    const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(axis, duration, {
+      kind: "range", minimum: 0, maximum: null, unit: "s",
+    });
+    if (!admitted.success) return admitted;
+  }
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<CollapseInstant, "stroke">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       names: { knees: "stroke" },
       phases: [
         { name: "sagging", length: sag, event: false },
@@ -91,10 +83,15 @@ export function collapse(
         { name: "down", length: hold, still: true },
       ],
     });
-  const side: AutoMovieHumanSide = p.side ?? away(context);
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<CollapseInstant> = clock.value;
+  const directed: ReturnType<typeof away> = p.side === undefined
+    ? away(context) : { success: true, value: p.side };
+  if (!directed.success) return withContactWarnings(directed, clock);
+  const side: AutoMovieHumanSide = directed.value;
   const size: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: SIZE });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base:
       direction === "inPlace"
@@ -107,7 +104,7 @@ export function collapse(
     decisive: "knees",
     physical: true,
     physicalWindow: { start: 0, end: phases.time("down") },
-    accepts: AutoMovieMotionHumanCut.table({
+    accepts: defineHumanCuts({
       rows: [{ target: "any", window: "anytime", blend: "reflex" }],
     }),
     parts: [
@@ -134,5 +131,5 @@ export function collapse(
         ? [braced(context, phases, direction, side, size.value)]
         : []),
     ],
-  });
+  }), clock, directed);
 }

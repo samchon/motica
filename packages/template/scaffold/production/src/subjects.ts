@@ -7,12 +7,13 @@ import {
 import { films } from "./composition/films";
 
 /**
- * The registered films as the subjects the Inspector and capture draw.
+ * The registered films as the subjects the inspector and capture draw.
  *
- * A film with a human performance also exposes its motion verdicts.
+ * A film exposes verdicts and findings from its prepared human motion.
  */
 export const subjects: AutoMovieRenderDrawSubjects =
   AutoMovieRenderFilm.subjects(
     films,
     AutoMovieMotionHumanVerdictInspection.read,
+    AutoMovieMotionHumanVerdictInspection.readPreparedMotion,
   );

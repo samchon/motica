@@ -3,29 +3,37 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCleaning } from "../../props/AutoMovieArchetypeCleaning";
 import { CLEANING_BANDS } from "./CLEANING_BANDS";
 import { CLEANING_UNITS } from "./CLEANING_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** A thing a hand wipes or scrubs with: a cloth folded flat or a sponge. */
 export function createCleaningArchetype(
   params: AutoMovieArchetypeCleaning.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCleaning.Affordance,
   AutoMovieArchetypeCleaning.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCleaning.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeCleaning.Dimension>(
       "cleaning",
       CLEANING_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeCleaning.Kind = params.kind;
+  if (!Object.hasOwn(CLEANING_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, CLEANING_BANDS);
   const d: Record<AutoMovieArchetypeCleaning.Dimension, number> =
     draw.dimensions(CLEANING_BANDS[kind]);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCleaning.Affordance,
     AutoMovieArchetypeCleaning.Dimension
@@ -65,5 +73,5 @@ export function createCleaningArchetype(
     width: d.width,
     depth: d.length,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

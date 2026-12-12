@@ -1,7 +1,9 @@
 import { AutoMovieEngineKinematics } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -22,12 +24,11 @@ import { prepareJumpFlightSolve } from "./prepareJumpFlightSolve";
  * caught landing. Read from the plan's body, mass model, parameters, heights,
  * landing and endpoint states.
  * Parameter scope: What the plan solves the flight from.
- * Returns: The take-off centre, the caught landing, its endpoints and centre,
- * and the flight to it.
- * When the apex is not positive or does not clear a
- * raised landing (`jumpFlight`).
+ * Returns: The caught landing and its flight, or an apex finding.
  */
-export function jumpCapture(scope: IJumpCaptureScope): IJumpCaptureCapture {
+export function jumpCapture(
+  scope: IJumpCaptureScope,
+): IAutoMovieResult<IJumpCaptureCapture, IAutoMovieMotionError, null> {
   const {
     body,
     model,
@@ -49,9 +50,11 @@ export function jumpCapture(scope: IJumpCaptureScope): IJumpCaptureCapture {
     AutoMovieEngineKinematics.prepareResolveAutoMovieCenterOfMassPlace(model);
   const comT: IAutoMovieVector3 = centre(readMassBones(startState.pose));
   const comL: IAutoMovieVector3 = centre(readMassBones(endState.pose));
-  const solve: (comL: IAutoMovieVector3) => IJumpFlightFlight =
+  const solve: ReturnType<typeof prepareJumpFlightSolve> =
     prepareJumpFlightSolve(comT, context.params.apex, l, rise);
-  const flight: IJumpFlightFlight = solve(comL);
+  const provisional: IAutoMovieResult<IJumpFlightFlight, IAutoMovieMotionError, null> =
+    solve(comL);
+  if (!provisional.success) return provisional;
   // The landing's capture (Hof 2008, Hum Mov Sci 27:112; Pratt et al. 2006,
   // the capture point): the root touches down behind the footprints by the
   // flight's horizontal speed over the body's pendulum frequency, the one
@@ -72,13 +75,19 @@ export function jumpCapture(scope: IJumpCaptureScope): IJumpCaptureCapture {
       (comL.z - comT.z) * Math.cos((landingHeading * Math.PI) / 180),
   );
   const caught: IJumpLandingLanding = landing(
-    ahead / (flight.T + 1 / omega) / omega,
+    ahead / (provisional.value.T + 1 / omega) / omega,
   );
   const caughtEnds: IJumpEndpointsEnds = endpoints(caught.touched);
   const caughtCentre: IAutoMovieVector3 = centre(
     readMassBones(caughtEnds.end.pose),
   );
-  const { vy, T, launch, land }: IJumpFlightFlight = solve(caughtCentre);
+  const captured: IAutoMovieResult<IJumpFlightFlight, IAutoMovieMotionError, null> =
+    solve(caughtCentre);
+  if (!captured.success) return captured;
+  const { vy, T, launch, land }: IJumpFlightFlight = captured.value;
 
-  return { comT, caught, caughtEnds, caughtCentre, vy, T, launch, land };
+  return {
+    ...captured,
+    value: { comT, caught, caughtEnds, caughtCentre, vy, T, launch, land },
+  };
 }

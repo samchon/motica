@@ -1,6 +1,7 @@
-import type { IAutoMovieMeshSeparationQuery } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieMeshSeparationQuery, IAutoMovieResult } from "@automovie/interface";
 
-import { validateTriangleIndices } from "../mesh-topology/validateTriangleIndices";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { triangleIndicesFailure } from "../mesh-topology/triangleIndicesFailure";
 import { buildMeshSeparationQuery } from "./buildMeshSeparationQuery";
 
 /**
@@ -14,16 +15,33 @@ export function prepareMeshSeparationQuery(
   vertexCount: number,
   indices: readonly number[],
   representation: "source" | "float32" = "source",
-): (positions: readonly number[]) => IAutoMovieMeshSeparationQuery {
+): IAutoMovieResult<
+  (positions: readonly number[]) => IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null>,
+  IAutoMovieGeometryError,
+  null
+> {
   if (!Number.isSafeInteger(vertexCount) || vertexCount < 0)
-    throw new Error("Mesh separation needs a nonnegative vertex count.");
+    return refuseGeometry("mesh", "Mesh separation needs a nonnegative vertex count.", {
+      path: "$input.vertexCount",
+      value: vertexCount,
+    });
   const owned: number[] = indices.slice();
-  validateTriangleIndices(owned, vertexCount, "Mesh separation");
+  const failure = triangleIndicesFailure(owned, vertexCount, "Mesh separation");
+  if (failure !== null) return failure;
   if (owned.length === 0)
-    throw new Error("Mesh separation requires a nonempty resident surface.");
-  return (positions: readonly number[]): IAutoMovieMeshSeparationQuery => {
-    if (positions.length !== 3 * vertexCount)
-      throw new Error("Mesh separation needs the bound number of positions.");
-    return buildMeshSeparationQuery(positions, owned, representation);
+    return refuseGeometry("mesh", "Mesh separation requires a nonempty resident surface.", {
+      path: "$input.indices",
+      value: indices,
+    });
+  return {
+    success: true,
+    value(positions: readonly number[]): IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null> {
+      if (positions.length !== 3 * vertexCount)
+        return refuseGeometry("mesh", "Mesh separation needs the bound number of positions.", {
+          path: "$input.positions",
+          value: positions.length,
+        });
+      return buildMeshSeparationQuery(positions, owned, representation);
+    },
   };
 }

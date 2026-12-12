@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieLoftSectionFrame, IAutoMovieResult, IAutoMovieViewAxis, IAutoMovieViewAxisJet, IAutoMovieViewJointedPath } from "@automovie/interface";
+import type { IAutoMovieLoftSectionFrame, IAutoMovieViewAxis, IAutoMovieViewAxisJet, IAutoMovieViewJointedPath, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { create } from "./create";
@@ -18,7 +18,7 @@ void test("runs a turnless path straight from its first origin", (): void => {
 });
 
 void test("turns the tangent onto the next segment and ends at the last centre", (): void => {
-  const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> = prepare(
+  const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> = prepare(
     [
       [0, 0, 0],
       [10, 0, 0],
@@ -38,7 +38,7 @@ void test("turns the tangent onto the next segment and ends at the last centre",
 });
 
 void test("rotates the chart at the turn's middle at its peak angular rate", (): void => {
-  const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> = prepare(
+  const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> = prepare(
     [
       [0, 0, 0],
       [10, 0, 0],

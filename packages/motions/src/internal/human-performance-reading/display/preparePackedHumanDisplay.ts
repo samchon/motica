@@ -1,6 +1,8 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanSegment,
   IAutoMoviePose,
@@ -14,6 +16,7 @@ import type { IHumanPoseBones } from "../../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareReadAuthoredHumanDisplay } from "../../frame-composition/prepareReadAuthoredHumanDisplay";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import { refuseHumanMissing } from "../refuseHumanMissing";
 import type { IPackedHumanDisplay } from "./IPackedHumanDisplay";
 import type { IPackedHumanDisplayDemand } from "./IPackedHumanDisplayDemand";
@@ -38,7 +41,8 @@ export function preparePackedHumanDisplay(
   end: number,
   demand: IPackedHumanDisplayDemand,
   show: (subject: string) => Show | undefined = () => undefined,
-): IPackedHumanDisplay {
+): IAutoMovieResult<IPackedHumanDisplay, IAutoMovieMotionError, IPackedHumanDisplay | null> {
+  const errors: IAutoMovieMotionError[] = [];
   const { rate, start, frames, duration }: IPackedHumanDisplayDemand = demand;
   const offsets: readonly number[] =
     demand.offsets === undefined || demand.offsets.length === 0
@@ -87,15 +91,17 @@ export function preparePackedHumanDisplay(
 
   for (const row of demand.people) {
     const slot: number = findHumanPersonSlot(self, row.subject);
-    if (slot < 0)
-      throw refuseHumanMissing(
+    if (slot < 0) {
+      errors.push(toHumanMotionError(refuseHumanMissing(
         "performer",
         row.subject,
         self.people.map(
           (person: IAutoMovieMotionHumanSegment.IPerson): string =>
             person.performer.subject,
         ),
-      );
+      )));
+      continue;
+    }
     const person: IAutoMovieMotionHumanSegment.IPerson = self.people[slot]!;
     const { body }: IAutoMovieMotionHumanSegment.IPerson["performer"] =
       person.performer;
@@ -215,5 +221,8 @@ export function preparePackedHumanDisplay(
       values,
     });
   }
-  return { tracks, bytes };
+  const value: IPackedHumanDisplay = { tracks, bytes };
+  return errors.length === 0
+    ? { success: true, value }
+    : { success: false, value: tracks.length === 0 ? null : value, errors };
 }

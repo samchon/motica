@@ -37,6 +37,9 @@ export namespace IAutoMoviePlaybackSample {
      * rising linearly with output time; at the transition's end the sample has
      * no `blend`. It is the incoming shot's weight for a `crossDissolve`; a
      * `fade` weighs its shots as `IAutoMovieTransition` states.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
      */
     alpha: number;
 

@@ -1,7 +1,9 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTray } from "../../props/AutoMovieArchetypeTray";
 import type { ITrayConstructionDrawModel } from "./ITrayConstructionDrawModel";
@@ -11,6 +13,8 @@ import { TRAY_MODELS } from "./TRAY_MODELS";
 import { TRAY_UNITS } from "./TRAY_UNITS";
 import { TRAY_WALL } from "./TRAY_WALL";
 import type { TrayConstructionBuilder } from "./TrayConstructionBuilder";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Resolve a recorded carrier and build its common floor and walls.
@@ -19,13 +23,17 @@ export function drawTrayConstruction<Id extends AutoMovieArchetypeTray.Affordanc
   kind: AutoMovieArchetypeTray.Kind,
   params: Omit<AutoMovieArchetypeTray.IParams, "kind">,
   seed?: number,
-): ITrayConstructionDrawResult<Id> {
+): AutoMovieArchetype.IAdmission<ITrayConstructionDrawResult<Id>> {
+  if (!Object.hasOwn(TRAY_BANDS, kind))
+    return refuseArchetypeVariant("tray", "kind", kind, TRAY_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const session: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTray.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTray.Dimension>(
       "tray",
       TRAY_UNITS,
       seed,
       params,
+      errors,
     );
   const drawn: Partial<Record<AutoMovieArchetypeTray.Dimension, number>> =
     session.dimensions(TRAY_BANDS[kind]);
@@ -45,6 +53,7 @@ export function drawTrayConstruction<Id extends AutoMovieArchetypeTray.Affordanc
     height: read.height!,
     mass: read.mass!,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: TrayConstructionBuilder<Id | "inside"> = new AutoMovieArchetypeBuilder(
     {
       material: "composite",
@@ -106,5 +115,5 @@ export function drawTrayConstruction<Id extends AutoMovieArchetypeTray.Affordanc
     width: d.width - 2 * TRAY_WALL,
     depth: d.depth - 2 * TRAY_WALL,
   });
-  return { builder, d };
+  return { success: true, value: { builder, d } };
 }

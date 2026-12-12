@@ -1,11 +1,22 @@
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { AutoMovieEngineMotionSampling } from "../../../motion/AutoMovieEngineMotionSampling";
 
-/** A playback refusal of one axis with no feasible range. */
-export function playbackRefusal<Kind extends string>(
-  type: Kind,
+/** A finding about a named playback clock input. */
+export function playbackRefusal(
+  cause: AutoMovieEngineMotionSampling.PlaybackTimeFailure,
   axis: string,
   value: number,
+  expected: string,
   fix: string,
-): IAutoMovieEngineRefusal<Kind> {
-  return { success: false, type, axis, value, feasible: null, fix };
+): AutoMovieEngineMotionSampling.IPlaybackTimeError {
+  return {
+    domain: "constraint",
+    kind: cause === "scale" ? "range" : "temporal",
+    cause,
+    severity: "error",
+    path: `$input.${axis}`,
+    value,
+    expected,
+    reason: `The clock's ${axis} of ${value} does not admit ${expected}.`,
+    fix,
+  };
 }

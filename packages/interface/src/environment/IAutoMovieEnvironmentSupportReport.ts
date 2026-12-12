@@ -1,8 +1,11 @@
 import type { IAutoMovieBuiltEnvironment } from "../architecture/IAutoMovieBuiltEnvironment";
 import type { IAutoMovieStageSetPiece } from "../authoring/IAutoMovieStageSetPiece";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMoviePropSpec } from "../harness/IAutoMoviePropSpec";
 import type { IAutoMovieModel } from "../model/IAutoMovieModel";
 import type { IAutoMovieSpace } from "../scene/IAutoMovieSpace";
+import type { IAutoMovieSetPieceSupport } from "./IAutoMovieSetPieceSupport";
 import type { IAutoMovieWallMount } from "./IAutoMovieWallMount";
 
 /** Inputs of the scene-wide set-piece support report. */
@@ -52,4 +55,11 @@ export namespace IAutoMovieEnvironmentSupportReport {
     /** World height of the building's placement frame, in metres. */
     groundY: number;
   }
+
+  /** Independently measured support findings, or null for an invalid query. */
+  export type IResult<Fallback = IAutoMovieSetPieceSupport[] | null> = IAutoMovieResult<
+    IAutoMovieSetPieceSupport[],
+    IAutoMovieConstraintError,
+    Fallback
+  >;
 }

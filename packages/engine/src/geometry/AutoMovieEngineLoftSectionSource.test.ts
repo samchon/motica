@@ -1,5 +1,8 @@
+import { readGeometryRefusal } from "../internal/test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import { nclose, throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../internal/test/engine/geometry/requireLoftSample";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieLoftChain,
@@ -7,9 +10,10 @@ import type {
   IAutoMovieLoftSectionPhase,
   IAutoMovieLoftSectionSourceFamily,
   IAutoMovieLoftViewRead,
-  IAutoMovieResult,
   IAutoMovieViewConic,
   IAutoMovieViewSectionField,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -137,8 +141,7 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
           const phase = AutoMovieEngineLoftSection.phase(owner, station);
           const jet = AutoMovieEngineLoftSection.jet(owner, station);
           const label: string = `${mode} ${copy} ${station}`;
-          assert.ok(phase !== null && jet !== null, `${label} owned`);
-          if (phase === null || jet === null) continue;
+          assert.ok(phase.success && phase.value !== null && jet.success && jet.value !== null, `${label} owned`);
           assert.ok([-0.37, 0, 0.23, Math.PI / 2, 2.31, 2 * Math.PI].every(
               (phi: number): boolean => {
                 const want: IAutoMovieLoftSectionPhase = analytic(
@@ -146,8 +149,8 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
                   mode === "touch" ? 0.2 : 0,
                   mode === "touch" ? 0.1 : 0,
                 );
-                const got: IAutoMovieLoftSectionPhase = phase(phi);
-                const full = jet(phi);
+                const got: IAutoMovieLoftSectionPhase = requireLoftSample(phase, phi);
+                const full = requireLoftSample(jet, phi);
                 return (["p", "t", "tt"] satisfies ("p" | "t" | "tt")[]).every(
                   (key) =>
                     [0, 1].every(
@@ -205,8 +208,9 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
     };
     for (const family of [basis, native]) {
       const sectionSource = AutoMovieEngineLoftSectionSource.bind(layer, family);
-      assert.deepEqual(AutoMovieEngineLoftSectionSource.endpoint({ ...layer, sectionSource }, 2)!
-          .field, family, "bound finite endpoint family");
+      const endpoint = AutoMovieEngineLoftSectionSource.endpoint({ ...layer, sectionSource }, 2);
+      assert.ok(endpoint.success && endpoint.value !== null);
+      assert.deepEqual(endpoint.value.field, family, "bound finite endpoint family");
       assert.ok(sectionSource.field !== family &&
           sectionSource.snapshot !== sectionSource.field, "field and snapshot are independent copies");
     }
@@ -248,9 +252,9 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
         new Array<number>(4).fill(curvature),
       );
     });
-    const prepared: IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource> =
+    const prepared: IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource, IAutoMovieGeometryError, null> =
       AutoMovieEngineLoftPhaseSource.prepare([0, 1], curves);
-    if (!prepared.success) throw new Error(prepared.reason);
+    if (!prepared.success) throw new Error(readGeometryFailureReason(prepared));
     const station: IAutoMovieLoftPhaseSource.IStation =
       AutoMovieEngineLoftPhaseSource.station(prepared.value, 0.5, [0.5, 2]);
     const expected: number[][] = [
@@ -288,10 +292,7 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
         index === 0 ? { ...quarter, extents: [0, 8] } : quarter,
       ),
     };
-    assert.deepEqual(AutoMovieEngineLoftPhaseSource.prepare([0, 1], [brokenCurve, curves[1]!]), {
-        success: false,
-        reason: "native phase source has malformed quarter data",
-      }, "source refuses a zero half extent");
+    assert.deepEqual(readGeometryRefusal(AutoMovieEngineLoftPhaseSource.prepare([0, 1], [brokenCurve, curves[1]!])), "native phase source has malformed quarter data", "source refuses a zero half extent");
 
     for (const [q, change, reason] of [
       [2, undefined, "no in-domain coordinate"],
@@ -302,9 +303,9 @@ describe("AutoMovieEngineLoftSectionSource.bind", (): void => {
           reason,
         ), "station refuses " + q + " with change " + change);
 
-    const steep: IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource> =
+    const steep: IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource, IAutoMovieGeometryError, null> =
       AutoMovieEngineLoftPhaseSource.prepare([0, 0.5], curves);
-    if (!steep.success) throw new Error(steep.reason);
+    if (!steep.success) throw new Error(readGeometryFailureReason(steep));
     assert.ok(throwsError(
         () =>
           AutoMovieEngineLoftPhaseSource.station(steep.value, 0.25, [

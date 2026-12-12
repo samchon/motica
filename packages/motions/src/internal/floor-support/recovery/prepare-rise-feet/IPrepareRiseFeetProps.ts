@@ -28,6 +28,8 @@ export type IPrepareRiseFeetProps = {
 
   /**
    * Positive seconds of each swing.
+   *
+   * @exclusiveMinimum 0
    */
   draw: number;
 

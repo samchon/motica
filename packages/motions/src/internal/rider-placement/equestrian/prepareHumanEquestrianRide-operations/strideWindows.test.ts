@@ -1,11 +1,9 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieScheduleCue } from "@automovie/interface";
 
 import { humanFixtureBody } from "../../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
 import type { Context } from "./Context";
 import { strideWindows } from "./strideWindows";
 
@@ -15,8 +13,10 @@ describe("strideWindows", async () => {
   function rideContext(tracks: Readonly<Record<string, readonly number[]>>): Context {
     return {
       ...motionActionContext(body, { on: "horse", duration: 4 }, { offset: 10 }),
-      cue: (name: string): IAutoMovieScheduleCue[] =>
-        (tracks[name] ?? []).map((time) => ({ name, time })),
+      cue: (name: string): ReturnType<Context["cue"]> => ({
+        success: true,
+        value: (tracks[name] ?? []).map((time) => ({ name, time })),
+      }),
     };
   }
 
@@ -25,7 +25,7 @@ describe("strideWindows", async () => {
       canterTrack: [12, 13, 14],
       trotTrack: [10, 11, 12],
     });
-    const windows = strideWindows(
+    const result = strideWindows(
       context,
       {
         type: "sequence",
@@ -36,6 +36,8 @@ describe("strideWindows", async () => {
       },
       4,
     );
+    assert(result.success);
+    const windows = result.value;
 
     assert.equal(windows.length, 2);
     assert.deepEqual(windows[0]!.times, [0, 1, 2]);
@@ -43,7 +45,7 @@ describe("strideWindows", async () => {
     assert.deepEqual(windows[1]!.times, [2, 3, 4]);
     assert.equal(windows[1]!.gait, "canter");
     assert.ok(nclose(windows[0]!.phaseAt(0.5), 0.5, 1e-12));
-    assert.equal(strideWindows(context, undefined, 4).length, 0);
+    assert.deepEqual(strideWindows(context, undefined, 4), { success: true, value: [] });
   });
 
   test("refuses empty sequences, tracks outside the ride, and overlapping touchdown windows", () => {
@@ -53,19 +55,15 @@ describe("strideWindows", async () => {
       outside: [15, 16],
     });
 
-    assert.throws(
-      () => strideWindows(context, { type: "sequence", tracks: [] }, 4),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "equestrian.stride",
-    );
-    assert.throws(
-      () => strideWindows(context, { type: "track", cue: "outside", gait: "walk" }, 4),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "equestrian.stride.cue",
-    );
-    assert.throws(
-      () =>
-        strideWindows(
+    const empty = strideWindows(context, { type: "sequence", tracks: [] }, 4);
+    assert(!empty.success);
+    assert.equal(empty.value, null);
+    assert.equal(empty.errors[0]?.axis, "equestrian.stride");
+    const outside = strideWindows(context, { type: "track", cue: "outside", gait: "walk" }, 4);
+    assert(!outside.success);
+    assert.equal(outside.value, null);
+    assert.equal(outside.errors[0]?.axis, "equestrian.stride.cue");
+    const overlapping = strideWindows(
           context,
           {
             type: "sequence",
@@ -75,9 +73,9 @@ describe("strideWindows", async () => {
             ],
           },
           4,
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "equestrian.stride",
     );
+    assert(!overlapping.success);
+    assert.equal(overlapping.value, null);
+    assert.equal(overlapping.errors[0]?.axis, "equestrian.stride");
   });
 });

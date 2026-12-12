@@ -6,6 +6,7 @@ import type {
 import { motionHumanVariation } from "../../seeded-variation/motionHumanVariation";
 import { resolve as humanSkillResolve } from "../../striking-timing/human-skill/resolve";
 import { series as humanSkillSeries } from "../../striking-timing/human-skill/series";
+import { requireMotionValue } from "./requireMotionValue";
 
 /**
  * Build the variation source of one action instance from real seeded streams,
@@ -29,7 +30,7 @@ export function motionVariationSource(
     { type: "continuous", p: props.skill ?? 0 },
     props.seed ?? "film",
   );
-  return motionHumanVariation(
+  return requireMotionValue(motionHumanVariation(
     {
       skill,
       series: (channel: string) => ({
@@ -43,5 +44,5 @@ export function motionVariationSource(
       }),
     },
     { variation: props.variation ?? 1 },
-  )!;
+  ))!;
 }

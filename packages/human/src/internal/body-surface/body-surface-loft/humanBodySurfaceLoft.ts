@@ -1,8 +1,10 @@
 import {
-  AutoMovieEngineLoftSection,
+  AutoMovieEngineLoftChain,
   AutoMovieEngineLoftStations,
 } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanSurfaceBoundary,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieLoftChain,
@@ -14,6 +16,7 @@ import { humanBodyAperturesDetail } from "../../root-attachment/body-apertures/h
 import { humanBodyAperturesRefine } from "../../root-attachment/body-apertures/humanBodyAperturesRefine";
 import { humanBodySurfacePhasesInheritedPhases } from "../body-surface-phases/humanBodySurfacePhasesInheritedPhases";
 import { humanBodySurfacePhasesOwnPhases } from "../body-surface-phases/humanBodySurfacePhasesOwnPhases";
+import { humanBodySurfacePolePoint } from "../body-surface-poles/humanBodySurfacePolePoint";
 import { humanBodySurfacePolesBoundary } from "../body-surface-poles/humanBodySurfacePolesBoundary";
 import { humanBodySurfacePolesCells } from "../body-surface-poles/humanBodySurfacePolesCells";
 import { humanBodySurfacePolesDomeBase } from "../body-surface-poles/humanBodySurfacePolesDomeBase";
@@ -22,7 +25,8 @@ import { humanBodySurfacePolesZipped } from "../body-surface-poles/humanBodySurf
 import { humanBodySurfaceReadCapHeight } from "../body-surface-read/humanBodySurfaceReadCapHeight";
 import { humanBodySurfaceReadEndHeight } from "../body-surface-read/humanBodySurfaceReadEndHeight";
 import { humanBodySurfaceReadInterval } from "../body-surface-read/humanBodySurfaceReadInterval";
-import { humanBodySurfaceReadRingVertices } from "../body-surface-read/humanBodySurfaceReadRingVertices";
+import { humanBodySurfaceWriteRing } from "../body-surface-read/humanBodySurfaceWriteRing";
+import { humanBodySurfacePositiveEnd } from "./humanBodySurfacePositiveEnd";
 
 /**
  * Loft one chain between its resolved bottom and top boundaries.
@@ -45,8 +49,12 @@ export function humanBodySurfaceLoft(
   context: IAutoMovieHumanSurfaceContext,
   target: IAutoMovieLoftChain,
   domes: AutoMovieHumanBodySurfacePoles.DomeNormals,
-): void {
-  const phases: number[] = humanBodySurfacePhasesOwnPhases(context, target);
+  chosen: ReturnType<typeof humanBodySurfacePhasesOwnPhases> =
+    humanBodySurfacePhasesOwnPhases(context, target),
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  if (!chosen.success) return chosen;
+  const phases: number[] = chosen.value;
+  const warnings: IAutoMovieGeometryError[] = [...(chosen.warnings ?? [])];
   const bottom: IAutoMovieHumanSurfaceBoundary =
     humanBodySurfacePolesBoundary(context, target, "bottom");
   const top: IAutoMovieHumanSurfaceBoundary =
@@ -59,93 +67,100 @@ export function humanBodySurfaceLoft(
       : null;
   const topTip: number | null =
     top.kind === "pole" ? humanBodySurfaceReadCapHeight(target, "top") : null;
-  const bottomY: number =
-    bottomTip ??
-    (bottom.kind === "pole"
+  const low: ReturnType<typeof humanBodySurfacePolesDomeBase> | undefined =
+    bottom.kind === "pole" && bottomTip === null
       ? humanBodySurfacePolesDomeBase(context, target, "bottom")
-      : null) ??
-    humanBodySurfaceReadEndHeight(target, "bottom");
-  const topY: number =
-    topTip ??
-    (top.kind === "pole"
+      : undefined;
+  if (low?.warnings !== undefined) warnings.push(...low.warnings);
+  if (low?.success === false) return { ...low, warnings };
+  const bottomY: number = bottomTip ?? low?.value ?? humanBodySurfaceReadEndHeight(target, "bottom");
+  const high: ReturnType<typeof humanBodySurfacePolesDomeBase> | undefined =
+    top.kind === "pole" && topTip === null
       ? humanBodySurfacePolesDomeBase(context, target, "top")
-      : null) ??
-    humanBodySurfaceReadEndHeight(target, "top");
-  // Bisection stations, refined where the rings pass near an opening. A
-  // A legacy zero end can be omitted. A source-owned positive principal
-  // section is already inside its true pole and must remain in the loft.
-  const bisected: number[] = humanBodyAperturesDetail(
-    context.details,
-    target,
-    humanBodyAperturesRefine(
-      context.apertures,
-      target,
-      AutoMovieEngineLoftStations.bisect(
-        target,
-        bottomY,
-        topY,
-        context.tolerance,
-      ),
-      phases,
-    ),
-    phases,
-  );
-  const heights: number[] = bisected.filter(
-    (station: number, index: number): boolean => {
-      if (station === bottomTip || station === topTip) return false;
-      if (
-        index === 0 &&
-        bottom.kind === "pole" &&
-        bottomTip === null &&
-        (target.pole?.end === "bottom" ||
-          target.opposite?.end === "bottom") &&
-        !positiveEnd(target, "bottom")
-      )
-        return false;
-      if (
-        index === bisected.length - 1 &&
-        top.kind === "pole" &&
-        topTip === null &&
-        (target.pole?.end === "top" || target.opposite?.end === "top") &&
-        !positiveEnd(target, "top")
-      )
-        return false;
-      return true;
-    },
-  );
+      : undefined;
+  if (high?.warnings !== undefined) warnings.push(...high.warnings);
+  if (high?.success === false) return { ...high, warnings };
+  const topY: number = topTip ?? high?.value ?? humanBodySurfaceReadEndHeight(target, "top");
+  const stations: ReturnType<typeof AutoMovieEngineLoftStations.bisect> =
+    AutoMovieEngineLoftStations.bisect(target, bottomY, topY, context.tolerance);
+  if (stations.warnings !== undefined) warnings.push(...stations.warnings);
+  if (!stations.success) return { ...stations, warnings };
+  const refined: ReturnType<typeof humanBodyAperturesRefine> =
+    humanBodyAperturesRefine(context.apertures, target, stations.value, phases);
+  if (refined.warnings !== undefined) warnings.push(...refined.warnings);
+  if (!refined.success) return { ...refined, warnings };
+  const detailed: ReturnType<typeof humanBodyAperturesDetail> =
+    humanBodyAperturesDetail(context.details, target, refined.value, phases);
+  if (detailed.warnings !== undefined) warnings.push(...detailed.warnings);
+  if (!detailed.success) return { ...detailed, warnings };
 
-  // Ring and phase set at each station. Ends come from their boundaries
-  // when inherited or owned, and are generated here when the end is a
-  // pole.
+  // Omit zero tips, retaining every positive principal section.
+  const heights: number[] = [];
+  for (const [index, station] of detailed.value.entries()) {
+    if (station === bottomTip || station === topTip) continue;
+    if (index === 0 && bottom.kind === "pole" && bottomTip === null &&
+        (target.pole?.end === "bottom" || target.opposite?.end === "bottom")) {
+      const section: ReturnType<typeof humanBodySurfacePositiveEnd> = humanBodySurfacePositiveEnd(target, "bottom");
+      if (section.warnings !== undefined) warnings.push(...section.warnings);
+      if (!section.success) return { ...section, warnings };
+      if (!section.value) continue;
+    }
+    if (index === detailed.value.length - 1 && top.kind === "pole" && topTip === null &&
+        (target.pole?.end === "top" || target.opposite?.end === "top")) {
+      const section: ReturnType<typeof humanBodySurfacePositiveEnd> = humanBodySurfacePositiveEnd(target, "top");
+      if (section.warnings !== undefined) warnings.push(...section.warnings);
+      if (!section.success) return { ...section, warnings };
+      if (!section.value) continue;
+    }
+    heights.push(station);
+  }
+
+  // Resolve every ring before writing vertices. A refused station must not
+  // leave unconnected coordinates or change the numbering of later chains.
   const ringPhases: (readonly number[])[] = [];
-  const rings: number[][] = heights.map((y: number, k: number): number[] => {
+  const emit: (() => number[])[] = [];
+  for (const [k, y] of heights.entries()) {
     const end: IAutoMovieHumanSurfaceBoundary | undefined =
       k === 0 ? bottom : k === heights.length - 1 ? top : undefined;
-    if (
-      end !== undefined &&
-      (end.kind === "own" || end.kind === "inherited")
-    ) {
-      ringPhases.push(
-        end.kind === "inherited"
-          ? humanBodySurfacePhasesInheritedPhases(
-              context,
-              target,
-              y,
-              end.ring,
-            )
-          : phases,
-      );
-      return end.ring;
+    if (end?.kind === "own" || end?.kind === "inherited") {
+      if (end.kind === "inherited") {
+        const inherited: ReturnType<typeof humanBodySurfacePhasesInheritedPhases> =
+          humanBodySurfacePhasesInheritedPhases(context, target, y, end.ring);
+        if (inherited.warnings !== undefined) warnings.push(...inherited.warnings);
+        if (!inherited.success) return { ...inherited, warnings };
+        ringPhases.push(inherited.value);
+      } else ringPhases.push(phases);
+      emit.push((): number[] => end.ring);
+      continue;
     }
-
+    const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> =
+      AutoMovieEngineLoftChain.ring(target, y, phases);
+    if (ring.warnings !== undefined) warnings.push(...ring.warnings);
+    if (!ring.success) return { ...ring, warnings };
     ringPhases.push(phases);
-    return humanBodySurfaceReadRingVertices(
-      context,
-      target,
-      y,
-      phases,
+    emit.push((): number[] => humanBodySurfaceWriteRing(context, target, y, phases, ring.value));
+  }
+  function wound(end: "bottom" | "top"): boolean {
+    return (
+      (target.pole?.end === end || target.opposite?.end === end) &&
+      (context.roots.get(target.name) ?? []).some(
+        (r: IAutoMovieHumanSurfaceContext.IRootsEntryItem): boolean => r.appendage?.winding !== undefined,
+      )
     );
-  });
+  }
+  const base: ReturnType<typeof humanBodySurfacePolePoint> | undefined =
+    bottom.kind === "pole" && !wound("bottom")
+      ? humanBodySurfacePolePoint(context, target, "bottom")
+      : undefined;
+  if (base?.warnings !== undefined) warnings.push(...base.warnings);
+  if (base?.success === false) return { ...base, warnings };
+  const crown: ReturnType<typeof humanBodySurfacePolePoint> | undefined =
+    top.kind === "pole" && !wound("top")
+      ? humanBodySurfacePolePoint(context, target, "top")
+      : undefined;
+  if (crown?.warnings !== undefined) warnings.push(...crown.warnings);
+  if (crown?.success === false) return { ...crown, warnings };
+  const rings: number[][] = emit.map((write: () => number[]): number[] => write());
 
   // Bands between consecutive stations, grouped by principal interval.
   for (let k: number = 0; k + 1 < heights.length; k++) {
@@ -181,23 +196,16 @@ export function humanBodySurfaceLoft(
   // Poles close the ends that no event owns, but for a pole a root winds
   // round, whose cells the root left out; an appendage keeps its root
   // ring for its strip.
-  function wound(end: "bottom" | "top"): boolean {
-    return (
-      (target.pole?.end === end || target.opposite?.end === end) &&
-      (context.roots.get(target.name) ?? []).some(
-        (r): boolean => r.appendage?.winding !== undefined,
-      )
-    );
-  }
-  if (bottom.kind === "pole" && !wound("bottom"))
-    humanBodySurfacePolesPole(context, target, "bottom", rings[0]!, domes);
-  if (top.kind === "pole" && !wound("top"))
+  if (base !== undefined)
+    humanBodySurfacePolesPole(context, target, "bottom", rings[0]!, domes, base.value);
+  if (crown !== undefined)
     humanBodySurfacePolesPole(
       context,
       target,
       "top",
       rings[rings.length - 1]!,
       domes,
+      crown.value,
     );
   if (bottom.kind === "root")
     context.ends.set(target.name, {
@@ -209,29 +217,5 @@ export function humanBodySurfaceLoft(
       ring: rings[rings.length - 1]!,
       phases: ringPhases[ringPhases.length - 1]!,
     });
-}
-
-/**
- * Read the actual explicit regular section, independently of physical station
- * jets. Native conic principal sections have distinct cardinal values.
- * Genuine legacy absence keeps its previous endpoint policy; no retained
- * source domain is bypassed to replay an unavailable cap.
- */
-function positiveEnd(
-  target: IAutoMovieLoftChain,
-  end: "bottom" | "top",
-): boolean {
-  const source: ReturnType<typeof AutoMovieEngineLoftSection.phase> =
-    AutoMovieEngineLoftSection.phase(
-      target,
-      humanBodySurfaceReadEndHeight(target, end),
-    );
-  if (source === null) return false;
-  const first: readonly number[] = source(0).p;
-  return [Math.PI / 2, Math.PI, (3 * Math.PI) / 2].some(
-    (phase: number): boolean =>
-      source(phase).p.some(
-        (value: number, axis: number): boolean => value !== first[axis],
-      ),
-  );
+  return { success: true, value: null, warnings };
 }

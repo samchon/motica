@@ -41,6 +41,29 @@ describe("sparse quadratic program", () => {
     solved(solve(data), [2], -8);
   });
 
+  test("scales a changed linear term by the kept equilibration and solves as a fresh preparation does", () => {
+    const pattern = {
+      hessian: { rows: 2, columns: 2, start: [0, 1, 3], index: [0, 0, 1], value: [4, 1, 2] },
+      constraints: { rows: 3, columns: 2, start: [0, 2, 4], index: [0, 1, 0, 2], value: [1, 1, 1, 1] },
+    };
+    const reused = prepareSparseQuadratic(pattern).solve;
+    // A penalty raise rewrites only q, as an epigraph cost does, on one
+    // linearisation's bounds; each answer is the fresh preparation's.
+    for (const linear of [[1, 1], [10, -3], [3, 4], [-0.5, 2], [1, 1]]) {
+      const problem = {
+        ...pattern,
+        linear,
+        lower: [-Infinity, -2, -1],
+        upper: [1, 0.9, 0.65],
+      };
+      const got = reused(problem);
+      const fresh = prepareSparseQuadratic(pattern).solve(problem);
+      assert.ok(got.success && fresh.success, JSON.stringify([got, fresh]));
+      assert.ok(fresh.value.type === "solved");
+      solved(got, fresh.value.x, fresh.value.cost);
+    }
+  });
+
   test("updates a coupled Hessian and recovers after both refusal statuses", () => {
     const data = {
       hessian: { rows: 2, columns: 2, start: [0, 1, 3], index: [0, 0, 1], value: [4, 1, 2] },
@@ -56,16 +79,24 @@ describe("sparse quadratic program", () => {
     data.upper[2] = 0.9;
     solved(solve(data), [0.25, 0.75], 1.875);
     data.upper[2] = 0.65;
-    assert.deepEqual(solve({ ...data, upper: [1, 0.4, 0.4] }), { success: false, type: "infeasible" });
+    const infeasible = solve({ ...data, upper: [1, 0.4, 0.4] });
+    assert.ok(!infeasible.success);
+    assert.equal(infeasible.value, null);
+    assert.equal(infeasible.errors[0]?.quadraticStatus, "infeasible");
+    assert.equal(infeasible.errors[0]?.kind, "range");
 
     // Along (-t,t) the rank-one Hessian vanishes and the objective is -2*t.
-    assert.deepEqual(solve({
+    const unbounded = solve({
       ...data,
       hessian: { ...data.hessian, value: [1, 1, 1] },
       linear: [1, -1],
       lower: [-Infinity, -Infinity, -Infinity],
       upper: [1, 1, Infinity],
-    }), { success: false, type: "unbounded" });
+    });
+    assert.ok(!unbounded.success);
+    assert.equal(unbounded.value, null);
+    assert.equal(unbounded.errors[0]?.quadraticStatus, "unbounded");
+    assert.equal(unbounded.errors[0]?.kind, "range");
     solved(solve({
       ...data,
       hessian: { ...data.hessian, value: [2, 0, 2] },
@@ -120,23 +151,28 @@ describe("sparse quadratic program", () => {
       const fresh = prepareSparseQuadratic(pattern).solve(problem);
       assert.equal(got.success, fresh.success);
       if (got.success && fresh.success) {
-        assert.ok(Object.is(got.cost, fresh.cost), `cost mismatch: ${got.cost} vs ${fresh.cost}`);
-        assert.equal(got.x.length, fresh.x.length);
-        for (let i: number = 0; i < got.x.length; ++i)
-          assert.ok(Object.is(got.x[i], fresh.x[i]), `x[${i}] mismatch`);
+        assert.ok(got.value.type === "solved" && fresh.value.type === "solved");
+        assert.ok(Object.is(got.value.cost, fresh.value.cost), `cost mismatch: ${got.value.cost} vs ${fresh.value.cost}`);
+        assert.equal(got.value.x.length, fresh.value.x.length);
+        for (let i: number = 0; i < got.value.x.length; ++i)
+          assert.ok(Object.is(got.value.x[i], fresh.value.x[i]), `x[${i}] mismatch`);
       } else if (!got.success && !fresh.success) {
-        assert.equal(got.type, fresh.type);
+        assert.equal(got.value, null);
+        assert.equal(fresh.value, null);
+        assert.equal(got.errors[0]?.quadraticStatus, fresh.errors[0]?.quadraticStatus);
       }
     }
   });
 });
 
 function solved(
-  value: AutoMovieEngineSparseQuadratic.ISolved | AutoMovieEngineSparseQuadratic.IRefused,
+  result: AutoMovieEngineSparseQuadratic.IResult,
   expected: readonly number[],
   cost: number,
 ): void {
-  assert.ok(value.success, JSON.stringify(value));
+  assert.ok(result.success, JSON.stringify(result));
+  const value = result.value;
+  assert.ok(value.type === "solved");
   assert.equal(value.x.length, expected.length);
   expected.forEach((entry, i) => assert.ok(Math.abs(value.x[i]! - entry) < 1e-7));
   assert.ok(Math.abs(value.cost - cost) < 1e-7);

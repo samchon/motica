@@ -64,7 +64,7 @@ export function prepareLocated(
       const padOf: ReturnType<typeof humanArmTrajectoryPairsPreparePad> = humanArmTrajectoryPairsPreparePad(
         site.contact,
       );
-      const distance: AutoMovieEnginePhysics.ISegmentDistance | undefined =
+      const distance: AutoMovieEnginePhysics.SegmentDistance | undefined =
       shape === undefined
         ? undefined
         : AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape.shape)(
@@ -130,7 +130,7 @@ export function prepareLocated(
         turn,
         on.normal,
       );
-      const distance: AutoMovieEnginePhysics.ISegmentDistance | undefined =
+      const distance: AutoMovieEnginePhysics.SegmentDistance | undefined =
     shape === undefined
       ? undefined
       : AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape.shape)(

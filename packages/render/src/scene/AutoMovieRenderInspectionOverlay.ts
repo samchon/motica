@@ -38,14 +38,13 @@ export namespace AutoMovieRenderInspectionOverlay {
   /**
    * Create a witness-cube overlay that review pictures share.
    *
-   * Each picture draws a translucent red wire cube at every confirmed error's
-   * measured point and an amber one at every possible error's, in world space,
-   * through the existing stroke renderer. Findings with interval-only or
-   * other-time evidence remain in the report for review at their own time.
-   * While the number of cubes, their colours and the stroke stay the same, the
-   * cubes are moved by rewriting their vertices in place; otherwise they are
-   * built again and the previous ones released. The overlay is attached to the
-   * scene only for the caller's render, including when it throws.
+   * Each picture draws confirmed errors in red and warnings or possible
+   * errors in amber, at measured world points. Placed inspection packets and
+   * SDK results share the same stroke renderer. Confirmed route and motion
+   * errors also have translucent red fills. For a standalone take, the host
+   * may retain its route and motion error locations while the take plays.
+   * The overlay reuses batches with the same sizes, colours and stroke. It is
+   * attached to the scene only for the caller's render, including when it throws.
    *
    * @returns The overlay; dispose it when the pictures end.
    */

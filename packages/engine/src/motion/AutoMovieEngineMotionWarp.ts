@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieError,
   IAutoMovieMotionWarp,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -13,6 +15,7 @@ import { warpPrepareShare } from "../internal/motion-warp/warpPrepareShare";
 import { warpPrepareSkew } from "../internal/motion-warp/warpPrepareSkew";
 import { warpPrepareTurn } from "../internal/motion-warp/warpPrepareTurn";
 import { warpScale } from "../internal/motion-warp/warpScale";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Retarget an authored path at its landing instant.
@@ -49,33 +52,35 @@ export namespace AutoMovieEngineMotionWarp {
     warp: IAutoMovieMotionWarp.IDisplacement,
     travel: number,
     limits: IAdmitLimits,
-  ): IAdmitted | IRefused {
+  ): IAdmission {
     return warpAdmit(warp, travel, limits);
   }
 
   /** How far a warp may bend an authored path. */
   export interface IAdmitLimits {
-    /** The largest translation, as a share of the path's travel, from 0. */
+    /**
+     * The largest translation, as a share of the path's travel, from 0.
+     *
+     * @minimum 0
+     */
     stretch: number;
 
-    /** The largest turn, degrees, from 0. */
+    /**
+     * The largest turn, degrees, from 0.
+     *
+     * @minimum 0
+     */
     turn: number;
   }
 
-  /** A warp within its limits. */
-  export interface IAdmitted {
-    /** Discriminant. */
-    success: true;
-  }
+  /** An admitted correction or neutral correction with its limit finding. */
+  export type IAdmission = IAutoMovieResult<
+    IAutoMovieMotionWarp.IDisplacement,
+    ILimitError
+  >;
 
   /** A warp beyond a limit. */
-  export interface IRefused {
-    /** Discriminant. */
-    success: false;
-
-    /** Which limit: the translation (`stretch`, metres) or the turn (degrees). */
-    type: "stretch" | "turn";
-
+  export interface ILimitError extends IAutoMovieEngineKernelError<"stretch" | "turn"> {
     /** The amount the warp asks. */
     asked: number;
 
@@ -119,16 +124,20 @@ export namespace AutoMovieEngineMotionWarp {
    * Cumulative chord lengths follow Godot 7c97c297793c,
    * `scene/resources/curve.cpp`, `Curve3D::_bake`.
    *
-   * @throws {Error} If end does not follow start or step is nonpositive.
+   * @returns The weight reader or findings from the clock or a declined
+   *   path sample. A partial length cannot normalize the whole path.
    */
-  export function prepareSkew(
-    path: (t: number) => IAutoMovieVector3,
+  export function prepareSkew<ErrorT extends IAutoMovieError = never>(
+    path: (t: number) => IAutoMovieVector3 | IAutoMovieResult<IAutoMovieVector3, ErrorT, null>,
     start: number,
     end: number,
     step: number,
-  ): (t: number) => number {
+  ): IAutoMovieResult<(t: number) => number, ErrorT | ISkewError, null> {
     return warpPrepareSkew(path, start, end, step);
   }
+
+  /** The skew clock does not advance or its sampling interval is not positive. */
+  export type ISkewError = IAutoMovieEngineKernelError<"end" | "step">;
 
   /**
    * The per-axis scale that maps a path's travel from its opening point to its

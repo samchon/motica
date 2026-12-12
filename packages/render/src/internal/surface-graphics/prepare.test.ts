@@ -69,10 +69,16 @@ function renderer(onRender: (target: THREE.WebGLRenderTarget | null) => void): I
   };
 }
 
+async function mounted(props: Parameters<typeof prepare>[0]): Promise<IAutoMovieRenderSurfaceGraphicsObject> {
+  const prepared: Awaited<ReturnType<typeof prepare>> = await prepare(props);
+  assert(prepared.success);
+  return prepared.value;
+}
+
 describe("prepare", (): void => {
   test("mounts one tagged root per track at the surface frame, its keys lifted and hidden", async (): Promise<void> => {
     const [props, prop] = setup([{ time: 0, graphic: plain }, { time: 1, graphic: plain }]);
-    await prepare(props);
+    await mounted(props);
     const [root] = prop.object.children;
     assert.ok(root !== undefined);
     assert.deepEqual(
@@ -105,7 +111,7 @@ describe("prepare", (): void => {
     const leaf: THREE.Group = new THREE.Group();
     leaf.position.set(1, 0, 0);
     const [props, prop] = setup([{ time: 0, graphic: plain }], folding, new Map([["leaf", leaf]]));
-    await prepare(props);
+    await mounted(props);
     const root: THREE.Object3D | undefined = leaf.children[0];
     assert.ok(root !== undefined && root.userData[SURFACE_GRAPHIC_KEY] === true);
     prop.object.updateMatrixWorld(true);
@@ -119,7 +125,7 @@ describe("prepare", (): void => {
 
   test("shows the key in force at each time inside the shot and refuses times outside it", async (): Promise<void> => {
     const [props, prop] = setup([{ time: 0, graphic: plain }, { time: 1, graphic: plain }]);
-    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await prepare(props);
+    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await mounted(props);
     graphics.apply(0.5);
     assert.deepEqual(keyGroups(prop).map((group: THREE.Object3D): boolean => group.visible), [true, false]);
     graphics.apply(1.5);
@@ -130,7 +136,10 @@ describe("prepare", (): void => {
 
   test("refuses a track whose affordance is not a sized surface, and an image nothing can load", async (): Promise<void> => {
     const [handle, prop] = setup([{ time: 0, graphic: plain }], kiosk("handle"));
-    await assert.rejects(prepare(handle), /names no sized "surface" affordance of model "kiosk"/u);
+    const refused: Awaited<ReturnType<typeof prepare>> = await prepare(handle);
+    assert.equal(refused.success, false);
+    assert.match(refused.errors[0]!.reason, /names no sized "surface" affordance of model "kiosk"/u);
+    assert.equal(refused.value, null);
     assert.equal(prop.object.children.length, 0);
     const [unloadable] = setup([{ time: 0, graphic: { ...plain, layers: [{ kind: "image", asset: "poster.png", fit: "stretch", x: 0, y: 0, width: 1, height: 1 }] } }]);
     await assert.rejects(prepare(unloadable), /neither carried by model "kiosk" nor loadable without an image loader/u);
@@ -138,7 +147,7 @@ describe("prepare", (): void => {
 
   test("draws a shown feed through its camera at the target's aspect and puts back the target and aspect", async (): Promise<void> => {
     const [props] = setup([{ time: 0, graphic: fed }]);
-    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await prepare(props);
+    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await mounted(props);
     const lobby: THREE.PerspectiveCamera = new THREE.PerspectiveCamera(50, 0.5);
     const drawn: [number, number][] = [];
     const host: IAutoMovieRenderFilmResponseRenderer = renderer((target: THREE.WebGLRenderTarget | null): void => {
@@ -157,7 +166,7 @@ describe("prepare", (): void => {
 
   test("refuses an unbuilt feed camera and still restores the render target", async (): Promise<void> => {
     const [props] = setup([{ time: 0, graphic: fed }]);
-    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await prepare(props);
+    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await mounted(props);
     graphics.apply(0);
     const host: IAutoMovieRenderFilmResponseRenderer = renderer((): void => {});
     assert.throws((): void => graphics.renderFeeds(host, new THREE.Scene(), (): undefined => undefined), /Surface feed camera "lobby" is not built/u);
@@ -166,7 +175,7 @@ describe("prepare", (): void => {
 
   test("unmounts every root once on dispose", async (): Promise<void> => {
     const [props, prop] = setup([{ time: 0, graphic: plain }]);
-    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await prepare(props);
+    const graphics: IAutoMovieRenderSurfaceGraphicsObject = await mounted(props);
     graphics.dispose();
     graphics.dispose();
     assert.equal(prop.object.children.length, 0);

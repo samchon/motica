@@ -12,12 +12,26 @@
  * it.
  */
 export interface IAutoMovieConnectorSteps {
-  /** How many steps the run has; a safe integer of at least `1`. */
+  /**
+   * How many steps the run has; a safe integer of at least `1`.
+   *
+   * @minimum 1
+   * @type int64
+   * @maximum 9007199254740991
+   */
   count: number;
 
-  /** Positive vertical rise of one step, in metres. */
+  /**
+   * Positive vertical rise of one step, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   rise: number;
 
-  /** Positive horizontal going of one step, in metres. */
+  /**
+   * Positive horizontal going of one step, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   run: number;
 }

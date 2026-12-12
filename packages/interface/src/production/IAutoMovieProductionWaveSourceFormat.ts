@@ -68,6 +68,8 @@ export namespace IAutoMovieProductionWaveSourceFormat {
     /**
      * Positive unsigned 32-bit source samples per second, admitted by the
      * ingest WAVE decoder before resampling.
+     *
+     * @exclusiveMinimum 0
      */
     sampleRate: number;
   }

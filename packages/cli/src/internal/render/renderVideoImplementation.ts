@@ -6,7 +6,10 @@ import type {
   IAutoMovieDialogueLipSync,
   IAutoMovieDrawnVideoResult,
   IAutoMovieInspectionDiagnostics,
+  IAutoMovieDeliveryDecodeError,
   IAutoMovieLoudnessMeter,
+  IAutoMovieResult,
+  IAutoMovieVideoEncodingError,
 } from "@automovie/interface";
 import type {
   IAutoMovieRenderDrawActivity,
@@ -38,6 +41,7 @@ import { publishRenderAttempt } from "./publishRenderAttempt";
 import { releaseRenderOutput } from "./releaseRenderOutput";
 import { reserveRenderOutput } from "./reserveRenderOutput";
 import { writeRenderReportJson } from "./writeRenderReportJson";
+import { PRODUCTION_RENDER_SPEC } from "./PRODUCTION_RENDER_SPEC";
 
 /**
  * Renders one subject and publishes an approved film beside its shared report.
@@ -79,7 +83,7 @@ import { writeRenderReportJson } from "./writeRenderReportJson";
 export async function renderVideoImplementation(
   props: AutoMovieCliRender.IRenderVideoInput,
   run: AutoMovieCliRender.RunFfmpeg = runFfmpeg,
-): Promise<AutoMovieCliRender.IRenderVideoResult> {
+): Promise<IAutoMovieResult<AutoMovieCliRender.IRenderVideoResult, AutoMovieCliRender.IRenderError, AutoMovieCliRender.IRenderFailureOutput | null>> {
   const started: number = performance.now();
   const progress: IRenderProgress = {
     requested: null,
@@ -88,18 +92,43 @@ export async function renderVideoImplementation(
     elapsedMilliseconds: 0,
   };
   let accepting: boolean = true;
-  let frame: number | undefined;
+  // Frames are asked for ahead of the one written, so several requests wait
+  // at once; the report names the oldest, which a stopped attempt was blocked
+  // on, and a pass takes the frame whose film second it draws.
+  const waiting: IAutoMovieRenderDrawActivity.IRequested[] = [];
+  const frameAtSecond: Map<number, number> = new Map();
+  let latest: IAutoMovieRenderDrawActivity.IRequested | null = null;
   function observe(activity: IAutoMovieRenderDrawActivity): void {
     if (!accepting) return;
-    if (activity.frame !== undefined) frame = activity.frame;
     if (activity.frameCount !== undefined)
       progress.frameCount = activity.frameCount;
+    if (
+      activity.stage === "draw-frame" &&
+      activity.frame !== undefined &&
+      activity.seconds !== undefined
+    )
+      frameAtSecond.set(activity.seconds, activity.frame);
+    const frame: number | undefined =
+      activity.stage === "draw-pass" && activity.seconds !== undefined
+        ? frameAtSecond.get(activity.seconds)
+        : undefined;
     const receipt: IAutoMovieRenderDrawActivity =
-      activity.stage === "draw-pass" && frame !== undefined
-        ? { ...activity, frame }
-        : activity;
-    if (receipt.type === "requested") progress.requested = receipt;
-    else progress.acknowledged = receipt;
+      frame === undefined ? activity : { ...activity, frame };
+    if (receipt.type === "requested") {
+      waiting.push(receipt);
+      latest = receipt;
+    } else {
+      const index: number = waiting.findIndex(
+        (request: IAutoMovieRenderDrawActivity.IRequested): boolean =>
+          request.stage === receipt.stage &&
+          request.frame === receipt.frame &&
+          request.seconds === receipt.seconds &&
+          request.pass === receipt.pass,
+      );
+      if (index !== -1) waiting.splice(index, 1);
+      progress.acknowledged = receipt;
+    }
+    progress.requested = waiting[0] ?? latest;
     props.observe?.(receipt);
   }
   let operationStarted: number = started;
@@ -131,7 +160,7 @@ export async function renderVideoImplementation(
       checkpoint = await openRenderCheckpoint(
         props,
         props.checkpoint,
-        SPEC,
+        PRODUCTION_RENDER_SPEC,
         open,
       );
     session = checkpoint?.session ?? (await open());
@@ -163,7 +192,11 @@ export async function renderVideoImplementation(
       name === ".." ||
       /[\\/:]/u.test(name))
   )
-    throw mountFailure;
+    return {
+      success: false,
+      value: null,
+      errors: [renderDeliveryFailure("mount", mountFailure)],
+    };
 
   // A transparent layer has its own folder, so its attempts never replace the
   // report of the film in `videos/`.
@@ -182,7 +215,11 @@ export async function renderVideoImplementation(
       transparent ? "transparent" : "videos",
     );
   // Only a mounted session or a requested name supplies a default folder.
-  else throw mountFailure;
+  else return {
+    success: false,
+    value: null,
+    errors: [renderDeliveryFailure("mount", mountFailure)],
+  };
   const out: string = path.resolve(props.root, folder);
   const video: string = path.join(out, file);
   const blockedVideo: string = path.join(out, refused);
@@ -191,7 +228,10 @@ export async function renderVideoImplementation(
   let reservationTicket: string | undefined;
   let staging: string | undefined;
   let scratch: string | undefined;
-  try {
+  let phase: string = "reserve";
+  let priorFindings: readonly AutoMovieCliRender.IRenderError[] = [];
+  let drawWarnings: readonly AutoMovieCliRender.IRenderError[] | undefined;
+  async function renderAttempt(): ReturnType<typeof renderVideoImplementation> {
     await fs.mkdir(out, { recursive: true });
     staging = await fs.mkdtemp(path.join(out, ".render-"));
     reservationTicket = await reserveRenderOutput(
@@ -230,7 +270,51 @@ export async function renderVideoImplementation(
       progress.elapsedMilliseconds = performance.now() - started;
       await writeRenderReportJson(pendingReport, attempt);
     }
-    let phase: string = "mount";
+    /** Publish a failed attempt while retaining the prior approved film. */
+    async function recordFailure(
+      failure: IDeliveryReportFailure,
+      cause: unknown,
+    ): Promise<AutoMovieCliRender.IRenderFailureOutput> {
+      priorFindings = failure.findings ?? [];
+      phase = "report";
+      accepting = false;
+      attempt.video = null;
+      if (attempt.status !== "blocked") attempt.status = "failed";
+      attempt.failure = {
+        ...failure,
+        ...(failure.findings === undefined ? {} : {
+          findings: failure.findings.map(
+            (finding: AutoMovieCliRender.IRenderError): AutoMovieCliRender.IRenderError =>
+              (finding.kind === "audio" && finding.path !== "$input.audio") ||
+              finding.kind === "draw" || finding.kind === "encode" ||
+              finding.kind === "cleanup" || finding.kind === "delivery" ||
+              finding.kind === "delivery-decode"
+                ? { ...finding, value: finding.reason }
+                : finding,
+          ),
+        }),
+      };
+      const formerRefused: string = path.join(path.dirname(pendingReport), "previous-" + refused);
+      const keptFormer: boolean = await move(blockedVideo, formerRefused);
+      let installedRefused: boolean = false;
+      try {
+        if (attempt.status === "blocked" && attempt.source !== null)
+          installedRefused = await move(candidate, blockedVideo);
+        if (installedRefused) attempt.candidate = refused;
+        await writeReport();
+        await fs.rename(pendingReport, report);
+        return { report, candidate: installedRefused ? blockedVideo : null };
+      } catch (reportFailure) {
+        if (installedRefused) await fs.rm(blockedVideo, { force: true });
+        if (keptFormer) await fs.rename(formerRefused, blockedVideo);
+        throw new AggregateError(
+          [cause, reportFailure],
+          "Render failed and could not publish " + report + ": " + failure.message,
+        );
+      }
+    }
+    phase = "mount";
+    let recordingRefusal: boolean = false;
     const soundtrack: string | null = transparent
       ? null
       : (intent?.audio?.path ?? null);
@@ -308,7 +392,7 @@ export async function renderVideoImplementation(
                 planDeliveryRawPipeDecode(
                   format.width,
                   format.height,
-                  format.frameRate,
+                  [format.frameRate.numerator, format.frameRate.denominator],
                   thresholds,
                   !format.transparent,
                 ),
@@ -316,7 +400,7 @@ export async function renderVideoImplementation(
               const alphaDigests: string[] | undefined = format.transparent
                 ? []
                 : undefined;
-              let referenceFailure: string | undefined;
+              let referenceFailure: IStreamedReferenceVideo | undefined;
 
               return {
                 writeFrame: async (
@@ -333,10 +417,7 @@ export async function renderVideoImplementation(
                       : referencePipe
                           .write(drawnFrame.rgba)
                           .catch(async (error: unknown): Promise<void> => {
-                            referenceFailure =
-                              error instanceof Error
-                                ? error.message
-                                : String(error);
+                            referenceFailure = refusedReferenceVideo(error);
                             await referencePipe.abort();
                           });
                   try {
@@ -360,26 +441,17 @@ export async function renderVideoImplementation(
                   request("encode");
                   const referenceOutcome: Promise<IStreamedReferenceVideo> =
                     referenceFailure !== undefined
-                      ? Promise.resolve({
-                          success: false,
-                          reason: referenceFailure,
-                        })
+                      ? Promise.resolve(referenceFailure)
                       : referencePipe
                           .finish()
                           .then(
                             (log: string): IStreamedReferenceVideo => ({
                               success: true,
-                              log,
+                              value: log,
                             }),
                           )
                           .catch(
-                            (error: unknown): IStreamedReferenceVideo => ({
-                              success: false,
-                              reason:
-                                error instanceof Error
-                                  ? error.message
-                                  : String(error),
-                            }),
+                            refusedReferenceVideo,
                           );
                   try {
                     await encoder.finish();
@@ -399,10 +471,13 @@ export async function renderVideoImplementation(
           }
         : undefined;
 
-      const result: IAutoMovieDrawnVideoResult =
+      // The scratch and staging folders are ready; the draw observes its own
+      // operations.
+      acknowledge("prepare-render");
+      const drawnResult =
         await props.host.render.AutoMovieRenderVideo.renderDrawnVideo({
           session,
-          spec: SPEC,
+          spec: PRODUCTION_RENDER_SPEC,
           frameDir: scratch.split(path.sep).join("/"),
           outputPath: candidate,
           ...(transparent ? { background: "transparent" as const } : {}),
@@ -449,6 +524,20 @@ export async function renderVideoImplementation(
           },
         });
 
+      drawWarnings = drawnResult.warnings;
+      if (!drawnResult.success) {
+        recordingRefusal = true;
+        const value: AutoMovieCliRender.IRenderFailureOutput = await recordFailure({
+          phase,
+          message: drawnResult.errors.map((finding: IAutoMovieVideoEncodingError): string => finding.reason).join("\n"),
+          findings: drawnResult.errors,
+        }, drawnResult.errors);
+        return { ...drawnResult, value };
+      }
+      const result: IAutoMovieDrawnVideoResult = drawnResult.value;
+      const auditRate: IAutoMovieDeliveryContentAudit.Ratio = [
+        result.frameRate.numerator, result.frameRate.denominator,
+      ];
       phase = "audit";
       request("audit");
       const hash: ReturnType<typeof createHash> = createHash("sha256");
@@ -465,7 +554,7 @@ export async function renderVideoImplementation(
         attempt.sound?.loudness.intent ?? intent?.loudness ?? undefined;
       const expected: IAutoMovieDeliveryContentAudit.IPropsExpected = {
         frameCount: result.frames.length,
-        frameRate: result.frameRate,
+        frameRate: auditRate,
         audioRequired: transparent ? false : (intent?.audio?.required ?? false),
         contentRequired: intent !== undefined,
         ...(intent?.allowances === undefined
@@ -488,14 +577,14 @@ export async function renderVideoImplementation(
             thresholds,
             run,
           );
-        const videoStream: IAutoMovieDeliveryContentAudit.IStream =
+      const videoStream: IAutoMovieDeliveryContentAudit.IStream =
           streamedReferenceVideo.success
-            ? (await readDeliveryDecode(streamedReferenceVideo.log, expected))
+            ? (await readDeliveryDecode(streamedReferenceVideo.value, expected))
                 .video
             : {
                 success: false,
                 type: "uncovered",
-                reason: streamedReferenceVideo.reason,
+                reason: streamedReferenceVideo.errors.map(({ reason }) => reason).join("\n"),
               };
         const firstInput: number = attempt.args.indexOf("-i");
         const secondInput: number =
@@ -573,7 +662,7 @@ export async function renderVideoImplementation(
             path: candidate,
             width: session.subject.width,
             height: session.subject.height,
-            frameRate: result.frameRate,
+            frameRate: auditRate,
             audio:
               attempt.args.indexOf("-i", attempt.args.indexOf("-i") + 2) >= 0,
           });
@@ -604,7 +693,18 @@ export async function renderVideoImplementation(
       acknowledge("audit");
       if (failures.length > 0) {
         attempt.status = "blocked";
-        throw new Error(failures.join(" | "));
+        const errors: AutoMovieCliRender.IRenderError[] = [
+          ...(streamedReferenceVideo?.success === false ? streamedReferenceVideo.errors : []),
+          ...failures.map(
+            (reason: string): IAutoMovieVideoEncodingError => renderDeliveryFailure("audit", reason),
+          ),
+        ];
+        recordingRefusal = true;
+        const value: AutoMovieCliRender.IRenderFailureOutput = await recordFailure(
+          { phase, message: failures.join(" | "), findings: errors },
+          errors,
+        );
+        return { success: false, value, errors, warnings: drawWarnings };
       }
 
       phase = "publish";
@@ -618,7 +718,7 @@ export async function renderVideoImplementation(
           revision: attempt.revision,
           backend: attempt.backend,
           clock: {
-            frameRate: result.frameRate,
+            frameRate: auditRate,
             frameCount: result.frames.length,
             width: session.subject.width,
             height: session.subject.height,
@@ -642,73 +742,112 @@ export async function renderVideoImplementation(
               },
             }),
       });
-      // The new report no longer names an earlier refused cut.
-      await fs.rm(blockedVideo, { force: true });
       return {
-        video,
-        report,
-        frames: result.frames.length,
-        controls: controls === null ? null : controls.installed,
-        backend: session.backend,
+        ...drawnResult,
+        value: {
+          video,
+          report,
+          frames: result.frames.length,
+          controls: controls === null ? null : controls.installed,
+          backend: session.backend,
+        },
       };
     } catch (cause) {
-      accepting = false;
-      attempt.video = null;
-      if (attempt.status !== "blocked") attempt.status = "failed";
-      const message: string =
-        cause instanceof Error ? cause.message : String(cause);
-      attempt.failure = { phase, message };
-      // A blocked attempt keeps its encoded file for review in place of an
-      // earlier refused cut, and any other outcome leaves none, since its
-      // report names none. The earlier refused cut waits in staging, so a
-      // report that cannot be installed puts it back with the earlier report.
-      const formerRefused: string = path.join(staging, "previous-" + refused);
-      const keptFormer: boolean = await move(blockedVideo, formerRefused);
-      let installedRefused: boolean = false;
-      try {
-        if (attempt.status === "blocked" && attempt.source !== null)
-          installedRefused = await move(candidate, blockedVideo);
-        if (installedRefused) attempt.candidate = refused;
-        await writeReport();
-        await fs.rename(pendingReport, report);
-      } catch (reportFailure) {
-        if (installedRefused) await fs.rm(blockedVideo, { force: true });
-        if (keptFormer) await fs.rename(formerRefused, blockedVideo);
-        throw new AggregateError(
-          [cause, reportFailure],
-          "Render failed and could not publish " + report + ": " + message,
-        );
-      }
-      throw new Error(
-        "Render " + attempt.status + ": " + message + "\n" + report,
-        { cause },
+      if (recordingRefusal) throw cause;
+      const finding: IAutoMovieVideoEncodingError = renderDeliveryFailure(phase, cause);
+      const value: AutoMovieCliRender.IRenderFailureOutput = await recordFailure(
+        { phase, message: finding.reason, findings: [finding] },
+        cause,
       );
+      return { success: false, value, errors: [finding], warnings: drawWarnings };
     }
-  } finally {
-    await Promise.all([
-      ...(session === undefined ? [] : [session.close()]),
-      ...(staging === undefined ? [] : [fs.rm(staging, { recursive: true })]),
-      ...(scratch === undefined ? [] : [fs.rm(scratch, { recursive: true })]),
-      ...(reservationTicket === undefined
-        ? []
-        : [releaseRenderOutput(reservation, reservationTicket)]),
-    ]);
   }
+  let rendered: Awaited<ReturnType<typeof renderVideoImplementation>>;
+  try {
+    rendered = await renderAttempt();
+  } catch (cause: unknown) {
+    rendered = {
+      success: false,
+      value: null,
+      errors: [...priorFindings, renderDeliveryFailure(phase, cause)],
+      warnings: drawWarnings,
+    };
+  }
+
+  // Cleanup cannot replace an already published film or its original refusal.
+  async function clean(
+    resource: string,
+    release: () => Promise<void> | undefined,
+  ): Promise<IAutoMovieVideoEncodingError | null> {
+    try {
+      await release();
+      return null;
+    } catch (cause: unknown) {
+      return {
+        ...renderDeliveryFailure(resource, cause),
+        kind: "cleanup",
+        severity: rendered.success ? "warning" : "error",
+        expected: "The render releases its temporary resources.",
+      };
+    }
+  }
+  const cleaned: (IAutoMovieVideoEncodingError | null)[] = await Promise.all([
+    clean("session.close", (): Promise<void> | undefined => session?.close()),
+    clean("staging.remove", (): Promise<void> | undefined =>
+      staging === undefined ? undefined : fs.rm(staging, { recursive: true })),
+    clean("scratch.remove", (): Promise<void> | undefined =>
+      scratch === undefined ? undefined : fs.rm(scratch, { recursive: true })),
+    clean("candidate.remove", (): Promise<void> | undefined =>
+      rendered.success ? fs.rm(blockedVideo, { force: true }) : undefined),
+  ]);
+  // Keep the reservation until the filesystem effects on this output finish.
+  if (reservationTicket !== undefined)
+    cleaned.push(await clean("reservation.release", (): Promise<void> =>
+      releaseRenderOutput(reservation, reservationTicket)));
+  const cleanupFindings: IAutoMovieVideoEncodingError[] = cleaned.filter(
+    (finding: IAutoMovieVideoEncodingError | null): finding is IAutoMovieVideoEncodingError =>
+      finding !== null,
+  );
+  if (cleanupFindings.length === 0) return rendered;
+  return rendered.success
+    ? { ...rendered, warnings: [...(rendered.warnings ?? []), ...cleanupFindings] }
+    : { ...rendered, errors: [...rendered.errors, ...cleanupFindings] };
+}
+
+/** Keep the rejected delivery phase and its original host failure. */
+function renderDeliveryFailure(phase: string, cause: unknown): IAutoMovieVideoEncodingError {
+  return {
+    domain: "video-encoding",
+    kind: "delivery",
+    severity: "error",
+    path: `delivery.${phase}`,
+    value: cause,
+    expected: "A completed render and a releasable delivery.",
+    reason: cause instanceof Error ? cause.message : String(cause),
+    fix: "Address the reported render or delivery failure before retrying.",
+  };
 }
 
 /** Result of the parallel streaming reference video decode pass. */
-type IStreamedReferenceVideo =
-  | IStreamedReferenceVideoSuccess
-  | IStreamedReferenceVideoFailure;
+type IStreamedReferenceVideo = IAutoMovieResult<
+  string,
+  IAutoMovieDeliveryDecodeError,
+  null
+>;
 
-interface IStreamedReferenceVideoSuccess {
-  readonly success: true;
-  readonly log: string;
-}
-
-interface IStreamedReferenceVideoFailure {
-  readonly success: false;
-  readonly reason: string;
+/** Report the reference stream that could not be decoded during encoding. */
+function refusedReferenceVideo(cause: unknown): IStreamedReferenceVideo {
+  return {
+    success: false,
+    value: null,
+    errors: [{
+      domain: "inspection", kind: "delivery-decode", severity: "error",
+      path: "reference.video", value: cause,
+      expected: "A complete video reference-decode log",
+      reason: cause instanceof Error ? cause.message : String(cause),
+      fix: "Run the delivery render again with a working reference decoder",
+    }],
+  };
 }
 
 interface IStagedControls {
@@ -755,7 +894,7 @@ interface IDeliveryReport {
    */
   status: "published" | "blocked" | "failed";
 
-  /** Latest requests and acknowledgments observed by the host. */
+  /** The requests and acknowledgments observed by the host. */
   progress: IRenderProgress;
 
   /** Verified saved source frames visited during this attempt. */
@@ -843,26 +982,29 @@ interface IDeliveryReportLayer {
 interface IDeliveryReportFailure {
   phase: string;
   message: string;
+  findings?: readonly AutoMovieCliRender.IRenderError[];
 }
 
 interface IRenderProgress {
+  /**
+   * The oldest request still waiting for its acknowledgment, which a stopped
+   * attempt was blocked on; the latest request once none waits.
+   */
   requested: IAutoMovieRenderDrawActivity.IRequested | null;
+
+  /** The latest acknowledgment. */
   acknowledged: IAutoMovieRenderDrawActivity.IAcknowledged | null;
+
+  /** Total native output frames, once the plan names them. */
   frameCount: number | null;
+
+  /** Milliseconds from the start of the attempt to its report. */
   elapsedMilliseconds: number;
 }
 
 /**
  * Delivery encoding uses the drawn subject's own clock and raster.
  */
-const SPEC: IAutoMovieRenderDrawnVideoProps["spec"] = {
-  target: "production",
-  toneMapping: "none",
-  codec: "h264",
-  pixelFormat: "yuv420p",
-  crf: 18,
-};
-
 /**
  * Defaults measure long enough intervals to distinguish them from a transient
  * frame or sample.

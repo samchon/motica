@@ -1,14 +1,15 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
@@ -24,30 +25,27 @@ import { HOUSEHOLD_END_CUT } from "../household-placement/HOUSEHOLD_END_CUT";
  */
 export function prepareHumanDroppedObject(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHousehold.IDropObject>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { prop, side, holdSeconds, openSeconds }: AutoMovieMotionHumanHousehold.IDropObject = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: holdSeconds, fixed: true, event: false },
         { name: "dropped", length: openSeconds, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "dropped" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
-      AutoMovieMotionHumanCustody.launch(context, {
+      AutoMovieMotionHumanCustody.prepareLaunch(context, {
         phases,
         prop,
         sides: [side],
         time: "dropped",
-        aim: {
-          type: "velocity",
-          velocity: AutoMovieMotionHumanFrame.prepareSample(context, {
-            target: { type: "held", prop },
-          })(phases.time("dropped")).velocity,
-        },
+        aim: { type: "inherit" },
       }),
       AutoMovieMotionHumanHand.shape(context, {
         phases,
@@ -58,5 +56,5 @@ export function prepareHumanDroppedObject(
     ],
     decisive: "dropped",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), clock);
 }

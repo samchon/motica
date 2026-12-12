@@ -1,4 +1,4 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The cover moves' affordance refusal of `value`, the parameter at path
@@ -8,12 +8,13 @@ export function refuseCoverWall(
   axis: string,
   value: unknown,
   reason: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+  filmTime: number,
+): ReturnType<typeof refuseHumanMotion> {
+  return refuseHumanMotion({
     kind: "affordance",
     axis,
     value,
     reason,
     fix: "stage the performer against a fixed wall, window or door within reach",
-  });
+  }, filmTime);
 }

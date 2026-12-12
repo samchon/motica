@@ -3,7 +3,7 @@ import type {
   IAutoMovieResolvedPhysicalVertices,
 } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../../geometry/AutoMovieEngineGeometry";
+import { weldedDegenerateTriangles } from "../../mesh-inspection/weldedDegenerateTriangles";
 import { triangleIndicesOf } from "../triangleIndicesOf";
 import type { IMeshPhysicalPartitionCapture } from "./IMeshPhysicalPartitionCapture";
 import { prepareSameSequence } from "./prepareSameSequence";
@@ -40,7 +40,7 @@ export function createMeshPhysicalPartitionMatcher(
     const resolved: IAutoMovieResolvedPhysicalVertices =
       resolveMeshPhysicalVertices(input);
     const degenerate: number[] =
-      AutoMovieEngineGeometry.weldedDegenerateTriangles(input);
+      weldedDegenerateTriangles(input);
     const sources: (string | null)[] = resolved.vertices.map(
       (identity: number, vertex: number): string | null =>
         input.physicalVertices === undefined ||

@@ -3,7 +3,6 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IPlan as IStepOverPathPlan } from "../../foot-support/step-over-path/IPlan";
@@ -64,11 +63,6 @@ export interface IScope {
   needed: IStepOverPathPlan["needed"];
 
   /**
-   * A socket's advance along the ramp (`stepOverPath.IPlan.advance`).
-   */
-  advance: IStepOverPathPlan["advance"];
-
-  /**
    * Each foot's socket bones.
    */
   requested: Record<AutoMovieHumanSide, readonly AutoMovieHumanoidBone[]>;
@@ -77,11 +71,6 @@ export interface IScope {
    * Each foot's socket bones' reader.
    */
   observe: Record<AutoMovieHumanSide, IHumanPoseBones>;
-
-  /**
-   * The heading's forward, on the floor.
-   */
-  forward: IAutoMovieVector3;
 
   /** The root and flat footholds at the exact trail contact. */
   arrival: IAutoMovieMotionHumanPosture;

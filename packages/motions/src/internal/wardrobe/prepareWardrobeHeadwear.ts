@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
@@ -6,23 +7,25 @@ import type {
   IAutoMovieMotionHumanDress,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readWardrobeHoldingHand } from "./readWardrobeHoldingHand";
 
 /** Place a held hat or glasses while the free hand steadies the prop. */
 export function prepareWardrobeHeadwear(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDress.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { item, prop, hand, manner } = context.params;
   const hat: boolean = item === "hat";
   if (
@@ -33,18 +36,20 @@ export function prepareWardrobeHeadwear(
       time: 0,
     })
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: prop,
       reason: "the sidewall grips require a two-hand overhead placement",
       fix: "stage a hat with one hold for this action",
-    });
-  const side: AutoMovieHumanSide = AutoMovieMotionHumanEntry.held(context, {
+    }, context.offset);
+  const held = readWardrobeHoldingHand(context, {
     prop,
     ...(hand === undefined ? {} : { side: hand }),
     axis: "prop",
   });
+  if (!held.success) return held;
+  const side: AutoMovieHumanSide = held.value;
   const other: AutoMovieHumanSide = side === "left" ? "right" : "left";
   const otherSite: "Left" | "Right" = other === "left" ? "Left" : "Right";
   const worn: IAutoMovieMotionFrameTargetSite = {
@@ -61,16 +66,17 @@ export function prepareWardrobeHeadwear(
         },
       }
     : { type: "site", site: `ear${otherSite}` };
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: side === "left" ? "leftArm" : "rightArm",
     side,
     target: worn,
     effector: { type: "held", prop, site: "wear" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "strokeStart" | "ready" | "stroke" | "relax" | "end"
-  > =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, held);
+  const reach: number = measured.value.travel;
+  type Phase = "approach" | "strokeStart" | "stroke" | "relax";
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<Phase, "ready">> =
+    AutoMovieMotionHumanPhases.sequenceResult<Phase, "ready">(context, {
       ...(manner === undefined ? {} : { manner }),
       phases: [
         {
@@ -87,9 +93,11 @@ export function prepareWardrobeHeadwear(
       ],
       names: { strokeStart: "ready" },
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return withContactWarnings(timed, held, measured);
+  const phases: IAutoMovieMotionHumanPhases<Phase | "start" | "end" | "ready"> = timed.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "dress",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "stand", window: "fromRelax", blend: "deliberate" },
         { target: "walk", window: "fromRelax", blend: "deliberate" },
@@ -157,4 +165,6 @@ export function prepareWardrobeHeadwear(
     ],
     decisive: "stroke",
   });
+  const warnings: readonly IAutoMovieMotionError[] = [...(held.warnings ?? []), ...(measured.warnings ?? []), ...(timed.warnings ?? []), ...(prepared.warnings ?? [])];
+  return warnings.length === 0 ? prepared : { ...prepared, warnings };
 }

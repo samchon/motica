@@ -12,7 +12,11 @@ export interface IAutoMoviePlantingIrrigation {
   /** Id of the environment element acting as the supply port. */
   port: string;
 
-  /** Water demand in litres per day; strictly positive. */
+  /**
+   * Water demand in litres per day; strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   demandLitresPerDay: number;
 
   /** What the supply carries. */

@@ -6,6 +6,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { LONG_IMPLEMENT_DRAW_BLADE_WIDTH } from "./LONG_IMPLEMENT_DRAW_BLADE_WIDTH";
 import { LONG_IMPLEMENT_DRAW_D_GRIP } from "./LONG_IMPLEMENT_DRAW_D_GRIP";
 import { createShovelArchetype } from "./createShovelArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -26,7 +27,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("stands the blade on the ground and tops the drawn length with the D grip", (): void => {
   for (const seed of [0, 1, 2]) {
-    const shovel = createShovelArchetype({}, seed);
+    const shovel = requireArchetypeFixture(createShovelArchetype({}, seed));
     const length: number = figure(shovel.dimensions, "length");
     const blade = archetypeExtent(shovel, "y", ["head"]);
     close(blade.low, 0, `ground ${seed}`);
@@ -40,7 +41,7 @@ test("stands the blade on the ground and tops the drawn length with the D grip",
 
 test("joins the shaft's end to the grip bar's underside with the yoke", (): void => {
   for (const seed of [0, 1, 2]) {
-    const shovel = createShovelArchetype({}, seed);
+    const shovel = requireArchetypeFixture(createShovelArchetype({}, seed));
     const length: number = figure(shovel.dimensions, "length");
     const shaft = archetypeExtent(shovel, "y", ["shaft"]);
     const yoke = archetypeExtent(shovel, "y", ["yoke"]);
@@ -52,7 +53,7 @@ test("joins the shaft's end to the grip bar's underside with the yoke", (): void
 });
 
 test("holds the D grip from above across its bar", (): void => {
-  const shovel = createShovelArchetype({}, 1);
+  const shovel = requireArchetypeFixture(createShovelArchetype({}, 1));
   const length: number = figure(shovel.dimensions, "length");
   const diameter: number = figure(shovel.dimensions, "shaftDiameter");
   const grip: IAutoMovieAffordance = shovel.affordance("grip");

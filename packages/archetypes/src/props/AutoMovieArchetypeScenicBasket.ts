@@ -16,14 +16,13 @@ export namespace AutoMovieArchetypeScenicBasket {
    * @param seed Numeric seed for omitted values. Seedless outer sizes are 0.32
    *   by 0.32 by 0.21 metres for the coil basket and 0.51 by 0.395 by 0.455
    *   metres for the fish basket, in X/Z/Y order.
-   * @returns The basket with the supported footprint for its form.
-   * @throws {AutoMovieArchetypeRefusal} If the kind or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeScenicBasket.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeScenicBasket.Affordance,
     AutoMovieArchetypeScenicBasket.Dimension
   > {

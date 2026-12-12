@@ -1,12 +1,17 @@
 import { AutoMovieEngineLoftPoint } from "@automovie/engine";
 import type {
+  AutoMovieVector2Tuple,
+  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanApertureSpan,
   IAutoMovieHumanBodyApertures,
   IAutoMovieHumanBranchEvent,
   IAutoMovieHumanBranchSplit,
   IAutoMovieHumanConstructionPath,
+  IAutoMovieHumanBodySurfaceLoft,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyStripAcross } from "../../body-anatomy/body-strip/humanBodyStripAcross";
@@ -37,12 +42,12 @@ export function humanBodySurfaceOpeningOpen(
   prepared: IAutoMovieHumanBodyApertures.IPrepared,
   span: IAutoMovieHumanApertureSpan.ISpan,
   events: readonly IAutoMovieHumanBranchEvent[],
-): IAutoMovieHumanConstructionPath[] {
+): IAutoMovieResult<IAutoMovieHumanConstructionPath[], IAutoMovieGeometryError, null> {
   // A slit's rim is drawn on its chains as the line it closes on.
-  const seam = prepared.aperture.seam;
-  const points: IPoint[] =
+  const seam: typeof prepared.aperture.seam = prepared.aperture.seam;
+  const drawn: ReturnType<typeof humanApertureSeamDrawn> =
     seam === undefined
-      ? span.points
+      ? { success: true, value: span.points }
       : humanApertureSeamDrawn(
           span.points,
           seam,
@@ -55,6 +60,9 @@ export function humanBodySurfaceOpeningOpen(
           ): IAutoMovieLoftChain | null =>
             beyond(context, events, name, end, t),
         );
+  if (!drawn.success) return drawn;
+  const points: IPoint[] = drawn.value;
+  const warnings: IAutoMovieGeometryError[] = [...(drawn.warnings ?? [])];
   const single: boolean =
     span.chains.length === 1 &&
     points.every((p: IPoint): boolean => p.chain === span.chains[0]);
@@ -68,19 +76,102 @@ export function humanBodySurfaceOpeningOpen(
   const middle: number =
     own.reduce((a: number, p: IPoint): number => a + p.s, 0) /
     Math.max(1, own.length);
-  humanLoftMeshGroup(
-    context.mesh,
-    humanBodySurfaceReadInterval(base, middle, middle),
-  );
-
   // The rim's vertices, each the surface at its own chain's chart point.
-  const rim: [number, number, number][] = points.map(
-    (p: IPoint): [number, number, number] =>
-      AutoMovieEngineLoftPoint.point(
+  const rim: AutoMovieVector3Tuple[] = [];
+  for (const p of points) {
+    const sampled: ReturnType<typeof AutoMovieEngineLoftPoint.point> = AutoMovieEngineLoftPoint.point(
+      humanBodySurfaceReadChain(context, p.chain),
+      p.s,
+      p.t,
+    );
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success) return { ...sampled, warnings };
+    rim.push(sampled.value);
+  }
+  const normal: ReturnType<typeof humanBodyRootsOutward> = humanBodyRootsOutward(base, points[0]!.s, points[0]!.t);
+  if (normal.warnings !== undefined) warnings.push(...normal.warnings);
+  if (!normal.success) return { ...normal, warnings };
+  const reference: typeof normal.value = normal.value;
+  const lid: typeof prepared.lid = prepared.lid;
+  const leavesRimOpen: boolean = lid === null && prepared.aperture.pocket! <= 0;
+  const slopes: AutoMovieVector3Tuple[] = [];
+  if (!leavesRimOpen) {
+    // Each chain's unit tangent across the loop, away from the opening: the
+    // loop's turning sense in that chain's chart, and the chord between the
+    // nearest neighbours the chain has a chart point for.
+    const senses: Map<string, number> = new Map();
+    for (const [name, loop] of span.loops) {
+      const area: number = loop.reduce(
+        (a: number, p: [number, number], i: number): number => {
+          const q: [number, number] = loop[(i + 1) % loop.length]!;
+          return a + p[1] * q[0] - q[1] * p[0];
+        },
+        0,
+      );
+      senses.set(name, area >= 0 ? 1 : -1);
+    }
+    const n: number = points.length;
+    for (const [i, p] of points.entries()) {
+      function near(direction: number): [number, number] {
+        for (let k: number = 1; k < n; k++) {
+          const c: [number, number] | null = chartOn(
+            points[(i + direction * k + n * k) % n]!,
+            p.chain,
+          );
+          if (c !== null) return c;
+        }
+        return [p.s, p.t];
+      }
+      const a: [number, number] = near(-1);
+      const b: [number, number] = near(1);
+      const sense: number = senses.get(p.chain) ?? senses.get(base.name) ?? 1;
+      const across: ReturnType<typeof humanBodyStripAcross> = humanBodyStripAcross(
         humanBodySurfaceReadChain(context, p.chain),
         p.s,
         p.t,
-      ),
+        sense * (b[0] - a[0]),
+        -sense * (b[1] - a[1]),
+      );
+      if (across.warnings !== undefined) warnings.push(...across.warnings);
+      if (!across.success) return { ...across, warnings };
+      slopes.push(across.value.tangent);
+    }
+  }
+
+  function flat(p: readonly number[]): AutoMovieVector2Tuple {
+    return [
+      p[0]! * prepared.outline.lateral[0] +
+        p[1]! * prepared.outline.lateral[1] +
+        p[2]! * prepared.outline.lateral[2],
+      p[0]! * prepared.outline.up[0] +
+        p[1]! * prepared.outline.up[1] +
+        p[2]! * prepared.outline.up[2],
+    ];
+  }
+  const rimChart: AutoMovieVector2Tuple[] = single
+    ? points.map((p: IPoint): AutoMovieVector2Tuple => [p.s, p.t])
+    : rim.map(flat);
+  let boundary: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult;
+  if (single)
+    boundary = humanBodySurfaceLoftHoleEdge(
+      context,
+      base.name,
+      span.loops.get(base.name)!,
+    );
+  else {
+    // The span may own a hole cut across two chains.
+    const key: string = span.chains.length > 1
+      ? humanApertureSpanKey(prepared.aperture.name)
+      : base.name;
+    const result: ReturnType<typeof spanEdge> = spanEdge(context, key, rimChart, flat);
+    if (result.warnings !== undefined) warnings.push(...result.warnings);
+    if (!result.success) return { ...result, warnings };
+    boundary = result.value;
+  }
+  const [edge, charts]: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult = boundary;
+  humanLoftMeshGroup(
+    context.mesh,
+    humanBodySurfaceReadInterval(base, middle, middle),
   );
   context.rims.set(prepared.aperture.name, rim);
   const ring: number[] = humanLoftMeshVertices(context.mesh, rim);
@@ -90,91 +181,18 @@ export function humanBodySurfaceOpeningOpen(
       p.s,
       ((p.t % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI),
     );
-  const reference = humanBodyRootsOutward(base, points[0]!.s, points[0]!.t);
+  humanBodyRootsOrient(context.mesh, reference, (): void =>
+    humanBodyRootsZip(
+      context.mesh,
+      ring,
+      rimChart,
+      edge,
+      charts,
+      single ? undefined : Infinity,
+    ),
+  );
+  if (leavesRimOpen) return { success: true, value: [], warnings };
 
-  // The zipper from the hole to the rim, in one chart.
-  if (single) {
-    const trim: [number, number][] = span.loops.get(base.name)!;
-    const [edge, charts] = humanBodySurfaceLoftHoleEdge(
-      context,
-      base.name,
-      trim,
-    );
-    const loop: [number, number][] = points.map(
-      (p: IPoint): [number, number] => [p.s, p.t],
-    );
-    humanBodyRootsOrient(context.mesh, reference, (): void =>
-      humanBodyRootsZip(context.mesh, ring, loop, edge, charts),
-    );
-  } else {
-    function flat(p: readonly number[]): [number, number] {
-      return [
-        p[0]! * prepared.outline.lateral[0] +
-          p[1]! * prepared.outline.lateral[1] +
-          p[2]! * prepared.outline.lateral[2],
-        p[0]! * prepared.outline.up[0] +
-          p[1]! * prepared.outline.up[1] +
-          p[2]! * prepared.outline.up[2],
-      ];
-    }
-    // The hole is the span's own when the trim spans two chains, else its
-    // chain's, which a slit's drawn rim left for the neighbour beyond.
-    const key: string =
-      span.chains.length > 1
-        ? humanApertureSpanKey(prepared.aperture.name)
-        : base.name;
-    const [edge, charts] = spanEdge(context, key, rim.map(flat), flat);
-    humanBodyRootsOrient(context.mesh, reference, (): void =>
-      humanBodyRootsZip(
-        context.mesh,
-        ring,
-        rim.map(flat),
-        edge,
-        charts,
-        Infinity,
-      ),
-    );
-  }
-  const lid = prepared.lid;
-  if (lid === null && prepared.aperture.pocket! <= 0) return [];
-
-  // Each chain's unit tangent across the loop, away from the opening: the
-  // loop's turning sense in that chain's chart, and the chord between the
-  // nearest neighbours the chain has a chart point for.
-  const senses: Map<string, number> = new Map();
-  for (const [name, loop] of span.loops) {
-    const area: number = loop.reduce(
-      (a: number, p: [number, number], i: number): number => {
-        const q: [number, number] = loop[(i + 1) % loop.length]!;
-        return a + p[1] * q[0] - q[1] * p[0];
-      },
-      0,
-    );
-    senses.set(name, area >= 0 ? 1 : -1);
-  }
-  const n: number = points.length;
-  const slopes = points.map((p: IPoint, i: number) => {
-    function near(direction: number): [number, number] {
-      for (let k: number = 1; k < n; k++) {
-        const c: [number, number] | null = chartOn(
-          points[(i + direction * k + n * k) % n]!,
-          p.chain,
-        );
-        if (c !== null) return c;
-      }
-      return [p.s, p.t];
-    }
-    const a: [number, number] = near(-1);
-    const b: [number, number] = near(1);
-    const sense: number = senses.get(p.chain) ?? senses.get(base.name) ?? 1;
-    return humanBodyStripAcross(
-      humanBodySurfaceReadChain(context, p.chain),
-      p.s,
-      p.t,
-      sense * (b[0] - a[0]),
-      -sense * (b[1] - a[1]),
-    )[0];
-  });
   let construction: IAutoMovieHumanConstructionPath[] = [];
   function emit(_: string, ...corners: number[]): void {
     context.mesh.indices.push(...corners);
@@ -202,7 +220,7 @@ export function humanBodySurfaceOpeningOpen(
   // Vertices the closure added carry no loft coordinates.
   while (context.coordinates.length < context.mesh.positions.length)
     context.coordinates.push(Infinity);
-  return construction;
+  return { success: true, value: construction, warnings };
 }
 
 /**
@@ -269,22 +287,12 @@ function spanEdge(
   key: string,
   rim: readonly [number, number][],
   flat: (p: readonly number[]) => [number, number],
-): [number[], [number, number][]] {
+): IAutoMovieResult<IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult, IAutoMovieGeometryError, null> {
   const found: IAutoMovieHumanSurfaceContext.IHolesEntry | undefined =
     context.holes.get(key);
   if (found === undefined) throw new Error(`Hole ${key} was not left`);
   // The hoisted reader below sees the hole the refusal established.
   const hole: IAutoMovieHumanSurfaceContext.IHolesEntry = found;
-  function place(v: number): [number, number] {
-    const [s, t] = hole.charts.get(v)!;
-    return flat(
-      AutoMovieEngineLoftPoint.point(
-        humanBodySurfaceReadChain(context, hole.owners.get(v)!),
-        s,
-        t,
-      ),
-    );
-  }
   const centre: [number, number] = rim.reduce(
     (a: [number, number], p: [number, number]): [number, number] => [
       a[0] + p[0] / rim.length,
@@ -292,13 +300,23 @@ function spanEdge(
     ],
     [0, 0],
   );
-  const loops: [number[], [number, number][]][] =
-    humanBodySurfaceLoftBoundaryLoops(hole.cells).map(
-      (loop: number[]): [number[], [number, number][]] => [
-        loop,
-        loop.map(place),
-      ],
-    );
+  const loops: IAutoMovieHumanBodySurfaceLoft.HoleEdgeResult[] = [];
+  const warnings: IAutoMovieGeometryError[] = [];
+  for (const loop of humanBodySurfaceLoftBoundaryLoops(hole.cells)) {
+    const charts: ReturnType<typeof flat>[] = [];
+    for (const v of loop) {
+      const [s, t]: AutoMovieVector2Tuple = hole.charts.get(v)!;
+      const sampled: ReturnType<typeof AutoMovieEngineLoftPoint.point> = AutoMovieEngineLoftPoint.point(
+        humanBodySurfaceReadChain(context, hole.owners.get(v)!),
+        s,
+        t,
+      );
+      if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+      if (!sampled.success) return { ...sampled, warnings };
+      charts.push(flat(sampled.value));
+    }
+    loops.push([loop, charts]);
+  }
   function distance(charts: [number, number][]): number {
     return (
       charts.reduce(
@@ -316,7 +334,7 @@ function spanEdge(
   )[0];
   if (edge === undefined)
     throw new Error(`Hole ${key} has no edge near its rim`);
-  return edge;
+  return { success: true, value: edge, warnings };
 }
 
 type IPoint = IAutoMovieHumanApertureSpan.IPoint;

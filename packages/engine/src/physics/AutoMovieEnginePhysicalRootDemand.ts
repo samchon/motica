@@ -212,11 +212,19 @@ export namespace AutoMovieEnginePhysicalRootDemand {
 
   /** The `seating` of `IInput`. */
   export interface IInputSeatingEntry {
-    /** The bearing share in [0, 1], ramping toward whether the foot is grounded. */
+    /**
+     * The bearing share in [0, 1], ramping toward whether the foot is grounded.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing?: number;
     /**
      * The flatness share in [0, 1], ramping toward whether the foot is grounded
      * and seated.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     flat?: number;
     /**
@@ -244,9 +252,19 @@ export namespace AutoMovieEnginePhysicalRootDemand {
 
   /** One element of `feet` of `IIntegrateInput`. */
   export interface IIntegrateInputFoot {
-    /** The foot's bearing share, in [0, 1]. */
+    /**
+     * The foot's bearing share, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing: number;
-    /** The foot's flatness share, in [0, 1]. */
+    /**
+     * The foot's flatness share, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     flat: number;
   }
 }

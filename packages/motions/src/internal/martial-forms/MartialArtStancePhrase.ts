@@ -3,23 +3,21 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanMartialArt,
-  IAutoMovieMotionHumanPlaced,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieMotionHumanVariation,
   IAutoMovieMotionManner,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
-import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
-import { humanArmPlannedTogether } from "../arm-pose-planning/humanArmPlannedTogether";
-import { humanPlacedArm } from "../arm-trajectory/humanPlacedArm";
 import { HUMAN_POSTURE_KNEE } from "../body-kinematics/HUMAN_POSTURE_KNEE";
 import { oppositeHumanSide } from "../body-kinematics/oppositeHumanSide";
 import { prepareLowerHumanPosture } from "../body-kinematics/prepareLowerHumanPosture";
@@ -29,8 +27,11 @@ import { HumanFootRotation } from "../foot-support/HumanFootRotation";
 import { humanFootPitch } from "../foot-support/humanFootPitch";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { prepareHumanLegArc } from "../limb-chain-placement/prepareHumanLegArc";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
+import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
 import { humanBaseStill } from "../stance-preparation/humanBaseStill";
+import { handEffectorFrame } from "../striking-body/handEffectorFrame";
 import {
   prepareStrikingFootPoint,
 } from "../striking-guard/prepareStrikingFootPoint";
@@ -39,6 +40,8 @@ import { readStrikingStanceFacing } from "../striking-guard/readStrikingStanceFa
 import { prepareStrikingLegGoal } from "../striking-legs/prepareStrikingLegGoal";
 import { readStrikingLegBend } from "../striking-legs/readStrikingLegBend";
 import { readStrikingEntryFeet } from "../striking-target/readStrikingEntryFeet";
+import type { IMartialArtArmKey } from "./IMartialArtArmKey";
+import type { IMartialArtPlan } from "./IMartialArtPlan";
 import { FORM } from "./martial-art-stance-forms/FORM";
 import { GUARDS } from "./martial-art-stance-forms/GUARDS";
 import type { IForm } from "./martial-art-stance-forms/IForm";
@@ -46,7 +49,7 @@ import type { IGuard } from "./martial-art-stance-forms/IGuard";
 import type { Kind } from "./martial-art-stance-forms/Kind";
 import { martialArtGuardSite } from "./martialArtGuardSite";
 import { martialArtStanceClock } from "./martialArtStanceClock";
-import { prepareHumanPlacedJoint } from "./prepareHumanPlacedJoint";
+import { prepareMartialArtShoulderFrame } from "./prepareMartialArtShoulderFrame";
 import { prepareMartialArtStanceTurn } from "./prepareMartialArtStanceTurn";
 import { readMartialArtQuantity } from "./readMartialArtQuantity";
 
@@ -68,7 +71,9 @@ import { readMartialArtQuantity } from "./readMartialArtQuantity";
  * Parameter kind: Which form phrase to author.
  * Parameter hold: Seconds to hold the second stance before the return.
  * Parameter manner: Timing and extent modifiers from the action's shared manner.
- * Returns: The support and arm phrase on a single timeline.
+ * Returns: The support phrase and the places its arms reach on the same
+ * timeline, each read in its shoulder's frame where the stance stands it at
+ * the key.
  * ://pubmed.ncbi.nlm.nih.gov/34269821/
  * ://pmc.ncbi.nlm.nih.gov/articles/PMC1724683/
  * @see https://pubmed.ncbi.nlm.nih.gov/34269821/
@@ -79,14 +84,18 @@ export function MartialArtStancePhrase(
   kind: Kind,
   hold: number,
   manner: IAutoMovieMotionManner.IModifiers,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IMartialArtPlan, IAutoMovieMotionError, IMartialArtPlan | null> {
   const { body, entry, params } = context;
   const m: typeof body.measure = body.measure;
   // The form's blocking, as deep and as quick as this practitioner takes it
   // in this take.
   const blocked: IForm = FORM[kind];
-  const depth: number = readMartialArtQuantity(context, "depth");
-  const tempo: number = readMartialArtQuantity(context, "tempo");
+  const depthQ: IAutoMovieMotionHumanVariation.IQuantified =
+    readMartialArtQuantity(context, "depth");
+  const tempoQ: IAutoMovieMotionHumanVariation.IQuantified =
+    readMartialArtQuantity(context, "tempo");
+  const depth: number = depthQ.value;
+  const tempo: number = tempoQ.value;
   const form: IForm = {
     ...blocked,
     stride: blocked.stride * depth,
@@ -153,11 +162,14 @@ export function MartialArtStancePhrase(
     true,
     sole[rear],
   );
-  const clock: IAutoMovieMotionClock = martialArtStanceClock(
+  const phrase: ReturnType<typeof martialArtStanceClock> = martialArtStanceClock(
     form,
     hold,
     manner,
+    context.offset,
   );
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = phrase.value;
 
   const open: (t: number) => number = clock.envelope(
     ["start", "ready"],
@@ -173,7 +185,7 @@ export function MartialArtStancePhrase(
     "stroke",
     "strokeEnd",
   );
-  const span: IAutoMovieMotionHumanArmPlanned.ISpan = {
+  const span: Record<"start" | "ready" | "relax" | "end", number> = {
     start: clock.time("start"),
     ready: clock.time("ready"),
     relax: clock.time("relax"),
@@ -253,7 +265,25 @@ export function MartialArtStancePhrase(
       });
     },
   };
-  const primitives: IAutoMovieMotionHumanPrimitive[] = [legs];
+  const composition: ReturnType<typeof composeMotionHumanAction> =
+    withContactWarnings(composeMotionHumanAction({
+      base: humanBaseStill(clock.end, start, contact),
+      clock,
+      primitives: [legs],
+    }), phrase);
+  const variations: readonly IAutoMovieMotionHumanVariation.IUse[] = [
+    depthQ.use,
+    tempoQ.use,
+  ];
+  if (!composition.success)
+    return {
+      ...composition,
+      value: composition.value === null ? null : { plan: { ...composition.value, variations } },
+    };
+  const composed: IAutoMovieMotionHumanActionPlan = {
+    ...composition.value,
+    variations,
+  };
   const guard: IGuard | undefined =
     form.arms === "highGuard" ||
     form.arms === "lowGuard" ||
@@ -261,11 +291,20 @@ export function MartialArtStancePhrase(
       ? GUARDS[form.arms]
       : undefined;
   const fist: boolean = karate || guard !== undefined;
-  const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
-  for (const side of sides) {
-    const shoulder: ReturnType<typeof prepareHumanPlacedJoint> =
-      prepareHumanPlacedJoint(body, `${side}UpperArm`);
-    const arm: number = m.upperArm + m.forearm;
+  // Hand sites ride the lowering torso: each is read in its shoulder's frame
+  // where the stance stands it at the key. The shared grid's standing heights
+  // would lift the hands relative to the shoulders as the stance sinks.
+  const shoulder: ReturnType<typeof prepareMartialArtShoulderFrame> =
+    prepareMartialArtShoulderFrame(body, composed);
+  const ahead: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
+  const up: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
+  const arm: number = m.upperArm + m.forearm;
+  const ready: number = clock.time("ready");
+  const stroke: number = clock.time("stroke");
+  const strokeStart: number = clock.time("strokeStart");
+  const strokeEnd: number = clock.time("strokeEnd");
+  const relax: number = clock.time("relax");
+  function keys(side: AutoMovieHumanSide): IMartialArtArmKey[] {
     const outward: number = side === "left" ? 1 : -1;
     const near: IAutoMovieVector3 = {
       x: (karate ? 0.75 : -0.5) * outward * m.forearmRadius,
@@ -277,76 +316,76 @@ export function MartialArtStancePhrase(
       y: -0.22 * m.upperArm,
       z: (karate ? 0.62 : 0.65) * arm,
     };
-    const swingAt: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
-      AutoMovieEngineVector3.prepareLerp(near, far);
-    const guardSite: IAutoMovieVector3 | undefined =
-      guard === undefined
-        ? undefined
-        : martialArtGuardSite(side === lead ? guard.lead : guard.rear, side, m);
-    primitives.push(
-      ...humanPlacedArm({
-        body,
-        side,
-        start: 0,
-        end: clock.end,
-        span,
-        // The clock is the law's own, lengthened by a slower tempo.
-        together: humanArmPlannedTogether(
-          context.handover,
-          true,
-          context.tempo,
+    // A guard's fist stands knuckles ahead, its palm to the midline; a karate
+    // fist lies palm up at its chamber and palm down out ahead; an open tai
+    // chi palm faces ahead with its fingers up.
+    const placed = (
+      site: IAutoMovieVector3,
+      at: number,
+      end: number | undefined,
+      palm: (frame: IHumanFramePrepared) => IAutoMovieVector3,
+      fingers: (frame: IHumanFramePrepared) => IAutoMovieVector3,
+    ): IMartialArtArmKey => {
+      const { frame } = shoulder(side, at);
+      return {
+        start: at,
+        ...(end === undefined ? {} : { end }),
+        transform: handEffectorFrame(
+          frame.point(site),
+          palm(frame),
+          fingers(frame),
         ),
-        rest: prepareHumanArmAnglesAngles(side)(entry.pose),
-        weight: open,
-        surface: fist ? "fist" : "palm",
-        shape: fist ? "fist" : "flat",
-        bend: fist ? "tucked" : "front",
-        place: (
-          posture: IAutoMovieMotionHumanPosture,
-          t: number,
-        ): ReturnType<IAutoMovieMotionHumanPlaced.IArm["place"]> => {
-          // Hand sites ride the lowering torso. The shared grid's standing
-          // heights would lift the hands relative to the shoulders as the
-          // stance sinks, especially when the fist leaves the waist chamber.
-          const frame: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame(
-            {
-              origin: shoulder(posture),
-              yaw: posture.yaw,
-            },
-          );
-          const facing: IAutoMovieVector3 = frame.direction({
-            x: 0,
-            y: 0,
-            z: 1,
-          });
-
-          // A guard holds one site from the lead step to the return; the
-          // weight raises and lowers it (`martialArtGuardSite`).
-          if (guardSite !== undefined)
-            return { point: frame.point(guardSite), facing };
-          const advance: number = fore.progress(t);
-          const recover: number = back.progress(t);
-          const swing: number = karate
-            ? side === lead
-              ? 1 - recover
-              : recover
-            : advance * (1 - recover);
-          const rollBack: number = karate
-            ? 0
-            : outward * 4 * recover * (1 - recover) * m.forearmRadius;
-          const site: IAutoMovieVector3 = swingAt(swing);
-          return {
-            point: frame.point({ ...site, x: site.x + rollBack }),
-            facing,
-            ...(karate ? {} : { forward: { x: 0, y: 1, z: 0 } }),
-          };
-        },
-      }),
-    );
+        extended: false,
+      };
+    };
+    const forward = (frame: IHumanFramePrepared): IAutoMovieVector3 =>
+      frame.direction(ahead);
+    // A guard holds one site from the lead step to the return
+    // (`martialArtGuardSite`).
+    if (guard !== undefined)
+      return [
+        placed(
+          martialArtGuardSite(side === lead ? guard.lead : guard.rear, side, m),
+          ready,
+          relax,
+          (frame: IHumanFramePrepared): IAutoMovieVector3 =>
+            frame.direction({ x: -outward, y: 0, z: 0 }),
+          forward,
+        ),
+      ];
+    if (karate) {
+      // The lead fist strikes out with the lead step and draws back over the
+      // recovery as the rear fist strikes out.
+      const chamber = (at: number, end: number): IMartialArtArmKey =>
+        placed(near, at, end, () => up, forward);
+      const struck = (at: number, end: number): IMartialArtArmKey =>
+        placed(far, at, end, () => AutoMovieEngineVector3.scale(up, -1), forward);
+      return side === lead
+        ? [struck(ready, stroke), chamber(strokeEnd, relax)]
+        : [chamber(ready, stroke), struck(strokeEnd, relax)];
+    }
+    // The tai chi palms push out over the forward shift and draw back over
+    // the rollback.
+    const palm = (
+      site: IAutoMovieVector3,
+      at: number,
+      end: number | undefined,
+    ): IMartialArtArmKey => placed(site, at, end, forward, () => up);
+    return [
+      palm(near, ready, strokeStart),
+      palm(far, stroke, undefined),
+      palm(near, strokeEnd, relax),
+    ];
   }
-  return composeMotionHumanAction({
-    base: humanBaseStill(clock.end, start, contact),
-    clock,
-    primitives,
-  });
+  return {
+    ...composition,
+    value: {
+      plan: composed,
+      arms: {
+        keys: { left: keys("left"), right: keys("right") },
+        shape: fist ? "fist" : "flat",
+        elbow: fist ? "tucked" : "front",
+      },
+    },
+  };
 }

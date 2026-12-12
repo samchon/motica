@@ -1,19 +1,17 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 
-import type {
-  IHumanPathParameterizationTimed,
-} from "../../path-timing/IHumanPathParameterizationTimed";
 import type { IHumanArmTrajectoryKnotPosition } from "./IHumanArmTrajectoryKnotPosition";
 import type { IHumanArmTrajectoryKnotRates } from "./IHumanArmTrajectoryKnotRates";
 import type { IHumanArmTrajectoryRetimePath } from "./IHumanArmTrajectoryRetimePath";
+import type { IHumanArmTrajectoryTimed } from "./IHumanArmTrajectoryTimed";
 import { prepareBoundedHumanArmKnotRates } from "./prepareBoundedHumanArmKnotRates";
 import { prepareHumanArmKnotPositions } from "./prepareHumanArmKnotPositions";
 
 /**
- * Prepare a trajectory retimed onto a span no shorter than its least.
+ * Prepare a trajectory retimed onto its candidate span.
  *
  * The time map slows uniformly to the span (Hollerbach 1984: every rate
- * divides by the span's ratio to the least, so every limit holds), read at
+ * divides by the span's ratio to the least), read at
  * the context's instants on the path (`ConstAccel::evalParams`).
  *
  * @param c The context at the trajectory's instants.
@@ -27,7 +25,7 @@ export function prepareRetimedHumanArmTrajectory(
   span: number,
 ): (
   x: readonly (readonly (readonly number[])[])[],
-  timed: IHumanPathParameterizationTimed,
+  timing: IHumanArmTrajectoryTimed,
 ) => number[][][] {
   const s: readonly number[] = c.times;
   const bounded: ReturnType<typeof prepareBoundedHumanArmKnotRates> =
@@ -36,7 +34,7 @@ export function prepareRetimedHumanArmTrajectory(
     prepareHumanArmKnotPositions(s);
   return (
     x: readonly (readonly (readonly number[])[])[],
-    timed: IHumanPathParameterizationTimed,
+    { timed, parameter }: IHumanArmTrajectoryTimed,
   ): number[][][] => {
     const least: number = timed.times[timed.times.length - 1]!;
     const ratio: number = least / span;
@@ -52,9 +50,11 @@ export function prepareRetimedHumanArmTrajectory(
     const interval: number = segment(tau);
     const dt: number = tau - timed.times[interval]!;
     return (
-      s[interval]! +
-      dt * timed.velocities[interval]! +
-      0.5 * dt * dt * timed.accelerations[interval]!
+      s[0]! + span * (
+        parameter[interval]! +
+        dt * timed.velocities[interval]! +
+        0.5 * dt * dt * timed.accelerations[interval]!
+      )
     );
   });
     const rates: IHumanArmTrajectoryKnotRates = bounded(x);

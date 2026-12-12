@@ -1,5 +1,5 @@
 import type { AutoMovieEngineNavigationMesh } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieConstraintError, IAutoMovieResult, IAutoMovieRouteAttempt, IAutoMovieRouteError, IAutoMovieVector3 } from "@automovie/interface";
 
 import { readHumanWalkPath } from "../internal/floor-navigation/readHumanWalkPath";
 
@@ -7,8 +7,8 @@ import { readHumanWalkPath } from "../internal/floor-navigation/readHumanWalkPat
 export namespace AutoMovieMotionHumanNavigation {
   /** A walking route request on a prepared horizontal mesh. */
   export interface IWalkPath {
-    /** The prepared query for the walkable floor and the body's clearance. */
-    mesh: Pick<AutoMovieEngineNavigationMesh.IPrepared, "route">;
+    /** Authored walkable floor geometry or the prepared query for it. */
+    mesh: AutoMovieEngineNavigationMesh.IProps | Pick<AutoMovieEngineNavigationMesh.IPrepared, "route">;
 
     /** The standing entry's floor point on the mesh, in world metres. */
     from: IAutoMovieVector3;
@@ -17,6 +17,22 @@ export namespace AutoMovieMotionHumanNavigation {
     to: IAutoMovieVector3;
   }
 
+  /** A continuous walking route that begins at a known floor point. */
+  export interface IPath {
+    origin: IAutoMovieVector3;
+    waypoints: readonly IAutoMovieVector3[];
+  }
+
+  /** The requested walk or the failure's real retained attempt. */
+  export type IWalkPathResult = IAutoMovieResult<
+    IAutoMovieRouteAttempt.IComplete<IPath>,
+    PathError,
+    IAutoMovieRouteAttempt.IFallback<IPath>
+  >;
+
+  /** An authored floor constraint or route that refused the requested walk. */
+  export type PathError = IAutoMovieConstraintError | IAutoMovieRouteError;
+
   /**
    * Read a continuous walking route after the standing entry.
    *
@@ -24,13 +40,11 @@ export namespace AutoMovieMotionHumanNavigation {
    * `DetourNavMeshQuery.cpp`. Author crossings separately.
    *
    * @param props The mesh and the endpoints in world metres.
-   * @returns The route's ordered waypoints after the standing entry.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on the mesh's refusal axis,
-   *   or `parameter` on `path` for zero length and `links` for crossings.
+   * @returns The route or its real walking prefix and located findings.
    */
   export function walkPath(
     props: IWalkPath,
-  ): readonly [IAutoMovieVector3, ...IAutoMovieVector3[]] {
+  ): IWalkPathResult {
     return readHumanWalkPath(props);
   }
 }

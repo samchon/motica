@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createCanoePaddleArchetype } from "./createCanoePaddleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
@@ -13,7 +14,7 @@ function near(actual: number | undefined, expected: number): void {
 }
 
 describe("createCanoePaddleArchetype", (): void => {
-  const paddle = createCanoePaddleArchetype();
+  const paddle = requireArchetypeFixture(createCanoePaddleArchetype());
   const half: number = 28 * INCH;
 
   test("ends the 56 in paddle in its blade tip, facing away from the shaft", (): void => {

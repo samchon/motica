@@ -13,6 +13,7 @@ import type { IWalkStepFootStep } from "./IWalkStepFootStep";
  * @param raised How far the gait holds the heels off the floor, degrees.
  * @param inPlace A stepping turn, whose stances stand flat.
  * @param landing A raised gait's closing stance, seconds.
+ * @param forefoot Whether this gait keeps the forefoot through turns and arrival.
  * @returns The seconds, in order.
  */
 export function walkStepFootRockers(
@@ -21,13 +22,14 @@ export function walkStepFootRockers(
   raised: number,
   inPlace: boolean,
   landing: number = typical,
+  forefoot: boolean = false,
 ): number[] {
-  if (inPlace) return [];
+  if (inPlace && !forefoot) return [];
   const out: number[] = [];
   for (let i: number = 0; i <= own.length; i++) {
     const previous: IWalkStepFootStep | undefined = own[i - 1];
     const next: IWalkStepFootStep | undefined = own[i];
-    if (previous?.inPlace === true) continue;
+    if (previous?.inPlace === true && !forefoot) continue;
     const strike: number = previous?.heelStrike ?? -Infinity;
     const toeOff: number = next?.toeOff ?? Infinity;
     out.push(
@@ -38,6 +40,7 @@ export function walkStepFootRockers(
         raised,
         (previous ?? next)?.backward === true,
         landing,
+        forefoot,
       ),
     );
     if (previous?.inherited !== undefined)

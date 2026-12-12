@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanTouch } from "../../touch/AutoMovieMotionHumanTouch";
@@ -19,7 +18,7 @@ export function humanSocialWhisper(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconParams["social"]["whisper"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanTouch.kiss> {
   return AutoMovieMotionHumanTouch.kiss({
     ...context,
     params: { ...context.params, region: "earLeft", hold: 2 },

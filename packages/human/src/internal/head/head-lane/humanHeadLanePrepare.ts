@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanSex,
+  IAutoMovieGeometryError,
   IAutoMovieHumanEyeSeat,
   IAutoMovieHumanHeadComposer,
   IAutoMovieHumanHeadInputs,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieHumanHeadPlacement,
   IAutoMovieHumanHeadPrior,
   IAutoMovieHumanNeckSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadAnchorsOf } from "../head-anchors/humanHeadAnchorsOf";
@@ -35,19 +37,23 @@ export function humanHeadLanePrepare(
   sex: AutoMovieHumanSex,
   neck: IAutoMovieHumanNeckSource.IOutput,
   shared?: IAutoMovieHumanHeadPlacement.IOutput,
-): IAutoMovieHumanHeadLane.IPrepared {
-  const pose: IAutoMovieHumanHeadPlacement.IOutput =
-    shared ?? humanHeadPoseCreate(inputs, sex, neck);
+): IAutoMovieResult<IAutoMovieHumanHeadLane.IPrepared, IAutoMovieGeometryError, null> {
+  const placed: ReturnType<typeof humanHeadPoseCreate> = shared === undefined
+    ? humanHeadPoseCreate(inputs, sex, neck)
+    : { success: true, value: shared };
+  if (!placed.success) return placed;
+  const pose = placed.value;
   const layout: IAutoMovieHumanHeadLayout = pose.neck.layout;
   const places: IAutoMovieHumanHeadComposer.IPlaces = pose.places;
   const tragion: number = places.tragion!;
-  const source: IAutoMovieHumanHeadComposer.IBase =
-    humanHeadComposerPrepare(
+  const composed = humanHeadComposerPrepare(
       layout,
       inputs.head.earPair,
       neck.bottom[1],
       places,
     );
+  if (!composed.success) return composed;
+  const source = composed.value;
   const originals: IAutoMovieHumanHeadLane.IPrepared["originals"] =
     humanHeadOriginalSourcesCreate(source, inputs.head.earPair, places).request;
   const plan: IAutoMovieHumanHeadLayout = source.layout;
@@ -67,7 +73,7 @@ export function humanHeadLanePrepare(
       radius: face.radius * plan.scale,
     }),
   );
-  return {
+  const value: IAutoMovieHumanHeadLane.IPrepared = {
     source,
     places,
     originals,
@@ -87,4 +93,5 @@ export function humanHeadLanePrepare(
       neckRadius: plan.neck.radius,
     },
   };
+  return { success: true, value };
 }

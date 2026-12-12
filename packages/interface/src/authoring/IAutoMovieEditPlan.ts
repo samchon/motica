@@ -14,7 +14,11 @@ export interface IAutoMovieEditPlan {
   /** Stable finished-film identity and display name. */
   sequence: IAutoMovieNamedId;
 
-  /** Finite positive playback frame rate in frames per second. */
+  /**
+   * Finite positive playback frame rate in frames per second.
+   *
+   * @exclusiveMinimum 0
+   */
   fps: number;
 
   /** Shot placements in playback order; at least one is required. */
@@ -98,7 +102,12 @@ export namespace IAutoMovieEditPlan {
    * a playback entry, within a tolerance.
    */
   export interface IPropContinuity {
-    /** Zero-based index of the incoming play, at least 1. */
+    /**
+     * Zero-based index of the incoming play, at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     entry: number;
 
     /** Exact staged prop node id, including an articulation joint id. */

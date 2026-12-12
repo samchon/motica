@@ -10,7 +10,7 @@ Under the adopted [metering rule](../../production/project-context.md#finishing-
 
 ## Focus and motion blur
 
-<!-- @reference `AutoMovieEngineCamera.resolveAutoMovieLensAt` defines the focus marks. `AutoMovieDrawBeauty.sample` and `accumulateFilmSamples` hold each placed layer's optics through its shutter samples. -->
+<!-- @reference `AutoMovieEngineCamera.resolveAutoMovieLensAt` defines the focus marks. `AutoMovieRenderDrawFilm.IBeauty.sample` and `AutoMovieRenderDrawFilm.accumulateSamples` in `@automovie/render` hold each placed layer's optics through its shutter samples. -->
 
 Set `fNumber` and `focus` on a frame action when the shot calls for depth of field. Resolve `optics.lens` with `AutoMovieEngineCamera.resolveAutoMovieLensAt`. Pass shot-local `time` and the camera's world position and forward axis at that time. Use timed marks or a wider depth of field for moving subjects. The resolver reads world-space marks and does not track them.
 

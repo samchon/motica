@@ -59,6 +59,8 @@ export namespace IAutoMoviePlanPhysicalContactTargets {
     /**
      * Positive finite metre residual threshold combined by minimum with
      * relationship thresholds.
+     *
+     * @exclusiveMinimum 0
      */
     tolerance: number;
   }

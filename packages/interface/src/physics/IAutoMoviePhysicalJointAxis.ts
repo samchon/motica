@@ -33,12 +33,16 @@ export interface IAutoMoviePhysicalJointAxis {
   /**
    * Positive maximum motor torque, N m; toward the axis maximum when
    * `reverseTorque` is given, both ways otherwise.
+   *
+   * @exclusiveMinimum 0
    */
   maximumTorque: number;
 
   /**
    * Positive maximum motor torque toward the axis minimum, N m, where it
    * differs from `maximumTorque`, as a joint's extensors and flexors differ.
+   *
+   * @exclusiveMinimum 0
    */
   reverseTorque?: number;
 

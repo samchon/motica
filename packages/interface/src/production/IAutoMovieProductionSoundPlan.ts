@@ -7,22 +7,27 @@ import type { IAutoMovieProductionSoundEvent } from "./IAutoMovieProductionSound
 import type { IAutoMovieSoundPropagationProfile } from "./IAutoMovieSoundPropagationProfile";
 
 /**
- * Deterministic semantic sound input derived from one current compiled film
- * edit.
+ * Deterministic semantic sound input on one film clock: the dialogue, cues,
+ * events and room tone a mix renders.
+ *
+ * `AutoMovieRenderAudio.mixFilmSound` derives it from a film's sound list.
  */
 export interface IAutoMovieProductionSoundPlan {
   /** Sound-plan schema. */
   version: 1;
 
-  /** Exact builder input shared with the film timeline. */
+  /**
+   * Digest of the inputs the plan was derived from: for `mixFilmSound`, the
+   * film's sound list with its line and asset digests.
+   */
   inputFingerprint: string;
 
   /** Production frame rate. */
   fps: number;
 
   /**
-   * Exact frame rate when `fps` is fractional. Integer legacy rates use an
-   * equivalent denominator of one when this field is omitted.
+   * Exact frame rate when `fps` is fractional. An integer rate may omit it and
+   * reads as `fps/1`.
    */
   frameRate?: IAutoMovieProductionFrameRate;
 
@@ -35,13 +40,10 @@ export interface IAutoMovieProductionSoundPlan {
   /** Fixed interleaved stereo channel count. */
   channels: 2;
 
-  /**
-   * Selected direct-path propagation profile; omission preserves the
-   * byte-compatible legacy dry path.
-   */
+  /** Selected direct-path propagation profile, or absent for the dry path. */
   propagationProfile?: IAutoMovieSoundPropagationProfile;
 
-  /** Selected room-response source, or absent for the byte-compatible dry path. */
+  /** Selected room-response source, or absent for the dry path. */
   acousticProfile?: IAutoMovieAcousticResponseProfile;
 
   /**
@@ -70,13 +72,26 @@ export interface IAutoMovieProductionSoundPlan {
 export namespace IAutoMovieProductionSoundPlan {
   /** The `scoreDucking` of `IAutoMovieProductionSoundPlan`. */
   export interface IScoreDucking {
-    /** Finite linear music gain during dialogue, in [0, 1]. */
+    /**
+     * Finite linear music gain during dialogue, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     gain: number;
 
-    /** Nonnegative safe-integer film frames for the pre-dialogue ramp. */
+    /**
+     * Nonnegative safe-integer film frames for the pre-dialogue ramp.
+     *
+     * @minimum 0
+     */
     attackFrames: number;
 
-    /** Nonnegative safe-integer film frames for the post-dialogue ramp. */
+    /**
+     * Nonnegative safe-integer film frames for the post-dialogue ramp.
+     *
+     * @minimum 0
+     */
     releaseFrames: number;
   }
 }

@@ -21,17 +21,14 @@ import { prepareWornPropDraw } from "./prepareWornPropDraw";
 export function createCyclingHelmetArchetype(
   params: AutoMovieArchetypeCyclingHelmet.IParams = {},
   seed?: number,
-): AutoMovieArchetype<AutoMovieArchetypeCyclingHelmet.Affordance, AutoMovieArchetypeCyclingHelmet.Dimension> {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareWornPropDraw<AutoMovieArchetypeCyclingHelmet.Affordance>
-  > = prepareWornPropDraw<AutoMovieArchetypeCyclingHelmet.Affordance>(
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypeCyclingHelmet.Affordance, AutoMovieArchetypeCyclingHelmet.Dimension> {
+  const admitted = prepareWornPropDraw<AutoMovieArchetypeCyclingHelmet.Affordance>(
     "helmet",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const halfWidth: number = d.width / 2;
   const halfDepth: number = d.depth / 2;
   const crown: number = d.height - WORN_PROP_DRAW_SHELL;
@@ -168,7 +165,7 @@ export function createCyclingHelmetArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 
   function outerRing(section: ICyclingHelmetScaleSection): IAutoMovieVector3[] {
     return cyclingHelmetRing(

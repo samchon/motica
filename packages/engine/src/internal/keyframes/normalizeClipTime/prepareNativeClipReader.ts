@@ -17,6 +17,6 @@ export function prepareNativeClipReader(
     loop: duration > 0 ? loop : "none",
     parent: { start: -Infinity, end: Infinity },
   });
-  if (!prepared.success) throw new Error(prepared.fix);
+  if (!prepared.success) throw new Error(prepared.errors.map(({ fix }) => fix).join(" "));
   return prepared.value(side);
 }

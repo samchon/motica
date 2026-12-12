@@ -13,21 +13,21 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieJointPose,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanRefusal,
   IAutoMoviePhysicalShapeBox,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
-import { AutoMovieMotionHumanRefusal } from "../../index";
 import { prepareHumanCollidersPlaced } from "./prepareHumanCollidersPlaced";
 import { prepareSolveHumanPinch } from "./prepareSolveHumanPinch";
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { assertDeepClose } from "../test/motions/assertDeepClose";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /* Check opposition against the x faces and return the displayed pads. */
 function onFaces(
@@ -157,17 +157,12 @@ function mirror(v: IAutoMovieVector3): IAutoMovieVector3 {
 
 /* The refusal's structured feedback to the author. */
 function refusal(
-  run: () => unknown,
+  result: ReturnType<ReturnType<typeof prepareSolveHumanPinch>>,
 ): Pick<
-  IAutoMovieMotionHumanRefusal,
+  IAutoMovieMotionError,
   "kind" | "axis" | "value" | "feasible" | "reason" | "fix"
-> | null {
-  const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-    AutoMovieMotionHumanRefusal,
-    run,
-  );
-  if (refused === null) return null;
-  const { kind, axis, value, feasible, reason, fix } = refused;
+> {
+  const { kind, axis, value, feasible, reason, fix } = readMotionFinding(result);
   return { kind, axis, value, feasible, reason, fix };
 }
 
@@ -224,10 +219,10 @@ describe("prepareSolveHumanPinch", () => {
         const box: IAutoMoviePhysicalShapeBox = cube(width);
         const centers: IAutoMovieVector3[] = [];
         for (const side of ["left", "right"] as const) {
-          const pinched: IAutoMovieMotionHumanHand.IPinched = pinches[side]({
+          const pinched: IAutoMovieMotionHumanHand.IPinched = requireMotionValue(pinches[side]({
             type: "box",
             box,
-          });
+          }));
           const bones: IAutoMovieResolvedBones = posedBones(body, pinched);
           const shape: IAutoMovieRigidTransform = boxFrame(
             side,
@@ -249,22 +244,22 @@ describe("prepareSolveHumanPinch", () => {
         // centre is the left one's mirror.
         assert.ok(vclose(centers[1]!, mirror(centers[0]!), CONTACT), `${name} ${width * 1000} mm: the right pinch mirrors the left`);
       }
-      const first: IAutoMovieMotionHumanHand.IPinched = pinches.right({
+      const first: IAutoMovieMotionHumanHand.IPinched = requireMotionValue(pinches.right({
         type: "box",
         box: cube(0.016),
-      });
-      const again: IAutoMovieMotionHumanHand.IPinched = pinches.right({
+      }));
+      const again: IAutoMovieMotionHumanHand.IPinched = requireMotionValue(pinches.right({
         type: "box",
         box: cube(0.016),
-      });
+      }));
       assert.ok(JSON.stringify(first) === JSON.stringify(again), `${name}: the pinch is deterministic`);
 
       // Two faces 3 mm apart: the pads' midpoint and line, and no box.
       for (const side of ["left", "right"] as const) {
-        const tab: IAutoMovieMotionHumanHand.IPinched = pinches[side]({
+        const tab: IAutoMovieMotionHumanHand.IPinched = requireMotionValue(pinches[side]({
           type: "width",
           width: 0.003,
-        });
+        }));
         const bones: IAutoMovieResolvedBones = posedBones(body, tab);
         const wrist: IAutoMovieResolvedBone =
           bones[AutoMovieEngineBoneIndex[`${side}Hand`]]!;
@@ -304,11 +299,11 @@ describe("prepareSolveHumanPinch", () => {
       };
       for (const side of ["left", "right"] as const) {
         const box: IAutoMoviePhysicalShapeBox = cube(0.016);
-        const pinched: IAutoMovieMotionHumanHand.IPinched = pinches[side]({
+        const pinched: IAutoMovieMotionHumanHand.IPinched = requireMotionValue(pinches[side]({
           type: "box",
           box,
           support: resting,
-        });
+        }));
         const tag: string = `${name} ${side} on a support`;
         const bones: IAutoMovieResolvedBones = posedBones(body, pinched);
         const shape: IAutoMovieRigidTransform = boxFrame(
@@ -354,7 +349,7 @@ describe("prepareSolveHumanPinch", () => {
         assert.ok(lowest - plane >= CONTACT - EPSILON, `${tag}: every hand collider clears the support by the tolerance (${((lowest - plane) * 1000).toFixed(3)} mm)`);
       }
 
-      assertDeepClose(refusal((): unknown => pinches.right({ type: "box", box: cube(0.07) })), {
+      assertDeepClose(refusal(pinches.right({ type: "box", box: cube(0.07) })), {
           kind: "affordance",
           axis: "item",
           value: 0.07,
@@ -364,8 +359,7 @@ describe("prepareSolveHumanPinch", () => {
           fix: "pinch a narrower pair of faces, or take the item in a grip of the palm",
         }, `${name}: a 70 mm width refuses on the item`);
       assert.deepStrictEqual(refusal(
-          (): unknown =>
-            pinches.right({
+          pinches.right({
               type: "box",
               box: cube(0.016),
               support: {

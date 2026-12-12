@@ -162,11 +162,6 @@ export function layEquinePack(
     rig.dock.y + d.croupClearance,
     rig.dock.z,
   );
-  straps.push([
-    "croup",
-    AutoMovieEngineVector3.create(0, rig.back + r, centre - size.along / 2),
-    end,
-  ]);
 
   // The tie a following animal's lead is made fast to: the pads' back on the spine, where the croup piece leaves the saddle.
   builder.affordance({
@@ -214,8 +209,16 @@ export function layEquinePack(
         rig.quarters.z,
       ),
     ]);
+  // The croup piece is one strap more, spanning the tie and the hindquarters, so it stays on both where the hindquarters turn or the barrel breathes.
   const share: number =
-    (100 * (size.rigged - size.mass)) / d.mass / straps.length;
+    (100 * (size.rigged - size.mass)) / d.mass / (straps.length + 1);
   for (const [id, from, to] of straps)
     builder.rod(id, r, from, to, { color: EQUINE_PACK_CANVAS, share });
+  builder.span(
+    "croup",
+    { type: "affordance", affordance: "tie" },
+    builder.anchor("hindquarters", end),
+    r,
+    { color: EQUINE_PACK_CANVAS, share },
+  );
 }

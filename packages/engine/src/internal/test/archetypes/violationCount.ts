@@ -1,7 +1,7 @@
-import type { IAutoMovieValidation } from "@automovie/interface";
+import type { IAutoMovieConstraintValidation } from "@automovie/interface";
 
 
 /** Count failed validation violations; successful validation has zero violations. */
-export function violationCount(v: IAutoMovieValidation): number {
-  return v.success === true ? 0 : v.violations.length;
+export function violationCount(v: IAutoMovieConstraintValidation): number {
+  return v.success === true ? 0 : v.errors.length;
 }

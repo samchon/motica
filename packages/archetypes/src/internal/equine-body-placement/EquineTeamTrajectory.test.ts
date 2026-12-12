@@ -14,7 +14,6 @@ describe("EquineTeamTrajectory", (): void => {
     gait: "trot",
     trace: 1.5,
     stop: false,
-    sag: 0.1,
     legs: [
       { kind: "straight", length: 20 },
       { kind: "turn", radius: 10, angle: 90 },

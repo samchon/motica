@@ -8,6 +8,7 @@ describe("swingConeAngle", () => {
     assert.equal(swingConeAngle(180, 0), 180);
     assert.ok(Math.abs(swingConeAngle(120, 0) - 120) <= 1e-12);
     assert.ok(Math.abs(swingConeAngle(0, -90) - 90) <= 1e-12);
+    assert.ok(Math.abs(swingConeAngle(0, 0.000001) - 0.000001) <= 1e-12);
   });
 
   test("combines orthogonal axes as 2·acos(cos(f/2)·cos(a/2))", () => {

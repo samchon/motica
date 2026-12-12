@@ -4,11 +4,11 @@ import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
 import { prepareHumanLegTrack } from "../prepared-tracks/prepareHumanLegTrack";
 import type { IHumanShuffle } from "./IHumanShuffle";
 import { prepareHumanShuffleRoot } from "./prepareHumanShuffleRoot";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHumanShuffleRoot", () => {
   test("carries the pelvis horizontally with the ankle midpoint and refuses steps beyond hip reach", async () => {
@@ -63,7 +63,7 @@ describe("prepareHumanShuffleRoot", () => {
       ],
     });
 
-    const root = prepareHumanShuffleRoot(
+    const root: NonNullable<ReturnType<typeof prepareHumanShuffleRoot>["value"]> = requireMotionValue(prepareHumanShuffleRoot(
       ctx,
       shuffle,
       [leftLeg, rightLeg],
@@ -71,7 +71,7 @@ describe("prepareHumanShuffleRoot", () => {
         { side: "left", windows: [{ start: 0, end: 0.3 }] },
         { side: "right", windows: [{ start: 0.3, end: 0.6 }] },
       ],
-    );
+    ));
     const readPos = prepareReadPreparedVector(root.position);
     assert.ok(nclose(readPos(0.6).x - readPos(0).x, 0.2, 1e-9));
 
@@ -89,19 +89,17 @@ describe("prepareHumanShuffleRoot", () => {
         },
       ],
     });
-    assert.throws(
-      () =>
-        prepareHumanShuffleRoot(
-          ctx,
-          shuffle,
-          [leftLeg, impossibleRight],
-          [
-            { side: "left", windows: [{ start: 0, end: 0.3 }] },
-            { side: "right", windows: [{ start: 0.3, end: 0.6 }] },
-          ],
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "travel",
+    const impossible: ReturnType<typeof prepareHumanShuffleRoot> = prepareHumanShuffleRoot(
+      ctx,
+      shuffle,
+      [leftLeg, impossibleRight],
+      [
+        { side: "left", windows: [{ start: 0, end: 0.3 }] },
+        { side: "right", windows: [{ start: 0.3, end: 0.6 }] },
+      ],
     );
+    assert.equal(impossible.success, false);
+    assert.equal(impossible.value, null);
+    assert.equal(impossible.errors[0]?.axis, "travel");
   });
 });

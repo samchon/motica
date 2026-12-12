@@ -17,7 +17,7 @@ export interface IAutoMovieRecoveryOptions {
 
   /**
    * Synchronous cooperative cancellation query; absent means continue. Return
-   * true to stop at the next existing checkpoint without publishing a value;
+   * true to stop at the next checkpoint and retain any usable observation;
    * false continues. Throwing or returning a nonboolean value fails the
    * operation. The caller owns callback cost and captured state; it must not
    * return a Promise. No listener or background task is registered, and a

@@ -31,11 +31,15 @@ export namespace IAutoMovieTessellateParametricAtlas64 {
     /**
      * Nonempty physical-vertex identity domain shared by the supplied charts
      * and their declared boundary owners.
+     *
+     * @minLength 1
      */
     domain: string;
     /**
      * Positive safe-integer bound on generated render vertices; exhaustion is a
      * resource failure, not permission to coarsen the authored lattice.
+     *
+     * @exclusiveMinimum 0
      */
     maxVertices: number;
     /**
@@ -125,9 +129,21 @@ export namespace IAutoMovieTessellateParametricAtlas64 {
      * diagnostics.
      */
     id: string;
-    /** Integer u-lattice interval count from 1 through 128, inclusive. */
+    /**
+     * Integer u-lattice interval count from 1 through 128, inclusive.
+     *
+     * @minimum 1
+     * @maximum 128
+     * @multipleOf 1
+     */
     stepsU: number;
-    /** Integer v-lattice interval count from 1 through 128, inclusive. */
+    /**
+     * Integer v-lattice interval count from 1 through 128, inclusive.
+     *
+     * @minimum 1
+     * @maximum 128
+     * @multipleOf 1
+     */
     stepsV: number;
     /**
      * Read the same immutable chart at unit coordinates u and v; return finite
@@ -177,11 +193,17 @@ export namespace IAutoMovieTessellateParametricAtlas64 {
     /**
      * Finite canonical phase at local zero, in [0,1]; differs from end and may
      * exceed it for reversed incidence.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     start: number;
     /**
      * Finite canonical phase at local one, in [0,1]; direction follows end
      * minus start.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     end: number;
     /**

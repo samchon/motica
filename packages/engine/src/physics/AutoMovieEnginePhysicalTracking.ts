@@ -1,7 +1,9 @@
 import type {
   IAutoMovieContactReceipt,
   IAutoMoviePhysicalJointAxis,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
+  IAutoMovieResult,
   IAutoMoviePhysicalTracking,
   IAutoMoviePhysicalTrackingWithdrawn,
   IAutoMoviePhysicsCache,
@@ -138,7 +140,7 @@ export namespace AutoMovieEnginePhysicalTracking {
   export function admitReleasePolicy(
     input: IAutoMoviePhysicalSimulationInput.IInput,
     body: IAutoMoviePhysicalSimulationInput.IBody,
-  ): void {
-    admitPhysicalTrackingReleasePolicy(input, body);
+  ): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
+    return admitPhysicalTrackingReleasePolicy(input, body);
   }
 }

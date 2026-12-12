@@ -8,6 +8,7 @@ import type { AutoMovieArchetypeLongTool } from "../../props/AutoMovieArchetypeL
 import { FOREST_AXE_HEAD_THICKNESS } from "./FOREST_AXE_HEAD_THICKNESS";
 import { buildForestAxe } from "./buildForestAxe";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -32,7 +33,7 @@ const D = { length: 0.65, edge: 0.09, headLength: 0.163, headMass: 0.9, mass: 1.
 const RADIUS: number = Math.sqrt((D.mass - D.headMass) / (Math.PI * 800 * (D.length - D.edge)));
 
 function axe() {
-  const { builder } = prepareLongImplementDraw<"forestAxe", AutoMovieArchetypeLongTool.Affordance>("forestAxe", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareLongImplementDraw<"forestAxe", AutoMovieArchetypeLongTool.Affordance>("forestAxe", {}, 1));
   buildForestAxe(builder, D);
   return builder.build(D.mass);
 }

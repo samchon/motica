@@ -26,6 +26,8 @@ export namespace IAutoMovieRecoveryChartPhysicalJet {
     /**
      * Positive millimetre exchange length multiplying both tangent operators
      * and targets.
+     *
+     * @exclusiveMinimum 0
      */
     lengthMm: number;
   }
@@ -41,7 +43,11 @@ export namespace IAutoMovieRecoveryChartPhysicalJet {
     /** Physical source triangle area in square millimetres. */
     sourceAreaMm2: number;
 
-    /** Positive determinant of the source triangle's UV edge matrix. */
+    /**
+     * Positive determinant of the source triangle's UV edge matrix.
+     *
+     * @exclusiveMinimum 0
+     */
     determinantUv: number;
 
     /** Ratio of measured thin-QR tangent scales. */

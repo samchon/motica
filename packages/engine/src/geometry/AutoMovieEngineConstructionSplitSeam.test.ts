@@ -1,4 +1,6 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieConstructionRealization,
@@ -66,7 +68,7 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
         depthMm: depthM * 1000,
       })),
     });
-    if (!made.success) throw new Error(`seam refused: ${made.reason}`);
+    if (!made.success) throw new Error(`seam refused: ${readGeometryFailureReason(made)}`);
     const seam = made.value;
 
     const seamSides: [string, number, boolean][] = [
@@ -77,7 +79,7 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
       const band: IAutoMovieSolidSurface = ConstructionRead.surface(real, name);
       for (let k: number = m + 1; k < n; ++k) {
         const f: number = (k - m) / m;
-        const b: IAutoMovieSolidSurface.IJet = band.jet(0, S.clock(k));
+        const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, S.clock(k)));
         assert.ok(Math.abs(b.p[1]) <= 1e-9, `${name} seam ${k} plane`);
         assert.ok(S.len(S.sub(b.p, seam.at(reversed ? 1 - f : f).point)) <= 1e-6, `${name} seam ${k} on the seam`);
         if (k >= m + 3 && k <= n - 3) {
@@ -94,8 +96,8 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
       const band: IAutoMovieSolidSurface = ConstructionRead.surface(real, name);
       for (let k: number = 2; k <= m - 2; ++k) {
         const phi: number = alpha + (Math.PI * k) / m;
-        const b: IAutoMovieSolidSurface.IJet = band.jet(0, S.clock(k));
-        const h: IAutoMovieSolidSurface.IJet = trunk.jet(30, phi);
+        const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, S.clock(k)));
+        const h: IAutoMovieSolidSurface.IJet = requireGeometryValue(trunk.jet(30, phi));
         assert.ok(S.len(S.sub(b.p, [S.R * Math.cos(phi), S.R * Math.sin(phi), -30])) <=
             1e-6, `${name} arc ${k} point`);
         assert.ok(S.off(b.u, h.u) <= 1e-9, `${name} arc ${k} direction`);
@@ -168,14 +170,14 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
           depthMm: depthM * 1000,
         })),
       });
-    if (!made.success) throw new Error(`seam refused: ${made.reason}`);
+    if (!made.success) throw new Error(`seam refused: ${readGeometryFailureReason(made)}`);
     const seam: IAutoMovieConstructionSplitSeam.ISeam = made.value;
     const A: S.V3 = [S.R, 0, -30];
     const B: S.V3 = [-S.R, 0, -30];
     assert.ok(S.len(S.sub(seam.at(0).point, A)) <= 1e-9, "end A");
     assert.ok(S.len(S.sub(seam.at(1).point, B)) <= 1e-9, "end B");
-    const outA: S.V3 = S.unit(trunk.jet(30, 0).u);
-    const outB: S.V3 = S.unit(trunk.jet(30, Math.PI).u);
+    const outA: S.V3 = S.unit(requireGeometryValue(trunk.jet(30, 0)).u);
+    const outB: S.V3 = S.unit(requireGeometryValue(trunk.jet(30, Math.PI)).u);
     assert.ok(Math.abs(outA[1]) <= 1e-12 && Math.abs(outB[1]) <= 1e-12, "symmetric fork directions");
     assert.ok(S.off(outA, [S.SLOPE, 0, -1]) < 0.05, "fork direction near the closed form");
     assert.ok(S.off(seam.at(0).tangent, outA) <= 1e-9, "tangent at A");
@@ -244,9 +246,9 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
       [m, Math.PI],
     ];
     for (const [k, phi] of corners) {
-      const diagonal: S.V3 = S.unit(trunk.jet(30, phi).u);
+      const diagonal: S.V3 = S.unit(requireGeometryValue(trunk.jet(30, phi)).u);
       diagonal[1] += 1;
-      assert.ok(S.off(band.jet(0, S.clock(k)).u, diagonal) <= 1e-9, `column ${k} diagonal`);
+      assert.ok(S.off(requireGeometryValue(band.jet(0, S.clock(k))).u, diagonal) <= 1e-9, `column ${k} diagonal`);
       assert.ok(S.fork(real, "band.a", k, phi) < 1, `column ${k} normals`);
     }
     const straight: IAutoMovieConstructionRealization.IRealization = S.realize(
@@ -368,7 +370,7 @@ describe("AutoMovieEngineConstructionSplitSeam.create", (): void => {
           }),
         ),
       });
-    if (!made.success) throw new Error(`run-out seam refused: ${made.reason}`);
+    if (!made.success) throw new Error(`run-out seam refused: ${readGeometryFailureReason(made)}`);
     const ran: IAutoMovieConstructionSplitSeam.ISeam = made.value;
     let nearest: number = Infinity;
     for (let i: number = 0; i <= 4000; ++i)

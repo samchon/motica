@@ -77,7 +77,7 @@ export function prepareLay(
       )
         return {
           point: viewed,
-          normal: AutoMovieEngineVector3.scale(sight, -1),
+          normal: sight,
         };
     }
     const frame: IAutoMovieMotionHumanFrame = {
@@ -136,7 +136,7 @@ export function prepareLay(
     return {
       point,
       normal: AutoMovieEngineVector3.normalize(
-        AutoMovieEngineVector3.subtract(eyes, point),
+        AutoMovieEngineVector3.subtract(point, eyes),
       ),
     };
   };

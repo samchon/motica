@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieInspectionView,
-  IAutoMovieResult,
-} from "@automovie/interface";
+import type { IAutoMovieInspectionView } from "@automovie/interface";
 
 import { readInspectionView } from "./readInspectionView";
 
@@ -41,8 +38,9 @@ import { readInspectionView } from "./readInspectionView";
  * ```
  */
 export function parseInspectionView(text: string): IAutoMovieInspectionView {
-  const read: IAutoMovieResult<IAutoMovieInspectionView> =
+  const read: ReturnType<typeof readInspectionView> =
     readInspectionView(text);
-  if (!read.success) throw new Error(read.reason);
-  return read.value;
+  if (!read.success)
+    throw new Error(read.errors.map(({ reason }) => reason).join("\n"));
+  return read.value!;
 }

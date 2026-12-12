@@ -24,10 +24,17 @@ export namespace IAutoMovieMotionRide {
     /**
      * The share of the balance angle the body leans by, in [0, 1]: 1 leans
      * fully into the acceleration, 0 rides rigidly with the site.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     share: number;
 
-    /** Gravity's magnitude, metres per second squared, positive. */
+    /**
+     * Gravity's magnitude, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gravity: number;
   }
 
@@ -43,7 +50,11 @@ export namespace IAutoMovieMotionRide {
      */
     lean: IAutoMovieQuaternion;
 
-    /** The lean's angle, degrees, at least 0. */
+    /**
+     * The lean's angle, degrees, at least 0.
+     *
+     * @minimum 0
+     */
     angle: number;
   }
 }

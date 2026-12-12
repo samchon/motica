@@ -6,8 +6,8 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
 
 /**
  * Taking a clinch grip on a partner standing within reach and holding it: the
- * two-handed neck tie of Muay Thai (`plum`), or judo's collar and sleeve grip
- * (`collarSleeve`, kumikata).
+ * two-handed neck tie of Muay Thai (`plum`), judo's collar and sleeve grip
+ * (`collarSleeve`, kumikata), or a headlock from behind (`headlock`).
  *
  * The goals are the partner's regions, read on the partner's displayed body at
  * every second, so the grip follows the partner. In the plum both palms lie on
@@ -15,7 +15,11 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
  * the half shoulder width, provisional); in the collar and sleeve grip the
  * right hand closes on the partner's left collar (`neckLeft`) and the left hand
  * on the partner's right sleeve at the elbow (`elbowRight`), mirrored for a
- * left-handed grip. Each hand reaches its region in the aimed movement time to
+ * left-handed grip. In the headlock the performer stands behind the partner:
+ * the collar arm reaches over the partner's shoulder on its own side, its
+ * forearm across the throat, and its palm closes on the far side of the neck
+ * (`neckLeft` for a right collar hand); the other palm cups the back of the
+ * head (`headBack`), the rear naked choke's arms. Each hand reaches its region in the aimed movement time to
  * a 5 cm grip (McIntosh et al. 2018), holds `hold` seconds and lets go. The
  * feet stay planted. Events: each hand's `grip` and `release`, `ready` (both
  * hands closed) and `relax` (they let go).
@@ -47,13 +51,15 @@ export namespace IAutoMovieMotionHumanClinch {
     /**
      * The grip; `plum` when absent: `plum`, the two-handed neck tie of Muay
      * Thai clinch fighting; `collarSleeve`, judo's collar and sleeve grip that
-     * opens a throw.
+     * opens a throw; `headlock`, the arm around the neck from behind, the
+     * performer standing at the partner's back.
      */
     grip?: IAutoMovieMotionHumanClinch.Grip;
 
     /**
-     * The collar hand of `collarSleeve`; the performer's dominant hand when
-     * absent (`IAutoMovieMotionHumanDominance`).
+     * The collar hand of `collarSleeve`, or the arm around the neck of
+     * `headlock`; the performer's dominant hand when absent
+     * (`IAutoMovieMotionHumanDominance`).
      */
     hand?: AutoMovieHumanSide;
 
@@ -64,6 +70,8 @@ export namespace IAutoMovieMotionHumanClinch {
      * (McIntosh et al. 2018), so the whole action is that time, `hold` and the
      * release. 0 closes and lets go at once; a few seconds fits a held neck tie
      * or a grip taken before a throw.
+     *
+     * @minimum 0
      */
     hold?: number;
 
@@ -93,7 +101,7 @@ export namespace IAutoMovieMotionHumanClinch {
    * share of the partner's half shoulder width toward the partner's left. A
    * clinch grip.
    */
-  export type Grip = "plum" | "collarSleeve";
+  export type Grip = "plum" | "collarSleeve" | "headlock";
 
   /**
    * The partner's region each hand grips and the sideways offset across it, a

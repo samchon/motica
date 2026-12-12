@@ -1,6 +1,10 @@
-import type { IAutoMovieHumanHeadNeckCurves } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieHumanHeadNeckCurves,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
-import { AutoMovieHumanHeadNeckBase } from "../../../generation/AutoMovieHumanHeadNeckBase";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanHeadNeckBaseCreate } from "../head-neck-base/humanHeadNeckBaseCreate";
 
 /**
@@ -10,7 +14,7 @@ import { humanHeadNeckBaseCreate } from "../head-neck-base/humanHeadNeckBaseCrea
 export function humanHeadNeckCurvesClose(
   definition: IAutoMovieHumanHeadNeckCurves.IDefinition,
   work?: IAutoMovieHumanHeadNeckCurves.IWork,
-): IAutoMovieHumanHeadNeckCurves.IOutput {
+): IAutoMovieResult<IAutoMovieHumanHeadNeckCurves.IOutput, IAutoMovieGeometryError, null> {
   const {
     input,
     template,
@@ -26,12 +30,14 @@ export function humanHeadNeckCurvesClose(
     Math.max(input.base.cervicaleHeight, input.base.sideNeckPointHeight) >
       upper
   )
-    throw new Error(
-      "Neck lower family has no compatible band with its unchanged named base heights",
+    return humanResultFailure(
+      "The neck lower family has no band compatible with its named base heights.",
+      "base",
+      input.base,
+      "positive neck base girth and named heights supported by the retained band",
     );
   const baseStarted: number = performance.now();
-  const base: ReturnType<typeof AutoMovieHumanHeadNeckBase.create> =
-    humanHeadNeckBaseCreate(
+  const base = humanHeadNeckBaseCreate(
       input,
       template,
       extents,
@@ -41,19 +47,23 @@ export function humanHeadNeckCurvesClose(
       work,
     );
   if (work !== undefined) work.baseSolve += performance.now() - baseStarted;
+  if (!base.success) return base;
   return {
-    ...base,
-    baseDatums: {
-      cervicaleOrigin: input.base.cervicaleOrigin,
-      priorCervicaleOrigin: input.base.priorCervicaleOrigin,
+    success: true,
+    value: {
+      ...base.value,
+      baseDatums: {
+        cervicaleOrigin: input.base.cervicaleOrigin,
+        priorCervicaleOrigin: input.base.priorCervicaleOrigin,
+      },
+      bottom: first,
+      band: definition.band,
+      planeOrigin: definition.planeOrigin,
+      planeNormal: definition.planeNormal,
+      lateral: definition.lateral,
+      extents,
+      normalMeasured: definition.normalMeasured,
+      slope: definition.slope,
     },
-    bottom: first,
-    band: definition.band,
-    planeOrigin: definition.planeOrigin,
-    planeNormal: definition.planeNormal,
-    lateral: definition.lateral,
-    extents,
-    normalMeasured: definition.normalMeasured,
-    slope: definition.slope,
   };
 }

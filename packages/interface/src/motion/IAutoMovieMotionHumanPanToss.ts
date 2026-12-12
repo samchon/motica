@@ -14,7 +14,12 @@ export namespace IAutoMovieMotionHumanPanToss {
     /** The hand holding the pan's handle; `right` when absent. */
     hand?: AutoMovieHumanSide;
 
-    /** How many tosses, a whole number of at least 1; 2 when absent. */
+    /**
+     * How many tosses, a whole number of at least 1; 2 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     tosses?: number;
   }
 }

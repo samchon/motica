@@ -16,6 +16,9 @@ export interface IAutoMovieRenderSurfaceGraphicLegibility {
   /**
    * Cosine between the printed side's normal and the direction to the camera,
    * from -1 to 1; 1 faces the camera squarely.
+   *
+   * @minimum -1
+   * @maximum 1
    */
   facing: number;
 

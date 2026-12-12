@@ -8,8 +8,9 @@ import { validateGeometryPhysicalVertices } from "./validateGeometryPhysicalVert
 /**
  * Read a geometry's owned physical-vertex table as a validated copy.
  *
- * An ordinary legacy geometry returns absence. Present malformed or orphan wire
- * data refuses instead of inferring identity.
+ * A geometry without a table, whose vertices are all position-derived,
+ * returns absence. Present malformed or orphan wire data refuses instead of
+ * inferring identity.
  */
 export function readGeometryPhysicalVertices(
   geometry: THREE.BufferGeometry,

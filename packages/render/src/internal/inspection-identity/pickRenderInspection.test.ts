@@ -1,11 +1,13 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
 import type {
   IAutoMovieInspectionPick,
   IAutoMovieInspectionPickHit,
   IAutoMovieInspectionRequest,
+  IAutoMovieNearSurfaceError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
 import * as THREE from "three";
+import { describe, test } from "vitest";
 
 import {
   AutoMovieRenderInspection,
@@ -302,7 +304,7 @@ describe("sparse draw ranges", (): void => {
 
     function measure(
       triangleBudget: number,
-    ): AutoMovieRenderInspectionCamera.INearSurfaceResult {
+    ): IAutoMovieResult<AutoMovieRenderInspectionCamera.INearSurface, IAutoMovieNearSurfaceError, null> {
       return AutoMovieRenderInspectionCamera.measureNearSurface({
         scene,
         camera,
@@ -312,13 +314,14 @@ describe("sparse draw ranges", (): void => {
       });
     }
     mesh.reads.length = 0;
-    assert.deepEqual(measure(1), {
-      success: false,
-      reason: "Reading the posed surfaces needs more than 1 triangles.",
-    });
+    const stopped = measure(1);
+    assert.ok(!stopped.success && stopped.value === null);
+    assert.equal(stopped.errors[0]?.cause, "over-budget");
+    assert.equal(stopped.errors[0]?.reason, "Reading the posed surfaces needs more than 1 triangles.");
     assert.deepEqual(mesh.reads, []);
-    const near: AutoMovieRenderInspectionCamera.INearSurfaceResult = measure(2);
-    if (!near.success) throw new Error(near.reason);
+    const near: IAutoMovieResult<AutoMovieRenderInspectionCamera.INearSurface, IAutoMovieNearSurfaceError, null> = measure(2);
+    if (!near.success) throw new Error(near.errors[0]!.reason);
+    assert.ok(near.value !== null);
     assert.deepEqual([near.value.triangles, near.value.fraction],
       [2, 1],
     );

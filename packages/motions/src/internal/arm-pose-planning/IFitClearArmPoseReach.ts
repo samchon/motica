@@ -11,12 +11,16 @@ export interface IFitClearArmPoseReach {
 
   /**
    * The reach's time, seconds; positive.
+   *
+   * @exclusiveMinimum 0
    */
   seconds: number;
 
   /**
    * The return's time from the hold to the pose reached from, seconds;
    * positive.
+   *
+   * @exclusiveMinimum 0
    */
   back: number;
 }

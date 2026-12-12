@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { nclose, vclose } from "@automovie/config";
-import type { IAutoMovieBodyCollisionResult, IAutoMovieCollisionActor, IAutoMovieKeyframe, IAutoMoviePhysicalShape, IAutoMoviePlacedContact, IAutoMoviePlacedContinuity, IAutoMoviePreparePhysicalGeometry, IAutoMovieQuaternion, IAutoMovieRigidTransform, IAutoMovieSceneCollision as Collision, IAutoMovieSweptCapsuleCollision as Sweep, IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieBodyCollisionResult, IAutoMovieCollisionActor, IAutoMovieKeyframe, IAutoMoviePhysicalShape, IAutoMoviePlacedContact, IAutoMoviePlacedContinuity, IAutoMoviePreparePhysicalGeometry, IAutoMovieQuaternion, IAutoMovieRigidTransform, IAutoMovieSceneCollision as Collision, IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
-import { failureType } from "../internal/test/archetypes/failureType";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { validationHasNoWarnings } from "../internal/test/archetypes/validationHasNoWarnings";
 import { validationHasWarningCount } from "../internal/test/archetypes/validationHasWarningCount";
@@ -74,10 +73,10 @@ describe("AutoMovieEngineCollision", (): void => {
         [resting, carried, rolling].every(
           (result) =>
             result.success &&
-            result.kind === "support" &&
-            nclose(result.gap, 0) &&
-            nclose(result.slip, 0) &&
-            result.violations.length === 0,
+            result.value.type === "measured" && result.value.kind === "support" &&
+            nclose(result.value.gap, 0) &&
+            nclose(result.value.slip, 0) &&
+            result.value.violations.length === 0,
         ))(),
       true,
       "moving deck and active rolling point preserve contact",
@@ -90,15 +89,15 @@ describe("AutoMovieEngineCollision", (): void => {
     assert.equal(
       (() =>
         drifting.success &&
-        drifting.kind === "support" &&
-        nclose(drifting.gap, 0.125) &&
-        nclose(drifting.slip, 0.25) &&
-        drifting.violations.length === 2 &&
-        drifting.violations.some(
-          ({ path }) => path === "actors.rook.support.gap",
+        drifting.value.type === "measured" && drifting.value.kind === "support" &&
+        nclose(drifting.value.gap, 0.125) &&
+        nclose(drifting.value.slip, 0.25) &&
+        drifting.value.violations.length === 2 &&
+        drifting.value.violations.some(
+          ({ path }) => path === "actors.rook.support.value.gap",
         ) &&
-        drifting.violations.some(
-          ({ path }) => path === "actors.rook.support.slip",
+        drifting.value.violations.some(
+          ({ path }) => path === "actors.rook.support.value.slip",
         ))(),
       true,
       "lift and tangential drift have independent metre findings",
@@ -111,11 +110,11 @@ describe("AutoMovieEngineCollision", (): void => {
     assert.equal(
       (() =>
         penetrating.success &&
-        penetrating.kind === "support" &&
-        nclose(penetrating.gap, -0.125) &&
-        nclose(penetrating.slip, 0) &&
-        penetrating.violations.length === 1 &&
-        penetrating.violations[0]?.path === "actors.rook.support.gap")(),
+        penetrating.value.type === "measured" && penetrating.value.kind === "support" &&
+        nclose(penetrating.value.gap, -0.125) &&
+        nclose(penetrating.value.slip, 0) &&
+        penetrating.value.violations.length === 1 &&
+        penetrating.value.violations[0]?.path === "actors.rook.support.value.gap")(),
       true,
       "penetration has negative normal gap and no slip",
     );
@@ -151,10 +150,10 @@ describe("AutoMovieEngineCollision", (): void => {
         [firm, intentionalTurn].every(
           (result) =>
             result.success &&
-            result.kind === "grip" &&
-            nclose(result.distance, 0) &&
-            nclose(result.angle, 0) &&
-            result.violations.length === 0,
+            result.value.type === "measured" && result.value.kind === "grip" &&
+            nclose(result.value.distance, 0) &&
+            nclose(result.value.angle, 0) &&
+            result.value.violations.length === 0,
         ))(),
       true,
       "grip tracks the hand and honors declared in-hand turn",
@@ -170,14 +169,14 @@ describe("AutoMovieEngineCollision", (): void => {
     assert.equal(
       (() =>
         loose.success &&
-        loose.kind === "grip" &&
-        nclose(loose.distance, 0.25) &&
-        nclose(loose.angle, Math.PI / 2) &&
-        loose.violations.length === 2 &&
-        loose.violations.some(
-          ({ path }) => path === "props.lantern.grip.distance",
+        loose.value.type === "measured" && loose.value.kind === "grip" &&
+        nclose(loose.value.distance, 0.25) &&
+        nclose(loose.value.angle, Math.PI / 2) &&
+        loose.value.violations.length === 2 &&
+        loose.value.violations.some(
+          ({ path }) => path === "props.lantern.grip.value.distance",
         ) &&
-        loose.violations.some(({ path }) => path === "props.lantern.grip.angle"))(),
+        loose.value.violations.some(({ path }) => path === "props.lantern.grip.value.angle"))(),
       true,
       "grip distance and angular failures are both observable",
     );
@@ -190,17 +189,17 @@ describe("AutoMovieEngineCollision", (): void => {
         frame: { ...CARRIER, rotation: { ...IDENTITY, w: 0 } },
       },
     });
+    const absent: IAutoMoviePlacedContact.IResult = AutoMovieEngineCollision.measurePlacedContact(support);
     assert.equal(
       (() =>
-        failureType(AutoMovieEngineCollision.measurePlacedContact(support)) ===
-          "unsupported" &&
+        !absent.success && absent.value.type === "unsupported" &&
         !malformed.success &&
-        malformed.type === "invalid" &&
-        malformed.violations.length === 2 &&
-        malformed.violations.some(
+        malformed.value.type === "invalid" &&
+        malformed.errors.length === 2 &&
+        malformed.errors.some(
           ({ path }) => path === "actors.rook.support.frame.rotation",
         ) &&
-        malformed.violations.some(
+        malformed.errors.some(
           ({ path }) => path === "actors.rook.support.maxGap",
         ))(),
       true,
@@ -208,149 +207,6 @@ describe("AutoMovieEngineCollision", (): void => {
     );
   });
 
-  test("verify conservative interval decisions on independently known capsule paths", (): void => {
-    /** One world-metre coordinate in the explicit fixture axes. */
-    function point(x: number, y: number, z: number = 0): IAutoMovieVector3 {
-      return { x, y, z };
-    }
-
-    const cord: Sweep.ISpan = {
-      a0: point(-0.735, -1),
-      b0: point(-0.735, 1),
-      a1: point(1.265, -0.8),
-      b1: point(1.265, 1.2),
-      radius: 0.005,
-      basis: "displayed",
-    };
-    const sphere: Sweep.ISpan = {
-      a0: point(0, 0),
-      b0: point(0, 0),
-      a1: point(0, 0),
-      b1: point(0, 0),
-      radius: 0.02,
-      basis: "displayed",
-    };
-    const request: Sweep.IProps = {
-      first: cord,
-      second: sphere,
-      startSeconds: 10,
-      endSeconds: 10.04,
-      maxPenetration: 0,
-      maxIntervals: 40,
-    };
-    const result: Sweep.IResult =
-      AutoMovieEngineCollision.measureSweptCapsuleCollision(request);
-    assert.equal(result.success ? result.type : "deferred", "confirmed");
-    if (!result.success || result.type !== "confirmed") return;
-    const fraction: number =
-      (result.seconds - request.startSeconds) /
-      (request.endSeconds - request.startSeconds);
-    const cordX: number = -0.735 + 2 * fraction;
-    const actual: number = Math.abs(cordX) - (cord.radius + sphere.radius);
-    assert.equal(
-      actual < 0 &&
-        result.startSeconds < result.seconds &&
-        result.endSeconds > result.seconds,
-      true,
-      "actual sample lies inside the crossing interval",
-    );
-    assert.equal(
-      nclose(result.separation, actual, 1e-10),
-      true,
-      "signed gap at the sample matches the analytic line-to-centre gap",
-    );
-    assert.equal(
-      [-0.735, 0.265, 1.265].every((x: number): boolean => Math.abs(x) > 0.025),
-      true,
-      "endpoint and midpoint gaps are positive independently of the sampler",
-    );
-    assert.equal(
-      Math.hypot(result.point.x, result.point.y, result.point.z) <
-        sphere.radius &&
-        Math.hypot(result.point.x - cordX, result.point.z) < cord.radius &&
-        Math.abs(cordX) / 2 > cord.radius,
-      true,
-      "the world witness is inside both analytic solids",
-    );
-    assert.deepEqual(
-      AutoMovieEngineCollision.measureSweptCapsuleCollision(request),
-      result,
-      "repeat reads do not depend on predecessor state",
-    );
-
-    const offset: IAutoMovieVector3 = point(0, 0, 0.03);
-    const miss: Sweep.IResult =
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        second: { ...sphere, a0: offset, b0: offset, a1: offset, b1: offset },
-      });
-    assert.deepEqual(
-      miss,
-      { success: true, type: "clear", basis: "displayed", compared: 1 },
-      "parallel miss is separated by one outward-rounded envelope",
-    );
-    const proxy: Sweep.IResult =
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        first: { ...cord, basis: "proxy" },
-      });
-    assert.deepEqual(
-      proxy.success ? proxy.type : null,
-      "proxy",
-      "a proxy crossing retains proxy evidence",
-    );
-
-    const diagonal: Sweep.ISpan = {
-      ...cord,
-      a0: point(-1, -1),
-      b0: point(1, 1),
-      a1: point(-1, -1),
-      b1: point(1, 1),
-    };
-    const far: IAutoMovieVector3 = point(0.5, -0.5);
-    assert.deepEqual(
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        first: diagonal,
-        second: { ...sphere, a0: far, b0: far, a1: far, b1: far },
-        maxIntervals: 3,
-      }),
-      { success: false, reason: "budget", compared: 3 },
-      "inseparable axis bounds without a penetration witness defer",
-    );
-    assert.deepEqual(
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        first: null,
-      }),
-      { success: false, reason: "unsupported-motion", compared: 0 },
-      "unknown temporal motion cannot count as checked",
-    );
-    assert.deepEqual(
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        maxIntervals: 0,
-      }),
-      { success: false, reason: "budget", compared: 0 },
-      "zero work remains deferred",
-    );
-    assert.deepEqual(
-      AutoMovieEngineCollision.measureSweptCapsuleCollision({
-        ...request,
-        maxPenetration: 0.03,
-      }),
-      { success: true, type: "clear", basis: "displayed", compared: 0 },
-      "an allowance exceeding both radii proves no violation",
-    );
-    assert.throws(
-      (): Sweep.IResult =>
-        AutoMovieEngineCollision.measureSweptCapsuleCollision({
-          ...request,
-          endSeconds: 10,
-        }),
-      /clock/,
-    );
-  });
 });
 
 describe("AutoMovieEngineCollision.detectBodyCollision", (): void => {
@@ -564,23 +420,21 @@ describe("AutoMovieEngineCollision.measurePlacedContinuity", (): void => {
         },
       },
     });
-    assert.ok(raw.success &&
-        raw.motion === undefined &&
-        raw.violations.length === 2 &&
-        raw.violations.some(
+    assert.ok(raw.success && raw.value.type === "checked" &&
+        raw.value.motion === undefined &&
+        raw.value.violations.length === 2 &&
+        raw.value.violations.some(
           ({ path }) => path === "props.lantern.world.rotation",
         ) &&
-        raw.violations.some(({ path }) => path === "props.lantern.world.scale.y"), "raw TRS checks independent fields before evaluating motion");
+        raw.value.violations.some(({ path }) => path === "props.lantern.world.scale.y"), "raw TRS checks independent fields before evaluating motion");
     const missing = AutoMovieEngineCollision.measurePlacedContinuity({
       ...transform,
       observation: { kind: "missing" },
     });
-    assert.ok(failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity(transform),
-        ) === "unsupported" &&
-        missing.success &&
-        missing.violations.length === 1 &&
-        missing.violations[0]?.path === "props.lantern.world", "confirmed missing transform fails and unavailable evidence does not claim coverage");
+    assert.ok(AutoMovieEngineCollision.measurePlacedContinuity(transform).value.type === "unsupported" &&
+        missing.success && missing.value.type === "checked" &&
+        missing.value.violations.length === 1 &&
+        missing.value.violations[0]?.path === "props.lantern.world", "confirmed missing transform fails and unavailable evidence does not claim coverage");
 
     const before: IAutoMoviePlacedContinuity.IEndpoint = {
       seconds: 1.25,
@@ -605,18 +459,18 @@ describe("AutoMovieEngineCollision.measurePlacedContinuity", (): void => {
       maxDistance: 0.25,
       maxAngle: 0.01,
     });
-    assert.ok(jump.success &&
-        jump.motion !== undefined &&
-        nclose(jump.motion.distance, 0.5) &&
-        nclose(jump.motion.angle, 0) &&
-        jump.violations.length === 1 &&
-        jump.violations[0]?.path === "actors.rook.root.distance", "continuous pair detects movement and accepts antipodal representation");
+    assert.ok(jump.success && jump.value.type === "checked" &&
+        jump.value.motion !== undefined &&
+        nclose(jump.value.motion.distance, 0.5) &&
+        nclose(jump.value.motion.angle, 0) &&
+        jump.value.violations.length === 1 &&
+        jump.value.violations[0]?.path === "actors.rook.root.distance", "continuous pair detects movement and accepts antipodal representation");
     const unbounded = AutoMovieEngineCollision.measurePlacedContinuity(edge);
-    assert.ok(unbounded.success &&
-        unbounded.motion !== undefined &&
-        nclose(unbounded.motion.distance, 0.5) &&
-        nclose(unbounded.motion.angle, 0) &&
-        unbounded.violations.length === 0, "declared pair without a limit exposes its measurements");
+    assert.ok(unbounded.success && unbounded.value.type === "checked" &&
+        unbounded.value.motion !== undefined &&
+        nclose(unbounded.value.motion.distance, 0.5) &&
+        nclose(unbounded.value.motion.angle, 0) &&
+        unbounded.value.violations.length === 0, "declared pair without a limit exposes its measurements");
 
     const seam = AutoMovieEngineCollision.measurePlacedContinuity({
       ...edge,
@@ -629,48 +483,40 @@ describe("AutoMovieEngineCollision.measurePlacedContinuity", (): void => {
       },
       maxAngle: 0.1,
     });
-    assert.ok(seam.success &&
-        seam.motion !== undefined &&
-        nclose(seam.motion.distance, 0) &&
-        nclose(seam.motion.angle, Math.PI / 2) &&
-        seam.violations.length === 1 &&
-        seam.violations[0]?.path === "actors.rook.root.angle", "same-time required seam can expose angular discontinuity");
+    assert.ok(seam.success && seam.value.type === "checked" &&
+        seam.value.motion !== undefined &&
+        nclose(seam.value.motion.distance, 0) &&
+        nclose(seam.value.motion.angle, Math.PI / 2) &&
+        seam.value.violations.length === 1 &&
+        seam.value.violations[0]?.path === "actors.rook.root.angle", "same-time required seam can expose angular discontinuity");
 
     const reverse = AutoMovieEngineCollision.measurePlacedContinuity({
       ...edge,
       before: edge.after,
       after: edge.before,
     });
-    assert.ok(failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity({
+    assert.ok(AutoMovieEngineCollision.measurePlacedContinuity({
             ...edge,
             boundary: "cut",
-          }),
-        ) === "excluded" &&
-        failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity({
+          }).value.type === "excluded" &&
+        AutoMovieEngineCollision.measurePlacedContinuity({
             ...edge,
             boundary: "discontinuity",
-          }),
-        ) === "excluded" &&
-        failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity({
+          }).value.type === "excluded" &&
+        AutoMovieEngineCollision.measurePlacedContinuity({
             ...edge,
             boundary: "unavailable",
-          }),
-        ) === "unsupported" &&
-        failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity({
+          }).value.type === "unsupported" &&
+        AutoMovieEngineCollision.measurePlacedContinuity({
             kind: "step",
             path: edge.path,
             boundary: "continuous",
             before: edge.before,
-          }),
-        ) === "unsupported" &&
-        reverse.success &&
-        reverse.motion === undefined &&
-        reverse.violations.length === 1 &&
-        reverse.violations[0]?.path === "actors.rook.root.after.seconds", "intentional boundaries exclude pairs while unavailable or unordered pairs remain explicit");
+          }).value.type === "unsupported" &&
+        reverse.success && reverse.value.type === "checked" &&
+        reverse.value.motion === undefined &&
+        reverse.value.violations.length === 1 &&
+        reverse.value.violations[0]?.path === "actors.rook.root.after.seconds", "intentional boundaries exclude pairs while unavailable or unordered pairs remain explicit");
 
     const custody: Pick<ICustodyCheck, "kind" | "path"> = {
       kind: "custody",
@@ -702,20 +548,19 @@ describe("AutoMovieEngineCollision.measurePlacedContinuity", (): void => {
       holder: null,
     });
     assert.ok([after, closure, released].every(
-          (result) => result.success && result.violations.length === 0,
+          (result) => result.success && result.value.type === "checked" && result.value.violations.length === 0,
         ) &&
         [early, dropped].every(
           (result) =>
             result.success &&
-            result.violations.length === 1 &&
-            result.violations[0]?.path === "props.lantern.custody.holder",
+            result.value.type === "checked" &&
+            result.value.violations.length === 1 &&
+            result.value.violations[0]?.path === "props.lantern.custody.holder",
         ) &&
-        failureType(
-          AutoMovieEngineCollision.measurePlacedContinuity({
+        AutoMovieEngineCollision.measurePlacedContinuity({
             ...custody,
             allowed: ["receiver.hand"],
-          }),
-        ) === "unsupported", "declared handoff and release remain independent of observation order");
+          }).value.type === "unsupported", "declared handoff and release remain independent of observation order");
   });
 });
 

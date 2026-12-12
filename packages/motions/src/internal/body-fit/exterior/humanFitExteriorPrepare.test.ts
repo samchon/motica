@@ -1,4 +1,4 @@
-import { nclose, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -9,6 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import type { HumanFitExteriorReader } from "./HumanFitExteriorReader";
 import type { IHumanFitExteriorPair } from "./IHumanFitExteriorPair";
 import { humanFitExteriorPrepare } from "./humanFitExteriorPrepare";
@@ -43,11 +44,12 @@ const FARTHER: IAutoMovieMotionHumanBodyFitTypes.IExterior = surrounding({ x: 1 
 
 describe("humanFitExteriorPrepare", () => {
   // Two spheres 3/16 m apart overlap by 1/16 m.
-  const read: HumanFitExteriorReader = humanFitExteriorPrepare(surrounding({ x: 3 / 16, y: 0, z: 0 }).obstacles, 1 / 16)([
+  const bound: ReturnType<ReturnType<typeof humanFitExteriorPrepare>> = humanFitExteriorPrepare(surrounding({ x: 3 / 16, y: 0, z: 0 }).obstacles, 1 / 16)([
     { bone: "hips", shapes: [SPHERE] },
   ]);
-  const at = (x: number): IHumanFitExteriorPair[] =>
-    read([{ bone: "hips", pose: frame({ x, y: 0, z: 0 }), shapes: [SPHERE] }]);
+  function at(x: number): IHumanFitExteriorPair[] {
+    return requireMotionValue(bound)([{ bone: "hips", pose: frame({ x, y: 0, z: 0 }), shapes: [SPHERE] }]);
+  }
 
   test("reads the signed gap of the two-sphere geometry with its witness on the moving surface", () => {
     const overlapping: IHumanFitExteriorPair = at(0)[0]!;
@@ -63,9 +65,9 @@ describe("humanFitExteriorPrepare", () => {
   });
 
   test("gives a named group its least actual pair, beyond the influence too", () => {
-    const gaps: IHumanFitExteriorPair[] = humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
+    const gaps: IHumanFitExteriorPair[] = requireMotionValue(humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
       OFFSET_PLACED,
-    )(OFFSET_PLACED);
+    ))(OFFSET_PLACED);
     assert.equal(gaps.length, 1);
     assert.equal(gaps[0]!.held, true);
     assert.equal(gaps[0]!.contact.distance, 1 / 8);
@@ -77,29 +79,37 @@ describe("humanFitExteriorPrepare", () => {
       { bone: "leftFoot", pose: frame({ x: 0, y: 0, z: -1 / 8 }), shapes: [OFFSET] },
       { bone: "head", pose: frame({ x: 0, y: 1, z: 0 }), shapes: [OFFSET] },
     ];
-    const pairs: IHumanFitExteriorPair[] = humanFitExteriorPrepare(REMOTE.obstacles, 1 / 16, [
+    const pairs: IHumanFitExteriorPair[] = requireMotionValue(humanFitExteriorPrepare(REMOTE.obstacles, 1 / 16, [
       GROUP,
       { ...GROUP, bone: ["hips", "leftFoot"] },
       { ...GROUP, bone: ["leftFoot", "hips"] },
       { ...GROUP, bone: ["hips", "head"] },
-    ])(placement)(placement);
+    ])(placement))(placement);
     assert.equal(pairs.length, 2);
     assert.ok(pairs.some((pair) => pair.bone === "hips" && pair.held === true && pair.contact.distance === 1 / 8));
     assert.ok(pairs.some((pair) => pair.bone === "leftFoot" && pair.held === true && pair.contact.distance === 0));
   });
 
-  test("refuses a named contact with no actual collider of that name or no posed body shape", () => {
-    assert.ok(
-      throwsError(
-        () => humanFitExteriorPrepare(REMOTE.obstacles, 1 / 16, [{ ...GROUP, subject: "other" }]),
-        "Exterior contact part other.sphere has no collider",
-      ),
-    );
-    assert.ok(
-      throwsError(
-        () => humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])([])([]),
-        "Exterior contact bone hips has no posed collider",
-      ),
-    );
+  test("reports missing scene and body shapes while retaining an independent held pair", (): void => {
+    const bound: ReturnType<ReturnType<typeof humanFitExteriorPrepare>> =
+      humanFitExteriorPrepare(REMOTE.obstacles, 1 / 16, [
+        { ...GROUP, subject: "other" },
+        GROUP,
+        { ...GROUP, bone: "leftFoot" },
+      ])(OFFSET_PLACED);
+    assert.ok(!bound.success);
+    assert.equal(bound.errors.length, 2);
+    assert.equal(bound.errors[0]!.reason, "Exterior contact part other.sphere has no collider");
+    assert.equal(bound.errors[1]!.reason, "Exterior contact bone leftFoot has no posed collider");
+    assert.equal(bound.errors[1]!.path, "exterior.contacts[2].bone");
+    const held: IHumanFitExteriorPair[] = bound.value(OFFSET_PLACED);
+    assert.equal(held.length, 1);
+    assert.equal(held[0]!.held, true);
+    assert.equal(held[0]!.contact.distance, 1 / 8);
+    const missing: ReturnType<ReturnType<typeof humanFitExteriorPrepare>> =
+      humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])([]);
+    assert.ok(!missing.success);
+    assert.equal(missing.errors[0]!.reason, "Exterior contact bone hips has no posed collider");
+    assert.deepEqual(missing.value([]), []);
   });
 });

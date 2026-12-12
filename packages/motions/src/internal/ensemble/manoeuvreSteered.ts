@@ -1,9 +1,11 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanCrowd,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanManoeuvre,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -25,7 +27,7 @@ export function manoeuvreSteered(
   ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
   manoeuvre: IAutoMovieMotionHumanManoeuvre,
   walks: readonly IHumanManoeuvreWalk[],
-): IAutoMovieVector3[][] {
+): IAutoMovieResult<IAutoMovieVector3[][], IAutoMovieMotionError, IAutoMovieMotionHumanCrowd.IResult | null> {
   const longest: number = Math.max(
     1e-3,
     ...walks.map((walk: IHumanManoeuvreWalk): number =>
@@ -53,7 +55,7 @@ export function manoeuvreSteered(
       }),
     ),
   };
-  const result: IAutoMovieMotionHumanCrowd.IResult = humanCrowdSteer(
+  const result = humanCrowdSteer(
     placed,
     {
       goals: (m: IAutoMovieMotionHumanEnsemble.IMember): IAutoMovieVector3 =>
@@ -64,7 +66,8 @@ export function manoeuvreSteered(
     },
     Math.max(1, Math.round(HUMAN_MANOEUVRE_STEERED / HUMAN_CROWD_STEP)),
   );
-  return result.trajectories.map(
+  if (!result.success) return result;
+  return { ...result, value: result.value.trajectories.map(
     (
       { frame }: IAutoMovieMotionHumanCrowd.ITrajectory,
       i: number,
@@ -78,5 +81,5 @@ export function manoeuvreSteered(
       );
       return [...way, walks[i]!.end.at];
     },
-  );
+  ) };
 }

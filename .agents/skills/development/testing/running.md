@@ -24,6 +24,6 @@ Record the selected cases, the behavior they exercise and the results.
 | --- | --- |
 | `build.yml` | Builds, type-checks and lints the packages |
 | `test-build.yml` | Type-checks and lints the test program from package source |
-| `test-run.yml` | Runs workspace unit suites (`pnpm test:unit`) without rechecking types |
+| `test-run.yml` | Runs workspace unit suites (`pnpm test:unit`) and every scenario under `test/src/integration/` without rechecking types |
 | `e2e.yml` | Installs and builds a scaffolded production |
 | `website.yml` | Type-checks, bakes, smoke-tests and scene-checks `website` and `gallery` |

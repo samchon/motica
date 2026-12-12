@@ -110,10 +110,17 @@ export interface IAutoMovieConstructionJoin {
    * curve parameters, a positive multiple of 4 of at least 8; between columns
    * the blend leaves the surfaces' tangent planes by about `(spacing / R)^2 /
    * 8`, `R` the smaller radius of curvature.
+   *
+   * @minimum 8
+   * @multipleOf 4
    */
   count: number;
 
-  /** Rows of the blend's tessellation between its rails, a positive integer. */
+  /**
+   * Rows of the blend's tessellation between its rails, a positive integer.
+   *
+   * @exclusiveMinimum 0
+   */
   rows: number;
 
   /**
@@ -125,6 +132,8 @@ export interface IAutoMovieConstructionJoin {
   /**
    * Least angle between the two tangent planes along the curve, radians,
    * positive; under it the contact is reported as tangential.
+   *
+   * @exclusiveMinimum 0
    */
   grazing: number;
 

@@ -7,6 +7,7 @@ import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { RAKE_BANDS } from "./RAKE_BANDS";
 import { createRakeArchetype } from "./createRakeArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -23,16 +24,16 @@ test("draws the length, the head's width and the weight inside their bands", ():
   const B = RAKE_BANDS;
   assert.deepEqual(
     archetypeBandSweep([
-      { name: "length", minimum: B.length.minimum, maximum: B.length.maximum, source: B.length.source, measure: (s: number): number => archetypeExtent(createRakeArchetype({}, s), "y").high },
-      { name: "width", minimum: B.width.minimum, maximum: B.width.maximum, source: B.width.source, measure: (s: number): number => archetypeExtent(createRakeArchetype({}, s), "x", ["head"]).size },
-      { name: "mass", minimum: B.mass.minimum, maximum: B.mass.maximum, source: B.mass.source, measure: (s: number): number => createRakeArchetype({}, s).body.mass },
+      { name: "length", minimum: B.length.minimum, maximum: B.length.maximum, source: B.length.source, measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createRakeArchetype({}, s)), "y").high },
+      { name: "width", minimum: B.width.minimum, maximum: B.width.maximum, source: B.width.source, measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createRakeArchetype({}, s)), "x", ["head"]).size },
+      { name: "mass", minimum: B.mass.minimum, maximum: B.mass.maximum, source: B.mass.source, measure: (s: number): number => requireArchetypeFixture(createRakeArchetype({}, s)).body.mass },
     ]),
     [],
   );
 });
 
 test("shares the weight 35 % head, 15 % tines and 50 % handle", (): void => {
-  const rake = createRakeArchetype({}, 1);
+  const rake = requireArchetypeFixture(createRakeArchetype({}, 1));
   const masses = rake.masses;
   for (const [id, share] of [
     ["head", 0.35],
@@ -43,7 +44,7 @@ test("shares the weight 35 % head, 15 % tines and 50 % handle", (): void => {
 });
 
 test("works the ground with the tines' +Z face across the head's width", (): void => {
-  const rake = createRakeArchetype({ width: 0.36 }, 1);
+  const rake = requireArchetypeFixture(createRakeArchetype({ width: 0.36 }, 1));
   const face: IAutoMovieAffordance = rake.affordance("face");
   near(face.frame.translation, { x: 0, y: 0.005, z: 0.095 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 0, z: 1 });
@@ -52,7 +53,7 @@ test("works the ground with the tines' +Z face across the head's width", (): voi
 });
 
 test("drops a hoe's blade 10 cm deep below the head", (): void => {
-  const hoe = createRakeArchetype({ kind: "hoe" }, 1);
+  const hoe = requireArchetypeFixture(createRakeArchetype({ kind: "hoe" }, 1));
   const blade = archetypeExtent(hoe, "y", ["tines"]);
   close(blade.size, 0.1, "blade");
   close(blade.low, -0.07, "blade foot");

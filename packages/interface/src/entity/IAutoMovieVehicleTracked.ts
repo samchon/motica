@@ -15,7 +15,11 @@ export interface IAutoMovieVehicleTracked<Link extends string = string> {
   /** From the root back to the belts' middle, metres, not negative. */
   rear: number;
 
-  /** Between the belts' centrelines, metres, positive. */
+  /**
+   * Between the belts' centrelines, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   track: number;
 
   /** The belts, left then right. */

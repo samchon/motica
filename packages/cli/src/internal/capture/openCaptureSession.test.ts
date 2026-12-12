@@ -111,7 +111,7 @@ function createFixture(
     },
     on: ((event: string, listener: (error: Error) => void): void => {
       if (event === "pageerror") pageError = listener;
-    }) as IAutoMovieCliChromium.IPageEvents,
+    }) as NonNullable<IAutoMovieCliChromium.IPageDiagnostics["on"]>,
   };
   return {
     host: {

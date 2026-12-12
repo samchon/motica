@@ -1,4 +1,4 @@
-import { nclose, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieRecoveryChartFit } from "@automovie/interface";
@@ -27,10 +27,15 @@ const sample: Fit = {
   maxIterations: 6,
 };
 
+function fit(input: Fit): IAutoMovieRecoveryChartFit.IResult {
+  const result = fitRecoveryChart(input);
+  assert.ok(result.success);
+  return result.value;
+}
 
 test("fits fixed and independent controls and identifies one unobserved control", (): void => {
-  const exact = fitRecoveryChart(sample);
-  const free = fitRecoveryChart({ ...sample, controls: [null] });
+  const exact = fit(sample);
+  const free = fit({ ...sample, controls: [null] });
   assert.equal(
     exact.qualified &&
       free.qualified &&
@@ -52,7 +57,7 @@ test("fits fixed and independent controls and identifies one unobserved control"
     true,
     "joint fit returns the constant physical control",
   );
-  const unseenFit = fitRecoveryChart({ ...sample, controls: [null, null] });
+  const unseenFit = fit({ ...sample, controls: [null, null] });
   assert.equal(
     !unseenFit.qualified &&
       unseenFit.unsupportedControls === 1 &&
@@ -63,7 +68,7 @@ test("fits fixed and independent controls and identifies one unobserved control"
 });
 
 test("reports validation witnesses in global coordinates without adding their error to the objective", (): void => {
-  const checked = fitRecoveryChart({
+  const checked = fit({
     ...sample,
     validation: [{ ...observation, pointMm: [4, 2, 3] }],
   });
@@ -147,10 +152,24 @@ test("refuses invalid registered controls, observations, budgets and chart patch
       "observation-stencil budget",
     ],
   ];
-  for (const [name, edit, reason] of fitRefusals)
-    assert.equal(
-      throwsError(() => fitRecoveryChart({ ...sample, ...edit }), reason),
-      true,
-      name,
-    );
+  for (const [name, edit, reason] of fitRefusals) {
+    const result = fitRecoveryChart({ ...sample, ...edit });
+    assert.ok(!result.success, name);
+    assert.equal(result.value, null, name);
+    assert.ok(result.errors[0]?.reason.includes(reason), name);
+  }
+});
+
+test("preserves the original affine term when a chart relation is cyclic", (): void => {
+  const result = fitRecoveryChart({
+    ...sample,
+    controls: [null],
+    relations: [{ id: 0, terms: [{ id: 0, weight: 1 }] }],
+    relationBudget: { maxTerms: 1, maxDepth: 1 },
+  });
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.path, "$input.relations[0].terms[0].id");
+  assert.equal(result.errors[0]?.value, 0);
+  assert.match(result.errors[0]!.reason, /dependency cycle/);
 });

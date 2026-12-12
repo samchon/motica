@@ -72,7 +72,10 @@ describe("drawSessionCall", (): void => {
     const store: Map<string, Uint8Array> = new Map();
     const discarded: string[] = [];
     const transport: IAutoMovieRenderDrawFrameTransport = {
-      url: (id: string): string => `http://127.0.0.1:9999/__automovie/frame?id=${id}`,
+      url: (id: string, bytes: number): string => {
+        assert.equal(bytes, raw.byteLength);
+        return `http://127.0.0.1:9999/__automovie/frame?id=${id}`;
+      },
       take: (id: string): Uint8Array | undefined => {
         const value: Uint8Array | undefined = store.get(id);
         store.delete(id);
@@ -145,7 +148,69 @@ describe("drawSessionCall", (): void => {
     );
     assert.equal(store.size, 0);
   });
+
+  // Node fires timers in due order, so each case below holds however late a
+  // loaded machine fires them.
+  test("starts a call's timeout once the call before it has answered", async (): Promise<void> => {
+    // Both are asked at once: the first answers at 60 ms and the second at
+    // 120 ms, inside the 100 ms it has from the first one's answer.
+    const timed: IDrawSession = { ...session(undefined), timeout: 100 };
+    const drawn: IAutoMovieDrawnPicture[] = await withDraw(
+      (received: IAutoMovieDrawCall): Promise<IAutoMovieDrawResult> =>
+        later(received.seconds === 0 ? 60 : 120, result(PIXELS)),
+      (): Promise<IAutoMovieDrawnPicture[]> =>
+        Promise.all([
+          drawSessionCall(timed, { ...call, seconds: 0, frame: [0] }, "Frame at 0 s"),
+          drawSessionCall(timed, call, "Frame at 0.5 s"),
+        ]),
+    );
+    assert.deepEqual(
+      drawn.map((picture: IAutoMovieDrawnPicture): number[] => [...picture.picture.pixels]),
+      [DECODED, DECODED],
+    );
+  });
+
+  test("starts the next call's timeout when a call runs out of its own", async (): Promise<void> => {
+    // The first never answers and fails at 100 ms; the second answers at
+    // 150 ms, inside the 100 ms it has from that failure.
+    const timed: IDrawSession = { ...session(undefined), timeout: 100 };
+    const settled: PromiseSettledResult<IAutoMovieDrawnPicture>[] = await withDraw(
+      (received: IAutoMovieDrawCall): Promise<IAutoMovieDrawResult> =>
+        received.seconds === 0 ? new Promise<never>((): void => {}) : later(150, result(PIXELS)),
+      (): Promise<PromiseSettledResult<IAutoMovieDrawnPicture>[]> =>
+        Promise.allSettled([
+          drawSessionCall(timed, { ...call, seconds: 0, frame: [0] }, "Frame at 0 s"),
+          drawSessionCall(timed, call, "Frame at 0.5 s"),
+        ]),
+    );
+    assert.deepEqual(
+      settled.map((outcome: PromiseSettledResult<IAutoMovieDrawnPicture>): string =>
+        outcome.status === "fulfilled"
+          ? `drawn ${[...outcome.value.picture.pixels].join(",")}`
+          : outcome.reason instanceof Error
+            ? outcome.reason.message
+            : String(outcome.reason),
+      ),
+      [
+        "Frame at 0 s did not finish within 0.1 s; the browser did not acknowledge completion",
+        `drawn ${DECODED.join(",")}`,
+      ],
+    );
+  });
 });
+
+/** Two pixels, Base64-encoded as the page returns them. */
+const PIXELS: string = btoa("\u0001\u0002\u0003ÿ\u0004\u0005\u0006ÿ");
+
+/** {@link PIXELS} decoded. */
+const DECODED: number[] = [1, 2, 3, 255, 4, 5, 6, 255];
+
+/** Settle with `value` after `milliseconds`. */
+function later<T>(milliseconds: number, value: T): Promise<T> {
+  return new Promise<T>((resolve: (value: T) => void): void => {
+    setTimeout((): void => resolve(value), milliseconds);
+  });
+}
 
 function result(pixels: string): IAutoMovieDrawResult {
   return {
@@ -182,6 +247,7 @@ function session(
       close: async (): Promise<void> => {},
     },
     timeout: 1000,
+    answered: Promise.resolve(),
     observe,
     subject: {
       name: "person",

@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieRenderAdapters, IAutoMovieRenderResult, IAutoMovieRenderSpec } from "@automovie/interface";
 
 import { renderVideoSpec } from "./renderVideoSpec";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 describe("renderVideoSpec", (): void => {
   /** A 4 fps clip: its sample times are exact binary fractions. */
@@ -34,7 +35,7 @@ describe("renderVideoSpec", (): void => {
 
   test("captures each frame at its exact second, one after another, then encodes once", async (): Promise<void> => {
     const events: string[] = [];
-    const result: IAutoMovieRenderResult = await renderVideoSpec(SPEC, 0.5, "capture", "result.mp4", host(events));
+    const result: IAutoMovieRenderResult = requireVideoValue(await renderVideoSpec(SPEC, 0.5, "capture", "result.mp4", host(events)));
     assert.deepEqual(events, [
       "capture capture 0 0",
       "done 0",
@@ -54,15 +55,22 @@ describe("renderVideoSpec", (): void => {
 
   test("refuses a clip without frames before any host effect", async (): Promise<void> => {
     const events: string[] = [];
-    await assert.rejects(renderVideoSpec(SPEC, 0.0625, "capture", "result.mp4", host(events)), {
-      message: "renderVideo requires at least one frame; fps 4 and duration 0.0625 produced zero frames",
-    });
+    const result: Awaited<ReturnType<typeof renderVideoSpec>> = await renderVideoSpec(SPEC, 0.0625, "capture", "result.mp4", host(events));
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.kind, "clock");
+    assert.equal(result.errors[0]?.reason, "renderVideo requires at least one frame; fps 4 and duration 0.0625 produced zero frames");
     assert.deepEqual(events, []);
   });
 
   test("stops at a refused capture without a later frame or an encode", async (): Promise<void> => {
     const events: string[] = [];
-    await assert.rejects(renderVideoSpec(SPEC, 0.75, "capture", "result.mp4", host(events, 1)), { message: "capture refused" });
+    const result: Awaited<ReturnType<typeof renderVideoSpec>> = await renderVideoSpec(SPEC, 0.75, "capture", "result.mp4", host(events, 1));
+    assert.equal(result.success, false);
+    assert.equal(result.errors[0]?.kind, "draw");
+    assert.equal(result.errors[0]?.reason, "capture refused");
+    assert.equal(result.errors[0]?.location?.filmTime, 0.25);
+    assert.deepEqual(result.value?.frames, [{ index: 0, timeSeconds: 0, path: "written-0.png" }]);
     assert.deepEqual(events, ["capture capture 0 0", "done 0", "capture capture 1 0.25"]);
   });
 });

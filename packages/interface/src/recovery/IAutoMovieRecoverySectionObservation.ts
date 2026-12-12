@@ -1,3 +1,4 @@
+import type { AutoMovieRecoveryBudgetCallback } from "./AutoMovieRecoveryBudgetCallback";
 import type {
   IAutoMovieContourLoft64,
   IAutoMovieRecoveryInput,
@@ -65,7 +66,7 @@ export namespace IAutoMovieRecoverySectionObservation {
      * Callback for each raw contour's observed source support and eventual
      * publication outcome.
      */
-    onSourceLineage?: (observation: IAutoMovieRecoverySourceLineage) => void;
+    onSourceLineage?: (observation: IAutoMovieRecoverySourceLineage) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus;
 
     /**
      * Callback for the internal accepted-span witness of a successfully fitted

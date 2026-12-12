@@ -12,13 +12,13 @@ import type {
   IAutoMovieMotionPose,
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieTransform,
   IAutoMovieVehicle,
   IAutoMovieVehicleTracked,
 } from "@automovie/interface";
 
-import { refuseVehicleDrive } from "./refuseVehicleDrive";
+
+import { refuseVehicleDrive, type VehicleDriveRefusal } from "./refuseVehicleDrive";
 import type { ITrackedBelt } from "./tracked-drive/ITrackedBelt";
 import type { ITrackedLink } from "./tracked-drive/ITrackedLink";
 import type { ITrackedSpin } from "./tracked-drive/ITrackedSpin";
@@ -48,14 +48,14 @@ import {
 export function driveTracked<Link extends string>(
   props: IAutoMovieMotionVehicleDrive.IProps<Link>,
   vehicle: IAutoMovieVehicleTracked<Link>,
-): IVehicleRide<Link> | IAutoMovieMotionVehicleDriveFailure {
+): IVehicleRide<Link> | VehicleDriveRefusal {
   const { entity, trajectory }: IAutoMovieMotionVehicleDrive.IProps<Link> = props;
   const { belts, rear, track, wheels }: IAutoMovieVehicleTracked<Link> = vehicle;
   if (rear < 0)
     return refuseVehicleDrive("vehicle.rear", rear, "give a nonnegative rear offset");
   if (track <= 0)
     return refuseVehicleDrive("vehicle.track", track, "give positive belt spacing");
-  const radius: IAutoMovieMotionVehicleDriveFailure | null =
+  const radius: VehicleDriveRefusal | null =
     admitVehicleRadius(rear, trajectory);
   if (radius !== null) return radius;
 
@@ -94,7 +94,7 @@ export function driveTracked<Link extends string>(
         belt.path.length,
         "give a nondegenerate closed path in the belt plane running forward on top",
       );
-    const conveyor: IAutoMovieMotionConveyor.ISuccess | IAutoMovieMotionConveyor.IFailure =
+    const conveyor: IAutoMovieMotionConveyor.IResult =
       AutoMovieEngineMotionConveyor.prepare({
         path: belt.path,
         orientation: { type: "tangent", axis: TRACKED_BELT_AXIS },
@@ -102,8 +102,16 @@ export function driveTracked<Link extends string>(
         travel: (displacement: number): number => displacement,
       });
     if (!conveyor.success)
-      return refuseVehicleDrive(field + ".path", belt.path.length, conveyor.reason);
-    const band: ITrackedBelt<Link> | IAutoMovieMotionVehicleDriveFailure =
+      return {
+        success: false,
+        value: null,
+        errors: conveyor.errors.map((error) => ({
+          ...error,
+          path: `$input.${field}.${error.path.slice("$input.".length)}`,
+          feasible: null,
+        })),
+      };
+    const band: ITrackedBelt<Link> | VehicleDriveRefusal =
       prepareTrackedBelt({
         belt,
         field,

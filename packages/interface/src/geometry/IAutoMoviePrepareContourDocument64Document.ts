@@ -26,4 +26,6 @@ export interface IAutoMoviePrepareContourDocument64Document {
    * unsupported reasons.
    */
   events: IAutoMoviePreparedContourEvent64[];
+  /** Upper cut ordinals in authored interval order, with undefined for refused brackets. */
+  intervalSlabs?: readonly (number | undefined)[];
 }

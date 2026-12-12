@@ -4,15 +4,21 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieErrorRange,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IScreen } from "./IScreen";
 import type { ISwipe } from "./ISwipe";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Resolve the fixed glass and finite width shares as world geometry.
@@ -23,21 +29,22 @@ import type { ISwipe } from "./ISwipe";
 export function prepareScreen(
   context: IAutoMovieMotionHumanActionContext,
   props: ISwipe,
-): IScreen {
-  const from: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "from",
-    props.from,
-    -0.5,
-    0.5,
-  );
-  const to: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "to",
-    props.to,
-    -0.5,
-    0.5,
-  );
+): IAutoMovieResult<IScreen, IAutoMovieMotionError, null> {
+  const widthShare: IAutoMovieErrorRange = { kind: "range", minimum: -0.5, maximum: 0.5, unit: "" };
+  const firstShare: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("from", props.from, widthShare);
+  const lastShare: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("to", props.to, widthShare);
+  if (!firstShare.success || !lastShare.success)
+    return humanValidationFailure(context, [
+      ...(firstShare.success ? [] : firstShare.errors),
+      ...(lastShare.success ? [] : lastShare.errors),
+    ], props.start);
+  const from: number = firstShare.value;
+  const to: number = lastShare.value;
   const { entity, site }: ISwipe["screen"] = props.screen;
-  const read: IAutoMovieMotionHumanPropReader = context.prop(entity);
+  const prop: ReturnType<typeof readHumanPropBinding> =
+    readHumanPropBinding(context, entity, props.start);
+  if (!prop.success) return prop;
+  const read: IAutoMovieMotionHumanPropReader = prop.value;
   const screen: IAutoMovieAffordance | undefined = read.prop.affordances?.find(
     (affordance: IAutoMovieAffordance): boolean => affordance.id === site,
   );
@@ -55,28 +62,28 @@ export function prepareScreen(
     read.prop.worn !== undefined ||
     read.prop.mounted !== undefined
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
+      performer: context.subject,
       kind: "affordance",
       axis: "screen",
       value: `${entity}.${site}`,
       reason: "the swipe needs an unscaled surface with positive width on a stationary rigid fixture",
       fix: "stage a fixed prop with a unit-scale surface affordance and width",
-    });
+    }, context.offset + props.start);
   const first: number = from * screen.width;
   const last: number = to * screen.width;
-  const distance: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "swipe distance",
-    Math.abs(last - first),
-    0,
-    "m",
-  );
+  const extent: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("swipe distance", Math.abs(last - first), {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m",
+  });
+  if (!extent.success) return humanValidationFailure(context, extent.errors, props.start);
+  const distance: number = extent.value;
   const frame: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareCompose(
       read.frame(context.offset + props.start),
     )({ position: screen.frame.translation, rotation: screen.frame.rotation });
   const at: (p: IAutoMovieVector3) => IAutoMovieVector3 =
     AutoMovieEngineRigidTransform.preparePoint(frame);
-  return {
+  return { success: true, value: {
     first: at({ x: first, y: 0, z: 0 }),
     last: at({ x: last, y: 0, z: 0 }),
     distance,
@@ -90,5 +97,5 @@ export function prepareScreen(
       y: 0,
       z: 1,
     }),
-  };
+  } };
 }

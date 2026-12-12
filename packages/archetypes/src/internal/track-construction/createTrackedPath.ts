@@ -5,7 +5,10 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieGeometryError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSweepFrame,
   IAutoMovieSweepPath,
   IAutoMovieTrackPath,
@@ -15,31 +18,37 @@ import type {
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { UP } from "../world-axes/UP";
 
 /**
  * Prepare a reusable banked path through XYZ waypoints.
  *
  * @param input Local waypoints, closure and optional bank and lateral input.
- * @returns Approximate arc stations and their shared rigid frame sampler.
- * @throws {Error} On malformed points or orientation, degenerate travel or
- *   distances the sampled frame cannot represent.
+ * @returns Approximate arc stations and their shared rigid frame sampler, or
+ *   the waypoint, bank or orientation finding that prevented preparation.
  */
 export function createTrackedPath(
   input: IAutoMovieTrackPath.IInput,
-): IAutoMovieTrackPath.IPrepared {
+): IAutoMovieResult<IAutoMovieTrackPath.IPrepared, IAutoMovieArchetypeError | IAutoMovieGeometryError, null> {
   const closed: boolean = input.closed ?? false;
   const points: IAutoMovieVector3[] = input.points.map(
     (point: IAutoMovieVector3): IAutoMovieVector3 => ({ ...point }),
   );
-  if (points.length < (closed ? 3 : 2))
-    throw new Error("Track needs at least two open or three closed waypoints");
+  const minimum: number = closed ? 3 : 2;
+  if (points.length < minimum)
+    return refuseArchetypeOperation({
+      kind: "parameter", archetype: "trackedPath", axis: "points", value: points.length,
+      feasible: { kind: "range", minimum, maximum: null, unit: "waypoints" },
+      reason: "Track needs at least two open or three closed waypoints",
+      fix: `Supply at least ${minimum} distinct waypoints.`,
+    });
   const banks: number[] =
     input.banks === undefined
       ? points.map((): number => 0)
       : Array.from(input.banks);
   if (banks.length !== points.length)
-    throw new Error("Track banks must contain one angle per waypoint");
+    return refuse("banks", banks.length, "Track banks must contain one angle per waypoint", `Supply ${points.length} bank angles in degrees.`);
   if (closed) {
     points.push({ ...points[0]! });
     banks.push(banks[0]!);
@@ -52,10 +61,17 @@ export function createTrackedPath(
       points[i]!,
     );
     const total: number = chords[i - 1]! + distance;
+    const index: number = closed && i === points.length - 1 ? 0 : i;
     if (total <= chords[i - 1]!)
-      throw new Error(`Track chord at waypoint ${i} must increase finitely`);
-    if (Math.abs(banks[i]! - banks[i - 1]!) > 180)
-      throw new Error(`Track bank change at waypoint ${i} exceeds a half turn`);
+      return refuse(`points[${index}]`, distance, `Track chord at waypoint ${index} does not increase`, "Move consecutive waypoints apart enough to produce distinct cumulative distances.");
+    const bankChange: number = Math.abs(banks[i]! - banks[i - 1]!);
+    if (bankChange > 180)
+      return refuseArchetypeOperation({
+        kind: "parameter", archetype: "trackedPath", axis: `banks[${index}]`, value: bankChange,
+        feasible: { kind: "range", minimum: 0, maximum: 180, unit: "degrees" },
+        reason: `Track bank change at waypoint ${index} exceeds a half turn`,
+        fix: "Use a bank change of at most 180 degrees between consecutive waypoints.",
+      });
     chords.push(total);
   }
 
@@ -76,33 +92,33 @@ export function createTrackedPath(
       )
     : firstDirection;
   if (AutoMovieEngineVector3.length(direction) < 1e-9)
-    throw new Error("Closed track reverses at the seam");
-  const defaultLateral: IAutoMovieVector3 = AutoMovieEngineVector3.cross(
-    UP,
-    direction,
-  );
-  const path: IAutoMovieSweepPath = AutoMovieEngineSweep.frameSweepSpine({
+    return refuse("points[0]", points[0], "Closed track reverses at the seam", "Arrange the first and last spans to travel through the closure without reversing.");
+  let lateral: IAutoMovieVector3 | undefined = input.lateral;
+  if (lateral === undefined) {
+    const transverse: IAutoMovieVector3 = AutoMovieEngineVector3.cross(UP, direction);
+    lateral = AutoMovieEngineVector3.length(transverse) > 1e-9 ? transverse : { x: 1, y: 0, z: 0 };
+  }
+  const prepared = AutoMovieEngineSweep.frameSweepSpine({
     points,
-    normal:
-      input.lateral ??
-      (AutoMovieEngineVector3.length(defaultLateral) > 1e-9
-        ? defaultLateral
-        : { x: 1, y: 0, z: 0 }),
+    normal: lateral,
     ...(closed ? { tangents: { start: direction, end: direction } } : {}),
   });
+  if (!prepared.success) return prepared;
+  const path: IAutoMovieSweepPath = prepared.value;
   const first: IAutoMovieSweepFrame = path.frame(0);
-  const last: IAutoMovieSweepFrame = path.frame(1);
 
   // Transport around a loop need not return the first lateral axis. Distribute the measured correction along the loop.
-  const correction: number = closed
-    ? Math.atan2(
+  let correction: number = 0;
+  if (closed) {
+    const last: IAutoMovieSweepFrame = path.frame(1);
+    correction = Math.atan2(
         AutoMovieEngineVector3.dot(
           first.normal,
           AutoMovieEngineVector3.cross(last.x, first.x),
         ),
         AutoMovieEngineVector3.dot(last.x, first.x),
-      ) / AutoMovieArchetypeUnits.DEGREE
-    : 0;
+      ) / AutoMovieArchetypeUnits.DEGREE;
+  }
   const chordLength: number = chords[chords.length - 1]!;
   const parameters: number[] = [0];
   const stations: number[] = [0];
@@ -118,9 +134,7 @@ export function createTrackedPath(
         stations[stations.length - 1]! +
         AutoMovieEngineVector3.distance(previous, point);
       if (total <= stations[stations.length - 1]!)
-        throw new Error(
-          `Track spline interval at waypoint ${i} must increase finitely`,
-        );
+        return refuse(`points[${closed && i === points.length - 1 ? 0 : i}]`, total, `Track spline interval at waypoint ${i} does not increase`, "Adjust the adjacent waypoints so each prepared spline section advances.");
       parameters.push(u);
       stations.push(total);
       sectionBanks.push((1 - fraction) * banks[i - 1]! + fraction * banks[i]!);
@@ -129,7 +143,7 @@ export function createTrackedPath(
   }
   const length: number = stations[stations.length - 1]!;
 
-  return Object.freeze({
+  const value: IAutoMovieTrackPath.IPrepared = Object.freeze({
     stations: Object.freeze(stations),
     length,
     closed,
@@ -168,6 +182,11 @@ export function createTrackedPath(
       };
     },
   });
+  return { ...prepared, value };
+
+  function refuse(axis: string, value: unknown, reason: string, fix: string): IAutoMovieResult.IFailure<null, IAutoMovieArchetypeError> {
+    return refuseArchetypeOperation({ kind: "parameter", archetype: "trackedPath", axis, value, reason, fix });
+  }
 }
 
 /**

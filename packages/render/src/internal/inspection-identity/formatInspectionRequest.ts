@@ -37,6 +37,8 @@ export function formatInspectionRequest(
     values.push(["parts", request.parts.join(",")]);
   if (request.hide.length !== 0) values.push(["hide", request.hide.join(",")]);
   if (request.shade !== absent.shade) values.push(["shade", request.shade]);
+  if (request.depth !== absent.depth) values.push(["depth", request.depth]);
+  if (request.pose !== absent.pose) values.push(["pose", request.pose]);
   if (request.surface !== absent.surface)
     values.push(["surface", request.surface ? "1" : "0"]);
   if (request.marks.length !== 0)

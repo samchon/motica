@@ -131,9 +131,18 @@ export namespace IAutoMovieMotionHumanTrunk {
   export interface IForceAngle {
     /** The variant's tag. */
     type: "force";
-    /** The force, newtons, positive. */
+    /**
+     * The force, newtons, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     newtons: number;
-    /** The share of it this body bears, 0 to 1. */
+    /**
+     * The share of it this body bears, 0 to 1.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     share: number;
   }
 
@@ -340,7 +349,11 @@ export namespace IAutoMovieMotionHumanTrunk {
     /** The act's phases, whose instants the window names. */
     phases: IAutoMovieMotionHumanPhases<Instant>;
 
-    /** The forward pitch at the influence's full weight, degrees; positive. */
+    /**
+     * The forward pitch at the influence's full weight, degrees; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     angle: number;
 
     /**

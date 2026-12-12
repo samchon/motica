@@ -1,11 +1,12 @@
 import type {
-  IAutoMovieMotionFrameSample,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { HumanPostureAt } from "./HumanPostureAt";
+import type { IPreparedHumanFrameReader } from "./IPreparedHumanFrameReader";
 
 export interface IHumanLiveFrameReader {
-  at: (before: HumanPostureAt, t: number) => IAutoMovieRigidTransform;
-  sample: (before: HumanPostureAt, t: number) => IAutoMovieMotionFrameSample;
+  pose: (before: HumanPostureAt, t: number) => IAutoMovieRigidTransform;
+  at: (before: HumanPostureAt, t: number) => ReturnType<IPreparedHumanFrameReader["at"]>;
+  sample: (before: HumanPostureAt, t: number) => ReturnType<IPreparedHumanFrameReader["sample"]>;
 }

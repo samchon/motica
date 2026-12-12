@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -42,5 +44,5 @@ export interface IPrepareHumanClearanceCrownOpeningProps {
   ) => (ratio: number) => IAutoMovieMotionHumanPosture;
 
   /** Refuse a sample even a whole bow leaves over the top by `excess`. */
-  refuse: (t: number, excess: number) => never;
+  refuse: (t: number, excess: number) => IAutoMovieResult.IFailure<null, IAutoMovieMotionError>;
 }

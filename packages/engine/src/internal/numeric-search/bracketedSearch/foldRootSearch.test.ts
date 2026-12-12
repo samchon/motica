@@ -19,7 +19,7 @@ describe("foldRootSearch", () => {
     );
     assert.deepEqual(folded.carried, seen);
     assert.deepEqual(seen.slice(0, 2), [0, 5]);
-    assert.ok(folded.search.success && Math.abs(folded.search.value - 2) <= 1e-12);
+    assert.ok(folded.search.success && typeof folded.search.value === "number" && Math.abs(folded.search.value - 2) <= 1e-12);
   });
 
   test("halves the end kept twice, so a convex function cannot stall on one side", () => {
@@ -34,7 +34,7 @@ describe("foldRootSearch", () => {
       1e-12,
       60,
     );
-    assert.ok(folded.search.success && Math.abs(folded.search.value - root) <= 1e-12);
+    assert.ok(folded.search.success && typeof folded.search.value === "number" && Math.abs(folded.search.value - root) <= 1e-12);
   });
 
   test("returns the carried value of a refused end and throws on one sign", () => {
@@ -46,7 +46,9 @@ describe("foldRootSearch", () => {
       1e-9,
       8,
     );
-    assert.deepEqual(folded, { search: { success: false, type: "evaluation", at: 1 }, carried: 2 });
+    assert.ok(!folded.search.success);
+    assert.deepEqual(folded.search.value, { type: "evaluation", at: 1 });
+    assert.equal(folded.carried, 2);
     assert.throws(() => foldRootSearch<null>((x: number) => [x * x + 1, null], null, -1, 1, 1e-9, 8));
     assert.throws(() => foldRootSearch<null>((x: number) => [x, null], null, -1, 1, -1, 8));
   });

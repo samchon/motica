@@ -6,7 +6,6 @@ import type {
 } from "@automovie/interface";
 
 import type { StaggerPendulum } from "../StaggerPendulum";
-import { humanTimingSeconds } from "../humanTimingSeconds";
 import { prepareStaggerAdmission } from "../prepareStaggerAdmission";
 import { prepareStaggerCapture } from "../prepareStaggerCapture";
 import { prepareStaggerClose } from "../prepareStaggerClose";
@@ -32,8 +31,8 @@ import type { IStaggerRecoveryStep } from "./IStaggerRecoveryStep";
  * shortened toward the stance foot to the farthest held point
  * (`staggerStep`). The admitted model so lands no nearer the extrapolated
  * centre of mass than the pendulum alone, and its capture is taken as implied
- * by the pendulum's (`staggerLimit`): a push the pendulum alone refuses is
- * refused without a single admission.
+ * by the pendulum's: a push the pendulum alone refuses is refused without a
+ * single admission.
  *
  * @param body The body.
  * @param entry The posture the push meets.
@@ -41,7 +40,7 @@ import type { IStaggerRecoveryStep } from "./IStaggerRecoveryStep";
  * @param righting How long the centre of pressure takes to carry the
  *   extrapolated centre of mass to rest, seconds.
  * @param admitted Whether the legs admit each step, the close and the rest;
- *   the pendulum alone when false, the upper bound `staggerLimit` reads.
+ *   the pendulum alone when false, an upper bound of the admitted capture.
  * @param fixed The entry's geometry (`staggerPendulumEntry.prepare`) of this
  *   same body and entry, shared by a search over speeds; read here when
  *   absent.
@@ -153,7 +152,7 @@ export function prepareStaggerRecovery(
     pendulum,
     righting,
   );
-  const reaction: number = humanTimingSeconds(REACTION);
+  const reaction: number = REACTION.seconds;
   return (speed: number): IStaggerRecovery | null => {
     if (pruned !== undefined && pruned(speed) === null) return null;
     const start: IStaggerRecoveryState = pendulum.start(speed);

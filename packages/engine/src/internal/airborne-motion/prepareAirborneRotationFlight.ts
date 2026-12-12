@@ -6,8 +6,7 @@ import type {
 } from "@automovie/interface";
 
 /**
- * Expose a completed numeric trajectory as an airborne flight, outside the
- * integration right-hand side's scope.
+ * Expose an admitted numeric interval as an airborne flight.
  */
 export function prepareAirborneRotationFlight(
   trajectory: IAutoMovieIntegrateMotionTrajectory.ITrajectory,

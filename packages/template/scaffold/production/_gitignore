@@ -10,10 +10,7 @@ dist/
 /media/*/videos/
 *.log
 .DS_Store
-.wiki/
 .cache/
 .env
 .env.*
 !.env.example
-__pycache__/
-.venv/

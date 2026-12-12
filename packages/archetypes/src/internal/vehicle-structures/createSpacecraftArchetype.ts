@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -12,6 +15,7 @@ import { SPACECRAFT_ALUMINIUM_DENSITY } from "./SPACECRAFT_ALUMINIUM_DENSITY";
 import { SPACECRAFT_BANDS } from "./SPACECRAFT_BANDS";
 import { SPACECRAFT_PANEL } from "./SPACECRAFT_PANEL";
 import { SPACECRAFT_UNITS } from "./SPACECRAFT_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A fictional civilian spacecraft set with an occupiable cabin, rear boarding
@@ -22,25 +26,28 @@ import { SPACECRAFT_UNITS } from "./SPACECRAFT_UNITS";
  *   dimensions take the middle of their bands.
  * @returns The set and its local boarding, handrail, seated crew and console
  *   contacts.
- * @throws {AutoMovieArchetypeRefusal} For a dimension outside its authored
+ * @throws {IAutoMovieArchetypeError} For a dimension outside its authored
  *   band.
  */
 export function createSpacecraftArchetype(
   params: AutoMovieArchetypeSpacecraft.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSpacecraft.Affordance,
   AutoMovieArchetypeSpacecraft.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSpacecraft.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "spacecraft",
       SPACECRAFT_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeSpacecraft.DrawnDimension, number> =
     draw.dimensions(SPACECRAFT_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSpacecraft.Affordance,
     AutoMovieArchetypeSpacecraft.Dimension
@@ -453,7 +460,10 @@ export function createSpacecraftArchetype(
     width: consoleWidth,
     depth: consoleDepth,
   });
-  return builder.build(
-    draw.derive("mass", volume * SPACECRAFT_ALUMINIUM_DENSITY),
-  );
+  return {
+    success: true,
+    value: builder.build(
+      draw.derive("mass", volume * SPACECRAFT_ALUMINIUM_DENSITY),
+    ),
+  };
 }

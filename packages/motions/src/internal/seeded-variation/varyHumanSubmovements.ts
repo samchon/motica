@@ -1,29 +1,36 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanSkill,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { HUMAN_VARIATION_MECHANISMS as MECHANISMS } from "./HUMAN_VARIATION_MECHANISMS";
 import { HUMAN_VARIATION_STROKES as STROKES } from "./HUMAN_VARIATION_STROKES";
 import type { IHumanSubmovementSpan } from "./IHumanSubmovementSpan";
 import type { IHumanVariationFitts as IFitts } from "./IHumanVariationFitts";
 import { humanSubmovement } from "./humanSubmovement";
+import { positiveHumanVariationFinding } from "./positiveHumanVariationFinding";
 import { prepareHumanVariationInstance as prepareInstance } from "./prepareHumanVariationInstance";
 import { prepareHumanVariationLaw as prepareLaw } from "./prepareHumanVariationLaw";
 import { readHumanVariationMechanisms as mechanisms } from "./readHumanVariationMechanisms";
 import { readHumanVariationRange as read } from "./readHumanVariationRange";
-import { requireNonnegativeHumanVariationValue as nonNegative } from "./requireNonnegativeHumanVariationValue";
-import { requirePositiveHumanVariationValue as positive } from "./requirePositiveHumanVariationValue";
+import { nonnegativeHumanVariationFinding } from "./nonnegativeHumanVariationFinding";
 
 /** Partition an admitted movement into timed correction strokes. */
 export function varyHumanSubmovements(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanVariation.ISubmovements,
-): IAutoMovieMotionHumanVariation.IMovement {
-  nonNegative("distance", props.distance, "m");
-  nonNegative("target", props.target, "m");
-  positive("duration", props.duration);
+): IAutoMovieResult<IAutoMovieMotionHumanVariation.IMovement, IAutoMovieMotionError, null> {
+  const finding: IHumanMotionAbortProps | null =
+    nonnegativeHumanVariationFinding("distance", props.distance, "m") ??
+    nonnegativeHumanVariationFinding("target", props.target, "m") ??
+    positiveHumanVariationFinding("duration", props.duration);
+  if (finding !== null)
+    return refuseHumanMotion({ ...finding, performer: context.subject }, context.offset);
   const skill: IAutoMovieMotionHumanSkill = props.skill ?? context.skill;
   const own: IAutoMovieMotionHumanVariation.IMechanisms | undefined =
     mechanisms(context, props.discipline);
@@ -40,7 +47,7 @@ export function varyHumanSubmovements(
     ...fitts.uses,
   ];
   if (props.distance === 0)
-    return humanSubmovement([{ amplitude: 0, duration: props.duration }], uses);
+    return { success: true, value: humanSubmovement([{ amplitude: 0, duration: props.duration }], uses) };
   // Each submovement aims at the error left, short by the undershoot and
   // scattered by impulse variability, in the performer's own aimed time for
   // that error, the primary as every correction (Meyer et al. 1988). Timed
@@ -77,7 +84,7 @@ export function varyHumanSubmovements(
     props.distance -
     strokes.reduce((sum: number, s: IHumanSubmovementSpan): number => sum + s.amplitude, 0);
   last.amplitude += residual;
-  return humanSubmovement(
+  const value: IAutoMovieMotionHumanVariation.IMovement = humanSubmovement(
     strokes.map(
       (s: IHumanSubmovementSpan): IHumanSubmovementSpan => ({
         amplitude: s.amplitude / props.distance,
@@ -86,4 +93,5 @@ export function varyHumanSubmovements(
     ),
     uses,
   );
+  return { success: true, value };
 }

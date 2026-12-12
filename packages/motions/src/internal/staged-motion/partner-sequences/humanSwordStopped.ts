@@ -5,7 +5,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * The share of its path an attack runs: all of it, a feint's shown share, or,
@@ -30,15 +29,7 @@ export function humanSwordStopped(
   line: IAutoMovieVector3,
 ): number {
   const params: IAutoMovieMotionHumanSword.IAttack = context.params;
-  if (params.feint !== undefined)
-    return AutoMovieMotionHumanRefusal.Bound.within(
-      "feint",
-      params.feint,
-      0,
-      1,
-      "",
-      "both",
-    );
+  if (params.feint !== undefined) return params.feint;
   if (params.outcome !== "parried") return 1;
   const guard: number = context.body.measure.forearm;
   const s0: number = -AutoMovieEngineVector3.dot(

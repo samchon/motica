@@ -1,11 +1,11 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyframeSearch";
 import type { AutoMovieEngineMotionMinimumSnap } from "../../motion/AutoMovieEngineMotionMinimumSnap";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { ZERO } from "../vectors/vector3/ZERO";
 import type { ISpan } from "./ISpan";
 import { fit } from "./fit";
@@ -18,8 +18,8 @@ import { prepareSegment as prepareSegmentInternal } from "./prepareSegment";
 export function minimumSnapPrepare(
   keys: readonly AutoMovieEngineMotionMinimumSnap.IKey[],
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionMinimumSnap.IPrepared>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMinimumSnap.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionMinimumSnap.IPrepared, never>
+  | IKernelRefusal<AutoMovieEngineMotionMinimumSnap.RefusalKind> {
   if (keys.length < 2)
     return {
       success: false,

@@ -5,13 +5,16 @@ import {
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionPortLoop,
+  IAutoMovieGeometryError,
+  IAutoMovieHumanBreastConnection,
   IAutoMovieLoftRelief,
   IAutoMovieLoftSectionFrame,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSegmentFrameUnit } from "../../kinematics/segment-frame/humanSegmentFrameUnit";
 import type { IHumanBreastAttachmentInput } from "./IHumanBreastAttachmentInput";
-import type { IHumanBreastAttachmentPlan } from "./IHumanBreastAttachmentPlan";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import type { IHumanBreastProjectionParams } from "./IHumanBreastProjectionParams";
 import { buildHumanBreastProjectionNet } from "./buildHumanBreastProjectionNet";
 import { buildHumanBreastProjectionWindow } from "./buildHumanBreastProjectionWindow";
@@ -40,7 +43,8 @@ import { readHumanBreastChords } from "./readHumanBreastChords";
  * @param current Deformed chest and mound attachment sources.
  * @param underbustMm Measured underbust plane station on the trunk chart, mm.
  * @param params Injectable projection margin, grid spacing, and attachment sharing controls.
- * @returns Mound axial advance (mm) and bilateral trunk reliefs.
+ * @returns Mound advance and bilateral reliefs, or the unchanged attachment
+ *   with the source findings in baseline and current order.
  */
 export function planHumanBreastAttachment(
   original: IHumanBreastAttachmentInput,
@@ -50,22 +54,43 @@ export function planHumanBreastAttachment(
     IHumanBreastProjectionParams,
     "margin" | "netStationMm" | "netPhaseRad" | "attachment"
   >,
-): IHumanBreastAttachmentPlan {
+): IAutoMovieResult<IAutoMovieHumanBreastConnection.IAttachmentPlan, IAutoMovieGeometryError> {
+  const empty: IAutoMovieHumanBreastConnection.IAttachmentPlan = { advance: 0, wall: [] };
   if (params.attachment.sharedMarginGrowth < 0)
-    throw new Error("breast attachment sharedMarginGrowth must be non-negative");
+    return {
+      ...humanResultFailure(
+        "breast attachment sharedMarginGrowth must be non-negative",
+        "$input.params.attachment.sharedMarginGrowth",
+        params.attachment.sharedMarginGrowth,
+        "non-negative margin growth",
+        "construction",
+      ),
+      value: empty,
+    };
 
   const count: number = current.loop.shape?.length ?? 0;
-  const empty: IHumanBreastAttachmentPlan = { advance: 0, wall: [] };
-  if (count === 0 || original.loop.shape?.length !== count) return empty;
-  const prior: AutoMovieVector3Tuple[] | null = readHumanBreastChords(
-    original,
-    count,
-  );
-  const next: AutoMovieVector3Tuple[] | null = readHumanBreastChords(
-    current,
-    count,
-  );
-  if (prior === null || next === null) return empty;
+  if (count === 0 || original.loop.shape?.length !== count)
+    return { success: true, value: empty };
+  const baselineChords: ReturnType<typeof readHumanBreastChords> =
+    readHumanBreastChords(original, count);
+  const currentChords: ReturnType<typeof readHumanBreastChords> =
+    readHumanBreastChords(current, count);
+  const warnings: IAutoMovieGeometryError[] = [
+    ...(baselineChords.warnings ?? []),
+    ...(currentChords.warnings ?? []),
+  ];
+  if (!baselineChords.success || !currentChords.success)
+    return {
+      success: false,
+      value: empty,
+      warnings,
+      errors: [
+        ...(baselineChords.success ? [] : baselineChords.errors),
+        ...(currentChords.success ? [] : currentChords.errors),
+      ],
+    };
+  const prior: AutoMovieVector3Tuple[] = baselineChords.value;
+  const next: AutoMovieVector3Tuple[] = currentChords.value;
 
   const frame: IAutoMovieLoftSectionFrame = current.breast.axis.at(
     current.breast.stations[0]!,
@@ -103,7 +128,7 @@ export function planHumanBreastAttachment(
   const advance: number = partition.advance;
   const residual: number[] = partition.residual;
   if (residual.every((value: number): boolean => value === 0))
-    return { advance, wall: [] };
+    return { success: true, value: { advance, wall: [] }, warnings };
 
   const loop: IAutoMovieConstructionPortLoop = current.loop;
   const height: (phase: number) => number =
@@ -144,7 +169,11 @@ export function planHumanBreastAttachment(
   );
   relief.axis = axis;
   return {
-    advance,
-    wall: [relief, mirrorHumanBreastRelief(relief, relief.name + ".twin")],
+    success: true,
+    value: {
+      advance,
+      wall: [relief, mirrorHumanBreastRelief(relief, relief.name + ".twin")],
+    },
+    warnings,
   };
 }

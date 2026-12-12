@@ -2,6 +2,7 @@ import {
   IAutoMovieChannel,
   IAutoMovieCopyDriver,
   IAutoMovieNode,
+  type IAutoMovieConstraintError,
   type IAutoMovieSampledChannel,
 } from "@automovie/interface";
 
@@ -41,14 +42,24 @@ export function prepareApplyCopy(
 }
 
 function validateCopyInfluence(influence: number): void {
-  if (influence < 0)
-    throw new Error(
-      `copy driver influence must be between 0 and 1, but was ${influence}`,
-    );
-  if (influence > 1)
-    throw new Error(
-      `copy driver influence must be between 0 and 1, but was ${influence}`,
-    );
+  const finding = copyInfluenceFinding("$input.influence", influence);
+  if (finding !== null) throw new Error(finding.reason);
+}
+
+/** A copy operation requires a blend between the owner and source. */
+export function copyInfluenceFinding(path: string, value: number): IAutoMovieConstraintError | null {
+  if (value < 0 || value > 1)
+    return {
+      domain: "constraint",
+      kind: "range",
+      severity: "error",
+      path,
+      value,
+      expected: "A blend influence from 0 to 1 inclusive.",
+      reason: `copy driver influence must be between 0 and 1, but was ${value}`,
+      fix: "Choose an influence from 0 to 1.",
+    };
+  return null;
 }
 
 /**

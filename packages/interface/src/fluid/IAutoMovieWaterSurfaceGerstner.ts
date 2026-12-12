@@ -16,10 +16,18 @@ export interface IAutoMovieWaterSurfaceGerstner {
 export namespace IAutoMovieWaterSurfaceGerstner {
   /** One wave. */
   export interface IWave {
-    /** Crest over rest, metres, positive. */
+    /**
+     * Crest over rest, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     amplitude: number;
 
-    /** Crest to crest, metres, positive. */
+    /**
+     * Crest to crest, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
     /** The way it runs; `y` is not read. */

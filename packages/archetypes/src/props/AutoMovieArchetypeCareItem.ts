@@ -29,15 +29,13 @@ export namespace AutoMovieArchetypeCareItem {
    *   measurements. Only tube and razor recipes use the model field.
    * @param seed Numeric seed for omitted values and models. Without it the
    *   default tube is `alltub13_5` and the default razor is `edwinJagger`.
-   * @returns The named prop with its measured dimensions and local contacts.
-   *   The default scene ID is `careItem`.
-   * @throws {AutoMovieArchetypeRefusal} If the kind, chosen model or fixed
-   *   value is inadmissible.
+   * @returns The admitted model or independent authored input findings.The default scene ID is `careItem`.
+
    */
   export function create(
     params: AutoMovieArchetypeCareItem.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCareItem.Affordance,
     AutoMovieArchetypeCareItem.Dimension
   > {

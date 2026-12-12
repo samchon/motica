@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -29,11 +30,11 @@ describe("humanStrokeTraceCycle", () => {
     const ctx = motionActionContext(body, {});
 
     // Closed back-and-forth segment of 0.2 m has total loop length 0.4 m; at 0.05 m/s => 8.0 s!
-    const slow = humanStrokeTraceCycle(ctx, stroke, 0.05);
+    const slow: number = requireMotionValue(humanStrokeTraceCycle(ctx, stroke, 0.05));
     assert.ok(nclose(slow, 8.0, 1e-6));
 
-    const extremeFast = humanStrokeTraceCycle(ctx, stroke, 1000);
-    const slightlyLessFast = humanStrokeTraceCycle(ctx, stroke, 500);
+    const extremeFast: number = requireMotionValue(humanStrokeTraceCycle(ctx, stroke, 1000));
+    const slightlyLessFast: number = requireMotionValue(humanStrokeTraceCycle(ctx, stroke, 500));
     assert.ok(extremeFast > 0.05);
     assert.ok(nclose(extremeFast, slightlyLessFast, 1e-9));
   });

@@ -1,4 +1,4 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * No clear pose: the planner refuses the goals.
@@ -12,5 +12,5 @@ export interface IFitClearArmPoseRefused {
   /**
    * The planner's refusal.
    */
-  refusal: AutoMovieMotionHumanRefusal;
+  refusal: HumanMotionAbort;
 }

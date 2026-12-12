@@ -6,7 +6,7 @@ import { wickPracticalLightConstruction } from "./wickPracticalLightConstruction
 export function createCandleArchetype(
   params: AutoMovieArchetypeCandle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCandle.Affordance,
   AutoMovieArchetypeCandle.Dimension
 > {

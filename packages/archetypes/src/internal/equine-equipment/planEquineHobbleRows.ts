@@ -6,8 +6,8 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeEquineHobble } from "../../animals/AutoMovieArchetypeEquineHobble";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { IEquineBodyPoseGoal } from "../equine-body-placement/IEquineBodyPoseGoal";
 import type { IEquineBodyPosePlaced } from "../equine-body-placement/IEquineBodyPosePlaced";
 import type { IEquineBodyPosePrepared } from "../equine-body-placement/IEquineBodyPosePrepared";
@@ -25,6 +25,7 @@ import { placedEquineStanceSupport } from "../equine-footing/placedEquineStanceS
 import { prepareArcEquineStanceSupport } from "../equine-footing/prepareArcEquineStanceSupport";
 import { prepareBlendEquineStanceSupport } from "../equine-footing/prepareBlendEquineStanceSupport";
 import { transferEquineStanceSupport } from "../equine-footing/transferEquineStanceSupport";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { ZERO } from "../world-axes/ZERO";
 import { EQUINE_HOBBLE_PIECES } from "./EQUINE_HOBBLE_PIECES";
 import { EQUINE_HOBBLE_PITCH } from "./EQUINE_HOBBLE_PITCH";
@@ -38,16 +39,13 @@ import { admitEquineHobbleRows } from "./admitEquineHobbleRows";
  * @param body The prepared solver.
  * @param start The state it starts from.
  * @param cue The hops.
- * @returns Its plan.
- * @throws {AutoMovieArchetypeRefusal} For a count that is not whole and
- * positive, a nonpositive length or strap, or fores already standing wider
- * than the strap.
+ * @returns Its plan or the original findings for the hop and strap.
  */
 export function planEquineHobbleRows<Id extends string, D extends string>(
   body: IEquineBodyPosePrepared<Id, D>,
   start: IEquineStanceRowsState,
   cue: IEquineHobbleCueHops,
-): IEquineStanceRowsPlan {
+): AutoMovieArchetype.IAdmission<IEquineStanceRowsPlan> {
   // Where the cuffs close: `AutoMovieArchetypeEquineHobble.ABOVE` up each fore cannon from its fetlock, as the pose places it.
   function apart(goal: IEquineBodyPoseGoal): number {
     function cuff(
@@ -69,7 +67,7 @@ export function planEquineHobbleRows<Id extends string, D extends string>(
     return AutoMovieEngineVector3.distance(cuff("leftFore"), cuff("rightFore"));
   }
   if (cue.count < 1 || cue.length <= 0 || cue.strap <= 0)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "horse",
       axis: "hops",

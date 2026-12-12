@@ -211,7 +211,7 @@ export function prepareOrbitAscent(
                 ],
               };
             },
-          });
+          }).value;
         lowest = orbitAscentIntegratedMinimum(trajectory, from === start);
         read = (t: number): IOrbitAscentFlight => {
           const values: readonly number[] = trajectory.at(t).x;

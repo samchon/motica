@@ -1,5 +1,4 @@
 import type {
-  AutoMovieVector2Tuple,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionProfileSource,
   IAutoMovieMeshExtract,
@@ -444,12 +443,12 @@ export namespace AutoMovieEngineMeshExtract {
       clock: number,
     ): IAutoMovieConstructionProfileSource.IJet {
       const out: IAutoMovieConstructionProfileSource.IJet = {
-        p: [0, 0],
-        s: [0, 0],
-        t: [0, 0],
-        ss: [0, 0],
-        st: [0, 0],
-        tt: [0, 0],
+        p: { u: 0, v: 0 },
+        s: { u: 0, v: 0 },
+        t: { u: 0, v: 0 },
+        ss: { u: 0, v: 0 },
+        st: { u: 0, v: 0 },
+        tt: { u: 0, v: 0 },
       };
       for (let i: number = 0; i < loops.length; ++i) {
         const [w, ws, wss] = AutoMovieEngineNaturalSpline.read(
@@ -458,37 +457,43 @@ export namespace AutoMovieEngineMeshExtract {
         );
         if (w === 0 && ws === 0 && wss === 0) continue;
         const [p, t, tt] = readClock(loops[i]!, clock);
-        for (const d of [0, 1] as const) {
-          out.p[d] += w * p[d];
-          out.s[d] += ws * p[d];
-          out.ss[d] += wss * p[d];
-          out.t[d] += w * t[d];
-          out.st[d] += ws * t[d];
-          out.tt[d] += w * tt[d];
+        for (const d of ["u", "v"] as const) {
+          const index: 0 | 1 = d === "u" ? 0 : 1;
+          out.p[d] += w * p[index];
+          out.s[d] += ws * p[index];
+          out.ss[d] += wss * p[index];
+          out.t[d] += w * t[index];
+          out.st[d] += ws * t[index];
+          out.tt[d] += w * tt[index];
         }
       }
       return out;
     }
     return {
-      domain: [xs[0]!, xs.at(-1)!],
-      clock: [0, 1],
+      domain: { start: xs[0]!, end: xs.at(-1)! },
+      clock: { start: 0, end: 1 },
       period: 1,
-      point: (station: number, clock: number): AutoMovieVector2Tuple =>
-        sum(station, clock).p,
+      point: (station: number, clock: number): ReturnType<IAutoMovieConstructionProfileSource.ICurve["point"]> => ({
+        success: true,
+        value: sum(station, clock).p,
+      }),
       phase: (
         station: number,
         clock: number,
-      ): IAutoMovieConstructionProfileSource.IPhase => {
+      ): ReturnType<NonNullable<IAutoMovieConstructionProfileSource.ICurve["phase"]>> => {
         const jet: IAutoMovieConstructionProfileSource.IJet = sum(
           station,
           clock,
         );
-        return { p: jet.p, t: jet.t, tt: jet.tt };
+        return { success: true, value: { p: jet.p, t: jet.t, tt: jet.tt } };
       },
       jet: (
         station: number,
         clock: number,
-      ): IAutoMovieConstructionProfileSource.IJet => sum(station, clock),
+      ): ReturnType<IAutoMovieConstructionProfileSource.ICurve["jet"]> => ({
+        success: true,
+        value: sum(station, clock),
+      }),
     };
   }
 

@@ -12,21 +12,24 @@ export function countDrawSeeks(
   scene: IAutoMovieRenderDrawScene,
   onSeek: () => void,
 ): IAutoMovieRenderDrawScene {
+  const place: IAutoMovieRenderDrawScene["place"] = scene.place?.bind(scene);
+  const seekShot: IAutoMovieRenderDrawScene["seekShot"] =
+    scene.seekShot?.bind(scene);
   return {
     ...scene,
     seek: (seconds: number): Promise<void> => {
       onSeek();
       return scene.seek(seconds);
     },
-    ...(scene.place === undefined
+    ...(place === undefined
       ? {}
       : {
           place: (seconds: number): void => {
             onSeek();
-            scene.place!(seconds);
+            place(seconds);
           },
         }),
-    ...(scene.seekShot === undefined
+    ...(seekShot === undefined
       ? {}
       : {
           seekShot: (
@@ -35,7 +38,7 @@ export function countDrawSeeks(
             seconds: number,
           ): Promise<void> => {
             onSeek();
-            return scene.seekShot!(shot, time, seconds);
+            return seekShot(shot, time, seconds);
           },
         }),
   };

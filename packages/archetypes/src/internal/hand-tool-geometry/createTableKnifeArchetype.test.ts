@@ -6,6 +6,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { HAND_TOOL_DRAW_KNIFE_THICKNESS } from "./HAND_TOOL_DRAW_KNIFE_THICKNESS";
 import { createTableKnifeArchetype } from "./createTableKnifeArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -24,7 +25,7 @@ test("draws each read knife whole, its blade beyond the handle", (): void => {
     ["eichenlaub", 0.225, 0.125, 0.017, 0.06],
     ["robertWelch", 0.246, 0.12, 0.021, 0.13],
   ] satisfies ["eichenlaub" | "robertWelch", number, number, number, number][]) {
-    const knife = createTableKnifeArchetype({ model }, 1);
+    const knife = requireArchetypeFixture(createTableKnifeArchetype({ model }, 1));
     const drawn = archetypeExtent(knife, "y", ["blade"]);
     close(drawn.high, length, `${model} length`);
     close(drawn.size, blade, `${model} blade`);
@@ -36,7 +37,7 @@ test("draws each read knife whole, its blade beyond the handle", (): void => {
 });
 
 test("lays the cutting edge along +Z at mid-blade over the blade's length", (): void => {
-  const knife = createTableKnifeArchetype({ model: "eichenlaub" }, 1);
+  const knife = requireArchetypeFixture(createTableKnifeArchetype({ model: "eichenlaub" }, 1));
   const face: IAutoMovieAffordance = knife.affordance("face");
   near(face.frame.translation, { x: 0, y: 0.1 + 0.125 / 2, z: 0.017 / 2 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 0, z: 1 });

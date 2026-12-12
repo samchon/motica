@@ -48,11 +48,17 @@ export async function openRenderCheckpoint(
   const staging: string = await fs.mkdtemp(path.join(directory, ".render-"));
   const lock: string = path.join(directory, ".render-checkpoint");
   let ticket: string | undefined;
-  let opened: ISession | undefined;
+  // The draw session's open, once begun.
+  let opening: Promise<ISession> | undefined;
   let pendingSpeech: IAutoMovieDialogueMouthTrack | undefined;
   async function close(): Promise<void> {
     try {
-      await opened?.close();
+      // A session that failed to open has nothing to close; its failure
+      // reached the call that opened it.
+      const session: ISession | undefined = await opening?.catch(
+        (): undefined => undefined,
+      );
+      await session?.close();
     } finally {
       try {
         if (ticket !== undefined) await releaseRenderOutput(lock, ticket);
@@ -81,8 +87,8 @@ export async function openRenderCheckpoint(
       throw new Error(`Render checkpoint identity changed in ${directory}`);
     let manifest: IManifest;
     if (stored === undefined) {
-      const session: ISession = await open();
-      opened = session;
+      opening = open();
+      const session: ISession = await opening;
       manifest = {
         version: 1,
         signature,
@@ -100,9 +106,19 @@ export async function openRenderCheckpoint(
         throw new Error(`Render checkpoint raster is invalid in ${directory}`);
       manifest = stored;
     }
-    const { subject, backend } = manifest;
+    const { subject, backend }: IManifest = manifest;
     const frameIdentity: string = hashBytes(
       Buffer.from(JSON.stringify(manifest)),
+    );
+    // The frames earlier attempts retained, listed once: a frame the
+    // checkpoint lacks then reaches the draw session with no disk probe ahead
+    // of it, so frames asked for together reach it in the order asked.
+    const kept: ReadonlySet<number> = new Set(
+      (await fs.readdir(directory)).flatMap((name: string): number[] => {
+        const match: RegExpExecArray | null =
+          /^frame-(0|[1-9]\d*)\.bin$/u.exec(name);
+        return match === null ? [] : [Number(match[1])];
+      }),
     );
 
     const receipt: IReceipt = {
@@ -111,23 +127,31 @@ export async function openRenderCheckpoint(
       reusedFrames: [],
       retainedFrames: [],
     };
-    async function live(): Promise<ISession> {
-      if (opened === undefined) {
-        opened = await open();
+    // A new checkpoint took its manifest from the session it opened; a kept
+    // one opens the session on the first frame it lacks.
+    let checked: Promise<ISession> | undefined = opening;
+    /**
+     * Open the draw session once and check it against the manifest. Frames the
+     * checkpoint lacks, asked for together, share that one open and reach the
+     * session in the order asked.
+     */
+    const live: () => Promise<ISession> = (): Promise<ISession> =>
+      (checked ??= (async (): Promise<ISession> => {
+        opening = open();
+        const session: ISession = await opening;
         if (
-          opened.backend !== backend ||
-          JSON.stringify(opened.subject) !== JSON.stringify(subject)
+          session.backend !== backend ||
+          JSON.stringify(session.subject) !== JSON.stringify(subject)
         )
           throw new Error(
             `Render checkpoint subject or backend changed in ${directory}`,
           );
         if (pendingSpeech !== undefined) {
-          await opened.speak(pendingSpeech);
+          await session.speak(pendingSpeech);
           pendingSpeech = undefined;
         }
-      }
-      return opened;
-    }
+        return session;
+      })());
     return {
       receipt,
       session: {
@@ -135,8 +159,8 @@ export async function openRenderCheckpoint(
         backend,
         close,
         async speak(track: IAutoMovieDialogueMouthTrack): Promise<void> {
-          if (opened === undefined) pendingSpeech = track;
-          else await opened.speak(track);
+          if (checked === undefined) pendingSpeech = track;
+          else await (await checked).speak(track);
         },
         async frame(
           seconds,
@@ -151,18 +175,17 @@ export async function openRenderCheckpoint(
               `Render checkpoint time ${seconds} is outside the native clock`,
             );
           const target: string = path.join(directory, `frame-${index}.bin`);
-          const bytes: Buffer | undefined = await readStored(target);
-          if (bytes !== undefined) {
+          if (kept.has(index)) {
             const pictures: IAutoMovieDrawnPass[] = decodeFrame(
-              bytes,
+              await fs.readFile(target),
               target,
               subject,
               index,
               passes,
               frameIdentity,
             );
-            receipt.reusedFrames.push(index);
-            receipt.retainedFrames.push(index);
+            record(receipt.reusedFrames, index);
+            record(receipt.retainedFrames, index);
             return pictures;
           }
           const session: ISession = await live();
@@ -207,7 +230,7 @@ export async function openRenderCheckpoint(
               ),
             ),
           );
-          receipt.retainedFrames.push(index);
+          record(receipt.retainedFrames, index);
           return pictures;
         },
       },
@@ -247,6 +270,20 @@ interface IReceipt {
   identity: string;
   reusedFrames: number[];
   retainedFrames: number[];
+}
+
+/**
+ * Add a frame to a receipt list in clock order. Frames asked for together
+ * settle in any order, but only a few frames apart, so the search from the end
+ * stays short.
+ *
+ * @param frames The receipt list, in clock order.
+ * @param index The frame that settled.
+ */
+function record(frames: number[], index: number): void {
+  let at: number = frames.length;
+  while (at > 0 && frames[at - 1]! > index) --at;
+  frames.splice(at, 0, index);
 }
 
 /** The digest covers the metadata, its length and every channel's RGBA bytes. */
@@ -289,7 +326,10 @@ function decodeFrame(
   passes: readonly AutoMovieInspectionShade[],
   identity: string,
 ): IAutoMovieDrawnPass[] {
-  const { metadata, pixels } = unpack<IFrame>(file, target);
+  const { metadata, pixels }: IUnpackResult<IFrame> = unpack<IFrame>(
+    file,
+    target,
+  );
   const size: number = subject.width * subject.height * 4;
   if (
     metadata.identity !== identity ||

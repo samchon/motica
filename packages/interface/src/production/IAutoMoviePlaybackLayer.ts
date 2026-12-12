@@ -22,6 +22,9 @@ export interface IAutoMoviePlaybackLayer {
   /**
    * Linear compositing weight in `[0, 1]`: the layer's share of a dissolve, or
    * its share against black in a fade.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   weight: number;
 

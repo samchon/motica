@@ -1,13 +1,14 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanManoeuvre,
   IAutoMovieMotionHumanManoeuvreWheel,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IWalk as IHumanManoeuvreWalk } from "../locomotion/human-manoeuvre/IWalk";
 import { ACCELERATION as HUMAN_FORMATION_ACCELERATION } from "./human-formation/ACCELERATION";
 import type { IPrepared as IHumanFormationPrepared } from "./human-formation/IPrepared";
@@ -17,6 +18,7 @@ import { LENGTHENED as MANOEUVRE_WHEEL_LENGTHENED } from "./manoeuvre-wheel/LENG
 import { prepareWheelTurn } from "./prepareWheelTurn";
 import { wheelArc } from "./wheelArc";
 import { wheelPivotOf } from "./wheelPivotOf";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A wheel on a fixed pivot: the formation turned rigidly about its pivot flank,
@@ -47,9 +49,8 @@ import { wheelPivotOf } from "./wheelPivotOf";
  * @param speeds Each one's travel speed, m/s.
  * @param column `from`, prepared (`HumanFormation.prepare`).
  * @param line `to`, prepared.
- * @returns Each member's way and station; no stations when nothing turns.
- * @throws {AutoMovieMotionHumanRefusal} When `to` is not `from` turned about the pivot, naming
- * the member whose slot lies elsewhere and how far.
+ * @returns Each member's way and station, or the member whose target
+ *   slot misses the wheel about its pivot and the measured distance.
  */
 export function manoeuvreWheel(
   ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
@@ -57,10 +58,12 @@ export function manoeuvreWheel(
   walks: readonly IHumanManoeuvreWalk[],
   column: IHumanFormationPrepared,
   line: IHumanFormationPrepared,
-): IAutoMovieMotionHumanManoeuvreWheel.IWheel {
+): IAutoMovieResult<IAutoMovieMotionHumanManoeuvreWheel.IWheel, IAutoMovieMotionError, null> {
   const members: readonly IAutoMovieMotionHumanEnsemble.IMember[] =
     ensemble.members;
-  const pivot: IAutoMovieVector3 = wheelPivotOf(manoeuvre, walks);
+  const selected: ReturnType<typeof wheelPivotOf> = wheelPivotOf(manoeuvre, walks);
+  if (!selected.success) return selected;
+  const pivot: IAutoMovieVector3 = selected.value;
   const origin: IAutoMovieMotionHumanFormation.IFrameResult = column.frame(
     manoeuvre.time,
   );
@@ -78,14 +81,14 @@ export function manoeuvreWheel(
     const at: IAutoMovieVector3 = turned(walk.start);
     const off: number = Math.hypot(at.x - walk.end.at.x, at.z - walk.end.at.z);
     if (off > MANOEUVRE_WHEEL_FIT)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "participant",
         performer: walk.member.subject,
         axis: `${ensemble.input.id}.manoeuvre`,
         value: off,
         reason: `a wheel turns the formation about its pivot by ${sweep.toFixed(1)} degrees, and ${walk.member.subject}'s slot in the target lies ${off.toFixed(3)} m from where the turn takes it`,
         fix: "give the wheel the formation turned about its pivot, or use another drill for a change of shape",
-      });
+      }, manoeuvre.time, walk.end.at);
   }
   const ways: IAutoMovieVector3[][] = walks.map(
     (walk: IHumanManoeuvreWalk): IAutoMovieVector3[] =>
@@ -99,7 +102,7 @@ export function manoeuvreWheel(
   );
   const whole: number = (Math.abs(sweep) * Math.PI) / 180;
   if (outward < 1e-6 || whole < 1e-9 || walks.length === 0)
-    return { ways, stations: null };
+    return { success: true, value: { ways, stations: null } };
 
   // The angular profile: gathered and shed at the outward man's acceleration, cruising at his lengthened step.
   const fastest: number =
@@ -158,7 +161,7 @@ export function manoeuvreWheel(
     ),
     frame: { kind: "trajectory", samples },
   };
-  return {
+  return { success: true, value: {
     ways,
     stations: members.map(
       (
@@ -169,5 +172,5 @@ export function manoeuvreWheel(
         end: manoeuvre.time + total,
       }),
     ),
-  };
+  } };
 }

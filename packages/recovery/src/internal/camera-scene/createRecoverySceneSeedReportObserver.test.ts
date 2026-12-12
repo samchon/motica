@@ -64,26 +64,22 @@ describe("createRecoverySceneSeedReportObserver", (): void => {
     };
   }
 
-  function caughtName(call: () => void): string | null {
-    try {
-      call();
-      return null;
-    } catch (error: unknown) {
-      return error instanceof Error ? error.name : null;
-    }
-  }
-
   test("retains a completed seed receipt after reporting work refuses", (): void => {
     const before: string = JSON.stringify({ first, second });
     const target: Pick<IAutoMovieRecoveryCameraSceneEstimate, "refusedSeedJoint"> = {};
     const work: IAutoMovieRecoverySceneWork = makeWork();
-    const observer = createRecoverySceneSeedReportObserver(target, work, budget);
+    const setup: ReturnType<typeof createRecoverySceneSeedReportObserver> =
+      createRecoverySceneSeedReportObserver(target, work, budget);
+    assert.ok(setup.success);
+    const observer: (typeof setup)["value"] = setup.value;
     assert.deepEqual([work.linearWork, target.refusedSeedJoint], [32, undefined], "setup precedes any report or paired observation");
     observer(24, 48, null);
     assert.deepEqual([work.linearWork, target.refusedSeedJoint], [96, undefined], "before-fit prepayment cannot fabricate a completed report");
     observer(24, 48, first);
     assert.deepEqual([work.linearWork, target.refusedSeedJoint === first], [96, true], "post-fit reference transfer needs no remaining budget");
-    assert.equal(caughtName(() => observer(25, 50, first)), "RecoverySceneBudget");
+    const refusal: ReturnType<typeof observer> = observer(25, 50, first);
+    assert.ok(refusal?.success === false);
+    assert.equal(refusal.errors[0]?.kind, "scene-budget");
     assert.deepEqual([work.linearWork, target.refusedSeedJoint === first], [96, true], "next precharge refusal preserves the earlier completed report");
     assert.equal(before, JSON.stringify({ first, second }));
   });
@@ -92,7 +88,10 @@ describe("createRecoverySceneSeedReportObserver", (): void => {
     const before: string = JSON.stringify({ first, second });
     const repeated: Pick<IAutoMovieRecoveryCameraSceneEstimate, "refusedSeedJoint"> = {};
     const repeatedWork: IAutoMovieRecoverySceneWork = makeWork();
-    const repeatedObserver = createRecoverySceneSeedReportObserver(repeated, repeatedWork, { ...budget, maxLinearWork: 160 });
+    const setup: ReturnType<typeof createRecoverySceneSeedReportObserver> =
+      createRecoverySceneSeedReportObserver(repeated, repeatedWork, { ...budget, maxLinearWork: 160 });
+    assert.ok(setup.success);
+    const repeatedObserver: (typeof setup)["value"] = setup.value;
     repeatedObserver(24, 48, null);
     repeatedObserver(24, 48, first);
     repeatedObserver(25, 50, first);
@@ -108,15 +107,19 @@ describe("createRecoverySceneSeedReportObserver", (): void => {
   test("acquires nothing when setup or the first pair cannot be paid", (): void => {
     const setupTarget: Pick<IAutoMovieRecoveryCameraSceneEstimate, "refusedSeedJoint"> = {};
     const setupWork: IAutoMovieRecoverySceneWork = makeWork();
-    assert.equal(
-      caughtName(() => createRecoverySceneSeedReportObserver(setupTarget, setupWork, { ...budget, maxLinearWork: 31 })),
-      "RecoverySceneBudget",
-    );
+    const refusedSetup: ReturnType<typeof createRecoverySceneSeedReportObserver> =
+      createRecoverySceneSeedReportObserver(setupTarget, setupWork, { ...budget, maxLinearWork: 31 });
+    assert.ok(!refusedSetup.success);
+    assert.equal(refusedSetup.errors[0]?.kind, "scene-budget");
     assert.deepEqual([setupWork.linearWork, setupTarget.refusedSeedJoint], [0, undefined], "failed setup acquires neither report nor consumed work");
     const pairTarget: Pick<IAutoMovieRecoveryCameraSceneEstimate, "refusedSeedJoint"> = {};
     const pairWork: IAutoMovieRecoverySceneWork = makeWork();
-    const pairObserver = createRecoverySceneSeedReportObserver(pairTarget, pairWork, { ...budget, maxLinearWork: 95 });
-    assert.equal(caughtName(() => pairObserver(24, 48, null)), "RecoverySceneBudget");
+    const pairSetup: ReturnType<typeof createRecoverySceneSeedReportObserver> =
+      createRecoverySceneSeedReportObserver(pairTarget, pairWork, { ...budget, maxLinearWork: 95 });
+    assert.ok(pairSetup.success);
+    const firstPair: ReturnType<typeof pairSetup.value> = pairSetup.value(24, 48, null);
+    assert.ok(firstPair?.success === false);
+    assert.equal(firstPair.errors[0]?.kind, "scene-budget");
     assert.deepEqual([pairWork.linearWork, pairTarget.refusedSeedJoint], [32, undefined], "failed first-pair admission leaves only the prepaid setup prefix");
   });
 });

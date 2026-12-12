@@ -14,9 +14,17 @@ export interface IAutoMovieConnectorSection {
    */
   at: number;
 
-  /** Positive usable width in metres here. */
+  /**
+   * Positive usable width in metres here.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Positive vertical clearance in metres here. */
+  /**
+   * Positive vertical clearance in metres here.
+   *
+   * @exclusiveMinimum 0
+   */
   clearHeight: number;
 }

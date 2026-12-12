@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
 import { refuseQuadrupedEquipmentSolid } from "./refuseQuadrupedEquipmentSolid";
@@ -14,8 +14,7 @@ import { refuseQuadrupedEquipmentSolid } from "./refuseQuadrupedEquipmentSolid";
  * @param to Second admitted endpoint with a positive span, metres.
  * @param clearance Already admitted nonnegative body separation, metres; the
  *   plan defaults it to zero.
- * @throws {AutoMovieArchetypeRefusal} If any sphere lacks the required
- *   cylinder separation.
+ * @returns The first sphere that lacks the required cylinder separation.
  */
 export function admitQuadrupedEquipmentRod(
   spheres: readonly AutoMovieArchetypeQuadrupedEquipment.ISphere[],
@@ -25,7 +24,7 @@ export function admitQuadrupedEquipmentRod(
   from: IAutoMovieVector3,
   to: IAutoMovieVector3,
   clearance: number,
-): void {
+): IAutoMovieArchetypeError | null {
   const dx: number = to.x - from.x;
   const dy: number = to.y - from.y;
   const dz: number = to.z - from.z;
@@ -46,11 +45,12 @@ export function admitQuadrupedEquipmentRod(
       Math.max(0, -axial, axial - length),
     );
     if (distance < sphere.radius + clearance)
-      refuseQuadrupedEquipmentSolid(
+      return refuseQuadrupedEquipmentSolid(
         archetype,
         id,
         { radius, from, to, clearance, sphere: sphere.id },
         sphere.id,
       );
   }
+  return null;
 }

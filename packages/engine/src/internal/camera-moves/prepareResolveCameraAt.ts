@@ -13,6 +13,7 @@ export function prepareResolveCameraAt(
   base: IAutoMovieResolveCameraAt.IBase,
   cameraMotion: IAutoMovieShot["cameraMotion"],
   cameraId: string,
+  clipPath?: string,
 ): (time: number) => IAutoMovieResolvedCamera {
   if (cameraMotion === null)
     return (): IAutoMovieResolvedCamera => ({
@@ -20,7 +21,7 @@ export function prepareResolveCameraAt(
       rotation: base.rotation,
     });
   const clip: ISampleClip =
-    prepareSampleClip(cameraMotion);
+    prepareSampleClip(cameraMotion, clipPath);
   const positionAt: number = clip.keys.indexOf(
     channelKey({
       kind: "node",

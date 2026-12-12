@@ -9,14 +9,17 @@ import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { createFoalArchetype } from "../equine-animation-data/createFoalArchetype";
 import { posedQuadrupedBarrel } from "../quadruped-anatomy/posedQuadrupedBarrel";
 import { foalingEquineFoalArchetype } from "./foalingEquineFoalArchetype";
+import { afterEquineLibertyArchetype } from "./afterEquineLibertyArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("foalingEquineFoalArchetype", (): void => {
-  const mare = AutoMovieArchetypeHorse.create({ tack: "bare" }, 65);
-  const foal = createFoalArchetype({}, 66);
+  const mare = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 65));
+  const foal = requireArchetypeFixture(createFoalArchetype({}, 66));
   const front = posedQuadrupedBarrel(foal, "trunk").to;
   const rear = posedQuadrupedBarrel(foal, "hindquarters").to;
   const restPitch: number = (Math.atan2(front.y - rear.y, front.z - rear.z) * 180) / Math.PI + 8;
-  const ride = AutoMovieArchetypeRide.along(mare, {
+  const ride = readArchetypeOperation(AutoMovieArchetypeRide.along(mare, {
     start: { x: 0, z: 0, heading: 0 },
     startSpeed: 0,
     cruise: 1,
@@ -24,7 +27,7 @@ describe("foalingEquineFoalArchetype", (): void => {
     acceleration: 1,
     deceleration: 1,
     legs: [{ kind: "straight", length: 3 }],
-  });
+  }));
   const from: number = ride.duration + 1;
   const timing: AutoMovieArchetypeEquineFoal.IFoaling = {
     from,
@@ -36,19 +39,46 @@ describe("foalingEquineFoalArchetype", (): void => {
       restingSeconds: 1,
       risingSeconds: 2,
       restPitch,
-      tailDirection: -90,
       windows: {
         body: { startShare: 0, endShare: 1 },
         fore: { startShare: 0, endShare: 1 },
         hind: { startShare: 0, endShare: 1 },
       },
       folded: {
-        fore: { thirdDegrees: -110, fourthDegrees: 5 },
-        hind: { thirdDegrees: -80, fourthDegrees: 40 },
+        fore: { thirdDegrees: -110, fourthDegrees: 5, support: "projected" },
+        hind: { thirdDegrees: -80, fourthDegrees: 40, support: "projected" },
       },
     },
   };
-  const [lying, born] = foalingEquineFoalArchetype(mare, ride, foal, timing);
+  const { mare: lying, foal: born } = requireArchetypeFixture(foalingEquineFoalArchetype(mare, ride, foal, timing));
+
+  test("keeps the admitted sternal rest without emitting a refused lateral roll", (): void => {
+    const foalRide = requireArchetypeFixture(AutoMovieArchetypeRide.along(foal, ride.plan));
+    const from: number = foalRide.duration + 1;
+    const result = afterEquineLibertyArchetype(foal, foalRide, [], {
+      from,
+      rest: timing.foal,
+      lateral: { side: "left", turnSeconds: 0, holdSeconds: 1, offset: 0, rollDegrees: 90, tuckDegrees: 30 },
+    });
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map((error) => error.path), ["$input.turnSeconds"]);
+    assert.equal(result.value.duration, from + 5);
+    assert.deepEqual(
+      result.value.instants.filter((event) => event.label.startsWith("rest:")).map((event) => event.label),
+      ["rest:bellyOn", "rest:riseStart", "rest:bellyOff", "rest:standing"],
+    );
+  });
+
+  test("keeps the mare's admitted movement without adding delivery events when the foal's rest is refused", (): void => {
+    const refused = foalingEquineFoalArchetype(mare, ride, foal, {
+      ...timing,
+      foal: { ...timing.foal, loweringSeconds: 0 },
+    });
+    assert.ok(!refused.success);
+    assert.equal(refused.errors[0]?.path, "$input.loweringSeconds");
+    assert.equal(refused.value.foal, null);
+    assert.deepEqual(refused.value.mare.instants, lying.instants);
+  });
 
   test("lies the mare down from the cue's start", (): void => {
     assert.equal(lying.duration, from + 2 + 6 + 2);

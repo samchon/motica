@@ -1,22 +1,24 @@
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieRouteAttempt } from "../validation/IAutoMovieRouteAttempt";
 import type { IAutoMovieBuiltRouteClosedConnector } from "./IAutoMovieBuiltRouteClosedConnector";
 import type { IAutoMovieBuiltRouteConnectorLeg } from "./IAutoMovieBuiltRouteConnectorLeg";
-import type { IAutoMovieBuiltRouteCramped } from "./IAutoMovieBuiltRouteCramped";
+import type { IAutoMovieBuiltRouteCramped } from "../errors/IAutoMovieBuiltRouteCramped";
 import type { IAutoMovieBuiltRouteCrampedLanding } from "./IAutoMovieBuiltRouteCrampedLanding";
+import type { IAutoMovieBuiltRouteDimensionError } from "../errors/IAutoMovieBuiltRouteDimensionError";
 import type { IAutoMovieBuiltRouteFloorLeg } from "./IAutoMovieBuiltRouteFloorLeg";
 import type { IAutoMovieBuiltRouteFloorSplit } from "./IAutoMovieBuiltRouteFloorSplit";
 import type { IAutoMovieBuiltRouteLandingOffFloor } from "./IAutoMovieBuiltRouteLandingOffFloor";
 import type { IAutoMovieBuiltRouteLowConnector } from "./IAutoMovieBuiltRouteLowConnector";
-import type { IAutoMovieBuiltRouteLowHeadroom } from "./IAutoMovieBuiltRouteLowHeadroom";
+import type { IAutoMovieBuiltRouteLowHeadroom } from "../errors/IAutoMovieBuiltRouteLowHeadroom";
 import type { IAutoMovieBuiltRouteLowLanding } from "./IAutoMovieBuiltRouteLowLanding";
 import type { IAutoMovieBuiltRouteNarrowConnector } from "./IAutoMovieBuiltRouteNarrowConnector";
-import type { IAutoMovieBuiltRouteOffFloor } from "./IAutoMovieBuiltRouteOffFloor";
+import type { IAutoMovieBuiltRouteOffFloor } from "../errors/IAutoMovieBuiltRouteOffFloor";
+import type { IAutoMovieBuiltRouteUnavailableEndpoint } from "../errors/IAutoMovieBuiltRouteUnavailableEndpoint";
 import type { IAutoMovieBuiltRouteOneWayConnector } from "./IAutoMovieBuiltRouteOneWayConnector";
 import type { IAutoMovieBuiltRouteOpeningWithoutConnector } from "./IAutoMovieBuiltRouteOpeningWithoutConnector";
-import type { IAutoMovieBuiltRouteSuccess } from "./IAutoMovieBuiltRouteSuccess";
-import type { IAutoMovieBuiltRouteUnavailable } from "./IAutoMovieBuiltRouteUnavailable";
 import type { IAutoMovieBuiltRouteUnavailableLanding } from "./IAutoMovieBuiltRouteUnavailableLanding";
-import type { IAutoMovieBuiltRouteUnreachable } from "./IAutoMovieBuiltRouteUnreachable";
+import type { IAutoMovieBuiltRouteUnreachable } from "../errors/IAutoMovieBuiltRouteUnreachable";
 
 /**
  * Inputs, routes and refusals of the deterministic walking-route planner
@@ -25,8 +27,8 @@ import type { IAutoMovieBuiltRouteUnreachable } from "./IAutoMovieBuiltRouteUnre
  * A route runs on walkable surfaces and through declared connectors only, and
  * keeps a disc of the stated radius clear of every floor edge, hole rim and
  * staged obstacle. It uses only what is open at the planned time and high
- * enough for the mover. When no such route exists, the planner refuses with the
- * cause and a fix instead of walking as far as it can.
+ * enough for the mover. When no such route exists, the result reports the cause,
+ * a fix and the available preview progress.
  */
 export namespace IAutoMovieBuiltRoute {
   /** What a route is planned from. */
@@ -41,13 +43,17 @@ export namespace IAutoMovieBuiltRoute {
      * The mover's disc radius in metres, positive: half a walker's shoulder
      * breadth, or a wheelchair's half width. The route keeps this distance from
      * every edge of the floor it crosses and from every obstacle.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
 
     /**
-     * The mover's standing height in metres. A connector whose clear height is
-     * lower is not taken, and a room whose stated volume does not reach this
-     * far above its floor is not walked.
+     * Nonnegative headroom required above the floor, in metres. Use the
+     * mover's standing height, or zero to request no additional headroom.
+     * Connectors and bounded spaces must provide this much height.
+     *
+     * @minimum 0
      */
     height: number;
 
@@ -93,14 +99,24 @@ export namespace IAutoMovieBuiltRoute {
     footprint: readonly IAutoMovieVector3[];
   }
 
-  /** A planned route, or the reason none exists. */
-  export type IResult =
-    | IAutoMovieBuiltRouteSuccess
+  /** A complete route or findings with the available preview progress. */
+  export type IResult = IAutoMovieResult<IAutoMovieRouteAttempt.IComplete<IRoute>, IError, IAutoMovieRouteAttempt.IFallback<IRoute>>;
+
+  /** The available route or origin, or null if no placement was admitted. */
+  export type IRouteAttempt = IAutoMovieRouteAttempt<IRoute>;
+
+  /** A dimension constraint, endpoint placement error or blocked route. */
+  export type IError =
+    | IAutoMovieBuiltRouteDimensionError
+    | IEndpointError
+    | IAutoMovieBuiltRouteUnreachable;
+
+  /** The reason an independent endpoint cannot be placed. */
+  export type IEndpointError =
     | IAutoMovieBuiltRouteOffFloor
     | IAutoMovieBuiltRouteCramped
-    | IAutoMovieBuiltRouteUnavailable
-    | IAutoMovieBuiltRouteLowHeadroom
-    | IAutoMovieBuiltRouteUnreachable;
+    | IAutoMovieBuiltRouteUnavailableEndpoint
+    | IAutoMovieBuiltRouteLowHeadroom;
 
   /** A clear route from one end to the other. */
   export interface IRoute {

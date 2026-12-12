@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanSkill,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
 import { readHumanVariationRange as read } from "./readHumanVariationRange";
 import { varyHumanQuantity as quantity } from "./varyHumanQuantity";
@@ -15,7 +17,7 @@ import { varyHumanQuantity as quantity } from "./varyHumanQuantity";
 export function varyHumanFault(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanVariation.IFaultProps,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const declared: readonly IAutoMovieMotionHumanVariation.IFault[] =
     (props.discipline ?? context.discipline)?.faults ?? [];
   const found: IAutoMovieMotionHumanVariation.IFault | undefined =
@@ -24,8 +26,9 @@ export function varyHumanFault(
         f.key === props.key,
     );
   if (found === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
+      performer: context.subject,
       axis: "key",
       value: props.key,
       feasible: {
@@ -36,7 +39,7 @@ export function varyHumanFault(
       },
       reason: `the discipline declares no fault "${props.key}"`,
       fix: "declare the fault in the discipline's faults, or name a declared one",
-    });
+    }, context.offset);
   const part: IAutoMovieMotionHumanPreparedPart = props.part;
   if (
     part.events.length !== 0 ||
@@ -60,13 +63,14 @@ export function varyHumanFault(
         type === "limb" || type === "prop" || type === "aim",
     )
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
+      performer: context.subject,
       axis: "part",
       value: props.key,
       reason: `the fault "${props.key}" carries more than tracks, which a weight cannot scale`,
       fix: "build the fault's shape from tracks only",
-    });
+    }, context.offset);
   const skill: IAutoMovieMotionHumanSkill = props.skill ?? context.skill;
   const strength: number = Math.min(
     1,
@@ -83,7 +87,7 @@ export function varyHumanFault(
   const weight: number = appears ? strength : 0;
   // A weight scales a track's weight curve, a polynomial, coefficient by
   // coefficient; a track at full weight takes the weight as one held key.
-  return {
+  const value: IAutoMovieMotionHumanPreparedPart = {
     ...part,
     tracks:
       weight === 0
@@ -122,4 +126,5 @@ export function varyHumanFault(
       },
     ],
   };
+  return { success: true, value };
 }

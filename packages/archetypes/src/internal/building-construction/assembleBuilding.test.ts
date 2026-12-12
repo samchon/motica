@@ -1,4 +1,5 @@
 import { nclose } from "@automovie/config";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
@@ -6,7 +7,12 @@ import type { IAutoMovieEnvironmentModule, IAutoMovieTransform } from "@automovi
 
 import { assembleBuilding } from "./assembleBuilding";
 import { buildingFrame } from "./buildingFrame";
-import { buildingPlans } from "./buildingPlans";
+import { buildingPlans as prepareBuildingPlans } from "./buildingPlans";
+import type { IBuildingPlansPlan } from "./IBuildingPlansPlan";
+
+function buildingPlans(props: Parameters<typeof prepareBuildingPlans>[0]): IBuildingPlansPlan {
+  return requireArchetypeFixture(prepareBuildingPlans(props));
+}
 
 function context(frame: IAutoMovieTransform): IAutoMovieEnvironmentModule.IContext {
   return {
@@ -25,10 +31,10 @@ const PLACED: IAutoMovieTransform = buildingFrame(
 );
 
 test("stages a facade as one element under the placed building root", (): void => {
-  const contribution = assembleBuilding(
+  const contribution = requireArchetypeFixture(assembleBuilding(
     buildingPlans({ type: "exterior", footprint: { type: "rectangle", value: { x: 0, z: 0, width: 6, depth: 4 } }, height: 7 }),
     context(PLACED),
-  );
+  ));
   const [built] = contribution.builtEnvironments ?? [];
   assert.ok(built);
   assert.deepEqual(
@@ -46,7 +52,7 @@ test("stages a facade as one element under the placed building root", (): void =
 });
 
 test("assembles rooms, walls, joints, openings and a stair with their anchors", (): void => {
-  const contribution = assembleBuilding(
+  const contribution = requireArchetypeFixture(assembleBuilding(
     buildingPlans({
       type: "levels",
       levels: [
@@ -72,7 +78,7 @@ test("assembles rooms, walls, joints, openings and a stair with their anchors", 
       ],
     }),
     context(PLACED),
-  );
+  ));
   const [built] = contribution.builtEnvironments ?? [];
   assert.ok(built);
   const count = (kind: string): number => built.elements.filter((element): boolean => element.kind === kind).length;
@@ -98,7 +104,7 @@ test("assembles rooms, walls, joints, openings and a stair with their anchors", 
 });
 
 test("adds the door leaves as props and their swings as object motions", (): void => {
-  const contribution = assembleBuilding(
+  const contribution = requireArchetypeFixture(assembleBuilding(
     buildingPlans({
       type: "levels",
       levels: [
@@ -113,7 +119,7 @@ test("adds the door leaves as props and their swings as object motions", (): voi
       ],
     }),
     context(PLACED),
-  );
+  ));
   assert.deepEqual(
     contribution.props?.map((prop): string => prop.node),
     ["house/ground/door"],

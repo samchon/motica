@@ -1,6 +1,6 @@
 import type { IAutoMovieMotionHumanActionLaw } from "@automovie/interface";
 
-import { WALK_YIELDS } from "../locomotion/WALK_YIELDS";
+import { GAIT_YIELDS } from "../locomotion/GAIT_YIELDS";
 
 /**
  * Read the channels a walk lets an overlay take: the head, the hands and the
@@ -8,5 +8,5 @@ import { WALK_YIELDS } from "../locomotion/WALK_YIELDS";
  * its `yields`. No refusal.
  */
 export function stepYields(): IAutoMovieMotionHumanActionLaw["yields"] {
-  return WALK_YIELDS;
+  return GAIT_YIELDS;
 }

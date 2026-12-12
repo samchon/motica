@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionClock,
   IAutoMovieMotionClockPhase,
 } from "@automovie/interface";
 
@@ -16,11 +15,13 @@ import type { IToolClockInput } from "./use-tool-clock/IToolClockInput";
  * (`ToolCycleData.STROKE_SPEED`); each cycle's first half ends at `ready` or
  * `cycle<k>` and its second at `contact<k>`.
  * Parameter prepared: The plan's prepared values.
- * Returns: The clock.
+ * Parameter filmTime: Film time at the start of the action.
+ * Returns: The clock or findings for the rejected intervals.
  */
 export function useToolClock(
   prepared: IToolClockInput,
-): IAutoMovieMotionClock {
+  filmTime?: number,
+): ReturnType<typeof motionClockSequence> {
   const { kind, work, travel, cycles, modifiers }: IToolClockInput =
     prepared;
   const period: number =
@@ -36,7 +37,7 @@ export function useToolClock(
       { name: `contact${k}`, duration: period / 2 },
     );
   phases.push({ name: "recover", duration: travel });
-  return motionMannerTime(motionClockSequence(phases), modifiers, {
-    holds: [],
-  });
+  const sequence: ReturnType<typeof motionClockSequence> = motionClockSequence(phases, filmTime);
+  if (!sequence.success) return sequence;
+  return { ...sequence, value: motionMannerTime(sequence.value, modifiers, { holds: [] }) };
 }

@@ -23,6 +23,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionEntityVerdicts, AutoMovieMotionLegged } from "../index";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
 describe("legged postures sit", () => {
   /**
@@ -46,7 +47,7 @@ describe("legged postures sit", () => {
    * @evidence contracts/development/common.md#meaningful-documentation Names the paw and pelvis supports, the supported phase and the preparation refusals.
    */
   test("A stock dog's seated supports through the published entity plan", () => {
-    const dog = AutoMovieArchetypeDog.create({ cohort: "pet", mass: 22 }, 43);
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create({ cohort: "pet", mass: 22 }, 43));
     const entity = AutoMovieArchetypeQuadrupedEntity.of(dog, { pelvis: true });
     const prepared = AutoMovieEngineEntity.prepare(entity);
     const rest = prepared.pose({
@@ -63,15 +64,19 @@ describe("legged postures sit", () => {
       hip: rest.links.leftHindFemur.position.y,
       mass: dog.properties.mass,
     };
+    // The seated tail tucks by 65 degrees, curled in equal shares over its
+    // three caudal links.
+    const tuck = [65 / 3, 0, 0] as const;
+    const tucked = { tail: tuck, tailMiddle: tuck, tailTip: tuck } as const;
     const keys = [
       { time: 0.75, posture: "stand", stop: true },
-      { time: 3.75, posture: "sit", turns: { tail: [65, 0, 0] }, stop: true },
-      { time: 5.25, posture: "sit", turns: { tail: [65, 0, 0] }, stop: true },
+      { time: 3.75, posture: "sit", turns: tucked, stop: true },
+      { time: 5.25, posture: "sit", turns: tucked, stop: true },
       { time: 8.25, posture: "stand", stop: true },
     ] as const;
     const result = AutoMovieMotionLegged.pose({ entity, table, body, keys });
     if (!result.success)
-      throw new Error(`Sit refused: ${result.axis} ${String(result.value)} ${result.reason}`);
+      throw new Error(`Sit refused: ${result.errors[0]!.axis} ${String(result.errors[0]!.value)} ${result.errors[0]!.reason}`);
     const plan = result.value;
     function frame(t: number): IAutoMovieEntity.IPosed<AutoMovieQuadrupedLink, string> {
       return prepared.pose(plan.pose(t));
@@ -128,14 +133,21 @@ describe("legged postures sit", () => {
       body,
       keys,
     });
-    assert.ok(!noSeat.success && noSeat.axis === "entity.effectors", "a sit requests a real pelvis contact");
+    assert.ok(!noSeat.success && noSeat.errors[0]!.axis === "entity.effectors", "a sit requests a real pelvis contact");
+    const [error] = noSeat.errors;
+    assert.equal(error?.domain, "motion");
+    assert.equal(error?.severity, "error");
+    assert.equal(error?.act, "pose");
+    assert.equal(error?.location?.subject, entity.id);
+    assert.equal(error?.value, "pelvis");
+    assert.equal("data" in noSeat, false);
     const coincident = AutoMovieMotionLegged.pose({
       entity,
       table,
       body,
       keys: [keys[0], { ...keys[1], time: keys[0].time }],
     });
-    assert.ok(!coincident.success && coincident.axis === "keys[1].time", "coincident keys refuse");
+    assert.ok(!coincident.success && coincident.errors[0]!.axis === "keys[1].time", "coincident keys refuse");
     const noGroundUnderSeat = AutoMovieMotionLegged.pose({
       entity,
       table,
@@ -151,8 +163,8 @@ describe("legged postures sit", () => {
         },
       },
     });
-    assert.ok(!noGroundUnderSeat.success && noGroundUnderSeat.axis === "ground" &&
-        noGroundUnderSeat.reason.includes("Terrain ends behind the paws"), "a seated pelvis also needs a ground height");
+    assert.ok(!noGroundUnderSeat.success && noGroundUnderSeat.errors[0]!.axis === "ground" &&
+        noGroundUnderSeat.errors[0]!.reason.includes("Terrain ends behind the paws"), "a seated pelvis also needs a ground height");
   });
 });
 
@@ -192,8 +204,8 @@ describe("AutoMovieMotionLegged.plan pair stances", () => {
       startSpeed: 3,
       endSpeed: 3,
     });
-    if (!route.success) throw new Error(route.reason);
-    return { body: { withers: 1, hip: 0.8 }, trajectory: route.plan };
+    if (!route.success) throw new Error(route.errors[0]!.reason);
+    return { body: { withers: 1, hip: 0.8 }, trajectory: route.value };
   }
 
   test("interpolates each pair's own stance and keeps the omitted pair's row stance", () => {
@@ -219,7 +231,10 @@ describe("AutoMovieMotionLegged.plan pair stances", () => {
         table: table({ ...walk, rows: [{ ...walk.rows[0]!, stances: { [pair]: duration } }, walk.rows[1]!] }),
       });
       assert.ok(!refused.success);
-      assert.equal(refused.axis, `table.gaits.walk.rows[0].stances.${pair}`);
+      assert.deepEqual(
+        refused.errors.map(({ axis }) => axis),
+        [`table.gaits.walk.rows[0].stances.${pair}`],
+      );
     }
   });
 });

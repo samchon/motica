@@ -28,7 +28,11 @@ export namespace IAutoMovieRecoveryChartCollar {
       readonly number[],
     ];
 
-    /** Positive safe bound on both the initial and every resulting leaf count. */
+    /**
+     * Positive safe bound on both the initial and every resulting leaf count.
+     *
+     * @exclusiveMinimum 0
+     */
     maxLeaves: number;
 
     /** Sequential split requests addressed to the currently retained leaf IDs. */
@@ -95,7 +99,11 @@ export namespace IAutoMovieRecoveryChartCollar {
      */
     root: string;
 
-    /** Nonnegative subdivision depth below the original partition cell. */
+    /**
+     * Nonnegative subdivision depth below the original partition cell.
+     *
+     * @minimum 0
+     */
     level: number;
 
     /**

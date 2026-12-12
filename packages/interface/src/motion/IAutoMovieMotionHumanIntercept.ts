@@ -11,6 +11,27 @@ import type { IAutoMovieMotionHumanVariation } from "./IAutoMovieMotionHumanVari
  * (`AutoMovieMotionHumanIntercept`).
  */
 export namespace IAutoMovieMotionHumanIntercept {
+  /** An anchored ball taken at the stated cue into a worn glove pocket. */
+  export interface IGloved<Instant extends string = IAutoMovieMotionHumanPhases.Instant> {
+    /** The enclosing act's clock. */
+    phases: IAutoMovieMotionHumanPhases<Instant>;
+
+    /** The instant the worn pocket receives the ball. */
+    time: Instant;
+
+    /** The ball undergoing interception. */
+    ball: string;
+
+    /** The source playing's anchor, with exactly one launch of the ball. */
+    partner: string;
+
+    /** The worn glove model declaring its pocket. */
+    glove: string;
+
+    /** The hand the glove is worn on. */
+    side: AutoMovieHumanSide;
+  }
+
   /** Where to look for a meeting: the prop, the hands allowed and the window. */
   export interface ISolve {
     /** The moving prop. */
@@ -142,7 +163,11 @@ export namespace IAutoMovieMotionHumanIntercept {
     partner: string;
     /** The portable, drag-free ball with a spherical `grip` site. */
     ball: string;
-    /** Positive seconds after launch when both palms receive the ball. */
+    /**
+     * Positive seconds after launch when both palms receive the ball.
+     *
+     * @exclusiveMinimum 0
+     */
     intercept: number;
   }
 

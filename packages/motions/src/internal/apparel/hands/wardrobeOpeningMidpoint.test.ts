@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieAffordance } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 import { wardrobeOpeningMidpoint } from "./wardrobeOpeningMidpoint";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const TURN: number = Math.SQRT1_2;
 const APERTURE: IAutoMovieAffordance = {
@@ -21,7 +22,7 @@ const APERTURE: IAutoMovieAffordance = {
 };
 
 test("places the midpoint along the aperture's local height", (): void => {
-  const midpoint = wardrobeOpeningMidpoint(APERTURE);
+  const midpoint = requireMotionValue(wardrobeOpeningMidpoint(APERTURE));
   // A quarter turn about +Z maps the local half-height to -X.
   assert.ok(Math.abs(midpoint.position.x - 1.6) < 1e-12);
   assert.ok(Math.abs(midpoint.position.y - 3) < 1e-12);
@@ -38,14 +39,9 @@ test("refuses either missing or nonpositive opening dimension", (): void => {
     { ...opening, width, height: 0 },
     { ...opening, height, width: -0.1 },
   ]) {
-    assert.throws(
-      () => wardrobeOpeningMidpoint(invalid),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "opening" &&
-        error.value === APERTURE.id &&
-        error.feasible === null,
-    );
+    const rejected = wardrobeOpeningMidpoint(invalid);
+    assert.equal(rejected.value, null);
+    const finding = readMotionFinding(rejected);
+    assert.deepEqual([finding.kind, finding.path, finding.value, finding.feasible], ["affordance", "opening", APERTURE.id, null]);
   }
 });

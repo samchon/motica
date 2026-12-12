@@ -11,7 +11,6 @@ import { prepareAssembleHumanPosture } from "../../body-kinematics/prepareAssemb
 import { prepareFitHumanPosture } from "../../body-kinematics/prepareFitHumanPosture";
 import type { IFixedSeatWorkingPosturesFeedback } from "./IFixedSeatWorkingPosturesFeedback";
 import type { IWorkingSeatRidePlanWritten } from "./IWorkingSeatRidePlanWritten";
-import type { IWorkingSeatRideSample } from "./IWorkingSeatRideSample";
 import type { WorkingSeatRideDesign } from "./WorkingSeatRideDesign";
 import { prepareFixedSeatGrounded } from "./prepareFixedSeatGrounded";
 
@@ -19,14 +18,14 @@ import { prepareFixedSeatGrounded } from "./prepareFixedSeatGrounded";
 export function prepareWorkingSeatRideSelect(
   body: IAutoMovieMotionHumanBody,
   design: WorkingSeatRideDesign,
-): (written: IWorkingSeatRidePlanWritten) => IWorkingSeatRideSample {
+): (written: IWorkingSeatRidePlanWritten) => IWorkingSeatRidePlanWritten {
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
   const fit: ReturnType<typeof prepareFitHumanPosture> =
     prepareFitHumanPosture(body, undefined, { assembled: true });
   const grounded: ReturnType<typeof prepareFixedSeatGrounded> =
     prepareFixedSeatGrounded(body);
-  return (written: IWorkingSeatRidePlanWritten): IWorkingSeatRideSample => {
+  return (written: IWorkingSeatRidePlanWritten): IWorkingSeatRidePlanWritten => {
     const raw: IAutoMovieMotionHumanPosture = written.posture;
     const choices: ReturnType<WorkingSeatRideDesign> = design(
       raw,
@@ -74,7 +73,6 @@ export function prepareWorkingSeatRideSelect(
         return {
           posture: candidate,
           frame: written.frame,
-          selected: true,
         };
       }
       if (next.done) return written;

@@ -9,7 +9,7 @@ import { walkerMobilityAidConstruction } from "./walkerMobilityAidConstruction";
 export function createWalkerArchetype(
   params: AutoMovieArchetypeWalker.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWalker.Affordance,
   AutoMovieArchetypeWalker.Dimension
 > {

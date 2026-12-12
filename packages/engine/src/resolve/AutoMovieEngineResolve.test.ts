@@ -18,6 +18,27 @@ import { AutoMovieEngineQuaternion } from "../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineMotionClip } from "../motion/AutoMovieEngineMotionClip";
 import { AutoMovieEngineResolve } from "./AutoMovieEngineResolve";
 
+function readShotLighting(
+  input: Parameters<typeof AutoMovieEngineResolve.resolveShotLighting>[0],
+): IAutoMovieLight[] {
+  const result = AutoMovieEngineResolve.resolveShotLighting(input);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function hasLightRefusal(
+  input: Parameters<typeof AutoMovieEngineResolve.resolveShotLighting>[0],
+  fragment: string,
+): boolean {
+  const result = AutoMovieEngineResolve.resolveShotLighting(input);
+  return !result.success &&
+    result.value.every((light, index) => light === input.lights[index]) &&
+    result.errors.some((finding) =>
+      finding.path === "$shot.lightMotions[0].tracks[0].channel" &&
+      finding.reason.includes(fragment)
+    );
+}
+
 describe("AutoMovieEngineResolve.applyLightOverride", (): void => {
   /** A point light with every other field at rest. */
   const POINT: IAutoMovieLight = {
@@ -1720,7 +1741,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
     // 1. S-03, at the instants that decide the beat.
     function at(seconds: number): number {
       return intensityOf(
-        AutoMovieEngineResolve.resolveShotLighting({
+        readShotLighting({
           lights: LIGHTS,
           clips: [BLOWOUT],
           seconds,
@@ -1744,7 +1765,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
     assert.ok(sameValues(
         [0, 1.7, 3].map((seconds: number): number =>
           intensityOf(
-            AutoMovieEngineResolve.resolveShotLighting({
+            readShotLighting({
               lights: LIGHTS,
               clips: [held],
               seconds,
@@ -1757,7 +1778,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
 
     // 2. the negative twin: untouched lights are the SAME objects.
     const resolved: IAutoMovieLight[] =
-      AutoMovieEngineResolve.resolveShotLighting({
+      readShotLighting({
         lights: LIGHTS,
         clips: [BLOWOUT],
         seconds: 3,
@@ -1767,7 +1788,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
         ["resolvedLamp", (): boolean => resolved[2] === lamp],
         ["resolvedCandle", (): boolean => resolved[0] !== candle],
       ]), { resolvedSun: true, resolvedLamp: true, resolvedCandle: true }, "a light no clip addresses comes back by identity");
-    assert.ok(AutoMovieEngineResolve.resolveShotLighting({
+    assert.ok(readShotLighting({
         lights: LIGHTS,
         clips: [],
         seconds: 1.7,
@@ -1776,7 +1797,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
       ), "and a shot with no light clips changes nothing at all");
 
     // 3. four authored value properties, on kinds that carry them.
-    const ramp: IAutoMovieLight = AutoMovieEngineResolve.resolveShotLighting({
+    const ramp: IAutoMovieLight = readShotLighting({
       lights: LIGHTS,
       clips: [
         clip(
@@ -1800,7 +1821,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
         ncloseRampColor3: true,
         rampColorHex: true,
       }, "a linear colour ramp reads its midpoint, and drops the stale hex label");
-    const widened: IAutoMovieLight[] = AutoMovieEngineResolve.resolveShotLighting(
+    const widened: IAutoMovieLight[] = readShotLighting(
       {
         lights: LIGHTS,
         clips: [
@@ -1826,7 +1847,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
     // The directional and spot kinds rebuild, including the one with no falloff at
     // all: a sunset dims the directional light, and a spot dimmed without a cone
     // track keeps the cone it was staged with.
-    const dusk: IAutoMovieLight[] = AutoMovieEngineResolve.resolveShotLighting({
+    const dusk: IAutoMovieLight[] = readShotLighting({
       lights: LIGHTS,
       clips: [
         clip(
@@ -1858,7 +1879,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
       ), "a directional and a spot rebuild with the parameters their kinds carry");
 
     // 4. two tracks, one light.
-    const both: IAutoMovieLight = AutoMovieEngineResolve.resolveShotLighting({
+    const both: IAutoMovieLight = readShotLighting({
       lights: LIGHTS,
       clips: [
         BLOWOUT,
@@ -1875,22 +1896,14 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
     assert.ok(sameValues([both.intensity, rangeOf(both)], [0.04, 9]), "intensity and range both land on the same light");
 
     // 5. every way to address what the pass cannot write, refused loudly.
-    function throwsOn(clips: IAutoMovieClip[], fragment: string): boolean {
-      return throwsError(
-        (): IAutoMovieLight[] =>
-          AutoMovieEngineResolve.resolveShotLighting({
-            lights: LIGHTS,
-            clips,
-            seconds: 1,
-          }),
-        [fragment],
-      );
+    function refusesLightTrack(clips: IAutoMovieClip[], fragment: string): boolean {
+      return hasLightRefusal({ lights: LIGHTS, clips, seconds: 1 }, fragment);
     }
     assert.deepEqual(namedFacts([
         [
           "throwsOnClipNodeTrack",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "nodeTrack",
@@ -1905,7 +1918,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
         [
           "throwsOnClipMaterialTrack",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "materialTrack",
@@ -1920,7 +1933,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
         [
           "throwsOnClipGhostTrack",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "ghostTrack",
@@ -1935,7 +1948,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting", (): void => {
         [
           "throwsOnClipSunRange",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "sunRange",
@@ -2467,7 +2480,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting transform channels", (): vo
   /** The lamp resolved at `seconds` under `clips`. */
   function lampAt(clips: IAutoMovieClip[], seconds: number): IAutoMovieLight {
     return lightOf(
-      AutoMovieEngineResolve.resolveShotLighting({
+      readShotLighting({
         lights: LIGHTS,
         clips,
         seconds,
@@ -2639,22 +2652,14 @@ describe("AutoMovieEngineResolve.resolveShotLighting transform channels", (): vo
       ]), { turned: true, travelled: true, opened: true }, "rotation, position and cone all land on the same light");
 
     // 4. the kind split, in both directions.
-    function throwsOn(clips: IAutoMovieClip[], fragment: string): boolean {
-      return throwsError(
-        (): IAutoMovieLight[] =>
-          AutoMovieEngineResolve.resolveShotLighting({
-            lights: LIGHTS,
-            clips,
-            seconds: 1,
-          }),
-        [fragment],
-      );
+    function refusesLightTrack(clips: IAutoMovieClip[], fragment: string): boolean {
+      return hasLightRefusal({ lights: LIGHTS, clips, seconds: 1 }, fragment);
     }
     assert.deepEqual(namedFacts([
         [
           "throwsOnSunPosition",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "sunWalks",
@@ -2669,7 +2674,7 @@ describe("AutoMovieEngineResolve.resolveShotLighting transform channels", (): vo
         [
           "throwsOnBulbRotation",
           (): boolean =>
-            throwsOn(
+            refusesLightTrack(
               [
                 clip(
                   "bulbTurns",

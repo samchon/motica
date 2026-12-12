@@ -1,7 +1,9 @@
 import type {
   IAutoMoviePhysicalJoint,
   IAutoMoviePhysicalProfile,
+  IAutoMoviePhysicalSimulationError,
   IAutoMovieProjectPhysicalTargets,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -13,6 +15,7 @@ import { add as addVector3 } from "../vectors/vector3/add";
 import { length as lengthVector3 } from "../vectors/vector3/length";
 import { subtract as subtractVector3 } from "../vectors/vector3/subtract";
 import type { IProjectPhysicalTargetsPlacedJoint } from "./IProjectPhysicalTargetsPlacedJoint";
+import { refusePhysicalSimulation } from "./refusePhysicalSimulation";
 
 /**
  * Prepare the conversion of authored placements into the declared fixed-pivot
@@ -27,7 +30,7 @@ export function prepareProjectPhysicalTargets(
   profile: IAutoMoviePhysicalProfile,
 ): (
   authored: Readonly<Record<string, IAutoMovieRigidTransform>>,
-) => IAutoMovieProjectPhysicalTargets.IResult {
+) => IAutoMovieResult<IAutoMovieProjectPhysicalTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieProjectPhysicalTargets.IResult | null> {
   const children: string[] = profile.joints.map(
     (joint: IAutoMoviePhysicalJoint): string => joint.child,
   );
@@ -53,28 +56,24 @@ export function prepareProjectPhysicalTargets(
       } else waiting.push(joint);
     pending = waiting;
   }
-  const unreachable: boolean = pending.length !== 0;
   return (
     authored: Readonly<Record<string, IAutoMovieRigidTransform>>,
-  ): IAutoMovieProjectPhysicalTargets.IResult => {
+  ): IAutoMovieResult<IAutoMovieProjectPhysicalTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieProjectPhysicalTargets.IResult | null> => {
     const targets: Record<string, IAutoMovieRigidTransform> = Object.create(
       null,
     );
-    for (const bone of roots) targets[bone] = structuredClone(authored[bone]!);
-    let skipped: boolean = unreachable;
     let maximumTranslation: number = 0;
     let maximumRotation: number = 0;
+    for (const bone of roots) {
+      const pose = authored[bone];
+      if (pose === undefined) return missing(bone);
+      targets[bone] = structuredClone(pose);
+    }
     for (const { joint, inverse, project } of order) {
-      const parent: IAutoMovieRigidTransform | undefined =
-        targets[joint.parent];
-      if (!parent) {
-        skipped = true;
-        continue;
-      }
+      const parent: IAutoMovieRigidTransform = targets[joint.parent]!;
       const originalParent: IAutoMovieRigidTransform = authored[joint.parent]!;
       const originalChild: IAutoMovieRigidTransform = authored[joint.child]!;
-      if (!originalParent || !originalChild)
-        throw new Error(`Missing physical target at ${joint.id}`);
+      if (!originalChild) return missing(joint.child);
       const original: IAutoMovieRigidTransform["rotation"] =
         multiplyQuaternion(
           inverseQuaternion(
@@ -118,8 +117,39 @@ export function prepareProjectPhysicalTargets(
           Math.atan2(Math.hypot(delta.x, delta.y, delta.z), Math.abs(delta.w)),
       );
     }
-    if (skipped)
-      throw new Error("Physical target tree has no reachable parent");
-    return { targets, maximumTranslation, maximumRotation };
+    const value: IAutoMovieProjectPhysicalTargets.IResult = {
+      targets, maximumTranslation, maximumRotation,
+    };
+    if (pending.length > 0)
+      return {
+        ...refusePhysicalSimulation({
+          kind: "body",
+          path: "$input.profile.joints",
+          value: pending.map((joint) => joint.id),
+          expected: "a declared parent reachable from a root for every joint",
+          reason: "The physical target tree has unreachable joints.",
+          fix: "Connect each joint's parent to the rooted physical profile.",
+        }),
+        value: Object.keys(targets).length > 0 ? value : null,
+      };
+    return { success: true, value };
+
+    function missing(
+      bone: string,
+    ): IAutoMovieResult.IFailure<IAutoMovieProjectPhysicalTargets.IResult | null, IAutoMoviePhysicalSimulationError> {
+      return {
+        ...refusePhysicalSimulation({
+          kind: "target",
+          path: `$input.targets[${JSON.stringify(bone)}]`,
+          value: bone,
+          expected: "an authored world pose for the declared segment",
+          reason: `No physical target was provided for ${bone}.`,
+          fix: "Supply a coherent world pose for each segment of the profile.",
+        }),
+        value: Object.keys(targets).length > 0
+          ? { targets, maximumTranslation, maximumRotation }
+          : null,
+      };
+    }
   };
 }

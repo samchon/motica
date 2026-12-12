@@ -1,11 +1,11 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineEncounterCue } from "../../animals/AutoMovieArchetypeEquineEncounterCue";
+import { AutoMovieArchetypeEquineExpression } from "../../animals/AutoMovieArchetypeEquineExpression";
 import type { AutoMovieArchetypeEquineExpressionCue } from "../../animals/AutoMovieArchetypeEquineExpressionCue";
 import type { AutoMovieArchetypeEquineStanceCue } from "../../animals/AutoMovieArchetypeEquineStanceCue";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
-import { layerEquineExpressionArchetype } from "../equine-body-placement/layerEquineExpressionArchetype";
 import { afterEquineStanceArchetype } from "../equine-footing/afterEquineStanceArchetype";
 import { EQUINE_ENCOUNTER_RESPONSE } from "./EQUINE_ENCOUNTER_RESPONSE";
 import type { EquineEncounterPair } from "./EquineEncounterPair";
@@ -19,12 +19,14 @@ export function stageEquineEncounterArchetype<Id extends string, D extends strin
   animals: EquineEncounterPair<AutoMovieArchetype<Id, D>>,
   horses: EquineEncounterPair<AutoMovieArchetypeEquineEncounterCue.IHorse<Id, D>>,
   acts: readonly AutoMovieArchetypeEquineEncounterCue.Act[],
-): EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>> {
+): IAutoMovieResult<EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>>, IAutoMovieArchetypeError> {
+  type Ride = AutoMovieArchetypeRide.IRide<Id, D>;
+  type Outcome = IAutoMovieResult<Ride, IAutoMovieArchetypeError>;
   const halts: EquineEncounterPair<AutoMovieArchetypeRide.ISample<Id, D>> = [
     horses[0].ride.at(horses[0].ride.duration),
     horses[1].ride.at(horses[1].ride.duration),
   ];
-  function stanceOf(horse: 0 | 1): AutoMovieArchetypeRide.IRide<Id, D> {
+  function stanceOf(horse: 0 | 1): Outcome {
     const me: AutoMovieArchetypeRide.ISample<Id, D> = halts[horse];
     const other: AutoMovieArchetypeRide.ISample<Id, D> =
       halts[horse === 0 ? 1 : 0];
@@ -56,17 +58,17 @@ export function stageEquineEncounterArchetype<Id extends string, D extends strin
     }
     return afterEquineStanceArchetype(animals[horse], horses[horse].ride, rows);
   }
-  const stances: EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>> = [
-    stanceOf(0),
-    stanceOf(1),
-  ];
+  const first: Outcome = stanceOf(0);
+  const second: Outcome = stanceOf(1);
+  const stances: EquineEncounterPair<Ride> = [first.value, second.value];
+  if (!first.success || !second.success) return combine(first, second);
   // Both the aimed point and the obstacles read the other's visible base.
   // Keep the expression layers outside this pair so their reads stay acyclic.
   const placed: EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>> = [
     retreatedEquineEncounter(stances[0], horses[0].retreat),
     retreatedEquineEncounter(stances[1], horses[1].retreat),
   ];
-  function stagedOf(horse: 0 | 1): AutoMovieArchetypeRide.IRide<Id, D> {
+  function stagedOf(horse: 0 | 1): Outcome {
     const other: AutoMovieArchetypeRide.IRide<Id, D> =
       placed[horse === 0 ? 1 : 0];
     function head(t: number): IAutoMovieVector3 {
@@ -124,9 +126,29 @@ export function stageEquineEncounterArchetype<Id extends string, D extends strin
         });
       }
     }
-    const expressed: AutoMovieArchetypeRide.IRide<Id, D> =
-      layerEquineExpressionArchetype(animals[horse], stances[horse], cues);
-    return retreatedEquineEncounter(expressed, horses[horse].retreat);
+    const expressed: AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineExpression.IRide<Id, D>> =
+      AutoMovieArchetypeEquineExpression.layer(animals[horse], stances[horse], cues);
+    return expressed.success
+      ? { ...expressed, value: retreatedEquineEncounter(expressed.value, horses[horse].retreat) }
+      : { ...expressed, value: stances[horse] };
   }
-  return [stagedOf(0), stagedOf(1)];
+  return combine(stagedOf(0), stagedOf(1), [...(first.warnings ?? []), ...(second.warnings ?? [])]);
+
+  function combine(
+    left: Outcome,
+    right: Outcome,
+    preceding: readonly IAutoMovieArchetypeError[] = [],
+  ): IAutoMovieResult<EquineEncounterPair<Ride>, IAutoMovieArchetypeError> {
+    const value: EquineEncounterPair<Ride> = [left.value, right.value];
+    const warnings: IAutoMovieArchetypeError[] = [...preceding, ...(left.warnings ?? []), ...(right.warnings ?? [])];
+    const advisory = warnings.length === 0 ? {} : { warnings };
+    return left.success && right.success
+      ? { success: true, value, ...advisory }
+      : {
+          success: false,
+          value,
+          errors: [...(left.success ? [] : left.errors), ...(right.success ? [] : right.errors)],
+          ...advisory,
+        };
+  }
 }

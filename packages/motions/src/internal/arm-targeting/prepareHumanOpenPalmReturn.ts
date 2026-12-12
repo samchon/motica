@@ -8,6 +8,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmAngles,
   IAutoMovieMotionHumanPosture,
@@ -15,12 +16,12 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareClearedHumanArm } from "../arm-clearance/HumanArmClearance";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
@@ -32,8 +33,12 @@ import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
 import { frameBones as humanHandFrameBones } from "../hand-placement/human-hand/frameBones";
 import { preparePoint as humanHandPreparePoint } from "../hand-placement/human-hand/preparePoint";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
-import { prepareHumanReachTrajectoryArm } from "../reach-placement/prepareHumanReachTrajectoryArm";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanReachTrajectoryArmResult } from "../reach-placement/prepareHumanReachTrajectoryArmResult";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 
 /**
  * Fit the open palm once and carry the arm and its fingers on one out-and-back path.
@@ -53,55 +58,59 @@ import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 export function prepareHumanOpenPalmReturn<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   { side, phases, time, holdEnd, frame, clasp }: IAutoMovieMotionHumanReach.IOpenPalmReturn<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const ready: number = phases.time(time);
   const relax: number = phases.time(holdEnd);
   const end: number = phases.end;
   if (ready <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: time,
       value: ready,
       reason: "the open palm has no time to reach its goal",
       fix: "give the offer a positive approach duration",
-    });
+    }], ready);
   if (relax < ready || end <= relax)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: holdEnd,
       value: relax,
       reason: "the open palm needs an ordered hold and a positive return duration",
       fix: "put hold end at or after arrival and before the action ends",
-    });
+    }], relax);
   const pump: IAutoMovieMotionHumanReach.IOpenPalmPump | undefined = clasp?.pump;
   if (clasp !== undefined && relax <= ready)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: holdEnd,
       value: relax,
       reason: "a clasp closes and opens the hand over a hold, and the hold has no length",
       fix: "put hold end after arrival",
-    });
+    }], relax);
   if (pump !== undefined) {
-    AutoMovieMotionHumanRefusal.Bound.least("clasp.pump.count", pump.count, 1);
+    const count: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("clasp.pump.count", pump.count, {
+      kind: "range", minimum: 1, maximum: null, unit: "",
+    });
+    if (!count.success) return humanValidationFailure(context, count.errors, ready);
     if (!Number.isInteger(pump.count))
-      throw new AutoMovieMotionHumanRefusal({
+      return humanValidationFailure(context, [{
         kind: "parameter",
         axis: "clasp.pump.count",
         value: pump.count,
         reason: "a pump is a whole number of cycles",
         fix: "give a whole count of at least 1",
-      });
-    AutoMovieMotionHumanRefusal.Bound.above(
-      "clasp.pump.amplitude",
-      pump.amplitude,
-      0,
-      "m",
-    );
+      }], ready);
+    const amplitude: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("clasp.pump.amplitude", pump.amplitude, {
+      kind: "range", minimum: 0, maximum: null, unit: "m", open: "minimum",
+    });
+    if (!amplitude.success) return humanValidationFailure(context, amplitude.errors, ready);
   }
 
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!observed.success) return observed;
+  const entry: IAutoMovieMotionHumanPosture = observed.value;
   const angles: ReturnType<typeof AutoMovieMotionHumanReach.prepareAngles> =
     AutoMovieMotionHumanReach.prepareAngles(side);
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
@@ -120,9 +129,10 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
   );
   const palm: ReturnType<typeof humanHandPreparePoint> =
     humanHandPreparePoint(body, side, "palm", "flat");
+  const flattened: IAutoMoviePose = assemble(flat).pose;
   /** The arm's angles with the open palm on a target, refused beyond reach. */
-  const fitAt = (target: IAutoMovieRigidTransform, axis: string): Joints => {
-    const goal: IAutoMovieHumanLimbGoal = prepareHumanReachTrajectoryArm(context, {
+  function fitAt(target: IAutoMovieRigidTransform, axis: string): IAutoMovieResult<Joints, IAutoMovieMotionError, null> {
+    const planned: ReturnType<typeof prepareHumanReachTrajectoryArmResult> = prepareHumanReachTrajectoryArmResult(context, {
       side,
       shape: "flat",
       goal: {
@@ -136,35 +146,44 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
       back: 0,
       uses: [],
       variations: [],
-    })(flat, ready);
+    });
+    if (!planned.success) return planned;
+    const targetGoal: ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>> = observeHumanReach(planned.value, flat, ready);
+    if (!targetGoal.success) return withContactWarnings(targetGoal, planned);
+    const goal: IAutoMovieHumanLimbGoal = targetGoal.value;
     context.work?.({
       kind: "fit",
       operation: "fitHumanLimb",
       command: "AutoMovieMotionHumanReach.openPalmReturn",
     });
-    const pose: IAutoMoviePose = fit(
-      assemble(flat).pose,
+    const fitted: ReturnType<typeof fit> = fit(
+      flattened,
       { ...goal, reach: "exact" },
       [side === "left" ? "right" : "left"],
-    ).pose;
+      undefined, undefined, context.offset + ready,
+    );
+    if (!fitted.success) return withContactWarnings(fitted, planned, targetGoal);
+    const pose: IAutoMoviePose = fitted.value.pose;
     const gap: number = AutoMovieEngineVector3.distance(
       palm(bones(pose)),
       target.position,
     );
     if (gap > AutoMovieEngineFilmTolerance.SITE)
-      throw new AutoMovieMotionHumanRefusal({
+      return withContactWarnings(humanValidationFailure(context, [{
         kind: "reach",
         axis,
         value: gap,
         feasible: { kind: "range", minimum: 0, maximum: AutoMovieEngineFilmTolerance.SITE, unit: "m" },
         reason: `${context.subject}'s ${side} palm misses the offer at ${ready} s by ${gap} m`,
         fix: "put the target within reach of the open palm",
-      });
-    return armJoints(side, angles(pose));
-  };
+      }], ready, target.position), planned, targetGoal, fitted);
+    return withContactWarnings({ ...fitted, value: armJoints(side, angles(pose)) }, planned, targetGoal);
+  }
 
   const from: Joints = armJoints(side, angles(context.entry.pose));
-  const atPalm: Joints = fitAt(frame, "palm");
+  const arrival: ReturnType<typeof fitAt> = withContactWarnings(fitAt(frame, "palm"), observed);
+  if (!arrival.success) return arrival;
+  const atPalm: Joints = arrival.value;
   const blend: ReturnType<typeof AutoMovieMotionHumanHand.prepareBlend> =
     AutoMovieMotionHumanHand.prepareBlend(from, atPalm);
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
@@ -185,37 +204,20 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
       };
     },
   );
-  const keys: readonly IOfferKey[] = [
+  const approach: readonly IOfferKey[] = [
     { time: 0, type: "stop", joints: from },
     ...transit,
     { time: ready, type: "stop", joints: atPalm },
-    ...(clasp === undefined
-      ? relax > ready
-        ? [{ time: relax, type: "stop" as const, joints: atPalm }]
-        : []
-      : prepareClaspKeys(clasp, ready, relax, atPalm, (lift: number): Joints => {
-          // A raised or lowered palm the arm cannot reach is the pump's
-          // amplitude's fault, whichever fit finds it.
-          try {
-            return fitAt(
-              {
-                ...frame,
-                position: { ...frame.position, y: frame.position.y + lift },
-              },
-              "clasp.pump.amplitude",
-            );
-          } catch (error) {
-            if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach")
-              throw error;
-            throw new AutoMovieMotionHumanRefusal({
-              kind: "reach",
-              axis: "clasp.pump.amplitude",
-              value: Math.abs(lift),
-              reason: `the palm ${lift > 0 ? "raised" : "lowered"} by the amplitude is beyond reach: ${error.reason}`,
-              fix: "give a smaller pump amplitude",
-            });
-          }
-        })),
+  ];
+  const hold: ReturnType<typeof prepareClaspKeys> = clasp === undefined
+    ? { success: true, value: relax > ready ? [{ time: relax, type: "stop", joints: atPalm }] : [] }
+    : prepareClaspKeys(clasp, ready, relax, atPalm, fitLifted);
+  const warnings: readonly IAutoMovieMotionError[] = [...(arrival.warnings ?? []), ...(hold.warnings ?? [])];
+  const notes: Pick<typeof arrival, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!hold.success) return { ...hold, value: part(approach, ready), ...notes };
+  const keys: readonly IOfferKey[] = [
+    ...approach,
+    ...hold.value,
     ...[...transit].reverse().map(
       (key: IOfferKey): IOfferKey => ({
         ...key,
@@ -226,12 +228,35 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
     ),
     { time: end, type: "stop", joints: from },
   ];
-  return prepareHumanPart({
+  return { success: true, value: part(keys, end), ...notes };
+
+  function fitLifted(lift: number): ReturnType<typeof fitAt> {
+    const plane: ReturnType<typeof fitAt> = fitAt({
+      ...frame,
+      position: { ...frame.position, y: frame.position.y + lift },
+    }, "clasp.pump.amplitude");
+    if (plane.success) return plane;
+    return { ...plane, errors: plane.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError =>
+      error.kind !== "reach" ? error : {
+        ...error,
+        axis: "clasp.pump.amplitude",
+        path: "clasp.pump.amplitude",
+        value: Math.abs(lift),
+        reason: `the palm ${lift > 0 ? "raised" : "lowered"} by the amplitude is beyond reach: ${error.reason}`,
+        expected: "give a smaller pump amplitude",
+        fix: "give a smaller pump amplitude",
+        feasible: null,
+        source: error,
+      }) };
+  }
+
+  function part(keys: readonly IOfferKey[], until: number): IAutoMovieMotionHumanPreparedPart {
+    return prepareHumanPart({
     tracks: (Object.keys(atPalm) as AutoMovieHumanoidBone[]).map(
       (bone: AutoMovieHumanoidBone): IAutoMovieMotionHumanPreparedJoint =>
         prepareHumanJointTrack({
           start: 0,
-          end,
+          end: until,
           bone,
           blend: "replace",
           angles: keys.map(
@@ -242,7 +267,8 @@ export function prepareHumanOpenPalmReturn<Instant extends string>(
           ),
         }),
     ),
-  });
+    });
+  }
 }
 
 /** Pump keys per cycle: the peaks, the crossings and the points between. */
@@ -257,22 +283,32 @@ function prepareClaspKeys(
   ready: number,
   relax: number,
   atPalm: Joints,
-  fitLifted: (lift: number) => Joints,
-): IOfferKey[] {
+  fitLifted: (lift: number) => IAutoMovieResult<Joints, IAutoMovieMotionError, null>,
+): IAutoMovieResult<readonly IOfferKey[], IAutoMovieMotionError, null> {
   const hold: number = relax - ready;
   const pump: IAutoMovieMotionHumanReach.IOpenPalmPump | undefined = clasp.pump;
   const closing: number = pump === undefined ? hold / 4 : hold / pump.count / 4;
-  const closed = (joints: Joints): Joints => ({ ...joints, ...clasp.fingers });
+  function closed(joints: Joints): Joints {
+    return { ...joints, ...clasp.fingers };
+  }
   if (pump === undefined)
-    return [
+    return { success: true, value: [
       { time: ready + closing, type: "stop", joints: closed(atPalm) },
       { time: relax - closing, type: "stop", joints: closed(atPalm) },
       { time: relax, type: "stop", joints: atPalm },
-    ];
+    ] };
+  const raised: ReturnType<typeof fitLifted> = fitLifted(pump.amplitude);
+  const lowered: ReturnType<typeof fitLifted> = fitLifted(-pump.amplitude);
+  const warnings: readonly IAutoMovieMotionError[] = [...(raised.warnings ?? []), ...(lowered.warnings ?? [])];
+  const notes: Pick<ReturnType<typeof fitLifted>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!raised.success || !lowered.success)
+    return { success: false, value: null, errors: [
+      ...(raised.success ? [] : raised.errors), ...(lowered.success ? [] : lowered.errors),
+    ], ...notes };
   const up: ReturnType<typeof AutoMovieMotionHumanHand.prepareBlend> =
-    AutoMovieMotionHumanHand.prepareBlend(atPalm, fitLifted(pump.amplitude));
+    AutoMovieMotionHumanHand.prepareBlend(atPalm, raised.value);
   const down: ReturnType<typeof AutoMovieMotionHumanHand.prepareBlend> =
-    AutoMovieMotionHumanHand.prepareBlend(atPalm, fitLifted(-pump.amplitude));
+    AutoMovieMotionHumanHand.prepareBlend(atPalm, lowered.value);
   const steps: number = pump.count * PUMP_KEYS;
   const keys: IOfferKey[] = [];
   for (let k = 1; k < steps; ++k) {
@@ -286,7 +322,7 @@ function prepareClaspKeys(
     keys.push({ time: t, type: "pass", joints: digits ? closed(arm) : arm });
   }
   keys.push({ time: relax, type: "stop", joints: atPalm });
-  return keys;
+  return { success: true, value: keys, ...notes };
 }
 
 type Joints = IAutoMovieMotionHumanPosture["joints"];

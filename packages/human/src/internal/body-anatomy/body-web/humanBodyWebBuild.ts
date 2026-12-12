@@ -1,6 +1,6 @@
 import type {
-  IAutoMovieHumanWebColumns,
-  IAutoMovieHumanWebCrests,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanWebInput,
   IAutoMovieHumanWebResult,
 } from "@automovie/interface";
@@ -18,13 +18,16 @@ import { humanWebCrestOf } from "../web-crest/humanWebCrestOf";
  */
 export function humanBodyWebBuild(
   input: IAutoMovieHumanWebInput,
-): IAutoMovieHumanWebResult {
-  const crests: IAutoMovieHumanWebCrests = humanWebCrestOf(input);
-  const columns: IAutoMovieHumanWebColumns = humanWebColumnsOf(input, crests);
+): IAutoMovieResult<IAutoMovieHumanWebResult, IAutoMovieGeometryError, null> {
+  const crests: ReturnType<typeof humanWebCrestOf> = humanWebCrestOf(input);
+  if (!crests.success) return crests;
+  const columns: ReturnType<typeof humanWebColumnsOf> = humanWebColumnsOf(input, crests.value);
+  const warnings: IAutoMovieGeometryError[] = [...(crests.warnings ?? []), ...(columns.warnings ?? [])];
+  if (!columns.success) return { ...columns, warnings };
   const surface: AutoMovieHumanWebSurface.IPrepared = humanWebSurfaceOf(
-    columns.rows,
-    columns.crestRow,
+    columns.value.rows,
+    columns.value.crestRow,
   );
 
-  return humanWebMeshOf(input, crests, columns, surface);
+  return { success: true, value: humanWebMeshOf(input, crests.value, columns.value, surface), warnings };
 }

@@ -1,8 +1,11 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBodyFitTypes,
 } from "@automovie/interface";
 
+import { toHumanMotionError } from "../../../human-refusal-diagnostics/toHumanMotionError";
 import type { IHeld } from "./IHeld";
 import type { IHeldGroup } from "./IHeldGroup";
 import type { IHeldMember } from "./IHeldMember";
@@ -14,10 +17,12 @@ import type { IObstacle } from "./IObstacle";
 export function bindContacts(
   scene: readonly IObstacle[],
   contacts: readonly IAutoMovieMotionHumanBodyFitTypes.IExteriorContact[],
-): IHeld {
+  posed?: ReadonlySet<AutoMovieHumanoidBone>,
+): IAutoMovieResult<IHeld, IAutoMovieMotionError> {
+  const errors: IAutoMovieMotionError[] = [];
   const groups: IHeld["groups"] = [];
   const members: IHeld["members"] = [];
-  for (const declared of contacts) {
+  for (const [index, declared] of contacts.entries()) {
     const names: AutoMovieHumanoidBone[] = (
       typeof declared.bone === "string" ? [declared.bone] : declared.bone
     ).filter(
@@ -33,7 +38,7 @@ export function bindContacts(
           other.subject === declared.subject &&
           other.part === declared.part &&
           other.bones.length === names.length &&
-          [...names].every((bone) => other.bones.includes(bone)),
+          names.every((bone: AutoMovieHumanoidBone): boolean => other.bones.includes(bone)),
       )
     )
       continue;
@@ -42,10 +47,26 @@ export function bindContacts(
         obstacle.subject === declared.subject &&
         obstacle.part === declared.part,
     );
-    if (matching.length === 0)
-      throw new Error(
-        `Exterior contact part ${declared.subject}.${declared.part} has no collider`,
-      );
+    if (matching.length === 0) {
+      errors.push(toHumanMotionError({
+        kind: "affordance",
+        axis: "exterior.contacts[" + index + "].part",
+        value: declared,
+        reason: "Exterior contact part " + declared.subject + "." + declared.part + " has no collider",
+        fix: "name a part with a collider on the selected subject",
+      }));
+      continue;
+    }
+    if (posed !== undefined && !names.some((bone: AutoMovieHumanoidBone): boolean => posed.has(bone))) {
+      errors.push(toHumanMotionError({
+        kind: "affordance",
+        axis: "exterior.contacts[" + index + "].bone",
+        value: declared.bone,
+        reason: "Exterior contact bone " + names.join(", ") + " has no posed collider",
+        fix: "select a bone with a placed contact shape",
+      }, undefined, matching[0]!.pose.position));
+      continue;
+    }
     const group: number = groups.length;
     groups.push({
       subject: declared.subject,
@@ -63,5 +84,6 @@ export function bindContacts(
         else member.groups.push(group);
       }
   }
-  return { groups, members };
+  const value: IHeld = { groups, members };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

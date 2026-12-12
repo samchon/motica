@@ -89,6 +89,9 @@ export namespace IAutoMovieMotionHumanVariation {
      * 1 for a trait held across repeats or 0 for trial-to-trial scatter only. Defaults to
      * 0.5. Give the performer a style seed to hold the character share across independent
      * takes.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     style?: number;
   }
@@ -101,7 +104,11 @@ export namespace IAutoMovieMotionHumanVariation {
     /** The quantity's key; the draw is keyed by it as a range's is. */
     key: string;
 
-    /** The options and their weights; at least one, every weight positive. */
+    /**
+     * The options and their weights; at least one, every weight positive.
+     *
+     * @minItems 1
+     */
     options: readonly IOption[];
 
     /** Where the weights come from. */
@@ -113,7 +120,11 @@ export namespace IAutoMovieMotionHumanVariation {
     /** The option's value (a count, an index), in the quantity's unit. */
     value: number;
 
-    /** Its weight, relative to the others; positive. */
+    /**
+     * Its weight, relative to the others; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     weight: number;
   }
 
@@ -304,6 +315,9 @@ export namespace IAutoMovieMotionHumanVariation {
      * Which repeat of the quantity within the occurrence, a whole number from 0: the
      * cycle of a repeated stroke. Each repeat takes its own instance draw, while the
      * performer's style draw stays the same in every repeat; 0 when absent.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     repeat?: number;
   }
@@ -379,7 +393,11 @@ export namespace IAutoMovieMotionHumanVariation {
      */
     target: number;
 
-    /** The movement's planned duration, seconds; positive. */
+    /**
+     * The movement's planned duration, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /** The discipline; the context's when absent. */
@@ -425,10 +443,19 @@ export namespace IAutoMovieMotionHumanVariation {
 
   /** A multi-segment movement to coordinate, proximal to distal. */
   export interface ICoordination {
-    /** How many segments move, from the proximal one; at least 1. */
+    /**
+     * How many segments move, from the proximal one; at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     segments: number;
 
-    /** The movement's duration, seconds; positive. */
+    /**
+     * The movement's duration, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /** The discipline; the context's when absent. */
@@ -459,6 +486,9 @@ export namespace IAutoMovieMotionHumanVariation {
     /**
      * How rigidly the segments are coupled, in [0, 1]: near 1 when they move as one,
      * lower when released.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     coupling: number;
 
@@ -536,6 +566,9 @@ export namespace IAutoMovieMotionHumanVariation {
      * Which reaction to the same stimulus within the occurrence, a whole number from 0:
      * the second of two commands a law waits on. Each takes its own instance draw, while
      * the performer's style draw stays the same in every one; 0 when absent.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     repeat?: number;
 
@@ -552,6 +585,8 @@ export namespace IAutoMovieMotionHumanVariation {
      * The time from the stimulus to the answer's onset, seconds; positive, the same for
      * the same seed. A response faster than about 0.1 s is an anticipation of the
      * stimulus, not a reaction to it.
+     *
+     * @exclusiveMinimum 0
      */
     delay: number;
 
@@ -567,7 +602,12 @@ export namespace IAutoMovieMotionHumanVariation {
      */
     skill: IAutoMovieMotionHumanSkill;
 
-    /** The factor on every spread, in (0, 1]. */
+    /**
+     * The factor on every spread, in (0, 1].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
+     */
     variation: number;
 
     /**

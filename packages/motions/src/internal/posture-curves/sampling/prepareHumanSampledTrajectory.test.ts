@@ -1,8 +1,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
 import { HUMAN_SAMPLED_GAP } from "./HUMAN_SAMPLED_GAP";
-import { prepareHumanSampledTrajectory } from "./prepareHumanSampledTrajectory";
+import { prepareHumanSampledTrajectory, prepareHumanSampledTrajectoryResult } from "./prepareHumanSampledTrajectory";
 
 /** A smooth two-component value. */
 function sample(t: number): number[] {
@@ -76,6 +78,29 @@ test("reads alike in any order and on a fresh preparation", () => {
     assert.deepEqual(again(t), expected.get(t));
     assert.deepEqual(first(t), expected.get(t));
   }
+});
+
+test("returns a refused intermediate sample before preparing later samples", () => {
+  const reads: number[] = [];
+  const result: ReturnType<typeof prepareHumanSampledTrajectoryResult> = prepareHumanSampledTrajectoryResult({
+    start: 0,
+    end: 1,
+    sample(t) {
+      reads.push(t);
+      return t > 0 && t < 0.2
+        ? refuseHumanMotion({
+            kind: "reach", axis: "surface", value: t,
+            reason: "the sample misses its support", fix: "move the receiving support",
+          }, t)
+        : { success: true, value: sample(t) };
+    },
+    tolerance: { kind: "absolute", absolute: 1e-4 },
+    step: 1e-3,
+  });
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.equal(finding.axis, "surface");
+  assert.equal(finding.location?.filmTime, reads.at(-1));
+  assert.equal(result.value, null);
 });
 
 /** `sin t` over [0, 2] to 1e-4, with forced knots. */

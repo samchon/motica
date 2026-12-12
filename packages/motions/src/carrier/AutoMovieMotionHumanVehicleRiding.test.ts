@@ -1,3 +1,15 @@
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
+  IAutoMovieRigidTransform,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -10,30 +22,21 @@ import {
   AutoMovieEngineTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionFrameTargetSite,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanPropReader,
-  IAutoMovieRigidTransform,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanVehicleRiding,
   AutoMovieMotionHumanVehicleRiding as Riding,
 } from "../index";
 
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { vehicleAdmissionContext } from "../internal/test/motions/fixtures/vehicleAdmissionContext";
 import { vehicleRiderFixture } from "../internal/test/motions/fixtures/vehicleRiderFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 const handlebars: AutoMovieMotionHumanVehicleRiding.IHandlebarRide = {
   site: site("saddle"),
@@ -58,37 +61,25 @@ test("names the occupied bar hand for either seated handlebar ride", () => {
   for (const [plan, side] of [
     [AutoMovieMotionHumanVehicleRiding.rideMotorcycle, "left"],
     [AutoMovieMotionHumanVehicleRiding.rideScooter, "right"],
-  ] as const)
-    assert.throws(
-      () => plan(vehicleAdmissionContext(handlebars, { [side]: "bag" })),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === `grips.${side}` &&
-        error.value === "bag",
-    );
+  ] as const) {
+    const finding = readMotionFinding(plan(vehicleAdmissionContext(handlebars, { [side]: "bag" })));
+    assert.deepEqual([finding?.kind, finding?.axis, finding?.value], ["affordance", `grips.${side}`, "bag"]);
+  }
 });
 
 test("admits the free hand on a one-handed ride even while the other holds a prop", () => {
-  assert.throws(
-    () => AutoMovieMotionHumanVehicleRiding.rideMechanicalBull(
+  const duration = readMotionFinding(
+    AutoMovieMotionHumanVehicleRiding.rideMechanicalBull(
       vehicleAdmissionContext({ ...bull, duration: 0 }, { left: "flag" }),
     ),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "duration",
   );
-  assert.throws(
-    () => AutoMovieMotionHumanVehicleRiding.rideMechanicalBull(
+  assert.deepEqual([duration?.kind, duration?.axis], ["parameter", "duration"]);
+  const occupied = readMotionFinding(
+    AutoMovieMotionHumanVehicleRiding.rideMechanicalBull(
       vehicleAdmissionContext(bull, { right: "flag" }),
     ),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "hand" &&
-      error.value === "flag",
   );
+  assert.deepEqual([occupied?.kind, occupied?.axis, occupied?.value], ["affordance", "hand", "flag"]);
 });
 
 /**
@@ -140,20 +131,20 @@ describe("riding rows", () => {
             },
     );
     const banking = motionActionContext(body, params, { ...seated, props });
-    const phases = AutoMovieMotionHumanPhases.sequence(banking, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "bank"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(banking, {
       phases: [{ name: "bank", length: 2, fixed: true }],
-    });
+    }));
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(banking, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(banking, {
         phases,
-        base: AutoMovieMotionHumanBase.ride(banking, {
+        base: requireMotionValue(AutoMovieMotionHumanBase.ride(banking, {
           phases,
           site: params.site,
           posture: "astride",
           feet: params.feet,
-        }),
+        })),
         parts: [],
-      });
+      }));
     checkContacts(
       plan,
       ["seat", "leftUpperLeg", "rightUpperLeg", "leftFoot", "rightFoot"],
@@ -236,9 +227,9 @@ describe("riding rows", () => {
       feet: { ...params.feet, left: params.grips.left },
     };
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         Riding.rideMotorcycle(motionActionContext(body, other, seated)),
-      )?.axis,
+      ).axis,
       "feet.left",
     );
     const left: string = params.feet.left.site;
@@ -249,7 +240,7 @@ describe("riding rows", () => {
     ]) {
       const bad = { ...carrier, points: { ...carrier.points, [left]: changed } };
       assert.equal(
-        captureRefusal(AutoMovieMotionHumanRefusal, () =>
+        readMotionFinding(
           Riding.rideMotorcycle(
             motionActionContext(body, params, {
               ...seated,
@@ -259,7 +250,7 @@ describe("riding rows", () => {
               ),
             }),
           ),
-        )?.kind,
+        ).kind,
         "reach",
       );
     }
@@ -276,7 +267,7 @@ describe("riding rows", () => {
             }
           : undefined,
     };
-    const dynamic = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const dynamic: ReturnType<typeof readMotionFinding> = readMotionFinding(
       Riding.rideMotorcycle(
         motionActionContext(body, params, {
           ...seated,
@@ -286,8 +277,8 @@ describe("riding rows", () => {
         }),
       ),
     );
-    assert.equal(dynamic?.kind, "affordance");
-    assert.equal(dynamic?.axis, "site");
+    assert.equal(dynamic.kind, "affordance");
+    assert.equal(dynamic.axis, "site");
   }
 
   /** Compare a named event with its authored instant. */
@@ -420,7 +411,7 @@ describe("riding rows", () => {
       props: runners,
     };
     const roller = motionActionContext(body, roll, rollerOptions);
-    const skate: IAutoMovieMotionHumanPrepared = Riding.rollerSkate(roller);
+    const skate: IAutoMovieMotionHumanPrepared = requireMotionValue(Riding.rollerSkate(roller));
     assert.ok(nclose(skate.end, 2, 1e-12));
     cue(skate, "push1", 0);
     cue(skate, "push2", 0.5);
@@ -453,11 +444,11 @@ describe("riding rows", () => {
     );
     assert.ok(vclose(skateAt(1.5).root, coast, 1e-10));
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         Riding.rollerSkate(
           motionActionContext(body, { ...roll, speed: 0.99 }, rollerOptions),
         ),
-      )?.axis,
+      ).axis,
       "on.speed",
     );
 
@@ -482,29 +473,29 @@ describe("riding rows", () => {
       [Riding.kitesurf, "barHeld"],
       [Riding.waterSki, "towHeld"],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = prepare(glide);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(glide));
       checkTravel(
         glide,
         plan,
         name,
         0.75,
-        prepare(motionActionContext(body, water, standing)),
+        requireMotionValue(prepare(motionActionContext(body, water, standing))),
       );
       checkContacts(plan, ["leftFoot", "rightFoot"], ["leftHand", "rightHand"]);
     }
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         Riding.waterSki(
           motionActionContext(body, water, {
             ...standing,
             holds: { left: "other" },
           }),
         ),
-      )?.axis,
+      ).axis,
       "grips.left",
     );
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         Riding.kitesurf(
           motionActionContext(
             body,
@@ -512,7 +503,7 @@ describe("riding rows", () => {
             standing,
           ),
         ),
-      )?.axis,
+      ).axis,
       "on.pull.newtons",
     );
 
@@ -528,13 +519,13 @@ describe("riding rows", () => {
     const carrier: Riding.ISeatRide = { site: seat.seat, duration: 2, share: 0 };
     const astride = ["seat", "leftUpperLeg", "rightUpperLeg"];
     const elephant = motionActionContext(body, carrier, seated);
-    const animal: IAutoMovieMotionHumanPrepared = Riding.rideElephant(elephant);
+    const animal: IAutoMovieMotionHumanPrepared = requireMotionValue(Riding.rideElephant(elephant));
     checkTravel(
       elephant,
       animal,
       "riding",
       0,
-      Riding.rideElephant(motionActionContext(body, carrier, seated)),
+      requireMotionValue(Riding.rideElephant(motionActionContext(body, carrier, seated))),
     );
     checkContacts(animal, astride, []);
 
@@ -546,13 +537,13 @@ describe("riding rows", () => {
       hand: "right",
     };
     const rodeo = motionActionContext(body, bullParams, seated);
-    const buck: IAutoMovieMotionHumanPrepared = Riding.rideMechanicalBull(rodeo);
+    const buck: IAutoMovieMotionHumanPrepared = requireMotionValue(Riding.rideMechanicalBull(rodeo));
     checkTravel(
       rodeo,
       buck,
       "handleHeld",
       0.75,
-      Riding.rideMechanicalBull(motionActionContext(body, bullParams, seated)),
+      requireMotionValue(Riding.rideMechanicalBull(motionActionContext(body, bullParams, seated))),
     );
     checkContacts(buck, astride, ["rightHand"]);
 
@@ -568,13 +559,13 @@ describe("riding rows", () => {
       [Riding.rideMotorcycle, [...astride, "leftFoot", "rightFoot"]],
       [Riding.rideScooter, ["seat", "leftFoot", "rightFoot"]],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = prepare(rider);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(rider));
       checkTravel(
         rider,
         plan,
         "barsHeld",
         0.75,
-        prepare(motionActionContext(body, bars, seated)),
+        requireMotionValue(prepare(motionActionContext(body, bars, seated))),
       );
       checkContacts(plan, supports, ["leftHand", "rightHand"]);
     }
@@ -589,13 +580,13 @@ describe("riding rows", () => {
     };
     const riderOnPedals = motionActionContext(body, pedalling, seated);
     const prop = riderOnPedals.prop("carrier");
-    const makeSite =
-      (name: string) =>
-      (film: number): IAutoMovieRigidTransform => {
+    const makeSite: NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]> =
+      (name: string): ((film: number) => IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError>) =>
+      (film: number): IAutoMovieResult.ISuccess<IAutoMovieRigidTransform, IAutoMovieMotionError> => {
         const t: number = film - vehicleRiderFixture.OFFSET;
         const point: IAutoMovieVector3 = prop.prop.points[name]!.point;
         const swing: number = Math.sin(2 * Math.PI * t) * 0.025;
-        return {
+        const value: IAutoMovieRigidTransform = {
           position: {
             ...point,
             y:
@@ -609,6 +600,7 @@ describe("riding rows", () => {
           },
           rotation,
         };
+        return { success: true, value };
       };
     const movingProp: IAutoMovieMotionHumanPropReader = {
       ...prop,
@@ -619,8 +611,8 @@ describe("riding rows", () => {
       prop: (subject: string): IAutoMovieMotionHumanPropReader =>
         subject === "carrier" ? movingProp : riderOnPedals.prop(subject),
     };
-    const pedals: IAutoMovieMotionHumanPrepared = Riding.unicycle(unicycle);
-    checkTravel(unicycle, pedals, "pedal", 0, Riding.unicycle(unicycle));
+    const pedals: IAutoMovieMotionHumanPrepared = requireMotionValue(Riding.unicycle(unicycle));
+    checkTravel(unicycle, pedals, "pedal", 0, requireMotionValue(Riding.unicycle(unicycle)));
     checkContacts(pedals, ["seat", "leftFoot", "rightFoot"], []);
     const read = vehicleRiderFixture.prepareRead(unicycle, pedals);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
@@ -645,14 +637,14 @@ describe("riding rows", () => {
       );
     }
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         Riding.unicycle(
           motionActionContext(body, pedalling, {
             ...seated,
             base: { kind: "standing" },
           }),
         ),
-      )?.axis,
+      ).axis,
       "base",
     );
   });

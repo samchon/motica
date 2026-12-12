@@ -1,13 +1,12 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanDrinkingArm,
-  IAutoMovieMotionHumanRefusal,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_TOUCH_ARM_REFERENCE_MARGIN } from "../HUMAN_TOUCH_ARM_REFERENCE_MARGIN";
 import { HUMAN_DRINKING_ARM_ABDUCTION } from "./HUMAN_DRINKING_ARM_ABDUCTION";
 import { HUMAN_DRINKING_ARM_FLEXION } from "./HUMAN_DRINKING_ARM_FLEXION";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The refusal of a vessel no candidate lets the arm drink with.
@@ -21,8 +20,8 @@ export function humanDrinkingArmRefused(
   side: AutoMovieHumanSide,
   sought: string,
   closest: IAutoMovieMotionHumanDrinkingArm.INearest | undefined,
-): IAutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+): ReturnType<typeof refuseHumanMotion> {
+  return refuseHumanMotion({
     kind: "reach",
     axis: "facing",
     value: side,

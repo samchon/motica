@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanFingerActs } from "../../handling/AutoMovieMotionHumanFingerActs";
@@ -11,6 +10,6 @@ import { placePiece } from "./placePiece";
  */
 export function fingerActsDealCard(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFingerActs.IPiecePlacement>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof placePiece> {
   return placePiece(context, "dealCard", "cardLanded", "cardDealt");
 }

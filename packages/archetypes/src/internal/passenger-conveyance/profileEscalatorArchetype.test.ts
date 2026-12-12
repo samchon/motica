@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { profileEscalatorArchetype } from "./profileEscalatorArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // The transition trigonometry and accumulated distances, in metres.
 const ROUNDING: number = 128 * Number.EPSILON;
@@ -17,12 +18,14 @@ const DIMENSIONS = {
 };
 
 test("supplies the rise the transitions miss with a 4 m inclined straight", (): void => {
-  const band = profileEscalatorArchetype({ dimensions: DIMENSIONS });
+  const band = requireArchetypeFixture(profileEscalatorArchetype({ dimensions: DIMENSIONS }));
   assert.ok(Math.abs(band.straight - 4) <= ROUNDING, `${band.straight}`);
   // Two 0.8 m combs, the two arcs' 5 pi / 6 m and the straight.
   assert.ok(Math.abs(band.length - (1.6 + (5 * Math.PI) / 6 + 4)) <= ROUNDING, `${band.length}`);
 });
 
 test("refuses a rise too small for both transitions", (): void => {
-  assert.throws(() => profileEscalatorArchetype({ dimensions: { ...DIMENSIONS, rise: 0.5 } }), Error);
+  const result = profileEscalatorArchetype({ dimensions: { ...DIMENSIONS, rise: 0.5 } });
+  assert.equal(result.success, false);
+  assert.equal(result.errors[0]?.axis, "rise");
 });

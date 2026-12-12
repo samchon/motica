@@ -20,7 +20,11 @@ export namespace IAutoMovieMotionHumanKickboxingRing {
     /** The centre on the floor, world metres. */
     centre: IAutoMovieVector3;
 
-    /** The side between the ropes, metres; positive. */
+    /**
+     * The side between the ropes, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     size: number;
 
     /** The heading of the ring's +Z side, degrees about +Y. */

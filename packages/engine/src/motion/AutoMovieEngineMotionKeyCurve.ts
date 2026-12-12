@@ -1,6 +1,6 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -10,7 +10,8 @@ import {
   prepareRotation as prepareRotationImplementation,
   prepareVector as prepareVectorImplementation,
 } from "../internal/keyframes/prepareMotionKeyCurve";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Prepare monotone scalar and vector key curves and spherical rotation curves.
@@ -291,20 +292,16 @@ export namespace AutoMovieEngineMotionKeyCurve {
   export function prepare(
     keys: readonly IKey[],
     options?: IOptions,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareImplementation(keys, options);
+  ): IAutoMovieResult<IPrepared, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareImplementation(keys, options));
   }
 
   /** Prepare vector playback on one clock and certify Euclidean speed. */
   export function prepareVector(
     keys: readonly IVectorKey[],
     options?: IPeakOptions,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPreparedVector>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareVectorImplementation(keys, options);
+  ): IAutoMovieResult<IPreparedVector, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareVectorImplementation(keys, options));
   }
 
   /**
@@ -317,9 +314,7 @@ export namespace AutoMovieEngineMotionKeyCurve {
    */
   export function prepareRotation(
     keys: readonly IRotationKey[],
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPreparedRotation>
-    | IAutoMovieEngineRefusal<"times" | "domain"> {
-    return prepareRotationImplementation(keys);
+  ): IAutoMovieResult<IPreparedRotation, IAutoMovieEngineKernelError<"times" | "domain">, null> {
+    return admitKernelResult(prepareRotationImplementation(keys));
   }
 }

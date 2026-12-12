@@ -29,7 +29,11 @@ export interface IAutoMovieAssetProvenance {
   /** Optional ordered transformations associated with the current bytes. */
   processing?: IAutoMovieAssetProcessingStep[];
 
-  /** Non-empty production usage ledger. */
+  /**
+   * Non-empty production usage ledger.
+   *
+   * @minItems 1
+   */
   uses: IAutoMovieAssetUse[];
 
   /**

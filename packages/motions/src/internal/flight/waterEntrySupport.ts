@@ -3,59 +3,59 @@ import {
   AutoMovieEngineQuaternion,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPerformanceAim,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /** The horizontal launch surface, frozen at action origin. */
 export function waterEntrySupport(
   context: IAutoMovieMotionHumanActionContext,
   support: IAutoMovieMotionHumanFlight.IWaterEntry["support"],
-): number {
-  if (support.kind === "ground") return support.height ?? 0;
-  let surface: IAutoMovieMotionHumanPerformanceAim.IResult;
-  try {
-    if (support.point === undefined) {
-      const frame: IAutoMovieRigidTransform = context
-        .prop(support.subject)
-        .frame(context.offset);
-      surface = {
-        point: frame.position,
-        normal: AutoMovieEngineQuaternion.rotateVector(frame.rotation, {
-          x: 0,
-          y: 1,
-          z: 0,
-        }),
-      };
-    } else
-      surface = context.prepareAim({
-        kind: "prop",
-        subject: support.subject,
-        point: support.point,
-      })(context.offset);
-  } catch {
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "affordance",
-      axis: "support",
-      value: support.point ?? support.subject,
-      reason: "the named launch support has no frame at the action's start",
-      fix: "declare a launch prop and its level bearing frame",
-    });
-  }
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  if (support.kind === "ground") return { success: true, value: support.height ?? 0 };
+  let admitted: IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
+  if (support.point === undefined) {
+    const frame: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+      AutoMovieMotionHumanFrame.prepareAt(context, {
+        target: { type: "root", entity: support.subject },
+      })(0);
+    admitted = frame.success ? { ...frame, value: {
+      point: frame.value.position,
+      normal: AutoMovieEngineQuaternion.rotateVector(frame.value.rotation, { x: 0, y: 1, z: 0 }),
+    } } : frame;
+  } else
+    admitted = context.prepareAim({
+      kind: "prop",
+      subject: support.subject,
+      point: support.point,
+    })(context.offset);
+  if (!admitted.success) return {
+    ...admitted,
+    errors: admitted.errors.map((finding: IAutoMovieMotionError): IAutoMovieMotionError =>
+      finding.kind === "affordance"
+        ? { ...finding, path: "support", axis: "support" }
+        : finding,
+    ),
+  };
+  const surface: IAutoMovieMotionHumanPerformanceAim.IResult = admitted.value;
   if (
     surface.normal.y <
     Math.cos((AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180)
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "base",
       axis: "support",
       value: surface.normal.y,
       reason: "a supported dive requires a level launch surface",
       fix: "use an upward-facing horizontal bearing frame",
-    });
-  return surface.point.y;
+    }, context.offset, surface.point), admitted);
+  return { ...admitted, value: surface.point.y };
 }

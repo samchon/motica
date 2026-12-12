@@ -39,9 +39,17 @@ export interface IAutoMovieAnalyticOvalCurve64 {
   /** Second declared unit axis of the owning transverse chart. */
   v: Readonly<AutoMovieVector3Tuple>;
 
-  /** Positive ellipse semiaxis length along u, millimetres. */
+  /**
+   * Positive ellipse semiaxis length along u, millimetres.
+   *
+   * @exclusiveMinimum 0
+   */
   radiusU: number;
 
-  /** Positive ellipse semiaxis length along v, millimetres. */
+  /**
+   * Positive ellipse semiaxis length along v, millimetres.
+   *
+   * @exclusiveMinimum 0
+   */
   radiusV: number;
 }

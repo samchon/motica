@@ -52,7 +52,7 @@ describe("AutoMovieEngineMotionFrame.attach", (): void => {
         { frame: (t) => frame(-t), weight: (t) => t <= 1 ? Math.max(0, t) : 0 },
       ],
     });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     for (const t of [1, 0.51, 0.5, 0.49, 0, 0.5])
       if (!nclose(result.value.transform(t).position.x, 3 + t - 2 * t * t))
         throw new Error("Weighted parent displacement differs from its ramp.");
@@ -72,7 +72,7 @@ describe("AutoMovieEngineMotionFrame.attach", (): void => {
         },
       ],
     });
-    if (!turning.success) throw new Error(turning.fix);
+    if (!turning.success) throw new Error(turning.errors[0]!.fix);
     const rigid = turning.value.transform(1);
     if (!nclose(rigid.position.x, 0) || !nclose(rigid.position.y, 2))
       throw new Error("The parent quarter-turn must rotate the local offset.");
@@ -119,7 +119,7 @@ describe("AutoMovieEngineMotionFrame.attach", (): void => {
               },
             ],
           });
-        if (!prepared.success) throw new Error(prepared.fix);
+        if (!prepared.success) throw new Error(prepared.errors[0]!.fix);
         for (const t of [1, 0.25, 0.75, 0.25]) {
           const sample = prepared.value.sample(t);
           const shorter: number = angle < 180 ? angle : angle - 360;
@@ -154,7 +154,7 @@ describe("AutoMovieEngineMotionFrame.attach", (): void => {
           { frame: () => half, offset: fixed, weight: (t: number): number => t },
         ],
       });
-    if (!orthogonal.success) throw new Error(orthogonal.fix);
+    if (!orthogonal.success) throw new Error(orthogonal.errors[0]!.fix);
     const at = orthogonal.value.transform;
     const tie = at(0.5).rotation;
     assert.ok(

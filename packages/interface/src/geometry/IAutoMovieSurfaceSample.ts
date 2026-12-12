@@ -105,6 +105,9 @@ export namespace IAutoMovieSurfaceSample {
     /**
      * Curve share in [0,1], used consistently for point and blended normal
      * queries.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     t: number;
   }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { throwsError } from "@automovie/config";
-import type { AutoMovieInterpolation, AutoMovieViolationKind, IAutoMovieBeatEndActorState, IAutoMovieBeatEndState, IAutoMovieChannel, IAutoMovieClip, IAutoMovieConstraintViolation, IAutoMovieKeyframe, IAutoMovieMotion, IAutoMovieMountBinding, IAutoMovieNodeChannel, IAutoMovieTrack, IAutoMovieValidation, IAutoMovieVector3 } from "@automovie/interface";
+import type { AutoMovieInterpolation, AutoMovieViolationKind, IAutoMovieBeatEndActorState, IAutoMovieBeatEndState, IAutoMovieChannel, IAutoMovieClip, IAutoMovieConstraintViolation, IAutoMovieKeyframe, IAutoMovieMotion, IAutoMovieMountBinding, IAutoMovieNodeChannel, IAutoMovieTrack, IAutoMovieConstraintValidation, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { createSkeleton } from "../internal/test/archetypes/createSkeleton";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
@@ -319,7 +319,7 @@ describe("AutoMovieEngineMotionValidation.validateContinuity", (): void => {
       previous: IAutoMovieBeatEndActorState,
       opening: IAutoMovieBeatEndActorState,
       options: { positionTolerance?: number; facingToleranceDeg?: number } = {},
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return AutoMovieEngineMotionValidation.validateContinuity({
         previous: state(previous),
         opening: state(opening),
@@ -331,7 +331,7 @@ describe("AutoMovieEngineMotionValidation.validateContinuity", (): void => {
     assert.deepEqual(compare(
         actor("rider", 2, forward, saddle),
         actor("rider", 2, forward, saddle),
-      ), { success: true }, "clean");
+      ), { success: true, value: null }, "clean");
 
     // 2.
     const base: string = "$input.opening.actors";
@@ -368,7 +368,7 @@ describe("AutoMovieEngineMotionValidation.validateContinuity", (): void => {
         `${base}[node=rider].mount`,
       ],
       ["missing", compare(actor("hero"), actor("extra")), base],
-    ] satisfies [string, IAutoMovieValidation, string][])
+    ] satisfies [string, IAutoMovieConstraintValidation, string][])
       assert.ok(validationHasWarning(label, result, "physics", path), label);
 
     // 3.
@@ -420,7 +420,7 @@ describe("AutoMovieEngineMotionValidation.validateMotion", (): void => {
   test("validateMotion admits a clip on its rig and names the clock, easing, identity or key content that fails", (): void => {
     const motion: IAutoMovieMotion = createValidMotion();
     const skeleton = createSkeleton();
-    function validate(change: Partial<IAutoMovieMotion>): IAutoMovieValidation {
+    function validate(change: Partial<IAutoMovieMotion>): IAutoMovieConstraintValidation {
       return AutoMovieEngineMotionValidation.validateMotion({
         skeleton,
         motion: { ...motion, ...change },
@@ -432,7 +432,7 @@ describe("AutoMovieEngineMotionValidation.validateMotion", (): void => {
       kind: AutoMovieViolationKind,
       path: string,
     ): void {
-      const result: IAutoMovieValidation = validate(change);
+      const result: IAutoMovieConstraintValidation = validate(change);
       assert.ok(!result.success && hasViolation(result, kind, path), label);
     }
     function clock(duration: number, times: number[]): Partial<IAutoMovieMotion> {

@@ -49,18 +49,26 @@ export namespace IAutoMovieSteerCrowd {
 
   /** Added acceleration for overlapping discs or obstacle footprints. */
   export interface IPanic {
-    /** Nonnegative outward acceleration per metre of overlap, in s^-2. */
+    /**
+     * Nonnegative outward acceleration per metre of overlap, in s^-2.
+     *
+     * @minimum 0
+     */
     body: number;
 
     /**
      * Nonnegative damping of relative tangential velocity per metre of
      * overlap, in (m s)^-1. For obstacles, velocity is their planar translation.
+     *
+     * @minimum 0
      */
     friction: number;
 
     /**
      * Positive desired speed in metres per second while active. Each agent's
      * existing cap still applies to its position rate.
+     *
+     * @exclusiveMinimum 0
      */
     speed: number;
 
@@ -76,11 +84,15 @@ export namespace IAutoMovieSteerCrowd {
     /**
      * Positive finite response time in seconds for desired-velocity relaxation;
      * defaults to 0.5 seconds when law is absent. Not range-checked here.
+     *
+     * @exclusiveMinimum 0
      */
     relaxation: number;
     /**
      * Positive finite anticipation horizon in seconds for avoidance; defaults
      * to 3 seconds when law is absent. Not range-checked here.
+     *
+     * @exclusiveMinimum 0
      */
     horizon: number;
   };
@@ -96,5 +108,11 @@ export namespace IAutoMovieSteerCrowd {
      * globally sorted by onset.
      */
     contacts: readonly IAutoMovieCrowdAgent.IContact[];
+
+    /**
+     * Last integrated knot before the earliest recorded persistent overlap.
+     * Null when the overlap starts at the opening knot.
+     */
+    overlapPrefixEnd?: number | null;
   }
 }

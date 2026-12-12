@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanBalance } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanBalance, IAutoMovieResult } from "@automovie/interface";
 
 import { HumanPhysicsInvalid } from "../HumanPhysicsInvalid";
 import { HumanPhysicsMissing } from "../HumanPhysicsMissing";
@@ -30,9 +30,9 @@ import type { Shift as HumanPhysicsShift } from "../human-physics/Shift";
  * When a part or bound is missing, or a supplied term
  * is outside its domain.
  */
-export function shift(params?: IHumanPhysicsBalanced, law?: IHumanPhysicsLaw): HumanPhysicsShift {
+export function shift(params?: IHumanPhysicsBalanced, law?: IHumanPhysicsLaw): IAutoMovieResult<HumanPhysicsShift, IAutoMovieMotionError, null> {
   const given: IAutoMovieMotionHumanBalance | undefined = params?.balance;
-  if (given === undefined) return null;
+  if (given === undefined) return { success: true, value: null };
   const recommended: IAutoMovieMotionHumanBalance = law?.balance ?? {};
   const by: IAutoMovieMotionHumanBalance.Part | undefined =
     given.by ?? recommended.by;
@@ -43,22 +43,17 @@ export function shift(params?: IHumanPhysicsBalanced, law?: IHumanPhysicsLaw): H
     given.to ?? recommended.to;
   const ramp: IAutoMovieMotionHumanBalance.IRamp = given.ramp ??
     recommended.ramp ?? { in: 0, out: 0 };
-  if (by === undefined) throw HumanPhysicsMissing("by");
-  if (from === undefined) throw HumanPhysicsMissing("from");
-  if (to === undefined) throw HumanPhysicsMissing("to");
+  const errors: IAutoMovieMotionError[] = [];
+  if (by === undefined) errors.push(HumanPhysicsMissing("by"));
+  if (from === undefined) errors.push(HumanPhysicsMissing("from"));
+  if (to === undefined) errors.push(HumanPhysicsMissing("to"));
   if (weight < 0 || weight > 1)
-    throw HumanPhysicsInvalid("weight", weight, "give a weight from 0 to 1");
+    errors.push(HumanPhysicsInvalid("weight", weight, "give a weight from 0 to 1"));
   if (ramp.in < 0)
-    throw HumanPhysicsInvalid(
-      "ramp.in",
-      ramp.in,
-      "give a nonnegative duration in seconds",
-    );
+    errors.push(HumanPhysicsInvalid("ramp.in", ramp.in, "give a nonnegative duration in seconds"));
   if (ramp.out < 0)
-    throw HumanPhysicsInvalid(
-      "ramp.out",
-      ramp.out,
-      "give a nonnegative duration in seconds",
-    );
-  return { by, weight, from: { ...from }, to: { ...to }, ramp: { ...ramp } };
+    errors.push(HumanPhysicsInvalid("ramp.out", ramp.out, "give a nonnegative duration in seconds"));
+  if (by === undefined || from === undefined || to === undefined || errors.length !== 0)
+    return { success: false, value: null, errors };
+  return { success: true, value: { by, weight, from: { ...from }, to: { ...to }, ramp: { ...ramp } } };
 }

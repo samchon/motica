@@ -1,4 +1,4 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { AutoMovieEnginePhysicalProjectile } from "../../physics/AutoMovieEnginePhysicalProjectile";
 
 export function refusePlaneContact(
@@ -6,6 +6,6 @@ export function refusePlaneContact(
   axis: string,
   value: number,
   fix: string,
-): IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProjectile.PlaneContactRefusal> {
+): IKernelRefusal<AutoMovieEnginePhysicalProjectile.PlaneContactRefusal> {
   return { success: false, type, axis, value, feasible: null, fix };
 }

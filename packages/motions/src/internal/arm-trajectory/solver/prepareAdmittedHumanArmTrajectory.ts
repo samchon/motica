@@ -44,6 +44,7 @@ import { prepareLaidHumanArmTrajectory } from "./prepareLaidHumanArmTrajectory";
  * `HumanArmTrajectoryModel.ENVELOPE`, whether or not the span stretches.
  * Parameter inheritedPace: The original action's speed bound in metres per second
  * by time, retained on another contact branch.
+ * Parameter contextOf: The prepared geometry for this body's canonical arm group.
  * Returns: The trajectory's readers, its admission with the refusing term, and
  * its reading; a trajectory not admitted is `solve`'s seed.
  */
@@ -52,22 +53,24 @@ export function prepareAdmittedHumanArmTrajectory(
   held: IHumanArmTrajectoryHeldWaypoints,
   tempo: number = 1,
   inheritedPace?: IHumanArmTrajectoryModelContext["speed"],
+  contextOf?: ReturnType<typeof prepareHumanArmTrajectoryContext>,
 ): IAdmittedHumanArmTrajectory {
   // Read in the mirror image when the first arm is the left, as `solve`
   // reads it, so a trajectory and its mirror are admitted alike to the bit;
   // clinical triples read the same on either side.
-  const read: IHumanArmTrajectoryProblem = isHumanArmMirrorLeftFirst(problem)
+  const mirrored: boolean = isHumanArmMirrorLeftFirst(problem);
+  const read: IHumanArmTrajectoryProblem = mirrored
     ? mirrorHumanArmTrajectory(problem)
     : problem;
   const of: ReturnType<typeof prepareHumanArmTrajectoryContext> =
-    prepareHumanArmTrajectoryContext(
+    contextOf ?? prepareHumanArmTrajectoryContext(
       read.body,
       read.arms.map(
         (arm: IHumanArmTrajectoryArm): AutoMovieHumanSide => arm.side,
       ),
     );
   return prepareLaidHumanArmTrajectory(
-    { problem: read, of, context: of(read) },
+    { problem: read, of, context: of(read), ...(mirrored ? { mirrored: true } : {}) },
     held,
     tempo,
     inheritedPace,

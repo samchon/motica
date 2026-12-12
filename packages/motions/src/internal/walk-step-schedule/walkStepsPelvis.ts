@@ -5,6 +5,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { humanFootPitch } from "../foot-support/humanFootPitch";
 import { WALK_STEP_FOOT_PUSH } from "../locomotion/WALK_STEP_FOOT_PUSH";
 import { prepareWalkRoot } from "../locomotion/prepareWalkRoot";
 import { prepareHumanTrunkPosePivot } from "../trunk-pose/prepareHumanTrunkPosePivot";
@@ -42,6 +43,7 @@ export function walkStepsPelvis(
     facing,
     inPlace,
     raised,
+    forefoot,
     steps,
     doubleFlight,
     extra,
@@ -108,6 +110,8 @@ export function walkStepsPelvis(
       inPlace,
       flying(side),
       landing,
+      forefoot,
+      forefoot ? Math.max(0, -humanFootPitch(input.entry.feet[side].rotation)) : 0,
     );
   }
   const leftFoot: (t: number) => IWalkStepFootScheduled =
@@ -160,14 +164,14 @@ export function walkStepsPelvis(
           heading:
             facing === undefined
               ? along$
-              : (_s: number, point: IAutoMovieVector3): number =>
-                  faced$(point),
+              : (_s: number, point: IAutoMovieVector3, time: number): number =>
+                  faced$(point, time),
         });
 
   // Each foot's rocker hand-overs, the knots its stance pitch is solved at.
   const rockers: Record<AutoMovieHumanSide, number[]> = {
-    left: walkStepFootRockers(left, typical, raised, inPlace, landing),
-    right: walkStepFootRockers(right, typical, raised, inPlace, landing),
+    left: walkStepFootRockers(left, typical, raised, inPlace, landing, forefoot),
+    right: walkStepFootRockers(right, typical, raised, inPlace, landing, forefoot),
   };
   return { firstLeft, own: { left, right }, foot, root, amount, rockers };
 }

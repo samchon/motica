@@ -5,16 +5,18 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanMountRiderClosed } from "../mount-transfers/prepareHumanMountRiderClosed";
 import type { IHumanRideHandsMaterialGrip } from "./IHumanRideHandsMaterialGrip";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Close each holding hand's fingers once on the support's own colliders where
@@ -46,7 +48,8 @@ export function closeRideHandGrips(
   ids: Partial<Record<AutoMovieHumanSide, string>>,
   affordances: Partial<Record<AutoMovieHumanSide, IAutoMovieAffordance>>,
   origin: IAutoMovieRigidTransform,
-): Partial<Record<AutoMovieHumanSide, IAutoMovieMotionHumanPosture["joints"]>> {
+  filmTime: number,
+): IAutoMovieResult<Partial<Record<AutoMovieHumanSide, IAutoMovieMotionHumanPosture["joints"]>>, IAutoMovieMotionError, null> {
   const closures: Partial<
     Record<AutoMovieHumanSide, IAutoMovieMotionHumanPosture["joints"]>
   > = {};
@@ -55,14 +58,14 @@ export function closeRideHandGrips(
     const grip: IHumanRideHandsMaterialGrip | undefined = grips[side];
     if (id === undefined || grip === undefined) continue;
     if ((support.prop.shapes ?? []).length === 0)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "affordance",
         axis: "hands",
         value: id,
         feasible: null,
         reason: `${on} declares no colliders; a hand that holds closes its fingers on them`,
         fix: "give the support the shapes the fingers close on, or leave the hands free",
-      });
+      }, filmTime, grip.point);
     const handle: IAutoMovieAffordance | undefined = affordances[side];
     let closureGrip: IHumanRideHandsMaterialGrip = grip;
     if (
@@ -93,5 +96,5 @@ export function closeRideHandGrips(
     if (side === "left") closures.left = closed;
     else closures.right = closed;
   }
-  return closures;
+  return { success: true, value: closures };
 }

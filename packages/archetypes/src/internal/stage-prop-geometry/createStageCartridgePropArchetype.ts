@@ -9,7 +9,7 @@ import { buildStageTokenConstruction } from "./buildStageTokenConstruction";
 export function createStageCartridgePropArchetype(
   params: AutoMovieArchetypeStageCartridgeProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageCartridgeProp.Affordance,
   AutoMovieArchetypeStageCartridgeProp.Dimension
 > {

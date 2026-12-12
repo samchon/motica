@@ -1,10 +1,13 @@
 import type {
   IAutoMovieMotionCycle,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionPhasesCycleSpan,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The cycle a span reads, refused as `participant` when the context reads no
@@ -20,9 +23,9 @@ export function readPhaseCycle(
   context: IAutoMovieMotionHumanActionContext,
   axis: string,
   span: IAutoMovieMotionPhasesCycleSpan,
-): IAutoMovieMotionCycle {
+): IAutoMovieResult<IAutoMovieMotionCycle, IAutoMovieMotionError, null> {
   if (span.end <= span.start)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: `${axis}.end`,
       value: span.end,
@@ -36,11 +39,13 @@ export function readPhaseCycle(
       reason: `the span closes at share ${span.end}, not after it opens at ${span.start}`,
       fix: "close the span at a cycle share above the one it opens at",
     });
-  const found: IAutoMovieMotionCycle | undefined = context
-    .entity?.(span.entity)
-    .cycle(span.cycle);
-  if (found === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+  const found: IAutoMovieResult<IAutoMovieMotionCycle | undefined, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): IAutoMovieMotionCycle | undefined =>
+      context.entity?.(span.entity).cycle(span.cycle),
+    );
+  if (!found.success) return found;
+  if (found.value === undefined)
+    return refuseHumanMotion({
       kind: "participant",
       axis,
       value: span,
@@ -50,5 +55,5 @@ export function readPhaseCycle(
           : `"${span.entity}" publishes no cycle "${span.cycle}"`,
       fix: "give the phase in seconds, or perform it beside an entity that publishes the cycle",
     });
-  return found;
+  return { ...found, value: found.value };
 }

@@ -35,18 +35,29 @@ export interface IAutoMovieMaterialSubstance {
   /** Bulk density in kg/m³, strictly above zero, or `null` when unmeasured. */
   density: number | null;
 
-  /** Thermal conductivity in W/(m·K), non-negative, or `null`. */
+  /**
+   * Thermal conductivity in W/(m·K), non-negative, or `null`.
+   *
+   * @minimum 0
+   */
   thermalConductivity: number | null;
 
   /** Specific heat capacity in J/(kg·K), strictly above zero, or `null`. */
   specificHeat: number | null;
 
-  /** Fractional sound absorption in `[0, 1]`, or `null`. */
+  /**
+   * Fractional sound absorption in `[0, 1]`, or `null`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   soundAbsorption: number | null;
 
   /**
    * Dimensionless water-vapour resistance factor (µ), at least `1`, or `null`.
    * `1` is still air; a vapour barrier is in the tens of thousands.
+   *
+   * @minimum 1
    */
   vapourResistance: number | null;
 

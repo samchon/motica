@@ -3,15 +3,16 @@ import { describe, test } from "vitest";
 import type { AutoMovieArchetypeEquineScramble } from "../../animals/AutoMovieArchetypeEquineScramble";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import { admitEquineScrambleArchetype } from "./admitEquineScrambleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("admitEquineScrambleArchetype", (): void => {
   // Up 3 m over 4 m (grade 0.75), then a 6 m run-out over the top edge.
   const face: AutoMovieArchetypeQuadruped.IRideLeg = { kind: "straight", length: 4, rise: 3 };
   const legs: AutoMovieArchetypeQuadruped.IRideLeg[] = [face, { kind: "straight", length: 6 }];
-  const plan = planArchetypeTrajectoryLegs("horse", {
+  const plan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
     start: { x: 0, z: 0, heading: 0 },
     startSpeed: 0,
     cruise: 1,
@@ -19,7 +20,7 @@ describe("admitEquineScrambleArchetype", (): void => {
     acceleration: 1,
     deceleration: 1,
     legs,
-  });
+  }));
   const footing: AutoMovieArchetypeQuadrupedFooting.IScene = {
     planes: [{ id: "face", origin: { x: 0, y: 0, z: 0 }, x: [-5, 5], z: [-5, 20], slope: { x: 0, z: 0.75 } }],
   };
@@ -52,12 +53,12 @@ describe("admitEquineScrambleArchetype", (): void => {
       "footing" in overrides ? overrides.footing : footing,
       overrides.reach ?? reach,
     );
-  const refused = (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "legs[0].equineFootwork";
+  const refused = { axis: "legs[0].equineFootwork" };
 
   test("spans the face's leg and bounds it in whole strides from its start to its end", (): void => {
     const span = plan.legSpans[0];
     assert.ok(span !== undefined);
-    const window = admit({});
+    const window = requireArchetypeFixture(admit({}));
     assert.equal(window.from, plan.when(span.from));
     assert.equal(window.to, plan.when(span.from + span.span));
     assert.ok(window.entry === 0.5 && window.exit === 0.5);
@@ -69,33 +70,30 @@ describe("admitEquineScrambleArchetype", (): void => {
   });
 
   test("places the body on the plan's own placement", (): void => {
-    const window = admit({});
+    const window = requireArchetypeFixture(admit({}));
     const t: number = (window.from + window.to) / 2;
     assert.deepEqual(window.place(t), plan.at(t).placement);
   });
 
   test("refuses a face that is not a straight forward climb, or has no footing or run-out", (): void => {
-    assert.throws((): unknown => admit({ leg: { kind: "straight", length: 4, rise: -3 } }), refused);
-    assert.throws((): unknown => admit({ leg: { kind: "straight", length: 4 } }), refused);
-    assert.throws((): unknown => admit({ leg: { kind: "straight", length: 4, rise: 3, reverse: true } }), refused);
-    assert.throws((): unknown => admit({ footing: undefined }), refused);
-    assert.throws(
-      (): unknown => admit({ index: 1 }),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "legs[1].equineFootwork",
-    );
+    assertArchetypeRefused(admit({ leg: { kind: "straight", length: 4, rise: -3 } }), refused);
+    assertArchetypeRefused(admit({ leg: { kind: "straight", length: 4 } }), refused);
+    assertArchetypeRefused(admit({ leg: { kind: "straight", length: 4, rise: 3, reverse: true } }), refused);
+    assertArchetypeRefused(admit({ footing: undefined }), refused);
+    assertArchetypeRefused(admit({ index: 1 }), { axis: "legs[1].equineFootwork" });
   });
 
   test("refuses a face its friction holds, one steeper than a scramble, and bounds or blends that do not fit", (): void => {
-    assert.throws((): unknown => admit({ scramble: { ...scramble, friction: 0.75 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, friction: -0.1 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, source: "" } }), refused);
-    assert.throws((): unknown => admit({ leg: { kind: "straight", length: 2, rise: 3 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, bound: 0 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, bound: 5 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, friction: 0.75 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, friction: -0.1 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, source: "" } }), refused);
+    assertArchetypeRefused(admit({ leg: { kind: "straight", length: 2, rise: 3 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, bound: 0 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, bound: 5 } }), refused);
     // A 1 m fore reaches 0.5 m, short of a 0.75 m bound.
-    assert.throws((): unknown => admit({ reach: 1 }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, entry: 0 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, exit: 0 } }), refused);
-    assert.throws((): unknown => admit({ scramble: { ...scramble, entry: 50, exit: 50 } }), refused);
+    assertArchetypeRefused(admit({ reach: 1 }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, entry: 0 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, exit: 0 } }), refused);
+    assertArchetypeRefused(admit({ scramble: { ...scramble, entry: 50, exit: 50 } }), refused);
   });
 });

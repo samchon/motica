@@ -8,7 +8,8 @@ import { roll } from "./roll";
 describe("roll", () => {
   test("binds the rolling ball to the entity on the film clock, cueing rolling then rest", () => {
     const result = roll({ entity: ENTITY, motion: MOTION });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
+    assert.ok(result.value !== null);
     const plan: IAutoMovieMotionEntityPlan<"body"> = result.value;
     assert.equal(plan.entity, ENTITY);
     assert.equal(plan.start, 4);
@@ -26,7 +27,9 @@ describe("roll", () => {
   test("passes the kernel's refusal of a centre off the surface through", () => {
     const result = roll({ entity: ENTITY, motion: { ...MOTION, from: { ...MOTION.from, position: { x: 0, y: 0.252, z: 0 } } } });
     assert.equal(result.success, false);
-    if (!result.success) assert.equal(result.type, "apart");
+    const error: (typeof result.errors)[number] = result.errors[0]!;
+    assert.ok("cause" in error);
+    assert.equal(error.cause, "apart");
   });
 });
 

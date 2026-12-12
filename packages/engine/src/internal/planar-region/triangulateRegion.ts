@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieProfilePoint,
   IAutoMovieRegionTriangulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { canonicalRegion } from "./canonicalRegion";
@@ -16,15 +18,19 @@ import { trianglesOf } from "./trianglesOf";
  * Parameter holes: Voids inside the outer boundary.
  * Parameter label: Name of the region in diagnostics.
  * Returns: The canonical layout with its counter-clockwise triangles.
- * Error with the first ring diagnostic, or when floating-point search
- * finds no hole bridge or ear.
+ * Returns the first invalid-ring finding. Throws if numerical search finds
+ * no hole bridge or ear in an admitted region.
  */
 export function triangulateRegion(
   outer: readonly IAutoMovieProfilePoint[],
   holes: ReadonlyArray<readonly IAutoMovieProfilePoint[]>,
   label: string,
-): IAutoMovieRegionTriangulation {
-  const region: Omit<IAutoMovieRegionTriangulation, "triangles"> =
-    canonicalRegion(outer, holes, label);
-  return { ...region, triangles: trianglesOf(region.points, region.rings) };
+): IAutoMovieResult<IAutoMovieRegionTriangulation, IAutoMovieGeometryError, null> {
+  const admitted = canonicalRegion(outer, holes, label);
+  if (!admitted.success) return admitted;
+  const region = admitted.value;
+  return {
+    success: true,
+    value: { ...region, triangles: trianglesOf(region.points, region.rings) },
+  };
 }

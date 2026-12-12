@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanTouch } from "../../touch/AutoMovieMotionHumanTouch";
@@ -17,7 +16,7 @@ export function humanSocialFirmPress(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconParams["social"]["firmPress"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanTouch.touch> {
   return AutoMovieMotionHumanTouch.touch({
     ...context,
     params: { ...context.params, ...HUMAN_TOUCH_SOCIAL_FIRM_PRESS },

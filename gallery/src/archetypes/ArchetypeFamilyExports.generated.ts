@@ -25,8 +25,10 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeCigarette",
     "AutoMovieArchetypeCleaning",
     "AutoMovieArchetypeClipboard",
+    "AutoMovieArchetypeCloth",
     "AutoMovieArchetypeComb",
     "AutoMovieArchetypeCookingPot",
+    "AutoMovieArchetypeCord",
     "AutoMovieArchetypeCraftTool",
     "AutoMovieArchetypeCrutch",
     "AutoMovieArchetypeCyclingHelmet",
@@ -49,11 +51,13 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeGamingChip",
     "AutoMovieArchetypeHammer",
     "AutoMovieArchetypeHandSaw",
+    "AutoMovieArchetypeHandcuffs",
     "AutoMovieArchetypeHat",
     "AutoMovieArchetypeHoseLine",
     "AutoMovieArchetypeInfant",
     "AutoMovieArchetypeInfusionStand",
     "AutoMovieArchetypeKeyboard",
+    "AutoMovieArchetypeLaceUpShoe",
     "AutoMovieArchetypeLadle",
     "AutoMovieArchetypeLantern",
     "AutoMovieArchetypeLaptop",
@@ -218,6 +222,7 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeWindow",
   ],
   vehicles: [
+    "AutoMovieArchetypeAircraft",
     "AutoMovieArchetypeBicycle",
     "AutoMovieArchetypeBoat",
     "AutoMovieArchetypeCanoe",
@@ -230,6 +235,7 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeDinghy",
     "AutoMovieArchetypeDoubleScull",
     "AutoMovieArchetypeDragged",
+    "AutoMovieArchetypeHelicopter",
     "AutoMovieArchetypeHorseCart",
     "AutoMovieArchetypeKayak",
     "AutoMovieArchetypeKayakPaddle",
@@ -246,10 +252,12 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeTowedCartDriver",
     "AutoMovieArchetypeTransitBus",
     "AutoMovieArchetypeWagon",
+    "AutoMovieArchetypeWheelService",
     "AutoMovieArchetypeWheelbarrow",
     "AutoMovieArchetypeWheelchair",
   ],
   animals: [
+    "AutoMovieArchetypeBird",
     "AutoMovieArchetypeCamel",
     "AutoMovieArchetypeCanineAttention",
     "AutoMovieArchetypeCat",
@@ -290,12 +298,14 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeEquineTeam",
     "AutoMovieArchetypeEquineTeamPlan",
     "AutoMovieArchetypeEquineTie",
+    "AutoMovieArchetypeFish",
     "AutoMovieArchetypeFoal",
     "AutoMovieArchetypeGroomingBrush",
     "AutoMovieArchetypeHalter",
     "AutoMovieArchetypeHobble",
     "AutoMovieArchetypeHorse",
     "AutoMovieArchetypeHorseRide",
+    "AutoMovieArchetypeInsect",
     "AutoMovieArchetypeLungeWhip",
     "AutoMovieArchetypeMule",
     "AutoMovieArchetypeOx",
@@ -318,6 +328,7 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeQuadrupedRest",
     "AutoMovieArchetypeQuadrupedRestPlan",
     "AutoMovieArchetypeQuadrupedSkeleton",
+    "AutoMovieArchetypeSnake",
   ],
   weapons: [
     "AutoMovieArchetypeArmour",
@@ -407,10 +418,12 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
     "AutoMovieArchetypeGlove",
     "AutoMovieArchetypeGoal",
     "AutoMovieArchetypeGolfClub",
+    "AutoMovieArchetypeGolfTee",
     "AutoMovieArchetypeHammerThrow",
     "AutoMovieArchetypeHighJump",
     "AutoMovieArchetypeHurdle",
     "AutoMovieArchetypeIceHockeyStick",
+    "AutoMovieArchetypeIcePatch",
     "AutoMovieArchetypeIceSkate",
     "AutoMovieArchetypeJavelin",
     "AutoMovieArchetypeJumpPit",
@@ -461,8 +474,1155 @@ export const ARCHETYPE_FAMILY_EXPORTS = {
   ],
   nature: [
     "AutoMovieArchetypeFireRing",
+    "AutoMovieArchetypeFlower",
+    "AutoMovieArchetypeGrass",
     "AutoMovieArchetypeRock",
+    "AutoMovieArchetypeShrub",
     "AutoMovieArchetypeTent",
     "AutoMovieArchetypeTree",
+  ],
+} as const;
+
+/** Public construction methods with a typed result. */
+export const ARCHETYPE_VALIDATING_FACTORIES = {
+  AutoMovieArchetypeAircraft: [
+    "create",
+  ],
+  AutoMovieArchetypeAppliance: [
+    "create",
+  ],
+  AutoMovieArchetypeArmour: [
+    "create",
+  ],
+  AutoMovieArchetypeAshtray: [
+    "create",
+  ],
+  AutoMovieArchetypeAtm: [
+    "create",
+  ],
+  AutoMovieArchetypeAxillaryCrutch: [
+    "create",
+  ],
+  AutoMovieArchetypeBag: [
+    "create",
+  ],
+  AutoMovieArchetypeBalanceBeam: [
+    "create",
+  ],
+  AutoMovieArchetypeBalancePole: [
+    "create",
+  ],
+  AutoMovieArchetypeBall: [
+    "create",
+  ],
+  AutoMovieArchetypeBar: [
+    "create",
+  ],
+  AutoMovieArchetypeBarbell: [
+    "create",
+  ],
+  AutoMovieArchetypeBarrel: [
+    "create",
+  ],
+  AutoMovieArchetypeBaseballBat: [
+    "create",
+  ],
+  AutoMovieArchetypeBasketballHoop: [
+    "create",
+  ],
+  AutoMovieArchetypeBathtub: [
+    "create",
+  ],
+  AutoMovieArchetypeBed: [
+    "create",
+  ],
+  AutoMovieArchetypeBeerTap: [
+    "create",
+  ],
+  AutoMovieArchetypeBellFrame: [
+    "create",
+  ],
+  AutoMovieArchetypeBench: [
+    "create",
+  ],
+  AutoMovieArchetypeBicycle: [
+    "create",
+  ],
+  AutoMovieArchetypeBin: [
+    "create",
+  ],
+  AutoMovieArchetypeBird: [
+    "create",
+  ],
+  AutoMovieArchetypeBoard: [
+    "create",
+  ],
+  AutoMovieArchetypeBoat: [
+    "create",
+  ],
+  AutoMovieArchetypeBollard: [
+    "create",
+  ],
+  AutoMovieArchetypeBook: [
+    "create",
+  ],
+  AutoMovieArchetypeBookcase: [
+    "create",
+  ],
+  AutoMovieArchetypeBow: [
+    "create",
+  ],
+  AutoMovieArchetypeBowl: [
+    "create",
+  ],
+  AutoMovieArchetypeBowlingLane: [
+    "create",
+  ],
+  AutoMovieArchetypeBowlingPin: [
+    "create",
+  ],
+  AutoMovieArchetypeBox: [
+    "create",
+  ],
+  AutoMovieArchetypeBoxingGlove: [
+    "create",
+  ],
+  AutoMovieArchetypeBroom: [
+    "create",
+  ],
+  AutoMovieArchetypeBugle: [
+    "create",
+  ],
+  AutoMovieArchetypeBunkBed: [
+    "create",
+  ],
+  AutoMovieArchetypeCamel: [
+    "create",
+  ],
+  AutoMovieArchetypeCamera: [
+    "create",
+  ],
+  AutoMovieArchetypeCandle: [
+    "create",
+  ],
+  AutoMovieArchetypeCane: [
+    "create",
+  ],
+  AutoMovieArchetypeCannon: [
+    "create",
+  ],
+  AutoMovieArchetypeCanoe: [
+    "create",
+  ],
+  AutoMovieArchetypeCanoePaddle: [
+    "create",
+  ],
+  AutoMovieArchetypeCar: [
+    "create",
+  ],
+  AutoMovieArchetypeCareItem: [
+    "create",
+  ],
+  AutoMovieArchetypeCargoPod: [
+    "create",
+  ],
+  AutoMovieArchetypeCarriage: [
+    "create",
+  ],
+  AutoMovieArchetypeCarryBasket: [
+    "create",
+  ],
+  AutoMovieArchetypeCart: [
+    "create",
+  ],
+  AutoMovieArchetypeCat: [
+    "create",
+  ],
+  AutoMovieArchetypeCellFront: [
+    "create",
+  ],
+  AutoMovieArchetypeChariot: [
+    "create",
+  ],
+  AutoMovieArchetypeChessPiece: [
+    "create",
+  ],
+  AutoMovieArchetypeChoppingBlock: [
+    "create",
+  ],
+  AutoMovieArchetypeCigarette: [
+    "create",
+  ],
+  AutoMovieArchetypeCleaning: [
+    "create",
+  ],
+  AutoMovieArchetypeClimbingHold: [
+    "create",
+  ],
+  AutoMovieArchetypeClimbingRope: [
+    "create",
+  ],
+  AutoMovieArchetypeClipboard: [
+    "create",
+  ],
+  AutoMovieArchetypeCloth: [
+    "create",
+  ],
+  AutoMovieArchetypeClub: [
+    "create",
+  ],
+  AutoMovieArchetypeComb: [
+    "create",
+  ],
+  AutoMovieArchetypeConsole: [
+    "create",
+  ],
+  AutoMovieArchetypeControl: [
+    "create",
+  ],
+  AutoMovieArchetypeCookingPot: [
+    "create",
+  ],
+  AutoMovieArchetypeCord: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeCuirass: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeGauntlet: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeGreave: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeHelmet: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeMail: [
+    "create",
+  ],
+  AutoMovieArchetypeCostumeVambrace: [
+    "create",
+  ],
+  AutoMovieArchetypeCraftTool: [
+    "create",
+  ],
+  AutoMovieArchetypeCrib: [
+    "create",
+  ],
+  AutoMovieArchetypeCricketBat: [
+    "create",
+  ],
+  AutoMovieArchetypeCricketWicket: [
+    "create",
+  ],
+  AutoMovieArchetypeCrosstie: [
+    "create",
+  ],
+  AutoMovieArchetypeCrowdBarrier: [
+    "create",
+  ],
+  AutoMovieArchetypeCrutch: [
+    "create",
+  ],
+  AutoMovieArchetypeCue: [
+    "create",
+  ],
+  AutoMovieArchetypeCueTable: [
+    "create",
+  ],
+  AutoMovieArchetypeCyclingHelmet: [
+    "create",
+  ],
+  AutoMovieArchetypeDeck: [
+    "create",
+  ],
+  AutoMovieArchetypeDeer: [
+    "create",
+  ],
+  AutoMovieArchetypeDesktopKeyboard: [
+    "create",
+  ],
+  AutoMovieArchetypeDevice: [
+    "create",
+  ],
+  AutoMovieArchetypeDinghy: [
+    "create",
+  ],
+  AutoMovieArchetypeDiscus: [
+    "create",
+  ],
+  AutoMovieArchetypeDiveMask: [
+    "create",
+  ],
+  AutoMovieArchetypeDog: [
+    "create",
+  ],
+  AutoMovieArchetypeDonkey: [
+    "create",
+  ],
+  AutoMovieArchetypeDoor: [
+    "create",
+  ],
+  AutoMovieArchetypeDoubleScull: [
+    "create",
+  ],
+  AutoMovieArchetypeDragged: [
+    "create",
+  ],
+  AutoMovieArchetypeDrawerUnit: [
+    "create",
+  ],
+  AutoMovieArchetypeDrinkware: [
+    "create",
+  ],
+  AutoMovieArchetypeDumbbell: [
+    "create",
+  ],
+  AutoMovieArchetypeElevator: [
+    "create",
+  ],
+  AutoMovieArchetypeEscalator: [
+    "create",
+  ],
+  AutoMovieArchetypeExerciseBike: [
+    "create",
+  ],
+  AutoMovieArchetypeExerciseMat: [
+    "create",
+  ],
+  AutoMovieArchetypeFeedingBottle: [
+    "create",
+  ],
+  AutoMovieArchetypeFieldGoal: [
+    "create",
+  ],
+  AutoMovieArchetypeFieldHockeyStick: [
+    "create",
+  ],
+  AutoMovieArchetypeFingerRing: [
+    "create",
+  ],
+  AutoMovieArchetypeFireHydrant: [
+    "create",
+  ],
+  AutoMovieArchetypeFireRing: [
+    "create",
+  ],
+  AutoMovieArchetypeFireTorch: [
+    "create",
+  ],
+  AutoMovieArchetypeFish: [
+    "create",
+  ],
+  AutoMovieArchetypeFishingRod: [
+    "create",
+  ],
+  AutoMovieArchetypeFlower: [
+    "create",
+  ],
+  AutoMovieArchetypeFoal: [
+    "create",
+  ],
+  AutoMovieArchetypeFood: [
+    "create",
+  ],
+  AutoMovieArchetypeFoodPortion: [
+    "create",
+  ],
+  AutoMovieArchetypeForestAxe: [
+    "create",
+  ],
+  AutoMovieArchetypeFork: [
+    "create",
+  ],
+  AutoMovieArchetypeGate: [
+    "create",
+  ],
+  AutoMovieArchetypeGlove: [
+    "create",
+  ],
+  AutoMovieArchetypeGoal: [
+    "create",
+  ],
+  AutoMovieArchetypeGolfClub: [
+    "create",
+  ],
+  AutoMovieArchetypeGolfTee: [
+    "create",
+  ],
+  AutoMovieArchetypeGrass: [
+    "create",
+  ],
+  AutoMovieArchetypeGroomingBrush: [
+    "create",
+  ],
+  AutoMovieArchetypeGuitar: [
+    "create",
+  ],
+  AutoMovieArchetypeGurney: [
+    "create",
+  ],
+  AutoMovieArchetypeHalter: [
+    "create",
+  ],
+  AutoMovieArchetypeHammer: [
+    "create",
+  ],
+  AutoMovieArchetypeHammerThrow: [
+    "create",
+  ],
+  AutoMovieArchetypeHandSaw: [
+    "create",
+  ],
+  AutoMovieArchetypeHandcuffs: [
+    "create",
+  ],
+  AutoMovieArchetypeHandgun: [
+    "create",
+  ],
+  AutoMovieArchetypeHandhold: [
+    "create",
+  ],
+  AutoMovieArchetypeHat: [
+    "create",
+  ],
+  AutoMovieArchetypeHatch: [
+    "create",
+  ],
+  AutoMovieArchetypeHeavyBag: [
+    "create",
+  ],
+  AutoMovieArchetypeHelicopter: [
+    "create",
+  ],
+  AutoMovieArchetypeHighChair: [
+    "create",
+  ],
+  AutoMovieArchetypeHighJump: [
+    "create",
+  ],
+  AutoMovieArchetypeHingedCabinet: [
+    "create",
+  ],
+  AutoMovieArchetypeHobble: [
+    "create",
+  ],
+  AutoMovieArchetypeHolster: [
+    "create",
+  ],
+  AutoMovieArchetypeHorse: [
+    "create",
+  ],
+  AutoMovieArchetypeHorseCart: [
+    "create",
+  ],
+  AutoMovieArchetypeHospitalBed: [
+    "create",
+  ],
+  AutoMovieArchetypeHurdle: [
+    "create",
+  ],
+  AutoMovieArchetypeIceHockeyStick: [
+    "create",
+  ],
+  AutoMovieArchetypeIcePatch: [
+    "create",
+  ],
+  AutoMovieArchetypeIceSkate: [
+    "create",
+  ],
+  AutoMovieArchetypeInfant: [
+    "create",
+  ],
+  AutoMovieArchetypeInfusionStand: [
+    "create",
+  ],
+  AutoMovieArchetypeInsect: [
+    "create",
+  ],
+  AutoMovieArchetypeInstrument: [
+    "create",
+  ],
+  AutoMovieArchetypeJavelin: [
+    "create",
+  ],
+  AutoMovieArchetypeJerseyBarrier: [
+    "create",
+  ],
+  AutoMovieArchetypeJumpPit: [
+    "create",
+  ],
+  AutoMovieArchetypeJumpRope: [
+    "create",
+  ],
+  AutoMovieArchetypeJumpRopeHandle: [
+    "create",
+  ],
+  AutoMovieArchetypeKayak: [
+    "create",
+  ],
+  AutoMovieArchetypeKayakPaddle: [
+    "create",
+  ],
+  AutoMovieArchetypeKendoArmour: [
+    "create",
+  ],
+  AutoMovieArchetypeKerb: [
+    "create",
+  ],
+  AutoMovieArchetypeKettlebell: [
+    "create",
+  ],
+  AutoMovieArchetypeKeyboard: [
+    "create",
+  ],
+  AutoMovieArchetypeLaceUpShoe: [
+    "create",
+  ],
+  AutoMovieArchetypeLacrosseCrosse: [
+    "create",
+  ],
+  AutoMovieArchetypeLadder: [
+    "create",
+  ],
+  AutoMovieArchetypeLadle: [
+    "create",
+  ],
+  AutoMovieArchetypeLampPost: [
+    "create",
+  ],
+  AutoMovieArchetypeLandingMat: [
+    "create",
+  ],
+  AutoMovieArchetypeLantern: [
+    "create",
+  ],
+  AutoMovieArchetypeLaptop: [
+    "create",
+  ],
+  AutoMovieArchetypeLariat: [
+    "create",
+  ],
+  AutoMovieArchetypeLectern: [
+    "create",
+  ],
+  AutoMovieArchetypeLight: [
+    "create",
+  ],
+  AutoMovieArchetypeLighter: [
+    "create",
+  ],
+  AutoMovieArchetypeLimber: [
+    "create",
+  ],
+  AutoMovieArchetypeLipstick: [
+    "create",
+  ],
+  AutoMovieArchetypeLoad: [
+    "create",
+  ],
+  AutoMovieArchetypeLoadingTower: [
+    "create",
+  ],
+  AutoMovieArchetypeLongCane: [
+    "create",
+  ],
+  AutoMovieArchetypeLongGun: [
+    "create",
+  ],
+  AutoMovieArchetypeLongTool: [
+    "create",
+  ],
+  AutoMovieArchetypeLure: [
+    "create",
+  ],
+  AutoMovieArchetypeMachine: [
+    "create",
+  ],
+  AutoMovieArchetypeMagazine: [
+    "create",
+  ],
+  AutoMovieArchetypeMattress: [
+    "create",
+  ],
+  AutoMovieArchetypeMedal: [
+    "create",
+  ],
+  AutoMovieArchetypeMicrophone: [
+    "create",
+  ],
+  AutoMovieArchetypeMicrowave: [
+    "create",
+  ],
+  AutoMovieArchetypeMirror: [
+    "create",
+  ],
+  AutoMovieArchetypeMobilityAid: [
+    "create",
+  ],
+  AutoMovieArchetypeMoldedCrate: [
+    "create",
+  ],
+  AutoMovieArchetypeMop: [
+    "create",
+  ],
+  AutoMovieArchetypeMotorcycle: [
+    "create",
+  ],
+  AutoMovieArchetypeMovingWalkway: [
+    "create",
+  ],
+  AutoMovieArchetypeMule: [
+    "create",
+  ],
+  AutoMovieArchetypeNecklace: [
+    "create",
+  ],
+  AutoMovieArchetypeObstacle: [
+    "create",
+  ],
+  AutoMovieArchetypeOvalBall: [
+    "create",
+  ],
+  AutoMovieArchetypeOx: [
+    "create",
+  ],
+  AutoMovieArchetypePalette: [
+    "create",
+  ],
+  AutoMovieArchetypePaper: [
+    "create",
+  ],
+  AutoMovieArchetypeParallelBars: [
+    "create",
+  ],
+  AutoMovieArchetypePayStation: [
+    "create",
+  ],
+  AutoMovieArchetypePell: [
+    "create",
+  ],
+  AutoMovieArchetypePen: [
+    "create",
+  ],
+  AutoMovieArchetypePendantLamp: [
+    "create",
+  ],
+  AutoMovieArchetypePhone: [
+    "create",
+  ],
+  AutoMovieArchetypePlankCoffer: [
+    "create",
+  ],
+  AutoMovieArchetypePlatformBed: [
+    "create",
+  ],
+  AutoMovieArchetypePlyoBox: [
+    "create",
+  ],
+  AutoMovieArchetypePolearm: [
+    "create",
+  ],
+  AutoMovieArchetypePoloMallet: [
+    "create",
+  ],
+  AutoMovieArchetypePony: [
+    "create",
+  ],
+  AutoMovieArchetypePoolEdge: [
+    "create",
+  ],
+  AutoMovieArchetypePoolWater: [
+    "create",
+  ],
+  AutoMovieArchetypePourVessel: [
+    "create",
+  ],
+  AutoMovieArchetypePracticeBaton: [
+    "create",
+  ],
+  AutoMovieArchetypePram: [
+    "create",
+  ],
+  AutoMovieArchetypeProjectile: [
+    "create",
+  ],
+  AutoMovieArchetypePuck: [
+    "create",
+  ],
+  AutoMovieArchetypePullUpBar: [
+    "create",
+  ],
+  AutoMovieArchetypePullingBoat: [
+    "create",
+  ],
+  AutoMovieArchetypePuttingGreen: [
+    "create",
+  ],
+  AutoMovieArchetypeQuadruped: [
+    "create",
+  ],
+  AutoMovieArchetypeRaceRail: [
+    "create",
+  ],
+  AutoMovieArchetypeRack: [
+    "create",
+  ],
+  AutoMovieArchetypeRacket: [
+    "create",
+  ],
+  AutoMovieArchetypeRadio: [
+    "create",
+  ],
+  AutoMovieArchetypeRailCarriage: [
+    "create",
+  ],
+  AutoMovieArchetypeRake: [
+    "create",
+  ],
+  AutoMovieArchetypeRamp: [
+    "create",
+  ],
+  AutoMovieArchetypeRange: [
+    "create",
+  ],
+  AutoMovieArchetypeRefrigerator: [
+    "create",
+  ],
+  AutoMovieArchetypeRelayBaton: [
+    "create",
+  ],
+  AutoMovieArchetypeRemote: [
+    "create",
+  ],
+  AutoMovieArchetypeRhythmicBall: [
+    "create",
+  ],
+  AutoMovieArchetypeRickshaw: [
+    "create",
+  ],
+  AutoMovieArchetypeRing: [
+    "create",
+  ],
+  AutoMovieArchetypeRock: [
+    "create",
+  ],
+  AutoMovieArchetypeRopeStanchions: [
+    "create",
+  ],
+  AutoMovieArchetypeRoundabout: [
+    "create",
+  ],
+  AutoMovieArchetypeRowboat: [
+    "create",
+  ],
+  AutoMovieArchetypeRowingMachine: [
+    "create",
+  ],
+  AutoMovieArchetypeRunnerSled: [
+    "create",
+  ],
+  AutoMovieArchetypeSafe: [
+    "create",
+  ],
+  AutoMovieArchetypeSaloonDoor: [
+    "create",
+  ],
+  AutoMovieArchetypeSandbag: [
+    "create",
+  ],
+  AutoMovieArchetypeSanitary: [
+    "create",
+  ],
+  AutoMovieArchetypeScenicBasket: [
+    "create",
+  ],
+  AutoMovieArchetypeScenicContainer: [
+    "create",
+  ],
+  AutoMovieArchetypeScenicParadeBanner: [
+    "create",
+  ],
+  AutoMovieArchetypeScenicShip: [
+    "create",
+  ],
+  AutoMovieArchetypeScenicStandard: [
+    "create",
+  ],
+  AutoMovieArchetypeScrewdriver: [
+    "create",
+  ],
+  AutoMovieArchetypeScubaSet: [
+    "create",
+  ],
+  AutoMovieArchetypeSeat: [
+    "create",
+  ],
+  AutoMovieArchetypeSeesaw: [
+    "create",
+  ],
+  AutoMovieArchetypeServingTray: [
+    "create",
+  ],
+  AutoMovieArchetypeShavingRazor: [
+    "create",
+  ],
+  AutoMovieArchetypeShield: [
+    "create",
+  ],
+  AutoMovieArchetypeShoppingTrolley: [
+    "create",
+  ],
+  AutoMovieArchetypeShot: [
+    "create",
+  ],
+  AutoMovieArchetypeShovel: [
+    "create",
+  ],
+  AutoMovieArchetypeShowcase: [
+    "create",
+  ],
+  AutoMovieArchetypeShower: [
+    "create",
+  ],
+  AutoMovieArchetypeShrub: [
+    "create",
+  ],
+  AutoMovieArchetypeShuttlecock: [
+    "create",
+  ],
+  AutoMovieArchetypeSideDrum: [
+    "create",
+  ],
+  AutoMovieArchetypeSiegeEngine: [
+    "create",
+  ],
+  AutoMovieArchetypeSignPost: [
+    "create",
+  ],
+  AutoMovieArchetypeSkateboard: [
+    "create",
+  ],
+  AutoMovieArchetypeSki: [
+    "create",
+  ],
+  AutoMovieArchetypeSled: [
+    "create",
+  ],
+  AutoMovieArchetypeSledgehammer: [
+    "create",
+  ],
+  AutoMovieArchetypeSmoking: [
+    "create",
+  ],
+  AutoMovieArchetypeSnake: [
+    "create",
+  ],
+  AutoMovieArchetypeSnorkel: [
+    "create",
+  ],
+  AutoMovieArchetypeSnowboard: [
+    "create",
+  ],
+  AutoMovieArchetypeSpacecraft: [
+    "create",
+  ],
+  AutoMovieArchetypeSpectacles: [
+    "create",
+  ],
+  AutoMovieArchetypeSphericalBall: [
+    "create",
+  ],
+  AutoMovieArchetypeSpinningRod: [
+    "create",
+  ],
+  AutoMovieArchetypeSpoon: [
+    "create",
+  ],
+  AutoMovieArchetypeSpringboard: [
+    "create",
+  ],
+  AutoMovieArchetypeSqueezeTube: [
+    "create",
+  ],
+  AutoMovieArchetypeStageAtlatl: [
+    "create",
+  ],
+  AutoMovieArchetypeStageBallProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageBayonet: [
+    "create",
+  ],
+  AutoMovieArchetypeStageBladeCarrier: [
+    "create",
+  ],
+  AutoMovieArchetypeStageBladeProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageCartridgeProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageFencingProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageFittedCarrier: [
+    "create",
+  ],
+  AutoMovieArchetypeStageFootwear: [
+    "create",
+  ],
+  AutoMovieArchetypeStageGrenadeProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageHammerProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageHandBowProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageHolster: [
+    "create",
+  ],
+  AutoMovieArchetypeStageJacket: [
+    "create",
+  ],
+  AutoMovieArchetypeStageLinkedProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageMaceProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStagePoleBladeProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStagePouch: [
+    "create",
+  ],
+  AutoMovieArchetypeStagePracticeSwordProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStagePrimingWire: [
+    "create",
+  ],
+  AutoMovieArchetypeStageQuiver: [
+    "create",
+  ],
+  AutoMovieArchetypeStageRoundProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageShaftProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageShaftToken: [
+    "create",
+  ],
+  AutoMovieArchetypeStageSling: [
+    "create",
+  ],
+  AutoMovieArchetypeStageSpongeRammer: [
+    "create",
+  ],
+  AutoMovieArchetypeStageStockBowProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageStoneProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageTrailHandspike: [
+    "create",
+  ],
+  AutoMovieArchetypeStageTwoHandedSwordProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageWeaponProp: [
+    "create",
+  ],
+  AutoMovieArchetypeStageWorm: [
+    "create",
+  ],
+  AutoMovieArchetypeStairs: [
+    "create",
+  ],
+  AutoMovieArchetypeStandingLamp: [
+    "create",
+  ],
+  AutoMovieArchetypeStartingBlock: [
+    "create",
+  ],
+  AutoMovieArchetypeStartingGate: [
+    "create",
+  ],
+  AutoMovieArchetypeStationery: [
+    "create",
+  ],
+  AutoMovieArchetypeStick: [
+    "create",
+  ],
+  AutoMovieArchetypeStillRings: [
+    "create",
+  ],
+  AutoMovieArchetypeStilt: [
+    "create",
+  ],
+  AutoMovieArchetypeStorage: [
+    "create",
+  ],
+  AutoMovieArchetypeStreetFixture: [
+    "create",
+  ],
+  AutoMovieArchetypeSurfboard: [
+    "create",
+  ],
+  AutoMovieArchetypeSwimFin: [
+    "create",
+  ],
+  AutoMovieArchetypeSwing: [
+    "create",
+  ],
+  AutoMovieArchetypeSwitch: [
+    "create",
+  ],
+  AutoMovieArchetypeSword: [
+    "create",
+  ],
+  AutoMovieArchetypeTable: [
+    "create",
+  ],
+  AutoMovieArchetypeTableKnife: [
+    "create",
+  ],
+  AutoMovieArchetypeTablet: [
+    "create",
+  ],
+  AutoMovieArchetypeTableware: [
+    "create",
+  ],
+  AutoMovieArchetypeTap: [
+    "create",
+  ],
+  AutoMovieArchetypeTennisNet: [
+    "create",
+  ],
+  AutoMovieArchetypeTent: [
+    "create",
+  ],
+  AutoMovieArchetypeThrowingCircle: [
+    "create",
+  ],
+  AutoMovieArchetypeTightrope: [
+    "create",
+  ],
+  AutoMovieArchetypeTissue: [
+    "create",
+  ],
+  AutoMovieArchetypeToilet: [
+    "create",
+  ],
+  AutoMovieArchetypeTool: [
+    "create",
+  ],
+  AutoMovieArchetypeToothbrush: [
+    "create",
+  ],
+  AutoMovieArchetypeTorch: [
+    "create",
+  ],
+  AutoMovieArchetypeTrafficCone: [
+    "create",
+  ],
+  AutoMovieArchetypeTrampoline: [
+    "create",
+  ],
+  AutoMovieArchetypeTransitBus: [
+    "create",
+  ],
+  AutoMovieArchetypeTransitionRack: [
+    "create",
+  ],
+  AutoMovieArchetypeTray: [
+    "create",
+  ],
+  AutoMovieArchetypeTree: [
+    "create",
+  ],
+  AutoMovieArchetypeUmbrella: [
+    "create",
+  ],
+  AutoMovieArchetypeUnevenBars: [
+    "create",
+  ],
+  AutoMovieArchetypeUprightPiano: [
+    "create",
+  ],
+  AutoMovieArchetypeValve: [
+    "create",
+  ],
+  AutoMovieArchetypeVase: [
+    "create",
+  ],
+  AutoMovieArchetypeVaultingPole: [
+    "create",
+  ],
+  AutoMovieArchetypeVaultingTable: [
+    "create",
+  ],
+  AutoMovieArchetypeVendingMachine: [
+    "create",
+  ],
+  AutoMovieArchetypeVessel: [
+    "create",
+  ],
+  AutoMovieArchetypeViolin: [
+    "create",
+  ],
+  AutoMovieArchetypeVolleyballNet: [
+    "create",
+  ],
+  AutoMovieArchetypeWagon: [
+    "create",
+  ],
+  AutoMovieArchetypeWalker: [
+    "create",
+  ],
+  AutoMovieArchetypeWall: [
+    "create",
+  ],
+  AutoMovieArchetypeWashbasin: [
+    "create",
+  ],
+  AutoMovieArchetypeWashingMachine: [
+    "create",
+  ],
+  AutoMovieArchetypeWatch: [
+    "create",
+  ],
+  AutoMovieArchetypeWaterPoloBall: [
+    "create",
+  ],
+  AutoMovieArchetypeWaterPoloGoal: [
+    "create",
+  ],
+  AutoMovieArchetypeWeaponLoop: [
+    "create",
+  ],
+  AutoMovieArchetypeWeaponRack: [
+    "create",
+  ],
+  AutoMovieArchetypeWearable: [
+    "create",
+  ],
+  AutoMovieArchetypeWheelbarrow: [
+    "create",
+  ],
+  AutoMovieArchetypeWheelchair: [
+    "create",
+  ],
+  AutoMovieArchetypeWindow: [
+    "create",
+  ],
+  AutoMovieArchetypeWoodenDummy: [
+    "create",
   ],
 } as const;

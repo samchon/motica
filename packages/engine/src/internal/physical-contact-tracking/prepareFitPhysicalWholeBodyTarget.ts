@@ -3,6 +3,8 @@ import type {
   IAutoMoviePhysicalJoint,
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSegment,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieSolvePhysicalArticulationTargets,
   IAutoMovieVector3,
@@ -10,11 +12,13 @@ import type {
 
 import { prepareSolvePhysicalArticulationTargets } from "../physical-joint-targets/prepareSolvePhysicalArticulationTargets";
 import { rerootPhysicalProfile } from "../physical-profile/rerootPhysicalProfile";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import {
   inverse as inverseQuaternion,
   multiply,
   rotateVector,
 } from "../rotation/quaternion";
+import { mapAvailableResult } from "../validation-shared/mapAvailableResult";
 import { add, scale, subtract } from "../vectors/vector3";
 import type { IFitPhysicalWholeBodyTargetFixed } from "./IFitPhysicalWholeBodyTargetFixed";
 import type { IFitPhysicalWholeBodyTargetMoment } from "./IFitPhysicalWholeBodyTargetMoment";
@@ -41,18 +45,20 @@ export function prepareFitPhysicalWholeBodyTarget(
   input: IFitPhysicalWholeBodyTargetFixed,
 ): (
   moment: IFitPhysicalWholeBodyTargetMoment,
-) => IAutoMovieFitPhysicalWholeBodyTarget.IResult {
+) => IAutoMovieResult<IAutoMovieFitPhysicalWholeBodyTarget.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieFitPhysicalWholeBodyTarget.IResult | null> {
   const pivot: string = `${input.support.bone}:pivot`;
   if (
     input.profile.segments.some(
       (s: IAutoMoviePhysicalSegment): boolean => s.bone === pivot,
     )
   )
-    throw new Error(`Physical pivot name ${pivot} is taken`);
-  const rerooted: IAutoMoviePhysicalProfile = rerootPhysicalProfile(
+    return () => invalid(pivot, "a free generated support pivot name");
+  const rooted = rerootPhysicalProfile(
     input.profile,
     input.support.bone,
   );
+  if (!rooted.success) return () => ({ ...rooted, value: null });
+  const rerooted: IAutoMoviePhysicalProfile = rooted.value;
   const inverted: string[] = rerooted.joints
     .filter(
       (joint: IAutoMoviePhysicalJoint, k: number): boolean =>
@@ -86,8 +92,11 @@ export function prepareFitPhysicalWholeBodyTarget(
       channel: `${pivot}.turn`,
     },
   ];
-  return ({ targets: authored, goal, support }) => {
-    const held: IAutoMovieRigidTransform = authored[input.support.bone]!;
+  return ({ targets: authored, goal, support }: IFitPhysicalWholeBodyTargetMoment) => {
+    const held: IAutoMovieRigidTransform | undefined = authored[input.support.bone];
+    if (held === undefined || authored[goal.bone] === undefined)
+      return invalid(held === undefined ? input.support.bone : goal.bone,
+        "authored world poses for the support and goal segments");
     const frame: IAutoMovieRigidTransform["rotation"] = alongFitPhysicalWholeBodyTarget(
       support.normal,
     );
@@ -151,7 +160,7 @@ export function prepareFitPhysicalWholeBodyTarget(
         : { x: 0, y: 0, z: 0 };
       return [error.x, error.y, error.z, turned.x, turned.y, turned.z];
     }
-    const solved: IAutoMovieSolvePhysicalArticulationTargets.IResult =
+    const solved =
       prepareSolvePhysicalArticulationTargets({ profile, bones: moving })({
         targets: {
           ...authored,
@@ -161,13 +170,26 @@ export function prepareFitPhysicalWholeBodyTarget(
         iterations: input.iterations,
         tolerance: input.tolerance,
       });
-    const rows: number[] = measure(solved.targets);
-    const { [pivot]: _pivot, ...targets } = solved.targets;
-    return {
-      targets,
-      residual: solved.residual,
-      position: Math.hypot(rows[0]!, rows[1]!, rows[2]!),
-      approach: Math.hypot(rows[3]!, rows[4]!, rows[5]!),
-    };
+    return mapAvailableResult(
+      solved,
+      (solvedValue: IAutoMovieSolvePhysicalArticulationTargets.IResult): IAutoMovieFitPhysicalWholeBodyTarget.IResult => {
+        const rows: number[] = measure(solvedValue.targets);
+        const { [pivot]: _pivot, ...targets } = solvedValue.targets;
+        return {
+          targets,
+          residual: solvedValue.residual,
+          position: Math.hypot(rows[0]!, rows[1]!, rows[2]!),
+          approach: Math.hypot(rows[3]!, rows[4]!, rows[5]!),
+        };
+      },
+    );
   };
+
+  function invalid(value: string, expected: string): ReturnType<typeof refusePhysicalSimulation> {
+    return refusePhysicalSimulation({
+      kind: "relationship", path: "$input.support", value, expected,
+      reason: "The whole-body target cannot be held at its declared support.",
+      fix: "Name the support and goal segments and provide their placements.",
+    });
+  }
 }

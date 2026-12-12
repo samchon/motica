@@ -92,7 +92,10 @@ export function humanBodyLaneInterimOf(
         };
       },
       get arm(): IAutoMovieHumanBodyLane.ISide["arm"] {
-        return { ...input.sources.arm(name).arm(), trunk: fold(0, 0.4) };
+        const source: ReturnType<IAutoMovieHumanLimbSources.IOutput["arm"]> = input.sources.arm(name);
+        return source.success
+          ? { ...source, value: { ...source.value.arm(), trunk: fold(0, 0.4) } }
+          : source;
       },
       get foot(): IAutoMovieHumanBodyLane.ISide["foot"] {
         return input.sources.leg(name).foot();
@@ -100,15 +103,17 @@ export function humanBodyLaneInterimOf(
       get footDefinition(): IAutoMovieHumanSourceDefinition {
         return input.sources.leg(name).definition();
       },
-      get fingers(): IAutoMovieHumanBodyLane.IDigit[] {
-        return input.sources.arm(name).fingers();
+      get fingers(): IAutoMovieHumanBodyLane.ISide["fingers"] {
+        const source = input.sources.arm(name);
+        return source.success ? { success: true, value: source.value.fingers() } : source;
       },
       digitNames: humanLimbSourcesNames().filter(
         (key: string): boolean =>
           key === "thumb." + name || key.startsWith("finger." + name + "."),
       ),
-      digit(key: string): IAutoMovieHumanBodyLane.IDigit | undefined {
-        return input.sources.arm(name).digit(key);
+      digit(key: string): ReturnType<IAutoMovieHumanBodyLane.ISide["digit"]> {
+        const source = input.sources.arm(name);
+        return source.success ? { success: true, value: source.value.digit(key) } : source;
       },
       get toes(): IAutoMovieHumanBodyLane.IToe[] {
         return input.sources.leg(name).toes();

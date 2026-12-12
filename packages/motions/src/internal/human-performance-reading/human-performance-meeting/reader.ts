@@ -1,5 +1,6 @@
 import type {
   AutoMovieMotionHumanActionKey,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEntryState,
@@ -11,6 +12,9 @@ import type {
   IAutoMovieMotionMeetingRole,
 } from "@automovie/interface";
 
+import { findHumanPerson } from "../../action-placement";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import { prepareReadHumanFrame } from "../../frame-composition/prepareReadHumanFrame";
 import { prepareMotionMeeting } from "../../meeting-timing/prepareMotionMeeting";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
@@ -30,10 +34,11 @@ import { prepareSetsOut as humanPerformanceMeetingPrepareSetsOut } from "./prepa
  * The action context's meeting reader (`IHumanActionContext.meeting`): one
  * record per meeting, computed by the role planned first from where and when
  * every role sets out, and read by every other role while it lies ahead of its
- * own start. A partner's actions are placed before the record is computed, so
- * each role sets out when its own earlier actions end and the contact waits
- * for the later arrival (`motionMeeting`), as a handshake or a high five meets
- * when the slower hand arrives. Each role states whether a seat bears it then
+ * own start. A partner's earlier actions, those that reach this action's
+ * start, are placed before the record is computed, so each role sets out when
+ * its own earlier actions end and the contact waits for the later arrival
+ * (`motionMeeting`), as a handshake or a high five meets when the slower hand
+ * arrives. Each role states whether a seat bears it then
  * (`motionMeeting.IRole.seated`): this role from its entry's supports,
  * a partner from the seat window its placed action holds open at that second.
  */
@@ -86,7 +91,7 @@ export function reader(
     role: string,
     partner?: ReaderPartner,
     window?: IAutoMovieMotionMeeting.IWindow,
-  ): IAutoMovieMotionMeeting => {
+  ): IAutoMovieMotionMeeting.IResult => {
     const context: IReaderContext = { start };
     const others: readonly IPartnerType[] =
       partner === undefined ? [] : "subject" in partner ? [partner] : partner;
@@ -110,14 +115,27 @@ export function reader(
         : undefined;
     }
     const early: IAutoMovieMotionMeeting | undefined = reused();
-    if (early !== undefined) return early;
-    // A partner placed whole plans the meeting in its own part, reading
-    // this role where its placed actions end, and this role reads that
-    // record.
-    humanPerformanceMeetingPlace(self, others);
+    if (early !== undefined) return { success: true, value: early };
+    const errors: IAutoMovieMotionError[] = others
+      .filter(({ subject }) => findHumanPerson(self, subject) === undefined)
+      .map(({ subject }) => toHumanMotionError({
+        kind: "participant",
+        axis: "performer",
+        value: subject,
+        feasible: { kind: "alternatives", values: self.people.map(({ performer }) => performer.subject) },
+        reason: `the performance has no performer named ${subject}`,
+        fix: `name one of the performance's performers, or add ${subject} to them`,
+      }, start));
+    if (errors.length > 0) return { success: false, value: null, errors };
+    // A partner whose part starts before this action plans the meeting in
+    // that part, reading this role where its placed actions end, and this
+    // role reads that record; otherwise this role computes it.
+    const placed: ReturnType<typeof humanPerformanceMeetingPlace> =
+      humanPerformanceMeetingPlace(self, others, start);
+    if (!placed.success) return placed;
     const planned: IAutoMovieMotionMeeting | undefined = reused();
-    if (planned !== undefined) return planned;
-    const meeting: IAutoMovieMotionMeeting = prepareMotionMeeting(kind)(
+    if (planned !== undefined) return { ...placed, value: planned };
+    const meeting: IAutoMovieMotionMeeting.IResult = prepareMotionMeeting(kind)(
       [
         own(role),
         ...others.map(
@@ -151,7 +169,8 @@ export function reader(
       context,
       window,
     );
-    meetings.push({ act: kind.name, cast, window, subject, meeting });
-    return meeting;
+    if (meeting.success)
+      meetings.push({ act: kind.name, cast, window, subject, meeting: meeting.value });
+    return withContactWarnings(meeting, placed);
   };
 }

@@ -5,15 +5,16 @@ import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetyp
 import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { EQUINE_GAIT_TABLE } from "./EQUINE_GAIT_TABLE";
 import { EQUINE_ICELANDIC_PROFILE_TABLE } from "./EQUINE_ICELANDIC_PROFILE_TABLE";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 const ICELANDIC: AutoMovieArchetypeQuadrupedGait.ClockSource = { archetype: "horse", table: EQUINE_ICELANDIC_PROFILE_TABLE };
 
 /** Whether some instant of one stride has no hoof planted, from each limb's landing phase and duty. */
 function airborne(gait: AutoMovieArchetypeQuadrupedGait.Gait, speed: number): boolean {
-  const timing: AutoMovieArchetypeQuadrupedGait.ITiming = AutoMovieArchetypeQuadrupedGait.timing(ICELANDIC, gait, speed);
+  const timing: AutoMovieArchetypeQuadrupedGait.ITiming = readArchetypeOperation(AutoMovieArchetypeQuadrupedGait.timing(ICELANDIC, gait, speed));
   const windows: readonly (readonly [number, number])[] = AutoMovieArchetypeQuadrupedBody.LIMBS.map(
     (limb: AutoMovieArchetypeQuadrupedBody.Limb): readonly [number, number] => [
-      AutoMovieArchetypeQuadrupedGait.phase(ICELANDIC, { gait, lead: "left" }, limb),
+      readArchetypeOperation(AutoMovieArchetypeQuadrupedGait.phase(ICELANDIC, { gait, lead: "left" }, limb)),
       limb.endsWith("Fore") ? timing.duty : timing.hindDuty ?? timing.duty,
     ],
   );
@@ -38,7 +39,7 @@ describe("EQUINE_ICELANDIC_PROFILE_TABLE", (): void => {
 
   test("offers both alternate gaits only on the Icelandic table, and pace only at its measured speed", (): void => {
     const ordinary: AutoMovieArchetypeQuadrupedGait.ClockSource = { archetype: "horse", table: EQUINE_GAIT_TABLE };
-    for (const gait of ["tolt", "pace"] as const) assert.throws(() => AutoMovieArchetypeQuadrupedGait.of(ordinary, gait));
-    assert.throws(() => AutoMovieArchetypeQuadrupedGait.timing(ICELANDIC, "pace", 4));
+    for (const gait of ["tolt", "pace"] as const) assert.ok(!AutoMovieArchetypeQuadrupedGait.of(ordinary, gait).success);
+    assert.ok(!AutoMovieArchetypeQuadrupedGait.timing(ICELANDIC, "pace", 4).success);
   });
 });

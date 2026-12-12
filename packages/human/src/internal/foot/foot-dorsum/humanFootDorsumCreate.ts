@@ -7,6 +7,7 @@ import type {
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Replace the misinterpreted ankle-cut roof and its globally coupled natural
@@ -32,7 +33,7 @@ export function humanFootDorsumCreate(
       bottom,
       top,
     });
-  if (!originalResult.success) throw new Error(originalResult.detail);
+  if (!originalResult.success) throw new Error(humanResultReason(originalResult));
   const original: IAutoMovieViewOutline.IOutline = originalResult.value;
   const knots: IAutoMovieViewPart.IKnot[] = [
     { site: "bottom pole", station: bottom, value: 0 },

@@ -1,10 +1,10 @@
+import { requirePhysicalSimulationFixture } from "../internal/test/engine/requirePhysicalSimulationFixture";
+import { requirePhysicalPlaybackFixture } from "../internal/test/engine/requirePhysicalPlaybackFixture";
 import { nclose, throwsError, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, it, test } from "vitest";
 import type {
   IAutoMovieBone,
-  IAutoMovieContactReceipt,
-  IAutoMovieEffectRecipe,
   IAutoMovieFootfallPattern,
   IAutoMovieImpactBodyState,
   IAutoMovieLinearizePhysicalTargetRows,
@@ -17,6 +17,7 @@ import type {
   IAutoMoviePhysicalJointAxis,
   IAutoMoviePhysicalJointMotorCommand,
   IAutoMoviePhysicalPlayback,
+  IAutoMoviePhysicalPlaybackError,
   IAutoMoviePhysicalPointBound as Bound,
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalProfile as P,
@@ -34,6 +35,7 @@ import type {
   IAutoMoviePhysicsCache,
   IAutoMoviePreparePhysicalGeometry,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieSamplePhysicalRecoveryGoal,
   IAutoMovieSkeleton,
@@ -251,9 +253,18 @@ describe("preparePhysicalShapeNormal", () => {
 });
 
 describe("preparePhysicalShapeFaceContact", () => {
-  const face = Physics.preparePhysicalShapeFaceContact(IDENTITY, [
+  const prepared = Physics.preparePhysicalShapeFaceContact(IDENTITY, [
     point(-1, 0, -1), point(1, 0, -1), point(1, 0, 1), point(-1, 0, 1),
   ]);
+  assert.ok(prepared.success);
+  const face = prepared.value;
+
+  it("keeps the geometry finding when the face has fewer than three points", () => {
+    const outcome = Physics.preparePhysicalShapeFaceContact(IDENTITY, [point(0), point(1)]);
+    assert.ok(!outcome.success);
+    assert.equal(outcome.value, null);
+    assert.equal(outcome.errors[0]?.domain, "geometry");
+  });
 
   it("merges but does not overmerge witnesses at the rounding threshold", () => {
     const half = 32 * Number.EPSILON;
@@ -1220,6 +1231,7 @@ describe("AutoMovieEnginePhysics.prepareImpactRecoil", (): void => {
       AutoMovieEngineValidation.validatePoseResult(pose, ranged),
       {
         success: true,
+        value: null,
       },
       "valid",
     );
@@ -1254,7 +1266,7 @@ describe("AutoMovieEnginePhysics.prepareImpactRecoil", (): void => {
         AutoMovieEngineValidation.validatePoseResult(elbow, elbowRig),
         AutoMovieEngineValidation.validatePoseResult(hip, hipRig),
       ],
-      [{ success: true }, { success: true }],
+      [{ success: true, value: null }, { success: true, value: null }],
       "both valid",
     );
 
@@ -1316,10 +1328,10 @@ describe("AutoMovieEnginePhysics.prepareImpactRecoil", (): void => {
         AutoMovieEngineValidation.validatePoseResult(p, stiff),
       ),
       [
-        { success: true },
-        { success: true },
-        { success: true },
-        { success: true },
+        { success: true, value: null },
+        { success: true, value: null },
+        { success: true, value: null },
+        { success: true, value: null },
       ],
       "all valid",
     );
@@ -1362,7 +1374,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
     const before: string = JSON.stringify(authored);
     const project =
       AutoMovieEnginePhysicalSimulation.prepareProjectTargets(profile);
-    const projection = project(authored);
+    const projection = requirePhysicalSimulationFixture(project(authored));
     assert.ok(
       projection.maximumTranslation > 0.05 && projection.maximumRotation > 0.01,
       "physical approximation remains observable",
@@ -1383,10 +1395,10 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
 
     // Each count lands from one pitch sign; the planner treats limbs alike, so
     // the remaining count and pitch pairs repeat the same decisions.
-    for (const [count, pitch] of [
-      [2, 35],
-      [4, -25],
-    ] as const) {
+    for (const { count, pitch } of [
+      { count: 2, pitch: 35 },
+      { count: 4, pitch: -25 },
+    ]) {
       const initial: Record<string, IAutoMovieRigidTransform> =
         Object.fromEntries(
           profile.segments.map(
@@ -1411,7 +1423,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
           ),
         );
       const targets: Record<string, IAutoMovieRigidTransform> =
-        project(initial).targets;
+        requirePhysicalSimulationFixture(project(initial)).targets;
       const pattern: IAutoMovieFootfallPattern = {
         id: "independent-box-patches",
         minimumSupports: 1,
@@ -1465,7 +1477,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
           ],
         ),
       );
-      const result =
+      const result = requirePhysicalSimulationFixture(
         AutoMovieEnginePhysics.preparePlanPhysicalFloorSupportTargets({
           profile,
           pattern,
@@ -1481,7 +1493,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
             (limb: IAutoMovieFootfallPattern["limbs"][number]): string =>
               limb.bone,
           ),
-        });
+        }));
       inspect(result.targets);
       for (const limb of pattern.limbs) {
         const segment: IAutoMoviePhysicalSegment = profile.segments.find(
@@ -1519,7 +1531,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
       }
       // Unreachable and free endpoints are count-independent; read them once.
       if (count !== 4) continue;
-      const unreachable =
+      const unreachable = requirePhysicalSimulationFixture(
         AutoMovieEnginePhysics.preparePlanPhysicalFloorSupportTargets({
           profile,
           pattern,
@@ -1532,12 +1544,12 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
           targets,
           goals: { ...goals, "support-0": { x: 100, y: 0.05, z: 0 } },
           planted: ["support-0"],
-        });
+        }));
       assert.ok(
         unreachable.residuals["support-0"]! > 90 && unreachable.rootDrop <= 0.05,
         "unreachable intent stays explicit",
       );
-      const free = AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
+      const free = requirePhysicalSimulationFixture(AutoMovieEnginePhysicalFloorChainTarget.prepareSolve({
         profile,
         chain: pattern.limbs[0]!.chain,
         contacts: ["support-0"],
@@ -1548,7 +1560,7 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
         goal: { x: 0.4, y: 0.2, z: 0.3 },
         endpointHeight: 0.2,
         floor: 0,
-      });
+      }));
       inspect(free.targets);
       assert.ok(
         free.residual < 0.002,
@@ -1600,6 +1612,31 @@ describe("AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits", (): void =>
 });
 
 describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void => {
+  test("an invalid linearization preserves the last measured articulated pose", () => {
+    const profile = PhysicalPointFixtures.profile();
+    const targets: Record<string, IAutoMovieRigidTransform> = Object.create(null);
+    for (const segment of profile.segments)
+      targets[segment.bone] = structuredClone(segment.neutral);
+    const solve = AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets({
+      profile, bones: ["carrier"],
+    });
+    let measured: Readonly<Record<string, IAutoMovieRigidTransform>> | undefined;
+    const result = solve({
+      targets, iterations: 24, tolerance: 0.001,
+      measure: (poses) => {
+        measured = poses;
+        return [0.5];
+      },
+      linearize: () => () => [0.5, 0.25],
+    });
+    assert(!result.success);
+    assert(result.value !== null);
+    assert.equal(result.value.residual, 0.5);
+    assert.equal(result.value.targets, measured);
+    assert.equal(result.errors[0]!.path, "$input.linearize");
+    assert.equal(result.errors[0]!.value, 2);
+  });
+
   /**
    * Explicit relationship budgets bound the actual simultaneous geometry
    * consumer.
@@ -1669,12 +1706,13 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
       );
     const source: IAutoMoviePhysicalSimulationInput.IBody = input.bodies[0]!;
     source.targets[0]!.bindings = bindings(17);
-    assert.throws((): string => Simulation.identity(input), /budget/);
+    const insufficient = Simulation.identity(input);
+    assert(!insufficient.success);
+    assert.equal(insufficient.errors[0]!.kind, "budget");
+    assert.equal(insufficient.errors[0]!.value, 17);
     source.maximumBindings = 17;
-    Simulation.identity(input);
-    const fitted: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
+    assert(Simulation.identity(input).success);
+    const fitted = requirePhysicalSimulationFixture(AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
       body: source.id,
       profiles: { assembly: profile, receiver },
       geometry,
@@ -1686,7 +1724,7 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
         receiver: input.bodies[1]!.targets[0]!.segments,
       },
       bindings: source.targets[0]!.bindings,
-    });
+    }));
     assert.equal(Object.keys(fitted.residuals).length, 17);
     assert.ok(
       Object.values(fitted.residuals).every(
@@ -1695,13 +1733,19 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
     );
     for (const invalid of [0, 257]) {
       source.maximumBindings = invalid;
-      assert.throws((): string => Simulation.identity(input), /budget/);
+      const report = Simulation.identity(input);
+      assert(!report.success);
+      assert.equal(report.errors[0]!.kind, "budget");
+      assert.equal(report.errors[0]!.value, invalid);
     }
     source.maximumBindings = 256;
     source.targets[0]!.bindings = bindings(256);
-    Simulation.identity(input);
+    assert(Simulation.identity(input).success);
     source.targets[0]!.bindings = bindings(257);
-    assert.throws((): string => Simulation.identity(input), /budget/);
+    const tooMany = Simulation.identity(input);
+    assert(!tooMany.success);
+    assert.equal(tooMany.errors[0]!.kind, "budget");
+    assert.equal(tooMany.errors[0]!.value, 257);
     const compound: P = structuredClone(profile);
     for (const segment of compound.segments)
       segment.shapes = Array.from(
@@ -1727,12 +1771,15 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
       ...bindings(130, "contact", compound),
       { ...bindings(1, "separate", compound)[0]!, id: "last-separation" },
     ];
-    Simulation.identity(bounded);
+    assert(Simulation.identity(bounded).success);
     body.targets[0]!.bindings.push({
       ...bindings(1, "separate", compound)[0]!,
       id: "over-residual-budget",
     });
-    assert.throws((): string => Simulation.identity(bounded), /budget/);
+    const rowBudget = Simulation.identity(bounded);
+    assert(!rowBudget.success);
+    assert.equal(rowBudget.errors[0]!.kind, "budget");
+    assert.match(rowBudget.errors[0]!.expected, /residual rows/);
     const root: IAutoMoviePhysicalSegment = structuredClone(
       PhysicalFixtures.sphere(0.01).segments[0]!,
     );
@@ -1828,17 +1875,17 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
       }),
     );
     selected.targets[0]!.bindings = independent.slice(0, 64);
-    Simulation.identity(coordinates);
+    assert(Simulation.identity(coordinates).success);
     selected.targets[0]!.bindings = independent;
-    assert.throws(
-      (): string => Simulation.identity(coordinates),
-      /coordinate budget/,
-    );
+    const movementBudget = Simulation.identity(coordinates);
+    assert(!movementBudget.success);
+    assert.equal(movementBudget.errors[0]!.kind, "budget");
+    assert.match(movementBudget.errors[0]!.expected, /free coordinates/);
     selected.targets[0]!.bindings[64]!.weight = 0;
-    Simulation.identity(coordinates);
+    assert(Simulation.identity(coordinates).success);
     selected.maximumBindings = 256;
     selected.targets[0]!.bindings = independent.slice(0, 64);
-    Simulation.identity(coordinates);
+    assert(Simulation.identity(coordinates).success);
     selected.targets[0]!.pointBounds = [
       {
         id: "independent-point-65",
@@ -1855,12 +1902,12 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
         tolerance: 0.0001,
       },
     ];
-    assert.throws(
-      (): string => Simulation.identity(coordinates),
-      /coordinate budget/,
-    );
+    const pointBudget = Simulation.identity(coordinates);
+    assert(!pointBudget.success);
+    assert.equal(pointBudget.errors[0]!.kind, "budget");
+    assert.match(pointBudget.errors[0]!.expected, /free coordinates/);
     selected.targets[0]!.pointBounds = [];
-    Simulation.identity(coordinates);
+    assert(Simulation.identity(coordinates).success);
     for (const active of [48, 64, 65]) {
       const branches: IAutoMoviePhysicalSegment[] = structuredClone(
         leaves.slice(0, 24),
@@ -1916,8 +1963,12 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
       admitted.bodies[0]!.selfAvoidance = { iterations: 1, tolerance: 0.0001 };
 
       // Adjacent root/leaf pairs are excluded: 25 floor rows + 24*23/2 self rows = 301.
-      if (active <= 64) Simulation.identity(admitted);
-      else assert.throws((): string => Simulation.identity(admitted), /budget/);
+      const result = Simulation.identity(admitted);
+      if (active <= 64) assert(result.success);
+      else {
+        assert(!result.success);
+        assert.equal(result.errors[0]!.kind, "budget");
+      }
     }
   });
 });
@@ -2857,7 +2908,7 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
    *
    * @evidence contracts/development/common.md#meaningful-documentation Explains archived performance identity, causal contact and recovery history, owned bytes and refusal boundaries.
    * @evidence contracts/development/testing.md#behavioral-verification Encodes an actual simulation, seeks it at sampled and fractional times, mutates the input bytes, and submits bad identity, sizes and causal records.
-   * @evidence contracts/development/testing.md#independent-expectations Live reads are the exact transport reference. The fixture's newest valid landing retains its endpoint offset, while stale, truncated, excessive and temporally invalid archives fail.
+   * @evidence contracts/development/testing.md#independent-expectations Live reads are the exact transport reference. The fixture's newest valid landing retains its endpoint offset, while stale, truncated, excessive and temporally invalid archives fail, each with the codec's own refusal type and message, so a crash cannot pass as a refusal.
    */
   test("a Node-computed archive replays the same performance without stepping a solver", async (): Promise<void> => {
     const input: IAutoMoviePhysicalSimulationInput.IInput =
@@ -2868,17 +2919,21 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
     input.floor = 0;
     input.gravity.y = -9.81;
     const simulation: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(input);
-    const bytes: Uint8Array = await Playback.encode(simulation.cache, 1_000_000);
+      requirePhysicalSimulationFixture(await Simulation.compute(input));
+    const bytes: Uint8Array = requirePhysicalPlaybackFixture(
+      await Playback.encode(simulation.cache, 1_000_000),
+    );
     const budget: {
       maximumBytes: number;
       maximumFrames: number;
       maximumSegments: number;
     } = { maximumBytes: 1_000_000, maximumFrames: 241, maximumSegments: 1 };
-    const playback: IAutoMoviePhysicalPlayback = await Playback.decode(
-      bytes,
-      Simulation.identity(input),
-      budget,
+    const playback: IAutoMoviePhysicalPlayback = requirePhysicalPlaybackFixture(
+      await Playback.decode(
+        bytes,
+        requirePhysicalSimulationFixture(Simulation.identity(input)),
+        budget,
+      ),
     );
     for (const seconds of [1.72, 0, 2, 0.001, 1 / 120, 0.75])
       assert.deepEqual(
@@ -2897,37 +2952,46 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
       JSON.stringify(simulation.cache.at(1.72)),
       "decoded bytes are independently owned",
     );
-    const valid: Uint8Array = await Playback.encode(simulation.cache, 1_000_000);
-    const cases: (() => Promise<unknown>)[] = [
-      (): Promise<unknown> =>
+    const valid: Uint8Array = requirePhysicalPlaybackFixture(
+      await Playback.encode(simulation.cache, 1_000_000),
+    );
+    type Attempt = Promise<IAutoMovieResult<unknown, IAutoMoviePhysicalPlaybackError, null>>;
+    const cases: (() => Attempt)[] = [
+      (): Attempt =>
         Playback.decode(valid, `sha256:${"0".repeat(64)}`, budget),
-      (): Promise<unknown> =>
+      (): Attempt =>
         Playback.decode(bytes, simulation.cache.identity, budget),
-      (): Promise<unknown> =>
+      (): Attempt =>
         Playback.decode(
           valid.subarray(0, valid.length - 1),
           simulation.cache.identity,
           budget,
         ),
-      (): Promise<unknown> =>
+      (): Attempt =>
         Playback.decode(valid, simulation.cache.identity, {
           ...budget,
           maximumBytes: valid.length - 1,
         }),
-      (): Promise<unknown> =>
+      (): Attempt =>
         Playback.decode(valid, simulation.cache.identity, {
           ...budget,
           maximumFrames: 240,
         }),
-      (): Promise<unknown> => Playback.encode(simulation.cache, valid.length - 1),
+      (): Attempt => Playback.encode(simulation.cache, valid.length - 1),
     ];
-    const findings: string[] = [];
-    for (const [index, attempt] of cases.entries()) {
-      try {
-        await attempt();
-        findings.push(`Malformed archive case ${index} was accepted`);
-      } catch {}
+    async function refusal(attempt: () => Attempt): Promise<string> {
+      const result: Awaited<Attempt> = await attempt();
+      assert.equal(result.success, false);
+      assert.equal(result.value, null);
+      assert.equal(result.errors.length, 1);
+      const error: IAutoMoviePhysicalPlaybackError = result.errors[0]!;
+      assert.equal(error.domain, "physical-playback");
+      assert.equal(error.severity, "error");
+      assert.notEqual(error.path, "");
+      return `${error.kind}: ${error.reason}`;
     }
+    const refusals: string[] = [];
+    for (const attempt of cases) refusals.push(await refusal(attempt));
     // A valid SHA trailer proves byte integrity, not metadata semantics. These
     // producer fixtures deliberately retain the expected input identity while
     // supplying causal rows that would crash or mislead the real overlay.
@@ -3025,10 +3089,12 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
       cache.recovery.ball = structuredClone(recovery);
       return cache;
     }
-    const ordered: IAutoMoviePhysicalPlayback = await Playback.decode(
-      await Playback.encode(copy(), 1_000_000),
-      simulation.cache.identity,
-      budget,
+    const ordered: IAutoMoviePhysicalPlayback = requirePhysicalPlaybackFixture(
+      await Playback.decode(
+        requirePhysicalPlaybackFixture(await Playback.encode(copy(), 1_000_000)),
+        simulation.cache.identity,
+        budget,
+      ),
     );
     assert.ok(
       nclose(
@@ -3048,10 +3114,12 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
     };
     cancelled.recovery.ball!.landings!.shift();
     cancelled.recovery.ball!.handoffs!.shift();
-    await Playback.decode(
-      await Playback.encode(cancelled, 1_000_000),
-      simulation.cache.identity,
-      budget,
+    requirePhysicalPlaybackFixture(
+      await Playback.decode(
+        requirePhysicalPlaybackFixture(await Playback.encode(cancelled, 1_000_000)),
+        simulation.cache.identity,
+        budget,
+      ),
     );
     for (const kind of [
       "steps",
@@ -3069,16 +3137,18 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
           time: 0.25,
           status: kind === "early-landing" ? "landed" : "failed",
         };
-      try {
-        await Playback.decode(
-          await Playback.encode(cache, 1_000_000),
-          simulation.cache.identity,
-          budget,
-        );
-        findings.push(`Noncausal recovery history ${kind} was accepted`);
-      } catch {}
+      refusals.push(
+        await refusal(
+          async (): Attempt =>
+            Playback.decode(
+              requirePhysicalPlaybackFixture(await Playback.encode(cache, 1_000_000)),
+              simulation.cache.identity,
+              budget,
+            ),
+        ),
+      );
     }
-    for (const [index, mutate] of mutations.entries()) {
+    for (const mutate of mutations) {
       const malformed: IAutoMoviePhysicsCache = new Cache(
         simulation.cache.identity,
         120,
@@ -3091,191 +3161,45 @@ describe("AutoMovieEnginePhysics.prepareSamplePhysicalRecoverySupport", (): void
         ...structuredClone(simulation.cache.supportWrenches),
       );
       mutate(malformed);
-      const encoded: Uint8Array = await Playback.encode(malformed, 1_000_000);
-      try {
-        await Playback.decode(encoded, simulation.cache.identity, budget);
-        findings.push(
-          `Integrity-valid malformed metadata case ${index} was accepted`,
-        );
-      } catch {}
-    }
-    assert.deepEqual(findings, [], "all archive refusals");
-  });
-});
-
-describe("AutoMovieEnginePhysics.prepareSampleContactSurfaceResponse", (): void => {
-  /**
-   * Impact consumers keep solver and geometric receipts distinguishable.
-   *
-   * Scenarios:
-   *
-   * 1. A solver receipt drives effects and surface marks by its measured impulse,
-   *    ignoring a conflicting formula estimate under its id.
-   * 2. A geometric receipt has no impulse authority: both consumers refuse it
-   *    without an explicit formula estimate and use exactly that estimate when
-   *    supplied.
-   * 3. A geometric receipt that asserts a solved impulse or completed solver samples
-   *    is refused by both consumers.
-   *
-   * @evidence contracts/development/common.md#meaningful-documentation States when effect recipes and surface marks trust a measured impulse or an explicit estimate and when each rejects a geometric receipt.
-   * @evidence contracts/development/testing.md#behavioral-verification Passes the same solver, geometric and forged receipts to the impact compiler and direct surface sampler with and without estimates.
-   * @evidence contracts/development/testing.md#independent-expectations Rates 10 particles and 0.1 weight per unit give 20/0.2 from measured impulse 2 and 30/0.3 from estimate 3. The conflicting estimate 7 and forged claims expose the authority boundary.
-   */
-  test("impact consumers keep solver and geometric receipts distinguishable", (): void => {
-    const solver: IAutoMovieContactReceipt = receipt("hit", "solver", 2);
-    const geometric: IAutoMovieContactReceipt = receipt(
-      "touch",
-      "geometric",
-      null,
-    );
-    const findings: string[] = [];
-
-    expect("solver effect", burst(solver, { hit: 7 }), 20);
-    expect("solver surface", weight(solver, { hit: 7 }), 0.2);
-    expect("geometric effect without estimate", burst(geometric, {}), "refused");
-    expect(
-      "geometric surface without estimate",
-      weight(geometric, {}),
-      "refused",
-    );
-    expect("geometric effect with estimate", burst(geometric, { touch: 3 }), 30);
-    expect(
-      "geometric surface with estimate",
-      weight(geometric, { touch: 3 }),
-      0.3,
-    );
-    for (const forged of [
-      { ...geometric, impulse: 2 },
-      {
-        ...geometric,
-        samples: [
-          {
-            start: 1,
-            end: 1 + 1 / 120,
-            impulse: 2,
-            point: geometric.point,
-            normal: geometric.normal,
-            separation: 0,
-            compression: 0,
-          },
-        ],
-      },
-    ]) {
-      const kind: string = forged.impulse !== null ? "impulse" : "samples";
-      expect(`geometric ${kind} effect`, burst(forged, { touch: 3 }), "refused");
-      expect(
-        `geometric ${kind} surface`,
-        weight(forged, { touch: 3 }),
-        "refused",
+      const encoded: Uint8Array = requirePhysicalPlaybackFixture(
+        await Playback.encode(malformed, 1_000_000),
+      );
+      refusals.push(
+        await refusal(
+          (): Attempt =>
+            Playback.decode(encoded, simulation.cache.identity, budget),
+        ),
       );
     }
     assert.deepEqual(
-      findings,
-      [],
-      "consumers keep measured and formula impulses apart",
+      refusals,
+      [
+        // Stale identity, flipped byte, truncation, byte and frame budgets, export budget.
+        "identity: Incompatible or malformed physical playback metadata",
+        "integrity: Damaged physical playback archive",
+        "integrity: Damaged physical playback archive",
+        "budget: Invalid physical playback archive or allocation budget",
+        "budget: Incompatible or malformed physical playback metadata",
+        "budget: Physical playback export byte budget exceeded",
+        // Reversed steps, landings and handoffs; early landing and failure.
+        "metadata: Nonchronological physical playback recovery steps",
+        "metadata: Malformed physical playback measured landing",
+        "metadata: Nonchronological physical playback recovery handoffs",
+        "metadata: Malformed physical playback recovery resolution",
+        "metadata: Malformed physical playback recovery resolution",
+        // Integrity-valid malformed metadata, in the mutations' order.
+        "metadata: Malformed physical playback contact sample",
+        "metadata: Malformed physical playback contact episode",
+        "metadata: Malformed physical playback contact episode",
+        "metadata: Malformed physical playback contact episode",
+        "metadata: Malformed physical playback contact episode",
+        "metadata: Malformed physical playback contact sample",
+        "metadata: Geometric contact cannot assert solved samples",
+        "metadata: Malformed physical playback contact episode",
+        "metadata: Malformed physical playback recovery state",
+      ],
+      "each malformed archive is refused by its own archive check",
     );
-
-    /** Record a mismatch between an observation and its expectation. */
-    function expect(
-      label: string,
-      actual: number | "refused",
-      expected: number | "refused",
-    ): void {
-      const same: boolean =
-        actual === "refused" || expected === "refused"
-          ? actual === expected
-          : Math.abs(actual - expected) <= PhysicalTolerance.ROUNDING;
-      if (!same) findings.push(`${label}: ${actual} instead of ${expected}`);
-    }
-
-    /** Particle burst of the single effect, or a refusal. */
-    function burst(
-      contact: IAutoMovieContactReceipt,
-      geometricImpulses: Record<string, number>,
-    ): number | "refused" {
-      try {
-        const streams: ReturnType<
-          typeof AutoMovieEnginePhysics.compileImpactEffects
-        > = AutoMovieEnginePhysics.compileImpactEffects({
-          contacts: [contact],
-          geometricImpulses,
-          recipe: recipe(),
-          end: 3,
-          fixedStepDuration: 1 / 120,
-          particlesPerImpulse: 10,
-          speedPerImpulse: 1,
-          upwardFraction: 0,
-          maximumEffects: 1,
-        });
-        return streams.length === 1
-          ? streams[0]!.recipe.emission.burst
-          : streams.length;
-      } catch {
-        return "refused";
-      }
-    }
-
-    /** Centred, undecayed surface weight one second after contact, or a refusal. */
-    function weight(
-      contact: IAutoMovieContactReceipt,
-      geometricImpulses: Record<string, number>,
-    ): number | "refused" {
-      try {
-        return AutoMovieEnginePhysics.prepareSampleContactSurfaceResponse({
-          contacts: [contact],
-          radius: 0.5,
-          weightPerImpulse: 0.1,
-          geometricImpulses,
-          decayDuration: Infinity,
-        })({
-          time: 2,
-          point: contact.point,
-          center: (event: IAutoMovieContactReceipt) => event.point,
-        });
-      } catch {
-        return "refused";
-      }
-    }
-
-    /** One contact episode at one second with the given source and impulse. */
-    function receipt(
-      id: string,
-      source: IAutoMovieContactReceipt["source"],
-      impulse: number | null,
-    ): IAutoMovieContactReceipt {
-      return {
-        id,
-        source,
-        start: 1,
-        end: 1,
-        a: { body: "a", bone: "root", shape: "surface", material: "solid" },
-        b: { body: "b", bone: "root", shape: "surface", material: "solid" },
-        point: { x: 0, y: 1, z: 0 },
-        normal: { x: 1, y: 0, z: 0 },
-        impulse,
-        separation: 0,
-        compression: 0,
-      };
-    }
-
-    /** A minimal spray recipe with room for every expected burst. */
-    function recipe(): IAutoMovieEffectRecipe {
-      return {
-        id: "spray",
-        kind: "spray",
-        seed: 1,
-        emission: { rate: 0, burst: 1, duration: 1 / 120 },
-        particle: {
-          lifetime: { min: 1, max: 1 },
-          size: { min: 0.02, max: 0.03 },
-          color: "#335577",
-          opacity: { min: 0.8, max: 0.8, envelope: "constant" },
-        },
-        motion: { wind: { x: 0, y: 0, z: 0 }, rise: 0, turbulence: 0 },
-        budget: { maxParticles: 128, lodDistance: 100 },
-        blend: "alpha",
-      };
-    }
   });
 });
 
@@ -3524,13 +3448,13 @@ describe("AutoMovieEnginePhysics.preparePhysicalContactHooks", (): void => {
       );
     input.checkpointEvery = 4;
     const excluded: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(input);
+      requirePhysicalSimulationFixture(await Simulation.compute(input));
     verifyHookScope(excluded.input);
     const includedInput: IAutoMoviePhysicalSimulationInput.IInput =
       structuredClone(input);
     includedInput.bodies[0]!.profile.collisionExclusions = [];
     const included: IAutoMoviePhysicalSimulation =
-      await Simulation.compute(includedInput);
+      requirePhysicalSimulationFixture(await Simulation.compute(includedInput));
     function drift(run: IAutoMoviePhysicalSimulation): number {
       return AutoMovieEngineVector3.length(
         AutoMovieEngineVector3.subtract(
@@ -3556,11 +3480,11 @@ describe("AutoMovieEnginePhysics.preparePhysicalContactHooks", (): void => {
       point: tip.neutral.position,
       impulse: { x: 0.1, y: 0, z: 0 },
     });
-    const resumed: IAutoMoviePhysicalSimulation = await Simulation.compute(
+    const resumed: IAutoMoviePhysicalSimulation = requirePhysicalSimulationFixture(await Simulation.compute(
       edited,
       excluded,
-    );
-    const fresh: IAutoMoviePhysicalSimulation = await Simulation.compute(edited);
+    ));
+    const fresh: IAutoMoviePhysicalSimulation = requirePhysicalSimulationFixture(await Simulation.compute(edited));
     const firstDifference: number = resumed.cache.frames.findIndex(
       (frame: IAutoMoviePhysicalFrame, index: number): boolean =>
         JSON.stringify(frame) !== JSON.stringify(fresh.cache.frames[index]),
@@ -3834,7 +3758,7 @@ describe("AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets rows", 
     );
     const original: string = JSON.stringify(targets);
     const published: { poses: Poses; before: string }[] = [];
-    const result = AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets(
+    const result = requirePhysicalSimulationFixture(AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets(
       {
         profile,
         bones: ["carrier"],
@@ -3847,7 +3771,7 @@ describe("AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets rows", 
         published.push({ poses, before: JSON.stringify(poses) });
         return [poses.source!.position.y - 1.5];
       },
-    });
+    }));
     assert.ok(
       nclose(result.residual, 0, SOLVE),
       "endpoint reaches its original goal",
@@ -4267,11 +4191,7 @@ describe("AutoMovieEnginePhysics point projection", (): void => {
     }
     // A translated sphere support is exactly height + radius along world Y.
     for (const height of [1.4, 1.6]) {
-      const result: ReturnType<
-        ReturnType<
-          typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets
-        >
-      > = fit(base, height);
+      const result = requirePhysicalSimulationFixture(fit(base, height));
       const actual: number = Math.atan2(
         result.targets.source!.position.y - 1,
         result.targets.source!.position.x,
@@ -4285,9 +4205,7 @@ describe("AutoMovieEnginePhysics point projection", (): void => {
       ...base,
       reference: { body: "assembly", bone: "reference", shape: "surface" },
     };
-    const same: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = fit(own, 1);
+    const same = requirePhysicalSimulationFixture(fit(own, 1));
     const angle: number = Math.atan2(
       same.targets.source!.position.y - 1,
       same.targets.source!.position.x,
@@ -4464,15 +4382,13 @@ describe("AutoMovieEnginePhysics point projection", (): void => {
     const invalid: Bound[] = [
       { ...base, reference: { body: "123", bone: "root", shape: "missing" } },
     ];
-    for (const bound of invalid)
-      assert.throws(
-        (): ReturnType<
-            ReturnType<
-              typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets
-            >
-          > => fit(bound, 1),
-        /point relationship/,
-      );
+    for (const bound of invalid) {
+      const refused = fit(bound, 1);
+      assert(!refused.success);
+      assert.equal(refused.errors[0]!.kind, "relationship");
+      assert.equal(refused.errors[0]!.path, "$input.pointBounds[0]");
+      assert.equal(refused.errors[0]!.value, bound);
+    }
   });
 });
 
@@ -4517,15 +4433,13 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets self-avoidanc
       neutral,
       AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 0, z: 1 })(-85),
     );
-    const fitted: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
+    const fitted = requirePhysicalSimulationFixture(AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
       body: "mechanism",
       profiles: { mechanism: profile },
       selfAvoidance: { iterations: 24, tolerance: 0.0001 },
       geometry,
       floor: -10,
-    })({ targets, actual: { mechanism: targets }, bindings: [] });
+    })({ targets, actual: { mechanism: targets }, bindings: [] }));
     const before: number = penetration(targets);
     const after: number = penetration(fitted.targets);
     assert.ok(
@@ -4567,15 +4481,13 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets self-avoidanc
     const shifted: Record<string, IAutoMovieRigidTransform> =
       structuredClone(targets);
     shifted.body!.position.x += 0.2;
-    const connected: ReturnType<
-      ReturnType<typeof AutoMovieEnginePhysics.preparePlanPhysicalContactTargets>
-    > = AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
+    const connected = requirePhysicalSimulationFixture(AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
       body: "mechanism",
       profiles: { mechanism: profile },
       selfAvoidance: { iterations: 24, tolerance: 0.0001 },
       geometry,
       floor: -10,
-    })({ targets: shifted, actual: { mechanism: targets }, bindings: [] });
+    })({ targets: shifted, actual: { mechanism: targets }, bindings: [] }));
     for (const connection of profile.joints) {
       const parent: IAutoMovieRigidTransform =
         connected.targets[connection.parent]!;
@@ -4978,7 +4890,7 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
     }
     /** The self-avoidance fit with the root held at its actual pose. */
     function plan(model: P, targets: Poses): Poses {
-      return AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
+      return requirePhysicalSimulationFixture(AutoMovieEnginePhysics.preparePlanPhysicalContactTargets({
         body: "mechanism",
         profiles: { mechanism: model },
         selfAvoidance: { iterations: 24, tolerance: 0.0001 },
@@ -4988,7 +4900,7 @@ describe("AutoMovieEnginePhysics.preparePlanPhysicalContactTargets", (): void =>
         targets,
         actual: { mechanism: structuredClone(targets) },
         bindings: [],
-      }).targets;
+      })).targets;
     }
     /** Every declared coordinate of the named joints locked at its angle. */
     function lock(model: P, targets: Poses, children: readonly string[]): P {
@@ -5654,7 +5566,7 @@ describe("AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets", (): v
       y: 1 + point.x * Math.sin(0.8),
       z: 0,
     };
-    const result: IAutoMovieSolvePhysicalArticulationTargets.IResult = solve({
+    const result: IAutoMovieSolvePhysicalArticulationTargets.IResult = requirePhysicalSimulationFixture(solve({
       targets,
       iterations: 64,
       tolerance: 0.0001,
@@ -5667,7 +5579,7 @@ describe("AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets", (): v
         );
         return [difference.x, difference.y, difference.z];
       },
-    });
+    }));
     assert.ok(
       AutoMovieEngineVector3.length(
         AutoMovieEngineVector3.subtract(

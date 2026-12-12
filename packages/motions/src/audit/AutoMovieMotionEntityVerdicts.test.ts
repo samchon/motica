@@ -22,6 +22,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionEntityVerdicts, AutoMovieMotionLegged } from "../index";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
 describe("audit entity verdicts", () => {
   /**
@@ -43,10 +44,10 @@ describe("audit entity verdicts", () => {
    *    accelerates down at 14.8 m/s^2, it reads `pull` at the root above gravity.
    */
   test("`AutoMovieMotionEntityVerdicts.read` reports each bound an entity's drawn motion breaks, and nothing on a motion that keeps them", () => {
-    const dog = AutoMovieArchetypeDog.create(
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       { mass: 22, cohort: "pet", tempo: 0 },
       43,
-    );
+    ));
     const entity = AutoMovieArchetypeQuadrupedEntity.of(dog);
     const rest = AutoMovieEngineEntity.prepare(entity).pose({
       root: {
@@ -63,7 +64,7 @@ describe("audit entity verdicts", () => {
       startSpeed: 0.75,
       endSpeed: 0.75,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     const moved = AutoMovieMotionLegged.move({
       table: AutoMovieArchetypeQuadruped.species(dog).table,
       body: {
@@ -72,10 +73,11 @@ describe("audit entity verdicts", () => {
         mass: dog.properties.mass,
       },
       entity,
-      trajectory: trajectory.plan,
+      trajectory: trajectory.value,
     });
-    if (!moved.success) throw new Error(moved.reason);
-    const { plan, footfalls } = moved;
+    if (!moved.success)
+      assert.fail(moved.errors.map(({ axis, reason }) => `${axis}: ${reason}`).join("\n"));
+    const { plan, footfalls } = moved.value;
     const stances: IAutoMovieMotionEntityVerdicts.IStance[] =
       footfalls.stances.map(
         (

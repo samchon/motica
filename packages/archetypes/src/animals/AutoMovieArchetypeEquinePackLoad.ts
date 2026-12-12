@@ -24,7 +24,7 @@ export namespace AutoMovieArchetypeEquinePackLoad {
    * @param horse A horse under a pack saddle.
    * @param load The box hung on each side, metres and kilograms.
    * @returns The two load models and their placements at a ride's sample.
-   * @throws {AutoMovieArchetypeRefusal} For a horse without the pack saddle's
+   * The failure reports these input findings. For a horse without the pack saddle's
    *   load contacts, a nonpositive size or mass, or a box that overhangs its
    *   pad.
    */
@@ -34,7 +34,7 @@ export namespace AutoMovieArchetypeEquinePackLoad {
       AutoMovieArchetypeEquine.Dimension
     >,
     load: AutoMovieArchetypeEquinePackLoad.ILoad,
-  ): AutoMovieArchetypeEquinePackLoad.IPrepared {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquinePackLoad.IPrepared> {
     return prepareEquinePackLoadArchetype(horse, load);
   }
 

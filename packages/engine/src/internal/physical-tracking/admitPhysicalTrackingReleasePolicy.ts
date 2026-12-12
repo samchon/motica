@@ -1,5 +1,11 @@
-import type { IAutoMoviePhysicalSimulationInput } from "@automovie/interface";
+import type {
+  IAutoMoviePhysicalSimulationError,
+  IAutoMoviePhysicalSimulationInput,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
+import { PHYSICAL_SIMULATION_ADMITTED } from "../physical-simulation/PHYSICAL_SIMULATION_ADMITTED";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import { physicalTrackingShapesSelected } from "./physicalTrackingShapesSelected";
 
 /**
@@ -9,8 +15,8 @@ import { physicalTrackingShapesSelected } from "./physicalTrackingShapesSelected
 export function admitPhysicalTrackingReleasePolicy(
   input: IAutoMoviePhysicalSimulationInput.IInput,
   body: IAutoMoviePhysicalSimulationInput.IBody,
-): void {
-  if (body.releaseOnContact === undefined) return;
+): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
+  if (body.releaseOnContact === undefined) return PHYSICAL_SIMULATION_ADMITTED;
   const policy: NonNullable<
     IAutoMoviePhysicalSimulationInput.IBody["releaseOnContact"]
   > = body.releaseOnContact;
@@ -29,5 +35,14 @@ export function admitPhysicalTrackingReleasePolicy(
     !physicalTrackingShapesSelected(body.profile, policy.shapes) ||
     !physicalTrackingShapesSelected(other.profile, policy.otherShapes)
   )
-    throw new Error(`${body.id}: invalid contact-triggered release policy`);
+    return refusePhysicalSimulation({
+      kind: "relationship",
+      path: `$input.bodies[${JSON.stringify(body.id)}].releaseOnContact`,
+      value: policy,
+      expected: "two declared colliders on distinct bodies during an ordered release window in the film",
+      reason: "The contact-triggered release has no admissible receiver, geometry or window.",
+      fix: "Name valid colliders on both bodies and put the release window inside the film.",
+      location: { subject: body.id },
+    });
+  return PHYSICAL_SIMULATION_ADMITTED;
 }

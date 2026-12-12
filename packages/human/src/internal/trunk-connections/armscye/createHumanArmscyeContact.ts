@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineLoftViewFullSource,
   AutoMovieEngineSolidVector,
@@ -70,9 +71,9 @@ export function createHumanArmscyeContact(
     return humanJoinLoopCreate(trunk, arm, count, rule.side);
 
   const host: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(trunk);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(trunk));
   const part: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(arm);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(arm));
 
   if (rule.type === "ring") {
     if (rule.near <= 0)
@@ -128,7 +129,7 @@ export function createHumanArmscyeContact(
 
   function skin(station: number, phase: number): number {
     const q: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
-      host.point(station, phase),
+      humanCalibratedValue(host.point(station, phase)),
       trunk.axis.at(station).origin,
     );
     return Math.hypot(
@@ -154,7 +155,7 @@ export function createHumanArmscyeContact(
       (_: unknown, j: number): number | null => {
         const phase: number = (2 * Math.PI * j) / phases;
         function at(s: number): number {
-          return depth(part.point(s, phase));
+          return depth(humanCalibratedValue(part.point(s, phase)));
         }
         let station: number | null = null;
         let previous: number = at(from);
@@ -196,7 +197,7 @@ export function createHumanArmscyeContact(
     return Array.from({ length: phases }, (_: unknown, j: number): number => {
       const phase: number = (2 * Math.PI * j) / phases;
       function at(s: number): number {
-        return depth(part.point(s, phase));
+        return depth(humanCalibratedValue(part.point(s, phase)));
       }
       for (let step: number = stepMm; step <= near; step += stepMm)
         for (const s of [ring - step, ring + step]) {
@@ -226,12 +227,12 @@ export function createHumanArmscyeContact(
   let gap: number = 0;
   const points: [number, number][] = stations.map(
     (station: number, j: number): [number, number] => {
-      const p: AutoMovieVector3Tuple = part.point(
+      const p: AutoMovieVector3Tuple = humanCalibratedValue(part.point(
         station,
         (2 * Math.PI * j) / phases,
-      );
+      ));
       const [s, t]: [number, number, number] = chart(p);
-      const q: AutoMovieVector3Tuple = host.point(s, t);
+      const q: AutoMovieVector3Tuple = humanCalibratedValue(host.point(s, t));
       gap = Math.max(gap, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]));
       return [s, t];
     },

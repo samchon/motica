@@ -9,9 +9,9 @@ function plane(orientation: 1 | -1): IAutoMovieSolidSurface {
   return {
     name: "plane",
     orientation,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({ success: true, value: {
       p: [u, v, 0], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0],
-    }),
+    } }),
   };
 }
 
@@ -20,7 +20,9 @@ function areas(mesh: IAutoMovieSolidMesh.IMesh): number[] {
   const p: number[] = mesh.positions;
   const out: number[] = [];
   for (let k: number = 0; k < mesh.indices.length; k += 3) {
-    const [a, b, c] = [3 * mesh.indices[k]!, 3 * mesh.indices[k + 1]!, 3 * mesh.indices[k + 2]!] as [number, number, number];
+    const a: number = 3 * mesh.indices[k]!;
+    const b: number = 3 * mesh.indices[k + 1]!;
+    const c: number = 3 * mesh.indices[k + 2]!;
     out.push(((p[b]! - p[a]!) * (p[c + 1]! - p[a + 1]!) - (p[b + 1]! - p[a + 1]!) * (p[c]! - p[a]!)) / 2);
   }
   return out;
@@ -32,13 +34,13 @@ function face(orientation: 1 | -1, inverted?: boolean): IAutoMovieSolidMesh.IFac
 
 describe("solidMeshFace", (): void => {
   test("tiles an untrimmed plane face with triangles wound by its orientation", (): void => {
-    for (const [input, sign] of [
-      [face(1), 1],
-      [face(-1), -1],
-      [face(1, true), -1],
-    ] as [IAutoMovieSolidMesh.IFace, number][]) {
+    for (const { input, sign } of [
+      { input: face(1), sign: 1 },
+      { input: face(-1), sign: -1 },
+      { input: face(1, true), sign: -1 },
+    ]) {
       const mesh: IAutoMovieSolidMesh.IMesh = solidMeshCreate();
-      solidMeshFace(mesh, input);
+      assert.ok(solidMeshFace(mesh, input).success);
       const signed: number[] = areas(mesh);
       assert.ok(signed.length > 0);
       assert.ok(signed.every((area: number): boolean => area * sign > 0), JSON.stringify(signed));
@@ -48,7 +50,7 @@ describe("solidMeshFace", (): void => {
 
   test("registers the surface owner and each vertex's chart", (): void => {
     const mesh: IAutoMovieSolidMesh.IMesh = solidMeshCreate();
-    solidMeshFace(mesh, face(1));
+    assert.ok(solidMeshFace(mesh, face(1)).success);
     assert.deepEqual(mesh.owners.map((owner: IAutoMovieSolidMesh.IOwner): string => owner.name), ["plane"]);
     assert.equal(mesh.coordinates.length, mesh.positions.length);
     for (let k: number = 0; k < mesh.positions.length; k += 3) {

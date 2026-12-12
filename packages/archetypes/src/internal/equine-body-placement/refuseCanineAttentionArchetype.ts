@@ -1,5 +1,5 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /**
  * The refusal of a canine attention layer's animal or cue.
@@ -9,8 +9,8 @@ export function refuseCanineAttentionArchetype(
   axis: string,
   value: string | number,
   fix: string,
-): AutoMovieArchetypeRefusal {
-  return new AutoMovieArchetypeRefusal({
+): ReturnType<typeof refuseArchetypeOperation> {
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype: dog.archetype,
     axis,

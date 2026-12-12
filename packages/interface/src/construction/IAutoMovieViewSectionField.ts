@@ -1,7 +1,7 @@
-import type { IAutoMovieConicArcField } from "./IAutoMovieConicArcField";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieConicFieldJet } from "./IAutoMovieConicFieldJet";
 import type { IAutoMovieViewConic } from "./IAutoMovieViewConic";
-import type { IAutoMovieViewSectionFieldReadSuccess } from "./IAutoMovieViewSectionFieldReadSuccess";
 
 /** Data and callback contracts shared by the ViewSectionField operations. */
 export namespace IAutoMovieViewSectionField {
@@ -22,11 +22,12 @@ export namespace IAutoMovieViewSectionField {
   /**
    * Result of reading an original radial field at one phase. An admitted ray
    * returns its six radial components. A failed preparation or query returns
-   * the named failure and detail.
+   * the failed premise and its input path.
    */
-  export type IRead =
-    | IAutoMovieViewSectionFieldReadSuccess
-    | IAutoMovieConicArcField.IFailure;
+  export type IRead = IAutoMovieResult<IRadialJet, IAutoMovieGeometryError, null>;
+
+  /** The regular station fields or the findings from preparing them. */
+  export type IPreparation = IAutoMovieResult<IPrepared, IAutoMovieGeometryError, null>;
 
   /**
    * One original regular station's field geometry and derived numeric
@@ -35,12 +36,6 @@ export namespace IAutoMovieViewSectionField {
    * derivative reader.
    */
   export interface IPrepared {
-    /**
-     * Successful preparation marker carried with both source and numeric
-     * geometry.
-     */
-    readonly success: true;
-
     /**
      * Conic geometry with actual station derivatives. Its second independent
      * conic coordinate is held constant during preparation.

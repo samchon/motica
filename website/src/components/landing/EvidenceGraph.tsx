@@ -277,16 +277,11 @@ function statement(
   }
   if (focus.startsWith("code:")) {
     const file: string = focus.slice("code:".length);
-    const text: readonly string[] =
-      file === film.second.file ? film.second.text : film.code.text;
-    const reasons: string[] = [];
-    text.forEach((line: string, i: number): void => {
-      const cited: RegExpMatchArray | null = line.match(/@evidence \S+#(\S+)/);
-      if (cited === null) return;
-      if (broken && cited[1] === last) return;
-      reasons.push(`#${cited[1]}: ${text[i + 1]!.replace(/^\s*\*\s*/, "")}`);
-    });
-    return reasons.join(" ");
+    const module = film.modules.find((entry) => entry.file === file);
+    return film.beats
+      .filter(({ anchor }) => module?.beats.includes(anchor) && !(broken && anchor === last))
+      .map(({ anchor, text }) => `#${anchor}: ${text}`)
+      .join(" ");
   }
   const beat: ILandingFilm.IBeat | undefined = film.beats.find(
     (b: ILandingFilm.IBeat): boolean => b.anchor === focus,

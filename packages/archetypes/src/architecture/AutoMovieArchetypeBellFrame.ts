@@ -19,13 +19,12 @@ export namespace AutoMovieArchetypeBellFrame {
    * @param params Dimensions the author fixes, and an optional scene id.
    * @param seed Seed for dimensions left free, or the band midpoints when
    *   absent.
-   * @returns The scenery, including its front step contact.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeBellFrame.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<"step", AutoMovieArchetypeBellFrame.Dimension> {
+  ): AutoMovieArchetype.IConstruction<"step", AutoMovieArchetypeBellFrame.Dimension> {
     return createBellFrameArchetype(params, seed);
   }
 

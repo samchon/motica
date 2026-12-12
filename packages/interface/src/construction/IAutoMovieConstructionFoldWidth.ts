@@ -59,10 +59,18 @@ export interface IAutoMovieConstructionFoldWidth {
   /** Discriminator. */
   type: "fold";
 
-  /** The fold's rolling radius, metres, positive. */
+  /**
+   * The fold's rolling radius, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
-  /** The largest chord, metres, positive. */
+  /**
+   * The largest chord, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   cap: number;
 
   /**
@@ -77,6 +85,8 @@ export interface IAutoMovieConstructionFoldWidth {
    * of the band over a tangent arc, to which the fold's term adds in
    * quadrature. Absent, the fold's term alone, which is nothing at a tangent
    * contact.
+   *
+   * @exclusiveMinimum 0
    */
   reach?: number;
 }

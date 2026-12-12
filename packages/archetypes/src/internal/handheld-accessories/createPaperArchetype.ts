@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypePaper } from "../../props/AutoMovieArchetypePaper";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 import { addPanelContactsStationeryDraw } from "./addPanelContactsStationeryDraw";
 import { prepareStationeryDraw } from "./prepareStationeryDraw";
 
@@ -10,23 +11,25 @@ import { prepareStationeryDraw } from "./prepareStationeryDraw";
 export function createPaperArchetype(
   params: AutoMovieArchetypePaper.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePaper.Affordance,
   AutoMovieArchetypePaper.Dimension
 > {
   const format: AutoMovieArchetypePaper.Format =
     params.format === undefined ? "sheet" : params.format;
+  if (!AutoMovieArchetypePaper.FORMATS.includes(format))
+    return refuseArchetypeVariant(
+      "stationery",
+      "format",
+      format,
+      Object.fromEntries(AutoMovieArchetypePaper.FORMATS.map((name) => [name, true])),
+    );
 
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareStationeryDraw<
-      "grip" | "face" | "fold" | "fold-edge" | "support-grip"
-    >
-  > = prepareStationeryDraw<
+  const admitted = prepareStationeryDraw<
     "grip" | "face" | "fold" | "fold-edge" | "support-grip"
   >(format === "sheet" ? "paper" : "map", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const width: number = d.width!;
   const length: number = d.length!;
   const thick: number = d.thickness!;
@@ -95,5 +98,5 @@ export function createPaperArchetype(
     folded ? 0 : 0.02,
     folded ? "fold" : undefined,
   );
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

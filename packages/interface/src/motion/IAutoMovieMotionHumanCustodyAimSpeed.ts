@@ -8,7 +8,11 @@ export interface IAutoMovieMotionHumanCustodyAimSpeed {
   /** The target, read at the arrival second, so a moving receiver is led. */
   target: IAutoMovieMotionFrameTarget;
 
-  /** The release speed, metres per second, positive. */
+  /**
+   * The release speed, metres per second, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 
   /** Which of the two angles that reach the target; `low` when absent. */

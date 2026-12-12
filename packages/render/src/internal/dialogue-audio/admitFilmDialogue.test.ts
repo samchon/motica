@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieFilmSound } from "@automovie/interface";
 
 import { createDialogueReceiptFixture } from "../test/engine/createDialogueReceiptFixture";
+import { requireVideoValue } from "../test/requireVideoValue";
 import { admitFilmDialogue } from "./admitFilmDialogue";
 
 describe("admitFilmDialogue", (): void => {
@@ -45,7 +46,7 @@ describe("admitFilmDialogue", (): void => {
   }
 
   test("places each admitted line over its decoded speech span", async (): Promise<void> => {
-    const [admitted] = await admit([line(6, "ann")]);
+    const [admitted] = requireVideoValue(await admit([line(6, "ann")]));
     assert.deepEqual(admitted?.line, { id: "l1", text: "hello", language: "en", speaker: "ann", startFrame: 6, endFrame: 18 });
     assert.equal(admitted?.receipt.line, "l1");
     assert.equal(admitted?.samples.length, speech.length);
@@ -53,20 +54,28 @@ describe("admitFilmDialogue", (): void => {
 
   test("refuses a repeated id before reading any file", async (): Promise<void> => {
     const reads: string[] = [];
-    await assert.rejects(admit([line(0), line(12)], reads), { message: 'Film sound declares line id "l1" more than once.' });
+    const refused = await admit([line(0), line(12)], reads);
+    assert.equal(refused.success, false);
+    assert.equal(refused.errors[0]?.reason, 'Film sound declares line id "l1" more than once.');
+    assert.equal(refused.errors[0]?.path, "$input.sound.lines[1].id");
     assert.deepEqual(reads, []);
   });
 
   test("refuses speech past the film's last frame and an unreadable asset", async (): Promise<void> => {
-    await assert.rejects(admit([line(44)]), {
-      message: 'Film sound line "l1" speaks until frame 56, past the film\'s last frame 48.',
-    });
-    await assert.rejects(admit([{ ...line(0), pcm: "missing.pcm" }]), (error: unknown): boolean => {
-      assert.ok(error instanceof Error);
-      assert.equal(error.message, 'Film sound cannot read "missing.pcm".');
-      assert.ok(error.cause instanceof Error);
-      assert.equal(error.cause.message, "no missing.pcm");
-      return true;
-    });
+    const overrun = await admit([line(44)]);
+    assert.equal(overrun.success, false);
+    assert.equal(overrun.errors[0]?.reason, 'Film sound line "l1" speaks until frame 56, past the film\'s last frame 48.');
+    const unreadable = await admit([{ ...line(0), pcm: "missing.pcm" }]);
+    assert.equal(unreadable.success, false);
+    const error: unknown = unreadable.errors[0]?.value;
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, 'Film sound cannot read "missing.pcm".');
+    assert.ok(error.cause instanceof Error);
+    assert.equal(error.cause.message, "no missing.pcm");
+    assert.equal(unreadable.value, null);
+    const prefix = await admit([line(0), { ...line(12), id: "l2", pcm: "missing.pcm" }]);
+    assert.equal(prefix.success, false);
+    assert.deepEqual(prefix.value?.map(({ line: admitted }) => admitted.id), ["l1"]);
+    assert.equal(prefix.errors[0]?.path, "$input.sound.lines[1].pcm");
   });
 });

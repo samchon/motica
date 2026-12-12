@@ -4,21 +4,23 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineLibertyCue } from "../../animals/AutoMovieArchetypeEquineLibertyCue";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
+import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedLateralRestPlan } from "../../animals/AutoMovieArchetypeQuadrupedLateralRestPlan";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { planQuadrupedLateralRestArchetype } from "../articulated-placement/planQuadrupedLateralRestArchetype";
 import { restedEquineLibertyArchetype } from "../quadruped-placement/restedEquineLibertyArchetype";
-import { rideQuadruped } from "../quadruped-placement/rideQuadruped";
 import { EQUINE_FALL_SPEED } from "./EQUINE_FALL_SPEED";
 import { prepareEquineBlend } from "./prepareEquineBlend";
 import { yawEquineFallArchetype } from "./yawEquineFallArchetype";
@@ -34,24 +36,26 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
     D | AutoMovieArchetypeQuadrupedBody.Dimension
   >,
   cue: AutoMovieArchetypeEquineLibertyCue.IFall,
-): AutoMovieArchetypeRide.IRide<
-  Id,
-  D | AutoMovieArchetypeQuadrupedBody.Dimension
+): IAutoMovieResult<
+  AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
+  IAutoMovieArchetypeError
 > {
   /**
    * The source dimensions with the quadruped size the ride solves.
    */
   type Dimension = D | AutoMovieArchetypeQuadrupedBody.Dimension;
-  function refuse(axis: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+  const errors: IAutoMovieArchetypeError[] = [];
+  function refuse(axis: string, value: unknown, reason: string): void {
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: animal.archetype,
       axis,
+      path: `$input.${axis}`,
       value,
       feasible: null,
       reason,
       fix: "Stage a fall from a canter or gallop no faster than the bound, onto ground marked prepared, with a positive drop within the slide's time.",
-    });
+    }));
   }
   if (cue.prepared !== true)
     refuse(
@@ -59,8 +63,14 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
       cue.prepared,
       "a fall goes only onto ground marked prepared",
     );
-  if (cue.from < 0 || cue.from >= ride.duration)
+  const startsWithinRide: boolean = cue.from >= 0 && cue.from < ride.duration;
+  if (!startsWithinRide)
     refuse("from", cue.from, "a fall starts within the ride");
+  if (cue.slide <= 0)
+    refuse("slide", cue.slide, "a fall slides a positive distance");
+  if (cue.drop <= 0)
+    refuse("drop", cue.drop, "a fall has a positive drop duration");
+  if (!startsWithinRide) return { success: false, value: ride, errors };
   const speed: number = ride.plan.at(cue.from).speed;
   if (speed <= 0 || speed > EQUINE_FALL_SPEED)
     refuse(
@@ -68,15 +78,14 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
       speed,
       `a fall starts from a moving horse no faster than ${EQUINE_FALL_SPEED} m/s`,
     );
-  if (cue.slide <= 0)
-    refuse("slide", cue.slide, "a fall slides a positive distance");
   const stop: number = (2 * cue.slide) / speed;
-  if (cue.drop <= 0 || cue.drop > stop)
+  if (speed > 0 && cue.slide > 0 && cue.drop > stop)
     refuse(
       "drop",
       cue.drop,
       `a fall's drop is positive and within its slide's ${stop} s`,
     );
+  if (errors.length !== 0) return { success: false, value: ride, errors };
 
   const start: AutoMovieArchetypeRide.ISample<Id, Dimension> = ride.at(
     cue.from,
@@ -97,14 +106,11 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
     rotation: heading,
     translation: { ...start.placement.translation, y: 0 },
   };
-  const clip: AutoMovieArchetypeQuadrupedLateralRestPlan.IClip<
-    Id,
-    Dimension
-  > = planQuadrupedLateralRestArchetype(
-    animal,
-    restedEquineLibertyArchetype(animal, ground, cue.rest),
-    cue.lateral,
-  );
+  const rest = restedEquineLibertyArchetype(animal, ground, cue.rest);
+  if (!rest.success) return { ...rest, value: ride };
+  const prepared = planQuadrupedLateralRestArchetype(animal, rest.value, cue.lateral);
+  if (!prepared.success) return { ...prepared, value: ride };
+  const clip: AutoMovieArchetypeQuadrupedLateralRestPlan.IClip<Id, Dimension> = prepared.value;
   const down: number = clip.events.lateralOn;
   const lying: AutoMovieArchetypeQuadrupedLateralRestPlan.ISample<
     Id,
@@ -134,10 +140,10 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
     slid(ground, risen),
     clip.sample(clip.duration).placement,
   ).translation;
-  const away: AutoMovieArchetypeRide.IRide<Id, Dimension> | undefined =
+  const walk =
     cue.away === undefined
       ? undefined
-      : rideQuadruped(
+      : AutoMovieArchetypeQuadruped.ride(
           animal,
           {
             start: {
@@ -155,6 +161,9 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
           },
           "walk",
         );
+  const away: AutoMovieArchetypeRide.IRide<Id, Dimension> | undefined = walk?.value ?? undefined;
+  const warnings: IAutoMovieArchetypeError[] = [...(prepared.warnings ?? []), ...(walk?.warnings ?? []).map(placeWalkFinding)];
+  if (walk?.success === false) errors.push(...walk.errors.map(placeWalkFinding));
 
   const jerk: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
@@ -211,7 +220,7 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
         }),
       ),
   ].sort((p: AutoMovieArchetypeRide.IRideInstant, q: AutoMovieArchetypeRide.IRideInstant): number => p.time - q.time);
-  return {
+  const value: AutoMovieArchetypeRide.IRide<Id, Dimension> = {
     plan: ride.plan,
     duration: risen + (away?.duration ?? 0),
     instants: [
@@ -233,4 +242,14 @@ export function afterEquineFallArchetype<Id extends string, D extends string>(
       );
     },
   };
+  return errors.length === 0
+    ? { success: true, value, warnings }
+    : { success: false, value, errors, warnings };
+
+  function placeWalkFinding(finding: IAutoMovieArchetypeError): IAutoMovieArchetypeError {
+    return {
+      ...finding,
+      location: { ...finding.location, filmTime: risen + (finding.location?.filmTime ?? 0) },
+    };
+  }
 }

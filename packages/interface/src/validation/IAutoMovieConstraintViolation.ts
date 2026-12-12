@@ -1,4 +1,5 @@
 import type { AutoMovieViolationKind } from "./AutoMovieViolationKind";
+import type { IAutoMovieError } from "../errors/IAutoMovieError";
 
 /**
  * One deterministic constraint violation: the unit of feedback a direct
@@ -10,7 +11,8 @@ import type { AutoMovieViolationKind } from "./AutoMovieViolationKind";
  * preserving object identity or every field. The record supplies located
  * correction data and does not write annotations into authored source.
  */
-export interface IAutoMovieConstraintViolation {
+export interface IAutoMovieConstraintViolation
+  extends Partial<Pick<IAutoMovieError, "reason" | "fix" | "location">> {
   /** Which tier/category failed; routes the correction. */
   kind: AutoMovieViolationKind;
 

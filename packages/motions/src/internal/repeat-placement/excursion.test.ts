@@ -7,8 +7,9 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { excursion } from "./excursion";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("excursion", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -20,7 +21,7 @@ describe("excursion", () => {
     const palm = { type: "hand" as const, side: "right" as const, surface: "palm" as const };
     assert.ok(
       nclose(
-        excursion(
+        requireMotionValue(excursion(
           ctx,
           {
             type: "between",
@@ -28,14 +29,14 @@ describe("excursion", () => {
             to: { effector: palm, target: { type: "world", transform: { position: { x: 0.3, y: 1.4, z: 0 }, rotation: identity } } },
           },
           palm,
-        ),
+        )),
         0.5,
         1e-12,
       ),
     );
 
     assert.equal(
-      excursion(
+      requireMotionValue(excursion(
         ctx,
         {
           type: "slide",
@@ -44,7 +45,7 @@ describe("excursion", () => {
           travel: 0.24,
         },
         palm,
-      ),
+      )),
       0.24,
     );
 
@@ -57,7 +58,7 @@ describe("excursion", () => {
       palmFrame.point,
     );
     void palmWorld;
-    const arc = excursion(
+    const arc: number = requireMotionValue(excursion(
       ctx,
       {
         type: "pivot",
@@ -66,18 +67,9 @@ describe("excursion", () => {
         angle: 90,
       },
       palm,
-    );
+    ));
     assert.ok(arc > 0.1 * Math.PI * 0.5 && elbow.y > 0);
 
-    assert.throws(
-      () =>
-        excursion(
-          ctx,
-          { type: "twist", effector: palm, angle: 45 },
-          palm,
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "stroke",
-    );
+    assert.equal(readMotionFinding(excursion(ctx, { type: "twist", effector: palm, angle: 45 }, palm)).axis, "stroke");
   });
 });

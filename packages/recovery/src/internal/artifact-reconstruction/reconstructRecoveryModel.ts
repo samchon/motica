@@ -1,6 +1,7 @@
 import type {
   IAutoMovieReconstructRecovery,
   IAutoMovieRecoveryDomainLedger,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryOptions,
   IAutoMovieRecoveryReconstructedModel,
   IAutoMovieRecoveryReconstruction,
@@ -8,6 +9,10 @@ import type {
   IAutoMovieRecoveryTensorFamiliesInput,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
+import { recoverySectionFindings } from "../operation-results/recoverySectionFindings";
+import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
 import {
@@ -20,8 +25,8 @@ import { reconstructRecovery } from "./reconstructRecovery";
  * Reconstruct saved cubic and domain coefficients without access to source
  * geometry. Hermite input is converted to the same Bernstein engine
  * coefficients using its saved phase widths; finite arithmetic may round
- * handles. The legacy operator is explicit so another triangulator is not
- * substituted during package migration. Local unsupported incidence remains a
+ * handles. The result names the contour operator, so no other triangulator
+ * stands in for it. Local unsupported incidence remains a
  * partial usable result; strip quality diagnostics do not discard finite
  * geometry or certify smoothness.
  */
@@ -29,8 +34,7 @@ export function reconstructRecoveryModel(
   input: IAutoMovieReconstructRecovery.IModelInput,
   options: IAutoMovieRecoveryOptions = {},
 ): IAutoMovieRecoveryResult<IAutoMovieRecoveryReconstructedModel> {
-  const operator: IAutoMovieRecoveryResult<never>["operator"] =
-    "legacy-contour-v1";
+  const operator: IAutoMovieRecoveryResult<never>["operator"] = "contour-v1";
   const cancellation: IRecoveryCancellation = {
     probe: options.cancelled,
     requested: false,
@@ -38,51 +42,30 @@ export function reconstructRecoveryModel(
   };
   try {
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before reconstruction"],
-      };
+      return terminateRecovery(operator, "cancelled", ["Cancelled before reconstruction"]);
     if (input.loft.intervals === undefined)
-      return {
+      return terminateRecovery(
         operator,
-        success: false,
-        type: "refused",
-        diagnostics: [
+        "refused",
+        [
           "A saved cubic bundle with explicit interval incidence is required",
         ],
-      };
+      );
 
     const canonical: IAutoMovieRecoveryTensorFamiliesInput =
       convertRecoveryCurveBundle(input, "bezier");
     options.onProgress?.("reconstruction", 0, 1);
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before reconstruction"],
-      };
+      return terminateRecovery(operator, "cancelled", ["Cancelled before reconstruction"]);
     const value: IAutoMovieRecoveryReconstruction = reconstructRecovery(
       canonical,
       { observeWork: options.observeWork },
     );
-    if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before publication"],
-      };
-    options.onProgress?.("reconstruction", 1, 1);
-    if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before publication"],
-      };
+    let cancelled: boolean = pollRecoveryCancellation(cancellation);
+    if (!cancelled) {
+      options.onProgress?.("reconstruction", 1, 1);
+      cancelled = pollRecoveryCancellation(cancellation);
+    }
     const membership: IAutoMovieRecoveryDomainLedger = describeRecoveryDomains(
       canonical,
       value,
@@ -90,6 +73,11 @@ export function reconstructRecoveryModel(
     const diagnostics: string[] = [
       ...value.diagnostics,
       ...membership.diagnostics,
+    ];
+    const contourFindings: readonly IAutoMovieRecoveryError.IGeometry[] = value.contourFindings ?? [];
+    const findings: IAutoMovieRecoveryError[] = [
+      ...contourFindings,
+      ...recoverySectionFindings(canonical.reports, "reports"),
     ];
     const omitted: boolean =
       input.topologyGaps.length > 0 ||
@@ -109,6 +97,7 @@ export function reconstructRecoveryModel(
           member.admitted !== true,
       ) ||
       value.unresolved.length > 0 ||
+      contourFindings.length > 0 ||
       value.tensorReports.some(
         (report: (typeof value.tensorReports)[number]): boolean =>
           !report.complete,
@@ -120,21 +109,25 @@ export function reconstructRecoveryModel(
           !report.observationComplete ||
           report.unrepresentedDomains.length > 0,
       );
-    return {
+    if (cancelled)
+      findings.push(recoveryFinding(operator, "cancelled", "Cancelled before publication"));
+    const result: IAutoMovieRecoveryResult<IAutoMovieRecoveryReconstructedModel> = completeRecovery(
       operator,
-      success: true,
-      type: partial ? "partial" : "complete",
-      value: { ...value, membership },
+      partial ? "partial" : "complete",
+      { ...value, membership },
       diagnostics,
-    };
+      findings,
+    );
+    if (!result.success && value.model.parts.length === 0 && value.construction.length === 0)
+      return { ...result, type: cancelled ? "cancelled" : "refused", value: null };
+    return result;
   } catch (failure: unknown) {
-    return {
+    return terminateRecovery(
       operator,
-      success: false,
-      type: cancellation.requested ? "cancelled" : "failed",
-      diagnostics: [
+      cancellation.requested ? "cancelled" : "failed",
+      [
         failure instanceof Error ? failure.message : String(failure),
       ],
-    };
+    );
   }
 }

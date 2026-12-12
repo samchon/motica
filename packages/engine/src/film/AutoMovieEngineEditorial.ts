@@ -10,6 +10,7 @@ import {
 
 import type { IEditorialMarkerTimelineProps } from "../internal/editorial-timeline/IEditorialMarkerTimelineProps";
 import { cutSequence as cutSequenceImplementation } from "../internal/editorial-timeline/cutSequence";
+import { prepareSequenceEventTimeline as prepareSequenceEventTimelineImplementation } from "../internal/editorial-timeline/prepareSequenceEventTimeline";
 import { sequenceEditorialMarkerTimeline as sequenceEditorialMarkerTimelineImplementation } from "../internal/editorial-timeline/sequenceEditorialMarkerTimeline";
 import { sequenceEventTimeline as sequenceEventTimelineImplementation } from "../internal/editorial-timeline/sequenceEventTimeline";
 import { AutoMovieEnginePlayback } from "./AutoMovieEnginePlayback";
@@ -65,6 +66,14 @@ export namespace AutoMovieEngineEditorial {
     shots: IAutoMovieShot[],
   ): IAutoMoviePlaybackEvent[] {
     return sequenceEventTimelineImplementation(sequence, shots);
+  }
+
+  /** Project events over the established cut prefix and report any invalid layout. */
+  export function prepareSequenceEventTimeline(
+    sequence: IAutoMovieSequence,
+    shots: readonly IAutoMovieShot[],
+  ): ReturnType<typeof prepareSequenceEventTimelineImplementation> {
+    return prepareSequenceEventTimelineImplementation(sequence, shots);
   }
 
   /**

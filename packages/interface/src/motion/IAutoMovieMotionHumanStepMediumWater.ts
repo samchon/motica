@@ -5,7 +5,11 @@ export interface IAutoMovieMotionHumanStepMediumWater {
   /** The variant's tag. */
   type: "water";
 
-  /** Depth above the floor, metres, from 0 to the shoulders' height. */
+  /**
+   * Depth above the floor, metres, from 0 to the shoulders' height.
+   *
+   * @minimum 0
+   */
   depth: number;
 
   /** The current, world metres per second; still when absent. */

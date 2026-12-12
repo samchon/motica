@@ -1,14 +1,17 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { ISupportTrajectoryStaged } from "../locomotion/ISupportTrajectoryStaged";
 import type { ISupportContactPlaced } from "../support-contacts/ISupportContactPlaced";
 import { planSupport } from "../support-contacts/planSupport";
@@ -43,24 +46,26 @@ import { enteredBranchRefusal } from "./plan-tree-climb/enteredBranchRefusal";
  */
 export function planTreeClimb(
   context: IAutoMovieMotionHumanActionContext<TreeClimbParams>,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planSupport> {
   const p: TreeClimbParams = context.params;
-  const departure: ITreeClimbDeparture | undefined =
+  const entered: ReturnType<typeof enteredBranch> | undefined =
     p.branch === "entered" ? enteredBranch(context, p.tree) : undefined;
-  const tree: ITree = read(context, p.tree);
+  if (entered?.success === false) return entered;
+  const departure: ITreeClimbDeparture | undefined = entered?.value;
+  const observed: ReturnType<typeof read> = read(context, p.tree);
+  if (!observed.success) return observed;
+  const tree: ITree = observed.value;
   const branch: number | undefined =
     p.branch === "entered"
       ? tree.branches.find(
-          (candidate): boolean => candidate.site === departure?.site,
+          (candidate: IBranch): boolean => candidate.site === departure?.site,
         )?.index
       : p.branch;
-  if (branch === undefined) throw enteredBranchRefusal();
-  function entered(link: AutoMovieHumanoidBone): IAutoMovieVector3 {
-    return AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "link", link },
-    })(0).position;
-  }
-  const hips: IAutoMovieVector3 = entered("hips");
+  if (branch === undefined) return enteredBranchRefusal(context.offset);
+  const pelvis: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: "hips" } })(0);
+  if (!pelvis.success) return pelvis;
+  const hips: IAutoMovieVector3 = pelvis.value.position;
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
     x: hips.x - tree.bole.foot.x,
     y: 0,
@@ -91,20 +96,33 @@ export function planTreeClimb(
       normal: { x: 0, y: 1, z: 0 },
     };
   }
+  const toes: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> = {};
+  const warnings: IAutoMovieMotionError[] = [...(pelvis.warnings ?? [])];
+  if (p.kind === "climb" || departure !== undefined)
+    for (const side of ["left", "right"] as const) {
+      const foot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+        AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "link", link: `${side}Toes` } })(0);
+      if (!foot.success) return withContactWarnings(foot, { warnings });
+      warnings.push(...(foot.warnings ?? []));
+      toes[side] = foot.value.position;
+    }
   const ground: IHold[] =
     p.kind === "climb"
       ? [
-          floor("left", entered("leftToes")),
-          floor("right", entered("rightToes")),
+          floor("left", toes.left!),
+          floor("right", toes.right!),
         ]
       : [floor("left"), floor("right")];
-  const up: IStance[] = treeClimbRouteUp(
+  const ascent: ReturnType<typeof treeClimbRouteUp> = treeClimbRouteUp(
     context.body,
     tree,
     ground,
     toward,
     branch,
+    context.offset,
   );
+  if (!ascent.success) return withContactWarnings(ascent, { warnings });
+  const up: IStance[] = ascent.value;
 
   let stances: IStance[] = up;
   const drop: boolean = p.kind === "descend" && p.drop !== false;
@@ -137,9 +155,7 @@ export function planTreeClimb(
     const plants: Map<IHold, IHold> = new Map();
     for (const hold of stances[0]!.holds) {
       if (hold.part !== "leftFoot" && hold.part !== "rightFoot") continue;
-      const point: IAutoMovieVector3 = entered(
-        hold.part === "leftFoot" ? "leftToes" : "rightToes",
-      );
+      const point: IAutoMovieVector3 = hold.part === "leftFoot" ? toes.left! : toes.right!;
       plants.set(hold, {
         ...hold,
         key: departure[hold.part].point ?? hold.key,
@@ -164,7 +180,9 @@ export function planTreeClimb(
       }),
     );
   }
-  const route: IRoute = bindTreeClimbRoute(context.body, tree, stances);
+  const bound: ReturnType<typeof bindTreeClimbRoute> = bindTreeClimbRoute(context.body, tree, stances, context.offset);
+  if (bound.value === null) return withContactWarnings(noHumanMotionValue(bound), { warnings }, ascent);
+  const route: IRoute = bound.value;
   // The staged holds are in the order of the support stances' contacts, so each
   // distinct contact of the plan (by its identity, as the support planner
   // numbers them) takes the hold laid where it is set down.
@@ -181,7 +199,7 @@ export function planTreeClimb(
     IAutoMovieMotionHumanContactWindow,
     IAutoMovieMotionHumanContactWindow.ISupport
   > = new Map();
-  const source: IAutoMovieMotionHumanActionPlan = planSupport(
+  const fitted: ReturnType<typeof planSupport> = planSupport(
     { ...context, params: { stances: route.stances } },
     {
       placements,
@@ -214,6 +232,15 @@ export function planTreeClimb(
       },
     },
   );
+  const findings: readonly IAutoMovieMotionError[] = [
+    ...(bound.success ? [] : bound.errors),
+    ...(fitted.success ? [] : fitted.errors),
+  ];
+  const prepared: ReturnType<typeof planSupport> = withContactWarnings(bound.success
+    ? fitted
+    : { ...fitted, success: false, errors: findings }, { warnings }, ascent, bound);
+  const source: typeof prepared.value = prepared.value;
+  if (source === null) return noHumanMotionValue(prepared);
   const plan: IAutoMovieMotionHumanActionPlan = {
     ...source,
     contacts: source.contacts.map(
@@ -224,18 +251,27 @@ export function planTreeClimb(
       },
     ),
   };
-  if (drop) return treeClimbDrop(context, plan, tree.bole.foot.y);
+  if (!prepared.success) {
+    const { base: _base, ...prefix }: IAutoMovieMotionHumanActionPlan = plan;
+    return { ...prepared, value: prefix };
+  }
+  if (drop) return { ...prepared, value: treeClimbDrop(context, plan, tree.bole.foot.y) };
   function prepareBase(
     source: IAutoMovieMotionHumanActionPlan,
   ): IAutoMovieMotionHumanActionPlan {
-    const { prepare, ...shown } = source;
+    const { prepare, ...shown }: IAutoMovieMotionHumanActionPlan = source;
     return {
       ...shown,
       base: p.kind === "sit" ? { kind: "seated" } : { kind: "standing" },
       ...(prepare === undefined
         ? {}
-        : { prepare: () => prepareBase(prepare.call(source)) }),
+        : {
+            prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+              const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(source);
+              return settled.success ? { ...settled, value: prepareBase(settled.value) } : settled;
+            },
+          }),
     };
   }
-  return prepareBase(plan);
+  return { ...prepared, value: prepareBase(plan) };
 }

@@ -7,6 +7,10 @@ export interface IAutoMovieGaitTableFroude {
   /** The discriminator. */
   type: "froude";
 
-  /** The Froude number; positive. */
+  /**
+   * The Froude number; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   froude: number;
 }

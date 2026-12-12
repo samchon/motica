@@ -10,6 +10,7 @@ import { humanConicLoftAxis } from "../../conic/conic-loft/humanConicLoftAxis";
 import { humanConicLoftReader } from "../../conic/conic-loft/humanConicLoftReader";
 import { HUMAN_F1_PLACING_PATHS } from "../f1-placing/HUMAN_F1_PLACING_PATHS";
 import { humanF1CentresSection } from "./humanF1CentresSection";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * A family's turns, measured: each interior centre's stored half length beside the turn's angle, set-back, distance from its centre and
@@ -27,7 +28,7 @@ export function humanF1CentresTurns(family: IAutoMovieHumanConicLoft.IFamily): I
     family.centres,
     family.halves,
   );
-  if (!preparedResult.success) throw new Error("path of " + family.name + ": " + preparedResult.reason);
+  if (!preparedResult.success) throw new Error("path of " + family.name + ": " + humanResultReason(preparedResult));
   const prepared = preparedResult.value;
   const names: readonly string[] = HUMAN_F1_PLACING_PATHS[family.name] ?? [];
   const axis: IAutoMovieViewAxis.IAxis = humanConicLoftAxis(family);

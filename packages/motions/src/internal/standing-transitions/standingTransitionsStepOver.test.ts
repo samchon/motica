@@ -1,7 +1,7 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeKerb } from "@automovie/archetypes";
+import { AutoMovieArchetypeKerb, type AutoMovieArchetype } from "@automovie/archetypes";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionParams,
@@ -14,9 +14,11 @@ import type {
 import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { standingTransitionsStepOver } from "./standingTransitionsStepOver";
+import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** A crossing with its expected first foot and clock scale. */
 interface IStepOverRow {
@@ -34,8 +36,8 @@ interface ISwingPlants {
 
 describe("standingTransitionsStepOver", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const model: ReturnType<typeof AutoMovieArchetypeKerb.create> =
-    AutoMovieArchetypeKerb.create({ kind: "kerb", height: 0.1 });
+  const model: AutoMovieArchetype<AutoMovieArchetypeKerb.Affordance, AutoMovieArchetypeKerb.Dimension> =
+    requireArchetypeFixture(AutoMovieArchetypeKerb.create({ kind: "kerb", height: 0.1 }));
   const kerb: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
     "kerb",
     model,
@@ -84,9 +86,9 @@ describe("standingTransitionsStepOver", async () => {
   test("crosses on the similarity-scaled clock, each foot released and landed at its phase share, onto the floor or a named surface", () => {
     for (const row of rows) {
       const plan: IAutoMovieMotionHumanPrepared =
-        standingTransitionsStepOver(
+        requireMotionValue(standingTransitionsStepOver(
           motionActionContext(body, row.params, { props: [kerb, landing] }),
-        );
+        ));
       const duration: number = nominal * row.timeScale;
       assert.ok(nclose(plan.end, duration, 1e-9));
       assert.deepEqual(
@@ -142,8 +144,8 @@ describe("standingTransitionsStepOver", async () => {
         fixed: true,
       },
     );
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const refused: HumanMotionAbort | null = captureRefusal(
+      isHumanMotionAbort,
       () =>
         standingTransitionsStepOver(
           motionActionContext(body, { obstacle: "kerb" }, { props: [far] }),

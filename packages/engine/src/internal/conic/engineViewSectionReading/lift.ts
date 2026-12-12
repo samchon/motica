@@ -4,7 +4,7 @@ import type {
   IAutoMovieViewSectionField,
 } from "@automovie/interface";
 
-import { failure } from "../engineViewSectionField/failure";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { curvatureProduct } from "./curvatureProduct";
 
 /** Remove the material clock by the normal shape-derivative formula. */
@@ -21,8 +21,10 @@ export function lift(
   const ny: number = -tx[0];
   const B: number = nx * ex + ny * ey;
   if (length <= 0 || B <= 0)
-    return failure(
+    return refuseGeometry(
+      "measurement",
       "The section field has no positive point norm and outward ray denominator.",
+      { value: { length, denominator: B } },
     );
   const A: number = tx[0] * ex + ty[0] * ey;
   const first: number = (nx * x[1] + ny * y[1]) / B;

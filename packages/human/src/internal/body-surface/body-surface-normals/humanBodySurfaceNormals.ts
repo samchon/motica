@@ -1,8 +1,9 @@
 import { AutoMovieEngineLoftJet } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
-  IAutoMovieHumanBodySurfaceNormals,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_BODY_SURFACE_NORMALS_AGREE } from "./HUMAN_BODY_SURFACE_NORMALS_AGREE";
@@ -33,14 +34,15 @@ export function humanBodySurfaceNormals(
   calibration: IAutoMovieHumanBodyCalibration,
   coordinates: readonly number[],
   mesh: number[],
-): number[] {
+): IAutoMovieResult<number[], IAutoMovieGeometryError> {
   const out: number[] = [...mesh];
+  const errors: IAutoMovieGeometryError[] = [];
   const cosine: number = Math.cos(
     (HUMAN_BODY_SURFACE_NORMALS_AGREE * Math.PI) / 180,
   );
   const cache: Map<
     number,
-    Map<number, IAutoMovieHumanBodySurfaceNormals.IStationJet>
+    Map<number, ReturnType<typeof humanBodySurfaceNormalsStationJet>>
   > = new Map();
   for (let v: number = 0; 3 * v + 2 < coordinates.length; v++) {
     const index: number = coordinates[3 * v]!;
@@ -60,9 +62,12 @@ export function humanBodySurfaceNormals(
 
     // A chain with jets has its exact normal, oriented with the mesh's.
     if (AutoMovieEngineLoftJet.carries(target)) {
-      const n: [number, number, number] | null = AutoMovieEngineLoftJet.normal(
-        AutoMovieEngineLoftJet.at(target, s, t),
-      );
+      const jet = AutoMovieEngineLoftJet.at(target, s, t);
+      if (!jet.success) {
+        errors.push(...jet.errors);
+        continue;
+      }
+      const n = AutoMovieEngineLoftJet.normal(jet.value);
       if (n === null) continue;
       const c: number =
         n[0] * mesh[3 * v]! +
@@ -75,28 +80,28 @@ export function humanBodySurfaceNormals(
     }
     // By chain and station (numbers, so a station's two zeros share an
     // entry as their text did).
-    let stations:
-      | Map<number, IAutoMovieHumanBodySurfaceNormals.IStationJet>
-      | undefined = cache.get(index);
+    let stations = cache.get(index);
     if (stations === undefined) cache.set(index, (stations = new Map()));
-    let jet: IAutoMovieHumanBodySurfaceNormals.IStationJet | undefined =
-      stations.get(s);
+    let jet = stations.get(s);
     if (jet === undefined) {
       jet = humanBodySurfaceNormalsStationJet(target, s);
       stations.set(s, jet);
+      if (!jet.success) errors.push(...jet.errors);
     }
-    const a: [number, number, number] = humanBodySurfaceNormalsPlace(
-      target,
-      jet.lo,
-      t,
-    );
-    const b: [number, number, number] = humanBodySurfaceNormalsPlace(
-      target,
-      jet.hi,
-      t,
-    );
-    const dt: [number, number, number] = jet.here(t).t;
-    const ds: number[] = [0, 1, 2].map((k: number): number => b[k]! - a[k]!);
+    if (!jet.success) continue;
+    const a = humanBodySurfaceNormalsPlace(target, jet.value.lo, t);
+    const b = humanBodySurfaceNormalsPlace(target, jet.value.hi, t);
+    const tangent = jet.value.here(t);
+    if (!a.success || !b.success || !tangent.success) {
+      if (!a.success) errors.push(...a.errors);
+      if (!b.success) errors.push(...b.errors);
+      if (!tangent.success) errors.push(...tangent.errors);
+      continue;
+    }
+    const dt = tangent.value.t;
+    const p = a.value;
+    const q = b.value;
+    const ds: number[] = [0, 1, 2].map((k: number): number => q[k]! - p[k]!);
     const n: number[] = [
       dt[1]! * ds[2]! - dt[2]! * ds[1]!,
       dt[2]! * ds[0]! - dt[0]! * ds[2]!,
@@ -112,5 +117,7 @@ export function humanBodySurfaceNormals(
     for (let k: number = 0; k < 3; k++)
       out[3 * v + k] = (sign * n[k]!) / length;
   }
-  return out;
+  return errors.length === 0
+    ? { success: true, value: out }
+    : { success: false, value: out, errors };
 }

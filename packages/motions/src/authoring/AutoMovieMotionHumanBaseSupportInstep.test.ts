@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -5,21 +6,48 @@ import {
   AutoMovieEngineKinematics,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   AutoMovieHumanoidSocket,
   IAutoMovieMotionFrameTargetWorld,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+
+/** A missing named deck and an inadmissible foot are independent findings. */
+test("keeps the missing support and the other foot's invalid bearing", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { offset: 5 });
+  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "end"> =
+    requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [{ name: "hold", length: 1, still: true }],
+    }));
+  const result: ReturnType<typeof AutoMovieMotionHumanBase.support<"start" | "hold" | "end">> =
+    AutoMovieMotionHumanBase.support(context, {
+      phases,
+      contacts: [
+        { effector: { type: "foot", side: "left" }, target: { type: "site", entity: "cart", site: "deck" } },
+        { effector: { type: "foot", side: "right", point: "instep" }, target: { type: "root" } },
+      ],
+    });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.axis), [
+    "prop", "contacts[1].effector.point",
+  ]);
+  assert.equal(result.errors[0]?.value, "cart");
+  assert.equal(result.errors[0]?.location?.filmTime, 5);
+});
 
 describe("AutoMovieMotionHumanBase.support instep", () => {
   /**
@@ -39,9 +67,9 @@ describe("AutoMovieMotionHumanBase.support instep", () => {
   test("refuses an instep support and keeps the sole and the ball", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: 1, still: true }],
-    });
+    }));
     const bones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
     );
@@ -63,19 +91,19 @@ describe("AutoMovieMotionHumanBase.support instep", () => {
     };
     const support = (
       left: IAutoMovieMotionHumanBase.ISupportContact<"start" | "hold" | "end">,
-    ) => () => AutoMovieMotionHumanBase.support(context, { phases, contacts: [left, right] });
+    ) => AutoMovieMotionHumanBase.support(context, { phases, contacts: [left, right] });
 
     for (const left of [
       { effector: { type: "foot", side: "left" }, target: floor("soleLeft") },
       { effector: { type: "foot", side: "left", point: "ball" }, target: floor("ballLeft") },
     ] as const)
-      assert.equal(captureRefusal(AutoMovieMotionHumanRefusal, support(left)), null, `${left.effector.point ?? "sole"} bears`);
+      assert.ok(support(left).success, `${left.effector.point ?? "sole"} bears`);
 
-    const refused = captureRefusal(AutoMovieMotionHumanRefusal, support({
+    const refused: IAutoMovieMotionError = readMotionFinding(support({
       effector: { type: "foot", side: "left", point: "instep" },
       target: floor("instepLeft"),
     }));
     assert.equal(refused?.kind, "parameter");
-    assert.equal(refused?.axis, "contacts[0].effector.point");
+    assert.equal(refused.path, "contacts[0].effector.point");
   });
 });

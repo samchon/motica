@@ -1,7 +1,5 @@
 import type { IAutoMovieMotionHumanFormation } from "@automovie/interface";
 
-import { local as humanFormationLocal } from "./local";
-
 /**
  * A block's rear rank: the greatest rank its slots stand in.
  *
@@ -13,10 +11,10 @@ export function rear(
   formation: IAutoMovieMotionHumanFormation,
   block: number,
 ): number {
-  let first: number = 0;
-  for (let b: number = 0; b < block; ++b) first += formation.blocks[b]!.count;
-  let last: number = 0;
-  for (let k: number = 0; k < formation.blocks[block]!.count; ++k)
-    last = Math.max(last, humanFormationLocal(formation, first + k).rank);
-  return last;
+  const { count, layout }: IAutoMovieMotionHumanFormation.IBlock = formation.blocks[block]!;
+  // Columns wrap back to rank zero at the start of each new file.
+  if (layout.kind === "column") return Math.min(count, layout.ranks) - 1;
+  if (layout.kind === "line") return Math.floor((count - 1) / layout.files);
+  if (layout.kind === "wedge") return Math.floor(Math.sqrt(count - 1));
+  return 0;
 }

@@ -5,8 +5,8 @@ import type {
   IAutoMovieMotionHumanPrimitive,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanJointsAdd } from "./humanJointsAdd";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 const POSE: IAutoMovieMotionHumanPosture = {
   root: { x: 0, y: 0, z: 0 },
@@ -61,7 +61,7 @@ test("refuses at the second it writes a bone outside its channels", () => {
   assert.throws(
     (): unknown => part.write(POSE, 0.75),
     (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
+      isHumanMotionAbort(error) &&
       error.kind === "parameter" &&
       error.axis === "delta" &&
       error.value === "spine",

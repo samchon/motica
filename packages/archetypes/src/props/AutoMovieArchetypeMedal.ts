@@ -17,13 +17,12 @@ export namespace AutoMovieArchetypeMedal {
    *   mass in their bands. The ID defaults to `medal`.
    * @param seed Numeric seed for omitted values. Seedless dimensions are a 0.45
    *   metre ribbon and a 0.0775 metre disc diameter.
-   * @returns The ribbon and disc with the handling and wearing frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeMedal.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMedal.Affordance,
     AutoMovieArchetypeMedal.Dimension
   > {

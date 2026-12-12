@@ -33,22 +33,6 @@ export namespace IAutoMovieSkeletonPoseResolution {
     >
   >;
 
-  /**
-   * Root construction after tuple staging, before the ordered numerical
-   * admission; returns fresh resolved bones by index.
-   */
-  export type ITupleRead = (
-    pose: Omit<IAutoMoviePose, "joints">,
-  ) => IAutoMovieResolvedBones;
-
-  /**
-   * Snapshot all current authored entries and scalars, without constructing
-   * intermediate joint records.
-   */
-  export type ITupleReader = (
-    joints: IAutoMovieSkeletonPoseResolution.IJoints,
-  ) => IAutoMovieSkeletonPoseResolution.ITupleRead;
-
   /** A fixed source pose with its demanded bones, answering edits of it. */
   export interface IOverlayReader {
     /**
@@ -139,12 +123,13 @@ export namespace IAutoMovieSkeletonPoseResolution {
    */
   export interface IRig {
     /**
-     * Bind fixed output names, then stage each current tuple map before root
-     * construction.
+     * Bind fixed output names. The first reader snapshots the current joint
+     * tuples. The second reads the root pose and returns fresh bones by index.
      */
     prepareTuples(
       requested?: readonly AutoMovieHumanoidBone[],
-    ): IAutoMovieSkeletonPoseResolution.ITupleReader;
+    ): (joints: IAutoMovieSkeletonPoseResolution.IJoints) =>
+      (pose: Omit<IAutoMoviePose, "joints">) => IAutoMovieResolvedBones;
 
     /**
      * Admit one current clinical joint against the rig's fixed axes and frame

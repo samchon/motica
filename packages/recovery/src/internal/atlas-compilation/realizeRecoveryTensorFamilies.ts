@@ -2,7 +2,6 @@ import { AutoMovieEngineGeometry } from "@automovie/engine";
 import type {
   IAutoMovieContourLoft64,
   IAutoMovieModel,
-  IAutoMovieRecoveryAtlasGeneration,
   IAutoMovieRecoveryTensorFamiliesInput,
   IAutoMovieRecoveryTensorRealization,
 } from "@automovie/interface";
@@ -174,9 +173,13 @@ export function realizeRecoveryTensorFamilies(
     construction: IAutoMovieRecoveryTensorRealization["construction"] = [];
   const reports: IAutoMovieRecoveryTensorRealization["reports"] = [];
   for (const family of bundle.tensorFamilies ?? []) {
-    const generated: IAutoMovieRecoveryAtlasGeneration =
+    const realization: ReturnType<typeof AutoMovieEngineGeometry.realizeBicubicAtlas64> =
       AutoMovieEngineGeometry.realizeBicubicAtlas64(family.geometry);
-    if (generated.mesh.indices!.length)
+    const generated: (typeof realization)["value"] = realization.value;
+    const delegated: boolean = realization.success && realization.value.complete;
+    if (!delegated)
+      for (const address of family.replacedGroups) replacements.delete(`${address.interval}:${address.group}`);
+    if (delegated && generated?.mesh.indices?.length)
       parts.push({
         id: family.id,
         name: null,
@@ -187,23 +190,24 @@ export function realizeRecoveryTensorFamilies(
       });
     reports.push({
       id: family.id,
-      delegatedGroups: family.replacedGroups.map(
+      delegatedGroups: delegated ? family.replacedGroups.map(
         (
           address: (typeof family.replacedGroups)[number],
         ): { interval: number; group: number } => ({
           interval: address.interval,
           group: address.group,
         }),
-      ),
+      ) : [],
       endCurves: family.boundaries.map(
         (boundary: (typeof family.boundaries)[number]): string =>
           boundary.curveName,
       ),
-      complete: generated.complete,
-      approximationQualified: generated.approximationQualified,
-      counts: generated.counts,
-      primitiveRanges: generated.primitiveRanges,
-      diagnostics: generated.diagnostics,
+      complete: generated?.complete ?? false,
+      approximationQualified: generated?.approximationQualified ?? false,
+      counts: generated?.counts ?? null,
+      primitiveRanges: generated?.primitiveRanges ?? [],
+      diagnostics: [...new Set([...(generated?.diagnostics ?? []), ...(!realization.success ? realization.errors.map(({ reason }): string => reason) : [])])],
+      realization,
     });
     const lines: Set<string> = new Set();
     for (const patch of family.geometry.patches)

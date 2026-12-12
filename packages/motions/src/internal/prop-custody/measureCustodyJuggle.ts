@@ -1,11 +1,16 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanCustodyJuggled,
   IAutoMovieMotionHumanCustodyJuggledBeat,
-  IAutoMovieMotionHumanMeasureFailure,
 } from "@automovie/interface";
+
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /**
  * Schedule vanilla siteswap by balancing its periodic landing slots.
@@ -17,30 +22,22 @@ import type {
  * the longest throw; the one-beat pass uses a dwell shorter than one beat.
  */
 export function measureCustodyJuggle(
+  context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCustody.IJugglePattern,
   lead: AutoMovieHumanSide = "right",
-): IAutoMovieMotionHumanCustodyJuggled | IAutoMovieMotionHumanMeasureFailure {
+): IAutoMovieResult<IAutoMovieMotionHumanCustodyJuggled, IAutoMovieMotionError, null> {
   const { pattern, height, throws, dwell = 0.75 } = props;
-  if (!/^[0-9a-z]+$/i.test(pattern))
-    return invalid("pattern", pattern, "use vanilla siteswap digits or letters");
-  if (height <= 0)
-    return invalid("height", height, "give a positive throw height");
-  if (!(0 < dwell && dwell < 1))
-    return invalid("dwell", dwell, "give a dwell share strictly between zero and one");
-  if (!Number.isInteger(throws) || throws < 1)
-    return invalid("throws", throws, "give a positive whole throw count");
-  const drops: Set<number> = new Set(props.drops);
-  for (const drop of drops)
-    if (!Number.isInteger(drop) || drop < 1 || drop > throws)
-      return invalid("drops", drop, "name a throw by its one-based index");
-
-  const notation: number[] = [...pattern].map((digit) => parseInt(digit, 36));
+  const findings: IHumanMotionAbortProps[] = [];
+  const syntax = /^[0-9a-z]+$/i.test(pattern);
+  const notation: number[] = syntax ? [...pattern].map((digit) => parseInt(digit, 36)) : [];
   const first: number = notation.findIndex((toss) => toss > 0);
-  if (first < 0)
-    return invalid("pattern", pattern, "give a pattern with at least one prop");
+  if (!syntax)
+    findings.push(invalid("pattern", pattern, "use vanilla siteswap digits or letters"));
+  else if (first < 0)
+    findings.push(invalid("pattern", pattern, "give a pattern with at least one prop"));
   const digits: readonly number[] = [
-    ...notation.slice(first),
-    ...notation.slice(0, first),
+    ...notation.slice(Math.max(0, first)),
+    ...notation.slice(0, Math.max(0, first)),
   ];
   const cycle: readonly number[] = digits.length % 2 === 0
     ? digits
@@ -52,12 +49,27 @@ export function measureCustodyJuggle(
   for (const [slot, toss] of cycle.entries()) {
     if (toss === 0) continue;
     const landing: number = (slot + toss) % size;
-    if (cycle[landing] === 0 || incoming[landing] !== undefined)
-      return invalid("pattern", pattern, "give each occupied slot exactly one incoming throw");
+    if (cycle[landing] === 0 || incoming[landing] !== undefined) {
+      findings.push(invalid("pattern", pattern, "give each occupied slot exactly one incoming throw"));
+      break;
+    }
     incoming[landing] = toss;
     count += toss;
     longest = Math.max(longest, toss);
   }
+  if (height <= 0)
+    findings.push(invalid("height", height, "give a positive throw height"));
+  if (!(0 < dwell && dwell < 1))
+    findings.push(invalid("dwell", dwell, "give a dwell share strictly between zero and one"));
+  const counted = Number.isInteger(throws) && throws >= 1;
+  if (!counted)
+    findings.push(invalid("throws", throws, "give a positive whole throw count"));
+  for (const [index, drop] of (props.drops ?? []).entries())
+    if (!Number.isInteger(drop) || drop < 1 || (counted && drop > throws))
+      findings.push(invalid(`drops[${index}]`, drop, "name a throw by its one-based index"));
+  if (findings.length !== 0)
+    return humanValidationFailure(context, findings, 0, context.entry.posture.root);
+  const drops: Set<number> = new Set(props.drops);
 
   const flight: number = Math.sqrt(
     8 * height / AutoMovieEngineGravity.STANDARD,
@@ -79,15 +91,15 @@ export function measureCustodyJuggle(
   if (vacancy * beat < leastVacancy) {
     const leastFlight: number = leastVacancy * air(longest, dwell) / vacancy;
     const leastHeight: number = AutoMovieEngineGravity.STANDARD * leastFlight ** 2 / 8;
-    return {
+    return humanValidationFailure(context, [{
       ...invalid("height", height, "raise the highest throw to give each hand time to reach its next catch"),
       feasible: {
         kind: "range",
         minimum: leastHeight,
-        maximum: Infinity,
+        maximum: null,
         unit: "m",
       },
-    };
+    }], 0, context.entry.posture.root);
   }
 
   const pending: Map<number, number> = new Map();
@@ -122,7 +134,7 @@ export function measureCustodyJuggle(
       height: height * (airTime / flight) ** 2,
     });
   }
-  return { success: true, props: count / size, beat, duration, beats };
+  return { success: true, value: { props: count / size, beat, duration, beats } };
 }
 
 /** The flight's share of a beat after reserving time in the receiving hand. */
@@ -135,9 +147,8 @@ function invalid(
   axis: string,
   value: unknown,
   fix: string,
-): IAutoMovieMotionHumanMeasureFailure {
+): IHumanMotionAbortProps {
   return {
-    success: false,
     kind: "parameter",
     axis,
     value,

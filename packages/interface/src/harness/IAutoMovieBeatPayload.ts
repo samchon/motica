@@ -18,6 +18,8 @@ export interface IAutoMovieBeatPayload {
   /**
    * Stage direction: what happens, in non-empty prose.
    * `AutoMovieRenderScreenplay.render` prints it under the beat heading.
+   *
+   * @minLength 1
    */
   direction: string;
 

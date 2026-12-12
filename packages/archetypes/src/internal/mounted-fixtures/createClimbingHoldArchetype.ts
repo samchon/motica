@@ -4,24 +4,28 @@ import type { AutoMovieArchetypeClimbingHold } from "../../architecture/AutoMovi
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { CLIMBING_HOLD_BANDS } from "./CLIMBING_HOLD_BANDS";
 import { CLIMBING_HOLD_UNITS } from "./CLIMBING_HOLD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A wall-mounted climbing ledge with a lip grip and a separate flat toe patch. */
 export function createClimbingHoldArchetype(
   params: AutoMovieArchetypeClimbingHold.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeClimbingHold.Affordance,
   AutoMovieArchetypeClimbingHold.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeClimbingHold.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "climbingHold",
       CLIMBING_HOLD_UNITS,
       seed,
       params,
+      errors,
     );
   const {
     width,
@@ -30,6 +34,7 @@ export function createClimbingHoldArchetype(
     mass,
   }: Record<AutoMovieArchetypeClimbingHold.Dimension, number> =
     draw.dimensions(CLIMBING_HOLD_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeClimbingHold.Affordance,
     AutoMovieArchetypeClimbingHold.Dimension
@@ -69,5 +74,5 @@ export function createClimbingHoldArchetype(
     width,
     depth,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

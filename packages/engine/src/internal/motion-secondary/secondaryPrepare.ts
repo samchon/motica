@@ -8,6 +8,6 @@ import { prepareSecondaryChain } from "../secondary-motion/prepareSecondaryChain
  */
 export function secondaryPrepare(
   props: IAutoMovieSecondaryChain.IProps,
-): IAutoMovieSecondaryChain.ISuccess | IAutoMovieSecondaryChain.IFailure {
+): IAutoMovieSecondaryChain.IResult {
   return prepareSecondaryChain(props, props.step ?? SECONDARY_STEP);
 }

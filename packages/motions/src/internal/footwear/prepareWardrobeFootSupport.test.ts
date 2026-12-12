@@ -1,3 +1,15 @@
+import type {
+  IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanHand,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResolvedBones,
+  IAutoMovieRigidTransform,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import { qclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -9,25 +21,14 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieHumanoidSurfaces,
-  IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieResolvedBones,
-  IAutoMovieRigidTransform,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
 } from "../../index";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
+import { readHumanActionPlan } from "../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareWardrobeFootBend } from "./prepareWardrobeFootBend";
 import { prepareWardrobeFootPlacedBend } from "./prepareWardrobeFootPlacedBend";
@@ -43,6 +44,8 @@ import { wardrobeFootPassage } from "./wardrobeFootPassage";
 import { wardrobeFootPresentations } from "./wardrobeFootPresentations";
 import { readWardrobeAffordance } from "../apparel/hands/readWardrobeAffordance";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { wardrobeTemplatePlanFixtures } from "../test/motions/authoring/wardrobeTemplatePlanFixtures";
 import { preparePlace as humanHandPreparePlace } from "../hand-placement/human-hand/preparePlace";
@@ -79,16 +82,16 @@ describe("prepareWardrobeFootSupport", () => {
   test("reproduces the placed footwear support apart from its hand trajectory", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const standing = motionActionContext(body, {});
-    const down = AutoMovieMotionHumanPhases.sequence(standing, {
+    const down: IAutoMovieMotionHumanPhases<"start" | "end" | "lower" | "touch" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
       phases: [
         { name: "lower", length: 3.2, fixed: true, event: false },
         { name: "touch", length: 2.5, fixed: true, event: false },
         { name: "settle", length: 1, fixed: true, event: false },
       ],
-    });
-    const sit = AutoMovieMotionHumanAuthoring.prepare(standing, {
+    }));
+    const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
       phases: down,
-      base: AutoMovieMotionHumanBase.sitDown(standing, {
+      base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(standing, {
         phases: down,
         times: { contact: "touch", seated: "settle" },
         seat: {
@@ -100,9 +103,9 @@ describe("prepareWardrobeFootSupport", () => {
           yaw: 0,
           depth: 0.45,
         },
-      }),
+      })),
       parts: [],
-    });
+    }));
     assert.ok(sit.ends);
     const seated: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(
@@ -122,42 +125,43 @@ describe("prepareWardrobeFootSupport", () => {
       }),
       settled: true as const,
     };
-    const grip = motionHumanHeld(context, "left", shoe.subject);
+    const grip: NonNullable<ReturnType<typeof readMotionHumanHeld>["value"]> = requireMotionValue(
+      readMotionHumanHeld(context, "left", shoe.subject),
+    );
     const frame = AutoMovieEngineRigidTransform.prepareParent(grip.frame);
     const wrist = humanHandPreparePlace(body, "left", "grip");
     const wristOf = (shoe: IAutoMovieRigidTransform): IAutoMovieMotionHumanHand.IWrist => {
       const { position, rotation } = frame(shoe);
       return wrist(position, rotation);
     };
-    const pull = readWardrobeAffordance(shoe, "hold", "handle");
+    const pull = requireMotionValue(readWardrobeAffordance(shoe, "hold", "handle"));
     const envelope = prepareWardrobeFootHandEnvelope(
       body,
       "left",
       context.entry.pose,
     );
     const passage = wardrobeFootPassage(context, "right", "left", false, {
-      opening: readWardrobeAffordance(shoe, "opening", "aperture"),
-      wear: readWardrobeAffordance(shoe, "wear", "socket"),
+      opening: requireMotionValue(readWardrobeAffordance(shoe, "opening", "aperture")),
+      wear: requireMotionValue(readWardrobeAffordance(shoe, "wear", "socket")),
       pull,
       fingerHeight: (shoe, wrist) =>
         envelope.height(shoe, { position: wrist.point, rotation: wrist.rotation }),
-      wrist: wristOf,
+      wrist: (shoe) => ({ success: true, value: { wrist: wristOf(shoe) } }),
       clearWrist: prepareWardrobeFootPullRoll(body, "right", pull),
     });
     const at: number = 0.898;
     let deepest: IWardrobeFootPassage | undefined;
     let pitch: number = -Infinity;
     for (const option of wardrobeFootPresentations("right", "left")) {
-      try {
-        const trial: IWardrobeFootPassage = passage.at(option);
-        const next: number = trial.plan.posture(at).pitch;
-        if (next <= pitch) continue;
-        deepest = trial;
-        pitch = next;
-      } catch (error: unknown) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach")
-          throw error;
+      const trial = passage.at(option);
+      if (!trial.success) {
+        assert.equal(readMotionFinding(trial).kind, "reach");
+        continue;
       }
+      const next: number = trial.value.plan.posture(at).pitch;
+      if (next <= pitch) continue;
+      deepest = trial.value;
+      pitch = next;
     }
     assert.ok(deepest, "expected an admitted support and wrist geometry");
     const natural: IAutoMovieMotionHumanActionPlan = deepest.plan;
@@ -166,7 +170,7 @@ describe("prepareWardrobeFootSupport", () => {
     const placedOpening: number = 1.2 * opening;
     const placedClear: number = placedOpening + 1.4 * (clear - opening);
     const end: number = placedClear + natural.end - clear;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | "insert" | "seated"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "approach", length: placedOpening, fixed: true, event: false },
         {
@@ -177,7 +181,7 @@ describe("prepareWardrobeFootSupport", () => {
         },
         { name: "seated", length: natural.end - clear, fixed: true, event: false },
       ],
-    });
+    }));
     const placed: IAutoMovieMotionHumanActionPlan = {
       ...natural,
       end,
@@ -202,16 +206,16 @@ describe("prepareWardrobeFootSupport", () => {
         };
       },
     };
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: prepareHumanPlan(planHumanAction(placed, context), {
+      base: prepareHumanPlan(requireMotionValue(readHumanActionPlan(placed, context)), {
         name: "thread.rightLeg",
         channels: ["root", "trunk", "leftLeg", "rightLeg", "leftArm", "rightArm"],
         start: 0,
         end,
       }),
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = motionActionContext.prepareDisplay(body);
     const entry: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
@@ -234,7 +238,7 @@ describe("prepareWardrobeFootSupport", () => {
     // This is the presentation whose opening seed reported left upper arm
     // against right upper leg. The neutral collider offset must ride the posed
     // thigh, including the actual working leg goal when the shoe opening arrives.
-    const challenged = passage.at({ knee: 86, abduction: 11, lean: "range" });
+    const challenged: NonNullable<ReturnType<typeof passage.at>['value']> = requireMotionValue(passage.at({ knee: 86, abduction: 11, lean: "range" }));
     const hovered: IAutoMovieMotionHumanPosture = challenged.plan.posture(
       opening,
     );

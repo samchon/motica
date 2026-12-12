@@ -16,7 +16,7 @@ import type { ISwingAngle } from "./ISwingAngle";
 
 /** Fit equal Hermite spans of the pendulum angle for both the body and prop. */
 export function prepareSwingAngle(
-  swing: IPrepareHumanFlightSwingHumanSwingFlight,
+  swing: Pick<IPrepareHumanFlightSwingHumanSwingFlight, "trajectory" | "hips" | "anchor" | "direction" | "releasePosition" | "releaseVelocity"> & { timing: { release: number } },
   axis: IAutoMovieVector3,
   rotation: IAutoMovieQuaternion,
   start: number,

@@ -10,7 +10,12 @@ export interface IAutoMoviePlanVideoSceneCutsProps {
   /** Path the report is written to. */
   report: string;
 
-  /** Score from 0 to 100 at which a frame starts a new scene. */
+  /**
+   * Score from 0 to 100 at which a frame starts a new scene.
+   *
+   * @minimum 0
+   * @maximum 100
+   */
   threshold: number;
 
   /** Absolute input stream index. Omitted selects the first video stream. */

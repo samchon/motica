@@ -11,16 +11,13 @@ import { drawStickBuild } from "./drawStickBuild";
 export function createLacrosseCrosseArchetype(
   params: AutoMovieArchetypeLacrosseCrosse.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLacrosseCrosse.Affordance,
   AutoMovieArchetypeLacrosseCrosse.Dimension
 > {
-  const {
-  builder,
-  d,
-}: ReturnType<
-  typeof drawStickBuild<AutoMovieArchetypeLacrosseCrosse.Affordance>
-> = drawStickBuild("lacrosse", params, seed);
+  const admitted = drawStickBuild<AutoMovieArchetypeLacrosseCrosse.Affordance>("lacrosse", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const head: number = d.head!;
   const width: number = d.width!;
@@ -86,5 +83,5 @@ export function createLacrosseCrosseArchetype(
   const face: IAutoMovieVector3 = AutoMovieEngineVector3.create(0, head / 2, 0);
   const faceWidth: number = width;
   contactsStickBuild(builder, length, head, face, faceWidth, "round", depth);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

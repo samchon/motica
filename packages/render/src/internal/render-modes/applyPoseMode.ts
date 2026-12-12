@@ -1,3 +1,4 @@
+import type { AutoMovieInspectionPosePreset } from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IAutoMovieRenderModeHandle } from "../../scene/IAutoMovieRenderModeHandle";
@@ -13,7 +14,8 @@ import { restoreRenderModeState } from "./restoreRenderModeState";
 import { restoreSceneRenderModeOnce } from "./restoreSceneRenderModeOnce";
 
 /**
- * Hide meshes and draw actual bone-to-child-bone segments over black.
+ * Hide meshes over black; with `bone-segments` draw actual bone-to-child-bone
+ * segments, with `coco18` leave the keypoints to the inspection hosts' draw.
  *
  * Segments are written in world metres from the real scene Bone hierarchy at
  * application, and again by the handle's `update()`, so an override kept across
@@ -25,7 +27,10 @@ import { restoreSceneRenderModeOnce } from "./restoreSceneRenderModeOnce";
  * restore keeps its overlay resources, prior visibility and original cause
  * reachable.
  */
-export function applyPoseMode(scene: THREE.Scene): IAutoMovieRenderModeHandle {
+export function applyPoseMode(
+  scene: THREE.Scene,
+  preset: AutoMovieInspectionPosePreset = "bone-segments",
+): IAutoMovieRenderModeHandle {
   guardRenderModeRetirement(scene);
   const background:
     | THREE.Color
@@ -39,6 +44,29 @@ export function applyPoseMode(scene: THREE.Scene): IAutoMovieRenderModeHandle {
       return { mesh, visible };
     },
   );
+
+  if (preset === "coco18")
+    return {
+      mode: "pose",
+      semantic: null,
+      restore: restoreSceneRenderModeOnce((): void => {
+        guardRenderModeRetirement(scene, {
+          run: (): void => {
+            restoreRenderModeState([
+              ...hidden.map(
+                ({ mesh, visible }: IHiddenMesh): (() => void) =>
+                  (): void => {
+                    mesh.visible = visible;
+                  },
+              ),
+              (): void => {
+                scene.background = background;
+              },
+            ]);
+          },
+        });
+      }),
+    };
 
   const overlay: THREE.Group<THREE.Object3DEventMap> = new THREE.Group();
   overlay.name = POSE_OVERLAY_NAME;

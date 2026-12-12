@@ -19,5 +19,5 @@ export function refineBracketedMotionTransferRoot(
     tolerance,
     128,
   );
-  return result.success ? result.value : NaN;
+  return typeof result.value === "number" ? result.value : NaN;
 }

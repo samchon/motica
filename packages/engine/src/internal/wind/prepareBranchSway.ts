@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineVector3 as Vector } from "../../math/AutoMovieEngineVector3";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { AutoMovieEngineWind } from "../../physics/AutoMovieEngineWind";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { AIR_DENSITY } from "../physical-air/AIR_DENSITY";
@@ -23,8 +23,8 @@ export function prepareBranchSway(
   branch: AutoMovieEngineWind.IBranch,
   field: IPreparedWindField,
 ):
-  | IAutoMovieMotionPreparationSuccess<(t: number) => AutoMovieEngineWind.IBend>
-  | IAutoMovieEngineRefusal<"branch"> {
+  | IAutoMovieResult.ISuccess<(t: number) => AutoMovieEngineWind.IBend, never>
+  | IKernelRefusal<"branch"> {
   const { length, radius, tip, stiffness, density, leaves, damping } = branch;
   const directionLength: number = Vector.length(branch.direction);
   for (const [name, value, unit] of [

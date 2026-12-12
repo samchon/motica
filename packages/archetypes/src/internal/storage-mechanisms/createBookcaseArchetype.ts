@@ -6,7 +6,7 @@ import { bookcaseStorageMechanisms } from "./bookcaseStorageMechanisms";
 export function createBookcaseArchetype(
   params: AutoMovieArchetypeBookcase.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBookcase.Affordance,
   AutoMovieArchetypeBookcase.Dimension
 > {

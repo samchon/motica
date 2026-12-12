@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -10,7 +10,8 @@ import { orbitLand } from "../internal/motion-orbit/orbitLand";
 import { prepareKeplerOrbit } from "../internal/orbit/prepareKeplerOrbit";
 import { prepareReadOrbitalElements } from "../internal/orbit/prepareReadOrbitalElements";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * A spacecraft's path: orbit, launch, powered landing and docking.
@@ -78,16 +79,32 @@ export namespace AutoMovieEngineMotionOrbit {
 
   /** One powered stage. */
   export interface IStage {
-    /** Its dry mass, kilograms, positive. */
+    /**
+     * Its dry mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     dry: number;
 
-    /** Its propellant, kilograms, positive. */
+    /**
+     * Its propellant, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     propellant: number;
 
-    /** Its thrust, newtons, positive. */
+    /**
+     * Its thrust, newtons, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     thrust: number;
 
-    /** Its specific impulse, seconds, positive. */
+    /**
+     * Its specific impulse, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     impulse: number;
   }
 
@@ -114,7 +131,12 @@ export namespace AutoMovieEngineMotionOrbit {
     /** Seconds after ignition the pitch-over begins. */
     pitchTime: number;
 
-    /** The pitch-over's kick from vertical, degrees, above 0 and under 90. */
+    /**
+     * The pitch-over's kick from vertical, degrees, above 0 and under 90.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 90
+     */
     pitch: number;
   }
 
@@ -156,10 +178,19 @@ export namespace AutoMovieEngineMotionOrbit {
     /** The greatest thrust acceleration, metres per second squared. */
     maximum: number;
 
-    /** The greatest tilt from vertical, degrees, above 0 and under 90. */
+    /**
+     * The greatest tilt from vertical, degrees, above 0 and under 90.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 90
+     */
     tilt: number;
 
-    /** Gravity, metres per second squared, positive. */
+    /**
+     * Gravity, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gravity: number;
   }
 
@@ -183,10 +214,18 @@ export namespace AutoMovieEngineMotionOrbit {
     /** The port's outward direction in the target's frame, unit. */
     axis: IAutoMovieVector3;
 
-    /** Metres from the port the straight approach begins, positive. */
+    /**
+     * Metres from the port the straight approach begins, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     corridor: number;
 
-    /** The closing speed at contact, metres per second, positive. */
+    /**
+     * The closing speed at contact, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     contact: number;
 
     /** The film second it starts. */
@@ -241,10 +280,8 @@ export namespace AutoMovieEngineMotionOrbit {
    */
   export function prepare(
     orbit: IOrbit,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IOrbitPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareKeplerOrbit(orbit);
+  ): IAutoMovieResult<IOrbitPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareKeplerOrbit(orbit));
   }
 
   /**
@@ -267,9 +304,11 @@ export namespace AutoMovieEngineMotionOrbit {
   ): (
     state: IState,
   ) =>
-    | IAutoMovieMotionPreparationSuccess<IElements>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareReadOrbitalElements(mu);
+    IAutoMovieResult<IElements, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    const read: ReturnType<typeof prepareReadOrbitalElements> =
+      prepareReadOrbitalElements(mu);
+    return (state: IState): IAutoMovieResult<IElements, IAutoMovieEngineKernelError<RefusalKind>, null> =>
+      admitKernelResult(read(state));
   }
 
   /**
@@ -292,10 +331,8 @@ export namespace AutoMovieEngineMotionOrbit {
    */
   export function ascend(
     props: IAscent,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAscentPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareOrbitAscent(props);
+  ): IAutoMovieResult<IAscentPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareOrbitAscent(props));
   }
 
   /**
@@ -318,10 +355,8 @@ export namespace AutoMovieEngineMotionOrbit {
    */
   export function land(
     props: ILanding,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ILandingPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return orbitLand(props);
+  ): IAutoMovieResult<ILandingPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(orbitLand(props));
   }
 
   /**
@@ -345,9 +380,7 @@ export namespace AutoMovieEngineMotionOrbit {
    */
   export function dock(
     props: IDocking,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return orbitDock(props);
+  ): IAutoMovieResult<IAutoMovieEngineMotionPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(orbitDock(props));
   }
 }

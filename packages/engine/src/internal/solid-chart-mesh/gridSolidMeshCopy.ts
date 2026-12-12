@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector3Tuple,
   IAutoMovieResult,
+  AutoMovieVector3Tuple,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
@@ -12,7 +14,7 @@ import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidV
  */
 export function gridSolidMeshCopy(
   jet: IAutoMovieSolidSurface.IJet,
-): IAutoMovieResult<IAutoMovieSolidSurface.IJet> {
+): IAutoMovieResult<IAutoMovieSolidSurface.IJet, IAutoMovieGeometryError, null> {
   const vectors: AutoMovieVector3Tuple[] = [
     jet.p,
     jet.u,
@@ -33,11 +35,7 @@ export function gridSolidMeshCopy(
     AutoMovieEngineSolidVector.cross(values[1]!, values[2]!),
   );
   if (length <= 0)
-    return {
-      success: false,
-      reason:
-        "face grid needs regular representable chart jets; a contracted pole needs its closure owner",
-    };
+    return refuseGeometry("mesh", "face grid needs regular representable chart jets; a contracted pole needs its closure owner");
   return {
     success: true,
     value: {

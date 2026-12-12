@@ -1,6 +1,5 @@
 import type { AutoMovieHumanSide } from "@automovie/interface";
 
-import type { IClimbStairsPrintsEntry } from "./IClimbStairsPrintsEntry";
 import type { IClimbStairsRockerFoot } from "./IClimbStairsRockerFoot";
 import type { IClimbStairsToesFrame } from "./IClimbStairsToesFrame";
 
@@ -14,11 +13,9 @@ export interface IClimbStairsToesScope {
   end: number;
 
   /**
-   * Each foot's prints in order, with the step that brings it.
+   * Each foot's start, end and flat-transfer boundaries on the stair clock.
    */
-  prints: Readonly<
-    Record<AutoMovieHumanSide, readonly IClimbStairsPrintsEntry[]>
-  >;
+  breaks: Readonly<Record<AutoMovieHumanSide, readonly number[]>>;
 
   /**
    * The standing frame's hips and scheduled feet at a knot second.

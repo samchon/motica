@@ -45,6 +45,7 @@ describe("decideCaptureComparison", (): void => {
       success: true,
       file: `${name}.png`,
       hash: "h",
+      fileSha256: "0".repeat(64),
       backend,
       camera,
       repeat: null,

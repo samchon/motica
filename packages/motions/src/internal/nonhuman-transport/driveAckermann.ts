@@ -9,13 +9,14 @@ import type {
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicle,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieRigidTransform,
   IAutoMovieTransform,
   IAutoMovieVector3,
   IAutoMovieVehicle,
   IAutoMovieVehicleAckermann,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "./refuseVehicleDrive";
 
 import type { IAxle } from "./driveAckermann-operations/IAxle";
 import type { IPedal } from "./driveAckermann-operations/IPedal";
@@ -49,12 +50,13 @@ import {
 export function driveAckermann<Link extends string>(
   props: IAutoMovieMotionVehicleDrive.IProps<Link>,
   vehicle: IAutoMovieVehicleAckermann<Link>,
-): IVehicleRide<Link> | IAutoMovieMotionVehicleDriveFailure {
+): IVehicleRide<Link> | VehicleDriveRefusal {
   const trajectory: IAutoMovieMotionTrajectory.IPlan = props.trajectory;
-  const refused: IAutoMovieMotionVehicleDriveFailure | null =
-    admitVehicleLock(vehicle, trajectory) ??
-    admitVehicleSteps(trajectory);
-  if (refused !== null) return refused;
+  const errors: IAutoMovieMotionVehicleDrive.IError[] = [
+    ...(admitVehicleLock(vehicle, trajectory)?.errors ?? []),
+    ...(admitVehicleSteps(trajectory)?.errors ?? []),
+  ];
+  if (errors.length > 0) return { success: false, value: null, errors };
   const slides = props.slips?.length
     ? prepareVehicleSlides(vehicle, trajectory, props.slips)
     : undefined;
@@ -118,7 +120,7 @@ export function driveAckermann<Link extends string>(
     vehicle.brake === undefined
       ? null
       : { link: vehicle.brake.link, press: preparePress(vehicle.brake) };
-  const fit: VehicleFittedRide | IAutoMovieMotionVehicleDriveFailure | null =
+  const fit: VehicleFittedRide | VehicleDriveRefusal | null =
     props.surface === undefined
       ? null
       : readVehicleFittedRide(
@@ -133,7 +135,7 @@ export function driveAckermann<Link extends string>(
   const sprung:
     | IAutoMovieMotionSuspension.IPrepared
     | null
-    | IAutoMovieMotionVehicleDriveFailure =
+    | VehicleDriveRefusal =
     vehicle.suspension === undefined
       ? null
       : prepareVehicleRideSpring(vehicle.suspension, trajectory);
@@ -174,12 +176,9 @@ export function driveAckermann<Link extends string>(
       for (const spin of wheels.spins(wheels.sample(t, state)))
         travels[spin.link] = spin.degrees;
       // The lock admitted every bend, so the geometry admits every state.
-      const steer: IAutoMovieMotionVehicle.ISteer = (
-        bicycle({
-          curvature: state.curvature,
-          reverse: state.reverse,
-        }) as IAutoMovieMotionVehicle.ISuccess
-      ).value;
+      const steering = bicycle(state);
+      if (!steering.success) throw new RangeError(steering.errors[0]!.reason);
+      const steer: IAutoMovieMotionVehicle.ISteer = steering.value;
       travels[vehicle.column] =
         vehicle.ratio * (steer.mean + (slide?.mean ?? 0));
       for (const axle of axles)

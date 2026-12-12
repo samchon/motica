@@ -1,8 +1,11 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { createStageJacketArchetype } from "./createStageJacketArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-type Jacket = ReturnType<typeof createStageJacketArchetype>;
+type Jacket = Extract<ReturnType<typeof createStageJacketArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 function box(jacket: Jacket, id: string) {
   const part = jacket.parts.find((candidate): boolean => candidate.id === id);
@@ -18,7 +21,7 @@ function figures(jacket: Jacket): { length: number; sleeveLength: number; sleeve
 
 test("hangs the body panels from the sleeves' depth to the hem", (): void => {
   for (const seed of [0, 1, 2]) {
-    const jacket: Jacket = createStageJacketArchetype({}, seed);
+    const jacket: Jacket = requireArchetypeFixture(createStageJacketArchetype({}, seed));
     const { length, sleeveLength } = figures(jacket);
     for (const id of ["back", "left-front", "right-front", "left-side", "right-side"]) {
       const panel = box(jacket, id);
@@ -29,7 +32,7 @@ test("hangs the body panels from the sleeves' depth to the hem", (): void => {
 });
 
 test("leaves each sleeve a clear sleeve width between its walls, ending at its exit", (): void => {
-  const jacket: Jacket = createStageJacketArchetype({}, 3);
+  const jacket: Jacket = requireArchetypeFixture(createStageJacketArchetype({}, 3));
   const { sleeveLength, sleeveWidth } = figures(jacket);
   for (const side of ["left", "right"] satisfies ("left" | "right")[]) {
     const inner = box(jacket, `${side}-sleeve-inner`);
@@ -42,7 +45,7 @@ test("leaves each sleeve a clear sleeve width between its walls, ending at its e
 });
 
 test("runs the zip pull up the closure path by the zip's travel", (): void => {
-  const jacket: Jacket = createStageJacketArchetype({}, 4);
+  const jacket: Jacket = requireArchetypeFixture(createStageJacketArchetype({}, 4));
   const { zipTravel } = figures(jacket);
   const zip = jacket.affordance("zip");
   const path = box(jacket, "closurePath");

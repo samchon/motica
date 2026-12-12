@@ -46,6 +46,9 @@ export interface IAutoMovieMotionHumanSabre {
    * none and at most 0.5 s, one gallop stride (`HumanSabre` `STRIDE`,
    * provisional: about two strides a second); a minimum-jerk path in the seat
    * frame. The arms take 0.5 s from the entry to the bridle and the carriage.
+   *
+   * @maximum 0.5
+   * @exclusiveMinimum 0
    */
   transition: number;
 

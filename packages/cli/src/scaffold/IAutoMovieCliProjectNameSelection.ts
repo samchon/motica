@@ -1,6 +1,6 @@
-/** Inputs used to choose a project name for a `create` request. */
+/** Inputs used to choose a project name for a `create` or `add` request. */
 export interface IAutoMovieCliProjectNameSelection {
-  /** Target directory as typed. */
+  /** Target directory, absolute or relative to `cwd`. */
   directory: string;
 
   /** The working directory the target resolves against. */

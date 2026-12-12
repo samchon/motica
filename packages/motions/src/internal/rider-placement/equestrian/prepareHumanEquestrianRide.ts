@@ -5,6 +5,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanRide,
@@ -13,7 +15,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { readHumanBone } from "../../body-kinematics/readHumanBone";
 import type { IHumanEquestrianRhythmJump } from "./IHumanEquestrianRhythmJump";
@@ -29,6 +30,7 @@ import { prepareBounded } from "./prepareHumanEquestrianRide-operations/prepareB
 import { prepareStrideAt } from "./prepareHumanEquestrianRide-operations/prepareStrideAt";
 import { refuse } from "./prepareHumanEquestrianRide-operations/refuse";
 import { strideWindows } from "./prepareHumanEquestrianRide-operations/strideWindows";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Prepare opt-in riding articulation from the support's film cues. Collected
@@ -55,25 +57,25 @@ export function prepareHumanEquestrianRide(
   context: Context,
   origin: IAutoMovieRigidTransform,
   saddle: IAutoMovieVector3 | undefined,
-): IPrepared | undefined {
+): IAutoMovieResult<IPrepared | undefined, IAutoMovieMotionError, null> {
   const options: IAutoMovieMotionHumanRide.IParams["equestrian"] =
     context.params.equestrian;
-  if (options === undefined) return undefined;
+  if (options === undefined) return { success: true, value: undefined };
   if (saddle === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return { success: false, value: null, errors: [toHumanMotionError({
       kind: "affordance",
       axis: "seat",
       value: context.params.seat,
       feasible: null,
       reason: "equestrian riding needs the carried location of its saddle",
       fix: "name a saddle point on the current support",
-    });
+    })] };
   if (
     options.stride === undefined &&
     options.jump === undefined &&
     options.lookBack === undefined
   )
-    refuse(
+    return refuse(
       "equestrian",
       options,
       "no equestrian motion was selected",
@@ -81,11 +83,14 @@ export function prepareHumanEquestrianRide(
     );
 
   const end: number = context.params.duration;
-  const strides: readonly IStrideWindow[] = strideWindows(
+  const timed = strideWindows(
     context,
     options.stride,
     end,
   );
+  if (!timed.success) return timed;
+  const strides: readonly IStrideWindow[] = timed.value;
+  const warnings: IAutoMovieMotionError[] = [...(timed.warnings ?? [])];
 
   let jump: IHumanEquestrianRhythmJump | undefined;
   if (options.jump !== undefined) {
@@ -104,7 +109,7 @@ export function prepareHumanEquestrianRide(
       !context.entry.feet.right.planted ||
       context.params.rising !== undefined
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return { success: false, value: null, errors: [toHumanMotionError({
         kind: "affordance",
         axis: "equestrian.jump",
         value: options.jump,
@@ -112,44 +117,53 @@ export function prepareHumanEquestrianRide(
         reason:
           "the jump needs both feet on distinct stirrups and no rising trot",
         fix: "enter sitting on the saddle with both feet supported, and name both stirrup points",
-      });
-    jump = [
-      instant(context, approach, "equestrian.jump.approach"),
-      instant(context, takeoff, "equestrian.jump.takeoff"),
-      instant(context, landing, "equestrian.jump.landing"),
-      instant(context, recovery, "equestrian.jump.recovery"),
-    ];
+      })], ...(warnings.length === 0 ? {} : { warnings }) };
+    const approaching = instant(context, approach, "equestrian.jump.approach");
+    const leaving = instant(context, takeoff, "equestrian.jump.takeoff");
+    const returning = instant(context, landing, "equestrian.jump.landing");
+    const recovering = instant(context, recovery, "equestrian.jump.recovery");
+    const errors: IAutoMovieMotionError[] = [];
+    for (const result of [approaching, leaving, returning, recovering]) {
+      warnings.push(...(result.warnings ?? []));
+      if (!result.success) errors.push(...result.errors);
+    }
+    if (!approaching.success || !leaving.success || !returning.success || !recovering.success)
+      return { success: false, value: null, errors, ...(warnings.length === 0 ? {} : { warnings }) };
+    jump = [approaching.value, leaving.value, returning.value, recovering.value];
     if (jump[0] >= jump[1] || jump[1] >= jump[2] || jump[2] >= jump[3])
-      refuse(
+      return {
+        ...refuse(
         "equestrian.jump",
         options.jump,
         "the jumping cues do not give a positive approach, flight and recovery",
         "place approach, takeoff, landing and recovery in that order",
-      );
+        ),
+        ...(warnings.length === 0 ? {} : { warnings }),
+      };
   }
 
   let look: ILook | undefined;
   if (options.lookBack !== undefined) {
-    const peak: number = instant(
+    const cue = instant(
       context,
       options.lookBack.cue,
       "equestrian.lookBack.cue",
     );
+    warnings.push(...(cue.warnings ?? []));
+    if (!cue.success) return { ...cue, ...(warnings.length === 0 ? {} : { warnings }) };
+    const peak: number = cue.value;
     const length: number = options.lookBack.duration;
-    AutoMovieMotionHumanRefusal.Bound.above(
-      "equestrian.lookBack.duration",
-      length,
-      0,
-      "s",
-    );
     const half: number = length / 2;
     if (half <= 0 || peak - half < 0 || peak + half > end)
-      refuse(
+      return {
+        ...refuse(
         "equestrian.lookBack.duration",
         length,
         "the turn and return do not fit inside the ride about the film cue",
         "shorten the turn or place its cue within the ride",
-      );
+        ),
+        ...(warnings.length === 0 ? {} : { warnings }),
+      };
     look = { peak, half, direction: options.lookBack.side === "left" ? 1 : -1 };
   }
 
@@ -185,7 +199,7 @@ export function prepareHumanEquestrianRide(
   });
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
-  return {
+  const value: IPrepared = {
     ...(jump === undefined ? {} : { offSeat: [jump[0], jump[3]] as const }),
     at: (
       t: number,
@@ -259,4 +273,5 @@ export function prepareHumanEquestrianRide(
       return out;
     },
   };
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

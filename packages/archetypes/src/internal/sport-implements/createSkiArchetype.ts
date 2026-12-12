@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSki } from "../../sport/AutoMovieArchetypeSki";
 import type { ISkiLength } from "./ISkiLength";
@@ -11,27 +12,31 @@ import { SKI_LENGTHS } from "./SKI_LENGTHS";
 import { SKI_STANCE } from "./SKI_STANCE";
 import { SKI_UNITS } from "./SKI_UNITS";
 import { SKI_WIDTH } from "./SKI_WIDTH";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** An alpine ski lying flat on the snow, its tip toward `-Z`. */
 export function createSkiArchetype(
   params: AutoMovieArchetypeSki.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSki.Affordance,
   AutoMovieArchetypeSki.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSki.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSki.Dimension>(
       "ski",
       SKI_UNITS,
       seed,
       params,
+      errors,
     );
   const length: ISkiLength = draw.model("size", params.size, SKI_LENGTHS);
   const d: Record<AutoMovieArchetypeSki.Dimension, number> = {
     ...draw.dimensions(SKI_BANDS),
     ...length.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSki.Affordance,
     AutoMovieArchetypeSki.Dimension
@@ -96,5 +101,5 @@ export function createSkiArchetype(
       extent: null,
       length: contactLength,
     });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

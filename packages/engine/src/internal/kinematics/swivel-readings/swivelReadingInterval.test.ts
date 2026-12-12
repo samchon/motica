@@ -18,4 +18,9 @@ describe("swivelReadingInterval", () => {
     const constraint = { flexion: null, abduction: { min: -20, max: 20 }, twist: null, abductionFlexed: { flexion: 90, max: 60 } };
     assert.deepEqual(swivelReadingInterval(constraint, "abduction"), { min: -20, max: 60 });
   });
+
+  test("widens the twist interval to its fully flexed external rotation", () => {
+    const constraint = { flexion: null, abduction: null, twist: { min: -45, max: 45 }, twistFlexed: { flexion: 90, max: 58.9 } };
+    assert.deepEqual(swivelReadingInterval(constraint, "twist"), { min: -45, max: 58.9 });
+  });
 });

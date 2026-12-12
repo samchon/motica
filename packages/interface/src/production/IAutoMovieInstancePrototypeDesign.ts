@@ -15,6 +15,10 @@ export interface IAutoMovieInstancePrototypeDesign {
    */
   lod?: IAutoMovieModelLod[];
 
-  /** Positive deterministic selection weight. */
+  /**
+   * Positive deterministic selection weight.
+   *
+   * @exclusiveMinimum 0
+   */
   weight: number;
 }

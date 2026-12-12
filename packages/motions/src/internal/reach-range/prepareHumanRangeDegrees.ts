@@ -4,6 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanRangeShareOf } from "../seeded-variation/humanRangeShareOf";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { humanRangeAdmitAmount } from "./humanRangeAdmitAmount";
 import { prepareHumanRangeChecked } from "./prepareHumanRangeChecked";
 import { prepareHumanRangeLimit } from "./prepareHumanRangeLimit";
@@ -21,18 +22,25 @@ import { prepareHumanRangeLimit } from "./prepareHumanRangeLimit";
 export function prepareHumanRangeDegrees(
   bone: AutoMovieHumanoidBone,
   motion: IAutoMovieMotionHumanRange.Motion,
-): (input: IAutoMovieMotionHumanRange.Amount) => number {
+): (input: IAutoMovieMotionHumanRange.Amount) => ReturnType<typeof humanRangeShareOf> {
   const end: number | null = prepareHumanRangeLimit(bone)(motion);
-  if (end === null) throw new Error(`${bone} has no range in ${motion}`);
+  if (end === null) return (): ReturnType<typeof humanRangeShareOf> => refuseHumanMotion({
+    kind: "parameter", axis: "motion", value: motion,
+    reason: `${bone} has no range in ${motion}`,
+    fix: "choose a motion the named joint supports",
+  });
   const check: ReturnType<typeof prepareHumanRangeChecked> =
     prepareHumanRangeChecked(Math.abs(end), `${bone} ${motion}`);
   const sign: number = Math.sign(end);
-  return (input: IAutoMovieMotionHumanRange.Amount): number => {
+  return (input: IAutoMovieMotionHumanRange.Amount): ReturnType<typeof humanRangeShareOf> => {
     const amount: IAutoMovieMotionHumanRange.IAmountSource = humanRangeAdmitAmount(
       input,
     );
-    if (amount.type !== "explicit") return humanRangeShareOf(amount) * end;
-    check(amount);
-    return sign * amount.degrees;
+    const measured: ReturnType<typeof humanRangeShareOf> = amount.type === "explicit"
+      ? check(amount)
+      : humanRangeShareOf(amount);
+    return measured.success
+      ? { ...measured, value: measured.value * (amount.type === "explicit" ? sign : end) }
+      : measured;
   };
 }

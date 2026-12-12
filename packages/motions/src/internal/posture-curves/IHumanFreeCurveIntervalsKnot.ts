@@ -6,6 +6,9 @@ import type { IHumanFreeCurveFitAnchor } from "./IHumanFreeCurveFitAnchor";
 export interface IHumanFreeCurveIntervalsKnot {
   /**
    * The phase, in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
    */
   ratio: number;
 

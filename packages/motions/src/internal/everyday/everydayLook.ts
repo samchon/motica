@@ -1,9 +1,10 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -11,6 +12,7 @@ import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBa
 import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanLook } from "../../authoring/AutoMovieMotionHumanLook";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { LOOK_HOLD } from "./LOOK_HOLD";
 
 /**
@@ -20,15 +22,17 @@ import { LOOK_HOLD } from "./LOOK_HOLD";
  */
 export function everydayLook(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLook.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const cue: IAutoMovieMotionHumanLook.IParams["cue"] = context.params.cue;
   const recruit: IAutoMovieMotionHumanGaze.Recruit =
     context.params.recruit ?? "auto";
-  const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
-    context,
-    { target: context.params.target },
-  );
-  const { phases, timing }: AutoMovieMotionHumanLook.IOriented =
+  const standing: boolean =
+    context.carrier === undefined && context.entry.base.kind === "standing";
+  const focus: IAutoMovieResult<IAutoMovieMotionFrameTarget, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanFrame.of(context, { target: context.params.target });
+  if (!focus.success) return focus;
+  const target: IAutoMovieMotionFrameTarget = focus.value;
+  const oriented: ReturnType<typeof AutoMovieMotionHumanLook.orienting> =
     AutoMovieMotionHumanLook.orienting(context, {
       target,
       recruit,
@@ -39,10 +43,12 @@ export function everydayLook(
         ? {}
         : { duration: context.params.duration }),
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!oriented.success) return withContactWarnings(oriented, focus);
+  const { phases, timing }: AutoMovieMotionHumanLook.IOriented = oriented.value;
+  const action: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // A look holds no contact beyond the stand, so it can be cut anywhere.
     interrupts: {
-      stand: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],
+      any: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],
       walk: [
         {
           window: { start: 0, end: 1 },
@@ -51,14 +57,21 @@ export function everydayLook(
           blend: AutoMovieMotionHumanCut.blend("deliberate"),
         },
       ],
-      look: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],
+      run: [
+        {
+          window: { start: 0, end: 1 },
+          kind: "inertialize",
+          entry: 0,
+          blend: AutoMovieMotionHumanCut.blend("deliberate"),
+        },
+      ],
     },
     // Over a carrier a look claims the head, and the trunk when the shift
     // recruits it.
     overlay: true,
     phases,
     base:
-      context.carrier === undefined
+      standing
         ? AutoMovieMotionHumanBase.stand(context, { phases })
         : AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -75,11 +88,12 @@ export function everydayLook(
         ...(cue === undefined ? {} : { cue }),
         // A trunk turned on the look's own stand lets the hanging arms out
         // as a swinging arm is.
-        ...(context.carrier === undefined
+        ...(standing
           ? { hanging: ["left", "right"] as const }
           : {}),
       }),
       timing,
     ],
   });
+  return withContactWarnings(action, focus, oriented);
 }

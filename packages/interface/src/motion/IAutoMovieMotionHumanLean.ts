@@ -21,7 +21,11 @@ export namespace IAutoMovieMotionHumanLean {
     /** A standing posture of the action, the one the balance is solved on. */
     standing: IAutoMovieMotionHumanPosture;
 
-    /** The deepest forward pitch, degrees; positive. */
+    /**
+     * The deepest forward pitch, degrees; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     peak: number;
 
     /**

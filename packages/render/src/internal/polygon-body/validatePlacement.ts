@@ -1,13 +1,14 @@
 import type { IAutoMovieHumanBonePlacement } from "@automovie/interface";
 
-/** Check placement tuples using the drawing's squared-quaternion tolerance. */
+/** Check named placement components using the drawing's squared-quaternion tolerance. */
 export function validatePlacement(placement: IAutoMovieHumanBonePlacement): void {
   const p: IAutoMovieHumanBonePlacement["position"] = placement.position;
   const q: IAutoMovieHumanBonePlacement["rotation"] = placement.rotation;
   if (
-    p.length !== 3 ||
-    q.length !== 4 ||
-    Math.abs(q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2 - 1) > 1e-6
+    typeof p?.x !== "number" || typeof p?.y !== "number" || typeof p?.z !== "number" ||
+    typeof q?.x !== "number" || typeof q?.y !== "number" ||
+    typeof q?.z !== "number" || typeof q?.w !== "number" ||
+    !(Math.abs(q.x ** 2 + q.y ** 2 + q.z ** 2 + q.w ** 2 - 1) <= 1e-6)
   )
     throw new Error(`Invalid or duplicate polygon placement: ${placement.bone}`);
 }

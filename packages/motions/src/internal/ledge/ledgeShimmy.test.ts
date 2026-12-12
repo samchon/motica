@@ -2,24 +2,20 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanBody,
-  IAutoMovieVector3,
+  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanHandFrame } from "../../authoring/AutoMovieMotionHumanHandFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { prepareLedgeFixtureGrips } from "../test/motions/prepareLedgeFixtureGrips";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { AutoMovieMotionHumanLedge } from "../../climbing/AutoMovieMotionHumanLedge";
 import { ledgeShimmy } from "./ledgeShimmy";
 
-const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
-
-function worldGrip(position: IAutoMovieVector3): IAutoMovieMotionFrameTarget {
-  return { type: "world", transform: { position, rotation: IDENTITY } };
-}
-
-describe("ledgeShimmy", async () => {
+describe("ledgeShimmy", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const hangEntry = motionActionContext(
     body,
@@ -37,22 +33,16 @@ describe("ledgeShimmy", async () => {
       },
     },
   );
-  const leftPalm = AutoMovieMotionHumanHandFrame.prepareOfPose(body, "left", "grip")(
-    hangEntry.entry.pose,
-  ).point;
-  const rightPalm = AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "grip")(
-    hangEntry.entry.pose,
-  ).point;
+  const rim: ReturnType<typeof prepareLedgeFixtureGrips> =
+    prepareLedgeFixtureGrips(body, hangEntry.entry.pose);
+  const grips: AutoMovieMotionHumanLedge.ITargets = rim();
 
-  test("sequences staggered lead and follow grip releases and arrivals on the authored clock", () => {
-    const prepared = ledgeShimmy({
+  test("sequences staggered lead and follow grip releases and arrivals on the authored clock", (): void => {
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(ledgeShimmy({
       ...hangEntry,
       params: {
-        grips: { left: worldGrip(leftPalm), right: worldGrip(rightPalm) },
-        next: {
-          left: worldGrip({ ...leftPalm, x: leftPalm.x + 0.08 }),
-          right: worldGrip({ ...rightPalm, x: rightPalm.x + 0.08 }),
-        },
+        grips,
+        next: rim(0.08),
         lead: "left",
         shift: 0.2,
         leadReach: 0.3,
@@ -60,14 +50,14 @@ describe("ledgeShimmy", async () => {
         followReach: 0.3,
         hold: 0.25,
       },
-    });
+    }));
 
     assert.ok(nclose(prepared.end, 1.25, 1e-12));
     assert.deepEqual(prepared.ends, { kind: "hanging" });
     assert.equal(prepared.family, "ledgeShimmy");
     assert.equal(prepared.decisive, "arrived");
     const eventTime = (name: string): number | undefined =>
-      prepared.events.find((e) => e.name === name)?.time;
+      prepared.events.find((e: IAutoMovieMotionEvent): boolean => e.name === name)?.time;
     assert.ok(nclose(eventTime("leadRelease")!, 0.2, 1e-12));
     assert.ok(nclose(eventTime("leadGrip")!, 0.5, 1e-12));
     assert.ok(nclose(eventTime("followRelease")!, 0.7, 1e-12));
@@ -75,23 +65,29 @@ describe("ledgeShimmy", async () => {
     assert.equal(prepared.contacts.length, 4);
   });
 
-  test("refuses non-hanging entries", () => {
-    assert.throws(
-      () =>
-        ledgeShimmy(
-          motionActionContext(body, {
-            grips: { left: worldGrip(leftPalm), right: worldGrip(rightPalm) },
-            next: { left: worldGrip(leftPalm), right: worldGrip(rightPalm) },
-            lead: "left",
-            shift: 0.2,
-            leadReach: 0.3,
-            transfer: 0.2,
-            followReach: 0.3,
-            hold: 0.2,
-          }),
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "base",
-    );
+  test("reports the original entry and support-window findings", (): void => {
+    const params: AutoMovieMotionHumanLedge.IShimmy = {
+      grips,
+      next: grips,
+      lead: "left",
+      shift: 0.2,
+      leadReach: 0.3,
+      transfer: 0.2,
+      followReach: 0.3,
+      hold: 0.2,
+    };
+    const standing: ReturnType<typeof ledgeShimmy> = ledgeShimmy(motionActionContext(body, params));
+    assert.ok(!standing.success);
+    assert.equal(standing.value, null);
+    assert.equal(standing.errors.length, 1);
+    const base: IAutoMovieMotionError = standing.errors[0]!;
+    assert.deepEqual([base.kind, base.path, base.value], ["base", "base", "standing"]);
+
+    const collapsed: ReturnType<typeof ledgeShimmy> = ledgeShimmy({ ...hangEntry, params: { ...params, shift: 0 } });
+    assert.ok(!collapsed.success);
+    assert.equal(collapsed.value, null);
+    assert.equal(collapsed.errors.length, 1);
+    const support: IAutoMovieMotionError = collapsed.errors[0]!;
+    assert.deepEqual([support.kind, support.path, support.value], ["parameter", "contacts[0].end", 0]);
   });
 });

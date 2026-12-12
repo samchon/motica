@@ -1,4 +1,8 @@
-import type { IAutoMovieMotionPhasesAt } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionPhasesAt,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 /**
  * A phase whose length depends on the second it opens at: a cycle span, or a
@@ -10,10 +14,10 @@ export interface IPhaseTimingAnchor {
   /**
    * The phase's seconds when it opens at an action second, never negative.
    */
-  measure: (opening: number) => number;
+  measure: (opening: number) => IAutoMovieResult<number, IAutoMovieMotionError, null>;
 
   /**
    * Refuses the phase when it cannot open at that action second.
    */
-  check: (opening: number) => void;
+  check?: (opening: number) => IAutoMovieMotionError | undefined;
 }

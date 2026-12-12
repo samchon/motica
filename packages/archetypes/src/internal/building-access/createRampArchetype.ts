@@ -4,29 +4,34 @@ import type { AutoMovieArchetypeRamp } from "../../architecture/AutoMovieArchety
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IRampSectionVector } from "./IRampSectionVector";
 import { RAMP_BANDS } from "./RAMP_BANDS";
 import { RAMP_LANDING } from "./RAMP_LANDING";
 import { RAMP_UNITS } from "./RAMP_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Creates a straight ramp that rises along `+Z` from nominal floor level. */
 export function createRampArchetype(
   params: AutoMovieArchetypeRamp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRamp.Affordance,
   AutoMovieArchetypeRamp.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRamp.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeRamp.Dimension>(
       "ramp",
       RAMP_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeRamp.Dimension, number> =
     draw.dimensions(RAMP_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const run: number = d.rise / d.slope;
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeRamp.Affordance,
@@ -115,5 +120,5 @@ export function createRampArchetype(
     width: d.width,
     depth: RAMP_LANDING,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

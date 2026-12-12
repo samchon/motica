@@ -1,12 +1,19 @@
-import { AutoMovieEngineQuaternion } from "@automovie/engine";
+import {
+  AutoMovieEngineHumanoidRestFrame,
+  AutoMovieEngineKinematicsJointRotation,
+  AutoMovieEngineQuaternion,
+} from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  AutoMovieHumanoidBone,
   IAutoMovieMotionHumanArmGeometry,
   IAutoMovieMotionHumanBody,
   IAutoMoviePhysicalShape,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { prepareEncodeHumanArm } from "../../arm-placement/prepareEncodeHumanArm";
+import { prepareFixedArmCollisionSolid } from "../../arm-shape/HumanArmShapes";
 import type { IContext as IHumanArmTrajectoryModelContext } from "../../arm-trajectory/human-arm-trajectory-model/IContext";
 import { prepareHumanArmSetup } from "../../arm-trajectory/kinematics/prepareHumanArmSetup";
 
@@ -145,9 +152,10 @@ export namespace armTrajectoryReading {
       speed: () => Infinity,
       setups,
       frames,
+      fixedSolid: prepareFixedArmCollisionSolid(),
       sites: frames.map((arm) => arm.map(() => undefined)),
-      rest: frames.map(zero),
-      back: frames.map(zero),
+      rest: setups.map(rest),
+      back: setups.map(rest),
       free,
       offset,
       width,
@@ -167,7 +175,29 @@ export namespace armTrajectoryReading {
     };
   }
 
-  /** The straight arm's coordinates, with the three joints at rest. */
+  /**
+   * The straight arm's coordinates, every joint at its bind rotation (the
+   * identity), in the planner's chart. Neither the chart's zero, centred
+   * forward (`prepareHumanArmChart`), nor the clinical zero, the upper arm
+   * hanging where the T-pose bind abducts it 90 degrees
+   * (`AutoMovieEngineHumanoidRestFrame`), is that pose.
+   */
+  export function rest(setup: IAutoMovieMotionHumanArmGeometry.ISetup): number[] {
+    function bind(bone: AutoMovieHumanoidBone): [number, number, number] {
+      const angles = AutoMovieEngineKinematicsJointRotation.prepareDecomposeJointRotation(
+        setup.basis(bone, "armTrajectoryReading.rest"),
+        AutoMovieEngineHumanoidRestFrame[bone],
+      )(AutoMovieEngineQuaternion.identity());
+      return [angles.flexion, angles.abduction, angles.twist];
+    }
+    return prepareEncodeHumanArm(setup)({
+      upper: bind(setup.bones.upper),
+      lower: bind(setup.bones.lower),
+      hand: bind(setup.bones.hand),
+    });
+  }
+
+  /** Zero in every coordinate: a still rate, not a place. */
   export function zero(): number[] {
     return [0, 0, 0, 0, 0, 0, 0, 0, 0];
   }

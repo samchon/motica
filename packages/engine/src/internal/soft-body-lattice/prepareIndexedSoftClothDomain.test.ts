@@ -43,13 +43,17 @@ const initial: IAutoMovieSoftBodyBoundarySample = {
 test("returns the admission failure of a malformed cloth", () => {
   assert.deepEqual(prepareIndexedSoftClothDomain(triangle([0, 1, 7])), {
     success: false,
-    violations: [
+    value: null,
+    errors: [
       {
         kind: "range",
         path: "$input.indices",
         expected: 'soft body "triangle" has an invalid triangle at index 0',
         value: [0, 1, 7],
         severity: "error",
+        domain: "constraint",
+        reason: 'soft body "triangle" has an invalid triangle at index 0',
+        fix: 'Use a value for $input.indices that meets the requirement (soft body "triangle" has an invalid triangle at index 0)',
       },
     ],
   });
@@ -61,8 +65,8 @@ test("binds an admitted cloth's integration from its rest pose", () => {
   assert.equal(admitted.success, true);
   if (!admitted.success) return;
   const run: ReturnType<
-    ReturnType<typeof admitted.prepareStepWithBoundaries>
-  > = admitted.prepareStepWithBoundaries()(initial);
+    ReturnType<typeof admitted.value.prepareStepWithBoundaries>
+  > = admitted.value.prepareStepWithBoundaries()(initial);
   run.advance({ ...initial, step: 1 });
   // Without gravity or wind the rest pose is an equilibrium.
   assert.equal(run.step, 1);
@@ -90,7 +94,7 @@ test("builds the admitted topology once for every later integration", () => {
   const admission: number = reads;
   assert.ok(admission > 0);
   for (let run: number = 0; run < 3; ++run) {
-    const integration = admitted.prepareStepWithBoundaries()(initial);
+    const integration = admitted.value.prepareStepWithBoundaries()(initial);
     integration.advance({ ...initial, step: 1 });
   }
   assert.equal(reads, admission);
@@ -100,7 +104,7 @@ test("passes registered external capsules to the integration", () => {
   const admitted: ReturnType<typeof prepareIndexedSoftClothDomain> =
     prepareIndexedSoftClothDomain(triangle());
   if (!admitted.success) throw new Error("expected an admitted cloth");
-  assert.throws(() => admitted.prepareStepWithBoundaries(null, ["shin"])(initial), {
+  assert.throws(() => admitted.value.prepareStepWithBoundaries(null, ["shin"])(initial), {
     message:
       'soft body "triangle" moving boundary[0] is missing registered capsule "shin"',
   });

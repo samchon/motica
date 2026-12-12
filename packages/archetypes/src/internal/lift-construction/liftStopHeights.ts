@@ -4,12 +4,15 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { ILiftStopHeightsStop } from "./ILiftStopHeightsStop";
 import { LIFT_ALIGNMENT as ALIGNMENT } from "./LIFT_ALIGNMENT";
 
@@ -23,7 +26,14 @@ export function liftStopHeights(
   context: IAutoMovieEnvironmentModule.IContext,
   stops: AutoMovieArchetypeEnvironment.ILiftProps["stops"],
   doorHeight: number,
-): ILiftStopHeightsStop[] {
+): IAutoMovieResult<ILiftStopHeightsStop[], IAutoMovieError, null> {
+  const errors: IAutoMovieError[] = [];
+  const warnings: IAutoMovieError[] = [];
+  function refuse(axis: string, value: unknown, reason: string, fix: string): void {
+    errors.push(createArchetypeError({
+      archetype: "lift", kind: "site", axis, path: `$input.${axis}`, value, reason, fix,
+    }));
+  }
   const up: IAutoMovieVector3 = AutoMovieEngineVector3.create(0, 1, 0);
   if (
     AutoMovieEngineVector3.distance(
@@ -31,26 +41,28 @@ export function liftStopHeights(
       up,
     ) > ALIGNMENT
   )
-    throw new Error(`Lift ${context.id} must be upright.`);
-  const inverse = AutoMovieEngineQuaternion.inverse(context.frame.rotation);
+    refuse("frame.rotation", context.frame.rotation, `Lift ${context.id} must be upright.`, "Orient the shaft vertically.");
+  const inverse: IAutoMovieTransform["rotation"] = AutoMovieEngineQuaternion.inverse(context.frame.rotation);
   const forward: IAutoMovieVector3 = AutoMovieArchetypeFrame.axis(
     context.frame,
     "z",
   );
-  const result: ILiftStopHeightsStop[] = Object.entries(stops).map(
-    ([id, value]: [
-      string,
-      AutoMovieArchetypeEnvironment.ILiftStop,
-    ]): ILiftStopHeightsStop => {
+  const result: ILiftStopHeightsStop[] = [];
+  for (const [id, value] of Object.entries(stops)) {
       const label: string = `Lift ${context.id} stop ${id}`;
       if (id.trim() !== id || id.length === 0 || id.includes("/"))
-        throw new Error(`Lift ${context.id} has an invalid stop name: ${id}.`);
-      const local: IAutoMovieVector3 = (() => {
-        if (typeof value === "number")
-          return AutoMovieEngineVector3.create(0, value, 0);
-        if (value.type === "height")
-          return AutoMovieEngineVector3.create(0, value.height, 0);
-        const anchor: IAutoMovieTransform = context.anchor(value.anchor);
+        refuse(`stops[${JSON.stringify(id)}]`, id, `Lift ${context.id} has an invalid stop name: ${id}.`, "Use a nonempty stop name without slashes or surrounding whitespace.");
+      let local: IAutoMovieVector3;
+      if (typeof value === "number" || value.type === "height")
+        local = AutoMovieEngineVector3.create(0, typeof value === "number" ? value : value.height, 0);
+      else {
+        const resolved: ReturnType<typeof context.anchor> = context.anchor(value.anchor);
+        warnings.push(...(resolved.warnings ?? []));
+        if (!resolved.success) {
+          errors.push(...resolved.errors);
+          continue;
+        }
+        const anchor: IAutoMovieTransform = resolved.value;
         if (
           AutoMovieEngineVector3.distance(
             AutoMovieArchetypeFrame.axis(anchor, "y"),
@@ -61,24 +73,21 @@ export function liftStopHeights(
             forward,
           ) > ALIGNMENT
         )
-          throw new Error(
-            `${label} sill must face the same upright landing as the shaft.`,
-          );
-        return AutoMovieEngineQuaternion.rotateVector(
+          refuse(`stops[${JSON.stringify(id)}].anchor`, value, `${label} sill must face the same upright landing as the shaft.`, "Align the sill with the upright shaft axis and landing direction.");
+        local = AutoMovieEngineQuaternion.rotateVector(
           inverse,
           AutoMovieEngineVector3.subtract(
             anchor.translation,
             context.frame.translation,
           ),
         );
-      })();
+      }
       if (Math.hypot(local.x, local.z) > ALIGNMENT)
-        throw new Error(`${label} sill must lie on the shaft's vertical axis.`);
-      return { id, height: local.y };
-    },
-  );
-  if (result.length < 2)
-    throw new Error(`Lift ${context.id} requires at least two stops.`);
+        refuse(`stops[${JSON.stringify(id)}].anchor`, value, `${label} sill must lie on the shaft's vertical axis.`, "Align the sill with the upright shaft axis and landing direction.");
+      result.push({ id, height: local.y });
+  }
+  if (Object.keys(stops).length < 2)
+    refuse("stops", stops, `Lift ${context.id} requires at least two stops.`, "Declare at least two stops.");
   result.sort(
     (a: ILiftStopHeightsStop, b: ILiftStopHeightsStop): number =>
       a.height - b.height,
@@ -88,9 +97,8 @@ export function liftStopHeights(
     const next: ILiftStopHeightsStop = result[i]!;
     const rise: number = next.height - before.height;
     if (rise <= doorHeight)
-      throw new Error(
-        `Lift ${context.id} stops ${before.id} and ${next.id} need more than ${doorHeight} metres between sills for distinct openings.`,
-      );
+      refuse(`stops[${JSON.stringify(next.id)}]`, rise, `Lift ${context.id} stops ${before.id} and ${next.id} need more than ${doorHeight} metres between sills for distinct openings.`, "Space the sills farther apart than the door height.");
   }
-  return result;
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
+  return { success: true, value: result, warnings };
 }

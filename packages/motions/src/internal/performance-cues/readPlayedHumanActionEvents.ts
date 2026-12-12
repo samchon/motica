@@ -15,6 +15,7 @@ export function readPlayedHumanActionEvents(
   end: number,
   recorded?: readonly IAutoMovieScheduleCue[],
 ): IAutoMovieScheduleCue[] {
+  if (segment.attempted === true) return [];
   // The event defining a cut plays at the exact boundary.
   const events: IAutoMovieScheduleCue[] = [];
   for (const event of recorded ?? readPlannedHumanActionEvents(segment)) {

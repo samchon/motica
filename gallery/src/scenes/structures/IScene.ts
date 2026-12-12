@@ -108,7 +108,8 @@ export namespace IScene {
     | "partner"
     | "ride"
     | "work"
-    | "troops";
+    | "troops"
+    | "entity";
 
   /** The settings the gallery groups scenes under, in its order; each label of `SETTING_LABELS` names one. */
   export const SETTINGS: readonly Setting[] = [
@@ -121,6 +122,7 @@ export namespace IScene {
     "ride",
     "work",
     "troops",
+    "entity",
   ];
 
   /** What the gallery's chips call each setting. */
@@ -134,6 +136,7 @@ export namespace IScene {
     ride: "Riding and vehicles",
     work: "Work",
     troops: "Troops and crowds",
+    entity: "Entity motion",
   };
 
   /** One person of the cast. */

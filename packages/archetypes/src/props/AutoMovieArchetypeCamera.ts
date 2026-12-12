@@ -17,13 +17,13 @@ export namespace AutoMovieArchetypeCamera {
    * @param params Optional catalogue model and scene ID. Defaults to ID
    *   `device`.
    * @param seed Numeric seed for an omitted model. Omit it for `grIII`.
-   * @returns The complete model and its named handling and viewing frames.
-   * @throws {AutoMovieArchetypeRefusal} If the catalogue model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCamera.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCamera.Affordance,
     AutoMovieArchetypeCamera.Dimension
   > {

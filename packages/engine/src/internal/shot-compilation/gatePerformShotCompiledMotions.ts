@@ -2,11 +2,13 @@ import type {
   IAutoMovieCompiledPerformance,
   IAutoMovieMaskedContent,
   IAutoMovieSkeleton,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationAppendItemsSink,
 } from "@automovie/interface";
 
 import { AutoMovieEngineMotionValidation } from "../../validation/AutoMovieEngineMotionValidation";
+
+import { appendNested } from "../validation-shared/appendNested";
 
 /**
  * Report what the compiled performance would lose or break: every channel a
@@ -39,18 +41,16 @@ export function gatePerformShotCompiledMotions(
   for (const [node, motion] of Object.entries(compiled.performances)) {
     const rig: IAutoMovieSkeleton | null = skeleton(node);
     if (rig === null) continue;
-    const validated: IAutoMovieValidation = AutoMovieEngineMotionValidation.validateMotion(
+    const validated: IAutoMovieConstraintValidation = AutoMovieEngineMotionValidation.validateMotion(
       {
         motion,
         skeleton: rig,
       },
     );
-    if (validated.success === false)
-      for (const violation of validated.violations)
-        out.items.push({
-          ...violation,
-          path: violation.path.replace("$input", `$compiled["${node}"]`),
-        });
+    const root: string = `$compiled[${JSON.stringify(node)}]`;
+    appendNested(out, validated, (path: string): string =>
+      path.replace("$input", (): string => root),
+    );
   }
 }
 

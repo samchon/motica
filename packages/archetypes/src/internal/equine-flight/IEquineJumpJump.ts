@@ -5,6 +5,8 @@ export interface IEquineJumpJump {
   /**
    * Metres the lowest displayed part keeps above each obstacle, at least 0:
    * authored.
+   *
+   * @minimum 0
    */
   clearance: number;
 }

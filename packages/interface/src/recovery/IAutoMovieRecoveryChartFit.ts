@@ -64,10 +64,18 @@ export namespace IAutoMovieRecoveryChartFit {
     /** Requested maximum sampled position residual in millimetres. */
     toleranceMm: number;
 
-    /** Positive projected-gradient threshold in normalized original coordinates. */
+    /**
+     * Positive projected-gradient threshold in normalized original coordinates.
+     *
+     * @exclusiveMinimum 0
+     */
     gradientTolerance: number;
 
-    /** Positive iteration cap for the projected box solve. */
+    /**
+     * Positive iteration cap for the projected box solve.
+     *
+     * @exclusiveMinimum 0
+     */
     maxIterations: number;
   }
 
@@ -279,16 +287,30 @@ export namespace IAutoMovieRecoveryChartFit {
     /** Zero-based index of this observation's patch. */
     patch: number;
 
-    /** Local U parameter in [0, 1]. */
+    /**
+     * Local U parameter in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     u: number;
 
-    /** Local V parameter in [0, 1]. */
+    /**
+     * Local V parameter in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     v: number;
 
     /** Observed [X, Y, Z] in registered millimetres. */
     pointMm: Readonly<AutoMovieVector3Tuple>;
 
-    /** Positive observation weight before normalization by total weight. */
+    /**
+     * Positive observation weight before normalization by total weight.
+     *
+     * @exclusiveMinimum 0
+     */
     weight: number;
 
     /** Optional scaled physical tangent rows for this observation. */

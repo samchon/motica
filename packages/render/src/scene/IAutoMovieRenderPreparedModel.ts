@@ -1,5 +1,6 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieGeometryError,
   IAutoMovieJointAxes,
   IAutoMovieRestFrame,
 } from "@automovie/interface";
@@ -19,6 +20,9 @@ export interface IAutoMovieRenderPreparedModel {
 
   /** Number of currently live, undisposed instances backed by this template. */
   readonly liveInstanceCount: number;
+
+  /** Original preparation findings by part, shared with every instance. */
+  readonly geometryFindings?: ReadonlyMap<string, readonly IAutoMovieGeometryError[]>;
 
   /**
    * Create an independent posed instance sharing immutable geometries and

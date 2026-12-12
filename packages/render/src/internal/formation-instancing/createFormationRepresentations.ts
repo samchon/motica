@@ -1,6 +1,8 @@
 import type {
   IAutoMovieCompiledFormationLod,
+  IAutoMovieConstraintError,
   IAutoMovieModel,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IAutoMovieRenderFormationCycle } from "../../scene/IAutoMovieRenderFormationCycle";
@@ -20,7 +22,7 @@ import { flattenInstancedModel } from "./flattenInstancedModel";
  */
 export function createFormationRepresentations(
   input: IBuildInstancedFormationProps,
-): Map<IAutoMovieCompiledFormationLod["tier"], IFormationTierRepresentation> {
+): IAutoMovieResult<Map<IAutoMovieCompiledFormationLod["tier"], IFormationTierRepresentation>, IAutoMovieConstraintError, null> {
   const representations: Map<
     "hero" | "near" | "far",
     IFormationTierRepresentation
@@ -28,21 +30,32 @@ export function createFormationRepresentations(
     IAutoMovieCompiledFormationLod["tier"],
     IFormationTierRepresentation
   >();
+  const errors: IAutoMovieConstraintError[] = [];
   try {
-    for (const lod of input.formation.lod) {
+    for (const [index, lod] of input.formation.lod.entries()) {
       const model: IAutoMovieModel | undefined = input.models.get(
         lod.runtimeModel,
       );
-      if (model === undefined)
-        throw new Error(
-          `Formation "${input.formation.id}" LOD "${lod.tier}" references missing runtime model "${lod.runtimeModel}".`,
-        );
-      const representation: IInstancedModelRepresentation<IAutoMovieRenderFormationCycle | null> =
+      if (model === undefined) {
+        errors.push({
+          domain: "constraint", kind: "type", severity: "error",
+          path: `$input.formation.lod[${index}].runtimeModel`, value: lod.runtimeModel,
+          expected: "A declared runtime model for the formation tier",
+          reason: `Formation "${input.formation.id}" LOD "${lod.tier}" references missing runtime model "${lod.runtimeModel}".`,
+          fix: "Supply a runtime model for this tier or name a different supplied model.",
+        });
+        continue;
+      }
+      const flattened: ReturnType<typeof flattenInstancedModel> =
         flattenInstancedModel(
           model,
           `Formation "${input.formation.id}" LOD "${lod.tier}"`,
           {},
+          `$input.formation.lod[${index}].runtimeModel.parts`,
         );
+      if (!flattened.success) errors.push(...flattened.errors);
+      if (flattened.value === null) continue;
+      const representation: IInstancedModelRepresentation<IAutoMovieRenderFormationCycle | null> = flattened.value;
       const cycle: IAutoMovieRenderFormationCycle | null = representation.cycle;
       const tier: IFormationTierRepresentation = {
         ...representation,
@@ -65,17 +78,20 @@ export function createFormationRepresentations(
           tier.cycle === null ? [] : [...tier.cycle.takes.keys()],
       ),
     );
-    if (repertoire.size !== 0)
-      for (const cue of input.motions ?? [])
+    if (errors.length === 0 && repertoire.size !== 0)
+      for (const [index, cue] of (input.motions ?? []).entries())
         if (
           cue.formation === input.formation.id &&
           cue.gait !== undefined &&
           repertoire.has(cue.gait) === false
         )
-          throw new Error(
-            `Formation "${input.formation.id}" cue "${cue.id}" calls for gait "${cue.gait}", which no runtime model of this unit declares.`,
-          );
-    return representations;
+          errors.push({
+            domain: "constraint", kind: "coverage", severity: "error",
+            path: `$input.motions[${index}].gait`, value: cue.gait,
+            expected: "A gait in the formation's runtime repertoire",
+            reason: `Formation "${input.formation.id}" cue "${cue.id}" calls for gait "${cue.gait}", which no runtime model of this unit declares.`,
+            fix: "Use a gait declared by the formation's models.",
+          });
   } catch (error) {
     reportSceneRetirement(
       [(): void => disposeFormationRepresentations(representations.values())],
@@ -83,4 +99,7 @@ export function createFormationRepresentations(
     );
     throw error;
   }
+  if (errors.length === 0) return { success: true, value: representations };
+  disposeFormationRepresentations(representations.values());
+  return { success: false, value: null, errors };
 }

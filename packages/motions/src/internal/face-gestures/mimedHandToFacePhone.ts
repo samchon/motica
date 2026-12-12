@@ -3,26 +3,27 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHandToFace,
   IAutoMovieMotionHumanHandToFaceTask,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { admitTask } from "../held-prop/hand-to-face/admitTask";
 import { handToFace } from "../held-prop/handToFace";
-import { prepareHumanAuthoring } from "../part-composition/prepareHumanAuthoring";
+import { prepareHumanAuthoringResult } from "../part-composition/prepareHumanAuthoring";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Present an implied phone at the ear with the transport-paced task clock. */
 export function mimedHandToFacePhone(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanHandToFace.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanAuthoringResult> {
   const { kind, hand, prop, point, grasp, other } = context.params;
   const task: IAutoMovieMotionHumanHandToFaceTask = admitTask(kind);
   if (task.type !== "named" || task.name !== "phone")
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "kind",
       value: task.type === "named" ? task.name : task.type,
@@ -35,34 +36,39 @@ export function mimedHandToFacePhone(
     grasp !== undefined ||
     other !== undefined
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: prop ?? point ?? other ?? "grasp",
       reason: "the phone action uses an implied prop",
       fix: "omit the prop, point, grasp and support handle",
     });
-  const side: AutoMovieHumanSide = AutoMovieMotionHumanEntry.free(context, {
-    side: hand ?? "right",
+  const free = admitHumanEntryFreeHand(context, {
+    side: AutoMovieMotionHumanDominance.hand(context, hand),
     axis: "hand",
   });
+  if (!free.success) return free;
+  const side: AutoMovieHumanSide = free.value;
+  const prepared: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(handToFace.plan(context), context);
+  if (prepared.value === null) return noHumanMotionValue(prepared);
   const motion: IHumanPlan = {
-    ...planHumanAction(handToFace.plan(context), context),
+    ...prepared.value,
     hands: [side],
   };
-  return prepareHumanAuthoring(context, {
+  const base = prepareHumanPlan(
+    motion,
+    context.carrier === undefined
+      ? undefined
+      : {
+          name: handToFace.name,
+          channels: [`${side}Arm`, `${side}Hand`],
+          start: 0,
+          end: motion.end,
+        },
+  );
+  return prepareHumanAuthoringResult(context, {
     phases: { end: motion.end, events: () => [] },
-    base: prepareHumanPlan(
-      motion,
-      context.carrier === undefined
-        ? undefined
-        : {
-            name: handToFace.name,
-            channels: [`${side}Arm`, `${side}Hand`],
-            start: 0,
-            end: motion.end,
-          },
-    ),
+    base: { ...prepared, value: base },
     parts: [],
     family: handToFace.name,
     decisive: "atEar",

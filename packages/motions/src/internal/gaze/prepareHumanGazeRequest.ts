@@ -20,7 +20,7 @@ export function prepareHumanGazeRequest(
   cued: boolean,
 ): IGaze {
   function read(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
     used: boolean,
   ): IAutoMovieMotionHumanDefault.INumbered | undefined {
     return used

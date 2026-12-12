@@ -32,6 +32,9 @@ export interface IAutoMovieReactAction extends IAutoMovieActionBase {
   /**
    * Blow strength within `[0, 1]`, refused outside it; the peak flinch is `32 *
    * force` degrees before the range clamp.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   force: number;
 

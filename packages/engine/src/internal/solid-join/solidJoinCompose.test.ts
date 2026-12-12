@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieLoftContract, IAutoMovieSolidJoin, IAutoMovieSolidRail, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { HumanSolidShapes } from "../test/engine/HumanSolidShapes";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { solidJoinCompose } from "./solidJoinCompose";
 
 // A column of radius 20 standing on the floor plane z = 0, seeded at phase 0.
@@ -39,7 +40,7 @@ describe("solidJoinCompose", (): void => {
     if (solved.join === null) throw new Error(solved.diagnostics.map((d: IAutoMovieLoftContract.IDiagnostic): string => d.detail).join("; "));
     const t: number = solved.join.curve.points[0]!.t;
     const read: IAutoMovieSolidRail.IExplanation | null = solved.join.explain(t);
-    const rail: IAutoMovieSolidRail.IRail | null = solved.join.rail(t);
+    const rail = requireGeometryValue(solved.join.rail(t));
     if (read === null || read.rail === null || rail === null) throw new Error(`no explained rail at ${t}`);
     assert.equal(read.refusal, null);
     assert.ok(Math.abs(read.quantities.facing! - 1) <= 1e-9);

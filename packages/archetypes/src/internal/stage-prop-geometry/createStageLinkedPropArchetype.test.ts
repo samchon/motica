@@ -4,10 +4,11 @@ import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import { createStageLinkedPropArchetype } from "./createStageLinkedPropArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("hinges the connector and ball at the half-height shaft top and rides the end on the link", (): void => {
   for (const height of [0.95, 1.5]) {
-    const linked = createStageLinkedPropArchetype(height === 0.95 ? {} : { height });
+    const linked = requireArchetypeFixture(createStageLinkedPropArchetype(height === 0.95 ? {} : { height }));
     const link = linked.affordance("link");
     assert.deepEqual(link.frame.translation, { x: 0, y: height / 2, z: 0 });
     assert.equal(link.travel, 180);
@@ -20,7 +21,7 @@ test("hinges the connector and ball at the half-height shaft top and rides the e
 });
 
 test("tops the ball at the height and thins the connector to 32% of the shaft", (): void => {
-  const linked = createStageLinkedPropArchetype({ height: 1.2 });
+  const linked = requireArchetypeFixture(createStageLinkedPropArchetype({ height: 1.2 }));
   function shape(id: string) {
     const part = linked.parts.find((candidate): boolean => candidate.id === id);
     if (part?.geometry.type !== "primitive" || part.geometry.shape.type === "box" || part.geometry.shape.type === "plane" || part.transform === null) assert.fail(id);

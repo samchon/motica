@@ -12,7 +12,6 @@ import type {
 
 import type { HumanArmSegment } from "../../arm-shape/HumanArmSegment";
 import {
-  prepareFixedArmCollisionSolid,
   preparePlacedHumanArmColliders,
   type IPlacedHumanArmColliders,
 } from "../../arm-shape/HumanArmShapes";
@@ -171,16 +170,9 @@ export function prepareEmbedded(
       ),
     );
     // One row of pairs for each of the frame's obstacle parts.
-    const rows: readonly number[] = Array.from(
-      {
-        length: [...frame.body, ...frame.shapes].reduce(
-          (count: number, { part }: { part: number }): number =>
-            Math.max(count, part + 1),
-          0,
-        ),
-      },
-      (_: unknown, row: number): number => row,
-    );
+    let rows: number = 0;
+    for (const { part } of frame.body) rows = Math.max(rows, part + 1);
+    for (const { part } of frame.shapes) rows = Math.max(rows, part + 1);
     const fixed: IReverseFrame = prepareReverseFrame(frame);
     const bodyContacts: BodyContacts = bodyContactAt(k);
     const exterior: readonly (HumanArmTrajectoryBox | undefined)[] =
@@ -205,9 +197,9 @@ export function prepareEmbedded(
             (collider) => frame.related[part]?.[collider.part] === true,
           ),
           shapes: modelled
-            ? frame.shapes.flatMap((shape, index) =>
+            ? frame.shapes.flatMap((shape: IAutoMovieMotionHumanArmGeometry.IShape): IClusterPart["shapes"] =>
                 shape.part === part
-                  ? [prepareFixedArmCollisionSolid(frame, index)]
+                  ? [c.fixedSolid(shape)]
                   : [],
               )
             : [],
@@ -225,9 +217,8 @@ export function prepareEmbedded(
         colliding.shapes;
       // Where each obstacle part's pair with each of the arm's shapes lies
       // in `out`, -1 for none yet.
-      const places: readonly number[][] = rows.map((): number[] =>
-        mine.map((): number => -1),
-      );
+      const width: number = mine.length;
+      const places: Int32Array = new Int32Array(rows * width).fill(-1);
       const boundsAt: (HumanArmTrajectoryBox | undefined)[] = [];
       function shapeBounds(j: number): HumanArmTrajectoryBox {
         return (boundsAt[j] ??= humanArmTrajectoryShapeBox(mine[j]!));
@@ -265,7 +256,7 @@ export function prepareEmbedded(
             -1000 * (gap[o]! - fixed.overhang[o]!),
           );
         if (!close[0] && !close[1] && !close[2]) return;
-        const row: number[] = places[part.part]!;
+        const row: number = part.part * width;
         mine.forEach(
       (shape: IAutoMovieMotionHumanArmGeometry.IShape, j: number): void => {
         if (!close[segments[j]!]) return;
@@ -282,8 +273,8 @@ export function prepareEmbedded(
 
         const least: number = rested ? -Infinity : certificate(j);
         if (least > floor) {
-          if (row[j]! < 0)
-            keep(out, row, j, {
+          if (places[row + j]! < 0)
+            keep(out, places, row + j, {
               corner: i,
               point: corner.point,
               shape,
@@ -300,7 +291,7 @@ export function prepareEmbedded(
           );
           return;
         }
-        const known: IHumanArmTrajectoryOverlapEmbedded | undefined = out[row[j]!];
+        const known: IHumanArmTrajectoryOverlapEmbedded | undefined = out[places[row + j]!];
         const allowance: number = c.inside(a, k, i, j);
 
         // Bounded as `deepest`: the bounding sphere and the hull's box
@@ -312,7 +303,7 @@ export function prepareEmbedded(
         if (bound < -cut && !rested) {
           note(excess, held[j]!, bound);
           if (known === undefined)
-            keep(out, row, j, {
+            keep(out, places, row + j, {
               corner: i,
               point: corner.point,
               shape,
@@ -329,7 +320,7 @@ export function prepareEmbedded(
         const short: number = 1000 * (allowance - distance);
         noteExact(excess, held[j]!, short, distance);
         if (known === undefined || short > known.short) {
-          keep(out, row, j, {
+          keep(out, places, row + j, {
             corner: i,
             point: corner.point,
             shape,
@@ -355,7 +346,7 @@ export function prepareEmbedded(
       frame.shapes.forEach(
     (s: IAutoMovieMotionHumanArmGeometry.IShape, index: number): void => {
       if (!exact(index)) return;
-      const row: number[] = places[s.part]!;
+      const row: number = s.part * width;
       mine.forEach(
         (shape: IAutoMovieMotionHumanArmGeometry.IShape, j: number): void => {
           const apart: number =
@@ -367,11 +358,12 @@ export function prepareEmbedded(
             return;
           }
           const rested: boolean = c.lying(a, k, own[j]!, s.bone);
+          const onTarget: boolean = own[j] === "lowerArm" && frame.resting.includes(s.part);
           const allowance: number = Math.min(
-            s.rigid === true || rested ? 0 : -HUMAN_ARM_TRAJECTORY_DEPTH,
+            s.rigid === true || rested || onTarget ? 0 : -HUMAN_ARM_TRAJECTORY_DEPTH,
             pressed[index]![j]!,
           );
-          const known: IHumanArmTrajectoryOverlapEmbedded | undefined = out[row[j]!];
+          const known: IHumanArmTrajectoryOverlapEmbedded | undefined = out[places[row + j]!];
           const corner: number = frame.body.length + index;
 
           // The bounding spheres bound the distance from below, as the
@@ -386,7 +378,7 @@ export function prepareEmbedded(
           if (bound < -cut && !rested) {
             note(excess, held[j]!, bound);
             if (known === undefined)
-              keep(out, row, j, {
+              keep(out, places, row + j, {
                 corner,
                 point: s.centre,
                 shape,
@@ -404,7 +396,7 @@ export function prepareEmbedded(
           const short: number = 1000 * (allowance - contact.distance);
           noteExact(excess, held[j]!, short, contact.distance);
           if (known === undefined || short > known.short)
-            keep(out, row, j, {
+            keep(out, places, row + j, {
               corner,
               point: contact.pointA,
               shape,

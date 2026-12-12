@@ -9,6 +9,7 @@ import { readMp4File } from "../delivery/mp4/readMp4File";
 import { readMp4OnlyChild } from "../delivery/mp4/readMp4OnlyChild";
 import { readMp4TrackHandler } from "../delivery/mp4/readMp4TrackHandler";
 import { hashBytes } from "../file/hashBytes";
+import { formatCount } from "../text/formatCount";
 
 /**
  * Check that a transparent render's `.mov` holds the drawn frame files
@@ -204,7 +205,7 @@ function sampleTable(movie: Buffer, track: IMp4Box): ISampleLocation[] {
   }
   if (samples.length !== count)
     throw new Error(
-      `the sample table places ${samples.length} of ${count} samples`,
+      `the sample table places ${samples.length} of ${formatCount(count, "sample")}`,
     );
   return samples;
 }

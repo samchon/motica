@@ -1,20 +1,18 @@
-import type { IAutoMovieViewConic } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieViewConic } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineViewConic } from "../../../geometry/AutoMovieEngineViewConic";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 
 /** Read the ray of a conic curve at a raw phase. */
 export function locate(
   geometry: IAutoMovieViewConic.ICurve,
   phi: number,
-): IAutoMovieViewConic.IRay {
+): IAutoMovieResult<IAutoMovieViewConic.IRay, IAutoMovieGeometryError, null> {
   const ray: IAutoMovieViewConic.IRay | null = AutoMovieEngineViewConic.read(
     geometry,
     phi,
   );
-  if (ray === null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      "The native source has no admitted phase reading.",
-    );
-  return ray;
+  return ray === null
+    ? refuseGeometry("surface", "The native source has no admitted phase reading.", { path: "$input.phase", value: phi })
+    : { success: true, value: ray };
 }

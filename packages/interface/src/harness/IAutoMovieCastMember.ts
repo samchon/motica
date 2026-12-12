@@ -12,7 +12,11 @@ export interface IAutoMovieCastMember {
   /** Id of the scene node, placed in staging, that embodies this character. */
   node: string;
 
-  /** Who they are, read by the model when blocking their action; non-empty. */
+  /**
+   * Who they are, read by the model when blocking their action; non-empty.
+   *
+   * @minLength 1
+   */
   character: string;
 
   /**

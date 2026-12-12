@@ -6,11 +6,12 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { servingTrayTrayConstruction } from "./servingTrayTrayConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("servingTrayTrayConstruction", (): void => {
   test("hooks both hands over the short end walls at their mid-height, facing out", (): void => {
     for (const model of ["smorling", "grilltider", "smula"] satisfies ("smorling" | "grilltider" | "smula")[]) {
-      const tray = servingTrayTrayConstruction({ model }, 0);
+      const tray = requireArchetypeFixture(servingTrayTrayConstruction({ model }, 0));
       for (const [id, wall, sign] of [
         ["leftHandle", "wallLeft", 1],
         ["rightHandle", "wallRight", -1],
@@ -26,7 +27,7 @@ describe("servingTrayTrayConstruction", (): void => {
   });
 
   test("carries the tray on a flat hand under the floor's centre and stands a glass on the floor's top there", (): void => {
-    const tray = servingTrayTrayConstruction({ model: "smula" }, 6);
+    const tray = requireArchetypeFixture(servingTrayTrayConstruction({ model: "smula" }, 6));
     const floor = archetypeExtent(tray, "y", ["floor"]);
     const palm = tray.affordance("palm");
     near(palm.frame.translation, { x: 0, y: floor.low, z: 0 });

@@ -2,6 +2,10 @@
 export interface IEquineLateralPirouette {
   /** Selects this figure: a pirouette. */
   kind: "pirouette";
-  /** Seconds of the entry and of the recovery, positive. */
+  /**
+   * Seconds of the entry and of the recovery, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   blend: number;
 }

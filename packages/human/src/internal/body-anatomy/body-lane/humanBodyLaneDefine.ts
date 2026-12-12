@@ -3,6 +3,7 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionNode,
   IAutoMovieConstructionView,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLane,
   IAutoMovieHumanBodyTree,
   IAutoMovieHumanHandAttachment,
@@ -11,6 +12,7 @@ import type {
   IAutoMovieHumanSourceRealization,
   IAutoMovieHumanTrunkBuild,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
@@ -35,7 +37,7 @@ import { humanBodyTreeSources } from "../body-tree/humanBodyTreeSources";
  */
 export function humanBodyLaneDefine(
   input: IAutoMovieHumanBodyLane.IInput,
-): IAutoMovieHumanBodyLane.IDefinition {
+): IAutoMovieResult<IAutoMovieHumanBodyLane.IDefinition, IAutoMovieGeometryError, null> {
   const preparedDiagnostics: number = input.diagnostics?.length ?? 0;
   const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [
     ...(input.diagnostics ?? []),
@@ -128,6 +130,7 @@ export function humanBodyLaneDefine(
   ];
   const perineum: number = AutoMovieEngineSolidVector.distance(hips[0], hips[1]) / 2;
 
+  const handAttachments: IAutoMovieHumanHandAttachment.IConnection[] = [];
   for (const name of ["left", "right"] as const) {
     const side: IAutoMovieHumanBodyLane.ISide = input.sides[name];
 
@@ -204,13 +207,20 @@ export function humanBodyLaneDefine(
     }
 
     // The arm with its hand onto the trunk.
+    const placed = side.arm;
+    if (!placed.success) return placed;
+    const branchSource = side.fingers;
+    if (!branchSource.success) return branchSource;
+    for (const finger of branchSource.value)
+      if (finger.digit.attachment !== undefined)
+        handAttachments.push(finger.digit.attachment);
     const arm: IAutoMovieConstructionView | null = original(
       `arm.${name}`,
-      side.arm.definition,
+      placed.value.definition,
     );
     const fingers: IAutoMovieConstructionNode | null = branches(
       arm,
-      side.fingers,
+      branchSource.value,
       (
         branch: IAutoMovieHumanBodyLane.IDigit,
       ): IAutoMovieHumanBodyLane.IDigit["digit"] => branch.digit,
@@ -227,8 +237,8 @@ export function humanBodyLaneDefine(
           fingers,
           arm.name,
           trunk.trunk.name,
-          side.arm.trunk,
-          side.arm.trunk.radius,
+          placed.value.trunk,
+          placed.value.trunk.radius,
         ),
         limits,
       );
@@ -240,22 +250,14 @@ export function humanBodyLaneDefine(
       humanBodyTreeMassFold(mass, sources, diagnostics);
     if (fold !== null) root = humanBodyTreeJoin(root, fold, limits);
   }
-  const handAttachments: IAutoMovieHumanHandAttachment.IConnection[] = [
-    "left",
-    "right",
-  ].flatMap((side: string): IAutoMovieHumanHandAttachment.IConnection[] =>
-    input.sides[side as "left" | "right"].fingers.flatMap(
-      (
-        digit: IAutoMovieHumanBodyLane.IDigit,
-      ): IAutoMovieHumanHandAttachment.IConnection[] =>
-        digit.digit.attachment === undefined ? [] : [digit.digit.attachment],
-    ),
-  );
   const sourceParts: ReadonlyMap<string, IAutoMovieViewPart> =
     humanBodyTreeContext(input.head?.source.sources, sources);
   diagnostics.push(...(input.diagnostics?.slice(preparedDiagnostics) ?? []));
   root = humanBodyTreeSources(root, sourceParts, diagnostics);
-  return { root, limits, diagnostics, sources, handAttachments, sourceParts };
+  return {
+    success: true,
+    value: { root, limits, diagnostics, sources, handAttachments, sourceParts },
+  };
 }
 
 /**

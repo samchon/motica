@@ -1,25 +1,23 @@
 import type {
+  IAutoMovieResult,
   AutoMovieHumanSide,
   IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanCustodyJuggled,
   IAutoMovieMotionHumanCustodyPaced,
   IAutoMovieMotionHumanCustodyPushed,
-  IAutoMovieMotionHumanMeasureFailure,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPutDown,
   IAutoMoviePhysicalShapeSphere,
   IAutoMoviePose,
-  IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { ballistic } from "../internal/custody/ballistic";
-import { custodyCarry } from "../internal/custody/custodyCarry";
+import { prepareCustodyCarry } from "../internal/custody/custodyCarry";
 import { custodyCede } from "../internal/custody/custodyCede";
 import { custodyDemands } from "../internal/custody/custodyDemands";
 import { custodyDepth } from "../internal/custody/custodyDepth";
@@ -30,6 +28,7 @@ import { custodyLaunch } from "../internal/custody/custodyLaunch";
 import { custodyLoose } from "../internal/custody/custodyLoose";
 import { custodyMass } from "../internal/custody/custodyMass";
 import { custodyMeasurePush } from "../internal/custody/custodyMeasurePush";
+import { custodyMount } from "../internal/custody/custodyMount";
 import { custodyMove } from "../internal/custody/custodyMove";
 import { custodyPace } from "../internal/custody/custodyPace";
 import { custodyPlace } from "../internal/custody/custodyPlace";
@@ -38,6 +37,7 @@ import { custodyPreparePutDown } from "../internal/custody/custodyPreparePutDown
 import { custodyPreparePutDownAperture } from "../internal/custody/custodyPreparePutDownAperture";
 import { custodyPrepareSelectivePlacement } from "../internal/custody/custodyPrepareSelectivePlacement";
 import { custodyPrepareWristAttachment } from "../internal/custody/custodyPrepareWristAttachment";
+import { custodyPress } from "../internal/custody/custodyPress";
 import { custodyReceive } from "../internal/custody/custodyReceive";
 import { custodyRegrip } from "../internal/custody/custodyRegrip";
 import { custodyRigidSphere } from "../internal/custody/custodyRigidSphere";
@@ -49,7 +49,7 @@ import { custodyWristLaunchDirection } from "../internal/custody/custodyWristLau
 import { custodyWristRelease } from "../internal/custody/custodyWristRelease";
 import { prepareCustodyJuggle } from "../internal/prepared-tracks/prepareCustodyJuggle";
 import { prepareCustodyPush } from "../internal/prepared-tracks/prepareCustodyPush";
-import { prepareCustodyShare } from "../internal/prepared-tracks/prepareCustodyShare";
+import { prepareCustodyShareResult } from "../internal/prepared-tracks/prepareCustodyShare";
 import { measureCustodyJuggle } from "../internal/prop-custody/measureCustodyJuggle";
 import { prepareCustodyCradle } from "../internal/prop-custody/prepareCustodyCradle";
 import { prepareBallisticElevation } from "../internal/prop-flight/prepareBallisticElevation";
@@ -69,9 +69,9 @@ import { prepareCustodyBend } from "../internal/reference-frames/prepareCustodyB
  * custody command ends it.
  *
  * To take a prop up, use `AutoMovieMotionHumanGrip.on` with `take`; Custody
- * starts from a prop a hand already holds. To touch or press a prop without
- * holding it, use `AutoMovieMotionHumanReach.arm` or
- * `AutoMovieMotionHumanHand.press`.
+ * starts from a prop a hand already holds. Its `press` binds open palms
+ * bearing on a stationary prop, and `AutoMovieMotionHumanHand.press`
+ * operates a key or button with a digit.
  *
  * Source: the held-object rule of the motion laws (a prop rides its grip with
  * the offset stored at closure; custody passes without a gap or an overlap).
@@ -89,7 +89,7 @@ export namespace AutoMovieMotionHumanCustody {
     prop: string,
     site: string,
     side: AutoMovieHumanSide,
-  ): (palm: IAutoMovieQuaternion) => IAutoMovieQuaternion {
+  ): ReturnType<typeof custodyPreparePalmGrip> {
     return custodyPreparePalmGrip(context, prop, site, side);
   }
 
@@ -104,7 +104,7 @@ export namespace AutoMovieMotionHumanCustody {
     frame: IAutoMovieMotionHumanCustody.IWristReleaseFrame,
     target: IAutoMovieVector3,
     speed: number,
-  ): IAutoMovieVector3 {
+  ): ReturnType<typeof custodyWristLaunchDirection> {
     return custodyWristLaunchDirection(frame, target, speed);
   }
 
@@ -146,7 +146,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function wristRelease(
     context: IAutoMovieMotionHumanActionContext,
     { prop, side, landmark, point, time }: IAutoMovieMotionHumanCustody.IWristRelease,
-  ): IAutoMovieMotionHumanCustody.IWristReleaseFrame {
+  ): ReturnType<typeof custodyWristRelease> {
     return custodyWristRelease(context, prop, side, landmark, point, time);
   }
 
@@ -171,13 +171,12 @@ export namespace AutoMovieMotionHumanCustody {
    * channel except the working arm and hand.
    *
    * @param context The occurrence, including the held prop and destination.
-   * @returns The placement's phases and prepared parts.
-   * @throws {AutoMovieMotionHumanRefusal} When the destination or approach
-   *   cannot be reached.
+   * @returns The placement's phases and parts or a finding when the
+   *   destination or approach cannot be reached.
    */
   export function preparePutDown(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPutDown.IParams>,
-  ): IAutoMovieMotionHumanAuthoring.IPrepare {
+  ): ReturnType<typeof custodyPreparePutDown> {
     return custodyPreparePutDown(context);
   }
 
@@ -196,13 +195,12 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence, the held prop, the hand and the
    *   receptacle's sites.
-   * @returns The placement's phases and prepared parts.
-   * @throws {AutoMovieMotionHumanRefusal} As `preparePutDown`, and `reach`
-   *   when the opening or a stop lies beyond the arm.
+   * @returns The placement's phases and parts or findings for the opening,
+   *   destination and approach.
    */
   export function preparePutDownAperture(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCustody.IPutDownAperture>,
-  ): IAutoMovieMotionHumanAuthoring.IPrepare {
+  ): ReturnType<typeof custodyPreparePutDownAperture> {
     return custodyPreparePutDownAperture(context);
   }
 
@@ -214,8 +212,7 @@ export namespace AutoMovieMotionHumanCustody {
    * Settlement mounts the selected item and the retained item stays in hand.
    * Compose the returned phases and base with the action's authoring data.
    *
-   * @throws {AutoMovieMotionHumanRefusal} If the grips, tabletop or displayed
-   *   transport cannot keep purchase and clearance.
+   * @returns The phases and base or findings for the grips, tabletop and transport.
    *
    * @evidence contracts/development/common.md#meaningful-documentation The working hand acquires both named loose items and keeps one in its palm while placing and releasing the other.
    * @evidence contracts/development/implementation.md#principled-implementation The plan transitions from the retained item's pinch to the palm grip, then from the selected item's pinch to tabletop support.
@@ -224,7 +221,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function prepareSelectivePlacement(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ISelectivePlacement,
-  ): Pick<IAutoMovieMotionHumanAuthoring.IPrepare, "phases" | "base"> {
+  ): ReturnType<typeof custodyPrepareSelectivePlacement> {
     return custodyPrepareSelectivePlacement(context, props);
   }
 
@@ -241,14 +238,13 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, instant, prop, crook and sway.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` (axis `prop`) for a prop
-   *   without a crook site: give it one.
+   * @returns The part or an affordance finding on `prop` when the prop
+   *   needs a crook site.
    */
   export function cradle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ICradle<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareCustodyCradle<Instant>> {
     return prepareCustodyCradle(context, props);
   }
 
@@ -267,20 +263,23 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, prop, effector, instant and aim.
-   * @returns The part.
    * For a deflection, prepare the meeting beneath this part so the effector's
-   * outward normal is read on its displayed impact pose.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `prop` for a fixed,
+   * outward normal is read on its displayed impact pose. A `segment` names a
+   * collider face at a share of the performer's own rig link.
+   *
+   * @returns The part or findings, including `affordance` on `prop` for a fixed,
    *   held, worn or mounted prop, `parameter` on `aim.seconds` for a target
    *   flight time that is not positive, `affordance` on `aim` for a target or
    *   angle aim with drag, or `reach` on `aim.elevation` when no launch at the
    *   requested angle reaches the target. A deflection requires restitution
    *   and an incoming flight moving into the effector at impact.
+   *   With `contact: "sphere"`, the single sphere collider must also be
+   *   tangent to the displayed effector within the `contact.point` tolerance.
    */
   export function strike<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IStrike<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyStrike<Instant>> {
     return custodyStrike<Instant>(context, props);
   }
 
@@ -303,15 +302,13 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, prop, plant, top hand and window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` (axis `prop`) for a prop
-   *   with no hinges: give it a hinged rig; `reach` (axis `plant`) when the
-   *   chord exceeds the pole's length: plant nearer.
+   * @returns The bend or the finding for a prop with no hinges or a plant
+   *   outside the pole's usable span.
    */
   export function bend<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IBendPole<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareCustodyBend<Instant>> {
     return prepareCustodyBend(context, props);
   }
 
@@ -329,16 +326,13 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, prop, partner, hand, grip and instant.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` (axis `from`) for a
-   *   partner that does not hold the prop at `at`: seize it while held;
-   *   `affordance` (axis `hand`) for a hand already holding: free it. The
-   *   receiving grip needs a reachable prop affordance.
+   * @returns The part or findings when the partner does not hold the prop,
+   *   the taking hand is occupied or the receiving grip cannot reach the site.
    */
   export function seize<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ISeize<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodySeize<Instant>> {
     return custodySeize<Instant>(context, props);
   }
 
@@ -354,15 +348,14 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The phases, prop, partner and instant.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` (axis `prop`) when no
+   * @returns The part or findings, including `affordance` (axis `prop`) when no
    *   hand holds the prop: hold it first; `participant` (axis `to`) for a
    *   partner whose plan seizes nothing then: place its `seize` earlier.
    */
   export function cede<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ICede<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyCede<Instant>> {
     return custodyCede<Instant>(context, props);
   }
 
@@ -374,14 +367,13 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop and its site.
-   * @returns The nonnegative depth in metres.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `site` when the prop
-   *   lacks the named site.
+   * @returns The nonnegative depth in metres, or an `affordance` finding on
+   * the missing site.
    */
   export function depth(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IDepth,
-  ): number {
+  ): ReturnType<typeof custodyDepth> {
     return custodyDepth(context, props);
   }
 
@@ -412,8 +404,7 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop, its holders, its path and the path's frame.
-   * @returns The acting performer's part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for an empty or unordered
+   * @returns The acting performer's part or findings, including `parameter` for an empty or unordered
    *   path, an implicit subject in a multi-person list, a backwards or
    *   overlapping same-hand window, a gap in custody along the path, or a
    *   jump from the held entry pose. `participant` when this performer has no
@@ -425,8 +416,8 @@ export namespace AutoMovieMotionHumanCustody {
   export function share<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IShare<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return prepareCustodyShare(context, props);
+  ): ReturnType<typeof prepareCustodyShareResult<Instant>> {
+    return prepareCustodyShareResult(context, props);
   }
 
   /**
@@ -461,7 +452,11 @@ export namespace AutoMovieMotionHumanCustody {
    * Prepare a carrier's course, its handle grips and the lean against it.
    *
    * Use over a walking base and size its pace with `measurePush`. Bring the
-   * hands to the handles by `start`. Contact lasts to `release` or the act's end;
+   * hands to the handles by `start`, or name a `set` before it: the lean then
+   * grows from the set to its full weight at `start`, and each hand travels
+   * from where it stands to its handle over the same span, closing on the
+   * handle of the leaned trunk (a sled's poles below the upright arm's reach).
+   * Contact lasts to `release` or the act's end;
    * omitting `release` keeps the carrier with the first hand after the act.
    * Give ascending pose keys inside `start` to `end`, in `frame` or the world,
    * starting at the carrier's entry placement. A fixed prop's root can frame
@@ -471,17 +466,41 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence with its base prepared beneath the push.
    * @param props The carrier, its handles, the travel window and resistance.
-   * @returns The carrier root track, arm and trunk tracks, and grip contacts.
-   * @throws {AutoMovieMotionHumanRefusal} For the same effort failures as
-   *   `measurePush`, reversed windows, unordered keys, or an unreachable grip.
+   * @returns The carrier root track, arm and trunk tracks, and grip contacts,
+   *   or findings for the same effort failures as
+   *   `measurePush`, reversed windows, a `set` after `start` (`parameter` on
+   *   `set`, with the start as its bound), unordered keys, or an unreachable
+   *   grip.
    *   Wheel steering and roll need wheel geometry, as in Jolt
    *   `7f019b7` (`Jolt/Physics/Vehicle/WheeledVehicleController.cpp`).
    */
   export function push<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IPush<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareCustodyPush<Instant>> {
     return prepareCustodyPush(context, props);
+  }
+
+  /**
+   * Bind open palms to a stationary prop and lean against their force.
+   *
+   * Prepare the prop's material faces, the arm travel for the approach clock
+   * and the load's trunk angle as `measurePush` estimates it. Place them over
+   * a planted base with approach, bearing and return windows. Each exact palm
+   * bears on the prop's site until release using `Bearing.bear`. The feet keep
+   * their entered plants and the part writes only the person.
+   *
+   * @param context A standing entry with both feet planted.
+   * @param props The fixed prop, palm sites, force and its direction.
+   * @returns The aimed travel and placement command when the entry and
+   * material admit the load. The placement result reports moving supports,
+   * unordered instants and unreachable contacts.
+   */
+  export function press(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanCustody.IPress,
+  ): ReturnType<typeof custodyPress> {
+    return custodyPress(context, props);
   }
 
   /**
@@ -490,20 +509,19 @@ export namespace AutoMovieMotionHumanCustody {
    * Force is stated or is the resistance coefficient times the loaded
    * carrier's weight. The estimate balances the moment at mean grip height
    * with equal force per hand and an effective body rise of one hip height.
-   * Lean is in degrees, forward for a push and backward for a pull. Speed is
+   * Lean is in degrees, forward for a push or drag and backward for a pull.
+   * A drag measures its named handle sites behind the entering body. Speed is
    * an upper staging pace in m/s, capped by the slow gait and a provisional
    * external power budget. The traction limit assumes 0.6 shoe-floor friction.
    *
    * @param context The occurrence at the carrier's entry placement.
    * @param props The carrier, one or two distinct hands, and the resistance.
-   * @returns The effort or a failure naming the invalid resistance or handle.
+   * @returns The effort in `value`, or the independent handle and resistance findings.
    */
   export function measurePush(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IMeasurePush,
-  ):
-    | IAutoMovieMotionHumanCustodyPushed
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<IAutoMovieMotionHumanCustodyPushed, IAutoMovieMotionError, null> {
     return custodyMeasurePush(context, props);
   }
 
@@ -522,8 +540,8 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop, hand, world release frame, velocity and instants.
-   * @returns The arm stroke, grip window, cues and ball launch.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on unsupported styles,
+   * @returns The arm stroke, grip window, cues and ball launch, or
+   *   `parameter` on unsupported styles,
    *   aims, hand counts, frames or clocks, `affordance` when the prop is outside
    *   the one-handed rigid ball domain, and `reach` when the stroke or release
    *   cannot reach its authored geometry.
@@ -531,7 +549,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function toss<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IToss<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyToss<Instant>> {
     return custodyToss<Instant>(context, props);
   }
 
@@ -559,8 +577,7 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The pattern, its height and dwell, the props and the start.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `pattern`) for a
+   * @returns The part or findings, including `parameter` (axis `pattern`) for a
    *   siteswap that is invalid or collides: use one `measureJuggle` accepts.
    *   `parameter` (axis `props`) for a count other than the pattern's: pass that
    *   many. `affordance` (axis `props[i]`) for a prop not in its hand: take it
@@ -570,7 +587,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function juggle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IJuggle<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareCustodyJuggle<Instant>> {
     return prepareCustodyJuggle(context, props, ballistic);
   }
 
@@ -584,19 +601,17 @@ export namespace AutoMovieMotionHumanCustody {
    * Modeled on siteswap.js `src/validate.js` and `src/schedulise.js` (MIT) at
    * 02aacd4564eaf3ab7b2ecbb70f490761cee7061a.
    *
-   * @param _context The occurrence's context.
+   * @param context The occurrence's context.
    * @param props The pattern, height, dwell, throws and drops.
-   * @returns The schedule, or why there is none. `parameter` (axis `pattern`)
+   * @returns The schedule in `value`, or the independent input findings. `parameter` (axis `pattern`)
    *   for an invalid or colliding siteswap. `parameter` (axis `height`) for one
    *   that leaves no vacant time in a hand, with the least height.
    */
   export function measureJuggle(
-    _context: IAutoMovieMotionHumanActionContext,
+    context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IJugglePattern,
-  ):
-    | IAutoMovieMotionHumanCustodyJuggled
-    | IAutoMovieMotionHumanMeasureFailure {
-    return measureCustodyJuggle(props);
+  ): IAutoMovieResult<IAutoMovieMotionHumanCustodyJuggled, IAutoMovieMotionError, null> {
+    return measureCustodyJuggle(context, props);
   }
 
   /**
@@ -616,16 +631,15 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The load, the unloaded speed and the ground's grade.
-   * @returns The loaded speed and the share of the unloaded one. `parameter`
+   * @returns The loaded speed and the share of the unloaded one in `value`, or
+   *   the independent pace findings. `parameter`
    *   (axis `load`) for a load the rate cannot carry while walking, with the
    *   greatest load.
    */
   export function pace(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IPace,
-  ):
-    | IAutoMovieMotionHumanCustodyPaced
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<IAutoMovieMotionHumanCustodyPaced, IAutoMovieMotionError, null> {
     return custodyPace(context, props);
   }
 
@@ -651,12 +665,12 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop and the second.
-   * @returns The custody, or null.
+   * @returns The checked custody, with a null value when neither hand holds the prop.
    */
   export function held(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IHeld,
-  ): IAutoMovieMotionHumanCustody.ICustody | null {
+  ): ReturnType<typeof custodyHeld> {
     return custodyHeld(context, props);
   }
 
@@ -671,16 +685,16 @@ export namespace AutoMovieMotionHumanCustody {
    * Inputs: `prop`, the prop's subject; `fallback`, kilograms when the prop
    * declares no mass (0.09 when absent).
    *
-   * Result: kilograms. No refusal and no variation.
+   * An undeclared prop gives an affordance finding even when a fallback was supplied.
    *
    * @param context The occurrence's context.
    * @param props The prop and the fallback.
-   * @returns Kilograms.
+   * @returns The mass in kilograms or the missing prop.
    */
   export function mass(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IMass,
-  ): number {
+  ): ReturnType<typeof custodyMass> {
     return custodyMass(context, props);
   }
 
@@ -711,13 +725,14 @@ export namespace AutoMovieMotionHumanCustody {
    * @param context The occurrence's context.
    * @param props The phases, the prop, the hands, the orientation and the
    *   window.
-   * @returns The part.
+   * @returns The grip contacts and continuing holds or the findings on the
+   *   hands that cannot retain the prop, in their authored order.
    */
-  export function carry<Instant extends string>(
+  export function prepareCarry<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ICarry<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return custodyCarry<Instant>(context, props);
+  ): ReturnType<typeof prepareCustodyCarry<Instant>> {
+    return prepareCustodyCarry(context, props);
   }
 
   /**
@@ -738,14 +753,14 @@ export namespace AutoMovieMotionHumanCustody {
    *
    * @param context The occurrence's context.
    * @param props The prop, the hand, the destination and the instants.
-   * @returns The reach, hand opening and custody transfer as one part.
-   * @throws {AutoMovieMotionHumanRefusal} When the held prop, timing, bond or
-   *   target cannot be admitted, including a rest outside its contact bounds.
+   * @returns The reach, hand opening and custody transfer as one part, or
+   *   findings for the held prop, timing, bond or target, including a rest
+   *   outside its contact bounds.
    */
   export function place<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IPlace<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyPlace<Instant>> {
     return custodyPlace<Instant>(context, props);
   }
 
@@ -806,7 +821,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function give<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IGive<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyGive<Instant>> {
     return custodyGive<Instant>(context, props);
   }
 
@@ -848,7 +863,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function receive<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IReceive<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyReceive<Instant>> {
     return custodyReceive<Instant>(context, props);
   }
 
@@ -895,8 +910,27 @@ export namespace AutoMovieMotionHumanCustody {
   export function move<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IMove<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyMove<Instant>> {
     return custodyMove<Instant>(context, props);
+  }
+
+  /**
+   * Let a named prop ride another prop's contact from an authored cue.
+   *
+   * Stage the two contacts together at the cue. The mounted prop keeps its
+   * world pose at the change of custody and then follows the receiver.
+   * Use `place` to set down a prop this performer's hand holds.
+   *
+   * @param context The occurrence providing both props.
+   * @param props The two props, receiving contact and custody cue.
+   * @returns The part that publishes the mount, or a finding for a self mount,
+   * independently driven or held source, or absent receiving contact.
+   */
+  export function mount<Instant extends string>(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanCustody.IMount<Instant>,
+  ): ReturnType<typeof custodyMount<Instant>> {
+    return custodyMount(context, props);
   }
 
   /**
@@ -978,7 +1012,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function regrip<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.IRegrip<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyRegrip<Instant>> {
     return custodyRegrip<Instant>(context, props);
   }
 
@@ -1007,6 +1041,8 @@ export namespace AutoMovieMotionHumanCustody {
    *   flight binds the lower arc by default, or the high arc when selected,
    *   from the displayed release. The prop must fly without drag;
    * - `velocity`: the release velocity itself, world metres per second;
+   * - `inherit`: keep the displayed grip's velocity at release and its spin
+   *   for a nonspherical prop;
    * - `rebound`: a push that bounces the prop once on `surface` (the floor under
    *   the release point when absent, taken as level) and brings it back to
    *   where the releasing hand holds it at `at`, the surface returning the
@@ -1051,13 +1087,13 @@ export namespace AutoMovieMotionHumanCustody {
    * @param context The occurrence's context.
    * @param props The phases, the prop, the hands, the release instant and the
    *   aim.
-   * @returns The part.
+   * @returns The release part or its custody and flight findings.
    */
-  export function launch<Instant extends string>(
+  export function prepareLaunch<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ILaunch<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return custodyLaunch<Instant>(context, props);
+  ): ReturnType<typeof custodyLaunch> {
+    return custodyLaunch(context, props);
   }
 
   /**
@@ -1092,7 +1128,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function loose<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ILoose<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyLoose<Instant>> {
     return custodyLoose<Instant>(context, props);
   }
 
@@ -1123,7 +1159,7 @@ export namespace AutoMovieMotionHumanCustody {
   export function tool(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCustody.ITool,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof custodyTool> {
     return custodyTool(context, props);
   }
 

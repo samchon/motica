@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSit,
 } from "@automovie/interface";
 
@@ -11,6 +10,6 @@ import { seatedTransitionsSit } from "./seatedTransitionsSit";
  */
 export function seatedTransitionsSitCarried(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSit.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof seatedTransitionsSit> {
   return seatedTransitionsSit(context);
 }

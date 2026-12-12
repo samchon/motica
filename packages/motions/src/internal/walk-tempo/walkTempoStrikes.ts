@@ -3,12 +3,13 @@ import type {
   IAutoMovieMotionHumanActionPlan,
 } from "@automovie/interface";
 
+import { WALK_LANDING_EVENT } from "../walk-step-schedule/WALK_LANDING_EVENT";
 import type { IWalkTempoStrike } from "./IWalkTempoStrike";
 
 /**
  * The heel strikes a plan names, in time order.
  *
- * They are the events `leftHeelStrike<n>` and `rightHeelStrike<n>`.
+ * They are the numbered `HeelStrike` or `ForefootStrike` events of either foot.
  *
  * @param plan The stepping plan.
  * @returns Its strikes.
@@ -18,7 +19,7 @@ export function walkTempoStrikes(
 ): IWalkTempoStrike[] {
   return plan.events
     .filter((e: IAutoMovieMotionEvent): boolean =>
-      /HeelStrike\d+$/.test(e.name),
+      WALK_LANDING_EVENT.test(e.name),
     )
     .map(
       (e: IAutoMovieMotionEvent): IWalkTempoStrike => ({

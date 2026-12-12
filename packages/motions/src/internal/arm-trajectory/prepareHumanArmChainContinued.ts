@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanArmAngles,
   IAutoMovieMotionHumanArmClearance,
   IAutoMovieMotionHumanArmTrajectory,
@@ -23,6 +25,7 @@ import type { TrajectoryHumanElbowPathLimb } from "../walk-tempo/TrajectoryHuman
 import { prepareTrajectoryHumanElbowPathSeed } from "../walk-tempo/prepareTrajectoryHumanElbowPathSeed";
 import { trajectoryHumanElbowPathLaid } from "../walk-tempo/trajectoryHumanElbowPathLaid";
 import { HUMAN_ARM_TRAJECTORY_STEP } from "./HUMAN_ARM_TRAJECTORY_STEP";
+import type { HumanArmChainReader } from "./HumanArmChainReader";
 import { prepareHumanArmChainBlend } from "./prepareHumanArmChainBlend";
 
 /*
@@ -72,10 +75,7 @@ export function prepareHumanArmChainContinued(
   sides: readonly AutoMovieHumanSide[] = ["left", "right"],
   playback?: "angles",
   knots: readonly number[] = [],
-): (
-  t: number,
-  given?: IAutoMovieMotionHumanPosture,
-) => IAutoMovieMotionHumanPosture {
+): IAutoMovieResult<HumanArmChainReader, IAutoMovieMotionError, null> {
   const step: number = HUMAN_ARM_TRAJECTORY_STEP;
   const chained: readonly IChained[] = sides.map(
     (side: AutoMovieHumanSide): IChained => ({
@@ -152,7 +152,7 @@ export function prepareHumanArmChainContinued(
             },
           };
       }
-    return { left, right, near: next, input: undefined };
+    return { left, right, near: next, input: undefined, admission: solved.admission };
   }
   // An instant whose posture, goals included, is the one before it keeps
   // that instant's fit: the refinement a continued fit runs never returns
@@ -179,13 +179,14 @@ export function prepareHumanArmChainContinued(
       ? before
       : { ...fit(goaled, before === undefined ? {} : before.near), input };
   }
-  const trajectory: readonly IInstant[] = trajectoryHumanElbowPathLaid<IInstant>(
+  const path: ReturnType<typeof trajectoryHumanElbowPathLaid<IInstant>> = trajectoryHumanElbowPathLaid<IInstant>(
     {
       body,
       times,
       instants: distinct(knots),
       posture,
       first: (): IInstant => next(posture(times[0]!)),
+      admission: (instant: IInstant): IInstant["admission"] => instant.admission,
       next: (k: number, before: IInstant): IInstant =>
         next(posture(times[k]!), before),
       arm: (
@@ -229,6 +230,8 @@ export function prepareHumanArmChainContinued(
       },
     },
   );
+  if (!path.success) return { ...path, value: null };
+  const trajectory: readonly IInstant[] = path.value;
   // Each arm's blends between two neighbouring instants, by the first one. Every
   // instant of the trajectory is one `fit` gave, and `fit` gives the angles of
   // every arm of `sides`, so none is missing.
@@ -250,10 +253,10 @@ export function prepareHumanArmChainContinued(
       ),
     };
   });
-  return (
+  function read(
     t: number,
     given?: IAutoMovieMotionHumanPosture,
-  ): IAutoMovieMotionHumanPosture => {
+  ): IAutoMovieMotionHumanPosture {
     const held: number = Math.min(end, Math.max(0, t));
     const goaled: IAutoMovieMotionHumanPosture = given ?? posture(held);
     // The instants about the time: the instant at or before it and the
@@ -316,7 +319,8 @@ export function prepareHumanArmChainContinued(
       }
     }
     return out;
-  };
+  }
+  return { ...path, value: read };
 }
 
 /**
@@ -355,6 +359,7 @@ interface ITrack {
  * does not carry the input of the replaced fit.
  */
 interface IInstant {
+  admission?: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["admission"];
   left: IAutoMovieMotionHumanArmAngles.IAngles | undefined;
   right: IAutoMovieMotionHumanArmAngles.IAngles | undefined;
   near: IAutoMovieMotionHumanResolveHumanPosture.INear;

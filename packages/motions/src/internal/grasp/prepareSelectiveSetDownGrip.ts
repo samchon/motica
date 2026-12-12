@@ -13,6 +13,8 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieCurlChainUntilContact,
+  IAutoMovieGeometryError,
+  IAutoMovieMotionError,
   IAutoMovieHumanDigitGoal,
   IAutoMovieHumanLimbGoalAxisRange,
   IAutoMovieJointPose,
@@ -21,6 +23,7 @@ import type {
   IAutoMoviePhysicalShapeBox,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -111,7 +114,7 @@ export function prepareSelectiveSetDownGrip(
   side: AutoMovieHumanSide,
   selected: IAutoMoviePhysicalShapeBox,
   retained: IAutoMoviePhysicalShapeBox,
-): ISelectiveSetDownGrip | undefined {
+): IAutoMovieResult<ISelectiveSetDownGrip | undefined, IAutoMovieGeometryError | IAutoMovieMotionError, null> {
   const wristName: AutoMovieHumanoidBone = `${side}Hand`;
   const neutral: IAutoMoviePose = {
     skeleton: body.skeleton.id,
@@ -139,8 +142,11 @@ export function prepareSelectiveSetDownGrip(
     ...neutral,
     joints: joints(HumanHandShape(side, "flat")),
   };
-  const pinch: IPinch | undefined = opposedPads(body, side, selected, flat);
-  if (pinch === undefined) return undefined;
+  const opposed: ReturnType<typeof opposedPads> = opposedPads(body, side, selected, flat);
+  if (!opposed.success || opposed.value === undefined)
+    return opposed.success ? { ...opposed, value: undefined } : opposed;
+  const pinch: IPinch = opposed.value;
+  const warnings: (IAutoMovieGeometryError | IAutoMovieMotionError)[] = [...(opposed.warnings ?? [])];
   const pinchedPose: IAutoMoviePose = pinch.pose;
   // While the pinch works alone, the fingers that do not pinch tuck out of its
   // way into the fist, as a tip pinch keeps them: only the thumb and the index
@@ -167,7 +173,7 @@ export function prepareSelectiveSetDownGrip(
   function tuck(
     colliders: IAutoMovieCurlChainUntilContact.ICollider[],
   ): IAutoMovieCurlChainUntilContact.IResult {
-    return curlTucked(pinch!.pose, colliders);
+    return curlTucked(pinch.pose, colliders);
   }
   const fist: IAutoMovieCurlChainUntilContact.IResult = tuck([]);
   const tucked: IAutoMovieCurlChainUntilContact.IResult = measureOf(
@@ -181,10 +187,12 @@ export function prepareSelectiveSetDownGrip(
     ...gripBones("Little"),
   ];
 
-  const palmBody: IHumanColliderPlacementPlaced | undefined = restParts.find(
+  const palmPart: IHumanColliderPlacementPlaced | undefined = restParts.find(
     (p): boolean => p.bone === wristName,
   );
-  if (palmBody === undefined) return undefined;
+  if (palmPart === undefined)
+    return { success: true, value: undefined, ...(warnings.length === 0 ? {} : { warnings }) };
+  const palmBody: IHumanColliderPlacementPlaced = palmPart;
   const palm: IAutoMovieMotionHumanHand.IFrame = humanHandPrepareOffset(
     body,
     side,
@@ -278,10 +286,10 @@ export function prepareSelectiveSetDownGrip(
     jointAxes: AutoMovieEngineHumanoidJointAxes,
     restFrames: AutoMovieEngineHumanoidRestFrame,
   });
-  const storedAt = (
+  function storedAt(
     depth: number,
     acrossPalm: number,
-  ): ISelectiveSetDownGrip | undefined => {
+  ): IAutoMovieResult<ISelectiveSetDownGrip | undefined, IAutoMovieGeometryError | IAutoMovieMotionError, null> {
     const stored: IAutoMovieVector3 = alongPalm(depth);
     const pocket: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
       stored,
@@ -295,7 +303,7 @@ export function prepareSelectiveSetDownGrip(
       palmBody,
       body.measure.hand,
     );
-    if (withPalm === undefined) return undefined;
+    if (withPalm === undefined) return { success: true, value: undefined };
     const box: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose(withPalm)(
         retained.transform,
@@ -342,7 +350,7 @@ export function prepareSelectiveSetDownGrip(
           ) < 0,
       );
     }
-    if (sunk(ringThickness)) return undefined;
+    if (sunk(ringThickness)) return { success: true, value: undefined };
     const held: IAutoMoviePose = laid(
       sunk(-ringThickness)
         ? bisectGripExterior(sunk, -ringThickness, ringThickness)
@@ -354,9 +362,15 @@ export function prepareSelectiveSetDownGrip(
     const measure: ISelectiveSetDownGripMeasure = measureOf(
       placeBones(closed.pose),
     );
+    const pinching: ReturnType<ISelectiveSetDownGripMeasure["selected"]> = measure.selected(selected, pinch.frame);
+    if (!pinching.success) return pinching;
+    warnings.push(...(pinching.warnings ?? []));
+    if (!pinching.value) return { success: true, value: undefined };
+    const holding: ReturnType<ISelectiveSetDownGripMeasure["retained"]> = measure.retained(retained, withPalm);
+    if (!holding.success) return holding;
+    warnings.push(...(holding.warnings ?? []));
     if (
-      !measure.selected(selected, pinch.frame) ||
-      !measure.retained(retained, withPalm) ||
+      !holding.value ||
       !measure.clear(selected, pinch.frame) ||
       !measure.clear(retained, withPalm) ||
       AutoMovieEnginePhysics.preparePhysicalShapePairDistance(
@@ -364,8 +378,8 @@ export function prepareSelectiveSetDownGrip(
         retained,
       )(pinch.frame, withPalm) <= SELECTIVE_SET_DOWN_CONTACT
     )
-      return undefined;
-    return {
+      return { success: true, value: undefined };
+    const value: ISelectiveSetDownGrip = {
       selected: inWrist(pinch.frame),
       retained: inWrist(withPalm),
       joints: angles(closed.pose.joints),
@@ -375,18 +389,18 @@ export function prepareSelectiveSetDownGrip(
         ),
       ),
     };
-  };
+    return { success: true, value };
+  }
   function gripAt(
     depth: number,
-  ): ISelectiveSetDownGrip | undefined {
+  ): ReturnType<typeof storedAt> | undefined {
     // Prefer the centre line, then move across the palm up to the box's
       // width. A candidate must still touch the palm and the ring pad.
-    let candidate: ISelectiveSetDownGrip | undefined;
     for (const share of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2]) {
-      candidate = storedAt(depth, share * retained.halfExtents.y);
-      if (candidate !== undefined) break;
+      const candidate: ReturnType<typeof storedAt> = storedAt(depth, share * retained.halfExtents.y);
+      if (!candidate.success || candidate.value !== undefined) return candidate;
     }
-    return candidate;
+    return undefined;
   }
   const depth: IAutoMovieHumanLimbGoalAxisRange = {
     from: 1,
@@ -396,6 +410,8 @@ export function prepareSelectiveSetDownGrip(
       AutoMovieEngineVector3.distance(palm.point, bases),
     unit: "share",
   };
-  const first: ISelectiveSetDownGrip | undefined = gripAt(depth.from);
-  return first ?? searchHumanArmPlannedAxis(depth, gripAt).trial;
+  const found: ReturnType<typeof gripAt> = gripAt(depth.from) ?? searchHumanArmPlannedAxis(depth, gripAt).trial;
+  warnings.push(...(found?.warnings ?? []));
+  const result: ReturnType<typeof storedAt> = found ?? { success: true, value: undefined };
+  return warnings.length === 0 ? result : { ...result, warnings };
 }

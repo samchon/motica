@@ -92,13 +92,21 @@ describe("readCaptureHostOptions", () => {
         ],
         /--video-sha256 and --stream go together/u,
       ],
-      [[["module", "scene.ts"], ...review], /read no --module or --file/u],
+      [[["module", "scene.ts"], ...review], /^Capture --review-rate takes no --module$/u],
       [[...drawn, ["record-sha256", digest], ...review], /not both/u],
+      [
+        [["review-rate", "30/1/2"], ["review-frames", "0:29"]],
+        /--review-rate "30\/1\/2" is not <n> or <n>\/<d>/u,
+      ],
+      [
+        [["retained", "r.json"], ["record-sha256", digest], ["frames", "0:1"], ["projection-key", "k"]],
+        /--retained needs --subject <name>/u,
+      ],
     ];
     for (const [options, reason] of cases)
       assert.throws(
         () => readCaptureHostOptions(new Map(options)),
-        reason,
+        { message: reason },
       );
   });
 
@@ -155,14 +163,49 @@ describe("readCaptureHostOptions", () => {
   test("reports a valued resume switch and refuses genuinely non-drawn captures", () => {
     const cases: readonly [string[], RegExp][] = [
       [["--module", "src/take.ts", "--resume=yes"], /switch and takes no value/u],
-      [["--file", "take.mp4", "--resume"], /resumes a drawn subject's --module/u],
+      [["--file", "take.mp4", "--resume"], /^Capture --resume applies only to a drawn subject's --module$/u],
       [[
         "--retained", "journal.json", "--record-sha256", digest,
         "--frames", "1:3", "--subject", "exit", "--projection-key", "camera", "--resume",
-      ], /resumes a drawn subject's --module/u],
-      [["--review-rate", "24", "--review-frames", "2:5", "--resume"], /resumes a drawn subject's --module/u],
+      ], /^Capture --resume applies only to a drawn subject's --module$/u],
+      [["--review-rate", "24", "--review-frames", "2:5", "--resume"], /^Capture --resume applies only to a drawn subject's --module$/u],
     ];
     for (const [args, reason] of cases)
-      assert.throws(() => readCaptureHostOptions(AutoMovieRenderCapture.readArguments(args)), reason);
+      assert.throws(
+        () => readCaptureHostOptions(AutoMovieRenderCapture.readArguments(args)),
+        { message: reason },
+      );
+  });
+
+  test("refuses every option a video file or read mode would leave unread", () => {
+    const lookup: readonly string[] = [
+      "--retained", "journal.json", "--record-sha256", digest,
+      "--frames", "1:3", "--subject", "exit", "--projection-key", "camera",
+    ];
+    const plan: readonly string[] = ["--review-rate", "24", "--review-frames", "2:5"];
+    const cases: readonly [readonly string[], string][] = [
+      [["--file", "take.mp4", "--props", "props.json"], "Capture --props applies only to a drawn subject's --module"],
+      [["--file", "take.mp4", "--backend", "software"], "Capture --backend applies only to a drawn subject's --module"],
+      [["--file", "take.mp4", "--timeout-ms", "5000"], "Capture --timeout-ms applies only to a drawn subject's --module"],
+      [["--file", "take.mp4", "--world-root", "hero=hero/root"], "Capture --world-root applies only to a drawn subject's --module"],
+      [[...lookup, "--out", "media/lookup"], "Capture --retained takes no --out"],
+      [[...lookup, "--file", "take.mp4"], "Capture --retained takes no --file"],
+      [[...lookup, "--at", "1"], "Capture --retained takes no --at"],
+      [[...lookup, "--backend", "software"], "Capture --backend applies only to a drawn subject's --module"],
+      [[...plan, "--subject", "exit"], "Capture --review-rate takes no --subject"],
+      [[...plan, "--out", "media/plan"], "Capture --review-rate takes no --out"],
+      [[...plan, "--props", "props.json"], "Capture --props applies only to a drawn subject's --module"],
+    ];
+    for (const [args, message] of cases)
+      assert.throws(
+        () => readCaptureHostOptions(AutoMovieRenderCapture.readArguments([...args])),
+        { message },
+        args.join(" "),
+      );
+    // A video file still takes its folder and the request that names it.
+    const file: AutoMovieCliCaptureTypes.HostOptions = readCaptureHostOptions(
+      AutoMovieRenderCapture.readArguments(["--file", "take.mp4", "--out", "media/take", "--subject", "take"]),
+    );
+    assert.deepEqual([file.file, file.out, [...file.request]], ["take.mp4", "media/take", [["subject", "take"]]]);
   });
 });

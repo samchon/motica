@@ -49,6 +49,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * power or hook grip wraps, or the thickness a precision or lateral grip
    * pinches. The hand pre-shapes to it plus a safety margin during the reach
    * (Jeannerod 1984). Absent, a grasping law reads the object's collider.
+   *
+   * @exclusiveMinimum 0
    */
   aperture?: number;
 
@@ -56,6 +58,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * Positive depth in metres. For a `seat`, runs from the front edge back along
    * `-Z`; for a `surface`, `pedal` or `stirrup`, the extent along `+Z` centred
    * on the frame; for a `socket`, inward against `+Y`. Other kinds ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   depth?: number;
 
@@ -69,6 +73,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
   /**
    * A `seat`'s backrest height above the sitting surface, in metres, positive;
    * absent for a backless seat.
+   *
+   * @exclusiveMinimum 0
    */
   back?: number;
 
@@ -110,6 +116,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * Positive length in metres. For a `handle`'s grip, a `bar`, a `ledge` or a
    * `rein`'s held run, along `+X` centred on the frame; for a `stirrup`, the
    * strap length along `+Y`. Other kinds ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   length?: number;
 
@@ -117,6 +125,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * Positive extent in metres along `+X`, centred on the frame, for a `seat`,
    * `surface`, `pedal` plate, `stirrup` tread or `aperture` opening. Other
    * kinds ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   width?: number;
 
@@ -131,6 +141,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
   /**
    * `aperture` clear height along `+Y` from the frame, in metres, positive;
    * other kinds ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   height?: number;
 
@@ -139,6 +151,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * length from axle to site along `+X`; for a `wheel`, the rim radius in the
    * XZ plane; for a `bar`, the cross-section radius about `+X` (absent:
    * hand-sized); for a tool `socket`, the contact radius (absent: a point).
+   *
+   * @exclusiveMinimum 0
    */
   radius?: number;
 
@@ -156,6 +170,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * `button`, `pedal` or `trigger` press or pull along `-Y`. Absent on any
    * articulation but a `crank`, the articulation stays at rest. Other kinds
    * ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   travel?: number;
 
@@ -164,6 +180,8 @@ export interface IAutoMovieAffordance<Id extends string = string> {
    * from rest, reached by a negative travel: degrees for a turn, such as a
    * double-acting door's swing, metres for a slider's run along `-X`. Absent,
    * travel runs from 0 to `travel`. Other kinds ignore it.
+   *
+   * @exclusiveMinimum 0
    */
   reverse?: number;
 

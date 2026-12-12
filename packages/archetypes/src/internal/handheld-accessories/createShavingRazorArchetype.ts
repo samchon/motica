@@ -3,25 +3,23 @@ import { AutoMovieArchetypeShavingRazor } from "../../props/AutoMovieArchetypeSh
 import { GROOMING_PROP_DRAW_CARTRIDGE } from "./GROOMING_PROP_DRAW_CARTRIDGE";
 import { addHeadGroomingPropDraw } from "./addHeadGroomingPropDraw";
 import { prepareGroomingPropDraw } from "./prepareGroomingPropDraw";
+import type { AutoMovieArchetypeCareItem } from "../../props/AutoMovieArchetypeCareItem";
 
 /** Build a razor with the handle at Z zero and cartridge toward `+Z`. */
 export function createShavingRazorArchetype(
-  params: AutoMovieArchetypeShavingRazor.IParams = {},
+  params: Omit<AutoMovieArchetypeShavingRazor.IParams, "model"> & Pick<AutoMovieArchetypeCareItem.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeShavingRazor.Affordance,
   AutoMovieArchetypeShavingRazor.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeShavingRazor.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeShavingRazor.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeShavingRazor.Affordance>(
     "razor",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
 
@@ -35,5 +33,5 @@ export function createShavingRazorArchetype(
     },
     { handle: "#2c2f33", head: "#b9bcc0" },
   );
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

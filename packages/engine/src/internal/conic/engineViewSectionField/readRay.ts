@@ -3,9 +3,9 @@ import type {
   IAutoMovieViewSectionField,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { evaluate } from "../engineViewSectionReading/evaluate";
 import { validate } from "../engineViewSectionReading/validate";
-import { failure } from "./failure";
 
 /**
  * Read the source 2-jet of a ray from this same preparation.
@@ -19,5 +19,7 @@ export function readRay(
 ): IAutoMovieViewSectionField.IRead {
   const fault: string | null =
     validate(prepared);
-  return fault === null ? evaluate(prepared, ray) : failure(fault);
+  return fault === null
+    ? evaluate(prepared, ray)
+    : refuseGeometry("surface", fault, { path: "$input.prepared" });
 }

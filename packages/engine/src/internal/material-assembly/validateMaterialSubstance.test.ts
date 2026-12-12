@@ -26,7 +26,7 @@ void test("refuses each out-of-range property at its path, at the documented bou
   } });
   assert.equal(result.success, false);
   if (result.success) return;
-  assert.deepEqual(result.violations.map((v) => v.path), [
+  assert.deepEqual(result.errors.map((v) => v.path), [
     "$input.classification", "$input.name", "$input.density", "$input.thermalConductivity",
     "$input.specificHeat", "$input.soundAbsorption", "$input.vapourResistance", "$input.serviceLife",
   ]);
@@ -52,6 +52,6 @@ void test("refuses each bound exactly where it breaks and accepts closed endpoin
   ];
   for (const [change, path] of cases) {
     const result = validateMaterialSubstance({ substance: { ...BRICK, ...change } });
-    assert.deepEqual(result.success ? [] : result.violations.map((v) => v.path), path === null ? [] : [path], Object.keys(change).join());
+    assert.deepEqual(result.success ? [] : result.errors.map((v) => v.path), path === null ? [] : [path], Object.keys(change).join());
   }
 });

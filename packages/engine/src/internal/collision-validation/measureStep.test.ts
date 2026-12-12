@@ -14,15 +14,14 @@ const rest: IAutoMovieTransform = {
 describe("measureStep", (): void => {
   test("excludes cuts and declared breaks and leaves missing endpoints unsupported", (): void => {
     for (const boundary of ["cut", "discontinuity"] as const)
-      assert.deepEqual(measureStep({ kind: "step", path: "$", boundary }), { success: false, type: "excluded" });
-    assert.deepEqual(
-      measureStep({ kind: "step", path: "$", boundary: "unavailable", before: { seconds: 0, transform: rest }, after: { seconds: 1, transform: rest } }),
-      { success: false, type: "unsupported" },
-    );
-    assert.deepEqual(
-      measureStep({ kind: "step", path: "$", boundary: "continuous", before: { seconds: 0, transform: rest } }),
-      { success: false, type: "unsupported" },
-    );
+      assert.deepEqual(measureStep({ kind: "step", path: "$", boundary }), { success: true, value: { type: "excluded" } });
+    const unavailable = measureStep({ kind: "step", path: "$", boundary: "unavailable", before: { seconds: 0, transform: rest }, after: { seconds: 1, transform: rest } });
+    const missing = measureStep({ kind: "step", path: "$", boundary: "continuous", before: { seconds: 0, transform: rest } });
+    for (const result of [unavailable, missing]) {
+      assert.ok(!result.success);
+      assert.deepEqual(result.value, { type: "unsupported" });
+      assert.deepEqual(result.errors.map(({ kind, path }) => [kind, path]), [["coverage", "$"]]);
+    }
   });
 
   test("measures a 3-4-5 slide and a quarter turn against the limits", (): void => {
@@ -35,10 +34,10 @@ describe("measureStep", (): void => {
       maxDistance: 1,
       maxAngle: 2,
     });
-    assert.ok(result.success && result.motion !== undefined);
-    assert.equal(result.motion.distance, 5);
-    assert.ok(Math.abs(result.motion.angle - Math.PI / 2) < 1e-12);
-    assert.deepEqual(result.violations.map(({ path }) => path), ["$s.distance"]);
+    assert.ok(result.success && result.value.type === "checked" && result.value.motion !== undefined);
+    assert.equal(result.value.motion.distance, 5);
+    assert.ok(Math.abs(result.value.motion.angle - Math.PI / 2) < 1e-12);
+    assert.deepEqual(result.value.violations.map(({ path }) => path), ["$s.distance"]);
   });
 
   test("reports reversed clocks without measuring motion", (): void => {
@@ -49,7 +48,7 @@ describe("measureStep", (): void => {
       before: { seconds: 2, transform: rest },
       after: { seconds: 1, transform: rest },
     });
-    assert.ok(result.success && result.motion === undefined);
-    assert.deepEqual(result.violations.map(({ kind, path }) => [kind, path]), [["temporal", "$s.after.seconds"]]);
+    assert.ok(result.success && result.value.type === "checked" && result.value.motion === undefined);
+    assert.deepEqual(result.value.violations.map(({ kind, path }) => [kind, path]), [["temporal", "$s.after.seconds"]]);
   });
 });

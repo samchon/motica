@@ -1,3 +1,13 @@
+import type {
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanGuard,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResolvedBones,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -6,15 +16,6 @@ import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanGuard,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieResolvedBones,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -23,12 +24,13 @@ import {
   AutoMovieMotionHumanGuard,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * The guard holds both wrists at places read on the entered body.
@@ -62,9 +64,9 @@ describe("guard hold", () => {
     function clock(
       context: IAutoMovieMotionHumanActionContext<object>,
     ): IAutoMovieMotionHumanPhases<"hold" | "start" | "end"> {
-      return AutoMovieMotionHumanPhases.sequence(context, {
+      return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [{ name: "hold", length: 0.5, fixed: true, event: false }],
-      });
+      }));
     }
 
     function hold(
@@ -72,19 +74,19 @@ describe("guard hold", () => {
       props: Pick<IAutoMovieMotionHumanGuard.IHold, "lead" | "style" | "sides"> = {},
     ) {
       const phases = clock(context);
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
-          AutoMovieMotionHumanGuard.hold(context, {
+          requireMotionValue(AutoMovieMotionHumanGuard.hold(context, {
             phases,
             start: "start",
             end: "end",
             lead: "left",
             ...props,
-          }),
+          })),
         ],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const posture = read(0.25, [], undefined, context.entry.posture);
       return { motion, posture, shown: bones.map(display(posture)) };
@@ -140,26 +142,13 @@ describe("guard hold", () => {
         vclose(position(single.shown, "rightLowerArm"), position(entry, "rightLowerArm"), 1e-9), "the other arm keeps its entry posture");
     assert.deepEqual([single.motion.events, single.motion.cues], [[], []], "holding emits no event or cue");
 
-    const refused = (task: () => unknown, axis: string): boolean => {
-      try {
-        task();
-        return false;
-      } catch (error) {
-        return (
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === axis
-        );
-      }
-    };
-    assert.ok(refused(
-        () => AutoMovieMotionHumanGuard.hold(here, { phases, start: "end", end: "start" }),
-        "to",
-      ) &&
-        refused(
-          () => AutoMovieMotionHumanGuard.hold(here, { phases, start: "start", end: "end", sides: [] }),
-          "sides",
-        ), "refusals name their axes");
+    const window: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanGuard.hold(here, { phases, start: "end", end: "start" }),
+    );
+    const arms: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanGuard.hold(here, { phases, start: "start", end: "end", sides: [] }),
+    );
+    assert.deepEqual([window.kind, window.axis, arms.kind, arms.axis], ["parameter", "to", "parameter", "sides"]);
   });
 });
 
@@ -168,42 +157,45 @@ describe("guard hold", () => {
  *
  * Scenarios:
  *
- * 1. At the set event (0.6 s), the lead ankle stands 1.2 shoulder widths
- *    ahead of the rear. The ankles stand two hip half-widths apart across it.
- * 2. The body turns to −30 degrees so the lead shoulder is forward.
+ * 1. At the set event (0.6 s), the lead ankle stands the drawn stance length
+ *    (`guard.stance.length`, shoulder widths) ahead of the rear. The ankles
+ *    stand two hip half-widths apart across it.
+ * 2. The body turns by the drawn turn (`guard.stance.turn`) so the lead
+ *    shoulder is forward.
  * 3. The rear foot steps first and plants halfway through formation. The
  *    lead foot then steps, and both feet plant until the end.
- * 4. During the hold, the root dips 0.25 s after set and returns after 0.5 s,
- *    while the ankles stay on their plants.
+ * 4. During the hold, the root dips half a bounce after set and returns after
+ *    a whole one, at the drawn rate (`guard.bounce.rate`), while the ankles
+ *    stay on their plants.
  * 5. Setting the stance before it starts forming refuses on the axis `to`.
  *
  * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the stance's length, its width, the turn, the bounce and the refusal.
  * @evidence contracts/development/testing.md#behavioral-verification Composes the stance on the entry base and reads its displayed ankles, posture, event and contact windows.
- * @evidence contracts/development/testing.md#independent-expectations Placement follows the body's measures and the stance's ratios. Event and plant times come from the authored clock and the ordering of the steps. The turn and bounce period follow the stance specification.
+ * @evidence contracts/development/testing.md#independent-expectations Placement follows the body's measures and the stance's reported draws. Event and plant times come from the authored clock and the ordering of the steps. The turn and bounce period follow the reported draws.
  */
 describe("guard take", () => {
   test("The fighting stance forms from a square stance facing +Z with a left lead", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "form" | "set"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "form", length: 0.6, fixed: true, event: false },
         { name: "set", length: 1, fixed: true },
       ],
-    });
+    }));
     function compose() {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [
-          AutoMovieMotionHumanGuard.take(context, {
+          requireMotionValue(AutoMovieMotionHumanGuard.take(context, {
             phases,
             start: "start",
             end: "set",
             lead: "left",
-          }),
+          })),
         ],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return {
         motion,
@@ -241,15 +233,21 @@ describe("guard take", () => {
       ];
     }
 
+    const drawn = (key: string): number => {
+      const use = motion.variations.find((entry) => entry.key === key);
+      assert.ok(use !== undefined, `the stance reports its ${key} draw`);
+      return use.value;
+    };
     const stood = posture(set);
     const [left, right] = ankles(stood);
     const apart = AutoMovieEngineVector3.subtract(left, right);
     // Closed-form placements in binary64: 1e-9 m.
-    assert.ok(nclose(apart.z, 2 * 1.2 * body.measure.shoulderHalfWidth, 1e-9) &&
+    assert.ok(nclose(apart.z, 2 * drawn("guard.stance.length") * body.measure.shoulderHalfWidth, 1e-9) &&
         nclose(apart.x, 2 * body.measure.hipHalfWidth, 1e-9), "the lead ankle stands the stance's length ahead and two hip half-widths across");
-    assert.ok(nclose(stood.yaw, -30, 1e-9), "the body turns 30 degrees from the line, the lead shoulder forward");
-    const dipped = posture(set + 0.25);
-    const returned = posture(set + 0.5);
+    assert.ok(nclose(stood.yaw, -drawn("guard.stance.turn"), 1e-9), "the body turns by its drawn turn from the line, the lead shoulder forward");
+    const period: number = 1 / drawn("guard.bounce.rate");
+    const dipped = posture(set + period / 2);
+    const returned = posture(set + period);
     assert.ok(dipped.root.y < stood.root.y - 1e-6 &&
         nclose(returned.root.y, stood.root.y, 1e-9), "the held root dips at half a bounce and is back after a whole one");
     assert.ok([dipped, returned].every((shown): boolean => {
@@ -257,17 +255,9 @@ describe("guard take", () => {
         return vclose(a, left, AutoMovieEngineFilmTolerance.SLIP) &&
           vclose(b, right, AutoMovieEngineFilmTolerance.SLIP);
       }), "the planted ankles stay in place while the root bounces");
-    assert.ok((() => {
-        try {
-          AutoMovieMotionHumanGuard.take(context, { phases, start: "set", end: "start" });
-          return false;
-        } catch (error) {
-          return (
-            error instanceof AutoMovieMotionHumanRefusal &&
-            error.kind === "parameter" &&
-            error.axis === "to"
-          );
-        }
-      })(), "a stance set before it forms is refused");
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanGuard.take(
+      context, { phases, start: "set", end: "start" },
+    ));
+    assert.deepEqual([finding.kind, finding.axis], ["parameter", "to"], "a stance set before it forms is refused");
   });
 });

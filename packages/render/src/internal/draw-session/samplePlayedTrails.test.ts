@@ -127,7 +127,7 @@ test("separates a hard cut, restores the present frame and shares one placement 
   draw.restore();
 });
 
-/* Every call is a seek, at the expected seconds within rounding. */
+/** Every call is a seek, at the expected seconds within rounding. */
 function expectSeeks(
   calls: readonly { name: string; numbers: readonly number[] }[],
   seconds: readonly number[],
@@ -297,13 +297,13 @@ test("records the played clock, author baseline and placed forward of an authore
   );
   assert.equal(reads, 3);
   assert.equal(calls.length, 0);
-  const legacy: IAutoMovieRenderDrawScene<never> = {
+  const sourceless: IAutoMovieRenderDrawScene<never> = {
     ...stock,
     seek: subject.seek,
   };
   const earlier = await AutoMovieRenderDraw.samplePlayedTrails(
     "two shots",
-    legacy,
+    sourceless,
     request,
     2,
   );
@@ -320,7 +320,7 @@ function assertNear(actual: number | undefined, expected: number): void {
   assert(actual !== undefined && Math.abs(actual - expected) < 1e-10);
 }
 
-/* Check break and remount on the same admitted clock without further seeks. */
+/** Check break and remount on the same admitted clock without further seeks. */
 async function checkAuthoredBoundaries(): Promise<void> {
   type ICase =
     | "permitted"

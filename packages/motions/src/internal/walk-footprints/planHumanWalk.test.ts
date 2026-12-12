@@ -11,12 +11,14 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import type { IHumanWalkStep } from "./IHumanWalkStep";
-import type { IPlannedWalk } from "./IPlannedWalk";
+import type { IHumanWalkPlan } from "./IHumanWalkPlan";
 import { planHumanWalk } from "./planHumanWalk";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("planHumanWalk", async () => {
   const body = await humanFixtureBody("m-average");
@@ -31,8 +33,8 @@ describe("planHumanWalk", async () => {
       ...motionActionContext(body, {}, { seed }),
       skill: motionActionContext.skill(p, seed),
     };
-    const planned = planHumanWalk(context, props) as IPlannedWalk;
-    return planned.plan.steps;
+    const planned: IHumanWalkPlan = requireMotionValue(planHumanWalk(context, props));
+    return planned.steps;
   }
 
   function durations(walk: readonly IHumanWalkStep[]): number[] {
@@ -76,6 +78,33 @@ describe("planHumanWalk", async () => {
     );
   });
 
+  test("keeps an entrained partner's step times in place of its own draws", () => {
+    // Walkers holding hands fall into step (Zivotofsky and Hausdorff 2007).
+    const partner: readonly IHumanWalkStep[] = steps("partner", 2 / 3);
+    const opening: number = 0.5;
+    const entrained: IHumanWalkPlan = requireMotionValue(planHumanWalk(
+      motionActionContext(body, {}, { seed: "follower" }),
+      {
+        ...props,
+        entrain: prepareHumanPart({
+          events: partner.flatMap((step: IHumanWalkStep, i: number) => [
+            { name: `${step.side}ToeOff${i + 1}`, time: opening + step.lifts },
+            { name: `${step.side}HeelStrike${i + 1}`, time: opening + step.lands },
+          ]),
+        }),
+      },
+    ));
+    assert.equal(entrained.steps.length, partner.length);
+    entrained.steps.forEach((step: IHumanWalkStep, i: number): void => {
+      assert.ok(Math.abs(step.lifts - partner[i]!.lifts) < 1e-12, `step ${i} lifts`);
+      assert.ok(Math.abs(step.lands - partner[i]!.lands) < 1e-12, `step ${i} lands`);
+    });
+    assert.notDeepEqual(
+      durations(steps("follower", 2 / 3)),
+      durations(entrained.steps),
+    );
+  });
+
   test("keeps the swing at 40 % of each stride", () => {
     // A foot swings 40 % of its stride (Perry and Burnfield): 0.8 of a step.
     const walk: readonly IHumanWalkStep[] = steps("swing", 0);
@@ -93,12 +122,12 @@ describe("planHumanWalk", async () => {
     path: [{ x: 0, y: 0, z: 4 }],
   };
 
-  function plan(): IPlannedWalk["plan"] {
-    const planned = planHumanWalk(
+  function plan(): IHumanWalkPlan {
+    const planned: IHumanWalkPlan = requireMotionValue(planHumanWalk(
       motionActionContext(body, {}, { seed: "short" }),
       short,
-    ) as IPlannedWalk;
-    return planned.plan;
+    ));
+    return planned;
   }
 
   test("crosses a short way at the pace's Froude speed", () => {
@@ -106,7 +135,7 @@ describe("planHumanWalk", async () => {
     const speed: number = Math.sqrt(
       0.25 * AutoMovieEngineGravity.STANDARD * body.measure.hipHeight,
     );
-    const walk: IPlannedWalk["plan"] = plan();
+    const walk: IHumanWalkPlan = plan();
     assert.ok(
       Math.abs(walk.stride / walk.period - speed) < 1e-9,
       `${walk.stride / walk.period} against ${speed}`,
@@ -114,7 +143,7 @@ describe("planHumanWalk", async () => {
   });
 
   test("stops the pelvis over the end of the way", () => {
-    const walk: IPlannedWalk["plan"] = plan();
+    const walk: IHumanWalkPlan = plan();
     const last: IHumanWalkStep = walk.steps.at(-1)!;
     const pelvis: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       last.middle,

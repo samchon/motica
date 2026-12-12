@@ -22,10 +22,19 @@ export namespace IAutoMovieMotionHumanPlayground {
     /** The chain point each hand holds, by point id. */
     hands: Partial<Record<AutoMovieHumanSide, string>>;
 
-    /** Duration in seconds, positive. */
+    /**
+     * Duration in seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
-    /** The trunk's lean back from upright at full pump, degrees in [0, 45]. */
+    /**
+     * The trunk's lean back from upright at full pump, degrees in [0, 45].
+     *
+     * @minimum 0
+     * @maximum 45
+     */
     lean: number;
   }
 
@@ -43,7 +52,11 @@ export namespace IAutoMovieMotionHumanPlayground {
     /** The handle point each hand holds, by point id. */
     hands: Partial<Record<AutoMovieHumanSide, string>>;
 
-    /** Duration in seconds, positive. */
+    /**
+     * Duration in seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /** Ground height in metres; zero when absent. */

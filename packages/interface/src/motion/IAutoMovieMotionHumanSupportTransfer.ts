@@ -24,7 +24,12 @@ export interface IAutoMovieMotionHumanSupportTransfer {
   /** Which foot steps first. */
   lead: "left" | "right";
 
-  /** Planned interval, film seconds from 1.2 to 3, inclusive. */
+  /**
+   * Planned interval, film seconds from 1.2 to 3, inclusive.
+   *
+   * @minimum 1.2
+   * @maximum 3
+   */
   duration: number;
 }
 

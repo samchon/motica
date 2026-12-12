@@ -6,8 +6,9 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieBuiltEnvironment,
-  IAutoMovieModel,
+  IAutoMovieGeometryError,
   IAutoMovieProfilePoint,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -31,7 +32,8 @@ export function emitBuildingRoom(
   thickness: number,
   color: string,
   root: IAutoMovieTransform,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  const warnings: IAutoMovieGeometryError[] = [];
   const name: string = `${level.id}/${room.id}`;
   const region: IBuildingPlansRegion = room.floor ?? room.region;
   const origin: IAutoMovieVector3 = AutoMovieEngineVector3.create(
@@ -92,14 +94,16 @@ export function emitBuildingRoom(
   )(90);
   for (const [kind, y, plate, swatch] of slabs) {
     const id: string = `${name}/${kind}`;
-    const model: IAutoMovieModel = buildingRegionModel(
+    const model = buildingRegionModel(
       `${environment.id}/${id}`,
       kind,
-      plate.rings,
+      plate.region,
       thickness,
       swatch,
     );
-    environment.models.push(model);
+    if (model.warnings !== undefined) warnings.push(...model.warnings);
+    if (!model.success) return { ...model, warnings };
+    environment.models.push(model.value);
     environment.elements.push({
       id,
       kind,
@@ -109,7 +113,8 @@ export function emitBuildingRoom(
         AutoMovieEngineVector3.create(0, y, 0),
         rotation,
       ),
-      model: model.id,
+      model: model.value.id,
     });
   }
+  return { success: true, value: null, warnings };
 }

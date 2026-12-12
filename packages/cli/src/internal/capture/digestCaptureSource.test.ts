@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs/promises";
+import { createRequire } from "node:module";
 import * as os from "node:os";
 import * as path from "node:path";
 import { describe, test } from "vitest";
@@ -77,11 +78,22 @@ describe("digestCaptureSource", () => {
     });
   });
 
-  test("covers the version and named entry files of installed @automovie packages and their own dependencies", async () => {
+  test("covers installed SDK runtime files, including packages resolved from a containing workspace", async () => {
     await withCheckout(async (root: string): Promise<void> => {
       const outer: string = path.join(root, "node_modules", "@automovie", "outer");
       // A pnpm install keeps a transitive package beside its dependent only.
       const inner: string = path.join(outer, "node_modules", "@automovie", "inner");
+      const production: string = path.join(root, "production");
+      await fs.mkdir(path.join(production, "src"), { recursive: true });
+      await fs.writeFile(path.join(production, "src", "film.ts"), "export {};\n");
+      await fs.writeFile(
+        path.join(production, "package.json"),
+        '{"name":"film","dependencies":{"@automovie/another":"1.0.0"}}\n',
+      );
+      await writePackage(path.join(root, "node_modules", "@automovie", "another"), {
+        name: "@automovie/another",
+        version: "1.0.0",
+      });
       await writePackage(outer, {
         name: "@automovie/outer",
         version: "1.0.0",
@@ -92,15 +104,17 @@ describe("digestCaptureSource", () => {
       await fs.writeFile(path.join(outer, "index.js"), "a");
       await fs.mkdir(path.join(outer, "lib"));
       await fs.writeFile(path.join(outer, "lib", "part.js"), "a");
+      const load: NodeJS.Require = createRequire(path.join(production, "package.json"));
+      assert.equal(load.resolve("@automovie/outer/lib/part"), path.join(outer, "lib", "part.js"));
       await writePackage(inner, { name: "@automovie/inner", version: "1.0.0", types: "./index.d.ts" });
       await fs.writeFile(path.join(inner, "index.d.ts"), "a");
-      const base: string | null = await digestCaptureSource(props(root));
+      const base: string | null = await digestCaptureSource(props(production));
 
       async function changes(edit: () => Promise<void>, undo: () => Promise<void>): Promise<boolean> {
         await edit();
-        const after: string | null = await digestCaptureSource(props(root));
+        const after: string | null = await digestCaptureSource(props(production));
         await undo();
-        assert.equal(await digestCaptureSource(props(root)), base);
+        assert.equal(await digestCaptureSource(props(production)), base);
         return after !== base;
       }
       const write = (file: string, text: string) => (): Promise<void> => fs.writeFile(file, text);
@@ -121,10 +135,10 @@ describe("digestCaptureSource", () => {
       );
       // The transitive package's entry counts.
       assert.equal(await changes(write(path.join(inner, "index.d.ts"), "b"), write(path.join(inner, "index.d.ts"), "a")), true);
-      // A file behind a subpath pattern names no single entry, so it does not.
+      // A runtime file behind a subpath pattern can still be drawn.
       assert.equal(
         await changes(write(path.join(outer, "lib", "part.js"), "b"), write(path.join(outer, "lib", "part.js"), "a")),
-        false,
+        true,
       );
     });
   });

@@ -4,17 +4,20 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { IQuadrupedRideClockClock } from "../quadruped-placement/IQuadrupedRideClockClock";
-import type { IQuadrupedRideClockTimingReader } from "../quadruped-placement/IQuadrupedRideClockTimingReader";
+import type { QuadrupedRideClockTimingReader } from "../quadruped-placement/QuadrupedRideClockTimingReader";
 import type { IQuadrupedStridePlanMoved } from "../quadruped-gait/IQuadrupedStridePlanMoved";
 import type { IQuadrupedStridePlanPlan } from "../quadruped-gait/IQuadrupedStridePlanPlan";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { archetypeTrajectoryPlan } from "../test/archetypes/archetypeTrajectoryPlan";
 import { EQUINE_JUMP_LONGEST } from "./EQUINE_JUMP_LONGEST";
 import { flownEquineJump } from "./flownEquineJump";
 import type { IEquineJumpCandidate } from "./IEquineJumpCandidate";
 import type { IEquineJumpFlight } from "./IEquineJumpFlight";
 import type { IEquineJumpRequest } from "./IEquineJumpRequest";
+import type { IEquineJumpSpot } from "./IEquineJumpSpot";
 import type { IEquineJumpTrial } from "./IEquineJumpTrial";
 import type { IEquineObstacleObstacle } from "./IEquineObstacleObstacle";
+import type { PrepareEquineJumpTrial } from "./PrepareEquineJumpTrial";
 import { leastEquineFlight } from "./leastEquineFlight";
 import { spotEquineTakeoff } from "./spotEquineTakeoff";
 
@@ -38,7 +41,8 @@ const STRIDES: IQuadrupedStridePlanPlan = {
   latest: () => 0,
 };
 
-const TIMING: IQuadrupedRideClockTimingReader = () => ({ stride: 0.6, deviation: 0.05, duty: 0.4 });
+const TIMING: QuadrupedRideClockTimingReader = (): ReturnType<QuadrupedRideClockTimingReader> =>
+  ({ success: true, value: { stride: 0.6, deviation: 0.05, duty: 0.4 } });
 const CLOCK: IQuadrupedRideClockClock = {
   start: 0,
   end: 10,
@@ -92,17 +96,25 @@ function ball(height: number): IAutoMovieModelPart {
 }
 
 /** The trial assembly of a body whose ball rides at a height, recording the flights it is asked for. */
-function trials(height: number): { calls: (IEquineJumpFlight | undefined)[]; trial: (moved: readonly IQuadrupedStridePlanMoved[], flight: IEquineJumpFlight | undefined) => IEquineJumpTrial } {
+interface ISpottedTrials {
+  calls: (IEquineJumpFlight | undefined)[];
+  trial: PrepareEquineJumpTrial;
+}
+
+function trials(height: number): ISpottedTrials {
   const calls: (IEquineJumpFlight | undefined)[] = [];
   return {
     calls,
-    trial: (_moved: readonly IQuadrupedStridePlanMoved[], flight: IEquineJumpFlight | undefined): IEquineJumpTrial => {
+    trial: (_moved: readonly IQuadrupedStridePlanMoved[], flight: IEquineJumpFlight | undefined): ReturnType<PrepareEquineJumpTrial> => {
       calls.push(flight);
       return {
-        strides: STRIDES,
-        clock: CLOCK,
-        centre: { x: 0, y: height - 0.1, z: 0 },
-        sample: (seconds: number) => ({ parts: [ball(height)], placement: PLAN.at(seconds).placement }),
+        success: true,
+        value: {
+          strides: STRIDES,
+          clock: CLOCK,
+          centre: { x: 0, y: height - 0.1, z: 0 },
+          sample: (seconds: number) => ({ parts: [ball(height)], placement: PLAN.at(seconds).placement }),
+        },
       };
     },
   };
@@ -116,19 +128,21 @@ describe("spotEquineTakeoff", (): void => {
   test("refuses a takeoff at or past the first obstacle without trying a flight", (): void => {
     // The takeoff is 5 m along; the rail starts at 4 m.
     const { calls, trial } = trials(2.5);
-    assert.equal(spotEquineTakeoff(request([{ from: 4, to: 4.2, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter"), undefined);
+    assert.equal(requireArchetypeFixture(spotEquineTakeoff(request([{ from: 4, to: 4.2, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter")), undefined);
     assert.deepEqual(calls, [undefined]);
   });
 
   test("measures the body midway through the longest nominal flight", (): void => {
     const { calls, trial } = trials(2.5);
-    spotEquineTakeoff(request([{ from: 7.4, to: 7.6, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter");
+    requireArchetypeFixture(spotEquineTakeoff(request([{ from: 7.4, to: 7.6, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter"));
     assert.deepEqual(calls.slice(0, 2), [undefined, flownEquineJump(STRIDES, CANDIDATE, EQUINE_JUMP_LONGEST)]);
   });
 
   test("keeps the unheld flight when the body already clears", (): void => {
     const { trial } = trials(2.5);
-    const spot = spotEquineTakeoff(request([{ from: 7.4, to: 7.6, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter");
+    const spot: IEquineJumpSpot | undefined = requireArchetypeFixture(
+      spotEquineTakeoff(request([{ from: 7.4, to: 7.6, top: 0.5 }]), PLAN, trial, CANDIDATE, "canter"),
+    );
     assert.ok(spot !== undefined);
     assert.ok(Math.abs(spot.seconds - 0.1) < 1e-9);
     assert.ok(Math.abs(spot.flight.hold.duration) < 1e-9);
@@ -138,9 +152,9 @@ describe("spotEquineTakeoff", (): void => {
   test("chooses a flight no longer than the unadjusted takeoff's when the body must rise", (): void => {
     const { trial } = trials(1);
     const rail: IEquineObstacleObstacle[] = [{ from: 7.4, to: 7.6, top: 1 }];
-    const spot = spotEquineTakeoff(request(rail), PLAN, trial, CANDIDATE, "canter");
+    const spot: IEquineJumpSpot | undefined = requireArchetypeFixture(spotEquineTakeoff(request(rail), PLAN, trial, CANDIDATE, "canter"));
     const nominal: IEquineJumpFlight = flownEquineJump(STRIDES, CANDIDATE, EQUINE_JUMP_LONGEST);
-    const unflown: IEquineJumpTrial = trial([], undefined);
+    const unflown: IEquineJumpTrial = requireArchetypeFixture(trial([], undefined));
     const unadjusted = leastEquineFlight(request(rail), PLAN, unflown, CANDIDATE, unflown.sample(nominal.hold.start + nominal.hold.duration / 2), unflown.centre, undefined, 0);
     assert.ok(spot !== undefined && unadjusted !== undefined);
     assert.ok(spot.seconds > 0.1);

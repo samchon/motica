@@ -1,4 +1,4 @@
-import { nclose, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -7,7 +7,6 @@ import type {
 } from "@automovie/interface";
 
 import { createInteriorAcousticTestInputs } from "../test/engine/audio/createInteriorAcousticTestInputs";
-import { failureType } from "../test/archetypes/failureType";
 import { applyInteriorAcousticResponse } from "./applyInteriorAcousticResponse";
 import { deriveInteriorAcousticResponse } from "./deriveInteriorAcousticResponse";
 
@@ -31,21 +30,30 @@ describe("deriveInteriorAcousticResponse", (): void => {
     });
 
     const dry: Float32Array = Float32Array.from([1, 0]);
+    const retained = applyInteriorAcousticResponse({
+      samples: dry,
+      channels: 1,
+      sampleRate: 100,
+      response: unresolved,
+    });
+    assert.equal(unresolved.success, false);
+    assert.equal(unresolved.value.type, "unsupported");
+    assert.equal(retained.success, false);
+    assert.deepEqual(retained.errors, unresolved.errors);
+    assert.deepEqual(retained.value, dry);
 
+    function refuses(
+      read: () => ReturnType<typeof deriveInteriorAcousticResponse>,
+      path: string,
+      reason: string,
+    ): boolean {
+      const result: ReturnType<typeof deriveInteriorAcousticResponse> = read();
+      return !result.success && result.value.type === "not-run" &&
+        result.errors.some((error): boolean => error.path === path && error.reason.includes(reason));
+    }
     assert.deepEqual({
-        unavailable: throwsError(
-          (): ReturnType<
-            typeof applyInteriorAcousticResponse
-          > =>
-            applyInteriorAcousticResponse({
-              samples: dry,
-              channels: 1,
-              sampleRate: 100,
-              response: unresolved,
-            }),
-          "unsupported",
-        ),
-        revision: throwsError(
+        unavailable: !retained.success,
+        revision: refuses(
           (): ReturnType<
             typeof deriveInteriorAcousticResponse
           > =>
@@ -57,7 +65,7 @@ describe("deriveInteriorAcousticResponse", (): void => {
               request: request(),
               profile,
             }),
-          "revision",
+          "$input.request.inputRevision", "revision",
         ),
       }, { unavailable: true, revision: true }, "unavailable response and mismatched revisions are refused");
 
@@ -80,23 +88,29 @@ describe("deriveInteriorAcousticResponse", (): void => {
       });
     }
 
+    function failureType(response: ReturnType<typeof derive>): "unsupported" | "not-run" | undefined {
+      if (response.success) return undefined;
+      assert.ok(response.errors.length > 0);
+      return response.value.type;
+    }
+
     assert.deepEqual({
-        badRevision: throwsError(
+        badRevision: refuses(
           (): ReturnType<typeof derive> =>
             derive({
               inputRevision: "not-a-digest" as string,
             }),
-          "SHA-256",
+          "$input.inputRevision", "SHA-256",
         ),
         otherOutdoorEndpoint:
           failureType(
             derive({ sourceSpace: null, listenerSpace: "room-a", request: null }),
           ) === "unsupported",
         missingAnalysis: failureType(derive({ request: null })) === "not-run",
-        subjectMismatch: throwsError(
+        subjectMismatch: refuses(
           (): ReturnType<typeof derive> =>
             derive({ request: { ...request(), subject: "room-b" } }),
-          "does not match source space",
+          "$input.request.subject", "does not match source space",
         ),
         missingSource:
           failureType(derive({ request: { ...request(), sources: [] } })) ===
@@ -104,7 +118,7 @@ describe("deriveInteriorAcousticResponse", (): void => {
         missingReceiver:
           failureType(derive({ request: { ...request(), receivers: [] } })) ===
           "unsupported",
-        coincident: throwsError(
+        coincident: refuses(
           (): ReturnType<typeof derive> =>
             derive({
               request: {
@@ -112,7 +126,7 @@ describe("deriveInteriorAcousticResponse", (): void => {
                 receivers: [{ id: "listener", position: { x: 0, y: 0, z: 0 } }],
               },
             }),
-          "inverse square law has no value",
+          "$input.request.receivers[0].position", "inverse square law has no value",
         ),
         noPartition:
           failureType(
@@ -162,16 +176,16 @@ describe("deriveInteriorAcousticResponse", (): void => {
     });
 
     assert.deepEqual({
-        sameStatus: same.success ? "available" : same.type,
-        samePath: same.success ? same.path : null,
-        reverberation: same.success
-          ? nclose(same.reverberationTimeSeconds!, 0.322)
+        sameStatus: same.success ? "available" : same.value.type,
+        samePath: same.success ? same.value.path : null,
+        reverberation: same.value.type === "available"
+          ? nclose(same.value.reverberationTimeSeconds!, 0.322)
           : false,
-        ratio: same.success && same.directToDiffuseRatio! > 0,
-        acrossStatus: across.success ? "available" : across.type,
-        acrossPath: across.success ? across.path : null,
-        transmission: across.success
-          ? nclose(across.transmissionGain!, 0.1)
+        ratio: same.value.type === "available" && same.value.directToDiffuseRatio! > 0,
+        acrossStatus: across.success ? "available" : across.value.type,
+        acrossPath: across.success ? across.value.path : null,
+        transmission: across.value.type === "available"
+          ? nclose(across.value.transmissionGain!, 0.1)
           : false,
       }, {
         sameStatus: "available",
@@ -223,12 +237,12 @@ describe("deriveInteriorAcousticResponse", (): void => {
     });
 
     assert.deepEqual({
-        outdoor: outdoor.success ? outdoor.path : null,
+        outdoor: outdoor.success ? outdoor.value.path : null,
         unresolved:
-          !unresolved.success && unresolved.type === "unsupported"
-            ? unresolved.path
+          !unresolved.success && unresolved.value.type === "unsupported"
+            ? unresolved.value.path
             : "wrong",
-        adopted: adopted.success ? "available" : adopted.type,
+        adopted: adopted.success ? "available" : adopted.value.type,
       }, { outdoor: "outdoor", unresolved: null, adopted: "not-run" }, "outdoor, unresolved, and adopted-byte paths stay distinct");
 
     const gap: ReturnType<
@@ -241,6 +255,6 @@ describe("deriveInteriorAcousticResponse", (): void => {
       profile,
     });
 
-    assert.deepEqual(gap.success ? "available" : gap.type, "unsupported", "a room without a bounded diffuse result remains unsupported");
+    assert.deepEqual(gap.success ? "available" : gap.value.type, "unsupported", "a room without a bounded diffuse result remains unsupported");
   });
 });

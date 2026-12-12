@@ -5,15 +5,18 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+
 import { humanFrameForward } from "../floor-support/crawl/humanFrameForward";
 import { prepareHumanFootPivotPlacement } from "../foot-support/prepareHumanFootPivotPlacement";
 import type { IPlacedSprintStartBlocks } from "./IPlacedSprintStartBlocks";
@@ -22,30 +25,38 @@ import { SPRINT_BLOCK_LATERAL_FRACTION } from "./SPRINT_BLOCK_LATERAL_FRACTION";
 import type { SprintBlockPlateId } from "./SprintBlockPlateId";
 import type { SprintBlockPlatesEntry } from "./SprintBlockPlatesEntry";
 import type { SprintBlocksContext } from "./SprintBlocksContext";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Read and admit the two placed block faces and the chosen lead foot. */
 export function sprintStartBlocks(
   context: Pick<IAutoMovieMotionHumanActionContext, SprintBlocksContext>,
   subject: string,
   preferred: AutoMovieHumanSide | undefined,
-): IPlacedSprintStartBlocks {
-  const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
-  const placed: IAutoMovieRigidTransform = read.frame(context.offset);
-  function refuse(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult<IPlacedSprintStartBlocks, IAutoMovieMotionError, null> {
+  const block: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!block.success) return block;
+  const read: IAutoMovieMotionHumanPropReader = block.value;
+  const frame: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> = readHumanValidation(
+    context, (): IAutoMovieRigidTransform => read.frame(context.offset),
+  );
+  if (!frame.success) return frame;
+  const placed: IAutoMovieRigidTransform = frame.value;
+  function refuse(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "on",
       value: subject,
       reason,
       fix: "place a starting block with its front and rear pedals facing up the runner's lane",
-    });
+    }, context.offset);
   }
   const ahead: IAutoMovieVector3 = humanFrameForward(context.entry.posture.yaw);
   const across: IAutoMovieVector3 = AutoMovieEngineVector3.cross(
     { x: 0, y: 1, z: 0 },
     ahead,
   );
-  function plate(id: SprintBlockPlateId): ISprintBlockPlate {
+  function plate(id: SprintBlockPlateId): IAutoMovieResult<ISprintBlockPlate, IAutoMovieMotionError, null> {
     const affordance: IAutoMovieAffordance | undefined =
       read.prop.affordances?.find(
         (item: IAutoMovieAffordance): boolean => item.id === id,
@@ -87,7 +98,7 @@ export function sprintStartBlocks(
     );
     const down: IAutoMovieVector3 =
       slope.y < 0 ? slope : AutoMovieEngineVector3.scale(slope, -1);
-    return {
+    return { success: true, value: {
       point: AutoMovieEngineVector3.add(
         AutoMovieEngineVector3.add(
           placed.position,
@@ -100,11 +111,15 @@ export function sprintStartBlocks(
       ),
       yaw: (Math.atan2(up.x, up.z) * 180) / Math.PI,
       pitch: (-Math.atan2(Math.hypot(up.x, up.z), up.y) * 180) / Math.PI,
-    };
+    } };
   }
+  const fore: ReturnType<typeof plate> = plate("front");
+  if (!fore.success) return fore;
+  const back: ReturnType<typeof plate> = plate("rear");
+  if (!back.success) return back;
   const plates: Record<SprintBlockPlatesEntry, ISprintBlockPlate> = {
-    front: plate("front"),
-    rear: plate("rear"),
+    front: fore.value,
+    rear: back.value,
   };
 
   // The front plate sits ahead of the rear one and to one side of the
@@ -123,14 +138,14 @@ export function sprintStartBlocks(
     );
   const front: AutoMovieHumanSide = lateral > 0 ? "left" : "right";
   if (preferred !== undefined && preferred !== front)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "front",
       value: preferred,
       reason: `the placed front plate is on the runner's ${front}`,
       feasible: { kind: "alternatives", values: [front] },
       fix: `set front to ${front} for this block placement`,
-    });
+    }, context.offset);
   function foot(
     side: AutoMovieHumanSide,
   ): IAutoMovieMotionHumanFoot.IPlacement {
@@ -140,5 +155,5 @@ export function sprintStartBlocks(
       socket: "ball",
     })(on.point, on.yaw, on.pitch);
   }
-  return { front, feet: { left: foot("left"), right: foot("right") } };
+  return { success: true, value: { front, feet: { left: foot("left"), right: foot("right") } } };
 }

@@ -56,7 +56,7 @@ describe("metachronal", () => {
     assert.ok(metachronal({ ...WAVE, opposition: 0.999 }).success);
     const refused: AutoMovieMotionCrab.IResult = metachronal({ ...WAVE, opposition: 1 });
     assert.ok(!refused.success);
-    assert.equal(refused.axis, "opposition");
+    assert.equal(refused.errors[0]?.axis, "opposition");
   });
 });
 

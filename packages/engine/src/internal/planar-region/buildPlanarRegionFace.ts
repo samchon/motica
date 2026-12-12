@@ -1,7 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMoviePlanarRegion,
-  IAutoMovieRegionTriangulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { triangulateRegion } from "./triangulateRegion";
@@ -9,12 +10,14 @@ import { triangulateRegion } from "./triangulateRegion";
 /** A flat face mesh of a region in its XY plane, facing +Z, UVs in metres. */
 export function buildPlanarRegionFace(
   props: IAutoMoviePlanarRegion,
-): IAutoMovieMesh {
-  const region: IAutoMovieRegionTriangulation = triangulateRegion(
+): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
+  const triangulated = triangulateRegion(
     props.outer,
     props.holes ?? [],
     "polygon",
   );
+  if (!triangulated.success) return triangulated;
+  const region = triangulated.value;
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -24,10 +27,7 @@ export function buildPlanarRegionFace(
     uvs.push(point.x, point.y);
   }
   return {
-    positions,
-    normals,
-    uvs,
-    indices: region.triangles,
-    skin: null,
+    success: true,
+    value: { positions, normals, uvs, indices: region.triangles, skin: null },
   };
 }

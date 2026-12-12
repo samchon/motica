@@ -15,7 +15,12 @@ export interface IAutoMovieMotionFrameTargetRing {
   /** The ring's centre, +Y its axis. */
   of: IAutoMovieMotionFrameTarget;
 
-  /** The share round the ring from `of`'s +X toward its +Z, 0 to 1. */
+  /**
+   * The share round the ring from `of`'s +X toward its +Z, 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   share: number;
 
   /**

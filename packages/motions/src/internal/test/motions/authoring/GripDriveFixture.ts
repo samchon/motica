@@ -6,6 +6,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
@@ -15,6 +17,8 @@ import type {
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 
+import { readHumanObjectArticulation } from "../../../object-articulation/readHumanObjectArticulation";
+import { requireArchetypeFixture } from "../../requireArchetypeFixture";
 import { GripGeometryFixture } from "./GripGeometryFixture";
 
 /** Articulated props and a live hinge reader for the grip drive tests. */
@@ -177,19 +181,23 @@ export namespace GripDriveFixture {
     prop: IAutoMovieMotionHumanProp,
     travel: (t: number) => number,
   ): IAutoMovieMotionHumanActionContext {
-    const place = AutoMovieEngineRigidTransform.prepareCompose(prop.frame);
+    const place: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> = AutoMovieEngineRigidTransform.prepareCompose(prop.frame);
     const reader: IAutoMovieMotionHumanPropReader = {
       prop,
       frame: (): IAutoMovieRigidTransform => prop.frame,
       state: (t: number): Readonly<Record<string, number>> => ({
         hinge: travel(t),
       }),
-      prepareSite: (id: string) => (t: number): IAutoMovieRigidTransform => {
-        const site: IAutoMovieAffordance = prop.articulate!({ hinge: travel(t) }).affordances.find((a) => a.id === id)!;
-        return place({
+      prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+        (t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> => {
+        const posed: IAutoMovieMotionHumanProp.IPosed = requireArchetypeFixture(
+          readHumanObjectArticulation(prop, { hinge: travel(t) }),
+        );
+        const site: IAutoMovieAffordance = posed.affordances.find((a: IAutoMovieAffordance): boolean => a.id === id)!;
+        return { success: true, value: place({
           position: site.frame.translation,
           rotation: site.frame.rotation,
-        });
+        }) };
       },
     };
     return {

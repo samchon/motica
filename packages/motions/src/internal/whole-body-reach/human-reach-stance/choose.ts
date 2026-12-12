@@ -1,14 +1,14 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { turned as pickUpAdjustTurned } from "../../pickup/pick-up-adjust/turned";
 import type { IStance as IPickUpPostureStance } from "../../pickup/pick-up-posture/IStance";
 import { lowered as pickUpPostureLowered } from "../../pickup/pick-up-posture/lowered";
 import { pickUpAdjustStepped } from "../../pickup/pickUpAdjustStepped";
-import { prepareAttemptHumanTouchStance } from "../../touch-placement/prepareAttemptHumanTouchStance";
 import type { IChoice as IHumanReachStanceChoice } from "./IChoice";
 import type { IChosen as IHumanReachStanceChosen } from "./IChosen";
 import type { ITested as IHumanReachStanceTested } from "./ITested";
@@ -35,23 +35,25 @@ export function choose<Result>(
   context: IAutoMovieMotionHumanActionContext<object>,
   side: AutoMovieHumanSide,
   choice: IHumanReachStanceChoice<Result>,
-): IHumanReachStanceChosen<Result> {
+): IAutoMovieResult<IHumanReachStanceChosen<Result>, IAutoMovieMotionError, null> {
   const { entry }: IHumanReachStanceChoice<Result> = choice;
   if (choice.reaches(entry.result))
-    return { stance: null, tested: entry.result, before: entry.result };
+    return { success: true, value: { stance: null, tested: entry.result, before: entry.result } };
   const standing: boolean = context.entry.base.kind === "standing";
   let base: IHumanReachStanceTested<Result> = entry;
+  let warnings: readonly IAutoMovieMotionError[] | undefined;
   for (const reach of choice.nearer) {
-    function lowering(grip: IAutoMovieVector3): IPickUpPostureStance {
-      return pickUpPostureLowered(context, side, grip, reach);
+    const lowered: ReturnType<typeof pickUpPostureLowered> =
+      pickUpPostureLowered(context, side, choice.lower, reach);
+    if (!lowered.success) {
+      if (standing && lowered.errors.every((error: IAutoMovieMotionError): boolean => error.kind === "reach")) break;
+      return lowered;
     }
-    const tried: IPickUpPostureStance | null = standing
-      ? (prepareAttemptHumanTouchStance(lowering)(choice.lower) ?? null)
-      : lowering(choice.lower);
-    if (tried === null) break;
+    const tried: IPickUpPostureStance = lowered.value;
+    warnings = lowered.warnings;
     const result: Result = choice.probe(tried, base.result);
     if (choice.reaches(result))
-      return { stance: tried, tested: result, before: result };
+      return admitted(tried, result, result);
     base = { stance: tried, result };
   }
   const turned: IPickUpPostureStance = pickUpAdjustTurned(
@@ -62,14 +64,26 @@ export function choose<Result>(
   );
   const result: Result = choice.probe(turned, base.result);
   if (choice.reaches(result) || !standing)
-    return { stance: turned, tested: result, before: result };
-  const stepped = pickUpAdjustStepped(
+    return admitted(turned, result, result);
+  const stepped: ReturnType<typeof pickUpAdjustStepped> = pickUpAdjustStepped(
     context,
     side,
     choice.toward(result),
     turned,
   );
   return stepped === null
-    ? { stance: turned, tested: result, before: result }
-    : { stance: stepped, tested: undefined, before: result };
+    ? admitted(turned, result, result)
+    : admitted(stepped, undefined, result);
+
+  function admitted(
+    stance: IPickUpPostureStance,
+    tested: Result | undefined,
+    before: Result,
+  ): IAutoMovieResult.ISuccess<IHumanReachStanceChosen<Result>, IAutoMovieMotionError> {
+    return {
+      success: true,
+      value: { stance, tested, before },
+      ...(warnings === undefined ? {} : { warnings }),
+    };
+  }
 }

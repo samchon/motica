@@ -12,7 +12,8 @@ import type {
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { prepareQuadrupedRestFloor } from "../quadruped-footing/prepareQuadrupedRestFloor";
+import { skinnedArchetypePart } from "../model-assembly/skinnedArchetypePart";
+import { preparePoseQuadrupedRestFloor } from "../quadruped-footing/preparePoseQuadrupedRestFloor";
 
 /**
  * An equid's body between two posed models of it at their placements, read in
@@ -39,13 +40,8 @@ export function prepareEquineBlend<Id extends string, D extends string>(
   share: number,
 ) => AutoMovieArchetype<Id, D> {
   // Each part's floor reader, at the part's place, over the second model's cells.
-  const floors: readonly ((transform: IAutoMovieTransform | null) => number)[] =
-    to.parts.map(
-      (
-        part: IAutoMovieModelPart,
-      ): ((transform: IAutoMovieTransform | null) => number) =>
-        prepareQuadrupedRestFloor(part, to.convexCells),
-    );
+  const floors: ReturnType<typeof preparePoseQuadrupedRestFloor> =
+    preparePoseQuadrupedRestFloor(to);
   return blend;
 
   function blend(
@@ -89,7 +85,9 @@ export function prepareEquineBlend<Id extends string, D extends string>(
     let parts: IAutoMovieModelPart[] = to.parts.map(
     (part: IAutoMovieModelPart, index: number): IAutoMovieModelPart => {
       const was: IAutoMovieModelPart | undefined = from.parts[index];
+      // A part skin stays where the model has it; its blended joint parts deform it.
       if (
+        skinnedArchetypePart(part) ||
         was?.transform === undefined ||
         was.transform === null ||
         part.transform === null
@@ -112,6 +110,7 @@ export function prepareEquineBlend<Id extends string, D extends string>(
         ? []
         : [
             floors[place]!(
+              part,
               AutoMovieArchetypeFrame.compose(toPlacement, part.transform),
             ),
           ],
@@ -127,7 +126,7 @@ export function prepareEquineBlend<Id extends string, D extends string>(
     );
     parts = parts.map(
     (part: IAutoMovieModelPart): IAutoMovieModelPart =>
-      part.transform === null
+      part.transform === null || skinnedArchetypePart(part)
         ? part
         : {
             ...part,

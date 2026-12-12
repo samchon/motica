@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3 as Point,
 } from "@automovie/interface";
 
@@ -8,7 +8,7 @@ import { AutoMovieEngineRigidTransform as R } from "../../math/AutoMovieEngineRi
 import { AutoMovieEngineVector3 as V } from "../../math/AutoMovieEngineVector3";
 import { AutoMovieEngineMotionChain } from "../../motion/AutoMovieEngineMotionChain";
 import type { IAutoMovieEngineMotionRetargetChains as Chains } from "../../motion/IAutoMovieEngineMotionRetargetChains";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { IDENTITY_FRAME } from "./IDENTITY_FRAME";
 import type { IRetargetChainSample as Sample } from "./IRetargetChainSample";
 import { refusal } from "./refusal";
@@ -18,8 +18,8 @@ import { worlds } from "./worlds";
 export function prepareRetargetChains(
   props: Chains.IProps,
 ):
-  | IAutoMovieMotionPreparationSuccess<Chains.IPrepared>
-  | IAutoMovieEngineRefusal<Chains.RefusalKind> {
+  | IAutoMovieResult.ISuccess<Chains.IPrepared, never>
+  | IKernelRefusal<Chains.RefusalKind> {
   const sourceParents = topology(props.source);
   const targetParents = topology(props.target);
   for (const [side, parents] of [

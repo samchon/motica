@@ -3,9 +3,11 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieEntity,
   IAutoMovieMotionEntityPlan,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanForceSustainedInput,
+  IAutoMovieMotionHumanLayer,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
@@ -14,10 +16,71 @@ import { AutoMovieMotionHumanChain } from "../../index";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { preparedCurve } from "../test/motions/preparedCurve";
 import { preparedMotion } from "../test/motions/preparedMotion";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { prepareHumanPlaybackState } from "./prepareHumanPlaybackState";
 
 describe("prepareHumanPlaybackState", () => {
+  test("retains independent layers and reports each conflicting anchor without replacing its original cues", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const layer: IAutoMovieMotionHumanLayer = {
+      name: "observer",
+      prepare: (): ReturnType<typeof preparedMotion.part> => preparedMotion.part(),
+    };
+    const state: IHumanPerformanceState = prepareHumanPlaybackState({
+      seed: "layer-collisions",
+      performers: [performer("solo", body, 0)],
+      composition: AutoMovieMotionHumanChain.subject("solo").play({
+        name: "idle",
+        params: {},
+        template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared =>
+          holdRoot(context),
+      }).node,
+      cues: { tape: [{ name: "beat", time: 0.5 }] },
+      layers: {
+        solo: [
+          { layer, anchor: "first", start: 0, end: 0.25 },
+          { layer, anchor: "first", start: 0.25, end: 0.5 },
+          { layer, anchor: "tape", start: 0.5, end: 0.75 },
+          { layer, anchor: "last", start: 0.75, end: 1 },
+        ],
+      },
+    });
+    assert.deepEqual(state.diagnostics?.map(({ axis, value, performer }: IAutoMovieMotionError): unknown[] =>
+      [axis, value, performer]), [["layers", "first", "solo"], ["layers", "tape", "solo"]]);
+    assert.equal(state.people[0]!.layers.length, 2);
+    assert.equal(state.layered[0]!.layers[0]!.cues?.at(-1)?.time, 0.25);
+    assert.equal(state.layered[0]!.layers[1]!.cues?.[0]?.time, 0.75);
+    assert.equal(state.cues.tape?.[0]?.name, "beat");
+  });
+
+  test("records a refused force once at its played onset across provisional and final reads", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const state: IHumanPerformanceState = prepareHumanPlaybackState({
+      seed: "refused-force",
+      performers: [performer("solo", body, 0)],
+      composition: AutoMovieMotionHumanChain.subject("solo").play({
+        name: "pull",
+        params: {},
+        template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => ({
+          ...holdRoot(context),
+          forces: [{
+            kind: "sustained",
+            subject: "absent",
+            at: "wristRight",
+            start: 0.25,
+            end: 0.75,
+            force: { x: 0, y: 0, z: 10 },
+          }],
+        }),
+      }).node,
+    });
+    assert.equal(state.forces.length, 0);
+    assert.equal(state.diagnostics?.length, 1);
+    assert.equal(state.diagnostics?.[0]?.axis, "forces[0].subject");
+    assert.equal(state.diagnostics?.[0]?.value, "absent");
+    assert.equal(state.diagnostics?.[0]?.location?.filmTime, 0.25);
+  });
+
   test("reconciles a cued entity and an exerted force in two state builds without replanning uncued entities or unaffected performers", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const counts = {
@@ -193,13 +256,8 @@ describe("prepareHumanPlaybackState", () => {
       },
     };
 
-    assert.throws(
-      () => prepareHumanPlaybackState(input),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "participant" &&
-        error.axis === "forces",
-    );
+    const state = prepareHumanPlaybackState(input);
+    assert.ok(state.diagnostics?.some(({ kind, axis }) => kind === "participant" && axis === "forces"));
   });
 
   test("takes one state build on the no-force, no-cue path", async () => {

@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { SCENE_FPS } from "@automovie/gallery";
 import type { IPlaygroundComposition } from "@automovie/gallery";
 import type { checkSceneTakes } from "@automovie/gallery/checks";
 
@@ -29,7 +28,7 @@ const SOURCES: readonly string[] = [
 ];
 
 /** Bump to recompute every take when what is stored changes. */
-const VERSION: string = "2";
+const VERSION: string = "3";
 
 /**
  * The entry modules of what a worker computes and stores. Their loaded closure
@@ -70,6 +69,22 @@ export namespace bakeCache {
   /** The folder of verified results, which CI keeps between runs. */
   export const RESULTS: string = path.join(DIRECTORY, "results");
 
+  /** Verdicts for completed scene checks outside the bake's take roster. */
+  export const SCENE_CHECKS: string = path.join(DIRECTORY, "scene-checks");
+
+  /**
+   * Bind the source tree before the runner loads its catalog and checks. The
+   * loaded modules will identify the actual cache keys, but a later file hash
+   * alone cannot tell if the parent loaded the previous version of a module.
+   */
+  export function prepareSourceLoadCheck(): () => void {
+    const selected: string = sourceLoadDigest();
+    return (): void => {
+      if (sourceLoadDigest() !== selected)
+        throw new Error("Gallery sources changed while verification loaded its inputs");
+    };
+  }
+
   /**
    * Hash the runtime, the source trees and the computation's loaded modules, in
    * a stable order. Installed packages are identified by the lockfile.
@@ -80,12 +95,8 @@ export namespace bakeCache {
     const files: Set<string> = new Set();
     for (const source of SOURCES) {
       const root: string = path.join(SITE, source);
-      if (fs.statSync(root).isDirectory()) {
-        for (const file of fs.readdirSync(root, { recursive: true })) {
-          const full: string = path.join(root, String(file));
-          if (fs.statSync(full).isFile()) files.add(full);
-        }
-      } else files.add(root);
+      if (fs.statSync(root).isDirectory()) tree(root, files);
+      else files.add(root);
     }
     for (const entry of ENTRIES)
       // Without the module graph the closure is unknown, so every package and
@@ -106,16 +117,18 @@ export namespace bakeCache {
    *
    * @param fingerprint What `fingerprint` returned.
    * @param composition What the take performs.
+   * @param fps The take's sampling rate.
    * @returns The hex key.
    */
   export function take(
     fingerprint: string,
     composition: IPlaygroundComposition,
+    fps: number,
   ): string {
     return crypto
       .createHash("sha256")
       .update(fingerprint)
-      .update(String(SCENE_FPS))
+      .update(String(fps))
       .update(JSON.stringify(composition))
       .digest("hex");
   }
@@ -141,6 +154,12 @@ export namespace bakeCache {
         ])
           tree(root, files);
     return digest(`checks\0${process.version}\0`, files);
+  }
+
+  /** Reject conclusions filed after a worker could have loaded different inputs. */
+  export function assertCurrent(sources: string, judges: string): void {
+    if (sources !== fingerprint() || judges !== checks())
+      throw new Error("Gallery sources changed after verification selected its inputs");
   }
 
   /**
@@ -187,6 +206,17 @@ export namespace bakeCache {
   }
 }
 
+/** A digest of the source inputs, independent of what Node has loaded. */
+function sourceLoadDigest(): string {
+  const files: Set<string> = new Set();
+  for (const source of [...SOURCES, "build", "src/baked", "src/motions"]) {
+    const root: string = path.join(SITE, source);
+    if (fs.statSync(root).isDirectory()) tree(root, files);
+    else files.add(root);
+  }
+  return digest("gallery-load\0", files);
+}
+
 /*
  * Add an entry's loaded closure, or report that the entry is not loaded. Node
  * records a cached module as a child of each later importer, so the walk from
@@ -211,12 +241,14 @@ function closure(entry: string, files: Set<string>): boolean {
   return true;
 }
 
-/* Add every file under a folder outside installed packages. */
+/* Add production files. Loaded test helpers still count through `closure`. */
 function tree(root: string, files: Set<string>): void {
   for (const file of fs.readdirSync(root, { recursive: true })) {
     const full: string = path.join(root, String(file));
     if (
       !full.includes(`${path.sep}node_modules${path.sep}`) &&
+      !full.includes(`${path.sep}internal${path.sep}test${path.sep}`) &&
+      !/\.test\.tsx?$/u.test(full) &&
       fs.statSync(full).isFile()
     )
       files.add(full);

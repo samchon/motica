@@ -1,25 +1,27 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionBandEdge,
   IAutoMovieConstructionPortField,
-  IAutoMovieResult,
+  IAutoMovieConstructionSkinCut,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import { periodicConstructionPortField } from "../construction-port/periodicConstructionPortField";
 import { invertConstructionRailPhase } from "../solid-construction/invertConstructionRailPhase";
-import type { ICarriedConstructionSplitEdgeEdgeResult } from "./ICarriedConstructionSplitEdgeEdgeResult";
 import { carrySurfaceConstructionSplitEdge } from "./carrySurfaceConstructionSplitEdge";
 
 export function carriedConstructionSplitEdge(
   strip: IAutoMovieSolidSurface,
   length: number,
   child: IAutoMovieSolidSurface,
-  rail: (psi: number) => [number, number, number],
+  rail: IAutoMovieConstructionSkinCut.ICut["at"],
   childPhases: readonly number[],
-  start?: (clock: number) => IAutoMovieConstructionBandEdge.ILoopJet,
-): IAutoMovieResult<IAutoMovieConstructionBandEdge> {
+  start?: IAutoMovieConstructionBandEdge.Loop,
+): IAutoMovieResult<IAutoMovieConstructionBandEdge, IAutoMovieGeometryError, null> {
   const n: number = childPhases.length;
   const turn: number = 2 * Math.PI;
   const sense: number = Math.sign(childPhases[n - 1]! - childPhases[0]!);
@@ -34,23 +36,20 @@ export function carriedConstructionSplitEdge(
       (sense > 0 ? 1 + delta.slopes[0] > 0 : 1 - delta.slopes[1] > 0)
     )
   )
-    return {
-      success: false,
-      reason:
-        "the child's phase between the band's columns does not advance with its clock",
-    };
-
-  /** Read the child's phase at a band clock with two derivatives. */
-  function phase(c: number): [number, number, number] {
-    const [x, x1, x2]: [number, number, number] = delta.at(c);
-    return [sense * c + x, sense + x1, x2];
-  }
+    return refuseGeometry("construction", "the child's phase between the band's columns does not advance with its clock");
 
   /** Read the child's rail point at a band clock with two derivatives. */
-  function edge(c: number): ICarriedConstructionSplitEdgeEdgeResult {
-    const [chi, chi1, chi2]: [number, number, number] = phase(c);
-    const [r, r1, r2]: [number, number, number] = rail(chi);
-    const j: IAutoMovieSolidSurface.IJet = child.jet(r, chi);
+  function edge(c: number): ReturnType<IAutoMovieConstructionBandEdge.Loop> {
+    const [phaseCorrection, correctionFirst, correctionSecond] = delta.at(c);
+    const chi: number = sense * c + phaseCorrection;
+    const chi1: number = sense + correctionFirst;
+    const chi2: number = correctionSecond;
+    const root = rail(chi);
+    if (!root.success) return root;
+    const { station: r, first: r1, second: r2 } = root.value;
+    const sampled = child.jet(r, chi);
+    if (!sampled.success) return sampled;
+    const j: IAutoMovieSolidSurface.IJet = sampled.value;
     const along: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.combine([
       [r1, j.u],
       [1, j.v],
@@ -61,23 +60,27 @@ export function carriedConstructionSplitEdge(
       [1, j.vv],
       [r2, j.u],
     ]);
-    return {
-      p: [j.p[0], j.p[1], j.p[2]],
+    return { ...sampled, value: {
+      p: j.p,
       d1: AutoMovieEngineSolidVector.combine([[chi1, along]]),
       d2: AutoMovieEngineSolidVector.combine([
         [chi1 * chi1, bend],
         [chi2, along],
       ]),
-    };
+    } };
+  }
+  function phaseValue(c: number): number {
+    return sense * c + delta.at(c)[0];
   }
   const value: IAutoMovieConstructionBandEdge = {
     surface: carrySurfaceConstructionSplitEdge(strip, length, edge, start),
-    rail: (c: number): [number, number] => {
-      const chi: number = phase(c)[0];
-      return [rail(chi)[0], chi];
+    rail(c: number): ReturnType<IAutoMovieConstructionBandEdge["rail"]> {
+      const chi: number = phaseValue(c);
+      const root = rail(chi);
+      return root.success ? { ...root, value: { u: root.value.station, v: chi } } : root;
     },
     clock: (target: number): number =>
-      invertConstructionRailPhase(phase, sense, turn, target),
+      invertConstructionRailPhase(phaseValue, sense, turn, target),
   };
   return { success: true, value };
 }

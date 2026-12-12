@@ -4,15 +4,28 @@
  * first saved Y endpoint.
  */
 export interface IAutoMovieRecoveryDimensionScales {
-  /** Finite X factor in [0.25, 4], applied about the supplied X origin. */
+  /**
+   * Finite X factor in [0.25, 4], applied about the supplied X origin.
+   *
+   * @minimum 0.25
+   * @maximum 4
+   */
   widthScale: number;
 
-  /** Finite Z factor in [0.25, 4], applied about the supplied Z origin. */
+  /**
+   * Finite Z factor in [0.25, 4], applied about the supplied Z origin.
+   *
+   * @minimum 0.25
+   * @maximum 4
+   */
   depthScale: number;
 
   /**
    * Finite Y factor in [0.25, 4], applied about the lower endpoint of the first
    * saved span.
+   *
+   * @minimum 0.25
+   * @maximum 4
    */
   heightScale: number;
 }

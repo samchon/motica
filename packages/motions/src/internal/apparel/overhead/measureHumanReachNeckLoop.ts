@@ -1,11 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPlaceOverHead,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../../human-reaction/balance/humanTimingSeconds";
+import { HUMAN_TIMING_PAUSES } from "../../authored-motion-timing/HUMAN_TIMING_PAUSES";
 import { humanTimingTransport } from "../../partner-contact/humanTimingTransport";
-import type { IHumanNeckLoopCourse as ILoopCourse } from "./IHumanNeckLoopCourse";
 import type { IHumanOverHeadMeasure } from "./IHumanOverHeadMeasure";
 import { prepareHumanNeckLoopCourse as course } from "./prepareHumanNeckLoopCourse";
 
@@ -13,9 +14,11 @@ import { prepareHumanNeckLoopCourse as course } from "./prepareHumanNeckLoopCour
 export function measureHumanReachNeckLoop(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanPlaceOverHead.IMeasure,
-): IHumanOverHeadMeasure {
-  const { path, lowering }: ILoopCourse = course(context, props);
+): IAutoMovieResult<IHumanOverHeadMeasure, IAutoMovieMotionError, null> {
+  const measured = course(context, props);
+  if (!measured.success) return measured;
+  const { path, lowering } = measured.value;
   const lifted: number = humanTimingTransport(path.lengths[0]!);
   const placed: number = lifted + humanTimingTransport(lowering);
-  return { lifted, placed, release: placed + humanTimingSeconds("brief") };
+  return { ...measured, value: { lifted, placed, release: placed + HUMAN_TIMING_PAUSES.brief } };
 }

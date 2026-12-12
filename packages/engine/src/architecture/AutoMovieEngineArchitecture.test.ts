@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nclose, throwsError } from "@automovie/config";
-import { IAutoMovieBuiltElement, IAutoMovieBuiltEnvironment, IAutoMovieBuiltOpening, type IAutoMovieBuiltPopulation, IAutoMovieConstraintViolation, type IAutoMovieDesignEvidence, type IAutoMovieDesignLifecycle, type IAutoMovieDesignLineage, type IAutoMovieDesignReference, type IAutoMovieDesignSubject, type IAutoMovieGeneratedAcquisition, type IAutoMovieInstanceSetDesign, type IAutoMovieMaterialAssembly, type IAutoMovieMaterialLayer, IAutoMovieValidation } from "@automovie/interface";
+import { IAutoMovieBuiltElement, IAutoMovieBuiltEnvironment, IAutoMovieBuiltOpening, type IAutoMovieBuiltPopulation, IAutoMovieConstraintViolation, type IAutoMovieDesignEvidence, type IAutoMovieDesignLifecycle, type IAutoMovieDesignLineage, type IAutoMovieDesignReference, type IAutoMovieDesignSubject, type IAutoMovieGeneratedAcquisition, type IAutoMovieInstanceSetDesign, type IAutoMovieMaterialAssembly, type IAutoMovieMaterialLayer, IAutoMovieConstraintValidation } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
@@ -597,13 +597,13 @@ describe("AutoMovieEngineArchitecture.validateBuiltEnvironment operating shear",
       operatingOpening("parent-opening", parent.id, Math.PI / 2),
       operatingOpening("child-opening", child.id, Math.PI / 4),
     ];
-    const combined: IAutoMovieValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
+    const combined: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
       {
         environment: source,
       },
     );
     assert.ok(combined.success === false &&
-        combined.violations.some(
+        combined.errors.some(
           (violation: IAutoMovieConstraintViolation): boolean =>
             violation.path === "$input.openings[1].operation.states" &&
             violation.expected.includes("combined operating states") &&
@@ -620,13 +620,13 @@ describe("AutoMovieEngineArchitecture.validateBuiltEnvironment operating shear",
     distant.elements[0]!.transform.translation.x = 1e12;
     distant.openings[0]!.operation!.state = "active";
     distant.openings[1]!.operation!.state = "active";
-    const distantResult: IAutoMovieValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
+    const distantResult: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
       {
         environment: distant,
       },
     );
     assert.ok(distantResult.success === false &&
-        distantResult.violations.some(
+        distantResult.errors.some(
           (violation: IAutoMovieConstraintViolation): boolean =>
             violation.path.endsWith(".transform") &&
             violation.expected.includes("contains shear"),
@@ -635,13 +635,13 @@ describe("AutoMovieEngineArchitecture.validateBuiltEnvironment operating shear",
     overflow.openings = [];
     overflow.elements[0]!.transform.scale.x = 1e200;
     overflow.elements[1]!.transform.scale.x = 1e200;
-    const overflowResult: IAutoMovieValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
+    const overflowResult: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateBuiltEnvironment(
       {
         environment: overflow,
       },
     );
     assert.ok(overflowResult.success === false &&
-        overflowResult.violations.some(
+        overflowResult.errors.some(
           (violation: IAutoMovieConstraintViolation): boolean =>
             violation.path === "$input.elements[1].transform" &&
             violation.expected.includes("contains shear"),
@@ -1628,13 +1628,13 @@ describe("AutoMovieEngineArchitecture.validateDesignReference", (): void => {
   ): string[] {
     const value: IAutoMovieDesignReference = observation();
     mutate(value);
-    const validation: IAutoMovieValidation =
+    const validation: IAutoMovieConstraintValidation =
       AutoMovieEngineArchitecture.validateDesignReference({
         reference: value,
       });
     return validation.success === true
       ? []
-      : validation.violations.map(
+      : validation.errors.map(
           (violation: IAutoMovieConstraintViolation): string => violation.path,
         );
   }
@@ -1710,7 +1710,7 @@ describe("AutoMovieEngineArchitecture.validateDesignReference", (): void => {
             acquisition: { ...generated(), reproducible: true, seed: 4211 },
             digest: STUDY_DIGEST,
           }).success, true, "a reproducible claim carrying its seed is accepted");
-        const decorated: IAutoMovieValidation = AutoMovieEngineArchitecture.validateGeneratedAcquisition(
+        const decorated: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateGeneratedAcquisition(
           {
             acquisition: { ...generated(), seed: 4211 },
             digest: STUDY_DIGEST,
@@ -1750,7 +1750,7 @@ describe("AutoMovieEngineArchitecture.validateDesignReference", (): void => {
               "range",
               "$input.seed",
             ), `${name} is refused rather than accepted as a replay handle`);
-          const irreproducible: IAutoMovieValidation = AutoMovieEngineArchitecture.validateGeneratedAcquisition(
+          const irreproducible: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateGeneratedAcquisition(
             {
               acquisition: { ...generated(), seed },
               digest: STUDY_DIGEST,
@@ -1885,7 +1885,7 @@ describe("AutoMovieEngineArchitecture.validateDesignReference", (): void => {
           ]): void => {
             const value: IAutoMovieDesignEvidence[] = evidence();
             mutate(value);
-            const validation: IAutoMovieValidation = AutoMovieEngineArchitecture.validateDesignEvidence({
+            const validation: IAutoMovieConstraintValidation = AutoMovieEngineArchitecture.validateDesignEvidence({
               references: [source],
               evidence: value,
             });
@@ -1897,7 +1897,7 @@ describe("AutoMovieEngineArchitecture.validateDesignReference", (): void => {
                     // The `success` comparison is restated only to narrow the union
                     // inside this closure.
                     validation.success === false &&
-                    validation.violations.some(
+                    validation.errors.some(
                       (violation: IAutoMovieConstraintViolation): boolean =>
                         violation.path === path,
                     ),
@@ -2276,7 +2276,7 @@ describe("AutoMovieEngineArchitecture.validateMaterialAssembly", (): void => {
   function judge(
     one: IAutoMovieMaterialAssembly,
     host?: { thickness: number },
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return AutoMovieEngineArchitecture.validateMaterialAssembly({
       assembly: one,
       host,
@@ -2336,6 +2336,7 @@ describe("AutoMovieEngineArchitecture.validateMaterialAssembly", (): void => {
   test("validate layer, finish and host-dimension contradictions beside admitted neighbors", (): void => {
     assert.deepEqual(judge(twoLayer()), {
         success: true,
+        value: null,
       }, "the baseline stack carries no violation");
 
     assert.deepEqual(namedFacts([
@@ -2588,15 +2589,15 @@ describe("AutoMovieEngineArchitecture.validateMaterialAssembly", (): void => {
           );
         }
         function solitary(
-          one: IAutoMovieValidation,
+          one: IAutoMovieConstraintValidation,
           path: string,
           fragment: string,
         ): boolean {
           return (
             one.success === false &&
-            one.violations.length === 1 &&
-            one.violations[0]!.path === path &&
-            one.violations[0]!.expected.includes(fragment)
+            one.errors.length === 1 &&
+            one.errors[0]!.path === path &&
+            one.errors[0]!.expected.includes(fragment)
           );
         }
         assert.deepEqual(namedFacts([
@@ -2774,14 +2775,14 @@ describe("AutoMovieEngineArchitecture.validateMaterialAssembly", (): void => {
         [
           "zero",
           (): boolean => {
-            const judged: IAutoMovieValidation = judge(twoLayer(), {
+            const judged: IAutoMovieConstraintValidation = judge(twoLayer(), {
               thickness: 0,
             });
             return (
               hasViolation(judged, "range", "$input.layers") &&
               judged.success === false &&
-              judged.violations.length === 1 &&
-              judged.violations[0]!.expected.includes(
+              judged.errors.length === 1 &&
+              judged.errors[0]!.expected.includes(
                 "host thickness must be > 0",
               )
             );

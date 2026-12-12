@@ -8,11 +8,9 @@ import type {
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import type { AutoMovieArchetypeConvexCell } from "../../core/AutoMovieArchetypeConvexCell";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeMass } from "../../core/AutoMovieArchetypeMass";
 import type { IAutoMovieArchetypeProps } from "../../core/IAutoMovieArchetypeProps";
-import type { IAutoMovieArchetypeRecord } from "../../core/IAutoMovieArchetypeRecord";
 
 /**
  * Replace posed parts and, when supplied, every declared contact's frame.
@@ -22,9 +20,6 @@ import type { IAutoMovieArchetypeRecord } from "../../core/IAutoMovieArchetypeRe
  * @param parts Independently posed model parts.
  * @param frames Complete contact-frame bindings, or absent to preserve rest
  *   contacts without a material owner. A material site follows its posed part.
- * @param reshape The producer's record at a changed shape and the convex cells
- *   it generates, replacing the rest cells of the same part ids; absent for a
- *   pose that only moves parts.
  * @returns New props retaining the producer's closed contact id vocabulary.
  * @throws {RangeError} For incomplete or unknown contact-frame bindings.
  */
@@ -36,10 +31,6 @@ export function reposeArchetype<
   rest: IAutoMovieArchetypeProps<Id, Dimension, Physical>,
   parts: IAutoMovieModelPart[],
   frames?: readonly IAutoMovieTransform[],
-  reshape?: {
-    record: IAutoMovieArchetypeRecord;
-    cells: AutoMovieArchetypeConvexCell.Table;
-  },
 ): IAutoMovieArchetypeProps<Id, Dimension, Physical> {
   if (frames !== undefined && frames.length !== rest.affordances.length)
     throw new RangeError(
@@ -57,14 +48,7 @@ export function reposeArchetype<
           }),
         )
       : materialSites(rest, parts);
-  if (reshape === undefined) return { ...rest, parts, affordances };
-  return {
-    ...rest,
-    parts,
-    affordances,
-    record: reshape.record,
-    cells: new Map([...(rest.cells ?? new Map()), ...reshape.cells]),
-  };
+  return { ...rest, parts, affordances };
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAdmitBicubicAtlas, IAutoMovieBicubicAtlasGeometry } from "@automovie/interface";
+import type { IAutoMovieBicubicAtlasGeometry } from "@automovie/interface";
 
 import { admitBicubicAtlas } from "./admitBicubicAtlas";
 
@@ -21,8 +21,9 @@ const plane = (): IAutoMovieBicubicAtlasGeometry => ({
 
 describe("admitBicubicAtlas", () => {
   test("keeps a valid patch and lists only the controls it uses", () => {
-    const admitted: IAutoMovieAdmitBicubicAtlas.IResult = admitBicubicAtlas(plane());
-    assert.deepEqual(admitted, {
+    const admitted = admitBicubicAtlas(plane());
+    assert.ok(admitted.success);
+    assert.deepEqual(admitted.value, {
       patches: [0],
       controls: Array.from({ length: 16 }, (_: unknown, i: number): number => i),
       diagnostics: [],
@@ -39,9 +40,10 @@ describe("admitBicubicAtlas", () => {
       { id: "short", controlIds: [0, 1, 2] },
       { id: "bad", controlIds: [16, ...atlas.patches[0]!.controlIds.slice(1)] },
     );
-    const admitted: IAutoMovieAdmitBicubicAtlas.IResult = admitBicubicAtlas(atlas);
-    assert.deepEqual(admitted.patches, [0]);
-    assert.deepEqual(admitted.diagnostics, [
+    const admitted = admitBicubicAtlas(atlas);
+    assert.ok(!admitted.success);
+    assert.deepEqual(admitted.value?.patches, [0]);
+    assert.deepEqual(admitted.errors.map((finding) => finding.reason), [
       "Unrepresentable model-metre coefficient at controls[16]",
       "Omitted structurally invalid patch at patches[1]",
       "Omitted structurally invalid patch at patches[2]",
@@ -53,22 +55,31 @@ describe("admitBicubicAtlas", () => {
     const atlas: IAutoMovieBicubicAtlasGeometry = plane();
     atlas.boundaryAuthorities = [{ id: "seam", controlIds: [0, 1, 2, 17] }];
     atlas.boundaryBindings = [{ patch: "plane", side: 0, authority: "seam", normalFan: "fan", start: 0, end: 1 }];
-    const bound: IAutoMovieAdmitBicubicAtlas.IResult = admitBicubicAtlas(atlas);
-    assert.deepEqual(bound.boundaryAuthorities, atlas.boundaryAuthorities);
-    assert.equal(bound.boundaryBindings.length, 1);
-    assert.deepEqual(bound.controls, [...Array.from({ length: 16 }, (_: unknown, i: number): number => i), 17]);
+    const bound = admitBicubicAtlas(atlas);
+    assert.ok(bound.success);
+    assert.deepEqual(bound.value.boundaryAuthorities, atlas.boundaryAuthorities);
+    assert.equal(bound.value.boundaryBindings.length, 1);
+    assert.deepEqual(bound.value.controls, [...Array.from({ length: 16 }, (_: unknown, i: number): number => i), 17]);
     // A binding whose start equals its end omits its patch and leaves the authority unused.
     atlas.boundaryBindings = [{ ...atlas.boundaryBindings[0]!, end: 0 }];
-    const omitted: IAutoMovieAdmitBicubicAtlas.IResult = admitBicubicAtlas(atlas);
-    assert.deepEqual([omitted.patches, omitted.boundaryAuthorities, omitted.boundaryBindings], [[], [], []]);
-    assert.deepEqual(omitted.diagnostics, ["Omitted incident patch for invalid canonical boundary binding plane:0"]);
+    const omitted = admitBicubicAtlas(atlas);
+    assert.ok(!omitted.success);
+    assert.equal(omitted.value, null);
+    assert.deepEqual(omitted.errors.map((finding) => finding.reason), ["Omitted incident patch for invalid canonical boundary binding plane:0"]);
   });
 
   test("reports empty input and source-fit metadata", () => {
-    assert.deepEqual(admitBicubicAtlas({ ...plane(), patches: [] }).diagnostics, [
+    const empty = admitBicubicAtlas({ ...plane(), patches: [] });
+    assert.ok(!empty.success);
+    assert.equal(empty.value, null);
+    assert.deepEqual(empty.errors.map((finding) => finding.reason), [
       "No declared bicubic patches; empty generated geometry is incomplete and has no source fallback",
     ]);
-    const fit = (sourceFit: IAutoMovieBicubicAtlasGeometry["sourceFit"]): string[] => admitBicubicAtlas({ ...plane(), sourceFit }).diagnostics;
+    const fit = (sourceFit: IAutoMovieBicubicAtlasGeometry["sourceFit"]): string[] => {
+      const result = admitBicubicAtlas({ ...plane(), sourceFit });
+      assert.ok(result.success);
+      return result.warnings?.map((finding) => finding.reason) ?? [];
+    };
     assert.deepEqual(fit({ qualified: false, maximumResidual: 0.5, diagnostics: ["coarse"], unqualifiedPatches: ["plane"] }), [
       "source-fit: coarse",
       "source-fit unqualified; 1 affected patches remain display candidates",
@@ -79,7 +90,11 @@ describe("admitBicubicAtlas", () => {
   });
 
   test("refuses a blank domain and nonpositive or unrepresentable budgets", () => {
-    for (const patch of [{ topologyDomain: " " }, { tolerance: 0 }, { tolerance: 1e306 }, { maxCells: 0 }, { maxVertices: 2 }])
-      assert.throws(() => admitBicubicAtlas({ ...plane(), ...patch }), /positive tolerance representable in millimetres/);
+    for (const patch of [{ topologyDomain: " " }, { tolerance: 0 }, { tolerance: 1e306 }, { maxCells: 0 }, { maxVertices: 2 }]) {
+      const result = admitBicubicAtlas({ ...plane(), ...patch });
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.match(result.errors[0]!.reason, /positive tolerance representable in millimetres/);
+    }
   });
 });

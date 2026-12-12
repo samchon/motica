@@ -1,14 +1,8 @@
-import { HUMAN_ARM_FRAME_STEP } from "../kinematics/HUMAN_ARM_FRAME_STEP";
+import { AutoMovieEngineMath } from "@automovie/engine";
 
 /**
- * Close a retimed span on the next admission-frame duration. The new phase
- * grid can land nearer the path's true peak than the old grid did. Give it
- * one frame of time to resample without changing the speed limit.
- * Parameter required: The span demanded by the falling step ratio, in `t`.
- * Returns: The next strictly greater frame duration, in `t`.
+ * Round the measured continuous duration outward in seconds.
  */
 export function closeHumanArmPaceDuration(required: number): number {
-  return (
-    (Math.floor(required / HUMAN_ARM_FRAME_STEP) + 1) * HUMAN_ARM_FRAME_STEP
-  );
+  return AutoMovieEngineMath.adjacentFloat64(required, true);
 }

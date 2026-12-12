@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -8,12 +9,13 @@ import {
   AutoMovieEngineViewSectionField,
 } from "../index";
 import type {
-  IAutoMovieConstructionOutlineParameter,
   IAutoMovieResult,
+  IAutoMovieConstructionOutlineParameter,
   IAutoMovieViewJointedPath,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
   IAutoMovieViewSectionField,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -38,7 +40,9 @@ describe("view source admission", () => {
       top: 8,
     };
     const identity: IAutoMovieResult<
-      IAutoMovieConstructionOutlineParameter | undefined
+      IAutoMovieConstructionOutlineParameter | undefined,
+      IAutoMovieGeometryError,
+      null
     > = AutoMovieEngineViewParameter.prepare(undefined);
     check(
       "identity map at finite station",
@@ -48,7 +52,9 @@ describe("view source admission", () => {
         AutoMovieEngineViewParameter.contains(undefined, 4),
     );
     const copied: IAutoMovieResult<
-      IAutoMovieConstructionOutlineParameter | undefined
+      IAutoMovieConstructionOutlineParameter | undefined,
+      IAutoMovieGeometryError,
+      null
     > = AutoMovieEngineViewParameter.prepare(root);
     check(
       "copied root map and 9mm roundtrip",
@@ -92,7 +98,7 @@ describe("view source admission", () => {
       return Math.abs(x - y) <= 1e-12;
     }
 
-    const straight: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> =
+    const straight: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> =
       AutoMovieEngineViewJointedPath.prepare(
         [
           [0, 0, 0],
@@ -109,7 +115,7 @@ describe("view source admission", () => {
         straight.value.directions[0]![2] === 0,
     );
     for (const length of [Number.MIN_VALUE, Number.MAX_VALUE / 4]) {
-      const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> =
+      const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> =
         AutoMovieEngineViewJointedPath.prepare(
           [
             [0, 0, 0],
@@ -128,14 +134,14 @@ describe("view source admission", () => {
       [0, 0, 0],
       [Number.MAX_VALUE, Number.MAX_VALUE, 0],
     ] as const) {
-      const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> =
+      const path: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> =
         AutoMovieEngineViewJointedPath.prepare([[0, 0, 0], [...end]], []);
       check(
         "unrepresentable centre separation " + end,
-        !path.success && path.reason.includes("centres 0 and 1"),
+        !path.success && readGeometryFailureReason(path).includes("centres 0 and 1"),
       );
     }
-    const badTurn: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> =
+    const badTurn: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> =
       AutoMovieEngineViewJointedPath.prepare(
         [
           [0, 0, 0],
@@ -146,9 +152,9 @@ describe("view source admission", () => {
       );
     check(
       "straight centre still needs a nonnegative authored turn half length",
-      !badTurn.success && badTurn.reason.includes("at centre 1"),
+      !badTurn.success && readGeometryFailureReason(badTurn).includes("at centre 1"),
     );
-    const tooLong: IAutoMovieResult<IAutoMovieViewJointedPath.IPath> =
+    const tooLong: IAutoMovieResult<IAutoMovieViewJointedPath.IPath, IAutoMovieGeometryError, null> =
       AutoMovieEngineViewJointedPath.prepare(
         [
           [0, 0, 0],
@@ -160,7 +166,7 @@ describe("view source admission", () => {
       );
     check(
       "finite segments can overflow cumulative physical arclength",
-      !tooLong.success && tooLong.reason.includes("arclength"),
+      !tooLong.success && readGeometryFailureReason(tooLong).includes("arclength"),
     );
 
     assert.deepStrictEqual(problems, [], "finite View source admission");
@@ -184,7 +190,7 @@ describe("view source admission", () => {
     if (field.success)
       for (const phi of [0, -2 * Math.PI, 2 * Math.PI]) {
         const read: IAutoMovieViewSectionField.IRead =
-          AutoMovieEngineViewSectionField.read(field, phi);
+          AutoMovieEngineViewSectionField.read(field.value, phi);
         check(
           "periodic radius and its physical station derivatives " + phi,
           read.success &&
@@ -214,9 +220,9 @@ describe("view source admission", () => {
     check("finite natural line admitted", source.success);
     if (source.success) {
       const line: IAutoMovieViewOutline.IOutline = source.value;
-      const midpoint: IAutoMovieResult<IAutoMovieViewOutline.IReading> =
+      const midpoint: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> =
         AutoMovieEngineViewOutlineRead.at(line, 1);
-      const extension: IAutoMovieResult<IAutoMovieViewOutline.IReading> =
+      const extension: IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> =
         AutoMovieEngineViewOutlineRead.at(line, 3);
       check(
         "finite natural midpoint and first derivative",
@@ -244,8 +250,7 @@ describe("view source admission", () => {
     check(
       "overflowed natural coefficients are refused",
       !cubic.success &&
-        cubic.contract === "outline" &&
-        cubic.detail.includes("unrepresentable"),
+        cubic.errors.some((error) => error.contract === "outline" && error.reason.includes("unrepresentable")),
     );
     assert.deepStrictEqual(problems, [], "finite View source admission");
   });

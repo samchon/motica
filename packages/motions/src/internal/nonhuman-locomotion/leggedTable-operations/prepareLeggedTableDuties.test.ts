@@ -95,4 +95,23 @@ describe("prepareLeggedTableDuties", () => {
       assert.equal(duties.axis, "table.gaits.walk.rows[0].stances.fore");
     }
   });
+
+  test.each(["stance", "hindStance"] as const)(
+    "refuses %s in seconds when it exceeds the stride",
+    (field): void => {
+      const wrong = gait([{
+        speed: 0.15, stride: 0.4, deviation: 0, stance: 0.25, [field]: 0.625,
+      }]);
+      const duties = prepareLeggedTableDuties(reading({ walk: wrong }), "walk");
+      assert.ok(!duties.success);
+      assert.equal(duties.axis, `table.gaits.walk.rows[0].${field}`);
+      assert.equal(duties.value, 0.625);
+      assert.deepEqual(duties.feasible, {
+        kind: "range",
+        minimum: 0,
+        maximum: 0.4,
+        unit: "s",
+      });
+    },
+  );
 });

@@ -1,9 +1,10 @@
 import {
   AutoMovieEngineWind,
-  type IAutoMovieEngineRefusal,
+  type AutoMovieEnginePhysicalProp,
 } from "@automovie/engine";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
+import { bindPropResult } from "./bindPropResult";
 import { flutter } from "./flutter";
 
 /**
@@ -14,11 +15,13 @@ import { flutter } from "./flutter";
  */
 export function flutterInWind<Link extends string>(
   props: AutoMovieMotionProp.IWindFlutter<Link>,
-): AutoMovieMotionProp.IRootResult<Link> | IAutoMovieEngineRefusal<AutoMovieEngineWind.RefusalKind> {
+): AutoMovieMotionProp.IRootResult<Link, AutoMovieEnginePhysicalProp.RefusalKind | AutoMovieEngineWind.RefusalKind> {
   const { entity, motion, wind }: AutoMovieMotionProp.IWindFlutter<Link> = props;
   const field: ReturnType<typeof AutoMovieEngineWind.prepare> =
     AutoMovieEngineWind.prepare(wind);
-  return field.success
-    ? flutter({ entity, motion: { ...motion, wind: field.value.at } })
-    : field;
+  if (!field.success)
+    return bindPropResult(entity, "flutterInWind", { ...field, value: null }, motion.start, {
+        filmTime: motion.start, point: motion.from.position,
+      }, motion.from);
+  return flutter({ entity, motion: { ...motion, wind: field.value.at } });
 }

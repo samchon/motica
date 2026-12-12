@@ -2,13 +2,15 @@ import {
   IAutoMovieCastMember,
   IAutoMovieForgeEntry,
   IAutoMovieModel,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   type IAutoMovieForgedCast,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
 import { validateModel } from "../model-validation/validateModel";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
+import { appendNested } from "../validation-shared/appendNested";
+import { toValidation } from "../validation-shared/toValidation";
 import type { IDeclaredMember } from "./IDeclaredMember";
 
 /**
@@ -104,15 +106,12 @@ export function admitForgedCastEntries(
         entry.model.skeleton,
       );
 
-    const validated: IAutoMovieValidation = validateModel({
+    const validated: IAutoMovieConstraintValidation = validateModel({
       model: entry.model,
     });
-    if (validated.success === false)
-      for (const violation of validated.violations)
-        out.items.push({
-          ...violation,
-          path: violation.path.replace("$input", `${ep}.model`),
-        });
+    appendNested(out, validated, (path: string): string =>
+      path.replace("$input", `${ep}.model`),
+    );
   });
 
   members.forEach((member: IAutoMovieCastMember, i: number): void => {
@@ -125,9 +124,9 @@ export function admitForgedCastEntries(
       );
   });
 
-  if (out.items.length > 0) return { success: false, violations: out.items };
-
-  const models: Record<string, IAutoMovieModel> = Object.create(null);
-  for (const entry of entries) models[entry.node] = entry.model;
-  return { success: true, models };
+  return toValidation(out.items, (): Record<string, IAutoMovieModel> => {
+    const models: Record<string, IAutoMovieModel> = Object.create(null);
+    for (const entry of entries) models[entry.node] = entry.model;
+    return models;
+  });
 }

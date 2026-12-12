@@ -34,14 +34,13 @@ export namespace AutoMovieArchetypeLongTool {
    *   when applicable.
    * @param seed The seed that draws the saved dimensions and model, or
    *   undefined for the original defaults.
-   * @returns The selected prop in its original frame.
-   * @throws {AutoMovieArchetypeRefusal} When the model or a fixed parameter
-   *   lies outside its admitted recipe.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLongTool.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLongTool.Affordance,
     AutoMovieArchetypeLongTool.Dimension
   > {

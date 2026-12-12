@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { crate } from "./crate";
 import { drawScenicContainerConstruction } from "./drawScenicContainerConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function close(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-12, `${label}: ${actual} is not ${expected}`);
@@ -17,7 +18,7 @@ const RAIL: number = 0.1 * H;
 const WALL: number = 0.06 * D;
 
 function made() {
-  const { builder } = drawScenicContainerConstruction<"inside">("moldedCrate", {}, 1);
+  const { builder } = requireArchetypeFixture(drawScenicContainerConstruction<"inside">("moldedCrate", {}, 1));
   crate(builder, W, D, H);
   return builder.build(1);
 }

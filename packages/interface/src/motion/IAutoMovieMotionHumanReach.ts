@@ -59,6 +59,15 @@ import type { IAutoMovieSuperposeMinimumJerk } from "./IAutoMovieSuperposeMinimu
  * ankle. Its reach is its two segments laid straight.
  */
 export namespace IAutoMovieMotionHumanReach {
+  /** Body recourse and the arm prepared on it. */
+  export interface IPreparedArm {
+    /** Parts recruited to support the reach. */
+    base: readonly IAutoMovieMotionHumanPreparedPart[];
+
+    /** The reaching arm's tracks and contacts. */
+    part: IAutoMovieMotionHumanPreparedPart;
+  }
+
   /**
    * The elbow's or knee's bend: a named preset, a pole the joint bends toward,
    * or a rule that places the elbow for the hand goal.
@@ -209,6 +218,18 @@ export namespace IAutoMovieMotionHumanReach {
     /** The knee's bend; the side the entry pose bends to when absent. */
     knee?: IElbow;
     /**
+     * The knee's flexion at a knee or a shin goal, degrees from the thigh's
+     * line: the shank hangs from the knee at that angle, folding the side
+     * `knee` names, as a check or a held chamber raises the knee with the shin
+     * below it near a right angle. When absent, a knee goal folds the knee to
+     * its flexion range end, as a knee strike brings the heel to the buttock,
+     * and a shin goal lands the leg near its extension, flexed by the reach
+     * margin's least flexion (the defaults key `reach.margin`). Refused with
+     * `parameter` (axis `fold`) outside the knee's flexion range
+     * (`AutoMovieMotionHumanLimits`), or when no stage moves a knee or a shin.
+     */
+    fold?: number;
+    /**
      * Whether the root moves level toward the goal by the least shift that
      * brings the leg's effector onto it. The standing leg keeps its plant and
      * the trunk stays upright. `false` when absent.
@@ -273,6 +294,9 @@ export namespace IAutoMovieMotionHumanReach {
      * `strike.impactSpeed.arm`), 0.55 for a roundhouse kick (key
      * `strike.impactSpeed.leg`). The effector peaks at `speed / impact` before
      * `at`. When absent, the speed peaks at the contact.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     impact?: number;
     /**
@@ -289,9 +313,8 @@ export namespace IAutoMovieMotionHumanReach {
      */
     bend?: IElbow;
     /**
-     * The hand's or foot's attitude and the middle joint's bend at the wind-up.
-     * The strike moves both from there to the contact's. Both keep the
-     * contact's when absent.
+     * The effector's place and attitude and the middle joint's bend at the
+     * wind-up. The strike moves from that state to the contact state.
      */
     windup?: IWindup;
     /** The instant the strike starts. */
@@ -304,6 +327,13 @@ export namespace IAutoMovieMotionHumanReach {
 
   /** A strike's limb at its wind-up. */
   export interface IWindup {
+    /**
+     * The effector's contact point at the wind-up, read at the wind-up second.
+     * The delivery meets the named contact with its authored velocity along
+     * `through`. The existing line behind the contact is used when absent.
+     */
+    target?: IAutoMovieMotionFrameTarget;
+
     /**
      * The hand's (or foot's) world rotation from its rest at the wind-up, the
      * frame a goal's turn is in; the contact's attitude when absent.
@@ -359,6 +389,19 @@ export namespace IAutoMovieMotionHumanReach {
     /** The margin judged; the defaults key `reach.margin` when absent. */
     margin?: IAutoMovieMotionGoal.IMargin;
     /**
+     * How the goal that will reach the target meets it, as its own `align`
+     * states (`IAutoMovieMotionGoal.align`). With an alignment, a hand, held,
+     * worn or foot effector is judged where that goal lays the limb's end
+     * joint: the effector's surface on the target, the wrist or the ankle
+     * behind it as the target's frame turns the end segment, so a target the
+     * effector meets only turned toward the limb reads farther than its
+     * point. When absent, the effector's point is judged with the end segment
+     * free to turn toward the limb's root. A middle-joint effector (an elbow,
+     * a forearm, a knee or a shin) lays no end segment by the turn, so it is
+     * judged at its point either way.
+     */
+    align?: IAutoMovieMotionHumanEffectorGoal["align"];
+    /**
      * The prepared base beneath the limb, as `IArm.beneath`: a body a walk or
      * a run carries is measured from where it is then. The entry posture when
      * absent, or the carrier's under an overlay.
@@ -368,9 +411,16 @@ export namespace IAutoMovieMotionHumanReach {
 
   /** A target's distance from a limb's reach, before any posing. */
   export interface IMeasured {
-    /** The distance from the shoulder or hip to the target, metres. */
+    /**
+     * The distance from the shoulder or hip to the target, or, for an aligned
+     * end-joint effector (`IMeasure.align`), to the end joint its goal lays,
+     * metres.
+     */
     distance: number;
-    /** The limb's reach within its margin, metres. */
+    /**
+     * The limb's reach within its margin, metres: through the effector, or to
+     * the end joint for an aligned end-joint effector.
+     */
     reach: number;
     /** `reach - distance`, metres; negative beyond reach. */
     slack: number;
@@ -856,10 +906,19 @@ export namespace IAutoMovieMotionHumanReach {
 
   /** A vertical pump of a clasped hand about its target. */
   export interface IOpenPalmPump {
-    /** Whole cycles over the hold, at least 1. */
+    /**
+     * Whole cycles over the hold, at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
 
-    /** The pump's peak rise and fall about the target, metres; positive. */
+    /**
+     * The pump's peak rise and fall about the target, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     amplitude: number;
   }
 

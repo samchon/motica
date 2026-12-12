@@ -43,6 +43,10 @@ export interface IAutoMovieMotionHumanFloatBeside {
   /** Seconds the action lasts, the slide-off included, more than `transition`. */
   duration: number;
 
-  /** Seconds the slide off the saddle into the float takes, positive. */
+  /**
+   * Seconds the slide off the saddle into the float takes, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   transition: number;
 }

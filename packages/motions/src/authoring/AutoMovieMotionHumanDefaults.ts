@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanDefaultProvisional,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { defaultsNumber } from "../internal/defaults/defaultsNumber";
@@ -806,6 +805,35 @@ export namespace AutoMovieMotionHumanDefaults {
         "the trunk's pitch over the hands as they reach the floor before a handstand's kick-up",
       ),
     ),
+    entry("turn.headLead", 25, "degrees", {
+      type: "cited",
+      citation:
+        "Imai, Moore, Raphan and Cohen 2001, Exp Brain Res 136(1):1: in a turn the head's yaw leads the body's change of heading by up to about 25 degrees, and the trunk does not lead it",
+    }),
+    entry(
+      "dance.carriageShoulder",
+      50,
+      "degrees",
+      provisional(
+        "the shoulder flexion of a dancer's free arms carried rounded before the waist through a turn, measured by motion capture of turns on the spot",
+      ),
+    ),
+    entry(
+      "dance.carriageAbduction",
+      20,
+      "degrees",
+      provisional(
+        "the shoulder abduction of a dancer's free arms carried rounded before the waist through a turn, measured by motion capture of turns on the spot",
+      ),
+    ),
+    entry(
+      "dance.carriageElbow",
+      45,
+      "degrees",
+      provisional(
+        "the elbow flexion of a dancer's free arms carried rounded before the waist through a turn, measured by motion capture of turns on the spot",
+      ),
+    ),
     entry(
       "ride.leanShare",
       0.5,
@@ -953,12 +981,10 @@ export namespace AutoMovieMotionHumanDefaults {
    * @param context The occurrence's context, as `value` takes it.
    * @param props The key and, for a load-scaled entry, the load's mass.
    * @returns The number to use and the use to report.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `key`) for a key
-   *   whose value is not a number (`reach.recourse`).
    */
   export function number(
     context: IAutoMovieMotionHumanActionContext,
-    props: IAutoMovieMotionHumanDefault.IValue,
+    props: IAutoMovieMotionHumanDefault.INumericValue,
   ): IAutoMovieMotionHumanDefault.INumbered {
     return defaultsNumber(context, props);
   }
@@ -970,7 +996,7 @@ export namespace AutoMovieMotionHumanDefaults {
    * Use it when a law's motion is measured to differ from the shared default
    * (a sport's own catch timing, a heavy object's slower lift); a value the
    * scene decides belongs in the law's parameters instead. Call it first in
-   * the law's `plan` and pass the returned part beneath the commands that read
+   * the law's `plan` and pass the admitted part beneath the commands that read
    * the keys it overrides (`AutoMovieMotionHumanAuthoring.over`): every
    * `value` reading of an overridden key on that context returns the
    * override, and other contexts keep the entries. Add the returned part to
@@ -980,20 +1006,14 @@ export namespace AutoMovieMotionHumanDefaults {
    * @param props `overrides`, each a `key`, the `value` in that key's unit
    *   (its entry's `unit`), and a `citation` (author, year and table or
    *   figure) that must not be empty; each key at most once.
-   * @returns A part with no track, event, contact or claim; its `defaults`
-   *   hold one use per override, cited by its citation and marked
-   *   overridden.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on
-   *   `overrides[i].citation` when a citation is empty or blank (fix: cite the
-   *   study or measurement the overriding value comes from), and on
-   *   `overrides[i].key` when a key appears twice (fix: override each default
-   *   once).
+   * @returns The part with its cited uses, or all invalid arm swing caps,
+   *   missing citations and repeated keys in input order.
    */
   export function override(
-    _context: IAutoMovieMotionHumanActionContext,
+    context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanDefault.IOverrides,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return defaultsOverride(_context, props);
+  ): ReturnType<typeof defaultsOverride> {
+    return defaultsOverride(context, props);
   }
 }
 

@@ -12,6 +12,7 @@ import type {
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Keep path points while a borrowed fork owns its entire initial plane.
@@ -66,7 +67,7 @@ export function humanHeadEarRidgeAxisOf(
     const preparedResult: IAutoMovieViewOutline.IResult =
       AutoMovieEngineViewOutline.create(input);
     if (!preparedResult.success)
-      throw new Error(`Ear source path ${name}: ${preparedResult.detail}`);
+      throw new Error(`Ear source path ${name}: ${humanResultReason(preparedResult)}`);
     return preparedResult.value;
   }) as IAutoMovieHumanHeadEarRidge.IRidge["coordinates"];
   const parent: IAutoMovieHumanHeadEarRidge.IPort | undefined =

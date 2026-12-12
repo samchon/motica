@@ -14,23 +14,11 @@ export interface IAutoMovieProductionVideoProbe {
   /** Parsed coded-stream family. */
   codec: "h264";
 
-  /** Compatibility width projected from coded facts. */
-  width: number;
-
-  /** Compatibility height projected from coded facts. */
-  height: number;
-
   /**
    * Encoded media duration divided by media timescale, in seconds; raw
    * presentation edits remain below.
    */
   runtimeSeconds: number;
-
-  /** Parsed resident picture-sample count. */
-  frameCount: number;
-
-  /** Compatibility rate projected from the raw sample clock. */
-  fps: number;
 
   /** Canonical reduced rate parsed from the sample clock. */
   frameRate: IAutoMovieProductionFrameRate;
@@ -118,10 +106,18 @@ export namespace IAutoMovieProductionVideoProbe {
     /** Parsed pasp declaration. */
     kind: "explicit";
 
-    /** Positive horizontal pixel-aspect term. */
+    /**
+     * Positive horizontal pixel-aspect term.
+     *
+     * @exclusiveMinimum 0
+     */
     hSpacing: number;
 
-    /** Positive vertical pixel-aspect term. */
+    /**
+     * Positive vertical pixel-aspect term.
+     *
+     * @exclusiveMinimum 0
+     */
     vSpacing: number;
   }
 
@@ -133,7 +129,11 @@ export namespace IAutoMovieProductionVideoProbe {
     /** Source start in media ticks; minus one denotes an empty edit. */
     mediaTime: number;
 
-    /** Integer part of the signed fixed-point media rate. */
+    /**
+     * Integer part of the signed fixed-point media rate.
+     *
+     * @multipleOf 1
+     */
     mediaRateInteger: number;
 
     /** Fractional part of the fixed-point media rate. */

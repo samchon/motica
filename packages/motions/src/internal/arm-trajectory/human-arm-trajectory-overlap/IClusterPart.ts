@@ -1,4 +1,4 @@
-import { prepareFixedArmCollisionSolid } from "../../arm-shape/HumanArmShapes";
+import type { IContext } from "../human-arm-trajectory-model/IContext";
 import { prepareHumanLinkCertificateCertify } from "../../limb-chain-placement/prepareHumanLinkCertificateCertify";
 import type { HumanArmTrajectoryBox } from "../clearance/HumanArmTrajectoryBox";
 
@@ -12,5 +12,5 @@ export interface IClusterPart {
   bounds: HumanArmTrajectoryBox;
   certify: ReturnType<typeof prepareHumanLinkCertificateCertify>;
   related: readonly boolean[];
-  shapes: readonly ReturnType<typeof prepareFixedArmCollisionSolid>[];
+  shapes: readonly ReturnType<IContext["fixedSolid"]>[];
 }

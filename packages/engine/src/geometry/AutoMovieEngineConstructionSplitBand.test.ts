@@ -1,12 +1,15 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieResult,
   IAutoMovieBlendColumn,
   IAutoMovieConstructionSplitBand,
   IAutoMovieConstructionSplitBandTrace,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineConstructionSplitBand as Band } from "../index";
@@ -107,13 +110,16 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
       orientation: 1,
       period: 2 * Math.PI,
       domain: [0, 2],
-      jet: (s: number, theta: number): IAutoMovieSolidSurface.IJet => ({
-        p: [Math.cos(theta), s, Math.sin(theta)],
-        u: [0, 1, 0],
-        v: [-Math.sin(theta), 0, Math.cos(theta)],
-        uu: [...zero],
-        uv: [...zero],
-        vv: [-Math.cos(theta), 0, -Math.sin(theta)],
+      jet: (s: number, theta: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+        success: true,
+        value: {
+          p: [Math.cos(theta), s, Math.sin(theta)],
+          u: [0, 1, 0],
+          v: [-Math.sin(theta), 0, Math.cos(theta)],
+          uu: [...zero],
+          uv: [...zero],
+          vv: [-Math.cos(theta), 0, -Math.sin(theta)],
+        },
       }),
     };
     const near =
@@ -127,14 +133,14 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
       name: string,
       host: Near,
     ): {
-      result: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip>;
+      result: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip, IAutoMovieGeometryError, null>;
       prepared: Prepared;
       passes: Pass[];
       certificates: Minorant[];
       refusals: number;
     } {
       const events: Event[] = [];
-      const result: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip> =
+      const result: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip, IAutoMovieGeometryError, null> =
         Band.strip(
           name,
           loop,
@@ -154,13 +160,16 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
               kind: "minorant",
               result: {
                 ...event.result,
-                field: [...event.result.field],
-                limitingIndices: [...event.result.limitingIndices],
+                value: {
+                  ...event.result.value,
+                  field: [...event.result.value.field],
+                  limitingIndices: [...event.result.value.limitingIndices],
+                },
               },
             });
             // 4. The handed-out certificate is the caller's to spoil.
-            event.result.field.fill(-1);
-            event.result.limitingIndices.push(-1);
+            event.result.value.field.fill(-1);
+            event.result.value.limitingIndices.push(-1);
           },
         );
       const prepared: Prepared | undefined = events.find(
@@ -246,7 +255,7 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
           );
         },
       );
-      if (!run.result.success) throw new Error(`${label}: ${run.result.reason}`);
+      if (!run.result.success) throw new Error(`${label}: ${readGeometryFailureReason(run.result)}`);
       const made: IAutoMovieConstructionSplitBand.IStrip = run.result.value;
       assert.deepEqual(made.scale.backward, [], `${label} backward`);
       close(`${label} length`, [made.length], [1]);
@@ -262,10 +271,10 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
         for (const station of [0, 0.5, 1])
           for (const k of [0, COUNT / 4, COUNT / 2, (3 * COUNT) / 4]) {
             const phase: number = (2 * Math.PI * k) / COUNT;
-            const jet: IAutoMovieSolidSurface.IJet = made.surface.jet(
+            const jet: IAutoMovieSolidSurface.IJet = requireGeometryValue(made.surface.jet(
               station,
               phase,
-            );
+            ));
             close(
               `normal ${station}/${k}`,
               [...jet.p, ...jet.u, ...jet.uu],
@@ -280,7 +289,7 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
       const certificate: Minorant["result"] = certificates[0]!.result;
       const factors: number[] = loop.map(
         (_: unknown, k: number): number =>
-          made.surface.jet(0, (2 * Math.PI * k) / COUNT).u[1],
+          requireGeometryValue(made.surface.jet(0, (2 * Math.PI * k) / COUNT)).u[1],
       );
       const last: Pass = passes.at(-1)!;
       const alpha: number = factors[0]! / last.field[0]!;
@@ -293,20 +302,20 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
         last.field.map((v: number): number => alpha * v),
       );
       if (!certificate.success)
-        throw new Error(`curved certificate ${certificate.stage}`);
-      close("curved certificate alpha", [certificate.alpha], [alpha]);
-      close("curved certificate field", certificate.field, factors);
-      assert.ok(certificate.field.every(
+        throw new Error(`curved certificate ${certificate.value.stage}`);
+      close("curved certificate alpha", [certificate.value.alpha], [alpha]);
+      close("curved certificate field", certificate.value.field, factors);
+      assert.ok(certificate.value.field.every(
           (v: number, k: number): boolean => v > 0 && v <= prepared.factors[k]!,
         ), "curved certificate under factors");
-      assert.deepEqual(certificate.limitingIndices, [0], "curved limiting");
+      assert.deepEqual(certificate.value.limitingIndices, [0], "curved limiting");
       factors.forEach((f: number, k: number): void => {
         const phase: number = (2 * Math.PI * k) / COUNT;
-        const start: IAutoMovieSolidSurface.IJet = made.surface.jet(0, phase);
-        const end: IAutoMovieSolidSurface.IJet = made.surface.jet(
+        const start: IAutoMovieSolidSurface.IJet = requireGeometryValue(made.surface.jet(0, phase));
+        const end: IAutoMovieSolidSurface.IJet = requireGeometryValue(made.surface.jet(
           made.length,
           phase,
-        );
+        ));
         const b: number = k === 0 ? bend : 0;
         assert.ok(f > 0 && f <= (k === 0 ? cap : 1) + TOLERANCE, `curved cap ${k}`);
         close(
@@ -378,25 +387,25 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
     exhausted("zero", hole.passes, antipode);
     assert.equal(hole.certificates.length, 1, "zero certificates");
     if (!hole.result.success)
-      throw new Error(`backward zero refused: ${hole.result.reason}`);
+      throw new Error(`backward zero refused: ${readGeometryFailureReason(hole.result)}`);
     const stripWithHole = hole.result.value;
     const certificate: Minorant["result"] = hole.certificates[0]!.result;
     if (!certificate.success)
-      throw new Error(`zero certificate ${certificate.stage}`);
-    assert.ok(certificate.field.length === COUNT &&
-        certificate.field.every((v: number): boolean => v > 0 && v <= 1), "zero certificate");
+      throw new Error(`zero certificate ${certificate.value.stage}`);
+    assert.ok(certificate.value.field.length === COUNT &&
+        certificate.value.field.every((v: number): boolean => v > 0 && v <= 1), "zero certificate");
     assert.deepEqual(stripWithHole.scale.backward, [
       antipode,
     ], "zero backward kept");
     const phase: number = (2 * Math.PI * antipode) / COUNT;
-    const start: IAutoMovieSolidSurface.IJet = stripWithHole.surface.jet(
+    const start: IAutoMovieSolidSurface.IJet = requireGeometryValue(stripWithHole.surface.jet(
       0,
       phase,
-    );
-    const end: IAutoMovieSolidSurface.IJet = stripWithHole.surface.jet(
+    ));
+    const end: IAutoMovieSolidSurface.IJet = requireGeometryValue(stripWithHole.surface.jet(
       stripWithHole.length,
       phase,
-    );
+    ));
     close("zero length", [stripWithHole.length], [1]);
     close(
       "zero rail",
@@ -408,7 +417,7 @@ describe("AutoMovieEngineConstructionSplitBand.strip", (): void => {
         ...far(antipode),
         ...zero,
         0,
-        certificate.field[antipode]!,
+        certificate.value.field[antipode]!,
         0,
       ],
     );

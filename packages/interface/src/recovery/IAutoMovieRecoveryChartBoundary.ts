@@ -1,4 +1,6 @@
 import type { AutoMovieVector3Tuple, IAutoMoviePolylineFit } from "..";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieCubicBezierCurve64 } from "../geometry/IAutoMovieCubicBezierCurve64";
 
 /**
@@ -19,12 +21,16 @@ export namespace IAutoMovieRecoveryChartBoundary {
     /**
      * Positive finite requested positional discrepancy in millimetres; it is
      * not a continuous-surface certificate.
+     *
+     * @exclusiveMinimum 0
      */
     toleranceMm: number;
 
     /**
      * Positive integer ceiling on fitted cubic spans; exhausting it refuses the
      * affected fit.
+     *
+     * @exclusiveMinimum 0
      */
     maxSpans: number;
 
@@ -41,13 +47,13 @@ export namespace IAutoMovieRecoveryChartBoundary {
    */
   export interface IResult {
     /**
-     * Admits or reuses one complete boundary word; conflicting observations for
-     * an existing word throw instead of reusing stale coefficients.
+     * Admits or reuses one complete boundary word. A refusal preserves the
+     * conflicting observation and leaves the registry untouched.
      */
     get: (
       word: readonly string[],
       pointsMm: readonly Readonly<AutoMovieVector3Tuple>[],
-    ) => IFittedBoundary;
+    ) => IAutoMovieResult<IFittedBoundary, IAutoMovieRecoveryError.IAdmission, null>;
 
     /**
      * Returns the current registry population without mutating the retained

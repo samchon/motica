@@ -20,6 +20,8 @@ export interface IAutoMovieFog {
    * Half-transmittance is approximately 0.8326/density metres for positive
    * density; zero gives unit transmission in this renderer convention, not a
    * measured vacuum.
+   *
+   * @minimum 0
    */
   density: number;
 

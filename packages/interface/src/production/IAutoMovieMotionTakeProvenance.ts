@@ -23,7 +23,11 @@ export namespace IAutoMovieMotionTakeProvenance {
     /** Portable path rooted in the production. */
     path: string;
 
-    /** Lowercase hexadecimal SHA-256 of the file bytes. */
+    /**
+     * Lowercase hexadecimal SHA-256 of the file bytes.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     sha256: string;
   }
 

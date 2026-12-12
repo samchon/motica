@@ -1,24 +1,35 @@
 import type {
+  AutoMovieVector2Tuple,
   IAutoMovieCurveLengthMeasurement64,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieViewSection,
 } from "@automovie/interface";
 
 import { length as sectionLength } from "../engineViewSectionConic/length";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 
 /**
  * Measure two target refinements of the same mapped source.
  *
- * Throws when either refinement admits no length.
+ * Reports a refusal when either refinement admits no length.
  */
 export function measure(
   section: IAutoMovieViewSection.ISection,
-  axisScale: readonly [number, number] = [1, 1],
-): IAutoMovieCurveLengthMeasurement64 {
-  const coarse: number | null = sectionLength(section, axisScale);
-  const fine: number | null = sectionLength(section, axisScale, 5e-8);
+  axisScale: IAutoMovieViewSection.IAxisScale = { x: 1, z: 1 },
+): IAutoMovieResult<IAutoMovieCurveLengthMeasurement64, IAutoMovieGeometryError, null> {
+  const { x, z } = axisScale;
+  const metric: AutoMovieVector2Tuple = [x, z];
+  const coarse: number | null = sectionLength(section, metric);
+  const fine: number | null = sectionLength(section, metric, 5e-8);
   if (coarse === null || fine === null)
-    throw new Error(
-      `View section has no admitted native length in the metric [${axisScale.join(", ")}]`,
+    return refuseGeometry(
+      "measurement",
+      `View section has no admitted native length in the metric [${x}, ${z}]`,
+      { path: "axisScale", value: axisScale },
     );
-  return { lengthMm: fine, differenceMm: Math.abs(fine - coarse) };
+  return {
+    success: true,
+    value: { lengthMm: fine, differenceMm: Math.abs(fine - coarse) },
+  };
 }

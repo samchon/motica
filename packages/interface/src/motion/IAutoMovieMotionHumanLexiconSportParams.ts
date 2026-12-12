@@ -3,12 +3,15 @@ import type { IAutoMovieMotionHumanAthletics } from "./IAutoMovieMotionHumanAthl
 import type { IAutoMovieMotionHumanBallSport } from "./IAutoMovieMotionHumanBallSport";
 import type { IAutoMovieMotionHumanBallet } from "./IAutoMovieMotionHumanBallet";
 import type { IAutoMovieMotionHumanBaseball } from "./IAutoMovieMotionHumanBaseball";
+import type { IAutoMovieMotionHumanChestTrap } from "./IAutoMovieMotionHumanChestTrap";
 import type { IAutoMovieMotionHumanBend } from "./IAutoMovieMotionHumanBend";
 import type { IAutoMovieMotionHumanCrouch } from "./IAutoMovieMotionHumanCrouch";
 import type { IAutoMovieMotionHumanDance } from "./IAutoMovieMotionHumanDance";
 import type { IAutoMovieMotionHumanExercise } from "./IAutoMovieMotionHumanExercise";
 import type { IAutoMovieMotionHumanGroupDance } from "./IAutoMovieMotionHumanGroupDance";
 import type { IAutoMovieMotionHumanGymnastics } from "./IAutoMovieMotionHumanGymnastics";
+import type { IAutoMovieMotionHumanHeader } from "./IAutoMovieMotionHumanHeader";
+import type { IAutoMovieMotionHumanHammerTurn } from "./IAutoMovieMotionHumanHammerTurn";
 import type { IAutoMovieMotionHumanKneel } from "./IAutoMovieMotionHumanKneel";
 import type { IAutoMovieMotionHumanLexiconSurfaceParams } from "./IAutoMovieMotionHumanLexiconSurfaceParams";
 import type { IAutoMovieMotionHumanLieDown } from "./IAutoMovieMotionHumanLieDown";
@@ -22,6 +25,7 @@ import type { IAutoMovieMotionHumanStretch } from "./IAutoMovieMotionHumanStretc
 import type { IAutoMovieMotionHumanSwim } from "./IAutoMovieMotionHumanSwim";
 import type { IAutoMovieMotionHumanSwimImmersed } from "./IAutoMovieMotionHumanSwimImmersed";
 import type { IAutoMovieMotionHumanTapDance } from "./IAutoMovieMotionHumanTapDance";
+import type { IAutoMovieMotionHumanThighTrap } from "./IAutoMovieMotionHumanThighTrap";
 
 /**
  * Open parameters of the sport lexicon family, keyed by each runtime export
@@ -79,6 +83,9 @@ export interface IAutoMovieMotionHumanLexiconSportParams extends IAutoMovieMotio
   /** Straight punches from the horse stance (choku-zuki). */
   karatePunches: Omit<IAutoMovieMotionHumanMartialArt.IParams, "kind">;
 
+  /** Karate's front stance (zenkutsu-dachi). */
+  frontStance: Omit<IAutoMovieMotionHumanMartialArt.IParams, "kind">;
+
   /** The push of tai chi. */
   taiChiPush: Omit<IAutoMovieMotionHumanMartialArt.IParams, "kind">;
 
@@ -94,14 +101,27 @@ export interface IAutoMovieMotionHumanLexiconSportParams extends IAutoMovieMotio
   /** A football throw-in. */
   throwIn: Omit<IAutoMovieMotionHumanBallSport.IParams, "kind">;
 
-  /** A catcher's crouch behind the plate. */
-  catcherCrouch: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind">;
+  /** A football header, the ball driven off the forehead. */
+  header: IAutoMovieMotionHumanHeader.IParams;
+
+  /** A football received against the chest and damped in its normal direction. */
+  chestTrap: IAutoMovieMotionHumanChestTrap;
+
+  /** A descending football received against the front of a raised thigh. */
+  thighTrap: IAutoMovieMotionHumanThighTrap;
+
+  /** Hammer throw turns on authored heel and ball placements, with optional release. */
+  hammerTurn: IAutoMovieMotionHumanHammerTurn;
+
+  /** A catcher's crouch behind the plate, the glove presented where given. */
+  catcherCrouch: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind" | "glove"> &
+    Required<Pick<IAutoMovieMotionHumanBaseball.IParams, "glove">>;
 
   /** Fielding a ground ball. */
-  fieldGrounder: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind">;
+  fieldGrounder: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind" | "glove">;
 
   /** A batter's stance. */
-  battingStance: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind">;
+  battingStance: Omit<IAutoMovieMotionHumanBaseball.IParams, "kind" | "glove">;
 
   /** The ready position of tennis and badminton. */
   readyPosition: Omit<IAutoMovieMotionHumanRacket.IParams, "kind">;

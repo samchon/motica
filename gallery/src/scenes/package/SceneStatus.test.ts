@@ -8,8 +8,12 @@ import { SCENES } from "../SCENES";
 import type { IScene } from "../structures/IScene";
 import { SceneStatus } from "./SceneStatus";
 
-/** A template the inventory binds. */
-const BOUND: string = MotionInventory.templates.keys().next().value!;
+/** The public standing action used by these scene records. */
+const BOUND: string = "stand";
+assert.equal(
+  MotionInventory.templates.get(BOUND)?.source.expression,
+  "AutoMovieMotionHumanEveryday.stand",
+);
 
 /** A one-performer composition calling the named actions. */
 function composition(...names: string[]): IPlaygroundComposition {
@@ -41,10 +45,8 @@ function scene(
   made: IPlaygroundComposition,
   refusedUntil: number | undefined,
 ): IScene {
-  const base: IScene = SCENES.find(
-    (candidate: IScene): boolean =>
-      candidate.composition !== null && candidate.refusedUntil === undefined,
-  )!;
+  const base: IScene | undefined = SCENES.find(({ id }) => id === "waiting-room");
+  assert.ok(base, "the catalog still contains the waiting-room scene");
   return refusedUntil === undefined
     ? { ...base, composition: made }
     : { ...base, composition: made, refusedUntil };
@@ -62,11 +64,26 @@ describe("SceneStatus.flaws", () => {
    * instead of leaving the bake to find it.
    */
   test("finds no flaw in any scene record", () => {
+    assert.ok(SCENES.some(({ id }) => id === "waiting-room"), "the catalog includes the waiting room");
+    assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "every scene owns its route");
     const offenders: string[] = SCENES.flatMap((record: IScene): string[] => {
       const found: string[] = SceneStatus.flaws(record, MISSING_COMMANDS);
       return found.length === 0 ? [] : [`${record.id}: ${found.join("; ")}`];
     });
     assert.deepEqual(offenders, []);
+  });
+
+  test("a composed scene owns a take and a planned scene names a tracked limit", () => {
+    const record: IScene = scene(composition(BOUND), undefined);
+    assert.deepEqual(SceneStatus.flaws({ ...record, takes: [] }, {}), [
+      "a composed scene must publish at least one take",
+    ]);
+    assert.deepEqual(SceneStatus.flaws({ ...record, composition: null, refusedUntil: 9001 }, {}), [
+      "a planned scene cannot publish a take",
+      "a planned scene cannot carry a refusal mark",
+      "a planned scene needs a tracked limit",
+    ]);
+    assert.deepEqual(SceneStatus.flaws({ ...record, composition: null, takes: [], needs: [9001] }, {}), []);
   });
 
   /**
@@ -78,11 +95,7 @@ describe("SceneStatus.flaws", () => {
    */
   test("admits a filed missing command only in a scene set aside for its issue", () => {
     const filed: Record<string, number> = { filedCommand: 9001, other: 9002 };
-    const rows: readonly {
-      names: string[];
-      mark: number | undefined;
-      flaws: string[];
-    }[] = [
+    const rows: readonly IStatusCase[] = [
       { names: [BOUND, "filedCommand"], mark: 9001, flaws: [] },
       {
         names: [BOUND, "filedCommand"],
@@ -220,4 +233,10 @@ describe("SceneStatus.untracked", () => {
       );
   });
 });
+
+interface IStatusCase {
+  names: string[];
+  mark: number | undefined;
+  flaws: string[];
+}
 

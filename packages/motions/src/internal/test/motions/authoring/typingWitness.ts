@@ -33,8 +33,11 @@ import {
   AutoMovieMotionHumanPosture,
 } from "../../../../index";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
+import { requireMotionValue } from "../requireMotionValue";
 
 /** Shared keyboard, clock and displayed keystroke checks. */
 export namespace typingWitness {
@@ -48,10 +51,10 @@ export namespace typingWitness {
   ): void {
     const { body }: IAutoMovieMotionHumanActionContext = context;
     const { phases }: IAutoMovieMotionHumanHand.IType<Instant> = props;
-    const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanHand.type(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanHand.type(
       context,
       props,
-    );
+    ));
     const base: boolean = props.placement === "base";
     assert.deepEqual(part.contacts.map(({ part, kind }) => [part, kind] as const), base
         ? [
@@ -61,13 +64,13 @@ export namespace typingWitness {
         : [], "a typing base carries the entry plants");
 
     const plan: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: base
           ? part
           : AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: base ? [] : [part],
-      });
+      }));
     assert.deepEqual(plan.contacts.map(({ part, kind }) => [part, kind] as const), [
         ["leftFoot", "plant"],
         ["rightFoot", "plant"],
@@ -205,12 +208,12 @@ export namespace typingWitness {
     duration: number,
     lead: number,
   ): IAutoMovieMotionHumanPhases<Instant> {
-    return AutoMovieMotionHumanPhases.sequence<"lead" | "typing">(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult<"lead" | "typing">(context, {
       phases: [
         { name: "lead", length: lead, fixed: true, event: false },
         { name: "typing", length: duration, fixed: true, event: false },
       ],
-    });
+    }));
   }
 
   /** Clock marks delimiting the lead-in and the typing passage. */

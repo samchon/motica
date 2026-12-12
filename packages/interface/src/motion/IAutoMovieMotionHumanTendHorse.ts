@@ -41,6 +41,8 @@ export interface IAutoMovieMotionHumanTendHorse {
   /**
    * For a brush, the stroke's length along the contact's line, metres,
    * nonnegative; zero when absent.
+   *
+   * @minimum 0
    */
   stroke?: number;
 

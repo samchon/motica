@@ -11,18 +11,19 @@ import { createRecoverySceneNumericalFixture } from "../test/recovery/createReco
 import { admitRecoveryCameraScene } from "../camera-estimation/admitRecoveryCameraScene";
 import { createRecoveryCameraScene } from "../camera-estimation/createRecoveryCameraScene";
 import { describeRecoverySceneRegistration } from "./describeRecoverySceneRegistration";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("describeRecoverySceneRegistration", (): void => {
   // One completed five-view scene, whose fields each case varies.
   const fixture = createRecoverySceneNumericalFixture();
-  const scene: IAutoMovieRecoveryCameraSceneEstimate = createRecoveryCameraScene(
+  const scene: IAutoMovieRecoveryCameraSceneEstimate = requireRecoveryValue(createRecoveryCameraScene(
     fixture.input,
     fixture.features,
-    admitRecoveryCameraScene(fixture.input),
+    requireRecoveryValue(admitRecoveryCameraScene(fixture.input)),
     fixture.pairs,
     fixture.comparisons,
-    (): void => {},
-  );
+    (): undefined => undefined,
+  ));
   const minimum: number = scene.policy.minimumResectionInliers;
   const candidate: IAutoMovieRecoverySceneCandidate = { landmark: 0, observation: { viewIndex: 0, featureIndex: 0, pixel: [0, 0] } };
   function support(...counts: number[]): IAutoMovieRecoverySceneCandidate[][] {

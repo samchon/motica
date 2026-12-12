@@ -1,5 +1,8 @@
+import { AutoMovieEnginePlanarRegion } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieProfilePoint,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -18,29 +21,40 @@ export function addBuildingWallJoints(
   level: IBuildingPlansLevel,
   joints: IBuildingWallJoints,
   color: string,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  const warnings: IAutoMovieGeometryError[] = [];
   for (const { key, hull } of joints.hulls) {
     const id: string = `${level.id}/joint/${key}`;
+    const region = AutoMovieEnginePlanarRegion.triangulate(
+      {
+        outer: hull.map(
+          (point: IAutoMovieVector3): IAutoMovieProfilePoint => ({
+            x: point.x,
+            y: point.z,
+          }),
+        ),
+      },
+      id,
+    );
+    if (region.warnings !== undefined) warnings.push(...region.warnings);
+    if (!region.success) return { ...region, warnings };
+    const model = buildingRegionModel(
+      `${assembly.environment.id}/${id}`,
+      "wall joint",
+      region.value,
+      level.height,
+      color,
+    );
+    if (model.warnings !== undefined) warnings.push(...model.warnings);
+    if (!model.success) return { ...model, warnings };
     addBuildingElement(
       assembly,
       id,
       "wall joint",
       null,
       buildingHorizontalPlate(level.elevation + level.height / 2),
-      buildingRegionModel(
-        `${assembly.environment.id}/${id}`,
-        "wall joint",
-        [
-          hull.map(
-            (point: IAutoMovieVector3): IAutoMovieProfilePoint => ({
-              x: point.x,
-              y: point.z,
-            }),
-          ),
-        ],
-        level.height,
-        color,
-      ),
+      model.value,
     );
   }
+  return { success: true, value: null, warnings };
 }

@@ -1,3 +1,4 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { IQuadrupedSwingGoalSwing } from "./IQuadrupedSwingGoalSwing";
 import type { QuadrupedHoofTrackTarget } from "./QuadrupedHoofTrackTarget";
 
@@ -7,6 +8,6 @@ import type { QuadrupedHoofTrackTarget } from "./QuadrupedHoofTrackTarget";
 export interface IQuadrupedSwingGoalStance {
   phase: number;
   liftOff: number;
-  planted: QuadrupedHoofTrackTarget;
+  planted: AutoMovieArchetype.IAdmission<QuadrupedHoofTrackTarget>;
   swing: IQuadrupedSwingGoalSwing | undefined;
 }

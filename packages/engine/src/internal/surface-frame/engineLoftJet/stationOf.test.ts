@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
 
@@ -27,7 +28,7 @@ const chain = (basis: string, a: IAutoMovieLoftChain.ILayer, b: IAutoMovieLoftCh
 
 void test("prepares lazy spline controls with unfilled rows and the layer plane", (): void => {
   const a: IAutoMovieLoftChain.ILayer = layer(0, [1, 2, 3, 4]);
-  const station: IStation = stationOf(chain("spline", a, layer(2, [5, 6, 7, 8])), 0);
+  const station: IStation = requireGeometryValue(stationOf(chain("spline", a, layer(2, [5, 6, 7, 8])), 0));
   assert.equal(station.native, null);
   assert.equal(station.controls!.a.value, a.coefficients);
   assert.deepEqual([...station.filled!], [0, 0]);
@@ -38,18 +39,19 @@ void test("prepares lazy spline controls with unfilled rows and the layer plane"
 });
 
 void test("combines eager controls at each end of the interval", (): void => {
-  const low: IStation = stationOf(chain("harmonic", layer(0, [1, 2, 3, 4]), layer(2, [5, 6, 7, 8])), 0);
-  const high: IStation = stationOf(chain("harmonic", layer(0, [1, 2, 3, 4]), layer(2, [5, 6, 7, 8])), 2);
+  const source: IAutoMovieLoftChain = chain("harmonic", layer(0, [1, 2, 3, 4]), layer(2, [5, 6, 7, 8]));
+  const low: IStation = requireGeometryValue(stationOf(source, 0));
+  const high: IStation = requireGeometryValue(stationOf(source, 2));
   assert.equal(low.filled, undefined);
   assert.ok(near(low.controls!.c[0]!, [1, 2, 3, 4]));
   assert.ok(near(high.controls!.c[0]!, [5, 6, 7, 8]));
 });
 
 void test("prepares a cubic lift along w = v x u with zero slopes for absent rows", (): void => {
-  const station: IStation = stationOf(
+  const station: IStation = requireGeometryValue(stationOf(
     chain("spline", layer(0, [1, 2, 3, 4], { lift: [1, 1] }), layer(2, [5, 6, 7, 8], { lift: [3, 3] })),
     1,
-  );
+  ));
   assert.deepEqual(station.lift!.a.value, [1, 1]);
   assert.deepEqual(station.lift!.a.slope, [0, 0]);
   assert.equal("curvature" in station.lift!.a, false);

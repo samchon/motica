@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { parseJsonFile } from "../file/parseJsonFile";
 import { readErrorCode } from "../file/readErrorCode";
 
 /**
@@ -22,15 +23,23 @@ export async function readMotionTakePackageVersion(
     ;
     directory = path.dirname(directory)
   ) {
-    const data: string | null = await readFile(
-      path.join(directory, "node_modules", packageName, "package.json"),
-      "utf8",
-    ).catch((error: unknown): null => {
-      if (readErrorCode(error) !== "ENOENT") throw error;
-      return null;
-    });
+    const manifestFile: string = path.join(
+      directory,
+      "node_modules",
+      packageName,
+      "package.json",
+    );
+    const data: string | null = await readFile(manifestFile, "utf8").catch(
+      (error: unknown): null => {
+        if (readErrorCode(error) !== "ENOENT") throw error;
+        return null;
+      },
+    );
     if (data !== null) {
-      const manifest: { name?: unknown; version?: unknown } = JSON.parse(data);
+      const manifest: { name?: unknown; version?: unknown } = parseJsonFile(
+        data,
+        manifestFile,
+      ) as { name?: unknown; version?: unknown };
       if (manifest.name !== packageName || typeof manifest.version !== "string")
         throw new Error(
           `Installed package identity is unavailable: ${packageName}`,

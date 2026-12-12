@@ -39,7 +39,7 @@ export function kind(
       stroke: 0,
       relax: 0,
     }),
-    couple: (roles: readonly IAutoMovieMotionMeetingRole[]) => {
+    couple: (roles: readonly IAutoMovieMotionMeetingRole[], instants: IAutoMovieMotionMeetingTiming) => {
       // The roles' names resolved once, where they enter.
       let bearer: IAutoMovieMotionMeetingRole | undefined;
       let borne: IAutoMovieMotionMeetingRole | undefined;
@@ -57,6 +57,7 @@ export function kind(
         second === undefined || props.secondKey === undefined
           ? undefined
           : { body: second.body, keyed: keyed(props.secondKey, elbow) },
+        instants.ready,
       );
     },
   };

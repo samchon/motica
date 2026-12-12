@@ -33,12 +33,18 @@ export namespace IAutoMovieLocateSweepPoint {
     /**
      * Selected normalized chord coordinate in [0, 1]. It can be an end-plane
      * fallback when the sampled search detects no crossing.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     u: number;
 
     /**
      * Polar turn in [0, 1), measured from the first section axis toward the
      * second.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
      */
     v: number;
 

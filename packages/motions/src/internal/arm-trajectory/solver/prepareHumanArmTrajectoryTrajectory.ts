@@ -1,6 +1,8 @@
 import { AutoMovieEngineHingedArmSwivel } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanArmClearance,
   IAutoMovieMotionHumanResolveHumanPosture,
   IAutoMoviePose,
@@ -14,10 +16,10 @@ import type { prepareFitHumanLimb } from "../../arm-pose-planning/prepareFitHuma
 import { captureHumanArmFitInput } from "../../arm-targeting/captureHumanArmFitInput";
 import { sameHumanArmFitInput } from "../../arm-targeting/sameHumanArmFitInput";
 import { prepareReadHumanLimbSeed } from "../../body-kinematics/prepareReadHumanLimbSeed";
-import { HumanLimbVanishedRefusal } from "../../limb-chain-placement/HumanLimbVanishedRefusal";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { IHumanArmTrajectoryProps } from "../IHumanArmTrajectoryProps";
 import type { IProblem as IHumanArmTrajectoryProblem } from "../human-arm-trajectory/IProblem";
-import { humanArmTrajectoryGrid } from "../humanArmTrajectoryGrid";
+import type { prepareHumanArmTrajectoryContext } from "../prepareHumanArmTrajectoryContext";
 import { HumanArmTrajectoryContactContinuation } from "./HumanArmTrajectoryContactContinuation";
 import type {
   IAdmittedHumanArmTrajectory,
@@ -28,12 +30,13 @@ import {
 
 /**
  * The group's trajectory: its trajectories and whether the model admits them;
- * none when the span holds no instant on the hold, or where the hold's
- * continued fit loses its elbow path (`HumanLimbVanishedRefusal`), which
- * the optimiser plans from its own seed.
+ * none when the span holds no instant on the hold. A vanished swivel arc
+ * starts a fresh fit of that arm at that station. The model then checks
+ * the recovered pose and sweeps into and out of it.
  * Parameter props: The planner's readers.
  * Parameter inheritedPace: The original coupled speed limits for a separate trial
  * of one member.
+ * Parameter contextOf: The group's prepared body and limb geometry.
  * Parameter certificateOnly: Whether to keep a vanished swivel's refusal for
  * the authored route.
  * Returns: The trajectories in the group's order and the admission; none
@@ -43,26 +46,19 @@ export function prepareHumanArmTrajectoryTrajectory(
   props: IHumanArmTrajectoryProps,
   inheritedPace: ((t: number) => number) | undefined,
   fits: readonly ReturnType<typeof prepareFitHumanLimb>[],
+  contextOf: ReturnType<typeof prepareHumanArmTrajectoryContext>,
   certificateOnly: boolean = false,
-): IAdmittedHumanArmTrajectory | undefined {
+): IAutoMovieResult<IAdmittedHumanArmTrajectory | undefined, IAutoMovieMotionError, null> {
   const { span, arms } = props;
 
-  // Each phrase (the reach, the hold, the return) cut at the span's knots,
-  // and each piece between two of those instants cut into equal pieces no
-  // longer than a frame, its end left to the next: the hold's two ends and
-  // every instant that carries a pose constraint are instants of the grid
-  // themselves, as trajopt imposes a pose term at a timestep
-  // (`problem_description.cpp`; Schulman et al. 2014, section VII-B). Laid
-  // beside a span-wide grid instead, an end falls milliseconds from a grid
-  // instant, and the arm's frame of travel between the two reads as a speed
-  // of tens of metres a second; a knot between two grid instants is met
-  // only by the interpolation between them.
-  const times: number[] = humanArmTrajectoryGrid(span);
+  // The held site has its own adaptive stations. The entry and return use
+  // the arm's own probe travel, with all named events kept on the path.
+  const times: readonly number[] = props.waypoints();
   const held: number[] = [];
   times.forEach((t: number, k: number): void => {
     if (t >= span.ready - 1e-9 && t <= span.relax + 1e-9) held.push(k);
   });
-  if (held.length === 0) return undefined;
+  if (held.length === 0) return { success: true, value: undefined };
   // The held arms, by the instant's place in the grid.
   const trajectory: IAutoMovieMotionHumanArmClearance.IArm[][] = [];
   const members: readonly IDeclaredArm[] = arms.map(
@@ -75,6 +71,7 @@ export function prepareHumanArmTrajectoryTrajectory(
     props,
     members,
     fits,
+    certificateOnly,
   );
 
   // The hold continued frame by frame: its first instant continuing the
@@ -87,7 +84,7 @@ export function prepareHumanArmTrajectoryTrajectory(
   // section 3.2.4), so each instant is reached from its neighbour by the
   // continued fit's own bounded step and neither the elbow's side nor the
   // forearm's twist can jump between two frames; a continuation whose
-  // admitted arc vanished lays no trajectory (below). The reach and the return are
+  // admitted arc vanished refits that arm at the affected instant. The reach and the return are
   // the reader's to lay between the rest and these. The full frame-grid
   // admission still checks every displayed instant.
   const problem: IHumanArmTrajectoryProblem = props.problem(times);
@@ -99,22 +96,19 @@ export function prepareHumanArmTrajectoryTrajectory(
     ): ((t: number) => IAutoMovieHumanLimbGoal) => props.aimed(a),
   );
   // What a hold's instant is fitted of: every arm's goal and the base pose.
-  function knotOf(k: number, entered?: IAutoMoviePose): IKnot {
+  function knotOf(k: number): IKnot {
     const t: number = times[k]!;
     const goals: IAutoMovieHumanLimbGoal[] = goalOf.map(
       (goal: (t: number) => IAutoMovieHumanLimbGoal): IAutoMovieHumanLimbGoal =>
         goal(t),
     );
-    const pose: IAutoMoviePose = entered ?? props.at(t).pose;
+    const pose: IAutoMoviePose = props.at(t).pose;
     return { t, goals, pose, input: captureHumanArmFitInput([goals, pose]) };
   }
   // A hold from the trajectory's start, with no reach before it, starts on the
   // arms the trajectory leaves from; after a reach the reader lays the way to
   // whichever solution the hold's first instant takes, the law's own where
   // it gives that solution's seed.
-  // A continuation whose admitted arc vanished lays no trajectory: the hold
-  // must change elbow path between two instants, which no continued fit
-  // reaches, and the optimiser plans it from its own seed instead.
   // A frame whose goals and posture so far read as the frame before's,
   // where that frame's fit returned the very arms and seeds it continued,
   // takes that fit again without solving: the fit is a function of those
@@ -124,44 +118,40 @@ export function prepareHumanArmTrajectoryTrajectory(
   // (godotengine/godot 7c97c297793ce4711679491d34693a5719a79ebe,
   // `scene/3d/skeleton_3d.cpp`, `Skeleton3D::_make_dirty` and
   // `force_update_all_dirty_bones`, MIT).
-  try {
-    let k: number = held[0]!;
-    const enter: ReturnType<typeof prepareEntered> = prepareEntered(
-      props,
-      members,
-      span.ready > span.start + 1e-9,
-    );
-    const base: IAutoMoviePose | undefined =
-      enter === undefined ? undefined : props.at(times[k]!).pose;
-    const from: IEntered | undefined =
-      base === undefined ? undefined : enter!(base);
-    let knot: IKnot = knotOf(k, base);
-    let previous: ISolved = fit(knot, from?.near ?? {}, from?.arms);
-    trajectory[k] = previous.arms;
-    let settled: boolean = false;
-    for (let p: number = 1; p < held.length; ++p) {
-      k = held[p]!;
-      const next: IKnot = knotOf(k);
-      const still: boolean = sameHumanArmFitInput(next.input, knot.input);
-      if (settled && still) {
-        trajectory[k] = previous.arms;
-        continue;
-      }
-      const fitted: ISolved = fit(next, previous.near, previous.arms);
-      settled =
-        still &&
-        sameHumanArmFitInput(
-          captureHumanArmFitInput([fitted.arms, fitted.near]),
-          captureHumanArmFitInput([previous.arms, previous.near]),
-        );
-      previous = fitted;
-      knot = next;
+  const start: number = held[0]!;
+  const enter: ReturnType<typeof prepareEntered> = prepareEntered(
+    props,
+    members,
+    span.ready > span.start + 1e-9,
+  );
+  let knot: IKnot = knotOf(start);
+  const from: IEntered | undefined = enter?.(knot.pose);
+  const opening: ReturnType<typeof fit> = fit(knot, from?.near ?? {}, from?.arms);
+  if (!opening.success) return opening;
+  const warnings: IAutoMovieMotionError[] = [...(opening.warnings ?? [])];
+  let previous: ISolved = opening.value;
+  trajectory[start] = previous.arms;
+  let settled: boolean = false;
+  for (const k of held.slice(1)) {
+    const next: IKnot = knotOf(k);
+    const still: boolean = sameHumanArmFitInput(next.input, knot.input);
+    if (settled && still) {
       trajectory[k] = previous.arms;
+      continue;
     }
-  } catch (error: unknown) {
-    if (!certificateOnly && error instanceof HumanLimbVanishedRefusal)
-      return undefined;
-    throw error;
+    const observed: ReturnType<typeof fit> = fit(next, previous.near, previous.arms);
+    if (!observed.success) return withContactWarnings(observed, { warnings });
+    if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+    const fitted: ISolved = observed.value;
+    settled =
+      still &&
+      sameHumanArmFitInput(
+        captureHumanArmFitInput([fitted.arms, fitted.near]),
+        captureHumanArmFitInput([previous.arms, previous.near]),
+      );
+    previous = fitted;
+    knot = next;
+    trajectory[k] = previous.arms;
   }
   const read: IAdmittedHumanArmTrajectory =
     prepareAdmittedHumanArmTrajectory(
@@ -181,8 +171,9 @@ export function prepareHumanArmTrajectoryTrajectory(
       ),
       props.tempo,
       inheritedPace,
+      contextOf,
     );
-  return HumanArmTrajectoryContactContinuation(held, read, props.tempo);
+  return withContactWarnings({ success: true, value: HumanArmTrajectoryContactContinuation(held, read, props.tempo) }, { warnings });
 }
 
 /**
@@ -250,11 +241,12 @@ function prepareSolver(
   props: IHumanArmTrajectoryProps,
   members: readonly IDeclaredArm[],
   fits: readonly ReturnType<typeof prepareFitHumanLimb>[],
+  certificateOnly: boolean,
 ): (
   knot: IKnot,
   near: IAutoMovieMotionHumanResolveHumanPosture.INear,
   before?: readonly IAutoMovieMotionHumanArmClearance.IArm[],
-) => ISolved {
+) => IAutoMovieResult<ISolved, IAutoMovieMotionError, null> {
   const arms: readonly IFitted[] = members.map(
     (
       { arm, placeArm }: IDeclaredArm,
@@ -277,7 +269,8 @@ function prepareSolver(
     knot: IKnot,
     near: IAutoMovieMotionHumanResolveHumanPosture.INear,
     before?: readonly IAutoMovieMotionHumanArmClearance.IArm[],
-  ): ISolved => {
+  ): IAutoMovieResult<ISolved, IAutoMovieMotionError, null> => {
+    const warnings: IAutoMovieMotionError[] = [];
     // Each arm alone on the base the planner already solved, the rest of
     // the body as it stands: one two-bone fit per arm, no posture solve.
     // The base holds the planned arms at rest, and a fit reads the pose it
@@ -297,13 +290,22 @@ function prepareSolver(
       // The fit itself, not `fitHumanLimb`'s independent
       // copy of it: the trajectory only reads the pose it returns and spreads its
       // seed, and a fit leaves its input pose's records as they are.
-      const fitted: IAutoMovieSeededChainFit = arm.fit(
-        pose,
-        knot.goals[arm.place]!,
-        ["left", "right"],
-        undefined,
-        last,
-      );
+      const goal: IAutoMovieHumanLimbGoal = knot.goals[arm.place]!;
+      let continued: Near | undefined = last;
+      let observed: ReturnType<typeof arm.fit> = arm.fit(pose, goal, ["left", "right"], undefined, last);
+      if (!observed.success && !certificateOnly && last !== undefined &&
+          observed.errors.every((error: IAutoMovieMotionError): boolean =>
+            error.kind === "reach" && error.axis === "rotation" &&
+            error.value === (arm.left ? "leftArm" : "rightArm"))) {
+        // Keep the placed base and preceding arm. A different elbow path
+        // still has to pass both joins at the trajectory certificate.
+        if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+        continued = undefined;
+        observed = arm.fit(pose, goal, ["left", "right"]);
+      }
+      if (!observed.success) return withContactWarnings(observed, { warnings });
+      if (observed.warnings !== undefined) warnings.push(...observed.warnings);
+      const fitted: IAutoMovieSeededChainFit = observed.value;
       pose = fitted.pose;
 
       // Refined to the cold sweep's own resolution, so a continued fit
@@ -316,20 +318,20 @@ function prepareSolver(
               ...fitted.seed,
               tolerance: AutoMovieEngineHingedArmSwivel.RESOLUTION,
             }
-          : last;
+          : continued;
       if (seed !== undefined)
         next = arm.left
           ? { ...next, leftArm: seed }
           : { ...next, rightArm: seed };
     }
     const placed: IAutoMoviePose = pose;
-    return {
+    return withContactWarnings({ success: true, value: {
       arms: arms.map((arm: IFitted): IAutoMovieMotionHumanArmClearance.IArm =>
         arm.angles(placed),
       ),
       near: next,
       pose: placed,
-    };
+    } }, { warnings });
   };
 }
 

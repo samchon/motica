@@ -7,7 +7,11 @@ export namespace IAutoMovieResolveMutualGoal {
     /** The acting shoulder joint, world metres. */
     shoulder: IAutoMovieVector3;
 
-    /** Comfortable shoulder-to-contact distance, metres; positive. */
+    /**
+     * Comfortable shoulder-to-contact distance, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     reach: number;
 
     /**

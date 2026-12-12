@@ -7,10 +7,11 @@ import type {
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { resolve as humanSkillResolve } from "../striking-timing/human-skill/resolve";
 import type { IWalkCadenceContext } from "./IWalkCadenceContext";
 import { walkCadenceStrikes } from "./walkCadenceStrikes";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * The closed-form recurrence and two log-normal transformations stay below 16
@@ -31,7 +32,7 @@ function context(cues: readonly IAutoMovieScheduleCue[]): IWalkCadenceContext {
     offset: 10.1,
     skill: humanSkillResolve({ type: "level", level: "elite" }, "pace"),
     random: (): IAutoMovieRandom => random,
-    cue: (): readonly IAutoMovieScheduleCue[] => cues,
+    cue: () => ({ success: true, value: cues }),
   };
 }
 
@@ -54,7 +55,7 @@ describe("walkCadenceStrikes", () => {
     // the accent cue is not a beat. The phase errors after the first are
     // 0.3 A + d and 0.09 A + 1.3 d, d the median timer deviation of the elite
     // skill's log-normal draw (CV 0.025 x 0.5 s and motor 0.01 s).
-    const actual: number[] | null = walkCadenceStrikes(
+    const actual: number[] | null = requireMotionValue(walkCadenceStrikes(
       context([
         { name: "beat", time: 10 },
         { name: "accent", time: 10.25 },
@@ -63,7 +64,7 @@ describe("walkCadenceStrikes", () => {
       ]),
       CADENCE,
       STRIKES,
-    );
+    ));
     const variance: number = 0.01 ** 2 + 0.0125 ** 2;
     const deviation: number = 0.5 / Math.sqrt(1 + variance / 0.25) - 0.5;
     const expected: readonly number[] = [
@@ -80,9 +81,7 @@ describe("walkCadenceStrikes", () => {
   });
 
   test("refuses a beat every second, beyond the gait's allowed stretch of its half-second step", () => {
-    assert.throws(
-      (): unknown =>
-        walkCadenceStrikes(
+    const refused = walkCadenceStrikes(
           context([
             { name: "beat", time: 10 },
             { name: "beat", time: 11 },
@@ -90,15 +89,14 @@ describe("walkCadenceStrikes", () => {
           ]),
           CADENCE,
           STRIKES,
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "cadence",
     );
+    assert.equal(refused.value, null);
+    assert.equal(readMotionFinding(refused).path, "cadence");
   });
 
   test("leaves a walk with a single strike unlocked", () => {
     assert.equal(
-      walkCadenceStrikes(context([{ name: "beat", time: 10 }]), CADENCE, STRIKES.slice(0, 1)),
+      requireMotionValue(walkCadenceStrikes(context([{ name: "beat", time: 10 }]), CADENCE, STRIKES.slice(0, 1))),
       null,
     );
   });

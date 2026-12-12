@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanBalanceShift } from "../balance-reading/prepareHumanBalanceShift";
-import { fixed as humanPhysicsFixed } from "../law/human-physics/fixed";
 import type { IHumanTrunkPoseCrouchFit } from "./IHumanTrunkPoseCrouchFit";
 import type { IHumanTrunkPoseShape } from "./IHumanTrunkPoseShape";
 import { prepareHumanTrunkPoseCrouchBack } from "./prepareHumanTrunkPoseCrouchBack";
@@ -19,19 +18,12 @@ import { prepareHumanTrunkPoseFooting } from "./prepareHumanTrunkPoseFooting";
  * planted legs.
  * Returns: A posture writer at the supplied share in [0, 1], without a clock
  * or sampled pose cache.
- * When depth or pitch is negative or non-numeric.
+ * The caller admits the depth and pitch before fitting the stance.
  */
 export function prepareHumanTrunkPoseCrouch(
   props: IHumanTrunkPoseShape,
-  window?: IAutoMovieMotionHumanBalance.Window,
+  window: IAutoMovieMotionHumanBalance.Window,
 ): IHumanTrunkPoseCrouchFit {
-  if (window === undefined)
-    humanPhysicsFixed(
-      props,
-      "a geometric crouch share has no event clock for a timed balance correction",
-    );
-  if (props.depth < 0 || props.pitch < 0)
-    throw new Error("A crouch's depth and pitch are not negative");
   const fit: IHumanTrunkPoseCrouchFit = {
     body: props.body,
     feet: prepareHumanTrunkPoseFooting(props.body)(props.standing),
@@ -41,7 +33,7 @@ export function prepareHumanTrunkPoseCrouch(
     displacement: props.back ?? 0,
     back: 0,
   };
-  if (window === undefined || window === null) return fit;
+  if (window === null) return fit;
   // Optional balance adds one prepared correction to the geometric path.
   const lowered: ReturnType<typeof prepareHumanTrunkPoseCrouchBack> =
     prepareHumanTrunkPoseCrouchBack(fit);

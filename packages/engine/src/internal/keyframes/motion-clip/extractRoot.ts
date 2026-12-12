@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -7,7 +7,7 @@ import { AutoMovieEngineQuaternion } from "../../../math/AutoMovieEngineQuaterni
 import { AutoMovieEngineRigidTransform } from "../../../math/AutoMovieEngineRigidTransform";
 import { AutoMovieEngineVector3 } from "../../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionClip } from "../../../motion/AutoMovieEngineMotionClip";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { AutoMovieEngineSequence } from "../../../resolve/AutoMovieEngineSequence";
 import type { ITransformKeys } from "./ITransformKeys";
 import { appendEntityFrame } from "./appendEntityFrame";
@@ -34,8 +34,8 @@ import { prepareRelativeTransform } from "./prepareRelativeTransform";
 export function extractRoot(
   props: AutoMovieEngineMotionClip.IExtractRoot,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionClip.IExtractedRoot>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionClip.ExtractRootRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionClip.IExtractedRoot, never>
+  | IKernelRefusal<AutoMovieEngineMotionClip.ExtractRootRefusal> {
   const { clip, node } = props;
   const named = clip.tracks.filter(
     ({ channel }) => channel.kind === "node" && channel.node === node,

@@ -16,7 +16,7 @@ import {
   IAutoMovieShot,
   IAutoMovieShotPerformance,
   IAutoMovieSkeleton,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   type IAutoMovieActionSynthesizer,
   type IAutoMovieCompiledPerformance,
@@ -27,12 +27,12 @@ import {
   type IAutoMovieFootfall,
   type IAutoMoviePerformShotProps,
   type IAutoMoviePerformedShot,
-  type IAutoMoviePerformedShotFailure,
-  type IAutoMoviePerformedShotSuccess,
+  type IAutoMovieConstraintError,
+  type IAutoMovieResult,
   type IAutoMovieResolvePerformShotTarget,
   type IAutoMovieResumeActorSynthesisRuntime,
   type IAutoMovieShotDefinition,
-  type IAutoMovieStagedSetSuccess,
+  type IAutoMovieStagedSet,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -65,6 +65,8 @@ import { admitPerformShotSurfaces } from "../internal/shot-practicals/admitPerfo
 import { compilePerformShotPracticalLights } from "../internal/shot-practicals/compilePerformShotPracticalLights";
 import { describeInvalidValue } from "../internal/validation-diagnostics/describeInvalidValue";
 import { admitShotEditorialMarkers } from "../internal/validation-shared/admitShotEditorialMarkers";
+import { foldConstraintFindings } from "../internal/validation-shared/foldConstraintFindings";
+import { toValidation } from "../internal/validation-shared/toValidation";
 import { AutoMovieEngineSkeletonPose } from "../kinematics/AutoMovieEngineSkeletonPose";
 import { AutoMovieEnginePositionalTargetShape } from "../perform/AutoMovieEnginePositionalTargetShape";
 import { AutoMovieEnginePopulationFormation } from "../populationRuntime/AutoMovieEnginePopulationFormation";
@@ -152,16 +154,18 @@ export namespace AutoMovieEngineShot {
   export function performShot(
     props: IAutoMoviePerformShotProps,
   ): IAutoMoviePerformedShot {
-    const staged: IAutoMovieStagedSetSuccess = props.staged;
+    const staged: IAutoMovieStagedSet = props.staged;
     const performance: IAutoMoviePerformance = props.performance;
     const skeleton: (node: string) => IAutoMovieSkeleton | null = props.skeleton;
     const out: IAutoMovieViolationCollector =
       new AutoMovieEngineViolationCollector();
-    function failure(): IAutoMoviePerformedShotFailure {
-      return {
-        success: false,
-        violations: out.items,
-      };
+    function blocked(): boolean {
+      return out.items.some(
+        (finding: IAutoMovieConstraintViolation): boolean => finding.severity === "error",
+      );
+    }
+    function failure(): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+      return { success: false, value: null, ...foldConstraintFindings(out.items) };
     }
     const formationMotions: readonly IAutoMovieFormationMotion[] =
       props.formationMotions ?? [];
@@ -266,7 +270,7 @@ export namespace AutoMovieEngineShot {
       skeleton,
     );
     const polygonBodyCues: IAutoMovieShot["polygonBodyCues"] =
-      out.items.length === 0
+      !blocked()
         ? props.polygonBodyCues?.map(copyPolygonBodyCue)
         : undefined;
     const flames: IAutoMovieShot["flames"] = AutoMovieEngineFlame.admitPerformShotFlames(
@@ -309,13 +313,24 @@ export namespace AutoMovieEngineShot {
         ...(cameras.liveCamera === null ? {} : { shot: cameras.liveCamera }),
       },
     );
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     // 2. Synthesis: every performed action once, after the input is admitted,
     // then the content each actor's overlapping actions author.
     const bound: IAutoMovieActionSynthesizer = bindPreviousActorSynthesis(
       props.synthesize,
       props.previous,
+      (action, actor, finding): void => {
+        const located: IAutoMovieConstraintError = {
+          ...finding,
+          location: {
+            ...finding.location,
+            subject: finding.location?.subject ?? actor,
+            act: finding.location?.act ?? action.verb,
+          },
+        };
+        out.items.push(located);
+      },
     );
     const synthesize: IAutoMovieActionSynthesizer = (
       action: IAutoMovieActionCall,
@@ -327,7 +342,7 @@ export namespace AutoMovieEngineShot {
     );
     const motionOf: IAutoMovieActionSynthesizer = readShotSynthesis(synthesis);
     gatePerformShotRegionOverlaps(context, actions, motionOf);
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     // 3. Launches.
     const launched: ILaunchOutcome = compilePerformShotLaunches(
@@ -337,7 +352,7 @@ export namespace AutoMovieEngineShot {
       synthesize,
       rotations,
     );
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
     const objectMotions: IAutoMovieClip[] = launched.clips;
     const events: IAutoMovieInteractionEvent[] = launched.events;
 
@@ -347,7 +362,7 @@ export namespace AutoMovieEngineShot {
       motionOf,
     );
     const motions: Record<string, IAutoMovieMotion> = compiled.performances;
-    const plants: IAutoMoviePerformedShotSuccess["plants"] =
+    const plants: IAutoMoviePerformedShot.IPlant[] =
       plantPerformShotStanceFeet(
         {
           staged,
@@ -365,7 +380,7 @@ export namespace AutoMovieEngineShot {
       plan.stageActionPaths,
       skeleton,
     );
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     // 5. Admitted parent rigs can prepare only their demanded attachment ancestry.
     const coupled: IAutoMovieCoupleObjects.IResult =
@@ -383,7 +398,7 @@ export namespace AutoMovieEngineShot {
     objectMotions.push(...coupled.clips);
     events.push(...coupled.events);
     out.items.push(...coupled.violations);
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     // 6. Authored object clips, once the performed and baked nodes are settled.
     const authored: readonly IAutoMovieClip[] = props.objectMotions ?? [];
@@ -398,18 +413,18 @@ export namespace AutoMovieEngineShot {
         path: "$input.objectMotions",
       }),
     );
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
     objectMotions.push(...authored);
 
     // 7. Bind practical lights to the completed object clips.
     const resolvedLightMotions: IAutoMovieClip[] | undefined =
       compilePerformShotPracticalLights(
-        props,
+        { ...props, flames },
         objectMotions,
         lightMotions,
         out,
       );
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     // 8. Cameras.
     const liveCamera: string = cameras.liveCamera!;
@@ -429,7 +444,7 @@ export namespace AutoMovieEngineShot {
       rotations,
       runtime: props.cameraClearance,
     });
-    if (out.items.length > 0) return failure();
+    if (blocked()) return failure();
 
     const footfalls: IAutoMovieFootfall[] = performShotFootfalls(plants);
     // Keys keep their historical order, because the artifact is serialized.
@@ -472,7 +487,7 @@ export namespace AutoMovieEngineShot {
       duration: performance.duration,
     };
 
-    const assembled: IAutoMovieValidation = AutoMovieEngineProductionValidation.validateShotArtifact(
+    const assembled: IAutoMovieConstraintValidation = AutoMovieEngineProductionValidation.validateShotArtifact(
       shot,
       staged.scene,
       new Set(
@@ -483,7 +498,7 @@ export namespace AutoMovieEngineShot {
     );
     if (assembled.success === false)
       throw new Error(
-        `performShot produced a shot that violates the shot artifact contract, which is an engine defect rather than an authoring fault: ${assembled.violations
+        `performShot produced a shot that violates the shot artifact contract, which is an engine defect rather than an authoring fault: ${assembled.errors
           .slice(0, 5)
           .map(
             (item: IAutoMovieConstraintViolation): string =>
@@ -491,7 +506,12 @@ export namespace AutoMovieEngineShot {
           )
           .join("; ")}`,
       );
-    return { success: true, shot, motions, plants };
+    out.items.push(...(assembled.warnings ?? []));
+    return toValidation(out.items, (): IAutoMoviePerformedShot.IData => ({
+      shot,
+      motions,
+      plants,
+    }));
   }
 
   /** Gate one positional target and resolve it to a world point, or null. */

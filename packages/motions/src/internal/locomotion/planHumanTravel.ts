@@ -1,34 +1,32 @@
 import type {
-  IAutoMovieMotionEvent,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanContactWindow,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareRoutedHumanTravel as prepareRouted } from "../gait-admission/prepareRoutedHumanTravel";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { placeHumanTravelLeg } from "./placeHumanTravelLeg";
 import { planHumanTravelPassing as passing } from "./planHumanTravelPassing";
-import { prepareHumanTravelArrived as prepareArrived } from "./prepareHumanTravelArrived";
-import { prepareHumanTravelPosture as prepareTravelPosture } from "./prepareHumanTravelPosture";
-import { prepareStand } from "./prepareStand";
 
 /**
- * A travel's plan: the entry held, the route's walks and a quiet stand from the
- * arrival.
+ * Place authored travel and hold the final support only after a completed walk.
  */
 export function planHumanTravel<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ITravel<Instant>,
-): IHumanPlan {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
   if (props.pass !== undefined) return passing(context, props, props.pass);
   const start: number = props.phases.time(props.start);
   const end: number = props.phases.time(props.end);
-  const walked: IHumanPlan = prepareRouted(context, props)(start);
-  const seconds: number = walked.end;
-  if (end - start < seconds - 1e-9)
-    throw new AutoMovieMotionHumanRefusal({
+  const walked: ReturnType<ReturnType<typeof prepareRouted>> = prepareRouted(context, props)(start);
+  if (!walked.success && walked.value === null) return { ...walked, value: null };
+  const plan: IHumanPlan = walked.value!;
+  const seconds: number = plan.end;
+  if (end - start < seconds - 1e-9) {
+    const timing: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> = humanValidationFailure(context, [{
       kind: "parameter",
       axis: "from",
       value: props.start,
@@ -38,57 +36,21 @@ export function planHumanTravel<Instant extends string>(
           : null,
       reason: `the route takes ${seconds.toFixed(3)} s, but "${String(props.end)}" falls ${(end - start).toFixed(3)} s after "${String(props.start)}"`,
       fix: "open the travel earlier, or size its phase by AutoMovieMotionHumanBase.route",
-    });
-  const duration: number = props.phases.end;
-  // A walk ratio as a ratio of the act: the walk runs from `start`, and a
-  // window open at the walk's start or end stays open to the act's.
-  function shifted(ratio: number): number {
-    return (start + ratio * seconds) / duration;
+    }], start, context.entry.posture.root);
+    return {
+      ...timing,
+      errors: walked.success ? timing.errors : [...walked.errors, ...timing.errors],
+      ...(walked.warnings === undefined ? {} : { warnings: walked.warnings }),
+    };
   }
-  // From the arrival the body stands quietly on the walk's last plants: the
-  // stand law entered on the walk's final state, so the pelvis settles over
-  // the feet from where the walk left it.
-  const arrival: number = start + seconds;
-  const rest: number = duration - arrival;
-  const settled: IAutoMovieMotionHumanActionPlan | undefined =
-    rest > 0
-      ? prepareStand({
-          ...context,
-          offset: context.offset + arrival,
-          entry: prepareArrived(context)(walked.posture(seconds)),
-          params: {},
-        })(rest)
-      : undefined;
-  const variations: NonNullable<IHumanPlan["variations"]> = [
-    ...(walked.variations ?? []),
-    ...(settled?.variations ?? []),
-  ];
+  const placed: ReturnType<typeof placeHumanTravelLeg> = placeHumanTravelLeg(context, plan, start, props.phases.end, walked.success);
+  const warnings: readonly IAutoMovieMotionError[] = [...(walked.warnings ?? []), ...(placed.warnings ?? [])];
+  const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (walked.success) return { ...placed, ...notes };
   return {
-    end: duration,
-    events: walked.events.map(
-      (event: IAutoMovieMotionEvent): IAutoMovieMotionEvent => ({
-        ...event,
-        time: start + event.time,
-      }),
-    ),
-    contacts: walked.contacts.map(
-      (
-        window: IAutoMovieMotionHumanContactWindow,
-      ): IAutoMovieMotionHumanContactWindow => ({
-        ...window,
-        start: window.start <= 0 ? 0 : shifted(window.start),
-        end: window.end >= 1 ? 1 : shifted(window.end),
-      }),
-    ),
-    base: walked.base ?? { kind: "standing" },
-    ...(walked.defaults === undefined ? {} : { defaults: walked.defaults }),
-    ...(variations.length === 0 ? {} : { variations }),
-    ...prepareTravelPosture(
-      context.entry.posture,
-      [{ start, end: arrival, plan: walked }],
-      settled === undefined
-        ? undefined
-        : { start: arrival, end: duration, plan: settled },
-    ),
+    ...walked,
+    value: placed.value,
+    errors: placed.success ? walked.errors : [...walked.errors, ...placed.errors],
+    ...notes,
   };
 }

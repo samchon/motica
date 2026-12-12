@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidAtlas,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidRail,
@@ -18,8 +20,8 @@ export function solidRailAt(
   toward?: IAutoMovieSolidRail.IToward,
   lean: number = 1,
   projectLeanAtRail: boolean = false,
-): IAutoMovieSolidRail.IRail | null {
-  return solidRailExplain(
+): IAutoMovieResult<IAutoMovieSolidRail.IRail | null, IAutoMovieGeometryError, null> {
+  const { rail, errors, warnings } = solidRailExplain(
     part,
     host,
     curve,
@@ -30,5 +32,9 @@ export function solidRailAt(
     toward,
     lean,
     projectLeanAtRail,
-  ).rail;
+  );
+  const findings = warnings === undefined ? {} : { warnings };
+  return errors === undefined
+    ? { success: true, value: rail, ...findings }
+    : { success: false, value: null, errors, ...findings };
 }

@@ -81,7 +81,7 @@ export function humanCanonicalBindOf(params: IAutoMovieHumanParameters): AutoMov
       neckBase[1],
       neckRadius,
     ]);
-  const limbs: IAutoMovieHumanLimbRest.IOutput =
+  const limbs: IAutoMovieHumanLimbRest.IAdmittedOutput =
     humanLimbRestCreate({
       stature,
       arms: original.limbs.arms,
@@ -90,7 +90,7 @@ export function humanCanonicalBindOf(params: IAutoMovieHumanParameters): AutoMov
       sex,
       diagnostics: original.diagnostics,
       hipForward: original.frame.perineum,
-      shoulder: (): IAutoMovieHumanLimbRest.IShoulder => shoulder,
+      shoulder: () => ({ success: true, value: shoulder }),
     });
 
   // The trunk joints' forward place: the line from the mid-hip to the neck
@@ -121,7 +121,7 @@ export function humanCanonicalBindOf(params: IAutoMovieHumanParameters): AutoMov
         neckBase,
         neckRadius,
       },
-    );
+    ).value;
 
   // The globes sit behind the nasion's skin on the median profile, each at
   // its own opening's lateral place, as the head lane seats them.

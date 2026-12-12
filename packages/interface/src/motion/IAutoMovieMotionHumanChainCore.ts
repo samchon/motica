@@ -53,6 +53,9 @@ export namespace IAutoMovieMotionHumanChainCore {
     /**
      * Which occurrence of that event, from 0, where it repeats, as a track's
      * beats do; 0 when absent.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     index?: number;
 

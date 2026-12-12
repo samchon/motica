@@ -6,10 +6,11 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 import { EQUINE_HALTER_NOSEBAND } from "./EQUINE_HALTER_NOSEBAND";
 import { EQUINE_HALTER_STRAP } from "./EQUINE_HALTER_STRAP";
 import { createHalter } from "./createHalter";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createHalter", (): void => {
   const head = { length: 0.6, radius: 0.1 };
-  const halter = createHalter(head);
+  const halter = requireArchetypeFixture(createHalter(head));
   const at = (id: string) => {
     const part: IAutoMovieModelPart | undefined = halter.parts.find((each: IAutoMovieModelPart): boolean => each.id === id);
     assert.ok(part !== undefined && part.transform !== null, id);
@@ -35,7 +36,9 @@ describe("createHalter", (): void => {
   });
 
   test("refuses a head without positive length and radius", (): void => {
-    assert.throws((): unknown => createHalter({ length: 0, radius: 0.1 }), RangeError);
-    assert.throws((): unknown => createHalter({ length: 0.6, radius: 0 }), RangeError);
+    const result = createHalter({ length: 0, radius: 0 });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ path }) => path), ["$input.head.length", "$input.head.radius"]);
   });
 });

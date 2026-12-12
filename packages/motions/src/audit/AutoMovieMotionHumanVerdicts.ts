@@ -1,5 +1,18 @@
-import type { IAutoMovieMotionHumanVerdicts } from "@automovie/interface";
+import type {
+  IAutoMovieActingRhythmError,
+  IAutoMovieConstraintError,
+  IAutoMovieMotionHumanAuditMotion,
+  IAutoMovieMotionHumanAuditPartner,
+  IAutoMovieMotionHumanAuditTangle,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanVerdicts,
+  IAutoMovieResolvedBones,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
+import { preparePose as prepareTanglePose } from "../internal/collider-audit/auto-movie-motion-human-audit-tangle/preparePose";
+import { measureHumanAuditPartnerContact } from "../internal/collider-audit/measureHumanAuditPartnerContact";
+import { readHumanActingRhythm } from "../internal/human-motion-verdict/readHumanActingRhythm";
 import { HUMAN_VERDICT_AIRBORNE } from "../internal/human-motion-verdict/HUMAN_VERDICT_AIRBORNE";
 import { describeHumanMotionVerdict } from "../internal/human-motion-verdict/describeHumanMotionVerdict";
 import { readHumanMotionVerdicts } from "../internal/human-motion-verdict/readHumanMotionVerdicts";
@@ -65,6 +78,59 @@ import { verdictsAirborne } from "../internal/verdicts/verdictsAirborne";
  */
 export namespace AutoMovieMotionHumanVerdicts {
   /**
+   * Prepare a self-contact inspection for one displayed pose.
+   *
+   * Use the resulting reader at an exact cue or at any film second. It
+   * reports each overlapping bone pair once with its depth in metres.
+   *
+   * @param body The performer whose displayed bones will be read.
+   * @returns The reader of that body's resolved bones.
+   */
+  export function prepareTangle(
+    body: IAutoMovieMotionHumanBody,
+  ): (bones: IAutoMovieResolvedBones) => IAutoMovieMotionHumanAuditTangle.IPair[] {
+    return prepareTanglePose(body);
+  }
+
+  /**
+   * Measure overlap between two performers across a prepared motion.
+   *
+   * @param motion The displayed bones and their film clock.
+   * @param one The first performer.
+   * @param other The second performer.
+   * @param rate Samples per second, 24 when absent.
+   * @returns The worst overlap and the bone pairs, deepest first.
+   */
+  export function partner(
+    motion: IAutoMovieMotionHumanAuditMotion,
+    one: IAutoMovieMotionHumanAuditPartner.IPerson,
+    other: IAutoMovieMotionHumanAuditPartner.IPerson,
+    rate?: number,
+  ): IAutoMovieResult<IAutoMovieMotionHumanAuditPartner.IResult, IAutoMovieConstraintError> {
+    return measureHumanAuditPartnerContact(motion, one, other, rate);
+  }
+
+  /**
+   * Read visible acting rhythm and attention at a regular film grid.
+   *
+   * Inspect rapid sequences of stops, unsupported frozen poses, and facing
+   * away during a declared focus window. Authored beats mask deliberate still
+   * movement. The findings are advisory and include their displayed spans.
+   *
+   * @param performance The displayed motion.
+   * @param options The authored holds, targets and sampling rate.
+   * @returns The sampled scope and any acting-rhythm warnings.
+   */
+  export function readActingRhythm(
+    performance: IAutoMovieMotionHumanVerdicts.IActingRhythmView,
+    options: IAutoMovieMotionHumanVerdicts.IActingRhythmOptions = {},
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanVerdicts.IActingRhythmReport,
+    IAutoMovieActingRhythmError
+  > {
+    return readHumanActingRhythm(performance, options);
+  }
+  /**
    * Read every bound on a performance, or on one span of its film.
    *
    * A span lets a long film be read in parts, each by its own caller: the
@@ -81,7 +147,7 @@ export namespace AutoMovieMotionHumanVerdicts {
    * @param span The film seconds the bounds are read over; the whole film when
    *   absent.
    * @returns The report.
-   * @throws {AutoMovieMotionHumanRefusal} When the span does not lie within the
+   * @throws {Error} When the span does not lie within the
    *   film or ends before it starts.
    */
   export function read(

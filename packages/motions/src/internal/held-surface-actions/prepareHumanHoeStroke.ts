@@ -1,8 +1,11 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorHeld,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -22,14 +25,14 @@ import { humanStrokeSideOf } from "../repeat-placement/humanStrokeSideOf";
  */
 export function prepareHumanHoeStroke(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTasks.IHoeBed>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     hoe, blade, bed, raised, bite, pullEnd, lifted, lowerSeconds,
     pullSeconds, liftSeconds,
   }: AutoMovieMotionHumanTasks.IHoeBed = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "bite" | "pullEnd" | "lifted" | "end" | "lower"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "lower", length: lowerSeconds, fixed: true, event: false },
       { name: "bite", length: pullSeconds, fixed: true },
@@ -37,24 +40,39 @@ export function prepareHumanHoeStroke(
       { name: "lifted", length: 0, fixed: true },
     ],
   });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "bite" | "pullEnd" | "lifted" | "end" | "lower"
+  > = timing.value;
   const ratio: (time: number) => number = phases.linear("start", "end");
   const effector: IAutoMovieMotionHumanEffectorHeld = {
     type: "held",
     prop: hoe,
     site: blade,
   };
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const holder: ReturnType<typeof humanStrokeSideOf> = humanStrokeSideOf(context, effector);
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  if (!holder.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [holder] });
+  const held: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    prop: hoe,
+    sides: [holder.value],
+    start: "start",
+    end: "end",
+  });
+  if (!held.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: [held],
+    });
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
     parts: [
       // The hand that holds the hoe keeps it through the draw.
-      AutoMovieMotionHumanCustody.carry(context, {
-        phases,
-        prop: hoe,
-        sides: [humanStrokeSideOf(context, effector)],
-        start: "start",
-        end: "end",
-      }),
+      held,
       AutoMovieMotionHumanTrace.along(context, {
         phases,
         start: "start",
@@ -71,5 +89,5 @@ export function prepareHumanHoeStroke(
       }),
     ],
     decisive: "bite",
-  });
+  }), timing);
 }

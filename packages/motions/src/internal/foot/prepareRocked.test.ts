@@ -22,3 +22,12 @@ test("holds the angle to the end when the fall has no length", () => {
   const rocked = prepareRocked(1, 15, { start: 0, peak: 1, fall: 3, end: 3 });
   assert.equal(rocked(3), 15);
 });
+
+test("begins at the peak when the rise has no length", (): void => {
+  const rocked: (t: number) => number = prepareRocked(1, 15, {
+    start: 0, peak: 0, fall: 2, end: 3,
+  });
+  assert.equal(rocked(-1), 0);
+  assert.equal(rocked(0), 15);
+  assert.equal(rocked(3), 0);
+});

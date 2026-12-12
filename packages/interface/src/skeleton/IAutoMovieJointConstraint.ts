@@ -1,5 +1,5 @@
 import type { IAutoMovieAngleRange } from "./IAutoMovieAngleRange";
-import type { IAutoMovieFlexedAbduction } from "./IAutoMovieFlexedAbduction";
+import type { IAutoMovieFlexedCeiling } from "./IAutoMovieFlexedCeiling";
 import type { IAutoMovieSwingTwistLimit } from "./IAutoMovieSwingTwistLimit";
 
 /**
@@ -47,13 +47,21 @@ export interface IAutoMovieJointConstraint {
    * interval holds as given. Applies only to the three-angle gate, not
    * `swingTwist`.
    */
-  abductionFlexed?: IAutoMovieFlexedAbduction | null;
+  abductionFlexed?: IAutoMovieFlexedCeiling | null;
 
   /**
    * Transverse-plane range: external (+) and internal (−) axial rotation.
    * `null` if the joint does not twist.
    */
   twist: IAutoMovieAngleRange | null;
+
+  /**
+   * Optional rise of the external-rotation ceiling, the `twist` interval's
+   * `max`, with flexion, for a joint that rotates further outward flexed (a
+   * hip). When absent or `null`, the `twist` interval holds as given. Applies
+   * only to the three-angle gate, not `swingTwist`.
+   */
+  twistFlexed?: IAutoMovieFlexedCeiling | null;
 
   /**
    * Optional finite combined flexion and abduction cap in degrees, above zero,
@@ -63,6 +71,8 @@ export interface IAutoMovieJointConstraint {
    * declared quaternion-derived metric, not proof of reachable anatomy. The
    * formula stays within 0 to 360 degrees, and at most 180 when both magnitudes
    * are at most 180.
+   *
+   * @exclusiveMinimum 0
    */
   swingDeg?: number | null;
 

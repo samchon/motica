@@ -1,23 +1,29 @@
 import type { IAutoMovieRecoveryRegularizationUpdate } from "@automovie/interface";
 
 /**
- * Update damping after one selected step using its actual-to-predicted
- * decrease ratio.
+ * Update damping from one selected step's actual-to-predicted decrease.
+ *
+ * The multiplier is the reciprocal of Ceres's accepted-step radius rule,
+ * `max(1/3, 1 - (2 * ratio - 1)^3)`, unclamped
+ * (levenberg_marquardt_strategy.cc, blob
+ * 9e25466e61e0cc6a2c1136131c48c841bd365fcc, lines 162-168). Radius caps,
+ * diagonal clamps and rejected-step rules are absent, so the rule alone
+ * carries no Levenberg-Marquardt or constrained convergence theorem.
+ *
+ * @param damping The previous damping.
+ * @param actualDecrease The step's computed objective decrease.
+ * @param predictedDecrease The undamped model's predicted decrease, or `null`
+ *   when none was computed.
+ * @returns The new damping with its ratio and factor, or the previous damping
+ *   with the reason no update is supported.
+ * @throws When the previous damping is not positive.
+ * @see https://ceres-solver.googlesource.com/ceres-solver/+/master/internal/ceres/levenberg_marquardt_strategy.cc
  */
 export function updateRecoveryRegularization(
   damping: number,
   actualDecrease: number,
   predictedDecrease: number | null,
 ): IAutoMovieRecoveryRegularizationUpdate {
-  /*
-   * React to one selected increment using its undamped computed agreement. The
-   * multiplier is the unclamped reciprocal accepted-radius rule from Ceres
-   * levenberg_marquardt_strategy.cc, blob
-   * 9e25466e61e0cc6a2c1136131c48c841bd365fcc, lines162-168. Radius caps, diagonal
-   * clamps and rejected-step rules are absent. Source:
-   * https://ceres-solver.googlesource.com/ceres-solver/+/master/internal/ceres/levenberg_marquardt_strategy.cc
-   * This rule alone supplies no standard LM or constrained convergence theorem.
-   */
   if (damping <= 0)
     throw new Error(
       "camera-regularization: positive previous damping required",
@@ -64,9 +70,7 @@ export function updateRecoveryRegularization(
   return result;
 }
 
-/*
- * Whether a decrease is a number rather than an overflow.
- */
+/** Whether a decrease is a number rather than an overflow. */
 // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
 function bounded(value: number): boolean {
   return Math.abs(value) !== Infinity;

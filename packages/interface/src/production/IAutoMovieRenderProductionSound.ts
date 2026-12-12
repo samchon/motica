@@ -8,7 +8,8 @@ export namespace IAutoMovieRenderProductionSound {
    * stereo master.
    *
    * Buffers and plan records are read synchronously and not retained by the
-   * result. Room-response refusals and invalid cue/sample-clock input throw.
+   * result. A refused room response retains its dry event. Refused cue or
+   * speech spans leave the other samples and carry their original findings.
    * Each dialogue line is levelled to the dialogue target as placed. The mix
    * has no master stage, so its samples may leave [−1, 1]; engine's
    * `masterProductionSound` masters it. Analysis measures the mix, not isolated
@@ -27,8 +28,8 @@ export namespace IAutoMovieRenderProductionSound {
      * Present samples play at unit rate from the start frame's sample tick,
      * edge-faded over 240 samples, levelled to the dialogue target as that
      * dual-mono pair and mixed equally into both channels without mutating the
-     * buffer; a line with more samples than its speech span holds, or that
-     * needs more than ±12 dB, throws.
+     * buffer. A line with more samples than its speech span holds is refused
+     * with its location. The levelling bound is ±12 dB.
      */
     dialogue?: ReadonlyMap<string, Float32Array<ArrayBufferLike>> | undefined;
     /**

@@ -6,24 +6,28 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareAssembleHumanPosture } from "../../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareStandPosture } from "../../locomotion/prepareStandPosture";
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../../reference-frames/prepareHumanBeneathObservation";
 import type { ITrajectory as IRopeSwingTrajectoryTrajectory } from "../../rope/rope-swing-trajectory/ITrajectory";
 import { ropeSwingTrajectory } from "../../rope/ropeSwingTrajectory";
 import type { IHumanSwingFlight as IPrepareHumanFlightSwingHumanSwingFlight } from "./IHumanSwingFlight";
 import type { IRelease as IPrepareHumanFlightSwingRelease } from "./IRelease";
+import type { ISwingPrefix } from "./ISwingPrefix";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Time the forward half swing and ballistic release from AutoMovie
@@ -34,32 +38,35 @@ export function prepare(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IPendulum,
   start: number,
-): IPrepareHumanFlightSwingHumanSwingFlight {
+): IAutoMovieResult<IPrepareHumanFlightSwingHumanSwingFlight, IAutoMovieMotionError, ISwingPrefix | null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(start);
+  if (!entered.success) return entered;
+  const entry: IAutoMovieMotionHumanPosture = entered.value;
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> =
     prepareAssembleHumanPosture(body);
   const readHips: ReturnType<typeof preparePoseBones> = preparePoseBones(body, [
     "hips",
   ]);
   const hips: IAutoMovieVector3 = hipsOf(entry);
-  const anchor: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
-    context, { target: props.anchor },
-  )(start).position;
-  const landing: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-    context, { target: props.landing },
-  )(start);
+  const pivot: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.anchor })(start);
+  if (!pivot.success) return withContactWarnings(pivot, entered);
+  const arrival: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.landing })(start);
+  if (!arrival.success) return withContactWarnings(arrival, entered, pivot);
+  const anchor: IAutoMovieVector3 = pivot.value.position;
+  const landing: IAutoMovieRigidTransform = arrival.value;
   const reach: number = Math.hypot(anchor.x - hips.x, anchor.z - hips.z);
   if (anchor.y <= hips.y || reach <= AutoMovieEngineFilmTolerance.REFINEMENT)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach",
       axis: "anchor",
       value: anchor,
       reason: "the virtual pendulum starts below and to one side of its anchor",
       fix: "place the launch off the vertical through the anchor",
-    });
+    }, context.offset + start, anchor), entered, pivot, arrival);
   const direction: IAutoMovieVector3 = {
     x: (anchor.x - hips.x) / reach,
     y: 0,
@@ -112,17 +119,22 @@ export function prepare(
     const refined: IPrepareHumanFlightSwingRelease = releaseAt(minimum.at);
     if (refined.miss < (best?.miss ?? Infinity)) best = refined;
   }
-  if (best === undefined || best.miss > AutoMovieEngineFilmTolerance.SITE)
-    throw new AutoMovieMotionHumanRefusal({
+  if (best === undefined || best.miss > AutoMovieEngineFilmTolerance.SITE) {
+    const refused = refuseHumanMotion({
       kind: "reach",
       axis: "landing",
       value: landing.position,
       reason: "no measured release lands within the site tolerance",
       fix: "place the landing on the forward swing's path",
-    });
+    }, context.offset + start + (best?.time ?? trajectory.half), landing.position);
+    return withContactWarnings({
+      ...refused,
+      value: { trajectory, entry, hips, anchor, direction, through: best?.time ?? trajectory.half },
+    }, entered, pivot, arrival);
+  }
   const touchdown: number = best.time + best.duration;
   // The source's landing absorption interval.
-  return {
+  return withContactWarnings({ success: true, value: {
     timing: { release: best.time, touchdown, duration: touchdown + 0.35 },
     trajectory,
     releasePosition: best.position,
@@ -134,7 +146,7 @@ export function prepare(
     landing,
     standing,
     standingHips,
-  };
+  } }, entered, pivot, arrival);
 
   function hipsOf(posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 {
     const bones: IAutoMovieResolvedBones = readHips(assemble(posture).pose);

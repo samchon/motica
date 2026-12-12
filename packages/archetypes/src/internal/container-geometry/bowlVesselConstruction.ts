@@ -10,9 +10,10 @@ import { drawVesselConstruction } from "./drawVesselConstruction";
 export function bowlVesselConstruction(
   params: Omit<AutoMovieArchetypeVessel.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<VesselConstructionBowlContact, AutoMovieArchetypeVessel.Dimension> {
-  const { builder, d }: ReturnType<typeof drawVesselConstruction<VesselConstructionBowlContact>> =
-    drawVesselConstruction<VesselConstructionBowlContact>("bowl", params, seed);
+): AutoMovieArchetype.IConstruction<VesselConstructionBowlContact, AutoMovieArchetypeVessel.Dimension> {
+  const admitted = drawVesselConstruction<VesselConstructionBowlContact>("bowl", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   dishGripVesselConstruction(builder, "two-hand");
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

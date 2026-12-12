@@ -8,6 +8,7 @@ import type { AutoMovieArchetypeLongTool } from "../../props/AutoMovieArchetypeL
 import { FIELD_IMPLEMENTS_SPONGE_RAMMER } from "./FIELD_IMPLEMENTS_SPONGE_RAMMER";
 import { buildSpongeRammerFieldImplement } from "./buildSpongeRammerFieldImplement";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -31,7 +32,7 @@ const RADIUS: number = R.staff / 2;
 const TOP: number = R.length - R.sponge;
 
 function rammer() {
-  const { builder } = prepareLongImplementDraw<"spongeRammer", AutoMovieArchetypeLongTool.Affordance>("spongeRammer", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareLongImplementDraw<"spongeRammer", AutoMovieArchetypeLongTool.Affordance>("spongeRammer", {}, 1));
   buildSpongeRammerFieldImplement(builder, R.length, RADIUS, R.mass);
   return builder.build(R.mass);
 }

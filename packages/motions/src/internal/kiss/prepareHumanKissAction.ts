@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanKiss,
 } from "@automovie/interface";
 
@@ -32,9 +31,9 @@ import { prepareHumanKissRegion } from "./prepareHumanKissRegion";
  */
 export function prepareHumanKissAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKiss.IParams>,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
-  return {
-    ...prepareHumanKissRegion(context),
-    interrupts: HUMAN_KISS_INTERRUPTS,
-  };
+): ReturnType<typeof prepareHumanKissRegion> {
+  const result: ReturnType<typeof prepareHumanKissRegion> = prepareHumanKissRegion(context);
+  return result.success
+    ? { ...result, value: { ...result.value, interrupts: HUMAN_KISS_INTERRUPTS } }
+    : result;
 }

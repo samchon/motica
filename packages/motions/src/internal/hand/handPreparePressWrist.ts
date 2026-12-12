@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IStraightDigit } from "./IStraightDigit";
@@ -17,7 +16,7 @@ import { straightDigits } from "./straightDigits";
 export function handPreparePressWrist(
   body: IAutoMovieMotionHumanBody,
   props: IAutoMovieMotionHumanHand.IPressWrist,
-): (press: IAutoMovieMotionHumanHand.ISitePress) => IAutoMovieVector3 {
+): ReturnType<typeof pressWristReader> {
   const digits: readonly IStraightDigit[] = straightDigits(
     body,
     props.side,

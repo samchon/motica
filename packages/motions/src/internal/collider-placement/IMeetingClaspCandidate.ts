@@ -9,5 +9,7 @@ import type { IHumanColliderPlacementPlaced } from "./IHumanColliderPlacementPla
 export interface IMeetingClaspCandidate {
   reach: IAutoMovieMotionHumanGrasp.IReach;
   palm: IAutoMovieVector3;
+  /** The placed upper arm's angle from hanging, in degrees. */
+  elevation: number;
   segments: readonly IHumanColliderPlacementPlaced[];
 }

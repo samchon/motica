@@ -69,6 +69,9 @@ export namespace IAutoMovieMotionHumanCrawl {
      * How many crawl cycles, a whole number of at least 1; 3 when absent. A
      * cycle takes 1.2 s at a 0.93 m hip (`crawl.CYCLE`, provisional), so 3
      * cycles are 3.6 s.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 

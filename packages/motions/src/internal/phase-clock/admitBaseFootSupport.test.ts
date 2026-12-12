@@ -8,9 +8,9 @@ import { beforeAll, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { admitBaseFootSupport } from "./admitBaseFootSupport";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 /** A crate that stays put, and a board that slides. */
 const CRATE: IAutoMovieMotionHumanProp = { subject: "crate", frame: ORIGIN, points: {} };
@@ -30,17 +30,25 @@ beforeAll(async (): Promise<void> => {
 });
 
 test("admits the ground and a prop that stays put", () => {
-  assert.doesNotThrow((): void => admitBaseFootSupport(context, 1, { kind: "ground" }));
-  assert.doesNotThrow((): void => admitBaseFootSupport(context, 1, { kind: "prop", subject: "crate" }));
+  assert.equal(admitBaseFootSupport(context, 1, { kind: "ground" }).success, true);
+  assert.equal(admitBaseFootSupport(context, 1, { kind: "prop", subject: "crate" }).success, true);
+});
+
+test("reports the absent footrest at the start of the retimed stance", (): void => {
+  const result: ReturnType<typeof admitBaseFootSupport> =
+    admitBaseFootSupport({ ...context, offset: 3 }, 2, { kind: "prop", subject: "footrest" });
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.equal(result.value, null);
+  assert.equal(finding.axis, "prop");
+  assert.equal(finding.value, "footrest");
+  assert.equal(finding.location?.filmTime, 3);
 });
 
 test("refuses a prop that moves as an affordance under the support", () => {
-  assert.throws(
-    (): void => admitBaseFootSupport(context, 1, { kind: "prop", subject: "board" }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "support" &&
-      error.value === "board",
+  const finding = readMotionFinding(
+    admitBaseFootSupport(context, 1, { kind: "prop", subject: "board" }),
   );
+  assert.equal(finding.kind, "affordance");
+  assert.equal(finding.axis, "support");
+  assert.equal(finding.value, "board");
 });

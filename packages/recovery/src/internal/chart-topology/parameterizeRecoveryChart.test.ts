@@ -1,4 +1,4 @@
-import { nclose, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieRecoveryChartMap } from "@automovie/interface";
@@ -26,7 +26,9 @@ const square: IAutoMovieRecoveryChartMap.IInput = {
 
 
 test("solves a harmonic coordinate pair in original vertex order", (): void => {
-  const harmonic = parameterizeRecoveryChart(square);
+  const result = parameterizeRecoveryChart(square);
+  assert.ok(result.success);
+  const harmonic = result.value;
   assert.equal(
     harmonic.qualified &&
       harmonic.residual <= square.tolerance &&
@@ -48,7 +50,9 @@ test("solves a harmonic coordinate pair in original vertex order", (): void => {
 });
 
 test("records a truncated solve and original reversed-triangle addresses", (): void => {
-  const limitedMap = parameterizeRecoveryChart({ ...square, maxIterations: 1 });
+  const limited = parameterizeRecoveryChart({ ...square, maxIterations: 1 });
+  assert.ok(!limited.success && limited.value !== null);
+  const limitedMap = limited.value;
   assert.deepStrictEqual(
     limitedMap.iterations,
     [1, 1],
@@ -61,7 +65,7 @@ test("records a truncated solve and original reversed-triangle addresses", (): v
     true,
     "one map step retains valid coordinates with unresolved equations",
   );
-  const reversed = parameterizeRecoveryChart({
+  const reflected = parameterizeRecoveryChart({
     ...square,
     triangles: square.triangles.map(([a, b, c]): [number, number, number] => [
       a,
@@ -69,6 +73,8 @@ test("records a truncated solve and original reversed-triangle addresses", (): v
       b,
     ]),
   });
+  assert.ok(!reflected.success && reflected.value !== null);
+  const reversed = reflected.value;
   assert.deepStrictEqual(
     reversed.failedTriangles,
     [0, 1, 2, 3, 4, 5],
@@ -112,22 +118,24 @@ test("refuses invalid anchors, source incidence and equation budgets", (): void 
     ],
     ["missing connected anchor", { fixed: [] }, "fixed boundary or guide"],
   ];
-  for (const [name, edit, reason] of mapRefusals)
-    assert.equal(
-      throwsError(() => parameterizeRecoveryChart({ ...square, ...edit }), reason),
-      true,
-      name,
-    );
+  for (const [name, edit, reason] of mapRefusals) {
+    const result = parameterizeRecoveryChart({ ...square, ...edit });
+    assert.ok(!result.success, name);
+    assert.equal(result.value, null, name);
+    assert.ok(result.errors[0]?.reason.includes(reason), name);
+  }
 });
 
 test("keeps fixed and free UV ownership when incidence and anchor order change", (): void => {
   // Each free vertex has four neighbours. Solving 4a - b = 1 and
   // 4b - a = 2 gives a = 2/5 and b = 3/5 on each axis.
-  const permuted = parameterizeRecoveryChart({
+  const reordered = parameterizeRecoveryChart({
     ...square,
     triangles: [...square.triangles].reverse().map(([a, b, c]) => [b, c, a]),
     fixed: [...square.fixed].reverse(),
   });
+  assert.ok(reordered.success);
+  const permuted = reordered.value;
   assert.ok(permuted.qualified);
   assert.deepEqual(permuted.failedTriangles, []);
   assert.ok(permuted.parameters[4].every((value) => nclose(value, 2 / 5, 1e-12)));

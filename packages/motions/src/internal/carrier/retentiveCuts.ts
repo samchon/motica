@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/index";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** Leaving a stopped carrier can keep the first hand's grip. */
 export const retentiveCuts: IAutoMovieMotionHumanPrepared["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

@@ -8,7 +8,11 @@ export interface IAutoMovieEngineMotionChainCrack {
   /** Material arc length from the held root to the tip in metres. */
   length: number;
 
-  /** Positive half-height of the loop in metres. */
+  /**
+   * Positive half-height of the loop in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   loopScale: number;
 
   /** Bounds of the linearly varying cross-section radius. */
@@ -22,10 +26,18 @@ export interface IAutoMovieEngineMotionChainCrack {
 export namespace IAutoMovieEngineMotionChainCrack {
   /** Radius at the two ends of the cord in metres. */
   export interface ITaper {
-    /** Positive radius at the held root. */
+    /**
+     * Positive radius at the held root.
+     *
+     * @exclusiveMinimum 0
+     */
     rootRadius: number;
 
-    /** Positive radius at the tip, no larger than the root's. */
+    /**
+     * Positive radius at the tip, no larger than the root's.
+     *
+     * @exclusiveMinimum 0
+     */
     tipRadius: number;
   }
 
@@ -34,7 +46,11 @@ export namespace IAutoMovieEngineMotionChainCrack {
     /** Film second when the loop begins to travel. */
     time: number;
 
-    /** Positive crest speed in metres per second at release. */
+    /**
+     * Positive crest speed in metres per second at release.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
   }
 

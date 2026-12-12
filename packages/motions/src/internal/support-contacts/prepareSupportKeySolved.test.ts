@@ -12,6 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { motionHumanBody } from "../test/human/motionHumanBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
@@ -53,13 +54,13 @@ describe("prepareSupportKeySolved", () => {
         target: { kind: "point", frame: "world", at },
         ...(rotation === undefined ? {} : { rotation }),
       };
-      const posture: IAutoMovieMotionHumanPosture = solve(
+      const posture: IAutoMovieMotionHumanPosture = requireMotionValue(solve(
         quiet,
         quiet,
         [...feet, grip].map((contact, identity) => ({ ...contact, placed: 0, identity, limb: identity })),
         pointOf,
         "grip",
-      );
+      ));
       return (AutoMovieEngineQuaternion.angle(world(posture)[AutoMovieEngineBoneIndex.rightHand]!.worldRotation, turn) * 180) / Math.PI;
     };
     assert.ok(off(turn) < 1, String(off(turn)));
@@ -76,7 +77,7 @@ describe("prepareSupportKeySolved", () => {
       axes: ["x", "y", "z"],
     };
     const lift = (braced: boolean): IAutoMovieMotionHumanPosture =>
-      prepareSupportKeySolved(body, 10, prepareSupportContactForm(body), braced)(
+      requireMotionValue(prepareSupportKeySolved(body, 10, prepareSupportContactForm(body), braced)(
         quiet,
         quiet,
         [{ part: "rightFoot", kind: "bear", target: { kind: "point", frame: "world", at: right }, identity: 0, placed: 0, limb: 0 }],
@@ -85,7 +86,7 @@ describe("prepareSupportKeySolved", () => {
         [swing],
         false,
         false,
-      );
+      ));
     assert.ok(Math.abs(lift(false).roll) > 1);
     const held: IAutoMovieMotionHumanPosture = lift(true);
     assert.ok(nclose(held.roll, quiet.roll));

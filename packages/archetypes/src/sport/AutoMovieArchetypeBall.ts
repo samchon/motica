@@ -17,14 +17,13 @@ export namespace AutoMovieArchetypeBall {
    * @param params The saved kind, optional identifier and any dimensions or
    *   choices the author supplied.
    * @param seed The seed used by the selected producer.
-   * @returns The original model and its contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the saved kind, choice or
-   *   dimension cannot be realized.
+   * @returns The original model and its contacts, or the independent input
+   *   findings from that kind's producer.
    */
   export function create(
     params: AutoMovieArchetypeBall.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBall.Affordance,
     AutoMovieArchetypeBall.Dimension
   > {

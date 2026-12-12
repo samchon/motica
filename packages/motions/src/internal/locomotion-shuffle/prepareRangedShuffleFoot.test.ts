@@ -8,6 +8,7 @@ import { prepareReadPreparedLimbFrame } from "../prepared-track-sampling/prepare
 import { prepareHumanLegTrack } from "../prepared-tracks/prepareHumanLegTrack";
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import { prepareRangedShuffleFoot } from "./prepareRangedShuffleFoot";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareRangedShuffleFoot", () => {
   test("returns the nominal track unchanged when no swing window alters the ankle and preserves planted endpoints", async () => {
@@ -36,7 +37,7 @@ describe("prepareRangedShuffleFoot", () => {
       ],
     });
 
-    assert.equal(prepareRangedShuffleFoot(ctx, "left", root, nominal, []), nominal);
+    assert.equal(requireMotionValue(prepareRangedShuffleFoot(ctx, "left", root, nominal, [])), nominal);
 
     const swungNominal = prepareHumanLegTrack(ctx, {
       side: "left",
@@ -53,9 +54,9 @@ describe("prepareRangedShuffleFoot", () => {
         { type: "stop", time: 0.8, ankle: foot.ankle, rotation: foot.rotation },
       ],
     });
-    const ranged = prepareRangedShuffleFoot(ctx, "left", root, swungNominal, [
+    const ranged: NonNullable<ReturnType<typeof prepareRangedShuffleFoot>["value"]> = requireMotionValue(prepareRangedShuffleFoot(ctx, "left", root, swungNominal, [
       { start: 0.1, end: 0.7 },
-    ]);
+    ]));
     const read = prepareReadPreparedLimbFrame(ranged);
     assert.ok(vclose(read(0).position, foot.ankle, 1e-9));
     assert.ok(vclose(read(0.8).position, foot.ankle, 1e-9));

@@ -16,6 +16,13 @@ export function selectProductionTestFiles(
       throw new Error(`--${group} requires at least one nonblank term.`);
   }
 
+  // Name what the command takes beside the token it refuses.
+  function refuse(argument: string): never {
+    throw new Error(
+      `Unexpected argument ${JSON.stringify(argument)}; automovie test takes only --include <term...> and --exclude <term...>.`,
+    );
+  }
+
   // Keep each supplied substring after checking the option grammar.
   function append(key: "include" | "exclude", value: string): void {
     if (value.trim().length === 0 || value.startsWith("-"))
@@ -30,8 +37,7 @@ export function selectProductionTestFiles(
       finishGroup();
       const option: RegExpExecArray | null =
         /^--(include|exclude)(?:=([\s\S]*))?$/u.exec(argument);
-      if (option === null)
-        throw new Error(`Unexpected argument ${JSON.stringify(argument)}.`);
+      if (option === null) refuse(argument);
       const key: "include" | "exclude" = option[1] as "include" | "exclude";
       if (option[2] !== undefined) {
         append(key, option[2]);
@@ -41,8 +47,7 @@ export function selectProductionTestFiles(
         count = 0;
       }
     } else {
-      if (group === undefined)
-        throw new Error(`Unexpected argument ${JSON.stringify(argument)}.`);
+      if (group === undefined) refuse(argument);
       append(group, argument);
       ++count;
     }

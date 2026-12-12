@@ -12,24 +12,43 @@ import { CONTROL_RISE as RISE } from "./CONTROL_RISE";
 import { CONTROL_SELECTOR } from "./CONTROL_SELECTOR";
 import { CONTROL_UNITS } from "./CONTROL_UNITS";
 import type { IControlModel } from "./IControlModel";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A hand control on a panel: a ball lever or a selector dial. */
 export function createControlArchetype(
   params: AutoMovieArchetypeControl.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeControl.Affordance,
   AutoMovieArchetypeControl.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeControl.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeControl.Dimension>(
       "control",
       CONTROL_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeControl.Kind = params.kind;
   const d: Record<"height", number> = draw.dimensions(CONTROL_BANDS);
+  if (kind !== "lever" && kind !== "dial")
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "control",
+      axis: "kind",
+      value: kind,
+      feasible: { kind: "alternatives", values: ["lever", "dial"] },
+      reason: "the control has no profile with this kind",
+      fix: "choose a lever or a dial",
+    }));
+  const model: IControlModel | undefined = kind === "lever"
+    ? draw.model<AutoMovieArchetypeControl.Lever>("lever", params.lever, CONTROL_LEVERS)
+    : undefined;
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeControl.Affordance,
     AutoMovieArchetypeControl.Dimension
@@ -68,22 +87,18 @@ export function createControlArchetype(
       reverse: CONTROL_SELECTOR.turn,
       parts: ["head"],
     });
-    return builder.build(CONTROL_SELECTOR.mass);
+    return { success: true, value: builder.build(CONTROL_SELECTOR.mass) };
   }
-  const model: IControlModel = draw.model<AutoMovieArchetypeControl.Lever>(
-    "lever",
-    params.lever,
-    CONTROL_LEVERS,
-  );
+  const figures = model!.figures;
   const lever: Readonly<
     Record<AutoMovieArchetypeControl.LeverDimension, number>
   > = {
-    length: model.figures.length!,
-    knob: model.figures.knob!,
-    arm: model.figures.arm!,
-    hub: model.figures.hub!,
-    bore: model.figures.bore!,
-    mass: model.figures.mass!,
+    length: figures.length!,
+    knob: figures.knob!,
+    arm: figures.arm!,
+    hub: figures.hub!,
+    bore: figures.bore!,
+    mass: figures.mass!,
   };
   const rise: number = RISE * AutoMovieArchetypeUnits.DEGREE;
   const hub: ReturnType<typeof AutoMovieEngineVector3.create> =
@@ -131,5 +146,5 @@ export function createControlArchetype(
     aperture: lever.knob,
     rides: "shaft",
   });
-  return builder.build(lever.mass);
+  return { success: true, value: builder.build(lever.mass) };
 }

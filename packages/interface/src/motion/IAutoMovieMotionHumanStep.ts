@@ -1,3 +1,4 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
@@ -10,7 +11,7 @@ import type { IAutoMovieMotionHumanCrossing } from "./IAutoMovieMotionHumanCross
 import type { IAutoMovieMotionHumanEffectorGoal } from "./IAutoMovieMotionHumanEffectorGoal";
 import type { IAutoMovieMotionHumanGait } from "./IAutoMovieMotionHumanGait";
 import type { IAutoMovieMotionHumanGuard } from "./IAutoMovieMotionHumanGuard";
-import type { IAutoMovieMotionHumanMeasureFailure } from "./IAutoMovieMotionHumanMeasureFailure";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieMotionHumanPhases } from "./IAutoMovieMotionHumanPhases";
 import type { IAutoMovieMotionHumanPreparedPart } from "./IAutoMovieMotionHumanPreparedPart";
 import type { IAutoMovieMotionHumanStepLocomoted } from "./IAutoMovieMotionHumanStepLocomoted";
@@ -143,6 +144,8 @@ export namespace IAutoMovieMotionHumanStep {
      * 1 when absent. Each repetition spans `from` to the later of `to` and the
      * follow's end. The event `step<k>` names the k-th's end. The phases must
      * last them all.
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 
@@ -157,7 +160,10 @@ export namespace IAutoMovieMotionHumanStep {
     /**
      * The foot whose ball stays on the floor while the stance turns about it
      * (a stationary turn on the lead foot); that foot turns in place and does
-     * not swing. None when absent.
+     * not swing. It rises onto its ball as the turn starts, its heel the
+     * step's clearance up and its toes flat on the floor, bears on the ball
+     * through every landing of the turn, and sets the heel down as the turn
+     * ends. None when absent.
      */
     pivot?: "left" | "right";
 
@@ -206,7 +212,11 @@ export namespace IAutoMovieMotionHumanStep {
    * the flight's tread count and the stepping pattern.
    */
   export interface IClimbing {
-    /** The flight's treads, a whole number, 1 or more. */
+    /**
+     * The flight's treads, a whole number, 1 or more.
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
 
     /**
@@ -274,14 +284,23 @@ export namespace IAutoMovieMotionHumanStep {
      * How many steps, a whole number of at least 1; 1 when absent. Each step
      * takes the default `step.period` (0.35 s, about three steps a second), so
      * the phrase lasts `steps` times that.
+     * @minimum 1
+     * @multipleOf 1
      */
     steps?: number;
 
     /**
-     * Each step's length, metres, at most the length of the stance the
-     * performer stands in. A turning or lead-changing phrase may be in place
-     * (zero). When absent, turns and lead changes stay in place and straight
-     * steps travel `step.stanceShare` (a half) of that stance's length.
+     * Each step's length, metres. The foot leading the step moves first, so
+     * the stance opens by this length before the other foot follows; the
+     * open stance spans at most the legs' longest step (the trailing hip
+     * extended 28 degrees and the leading one flexed 20, Perry and
+     * Burnfield), less the stance the performer stands in. A turning or
+     * lead-changing phrase may be in place (zero). When absent, turns and
+     * lead changes stay in place and straight steps travel
+     * `step.stanceShare` (a half) of that stance's length; from one planted
+     * foot, the other lifted, which stands no length, of the performer's own
+     * fighting stance (`AutoMovieMotionHumanGuard.take`, the key
+     * `guard.stance.length`).
      */
     length?: number;
 
@@ -377,6 +396,9 @@ export namespace IAutoMovieMotionHumanStep {
   export interface IMeasureOver {
     /** The obstacle prop's subject. */
     obstacle: string;
+
+    /** The leading foot when the action selects it explicitly. */
+    lead?: AutoMovieHumanSide;
   }
 
   /** How long each swing over an obstacle takes, seconds. */
@@ -386,6 +408,21 @@ export namespace IAutoMovieMotionHumanStep {
 
     /** The trail foot's swing, seconds. */
     trail: number;
+
+    /** Near-edge distance from the midpoint of the entered ankles, metres. */
+    standOff: IStandOff;
+  }
+
+  /** Where the rig can start relative to the fixed near edge, in metres. */
+  export interface IStandOff {
+    /** The farthest entered toe projected along the crossing. */
+    minimum: number;
+
+    /** The farthest near edge that still permits a landing beyond the obstacle. */
+    maximum: number;
+
+    /** The measured near edge of the named obstacle at the current entry. */
+    actual: number;
   }
 
   /**
@@ -405,7 +442,10 @@ export namespace IAutoMovieMotionHumanStep {
     /** The stepping foot. */
     side: AutoMovieHumanSide;
 
-    /** Metres the foot crosses past the other foot's line, positive. */
+    /**
+     * Metres the foot crosses past the other foot's line, positive.
+     * @exclusiveMinimum 0
+     */
     by: number;
   }
 
@@ -450,7 +490,10 @@ export namespace IAutoMovieMotionHumanStep {
     /** The leading foot. */
     side: AutoMovieHumanSide;
 
-    /** Metres the leading foot lands ahead of where it left, positive. */
+    /**
+     * Metres the leading foot lands ahead of where it left, positive.
+     * @exclusiveMinimum 0
+     */
     travel: number;
 
     /** The leading foot leaves. */
@@ -517,13 +560,23 @@ export namespace IAutoMovieMotionHumanStep {
 
     /**
      * The step's scale at the same speed, in [0.6, 1.3]; 1 when absent.
+     * @minimum 0.6
+     * @maximum 1.3
      */
     stride?: number;
 
-    /** The arms' swing scale, in [0, 2]; 1 when absent. */
+    /**
+     * The arms' swing scale, in [0, 2]; 1 when absent.
+     * @minimum 0
+     * @maximum 2
+     */
     armSwing?: number;
 
-    /** Degrees the elbows are held out from the body, in [0, 30]; 0 when absent. */
+    /**
+     * Degrees the elbows are held out from the body, in [0, 30]; 0 when absent.
+     * @minimum 0
+     * @maximum 30
+     */
     elbows?: number;
 
     /**
@@ -567,6 +620,16 @@ export namespace IAutoMovieMotionHumanStep {
 
     /** The body's gait profile; an able adult's when absent. */
     profile?: IAutoMovieMotionHumanVariationProfile;
+
+    /**
+     * A partner's prepared walk whose step times this walk keeps, as walkers
+     * holding hands fall into step (Zivotofsky and Hausdorff 2007): each step
+     * lifts and lands when the partner's step of the same index does, counted
+     * from the partner's first toe-off. Only a walk from rest to rest along a
+     * single leg takes it, in as many steps as the partner's. The walk's own
+     * seeded stride-time variability when absent.
+     */
+    entrain?: IAutoMovieMotionHumanPreparedPart;
   }
 
   /** One landing of a locomotion. */
@@ -582,19 +645,21 @@ export namespace IAutoMovieMotionHumanStep {
   }
 
   /** `measureLocomote`'s result. */
-  export type ILocomoteMeasure =
-    | IAutoMovieMotionHumanStepLocomoted
-    | IAutoMovieMotionHumanMeasureFailure;
+  export type ILocomoteMeasure = IAutoMovieResult<
+    IAutoMovieMotionHumanStepLocomoted,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanStepLocomoted | null
+  >;
 
   /** A foot schedule prepared before the surrounding clock is placed. */
   export interface IPreparedLocomotion {
     /** The schedule's last landing, in seconds from the first lift. */
     end: number;
 
-    /** Place this schedule in the action's clock. */
+    /** Place this schedule in the action's clock, retaining its entered pose on refusal. */
     place<Instant extends string>(
       window: ILocomoteWindow<Instant>,
-    ): IAutoMovieMotionHumanPreparedPart;
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null>;
   }
 
   /**

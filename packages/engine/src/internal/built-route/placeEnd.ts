@@ -1,5 +1,6 @@
 import type {
   IAutoMovieBuiltRoute,
+  IAutoMovieRouteError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -32,6 +33,15 @@ export function placeEnd(
 ): IPlacedEnd {
   const point: IAutoMovieVector3 = planPlan(given.point);
   const name: string = end === "from" ? "start" : "goal";
+  function finding(): Pick<IAutoMovieRouteError, "domain" | "severity" | "path" | "value" | "location"> {
+    return {
+      domain: "route",
+      severity: "error",
+      path: `$input.${end}.point`,
+      value: given.point,
+      location: { point: given.point },
+    };
+  }
   const floors: ISpaceFloors = floorsOf(given.space);
   const holding: IBuiltRouteFloor[] = floors.available.filter(
     (floor: IBuiltRouteFloor): boolean =>
@@ -41,22 +51,24 @@ export function placeEnd(
     const later: ILaterFloor | null = earliest(floors.later, point);
     if (later !== null)
       return {
-        success: false,
-        type: "unavailable",
+        ...finding(),
+        kind: "unavailable",
         end,
         space: given.space,
-        surface: later.floor.surface.id,
+        surface: later.surface,
         availableFrom: later.availableFrom,
-        reason: `the ${name} (${metres(point.x)}, ${metres(point.z)}) in space "${given.space}" stands on surface "${later.floor.surface.id}", which is not available until second ${later.availableFrom}, after the planned second ${props.at}`,
-        remedy: `plan the route at second ${later.availableFrom} or later, or move the ${name} onto a surface available at second ${props.at}`,
+        expected: `A walkable surface available at second ${props.at}`,
+        reason: `the ${name} (${metres(point.x)}, ${metres(point.z)}) in space "${given.space}" stands on surface "${later.surface}", which is not available until second ${later.availableFrom}, after the planned second ${props.at}`,
+        fix: `plan the route at second ${later.availableFrom} or later, or move the ${name} onto a surface available at second ${props.at}`,
       };
     return {
-      success: false,
-      type: "off-floor",
+      ...finding(),
+      kind: "offFloor",
       end,
       space: given.space,
+      expected: `A point on a walkable surface of "${given.space}"`,
       reason: `the ${name} (${metres(point.x)}, ${metres(point.z)}) lies on no walkable surface of space "${given.space}" or lies inside an obstacle or beneath a raised connector run`,
-      remedy: `move the ${name} onto a walkable surface of "${given.space}" and off every obstacle and raised run, or list the surface it stands on among the environment's walkable ids`,
+      fix: `move the ${name} onto a walkable surface of "${given.space}" and off every obstacle and raised run, or list the surface it stands on among the environment's walkable ids`,
     };
   }
   const clear: IBuiltRouteFloor[] = holding.filter(
@@ -71,20 +83,21 @@ export function placeEnd(
       ),
     );
     return {
-      success: false,
-      type: "cramped",
+      ...finding(),
+      kind: "cramped",
       end,
       space: given.space,
       clearance,
+      expected: `Clearance of at least ${metres(props.radius)} m`,
       reason: `the ${name} (${metres(point.x)}, ${metres(point.z)}) in space "${given.space}" stands ${metres(clearance)} m from the nearest floor edge, hole or obstacle, inside the ${metres(props.radius)} m radius`,
-      remedy: `move the ${name} at least ${metres(props.radius)} m from every floor edge, hole and obstacle, or plan with a smaller radius`,
+      fix: `move the ${name} at least ${metres(props.radius)} m from every floor edge, hole and obstacle, or plan with a smaller radius`,
     };
   }
   const floor: IBuiltRouteFloor | undefined = clear.find(
     (candidate: IBuiltRouteFloor): boolean => candidate.headroom(point),
   );
   if (floor !== undefined)
-    return { success: true, node: {
+    return { node: {
         key: end,
         floor,
         point,
@@ -94,11 +107,12 @@ export function placeEnd(
         connectorGroup: -1,
       } };
   return {
-    success: false,
-    type: "low-headroom",
+    ...finding(),
+    kind: "lowHeadroom",
     end,
     space: given.space,
+    expected: `Headroom of at least ${metres(props.height)} m`,
     reason: `the ${name} (${metres(point.x)}, ${metres(point.z)}) in space "${given.space}" stands where the space's volume does not reach ${metres(props.height)} m above the floor`,
-    remedy: `move the ${name} under a higher part of "${given.space}", raise the space's volume, or plan for a shorter mover`,
+    fix: `move the ${name} under a higher part of "${given.space}", raise the space's volume, or plan for a shorter mover`,
   };
 }

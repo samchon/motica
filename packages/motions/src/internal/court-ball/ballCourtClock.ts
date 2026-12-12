@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBallSport,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -12,8 +14,8 @@ import type { IBallCourtPhrase } from "./IBallCourtPhrase";
 export function ballCourtClock(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBallSport.IParams>,
   phrase: IBallCourtPhrase,
-): IAutoMovieMotionHumanPhases<BallCourtInstant> {
-  return AutoMovieMotionHumanPhases.sequence(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<BallCourtInstant>, IAutoMovieMotionError, null> {
+  return AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "preparation", length: phrase.prepare, event: false },
       { name: "ready", length: 0, still: true },

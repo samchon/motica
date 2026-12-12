@@ -25,10 +25,10 @@ export namespace AutoMovieCliPage {
     vite: unknown;
 
     /**
-     * Observe a Vite stage. The start and optional completion callbacks must
-     * return normally.
+     * Observe the Vite server's start. The start and optional completion
+     * callbacks must return normally.
      */
-    begin?: (stage: "vite-build" | "vite-preview") => (() => void) | undefined;
+    begin?: (stage: "vite-serve") => (() => void) | undefined;
   }
 
   /** Handle returned by the served subject draw page. */
@@ -36,21 +36,23 @@ export namespace AutoMovieCliPage {
     /** Address of the draw page. */
     url: string;
 
-    /** Stop the server and delete the build. */
+    /** Stop the server and delete this run's page files. */
     close: () => Promise<void>;
 
-    /** Optional same-origin binary frame transport hosted on the preview server. */
+    /** Optional same-origin binary frame transport hosted on the page's server. */
     frameTransport?: IAutoMovieRenderDrawFrameTransport;
   }
 
   /**
-   * Build and serve a subject-only draw page using the production's Vite.
+   * Serve a subject-only draw page from the production's Vite dev server.
    *
-   * Load the module's `subjects` export with the production's assets and
-   * plugins. Use the same SDK bundling settings as `automovie build`. Serve on
-   * `127.0.0.1` with `strictPort`.
+   * Load the module's `subjects` export with the production's configuration,
+   * assets and plugins. Vite pre-bundles the dependencies once and keeps them
+   * in `node_modules/.cache/automovie/draw/.vite` until the lockfile or
+   * configuration changes. Serve on `127.0.0.1` with `strictPort`, without hot
+   * reloading.
    *
-   * Remove the temporary build if startup fails or when the caller closes it.
+   * Remove this run's page files if startup fails or when the caller closes it.
    */
   export async function serveDrawPage(
     props: AutoMovieCliPage.IServeDrawPageInput,

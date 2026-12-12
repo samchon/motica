@@ -4,6 +4,7 @@ import * as THREE from "three";
 
 import type { IJointedRecord } from "./IJointedRecord";
 import { JOINTED } from "./JOINTED";
+import { RECORDED_PART } from "./RECORDED_PART";
 import { TOPOLOGY } from "./TOPOLOGY";
 import { bindCollisionJointedBody } from "./bindCollisionJointedBody";
 
@@ -23,6 +24,10 @@ describe("bindCollisionJointedBody", (): void => {
       ],
       give: 0.003,
     });
+    assert.deepEqual(
+      [thigh, shin, foot].map((part: THREE.Object3D): unknown => part.userData[RECORDED_PART]),
+      [thigh.uuid, shin.uuid, foot.uuid],
+    );
     assert.equal(typeof Reflect.get(thigh.geometry, TOPOLOGY), "function");
     assert.equal(typeof Reflect.get(shin.geometry, TOPOLOGY), "function");
   });

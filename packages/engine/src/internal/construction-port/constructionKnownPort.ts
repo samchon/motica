@@ -1,14 +1,14 @@
 import type {
   IAutoMovieConstructionKnownPort,
-  IAutoMovieConstructionKnownPortSide,
   IAutoMovieConstructionKnownPortSource,
+  IAutoMovieGeometryError,
   IAutoMoviePreparedConstructionKnownPort,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
-import type { ConstructionKnownPortVector } from "./ConstructionKnownPortVector";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { constructionKnownPortCombine } from "./constructionKnownPortCombine";
 import { constructionKnownPortDifference } from "./constructionKnownPortDifference";
 import { constructionKnownPortInterval } from "./constructionKnownPortInterval";
@@ -21,7 +21,7 @@ import { constructionKnownPortWeights } from "./constructionKnownPortWeights";
 
 export function constructionKnownPort(
   source: IAutoMovieConstructionKnownPortSource,
-): IAutoMoviePreparedConstructionKnownPort.IPrepared {
+): IAutoMovieResult<IAutoMoviePreparedConstructionKnownPort.IPrepared, IAutoMovieGeometryError, null> {
   const definition: IAutoMovieConstructionKnownPort = structuredClone(
     source.definition,
   );
@@ -31,24 +31,28 @@ export function constructionKnownPort(
     (definition.orientation !== 1 && definition.orientation !== -1) ||
     (definition.period !== undefined && definition.period <= 0)
   )
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry("construction",
       "A known port needs increasing clock bounds, identity and outward sign.",
     );
   if (
     definition.period !== undefined &&
     definition.domain[1] !== definition.domain[0] + definition.period
   )
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry("construction",
       "A periodic known port must own one complete original clock period.",
     );
-  const parent: IAutoMovieConstructionKnownPortSide = constructionKnownPortSide(
+  const first = constructionKnownPortSide(
     source,
     definition.parent,
   );
-  const child: IAutoMovieConstructionKnownPortSide = constructionKnownPortSide(
+  if (!first.success) return first;
+  const last = constructionKnownPortSide(
     source,
     definition.child,
   );
+  if (!last.success) return last;
+  const parent = first.value;
+  const child = last.value;
   for (const current of [parent, child])
     if (
       !constructionKnownPortInterval(current.map.domain) ||
@@ -58,7 +62,7 @@ export function constructionKnownPort(
       current.map.transverse[0] > 0 ||
       current.map.transverse[1] < 1
     )
-      AutoMovieEngineLoftAdmissionError.refuse(
+      return refuseGeometry("construction",
         "A known port map does not own the complete band rectangle.",
       );
 
@@ -66,45 +70,54 @@ export function constructionKnownPort(
    * Preserve actual open limits; a period is metadata, not permission to change
    * clocks.
    */
-  function admit(u: number, v: number): void {
+  function admit(u: number, v: number): IAutoMovieResult<null, IAutoMovieGeometryError> {
     if (u < definition.domain[0] || u > definition.domain[1] || v < 0 || v > 1)
-      AutoMovieEngineLoftAdmissionError.refuse(
+      return refuseGeometry("surface",
         "A known port query is outside its actual band domain.",
       );
+    return { success: true, value: null };
   }
-  return {
+  function finish(jet: IAutoMovieSolidSurface.IJet): ReturnType<IAutoMovieSolidSurface["jet"]> {
+    const regular = constructionKnownPortRegular(jet);
+    return regular.success
+      ? { success: true, value: constructionKnownPortTranspose(regular.value) }
+      : regular;
+  }
+  const value: IAutoMoviePreparedConstructionKnownPort.IPrepared = {
     name: definition.name,
     domain: [0, 1],
     orientation: definition.orientation === 1 ? -1 : 1,
     definition,
     rails: { parent, child },
     ...(definition.period === undefined ? {} : { period: definition.period }),
-    point: (transverse: number, clock: number): ConstructionKnownPortVector => {
-      admit(clock, transverse);
+    point: (transverse, clock) => {
+      const admission = admit(clock, transverse);
+      if (!admission.success) return admission;
       if (transverse === 0 || transverse === 1)
         return constructionKnownPortPoint(transverse === 0 ? parent : child, clock, transverse);
-      const weight: readonly [number, number, number] = constructionKnownPortWeights(transverse);
-      return constructionKnownPortCombine(
-        constructionKnownPortPoint(parent, clock, transverse),
-        constructionKnownPortPoint(child, clock, transverse),
-        weight[0],
-      );
+      const a = constructionKnownPortPoint(parent, clock, transverse);
+      if (!a.success) return a;
+      const b = constructionKnownPortPoint(child, clock, transverse);
+      if (!b.success) return b;
+      const [weight] = constructionKnownPortWeights(transverse);
+      return { success: true, value: constructionKnownPortCombine(a.value, b.value, weight) };
     },
-    jet: (transverse: number, clock: number): IAutoMovieSolidSurface.IJet => {
-      admit(clock, transverse);
-      if (transverse === 0 || transverse === 1)
-        return constructionKnownPortTranspose(
-          constructionKnownPortRegular(
-            constructionKnownPortPullback(transverse === 0 ? parent : child, clock, transverse),
-          ),
+    jet: (transverse, clock) => {
+      const admission = admit(clock, transverse);
+      if (!admission.success) return admission;
+      if (transverse === 0 || transverse === 1) {
+        const edge = constructionKnownPortPullback(
+          transverse === 0 ? parent : child, clock, transverse,
         );
-      const a: IAutoMovieSolidSurface.IJet = constructionKnownPortPullback(
-        parent,
-        clock,
-        transverse,
-      );
-      const b: IAutoMovieSolidSurface.IJet = constructionKnownPortPullback(child, clock, transverse);
-      const [h, d, dd]: readonly [number, number, number] = constructionKnownPortWeights(transverse);
+        return edge.success ? finish(edge.value) : edge;
+      }
+      const first = constructionKnownPortPullback(parent, clock, transverse);
+      if (!first.success) return first;
+      const last = constructionKnownPortPullback(child, clock, transverse);
+      if (!last.success) return last;
+      const a = first.value;
+      const b = last.value;
+      const [h, d, dd] = constructionKnownPortWeights(transverse);
       const out: IAutoMovieSolidSurface.IJet = {
         p: constructionKnownPortCombine(a.p, b.p, h),
         u: constructionKnownPortCombine(a.u, b.u, h),
@@ -125,7 +138,8 @@ export function constructionKnownPort(
           constructionKnownPortDifference(a.p, b.p, dd),
         ),
       };
-      return constructionKnownPortTranspose(constructionKnownPortRegular(out));
+      return finish(out);
     },
   };
+  return { success: true, value };
 }

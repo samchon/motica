@@ -4,6 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeArmour } from "../../weapons/AutoMovieArchetypeArmour";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { COSTUME_ARMOUR_PIECES } from "./COSTUME_ARMOUR_PIECES";
 import type { IArmourProfileProfile } from "./IArmourProfileProfile";
 import { armourMailWall } from "./armourMailWall";
@@ -20,7 +21,7 @@ export function createArmourProfile(
     Partial<Record<AutoMovieArchetypeArmour.Dimension, number>>
   >,
   measure?: Partial<IAutoMovieBodyMeasure>,
-): IArmourProfileProfile {
+): AutoMovieArchetype.IAdmission<IArmourProfileProfile> {
   const record: IAutoMovieVector3 = {
     x: dimensions.width!,
     y: dimensions.height!,
@@ -59,10 +60,12 @@ export function createArmourProfile(
       };
     }
   }
-  const wall: number =
+  const measured: ReturnType<typeof armourMailWall> =
     kind === "mail"
-      ? armourMailWall(outer, record.x, dimensions.mass!, fitted)
-      : plate;
+      ? armourMailWall(outer, record, dimensions.mass!, fitted)
+      : { success: true, value: plate };
+  if (!measured.success) return measured;
+  const wall: number = measured.value;
   if (kind === "mail" && fitted)
     outer = { ...outer, x: outer.x + 2 * wall, z: outer.z + 2 * wall };
   const inner: IAutoMovieVector3 = {
@@ -71,9 +74,9 @@ export function createArmourProfile(
     z: outer.z - 2 * wall,
   };
   if (wall <= 0 || inner.x <= 0 || inner.z <= 0 || outer.y <= 0)
-    refuseArmourProfile(
+    return refuseArmourProfile(
       kind,
       "the selected record or fitting boundary cannot contain a positive actual wall",
     );
-  return { kind, model, fitted, record, outer, inner, plate, pad, wall };
+  return { ...measured, value: { kind, model, fitted, record, outer, inner, plate, pad, wall } };
 }

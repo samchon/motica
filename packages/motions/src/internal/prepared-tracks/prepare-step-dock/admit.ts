@@ -1,12 +1,13 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import type { IAdmission as IPrepareStepDockAdmission } from "./IAdmission";
 import { refuse } from "./refuse";
 
 /**
  * Require a bounded two-step interval between distinct props.
  */
-export function admit(params: IPrepareStepDockAdmission): void {
+export function admit(params: IPrepareStepDockAdmission): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   if (params.duration < 1.2 || params.duration > 3)
-    refuse(
+    return refuse(
       "seconds",
       params.duration,
       "Boarding needs one bounded two-step interval",
@@ -17,17 +18,18 @@ export function admit(params: IPrepareStepDockAdmission): void {
     params.docking !== "stationary" &&
     params.docking !== "co-moving"
   )
-    refuse(
+    return refuse(
       "docking",
       params.docking,
       "Unknown docking mode",
       "Use stationary or co-moving docking",
     );
   if (params.from.prop === params.to.prop)
-    refuse(
+    return refuse(
       "to",
       params.to,
       "Both surfaces are on the same prop",
       "Name a distinct deck prop",
     );
+  return { success: true, value: undefined };
 }

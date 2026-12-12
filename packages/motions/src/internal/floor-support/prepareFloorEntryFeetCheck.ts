@@ -1,4 +1,6 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
+
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Require both feet to bear before a law whose first phase crouches on them.
@@ -10,16 +12,16 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 export function prepareFloorEntryFeetCheck(
   reason: string,
   fix: string,
-): (left: boolean, right: boolean) => void {
-  return (left: boolean, right: boolean): void => {
-    if (left && right) return;
-    throw new AutoMovieMotionHumanRefusal({
+): (left: boolean, right: boolean, filmTime?: number, point?: IAutoMovieVector3) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  return (left, right, filmTime, point): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
+    if (left && right) return { success: true, value: undefined };
+    return refuseHumanMotion({
       kind: "base",
       axis: "base",
       value: "not on both feet",
       feasible: { kind: "alternatives", values: ["standing"] },
       reason,
       fix,
-    });
+    }, filmTime, point);
   };
 }

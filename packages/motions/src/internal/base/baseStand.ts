@@ -1,10 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
+import { admitStandingEntry } from "../entry-support/admitStandingEntry";
 import { prepareStandPart } from "../foot-support/prepareStandPart";
 
 /**
@@ -14,8 +16,9 @@ import { prepareStandPart } from "../foot-support/prepareStandPart";
 export function baseStand(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IStand<string>,
-): IAutoMovieMotionHumanPreparedPart {
-  AutoMovieMotionHumanBase.requireStanding(context);
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const admitted: ReturnType<typeof admitStandingEntry> = admitStandingEntry(context);
+  if (!admitted.success) return admitted;
   return prepareStandPart(context, {
     end: props.phases.end,
     ...(props.side === undefined ? {} : { side: props.side }),

@@ -16,7 +16,12 @@ export interface IAutoMovieMotionFrameTargetBetween {
   /** The second target. */
   b: IAutoMovieMotionFrameTarget;
 
-  /** How far from `a` toward `b`, from 0 to 1. Defaults to 0.5. */
+  /**
+   * How far from `a` toward `b`, from 0 to 1. Defaults to 0.5.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   share?: number;
 
   /** Whose axes the frame takes; `a`'s when absent. */

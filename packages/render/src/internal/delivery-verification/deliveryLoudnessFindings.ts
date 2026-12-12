@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieDeliveryContentAudit,
-  IAutoMovieDeliveryContentAuditDecodedStream,
-} from "@automovie/interface";
+import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
 /**
  * Checks the decoded audio's measured loudness against the targets: integrated
@@ -10,7 +7,7 @@ import type {
  * absolute gate, has no loudness to accept and blocks as a loudness finding.
  */
 export function deliveryLoudnessFindings(
-  stream: IAutoMovieDeliveryContentAuditDecodedStream,
+  stream: IAutoMovieDeliveryContentAudit.IDecodedStream,
   targets: NonNullable<
     IAutoMovieDeliveryContentAudit.IProps["expected"]["loudness"]
   >,

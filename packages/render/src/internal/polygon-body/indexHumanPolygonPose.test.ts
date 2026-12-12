@@ -5,7 +5,7 @@ import type { IAutoMovieHumanBonePlacement } from "@automovie/interface";
 import { indexHumanPolygonPose } from "./indexHumanPolygonPose";
 
 function at(bone: string): IAutoMovieHumanBonePlacement {
-  return { bone, position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+  return { bone, position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 }
 
 describe("indexHumanPolygonPose", (): void => {
@@ -18,7 +18,7 @@ describe("indexHumanPolygonPose", (): void => {
 
   test("refuses a repeated or non-unit placement and a missing required joint", (): void => {
     assert.throws((): unknown => indexHumanPolygonPose([at("hips"), at("hips")], ["hips"]), /Invalid or duplicate polygon placement: hips/u);
-    assert.throws((): unknown => indexHumanPolygonPose([{ ...at("hips"), rotation: [0, 0, 0, 0.5] }], ["hips"]), /Invalid or duplicate polygon placement: hips/u);
+    assert.throws((): unknown => indexHumanPolygonPose([{ ...at("hips"), rotation: { x: 0, y: 0, z: 0, w: 0.5 } }], ["hips"]), /Invalid or duplicate polygon placement: hips/u);
     assert.throws((): unknown => indexHumanPolygonPose([at("hips")], ["hips", "head"]), /Missing polygon placement: head/u);
   });
 });

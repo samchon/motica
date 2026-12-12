@@ -1,12 +1,14 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieLoftSectionFrame, IAutoMovieResult, IAutoMovieViewAxis } from "@automovie/interface";
+import type { IAutoMovieLoftSectionFrame, IAutoMovieViewAxis, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { jointed } from "./jointed";
 
 void test("starts the chart axis at up made square to the first segment", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = jointed(
+  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = jointed(
     [
       [0, 0, 0],
       [0, 5, 0],
@@ -26,12 +28,12 @@ void test("refuses a zero up and an up along the first segment", (): void => {
     [0, 0, 0],
     [0, 5, 0],
   ];
-  assert.deepEqual(jointed(centres, [], [0, 0, 0]), { success: false, reason: "up is not a nonzero direction" });
-  const along: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = jointed(centres, [], [0, 3, 0]);
+  assert.deepEqual(readGeometryRefusal(jointed(centres, [], [0, 0, 0])), "up is not a nonzero direction");
+  const along: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = jointed(centres, [], [0, 3, 0]);
   if (along.success) assert.fail("an up along the first segment is admitted");
-  assert.match(along.reason, /up relative normal projection 0 must exceed 1e-9/);
+  assert.match(readGeometryFailureReason(along), /up relative normal projection 0 must exceed 1e-9/);
 });
 
 void test("returns the path's diagnostic", (): void => {
-  assert.deepEqual(jointed([[0, 0, 0]], [], [0, 0, 1]), { success: false, reason: "1 centres, at least two needed" });
+  assert.deepEqual(readGeometryRefusal(jointed([[0, 0, 0]], [], [0, 0, 1])), "1 centres, at least two needed");
 });

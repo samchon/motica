@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { prepareDartThrow } from "../internal/darts/prepareDartThrow";
@@ -47,14 +46,14 @@ export namespace AutoMovieMotionHumanDarts {
    *
    * @param context The thrower, held dart, board site, arm keys and clock.
    * @returns The delivery plan with one launch and `release` decisive.
-   * @throws {AutoMovieMotionHumanRefusal} On an unsupported stance, missing
+   *   Returns admitted parts and findings on an unsupported stance, missing
    *   dart custody, or timing, joint or aim inputs refused by the commands.
    * @see https://doi.org/10.1371/journal.pone.0088536 Nasu, Matsuo and Kadota (2014), release timing and throwing-arm trajectory.
    * @mechanics delegated
    */
   export function throwDart(
     context: IAutoMovieMotionHumanActionContext<IThrow>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareDartThrow> {
     return prepareDartThrow(context);
   }
 }

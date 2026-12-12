@@ -265,8 +265,10 @@ describe("buildInstancedFormation sparse matrices", (): void => {
           easing: "linear",
         },
       ];
-      const runtime: IAutoMovieRenderFormationViewerObject =
+      const prepared: ReturnType<typeof buildInstancedFormation> =
         buildInstancedFormation(input);
+      assert.ok(prepared.success);
+      const runtime: IAutoMovieRenderFormationViewerObject = prepared.value;
       const meshes: THREE.InstancedMesh[] = runtime.object.children.filter(
         (child: THREE.Object3D): child is THREE.InstancedMesh =>
           child instanceof THREE.InstancedMesh,
@@ -431,8 +433,10 @@ function prepareFixture(): IFormationFixture {
       easing: "linear",
     },
   ];
-  const runtime: IAutoMovieRenderFormationViewerObject =
+  const prepared: ReturnType<typeof buildInstancedFormation> =
     buildInstancedFormation(input);
+  assert.ok(prepared.success);
+  const runtime: IAutoMovieRenderFormationViewerObject = prepared.value;
   const [near, far] = runtime.object.children;
   assert.ok(near instanceof THREE.InstancedMesh && far instanceof THREE.InstancedMesh);
   const camera: THREE.PerspectiveCamera = new THREE.PerspectiveCamera(

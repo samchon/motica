@@ -1,12 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
 import { admitHumanShuffle } from "../action-admission/admitHumanShuffle";
 import { admitHumanShuffleClock } from "../action-admission/admitHumanShuffleClock";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type { IHumanShuffle } from "./IHumanShuffle";
 import type { IHumanShuffleSpan } from "./IHumanShuffleSpan";
 import { chooseHumanShuffleFirst } from "./chooseHumanShuffleFirst";
@@ -19,7 +23,7 @@ export function planHumanShuffle<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IShuffle<Instant>,
   clearance: number,
-): IHumanShuffle {
+): IAutoMovieResult<IHumanShuffle, IAutoMovieMotionError, null> {
   const { feet }: IAutoMovieMotionHumanActionContext["entry"] = context.entry;
   const yaw: number = context.entry.posture.yaw;
   const lead: AutoMovieHumanSide =
@@ -62,28 +66,16 @@ export function planHumanShuffle<Instant extends string>(
     ...(free === undefined ? {} : { free }),
     ...(airborne === undefined ? {} : { airborne }),
   };
-  admitHumanShuffle(props, choices);
-  const lift: number = props.phases.time(props.start);
-  const land: number = props.phases.time(props.end);
-  const trail: IHumanShuffleSpan | undefined =
-    props.follow === undefined
-      ? undefined
-      : {
-          start: props.phases.time(props.follow.start),
-          end: props.phases.time(props.follow.end),
-        };
-  const clock: Pick<
-    IHumanShuffle,
-    "lift" | "land" | "trail" | "span" | "end"
-  > = {
-    lift,
-    land,
-    ...(trail === undefined ? {} : { trail }),
-    span: Math.max(land, trail?.end ?? land) - lift,
-    end: props.phases.end,
-  };
-  admitHumanShuffleClock(props, { ...clock, count: choices.count });
-  return {
+  const chosen: ReturnType<typeof admitHumanShuffle> = admitHumanShuffle(props, choices);
+  if (!chosen.success) return humanValidationFailure(context, chosen.errors);
+  const timing: ReturnType<typeof readHumanValidation<ReturnType<typeof readClock>>> =
+    readHumanValidation(context, readClock);
+  if (!timing.success) return timing;
+  const clock: typeof timing.value = timing.value;
+  const ordered: ReturnType<typeof admitHumanShuffleClock> =
+    admitHumanShuffleClock(props, { ...clock, count: choices.count });
+  if (!ordered.success) return humanValidationFailure(context, ordered.errors);
+  return { success: true, value: {
     ...choices,
     ...clock,
     bearing:
@@ -92,5 +84,24 @@ export function planHumanShuffle<Instant extends string>(
     first: props.first ?? chooseHumanShuffleFirst(choices, lead),
     drag: props.follow?.type === "drag",
     clearance,
-  };
+  } };
+
+  function readClock(): Pick<IHumanShuffle, "lift" | "land" | "trail" | "span" | "end"> {
+    const lift: number = props.phases.time(props.start);
+    const land: number = props.phases.time(props.end);
+    const trail: IHumanShuffleSpan | undefined =
+      props.follow === undefined
+        ? undefined
+        : {
+            start: props.phases.time(props.follow.start),
+            end: props.phases.time(props.follow.end),
+          };
+    return {
+      lift,
+      land,
+      ...(trail === undefined ? {} : { trail }),
+      span: Math.max(land, trail?.end ?? land) - lift,
+      end: props.phases.end,
+    };
+  }
 }

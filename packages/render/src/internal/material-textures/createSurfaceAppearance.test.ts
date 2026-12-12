@@ -199,3 +199,66 @@ test("creates a surface appearance with its shader patches and retires it", (): 
     [],
   );
 });
+
+test("updates only changed positions and restores a partially sampled surface", (): void => {
+  const geometry: THREE.BufferGeometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute([1, 0, 0, 2, 0, 0, 1, 1, 0], 3),
+  );
+  const material: THREE.MeshBasicMaterial = new THREE.MeshBasicMaterial();
+  const mesh: THREE.Mesh = new THREE.Mesh(geometry, material);
+  const appearance: AutoMovieRenderSurfaceAppearance.ISurfaceAppearanceResult =
+    AutoMovieRenderSurfaceAppearance.create({
+      surfaces: [{ bone: "face", mesh }],
+      sample: (
+        _bone: string,
+        point: IAutoMovieVector3,
+        seconds: number,
+      ): AutoMovieRenderSurfaceAppearance.ISurfaceAppearanceSampleResult => {
+        if (seconds === 2 && point.x === 2)
+          throw new Error("second vertex unavailable");
+        return {
+          color: [0.5, 1, 1],
+          displacement: {
+            x: seconds === 0 ? 0 : seconds === 1 ? Number.EPSILON : 0.25,
+            y: 0,
+            z: 0,
+          },
+        };
+      },
+    });
+  const position: THREE.BufferAttribute = mesh.geometry.getAttribute(
+    "position",
+  ) as THREE.BufferAttribute;
+  const color: THREE.BufferAttribute = mesh.geometry.getAttribute(
+    "color",
+  ) as THREE.BufferAttribute;
+  try {
+    const initialVersion: number = position.version;
+    appearance.update(0);
+    appearance.update(1);
+    assert.equal(position.version, initialVersion);
+    assert.equal(position.getX(0), 1);
+    assert.equal(color.getX(0), 0.5);
+
+    assert.throws(
+      (): void => appearance.update(2),
+      /second vertex unavailable/,
+    );
+    appearance.update(0);
+    assert.equal(position.getX(0), 1);
+    assert.equal(mesh.geometry.boundingBox?.max.x, 2);
+
+    appearance.update(3);
+    assert.equal(position.getX(0), 1.25);
+    assert.equal(mesh.geometry.boundingBox?.max.x, 2.25);
+    appearance.update(1);
+    assert.equal(position.getX(0), 1);
+    assert.equal(mesh.geometry.boundingBox?.max.x, 2);
+  } finally {
+    appearance.dispose();
+    geometry.dispose();
+    material.dispose();
+  }
+});

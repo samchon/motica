@@ -1,4 +1,6 @@
+import type { AutoMovieVector3Tuple } from "@automovie/interface";
+
 export interface IFairSolidMeshCellsEntryItem {
-  p: [number, number, number];
+  p: AutoMovieVector3Tuple;
   reach: number;
 }

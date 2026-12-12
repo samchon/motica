@@ -5,9 +5,11 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { SWING_BANDS } from "./SWING_BANDS";
 import { SWING_UNITS } from "./SWING_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A playground swing: a crossbeam on two posts and a seat hung on two chains
@@ -16,12 +18,13 @@ import { SWING_UNITS } from "./SWING_UNITS";
 export function createSwingArchetype(
   params: AutoMovieArchetypeSwing.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSwing.Affordance,
   AutoMovieArchetypeSwing.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSwing.Dimension> =
-    new AutoMovieArchetypeDrawSession("swing", SWING_UNITS, seed, params);
+    new AutoMovieArchetypeDrawSession("swing", SWING_UNITS, seed, params, errors);
   const {
     pivot,
     clearance,
@@ -32,7 +35,7 @@ export function createSwingArchetype(
     SWING_BANDS,
   );
   if (pivot - clearance <= grip)
-    throw new AutoMovieArchetypeRefusal({
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "swing",
       axis: "pivot",
@@ -41,11 +44,13 @@ export function createSwingArchetype(
         kind: "range",
         minimum: clearance + grip,
         maximum: null,
+        open: "minimum",
         unit: "m",
       },
       reason: "the seat must hang below the chain grips under the beam",
       fix: "raise the beam or lower the seat clearance",
-    });
+    }));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSwing.Affordance,
     AutoMovieArchetypeSwing.Dimension
@@ -81,5 +86,5 @@ export function createSwingArchetype(
     width: span,
     depth: 2 * pivot,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

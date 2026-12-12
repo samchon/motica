@@ -2,10 +2,11 @@ import type {
   IAutoMovieMotionPose,
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieTransform,
   IAutoMovieVehicleHull,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "./refuseVehicleDrive";
 
 import { prepareVehicleOars, type IPreparedVehicleOars } from "./vehicleOars";
 import {
@@ -16,16 +17,16 @@ import {
 
 /**
  * A boat on a trajectory: floated on its surface by its bottom points, its oars
- * swept through the stroke.
+ * and any sliding seats sharing the stroke.
  */
 export function driveHull<Link extends string>(
   props: IAutoMovieMotionVehicleDrive.IProps<Link>,
   vehicle: IAutoMovieVehicleHull<Link>,
-): IVehicleRide<Link> | IAutoMovieMotionVehicleDriveFailure {
+): IVehicleRide<Link> | VehicleDriveRefusal {
   const trajectory: IAutoMovieMotionTrajectory.IPlan = props.trajectory;
   const start: number = trajectory.knots[0]!;
   const end: number = trajectory.end;
-  const fit: VehicleFittedRide | IAutoMovieMotionVehicleDriveFailure | null =
+  const fit: VehicleFittedRide | VehicleDriveRefusal | null =
     props.surface === undefined
       ? null
       : readVehicleFittedRide(
@@ -35,10 +36,11 @@ export function driveHull<Link extends string>(
           "placement",
         );
   if (fit !== null && "success" in fit) return fit;
-  const oars: IPreparedVehicleOars<Link> | null =
+  const oars: IPreparedVehicleOars<Link> | VehicleDriveRefusal | null =
     vehicle.oars === undefined
       ? null
-      : prepareVehicleOars(vehicle.oars, trajectory);
+      : prepareVehicleOars(vehicle.oars, trajectory, props.entity.rig);
+  if (oars !== null && "success" in oars) return oars;
   return {
     pose: (
       state: IAutoMovieMotionTrajectory.IState,

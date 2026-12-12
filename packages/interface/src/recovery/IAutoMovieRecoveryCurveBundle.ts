@@ -26,7 +26,7 @@ export interface IAutoMovieRecoveryCurveBundle {
   /** The closed loops of an observed section set, by section. */
   sections?: readonly IAutoMovieRecoveryCurveBundle.ISection[];
 
-  /** The open arcs of each section's report. */
+  /** The open arcs and incomplete curve prefixes of each section's report. */
   reports?: readonly IAutoMovieRecoveryCurveBundle.IReport[];
 
   /** The replacement curves of an analytic publication. */
@@ -83,5 +83,8 @@ export namespace IAutoMovieRecoveryCurveBundle {
   export interface IReport {
     /** The section report's open arcs. */
     open: readonly IAutoMovieRecoveryCurveBundle.IReportOpenItem[];
+
+    /** Incomplete contour fits retained for inspection. */
+    partial?: readonly IAutoMovieRecoveryCurveBundle.IReportOpenItem[];
   }
 }

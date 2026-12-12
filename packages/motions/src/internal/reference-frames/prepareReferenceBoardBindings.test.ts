@@ -1,14 +1,18 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
+import { refuseHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { prepareReferenceBoardBindings } from "./prepareReferenceBoardBindings";
 import { prepareReferenceBoardEdge } from "./prepareReferenceBoardEdge";
 
@@ -48,7 +52,7 @@ const context = {
   prop(subject: string): IAutoMovieMotionHumanPropReader {
     if (subject === "board") return reader;
     if (subject === "bare") return bare;
-    throw Error("Missing prop " + subject);
+    throw refuseHumanMissing("prop", subject, ["board", "bare"]);
   },
   entry: {
     feet: {
@@ -81,12 +85,12 @@ test("staggered ankles choose distinct stock pads carried by the rolled board", 
   const read = prepareReferenceBoardBindings(context, { board: "board" });
   for (const time of [1, 0, 0.5, 1]) {
     const result = read(time);
-    assert(result.success);
-    equalPosition(result.left.position, expected(4 + time, rear));
-    equalPosition(result.right.position, expected(4 + time, front));
-    assert(Math.abs(result.left.position.z - result.right.position.z - 0.53) < 1e-12);
+    assert(result.success && result.value !== null);
+    equalPosition(result.value.left.position, expected(4 + time, rear));
+    equalPosition(result.value.right.position, expected(4 + time, front));
+    assert(Math.abs(result.value.left.position.z - result.value.right.position.z - 0.53) < 1e-12);
     equalPosition(
-      AutoMovieEngineQuaternion.rotateVector(result.left.rotation, { x: 0, y: 1, z: 0 }),
+      AutoMovieEngineQuaternion.rotateVector(result.value.left.rotation, { x: 0, y: 1, z: 0 }),
       { x: -0.5, y: Math.sqrt(3) / 2, z: 0 },
     );
   }
@@ -99,28 +103,61 @@ test("ties put the left ankle on the front pad", (): void => {
     { board: "board" },
   );
   const result = read(0);
-  assert(result.success);
-  equalPosition(result.left.position, expected(4, front));
+  assert(result.success && result.value !== null);
+  equalPosition(result.value.left.position, expected(4, front));
 });
 
 test("binding failures distinguish a missing board from missing sites", (): void => {
-  for (const [name, kind] of [["missing", "participant"], ["bare", "affordance"]] as const) {
-    const refusal = prepareReferenceBoardBindings(context, { board: name })(0);
-    assert(!refusal.success);
-    assert.equal(refusal.kind, kind);
-    assert.equal(refusal.axis, "board");
-    assert.equal(refusal.value, name);
-  }
+  const missing = prepareReferenceBoardBindings(context, { board: "missing" })(0);
+  assert(!missing.success);
+  assert.deepEqual(missing.errors.map(({ kind, path, value }) => [kind, path, value]), [
+    ["participant", "board", "missing"],
+  ]);
+  const bare = prepareReferenceBoardBindings(context, { board: "bare" })(1);
+  assert(!bare.success);
+  assert.deepEqual(bare.errors.map(({ kind, path, value, location }) =>
+    [kind, path, value, location?.filmTime],
+  ), [
+    ["affordance", "board.frontBinding", "bare", 5],
+    ["affordance", "board.rearBinding", "bare", 5],
+  ]);
+});
+
+test("a board edge with unavailable travel keeps both site findings", (): void => {
+  const failure: IAutoMovieMotionError = toHumanMotionError({
+    kind: "affordance", axis: "rightEdge", value: "board",
+    reason: "the edge is detached", fix: "attach the edge",
+  }, 5);
+  const warning: IAutoMovieMotionError = toHumanMotionError({
+    kind: "reach", axis: "leftEdge", value: "board",
+    reason: "the edge is near its stop", fix: "ease the tilt",
+  }, 5, undefined, "warning");
+  const edge: ReturnType<typeof prepareReferenceBoardEdge> = prepareReferenceBoardEdge({
+    offset: 4,
+    prop: (): IAutoMovieMotionHumanPropReader => ({
+      ...reader,
+      prepareSite: (id: string): ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>> =>
+        (film: number): ReturnType<ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["prepareSite"]>>> =>
+          id === "rightEdge"
+            ? { success: false, value: null, errors: [failure] }
+            : { success: true, value: frame(film), warnings: [warning] },
+    }),
+  }, { board: "board", edge: "rightEdge" });
+  const result: ReturnType<typeof edge> = edge({ time: 1, snow: 0 });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.deepEqual(result.errors, [failure]);
+  assert.deepEqual(result.warnings, [warning]);
 });
 
 test("only the lower declared edge can bite within two centimetres of snow", (): void => {
   const low = prepareReferenceBoardEdge(context, { board: "board", edge: "rightEdge" });
   const high = prepareReferenceBoardEdge(context, { board: "board", edge: "leftEdge" });
   for (const time of [0, 0.5, 1]) {
-    assert.equal(low({ time, snow: 0 }), true);
-    assert.equal(high({ time, snow: 0.125 }), false);
+    assert.equal(requireMotionValue(low({ time, snow: 0 })), true);
+    assert.equal(requireMotionValue(high({ time, snow: 0.125 })), false);
   }
-  assert.equal(low({ time: 1, snow: 0.019 }), true);
-  assert.equal(low({ time: 1, snow: 0.021 }), false);
-  assert.equal(prepareReferenceBoardEdge(context, { board: "bare", edge: "leftEdge" })({ time: 0, snow: 0 }), false);
+  assert.equal(requireMotionValue(low({ time: 1, snow: 0.019 })), true);
+  assert.equal(requireMotionValue(low({ time: 1, snow: 0.021 })), false);
+  assert.equal(requireMotionValue(prepareReferenceBoardEdge(context, { board: "bare", edge: "leftEdge" })({ time: 0, snow: 0 })), false);
 });

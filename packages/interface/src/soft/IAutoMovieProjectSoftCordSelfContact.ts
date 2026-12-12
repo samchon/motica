@@ -45,6 +45,8 @@ export namespace IAutoMovieProjectSoftCordSelfContact {
     /**
      * Integer particle count along the cord; segment s joins s and s + 1.
      * Counts below four return zero.
+     *
+     * @multipleOf 1
      */
     count: number;
 
@@ -69,12 +71,16 @@ export namespace IAutoMovieProjectSoftCordSelfContact {
     /**
      * Finite positive capsule radius in metres, supplied from
      * contact.thickness; overlap distance is twice this value.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
 
     /**
      * Finite nonnegative dimensionless sticking/sliding coefficient; zero
      * disables tangential correction while preserving normal projection.
+     *
+     * @minimum 0
      */
     friction: number;
   }

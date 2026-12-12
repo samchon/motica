@@ -24,6 +24,7 @@ import { readCollisionAssemblyContacts } from "./readCollisionAssemblyContacts";
 import { readCollisionAssemblyGroups } from "./readCollisionAssemblyGroups";
 import { readCollisionCord } from "./readCollisionCord";
 import { readCollisionInstances } from "./readCollisionInstances";
+import { readCollisionIntangible } from "./readCollisionIntangible";
 import { readCollisionJointedBody } from "./readCollisionJointedBody";
 import { readCollisionMesh } from "./readCollisionMesh";
 
@@ -34,7 +35,9 @@ import { readCollisionMesh } from "./readCollisionMesh";
  * skin and every drawn member of an instanced batch become conservative world
  * envelopes with a lazily posed surface. A cord becomes enclosing capsules
  * around its solver segments, with its drawn tube as the surface. Open surfaces
- * and custom vertex programs remain unsupported with a reason. Each mesh is
+ * and custom vertex programs remain unsupported with a reason. A subtree
+ * recorded as no solid, such as a film's effects and water, is not read. Each
+ * mesh is
  * named by its unique entity path, so identities stay the same from frame to
  * frame. A jointed body's record (`AutoMovieRenderCollisionSource.bindJointedBody`)
  * is returned by the identities of its collected parts, read once per
@@ -73,7 +76,7 @@ export function collectCollisionParts(
   ];
   while (pending.length) {
     const { object, anchor, base, indices, assembly: outer } = pending.pop()!;
-    if (!object.visible) continue;
+    if (!object.visible || readCollisionIntangible(object)) continue;
     const opaque: readonly IAutoMovieSceneCollision.IPart[] | undefined =
       layer.opaque?.get(object);
     if (opaque !== undefined) {

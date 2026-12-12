@@ -1,8 +1,11 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { family } from "./family";
 import { fits } from "./fits";
 import { same } from "./same";
@@ -15,17 +18,19 @@ import { same } from "./same";
 export function endpoint(
   layer: IAutoMovieLoftChain.ILayer,
   expectedWidth?: number,
-): IAutoMovieLoftSectionSource.IEndpoint | null {
+): IAutoMovieResult<IAutoMovieLoftSectionSource.IEndpoint | null, IAutoMovieGeometryError, null> {
   const source: IAutoMovieLoftSectionSource.IEndpoint | undefined =
     layer.sectionSource;
-  if (source === undefined) return null;
+  if (source === undefined) return { success: true, value: null };
   if (
     !fits(layer, source.binding, expectedWidth) ||
     !same(source.field, source.snapshot) ||
     !family(source.field)
   )
-    throw new Error(
+    return refuseGeometry(
+      "surface",
       `The present native boundary at station ${layer.y} is stale or malformed.`,
+      { path: "$input.layer.sectionSource", value: layer.y },
     );
-  return source;
+  return { success: true, value: source };
 }

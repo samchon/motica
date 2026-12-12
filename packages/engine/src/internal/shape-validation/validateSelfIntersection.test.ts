@@ -6,7 +6,7 @@ import type {
   IAutoMovieSkeleton,
   IAutoMovieTransform,
   IAutoMovieValidateSelfIntersection,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { validateSelfIntersection } from "./validateSelfIntersection";
@@ -45,7 +45,7 @@ const pair = {
   second: { from: "rightUpperArm", to: "rightLowerArm", radius: 0.1 },
 };
 
-function check(rightY: number, extra: object = {}): IAutoMovieValidation {
+function check(rightY: number, extra: object = {}): IAutoMovieConstraintValidation {
   return validateSelfIntersection({
     motion: { id: "m", skeleton: "rig", duration: 1, loop: "none", keyframes: [key(0), key(1)] },
     skeleton: skeleton(rightY),
@@ -55,8 +55,8 @@ function check(rightY: number, extra: object = {}): IAutoMovieValidation {
   } as IAutoMovieValidateSelfIntersection.IProps);
 }
 
-const findings = (result: IAutoMovieValidation): IAutoMovieConstraintViolation[] =>
-  result.success ? (result.warnings ?? []) : result.violations;
+const findings = (result: IAutoMovieConstraintValidation): IAutoMovieConstraintViolation[] =>
+  [...(result.success ? [] : result.errors), ...(result.warnings ?? [])];
 
 describe("validateSelfIntersection", (): void => {
   test("crossing centerlines warn at every sample by the summed radii", (): void => {
@@ -77,7 +77,7 @@ describe("validateSelfIntersection", (): void => {
   });
 
   test("a declared physics intent suppresses the near-contact warnings", (): void => {
-    assert.deepEqual(check(0, { physicsIntent: "embrace" }), { success: true });
+    assert.deepEqual(check(0, { physicsIntent: "embrace" }), { success: true, value: null });
   });
 
   test("a nonpositive sample rate is refused before any pose is read", (): void => {

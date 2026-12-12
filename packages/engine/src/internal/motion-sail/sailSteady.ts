@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionSail } from "../../motion/AutoMovieEngineMotionSail";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { DEG2RAD as RAD } from "../rotation/quaternion/DEG2RAD";
 import { refused } from "./refused";
 
@@ -14,8 +14,8 @@ import { refused } from "./refused";
 export function sailSteady(
   props: AutoMovieEngineMotionSail.ISail,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.ISteady>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionSail.ISteady, never>
+  | IKernelRefusal<AutoMovieEngineMotionSail.RefusalKind> {
   const { hull, wind, sails, heading, density = 1000 } = props;
   for (const [axis, value] of Object.entries(hull))
     if (axis === "vanishing" ? value < 0 : value <= 0)

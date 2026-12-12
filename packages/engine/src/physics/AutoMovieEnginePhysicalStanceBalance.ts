@@ -281,7 +281,12 @@ export namespace AutoMovieEnginePhysicalStanceBalance {
 
   /** The `input` argument of `release`. */
   export interface IReleaseInput {
-    /** The limb's bearing share, in [0, 1]. */
+    /**
+     * The limb's bearing share, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing: number;
 
     /** The limb's low-passed measured load, newtons. */

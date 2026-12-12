@@ -19,14 +19,13 @@ export namespace AutoMovieArchetypeSaloonDoor {
    *   thickness, floor gap or mass. The ID defaults to `saloonDoor`.
    * @param seed Numeric seed for omitted settings. Omission selects `30in` and
    *   the midpoint of each applicable leaf band.
-   * @returns The two hinges and push surfaces with the fixed aperture.
-   * @throws {AutoMovieArchetypeRefusal} If the opening choice or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeSaloonDoor.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSaloonDoor.Affordance,
     AutoMovieArchetypeSaloonDoor.Dimension
   > {

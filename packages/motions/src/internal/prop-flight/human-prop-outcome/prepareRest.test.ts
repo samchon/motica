@@ -8,12 +8,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
 import { prepareRest } from "./prepareRest";
+import { prepareDecide } from "./prepareDecide";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareRest", () => {
   test("carries an embedding prop its depth on along its velocity", () => {
     // |(3, 0, 4)| = 5 m/s, so 0.05 m adds (0.03, 0, 0.04) to the contact.
-    const rest: IAutoMovieVector3 = prepareRest(ARROW)(
-      GROUND,
+    const rest: IAutoMovieVector3 = restOf(
+      ARROW,
       state({ x: 3, y: 0, z: 4 }),
     );
     for (const [axis, expected] of [
@@ -27,10 +29,11 @@ describe("prepareRest", () => {
   test("rests at the contact when still, when it bounces, or without a body", () => {
     const still: IAutoMovieProjectileState = state({ x: 0, y: 0, z: 0 });
     const moving: IAutoMovieProjectileState = state({ x: 3, y: 0, z: 4 });
-    assert.equal(prepareRest(ARROW)(GROUND, still).x, CONTACT.x);
-    assert.equal(prepareRest(ARROW)(GROUND, still), CONTACT);
-    assert.equal(prepareRest(BALL)(GROUND, moving), CONTACT);
-    assert.equal(prepareRest(BARE)(GROUND, moving), CONTACT);
+    const resting: IAutoMovieVector3 = restOf(ARROW, still);
+    assert.equal(resting.x, CONTACT.x);
+    assert.equal(resting, CONTACT);
+    assert.equal(restOf(BALL, moving), CONTACT);
+    assert.equal(restOf(BARE, moving), CONTACT);
   });
 });
 
@@ -59,4 +62,8 @@ const CONTACT: IAutoMovieVector3 = { x: 1, y: 1, z: 0 };
 
 function state(velocity: IAutoMovieVector3): IAutoMovieProjectileState {
   return { position: CONTACT, velocity };
+}
+
+function restOf(prop: IAutoMovieMotionHumanProp, at: IAutoMovieProjectileState): IAutoMovieVector3 {
+  return prepareRest(at, requireMotionValue(prepareDecide(prop)(GROUND)));
 }

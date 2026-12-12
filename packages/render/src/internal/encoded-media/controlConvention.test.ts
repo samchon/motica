@@ -20,10 +20,34 @@ describe("controlConvention", (): void => {
         { pass: "depth", kind: "linear", rangeMetres: 20 },
         { pass: "normal", kind: "camera" },
         { pass: "outline", kind: "inverted-hull", edgeWidth: 0.02 },
-        { pass: "pose", kind: "bone-segments" },
+        { pass: "pose", kind: "coco18", face: true, hands: true },
         { pass: "albedo", kind: "base-colour" },
         { pass: "graphics", kind: "straight-alpha" },
       ],
+    );
+  });
+
+  test("records the selected depth and pose presets", (): void => {
+    assert.deepEqual(
+      controlConvention("depth", null, { depth: "relative" }),
+      { pass: "depth", kind: "relative-inverse", near: "bright" },
+    );
+    assert.deepEqual(
+      controlConvention("depth", null, { depth: "linear" }),
+      { pass: "depth", kind: "linear", rangeMetres: 20 },
+    );
+    assert.deepEqual(
+      controlConvention("pose", null, { pose: "bone-segments" }),
+      { pass: "pose", kind: "bone-segments" },
+    );
+    assert.deepEqual(
+      controlConvention("pose", null, { pose: "coco18" }),
+      { pass: "pose", kind: "coco18", face: true, hands: true },
+    );
+    // A preset never rewrites another pass's record.
+    assert.deepEqual(
+      controlConvention("normal", null, { depth: "relative" }),
+      { pass: "normal", kind: "camera" },
     );
   });
 

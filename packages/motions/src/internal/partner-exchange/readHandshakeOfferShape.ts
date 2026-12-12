@@ -39,26 +39,19 @@ export function readHandshakeOfferShape(
   );
   const offered: number = radians(HANDSHAKE_OFFER_SHOULDER);
   const limit: number = readHandshakeReach(upper, higher);
+  // A cos(t) + B sin(t) = R sin(t + phase) on the offering arc.
+  const a: number = (higher - lower) * Math.sin(slope);
+  const b: number = (higher + lower) * Math.cos(slope);
+  const phase: number = Math.atan2(a, b);
+  const reach: number = Math.hypot(a, b);
+  const steepest: number = Math.PI / 2 - slope;
 
   // The shared turn with the higher upper arm lowered by `lowered`.
   function turn(lowered: number): number {
     const left: number =
       drop - upper * (Math.cos(offered - lowered) - Math.cos(offered));
-    function excess(turned: number): number {
-      return (
-        higher * Math.sin(slope + turned) -
-        lower * Math.sin(slope - turned) -
-        left
-      );
-    }
-    if (excess(0) >= 0) return 0;
-    const steepest: number = Math.PI / 2 - slope;
-    return AutoMovieEngineMath.bracketedBisection(
-      (turned: number): boolean => excess(turned) < 0,
-      0,
-      steepest,
-      radians(HANDSHAKE_OFFER_RESOLUTION),
-    );
+    if (left <= a) return 0;
+    return Math.min(steepest, Math.asin(Math.min(1, left / reach)) - phase);
   }
   // Whether the higher palm stays within reach at the bottom of the pump.
   function fits(lowered: number): boolean {

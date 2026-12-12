@@ -3,15 +3,17 @@ import {
   AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPutDown,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { IHumanPoseBones } from "../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { preparePutDownSocketTarget } from "./preparePutDownSocketTarget";
+import { readPutDownSocketTarget } from "./preparePutDownSocketTarget";
 
 /**
  * The prop's fixed placing frame, or undefined for a free world placement.
@@ -26,25 +28,26 @@ export function preparePutDownTarget(
     IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPutDown.IParams>,
     "params" | "body" | "prop" | "offset"
   >,
-): (pose: OfPose) => IAutoMovieRigidTransform | undefined {
+): IAutoMovieResult<(pose: OfPose) => IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> {
   const onto: IAutoMovieMotionHumanPutDown.IParams["onto"] =
     context.params.onto;
   if (onto === undefined) {
     const on: IAutoMovieMotionHumanPutDown.IParams["on"] = context.params.on;
-    if (on === undefined) return (): undefined => undefined;
+    if (on === undefined) return { success: true, value: (): undefined => undefined };
     const bone: number = AutoMovieEngineBoneIndex[on.bone];
     const frames: IHumanPoseBones = preparePoseBones(context.body, [on.bone]);
-    return (pose: OfPose): IAutoMovieRigidTransform =>
+    const value: (pose: OfPose) => IAutoMovieRigidTransform = (pose: OfPose): IAutoMovieRigidTransform =>
       AutoMovieEngineRigidTransform.prepareCompose(
         AutoMovieEngineRigidTransform.bone(frames(pose())[bone]!),
       )(on.offset);
+    return { success: true, value };
   }
 
-  const placing: IAutoMovieRigidTransform = preparePutDownSocketTarget(
+  const placing: ReturnType<typeof readPutDownSocketTarget> = readPutDownSocketTarget(
     context,
     onto,
   );
-  return (): IAutoMovieRigidTransform => placing;
+  return placing.success ? { ...placing, value: () => placing.value } : placing;
 }
 
 /**

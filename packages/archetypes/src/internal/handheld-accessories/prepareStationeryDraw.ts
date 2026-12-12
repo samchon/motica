@@ -1,5 +1,8 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { IStationeryDrawModel } from "./IStationeryDrawModel";
 import type { IStationeryDrawParams } from "./IStationeryDrawParams";
 import type { IStationeryDrawPrepareResult } from "./IStationeryDrawPrepareResult";
@@ -11,6 +14,8 @@ import type { StationeryDrawAffordance } from "./StationeryDrawAffordance";
 import type { StationeryDrawDimension } from "./StationeryDrawDimension";
 import type { StationeryDrawKind } from "./StationeryDrawKind";
 import type { StationeryDrawModel } from "./StationeryDrawModel";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Read the model's applicable band values and catalogue figures.
@@ -19,19 +24,23 @@ import type { StationeryDrawModel } from "./StationeryDrawModel";
  * @param params Optional ID and fixed dimensions or clipboard model.
  * @param seed Numeric seed or undefined for the original defaults.
  * @returns The selected dimensions and a builder using their provenance.
- * @throws {AutoMovieArchetypeRefusal} If a setting or model is inadmissible.
+ * @throws {IAutoMovieArchetypeError} If a setting or model is inadmissible.
  */
 export function prepareStationeryDraw<Id extends StationeryDrawAffordance>(
   kind: StationeryDrawKind,
   params: Omit<IStationeryDrawParams, "kind">,
   seed?: number,
-): IStationeryDrawPrepareResult<Id> {
+): AutoMovieArchetype.IAdmission<IStationeryDrawPrepareResult<Id>> {
+  if (!Object.hasOwn(STATIONERY_DRAW_BANDS, kind))
+    return refuseArchetypeVariant("stationery", "kind", kind, STATIONERY_DRAW_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<StationeryDrawDimension> =
     new AutoMovieArchetypeDrawSession<StationeryDrawDimension>(
       "stationery",
       STATIONERY_DRAW_UNITS,
       seed,
       params,
+      errors,
     );
   const drawn: Partial<Record<StationeryDrawDimension, number>> = draw.dimensions(
     STATIONERY_DRAW_BANDS[kind],
@@ -47,6 +56,7 @@ export function prepareStationeryDraw<Id extends StationeryDrawAffordance>(
     ...drawn,
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<Id, StationeryDrawDimension> =
     new AutoMovieArchetypeBuilder({
       material: kind === "paper" || kind === "map" ? "paper" : "composite",
@@ -55,5 +65,5 @@ export function prepareStationeryDraw<Id extends StationeryDrawAffordance>(
       name: STATIONERY_DRAW_NAMES[kind],
       draw,
     });
-  return { builder, d };
+  return { success: true, value: { builder, d } };
 }

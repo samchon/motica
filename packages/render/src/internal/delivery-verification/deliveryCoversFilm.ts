@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieDeliveryContentAudit,
-  IAutoMovieDeliveryContentAuditDecodedStream,
-} from "@automovie/interface";
+import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
 import { deliveryMatchesEnd } from "./deliveryMatchesEnd";
 import { validDeliveryTimestamp } from "./validDeliveryTimestamp";
@@ -12,7 +9,7 @@ import { validDeliveryTimestamp } from "./validDeliveryTimestamp";
  */
 export function deliveryCoversFilm(
   media: IAutoMovieDeliveryContentAudit.Media,
-  stream: IAutoMovieDeliveryContentAuditDecodedStream,
+  stream: IAutoMovieDeliveryContentAudit.IDecodedStream,
   filmEnd: IAutoMovieDeliveryContentAudit.ITimestamp,
 ): boolean {
   return (

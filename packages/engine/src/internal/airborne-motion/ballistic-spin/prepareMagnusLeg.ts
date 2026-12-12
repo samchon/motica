@@ -80,7 +80,7 @@ export function prepareMagnusLeg(input: IMagnusLegInput): IMagnusLeg {
         start,
         end,
         h: width,
-      }).at(end).x;
+      }).value.at(end).x;
     const next: AutoMovieEngineMotionBallistic.IState = {
       position: { x: x[0]!, y: x[1]!, z: x[2]! },
       velocity: { x: x[3]!, y: x[4]!, z: x[5]! },

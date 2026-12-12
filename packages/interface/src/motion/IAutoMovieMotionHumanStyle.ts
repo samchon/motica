@@ -48,7 +48,12 @@ export interface IAutoMovieMotionHumanStyle {
    */
   seed?: string;
 
-  /** Gait arm-swing scale in [0, 2] for `walk` and `run`; none when absent. */
+  /**
+   * Gait arm-swing scale in [0, 2] for `walk` and `run`; none when absent.
+   *
+   * @minimum 0
+   * @maximum 2
+   */
   armSwing?: number;
 
   /**
@@ -62,6 +67,9 @@ export interface IAutoMovieMotionHumanStyle {
    * The character's habitual share of an action's full size, in (0, 1]: a
    * reserved character's smaller movements (`IAutoMovieMotionManner.intensity`).
    * None when absent.
+   *
+   * @exclusiveMinimum 0
+   * @maximum 1
    */
   intensity?: number;
 
@@ -76,6 +84,9 @@ export interface IAutoMovieMotionHumanStyle {
    * The character's habitual take-to-take variation, in [0, 1]: the share of
    * the offset bound a seeded draw takes (`IAutoMovieMotionManner.variation`).
    * None when absent.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   variation?: number;
 }

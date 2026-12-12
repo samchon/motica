@@ -1,20 +1,26 @@
-import type { IAutoMovieRecoveryUntiltedEstimate } from "@automovie/interface";
+import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
+  IAutoMovieRecoveryUntiltedEstimate,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 /** Copy a selected original affine dual estimate into fit-owned storage. */
 export function copyRecoveryUntiltedEstimate(
   estimate: IAutoMovieRecoveryUntiltedEstimate | null,
   width: number,
   rowCount: number,
-  charge: (work: number) => void,
-): IAutoMovieRecoveryUntiltedEstimate | null {
+  charge: AutoMovieRecoveryBudgetCallback.Charge,
+): IAutoMovieResult<IAutoMovieRecoveryUntiltedEstimate | null, IAutoMovieRecoveryError.ISceneBudget, null> {
   const count: number = estimate?.selected.length ?? 0;
   const work: number = 64 * (count + 1);
   if (width < 1 || rowCount < 1 || count < 0 || count >= rowCount)
     throw new Error(
       "camera-curvature: bounded borrowed selected count required",
     );
-  charge(work);
-  if (estimate === null) return null;
+  const charged: ReturnType<typeof charge> = charge(work);
+  if (charged?.success === false) return charged;
+  if (estimate === null) return { success: true, value: null };
   if (
     estimate.width !== width ||
     estimate.rowCount !== rowCount ||
@@ -40,5 +46,5 @@ export function copyRecoveryUntiltedEstimate(
     selected.push(id);
     multipliers.push(multiplier);
   }
-  return { width, rowCount, selected, multipliers };
+  return { success: true, value: { width, rowCount, selected, multipliers } };
 }

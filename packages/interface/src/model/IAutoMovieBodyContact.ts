@@ -7,6 +7,8 @@ export interface IAutoMovieBodyContact {
   /**
    * How deep the body goes into what it sticks in, in metres, at least 0;
    * absent for a body that does not stick or whose depth no source measured.
+   *
+   * @minimum 0
    */
   embed?: number;
 
@@ -24,6 +26,9 @@ export interface IAutoMovieBodyContact {
    * 2/5 is a uniform solid ball and 2/3 a thin hollow shell. A gripping bounce
    * keeps `1 / (1 + gyration)` of the speed along the surface. Absent, a ball's
    * bounce reads a uniform solid's 2/5.
+   *
+   * @maximum 0.6666666666666666
+   * @exclusiveMinimum 0
    */
   gyration?: number;
 

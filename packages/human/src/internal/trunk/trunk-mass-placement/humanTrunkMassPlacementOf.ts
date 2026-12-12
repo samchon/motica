@@ -1,5 +1,4 @@
 import {
-  AutoMovieEngineIllinois,
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
   AutoMovieEngineLoftViewSource,
@@ -7,11 +6,14 @@ import {
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieHumanTrunkMassPlacement,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { humanTrunkSectionCrossing } from "./humanTrunkSectionCrossing";
 import { humanResultFailure } from "../../result/humanResultFailure";
+import { humanResultContext } from "../../result/humanResultContext";
 
 /**
  * Place an AP extreme without moving its height or transverse coordinate. The
@@ -32,7 +34,7 @@ export function humanTrunkMassPlacementOf(
   part: IAutoMovieViewPart,
   target: AutoMovieVector3Tuple,
   facing: 1 | -1,
-): IAutoMovieResult<IAutoMovieHumanTrunkMassPlacement.IPlacement> {
+): IAutoMovieResult<IAutoMovieHumanTrunkMassPlacement.IPlacement, IAutoMovieGeometryError, null> {
   const y: number = target[1];
   const frame: ReturnType<IAutoMovieViewPart["axis"]["at"]> = part.axis.at(y);
   if (
@@ -45,47 +47,78 @@ export function humanTrunkMassPlacementOf(
       (value: number, axis: number): boolean => value !== [0, 0, 1][axis],
     )
   )
-    return humanResultFailure("mass placement needs the actual level world-X/Z trunk source");
+    return humanResultFailure(
+      "mass placement needs the actual level world-X/Z trunk source",
+      "$input.part.axis",
+      frame,
+      "a level trunk frame on the world X and Z axes",
+      "construction",
+    );
   const prepared: ReturnType<typeof AutoMovieEngineLoftViewSource.create> =
     AutoMovieEngineLoftViewSource.create(part);
-  if (prepared === null || prepared.source === null)
-    return humanResultFailure(`mass wall source failed: ${JSON.stringify(prepared?.diagnostics ?? "girth source unavailable")}`);
+  if (prepared === null)
+    return humanResultFailure(
+      'mass wall source failed: "girth source unavailable"',
+      "$input.part",
+      part.name,
+      "an admitted original trunk source",
+      "construction",
+    );
+  if (!prepared.success) return humanResultContext(prepared, "mass wall source failed");
+  const warnings: IAutoMovieGeometryError[] = [...(prepared.warnings ?? [])];
   const valuesResult: ReturnType<typeof AutoMovieEngineLoftViewRead.values> =
-    AutoMovieEngineLoftViewRead.values(prepared.source, y);
-  if (!valuesResult.success) return valuesResult;
+    AutoMovieEngineLoftViewRead.values(prepared.value, y);
+  if (valuesResult.warnings !== undefined) warnings.push(...valuesResult.warnings);
+  if (!valuesResult.success) return { ...valuesResult, warnings };
   const values: typeof valuesResult.value = valuesResult.value;
   const across: number = target[2] - frame.origin[2];
   if (across < -values.extents[3]! || across > values.extents[1]!)
-    return humanResultFailure(`mass apex across ${across} mm is outside its actual source wall`);
+    return { ...humanResultFailure(
+      `mass apex across ${across} mm is outside its actual source wall`,
+      "$input.target",
+      { across, target },
+      "an apex within its actual source wall",
+      "construction",
+    ), warnings };
   const point: ReturnType<typeof AutoMovieEngineLoftSectionNative.point> =
     AutoMovieEngineLoftSectionNative.point(values);
-  function z(phi: number): number {
-    return point(phi)[1];
-  }
-  const phase: number | null = AutoMovieEngineIllinois.root(
-    (phi: number): number => z(phi) - across,
+  if (point.warnings !== undefined) warnings.push(...point.warnings);
+  if (!point.success) return { ...point, warnings };
+  const crossing: ReturnType<typeof humanTrunkSectionCrossing> = humanTrunkSectionCrossing(
+    point.value,
+    across,
     facing === 1 ? -Math.PI / 2 : Math.PI / 2,
     facing === 1 ? Math.PI / 2 : (3 * Math.PI) / 2,
     1e-9,
-    100,
   );
-  if (
-    phase === null ||
-    Math.abs(phase) === Infinity ||
-    Math.abs(z(phase) - across) > 1e-9
-  )
-    return humanResultFailure("mass wall across query has no admitted source root");
-  const local: [number, number] = point(phase);
+  if (crossing.warnings !== undefined) warnings.push(...crossing.warnings);
+  if (!crossing.success) return { ...crossing, warnings };
+  if (crossing.value === null)
+    return { ...humanResultFailure(
+      "mass wall across query has no admitted source root",
+      "$input.target",
+      across,
+      "an admitted source root at the target's across position",
+      "construction",
+    ), warnings };
+  const { phase, point: local }: typeof crossing.value = crossing.value;
   const origin: AutoMovieVector3Tuple = [
     frame.origin[0] + local[0],
     y,
     target[2],
   ];
   const amplitude: number = facing * (target[0] - origin[0]);
-  if (Math.abs(amplitude) === Infinity || amplitude <= 0)
-    return humanResultFailure(`mass apex leaves no positive AP projection above its source wall: ${amplitude} mm`);
+  if (amplitude <= 0)
+    return { ...humanResultFailure(
+      `mass apex leaves no positive AP projection above its source wall: ${amplitude} mm`,
+      "$input.target",
+      { target, amplitude },
+      "positive projection above the source wall",
+      "construction",
+    ), warnings };
   return {
     success: true,
+    warnings,
     value: {
       centre: [y, phase < 0 ? phase + 2 * Math.PI : phase],
       origin,

@@ -14,10 +14,12 @@ import { AutoMovieArchetypeQuadrupedLead } from "./AutoMovieArchetypeQuadrupedLe
 /** Creates Husky stock bodies from Pet, Show and Sled cohort measurements. */
 export namespace AutoMovieArchetypeDog {
   /**
-   * Creates a coarse Husky rig from one complete morphometric cohort.
+   * Creates a coarse Husky rig sized to one morphometric cohort.
    *
-   * Pet, Show and Sled supply distinct body proportions. Tack is optional. A
-   * collar surrounds the neck and adds one straight lead with a grasp. An
+   * Pet, Show and Sled supply the body, neck and foot measurements. The limbs
+   * take their segment ratios and neutral angles from the dm_control dog
+   * skeleton because the cohort's tape landmarks are on the surface.
+   * An optional collar surrounds the neck and adds a straight lead. An
    * omitted cohort limits collar width to the shortest selectable neck. A named
    * cohort admits that cohort's own width limit.
    *
@@ -25,14 +27,12 @@ export namespace AutoMovieArchetypeDog {
    *   and collar dimensions.
    * @param seed Draws an omitted cohort and tempo. Omit the seed for Pet and
    *   zero tempo displacement.
-   * @returns The dog body with its authored mass and optional `lead` contact.
-   * @throws {AutoMovieArchetypeRefusal} If a cohort, tempo, size or collar
-   *   setting falls outside its admitted choices.
+   * @returns The dog or independent findings for its cohort, mass, timing and collar.
    */
   export function create(
     params: AutoMovieArchetypeDog.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDog.Affordance,
     AutoMovieArchetypeQuadrupedBody.Dimension
   > {
@@ -54,7 +54,11 @@ export namespace AutoMovieArchetypeDog {
   export interface IParams {
     /** Scene-unique model ID. Defaults to `dog`. */
     id?: string;
-    /** Finite positive whole-model kilograms, including tack when fitted. */
+    /**
+     * Finite positive whole-model kilograms, including tack when fitted.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
     /**
      * Morphometric cohort. An omitted cohort is drawn, with Pet as the seedless

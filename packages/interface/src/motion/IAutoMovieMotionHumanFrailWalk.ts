@@ -27,6 +27,9 @@ export interface IAutoMovieMotionHumanFrailWalk {
    * Each feature runs linearly between the two ends: 0 fits
    * a healthy older adult, about 0.5 a tiring or unsteady one, 1 a weak one who
    * shuffles.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   severity?: number;
 

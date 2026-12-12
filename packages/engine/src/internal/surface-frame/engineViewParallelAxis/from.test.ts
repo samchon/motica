@@ -1,6 +1,7 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieConstructionParallelAxis, IAutoMovieResult, IAutoMovieViewAxis } from "@automovie/interface";
+import type { IAutoMovieConstructionParallelAxis, IAutoMovieViewAxis, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { from } from "./from";
@@ -22,7 +23,7 @@ const declaration = (u: { x: number; y: number; z: number }): IAutoMovieConstruc
 
 void test("reads the metre declaration in millimetres and keeps it for serialization", (): void => {
   const source: IAutoMovieConstructionParallelAxis = declaration({ x: 1, y: 0, z: 0 });
-  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = from(source);
+  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = from(source);
   assert.ok(result.success);
   assert.ok(near(result.value.at(500).origin, [500, 2000, 3000]));
   assert.deepEqual(result.value.parallel, source);
@@ -30,8 +31,5 @@ void test("reads the metre declaration in millimetres and keeps it for serializa
 });
 
 void test("returns the refusal of an inadmissible declaration", (): void => {
-  assert.deepEqual(from(declaration({ x: 0, y: 0, z: 1 })), {
-    success: false,
-    reason: "parallel chart directions must be unit and perpendicular",
-  });
+  assert.deepEqual(readGeometryRefusal(from(declaration({ x: 0, y: 0, z: 1 }))), "parallel chart directions must be unit and perpendicular");
 });

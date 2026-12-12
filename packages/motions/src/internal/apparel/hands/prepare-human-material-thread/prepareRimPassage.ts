@@ -4,12 +4,14 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
-  IAutoMovieMotionHumanReach,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { measureHumanThreadOpening } from "../../overhead/measureHumanThreadOpening";
-import { createWardrobeRefusal } from "../createWardrobeRefusal";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
+import { wardrobeFinding } from "../wardrobeFinding";
 import type { IMaterialTimes } from "./IMaterialTimes";
 import type { IRimKey } from "./IRimKey";
 import type { IRimPassage } from "./IRimPassage";
@@ -22,7 +24,7 @@ export function prepareRimPassage(
   dt: number,
   { ready, opening, clear }: IMaterialTimes,
   radius: number,
-): IRimPassage {
+): IAutoMovieResult<IRimPassage, IAutoMovieMotionError, null> {
   const times: number[] = [ready, opening, clear];
   const after: number = offset + clear;
   for (
@@ -35,8 +37,9 @@ export function prepareRimPassage(
   }
   times.sort((a: number, b: number): number => a - b);
   const crossing: readonly IAutoMovieVector3[] = read(offset + opening);
-  const placed: IAutoMovieMotionHumanReach.IThreadOpening =
-    measureHumanThreadOpening(crossing);
+  const atOpening = measureHumanThreadOpening(crossing);
+  if (!atOpening.success) return locate(atOpening, opening);
+  const placed = atOpening.value;
   const { normal } = placed;
   const edge: IAutoMovieVector3 = transverse(
     crossing[1]!,
@@ -49,17 +52,18 @@ export function prepareRimPassage(
   for (const time of times) {
     const rim: readonly IAutoMovieVector3[] =
       time === opening ? crossing : read(offset + time);
-    const geometry: IAutoMovieMotionHumanReach.IThreadOpening =
-      time === opening ? placed : measureHumanThreadOpening(rim);
+    const measured = time === opening ? atOpening : measureHumanThreadOpening(rim);
+    if (!measured.success) return locate(measured, time);
+    const geometry = measured.value;
     if (
       rim.length !== crossing.length ||
       AutoMovieEngineVector3.dot(geometry.normal, normal) <= 0
     )
-      throw createWardrobeRefusal(
+      return refuseHumanMotion(wardrobeFinding(
         "opening",
         time,
         "keep the same winding and particles throughout the material passage",
-      );
+      ), offset + time, geometry.centre);
     const relative: IAutoMovieVector3[] = rim.map(
       (point: IAutoMovieVector3): IAutoMovieVector3 =>
         transverse(point, geometry.centre, normal),
@@ -83,11 +87,11 @@ export function prepareRimPassage(
     const clearance: number =
       Math.min(margin, prior?.margin ?? margin) - travel / 2;
     if (clearance < radius)
-      throw createWardrobeRefusal(
+      return refuseHumanMotion(wardrobeFinding(
         "opening",
         clearance,
         `the material rim needs ${radius} m of radial clearance at film second ${offset + time}`,
-      );
+      ), offset + time, geometry.centre);
     centres.push(geometry.centre);
     prior = { relative, margin };
   }
@@ -103,7 +107,7 @@ export function prepareRimPassage(
     times.length - 1,
     (index: number): number => times[index + 1]!,
   );
-  return {
+  const value: IRimPassage = {
     normal,
     edge,
     centre: (t: number): IAutoMovieVector3 => {
@@ -112,4 +116,13 @@ export function prepareRimPassage(
       return reads[segment(t)]!(t);
     },
   };
+  return { success: true, value };
+
+  function locate(result: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>, time: number): typeof result {
+    const filmTime = offset + time;
+    return { ...result, errors: result.errors.map((finding) => ({
+      ...finding,
+      location: { ...finding.location, filmTime: finding.location?.filmTime ?? filmTime },
+    })) };
+  }
 }

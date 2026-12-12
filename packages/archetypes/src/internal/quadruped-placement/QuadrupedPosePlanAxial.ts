@@ -6,5 +6,12 @@ import type { QuadrupedScapulaBone } from "../quadruped-anatomy/QuadrupedScapula
  */
 export type QuadrupedPosePlanAxial = Extract<
   AutoMovieArchetypeQuadrupedBody.Bone,
-  "trunk" | "hindquarters" | "neck" | "head" | "tail" | QuadrupedScapulaBone
+  | "trunk"
+  | "hindquarters"
+  | "neck"
+  | "head"
+  | "tail"
+  | "tailMiddle"
+  | "tailTip"
+  | QuadrupedScapulaBone
 >;

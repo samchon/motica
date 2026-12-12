@@ -9,12 +9,12 @@ export namespace AutoMovieArchetypeBowlingPin {
    *
    * @param params Optional pin id, distinct across the rack.
    * @param seed Seed for mass.
-   * @returns The pin, including its base and the widest part to use as targets.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: ICreateParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<"base" | "belly", "mass"> {
+  ): AutoMovieArchetype.IConstruction<"base" | "belly", "mass"> {
     return createBowlingPin(params, seed);
   }
 

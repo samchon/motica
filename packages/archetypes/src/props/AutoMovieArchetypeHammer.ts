@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeHammer {
    *   admitted by the bands. The ID defaults to `tool`.
    * @param seed Numeric seed for omitted values. Omit it for 0.3302 metres in
    *   length, 0.035 metres in grip diameter and 0.675 kilograms.
-   * @returns The shaft with its butt grasp and the head with its working face.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeHammer {
       "id" | "length" | "gripDiameter" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHammer.Affordance,
     AutoMovieArchetypeHammer.Dimension
   > {

@@ -5,57 +5,67 @@ import * as path from "node:path";
 import { describe, test } from "vitest";
 
 import type { AutoMovieCliPage } from "../../page/AutoMovieCliPage";
-import { planPageBuildOptions } from "./planPageBuildOptions";
 import { serveProductionDrawPage } from "./serveProductionDrawPage";
 
 describe("serveProductionDrawPage", () => {
-  interface IBuild {
+  interface IServerConfig {
     root: string;
-    base: string;
-    build: {
-      outDir: string;
-      emptyOutDir: boolean;
-      target: string;
-      commonjsOptions: object;
-      rollupOptions: { input: string };
+    cacheDir: string;
+    optimizeDeps: { entries: string[] };
+    plugins: { name: string; configureServer: (server: IMiddlewareHost) => void }[];
+    server: {
+      host: string;
+      port: number;
+      strictPort: boolean;
+      open: boolean;
+      hmr: boolean;
+      watch: null;
     };
   }
 
-  interface IPreview {
-    root: string;
-    configFile: false;
-    base: string;
-    build: { outDir: string };
-    preview: { host: string; port: number; strictPort: boolean; open: boolean };
+  interface IMiddlewareHost {
+    middlewares: { use: (route: string, handler: unknown) => void };
   }
 
-  /** A recording Vite whose build and preview succeed unless told to fail. */
-  function recording(failure: Error | null = null) {
+  /** A recording Vite whose server starts unless told to fail. */
+  function recording(failure: Error | null = null, clientEnvironment = true) {
     const calls: string[] = [];
-    const builds: IBuild[] = [];
-    const previews: IPreview[] = [];
+    const configs: IServerConfig[] = [];
+    const routes: string[] = [];
     const vite = {
-      build: async (config: IBuild): Promise<void> => {
-        calls.push("build");
-        builds.push(config);
-        assert.ok(fs.existsSync(config.build.rollupOptions.input));
-        if (failure !== null) throw failure;
-      },
-      preview: async (config: IPreview) => {
-        calls.push("preview");
-        previews.push(config);
+      createServer: async (config: IServerConfig) => {
+        calls.push("create");
+        configs.push(config);
+        for (const plugin of config.plugins)
+          plugin.configureServer({
+            middlewares: { use: (route: string): number => routes.push(route) },
+          });
         return {
-          resolvedUrls: null,
-          httpServer: {
-            close: (done: (error?: Error) => void): void => {
-              calls.push("close");
-              done();
-            },
+          listen: async (): Promise<void> => {
+            calls.push("listen");
+            if (failure !== null) throw failure;
           },
+          close: async (): Promise<void> => {
+            calls.push("close");
+          },
+          ...(clientEnvironment
+            ? {
+                environments: {
+                  client: {
+                    warmupRequest: async (url: string): Promise<void> => {
+                      calls.push(`warm ${url}`);
+                    },
+                    moduleGraph: {
+                      getModuleByUrl: async (url: string) => ({ url, importedModules: new Set() }),
+                    },
+                  },
+                },
+              }
+            : {}),
         };
       },
     };
-    return { vite, calls, builds, previews };
+    return { vite, calls, configs, routes };
   }
 
   function withRoot(run: (root: string) => Promise<void>): Promise<void> {
@@ -65,9 +75,9 @@ describe("serveProductionDrawPage", () => {
     return run(root).finally(() => fs.rmSync(root, { recursive: true }));
   }
 
-  test("builds the written page once, previews that build and removes it on close", async () => {
+  test("serves this run's entry from the kind's folder without reloading once its graph is transformed, and removes the entry on close", async () => {
     await withRoot(async (root: string): Promise<void> => {
-      const { vite, calls, builds, previews } = recording();
+      const { vite, calls, configs, routes } = recording();
       const stages: string[] = [];
       const page: AutoMovieCliPage.IServeDrawPageHandle = await serveProductionDrawPage({
         root,
@@ -80,44 +90,63 @@ describe("serveProductionDrawPage", () => {
           };
         },
       });
-      const [build] = builds;
-      const [preview] = previews;
-      assert.ok(build !== undefined && preview !== undefined);
-      const { target, commonjsOptions } = planPageBuildOptions();
-      assert.equal(build.base, "./");
-      assert.equal(build.build.target, target);
-      assert.deepEqual(build.build.commonjsOptions, commonjsOptions);
-      assert.equal(build.build.emptyOutDir, true);
-      assert.equal(build.build.outDir, path.join(build.root, "dist"));
-      assert.equal(build.build.rollupOptions.input, path.join(build.root, "index.html"));
+      const [config] = configs;
+      assert.ok(config !== undefined);
+      const folder: string = path.join(root, "node_modules", ".cache", "automovie", "draw");
+      assert.equal(config.root, folder);
+      assert.equal(config.cacheDir, path.join(folder, ".vite"));
+      const [entry] = config.optimizeDeps.entries;
+      assert.ok(entry !== undefined);
+      assert.match(entry, /^draw-\d+-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.html$/u);
       assert.match(
-        fs.readFileSync(path.join(build.root, "main.js"), "utf8"),
+        fs.readFileSync(path.join(folder, entry.replace(/\.html$/u, ".js")), "utf8"),
         /AutoMovieRenderDraw\.installAutoMovieDraw\(subjects\);/u,
       );
       assert.deepEqual(
-        [preview.root, preview.configFile, preview.base, preview.build.outDir],
-        [build.root, false, "./", build.build.outDir],
+        [config.server.host, config.server.strictPort, config.server.hmr, config.server.watch],
+        ["127.0.0.1", true, false, null],
       );
-      assert.equal(preview.preview.host, "127.0.0.1");
-      assert.equal(preview.preview.strictPort, true);
-      assert.equal(page.url, `http://127.0.0.1:${preview.preview.port}/index.html`);
-      assert.deepEqual(stages, [
-        "requested vite-build",
-        "acknowledged vite-build",
-        "requested vite-preview",
-        "acknowledged vite-preview",
-      ]);
+      assert.deepEqual(routes, ["/__automovie/frame"]);
+      assert.ok(page.frameTransport !== undefined);
+      assert.equal(page.url, `http://127.0.0.1:${config.server.port}/${entry}`);
+      assert.deepEqual(stages, ["requested vite-serve", "acknowledged vite-serve"]);
 
       await page.close();
-      assert.deepEqual(calls, ["build", "preview", "close"]);
-      assert.equal(fs.existsSync(build.root), false);
+      assert.deepEqual(calls, ["create", "listen", `warm /${entry.replace(/\.html$/u, ".js")}`, "close"]);
+      assert.equal(fs.existsSync(path.join(folder, entry)), false);
+      assert.equal(fs.existsSync(folder), true);
     });
   });
 
-  test("removes the written page and leaves the build unacknowledged when Vite fails", async () => {
+  test("gives concurrent runs their own entries in one shared root", async () => {
     await withRoot(async (root: string): Promise<void> => {
-      const failure: Error = new Error("Rollup failed to resolve import");
-      const { vite, calls, builds } = recording(failure);
+      const { vite, configs } = recording();
+      const first: AutoMovieCliPage.IServeDrawPageHandle = await serveProductionDrawPage({
+        root,
+        module: path.join("src", "index.ts"),
+        vite,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      const second: AutoMovieCliPage.IServeDrawPageHandle = await serveProductionDrawPage({
+        root,
+        module: path.join("src", "index.ts"),
+        vite,
+      });
+      const [a, b] = configs;
+      assert.ok(a !== undefined && b !== undefined);
+      assert.equal(a.root, b.root);
+      assert.equal(a.cacheDir, b.cacheDir);
+      assert.notEqual(a.optimizeDeps.entries[0], b.optimizeDeps.entries[0]);
+      await first.close();
+      assert.equal(fs.existsSync(path.join(b.root, b.optimizeDeps.entries[0]!)), true);
+      await second.close();
+    });
+  });
+
+  test("closes the server, removes the entry and leaves the stage unacknowledged when Vite fails to listen", async () => {
+    await withRoot(async (root: string): Promise<void> => {
+      const failure: Error = new Error("port in use");
+      const { vite, calls, configs } = recording(failure);
       const stages: string[] = [];
       await assert.rejects(
         serveProductionDrawPage({
@@ -131,9 +160,25 @@ describe("serveProductionDrawPage", () => {
         }),
         (error: unknown): boolean => error === failure,
       );
-      assert.deepEqual(calls, ["build"]);
-      assert.deepEqual(stages, ["requested vite-build"]);
-      assert.equal(fs.existsSync(builds[0]!.root), false);
+      assert.deepEqual(calls, ["create", "listen", "close"]);
+      assert.deepEqual(stages, ["requested vite-serve"]);
+      const [config] = configs;
+      assert.equal(fs.existsSync(path.join(config!.root, config!.optimizeDeps.entries[0]!)), false);
+    });
+  });
+
+  test("explains the Vite peer requirement and closes a server without a client environment", async () => {
+    await withRoot(async (root: string): Promise<void> => {
+      const { vite, calls, configs } = recording(null, false);
+      await assert.rejects(
+        serveProductionDrawPage({ root, module: "src/index.ts", vite }),
+        {
+          message: `The Vite server in ${root} has no client environment. Install the Vite version required by automovie's peer dependencies.`,
+        },
+      );
+      assert.deepEqual(calls, ["create", "close"]);
+      const [config] = configs;
+      assert.equal(fs.existsSync(path.join(config!.root, config!.optimizeDeps.entries[0]!)), false);
     });
   });
 });

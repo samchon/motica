@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionTrajectory } from "@automovie/interface";
+import type { IAutoMovieErrorRange } from "@automovie/interface";
 
 import type { AutoMovieMotionBird } from "../../../entity/AutoMovieMotionBird";
 
@@ -7,7 +7,19 @@ export function refuse(
   axis: string,
   value: unknown,
   fix: string,
-  feasible: IAutoMovieMotionTrajectory.IRange | null = null,
-): AutoMovieMotionBird.IJointRefusal {
-  return { success: false, type: "wing-joint", axis, value, feasible, fix };
+  feasible: IAutoMovieErrorRange | null = null,
+): AutoMovieMotionBird.IJointError {
+  return {
+    domain: "constraint",
+    kind: feasible === null ? "type" : "range",
+    severity: "error",
+    cause: "wing-joint",
+    axis,
+    path: `$input.${axis}`,
+    value,
+    expected: fix,
+    reason: fix,
+    feasible,
+    fix,
+  };
 }

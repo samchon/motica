@@ -42,16 +42,19 @@ export namespace HumanSolidShapes {
       name,
       period: 2 * Math.PI,
       orientation: handed > 0 ? -1 : 1,
-      jet: (s: number, phi: number): IAutoMovieSolidSurface.IJet => {
+      jet: (s: number, phi: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
         const c: number = Math.cos(phi);
         const n: number = Math.sin(phi);
         return {
-          p: sum([1, o], [s, d], [r * c, e1], [r * n, e2]),
-          u: [d[0], d[1], d[2]],
-          v: sum([-r * n, e1], [r * c, e2]),
-          uu: [0, 0, 0],
-          uv: [0, 0, 0],
-          vv: sum([-r * c, e1], [-r * n, e2]),
+          success: true,
+          value: {
+            p: sum([1, o], [s, d], [r * c, e1], [r * n, e2]),
+            u: [d[0], d[1], d[2]],
+            v: sum([-r * n, e1], [r * c, e2]),
+            uu: [0, 0, 0],
+            uv: [0, 0, 0],
+            vv: sum([-r * c, e1], [-r * n, e2]),
+          },
         };
       },
     };
@@ -77,13 +80,16 @@ export namespace HumanSolidShapes {
     return {
       name,
       orientation: dot(cross(a, b), out) > 0 ? 1 : -1,
-      jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-        p: sum([1, o], [u, a], [v, b]),
-        u: [a[0], a[1], a[2]],
-        v: [b[0], b[1], b[2]],
-        uu: [0, 0, 0],
-        uv: [0, 0, 0],
-        vv: [0, 0, 0],
+      jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+        success: true,
+        value: {
+          p: sum([1, o], [u, a], [v, b]),
+          u: [a[0], a[1], a[2]],
+          v: [b[0], b[1], b[2]],
+          uu: [0, 0, 0],
+          uv: [0, 0, 0],
+          vv: [0, 0, 0],
+        },
       }),
     };
   }
@@ -116,18 +122,21 @@ export namespace HumanSolidShapes {
       name,
       period: 2 * Math.PI,
       orientation: handed > 0 ? 1 : -1,
-      jet: (s: number, phi: number): IAutoMovieSolidSurface.IJet => {
+      jet: (s: number, phi: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
         const cs: number = Math.cos(s);
         const ss: number = Math.sin(s);
         const cp: number = Math.cos(phi);
         const sp: number = Math.sin(phi);
         return {
-          p: sum([1, c], [R * ss * cp, e1], [R * ss * sp, e2], [R * cs, e3]),
-          u: sum([R * cs * cp, e1], [R * cs * sp, e2], [-R * ss, e3]),
-          v: sum([-R * ss * sp, e1], [R * ss * cp, e2]),
-          uu: sum([-R * ss * cp, e1], [-R * ss * sp, e2], [-R * cs, e3]),
-          uv: sum([-R * cs * sp, e1], [R * cs * cp, e2]),
-          vv: sum([-R * ss * cp, e1], [-R * ss * sp, e2]),
+          success: true,
+          value: {
+            p: sum([1, c], [R * ss * cp, e1], [R * ss * sp, e2], [R * cs, e3]),
+            u: sum([R * cs * cp, e1], [R * cs * sp, e2], [-R * ss, e3]),
+            v: sum([-R * ss * sp, e1], [R * ss * cp, e2]),
+            uu: sum([-R * ss * cp, e1], [-R * ss * sp, e2], [-R * cs, e3]),
+            uv: sum([-R * cs * sp, e1], [R * cs * cp, e2]),
+            vv: sum([-R * ss * cp, e1], [-R * ss * sp, e2]),
+          },
         };
       },
     };

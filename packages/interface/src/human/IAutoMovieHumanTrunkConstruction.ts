@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftChain } from "../construction/IAutoMovieLoftChain";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieHumanBodyCalibration } from "./IAutoMovieHumanBodyCalibration";
 import type { IAutoMovieHumanTrunkNeckSeat } from "./IAutoMovieHumanTrunkNeckSeat";
 import type { IAutoMovieHumanTrunkSolution } from "./IAutoMovieHumanTrunkSolution";
@@ -36,6 +38,6 @@ export namespace IAutoMovieHumanTrunkConstruction {
      * Explicitly request the original neck chain; no geometry is requested
      * until this callback is called.
      */
-    raw: () => IAutoMovieLoftChain;
+    raw: () => IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null>;
   }
 }

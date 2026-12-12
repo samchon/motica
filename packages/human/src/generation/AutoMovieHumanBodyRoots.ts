@@ -1,10 +1,12 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyRoots,
   IAutoMovieHumanLoftApertureConstruction,
   IAutoMovieHumanLoftMesh,
   IAutoMovieHumanSurfaceAppendage,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyRootsBeyond } from "../internal/root-attachment/body-roots/humanBodyRootsBeyond";
@@ -130,7 +132,7 @@ export namespace AutoMovieHumanBodyRoots {
     phases: readonly number[],
     hole: readonly number[],
     holeCharts: IAutoMovieHumanBodyRoots.JoinHoleCharts,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return humanBodyRootsJoin(
       mesh,
       coordinates,
@@ -162,7 +164,7 @@ export namespace AutoMovieHumanBodyRoots {
     chain: IAutoMovieLoftChain,
     outline: IAutoMovieHumanLoftApertureConstruction.IOutline,
     heights: IAutoMovieHumanBodyRoots.TrimHeights,
-  ): IAutoMovieHumanBodyRoots.TrimResult {
+  ): ReturnType<typeof humanBodyRootsTrim> {
     return humanBodyRootsTrim(chain, outline, heights);
   }
 
@@ -195,7 +197,11 @@ export namespace AutoMovieHumanBodyRoots {
   }
 
   /** Outward unit normal of a chain at a chart point. */
-  export function outward(chain: IAutoMovieLoftChain, s: number, t: number): AutoMovieVector3Tuple {
+  export function outward(
+    chain: IAutoMovieLoftChain,
+    s: number,
+    t: number,
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return humanBodyRootsOutward(chain, s, t);
   }
 }

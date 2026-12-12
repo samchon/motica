@@ -15,11 +15,9 @@ import type { IAutoMovieSemanticMaskGap } from "./IAutoMovieSemanticMaskGap";
  * establish scene visibility or capture provenance.
  *
  * Derivation requires admitted subject ids, references and non-negative integer
- * instance counts. Runtime verification checks the current protocol, exact
- * record keys and collection containers before recomputing the digest; it does
- * not independently validate scalar values, uniqueness, ownership links or the
- * palette allocation algorithm. A self-consistent externally supplied payload
- * therefore needs a trusted derivation owner as well as digest verification.
+ * instance counts. Verification checks the current protocol and record shape
+ * before recomputing the digest. Uniqueness, ownership links and palette
+ * allocation remain the derivation owner's responsibility.
  *
  * Palette colors are exact RGB24 values with black reserved for background.
  * Actual PNG recovery additionally depends on the rendering pass, color

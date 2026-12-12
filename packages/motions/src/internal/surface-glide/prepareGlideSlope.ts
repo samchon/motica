@@ -6,18 +6,23 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanMaterialContactFace } from "../material-contact/geometry/IHumanMaterialContactFace";
 import { humanMaterialContactPerimeter } from "../material-contact/geometry/humanMaterialContactPerimeter";
 import { prepareHumanMaterialContactWorld } from "../material-contact/geometry/prepareHumanMaterialContactWorld";
 import { prepareHumanMaterialContact } from "../material-contact/site/prepareHumanMaterialContact";
+import type { IHumanPreparedMaterialContactSite } from "../material-contact/site/IHumanPreparedMaterialContactSite";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { UP } from "../reference-frames/UP";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import type { IGlideSlope } from "./IGlideSlope";
 import type { IGlideSlopeEdge } from "./IGlideSlopeEdge";
 import { NORMAL } from "./prepareGlideSlope-operations/NORMAL";
@@ -31,17 +36,9 @@ export function prepareGlideSlope(
   context: Pick<IAutoMovieMotionHumanActionContext, "prop" | "offset">,
   subject: string,
   expected: IAutoMovieQuaternion,
-): IGlideSlope {
-  function refuse(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "affordance",
-      axis: "slope",
-      value: subject,
-      reason,
-      fix: "stage both boots on a deck whose grade matches the glide",
-    });
-  }
-  const read: IAutoMovieMotionHumanPropReader = context.prop(subject);
+): IAutoMovieResult<IGlideSlope, IAutoMovieMotionError, null> {
+  const read: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, subject);
+  if (read === undefined) return refuse(`the scene has no slope named ${subject}`);
   const faces: IAutoMovieAffordance[] = (read.prop.affordances ?? []).filter(
     (site: IAutoMovieAffordance): boolean =>
       site.kind === "surface" &&
@@ -57,12 +54,13 @@ export function prepareGlideSlope(
     read.prop.hasArticulations === true
   )
     return refuse(`${subject} needs one fixed bearing surface`);
-  const face: IHumanMaterialContactFace | undefined =
-    prepareHumanMaterialContact(read, named.id)(context.offset)?.at(
-      context.offset,
-    );
-  if (face === undefined)
+  const site: IHumanPreparedMaterialContactSite | undefined =
+    prepareHumanMaterialContact(read, named.id)(context.offset);
+  if (site === undefined)
     return refuse(`${subject} has no face at ${named.id}`);
+  const opening: ReturnType<typeof site.opening> = site.opening();
+  if (!opening.success) return { ...opening, value: null };
+  const face: IHumanMaterialContactFace = opening.value;
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     face.frame.rotation,
     UP,
@@ -73,9 +71,9 @@ export function prepareGlideSlope(
       AutoMovieEngineQuaternion.rotateVector(expected, UP),
     ) < NORMAL
   )
-    return refuse(
+    return withContactWarnings(refuse(
       `${subject}/${named.id} does not match the authored grade and heading`,
-    );
+    ), opening);
   const heading: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     expected,
     {
@@ -92,50 +90,49 @@ export function prepareGlideSlope(
     AutoMovieEngineMath.quaternionFromBasis(right, normal, ahead);
   const world: ReturnType<typeof prepareHumanMaterialContactWorld> =
     prepareHumanMaterialContactWorld(face);
-  const bounds: IGlideSlopeEdge[] = face.outline.map(
-    (a: IAutoMovieVector3, index: number): IGlideSlopeEdge => {
-      const b: IAutoMovieVector3 =
-        face.outline[(index + 1) % face.outline.length]!;
-      const x: number = a.z - b.z;
-      const z: number = b.x - a.x;
-      const local: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
-        x,
-        y: 0,
-        z,
-      });
-      const oriented: number[] = face.outline.map(
-        (point: IAutoMovieVector3): number =>
-          AutoMovieEngineVector3.dot(
-            local,
-            AutoMovieEngineVector3.subtract(point, a),
-          ),
-      );
-      const positive: boolean = oriented.every(
-        (value: number): boolean => value >= -1e-9,
-      );
-      if (
-        !positive &&
-        !oriented.every((value: number): boolean => value <= 1e-9)
-      )
-        return refuse(
-          `${subject}/${named.id} needs a convex supporting outline`,
-        );
-      const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-        face.frame.rotation,
-        positive ? local : AutoMovieEngineVector3.scale(local, -1),
-      );
-      return {
-        point: world(a),
-        normal,
-        across: AutoMovieEngineVector3.dot(normal, right),
-        along: AutoMovieEngineVector3.dot(normal, ahead),
-      };
-    },
-  );
-  return {
+  const bounds: IGlideSlopeEdge[] = [];
+  for (const [index, a] of face.outline.entries()) {
+    const b: IAutoMovieVector3 =
+      face.outline[(index + 1) % face.outline.length]!;
+    const x: number = a.z - b.z;
+    const z: number = b.x - a.x;
+    const local: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
+      x,
+      y: 0,
+      z,
+    });
+    const oriented: number[] = face.outline.map(
+      (point: IAutoMovieVector3): number =>
+        AutoMovieEngineVector3.dot(
+          local,
+          AutoMovieEngineVector3.subtract(point, a),
+        ),
+    );
+    const positive: boolean = oriented.every(
+      (value: number): boolean => value >= -1e-9,
+    );
+    if (
+      !positive &&
+      !oriented.every((value: number): boolean => value <= 1e-9)
+    )
+      return withContactWarnings(refuse(
+        `${subject}/${named.id} needs a convex supporting outline`,
+      ), opening);
+    const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+      face.frame.rotation,
+      positive ? local : AutoMovieEngineVector3.scale(local, -1),
+    );
+    bounds.push({
+      point: world(a),
+      normal,
+      across: AutoMovieEngineVector3.dot(normal, right),
+      along: AutoMovieEngineVector3.dot(normal, ahead),
+    });
+  }
+  const value: IGlideSlope = {
     rotation,
     point: named.id,
-    enter: (position: IAutoMovieVector3): IAutoMovieVector3 => {
+    enter: (position: IAutoMovieVector3): ReturnType<IGlideSlope["enter"]> => {
       const distance: number = AutoMovieEngineVector3.dot(
         AutoMovieEngineVector3.subtract(position, face.frame.position),
         normal,
@@ -144,9 +141,14 @@ export function prepareGlideSlope(
         return refuse(
           `an entering sole is ${(Math.abs(distance) * 1000).toFixed(1)} mm from ${named.id}`,
         );
-      return AutoMovieEngineVector3.addScaled(position, normal, -distance);
+      return { success: true, value: AutoMovieEngineVector3.addScaled(position, normal, -distance) };
     },
-    travel: (start, local, distance, curvature): void => {
+    travel: (
+      start: IAutoMovieVector3,
+      local: IAutoMovieVector3,
+      distance: number,
+      curvature: number,
+    ): ReturnType<IGlideSlope["travel"]> => {
       const turn: number = curvature * distance;
       for (const edge of bounds) {
         const x: number = edge.across;
@@ -181,6 +183,18 @@ export function prepareGlideSlope(
             `a sole's path leaves the surface ${subject}/${named.id}`,
           );
       }
+      return { success: true, value: undefined };
     },
   };
+  return { ...opening, value };
+
+  function refuse(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return refuseHumanMotion({
+      kind: "affordance",
+      axis: "slope",
+      value: subject,
+      reason,
+      fix: "stage both boots on a deck whose grade matches the glide",
+    }, context.offset);
+  }
 }

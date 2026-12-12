@@ -1,6 +1,8 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRandom } from "../core/IAutoMovieRandom";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { AutoMovieMotionHumanActionKey } from "./AutoMovieMotionHumanActionKey";
 import type { AutoMovieMotionHumanScheduledInstant } from "./AutoMovieMotionHumanScheduledInstant";
 import type { IAutoMovieMotionEntityReader } from "./IAutoMovieMotionEntityReader";
@@ -100,17 +102,15 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    */
   prepareAim(
     target: IAutoMovieMotionTarget,
-  ): (t: number) => IAutoMovieMotionHumanPerformanceAim.IResult;
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
 
   /**
    * Read another action by its anchor.
    *
    * @param anchor The other intent's anchor id.
-   * @returns Its subject, name, parameters, plan and film times.
-   * @throws {Error} When no action with that anchor was placed earlier in walk
-   *   order.
+   * @returns The placed action or a finding for an unavailable anchor.
    */
-  action(anchor: string): IAutoMovieMotionHumanPlacedAction;
+  action(anchor: string): IAutoMovieResult<IAutoMovieMotionHumanPlacedAction, IAutoMovieMotionError, null>;
 
   /**
    * Read another performer's displayed body and world bones.
@@ -168,10 +168,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    * @param window The film seconds the meeting holds over, which every role
    *   states alike (`IAutoMovieMotionMeeting.IWindow`); its natural instants
    *   when absent.
-   * @returns The meeting.
-   * @throws {Error} When no such performer exists, or the kind lacks a role.
-   * @throws {AutoMovieMotionHumanRefusal} When the window closes before the
-   *   contact can be made.
+   * @returns The meeting or the finding that prevents its contact.
    */
   meeting(
     kind: IAutoMovieMotionMeetingKind,
@@ -180,16 +177,17 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
       | IAutoMovieMotionHumanActionContext.IPartner
       | readonly IAutoMovieMotionHumanActionContext.IPartner[],
     window?: IAutoMovieMotionMeeting.IWindow,
-  ): IAutoMovieMotionMeeting;
+  ): IAutoMovieMotionMeeting.IResult;
 
   /**
    * The agreed timing of the named phases of a mutual act this performer does
    * with others (`IAutoMovieMotionJointTiming`): this role states the least
    * length its own law needs for each phase, from this action's start, and
    * every role of the act reads back the same agreed seconds, each phase as
-   * long as its slowest role needs. The partners' earlier actions are placed
-   * first, so each role's set-out second is known; a partner whose own part
-   * waits on this one is agreed without its needs and checked when it plans.
+   * long as its slowest role needs. The partners' earlier actions, those that
+   * reach this action's start, are placed first, so each role's set-out second
+   * is known; a partner whose own part starts no earlier than this action, or
+   * waits on it, is agreed without its needs and checked when it plans.
    * Absent outside a performance, where a law times its phases alone.
    *
    * @example
@@ -209,8 +207,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    * @param partner The other performer and their role, or every other one.
    * @param needs This role's least length of each phase, seconds, in the act's
    *   one phase order.
-   * @returns The agreed timing.
-   * @throws {AutoMovieMotionHumanRefusal} A `parameter` refusal on `needs` for
+   * @returns The agreed timing, or a `parameter` finding on `needs` for
    *   a negative need or phases two roles list in different orders; a
    *   `participant` refusal on `roles` when this role needs longer for a phase
    *   than the timing its partner already agreed gives it.
@@ -222,7 +219,7 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
       | IAutoMovieMotionHumanActionContext.IPartner
       | readonly IAutoMovieMotionHumanActionContext.IPartner[],
     needs: readonly IAutoMovieMotionJointTiming.INeed[],
-  ): IAutoMovieMotionJointTiming;
+  ): IAutoMovieResult<IAutoMovieMotionJointTiming, IAutoMovieMotionError, null>;
 
   /**
    * One of the film's cue tracks
@@ -234,10 +231,8 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    *
    * @param track The track's name.
    * @returns The track's instants, each with its event name and film second.
-   * @throws {AutoMovieMotionHumanRefusal} A `participant` refusal when the
-   *   performance has no such track.
    */
-  cue(track: string): readonly IAutoMovieScheduleCue[];
+  cue(track: string): IAutoMovieResult<readonly IAutoMovieScheduleCue[], IAutoMovieMotionError, null>;
 
   /**
    * What stands in the way in this performance
@@ -248,6 +243,11 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    * @returns The obstacles; none when the performance was given none.
    */
   obstacles(): readonly IAutoMovieMotionHumanObstacle[];
+
+  /** Bind the already placed peer prefixes that travel clearance may read. */
+  prepareTravelPeers?(
+    subjects: readonly string[] | "all",
+  ): readonly IAutoMovieMotionHumanActionContext.ITravelPeer[];
 
   /**
    * The forces on this performer in a span of this action
@@ -344,10 +344,31 @@ export interface IAutoMovieMotionHumanActionContext<P = object> {
    * test can count them; untold when absent.
    */
   work?: (work: IAutoMovieMotionHumanWork) => void;
+
+  /**
+   * Report a finding alongside prepared motion. Warnings admit the authored
+   * motion. Errors retain a displayed attempt and fail the delivery check.
+   */
+  notice?: (finding: IAutoMovieMotionError) => void;
 }
 
 /** Contracts of the context a template prepares from. */
 export namespace IAutoMovieMotionHumanActionContext {
+  /** One actor's stable prepared trajectory on the film clock. */
+  export interface ITravelPeer {
+    /** The other performer. */
+    subject: string;
+
+    /** Their body for deriving a clearance radius. */
+    body: IAutoMovieMotionHumanBody;
+
+    /** Their root on the already placed prefix. */
+    root(t: number): IRoot;
+
+    /** Known changes of the displayed root on the already placed film clock. */
+    knots?: readonly number[];
+  }
+
   /** Inputs and outputs owned by one synchronous preparation of an action. */
   export interface IHandover {
     /** Solutions reached by the preceding preparation. */
@@ -359,12 +380,12 @@ export namespace IAutoMovieMotionHumanActionContext {
     /** Assign the next group its ordinal in preparation order. */
     next(): number;
 
-    /** Identify the group that raised a refusal without replacing its error. */
-    refuse?(group: string, error: unknown): void;
   }
 
   /** Resolve an event of an earlier action or a cue track into film seconds. */
-  export type Instant = (event: AutoMovieMotionHumanScheduledInstant) => number;
+  export type Instant = (
+    event: AutoMovieMotionHumanScheduledInstant,
+  ) => IAutoMovieResult<number, IAutoMovieMotionError, null>;
 
   /** The action an overlay is performed over. */
   export interface ICarrier {
@@ -433,6 +454,8 @@ export namespace IAutoMovieMotionHumanActionContext {
     /**
      * Which occurrence of the action's id in the performer's chain this is,
      * from 0.
+     * @minimum 0
+     * @multipleOf 1
      */
     index: number;
   }
@@ -452,6 +475,9 @@ export namespace IAutoMovieMotionHumanActionContext {
     /**
      * The share of this action's uncut duration the cut falls at, in [0, 1];
      * absent when the cut is at an event.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     ratio?: number;
 

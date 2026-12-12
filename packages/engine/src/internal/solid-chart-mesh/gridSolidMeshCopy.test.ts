@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { IAutoMovieSolidSurface } from "@automovie/interface";
 
 
@@ -31,7 +32,13 @@ describe("gridSolidMeshCopy", () => {
 
   test("refuses a jet with parallel or vanished tangents", () => {
     const reason: string = "face grid needs regular representable chart jets; a contracted pole needs its closure owner";
-    assert.deepEqual(gridSolidMeshCopy({ ...jet(), v: [2, 0, 0] }), { success: false, reason });
-    assert.deepEqual(gridSolidMeshCopy({ ...jet(), u: [0, 0, 0] }), { success: false, reason });
+    assert.equal(
+      readMissingGeometryRefusal(gridSolidMeshCopy({ ...jet(), v: [2, 0, 0] })),
+      reason,
+    );
+    assert.equal(
+      readMissingGeometryRefusal(gridSolidMeshCopy({ ...jet(), u: [0, 0, 0] })),
+      reason,
+    );
   });
 });

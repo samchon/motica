@@ -13,23 +13,25 @@ import { validDeliveryRatio } from "./validDeliveryRatio";
 import { validDeliveryTimestamp } from "./validDeliveryTimestamp";
 
 /**
- * Checks the decoded presentation and classifies each black, frozen and silent
- * interval: inside an authored allowance it is intentional; where the encoder's
- * own input (the drawn frames or the padded soundtrack, measured the same way)
- * shows the same condition it was drawn; elsewhere encoding introduced it, or,
- * without complete reference evidence, it stays unclassified. Unexpected and
- * unclassified intervals always block; drawn ones block unless the production
- * waives authored approval. When the commission carries loudness targets, the
- * decoded audio's measured integrated loudness must lie within the tolerance of
- * the target and its true peak at or under the maximum; each miss blocks with
- * the measured value. The audit reads the decoded delivery, because lossy
- * encoding can raise true peak above the value before encoding. Findings retain
- * the effective thresholds and the source evidence needed to reproduce the
- * audit.
- * Parameter props: The hashed artifact, commissioned clock, decoded stream evidence
- * and the reference measurement of the encoder's input.
- * Returns: The coverage and content findings and whether they permit delivering
- * the artifact.
+ * Checks the decoded presentation's black, frozen and silent intervals.
+ *
+ * Each interval is classified: inside an authored allowance it is intentional;
+ * where the encoder's own input (the drawn frames or the padded soundtrack,
+ * measured the same way) shows the same condition it was drawn; elsewhere
+ * encoding introduced it, or, without complete reference evidence, it stays
+ * unclassified. Unexpected and unclassified intervals always block; drawn ones
+ * block unless the production waives authored approval. When the commission
+ * carries loudness targets, the decoded audio's measured integrated loudness
+ * must lie within the tolerance of the target and its true peak at or under
+ * the maximum; each miss blocks with the measured value. The audit reads the
+ * decoded delivery, because lossy encoding can raise true peak above the value
+ * before encoding. Findings retain the effective thresholds and the source
+ * evidence needed to reproduce the audit.
+ *
+ * @param props The hashed artifact, commissioned clock, decoded stream evidence
+ *   and the reference measurement of the encoder's input.
+ * @returns The coverage and content findings and whether they permit delivering
+ *   the artifact.
  */
 export function auditDeliveryContent(
   props: IAutoMovieDeliveryContentAudit.IProps,

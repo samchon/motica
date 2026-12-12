@@ -160,7 +160,9 @@ export function prepareHumanArmRoom(
 
     // When the pose carries none of the arm's joints, every candidate leaves
     // the pose unchanged and needs neither an overlay reader nor copies.
-    if (carriedBones.length === 0) return (): number => measure(base, placed);
+    let baseMeasure: number | undefined;
+    const measureBase = (): number => (baseMeasure ??= measure(base, placed));
+    if (carriedBones.length === 0) return measureBase;
 
     const fixed: ReturnType<
       IAutoMovieMotionHumanBody["poseResolution"]["preparePose"]
@@ -208,7 +210,7 @@ export function prepareHumanArmRoom(
         hand: handAngles,
       };
       if (compareBase === true && matched(snapshot))
-        return measure(base, placed);
+        return measureBase();
       const tuples: readonly (readonly [number, number, number])[] = [
         upperAngles,
         lowerAngles,

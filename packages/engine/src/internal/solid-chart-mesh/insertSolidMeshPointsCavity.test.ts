@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type {
   AutoMovieVector2Tuple,
   IAutoMovieSolidMeshPlan,
@@ -109,26 +110,26 @@ describe("insertSolidMeshPointsCavity", () => {
   test("refuses a diagonal shared by three triangles", () => {
     const fan: Triangle[] = [...halves, { vertices: [0, 2, 4], lifts: [0, 0, 0] }];
     const result = insertSolidMeshPointsCavity(square, fan, [hit(0)], new Set(), 5, [3, 1], undefined, false);
-    assert.deepEqual(result, {
-      success: false,
-      reason: "interior cavity needs manifold original diagonal incidence",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(result),
+      "interior cavity needs manifold original diagonal incidence",
+    );
   });
 
   test("refuses one triangle met in two point sheets", () => {
     const result = insertSolidMeshPointsCavity(square, halves, [hit(0, 0), hit(0, 1)], new Set(), 4, [3, 1], 8, false);
-    assert.deepEqual(result, {
-      success: false,
-      reason: "interior cavity wraps into incompatible point sheets",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(result),
+      "interior cavity wraps into incompatible point sheets",
+    );
   });
 
   test("refuses to erase an original source constraint", () => {
     const constraints: Set<string> = new Set([AutoMovieEngineSolidMeshConstraints.turnKey(0, 2, 0)]);
     const result = insertSolidMeshPointsCavity(square, halves, [hit(0), hit(1)], constraints, 4, [2, 2], undefined, false);
-    assert.deepEqual(result, {
-      success: false,
-      reason: "interior cavity would erase an original source constraint",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(result),
+      "interior cavity would erase an original source constraint",
+    );
   });
 });

@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { observeRecoverySections } from "../mesh-observations/observeRecoverySections";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { observeRecoveryOrderedCuts } from "./observeRecoveryOrderedCuts";
 
 describe("observeRecoveryOrderedCuts", (): void => {
@@ -76,10 +77,12 @@ describe("observeRecoveryOrderedCuts", (): void => {
       },
     );
     if (
-      ((!curveOnly.success || curveOnly.type !== "complete") &&
-        (!curveOnly.success || curveOnly.type !== "partial")) ||
-      ((!exact.success || exact.type !== "complete") &&
-        (!exact.success || exact.type !== "partial"))
+      !curveOnly.success ||
+      curveOnly.value === null ||
+      (curveOnly.type !== "complete" && curveOnly.type !== "partial") ||
+      !exact.success ||
+      exact.value === null ||
+      (exact.type !== "complete" && exact.type !== "partial")
     )
       throw new Error(
         "Single-plane exact lineage must retain its coefficient publication",
@@ -144,7 +147,7 @@ describe("observeRecoveryOrderedCuts", (): void => {
       };
     }
     const observeCuts = observeRecoveryOrderedCuts;
-    const ordered = observeCuts(selection(originalIds));
+    const ordered = requireRecoveryValue(observeCuts(selection(originalIds)));
     assert.deepStrictEqual(
       ordered.sections[0].contours[0].exactSourceTriangleIds,
       [10, 20, 40],
@@ -158,11 +161,29 @@ describe("observeRecoveryOrderedCuts", (): void => {
     const greatest: number[] = [...originalIds];
     greatest[0] = Number.MAX_SAFE_INTEGER;
     assert.deepStrictEqual(
-      observeCuts(selection(greatest)).sections[0].contours[0]
+      requireRecoveryValue(observeCuts(selection(greatest))).sections[0].contours[0]
         .exactSourceTriangleIds,
       [Number.MAX_SAFE_INTEGER, 20, 40],
       "the positive safe maximum remains a usable caller face ordinal",
     );
+    const selected: IAutoMovieRecoveryOrderedLineage.IInput = selection(originalIds);
+    const first = selected.savedSections[0]!;
+    const refused: ReturnType<typeof observeCuts> = observeCuts({
+      ...selected,
+      savedSections: [
+        first,
+        {
+          ...first,
+          coordinateMm: 1,
+          sourceLineage: [],
+        },
+      ],
+    });
+    assert.ok(!refused.success);
+    assert.deepEqual(refused.value, ordered, "a refused later section retains the bound prefix");
+    assert.equal(refused.errors[0]?.domain, "recovery");
+    assert.equal(refused.errors[0]?.kind, "saved-section-binding");
+    assert.match(refused.errors[0]?.reason ?? "", /saved and raw contour counts differ/u);
     const invalid: [string, number[]][] = [
       ["duplicate", [originalIds[1], ...originalIds.slice(1)]],
       ["negative", [-1, ...originalIds.slice(1)]],

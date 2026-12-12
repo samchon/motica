@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshPlan,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidMeshConstraints } from "../../geometry/AutoMovieEngineSolidMeshConstraints";
@@ -25,7 +27,7 @@ export function insertSolidMeshPointsCavity(
   point: Readonly<AutoMovieVector2Tuple>,
   period: number | undefined,
   indexed: boolean,
-): IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle[] | null> {
+): IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle[] | null, IAutoMovieGeometryError, null> {
   const adjacency: Map<string, number[]> = new Map();
   for (let index: number = 0; index < triangles.length; index++)
     for (let k: number = 0; k < 3; k++) {
@@ -33,26 +35,20 @@ export function insertSolidMeshPointsCavity(
       const owners: number[] = adjacency.get(identity) ?? [];
       owners.push(index);
       if (owners.length > 2)
-        return {
-          success: false,
-          reason: "interior cavity needs manifold original diagonal incidence",
-        };
+        return refuseGeometry("mesh", "interior cavity needs manifold original diagonal incidence");
       adjacency.set(identity, owners);
     }
   const selected: Map<number, Pick<IInsertSolidMeshPointsHit, "index" | "lift">> = new Map();
   const boundary: Map<string, IInsertSolidMeshPointsBoundary> = new Map();
   const pending: IInsertSolidMeshPointsBoundary[] = [];
-  function add(hit: Pick<IInsertSolidMeshPointsHit, "index" | "lift">): IAutoMovieResult<undefined> {
+  function add(hit: Pick<IInsertSolidMeshPointsHit, "index" | "lift">): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
     const previousHit: Pick<IInsertSolidMeshPointsHit, "index" | "lift"> | undefined = selected.get(
       hit.index,
     );
     if (previousHit !== undefined)
       return previousHit.lift === hit.lift
-        ? { success: true, value: undefined }
-        : {
-            success: false,
-            reason: "interior cavity wraps into incompatible point sheets",
-          };
+        ? { success: true, value: null }
+        : refuseGeometry("mesh", "interior cavity wraps into incompatible point sheets");
     selected.set(hit.index, hit);
     const triangle: IAutoMovieSolidMeshPlan.ITriangle = triangles[hit.index]!;
     for (let k: number = 0; k < 3; k++) {
@@ -73,30 +69,24 @@ export function insertSolidMeshPointsCavity(
       );
       if (previous !== undefined) {
         if (constraints.has(identity))
-          return {
-            success: false,
-            reason: "interior cavity would erase an original source constraint",
-          };
+          return refuseGeometry("mesh", "interior cavity would erase an original source constraint");
         if (
           previous.a !== edge.b ||
           previous.b !== edge.a ||
           previous.first !== edge.last ||
           previous.last !== edge.first
         )
-          return {
-            success: false,
-            reason: "interior cavity has incompatible directed cover incidence",
-          };
+          return refuseGeometry("mesh", "interior cavity has incompatible directed cover incidence");
         boundary.delete(identity);
       } else {
         boundary.set(identity, edge);
         pending.push(edge);
       }
     }
-    return { success: true, value: undefined };
+    return { success: true, value: null };
   }
   for (const hit of hits) {
-    const added: IAutoMovieResult<undefined> = add(hit);
+    const added: IAutoMovieResult<null, IAutoMovieGeometryError, null> = add(hit);
     if (!added.success) return added;
   }
   for (let cursor: number = 0; cursor < pending.length; cursor++) {
@@ -130,10 +120,7 @@ export function insertSolidMeshPointsCavity(
     const triangle: IAutoMovieSolidMeshPlan.ITriangle = triangles[next]!;
     const at: number = triangle.vertices.indexOf(edge.a);
     if (at < 0)
-      return {
-        success: false,
-        reason: "interior cavity neighbour lost its shared original endpoint",
-      };
+      return refuseGeometry("mesh", "interior cavity neighbour lost its shared original endpoint");
     const lift: number = triangle.lifts[at]! - edge.first;
     if (visible) {
       const corners: Readonly<AutoMovieVector2Tuple>[] = triangle.vertices.map(
@@ -148,7 +135,7 @@ export function insertSolidMeshPointsCavity(
       )
         continue;
     }
-    const added: IAutoMovieResult<undefined> = add({
+    const added: IAutoMovieResult<null, IAutoMovieGeometryError, null> = add({
       index: next,
       lift,
     });

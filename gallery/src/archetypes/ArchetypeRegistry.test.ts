@@ -20,12 +20,28 @@ import { ArchetypeRegistry } from "./ArchetypeRegistry";
  *    register nothing.
  * 2. Every root ID is unique, and its displayed expression reads the very
  *    function the registry calls.
+ * 3. Every exported owner with a `create` is registered under its own
+ *    `.create`, except the owners whose `create` composes other models or
+ *    yields a scene environment. A producer that lands without a stable ID
+ *    would otherwise stay off the gallery while nothing fails.
  *
- * @evidence contracts/development/common.md#meaningful-documentation Names the two resolutions and the stale-record defect they catch.
+ * @evidence contracts/development/common.md#meaningful-documentation Names the three resolutions and the stale or missing record each catches.
  * @evidence contracts/development/testing.md#behavioral-verification Calls `ArchetypeRegistry.families`, `rootIds` and `get` on the installed package.
- * @evidence contracts/development/testing.md#independent-expectations Each expected binding is read from the package's exports by name, never from the registry.
+ * @evidence contracts/development/testing.md#independent-expectations Each expected binding is read from the package's exports by name, never from the registry; the composing owners are named here from their signatures.
  */
 describe("ArchetypeRegistry", (): void => {
+  /**
+   * Owners whose `create` the gallery cannot place: each harnesses models it
+   * is given, or yields a scene environment rather than a model.
+   */
+  const COMPOSERS: ReadonlySet<string> = new Set([
+    "AutoMovieArchetypeEnvironment",
+    "AutoMovieArchetypeEquineDraft",
+    "AutoMovieArchetypeEquineDraggedLoad",
+    "AutoMovieArchetypeEquineFord",
+    "AutoMovieArchetypeEquineTeam",
+  ]);
+
   test("registers a root in every generated family", (): void => {
     const families: readonly ArchetypeRegistry.IFamily[] = ArchetypeRegistry.families();
     assert.deepEqual(
@@ -50,5 +66,26 @@ describe("ArchetypeRegistry", (): void => {
       assert.ok(typeof owner === "object" && owner !== null, `${id}: ${path[1]} is no export`);
       assert.equal(Reflect.get(owner, path[2]!), factory.call, `${id}: ${factory.expression}`);
     }
+  });
+
+  test("registers every exported owner whose create produces a model", (): void => {
+    const registered: Set<string> = new Set(
+      ArchetypeRegistry.rootIds().map(
+        (id: string): string => ArchetypeRegistry.get(id)!.expression,
+      ),
+    );
+    const unregistered: string[] = Object.values(ARCHETYPE_FAMILY_EXPORTS)
+      .flat()
+      .filter((name: string): boolean => {
+        const owner: unknown = Reflect.get(archetypes, name);
+        return (
+          typeof owner === "object" &&
+          owner !== null &&
+          typeof Reflect.get(owner, "create") === "function" &&
+          !COMPOSERS.has(name) &&
+          !registered.has(`archetypes.${name}.create`)
+        );
+      });
+    assert.deepEqual(unregistered, [], "each producer has a stable ID");
   });
 });

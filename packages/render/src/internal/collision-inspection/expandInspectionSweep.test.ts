@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieInspectionSweepProps } from "@automovie/interface";
 
+import { captureRefusalReason } from "../test/captureRefusalReason";
+import { requireVideoValue } from "../test/requireVideoValue";
 import { expandInspectionSweep } from "./expandInspectionSweep";
 
 describe("expandInspectionSweep", (): void => {
@@ -23,7 +25,7 @@ describe("expandInspectionSweep", (): void => {
     // The hand lies under the matched arm, so the arm unit spans [0, 2] and
     // the leg, 0.5 m away, touches it at exactly the margin. Neighbours keep
     // the objects' order, so the prop comes before the hand.
-    assert.deepEqual(expandInspectionSweep({ objects, pattern: "hero/*", margin: 0.5 }), [
+    assert.deepEqual(requireVideoValue(expandInspectionSweep({ objects, pattern: "hero/*", margin: 0.5 })), [
       { unit: "hero/arm", alone: ["hero/arm"], neighbours: ["hero/leg"] },
       { unit: "hero/leg", alone: ["hero/leg"], neighbours: ["prop", "hero/arm/hand"] },
     ]);
@@ -37,7 +39,7 @@ describe("expandInspectionSweep", (): void => {
     // The leg ends at 3 and the prop starts at 3.1.
     for (const [margin, neighbours] of cases)
       assert.deepEqual(
-        expandInspectionSweep({ objects, pattern: "leg", margin }).map((unit) => unit.neighbours),
+        requireVideoValue(expandInspectionSweep({ objects, pattern: "leg", margin })).map((unit) => unit.neighbours),
         [neighbours],
         `margin ${margin}`,
       );
@@ -50,6 +52,6 @@ describe("expandInspectionSweep", (): void => {
       [{ objects, pattern: "villain", margin: 0 }, /"villain" matches no object/u],
     ];
     for (const [props, message] of refusals)
-      assert.throws((): unknown => expandInspectionSweep(props), message);
+      assert.match(captureRefusalReason(expandInspectionSweep(props)), message);
   });
 });

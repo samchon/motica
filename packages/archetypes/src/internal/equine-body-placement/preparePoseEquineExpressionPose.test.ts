@@ -4,19 +4,22 @@ import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/en
 import type { IAutoMovieModelPart, IAutoMovieTransform } from "@automovie/interface";
 
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
+import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
+import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
 import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
 import { prepareQuadrupedFrames } from "../quadruped-placement/prepareQuadrupedFrames";
 import type { IEquineExpressionPoseChannels } from "./IEquineExpressionPoseChannels";
 import { prepareEquineExpressionPose } from "./prepareEquineExpressionPose";
 import { preparePoseEquineExpressionPose } from "./preparePoseEquineExpressionPose";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("preparePoseEquineExpressionPose", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 83);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 83));
   const species = speciesQuadrupedArchetype(horse);
   const framesOf = prepareQuadrupedFrames(horse, QUADRUPED_SKELETON_BONES);
-  const rest: readonly IAutoMovieTransform[] = framesOf(horse);
-  const prepared = prepareEquineExpressionPose(horse, species.nodding, species.noddingContacts ?? [], rest);
+  const rest: readonly (IAutoMovieTransform | undefined)[] = framesOf(horse);
+  const prepared = prepareEquineExpressionPose(horse, species, rest);
   const pose = preparePoseEquineExpressionPose(prepared);
   const sample = {
     archetype: horse,
@@ -40,10 +43,44 @@ describe("preparePoseEquineExpressionPose", (): void => {
     assert.deepEqual(moved(posed.archetype), []);
   });
 
-  test("opens the jaw on the jaw channel, moving nothing above it", (): void => {
-    const changed: string[] = moved(pose(sample, rest, { ...still, jaw: 12 }).archetype);
-    assert.ok(changed.includes("jaw"));
-    for (const id of changed) assert.ok(id === "jaw" || id === "lip", id);
+  test("opens the jaw on the jaw channel about its hinge, moving nothing else", (): void => {
+    const posed = pose(sample, rest, { ...still, jaw: 12 });
+    assert.deepEqual(moved(posed.archetype), ["jaw"]);
+    const hinge = framesOf(posed.archetype)[QUADRUPED_SKELETON_INDEX.jaw];
+    assert.ok(hinge !== undefined && AutoMovieEngineVector3.distance(hinge.translation, rest[QUADRUPED_SKELETON_INDEX.jaw]!.translation) <= 1e-9);
+  });
+
+  test("turns an ear about its root on its channel, moving nothing else", (): void => {
+    const posed = pose(sample, rest, { ...still, ears: { left: { direction: { x: 1, y: 0, z: 1 }, share: 1 } } });
+    assert.deepEqual(moved(posed.archetype), ["leftEar"]);
+    const root = framesOf(posed.archetype)[QUADRUPED_SKELETON_INDEX.leftEar];
+    assert.ok(root !== undefined && AutoMovieEngineVector3.distance(root.translation, rest[QUADRUPED_SKELETON_INDEX.leftEar]!.translation) <= 1e-9);
+  });
+
+  test("carries the jaw, the lip and the ears with a turned head, each keeping its frame in the head's", (): void => {
+    const identity = AutoMovieEngineQuaternion.identity();
+    const turn = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(20);
+    const frames = framesOf(pose(sample, rest, { ...still, head: { share: 1, turn: { neck: identity, head: turn } } }).archetype);
+    const local = (head: IAutoMovieTransform, frame: IAutoMovieTransform): IAutoMovieTransform => {
+      const inverse = AutoMovieEngineQuaternion.inverse(head.rotation);
+      return {
+        translation: AutoMovieEngineQuaternion.rotateVector(inverse, AutoMovieEngineVector3.subtract(frame.translation, head.translation)),
+        rotation: AutoMovieEngineQuaternion.multiply(inverse, frame.rotation),
+        scale: frame.scale,
+      };
+    };
+    const head = QUADRUPED_SKELETON_INDEX.head;
+    assert.ok(Math.abs(Math.abs(AutoMovieEngineQuaternion.multiply(frames[head]!.rotation, AutoMovieEngineQuaternion.inverse(rest[head]!.rotation)).w) - 1) > 1e-6, "the head turns");
+    for (const bone of AutoMovieArchetypeQuadrupedBody.FACE) {
+      const was = rest[QUADRUPED_SKELETON_INDEX[bone]];
+      const now = frames[QUADRUPED_SKELETON_INDEX[bone]];
+      assert.equal(now === undefined, was === undefined, bone);
+      if (was === undefined || now === undefined) continue;
+      const before = local(rest[head]!, was);
+      const after = local(frames[head]!, now);
+      assert.ok(AutoMovieEngineVector3.distance(before.translation, after.translation) <= 1e-9, bone);
+      assert.ok(Math.abs(Math.abs(AutoMovieEngineQuaternion.multiply(after.rotation, AutoMovieEngineQuaternion.inverse(before.rotation)).w) - 1) <= 1e-9, bone);
+    }
   });
 
   test("raises the tail without moving the trunk, the head or the limbs", (): void => {

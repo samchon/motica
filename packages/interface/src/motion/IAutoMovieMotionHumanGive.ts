@@ -44,6 +44,9 @@ export namespace IAutoMovieMotionHumanGive {
      * provisional), peaking at 0.12 s, held 0.15 s and back 0.45 s after the
      * hold, 0.72 s from the start (`give.RISE`, `give.RETURN`). 1 fits a slap;
      * less fits a light push or a nudge.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     intensity?: number;
   }

@@ -9,11 +9,11 @@ import {
   IAutoMovieVector3,
   type IAutoMovieFootPlant,
   type IAutoMovieJointAxes,
-  type IAutoMoviePerformedShotSuccess,
+  type IAutoMoviePerformedShot,
   type IAutoMoviePlantPerformShotStanceFeet,
   type IAutoMoviePlantedFeet,
   type IAutoMovieRestFrame,
-  type IAutoMovieStagedSetSuccess,
+  type IAutoMovieStagedSet,
   type IAutoMovieTimedGround,
 } from "@automovie/interface";
 
@@ -73,9 +73,9 @@ import { checkScopedGaitContacts } from "./checkScopedGaitContacts";
 export function plantPerformShotStanceFeet(
   props: IAutoMoviePlantPerformShotStanceFeet.IProps,
   admission?: IStanceAdmission,
-): IAutoMoviePerformedShotSuccess["plants"] {
-  const plants: IAutoMoviePerformedShotSuccess["plants"] = [];
-  const space: IAutoMovieStagedSetSuccess["scene"]["space"] | null =
+): IAutoMoviePerformedShot.IPlant[] {
+  const plants: IAutoMoviePerformedShot.IPlant[] = [];
+  const space: IAutoMovieStagedSet["scene"]["space"] | null =
     props.staged.scene.space ?? null;
   const worldGround: ((x: number, z: number) => number) | undefined =
     space === null ? undefined : AutoMovieEngineSpace.spaceGround(space);

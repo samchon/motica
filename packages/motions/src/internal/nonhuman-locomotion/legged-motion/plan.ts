@@ -1,7 +1,8 @@
 import type {
   IAutoMovieMotionLegged,
-  IAutoMovieMotionLeggedFailure,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
+import type { ILeggedPlanAdmitted } from "../ILeggedPlanAdmitted";
 
 import { prepareLeggedTableReading } from "../leggedTable-operations/prepareLeggedTableReading";
 import { planFootfalls } from "./planFootfalls";
@@ -10,7 +11,7 @@ import { planFootfalls } from "./planFootfalls";
 export function plan<Gait extends string, Effector extends string>(
   props: IAutoMovieMotionLegged.IProps<Gait, Effector, string>,
 ):
-  | IAutoMovieMotionLegged.ISuccess<Gait, Effector>
-  | IAutoMovieMotionLeggedFailure {
+  | ILeggedPlanAdmitted<Gait, Effector>
+  | ILeggedRefusal {
   return planFootfalls(props, prepareLeggedTableReading(props));
 }

@@ -32,12 +32,16 @@ permissions:
 
 concurrency:
   group: website-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # campaign-only (remove before merging PR #5016, tracked in #5033): the campaign branch's
+  # many workers push every few minutes, so a cancelled run never finishes;
+  # its run completes and only the newest pending push waits behind it.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.head_ref != 'campaign/performance' }}
 
 jobs:
   website:
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    # The step backstops below sum to about 110 minutes with setup.
+    timeout-minutes: 120
     defaults:
       run:
         shell: pwsh
@@ -85,9 +89,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: website/.bake-cache/results
-          key: website-bake-v2-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/src/**', 'pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          # Prefer the prior cache from these production sources. The baker
+          # still verifies the loaded inputs and key of each restored record.
+          key: website-bake-v2-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/src/**', 'pnpm-lock.yaml', '!**/*.test.ts', '!**/*.test.tsx', '!**/internal/test/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            website-bake-v2-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/src/**', 'pnpm-lock.yaml') }}-
+            website-bake-v2-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/src/**', 'pnpm-lock.yaml', '!**/*.test.ts', '!**/*.test.tsx', '!**/internal/test/**') }}-
             website-bake-v2-
 
       # The queue stops inside this backstop so the save step still runs after
@@ -122,18 +128,47 @@ jobs:
       - name: Smoke test
         run: pnpm --filter @automovie/website smoke --backend software
 
-      # Plays every take of the everyday, work and passenger scenes in Node and
-      # checks their displayed contacts. A first take the bake already played
-      # and judged from the same inputs is read from the bake's verdict; any
-      # other take plays here. It needs no build, so it reports even when the
-      # build or the smoke test fails.
+      - name: Restore verified scene checks
+        if: ${{ !cancelled() }}
+        id: scene-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: website/.bake-cache/scene-checks
+          key: website-scene-check-v1-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/build/**', 'pnpm-lock.yaml', '!**/*.test.ts', '!**/*.test.tsx', '!**/internal/test/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            website-scene-check-v1-${{ hashFiles('packages/*/src/**', 'gallery/src/**', 'website/build/**', 'pnpm-lock.yaml', '!**/*.test.ts', '!**/*.test.tsx', '!**/internal/test/**') }}-
+            website-scene-check-v1-
+
+      # Plays every take of every composed scene not set aside in Node and
+      # checks the displayed contacts the named checks pin. A first take the
+      # bake judged and any successful scene check use their verified records
+      # for the same inputs; every other take plays here. The
+      # queue's budget ends five minutes inside the step, so its report still
+      # prints. It needs no build, so it reports even when the build or the
+      # smoke test fails.
       - name: Scene checks
         if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: pnpm --filter @automovie/website scenes
+        id: scenes
+        timeout-minutes: 40
+        run: pnpm --filter @automovie/website scenes --budget 2100
         env:
-          # Reads each refusedUntil mark's issue without the anonymous limit.
+          # Reads the issues named by marked scenes, plans and missing acts.
           GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Save completed scene checks
+        if: ${{ !cancelled() && (steps.scenes.outcome == 'success' || steps.scenes.outcome == 'failure') }}
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: website/.bake-cache/scene-checks
+          key: ${{ steps.scene-cache.outputs.cache-primary-key }}
+
+      # The workspace unit run (`test-run`) leaves the site out, so its suites
+      # run here. They need no build, so they report even when the bake or the
+      # export fails.
+      - name: Unit tests
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @automovie/website test
 
       - name: Deploy
         if: ${{ success() && github.event_name != 'pull_request' }}

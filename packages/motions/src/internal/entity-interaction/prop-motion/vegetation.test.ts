@@ -10,6 +10,7 @@ describe("vegetation", () => {
     const plan = vegetation(PROPS);
     const replay = vegetation(PROPS);
     if (!plan.success || !replay.success) throw new Error("the bend should prepare");
+    assert.ok(plan.value !== null && replay.value !== null);
     const later = plan.value(5);
     const earlier = plan.value(2);
     const repeated = replay.value(5);
@@ -23,14 +24,14 @@ describe("vegetation", () => {
     const gusty = vegetation({ ...PROPS, wind: { ...PROPS.wind, gusts: { intensity: 0.12, length: 0, seed: "garden" } } });
     assert.equal(gusty.success, false);
     if (!gusty.success) {
-      assert.equal(gusty.type, "gusts");
-      assert.equal(gusty.axis, "gusts.length");
+      assert.equal(gusty.errors[0]!.cause, "gusts");
+      assert.equal(gusty.errors[0]!.axis, "gusts.length");
     }
     const pointed = vegetation({ ...PROPS, branch: { ...PROPS.branch, tip: 0 } });
     assert.equal(pointed.success, false);
     if (!pointed.success) {
-      assert.equal(pointed.type, "branch");
-      assert.equal(pointed.axis, "branch.tip");
+      assert.equal(pointed.errors[0]!.cause, "branch");
+      assert.equal(pointed.errors[0]!.axis, "branch.tip");
     }
   });
 });

@@ -1,18 +1,19 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieFluidDomain,
+  IAutoMovieResult,
   IAutoMovieServiceNode,
 } from "@automovie/interface";
 
 import type { ICellOfResult } from "./ICellOfResult";
 
-/**
- * Resolve the lattice cell a node stands over, refusing one that stands off it.
- */
+/** Locate the cell beneath a service node. */
 export function cellOf(
-  domain: IAutoMovieFluidDomain,
-  node: IAutoMovieServiceNode,
+  domain: Pick<IAutoMovieFluidDomain, "id" | "grid">,
+  node: Pick<IAutoMovieServiceNode, "id" | "position">,
   zone: string,
-): ICellOfResult {
+  path: string,
+): IAutoMovieResult<ICellOfResult, IAutoMovieConstraintError, null> {
   const column: number = Math.floor(
     (node.position.x - domain.grid.origin.x) / domain.grid.cellX,
   );
@@ -25,8 +26,20 @@ export function cellOf(
     column >= domain.grid.columns ||
     row >= domain.grid.rows
   )
-    throw new Error(
-      `wet zone "${zone}" node "${node.id}" stands off the lattice of fluid domain "${domain.id}"`,
-    );
-  return { column, row };
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        path,
+        value: node.position,
+        expected: "A node whose plan position is inside the fluid lattice",
+        reason: `Wet zone "${zone}" node "${node.id}" stands off the lattice of fluid domain "${domain.id}".`,
+        fix: "Place the node inside the domain or extend the lattice to cover it.",
+        location: { point: node.position },
+      }],
+    };
+  return { success: true, value: { column, row } };
 }

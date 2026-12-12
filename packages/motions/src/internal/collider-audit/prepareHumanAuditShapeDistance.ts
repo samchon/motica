@@ -14,7 +14,7 @@ import { ORIGIN } from "../reference-frames/ORIGIN";
  */
 export function prepareHumanAuditShapeDistance(
   shape: IAutoMoviePhysicalShape,
-): AutoMovieEnginePhysics.ISegmentDistance {
+): AutoMovieEnginePhysics.SegmentDistance {
   try {
     return AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(
       ORIGIN,

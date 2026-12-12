@@ -1,11 +1,9 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanStand,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { STAND_SECONDS } from "./STAND_SECONDS";
 import { prepareStand } from "./prepareStand";
 
@@ -22,8 +20,7 @@ import { prepareStand } from "./prepareStand";
 export function planStand(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStand.IParams>,
   side: AutoMovieHumanSide = "right",
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<ReturnType<typeof prepareStand>> {
   const duration: number = context.params.hold ?? STAND_SECONDS;
-  AutoMovieMotionHumanRefusal.Bound.above("hold", duration, 0, "s");
   return prepareStand(context, side)(duration);
 }

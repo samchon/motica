@@ -1,6 +1,5 @@
-import type { IAutoMovieMotionHumanTiming } from "@automovie/interface";
+import type { IAutoMovieMotionHumanTimingSavedExplicitSeconds } from "@automovie/interface";
 
-import { humanTimingSeconds } from "../humanTimingSeconds";
 import { STAGGER_REACTION } from "./STAGGER_REACTION";
 import { STAGGER_STEP_TIME } from "./STAGGER_STEP_TIME";
 import { STAGGER_TRANSFER } from "./STAGGER_TRANSFER";
@@ -11,10 +10,10 @@ import { STAGGER_TRANSFER } from "./STAGGER_TRANSFER";
  * weight shift and the forward swing at the threshold of balance recovery
  * (`REACTION`, `TRANSFER`, `STEP_TIME.forward`), 458 ms.
  */
-export const STAGGER_LANDING: IAutoMovieMotionHumanTiming.Span = {
+export const STAGGER_LANDING: IAutoMovieMotionHumanTimingSavedExplicitSeconds = {
   seconds:
-    humanTimingSeconds(STAGGER_REACTION) +
-    humanTimingSeconds(STAGGER_TRANSFER) +
+    STAGGER_REACTION.seconds +
+    STAGGER_TRANSFER.seconds +
     STAGGER_STEP_TIME.forward,
   source:
     "Cyr, Moglo and Smeesters 2005, ISB XXth Congress 401; Telonio, Cyr, Moglo and Smeesters 2005, ISB XXth Congress 430",

@@ -1,11 +1,12 @@
-import type { IAutoMovieMotionHumanForce } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult,  IAutoMovieMotionHumanForce } from "@automovie/interface";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /** The constant horizontal pull that breaks a base at a declared instant. */
 export function solveHumanForceBreakingLoad(
   props: IAutoMovieMotionHumanForce.IBreakingProps,
-): number {
+  filmTime?: number,
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const { mass, frequency, edge, duration: seconds } = props;
   const positive: readonly {
     axis: string;
@@ -19,7 +20,7 @@ export function solveHumanForceBreakingLoad(
   ];
   for (const { axis, value, unit } of positive)
     if (value <= 0)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "parameter",
         axis,
         value,
@@ -32,8 +33,6 @@ export function solveHumanForceBreakingLoad(
         },
         reason: `a pull breaks a base only with a positive ${axis}`,
         fix: `give a positive ${axis}`,
-      });
-  return (
-    (edge * mass * frequency * frequency) / Math.expm1(frequency * seconds)
-  );
+      }, filmTime);
+  return { success: true, value: (edge * mass * frequency * frequency) / Math.expm1(frequency * seconds) };
 }

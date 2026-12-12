@@ -13,6 +13,8 @@ export interface IAutoMoviePoseLayer {
   /**
    * Finite positive contribution weight; only the ratio between co-set layers
    * matters).
+   *
+   * @exclusiveMinimum 0
    */
   weight: number;
 

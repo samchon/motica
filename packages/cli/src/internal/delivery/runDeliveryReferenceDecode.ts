@@ -15,13 +15,14 @@ import { runDeliverySourceAudioDecode } from "./runDeliverySourceAudioDecode";
  * is exactly what produced the delivery: the first `-i` with the `-framerate`
  * before it is the picture, a second `-i` is the soundtrack, and the last `-t`
  * is the cut. Call it while the drawn frames still exist.
- * Parameter binary: The FFmpeg executable already resolved by the delivery host.
- * Parameter encoder: The argument vector the delivery encode ran with.
- * Parameter expected: The commissioned frame count and rational frame rate.
- * Parameter thresholds: The effective detector settings of the delivery audit.
- * Parameter run: The established FFmpeg process owner.
- * Returns: Reference evidence per medium: decoded, missing when the encoder had
- * no soundtrack, or uncovered with its reason.
+ *
+ * @param binary The FFmpeg executable already resolved by the delivery host.
+ * @param encoder The argument vector the delivery encode ran with.
+ * @param expected The commissioned frame count and rational frame rate.
+ * @param thresholds The effective detector settings of the delivery audit.
+ * @param run The established FFmpeg process owner.
+ * @returns Reference evidence per medium: decoded, missing when the encoder
+ *   had no soundtrack, or uncovered with its reason.
  */
 export async function runDeliveryReferenceDecode(
   binary: string,
@@ -30,9 +31,9 @@ export async function runDeliveryReferenceDecode(
   thresholds: IAutoMovieDeliveryContentAudit.IProps["thresholds"],
   run: typeof runFfmpeg = runFfmpeg,
 ): Promise<IRunDeliveryReferenceDecodeResult> {
-  const inputs = readEncoderInputs(encoder);
+  const inputs: IReadEncoderInputsResult | null = readEncoderInputs(encoder);
   if (inputs === null) {
-    const reason = "The delivery encoder arguments name no picture input";
+    const reason: string = "The delivery encoder arguments name no picture input";
     return {
       video: { success: false, type: "uncovered", reason },
       audio: { success: false, type: "uncovered", reason },
@@ -41,7 +42,7 @@ export async function runDeliveryReferenceDecode(
 
   let video: IAutoMovieDeliveryContentAudit.IStream;
   try {
-    const log = await run(
+    const log: string = await run(
       binary,
       planDeliveryDecode(inputs.picture, expected.frameRate, thresholds, [
         "-framerate",
@@ -83,14 +84,14 @@ export async function runDeliveryReferenceDecode(
 function readEncoderInputs(
   encoder: readonly string[],
 ): IReadEncoderInputsResult | null {
-  const first = encoder.indexOf("-i");
-  const rate = encoder.lastIndexOf("-framerate", first);
-  const picture = encoder[first + 1];
-  const frameRate = encoder[rate + 1];
+  const first: number = encoder.indexOf("-i");
+  const rate: number = encoder.lastIndexOf("-framerate", first);
+  const picture: string | undefined = encoder[first + 1];
+  const frameRate: string | undefined = encoder[rate + 1];
   if (first < 0 || rate < 0 || picture === undefined || frameRate === undefined)
     return null;
-  const second = encoder.indexOf("-i", first + 2);
-  const cut = encoder.lastIndexOf("-t");
+  const second: number = encoder.indexOf("-i", first + 2);
+  const cut: number = encoder.lastIndexOf("-t");
   return {
     picture,
     frameRate,

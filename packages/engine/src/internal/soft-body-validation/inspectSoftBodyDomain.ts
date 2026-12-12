@@ -3,7 +3,7 @@ import type {
   IAutoMovieSoftBodyDomain,
   IAutoMovieSoftCollider,
   IAutoMovieValidateSoftBodyDomain,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
@@ -49,7 +49,7 @@ import { validateSoftVector } from "./validateSoftVector";
 export function inspectSoftBodyDomain(
   props: IAutoMovieValidateSoftBodyDomain.IProps,
   readIndexed: (domain: IAutoMovieIndexedSoftCloth) => number,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const { domain }: typeof props = props;
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

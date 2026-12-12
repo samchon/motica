@@ -1,6 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanPropFlight,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
@@ -16,31 +17,37 @@ export function checkFlights(
   branch: Pick<AutoMovieMotionHumanPerformance, "flights">,
   prop: Pick<IAutoMovieMotionHumanProp, "subject">,
   join: number,
-): void {
-  function prefix(performance: Pick<AutoMovieMotionHumanPerformance, "flights">): unknown[] {
-    return performance
-      .flights(prop.subject)
-      .filter(
-        (flight: IAutoMovieMotionHumanPropFlight.IFlight): boolean =>
-          flight.launch < join,
+): IAutoMovieMotionError | undefined {
+  function prefix(
+    performance: Pick<AutoMovieMotionHumanPerformance, "flights">,
+  ): IAutoMovieResult<unknown[][], IAutoMovieMotionError, null> {
+    const value: unknown[][] = [];
+    for (const flight of performance.flights(prop.subject)) {
+      if (flight.launch >= join) continue;
+      if (
+        (flight.capturedAt ?? Infinity) >= join &&
+        (flight.end >= join || (flight.legs?.length ?? 0) > 0)
       )
-      .map((flight: IAutoMovieMotionHumanPropFlight.IFlight): unknown => {
-        if (
-          (flight.capturedAt ?? Infinity) >= join &&
-          (flight.end >= join || (flight.legs?.length ?? 0) > 0)
-        )
-          refuse(
-            `flight of ${prop.subject} must settle or be captured before the join`,
-          );
-        return [
-          flight.source.entry,
-          flight.launch,
-          flight.published,
-          flight.capturedAt,
-          flight.contact,
-        ];
-      });
+        return { success: false, value: null, errors: [refuse(
+          "flight", { subject: prop.subject, launch: flight.launch, end: flight.end, capturedAt: flight.capturedAt },
+          `flight of ${prop.subject} must settle or be captured before the join`,
+          "choose a join after the flight settles or passes into held custody", join,
+        )] };
+      value.push([
+        flight.source.entry,
+        flight.launch,
+        flight.published,
+        flight.capturedAt,
+        flight.contact,
+      ]);
+    }
+    return { success: true, value };
   }
-  if (!same(prefix(source), prefix(branch)))
-    refuse(`the replacement changed a retained flight of ${prop.subject}`);
+  const original = prefix(source);
+  if (!original.success) return original.errors[0];
+  const replacement = prefix(branch);
+  if (!replacement.success) return replacement.errors[0];
+  if (!same(original.value, replacement.value)) return refuse("suffix.flight", prop.subject,
+    `the replacement changed a retained flight of ${prop.subject}`,
+    "preserve the prop's original flight up to the join", join);
 }

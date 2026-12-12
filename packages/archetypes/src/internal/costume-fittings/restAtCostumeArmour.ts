@@ -5,6 +5,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IAssembleCostumeArmourWearer } from "./IAssembleCostumeArmourWearer";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { missingCostumeArmour } from "./missingCostumeArmour";
 
 /**
@@ -13,9 +14,10 @@ import { missingCostumeArmour } from "./missingCostumeArmour";
 export function restAtCostumeArmour(
   body: IAssembleCostumeArmourWearer,
   bone: AutoMovieHumanoidBone,
-): IAutoMovieVector3 {
+): AutoMovieArchetype.IAdmission<IAutoMovieVector3> {
   const at: IAutoMovieVector3 | undefined =
     body.rest[AutoMovieEngineBoneIndex[bone]];
-  if (at === undefined) throw missingCostumeArmour(bone);
-  return at;
+  return at === undefined
+    ? { success: false, value: null, errors: [missingCostumeArmour(bone)] }
+    : { success: true, value: at };
 }

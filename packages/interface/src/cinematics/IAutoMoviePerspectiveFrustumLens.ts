@@ -9,16 +9,28 @@ import type { IAutoMovieDeliveryCrop } from "./IAutoMovieDeliveryCrop";
  * Queries borrow this record synchronously without mutation or retention.
  */
 export interface IAutoMoviePerspectiveFrustumLens {
-  /** Positive finite near depth in camera metres, strictly below far. */
+  /**
+   * Positive finite near depth in camera metres, strictly below far.
+   *
+   * @exclusiveMinimum 0
+   */
   near: number;
 
   /** Finite far depth in camera metres, strictly above near. */
   far: number;
 
-  /** Positive finite tan(vertical field of view / 2), dimensionless. */
+  /**
+   * Positive finite tan(vertical field of view / 2), dimensionless.
+   *
+   * @exclusiveMinimum 0
+   */
   halfY: number;
 
-  /** Positive finite uncropped gate width divided by height. */
+  /**
+   * Positive finite uncropped gate width divided by height.
+   *
+   * @exclusiveMinimum 0
+   */
   aspect: number;
 
   /** Normalized top-left pixel-edge crop; omission uses the complete gate. */

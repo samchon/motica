@@ -16,7 +16,11 @@ export namespace IAutoMovieRecoveryChartRefinementClosure {
     /** Initial requested split before interface closure. */
     request: IInputRequest;
 
-    /** Positive safe ceiling on the complete refined leaf population. */
+    /**
+     * Positive safe ceiling on the complete refined leaf population.
+     *
+     * @exclusiveMinimum 0
+     */
     maxLeaves: number;
   }
 

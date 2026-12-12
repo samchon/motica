@@ -1,78 +1,84 @@
-import type { IAutoMovieAcousticRequest } from "@automovie/interface";
+import type { IAutoMovieAcousticRequest, IAutoMovieConstraintError } from "@automovie/interface";
 
 import { AutoMovieEngineAnalysisMaxSamples } from "../../analysis/AutoMovieEngineAnalysisMaxSamples";
-import { assertAnalysisTargets } from "../analysis-run/assertAnalysisTargets";
+import { collectAnalysisTargetFindings } from "../analysis-run/collectAnalysisTargetFindings";
 
-/*
- * Check headers, positive volume/surface areas, absorption fractions,
- * nonnegative transmission loss and source fields and receiver positions;
- * per-list ids are unique and receiver count is capped. Throws the first defect
- * without modifying inputs; nested typed shape is assumed and derived energy is
- * unchecked.
- *
- * Linear member/target scans use per-list id sets, released on return or throw;
- * no validation result persists across studies.
- */
-export function validateAcousticRequest(request: IAutoMovieAcousticRequest): void {
-  for (const [label, value] of [
-    ["subject", request.subject],
-    ["input revision", request.inputRevision],
+/** Locate invalid study fields before evaluating any acoustic measurements. */
+export function validateAcousticRequest(
+  request: IAutoMovieAcousticRequest,
+): IAutoMovieConstraintError[] {
+  const errors: IAutoMovieConstraintError[] = [];
+  function record(
+    kind: "type" | "range",
+    field: string,
+    value: unknown,
+    expected: string,
+    reason: string,
+    fix: string,
+  ): void {
+    errors.push({ domain: "constraint", kind, severity: "error",
+      path: `$input.request.${field}`, value, expected, reason, fix });
+  }
+  for (const [field, label] of [
+    ["subject", "subject"],
+    ["inputRevision", "input revision"],
   ] as const)
-    if (value.trim().length === 0)
-      throw new Error(`an acoustic study must state a non-blank ${label}`);
+    if (request[field].trim().length === 0)
+      record("type", field, request[field], `A nonblank ${label}`,
+        `an acoustic study must state a non-blank ${label}`,
+        `Supply the ${label} of the analyzed room.`);
   if (request.volume <= 0)
-    throw new Error(
+    record("range", "volume", request.volume, "A positive room volume in cubic metres",
       `a room volume must be above zero, but was ${request.volume}`,
-    );
+      "Use the volume enclosed by the room boundaries.");
   if (request.surfaces.length === 0)
-    throw new Error("an acoustic study needs at least one absorbing surface");
-  const surfaces: Set<string> = new Set<string>();
-  for (const surface of request.surfaces) {
-    if (surfaces.has(surface.id))
-      throw new Error(`acoustic surface "${surface.id}" is declared twice`);
-    surfaces.add(surface.id);
+    record("type", "surfaces", request.surfaces, "At least one enclosing surface",
+      "an acoustic study needs at least one absorbing surface",
+      "Declare the room surfaces and their absorption fractions.");
+  for (const [list, label] of [
+    ["surfaces", "surface"],
+    ["partitions", "partition"],
+    ["sources", "source"],
+    ["receivers", "receiver"],
+  ] as const) {
+    const seen: Set<string> = new Set();
+    for (const [index, member] of request[list].entries()) {
+      if (seen.has(member.id))
+        record("type", `${list}[${index}].id`, member.id, `A unique ${label} id`,
+          `acoustic ${label} "${member.id}" is declared twice`,
+          `Keep one declaration for each ${label} id.`);
+      seen.add(member.id);
+    }
+  }
+  for (const [index, surface] of request.surfaces.entries()) {
     if (surface.area <= 0)
-      throw new Error(
+      record("range", `surfaces[${index}].area`, surface.area, "A positive area in square metres",
         `acoustic surface "${surface.id}" area must be above zero, but was ${surface.area}`,
-      );
+        "Supply the area of the exposed surface.");
     if (surface.absorption < 0 || surface.absorption > 1)
-      throw new Error(
+      record("range", `surfaces[${index}].absorption`, surface.absorption, "An absorption fraction within [0, 1]",
         `acoustic surface "${surface.id}" absorption must be a fraction within [0, 1], but was ${surface.absorption}`,
-      );
+        "Supply the fraction of incident energy the surface absorbs.");
   }
-  const partitions: Set<string> = new Set<string>();
-  for (const partition of request.partitions) {
-    if (partitions.has(partition.id))
-      throw new Error(`acoustic partition "${partition.id}" is declared twice`);
-    partitions.add(partition.id);
+  for (const [index, partition] of request.partitions.entries()) {
     if (partition.area <= 0)
-      throw new Error(
+      record("range", `partitions[${index}].area`, partition.area, "A positive area in square metres",
         `acoustic partition "${partition.id}" area must be above zero, but was ${partition.area}`,
-      );
+        "Supply the area of the enclosing partition.");
     if (partition.transmissionLoss < 0)
-      throw new Error(
-        `acoustic partition "${partition.id}" transmission loss must be at or above zero, because a partition cannot transmit more energy than reaches it, but was ${partition.transmissionLoss}`,
-      );
+      record("range", `partitions[${index}].transmissionLoss`, partition.transmissionLoss, "A nonnegative loss in decibels",
+        `acoustic partition "${partition.id}" transmission loss must be at or above zero, but was ${partition.transmissionLoss}`,
+        "Use the loss of a partition that transmits no more energy than reaches it.");
   }
-  const sources: Set<string> = new Set<string>();
-  for (const source of request.sources) {
-    if (sources.has(source.id))
-      throw new Error(`acoustic source "${source.id}" is declared twice`);
-    sources.add(source.id);
+  for (const [index, source] of request.sources.entries())
     if (source.directivity <= 0)
-      throw new Error(
+      record("range", `sources[${index}].directivity`, source.directivity, "A positive directivity factor",
         `acoustic source "${source.id}" directivity must be above zero, but was ${source.directivity}`,
-      );
-  }
+        "Supply the positive directivity factor of the emitter.");
   if (request.receivers.length > AutoMovieEngineAnalysisMaxSamples)
-    throw new Error(
+    record("range", "receivers", request.receivers.length, `At most ${AutoMovieEngineAnalysisMaxSamples} receivers`,
       `an acoustic study carries one sample per receiver and may not exceed ${AutoMovieEngineAnalysisMaxSamples}, but had ${request.receivers.length}`,
-    );
-  const receivers: Set<string> = new Set<string>();
-  for (const receiver of request.receivers) {
-    if (receivers.has(receiver.id))
-      throw new Error(`acoustic receiver "${receiver.id}" is declared twice`);
-    receivers.add(receiver.id);
-  }
-  assertAnalysisTargets(request.targets);
+      "Use fewer receivers or split the request into spatial studies.");
+  errors.push(...collectAnalysisTargetFindings(request.targets, "$input.request.targets"));
+  return errors;
 }

@@ -8,6 +8,7 @@ import type {
   AutoMovieMotionHumanHandAxis,
 } from "./AutoMovieMotionHumanHandAxis";
 import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
+import type { IAutoMovieMotionFrameTargetOffset } from "./IAutoMovieMotionFrameTargetOffset";
 import type {
   IAutoMovieMotionFrameTargetSite,
 } from "./IAutoMovieMotionFrameTargetSite";
@@ -49,6 +50,26 @@ import type { IAutoMovieMotionHumanTypeText } from "./IAutoMovieMotionHumanTypeT
  * Hand shapes, contact goals and surface frames.
  */
 export namespace IAutoMovieMotionHumanHand {
+  /** Open-palm placement on the material of a named prop affordance. */
+  export interface IPalmSupport {
+    /** A prop and its declared flat surface, round handle or round bar. */
+    target: IAutoMovieMotionFrameTargetSite & { entity: string };
+
+    /** The unit outward normal the hand bears against, in world axes. */
+    normal: IAutoMovieVector3;
+  }
+
+  /** A named material face and its width for an aimed palm placement. */
+  export interface IPalmSupportFace {
+    /** A frame on the prop's material whose +Y is the outward normal. */
+    target:
+      | IAutoMovieMotionFrameTargetSite
+      | IAutoMovieMotionFrameTargetOffset<IAutoMovieMotionFrameTargetSite>;
+
+    /** The width of the contact across the direction of aim, in metres. */
+    width: number;
+  }
+
   /**
    * A named hand shape held over a window.
    *
@@ -283,7 +304,11 @@ export namespace IAutoMovieMotionHumanHand {
      * key, so the tip travels along -Y.
      */
     target: IAutoMovieMotionFrameTarget;
-    /** How far the tip goes down, metres, positive. */
+    /**
+     * How far the tip goes down, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     travel: number;
   }
 
@@ -435,7 +460,10 @@ export namespace IAutoMovieMotionHumanHand {
    * A digit tip or pad, defined by the body's corresponding region.
    *
    * In a pose projection the region's declared bone carries its point and
-   * normal. The hand bone carries the palm normal as the digit's forward.
+   * normal. The hand bone carries the digit's forward, the palm direction
+   * across that normal: the palm normal for a tip, which faces along its
+   * digit, and the palm's forward along the fingers for a pad, which faces
+   * the palm's way.
    */
   export type DigitSurface =
     | "thumbTip"
@@ -721,7 +749,12 @@ export namespace IAutoMovieMotionHumanHand {
     /** The second the digits start opening, since the action's start. */
     start: number;
 
-    /** The share of the way from `from` to the closure at which they peak, 0 to 1. */
+    /**
+     * The share of the way from `from` to the closure at which they peak, 0 to 1.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     peakRatio: number;
 
     /** The open digits' angles, clinical degrees by bone. */
@@ -907,7 +940,13 @@ export namespace IAutoMovieMotionHumanHand {
 
   /** One note of a voiced passage. */
   export interface IVoiceNote {
-    /** Its MIDI note number, 0 to 127; 60 is middle C. */
+    /**
+     * Its MIDI note number, 0 to 127; 60 is middle C.
+     *
+     * @minimum 0
+     * @maximum 127
+     * @multipleOf 1
+     */
     pitch: number;
 
     /** Its onset, seconds since the passage starts, 0 or more. */

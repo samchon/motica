@@ -5,9 +5,11 @@ import type {
   IAutoMoviePhysicalImpulseEvent,
   IAutoMoviePhysicalOwnershipEvent,
   IAutoMoviePhysicalPlayback,
+  IAutoMoviePhysicalPlaybackError,
   IAutoMoviePhysicalRecoveryState,
   IAutoMoviePhysicalSupportWrench,
   IAutoMoviePhysicsCache,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { ReadPhysicalPlaybackSegment } from "../internal/physical-playback/ReadPhysicalPlaybackSegment";
@@ -33,12 +35,12 @@ export class AutoMovieEnginePhysicalPlayback {
    * Refuse inconsistent causal metadata even when an archive has a valid
    * integrity trailer: budgets, references, clocks, orderings, unit normals and
    * allocation residuals. Contact episodes must fit the archive's film duration
-   * and name known segments or the floor. Invalid metadata throws.
+   * and name known segments or the floor.
    */
   public static admitMetadata(
     header: IAutoMoviePhysicalPlayback.IHeader,
-  ): void {
-    admitPhysicalPlaybackMetadata(header);
+  ): IAutoMovieResult<null, IAutoMoviePhysicalPlaybackError> {
+    return admitPhysicalPlaybackMetadata(header);
   }
 
   /*
@@ -138,7 +140,7 @@ export class AutoMovieEnginePhysicalPlayback {
   public static async encode(
     cache: IAutoMoviePhysicsCache,
     maximumBytes: number,
-  ): Promise<Uint8Array<ArrayBuffer>> {
+  ): Promise<IAutoMovieResult<Uint8Array<ArrayBuffer>, IAutoMoviePhysicalPlaybackError, null>> {
     return encodePhysicalPlayback(cache, maximumBytes);
   }
 
@@ -146,26 +148,29 @@ export class AutoMovieEnginePhysicalPlayback {
    * Load an archive against the expected identity of the current sampled input.
    *
    * The decoder copies source bytes before its asynchronous integrity check.
-   * Positive safe-integer byte/frame/segment budgets bound admission. Invalid
-   * format, identity, record data or causal metadata reject the promise; no
-   * solver is initialized and no partially admitted reader is returned.
+   * Positive safe-integer byte, frame and segment budgets bound admission.
+   * Rejected archives return findings and no playback reader.
    */
   public static async decode(
     source: Uint8Array,
     expectedIdentity: string,
     budget: AutoMovieEnginePhysicalPlayback.IDecodeBudget,
-  ): Promise<IAutoMoviePhysicalPlayback> {
-    const decoded: Awaited<IAutoMovieDecodePhysicalPlayback.IResult> =
+  ): Promise<IAutoMovieResult<IAutoMoviePhysicalPlayback, IAutoMoviePhysicalPlaybackError, null>> {
+    const decoded: Awaited<ReturnType<typeof AutoMovieEnginePhysicalPlayback.decodeResult>> =
       await AutoMovieEnginePhysicalPlayback.decodeResult(
         source,
         expectedIdentity,
         budget,
       );
-    return new AutoMovieEnginePhysicalPlayback(
-      decoded.bytes,
-      decoded.header,
-      decoded.offset,
-    );
+    if (!decoded.success) return decoded;
+    return {
+      ...decoded,
+      value: new AutoMovieEnginePhysicalPlayback(
+        decoded.value.bytes,
+        decoded.value.header,
+        decoded.value.offset,
+      ),
+    };
   }
 
   /** Decode admitted archive metadata without constructing a playback reader. */
@@ -173,7 +178,7 @@ export class AutoMovieEnginePhysicalPlayback {
     source: Uint8Array,
     expectedIdentity: string,
     budget: IAutoMovieDecodePhysicalPlayback.IBudget,
-  ): Promise<IAutoMovieDecodePhysicalPlayback.IResult> {
+  ): Promise<IAutoMovieResult<IAutoMovieDecodePhysicalPlayback.IDecoded, IAutoMoviePhysicalPlaybackError, null>> {
     return decodePhysicalPlayback(source, expectedIdentity, budget);
   }
 
@@ -197,16 +202,32 @@ export class AutoMovieEnginePhysicalPlayback {
 export namespace AutoMovieEnginePhysicalPlayback {
   /** The `budget` argument of `AutoMovieEnginePhysicalPlayback.decode`. */
   export interface IDecodeBudget {
-    /** The most archive bytes admitted; a positive safe integer. */
+    /**
+     * The most archive bytes admitted; a positive safe integer.
+     *
+     * @minimum 1
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maximumBytes: number;
 
     /**
      * The most cached frames admitted, counting both ends of the duration; a
      * positive safe integer.
+     *
+     * @minimum 1
+     * @type int64
+     * @maximum 9007199254740991
      */
     maximumFrames: number;
 
-    /** The most cached segments admitted; a positive safe integer. */
+    /**
+     * The most cached segments admitted; a positive safe integer.
+     *
+     * @minimum 1
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maximumSegments: number;
   }
 }

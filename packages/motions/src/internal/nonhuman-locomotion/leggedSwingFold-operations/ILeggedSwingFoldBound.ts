@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieAngleRange, IAutoMovieVector3 } from "@automovie/interface";
 
 /**
  * A swing key's carpus or hock fold: the bent link turned to that key's share of
@@ -18,4 +18,10 @@ export interface ILeggedSwingFoldBound {
 
   /** The fold's sign along that axis. */
   direction: 1 | -1;
+
+  /**
+   * The folded joint's clinical flexion range in degrees, which holds zero
+   * and caps the fold; null when its limit declares no flexion range.
+   */
+  range: IAutoMovieAngleRange | null;
 }

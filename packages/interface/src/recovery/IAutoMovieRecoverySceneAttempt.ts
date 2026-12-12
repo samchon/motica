@@ -2,6 +2,7 @@ import type {
   IAutoMovieRecoveryMapJointFit,
   IAutoMovieRecoveryMapResection,
 } from "..";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
 
 /**
  * Ledger entry for one charged registration transaction against an accepted
@@ -30,6 +31,8 @@ export interface IAutoMovieRecoverySceneAttempt {
 
   /** Available stage-specific reasons retained for the attempt. */
   reasons: string[];
+  /** Structured findings that refused the detached checkpoint. */
+  errors?: readonly IAutoMovieRecoveryError[];
 
   /** Completed resection report, or null if that stage did not return. */
   resection: IAutoMovieRecoveryMapResection | null;

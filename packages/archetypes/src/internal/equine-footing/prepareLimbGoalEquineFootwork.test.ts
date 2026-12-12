@@ -5,6 +5,7 @@ import type { IAutoMovieTransform } from "@automovie/interface";
 import type { IQuadrupedRidePoseGoal } from "../quadruped-placement/IQuadrupedRidePoseGoal";
 import type { IEquineFootworkPlan } from "./IEquineFootworkPlan";
 import { prepareLimbGoalEquineFootwork } from "./prepareLimbGoalEquineFootwork";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("prepareLimbGoalEquineFootwork", (): void => {
   const identity: IAutoMovieTransform = {
@@ -26,8 +27,8 @@ describe("prepareLimbGoalEquineFootwork", (): void => {
   test("passes a fore and hind goal through unchanged when no technique window is active", (): void => {
     const fore = prepareLimbGoalEquineFootwork(emptyPlan, true, { x: 0.2, y: 0, z: 0.5 }, { x: 0.2, y: 1.0, z: 0.5 }, undefined);
     const hind = prepareLimbGoalEquineFootwork(emptyPlan, false, { x: 0.2, y: 0, z: -0.5 }, { x: 0.2, y: 1.1, z: -0.5 }, undefined);
-    assert.deepEqual(fore(1, baseGoal, identity), baseGoal);
-    assert.deepEqual(hind(1, baseGoal, identity), baseGoal);
+    assert.deepEqual(requireArchetypeFixture(fore(1, baseGoal, identity)), baseGoal);
+    assert.deepEqual(requireArchetypeFixture(hind(1, baseGoal, identity)), baseGoal);
   });
 
   test("applies an arena slide only to hind limbs during the slide interval", (): void => {
@@ -37,8 +38,8 @@ describe("prepareLimbGoalEquineFootwork", (): void => {
     };
     const fore = prepareLimbGoalEquineFootwork(slidingPlan, true, { x: 0.2, y: 0, z: 0.5 }, { x: 0.2, y: 1.0, z: 0.5 }, undefined);
     const hind = prepareLimbGoalEquineFootwork(slidingPlan, false, { x: 0.2, y: 0, z: -0.5 }, { x: 0.2, y: 1.1, z: -0.5 }, undefined);
-    assert.deepEqual(fore(4, baseGoal, identity), baseGoal);
-    const slid = hind(4, baseGoal, identity);
+    assert.deepEqual(requireArchetypeFixture(fore(4, baseGoal, identity)), baseGoal);
+    const slid = requireArchetypeFixture(hind(4, baseGoal, identity));
     // At contact the hind plants on the floor (lift = 0, fold = 0) at neutral.z + slide.advance.
     assert.equal(slid.lift, 0);
     assert.equal(slid.fold, 0);

@@ -3,28 +3,33 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRelayBaton } from "../../sport/AutoMovieArchetypeRelayBaton";
 import { RELAY_BATON_BANDS } from "./RELAY_BATON_BANDS";
 import { RELAY_BATON_UNITS } from "./RELAY_BATON_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A relay baton: a smooth hollow tube of round section. */
 export function createRelayBatonArchetype(
   params: AutoMovieArchetypeRelayBaton.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRelayBaton.Affordance,
   AutoMovieArchetypeRelayBaton.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeRelayBaton.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeRelayBaton.Dimension>(
       "relayBaton",
       RELAY_BATON_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeRelayBaton.Dimension, number> =
     draw.dimensions(RELAY_BATON_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeRelayBaton.Affordance,
     AutoMovieArchetypeRelayBaton.Dimension
@@ -77,5 +82,5 @@ export function createRelayBatonArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

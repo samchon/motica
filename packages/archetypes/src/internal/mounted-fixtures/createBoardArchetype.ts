@@ -4,6 +4,7 @@ import type { AutoMovieArchetypeBoard } from "../../architecture/AutoMovieArchet
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { BOARD_BANDS } from "./BOARD_BANDS";
 import { BOARD_ESTIMATES as ESTIMATES } from "./BOARD_ESTIMATES";
@@ -11,23 +12,29 @@ import { BOARD_NAMES as NAMES } from "./BOARD_NAMES";
 import { BOARD_SIZES } from "./BOARD_SIZES";
 import { BOARD_UNITS } from "./BOARD_UNITS";
 import type { IBoardSize } from "./IBoardSize";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A wall board: a whiteboard, a blackboard or a cork notice board. */
 export function createBoardArchetype(
   params: AutoMovieArchetypeBoard.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBoard.Affordance,
   AutoMovieArchetypeBoard.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoard.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoard.Dimension>(
       "board",
       BOARD_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeBoard.Kind = params.kind;
+  if (!Object.hasOwn(BOARD_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, BOARD_BANDS);
   const size: IBoardSize = draw.model<AutoMovieArchetypeBoard.Size>(
     "size",
     params.size,
@@ -40,6 +47,7 @@ export function createBoardArchetype(
     ),
     ...size.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeBoard.Affordance,
     AutoMovieArchetypeBoard.Dimension
@@ -101,5 +109,5 @@ export function createBoardArchetype(
       length: width,
     });
   }
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

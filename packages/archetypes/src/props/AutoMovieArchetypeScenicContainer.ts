@@ -23,16 +23,14 @@ export namespace AutoMovieArchetypeScenicContainer {
    *   form's bands. The default ID is `scenicContainer`.
    * @param seed Numeric seed for omitted values. Omission uses the midpoint of
    *   each selected measurement band.
-   * @returns The named shape with its supported lid `top` or open floor
-   *   `inside`. The saved cargo pod exposes its cap `top`. The named CargoPod
+   * @returns The admitted model or independent authored input findings.`inside`. The saved cargo pod exposes its cap `top`. The named CargoPod
    *   factory also supplies a bottom mounting socket.
-   * @throws {AutoMovieArchetypeRefusal} If the kind or fixed value is
-   *   inadmissible.
+
    */
   export function create(
     params: AutoMovieArchetypeScenicContainer.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeScenicContainer.Affordance,
     AutoMovieArchetypeScenicContainer.Dimension
   > {

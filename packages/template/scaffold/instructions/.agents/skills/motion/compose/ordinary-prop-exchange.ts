@@ -197,9 +197,11 @@ export function exchangeFilm(
   return { durationSeconds: duration, fps, create: () => mount(prepare()) };
 }
 
-/** Refuse an independent setup without preparing the exchange again. */
-export function prepareIndependentSetup(body: IAutoMovieMotionHumanBody): void {
-  new AutoMovieMotionHumanPerformance({
+/** Return the independent setup's refusal without preparing the exchange again. */
+export function prepareIndependentSetup(
+  body: IAutoMovieMotionHumanBody,
+): ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> {
+  return AutoMovieMotionHumanPerformance.prepare({
     seed: "independent-setup",
     performers: [{
       subject: "extra",

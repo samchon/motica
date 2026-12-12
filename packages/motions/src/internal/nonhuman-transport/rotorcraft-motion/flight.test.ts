@@ -51,9 +51,10 @@ describe("entity rotorcraft flight", () => {
       },
     };
     const prepared = AutoMovieEngineMotionRotorcraft.prepare(props.course);
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]?.fix);
     const flight = rotorcraftFlight(props);
-    if (!flight.success) throw new Error(flight.fix);
+    if (!flight.success) throw new Error(flight.errors[0]?.fix);
+    assert.ok(prepared.value !== null && flight.value !== null);
     const plan = flight.value;
     equals(
       "hover cue names",
@@ -102,7 +103,8 @@ describe("entity rotorcraft flight", () => {
         ],
       },
     });
-    if (!rising.success) throw new Error(rising.fix);
+    if (!rising.success) throw new Error(rising.errors[0]?.fix);
+    assert.ok(rising.value !== null);
     const middle = rising.value.instants[1];
     predicate(
       "an intermediate local waypoint cues its film-time root pose",
@@ -125,8 +127,11 @@ describe("entity rotorcraft flight", () => {
     predicate(
       "the engine's waypoint diagnostic reaches the caller",
       !moved.success &&
-        moved.type === "waypoints" &&
-        moved.axis === "waypoints[1].position",
+        moved.errors[0]?.cause === "waypoints" &&
+        moved.errors[0].axis === "waypoints[1].position" &&
+        moved.errors[0].location?.filmTime === 14 &&
+        vclose(moved.errors[0].location.point!, { ...position, z: 5 }) &&
+        moved.value !== null && vclose(moved.value.pose(14).root.position, position),
     );
   });
 

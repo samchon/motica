@@ -6,6 +6,10 @@ export interface IAutoMovieMotionHumanHandVoiceKeys {
   /** The instrument's subject; each key is the site `key<MIDI number>`. */
   prop: string;
 
-  /** How far a key goes down, metres, positive. */
+  /**
+   * How far a key goes down, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   travel: number;
 }

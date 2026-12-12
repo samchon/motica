@@ -1,9 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IFloorEntryStart } from "./IFloorEntryStart";
+import { prepareStandKeys } from "../foot-support/prepareStandKeys";
+import { STAND_SETTLE } from "../locomotion/STAND_SETTLE";
 import { isStanding } from "./prepare-floor-entry-reference/isStanding";
 import { referenceFrom } from "./prepare-floor-entry-reference/referenceFrom";
 import { readFloorEntryPosture } from "./readFloorEntryPosture";
@@ -15,18 +19,21 @@ import { readFloorEntryPosture } from "./readFloorEntryPosture";
  * Parameter context: The action's context.
  * Parameter action: The law's name, for the refusal.
  * Parameter over: What the stance off the feet stands over.
- * Parameter stood: The stance a standing entry stands in.
  * Returns: The start.
  * `base` for a base the law has no way down from
  * (`standing`).
  */
 export function prepareFloorEntryReference(
-  context: Pick<IAutoMovieMotionHumanActionContext, "body" | "entry">,
+  context: IAutoMovieMotionHumanActionContext,
   action: string,
   over: "hips" | "feet",
-  stood: () => IAutoMovieMotionHumanPosture,
-): IFloorEntryStart {
-  if (isStanding(context, action)) return { standing: stood(), entered: null };
+): IAutoMovieResult<IFloorEntryStart, IAutoMovieMotionError, null> {
+  const base: ReturnType<typeof isStanding> = isStanding(context, action);
+  if (!base.success) return base;
+  if (base.value) {
+    const key: ReturnType<typeof prepareStandKeys> = prepareStandKeys(context, STAND_SETTLE);
+    return key.success ? { ...key, value: { standing: key.value.entry(), entered: null } } : key;
+  }
   const entered: IAutoMovieMotionHumanPosture = readFloorEntryPosture(context);
-  return { standing: referenceFrom(context, over, entered), entered };
+  return { success: true, value: { standing: referenceFrom(context, over, entered), entered } };
 }

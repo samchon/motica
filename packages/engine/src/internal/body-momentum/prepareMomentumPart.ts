@@ -10,7 +10,7 @@ import { preparePosedSegmentBone } from "../center-of-mass/preparePosedSegmentBo
 import { prepareResolveCenterOfMassPoint } from "../center-of-mass/prepareResolveCenterOfMassPoint";
 import { multiply } from "../rotation/quaternion";
 import { BONE_INDEX } from "../skeleton-bones/BONE_INDEX";
-import type { IMomentumPart } from "./IMomentumPart";
+import type { MomentumPart } from "./MomentumPart";
 
 /*
  * Prepare to pose one admitted model segment for both the parts-only and combined
@@ -19,7 +19,7 @@ import type { IMomentumPart } from "./IMomentumPart";
  */
 export function prepareMomentumPart(
   segment: IAutoMovieResolveCenterOfMass.ISegment,
-): IMomentumPart {
+): MomentumPart {
   const posed: (bones: IAutoMovieResolvedBones) => IAutoMovieResolvedBone =
     preparePosedSegmentBone(segment, BONE_INDEX[segment.bone]);
   const point: (bone: IAutoMovieResolvedBone) => IAutoMovieVector3 =

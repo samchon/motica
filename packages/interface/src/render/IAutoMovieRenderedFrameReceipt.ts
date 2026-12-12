@@ -8,9 +8,9 @@
 export interface IAutoMovieRenderedFrameReceipt {
   /** Zero-based output frame ordinal, in capture and encoding order. */
   index: number;
-  /** Subject-local sample second, index divided by the subject frame rate. */
+  /** Sample second on the subject's source clock. */
   seconds: number;
-  /** Host path of the PNG whose write completed before this receipt was added. */
+  /** Destination of the frame's bytes, or the preview clip's path for streamed previews. */
   file: string;
   /**
    * HashAutoMovieRasterImage digest of decoded raster dimensions and RGBA

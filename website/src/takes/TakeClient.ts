@@ -1,7 +1,7 @@
 import type {
   IPlaygroundComposition,
-  IPlaygroundVerdicts,
   ITakeResponse,
+  IVerdictsReady,
 } from "@automovie/gallery";
 import { createCostCache } from "./internal/cost-cache/createCostCache";
 import type { ITakeClient } from "./internal/take-client/ITakeClient";
@@ -15,7 +15,7 @@ import type { ITakeResult } from "./structures/ITakeResult";
  *
  * Requests wait in one queue and run on workers made on demand. Callers share
  * pending work and reuse recent completed takes and refusals, up to 32 MiB of
- * packed track buffers and 64 results. A queued take leaves the queue when its
+ * motion data and 64 results. A queued take leaves the queue when its
  * last waiter leaves, so scrolling past a gallery does not hold the views the
  * visitor stops at.
  */
@@ -23,7 +23,7 @@ export namespace TakeClient {
   /** What computing a composition gives. */
   export type Result = ITakeResult;
 
-  /** Packed track bytes the page retains across recent results. */
+  /** Motion data bytes the page retains across recent results. */
   const MAX_RETAINED_BYTES: number = 32 * 1024 * 1024;
 
   /** Recent results the page retains, whatever their bytes. */
@@ -64,6 +64,7 @@ export namespace TakeClient {
    * @param fps Frames a second of its track.
    * @param signal Aborted when the caller stops waiting. A take a worker
    *   already started still runs and can be reused.
+   * @param preview Whether to request a failed performance's drawable value.
    * @returns The take or the packages' refusal.
    * @throws {DOMException} An `AbortError` when `signal` aborts first.
    * @throws {Error} When the worker fails outside the packages' refusals.
@@ -73,8 +74,9 @@ export namespace TakeClient {
     composition: IPlaygroundComposition,
     fps: number,
     signal?: AbortSignal,
+    preview?: boolean,
   ): Promise<Result> {
-    return client.take(key, composition, fps, signal);
+    return client.take(key, composition, fps, signal, preview);
   }
 
   /**
@@ -83,14 +85,13 @@ export namespace TakeClient {
    *
    * @param key The composition's identity, as `take` was given it.
    * @param composition The composition.
-   * @returns The report.
-   * @throws {Error} When the packages refuse the composition or the worker
-   *   fails.
+   * @returns The report and the packages' findings, including any partial report.
+   * @throws {Error} When the worker fails or answers with an unexpected message.
    */
   export function verdicts(
     key: string,
     composition: IPlaygroundComposition,
-  ): Promise<IPlaygroundVerdicts> {
+  ): Promise<IVerdictsReady["verdicts"]> {
     return client.verdicts(key, composition);
   }
 }

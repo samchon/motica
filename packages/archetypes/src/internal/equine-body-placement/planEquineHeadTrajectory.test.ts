@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import type { EquineHeadTrajectoryTurnReader } from "./EquineHeadTrajectoryTurnReader";
 import type { IEquineHeadReachBars } from "./IEquineHeadReachBars";
 import type { IEquineHeadReachTurn } from "./IEquineHeadReachTurn";
@@ -41,7 +43,7 @@ describe("planEquineHeadTrajectory", (): void => {
       [{ kind: "bar", id: "far", from: { x: 3, y: 0, z: -1 }, to: { x: 3, y: 0, z: 1 }, radius: 0.1 }],
     ];
     for (const obstacles of lists) {
-      const path: EquineHeadTrajectoryTurnReader = planEquineHeadTrajectory(BARS, RADII, START, GOAL, obstacles);
+      const path: EquineHeadTrajectoryTurnReader = requireArchetypeFixture(planEquineHeadTrajectory(BARS, RADII, START, GOAL, obstacles, "horse"));
       for (const share of [0, 0.3, 0.5, 1]) assert.ok(same(path, direct, share));
     }
   });
@@ -53,7 +55,7 @@ describe("planEquineHeadTrajectory", (): void => {
     ];
     const clearance = prepareClearanceEquineHeadTrajectory(BARS, RADII, obstacles.map(prepareObstacleEquineHeadTrajectory));
     assert.ok(clearance(direct).gap < 0);
-    const path: EquineHeadTrajectoryTurnReader = planEquineHeadTrajectory(BARS, RADII, START, GOAL, obstacles);
+    const path: EquineHeadTrajectoryTurnReader = requireArchetypeFixture(planEquineHeadTrajectory(BARS, RADII, START, GOAL, obstacles, "horse"));
     assert.ok(clearance(path).gap >= 0);
     assert.ok(same(path, direct, 0) && same(path, direct, 1));
     assert.ok(!same(path, direct, 0.5));
@@ -61,9 +63,9 @@ describe("planEquineHeadTrajectory", (): void => {
 
   test("refuses when no dip clears", (): void => {
     // A rail through the neck's root blocks every candidate.
-    assert.throws(
-      () => planEquineHeadTrajectory(BARS, RADII, START, GOAL, [{ kind: "bar", id: "beam", from: { x: -2, y: 1, z: 0 }, to: { x: 2, y: 1, z: 0 }, radius: 0.05 }]),
-      RangeError,
+    assertArchetypeRefused(
+      planEquineHeadTrajectory(BARS, RADII, START, GOAL, [{ kind: "bar", id: "beam", from: { x: -2, y: 1, z: 0 }, to: { x: 2, y: 1, z: 0 }, radius: 0.05 }], "horse"),
+      { kind: "articulation", axis: "target" },
     );
   });
 });

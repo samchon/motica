@@ -1,0 +1,453 @@
+# campaign-only (remove before merging PR #5016, tracked in #5033): scaffold-cli's startup
+# measurement for #5019. It times the CLI installed from
+# packed packages at the merge base with master and at head, cold and warm, and
+# requires head's --version, --help and create to load no engine module, and
+# --version and --help no yaml (#5019).
+# It requires each published ES entry to export its CommonJS build's names
+# (#5069). In a production generated from head's packed packages it times
+# the dev preview page and counts the engine and interface builds
+# its test loads (#5026). It then runs the commands no other job runs: a
+# workspace's `create --workspace`, `add` and member build, and the
+# production's `inspect` and `check --json`.
+name: campaign-cli-startup
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A run completes; only the newest pending push waits behind it.
+  cancel-in-progress: false
+
+jobs:
+  cli-startup:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.head_ref == 'campaign/performance' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22.x
+      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+      - run: mkdir -p "$RUNNER_TEMP/cli-startup"
+
+      # Head builds every package, since the production installs them packed;
+      # the base builds the CLI and the template with their workspace deps.
+      - name: Build head
+        id: head
+        run: pnpm install && pnpm run build
+      - name: Build the merge base
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "$(git merge-base origin/master HEAD)"
+          cd "$RUNNER_TEMP/base"
+          pnpm install
+          pnpm --filter "automovie..." --filter "@automovie/template..." run build
+
+      # Each side runs the CLI as a user's install does: the CLI and its
+      # workspace dependencies packed and installed in an empty project. A
+      # workspace package resolves through its source `main`, since
+      # `publishConfig` applies only on pack, and Node cannot run that source.
+      - name: Install each side's packed CLI
+        id: install-cli
+        run: |
+          for side in base head; do
+            root="$GITHUB_WORKSPACE"
+            [ "$side" = base ] && root="$RUNNER_TEMP/base"
+            tarballs="$RUNNER_TEMP/cli-$side/tarballs"
+            project="$RUNNER_TEMP/cli-$side/project"
+            mkdir -p "$tarballs" "$project"
+            overrides="overrides:"
+            closure="$(node -e '
+              const fs = require("node:fs");
+              const path = require("node:path");
+              const packages = path.join(process.argv[1], "packages");
+              const directories = new Map();
+              for (const name of fs.readdirSync(packages)) {
+                const manifest = path.join(packages, name, "package.json");
+                if (fs.existsSync(manifest))
+                  directories.set(require(manifest).name, path.dirname(manifest));
+              }
+              const seen = new Set();
+              const stack = ["automovie"];
+              while (stack.length !== 0) {
+                const name = stack.pop();
+                if (seen.has(name)) continue;
+                seen.add(name);
+                const manifest = path.join(directories.get(name), "package.json");
+                for (const [dependency, range] of Object.entries(require(manifest).dependencies ?? {}))
+                  if (range.startsWith("workspace:")) stack.push(dependency);
+              }
+              for (const name of seen) console.log(directories.get(name));
+            ' "$root")"
+            for directory in $closure; do
+              name="$(node -p "require(process.argv[1]).name" "$directory/package.json")"
+              archive="$tarballs/$(echo "$name" | sed 's#^@##; s#/#-#').tgz"
+              (cd "$directory" && pnpm pack --silent --out "$archive")
+              overrides+=$'\n'"  \"$name\": \"file:$archive\""
+            done
+            printf '{ "private": true, "dependencies": { "automovie": "file:%s" } }\n' \
+              "$tarballs/automovie.tgz" > "$project/package.json"
+            printf '%s\n' "$overrides" > "$project/pnpm-workspace.yaml"
+            (cd "$project" && pnpm install --no-frozen-lockfile)
+          done
+
+      # Each command runs 10 times with a fresh NODE_COMPILE_CACHE (cold) and
+      # 10 times sharing one a first untimed run filled (warm).
+      - name: Time the CLI commands
+        run: |
+          node - <<'EOF' | tee "$RUNNER_TEMP/cli-startup/commands.md"
+          const { spawnSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const temp = process.env.RUNNER_TEMP;
+          const sides = ["base", "head"].map((side) => [
+            side,
+            path.join(temp, `cli-${side}`, "project", "node_modules", "automovie"),
+          ]);
+          const commands = [["--version"], ["--help"], ["create"]];
+          const fresh = (prefix) => fs.mkdtempSync(path.join(temp, prefix));
+          console.log("| command | cache | side | median ms | p90 ms |");
+          console.log("| --- | --- | --- | ---: | ---: |");
+          for (const command of commands)
+            for (const mode of ["cold", "warm"])
+              for (const [side, root] of sides) {
+                const bin = path.join(root, "lib", "bin.js");
+                const shared = fresh("cache-");
+                const run = (cache) => {
+                  const args =
+                    command[0] === "create"
+                      ? ["create", path.join(fresh("create-"), "p")]
+                      : command;
+                  const start = process.hrtime.bigint();
+                  const result = spawnSync(process.execPath, [bin, ...args], {
+                    env: { ...process.env, NODE_COMPILE_CACHE: cache },
+                    stdio: ["ignore", "ignore", "inherit"],
+                  });
+                  if (result.status !== 0)
+                    throw new Error(`${side} ${args.join(" ")} exited ${result.status}`);
+                  return Number(process.hrtime.bigint() - start) / 1e6;
+                };
+                if (mode === "warm") run(shared);
+                const times = Array.from({ length: 10 }, () =>
+                  run(mode === "cold" ? fresh("cache-") : shared),
+                ).sort((a, b) => a - b);
+                const median = (times[4] + times[5]) / 2;
+                console.log(
+                  `| ${command[0]} | ${mode} | ${side} | ${median.toFixed(1)} | ${times[8].toFixed(1)} |`,
+                );
+              }
+          EOF
+          cat "$RUNNER_TEMP/cli-startup/commands.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # The production is generated as experimental/e2e-template.ts generates
+      # it: head's public packages packed, the scaffold created by the
+      # checkout's CLI, and every AutoMovie dependency bound to the archives.
+      - name: Generate a production
+        id: generate
+        if: ${{ !cancelled() && steps.head.outcome == 'success' }}
+        run: |
+          tarballs="$RUNNER_TEMP/tarballs"
+          production="$RUNNER_TEMP/production"
+          mkdir -p "$tarballs"
+          overrides="overrides:"
+          for directory in packages/*/; do
+            manifest="$directory/package.json"
+            [ -f "$manifest" ] || continue
+            [ "$(node -p "require('./$manifest').private === true")" = true ] && continue
+            name="$(node -p "require('./$manifest').name")"
+            archive="$tarballs/$(echo "$name" | sed 's#^@##; s#/#-#').tgz"
+            (cd "$directory" && pnpm pack --silent --out "$archive")
+            overrides+=$'\n'"  \"$name\": \"file:$archive\""
+          done
+          printf '%s\n' "$overrides" > "$RUNNER_TEMP/overrides.yaml"
+          pnpm run automovie create "$production"
+          printf '\n%s\n' "$overrides" >> "$production/pnpm-workspace.yaml"
+          cd "$production"
+          pnpm install --no-frozen-lockfile
+          pnpm run build
+      - name: Install the browser for development preview
+        id: preview-browser
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: pnpm --filter automovie exec playwright-core install --with-deps chromium-headless-shell
+
+      - name: Time the production development preview
+        if: ${{ !cancelled() && steps.preview-browser.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/production
+        run: |
+          set -o pipefail
+          clock() { date +%s%N; }
+          # The page the production README previews films on: Vite serves
+          # index.html, whose src/main.ts mounts the Viewer inspector. The
+          # browser uses SwiftShader so the check can run without a GPU.
+          preview_start=$(( $(clock) / 1000000 ))
+          setsid pnpm run dev --port 5199 --strictPort > "$RUNNER_TEMP/cli-startup/dev-server.log" 2>&1 &
+          server=$!
+          preview_status=0
+          PREVIEW_START_MS=$preview_start node - <<'EOF' 2>&1 | tee "$RUNNER_TEMP/cli-startup/preview.log" || preview_status=$?
+          const { chromium } = require("playwright-core");
+          const start = Number(process.env.PREVIEW_START_MS);
+          const url = "http://localhost:5199/";
+          (async () => {
+            for (;;) {
+              const status = await fetch(url).then((response) => response.status, () => 0);
+              if (status === 200) break;
+              if (Date.now() - start > 120_000) throw new Error(`${url} answered no 200 within 120 s`);
+              await new Promise((resolve) => setTimeout(resolve, 500));
+            }
+            const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader"] });
+            try {
+              const page = await browser.newPage();
+              const errors = [];
+              page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+              page.on("console", (message) => {
+                if (message.type() === "error") errors.push(`console: ${message.text()}`);
+              });
+              await page.goto(`${url}?subject=starter`);
+              await page.waitForSelector("#root canvas", { timeout: 120_000 });
+              const canvas = Date.now() - start;
+              if (errors.length !== 0) throw new Error(errors.join("\n"));
+              console.log(`canvas ${canvas}`);
+            } finally {
+              await browser.close();
+            }
+          })().catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          EOF
+          kill -- "-$server" 2>/dev/null || true
+          preview=$(sed -n 's/^canvas //p' "$RUNNER_TEMP/cli-startup/preview.log")
+          {
+            echo
+            echo "| production command | wall ms |"
+            echo "| --- | ---: |"
+            echo "| dev, ?subject=starter to #root canvas | ${preview:-failed, see preview.log} |"
+          } | tee "$RUNNER_TEMP/cli-startup/production.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$preview_status"
+
+      # #5026: a production's modules share one engine and one interface
+      # instance only when no CommonJS build of either loads beside its ES build.
+      - name: Count the SDK builds a production test loads
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        working-directory: ${{ runner.temp }}/production
+        run: |
+          log="$RUNNER_TEMP/cli-startup/test-module.log"
+          status=0
+          mkdir -p test/features
+          cp "$GITHUB_WORKSPACE/test/src/fixtures/e2e-template-sdk/test_sdk_module_identity.ts" test/features/
+          NODE_DEBUG=module,esm pnpm exec automovie test --include test_sdk_module_identity 2> "$log" || status=$?
+          count() { grep -cF -- "$1" "$log" || true; }
+          {
+            echo
+            echo "| package | lines naming lib/index.js (expected 0) | lines naming lib/index.mjs |"
+            echo "| --- | ---: | ---: |"
+            for package in engine interface; do
+              echo "| @automovie/$package | $(count "@automovie/$package/lib/index.js") | $(count "@automovie/$package/lib/index.mjs") |"
+            done
+          } | tee "$RUNNER_TEMP/cli-startup/module-builds.md" >> "$GITHUB_STEP_SUMMARY"
+          for package in engine interface; do
+            if (( $(count "@automovie/$package/lib/index.js") != 0 ||
+                  $(count "@automovie/$package/lib/index.mjs") == 0 )); then
+              echo "The installed test must load @automovie/$package through its ES build only." >&2
+              status=1
+            fi
+          done
+          exit "$status"
+
+      # Each command's exit status and wall time go to production.md and its
+      # output to its own log in the artifact; a failed command does not stop
+      # the next, which scaffold-cli reads.
+      - name: Run the workspace, inspect and check commands
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: |
+          logs="$RUNNER_TEMP/cli-startup"
+          workspace="$RUNNER_TEMP/workspace"
+          production="$RUNNER_TEMP/production"
+          clock() { date +%s%N; }
+          rows=()
+          failed=0
+          # run <label> <log> <directory> <seconds> <command...>
+          run() {
+            local label=$1 log=$2 directory=$3 limit=$4
+            shift 4
+            local start status=0
+            start=$(clock)
+            (cd "$directory" && timeout "$limit" "$@") > "$logs/$log" 2>&1 || status=$?
+            rows+=("| $label | $status | $(( ($(clock) - start) / 1000000 )) |")
+            [ "$status" = 0 ] || failed=1
+          }
+
+          run "create --workspace" workspace-create.log "$GITHUB_WORKSPACE" 300 pnpm run automovie create --workspace "$workspace"
+          printf '\n' >> "$workspace/pnpm-workspace.yaml"
+          cat "$RUNNER_TEMP/overrides.yaml" >> "$workspace/pnpm-workspace.yaml"
+          run "workspace pnpm install" workspace-install.log "$workspace" 900 pnpm install --no-frozen-lockfile
+          run "add shorts/demo" workspace-add.log "$workspace" 300 pnpm exec automovie add shorts/demo
+          run "member pnpm install" workspace-member-install.log "$workspace" 900 pnpm install --no-frozen-lockfile
+          run "pnpm --filter demo run build" workspace-member-build.log "$workspace" 900 pnpm --filter demo run build
+
+          # inspect serves until stopped; its first stdout line names the address.
+          cd "$production"
+          start=$(clock)
+          setsid pnpm exec automovie inspect --module src/subjects.ts --port 5198 > "$logs/inspect.log" 2>&1 &
+          server=$!
+          address=""
+          for _ in $(seq 360); do
+            address=$(sed -n 's/^inspect [^ ]*: //p' "$logs/inspect.log" | head -n 1)
+            [ -n "$address" ] && break
+            kill -0 "$server" 2>/dev/null || break
+            sleep 0.5
+          done
+          if [ -n "$address" ]; then
+            rows+=("| inspect --module src/subjects.ts, to its address | 0 | $(( ($(clock) - start) / 1000000 )) |")
+          else
+            rows+=("| inspect --module src/subjects.ts, to its address | no address, see inspect.log | $(( ($(clock) - start) / 1000000 )) |")
+            failed=1
+          fi
+          kill -- "-$server" 2>/dev/null || true
+          run "check --json" check.json "$production" 600 pnpm exec automovie check --json
+
+          {
+            echo
+            echo "| command | exit status | wall ms |"
+            echo "| --- | --- | ---: |"
+            printf '%s\n' "${rows[@]}"
+          } | tee -a "$logs/production.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"
+
+      # #5019: head's installed CLI loads no engine module for --version,
+      # --help or create, and no yaml for --version or --help. create writes
+      # pnpm-workspace.yaml, so it loads yaml by design and its count is
+      # only reported. NODE_DEBUG names each module Node's CommonJS (module)
+      # and ES (esm) loaders resolve and load.
+      - name: Check the modules the CLI commands load
+        if: ${{ !cancelled() && steps.install-cli.outcome == 'success' }}
+        id: modules
+        run: |
+          status=0
+          node - <<'EOF' | tee "$RUNNER_TEMP/cli-startup/command-modules.md" || status=$?
+          const { spawnSync } = require("node:child_process");
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const temp = process.env.RUNNER_TEMP;
+          const bin = path.join(temp, "cli-head", "project", "node_modules", "automovie", "lib", "bin.js");
+          console.log("| command | exit status | debug lines naming @automovie/ | lines naming the engine (expected 0) | lines naming yaml (expected 0 but for create) |");
+          console.log("| --- | --- | ---: | ---: | ---: |");
+          for (const command of ["--version", "--help", "create"]) {
+            const args =
+              command === "create"
+                ? ["create", path.join(fs.mkdtempSync(path.join(temp, "create-")), "p")]
+                : [command];
+            const result = spawnSync(process.execPath, [bin, ...args], {
+              env: { ...process.env, NODE_DEBUG: "module,esm" },
+              encoding: "utf8",
+              maxBuffer: 1 << 30,
+              stdio: ["ignore", "ignore", "pipe"],
+            });
+            const lines = result.stderr.split("\n");
+            const named = lines.filter((line) => line.includes("@automovie/")).length;
+            const engine = lines.filter(
+              (line) => line.includes("@automovie/engine") || line.includes("packages/engine"),
+            ).length;
+            const yaml = lines.filter((line) => line.includes("/node_modules/yaml/")).length;
+            console.log(`| ${command} | ${result.status} | ${named} | ${engine} | ${yaml} |`);
+            if (result.status !== 0 || engine !== 0 || (command !== "create" && yaml !== 0))
+              process.exitCode = 1;
+          }
+          EOF
+          cat "$RUNNER_TEMP/cli-startup/command-modules.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      # #5069: each published ES entry exports the names of the CommonJS build
+      # ttsc writes beside it. A workspace package resolves through its
+      # source, so every public package whose packed exports name a `.mjs`
+      # default is installed from head's archive into an empty project, where
+      # each such entry's `.mjs` is imported and its sibling `.js` required.
+      - name: Compare each ES entry's export names with its CommonJS build
+        if: ${{ !cancelled() && steps.generate.outcome == 'success' }}
+        run: |
+          project="$RUNNER_TEMP/es-exports"
+          mkdir -p "$project"
+          node - "$GITHUB_WORKSPACE" "$RUNNER_TEMP/tarballs" "$project" <<'EOF'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const [root, tarballs, project] = process.argv.slice(2);
+          const dependencies = {};
+          for (const folder of fs.readdirSync(path.join(root, "packages"))) {
+            const file = path.join(root, "packages", folder, "package.json");
+            if (!fs.existsSync(file)) continue;
+            const manifest = require(file);
+            if (manifest.private === true) continue;
+            if (
+              Object.values(manifest.publishConfig?.exports ?? {}).some(
+                (target) => typeof target?.default === "string" && target.default.endsWith(".mjs"),
+              )
+            )
+              dependencies[manifest.name] =
+                `file:${path.join(tarballs, manifest.name.replace(/^@/, "").replace("/", "-"))}.tgz`;
+          }
+          if (Object.keys(dependencies).length === 0)
+            throw new Error("No published package declares an ES module entry");
+          fs.writeFileSync(
+            path.join(project, "package.json"),
+            `${JSON.stringify({ private: true, dependencies }, null, 2)}\n`,
+          );
+          EOF
+          cp "$RUNNER_TEMP/overrides.yaml" "$project/pnpm-workspace.yaml"
+          cd "$project"
+          pnpm install --no-frozen-lockfile
+          status=0
+          node - <<'EOF' | tee "$RUNNER_TEMP/cli-startup/es-exports.md" || status=$?
+          const path = require("node:path");
+          const { pathToFileURL } = require("node:url");
+          const project = process.cwd();
+          const names = (module) =>
+            Object.keys(module).filter((key) => key !== "default" && key !== "__esModule").sort();
+          const cell = (text) => text.replace(/\|/g, "\\|");
+          (async () => {
+            console.log("| entry | ES names | CommonJS names | only in CommonJS | only in ES |");
+            console.log("| --- | ---: | ---: | --- | --- |");
+            for (const name of Object.keys(require(path.join(project, "package.json")).dependencies)) {
+              const directory = path.join(project, "node_modules", ...name.split("/"));
+              const manifest = require(path.join(directory, "package.json"));
+              for (const [entry, target] of Object.entries(manifest.exports ?? {})) {
+                if (typeof target?.default !== "string" || !target.default.endsWith(".mjs")) continue;
+                const label = path.posix.join(name, entry);
+                const file = path.join(directory, target.default);
+                try {
+                  const es = names(await import(pathToFileURL(file).href));
+                  const common = names(require(file.replace(/\.mjs$/, ".js")));
+                  const onlyCommon = common.filter((key) => !es.includes(key));
+                  const onlyEs = es.filter((key) => !common.includes(key));
+                  if (onlyCommon.length + onlyEs.length !== 0) process.exitCode = 1;
+                  console.log(
+                    `| ${label} | ${es.length} | ${common.length} | ${onlyCommon.join(", ") || "none"} | ${onlyEs.join(", ") || "none"} |`,
+                  );
+                } catch (error) {
+                  process.exitCode = 1;
+                  console.log(`| ${label} | failed: ${cell(String(error?.message ?? error).split("\n")[0])} | | | |`);
+                }
+              }
+            }
+          })().catch((error) => {
+            console.error(error);
+            process.exitCode = 1;
+          });
+          EOF
+          cat "$RUNNER_TEMP/cli-startup/es-exports.md" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cli-startup
+          path: ${{ runner.temp }}/cli-startup

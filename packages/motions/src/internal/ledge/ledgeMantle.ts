@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanLedge } from "../../climbing/AutoMovieMotionHumanLedge";
@@ -11,6 +10,6 @@ import { ascend } from "./ascend";
  */
 export function ledgeMantle(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLedge.IAscent>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof ascend> {
   return ascend(context, "mantle", "crouched");
 }

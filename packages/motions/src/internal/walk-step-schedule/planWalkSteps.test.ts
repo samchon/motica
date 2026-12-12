@@ -25,6 +25,7 @@ import {
 import {
   planWalkSteps,
 } from "./planWalkSteps";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import {
   prepareStandPosture,
 } from "../locomotion/prepareStandPosture";
@@ -119,7 +120,10 @@ async function flightCut(): Promise<void> {
     },
   };
   for (const swing of [0.8, 1.2, 1.5]) {
-    const stepped: IAutoMovieMotionHumanWalkSteps.IPlan = planWalkSteps({
+    const stepped: IAutoMovieMotionHumanWalkSteps.IPlan = requireMotionValue(planWalkSteps({
+      offset: 0,
+      subject: "walker",
+    }, {
       body,
       entry,
       to: { x: 0, y: 0, z: 5 },
@@ -127,7 +131,7 @@ async function flightCut(): Promise<void> {
       longest: 0.8,
       period: (): number => 0.35,
       swing,
-    });
+    }));
     const first = stepped.stances.reduce(
       (a, b): IAutoMovieMotionHumanWalkSteps.IStance =>
         a.start <= b.start ? a : b,

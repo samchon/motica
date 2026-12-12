@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanProp, IAutoMovieQuaternion } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { HumanTetherPointReader } from "./HumanTetherPointReader";
 import { prepareHumanTetherPoint } from "./prepareHumanTetherPoint";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHumanTetherPoint", () => {
   const prop: IAutoMovieMotionHumanProp = {
@@ -26,7 +27,7 @@ describe("prepareHumanTetherPoint", () => {
   };
 
   test("transforms the named affordance translation into the prop's world frame", () => {
-    const read = prepareHumanTetherPoint(prop, "tip");
+    const read: HumanTetherPointReader = requireMotionValue(prepareHumanTetherPoint(prop, "tip"));
     const h: number = Math.SQRT1_2;
     // Quarter turn about +Y maps (0, 0.5, 1) -> (1, 0.5, 0).
     const quarter: IAutoMovieQuaternion = { x: 0, y: h, z: 0, w: h };
@@ -36,14 +37,11 @@ describe("prepareHumanTetherPoint", () => {
     assert.ok(Math.abs(world.z + 3) < 1e-12);
   });
 
-  test("refuses an undeclared affordance id when evaluated", () => {
-    const read = prepareHumanTetherPoint(prop, "missing");
-    assert.throws(
-      () => read({ position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "tether" &&
-        error.value === "missing",
-    );
+  test("refuses an undeclared affordance before sampling a frame", () => {
+    const read: ReturnType<typeof prepareHumanTetherPoint> = prepareHumanTetherPoint(prop, "missing");
+    assert.ok(!read.success);
+    assert.equal(read.value, null);
+    assert.equal(read.errors[0]?.axis, "tether");
+    assert.equal(read.errors[0]?.value, "missing");
   });
 });

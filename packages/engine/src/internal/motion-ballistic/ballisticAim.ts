@@ -1,4 +1,7 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieEngineMotionBallistic } from "../../motion/AutoMovieEngineMotionBallistic";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { AutoMovieEngineAir } from "../../physics/AutoMovieEngineAir";
 import type { ISceneFlightData } from "./ISceneFlightData";
 import type { IStagedRound } from "./IStagedRound";
@@ -10,7 +13,9 @@ export function ballisticAim(
   target: (string) | undefined,
   launchSpeed: (number) | undefined,
   arc: (AutoMovieEngineMotionBallistic.IAim["arc"]) | undefined,
-): AutoMovieEngineMotionBallistic.IAimResult {
+):
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionBallistic.ILaunch, never>
+  | IKernelRefusal<AutoMovieEngineMotionBallistic.AimRefusal> {
   const speed: number = launchSpeed ?? (input as AutoMovieEngineMotionBallistic.IAim).speed;
   if (speed <= 0)
     return refuseAim("speed", speed, "Supply a positive launch speed.");

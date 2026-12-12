@@ -3,29 +3,34 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypePell } from "../../weapons/AutoMovieArchetypePell";
 import { PELL_BANDS } from "./PELL_BANDS";
 import { PELL_UNITS } from "./PELL_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A pell: the upright post a swordsman strikes in solo drill. */
 export function createPellArchetype(
   params: AutoMovieArchetypePell.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePell.Affordance,
   AutoMovieArchetypePell.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePell.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypePell.Dimension>(
       "pell",
       PELL_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypePell.Dimension, number> = draw.dimensions(
     PELL_BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypePell.Affordance,
     AutoMovieArchetypePell.Dimension
@@ -64,5 +69,5 @@ export function createPellArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -32,7 +32,7 @@ export class AutoMovieRenderAudio {
       IAutoMovieMixFilmSound.IProps,
       "sound" | "frameRate" | "totalFrames" | "read"
     >,
-  ): Promise<IAutoMovieMixFilmSound.ILine[]> {
+  ): ReturnType<typeof admitFilmDialogue> {
     return admitFilmDialogue(props);
   }
 
@@ -60,15 +60,17 @@ export class AutoMovieRenderAudio {
   /**
    * Mix and master 48 kHz stereo PCM16 through the supplied host.
    *
+   * Sound events already lowered onto the film clock join the plan as given.
    * Refuse duplicate ids within the cue or dialogue list, missing files and
    * invalid sound plans.
    *
-   * @param props The sound list, film clock, reader and optional loudness.
+   * @param props The sound list, film clock, reader, optional loudness and
+   *   optional sound events.
    * @returns The WAVE bytes and digest, plan, analysis, loudness and lines.
    */
   public static mixFilmSound(
     props: IAutoMovieMixFilmSound.IProps,
-  ): Promise<IAutoMovieMixFilmSound.IResult> {
+  ): ReturnType<typeof mixFilmSound> {
     return mixFilmSound(props);
   }
 

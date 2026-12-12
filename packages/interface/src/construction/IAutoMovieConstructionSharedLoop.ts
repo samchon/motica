@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieSolidJoin } from "./IAutoMovieSolidJoin";
 import type { IAutoMovieSolidSharedCurve } from "./IAutoMovieSolidSharedCurve";
 
@@ -23,9 +25,6 @@ export namespace IAutoMovieConstructionSharedLoop {
    * for subsequent solid realization.
    */
   export interface IPrepared {
-    /** Discriminator of a prepared loop. */
-    success: true;
-
     /**
      * Kernel join arguments with actual traced contact and width data. The
      * calling merge supplies host and part geometry.
@@ -40,17 +39,11 @@ export namespace IAutoMovieConstructionSharedLoop {
    * Named failure of shared-loop preparation. The diagnostic identifies the
    * relevant loop, contact or width premise with its source detail.
    */
-  export interface IRefusal {
-    /** Discriminator of a refused loop. */
-    success: false;
-
+  export interface IError extends IAutoMovieGeometryError {
     /** Diagnostic category for the loop, contact, kept side or width premise. */
-    contract: string;
-
-    /**
-     * Original explanation of the refused premise, with relevant source values
-     * when present.
-     */
-    detail: string;
+    readonly contract: string;
   }
+
+  /** The realized shared contact and kernel join or its construction findings. */
+  export type IResult = IAutoMovieResult.ISuccess<IPrepared, IError> | IAutoMovieResult.IFailure<null, IError>;
 }

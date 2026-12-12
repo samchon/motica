@@ -19,7 +19,7 @@ export function validateLayout(
     collector.push(
       "type",
       `${path}.kind`,
-      'a building population may not use the "along-route" layout: a route is a production-world fact this record carries no field for, so such a population belongs to the world rather than to a building space',
+      `a building population may not use the "along-route" layout: it is placed along world route "${layout.route}", which belongs to the production world rather than to a building space`,
       layout.kind,
     );
     return;

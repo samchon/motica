@@ -12,14 +12,12 @@ export namespace AutoMovieArchetypeStageTwoHandedSwordProp {
    *
    * @param params The scene identity and optional display length in metres.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageTwoHandedSwordProp.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageTwoHandedSwordProp.Affordance,
     AutoMovieArchetypeStageTwoHandedSwordProp.Dimension
   > {

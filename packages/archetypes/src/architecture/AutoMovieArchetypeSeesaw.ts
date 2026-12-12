@@ -23,13 +23,12 @@ export namespace AutoMovieArchetypeSeesaw {
    *
    * @param params Fixed dimensions.
    * @param seed The seed for any unfixed dimension.
-   * @returns The seesaw's post.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSeesaw.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSeesaw.Affordance,
     AutoMovieArchetypeSeesaw.Dimension
   > {
@@ -119,7 +118,7 @@ export namespace AutoMovieArchetypeSeesaw {
    * @param placement Its world placement.
    * @param ride The push-off seconds and each rock's duration.
    * @returns The beam's angle, its frame and the low end at each ride second.
-   * @throws {AutoMovieArchetypeRefusal} For push-offs out of order, or closer
+   * The failure reports these input findings. For push-offs out of order, or closer
    *   than one rock.
    */
   export function ride(
@@ -129,7 +128,7 @@ export namespace AutoMovieArchetypeSeesaw {
     >,
     placement: IAutoMovieTransform,
     ride: AutoMovieArchetypeSeesaw.IRideParams,
-  ): AutoMovieArchetypeSeesaw.IRideResult {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSeesaw.IRideResult> {
     return rideSeesaw(seesaw, placement, ride);
   }
 

@@ -151,7 +151,7 @@ export function prepareWalkRoot(
     const along: IAutoMovieVector3 = props.at(s);
     const point: IAutoMovieVector3 = prepareHumanFramePoint({
       origin: along,
-      yaw: props.heading(s, along),
+      yaw: props.heading(s, along, t),
     })({ x: sway, y: 0, z: 0 });
     return { x: point.x - centre.x, y: settle + bob, z: point.z - centre.z };
   }

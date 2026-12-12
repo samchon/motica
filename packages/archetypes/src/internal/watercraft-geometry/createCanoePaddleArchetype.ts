@@ -3,7 +3,9 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { AutoMovieArchetypeCanoePaddle } from "../../vehicles/AutoMovieArchetypeCanoePaddle";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { CANOE_PADDLE_BANDS } from "./CANOE_PADDLE_BANDS";
 import { CANOE_PADDLE_UNITS } from "./CANOE_PADDLE_UNITS";
 import { drawPaddleBlade } from "./drawPaddleBlade";
@@ -16,25 +18,27 @@ import { tipPaddleBlade } from "./tipPaddleBlade";
  * @param params Optional scene ID and values equal to the fixed figures in
  *   `CANOE_PADDLE_BANDS`.
  * @param seed Draws within each free dimension's band. Omit for midpoints.
- * @returns The paddle.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @returns The paddle or independent invalid-dimension findings.
  */
 export function createCanoePaddleArchetype(
   params: AutoMovieArchetypeCanoePaddle.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCanoePaddle.Affordance,
   AutoMovieArchetypeCanoePaddle.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCanoePaddle.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "canoePaddle",
       CANOE_PADDLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeCanoePaddle.Dimension, number> =
     draw.dimensions(CANOE_PADDLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCanoePaddle.Affordance,
     AutoMovieArchetypeCanoePaddle.Dimension
@@ -96,5 +100,5 @@ export function createCanoePaddleArchetype(
     AutoMovieEngineVector3.create(1, 0, 0),
   );
   tipPaddleBlade(builder, "bladeTip", -half, -1, d.bladeWidth);
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

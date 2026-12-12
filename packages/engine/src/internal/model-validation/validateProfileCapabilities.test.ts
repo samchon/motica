@@ -20,7 +20,7 @@ const paths = (profiles: object[]): string[] => {
   } as unknown as IAutoMovieValidateProfileCapabilities.IProps);
   return result.success
     ? []
-    : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path);
+    : result.errors.map((v: IAutoMovieConstraintViolation): string => v.path);
 };
 
 describe("validateProfileCapabilities", (): void => {

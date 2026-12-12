@@ -8,8 +8,8 @@ export namespace AutoMovieArchetypeEquineJointLimits {
    * Look up source observations for the bone's proximal joint.
    *
    * @param bone The bone whose proximal joint is being inspected.
-   * @returns Read-only source observations and explicitly unknown runtime
-   *   limits.
+   * @returns Read-only source observations and the joint's included-angle
+   *   bounds; null for a bone whose joint no retained table measures.
    */
   export function lookup(
     bone: AutoMovieArchetypeQuadrupedBody.Bone,
@@ -83,7 +83,7 @@ export namespace AutoMovieArchetypeEquineJointLimits {
     readonly reportedRom: Statistic | null;
   }
 
-  /** A bone's available clinical references and unknown local rotation bounds. */
+  /** A bone's available clinical references and its joint's flexion bounds. */
   export type IReference = IUnsupportedReference | IObservedReference;
 
   /** A bone with no supported proximal joint and no observation. */
@@ -94,7 +94,7 @@ export namespace AutoMovieArchetypeEquineJointLimits {
     /** No retained observation for this joint. */
     readonly observations: null;
 
-    /** Unknown local bounds on every axis; never an immobile box. */
+    /** Unknown bounds; never an immobile box. */
     readonly limits: null;
   }
 
@@ -106,8 +106,37 @@ export namespace AutoMovieArchetypeEquineJointLimits {
     /** Read-only rows in their individual landmark conventions. */
     readonly observations: readonly IObservation[];
 
-    /** Unknown local bounds on every axis; never an immobile box. */
-    readonly limits: null;
+    /** The joint's included-angle bounds on its flexion side. */
+    readonly limits: ILimits;
+  }
+
+  /**
+   * A joint's included-angle bounds on the side its flexion closes, degrees:
+   * the envelope of every retained cohort two standard deviations past its
+   * means, the least flexion mean less two standard deviations and the
+   * greatest extension mean plus two. They bound the joint's sagittal turn
+   * only; a rig converts them to its rest by the included angle its own bars
+   * make on that side.
+   */
+  export interface ILimits {
+    /**
+     * The side the joint's flexion closes: the front of the limb for the
+     * elbow and the tarsus, the back for the carpus, the fetlocks and the
+     * stifle.
+     */
+    readonly side: "cranial" | "caudal";
+
+    /** The least included angle, full flexion. */
+    readonly flexion: number;
+
+    /**
+     * The greatest included angle the rows observe extended. A handler's
+     * passive extension (`IObservation.extensionProtocol`) is the joint's
+     * full extension. A full-weight standing extension is only the standing
+     * angle: a loaded joint extends past it in gait, and no retained table
+     * measures how far, so it bounds no extension.
+     */
+    readonly extension: number;
   }
 
   /** Position of one supplied included angle relative to one study's means. */
@@ -115,7 +144,12 @@ export namespace AutoMovieArchetypeEquineJointLimits {
     /** Source row whose angle convention the caller must reproduce. */
     readonly observation: IObservation;
 
-    /** Caller-measured included angle, degrees within [0, 360]. */
+    /**
+     * Caller-measured included angle, degrees within [0, 360].
+     *
+     * @minimum 0
+     * @maximum 360
+     */
     readonly includedAngle: number;
 
     /** Pure ordering against the reported endpoint means, inclusive inside. */

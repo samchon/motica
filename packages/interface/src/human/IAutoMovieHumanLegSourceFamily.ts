@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type {
   IAutoMovieHumanFootInterimAnkleSource,
 } from "./IAutoMovieHumanFootInterimAnkleSource";
@@ -62,9 +64,8 @@ export namespace IAutoMovieHumanLegSourceFamily {
     gap: number;
 
     /**
-     * Successfully complete the owning trunk before full demand, or throw its
-     * failure; binding a trial alone is not completion.
+     * Complete the owning trunk on full demand and retain its findings.
      */
-    complete?: () => void;
+    complete?: () => IAutoMovieResult<null, IAutoMovieGeometryError>;
   }
 }

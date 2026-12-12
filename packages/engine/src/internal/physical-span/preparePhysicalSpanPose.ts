@@ -1,6 +1,8 @@
 import type {
   IAutoMoviePhysicalSimulationInput,
+  IAutoMoviePhysicalSimulationError,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
   IAutoMovieSamplePhysicalTarget,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -9,7 +11,6 @@ import type { AutoMovieEnginePhysicalBalanceTypes } from "../../physics/AutoMovi
 import type { AutoMovieEnginePhysics } from "../../physics/AutoMovieEnginePhysics";
 import { preparePhysicalAuthoredCenter } from "../physical-ownership/preparePhysicalAuthoredCenter";
 import { add } from "../vectors/vector3";
-import type { IPhysicalSpanPoseFitted } from "./IPhysicalSpanPoseFitted";
 import type { IPhysicalSpanPoseOrderedJoint } from "./IPhysicalSpanPoseOrderedJoint";
 import { PHYSICAL_SPAN_POSE_ITERATIONS } from "./PHYSICAL_SPAN_POSE_ITERATIONS";
 import { PHYSICAL_SPAN_POSE_TOLERANCE } from "./PHYSICAL_SPAN_POSE_TOLERANCE";
@@ -23,7 +24,7 @@ export function preparePhysicalSpanPose(
 ): (
   goals: Readonly<Record<string, IAutoMovieSamplePhysicalTarget.IResult>>,
   sample: AutoMovieEnginePhysicalBalanceTypes.IPrepareDisturbanceSpanSample,
-) => Record<string, IAutoMovieSamplePhysicalTarget.IResult> {
+) => IAutoMovieResult<Record<string, IAutoMovieSamplePhysicalTarget.IResult>, IAutoMoviePhysicalSimulationError> {
   const center: ReturnType<
     typeof AutoMovieEnginePhysics.preparePhysicalAuthoredCenter
   > = preparePhysicalAuthoredCenter(body.profile);
@@ -43,7 +44,7 @@ export function preparePhysicalSpanPose(
   return (
     goals: Readonly<Record<string, IAutoMovieSamplePhysicalTarget.IResult>>,
     sample: AutoMovieEnginePhysicalBalanceTypes.IPrepareDisturbanceSpanSample,
-  ): Record<string, IAutoMovieSamplePhysicalTarget.IResult> => {
+  ): IAutoMovieResult<Record<string, IAutoMovieSamplePhysicalTarget.IResult>, IAutoMoviePhysicalSimulationError> => {
     const authored = center(goals);
     const shift: IAutoMovieVector3 = {
       x: sample.center.x - authored.center.x,
@@ -57,6 +58,7 @@ export function preparePhysicalSpanPose(
     };
     const out: Record<string, IAutoMovieSamplePhysicalTarget.IResult> =
       Object.create(null);
+    const warnings: IAutoMoviePhysicalSimulationError[] = [];
     for (const [bone, goal] of Object.entries(goals))
       out[bone] = {
         pose: {
@@ -98,7 +100,7 @@ export function preparePhysicalSpanPose(
         ? sample.feet[limb.bone]
         : undefined;
       if (!place || !joint || !out[joint.parent]) continue;
-      const fitted: IPhysicalSpanPoseFitted = fit({
+      const fitted = fit({
         base: out[joint.parent]!.pose,
         seed: posesPhysicalSpanPoseOf(out),
         authored: authoredPoses,
@@ -109,7 +111,8 @@ export function preparePhysicalSpanPose(
         },
         rotation: goals[limb.bone]!.pose.rotation,
       });
-      for (const [bone, pose] of Object.entries(fitted.targets))
+      warnings.push(...(fitted.warnings ?? []));
+      for (const [bone, pose] of Object.entries(fitted.value?.targets ?? {}))
         out[bone] = {
           pose,
           velocity: goals[bone]?.velocity ?? { x: 0, y: 0, z: 0 },
@@ -119,7 +122,8 @@ export function preparePhysicalSpanPose(
             z: 0,
           },
         };
+      if (!fitted.success) return { ...fitted, value: out, warnings };
     }
-    return out;
+    return { success: true, value: out, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

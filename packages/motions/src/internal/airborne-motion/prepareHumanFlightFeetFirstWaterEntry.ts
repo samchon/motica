@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineFilmTolerance,
@@ -5,13 +6,14 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeadingAngles } from "../body-kinematics/humanPostureHeadingAngles";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
@@ -28,6 +30,7 @@ import type { PrepareFeetFirstWaterPath } from "./PrepareFeetFirstWaterPath";
 import { feetFirstWaterRefusal } from "./feetFirstWaterRefusal";
 import { prepareFeetFirstWaterMarkers } from "./prepareFeetFirstWaterMarkers";
 import { prepareHumanFlightIncoming } from "./prepareHumanFlightIncoming";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /** Measure the first foot marker of a held direct shape on a bounded water patch. */
 export function prepareHumanFlightFeetFirstWaterEntry(
@@ -35,30 +38,29 @@ export function prepareHumanFlightFeetFirstWaterEntry(
   props: IFeetFirstWaterEntry,
   supportHeight: number,
   preparePath: PrepareFeetFirstWaterPath,
-): IMeasuredFeetFirstFlight {
+): IAutoMovieResult<IMeasuredFeetFirstFlight, IAutoMovieMotionError, null> {
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const { release, support, water }: IFeetFirstWaterEntry = props;
   const { height, x, z }: IFeetFirstWaterPatch = water;
-  const bound: typeof AutoMovieMotionHumanRefusal.Bound =
-    AutoMovieMotionHumanRefusal.Bound;
-  bound.least("release", release, 0, "s");
-  const gravity: number = bound.above(
-    "gravity",
-    props.gravity ?? AutoMovieEngineGravity.STANDARD,
-    0,
-    "m/s²",
-  );
+  const released = admitHumanNumericRange("release", release, {
+    kind: "range", minimum: 0, maximum: null, unit: "s",
+  });
+  if (!released.success) return released;
+  const acceleration = admitHumanNumericRange("gravity", props.gravity ?? AutoMovieEngineGravity.STANDARD, {
+    kind: "range", minimum: 0, maximum: null, unit: "m/s²", open: "minimum",
+  });
+  if (!acceleration.success) return acceleration;
   const width: number = x[1] - x[0];
   const depth: number = z[1] - z[0];
   if (width <= 0 || depth <= 0)
-    throw feetFirstWaterRefusal("parameter", "water", water, "the water patch needs positive X and Z spans");
+    return feetFirstWaterRefusal("parameter", "water", water, "the water patch needs positive X and Z spans");
   if (Object.values(props.shape.limbs).some((goal) => goal !== undefined) ||
       Object.values(props.shape.digits ?? {}).some((goal) => goal !== undefined))
-    throw feetFirstWaterRefusal("parameter", "shape", "goal", "the entry shape needs direct joint angles");
+    return feetFirstWaterRefusal("parameter", "shape", "goal", "the entry shape needs direct joint angles");
 
-  const markers: ReturnType<typeof prepareFeetFirstWaterMarkers> = prepareFeetFirstWaterMarkers(
-    body,
-  );
+  const prepared = prepareFeetFirstWaterMarkers(body);
+  if (!prepared.success) return prepared;
+  const markers = prepared.value;
   const bonesAt: ReturnType<typeof preparePoseBones> = preparePoseBones(
     body,
     markers.bones,
@@ -68,24 +70,25 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     const sole: IAutoMovieVector3 = markers.socket(placed, socket);
     if (!entry.feet[side].planted || supportHeight <= height ||
         Math.abs(sole.y - supportHeight) > AutoMovieEngineFilmTolerance.SITE)
-      throw feetFirstWaterRefusal("base", socket, sole.y - supportHeight, "both displayed soles must start planted on the declared level support above water");
+      return feetFirstWaterRefusal("base", socket, sole.y - supportHeight, "both displayed soles must start planted on the declared level support above water", entry.time, sole);
   }
 
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> = prepareAssembleHumanPosture(
     body,
   );
-  const incoming: ReturnType<typeof prepareHumanFlightIncoming> = prepareHumanFlightIncoming(
-    context,
-    release,
-  );
+  const releasePose = prepareHumanFlightIncoming(context, release);
+  if (!releasePose.success) return releasePose;
+  const incoming = releasePose.value;
   const takeoff: IAutoMovieMotionHumanPosture = incoming.posture;
   const atRelease: IAutoMovieResolvedBones = bonesAt(assemble(takeoff).pose);
   const origin: IAutoMovieVector3 = atRelease[AutoMovieEngineBoneIndex.hips]!.worldPosition;
   if (markers.height(atRelease) <= height)
-    throw feetFirstWaterRefusal("reach", "release", release, "a displayed marker is already at or below water when the flight starts");
+    return withContactWarnings(feetFirstWaterRefusal("reach", "release", release, "a displayed marker is already at or below water when the flight starts", context.offset + release, origin), releasePose);
   const velocity: IAutoMovieVector3 = { ...releaseVelocity() };
 
-  const direct: IAutoMovieMotionHumanPosture = structuredClone(props.shape);
+  // Only the top-level angles, root and turn change, so a shallow copy keeps
+  // the shape intact; a deep copy cannot carry a goal family's readers.
+  const direct: IAutoMovieMotionHumanPosture = { ...props.shape };
   const { rotation }: ReturnType<typeof turnHumanPosture> = turnHumanPosture(
     direct,
   );
@@ -105,19 +108,27 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     (bone) => atShape[AutoMovieEngineBoneIndex[bone]]!.worldPosition,
   );
   if (other.some((point) => point.y <= first.y))
-    throw feetFirstWaterRefusal("reach", "shape", socket, "a non-sole body marker reaches the surface before or with the lowest foot marker");
+    return withContactWarnings(feetFirstWaterRefusal("reach", "shape", socket, "a non-sole body marker reaches the surface before or with the lowest foot marker"), releasePose);
 
   const shapeHips: IAutoMovieVector3 = atShape[AutoMovieEngineBoneIndex.hips]!.worldPosition;
   const drop: number = origin.y + (first.y - shapeHips.y) - height;
-  const path: IFeetFirstWaterPath = preparePath(
+  const solved = preparePath(
     release,
     origin,
     drop,
     velocity,
-    gravity,
+    acceleration.value,
   );
+  if (!solved.success) return withContactWarnings({
+    ...solved,
+    errors: solved.errors.map((error) => ({
+      ...error,
+      location: { filmTime: context.offset + release, point: origin, ...error.location },
+    })),
+  }, releasePose);
+  const path: IFeetFirstWaterPath = solved.value;
   if (path.time <= release)
-    throw feetFirstWaterRefusal("reach", "water", path.time, "the entry does not have a descending crossing after release");
+    return withContactWarnings(feetFirstWaterRefusal("reach", "water", path.time, "the entry does not have a descending crossing after release", context.offset + path.time, path.hips), releasePose, solved);
   const delta: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     path.hips,
     shapeHips,
@@ -140,7 +151,8 @@ export function prepareHumanFlightFeetFirstWaterEntry(
       z[1] - Math.max(...all.map((marker) => marker.z)),
     ],
   };
-  admitPatch(delta, path.time);
+  const boundary = admitPatch(delta, path.time);
+  if (boundary !== undefined) return withContactWarnings(boundary, releasePose, solved);
 
   const foot: "leftFoot" | "rightFoot" = lowest < FEET_FIRST_WATER_FEET.length / 2
     ? "leftFoot"
@@ -170,7 +182,7 @@ export function prepareHumanFlightFeetFirstWaterEntry(
       },
     ],
   };
-  return { entry: measurement, takeoff, highestGap, admitPatch, certifyLineup };
+  return withContactWarnings({ ...solved, value: { entry: measurement, takeoff, highestGap, admitPatch, certifyLineup } }, releasePose);
 
   function releaseVelocity(): IAutoMovieVector3 {
     if (props.velocity !== undefined) return props.velocity;
@@ -186,17 +198,19 @@ export function prepareHumanFlightFeetFirstWaterEntry(
     );
   }
 
-  function admitPatch(root: IAutoMovieVector3, time: number): void {
+  function admitPatch(root: IAutoMovieVector3, time: number): ReturnType<typeof feetFirstWaterRefusal> | undefined {
     if (root.x < shift.x[0] || root.x > shift.x[1] || root.z < shift.z[0] || root.z > shift.z[1])
-      throw feetFirstWaterRefusal("reach", "water", { time, point: root }, "the displayed entry markers leave the horizontal water patch");
+      return feetFirstWaterRefusal("reach", "water", { time, point: root }, "the displayed entry markers leave the horizontal water patch", context.offset + time, root);
+    return undefined;
   }
 
-  function certifyLineup(hips: IAutoMovieVector3, time: number): void {
+  function certifyLineup(hips: IAutoMovieVector3, time: number): ReturnType<typeof feetFirstWaterRefusal> | undefined {
     // Under downward gravity the smallest hip height on the dry span is at
     // one of its ends (OpenStax University Physics Vol. 1, §4.3). The sum of
     // the rigid link lengths bounds each marker for every joint projection.
     const gap: number = Math.min(origin.y, hips.y) - markers.lever - height;
     if (gap <= AutoMovieEngineFilmTolerance.REFINEMENT)
-      throw feetFirstWaterRefusal("reach", "line-up", { time, gap }, "the displayed markers' geometric envelope needs more clearance during the shape change");
+      return feetFirstWaterRefusal("reach", "line-up", { time, gap }, "the displayed markers' geometric envelope needs more clearance during the shape change", context.offset + time, hips);
+    return undefined;
   }
 }

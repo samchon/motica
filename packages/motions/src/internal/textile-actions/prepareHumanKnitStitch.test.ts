@@ -3,12 +3,11 @@ import { describe, test } from "vitest";
 
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 import { heldToolContext } from "../test/motions/heldToolContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanKnitStitch } from "./prepareHumanKnitStitch";
 
 describe("prepareHumanKnitStitch", () => {
-  // Skipped until #4995: the shared held-tool fixture spreads the hands so the
-  // resting needle lies 2.3 mm past the working arm's reach.
-  test.skip("keeps the working needle and the resting needle in their hands through the stitch", async () => {
+  test("keeps the working needle and the resting needle in their hands through the stitch", async () => {
     const fixture: heldToolContext.IFixture = await heldToolContext();
     const params: AutoMovieMotionHumanTasks.IKnitStitch = {
       needle: "tool",
@@ -26,7 +25,7 @@ describe("prepareHumanKnitStitch", () => {
       side: "right",
       digits: [],
     };
-    const plan = prepareHumanKnitStitch(fixture.context(params));
+    const plan: Parameters<typeof fixture.grips>[0] = requireMotionValue(prepareHumanKnitStitch(fixture.context(params)));
     assert.ok(fixture.grips(plan, "tool", "right"), "the right hand grips the working needle over the act");
     assert.ok(fixture.grips(plan, "resting", "left"), "the left hand grips the resting needle over the act");
   });

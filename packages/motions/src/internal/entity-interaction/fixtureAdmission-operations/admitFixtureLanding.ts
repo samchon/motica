@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionFixture } from "@automovie/interface";
+import type { IFixtureFinding } from "./IFixtureFinding";
 
 import { admitFixtureRange } from "./admitFixtureRange";
 
@@ -9,7 +9,7 @@ export function admitFixtureLanding(
   axis: string,
   index: number,
   count: number,
-): IAutoMovieMotionFixture.IFailure | null {
+): IFixtureFinding | null {
   return admitFixtureRange(
     axis,
     index,

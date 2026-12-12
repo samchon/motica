@@ -1,7 +1,6 @@
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieAngleRange,
-  IAutoMovieFlexedAbduction,
   IAutoMovieJointConstraint,
   IAutoMovieJointPose,
   IAutoMoviePreparedJointRotationFrame,
@@ -20,6 +19,7 @@ import type { IJointRecord } from "./IJointRecord";
 import { SWING_TWIST_EDGE } from "./SWING_TWIST_EDGE";
 import { gatedRange } from "./gatedRange";
 import { nearestNeutral } from "./nearestNeutral";
+import { prepareFlexedCeiling } from "./prepareFlexedCeiling";
 import { prepareRecord } from "./prepareRecord";
 import { prepareSwingConeBlend } from "./prepareSwingConeBlend";
 import { swingConeAngle } from "./swingConeAngle";
@@ -120,11 +120,11 @@ export function prepareClampJointRomValues(
   const aMax: number = aAllowed !== null ? aAllowed.max : 0;
   const tMin: number = tAllowed !== null ? tAllowed.min : 0;
   const tMax: number = tAllowed !== null ? tAllowed.max : 0;
-  const flexed: IAutoMovieFlexedAbduction | null | undefined =
-    aAllowed === null ? null : constraint.abductionFlexed;
-  const hasFlexed: boolean = flexed !== undefined && flexed !== null;
-  const flexedFlexion: number = hasFlexed ? flexed!.flexion : 1;
-  const flexedDelta: number = hasFlexed ? flexed!.max - aMax : 0;
+  // A hip's abduction and external-rotation ceilings rise with its flexion.
+  const aCeiling: ((flexion: number | null) => number) | null =
+    prepareFlexedCeiling(constraint, "abduction");
+  const tCeiling: ((flexion: number | null) => number) | null =
+    prepareFlexedCeiling(constraint, "twist");
   const anchorFlexion: number = nearestNeutral(fAllowed);
   const anchorAbduction: number = nearestNeutral(aAllowed);
   const swingDeg: number | null | undefined = constraint.swingDeg;
@@ -158,31 +158,20 @@ export function prepareClampJointRomValues(
             : flexion > fMax
               ? fMax
               : flexion;
-    // A hip's abduction ceiling rises with its flexion (`abductionRange`).
     let a: number | null;
     if (abduction === null) a = null;
     else if (aAllowed === null) a = 0;
     else {
-      let maxA: number = aMax;
-      if (hasFlexed) {
-        const raised: number = Math.min(
-          1,
-          Math.max(0, (f ?? 0) / flexedFlexion),
-        );
-        if (raised !== 0) maxA = aMax + flexedDelta * raised;
-      }
+      const maxA: number = aCeiling === null ? aMax : aCeiling(f);
       a = abduction < aMin ? aMin : abduction > maxA ? maxA : abduction;
     }
-    const t: number | null =
-      twist === null
-        ? null
-        : tAllowed === null
-          ? 0
-          : twist < tMin
-            ? tMin
-            : twist > tMax
-              ? tMax
-              : twist;
+    let t: number | null;
+    if (twist === null) t = null;
+    else if (tAllowed === null) t = 0;
+    else {
+      const maxT: number = tCeiling === null ? tMax : tCeiling(f);
+      t = twist < tMin ? tMin : twist > maxT ? maxT : twist;
+    }
     // Ball-joint swing cone: pull a corner pose back onto the cone. The cone is a
     // COUPLING between the two axes, not a per-axis check, so a resting (`null`)
     // axis is not exempt from it. It contributes its actual rotation, 0, exactly

@@ -3,7 +3,7 @@ import type { IAutoMovieMotionHumanDining } from "@automovie/interface";
 import { AutoMovieMotionHumanAffordance } from "../../affordance/AutoMovieMotionHumanAffordance";
 import type { AutoMovieMotionHumanChainCore } from "../../chain/AutoMovieMotionHumanChainCore";
 import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
 
 /**
  * Open a refrigerator's fresh-food door by its handle, let go and look at one
@@ -24,7 +24,7 @@ export function inspectRefrigerator<
   chain: Chain,
   scene: IAutoMovieMotionHumanDining.IInspectRefrigerator,
 ): Chain {
-  const swing: number = AutoMovieMotionHumanRefusal.Bound.above(
+  const swing: number = HumanMotionBound.above(
     "swing",
     scene.swing,
     0,

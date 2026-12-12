@@ -3,27 +3,31 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeStageFootwear } from "../../props/AutoMovieArchetypeStageFootwear";
 import { STAGE_FOOTWEAR_BANDS } from "./STAGE_FOOTWEAR_BANDS";
 import { STAGE_FOOTWEAR_HEEL_SEAT } from "./STAGE_FOOTWEAR_HEEL_SEAT";
 import { STAGE_FOOTWEAR_PROFILES } from "./STAGE_FOOTWEAR_PROFILES";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Draw the shoe or sock with its model-local cavity and matching heel contacts. */
 export function createStageFootwearArchetype(
   params: AutoMovieArchetypeStageFootwear.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageFootwear.Affordance,
   AutoMovieArchetypeStageFootwear.Dimension
 > {
   const kind: AutoMovieArchetypeStageFootwear.Kind = params.kind;
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStageFootwear.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "stageFootwear",
       { length: "m", width: "m", height: "m" },
       seed,
       params,
+      errors,
     );
   const {
     length,
@@ -31,6 +35,7 @@ export function createStageFootwearArchetype(
     height,
   }: Record<AutoMovieArchetypeStageFootwear.Dimension, number> =
     draw.dimensions(STAGE_FOOTWEAR_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const profile: (typeof STAGE_FOOTWEAR_PROFILES)[AutoMovieArchetypeStageFootwear.Kind] =
     STAGE_FOOTWEAR_PROFILES[kind];
   const wall: number = profile.thickness;
@@ -154,5 +159,5 @@ export function createStageFootwearArchetype(
     ),
     extent: null,
   });
-  return builder.build(profile.mass);
+  return { success: true, value: builder.build(profile.mass) };
 }

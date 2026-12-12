@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConstructionProfileGrid,
+  IAutoMovieGeometryError,
   IAutoMoviePreparedConstructionProfile,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { createConstructionProfileGrid } from "../internal/construction-profile/createConstructionProfileGrid";
@@ -29,13 +31,11 @@ export namespace AutoMovieEngineConstructionProfileGrid {
    * @param prepared Original profile and its named surface charts.
    * @param tolerance Chord distance in kernel millimetres.
    * @returns One grid per prepared loop, in declaration order.
-   * @throws AutoMovieEngineLoftAdmissionError for an invalid tolerance or a
-   *   grid whose sampled criterion could not be met.
    */
   export function create(
     prepared: IAutoMoviePreparedConstructionProfile.IPrepared,
     tolerance: number,
-  ): IAutoMovieConstructionProfileGrid.IGrid[] {
+  ): IAutoMovieResult<IAutoMovieConstructionProfileGrid.IGrid[], IAutoMovieGeometryError, null> {
     return createConstructionProfileGrid(prepared, tolerance);
   }
 }

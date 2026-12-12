@@ -11,6 +11,7 @@ import type {
 } from "@automovie/gallery/compute";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieError,
   IAutoMovieFormationDesign,
   IAutoMovieFormationSlotMotion,
   IAutoMovieHumanBindBone,
@@ -25,6 +26,7 @@ import type {
   IAutoMovieMotionHumanSegment,
   IAutoMoviePhysicalShape,
   IAutoMovieResolveContactEvents,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import type * as Motions from "@automovie/motions";
@@ -32,6 +34,7 @@ import type * as Render from "@automovie/render";
 import type * as THREE from "three";
 
 import type { StagedCrowdScenario } from "./StagedCrowdScenario";
+import type { ICollisionSyncFrame } from "./ICollisionSyncFrame.cts";
 import type { ownerCounters as IOwnerCounters } from "./ownerCounters.cts";
 import type { presentation as IPresentationTools } from "./presentation.cts";
 
@@ -50,6 +53,7 @@ const { parseArgs }: typeof import("node:util") = require("node:util");
 // Run from the repository root with PowerShell.
 // pnpm --filter @automovie/test exec node (Join-Path $PWD 'test/src/benchmarks/motion/run.cts') --workload humans --actors '1,10,50,100,300' --seed 307
 // Use --workload staged-crowd --actors '12,100,300' --density dense --browser for the animated formation.
+// Use --workload collision-sync --actors '10,20' for the film host's persistent collision world per frame.
 // The test workspace supplies esbuild. Sources retain their normal paths and
 // the compiler keeps every output in memory.
 const benchmarkRoot = path.resolve(__dirname, "../../../..");
@@ -211,6 +215,22 @@ interface IInstancedTracksSource {
   engine: typeof Engine;
   render: typeof Render;
   createHumanPolygonFixture: () => PolygonFixtureSkeleton;
+}
+
+interface ICollisionSyncSource {
+  render: typeof Render;
+  THREE: typeof THREE;
+  canonical: {
+    prepare(
+      params: IAutoMovieHumanParameters,
+      options: IAutoMovieHumanCanonicalBody.IPrepareOptions,
+    ): IAutoMovieHumanCanonicalBody.IBody;
+    prepareDisplay(body: IAutoMovieHumanCanonicalBody.IBody): IAutoMovieHumanCanonicalBody.IDisplay;
+    REFLECTION: readonly number[];
+  };
+  person: { params: IAutoMovieHumanParameters; mass: number };
+  /** The persistent collision world's work since the last read, from the collision-sync probe. */
+  collisionFrame: () => ICollisionSyncFrame;
 }
 
 interface IPackedDisplayTrack {
@@ -806,13 +826,24 @@ function heroInput(count: number, seed: number): IPlaygroundComposition {
   };
 }
 
-function measureComposition(composition: IPlaygroundComposition, workload: string, seed: number, source: IHumanSource, inputHash?: string): void {
-  measureHuman(
+function measureComposition(
+  composition: IPlaygroundComposition,
+  workload: string,
+  seed: number,
+  source: IHumanSource,
+  inputHash?: string,
+): IAutoMovieResult<null, IAutoMovieError> {
+  return measureHuman(
     composition,
     workload,
     seed,
     source,
-    () => source.PlaygroundPerformance.build(composition).performance,
+    (): IAutoMovieResult<Motions.AutoMovieMotionHumanPerformance, IAutoMovieError, null> => {
+      const result = source.PlaygroundPerformance.prepare(composition);
+      return result.success
+        ? { ...result, value: result.value.performance }
+        : { ...result, value: null };
+    },
     inputHash,
   );
 }
@@ -822,19 +853,27 @@ function measureHuman(
   workload: string,
   seed: number,
   { engine, PlaygroundBodies }: Pick<IHumanSource, "engine" | "PlaygroundBodies">,
-  prepare: () => Motions.AutoMovieMotionHumanPerformance,
+  prepare: () => IAutoMovieResult<Motions.AutoMovieMotionHumanPerformance, IAutoMovieError, Motions.AutoMovieMotionHumanPerformance | null>,
   inputHash: string = hash(JSON.stringify(composition)),
-): void {
+): IAutoMovieResult<null, IAutoMovieError> {
   const count = composition.performers.length;
   print("start", { workload, count, inputHash });
   const bodies = new Set(composition.performers.map(({ body }) => body));
   const fixture = measure(() => {
     for (const body of bodies) PlaygroundBodies.get(body);
   });
-  const cold = measure(() => prepare().end);
+  const cold = measure((): IAutoMovieResult<number, IAutoMovieError, null> => {
+    const result: ReturnType<typeof prepare> = prepare();
+    return result.success ? { ...result, value: result.value.end } : { ...result, value: null };
+  });
+  if (!cold.value.success) return cold.value;
   const warm = measure(prepare);
-  const performance = warm.value;
-  assert.equal(performance.end, cold.value);
+  if (!warm.value.success) return { ...warm.value, value: null };
+  const warnings: readonly IAutoMovieError[] | undefined = warm.value.warnings?.length
+    ? warm.value.warnings
+    : undefined;
+  const performance: Motions.AutoMovieMotionHumanPerformance = warm.value.value;
+  assert.equal(performance.end, cold.value.value);
   const bind = measure(() =>
     composition.performers.map(({ subject }) =>
       performance.preparePerformer(subject).prepareBones(bones),
@@ -918,7 +957,16 @@ function measureHuman(
     sample,
     verify: verify.timing,
     requestedActorReads: times.length * count,
+    ...(warnings === undefined ? {} : { warnings }),
   });
+  return { success: true, value: null, ...(warnings === undefined ? {} : { warnings }) };
+}
+
+/** Expose preparation findings and mark the workload as refused. */
+function recordMeasurementRefusal(workload: string, result: IAutoMovieResult<null, IAutoMovieError>): void {
+  if (result.success) return;
+  print("refusal", { workload, errors: result.errors, warnings: result.warnings });
+  process.exitCode = 1;
 }
 
 function measureOfficeControl(seed: number, source: IOfficeControlSource): void {
@@ -926,16 +974,19 @@ function measureOfficeControl(seed: number, source: IOfficeControlSource): void 
   const subject = "reader";
   const performers = [{ subject, body: "m1" }];
   const input = { seed: String(seed), performers, actions: 40, spanSeconds: 1 };
-  function stand(context: IAutoMovieMotionHumanActionContext) {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [
-        { name: "opening", length: 0.5, fixed: true, event: false },
-        { name: "middle", length: 0.5, fixed: true, event: true },
-      ],
-    });
+  function stand(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"opening" | "middle">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [
+          { name: "opening", length: 0.5, fixed: true, event: false },
+          { name: "middle", length: 0.5, fixed: true, event: true },
+        ],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: position, rotation } = context.entry.pose.root!;
     const root = { position, rotation };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -943,16 +994,20 @@ function measureOfficeControl(seed: number, source: IOfficeControlSource): void 
         { time: "end", root },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
   }
   const prepare = () => {
     let chain = motions.AutoMovieMotionHumanChain.subject(subject);
     for (let i = 0; i < input.actions; ++i) chain = chain.play({ name: "stand", template: stand, params: {} });
-    return new motions.AutoMovieMotionHumanPerformance({
+    return motions.AutoMovieMotionHumanPerformance.prepare({
       seed: input.seed,
       performers: [
         {
@@ -966,7 +1021,7 @@ function measureOfficeControl(seed: number, source: IOfficeControlSource): void 
       composition: chain.node,
     });
   };
-  measureHuman(input, "office-40", seed, source, prepare);
+  recordMeasurementRefusal("office-40", measureHuman(input, "office-40", seed, source, prepare));
 }
 
 function isInstanceMesh(child: THREE.Object3D): child is THREE.InstancedMesh {
@@ -978,7 +1033,11 @@ function measureFormation(count: number, seed: number, { engine, render, archety
   const fixture = measure(() =>
     archetypes.AutoMovieArchetypeBox.create({ id: "crowd-proxy" }, seed),
   );
-  const model = fixture.value;
+  const construction = fixture.value;
+  if (!construction.success)
+    throw new Error(`Crowd proxy construction failed: ${JSON.stringify(construction.errors)}`);
+  const model = construction.value;
+  assert(model !== null, "The admitted crowd proxy has no model");
   const files = Math.min(20, count);
   const design: IAutoMovieFormationDesign = {
     id: "crowd",
@@ -1114,11 +1173,11 @@ function scalePolygonSkeleton(base: PolygonFixtureSkeleton, scale: number): Poly
     posed: base.posed.map(
       (placement): IAutoMovieHumanBonePlacement => ({
         bone: placement.bone,
-        position: [
-          placement.position[0] * scale,
-          placement.position[1] * scale,
-          placement.position[2] * scale,
-        ],
+        position: {
+          x: placement.position.x * scale,
+          y: placement.position.y * scale,
+          z: placement.position.z * scale,
+        },
         rotation: placement.rotation,
       }),
     ),
@@ -1155,9 +1214,9 @@ function buildSyntheticActorTrack(
       const bone = order[row]!;
       const placement = restByBone.get(bone);
       const offset = frameBase + row * 8;
-      values[offset] = placement ? placement.position[0] : 0;
-      values[offset + 1] = placement ? placement.position[1] : 0;
-      values[offset + 2] = placement ? placement.position[2] : 0;
+      values[offset] = placement?.position.x ?? 0;
+      values[offset + 1] = placement?.position.y ?? 0;
+      values[offset + 2] = placement?.position.z ?? 0;
       values[offset + 3] = 0;
       if (bone.includes("Arm") || bone.includes("Leg")) {
         const sign = bone.startsWith("left") ? 1 : -1;
@@ -1166,10 +1225,10 @@ function buildSyntheticActorTrack(
         values[offset + 6] = sign * sq;
         values[offset + 7] = cq;
       } else {
-        values[offset + 4] = placement ? placement.rotation[0] : 0;
-        values[offset + 5] = placement ? placement.rotation[1] : 0;
-        values[offset + 6] = placement ? placement.rotation[2] : 0;
-        values[offset + 7] = placement ? placement.rotation[3] : 1;
+        values[offset + 4] = placement?.rotation.x ?? 0;
+        values[offset + 5] = placement?.rotation.y ?? 0;
+        values[offset + 6] = placement?.rotation.z ?? 0;
+        values[offset + 7] = placement?.rotation.w ?? 1;
       }
     }
     const rootOffset = frameBase + order.length * 8;
@@ -1414,13 +1473,16 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
   const fullBones = Object.keys(
     engine.AutoMovieEngineBoneIndex,
   ) as AutoMovieHumanoidBone[];
-  const slideTemplate = (context: IAutoMovieMotionHumanActionContext) => {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "move", length: duration, fixed: true, event: false }],
-    });
+  function slideTemplate(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"move">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "move", length: duration, fixed: true, event: false }],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: startPos, rotation } = context.entry.pose.root!;
     const endPos = { x: startPos.x + 1.2, y: startPos.y, z: startPos.z + 0.6 };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -1428,19 +1490,26 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
         { time: "end", root: { position: endPos, rotation } },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
-  };
-  const standTemplate = (context: IAutoMovieMotionHumanActionContext) => {
-    const phases = motions.AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [{ name: "held", length: duration, fixed: true, event: false }],
-    });
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
+  }
+  function standTemplate(context: IAutoMovieMotionHumanActionContext): ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> {
+    const clock: ReturnType<typeof motions.AutoMovieMotionHumanPhases.sequenceResult<"held">> =
+      motions.AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [{ name: "held", length: duration, fixed: true, event: false }],
+      });
+    if (!clock.success) return clock;
+    const phases: typeof clock.value = clock.value;
     const { translation: position, rotation } = context.entry.pose.root!;
     const root = { position, rotation };
-    const base = motions.AutoMovieMotionHumanPose.root(context, {
+    const base: ReturnType<typeof motions.AutoMovieMotionHumanPose.root> = motions.AutoMovieMotionHumanPose.root(context, {
       phases,
       frame: "world",
       keys: [
@@ -1448,12 +1517,16 @@ function measurePackedDisplay(count: number, seed: number, source: IPackedDispla
         { time: "end", root },
       ],
     });
-    return motions.AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [],
-    });
-  };
+    const plan: ReturnType<typeof motions.AutoMovieMotionHumanAuthoring.prepareResult> =
+      motions.AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base,
+        parts: [],
+      });
+    return clock.warnings === undefined
+      ? plan
+      : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
+  }
   const performers = Array.from({ length: count }, (_, index) => ({
     subject: `actor-${index}`,
     body,
@@ -1726,6 +1799,145 @@ function measureStrikeContacts(count: number, seed: number, engine: typeof Engin
   }
 }
 
+/**
+ * Time the persistent collision world of a film subject's capture inspection.
+ *
+ * `count` polygon men, each built with the body's contact profile so its
+ * jointed body is bound, stand 2 m apart beside a clone of each mirrored below
+ * the floor as its reflection. Every actor and its reflection sway 0.3 m along
+ * x on their own phase, so every proxy moves on every frame. The film subject
+ * inspects each placed frame in `capture` mode with no `inspectionLayers`,
+ * the persistent-world path of the film host's inspection (#4981).
+ */
+async function measureCollisionSync(count: number, seed: number, source: ICollisionSyncSource): Promise<void> {
+  const workload = "collision-sync";
+  const frameCount = 40;
+  const filmFps = 30;
+  const spacing = 2;
+  const swing = 0.3;
+  const inputHash = hash(
+    JSON.stringify({ workload, count, seed, frameCount, filmFps, spacing, swing, person: source.person }),
+  );
+  print("start", { workload, count, inputHash });
+  const { THREE, render, canonical } = source;
+  const body = canonical.prepare(source.person.params, { mass: source.person.mass, id: "m-average" });
+  const display = canonical.prepareDisplay(body);
+  const rest = display.bones.map((bone: IAutoMovieHumanBindBone): IAutoMovieHumanBonePlacement => ({
+    bone: bone.bone,
+    position: { x: bone.position[0], y: bone.position[1], z: bone.position[2] },
+    rotation: { x: 0, y: 0, z: 0, w: 1 },
+  }));
+  const columns = Math.ceil(Math.sqrt(count));
+  const duration = (frameCount - 1) / filmFps;
+  // Golden-ratio phases offset by the seed, so neighbours never sway together.
+  const phases = Array.from(
+    { length: count },
+    (_, index: number): number => 2 * Math.PI * (((index + 1) * 0.6180339887498949 + seed / 0x100000000) % 1),
+  );
+  const film: Render.IAutoMovieRenderFilm = {
+    durationSeconds: duration,
+    fps: filmFps,
+    create: async (): Promise<Render.IAutoMovieRenderFilmProduction> => {
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 200);
+      camera.position.set(0, 1.5, columns * spacing + 4);
+      camera.lookAt(0, 1, 0);
+      const drawings: Render.AutoMovieRenderHumanPolygon.IDrawing[] = [];
+      const placed: { actor: THREE.Object3D; reflection: THREE.Object3D; x: number; z: number; phase: number }[] = [];
+      for (let index = 0; index < count; ++index) {
+        const drawing = render.AutoMovieRenderHumanPolygon.build({ bones: display.bones, posed: rest }, { profile: body.profile });
+        drawings.push(drawing);
+        const figure = new THREE.Group();
+        figure.matrixAutoUpdate = false;
+        figure.matrix.fromArray([...canonical.REFLECTION]);
+        figure.add(drawing.object);
+        const actor = new THREE.Group();
+        actor.name = `actor-${index}`;
+        actor.add(figure);
+        const reflection = new THREE.Group();
+        reflection.name = `reflection-${index}`;
+        reflection.scale.set(1, -1, 1);
+        reflection.add(figure.clone());
+        scene.add(actor, reflection);
+        placed.push({
+          actor,
+          reflection,
+          x: ((index % columns) - (columns - 1) / 2) * spacing,
+          z: (Math.floor(index / columns) - (columns - 1) / 2) * spacing,
+          phase: phases[index]!,
+        });
+      }
+      return {
+        scene,
+        camera,
+        seek: (seconds: number): void => {
+          for (const { actor, reflection, x, z, phase } of placed) {
+            const sway = x + swing * Math.sin((2 * Math.PI * seconds) / duration + phase);
+            actor.position.set(sway, 0, z);
+            reflection.position.set(sway, 0, z);
+          }
+          scene.updateMatrixWorld(true);
+        },
+        dispose: (): void => {
+          for (const drawing of drawings) drawing.dispose();
+          scene.clear();
+        },
+      };
+    },
+  };
+  const mounted = await render.AutoMovieRenderFilm.subject(workload, film).create();
+  try {
+    const inspect = mounted.inspectPlaced;
+    assert(inspect !== undefined, "The film subject inspects its placed scene");
+    source.collisionFrame();
+    const rows: (ICollisionSyncFrame & { inspectMs: number })[] = [];
+    for (let frame = 0; frame < frameCount; ++frame) {
+      const seconds = frame / filmFps;
+      await mounted.seek(seconds);
+      const before = performance.now();
+      const diagnostics = inspect({
+        time: { filmTime: seconds, outputFrame: frame },
+        scene: mounted.scene,
+        camera: mounted.camera,
+        width: mounted.width,
+        height: mounted.height,
+        mode: "capture",
+      });
+      const inspectMs = performance.now() - before;
+      const world = source.collisionFrame();
+      assert.equal(world.observes, 1, `frame ${frame} reads the persistent world once`);
+      rows.push({ ...world, inspectMs });
+      print("frame", { workload, count, frame, inspectMs, ...world, findings: diagnostics.findings.length });
+    }
+    // The first frame builds the world cold; the incremental path is the rest.
+    const incremental = rows.slice(1);
+    const percentile = (values: number[], fraction: number): number => {
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.ceil(sorted.length * fraction) - 1]!;
+    };
+    const summary = (pick: (row: ICollisionSyncFrame & { inspectMs: number }) => number) => {
+      const values = incremental.map(pick);
+      return { p50: percentile(values, 0.5), p95: percentile(values, 0.95), max: Math.max(...values) };
+    };
+    print("result", {
+      workload,
+      count,
+      inputHash,
+      frames: rows.length,
+      coldCreateMs: rows[0]!.createMs,
+      rebuilds: incremental.reduce((sum, row) => sum + row.creates, 0),
+      syncMs: summary((row) => row.syncMs),
+      observeMs: summary((row) => row.observeMs),
+      inspectMs: summary((row) => row.inspectMs),
+      dirtyProxies: summary((row) => row.dirtyProxies),
+      livePairs: summary((row) => row.livePairs),
+      proxies: rows[rows.length - 1]!.proxies,
+    });
+  } finally {
+    mounted.dispose();
+  }
+}
+
 function measureXpbdSettle(count: number, seed: number, engine: typeof Engine): void {
   const workload = "xpbd-settle";
   const settleSteps = 120;
@@ -1890,13 +2102,12 @@ function measureGallery(
     const verdict = measure(() =>
       sceneChecks.judge(
         job,
-        sceneTakeChecks.admit(
-          job,
+        sceneTakeChecks.prepareAdmission(
           composition.value,
           result,
           built,
           encoded.value,
-        ),
+        )(job),
       ),
     );
     if (verdict.value !== null) accepted = false;
@@ -1937,17 +2148,31 @@ function measureOffice(
   const job = checkSceneTakesApi.list(["office"])[0]!;
   const composition = measure(() => checkSceneTakesApi.compose(job));
   const inputHash = hash(JSON.stringify(composition.value));
+  const { PlaygroundChain } = source.galleryCompute;
+  let result: ReturnType<typeof measureComposition>;
   try {
-    measureComposition(composition.value, "office", seed, source, inputHash);
+    result = measureComposition(composition.value, "office", seed, source, inputHash);
   } catch (error: unknown) {
-    const { PlaygroundChain } = source.galleryCompute;
-    if (!(error instanceof PlaygroundChain.MissingAction)) throw error;
+    // Earlier benchmark arms expose the missing binding as this exception.
+    const legacy = "MissingAction" in PlaygroundChain ? PlaygroundChain.MissingAction : undefined;
+    if (
+      typeof legacy !== "function" || !(error instanceof legacy) ||
+      !(error instanceof Error) || !("action" in error) || typeof error.action !== "string"
+    ) throw error;
+    print("office-refusal", { job, inputHash, kind: "missing-action", action: error.action, reason: error.message });
+    return false;
+  }
+  if (!result.success) {
+    const missing: IAutoMovieError | undefined = result.errors.find(
+      (error: IAutoMovieError): boolean => error.path === PlaygroundChain.MISSING_ACTION_PATH,
+    );
     print("office-refusal", {
       job,
       inputHash,
-      kind: "missing-action",
-      action: error.action,
-      reason: error.message,
+      kind: missing === undefined ? "preparation" : "missing-action",
+      ...(missing === undefined ? {} : { action: missing.value, reason: missing.reason }),
+      errors: result.errors,
+      warnings: result.warnings,
     });
     return false;
   }
@@ -2302,7 +2527,7 @@ async function main(): Promise<void> {
   });
   const { workload, density, representation, "group-material": groupMaterial, "presentation-trace": trace } = values;
   assert(
-    ["humans", "formations", "instanced-tracks", "packed-display", "strike-contacts", "xpbd-settle", "contact", "office", "office-40", "staged-crowd", ...Object.keys(testFixtures), ...Object.keys(galleryScenes)].includes(
+    ["humans", "formations", "instanced-tracks", "packed-display", "strike-contacts", "xpbd-settle", "collision-sync", "contact", "office", "office-40", "staged-crowd", ...Object.keys(testFixtures), ...Object.keys(galleryScenes)].includes(
       workload,
     ),
     `Unknown workload ${workload}`,
@@ -2342,12 +2567,14 @@ async function main(): Promise<void> {
     /^\d+$/.test(values.seed) && Number.isSafeInteger(seed) && seed <= 0xffffffff,
     "Expected an unsigned 32-bit seed",
   );
-  const populations = workload === "formations" || workload === "staged-crowd" || workload === "instanced-tracks" || workload === "packed-display" || workload === "strike-contacts" || workload === "xpbd-settle";
+  const populations = workload === "formations" || workload === "staged-crowd" || workload === "instanced-tracks" || workload === "packed-display" || workload === "strike-contacts" || workload === "xpbd-settle" || workload === "collision-sync";
   const defaultActors = workload === "strike-contacts"
     ? "2,8,100,300"
     : workload === "xpbd-settle"
       ? "12,48"
-      : populations
+      : workload === "collision-sync"
+        ? "10,20"
+        : populations
         ? "12,100,300"
         : "1,10,50,100,300";
   const counts = (values.actors ?? defaultActors).split(",").map((count) => {
@@ -2381,10 +2608,12 @@ async function main(): Promise<void> {
     return;
   }
   assert(
-    !values["owner-counts"] || ["office", "office-40", "monkey", "selective-set-down"].includes(workload),
+    !values["owner-counts"] || ["office", "office-40", "monkey", "selective-set-down", "collision-sync"].includes(workload),
     "No owner probes are defined for this workload",
   );
-  const diagnostics: IOwnerCounters | undefined = values["owner-counts"]
+  // The collision-sync workload's measurement is its probe of the film host's
+  // persistent collision world, so it always loads it.
+  const diagnostics: IOwnerCounters | undefined = values["owner-counts"] || workload === "collision-sync"
     ? require("./ownerCounters.cts").prepareOwnerCounters(workload)
     : undefined;
   const profileEnabled = values.profile || process.env.AUTOMOVIE_TEST_PROFILE === "1";
@@ -2401,14 +2630,15 @@ async function main(): Promise<void> {
       workload,
       seed,
       counts,
-      diagnostics?.source,
+      diagnostics,
     );
   } finally {
     if (diagnostics !== undefined) print("owner-counts", { workload, ...diagnostics.result() });
   }
 }
 
-async function runWorkload(values: IWorkloadOptions, workload: string, seed: number, counts: readonly number[], observe?: SourceProbe): Promise<void> {
+async function runWorkload(values: IWorkloadOptions, workload: string, seed: number, counts: readonly number[], diagnostics?: IOwnerCounters): Promise<void> {
+  const observe: SourceProbe | undefined = diagnostics?.source;
   const load = measure(() => {
     const benchmark = loadSources(observe);
     const engine: typeof Engine = fromRoot("./packages/engine/src/index.ts");
@@ -2442,6 +2672,23 @@ async function runWorkload(values: IWorkloadOptions, workload: string, seed: num
     }
     if (workload === "xpbd-settle") {
       return { kind: "xpbd-settle" as const, engine };
+    }
+    if (workload === "collision-sync") {
+      assert(diagnostics !== undefined, "The collision-sync workload reads its probe");
+      const canonical = fromRoot("./packages/human/src/skeleton/AutoMovieHumanCanonicalBody.ts") as {
+        AutoMovieHumanCanonicalBody: ICollisionSyncSource["canonical"];
+      };
+      const peopleModule = benchmark("../../internal/people/MOTION_HUMAN_PEOPLE.ts") as {
+        MOTION_HUMAN_PEOPLE: Record<string, ICollisionSyncSource["person"]>;
+      };
+      return {
+        kind: "collision-sync" as const,
+        render: fromRoot("./packages/render/src/index.ts") as typeof Render,
+        THREE: fromRunner("three") as typeof THREE,
+        canonical: canonical.AutoMovieHumanCanonicalBody,
+        person: peopleModule.MOTION_HUMAN_PEOPLE["m-average"]!,
+        collisionFrame: diagnostics.collisionFrame,
+      };
     }
     if (workload === "packed-display") {
       const motions: typeof Motions = fromRoot("./packages/motions/src/index.ts");
@@ -2553,6 +2800,8 @@ async function runWorkload(values: IWorkloadOptions, workload: string, seed: num
       for (const count of counts) measureStrikeContacts(count, seed, source.engine);
     } else if (source.kind === "xpbd-settle") {
       for (const count of counts) measureXpbdSettle(count, seed, source.engine);
+    } else if (source.kind === "collision-sync") {
+      for (const count of counts) await measureCollisionSync(count, seed, source);
     } else if (source.kind === "test") {
       await measureTestFixture(source.workload, source);
     } else if (source.kind === "office-control") {
@@ -2573,10 +2822,11 @@ async function runWorkload(values: IWorkloadOptions, workload: string, seed: num
       } else {
         // The published contact take exercises a clasp across a supported seat change.
         const job = takeSource.list(["supported-chair-to-bed"])[0]!;
-        measureComposition(takeSource.compose(job), workload, seed, source);
+        recordMeasurementRefusal(workload, measureComposition(takeSource.compose(job), workload, seed, source));
       }
     } else {
-      for (const count of counts) measureComposition(heroInput(count, seed), workload, seed, source);
+      for (const count of counts)
+        recordMeasurementRefusal(workload, measureComposition(heroInput(count, seed), workload, seed, source));
     }
   });
 }

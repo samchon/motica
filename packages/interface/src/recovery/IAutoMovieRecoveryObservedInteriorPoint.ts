@@ -6,6 +6,11 @@ export interface IAutoMovieRecoveryObservedInteriorPoint {
   /** Oriented pair of zero-based original current-point ordinals. */
   sourceEdge: [number, number];
 
-  /** Affine fraction strictly between 0 and 1 along sourceEdge. */
+  /**
+   * Affine fraction strictly between 0 and 1 along sourceEdge.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
+   */
   fraction: number;
 }

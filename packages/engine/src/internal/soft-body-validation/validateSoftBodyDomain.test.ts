@@ -35,6 +35,7 @@ test("admits an indexed cloth whose shortest edge bounds the step", () => {
   // Legs of 1 m: the shortest edge is 1, so the travel is 0.5 * 1 / 1.
   assert.deepEqual(validateSoftBodyDomain({ domain: triangle(1) }), {
     success: true,
+    value: null,
   });
 });
 
@@ -42,12 +43,16 @@ test("measures the travel from the cloth's own shortest rest edge", () => {
   // Legs of 1 / 4 m: the travel is 0.5 * 1 / 0.25 = 2.
   assert.deepEqual(validateSoftBodyDomain({ domain: triangle(0.25) }), {
     success: false,
-    violations: [
+    value: null,
+    errors: [
       {
+        domain: "constraint",
         kind: "range",
         path: "$input.solver.fixedStepSeconds",
         expected:
           "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+        reason: "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+        fix: "Use a value for $input.solver.fixedStepSeconds that meets the requirement (a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2)",
         value: 0.5,
         overshoot: 1,
         severity: "error",
@@ -61,11 +66,15 @@ test("reports a triangle naming a missing particle at its indices", () => {
     validateSoftBodyDomain({ domain: triangle(1, [0, 1, 7]) }),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.indices",
           expected: 'soft body "triangle" has an invalid triangle at index 0',
+          reason: 'soft body "triangle" has an invalid triangle at index 0',
+          fix: "Use a value for $input.indices that meets the requirement (soft body \"triangle\" has an invalid triangle at index 0)",
           value: [0, 1, 7],
           severity: "error",
         },

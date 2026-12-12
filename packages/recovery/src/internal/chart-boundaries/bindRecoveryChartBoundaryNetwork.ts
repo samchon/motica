@@ -5,15 +5,26 @@ import type {
   IAutoMovieRecoveryChartBoundary,
   IAutoMovieRecoveryChartBoundaryNetwork,
   IAutoMovieRecoveryChartBoundaryNetworkRegistry,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { isReversedRecoveryWord } from "./isReversedRecoveryWord";
 
 /** Bind the augmented chart sides to fitted maximal physical arcs. */
 export function bindRecoveryChartBoundaryNetwork(
   input: IAutoMovieRecoveryChartBoundaryNetwork.IInput,
   context: IAutoMovieRecoveryChartBoundaryNetworkRegistry.IResult,
-): IAutoMovieRecoveryChartBoundaryNetwork.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartBoundaryNetwork.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "An ordered physical chart boundary network with uniquely registered arcs.",
+      reason,
+      "Correct the named chart bank or source observations before fitting the shared boundary.",
+    );
+  }
   const {
     points,
     charts,
@@ -26,14 +37,14 @@ export function bindRecoveryChartBoundaryNetwork(
   const graph: Map<string, IRecoveryChartBoundaryNetworkBindingsGraphEntry> =
       new Map(),
     neighbors: Map<string, Set<string>> = new Map();
-  for (const chart of charts)
-    for (const side of chart.sides)
+  for (const [chartIndex, chart] of charts.entries())
+    for (const [sideIndex, side] of chart.sides.entries())
       for (let i: number = 0; i + 1 < side.length; i++) {
         const a: string = chart.physicalKeys[side[i]!]!,
           b: string = chart.physicalKeys[side[i + 1]!]!,
           key: string = pair(a, b);
         if (a === b)
-          throw new Error("A physical boundary graph edge is collapsed");
+          return refuse(`$input.charts[${chartIndex}].sides[${sideIndex}][${i}]`, a, "A physical boundary graph edge is collapsed");
         if (!graph.has(key)) graph.set(key, { a, b, charts: new Set() });
         graph.get(key)!.charts.add(chart.name);
         for (const [first, last] of [
@@ -58,22 +69,22 @@ export function bindRecoveryChartBoundaryNetwork(
   }
   const examined: Set<string> = new Set(),
     anchors: Set<string> = new Set();
-  function follow(first: string, next: string): string[] {
+  function follow(first: string, next: string): IAutoMovieResult<string[], IAutoMovieRecoveryError.IAdmission, null> {
     const word: string[] = [first];
     let previous: string = first,
       current: string = next;
     while (true) {
       const key: string = pair(previous, current);
       if (examined.has(key))
-        throw new Error("Boundary anchor traversal revisited a physical edge");
+        return refuse("$input.charts", { previous, current }, "Boundary anchor traversal revisited a physical edge");
       examined.add(key);
       word.push(current);
-      if (current === first || canonicalBreaks.has(current)) return word;
+      if (current === first || canonicalBreaks.has(current)) return { success: true, value: word };
       const choices: string[] = [...neighbors.get(current)!].filter(
         (value: string): boolean => value !== previous,
       );
       if (choices.length !== 1)
-        throw new Error("Boundary anchor traversal has ambiguous continuation");
+        return refuse("$input.charts", { previous, current, choices }, "Boundary anchor traversal has ambiguous continuation");
       previous = current;
       current = choices[0]!;
     }
@@ -81,13 +92,16 @@ export function bindRecoveryChartBoundaryNetwork(
   for (const first of [...canonicalBreaks].sort(compare))
     for (const next of [...(neighbors.get(first) ?? [])].sort(compare)) {
       if (examined.has(pair(first, next))) continue;
-      const word: string[] = follow(first, next);
+      const followed: ReturnType<typeof follow> = follow(first, next);
+      if (!followed.success) return followed;
+      const word: string[] = followed.value;
       if (word.at(-1) === first) {
         const interior: string[] = [...new Set(word.slice(1, -1))].sort(
           compare,
         );
         if (!interior.length)
-          throw new Error(
+          return refuse(
+            "$input.charts", word,
             "A junction-return boundary has no distinct observed anchor",
           );
         anchors.add(interior[0]!);
@@ -95,14 +109,18 @@ export function bindRecoveryChartBoundaryNetwork(
     }
   for (const [key, edge] of graph) {
     if (examined.has(key)) continue;
-    const word: string[] = follow(edge.a, edge.b);
+    const followed: ReturnType<typeof follow> = follow(edge.a, edge.b);
+    if (!followed.success) return followed;
+    const word: string[] = followed.value;
     if (word.at(-1) !== word[0])
-      throw new Error(
+      return refuse(
+        "$input.charts", word,
         "An unanchored boundary chain does not form a closed cycle",
       );
     const unique: string[] = [...new Set(word.slice(0, -1))].sort(compare);
     if (unique.length < 2)
-      throw new Error(
+      return refuse(
+        "$input.charts", word,
         "A closed boundary cycle has fewer than two distinct observed anchors",
       );
     anchors.add(unique[0]!);
@@ -130,7 +148,8 @@ export function bindRecoveryChartBoundaryNetwork(
     while (true) {
       const key: string = pair(previous, current);
       if (visited.has(key))
-        throw new Error(
+        return refuse(
+          "$input.charts", { previous, current },
           "A maximal boundary arc revisited an owned physical edge",
         );
       visited.add(key);
@@ -140,12 +159,13 @@ export function bindRecoveryChartBoundaryNetwork(
         (key: string): boolean => key !== previous,
       );
       if (next.length !== 1)
-        throw new Error("A maximal arc has ambiguous continuation");
+        return refuse("$input.charts", { previous, current, next }, "A maximal arc has ambiguous continuation");
       previous = current;
       current = next[0]!;
     }
     if (word[0] === word.at(-1))
-      throw new Error(
+      return refuse(
+        "$input.charts", word,
         "A closed boundary arc lacks distinct observed-anchor breaks",
       );
     if (isReversedRecoveryWord(word)) word.reverse();
@@ -158,26 +178,23 @@ export function bindRecoveryChartBoundaryNetwork(
       );
       // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
       if (part <= 0 || part === Infinity || length + part <= length)
-        throw new Error(
+        return refuse(
+          "$input.charts", { first: word[i], last: word[i + 1], lengthMm: part },
           "Arc physical polyline length is not strict and finite",
         );
       length += part;
       edgeArc.set(pair(word[i]!, word[i + 1]!), arcs.length);
     }
-    arcs.push({
+    const boundary: ReturnType<typeof input.owner.get> = input.owner.get(
       word,
-      length,
-      boundary: input.owner.get(
-        word,
-        word.map(
-          (key: string): Readonly<AutoMovieVector3Tuple> => points.get(key)!,
-        ),
-      ),
-    });
+      word.map((key: string): Readonly<AutoMovieVector3Tuple> => points.get(key)!),
+    );
+    if (!boundary.success) return boundary;
+    arcs.push({ word, length, boundary: boundary.value });
   }
   if (visited.size !== graph.size)
-    throw new Error("A boundary component lacks complete open-arc ownership");
-  for (const chart of charts)
+    return refuse("$input.charts", { covered: visited.size, edges: graph.size }, "A boundary component lacks complete open-arc ownership");
+  for (const [chartIndex, chart] of charts.entries())
     for (let s: number = 0; s < 4; s++) {
       interface ISelectedItem {
         arc: (typeof arcs)[number];
@@ -200,7 +217,8 @@ export function bindRecoveryChartBoundaryNetwork(
               key !== chart.physicalKeys[side[at + i]!],
           )
         )
-          throw new Error(
+          return refuse(
+            `$input.charts[${chartIndex}].sides[${s}][${at}]`, { first, second, word },
             "A side is not a complete concatenation of maximal arc registrations",
           );
         selected.push({ arc, reverse });
@@ -213,7 +231,7 @@ export function bindRecoveryChartBoundaryNetwork(
       );
       // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
       if (total <= 0 || total === Infinity)
-        throw new Error("A composite boundary has no physical length");
+        return refuse(`$input.charts[${chartIndex}].sides[${s}]`, total, "A composite boundary has no physical length");
       const spans: AutoMovieCubicBezierControls3[] = [],
         knots: number[] = [0],
         parameters: number[] = [];
@@ -265,7 +283,8 @@ export function bindRecoveryChartBoundaryNetwork(
         prefix += arc.length;
         const end: number = p + 1 === selected.length ? 1 : prefix / total;
         if (end <= start)
-          throw new Error(
+          return refuse(
+            `$input.charts[${chartIndex}].sides[${s}]`, { arc: arc.word, start, end },
             "A composite arc has no representable positive side interval",
           );
         const pieceKnots: number[] = boundary.knots.map(
@@ -313,7 +332,8 @@ export function bindRecoveryChartBoundaryNetwork(
             ),
         )
       )
-        throw new Error(
+        return refuse(
+          `$input.charts[${chartIndex}].sides[${s}]`, { parameters, knots },
           "Composite boundary registration lost points or strict normalized phases",
         );
       const id: string = `network.side.${chart.name}.${s}`,
@@ -352,11 +372,11 @@ export function bindRecoveryChartBoundaryNetwork(
     }
   // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
   if (maximumPointChange === Infinity)
-    throw new Error("Private-bank point displacement accounting overflowed");
+    return refuse("$input.charts", maximumPointChange, "Private-bank point displacement accounting overflowed");
   diagnostics.push(
     `Canonical base-edge subdivision maximumPointChangeMm=${maximumPointChange}; binary64 measurements are not exact PL preservation certificates`,
   );
-  return { charts, diagnostics, maximumPointChangeMm: maximumPointChange };
+  return { success: true, value: { charts, diagnostics, maximumPointChangeMm: maximumPointChange } };
 }
 
 interface IRecoveryChartBoundaryNetworkBindingsGraphEntry {

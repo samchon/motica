@@ -1,11 +1,11 @@
 import type { IAutoMovieEntity } from "../entity/IAutoMovieEntity";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieGaitTable } from "./IAutoMovieGaitTable";
 import type { IAutoMovieMotionCycle } from "./IAutoMovieMotionCycle";
 import type { IAutoMovieMotionEntityPlan } from "./IAutoMovieMotionEntityPlan";
 import type { IAutoMovieMotionGround } from "./IAutoMovieMotionGround";
-import type { IAutoMovieMotionLeggedFailure } from "./IAutoMovieMotionLeggedFailure";
 import type { IAutoMovieMotionLeggedMoved } from "./IAutoMovieMotionLeggedMoved";
-import type { IAutoMovieMotionLeggedPosed } from "./IAutoMovieMotionLeggedPosed";
 import type { IAutoMovieMotionTrajectory } from "./IAutoMovieMotionTrajectory";
 
 /**
@@ -88,6 +88,8 @@ export namespace IAutoMovieMotionLegged {
      * Height of the hip joint above the ground standing, metres; positive: the
      * leg length a Froude change rule (`IAutoMovieGaitTableFroude`) is read
      * on.
+     *
+     * @exclusiveMinimum 0
      */
     hip: number;
 
@@ -171,7 +173,12 @@ export namespace IAutoMovieMotionLegged {
     Gait extends string = string,
     Effector extends string = string,
   > {
-    /** Its index along the plan, from 0. */
+    /**
+     * Its index along the plan, from 0.
+     *
+     * @minimum 0
+     * @multipleOf 1
+     */
     index: number;
 
     /** The film second it starts: its reference foot's previous touchdown. */
@@ -204,6 +211,9 @@ export namespace IAutoMovieMotionLegged {
     /**
      * How far a change of gait has passed at this stride, 0 to 1; 1 for a
      * stride of a settled gait.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     settled: number;
 
@@ -235,7 +245,12 @@ export namespace IAutoMovieMotionLegged {
     /** The planting effector. */
     effector: Effector;
 
-    /** Its count among this effector's stances, from 1. */
+    /**
+     * Its count among this effector's stances, from 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
 
     /** The stride its touchdown belongs to. */
@@ -319,56 +334,38 @@ export namespace IAutoMovieMotionLegged {
     lean?: boolean;
 
     /**
-     * An unlocked spherical link with a free limit, such as a quadruped's
-     * `tail`. The branch hangs from the body, clear of the planted limb chains
-     * in either direction, and uses a different link from `neck`. The link
-     * needs a body whose centre of mass lies away from its joint, as
-     * `AutoMovieArchetypeQuadrupedEntity.of` gives it.
+     * The root of a tail, an unlocked spherical link such as a quadruped's
+     * `tail`, with the unlocked spherical links that hang from it one from
+     * another (a quadruped's `tailMiddle` and `tailTip`). The branch hangs
+     * from the body, clear of the planted limb chains in either direction,
+     * forks nowhere and holds no `neck`. Each link's segment runs from its
+     * joint to the next link's; the last link's runs to twice its centre of
+     * mass, so the last link needs a body whose centre of mass lies away
+     * from its joint, as `AutoMovieArchetypeQuadrupedEntity.of` gives it.
      *
-     * The tail trails its accelerating parent as a damped uniform rod, with
-     * length `L` twice its centre-of-mass distance in metres and a natural
-     * angular frequency of `sqrt(3 g / (2 L))` radians per second. Damping
-     * follows Bechthold et al.'s measured hanging-hair decrement through
-     * `AutoMovieEngineMotionSecondary`. Absent, the tail is carried rigidly.
+     * The tail trails its accelerating parent as a chain of damped uniform
+     * rods: each joint swings at the natural angular frequency
+     * `sqrt(3 g / (2 L))` radians per second of the rod it carries, `L` the
+     * length in metres from that joint to the tail's far end, so the chain
+     * curls toward its tip. Damping follows Bechthold et al.'s measured
+     * hanging-hair decrement through `AutoMovieEngineMotionSecondary`.
+     * Absent, the tail is carried rigidly.
      */
     tail?: Link;
   }
 
-  /** A moved entity, or the first defect found. */
+  /** A moved entity or its motion preparation errors. */
   export type IMoveResult<
     Gait extends string = string,
     Effector extends string = string,
     Link extends string = string,
-  > =
-    | IAutoMovieMotionLeggedMoved<Gait, Effector, Link>
-    | IAutoMovieMotionLeggedFailure;
+  > = IAutoMovieResult<IAutoMovieMotionLeggedMoved<Gait, Effector, Link>, IAutoMovieMotionError, null>;
 
-  /** A planned footfall sequence. */
-  export interface ISuccess<
+  /** The footfall sequence or its motion preparation errors. */
+  export type IPlanResult<
     Gait extends string = string,
     Effector extends string = string,
-  > {
-    /** The discriminator. */
-    success: true;
-
-    /** The plan. */
-    value: IAutoMovieMotionLegged.IPlan<Gait, Effector>;
-  }
-
-  /** An accepted range. */
-  export interface IRange {
-    /** The discriminator. */
-    type: "range";
-
-    /** The least accepted value; null when unbounded. */
-    minimum: number | null;
-
-    /** The greatest accepted value; null when unbounded. */
-    maximum: number | null;
-
-    /** The unit. */
-    unit: string;
-  }
+  > = IAutoMovieResult<IPlan<Gait, Effector>, IAutoMovieMotionError, null>;
 
   /**
    * A four-legged posture an act passes through: standing square, head to the
@@ -421,7 +418,11 @@ export namespace IAutoMovieMotionLegged {
     /** The film second it ends. */
     end: number;
 
-    /** Cycles per second, positive. */
+    /**
+     * Cycles per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /** Degrees each way about the spine's line. */
@@ -454,7 +455,9 @@ export namespace IAutoMovieMotionLegged {
   }
 
   /** `pose`'s result. */
-  export type IPoseResult<Link extends string = string> =
-    | IAutoMovieMotionLeggedPosed<Link>
-    | IAutoMovieMotionLeggedFailure;
+  export type IPoseResult<Link extends string = string> = IAutoMovieResult<
+    IAutoMovieMotionEntityPlan<Link>,
+    IAutoMovieMotionError,
+    null
+  >;
 }

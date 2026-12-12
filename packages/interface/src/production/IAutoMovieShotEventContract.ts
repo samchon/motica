@@ -14,7 +14,11 @@ export interface IAutoMovieShotEventContract {
   /** Inclusive finite event window inside the owning shot's duration. */
   window: IAutoMovieShotEventContract.IWindow;
 
-  /** Non-empty unique actor, formation or object ids involved. */
+  /**
+   * Non-empty unique actor, formation or object ids involved.
+   *
+   * @minItems 1
+   */
   subjects: string[];
 
   /** Non-empty machine-checkable facts required at the realized event time. */

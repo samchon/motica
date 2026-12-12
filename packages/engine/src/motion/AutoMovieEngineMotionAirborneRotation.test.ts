@@ -34,6 +34,14 @@ import {
 } from "../internal/test/engine/airborneStillHistory";
 import { airborneTuckReach } from "../internal/test/engine/airborneTuckReach";
 
+function admitFlight(
+  props: Parameters<typeof AutoMovieEngineMotionAirborneRotation.prepareIntegrate>[0],
+) {
+  const result = AutoMovieEngineMotionAirborneRotation.prepareIntegrate(props);
+  assert.ok(result.success);
+  return result.value;
+}
+
 /** The identity orientation. */
 const IDENTITY: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -351,7 +359,7 @@ function fixed(): void {
     );
   if (history === undefined) throw new Error("The fixed hip was refused");
   const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-    AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+    admitFlight({
       history,
       ...interval,
       q0: IDENTITY,
@@ -413,7 +421,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
     const rate: IAutoMovieVector3 =
       AutoMovieEngineMotionAirborneRotation.prepareRate(momentum)(instant);
     const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-      AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+      admitFlight({
         history: () => instant,
         start: 0,
         end: 1,
@@ -452,7 +460,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
       let before: number = 0;
       let after: number = 0;
       const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-        AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+        admitFlight({
           history: (
             t: number,
           ): IAutoMovieIntegrateAirborneRotation.IInstant => {
@@ -528,7 +536,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
                 AutoMovieEngineQuaternion.rotateVector(basis, unit),
             );
             const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-              AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+              admitFlight({
                 history: (): IAutoMovieIntegrateAirborneRotation.IInstant => ({
                   inertia: {
                     moments: { x: 2 * scale, y: 2 * scale, z: 2 * scale },
@@ -612,7 +620,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
         AutoMovieEngineQuaternion.prepareAxisAngle(direction);
       const rate: number = 40 / moments[axis];
       const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-        AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+        admitFlight({
           history,
           start: 0,
           end: 1,
@@ -640,7 +648,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
     ]);
     const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
     const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-      AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+      admitFlight({
         history: AutoMovieEngineMotionAirborneRotation.prepareHistory(
           AIRBORNE_CORE,
           (t: number): IAutoMovieResolvedBones => {
@@ -682,7 +690,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
     const lambda: number = w * Math.sqrt((1 * 1) / (1 * 3));
     const bound: number = (2 * Math.log(4 / epsilon)) / lambda;
     const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-      AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+      admitFlight({
         history: airborneStillHistory(body),
         start: 0,
         end: 3 * bound,
@@ -770,7 +778,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareIntegrate", (): void => {
     };
     let reads: number = 0;
     const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-      AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+      admitFlight({
         history: (): IAutoMovieIntegrateAirborneRotation.IInstant => {
           ++reads;
           return spin;
@@ -1127,7 +1135,7 @@ describe("AutoMovieEngineMotionAirborneRotation.prepareTabulated", (): void => {
     function flown(
       over: IAutoMovieIntegrateAirborneRotation.IHistory,
     ): IAutoMovieQuaternion {
-      return AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+      return admitFlight({
         history: over,
         start: 0,
         end: 1,

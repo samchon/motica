@@ -6,7 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import type { SprintStartFlexedBone } from "./SprintStartFlexedBone";
-import { sprintStartSet } from "./sprintStartSet";
+import type { ISprintSetFit } from "./ISprintSetFit";
 
 /** The clock and placement readers for the sprint set primitives. */
 export interface ISprintStartPrimitives {
@@ -33,7 +33,7 @@ export interface ISprintStartPrimitives {
   /**
    * The `target` `athletics.plan` prepared.
    */
-  target: ReturnType<typeof sprintStartSet>;
+  target: ISprintSetFit;
 
   /**
    * The `flexed` `athletics.plan` prepared, by trunk joint.
@@ -54,9 +54,16 @@ export interface ISprintStartPrimitives {
   hipsAt: ReturnType<typeof AutoMovieEngineVector3.prepareLerp>;
 
   /**
-   * The `push` `athletics.plan` prepared.
+   * The `push` `athletics.plan` prepared: the hips' travel over the drive,
+   * already sized by the manner's extent.
    */
   push: IAutoMovieVector3;
+
+  /**
+   * The manner's extent, the factor on the drive's excursions off the set
+   * (the trunk's rise as well as the hips' push).
+   */
+  extent: number;
 
   /**
    * The `hipsRest` `athletics.plan` prepared.

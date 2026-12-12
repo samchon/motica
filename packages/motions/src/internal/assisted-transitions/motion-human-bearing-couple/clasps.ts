@@ -1,11 +1,11 @@
 import type {
   AutoMovieHumanoidRegion,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBearing,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Refuse a hand clasped on its own bearer, or on another bearer when there is
@@ -16,33 +16,29 @@ export function clasps(
   own: "bearer" | "second",
   paired: boolean,
   axis: string,
-): void {
-  key.holds.forEach(
-    (
-      hold: IAutoMovieMotionHumanBearing.ICoupleHold | null,
-      i: number,
-    ): void => {
-      if (hold === null) return;
-      if (hold.grips.type === "own") {
-        const wrist: AutoMovieHumanoidRegion =
-          i === 0 ? "wristLeft" : "wristRight";
-        if (hold.grips.region === wrist)
-          throw new AutoMovieMotionHumanRefusal({
-            kind: "parameter",
-            axis: `${axis}.holds[${i}].grips.region`,
-            value: hold.grips.region,
-            feasible: {
-              kind: "alternatives",
-              values: [i === 0 ? "wristRight" : "wristLeft"],
-            },
-            reason: `the ${i === 0 ? "left" : "right"} hand would grip its own wrist`,
-            fix: "grip the other arm's wrist or forearm",
-          });
-        return;
-      }
-      if (hold.grips.type !== "bearer") return;
-      if (paired && hold.grips.role !== own) return;
-      throw new AutoMovieMotionHumanRefusal({
+  filmTime?: number,
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  for (const [i, hold] of key.holds.entries()) {
+    if (hold === null) continue;
+    if (hold.grips.type === "own") {
+      const wrist: AutoMovieHumanoidRegion =
+        i === 0 ? "wristLeft" : "wristRight";
+      if (hold.grips.region === wrist)
+        return refuseHumanMotion({
+          kind: "parameter",
+          axis: `${axis}.holds[${i}].grips.region`,
+          value: hold.grips.region,
+          feasible: {
+            kind: "alternatives",
+            values: [i === 0 ? "wristRight" : "wristLeft"],
+          },
+          reason: `the ${i === 0 ? "left" : "right"} hand would grip its own wrist`,
+          fix: "grip the other arm's wrist or forearm",
+        }, filmTime);
+      continue;
+    }
+    if (hold.grips.type !== "bearer" || (paired && hold.grips.role !== own)) continue;
+    return refuseHumanMotion({
         kind: "parameter",
         axis: `${axis}.holds[${i}].grips`,
         value: hold.grips,
@@ -58,7 +54,7 @@ export function clasps(
         fix: paired
           ? "clasp a region of the other bearer"
           : "name a second helper, or hold a region of the borne body",
-      });
-    },
-  );
+    }, filmTime);
+  }
+  return { success: true, value: undefined };
 }

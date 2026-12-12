@@ -1,14 +1,19 @@
 import type {
   IAutoMovieAssertCaptureClockExpected,
   IAutoMovieAssertCaptureClockHost,
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCapturePlan,
   IAutoMovieCapturePlanProps,
   IAutoMovieCapturePlanRequest,
   IAutoMovieCaptureRequestEntry,
   IAutoMovieCaptureRequestSource,
   IAutoMovieCaptureSubject,
+  IAutoMovieConstraintError,
+  IAutoMovieInspectionViewError,
   IAutoMoviePlanVideoFramesProps,
   IAutoMoviePlaybackEvent,
+  IAutoMovieResult,
+  IAutoMovieRetainedRootError,
   IAutoMovieRetainedWorldRootComparison,
 } from "@automovie/interface";
 
@@ -54,7 +59,7 @@ export namespace AutoMovieRenderCapture {
    */
   export function compareWorldRoots(
     props: IAutoMovieRetainedWorldRootComparison.IProps,
-  ): Promise<IAutoMovieRetainedWorldRootComparison.IResult> {
+  ): Promise<IAutoMovieResult<IAutoMovieRetainedWorldRootComparison.ICompared, IAutoMovieRetainedRootError, null>> {
     return compareWorldRootsInternal(props);
   }
 
@@ -95,7 +100,7 @@ export namespace AutoMovieRenderCapture {
    */
   export function plan(
     props: IAutoMovieCapturePlanProps,
-  ): IAutoMovieCapturePlan {
+  ): IAutoMovieResult<IAutoMovieCapturePlan, IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError, null> {
     return planRenderCapture(props);
   }
 
@@ -118,7 +123,7 @@ export namespace AutoMovieRenderCapture {
       "name" | "durationSeconds" | "playedCues"
     >,
     cue: IAutoMovieCapturePlanRequest.ICue,
-  ): Readonly<IAutoMoviePlaybackEvent> {
+  ): IAutoMovieResult<Readonly<IAutoMoviePlaybackEvent>, IAutoMovieCaptureAdmissionError, null> {
     return resolveCaptureCue(subject, cue);
   }
 
@@ -183,8 +188,10 @@ export namespace AutoMovieRenderCapture {
   /**
    * Draw and write planned stills, sheets and the capture record.
    *
-   * Draw in plan order. Record a failed cell and continue if drawing fails or
-   * returns the wrong raster. Preserve straight alpha in graphics stills.
+   * Ask for draws in plan order, up to two cells ahead of the one being
+   * written, and write every still, sheet and journal entry in plan order.
+   * Record a failed cell and continue if drawing fails or returns the wrong
+   * raster. Preserve straight alpha in graphics stills.
    *
    * Under resume and reuse, reuse only cells with verified seals and stills.
    * Claim files in the running record before writing them. Remove resume

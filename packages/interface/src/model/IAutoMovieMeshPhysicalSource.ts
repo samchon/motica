@@ -13,6 +13,10 @@ export interface IAutoMovieMeshPhysicalSource {
    */
   domain: string;
 
-  /** Nonnegative safe-integer point identity within `domain`. */
+  /**
+   * Nonnegative safe-integer point identity within `domain`.
+   *
+   * @minimum 0
+   */
   id: number;
 }

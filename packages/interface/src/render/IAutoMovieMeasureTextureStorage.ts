@@ -12,16 +12,28 @@ export namespace IAutoMovieMeasureTextureStorage {
     /**
      * Base-level width in pixels; must be a positive safe integer or result is
      * null.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     width: number;
     /**
      * Base-level height in pixels; must be a positive safe integer or result is
      * null.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     height: number;
     /**
      * Upload bytes per texel, a positive safe integer; null denotes unknown
      * format size.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     bytesPerTexel: number | null;
     /**

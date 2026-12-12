@@ -8,7 +8,12 @@ export interface IAutoMovieMotionHumanTimingScaledPause {
   /** The pause scaled. */
   pause: AutoMovieMotionHumanTimingPause;
 
-  /** The factor, in [0.5, 1.5]. */
+  /**
+   * The factor, in [0.5, 1.5].
+   *
+   * @minimum 0.5
+   * @maximum 1.5
+   */
   scale: number;
 
   /** Absent from a scaled pause. */

@@ -1,13 +1,16 @@
 import type {
   IAutoMovieComposition,
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionTakeAnchor,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieCliMotionTake } from "../../motionTake/AutoMovieCliMotionTake";
 import type { IAutoMovieCliMotionTakeSource } from "../../motionTake/IAutoMovieCliMotionTakeSource";
 import { loadProductionDependency } from "../production/imports/loadProductionDependency";
-import { assertMotionTakeDuration } from "./assertMotionTakeDuration";
+import { readMotionTakeDurationFinding } from "./readMotionTakeDurationFinding";
 import { readMotionTakeHumanInput } from "./readMotionTakeHumanInput";
 import { selectMotionTakePerformance } from "./selectMotionTakePerformance";
 
@@ -24,22 +27,22 @@ export function replayMotionTake(
   source: IAutoMovieCliMotionTakeSource,
   anchor: IAutoMovieMotionTakeAnchor,
   parent?: IAutoMovieCliMotionTakeSource,
-): AutoMovieCliMotionTake.IReplay {
+): IAutoMovieResult<AutoMovieCliMotionTake.IReplay, AutoMovieCliMotionTake.IOpenError, AutoMovieCliMotionTake.IReplay | null> {
+  const owner: IAutoMovieCliMotionTakeSource = parent ?? source;
+  const registered: IAutoMovieResult<IAutoMovieMotionHumanPerformance.IInput, IAutoMovieConstraintError, null> =
+    readMotionTakeHumanInput(owner.human, anchor.shot);
+  if (!registered.success) return registered;
+  const input: IAutoMovieMotionHumanPerformance.IInput = registered.value;
   const motions: IMotionTakeRuntime = loadProductionDependency(
     root,
     "@automovie/motions",
   );
-  const owner: IAutoMovieCliMotionTakeSource = parent ?? source;
-  const input: IAutoMovieMotionHumanPerformance.IInput =
-    readMotionTakeHumanInput(owner.human, anchor.shot);
   if (source.branch === undefined) {
     const performance: AutoMovieCliMotionTake.IPerformance =
       new motions.AutoMovieMotionHumanPerformance(input);
-    assertMotionTakeDuration(anchor.shot, performance.end, owner.shots);
-    return {
-      source: performance,
-      performanceAt: (): AutoMovieCliMotionTake.IPerformance => performance,
-    };
+    const refused: IAutoMovieConstraintError | undefined = readMotionTakeDurationFinding(anchor.shot, performance.end, owner.shots, "$input.source.shots");
+    if (refused !== undefined) return { success: false, value: original(performance), errors: [refused] };
+    return { success: true, value: original(performance) };
   }
   if (!parent)
     throw new Error("take-provenance: branch requires its original source");
@@ -52,15 +55,34 @@ export function replayMotionTake(
     source.branch.retainedParts,
     source.branch.suffix,
   );
-  assertMotionTakeDuration(anchor.shot, continuation.source.end, owner.shots);
-  assertMotionTakeDuration(anchor.shot, continuation.branch.end, source.shots);
+  if (!continuation.success) {
+    const held: typeof continuation.value = continuation.value;
+    return {
+      ...continuation,
+      value: held === null ? null : original(held.source, held.branchStart),
+    };
+  }
+  const durations: IAutoMovieConstraintError[] = [
+    readMotionTakeDurationFinding(anchor.shot, continuation.value.source.end, owner.shots, "$input.parent.shots"),
+    readMotionTakeDurationFinding(anchor.shot, continuation.value.branch.end, source.shots, "$input.source.shots"),
+  ].filter((finding): finding is IAutoMovieConstraintError => finding !== undefined);
+  if (durations.length !== 0)
+    return { ...continuation, success: false, value: original(continuation.value.source, continuation.value.branchStart), errors: durations };
   return {
     ...continuation,
-    performanceAt: selectMotionTakePerformance({
-      entry: anchor.entry,
-      ...continuation,
-    }),
+    value: {
+      ...continuation.value,
+      performanceAt: selectMotionTakePerformance({ entry: anchor.entry, ...continuation.value }),
+    },
   };
+
+  function original(performance: AutoMovieCliMotionTake.IPerformance, branchStart?: number): AutoMovieCliMotionTake.IReplay {
+    return {
+      source: performance,
+      ...(branchStart === undefined ? {} : { branchStart }),
+      performanceAt: (): AutoMovieCliMotionTake.IPerformance => performance,
+    };
+  }
 }
 
 /** Operations loaded from the installed Motions SDK beside the authoring. */
@@ -74,8 +96,10 @@ interface IMotionTakeRuntime {
       sourceSeconds: number,
       retainedParts: number,
       suffix: IAutoMovieComposition,
-    ): Required<
-      Pick<AutoMovieCliMotionTake.IReplay, "source" | "branch" | "branchStart">
+    ): IAutoMovieResult<
+      Required<Pick<AutoMovieCliMotionTake.IReplay, "source" | "branch" | "branchStart">>,
+      IAutoMovieMotionError,
+      (Pick<AutoMovieCliMotionTake.IReplay, "source" | "branchStart"> & { branch: null }) | null
     >;
   };
 }

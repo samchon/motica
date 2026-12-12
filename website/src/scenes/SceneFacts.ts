@@ -22,6 +22,15 @@ export namespace SceneFacts {
       performer.actions.forEach(visit);
     for (const mutual of scene.composition?.mutuals ?? [])
       names.add(mutual.name);
+    for (const law of scene.composition?.entityMotion?.laws ?? [])
+      names.add(law.name);
+    for (const law of scene.composition?.entityMotion?.groups ?? [])
+      names.add(law.name);
+    for (const law of scene.composition?.entityMotion?.water ?? [])
+      names.add(law.name);
+    const cloth: IPlaygroundComposition.IEntityMotion["cloth"] =
+      scene.composition?.entityMotion?.cloth;
+    if (cloth !== undefined) names.add(cloth.name);
     return [...names];
   }
 
@@ -92,10 +101,12 @@ export namespace SceneFacts {
       return `${n} ${n === 1 ? one : many}`;
     }
     if (scene.composition === null) return scene.planned?.cast ?? "";
-    const people: string = plural(scene.cast.length, "person", "people");
+    const subjects: string = scene.composition.entityMotion === undefined
+      ? plural(scene.cast.length, "person", "people")
+      : plural(scene.composition.objects?.length ?? 0, "entity", "entities");
     return seconds === undefined
-      ? people
-      : `${people} · ${seconds.toFixed(1)} s`;
+      ? subjects
+      : `${subjects} · ${seconds.toFixed(1)} s`;
   }
 
   /**

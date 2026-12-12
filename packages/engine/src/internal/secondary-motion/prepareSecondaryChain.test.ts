@@ -61,6 +61,32 @@ describe("prepareSecondaryChain", () => {
       [{ ...props, joints: [props.joints[0]!, { ...props.joints[1]!, damping: -1 }] }, 0.1, "joint 1 needs a nonnegative damping ratio"],
       [{ ...props, joints: [{ ...props.joints[0]!, tip: { x: 0, y: 0, z: 0 } }] }, 0.1, "joint 0 needs a positive length"],
     ];
-    for (const [chain, step, reason] of cases) assert.deepEqual(prepareSecondaryChain(chain, step), { success: false, reason });
+    for (const [chain, step, reason] of cases) {
+      const result = prepareSecondaryChain(chain, step);
+      if (result.success) assert.fail(reason);
+      assert.deepEqual(result.errors.map((error) => error.reason), [reason]);
+    }
+  });
+
+  test("collects interval, step and joint errors before reading the anchor", () => {
+    const result = prepareSecondaryChain({
+      ...props,
+      end: props.start,
+      anchor(): never { throw new Error("an invalid input has no anchor read"); },
+      joints: [
+        { ...props.joints[0]!, frequency: 0, tip: props.root },
+        { ...props.joints[1]!, damping: -1 },
+      ],
+    }, 0);
+    if (result.success) assert.fail("none of the invalid inputs is repaired implicitly");
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ path, kind, value }) => [path, kind, value]), [
+      ["$input.end", "temporal", 0],
+      ["$input.step", "range", 0],
+      ["$input.joints[0].frequency", "range", 0],
+      ["$input.joints[0].tip", "range", props.root],
+      ["$input.joints[1].damping", "range", -1],
+    ]);
+    assert.equal("data" in result, false);
   });
 });

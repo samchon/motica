@@ -18,32 +18,30 @@ export interface IAutoMovieFluidSurface {
   step: number;
 
   /**
-   * Triangulated free surface in world metres. One vertex per cell, including
-   * dry cells, follows row-major order; only quads whose four corners are wet
-   * and nonsolid produce triangles, so a dry basin emits no drawn quad.
+   * Triangulated free surface in world metres. Vertices lie on cell corners in
+   * row-major order. Each wet nonsolid cell draws its full quad. Each used
+   * corner averages the elevations of its incident wet nonsolid cells.
    *
-   * Normals use central differences, one-sided at edges, with no slope
-   * contribution from a single-cell axis. UVs span [0, 1] and stay zero on a
-   * single-cell axis, triangles wind counter-clockwise from above and skin is
-   * null; finite-result admission for extreme derived arithmetic remains
-   * outside this derivation.
+   * Normals average the drawn faces by area. UVs span [0, 1] on each axis,
+   * triangles wind counter-clockwise from above and skin is null. Unused
+   * corners are at the origin's Y with upward normals and zero flow.
    */
   mesh: IAutoMovieMesh;
 
   /**
    * World extent of the numerical vertices referenced by drawn triangles, or
-   * null when no quad is emitted, including dry or too-small lattices. It is
-   * not a separately measured Float32/GPU bound.
+   * null when no quad is emitted. The extent uses the engine's numeric data
+   * before Float32 upload.
    *
    * One nullable box keeps minimum and maximum absent together.
    */
   bounds: IAutoMovieFluidSurfaceBounds | null;
 
   /**
-   * Per-vertex horizontal velocity [x, z, ...] in m/s, averaging the two faces
-   * around each cell on each axis. The viewer copies it into the Float32 aFlow
-   * attribute for a supplied shader; no maintained stock material uses it to
-   * scroll ripples.
+   * Per-vertex horizontal velocity [x, z, ...] in m/s. Each corner averages
+   * its incident wet nonsolid cells' velocities, each of which averages the
+   * two faces on that axis. The viewer copies it into the Float32 aFlow
+   * attribute for supplied shaders.
    */
   flow: number[];
 }

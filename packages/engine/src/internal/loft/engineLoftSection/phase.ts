@@ -1,7 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionConnectSpanMixed,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { values as boundaryValues } from "../engineLoftSectionBoundary/values";
@@ -9,7 +12,7 @@ import { phase as sectionPhase } from "../engineLoftSectionNative/phase";
 import { values as viewValues } from "../engineLoftViewRead/values";
 import type { Owner } from "./Owner";
 import type { Weight } from "./Weight";
-import { admitted } from "./admitted";
+import { withSectionReading } from "../withSectionReading";
 import { familyPhase } from "./familyPhase";
 import { nativePhase } from "./nativePhase";
 import { otherPhase } from "./otherPhase";
@@ -27,18 +30,22 @@ import { weight } from "./types/weight";
 export function phase(
   chain: IAutoMovieLoftChain,
   station: number,
-): ((phi: number) => IAutoMovieLoftSectionPhase) | null {
-  if (!present(chain)) return null;
-  const selected: Owner | null = owner(chain, station);
-  if (selected === null) return null;
+): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase> | null, IAutoMovieGeometryError, null> {
+  if (!present(chain)) return { success: true, value: null };
+  const admitted = owner(chain, station);
+  if (!admitted.success) return admitted;
+  const selected: Owner | null = admitted.value;
+  if (selected === null) return { success: true, value: null };
   if (selected.kind === "source")
-    return sectionPhase(admitted(viewValues(selected.data, station)));
+    return withSectionReading(viewValues(selected.data, station), sectionPhase);
   if (selected.kind === "family") return familyPhase(selected.field);
   const span: Owner & { kind: "span" } = selected;
   if (span.span.kind === "native")
-    return sectionPhase(admitted(boundaryValues(span.span.law, station)));
+    return withSectionReading(boundaryValues(span.span.law, station), sectionPhase);
   const mixed: IAutoMovieLoftSectionConnectSpanMixed = span.span;
-  const w: Weight = weight(mixed, station);
+  const measured: ReturnType<typeof weight> = weight(mixed, station);
+  if (!measured.success) return measured;
+  const w: Weight = measured.value;
   if (
     w[0] === 0 &&
     mixed.basis.kind === "endpoint" &&
@@ -46,15 +53,25 @@ export function phase(
   )
     return familyPhase(mixed.basis.field);
   if (w[1] === 0) return nativePhase(mixed, station);
-  const other: (phi: number) => IAutoMovieLoftSectionPhase = otherPhase(
+  const other: ReturnType<typeof otherPhase> = otherPhase(
     mixed,
     station,
   );
-  if (w[0] === 0) return other;
-  const native: (phi: number) => IAutoMovieLoftSectionPhase = nativePhase(
+  if (w[0] === 0 || !other.success) return other;
+  const native: ReturnType<typeof nativePhase> = nativePhase(
     mixed,
     station,
   );
-  return (phi: number): IAutoMovieLoftSectionPhase =>
-    phaseProduct(native(phi), other(phi), w);
+  return withSectionReading(native, (on: IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase>) =>
+    withSectionReading(other, (off: IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase>) => ({
+      success: true,
+      value: (phi: number): IAutoMovieResult<IAutoMovieLoftSectionPhase, IAutoMovieGeometryError, null> =>
+        withSectionReading(on(phi), (a: IAutoMovieLoftSectionPhase) =>
+          withSectionReading(off(phi), (b: IAutoMovieLoftSectionPhase) => ({
+            success: true,
+            value: phaseProduct(a, b, w),
+          })),
+        ),
+    })),
+  );
 }

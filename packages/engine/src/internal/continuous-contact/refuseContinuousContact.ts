@@ -1,4 +1,4 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 /** Locate a fixed input that cannot be used to prepare a query. */
 export function refuseContinuousContact<Kind extends "pair" | "times">(
@@ -6,6 +6,6 @@ export function refuseContinuousContact<Kind extends "pair" | "times">(
   axis: string,
   value: number,
   fix: string,
-): IAutoMovieEngineRefusal<Kind> {
+): IKernelRefusal<Kind> {
   return { success: false, type, axis, value, feasible: null, fix };
 }

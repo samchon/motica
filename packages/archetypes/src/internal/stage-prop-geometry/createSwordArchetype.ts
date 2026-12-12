@@ -1,5 +1,8 @@
 import { AutoMovieEngineMath, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -17,6 +20,8 @@ import { SWORD_SEGMENTS } from "./SWORD_SEGMENTS";
 import { SWORD_TAPER } from "./SWORD_TAPER";
 import { SWORD_THICKNESS } from "./SWORD_THICKNESS";
 import { SWORD_UNITS } from "./SWORD_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A blade held by its hilt: a longsword, an arming sword, a sabre, a katana, a
@@ -25,19 +30,23 @@ import { SWORD_UNITS } from "./SWORD_UNITS";
 export function createSwordArchetype(
   params: AutoMovieArchetypeSword.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSword.Affordance,
   AutoMovieArchetypeSword.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSword.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSword.Dimension>(
       "sword",
       SWORD_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeSword.Kind = params.kind;
   // A longsword or an arming sword is one of its maker's swords whole, a sabre one of its pattern's two weights; the rest are drawn in their bands.
+  if (!Object.hasOwn(SWORD_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, SWORD_BANDS);
   const model: ISwordModel = draw.model<AutoMovieArchetypeSword.Model>(
     "model",
     params.model,
@@ -47,6 +56,7 @@ export function createSwordArchetype(
     ...draw.dimensions(SWORD_BANDS[kind], SWORD_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const d: Record<AutoMovieArchetypeSword.Dimension, number> = {
     bladeLength: drawn.bladeLength!,
     bladeWidth: drawn.bladeWidth!,
@@ -241,5 +251,5 @@ export function createSwordArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

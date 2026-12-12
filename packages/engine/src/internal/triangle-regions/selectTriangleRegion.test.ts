@@ -10,10 +10,12 @@ describe("selectTriangleRegion", () => {
     4, 0, 7, 0, 3,
   ];
   function select(source: number[], boundary: number[]): number[] {
-    return selectTriangleRegion({
+    const result = selectTriangleRegion({
       indices: source,
       boundary,
     });
+    assert.ok(result.success);
+    return result.value;
   }
   function refused(
     label: string,
@@ -21,7 +23,10 @@ describe("selectTriangleRegion", () => {
     boundary: number[],
     message: string,
   ): void {
-    assert.throws(() => select(source, boundary), new RegExp(message), label);
+    const result = selectTriangleRegion({ indices: source, boundary });
+    assert.ok(!result.success, label);
+    assert.equal(result.value, null, label);
+    assert.match(result.errors[0]!.reason, new RegExp(message), label);
   }
 
   assert.deepStrictEqual(select(indices, [0, 1, 2, 3]), [0, 1], "inner");

@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { AutoMovieVector3Tuple, IAutoMovieSolidMesh, IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieSolidMesh, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { solidMeshCreate } from "./solidMeshCreate";
 import { solidMeshWriteOwner } from "./solidMeshWriteOwner";
 
-function jet(u: number, v: number): IAutoMovieSolidSurface.IJet {
-  return { p: [u, v, 7], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] };
+function jet(u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> {
+  return { success: true, value: {
+    p: [u, v, 7], u: [1, 0, 0], v: [0, 1, 0], uu: [0, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0],
+  } };
 }
 
 describe("solidMeshWriteOwner", (): void => {
@@ -26,13 +28,13 @@ describe("solidMeshWriteOwner", (): void => {
       name: "point",
       orientation: 1,
       jet,
-      point(this: IAutoMovieSolidSurface, u: number, v: number): AutoMovieVector3Tuple {
-        return [u + v, this.name.length, 0];
+      point(this: IAutoMovieSolidSurface, u: number, v: number): ReturnType<IAutoMovieSolidMesh.IOwner["point"]> {
+        return { success: true, value: [u + v, this.name.length, 0] };
       },
     };
     solidMeshWriteOwner(mesh, withPoint);
     solidMeshWriteOwner(mesh, { name: "jet", orientation: 1, jet });
-    assert.deepEqual(mesh.owners[0]!.point(1, 2), [3, 5, 0]);
-    assert.deepEqual(mesh.owners[1]!.point(1, 2), [1, 2, 7]);
+    assert.deepEqual(mesh.owners[0]!.point(1, 2), { success: true, value: [3, 5, 0] });
+    assert.deepEqual(mesh.owners[1]!.point(1, 2), { success: true, value: [1, 2, 7] });
   });
 });

@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadNeckBase,
   IAutoMovieHumanHeadNeckCurves,
+  IAutoMovieResult,
   IAutoMovieViewSection,
 } from "@automovie/interface";
 
@@ -27,21 +29,12 @@ export namespace AutoMovieHumanHeadNeckBase {
   export function create(
     input: IAutoMovieHumanHeadNeckCurves.IInputs,
     template: IAutoMovieViewSection.ISection,
-    extents: IAutoMovieHumanHeadNeckBase.CreateExtents,
+    extents: IAutoMovieHumanHeadNeckCurves.ISupportExtents,
     first: number,
     lower: number,
     upper: number,
     work?: IAutoMovieHumanHeadNeckCurves.IWork,
-  ): Pick<
-    IAutoMovieHumanHeadNeckCurves.IOutput,
-    | "radius"
-    | "centre"
-    | "height"
-    | "baseClock"
-    | "baseRadius"
-    | "measured"
-    | "baseLandmarkPolygon"
-  > {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckBase.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadNeckBaseCreate(
       input,
       template,

@@ -1,8 +1,4 @@
-import {
-  AutoMovieEngineMotionSail,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import { AutoMovieEngineMotionSail } from "@automovie/engine";
 
 /**
  * Prepare the speed, leeway, heel and sail trim on one heading.
@@ -11,8 +7,6 @@ import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
  */
 export function steady(
   props: AutoMovieEngineMotionSail.ISail,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.ISteady>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+): ReturnType<typeof AutoMovieEngineMotionSail.steady> {
   return AutoMovieEngineMotionSail.steady(props);
 }

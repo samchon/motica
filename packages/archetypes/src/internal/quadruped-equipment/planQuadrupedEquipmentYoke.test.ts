@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
 import { DOG_RECIPE_UNITS } from "../quadruped-anatomy/DOG_RECIPE_UNITS";
@@ -24,9 +24,15 @@ const HOOK: AutoMovieArchetypeQuadrupedEquipment.IHook = { radius: 0.01, opening
 
 const YOKE: AutoMovieArchetypeQuadrupedEquipment.IYoke = { width: 0.8, radius: 0.04, neckAt: 0.5, clearance: 0.01, hook: HOOK };
 
-function parts(yoke: AutoMovieArchetypeQuadrupedEquipment.IYoke, rig = RIG): IAutoMovieModelPart[] {
+function planYoke(yoke: AutoMovieArchetypeQuadrupedEquipment.IYoke, rig: typeof RIG = RIG): IQuadrupedEquipmentPlan {
   const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
   planQuadrupedEquipmentYoke(plan, rig, yoke);
+  return plan;
+}
+
+function parts(yoke: AutoMovieArchetypeQuadrupedEquipment.IYoke, rig: typeof RIG = RIG): IAutoMovieModelPart[] {
+  const plan: IQuadrupedEquipmentPlan = planYoke(yoke, rig);
+  assert.deepEqual(plan.findings, []);
   const builder = new AutoMovieArchetypeBuilder<AutoMovieArchetypeQuadrupedEquipment.Affordance, AutoMovieArchetypeQuadrupedBody.Dimension>({
     material: "wood",
     name: "equipment",
@@ -44,8 +50,9 @@ function at(list: readonly IAutoMovieModelPart[], id: string): IAutoMovieVector3
   return transform.translation;
 }
 
-function refusal(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.archetype === "ox" && error.axis === axis;
+function assertRefused(plan: IQuadrupedEquipmentPlan, axis: string): void {
+  const error: IAutoMovieArchetypeError | undefined = plan.findings[0];
+  assert.ok(isArchetypeError(error) && error.archetype === "ox" && error.axis === axis);
 }
 
 describe("planQuadrupedEquipmentYoke", (): void => {
@@ -67,11 +74,11 @@ describe("planQuadrupedEquipmentYoke", (): void => {
   });
 
   test("refuses a yoke the neck cannot carry", (): void => {
-    assert.throws(() => parts({ ...YOKE, width: 0.33 }), refusal("yoke.width"));
-    assert.throws(() => parts({ ...YOKE, neckAt: 0.06 }), refusal("yoke.neckAt"));
-    assert.throws(() => parts({ ...YOKE, neckAt: 1.01 }), refusal("yoke.neckAt"));
-    assert.throws(() => parts({ ...YOKE, hook: { ...HOOK, radius: 0.05 } }), refusal("yoke.hook.radius"));
-    assert.throws(() => parts(YOKE, { ...RIG, poll: { ...RIG.poll, x: 0.01 } }), refusal("rig.neckAxis"));
-    assert.throws(() => parts(YOKE, { ...RIG, poll: { ...RIG.poll, z: RIG.neck.z } }), refusal("rig.neckAxis"));
+    assertRefused(planYoke({ ...YOKE, width: 0.33 }), "yoke.width");
+    assertRefused(planYoke({ ...YOKE, neckAt: 0.06 }), "yoke.neckAt");
+    assertRefused(planYoke({ ...YOKE, neckAt: 1.01 }), "yoke.neckAt");
+    assertRefused(planYoke({ ...YOKE, hook: { ...HOOK, radius: 0.05 } }), "yoke.hook.radius");
+    assertRefused(planYoke(YOKE, { ...RIG, poll: { ...RIG.poll, x: 0.01 } }), "rig.neckAxis");
+    assertRefused(planYoke(YOKE, { ...RIG, poll: { ...RIG.poll, z: RIG.neck.z } }), "rig.neckAxis");
   });
 });

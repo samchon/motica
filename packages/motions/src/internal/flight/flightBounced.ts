@@ -12,6 +12,6 @@ import { prepare as prepareHumanFlightBouncePrepare } from "../airborne-motion/p
 export function flightBounced(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IBed,
-): IAutoMovieMotionHumanFlight.IBounced {
+): ReturnType<typeof prepareHumanFlightBouncePrepare> {
   return prepareHumanFlightBouncePrepare(context.body.massModel.mass, props);
 }

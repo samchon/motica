@@ -3,7 +3,7 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieConstraintViolation,
   IAutoMovieMesh,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import {
@@ -57,22 +57,22 @@ describe("AutoMovieEngineShapeValidation.validateMeshTopology", (): void => {
     function topo(
       m: IAutoMovieMesh,
       expectClosed: boolean = false,
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return AutoMovieEngineShapeValidation.validateMeshTopology({
         mesh: m,
         expectClosed,
       });
     }
-    function says(result: IAutoMovieValidation, word: string): boolean {
+    function says(result: IAutoMovieConstraintValidation, word: string): boolean {
       return (
         result.success === false &&
-        result.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+        result.errors.some((v: IAutoMovieConstraintViolation): boolean =>
           v.expected.includes(word),
         )
       );
     }
-    function pass(label: string, result: IAutoMovieValidation): void {
-      return assert.deepEqual(result, { success: true }, label);
+    function pass(label: string, result: IAutoMovieConstraintValidation): void {
+      return assert.deepEqual(result, { success: true, value: null }, label);
     }
 
     // 1.
@@ -120,7 +120,7 @@ describe("AutoMovieEngineShapeValidation.validateMeshTopology", (): void => {
     pass("tetra closed", topo(closed, true));
     const open: IAutoMovieMesh = mesh(tetra, [0, 2, 1, 0, 1, 3, 0, 3, 2]);
     pass("open tetra", topo(open));
-    const exposed: IAutoMovieValidation = topo(open, true);
+    const exposed: IAutoMovieConstraintValidation = topo(open, true);
     assert.ok(hasViolation(exposed, "topology", "$input.indices") &&
         violationCount(exposed) === 3, "three open edges");
 

@@ -14,11 +14,11 @@ import type {
 import {
   AutoMovieMotionHumanDrill,
   AutoMovieMotionHumanEvaluator,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /** Seconds of agreement between an authored and a planned instant. */
 const SECONDS: number = 1e-6;
@@ -72,7 +72,7 @@ describe("exercise drill template plan", () => {
   test("Two squats lower and rise on the row's seconds", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { kind: "squat" as const, count: 2 });
-    const squat: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanDrill.drill(context);
+    const squat: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDrill.drill(context));
     // The brace publishes its own window as `support1.start` and `support1.end`; the drill's cues are the rest.
     const names: string[] = squat.events.map(({ name }) => name);
     assert.deepStrictEqual(names.filter((name) => !/^support\d+\.(start|end)$/.test(name)), [
@@ -94,7 +94,7 @@ describe("exercise drill template plan", () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     for (const [side, other] of [["right", "left"], ["left", "right"]] as const) {
       const context = motionActionContext(body, { kind: "kneeRaise" as const, side, count: 1 });
-      const raise: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanDrill.drill(context);
+      const raise: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDrill.drill(context));
       assert.deepStrictEqual(bearing(raise), [`${other}Foot`], `a ${side} raise bears on the ${other} foot`);
       const top: IAutoMovieResolvedBones = sampler(context, raise)(at(raise, "top1"));
       const lift: number = joint(top, `${side}LowerLeg`).y - joint(top, `${other}LowerLeg`).y;
@@ -105,7 +105,7 @@ describe("exercise drill template plan", () => {
   test("A tree pose stands on one leg with the arms overhead", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { kind: "treePose" as const, hold: 2 });
-    const tree: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanDrill.drill(context);
+    const tree: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDrill.drill(context));
     assert.deepStrictEqual(bearing(tree), ["leftFoot"], "the left foot bears");
     const held: IAutoMovieResolvedBones = sampler(context, tree)(at(tree, "held1") + 1);
     assert.ok(joint(held, "rightFoot").y > joint(held, "leftLowerLeg").y, "the right ankle is above the left knee");
@@ -116,7 +116,7 @@ describe("exercise drill template plan", () => {
   test("A quad stretch draws the heel up behind", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { kind: "quadStretch" as const, hold: 2 });
-    const stretch: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanDrill.drill(context);
+    const stretch: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDrill.drill(context));
     const held: IAutoMovieResolvedBones = sampler(context, stretch)(at(stretch, "held1") + 1);
     assert.ok(joint(held, "rightFoot").y > joint(held, "leftLowerLeg").y, "the right ankle is above the left knee");
     assert.ok(joint(held, "rightFoot").z < joint(held, "rightLowerLeg").z, "the right ankle is behind its knee");
@@ -128,10 +128,10 @@ describe("exercise drill template plan", () => {
       [{ kind: "squat", count: 0 }, "count"],
       [{ kind: "treePose", hold: -1 }, "hold"],
     ] as const) {
-      const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
         AutoMovieMotionHumanDrill.drill(motionActionContext(body, params)),
       );
-      assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["parameter", axis], `${axis} refuses`);
+      assert.deepStrictEqual([refusal.kind, refusal.axis], ["parameter", axis], `${axis} refuses`);
     }
   });
 });

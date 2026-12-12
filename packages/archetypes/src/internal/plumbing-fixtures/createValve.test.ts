@@ -4,10 +4,12 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createValve } from "./createValve";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createValve", (): void => {
   test("lays the 4 in valve's pipe on the floor and levels its 254 mm handwheel 610 mm over the axis", (): void => {
-    const valve = createValve({ model: "4in" }, 2);
+    const valve = requireArchetypeFixture(createValve({ model: "4in" }, 2));
     assert.equal(valve.name, "gate valve 4in");
     // Bore 0.1 m, so the axis is 0.05 m up and the wheel 0.66 m; the stub runs half the height each way.
     cylinder(valve.parts, "pipe", 0.05, 0.61, { x: 0, y: 0.05, z: 0 });
@@ -30,13 +32,13 @@ describe("createValve", (): void => {
   });
 
   test("takes the 6 in valve's bore, height and wheel together from its row", (): void => {
-    const valve = createValve({ model: "6in" }, 2);
+    const valve = requireArchetypeFixture(createValve({ model: "6in" }, 2));
     assert.deepEqual([valve.dimensions.bore, valve.dimensions.height, valve.dimensions.wheel], [0.15, 0.789, 0.305]);
     near(valve.affordance("wheel").frame.translation, { x: 0, y: 0.075 + 0.789, z: 0 });
   });
 
   test("refuses a mass past its 90 kg band", (): void => {
-    assert.throws((): unknown => createValve({ mass: 100 }));
+    assertArchetypeRefused(createValve({ mass: 100 }));
   });
 });
 

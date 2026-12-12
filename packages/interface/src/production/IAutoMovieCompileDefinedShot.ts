@@ -12,7 +12,9 @@ export namespace IAutoMovieCompileDefinedShot {
    * with `context`, the program held to its registration, the runtime's physics
    * advice, staging, blocking against `runtime.previous`, restaging at the
    * resumed placements, performance, contract realization, and continuity
-   * sampling. The builder supplies ordinary code; the engine owns referential
+   * sampling. Continuity findings identify the original bindings and retain
+   * staged artifacts and independently resolved actor states. The builder
+   * supplies ordinary code. The engine owns referential
    * integrity, blocking coherence, verb composition, range-of-motion and
    * artifact validation, and continuity. A throw from the builder becomes
    * `builder-failed`, and a throw from any other phase becomes

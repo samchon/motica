@@ -6,39 +6,33 @@ import {
 import type {
   IAutoMovieAffordance,
   IAutoMovieCurlChainUntilContact,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanProp,
   IAutoMoviePhysicalShape,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanGraspFrame } from "../../internal/grasp/IHumanGraspFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-/**
- * Prepare one prop's handle as a grasp target at changing world frames of the
- * prop: its grip point alone, its hand frame (point, inward approach, wrapped
- * axis and width), or the complete target with the prop's colliders and grip
- * kind.
- * Parameter prop: The prop, unchanged through the plan.
- * Parameter id: The handle affordance.
- * Returns: Point, frame and complete target readers of a world prop frame.
- * An `affordance` refusal when the prop declares no such
- * handle, listing its affordances, or no colliders.
- */
-export function HumanGraspTarget(
+/** Prepare the handle frame and colliders, retaining the prop's authored findings. */
+export function prepareHumanGraspTargetModel(
   prop: IAutoMovieMotionHumanProp,
-  id: string,
-): IHumanGraspTargetResult {
+  handle: string | IAutoMovieAffordance,
+  filmTime?: number,
+): IAutoMovieResult<IHumanGraspTargetResult, IAutoMovieMotionError, null> {
   const subject: string = prop.subject;
   // The authored id is resolved to its record here, once.
-  const found: IAutoMovieAffordance | undefined = prop.affordances?.find(
-    (value: IAutoMovieAffordance): boolean => value.id === id,
-  );
+  const id: string = typeof handle === "string" ? handle : handle.id;
+  const found: IAutoMovieAffordance | undefined = typeof handle !== "string"
+    ? handle
+    : prop.affordances?.find((value: IAutoMovieAffordance): boolean => value.id === id);
   if (found === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "handle",
       value: id,
@@ -50,18 +44,18 @@ export function HumanGraspTarget(
       },
       reason: `Prop ${subject} has no affordance ${id}; it has ${(prop.affordances ?? []).map((value: IAutoMovieAffordance): string => value.id).join(", ") || "none"}`,
       fix: "name one of the prop's affordances, or declare this one on the prop",
-    });
+    }, filmTime);
   // Bound after narrowing: the hoisted `pointAt` and `read` below read it.
   const affordance: IAutoMovieAffordance = found;
   const shapes: readonly IAutoMoviePhysicalShape[] = prop.shapes ?? [];
   if (shapes.length === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: subject,
       reason: `Prop ${subject} declares no colliders; a grasp closes the fingers on them`,
       fix: "give the prop the shapes the fingers close on",
-    });
+    }, filmTime);
   function pointAt(frame: IAutoMovieRigidTransform): IAutoMovieVector3 {
     return AutoMovieEngineVector3.add(
       frame.position,
@@ -129,7 +123,8 @@ export function HumanGraspTarget(
       width,
     };
   }
-  return {
+  const value: IHumanGraspTargetResult = {
+    width,
     point: pointAt,
     frame: read,
     at: (
@@ -144,12 +139,15 @@ export function HumanGraspTarget(
       ),
     }),
   };
+  return { success: true, value };
 }
 
 /**
  * The record of `IHumanGraspTargetResult`'s site.
  */
 type IHumanGraspTargetResult = {
+  /** The measured aperture of the handle, metres. */
+  width: number;
   /**
    * The handle's world grip point.
    */

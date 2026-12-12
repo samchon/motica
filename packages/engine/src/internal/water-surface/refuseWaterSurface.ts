@@ -1,5 +1,5 @@
 import type { AutoMovieEngineWaterSurface } from "../../fluid/AutoMovieEngineWaterSurface";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 /** Build a water surface refusal; the feasible range defaults to none. */
 export function refuseWaterSurface(
@@ -7,7 +7,7 @@ export function refuseWaterSurface(
   axis: string,
   value: number,
   fix: string,
-  feasible: IAutoMovieEngineRefusal["feasible"] = null,
-): IAutoMovieEngineRefusal<AutoMovieEngineWaterSurface.RefusalKind> {
+  feasible: IKernelRefusal["feasible"] = null,
+): IKernelRefusal<AutoMovieEngineWaterSurface.RefusalKind> {
   return { success: false, type, axis, value, feasible, fix };
 }

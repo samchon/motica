@@ -108,7 +108,7 @@ describe("AutoMovieEngineMotionClip.extractRoot", () => {
       const result = MotionClip.extractRoot({ clip, node });
       assert.equal(result.success, false);
       assert.ok(!result.success);
-      assert.equal(result.type, type);
+      assert.equal(result.errors[0]!.cause, type);
     }
   });
 });
@@ -761,10 +761,11 @@ describe("AutoMovieEngineMotionClip.motionToClip", (): void => {
       makeStagingWrite(),
     );
     if (!staged.success) throw new Error("stage admission failed");
+    assert.ok(staged.value !== null);
     const skeleton = createSkeleton(),
       model = createModel(skeleton);
     const nodes = AutoMovieEngineResolve.sceneToNodes({
-      scene: staged.scene,
+      scene: staged.value.scene,
       models: {
         stickman: { ...model, id: "stickman" },
         knightB: { ...model, id: "knightB" },
@@ -805,7 +806,7 @@ describe("AutoMovieEngineMotionClip.motionToClip", (): void => {
     });
     const resolvePose = AutoMovieEngineKinematics.prepareResolvePose(skeleton);
     const readers = players.map(([actor, motion]) => {
-      const placement = staged.scene.nodes.find((node) => node.id === actor)!
+      const placement = staged.value.scene.nodes.find((node) => node.id === actor)!
         .transform;
       return {
         actor,

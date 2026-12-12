@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypePendantLamp {
    *   height, or mass within their bands. The ID defaults to `light`.
    * @param seed Numeric seed for omitted values. Omit it for a 1.4986 metre
    *   cord, a 0.381 metre shade diameter and a 0.2794 metre shade height.
-   * @returns The ceiling `hook`, side shade `grip` and downward `light` socket.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypePendantLamp.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePendantLamp.Affordance,
     AutoMovieArchetypePendantLamp.Dimension
   > {

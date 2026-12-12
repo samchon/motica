@@ -4,9 +4,12 @@ import {
   AutoMovieEngineMotionTrajectory,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanFormationHeading,
   IAutoMovieMotionHumanFormationPath,
   IAutoMovieMotionHumanFormationSpeed,
+  IAutoMovieMotionTrajectory,
+  IAutoMovieResult,
   IAutoMovieSpeedProfile,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -18,6 +21,7 @@ import type { IStretchLeg } from "./IStretchLeg";
 import { normalizeHeading } from "./normalizeHeading";
 import { normalizeSpeed } from "./normalizeSpeed";
 import { refuse } from "./refuse";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /*
  * A path frame laid out on the film clock: where its origin is and which way it
@@ -40,16 +44,13 @@ import { refuse } from "./refuse";
  * @param acceleration Its acceleration and braking, metres per second
  * squared.
  * @param turn Metres of path over which its heading turns at a corner.
- * @returns The laid frame.
- * @throws {AutoMovieMotionHumanRefusal} When the path has fewer than two distinct corners, a
- * speed or mark is not finite and nonnegative, marks overlap a change still
- * under way, or the path is too short to stop on after the last mark.
+ * @returns The laid frame or the finding and any speed-profile prefix.
  */
 export function lay(
   frame: IAutoMovieMotionHumanFormationPath,
   acceleration: number,
   turn: number,
-): IHumanFormationPathLaid {
+): IAutoMovieResult<IHumanFormationPathLaid, IAutoMovieMotionError, IHumanFormationPathLaid | null> {
   // The stretches: each corner, its arc distance and the heading of the stretch it starts.
   const corners: readonly IAutoMovieVector3[] = frame.via;
   const legs: IStretchLeg[] = [];
@@ -70,7 +71,7 @@ export function lay(
     total += length;
   }
   if (legs.length === 0)
-    refuse(
+    return refuse(
       "frame.via",
       corners.length,
       "a path frame needs two distinct corners",
@@ -100,7 +101,7 @@ export function lay(
   );
   if (speed.type === "cruise") {
     if (speed.speed <= 0)
-      refuse(
+      return refuse(
         "frame.speed",
         speed.speed,
         "a cruising speed is positive",
@@ -118,14 +119,14 @@ export function lay(
     let covered: number = 0;
     for (const mark of speed.marks) {
       if (mark.speed < 0)
-        refuse(
+        return refuse(
           "frame.speed.marks",
           mark.speed,
           "a mark's speed is nonnegative",
           "give a speed of at least 0",
         );
       if (mark.time < t - 1e-9)
-        refuse(
+        return refuse(
           "frame.speed.marks",
           mark.time,
           `the mark at ${mark.time} s comes before the change before it ends at ${t.toFixed(3)} s`,
@@ -149,7 +150,7 @@ export function lay(
       v = mark.speed;
     }
     if (covered > total + 1e-9)
-      refuse(
+      return refuse(
         "frame.speed.marks",
         covered,
         `the marks carry the frame ${covered.toFixed(2)} m along a ${total.toFixed(2)} m path`,
@@ -158,7 +159,7 @@ export function lay(
     if (v > 0) {
       const left: number = total - covered;
       if (v * v > 2 * acceleration * left + 1e-9)
-        refuse(
+        return refuse(
           "frame.speed.marks",
           v,
           `at ${v} m/s the frame needs ${((v * v) / (2 * acceleration)).toFixed(2)} m to stop and has ${left.toFixed(2)} m`,
@@ -167,7 +168,7 @@ export function lay(
       profiled.push({ kind: "distance", length: left, speed: 0, cap: v });
     }
   }
-  const profile: IAutoMovieSpeedProfile.IProfile =
+  const planned =
     AutoMovieEngineMotionTrajectory.speedProfile({
       start,
       speed: 0,
@@ -175,6 +176,24 @@ export function lay(
       deceleration: acceleration,
       stretches: profiled,
     });
+  const locate = (source: IAutoMovieMotionTrajectory.IError): IAutoMovieMotionError =>
+    toHumanMotionError({
+      kind: "parameter",
+      axis: "frame.speed",
+      value: source.value,
+      feasible: source.feasible,
+      reason: source.reason,
+      fix: source.fix,
+      source,
+    }, start, corners[0], source.severity);
+  const warnings = planned.warnings === undefined
+    ? {}
+    : { warnings: planned.warnings.map(locate) };
+  const profile = planned.value;
+  if (profile === null) {
+    if (planned.success) throw new Error("An admitted formation path must provide a speed profile.");
+    return { success: false, value: null, errors: planned.errors.map(locate), ...warnings };
+  }
   const heading: IAutoMovieMotionHumanFormationHeading = normalizeHeading(
     frame.heading,
   );
@@ -220,8 +239,8 @@ export function lay(
   }
   const headingAt: (s: number) => number =
     heading.type === "along" ? along : (): number => heading.heading;
-  return {
-    length: total,
+  const value: IHumanFormationPathLaid = {
+    length: planned.success ? total : Math.min(total, profile.length),
     end: profile.end,
     at: (t: number): ILayResult => {
       const s: number = Math.min(total, profile.at(t).distance);
@@ -237,4 +256,7 @@ export function lay(
       };
     },
   };
+  return planned.success
+    ? { success: true, value, ...warnings }
+    : { success: false, value, errors: planned.errors.map(locate), ...warnings };
 }

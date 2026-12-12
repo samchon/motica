@@ -134,7 +134,11 @@ export namespace IAutoMovieMotionAudit {
     /** Inclusive last film second. */
     end: number;
 
-    /** Positive finite samples per second. */
+    /**
+     * Positive finite samples per second.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /** World floor height in metres. */
@@ -181,7 +185,11 @@ export namespace IAutoMovieMotionAudit {
     /** Independent fixed world bone-origin location in metres. */
     point: IAutoMovieVector3;
 
-    /** Finite nonnegative permitted Euclidean origin drift in metres. */
+    /**
+     * Finite nonnegative permitted Euclidean origin drift in metres.
+     *
+     * @minimum 0
+     */
     tolerance: number;
   }
 }

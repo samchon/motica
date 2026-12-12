@@ -1,8 +1,5 @@
 import { Material } from "three";
 
-/*
- * Types of the drawn ranges.
- */
 /**
  * One drawn index range of a mesh and the material it is drawn with.
  */

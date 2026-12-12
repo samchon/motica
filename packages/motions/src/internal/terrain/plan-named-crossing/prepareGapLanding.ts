@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCrossingGap,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -23,7 +25,7 @@ import { SOLE } from "./SOLE";
 export function prepareGapLanding(
   context: IAutoMovieMotionHumanActionContext,
   frame: IHumanFramePrepared,
-): (request: IAutoMovieMotionHumanCrossingGap) => ILanding {
+): (request: IAutoMovieMotionHumanCrossingGap) => IAutoMovieResult<ILanding, IAutoMovieMotionError, null> {
   const foot: number = context.body.measure.footLength;
   const surface: ReturnType<typeof crossingSurfacePrepareRead> = crossingSurfacePrepareRead(
     context,
@@ -36,9 +38,13 @@ export function prepareGapLanding(
     left: prepareHumanFootSockets(context.body, "left"),
     right: prepareHumanFootSockets(context.body, "right"),
   };
-  return (request: IAutoMovieMotionHumanCrossingGap): ILanding => {
-    const from: ICrossingSurfaceExtent = surface(request.from);
-    const to: ICrossingSurfaceExtent = surface(request.to);
+  return (request: IAutoMovieMotionHumanCrossingGap): IAutoMovieResult<ILanding, IAutoMovieMotionError, null> => {
+    const readFrom: ReturnType<typeof surface> = surface(request.from);
+    if (!readFrom.success) return readFrom;
+    const readTo: ReturnType<typeof surface> = surface(request.to);
+    if (!readTo.success) return readTo;
+    const from: ICrossingSurfaceExtent = readFrom.value;
+    const to: ICrossingSurfaceExtent = readTo.value;
     const entry: IAutoMovieResolvedBones = context.body.poseResolution.resolveMap(
       context.entry.pose,
     );
@@ -53,7 +59,8 @@ export function prepareGapLanding(
       contact.x < from.left ||
       contact.x > from.right
     )
-      throw crossingSurfaceRefusal(
+      return crossingSurfaceRefusal(
+        context,
         "from.point",
         request.from.point,
         "the entering sole does not bear on the named side",
@@ -64,7 +71,8 @@ export function prepareGapLanding(
     to.near <= 0 ||
     to.far - to.near < LANDING_ROOM * foot
   )
-    throw crossingSurfaceRefusal(
+    return crossingSurfaceRefusal(
+      context,
       "to.point",
       request.to.point,
       "the destination needs a clear gap and room beyond its near edge",
@@ -75,7 +83,7 @@ export function prepareGapLanding(
       to.left + foot * LANE_MARGIN,
       Math.min(0, to.right - foot * LANE_MARGIN),
     );
-    return {
+    return { success: true, value: {
       params: {
         to: frame.point({
           x: lane,
@@ -85,6 +93,6 @@ export function prepareGapLanding(
         on: request.to.prop,
       },
       subjects: [request.from.prop, request.to.prop],
-    };
+    } };
   };
 }

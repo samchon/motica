@@ -6,7 +6,7 @@ import type { IAutoMovieConstructionLocalScaleMinorant } from "@automovie/interf
 
 type Cap = IAutoMovieConstructionLocalScaleMinorant.ICap;
 type Result = IAutoMovieConstructionLocalScaleMinorant.IResult;
-type Stage = Extract<Result, { success: false }>["stage"];
+type Stage = IAutoMovieConstructionLocalScaleMinorant.IRefused["stage"];
 type Certificate = IAutoMovieConstructionLocalScaleMinorant.Certify;
 
 function cap(index: number, factor: number): Cap {
@@ -35,11 +35,12 @@ function refuses(cases: IRefusal[]): void {
       },
     );
     if (result.success) assert.fail(`${stage} was accepted`);
-    assert.equal(result.stage, stage);
-    assert.equal(result.index, index);
+    assert.equal(result.value.stage, stage);
+    assert.equal(result.value.index, index);
     assert.equal(count, calls, stage);
-    if (reason === undefined) assert.ok(result.reason.length > 0);
-    else assert.equal(result.reason, reason);
+    assert.equal(result.errors.length, 1);
+    if (reason === undefined) assert.ok(result.errors[0]!.reason.length > 0);
+    else assert.equal(result.errors[0]!.reason, reason);
   }
 }
 
@@ -54,7 +55,7 @@ describe("createConstructionLocalScaleMinorant", () => {
       const result: Result = createConstructionLocalScaleMinorant(
         values, caps, () => { calls++; return null; },
       );
-      assert.deepEqual(result, { success: true, alpha: 1, field: values, limitingIndices: [] });
+      assert.deepEqual(result, { success: true, value: { alpha: 1, field: values, limitingIndices: [] } });
       assert.equal(calls, expectedCalls);
     }
   });
@@ -76,7 +77,7 @@ describe("createConstructionLocalScaleMinorant", () => {
         },
       );
       const field: number[] = [alpha, 0.25 - 2 ** -55, 0.125 - 2 ** -56];
-      assert.deepEqual(result, { success: true, alpha, field, limitingIndices });
+      assert.deepEqual(result, { success: true, value: { alpha, field, limitingIndices } });
       assert.deepEqual(calls, [
         [0, 0.5, true], [1, original[1]!.factor, true],
         [0, field[0]!, true], [1, field[1]!, true], [2, field[2]!, false],

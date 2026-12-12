@@ -35,6 +35,36 @@ export const MAT_ROWS = {
       { name: "top", contacts: FRONT, prefer: MAT_POSES.plank },
     ],
   },
+  widePushUp: {
+    family: "front",
+    cycle: [
+      { name: "bottom", contacts: FRONT, prefer: MAT_POSES.wideBottom, top: true },
+      { name: "top", contacts: FRONT, prefer: MAT_POSES.widePlank },
+    ],
+  },
+  pikePushUp: {
+    family: "front",
+    open: { name: "piked", contacts: FRONT, prefer: MAT_POSES.pike },
+    cycle: [
+      { name: "bottom", contacts: FRONT, prefer: MAT_POSES.pikeBottom, top: true },
+      { name: "top", contacts: FRONT, prefer: MAT_POSES.pike },
+    ],
+    close: true,
+  },
+  inclinePushUp: {
+    family: "incline",
+    cycle: [
+      { name: "bottom", contacts: FRONT, prefer: MAT_POSES.inclineBottom, top: true },
+      { name: "top", contacts: FRONT, prefer: MAT_POSES.inclinePlank },
+    ],
+  },
+  declinePushUp: {
+    family: "decline",
+    cycle: [
+      { name: "bottom", contacts: FRONT, prefer: MAT_POSES.declineBottom, top: true },
+      { name: "top", contacts: FRONT, prefer: MAT_POSES.declinePlank },
+    ],
+  },
   mountainClimber: {
     family: "front",
     cycle: [

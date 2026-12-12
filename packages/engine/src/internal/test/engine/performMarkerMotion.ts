@@ -56,7 +56,6 @@ export function performMarkerMotion(
   return AutoMovieEngineShot.performShot({
     script,
     staged: {
-      success: true,
       mounts: [],
       scene: {
         id: "studio",

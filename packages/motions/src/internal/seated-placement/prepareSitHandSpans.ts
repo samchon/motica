@@ -1,7 +1,9 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareSitHandMeet } from "../body-kinematics/prepareSitHandMeet";
@@ -27,11 +29,12 @@ import { prepareProgress } from "./sit-hand-spans/prepareProgress";
  * instant, reached over the law's own reach time (seated less contact). The
  * trajectory and the meeting instants are read once, here, at plan time.
  * Parameter props: The sit's timing, its lowering, its armrests and the entry.
- * Returns: The legs' stamp and each hand's span and progress.
+ * Returns the legs' stamp and each hand's span and progress. A refused leg
+ * trajectory leaves no thigh path on which to schedule the hands.
  */
 export function prepareSitHandSpans(
   props: ISitHandSpansProps,
-): ISitHandSpansSpans {
+): IAutoMovieResult<ISitHandSpansSpans, IAutoMovieMotionError, null> {
   const { contact, descent, duration }: ISitHandSpansProps = props;
   const hands: readonly IBraced[] = SIDES.map(
     (side: AutoMovieHumanSide): IBraced => ({
@@ -39,13 +42,15 @@ export function prepareSitHandSpans(
       braced: props.armrest(side),
     }),
   );
-  const legs: TrajectoryHumanLegsSeeded = trajectoryHumanLegs({
+  const seeded: ReturnType<typeof trajectoryHumanLegs> = trajectoryHumanLegs({
     body: props.body,
     posture: props.lowered,
     span: { start: 0, end: duration },
     instants: [contact, descent],
     entry: props.entry,
   });
+  if (!seeded.success) return seeded;
+  const legs: TrajectoryHumanLegsSeeded = seeded.value;
   const meets: Partial<Record<AutoMovieHumanSide, number>> =
     prepareSitHandMeet({
       body: props.body,
@@ -85,5 +90,5 @@ export function prepareSitHandSpans(
       : { start: contact, ready: descent, relax: duration, end: duration };
   }
   const [left, right] = hands as [IBraced, IBraced];
-  return { legs, left: prepareHand(left), right: prepareHand(right) };
+  return { ...seeded, value: { legs, left: prepareHand(left), right: prepareHand(right) } };
 }

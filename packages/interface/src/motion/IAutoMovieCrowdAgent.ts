@@ -26,10 +26,18 @@ export interface IAutoMovieCrowdAgent {
    */
   goal: IAutoMovieVector3 | readonly IAutoMovieVector3[];
 
-  /** Its disc's radius, metres, positive: half a walker's shoulder breadth. */
+  /**
+   * Its disc's radius, metres, positive: half a walker's shoulder breadth.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
-  /** Its desired speed, metres per second, positive. */
+  /**
+   * Its desired speed, metres per second, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 
   /**
@@ -44,6 +52,9 @@ export interface IAutoMovieCrowdAgent {
   /**
    * Its herding share in [0, 1]: the weight of its neighbours' mean heading
    * against its own (Helbing, Farkas and Vicsek 2000); 0 when absent.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   herding?: number;
 }

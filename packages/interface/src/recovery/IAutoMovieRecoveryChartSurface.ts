@@ -51,12 +51,16 @@ export namespace IAutoMovieRecoveryChartSurface {
     /**
      * Positive finite requested positional discrepancy in millimetres; it is
      * not a continuous-surface certificate.
+     *
+     * @exclusiveMinimum 0
      */
     toleranceMm: number;
 
     /**
      * Positive integer ceiling on fitted cubic spans; exhausting it refuses the
      * affected fit.
+     *
+     * @exclusiveMinimum 0
      */
     maxSpans: number;
 
@@ -69,6 +73,8 @@ export namespace IAutoMovieRecoveryChartSurface {
     /**
      * Positive integer ceiling on emitted chart patches; the fitter reports
      * unresolved refinement at the limit.
+     *
+     * @exclusiveMinimum 0
      */
     maxPatches: number;
 

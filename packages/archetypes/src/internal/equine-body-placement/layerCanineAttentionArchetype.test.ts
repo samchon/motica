@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
   IAutoMovieModelPart,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -18,8 +19,11 @@ import {
   AutoMovieArchetypeRide,
 } from "../../index";
 import { layerCanineAttentionArchetype } from "./layerCanineAttentionArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
-type Dog = ReturnType<typeof AutoMovieArchetypeDog.create>;
+type Dog = Extract<ReturnType<typeof AutoMovieArchetypeDog.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 type DogRide = AutoMovieArchetypeRide.IRide<
   AutoMovieArchetypeDog.Affordance,
   AutoMovieArchetypeQuadrupedBody.Dimension
@@ -38,13 +42,13 @@ const HELD: number = 1.75;
 
 describe("layerCanineAttentionArchetype", (): void => {
   test("returns the input ride for an empty cue list", (): void => {
-    const dog: Dog = AutoMovieArchetypeDog.create(PET, 43);
+    const dog: Dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(PET, 43));
     const base: DogRide = walk(dog);
-    assert.equal(layerCanineAttentionArchetype(dog, base, []), base);
+    assert.equal(requireArchetypeFixture(layerCanineAttentionArchetype(dog, base, [])), base);
   });
 
   test("marks held turns in order and keeps base travel and planted paw frames", (): void => {
-    const dog: Dog = AutoMovieArchetypeDog.create(PET, 43);
+    const dog: Dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(PET, 43));
     const base: DogRide = walk(dog);
     const requested: number[] = [];
     const earlier: Cue = {
@@ -59,10 +63,10 @@ describe("layerCanineAttentionArchetype", (): void => {
         },
       },
     };
-    const turned: DogRide = layerCanineAttentionArchetype(dog, base, [
+    const turned: DogRide = requireArchetypeFixture(layerCanineAttentionArchetype(dog, base, [
       TURN,
       earlier,
-    ]);
+    ]));
     const ordinary: DogSample = base.at(HELD);
     const looking: DogSample = turned.at(HELD);
     assert.ok(
@@ -121,34 +125,28 @@ describe("layerCanineAttentionArchetype", (): void => {
   });
 
   test("refuses a different species, overlapping cues and an ease beyond half a cue", (): void => {
-    const horse: ReturnType<typeof AutoMovieArchetypeHorse.create> =
-      AutoMovieArchetypeHorse.create({ tack: "bare" });
-    const approach = AutoMovieArchetypeRide.along(horse, {
+    const horse: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+      requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }));
+    const approach = readArchetypeOperation(AutoMovieArchetypeRide.along(horse, {
       start: { x: 0, z: 0, heading: 0 },
       startSpeed: 1,
       cruise: 1,
       endSpeed: 1,
       legs: [{ kind: "straight", length: 2 }],
-    });
-    assert.throws(() => layerCanineAttentionArchetype(horse, approach, [TURN]), {
-      name: "AutoMovieArchetypeRefusal",
-      axis: "animal",
-    });
+    }));
+    assertArchetypeRefused(layerCanineAttentionArchetype(horse, approach, [TURN]), { axis: "animal" });
 
-    const dog: Dog = AutoMovieArchetypeDog.create(PET, 43);
+    const dog: Dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(PET, 43));
     const base: DogRide = walk(dog);
     for (const cues of [
       [TURN, { ...TURN, from: 2, to: 3 }],
       [{ ...TURN, ease: 1 }],
     ])
-      assert.throws(() => layerCanineAttentionArchetype(dog, base, cues), {
-        name: "AutoMovieArchetypeRefusal",
-        axis: "cues",
-      });
+      assertArchetypeRefused(layerCanineAttentionArchetype(dog, base, cues), { axis: "cues" });
   });
 
   test("carries the lead grasp with its rod through a held turn and restores it at release", (): void => {
-    const dog: Dog = AutoMovieArchetypeDog.create(
+    const dog: Dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       {
         ...PET,
         collar: {
@@ -159,9 +157,9 @@ describe("layerCanineAttentionArchetype", (): void => {
         },
       },
       43,
-    );
+    ));
     const base: DogRide = walk(dog);
-    const attention: DogRide = layerCanineAttentionArchetype(dog, base, [TURN]);
+    const attention: DogRide = requireArchetypeFixture(layerCanineAttentionArchetype(dog, base, [TURN]));
     const original: IAutoMovieTransform = base.frame("lead", HELD);
     const turned: IAutoMovieTransform = attention.frame("lead", HELD);
     const ordinaryRod: IAutoMovieTransform = partWorld(base.at(HELD), "lead");
@@ -186,13 +184,13 @@ describe("layerCanineAttentionArchetype", (): void => {
   });
 
   function walk(dog: Dog): DogRide {
-    return AutoMovieArchetypeQuadruped.ride(dog, {
+    return readArchetypeOperation(AutoMovieArchetypeQuadruped.ride(dog, {
       start: { x: 0, z: 0, heading: 0 },
       startSpeed: 0.8,
       cruise: 0.8,
       endSpeed: 0.8,
       legs: [{ kind: "straight", length: 3, gait: "walk" }],
-    });
+    }));
   }
 
   function attentionMark({ label }: AutoMovieArchetypeRide.IRideInstant): boolean {

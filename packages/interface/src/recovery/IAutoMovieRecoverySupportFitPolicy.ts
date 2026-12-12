@@ -16,24 +16,38 @@ export interface IAutoMovieRecoverySupportFitPolicy {
   /**
    * Positive safe integer cap on supplied views. The fitter requires at least
    * three views.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxViews: number;
 
   /**
    * Positive safe integer cap on the total admitted observation rows across all
    * views.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxRows: number;
 
   /**
    * Positive safe integer cap on candidate cubic spans. A candidate with N
    * spans needs at least N + 3 common stations.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxSpans: number;
 
   /**
    * Positive pixel limit on both fitted offset error and the implied convex
    * section's support error in both oriented directions of every view.
+   *
+   * @exclusiveMinimum 0
    */
   maximumResidualPx: number;
 

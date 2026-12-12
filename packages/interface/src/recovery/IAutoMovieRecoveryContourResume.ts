@@ -53,8 +53,7 @@ export interface IAutoMovieRecoveryContourResume<
   originalCurveCoefficientsRead: false;
 
   /**
-   * Complete same-order recut ledger retaining original publication addresses,
-   * including targeted failures.
+   * Verified recut sections in input order, with original publication addresses.
    */
   sections: IAutoMovieRecoverySlabs["sections"];
 
@@ -71,9 +70,8 @@ export interface IAutoMovieRecoveryContourResume<
   fits: AutoMovieRecoveryCurveData<IAutoMoviePolylineFit, Format>[];
 
   /**
-   * Requested raw targets in input order. Complete means all requested patches
-   * met their original tolerance, independently of unresolved untargeted
-   * publications.
+   * Finished raw targets in input order. Complete means all requested patches
+   * met their original tolerance.
    */
   targets: Array<IAutoMovieRecoveryContourResume.ITarget>;
 }

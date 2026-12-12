@@ -1,11 +1,13 @@
 import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeEquineGait, AutoMovieArchetypeQuadrupedLocomotion, AutoMovieArchetypeRefusal } from "@automovie/archetypes";
+import { AutoMovieArchetypeEquineGait, AutoMovieArchetypeQuadrupedLocomotion } from "@automovie/archetypes";
 import { AutoMovieEngineMotionTrajectoryPlanner, AutoMovieEngineEntity, AutoMovieEngineFilmTolerance } from "@automovie/engine";
-import type { IAutoMovieMotionCycle, IAutoMovieMotionLegged, IAutoMovieMotionLeggedFailure, IAutoMovieMotionTrajectory, IAutoMovieGaitTable, IAutoMovieMotionEntityPlan, IAutoMovieArticulatedRig, IAutoMovieEntity, IAutoMovieJointSpherical, IAutoMovieQuaternion, IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionCycle, IAutoMovieMotionLegged, IAutoMovieMotionTrajectory, IAutoMovieGaitTable, IAutoMovieMotionEntityPlan, IAutoMovieArticulatedRig, IAutoMovieEntity, IAutoMovieJointSpherical, IAutoMovieQuaternion, IAutoMovieTransform, IAutoMovieVector3 } from "@automovie/interface";
 import { plan as leggedPlan } from "./plan";
 import { move as leggedMove } from "./move";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
+import type { ILeggedPlanAdmitted } from "../ILeggedPlanAdmitted";
 
 /** Assert a condition, naming the check. */
 function predicate(title: string, condition: boolean): void {
@@ -141,13 +143,13 @@ describe("legged footfalls", () => {
         startSpeed: speed,
         endSpeed: speed,
       });
-    if (!result.success) throw new Error(result.reason);
+    if (!result.success) throw new Error(result.errors[0]!.reason);
     const planned:
-      | IAutoMovieMotionLegged.ISuccess
-      | IAutoMovieMotionLeggedFailure = leggedPlan({
+      | ILeggedPlanAdmitted
+      | ILeggedRefusal = leggedPlan({
         table: AutoMovieArchetypeEquineGait.TABLE,
         body: BODY,
-        trajectory: result.plan,
+        trajectory: result.value,
         cues: [{ start: -1, end: 1_000, gait }],
       });
     if (!planned.success) throw new Error(`${planned.axis}: ${planned.reason}`);
@@ -398,8 +400,8 @@ describe("legged metamorphic", () => {
         deceleration: props.rate,
         ...(props.time === undefined ? {} : { time: props.time }),
       });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /* A constant 5 m/s run: a straight, a half circle of 15 m and a straight. */
@@ -416,8 +418,8 @@ describe("legged metamorphic", () => {
         startSpeed: 5,
         endSpeed: 5,
       });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /* The horse at a multiple of its table's reference height. */
@@ -428,8 +430,8 @@ describe("legged metamorphic", () => {
     individual?: { seed: string; tempo?: number },
   ): IAutoMovieMotionLegged.IPlan {
     const planned:
-      | IAutoMovieMotionLegged.ISuccess
-      | IAutoMovieMotionLeggedFailure = leggedPlan({
+      | ILeggedPlanAdmitted
+      | ILeggedRefusal = leggedPlan({
       table: AutoMovieArchetypeEquineGait.TABLE,
       body: {
         withers: AutoMovieArchetypeEquineGait.REFERENCE * height,
@@ -500,7 +502,7 @@ describe("legged named pairs", () => {
       startSpeed: 0.25,
       endSpeed: 0.25,
     });
-    if (!path.success) throw new Error(path.reason);
+    if (!path.success) throw new Error(path.errors[0]!.reason);
 
     const gait: IAutoMovieGaitTable.IGait<Foot, Pair> = {
       rows: [{ speed: 0.25, stride: 1, deviation: 0, stance: 0.5 }],
@@ -529,7 +531,7 @@ describe("legged named pairs", () => {
     const props: IAutoMovieMotionLegged.IMove<"tripod", Foot, Link, Pair> = {
       table,
       body: { withers: 0.46, hip: 0.46 },
-      trajectory: path.plan,
+      trajectory: path.value,
       entity: fixture(),
     };
     const moved = leggedMove(props);
@@ -728,23 +730,23 @@ describe("legged rein back", () => {
         deceleration: 0.5,
         speeds: [0, 0],
       });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     const planned:
-      | IAutoMovieMotionLegged.ISuccess
-      | IAutoMovieMotionLeggedFailure = leggedPlan({
+      | ILeggedPlanAdmitted
+      | ILeggedRefusal = leggedPlan({
         table: AutoMovieArchetypeEquineGait.TABLE,
         body: {
           withers: AutoMovieArchetypeEquineGait.REFERENCE,
           hip: 0.85,
           mass: 400,
         },
-        trajectory: trajectory.plan,
+        trajectory: trajectory.value,
       });
     if (!planned.success) throw new Error(`${planned.axis}: ${planned.reason}`);
     const plan: IAutoMovieMotionLegged.IPlan = planned.value;
     const backing: IAutoMovieMotionLegged.IStride[] = plan.strides.filter(
       (s: IAutoMovieMotionLegged.IStride): boolean =>
-        trajectory.plan.at(s.start).reverse,
+        trajectory.value.at(s.start).reverse,
     );
     predicate(
       "the backed leg takes the rein-back",
@@ -786,7 +788,7 @@ describe("legged rein back", () => {
     const from: number = backing[0]!.start;
     const to: number = Math.min(
       backing[backing.length - 1]!.end,
-      trajectory.plan.end,
+      trajectory.value.end,
     );
     let grounded: boolean = true;
     for (let t: number = from; t < to; t += 0.002) {
@@ -798,23 +800,11 @@ describe("legged rein back", () => {
     }
     predicate("the rein-back has no suspension", grounded);
 
-    predicate(
-      "a backward gait that is not explicit is refused",
-      ((): boolean => {
-        try {
-          AutoMovieArchetypeQuadrupedLocomotion.admit({
-            ...AutoMovieArchetypeEquineGait.TABLE,
-            backward: "walk",
-          });
-          return false;
-        } catch (error) {
-          return (
-            error instanceof AutoMovieArchetypeRefusal &&
-            error.axis === "table.backward"
-          );
-        }
-      })(),
-    );
+    const refused = AutoMovieArchetypeQuadrupedLocomotion.admit({
+      ...AutoMovieArchetypeEquineGait.TABLE,
+      backward: "walk",
+    });
+    assert.ok(!refused.success && refused.errors[0]?.axis === "table.backward");
   });
 });
 
@@ -989,8 +979,8 @@ describe("legged rider cues", () => {
   ): IAutoMovieMotionTrajectory.IPlan {
     const result: IAutoMovieMotionTrajectory.IResult =
       AutoMovieEngineMotionTrajectoryPlanner.plan(props);
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /* A long straight at a constant speed. */
@@ -1011,8 +1001,8 @@ describe("legged rider cues", () => {
     cues?: IAutoMovieMotionLegged.ICue<AutoMovieArchetypeEquineGait.Gait>[],
   ): IAutoMovieMotionLegged.IPlan {
     const planned:
-      | IAutoMovieMotionLegged.ISuccess
-      | IAutoMovieMotionLeggedFailure = leggedPlan({
+      | ILeggedPlanAdmitted
+      | ILeggedRefusal = leggedPlan({
       table: AutoMovieArchetypeEquineGait.TABLE,
       body,
       trajectory,
@@ -1172,8 +1162,8 @@ describe("legged transitions", () => {
         acceleration: props.rate,
         deceleration: props.rate,
       });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   /* A left circle of 8 m, a 12 m straight and a right circle, at 5 m/s. */
@@ -1190,8 +1180,8 @@ describe("legged transitions", () => {
         startSpeed: 5,
         endSpeed: 5,
       });
-    if (!result.success) throw new Error(result.reason);
-    return result.plan;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    return result.value;
   }
 
   function plan(
@@ -1199,8 +1189,8 @@ describe("legged transitions", () => {
     gait?: AutoMovieArchetypeEquineGait.Gait,
   ): IAutoMovieMotionLegged.IPlan {
     const planned:
-      | IAutoMovieMotionLegged.ISuccess
-      | IAutoMovieMotionLeggedFailure = leggedPlan({
+      | ILeggedPlanAdmitted
+      | ILeggedRefusal = leggedPlan({
       table: AutoMovieArchetypeEquineGait.TABLE,
       body: {
         withers: AutoMovieArchetypeEquineGait.REFERENCE,

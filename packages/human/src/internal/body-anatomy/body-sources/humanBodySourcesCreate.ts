@@ -1,9 +1,9 @@
 import type {
   AutoMovieHumanSex,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyFrame,
   IAutoMovieHumanBodySources,
   IAutoMovieHumanHeadLane,
-  IAutoMovieHumanHeadPlacement,
   IAutoMovieHumanLimbRest,
   IAutoMovieHumanLimbSources,
   IAutoMovieHumanNeckBoundary,
@@ -11,8 +11,8 @@ import type {
   IAutoMovieHumanNeckSource,
   IAutoMovieHumanSkeletonLaw,
   IAutoMovieHumanTrunkSolution,
-  IAutoMovieLoftChain,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
@@ -26,6 +26,7 @@ import { humanBodyFrameCreate } from "../../kinematics/body-frame/humanBodyFrame
 import { humanLimbRestCreate } from "../../kinematics/limb-rest/humanLimbRestCreate";
 import { humanSkeletonLawBody } from "../../kinematics/skeleton-law/humanSkeletonLawBody";
 import { humanNeckSourceOf } from "../../neck/neck-source/humanNeckSourceOf";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanTrunkSolverSolve } from "../../trunk/trunk-solver/humanTrunkSolverSolve";
 import { humanBodyAnatomyResolve } from "../body-anatomy/humanBodyAnatomyResolve";
 import { humanBodyAnatomySexOf } from "../body-anatomy/humanBodyAnatomySexOf";
@@ -71,7 +72,7 @@ export function humanBodySourcesCreate(
     bodyAnatomy: null,
     neckRaw: null,
   };
-  let shared: IAutoMovieHumanBodySources.ICommon | undefined;
+  let shared: ReturnType<IAutoMovieHumanBodySources.IOriginal["common"]> | undefined;
   let boundary: IAutoMovieHumanNeckBoundary.IOutput | undefined;
   let boundaryFailed: boolean = false;
   let boundaryError: unknown;
@@ -88,15 +89,16 @@ export function humanBodySourcesCreate(
    * Required shared constraints are measured here on explicit first demand, including original failures.
    */
   const common: IAutoMovieHumanBodySources.IOriginal["common"] =
-    (): IAutoMovieHumanBodySources.ICommon => {
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["common"]> => {
       if (shared !== undefined) return shared;
       if (commonFailed) throw commonError;
       const began: number = performance.now();
       try {
         const neckSource: IAutoMovieHumanNeckSource.IOutput =
           humanNeckSourceOf(input.headInputs, input.limbs.legs.scale);
-        const pose: IAutoMovieHumanHeadPlacement.IOutput =
-          humanHeadPoseCreate(input.headInputs, sex, neckSource);
+        const placed = humanHeadPoseCreate(input.headInputs, sex, neckSource);
+        if (!placed.success) return (shared = placed);
+        const pose = placed.value;
         const controls: typeof pose.neck.layout.neck.curves =
           pose.neck.layout.neck.curves;
         if (controls === undefined)
@@ -148,11 +150,14 @@ export function humanBodySourcesCreate(
           };
 
         shared = {
-          parameters: input.params,
-          inputs: input.headInputs,
-          neckSource,
-          upperSupport,
-          pose,
+          success: true,
+          value: {
+            parameters: input.params,
+            inputs: input.headInputs,
+            neckSource,
+            upperSupport,
+            pose,
+          },
         };
         return shared;
       } catch (error: unknown) {
@@ -168,23 +173,26 @@ export function humanBodySourcesCreate(
    * Prepare only the actual legacy receiver cut when that consumer explicitly needs it.
    */
   const neckBoundary: IAutoMovieHumanBodySources.IOriginal["neckBoundary"] =
-    (): IAutoMovieHumanNeckBoundary.IOutput => {
-      if (boundary !== undefined) return boundary;
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["neckBoundary"]> => {
+      if (boundary !== undefined) return { success: true, value: boundary };
       if (boundaryFailed) throw boundaryError;
       const began: number = performance.now();
       try {
-        const actual: IAutoMovieHumanBodySources.ICommon = common();
+        const admitted = common();
+        if (!admitted.success) return admitted;
+        const actual = admitted.value;
         const controls: typeof actual.pose.neck.layout.neck.curves =
           actual.pose.neck.layout.neck.curves;
         if (controls === undefined)
           throw new Error(
             "The requested neck cut has no closed common scalar family",
           );
-        boundary = humanNeckBoundaryCreate(
+        const prepared = humanNeckBoundaryCreate(
           controls,
           actual.neckSource.bottom[1],
         );
-        return boundary;
+        if (prepared.success) boundary = prepared.value;
+        return prepared;
       } catch (error: unknown) {
         boundaryFailed = true;
         boundaryError = error;
@@ -198,18 +206,21 @@ export function humanBodySourcesCreate(
    * This is the actual head producer, called only by a requested head or explicit raw consumer.
    */
   const headSource: IAutoMovieHumanBodySources.IOriginal["headSource"] =
-    (): IAutoMovieHumanHeadLane.IPrepared => {
-      if (head !== undefined) return head;
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["headSource"]> => {
+      if (head !== undefined) return { success: true, value: head };
       const began: number = performance.now();
       try {
-        const actual: IAutoMovieHumanBodySources.ICommon = common();
-        head = humanHeadLanePrepare(
+        const admitted = common();
+        if (!admitted.success) return admitted;
+        const actual = admitted.value;
+        const prepared = humanHeadLanePrepare(
           input.headInputs,
           sex,
           actual.neckSource,
           actual.pose,
         );
-        return head;
+        if (prepared.success) head = prepared.value;
+        return prepared;
       } finally {
         milliseconds.headSource = performance.now() - began;
       }
@@ -219,41 +230,50 @@ export function humanBodySourcesCreate(
    * Only the explicit legacy loft consumer calls this supplier.
    */
   const neckRaw: IAutoMovieHumanBodySources.IOriginal["neckRaw"] =
-    (): IAutoMovieLoftChain => {
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["neckRaw"]> => {
       if (neck === undefined) {
         const began: number = performance.now();
         try {
-          neck = headSource().source.lower(common().neckSource);
+          const admitted = common();
+          if (!admitted.success) return admitted;
+          const prepared = headSource();
+          if (!prepared.success) return prepared;
+          neck = prepared.value.source.lower(admitted.value.neckSource);
           diagnostics.push(...neck.loft.diagnostics);
         } finally {
           milliseconds.neckRaw = performance.now() - began;
         }
       }
       if (neck.loft.chain === null)
-        throw new Error(
-          "The actual head-source neck interval made no chain: " +
-            JSON.stringify(neck.loft.diagnostics),
+        return humanResultFailure(
+          "The original neck interval could not produce a chain.",
+          "neck",
+          neck.loft.diagnostics,
+          "a neck interval admitting a loft chain",
+          "construction",
         );
-      return neck.loft.chain;
+      return { success: true, value: neck.loft.chain };
     };
 
   /**
    * The shared numerical placement consumes the original cut, never a manufactured chain.
    */
   const trunkSolution: IAutoMovieHumanBodySources.IOriginal["trunkSolution"] =
-    (): IAutoMovieHumanTrunkSolution => {
-      if (solution !== undefined) return solution;
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["trunkSolution"]> => {
+      if (solution !== undefined) return { success: true, value: solution };
       const began: number = performance.now();
       try {
+        const boundary = neckBoundary();
+        if (!boundary.success) return boundary;
         solution = humanTrunkSolverSolve({
           inputs: input.trunkInputs,
           stature,
           crotch: input.limbs.crotch,
-          neckBoundary: neckBoundary().seat,
+          neckBoundary: boundary.value.seat,
           rawNeck: neckRaw,
         });
         diagnostics.push(...solution.diagnostics);
-        return solution;
+        return { success: true, value: solution };
       } finally {
         milliseconds.trunkConstraints = performance.now() - began;
       }
@@ -272,12 +292,16 @@ export function humanBodySourcesCreate(
         sex,
         diagnostics,
         hipForward: frame.perineum,
-        shoulder: (): IAutoMovieHumanLimbRest.IShoulder =>
-          humanShoulderDatumCreate(
+        shoulder: (): IAutoMovieResult<IAutoMovieHumanLimbRest.IShoulder, IAutoMovieGeometryError, null> => {
+          const boundary = neckBoundary();
+          if (!boundary.success) return boundary;
+          const value = humanShoulderDatumCreate(
             input.trunkInputs,
             stature,
-            neckBoundary().seat.side,
-          ),
+            boundary.value.seat.side,
+          );
+          return { success: true, value };
+        },
       });
       return rests;
     };
@@ -304,13 +328,17 @@ export function humanBodySourcesCreate(
    * Body-only rest data uses the common neck local/world datum, not eye or head geometry.
    */
   const bodyAnatomy: IAutoMovieHumanBodySources.IOriginal["bodyAnatomy"] =
-    (): IAutoMovieHumanSkeletonLaw.IOutput => {
-      if (anatomy !== undefined) return anatomy;
-      const placed: IAutoMovieHumanTrunkSolution = trunkSolution();
+    (): ReturnType<IAutoMovieHumanBodySources.IOriginal["bodyAnatomy"]> => {
+      if (anatomy !== undefined) return { success: true, value: anatomy };
+      const placement = trunkSolution();
+      if (!placement.success) return placement;
+      const placed = placement.value;
       const began: number = performance.now();
       try {
-        const actual: IAutoMovieHumanBodySources.ICommon = common();
-        anatomy = humanSkeletonLawBody(
+        const admitted = common();
+        if (!admitted.success) return admitted;
+        const actual = admitted.value;
+        const body = humanSkeletonLawBody(
           { stature, diagnostics },
           {
             arms: input.limbs.arms,
@@ -325,7 +353,8 @@ export function humanBodySourcesCreate(
             neckRadius: actual.pose.neck.layout.neck.radius,
           },
         );
-        return anatomy;
+        if (body.success) anatomy = body.value;
+        return body;
       } finally {
         milliseconds.bodyAnatomy = performance.now() - began;
       }

@@ -3,6 +3,7 @@ import type {
   IAutoMovieAssertProductionVideoProfileProps,
   IAutoMovieCaptureSubject,
   IAutoMovieDeliveryContentAudit,
+  IAutoMovieDeliveryDecodeError,
   IAutoMovieDialogueMouthTrack,
   IAutoMovieDrawCall,
   IAutoMovieDrawnPass,
@@ -12,6 +13,8 @@ import type {
   IAutoMovieProductionAudioProbe,
   IAutoMovieProductionVideoProfile,
   IAutoMovieResolveProductionVideoProfileProps,
+  IAutoMovieResult,
+  IAutoMovieVideoEncodingError,
 } from "@automovie/interface";
 import type {
   IAutoMovieRenderDrawActivity,
@@ -104,6 +107,10 @@ export namespace AutoMovieCliRender {
     /**
      * Draw one frame through the subject's camera, once per pass in order.
      *
+     * Calls overlap: the renderer asks for the next frames, in clock order,
+     * before an earlier one settles, and a wrapping session passes them on in
+     * the order asked.
+     *
      * @param seconds The film second drawn.
      * @param passes The passes, in draw order.
      * @param inspectionDiagnostics `delivery` for an ordered delivery sample,
@@ -158,7 +165,7 @@ export namespace AutoMovieCliRender {
      */
     renderDrawnVideo(
       props: IAutoMovieRenderDrawnVideoProps,
-    ): Promise<IAutoMovieDrawnVideoResult>;
+    ): Promise<IAutoMovieResult<IAutoMovieDrawnVideoResult, IAutoMovieVideoEncodingError, IAutoMovieDrawnVideoResult | null>>;
   }
 
   /** The render package's delivery profile constants and policy. */
@@ -270,6 +277,18 @@ export namespace AutoMovieCliRender {
     backend: string;
   }
 
+  /** Files published for a refused or failed render attempt. */
+  export interface IRenderFailureOutput {
+    /** Report containing the attempt's diagnostics and measurements. */
+    readonly report: string;
+
+    /** Retained encoded candidate when the release audit blocked it. */
+    readonly candidate: string | null;
+  }
+
+  /** Findings from drawing, encoding and delivery verification. */
+  export type IRenderError = IAutoMovieVideoEncodingError | IAutoMovieDeliveryDecodeError;
+
   /**
    * Command options admitted by `readOptions`, written `--<name>`; of the
    * capture request grammar the command takes only `subject`, the subject
@@ -299,7 +318,7 @@ export namespace AutoMovieCliRender {
   export function renderVideo(
     props: AutoMovieCliRender.IRenderVideoInput,
     run: RunFfmpeg | undefined = undefined,
-  ): Promise<AutoMovieCliRender.IRenderVideoResult> {
+  ): Promise<IAutoMovieResult<IRenderVideoResult, IRenderError, IRenderFailureOutput | null>> {
     return renderVideoImplementation(props, run);
   }
 

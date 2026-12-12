@@ -10,13 +10,15 @@ import type { IAutoMovieRenderFormationCadence } from "../../scene/IAutoMovieRen
  * between frames: the same cues at the same time always resolve to the same
  * mathematical point under these inputs. That does not establish identical
  * captured bytes across GPU arithmetic or unrelated host state.
+ *
+ * @param cadence The ground the unit has covered and its turn, in cycles.
+ * @param phase The slot's compiled `motionPhase`.
+ * @param radius The member's distance from its unit's origin, in metres.
+ * @returns The member's position in its cycle, in `[0, 1)`.
  */
 export function formationCyclePosition(
   cadence: Pick<IAutoMovieRenderFormationCadence, "advance" | "turn">,
   phase: number,
-  /*
-   * The member's distance from its unit's origin, in meters.
-   */
   radius: number = 0,
 ): number {
   const raw: number = phase + cadence.advance + radius * cadence.turn;

@@ -4,10 +4,12 @@ import type {
   IAutoMovieAffordance,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieMotionPropDrive,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHeldStrokeDrives } from "./prepareHeldStrokeDrives";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 /** A context whose only readable parts are its offset and one prop's reader. */
 function context(
@@ -81,8 +83,8 @@ const TONGS: IAutoMovieMotionHumanPropReader = reader(
   (t: number): Readonly<Record<string, number>> => (t === 2 ? { jaw: 10 } : {}),
 );
 
-test("eases from the state at the action's offset to the target, landing on both ends", () => {
-  const [drive] = prepareHeldStrokeDrives(context(TONGS), "tongs", [{ articulation: "jaw", to: 20 }], 4, 1, 3);
+test("eases from the state at the action's offset to the target, landing on both ends", (): void => {
+  const [drive]: IAutoMovieMotionPropDrive[] = requireMotionValue(prepareHeldStrokeDrives(context(TONGS), "tongs", [{ articulation: "jaw", to: 20 }], 4, 1, 3));
   assert.equal(drive!.prop, "tongs");
   assert.equal(drive!.articulation, "jaw");
   assert.equal(drive!.start, 0.25);
@@ -96,32 +98,35 @@ test("eases from the state at the action's offset to the target, landing on both
   assert.equal(drive!.travel(4), 20);
 });
 
-test("starts from rest when the prop reports no state", () => {
-  const [drive] = prepareHeldStrokeDrives(
+test("starts from rest when the prop reports no state", (): void => {
+  const [drive]: IAutoMovieMotionPropDrive[] = requireMotionValue(prepareHeldStrokeDrives(
     context(reader([hinge("jaw", 30)])),
     "tongs",
     [{ articulation: "jaw", to: 30 }],
     1,
     0,
     1,
-  );
+  ));
   assert.equal(drive!.travel(0), 0);
   assert.equal(drive!.travel(1), 30);
 });
 
-test("refuses an articulation the prop lacks, one without travel, and a target beyond its travel", () => {
+test("refuses an articulation the prop lacks, one without travel, and a target beyond its travel", (): void => {
   const pliers: IAutoMovieMotionHumanPropReader = reader([hinge("jaw", 30), hinge("lock")]);
   for (const [articulation, to, kind] of [
     ["lid", 1, "affordance"],
     ["lock", 1, "affordance"],
     ["jaw", 31, "parameter"],
     ["jaw", -1, "parameter"],
-  ] as const)
-    assert.throws(
-      () => prepareHeldStrokeDrives(context(pliers), "tongs", [{ articulation, to }], 1, 0, 1),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.kind === kind && error.axis === "drive",
-    );
+  ] as const) {
+    const result: ReturnType<typeof prepareHeldStrokeDrives> =
+      prepareHeldStrokeDrives(context(pliers), "tongs", [{ articulation, to }], 1, 0, 1);
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(error.kind, kind);
+    assert.equal(error.axis, "drive");
+    assert.equal(error.location?.filmTime, kind === "affordance" ? 2 : 3);
+  }
   // The travel's own ends are admitted.
-  assert.equal(prepareHeldStrokeDrives(context(pliers), "tongs", [{ articulation: "jaw", to: 30 }], 1, 0, 1).length, 1);
+  assert.equal(requireMotionValue(prepareHeldStrokeDrives(context(pliers), "tongs", [{ articulation: "jaw", to: 30 }], 1, 0, 1)).length, 1);
 });

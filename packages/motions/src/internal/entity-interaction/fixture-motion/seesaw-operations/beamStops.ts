@@ -1,3 +1,4 @@
+import type { IFixtureFinding } from "../../fixtureAdmission-operations/IFixtureFinding";
 import type {
   IAutoMovieJoint,
   IAutoMovieMotionFixture,
@@ -9,7 +10,7 @@ import { admitFixtureRevoluteJoint } from "../../fixtureAdmission-operations/adm
 /** Both ground stops must lie inside the beam's admitted rotation. */
 export function beamStops<Link extends string>(
   props: IAutoMovieMotionFixture.ISeesawProps<Link>,
-): IAutoMovieMotionFixture.IFailure | null {
+): IFixtureFinding | null {
   const beam: IAutoMovieJoint | undefined = props.entity.rig.bones.find(
     (bone: (typeof props.entity.rig.bones)[number]): boolean =>
       bone.bone === props.beam,

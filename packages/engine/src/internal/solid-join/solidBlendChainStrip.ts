@@ -134,7 +134,9 @@ export function solidBlendChainStrip(
   // Its rail continues the start surface's oriented surface. A regular
   // connected strip keeps that sign; one anchor is not a global
   // certificate for the periodic interpolation between columns.
-  const edge: IAutoMovieLoftSurfaceJet = AutoMovieEngineLoftJet.at(chain, 0, 0);
+  const sampled = AutoMovieEngineLoftJet.at(chain, 0, 0);
+  if (!sampled.success) return null;
+  const edge: IAutoMovieLoftSurfaceJet = sampled.value;
   const facing: number = AutoMovieEngineSolidVector.dot(
     AutoMovieEngineSolidVector.cross(edge.s, edge.t),
     outward,

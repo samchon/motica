@@ -33,7 +33,13 @@ export namespace IAutoMovieGenerateSupportCurve64 {
      * must also resolve a positive h+h''.
      */
     harmonics: readonly IHarmonic[];
-    /** Whole power of two in [4,4096] for the shared normal-angle partition. */
+    /**
+     * Whole power of two in [4,4096] for the shared normal-angle partition.
+     *
+     * @minimum 4
+     * @maximum 4096
+     * @multipleOf 1
+     */
     spans: number;
   }
 
@@ -52,6 +58,8 @@ export namespace IAutoMovieGenerateSupportCurve64 {
      * Positive minimum sampled h+h'' minus its analytic angular Lipschitz
      * remainder, in millimetres. The grid doubles from 16 through at most 4096
      * samples; this finite estimate is not outward rounded.
+     *
+     * @exclusiveMinimum 0
      */
     minimumRadiusLowerEstimate: number;
     /**

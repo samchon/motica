@@ -1,4 +1,4 @@
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import type { Prop } from "../Prop";
 import type { IPropDemand } from "./IPropDemand";
@@ -54,16 +54,22 @@ export function prepareDisplayProp(demand: IPropDemand): IDisplayPropReader {
         if (site === undefined) pending.push(index);
         else sites[index] = site;
       }
+      let diagnostics: readonly IAutoMovieArchetypeError[] | undefined;
       if (pending.length > 0) {
-        const material = (
-          prop.poseAt?.(time, travel ?? {}) ??
-          (travel === undefined ? undefined : prop.articulate?.(travel))
-        )?.affordances;
+        const posed = prop.poseAt?.(time, travel ?? {}) ??
+          (travel === undefined ? undefined : prop.articulate?.(travel));
+        const outcome = posed !== undefined && "success" in posed ? posed : undefined;
+        if (outcome !== undefined)
+          diagnostics = outcome.success
+            ? outcome.warnings
+            : [...outcome.errors, ...(outcome.warnings ?? [])];
+        const material = (posed !== undefined && "success" in posed ? posed.value : posed)?.affordances;
         for (const index of pending)
           sites[index] = demand.sites[index]!.material(frame!, material);
       }
       const state: readonly number[] | undefined = degrees?.(travel);
       return {
+        ...(diagnostics === undefined ? {} : { diagnostics }),
         sites,
         hasContactFrame,
         ...(frame === undefined ? {} : { frame }),
@@ -80,6 +86,7 @@ export function prepareDisplayProp(demand: IPropDemand): IDisplayPropReader {
               sites: named.map((index) => sample.sites[index]!.frame),
             }),
         ...(demand.travel ? { state: sample.state! } : {}),
+        ...(sample.diagnostics === undefined ? {} : { diagnostics: sample.diagnostics }),
       };
     },
   };

@@ -71,6 +71,15 @@ export async function test_integration_production_check_native_module_verificati
       await fs.writeFile(file, contents);
     }
 
+    // Each case's process takes only the Node options the case names. The
+    // runner's `NODE_OPTIONS` would preload its own source loader into every
+    // process it starts (ttsx does), which then serves the production's
+    // TypeScript in place of Node, and Node's own load is what this proves.
+    const native: NodeJS.ProcessEnv = {
+      ...process.env,
+      NODE_OPTIONS: undefined,
+    };
+
     /** Run `automovie check --subject chair --json` in a new Node process. */
     function check(
       root: string,
@@ -80,7 +89,13 @@ export async function test_integration_production_check_native_module_verificati
       const result: SpawnSyncReturns<string> = spawnSync(
         process.execPath,
         [...nodeOptions, cli, "check", "--subject", "chair", "--json", ...args],
-        { cwd: root, encoding: "utf8", windowsHide: true, timeout: 20_000 },
+        {
+          cwd: root,
+          env: native,
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 20_000,
+        },
       );
       assert.ifError(result.error);
       return result;

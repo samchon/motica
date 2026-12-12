@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectory,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -14,7 +14,7 @@ import type { IAutoMovieEngineMotionFlightRoll } from "./IAutoMovieEngineMotionF
 import type { IAutoMovieEngineMotionFlightTakeoff } from "./IAutoMovieEngineMotionFlightTakeoff";
 import type { IAutoMovieEngineMotionFlightTurn } from "./IAutoMovieEngineMotionFlightTurn";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * A winged flight through the air, banked into its turns: climbs, descents,
@@ -66,7 +66,11 @@ export namespace AutoMovieEngineMotionFlight {
     /** The greatest acceleration along the path, metres per second squared. */
     acceleration: number;
 
-    /** The greatest braking, metres per second squared, positive. */
+    /**
+     * The greatest braking, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     deceleration: number;
 
     /** The greatest bank, degrees; unlimited when absent. */
@@ -142,6 +146,9 @@ export namespace AutoMovieEngineMotionFlight {
     | "load"
     | "sink";
 
+  /** Admitted flight or the attempted flight available for authoring review. */
+  export type IResult = IAutoMovieResult<IPlan, IAutoMovieEngineKernelError<RefusalKind>>;
+
   /**
    * Plans a flight of manoeuvres from one start.
    *
@@ -164,9 +171,7 @@ export namespace AutoMovieEngineMotionFlight {
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
+  ): IResult {
     return prepareFlight(props);
   }
 
@@ -189,9 +194,7 @@ export namespace AutoMovieEngineMotionFlight {
    */
   export function along(
     props: IAlong,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
+  ): IResult {
     return flightAlong(props);
   }
 }

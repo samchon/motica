@@ -1,4 +1,4 @@
-import type { IAutoMovieScheduleEntry } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieScheduleEntry } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
 import { refuse } from "./refuse";
@@ -10,13 +10,12 @@ export function checkTail(
   performance: Pick<AutoMovieMotionHumanPerformance, "schedule">,
   retained: number,
   join: number,
-): void {
+): IAutoMovieMotionError | undefined {
   const first: IAutoMovieScheduleEntry | undefined =
     performance.schedule.entries.find(
       (entry: IAutoMovieScheduleEntry): boolean => entry.index >= retained,
     );
-  if (first?.start !== join)
-    refuse(
-      "the tail must start at the join, with no offset back into the retained groups",
-    );
+  if (first?.start !== join) return refuse("suffix.start", first?.start,
+    "the tail must start at the join, with no offset back into the retained groups",
+    "place the first new action at the end of the retained groups", join);
 }

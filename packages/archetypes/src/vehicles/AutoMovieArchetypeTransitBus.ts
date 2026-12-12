@@ -23,12 +23,12 @@ export namespace AutoMovieArchetypeTransitBus {
    * @param params The scene id.
    * @param seed Draws the aisle width in the Xcelsior seat-model range. Omit it
    *   for the nominal 0.59 m aisle.
-   * @returns A bus at rest with both passenger doors shut.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeTransitBus.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTransitBus.Affordance,
     AutoMovieArchetypeTransitBus.Dimension
   > {

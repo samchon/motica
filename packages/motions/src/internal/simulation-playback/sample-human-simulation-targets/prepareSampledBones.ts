@@ -9,7 +9,6 @@ import type {
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
-import type { IBonesAt } from "./IBonesAt";
 
 /**
  * Bind the bones the simulation consumes before sampling the grid.
@@ -43,12 +42,12 @@ export function prepareSampledBones(
       Object.hasOwn(AutoMovieEngineBoneIndex, bone),
   );
   if (required.length !== names.size || names.size >= whole) {
-    const allAt: IBonesAt = displayed.prepareBones();
+    const allAt: ReturnType<typeof displayed.prepareBones> = displayed.prepareBones();
     return (step: number): IAutoMovieResolvedBones => allAt(
       start + step / rate,
     );
   }
-  const ordinary: IBonesAt = displayed.prepareBones(required);
+  const ordinary: ReturnType<typeof displayed.prepareBones> = displayed.prepareBones(required);
   const extras: Set<AutoMovieHumanoidBone> = new Set();
   const extended: boolean[] = [];
   for (const [step, sites] of demands)
@@ -59,7 +58,7 @@ export function prepareSampledBones(
       }
   if (extras.size === 0)
     return (step: number): IAutoMovieResolvedBones => ordinary(start + step / rate);
-  const demanded: IBonesAt =
+  const demanded: ReturnType<typeof displayed.prepareBones> =
     names.size + extras.size >= whole
       ? displayed.prepareBones()
       : displayed.prepareBones([

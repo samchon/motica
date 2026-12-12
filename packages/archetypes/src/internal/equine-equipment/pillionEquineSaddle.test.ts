@@ -7,9 +7,10 @@ import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
 import { EQUINE_SADDLE_PILLION } from "./EQUINE_SADDLE_PILLION";
 import { EQUINE_SADDLE_SADDLE_GAP } from "./EQUINE_SADDLE_SADDLE_GAP";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("pillionEquineSaddle", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "double" }, 19);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "double" }, 19));
   const rig = rigEquineArchetype(horse.dimensions);
   const seat: number | undefined = horse.dimensions.seatSize;
 
@@ -36,7 +37,7 @@ describe("pillionEquineSaddle", (): void => {
   });
 
   test("lays no pillion under a single saddle", (): void => {
-    const single = AutoMovieArchetypeHorse.create({ tack: "saddle" }, 19);
+    const single = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 19));
     assert.ok(!single.parts.some((part: IAutoMovieModelPart): boolean => part.id === "pillionPad"));
   });
 });

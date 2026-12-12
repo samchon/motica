@@ -33,6 +33,8 @@ export namespace IAutoMovieLocalSegmentMeetsPerspectiveFrustum {
     /**
      * Positive finite near depth in metres in front of the lens; the near face
      * is included.
+     *
+     * @exclusiveMinimum 0
      */
     near: number;
 
@@ -42,12 +44,16 @@ export namespace IAutoMovieLocalSegmentMeetsPerspectiveFrustum {
     /**
      * Positive finite horizontal half-field tangent, tan(fovY/2) times
      * delivered width/height.
+     *
+     * @exclusiveMinimum 0
      */
     halfX: number;
 
     /**
      * Positive finite vertical half-field tangent, tan(fovY/2), with the angle
      * converted to radians before tan.
+     *
+     * @exclusiveMinimum 0
      */
     halfY: number;
 

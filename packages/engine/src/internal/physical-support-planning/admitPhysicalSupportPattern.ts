@@ -3,13 +3,18 @@ import type {
   IAutoMoviePhysicalJoint,
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSegment,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { PHYSICAL_SIMULATION_ADMITTED } from "../physical-simulation/PHYSICAL_SIMULATION_ADMITTED";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 
 export function admitPhysicalSupportPattern(
   profile: IAutoMoviePhysicalProfile,
   pattern: IAutoMovieFootfallPattern,
   stepping: boolean,
-): void {
+): IAutoMovieResult<null, IAutoMoviePhysicalSimulationError> {
   /*
    * Admit shared support geometry before tracking or recovery can dereference a
    * carrier.
@@ -31,7 +36,8 @@ export function admitPhysicalSupportPattern(
     pattern.minimumSupports < 0 ||
     pattern.minimumSupports > pattern.limbs.length - (stepping ? 1 : 0)
   )
-    throw new Error("Invalid physical support pattern");
+    return reject("$input.pattern", pattern,
+      "a named support pattern with enough limbs for the minimum concurrent supports");
   for (const [index, limb] of pattern.limbs.entries()) {
     if (
       !known.includes(limb.bone) ||
@@ -51,7 +57,8 @@ export function admitPhysicalSupportPattern(
       ) ||
       (limb.contacts !== undefined && !names(limb.contacts))
     )
-      throw new Error("Invalid physical support carrier or chain");
+      return reject(`$input.pattern.limbs[${index}]`, limb,
+        "a unique declared carrier with an ordered joint chain and distinct contact bones");
 
     if (limb.reach) {
       const root: number = limb.chain.indexOf(limb.reach.root);
@@ -60,17 +67,20 @@ export function admitPhysicalSupportPattern(
         limb.chain.indexOf(limb.reach.middle) !== root + 1 ||
         limb.chain.indexOf(limb.reach.tip) !== root + 2
       )
-        throw new Error("Invalid physical two-link support reach");
+        return reject(`$input.pattern.limbs[${index}].reach`, limb.reach,
+          "three successive root, middle and tip bones in the support chain");
     }
     if (limb.floorPoints !== undefined) {
       if (limb.floorPoints.length > 64)
-        throw new Error("Invalid physical support-plane witnesses");
+        return reject(`$input.pattern.limbs[${index}].floorPoints`, limb.floorPoints.length,
+          "at most 64 support-plane witnesses", "budget");
       for (const point of limb.floorPoints)
         if (
           !known.includes(point.bone) ||
           !(limb.contacts ?? [limb.bone]).includes(point.bone)
         )
-          throw new Error("Invalid physical support-plane witness carrier");
+          return reject(`$input.pattern.limbs[${index}].floorPoints`, point,
+            "a witness on a declared contact carrier");
     }
     if (
       limb.phase < 0 ||
@@ -79,13 +89,29 @@ export function admitPhysicalSupportPattern(
       limb.duty > 1 ||
       !limb.stride.length
     )
-      throw new Error("Invalid physical support timing or stride");
-    for (const [index, sample] of limb.stride.entries())
+      return reject(`$input.pattern.limbs[${index}]`, limb,
+        "a phase in [0,1), duty in [0,1], and a nonempty stride");
+    for (const [sampleIndex, sample] of limb.stride.entries())
       if (
         sample.speed < 0 ||
         sample.length <= 0 ||
-        (index > 0 && sample.speed <= limb.stride[index - 1]!.speed)
+        (sampleIndex > 0 && sample.speed <= limb.stride[sampleIndex - 1]!.speed)
       )
-        throw new Error("Invalid physical support stride samples");
+        return reject(`$input.pattern.limbs[${index}].stride[${sampleIndex}]`, sample,
+          "nonnegative speed, positive stride length, and increasing speed samples");
+  }
+  return PHYSICAL_SIMULATION_ADMITTED;
+
+  function reject(
+    path: string,
+    value: unknown,
+    expected: string,
+    kind: "relationship" | "budget" = "relationship",
+  ): IAutoMovieResult.IFailure<null, IAutoMoviePhysicalSimulationError> {
+    return refusePhysicalSimulation({
+      kind, path, value, expected,
+      reason: "The authored support pattern cannot be applied to the physical profile.",
+      fix: `Provide ${expected}.`,
+    });
   }
 }

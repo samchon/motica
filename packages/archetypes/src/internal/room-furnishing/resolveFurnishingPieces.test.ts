@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { expect, test } from "vitest";
 import type { IAutoMovieFurnishingRelation, IAutoMovieModel, IAutoMoviePropBox } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IFurnishingRectRect } from "./IFurnishingRectRect";
 import type { IResolveFurnishingPiecesPiece } from "./IResolveFurnishingPiecesPiece";
 import type { IResolveFurnishingPiecesProps } from "./IResolveFurnishingPiecesProps";
 import { resolveFurnishingPieces } from "./resolveFurnishingPieces";
+import { requireFurnishingRefusal } from "./requireFurnishingRefusal";
 
 const ROOM: IFurnishingRectRect = { minX: -5, maxX: 5, minZ: -3, maxZ: 3 };
 const MODEL: IAutoMovieModel = {
@@ -30,10 +32,14 @@ const piece = (place: IAutoMovieFurnishingRelation, extra: Partial<IResolveFurni
   place,
   ...extra,
 });
-const resolve = (
+const tryResolve = (
   pieces: Record<string, IResolveFurnishingPiecesPiece>,
   props: Partial<IResolveFurnishingPiecesProps> = {},
 ) => resolveFurnishingPieces({ id: "kitchen", room: ROOM, aisle: 1, overrides: undefined, pieces, blocked: new Map(), ...props });
+const resolve = (
+  pieces: Record<string, IResolveFurnishingPiecesPiece>,
+  props: Partial<IResolveFurnishingPiecesProps> = {},
+) => requireArchetypeFixture(tryResolve(pieces, props));
 
 function near<K extends string>(actual: Readonly<Record<K, number>> | undefined, expected: Readonly<Record<K, number>>): void {
   assert.ok(actual, "placed");
@@ -109,30 +115,27 @@ test("reserves a front clearance at least an aisle wide and lets clearances shar
 });
 
 test("refuses a clearance a box enters, one outside the room, a repeated name and an empty one", (): void => {
-  assert.throws(
-    () =>
-      resolve({
+  assert.match(
+    requireFurnishingRefusal(tryResolve({
         a: piece({ kind: "wall", wall: "-z", offset: 1 }),
         b: piece({ kind: "wall", wall: "-z", after: "a" }, { clear: [{ side: "left", depth: 0.5, width: 0.6 }] }),
-      }),
-    /^Error: kitchen a blocks b left clearance$/,
+    })).reason,
+    /^kitchen a blocks b left clearance$/,
   );
-  assert.throws(() => resolve({ a: piece({ kind: "wall", wall: "-z", offset: 0 }, { clear: [{ side: "left", depth: 0.1 }] }) }), /kitchen a left clearance is outside the usable room/);
-  assert.throws(
-    () => resolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }, { clear: [{ depth: 0.5 }, { depth: 0.7 }] }) }),
+  assert.match(requireFurnishingRefusal(tryResolve({ a: piece({ kind: "wall", wall: "-z", offset: 0 }, { clear: [{ side: "left", depth: 0.1 }] }) })).reason, /kitchen a left clearance is outside the usable room/);
+  assert.match(
+    requireFurnishingRefusal(tryResolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }, { clear: [{ depth: 0.5 }, { depth: 0.7 }] }) })).reason,
     /kitchen a names clearance "front" twice/,
   );
-  assert.throws(() => resolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }, { clear: [{ depth: 0 }] }) }), /kitchen a front clearance needs a positive depth and width/);
+  assert.match(requireFurnishingRefusal(tryResolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }, { clear: [{ depth: 0 }] }) })).reason, /kitchen a front clearance needs a positive depth and width/);
 });
 
 test("refuses a later piece entering an earlier clearance at its role", (): void => {
-  assert.throws(
-    () =>
-      resolve({
+  expect(requireFurnishingRefusal(tryResolve({
         a: piece({ kind: "wall", wall: "-z", offset: 1 }, { clear: [{ depth: 1.067 }] }),
         b: piece({ kind: "at", at: { x: -3.7, z: -1.8 } }),
-      }),
-    { name: "AutoMovieArchetypeRefusal", axis: "b", reason: "the box overlaps a/clear/front" },
+  }))).toMatchObject(
+    { domain: "archetype", axis: "b", reason: "the box overlaps a/clear/front" },
   );
 });
 
@@ -142,9 +145,10 @@ test("places an overridden role at the override and refuses it under `overrides.
     { overrides: { a: { at: { x: 2, z: 1 }, heading: 90 } } },
   );
   assert.deepEqual([placed.get("a")?.x, placed.get("a")?.z], [2, 1]);
-  assert.throws(() => resolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }) }, { overrides: { a: { at: { x: 4.9, z: 0 } } } }), {
-    axis: "overrides.a.x",
-  });
+  assert.equal(
+    requireFurnishingRefusal(tryResolve({ a: piece({ kind: "at", at: { x: 0, z: 0 } }) }, { overrides: { a: { at: { x: 4.9, z: 0 } } } })).axis,
+    "overrides.a.x",
+  );
 });
 
 test("refuses relations naming a later, missing or other-wall piece and misused offsets", (): void => {
@@ -169,5 +173,5 @@ test("refuses relations naming a later, missing or other-wall piece and misused 
     [{ a: piece({ kind: "wall", wall: "-z", gap: 1 }) }, /kitchen a place.gap applies only with place.after; use place.offset/],
     [{ a: piece({ kind: "wall", wall: "-z", elevation: -0.1 }) }, /kitchen a place needs an offset, a gap and a nonnegative elevation/],
   ];
-  for (const [pieces, message] of cases) assert.throws(() => resolve(pieces), message);
+  for (const [pieces, reason] of cases) assert.match(requireFurnishingRefusal(tryResolve(pieces)).reason, reason);
 });

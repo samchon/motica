@@ -8,6 +8,7 @@ import type {
   IAutoMovieConicApproximation,
   IAutoMoviePiecewisePlanarCurveSource,
   IAutoMovieRegisteredPlanarCurvePiece,
+  IAutoMovieRegisteredPlanarCurvePieceConic,
   IAutoMovieSingularDecomposition,
 } from "@automovie/interface";
 
@@ -27,34 +28,37 @@ import { countRecoveryCompactScalars } from "./countRecoveryCompactScalars";
 import { evaluateRecoveryCompactCurve } from "./evaluateRecoveryCompactCurve";
 
 /**
- * Fits a chart with tangent-constrained cubic through quintic Bernstein
- * pieces.
+ * Fits a chart with tangent-constrained Bernstein pieces.
+ *
+ * Whole smooth charts are refitted with pieces of degree three to five, chosen
+ * by their stored scalar count, and with optional positive bitangent conics.
+ * Source knots inform observation coverage but do not force output pieces.
+ * Every polynomial fixes its endpoint positions and forward tangent
+ * directions. The fit adapts Schneider's endpoint-tangent fitting and adaptive
+ * subdivision (Graphics Gems, 1990) to bounded degree and reproduces no global
+ * minimum-control theorem; the engine's Jacobi SVD of the original design
+ * replaces the two-handle normal equations and extends to the interior
+ * controls.
+ *
+ * Trapezoid-weighted fitting nodes and distinct held-out quarter nodes inspect
+ * every source knot interval. Paired-point distances at those nodes are
+ * bidirectional geometric witnesses, not a continuous bound; conics also use
+ * independent source-apex radial correspondences in both directions. Finite
+ * samples cannot certify missed features, embedding, Hausdorff error or
+ * likeness.
+ *
+ * @param curve The piecewise planar source.
+ * @param options The tolerance in millimetres and the piece, depth and query
+ *   budgets.
+ * @returns The fitted pieces with their witnesses and diagnostics; no source
+ *   observation is kept.
+ * @see https://github.com/erich666/GraphicsGems/blob/master/gems/FitCurves.c
+ * @see https://www.netlib.org/lapack/lapack_routine/dgesvj.f
  */
 export function approximateRecoveryCompactCurve(
   curve: IAutoMoviePiecewisePlanarCurveSource,
   options: IAutoMovieCompactCurveApproximation.IOptions,
 ): IAutoMovieCompactCurveApproximation.IResult {
-  /**
-   * Refit whole smooth charts with storage-selected degree-three to degree-five
-   * Bernstein pieces and optional positive bitangent conics. Old source knots
-   * inform observation coverage but do not force output pieces.
-   *
-   * This is a degree-bounded adaptation of Schneider's endpoint-tangent fitting
-   * and adaptive subdivision (Graphics Gems, 1990), not a reproduction of a
-   * global minimum-control theorem. The existing engine's original-design Jacobi
-   * SVD replaces two-handle normal equations and extends the interior controls:
-   * https://github.com/erich666/GraphicsGems/blob/master/gems/FitCurves.c
-   * https://www.netlib.org/lapack/lapack_routine/dgesvj.f
-   *
-   * Every polynomial fixes endpoint positions and forward tangent directions.
-   * Trapezoid-weighted fitting nodes and distinct held-out quarter nodes inspect
-   * every supplied source knot interval. Polynomial paired-point distances give
-   * bidirectional geometric witnesses at those nodes, not a continuous bound.
-   * Conics additionally use independent source-apex radial correspondences in
-   * both directions. Finite samples cannot certify missed features, embedding,
-   * Hausdorff error or likeness. No source observation is retained in the
-   * result.
-   */
   const diagnostics: string[] = validateRecoveryConicApproximation(curve, {
     toleranceMm: options.toleranceMm,
     maximumArcs: options.maximumPieces,
@@ -434,12 +438,13 @@ export function approximateRecoveryCompactCurve(
           );
         if (
           conic.success &&
-          conic.type === "complete" &&
-          conic.arcs.length === 1
+          conic.value.coverage === "complete" &&
+          conic.value.arcs.length === 1
         ) {
-          const candidate: IAutoMovieRegisteredPlanarCurvePiece & {
-            kind: "conic";
-          } = { ...conic.arcs[0]!, kind: "conic" };
+          const candidate: IAutoMovieRegisteredPlanarCurvePieceConic = {
+            ...conic.value.arcs[0]!,
+            kind: "conic",
+          };
           candidate.maximumSampleErrorMm = Math.max(
             candidate.maximumSampleErrorMm,
             verifyConic(candidate, validation),

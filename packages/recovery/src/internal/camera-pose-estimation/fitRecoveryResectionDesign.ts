@@ -9,8 +9,30 @@ import type {
 } from "@automovie/interface";
 
 /**
- * Initialize a calibrated camera from at least six nonplanar world points
- * and paired pixel observations.
+ * Initialize a calibrated camera from world points and their pixels by DLT.
+ *
+ * The design needs at least six nonplanar points. Isotropic centroid and RMS
+ * normalization in both charts conditions the 2N-by-12 DLT. The proper
+ * rotation is projected from its calibrated block, and the same rotation then
+ * reverses the world centring in the translation, which keeps origin and unit
+ * covariance when the noisy block is not rigid. This nonminimal initializer
+ * does not support planar or rank-unresolved designs.
+ *
+ * @param points The world points.
+ * @param pixels The pixel observation paired with each point.
+ * @param inverse The row-major inverse calibration matrix.
+ * @param policy The camera map policy, whose design singular ratio admits the
+ *   span.
+ * @param budget The linear entry and singular sweep budget.
+ * @param trace A fresh caller-owned trace that receives each stage's computed
+ *   evidence; its projective or pre-gate rigid coefficients never imply
+ *   acceptance.
+ * @returns The initial camera pose and its design evidence.
+ * @throws For fewer than six or unpaired points, an exceeded budget, an
+ *   unresolved normalization, a planar span, and an unresolved projective
+ *   design, rotation block or rotation projection, or a nonrigid rotation
+ *   block.
+ * @see https://docs.opencv.org/4.x/d5/d1f/calib3d_solvePnP.html
  */
 export function fitRecoveryResectionDesign(
   points: readonly (readonly [number, number, number])[],
@@ -20,18 +42,6 @@ export function fitRecoveryResectionDesign(
   budget: IAutoMovieRecoveryCameraMapBudget,
   trace?: IAutoMovieRecoveryResectionDesignTrace,
 ): IAutoMovieRecoveryResectionDesign {
-  /*
-   * Initialize a calibrated nonplanar resection from at least six 3D/pixel pairs.
-   * Isotropic centroid/RMS normalization in both charts conditions the original
-   * 2N-by-12 DLT. The proper rotation is projected from its calibrated block,
-   * then that same rotation reverses world centering in the translation. This
-   * preserves origin/unit covariance even when the noisy block is not rigid. This
-   * nonminimal initializer does not support planar or rank-unresolved designs.
-   * The DLT/nonplanar distinction is described by OpenCV's official solvePnP
-   * guide: https://docs.opencv.org/4.x/d5/d1f/calib3d_solvePnP.html An optional
-   * fresh caller-owned trace receives computed stage evidence only; diagnostic
-   * projective or pre-gate rigid coefficients never imply acceptance.
-   */
   if (trace) trace.stage = "admission";
   if (
     points.length < 6 ||

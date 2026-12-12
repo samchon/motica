@@ -6,11 +6,12 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { fullFaceHandheldDevice } from "./fullFaceHandheldDevice";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("fullFaceHandheldDevice", (): void => {
   test("puts the face over the whole front and the power grip across the whole back", (): void => {
     for (const model of ["nimh1400", "liIon2900"] satisfies ("nimh1400" | "liIon2900")[]) {
-      const radio = fullFaceHandheldDevice("walkieTalkie", "walkie-talkie", { model }, 5, "speaker");
+      const radio = requireArchetypeFixture(fullFaceHandheldDevice("walkieTalkie", "walkie-talkie", { model }, 5, "speaker"));
       const x = archetypeExtent(radio, "x");
       const y = archetypeExtent(radio, "y");
       const z = archetypeExtent(radio, "z");
@@ -31,7 +32,7 @@ describe("fullFaceHandheldDevice", (): void => {
   });
 
   test("names the face by the caller's choice", (): void => {
-    const tablet = fullFaceHandheldDevice("tablet", "tablet", { model: "wifi" }, 1, "screen");
+    const tablet = requireArchetypeFixture(fullFaceHandheldDevice("tablet", "tablet", { model: "wifi" }, 1, "screen"));
     assert.deepEqual(
       tablet.affordances.map((affordance): string => affordance.id).sort(),
       ["grip", "screen"],

@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
@@ -9,47 +11,44 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
 import type { AutoMovieMotionHumanVehicleRiding } from "../../carrier/AutoMovieMotionHumanVehicleRiding";
-import { AutoMovieMotionHumanRefusal } from "../../law/index";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Push left, push right, then coast or brake on two worn roller skates.
  */
 export function vehicleRidingRollerSkate(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanVehicleRiding.IRollerSkate>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { leftPush, rightPush, coast, crouch, ...route }: AutoMovieMotionHumanVehicleRiding.IRollerSkate = context.params;
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  for (const [axis, time] of Object.entries({ leftPush, rightPush, coast })) {
+    const duration: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(axis, time, {
+      kind: "range", minimum: 0, maximum: Number.MAX_VALUE, open: "minimum", unit: "s",
+    });
+    if (!duration.success) return duration;
+  }
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"leftPush" | "rightPush" | "coast">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "leftPush",
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "leftPush",
-          leftPush,
-          0,
-          "s",
-        ),
+        length: leftPush,
         fixed: true,
       },
       {
         name: "rightPush",
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "rightPush",
-          rightPush,
-          0,
-          "s",
-        ),
+        length: rightPush,
         fixed: true,
       },
       {
         name: "coast",
-        length: AutoMovieMotionHumanRefusal.Bound.above("coast", coast, 0, "s"),
+        length: coast,
         fixed: true,
       },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base: AutoMovieMotionHumanBase.glide(context, {
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const glide: ReturnType<typeof AutoMovieMotionHumanBase.glide> = AutoMovieMotionHumanBase.glide(context, {
       phases,
       on: {
         type: "runner",
@@ -62,8 +61,13 @@ export function vehicleRidingRollerSkate(
         ],
       },
       ...(crouch === undefined ? {} : { crouch }),
-    }),
+  });
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: !glide.success && glide.value !== null
+      ? { end: glide.value.end, events: () => [] }
+      : phases,
+    base: withContactWarnings(glide, clock),
     parts: [],
-    decisive: "leftPush",
+    ...(glide.success ? { decisive: "leftPush" } : {}),
   });
 }

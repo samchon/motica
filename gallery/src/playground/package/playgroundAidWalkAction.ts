@@ -1,6 +1,11 @@
-import type { IAutoMovieMotionHumanAidWalk } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionHumanAidWalk,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import type { IPlaygroundComposition } from "../structures/IPlaygroundComposition";
+import { PlaygroundConstraintRefusal } from "./PlaygroundConstraintRefusal";
 
 /**
  * Read the one opening action that owns a placed aid's native route.
@@ -8,17 +13,17 @@ import type { IPlaygroundComposition } from "../structures/IPlaygroundCompositio
  *
  * @param object The placed aid.
  * @param performers The composition's performers.
- * @returns The parameters of the aid's opening action, when it has a route.
- * @throws {Error} If the named performer does not open with this aid.
+ * An aid without an authored route stays at its placement.
  */
 export function playgroundAidWalkAction(
   object: IPlaygroundComposition.IObject,
   performers: readonly IPlaygroundComposition.IPerformer[],
-): IAutoMovieMotionHumanAidWalk | undefined {
-  if (object.aidWalk === undefined) return undefined;
+): IAutoMovieResult<IAutoMovieMotionHumanAidWalk | undefined, IAutoMovieConstraintError, null> {
+  const aid: IPlaygroundComposition.IAidWalk | undefined = object.aidWalk;
+  if (aid === undefined) return { success: true, value: undefined };
   const action: IPlaygroundComposition.IAction | undefined = performers.find(
     ({ subject }: IPlaygroundComposition.IPerformer): boolean =>
-      subject === object.aidWalk!.subject,
+      subject === aid.subject,
   )?.actions[0];
   if (
     action?.name !== "aidWalk" ||
@@ -26,10 +31,15 @@ export function playgroundAidWalkAction(
     action.sync !== undefined ||
     action.until !== undefined
   )
-    throw new Error(
-      "The performer for " +
-        object.subject +
-        " must open with its aidWalk action.",
+    return PlaygroundConstraintRefusal.unavailable(
+      object.subject,
+      "aidWalk.subject",
+      aid.subject,
+      `The performer for ${object.subject} must open with its aidWalk action.`,
+      "Start the named performer with this aid without a sync or cut.",
     );
-  return action.params as unknown as IAutoMovieMotionHumanAidWalk;
+  return {
+    success: true,
+    value: action.params as unknown as IAutoMovieMotionHumanAidWalk,
+  };
 }

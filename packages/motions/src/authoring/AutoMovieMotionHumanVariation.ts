@@ -1,9 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionHumanVariationProfile,
-  IAutoMovieMotionHumanVariationProfiled,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_VARIATION_FREE } from "../internal/seeded-variation/HUMAN_VARIATION_FREE";
@@ -174,14 +174,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The key, the bounds and their source.
-   * @returns The value and its report entry.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `maximum`) for a
+   * @returns The value and its report entry, or a `parameter` finding on `maximum` for a
    *   maximum below the minimum.
    */
   export function between(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IBetween,
-  ): IAutoMovieMotionHumanVariation.IQuantified {
+  ): ReturnType<typeof drawHumanVariationBetween> {
     return drawHumanVariationBetween(context, props);
   }
 
@@ -192,14 +191,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The options and their weights.
-   * @returns The value and its report entry.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` with no option or a
+   * @returns The value and its report entry, or a `parameter` finding with no option or a
    *   weight that is not positive (axis `options`).
    */
   export function choice(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IChoice,
-  ): IAutoMovieMotionHumanVariation.IQuantified {
+  ): ReturnType<typeof chooseHumanVariation> {
     return chooseHumanVariation(context, props);
   }
 
@@ -223,19 +221,17 @@ export namespace AutoMovieMotionHumanVariation {
    * @param context The occurrence's skill and series.
    * @param props The region's radius, the scatter, the travel, the key and
    *   the manner.
-   * @returns The offset, `up` and `out` in the region's tangent plane.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `manner.variation` or
+   * @returns The tangent offset, or a `parameter` finding on `manner.variation` or
    *   `manner.consistency` outside 0 to 1.
    */
   export function strike(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IStrikeDraw,
-  ): IAutoMovieMotionHumanVariation.ITangent {
-    return humanVariationStrike(
-      motionHumanVariation(context, props.manner),
-      props.key,
-      props,
-    );
+  ): IAutoMovieResult<IAutoMovieMotionHumanVariation.ITangent, IAutoMovieMotionError, null> {
+    const source: ReturnType<typeof motionHumanVariation> = motionHumanVariation(context, props.manner);
+    return source.success
+      ? { ...source, value: humanVariationStrike(source.value, props.key, props) }
+      : source;
   }
 
   /**
@@ -243,7 +239,7 @@ export namespace AutoMovieMotionHumanVariation {
    * hand's endpoint error, a released prop's scatter, a landing's spread.
    *
    * Use it wherever an owner varies a place or an amount by a deviation it has
-   * read (`accuracy(...).scatter`), so no owner draws randomness itself. Each
+   * read from an admitted {@link accuracy} result, so no owner draws randomness itself. Each
    * component is a standard normal truncated at two spreads, drawn once per
    * instance and keyed by `key`; the deviation is shrunk by one factor of at
    * most 1 until the largest offset the truncation allows fits `bound`, so no
@@ -252,14 +248,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context, whose draws apply.
    * @param props The key, the deviation, the bound and the dimensions.
-   * @returns The offset and its report entry.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a negative deviation
+   * @returns The offset and its report entry, or a `parameter` finding on a negative deviation
    *   or bound (axis `deviation` or `bound`); give 0 or more.
    */
   export function offset(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IOffset,
-  ): IAutoMovieMotionHumanVariation.IOffsetted {
+  ): ReturnType<typeof varyHumanOffset> {
     return varyHumanOffset(context, props);
   }
 
@@ -282,8 +277,7 @@ export namespace AutoMovieMotionHumanVariation {
    * @param context The occurrence's context, whose discipline declares the
    *   fault.
    * @param props The fault's key and shape.
-   * @returns The weighed part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a key the discipline
+   * @returns The weighed part, or a `parameter` finding on a key the discipline
    *   does not declare (axis `key`; declare the fault in the discipline's
    *   `faults`), or a part with anything but tracks and their inputs (events,
    *   contacts, claims, holds, wears, mounts, drives, launches, cues, weapons,
@@ -294,7 +288,7 @@ export namespace AutoMovieMotionHumanVariation {
   export function fault(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IFaultProps,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof varyHumanFault> {
     return varyHumanFault(context, props);
   }
 
@@ -317,15 +311,14 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The movement's key, distance, goal width and duration.
-   * @returns The submovements and the progress they add up to.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a negative distance
+   * @returns The submovements and their progress, or a `parameter` finding on a negative distance
    *   or goal width (axis `distance` or `target`), or a duration that is not
    *   positive (axis `duration`).
    */
   export function submovements(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.ISubmovements,
-  ): IAutoMovieMotionHumanVariation.IMovement {
+  ): ReturnType<typeof varyHumanSubmovements> {
     return varyHumanSubmovements(context, props);
   }
 
@@ -343,15 +336,14 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The number of segments and the movement's duration.
-   * @returns The gains, onsets and coupling.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on fewer than one
+   * @returns The gains, onsets and coupling, or a `parameter` finding on fewer than one
    *   segment (axis `segments`) or a duration that is not positive (axis
    *   `duration`).
    */
   export function coordination(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.ICoordination,
-  ): IAutoMovieMotionHumanVariation.ICoordinated {
+  ): ReturnType<typeof varyHumanCoordination> {
     return varyHumanCoordination(context, props);
   }
 
@@ -369,14 +361,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The distance and the goal's width.
-   * @returns The time, the scatter and the ranges read.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a negative distance
+   * @returns The time, scatter and ranges read, or a `parameter` finding on a negative distance
    *   or goal width (axis `distance` or `target`); give 0 or more metres.
    */
   export function accuracy(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IAccuracy,
-  ): IAutoMovieMotionHumanVariation.IAccurate {
+  ): ReturnType<typeof varyHumanAccuracy> {
     return varyHumanAccuracy(context, props);
   }
 
@@ -390,14 +381,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence's context.
    * @param props The distance; the goal's width is ignored.
-   * @returns The time, no scatter, and the ranges read.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a negative distance
+   * @returns The time, no scatter, and ranges read, or a `parameter` finding on a negative distance
    *   (axis `distance`); give 0 or more metres.
    */
   export function transport(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariation.IAccuracy,
-  ): IAutoMovieMotionHumanVariation.IAccurate {
+  ): ReturnType<typeof varyHumanTransport> {
     return varyHumanTransport(context, props);
   }
 
@@ -482,14 +472,13 @@ export namespace AutoMovieMotionHumanVariation {
    *
    * @param context The occurrence whose body supplies the rig measurements.
    * @param props The body type and its details.
-   * @returns The gait, posture and proportions.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `age`, `week` or `bmi`
+   * @returns The gait, posture and proportions, or a `parameter` finding on `age`, `week` or `bmi`
    *   outside the supported cohorts. Give a value in a listed cohort.
    */
   export function profile(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanVariationProfile,
-  ): IAutoMovieMotionHumanVariationProfiled {
+  ): ReturnType<typeof variationProfile> {
     return variationProfile(context, props);
   }
 }

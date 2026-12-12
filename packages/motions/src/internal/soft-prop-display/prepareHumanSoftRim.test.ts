@@ -6,7 +6,6 @@ import type {
 } from "@automovie/interface";
 
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanSoftRim } from "./prepareHumanSoftRim";
 
 const DOMAIN: IAutoMovieIndexedSoftCloth = {
@@ -43,7 +42,7 @@ describe("prepareHumanSoftRim", async () => {
     soft: DOMAIN,
   };
   const { state } = await standingPerformanceState([sleeve]);
-  state.props[0]!.soft = {
+  state.props[0]!.soft = { success: true, value: {
     dt: 0.5,
     steps: [
       new Float64Array([0, 0, 0, 2, 4, 6, 10, 20, 30]),
@@ -52,11 +51,12 @@ describe("prepareHumanSoftRim", async () => {
     hands: [],
     loads: [],
     rims: new Map([["cuff", [2, 1]]]),
-  };
+  } };
 
   test("interpolates the rim's vertices in the rim's declared particle order", () => {
-    const read = prepareHumanSoftRim(state, "sleeve", "cuff");
-    const points = read(0.25); // share = 0.5
+    const prepared = prepareHumanSoftRim(state, "sleeve", "cuff");
+    assert.ok(prepared.success);
+    const points = prepared.value(0.25); // share = 0.5
     assert.equal(points.length, 2);
     // Particle 2 midpoint: (12, 22, 32); particle 1 midpoint: (4, 6, 8).
     assert.ok(Math.hypot(points[0]!.x - 12, points[0]!.y - 22, points[0]!.z - 32) < 1e-12);
@@ -64,16 +64,13 @@ describe("prepareHumanSoftRim", async () => {
   });
 
   test("refuses an unknown rim name and lists the available rims as feasible alternatives", () => {
-    assert.throws(
-      () => prepareHumanSoftRim(state, "sleeve", "collar"),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "rim" &&
-        error.value === "collar" &&
-        error.feasible?.kind === "alternatives" &&
-        error.feasible.values.length === 1 &&
-        error.feasible.values[0] === "cuff",
-    );
+    const prepared = prepareHumanSoftRim(state, "sleeve", "collar");
+    assert.ok(!prepared.success);
+    assert.equal(prepared.value, null);
+    const error = prepared.errors[0];
+    assert.equal(error?.kind, "affordance");
+    assert.equal(error?.axis, "rim");
+    assert.equal(error?.value, "collar");
+    assert.deepEqual(error?.feasible, { kind: "alternatives", values: ["cuff"] });
   });
 });

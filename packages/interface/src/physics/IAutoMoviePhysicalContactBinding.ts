@@ -22,16 +22,29 @@ export interface IAutoMoviePhysicalContactBinding {
   source: IAutoMoviePhysicalContactBinding.ISource;
   /** Receiver collider, read in its actual current world placement. */
   target: IAutoMoviePhysicalContactBinding.ITarget;
-  /** Blend of the authored path toward this relationship, in [0,1]. */
+  /**
+   * Blend of the authored path toward this relationship, in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   weight: number;
   /**
    * Intended soft-layer penetration, metres, bounded by both materials' total
    * compression allowance. Separate requires zero.
    */
   compression: number;
-  /** Positive bounded updates in the simultaneous geometric solve, at most 32. */
+  /**
+   * Positive bounded updates in the simultaneous geometric solve, at most 32.
+   *
+   * @exclusiveMinimum 0
+   */
   iterations: number;
-  /** Positive metre residual early-out; unreachable requests remain residuals. */
+  /**
+   * Positive metre residual early-out; unreachable requests remain residuals.
+   *
+   * @exclusiveMinimum 0
+   */
   tolerance: number;
 }
 

@@ -21,7 +21,11 @@ export namespace IAutoMovieLayoutText {
     /** The text; `\n` breaks a line, and U+0020 is the only wrap opportunity. */
     text: string;
 
-    /** Em size in metres, positive: one font unit is `size / unitsPerEm` metres. */
+    /**
+     * Em size in metres, positive: one font unit is `size / unitsPerEm` metres.
+     *
+     * @exclusiveMinimum 0
+     */
     size: number;
 
     /**

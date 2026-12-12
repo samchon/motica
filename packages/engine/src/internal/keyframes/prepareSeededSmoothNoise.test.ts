@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRandom } from "@automovie/interface";
 
+import { prepareQuietMotionNoise } from "./prepareQuietMotionNoise";
 import { prepareSeededSmoothNoise } from "./prepareSeededSmoothNoise";
 
 describe("prepareSeededSmoothNoise", () => {
@@ -33,6 +34,14 @@ describe("prepareSeededSmoothNoise", () => {
     for (const [duration, frequency, terms] of [[0, 1, 1], [1, -1, 1], [1, 1, 0]] as const)
       assert.throws(() => prepareSeededSmoothNoise(random(() => 0), duration, frequency, terms));
   });
+});
+
+test("the open spectrum keeps its frequency past the first second", () => {
+  const noise = prepareQuietMotionNoise(random((index) => index % 2 === 0 ? 1 : 0), 0.5, 2);
+  close(noise(0.5), Math.SQRT2);
+  close(noise(1.5), -Math.SQRT2);
+  close(noise(2.5), Math.SQRT2);
+  close(noise(0.5), Math.SQRT2);
 });
 
 function random(float: (index: number) => number): IAutoMovieRandom {

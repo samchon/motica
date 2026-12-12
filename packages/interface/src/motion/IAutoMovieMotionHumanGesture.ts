@@ -1,4 +1,6 @@
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieMotionHumanArmPhrase } from "./IAutoMovieMotionHumanArmPhrase";
 import type { IAutoMovieMotionHumanBalance } from "./IAutoMovieMotionHumanBalance";
 import type { IAutoMovieMotionHumanEffort } from "./IAutoMovieMotionHumanEffort";
@@ -50,8 +52,21 @@ export namespace IAutoMovieMotionHumanGesture {
     /** The phase lengths suggested by the movement and the authored hold. */
     phases: IAutoMovieMotionHumanPhases<Instant>;
 
-    /** Fit the stroke and its supports once on the chosen clock. */
-    bind(phases: IAutoMovieMotionHumanPhases<Instant>): IBoundStroke;
+    /**
+     * Fit the stroke and its supports once on the chosen clock.
+     *
+     * @param phases The chosen clock.
+     * @param beneath The parts prepared beneath the stroke on that clock,
+     *   such as a stepping base built from the stroke's own spans. The stroke
+     *   takes the body from them, as over a carrier, and writes only the
+     *   channels it moves; the parts the stroke was prepared over
+     *   (`AutoMovieMotionHumanAuthoring.over`) when absent, else the stand
+     *   law's body on the entry's feet, with every channel written.
+     */
+    bind(
+      phases: IAutoMovieMotionHumanPhases<Instant>,
+      beneath?: readonly IAutoMovieMotionHumanPreparedPart[],
+    ): IAutoMovieResult<IBoundStroke, IAutoMovieMotionError, null>;
   }
 
   /** A gesture's channel writes and the balance window they use. */
@@ -258,6 +273,8 @@ export namespace IAutoMovieMotionHumanGesture {
     /**
      * Post-stroke hold in seconds, at least 0. It begins at `strokeEnd` and
      * ends at `retract`. At the default of 0 the hand retracts at once.
+     *
+     * @minimum 0
      */
     hold?: number;
 
@@ -265,6 +282,9 @@ export namespace IAutoMovieMotionHumanGesture {
      * A bow's forward pitch in degrees, greater than 0 and at most 82.2
      * (Kawabata et al. 2009). Set it inside that range to resolve a `depth`
      * refusal. For `bow` only, with a default of 30 degrees.
+     *
+     * @maximum 82.2
+     * @exclusiveMinimum 0
      */
     depth?: number;
 
@@ -324,6 +344,8 @@ export namespace IAutoMovieMotionHumanGesture {
     /**
      * How far the fist drops below `place` on each pump, in arm lengths
      * (upper arm plus forearm), above 0. The Effort extent scales it.
+     *
+     * @exclusiveMinimum 0
      */
     drop: number;
   }

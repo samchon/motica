@@ -41,9 +41,12 @@ export function inspectHumanArmFaceTrajectory(props: IFaceTrajectory): IInspecti
   const hand = setup.constraint.hand;
   if (
     [lower, hand].some((joint) =>
-      [joint?.swingDeg, joint?.swingTwist, joint?.abductionFlexed].some(
-        (limit) => (limit ?? null) !== null,
-      ),
+      [
+        joint?.swingDeg,
+        joint?.swingTwist,
+        joint?.abductionFlexed,
+        joint?.twistFlexed,
+      ].some((limit) => (limit ?? null) !== null),
     )
   )
     return { misses: [], unsupported: true };

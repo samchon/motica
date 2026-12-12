@@ -4,12 +4,11 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanClearance,
   IAutoMovieMotionHumanFrame,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { HUMAN_CLEARANCE_ROUNDS } from "../internal/pose-clearance/HUMAN_CLEARANCE_ROUNDS";
+import type { IPrepareHumanClearanceCrownOpeningProps } from "../internal/pose-clearance/IPrepareHumanClearanceCrownOpeningProps";
 import { prepareHumanClearanceCrownOpening } from "../internal/pose-clearance/prepareHumanClearanceCrownOpening";
 import { prepareHumanClearanceOpeningEnvelope } from "../internal/pose-clearance/prepareHumanClearanceOpeningEnvelope";
 import { prepareHumanClearanceQuery } from "../internal/pose-clearance/prepareHumanClearanceQuery";
@@ -28,23 +27,12 @@ export namespace AutoMovieMotionHumanClearance {
    *
    * @param props The body, the opening's place and extent, the sampling, the
    *   plan's reader, the bow and the refusal.
-   * @returns The reader of the duck's share at an action second.
+   * @returns The reader of the duck's share at an action second, or the
+   *   sample that remains above the opening at the full bow.
    */
-  export function prepareCrownOpening(props: {
-    body: IAutoMovieMotionHumanBody;
-    position: IAutoMovieVector3;
-    out: IAutoMovieVector3;
-    top: number;
-    outside: number;
-    end: number;
-    samples: number;
-    lead: number;
-    read: IAutoMovieMotionHumanActionPlan.Read;
-    bow: (
-      posture: IAutoMovieMotionHumanPosture,
-    ) => (ratio: number) => IAutoMovieMotionHumanPosture;
-    refuse: (t: number, excess: number) => never;
-  }): (t: number) => number {
+  export function prepareCrownOpening(
+    props: IPrepareHumanClearanceCrownOpeningProps,
+  ): ReturnType<typeof prepareHumanClearanceCrownOpening> {
     return prepareHumanClearanceCrownOpening(props);
   }
 
@@ -73,13 +61,25 @@ export namespace AutoMovieMotionHumanClearance {
 
   /** Extrema of the body where it overlaps the opening, in the opening's axes. */
   export interface IOpeningEnvelope {
-    /** Least opening X the body reaches, metres, at most 0. */
+    /**
+     * Least opening X the body reaches, metres, at most 0.
+     *
+     * @maximum 0
+     */
     left: number;
 
-    /** Greatest opening X the body reaches, metres, at least 0. */
+    /**
+     * Greatest opening X the body reaches, metres, at least 0.
+     *
+     * @minimum 0
+     */
     right: number;
 
-    /** Greatest opening Y the body reaches, metres, at least 0. */
+    /**
+     * Greatest opening Y the body reaches, metres, at least 0.
+     *
+     * @minimum 0
+     */
     height: number;
   }
 
@@ -105,15 +105,13 @@ export namespace AutoMovieMotionHumanClearance {
    * @param context The action's context.
    * @param props The parts and the subjects.
    * @returns The reader, of a posture and its second, seconds of the action: one
-   *   distance per part and subject, metres.
+   *   distance per part and subject, metres. A failed read retains every
+   *   measurable pair in declaration order, or null when none was measured.
    */
   export function prepareQuery(
     context: IAutoMovieMotionHumanActionContext,
     props: Pick<IAutoMovieMotionHumanClearance.IQuery, "parts" | "subjects">,
-  ): (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ) => readonly IAutoMovieMotionHumanClearance.IDistance[] {
+  ): ReturnType<typeof prepareHumanClearanceQuery> {
     return prepareHumanClearanceQuery(context, props);
   }
 
@@ -166,12 +164,12 @@ export namespace AutoMovieMotionHumanClearance {
    *
    * @param context The action's context.
    * @param props The phases, the parts, the subjects, the margin and the window.
-   * @returns The part.
+   * @returns The complete part, or null and the failed constraint.
    */
   export function keep<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanClearance.IKeep<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareKeepHumanClearance<Instant>> {
     return prepareKeepHumanClearance(context, props);
   }
 

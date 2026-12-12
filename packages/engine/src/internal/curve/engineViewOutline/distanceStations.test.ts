@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieViewOutline } from "@automovie/interface";
 
 import { distanceStations } from "./distanceStations";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
 
 // The graph y = s on [0, 2].
 const line: IAutoMovieViewOutline.IOutline = {
@@ -33,11 +34,10 @@ describe("distanceStations", () => {
   });
 
   test("refuses a foreign domain and an angle parameter", () => {
-    assert.deepEqual(distanceStations(line, 2, 0, [-1, 1]), {
-      success: false,
-      reason:
-        "source graph distance needs a target and closed domain within its source knots",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(distanceStations(line, 2, 0, [-1, 1])),
+      "source graph distance needs a target and closed domain within its source knots",
+    );
     const angled = distanceStations(
       { ...line, parameter: { type: "angle", bottom: 0, top: 2 } },
       2,

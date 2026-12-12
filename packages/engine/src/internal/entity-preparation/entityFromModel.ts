@@ -141,7 +141,9 @@ export function entityFromModel(model: IAutoMovieModel): IAutoMovieEntity {
   const rootParts: string[] = model.parts
     .filter(
       (part: IAutoMovieModelPart): boolean =>
-        part.attachedBone === null && !carried.includes(part.id),
+        part.attachedBone === null &&
+        (part.geometry.type !== "mesh" || part.geometry.mesh.partSkin === undefined) &&
+        !carried.includes(part.id),
     )
     .map((part: IAutoMovieModelPart): string => part.id);
   if (model.body !== null || rootParts.length !== 0)

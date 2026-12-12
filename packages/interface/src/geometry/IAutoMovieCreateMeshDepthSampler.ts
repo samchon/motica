@@ -28,7 +28,7 @@ export namespace IAutoMovieCreateMeshDepthSampler {
    * arguments. u and v must be finite metre coordinates in the stated cyclic
    * plane order.
    */
-  export type IResult = (u: number, v: number) => IDepthRange | null;
+  export type Sample = (u: number, v: number) => IDepthRange | null;
 
   /** Min and max surface depth at one covered plane coordinate. */
   export interface IDepthRange {

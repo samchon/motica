@@ -8,9 +8,10 @@ import {
   type IAutoMovieCameraClearanceEvaluation,
   type IAutoMovieCameraClearanceRuntime,
   type IAutoMovieCompileCameraClearanceReports,
+  type IAutoMovieConstraintError,
   type IAutoMovieResolvedCamera,
+  type IAutoMovieResult,
   type IAutoMovieSampledChannel,
-  type IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
 import { prepareResolveCameraAt } from "../camera-moves/prepareResolveCameraAt";
@@ -22,7 +23,7 @@ import type { IObstacleState } from "./IObstacleState";
 import type { IScheduledTake } from "./IScheduledTake";
 import type { ITake } from "./ITake";
 import { cameraClearanceSampleTimes } from "./cameraClearanceSampleTimes";
-import { evaluateCameraClearance } from "./evaluateCameraClearance";
+import { evaluateCameraClearanceOutcome } from "./evaluateCameraClearance";
 import { measureObstacles } from "./measureObstacles";
 import { prepareMovingBounds } from "./prepareMovingBounds";
 import { refuseEvaluation } from "./refuseEvaluation";
@@ -32,13 +33,14 @@ export function compileCameraClearanceReports(
 ): IAutoMovieCameraClearanceReport[] | undefined {
   const baseline: number = props.out.items.length;
   function refused(): boolean {
-    return props.out.items.length > baseline;
+    return props.out.items.slice(baseline).some((item) => item.severity === "error");
   }
   const takes: ITake[] = [];
   function addTake(
     id: string,
     path: string,
     motion: IAutoMovieShot["cameraMotion"],
+    motionPath: string,
     supplied?: IAutoMovieCamera,
   ): void {
     const index: number = props.scene.cameras.findIndex(
@@ -55,16 +57,17 @@ export function compileCameraClearanceReports(
     }
     const camera: IAutoMovieCamera =
       supplied === undefined ? props.scene.cameras[index]! : supplied;
-    if (camera.clearance !== undefined) takes.push({ camera, index, motion });
+    if (camera.clearance !== undefined) takes.push({ camera, index, motion, motionPath });
   }
   addTake(
     props.hero.camera.id,
     "$input.hero.camera.id",
     props.hero.motion,
+    "$input.hero.motion",
     props.hero.camera,
   );
   props.coverage.forEach((take: IAutoMovieShotCoverage, index: number): void =>
-    addTake(take.camera, `$input.coverage[${index}].camera`, take.cameraMotion),
+    addTake(take.camera, `$input.coverage[${index}].camera`, take.cameraMotion, `$input.coverage[${index}].cameraMotion`),
   );
   if (refused() || takes.length === 0) return undefined;
   const runtime: IAutoMovieCameraClearanceRuntime | undefined = props.runtime;
@@ -78,7 +81,7 @@ export function compileCameraClearanceReports(
     return undefined;
   }
   // An unbounded sample rate would never finish sampling, so it stays refused.
-  if (runtime.sampleRate <= 0 || runtime.sampleRate === Infinity) {
+  if (!(runtime.sampleRate > 0 && Number.isFinite(runtime.sampleRate))) {
     props.out.push(
       "range",
       "$input.cameraClearance.sampleRate",
@@ -114,22 +117,21 @@ export function compileCameraClearanceReports(
   const measured: IMeasuredObstacle[] = measureObstacles(props);
   if (refused()) return undefined;
 
-  let clockOf: (motion: IAutoMovieShot["cameraMotion"]) => number[];
+  let prepared: NonNullable<ReturnType<typeof cameraClearanceSampleTimes>["value"]>;
   let objects: ISampleClipSequence;
-  let movers: (
-    | ((
-        sampled: readonly (IAutoMovieSampledChannel | undefined)[],
-        t: number,
-      ) => IAutoMovieSubjectBox)
-    | undefined
-  )[];
+  let movers: (ReturnType<typeof prepareMovingBounds> | undefined)[];
   try {
-    clockOf = cameraClearanceSampleTimes({
+    const preparedClock = cameraClearanceSampleTimes({
       duration: props.duration,
       sampleRate: runtime.sampleRate,
       motions: props.motions,
       objectMotions: props.objectMotions,
     });
+    if (!preparedClock.success) {
+      props.out.items.push(...preparedClock.errors);
+      return undefined;
+    }
+    prepared = preparedClock.value;
     objects = prepareSampleClipSequence(
       props.objectMotions,
     );
@@ -148,15 +150,20 @@ export function compileCameraClearanceReports(
     return undefined;
   }
 
-  function sampleObstacles(time: number): IObstacleState[] {
+  function sampleObstacles(time: number): IAutoMovieResult<IObstacleState[], IAutoMovieConstraintError, null> {
     const sampled: (IAutoMovieSampledChannel | undefined)[] =
       objects.sample(time);
-    return measured.map(
-      (obstacle: IMeasuredObstacle, place: number): IObstacleState => ({
-        node: obstacle.node.id,
-        bounds: obstacle.bounds ?? movers[place]!(sampled, time),
-      }),
-    );
+    const obstacles: IObstacleState[] = [];
+    for (const [place, obstacle] of measured.entries()) {
+      if (obstacle.bounds !== null) {
+        obstacles.push({ node: obstacle.node.id, bounds: obstacle.bounds });
+        continue;
+      }
+      const derived: ReturnType<ReturnType<typeof prepareMovingBounds>> = movers[place]!(sampled, time);
+      if (!derived.success) return derived;
+      obstacles.push({ node: obstacle.node.id, bounds: derived.value });
+    }
+    return { success: true, value: obstacles };
   }
 
   // Assign one obstacle place to the same instant in every take before
@@ -164,7 +171,10 @@ export function compileCameraClearanceReports(
   // camera sample succeeds, so an earlier refusal still wins.
   const scheduled: IScheduledTake[] = takes.map((take): IScheduledTake => {
     try {
-      const clock: IClearanceClockSample[] = clockOf(take.motion).map(
+      const preparedClock = prepared.forTake(take.motion, take.motionPath);
+      if (!preparedClock.success)
+        return { take, ready: false, errors: preparedClock.errors };
+      const clock: IClearanceClockSample[] = preparedClock.value.map(
         (time) => ({ time, place: -1 }),
       );
       const cameraAt = prepareResolveCameraAt(
@@ -195,13 +205,14 @@ export function compileCameraClearanceReports(
     sample.place = place;
     previous = sample;
   }
-  const obstacleSamples: (IObstacleState[] | undefined)[] = [];
+  const obstacleSamples: (ReturnType<typeof sampleObstacles> | undefined)[] = [];
 
   const reports: IAutoMovieCameraClearanceReport[] = [];
   for (const scheduledTake of scheduled) {
     const { take } = scheduledTake;
     if (!scheduledTake.ready) {
-      refuseEvaluation(props.out, take, scheduledTake.error);
+      if ("errors" in scheduledTake) props.out.items.push(...scheduledTake.errors);
+      else refuseEvaluation(props.out, take, scheduledTake.error);
       continue;
     }
     let report: IAutoMovieCameraClearanceReport;
@@ -211,10 +222,14 @@ export function compileCameraClearanceReports(
       for (const sample of scheduledTake.clock) {
         const { time, place } = sample;
         const resolved: IAutoMovieResolvedCamera = scheduledTake.cameraAt(time);
-        let obstacles: IObstacleState[] | undefined = obstacleSamples[place];
+        let obstacles: ReturnType<typeof sampleObstacles> | undefined = obstacleSamples[place];
         if (obstacles === undefined) {
           obstacles = sampleObstacles(time);
           obstacleSamples[place] = obstacles;
+        }
+        if (!obstacles.success) {
+          props.out.items.push(...obstacles.errors);
+          break;
         }
         samples.push({
           time,
@@ -223,10 +238,11 @@ export function compileCameraClearanceReports(
             rotation: resolved.rotation,
             scale: take.camera.transform.scale,
           },
-          obstacles,
+          obstacles: obstacles.value,
         });
       }
-      report = evaluateCameraClearance({
+      if (samples.length !== scheduledTake.clock.length) continue;
+      const evaluated = evaluateCameraClearanceOutcome({
         camera: take.camera.id,
         envelope: take.camera.clearance!,
         revision: runtime.revision,
@@ -234,7 +250,15 @@ export function compileCameraClearanceReports(
         sampleRate: runtime.sampleRate,
         duration: props.duration,
         samples,
-      });
+      }, prepared.fixed);
+      if (!evaluated.success) {
+        props.out.items.push(...evaluated.errors.map((error) => ({
+          ...error,
+          path: `$staged.scene.cameras[${take.index}].clearance${error.path.slice("$input".length)}`,
+        })));
+        continue;
+      }
+      report = evaluated.value;
     } catch (error) {
       refuseEvaluation(props.out, take, error);
       continue;

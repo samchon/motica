@@ -1,14 +1,18 @@
 import type {
-  IAutoMovieRecoveryImageChartAssert,
+  IAutoMovieRecoveryError,
+  IAutoMovieRecoveryImageChartPreparation,
   IAutoMovieRecoveryImageInput,
   IAutoMovieRecoveryImageObservation,
   IAutoMovieRecoveryOptions,
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
-import { assertRecoveryImageChart } from "./assertRecoveryImageChart";
+import { prepareRecoveryImageChart } from "./prepareRecoveryImageChart";
 
 /**
  * Measure opaque row supports using a supplied fixed RGB background and
@@ -30,18 +34,45 @@ export function observeRecoveryImages(
     requested: false,
     callback: false,
   };
+  const errors: IAutoMovieRecoveryError[] = [];
+  const views: IAutoMovieRecoveryImageObservation["views"] = [];
+  function observation(): IAutoMovieRecoveryImageObservation {
+    return {
+      objectId: input.objectId,
+      frame: input.frame,
+      cohort: input.cohort,
+      method: "fixed-background-channel-distance-v1",
+      views,
+    };
+  }
+  function stop(type: "cancelled" | "failed", reason: string): IAutoMovieRecoveryResult<IAutoMovieRecoveryImageObservation> {
+    return {
+      success: false, operator, type,
+      value: views.length === 0 ? null : observation(),
+      errors: [...errors, recoveryFinding(operator, type, reason)],
+    };
+  }
+  function record(path: string, value: unknown, reason: string): void {
+    errors.push(...refuseRecoveryAdmission(
+      path, value,
+      "A registered unclipped image view within the supplied observation budgets.",
+      reason,
+      "Correct the named capture property or supply a view that satisfies the observation policy.",
+    ).errors);
+  }
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieRecoveryResult<never> {
+    record(path, value, reason);
+    return { success: false, value: null, operator, type: "refused", errors };
+  }
   let callback: boolean = false;
   try {
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before image admission"],
-      };
+      return stop("cancelled", "Cancelled before image admission");
 
     if (!input.objectId.trim() || !input.frame.trim())
-      throw new Error(
+      return refuse(
+        !input.objectId.trim() ? "$input.objectId" : "$input.frame",
+        !input.objectId.trim() ? input.objectId : input.frame,
         "invalid-capture: named object and metric frame required",
       );
     const { rgb, threshold }: IAutoMovieRecoveryImageInput["background"] =
@@ -51,7 +82,8 @@ export function observeRecoveryImages(
       threshold <= 0 ||
       threshold > 255
     )
-      throw new Error(
+      return refuse(
+        "$input.background", input.background,
         "invalid-capture: fixed RGB background requires byte channels and a threshold in (0, 255]",
       );
     if (
@@ -59,33 +91,43 @@ export function observeRecoveryImages(
       input.budget.maxPixels < 1 ||
       input.budget.maxRows < 1
     )
-      throw new Error(
+      return refuse(
+        "$input.budget", input.budget,
         "invalid-capture: positive view, pixel and row budgets required",
       );
     if (input.views.length === 0 || input.views.length > input.budget.maxViews)
-      throw new Error("invalid-capture: view count is outside the view budget");
-    const names: Set<string> = new Set();
-    const charts: IAutoMovieRecoveryImageChartAssert.IResult[] = [];
+      return refuse("$input.views", input.views.length, "invalid-capture: view count is outside the view budget");
+    const names: Map<string, number> = new Map();
+    for (const view of input.views) names.set(view.id, (names.get(view.id) ?? 0) + 1);
+    const charts: (IAutoMovieRecoveryImageChartPreparation.IResult | undefined)[] = [];
     let pixels: number = 0;
-    for (const view of input.views) {
-      if (!view.id.trim() || names.has(view.id) || !view.pixelProvenance.trim())
-        throw new Error(
-          "invalid-capture: distinct view identities and declared byte provenance required",
-        );
-      names.add(view.id);
-      if (view.width < 1 || view.height < 1)
-        throw new Error("invalid-capture: positive image dimensions required");
+    for (const [index, view] of input.views.entries()) {
+      const path: string = `$input.views[${index}]`;
+      if (view.width < 1 || view.height < 1) {
+        record(path, { width: view.width, height: view.height }, "invalid-capture: positive image dimensions required");
+        continue;
+      }
       const count: number = view.width * view.height;
       pixels += count;
       if (pixels > input.budget.maxPixels)
-        throw new Error(
+        return refuse(
+          "$input.budget.maxPixels", { pixels, limit: input.budget.maxPixels },
           "budget-exhausted: total image pixels exceed maxPixels",
         );
-      if (view.rgb8.length !== 3 * count)
-        throw new Error(
+      if (!view.id.trim() || names.get(view.id)! > 1 || !view.pixelProvenance.trim()) {
+        record(path, { id: view.id, pixelProvenance: view.pixelProvenance }, "invalid-capture: distinct view identities and declared byte provenance required");
+        continue;
+      }
+      if (view.rgb8.length !== 3 * count) {
+        record(
+          `${path}.rgb8`, { length: view.rgb8.length, expected: 3 * count },
           "invalid-capture: RGB8 length must equal three bytes per pixel",
         );
-      charts.push(assertRecoveryImageChart(view));
+        continue;
+      }
+      const chart: ReturnType<typeof prepareRecoveryImageChart> = prepareRecoveryImageChart(view, path);
+      if (chart.success) charts[index] = chart.value;
+      else errors.push(...chart.errors);
     }
 
     const [red, green, blue]: typeof rgb = rgb;
@@ -97,19 +139,15 @@ export function observeRecoveryImages(
       greenForeground[value] = Math.abs(value - green) >= threshold ? 1 : 0;
       blueForeground[value] = Math.abs(value - blue) >= threshold ? 1 : 0;
     }
-    const views: IAutoMovieRecoveryImageObservation["views"] = [];
     let retained: number = 0;
-    for (const [index, view] of input.views.entries()) {
+    scan: for (const [index, view] of input.views.entries()) {
+      const chart: IAutoMovieRecoveryImageChartPreparation.IResult | undefined = charts[index];
+      if (chart === undefined) continue;
       if (pollRecoveryCancellation(cancellation))
-        return {
-          operator,
-          success: false,
-          type: "cancelled",
-          diagnostics: ["Cancelled between image scans"],
-        };
+        return stop("cancelled", "Cancelled between image scans");
       const rows: IAutoMovieRecoveryImageObservation["views"][number]["rows"] =
         [];
-      const chart: IAutoMovieRecoveryImageChartAssert.IResult = charts[index]!;
+      const path: string = `$input.views[${index}]`;
       let previousRow: number | undefined;
       for (let row: number = 0; row < view.height; row++) {
         let first: number = view.width,
@@ -133,35 +171,52 @@ export function observeRecoveryImages(
           row + 1 === view.height ||
           first === 0 ||
           last + 1 === view.width
-        )
-          throw new Error(
+        ) {
+          record(
+            `${path}.rows[${row}]`, { first, last, row },
             `clipped-foreground: ${view.id} touches an image border`,
           );
+          continue scan;
+        }
         if (
           last - first + 1 !== count ||
           (previousRow !== undefined && previousRow + 1 !== row)
-        )
-          throw new Error(
+        ) {
+          record(
+            `${path}.rows[${row}]`, { first, last, count, previousRow },
             `unsupported-support: ${view.id} has holes or disconnected foreground`,
           );
-        if (++retained > input.budget.maxRows)
-          throw new Error(
+          continue scan;
+        }
+        if (retained + rows.length >= input.budget.maxRows) {
+          record(
+            "$input.budget.maxRows", { view: index, limit: input.budget.maxRows },
             "budget-exhausted: occupied support rows exceed maxRows",
           );
+          continue scan;
+        }
         const camera: typeof view.camera = view.camera;
         const pitch: number = camera.pixelPitchMm;
         const yMm: number = (camera.principalPointPx[1] - row - 0.5) * pitch;
         const lowerMm: number = (first - camera.principalPointPx[0]) * pitch;
         const upperMm: number = (last + 1 - camera.principalPointPx[0]) * pitch;
         const measured: (typeof rows)[number] = { yMm, lowerMm, upperMm };
-        chart.assertRow(measured, rows.at(-1));
+        const refused: ReturnType<typeof chart.checkRow> = chart.checkRow(measured, rows.at(-1), row);
+        if (refused !== null) {
+          errors.push(...refused.errors);
+          continue scan;
+        }
         rows.push(measured);
         previousRow = row;
       }
-      if (rows.length < 4)
-        throw new Error(
+      if (rows.length < 4) {
+        record(
+          `${path}.rows`, rows.length,
           `insufficient-support: ${view.id} needs at least four occupied rows`,
         );
+        continue;
+      }
+      retained += rows.length;
       rows.reverse();
       views.push({
         id: view.id,
@@ -181,37 +236,16 @@ export function observeRecoveryImages(
       callback = false;
     }
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before observation transfer"],
-      };
-    return {
-      operator,
-      success: true,
-      type: "complete",
-      diagnostics: [],
-      value: {
-        objectId: input.objectId,
-        frame: input.frame,
-        cohort: input.cohort,
-        method: "fixed-background-channel-distance-v1",
-        views,
-      },
-    };
+      return stop("cancelled", "Cancelled before observation transfer");
+    if (errors.length === 0) return completeRecovery(operator, "complete", observation(), []);
+    return views.length === 0
+      ? { success: false, value: null, operator, type: "refused", errors }
+      : { success: false, value: observation(), operator, type: "partial", errors };
   } catch (failure: unknown) {
-    return {
-      operator,
-      success: false,
-      type: cancellation.requested
-        ? "cancelled"
-        : cancellation.callback || callback
-          ? "failed"
-          : "refused",
-      diagnostics: [
-        failure instanceof Error ? failure.message : String(failure),
-      ],
-    };
+    if (!cancellation.callback && !cancellation.requested && !callback) throw failure;
+    return stop(
+      cancellation.requested ? "cancelled" : "failed",
+      failure instanceof Error ? failure.message : String(failure),
+    );
   }
 }

@@ -1,7 +1,10 @@
+import { readGeometryRefusal } from "../internal/test/engine/geometry/readGeometryRefusal";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionFill,
   IAutoMovieConstructionKnot,
@@ -12,17 +15,17 @@ import type {
   IAutoMovieConstructionView,
   IAutoMovieLoftChain,
   IAutoMovieLoftRelief,
-  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidJoin,
-  IAutoMovieSolidRail,
   IAutoMovieSolidSurface,
   IAutoMovieVector3,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import {
   AutoMovieEngineConstruction,
+  AutoMovieEngineConstructionAdmission,
   AutoMovieEngineConstructionSeeds,
   AutoMovieEngineConstructionWidths,
   AutoMovieEngineLoftPoint,
@@ -212,7 +215,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
     const [start, end] = surface.domain!;
     const stationShare: number = 0.5;
     const phase: number = 0.4;
-    const [x, y, z] = surface.jet(start + stationShare * (end - start), phase).p;
+    const [x, y, z] = requireGeometryValue(surface.jet(start + stationShare * (end - start), phase)).p;
     const fromPoint = realize([
       { point: [x / 1000, y / 1000, z / 1000], radius },
     ]);
@@ -272,7 +275,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         3,
         1,
       ), { success: true, value: { phi: 0.5, s: 125, y: 250, theta: 1.5, face: 3 } }, "point seed is a tagged value with stations converted to millimetres");
-    assert.deepEqual(AutoMovieEngineConstructionSeeds.create(
+    assert.deepEqual(readGeometryRefusal(AutoMovieEngineConstructionSeeds.create(
         {
           type: "search",
           partFace: "post",
@@ -286,11 +289,8 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         unused,
         3,
         1,
-      ), {
-        success: false,
-        reason: "search shares 0.2 and 0.2 must lie in [0, 1] and differ",
-      }, "invalid search shares are a tagged premise failure");
-    const widths: IAutoMovieResult<IAutoMovieSolidJoin.IInput["width"]> =
+      )), "search shares 0.2 and 0.2 must lie in [0, 1] and differ", "invalid search shares are a tagged premise failure");
+    const widths: IAutoMovieResult<IAutoMovieSolidJoin.IInput["width"], IAutoMovieGeometryError, null> =
       AutoMovieEngineConstructionWidths.create(
         { type: "chord", value: 0.006 },
         { type: "chord", value: 0.008 },
@@ -302,7 +302,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         widths.value.part.type === "sampled" &&
         widths.value.part.width(0) === 6 &&
         widths.value.host(0) === 8, "successful sampled widths retain their values in millimetres");
-    const station: IAutoMovieResult<IAutoMovieSolidJoin.IInput["width"]> =
+    const station: IAutoMovieResult<IAutoMovieSolidJoin.IInput["width"], IAutoMovieGeometryError, null> =
       AutoMovieEngineConstructionWidths.create(
         { type: "station", value: 0.125 },
         { type: "chord", value: 0.008 },
@@ -314,15 +314,12 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         station.value.part.type === "station" &&
         station.value.part.station === 125 &&
         station.value.host(0) === 8, "a phase-parameter width retains the tagged station in millimetres");
-    assert.deepEqual(AutoMovieEngineConstructionWidths.create(
+    assert.deepEqual(readGeometryRefusal(AutoMovieEngineConstructionWidths.create(
         { type: "station", value: 0.1 },
         { type: "station", value: 0.2 },
         false,
         null,
-      ), {
-        success: false,
-        reason: "a station width is the part's only, never the host's",
-      }, "a refused host station remains the first width premise");
+      )), "a station width is the part's only, never the host's", "a refused host station remains the first width premise");
 
     const R: number = 0.03;
     const r: number = 0.015;
@@ -510,7 +507,8 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
       if (join === undefined)
         throw new Error(real.diagnostics[0]?.detail ?? "no join");
       return join.curve.points.map((p: IAutoMovieSolidIntersection.IPoint) => {
-        const rail: IAutoMovieSolidRail.IRail = join.rail(p.t)!;
+        const rail = requireGeometryValue(join.rail(p.t));
+        assert.ok(rail !== null);
         return {
           point: p.point,
           chord: Math.hypot(
@@ -1306,8 +1304,8 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         const band: IAutoMovieSolidSurface = ConstructionRead.surface(real, name);
         for (let k: number = 0; k <= m; ++k) {
           const phi: number = alpha + (Math.PI * k) / m;
-          const b: IAutoMovieSolidSurface.IJet = band.jet(0, clock(k));
-          const h: IAutoMovieSolidSurface.IJet = trunk.jet(station, phi);
+          const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, clock(k)));
+          const h: IAutoMovieSolidSurface.IJet = requireGeometryValue(trunk.jet(station, phi));
           worst = Math.max(
             worst,
             len(sub(b.p, [R * Math.cos(phi), R * Math.sin(phi), -station])),
@@ -1329,7 +1327,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
       const band: IAutoMovieSolidSurface = ConstructionRead.surface(real, name);
       for (let k: number = m + 1; k < n; ++k) {
         const t: number = (k - m) / m;
-        const b: IAutoMovieSolidSurface.IJet = band.jet(0, clock(k));
+        const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, clock(k)));
         assert.ok(len(sub(b.p, [x0 - 2 * x0 * t, 0, -30])) <= 1e-6, `${name} chord ${k}`);
         const side: V3 = name === "band.a" ? [0, 1, 0] : [0, -1, 0];
         assert.ok(angle(b.u, side) <= 1e-9, `${name} ruling ${k}`);
@@ -1349,12 +1347,12 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
       const L: number = r.chains.find(
         (c: { name: string }): boolean => c.name === name,
       )!.layers[1]!.y;
-      const b: IAutoMovieSolidSurface.IJet = band.jet(L, clock(k));
+      const b: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(L, clock(k)));
       const radial: number = Math.hypot(b.p[0], b.p[1] - y);
-      const c: IAutoMovieSolidSurface.IJet = ConstructionRead.surface(
+      const c: IAutoMovieSolidSurface.IJet = requireGeometryValue(ConstructionRead.surface(
         r,
         child,
-      ).jet(30, Math.atan2(b.p[1] - y, b.p[0]));
+      ).jet(30, Math.atan2(b.p[1] - y, b.p[0])));
       return {
         gap: Math.max(
           Math.abs(radial - 8.125),
@@ -1363,7 +1361,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         ),
         turn: angle(b.u, c.u),
         bend: len(sub(bend(b), bend(c))),
-        chord: angle(b.u, sub(b.p, band.jet(0, clock(k)).p)),
+        chord: angle(b.u, sub(b.p, requireGeometryValue(band.jet(0, clock(k))).p)),
       };
     }
     const children: [string, string, number][] = [
@@ -1534,7 +1532,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
       let worst: number = 0;
       for (const s of tube.stations)
         for (let k: number = 0; k < 64; k++) {
-          const p: readonly number[] = surface.jet(s, (2 * Math.PI * k) / 64).p;
+          const p: readonly number[] = requireGeometryValue(surface.jet(s, (2 * Math.PI * k) / 64)).p;
           worst = Math.max(worst, Math.abs(Math.hypot(p[0]!, p[1]!) - r));
         }
       return { real, tube, worst };
@@ -1722,7 +1720,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         ConstructionChecks.chart(
           frame,
           s,
-          surface.jet(s, (2 * Math.PI * k) / n).p,
+          requireGeometryValue(surface.jet(s, (2 * Math.PI * k) / n)).p,
         ),
       );
     }
@@ -2051,8 +2049,8 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
 
     // 1.
     assert.ok(distance(
-        AutoMovieEngineLoftPoint.point(composed, 50, 0),
-        AutoMovieEngineLoftPoint.point(bare, 50, 0),
+        requireGeometryValue(AutoMovieEngineLoftPoint.point(composed, 50, 0)),
+        requireGeometryValue(AutoMovieEngineLoftPoint.point(bare, 50, 0)),
       ) > 1, "the relief lifts the centre");
 
     // 2.
@@ -2073,8 +2071,8 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
     for (const s of [10, 35, 50, 65, 90])
       for (const phi of [-0.5, 0, 0.3, 2, 4])
         assert.ok(distance(
-            AutoMovieEngineLoftPoint.point(chain, s, phi),
-            AutoMovieEngineLoftPoint.point(composed, s, phi),
+            requireGeometryValue(AutoMovieEngineLoftPoint.point(chain, s, phi)),
+            requireGeometryValue(AutoMovieEngineLoftPoint.point(composed, s, phi)),
           ) <= 1e-9, `station ${s} phase ${phi}`);
   });
 
@@ -2157,7 +2155,7 @@ describe("AutoMovieEngineConstruction.realize", (): void => {
         if (part.name === "egg")
           assert.ok(touch({
               ...surface,
-              jet: (u: number, v: number): IAutoMovieSolidSurface.IJet =>
+              jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> =>
                 surface.jet(u, v + (20 * Math.PI) / 180),
             }).length !== 0, `${label} turned misses`);
       }
@@ -2211,7 +2209,7 @@ describe("AutoMovieEngineConstruction.split", (): void => {
     let off: number = 0;
     let lean: number = 0;
     for (let k: number = (3 * n) / 4 + 1; k < n; ++k) {
-      const p: readonly number[] = band.jet(0, (F.TURN * k) / n).p;
+      const p: readonly number[] = requireGeometryValue(band.jet(0, (F.TURN * k) / n)).p;
       off = Math.max(off, Math.abs(-0.8 * (p[0]! - 8) - 0.6 * (p[2]! + 30)));
       lean = Math.max(lean, p[0]! - 8);
     }
@@ -2251,12 +2249,12 @@ describe("AutoMovieEngineConstruction.split", (): void => {
     const length: number = moved.domain![1];
     const loop: number[][] = Array.from(
       { length: n },
-      (_: unknown, k: number): number[] => [...moved.jet(0, (F.TURN * k) / n).p],
+      (_: unknown, k: number): number[] => [...requireGeometryValue(moved.jet(0, (F.TURN * k) / n)).p],
     );
     const rail: number[][] = Array.from(
       { length: n },
       (_: unknown, k: number): number[] => [
-        ...moved.jet(length, (F.TURN * k) / n).p,
+        ...requireGeometryValue(moved.jet(length, (F.TURN * k) / n)).p,
       ],
     );
     function centre(q: number[][]): number[] {
@@ -2320,7 +2318,7 @@ describe("AutoMovieEngineConstruction.split", (): void => {
       const band: IAutoMovieSolidSurface = ConstructionRead.surface(real, name);
       const sides: Set<string> = new Set();
       for (let k: number = 0; k < n; ++k) {
-        const j: IAutoMovieSolidSurface.IJet = band.jet(0, (F.TURN * k) / n);
+        const j: IAutoMovieSolidSurface.IJet = requireGeometryValue(band.jet(0, (F.TURN * k) / n));
         const x: number = j.p[0]!;
         const y: number = j.p[1]!;
         const z: number = j.p[2]!;
@@ -2379,7 +2377,7 @@ describe("AutoMovieEngineConstruction.split", (): void => {
     function folds(r: IAutoMovieConstructionRealization.IRealization): number {
       let count: number = 0;
       function normal(s: IAutoMovieSolidSurface, w: number, c: number): number[] {
-        const j: IAutoMovieSolidSurface.IJet = s.jet(w, c);
+        const j: IAutoMovieSolidSurface.IJet = requireGeometryValue(s.jet(w, c));
         return [
           j.u[1]! * j.v[2]! - j.u[2]! * j.v[1]!,
           j.u[2]! * j.v[0]! - j.u[0]! * j.v[2]!,
@@ -2446,33 +2444,27 @@ describe("AutoMovieEngineConstruction.split", (): void => {
    * 2. A split with two children for two seams.
    * 3. A profile reach of 0.
    *
-   * @evidence contracts/development/common.md#meaningful-documentation Names the non-enclosing seam, mismatched child count and zero reach refusals.
-   * @evidence contracts/development/testing.md#behavioral-verification Submits one invalid fan premise per construction and checks its admission failure.
-   * @evidence contracts/development/testing.md#independent-expectations A farther seam must enclose the inner one. Two separators require three children. A zero reach cannot establish a positive profile span.
    */
   test("a split with further seams refuses what it cannot realize at admission", (): void => {
-    function refused(root: IAutoMovieConstructionSplit, why: string): void {
-      let admitted: boolean = true;
-      try {
-        F.realize(root);
-      } catch {
-        admitted = false;
-      }
-      assert.equal(admitted, false, `${why} refused`);
+    function refused(root: IAutoMovieConstructionSplit, reason: RegExp): void {
+      const admitted = AutoMovieEngineConstructionAdmission.admit(root);
+      assert.ok(!admitted.success);
+      assert.equal(admitted.value, null);
+      assert.match(admitted.errors[0]?.reason ?? "", reason);
     }
     const t: number = F.T;
     refused(
       F.split({
         outer: [{ seam: { startPhaseRad: -t / 2, endPhaseRad: Math.PI - t } }],
       }),
-      "an outer seam inside seam 0",
+      /outer seam.*does not enclose/,
     );
     refused(
       F.split({
         outer: F.OUTER,
         children: [F.child("f.0", 0.0165), F.child("f.2", -0.0165)],
       }),
-      "two children for two seams",
+      /2 children for 2 seams/,
     );
     refused(
       F.split({
@@ -2483,7 +2475,7 @@ describe("AutoMovieEngineConstruction.split", (): void => {
           reach: 0,
         },
       }),
-      "a reach of 0",
+      /profile reach 0 is not in/,
     );
   });
 
@@ -2543,8 +2535,8 @@ describe("AutoMovieEngineConstruction.split", (): void => {
       const owner: number = real.mesh.owners.indexOf(name);
       let perimeter: number = 0;
       for (let k: number = 0; k < n; ++k) {
-        const p = band.jet(0, (F.TURN * k) / n).p;
-        const q = band.jet(0, (F.TURN * (k + 1)) / n).p;
+        const p = requireGeometryValue(band.jet(0, (F.TURN * k) / n)).p;
+        const q = requireGeometryValue(band.jet(0, (F.TURN * (k + 1)) / n)).p;
         perimeter += Math.hypot(q[0]! - p[0]!, q[1]! - p[1]!, q[2]! - p[2]!);
       }
       const rows: number[] = [];
@@ -2622,8 +2614,8 @@ describe("AutoMovieEngineConstruction.split", (): void => {
       for (const [name, from] of arcs) {
         const band: IAutoMovieSolidSurface = ConstructionRead.surface(made, name);
         for (let k: number = 3; k <= 21; ++k) {
-          const u: readonly number[] = band.jet(0, (F.TURN * k) / n).u;
-          const v: readonly number[] = trunk.jet(30, from + (2 * t * k) / 24).v;
+          const u: readonly number[] = requireGeometryValue(band.jet(0, (F.TURN * k) / n)).u;
+          const v: readonly number[] = requireGeometryValue(trunk.jet(30, from + (2 * t * k) / 24)).v;
           const cosine: number =
             (u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!) /
             (Math.hypot(u[0]!, u[1]!, u[2]!) * Math.hypot(v[0]!, v[1]!, v[2]!));
@@ -2663,25 +2655,25 @@ describe("AutoMovieEngineConstruction.split", (): void => {
     const before = flat.surfaces.find(({ name }) => name === "band.f.0")!;
     const after = arched.surfaces.find(({ name }) => name === "band.f.0")!;
     for (const phase of [0, Math.PI]) {
-      const stock = before.jet(0, phase).p;
-      const lifted = after.jet(0, phase).p;
+      const stock = requireGeometryValue(before.jet(0, phase)).p;
+      const lifted = requireGeometryValue(after.jet(0, phase)).p;
       assert.ok(Math.hypot(...stock.map((value, k) => value - lifted[k]!)) < 1e-8, "held fork");
     }
     for (const phase of [Math.PI / 5, Math.PI / 2]) {
-      const rise = after.jet(0, phase).p[2] - before.jet(0, phase).p[2];
+      const rise = requireGeometryValue(after.jet(0, phase)).p[2] - requireGeometryValue(before.jet(0, phase)).p[2];
       assert.ok(Math.abs(rise - 2 * Math.sin(phase) ** 4) < 1e-8, "actual host arch rise");
     }
     const chain = arched.chains.find(({ name }) => name === "band.f.0")!;
     const span = chain.layers.at(-1)!.y;
-    const published = AutoMovieEngineLoftPoint.point(chain, span / 2, Math.PI / 91);
-    const carried = after.jet(span / 2, Math.PI / 91).p;
+    const published = requireGeometryValue(AutoMovieEngineLoftPoint.point(chain, span / 2, Math.PI / 91));
+    const carried = requireGeometryValue(after.jet(span / 2, Math.PI / 91)).p;
     assert.ok(
       Math.hypot(...published.map((value, k) => value - carried[k]!)) < 1e-9,
       "published chain reads the carried surface between columns",
     );
     for (const phase of [0, Math.PI]) {
       const normal = (clock: number) => {
-        const jet = after.jet(span / 2, clock);
+        const jet = requireGeometryValue(after.jet(span / 2, clock));
         return Vector.unit(Vector.cross(jet.u, jet.v))!;
       };
       assert.ok(Vector.norm(Vector.sub(normal(phase - 1e-8), normal(phase + 1e-8))) <
@@ -2723,9 +2715,9 @@ describe("AutoMovieEngineConstruction.split", (): void => {
       [2 * Math.PI - step, Math.PI + step, start],
       [Math.PI + step, 2 * Math.PI - step, Math.PI / 2],
     ] as const) {
-      const first = a.jet(0, clock);
-      const second = b.jet(0, otherClock);
-      const host = trunk.jet(30, phase);
+      const first = requireGeometryValue(a.jet(0, clock));
+      const second = requireGeometryValue(b.jet(0, otherClock));
+      const host = requireGeometryValue(trunk.jet(30, phase));
       const hostNormal = Vector.unit(Vector.cross(host.u, host.v))!;
       const tangent = Vector.unit(first.v)!;
       const across = Vector.cross(hostNormal, tangent);
@@ -2744,8 +2736,8 @@ describe("AutoMovieEngineConstruction.split", (): void => {
       }
     }
     for (const clock of [0.23, 0.34, Math.PI - 0.34, Math.PI - 0.23]) {
-      const host = trunk.jet(30 - 2 * Math.sin(clock) ** 4, start + clock);
-      const band = a.jet(0, clock);
+      const host = requireGeometryValue(trunk.jet(30 - 2 * Math.sin(clock) ** 4, start + clock));
+      const band = requireGeometryValue(a.jet(0, clock));
       const normal = Vector.unit(Vector.cross(host.u, host.v))!;
       const across = Vector.unit(band.u)!;
       assert.ok(Math.abs(

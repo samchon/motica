@@ -13,7 +13,7 @@ import type { AutoMovieViewerDisplay } from "../../display/AutoMovieViewerDispla
  */
 export function createViewportResize(
   request: AutoMovieViewerDisplay.IViewportResizeRequest,
-): AutoMovieViewerDisplay.IViewportResizer {
+): (width: number, height: number, pixelRatio: number) => boolean {
   const { renderer, camera } = request;
   const size: THREE.Vector2 = new THREE.Vector2();
   return (width: number, height: number, pixelRatio: number): boolean => {

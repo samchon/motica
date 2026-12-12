@@ -1,5 +1,5 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
@@ -23,7 +23,7 @@ import { requireClearEquineHeadClearance } from "./requireClearEquineHeadClearan
  */
 export function prepareEquineHeadClearance(
   source: Pick<AutoMovieArchetype, "archetype" | "parts">,
-): (posed: Pick<AutoMovieArchetype, "parts">, point: IAutoMovieVector3) => void {
+): (posed: Pick<AutoMovieArchetype, "parts">, point: IAutoMovieVector3) => readonly IAutoMovieArchetypeError[] {
   const archetype: string = source.archetype;
   const head: IEquineHeadClearanceBar = prepareBarEquineHeadClearance(
     source.parts,
@@ -47,7 +47,8 @@ export function prepareEquineHeadClearance(
   return (
     posed: Pick<AutoMovieArchetype, "parts">,
     point: IAutoMovieVector3,
-  ): void => {
+  ): readonly IAutoMovieArchetypeError[] => {
+    const errors: IAutoMovieArchetypeError[] = [];
     const headAxis: IEquineHeadClearanceSegment = bindEquineHeadClearance(
       head,
       posed.parts,
@@ -70,15 +71,21 @@ export function prepareEquineHeadClearance(
           ? bar.bearingRadius
           : other.radius + EQUINE_HEAD_CLEARANCE_BEARING;
       if (bearing <= bearingRadius) continue;
-      requireClearEquineHeadClearance(archetype, headAxis, other, point);
+      const error: IAutoMovieArchetypeError | undefined =
+        requireClearEquineHeadClearance(archetype, headAxis, other, point);
+      if (error !== undefined) errors.push(error);
       obstacles.push(other);
     }
-    if (obstacles.length === 0) return;
+    if (obstacles.length === 0) return errors;
     const neckAxis: IEquineHeadClearanceSegment = bindEquineHeadClearance(
       neck,
       posed.parts,
     );
-    for (const other of obstacles)
-      requireClearEquineHeadClearance(archetype, neckAxis, other, point);
+    for (const other of obstacles) {
+      const error: IAutoMovieArchetypeError | undefined =
+        requireClearEquineHeadClearance(archetype, neckAxis, other, point);
+      if (error !== undefined) errors.push(error);
+    }
+    return errors;
   };
 }

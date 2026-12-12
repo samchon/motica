@@ -39,9 +39,10 @@ export function roundSplitBandForks(
     first: Vector.sub(after.d1, before.d1),
     second: Vector.sub(after.d2, before.d2),
   }));
-  function jet(u: number, v: number): IAutoMovieSolidSurface.IJet {
-    const base: IAutoMovieSolidSurface.IJet = surface.jet(u, v);
-    if (u <= 0 || u >= length) return base;
+  function jet(u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> {
+    const sampled = surface.jet(u, v);
+    if (!sampled.success || u <= 0 || u >= length) return sampled;
+    const base = sampled.value;
     const s: number = u / length;
     const h: number = s * (3 - s * (3 - s));
     const dh: number = (3 * (1 - s) ** 2) / length;
@@ -99,22 +100,25 @@ export function roundSplitBandForks(
           [first[k], fork.first],
           [second[k], fork.second],
         ]);
-      return {
+      return { ...sampled, value: {
         p: add(base.p, 0),
         u: add(base.u, 1),
         v: add(base.v, 2),
         uu: add(base.uu, 3),
         uv: add(base.uv, 4),
         vv: add(base.vv, 5),
-      };
+      } };
     }
-    return base;
+    return sampled;
   }
   return {
     ...surface,
     jet,
     ...(surface.point === undefined
       ? {}
-      : { point: (u: number, v: number) => jet(u, v).p }),
+      : { point: (u: number, v: number) => {
+          const sampled = jet(u, v);
+          return sampled.success ? { ...sampled, value: sampled.value.p } : sampled;
+        } }),
   };
 }

@@ -1,7 +1,7 @@
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeStageSpongeRammer } from "../../props/AutoMovieArchetypeStageSpongeRammer";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { buildSpongeRammerFieldImplement } from "./buildSpongeRammerFieldImplement";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
 
@@ -12,24 +12,22 @@ export function createStageSpongeRammerArchetype(
     "id" | "length" | "shaftDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageSpongeRammer.Affordance,
   AutoMovieArchetypeStageSpongeRammer.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"spongeRammer", AutoMovieArchetypeStageSpongeRammer.Affordance> =
-    prepareLongImplementDraw<"spongeRammer", AutoMovieArchetypeStageSpongeRammer.Affordance>(
-      "spongeRammer",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"spongeRammer", AutoMovieArchetypeStageSpongeRammer.Affordance>(
+    "spongeRammer",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   buildSpongeRammerFieldImplement(
     builder,
     d.length,
     d.shaftDiameter / 2,
     d.mass,
   );
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

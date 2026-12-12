@@ -27,7 +27,7 @@ import type {
   IAutoMovieValidateGeneratedAcquisition,
   IAutoMovieValidateMaterialAssembly,
   IAutoMovieValidateMaterialSubstance,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationAppendSink,
   IAutoMovieViolationAppendTextSink,
 } from "@automovie/interface";
@@ -279,7 +279,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateMaterialAssembly(
     props: IAutoMovieValidateMaterialAssembly.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateMaterialAssemblyOwner(props);
   }
 
@@ -305,7 +305,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateMaterialSubstance(
     props: IAutoMovieValidateMaterialSubstance.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateMaterialSubstanceOwner(props);
   }
 
@@ -518,7 +518,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateBuiltEnvironment(
     props: IAutoMovieValidateBuiltEnvironment.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateBuiltEnvironmentOwner(props);
   }
 
@@ -633,10 +633,8 @@ export namespace AutoMovieEngineArchitecture {
   /**
    * Check exactly what a building owns about one population it stages.
    *
-   * The whole instance-set design is the production builder's to validate, and
-   * it validates it again when the lowered set reaches the world. What is
-   * checked here is the subset a building record answers for on its own: the
-   * prototype box, the slot count, and the placement law
+   * What is checked here is the subset a building record answers for on its
+   * own: the prototype box, the slot count, and the placement law
    * `AutoMovieEngineBuiltEnvironment.instanceSetPlacementBounds` has to be total over, because a space
    * query that cannot bound a population it was handed would have to return
    * either a lie or nothing at all.
@@ -799,9 +797,7 @@ export namespace AutoMovieEngineArchitecture {
    * document, candidate) once. A citation whose document does not resolve skips
    * candidate checks, while rationale blank checks still report findings.
    * Findings use `$input.evidence[i]` paths and nothing throws. Two references
-   * sharing an id are merged into one candidate set here rather than refused;
-   * the production builder reports that collision as
-   * `design-reference-duplicate`.
+   * sharing an id are merged into one candidate set here rather than refused.
    *
    * @param props.references Observed documents the citations may point at.
    * @param props.evidence Authored citations to judge.
@@ -809,7 +805,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateDesignEvidence(
     props: IAutoMovieValidateDesignEvidence.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateDesignEvidenceOwner(props);
   }
 
@@ -855,7 +851,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateDesignLineage(
     props: IAutoMovieValidateDesignLineage.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateDesignLineageOwner(props);
   }
 
@@ -883,7 +879,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateDesignLineageBinding(
     props: IAutoMovieValidateDesignLineageBinding.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateDesignLineageBindingOwner(props);
   }
 
@@ -959,7 +955,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateDesignReference(
     props: IAutoMovieValidateDesignReference.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateDesignReferenceOwner(props);
   }
 
@@ -1018,7 +1014,7 @@ export namespace AutoMovieEngineArchitecture {
    */
   export function validateGeneratedAcquisition(
     props: IAutoMovieValidateGeneratedAcquisition.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateGeneratedAcquisitionOwner(props);
   }
 }

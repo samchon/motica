@@ -20,13 +20,12 @@ export namespace AutoMovieArchetypeKayakPaddle {
    *   Overall length ranges from 2.2 to 2.6 m. Blade size and mass are fixed.
    * @param seed Draws omitted length within its band, or uses 2.4 m when
    *   absent.
-   * @returns The paddle with separate left and right grips and blade tips.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed value outside its band.
+   * @returns The kayak paddle and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeKayakPaddle.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeKayakPaddle.Affordance,
     AutoMovieArchetypeKayakPaddle.Dimension
   > {

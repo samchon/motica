@@ -20,6 +20,8 @@ describe("parseInspectionRequest", (): void => {
       parts: [],
       hide: [],
       shade: "beauty",
+      depth: "linear",
+      pose: "coco18",
       surface: true,
       marks: [],
       sliver: null,
@@ -35,6 +37,26 @@ describe("parseInspectionRequest", (): void => {
       underlay: null,
       pick: [],
     });
+  });
+
+  test("reads the depth and pose presets and round-trips the non-defaults", (): void => {
+    const request: IAutoMovieInspectionRequest = read([
+      ["shade", "depth"],
+      ["depth", "relative"],
+      ["pose", "bone-segments"],
+    ]);
+    assert.deepEqual([request.depth, request.pose], [
+      "relative",
+      "bone-segments",
+    ]);
+    assert.deepEqual(formatInspectionRequest(request), [
+      ["shade", "depth"],
+      ["depth", "relative"],
+      ["pose", "bone-segments"],
+    ]);
+    assert.deepEqual(again(request).depth, "relative");
+    // The defaults are never written.
+    assert.deepEqual(formatInspectionRequest(read([])), []);
   });
 
   test("reads a grid and a corner underlay with their defaults and options", (): void => {
@@ -109,5 +131,7 @@ describe("parseInspectionRequest", (): void => {
   test("names the key, the text and what is accepted for an unknown shade or switch", (): void => {
     assert.throws((): unknown => read([["shade", "glass"]]), /Inspection shade "glass" is not one of .*\bclay\b/u);
     assert.throws((): unknown => read([["xray", "maybe"]]), /xray/u);
+    assert.throws((): unknown => read([["depth", "metric"]]), /Inspection depth preset "metric" is not one of .*\brelative\b/u);
+    assert.throws((): unknown => read([["pose", "openpose"]]), /Inspection pose preset "openpose" is not one of .*\bcoco18\b/u);
   });
 });

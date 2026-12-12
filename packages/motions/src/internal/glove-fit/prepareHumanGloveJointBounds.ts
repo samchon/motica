@@ -14,7 +14,6 @@ import type {
 
 import { prepareTravelHumanCurve } from "../prepared-motion-travel/prepareTravelHumanCurve";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
-import type { ICheck } from "./prepare-human-glove-joint-bounds/ICheck";
 import { degrees } from "./prepare-human-glove-joint-bounds/degrees";
 import { prepareRadiusAround } from "./prepare-human-glove-joint-bounds/prepareRadiusAround";
 import { within } from "./prepare-human-glove-joint-bounds/within";
@@ -32,7 +31,7 @@ export function prepareHumanGloveJointBounds(
   body: IAutoMovieMotionHumanBody,
   tracks: readonly IAutoMovieMotionHumanPreparedJoint[],
 ): (start: number, end: number) => boolean {
-  const checks: ICheck[] = tracks.map(({ bone, angles }): ICheck => {
+  const checks = tracks.map(({ bone, angles }) => {
     const own = body.bones[AutoMovieEngineBoneIndex[bone]]!;
     const constraint = AutoMovieEngineKinematics.getConstraint(
       bone,
@@ -47,12 +46,12 @@ export function prepareHumanGloveJointBounds(
     }
     const limits = constraint?.swingTwist;
     if (constraint === null || limits === undefined || limits === null)
-      return (start, end): boolean => {
+      return (start: number, end: number): boolean => {
         const a: IAutoMovieVector3 = read(start);
         const b: IAutoMovieVector3 = read(end);
         if (a.x === b.x && a.y === b.y && a.z === b.z) return keeps(a);
-        if (constraint?.abductionFlexed !== undefined &&
-            constraint.abductionFlexed !== null) return false;
+        if ((constraint?.abductionFlexed ?? null) !== null ||
+            (constraint?.twistFlexed ?? null) !== null) return false;
         const cap: number | null | undefined = constraint?.swingDeg;
         for (const x of [a.x, b.x])
           for (const y of [a.y, b.y])
@@ -72,7 +71,7 @@ export function prepareHumanGloveJointBounds(
     const swing = AutoMovieEngineSwingTwistRange.prepareRead(frame);
     const radius = prepareRadiusAround(frame);
     const alias = AutoMovieEngineMath.prepareNearestAngleAlias(limits.twist);
-    return (start, end): boolean => {
+    return (start: number, end: number): boolean => {
       const first: IAutoMovieVector3 = read(start);
       if (!keeps(first) || !keeps(read(end))) return false;
       const change: number = (Math.sqrt(3) * travel(start, end) * Math.PI) / 180;

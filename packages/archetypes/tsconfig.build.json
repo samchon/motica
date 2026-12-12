@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@automovie/engine": ["../engine/lib/index.d.ts"],
+      "@automovie/ingest": ["../ingest/lib/index.d.ts"],
+      "@automovie/interface": ["../interface/lib/index.d.ts"],
+      "@automovie/render": ["../render/lib/index.d.ts"]
+    }
+  }
+}

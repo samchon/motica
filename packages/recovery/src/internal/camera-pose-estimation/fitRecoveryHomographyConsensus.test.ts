@@ -4,12 +4,13 @@ import type { IAutoMovieRecoveryHomographyConsensusFitting } from "@automovie/in
 
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { fitRecoveryHomographyConsensus } from "./fitRecoveryHomographyConsensus";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("fitRecoveryHomographyConsensus", (): void => {
   const fixture = createRecoveryMapNumericalFixture();
 
   function fit(first: [number, number][], second: [number, number][]): IAutoMovieRecoveryHomographyConsensusFitting.IResult {
-    return fitRecoveryHomographyConsensus(first, second, fixture.input.seedPolicy, fixture.input.seedBudget, (): void => {});
+    return requireRecoveryValue(fitRecoveryHomographyConsensus(first, second, fixture.input.seedPolicy, fixture.input.seedBudget, (): undefined => undefined));
   }
 
   /** A known projective map with a perspective row. */

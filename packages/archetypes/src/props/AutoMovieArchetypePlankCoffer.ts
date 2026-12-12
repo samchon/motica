@@ -13,13 +13,13 @@ export namespace AutoMovieArchetypePlankCoffer {
    *   their bands. The default ID is `scenicContainer`.
    * @param seed Numeric seed for omitted values. Seedless outside sizes are
    *   0.76 by 0.43 by 0.43 metres in X/Z/Y order.
-   * @returns The closed coffer and upward rectangular lid footprint.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypePlankCoffer.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePlankCoffer.Affordance,
     AutoMovieArchetypePlankCoffer.Dimension
   > {

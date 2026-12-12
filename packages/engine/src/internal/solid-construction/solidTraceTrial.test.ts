@@ -12,20 +12,28 @@ describe("solidTraceTrial", () => {
     name: `plane${height}`,
     orientation: 1,
     domain: [0, 1],
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [u, v, height],
-      u: [1, 0, 0],
-      v: [0, 1, 0],
-      uu: [0, 0, 0],
-      uv: [0, 0, 0],
-      vv: [0, 0, 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [u, v, height],
+        u: [1, 0, 0],
+        v: [0, 1, 0],
+        uu: [0, 0, 0],
+        uv: [0, 0, 0],
+        vv: [0, 0, 0],
+      },
     }),
   });
   // Face 0 continues past station 1 into face 1 at station u - 1; face 1 is open past it.
   const atlas: IAutoMovieSolidAtlas = {
     faces: [plane(0), plane(5)],
-    across: (face: number, u: number, v: number) => (face === 0 && u > 1 ? { face: 1, u: u - 1, v } : null),
-  } as unknown as IAutoMovieSolidAtlas;
+    name: "planes",
+    kept: () => ({ success: true, value: true }),
+    across: (face: number, u: number, v: number) => ({
+      success: true,
+      value: face === 0 && u > 1 ? { face: 1, u: u - 1, v } : null,
+    }),
+  };
 
   test("reads the face's own jet inside its domain", () => {
     const trial = solidTraceTrial(atlas, 0, 0.5, 2, false);

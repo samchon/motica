@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeWeaponLoop } from "../../weapons/AutoMovieArchetypeWeaponLoop";
 import type { IWeaponLoopModel } from "./IWeaponLoopModel";
@@ -11,6 +12,8 @@ import { WEAPON_LOOP_MODELS } from "./WEAPON_LOOP_MODELS";
 import { WEAPON_LOOP_STRAP } from "./WEAPON_LOOP_STRAP";
 import { WEAPON_LOOP_UNITS } from "./WEAPON_LOOP_UNITS";
 import { WEAPON_LOOP_WALL } from "./WEAPON_LOOP_WALL";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A carrier worn on the body (`IHumanProp.worn`) for a club: a belt loop a
@@ -19,19 +22,23 @@ import { WEAPON_LOOP_WALL } from "./WEAPON_LOOP_WALL";
 export function createWeaponLoopArchetype(
   params: AutoMovieArchetypeWeaponLoop.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWeaponLoop.Affordance,
   AutoMovieArchetypeWeaponLoop.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeWeaponLoop.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeWeaponLoop.Dimension>(
       "weaponLoop",
       WEAPON_LOOP_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeWeaponLoop.Kind = params.kind;
   // A belt loop's ring is one of the three read rings whole; a back sleeve has no read model, its bands.
+  if (!Object.hasOwn(WEAPON_LOOP_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, WEAPON_LOOP_BANDS);
   const model: IWeaponLoopModel =
     draw.model<AutoMovieArchetypeWeaponLoop.Model>(
       "model",
@@ -42,6 +49,7 @@ export function createWeaponLoopArchetype(
     ...draw.dimensions(WEAPON_LOOP_BANDS[kind], WEAPON_LOOP_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeWeaponLoop.Affordance,
     AutoMovieArchetypeWeaponLoop.Dimension
@@ -112,5 +120,5 @@ export function createWeaponLoopArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

@@ -58,6 +58,8 @@ export interface IAutoMovieFitChainToTargetProps {
    * approach reaches them without pulling the limb early on, and the chosen
    * swivel stays continuous in time. Only the swivel's continuous cost reads
    * it; must be finite and non-negative.
+   *
+   * @minimum 0
    */
   referenceWeight?: number;
 

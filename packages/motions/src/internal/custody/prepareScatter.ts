@@ -1,14 +1,15 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanVariation,
-  IAutoMovieRigidTransform,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { ZERO } from "../reference-frames/ZERO";
 import type { IScatter } from "./IScatter";
 import { defaulted } from "./defaulted";
@@ -26,44 +27,44 @@ export function prepareScatter<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   prop: string,
   aim: IAutoMovieMotionHumanCustody.IAim<Instant>,
-): (t: number) => IScatter {
+  t: number,
+): IAutoMovieResult<IScatter, IAutoMovieMotionError, null> {
   if (aim.type !== "target" && aim.type !== "angle")
-    return (): IScatter => ({ shift: ZERO, defaults: [], variations: [] });
+    return { success: true, value: { shift: ZERO, defaults: [], variations: [] } };
   const touch: IAutoMovieMotionHumanDefault.INumbered | undefined =
     aim.tolerance === undefined
       ? defaulted(context, "contact.touch")
       : undefined;
   const tolerance: number = aim.tolerance ?? touch!.value;
-  const aimed: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, { target: aim.target });
   const lead: number = aim.type === "target" ? aim.duration : 0;
-  const held: (t: number) => IAutoMovieRigidTransform =
-    AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "held", prop },
-    });
-  return (t: number): IScatter => {
-    const target: IAutoMovieVector3 = aimed(t + lead).position;
-    const from: IAutoMovieVector3 = held(0).position;
-    const accurate: IAutoMovieMotionHumanVariation.IAccurate =
-      AutoMovieMotionHumanVariation.accuracy(context, {
-        distance: Math.hypot(
-          target.x - from.x,
-          target.y - from.y,
-          target.z - from.z,
-        ),
-        target: 2 * tolerance,
-      });
-    const drawn: IAutoMovieMotionHumanVariation.IOffsetted =
-      AutoMovieMotionHumanVariation.offset(context, {
-        key: "custody.release",
-        deviation: accurate.scatter,
-        bound: tolerance,
-        dimensions: 3,
-      });
-    return {
-      shift: { x: drawn.offset[0]!, y: drawn.offset[1]!, z: drawn.offset[2]! },
-      defaults: touch === undefined ? [] : [touch.use],
-      variations: [...accurate.uses, drawn.use],
-    };
+  const aimed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: aim.target })(t + lead);
+  if (!aimed.success) return aimed;
+  const held: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: { type: "held", prop } })(0);
+  if (!held.success) return withContactWarnings(held, aimed);
+  const target: IAutoMovieVector3 = aimed.value.position;
+  const from: IAutoMovieVector3 = held.value.position;
+  const released: IAutoMovieMotionHumanActionContext = { ...context, offset: context.offset + t };
+  const accurate: ReturnType<typeof AutoMovieMotionHumanVariation.accuracy> = AutoMovieMotionHumanVariation.accuracy(released, {
+    distance: Math.hypot(target.x - from.x, target.y - from.y, target.z - from.z),
+    target: 2 * tolerance,
+  });
+  if (!accurate.success) return withContactWarnings(accurate, aimed, held);
+  const drawn: ReturnType<typeof AutoMovieMotionHumanVariation.offset> = AutoMovieMotionHumanVariation.offset(released, {
+    key: "custody.release",
+    deviation: accurate.value.scatter,
+    bound: tolerance,
+    dimensions: 3,
+  });
+  const warnings: readonly IAutoMovieMotionError[] = [...(aimed.warnings ?? []), ...(held.warnings ?? []), ...(accurate.warnings ?? []), ...(drawn.warnings ?? [])];
+  const metadata: Pick<typeof drawn, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!drawn.success) return { ...drawn, ...metadata };
+  const [x, y, z]: readonly number[] = drawn.value.offset;
+  const value: IScatter = {
+    shift: { x: x!, y: y!, z: z! },
+    defaults: touch === undefined ? [] : [touch.use],
+    variations: [...accurate.value.uses, drawn.value.use],
   };
+  return { ...drawn, value, ...metadata };
 }

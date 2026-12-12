@@ -14,6 +14,9 @@ export interface IAutoMovieCanonicalBoundaryPhase64 {
   /**
    * Finite normalized coordinate in [0,1], rounded once to nearest with ties to
    * even; exact endpoints retain their original signed zero.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   value: number;
   /**

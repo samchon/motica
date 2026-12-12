@@ -120,6 +120,9 @@ export interface IAutoMovieMotionHumanContactWindow {
    * shares of the windows open at one instant need not sum to 1 when another
    * support (a partner, a hanging grip) takes the rest; the statics verdict
    * reads the declared shares as weights of the contacts' centre.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   load?: number;
 }

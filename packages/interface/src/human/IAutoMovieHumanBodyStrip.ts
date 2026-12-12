@@ -36,5 +36,11 @@ export namespace IAutoMovieHumanBodyStrip {
    * second has inverse-millimetre units. The owning operation uses the
    * available chain jet or its documented finite-difference estimate.
    */
-  export type AcrossResult = [AutoMovieVector3Tuple, AutoMovieVector3Tuple];
+  export interface IAcross {
+    /** Unit tangent in the cross direction. */
+    readonly tangent: AutoMovieVector3Tuple;
+
+    /** Curvature vector in the cross direction, 1/mm. */
+    readonly curvature: AutoMovieVector3Tuple;
+  }
 }

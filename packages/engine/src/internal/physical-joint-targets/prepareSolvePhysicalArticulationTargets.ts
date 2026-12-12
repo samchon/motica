@@ -1,4 +1,6 @@
 import type {
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
   IAutoMovieSolvePhysicalArticulationTargets,
 } from "@automovie/interface";
 
@@ -13,7 +15,7 @@ export function prepareSolvePhysicalArticulationTargets(
     IAutoMovieSolvePhysicalArticulationTargets.IInput,
     "profile" | "bones"
   >,
-) => IAutoMovieSolvePhysicalArticulationTargets.IResult {
+) => IAutoMovieResult<IAutoMovieSolvePhysicalArticulationTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieSolvePhysicalArticulationTargets.IResult | null> {
   const solve: ReturnType<typeof prepareSolvePhysicalTargetForest> =
     prepareSolvePhysicalTargetForest({
       bones: fixed.bones,
@@ -25,14 +27,22 @@ export function prepareSolvePhysicalArticulationTargets(
       IAutoMovieSolvePhysicalArticulationTargets.IInput,
       "profile" | "bones"
     >,
-  ): IAutoMovieSolvePhysicalArticulationTargets.IResult => {
-    const { targets, residual } = solve({
+  ): IAutoMovieResult<IAutoMovieSolvePhysicalArticulationTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMovieSolvePhysicalArticulationTargets.IResult | null> => {
+    const result = solve({
       iterations: moment.iterations,
       tolerance: moment.tolerance,
       measure: moment.measure,
       linearize: moment.linearize,
       targets: moment.targets,
     });
-    return { targets, residual };
+    if (!result.success)
+      return { ...result, value: result.value === null ? null : measured(result.value) };
+    return { ...result, value: measured(result.value) };
   };
+
+  function measured(
+    value: IAutoMovieSolvePhysicalArticulationTargets.IResult,
+  ): IAutoMovieSolvePhysicalArticulationTargets.IResult {
+    return { targets: value.targets, residual: value.residual };
+  }
 }

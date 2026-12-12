@@ -10,16 +10,20 @@ import { createStageSlingArchetype } from "./createStageSlingArchetype";
 import { createStageSpongeRammerArchetype } from "./createStageSpongeRammerArchetype";
 import { createStageTrailHandspikeArchetype } from "./createStageTrailHandspikeArchetype";
 import { createStageWormArchetype } from "./createStageWormArchetype";
+import { LONG_IMPLEMENT_DRAW_BANDS } from "./LONG_IMPLEMENT_DRAW_BANDS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** Read a saved long implement recipe and call the producer for its kind. */
 export function createLongToolArchetype(
   params: AutoMovieArchetypeLongTool.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLongTool.Affordance,
   AutoMovieArchetypeLongTool.Dimension
 > {
   // The saved input spans every variant. The selected producer checks its original recipe.
+  if (!Object.hasOwn(LONG_IMPLEMENT_DRAW_BANDS, params.kind))
+    return refuseArchetypeVariant("longTool", "kind", params.kind, LONG_IMPLEMENT_DRAW_BANDS);
   switch (params.kind) {
     case "broom":
       return createBroomArchetype(params, seed);

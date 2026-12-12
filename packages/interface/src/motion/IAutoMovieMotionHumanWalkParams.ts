@@ -1,6 +1,7 @@
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionHumanFormation } from "./IAutoMovieMotionHumanFormation";
 import type { IAutoMovieMotionHumanGait } from "./IAutoMovieMotionHumanGait";
+import type { IAutoMovieMotionHumanTravelAvoidance } from "./IAutoMovieMotionHumanTravelAvoidance";
 import type { IAutoMovieMotionHumanWalkCadence } from "./IAutoMovieMotionHumanWalkCadence";
 import type { IAutoMovieMotionHumanWalkFacing } from "./IAutoMovieMotionHumanWalkFacing";
 import type { IAutoMovieMotionHumanWalkGait } from "./IAutoMovieMotionHumanWalkGait";
@@ -46,6 +47,9 @@ export interface IAutoMovieMotionHumanWalkParams {
   /** Floor points passed in order before `to`, world metres. */
   via?: IAutoMovieVector3[];
 
+  /** Prepare clearance against placed people and floor obstacles when supplied. */
+  avoid?: IAutoMovieMotionHumanTravelAvoidance;
+
   /**
    * The heading at arrival, degrees about +Y (0 faces +Z); the last leg's
    * direction when absent.
@@ -64,18 +68,27 @@ export interface IAutoMovieMotionHumanWalkParams {
    * Step-length scale, an Effort hook (a hurried or a dragging gait), in [0.6,
    * 1.3]; 1 when absent. It changes the step and the steps a minute inversely
    * and leaves the speed.
+   *
+   * @minimum 0.6
+   * @maximum 1.3
    */
   stride?: number;
 
   /**
    * Arm-swing scale, an Effort hook, in [0, 2]; 1 when absent. It multiplies
    * the shoulder swing of the gait (`walk.SHOULDER`, 15 degrees either way).
+   *
+   * @minimum 0
+   * @maximum 2
    */
   armSwing?: number;
 
   /**
    * Elbows held out from the body, shoulder abduction added, degrees in [0,
    * 30]; 0 when absent.
+   *
+   * @minimum 0
+   * @maximum 30
    */
   elbows?: number;
 
@@ -91,6 +104,8 @@ export interface IAutoMovieMotionHumanWalkParams {
    * The step width, the feet's side-to-side distance, in hip heights, at
    * least 0 (0 walks the feet on one line); the gait's own 0.1 when absent. An
    * unsteady walker, such as a drunk one, walks wider.
+   *
+   * @minimum 0
    */
   width?: number;
 

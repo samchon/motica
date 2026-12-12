@@ -35,10 +35,21 @@ export interface IAutoMovieEffectRecipe {
 export namespace IAutoMovieEffectRecipe {
   /** The `emission` of `IAutoMovieEffectRecipe`. */
   export interface IEmission {
-    /** Finite particles per second, within `[0, 1024]`. */
+    /**
+     * Finite particles per second, within `[0, 1024]`.
+     *
+     * @minimum 0
+     * @maximum 1024
+     */
     rate: number;
 
-    /** Integer particles emitted at cue start, within `[0, 4096]`. */
+    /**
+     * Integer particles emitted at cue start, within `[0, 4096]`.
+     *
+     * @minimum 0
+     * @maximum 4096
+     * @multipleOf 1
+     */
     burst: number;
 
     /** Finite emitting duration in seconds, within `[1 / 240, 60]`. */
@@ -72,7 +83,12 @@ export namespace IAutoMovieEffectRecipe {
 
   /** The `opacity` of `particle` of `IAutoMovieEffectRecipe`. */
   export interface IParticleOpacity {
-    /** Lower unitless sampled alpha, within [0, 1]. */
+    /**
+     * Lower unitless sampled alpha, within [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     min: number;
 
     /** Upper unitless sampled alpha, within [min, 1]. */
@@ -103,16 +119,30 @@ export namespace IAutoMovieEffectRecipe {
     /**
      * Landed billboard size multiplier, (0,16]; omission retains its airborne
      * size.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 16
      */
     stainSizeMultiplier?: number;
   }
 
   /** The `budget` of `IAutoMovieEffectRecipe`. */
   export interface IBudget {
-    /** Integer maximum live billboard instances, within `[1, 4096]`. */
+    /**
+     * Integer maximum live billboard instances, within `[1, 4096]`.
+     *
+     * @minimum 1
+     * @maximum 4096
+     * @multipleOf 1
+     */
     maxParticles: number;
 
-    /** Finite thinning distance in metres, within `[0.1, 2000]`. */
+    /**
+     * Finite thinning distance in metres, within `[0.1, 2000]`.
+     *
+     * @minimum 0.1
+     * @maximum 2000
+     */
     lodDistance: number;
   }
 
@@ -142,12 +172,20 @@ export namespace IAutoMovieEffectRecipe {
      */
     wind: IAutoMovieVector3;
 
-    /** Finite additional upward metres per second, within `[-50, 50]`. */
+    /**
+     * Finite additional upward metres per second, within `[-50, 50]`.
+     *
+     * @minimum -50
+     * @maximum 50
+     */
     rise: number;
 
     /**
      * Finite maximum lateral velocity deviation in metres per second, within
      * `[0, 50]`.
+     *
+     * @minimum 0
+     * @maximum 50
      */
     turbulence: number;
 

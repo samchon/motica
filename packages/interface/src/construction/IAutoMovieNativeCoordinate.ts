@@ -5,8 +5,8 @@ export namespace IAutoMovieNativeCoordinate {
    * declared monotone half. The point and residual are in local millimetres.
    * The accepted absolute residual is at most 32 × Number.EPSILON × max(1,
    * absolute target, absolute extents). Endpoint matches use zero midpoint
-   * queries; interior search uses at most 64. The owner throws when the target
-   * is unreachable or its residual fails admission.
+   * queries and interior search uses at most 64. A refused search returns the
+   * best observed point when one was sampled.
    */
   export interface IResult {
     /**

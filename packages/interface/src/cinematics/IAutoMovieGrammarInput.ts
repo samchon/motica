@@ -16,6 +16,8 @@ export interface IAutoMovieGrammarInput {
    * Smallest change in camera bearing around the shared primary subject, in
    * degrees, that keeps a same-size cut from reading as a jump cut. Positive;
    * defaults to 30.
+   *
+   * @exclusiveMinimum 0
    */
   minimumCutAngleDegrees?: number;
 

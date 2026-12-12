@@ -22,7 +22,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import type { ILadderAccessGrip } from "../climbing/ILadderAccessGrip";
 import { prepareRung as humanLadderPrepareRung } from "../climbing/human-ladder/prepareRung";
 import type { IPair as ILadderAccessRailsPair } from "../climbing/ladder-access-rails/IPair";
@@ -64,6 +64,8 @@ import { planSupport } from "./planSupport";
 import {
   supportContactPlacements,
 } from "./supportContactPlacements";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 
 /**
  * Connect a fixed rung ladder's floor and upper surface in either direction.
@@ -85,17 +87,19 @@ export function planLadderAccess(
   ladder: IAutoMovieMotionHumanLadder.ILadder,
   exit: IAutoMovieMotionHumanClimbLadder.ILanding,
   gripsBy: "rungs" | "rails" = "rungs",
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planSupport> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const frame: IHumanFramePrepared = prepareHumanFrame(ladder.frame);
   const down: boolean = exit.direction === "down";
-  const landing: IAutoMovieMotionHumanPropReader = context.prop(exit.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, exit.prop);
+  if (!bound.success) return bound;
+  const landing: IAutoMovieMotionHumanPropReader = bound.value;
   const surface: ILadderAccessSurfaceSurface | undefined = ladderAccessSurface(
     landing.prop,
     exit.point,
   );
-  function refuse(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
+  function refuse(reason: string): ReturnType<typeof refuseHumanMotion> {
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "landing.point",
       value: exit.point,
@@ -204,9 +208,9 @@ export function planLadderAccess(
       "the performer is outside the standing approach to this route",
     );
 
-  const ladderProp: IAutoMovieMotionHumanPropReader = context.prop(
-    context.params.ladder,
-  );
+  const ladderBinding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, context.params.ladder);
+  if (!ladderBinding.success) return ladderBinding;
+  const ladderProp: IAutoMovieMotionHumanPropReader = ladderBinding.value;
   if (
     ladderProp.prop.motion !== undefined ||
     ladderProp.prop.hasArticulations === true
@@ -513,7 +517,7 @@ export function planLadderAccess(
     );
   }
   const gripWindows: ILadderAccessGrip[] = [];
-  const plan: IAutoMovieMotionHumanActionPlan = planSupport(
+  const planned = planSupport(
     {
       ...context,
       params: { stances: authored },
@@ -576,6 +580,8 @@ export function planLadderAccess(
       },
     },
   );
+  if (!planned.success && planned.value === null) return planned;
+  const plan = planned.value!;
   // The direction the gripping palms face, for the rung and rail seats.
   const intoLadder: IAutoMovieVector3 = prepareHumanFrame({
     origin: { x: 0, y: 0, z: 0 },
@@ -597,12 +603,14 @@ export function planLadderAccess(
       ...prepared,
       ...seatLadderAccessGrips(body, intoLadder, source, gripWindows),
       contacts,
-      base: { kind: "standing" },
+      ...(planned.success ? { base: { kind: "standing" } } : {}),
     };
   }
-  return {
+  return { ...planned, value: {
     ...prepareAccess(plan),
-    prepare: (): IAutoMovieMotionHumanActionPlan =>
-      prepareAccess(plan.prepare?.() ?? plan),
-  };
+    prepare: (): ReturnType<typeof readPreparedHumanPlan> => {
+      const settled: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(plan);
+      return settled.success ? { ...settled, value: prepareAccess(settled.value) } : settled;
+    },
+  } };
 }

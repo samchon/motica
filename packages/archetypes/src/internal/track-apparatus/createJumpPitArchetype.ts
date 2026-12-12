@@ -3,8 +3,10 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeJumpPit } from "../../sport/AutoMovieArchetypeJumpPit";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A long jump's take-off board and sand landing area, both flush with the
@@ -13,19 +15,22 @@ import { AutoMovieArchetypeJumpPit } from "../../sport/AutoMovieArchetypeJumpPit
 export function createJumpPitArchetype(
   params: AutoMovieArchetypeJumpPit.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeJumpPit.Affordance,
   AutoMovieArchetypeJumpPit.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeJumpPit.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeJumpPit.Dimension>(
       "jumpPit",
       AutoMovieArchetypeJumpPit.UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeJumpPit.Dimension, number> =
     draw.dimensions(AutoMovieArchetypeJumpPit.BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeJumpPit.Affordance,
     AutoMovieArchetypeJumpPit.Dimension
@@ -90,5 +95,5 @@ export function createJumpPitArchetype(
     width: d.width,
     depth: length,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

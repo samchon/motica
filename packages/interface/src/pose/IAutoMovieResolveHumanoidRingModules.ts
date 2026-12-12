@@ -18,7 +18,11 @@ export namespace IAutoMovieResolveHumanoidRingModules {
     tip:
       | readonly [number, number, number]
       | null;
-    /** Positive girth radius of the segment, metres. */
+    /**
+     * Positive girth radius of the segment, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
     /** A point on the heel plane at the hallux tip's transverse station, metres. */
     heel?: readonly [number, number, number];

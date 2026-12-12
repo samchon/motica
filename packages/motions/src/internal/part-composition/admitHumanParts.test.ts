@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieMotionHumanPreparedInput } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { admitHumanParts } from "./admitHumanParts";
 
@@ -11,36 +10,35 @@ function input(name: string, delay?: number): IAutoMovieMotionHumanPreparedInput
 }
 
 test("admits parts whose shared inputs read the same frame and delay", () => {
-  assert.doesNotThrow((): void =>
-    admitHumanParts(
-      { subject: "ann" },
-      {
-        base: prepareHumanPart({ inputs: [input("cart")] }),
-        parts: [prepareHumanPart({ inputs: [input("cart")] }), prepareHumanPart({ inputs: [input("bag")] })],
-        phases: { end: 1 },
-      },
-    ),
+  const result: ReturnType<typeof admitHumanParts> = admitHumanParts(
+    { subject: "ann" },
+    {
+      base: prepareHumanPart({ inputs: [input("cart")] }),
+      parts: [
+        prepareHumanPart({ inputs: [input("cart")] }),
+        prepareHumanPart({ inputs: [input("bag")] }),
+      ],
+      phases: { end: 1 },
+    },
   );
+  assert.ok(result.success);
 });
 
 test("names a conflicting input by the part that repeats it, the base first", () => {
-  assert.throws(
-    (): void =>
-      admitHumanParts(
-        { subject: "ann" },
-        {
-          base: prepareHumanPart({ inputs: [input("cart")] }),
-          parts: [
-            prepareHumanPart({ inputs: [input("bag")] }),
-            prepareHumanPart({ inputs: [input("bag"), input("cart", 0.25)] }),
-          ],
-          phases: { end: 1 },
-        },
-      ),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "parts[1].inputs[1].name" &&
-      error.value === "cart",
+  const result: ReturnType<typeof admitHumanParts> = admitHumanParts(
+    { subject: "ann" },
+    {
+      base: prepareHumanPart({ inputs: [input("cart")] }),
+      parts: [
+        prepareHumanPart({ inputs: [input("bag")] }),
+        prepareHumanPart({ inputs: [input("bag"), input("cart", 0.25)] }),
+      ],
+      phases: { end: 1 },
+    },
+  );
+  assert.ok(!result.success);
+  assert.deepEqual(
+    result.errors.map(({ kind, axis, value }) => [kind, axis, value]),
+    [["parameter", "parts[1].inputs[1].name", "cart"]],
   );
 });

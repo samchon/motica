@@ -1,15 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBend,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
   IAutoMovieMotionHumanRest,
+  IAutoMovieMotionHumanVariation,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -21,17 +22,22 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
+import { prepareOffset } from "../hand-placement/human-hand/prepareOffset";
+import { reportHumanVariations } from "../seeded-variation/reportHumanVariations";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IMove } from "./IMove";
 import { INTERRUPTS } from "./INTERRUPTS";
 import type { Moved } from "./Moved";
 import type { RestInstant } from "./RestInstant";
 import { admit } from "./admit";
+import { akimboDrop } from "./akimboDrop";
 import { crossingPort } from "./crossingPort";
 import { elbowOf } from "./elbowOf";
+import { hangingPort } from "./hangingPort";
 import { restGoal } from "./restGoal";
 import { shapeOf } from "./shapeOf";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /*
  * Standing with the hands at rest places: in the front pockets, on the hips,
@@ -46,10 +52,16 @@ import { shapeOf } from "./shapeOf";
  * (Kelso, Southard and Goodman 1979, Science 203:1029), then hold for
  * `hold` seconds. Two moving hands are fitted together (`Reach.both`), which
  * orders goals that lie on the other arm or hand; one moving hand reaches alone
- * (`Reach.arm`). Crossed arms, each palm on the other arm, are set together
- * before either moves (`Bend.crossed`), so neither place waits on the
- * other arm. Each hand lifts beside its own elbow before it folds inward,
+ * (`Reach.arm`). Each akimbo hand turns its fingers down from the crest by
+ * the performer's own draw (`akimboDrop`). Crossed arms, each palm on the
+ * other arm, are set together before either moves (`Bend.crossed`), so
+ * neither place waits on the other arm. Each hand lifts beside its own elbow before it folds inward,
  * with the right wrist taking a forward route past the left hand's fingers.
+ * Hands clasped behind the back first hang beside their thighs
+ * (`hangingPort`): from in front of the body the hand turns too far to keep
+ * one elbow path, and the straight hanging arm is where its elbow may change
+ * path. The back of each such hand lies flat on the lower back or in the other
+ * palm, free to spin there (a `slab` freedom), the fingers across preferred.
  * The left palm approaches along its finger line while the right palm
  * approaches diagonally from in front and on its own side. The two lines
  * keep the right forearm forward as the left elbow folds under it.
@@ -60,7 +72,8 @@ import { shapeOf } from "./shapeOf";
  *
  * Events: `reach` at the start, `placed` once both hands arrive; crossed arms
  * add `lifted` at the turn inward, then `wrapped` and `gripClosed` once
- * the digits have closed round the arms.
+ * the digits have closed round the arms; hands clasped behind the back add
+ * `lowered` as they hang beside the thighs.
  */
 
 /**
@@ -73,33 +86,53 @@ import { shapeOf } from "./shapeOf";
  */
 export function rest(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRest.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const left: IAutoMovieMotionHumanRest.Place =
     context.params.left ?? "side";
   const right: IAutoMovieMotionHumanRest.Place =
     context.params.right ?? "side";
-  admit(left, right);
-  const hold: number = context.params.hold ?? 2;
-  AutoMovieMotionHumanRefusal.Bound.above("hold", hold, 0, "s");
+  const admitted: ReturnType<typeof admit> = admit(left, right);
+  if (!admitted.success) return admitted;
+  const held: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? 2, {
+    kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!held.success) return held;
+  const hold: number = held.value;
   // Crossed arms are set together, before either moves, and once for both.
   const crossed:
     | Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanBend.ICrossedArm>>
     | undefined =
     left === "crossed" ? AutoMovieMotionHumanBend.crossed(context) : undefined;
+  // Each akimbo hand draws its own turn on the hip.
+  const leftDrop: IAutoMovieMotionHumanVariation.IQuantified | undefined =
+    left === "hip" ? akimboDrop(context, "left") : undefined;
+  const rightDrop: IAutoMovieMotionHumanVariation.IQuantified | undefined =
+    right === "hip" ? akimboDrop(context, "right") : undefined;
   const leftGoal: IAutoMovieMotionHumanEffectorGoal | undefined = restGoal(
-    context,
     "left",
     left,
     right,
+    leftDrop?.value ?? 0,
     crossed,
   );
   const rightGoal: IAutoMovieMotionHumanEffectorGoal | undefined = restGoal(
-    context,
     "right",
     right,
     left,
+    rightDrop?.value ?? 0,
     crossed,
   );
+  const drops: IAutoMovieMotionHumanVariation.IUse[] = [leftDrop, rightDrop]
+    .filter(
+      (
+        q: IAutoMovieMotionHumanVariation.IQuantified | undefined,
+      ): q is IAutoMovieMotionHumanVariation.IQuantified => q !== undefined,
+    )
+    .map(
+      (
+        q: IAutoMovieMotionHumanVariation.IQuantified,
+      ): IAutoMovieMotionHumanVariation.IUse => q.use,
+    );
   const moving: readonly IMove[] = [
     ...(leftGoal === undefined
       ? []
@@ -108,35 +141,49 @@ export function rest(
       ? []
       : [{ side: "right" as const, place: right as Moved, goal: rightGoal }]),
   ];
+  // Each hand's pass before its place, and the instant it passes there:
+  // crossed arms lift beside their elbows, and hands clasped behind the back
+  // hang beside their thighs.
   const ports:
     | Readonly<Record<AutoMovieHumanSide, IAutoMovieMotionHumanEffectorGoal>>
     | undefined =
-    crossed === undefined
-      ? undefined
-      : {
+    crossed !== undefined
+      ? {
           left: crossingPort(context, "left", crossed.left.elbow),
           right: crossingPort(context, "right", crossed.right.elbow),
-        };
+        }
+      : left === "claspedBehind"
+        ? { left: hangingPort("left"), right: hangingPort("right") }
+        : undefined;
+  const passed: "lifted" | "lowered" =
+    crossed === undefined ? "lowered" : "lifted";
   // The farther hand's travel times each shared movement. The fold begins
   // from the prepared lift, with its distance measured between the two marks.
+  const warnings: IAutoMovieMotionError[] = [];
   let reach: number = 0;
   let fold: number = 0;
   for (const { side, goal } of moving) {
     const port: IAutoMovieMotionHumanEffectorGoal | undefined = ports?.[side];
     const first: IAutoMovieMotionHumanEffectorGoal = port ?? goal;
-    const measured: IAutoMovieMotionHumanReach.IMeasuredFrame =
+    const result: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasureFrame>> =
       AutoMovieMotionHumanReach.prepareMeasureFrame(context, {
         limb: `${side}Arm`,
         side,
         target: first.target,
         effector: first.effector,
       })(0);
+    if (!result.success) return withContactWarnings(result, admitted, held, { warnings });
+    warnings.push(...(result.warnings ?? []));
+    const measured: IAutoMovieMotionHumanReach.IMeasuredFrame = result.value;
     reach = Math.max(reach, measured.measured.travel);
     if (port !== undefined) {
-      const placed: IAutoMovieRigidTransform =
+      const placement: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
         AutoMovieMotionHumanFrame.prepareAt(context, { target: goal.target })(
           0,
         );
+      if (!placement.success) return withContactWarnings(placement, admitted, held, { warnings });
+      warnings.push(...(placement.warnings ?? []));
+      const placed: IAutoMovieRigidTransform = placement.value;
       fold = Math.max(
         fold,
         AutoMovieEngineVector3.distance(measured.frame.position, placed.position),
@@ -156,15 +203,16 @@ export function rest(
             .value,
           hold / 2,
         );
-  const phases: IAutoMovieMotionHumanPhases<RestInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<
+    Exclude<RestInstant, "start" | "end">
+  >> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "reach", length: { type: "transport", reach } },
         ...(ports === undefined
           ? []
           : [
               {
-                name: "lifted" as const,
+                name: passed,
                 length: { type: "transport" as const, reach: fold },
               },
             ]),
@@ -176,6 +224,8 @@ export function rest(
             ]),
       ],
     });
+  if (!timed.success) return withContactWarnings(timed, admitted, held, { warnings });
+  const phases: IAutoMovieMotionHumanPhases<RestInstant> = timed.value;
   function armOf({
     side,
     place,
@@ -183,9 +233,8 @@ export function rest(
   }: IMove): IAutoMovieMotionHumanReach.IArm<RestInstant> {
     const port: IAutoMovieMotionHumanEffectorGoal | undefined = ports?.[side];
     const landing: IAutoMovieMotionHumanEffectorGoal =
-      place !== "crossed"
-        ? goal
-        : {
+      place === "crossed"
+        ? {
             ...goal,
             // Both marks set the wrists back toward their own sides.
             // The right wrist also clears the left forearm in depth.
@@ -196,14 +245,28 @@ export function rest(
             setback:
               context.body.measure.forearmRadius +
               context.body.measure.handBreadth / (side === "right" ? 1 : 2),
-          };
+          }
+        : place === "claspedBehind"
+          ? {
+              ...goal,
+              // The back of the hand lies flat on the lower back or in the
+              // other palm, free to spin there: the fit starts from the
+              // fingers across and turns them only as far as the arm needs.
+              freedom: {
+                type: "slab",
+                normal: AutoMovieEngineVector3.normalize(
+                  prepareOffset(context.body, side, "handBack")().normal,
+                ),
+              },
+            }
+          : goal;
     const arm: IAutoMovieMotionHumanReach.IArm<RestInstant> = {
       phases,
       side,
       stages: [
         ...(port === undefined
           ? []
-          : [{ type: "goal" as const, goal: port, start: "lifted" as const }]),
+          : [{ type: "goal" as const, goal: port, start: passed }]),
         {
           type: "goal",
           goal: landing,
@@ -251,7 +314,10 @@ export function rest(
   }
   const arms: readonly IAutoMovieMotionHumanReach.IArm<RestInstant>[] =
     moving.map(armOf);
-  const reaching: IAutoMovieMotionHumanPreparedPart[] =
+  const reaching: readonly (
+    ReturnType<typeof AutoMovieMotionHumanReach.arm<RestInstant>>
+    | ReturnType<typeof AutoMovieMotionHumanReach.both<RestInstant>>
+  )[] =
     arms.length === 2
       ? [
           AutoMovieMotionHumanReach.both(context, {
@@ -259,23 +325,30 @@ export function rest(
             right: arms[1]!,
           }),
         ]
-      : arms.map(
-          (
-            arm: IAutoMovieMotionHumanReach.IArm<RestInstant>,
-          ): IAutoMovieMotionHumanPreparedPart =>
-            AutoMovieMotionHumanReach.arm(context, arm),
-        );
-  const base: IAutoMovieMotionHumanPreparedPart =
+      : arms.map((arm: IAutoMovieMotionHumanReach.IArm<RestInstant>): ReturnType<
+        typeof AutoMovieMotionHumanReach.arm<RestInstant>
+      > => AutoMovieMotionHumanReach.arm(context, arm));
+  const standing: ReturnType<typeof AutoMovieMotionHumanBase.stand> =
     context.carrier === undefined
       ? AutoMovieMotionHumanBase.stand(context, { phases })
-      : AutoMovieMotionHumanBase.entered(context, { phases });
+      : { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) };
+  if (!standing.success) return withContactWarnings(standing, admitted, held, { warnings }, timed);
+  const base: IAutoMovieMotionHumanPreparedPart = standing.value;
   // Fit both closures against the same base and reaching parts the take plays.
   // The upper arms have folded by `wrapped`, where the hand and the contacted
   // arm must be read together to preserve their relative placement.
+  const reached: IAutoMovieMotionHumanPreparedPart[] = [];
+  for (const part of reaching) {
+    if (!part.success)
+      return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases, base, decisive: "placed", parts: reaching, interrupts: INTERRUPTS, overlay: true,
+      }), admitted, held, { warnings }, timed, standing);
+    reached.push(part.value);
+  }
   const closing: IAutoMovieMotionHumanActionContext =
     crossed === undefined
       ? context
-      : AutoMovieMotionHumanAuthoring.over(context, [base, ...reaching]);
+      : AutoMovieMotionHumanAuthoring.over(context, [base, ...reached]);
   // A crossed hand lies round the other upper arm: it opens on the way
   // (`open`, a reaching hand's aperture, Jeannerod 1984) and its digits then
   // close on the body until each touches (`AutoMovieMotionHumanHand.close`,
@@ -284,19 +357,18 @@ export function rest(
   // 12 mm inside the arm. Both close over the same window, so the act
   // publishes one `gripClosed`, as `AutoMovieMotionHumanGrip.together` does
   // for two hands on one handle.
-  const wrapping: IAutoMovieMotionHumanPreparedPart[] =
+  const wrapping: ReturnType<typeof AutoMovieMotionHumanHand.close>[] =
     crossed === undefined
       ? []
       : moving.map(
-          ({ side }: IMove): IAutoMovieMotionHumanPreparedPart => {
+          ({ side }: IMove): ReturnType<typeof AutoMovieMotionHumanHand.close> => {
             const peak: IAutoMovieMotionHumanDefault.INumbered | undefined =
               side === "left"
                 ? AutoMovieMotionHumanDefaults.number(closing, {
                     key: "grip.preshapePeak",
                   })
                 : undefined;
-            const part: IAutoMovieMotionHumanPreparedPart =
-              AutoMovieMotionHumanHand.close(
+            const part: ReturnType<typeof AutoMovieMotionHumanHand.close<RestInstant>> = AutoMovieMotionHumanHand.close(
                 closing,
                 {
                   phases,
@@ -323,17 +395,25 @@ export function rest(
                       },
                     },
               );
-            return peak === undefined
-              ? { ...part, events: [] }
-              : { ...part, defaults: [...part.defaults, peak.use] };
+            if (!part.success) return part;
+            return {
+              ...part,
+              value: peak === undefined
+                ? { ...part.value, events: [] }
+                : { ...part.value, defaults: [...part.value.defaults, peak.use] },
+            };
           },
         );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     decisive: "placed",
-    parts: [...reaching, ...wrapping],
+    parts: [
+      ...reaching,
+      ...wrapping,
+      ...(drops.length === 0 ? [] : [reportHumanVariations(drops)]),
+    ],
     interrupts: INTERRUPTS,
     overlay: true,
-  });
+  }), admitted, held, { warnings }, timed, standing);
 }

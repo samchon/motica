@@ -1,7 +1,11 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieRecoveryChartBoundaryChordsRefinement,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Split private map chords whose fixed endpoints lie on the same side of the
@@ -9,7 +13,7 @@ import type {
  */
 export function refineRecoveryChartBoundaryChords(
   input: IAutoMovieRecoveryChartBoundaryChordsRefinement.IInput,
-): IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult, IAutoMovieRecoveryError.IAdmission, null> {
   const verticesMm: Readonly<AutoMovieVector3Tuple>[] = input.verticesMm.map(
       (
         point: Readonly<AutoMovieVector3Tuple>,
@@ -51,8 +55,11 @@ export function refineRecoveryChartBoundaryChords(
       )
     ) {
       if (edge.count !== 2)
-        throw new Error(
+        return refuseRecoveryAdmission(
+          "$input.triangles", edge,
+          "Two incident private triangles for each interior chord on a fixed side.",
           "A private fixed-side interior chord must have exactly two coherent incidents",
+          "Correct the triangle incidence around the named chord.",
         );
       const first: number =
           vertexKeys[edge.a]! < vertexKeys[edge.b]! ? edge.a : edge.b,
@@ -70,8 +77,11 @@ export function refineRecoveryChartBoundaryChords(
         point.every((value: number, k: number): boolean => value === a[k]) ||
         point.every((value: number, k: number): boolean => value === b[k])
       )
-        throw new Error(
+        return refuseRecoveryAdmission(
+          "$input.verticesMm", { first, second, point },
+          "A distinct physical midpoint representable between the chord endpoints.",
           "A private chord midpoint is not representable distinctly",
+          "Correct the chord endpoints or use a scale that preserves its midpoint.",
         );
       const midpoint: number = verticesMm.length;
       verticesMm.push(point);
@@ -107,10 +117,8 @@ export function refineRecoveryChartBoundaryChords(
   }
   triangles = output;
   return {
-    verticesMm,
-    triangles,
-    vertexKeys,
-    subdividedChords: midpoints.size,
+    success: true,
+    value: { verticesMm, triangles, vertexKeys, subdividedChords: midpoints.size },
   };
 }
 

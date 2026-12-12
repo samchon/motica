@@ -18,14 +18,12 @@ export namespace AutoMovieArchetypeStageFencingProp {
    * @param params The scene identity and optional display length in metres,
    *   with the chosen fencing silhouette.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageFencingProp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageFencingProp.Affordance,
     AutoMovieArchetypeStageFencingProp.Dimension
   > {

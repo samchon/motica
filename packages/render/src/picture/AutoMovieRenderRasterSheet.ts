@@ -56,7 +56,8 @@ export class AutoMovieRenderRasterSheet {
   /**
    * The lines a caption takes under a cell of the given size: its words in
    * order, as many to a line as the stamp fits in the cell's width, a word
-   * longer than a line broken across lines.
+   * longer than a line broken across lines. Blank camera-option separators
+   * such as `@` and `=` are word boundaries.
    */
   public static wrap(
     caption: string,

@@ -19,7 +19,11 @@ export interface IAutoMovieSignedMeshQueryHit {
    */
   normal: number[];
 
-  /** Nonnegative Euclidean separation from the query point, in metres. */
+  /**
+   * Nonnegative Euclidean separation from the query point, in metres.
+   *
+   * @minimum 0
+   */
   distance: number;
 
   /**

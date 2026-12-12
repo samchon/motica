@@ -12,6 +12,14 @@ export function readCliArguments(
     return standalone(command, rest, { command: "help" });
   if (command === "-v" || command === "--version")
     return standalone(command, rest, { command: "version" });
+  // `automovie <command> --help` asks for the usage, as `git` and `npm` read
+  // it; any other token after the flag keeps the command's own meaning.
+  if (
+    COMMANDS.has(command!) &&
+    rest.length === 1 &&
+    (rest[0] === "-h" || rest[0] === "--help")
+  )
+    return { command: "help" };
   if (command === "create") return readScaffoldCreateArguments(rest);
   if (command === "add") return readScaffoldAddArguments(rest);
   if (command === "capture") return { command: "capture", args: [...rest] };
@@ -29,6 +37,24 @@ export function readCliArguments(
     `Unknown command ${JSON.stringify(command)}. See automovie --help.`,
   );
 }
+
+/**
+ * The command names that print the usage when `-h` or `--help` alone follows.
+ */
+const COMMANDS: ReadonlySet<string> = new Set([
+  "create",
+  "add",
+  "capture",
+  "inspect",
+  "render",
+  "review",
+  "check",
+  "physics",
+  "candidate",
+  "test",
+  "build",
+  "motion-take",
+]);
 
 /**
  * Admit a standalone flag only when no other argument follows it.

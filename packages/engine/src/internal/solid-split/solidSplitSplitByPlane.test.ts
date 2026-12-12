@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMesh } from "@automovie/interface";
 
+import { readGeometryRefusal } from "../test/engine/geometry/readGeometryRefusal";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { solidSplitSplitByPlane } from "./solidSplitSplitByPlane";
 
 /* Outward-wound cubes of half-width 1, centred at x = offset for each offset. */
@@ -109,7 +111,7 @@ function capArea(mesh: IAutoMovieMesh): number {
 
 describe("solidSplitSplitByPlane", () => {
   test("caps both halves of a cube with opposite winding", () => {
-    const { negative, positive } = solidSplitSplitByPlane(cubes(0), horizontal);
+    const { negative, positive } = requireGeometryValue(solidSplitSplitByPlane(cubes(0), horizontal));
     assert(negative);
     assert(positive);
     // Each half is 2 x 2 x 1, and the section is the 2 x 2 square.
@@ -125,8 +127,8 @@ describe("solidSplitSplitByPlane", () => {
 
   test("replays the cut deterministically and owns both halves' buffers", () => {
     const cube: IAutoMovieMesh = cubes(0);
-    const split = solidSplitSplitByPlane(cube, horizontal);
-    assert.deepEqual(solidSplitSplitByPlane(cube, horizontal), split);
+    const split = requireGeometryValue(solidSplitSplitByPlane(cube, horizontal));
+    assert.deepEqual(requireGeometryValue(solidSplitSplitByPlane(cube, horizontal)), split);
     assert(split.negative);
     assert(split.positive);
     const source: number[] = [...cube.positions];
@@ -137,7 +139,7 @@ describe("solidSplitSplitByPlane", () => {
   });
 
   test("keeps every disconnected component on its side", () => {
-    const { negative, positive } = solidSplitSplitByPlane(cubes(-3, 3), horizontal);
+    const { negative, positive } = requireGeometryValue(solidSplitSplitByPlane(cubes(-3, 3), horizontal));
     assert(negative);
     assert(positive);
     assertSolid(negative, 8, 2);
@@ -145,10 +147,30 @@ describe("solidSplitSplitByPlane", () => {
   });
 
   test("refuses a plane on a source vertex and returns null on an empty side", () => {
-    assert.throws(() => solidSplitSplitByPlane(cubes(0), atHeight(1)), /touches a source vertex/);
-    const { negative, positive } = solidSplitSplitByPlane(cubes(0), atHeight(2));
+    assert.match(readGeometryRefusal(solidSplitSplitByPlane(cubes(0), atHeight(1))), /touches a source vertex/);
+    const { negative, positive } = requireGeometryValue(solidSplitSplitByPlane(cubes(0), atHeight(2)));
     assert.equal(positive, null);
     assert(negative);
     assertSolid(negative, 8, 1);
+  });
+
+  test("retains an independently closed half when the opposite shell faces inward", () => {
+    const mesh = cubes(-3, 3);
+    for (let first = 36; first < mesh.indices!.length; first += 3) {
+      const indices = mesh.indices!;
+      [indices[first + 1], indices[first + 2]] = [
+        indices[first + 2]!,
+        indices[first + 1]!,
+      ];
+    }
+    const result = solidSplitSplitByPlane(mesh, {
+      origin: { x: 0, y: 0, z: 0 },
+      normal: { x: 1, y: 0, z: 0 },
+    });
+    assert.ok(!result.success);
+    assert.match(result.errors[0]?.reason ?? "", /closed positive volume/);
+    assert.ok(result.value?.negative);
+    assert.equal(result.value.positive, null);
+    assertSolid(result.value.negative, 8, 1);
   });
 });

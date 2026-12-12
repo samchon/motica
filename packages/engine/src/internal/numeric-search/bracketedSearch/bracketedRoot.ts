@@ -32,11 +32,12 @@ export function bracketedRoot(
     tolerance,
     limit,
   );
-  if (!found.success)
+  const value: IAutoMovieRootSearch["value"] = found.value;
+  if (typeof value !== "number")
     throw new Error(
-      found.type === "limit"
+      value.type === "limit"
         ? "A bracketed root did not reach its requested width"
         : "A bracketed root lost its reading",
     );
-  return found.value;
+  return value;
 }

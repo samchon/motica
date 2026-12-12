@@ -1,11 +1,13 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   AutoMovieViewLoftInputsQuarters,
   AutoMovieViewLoftInputsScalar,
   IAutoMovieLoftViewSource,
-  IAutoMovieResult,
   IAutoMovieViewLoftInputsInputs,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineViewOutline } from "../../geometry/AutoMovieEngineViewOutline";
@@ -14,7 +16,7 @@ import { AutoMovieEngineViewOutlineRead } from "../../geometry/AutoMovieEngineVi
 export function viewLoftInputs(
   part: IAutoMovieViewPart,
   source: IAutoMovieLoftViewSource.ISource | null,
-  report: (contract: string, detail: string) => void,
+  report: (contract: string, detail: string, findings?: readonly IAutoMovieGeometryError[]) => void,
 ): IAutoMovieViewLoftInputsInputs | null {
   const reused: Partial<Record<string, IAutoMovieViewOutline.IOutline>> = {};
   if (source !== null) {
@@ -58,19 +60,20 @@ export function viewLoftInputs(
       const result: IAutoMovieViewOutline.IResult =
         AutoMovieEngineViewOutline.create(outline, closing ? ends : {});
       if (!result.success) {
-        report(result.contract, `${name}: ${result.detail}`);
+        for (const error of result.errors)
+          report(error.contract, `${name}: ${error.reason}`, [error]);
         return null;
       }
       prepared = result.value;
     }
     const source: IAutoMovieViewOutline.IOutline = prepared;
     return (station: number): number | null => {
-      const value: IAutoMovieResult<number> = AutoMovieEngineViewOutlineRead.value(
+      const value: IAutoMovieResult<number, IAutoMovieGeometryError, null> = AutoMovieEngineViewOutlineRead.value(
         source,
         station,
       );
       if (!value.success) {
-        report("outline", `${name}: ${value.reason}`);
+        report("outline", `${name}: ${readGeometryFailureReason(value)}`, value.errors);
         return null;
       }
       return value.value;

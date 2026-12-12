@@ -1,6 +1,8 @@
-import type { IDeliveryAudioTrack } from "./IDeliveryAudioTrack";
+import type { IAutoMovieResult, IAutoMovieDeliveryDecodeError } from "@automovie/interface";
+import type { IDeliveryAudioTiming } from "./IDeliveryAudioTiming";
 import type { IMp4Box } from "./mp4/IMp4Box";
 import type { IMp4Edit } from "./mp4/IMp4Edit";
+import type { IMp4File } from "./mp4/IMp4File";
 import { readMp4Children } from "./mp4/readMp4Children";
 import { readMp4Field } from "./mp4/readMp4Field";
 import { readMp4File } from "./mp4/readMp4File";
@@ -21,28 +23,25 @@ import { readMp4TrackHandler } from "./mp4/readMp4TrackHandler";
  * movie tick of the media end is that end rounded (2133.33 ms is written as
  * 2133 ms). Only an edit ending a whole movie tick or more earlier trims the
  * track. The presented duration is that end less the skipped priming.
- * Parameter path: The delivery file whose bytes are audited.
- * Parameter streamIndex: FFmpeg's input stream index, which counts the file's
- * tracks in order.
- * Returns: The presented duration in the track's media clock, or why it is
- * unknown.
+ *
+ * @param path The delivery file whose bytes are audited.
+ * @param streamIndex FFmpeg's input stream index, which counts the file's
+ *   tracks in order.
+ * @returns The presented duration in the track's media clock, or why it is
+ *   unknown.
  */
 export async function readDeliveryAudioTrack(
   path: string,
   streamIndex: number,
-): Promise<IDeliveryAudioTrack> {
+): Promise<IAutoMovieResult<IDeliveryAudioTiming, IAutoMovieDeliveryDecodeError, null>> {
   try {
-    const { movie } = await readMp4File(path);
+    const { movie }: IMp4File = await readMp4File(path);
     return movie === undefined
-      ? { success: false, reason: "The delivery has no MP4 movie box" }
+      ? unreadable(streamIndex, "The delivery has no MP4 movie box")
       : presentation(movie, streamIndex);
   } catch (error) {
-    return {
-      success: false,
-      reason:
-        "The delivery's MP4 audio timing could not be read: " +
-        (error instanceof Error ? error.message : String(error)),
-    };
+    return unreadable(streamIndex, "The delivery's MP4 audio timing could not be read: " +
+      (error instanceof Error ? error.message : String(error)));
   }
 }
 
@@ -52,7 +51,7 @@ export async function readDeliveryAudioTrack(
 function presentation(
   movie: Buffer,
   streamIndex: number,
-): IDeliveryAudioTrack {
+): IAutoMovieResult<IDeliveryAudioTiming, IAutoMovieDeliveryDecodeError, null> {
   const root: IMp4Box = {
     type: "moov",
     start: 0,
@@ -67,9 +66,9 @@ function presentation(
     root.end,
   ).filter((box: IMp4Box): boolean => box.type === "trak")[streamIndex];
   if (track === undefined)
-    return { success: false, reason: "The audio track is not listed" };
+    return unreadable(streamIndex, "The audio track is not listed");
   if (readMp4TrackHandler(movie, track) !== "soun")
-    return { success: false, reason: "The selected track is not audio" };
+    return unreadable(streamIndex, "The selected track is not audio");
   const media: IMp4Box = readMp4OnlyChild(movie, track, "mdia");
   const mediaClock: bigint = BigInt(
     readMp4TrackClock(movie, readMp4OnlyChild(movie, media, "mdhd")).timescale,
@@ -93,10 +92,7 @@ function presentation(
   const list: IMp4Edit[] = readMp4TrackEdits(movie, track);
   if (list.length !== 0) {
     if (list.length !== 1)
-      return {
-        success: false,
-        reason: "The audio track has other than one edit",
-      };
+      return unreadable(streamIndex, "The audio track has other than one edit");
     const edit: IMp4Edit = list[0]!;
     const segment: bigint = edit.segmentDuration;
     skipped = edit.mediaTime;
@@ -106,10 +102,7 @@ function presentation(
       edit.mediaRateInteger !== 1 ||
       edit.mediaRateFraction !== 0
     )
-      return {
-        success: false,
-        reason: "The audio edit is empty, unbounded or not at unit rate",
-      };
+      return unreadable(streamIndex, "The audio edit is empty, unbounded or not at unit rate");
     // The segment is quantized to the movie clock. Within one movie tick of
     // the media end it is that end rounded; only a shorter edit trims.
     if ((mediaEnd - skipped) * movieClock - segment * mediaClock >= mediaClock)
@@ -122,13 +115,24 @@ function presentation(
     duration > BigInt(Number.MAX_SAFE_INTEGER) ||
     mediaClock > BigInt(Number.MAX_SAFE_INTEGER)
   )
-    return {
-      success: false,
-      reason: "The audio track presents no safe positive duration",
-    };
+    return unreadable(streamIndex, "The audio track presents no safe positive duration");
   return {
     success: true,
-    timescale: Number(mediaClock),
-    duration: Number(duration),
+    value: { timescale: Number(mediaClock), duration: Number(duration) },
+  };
+}
+
+/** Report container timing that cannot be attributed to the selected track. */
+function unreadable(streamIndex: number, reason: string): IAutoMovieResult<IDeliveryAudioTiming, IAutoMovieDeliveryDecodeError, null> {
+  return {
+    success: false,
+    value: null,
+    errors: [{
+      domain: "inspection", kind: "delivery-decode", severity: "error",
+      path: `streams[${streamIndex}]`, value: streamIndex,
+      expected: "A selected MP4 audio track with a positive presented duration",
+      reason,
+      fix: "Select the intended audio stream or regenerate the delivery with complete audio timing",
+    }],
   };
 }

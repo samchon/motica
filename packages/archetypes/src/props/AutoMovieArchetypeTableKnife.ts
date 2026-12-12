@@ -14,14 +14,13 @@ export namespace AutoMovieArchetypeTableKnife {
    *   and an Eichenlaub or Robert Welch model. ID defaults to `tool`.
    * @param seed Numeric seed for the omitted model and grip diameter. The
    *   default is Eichenlaub at 0.225 metres long with a 0.0095 metre grip.
-   * @returns The knife with `grip` facing `-Z` and edge `face` facing `+Z`.
-   * @throws {AutoMovieArchetypeRefusal} If the model or grip diameter is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeTableKnife.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTableKnife.Affordance,
     AutoMovieArchetypeTableKnife.Dimension
   > {

@@ -9,6 +9,7 @@ import { VESSEL_GRIP } from "./VESSEL_GRIP";
 import { VESSEL_HANDLE } from "./VESSEL_HANDLE";
 import { VESSEL_WALL } from "./VESSEL_WALL";
 import { cookingPotVesselConstruction } from "./cookingPotVesselConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -26,7 +27,7 @@ const SAUCEPAN = { radius: 0.085, height: 0.1 };
 const STOCKPOT = { radius: 4.5 * AutoMovieArchetypeUnits.INCH, height: 6 * AutoMovieArchetypeUnits.INCH };
 
 test("runs a saucepan's long handle out from its wall below the rim", (): void => {
-  const pan = cookingPotVesselConstruction("saucepan", {}, 1);
+  const pan = requireArchetypeFixture(cookingPotVesselConstruction("saucepan", {}, 1));
   const x = archetypeExtent(pan, "x", ["handle"]);
   close(x.low, SAUCEPAN.radius, "root");
   close(x.high, SAUCEPAN.radius + VESSEL_HANDLE, "end");
@@ -39,7 +40,7 @@ test("runs a saucepan's long handle out from its wall below the rim", (): void =
 });
 
 test("hangs a stockpot's two hook handles 3 cm off opposite walls, each braced by two arms to the wall", (): void => {
-  const pot = cookingPotVesselConstruction("stockpot", {}, 1);
+  const pot = requireArchetypeFixture(cookingPotVesselConstruction("stockpot", {}, 1));
   const y: number = STOCKPOT.height - VESSEL_GRIP;
   for (const [id, sign] of [
     ["leftHandle", 1],

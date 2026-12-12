@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  AutoMovieHumanSide,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
@@ -8,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { motionHumanBody } from "../../test/human/motionHumanBody";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { prepareStandPosture } from "../../locomotion/prepareStandPosture";
 import { prepareHumanArmCarriage } from "./prepareHumanArmCarriage";
 import { prepareHumanArmSwingClearance } from "./prepareHumanArmSwingClearance";
@@ -46,31 +48,33 @@ function createCountedBody(source: IAutoMovieMotionHumanBody): ICountedBody {
 }
 
 describe("prepareHumanArmSwingClearance", () => {
-  test("reuses per-body stance baseline across preparations and invalidates on rig replacement", () => {
+  test("shares the standing pose across caps only inside one arm preparation", (): void => {
     const base: IAutoMovieMotionHumanBody = motionHumanBody("m-average");
     const { body, counts }: ICountedBody = createCountedBody(base);
 
-    prepareHumanArmSwingClearance(body, ["left", "right"]);
+    const bind: ReturnType<typeof prepareHumanArmSwingClearance> = prepareHumanArmSwingClearance(body);
+    assert.equal(counts.resolveMap, 0);
+    const prepared: ReturnType<typeof bind> = bind(["left", "right"]);
+    prepared();
     const firstResolveMaps: number = counts.resolveMap;
     assert.ok(firstResolveMaps > 0);
 
-    // Repeated preparation on the same unmodified body reuses the cached baseline.
-    prepareHumanArmSwingClearance(body, ["left", "right"]);
+    prepared(30, ["right", "left"]);
     assert.equal(counts.resolveMap, firstResolveMaps);
-
-    // Replacing a guarded method invalidates the cache.
-    const origResolveMap = body.poseResolution.resolveMap;
-    body.poseResolution.resolveMap = (
-      pose: IAutoMoviePose,
-    ): IAutoMovieResolvedBones => origResolveMap(pose);
-    prepareHumanArmSwingClearance(body, ["left", "right"]);
-    assert.ok(counts.resolveMap > firstResolveMaps);
+    prepareHumanArmSwingClearance(body)(["left", "right"]);
+    assert.equal(counts.resolveMap, 2 * firstResolveMaps);
+    const replacement: ICountedBody = createCountedBody(base);
+    prepareHumanArmSwingClearance(replacement.body)(["left", "right"]);
+    assert.equal(replacement.counts.resolveMap, firstResolveMaps);
+    assert.equal(counts.resolveMap, 2 * firstResolveMaps);
   });
 
   test("skips preparePose and reuses posed bones on clear postures while preserving -0 and tangled clearance", () => {
     const base: IAutoMovieMotionHumanBody = motionHumanBody("m-average");
     const { body, counts }: ICountedBody = createCountedBody(base);
-    const cleared = prepareHumanArmSwingClearance(body, ["left", "right"]);
+    const bind: ReturnType<typeof prepareHumanArmSwingClearance> = prepareHumanArmSwingClearance(body);
+    const prepared: ReturnType<typeof bind> = bind(["left", "right"]);
+    const cleared: ReturnType<typeof prepared> = prepared();
     const stand: IAutoMovieMotionHumanPosture = prepareStandPosture(body)(
       { x: 0, y: 0, z: 0 },
       0,
@@ -78,7 +82,7 @@ describe("prepareHumanArmSwingClearance", () => {
 
     counts.resolveMap = 0;
     counts.preparePose = 0;
-    const clearResult: IAutoMovieMotionHumanPosture = cleared.write(stand);
+    const clearResult: IAutoMovieMotionHumanPosture = requireMotionValue(cleared.write(stand));
     // Clear standing pose runs zero preparePose calls and reuses bones across both arms.
     assert.equal(counts.preparePose, 0);
     assert.equal(counts.resolveMap, 1);
@@ -101,9 +105,9 @@ describe("prepareHumanArmSwingClearance", () => {
       },
     };
     const posZeroResult: IAutoMovieMotionHumanPosture =
-      cleared.write(posZeroPosture);
+      requireMotionValue(cleared.write(posZeroPosture));
     const negZeroResult: IAutoMovieMotionHumanPosture =
-      cleared.write(negZeroPosture);
+      requireMotionValue(cleared.write(negZeroPosture));
     assert.ok(
       Object.is(
         negZeroResult.joints.leftUpperArm![0],
@@ -128,16 +132,46 @@ describe("prepareHumanArmSwingClearance", () => {
       },
     };
     counts.preparePose = 0;
-    const lifted: IAutoMovieMotionHumanPosture = cleared.write(tangledPosture);
+    const lifted: IAutoMovieMotionHumanPosture = requireMotionValue(cleared.write(tangledPosture));
     assert.ok(counts.preparePose > 0);
     assert.ok(lifted.joints.leftUpperArm![1] > tangledPosture.joints.leftUpperArm![1]);
 
+    const blocked: ReturnType<typeof cleared.write> = prepared(0, ["left"]).write(
+      tangledPosture, undefined, undefined, undefined, undefined, undefined, 1.25,
+    );
+    assert.equal(blocked.success, false);
+    assert.equal(blocked.value, null);
+    assert.equal(blocked.errors[0]!.axis, "clearance.armSwing");
+    assert.equal(blocked.errors[0]!.kind, "reach");
+    assert.match(blocked.errors[0]!.reason, /1\.250 s/);
+
+    const checked: ReturnType<ReturnType<typeof prepareHumanArmCarriage>> = prepareHumanArmCarriage(
+      body,
+      ["left"],
+      undefined,
+      {
+        value: 0,
+        use: {
+          key: "clearance.armSwing",
+          unit: "degrees",
+          value: 0,
+          source: { type: "provisional", missing: "the largest permitted swing" },
+          overridden: true,
+        },
+      },
+      (t: number): number => 3 + t / 2,
+    )([1.25], (): IAutoMovieMotionHumanPosture => tangledPosture);
+    assert.equal(checked.success, false);
+    assert.equal(checked.value, null);
+    assert.equal(checked.errors[0]!.axis, "clearance.armSwing");
+    assert.equal(checked.errors[0]!.location?.filmTime, 3.625);
+
     // prepareHumanArmCarriage finds the exact same added abduction over multiple phases.
-    const carriage = prepareHumanArmCarriage(body, ["left", "right"])(
+    const carriage: Record<AutoMovieHumanSide, number> = requireMotionValue(prepareHumanArmCarriage(body, ["left", "right"])(
       [0, 0.5],
       (t: number): IAutoMovieMotionHumanPosture =>
         t === 0 ? stand : tangledPosture,
-    );
+    ));
     assert.ok(
       Object.is(
         carriage.left,

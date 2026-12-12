@@ -1,7 +1,7 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainAlong } from "../../motion/IAutoMovieEngineMotionChainAlong";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { IChainLinkOffsets as IPrepareChainAlongChainLinkOffsets } from "../chain-wave/prepare-chain-along/IChainLinkOffsets";
 import { prepareChainAlong } from "../chain-wave/prepareChainAlong";
 import { refuseKernel } from "../motion-validation/refuseKernel";
@@ -12,8 +12,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function chainAlongCurve(
   props: IAutoMovieEngineMotionChainAlong.IProps,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionChainAlong.ILaid>
-  | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainAlong.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieEngineMotionChainAlong.ILaid, never>
+  | IKernelRefusal<IAutoMovieEngineMotionChainAlong.RefusalKind> {
   const { links, path, head, twist } = props;
   if (links.length === 0)
     return refuseKernel("links", "links", 0, "Give at least one link.", {

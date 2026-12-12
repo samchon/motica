@@ -1,6 +1,9 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -19,12 +22,8 @@ import { request } from "./prepare-staged-blade-action/request";
 export function prepareStagedBladeAction<Kind extends StageKind>(
   context: IAutoMovieMotionHumanActionContext<NoInfer<StageParameters<Kind>>>,
   kind: Kind,
-): IAutoMovieMotionHumanPrepared {
-  return AutoMovieMotionHumanAuthoring.prepare(
-    context,
-    AutoMovieMotionHumanWeapon.stageBlade(
-      context,
-      request[kind](context.params),
-    ),
-  );
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const staging: ReturnType<typeof AutoMovieMotionHumanWeapon.stageBlade> = AutoMovieMotionHumanWeapon.stageBlade(context, request[kind](context.params));
+  if (!staging.success) return staging;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, staging.value), staging);
 }

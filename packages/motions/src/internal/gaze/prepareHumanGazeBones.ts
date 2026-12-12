@@ -29,7 +29,7 @@ export function prepareHumanGazeBones(
   posture: IAutoMovieMotionHumanPosture,
   joints?: IAutoMovieMotionHumanPosture["joints"],
 ) => IAutoMovieResolvedBones {
-  const read: IAutoMovieSkeletonPoseResolution.ITupleReader =
+  const read: ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> =
     body.poseResolution.prepareTuples(GAZE_BONE_NAMES[mode]);
   const skeleton: string = body.skeleton.id;
   return (

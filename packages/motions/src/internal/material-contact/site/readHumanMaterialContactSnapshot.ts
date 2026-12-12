@@ -25,6 +25,7 @@ export function readHumanMaterialContactSnapshot(
   return {
     frame: sample?.frame ?? reader.frame(t),
     posed: sample?.posed,
+    ...(sample?.diagnostics === undefined ? {} : { diagnostics: sample.diagnostics }),
     placed,
   };
 }

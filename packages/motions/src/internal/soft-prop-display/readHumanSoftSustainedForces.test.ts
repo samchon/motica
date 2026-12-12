@@ -51,7 +51,7 @@ describe("readHumanSoftSustainedForces", async () => {
   };
   const { state } = await standingPerformanceState([rigid, cloth]);
   const clothState = state.props.find(({ prop }) => prop.subject === "cloth")!;
-  clothState.soft = {
+  clothState.soft = { success: true, value: {
     dt: 0.5,
     steps: [new Float64Array(9), new Float64Array(9)],
     hands: [
@@ -62,7 +62,7 @@ describe("readHumanSoftSustainedForces", async () => {
       [{ x: 0, y: -12, z: 0 }, { x: 0, y: -8, z: 0 }],
       [{ x: 0, y: -14, z: 0 }, { x: 0, y: -6, z: 0 }],
     ],
-  };
+  } };
   // Include a duplicate grip on the already-anchored left hand, a bone-attached grip (skipped),
   // and a distinct right-hand grip window.
   clothState.grips = [

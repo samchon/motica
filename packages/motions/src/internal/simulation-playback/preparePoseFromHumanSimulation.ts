@@ -1,5 +1,4 @@
 import type {
-  IAutoMovieMotionHumanSimulation,
   IAutoMoviePhysicalSegment,
   IAutoMoviePose,
 } from "@automovie/interface";
@@ -12,12 +11,18 @@ export function preparePoseFromHumanSimulation(
   reading: IHumanSimulationReading,
   { subject, profile, read, frame }: IHumanSimulatedPerformer,
 ): (t: number, kinematic: IAutoMoviePose) => IAutoMoviePose {
-  const cache: IAutoMovieMotionHumanSimulation["simulation"]["cache"] =
-    reading.record.simulation.cache;
+  const { record, start, owned: owner } = reading;
+  if (record === null || owner === undefined) {
+    // A prefix publishes actual segment frames only. It has no ownership
+    // ledger and is never installed as a completed simulation.
+    const segments: readonly boolean[] = profile.segments.map(() => true);
+    return (t: number, kinematic: IAutoMoviePose): IAutoMoviePose =>
+      read(kinematic, frame(t - start), segments);
+  }
+  const cache = record.simulation.cache;
   const ownership = profile.segments.map(
-    ({ bone }: IAutoMoviePhysicalSegment) => reading.owned(subject, bone),
+    ({ bone }: IAutoMoviePhysicalSegment) => owner(subject, bone),
   );
-  const start: number = reading.record.window.start;
   return (t: number, kinematic: IAutoMoviePose): IAutoMoviePose => {
     const time: number = Math.min(cache.end, Math.max(0, t - start));
     const owned: readonly boolean[] = ownership.map(

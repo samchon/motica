@@ -5,23 +5,27 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
-  IAutoMovieModelPart,
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSecondaryChain,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IQuadrupedWorldPosePose } from "../quadruped-placement/IQuadrupedWorldPosePose";
 import type { IQuadrupedWorldPosePrepared } from "../quadruped-placement/IQuadrupedWorldPosePrepared";
 import { QuadrupedWorldPose } from "../quadruped-placement/QuadrupedWorldPose";
 import { ofQuadrupedCarriage } from "../quadruped-placement/ofQuadrupedCarriage";
+import type { IQuadrupedTailBar } from "./IQuadrupedTailBar";
 import { QUADRUPED_SKELETON_INDEX } from "./QUADRUPED_SKELETON_INDEX";
 import { QUADRUPED_TAIL_DAMPING } from "./QUADRUPED_TAIL_DAMPING";
-import type { QuadrupedTailFollow as Follow } from "./QuadrupedTailFollow";
+import type { IQuadrupedTailFollow } from "./IQuadrupedTailFollow";
+import { readQuadrupedTailBars } from "./readQuadrupedTailBars";
 
 /**
  * Prepare a ride's tail to follow through: the tail swings about its dock
@@ -29,85 +33,63 @@ import type { QuadrupedTailFollow as Follow } from "./QuadrupedTailFollow";
  * outward in a turn and under the trunk's bob and the pelvis's turn, instead
  * of riding rigidly with the hindquarters.
  *
- * The tail is one segment from its dock to its far end in the neutral model,
- * hung from the hindquarters' displayed frame and driven by that frame's
- * acceleration (`AutoMovieEngineMotionSecondary`). Its natural frequency is a
- * uniform rod hanging from one end, `ω = sqrt(3 g / 2 L)` for its length `L`,
- * and its damping ratio is `DAMPING`. A plane through the dock, its normal
- * toward the hindquarters' rear, stands for the buttocks and the hind legs:
- * the tail never swings forward of the dock's vertical.
+ * The tail is its caudal bars from the dock out in the neutral model, one
+ * chain hung from the hindquarters' displayed frame and driven by that frame's
+ * acceleration (`AutoMovieEngineMotionSecondary`). Each bar swings as its own
+ * stretch of a uniform rod hung from the dock: between `a` and `b` metres from
+ * the dock, `ω² = g ((a + b) / 2) / ((b³ - a³) / 3 (b - a))`, which is
+ * `3 g / 2 L` for a whole tail of length `L`, so the bars farther out answer
+ * more slowly and the tail curves from the dock to its far end. Every bar's
+ * damping ratio is `DAMPING`. A plane through the dock, its normal toward the
+ * hindquarters' rear, stands for the buttocks and the hind legs: no bar's far
+ * end swings forward of the dock's vertical.
  * @param animal The source animal in its neutral pose.
  * @param species The animal's species, which names its carriers.
  * @param quarters The hindquarters' displayed world frame at a second,
  * as the motion carrying the neutral model's points to the world.
  * @param duration The ride's last second.
  * @returns The posed model with its tail swung at a second, or none for an
- * animal without a tail bar or a ride without duration.
+ * animal without its caudal bars or a ride without duration.
  */
 export function followQuadrupedTail<Id extends string, D extends string>(
   animal: AutoMovieArchetype<Id, D>,
   species: AutoMovieArchetypeQuadruped.ISpecies,
-  quarters: (t: number) => IAutoMovieTransform,
+  quarters: (t: number) => IAutoMovieResult<IAutoMovieTransform, IAutoMovieArchetypeError, null>,
   duration: number,
-): Follow<Id, D> | undefined {
-  const bar: IAutoMovieModelPart | undefined = animal.parts.find(
-    (part: IAutoMovieModelPart): boolean => part.id === "tail",
+): IAutoMovieResult<IQuadrupedTailFollow<Id, D> | undefined, IAutoMovieArchetypeError, IQuadrupedTailFollow<Id, D> | null> {
+  const bars: IQuadrupedTailBar[] | undefined = readQuadrupedTailBars(
+    animal.parts,
+  )?.(animal.parts);
+  if (bars === undefined || duration <= 0) return { success: true, value: undefined };
+  const dock: IAutoMovieVector3 = bars[0]!.base;
+  let reach: number = 0;
+  const joints: IAutoMovieSecondaryChain.IJoint[] = bars.map(
+    (bar: IQuadrupedTailBar): IAutoMovieSecondaryChain.IJoint => {
+      const a: number = reach;
+      const b: number = (reach += AutoMovieEngineVector3.distance(bar.base, bar.tip));
+      return {
+        tip: bar.tip,
+        frequency:
+          Math.sqrt(
+            (AutoMovieEngineGravity.STANDARD * ((a + b) / 2) * 3 * (b - a)) /
+              (b ** 3 - a ** 3),
+          ) /
+          (2 * Math.PI),
+        damping: QUADRUPED_TAIL_DAMPING,
+        gravity: 0,
+        radius: 0,
+      };
+    },
   );
-  const hips: IAutoMovieModelPart | undefined = animal.parts.find(
-    (part: IAutoMovieModelPart): boolean => part.id === "hindquarters",
-  );
-  const geometry: IAutoMovieModelPart["geometry"] | undefined = bar?.geometry;
-  if (
-    bar?.transform === undefined ||
-    bar.transform === null ||
-    hips?.transform === undefined ||
-    hips.transform === null ||
-    geometry?.type !== "primitive" ||
-    (geometry.shape.type !== "capsule" && geometry.shape.type !== "cylinder")
-  )
-    return undefined;
-  const half: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-    bar.transform.rotation,
-    { x: 0, y: geometry.shape.height / 2, z: 0 },
-  );
-  const top: IAutoMovieVector3 = AutoMovieEngineVector3.add(
-    bar.transform.translation,
-    half,
-  );
-  const bottom: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    bar.transform.translation,
-    half,
-  );
-  // The dock is the end nearer the hindquarters it hangs from.
-  const near: boolean =
-    AutoMovieEngineVector3.distance(top, hips.transform.translation) <
-    AutoMovieEngineVector3.distance(bottom, hips.transform.translation);
-  const dock: IAutoMovieVector3 = near ? top : bottom;
-  const tip: IAutoMovieVector3 = near ? bottom : top;
-  const prepared:
-    | IAutoMovieSecondaryChain.ISuccess
-    | IAutoMovieSecondaryChain.IFailure =
-    AutoMovieEngineMotionSecondary.prepare({
+  const prepared: AutoMovieEngineMotionSecondary.IObservedResult<IAutoMovieArchetypeError> =
+    AutoMovieEngineMotionSecondary.prepareObserved({
       root: dock,
-      joints: [
-        {
-          tip,
-          frequency:
-            Math.sqrt(
-              (3 * AutoMovieEngineGravity.STANDARD) /
-                (2 * AutoMovieEngineVector3.distance(dock, tip)),
-            ) /
-            (2 * Math.PI),
-          damping: QUADRUPED_TAIL_DAMPING,
-          gravity: 0,
-          radius: 0,
-        },
-      ],
-      anchor: quarters,
+      joints,
+      observeAnchor: quarters,
       colliders: (
-        t: number,
+        _t: number,
+        at: IAutoMovieTransform,
       ): readonly IAutoMovieSecondaryChain.ICollider[] => {
-        const at: IAutoMovieTransform = quarters(t);
         return [
           {
             type: "plane",
@@ -122,37 +104,63 @@ export function followQuadrupedTail<Id extends string, D extends string>(
       start: 0,
       end: duration,
     });
-  // A ride without duration has no motion for its tail to follow.
-  if (!prepared.success) return undefined;
-  const chain: IAutoMovieSecondaryChain.IPrepared = prepared.value;
+  const warnings: IAutoMovieArchetypeError[] = (prepared.warnings ?? []).filter(
+    (finding): finding is IAutoMovieArchetypeError => finding.domain === "archetype",
+  );
+  const errors: IAutoMovieArchetypeError[] = [];
+  if (!prepared.success)
+    for (const finding of prepared.errors) {
+      if (finding.domain !== "archetype") throw new Error(finding.reason, { cause: finding });
+      errors.push(finding);
+    }
+  if (prepared.value === null) return { success: false, value: null, errors, warnings };
+  const chain: AutoMovieEngineMotionSecondary.IObservedPrepared = prepared.value;
   const pose: IQuadrupedWorldPosePrepared<Id, D> = QuadrupedWorldPose(
     animal,
     ofQuadrupedCarriage(animal, species),
   );
-  return (
+  const value: IQuadrupedTailFollow<Id, D> = { end: chain.end, sample };
+  return prepared.success
+    ? { success: true, value, warnings }
+    : { success: false, value, errors, warnings };
+
+  function sample(
     model: AutoMovieArchetype<Id, D>,
     at: IAutoMovieTransform,
     t: number,
-  ): AutoMovieArchetype<Id, D> => {
-    const swing: IAutoMovieQuaternion =
-      chain.sample(t).segments[0]!.swing;
+    anchor: IAutoMovieTransform,
+  ): AutoMovieArchetype<Id, D> {
+    const segments: IAutoMovieSecondaryChain.ISegment[] = chain.sample(t, anchor).segments;
     const current: IQuadrupedWorldPosePose = pose.read(model, at);
-    const parent: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
+    const local: (IAutoMovieQuaternion | undefined)[] = [...current.local];
+    // The unswung world rotation of the bar each caudal bar hangs from, and that bar's swing.
+    let carried: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
       current.root.rotation,
       current.local[QUADRUPED_SKELETON_INDEX.hindquarters]!,
     );
-    const local: (IAutoMovieQuaternion | undefined)[] = [...current.local];
-    // The world swing, taken into the hindquarters' frame, turns the tail about its own joint at the dock.
-    local[QUADRUPED_SKELETON_INDEX.tail] = AutoMovieEngineQuaternion.multiply(
-      AutoMovieEngineQuaternion.multiply(
-        AutoMovieEngineQuaternion.multiply(
-          AutoMovieEngineQuaternion.inverse(parent),
-          swing,
-        ),
-        parent,
-      ),
-      current.local[QUADRUPED_SKELETON_INDEX.tail]!,
+    let above: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
+    AutoMovieArchetypeQuadrupedBody.TAIL.forEach(
+      (bone: AutoMovieArchetypeQuadrupedBody.Bone, k: number): void => {
+        const index: number = QUADRUPED_SKELETON_INDEX[bone];
+        const swing: IAutoMovieQuaternion = segments[k]!.swing;
+        // The bar's world swing past the one above it, taken into that bar's carried frame, turns it about its own joint.
+        local[index] = AutoMovieEngineQuaternion.multiply(
+          AutoMovieEngineQuaternion.multiply(
+            AutoMovieEngineQuaternion.multiply(
+              AutoMovieEngineQuaternion.inverse(carried),
+              AutoMovieEngineQuaternion.multiply(
+                AutoMovieEngineQuaternion.inverse(above),
+                swing,
+              ),
+            ),
+            carried,
+          ),
+          current.local[index]!,
+        );
+        carried = AutoMovieEngineQuaternion.multiply(carried, current.local[index]!);
+        above = swing;
+      },
     );
     return pose.emit({ root: current.root, local }, at);
-  };
+  }
 }

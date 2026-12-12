@@ -19,6 +19,7 @@ import type {
 import type {
   HumanHandFrameWorldBone as WorldBone,
 } from "./HumanHandFrameWorldBone";
+import { humanDigitForward } from "./humanDigitForward";
 import { humanHandFrameRegion as region } from "./humanHandFrameRegion";
 import {
   prepareHumanHandFrameBones as requiredBones,
@@ -71,7 +72,7 @@ export function prepareReadHumanHandFrame(
     );
   const palm: IAutoMovieHumanoidSurfaces.IFrame =
     body.surfaces.sockets[side === "left" ? "palmLeft" : "palmRight"];
-  const forward = prepareTurn(palm.normal);
+  const forward = prepareTurn(humanDigitForward(palm, surface));
   return {
     requiredBones: () => requiredBones(hand, bone),
     read: (bones: Bones): IAutoMovieMotionHumanHand.IFrame => ({

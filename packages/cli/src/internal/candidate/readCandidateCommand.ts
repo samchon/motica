@@ -12,8 +12,8 @@ import type { ICandidateCommand } from "./ICandidateCommand";
  * @param args The arguments after the script name.
  * @param now The current ISO 8601 UTC instant.
  * @returns The parsed command.
- * @throws For unknown options, missing or repeated values or invalid
- * arguments.
+ * @throws For a missing or unknown operation, unknown options, missing or
+ * repeated values or invalid arguments, each followed by the usage.
  */
 export function readCandidateCommand(
   args: readonly string[],
@@ -108,7 +108,11 @@ export function readCandidateCommand(
       change: { type: "complete", at: values.at },
     };
   }
-  return refuse(`Unknown command: ${name ?? "(none)"}`);
+  return refuse(
+    name === undefined
+      ? "candidate needs one of open, present, request, complete or rate."
+      : `Unknown command: ${name}`,
+  );
 }
 
 const USAGE: string = [

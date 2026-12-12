@@ -31,6 +31,8 @@ export interface IAutoMovieSequence {
   /**
    * Finite positive nominal playback frame rate; a render spec's
    * `frameFormat.fps` governs the frames actually rendered.
+   *
+   * @exclusiveMinimum 0
    */
   fps: number;
 }

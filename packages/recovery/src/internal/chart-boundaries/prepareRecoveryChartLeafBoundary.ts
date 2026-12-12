@@ -3,7 +3,11 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieRecoveryChartLeafControls,
   IAutoMovieRecoveryChartLeafFit,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Prepare fixed outer-collar coefficients from the declared fitted boundary
@@ -12,7 +16,15 @@ import type {
 export function prepareRecoveryChartLeafBoundary(
   input: IAutoMovieRecoveryChartLeafFit.IInput,
   registry: IAutoMovieRecoveryChartLeafControls.IResult,
-): (Readonly<AutoMovieVector3Tuple> | null)[] {
+): IAutoMovieResult<(Readonly<AutoMovieVector3Tuple> | null)[], IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "An outer collar whose coefficient authorities agree at shared edges and corners.",
+      reason,
+      "Use consistent boundary coefficients and partition knots at their original authorities.",
+    );
+  }
   const controls: (Readonly<AutoMovieVector3Tuple> | null)[] = new Array(
       registry.controls,
     ).fill(null),
@@ -27,7 +39,8 @@ export function prepareRecoveryChartLeafBoundary(
         (end: number, i: number): boolean => i > 0 && edge.start < end,
       ) - 1;
     if (span < 0 || edge.end > knots[span + 1]!)
-      throw new Error(
+      return refuse(
+        `$input.knots[${side}]`, { start: edge.start, end: edge.end, span },
         "An outer collar edge crosses its canonical boundary cubic",
       );
     const start: number =
@@ -70,7 +83,8 @@ export function prepareRecoveryChartLeafBoundary(
           (uv[1] === 0 || uv[1] === 1) &&
           old.some((x: number, axis: number): boolean => x !== canonical[axis])
         )
-          throw new Error(
+          return refuse(
+            `$input.curves[${side}]`, { uv, previous: old, canonical },
             "Authoritative chart curves disagree at a shared corner",
           );
         point = old ?? canonical;
@@ -82,9 +96,9 @@ export function prepareRecoveryChartLeafBoundary(
         old &&
         old.some((x: number, axis: number): boolean => x !== point[axis])
       )
-        throw new Error("A fixed collar coefficient has conflicting owners");
+        return refuse(`$input.curves[${side}]`, { control: id, previous: old, current: point }, "A fixed collar coefficient has conflicting owners");
       controls[id] = point;
     }
   }
-  return controls;
+  return { success: true, value: controls };
 }

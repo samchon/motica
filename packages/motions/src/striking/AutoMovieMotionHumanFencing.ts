@@ -1,8 +1,11 @@
+import { withContactWarnings } from "../internal/partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionHumanSwordGuard,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../authoring/AutoMovieMotionHumanAuthoring";
@@ -30,20 +33,14 @@ export namespace AutoMovieMotionHumanFencing {
    *
    * @param context The occurrence holding the blade, the guard and its seconds.
    * @returns The prepared guard.
-   * @throws {AutoMovieMotionHumanRefusal} As the staged guard refuses a
+   * @throws {Error} As the staged guard refuses a
    *   negative duration or an unreachable guard.
    * @mechanics delegated
    */
   export function guard(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordGuard.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
-    return AutoMovieMotionHumanAuthoring.prepare(
-      context,
-      AutoMovieMotionHumanWeapon.stageBlade(context, {
-        type: "guard",
-        params: context.params,
-      }),
-    );
+  ): ReturnType<typeof stage> {
+    return stage(context, { type: "guard", params: context.params });
   }
 
   /**
@@ -61,20 +58,14 @@ export namespace AutoMovieMotionHumanFencing {
    *
    * @param context The occurrence holding the blade, and the cut.
    * @returns The prepared cut.
-   * @throws {AutoMovieMotionHumanRefusal} As the staged cut refuses its target
+   * @throws {Error} As the staged cut refuses its target
    *   or feint share.
    * @mechanics delegated
    */
   export function cut(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.ICut>,
-  ): IAutoMovieMotionHumanPrepared {
-    return AutoMovieMotionHumanAuthoring.prepare(
-      context,
-      AutoMovieMotionHumanWeapon.stageBlade(context, {
-        type: "cut",
-        params: context.params,
-      }),
-    );
+  ): ReturnType<typeof stage> {
+    return stage(context, { type: "cut", params: context.params });
   }
 
   /**
@@ -89,19 +80,23 @@ export namespace AutoMovieMotionHumanFencing {
    *
    * @param context The occurrence holding the blade, and the thrust.
    * @returns The prepared thrust.
-   * @throws {AutoMovieMotionHumanRefusal} As the staged thrust refuses its
+   * @throws {Error} As the staged thrust refuses its
    *   target or feint share.
    * @mechanics delegated
    */
   export function thrust(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
-  ): IAutoMovieMotionHumanPrepared {
-    return AutoMovieMotionHumanAuthoring.prepare(
-      context,
-      AutoMovieMotionHumanWeapon.stageBlade(context, {
-        type: "riposte",
-        params: context.params,
-      }),
-    );
+  ): ReturnType<typeof stage> {
+    return stage(context, { type: "riposte", params: context.params });
   }
+}
+
+/** Assemble the fencing beat from the staged blade command's admitted value. */
+function stage(
+  context: IAutoMovieMotionHumanActionContext,
+  blade: AutoMovieMotionHumanWeapon.StagedBlade,
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const staging: ReturnType<typeof AutoMovieMotionHumanWeapon.stageBlade> = AutoMovieMotionHumanWeapon.stageBlade(context, blade);
+  if (!staging.success) return staging;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, staging.value), staging);
 }

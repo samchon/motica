@@ -18,6 +18,7 @@ import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHuma
 import { AutoMovieMotionHumanStandingTransitions } from "../../everyday/AutoMovieMotionHumanStandingTransitions";
 import { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
+import { requireArchetypeFixture } from "../../internal/object-affordances/requireArchetypeFixture";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
@@ -73,7 +74,7 @@ export function householdWorkCases(
     });
   const resting: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
     "resting",
-    AutoMovieArchetypeCraftTool.create({ kind: "knittingNeedle" }),
+    requireArchetypeFixture(AutoMovieArchetypeCraftTool.create({ kind: "knittingNeedle" })),
     { at: left, yaw: 0 },
   );
   const brick: IAutoMovieMotionHumanProp = slim(
@@ -92,7 +93,13 @@ export function householdWorkCases(
   const rows: IWorkRow[] = [
     {
       row: "infant",
-      props: [AutoMovieMotionHumanObject.prop("infant", AutoMovieArchetypeInfant.create(), { at: right, yaw: 0 })],
+      props: [
+        AutoMovieMotionHumanObject.prop(
+          "infant",
+          requireArchetypeFixture(AutoMovieArchetypeInfant.create()),
+          { at: right, yaw: 0 },
+        ),
+      ],
       chain: (c) =>
         take(stand(c), "infant", "seat", "right").play({
           name: "holdInfant",
@@ -102,7 +109,13 @@ export function householdWorkCases(
     },
     {
       row: "paint",
-      props: [AutoMovieMotionHumanObject.prop("tool", AutoMovieArchetypeCraftTool.create({ kind: "paintbrush" }), { at: right, yaw: 0 })],
+      props: [
+        AutoMovieMotionHumanObject.prop(
+          "tool",
+          requireArchetypeFixture(AutoMovieArchetypeCraftTool.create({ kind: "paintbrush" })),
+          { at: right, yaw: 0 },
+        ),
+      ],
       chain: (c) =>
         take(stand(c), "tool", "grip", "right").play({
           name: "paintStroke",
@@ -211,7 +224,11 @@ export function householdWorkCases(
       row: "knit",
       props: [
         resting,
-        AutoMovieMotionHumanObject.prop("tool", AutoMovieArchetypeCraftTool.create({ kind: "knittingNeedle" }), { at: right, yaw: 0 }),
+        AutoMovieMotionHumanObject.prop(
+          "tool",
+          requireArchetypeFixture(AutoMovieArchetypeCraftTool.create({ kind: "knittingNeedle" })),
+          { at: right, yaw: 0 },
+        ),
       ],
       chain: (c) =>
         take(take(stand(c), "resting", "grip", "left"), "tool", "grip", "right").play({

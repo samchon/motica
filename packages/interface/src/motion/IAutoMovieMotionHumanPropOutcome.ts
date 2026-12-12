@@ -116,6 +116,8 @@ export namespace IAutoMovieMotionHumanPropOutcome {
      * Finite nonnegative duration available after the original launch, seconds;
      * legs validates it and returns no continuations when the first hit reaches
      * or exceeds it.
+     *
+     * @minimum 0
      */
     horizon: number;
     /**

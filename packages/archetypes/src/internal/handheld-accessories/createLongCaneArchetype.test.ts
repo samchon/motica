@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createLongCaneArchetype } from "./createLongCaneArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
 describe("createLongCaneArchetype", (): void => {
   test("holds the cane at the middle of the handle that tops its drawn length", (): void => {
     for (const length of [36 * INCH, 48 * INCH, 60 * INCH]) {
-      const cane = createLongCaneArchetype({ length }, 2);
+      const cane = requireArchetypeFixture(createLongCaneArchetype({ length }, 2));
       const y = archetypeExtent(cane, "y");
       assert.ok(Math.abs(y.low) <= 1e-12 && Math.abs(y.high - length) <= 1e-12);
       const handle = archetypeExtent(cane, "y", ["handle"]);
@@ -21,7 +22,7 @@ describe("createLongCaneArchetype", (): void => {
   });
 
   test("runs a red foot up from the floor tip to the white shaft", (): void => {
-    const cane = createLongCaneArchetype({}, 0);
+    const cane = requireArchetypeFixture(createLongCaneArchetype({}, 0));
     assert.ok(Math.abs(archetypeExtent(cane, "y", ["shaft"]).high - archetypeExtent(cane, "y", ["white"]).low) <= 1e-12);
     assert.equal(cane.affordance("tip").frame.translation.y, 0);
   });

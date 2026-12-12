@@ -19,10 +19,13 @@ import {
   AutoMovieMotionHumanPosture,
   AutoMovieMotionHumanStep,
 } from "../../../../index";
+import { requireMotionValue } from "../requireMotionValue";
 import assert from "node:assert/strict";
 
-import { nclose } from "@automovie/config";
-import { vclose } from "@automovie/config";
+import {
+  nclose,
+  vclose,
+} from "@automovie/config";
 
 /** Shared placement and displayed support checks for native inclined walks. */
 export namespace stepLocomoteGroundChecks {
@@ -70,12 +73,12 @@ export namespace stepLocomoteGroundChecks {
     route: IAutoMovieMotionHumanStep.IMeasureLocomote,
   ): void {
     const flat: IAutoMovieMotionHumanStep.IPreparedLocomotion =
-      AutoMovieMotionHumanStep.prepareLocomote(context, route);
+      requireMotionValue(AutoMovieMotionHumanStep.prepareLocomote(context, route));
     const level: IAutoMovieMotionHumanStep.IPreparedLocomotion =
-      AutoMovieMotionHumanStep.prepareLocomote(context, {
+      requireMotionValue(AutoMovieMotionHumanStep.prepareLocomote(context, {
         ...route,
         ground: { height: () => 0 },
-      });
+      }));
     assert.ok(nclose(flat.end, level.end));
     const before: (t: number) => IAutoMovieResolvedBones = prepareBones(
       context,
@@ -107,17 +110,17 @@ export namespace stepLocomoteGroundChecks {
     planned: IAutoMovieMotionHumanStep.IPreparedLocomotion,
   ): IAutoMovieMotionHumanPrepared {
     const phases: IAutoMovieMotionHumanPhases<"walk" | "hold"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "walk", length: planned.end, fixed: true },
           { name: "hold", length: 0.2, fixed: true },
         ],
-      });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
-      base: planned.place({ phases, start: "start", end: "hold" }),
+      base: requireMotionValue(planned.place({ phases, start: "start", end: "hold" })),
       parts: [],
-    });
+    }));
   }
 
   /** Prepare reads of the bones that the placed walk displays. */

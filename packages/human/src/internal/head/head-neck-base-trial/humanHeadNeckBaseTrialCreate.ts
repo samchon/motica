@@ -6,10 +6,13 @@ import {
   AutoMovieEngineViewSection,
 } from "@automovie/engine";
 import type {
+  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadNeckBaseTrial,
   IAutoMovieHumanHeadNeckCurves,
   IAutoMovieHumanHeadNeckScalars,
-  IAutoMovieNativeCoordinate,
+  IAutoMovieMeasureCurveLength64,
+  IAutoMovieResult,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
   IAutoMovieViewSection,
@@ -17,6 +20,7 @@ import type {
 
 import { humanHeadNeckScalarsHeight } from "../head-neck-scalars/humanHeadNeckScalarsHeight";
 import { humanHeadNeckBaseTrialPrepareNative } from "./humanHeadNeckBaseTrialPrepareNative";
+import { humanResultFailure } from "../../result/humanResultFailure";
 
 /**
  * ISO 8559-1 3.1.7 identifies an anterior trapezius border, not a fixed
@@ -42,33 +46,45 @@ export function humanHeadNeckBaseTrialCreate(
   input: IAutoMovieHumanHeadNeckCurves.IInputs,
   family: IAutoMovieHumanHeadNeckScalars.IOutput,
   template: IAutoMovieViewSection.ISection,
-  extents: IAutoMovieHumanHeadNeckBaseTrial.CreateExtents,
+  extents: IAutoMovieHumanHeadNeckCurves.ISupportExtents,
   base: number,
   work?: IAutoMovieHumanHeadNeckCurves.IWork,
   sharedPolar?: IAutoMovieHumanHeadNeckBaseTrial.IPolar,
-): IAutoMovieHumanHeadNeckBaseTrial.IOutput {
+): IAutoMovieResult<IAutoMovieHumanHeadNeckBaseTrial.IOutput, IAutoMovieGeometryError, null> {
   const radius: IAutoMovieViewPart.IOutline = family.radius(base);
   const centre: IAutoMovieViewPart.IOutline = family.centre;
-  const radial: IAutoMovieViewOutline.IOutline = prepareScalar(radius);
+  const preparedRadius = AutoMovieEngineViewOutline.create(radius);
+  if (!preparedRadius.success) return preparedRadius;
+  const radial = preparedRadius.value;
   const axis: IAutoMovieViewOutline.IOutline = family.preparedCentre;
   const r: number = input.neck.radius;
   const frontY: number = input.base.suprasternaleHeight;
   const backY: number = input.base.cervicaleHeight;
   const sideY: number = input.base.sideNeckPointHeight;
-  const frontX: number =
-    read(axis, frontY).value + (read(radial, frontY).value * extents[0]) / r;
-  const backX: number =
-    read(axis, backY).value - (read(radial, backY).value * extents[2]) / r;
+  const frontCentre = read(axis, frontY);
+  if (!frontCentre.success) return frontCentre;
+  const frontRadius = read(radial, frontY);
+  if (!frontRadius.success) return frontRadius;
+  const backCentre = read(axis, backY);
+  if (!backCentre.success) return backCentre;
+  const backRadius = read(radial, backY);
+  if (!backRadius.success) return backRadius;
+  const frontX: number = frontCentre.value.value + (frontRadius.value.value * extents.front) / r;
+  const backX: number = backCentre.value.value - (backRadius.value.value * extents.back) / r;
   const sideX: number = backX + (frontX - backX) / 4;
-  const q: number = read(radial, sideY).value / r;
-  const located: IAutoMovieNativeCoordinate.IResult =
+  const sideRadius = read(radial, sideY);
+  if (!sideRadius.success) return sideRadius;
+  const sideCentre = read(axis, sideY);
+  if (!sideCentre.success) return sideCentre;
+  const q: number = sideRadius.value.value / r;
+  const located =
     AutoMovieEngineNativeCoordinate.locate(
       {
         extents: [
-          q * extents[0],
-          q * extents[1],
-          q * extents[2],
-          q * extents[3],
+          q * extents.front,
+          q * extents.left,
+          q * extents.back,
+          q * extents.right,
         ],
         shoulders: [
           AutoMovieEngineViewSection.ELLIPSE,
@@ -79,12 +95,13 @@ export function humanHeadNeckBaseTrialCreate(
       },
       0,
       1,
-      sideX - read(axis, sideY).value,
+      sideX - sideCentre.value.value,
     );
+  if (!located.success) return { ...located, value: null };
   const height: IAutoMovieViewPart.IOutline =
-    humanHeadNeckScalarsHeight(input, located.phase);
-  const preparedHeight: IAutoMovieViewOutline.IOutline =
-    prepareScalar(height);
+    humanHeadNeckScalarsHeight(input, located.value.phase);
+  const preparedHeight = AutoMovieEngineViewOutline.create(height);
+  if (!preparedHeight.success) return preparedHeight;
   const native: IAutoMovieHumanHeadNeckBaseTrial.IPolar =
     sharedPolar ?? humanHeadNeckBaseTrialPrepareNative(template, work);
 
@@ -115,7 +132,9 @@ export function humanHeadNeckBaseTrialCreate(
       for (let k: number = 0; k < 60; k++) {
         const middle: number = (lo + hi) / 2;
         if (middle === lo || middle === hi) break;
-        if (read(preparedHeight, middle).value < y === a.value < b.value)
+        const heightAt = read(preparedHeight.value, middle);
+        if (!heightAt.success) return heightAt;
+        if (heightAt.value.value < y === a.value < b.value)
           lo = middle;
         else hi = middle;
       }
@@ -127,33 +146,29 @@ export function humanHeadNeckBaseTrialCreate(
   );
   const turn: number = (2 * Math.PI) / family.clock;
   if (work !== undefined) work.baseMeasurements++;
-  const measured: ReturnType<typeof AutoMovieEngineCurve.measureCurveLength64> =
-    AutoMovieEngineCurve.measureCurveLength64(
+  const measured = AutoMovieEngineCurve.measureCurveLength64(
       partition
         .slice(1)
         .map(
           (
             end: number,
             i: number,
-          ): Parameters<typeof AutoMovieEngineCurve.measureCurveLength64>[0][number] => ({
+          ): IAutoMovieMeasureCurveLength64.ICheckedPiece<IAutoMovieGeometryError> => ({
             domain: { start: partition[i]!, end },
-            derivative(s: number): [number, number, number] {
+            derivative(s: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
               if (work !== undefined) {
                 work.baseFixedQueries++;
                 work.baseRadiusQueries++;
               }
-              const y: IAutoMovieViewOutline.IReading = read(
-                preparedHeight,
-                s,
-              );
-              const radiusAt: IAutoMovieViewOutline.IReading = read(
-                radial,
-                y.value,
-              );
-              const origin: IAutoMovieViewOutline.IReading = read(
-                axis,
-                y.value,
-              );
+              const heightAt = read(preparedHeight.value, s);
+              if (!heightAt.success) return heightAt;
+              const y = heightAt.value;
+              const radius = read(radial, y.value);
+              if (!radius.success) return radius;
+              const radiusAt = radius.value;
+              const centre = read(axis, y.value);
+              if (!centre.success) return centre;
+              const origin = centre.value;
               const theta: number = (2 * Math.PI * s) / family.clock;
               const polar: IAutoMovieHumanHeadNeckBaseTrial.IPolarReading =
                 native.at(theta, fixed.has(partition[i]!) && fixed.has(end));
@@ -166,31 +181,38 @@ export function humanHeadNeckBaseTrialCreate(
               const dy: number = y.stationJet![0];
               const q: number = radiusAt.value / r;
               const dq: number = (radiusAt.stationJet![0] * dy) / r;
-              return [
-                origin.stationJet![0] * dy + dq * u + q * du * turn,
-                dy,
-                dq * v + q * dv * turn,
-              ];
+              return {
+                success: true,
+                value: [
+                  origin.stationJet![0] * dy + dq * u + q * du * turn,
+                  dy,
+                  dq * v + q * dv * turn,
+                ],
+              };
             },
           }),
         ),
       4,
+      true,
     );
-  const points: [number, number, number][] = height.knots
-    .slice(0, 4)
-    .map((knot: IAutoMovieViewPart.IKnot): [number, number, number] => {
-      const theta: number = (2 * Math.PI * knot.station) / family.clock;
-      const rho: number =
-        (read(radial, knot.value).value / r) *
-        AutoMovieEngineViewSection.radius(template, theta)[0];
-      return [
-        read(axis, knot.value).value + rho * Math.cos(theta),
-        knot.value,
-        rho * Math.sin(theta),
-      ];
-    });
+  if (!measured.success) return measured;
+  const points: AutoMovieVector3Tuple[] = [];
+  for (const knot of height.knots.slice(0, 4)) {
+    const theta: number = (2 * Math.PI * knot.station) / family.clock;
+    const radius = read(radial, knot.value);
+    if (!radius.success) return radius;
+    const centre = read(axis, knot.value);
+    if (!centre.success) return centre;
+    const rho: number = (radius.value.value / r) *
+      AutoMovieEngineViewSection.radius(template, theta)[0];
+    points.push([
+      centre.value.value + rho * Math.cos(theta),
+      knot.value,
+      rho * Math.sin(theta),
+    ]);
+  }
   const polygon: number = points.reduce(
-    (sum: number, point: [number, number, number], i: number): number =>
+    (sum: number, point: AutoMovieVector3Tuple, i: number): number =>
       sum +
       Math.hypot(
         ...point.map(
@@ -201,27 +223,17 @@ export function humanHeadNeckBaseTrialCreate(
     0,
   );
   return {
-    radius,
-    centre,
-    height,
-    sidePhase: located.phase,
-    measured,
-    points,
-    polygon,
+    success: true,
+    value: {
+      radius,
+      centre,
+      height,
+      sidePhase: located.value.phase,
+      measured: measured.value,
+      points,
+      polygon,
+    },
   };
-}
-
-/**
- * Prepare an actual numeric declaration; original admission failures remain failures.
- */
-function prepareScalar(
-  outline: IAutoMovieViewPart.IOutline,
-): IAutoMovieViewOutline.IOutline {
-  const preparedResult: IAutoMovieViewOutline.IResult =
-    AutoMovieEngineViewOutline.create(outline);
-  if (!preparedResult.success)
-    throw new Error("Neck original source: " + preparedResult.detail);
-  return preparedResult.value;
 }
 
 /**
@@ -230,11 +242,15 @@ function prepareScalar(
 function read(
   outline: IAutoMovieViewOutline.IOutline,
   station: number,
-): IAutoMovieViewOutline.IReading {
+): IAutoMovieResult<IAutoMovieViewOutline.IReading, IAutoMovieGeometryError, null> {
   const outcome = AutoMovieEngineViewOutlineRead.at(outline, station);
-  if (!outcome.success) throw new Error(outcome.reason);
-  const result = outcome.value;
-  if (result.stationJet === null)
-    throw new Error("Neck original path has no regular derivative");
-  return result;
+  if (!outcome.success) return outcome;
+  if (outcome.value.stationJet === null)
+    return humanResultFailure(
+      "The original neck path has no regular physical derivative.",
+      "station",
+      station,
+      "a station admitting regular physical derivatives",
+    );
+  return outcome;
 }

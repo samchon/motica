@@ -1,8 +1,12 @@
 import type {
+  IAutoMovieError,
   IAutoMovieIntegrateAirborneRotation,
   IAutoMovieMotionInterval,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSolveAirborneTakeoff,
+  IAutoMovieTrajectoryIntegrationError,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { airborneTakeoffPrepareAngles } from "../internal/motion-airborne-takeoff/airborneTakeoffPrepareAngles";
@@ -26,6 +30,12 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
   export interface ISolution extends IAutoMovieSolveAirborneTakeoff.ISolution {
     /** The missed bound, or null when both bounds hold. */
     readonly missed: MissedBound | null;
+  }
+
+  /** The actual flight interval admitted before numerical integration stopped. */
+  export interface IIntegratingFlight {
+    readonly flight: IAutoMovieIntegrateAirborneRotation.IFlight;
+    readonly momentum: IAutoMovieVector3;
   }
 
   /**
@@ -53,6 +63,19 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
    */
   export function prepareQuadrature(props: IQuadratureProps): number[] {
     return airborneTakeoffPrepareQuadrature(props);
+  }
+
+  /**
+   * Integrate a measured vector with the same adaptive Simpson rules.
+   *
+   * @param props The interval, observation, error measure and budget.
+   * @returns The corrected integral, or no integral at the first missing
+   *   observation. Warnings follow the order in which samples were read.
+   */
+  export function prepareQuadratureResult<ErrorT extends IAutoMovieError>(
+    props: ICheckedQuadratureProps<ErrorT>,
+  ): IAutoMovieResult<number[], ErrorT, null> {
+    return airborneTakeoffPrepareQuadrature(props, true);
   }
 
   /**
@@ -104,7 +127,7 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
    */
   export function prepareSolve(
     props: IAutoMovieSolveAirborneTakeoff.IProps,
-  ): ISolution {
+  ): IAutoMovieResult<ISolution, IAutoMovieTrajectoryIntegrationError, IIntegratingFlight> {
     return airborneTakeoffPrepareSolve(props);
   }
 
@@ -151,7 +174,11 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
      */
     read: (t: number) => readonly number[];
 
-    /** The error budget, nonnegative, in the unit of the error measure. */
+    /**
+     * The error budget, nonnegative, in the unit of the error measure.
+     *
+     * @minimum 0
+     */
     tolerance: number;
 
     /** Prepare the error measure of the current whole integral. */
@@ -165,6 +192,13 @@ export namespace AutoMovieEngineMotionAirborneTakeoff {
      * split rescans every panel.
      */
     components?: (error: readonly number[]) => readonly number[];
+  }
+
+  /** A vector integrand whose observations can be refused. */
+  export interface ICheckedQuadratureProps<ErrorT extends IAutoMovieError>
+    extends Omit<IQuadratureProps, "read"> {
+    /** The measured vector, or the findings at this second without a sample. */
+    read(t: number): IAutoMovieResult<readonly number[], ErrorT, null>;
   }
 
   /** The error measure of one whole integral. */

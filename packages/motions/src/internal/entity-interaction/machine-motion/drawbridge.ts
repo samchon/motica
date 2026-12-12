@@ -11,6 +11,6 @@ import { stroke } from "./stroke";
  */
 export function drawbridge<Link extends string>(
   props: AutoMovieMotionMachine.IStroke<Link>,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+): IAutoMovieMotionProp.IArticulateResult<Link> {
   return announceStroke(stroke(props));
 }

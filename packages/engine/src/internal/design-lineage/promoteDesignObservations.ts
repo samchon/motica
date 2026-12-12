@@ -8,7 +8,7 @@ import type {
   IAutoMovieDesignWithholding,
   IAutoMovieObservedPrimitive,
   IAutoMoviePromoteDesignObservations,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -20,11 +20,11 @@ import { validateDesignReference } from "./validateDesignReference";
 export function promoteDesignObservations(
   props: IAutoMoviePromoteDesignObservations.IProps,
 ): IAutoMovieDesignPromotion {
-  const validated: IAutoMovieValidation = validateDesignReference({
+  const validated: IAutoMovieConstraintValidation = validateDesignReference({
     reference: props.reference,
   });
   if (validated.success === false) {
-    const first: IAutoMovieConstraintViolation = validated.violations[0]!;
+    const first: IAutoMovieConstraintViolation = validated.errors[0]!;
     throw new Error(
       `design reference "${props.reference.id}" is invalid at ${first.path}: ${first.expected}`,
     );

@@ -1,3 +1,4 @@
+import type { IAutoMovieLoftRelief } from "../construction/IAutoMovieLoftRelief";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieHumanGlutealParent } from "./IAutoMovieHumanGlutealParent";
@@ -9,6 +10,14 @@ import type { IAutoMovieHumanMassSource } from "./IAutoMovieHumanMassSource";
  * with AutoMovieHumanBreastConnection in Human.
  */
 export namespace IAutoMovieHumanBreastConnection {
+  /** Source changes that keep the mammary attachment on the chest wall. */
+  export interface IAttachmentPlan {
+    /** Advance at the receiving rail along the unchanged mound course, mm. */
+    readonly advance: number;
+    /** Bilateral wall controls on the current host chart. */
+    readonly wall: IAutoMovieLoftRelief[];
+  }
+
   /** Same generating trunk and the mass's independent sourced dimensions. */
   export interface IInput {
     /** Actual current tape-pass original trunk. */

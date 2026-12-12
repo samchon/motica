@@ -5,7 +5,6 @@ import type { ICollisionDepth } from "./ICollisionDepth";
 import type { IHierarchy } from "./IHierarchy";
 import type { INearestSurfaceTriangle } from "./INearestSurfaceTriangle";
 import type { IPosedSurface } from "./IPosedSurface";
-import type { ITriangleAngle } from "./ITriangleAngle";
 import { POSED_TRIANGLES } from "./POSED_TRIANGLES";
 import { nearestSurfaceTriangle } from "./nearestSurfaceTriangle";
 import { prepareTriangleAngle } from "./prepareTriangleAngle";
@@ -30,25 +29,15 @@ export function closedDistance(
   const { triangles, values } = surface;
 
   if (hierarchy !== undefined) {
-    if (degree === 0 && outsideCutoff) {
-      const errorSq: number = surface.error * surface.error;
-      const near: INearestSurfaceTriangle = nearestSurfaceTriangle(
-        surface,
-        hierarchy,
-        point,
-        errorSq,
-      );
-      if (near.owner < 0)
-        return {
-          separation:
-            surface.error > 0 ? surface.error : Number.MIN_VALUE,
-        };
-    }
+    const cutoff: boolean = degree === 0 && outsideCutoff;
     const found: INearestSurfaceTriangle = nearestSurfaceTriangle(
       surface,
       hierarchy,
       point,
+      cutoff ? surface.error * surface.error : undefined,
     );
+    if (cutoff && found.owner < 0)
+      return { separation: surface.error > 0 ? surface.error : Number.MIN_VALUE };
     const nearest: number = found.nearest;
     const owner: number = found.owner;
     let inside: boolean;
@@ -59,7 +48,7 @@ export function closedDistance(
     )
       inside = Math.abs(degree) > 0.5;
     else {
-      const nearAngle: ITriangleAngle = prepareTriangleAngle(point);
+      const nearAngle: ReturnType<typeof prepareTriangleAngle> = prepareTriangleAngle(point);
       let solidAngle: number = 0;
       for (let i: number = 0; i < triangles.length; i += 3)
         solidAngle += nearAngle(
@@ -77,7 +66,7 @@ export function closedDistance(
     };
   }
 
-  const angle: ITriangleAngle | undefined =
+  const angle: ReturnType<typeof prepareTriangleAngle> | undefined =
     degree === undefined ? prepareTriangleAngle(point) : undefined;
   const triangle: THREE.Triangle = new THREE.Triangle();
   const closest: THREE.Vector3 = new THREE.Vector3();
@@ -110,7 +99,7 @@ export function closedDistance(
     // Near a surface retain the original floating winding, including the
     // sign of a zero-distance witness. The nearest projection is already done.
     if (angle === undefined) {
-      const nearAngle: ITriangleAngle = prepareTriangleAngle(point);
+      const nearAngle: ReturnType<typeof prepareTriangleAngle> = prepareTriangleAngle(point);
       for (let i: number = 0; i < triangles.length; i += 3)
         solidAngle += nearAngle(
           values[triangles[i]!]!,

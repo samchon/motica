@@ -10,12 +10,9 @@ import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
  * What {@link realizeShotContract} grades: one shot contract against the
  * compiled artifacts that claim to realize it.
  *
- * Two callers build it at two moments. `compileDefinedShot` passes the direct
- * source-stage output with `production: null`, a raster in `frameFormat`, and a
- * `skeleton` lookup because no builder-owned models exist yet.
- * The production builder passes the materialized source with the full
- * production, whose models carry every rig. Every field is read only; the grade
- * never mutates the contract or the artifacts.
+ * `compileDefinedShot` builds it from the source-stage output, with a
+ * `skeleton` lookup for rigs the compiled models do not carry. Every field is
+ * read only; the grade never mutates the contract or the artifacts.
  */
 export interface IAutoMovieRealizeShotContractProps {
   /**
@@ -26,19 +23,9 @@ export interface IAutoMovieRealizeShotContractProps {
   contract: IAutoMovieShotContract;
 
   /**
-   * Full production design for builder-materialized output, or `null` for the
-   * direct source-stage pass, before builder-owned formation heroes exist. With
-   * `null`, promoted hero nodes are not required, and the raster comes from
-   * {@link frameFormat}.
+   * Raster the camera grade measures against.
    */
-  production: IAutoMovieProductionDesign | null;
-
-  /**
-   * Raster the camera grade measures against when `production` is `null`.
-   * Ignored when `production` is supplied. When neither supplies one, every
-   * camera sample fails.
-   */
-  frameFormat?: Pick<
+  frameFormat: Pick<
     IAutoMovieProductionDesign["frameFormat"],
     "crop" | "width" | "height"
   >;
@@ -59,9 +46,9 @@ export interface IAutoMovieRealizeShotContractProps {
 
   /**
    * The compiled source being graded: scene, shot, motions, event samples and
-   * formation cues, plus the builder-owned models and compiled formations when
-   * they exist. A missing `models` list leaves rigs to {@link skeleton}; a
-   * missing `formations` list makes every formation subject unresolved.
+   * formation cues, plus the models and compiled formations when they exist. A
+   * missing `models` list leaves rigs to {@link skeleton}; a missing
+   * `formations` list makes every formation subject unresolved.
    */
   compiled: IAutoMovieShotSourceOutput &
     Partial<Pick<IAutoMovieCompiledShotSource, "models" | "formations">>;
@@ -73,10 +60,4 @@ export interface IAutoMovieRealizeShotContractProps {
    * not folded into its placement.
    */
   skeleton?: (node: string) => IAutoMovieSkeleton | null;
-
-  /**
-   * Formation slot ids the builder found colliding with coding-agent scene
-   * nodes. Each one becomes a `contract-realization-failed` diagnostic.
-   */
-  collisions: readonly string[];
 }

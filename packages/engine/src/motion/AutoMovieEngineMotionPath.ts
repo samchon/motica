@@ -1,13 +1,14 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieConstraintError,
+  IAutoMovieErrorRange,
   IAutoMovieMotionTrajectory,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { pathFromPlan } from "../internal/motion-path/pathFromPlan";
 import { pathPrepare } from "../internal/motion-path/pathPrepare";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /** Read a spatial curve by arc length in metres. */
 export namespace AutoMovieEngineMotionPath {
@@ -70,7 +71,11 @@ export namespace AutoMovieEngineMotionPath {
 
   /** A path prepared once. */
   export interface IPrepared {
-    /** The path's length, metres, positive. */
+    /**
+     * The path's length, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
     /** Whether the path closes on itself. */
@@ -94,8 +99,14 @@ export namespace AutoMovieEngineMotionPath {
     nearest: (point: IAutoMovieVector3) => INearest;
   }
 
-  /** Why a path is refused. */
-  export type RefusalKind = "points" | "coincident" | "tilt" | "up";
+  /** An authored constraint that prevents a path from being prepared. */
+  export interface IError extends IAutoMovieConstraintError {
+    /** The rule that the path failed. */
+    cause: "points" | "coincident" | "tilt" | "up";
+
+    /** The admissible measured range when known. */
+    feasible: IAutoMovieErrorRange | null;
+  }
 
   /**
    * Prepares a path through points, measured by arc length.
@@ -111,16 +122,14 @@ export namespace AutoMovieEngineMotionPath {
    * closure twist by arc length.
    *
    * @param props The points, their join, closing, up direction and tilts.
-   * @returns The path, or a refusal: `points` for fewer than two, or fewer than
+   * @returns The path or its findings: `points` for fewer than two, or fewer than
    *   three when closed (give more); `coincident` for equal consecutive points
    *   (drop one); `tilt` for tilts not one per point (give one each); `up` for
    *   an up along the first tangent (give one across it).
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<RefusalKind> {
+  ): IAutoMovieResult<IPrepared, IError, null> {
     return pathPrepare(props);
   }
 

@@ -1,14 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanApproach,
   IAutoMovieMotionHumanPerformerReader,
   IAutoMovieMotionTarget,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import { humanGap } from "../approach-placement/humanGap";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { WALK_APPROACH_CLEARANCE } from "./WALK_APPROACH_CLEARANCE";
@@ -21,6 +23,8 @@ import { planWalkApproachTo as to } from "./planWalkApproachTo";
 import { planWalkApproachTurnBetween as turnBetween } from "./planWalkApproachTurnBetween";
 import { prepareWalkStation } from "./prepareWalkStation";
 import { walkDelayed } from "./walkDelayed";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Plan an approach: the stop point from the gap, waypoints round the people
@@ -34,32 +38,37 @@ import { walkDelayed } from "./walkDelayed";
  */
 export function planWalkApproach(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanApproach.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const target: IAutoMovieMotionTarget = context.params.target;
-  const aimed: IAutoMovieMotionHumanApproach.IAim = context.prepareAim(
-    target,
-  )(context.offset);
-  if (context.params.track === undefined || context.params.track === false)
-    return to(
-      context,
-      target.kind === "person"
-        ? context.performer(target.subject).body.measure
-        : context.body.measure,
-      aimed,
-    );
-  if (target.kind !== "person")
-    throw new AutoMovieMotionHumanRefusal({
+  const tracking: NonNullable<IAutoMovieMotionHumanApproach.IParams["track"]> = context.params.track ?? false;
+  if (tracking && target.kind !== "person")
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "track",
       value: true,
       reason: `only a person is followed where they go; this target is a ${target.kind}`,
       fix: "leave track out for a target that is not a person",
-    });
-
-  // Where and when the person comes to rest: their placed root is read ahead every `REST_STEP` over the horizon, and the last instant it moved or turned is kept.
-  const leader: IAutoMovieMotionHumanPerformerReader = context.performer(
-    target.subject,
+    }]);
+  const aim: ReturnType<ReturnType<typeof context.prepareAim>> =
+    context.prepareAim(target)(context.offset);
+  if (!aim.success) return aim;
+  const aimed: IAutoMovieMotionHumanApproach.IAim = aim.value;
+  const bound: ReturnType<typeof readHumanPerformerBinding> | undefined =
+    target.kind === "person" ? readHumanPerformerBinding(context, target.subject) : undefined;
+  if (bound?.success === false) return withContactWarnings(bound, aim);
+  const participant: IAutoMovieMotionHumanPerformerReader | undefined = bound?.value;
+  const measured: ReturnType<typeof humanGap> = humanGap(
+    context.params.at ?? "personal",
+    context.body.measure,
+    participant?.body.measure,
+    context,
   );
+  if (!measured.success) return withContactWarnings(measured, aim);
+  const gap: number = measured.value;
+  if (tracking === false || participant === undefined)
+    return withContactWarnings(to(context, gap, aimed), aim, measured);
+  const leader: IAutoMovieMotionHumanPerformerReader = participant;
+  // Where and when the person comes to rest: their placed root is read ahead every `REST_STEP` over the horizon, and the last instant it moved or turned is kept.
   const began: IAutoMovieMotionHumanActionContext.IRoot = leader.root(
     context.offset,
   );
@@ -123,11 +132,6 @@ export function planWalkApproach(
 
   // A place within `BEND` of where the follower stops, the requested gap
   // short of the person, is dropped: the walk's own last leg reaches it.
-  const gap: number = humanGap(
-    context.params.at ?? "personal",
-    context.body.measure,
-    leader.body.measure,
-  );
   const path: IAutoMovieVector3[] = !bent
     ? []
     : passed
@@ -140,22 +144,28 @@ export function planWalkApproach(
         .map((p: IAutoMovieVector3): IAutoMovieVector3 => ({ ...p, y: 0 }));
 
   // The walk there, begun late enough to arrive `LAG` after the person has stopped, so it never gets ahead of them on their own line.
-  const walked: IAutoMovieMotionHumanActionPlan = to(
+  const walked: ReturnType<typeof to> = withContactWarnings(to(
     context,
-    leader.body.measure,
+    gap,
     there,
     path,
-  );
-  if (context.params.track === "pace")
-    return prepareWalkStation(
-      walked,
+  ), aim, measured);
+  if (!walked.success) return walked;
+  const walk: IAutoMovieMotionHumanActionPlan = walked.value;
+  if (tracking === "pace") {
+    const paced: ReturnType<typeof prepareWalkStation> = prepareWalkStation(
+      context,
+      walk,
       leaderPoint,
       context.offset,
       rests,
     );
+    const warnings: IAutoMovieMotionError[] = [...new Set([...(walked.warnings ?? []), ...(paced.warnings ?? [])])];
+    return { ...paced, ...(warnings.length === 0 ? {} : { warnings }) };
+  }
   const wait: number = Math.max(
     0,
-    rests + WALK_APPROACH_LAG - context.offset - walked.end,
+    rests + WALK_APPROACH_LAG - context.offset - walk.end,
   );
-  return wait < 1e-6 ? walked : walkDelayed(walked, wait);
+  return wait < 1e-6 ? walked : { ...walked, value: walkDelayed(walk, wait) };
 }

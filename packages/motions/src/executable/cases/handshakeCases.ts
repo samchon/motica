@@ -19,7 +19,7 @@ import { prepareFrame as humanHandPrepareFrame } from "../../internal/hand-place
 import { HANDSHAKE_FREQUENCY } from "../../internal/partner-exchange/HANDSHAKE_FREQUENCY";
 import { handshakeStance } from "../../internal/partner-exchange/handshakeStance";
 import { readHandshakeGap } from "../../internal/partner-exchange/readHandshakeGap";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
 import type { humanPolygonMan } from "../internal/humanPolygonMan";
@@ -74,7 +74,7 @@ export function handshakeCases(): IMotionCaptureCase[] {
     const name = `handling-handshake-${first}-${second}`;
     let performance: IAutoMovieMotionHumanPerformance.IView;
     try {
-      performance = new AutoMovieMotionHumanPerformance({
+      performance = requireCapturePerformance({
         seed: `handling-handshake-${first}-${second}`,
         performers: [
           {

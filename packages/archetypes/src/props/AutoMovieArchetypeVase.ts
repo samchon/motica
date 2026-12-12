@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypeVase {
    *   metres or mass in kilograms. The ID defaults to `vessel`.
    * @param seed Numeric seed for omitted values. The seedless vase is 0.1375
    *   metres across and 0.3 metres high.
-   * @returns The glass vase with opening, floor surface and mid-body grasp.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeVase.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeVase.Affordance,
     AutoMovieArchetypeVase.Dimension
   > {

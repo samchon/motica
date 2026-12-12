@@ -39,7 +39,12 @@ export namespace AutoMovieArchetypeEquineComfortCue {
     /** The pawing fore limb's side. */
     side: AutoMovieArchetypeEquineExpressionCue.Side;
 
-    /** The scraping strokes, a positive whole number. */
+    /**
+     * The scraping strokes, a positive whole number.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     strokes: number;
   }
 
@@ -114,7 +119,12 @@ export namespace AutoMovieArchetypeEquineComfortCue {
     /** The pawing fore limb's side. */
     side: AutoMovieArchetypeEquineExpressionCue.Side;
 
-    /** How many scraping strokes, a positive whole number. */
+    /**
+     * How many scraping strokes, a positive whole number.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     strokes: number;
   }
 

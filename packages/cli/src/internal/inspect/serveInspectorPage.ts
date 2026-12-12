@@ -3,7 +3,7 @@ import { findAvailableLoopbackPort } from "../page/findAvailableLoopbackPort";
 import { planProductionPageViteConfig } from "../page/planProductionPageViteConfig";
 import { writeProductionModulePage } from "../page/writeProductionModulePage";
 
-/** Start the production Inspector and return its cleanup handle. */
+/** Start the production inspector and return its cleanup handle. */
 export async function serveInspectorPage(
   props: AutoMovieCliInspectTypes.ServePageProps,
 ): Promise<AutoMovieCliInspectTypes.ServedPage> {
@@ -25,9 +25,16 @@ export async function serveInspectorPage(
         ...planProductionPageViteConfig(page),
         server: { host: "127.0.0.1", port, strictPort: true, open: false },
       });
-    await server.listen();
+    try {
+      await server.listen();
+    } catch (error) {
+      // The server already watches the production root; a failed listen
+      // leaves that watcher, and the process, running until it is closed.
+      await server.close();
+      throw error;
+    }
     return {
-      url: `http://127.0.0.1:${port}/`,
+      url: `http://127.0.0.1:${port}/${page.entry}`,
       close: async (): Promise<void> => {
         await server.close();
         page.remove();

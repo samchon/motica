@@ -1,6 +1,6 @@
 import type {
   IAutoMovieRenderTextureTarget,
-  IAutoMovieSceneEnvironment,
+  IAutoMovieSceneShadows,
 } from "@automovie/interface";
 import type * as THREE from "three";
 
@@ -63,9 +63,10 @@ export namespace AutoMovieRenderSceneShadow {
    * enabled caster whose next factory differs also supplies a distinct planned
    * row; this conservative phase union is neither an observed GLuint count nor
    * a claim that every retained and planned attachment is simultaneously live.
-   * Supply the scene's effective override before configuring its render pass.
-   * Otherwise the current host selects the native VSM or legacy PCF allocator
-   * family. Compatibility admission remains the Engine's single policy owner.
+   * Supply the scene's effective policy before configuring its render pass,
+   * null for a pass that draws no shadow map; omitted, the host's current
+   * shadow-map state selects the native VSM or PCF allocator family. The
+   * Engine's shadow profile remains the single policy owner.
    * Caller scope and light keys identify distinct retained light-owned slots;
    * include each scope once when assembling a context's renderTargets closure.
    */
@@ -73,7 +74,7 @@ export namespace AutoMovieRenderSceneShadow {
     scope: string,
     renderer: IAutoMovieRenderShadowTextureHost,
     lights: ReadonlyMap<string, THREE.Light>,
-    effectiveShadows?: IAutoMovieSceneEnvironment["shadows"],
+    effectiveShadows?: IAutoMovieSceneShadows | null,
   ): IAutoMovieRenderTextureTarget[] {
     return readSceneShadowTextureTargets(
       scope,
@@ -133,11 +134,11 @@ export namespace AutoMovieRenderSceneShadow {
    * scene projection; its light-array paths are not authored AST positions.
    * Area and ambient lights have no punctual shadow product. The caller
    * resolves effective renderer policy before any mutable pass state or GPU
-   * allocation.
+   * allocation; null is a pass that draws no shadow map.
    */
   export function assertProfile(
     scene: THREE.Scene,
-    shadows: IAutoMovieSceneEnvironment["shadows"],
+    shadows: IAutoMovieSceneShadows | null,
   ): void {
     assertSceneShadowProfile(scene, shadows);
   }

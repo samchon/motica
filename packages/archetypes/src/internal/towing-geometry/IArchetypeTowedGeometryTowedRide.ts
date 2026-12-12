@@ -9,6 +9,9 @@ export interface IArchetypeTowedGeometryTowedRide<
   Id extends string,
   Dimension extends string,
 > extends AutoMovieArchetypeRide.IRide<Id, Dimension> {
+  /** Whether this ride declares a line by the given id. */
+  hasLine(id: string): boolean;
+
   /**
    * The tow at one second, solved once and shared by every contact and line
    * read from it.

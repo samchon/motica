@@ -1,4 +1,4 @@
-import { IAutoMovieRenderBudget, IAutoMovieRenderInventory, IAutoMovieRenderReport, IAutoMovieRenderTarget } from "@automovie/interface";
+import type { IAutoMovieRenderBudget, IAutoMovieRenderInventory, IAutoMovieRenderTarget } from "@automovie/interface";
 import { AutoMovieEngineRenderTarget } from "../../../render/AutoMovieEngineRenderTarget";
 
 /**
@@ -10,7 +10,7 @@ export function evaluateRenderBudgetFixture(
   budget: IAutoMovieRenderBudget | null,
   target: IAutoMovieRenderTarget,
   maxContributors?: number,
-): IAutoMovieRenderReport {
+): ReturnType<typeof AutoMovieEngineRenderTarget.evaluateAutoMovieRenderBudget> {
   return AutoMovieEngineRenderTarget.evaluateAutoMovieRenderBudget({
     inventory,
     budget,

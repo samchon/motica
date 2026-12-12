@@ -15,15 +15,18 @@ import type {
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
 } from "@automovie/interface";
-import { AutoMovieMotionHumanHandFrame, AutoMovieMotionHumanRefusal } from "@automovie/motions";
+import {
+  AutoMovieMotionHumanHandFrame,
+  AutoMovieMotionHumanVerdicts,
+} from "@automovie/motions";
 import { strict as assert } from "node:assert";
 
-import { measureHumanAuditPartnerContact } from "../../../packages/motions/src/internal/collider-audit/measureHumanAuditPartnerContact";
 import { PlaygroundPerformance } from "../playground/package/PlaygroundPerformance";
 import type { IPlaygroundComposition } from "../playground/structures/IPlaygroundComposition";
 import { SCENES_DAILY } from "../scenes/data/SCENES_DAILY";
 import type { IScene } from "../scenes/structures/IScene";
 import type { checkSceneTakes } from "./checkSceneTakes";
+import { requireSceneResult } from "./requireSceneResult";
 
 /** The face contact allowance in metres from the kiss law. */
 const FACE: number = 0.005;
@@ -46,11 +49,16 @@ const LANDMARKS: readonly AutoMovieHumanoidBone[] = [
 ];
 
 /** The three pairs of friends whose bodies must not pass into each other. */
-const PAIRS: readonly (readonly [string, string])[] = [
-  ["tia", "val"],
-  ["tia", "uli"],
-  ["uli", "val"],
+const PAIRS: readonly IFriendPair[] = [
+  { first: "tia", second: "val" },
+  { first: "tia", second: "uli" },
+  { first: "uli", second: "val" },
 ];
+
+interface IFriendPair {
+  first: string;
+  second: string;
+}
 
 /**
  * Play all four authored Farewell takes. Read the actual mouth, cheek, forehead
@@ -100,14 +108,15 @@ export namespace checkFarewellScene {
       );
     assert(val);
     val.z += 0.7;
-    assert.throws(
-      () => PlaygroundPerformance.build(distant),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+    const refused = PlaygroundPerformance.prepare(distant);
+    assert.equal(refused.success, false);
+    assert(refused.errors.some(
+      (error) =>
+        error.domain === "motion" &&
         error.performer === "tia" &&
         error.act === "cheekKiss" &&
         error.axis === "region",
-    );
+    ));
   }
 }
 
@@ -156,9 +165,9 @@ function checkTake(
       name + " separates on the way in and out",
     );
   }
-  for (const [a, b] of PAIRS) {
+  for (const { first: a, second: b } of PAIRS) {
     const audit: IAutoMovieMotionHumanAuditMeasure =
-      measureHumanAuditPartnerContact(
+      requireSceneResult(AutoMovieMotionHumanVerdicts.partner(
         {
           end: film.end,
           bones: (subject) => film.bones(subject),
@@ -168,7 +177,7 @@ function checkTake(
         },
         { subject: a, body: body(film, a) },
         { subject: b, body: body(film, b) },
-      ).worst;
+      )).worst;
     assert(
       audit.value <= TOUCH,
       audit.where + " penetrates by " + audit.value + " m",

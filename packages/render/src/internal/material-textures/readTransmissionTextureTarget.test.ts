@@ -27,6 +27,7 @@ describe("readTransmissionTextureTarget", (): void => {
       samples: 4,
       depthBytesPerTexel: 4,
       depthTexture: false,
+      faces: 1,
     });
   });
 

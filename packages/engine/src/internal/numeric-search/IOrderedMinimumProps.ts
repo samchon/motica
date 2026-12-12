@@ -15,7 +15,11 @@ export interface IOrderedMinimumProps<T> {
   /** The other end. */
   high: number;
 
-  /** The absolute width the best candidate is located to, positive. */
+  /**
+   * The absolute width the best candidate is located to, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   tolerance: number;
 
   /** The most probes, 64 by default. */

@@ -155,6 +155,8 @@ function placed(
   const person: Person = {
     ...source,
     segments,
+    // These synthetic holds have their own placed clock, without any added motion.
+    idle: undefined,
     entered: prepareFindSettledHumanSegment(segments),
   };
   for (const segment of segments)

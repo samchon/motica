@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieConicFieldJet } from "./IAutoMovieConicFieldJet";
 import type { IAutoMoviePolarSector } from "./IAutoMoviePolarSector";
 
@@ -14,9 +16,6 @@ export namespace IAutoMovieConicArcField {
 
   /** Required fixed-clock source jets, paired with the same primal ray geometry. */
   export interface IReading {
-    /** Successful source reading discriminator. */
-    success: true;
-
     /** Two Cartesian source Hessians in source length units. */
     point: readonly [
       IAutoMovieConicFieldJet.IJet,
@@ -36,12 +35,6 @@ export namespace IAutoMovieConicArcField {
     logCurvature: number;
   }
 
-  /** Named source-reading failure, never a replacement derivative. */
-  export interface IFailure {
-    /** Failed source-reading discriminator. */
-    success: false;
-
-    /** Original failed numerical premise. */
-    detail: string;
-  }
+  /** Source derivatives or the numerical premise that prevented the reading. */
+  export type IRead = IAutoMovieResult<IReading, IAutoMovieGeometryError, null>;
 }

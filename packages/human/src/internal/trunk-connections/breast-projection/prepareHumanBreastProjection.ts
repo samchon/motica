@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftViewFullSource,
@@ -44,7 +45,7 @@ export function prepareHumanBreastProjection(
   if (trunk === undefined)
     throw new Error("breast projection: original trunk source is absent");
   const reader: IAutoMovieLoftViewFullSource.IReader =
-    AutoMovieEngineLoftViewFullSource.create(trunk);
+    humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(trunk));
 
   const centres: readonly AutoMovieVector3Tuple[] =
     original.body.breast.centres;
@@ -58,7 +59,7 @@ export function prepareHumanBreastProjection(
   function height(s: number, t: number): number {
     return AutoMovieEngineSolidVector.dot(
       AutoMovieEngineSolidVector.sub(
-        reader.point(s, t) as AutoMovieVector3Tuple,
+        humanCalibratedValue(reader.point(s, t)) as AutoMovieVector3Tuple,
         root,
       ),
       a,

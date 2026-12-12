@@ -8,7 +8,6 @@ import type {
 
 import type { AutoMovieEngineSolidTraceSolve } from "../../geometry/AutoMovieEngineSolidTraceSolve";
 import type { ISolidTraceSolveSolveBudget } from "./ISolidTraceSolveSolveBudget";
-import type { ISolidTraceSolveSolveNext } from "./ISolidTraceSolveSolveNext";
 import { SOLID_TRACE_SOLVE_SWITCHES } from "./SOLID_TRACE_SOLVE_SWITCHES";
 import { recordSolidTraceFailure } from "./recordSolidTraceFailure";
 import { solidTraceSolveSolveOn } from "./solidTraceSolveSolveOn";
@@ -42,7 +41,16 @@ export function solidTraceSolveSolve(
     );
     if (p === null) return null;
     f = p.face;
-    if (host.kept(f, p.y, p.theta)) return p;
+    const kept = host.kept(f, p.y, p.theta);
+    if (!kept.success)
+      return recordSolidTraceFailure(
+        observation,
+        "host-region-refused",
+        [p.s, p.phi, p.y, p.theta],
+        f,
+        { budget: budget.left, errors: kept.errors },
+      );
+    if (kept.value) return p;
     if (budget.left === 0)
       return recordSolidTraceFailure(
         observation,
@@ -51,7 +59,16 @@ export function solidTraceSolveSolve(
         f,
         { budget: budget.left },
       );
-    const next: ISolidTraceSolveSolveNext | null = host.across(f, p.y, p.theta);
+    const crossing = host.across(f, p.y, p.theta);
+    if (!crossing.success)
+      return recordSolidTraceFailure(
+        observation,
+        "host-crossing-refused",
+        [p.s, p.phi, p.y, p.theta],
+        f,
+        { budget: budget.left, errors: crossing.errors },
+      );
+    const next = crossing.value;
     if (next === null)
       return recordSolidTraceFailure(
         observation,

@@ -17,7 +17,11 @@ export interface IAutoMovieGrammarShotObservation {
   /** Shot id, non-blank and unique in the input. */
   id: string;
 
-  /** Edited duration in seconds; positive. */
+  /**
+   * Edited duration in seconds; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 
   /** Resolved camera at both edited shot boundaries. */

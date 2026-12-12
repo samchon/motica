@@ -19,14 +19,12 @@ export namespace AutoMovieArchetypeScenicStandard {
    *
    * @param params The silhouette and any fixed set dimensions.
    * @param seed The seed for the remaining dimensions.
-   * @returns A scenic prop with a shaft grip and a front-facing marker.
-   * @throws {AutoMovieArchetypeRefusal} For an unsupported silhouette or
-   *   dimension.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeScenicStandard.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeScenicStandard.Affordance,
     AutoMovieArchetypeScenicStandard.Dimension
   > {

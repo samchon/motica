@@ -3,12 +3,14 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeStilt } from "../../gym/AutoMovieArchetypeStilt";
 import { STILT_BANDS } from "./STILT_BANDS";
 import { STILT_PLATFORM } from "./STILT_PLATFORM";
 import { STILT_POLE } from "./STILT_POLE";
 import { STILT_UNITS } from "./STILT_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A walking stilt: a foot platform strapped under the foot on an upright pole
@@ -22,25 +24,28 @@ import { STILT_UNITS } from "./STILT_UNITS";
  * @param seed The seed that draws every dimension left free inside its band;
  *   absent, each takes the middle of its band.
  * @returns The stilt.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band.
  */
 export function createStilt(
   params: AutoMovieArchetypeStilt.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStilt.Affordance,
   AutoMovieArchetypeStilt.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStilt.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeStilt.Dimension>(
       "stilt",
       STILT_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeStilt.Dimension, number> = draw.dimensions(
     STILT_BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeStilt.Affordance,
     AutoMovieArchetypeStilt.Dimension
@@ -83,5 +88,5 @@ export function createStilt(
     width: 2 * STILT_POLE,
     depth: 2 * STILT_POLE,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

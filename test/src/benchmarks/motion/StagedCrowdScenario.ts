@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineComposition,
@@ -28,7 +30,6 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import {
@@ -39,7 +40,6 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "@automovie/motions";
 import { AutoMovieRenderFormation } from "@automovie/render";
 
@@ -160,11 +160,11 @@ export namespace StagedCrowdScenario {
           : PlaygroundBodies.get(person.body).body,
       ),
     );
-    const cast = PlaygroundChain.build(input.motion);
+    const cast = requireChain(input.motion);
     const measured = exact.length === 0
       ? []
       : [
-          PlaygroundChain.build({
+          requireChain({
             ...input.motion,
             performers: exact,
             mutuals: [],
@@ -196,30 +196,41 @@ export namespace StagedCrowdScenario {
     return { performance, people, groupPeople, groups, articulated };
   }
 
+  function requireChain(composition: IPlaygroundComposition): IAutoMovieComposition {
+    const result = PlaygroundChain.build(composition);
+    assert(result.success, !result.success ? result.errors.map(({ reason }) => reason).join("\n") : undefined);
+    return result.value;
+  }
+
   /** The last member crosses an unlinked actor between two accepted windows. */
   export function verifyStagedCrowdRefusal(contact: IContactBody, duration: number) {
     const people = contactPeople(3, 0);
     const group = groupContacts(people, contact);
     const displacement = AutoMovieEngineVector3.scale(contact.outerShift, -1);
-    try {
-      new AutoMovieMotionHumanPerformance({
-        seed: "staged-crowd-contact-refusal",
-        performers: people.map((person) => performer(person, contact.body)),
-        composition: AutoMovieEngineComposition.parallel(...people.map((person, index) =>
-          contactSpan(person, duration, index === 2 ? displacement : undefined),
-        )),
-        groupContacts: [{ ...group, contacts: group.contacts.map((edge, index) =>
-          index === 0 ? { ...edge, end: 3 } : { ...edge, start: 6 },
-        ) }],
-      });
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal && error.axis === "groupContacts[0]" &&
-          error.reason.includes("interpenetrate")) {
-        const value = error.value as { time: number; distance: number };
-        if (value.time > 3 && value.time < 6 && value.distance < -AutoMovieEngineFilmTolerance.SELF)
-          return value;
+    const attempted = AutoMovieMotionHumanPerformance.prepare({
+      seed: "staged-crowd-contact-refusal",
+      performers: people.map((person) => performer(person, contact.body)),
+      composition: AutoMovieEngineComposition.parallel(...people.map((person, index) =>
+        contactSpan(person, duration, index === 2 ? displacement : undefined),
+      )),
+      groupContacts: [{ ...group, contacts: group.contacts.map((edge, index) =>
+        index === 0 ? { ...edge, end: 3 } : { ...edge, start: 6 },
+      ) }],
+    });
+    if (!attempted.success) {
+      const collision = attempted.errors.find((error) =>
+        error.axis === "groupContacts[0]" && error.reason.includes("interpenetrate"));
+      const value = collision?.value;
+      if (
+        typeof value === "object" && value !== null &&
+        "time" in value && typeof value.time === "number" &&
+        "distance" in value && typeof value.distance === "number" &&
+        value.time > 3 && value.time < 6 && value.distance < -AutoMovieEngineFilmTolerance.SELF
+      ) {
+        attempted.value.pose(people[0]!.subject)(value.time);
+        return { time: value.time, distance: value.distance };
       }
-      throw error;
+      throw new Error(attempted.errors.map((error) => error.reason).join("\n"));
     }
     throw new Error("The intrusive native contact sequence was admitted");
   }
@@ -599,15 +610,17 @@ function contactSpan(
   }).node;
 }
 
+interface IProbeMotion {
+  duration: number;
+  travel: number;
+  invade?: IAutoMovieVector3;
+  nod: boolean;
+}
+
 function probeMotion(
-  context: IAutoMovieMotionHumanActionContext<{
-    duration: number;
-    travel: number;
-    invade?: IAutoMovieVector3;
-    nod: boolean;
-  }>,
-): IAutoMovieMotionHumanPrepared {
-  const { duration, travel: distance, invade, nod } = context.params;
+  context: IAutoMovieMotionHumanActionContext<IProbeMotion>,
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const { duration, travel: distance, invade, nod }: IProbeMotion = context.params;
   const position = (time: number): number => {
     const t = time / duration;
     return distance * t * t * (3 - 2 * t);
@@ -616,16 +629,19 @@ function probeMotion(
     const t = time / duration;
     return { ...ORIGIN, z: 6 * distance / duration * t * (1 - t) };
   };
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      { name: "opening", length: 3, fixed: true, event: false },
-      { name: "crossing", length: 1.5, fixed: true, event: false },
-      { name: "intrusion", length: 1.5, fixed: true, event: false },
-      { name: "return", length: duration - 6, fixed: true, event: false },
-    ],
-  });
-  const base = AutoMovieMotionHumanBase.entered(context, { phases });
-  const travel = AutoMovieMotionHumanPose.root(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"opening" | "crossing" | "intrusion" | "return">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        { name: "opening", length: 3, fixed: true, event: false },
+        { name: "crossing", length: 1.5, fixed: true, event: false },
+        { name: "intrusion", length: 1.5, fixed: true, event: false },
+        { name: "return", length: duration - 6, fixed: true, event: false },
+      ],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.entered> = AutoMovieMotionHumanBase.entered(context, { phases });
+  const travel: ReturnType<typeof AutoMovieMotionHumanPose.root> = AutoMovieMotionHumanPose.root(context, {
     phases,
     keys: [
       { time: "start", root: { position: ORIGIN, rotation: IDENTITY } },
@@ -656,7 +672,7 @@ function probeMotion(
     limbs: {},
     joints: { head: [flexion + delta, abduction, twist] as const },
   });
-  const head = nod
+  const head: ReturnType<typeof AutoMovieMotionHumanPose.keys> | undefined = nod
     ? AutoMovieMotionHumanPose.keys(context, {
         phases,
         channels: ["head"],
@@ -667,13 +683,17 @@ function probeMotion(
         ],
       })
     : undefined;
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base: { ...base, tracks: base.tracks.filter((track) =>
-      track.type !== "root" && !(nod && track.type === "joint" && track.bone === "head"),
-    ), contacts: [] },
-    parts: head === undefined ? [travel] : [travel, head],
-  });
+  const plan: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> =
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base: { ...base, tracks: base.tracks.filter((track) =>
+        track.type !== "root" && !(nod && track.type === "joint" && track.bone === "head"),
+      ), contacts: [] },
+      parts: head === undefined ? [travel] : [travel, head],
+    });
+  return clock.warnings === undefined
+    ? plan
+    : { ...plan, warnings: [...clock.warnings, ...(plan.warnings ?? [])] };
 }
 
 const PARTS: readonly { bone: AutoMovieHumanoidBone; dimensions: readonly [number, number, number]; offset: number }[] = [

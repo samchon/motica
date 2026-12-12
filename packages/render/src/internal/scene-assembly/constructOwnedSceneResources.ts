@@ -20,23 +20,25 @@ export function constructOwnedSceneResources<Value>(
   construct: (
     own: <Resource extends IOwnedResource>(resource: Resource) => Resource,
   ) => Value,
+  retain?: (value: Value) => boolean,
 ): Value {
   const owned: Set<IOwnedResource> = new Set<IOwnedResource>();
+  function retire(): (() => void)[] {
+    return [...owned].map(
+      (resource: IOwnedResource): (() => void) => (): void => resource.dispose(),
+    );
+  }
+  let value: Value;
   try {
-    return construct(
+    value = construct(
       <Resource extends IOwnedResource>(resource: Resource): Resource => {
         owned.add(resource);
         return resource;
       },
     );
   } catch (error) {
-    return restoreRenderModeState(
-      [...owned].map(
-        (resource: IOwnedResource): (() => void) =>
-          (): void =>
-            resource.dispose(),
-      ),
-      { error },
-    );
+    return restoreRenderModeState(retire(), { error });
   }
+  if (retain !== undefined && !retain(value)) restoreRenderModeState(retire());
+  return value;
 }

@@ -6,9 +6,11 @@ import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovie
 import { admitEquineJump } from "./admitEquineJump";
 import type { IEquineJumpRequest } from "./IEquineJumpRequest";
 import { shortfallEquineObstacle } from "./shortfallEquineObstacle";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("planEquineFlight", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 87);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 87));
   /** A level floor and one 0.8 m rail across the leg at the given distance. */
   function footing(z: number): AutoMovieArchetypeQuadrupedFooting.IScene {
     return {
@@ -32,7 +34,7 @@ describe("planEquineFlight", (): void => {
 
   test("flies the displayed body over the rail by the clearance, naming the jump's events in order", (): void => {
     const trajectory = route(20);
-    const ride = AutoMovieArchetypeQuadruped.ride(horse, trajectory);
+    const ride = readArchetypeOperation(AutoMovieArchetypeQuadruped.ride(horse, trajectory));
     const second = (label: string): number => {
       const instant = ride.instants.find((each): boolean => each.label === label);
       assert.ok(instant !== undefined, label);
@@ -43,7 +45,9 @@ describe("planEquineFlight", (): void => {
     assert.ok(approach < takeoff && takeoff < landing && landing < recovery);
     const leg = trajectory.legs[0];
     assert.ok(leg !== undefined && leg.equineFootwork?.kind === "jump");
-    const request: IEquineJumpRequest | undefined = admitEquineJump("Horse", 0, leg, leg.equineFootwork, ride.plan, trajectory.footing);
+    const request: IEquineJumpRequest | undefined = requireArchetypeFixture(
+      admitEquineJump("Horse", 0, leg, leg.equineFootwork, ride.plan, trajectory.footing),
+    );
     assert.ok(request !== undefined);
     const extra: number = shortfallEquineObstacle(ride.plan, request.start, request.obstacles, request.clearance, takeoff, landing, (t: number) => {
       const sample = ride.at(t);
@@ -53,6 +57,6 @@ describe("planEquineFlight", (): void => {
   });
 
   test("refuses a rail no canter stride can take off before", (): void => {
-    assert.throws((): unknown => AutoMovieArchetypeQuadruped.ride(horse, route(0.5)), { name: "AutoMovieArchetypeRefusal" });
+    assert.ok(!AutoMovieArchetypeQuadruped.ride(horse, route(0.5)).success);
   });
 });

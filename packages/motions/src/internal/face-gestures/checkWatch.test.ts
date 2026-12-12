@@ -18,8 +18,9 @@ import { AutoMovieMotionHumanEvaluator } from "../../index";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { checkWatch } from "./checkWatch";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("checkWatch", () => {
   test("presents the left wrist through the reading hold and returns to the entry pose", async (): Promise<void> => {
@@ -28,7 +29,7 @@ describe("checkWatch", () => {
       body,
       {},
     );
-    const motion: IAutoMovieMotionHumanPrepared = checkWatch(context);
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(checkWatch(context));
 
     assert.equal(motion.decisive, "atWatch");
     const arrival: IAutoMovieMotionEvent | undefined = motion.events.find(
@@ -84,7 +85,8 @@ describe("checkWatch", () => {
     );
     const pitch: number =
       (Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)) * 180) / Math.PI;
-    assert.ok(Math.abs(AutoMovieEngineVector3.length(toEyes) - 0.362) < 1e-6);
+    const viewingDistance: number = AutoMovieEngineVector3.length(toEyes);
+    assert.ok(Math.abs(viewingDistance - 0.362) < 1e-6, `expected a 0.362 m reading distance, got ${viewingDistance} m`);
     assert.ok(
       AutoMovieEngineVector3.dot(palm, AutoMovieEngineVector3.normalize(toEyes)) <
         -0.999,
@@ -115,13 +117,9 @@ describe("checkWatch", () => {
       { holds: { left: "bag" } },
     );
 
-    assert.throws(
-      () => checkWatch(context),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "hand" &&
-        error.value === "bag",
-    );
+    const result: ReturnType<typeof checkWatch> = checkWatch(context);
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.deepEqual([error.kind, error.axis, error.value], ["affordance", "hand", "bag"]);
   });
 });

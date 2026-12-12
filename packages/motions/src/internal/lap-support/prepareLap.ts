@@ -12,7 +12,6 @@ import type {
 import { prepareStrikingRegion } from "../striking-body/prepareStrikingRegion";
 import type { ILap } from "./ILap";
 import { SIT_ON_LAP_THIGHS } from "./SIT_ON_LAP_THIGHS";
-import { admitLapSupport } from "./admitLapSupport";
 
 /**
  * Prepare the displayed lap's axes and bounds, read from one partner
@@ -20,10 +19,8 @@ import { admitLapSupport } from "./admitLapSupport";
  */
 export function prepareLap(
   partner: IAutoMovieMotionHumanPerformerReader,
-  subject: string,
 ): (bones: IAutoMovieResolvedBones) => ILap {
   const { body } = partner;
-  const thigh: number = body.measure.thigh;
   const left = prepareStrikingRegion(body, SIT_ON_LAP_THIGHS[0]);
   const right = prepareStrikingRegion(body, SIT_ON_LAP_THIGHS[1]);
   const turn = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 });
@@ -36,7 +33,6 @@ export function prepareLap(
       bones[AutoMovieEngineBoneIndex.leftLowerLeg]!.worldPosition,
       bones[AutoMovieEngineBoneIndex.rightLowerLeg]!.worldPosition,
     )(0.5);
-    admitLapSupport(subject, hips.y - knees.y, thigh);
     const top: IAutoMovieVector3 = AutoMovieEngineVector3.prepareLerp(
       left(bones).point,
       right(bones).point,
@@ -45,6 +41,7 @@ export function prepareLap(
       (Math.atan2(knees.x - hips.x, knees.z - hips.z) * 180) / Math.PI;
     return {
       bones,
+      drop: hips.y - knees.y,
       frame: {
         position: top,
         rotation: turn(yaw),

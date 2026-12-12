@@ -11,6 +11,27 @@ import { preparePhysicalPropFlutter } from "./preparePhysicalPropFlutter";
 
 describe("preparePhysicalPropFlutter", () => {
   /**
+   * @evidence contracts/development/common.md#meaningful-documentation Describes the updraft, spanwise motion and missing landing.
+   * @evidence contracts/development/testing.md#behavioral-verification Reads retained flutter through the original solve window after its landing check fails.
+   * @evidence contracts/development/testing.md#independent-expectations Pure spanwise velocity coasts at 0.2 metres per second. An updraft faster than the plate's still-air terminal descent prevents contact.
+   */
+  it("retains the solved movement when wind keeps the plate airborne", (): void => {
+    const result: ReturnType<typeof preparePhysicalPropFlutter> = preparePhysicalPropFlutter({
+      chord: 0.2, thickness: 0.002, density: 350,
+      from: { position: { x: 0, y: 1.5, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+      velocity: { x: 0, y: 0, z: 0.2 }, spin: 0, start: 6, ground: 0.3,
+      wind: (): IAutoMovieVector3 => ({ x: 0, y: 5, z: 0 }),
+    });
+    if (result.success) assert.fail("An airborne plate reported a landing");
+    assert.equal(result.errors[0]?.cause, "interval");
+    assert.ok(nclose(result.value.at(7).transform.position.z, 0.2, 1e-12));
+    assert.deepEqual(result.value.instants, []);
+    const closing = result.value.at(result.value.end).transform;
+    assert.deepEqual(result.value.at(result.value.end + 1).transform, closing);
+    assert.deepEqual(result.errors[0]?.location, { filmTime: result.value.end, point: closing.position });
+  });
+
+  /**
    * Pins thin-plate descent, relative wind, and the landing event.
    *
    * Scenarios:
@@ -37,7 +58,8 @@ describe("preparePhysicalPropFlutter", () => {
     };
     const result: ReturnType<typeof preparePhysicalPropFlutter> =
       preparePhysicalPropFlutter(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
+    assert(result.value.type === "landed");
     const plan: AutoMovieEnginePhysicalProp.IFlutterPlan = result.value;
     const air: number = 1.225;
     const chord: number = 0.2;
@@ -74,7 +96,7 @@ describe("preparePhysicalPropFlutter", () => {
         spin: 180,
         velocity: { x: 0.4, y: -0.5, z: 0 },
       });
-    if (!spinning.success) throw new Error(spinning.fix);
+    if (!spinning.success) throw new Error(spinning.errors[0]!.fix);
     const release: ReturnType<typeof plan.at> = spinning.value.at(6);
     const addedChord: number = Math.PI * air * 0.002 ** 2 / 4;
     const addedFace: number = effectiveMass - mass;
@@ -90,7 +112,8 @@ describe("preparePhysicalPropFlutter", () => {
         thickness: 0.005,
         spin: 720,
       });
-    if (!tumbling.success) throw new Error(tumbling.fix);
+    if (!tumbling.success) throw new Error(tumbling.errors[0]!.fix);
+    assert(tumbling.value.type === "landed");
     // Two turns per second invert the broad face near one quarter second.
     // A dense plate keeps turning through this point despite air resistance.
     const inversion: number = props.start + 0.27;
@@ -104,7 +127,7 @@ describe("preparePhysicalPropFlutter", () => {
 
     const ground: ReturnType<typeof preparePhysicalPropFlutter> =
       preparePhysicalPropFlutter({ ...props, ground: 1.49901 });
-    assert(!ground.success && ground.type === "ground" && ground.axis === "ground", "cross section already intersects");
+    assert(!ground.success && ground.errors[0]!.cause === "ground" && ground.errors[0]!.axis === "ground", "cross section already intersects");
     const half: number = Math.PI / 360 * 0.51;
     const tilted: ReturnType<typeof preparePhysicalPropFlutter> =
       preparePhysicalPropFlutter({
@@ -114,6 +137,6 @@ describe("preparePhysicalPropFlutter", () => {
           rotation: { x: Math.sin(half), y: 0, z: 0, w: Math.cos(half) },
         },
       });
-    assert(!tilted.success && tilted.type === "tilt" && tilted.axis === "from.rotation", "span exceeds the angular threshold");
+    assert(!tilted.success && tilted.errors[0]!.cause === "tilt" && tilted.errors[0]!.axis === "from.rotation", "span exceeds the angular threshold");
   });
 });

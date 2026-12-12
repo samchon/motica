@@ -14,13 +14,14 @@ import { podScenicContainerConstruction } from "./podScenicContainerConstruction
 export function mountedPodScenicContainerConstruction(
   params: Omit<ICreateScenicContainerParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<ScenicContainerConstructionMountedPodContact, CreateScenicContainerDimension> {
-  const { builder, dimensions }: ReturnType<typeof drawScenicContainerConstruction<ScenicContainerConstructionMountedPodContact>> =
-    drawScenicContainerConstruction<ScenicContainerConstructionMountedPodContact>(
-      "cargoPod",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<ScenicContainerConstructionMountedPodContact, CreateScenicContainerDimension> {
+  const admitted = drawScenicContainerConstruction<ScenicContainerConstructionMountedPodContact>(
+    "cargoPod",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, dimensions } = admitted.value;
   const {
     width,
     depth,
@@ -38,5 +39,5 @@ export function mountedPodScenicContainerConstruction(
     ),
     extent: null,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

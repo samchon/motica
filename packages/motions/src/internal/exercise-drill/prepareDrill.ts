@@ -4,14 +4,16 @@ import type {
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanExerciseKey,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
 import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFoot";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { admitHumanEntryPlanted } from "../action-entry/requireHumanEntryPlanted";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { STANDING_WORKOUT_CUTS } from "../workout-planning/standing-workout/STANDING_WORKOUT_CUTS";
 import { standingWorkoutUpright } from "../workout-planning/standing-workout/standingWorkoutUpright";
 import type { IDrillOptions } from "./IDrillOptions";
@@ -25,11 +27,13 @@ export function prepareDrill(
   context: IAutoMovieMotionHumanActionContext,
   row: IDrillRow,
   options: IDrillOptions,
-): IAutoMovieMotionHumanPrepared {
-  AutoMovieMotionHumanEntry.base(context, ["standing"]);
-  AutoMovieMotionHumanEntry.planted(context, row.feet);
-  const { phases, keys }: IAutoMovieMotionHumanPhases.IRepeated<IAutoMovieMotionHumanExerciseKey.IKey> =
-    AutoMovieMotionHumanPhases.repeat(context, {
+): ReturnType<typeof prepareHumanSupportedAction> {
+  const entry: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["standing"]);
+  if (!entry.success) return entry;
+  const planted: ReturnType<typeof admitHumanEntryPlanted> = admitHumanEntryPlanted(context, row.feet);
+  if (!planted.success) return planted;
+  const repeated: ReturnType<typeof AutoMovieMotionHumanPhases.repeat<IAutoMovieMotionHumanExerciseKey.IKey>> =
+    AutoMovieMotionHumanPhases.repeat<IAutoMovieMotionHumanExerciseKey.IKey>(context, {
       enter: { name: "enter", length: row.approach },
       ...(row.approach === 0 ? {} : { first: row.first }),
       count: options.count ?? row.count,
@@ -46,9 +50,12 @@ export function prepareDrill(
           }),
       manner: options.manner,
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!repeated.success) return repeated;
+  const { phases, keys }: IAutoMovieMotionHumanPhases.IRepeated<IAutoMovieMotionHumanExerciseKey.IKey> = repeated.value;
+  const prepared: ReturnType<typeof prepareHumanSupportedAction> = prepareHumanSupportedAction(
+    context,
     phases,
-    base: AutoMovieMotionHumanBase.support(context, {
+    AutoMovieMotionHumanBase.support(context, {
       phases,
       contacts: row.feet.map(
         (side: AutoMovieHumanSide): IAutoMovieMotionHumanBase.ISupportContact<string> =>
@@ -64,7 +71,15 @@ export function prepareDrill(
       balance: "free",
       ends: "standing",
     }),
-    parts: [],
-    interrupts: STANDING_WORKOUT_CUTS,
-  });
+    (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: [],
+      interrupts: STANDING_WORKOUT_CUTS,
+    }),
+  );
+  return repeated.warnings === undefined ? prepared : {
+    ...prepared,
+    warnings: [...repeated.warnings, ...(prepared.warnings ?? [])],
+  };
 }

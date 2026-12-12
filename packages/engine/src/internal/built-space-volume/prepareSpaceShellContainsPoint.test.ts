@@ -16,10 +16,19 @@ const SHELL: IAutoMovieSpaceShell = {
 };
 
 void test("admits interior and surface points of a closed shell", (): void => {
-  const contains = prepareSpaceShellContainsPoint(SHELL);
+  let triangleReads = 0;
+  const contains = prepareSpaceShellContainsPoint({
+    vertices: SHELL.vertices,
+    get triangles() {
+      ++triangleReads;
+      return SHELL.triangles;
+    },
+  });
+  assert.equal(triangleReads, 0);
   assert.equal(contains({ x: 0.125, y: 0.125, z: 0.125 }), true);
   assert.equal(contains({ x: 0.5, y: 0.5, z: 0 }), true);
   assert.equal(contains({ x: 0.5, y: 0.5, z: 0.5 }), false);
+  assert.equal(triangleReads, 1);
 });
 
 void test("admits nothing when no complete triangle survives", (): void => {

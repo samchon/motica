@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionHumanBody, IAutoMovieQuaternion, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import type { AutoMovieMotionHumanUtensilTasks } from "../../tasks/AutoMovieMotionHumanUtensilTasks";
 import { prepareHumanCleaningStroke } from "./prepareHumanCleaningStroke";
 
-const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
+const IDENTITY: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 
 describe("prepareHumanCleaningStroke", () => {
-  test("refuses non-positive stroke or recovery seconds and missing handle custody", async () => {
-    const body = await humanFixtureBody("m-average");
+  test("refuses non-positive stroke or recovery seconds and missing handle custody", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const origin: IAutoMovieRigidTransform = { position: { x: 0, y: 0, z: 0.4 }, rotation: IDENTITY };
     const params: AutoMovieMotionHumanUtensilTasks.IFloorStroke = {
       tool: "vacuum",
@@ -24,36 +24,28 @@ describe("prepareHumanCleaningStroke", () => {
       recoverSeconds: 0.5,
     };
 
-    assert.throws(
-      () =>
+    for (const axis of ["strokeSeconds", "recoverSeconds"] as const) {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(
         prepareHumanCleaningStroke(
-          motionActionContext(body, { ...params, strokeSeconds: 0 }),
+          motionActionContext(body, { ...params, [axis]: 0 }),
           "vacuum",
           "forward",
           [{ side: "right", site: "handle" }],
         ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.kind === "parameter",
-    );
+      );
+      assert.deepEqual([finding.kind, finding.axis], ["parameter", axis]);
+    }
 
-    assert.throws(
-      () =>
-        prepareHumanCleaningStroke(
-          motionActionContext(body, params, {
-            props: [
-              {
-                subject: "vacuum",
-                frame: origin,
-                points: {},
-                affordances: [],
-              },
-            ],
-          }),
-          "vacuum",
-          "forward",
-          [{ side: "right", site: "handle" }],
-        ),
-      AutoMovieMotionHumanRefusal,
+    const custody: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareHumanCleaningStroke(
+        motionActionContext(body, params, {
+          props: [{ subject: "vacuum", frame: origin, points: {}, affordances: [] }],
+        }),
+        "vacuum",
+        "forward",
+        [{ side: "right", site: "handle" }],
+      ),
     );
+    assert.equal(custody.kind, "affordance");
   });
 });

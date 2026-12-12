@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -8,7 +8,8 @@ import { attitudePrepareCoordinated } from "../internal/motion-attitude/attitude
 import { attitudePrepareLimit } from "../internal/motion-attitude/attitudePrepareLimit";
 import { attitudePrepareSlew } from "../internal/motion-attitude/attitudePrepareSlew";
 import { AutoMovieEngineGravity } from "../physics/AutoMovieEngineGravity";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * How a body is turned: banked by its acceleration, slewed from one attitude to
@@ -75,9 +76,13 @@ export namespace AutoMovieEngineMotionAttitude {
   ): (
     props: ICoordinated,
   ) =>
-    | IAutoMovieMotionPreparationSuccess<ICoordinatedResult>
-    | IAutoMovieEngineRefusal<CoordinatedRefusal> {
-    return attitudePrepareCoordinated(source);
+    IAutoMovieResult<ICoordinatedResult, IAutoMovieEngineKernelError<CoordinatedRefusal>, null> {
+    const read: ReturnType<typeof attitudePrepareCoordinated> =
+      attitudePrepareCoordinated(source);
+    return (
+      props: ICoordinated,
+    ): IAutoMovieResult<ICoordinatedResult, IAutoMovieEngineKernelError<CoordinatedRefusal>, null> =>
+      admitKernelResult(read(props));
   }
 
   /** A rest-to-rest turn from one attitude to another. */
@@ -91,16 +96,26 @@ export namespace AutoMovieEngineMotionAttitude {
     /** The film second the turn begins. */
     start: number;
 
-    /** The greatest turning speed, degrees per second, positive. */
+    /**
+     * The greatest turning speed, degrees per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
     /**
      * The greatest change of turning speed, degrees per second squared,
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     acceleration: number;
 
-    /** The greatest jerk, degrees per second cubed, positive. */
+    /**
+     * The greatest jerk, degrees per second cubed, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     jerk: number;
   }
 
@@ -146,7 +161,7 @@ export namespace AutoMovieEngineMotionAttitude {
    * @param props The two attitudes, the start and the limits.
    * @returns The prepared turn.
    */
-  export function prepareSlew(props: ISlew): ISlewPlan {
+  export function prepareSlew(props: ISlew): ReturnType<typeof attitudePrepareSlew> {
     return attitudePrepareSlew(props);
   }
 

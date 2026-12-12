@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeAxillaryCrutch } from "../../props/AutoMovieArchetypeAxillaryCrutch";
 import { AXILLARY_CRUTCH_BANDS } from "./AXILLARY_CRUTCH_BANDS";
@@ -12,6 +13,7 @@ import { AXILLARY_CRUTCH_PAD_DEPTH } from "./AXILLARY_CRUTCH_PAD_DEPTH";
 import { AXILLARY_CRUTCH_PAD_HEIGHT } from "./AXILLARY_CRUTCH_PAD_HEIGHT";
 import { AXILLARY_CRUTCH_PAD_WIDTH } from "./AXILLARY_CRUTCH_PAD_WIDTH";
 import { AXILLARY_CRUTCH_UNITS } from "./AXILLARY_CRUTCH_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * An axillary (underarm) crutch: a shaft from its rubber tip to its underarm
@@ -20,19 +22,22 @@ import { AXILLARY_CRUTCH_UNITS } from "./AXILLARY_CRUTCH_UNITS";
 export function createAxillaryCrutchArchetype(
   params: AutoMovieArchetypeAxillaryCrutch.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeAxillaryCrutch.Affordance,
   AutoMovieArchetypeAxillaryCrutch.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeAxillaryCrutch.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeAxillaryCrutch.Dimension>(
       "axillaryCrutch",
       AXILLARY_CRUTCH_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeAxillaryCrutch.Dimension, number> =
     draw.dimensions(AXILLARY_CRUTCH_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const length: number = d.length;
   const r: number = d.diameter / 2;
   const grip: number = AXILLARY_CRUTCH_GRIP * length;
@@ -108,5 +113,5 @@ export function createAxillaryCrutchArchetype(
     width: AXILLARY_CRUTCH_PAD_DEPTH,
     depth: AXILLARY_CRUTCH_PAD_WIDTH,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

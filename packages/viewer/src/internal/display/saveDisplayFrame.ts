@@ -1,19 +1,26 @@
 import type { AutoMovieViewerDisplay } from "../../display/AutoMovieViewerDisplay";
 import { createViewerDisplayPublication } from "./createViewerDisplayPublication";
 
+/**
+ * Copy completed displays and save them asynchronously with bounded work.
+ *
+ * The caller owns completion, display facts and commitment. One encode and
+ * upload runs at a time and only the latest copy waits; a newer copy releases
+ * the surface of the one it replaces, and a failed copy keeps the pending and
+ * published frames. `prepare` stages a copy without starting an upload, and
+ * `commit` uploads the staged copy or copies the active display. Each upload
+ * posts the PNG as a data URL with the frame's metadata to `/display`.
+ * `commit` and `changed` report only whether the synchronous copy succeeded;
+ * an encoding or upload failure is logged as `AUTOMOVIE_DISPLAY_SAVE` and
+ * certifies no saved file.
+ *
+ * @param props The canvas or paint port, the metadata observer and the
+ *   optional bitmap retention port.
+ * @returns The publication's lifecycle controls.
+ */
 export function saveDisplayFrame(
   props: AutoMovieViewerDisplay.ISaveRequest,
 ): AutoMovieViewerDisplay.IPublication {
-  /**
-   * Copy a completed display before asynchronously encoding and saving it. The
-   * caller owns completion, facts and commitment. One encoder/upload and one
-   * latest pending bitmap bound work; failed snapshots retain the previous
-   * pending and published frame. Owned superseded surfaces are released. Prepare
-   * copies a provisional visible frame without starting an upload; commit admits
-   * the same staged bitmap, or copies a direct active display. Commit/change
-   * return whether synchronous copying succeeded; asynchronous encoding or HTTP
-   * failures are reported separately and do not certify IO.
-   */
   let sequence: number = 0;
   let running: boolean = false;
   const cancellation: AbortController = new AbortController();
@@ -56,19 +63,8 @@ export function saveDisplayFrame(
   let pending: ICreateViewerDisplaySaveSnapshotResult | undefined;
   async function flush(): Promise<void> {
     if (pending === undefined || running || !publication.active()) return;
-    const {
-      surface,
-      metadata,
-    }: {
-      surface: HTMLCanvasElement;
-      metadata: AutoMovieViewerDisplay.IDisplayMetadata & {
-        session?: string;
-        generation?: number;
-        width: number;
-        height: number;
-        displayedAt: string;
-      };
-    } = pending;
+    const { surface, metadata }: ICreateViewerDisplaySaveSnapshotResult =
+      pending;
     pending = undefined;
     running = true;
     const sequenceId: number = ++sequence;
@@ -132,7 +128,7 @@ export function saveDisplayFrame(
   }
   function copy(): boolean {
     try {
-      const completed: ICreateViewerDisplaySaveCompleted | undefined =
+      const completed: ICreateViewerDisplaySaveSnapshotResult | undefined =
         snapshot();
       if (completed === undefined) return false;
       if (pending !== undefined) {
@@ -168,18 +164,8 @@ export function saveDisplayFrame(
   return publication;
 }
 
+/** A copied display surface and the metadata its upload carries. */
 interface ICreateViewerDisplaySaveSnapshotResult {
-  surface: HTMLCanvasElement;
-  metadata: AutoMovieViewerDisplay.IDisplayMetadata & {
-    session?: string;
-    generation?: number;
-    width: number;
-    height: number;
-    displayedAt: string;
-  };
-}
-
-interface ICreateViewerDisplaySaveCompleted {
   surface: HTMLCanvasElement;
   metadata: AutoMovieViewerDisplay.IDisplayMetadata & {
     session?: string;

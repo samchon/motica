@@ -11,6 +11,8 @@ export interface IAutoMovieBernsteinCurvePiece64RationalXZPolynomialY
    * minus one gives the Y degree. The evaluator uses this field for the final
    * Y position and derivative, while the optional cache describes the XYZ
    * numerator and weight quotient before Y replacement.
+   *
+   * @minItems 1
    */
   polynomialYControls: readonly number[];
 }

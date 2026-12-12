@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createRelayBatonArchetype } from "./createRelayBatonArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** World Athletics Technical Rule 24.5: the baton's length and outside diameter, metres, and least mass, kilograms. */
 const LENGTH: readonly [number, number] = [0.28, 0.3];
@@ -19,14 +20,14 @@ describe("createRelayBatonArchetype", (): void => {
           minimum: LENGTH[0],
           maximum: LENGTH[1],
           source: "World Athletics Technical Rule 24.5",
-          measure: (s: number): number => archetypeExtent(createRelayBatonArchetype({}, s), "y").size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createRelayBatonArchetype({}, s)), "y").size,
         },
         {
           name: "relay baton diameter",
           minimum: DIAMETER[0],
           maximum: DIAMETER[1],
           source: "World Athletics Technical Rule 24.5",
-          measure: (s: number): number => archetypeExtent(createRelayBatonArchetype({}, s), "x").size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createRelayBatonArchetype({}, s)), "x").size,
         },
       ]),
       [],
@@ -34,12 +35,12 @@ describe("createRelayBatonArchetype", (): void => {
   });
 
   test("weighs at least the rule's 50 g and refuses less", (): void => {
-    for (let seed: number = 0; seed < 50; ++seed) assert(createRelayBatonArchetype({}, seed).body.mass >= MASS);
-    assert.throws((): unknown => createRelayBatonArchetype({ mass: 0.049 }, 1), AutoMovieArchetypeRefusal);
+    for (let seed: number = 0; seed < 50; ++seed) assert(requireArchetypeFixture(createRelayBatonArchetype({}, seed)).body.mass >= MASS);
+    assertArchetypeRefused(createRelayBatonArchetype({ mass: 0.049 }, 1));
   });
 
   test("grips the whole tube at its middle across its diameter", (): void => {
-    const baton = createRelayBatonArchetype({}, 4);
+    const baton = requireArchetypeFixture(createRelayBatonArchetype({}, 4));
     const y = archetypeExtent(baton, "y");
     const grip = baton.affordance("grip");
     assert.deepEqual(grip.frame.translation, { x: 0, y: y.size / 2, z: 0 });
@@ -49,7 +50,7 @@ describe("createRelayBatonArchetype", (): void => {
   });
 
   test("puts the front and back faces on the tube's two ends", (): void => {
-    const baton = createRelayBatonArchetype({}, 4);
+    const baton = requireArchetypeFixture(createRelayBatonArchetype({}, 4));
     const y = archetypeExtent(baton, "y");
     assert.equal(baton.affordance("back").frame.translation.y, y.low);
     assert.equal(baton.affordance("front").frame.translation.y, y.high);

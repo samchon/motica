@@ -16,11 +16,8 @@ export interface IAutoMovieRenderTextureTarget {
   /** Shadow attachment's stable scope, light and native map/filtering role. */
   shadow?: IAutoMovieRenderTextureTarget.IShadowAddress;
 
-  /**
-   * Color and depth face population: one for a 2D target, six for a cube.
-   * Omission preserves the legacy 2D attachment profile.
-   */
-  faces?: 1 | 6;
+  /** Color and depth face population: one for a 2D target, six for a cube. */
+  faces: 1 | 6;
 
   /**
    * Physical target width in pixels, observed or conservatively factory-bound,
@@ -50,11 +47,11 @@ export interface IAutoMovieRenderTextureTarget {
   depthBytesPerTexel: number | null;
 
   /**
-   * Whether resolved depth is a Texture allocation rather than a renderbuffer.
-   * Omission retains the legacy renderbuffer profile; color and depth textures
-   * both contribute to the renderer's allocation count.
+   * Whether resolved depth is a Texture allocation rather than a renderbuffer;
+   * color and depth textures both contribute to the renderer's allocation
+   * count.
    */
-  depthTexture?: boolean;
+  depthTexture: boolean;
 }
 
 /** Shadow address of a render texture target. */

@@ -14,14 +14,15 @@ import { rigidQuadrupedRigDelta } from "./rigidQuadrupedRigDelta";
  */
 /**
  * Compute one admitted carrier delta per bone.
- * @param neutral Complete neutral world frames of the source rig, each at
- * its bone's place in AutoMovieArchetypeQuadrupedSkeleton.BONES.
- * @param current Complete current world frames of that same rig, placed
- * alike.
+ * @param neutral Neutral world frames of the source rig, each at its bone's
+ * place in QUADRUPED_SKELETON_BONES; a bone the source does not lay is
+ * undefined.
+ * @param current Current world frames of that same rig, placed alike.
  * @returns Fresh rigid maps from original coordinates to current coordinates,
- * placed alike.
- * @throws {RangeError} For incomplete/unknown vocabularies, invalid rigid
- * frames or unrepresentable derived translations.
+ * placed alike; undefined for a bone the source does not lay.
+ * @throws {RangeError} For a vocabulary of another length, a bone framed in
+ * one state but not the other, invalid rigid frames or unrepresentable
+ * derived translations.
  */
 export function betweenQuadrupedRigDelta(
   neutral: readonly (IAutoMovieTransform | undefined)[],
@@ -32,17 +33,21 @@ export function betweenQuadrupedRigDelta(
     current.length !== QUADRUPED_SKELETON_BONES.length ||
     QUADRUPED_SKELETON_BONES.some(
       (_bone: AutoMovieArchetypeQuadrupedBody.Bone, index: number): boolean =>
-        neutral[index] === undefined || current[index] === undefined,
+        (neutral[index] === undefined) !== (current[index] === undefined),
     )
   )
     throw new RangeError(
       "Quadruped deltas require both complete actual FK states",
     );
-  const deltas: AutoMovieArchetypeFrame.IMotion[] = [];
+  const deltas: (AutoMovieArchetypeFrame.IMotion | undefined)[] = [];
   for (let index: number = 0; index < QUADRUPED_SKELETON_BONES.length; index++) {
     const bone: AutoMovieArchetypeQuadrupedBody.Bone = QUADRUPED_SKELETON_BONES[index]!;
-    const old: IAutoMovieTransform = neutral[index]!;
-    const now: IAutoMovieTransform = current[index]!;
+    const old: IAutoMovieTransform | undefined = neutral[index];
+    const now: IAutoMovieTransform | undefined = current[index];
+    if (old === undefined || now === undefined) {
+      deltas.push(undefined);
+      continue;
+    }
     rigidQuadrupedRigDelta(old, bone);
     rigidQuadrupedRigDelta(now, bone);
     const rotation: IAutoMovieTransform["rotation"] =

@@ -2,7 +2,9 @@ import type {
   IAutoMovieIntegrateAirborneRotation,
   IAutoMovieMotionTrajectoryPartition,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSolveAirborneTakeoff,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -41,7 +43,7 @@ export function prepareAirborneTakeoffTrial(
   ) => number[][] = prepareAirborneTakeoffJacobian(axes);
   const flown: Pick<
     IAutoMovieIntegrateAirborneRotation.IProps,
-    "history" | "start" | "end" | "q0" | "h" | "tolerance" | "errorScope" | "partition"
+    "history" | "start" | "end" | "q0" | "h" | "tolerance" | "partition"
   > = {
     history: props.history,
     start: props.start,
@@ -49,7 +51,6 @@ export function prepareAirborneTakeoffTrial(
     q0: props.q0,
     h: props.h,
     tolerance: props.integration,
-    errorScope: props.errorScope,
     partition,
   };
   const directions: IAutoMovieVector3[] = [0, 1, 2].map(
@@ -98,29 +99,36 @@ export function prepareAirborneTakeoffTrial(
       current?: IAirborneTakeoffTrialPoint,
       rejected?: IAirborneTakeoffTrialPoint,
       judged?: boolean,
-    ): IAirborneTakeoffTrialPoint => {
+    ): IAutoMovieResult<
+      IAirborneTakeoffTrialPoint,
+      IAutoMovieTrajectoryIntegrationError,
+      AutoMovieEngineMotionAirborneTakeoff.IIntegratingFlight
+    > => {
       if (judged !== true) {
-        if (reuses(current, local, sensitive)) return retarget(current, target);
+        if (reuses(current, local, sensitive))
+          return { success: true, value: retarget(current, target) };
         if (reuses(rejected, local, sensitive))
-          return retarget(rejected, target);
+          return { success: true, value: retarget(rejected, target) };
       }
-      const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
-        AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
-          ...flown,
-          momentum: AutoMovieEngineQuaternion.rotateVector(frame, {
-            x: local[0]!,
-            y: local[1]!,
-            z: local[2]!,
-          }),
-          momentumTolerance:
-            judged === true ? props.momentumTolerance : undefined,
-          variations: sensitive ? directions : undefined,
-        });
+      const momentum = AutoMovieEngineQuaternion.rotateVector(frame, {
+        x: local[0]!,
+        y: local[1]!,
+        z: local[2]!,
+      });
+      const integration = AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
+        ...flown,
+        momentum,
+        momentumTolerance: judged === true ? props.momentumTolerance : undefined,
+        variations: sensitive ? directions : undefined,
+      });
+      const flight: IAutoMovieIntegrateAirborneRotation.IFlight = integration.value;
+      if (!integration.success)
+        return { ...integration, value: { flight, momentum } };
       const end: IAutoMovieSolveAirborneTakeoff.IAngles = unwrap(
         (t: number): IAutoMovieQuaternion =>
           AutoMovieEngineQuaternion.multiply(flight.orientation(t), axes),
       );
-      return retarget(
+      const value = retarget(
         {
           local: [...local],
           end,
@@ -135,6 +143,7 @@ export function prepareAirborneTakeoffTrial(
         },
         target,
       );
+      return { success: true, value };
     },
   };
 }

@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionBandProfile64,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -26,7 +28,7 @@ export function constructionSplitBandSections(
   n: number,
   profiles: readonly IAutoMovieConstructionBandProfile64[],
   normals: IAutoMovieSolidSurface = plain,
-): IConstructionSplitBandSectionsResultItem[] {
+): IAutoMovieResult<IConstructionSplitBandSectionsResultItem[], IAutoMovieGeometryError, null> {
   const shares: number[] = [
     ...new Set(
       profiles.flatMap((p: IAutoMovieConstructionBandProfile64): number[] =>
@@ -43,63 +45,52 @@ export function constructionSplitBandSections(
         [0, ...p.knots.map((k: [number, number]): number => k[1]), 0],
       ),
   );
-  return shares.map(
-    (
-      t: number,
-    ): {
-      t: number;
-      jets: [
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-        AutoMovieVector3Tuple,
-      ][];
-    } => ({
-      t,
-      jets: Array.from(
-        { length: n },
-        (
-          _: unknown,
-          k: number,
-        ): [
-          AutoMovieVector3Tuple,
-          AutoMovieVector3Tuple,
-          AutoMovieVector3Tuple,
-        ] => {
-          const c: number = (2 * Math.PI * k) / n;
-          const jet: IAutoMovieSolidSurface.IJet = plain.jet(t * L, c);
-          const p: AutoMovieVector3Tuple = [jet.p[0], jet.p[1], jet.p[2]];
-          const d1: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.scale(
-            [jet.u[0], jet.u[1], jet.u[2]],
-            L,
-          );
-          const d2: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.scale(
-            [jet.uu[0], jet.uu[1], jet.uu[2]],
-            L * L,
-          );
-          const carrier: IAutoMovieSolidSurface.IJet =
-            normals === plain ? jet : normals.jet(t * L, c);
-          const normal: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
-            AutoMovieEngineSolidVector.scale(AutoMovieEngineSolidVector.cross(carrier.u, carrier.v), normals.orientation),
-          );
-          let depth: [number, number, number] = [0, 0, 0];
-          profiles.forEach(
-            (
-              profile: IAutoMovieConstructionBandProfile64,
-              i: number,
-            ): void => {
-              const w: number = weightConstructionSplitBand(c, profile);
-              const [v, s, b]: [number, number, number] = depths[i]!(t);
-              depth = [depth[0] + w * v, depth[1] + w * s, depth[2] + w * b];
-            },
-          );
-          if (normal === null) return [p, d1, d2];
-          return [
-            AutoMovieEngineSolidVector.sub(p, AutoMovieEngineSolidVector.scale(normal, depth[0])),
-            AutoMovieEngineSolidVector.sub(d1, AutoMovieEngineSolidVector.scale(normal, depth[1])),
-            AutoMovieEngineSolidVector.sub(d2, AutoMovieEngineSolidVector.scale(normal, depth[2])),
-          ];
-        },
-      ),
-    }),
+  const clocks: number[] = Array.from(
+    { length: n },
+    (_: unknown, k: number): number => (2 * Math.PI * k) / n,
   );
+  const columns: number[][] = clocks.map((clock: number): number[] =>
+    profiles.map((profile): number => weightConstructionSplitBand(clock, profile)),
+  );
+  const lengthSquared: number = L * L;
+  const sections: IConstructionSplitBandSectionsResultItem[] = [];
+  for (const t of shares) {
+    const station: number = t * L;
+    const depthJets: [number, number, number][] = depths.map((depth) => depth(t));
+    const jets: IConstructionSplitBandSectionsResultItem["jets"] = [];
+    for (const [k, c] of clocks.entries()) {
+      const sampled: ReturnType<IAutoMovieSolidSurface["jet"]> = plain.jet(station, c);
+      if (!sampled.success) return sampled;
+      const { p, u, uu } = sampled.value;
+      const d1: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.scale(u, L);
+      const d2: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.scale(uu, lengthSquared);
+      const carried: ReturnType<IAutoMovieSolidSurface["jet"]> =
+        normals === plain ? sampled : normals.jet(station, c);
+      if (!carried.success) return carried;
+      const normal: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
+        AutoMovieEngineSolidVector.scale(
+          AutoMovieEngineSolidVector.cross(carried.value.u, carried.value.v),
+          normals.orientation,
+        ),
+      );
+      if (normal === null) {
+        jets.push([[...p], d1, d2]);
+        continue;
+      }
+      const depth: [number, number, number] = [0, 0, 0];
+      for (const [i, weight] of columns[k]!.entries()) {
+        const [value, slope, bend] = depthJets[i]!;
+        depth[0] += weight * value;
+        depth[1] += weight * slope;
+        depth[2] += weight * bend;
+      }
+      jets.push([
+        AutoMovieEngineSolidVector.sub(p, AutoMovieEngineSolidVector.scale(normal, depth[0])),
+        AutoMovieEngineSolidVector.sub(d1, AutoMovieEngineSolidVector.scale(normal, depth[1])),
+        AutoMovieEngineSolidVector.sub(d2, AutoMovieEngineSolidVector.scale(normal, depth[2])),
+      ]);
+    }
+    sections.push({ t, jets });
+  }
+  return { success: true, value: sections };
 }

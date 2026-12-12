@@ -1,3 +1,4 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { QuadrupedHoofTrackTarget } from "./QuadrupedHoofTrackTarget";
 
 /**
@@ -5,7 +6,7 @@ import type { QuadrupedHoofTrackTarget } from "./QuadrupedHoofTrackTarget";
  */
 export interface IQuadrupedSwingGoalSwing {
   span: number;
-  target: QuadrupedHoofTrackTarget;
+  target: AutoMovieArchetype.IAdmission<QuadrupedHoofTrackTarget>;
   obstacleLift: number | (() => number);
   baseLift: number;
   height: number;

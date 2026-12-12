@@ -4,7 +4,7 @@ import type {
   IAutoMovieInspectionDiagnostics,
 } from "@automovie/interface";
 
-import type { ICameraOcclusionPixelMeasurement } from "./ICameraOcclusionPixelMeasurement";
+import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 
 /**
  * Report an exact pixel count that breaks the authored limit or finds no
@@ -13,7 +13,7 @@ import type { ICameraOcclusionPixelMeasurement } from "./ICameraOcclusionPixelMe
 export function reportPixels(
   findings: IAutoMovieInspectionDiagnostics.IFinding[],
   path: string,
-  attempt: Extract<ICameraOcclusionPixelMeasurement, { success: true }>,
+  attempt: AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels,
   maxOcclusionRatio: number,
   grade: IAutoMovieCameraInspection.Framing,
 ): void {

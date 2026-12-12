@@ -16,6 +16,9 @@ export interface IHumanArmLaidTrajectoryRead {
    */
   readonly problem: IHumanArmTrajectoryProblem;
 
+  /** Whether the authored problem was reflected to use the right-first frame. */
+  readonly mirrored?: true;
+
   /**
    * The context builder.
    */

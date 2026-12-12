@@ -1,3 +1,5 @@
+import type { AutoMovieEngineSchedule } from "@automovie/engine";
+
 /**
  * One pair's record over the grid: the instant it is next due, its place among
  * those kept (-1 for none), the greatest depth it read (or the nanometre a
@@ -7,5 +9,5 @@ export interface IPairRecord {
   due: number;
   kept: number;
   recorded: number;
-  advance: (at: number, margin: number) => number;
+  advance: ReturnType<typeof AutoMovieEngineSchedule.prepareAdvanceGrid>;
 }

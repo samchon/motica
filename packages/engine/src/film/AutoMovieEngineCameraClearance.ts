@@ -9,7 +9,7 @@ import {
 } from "@automovie/interface";
 
 import { compileCameraClearanceReports as compileCameraClearanceReportsImplementation } from "../internal/camera-clearance/compileCameraClearanceReports";
-import { evaluateCameraClearance as evaluateCameraClearanceImplementation } from "../internal/camera-clearance/evaluateCameraClearance";
+import { evaluateCameraClearanceOutcome } from "../internal/camera-clearance/evaluateCameraClearance";
 import { evaluateCameraDepthPrecision } from "../internal/camera-clearance/evaluateCameraDepthPrecision";
 import { sectionPlaneDistance } from "../internal/camera-clearance/sectionPlaneDistance";
 import { sectionPlanesKeepPoint } from "../internal/camera-clearance/sectionPlanesKeepPoint";
@@ -42,21 +42,17 @@ export namespace AutoMovieEngineCameraClearance {
    *
    * Use linear translation, constant scale, constant-speed rotation and
    * obstacles enclosed by endpoint boxes. The slerp sagitta does not cover the
-   * sampler's small-angle normalized lerp. Invalid clocks, samples or obstacle
-   * sets throw.
+   * sampler's small-angle normalized lerp.
    *
    * @param input - Complete current-revision camera and obstacle sample plan.
    * @returns The take's report: `clear` with no findings, `blocked` with each
-   *   contact's part, obstacle and inclusive interval, or `stale`.
-   * @throws Error when the sample rate or duration is invalid, when the samples
-   *   omit a fixed-clock instant, leave `[0, duration]` or are not strictly
-   *   increasing, or when a box is inverted, an obstacle id repeats within a
-   *   sample, or the obstacle id set changes between samples.
+   *   contact's part, obstacle and inclusive interval, or `stale`. An invalid
+   *   clock, obstacle sample or derived bound returns a located finding.
    */
   export function evaluateCameraClearance(
     input: IAutoMovieCameraClearanceEvaluation,
-  ): IAutoMovieCameraClearanceReport {
-    return evaluateCameraClearanceImplementation(input);
+  ): ReturnType<typeof evaluateCameraClearanceOutcome> {
+    return evaluateCameraClearanceOutcome(input);
   }
 
   /**

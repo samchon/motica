@@ -21,9 +21,7 @@ export function placed(
   dynamic: boolean,
   velocity?: IAutoMovieVector3,
 ): IAutoMoviePhysicalSimulationInput.IBody {
-  const root: string | undefined = rigid.profile.segments[0]?.bone;
-  if (root === undefined || rigid.profile.segments.length !== 1)
-    throw new RangeError(`Deck object ${rigid.id} needs one rigid segment`);
+  const root: string = rigid.profile.segments[0]!.bone;
   const target: IAutoMoviePhysicalSimulationInput.ITarget = {
     strength: 0,
     ...(dynamic ? { dynamicSegments: [root] } : {}),

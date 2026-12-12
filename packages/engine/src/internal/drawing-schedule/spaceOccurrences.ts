@@ -2,7 +2,10 @@ import type {
   IAutoMovieBuiltConnector,
   IAutoMovieBuiltEnvironment,
   IAutoMovieBuiltSpace,
+  IAutoMovieConstraintError,
   IAutoMovieDrawingScheduleBox,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -31,19 +34,19 @@ import type { ISpaceOccurrencesExtent } from "./ISpaceOccurrencesExtent";
  */
 export function spaceOccurrences(
   environment: IAutoMovieBuiltEnvironment,
-): IOccurrence[] {
+): IAutoMovieResult<IOccurrence[], IAutoMovieConstraintError | IAutoMovieGeometryError> {
   const bounds = environmentSpacesContentBounds(
     environment,
     environment.spaces.map((space) => space.id),
   );
-  return environment.spaces.map((space: IAutoMovieBuiltSpace): IOccurrence => {
+  const value = environment.spaces.map((space: IAutoMovieBuiltSpace): IOccurrence => {
     const declared: IAutoMovieDrawingScheduleBox | null =
       drawingSpaceBox(space);
     const nodes: string[] = environmentSpaceNodes(
       environment,
       space.id,
     ).sort(compareCodeUnits);
-    const content: IAutoMovieSubjectBox | null = bounds.get(space.id) ?? null;
+    const content: IAutoMovieSubjectBox | null = bounds.value.get(space.id) ?? null;
     const extent: ISpaceOccurrencesExtent =
       declared === null
         ? { width: null, height: null }
@@ -82,4 +85,5 @@ export function spaceOccurrences(
       },
     };
   });
+  return { ...bounds, value };
 }

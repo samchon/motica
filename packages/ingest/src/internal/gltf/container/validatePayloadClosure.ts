@@ -1,5 +1,6 @@
 import type { AutoMovieExternalModelResourceResolver } from "@automovie/interface";
 
+import { formatCount } from "../../text/formatCount";
 import { object } from "../properties/object";
 import { decodeDataUri } from "./decodeDataUri";
 
@@ -27,7 +28,7 @@ export function validatePayloadClosure(
           );
         if (props.bin === null)
           throw new Error(
-            `buffers[${index}] declares ${length} bytes but the GLB has no BIN chunk.`,
+            `buffers[${index}] declares ${formatCount(length, "byte")} but the GLB has no BIN chunk.`,
           );
         if (props.bin.byteLength < length || props.bin.byteLength > length + 3)
           throw new Error(
@@ -40,7 +41,7 @@ export function validatePayloadClosure(
         const bytes: Uint8Array = decodeDataUri(uri, `buffers[${index}].uri`);
         if (bytes.byteLength !== length)
           throw new Error(
-            `buffers[${index}] data URI has ${bytes.byteLength} bytes, not declared byteLength ${length}.`,
+            `buffers[${index}] data URI has ${formatCount(bytes.byteLength, "byte")}, not declared byteLength ${length}.`,
           );
         return bytes;
       }
@@ -51,7 +52,7 @@ export function validatePayloadClosure(
         );
       if (bytes.byteLength !== length)
         throw new Error(
-          `External buffer "${uri}" has ${bytes.byteLength} bytes, not declared byteLength ${length}.`,
+          `External buffer "${uri}" has ${formatCount(bytes.byteLength, "byte")}, not declared byteLength ${length}.`,
         );
       return bytes;
     },

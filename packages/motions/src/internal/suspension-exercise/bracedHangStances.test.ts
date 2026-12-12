@@ -1,47 +1,57 @@
+import type {
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { bracedHangStances } from "./bracedHangStances";
+import type { IHangBracedStance } from "../locomotion/IHangBracedStance";
+import type { IHangStaged } from "./IHangStaged";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("bracedHangStances", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context = motionActionContext(body, {});
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "hold", length: 1.5, fixed: true }],
-  });
-  const staged = [
+  }));
+  const staged: IHangStaged[] = [
     {
       subject: "wall",
       name: "lh",
       target: { type: "site" as const, entity: "wall", site: "lh" },
-      frame: () => ({ position: { x: 0.2, y: 2, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
+      frame: (): ReturnType<IHangStaged["frame"]> =>
+        ({ success: true, value: { position: { x: 0.2, y: 2, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } }),
     },
     {
       subject: "wall",
       name: "rh",
       target: { type: "site" as const, entity: "wall", site: "rh" },
-      frame: () => ({ position: { x: -0.2, y: 2, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
+      frame: (): ReturnType<IHangStaged["frame"]> =>
+        ({ success: true, value: { position: { x: -0.2, y: 2, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } }),
     },
     {
       subject: "wall",
       name: "lf",
       target: { type: "site" as const, entity: "wall", site: "lf" },
-      frame: () => ({ position: { x: 0.2, y: 0.4, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
+      frame: (): ReturnType<IHangStaged["frame"]> =>
+        ({ success: true, value: { position: { x: 0.2, y: 0.4, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } }),
     },
     {
       subject: "wall",
       name: "rf",
       target: { type: "site" as const, entity: "wall", site: "rf" },
-      frame: () => ({ position: { x: -0.2, y: 0.4, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
+      frame: (): ReturnType<IHangStaged["frame"]> =>
+        ({ success: true, value: { position: { x: -0.2, y: 0.4, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } }),
     },
   ];
 
   test("returns null when any stance omits a limb or names a non-hand/foot effector", () => {
-    const partial = bracedHangStances(
+    const partial: IHangBracedStance[] | null = requireMotionValue(bracedHangStances(
       context,
       {
         phases,
@@ -56,12 +66,12 @@ describe("bracedHangStances", async () => {
         ],
       },
       staged,
-    );
+    ));
     assert.equal(partial, null);
   });
 
   test("packs all four holds and resolves the stance's phase time when complete", () => {
-    const complete = bracedHangStances(
+    const complete: IHangBracedStance[] | null = requireMotionValue(bracedHangStances(
       context,
       {
         phases,
@@ -78,7 +88,7 @@ describe("bracedHangStances", async () => {
         ],
       },
       staged,
-    );
+    ));
     assert.ok(complete !== null);
     assert.equal(complete.length, 1);
     assert.ok(Math.abs(complete[0]!.time - 1.5) < 1e-12);

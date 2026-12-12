@@ -7,4 +7,6 @@ import type {
 export interface ILeggedFittedArticulationGoal {
   target: IAutoMovieVector3;
   rotation: IAutoMovieQuaternion;
+  /** Whether the sole is bearing at that attitude at this second. */
+  planted?: boolean;
 }

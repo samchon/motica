@@ -72,15 +72,19 @@ export function prepareEntryPosture(
     function before(): IAutoMovieMotionHumanPosture {
       return read;
     }
+    const samples: IAutoMovieMotionFrameSample[] = [];
+    for (const frame of inputs) {
+      const reader: ReturnType<typeof frame> = frame(before);
+      const sample: ReturnType<typeof reader.sample> = reader.sample(t - context.offset);
+      for (const warning of sample.warnings ?? []) context.notice?.(warning);
+      if (sample.success) samples.push(sample.value);
+      else for (const finding of sample.errors) context.notice?.(finding);
+    }
+    if (samples.length !== inputs.length) return read;
     return {
       ...lay(
         t,
-        inputs.map(
-          (
-            frame: ReturnType<typeof prepareHumanFrame>,
-          ): IAutoMovieMotionFrameSample =>
-            frame(before).sample(t - context.offset),
-        ),
+        samples,
         undefined,
         read,
       ).posture,

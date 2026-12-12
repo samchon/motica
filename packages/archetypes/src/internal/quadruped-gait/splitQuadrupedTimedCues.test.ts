@@ -4,6 +4,8 @@ import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetype
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import type { IQuadrupedTimedRouteRoute } from "./IQuadrupedTimedRouteRoute";
 import { splitQuadrupedTimedCues } from "./splitQuadrupedTimedCues";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 // 12 m straight at an even 3 m/s, four seconds long.
 const TRAJECTORY: AutoMovieArchetypeTrajectory.ITrajectory = {
@@ -15,7 +17,7 @@ const TRAJECTORY: AutoMovieArchetypeTrajectory.ITrajectory = {
 };
 
 const ROUTE: IQuadrupedTimedRouteRoute = {
-  plan: planArchetypeTrajectoryLegs("horse", TRAJECTORY),
+  plan: requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", TRAJECTORY)),
   trajectory: TRAJECTORY,
   holds: [{ start: 1, duration: 0.5 }],
 };
@@ -32,14 +34,14 @@ function straight(leg: AutoMovieArchetypeTrajectory.Leg | undefined, label: stri
 
 describe("splitQuadrupedTimedCues", (): void => {
   test("splits the leg at each cue's distances and names the cued stretches", (): void => {
-    const split: IQuadrupedTimedRouteRoute = splitQuadrupedTimedCues(
+    const split: IQuadrupedTimedRouteRoute = requireArchetypeFixture(splitQuadrupedTimedCues(
       ROUTE,
       [
         { from: 1, to: 2, gait: "trot" },
         { from: 3, to: 4, gait: "canter", lead: "right" },
       ],
       "horse",
-    );
+    ));
     const legs = split.trajectory.legs;
     assert.deepEqual(legs.map((leg) => [leg.gait, leg.lead]), [
       [undefined, undefined],
@@ -58,7 +60,7 @@ describe("splitQuadrupedTimedCues", (): void => {
   });
 
   test("keeps one uncued leg without cues", (): void => {
-    const split: IQuadrupedTimedRouteRoute = splitQuadrupedTimedCues(ROUTE, [], "horse");
+    const split: IQuadrupedTimedRouteRoute = requireArchetypeFixture(splitQuadrupedTimedCues(ROUTE, [], "horse"));
     assert.equal(split.trajectory.legs.length, 1);
     near(straight(split.trajectory.legs[0], "leg"), 12, "leg");
   });
@@ -69,9 +71,9 @@ describe("splitQuadrupedTimedCues", (): void => {
       [{ from: 2, to: 1, gait: "trot" }],
       [{ from: 1, to: 3, gait: "trot" }, { from: 2, to: 4, gait: "walk" }],
     ] as const)
-      assert.throws(
-        (): IQuadrupedTimedRouteRoute => splitQuadrupedTimedCues(ROUTE, cues, "horse"),
-        { name: "AutoMovieArchetypeRefusal", archetype: "horse", axis: "trajectory" },
+      assertArchetypeRefused(
+        splitQuadrupedTimedCues(ROUTE, cues, "horse"),
+        { domain: "archetype", archetype: "horse", axis: "trajectory" },
       );
   });
 });

@@ -12,6 +12,10 @@ export interface IAutoMovieRecoveryCurveOverride {
    */
   curve: IAutoMovieCubicBezierCurve64;
 
-  /** Nonnegative numerical PL-data upper estimate in millimetres. */
+  /**
+   * Nonnegative numerical PL-data upper estimate in millimetres.
+   *
+   * @minimum 0
+   */
   dataUpperEstimateMm: number;
 }

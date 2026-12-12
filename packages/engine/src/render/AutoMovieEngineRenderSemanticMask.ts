@@ -1,18 +1,20 @@
-import {
+import type {
+  IAutoMovieRenderSubject,
+  IAutoMovieResult,
   IAutoMovieSemanticMask,
+  IAutoMovieSemanticMaskCapacityError,
   IAutoMovieSemanticMaskEntry,
-  type IAutoMovieRenderSubject,
-  type IAutoMovieSemanticMaskResolution,
+  IAutoMovieSemanticMaskError,
+  IAutoMovieSemanticMaskResolution,
 } from "@automovie/interface";
 
-import { assertSemanticMaskCapacity as assertSemanticMaskCapacityInternal } from "../internal/semantic-mask/assertSemanticMaskCapacity";
+import { admitSemanticMaskCapacity as admitSemanticMaskCapacityInternal } from "../internal/semantic-mask/admitSemanticMaskCapacity";
 import { canonicalSemanticMaskPayload as canonicalSemanticMaskPayloadInternal } from "../internal/semantic-mask/canonicalSemanticMaskPayload";
 import { deriveSemanticMask as deriveSemanticMaskInternal } from "../internal/semantic-mask/deriveSemanticMask";
 import { digestSemanticMask as digestSemanticMaskInternal } from "../internal/semantic-mask/digestSemanticMask";
 import { renderSemanticMaskSidecar as renderSemanticMaskSidecarInternal } from "../internal/semantic-mask/renderSemanticMaskSidecar";
 import { resolveSemanticMask as resolveSemanticMaskInternal } from "../internal/semantic-mask/resolveSemanticMask";
 import { semanticMaskNodeIndex as semanticMaskNodeIndexInternal } from "../internal/semantic-mask/semanticMaskNodeIndex";
-import { semanticMaskVerificationFailure as semanticMaskVerificationFailureInternal } from "../internal/semantic-mask/semanticMaskVerificationFailure";
 import { verifySemanticMask as verifySemanticMaskInternal } from "../internal/semantic-mask/verifySemanticMask";
 
 /** Public operations for Auto Movie Engine Render Semantic Mask. */
@@ -25,8 +27,10 @@ export namespace AutoMovieEngineRenderSemanticMask {
    * truncating structural evidence. This check does not certify claim identities,
    * drawable coverage or the optional slot population.
    */
-  export function assertAutoMovieSemanticMaskCapacity(entities: number): void {
-    return assertSemanticMaskCapacityInternal(entities);
+  export function admitAutoMovieSemanticMaskCapacity(
+    entities: number,
+  ): IAutoMovieResult<null, IAutoMovieSemanticMaskCapacityError> {
+    return admitSemanticMaskCapacityInternal(entities);
   }
 
   /**
@@ -40,18 +44,6 @@ export namespace AutoMovieEngineRenderSemanticMask {
     mask: IAutoMovieSemanticMask,
   ): Map<string, IAutoMovieSemanticMaskEntry> {
     return semanticMaskNodeIndexInternal(mask);
-  }
-
-  /**
-   * Return the typed reason from a semantic-mask verifier refusal.
-   *
-   * Receipt consumers use this instead of parsing error prose, while unrelated
-   * exceptions remain distinguishable as `null`.
-   */
-  export function autoMovieSemanticMaskVerificationFailure(
-    error: unknown,
-  ): "unsupported" | "invalid" | "digest-mismatch" | null {
-    return semanticMaskVerificationFailureInternal(error);
   }
 
   /**
@@ -95,13 +87,11 @@ export namespace AutoMovieEngineRenderSemanticMask {
    * `flame:<node>/<cue>`, and each is owned by its prop's node, so a screen's
    * face or a candle's flame resolves to itself first and then the prop.
    *
-   * Throws when the subject declares more entities than one bounded mask can
-   * address. Silently dropping the excess would make a mask that segments a
-   * different world than the one drawn.
+   * Duplicate identities and required claims above capacity refuse derivation.
    */
   export function deriveAutoMovieSemanticMask(
     subject: IAutoMovieRenderSubject,
-  ): IAutoMovieSemanticMask {
+  ): IAutoMovieResult<IAutoMovieSemanticMask, IAutoMovieSemanticMaskError, null> {
     return deriveSemanticMaskInternal(subject);
   }
 
@@ -120,19 +110,13 @@ export namespace AutoMovieEngineRenderSemanticMask {
   }
 
   /**
-   * Serialize one mask as the sidecar that travels beside the pixels: pretty
-   * JSON, declared field order, one trailing newline.
+   * Serialize a verified semantic mask as a sidecar.
    *
-   * A mask frame is unreadable on its own. `#0A1B2C` is a door leaf only because
-   * this document says so, so the palette has to leave the renderer with the
-   * frames rather than be re-derived by whoever opens them later; a consumer that
-   * re-derived it from a design that has since moved on would read yesterday's
-   * colours off today's pixels. The bytes are the same convention the caption and
-   * pose-keypoint sidecars use, so a host writes all three the same way.
+   * The sidecar uses pretty JSON, canonical field order and a trailing newline.
    */
   export function renderAutoMovieSemanticMaskSidecar(
-    mask: IAutoMovieSemanticMask,
-  ): string {
+    mask: unknown,
+  ): IAutoMovieResult<string, IAutoMovieSemanticMaskError, null> {
     return renderSemanticMaskSidecarInternal(mask);
   }
 
@@ -155,16 +139,13 @@ export namespace AutoMovieEngineRenderSemanticMask {
   }
 
   /**
-   * Refuse a historical, foreign, or self-inconsistent semantic mask.
+   * Verify a semantic mask's format, structure and canonical digest.
    *
-   * This verifies current format identity and the complete canonical payload
-   * digest. Semantic graph validity remains the derivation owner's concern, so a
-   * consumer cannot accidentally reinterpret a v1 sidecar as current v2
-   * evidence.
+   * A successful result returns the mask in canonical order.
    */
   export function verifyAutoMovieSemanticMask(
-    mask: IAutoMovieSemanticMask,
-  ): void {
+    mask: unknown,
+  ): IAutoMovieResult<IAutoMovieSemanticMask, IAutoMovieSemanticMaskError, null> {
     return verifySemanticMaskInternal(mask);
   }
 }

@@ -42,7 +42,8 @@ export function runFfmpeg(
         try {
           reader(chunk);
         } catch (cause) {
-          const reason = cause instanceof Error ? cause.message : String(cause);
+          const reason: string =
+            cause instanceof Error ? cause.message : String(cause);
           refusal = new Error(
             `FFmpeg ${binary} ${stream} consumer failed: ${reason}`,
             { cause },

@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieError,
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -20,10 +22,20 @@ import { prepareFixedMotionTrajectoryRead } from "../sampling/prepareFixedMotion
  * the admission of the interval, step, state and rate.
  */
 export function integrateFixedMotionTrajectory(
-  props: IAutoMovieIntegrateMotionTrajectory.IProps,
+  props: Omit<IAutoMovieIntegrateMotionTrajectory.IProps, "f">,
   rate: IAutoMovieIntegrateMotionTrajectory.IProps["f"],
   h: number,
-): IMotionTrajectoryFixed {
+): IAutoMovieResult.ISuccess<IMotionTrajectoryFixed, never>;
+export function integrateFixedMotionTrajectory<Finding extends IAutoMovieError>(
+  props: Omit<IAutoMovieIntegrateMotionTrajectory.IProps, "f">,
+  rate: IAutoMovieIntegrateMotionTrajectory.IFixedReadProps<Finding>["rate"],
+  h: number,
+): IAutoMovieResult<IMotionTrajectoryFixed, Finding, IMotionTrajectoryFixed | null>;
+export function integrateFixedMotionTrajectory<Finding extends IAutoMovieError>(
+  props: Omit<IAutoMovieIntegrateMotionTrajectory.IProps, "f">,
+  rate: IAutoMovieIntegrateMotionTrajectory.IProps["f"] | IAutoMovieIntegrateMotionTrajectory.IFixedReadProps<Finding>["rate"],
+  h: number,
+): IAutoMovieResult<IMotionTrajectoryFixed, Finding, IMotionTrajectoryFixed | null> {
   const { start, end: requestedEnd } = props;
   const n: number = props.x0.length;
   const oriented: boolean = props.q0 !== undefined;
@@ -35,12 +47,26 @@ export function integrateFixedMotionTrajectory(
 
   // Only retained knot derivatives need an owned snapshot. Copy numeric
   // indices rather than iterating an externally supplied derivative array.
-  const retained: IAutoMovieIntegrateMotionTrajectory.IProps["f"] = (
+  const warnings: Set<Finding> = new Set();
+  let failure: IAutoMovieResult.IFailure<null, Finding> | undefined;
+  function admit(
     t: number,
     x: readonly number[],
     q: IAutoMovieQuaternion | null,
-  ): IAutoMovieIntegrateMotionTrajectory.IRate => {
-    const r: IAutoMovieIntegrateMotionTrajectory.IRate = rate(t, x, q);
+  ): IAutoMovieIntegrateMotionTrajectory.IRate | null {
+    const read = rate(t, x, q);
+    if (!("success" in read)) return read;
+    for (const warning of read.warnings ?? []) warnings.add(warning);
+    if (!read.success) failure = read;
+    return read.value;
+  }
+  function retained(
+    t: number,
+    x: readonly number[],
+    q: IAutoMovieQuaternion | null,
+  ): IAutoMovieIntegrateMotionTrajectory.IRate | null {
+    const r = admit(t, x, q);
+    if (r === null) return null;
     let dx: readonly number[] = x;
     if (n !== 0) {
       const values: number[] = [];
@@ -52,7 +78,7 @@ export function integrateFixedMotionTrajectory(
       dx,
       w: w === undefined ? undefined : { x: w.x, y: w.y, z: w.z },
     };
-  };
+  }
 
   const steps: number = Math.ceil((requestedEnd - start) / h);
 
@@ -67,9 +93,9 @@ export function integrateFixedMotionTrajectory(
   const qs: (IAutoMovieQuaternion | null)[] = [
     oriented ? AutoMovieEngineQuaternion.normalize(props.q0!) : null,
   ];
-  const ks: IAutoMovieIntegrateMotionTrajectory.IRate[] = [
-    retained(start, xs[0]!, qs[0]!),
-  ];
+  const initial = retained(start, xs[0]!, qs[0]!);
+  if (initial === null) return { ...failure!, warnings: [...warnings] };
+  const ks: IAutoMovieIntegrateMotionTrajectory.IRate[] = [initial];
   // Events end the trajectory where they cross (vector states only).
   const events: readonly IAutoMovieIntegrateMotionTrajectory.IEvent[] =
     oriented ? [] : (props.events ?? []);
@@ -96,33 +122,36 @@ export function integrateFixedMotionTrajectory(
     const v2: IAutoMovieVector3 | undefined = oriented
       ? scaleMotionTrajectoryRotationVector(u1, dt / 2)
       : undefined;
-    const k2: IAutoMovieIntegrateMotionTrajectory.IRate = rate(
+    const k2 = admit(
       t + dt / 2,
       add(x, k1.dx, dt / 2),
       oriented ? turnMotionTrajectoryQuaternion(q, v2) : null,
     );
+    if (k2 === null) break;
     const u2: IAutoMovieVector3 | undefined = oriented
       ? readMotionTrajectoryRotationVectorRate(v2, k2.w)
       : undefined;
     const v3: IAutoMovieVector3 | undefined = oriented
       ? scaleMotionTrajectoryRotationVector(u2, dt / 2)
       : undefined;
-    const k3: IAutoMovieIntegrateMotionTrajectory.IRate = rate(
+    const k3 = admit(
       t + dt / 2,
       add(x, k2.dx, dt / 2),
       oriented ? turnMotionTrajectoryQuaternion(q, v3) : null,
     );
+    if (k3 === null) break;
     const u3: IAutoMovieVector3 | undefined = oriented
       ? readMotionTrajectoryRotationVectorRate(v3, k3.w)
       : undefined;
     const v4: IAutoMovieVector3 | undefined = oriented
       ? scaleMotionTrajectoryRotationVector(u3, dt)
       : undefined;
-    const k4: IAutoMovieIntegrateMotionTrajectory.IRate = rate(
+    const k4 = admit(
       t + dt,
       add(x, k3.dx, dt),
       oriented ? turnMotionTrajectoryQuaternion(q, v4) : null,
     );
+    if (k4 === null) break;
     const u4: IAutoMovieVector3 | undefined = oriented
       ? readMotionTrajectoryRotationVectorRate(v4, k4.w)
       : undefined;
@@ -149,11 +178,12 @@ export function integrateFixedMotionTrajectory(
         : AutoMovieEngineQuaternion.normalize(
             turnMotionTrajectoryQuaternion(q, step)!,
           );
-    const kn: IAutoMovieIntegrateMotionTrajectory.IRate = retained(
+    const kn = retained(
       next,
       xn,
       qn,
     );
+    if (kn === null) break;
 
     // The first event that crosses in its direction within this step ends
     // the trajectory at its root on the step's cubic Hermite, the knots'
@@ -207,10 +237,12 @@ export function integrateFixedMotionTrajectory(
       if (stopped !== undefined) {
         end = first;
         const xe: number[] = first === next ? xn : hermite(first);
+        const ke = first === next ? kn : retained(first, xe, null);
+        if (ke === null) break;
         times.push(first);
         xs.push(xe);
         qs.push(null);
-        ks.push(first === next ? kn : retained(first, xe, null));
+        ks.push(ke);
         break;
       }
     }
@@ -220,6 +252,12 @@ export function integrateFixedMotionTrajectory(
     ks.push(kn);
   }
 
+  const advisories = warnings.size === 0 ? {} : { warnings: [...warnings] };
+  if (failure !== undefined) {
+    if (times.length === 1) return { ...failure, ...advisories };
+    end = times.at(-1)!;
+    stopped = undefined;
+  }
   const trajectory: IMotionTrajectoryFixed =
     prepareFixedMotionTrajectoryRead({
       start,
@@ -231,5 +269,6 @@ export function integrateFixedMotionTrajectory(
       ks,
       oriented,
     });
-  return stopped === undefined ? trajectory : { ...trajectory, stopped };
+  if (failure !== undefined) return { ...failure, value: trajectory, ...advisories };
+  return { success: true, value: stopped === undefined ? trajectory : { ...trajectory, stopped }, ...advisories };
 }

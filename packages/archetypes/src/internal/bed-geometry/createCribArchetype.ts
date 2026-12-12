@@ -6,7 +6,7 @@ import { cribBedConstruction } from "./cribBedConstruction";
 export function createCribArchetype(
   params: AutoMovieArchetypeCrib.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCrib.Affordance,
   AutoMovieArchetypeCrib.Dimension
 > {

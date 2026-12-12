@@ -7,9 +7,9 @@ import type {
   IAutoMovieHumanSectionSite,
   IAutoMovieHumanSectionSource,
   IAutoMovieHumanWalkPart,
-  IAutoMovieResult,
-  IAutoMovieResultFailure,
+  IAutoMovieGeometryError,
   IAutoMovieViewAxis,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieHumanConstructionView } from "../../../generation/AutoMovieHumanConstructionView";
@@ -17,16 +17,14 @@ import { humanBendArcHalf } from "../../kinematics/bend-arc/humanBendArcHalf";
 import { HUMAN_CONSTRUCTION_VIEW_METRES } from "../construction-view/HUMAN_CONSTRUCTION_VIEW_METRES";
 import { humanConstructionViewDirection } from "../construction-view/humanConstructionViewDirection";
 import { humanConstructionViewPoint } from "../construction-view/humanConstructionViewPoint";
+import { humanResultContext } from "../../result/humanResultContext";
+import { humanResultFailure } from "../../result/humanResultFailure";
 
 /** Prepare the production axis and named source once, without a section or loft. */
 export function humanWalkPartSource(
   input: IAutoMovieHumanWalkPart.IInput,
-): IAutoMovieResult<IAutoMovieHumanWalkPart.ISource> {
+): IAutoMovieResult<IAutoMovieHumanWalkPart.ISource, IAutoMovieGeometryError, null> {
   const producer: string = `walk.${input.name}`;
-
-  function fail(detail: string): IAutoMovieResultFailure {
-    return { success: false, reason: `${producer}: ${detail}` };
-  }
 
   // A tip continues the last bone straight: its point is one more centre,
   // joined to the last bone with no intended turn. Canonical unit
@@ -43,8 +41,9 @@ export function humanWalkPartSource(
     last[2] - before[2],
   );
   if (length <= 0)
-    return fail(
-      `the last bone of ${input.centres.length} centres has no length`,
+    return humanResultFailure(
+      `${producer}: the last bone of ${input.centres.length} centres has no length`,
+      "$input.centres", [before, last], "distinct final bone centres", "construction",
     );
   const tip: number = input.tip ?? 0;
   const raw: AutoMovieVector3Tuple[] =
@@ -83,7 +82,7 @@ export function humanWalkPartSource(
     (half: number): number => half * 1000,
   );
   const runsResult = AutoMovieEngineViewAxis.runs(centres, halves);
-  if (!runsResult.success) return fail(runsResult.reason);
+  if (!runsResult.success) return humanResultContext(runsResult, producer);
   const runs: typeof runsResult.value = runsResult.value;
 
   // Each site's station from its bone and share, then its edges in the

@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanKick,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -35,10 +34,11 @@ import { planKick } from "./kick/planKick";
  */
 export function kick(
   occurrence: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKick.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const context: typeof occurrence = {
     ...occurrence,
     discipline: STRIKING_DISCIPLINE,
   };
-  return AutoMovieMotionHumanAuthoring.prepare(context, planKick(context));
+  const planned: ReturnType<typeof planKick> = planKick(context);
+  return planned.success ? AutoMovieMotionHumanAuthoring.prepareResult(context, planned.value) : planned;
 }

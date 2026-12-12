@@ -5,11 +5,13 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
   IAutoMovieModelPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { archetypeSpanObservation } from "./archetypeSpanObservation";
+import { requireStockArchetype } from "../../seeded-parameters/requireStockArchetype";
 
 /**
  * Inspect every real siege solid at all dimension-derived support extrema.
@@ -113,7 +115,7 @@ export function siegeStructureFloor(
     } else throw new Error(`Unsupported actual siege support ${part.id}`);
   }
   for (const angle of angles) {
-    const posed: Engine = engine.articulate({ arm: angle });
+    const posed: Engine = requireStockArchetype(engine.articulate({ arm: angle }));
     for (const part of posed.parts) {
       let minimum: number;
       if (part.geometry.type !== "primitive")
@@ -150,7 +152,7 @@ export function siegeStructureFloor(
 }
 
 /** Actual source and posed public launcher. */
-type Engine = ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>;
+type Engine = Extract<ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 /**
  * Every vertex follows from the actual box dimensions and current rigid

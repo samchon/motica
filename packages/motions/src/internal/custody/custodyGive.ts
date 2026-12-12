@@ -1,18 +1,20 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHand } from "../../authoring/AutoMovieMotionHumanHand";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { humanHeldHold } from "../held-prop/humanHeldHold";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { handoverContact } from "../partner-exchange/handoverContact";
@@ -20,6 +22,7 @@ import { humanCustodyGrip } from "../prop-custody/humanCustodyGrip";
 import { prepareCustodyOffer } from "../prop-custody/prepareCustodyOffer";
 import { defaulted } from "./defaulted";
 import { frameOf } from "./frameOf";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Hands a held prop to another performer at a shared meeting, the giver's
@@ -28,20 +31,20 @@ import { frameOf } from "./frameOf";
 export function custodyGive<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCustody.IGive<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const prop: string | undefined =
     props.prop ??
     (props.side === "left"
       ? context.entry.holds.left
       : context.entry.holds.right);
   if (prop === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: props.side,
       reason: `the ${props.side} hand holds nothing to give`,
       fix: "pick the prop up with the giving hand first",
-    });
+    }, context.offset);
   const outcome: IAutoMovieMotionHumanCustody.IGive["outcome"] =
     props.outcome ?? "transfer";
   const contact: Instant = "contact" as Instant;
@@ -53,7 +56,7 @@ export function custodyGive<Instant extends string>(
     "handover.overlap",
   );
   if (outcome === "transfer" && dwell < overlap.value - 1e-9)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "phases",
       value: dwell,
@@ -66,12 +69,16 @@ export function custodyGive<Instant extends string>(
       reason:
         "the giver would open before the receiver's grip has held for the overlap",
       fix: "hold at the meeting at least the overlap before the release",
-    });
-  const frame: IAutoMovieRigidTransform = frameOf(context, props.meeting);
-  const at: number = handoverContact(props.phases, contact, props.meeting);
+    }, context.offset + opens);
+  const located: ReturnType<typeof frameOf> = frameOf(context, props.meeting, context.offset + props.meeting.time);
+  if (!located.success) return located;
+  const timing: ReturnType<typeof handoverContact> = handoverContact(props.phases, contact, props.meeting, context.offset);
+  if (!timing.success) return timing;
+  const frame: IAutoMovieRigidTransform = located.value;
+  const at: number = timing.value;
   const motionEnd: number = props.phases.end;
   if (opens < at || opens >= motionEnd)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "phases",
       value: opens,
@@ -84,12 +91,14 @@ export function custodyGive<Instant extends string>(
       },
       reason: "the offer needs time to retract after it ends",
       fix: "name release at or after contact and before the action ends",
-    });
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+    }, context.offset + opens);
+  const holding: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     props.side,
     prop,
   );
+  if (!holding.success) return holding;
+  const held: IAutoMovieMotionHumanHeld.IHeld = holding.value;
   const kept: boolean = outcome !== "transfer";
   const end: number = kept ? motionEnd : opens;
   const upright: ReturnType<typeof prepareCustodyOffer> | undefined =
@@ -102,8 +111,7 @@ export function custodyGive<Instant extends string>(
     align: "frame",
     track: "frozen",
   };
-  return joinHumanParts([
-    AutoMovieMotionHumanReach.arm(context, {
+  const reached: ReturnType<typeof AutoMovieMotionHumanReach.prepareArm> = AutoMovieMotionHumanReach.prepareArm(context, {
       phases: props.phases,
       side: props.side,
       stages: [
@@ -127,17 +135,21 @@ export function custodyGive<Instant extends string>(
             ]),
       ],
       ...(kept || props.stages !== undefined ? { back: "end" as Instant } : {}),
-    }),
-    ...(kept
-      ? []
-      : [
-          AutoMovieMotionHumanHand.shape(context, {
-            phases: props.phases,
-            side: props.side,
-            shape: "relaxed",
-            start: release,
-          }),
-        ]),
+  });
+  if (!reached.success) return reached;
+  const opened: ReturnType<typeof AutoMovieMotionHumanHand.shape> | undefined = kept
+    ? undefined
+    : AutoMovieMotionHumanHand.shape(context, {
+        phases: props.phases,
+        side: props.side,
+        shape: "relaxed",
+        start: release,
+      });
+  if (opened?.success === false) return withContactWarnings(opened, located, timing, holding, reached);
+  const value: ReturnType<typeof joinHumanParts> = joinHumanParts([
+    ...reached.value.base,
+    reached.value.part,
+    ...(opened === undefined ? [] : [opened.value]),
     prepareHumanPart({
       tracks: upright === undefined ? [] : [upright.level],
       events:
@@ -149,4 +161,5 @@ export function custodyGive<Instant extends string>(
       holds: kept ? [humanHeldHold(context, held)] : [],
     }),
   ]);
+  return withContactWarnings({ success: true, value }, located, timing, holding, reached, opened);
 }

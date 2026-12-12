@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftRelief } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../AutoMovieEngineLoftAdmissionError";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { bearing } from "./bearing";
 
 const relief: IAutoMovieLoftRelief = {
@@ -26,26 +27,26 @@ describe("bearing", () => {
   test("turns the axis by a constant field angle with vanishing partials", () => {
     // A constant net reproduces its value; cubic B-splines partition unity.
     const angle: number = 0.3;
-    const [e, ...partials] = bearing(
+    const { direction: e, ...partials } = admitted(bearing(
       { ...relief, bearing: { turn: new Array<number>(16).fill(angle) } },
       20,
       0.5,
-    );
+    ));
     close(e!, [Math.cos(angle), 0, Math.sin(angle)]);
-    for (const partial of partials) close(partial, [0, 0, 0]);
+    for (const partial of Object.values(partials)) close(partial, [0, 0, 0]);
   });
 
   test("tilts a constant field toward the axis-by-turn binormal", () => {
     // c = a × b = [1, 0, 0] × [0, 0, 1] = [0, -1, 0].
     const tilt: number = 0.4;
-    const [e] = bearing(
+    const { direction: e } = admitted(bearing(
       {
         ...relief,
         bearing: { turn: new Array<number>(16).fill(0), tilt: new Array<number>(16).fill(tilt) },
       },
       20,
       0.5,
-    );
+    ));
     close(e!, [Math.cos(tilt), -Math.sin(tilt), 0]);
   });
 
@@ -61,17 +62,13 @@ describe("bearing", () => {
       heights: relief.heights,
       bearing: declared,
     };
-    assert.throws(
-      () => bearing(unturned, 20, 0.5),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieEngineLoftAdmissionError && /needs its turn direction/.test(error.message),
-    );
-    assert.throws(
-      () => bearing({ ...relief, bearing: { turn: [0] } }, 20, 0.5),
+    assert.match(readGeometryRefusal(bearing(unturned, 20, 0.5)), /needs its turn direction/);
+    assert.match(
+      readGeometryRefusal(bearing({ ...relief, bearing: { turn: [0] } }, 20, 0.5)),
       /nets hold 16 values each/,
     );
-    assert.throws(
-      () => bearing({ ...relief, bearing: { ...declared, tilt: [0, 0] } }, 20, 0.5),
+    assert.match(
+      readGeometryRefusal(bearing({ ...relief, bearing: { ...declared, tilt: [0, 0] } }, 20, 0.5)),
       /nets hold 16 values each/,
     );
   });

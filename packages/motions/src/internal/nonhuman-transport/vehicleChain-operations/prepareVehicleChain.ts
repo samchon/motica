@@ -8,9 +8,10 @@ import type {
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieVehicle,
 } from "@automovie/interface";
+
+import { refuseVehicleDriveError, type VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 import type { IVehiclePark } from "../IVehiclePark";
 import type { IVehicleWindow } from "../IVehicleWindow";
@@ -47,7 +48,7 @@ export function prepareVehicleChain<Link extends string>(
   trajectory: IAutoMovieMotionTrajectory.IPlan,
   cadence: number,
   lean: (t: number) => number,
-): IPreparedVehicleChain<Link> | IAutoMovieMotionVehicleDriveFailure {
+): IPreparedVehicleChain<Link> | VehicleDriveRefusal {
   const driven: IAutoMovieVehicle.IWheel<Link> = wheels.find(
     (wheel: IAutoMovieVehicle.IWheel<Link>): boolean =>
       wheel.spin === chain.driven,
@@ -189,15 +190,14 @@ export function prepareVehicleChain<Link extends string>(
       );
       if (shortest !== 0) {
         if (span <= 0)
-          return {
-            success: false,
+          return refuseVehicleDriveError({
             axis: "trajectory",
             value: window.start,
             feasible: null,
             reason:
               "the crank has no pedalled travel to reach the outside-pedal phase before this corner",
             fix: "give the rider a pedalled lead-in before the corner",
-          };
+          });
         // The maximum derivative of 10u³ - 15u⁴ + 6u⁵ is 15/8 at u = 1/2.
         const delta: number =
           (15 / 8) * shortest < -span ? shortest + 360 : shortest;

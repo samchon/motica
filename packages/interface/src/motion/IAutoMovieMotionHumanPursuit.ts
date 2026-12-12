@@ -39,6 +39,8 @@ export namespace IAutoMovieMotionHumanPursuit {
     /**
      * How far to run, metres, positive; `FLIGHT` hip heights when absent (9 hip
      * heights, about 8 m at the reference hip).
+     *
+     * @exclusiveMinimum 0
      */
     metres?: number;
 

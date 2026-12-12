@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import type { AutoMovieArchetypeSiegeEngine } from "../../../weapons/AutoMovieArchetypeSiegeEngine";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieResult,
   IAutoMovieModelPart,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -138,7 +139,7 @@ export function siegeStructureMass(
 }
 
 /** The actual public launcher with its complete real coarse solids. */
-type Engine = ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>;
+type Engine = Extract<ReturnType<typeof AutoMovieArchetypeSiegeEngine.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 /**
  * An independently measured uniform actual solid and its central principal

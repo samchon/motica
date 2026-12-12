@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanCustody } from "../../../authoring/AutoMovieMotionHumanCustody";
@@ -9,7 +11,6 @@ import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { joinHumanParts } from "../../part-composition/joinHumanParts";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import { prepareHumanClosedCollarCourse as course } from "../hands/prepareHumanClosedCollarCourse";
-import type { IHumanClosedCollarCourse as ICollarCourse } from "./IHumanClosedCollarCourse";
 import type { IHumanThreadMeasure } from "./IHumanThreadMeasure";
 
 /** Lower a closed rigid collar over a stationary head and wear it at release. */
@@ -17,10 +18,12 @@ export function prepareHumanReachClosedCollar<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IThread<Instant>,
   times: IHumanThreadMeasure,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { phases, garment, held }: typeof props = props;
-  const route: ICollarCourse = course(context, props, "prepare");
-  return joinHumanParts([
+  const prepared = course(context, props, "prepare");
+  if (!prepared.success) return prepared;
+  const route = prepared.value;
+  const bearing: ReturnType<typeof AutoMovieMotionHumanCustody.share> =
     AutoMovieMotionHumanCustody.share(context, {
       phases,
       prop: garment,
@@ -31,7 +34,11 @@ export function prepareHumanReachClosedCollar<Instant extends string>(
         { time: props.times.opening, pose: route.opening },
         { time: props.times.clear, pose: route.clear },
       ],
-    }),
+    });
+  const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(bearing.warnings ?? [])];
+  if (!bearing.success) return { ...bearing, warnings };
+  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
+    bearing.value,
     prepareHumanPart({
       events: [
         { name: "collarOpening", time: times.opening },
@@ -41,4 +48,5 @@ export function prepareHumanReachClosedCollar<Instant extends string>(
       wears: [{ prop: garment, bone: "neck", start: 1 }],
     }),
   ]);
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

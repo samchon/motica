@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionConnectSpanMixed, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
@@ -7,7 +9,7 @@ import { extend } from "../engineLoftSectionLegacy/extend";
 import { phase as legacyPhase } from "../engineLoftSectionLegacy/phase";
 import { phase } from "../engineLoftSectionNative/phase";
 import { values } from "../engineLoftViewRead/values";
-import { admitted } from "./admitted";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { otherPhase } from "./otherPhase";
 
 const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
@@ -17,7 +19,7 @@ const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: b },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const view: IAutoMovieLoftViewSource.ISource = {
@@ -38,18 +40,18 @@ const span = (basis: unknown): IAutoMovieLoftSectionConnectSpanMixed => ({ basis
 
 describe("otherPhase", () => {
   test("reads a view basis through its station values", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(otherPhase(span(view), 5)(phi), phase(admitted(values(view, 5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(otherPhase(span(view), 5), phi), requireLoftSample(phase(admitted(values(view, 5))), phi));
   });
 
   test("reads a basis endpoint as its value extension to the station", () => {
     for (const phi of [0.3, 2.2, 4.4]) {
-      assert.deepEqual(otherPhase(span(endpoint), 7)(phi), legacyPhase(extend(rows, 1, 3, 0), phi));
-      assert.deepEqual(otherPhase(span(endpoint), 1)(phi), legacyPhase(extend(rows, 1, -3, 0), phi));
+      assert.deepEqual(requireLoftSample(otherPhase(span(endpoint), 7), phi), legacyPhase(extend(rows, 1, 3, 0), phi));
+      assert.deepEqual(requireLoftSample(otherPhase(span(endpoint), 1), phi), legacyPhase(extend(rows, 1, -3, 0), phi));
     }
   });
 
   test("throws a view basis refusal", () => {
     const broken: IAutoMovieLoftViewSource.ISource = { ...view, domain: [10, 0] };
-    assert.throws(() => otherPhase(span(broken), 11), /View source at station 11 mm/);
+    assert.match(readGeometryRefusal(otherPhase(span(broken), 11)), /View source at station 11 mm/);
   });
 });

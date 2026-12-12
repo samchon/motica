@@ -3,6 +3,8 @@ import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { createControlArchetype } from "./createControlArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -14,7 +16,7 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 describe("createControlArchetype", (): void => {
   test("puts a DIN 6337 lever's ball its length l1 from the hub, risen 20 degrees off the panel", (): void => {
     // The 80 mm lever: hub b 14.5 mm along the bore, ball d5 20 mm, 53 g.
-    const lever = createControlArchetype({ kind: "lever", lever: "80", height: 1 });
+    const lever = requireArchetypeFixture(createControlArchetype({ kind: "lever", lever: "80", height: 1 }));
     const rise: number = (20 * Math.PI) / 180;
     near(lever.affordance("knob").frame.translation, {
       x: 0,
@@ -28,7 +30,7 @@ describe("createControlArchetype", (): void => {
   });
 
   test("stands a Harmony XB4 selector head 27 mm proud and turns it 45 degrees each way", (): void => {
-    const dial = createControlArchetype({ kind: "dial", height: 1 });
+    const dial = requireArchetypeFixture(createControlArchetype({ kind: "dial", height: 1 }));
     const head = dial.affordance("dial");
     near(head.frame.translation, { x: 0, y: 1, z: 0.027 });
     assert.equal(head.travel, 45);
@@ -37,12 +39,6 @@ describe("createControlArchetype", (): void => {
   });
 
   test("refuses an axis height outside the ADA side reach band", (): void => {
-    assert.throws(() => createControlArchetype({ kind: "dial", height: 2 }), {
-      name: "AutoMovieArchetypeRefusal",
-      kind: "parameter",
-      archetype: "control",
-      axis: "height",
-      value: 2,
-    });
+    assertArchetypeRefused(createControlArchetype({ kind: "dial", height: 2 }), { kind: "parameter", archetype: "control", axis: "height", value: 2 });
   });
 });

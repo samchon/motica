@@ -2,6 +2,7 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieMeshPlaneContour,
   IAutoMoviePlaneFrame,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMeshIncidencePreparation,
   IAutoMovieRecoveryOrderedContour,
   IAutoMovieRecoveryOrderedCuts,
@@ -9,6 +10,7 @@ import type {
   IAutoMovieRecoverySavedSectionCutsBinding,
   IAutoMovieRecoveryScalarIndex,
   IAutoMovieRecoverySourceLineage,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -16,6 +18,7 @@ import {
 } from "../chart-topology/prepareRecoveryMeshIncidence";
 import { createRecoveryPlaneFrame } from "../mesh-measurement/createRecoveryPlaneFrame";
 import { prepareCutExact } from "../mesh-observations/prepareCutExact";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
 import { createRecoveryScalarIndex } from "../scalar-intervals/createRecoveryScalarIndex";
 import { bindRecoverySavedSectionCuts } from "./bindRecoverySavedSectionCuts";
 import { isRecoverySavedFrame } from "./isRecoverySavedFrame";
@@ -26,14 +29,17 @@ import { isRecoverySavedFrame } from "./isRecoverySavedFrame";
  */
 export function observeRecoveryOrderedCuts(
   input: IAutoMovieRecoveryOrderedLineage.IInput,
-): IAutoMovieRecoveryOrderedCuts {
+): IAutoMovieResult<IAutoMovieRecoveryOrderedCuts, IAutoMovieRecoveryError, IAutoMovieRecoveryOrderedCuts | null> {
   const prepared: IAutoMovieRecoveryMeshIncidencePreparation.IResult =
     prepareRecoveryMeshIncidence(input, input.verticesMm);
-  const frame: IAutoMoviePlaneFrame = createRecoveryPlaneFrame(
+  const registered: ReturnType<typeof createRecoveryPlaneFrame> = createRecoveryPlaneFrame(
     [0, 0, 0],
     input.axis,
     input.reference,
+    "$input.axis",
   );
+  if (!registered.success) return registered;
+  const frame: IAutoMoviePlaneFrame = registered.value;
   const physicalFrame: IAutoMovieRecoveryOrderedCuts["frame"] = {
     originMm: [...frame.origin],
     n: [...frame.n],
@@ -56,15 +62,23 @@ export function observeRecoveryOrderedCuts(
       throw new Error("Original face mapping is not a complete injection");
     inverse.set(id, i);
   }
-  function local(ids: readonly number[]): number[] {
-    return ids.map((id: number): number => {
+  function local(ids: readonly number[]): IAutoMovieResult<number[], IAutoMovieRecoveryError, null> {
+    const mapped: number[] = [];
+    for (const id of ids) {
       const value: number | undefined = inverse.get(id);
       if (value === undefined)
-        throw new Error(
-          "Saved lineage contains a face outside the declared source selection",
-        );
-      return value;
-    });
+        return {
+          success: false,
+          value: null,
+          errors: [recoveryFinding(
+            "$input.savedSections",
+            "saved-section-binding",
+            `Saved lineage face ${id} is outside the declared source selection`,
+          )],
+        };
+      mapped.push(value);
+    }
+    return { success: true, value: mapped };
   }
   const heights: number[] = input.verticesMm.map(
     (p: Readonly<AutoMovieVector3Tuple>): number =>
@@ -83,7 +97,18 @@ export function observeRecoveryOrderedCuts(
     true,
     true,
   );
-  const sections: IAutoMovieRecoveryOrderedCuts["sections"] = [];
+  const value: IAutoMovieRecoveryOrderedCuts = {
+    name: input.name,
+    sourceIdentity: input.sourceIdentity,
+    sourceSelectionIdentity: input.sourceSelectionIdentity,
+    frame: physicalFrame,
+    sections: [],
+  };
+  function refuse(
+    errors: readonly IAutoMovieRecoveryError[],
+  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryOrderedCuts | null, IAutoMovieRecoveryError> {
+    return { success: false, value: value.sections.length === 0 ? null : value, errors };
+  }
   const seen: Set<number> = new Set();
   for (const saved of input.savedSections) {
     if (
@@ -93,9 +118,11 @@ export function observeRecoveryOrderedCuts(
       saved.exactCoordinateAliases !== input.exactCoordinateAliases ||
       !isRecoverySavedFrame(saved.frame, frame)
     )
-      throw new Error(
-        "Saved ordered cut has a duplicate plane or foreign source/frame binding",
-      );
+      return refuse([recoveryFinding(
+        "$input.savedSections",
+        "saved-section-binding",
+        `Saved ordered cut ${saved.coordinateMm} has a duplicate plane or foreign source/frame binding`,
+      )]);
     seen.add(saved.coordinateMm);
     const plane: IAutoMoviePlaneFrame = {
       ...frame,
@@ -110,27 +137,29 @@ export function observeRecoveryOrderedCuts(
       saved.coordinateMm,
       index.cut(saved.coordinateMm),
     );
+    const sourceLineage: IAutoMovieRecoverySourceLineage[] = [];
+    for (const row of saved.sourceLineage) {
+      const source: ReturnType<typeof local> = local(row.sourceTriangleIds);
+      if (!source.success) return refuse(source.errors);
+      const exact: ReturnType<typeof local> | undefined =
+        row.exactSourceTriangleIds === undefined ? undefined : local(row.exactSourceTriangleIds);
+      if (exact?.success === false) return refuse(exact.errors);
+      sourceLineage.push({
+        ...row,
+        sourceTriangleIds: source.value,
+        ...(exact === undefined ? {} : { exactSourceTriangleIds: exact.value }),
+      });
+    }
     const bound: IAutoMovieRecoverySavedSectionCutsBinding.IResult =
       bindRecoverySavedSectionCuts({
-        saved: {
-          ...saved,
-          sourceLineage: saved.sourceLineage.map(
-            (
-              r: (typeof saved.sourceLineage)[number],
-            ): (typeof saved.sourceLineage)[number] => ({
-              ...r,
-              sourceTriangleIds: local(r.sourceTriangleIds),
-              ...(r.exactSourceTriangleIds === undefined
-                ? {}
-                : { exactSourceTriangleIds: local(r.exactSourceTriangleIds) }),
-            }),
-          ),
-        },
+        saved: { ...saved, sourceLineage },
         contours: raw,
         prepared,
-        checkpoint: (): void => {},
+        checkpoint: (): undefined => undefined,
       });
-    if (!bound.success) throw new Error(bound.diagnostic);
+    if (!bound.success) return refuse(bound.errors);
+    const section = bound.value;
+    if (section === null) throw new Error("Saved section binding produced no section.");
     const contours: IAutoMovieRecoveryOrderedContour[] = raw.map(
       (
         c: (typeof raw)[number],
@@ -174,7 +203,7 @@ export function observeRecoveryOrderedCuts(
           },
         );
         const lineage: IAutoMovieRecoverySourceLineage =
-          bound.value.sourceLineage[contourIndex]!;
+          section.sourceLineage[contourIndex]!;
         return {
           contourIndex,
           closed: c.closed,
@@ -212,19 +241,13 @@ export function observeRecoveryOrderedCuts(
         };
       },
     );
-    sections.push({
+    value.sections.push({
       coordinateMm: saved.coordinateMm,
       observationIdentity: saved.observationIdentity,
       contours,
     });
   }
-  return {
-    name: input.name,
-    sourceIdentity: input.sourceIdentity,
-    sourceSelectionIdentity: input.sourceSelectionIdentity,
-    frame: physicalFrame,
-    sections,
-  };
+  return { success: true, value };
 }
 
 /**

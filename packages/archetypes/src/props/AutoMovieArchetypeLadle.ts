@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeLadle {
    *   diameter or mass admitted by the bands. The ID defaults to `tool`.
    * @param seed Numeric seed for omitted values. Omit it for 0.32 metres
    *   overall, a 0.09 metre bowl and a 0.0095 metre grip diameter.
-   * @returns The ladle handle and its rounded bowl proxy with their contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeLadle {
       "id" | "length" | "gripDiameter" | "mass" | "bowl"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLadle.Affordance,
     AutoMovieArchetypeLadle.Dimension
   > {

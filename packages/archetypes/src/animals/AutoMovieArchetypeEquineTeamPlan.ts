@@ -1,9 +1,10 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import type { AutoMovieArchetypeTrajectory } from "../core/AutoMovieArchetypeTrajectory";
 import { type AutoMovieArchetypeEquine } from "./AutoMovieArchetypeEquine";
+import type { AutoMovieArchetypeEquineDraftPlan } from "./AutoMovieArchetypeEquineDraftPlan";
 import type { AutoMovieArchetypeQuadrupedGait } from "./AutoMovieArchetypeQuadrupedGait";
 
 /**
@@ -79,8 +80,6 @@ export namespace AutoMovieArchetypeEquineTeamPlan {
     trace: number;
     /** Whether the team brakes to a stop at the end; it ends at speed otherwise. */
     stop: boolean;
-    /** A slack trace's sag, metres. */
-    sag: number;
   }
 
   /** One displayed second of the team. */
@@ -98,7 +97,11 @@ export namespace AutoMovieArchetypeEquineTeamPlan {
     vehicle: AutoMovieArchetype<VehicleId, VehicleD>;
     /** The vehicle's world placement. */
     placement: IAutoMovieTransform;
-    /** Pole straps, traces and lead traces as laid; a slack trace sags. */
+    /**
+     * Pole straps, traces, lead traces and the visible draft linkage. A trace
+     * runs from the posed breast collar to its sprung guide's current eye and
+     * keeps its fitted length, straight under tension and draped when slack.
+     */
     lines: readonly AutoMovieArchetypeRide.ILineState[];
   }
 
@@ -120,7 +123,7 @@ export namespace AutoMovieArchetypeEquineTeamPlan {
      * passenger rides.
      */
     vehicle: AutoMovieArchetypeRide.ITowedRide<VehicleId, VehicleD>;
-    /** The team at a film second. */
-    at: (seconds: number) => ISample<VehicleId, VehicleD>;
+    /** The team at a film second, retaining independent bodies and lines if a trace is refused. */
+    at: (seconds: number) => IAutoMovieResult<ISample<VehicleId, VehicleD>, AutoMovieArchetypeEquineDraftPlan.ITraceError>;
   }
 }

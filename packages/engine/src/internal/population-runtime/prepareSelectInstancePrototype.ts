@@ -4,35 +4,23 @@ import type {
 } from "@automovie/interface";
 
 import { seededValue } from "../numeric-seeds/seedMixing/seededValue";
-import { instancePrototypeChoices } from "./instancePrototypeChoices";
 
 export function prepareSelectInstancePrototype<
   Choice extends Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">,
 >(
   instanceSet: IAutoMovieSelectInstancePrototype.IInstanceSet<Choice>,
-): (
-  slot: number,
-  explicit: string | undefined,
-) => Choice | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight"> {
-  const choices: readonly (
-    | Choice
-    | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">
-  )[] = instancePrototypeChoices(instanceSet);
+): (slot: number, explicit: string | undefined) => Choice {
+  const choices: readonly Choice[] = instanceSet.prototypes;
   if (choices.length === 0) return (): never => {
     throw new Error(
       `Instance set "${instanceSet.id}" has no prototype choices.`,
     );
   };
-  const byId = new Map<string, (typeof choices)[number]>();
+  const byId = new Map<string, Choice>();
   for (const choice of choices)
     if (!byId.has(choice.id)) byId.set(choice.id, choice);
   const total: number = choices.reduce(
-    (
-      sum: number,
-      choice:
-        | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">
-        | Choice,
-    ): number => sum + choice.weight,
+    (sum: number, choice: Choice): number => sum + choice.weight,
     0,
   );
   return (slot, explicit) => {

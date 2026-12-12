@@ -4,14 +4,19 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
+  IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHumanObject";
 import type { IContact as IAquaticPropContact } from "./IContact";
 import type { IWanted as IAquaticPropWanted } from "./IWanted";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { readHumanObjectArticulation } from "../../object-articulation/readHumanObjectArticulation";
 
 /**
  * Prepare the required named affordances of a carrier, read on the carrier's
@@ -28,8 +33,9 @@ import type { IWanted as IAquaticPropWanted } from "./IWanted";
 export function prepareContacts(
   carrier: IAutoMovieMotionHumanPropReader,
   wanted: readonly IAquaticPropWanted[],
-): (t: number, driven?: Readonly<Record<string, number>>) => IAquaticPropContact[] {
-  const site = AutoMovieMotionHumanObject.articulateSite(carrier.prop);
+): (t: number, driven?: Readonly<Record<string, number>>) => IAutoMovieResult<IAquaticPropContact[], IAutoMovieMotionError | IAutoMovieArchetypeError, IAquaticPropContact[] | null> {
+  const site: IAutoMovieMotionHumanProp["articulateSite"] =
+    AutoMovieMotionHumanObject.articulateSite(carrier.prop);
   const resting: readonly IAutoMovieAffordance[] =
     carrier.prop.affordances ?? [];
   const slots: number[] = wanted.map(({ id }: IAquaticPropWanted): number =>
@@ -50,7 +56,7 @@ export function prepareContacts(
   return (
     t: number,
     driven?: Readonly<Record<string, number>>,
-  ): IAquaticPropContact[] => {
+  ): ReturnType<ReturnType<typeof prepareContacts>> => {
     const frame: IAutoMovieRigidTransform = carrier.frame(t);
     const state: Readonly<Record<string, number>> = carrier.state?.(t) ?? {};
     const articulated: boolean =
@@ -70,15 +76,20 @@ export function prepareContacts(
     );
     // Read the full posed contacts once for an opaque provider or to
     // explain a refusal.
-    const all: readonly IAutoMovieAffordance[] =
-      (posed !== undefined && projected.includes(undefined)
-        ? carrier.prop.articulate?.(posed).affordances
-        : undefined) ?? resting;
-    return wanted.map(({ id, kind }: IAquaticPropWanted, i: number): IAquaticPropContact => {
-      const affordance: IAutoMovieAffordance | undefined =
-        projected[i] ?? all[slots[i]!];
-      if (affordance?.kind !== kind)
-        throw new AutoMovieMotionHumanRefusal({
+    const articulation: ReturnType<typeof readHumanObjectArticulation> | undefined =
+      posed !== undefined && projected.includes(undefined) && carrier.prop.articulate !== undefined
+        ? readHumanObjectArticulation(carrier.prop, posed)
+        : undefined;
+    const all: readonly IAutoMovieAffordance[] = articulation?.value.affordances ?? resting;
+    const errors: (IAutoMovieMotionError | IAutoMovieArchetypeError)[] =
+      articulation?.success === false ? [...articulation.errors] : [];
+    const value: IAquaticPropContact[] = [];
+    for (const [i, { id, kind }] of wanted.entries()) {
+      const indexed: IAutoMovieAffordance | undefined = all[slots[i]!];
+      const affordance: IAutoMovieAffordance | undefined = projected[i] ??
+        (indexed?.id === id ? indexed : all.find((item: IAutoMovieAffordance): boolean => item.id === id));
+      if (affordance?.kind !== kind) {
+        errors.push(toHumanMotionError({
           kind: "affordance",
           axis: "support",
           value: `${carrier.prop.subject}.${id}`,
@@ -88,9 +99,12 @@ export function prepareContacts(
           },
           reason: `this crew station requires a ${kind} contact at ${id}`,
           fix: "register a craft or prop with the named station contact",
-        });
-      const placed = articulated ? undefined : moves[i]?.(t, state);
-      return {
+        }, t));
+        continue;
+      }
+      const placed: ReturnType<NonNullable<(typeof moves)[number]>> | undefined =
+        articulated ? undefined : moves[i]?.(t, state);
+      value.push({
         affordance,
         world: {
           translation:
@@ -109,7 +123,11 @@ export function prepareContacts(
               affordance.frame.rotation,
             ),
         },
-      };
-    });
+      });
+    }
+    const warnings: readonly IAutoMovieArchetypeError[] = articulation?.warnings ?? [];
+    return errors.length === 0
+      ? { success: true, value, warnings }
+      : { success: false, value: value.length === 0 ? null : value, errors, warnings };
   };
 }

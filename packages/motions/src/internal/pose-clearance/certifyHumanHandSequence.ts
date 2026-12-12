@@ -4,6 +4,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPosture,
@@ -12,6 +13,7 @@ import type {
   IAutoMoviePhysicalShape,
   IAutoMoviePose,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
@@ -34,14 +36,14 @@ import { certifyHumanHandSequenceBlocked as blocked } from "./certifyHumanHandSe
  * unresolved pair's spatial travel so fast fingers can certify between frames.
  */
 export function certifyHumanHandSequence(
-  { body, entry }: IAutoMovieMotionHumanActionContext,
+  { body, entry, offset }: IAutoMovieMotionHumanActionContext,
   digits: readonly (readonly AutoMovieHumanoidBone[])[],
   tracks: readonly IAutoMovieMotionHumanPreparedJoint[],
   poses: readonly IAutoMoviePose[],
   start: number,
   end: number,
   tolerance: number,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const segments: readonly IAutoMovieMotionHumanColliders.ISegment[] = body.colliders.segments;
   const sides: number[] = segments.map(
     (segment: IAutoMovieMotionHumanColliders.ISegment): number =>
@@ -68,7 +70,7 @@ export function certifyHumanHandSequence(
       held[other] = true;
     }
   });
-  if (pairs.length === 0) return;
+  if (pairs.length === 0) return { success: true, value: undefined };
 
   const selected: readonly IAutoMovieMotionHumanColliders.ISegment[] = segments.filter(
     (_segment: IAutoMovieMotionHumanColliders.ISegment, index: number): boolean => held[index]!,
@@ -106,7 +108,7 @@ export function certifyHumanHandSequence(
 
   for (const [index, pose] of poses.entries())
     if (clearance.rooms(pose).some((room: number): boolean => room < 0))
-      throw blocked(index, "the placed digit colliders overlap at a key");
+      return blocked(index, "the placed digit colliders overlap at a key");
   for (let time: number = start; time < end;) {
     const posture: IAutoMovieMotionHumanPosture = sample(
       time,
@@ -116,7 +118,7 @@ export function certifyHumanHandSequence(
     );
     const rooms: readonly number[] = clearance.rooms(poseOf(posture));
     if (rooms.some((room: number): boolean => room < 0))
-      throw blocked(time, "the digit colliders overlap between keys");
+      return blocked(time, "the digit colliders overlap between keys", offset + time);
     let next: number = end;
     for (;;) {
       const travel: number | null = unresolved(
@@ -130,9 +132,10 @@ export function certifyHumanHandSequence(
         split <= time ||
         split >= next
       )
-        throw blocked(time, "the joint curves do not certify clearance between digits");
+        return blocked(time, "the joint curves do not certify clearance between digits", offset + time);
       next = split;
     }
     time = next;
   }
+  return { success: true, value: undefined };
 }

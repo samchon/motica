@@ -1,14 +1,15 @@
-import type { IAutoMovieViewChain } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieViewChain } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type { Reader } from "./Reader";
 
-/** Read a chain's met ray at a phase, or throw the refusal. */
-export function met(read: Reader, phi: number): IAutoMovieViewChain.IReading {
+/** Read the chain's ray and radial derivatives at a phase. */
+export function met(
+  read: Reader,
+  phi: number,
+): IAutoMovieResult<IAutoMovieViewChain.IReading, IAutoMovieGeometryError, null> {
   const at: IAutoMovieViewChain.IReading | null = read(phi);
-  if (at === null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      "The split-quarter chain has no admitted phase reading.",
-    );
-  return at;
+  return at === null
+    ? refuseGeometry("surface", "The split-quarter chain has no admitted phase reading.", { path: "$input.phase", value: phi })
+    : { success: true, value: at };
 }

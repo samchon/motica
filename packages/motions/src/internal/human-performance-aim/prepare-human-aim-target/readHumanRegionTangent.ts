@@ -1,11 +1,13 @@
 import { AutoMovieEngineKinematics } from "@automovie/engine";
 import type {
   AutoMovieHumanoidRegion,
+  IAutoMovieResult,
+  IAutoMovieMotionError,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionHumanBody,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * The surface frame a tangent offset lays beside a region of a body: the point
@@ -26,23 +28,23 @@ export function readHumanRegionTangent(
   body: Pick<IAutoMovieMotionHumanBody, "skeleton" | "profile" | "surfaces">,
   region: AutoMovieHumanoidRegion,
   tangent: IAutoMovieHumanoidSurfaces.ITangent | undefined,
-): IAutoMovieHumanoidSurfaces.IFrame | undefined {
+): IAutoMovieResult<IAutoMovieHumanoidSurfaces.IFrame | undefined, IAutoMovieMotionError, null> {
   const own: IAutoMovieHumanoidSurfaces.IFrame | undefined =
     body.surfaces.regions[region];
-  if (tangent === undefined || own === undefined) return own;
+  if (tangent === undefined || own === undefined) return { success: true, value: own };
   // A socket's point or a phalanx's line is not a surface an offset is laid
   // across; the engine places only a region defined by a ray exit.
   if (!AutoMovieEngineKinematics.resolveAutoMovieHumanoidSurfaceRayed(region))
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "target.tangent",
       value: region,
       reason: `the ${region} is not a surface an offset can be laid across`,
       fix: "aim at the region's own point, or offset across a trunk, head or limb surface",
     });
-  return AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfaceOffset(
+  return { success: true, value: AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfaceOffset(
     body.skeleton,
     body.profile,
     region,
-  )(tangent);
+  )(tangent) };
 }

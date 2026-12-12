@@ -11,13 +11,13 @@ export function requireSingleAxleArchetypeTowing<Id extends string, D extends st
   trailer: Pick<AutoMovieArchetype<Id, D>, "archetype">,
   coupling: Id,
   support: ArchetypeTowingSupport<Id> | undefined,
-): IArchetypeTowingSingleAxleSupport {
+): AutoMovieArchetype.IAdmission<IArchetypeTowingSingleAxleSupport> {
   if (support?.kind !== "singleAxle")
-    refuseTowingArchetypeTowing(
+    return refuseTowingArchetypeTowing(
       trailer.archetype,
       coupling,
       "ground",
       "Authored ground under the axle needs declared single-axle support",
     );
-  return support;
+  return { success: true, value: support };
 }

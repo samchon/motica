@@ -27,12 +27,7 @@ export const GALLERY_MOTION_EXAMPLES: readonly IScene[] = [
         act("stand", { hold: 0.4 }),
         // WABC Level 1, sections 2.7.3 to 2.7.5, describes the balanced
         // stance, grip and release that the planted shot composes.
-        act("throwBall", {
-          side: "right",
-          ball: "ball",
-          style: "overarm",
-          target: RING,
-        }),
+        act("setShot", { prop: "ball", at: RING }),
         act("stand", { hold: 0.6 }),
       ]),
     ],
@@ -62,15 +57,9 @@ export const GALLERY_MOTION_EXAMPLES: readonly IScene[] = [
       person("sol", "m2", 0, 0.3, 0, [
         act("everydaySit", { seat: seat("chair"), hold: 0.7 }),
         act("checkWatch"),
-        // The seated transitions' own cue seconds: a short shift to the left,
-        // then a rise to standing.
-        act("shift", {
-          by: 0.08,
-          side: "left",
-          seatOff: 0.16,
-          seatContact: 0.71,
-          seconds: 0.9,
-        }),
+        // A short shift to the left on the body's measured slide, then a rise
+        // on the seated transitions' own cue seconds.
+        act("shift", { by: 0.08, side: "left" }),
         act("rise", { seatOff: 0.9, standing: 2.15, seconds: 2.5 }),
         act("walk", { to: to(0.2, 1.55) }),
       ]),

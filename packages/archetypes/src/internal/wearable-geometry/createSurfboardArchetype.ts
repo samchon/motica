@@ -3,12 +3,14 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSurfboard } from "../../sport/AutoMovieArchetypeSurfboard";
 import type { ISurfboardModel } from "./ISurfboardModel";
 import { SURFBOARD_BANDS } from "./SURFBOARD_BANDS";
 import { SURFBOARD_MODELS } from "./SURFBOARD_MODELS";
 import { SURFBOARD_UNITS } from "./SURFBOARD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A shortboard lying flat on the ground, its length along `Z` and its nose
@@ -17,16 +19,18 @@ import { SURFBOARD_UNITS } from "./SURFBOARD_UNITS";
 export function createSurfboardArchetype(
   params: AutoMovieArchetypeSurfboard.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSurfboard.Affordance,
   AutoMovieArchetypeSurfboard.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSurfboard.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSurfboard.Dimension>(
       "surfboard",
       SURFBOARD_UNITS,
       seed,
       params,
+      errors,
     );
   const model: ISurfboardModel =
     draw.model<AutoMovieArchetypeSurfboard.Model>(
@@ -38,6 +42,7 @@ export function createSurfboardArchetype(
     ...draw.dimensions(SURFBOARD_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSurfboard.Affordance,
     AutoMovieArchetypeSurfboard.Dimension
@@ -141,5 +146,5 @@ export function createSurfboardArchetype(
       extent: null,
       length,
     });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

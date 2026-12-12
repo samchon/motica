@@ -1,4 +1,8 @@
-import type { IAutoMovieHumanBodyLane } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieHumanBodyLane,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { humanBodyLaneDefine } from "./humanBodyLaneDefine";
 import { humanBodyLaneRealize } from "./humanBodyLaneRealize";
@@ -11,6 +15,9 @@ import { humanBodyLaneRealize } from "./humanBodyLaneRealize";
  */
 export function humanBodyLaneCreate(
   input: IAutoMovieHumanBodyLane.IInput,
-): IAutoMovieHumanBodyLane.IOutput {
-  return humanBodyLaneRealize(humanBodyLaneDefine(input));
+): IAutoMovieResult<IAutoMovieHumanBodyLane.IOutput, IAutoMovieGeometryError, null> {
+  const definition = humanBodyLaneDefine(input);
+  return definition.success
+    ? { success: true, value: humanBodyLaneRealize(definition.value) }
+    : definition;
 }

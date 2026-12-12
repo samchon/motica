@@ -1,3 +1,5 @@
+import { refuseFixture } from "../fixtureAdmission-operations/refuseFixture";
+import type { IFixtureFinding } from "../fixtureAdmission-operations/IFixtureFinding";
 import {
   AutoMovieEngineKeyframeSearch,
   AutoMovieEngineMotionSampling,
@@ -17,9 +19,9 @@ import { spaced } from "./seesaw-operations/spaced";
 /** Rock a seesaw between its ground stops on a rider's push-off cues. */
 export function seesaw<Link extends string>(
   props: IAutoMovieMotionFixture.ISeesawProps<Link>,
-): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
+): IAutoMovieMotionFixture.IResult<Link> {
   const root: IAutoMovieRigidTransform = props.placement;
-  const refused: IAutoMovieMotionFixture.IFailure | null =
+  const refused: IFixtureFinding | null =
     beamStops(props) ??
     admitFixtureRange(
       "rock",
@@ -28,10 +30,11 @@ export function seesaw<Link extends string>(
       null,
       "s",
       props.rock > 0,
-    ) ??
-    spaced(props);
-  if (refused !== null) return refused;
-  const { settle, rock, limit, pushes } = props;
+    );
+  if (refused !== null) return refuseFixture(props, "seesaw", props.settle, refused);
+  const spacing = spaced(props);
+  const { settle, rock, limit } = props;
+  const pushes: readonly number[] = spacing === null ? props.pushes : props.pushes.slice(0, spacing.index);
   // Prepare each rock's starting side. A read needs only the latest rock.
   const rocks: IRock[] = [
     { start: settle, from: 0, to: limit },
@@ -57,12 +60,10 @@ export function seesaw<Link extends string>(
       phase.from + (phase.to - phase.from) * share((t - phase.start) / rock)
     );
   }
-  return {
-    success: true,
-    plan: {
+  const value: IAutoMovieMotionEntityPlan<Link> = {
       entity: props.entity,
       start: -Infinity,
-      end: Infinity,
+      end: spacing === null ? Infinity : (pushes.at(-1) ?? settle) + rock,
       pose: (t: number): IAutoMovieMotionPose<Link> => ({
         root,
         links: {},
@@ -80,6 +81,6 @@ export function seesaw<Link extends string>(
           ],
         ),
       ],
-    },
   };
+  return spacing === null ? { success: true, value } : refuseFixture(props, "seesaw", spacing.value, spacing, value);
 }

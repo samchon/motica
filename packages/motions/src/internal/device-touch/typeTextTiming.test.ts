@@ -8,30 +8,32 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { ITypingTiming } from "./type-text-timing/ITypingTiming";
 import { typeTextTiming } from "./typeTextTiming";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
 describe("typeTextTiming", () => {
-  test("produces strictly increasing key press times and adds pauseAfter duration to the named key without shifting earlier keys", async () => {
+  test("produces strictly increasing key press times and adds pauseAfter duration to the named key without shifting earlier keys", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const baseParams: IAutoMovieMotionHumanTypeText.IParams = {
       keyboard: "keyboard",
       text: "abcd",
     };
-    const plain = typeTextTiming(
+    const plain: ITypingTiming = requireMotionValue(typeTextTiming(
       motionActionContext(body, baseParams, { seed: "type-unit" }),
       4,
-    );
-    const paused = typeTextTiming(
+    ));
+    const paused: ITypingTiming = requireMotionValue(typeTextTiming(
       motionActionContext(
         body,
         { ...baseParams, pauseAfter: { key: 2, duration: 0.5 } },
         { seed: "type-unit" },
       ),
       4,
-    );
+    ));
 
     assert.equal(plain.times.length, 4);
     for (let i: number = 1; i < plain.times.length; ++i)
@@ -45,27 +47,20 @@ describe("typeTextTiming", () => {
     assert.ok(nclose(paused.duration - plain.duration, 0.5, 1e-12));
   });
 
-  test("refuses out-of-range, non-integer, or negative pauseAfter specifications", async () => {
+  test("refuses out-of-range, non-integer, or negative pauseAfter specifications", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await BODY;
-    for (const pauseAfter of [
-      { key: 0, duration: 0.2 },
-      { key: 4, duration: 0.2 },
-      { key: 1.5, duration: 0.2 },
-      { key: 2, duration: -0.1 },
-    ])
-      assert.throws(
-        () =>
-          typeTextTiming(
-            motionActionContext(body, {
-              keyboard: "keyboard",
-              text: "abcd",
-              pauseAfter,
-            }),
-            4,
-          ),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter",
+    for (const [pauseAfter, axis] of [
+      [{ key: 0, duration: 0.2 }, "pauseAfter.key"],
+      [{ key: 4, duration: 0.2 }, "pauseAfter.key"],
+      [{ key: 1.5, duration: 0.2 }, "pauseAfter.key"],
+      [{ key: 2, duration: -0.1 }, "pauseAfter.seconds"],
+    ] as const) {
+      const declined: ReturnType<typeof typeTextTiming> = typeTextTiming(
+        motionActionContext(body, { keyboard: "keyboard", text: "abcd", pauseAfter }),
+        4,
       );
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(declined);
+      assert.deepEqual([finding.kind, finding.axis, declined.value], ["parameter", axis, null]);
+    }
   });
 });

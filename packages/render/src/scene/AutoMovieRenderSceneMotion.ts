@@ -176,14 +176,15 @@ export namespace AutoMovieRenderSceneMotion {
    * Write the shot's resolved lighting at the sampled second.
    *
    * Resolve lights by id. Write staged values even for lights with no clip, and
-   * skip lights the host does not supply.
+   * skip lights the host does not supply. A refusal still applies each
+   * independently resolved light track and returns the original findings.
    */
   export function applyLightMotion(
     lights: readonly IAutoMovieLight[],
     clips: readonly IAutoMovieClip[],
     seconds: number,
     resolve: (light: string) => THREE.Light | undefined,
-  ): void {
-    applySceneLightMotion(lights, clips, seconds, resolve);
+  ): ReturnType<typeof applySceneLightMotion> {
+    return applySceneLightMotion(lights, clips, seconds, resolve);
   }
 }

@@ -6,6 +6,7 @@ import type {
   IAutoMovieHumanTrunkViews,
 } from "@automovie/interface";
 
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanGlutealCutRecords } from "../gluteal-cut/humanGlutealCutRecords";
 import { HUMAN_TRUNK_TAPE_PHASES } from "../trunk-tape/HUMAN_TRUNK_TAPE_PHASES";
 import { humanTrunkTapeParent } from "../trunk-tape/humanTrunkTapeParent";
@@ -47,10 +48,11 @@ export function humanTrunkLegsTrial(
       return humanTrunkTapeParent(
         leg?.part?.name ?? `leg.${side}`,
         leg?.part === undefined || leg.part === null
-          ? {
-              success: false,
-              reason: `The coupled leg original is unavailable: ${JSON.stringify(leg?.diagnostics ?? [])}`,
-            }
+          ? humanResultFailure(
+              `The coupled leg original is unavailable: ${JSON.stringify(leg?.diagnostics ?? [])}`,
+              "$input.legs", { side, diagnostics: leg?.diagnostics },
+              "an admitted original for the coupled leg", "construction",
+            )
           : humanGlutealCutRecords(
               leg.part,
               site.y,

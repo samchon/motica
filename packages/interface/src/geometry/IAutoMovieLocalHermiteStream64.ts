@@ -39,18 +39,28 @@ export namespace IAutoMovieLocalHermiteStream64 {
      * Positive finite field-to-piecewise-linear Taylor estimate request in
      * millimetres; binary64 evaluation is not an outward-rounded or
      * source-fidelity certificate.
+     *
+     * @exclusiveMinimum 0
      */
     toleranceMm: number;
     /**
      * Positive safe integer bound on pending plus retained adaptive leaves per
      * interval. Exceeding it discards that interval's entire plan with a
      * reason.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxCellsPerInterval: number;
     /**
      * Safe integer maximum new vertices in one chunk, at least three;
      * references to earlier published indices do not consume new-vertex
      * capacity.
+     *
+     * @minimum 3
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxVerticesPerChunk: number;
     /**
@@ -63,6 +73,10 @@ export namespace IAutoMovieLocalHermiteStream64 {
     /**
      * Nonnegative safe integer first global output index; omitted selects zero.
      * Emission records index exhaustion as unprocessed work.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     vertexOffset?: number;
   }

@@ -1,6 +1,7 @@
-import type { IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieHumanSkinCutLoop } from "../../../generation/AutoMovieHumanSkinCutLoop";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { HUMAN_SKIN_CUT_LOOP_STEPS } from "./HUMAN_SKIN_CUT_LOOP_STEPS";
 
 /**
@@ -10,7 +11,11 @@ import { HUMAN_SKIN_CUT_LOOP_STEPS } from "./HUMAN_SKIN_CUT_LOOP_STEPS";
  * Each ray is walked outward in `STEPS` equal steps to the first change of sign and the crossing is closed in by bisection to the
  * rounding of the share, so a share is the first crossing from the centre and nothing is interpolated between columns.
  */
-export function humanSkinCutLoopShares(input: AutoMovieHumanSkinCutLoop.IInput): IAutoMovieResult<number[]> {
+export function humanSkinCutLoopShares(input: AutoMovieHumanSkinCutLoop.IInput): IAutoMovieResult<
+  number[],
+  IAutoMovieGeometryError,
+  null
+> {
   function value(clock: number, share: number): number {
     return input.side(
       input.point(
@@ -20,10 +25,10 @@ export function humanSkinCutLoopShares(input: AutoMovieHumanSkinCutLoop.IInput):
     );
   }
   if (value(0, 0) >= 0)
-    return {
-      success: false,
-      reason: "the loop's centre does not stand on the part's side of the surface",
-    };
+    return humanResultFailure(
+      "the loop's centre does not stand on the part's side of the surface",
+      "$input.centre", input.centre, "a loop centre inside the part's side", "surface",
+    );
   const out: number[] = [];
   for (let k: number = 0; k < input.count; ++k) {
     const clock: number = (2 * Math.PI * k) / input.count;
@@ -39,10 +44,10 @@ export function humanSkinCutLoopShares(input: AutoMovieHumanSkinCutLoop.IInput):
       }
     }
     if (outside === Infinity)
-      return {
-        success: false,
-        reason: `the ray at clock ${clock} does not cross the surface within the share ${input.reach}`,
-      };
+      return humanResultFailure(
+        `the ray at clock ${clock} does not cross the surface within the share ${input.reach}`,
+        "$input.reach", { clock, reach: input.reach }, "a ray reach that crosses the surface", "surface",
+      );
     for (let turn: number = 0; turn < 60 && outside - inside > Number.EPSILON * Math.max(1, outside); ++turn) {
       const middle: number = (inside + outside) / 2;
       if (value(clock, middle) < 0) inside = middle;

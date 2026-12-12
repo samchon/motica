@@ -199,7 +199,7 @@ describe("AutoMovieHumanCanonicalBody", (): void => {
       const placed: IAutoMovieHumanBonePlacement = input.posed.find((entry): boolean => entry.bone === "chest")!;
       const depth: number = 2 * bone(input, "chest").radius;
       const c: number = 0.05;
-      const x: number = placed.position[0];
+      const x: number = placed.position.x;
       const groups: readonly THREE.Object3D[] = drawing.bindings.get("chest")!;
       assert.ok(groups.length > 0);
 
@@ -286,7 +286,7 @@ describe("AutoMovieHumanCanonicalBody", (): void => {
     const chest: IAutoMovieHumanBonePlacement = rest.posed.find((entry): boolean => entry.bone === "chest")!;
     const reached: IAutoMovieHumanBonePlacement[] = rest.posed.map(
       (entry: IAutoMovieHumanBonePlacement): IAutoMovieHumanBonePlacement =>
-        entry.bone === "rightHand" ? { ...entry, position: [...chest.position] } : entry,
+        entry.bone === "rightHand" ? { ...entry, position: { ...chest.position } } : entry,
     );
     observe(reached, true, (drawing, result): void => {
       const prefix: string = "human.polygon/human.polygon.surface/human.polygon.";

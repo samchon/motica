@@ -1,4 +1,5 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   AutoMovieVector3Tuple,
   IAutoMovieMeshCriticalVertex,
   IAutoMovieRecoveryChartBoundaryChordsRefinement,
@@ -8,7 +9,8 @@ import type {
   IAutoMovieRecoveryCriticalBracketsPreparation,
   IAutoMovieRecoveryDiskBoundaryPreparation,
   IAutoMovieRecoveryDiskChart,
-  IAutoMovieRecoveryImageChartAssert,
+  IAutoMovieRecoveryError,
+  IAutoMovieRecoveryImageChartPreparation,
   IAutoMovieRecoveryImageInput,
   IAutoMovieRecoveryImageObservation,
   IAutoMovieRecoveryImageSupportsPreparation,
@@ -20,11 +22,10 @@ import type {
   IAutoMovieRecoveryOrderedLineage,
   IAutoMovieRecoverySavedSectionCutsBinding,
   IAutoMovieRecoverySectionObservation,
-  IAutoMovieRecoverySlabObservation,
   IAutoMovieRecoverySourceLineage,
   IAutoMovieRecoverySourceSlabsObservation,
-  IAutoMovieRecoverySourceTerminal,
   IAutoMovieRecoverySourceTerminalsObservation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -43,8 +44,8 @@ import {
   prepareRecoveryMeshIncidence,
 } from "../internal/chart-topology/prepareRecoveryMeshIncidence";
 import {
-  assertRecoveryImageChart,
-} from "../internal/image-observations/assertRecoveryImageChart";
+  prepareRecoveryImageChart,
+} from "../internal/image-observations/prepareRecoveryImageChart";
 import {
   prepareRecoveryImageSupports,
 } from "../internal/image-observations/prepareRecoveryImageSupports";
@@ -103,13 +104,13 @@ export namespace AutoMovieRecoveryShape {
    * camera uncertainty. A chart whose frame offset overwhelms pixel increments
    * refuses instead of publishing aliased stations as calibrated measurements.
    */
-  export function assertImageChart(
+  export function prepareImageChart(
     view: Pick<
       IAutoMovieRecoveryImageInput["views"][number],
       "width" | "height" | "camera"
     >,
-  ): IAutoMovieRecoveryImageChartAssert.IResult {
-    return assertRecoveryImageChart(view);
+  ): IAutoMovieResult<IAutoMovieRecoveryImageChartPreparation.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+    return prepareRecoveryImageChart(view);
   }
 
   /**
@@ -153,10 +154,10 @@ export namespace AutoMovieRecoveryShape {
    */
   export function extractMeshSections(
     input: IAutoMovieRecoveryInput,
-    progress?: (phase: string, completed: number, total: number) => void,
+    progress?: AutoMovieRecoveryBudgetCallback.Progress,
     sectionLimit?: number,
-    onSourceLineage?: (observation: IAutoMovieRecoverySourceLineage) => void,
-  ): IAutoMovieRecoveryMeshSections {
+    onSourceLineage?: (observation: IAutoMovieRecoverySourceLineage) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
+  ): ReturnType<typeof extractRecoveryMeshSections> {
     return extractRecoveryMeshSections(
       input,
       progress,
@@ -169,12 +170,12 @@ export namespace AutoMovieRecoveryShape {
    * Reobserve named saved section planes in the original registered millimetre
    * frame. Supply byte-verified source and artifact identities, source
    * selection and original face mapping. The result records fresh raw cuts and
-   * bound source lineage. Mismatched identity, frame, incidence or saved
-   * populations throw.
+   * bound source lineage. Saved-cut refusals retain earlier bound sections
+   * and the findings from the refused binding.
    */
   export function observeOrderedCuts(
     input: IAutoMovieRecoveryOrderedLineage.IInput,
-  ): IAutoMovieRecoveryOrderedCuts {
+  ): IAutoMovieResult<IAutoMovieRecoveryOrderedCuts, IAutoMovieRecoveryError, IAutoMovieRecoveryOrderedCuts | null> {
     return observeRecoveryOrderedCuts(input);
   }
 
@@ -186,7 +187,7 @@ export namespace AutoMovieRecoveryShape {
    */
   export function observeSection(
     input: IAutoMovieRecoverySectionObservation.IInput,
-  ): IAutoMovieRecoverySectionObservation.IResult {
+  ): ReturnType<typeof observeRecoverySection> {
     return observeRecoverySection(input);
   }
 
@@ -198,7 +199,7 @@ export namespace AutoMovieRecoveryShape {
    */
   export function observeSourceSlabs(
     input: IAutoMovieRecoverySourceSlabsObservation.IInput,
-  ): IAutoMovieRecoverySlabObservation[] {
+  ): ReturnType<typeof observeRecoverySourceSlabs> {
     return observeRecoverySourceSlabs(input);
   }
 
@@ -210,7 +211,7 @@ export namespace AutoMovieRecoveryShape {
    */
   export function observeSourceTerminals(
     input: IAutoMovieRecoverySourceTerminalsObservation.IInput,
-  ): IAutoMovieRecoverySourceTerminal[] {
+  ): ReturnType<typeof observeRecoverySourceTerminals> {
     return observeRecoverySourceTerminals(input);
   }
 
@@ -223,7 +224,7 @@ export namespace AutoMovieRecoveryShape {
   export function prepareChartLeafBoundary(
     input: IAutoMovieRecoveryChartLeafFit.IInput,
     registry: IAutoMovieRecoveryChartLeafControls.IResult,
-  ): (Readonly<AutoMovieVector3Tuple> | null)[] {
+  ): IAutoMovieResult<(Readonly<AutoMovieVector3Tuple> | null)[], IAutoMovieRecoveryError.IAdmission, null> {
     return prepareRecoveryChartLeafBoundary(input, registry);
   }
 
@@ -273,7 +274,7 @@ export namespace AutoMovieRecoveryShape {
   export function prepareImageSupports(
     observation: IAutoMovieRecoveryImageObservation,
     limits: IAutoMovieRecoveryImageSupportsPreparation.ILimits,
-  ): IAutoMovieRecoveryImageSupportsPreparation.IResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryImageSupportsPreparation.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     return prepareRecoveryImageSupports(observation, limits);
   }
 
@@ -299,7 +300,7 @@ export namespace AutoMovieRecoveryShape {
    */
   export function refineChartBoundaryChords(
     input: IAutoMovieRecoveryChartBoundaryChordsRefinement.IInput,
-  ): IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryChartBoundaryChordsRefinement.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     return refineRecoveryChartBoundaryChords(input);
   }
 }

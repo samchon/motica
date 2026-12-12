@@ -1,6 +1,8 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMoviePose,
   IAutoMovieSwivelNear,
@@ -9,7 +11,7 @@ import type {
 import { mirrored as humanArmMirrorMirrored } from "../../arm-trajectory/human-arm-mirror/mirrored";
 import { isHumanArmMirrorLeftFirst } from "../../arm-trajectory/solver/isHumanArmMirrorLeftFirst";
 import { mirrorHumanLimbGoal } from "../../bone-symmetry/mirrorHumanLimbGoal";
-import { HumanLimbVanishedRefusal } from "../../limb-chain-placement/HumanLimbVanishedRefusal";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import type { Assessment as HumanLimbPairAssessment } from "./Assessment";
 import type { IFitted as IHumanLimbPairFitted } from "./IFitted";
 import type { ISolved } from "./ISolved";
@@ -59,7 +61,7 @@ export function prepareFitted(
   goals: Readonly<Record<AutoMovieHumanSide, IAutoMovieHumanLimbGoal>>,
   near?: Readonly<Partial<Record<AutoMovieHumanSide, IAutoMovieSwivelNear>>>,
   assess?: HumanLimbPairAssessment,
-) => IHumanLimbPairFitted {
+) => IAutoMovieResult<IHumanLimbPairFitted, IAutoMovieMotionError, null> {
   const solved: ReturnType<typeof prepareSolved> = prepareSolved(body);
   return (
     pose: IAutoMoviePose,
@@ -68,11 +70,13 @@ export function prepareFitted(
       Partial<Record<AutoMovieHumanSide, IAutoMovieSwivelNear>>
     > = {},
     assess?: HumanLimbPairAssessment,
-  ): IHumanLimbPairFitted => {
-    const own: ISolved = solved(pose, goals, near, assess !== undefined, false);
+  ): IAutoMovieResult<IHumanLimbPairFitted, IAutoMovieMotionError, null> => {
+    const direct: ReturnType<typeof solved> = solved(pose, goals, near, assess !== undefined, false);
+    if (!direct.success) return direct;
+    const own: ISolved = direct.value;
     if (own.coupled === false) {
       if (own.reading !== undefined) assess?.inspect(own.reading);
-      return own.fitted;
+      return { ...direct, value: own.fitted };
     }
     // The image's left arm is this pose's right arm, solved alike.
     const reflected: IAutoMoviePose = humanArmMirrorMirrored({
@@ -83,22 +87,18 @@ export function prepareFitted(
       left: mirrorHumanLimbGoal(goals.right),
       right: mirrorHumanLimbGoal(goals.left),
     };
-    let image: ISolved;
-    try {
-      image = solved(
-        reflected,
-        mirroredGoals,
-        {
-          ...(near.right === undefined ? {} : { left: near.right }),
-          ...(near.left === undefined ? {} : { right: near.left }),
-        },
-        assess !== undefined,
-        true,
-      );
-    } catch (error) {
-      throw HumanLimbVanishedRefusal.reflected(error);
-    }
-    const coupled: ISolved = image;
+    const image: ReturnType<typeof solved> = solved(
+      reflected,
+      mirroredGoals,
+      {
+        ...(near.right === undefined ? {} : { left: near.right }),
+        ...(near.left === undefined ? {} : { right: near.left }),
+      },
+      assess !== undefined,
+      true,
+    );
+    if (!image.success) return withContactWarnings({ ...image, errors: image.errors.map(reflect) }, direct);
+    const coupled: ISolved = image.value;
     // An image whose arms stand where this pose's meet is no mirror image of
     // it to the bit; the pose is solved as it is. Of the two coupled problems,
     // the one first in their total order is solved.
@@ -106,17 +106,21 @@ export function prepareFitted(
       coupled.coupled === false ||
       !isHumanArmMirrorLeftFirst(own.problem, () => coupled.problem)
     )
-      return own.finish(assess);
-    let out: IHumanLimbPairFitted;
-    try {
-      out = coupled.finish(assess);
-    } catch (error) {
-      throw HumanLimbVanishedRefusal.reflected(error);
-    }
-    return {
+      return withContactWarnings(own.finish(assess), direct, image);
+    const result: ReturnType<typeof coupled.finish> = coupled.finish(assess);
+    if (!result.success) return withContactWarnings({ ...result, errors: result.errors.map(reflect) }, direct, image);
+    const out: IHumanLimbPairFitted = result.value;
+    return withContactWarnings({ ...result, value: {
       pose: humanArmMirrorMirrored({ pose: out.pose, others: [] }).pose,
       seeds: { left: out.seeds.right, right: out.seeds.left },
       values: { left: out.values.right, right: out.values.left },
-    };
+    } }, direct, image);
   };
+
+  function reflect(error: IAutoMovieMotionError): IAutoMovieMotionError {
+    if (error.kind !== "reach" || error.axis !== "rotation" ||
+        (error.value !== "leftArm" && error.value !== "rightArm")) return error;
+    const limb: "leftArm" | "rightArm" = error.value === "leftArm" ? "rightArm" : "leftArm";
+    return { ...error, value: limb, reason: error.reason.replace(error.value, limb) };
+  }
 }

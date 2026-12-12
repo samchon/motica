@@ -1,6 +1,3 @@
-import type { IAutoMovieCaptureVideoSourceDecoded } from "./IAutoMovieCaptureVideoSourceDecoded";
-import type { IAutoMovieCaptureVideoSourceUnavailable } from "./IAutoMovieCaptureVideoSourceUnavailable";
-
 /**
  * What a capture of a video file records about the file. It holds the path, the
  * cut-detection threshold and every cut with its score.
@@ -32,9 +29,38 @@ export namespace IAutoMovieCaptureVideoSource {
    * Exact decoder observations or the reason the host could supply only
    * estimated times.
    */
-  export type IPresentation =
-    | IAutoMovieCaptureVideoSourceDecoded
-    | IAutoMovieCaptureVideoSourceUnavailable;
+  export type IPresentation = IDecodedPresentation | IUnavailablePresentation;
+
+  /** Presentation ticks from the stream and extraction that produced the stills. */
+  export interface IDecodedPresentation {
+    /** The extraction confirmed the stream and every requested frame clock. */
+    readonly success: true;
+
+    /**
+     * SHA-256 of the encoded input bytes, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
+    readonly fileSha256: string;
+
+    /** Absolute stream index in the first FFmpeg input. */
+    readonly streamIndex: number;
+
+    /** Positive integer numerator and denominator, in seconds per tick. */
+    readonly timeBase: readonly [number, number];
+
+    /** Selected pictures in decoded order, before any resizing or stamping. */
+    readonly frames: readonly IFrame[];
+  }
+
+  /** Why the current capture can supply only its estimated sampling clock. */
+  export interface IUnavailablePresentation {
+    /** The extraction did not supply a complete exact clock. */
+    readonly success: false;
+
+    /** The first refused stream or frame-clock condition. */
+    readonly reason: string;
+  }
 
   /** One observed presentation timestamp. */
   export interface IFrame {
@@ -49,7 +75,12 @@ export namespace IAutoMovieCaptureVideoSource {
   export interface ICut {
     /** Video-local second of the first frame after the detected cut. */
     seconds: number;
-    /** FFmpeg scdet change score on its 0 to 100 scale. */
+    /**
+     * FFmpeg scdet change score on its 0 to 100 scale.
+     *
+     * @minimum 0
+     * @maximum 100
+     */
     score: number;
   }
 }

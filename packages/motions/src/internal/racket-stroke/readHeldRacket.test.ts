@@ -1,13 +1,14 @@
 import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp, IAutoMovieMotionHumanStrikingHeld } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHeldRacket } from "./readHeldRacket";
 
 describe("readHeldRacket", () => {
@@ -31,7 +32,7 @@ describe("readHeldRacket", () => {
     };
   }
 
-  test("reads shaft length from grip to face and overrides axis and edge from sweetSpot and face directions", async () => {
+  test("reads shaft length from grip to face and overrides axis and edge from sweetSpot and face directions", async (): Promise<void> => {
     const body = await humanFixtureBody("m-average");
     const racket: IAutoMovieMotionHumanProp = {
       subject: "racket",
@@ -53,7 +54,7 @@ describe("readHeldRacket", () => {
       },
     );
 
-    const tool = readHeldRacket(context, "right", "racket");
+    const tool: IAutoMovieMotionHumanStrikingHeld.ITool = requireMotionValue(readHeldRacket(context, "right", "racket"));
     assert.equal(tool.prop, "racket");
     assert.equal(tool.side, "right");
     assert.ok(nclose(tool.length, 0.52, 1e-12));
@@ -64,13 +65,11 @@ describe("readHeldRacket", () => {
     assert.ok(vclose(tool.edge, { x: 0, y: 0, z: 1 }, 1e-12));
   });
 
-  test("refuses when the named hand does not hold the racket at entry", async () => {
+  test("refuses when the named hand does not hold the racket at entry", async (): Promise<void> => {
     const body = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    assert.throws(
-      () => readHeldRacket(context, "right", "racket"),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "prop",
-    );
+    const refused: ReturnType<typeof readHeldRacket> = readHeldRacket(context, "right", "racket");
+    assert.equal(readMotionFinding(refused).axis, "prop");
+    assert.equal(refused.value, null);
   });
 });

@@ -4,8 +4,21 @@ import type { IDisplayCompositor } from "./IDisplayCompositor";
 import { renderCrossDissolveFrames } from "./renderCrossDissolveFrames";
 
 /**
- * Cross-dissolve two beauty poses of one scene through a caller-owned
- * compositor, optionally wrapping each draw.
+ * Cross-dissolve two beauty poses of one scene through a caller's compositor.
+ *
+ * An optional `renderHalf` wraps each draw. Structural guide products select
+ * their dominant layer before rendering and never use this beauty compositor.
+ *
+ * @param renderer The renderer both halves draw with.
+ * @param compositor The caller's compositor.
+ * @param scene The scene both poses place.
+ * @param camera The camera both halves draw through.
+ * @param poseOutgoing Places the outgoing pose.
+ * @param poseIncoming Places the incoming pose.
+ * @param alpha The incoming half's weight, in [0, 1].
+ * @param renderHalf Wraps each half's draw, for example to own reversible
+ *   source-local renderer configuration.
+ * @throws When `alpha` is outside [0, 1].
  */
 export function renderCrossDissolve(
   renderer: THREE.WebGLRenderer,
@@ -15,11 +28,6 @@ export function renderCrossDissolve(
   poseOutgoing: () => void,
   poseIncoming: () => void,
   alpha: number,
-  /*
-   * Wrap each source draw, for example to own reversible source-local renderer
-   * configuration. Structural guide products select their dominant layer before
-   * rendering and must never use this beauty compositor.
-   */
   renderHalf: (render: () => void) => void = (render: () => void): void =>
     render(),
 ): void {

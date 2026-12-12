@@ -38,24 +38,20 @@ describe("spendRecoverySceneWork", (): void => {
       linearWork: 0,
     };
     function refused(kind: "cameraAttempts" | "jointIterationAttempts", amount: number): string | null {
-      try {
-        spendRecoverySceneWork(work, budget, kind, amount);
-        return null;
-      } catch (error) {
-        return error instanceof Error ? error.name : null;
-      }
+      const result: ReturnType<typeof spendRecoverySceneWork> = spendRecoverySceneWork(work, budget, kind, amount);
+      return result.success ? null : (result.errors[0]?.kind ?? null);
     }
     spendRecoverySceneWork(work, budget, "cameraAttempts", 2);
-    assert.deepEqual([refused("cameraAttempts", 1), work.cameraAttempts], ["RecoverySceneBudget", 2], "past the camera limit");
+    assert.deepEqual([refused("cameraAttempts", 1), work.cameraAttempts], ["scene-budget", 2], "past the camera limit");
     // Three fits of four iterations each.
     spendRecoverySceneWork(work, budget, "jointIterationAttempts", 12);
     assert.deepEqual(
       [refused("jointIterationAttempts", 1), work.jointIterationAttempts],
-      ["RecoverySceneBudget", 12],
+      ["scene-budget", 12],
       "past the iteration limit",
     );
     work.cameraAttempts = 0;
-    assert.equal(refused("cameraAttempts", -1), "RecoverySceneBudget", "a negative amount");
+    assert.equal(refused("cameraAttempts", -1), "scene-budget", "a negative amount");
     spendRecoverySceneWork(work, budget, "cameraAttempts", 0);
     assert.equal(work.cameraAttempts, 0, "zero work is admissible");
 
@@ -67,7 +63,7 @@ describe("spendRecoverySceneWork", (): void => {
     spendRecoverySceneWork(work, budget, "jointIterationAttempts", Number.MAX_SAFE_INTEGER - 1);
     assert.deepEqual(
       [refused("jointIterationAttempts", 1), work.jointIterationAttempts],
-      ["RecoverySceneBudget", Number.MAX_SAFE_INTEGER],
+      ["scene-budget", Number.MAX_SAFE_INTEGER],
       "refuse the first unrepresentable counter without spending",
     );
     assert.deepEqual(
@@ -80,7 +76,7 @@ describe("spendRecoverySceneWork", (): void => {
     budget.maxJointFits = 0;
     assert.deepEqual(
       [refused("jointIterationAttempts", 0), refused("jointIterationAttempts", 1), work.jointIterationAttempts],
-      [null, "RecoverySceneBudget", 0],
+      [null, "scene-budget", 0],
       "zero effective limit admits only zero work",
     );
     const cases: [number, number][] = [
@@ -93,7 +89,7 @@ describe("spendRecoverySceneWork", (): void => {
       budget.maxRefinementIterations = iterations;
       assert.deepEqual(
         [refused("jointIterationAttempts", 1), work.jointIterationAttempts],
-        ["RecoverySceneBudget", 0],
+        ["scene-budget", 0],
         `negative fit and iteration caps (${fits}, ${iterations}) refuse atomically`,
       );
     }
@@ -134,13 +130,17 @@ describe("spendRecoverySceneWork", (): void => {
     spendRecoverySceneWork(work, budget, "triangulations", 2);
     spendRecoverySceneWork(work, budget, "triangulations", 1);
     assert.deepEqual(work, { ...empty, triangulations: 3 }, "charges add up to the inclusive limit");
-    assert.throws(
-      () => spendRecoverySceneWork(work, budget, "triangulations", 1),
-      { name: "RecoverySceneBudget", message: "camera-scene-budget: triangulations exhausted" },
+    const triangulation: ReturnType<typeof spendRecoverySceneWork> = spendRecoverySceneWork(work, budget, "triangulations", 1);
+    assert.ok(!triangulation.success);
+    assert.deepEqual(
+      triangulation.errors.map(({ kind, reason, value }) => [kind, reason, value]),
+      [["scene-budget", "camera-scene-budget: triangulations exhausted", { resource: "triangulations", required: 1, limit: 0 }]],
     );
-    assert.throws(
-      () => spendRecoverySceneWork(work, budget, "linearWork", -1),
-      { name: "RecoverySceneBudget", message: "camera-scene-budget: linearWork exhausted" },
+    const rejected: ReturnType<typeof spendRecoverySceneWork> = spendRecoverySceneWork(work, budget, "linearWork", -1);
+    assert.ok(!rejected.success);
+    assert.deepEqual(
+      rejected.errors.map(({ kind, reason, value }) => [kind, reason, value]),
+      [["scene-budget", "camera-scene-budget: linearWork exhausted", { resource: "linearWork", required: -1, limit: 50 }]],
     );
     assert.deepEqual(work, { ...empty, triangulations: 3 }, "refusals change no category");
   });

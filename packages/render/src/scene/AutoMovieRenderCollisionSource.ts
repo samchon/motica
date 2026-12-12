@@ -36,7 +36,11 @@ export namespace AutoMovieRenderCollisionSource {
 
   /** The solver particles a cord tube was drawn through. */
   export interface ICord {
-    /** Positive tube radius in object-local metres. */
+    /**
+     * Positive tube radius in object-local metres.
+     *
+     * @exclusiveMinimum 0
+     */
     readonly radius: number;
 
     /**

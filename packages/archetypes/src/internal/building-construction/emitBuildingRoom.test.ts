@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieBuiltEnvironment, IAutoMovieTransform } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { BUILDING_FLOOR_COLOR } from "./BUILDING_FLOOR_COLOR";
 import { buildingFrame } from "./buildingFrame";
 import { buildingModel } from "./buildingModel";
@@ -31,14 +32,14 @@ function environment(): IAutoMovieBuiltEnvironment {
 const LEVEL: IBuildingPlansLevel = { id: "upper", elevation: 3, height: 2.6, rooms: [], openings: [] };
 
 function room(): IBuildingPlansRoom {
-  const region = draftBuildingRegion({ type: "rectangle", value: { x: 0, z: 0, width: 4, depth: 3 } }, "hall");
+  const region = requireArchetypeFixture(draftBuildingRegion({ type: "rectangle", value: { x: 0, z: 0, width: 4, depth: 3 } }, "hall"));
   return { id: "hall", region, support: region };
 }
 
 test("anchors the room at its support anchor on the storey floor, in the building's frame", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
   const anchors: Record<string, IAutoMovieTransform> = {};
-  emitBuildingRoom(target, anchors, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 10, y: 1, z: 0 }));
+  assert.ok(emitBuildingRoom(target, anchors, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 10, y: 1, z: 0 })).success);
   assert.deepEqual(anchors["upper/hall"]?.translation, { x: 12, y: 4, z: 1.5 });
   const [space] = target.spaces;
   assert.equal(space?.id, "upper/hall");
@@ -49,7 +50,7 @@ test("anchors the room at its support anchor on the storey floor, in the buildin
 
 test("records a walkable floor at the storey height, shifted with the building", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingRoom(target, {}, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 10, y: 1, z: 0 }));
+  assert.ok(emitBuildingRoom(target, {}, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 10, y: 1, z: 0 })).success);
   const [record] = target.surfaces;
   assert.equal(record?.space, "upper/hall");
   assert.equal(record?.surface.id, "house/upper/hall/floor");
@@ -63,7 +64,7 @@ test("records a walkable floor at the storey height, shifted with the building",
 
 test("centres the floor and ceiling slabs half a slab beyond the storey", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingRoom(target, {}, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 0, y: 0, z: 0 }));
+  assert.ok(emitBuildingRoom(target, {}, "structure", LEVEL, room(), 0.2, "#ffffff", buildingFrame({ x: 0, y: 0, z: 0 })).success);
   assert.deepEqual(
     target.elements.map((element): [string, string, string | null, number] => [element.id, element.kind, element.model, element.transform.translation.y]),
     [
@@ -77,7 +78,7 @@ test("centres the floor and ceiling slabs half a slab beyond the storey", (): vo
 
 test("carries a floor hole into the walkable surface", (): void => {
   const holed: IBuildingPlansRoom = room();
-  const floor = draftBuildingRegion(
+  const floor = requireArchetypeFixture(draftBuildingRegion(
     {
       type: "polygon",
       value: {
@@ -98,10 +99,10 @@ test("carries a floor hole into the walkable surface", (): void => {
       },
     },
     "floor",
-  );
+  ));
   holed.floor = floor;
   holed.support = floor;
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingRoom(target, {}, "structure", LEVEL, holed, 0.2, "#ffffff", buildingFrame({ x: 0, y: 0, z: 0 }));
+  assert.ok(emitBuildingRoom(target, {}, "structure", LEVEL, holed, 0.2, "#ffffff", buildingFrame({ x: 0, y: 0, z: 0 })).success);
   assert.equal(target.surfaces[0]?.surface.holes?.length, 1);
 });

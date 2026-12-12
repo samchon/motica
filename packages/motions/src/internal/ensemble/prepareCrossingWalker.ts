@@ -1,13 +1,16 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanManoeuvre,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { ICrossingStretch } from "./ICrossingStretch";
 import type { ICrossingWalker } from "./ICrossingWalker";
 import type { IPrepared as IHumanFormationPrepared } from "./human-formation/IPrepared";
-import { prepare as humanFormationPrepare } from "./human-formation/prepare";
+import { create as humanFormationPrepare } from "./human-formation/create";
 import type { IMember as IManoeuvreCrossingsMember } from "./manoeuvre-crossings/IMember";
 
 /**
@@ -27,23 +30,26 @@ export function prepareCrossingWalker(
   member: IManoeuvreCrossingsMember,
   speed: number,
   at: number,
-): ICrossingWalker {
+): IAutoMovieResult<ICrossingWalker, IAutoMovieMotionError, null> {
   const last: IAutoMovieVector3 = part.via[part.via.length - 1]!;
   if (part.station !== undefined) {
-    const prepared: IHumanFormationPrepared = humanFormationPrepare(
-      part.station.formation,
-    );
+    const admitted: ReturnType<typeof humanFormationPrepare> = humanFormationPrepare(part.station.formation);
+    if (!admitted.success) return { ...admitted, value: null };
+    const prepared: IHumanFormationPrepared = admitted.value;
     const slot: ReturnType<IHumanFormationPrepared["slot"]> = prepared.slot(
       part.station.slot,
     );
-    const where = (t: number): IAutoMovieVector3 => slot(at + t).at;
-    return {
+    if (!slot.success) return withContactWarnings(slot, admitted);
+    const read: typeof slot.value = slot.value;
+    const where: (t: number) => IAutoMovieVector3 = (t: number): IAutoMovieVector3 => read(at + t).at;
+    const value: ICrossingWalker = {
       member,
       where,
       first: where(0),
       last,
       end: (prepared.end ?? at) - at,
     };
+    return withContactWarnings({ ...slot, value }, admitted);
   }
   const arcs: number[] = [0];
   for (let k: number = 1; k < part.via.length; ++k)
@@ -69,7 +75,7 @@ export function prepareCrossingWalker(
     arcs.length,
     (index: number): number => arcs[index]!,
   );
-  const where = (t: number): IAutoMovieVector3 => {
+  const where: (t: number) => IAutoMovieVector3 = (t: number): IAutoMovieVector3 => {
     if (part.via.length === 1) return part.via[0]!;
     const s: number = Math.max(0, (t - part.delay) * speed);
     // The last stretch that has started at the arc distance, so a corner
@@ -88,11 +94,12 @@ export function prepareCrossingWalker(
       z: stretch.from.z + stretch.dz * u,
     };
   };
-  return {
+  const value: ICrossingWalker = {
     member,
     where,
     first: where(0),
     last,
     end: part.delay + arcs[arcs.length - 1]! / speed,
   };
+  return { success: true, value };
 }

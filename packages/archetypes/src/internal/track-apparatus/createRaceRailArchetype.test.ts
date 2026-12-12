@@ -5,6 +5,7 @@ import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interfac
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { createRaceRailArchetype } from "./createRaceRailArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 1e-9;
 
@@ -28,7 +29,7 @@ function rods(rail: AutoMovieArchetype, prefix: string): IAutoMovieModelPart[] {
 }
 
 test("closes the rail into one loop of segments, each running from a post's top to the next", (): void => {
-  const rail = createRaceRailArchetype({}, 2);
+  const rail = requireArchetypeFixture(createRaceRailArchetype({}, 2));
   const height: number | undefined = rail.dimensions.height;
   assert.ok(height !== undefined);
   const posts = rods(rail, "post");
@@ -48,7 +49,7 @@ test("closes the rail into one loop of segments, each running from a post's top 
 });
 
 test("weighs the posts' unit mass once per post and starts at the first post's foot", (): void => {
-  const rail = createRaceRailArchetype({}, 2);
+  const rail = requireArchetypeFixture(createRaceRailArchetype({}, 2));
   const mass: number | undefined = rail.dimensions.mass;
   assert.ok(mass !== undefined);
   const posts = rods(rail, "post");

@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
   IAutoMovieWorldGroundSample,
@@ -8,7 +8,7 @@ import type {
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionFoothold } from "../../motion/AutoMovieEngineMotionFoothold";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { FILM_RIGID } from "../film-tolerance/FILM_RIGID";
 import { FILM_SITE } from "../film-tolerance/FILM_SITE";
 import { prepareOnPlane as spatialFramePrepareOnPlane } from "../motion-frame/spatial-frame/prepareOnPlane";
@@ -24,8 +24,8 @@ import type { FitAtPoint } from "./FitAtPoint";
 export function prepareFootholdAtPoint(
   props: Omit<AutoMovieEngineMotionFoothold.IProps, "near" | "radius">,
 ):
-  | IAutoMovieMotionPreparationSuccess<FitAtPoint>
-  | IAutoMovieEngineRefusal<"sole"> {
+  | IAutoMovieResult.ISuccess<FitAtPoint, never>
+  | IKernelRefusal<"sole"> {
   const { ground, sole, friction } = props;
   if (sole.length < 3)
     return refuseKernel(

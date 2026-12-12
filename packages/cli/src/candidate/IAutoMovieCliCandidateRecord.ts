@@ -20,7 +20,11 @@ export interface IAutoMovieCliCandidateRecord {
    */
   production: IAutoMovieCliCandidateRecord.Production;
 
-  /** ISO 8601 UTC instant at which the commission was recorded at intake. */
+  /**
+   * ISO 8601 UTC instant at which the commission was recorded at intake.
+   *
+   * @format date-time
+   */
   openedAt: string;
 
   /** The first presented candidate; null until one is presented. */
@@ -32,6 +36,8 @@ export interface IAutoMovieCliCandidateRecord {
   /**
    * ISO 8601 UTC instant at which the user's review of the first candidate
    * ended; null while it is pending.
+   *
+   * @format date-time
    */
   reviewedAt: string | null;
 }
@@ -76,13 +82,21 @@ export namespace IAutoMovieCliCandidateRecord {
     /** Project-relative POSIX path of the presented file. */
     file: string;
 
-    /** Lowercase hexadecimal SHA-256 of the presented bytes. */
+    /**
+     * Lowercase hexadecimal SHA-256 of the presented bytes.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     sha256: string;
 
     /** The render report's source revision; null for a file without one. */
     revision: string | null;
 
-    /** ISO 8601 UTC instant at which the candidate was presented. */
+    /**
+     * ISO 8601 UTC instant at which the candidate was presented.
+     *
+     * @format date-time
+     */
     presentedAt: string;
 
     /** The director's own observation of the candidate. */
@@ -109,7 +123,11 @@ export namespace IAutoMovieCliCandidateRecord {
 
   /** An amount in a named unit, such as `USD` or `tokens`. */
   export interface ICost {
-    /** Nonnegative amount in `unit`. */
+    /**
+     * Nonnegative amount in `unit`.
+     *
+     * @minimum 0
+     */
     amount: number;
 
     /** Unit of the amount; totals are kept per unit. */
@@ -124,7 +142,11 @@ export namespace IAutoMovieCliCandidateRecord {
     /** The user's request as recorded. */
     note: string;
 
-    /** ISO 8601 UTC instant at which the request was recorded. */
+    /**
+     * ISO 8601 UTC instant at which the request was recorded.
+     *
+     * @format date-time
+     */
     at: string;
 
     /**

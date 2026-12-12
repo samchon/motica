@@ -2,7 +2,7 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
@@ -10,11 +10,12 @@ import { UP } from "../world-axes/UP";
 import { WEAPON_LOOP_STRAP } from "./WEAPON_LOOP_STRAP";
 import { WEAPON_LOOP_WALL } from "./WEAPON_LOOP_WALL";
 import { createWeaponLoopArchetype } from "./createWeaponLoopArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createWeaponLoopArchetype", (): void => {
   test("rings a belt loop's read aperture with four walls and hangs it below the belt strap", (): void => {
-    const model: ReturnType<typeof createWeaponLoopArchetype> =
-      createWeaponLoopArchetype({ kind: "belt", model: "rothco" }, 3);
+    const model: Extract<ReturnType<typeof createWeaponLoopArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+      requireArchetypeFixture(createWeaponLoopArchetype({ kind: "belt", model: "rothco" }, 3));
     const { aperture, length, mass }: typeof model.dimensions = model.dimensions;
     assert.ok(
       aperture !== undefined && length !== undefined && mass !== undefined,
@@ -52,8 +53,8 @@ describe("createWeaponLoopArchetype", (): void => {
   });
 
   test("straps a back sleeve along its middle, within its own length", (): void => {
-    const model: ReturnType<typeof createWeaponLoopArchetype> =
-      createWeaponLoopArchetype({ kind: "back" }, 5);
+    const model: Extract<ReturnType<typeof createWeaponLoopArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+      requireArchetypeFixture(createWeaponLoopArchetype({ kind: "back" }, 5));
     const { aperture, length }: typeof model.dimensions = model.dimensions;
     assert.ok(aperture !== undefined && length !== undefined, "every drawn dimension");
     assert.ok(aperture >= 0.075 && aperture <= 0.09, `${aperture} m`);

@@ -12,7 +12,11 @@ export interface IAutoMovieMotionHumanGuitarNote {
   /** String bar id, such as `string2`, numbered with the high E as `string1`. */
   string: string;
 
-  /** Seconds from entry until the left index stops the string, positive. */
+  /**
+   * Seconds from entry until the left index stops the string, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   stopAt: number;
 
   /**

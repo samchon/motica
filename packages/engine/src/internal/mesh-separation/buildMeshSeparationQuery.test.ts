@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieMeshQueryBudget,
   IAutoMovieMeshSeparationQuery,
   IAutoMovieMeshSeparationResult,
+  IAutoMovieMeshSeparationVerdict,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -22,11 +26,13 @@ describe("buildMeshSeparationQuery", () => {
       positions.push(x, y, 0, x + 0.05, y, 0, x, y + 0.05, 0);
       indices.push(3 * at, 3 * at + 1, 3 * at + 2);
     }
-    const query: IAutoMovieMeshSeparationQuery = buildMeshSeparationQuery(
+    const built: ReturnType<typeof buildMeshSeparationQuery> = buildMeshSeparationQuery(
       positions,
       indices,
       "source",
     );
+    assert.ok(built.success);
+    const query: IAutoMovieMeshSeparationQuery = built.value;
     let reads: number = 0;
     function counted(x: number, y: number, z: number): IAutoMovieVector3 {
       return {
@@ -56,17 +62,22 @@ describe("buildMeshSeparationQuery", () => {
       );
     for (const refute of [false, true]) {
       reads = 0;
-      const budget = { remaining: 1000 };
-      if (refute)
-        assert.deepEqual(query.separated(cube, { clearance: 1, budget }), {
+      const budget: IAutoMovieMeshQueryBudget = { remaining: 1000 };
+      if (refute) {
+        const separated: IAutoMovieResult<IAutoMovieMeshSeparationVerdict, IAutoMovieGeometryError, null> =
+          query.separated(cube, { clearance: 1, budget });
+        assert.ok(separated.success);
+        assert.deepEqual(separated.value, {
           certified: true,
           witness: -1,
         });
-      else {
-        const result: IAutoMovieMeshSeparationResult = query(cube, {
+      } else {
+        const measured: ReturnType<IAutoMovieMeshSeparationQuery> = query(cube, {
           clearance: 1,
           budget,
         });
+        assert.ok(measured.success);
+        const result: IAutoMovieMeshSeparationResult = measured.value;
         assert.deepEqual([result.certified, result.triangle], [true, -1]);
         // The root and its branches overlap the cube, so the walk descends.
         assert.ok(result.examined > 3);
@@ -78,11 +89,13 @@ describe("buildMeshSeparationQuery", () => {
   });
 
   test("keeps the projections of interleaved walks apart", () => {
-    const query: IAutoMovieMeshSeparationQuery = buildMeshSeparationQuery(
+    const built: ReturnType<typeof buildMeshSeparationQuery> = buildMeshSeparationQuery(
       [0, 0, 0, 2, 0, 0, 0, 2, 0],
       [0, 1, 2],
       "source",
     );
+    assert.ok(built.success);
+    const query: IAutoMovieMeshSeparationQuery = built.value;
     // 1 m above, the box alone proves 0.5 m; on the face, nothing does. A
     // projection kept from the previous walk would certify the touching point.
     const above: IAutoMovieVector3[] = [{ x: 0.5, y: 0.5, z: 1 }];
@@ -92,10 +105,12 @@ describe("buildMeshSeparationQuery", () => {
       [touching, false],
       [above, true],
     ] as const) {
-      const result: IAutoMovieMeshSeparationResult = query(points, {
+      const measured: ReturnType<IAutoMovieMeshSeparationQuery> = query(points, {
         clearance: 0.5,
         budget: { remaining: 100 },
       });
+      assert.ok(measured.success);
+      const result: IAutoMovieMeshSeparationResult = measured.value;
       assert.deepEqual(
         [result.certified, result.triangle],
         [certified, certified ? -1 : 0],

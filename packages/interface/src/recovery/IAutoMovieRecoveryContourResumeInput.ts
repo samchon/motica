@@ -25,6 +25,8 @@ export interface IAutoMovieRecoveryContourResumeInput extends Omit<
    * Coordinates use signed millimetres along the normalized frame n;
    * contourIndex is the original raw cutter ordinal, never a saved loop/report
    * or new patch index.
+   *
+   * @minItems 1
    */
   targets: readonly IAutoMovieRecoveryContourResumeInput.ITarget[];
 }

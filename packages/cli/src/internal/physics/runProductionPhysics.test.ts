@@ -77,7 +77,9 @@ interface IManifest {
 describe("runProductionPhysics", () => {
   test("writes the archive and a manifest that describes it", async () => {
     await withProduction(async (root: string): Promise<void> => {
-      const text: string = await runProductionPhysics(root, ["input.mjs", "out/ball.amphys"]);
+      const result = await runProductionPhysics(root, ["input.mjs", "out/ball.amphys"]);
+      assert(result.success);
+      const text = result.value;
       const archive: Buffer = await fs.readFile(path.join(root, "out", "ball.amphys"));
       assert.equal(await fs.readFile(path.join(root, "out", "ball.amphys.json"), "utf8"), text);
       const manifest: IManifest = JSON.parse(text);
@@ -86,19 +88,28 @@ describe("runProductionPhysics", () => {
       assert.equal(manifest.rate, 30);
       assert.equal(manifest.bytes, archive.length);
       // The archive loads under the identity the manifest names.
-      const playback: IAutoMoviePhysicalPlayback = await AutoMovieEnginePhysicalPlayback.decode(
+      const decoded = await AutoMovieEnginePhysicalPlayback.decode(
         new Uint8Array(archive),
         manifest.identity,
         { maximumBytes: archive.length, maximumFrames: 4, maximumSegments: 1 },
       );
+      assert(decoded.success);
+      const playback: IAutoMoviePhysicalPlayback = decoded.value;
       assert.equal(playback.identity, manifest.identity);
     });
   });
 
   test("refuses an archive over the given byte budget", async () => {
     await withProduction(async (root: string): Promise<void> => {
-      await assert.rejects(runProductionPhysics(root, ["input.mjs", "ball.amphys", "16"]));
+      const result = await runProductionPhysics(root, ["input.mjs", "ball.amphys", "16"]);
+      assert(!result.success);
+      assert.equal(result.errors[0]!.domain, "physical-playback");
+      assert.equal(result.errors[0]!.kind, "budget");
+      assert(result.value !== null);
+      assert.equal(result.value.end, 0.1);
+      assert.equal(result.value.frames.length, 4);
       await assert.rejects(fs.access(path.join(root, "ball.amphys")), { code: "ENOENT" });
+      await assert.rejects(fs.access(path.join(root, "ball.amphys.json")), { code: "ENOENT" });
     });
   });
 

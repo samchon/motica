@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieRealizeConvexSupportLoft } from "@automovie/interface";
 
 import type { IAutoMovieSupportLoftCurve64 } from "./IAutoMovieSupportLoftPlan64";
 import type { IAutoMovieSupportLoftPlan64 } from "./IAutoMovieSupportLoftPlan64";
@@ -52,7 +51,9 @@ function plan(): IAutoMovieSupportLoftPlan64 {
 
 describe("emitSupportLoft64", () => {
   test("emits each face as a two-triangle quad with its own outward normal", () => {
-    const result: IAutoMovieRealizeConvexSupportLoft.IResult = emitSupportLoft64(plan(), "box", 16);
+    const emitted = emitSupportLoft64(plan(), "box", 16);
+    assert.ok(emitted.success);
+    const result = emitted.value;
     assert.equal(result.mesh.positions.length / 3, 16);
     assert.equal(result.mesh.indices!.length / 3, 8);
     assert.equal(result.mesh.physicalVertices!.sources.length, 8);
@@ -64,7 +65,9 @@ describe("emitSupportLoft64", () => {
   });
 
   test("shares one physical vertex per corner and row across adjacent faces", () => {
-    const result: IAutoMovieRealizeConvexSupportLoft.IResult = emitSupportLoft64(plan(), "box", 16);
+    const emitted = emitSupportLoft64(plan(), "box", 16);
+    assert.ok(emitted.success);
+    const result = emitted.value;
     const ids: number[] = result.mesh.physicalVertices!.vertices as number[];
     // Face 0 ends at corner 1:2 where face 1 starts, on the same row.
     assert.equal(ids[1], ids[4]);
@@ -73,7 +76,9 @@ describe("emitSupportLoft64", () => {
   });
 
   test("records four boundary polylines and the two section rings", () => {
-    const result: IAutoMovieRealizeConvexSupportLoft.IResult = emitSupportLoft64(plan(), "box", 16);
+    const emitted = emitSupportLoft64(plan(), "box", 16);
+    assert.ok(emitted.success);
+    const result = emitted.value;
     assert.deepEqual(
       result.construction.map((line): string => line.id),
       ["boundary.0.0.0", "boundary.0.0.1", "boundary.0.0.2", "boundary.0.0.3", "section.0.0.0", "section.0.0.1"],
@@ -85,6 +90,9 @@ describe("emitSupportLoft64", () => {
   });
 
   test("refuses a vertex budget the interval cannot meet before emitting it", () => {
-    assert.throws(() => emitSupportLoft64(plan(), "box", 15), /support-vertex-budget-exhausted/);
+    const rejected = emitSupportLoft64(plan(), "box", 15);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /support-vertex-budget-exhausted/);
   });
 });

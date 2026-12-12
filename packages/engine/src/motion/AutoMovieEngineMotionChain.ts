@@ -1,6 +1,10 @@
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 import type {
+  IAutoMovieResult,
+  IAutoMovieJointAxes,
+  IAutoMovieJointLimitRotation,
   IAutoMovieMotionChain,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieQuaternion,
 } from "@automovie/interface";
 
@@ -10,14 +14,16 @@ import { AIM_READ as INTERNAL_AIM_READ } from "../internal/motion-chain/AIM_READ
 import { AIM_TOLERANCE as INTERNAL_AIM_TOLERANCE } from "../internal/motion-chain/AIM_TOLERANCE";
 import { REACH_TOLERANCE as INTERNAL_REACH_TOLERANCE } from "../internal/motion-chain/REACH_TOLERANCE";
 import { chainAlongCurve } from "../internal/motion-chain/chainAlongCurve";
+import { chainHinges } from "../internal/motion-chain/chainHinges";
 import { chainPrepareAim } from "../internal/motion-chain/chainPrepareAim";
 import { chainPrepareReach } from "../internal/motion-chain/chainPrepareReach";
 import { chainPrepareReachAttitude } from "../internal/motion-chain/chainPrepareReachAttitude";
 import { chainWave } from "../internal/motion-chain/chainWave";
+import { prepareProject } from "../internal/motion-chain/prepareProject";
 import type { IAutoMovieEngineMotionChainAlong } from "./IAutoMovieEngineMotionChainAlong";
 import type { IAutoMovieEngineMotionChainCrack } from "./IAutoMovieEngineMotionChainCrack";
+import type { IAutoMovieEngineMotionChainHinges } from "./IAutoMovieEngineMotionChainHinges";
 import type { IAutoMovieEngineMotionChainWave } from "./IAutoMovieEngineMotionChainWave";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /**
  * Solves an articulated chain of any rig against a goal: aiming it, so an axis
@@ -34,6 +40,21 @@ import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
  * residual, for the caller to accept or refuse.
  */
 export namespace AutoMovieEngineMotionChain {
+  /**
+   * Prepare the projection of a link's local rotation into its authored
+   * range. A rotation already within that range is returned by reference.
+   *
+   * @param limit The link's rotation limits.
+   * @param axes The axes of the link's rest-frame chart.
+   * @returns The projection of each requested local rotation.
+   */
+  export function prepareProjectRotation(
+    limit: IAutoMovieJointLimitRotation,
+    axes: IAutoMovieJointAxes,
+  ): (rotation: IAutoMovieQuaternion) => IAutoMovieQuaternion {
+    return prepareProject(limit, axes);
+  }
+
   /** The pass budget for a joint-limited aim fitted at a key. */
   export const AIM_ITERATIONS: number = INTERNAL_AIM_ITERATIONS;
 
@@ -81,8 +102,8 @@ export namespace AutoMovieEngineMotionChain {
    * target, the part of `up` across the aim chooses the side of the turn.
    *
    * Limits use clinical boxes on the link's axes or swing-twist projection
-   * about its twist axis. A clinical limit's `abductionFlexed` ceiling and
-   * `swingTwist` region are not read. Use a swing-twist limit to admit a
+   * about its twist axis. A clinical limit's `abductionFlexed` and
+   * `twistFlexed` ceilings and `swingTwist` region are not read. Use a swing-twist limit to admit a
    * swing-twist region.
    *
    * Use it when an axis must point along a direction: eyes, a head and spine at
@@ -239,10 +260,12 @@ export namespace AutoMovieEngineMotionChain {
    */
   export function alongCurve(
     props: IAutoMovieEngineMotionChainAlong.IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionChainAlong.ILaid>
-    | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainAlong.RefusalKind> {
-    return chainAlongCurve(props);
+  ): IAutoMovieResult<
+    IAutoMovieEngineMotionChainAlong.ILaid,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionChainAlong.RefusalKind>,
+    null
+  > {
+    return admitKernelResult(chainAlongCurve(props));
   }
 
   /**
@@ -267,12 +290,12 @@ export namespace AutoMovieEngineMotionChain {
    */
   export function crack(
     props: IAutoMovieEngineMotionChainCrack,
-  ):
-    | IAutoMovieMotionPreparationSuccess<
-        IAutoMovieEngineMotionChainCrack.IPrepared
-      >
-    | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainCrack.RefusalKind> {
-    return prepareChainCrack(props);
+  ): IAutoMovieResult<
+    IAutoMovieEngineMotionChainCrack.IPrepared,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionChainCrack.RefusalKind>,
+    null
+  > {
+    return admitKernelResult(prepareChainCrack(props));
   }
 
   /**
@@ -299,12 +322,51 @@ export namespace AutoMovieEngineMotionChain {
    */
   export function wave(
     wave: IAutoMovieEngineMotionChainWave,
-  ):
-    | IAutoMovieMotionPreparationSuccess<
-        IAutoMovieEngineMotionChainWave.IPrepared
-      >
-    | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainWave.RefusalKind> {
-    return chainWave(wave);
+  ): IAutoMovieResult<
+    IAutoMovieEngineMotionChainWave.IPrepared,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionChainWave.RefusalKind>,
+    null
+  > {
+    return admitKernelResult(chainWave(wave));
   }
 
+  /**
+   * Plays a bending wave on a rig's chain of hinges, as a fish's or a snake's
+   * lowered archetype carries its body.
+   *
+   * The wave is prepared once, as {@link wave} prepares it. Its links turn about
+   * one normal, `+Z × plane`, so each hinge turned about that normal takes the
+   * turn between the links on either side of it, and the root takes the first
+   * link's turn about the chain's head, which stays where it rests. At rest the
+   * hinges lie on the root's `-Z` line, their height along the normal free, at
+   * the stations of the wave's links: the head lies the first link's length
+   * ahead of the first hinge, and the last link runs behind the last hinge to
+   * the tail. A transverse wave's chords stretch (`stretch`) while hinges keep
+   * their links' lengths, so its hinges take its turns and its tail lies short
+   * of its stations by that stretch; a serpenoid wave keeps every length.
+   *
+   * Each hinge's travel over the whole wave is the wave's own turn range
+   * (`turns`), checked against the hinge's range here so that no read leaves
+   * it. Preparation reads the rig's rest once; a read takes linear time in the
+   * links.
+   *
+   * @param props The rig, its hinges head to tail, and the bending wave.
+   * @returns The prepared wave, each hinge's travel range and the pose reader,
+   *   or a refusal: the wave's own; `links` for a hinge count other than one
+   *   fewer than the links or a rest gap off the wave's link; `hinge` for a
+   *   link that is not a free revolute or continuous hinge riding the one
+   *   ahead (the first riding the root), one off the `-Z` line, one turning
+   *   about another axis, or one whose range the wave's turn leaves.
+   * @throws {RangeError} When the rig is not an admissible tree, as
+   *   `AutoMovieEngineKinematics.prepareArticulatedRig` refuses it.
+   */
+  export function hinges<Link extends string>(
+    props: IAutoMovieEngineMotionChainHinges<Link>,
+  ): IAutoMovieResult<
+    IAutoMovieEngineMotionChainHinges.IPrepared<Link>,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionChainHinges.RefusalKind>,
+    null
+  > {
+    return admitKernelResult(chainHinges(props));
+  }
 }

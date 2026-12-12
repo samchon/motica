@@ -3,6 +3,10 @@ export interface IAutoMovieSphereShape {
   /** Discriminator. */
   type: "sphere";
 
-  /** Finite positive radius, metres. */
+  /**
+   * Finite positive radius, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

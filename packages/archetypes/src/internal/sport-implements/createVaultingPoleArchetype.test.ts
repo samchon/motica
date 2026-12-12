@@ -1,8 +1,11 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createVaultingPoleArchetype } from "./createVaultingPoleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const FOOT: number = 12 * INCH;
@@ -14,7 +17,7 @@ const STAGES: number = 5;
 /** A hand's breadth along the pole, metres. */
 const HAND: number = 0.1;
 
-type Pole = ReturnType<typeof createVaultingPoleArchetype>;
+type Pole = Extract<ReturnType<typeof createVaultingPoleArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 function links(pole: Pole): string[] {
   return pole.parts.map((p) => p.id).filter((id) => /^link\d+$/.test(id));
@@ -28,7 +31,7 @@ function near(actual: number | undefined, expected: number, label: string): void
 describe("createVaultingPoleArchetype", (): void => {
   test("builds each series at its read length, standing on its plant end", (): void => {
     for (const [series, length] of Object.entries(SERIES) as [keyof typeof SERIES, number][]) {
-      const pole: Pole = createVaultingPoleArchetype({ series }, 1);
+      const pole: Pole = requireArchetypeFixture(createVaultingPoleArchetype({ series }, 1));
       const y = archetypeExtent(pole, "y");
       near(y.low, 0, `${series} plant end`);
       near(y.high, length, `${series} length`);
@@ -44,7 +47,7 @@ describe("createVaultingPoleArchetype", (): void => {
           minimum: 0.03,
           maximum: 0.045,
           source: "estimate",
-          measure: (s: number): number => archetypeExtent(createVaultingPoleArchetype({}, s), "x", ["link0"]).size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createVaultingPoleArchetype({}, s)), "x", ["link0"]).size,
         },
       ]),
       [],
@@ -53,7 +56,7 @@ describe("createVaultingPoleArchetype", (): void => {
 
   test("chains equal links to the top hand, halving until a link is at most 0.2 m or five halvings are spent", (): void => {
     for (const series of Object.keys(SERIES) as (keyof typeof SERIES)[]) {
-      const pole: Pole = createVaultingPoleArchetype({ series }, 2);
+      const pole: Pole = requireArchetypeFixture(createVaultingPoleArchetype({ series }, 2));
       const ids: string[] = links(pole);
       const top: number = pole.affordance("topGrip").frame.translation.y + HAND / 2;
       const n: number = ids.length;
@@ -67,7 +70,7 @@ describe("createVaultingPoleArchetype", (): void => {
   });
 
   test("hinges every joint, each carrying the link below and riding the hinge above, all bending alike both ways", (): void => {
-    const pole: Pole = createVaultingPoleArchetype({ series: "305" }, 3);
+    const pole: Pole = requireArchetypeFixture(createVaultingPoleArchetype({ series: "305" }, 3));
     const n: number = links(pole).length;
     const travel: number | undefined = pole.affordance("bend1").travel;
     assert(travel !== undefined, "bend travel");
@@ -84,7 +87,7 @@ describe("createVaultingPoleArchetype", (): void => {
   });
 
   test("places the top hand the drawn hold below the top and the lower hand the drawn spacing under it", (): void => {
-    const pole: Pole = createVaultingPoleArchetype({ series: "520", hold: 0.2, spacing: 0.5 }, 3);
+    const pole: Pole = requireArchetypeFixture(createVaultingPoleArchetype({ series: "520", hold: 0.2, spacing: 0.5 }, 3));
     const length: number = SERIES["520"];
     near(pole.affordance("topGrip").frame.translation.y, length - 0.2 - HAND / 2, "top hand");
     near(pole.affordance("lowerGrip").frame.translation.y, length - 0.2 - 0.5 - HAND / 2, "lower hand");
@@ -98,7 +101,7 @@ describe("createVaultingPoleArchetype", (): void => {
   });
 
   test("plants the tip at the bottom, riding the lowest hinge", (): void => {
-    const pole: Pole = createVaultingPoleArchetype({ series: "235" }, 3);
+    const pole: Pole = requireArchetypeFixture(createVaultingPoleArchetype({ series: "235" }, 3));
     const tip = pole.affordance("tip");
     assert.deepEqual(tip.frame.translation, { x: 0, y: 0, z: 0 });
     assert.equal(tip.rides, "bend1");

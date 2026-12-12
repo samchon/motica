@@ -7,7 +7,8 @@ import type {
 import type { AutoMovieRenderInspection } from "../../scene/AutoMovieRenderInspection";
 import type { IAutoMovieRenderViewerSubjectBounds } from "../../scene/IAutoMovieRenderViewerSubjectBounds";
 import { measureInspectionPaths } from "../displayed-geometry/measureInspectionPaths";
-import { matchInspectionPath } from "./matchInspectionPath";
+import { INSPECTION_FOCUS_MATCHER } from "./INSPECTION_FOCUS_MATCHER";
+import { prepareInspectionPathMatcher } from "./prepareInspectionPathMatcher";
 
 /**
  * Measure the world-space box a view's focus frames: the drawn objects and
@@ -24,6 +25,15 @@ export function focusRenderInspection(
 ): IAutoMovieRenderViewerSubjectBounds {
   const focus: IAutoMovieInspectionFocus = props.focus;
   const flagged: boolean = focus.type === "flagged";
+  let choose: (path: string) => boolean = (): boolean => true;
+  if (focus.type === "pattern") {
+    const prior: typeof INSPECTION_FOCUS_MATCHER.current = INSPECTION_FOCUS_MATCHER.current;
+    if (prior?.pattern === focus.pattern) choose = prior.matches;
+    else {
+      choose = prepareInspectionPathMatcher(focus.pattern);
+      INSPECTION_FOCUS_MATCHER.current = { pattern: focus.pattern, matches: choose };
+    }
+  }
   const boxes: IAutoMovieSubjectBox[] =
     measureInspectionPaths({
       objects: flagged ? [] : props.objects,
@@ -32,10 +42,7 @@ export function focusRenderInspection(
             (entry: { mark: IAutoMovieMark }): boolean => entry.mark.flagged,
           )
         : props.marks,
-      choose:
-        focus.type === "pattern"
-          ? (path: string): boolean => matchInspectionPath(path, focus.pattern)
-          : (): boolean => true,
+      choose,
     });
   if (boxes.length === 0)
     throw new Error(

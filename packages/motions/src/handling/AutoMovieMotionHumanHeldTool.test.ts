@@ -18,9 +18,9 @@ import type {
 
 import {
   AutoMovieMotionHumanHeldTool,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { HeldToolPlan } from "../internal/test/motions/handling/HeldToolPlan";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
@@ -110,7 +110,7 @@ describe("handling held tool work plan", () => {
       params: { ...params, position },
     };
     const positioned: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanHeldTool.workHeld(placed);
+      requireMotionValue(AutoMovieMotionHumanHeldTool.workHeld(placed));
     expectEvents(positioned, [
       ["squeeze", 0.25],
       ["actuated", 0.5],
@@ -141,12 +141,12 @@ describe("handling held tool work plan", () => {
         vclose(toolAt(time), working, AutoMovieEngineFilmTolerance.REFINEMENT),
       ), "the clamp reaches and keeps the working pose through the return");
 
-    const immediate: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanHeldTool.workHeld(
+    const immediate: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHeldTool.workHeld(
       {
         ...context,
         params: { ...params, dwell: 0 },
       },
-    );
+    ));
     expectEvents(immediate, [
       ["squeeze", 0],
       ["actuated", 0.25],
@@ -156,13 +156,14 @@ describe("handling held tool work plan", () => {
     expectGrip(immediate, "workHeld", clamp.subject);
     assert.ok(immediate.tracks.every((track) => track.type !== "limb"), "the entry-pose cycle needs no limb track");
 
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
-        AutoMovieMotionHumanHeldTool.workHeld({
-          ...context,
-          params: { ...params, position: { ...position, seconds: 0 } },
-        }),
-      )?.axis, "position.seconds", "an instantaneous move to the working pose refuses");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const instant: ReturnType<typeof AutoMovieMotionHumanHeldTool.workHeld> =
+      AutoMovieMotionHumanHeldTool.workHeld({
+        ...context,
+        params: { ...params, position: { ...position, seconds: 0 } },
+      });
+    assert.equal(readMotionFinding(instant).axis, "position.seconds", "an instantaneous move to the working pose refuses");
+    assert.equal(instant.value, null);
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.workHeld({
           ...context,
           params: {
@@ -173,19 +174,19 @@ describe("handling held tool work plan", () => {
             },
           },
         }),
-      )?.kind, "reach", "an unreachable pose refuses with an empty recourse list");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      ).kind, "reach", "an unreachable pose refuses with an empty recourse list");
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.workHeld({
           ...context,
           params: { ...params, squeeze: 0 },
         }),
-      )?.axis, "at", "zero squeeze time refuses");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      ).axis, "at", "zero squeeze time refuses");
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.workHeld({
           ...context,
           params: { ...params, by: { ...params.by, site: "handle" } },
         }),
-      )?.axis, "by.site", "a fixed handle cannot drive the slider");
+      ).axis, "by.site", "a fixed handle cannot drive the slider");
   });
 });
 
@@ -249,7 +250,7 @@ describe("handling held tool write plan", () => {
         holds: { right: pen.subject },
       });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanHeldTool.write(context);
+      requireMotionValue(AutoMovieMotionHumanHeldTool.write(context));
     expectEvents(motion, [
       ["strokeStart", 0.125],
       ["strokeEnd", 0.75],
@@ -282,13 +283,13 @@ describe("handling held tool write plan", () => {
     }
     assert.ok(vclose(toolAt(0.375), interior), "the interior vertex replays");
 
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.write({
           ...context,
           params: { ...params, tip: "absent" },
         }),
-      )?.axis, "effector.site", "a tip the pen does not declare refuses");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      ).axis, "effector.site", "a tip the pen does not declare refuses");
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.write({
           ...context,
           params: {
@@ -299,12 +300,12 @@ describe("handling held tool write plan", () => {
             ],
           },
         }),
-      )?.axis, "ratios", "a zero-length time for a distinct pen segment refuses");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      ).axis, "ratios", "a zero-length time for a distinct pen segment refuses");
+    assert.deepStrictEqual(readMotionFinding(
         AutoMovieMotionHumanHeldTool.write({
           ...context,
           params: { ...params, lifted: { ...params.lifted, y: 0 } },
         }),
-      )?.axis, "lifted.y", "a lift ending on the page refuses");
+      ).axis, "lifted.y", "a lift ending on the page refuses");
   });
 });

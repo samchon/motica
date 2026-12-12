@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmClearance,
   IAutoMovieMotionHumanBody,
   IAutoMoviePose,
@@ -12,9 +13,7 @@ import type {
 } from "@automovie/interface";
 import { armPlannerAuthored } from "../../test/motions/armPlanner/armPlannerAuthored";
 import { armPlannerPlayback } from "../../test/motions/armPlanner/armPlannerPlayback";
-import { captureRefusal } from "../../test/motions/captureRefusal";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareEncodeHumanArm } from "../../arm-placement/prepareEncodeHumanArm";
 import { prepareResolveHumanArmChain } from "../../arm-placement/prepareResolveHumanArmChain";
 import type { ISite } from "../human-arm-trajectory-model/ISite";
@@ -24,9 +23,10 @@ import { prepareHumanArmSetup } from "../kinematics/prepareHumanArmSetup";
 import type { IAdmittedHumanArmTrajectory } from "../solver/IAdmittedHumanArmTrajectory";
 import { prepareAdmittedHumanArmTrajectory } from "../solver/prepareAdmittedHumanArmTrajectory";
 import type { IProblem, IProblem as IHumanArmTrajectoryProblem } from "./IProblem";
-import { solve, solve as humanArmTrajectorySolve } from "./solve";
+import { solve } from "./solve";
 import { armTrajectoryReading } from "../../test/motions/armTrajectoryReading";
 import { motionHumanBody } from "../../test/human/motionHumanBody";
+import type { ISolved } from "./ISolved";
 
 /** The film's frame rate, frames a second. */
 const FPS: number = 30;
@@ -49,13 +49,61 @@ interface IHeld {
   /** The laid fast path's refusal. */
   laid: IAdmittedHumanArmTrajectory["refused"];
   /** The planner's refusal of the fast clock. */
-  refusal: AutoMovieMotionHumanRefusal | null;
+  refusal: IAutoMovieMotionError;
+}
+
+function requireSolved(...args: Parameters<typeof solve>): ISolved {
+  const result = solve(...args);
+  assert.ok(result.success, result.success ? undefined : result.errors[0]?.reason);
+  return result.value;
 }
 
 describe("solve", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const pose: IAutoMoviePose = { skeleton: body.skeleton.id, root: null, joints: [] };
   const base = { pose, others: [] };
+
+  /** A free interval joins two wrist cues whose seconds stay fixed. */
+  test("lays the gap between distinct held sites with and without a prepared route", () => {
+    const arm: ReturnType<typeof armPlannerAuthored> = armPlannerAuthored(body, "right");
+    const place: ReturnType<typeof arm.place> = arm.place(base);
+    const raised: IAutoMovieMotionHumanArmClearance.IArm = { ...REST, lower: [96, 0, -25] };
+    const first: ISite = armPlannerAuthored.wristSite(arm, base, REST);
+    const second: ISite = armPlannerAuthored.wristSite(arm, base, raised);
+    const clock: readonly number[] = [0, 1.25, 2, 3.25, 5];
+    const problem = (times: readonly number[]): IProblem => ({
+      body,
+      times,
+      bases: times.map(() => base),
+      arms: [{
+        side: "right",
+        rest: REST,
+        guess: REST,
+        sites: times.map((t: number): ISite | undefined =>
+          t === clock[1] ? first : t === clock[3] ? second : undefined),
+      }],
+      ratio: (): number => 1,
+    });
+    const laid: IAdmittedHumanArmTrajectory = prepareAdmittedHumanArmTrajectory(
+      problem(clock),
+      [[undefined, REST, undefined, raised, undefined]],
+    );
+    assert.ok(laid.admitted, laid.refused);
+    for (const route of [laid, undefined]) {
+      const play = requireSolved(problem, clock, route).trajectories[0]!;
+      const wrist = (t: number): IAutoMovieVector3 => place(arm.encode(play(t))).wrist;
+      const departure: IAutoMovieVector3 = wrist(clock[1]!);
+      const arrival: IAutoMovieVector3 = wrist(clock[3]!);
+      const between: IAutoMovieVector3 = wrist(clock[2]!);
+      assert.ok(AutoMovieEngineVector3.distance(departure, first.point) <= first.disc);
+      assert.ok(AutoMovieEngineVector3.distance(arrival, second.point) <= second.disc);
+      const chord: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(arrival, departure);
+      const progress: number = AutoMovieEngineVector3.dot(
+        AutoMovieEngineVector3.subtract(between, departure), chord,
+      );
+      assert.ok(progress > 0 && progress < AutoMovieEngineVector3.dot(chord, chord));
+    }
+  });
 
   /**
    * A stationary shoulder whose wrist is held at the resting arm's site at the
@@ -84,6 +132,9 @@ describe("solve", async () => {
       prepareAdmittedHumanArmTrajectory(problem(times), [[undefined, REST, arm]], 1, () => PACE);
     const fast: readonly number[] = [0, 1 / FPS, 2 / FPS];
     const laid: IAdmittedHumanArmTrajectory = lay(fast);
+    const result = solve(problem, fast, laid, undefined, true);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
     return {
       wristTravel: Math.hypot(
         to.point.x - from.point.x,
@@ -92,14 +143,12 @@ describe("solve", async () => {
       ),
       slow: lay([0, 5, 10]).admitted,
       laid: laid.refused,
-      refusal: captureRefusal(AutoMovieMotionHumanRefusal, () =>
-        solve(problem, fast, laid, undefined, true),
-      ),
+      refusal: result.errors[0]!,
     };
   }
 
   /** The longer frame-aligned duration a refusal of the fast clock asks for. */
-  function minimum(refusal: AutoMovieMotionHumanRefusal | null): number {
+  function minimum(refusal: IAutoMovieMotionError): number {
     assert.equal(refusal?.kind, "reach");
     assert.equal(refusal?.axis, "duration");
     assert.equal(refusal?.value, 2 / FPS);
@@ -231,7 +280,7 @@ describe("solve", async () => {
 
       // The offending frame lies between two knots; the solve recovers the
       // grasp on the authored clock without another solution handed to it.
-      const solved = solve(problem, [0, 6, 12, intervals].map((i) => grid[i]!), laid);
+      const solved = requireSolved(problem, [0, 6, 12, intervals].map((i) => grid[i]!), laid);
       const clock: readonly number[] = solved.state.times;
       assert.ok(nclose(clock[0]!, grid[0]!, 1e-12));
       assert.ok(nclose(clock[clock.length - 1]!, end, 1e-12));
@@ -358,7 +407,7 @@ describe("solve straight punch", () => {
       () => 2,
     );
     assert.ok(!route.admitted, "the sampled seed also requires repair");
-    const solved = humanArmTrajectorySolve(problem, knots, route);
+    const solved = requireSolved(problem, knots, route);
     const play = solved.trajectories[0]!;
     const failures = armPlannerPlayback(arm.setup, play, solved.state.times);
     for (const t of crossingTimes) {
@@ -374,7 +423,7 @@ describe("solve straight punch", () => {
     if (miss > site.disc + 0.001)
       failures.push(`the repaired punch misses its cue by ${1000 * miss} mm`);
     assert.deepStrictEqual(failures, [], "the repaired punch clears the crossing and meets its cue within its ranges");
-    const repeated = humanArmTrajectorySolve(problem, knots, route).state;
+    const repeated = requireSolved(problem, knots, route).state;
     const state = solved.state;
     const original = state.x[0]!;
     const replayed = repeated.x[0]!;
@@ -430,7 +479,7 @@ describe("solve crutch sit", () => {
       ratio: () => 1,
     });
   
-    const solved = humanArmTrajectorySolve(problem, knots);
+    const solved = requireSolved(problem, knots);
     for (const t of [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, duration])
       arms.forEach((arm, i) => {
         const at = arm.place(base(t));
@@ -505,7 +554,7 @@ describe("solve dressing reach", () => {
     });
   
     assert.ok(armPlannerAuthored.forearmDistance(colliding, centre) < radius, "the initial fit puts the forearm inside the partner's head");
-    const solved = humanArmTrajectorySolve(problem, knots);
+    const solved = requireSolved(problem, knots);
     const play = solved.trajectories[0]!;
     for (let frame = 0; frame <= 36; ++frame) {
       const t = frame / 30;
@@ -561,7 +610,7 @@ describe("solve small hat tip", () => {
       ratio: (t) => Math.min(1, t / 0.3, (1.2 - t) / 0.3),
     });
   
-    const solved = humanArmTrajectorySolve(problem, knots);
+    const solved = requireSolved(problem, knots);
     const play = solved.trajectories[0]!;
     for (const t of [0.3, 0.45, 0.6, 0.75, 0.9]) {
       const tipped = at(arm.encode(play(t)));

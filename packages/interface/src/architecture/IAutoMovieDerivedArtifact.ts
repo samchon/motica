@@ -57,6 +57,8 @@ export interface IAutoMovieDerivedArtifact {
    * SHA-256 of the output's own bytes, as the author recorded it; validation
    * checks only its lowercase `sha256:` hex form and never rehashes the
    * output.
+   *
+   * @pattern ^sha256:[0-9a-f]{64}$
    */
   digest: string;
 }

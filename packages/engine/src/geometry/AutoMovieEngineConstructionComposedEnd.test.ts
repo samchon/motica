@@ -1,11 +1,14 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMovieConstructionComposedEnd,
   IAutoMovieResult,
+  IAutoMovieConstructionComposedEnd,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineConstructionComposedEnd } from "../index";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 
 type V3 = [number, number, number];
 
@@ -69,9 +72,12 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       return {
         name,
         axis,
-        at: (psi: number): { point: V3; first: V3 } => ({
-          point: [x + a * Math.cos(psi), b * Math.sin(psi), 0],
-          first: [-a * Math.sin(psi), b * Math.cos(psi), 0],
+        at: (psi: number): ReturnType<IAutoMovieConstructionComposedEnd.ISection["at"]> => ({
+          success: true,
+          value: {
+            point: [x + a * Math.cos(psi), b * Math.sin(psi), 0],
+            first: [-a * Math.sin(psi), b * Math.cos(psi), 0],
+          },
         }),
       };
     }
@@ -80,7 +86,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
     }
     function compose(
       sections: IAutoMovieConstructionComposedEnd.ISection[],
-    ): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition> {
+    ): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition, IAutoMovieGeometryError, null> {
       return AutoMovieEngineConstructionComposedEnd.create({
         point: [0, 0, 0],
         normal: [0, 0, 1],
@@ -109,7 +115,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
     }
 
     const madeResult = compose(base());
-    if (!madeResult.success) throw new Error(`base: ${madeResult.reason}`);
+    if (!madeResult.success) throw new Error(`base: ${readGeometryFailureReason(madeResult)}`);
     const made = madeResult.value;
     const y: number = Math.sqrt(32);
 
@@ -190,7 +196,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       ellipse("B", 0, 11, 11, lean(0)),
       ellipse("C", 14, 9, 9, lean(0.2)),
     ]);
-    if (!grownResult.success) throw new Error(`grown: ${grownResult.reason}`);
+    if (!grownResult.success) throw new Error(`grown: ${readGeometryFailureReason(grownResult)}`);
     const grown = grownResult.value;
     const gx: number = (196 + 81 - 121) / 28 - 14;
     const gy: number = Math.sqrt(81 - (gx + 14) ** 2);
@@ -210,7 +216,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       ellipse("B", 0, 9, 9, lean(0)),
       ellipse("C", 14, 9, 9, lean(0.2)),
     ]);
-    if (!leanedResult.success) throw new Error(`leaned: ${leanedResult.reason}`);
+    if (!leanedResult.success) throw new Error(`leaned: ${readGeometryFailureReason(leanedResult)}`);
     const leaned = leanedResult.value;
     assert.ok(off(leaned.seams[0]!.normal, [Math.cos(0.25), 0, Math.sin(0.25)]) <= 1e-12, "leaned normal");
     const ovalResult = compose([
@@ -218,7 +224,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       ellipse("B", 0, 9, 6, lean(0)),
       ellipse("C", 14, 9, 9, lean(0.2)),
     ]);
-    if (!ovalResult.success) throw new Error(`oval: ${ovalResult.reason}`);
+    if (!ovalResult.success) throw new Error(`oval: ${readGeometryFailureReason(ovalResult)}`);
     const oval = ovalResult.value;
     for (const seam of oval.seams)
       for (const fork of seam.forks) {
@@ -235,7 +241,7 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       word: string,
     ): void {
       const result = compose(sections);
-      assert.ok(!result.success && result.reason.includes(word), `refused ${word}`);
+      assert.ok(!result.success && readGeometryFailureReason(result).includes(word), `refused ${word}`);
     }
     refuses(
       [
@@ -268,8 +274,8 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
     let gap: number = 0;
     let corner: number = Infinity;
     for (let i: number = 0; i < pieces.length; ++i) {
-      const here = at(i + 1 - 1e-13);
-      const next = at((i + 1) % pieces.length);
+      const here = requireGeometryValue(at(i + 1 - 1e-13));
+      const next = requireGeometryValue(at((i + 1) % pieces.length));
       gap = Math.max(gap, off(here.point, next.point));
       const cross: number =
         here.first[0] * next.first[1] - here.first[1] * next.first[0];
@@ -287,14 +293,16 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
     }
     assert.ok(gap <= 1e-9, "pieces meet");
     assert.ok(corner > 0.5, "tangent turns");
-    const middle = at(0.5);
+    const middle = requireGeometryValue(at(0.5));
     assert.ok(off(middle.point, [-23, 0, 0]) <= 1e-9, "middle point");
     assert.ok(off(middle.first, [0, -9 * (turn - 2 * Math.atan2(y, 7)), 0]) <= 1e-9, "middle derivative");
 
     // 7.
     let worst: number = 0;
-    for (let k: number = 0; k < 97; ++k)
-      worst = Math.max(worst, distance(at((4 * (k + 0.37)) / 97).point));
+    for (let k: number = 0; k < 97; ++k) {
+      const observed = requireGeometryValue(at((4 * (k + 0.37)) / 97));
+      worst = Math.max(worst, requireGeometryValue(distance(observed.point)));
+    }
     assert.ok(worst <= 1e-9, "own points");
     const cases: [V3, number][] = [
       [[0, 23, 0], 14],
@@ -304,6 +312,6 @@ describe("AutoMovieEngineConstructionComposedEnd.create", (): void => {
       [[0, 0, 0], 9],
     ];
     for (const [point, distanceExpected] of cases)
-      assert.ok(Math.abs(distance(point) - distanceExpected) <= 1e-9, `distance (${point.join(", ")})`);
+      assert.ok(Math.abs(requireGeometryValue(distance(point)) - distanceExpected) <= 1e-9, `distance (${point.join(", ")})`);
   });
 });

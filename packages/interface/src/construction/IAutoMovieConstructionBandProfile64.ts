@@ -25,6 +25,10 @@ export interface IAutoMovieConstructionBandProfile64 {
    */
   end: number;
 
-  /** Positive radian width of the quintic fade to zero on each side. */
+  /**
+   * Positive radian width of the quintic fade to zero on each side.
+   *
+   * @exclusiveMinimum 0
+   */
   transition: number;
 }

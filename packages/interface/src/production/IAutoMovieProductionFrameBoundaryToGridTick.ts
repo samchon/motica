@@ -18,6 +18,10 @@ export namespace IAutoMovieProductionFrameBoundaryToGridTick {
      * Film boundary index, a nonnegative safe integer. Zero is the clock
      * origin; the end boundary of an interval is valid even though it is not a
      * played frame.
+     *
+     * @type int64
+     * @minimum 0
+     * @maximum 9007199254740991
      */
     frame: number;
     /**
@@ -28,6 +32,10 @@ export namespace IAutoMovieProductionFrameBoundaryToGridTick {
     /**
      * Positive safe integer destination ticks per second, such as the audio
      * sample rate or 1000 for milliseconds.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     ticksPerSecond: number;
     /**

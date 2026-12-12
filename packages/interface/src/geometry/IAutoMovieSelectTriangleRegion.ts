@@ -20,6 +20,8 @@ export namespace IAutoMovieSelectTriangleRegion {
      * Borrowed oriented loop of at least three distinct nonnegative
      * safe-integer vertex identities. The a-to-b direction selects the face
      * with the same directed edge.
+     *
+     * @minItems 3
      */
     boundary: readonly number[];
   }

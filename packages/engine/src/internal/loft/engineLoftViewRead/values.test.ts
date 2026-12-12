@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieResult, IAutoMovieViewOutline } from "@automovie/interface";
+import type { IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieViewOutline, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { create } from "../../curve/engineViewOutline/create";
 import { values } from "./values";
@@ -16,7 +17,7 @@ const line = (a: number, b: number = a, bounded: boolean = false): IAutoMovieVie
     ],
     ...(bounded ? { parameter: { type: "angle" as const, bottom: -1, top: 11 } } : {}),
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const source = (
@@ -36,7 +37,7 @@ const close = (actual: number[], expected: number[]): void =>
 
 describe("values", () => {
   test("reads extents as positive distances and repeats the owner shoulder", () => {
-    const out: IAutoMovieResult<IAutoMovieLoftViewRead.IValues> = values(
+    const out: IAutoMovieResult<IAutoMovieLoftViewRead.IValues, IAutoMovieGeometryError, null> = values(
       source({ kind: "shoulder", owner: line(0.4), departures: null }),
       5,
     );
@@ -89,6 +90,6 @@ describe("values", () => {
     // Only the bounded outline refuses a station past its parameter domain.
     const out = values({ ...source({ kind: "shoulder", owner: line(0.4), departures: null }), extents: [line(2, 4, true), line(3), line(-1, -3), line(-5)] }, 12);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /^View source at station 12 mm: extent 0: /);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /^View source at station 12 mm: extent 0: /);
   });
 });

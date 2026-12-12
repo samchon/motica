@@ -1,12 +1,14 @@
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanAuditTangle,
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { beforeAll, describe, test } from "vitest";
 
+import { AutoMovieMotionHumanVerdicts } from "../../../audit/AutoMovieMotionHumanVerdicts";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
@@ -48,6 +50,24 @@ describe("prepareArm", () => {
   test("scores only the arm whose wrist lies inside the trunk", () => {
     assert.ok(prepareArm(body, "left")(tangled) > 0);
     assert.equal(prepareArm(body, "right")(tangled), 0);
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Names the pose whose wrist enters the trunk and the untouched control.
+   * @evidence contracts/development/testing.md#behavioral-verification Reads the public pointwise inspection for an altered pose and an independent standing pose.
+   * @evidence contracts/development/testing.md#independent-expectations The left forearm and hand are translated by the exact displacement from the wrist to the chest. That makes the two parts share volume.
+   */
+  test("reads the moved forearm's overlap at a single pose", () => {
+    const read: ReturnType<typeof AutoMovieMotionHumanVerdicts.prepareTangle> =
+      AutoMovieMotionHumanVerdicts.prepareTangle(body);
+    const pairs: IAutoMovieMotionHumanAuditTangle.IPair[] = read(tangled);
+    function crossesChest({ a, b }: IAutoMovieMotionHumanAuditTangle.IPair): boolean {
+      return (a === "chest" && FOREARM.test(b)) ||
+        (b === "chest" && FOREARM.test(a));
+    }
+    assert.ok(pairs.some(crossesChest));
+    assert.ok(!read(still).some(crossesChest));
+    assert.deepEqual(read(tangled), pairs);
   });
 
   test("reads a supplied placement as its own and an allowance past the depth as clear", () => {

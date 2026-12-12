@@ -10,7 +10,11 @@ export interface IAutoMovieCameraActionFocusPull {
   /** Finite seconds from the frame action's start, at least zero. */
   start: number;
 
-  /** Finite seconds from the first mark to the second, strictly positive. */
+  /**
+   * Finite seconds from the first mark to the second, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 
   /** Positional lens subject at the second mark. */

@@ -6,7 +6,11 @@
  * referenceDepth. Inflow can raise solved depths beyond it during replay.
  */
 export interface IAutoMovieFluidSolver {
-  /** Integration step in seconds; strictly positive. */
+  /**
+   * Integration step in seconds; strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   fixedStepDuration: number;
 
   /**
@@ -18,6 +22,8 @@ export interface IAutoMovieFluidSolver {
   /**
    * Linear drag in inverse seconds, nonnegative, dividing updated face velocity
    * by 1 + dt * drag. Zero disables this drag term.
+   *
+   * @minimum 0
    */
   drag: number;
 
@@ -26,6 +32,8 @@ export interface IAutoMovieFluidSolver {
    * beside dry ground remains still unless the wet free surface stands above
    * that ground. Zero still prevents flow from empty cells, while positive
    * thresholds suppress thinner wet films.
+   *
+   * @minimum 0
    */
   dryDepth: number;
 
@@ -33,12 +41,18 @@ export interface IAutoMovieFluidSolver {
    * Strictly positive design depth in metres, used for the Courant comparison
    * and as the upper bound on initial depth. Solved inflow is not capped to
    * it.
+   *
+   * @exclusiveMinimum 0
    */
   referenceDepth: number;
 
   /**
    * Highest absolute step index, a safe integer within [1, 100000], bounding
    * one replay's iteration count. Seeking beyond it throws.
+   *
+   * @minimum 1
+   * @maximum 100000
+   * @type int64
    */
   maxSteps: number;
 }

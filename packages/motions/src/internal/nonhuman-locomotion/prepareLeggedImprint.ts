@@ -1,10 +1,11 @@
 import {
   AutoMovieEngineEntity,
   AutoMovieEngineFilmTolerance,
-  AutoMovieEngineGroundImprint,
+  type AutoMovieEngineGroundImprint,
   AutoMovieEnginePlanarGeometry,
 } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieEntity,
   IAutoMovieMotionLegged,
   IAutoMovieMotionLeggedMoved,
@@ -13,6 +14,7 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieMotionLegged } from "../../legged/AutoMovieMotionLegged";
+import { finishImprintPreparation } from "../nonhuman-transport/imprint-refusal/finishImprintPreparation";
 import { refuseImprintContact } from "../nonhuman-transport/imprint-refusal/refuseImprintContact";
 
 /** Bind each selected imprint to its displayed footfall. */
@@ -30,20 +32,15 @@ export function prepareLeggedImprint<
   > = props;
   const { plan, footfalls }: IAutoMovieMotionLeggedMoved<Gait, Effector, Link> =
     movement;
-  const contacts: AutoMovieEngineGroundImprint.IContact[] = [];
+  const contacts: (AutoMovieEngineGroundImprint.IContact & { index: number })[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
   const yielding: boolean = material.compliance > 0 && material.depth > 0;
-  const reader: IAutoMovieEntity.IPrepared<Link, string> | undefined =
-    yielding &&
-    props.contacts.some(
-      ({ load }: AutoMovieMotionLegged.IImprintContact): boolean => load > 0,
-    )
-      ? AutoMovieEngineEntity.prepare(plan.entity)
-      : undefined;
+  let reader: IAutoMovieEntity.IPrepared<Link, string> | undefined;
   let previous: number = -1;
   let posed: IAutoMovieEntity.IPosed<Link, string> | undefined;
   let time: number | undefined;
-  for (const { stance: index, load, outline } of props.contacts) {
-    const axis: string = `contacts[${contacts.length}]`;
+  for (const [row, { stance: index, load, outline }] of props.contacts.entries()) {
+    const axis: string = `contacts[${row}]`;
     const stance: IAutoMovieMotionLegged.IStance<Effector> | undefined =
       footfalls.stances[index];
     if (
@@ -51,15 +48,22 @@ export function prepareLeggedImprint<
       index <= previous ||
       stance.start < plan.start ||
       stance.start >= plan.end
-    )
-      return refuseImprintContact(
+    ) {
+      errors.push(refuseImprintContact(
         `${axis}.stance`,
         index,
         "Give distinct stances in index order with touchdown inside the movement.",
-      );
+      ));
+      continue;
+    }
     previous = index;
-    if (reader !== undefined && load > 0) {
+    if (!Number.isFinite(load) || load < 0) {
+      errors.push(refuseImprintContact(`${axis}.load`, load, "Use a finite nonnegative normal load."));
+      continue;
+    }
+    if (yielding && load > 0) {
       if (time !== stance.start) {
+        reader ??= AutoMovieEngineEntity.prepare(plan.entity);
         posed = reader.pose(plan.pose(stance.start));
         time = stance.start;
       }
@@ -68,12 +72,14 @@ export function prepareLeggedImprint<
       const height: number =
         ground.sample?.(sole.x, sole.z).height ?? ground.height(sole.x, sole.z);
       const gap: number = sole.y - height;
-      if (Math.abs(gap) > AutoMovieEngineFilmTolerance.RIGID)
-        return refuseImprintContact(
+      if (Math.abs(gap) > AutoMovieEngineFilmTolerance.RIGID) {
+        errors.push(refuseImprintContact(
           `${axis}.ground`,
           gap,
           "Use the movement's original ground.",
-        );
+        ));
+        continue;
+      }
       if (
         !AutoMovieEnginePlanarGeometry.pointInPolygon(
           { x: sole.x, y: sole.z },
@@ -84,19 +90,22 @@ export function prepareLeggedImprint<
             }),
           ),
         )
-      )
-        return refuseImprintContact(
+      ) {
+        errors.push(refuseImprintContact(
           `${axis}.outline`,
           index,
           "Enclose the displayed sole's contact point at touchdown.",
-        );
+        ));
+        continue;
+      }
     }
     contacts.push({
+      index: row,
       start: stance.start,
       end: Math.min(stance.end, plan.end),
       load,
       outline: () => outline,
     });
   }
-  return AutoMovieEngineGroundImprint.prepare({ ground, material, contacts });
+  return finishImprintPreparation(ground, material, contacts, errors);
 }

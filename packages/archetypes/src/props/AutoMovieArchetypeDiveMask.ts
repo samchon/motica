@@ -15,12 +15,12 @@ export namespace AutoMovieArchetypeDiveMask {
    *
    * @param params Scene identity and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The item with its contacts.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeDiveMask.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDiveMask.Affordance,
     AutoMovieArchetypeDiveMask.Dimension
   > {

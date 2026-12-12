@@ -12,7 +12,6 @@ import {
 
 import { SITE_BASE } from "../../SITE_BASE";
 import { loadGalleryCard } from "../../gallery/loadGalleryCard";
-import type { IGalleryCard } from "../../gallery/structures/IGalleryCard";
 import type { IGalleryCatalogue } from "../../gallery/structures/IGalleryCatalogue";
 import { SharedStage } from "../../stage/SharedStage";
 import { REDUCED_MOTION } from "../scenes/prefersReducedMotion";
@@ -55,10 +54,15 @@ export function ObjectCard(props: {
     });
     near
       .then(
-        (): Promise<IGalleryCard> =>
+        (): ReturnType<typeof loadGalleryCard> =>
           loadGalleryCard(subject.id, subject.variants[0]?.id ?? ""),
       )
-      .then((card: IGalleryCard): void => {
+      .then((result): void => {
+        if (!result.success) {
+          if (alive) setNote(result.errors[0]?.reason ?? "The model did not build.");
+          return;
+        }
+        const card = result.value;
         if (!alive || canvas.current === null) {
           card.dispose();
           return;

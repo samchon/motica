@@ -67,7 +67,24 @@ describe("suspensionPrepare", () => {
     for (const [props, reason] of cases) {
       const result = suspensionPrepare(props);
       assert.ok(!result.success);
-      assert.equal(result.reason, reason);
+      assert.equal(result.errors[0]!.reason, reason);
     }
+  });
+
+  test("accumulates independently invalid clock and spring inputs before requesting acceleration", () => {
+    const props = base((): never => { throw new Error("the rejected springs must not read acceleration"); });
+    const result = suspensionPrepare({
+      ...props, end: -1, step: 0,
+      pitch: { ...props.pitch, frequency: 0, damping: -0.5 },
+      heave: { frequency: -2, damping: 0.25 },
+    });
+    if (result.success) assert.fail("invalid clock and spring inputs should fail");
+    assert.deepEqual(result.errors.map(({ domain, path, value }) => [domain, path, value]), [
+      ["constraint", "$input.end", -1],
+      ["constraint", "$input.step", 0],
+      ["constraint", "$input.pitch.frequency", 0],
+      ["constraint", "$input.pitch.damping", -0.5],
+      ["constraint", "$input.heave.frequency", -2],
+    ]);
   });
 });

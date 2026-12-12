@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -14,4 +15,5 @@ export interface IQuadrupedHoofTrackWorldAnchor {
   landed: IAutoMovieTransform;
   released: IAutoMovieTransform;
   ground: AutoMovieArchetypeQuadrupedFooting.ILanding | undefined;
+  warnings?: readonly IAutoMovieArchetypeError[];
 }

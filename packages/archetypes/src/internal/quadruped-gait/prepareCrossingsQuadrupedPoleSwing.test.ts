@@ -6,15 +6,16 @@ import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetype
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import type { IEquineFlightClockAim } from "../equine-flight/IEquineFlightClockAim";
 import { prepareCrossingsQuadrupedPoleSwing } from "./prepareCrossingsQuadrupedPoleSwing";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // 12 m straight along +Z at an even 3 m/s.
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = planArchetypeTrajectoryLegs("horse", {
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 12 }],
   cruise: 3,
   startSpeed: 3,
   endSpeed: 3,
-});
+}));
 
 const PASTERN: IAutoMovieModelPart = {
   id: "leftForePastern",
@@ -32,14 +33,21 @@ function footing(poles: readonly AutoMovieArchetypeQuadrupedFooting.IPole[]): Au
   return {
     swingLift: 0,
     poles,
-    landing: (point: IAutoMovieVector3): AutoMovieArchetypeQuadrupedFooting.ILanding => ({
+    surfaceAt: (point: IAutoMovieVector3): AutoMovieArchetypeQuadrupedFooting.ISurface => ({
       point,
       normal: { x: 0, y: 1, z: 0 },
-      surface: "floor",
-      rotation: { x: 0, y: 0, z: 0, w: 1 },
-      depth: 0,
     }),
-    verify: (): void => {},
+    landing: (point: IAutoMovieVector3): ReturnType<AutoMovieArchetypeQuadrupedFooting.IPlan["landing"]> => ({
+      success: true,
+      value: {
+        point,
+        normal: { x: 0, y: 1, z: 0 },
+        surface: "floor",
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+        depth: 0,
+      },
+    }),
+    verify: () => ({ success: true, value: null }),
   };
 }
 

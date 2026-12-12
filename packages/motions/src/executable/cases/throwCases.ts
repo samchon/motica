@@ -6,8 +6,6 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPerformance,
-  IAutoMovieMotionHumanPlacedAction,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionPropLaunch,
   IAutoMoviePhysicalShapeSphere,
@@ -223,9 +221,10 @@ interface IReception {
 
 function prepareReception(
   context: IAutoMovieMotionHumanActionContext<IReception>,
-): IAutoMovieMotionHumanPrepared {
-  const source: IAutoMovieMotionHumanPlacedAction = context.action("delivery");
-  const launch: IAutoMovieMotionPropLaunch = source.motion.launches[0]!;
+): ReturnType<typeof AutoMovieMotionHumanThrowing.catchObject> {
+  const source = context.action("delivery");
+  if (!source.success) return source;
+  const launch: IAutoMovieMotionPropLaunch = source.value.motion.launches[0]!;
   const delta: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     context.params.target,
     launch.point,

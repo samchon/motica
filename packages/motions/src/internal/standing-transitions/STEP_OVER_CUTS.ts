@@ -1,10 +1,10 @@
 import type { IAutoMovieMotionHumanPreparedCuts } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/index";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /** The trail foot must land before either standing or walking can take over. */
 export const STEP_OVER_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       { target: "stand", window: { start: "trailContact", end: 1 } },
       {

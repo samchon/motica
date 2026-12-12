@@ -25,9 +25,17 @@ export function articulatedRideArchetype<Id extends string, D extends string>(
       state: AutoMovieArchetypeTrajectory.IState,
       t: number,
     ): AutoMovieArchetypeRide.IPose<Id, D> => {
+      let posed: ReturnType<typeof model.articulate> | undefined;
+      function articulate(): ReturnType<typeof model.articulate> {
+        posed ??= model.articulate(read(state, t));
+        return posed;
+      }
       return {
         get archetype(): typeof model {
-          return model.articulate(read(state, t));
+          return articulate().value;
+        },
+        get articulation(): ReturnType<typeof model.articulate> {
+          return articulate();
         },
         placement: options.placement?.(state, t) ?? state.placement,
         ...(site === undefined

@@ -7,6 +7,9 @@ export interface IWalkPath {
    */
   length: number;
 
+  /** The arc length of each waypoint, in metres. */
+  knots: readonly number[];
+
   /**
    * The point at an arc length, clamped to the ends.
    * Parameter s: Arc length, metres.

@@ -35,15 +35,12 @@ export namespace AutoMovieArchetypeDeck {
    * @param params The deck's length and beam and any dimension the author
    *   fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The deck.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band,
-   *   a length that is not positive, or a beam no wider than the two
-   *   stanchions.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeDeck.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDeck.Affordance,
     AutoMovieArchetypeDeck.Dimension
   > {

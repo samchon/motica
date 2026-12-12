@@ -8,6 +8,9 @@ export interface IAutoMoviePlanContourSlabs64Slab {
   /**
    * Upper saved-cut index, from 1 through slices.length-1; the lower index is
    * k-1.
+   *
+   * @minimum 1
+   * @multipleOf 1
    */
   k: number;
 

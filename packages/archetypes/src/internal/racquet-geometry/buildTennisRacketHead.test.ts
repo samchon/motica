@@ -6,7 +6,9 @@ import { buildTennisRacketHead } from "./buildTennisRacketHead";
 
 describe("Tennis racket head mesh", (): void => {
   test("emits both rim edges and both throat shoulders around open space", (): void => {
-    const head = buildTennisRacketHead(0.3, 0.4, 0.04, -0.34, 0.03);
+    const result = buildTennisRacketHead(0.3, 0.4, 0.04, -0.34, 0.03);
+    assert.ok(result.success);
+    const head = result.value;
     const rim = AutoMovieEngineGeometry.createMeshRayCaster(head.rim);
     // At Y = -0.26 m each shoulder spans roughly 32 to 58 mm from the centre.
     for (const z of [-1, 1])
@@ -18,7 +20,9 @@ describe("Tennis racket head mesh", (): void => {
   });
 
   test("leaves the space between strings open and puts the centre string on the front face", (): void => {
-    const head = buildTennisRacketHead(0.3, 0.4, 0.04, -0.34, 0.03);
+    const result = buildTennisRacketHead(0.3, 0.4, 0.04, -0.34, 0.03);
+    assert.ok(result.success);
+    const head = result.value;
     const strings = AutoMovieEngineGeometry.createMeshRayCaster(head.strings);
     for (const z of [-1, 1])
       assert.equal(strings.blocked([0, 0.00945, z], [0, 0, -z], 2), false);

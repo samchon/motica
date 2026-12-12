@@ -1,7 +1,12 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IJumpFlightFlight } from "./IJumpFlightFlight";
 import { JUMP_APEX_BASE } from "./JUMP_APEX_BASE";
 import { JUMP_APEX_PER_LENGTH } from "./JUMP_APEX_PER_LENGTH";
@@ -21,16 +26,24 @@ export function prepareJumpFlightSolve(
   asked: number | undefined,
   l: number,
   rise: number,
-): (comL: IAutoMovieVector3) => IJumpFlightFlight {
+): (comL: IAutoMovieVector3) => IAutoMovieResult<IJumpFlightFlight, IAutoMovieMotionError, null> {
   const base: number = JUMP_APEX_BASE * l;
-  return (comL: IAutoMovieVector3): IJumpFlightFlight => {
+  return (comL: IAutoMovieVector3): IAutoMovieResult<IJumpFlightFlight, IAutoMovieMotionError, null> => {
     const length: number = Math.hypot(comL.x - comT.x, comL.z - comT.z);
     // A flight that lands higher must rise past the landing height first: the default apex clears it by the floor jump's own, and a given apex that does not reach it is refused.
     const climb: number = Math.max(0, comL.y - comT.y);
     const apex: number = asked ?? base + JUMP_APEX_PER_LENGTH * length + climb;
-    AutoMovieMotionHumanRefusal.Bound.above("apex", apex, 0, "m");
+    const positive: IAutoMovieResult<number, IAutoMovieMotionError, null> =
+      admitHumanNumericRange("apex", apex, {
+        kind: "range",
+        minimum: 0,
+        maximum: null,
+        unit: "m",
+        open: "minimum",
+      });
+    if (!positive.success) return positive;
     if (apex <= climb)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "reach",
         axis: "apex",
         value: apex,
@@ -60,14 +73,17 @@ export function prepareJumpFlightSolve(
       z: (comL.z - comT.z) / T,
     };
     return {
-      apex,
-      vy,
-      T,
-      launch,
-      land: {
-        x: launch.x,
-        y: vy - AutoMovieEngineGravity.STANDARD * T,
-        z: launch.z,
+      success: true,
+      value: {
+        apex,
+        vy,
+        T,
+        launch,
+        land: {
+          x: launch.x,
+          y: vy - AutoMovieEngineGravity.STANDARD * T,
+          z: launch.z,
+        },
       },
     };
   };

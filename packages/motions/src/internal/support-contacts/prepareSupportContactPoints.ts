@@ -8,6 +8,7 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanBodyFitTypes,
   IAutoMovieMotionHumanPosture,
+  IAutoMoviePose,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
   IAutoMovieVector3,
@@ -33,7 +34,7 @@ import { prepareSupportContactForm } from "./prepareSupportContactForm";
 export function prepareSupportContactPoints(
   body: IAutoMovieMotionHumanBody,
   contacts: readonly ISupportContactPoint[],
-): (posture: IAutoMovieMotionHumanPosture) => IAutoMovieVector3[] {
+): (posture: IAutoMovieMotionHumanPosture, displayed?: IAutoMoviePose) => IAutoMovieVector3[] {
   if (contacts.length === 0) return (): IAutoMovieVector3[] => [];
   const form: SupportContactForm = prepareSupportContactForm(body, false);
   const targets: readonly ITargetPoint[] = contacts.map(
@@ -52,10 +53,11 @@ export function prepareSupportContactPoints(
     ({ bone }: ITargetPoint): AutoMovieHumanoidBone => bone,
   );
   const frames: IHumanPoseBones = preparePoseBones(body, requested);
-  const resolve: ReturnType<typeof prepareResolveHumanPosture> =
-    prepareResolveHumanPosture(body, requested);
-  return (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3[] => {
-    const bones: IAutoMovieResolvedBones = frames(resolve(posture).pose);
+  let resolve: ReturnType<typeof prepareResolveHumanPosture> | undefined;
+  return (posture: IAutoMovieMotionHumanPosture, displayed?: IAutoMoviePose): IAutoMovieVector3[] => {
+    const bones: IAutoMovieResolvedBones = frames(
+      displayed ?? (resolve ??= prepareResolveHumanPosture(body, requested))(posture).pose,
+    );
     return targets.map(({ index, point }: ITargetPoint): IAutoMovieVector3 => {
       const bone: IAutoMovieResolvedBone = bones[index]!;
       return AutoMovieEngineVector3.add(

@@ -6,6 +6,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createScrewdriverArchetype } from "./createScrewdriverArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -22,7 +23,7 @@ function close(actual: number, expected: number, label: string): void {
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 
 test("runs the shank from the handle's top to the read length", (): void => {
-  const screwdriver = createScrewdriverArchetype({}, 1);
+  const screwdriver = requireArchetypeFixture(createScrewdriverArchetype({}, 1));
   const shank = archetypeExtent(screwdriver, "y", ["shank"]);
   close(shank.high, 8.25 * INCH, "tip");
   close(shank.low, 4.25 * INCH, "shank root");
@@ -31,7 +32,7 @@ test("runs the shank from the handle's top to the read length", (): void => {
 });
 
 test("points the working face out of the tip and holds the handle round", (): void => {
-  const screwdriver = createScrewdriverArchetype({}, 1);
+  const screwdriver = requireArchetypeFixture(createScrewdriverArchetype({}, 1));
   const face: IAutoMovieAffordance = screwdriver.affordance("face");
   near(face.frame.translation, { x: 0, y: 8.25 * INCH, z: 0 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 1, z: 0 });

@@ -10,7 +10,7 @@ function prepare(
 ): AutoMovieEngineMotionWing.IPrepared {
   const result: ReturnType<typeof AutoMovieEngineMotionWing.prepare> =
     AutoMovieEngineMotionWing.prepare(props);
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
   return result.value;
 }
 
@@ -29,7 +29,7 @@ function refuse(
   ): void => {
     const result: ReturnType<typeof AutoMovieEngineMotionWing.prepare> =
       AutoMovieEngineMotionWing.prepare({ ...props, ...change });
-    assert.ok(!result.success && result.type === type && result.axis === axis, `${axis} refuses as ${type}`);
+    assert.ok(!result.success && result.errors[0]!.cause === type && result.errors[0]!.axis === axis, `${axis} refuses as ${type}`);
   };
 }
 

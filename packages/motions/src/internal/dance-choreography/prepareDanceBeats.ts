@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDance,
   IAutoMovieMotionHumanDanceBeats,
+  IAutoMovieResult,
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Read one-based beats in action seconds, including fractions.
@@ -21,8 +23,7 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
  * @param lock The cue track and timing mode, when supplied.
  * @param exactByDefault Whether an unspecified lock mode keeps each cue time.
  * @returns The period, lead and beat reader.
- * @throws {AutoMovieMotionHumanRefusal} For a nonpositive tempo or interval,
- *   a count rounding below one, or too few cues to start the lock.
+ * A lock needs enough advancing cues to establish its tempo.
  */
 export function prepareDanceBeats(
   context: IAutoMovieMotionHumanActionContext,
@@ -30,14 +31,22 @@ export function prepareDanceBeats(
   beats: number,
   lock: IAutoMovieMotionHumanDance.IParams["lock"],
   exactByDefault: boolean = false,
-): IAutoMovieMotionHumanDanceBeats {
-  AutoMovieMotionHumanRefusal.Bound.above("bpm", bpm, 0, "beats per minute");
-  AutoMovieMotionHumanRefusal.Bound.whole("count", beats);
+): IAutoMovieResult<IAutoMovieMotionHumanDanceBeats, IAutoMovieMotionError, null> {
+  const tempo = admitHumanNumericRange("bpm", bpm, {
+    kind: "range", minimum: 0, maximum: null, unit: "beats per minute", open: "minimum",
+  });
+  if (!tempo.success) return tempo;
+  const count = admitHumanNumericRange("count", Math.round(beats), {
+    kind: "range", minimum: 1, maximum: null, unit: "",
+  });
+  if (!count.success)
+    return { ...count, errors: count.errors.map((error) => ({ ...error, value: beats })) };
+  const track = lock === undefined ? undefined : context.cue(lock.of);
+  if (track?.success === false) return track;
   const locked: readonly number[] =
     lock === undefined
       ? []
-      : context
-          .cue(lock.of)
+      : (track?.value ?? [])
           .filter(
             (c: IAutoMovieScheduleCue): boolean =>
               c.name === (lock.event ?? "beat") &&
@@ -49,37 +58,36 @@ export function prepareDanceBeats(
             Math.max(0, c.time - context.offset),
           );
   if (lock !== undefined && locked.length < Math.min(2, beats))
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "lock",
       value: lock,
       feasible: null,
       reason: `the track ${lock.of} has ${locked.length} ${lock.event ?? "beat"} instants after the step starts, fewer than the ${Math.min(2, beats)} a tempo needs`,
       fix: "lock to a track with beats after the step's start, or give bpm instead",
-    });
+    }, context.offset);
   // A single locked beat has no interval of its own, so it keeps the
   // tempo's: its offset from the start is a lead, not a period.
   const period: number =
     locked.length < 2
-      ? AutoMovieMotionHumanPhases.beats(context, {
-          source: { type: "tempo", bpm },
-          count: 2,
-        }).spans[0]!
+      ? 60 / bpm
       : (locked[locked.length - 1]! - locked[0]!) / (locked.length - 1);
-  AutoMovieMotionHumanRefusal.Bound.above("beat interval", period, 0, "s");
+  const interval = admitHumanNumericRange("beat interval", period, {
+    kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!interval.success) return interval;
   const lead: number = locked[0] ?? period;
   const exact: boolean =
     lock !== undefined &&
     (lock.mode === undefined ? exactByDefault : lock.mode === "exact");
   if (exact)
-    for (let i: number = 1; i < locked.length; ++i)
-      AutoMovieMotionHumanRefusal.Bound.above(
-        "beat interval",
-        locked[i]! - locked[i - 1]!,
-        0,
-        "s",
-      );
-  return {
+    for (let i: number = 1; i < locked.length; ++i) {
+      const span = admitHumanNumericRange("beat interval", locked[i]! - locked[i - 1]!, {
+        kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+      });
+      if (!span.success) return span;
+    }
+  const value: IAutoMovieMotionHumanDanceBeats = {
     period,
     lead,
     count: beats,
@@ -91,4 +99,5 @@ export function prepareDanceBeats(
       return start + (end - start) * (k - 1 - index);
     },
   };
+  return { success: true, value, ...(track?.warnings === undefined ? {} : { warnings: track.warnings }) };
 }

@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieConstructionRing,
   IAutoMovieSolidBody,
   IAutoMovieSolidCycle,
@@ -10,18 +12,23 @@ import { AutoMovieEngineSolidMeshWrite } from "../../geometry/AutoMovieEngineSol
 export function createConstructionRing(
   body: IAutoMovieSolidBody.IBody,
   r: IAutoMovieConstructionRing.IRing,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
   const host: IAutoMovieSolidSurface = body.faces[r.host]!.surface;
-  const owner: number = AutoMovieEngineSolidMeshWrite.owner(body.mesh, host);
   function phase(k: number): number {
     return (2 * Math.PI * k) / r.count;
   }
-  const vertices: number[] = Array.from(
-    { length: r.count },
-    (_: unknown, k: number): number =>
+  const samples: IAutoMovieSolidSurface.IJet[] = [];
+  for (let k: number = 0; k < r.count; ++k) {
+    const sampled = host.jet(r.hostStation, phase(k));
+    if (!sampled.success) return sampled;
+    samples.push(sampled.value);
+  }
+  const owner: number = AutoMovieEngineSolidMeshWrite.owner(body.mesh, host);
+  const vertices: number[] = samples.map(
+    (jet: IAutoMovieSolidSurface.IJet, k: number): number =>
       AutoMovieEngineSolidMeshWrite.vertex(
         body.mesh,
-        host.jet(r.hostStation, phase(k)).p,
+        jet.p,
         owner,
         r.hostStation,
         phase(k),
@@ -63,4 +70,5 @@ export function createConstructionRing(
       }),
     ),
   });
+  return { success: true, value: null };
 }

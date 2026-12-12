@@ -1,4 +1,4 @@
-/** One authored timeline cue lowered into the deterministic procedural score. */
+/** One adopted film cue lowered into the deterministic procedural score. */
 export interface IAutoMovieProductionSoundCue {
   /** Exact authored cue id. */
   id: string;

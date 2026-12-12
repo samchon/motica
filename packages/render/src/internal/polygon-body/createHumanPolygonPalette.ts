@@ -18,9 +18,10 @@ import { validateHumanPolygonColors } from "./validateHumanPolygonColors";
  * completeRetirement only after the entire drawing retires successfully. This
  * preserves resource attempt order, one-attempt semantics and uncertain
  * ownership on failure.
- * Parameter material: Borrowed default clay, also used as the clone template.
- * Parameter partMeshes: Existing meshes indexed by their actual emitted bone names.
- * Returns: Colour replacement and the drawing owner's retirement hooks.
+ *
+ * @param material Borrowed default clay, also used as the clone template.
+ * @param partMeshes Existing meshes indexed by their actual emitted bone names.
+ * @returns Colour replacement and the drawing owner's retirement hooks.
  */
 export function createHumanPolygonPalette(
   material: THREE.MeshStandardMaterial,

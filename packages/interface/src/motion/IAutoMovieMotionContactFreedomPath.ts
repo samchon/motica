@@ -28,6 +28,8 @@ export interface IAutoMovieMotionContactFreedomPath {
   /**
    * The run's usable length, metres, positive, centred on the frame's
    * origin: the hand may slide half of it either way.
+   *
+   * @exclusiveMinimum 0
    */
   length: number;
 }

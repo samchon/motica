@@ -4,7 +4,10 @@ import type { IAutoMovieSolidCycle } from "@automovie/interface";
 
 import { solidCyclePiece } from "./solidCyclePiece";
 
-const exact = { count: 4, across: (): [number, number] => [0, 0] } as IAutoMovieSolidCycle.IExact;
+const exact: IAutoMovieSolidCycle.IExact = {
+  count: 4,
+  across: () => ({ success: true, value: { u: 0, v: 0 } }),
+};
 const chart: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
 describe("solidCyclePiece", () => {

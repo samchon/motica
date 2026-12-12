@@ -1,14 +1,16 @@
 import type {
   IAutoMovieFormationBlock,
   IAutoMovieFormationDesign,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanPopulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { count as humanFormationCount } from "../human-formation/count";
-import { prepare as humanFormationPrepare } from "../human-formation/prepare";
+import { create as prepareFormation } from "../human-formation/create";
 import type { IDesignOrigin } from "./IDesignOrigin";
 import type { IDesignResult } from "./IDesignResult";
 
@@ -22,14 +24,13 @@ import type { IDesignResult } from "./IDesignResult";
  * @param ensemble The ensemble, standing in a formation.
  * @param props The design's id and model group, and the film second its frame
  * is read at.
- * @returns The design.
- * @throws {AutoMovieMotionHumanRefusal} When the ensemble has no formation or no population
+ * @returns The design, or a finding when the ensemble has no formation or no population
  * member.
  */
 export function design(
   ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
   props: IAutoMovieMotionHumanPopulation.IDesignProps,
-): IAutoMovieFormationDesign {
+): IAutoMovieResult<IAutoMovieFormationDesign, IAutoMovieMotionError, IAutoMovieFormationDesign | null> {
   const formation: IAutoMovieMotionHumanFormation | undefined =
     ensemble.input.formation;
   const population: number = ensemble.members.filter(
@@ -37,7 +38,7 @@ export function design(
       m.detail === "population",
   ).length;
   if (formation === undefined || population === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: `${ensemble.input.id}.detail`,
       value: population,
@@ -47,10 +48,12 @@ export function design(
           : "the ensemble has no population member",
       fix: "give the ensemble a formation and declare its background members `population`",
     });
-  const origin: IDesignOrigin = humanFormationPrepare(formation).frame(
-    props.time ?? 0,
-  );
-  return {
+  const prepared: ReturnType<typeof prepareFormation> = prepareFormation(formation);
+  const time: number = props.time ?? 0;
+  if (!prepared.success && (prepared.value === null || prepared.value.end === null || time > prepared.value.end))
+    return { ...prepared, value: null };
+  const origin: IDesignOrigin = prepared.value!.frame(time);
+  const value: IAutoMovieFormationDesign = {
     id: props.id,
     model: props.model,
     count: humanFormationCount(formation),
@@ -82,4 +85,5 @@ export function design(
         }),
       ),
   };
+  return { ...prepared, value };
 }

@@ -19,6 +19,8 @@ export interface IAutoMovieInspectionViewFixed {
   /**
    * Metres of world one picture pixel spans for an orthographic camera,
    * positive; null for the subject's perspective lens.
+   *
+   * @exclusiveMinimum 0
    */
   metresPerPixel: number | null;
 

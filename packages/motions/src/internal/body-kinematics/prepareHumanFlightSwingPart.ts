@@ -10,6 +10,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanFlight,
@@ -19,14 +20,15 @@ import type {
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import type { IHumanSwingFlight as IPrepareHumanFlightSwingHumanSwingFlight } from "../airborne-motion/prepare-human-flight-swing/IHumanSwingFlight";
+import type { ISwingPrefix } from "../airborne-motion/prepare-human-flight-swing/ISwingPrefix";
 import { prepare as prepareHumanFlightSwingPrepare } from "../airborne-motion/prepare-human-flight-swing/prepare";
 import { exerciseKeyShown } from "../exercise-keys/exerciseKeyShown";
 import { prepareHumanLegGoal } from "../limb-chain-placement/prepareHumanLegGoal";
@@ -47,40 +49,54 @@ import {
 } from "./prepareAssembleHumanPosture";
 import { preparePoseBones } from "./preparePoseBones";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 
 /** Prepare a virtual pivoted rope, the attached performer and the landing. */
 export function prepareHumanFlightSwingPart<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.ISwing<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const { phases, rope }: IAutoMovieMotionHumanFlight.ISwing<Instant> = props;
   const start: number = phases.time(props.start);
   const release: number = phases.time(props.release);
   const end: number = phases.time(props.end);
-  const swing: IPrepareHumanFlightSwingHumanSwingFlight = prepareHumanFlightSwingPrepare(
+  const measured = prepareHumanFlightSwingPrepare(
     context,
     props,
     start,
   );
+  if (!measured.success) return withPrefix(measured, measured.value);
+  const swing = measured.value;
   const touchdown: number = start + swing.timing.touchdown;
   const earliest: number = start + swing.timing.duration;
   const expectedRelease: number = start + swing.timing.release;
   const roundoff: number = 16 * Number.EPSILON * Math.max(1, end, earliest);
-  if (Math.abs(release - expectedRelease) > roundoff)
-    throw new AutoMovieMotionHumanRefusal({
+  if (Math.abs(release - expectedRelease) > roundoff) {
+    const refused = refuseHumanMotion({
       kind: "parameter",
       axis: "release",
       value: release,
       feasible: { kind: "range", minimum: expectedRelease, maximum: expectedRelease, unit: "s" },
       reason: "the release must use the measured pendulum second",
       fix: "use the release second from swung",
-    });
-  if (end + roundoff < earliest)
-    AutoMovieMotionHumanRefusal.Bound.least("end", end, earliest, "s");
+    }, context.offset + release, swing.releasePosition);
+    return withPrefix(refused, { ...swing, through: swing.timing.release });
+  }
+  if (end + roundoff < earliest) {
+    const refused = admitHumanNumericRange("end", end, { kind: "range", minimum: earliest, maximum: null, unit: "s" });
+    if (!refused.success) return withPrefix(refused, { ...swing, through: swing.timing.release });
+  }
 
-  const support: IAutoMovieMotionHumanContactWindow.ISupport = landingSupport();
-  const ropeFrame: IAutoMovieRigidTransform = admitRope();
+  const landing = landingSupport();
+  if (!landing.success) return withPrefix(landing, { ...swing, through: swing.timing.release });
+  const support = landing.value;
+  const anchor = admitRope(swing);
+  if (!anchor.success) return withContactWarnings(anchor, measured, landing);
+  const ropeFrame = anchor.value;
   const axis: IAutoMovieVector3 = {
     x: -swing.direction.z,
     y: 0,
@@ -150,7 +166,7 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
   const returned: number = 1 / (end - lowest);
   const name: string = `flightSwing:${start}:${end}`;
 
-  return prepareHumanPart({
+  const value = prepareHumanPart({
     tracks: [
       {
         type: "posture", name, slot: 0, start, end, over: true,
@@ -191,6 +207,57 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
     ends: { kind: "standing" },
     flights: 1,
   });
+  return withContactWarnings({ success: true, value }, measured, landing, anchor);
+
+  function withPrefix(
+    refused: IAutoMovieResult.IFailure<unknown, IAutoMovieMotionError>,
+    motion: ISwingPrefix | null,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionHumanPreparedPart | null, IAutoMovieMotionError> {
+    const cause: typeof refused = measured.success ? withContactWarnings(refused, measured) : refused;
+    if (motion === null) return { ...cause, value: null };
+    const through = Math.min(end, start + motion.through);
+    if (!(through > start)) return { ...cause, value: null };
+    const admitted = admitRope(motion);
+    const warnings: IAutoMovieMotionError[] = [...(cause.warnings ?? []), ...(admitted.warnings ?? [])];
+    const result: typeof refused = warnings.length === 0 ? cause : { ...cause, warnings };
+    if (!admitted.success) return {
+      ...result, value: null, errors: [...refused.errors, ...admitted.errors],
+    };
+    const frame = admitted.value;
+    const elapsed = through - start;
+    const pivot = { x: -motion.direction.z, y: 0, z: motion.direction.x };
+    const prepared = prepareSwingAngle({
+      ...motion,
+      timing: { release: elapsed },
+      releasePosition: motion.trajectory.at(elapsed),
+      releaseVelocity: motion.trajectory.velocity(elapsed),
+    }, pivot, frame.rotation, start, through, body.measure.stature);
+    const angleAt = prepareReadPreparedScalar(prepared.angle);
+    const rotate = AutoMovieEngineQuaternion.prepareAxisAngle(pivot);
+    const initial = humanPostureHeading(motion.entry);
+    const arm = AutoMovieEngineVector3.subtract(motion.entry.root, motion.anchor);
+    const value = prepareHumanPart({ tracks: [
+      {
+        type: "posture", name: `flightSwing:${start}:${through}`, slot: 0,
+        start, end: through, over: true, channels: HUMAN_CHANNEL_ORDER, driven: HUMAN_CHANNEL_ORDER,
+        read(time): IAutoMovieMotionHumanPosture {
+          const turn = rotate(AutoMovieEngineMath.degrees(angleAt(time)));
+          return {
+            ...humanPostureHeadingAngles(AutoMovieEngineQuaternion.multiply(turn, initial)),
+            root: AutoMovieEngineVector3.add(motion.anchor, AutoMovieEngineQuaternion.rotateVector(turn, arm)),
+            joints: motion.entry.joints,
+            limbs: {},
+          };
+        },
+      },
+      {
+        type: "prop", prop: rope.entity!, start, end: through,
+        position: prepareHumanCurve({ type: "vector", keys: [{ type: "stop", time: start, value: frame.position }] }),
+        rotation: prepared.rotation,
+      },
+    ] });
+    return { ...result, value };
+  }
 
   function read(t: number): IAutoMovieMotionHumanPosture {
     if (t < release) {
@@ -245,22 +312,22 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
     return prepareHumanLegGoal(body, side, placement, true);
   }
 
-  function landingSupport(): IAutoMovieMotionHumanContactWindow.ISupport {
+  function landingSupport(): IAutoMovieResult<IAutoMovieMotionHumanContactWindow.ISupport, IAutoMovieMotionError, null> {
     const { landing }: IPrepareHumanFlightSwingHumanSwingFlight = swing;
     const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       landing.rotation,
       UP,
     );
     if (up.y >= Math.cos((AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180)) {
-      if (props.landing.type === "world") return { kind: "ground", height: landing.position.y };
+      if (props.landing.type === "world") return { success: true, value: { kind: "ground", height: landing.position.y } };
       if (
         (props.landing.type === "root" || props.landing.type === "site") &&
         props.landing.entity !== undefined
       ) {
         const subject: string = props.landing.entity;
-        const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
+        const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, subject);
         if (
-          reader.restsThrough?.(context.offset + end) === true ||
+          reader !== undefined && (reader.restsThrough?.(context.offset + end) === true ||
           (reader.prop.fixed === true &&
             reader.prop.motion === undefined &&
             reader.prop.soft === undefined &&
@@ -268,28 +335,29 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
             reader.prop.worn === undefined &&
             reader.prop.point === undefined &&
             reader.prop.tracks === undefined &&
-            (reader.prop.articulate === undefined || reader.prop.hasArticulations === false))
+            (reader.prop.articulate === undefined || reader.prop.hasArticulations === false)))
         )
-          return {
+          return { success: true, value: {
             kind: "prop",
             subject,
             ...(props.landing.type === "site" ? { point: props.landing.site } : {}),
-          };
+          } };
       }
     }
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "landing",
       value: props.landing,
       reason: "the landing must provide a fixed level support frame",
       fix: "use a world plane or a stationary prop root or site",
-    });
+    }, context.offset + touchdown, landing.position);
   }
 
-  function admitRope(): IAutoMovieRigidTransform {
+  function admitRope(swing: Pick<IPrepareHumanFlightSwingHumanSwingFlight, "entry" | "anchor">): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
     if (rope.entity === undefined)
-      throw ropeRefusal("the rope must name a movable prop with a bar site");
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(rope.entity);
+      return ropeRefusal("the rope must name a movable prop with a bar site");
+    const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, rope.entity);
+    if (reader === undefined) return ropeRefusal("the rope is absent from the scene");
     const bar: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
       (item): boolean => item.id === rope.site && item.kind === "bar",
     );
@@ -298,12 +366,12 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
       reader.prop.motion !== undefined || reader.prop.held !== undefined ||
       reader.prop.worn !== undefined || reader.prop.mounted !== undefined ||
       bar?.length === undefined || bar.length <= 0
-    ) throw ropeRefusal("the rope needs an independently movable rigid bar site");
+    ) return ropeRefusal("the rope needs an independently movable rigid bar site");
     const frame: IAutoMovieRigidTransform = reader.frame(
       context.offset + start,
     );
     if (AutoMovieEngineVector3.distance(frame.position, swing.anchor) > AutoMovieEngineFilmTolerance.REFINEMENT)
-      throw ropeRefusal("the virtual rope prop's origin must coincide with its pivot");
+      return ropeRefusal("the virtual rope prop's origin must coincide with its pivot", frame.position);
 
     const centre: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       frame.position,
@@ -342,18 +410,18 @@ export function prepareHumanFlightSwingPart<Instant extends string>(
         ),
       );
       if (distance > (bar.aperture ?? 0) / 2 + AutoMovieEngineFilmTolerance.SITE)
-        throw ropeRefusal("both displayed palms must meet the bar at take-off");
+        return ropeRefusal("both displayed palms must meet the bar at take-off", point);
     }
-    return frame;
+    return { success: true, value: frame };
   }
 
-  function ropeRefusal(reason: string): AutoMovieMotionHumanRefusal {
-    return new AutoMovieMotionHumanRefusal({
+  function ropeRefusal(reason: string, point?: IAutoMovieVector3): ReturnType<typeof refuseHumanMotion> {
+    return refuseHumanMotion({
       kind: "reach",
       axis: "rope",
       value: rope,
       reason,
       fix: "stage both hands on a movable rope prop with its root at the anchor",
-    });
+    }, context.offset + start, point);
   }
 }

@@ -1,7 +1,8 @@
 import type {
   IAutoMovieBuiltEnvironmentPlacementBounds,
-  IAutoMovieBuiltPlacementBody,
   IAutoMovieBuiltPlacementBounds,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -10,12 +11,12 @@ import { resolvePlacementBody } from "./resolvePlacementBody";
 
 export function environmentPlacementBounds(
   props: IAutoMovieBuiltEnvironmentPlacementBounds.IProps,
-): IAutoMovieBuiltPlacementBounds | null {
-  const body: IAutoMovieBuiltPlacementBody | null = resolvePlacementBody({
+): IAutoMovieResult<IAutoMovieBuiltPlacementBounds | null, IAutoMovieConstraintError, null> {
+  const body = resolvePlacementBody({
     environment: props.environment,
     target: props.target,
     parts: (elementId: string): IAutoMovieSubjectBox[] | null =>
       environmentElementPartBounds(props.environment, elementId),
   });
-  return body === null ? null : body.bounds;
+  return body.success ? { ...body, value: body.value?.bounds ?? null } : body;
 }

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { continueSeamStations } from "../internal/seam-station/continueSeamStations";
+import { readMissingGeometryRefusal } from "../internal/test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 import {
   AutoMovieEngineNaturalSpline,
   AutoMovieEngineSeamStation,
@@ -98,21 +101,22 @@ describe("AutoMovieEngineSeamStation", (): void => {
       slopes: [9, 9],
       curvatures: [7, 7],
     };
-    const kept: IAutoMovieLoftChain = AutoMovieEngineSeamStation.continuous(
+    const kept: IAutoMovieLoftChain = requireGeometryValue(continueSeamStations(
       {
         ...chain,
         layers: [chain.layers[0]!, own, chain.layers[2]!, chain.layers[3]!],
       },
       [1],
-    );
+    ));
     assert.deepEqual([kept.layers[1]!.slopes, kept.layers[1]!.curvatures], [
         [9, 9],
         [7, 7],
       ], "kept");
-    assert.ok(throwsError(
-        (): unknown => AutoMovieEngineSeamStation.continuous(chain, [1]),
-        "Kept layer 1 of seam carries no curvatures",
-      ), "kept bare");
+    assert.match(
+      readMissingGeometryRefusal(continueSeamStations(chain, [1])),
+      /Kept layer 1 of seam carries no curvatures/,
+      "kept bare",
+    );
 
     // 3.
     const frame = {

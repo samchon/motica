@@ -8,4 +8,5 @@ export interface IStrikePosition {
   through: number;
   direction: IAutoMovieVector3;
   profile: IStrikeProfile;
+  chamber?: (time: number) => IAutoMovieVector3;
 }

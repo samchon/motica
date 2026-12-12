@@ -111,6 +111,7 @@ function session(): IDrawSession {
       close: async (): Promise<void> => {},
     },
     timeout: 1000,
+    answered: Promise.resolve(),
     observe: undefined,
     subject: {
       name: "person",

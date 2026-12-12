@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieServiceNetwork, IAutoMovieValidation, IAutoMovieWetZone } from "@automovie/interface";
+import type { IAutoMovieServiceNetwork, IAutoMovieConstraintValidation, IAutoMovieWetZone } from "@automovie/interface";
 
 import { serviceEnvironment } from "../test/engine/serviceFixturesInternal/serviceEnvironment";
 import { serviceNetwork } from "../test/engine/serviceFixturesInternal/serviceNetwork";
@@ -9,14 +9,14 @@ import { withZone } from "../test/engine/serviceFixturesInternal/withZone";
 import { validateWetZones } from "./validateWetZones";
 
 const defects = (network: IAutoMovieServiceNetwork): string[][] => {
-  const result: IAutoMovieValidation = validateWetZones({ network, environment: serviceEnvironment() });
-  return result.success ? [] : result.violations.map(({ path, expected }): string[] => [path, expected]);
+  const result: IAutoMovieConstraintValidation = validateWetZones({ network, environment: serviceEnvironment() });
+  return result.success ? [] : result.errors.map(({ path, expected }): string[] => [path, expected]);
 };
 const bath = (fields: Partial<IAutoMovieWetZone>): IAutoMovieServiceNetwork =>
   withZone(serviceNetwork(), "bath-zone", (zone: IAutoMovieWetZone): IAutoMovieWetZone => ({ ...zone, ...fields }));
 
 void test("admits the bathhouse zones", (): void => {
-  assert.deepEqual(validateWetZones({ network: serviceNetwork(), environment: serviceEnvironment() }), { success: true });
+  assert.deepEqual(validateWetZones({ network: serviceNetwork(), environment: serviceEnvironment() }), { success: true, value: null });
 });
 
 void test("requires a tanked zone to waterproof every boundary, fall and drain", (): void => {

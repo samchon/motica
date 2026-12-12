@@ -19,6 +19,9 @@ export interface IAutoMoviePlantingChild {
   /**
    * Emergence fraction in `[0, 1]` of the parent's growth-extended length
    * before pruning; a cut can remove that emergence point.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   offset: number;
 }

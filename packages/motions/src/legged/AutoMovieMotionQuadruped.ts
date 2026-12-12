@@ -132,9 +132,11 @@ export namespace AutoMovieMotionQuadruped {
   }
 
   /**
-   * Roll the selected free links while standing square.
+   * Roll the selected links about their twist axes while standing square.
    *
-   * The links must turn freely outside the support chains. The roll tapers
+   * The links must be unlocked spherical joints outside the support chains,
+   * each with a declared twist range that holds the amplitude both ways
+   * (`shakes[i].amplitude`). The roll tapers
    * to rest at the window boundaries, published as `stand1` and `stand2`.
    * Supply the rate and amplitude for the animal and the shot. Dickerson,
    * Mills and Hu (2012), doi:10.1098/rsif.2012.0429, fig. 1b, measures axial roll.

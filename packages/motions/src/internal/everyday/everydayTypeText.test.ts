@@ -7,6 +7,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPrepared,
@@ -16,9 +17,8 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { everydayTypeText } from "./everydayTypeText";
 
 describe("everydayTypeText", () => {
@@ -46,11 +46,11 @@ describe("everydayTypeText", () => {
     };
     const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTypeText.IParams> =
       motionActionContext(body, params, { props: [keyboard] });
-    const straight: IAutoMovieMotionHumanPrepared = everydayTypeText(context);
-    const paused: IAutoMovieMotionHumanPrepared = everydayTypeText({
+    const straight: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayTypeText(context));
+    const paused: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayTypeText({
       ...context,
       params: { ...params, pauseAfter: { key: 1, duration: 0.25 } },
-    });
+    }));
     for (const plan of [straight, paused]) {
       assert.deepEqual(
         plan.events.map(({ name }: IAutoMovieMotionEvent): string => name),
@@ -70,14 +70,12 @@ describe("everydayTypeText", () => {
     assert.ok(nclose(paused.events[0]!.time, straight.events[0]!.time));
     assert.ok(nclose(paused.events[1]!.time - straight.events[1]!.time, 0.25));
     assert.ok(nclose(paused.end - straight.end, 0.25));
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        everydayTypeText({
-          ...context,
-          params: { ...params, pauseAfter: { key: 2, duration: 0.25 } },
-        }),
-    );
+    const refused: ReturnType<typeof everydayTypeText> = everydayTypeText({
+      ...context,
+      params: { ...params, pauseAfter: { key: 2, duration: 0.25 } },
+    });
+    assert.ok(!refused.success);
+    const refusal: IAutoMovieMotionError | undefined = refused.errors[0];
     assert.deepEqual([refusal?.kind, refusal?.axis], ["parameter", "pauseAfter.key"]);
   });
 
@@ -103,14 +101,14 @@ describe("everydayTypeText", () => {
           { id: "keys", kind: "surface", frame: AutoMovieEngineTransform.identity(), extent: null, width: 0.25 },
         ],
       };
-      const plan: IAutoMovieMotionHumanPrepared = everydayTypeText({
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayTypeText({
         ...motionActionContext<IAutoMovieMotionHumanTypeText.IParams>(
           body,
           { keyboard: "keyboard", text: "fjfjfjfjfjfj" },
           { props: [keyboard], seed },
         ),
         skill: motionActionContext.skill(p, seed),
-      });
+      }));
       const times: number[] = plan.events.map(({ time }: IAutoMovieMotionEvent): number => time);
       return times.slice(1).map((t: number, i: number): number => t - times[i]!);
     }

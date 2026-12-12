@@ -3,7 +3,13 @@
  * sources.
  */
 export interface IAutoMovieLightShadow {
-  /** Square shadow-map resolution, a positive safe integer. */
+  /**
+   * Square shadow-map resolution, a positive safe integer.
+   *
+   * @type int64
+   * @minimum 1
+   * @maximum 9007199254740991
+   */
   mapSize: number;
 
   /** Depth bias used to suppress surface acne. */
@@ -12,7 +18,11 @@ export interface IAutoMovieLightShadow {
   /** Normal-relative depth bias. */
   normalBias: number;
 
-  /** Positive shadow-camera near distance. */
+  /**
+   * Positive shadow-camera near distance.
+   *
+   * @exclusiveMinimum 0
+   */
   near: number;
 
   /** Shadow-camera far distance, greater than `near`. */

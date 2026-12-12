@@ -5,6 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { vaseVesselConstruction } from "./vaseVesselConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -15,7 +16,7 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 
 test("wraps a power grip round the vase's middle, as wide as the vase", (): void => {
   for (const seed of [0, 1, 2]) {
-    const vase = vaseVesselConstruction({}, seed);
+    const vase = requireArchetypeFixture(vaseVesselConstruction({}, seed));
     const diameter: number = archetypeExtent(vase, "x", ["wallFront"]).size;
     const body: IAutoMovieAffordance = vase.affordance("body");
     // The read vase stands 30 cm.

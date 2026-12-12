@@ -39,9 +39,8 @@ export namespace AutoMovieRenderSurfaceGraphic {
    *
    * @param props The shot, scene, model registry and mounted model lookup.
    * @returns A shot-owned graphics handle. Dispose it when the shot retires.
-   * @throws When a listed font cannot decode or a track lacks its mounted
-   *   model, a sized surface, its rigid carrier or a required image. Resources
-   *   already created are released on refusal.
+   * A refusal keeps independently mounted layers and tracks. Missing host bindings and
+   * unsupported image resources can throw and release acquired resources.
    */
   export const prepare: typeof prepareInternal = prepareInternal;
 

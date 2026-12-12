@@ -6,64 +6,95 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionClock,
   IAutoMovieMotionClockInstant,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanArmAngles,
-  IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanLean,
   IAutoMovieMotionHumanMartialArt,
-  IAutoMovieMotionHumanPlaced,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieMotionHumanVariation,
   IAutoMovieMotionManner,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
-import { humanArmPlannedTogether } from "../../arm-pose-planning/humanArmPlannedTogether";
+import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
 import { HUMAN_ARM_TRAJECTORY_STEP } from "../../arm-trajectory/HUMAN_ARM_TRAJECTORY_STEP";
-import { humanPlacedArm } from "../../arm-trajectory/humanPlacedArm";
+import { oppositeHumanSide } from "../../body-kinematics/oppositeHumanSide";
 import { prepareHumanFrame } from "../../floor-support/crawl/prepareHumanFrame";
 import { humanFootPitch } from "../../foot-support/humanFootPitch";
 import { placeHumanLeg } from "../../limb-chain-placement/placeHumanLeg";
 import { prepareHumanLegArc } from "../../limb-chain-placement/prepareHumanLegArc";
 import { prepareRangeSteppingFoot } from "../../locomotion/prepareRangeSteppingFoot";
 import { prepareRangeSteppingFootPitch } from "../../locomotion/prepareRangeSteppingFootPitch";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { composeMotionHumanAction } from "../../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../../phase-clock/motionClock";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { motionMannerTime } from "../../phase-clock/motionMannerTime";
 import { prepareLiveHumanLegGoal } from "../../pool-transitions/prepareLiveHumanLegGoal";
-import type { IPrepareHumanKnotTrajectoryTrajectory } from "../../posture-curves/IPrepareHumanKnotTrajectoryTrajectory";
 import { prepareHumanSampledTrajectory } from "../../posture-curves/sampling/prepareHumanSampledTrajectory";
 import { motionClockPhrase } from "../../staged-motion/partner-sequences/motionClockPhrase";
 import { humanBaseStill } from "../../stance-preparation/humanBaseStill";
+import { handEffectorFrame } from "../../striking-body/handEffectorFrame";
 import { HUMAN_TARGET_GRID_DISTANCES } from "../../target-grid/HUMAN_TARGET_GRID_DISTANCES";
 import { HUMAN_TARGET_GRID_LATERALS } from "../../target-grid/HUMAN_TARGET_GRID_LATERALS";
 import { prepareHumanTargetGridHeight } from "../../target-grid/prepareHumanTargetGridHeight";
 import { humanTrunkPoseSway } from "../../trunk-pose/humanTrunkPoseSway";
+import type { IMartialArtArmKey } from "../IMartialArtArmKey";
+import type { IMartialArtPlan } from "../IMartialArtPlan";
 import { MartialArtStancePhrase } from "../MartialArtStancePhrase";
-import { prepareChokuZukiPath } from "../prepareChokuZukiPath";
-import { prepareHumanPlacedJoint } from "../prepareHumanPlacedJoint";
+import { prepareMartialArtShoulderFrame } from "../prepareMartialArtShoulderFrame";
 import { readMartialArtQuantity } from "../readMartialArtQuantity";
 import { TAI_CHI_READY_REACH } from "./TAI_CHI_READY_REACH";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { createHumanRangeRefusal } from "../../human-refusal-diagnostics/createHumanRangeRefusal";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import type { IHumanMotionAbortProps } from "../../human-refusal-diagnostics/IHumanMotionAbortProps";
 
+/**
+ * Plan a martial-art form's support and trunk, and the places its arms reach
+ * over them: the choku-zuki's chambers and aims at its beats, the tai chi
+ * push's ready and pushed palms, a stance phrase's guard or arm path. The arms
+ * are the template's keyed reaches (`AutoMovieMotionHumanReach.arm`), each
+ * place read in its shoulder's frame where the plan stands it at the key.
+ *
+ * @param context The action's context.
+ * @returns The plan and the arms' places.
+ */
 export function plan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanMartialArt.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IMartialArtPlan, IAutoMovieMotionError, IMartialArtPlan | null> {
   const p: IAutoMovieMotionHumanMartialArt.IParams = context.params;
   const body: IAutoMovieMotionHumanActionContext["body"] = context.body;
   const m: IAutoMovieMotionHumanActionContext["body"]["measure"] =
     body.measure;
-  const count: number = AutoMovieMotionHumanRefusal.Bound.whole(
-    "count",
-    p.count ?? 4,
-  );
+  const requested: number = p.count ?? 4;
+  const count: number = Math.round(requested);
+  if (!(count >= 1))
+    return humanValidationFailure(context, [
+      createHumanRangeRefusal("count", requested, {
+        kind: "range",
+        minimum: 1,
+        maximum: null,
+        unit: "",
+        whole: true,
+      }, (finding: IHumanMotionAbortProps): IHumanMotionAbortProps => finding),
+    ]);
   const hold: number = p.hold ?? 1;
-  AutoMovieMotionHumanRefusal.Bound.least("hold", hold, 0, "s");
+  const duration: ReturnType<typeof admitHumanNumericRange> =
+    admitHumanNumericRange("hold", hold, {
+      kind: "range",
+      minimum: 0,
+      maximum: null,
+      unit: "s",
+    });
+  if (!duration.success) return humanValidationFailure(context, duration.errors);
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
+  if (!manner.success) return humanValidationFailure(context, manner.errors);
   if (
     p.kind === "karateStanceTransfer" ||
     p.kind === "taiChiTransfer" ||
@@ -77,13 +108,10 @@ export function plan(
       context,
       p.kind,
       hold,
-      motionManner(context, p.manner),
+      manner.value,
     );
 
-  const modifiers: IAutoMovieMotionManner.IModifiers = motionManner(
-    context,
-    p.manner,
-  );
+  const modifiers: IAutoMovieMotionManner.IModifiers = manner.value;
 
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const axes: ReturnType<typeof prepareHumanFrame> = prepareHumanFrame({
@@ -113,30 +141,36 @@ export function plan(
       rotation: context.entry.feet.right.rotation,
     },
   };
-  // This practitioner's timing and size of the form in this take.
-  const punch: number = readMartialArtQuantity(context, "punch");
-  const push: number = readMartialArtQuantity(context, "taiChiPush");
-  const step: number =
-    p.kind === "taiChiPush"
-      ? readMartialArtQuantity(context, "taiChiStep")
-      : 0.6;
+  // This practitioner's timing and size of the form in this take, each draw
+  // reported in the plan's `variations`.
+  const uses: IAutoMovieMotionHumanVariation.IUse[] = [];
+  const draw = (key: Parameters<typeof readMartialArtQuantity>[1]): number => {
+    const quantity: IAutoMovieMotionHumanVariation.IQuantified =
+      readMartialArtQuantity(context, key);
+    uses.push(quantity.use);
+    return quantity.value;
+  };
+  // Each quantity is drawn only in the kind that spends it, so the reported
+  // `variations` name draws the motion actually used.
+  const punch: number = p.kind === "chokuZuki" ? draw("punch") : 0.6;
+  const push: number = p.kind === "taiChiPush" ? draw("taiChiPush") : 0.6;
+  const step: number = p.kind === "taiChiPush" ? draw("taiChiStep") : 0.6;
   const middle: number =
     p.kind === "chokuZuki" ? count * 2 * punch + punch : hold;
-  const clock: IAutoMovieMotionClock = motionMannerTime(
-    motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
       prepare: step,
       attack: p.kind === "taiChiPush" ? push : middle,
       follow: p.kind === "taiChiPush" ? push : 0,
       retract: step,
-    }),
-    modifiers,
-  );
+    }, context.offset);
+  if (!phrase.success) return phrase;
+  const clock: IAutoMovieMotionClock = motionMannerTime(phrase.value, modifiers);
   const into: (t: number) => number = clock.envelope(
     ["start", "ready"],
     ["relax", "end"],
   );
-  // The span the arms are planned over: the reach to the place, the hold and the return.
-  const span: IAutoMovieMotionHumanArmPlanned.ISpan = {
+  // The stance's instants: the step in, the hold and the return.
+  const span: Record<"start" | "ready" | "relax" | "end", number> = {
     start: clock.time("start"),
     ready: clock.time("ready"),
     relax: clock.time("relax"),
@@ -194,29 +228,42 @@ export function plan(
       planted: bearing,
     });
   }
-  function rest(
-    side: AutoMovieHumanSide,
-  ): IAutoMovieMotionHumanArmAngles.IAngles {
-    return prepareHumanArmAnglesAngles(side)(context.entry.pose);
-  }
   const primitives: IAutoMovieMotionHumanPrimitive[] = [];
-  // The right foot stands throughout; the left steps out over the way into
-  // the stance and back over the way out of it, and bears between.
+  // The front stance leads with `lead`, the foot opposite the dominant hand
+  // when absent; every other form steps the left foot.
+  const stepping: AutoMovieHumanSide =
+    p.kind === "frontStance"
+      ? (p.lead ??
+        AutoMovieMotionHumanDominance.other(
+          AutoMovieMotionHumanDominance.hand(context),
+        ))
+      : "left";
+  const standing: AutoMovieHumanSide = oppositeHumanSide(stepping);
+  // The standing foot stands throughout; the stepping foot steps over the
+  // way into the stance and back over the way out of it, and bears where
+  // `bearing` holds it down: at the start before it lifts, between `ready`
+  // and `relax`, and from its return to the end, so the next act enters on
+  // both feet.
+  const steppingPlant: Omit<IAutoMovieMotionHumanContactWindow, "start" | "end"> = {
+    part: `${stepping}Foot`,
+    kind: "plant",
+    support: { kind: "ground" },
+  };
   const contacts: IAutoMovieMotionHumanContactWindow[] = [
     {
-      part: "rightFoot",
+      part: `${standing}Foot`,
       kind: "plant",
       start: 0,
       end: 1,
       support: { kind: "ground" },
     },
+    { ...steppingPlant, start: 0, end: 0 },
     {
-      part: "leftFoot",
-      kind: "plant",
+      ...steppingPlant,
       start: clock.time("ready") / clock.end,
       end: clock.time("relax") / clock.end,
-      support: { kind: "ground" },
     },
+    { ...steppingPlant, start: 1, end: 1 },
   ];
 
   if (p.kind === "horseStance" || p.kind === "chokuZuki") {
@@ -227,13 +274,12 @@ export function plan(
     const out: number = Math.max(
       0,
       2 *
-        readMartialArtQuantity(context, "horseWidth") *
+        draw("horseWidth") *
         m.shoulderHalfWidth *
         modifiers.extent -
         apart,
     );
-    const sink: number =
-      readMartialArtQuantity(context, "horseSink") * m.thigh * modifiers.extent;
+    const sink: number = draw("horseSink") * m.thigh * modifiers.extent;
     primitives.push(
       stepped(
         "left",
@@ -251,132 +297,28 @@ export function plan(
       ),
     );
   }
-  if (p.kind === "chokuZuki") {
-    // Punch i starts at `ready + 2 i punch`, by the right hand first.
-    const ready: number = clock.time("ready");
-    const len: number = punch * modifiers.tempo;
-    function start(i: number): number {
-      return ready + 2 * i * punch * modifiers.tempo;
-    }
-    function prepareExtended(
-      side: AutoMovieHumanSide,
-    ): (t: number) => number {
-      const first: number = side === "right" ? 0 : 1;
-      const opening: number = start(first);
-      return (t: number): number => {
-        if (t < opening) return 0;
-
-        // Each arm's three-unit pulse fits inside its four-unit period.
-        // Check the next authored start to preserve the exact phase if
-        // floating-point division rounds the estimated cycle down.
-        let i: number = first + 2 * Math.floor((t - opening) / (4 * len));
-        if (t >= start(i + 2)) i += 2;
-        if (i >= count) return 0;
-        const a: number = start(i);
-        const rise: number = Math.min(1, Math.max(0, (t - a) / len));
-        const fall: number = Math.min(1, Math.max(0, (t - a - 2 * len) / len));
-        return Math.max(0, rise - fall);
-      };
-    }
-    // The chamber stands outside both the shoulder's line and the flank,
-    // the chest's half breadth, by a forearm diameter, at waist height.
-    const chamber: IAutoMovieVector3 = {
-      x: Math.max(
-        m.upperArmRadius + m.forearmRadius,
-        m.chestBreadth / 2 + 2 * m.forearmRadius - m.shoulderHalfWidth,
-      ),
-      y: m.waistHeight - m.shoulderHeight,
-      z:
-        HUMAN_TARGET_GRID_DISTANCES.close * (m.upperArm + m.forearm) +
-        m.forearmRadius / 2,
-    };
-    const path: IPrepareHumanKnotTrajectoryTrajectory = prepareChokuZukiPath(
-      body,
-      chamber,
-    );
-    // The aim's place in the root's frame: the chest's height and an arm's
-    // length ahead.
-    const aimAhead: IAutoMovieVector3 = {
-      x: 0,
-      y: prepareHumanTargetGridHeight(body)("chest") * m.stature,
-      z: m.upperArm + m.forearm,
-    };
-    const forwardAxis: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
-    for (const side of ["left", "right"] as const) {
-      const outward: number = side === "left" ? 1 : -1;
-      const chamberOffset: IAutoMovieVector3 = {
-        ...chamber,
-        x: outward * chamber.x,
-      };
-      const extended: (t: number) => number = prepareExtended(side);
-      const shoulder: ReturnType<typeof prepareHumanPlacedJoint> =
-        prepareHumanPlacedJoint(body, `${side}UpperArm`);
-      primitives.push(
-        ...humanPlacedArm({
-          body,
-          side,
-          start: 0,
-          end: clock.end,
-          rest: rest(side),
-          weight: into,
-          span,
-          // The clock is the law's own, lengthened by a slower tempo.
-          together: humanArmPlannedTogether(
-            context.handover,
-            true,
-            context.tempo,
-          ),
-          surface: "fist",
-          shape: "fist",
-          place: (posture: IAutoMovieMotionHumanPosture, t: number) => {
-            const local: ReturnType<typeof prepareHumanFrame> =
-              prepareHumanFrame({
-                origin: shoulder(posture),
-                yaw: posture.yaw,
-              });
-            const aim: IAutoMovieVector3 = local.point(aimAhead, {
-              x: posture.root.x,
-              y: 0,
-              z: posture.root.z,
-            });
-
-            // The fist's ratios of the way from chamber to aim, inward and
-            // ahead, on the punch's prepared path (`prepareChokuZukiPath`).
-            const from: IAutoMovieVector3 = chamberOffset;
-            const to: IAutoMovieVector3 = local.local(aim);
-            const ratio: readonly number[] = path.position(extended(t));
-            return {
-              point: local.point({
-                x: from.x + (to.x - from.x) * ratio[0]!,
-                y: from.y + (to.y - from.y) * ratio[1]!,
-                z: from.z + (to.z - from.z) * ratio[1]!,
-              }),
-              facing: local.direction(forwardAxis),
-            };
-          },
-          bend: "tucked",
-        }),
-      );
-    }
-  }
-  if (p.kind === "taiChiPush") {
+  if (p.kind === "taiChiPush" || p.kind === "frontStance") {
     const stride: number =
-      readMartialArtQuantity(context, "taiChiStride") * m.stature * modifiers.extent;
-    const arm: number = m.upperArm + m.forearm;
-    const near: number = TAI_CHI_READY_REACH * arm;
-    const far: number = HUMAN_TARGET_GRID_DISTANCES.far * arm;
-    const inside: number =
-      (1 - HUMAN_TARGET_GRID_LATERALS.inside) * m.shoulderHalfWidth;
-    const below: number = m.chestHeight - m.shoulderHeight;
+      draw(p.kind === "taiChiPush" ? "taiChiStride" : "frontStride") *
+      m.stature *
+      modifiers.extent;
+    // The hips' share of the step ahead: the tai chi push stands them
+    // halfway and shifts them a tenth more over the push; the front stance
+    // stands them its drawn share forward.
     const shift: (t: number) => number = clock.envelope(
       ["strokeStart", "stroke"],
       ["stroke", "strokeEnd"],
     );
+    const weight: number = p.kind === "frontStance" ? draw("frontWeight") : 0.5;
+    const hips = (t: number): number =>
+      p.kind === "taiChiPush"
+        ? weight * into(t) + 0.1 * shift(t)
+        : weight * into(t);
     const arc: (t: number) => IAutoMovieMotionHumanFoot.IPlacement =
-      prepareLead("left", AutoMovieEngineVector3.scale(forward, stride));
+      prepareLead(stepping, AutoMovieEngineVector3.scale(forward, stride));
     const across: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
       AutoMovieEngineVector3.prepareLerp(
-        stance.left.ankle,
+        stance[stepping].ankle,
         arc(span.ready).ankle,
       );
     // Clear the floor before moving across it and arrive over the plant
@@ -400,16 +342,16 @@ export function plan(
         ankle: { ...across(travel(t)), y: raised.ankle.y },
       };
     };
-    const stepper: IAutoMovieMotionHumanPrimitive = stepped("left", advance);
-    const flat: number = humanFootPitch(stance.left.rotation);
+    const stepper: IAutoMovieMotionHumanPrimitive = stepped(stepping, advance);
+    const flat: number = humanFootPitch(stance[stepping].rotation);
     const pitchOf: ReturnType<typeof prepareRangeSteppingFootPitch> =
-      prepareRangeSteppingFootPitch(body, "left");
+      prepareRangeSteppingFootPitch(body, stepping);
     const range: ReturnType<typeof prepareRangeSteppingFoot> =
-      prepareRangeSteppingFoot(body, "left");
+      prepareRangeSteppingFoot(body, stepping);
     const planted: ReturnType<ReturnType<typeof prepareLiveHumanLegGoal>> =
-      prepareLiveHumanLegGoal(body, "right")(entry, stance.right, true);
+      prepareLiveHumanLegGoal(body, standing)(entry, stance[standing], true);
     const leadGoal: ReturnType<typeof prepareLiveHumanLegGoal> =
-      prepareLiveHumanLegGoal(body, "left");
+      prepareLiveHumanLegGoal(body, stepping);
     // The hips travel between the feet and sink until each bearing leg
     // reaches its foot: the bow stance's depth follows from the stride.
     primitives.push(
@@ -424,12 +366,18 @@ export function plan(
         shift: (t: number): IAutoMovieVector3 => ({
           x: 0,
           y: 0,
-          z: stride * (0.5 * into(t) + 0.1 * shift(t)),
+          z: stride * hips(t),
         }),
-        legs: (t: number) => ({
-          leftLeg: leadGoal(entry, advance(t), bearing(t)),
-          rightLeg: planted,
-        }),
+        legs: (t: number) => {
+          const led: ReturnType<typeof leadGoal> = leadGoal(
+            entry,
+            advance(t),
+            bearing(t),
+          );
+          return stepping === "left"
+            ? { leftLeg: led, rightLeg: planted }
+            : { leftLeg: planted, rightLeg: led };
+        },
       }),
       {
         ...stepper,
@@ -471,59 +419,197 @@ export function plan(
         },
       },
     );
-    const open: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
-    const upward: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
-    // As in the linked Tai Chi transfer, the ready palms stand forward of
-    // the chest. Starting each one on its shoulder's line gives its thumb
-    // room on the way in and back as the palms draw inward through the push.
-    const ready: IAutoMovieVector3 = { x: 0, y: below, z: near };
-    for (const side of ["left", "right"] as const) {
-      const lateral: number = side === "left" ? -inside : inside;
-      const shoulder: ReturnType<typeof prepareHumanPlacedJoint> =
-        prepareHumanPlacedJoint(body, `${side}UpperArm`);
-      const palm: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
-        AutoMovieEngineVector3.prepareLerp(ready, {
-          x: lateral,
-          y: below,
-          z: far,
-        });
-      primitives.push(
-        ...humanPlacedArm({
-          body,
-          side,
-          start: 0,
-          end: clock.end,
-          rest: rest(side),
-          weight: into,
-          span,
-          together: humanArmPlannedTogether(
-            context.handover,
-            true,
-            context.tempo,
-          ),
-          place: (
-            posture: IAutoMovieMotionHumanPosture,
-            t: number,
-          ): ReturnType<IAutoMovieMotionHumanPlaced.IArm["place"]> => {
-            const frame: ReturnType<typeof prepareHumanFrame> =
-              prepareHumanFrame({
-                origin: shoulder(posture),
-                yaw: posture.yaw,
-              });
-            return {
-              point: frame.point(palm(shift(t))),
-              facing: frame.direction(open),
-              forward: upward,
-            };
-          },
-          bend: "front",
-        }),
-      );
-    }
   }
-  return composeMotionHumanAction({
-    base: humanBaseStill(clock.end, entry, contacts),
-    clock,
-    primitives,
-  });
+  const composition: ReturnType<typeof composeMotionHumanAction> =
+    withContactWarnings(composeMotionHumanAction({
+      base: humanBaseStill(clock.end, entry, contacts),
+      clock,
+      primitives,
+    }), phrase);
+  if (!composition.success)
+    return {
+      ...composition,
+      value: composition.value === null ? null : { plan: { ...composition.value, variations: uses } },
+    };
+  const composed: IAutoMovieMotionHumanActionPlan = {
+    ...composition.value,
+    variations: uses,
+  };
+  const shoulder: ReturnType<typeof prepareMartialArtShoulderFrame> =
+    prepareMartialArtShoulderFrame(body, composed);
+  const ahead: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
+  const up: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
+  // The chamber stands outside both the shoulder's line and the flank, the
+  // chest's half breadth, by a forearm diameter, at waist height; the
+  // chambered fist lies palm up along the forearm (hikite).
+  const chamber: IAutoMovieVector3 = {
+    x: Math.max(
+      m.upperArmRadius + m.forearmRadius,
+      m.chestBreadth / 2 + 2 * m.forearmRadius - m.shoulderHalfWidth,
+    ),
+    y: m.waistHeight - m.shoulderHeight,
+    z:
+      HUMAN_TARGET_GRID_DISTANCES.close * (m.upperArm + m.forearm) +
+      m.forearmRadius / 2,
+  };
+  const chambered = (
+    side: AutoMovieHumanSide,
+    start: number,
+    end: number | undefined,
+  ): IMartialArtArmKey => {
+    const { frame } = shoulder(side, start);
+    return {
+      start,
+      ...(end === undefined ? {} : { end }),
+      transform: handEffectorFrame(
+        frame.point({
+          ...chamber,
+          x: side === "left" ? chamber.x : -chamber.x,
+        }),
+        up,
+        frame.direction(ahead),
+      ),
+      extended: false,
+    };
+  };
+  if (p.kind === "frontStance") {
+    // Both fists stay chambered at the hips through the stance.
+    const ready: number = clock.time("ready");
+    const relax: number = clock.time("relax");
+    return {
+      ...composition,
+      value: {
+        plan: composed,
+        arms: {
+          keys: {
+            left: [chambered("left", ready, relax)],
+            right: [chambered("right", ready, relax)],
+          },
+          shape: "fist",
+          elbow: "tucked",
+        },
+      },
+    };
+  }
+  if (p.kind === "chokuZuki") {
+    // The form's beats: from `ready` to `relax`, one punch's time each. Punch
+    // i extends over beat 2 i, stays over the next and draws back to the
+    // chamber over the one after, while the other hand's punch i + 1 extends;
+    // the right hand punches first.
+    const ready: number = clock.time("ready");
+    const beat: number = (clock.time("relax") - ready) / (2 * count + 1);
+    const at = (j: number): number => ready + j * beat;
+    // The aim's place in the root's frame: the chest's height and an arm's
+    // length ahead. The punching fist turns palm down there, the hand on the
+    // arm's line.
+    const aimAhead: IAutoMovieVector3 = {
+      x: 0,
+      y: prepareHumanTargetGridHeight(body)("chest") * m.stature,
+      z: m.upperArm + m.forearm,
+    };
+    const aimed = (
+      side: AutoMovieHumanSide,
+      start: number,
+      end: number,
+    ): IMartialArtArmKey => {
+      const { frame, posture } = shoulder(side, start);
+      const aim: IAutoMovieVector3 = frame.point(aimAhead, {
+        x: posture.root.x,
+        y: 0,
+        z: posture.root.z,
+      });
+      return {
+        start,
+        end,
+        transform: handEffectorFrame(
+          aim,
+          AutoMovieEngineVector3.scale(up, -1),
+          AutoMovieEngineVector3.subtract(aim, frame.point({ x: 0, y: 0, z: 0 })),
+        ),
+        extended: true,
+      };
+    };
+    const keys = (side: AutoMovieHumanSide): IMartialArtArmKey[] => {
+      const punches: number[] = [];
+      for (let i: number = side === "right" ? 0 : 1; i < count; i += 2)
+        punches.push(i);
+      const opening: number = punches.length === 0 ? 2 * count + 1 : 2 * punches[0]!;
+      const out: IMartialArtArmKey[] = [
+        chambered(side, at(0), opening === 0 ? undefined : at(opening)),
+      ];
+      for (const i of punches) {
+        const next: number = i + 2 < count ? 2 * (i + 2) : 2 * count + 1;
+        out.push(
+          aimed(side, at(2 * i + 1), at(2 * i + 2)),
+          chambered(
+            side,
+            at(2 * i + 3),
+            next === 2 * i + 3 ? undefined : at(next),
+          ),
+        );
+      }
+      return out;
+    };
+    return {
+      ...composition,
+      value: {
+        plan: composed,
+        arms: {
+          keys: { left: keys("left"), right: keys("right") },
+          shape: "fist",
+          elbow: "tucked",
+        },
+      },
+    };
+  }
+  if (p.kind === "taiChiPush") {
+    const arm: number = m.upperArm + m.forearm;
+    const near: number = TAI_CHI_READY_REACH * arm;
+    const far: number = HUMAN_TARGET_GRID_DISTANCES.far * arm;
+    const inside: number =
+      (1 - HUMAN_TARGET_GRID_LATERALS.inside) * m.shoulderHalfWidth;
+    const below: number = m.chestHeight - m.shoulderHeight;
+    // As in the linked Tai Chi transfer, the ready palms stand forward of
+    // the chest, open ahead with the fingers up. Starting each one on its
+    // shoulder's line gives its thumb room on the way in and back as the
+    // palms draw inward through the push.
+    const palm = (
+      side: AutoMovieHumanSide,
+      start: number,
+      end: number | undefined,
+      pushed: boolean,
+    ): IMartialArtArmKey => {
+      const { frame } = shoulder(side, start);
+      const lateral: number = side === "left" ? -inside : inside;
+      return {
+        start,
+        ...(end === undefined ? {} : { end }),
+        transform: handEffectorFrame(
+          frame.point(
+            pushed ? { x: lateral, y: below, z: far } : { x: 0, y: below, z: near },
+          ),
+          frame.direction(ahead),
+          up,
+        ),
+        extended: false,
+      };
+    };
+    const keys = (side: AutoMovieHumanSide): IMartialArtArmKey[] => [
+      palm(side, clock.time("ready"), clock.time("strokeStart"), false),
+      palm(side, clock.time("stroke"), undefined, true),
+      palm(side, clock.time("strokeEnd"), clock.time("relax"), false),
+    ];
+    return {
+      ...composition,
+      value: {
+        plan: composed,
+        arms: {
+          keys: { left: keys("left"), right: keys("right") },
+          shape: "flat",
+          elbow: "front",
+        },
+      },
+    };
+  }
+  return { ...composition, value: { plan: composed } };
 }

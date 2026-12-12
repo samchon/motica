@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { throwsError } from "@automovie/config";
-import type { IAutoMovieCheckLegality, IAutoMovieEvaluateSchedule, IAutoMovieIntent, IAutoMovieIntentTiming, IAutoMovieMeasureSchedule, IAutoMovieSchedule, IAutoMovieScheduleEntry, IAutoMovieScheduleLaws } from "@automovie/interface";
+import type { IAutoMovieCheckLegality, IAutoMovieEvaluateSchedule, IAutoMovieIntent, IAutoMovieMeasureSchedule, IAutoMovieSchedule, IAutoMovieScheduleEntry, IAutoMovieScheduleLaws } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { AutoMovieEngineComposition } from "./AutoMovieEngineComposition";
 import { AutoMovieEngineSchedule } from "./AutoMovieEngineSchedule";
-import { AutoMovieEngineScheduleError } from "./AutoMovieEngineScheduleError";
 
 describe("AutoMovieEngineSchedule.prepareAdvanceGrid", (): void => {
   /**
@@ -41,13 +39,19 @@ describe("AutoMovieEngineSchedule.prepareAdvanceGrid", (): void => {
       10,
       () => -1,
     );
-    assert.deepEqual(advance(0, 5), 5, "first uncertified");
-    assert.deepEqual(advance(0, 100), 11, "all certified");
-    assert.deepEqual(advance(0, 0), 1, "no margin");
-    assert.deepEqual(advance(10, 5), 11, "at the end");
-    assert.deepEqual(withoutBound(3, 5), 4, "no bound");
-    assert.deepEqual(advance(4, 2.5), 7, "from the middle");
-    assert.ok(throwsError(() => negativeBound(0, 5)), "negative");
+    assert.deepEqual(advance(0, 5), { success: true, value: 5 }, "first uncertified");
+    assert.deepEqual(advance(0, 100), { success: true, value: 11 }, "all certified");
+    assert.deepEqual(advance(0, 0), { success: true, value: 1 }, "no margin");
+    assert.deepEqual(advance(10, 5), { success: true, value: 11 }, "at the end");
+    assert.deepEqual(withoutBound(3, 5), { success: true, value: 4 }, "no bound");
+    assert.deepEqual(advance(4, 2.5), { success: true, value: 7 }, "from the middle");
+    const refused: ReturnType<typeof negativeBound> = negativeBound(0, 5);
+    assert.ok(!refused.success);
+    assert.equal(refused.value, 1, "a refused bound still leaves the next index uncertified");
+    assert.deepEqual(refused.errors.map(({ kind, path, value }) => [kind, path, value]), [
+      ["range", "travel", -1],
+    ]);
+    assert.match(refused.errors[0]!.reason, /negative/);
   });
 });
 
@@ -271,7 +275,7 @@ describe("AutoMovieEngineSchedule.measure", (): void => {
         e.intent.capability === "kick",
       displacement: (
         e: IAutoMovieScheduleEntry,
-      ): { lateral: number; linear: number } =>
+      ): IAutoMovieMeasureSchedule.IDisplacement =>
         e.intent.capability === "dodge"
           ? { lateral: 0.25, linear: 0.25 }
           : e.intent.capability === "walk"
@@ -279,7 +283,7 @@ describe("AutoMovieEngineSchedule.measure", (): void => {
             : { lateral: 0, linear: 0 },
       idle: (e: IAutoMovieScheduleEntry): boolean =>
         e.intent.capability === "watch",
-      presence: (subject: string): { start: number; end: number } =>
+      presence: (subject: string): IAutoMovieMeasureSchedule.IPresence =>
         subject === "b" ? { start: 0, end: 10 } : { start: 0, end: 30 },
       cameraMoves: (e: IAutoMovieScheduleEntry): boolean =>
         e.intent.capability === "move",
@@ -337,8 +341,8 @@ describe("AutoMovieEngineSchedule played cues", (): void => {
       anchor: string,
       index: number,
       until?: IAutoMovieIntent["until"],
-    ): IAutoMovieSchedule {
-      return AutoMovieEngineSchedule.resolve(
+    ): AutoMovieEngineSchedule.PlacementResult {
+      return AutoMovieEngineSchedule.resolveResult(
         AutoMovieEngineComposition.sequence(
           { ...source, ...(until === undefined ? {} : { until }) },
           AutoMovieEngineComposition.at(anchor, response, 0, {
@@ -347,52 +351,55 @@ describe("AutoMovieEngineSchedule played cues", (): void => {
           }),
         ),
         {
-          timing: (intent: IAutoMovieIntent): IAutoMovieIntentTiming =>
-            intent.capability === "sit"
-              ? {
-                  duration: 2,
-                  events: [
-                    { name: "contact", time: 0.5 },
-                    { name: "contact", time: 1.5 },
-                  ],
-                }
-              : { duration: 1 },
+          timing: (intent: IAutoMovieIntent): ReturnType<IAutoMovieScheduleLaws["timing"]> =>
+            ({
+              success: true,
+              value:
+                intent.capability === "sit"
+                  ? {
+                      duration: 2,
+                      events: [
+                        { name: "contact", time: 0.5 },
+                        { name: "contact", time: 1.5 },
+                      ],
+                    }
+                  : { duration: 1 },
+            }),
           cues: { "intended-seat": [{ name: "contact", time: 0.5 }] },
         },
       );
     }
 
-    const full: IAutoMovieSchedule = resolve("seat", 1);
-    assert.deepEqual(full.entries[1]!.start, 1.5, "second played contact");
-    const exact: IAutoMovieSchedule = resolve("seat", 0, {
+    const full = resolve("seat", 1);
+    assert.ok(full.success);
+    assert.deepEqual(full.value.entries[1]!.start, 1.5, "second played contact");
+    const exact = resolve("seat", 0, {
       type: "event",
       event: "contact",
     });
-    assert.deepEqual(exact.entries[1]!.start, 0.5, "contact at the exact cut");
-    assert.deepEqual(exact.entries[0]!.events, [
+    assert.ok(exact.success);
+    assert.deepEqual(exact.value.entries[1]!.start, 0.5, "contact at the exact cut");
+    assert.deepEqual(exact.value.entries[0]!.events, [
         { name: "contact", time: 0.5 },
         { name: "contact", time: 1.5 },
       ], "stored timing stays planned");
 
-    let absent: boolean = false;
-    try {
-      resolve("seat", 0, { type: "share", ratio: 0.125 });
-    } catch (error: unknown) {
-      absent =
-        error instanceof AutoMovieEngineScheduleError &&
-        error.code === "event" &&
-        error.of === "seat" &&
-        !error.alternatives.includes("contact");
-    }
-    assert.ok(absent, "cut abandons the planned contact");
+    const absent = resolve("seat", 0, { type: "share", ratio: 0.125 });
+    assert.ok(!absent.success, "cut abandons the planned contact");
+    const error = absent.errors[0]!;
+    assert.equal(Object.getPrototypeOf(error), Object.prototype);
+    assert.ok(error.domain === "schedule" && error.kind === "event" &&
+      error.of === "seat" &&
+      !error.alternatives.includes("contact"));
 
-    assert.throws(() =>
-      resolve("seat", 1, { type: "event", event: "contact" }), "abandoned later occurrence has no index");
-    const authored: IAutoMovieSchedule = resolve("intended-seat", 0, {
+    const later = resolve("seat", 1, { type: "event", event: "contact" });
+    assert.ok(!later.success, "abandoned later occurrence has no index");
+    const authored = resolve("intended-seat", 0, {
       type: "share",
       ratio: 0.125,
     });
-    assert.deepEqual(authored.entries[1]!.start, 0.5, "authored cue track is still usable");
+    assert.ok(authored.success);
+    assert.deepEqual(authored.value.entries[1]!.start, 0.5, "authored cue track is still usable");
   });
 });
 
@@ -404,8 +411,8 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
    *
    * Scenarios:
    *
-   * 1. A part aligned to a 2 s kick anchored "k" with `index` 1 and no event throws
-   *    an `AutoMovieEngineScheduleError` of code `index` whose value is 1 and
+   * 1. A part aligned to a 2 s kick anchored "k" with `index` 1 and no event
+   *    returns a diagnostic of code `index` whose value is 1 and
    *    whose `of` is "k".
    * 2. The same part aligned with the event `impact` and `index` 0 starts at the
    *    kick's impact, 1.0 s.
@@ -418,16 +425,20 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
    */
   test("A part aligned to an anchor by an occurrence index counts that occurrence of an event, so an index with no event is refused rather than read as the anchor's contact", (): void => {
     const laws: IAutoMovieScheduleLaws = {
-      timing: (intent: IAutoMovieIntent): IAutoMovieIntentTiming =>
-        intent.capability === "kick"
-          ? {
-              duration: 2,
-              contact: "impact",
-              events: [{ name: "impact", time: 1 }],
-            }
-          : { duration: 1 },
+      timing: (intent: IAutoMovieIntent): ReturnType<IAutoMovieScheduleLaws["timing"]> =>
+        ({
+          success: true,
+          value:
+            intent.capability === "kick"
+              ? {
+                  duration: 2,
+                  contact: "impact",
+                  events: [{ name: "impact", time: 1 }],
+                }
+              : { duration: 1 },
+        }),
     };
-    const kick: IAutoMovieIntent & { anchor: string } = {
+    const kick: IAutoMovieIntent = {
       subject: "a",
       capability: "kick",
       anchor: "k",
@@ -435,25 +446,21 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
     const step: IAutoMovieIntent = { subject: "b", capability: "step" };
 
     // 1. An index with no event.
-    let caught: unknown = undefined;
-    try {
-      AutoMovieEngineSchedule.resolve(
-        AutoMovieEngineComposition.sequence(
-          kick,
-          AutoMovieEngineComposition.at("k", step, 0, { index: 1 }),
-        ),
-        laws,
-      );
-    } catch (error) {
-      caught = error;
-    }
-    assert.ok(caught instanceof AutoMovieEngineScheduleError &&
-        caught.code === "index" &&
-        caught.value === 1 &&
-        caught.of === "k", `an index with no event is refused on code index (${String(caught)})`);
+    const refused = AutoMovieEngineSchedule.resolveResult(
+      AutoMovieEngineComposition.sequence(
+        kick,
+        AutoMovieEngineComposition.at("k", step, 0, { index: 1 }),
+      ),
+      laws,
+    );
+    assert.ok(!refused.success);
+    const finding = refused.errors[0]!;
+    assert.ok(finding.domain === "schedule" && finding.kind === "index" &&
+        finding.value === 1 &&
+        finding.of === "k", "an index with no event is refused on code index");
 
     // 2. The same alignment naming its event.
-    const placed: IAutoMovieSchedule = AutoMovieEngineSchedule.resolve(
+    const placed = AutoMovieEngineSchedule.resolveResult(
       AutoMovieEngineComposition.parallel(
         kick,
         AutoMovieEngineComposition.at("k", step, 0, {
@@ -463,7 +470,8 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
       ),
       laws,
     );
-    const start: number | undefined = placed.entries.find(
+    assert.ok(placed.success);
+    const start: number | undefined = placed.value.entries.find(
       (e: IAutoMovieScheduleEntry): boolean => e.intent.subject === "b",
     )?.start;
     assert.ok(start !== undefined && Math.abs(start - 1) < 1e-12, `aligned to the impact the step starts at 1.0 s (${start})`);
@@ -476,18 +484,26 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
       { subject: "reader", capability: "read" },
       AutoMovieEngineComposition.sequence(kick, alignment),
     );
+    const demanded: AutoMovieEngineSchedule.PlacementError[] = [];
     const dependent: IAutoMovieScheduleLaws = {
       timing(intent, context) {
-        if (intent.subject === "reader") context.demand!("a");
-        return { duration: 2 };
+        if (intent.subject === "reader") {
+          const demand: ReturnType<NonNullable<typeof context.demand>> = context.demand!("a");
+          if (!demand.success) demanded.push(...demand.errors);
+        }
+        return { success: true, value: { duration: 2 } };
       },
       instants: () => [{ name: "beat", time: 1 }],
     };
     const diagnosis = AutoMovieEngineSchedule.resolveResult(group, dependent);
-    assert.ok(!diagnosis.success &&
-      diagnosis.type === "schedule" && diagnosis.error.code === "index" &&
-      diagnosis.site.placement === alignment && diagnosis.site.slot === 2 &&
-      diagnosis.site.start === 2 && diagnosis.site.ordinal === 3, "demand retains the failing alignment");
+    assert.ok(!diagnosis.success);
+    assert.equal(diagnosis.value?.end, 2);
+    assert.deepEqual(diagnosis.value?.entries.map(({ intent }) => intent), [kick]);
+    const placement = diagnosis.errors[0]!;
+    assert.deepEqual(demanded, [placement]);
+    assert.ok(placement.domain === "schedule" && placement.kind === "index" &&
+      placement.site.placement === alignment && placement.site.slot === 2 &&
+      placement.site.start === 2 && placement.site.ordinal === 3, "demand retains the failing alignment");
     const payload = new Error("track unavailable");
     const callback = AutoMovieEngineSchedule.resolveResult(group, {
       ...dependent,
@@ -495,10 +511,38 @@ describe("AutoMovieEngineSchedule.resolveResult index events", (): void => {
         throw payload;
       },
     });
-    assert.ok(!callback.success &&
-      callback.type === "callback" && callback.axis === "instants" &&
-      callback.error === payload && callback.site.placement === alignment &&
-      callback.site.slot === 2 && callback.site.start === 2 && callback.site.ordinal === 3, "demand retains the first callback refusal");
+    assert.ok(!callback.success);
+    assert.deepEqual(callback.value, diagnosis.value);
+    const failure = callback.errors[0]!;
+    assert.ok(failure.domain === "schedule" && failure.kind === "callback" && failure.axis === "instants" &&
+      failure.value === payload && failure.site.placement === alignment &&
+      failure.site.slot === 2 && failure.site.start === 2 && failure.site.ordinal === 3, "demand retains the first callback refusal");
+  });
+
+  test("a reentrant duplicate anchor leaves only the admitted entry", (): void => {
+    const first: IAutoMovieIntent = {
+      subject: "first",
+      capability: "place",
+      anchor: "shared",
+    };
+    const second: IAutoMovieIntent = {
+      subject: "second",
+      capability: "place",
+      anchor: "shared",
+    };
+    const result: AutoMovieEngineSchedule.PlacementResult =
+      AutoMovieEngineSchedule.resolveResult(
+        AutoMovieEngineComposition.parallel(first, second),
+        {
+          timing(intent, context): ReturnType<IAutoMovieScheduleLaws["timing"]> {
+            if (intent.subject === first.subject) context.demand?.(second.subject);
+            return { success: true, value: { duration: 1 } };
+          },
+        },
+      );
+    assert.ok(!result.success);
+    assert.equal(result.errors[0]?.kind, "duplicate");
+    assert.deepEqual(result.value?.entries.map(({ intent }) => intent), [second]);
   });
 });
 
@@ -529,21 +573,25 @@ describe("AutoMovieEngineSchedule realized anchors", (): void => {
       until: { type: "anchor-event", of: "carrier", event: "mark" },
     };
     const laws: IAutoMovieScheduleLaws = {
-      timing: (intent: IAutoMovieIntent): IAutoMovieIntentTiming =>
-        intent === lead
-          ? {
-              duration: 4,
-              contact: "contact",
-              events: [
-                { name: "mark", time: 1.25 },
-                { name: "contact", time: 2 },
-                { name: "mark", time: 3 },
-              ],
-            }
-          : { duration: 2 },
+      timing: (intent: IAutoMovieIntent): ReturnType<IAutoMovieScheduleLaws["timing"]> =>
+        ({
+          success: true,
+          value:
+            intent === lead
+              ? {
+                  duration: 4,
+                  contact: "contact",
+                  events: [
+                    { name: "mark", time: 1.25 },
+                    { name: "contact", time: 2 },
+                    { name: "mark", time: 3 },
+                  ],
+                }
+              : { duration: 2 },
+        }),
       realizedEnd: (entry) => (entry.intent === lead ? 1.25 : undefined),
     };
-    const schedule = AutoMovieEngineSchedule.resolve(
+    const placed = AutoMovieEngineSchedule.resolveResult(
       AutoMovieEngineComposition.parallel(
         lead,
         AutoMovieEngineComposition.at("carrier", follower, 0),
@@ -557,6 +605,8 @@ describe("AutoMovieEngineSchedule realized anchors", (): void => {
       ),
       laws,
     );
+    assert.ok(placed.success);
+    const schedule = placed.value;
     assert.equal(
       schedule.entries.find((entry) => entry.intent === follower)?.start,
       0,
@@ -581,24 +631,30 @@ describe("AutoMovieEngineSchedule realized anchors", (): void => {
     });
     const composition = AutoMovieEngineComposition.parallel(lead, alignment);
     const missing = AutoMovieEngineSchedule.resolveResult(composition, laws);
-    assert.ok(!missing.success && missing.type === "schedule");
-    assert.equal(missing.error.code, "index");
-    assert.equal(missing.site.ordinal, 1);
-    assert.equal(missing.site.placement, alignment);
+    assert.ok(!missing.success);
+    assert.equal(missing.value?.end, 4);
+    assert.deepEqual(missing.value?.entries.map(({ intent }) => intent), [lead]);
+    const placement = missing.errors[0]!;
+    assert.ok(placement.domain === "schedule" && placement.kind === "index");
+    assert.equal(placement.site.ordinal, 1);
+    assert.equal(placement.site.placement, alignment);
 
     const payload = new Error("The production could not read its closing second");
-    const failed = AutoMovieEngineSchedule.resolveResult(composition, {
+    const throwing: IAutoMovieScheduleLaws = {
       ...laws,
       realizedEnd: (): never => {
         throw payload;
       },
-    });
-    assert.ok(!failed.success && failed.type === "callback");
-    assert.equal(failed.axis, "realizedEnd");
-    assert.equal(failed.error, payload);
-    assert.equal(failed.site.placement, alignment);
-    assert.equal(failed.site.slot, 1);
-    assert.equal(failed.site.start, 0);
-    assert.equal(failed.site.ordinal, 1);
+    };
+    const failed = AutoMovieEngineSchedule.resolveResult(composition, throwing);
+    assert.ok(!failed.success);
+    const callback = failed.errors[0]!;
+    assert.ok(callback.domain === "schedule" && callback.kind === "callback");
+    assert.equal(callback.axis, "realizedEnd");
+    assert.equal(callback.value, payload);
+    assert.equal(callback.site.placement, alignment);
+    assert.equal(callback.site.slot, 1);
+    assert.equal(callback.site.start, 0);
+    assert.equal(callback.site.ordinal, 1);
   });
 });

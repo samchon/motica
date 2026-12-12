@@ -8,13 +8,15 @@ import type { AutoMovieArchetypeCannon } from "../../weapons/AutoMovieArchetypeC
 import { CANNON_UNITS } from "./CANNON_UNITS";
 import { createCannonArchetype } from "./createCannonArchetype";
 import { launchCannonArchetype } from "./launchCannonArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const INCH: number = 0.0254;
 const FOOT: number = 0.3048;
 
 test("launches the 6-pdr's 3.58 in shot from the muzzle along the bore at 1439 ft/s", (): void => {
-  const gun = createCannonArchetype({ kind: "fieldGun" }, 3);
-  const launch = launchCannonArchetype(gun);
+  const gun = requireArchetypeFixture(createCannonArchetype({ kind: "fieldGun" }, 3));
+  const launch = requireArchetypeFixture(launchCannonArchetype(gun));
   assert.ok(Math.abs(launch.speed - 1439 * FOOT) <= 1e-9);
   assert.ok(Math.abs(launch.calibre - 3.58 * INCH) <= 1e-12);
   assert.deepEqual(launch.origin, gun.affordance("muzzle").frame.translation);
@@ -23,18 +25,18 @@ test("launches the 6-pdr's 3.58 in shot from the muzzle along the bore at 1439 f
 });
 
 test("aims along the bore of the posed gun and leaves the gun at rest", (): void => {
-  const gun = createCannonArchetype({ kind: "fieldGun" }, 3);
-  const level = launchCannonArchetype(gun).direction;
-  const raised = launchCannonArchetype(gun, { elevation: 5 }).direction;
+  const gun = requireArchetypeFixture(createCannonArchetype({ kind: "fieldGun" }, 3));
+  const level = requireArchetypeFixture(launchCannonArchetype(gun)).direction;
+  const raised = requireArchetypeFixture(launchCannonArchetype(gun, { elevation: 5 })).direction;
   // Five degrees of elevation turns the bore by five degrees.
   const cosine: number = level.x * raised.x + level.y * raised.y + level.z * raised.z;
   assert.ok(Math.abs(Math.acos(Math.min(1, cosine)) - (5 * Math.PI) / 180) <= 1e-9);
-  assert.deepEqual(launchCannonArchetype(gun).direction, level);
+  assert.deepEqual(requireArchetypeFixture(launchCannonArchetype(gun)).direction, level);
 });
 
 test("refuses a gun that publishes no muzzle velocity", (): void => {
-  assert.throws(() => launchCannonArchetype(createCannonArchetype({ kind: "mortar" })), {
-    name: "AutoMovieArchetypeRefusal",
+  assertArchetypeRefused(launchCannonArchetype(requireArchetypeFixture(createCannonArchetype({ kind: "mortar" }))), {
+    domain: "archetype",
     archetype: "cannon",
     axis: "kind",
     feasible: { kind: "alternatives", values: ["fieldGun", "navalGun"] },
@@ -42,27 +44,27 @@ test("refuses a gun that publishes no muzzle velocity", (): void => {
 });
 
 test("launches at every elevation from 8 down to 12 up from the posed muzzle, rising by the elevation's sine", (): void => {
-  const gun = createCannonArchetype({ kind: "fieldGun" }, 1);
+  const gun = requireArchetypeFixture(createCannonArchetype({ kind: "fieldGun" }, 1));
   for (const elevation of [-8, 0, 5, 12]) {
-    const shot = launchCannonArchetype(gun, { elevation });
-    const muzzle = gun.articulate({ elevation }).affordance("muzzle").frame.translation;
+    const shot = requireArchetypeFixture(launchCannonArchetype(gun, { elevation }));
+    const muzzle = requireArchetypeFixture(gun.articulate({ elevation })).affordance("muzzle").frame.translation;
     assert.ok(Math.hypot(shot.origin.x - muzzle.x, shot.origin.y - muzzle.y, shot.origin.z - muzzle.z) <= 1e-9, `${elevation} origin`);
     assert.ok(Math.abs(shot.direction.y - Math.sin((elevation * Math.PI) / 180)) <= 1e-9, `${elevation} direction`);
   }
 });
 
 test("returns a fresh origin, so mutating one launch leaves the gun and later launches unchanged", (): void => {
-  const gun = createCannonArchetype({ kind: "fieldGun" }, 1);
+  const gun = requireArchetypeFixture(createCannonArchetype({ kind: "fieldGun" }, 1));
   const original = { ...gun.affordance("muzzle").frame.translation };
-  launchCannonArchetype(gun).origin.x += 1;
+  requireArchetypeFixture(launchCannonArchetype(gun)).origin.x += 1;
   assert.deepEqual(gun.affordance("muzzle").frame.translation, original);
-  assert.deepEqual(launchCannonArchetype(gun).origin, original);
+  assert.deepEqual(requireArchetypeFixture(launchCannonArchetype(gun)).origin, original);
 });
 
 test("launches a naval gun's authored shot gauge inside its bore, never the bore itself", (): void => {
   // Griffiths' 32-pounder: 6.14 and 6.20 in shot gauges in a 6.41 in bore.
   for (const diameter of [6.14, 6.2]) {
-    const shot = launchCannonArchetype(createCannonArchetype({ kind: "navalGun", ball: diameter * INCH }));
+    const shot = requireArchetypeFixture(launchCannonArchetype(requireArchetypeFixture(createCannonArchetype({ kind: "navalGun", ball: diameter * INCH }))));
     assert.ok(Math.abs(shot.calibre - diameter * INCH) <= 1e-12, `${diameter} in`);
     assert.ok(shot.calibre < 6.41 * INCH, `${diameter} in inside the bore`);
   }
@@ -85,12 +87,12 @@ test("refuses an unknown or nonpositive shot, a nonpositive speed and a bore wit
       .build(1);
   }
   for (const ball of [undefined, 0, -1])
-    assert.throws((): unknown => launchCannonArchetype(metadata(ball)), { name: "AutoMovieArchetypeRefusal", axis: "ball" }, `ball ${ball}`);
+    assertArchetypeRefused(launchCannonArchetype(metadata(ball)), { domain: "archetype", axis: "ball" }, `ball ${ball}`);
   for (const speed of [0, -1])
-    assert.throws((): unknown => launchCannonArchetype(metadata(1, speed)), { name: "AutoMovieArchetypeRefusal", axis: "muzzleVelocity" }, `speed ${speed}`);
+    assertArchetypeRefused(launchCannonArchetype(metadata(1, speed)), { domain: "archetype", axis: "muzzleVelocity" }, `speed ${speed}`);
   for (const bore of [0, -1, 1, 0.5])
-    assert.throws((): unknown => launchCannonArchetype(metadata(1, 1, bore)), { name: "AutoMovieArchetypeRefusal", axis: "bore" }, `bore ${bore}`);
-  const authored = launchCannonArchetype(metadata(1));
+    assertArchetypeRefused(launchCannonArchetype(metadata(1, 1, bore)), { domain: "archetype", axis: "bore" }, `bore ${bore}`);
+  const authored = requireArchetypeFixture(launchCannonArchetype(metadata(1)));
   assert.equal(authored.calibre, 1);
   assert.equal(authored.speed, 1);
 });

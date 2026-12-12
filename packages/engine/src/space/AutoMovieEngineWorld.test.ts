@@ -130,6 +130,12 @@ test("world heightfield construction bakes a callback into a complete lattice", 
     true,
     "the first overflowed result refuses at its cell and stops traversal",
   );
+
+  const refusedLattice: ReturnType<typeof AutoMovieEngineWorld.prepareHeightfield> =
+    AutoMovieEngineWorld.prepareHeightfield({ ...input, rows: 1, spacing: { x: 0, z: 1 } });
+  assert.equal(refusedLattice.success, false);
+  assert.equal(refusedLattice.value, null);
+  assert.deepEqual(refusedLattice.errors.map(({ path }) => path), ["$input.spacing.x", "$input.rows"]);
 });
 
 describe("AutoMovieEngineWorld.assertPlacements", (): void => {

@@ -77,6 +77,9 @@ describe("prepareLeggedFittedArticulation", () => {
     const { props } = limb((t: number): number => 60 * t, [0, 1], 0.5);
     const fitted = prepareLeggedFittedArticulation(props);
     assert.ok(!fitted.success);
-    assert.match(fitted.reason, /misses its goal by 0\.5 m at 0 s/);
+    assert.equal(fitted.value, null);
+    assert.match(fitted.errors[0]!.reason, /misses its goal by 0\.5 m at 0 s/);
+    assert.equal(fitted.errors[0]!.location?.filmTime, 0);
+    assert.equal(fitted.errors[0]!.value, 0.5);
   });
 });

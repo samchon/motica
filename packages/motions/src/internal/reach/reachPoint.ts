@@ -8,20 +8,22 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedAim,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanReach,
   IAutoMoviePose,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanNaturalBend } from "../body-kinematics/prepareHumanNaturalBend";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
@@ -29,12 +31,14 @@ import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
 import { prepareHumanAimTrack } from "../prepared-tracks/prepareHumanAimTrack";
 import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrack";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import { measureHumanReachMargin as marginReach } from "../reach-placement/measureHumanReachMargin";
 import { readHumanDefaultNumber as numeric } from "../reach-placement/readHumanDefaultNumber";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { prepareHumanFrameLocal } from "../reference-frames/prepareHumanFrameLocal";
 import { straight } from "./straight";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Point at a target: the arm raised so the index finger's line passes through
@@ -43,20 +47,21 @@ import { straight } from "./straight";
 export function reachPoint<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IPoint<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const time: number = props.phases.time(props.times.point);
   const relax: number | undefined =
     props.times.relax === undefined
       ? undefined
       : props.phases.time(props.times.relax);
   if (relax !== undefined && relax <= time)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
+      performer: context.subject,
       kind: "parameter",
       axis: "times",
       value: { point: props.times.point, relax: props.times.relax },
       reason: `the arm relaxes at ${relax} s, not after it points at ${time} s`,
       fix: "name a relax instant after the point instant",
-    });
+    }, context.offset + time);
   const side: AutoMovieHumanSide = props.side;
   const left: boolean = side === "left";
   const pose: IAutoMoviePose = context.entry.pose;
@@ -72,10 +77,10 @@ export function reachPoint<Instant extends string>(
         ? AutoMovieEngineBoneIndex.leftUpperArm
         : AutoMovieEngineBoneIndex.rightUpperArm
     ]!.worldPosition;
-  const target: IAutoMovieVector3 = prepareHumanFrame(
-    context,
-    props.target,
-  )().at(time).position;
+  const placed: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, props.target)().at(time);
+  if (!placed.success) return placed;
+  const target: IAutoMovieVector3 = placed.value.position;
   const floor: { origin: IAutoMovieVector3; yaw: number } = {
     origin: posture.root,
     yaw: posture.yaw,
@@ -83,13 +88,14 @@ export function reachPoint<Instant extends string>(
   const local: ReturnType<typeof prepareHumanFrameLocal> =
     prepareHumanFrameLocal(floor);
   if (local(target).z < local(shoulder).z)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
+      performer: context.subject,
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the target lies behind the ${side} shoulder's frontal plane, where the arm cannot aim`,
       fix: "turn the body toward the target first",
-    });
+    }, context.offset + time, target), placed);
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
     AutoMovieEngineVector3.subtract(target, shoulder),
   );
@@ -111,13 +117,14 @@ export function reachPoint<Instant extends string>(
     side,
   )(wrist);
   if (bend === null)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
+      performer: context.subject,
       kind: "reach",
       axis: "target",
       value: target,
       reason: `the target lies on the line from the head through the ${side} shoulder, where the elbow has no natural pole`,
       fix: "turn the body toward the target first",
-    });
+    }, context.offset + time, target), placed);
   const entry: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[hand]]!;
   const rest: IHumanLimbKey["goal"] = {
     point: entry.worldPosition,
@@ -179,8 +186,7 @@ export function reachPoint<Instant extends string>(
   );
   const input: string = left ? "reach.point.left" : "reach.point.right";
   const knuckle: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[finger]]!;
-  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
-    prepareHumanLimbTrack({
+  const tracked: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       start: rise,
       end,
       body: context.body,
@@ -188,25 +194,9 @@ export function reachPoint<Instant extends string>(
       keys,
       command: "AutoMovieMotionHumanReach.point",
       ...(context.work === undefined ? {} : { work: context.work }),
-    }),
-    ...Object.entries(HumanHandShape(side, "point")).map(
-      ([bone, angles]): IAutoMovieMotionHumanPreparedTrack =>
-        prepareHumanJointTrack({
-          start: rise,
-          end,
-          weight,
-          bone: bone as AutoMovieHumanoidBone,
-          angles: [
-            {
-              type: "stop",
-              time,
-              value: { x: angles![0], y: angles![1], z: angles![2] },
-            },
-          ],
-          blend: "replace",
-        }),
-    ),
-    // Aim the posed phalanx after the hand shape places its joints.
+  });
+  if (!tracked.success) return withContactWarnings(tracked, placed);
+  const aim: IAutoMovieResult<IAutoMovieMotionHumanPreparedAim, IAutoMovieMotionError, null> =
     prepareHumanAimTrack({
       start: rise,
       end,
@@ -228,9 +218,31 @@ export function reachPoint<Instant extends string>(
           ),
         ),
       ),
-    }),
+    }, context);
+  if (!aim.success) return withContactWarnings(aim, placed, tracked);
+  const tracks: IAutoMovieMotionHumanPreparedTrack[] = [
+    tracked.value,
+    ...Object.entries(HumanHandShape(side, "point")).map(
+      ([bone, angles]): IAutoMovieMotionHumanPreparedTrack =>
+        prepareHumanJointTrack({
+          start: rise,
+          end,
+          weight,
+          bone: bone as AutoMovieHumanoidBone,
+          angles: [
+            {
+              type: "stop",
+              time,
+              value: { x: angles![0], y: angles![1], z: angles![2] },
+            },
+          ],
+          blend: "replace",
+        }),
+    ),
+    // Aim the posed phalanx after the hand shape places its joints.
+    aim.value,
   ];
-  return prepareHumanPart({
+  return withContactWarnings({ ...aim, value: prepareHumanPart({
     tracks,
     inputs: [{ name: input, target: props.target }],
     events: [
@@ -240,5 +252,5 @@ export function reachPoint<Instant extends string>(
         : [{ name: "relax", time: relax }]),
     ],
     defaults: [margin.use],
-  });
+  }) }, placed, tracked);
 }

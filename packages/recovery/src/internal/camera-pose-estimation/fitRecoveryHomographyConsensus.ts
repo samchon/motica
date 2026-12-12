@@ -1,8 +1,11 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraPairInput,
   IAutoMovieRecoveryCameraResidualsScore,
   IAutoMovieRecoveryHomographyConsensusFitting,
   IAutoMovieRecoveryHomographyFitting,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -31,8 +34,8 @@ export function fitRecoveryHomographyConsensus(
   second: readonly (readonly [number, number])[],
   policy: IAutoMovieRecoveryCameraPairInput["policy"],
   budget: IAutoMovieRecoveryCameraPairInput["budget"],
-  checkpoint: (completed: number, total: number) => void,
-): IAutoMovieRecoveryHomographyConsensusFitting.IResult {
+  checkpoint: (completed: number, total: number) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
+): IAutoMovieResult<IAutoMovieRecoveryHomographyConsensusFitting.IResult, IAutoMovieRecoveryError.IInterruption, null> {
   if (first.length !== second.length || first.length < 4)
     throw new Error(
       "camera-homography: four or more final epipolar inliers required",
@@ -60,7 +63,8 @@ export function fitRecoveryHomographyConsensus(
     (trials < budget.minimumRansacTrials || trials < required) &&
     score.indices.length < forbiddenSupport
   ) {
-    checkpoint(trials, budget.maxRansacTrials);
+    const polled: ReturnType<typeof checkpoint> = checkpoint(trials, budget.maxRansacTrials);
+    if (polled?.success === false) return polled;
     // ASCII HOMO separates the planar stream from the epipolar proposal domain.
     const sample: number[] = sampleRecoveryCameraIndices(
       first.length,
@@ -73,12 +77,17 @@ export function fitRecoveryHomographyConsensus(
     let candidate: IAutoMovieRecoveryHomographyFitting.IResult;
     let candidateScore: IAutoMovieRecoveryCameraResidualsScore.IResult;
     try {
-      candidate = fitRecoveryHomography(
+      const fitted: ReturnType<typeof fitRecoveryHomography> = fitRecoveryHomography(
         sample.map((at: number): readonly [number, number] => first[at]!),
         sample.map((at: number): readonly [number, number] => second[at]!),
         policy.minimumDesignSingularRatio,
         budget.maxSingularSweeps,
       );
+      if (!fitted.success) {
+        numericalRefusals++;
+        continue;
+      }
+      candidate = fitted.value;
       candidateScore = scoreRecoveryCameraResiduals(
         measureRecoveryHomographyErrors(candidate, first, second),
         policy.maximumHomographyTransferPx,
@@ -100,7 +109,7 @@ export function fitRecoveryHomographyConsensus(
       refit++
     ) {
       try {
-        const refined: typeof candidate = fitRecoveryHomography(
+        const fitted: ReturnType<typeof fitRecoveryHomography> = fitRecoveryHomography(
           candidateScore.indices.map(
             (at: number): readonly [number, number] => first[at]!,
           ),
@@ -110,6 +119,11 @@ export function fitRecoveryHomographyConsensus(
           policy.minimumDesignSingularRatio,
           budget.maxSingularSweeps,
         );
+        if (!fitted.success) {
+          refitRefusals++;
+          break;
+        }
+        const refined: typeof candidate = fitted.value;
         const next: typeof candidateScore = scoreRecoveryCameraResiduals(
           measureRecoveryHomographyErrors(refined, first, second),
           policy.maximumHomographyTransferPx,
@@ -139,8 +153,9 @@ export function fitRecoveryHomographyConsensus(
     model = candidate;
     score = candidateScore;
   }
-  checkpoint(trials, budget.maxRansacTrials);
-  return {
+  const polled: ReturnType<typeof checkpoint> = checkpoint(trials, budget.maxRansacTrials);
+  if (polled?.success === false) return polled;
+  const value: IAutoMovieRecoveryHomographyConsensusFitting.IResult = {
     model,
     score,
     population: first.length,
@@ -153,4 +168,5 @@ export function fitRecoveryHomographyConsensus(
     numericalRefusals,
     refitRefusals,
   };
+  return { success: true, value };
 }

@@ -7,6 +7,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { assertArchetypeSurfaces } from "../test/archetypes/assertArchetypeSurfaces";
 import { HAND_TOOL_DRAW_TINES } from "./HAND_TOOL_DRAW_TINES";
 import { createForkArchetype } from "./createForkArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -27,7 +28,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("ends the tines at the drawn length, the handle running up to their root", (): void => {
   for (const seed of [0, 1, 2]) {
-    const fork = createForkArchetype({}, seed);
+    const fork = requireArchetypeFixture(createForkArchetype({}, seed));
     const length: number = figure(fork.dimensions, "length");
     const tines = archetypeExtent(fork, "y", ["tines"]);
     close(tines.high, length, `tip ${seed}`);
@@ -39,7 +40,7 @@ test("ends the tines at the drawn length, the handle running up to their root", 
 });
 
 test("points the working face out along the tines from their tips", (): void => {
-  const fork = createForkArchetype({}, 1);
+  const fork = requireArchetypeFixture(createForkArchetype({}, 1));
   const face: IAutoMovieAffordance = fork.affordance("face");
   near(face.frame.translation, { x: 0, y: figure(fork.dimensions, "length"), z: 0 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 1, z: 0 });
@@ -49,5 +50,5 @@ test("points the working face out along the tines from their tips", (): void => 
 
 test("makes the fork of steel resting at steel's pair on concrete", (): void => {
   // Steel on concrete: 0.52 static, 0.46 kinetic.
-  assertArchetypeSurfaces(createForkArchetype({}, 1), { handle: "steel", tines: "steel" }, [0.52, 0.46]);
+  assertArchetypeSurfaces(requireArchetypeFixture(createForkArchetype({}, 1)), { handle: "steel", tines: "steel" }, [0.52, 0.46]);
 });

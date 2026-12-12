@@ -25,7 +25,7 @@ export namespace IAutoMovieHumanArmSources {
      * Return fresh assembly metadata referring to the retained arm definition
      * and original joints; the assembly supplies the trunk fold separately.
      */
-    arm(): Omit<IAutoMovieHumanBodyLane.ISide["arm"], "trunk">;
+    arm(): Omit<IAutoMovieHumanBodyLane.ISideArm, "trunk">;
 
     /** Existing digit names without authoring their geometry. */
     digitNames: readonly string[];

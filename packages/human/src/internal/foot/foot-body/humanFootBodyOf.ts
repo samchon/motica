@@ -9,6 +9,7 @@ import type {
   IAutoMovieHumanLimbFrame,
   IAutoMovieLoftContract,
   IAutoMovieLoftSectionFrame,
+  IAutoMovieGeometryError,
   IAutoMovieResult,
 } from "@automovie/interface";
 
@@ -22,6 +23,8 @@ import { humanFootSectionJetsPrepareJets } from "../foot-section-jets/humanFootS
 import { humanFootSectorsJoin } from "../foot-sectors/humanFootSectorsJoin";
 import { humanFootSectorsPiece } from "../foot-sectors/humanFootSectorsPiece";
 import { HUMAN_FOOT_BODY_ORDER } from "./HUMAN_FOOT_BODY_ORDER";
+import { humanResultReason } from "../../result/humanResultReason";
+import { humanResultFailure } from "../../result/humanResultFailure";
 
 /** A foot's body. */
 export function humanFootBodyOf(
@@ -50,7 +53,7 @@ export function humanFootBodyOf(
   function attempt(
     station: number,
     force: boolean,
-  ): IAutoMovieResult<IAutoMovieHumanFootBody.ISection> {
+  ): IAutoMovieResult<IAutoMovieHumanFootBody.ISection, IAutoMovieGeometryError, null> {
     const frame: IAutoMovieLoftSectionFrame = humanFootFanPlane(line, station);
     function local(p: AutoMovieVector3Tuple): Vec2 {
       const r: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
@@ -95,16 +98,14 @@ export function humanFootBodyOf(
       Em[1] < M[1] &&
       M[1] < C[1];
     if (!ordered && !force)
-      return {
-        success: false,
-        reason:
-          `guide points out of order at station ${station.toFixed(3)}: ` +
-          [C, X, El, Em, M]
-            .map(
-              (q: Vec2): string => `(${q[0].toFixed(1)}, ${q[1].toFixed(1)})`,
-            )
-            .join(" "),
-      };
+      return humanResultFailure(
+        `guide points out of order at station ${station.toFixed(3)}: ` +
+        [C, X, El, Em, M]
+          .map((q: Vec2): string => `(${q[0].toFixed(1)}, ${q[1].toFixed(1)})`)
+          .join(" "),
+        "$input.guides", { station, points: [C, X, El, Em, M] },
+        "noncrossing heel guide points in section order", "construction",
+      );
 
     // The guides' jets: what both arcs meeting at each point copy.
     const jets: IAutoMovieHumanFootSectionJets.IJets =
@@ -157,7 +158,7 @@ export function humanFootBodyOf(
   // nearest station, searched outward, whose points stand in order; with
   // none, the pieces are drawn on the points as they stand.
   function section(station: number): IAutoMovieHumanFootBody.ISection {
-    const own: IAutoMovieResult<IAutoMovieHumanFootBody.ISection> = attempt(
+    const own: IAutoMovieResult<IAutoMovieHumanFootBody.ISection, IAutoMovieGeometryError, null> = attempt(
       station,
       false,
     );
@@ -166,26 +167,26 @@ export function humanFootBodyOf(
     for (let k: number = 1; k <= SEARCH_STEPS; k++)
       for (const s of [station - k * step, station + k * step]) {
         if (s < 0 || s > line.end) continue;
-        const near: IAutoMovieResult<IAutoMovieHumanFootBody.ISection> = attempt(
+        const near: IAutoMovieResult<IAutoMovieHumanFootBody.ISection, IAutoMovieGeometryError, null> = attempt(
           s,
           false,
         );
         if (near.success) {
           record(
             "the five guide points stand in the section's order",
-            `${own.reason}; read at station ${s.toFixed(3)}`,
+            `${humanResultReason(own)}; read at station ${s.toFixed(3)}`,
           );
           return near.value;
         }
       }
     record(
       "the five guide points stand in the section's order",
-      `${own.reason}; no station in order`,
+      `${humanResultReason(own)}; no station in order`,
     );
     // A forced attempt draws the pieces on the points as they stand.
-    const forced: IAutoMovieResult<IAutoMovieHumanFootBody.ISection> =
+    const forced: IAutoMovieResult<IAutoMovieHumanFootBody.ISection, IAutoMovieGeometryError, null> =
       attempt(station, true);
-    if (!forced.success) throw new Error(forced.reason);
+    if (!forced.success) throw new Error(humanResultReason(forced));
     return forced.value;
   }
   const stations: number[] = [

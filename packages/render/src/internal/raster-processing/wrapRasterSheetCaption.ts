@@ -4,6 +4,9 @@ import { readRasterSheetScale } from "./readRasterSheetScale";
  * The lines a caption takes under a sheet cell of the given size: its words in
  * order, as many to a line as the stamp fits in the cell's width, a word longer
  * than a line broken across lines.
+ *
+ * The raster font draws camera-option separators as blanks, so they also
+ * separate words during wrapping.
  */
 export function wrapRasterSheetCaption(
   caption: string,
@@ -18,7 +21,7 @@ export function wrapRasterSheetCaption(
   const lines: string[] = [];
   let line: string = "";
   for (const word of caption
-    .split(" ")
+    .split(/[ @=]+/u)
     .filter((part: string): boolean => part !== "")) {
     for (let rest: string = word; rest !== ""; ) {
       const joined: string = line === "" ? rest : `${line} ${rest}`;

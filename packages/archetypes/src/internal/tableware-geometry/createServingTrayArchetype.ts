@@ -9,7 +9,7 @@ import { servingTrayTrayConstruction } from "./servingTrayTrayConstruction";
 export function createServingTrayArchetype(
   params: AutoMovieArchetypeServingTray.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeServingTray.Affordance,
   AutoMovieArchetypeServingTray.Dimension
 > {

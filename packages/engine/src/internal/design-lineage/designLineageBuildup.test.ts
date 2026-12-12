@@ -64,7 +64,9 @@ describe("design lineage buildup", (): void => {
       };
 
       for (const [phase, parts] of Object.entries(expected)) {
-        const shown: string[] = resolveBuildup(buildup, phase)
+        const resolved: ReturnType<typeof resolveBuildup> = resolveBuildup(buildup, phase);
+        assert.ok(resolved.success, JSON.stringify(resolved));
+        const shown: string[] = resolved.value
           .present.map((part: IAutoMovieBuildup.IPart): string => part.pattern)
           .sort();
         assert.deepEqual(shown, parts, `${phase} film`);

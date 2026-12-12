@@ -1,6 +1,3 @@
-/*
- * Types shared between the pixel audit's admission and its mask rendering.
- */
 /**
  * Native sample rectangle of the delivery raster, origin at the bottom left.
  */

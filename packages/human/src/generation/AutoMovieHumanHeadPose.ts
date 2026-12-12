@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSex,
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadInputs,
   IAutoMovieHumanHeadPlacement,
   IAutoMovieHumanNeckSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadPoseCreate } from "../internal/head/head-pose/humanHeadPoseCreate";
@@ -27,7 +29,7 @@ export namespace AutoMovieHumanHeadPose {
     inputs: IAutoMovieHumanHeadInputs,
     sex: AutoMovieHumanSex,
     source: IAutoMovieHumanNeckSource.IOutput,
-  ): IAutoMovieHumanHeadPlacement.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadPlacement.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadPoseCreate(inputs, sex, source);
   }
 }

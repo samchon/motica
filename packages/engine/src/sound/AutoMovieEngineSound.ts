@@ -2,10 +2,8 @@ import {
   IAutoMovieProductionAcousticResponse,
   IAutoMovieProductionFrameRate,
   IAutoMovieProductionSoundEvent,
-  IAutoMovieProductionSoundPlan,
   type IAutoMovieApplyInteriorAcousticResponse,
   type IAutoMovieDeriveInteriorAcousticResponse,
-  type IAutoMovieDeriveProductionSoundPlan,
   type IAutoMovieDeriveSoundPropagation,
   type IAutoMovieDialogueExpressionLayers,
   type IAutoMovieDialogueMouth,
@@ -14,8 +12,10 @@ import {
   type IAutoMovieHumanVisemeWeights,
   type IAutoMovieJoinDialogueVisemes,
   type IAutoMovieLoudnessMeter,
+  type IAutoMovieLowerFilmSoundEvents,
   type IAutoMovieMasterProductionSound,
   type IAutoMovieMeasureLipSyncLag,
+  type IAutoMovieMixFilmSound,
   type IAutoMovieProductionPhonemesToVisemes,
   type IAutoMovieProductionSoundRaster,
   type IAutoMovieProductionViseme,
@@ -39,7 +39,7 @@ import { masterProductionSound as masterProductionSoundInternal } from "../inter
 import { dialogueEnvelopeJaw as dialogueEnvelopeJawInternal } from "../internal/sound-mixing/dialogueEnvelopeJaw";
 import { dialogueFrameLevels as dialogueFrameLevelsInternal } from "../internal/sound-mixing/dialogueFrameLevels";
 import { speechEndFrame as speechEndFrameInternal } from "../internal/sound-mixing/speechEndFrame";
-import { deriveProductionSoundPlan as deriveProductionSoundPlanInternal } from "../internal/sound-planning/deriveProductionSoundPlan";
+import { lowerFilmSoundEvents as lowerFilmSoundEventsInternal } from "../internal/sound-planning/lowerFilmSoundEvents";
 import { deriveSoundPropagation as deriveSoundPropagationInternal } from "../internal/sound-propagation/deriveSoundPropagation";
 import { assertRasterInput as assertRasterInputInternal } from "../internal/sound-rasters/assertRasterInput";
 import { soundSpectrogram as soundSpectrogramInternal } from "../internal/sound-rasters/soundSpectrogram";
@@ -81,7 +81,7 @@ export namespace AutoMovieEngineSound {
   /** Applies a declared room-path response to interleaved PCM. */
   export function applyInteriorAcousticResponse(
     props: IAutoMovieApplyInteriorAcousticResponse.IProps,
-  ): Float32Array<ArrayBufferLike> {
+  ): ReturnType<typeof applyInteriorAcousticResponseInternal> {
     return applyInteriorAcousticResponseInternal(props);
   }
 
@@ -114,21 +114,36 @@ export namespace AutoMovieEngineSound {
     return deriveSoundPropagationInternal(props);
   }
 
-  /**
-   * Lowers production events, recorded footfalls and authored cues onto the
-   * film sound clock.
-   */
-  export function deriveProductionSoundPlan(
-    props: IAutoMovieDeriveProductionSoundPlan.IProps,
-  ): IAutoMovieProductionSoundPlan {
-    return deriveProductionSoundPlanInternal(props);
-  }
-
   /** Binds timed visemes to the uniquely resolved dialogue speaker. */
   export function joinDialogueVisemes(
     props: IAutoMovieJoinDialogueVisemes.IProps,
   ): IAutoMovieDialogueVisemeCompilation {
     return joinDialogueVisemesInternal(props);
+  }
+
+  /**
+   * Lowers the events and footfalls a film's played shots realize onto its
+   * frame grid, heard from each shot's camera, for render's `mixFilmSound`.
+   *
+   * The frame count is a nonnegative safe integer. An entry that extends past
+   * the film contributes only the events on frames the film actually draws.
+   *
+   * @throws {Error} When the frame clock is invalid, an entry plays an
+   *   undeclared shot, or the compiled shot's sound evidence is inconsistent.
+   */
+  export function lowerFilmSoundEvents(
+    props: IAutoMovieLowerFilmSoundEvents.IProps,
+  ): IAutoMovieMixFilmSound.IEvents {
+    const lowered: ReturnType<typeof lowerFilmSoundEventsInternal> = lowerFilmSoundEventsInternal(props);
+    if (lowered.success) return lowered.value;
+    throw new Error(lowered.errors[0]!.reason);
+  }
+
+  /** Lower independent played events and retain findings from refused sounds. */
+  export function prepareFilmSoundEvents(
+    props: IAutoMovieLowerFilmSoundEvents.IProps,
+  ): ReturnType<typeof lowerFilmSoundEventsInternal> {
+    return lowerFilmSoundEventsInternal(props);
   }
 
   /** Masters a rendered mix to its integrated loudness and true-peak targets. */
@@ -211,7 +226,7 @@ export namespace AutoMovieEngineSound {
   /** Renders an admitted production sound plan into fresh stereo PCM. */
   export function renderProductionSound(
     props: IAutoMovieRenderProductionSound.IProps,
-  ): IAutoMovieRenderedProductionSound {
+  ): ReturnType<typeof renderProductionSoundInternal> {
     return renderProductionSoundInternal(props);
   }
 

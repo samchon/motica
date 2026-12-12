@@ -4,6 +4,7 @@ import type {
   IAutoMovieSolidHost,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { solidIntersectionTraceAtlas } from "../internal/solid-trace/solidIntersectionTraceAtlas";
@@ -52,7 +53,7 @@ export namespace AutoMovieEngineSolidIntersectionTrace {
   export function beyond(
     surface: IAutoMovieSolidSurface,
     u: number,
-  ): IAutoMovieResult<undefined> {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
     return solidIntersectionTraceBeyond(surface, u);
   }
 

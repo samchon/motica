@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError } from "../errors/IAutoMovieArchetypeError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieInteractionEvent } from "../cinematics/IAutoMovieInteractionEvent";
 import type { IAutoMovieEntity } from "../entity/IAutoMovieEntity";
 import type { IAutoMovieQuaternion } from "../geometry/IAutoMovieQuaternion";
@@ -8,6 +10,7 @@ import type { IAutoMoviePose } from "../pose/IAutoMoviePose";
 import type { IAutoMovieResolvedBones } from "../pose/IAutoMovieResolvedBones";
 import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
 import type { AutoMovieHumanoidRegion } from "../skeleton/AutoMovieHumanoidRegion";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { AutoMovieMotionHumanScheduledInstant } from "./AutoMovieMotionHumanScheduledInstant";
 import type { IAutoMovieCheckLegality } from "./IAutoMovieCheckLegality";
 import type { IAutoMovieComposition } from "./IAutoMovieComposition";
@@ -18,7 +21,6 @@ import type { IAutoMovieMotionHumanBody } from "./IAutoMovieMotionHumanBody";
 import type { IAutoMovieMotionHumanForce } from "./IAutoMovieMotionHumanForce";
 import type { IAutoMovieMotionHumanHand } from "./IAutoMovieMotionHumanHand";
 import type { IAutoMovieMotionHumanLayer } from "./IAutoMovieMotionHumanLayer";
-import type { IAutoMovieMotionHumanMeasureFailure } from "./IAutoMovieMotionHumanMeasureFailure";
 import type { IAutoMovieMotionHumanObject } from "./IAutoMovieMotionHumanObject";
 import type { IAutoMovieMotionHumanObstacle } from "./IAutoMovieMotionHumanObstacle";
 import type { IAutoMovieMotionHumanPerformanceAim } from "./IAutoMovieMotionHumanPerformanceAim";
@@ -33,7 +35,6 @@ import type { IAutoMovieMotionHumanSegment } from "./IAutoMovieMotionHumanSegmen
 import type { IAutoMovieMotionHumanSharedCarry } from "./IAutoMovieMotionHumanSharedCarry";
 import type { IAutoMovieMotionHumanSimulation } from "./IAutoMovieMotionHumanSimulation";
 import type { IAutoMovieMotionInterval } from "./IAutoMovieMotionInterval";
-import type { IAutoMovieMotionPreparationSuccess } from "./IAutoMovieMotionPreparationSuccess";
 import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
 import type { IAutoMovieSchedule } from "./IAutoMovieSchedule";
 import type { IAutoMovieScheduleCue } from "./IAutoMovieScheduleCue";
@@ -332,6 +333,9 @@ export namespace IAutoMovieMotionHumanPerformance {
     readonly sites?: readonly IAutoMovieRigidTransform[];
     /** Travel in declared independent degree order and each degree's unit. */
     readonly state?: readonly number[];
+
+    /** Findings from any articulation used to read the displayed sites. */
+    readonly diagnostics?: readonly IAutoMovieArchetypeError[];
   }
 
   /** A prepared request and its declared placed contact windows. */
@@ -454,6 +458,9 @@ export namespace IAutoMovieMotionHumanPerformance {
    * (`simulations`).
    */
   export interface IView {
+    /** Binding for the acting-rhythm audit's displayed support and custody roles. */
+    prepareRhythmBearing?(subject: string): (time: number) => IRhythmBearing;
+
     /**
      * Bind the shared projections of one film instant.
      *
@@ -462,13 +469,12 @@ export namespace IAutoMovieMotionHumanPerformance {
      * unknown subjects, sites and unavailable hand geometry fail at binding.
      *
      * @param demand The fixed person and prop projections in caller order.
-     * @returns The admitted reader or the first binding failure.
+     * @returns The existing display projections in caller order, with a
+     *   finding for each unbound request.
      */
     frame(
       demand: IDisplayDemand,
-    ):
-      | IAutoMovieMotionPreparationSuccess<IDisplayReader>
-      | IAutoMovieMotionHumanMeasureFailure;
+    ): IAutoMovieResult<IDisplayReader, IAutoMovieMotionError, IDisplayReader | null>;
 
     /** The resolved schedule. Use {@link time} to resolve a played action cue. */
     readonly schedule: IAutoMovieSchedule;
@@ -541,15 +547,14 @@ export namespace IAutoMovieMotionHumanPerformance {
      *
      * @param subject The prop.
      * @param point The point's name.
-     * @returns The reader of the point's world frame, metres, from film
-     *   seconds.
-     * @throws {AutoMovieMotionHumanRefusal} When the prop or its point is
-     *   unknown.
+     * @returns The world frame in metres and any findings at a film second.
+     *   A missing prop or point has no frame. A rejected articulation may
+     *   retain the displayed frame.
      */
     site?(
       subject: string,
       point: string,
-    ): (t: number) => IAutoMovieRigidTransform;
+    ): (t: number) => IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null>;
 
     /**
      * One input per coupled degree of freedom a prop's acts or tracks have moved
@@ -596,7 +601,7 @@ export namespace IAutoMovieMotionHumanPerformance {
      */
     fracture<Piece extends IAutoMovieMotionHumanObject.IModel>(
       request: IAutoMovieMotionHumanPropFracture.IRequest<Piece>,
-    ): IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null;
+    ): IAutoMovieResult<IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null, IAutoMovieArchetypeError>;
 
     /**
      * A soft prop's particle positions at a film second: its lattice solved once
@@ -605,12 +610,10 @@ export namespace IAutoMovieMotionHumanPerformance {
      * and every frame rate reads the same state (`HumanPerformanceSoft`).
      *
      * @param subject The soft prop.
-     * @returns The reader of world metres, row-major `[x, y, z, ...]`, from
-     *   film seconds.
-     * @throws {AutoMovieMotionHumanRefusal} When the prop is not soft or the
-     *   performance outlasts its domain's step budget.
+     * @returns The reader of packed world metres from film seconds, with
+     *   material or step-budget findings when preparation cannot finish.
      */
-    soft(subject: string): (t: number) => number[];
+    soft(subject: string): IAutoMovieResult<(t: number) => number[], IAutoMovieMotionError, ((t: number) => number[]) | null>;
 
     /**
      * The force a soft prop pulls a gripping hand with at a film second:
@@ -628,7 +631,7 @@ export namespace IAutoMovieMotionHumanPerformance {
       subject: string,
       person: string,
       side: AutoMovieHumanSide,
-    ): (t: number) => IAutoMovieVector3;
+    ): IAutoMovieResult<(t: number) => IAutoMovieVector3, IAutoMovieMotionError, ((t: number) => IAutoMovieVector3) | null>;
 
     /**
      * Resolve a film second from an absolute time, a played action event, a cue
@@ -642,11 +645,9 @@ export namespace IAutoMovieMotionHumanPerformance {
      * the selected second.
      *
      * @param event The instant.
-     * @returns The film second.
-     * @throws {AutoMovieMotionHumanRefusal} For an unknown anchor or cue track,
-     *   or an absent event occurrence.
+     * @returns The film second, or a finding for an unknown anchor, cue, or occurrence.
      */
-    time(event: AutoMovieMotionHumanScheduledInstant): number;
+    time(event: AutoMovieMotionHumanScheduledInstant): IAutoMovieResult<number, IAutoMovieMotionError, null>;
 
     /**
      * A person's placed actions, in order.
@@ -679,7 +680,7 @@ export namespace IAutoMovieMotionHumanPerformance {
     ): (
       t: number,
       posture: IAutoMovieMotionHumanPosture,
-    ) => IAutoMovieMotionHumanPerformanceAim.IResult;
+    ) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null>;
 
     /**
      * The windows baked into this performance, in bake order.
@@ -687,5 +688,17 @@ export namespace IAutoMovieMotionHumanPerformance {
      * @returns Each window, its mode and the engine's simulation of it.
      */
     simulations?(): readonly IAutoMovieMotionHumanSimulation[];
+  }
+
+  /** Which upper-body regions are supported or carry an admitted prop. */
+  export interface IRhythmBearing {
+    /** The left arm has support or custody. */
+    leftArm: boolean;
+
+    /** The right arm has support or custody. */
+    rightArm: boolean;
+
+    /** The trunk rests on a seat, its back or its chest. */
+    trunk: boolean;
   }
 }

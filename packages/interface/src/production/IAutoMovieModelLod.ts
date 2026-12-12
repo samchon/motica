@@ -14,6 +14,8 @@ export interface IAutoMovieModelLod {
   /**
    * Positive maximum viewing distance in meters, strictly increasing between
    * tiers, or null only on the final unbounded tier.
+   *
+   * @exclusiveMinimum 0
    */
   maxDistance: number | null;
 

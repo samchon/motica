@@ -1,4 +1,4 @@
-import { nclose, throwsError as throws, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -11,10 +11,10 @@ import {
   IAutoMovieClip,
   IAutoMovieConstraintViolation,
   IAutoMovieModel,
-  type IAutoMoviePerformedShotSuccess,
+  type IAutoMoviePerformedShot,
   IAutoMovieScene,
   IAutoMovieSceneNode,
-  type IAutoMovieStagedSetSuccess,
+  type IAutoMovieStagedSet,
   IAutoMovieSubjectBox,
   IAutoMovieTransform,
   IAutoMovieVector3,
@@ -25,6 +25,7 @@ import {
   AutoMovieEngineCameraClearance,
   AutoMovieEngineViolationCollector,
 } from "../index";
+
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
 import {
   assertFilmCameraClearanceArtifacts,
@@ -53,6 +54,13 @@ import type {
   IFilmCameraClearanceSample,
 } from "../internal/test/engine/IFilmCameraClearanceSample";
 import { test12ValuesClose } from "../internal/test/engine/test12ValuesClose";
+
+function admittedClearance(
+  result: ReturnType<typeof AutoMovieEngineCameraClearance.evaluateCameraClearance>,
+): IAutoMovieCameraClearanceReport {
+  assert.ok(result.success);
+  return result.value;
+}
 
 describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
   /**
@@ -199,12 +207,12 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
       ),
     };
     const ordered: IAutoMovieCameraClearanceReport =
-      AutoMovieEngineCameraClearance.evaluateCameraClearance(evaluation);
+      admittedClearance(AutoMovieEngineCameraClearance.evaluateCameraClearance(evaluation));
     assert.deepEqual(ordered.findings.map(
         (finding: IAutoMovieCameraClearanceFinding): string => finding.obstacle,
       ), ["B-post", "a-post"], "findings follow code-unit order");
     function approach(y: number): IAutoMovieCameraClearanceReport {
-      return AutoMovieEngineCameraClearance.evaluateCameraClearance({
+      return admittedClearance(AutoMovieEngineCameraClearance.evaluateCameraClearance({
         ...evaluation,
         envelope: {
           body: { center: { x: 0, y: 0, z: 0 }, radius: 0.125 },
@@ -217,7 +225,7 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
             obstacles: [{ node: "post", bounds: post }],
           }),
         ),
-      });
+      }));
     }
     assert.ok(approach(0).findings.length === 1 && approach(1.25).findings.length === 0, "camera endpoint touch counts, and a parallel outside slab misses");
 
@@ -235,7 +243,7 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
       pointObstacle("rig-exit-post", { x: 1, y: 2, z: 0 }),
     ];
     const adjacent: IAutoMovieCameraClearanceReport =
-      AutoMovieEngineCameraClearance.evaluateCameraClearance({
+      admittedClearance(AutoMovieEngineCameraClearance.evaluateCameraClearance({
         ...evaluation,
         duration: 2,
         envelope: {
@@ -259,7 +267,7 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
             obstacles,
           }),
         ),
-      });
+      }));
     assert.deepEqual(centerReads, [2, 2, 2], "one placement per part and sample");
     assert.deepEqual(adjacent.findings, [
         { part: "parent-rig", obstacle: "rig-post", start: 0, end: 1 },
@@ -267,24 +275,12 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
         { part: "body", obstacle: "a-post", start: 1, end: 2 },
         { part: "parent-rig", obstacle: "rig-exit-post", start: 1, end: 2 },
       ], "the reused endpoint keeps each part's contacts in interval order");
-    assert.ok(throwsError(
-        () =>
-          AutoMovieEngineCameraClearance.evaluateCameraClearance({
-            ...evaluation,
-            duration: Infinity,
-          }),
-        "$input.duration",
-      ) &&
-        throwsError(
-          () =>
-            AutoMovieEngineCameraClearance.evaluateCameraClearance({
-              ...evaluation,
-              duration: 0,
-              sampleRate: Infinity,
-              samples: [evaluation.samples[0]!],
-            }),
-          "$input.sampleRate",
-        ), "the evaluator refuses nonfinite duration and rate on their own fields");
+    const invalidDuration: ReturnType<typeof AutoMovieEngineCameraClearance.evaluateCameraClearance> =
+      AutoMovieEngineCameraClearance.evaluateCameraClearance({ ...evaluation, duration: Infinity });
+    const invalidRate: ReturnType<typeof AutoMovieEngineCameraClearance.evaluateCameraClearance> =
+      AutoMovieEngineCameraClearance.evaluateCameraClearance({ ...evaluation, sampleRate: Infinity });
+    assert.ok(!invalidDuration.success && !invalidRate.success);
+    assert.deepEqual([invalidDuration.errors[0]!.path, invalidRate.errors[0]!.path], ["$input.duration", "$input.sampleRate"]);
   });
 });
 
@@ -387,7 +383,6 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
       box,
       envelope,
       evaluate,
-      throws,
     });
 
     const heroCamera: IAutoMovieCamera = {
@@ -399,8 +394,7 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
       depthPrecision: { minimumDepthBits: 24, maximumStepMeters: 1 },
       clearance: envelope({ center: { x: 0, y: 0, z: 0 }, radius: 0.01 }),
     };
-    const clearStage: IAutoMovieStagedSetSuccess = {
-      success: true,
+    const clearStage: IAutoMovieStagedSet = {
       mounts: [],
       scene: {
         id: "studio",
@@ -469,8 +463,7 @@ describe("AutoMovieEngineCameraClearance.evaluateCameraClearance", (): void => {
         accepted.reports[0]?.status === "clear" &&
         accepted.reports[0].intervals === 48 &&
         accepted.reports[0].sampleTimes.length === 49, "a current clear take keeps both endpoints and all 48 film intervals");
-    const performed: IAutoMoviePerformedShotSuccess = {
-      success: true,
+    const performed: IAutoMoviePerformedShot.IData = {
       plants: [],
       motions: { actor: createValidMotion() },
       shot: {

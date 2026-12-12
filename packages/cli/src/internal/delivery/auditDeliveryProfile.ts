@@ -10,23 +10,24 @@ import { readMp4File } from "./mp4/readMp4File";
  * Check an encoded delivery file against the profiles it must carry, before it
  * is published.
  *
- * The file's boxes are read with `readDeliveryProbe`. The video track
- * is asserted against `resolveProductionVideoProfile` of the subject's raster
- * and the planned exact frame rate. With a soundtrack, the audio track is
- * asserted against the AAC profile; without one, the file must hold no audio
- * track, as the encoder's `-an` intends. Each asserter stops at its first
- * difference, so the result holds at most one finding per track; a file whose
- * boxes cannot be read gives one `probe` finding. The asserters and the sRGB
- * code points come from the production's own `render`, so the check is the one
- * the production's package defines.
- * Parameter props.render: The production's render package.
- * Parameter props.path: The encoded candidate.
- * Parameter props.width: The subject's raster width, pixels.
- * Parameter props.height: The subject's raster height, pixels.
- * Parameter props.frameRate: The planned exact frame rate, `[numerator,
- * denominator]` frames per second.
- * Parameter props.audio: Whether the encoder muxed a soundtrack.
- * Returns: The findings, empty when the file conforms.
+ * The file's boxes are read with `readMp4DeliveryProbe`. The video track is
+ * asserted against `AutoMovieRenderDelivery.resolveVideoProfile` of the
+ * subject's raster and the planned exact frame rate. With a soundtrack, the
+ * audio track is asserted against the AAC profile; without one, the file must
+ * hold no audio track, as the encoder's `-an` intends. Each asserter stops at
+ * its first difference, so the result holds at most one finding per track; a
+ * file whose boxes cannot be read gives one `probe` finding. The asserters and
+ * the sRGB code points come from the production's own `render`, so the check
+ * is the one the production's package defines.
+ *
+ * @param props.render The production's render package.
+ * @param props.path The encoded candidate.
+ * @param props.width The subject's raster width, pixels.
+ * @param props.height The subject's raster height, pixels.
+ * @param props.frameRate The planned exact frame rate, `[numerator,
+ *   denominator]` frames per second.
+ * @param props.audio Whether the encoder muxed a soundtrack.
+ * @returns The findings, empty when the file conforms.
  */
 export async function auditDeliveryProfile(
   props: IAuditDeliveryProfileInput,

@@ -31,6 +31,9 @@ export interface IAutoMovieSkinRollHelper {
   /**
    * Fraction of `source`'s roll applied on top of `rest.rotation`, finite in
    * `[-1, 1]`.
+   *
+   * @minimum -1
+   * @maximum 1
    */
   weight: number;
 }

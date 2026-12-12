@@ -68,8 +68,8 @@ export interface IAutoMovieShot {
    * out, a sunset. Each track addresses one staged light by the pointer
    * `/lights/<id>/<property>`, where the property is `intensity`, `color`,
    * `range`, `coneAngle`, `position` or `rotation`, and no two tracks across
-   * the list may address the same light property. Absent means legacy; an empty
-   * array means constant light.
+   * the list may address the same light property. Omission or an empty list
+   * means constant light.
    */
   lightMotions?: IAutoMovieClip[];
 
@@ -109,8 +109,7 @@ export interface IAutoMovieShot {
    * Computed or scripted interactions on this shot's local clock, ordered by
    * time, then kind, then id. `performShot` emits this for contacts, hits,
    * falls, and attach handoffs so downstream tools can follow the same timing
-   * the engine used. Absent means legacy or no-event data; an empty array means
-   * the shot was assembled and had none.
+   * the engine used. Omission or an empty list means the shot had none.
    */
   events?: IAutoMovieInteractionEvent[];
 
@@ -132,8 +131,8 @@ export interface IAutoMovieShot {
    * The camera's directorial intent per frame span: framing, move, the resolved
    * focus point, and the lens intent. Structural guide metadata a diffusion or
    * render host reads beside `cameraMotion`, as it reads `events`. The
-   * deterministic camera solve never consumes it. Absent means legacy; an empty
-   * array means the shot was assembled with no frame actions.
+   * deterministic camera solve never consumes it. Omission or an empty list
+   * means the shot has no frame actions.
    */
   cameraIntent?: IAutoMovieCameraIntent[];
 
@@ -144,8 +143,7 @@ export interface IAutoMovieShot {
    * reads; coverage rides beside it as structural guide metadata a diffusion or
    * render host uses to render the beat from the other staged angles. The cut
    * is untouched: coverage takes are alternates of this shot, never separate
-   * timeline entries. Absent means legacy or single-camera data; an empty array
-   * means the shot was assembled with one camera.
+   * timeline entries. Omission or an empty list means the shot has one camera.
    */
   coverage?: IAutoMovieShotCoverage[];
 
@@ -161,6 +159,10 @@ export interface IAutoMovieShot {
    */
   cameraClearance?: IAutoMovieCameraClearanceReport[];
 
-  /** Finite positive shot length in seconds (local time origin = 0). */
+  /**
+   * Finite positive shot length in seconds (local time origin = 0).
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 }

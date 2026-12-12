@@ -1,4 +1,5 @@
 import type {
+  AutoMovieHumanSex,
   AutoMovieHumanoidBone,
   IAutoMovieHumanBodyAnthropometry,
   IAutoMovieMotionHumanBody,
@@ -21,6 +22,9 @@ export namespace AutoMovieMotionHumanBody {
    *   the rig cannot give (`IAutoMovieHumanCanonicalBody.IBody.anthropometry`);
    *   its hand breadth replaces the measure's, which a rig without a human
    *   identity reads from its hand colliders, about 5 % wide.
+   * @param sex The person's sex (`AutoMovieHumanBodyAnatomy.sexOf` of the
+   *   person's parameters), which the body carries for the laws measured by
+   *   sex; omit it for a rig with no human identity.
    * @returns The body with its measure, surfaces, topology, rest joints, bone
    *   records by name, immutable canonical FK preparation, bone-local mass
    *   model and the bones its colliders ride, and its solved properties: each
@@ -28,13 +32,37 @@ export namespace AutoMovieMotionHumanBody {
    *   hanging arms, the tangle model and each flat hand's thumb twist, all made
    *   here once and only read after. Recreate it after editing the input rig or
    *   profile.
+   * @throws {RangeError} When the shoulder ranges cannot place the relaxed
+   *   arms clear of the body in the quiet stance.
    */
   export function create(
     skeleton: IAutoMovieSkeleton,
     profile: IAutoMoviePhysicalProfile,
     anthropometry?: IAutoMovieHumanBodyAnthropometry,
+    sex?: AutoMovieHumanSex,
   ): IAutoMovieMotionHumanBody {
-    return createHumanBody(skeleton, profile, anthropometry);
+    const prepared: ReturnType<typeof createResult> = createResult(skeleton, profile, anthropometry, sex);
+    if (!prepared.success)
+      throw new RangeError(prepared.errors[0]?.reason ?? "The shoulders cannot support the relaxed stance");
+    return prepared.value;
+  }
+
+  /**
+   * Derive the motion body and report a refused quiet stance as data.
+   *
+   * @param skeleton The canonical rig.
+   * @param profile Its physical profile.
+   * @param anthropometry Optional measurements from the person's generator.
+   * @param sex The person's sex, when the rig has a human identity.
+   * @returns The prepared body, or a finding for the shoulders' quiet stance.
+   */
+  export function createResult(
+    skeleton: IAutoMovieSkeleton,
+    profile: IAutoMoviePhysicalProfile,
+    anthropometry?: IAutoMovieHumanBodyAnthropometry,
+    sex?: AutoMovieHumanSex,
+  ): ReturnType<typeof createHumanBody> {
+    return createHumanBody(skeleton, profile, anthropometry, sex);
   }
 
   /**

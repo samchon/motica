@@ -53,7 +53,7 @@ void test("reads the same authored millimetre breadth from controls and from a p
   assert.ok(measured.success);
   assert.ok(measured.value.breadth >= 40 - 1e-8);
   assert.deepEqual(humanFootBreadthMeasure(foot, [], published), measured);
-  assert.deepEqual(humanFootBreadthMeasure(foot, [], {
+  const refused: ReturnType<typeof humanFootBreadthMeasure> = humanFootBreadthMeasure(foot, [], {
     ...published,
     controls: null,
     diagnostics: [{
@@ -62,7 +62,12 @@ void test("reads the same authored millimetre breadth from controls and from a p
       contract: "control admission",
       detail: "The retained controls refused this outline.",
     }],
-  }), { success: false, reason: "The retained controls refused this outline." });
+  });
+  if (refused.success) assert.fail("The retained outline refusal was ignored.");
+  assert.equal(refused.value, null);
+  assert.deepEqual(refused.errors.map(({ path, reason }) => [path, reason]), [
+    ["$input.definition", "The retained controls refused this outline."],
+  ]);
 });
 
 void test("rejects a displaced ankle without reading the fallback or completing the retained leg", () => {

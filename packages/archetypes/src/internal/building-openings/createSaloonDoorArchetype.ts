@@ -4,27 +4,31 @@ import type { AutoMovieArchetypeSaloonDoor } from "../../architecture/AutoMovieA
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { ISaloonDoorOpening } from "./ISaloonDoorOpening";
 import { SALOON_DOOR_BANDS } from "./SALOON_DOOR_BANDS";
 import { SALOON_DOOR_OPENINGS } from "./SALOON_DOOR_OPENINGS";
 import { SALOON_DOOR_SWING as SWING } from "./SALOON_DOOR_SWING";
 import { SALOON_DOOR_UNITS } from "./SALOON_DOOR_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build two independently hinged leaves across a selected opening. */
 export function createSaloonDoorArchetype(
   params: AutoMovieArchetypeSaloonDoor.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSaloonDoor.Affordance,
   AutoMovieArchetypeSaloonDoor.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSaloonDoor.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSaloonDoor.Dimension>(
       "saloonDoor",
       SALOON_DOOR_UNITS,
       seed,
       params,
+      errors,
     );
   const opening: ISaloonDoorOpening =
     draw.model<AutoMovieArchetypeSaloonDoor.Opening>(
@@ -36,6 +40,7 @@ export function createSaloonDoorArchetype(
     ...draw.dimensions(SALOON_DOOR_BANDS),
     opening: opening.figures.opening!,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSaloonDoor.Affordance,
     AutoMovieArchetypeSaloonDoor.Dimension
@@ -101,5 +106,5 @@ export function createSaloonDoorArchetype(
     width: d.opening,
     height: d.gap + d.height,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

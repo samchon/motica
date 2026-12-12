@@ -24,8 +24,8 @@
  *   // `standing` ends at 3.1 + max(0.55, 0.4) = 3.65 s:
  *   const agreed: IAutoMovieMotionJointTiming = {
  *     phases: [
- *       { name: "clasped", from: 2.0, to: 3.1 },
- *       { name: "standing", from: 3.1, to: 3.65 },
+ *       { name: "clasped", start: 2.0, end: 3.1 },
+ *       { name: "standing", start: 3.1, end: 3.65 },
  *     ],
  *     starts: { helped: 2.0, helper: 2.2 },
  *   };
@@ -39,7 +39,7 @@ export interface IAutoMovieMotionJointTiming {
 
   /**
    * The film second each role set out, seconds, by the performer's subject id.
-   * A role's own first phase runs from here to the first phase's `to`.
+   * A role's own first phase runs from here to the first phase's `end`.
    */
   starts: Record<string, number>;
 }
@@ -58,6 +58,8 @@ export namespace IAutoMovieMotionJointTiming {
      * The least length the role's own law needs for the phase, seconds; at
      * least 0. For the first phase it is counted from the role's own set-out
      * second.
+     *
+     * @minimum 0
      */
     least: number;
   }
@@ -74,7 +76,7 @@ export namespace IAutoMovieMotionJointTiming {
      */
     start: number;
 
-    /** The film second the phase ends, seconds; at least `from`. */
+    /** The film second the phase ends, seconds; at least `start`. */
     end: number;
   }
 }

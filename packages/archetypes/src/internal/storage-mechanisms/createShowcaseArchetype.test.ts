@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AutoMovieArchetypeShowcase } from "../../furniture/AutoMovieArchetypeShowcase";
 import { createShowcaseArchetype } from "./createShowcaseArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const POUND: number = 0.45359237;
@@ -13,7 +14,7 @@ test("keeps each model's measured case, counter edge and mass together", (): voi
     ["PW/SC482", 48, 170],
     ["PW/SC702", 70, 190],
   ] satisfies [AutoMovieArchetypeShowcase.Model, number, number][]) {
-    const item = createShowcaseArchetype({ model });
+    const item = requireArchetypeFixture(createShowcaseArchetype({ model }));
     const box = item.shapes().find((shape) => shape.id === "case");
     assert.ok(box?.kind === "box", model);
     const half = box.halfExtents;

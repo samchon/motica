@@ -1,9 +1,11 @@
 import type {
   AutoMovieVector2Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 
 /*
  * Actual source domains reject trials before calling original functions.
@@ -11,12 +13,13 @@ import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngin
 export function constructionKnownPortChartPoint(
   field: IAutoMovieSolidSurface,
   point: AutoMovieVector2Tuple,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
   if (
     field.domain !== undefined &&
     (point[0] < field.domain[0] || point[0] > field.domain[1])
   )
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry("construction",
       "A known port map leaves its actual neighboring field domain.",
     );
+  return { success: true, value: null };
 }

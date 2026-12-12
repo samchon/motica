@@ -14,7 +14,13 @@ export namespace IAutoMovieHemisphereDirections {
     /** Axis of the hemisphere; any non-zero length. */
     normal: IAutoMovieVector3;
 
-    /** Number of directions, a positive safe integer. */
+    /**
+     * Number of directions, a positive safe integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
     count: number;
   }
 }

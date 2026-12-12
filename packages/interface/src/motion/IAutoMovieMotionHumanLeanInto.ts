@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieHumanLimbGoal } from "./IAutoMovieHumanLimbGoal";
@@ -58,6 +60,14 @@ export namespace IAutoMovieMotionHumanLeanInto {
     wrist: (
       posture: IAutoMovieMotionHumanPosture,
       ratio: number,
+      t?: number,
+    ) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
+
+    /** The admitted wrist at a displayed action second. */
+    wristAt: (
+      posture: IAutoMovieMotionHumanPosture,
+      ratio: number,
+      t?: number,
     ) => IAutoMovieVector3;
 
     /**
@@ -77,14 +87,14 @@ export namespace IAutoMovieMotionHumanLeanInto {
   /** A solved lean. */
   export interface ILean {
     /**
-     * The least pitch in degrees that reaches at a progress; throws the refusal
-     * when the limit does not. Optional same-person FK is borrowed only by this
-     * synchronous observation.
+     * The least pitch in degrees at the stroke progress and optional action
+     * second, or the wrist and reach findings that prevented placement.
      */
     pitch: (
       posture: IAutoMovieMotionHumanPosture,
       ratio: number,
-    ) => number;
+      t?: number,
+    ) => IAutoMovieResult<number, IAutoMovieMotionError, null>;
 
     /**
      * A posture tipped by a pitch in degrees, the hips shifted back to balance

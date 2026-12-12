@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -14,6 +13,8 @@ import { RECOVERY_CUTS } from "./RECOVERY_CUTS";
 import { VOCAL_EFFORTS as VOCAL } from "./VOCAL_EFFORTS";
 import { VOCAL_RECOVERY } from "./VOCAL_RECOVERY";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+
 /**
  * Open the jaw and recruit the upper body for a scream or a shout.
  *
@@ -25,26 +26,29 @@ import { VOCAL_RECOVERY } from "./VOCAL_RECOVERY";
  * `recover`, when the 0.375 s return begins.
  *
  * @param context The occurrence with its vocal kind and optional dwell.
- * @returns The visible vocal effort with `voice` as its decisive event.
- * @throws {AutoMovieMotionHumanRefusal} `parameter` on `phases[1].length`
- *   for a negative `hold`. Give zero or more seconds.
+ * @returns The visible vocal effort with `voice` as its decisive event, or a
+ *   timing finding such as `phases[1].length` for a negative hold.
  * @see https://pubmed.ncbi.nlm.nih.gov/2921412/
  */
 export function planHumanVocalize(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExpression.IVocalize>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { kind, hold }: AutoMovieMotionHumanExpression.IVocalize = context.params;
   const row: IVocal = VOCAL[kind];
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "prepare" | "voice" | "recover" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<
+    "prepare" | "voice" | "recover"
+  >> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "prepare", length: row.rise, fixed: true, event: false },
       { name: "voice", length: hold ?? row.hold, fixed: true },
       { name: "recover", length: VOCAL_RECOVERY, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return timed;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "prepare" | "voice" | "recover" | "end"
+  > = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     family: kind,
@@ -60,5 +64,5 @@ export function planHumanVocalize(
         angles: row.angles,
       }),
     ],
-  });
+  }), timed);
 }

@@ -1,12 +1,14 @@
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError } from "@automovie/interface";
+
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /** A refusal of a window's term. */
 export function refusal(
   axis: string,
   value: unknown,
   reason: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+): IAutoMovieMotionError {
+  return toHumanMotionError({
     kind: "parameter",
     axis,
     value,

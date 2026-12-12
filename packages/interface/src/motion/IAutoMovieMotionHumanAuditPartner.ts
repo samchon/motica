@@ -39,7 +39,11 @@ export namespace IAutoMovieMotionHumanAuditPartner {
     /** The segment it lies in. */
     into: AutoMovieHumanoidBone;
 
-    /** How deep, metres, positive. */
+    /**
+     * How deep, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
 
     /** The film second of that depth. */

@@ -1,37 +1,44 @@
 import type {
   AutoMovieVector3Tuple,
-  IAutoMovieLoftCapRead,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftCoefficientSource,
-  IAutoMovieLoftSectionJet,
+  IAutoMovieResult,
   IAutoMovieStationHermite,
   IAutoMovieViewAxisJet,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftCapRead } from "../../../geometry/AutoMovieEngineLoftCapRead";
-import { AutoMovieEngineLoftChain } from "../../../geometry/AutoMovieEngineLoftChain";
-import { AutoMovieEngineLoftCoefficientSource } from "../../../geometry/AutoMovieEngineLoftCoefficientSource";
-import { AutoMovieEngineLoftFrameSource } from "../../../geometry/AutoMovieEngineLoftFrameSource";
-import { AutoMovieEngineLoftSection } from "../../../geometry/AutoMovieEngineLoftSection";
+import { jet as readCapJet } from "../../loft/engineLoftCapRead/jet";
+import { controls } from "../../loft/engineLoftCoefficientSource/controls";
+import { weights as readCoefficientWeights } from "../../loft/engineLoftCoefficientSource/weights";
+import { actual as readActualFrame } from "../engineLoftFrameSource/actual";
+import { jet as prepareSectionJet } from "../../loft/engineLoftSection/jet";
+import { admitLayerStation } from "../../loft/loftChainSampling/admitLayerStation";
+import { readLoftChainLayerBracket } from "../../loft/loftChainSampling/readLoftChainLayerBracket";
 import { AutoMovieEngineSolidVector } from "../../../geometry/AutoMovieEngineSolidVector";
 import { AutoMovieEngineStationHermite } from "../../../geometry/AutoMovieEngineStationHermite";
 import type { IStation } from "./IStation";
 import { liftFits } from "./liftFits";
 
 /** Prepare a station's part of a jet: section, plane and lift controls. */
-export function stationOf(chain: IAutoMovieLoftChain, s: number): IStation {
-  const cap: IAutoMovieLoftCapRead.IJetResult =
-    AutoMovieEngineLoftCapRead.jet(chain, s);
-  if (cap !== null) {
-    return { controls: null, ...cap };
-  }
-  const [lo, hi]: [number, number] = AutoMovieEngineLoftChain.bracket(chain, s);
+export function stationOf(
+  chain: IAutoMovieLoftChain,
+  s: number,
+): IAutoMovieResult<IStation, IAutoMovieGeometryError, null> {
+  const cap: ReturnType<typeof readCapJet> = readCapJet(chain, s);
+  if (!cap.success) return cap;
+  if (cap.value !== null)
+    return { ...cap, value: { controls: null, ...cap.value } };
+  const admitted: ReturnType<typeof admitLayerStation> = admitLayerStation(chain, s);
+  if (!admitted.success) return admitted;
+  const [lo, hi]: ReturnType<typeof readLoftChainLayerBracket> = readLoftChainLayerBracket(chain, s);
   const a: IAutoMovieLoftChain.ILayer = chain.layers[lo]!;
   const b: IAutoMovieLoftChain.ILayer = chain.layers[hi]!;
   const H: number = b.y - a.y;
   const u: number = Math.min(1, Math.max(0, (s - a.y) / H));
-  const native: ((phi: number) => IAutoMovieLoftSectionJet) | null =
-    AutoMovieEngineLoftSection.jet(chain, s);
+  const prepared: ReturnType<typeof prepareSectionJet> = prepareSectionJet(chain, s);
+  if (!prepared.success) return prepared;
+  const native: IStation["native"] = prepared.value;
   const w: number[][] = [0, 1, 2].map((order: number): number[] =>
     AutoMovieEngineStationHermite.weights(u, H, order as 0 | 1 | 2, true),
   );
@@ -39,7 +46,7 @@ export function stationOf(chain: IAutoMovieLoftChain, s: number): IStation {
   // Section coefficients and plane, each with its two station derivatives.
   const source: IAutoMovieLoftCoefficientSource.IControls | null =
     native === null
-      ? AutoMovieEngineLoftCoefficientSource.controls(chain, s)
+      ? controls(chain, s)
       : null;
   const coefficientWeights: number[][] =
     native !== null
@@ -47,7 +54,7 @@ export function stationOf(chain: IAutoMovieLoftChain, s: number): IStation {
       : source === null
         ? w
         : [0, 1, 2].map((order: number): number[] =>
-            AutoMovieEngineLoftCoefficientSource.weights(
+            readCoefficientWeights(
               source,
               order as 0 | 1 | 2,
             ),
@@ -76,8 +83,12 @@ export function stationOf(chain: IAutoMovieLoftChain, s: number): IStation {
       ? new Array<number>(2 * n)
       : AutoMovieEngineStationHermite.combine(ca, cb, x),
   );
-  const actual: IAutoMovieViewAxisJet.IJet | null =
-    AutoMovieEngineLoftFrameSource.actual(a, b, s);
+  const frame: ReturnType<typeof readActualFrame> = readActualFrame(a, b, s);
+  if (!frame.success)
+    return prepared.warnings === undefined ? frame : {
+      ...frame, warnings: [...prepared.warnings, ...(frame.warnings ?? [])],
+    };
+  const actual: typeof frame.value = frame.value;
   let f: number[][];
   if (actual !== null)
     f = [actual.value, actual.first, actual.second].map(
@@ -152,5 +163,7 @@ export function stationOf(chain: IAutoMovieLoftChain, s: number): IStation {
       ],
     };
   }
-  return station;
+  return frame.warnings === undefined
+    ? { ...prepared, value: station }
+    : { success: true, value: station, warnings: [...(prepared.warnings ?? []), ...frame.warnings] };
 }

@@ -8,7 +8,6 @@ import {
   IAutoMovieSceneNode,
   IAutoMovieTrack,
   type IAutoMovieChannel,
-  type IAutoMovieClipChannelGate,
   type IAutoMovieObjectMotionGate,
   type IAutoMovieProfileApplication,
   type IAutoMovieResolveViolation,
@@ -81,7 +80,7 @@ export function gateAuthoredObjectMotions(
     (clip: IAutoMovieClip): string => clip.id,
   );
 
-  const channelGate: IAutoMovieClipChannelGate = (
+  const channelGate = (
     channel: IAutoMovieChannel,
     channelPath: string,
     violations: IAutoMovieConstraintViolation[],

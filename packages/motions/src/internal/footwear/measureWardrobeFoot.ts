@@ -1,11 +1,12 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IWardrobePropParams } from "../apparel/hands/IWardrobePropParams";
 import type { IWardrobeFootClock } from "./IWardrobeFootClock";
-import type { IWardrobeFootPreparation } from "./IWardrobeFootPreparation";
 import { prepareWardrobeFoot } from "./prepareWardrobeFoot";
 
 /** Read the natural clock of an admitted exchange. */
@@ -14,13 +15,13 @@ export function measureWardrobeFoot(
   side: AutoMovieHumanSide,
   hand: AutoMovieHumanSide,
   remove: boolean,
-): IWardrobeFootClock {
-  const prepared: IWardrobeFootPreparation = prepareWardrobeFoot(
+): IAutoMovieResult<IWardrobeFootClock, IAutoMovieMotionError, null> {
+  const prepared = prepareWardrobeFoot(
     context,
     side,
     hand,
     remove,
   );
-  prepared.certify();
-  return prepared.clock;
+  if (!prepared.success) return prepared;
+  return { ...prepared, value: prepared.value.clock };
 }

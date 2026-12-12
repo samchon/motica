@@ -1,4 +1,6 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraMapBudget,
   IAutoMovieRecoveryCameraMapPolicy,
@@ -7,17 +9,16 @@ import type {
   IAutoMovieRecoveryCameraPoseRefinement,
   IAutoMovieRecoveryCameraPoseSelection,
   IAutoMovieRecoveryCameraResidualsScore,
-  IAutoMovieRecoveryEpipolarConsensusFitting,
   IAutoMovieRecoveryEpipolarErrorsMeasurement,
   IAutoMovieRecoveryEpipolarMatrixCalibrate,
   IAutoMovieRecoveryEpipolarMatrixFitting,
   IAutoMovieRecoveryEpipolarModelRefinement,
-  IAutoMovieRecoveryHomographyConsensusFitting,
   IAutoMovieRecoveryHomographyErrorsMeasurement,
   IAutoMovieRecoveryHomographyFitting,
   IAutoMovieRecoveryImagePointsNormalization,
   IAutoMovieRecoveryMapPose,
   IAutoMovieRecoveryResectionConsensus,
+  IAutoMovieResult,
   IAutoMovieRecoveryResectionDesign,
   IAutoMovieRecoveryResectionDesignTrace,
   IAutoMovieRecoveryResectionRefinement,
@@ -84,30 +85,30 @@ export namespace AutoMovieRecoveryCameraGeometry {
   /**
    * Fit a normalized algebraic fundamental matrix from at least eight paired
    * image points in pixel-centre coordinates. Return a rank-two row-major
-   * matrix and the original normalized design ratio. Mismatched pairs,
-   * unresolved rank and nonrepresentable scale throw.
+   * matrix and the original normalized design ratio. Refuse mismatched pairs,
+   * unresolved rank and nonrepresentable scale with the measured premise.
    */
   export function fitEpipolarMatrix(
     first: readonly (readonly [number, number])[],
     second: readonly (readonly [number, number])[],
     minimumRatio: number,
     maxSweeps: number,
-  ): IAutoMovieRecoveryEpipolarMatrixFitting.IResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryEpipolarMatrixFitting.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     return fitRecoveryEpipolarMatrix(first, second, minimumRatio, maxSweeps);
   }
 
   /**
    * Fit a normalized homography from at least four paired pixel-centre
    * observations. Return its forward and inverse row-major matrices and
-   * original-design singular ratio. Mismatched pairs, degenerate design and an
-   * unresolved inverse throw.
+   * original-design singular ratio. Refusals identify the initial observations
+   * or numerical condition that prevented a fit.
    */
   export function fitHomography(
     first: readonly (readonly [number, number])[],
     second: readonly (readonly [number, number])[],
     minimumRatio: number,
     maxSweeps: number,
-  ): IAutoMovieRecoveryHomographyFitting.IResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryHomographyFitting.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     return fitRecoveryHomography(first, second, minimumRatio, maxSweeps);
   }
 
@@ -278,8 +279,8 @@ export namespace AutoMovieRecoveryCameraGeometry {
     second: IAutoMovieRecoveryCameraChartCreation.IResult,
     policy: IAutoMovieRecoveryCameraPairInput["policy"],
     budget: IAutoMovieRecoveryCameraPairInput["budget"],
-    checkpoint: (completed: number, total: number) => void,
-  ): IAutoMovieRecoveryEpipolarConsensusFitting.IResult {
+    checkpoint: (completed: number, total: number) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
+  ): ReturnType<typeof fitRecoveryEpipolarConsensus> {
     return fitRecoveryEpipolarConsensus(
       firstPoints,
       secondPoints,
@@ -302,8 +303,8 @@ export namespace AutoMovieRecoveryCameraGeometry {
     second: readonly (readonly [number, number])[],
     policy: IAutoMovieRecoveryCameraPairInput["policy"],
     budget: IAutoMovieRecoveryCameraPairInput["budget"],
-    checkpoint: (completed: number, total: number) => void,
-  ): IAutoMovieRecoveryHomographyConsensusFitting.IResult {
+    checkpoint: (completed: number, total: number) => AutoMovieRecoveryBudgetCallback.ICheckpointStatus,
+  ): ReturnType<typeof fitRecoveryHomographyConsensus> {
     return fitRecoveryHomographyConsensus(
       first,
       second,
@@ -327,10 +328,10 @@ export namespace AutoMovieRecoveryCameraGeometry {
     inverse: readonly number[],
     policy: IAutoMovieRecoveryCameraMapPolicy,
     budget: IAutoMovieRecoveryCameraMapBudget,
-    checkpoint: () => void,
-    onProposal: (() => void) | undefined = undefined,
+    checkpoint: AutoMovieRecoveryBudgetCallback.Checkpoint,
+    onProposal: AutoMovieRecoveryBudgetCallback.Checkpoint | undefined = undefined,
     onTrace?: ((event: IAutoMovieRecoveryResectionTrace) => void) | undefined,
-  ): IAutoMovieRecoveryResectionConsensus {
+  ): IAutoMovieResult<IAutoMovieRecoveryResectionConsensus, IAutoMovieRecoveryError.IInterruption> {
     return fitRecoveryResectionConsensus(
       points,
       pixels,
@@ -421,11 +422,11 @@ export namespace AutoMovieRecoveryCameraGeometry {
   /**
    * Centre a nonempty pixel-point population and scale its mean Euclidean
    * distance to sqrt(2). Return normalized coordinates and a row-major
-   * similarity transform. Coincident or unrepresentable charts throw.
+   * similarity transform. Refused charts report their measured spread.
    */
   export function normalizeImagePoints(
     points: readonly (readonly [number, number])[],
-  ): IAutoMovieRecoveryImagePointsNormalization.IResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryImagePointsNormalization.IResult, IAutoMovieRecoveryError.IAdmission, null> {
     return normalizeRecoveryImagePoints(points);
   }
 

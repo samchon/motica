@@ -7,52 +7,56 @@ import type {
 
 import { crossRecoveryConicDirections } from "./crossRecoveryConicDirections";
 import { measureRecoveryConicDistance } from "./measureRecoveryConicDistance";
+import { recoveryConicResult } from "./recoveryConicResult";
 import { validateRecoveryConicApproximation } from "./validateRecoveryConicApproximation";
 
-/** Fits tangent-aligned conics using a sampled radial-displacement criterion. */
+/**
+ * Fits tangent-aligned conics using a sampled radial-displacement criterion.
+ *
+ * The G1 bitangent conics follow Ahn's control-triangle subdivision (Y. J.
+ * Ahn, Conic approximation of planar curves, CAD 33 (2001), 867-872): endpoint
+ * tangent interpolation, a positive fullness factor and subdivision into a
+ * containing tangent triangle, as the paper's public abstract and section
+ * preview establish. Its characterization theorem and error function are not
+ * reproduced. This adaptation instead minimizes a sampled maximum
+ * radial-correspondence distance: each source point and its conic point lie on
+ * one ray from the tangent intersection, and the signed displacement grows
+ * with the weight, so bisection balances the positive and negative extremes.
+ *
+ * Samples at odd 1/32 intervals validate weights fitted on even intervals.
+ * Their distance is an observed discrepancy, never a continuous Hausdorff
+ * bound, and a complete result covers the chart only under this sampled
+ * criterion. Inflections and inadmissible triangles cause bisection. A
+ * straight chart takes a collinear quadratic, the conic's degenerate case,
+ * when it is collinear to roundoff or, where the control triangle refuses a
+ * chart whose curvature keeps its sign, when its samples advance along its
+ * chord within `toleranceMm` of it: a bend below its coordinates' roundoff
+ * between close inflections, which every depth would otherwise refuse. That
+ * primitive's end tangents are its chord's, so G1 holds there only to the
+ * tolerance's bend. Incident endpoint jets request exact right and left
+ * limits, so supplied breaks keep genuine source corners without
+ * finite-difference displacements.
+ *
+ * @param curve The planar source; its callbacks are borrowed and must be
+ *   deterministic.
+ * @param options The tolerance in millimetres and the arc, depth and query
+ *   budgets.
+ * @returns The arcs with their sampled discrepancies, or a partial result
+ *   that omits the intervals an exhausted budget left unresolved. A failing
+ *   source callback refuses the whole call.
+ * @see https://doi.org/10.1016/S0010-4485(00)00110-X
+ */
 export function approximateRecoveryConicsAhn(
   curve: IAutoMoviePlanarCurveSource,
   options: IAutoMovieConicApproximation.IOptions,
 ): IAutoMovieConicApproximation.IResult {
-  /**
-   * Construct G1 bitangent conics using Ahn's control-triangle subdivision
-   * scheme.
-   *
-   * Basis: Y. J. Ahn, Conic approximation of planar curves, CAD 33 (2001),
-   * 867-872, doi:10.1016/S0010-4485(00)00110-X. The public primary abstract and
-   * section preview establish endpoint tangent interpolation, positive fullness
-   * factor and subdivision into a containing tangent triangle. The inaccessible
-   * characterization theorem and its specific error function are NOT reproduced.
-   * This explicitly labelled adaptation minimizes a sampled radial-correspondence
-   * maximum distance instead: each source point and conic point lie on the same
-   * ray from the tangent intersection. Its signed displacement increases with the
-   * weight, so bisection balances positive and negative extreme discrepancies.
-   *
-   * Samples at odd 1/32 intervals validate weights fitted on even intervals.
-   * Their distance is an observable discrepancy, never a continuous Hausdorff
-   * bound. A complete result only covers the supplied chart within this sampled
-   * criterion. Inflections and inadmissible triangles cause bisection; exhausted
-   * budgets omit unresolved intervals and return partial. Straight charts
-   * admit an explicit collinear quadratic, the conic's degenerate case: exactly
-   * collinear to roundoff, or, where the control triangle refuses a chart whose
-   * curvature keeps its sign, when its samples advance along its chord within
-   * toleranceMm of it (a bend below its coordinates' roundoff, between close
-   * inflections, refused at every depth otherwise). Such a primitive's end
-   * tangents are its chord's, so G1 holds there only to that tolerance's bend.
-   * Source callbacks are borrowed and must be deterministic; callback failures
-   * refuse the whole call. Incident endpoint jets request exact
-   * right/left limits so supplied breaks preserve genuine source corners without
-   * finite-difference displacements.
-   */
   const method: string =
     "Ahn 2001 triangle construction / sampled radial-minimax adaptation";
   const diagnostics: string[] = validateRecoveryConicApproximation(
     curve,
     options,
   );
-  let arcs:
-    | [IAutoMovieRegisteredConicArc, ...IAutoMovieRegisteredConicArc[]]
-    | undefined;
+  let arcs: IAutoMovieRegisteredConicArc[] | undefined;
   let queries: number = 0;
   let unresolved: number = 0;
   const reasons: Map<string, number> = new Map();
@@ -63,30 +67,7 @@ export function approximateRecoveryConicsAhn(
   function result(
     status: "complete" | "partial" | "refused",
   ): IAutoMovieConicApproximation.IResult {
-    if (status === "refused" || arcs === undefined)
-      return {
-        method,
-        success: false,
-        arcs: [],
-        diagnostics,
-        maximumSampleErrorMm: 0,
-        certified: false,
-        queries,
-      };
-    return {
-      method,
-      success: true,
-      type: status,
-      arcs,
-      diagnostics,
-      maximumSampleErrorMm: arcs.reduce(
-        (maximum: number, arc: IAutoMovieRegisteredConicArc): number =>
-          Math.max(maximum, arc.maximumSampleErrorMm),
-        0,
-      ),
-      certified: false,
-      queries,
-    };
+    return recoveryConicResult(method, status, arcs, queries, diagnostics);
   }
   if (diagnostics.length !== 0) return result("refused");
   diagnostics.push(

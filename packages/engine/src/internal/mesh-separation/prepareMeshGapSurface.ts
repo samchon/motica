@@ -1,6 +1,6 @@
 import type { IAutoMovieMesh } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { buildMeshQueryHierarchy } from "../mesh-query-hierarchy/buildMeshQueryHierarchy";
 import { triangleIndicesOf } from "../mesh-topology/triangleIndicesOf";
 import type { IMeshGapSurface } from "./IMeshGapSurface";
 import type { IMeshGapTriangle } from "./IMeshGapTriangle";
@@ -39,5 +39,5 @@ export function prepareMeshGapSurface(
       ),
     });
   }
-  return { root: AutoMovieEngineGeometry.buildMeshQueryHierarchy(triangles) };
+  return { root: buildMeshQueryHierarchy(triangles) };
 }

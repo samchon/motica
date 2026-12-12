@@ -4,6 +4,7 @@ import type {
 } from "@automovie/interface";
 
 import { clipTrackShapeFaults } from "../../motion-validation/clipTrackShapeFaults";
+import { ClipPlaybackInputError } from "./ClipPlaybackInputError";
 
 /**
  * One track's keyframe payload, read through the shared contract. The sampler
@@ -15,8 +16,15 @@ export function validateTrackShape(
   track: IAutoMovieTrack,
   key: string,
   duration: number,
+  path: string,
 ): void {
   const fault: IAutoMovieClipShapeFault | undefined =
     clipTrackShapeFaults(track, duration)[0];
-  if (fault !== undefined) throw new Error(`track "${key}" ${fault.message}`);
+  if (fault !== undefined)
+    throw new ClipPlaybackInputError(
+      fault.kind,
+      `${path}.${fault.field}`,
+      fault.value,
+      `track "${key}" ${fault.message}`,
+    );
 }

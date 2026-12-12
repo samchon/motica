@@ -14,6 +14,7 @@ import {
 
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 void test("a prepared foot strike leaves its occurrence unread during playback", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -24,7 +25,7 @@ void test("a prepared foot strike leaves its occurrence unread during playback",
     }),
   );
   const motion: IAutoMovieMotionHumanPrepared =
-    AutoMovieMotionHumanStrike.footStrike(watched.context);
+    requireMotionValue(AutoMovieMotionHumanStrike.footStrike(watched.context));
   const sample: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
     AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
   const entry: IAutoMovieMotionHumanPosture = watched.context.entry.posture;
@@ -37,7 +38,7 @@ void test("a prepared foot strike leaves its occurrence unread during playback",
   assertReplay(read, first, last);
 
   const rebuilding = (seconds: number): IAutoMovieMotionHumanPosture => {
-    const rebuilt = AutoMovieMotionHumanStrike.footStrike(watched.context);
+    const rebuilt = requireMotionValue(AutoMovieMotionHumanStrike.footStrike(watched.context));
     return AutoMovieMotionHumanEvaluator.prepareRead(body, rebuilt)(
       seconds, [], undefined, entry,
     );

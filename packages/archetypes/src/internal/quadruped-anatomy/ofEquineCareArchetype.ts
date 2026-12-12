@@ -14,7 +14,7 @@ import type { AutoMovieArchetypeEquineCare } from "../../animals/AutoMovieArchet
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { UP } from "../world-axes/UP";
 import { ZERO } from "../world-axes/ZERO";
@@ -179,10 +179,10 @@ export function ofEquineCareArchetype(
     frame: (
       sample: AutoMovieArchetypeRide.IPose<string, string>,
       id: string,
-    ): IAutoMovieTransform => {
+    ): AutoMovieArchetype.IAdmission<IAutoMovieTransform> => {
       const binding: IEquineCareBinding | undefined = bindings.get(id);
       if (binding === undefined)
-        throw new AutoMovieArchetypeRefusal({
+        return refuseArchetypeOperation({
           kind: "parameter",
           archetype: "equid",
           axis: "point",
@@ -207,7 +207,7 @@ export function ofEquineCareArchetype(
         now.rotation,
         binding.inverse,
       );
-      return AutoMovieArchetypeFrame.compose(
+      const value: IAutoMovieTransform = AutoMovieArchetypeFrame.compose(
         sample.placement,
         AutoMovieArchetypeFrame.move(
           {
@@ -220,6 +220,7 @@ export function ofEquineCareArchetype(
           binding.record.frame,
         ),
       );
+      return { success: true, value };
     },
   };
 }

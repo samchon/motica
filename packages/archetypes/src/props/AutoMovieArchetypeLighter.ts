@@ -10,14 +10,13 @@ export namespace AutoMovieArchetypeLighter {
    * @param params The optional scene ID and BIC model.
    * @param seed The seed for the recorded recipe. Without a seed, the draw uses
    *   the original defaults.
-   * @returns The model with its named contact frames in model space.
-   * @throws {AutoMovieArchetypeRefusal} When the model or a fixed parameter
-   *   lies outside its admitted recipe.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLighter.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLighter.Affordance,
     AutoMovieArchetypeLighter.Dimension
   > {

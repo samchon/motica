@@ -1,4 +1,5 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 
 /**
  * Name the failing count and the count already available when grid placement
@@ -15,8 +16,8 @@ export function furnishRoomCapacityError(
   key: string,
   count: number,
   fits: number,
-): AutoMovieArchetypeRefusal {
-  return new AutoMovieArchetypeRefusal({
+): IAutoMovieArchetypeError {
+  return createArchetypeError({
     kind: "parameter",
     archetype: id,
     axis: key,

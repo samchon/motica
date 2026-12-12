@@ -1,7 +1,8 @@
 import type { IAutoMovieGaitTable } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
-import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import { QUADRUPED_GAIT_LIMBS } from "../quadruped-gait/QUADRUPED_GAIT_LIMBS";
 import { EQUINE_GAIT_FOLLOW } from "./EQUINE_GAIT_FOLLOW";
 import { EQUINE_GAIT_FROUDE } from "./EQUINE_GAIT_FROUDE";
 import { EQUINE_GAIT_GAITS } from "./EQUINE_GAIT_GAITS";
@@ -85,7 +86,7 @@ export function createEquineGaitTable(): AutoMovieArchetypeQuadrupedGait.ITable 
   }
 
   return {
-    limbs: AutoMovieArchetypeQuadrupedGait.LIMBS,
+    limbs: QUADRUPED_GAIT_LIMBS,
     order: EQUINE_GAIT_GAITS,
     explicit: ["passage", "piaffe", "reinBack"],
     backward: "reinBack",

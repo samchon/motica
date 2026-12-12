@@ -1,16 +1,17 @@
 import { AutoMovieEngineProduction } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieProductionRenderLayer,
-  IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
-  IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import { Quaternion, Vector3 } from "three";
 
+import { reportSceneRetirement } from "../scene-assembly/reportSceneRetirement";
 import type { IBuildPolygonShotActorInput } from "./IBuildPolygonShotActorInput";
 import type { IBuildPolygonShotActorResult } from "./IBuildPolygonShotActorResult";
 import type { IPolygonShotParentFrame } from "./IPolygonShotParentFrame";
 import { buildHumanPolygon } from "./buildHumanPolygon";
+import { readPolygonActorFrame } from "./readPolygonActorFrame";
 
 /**
  * Build a polygon actor and its source-frame sampler for a compiled shot. A
@@ -23,7 +24,7 @@ import { buildHumanPolygon } from "./buildHumanPolygon";
  */
 export function buildPolygonShotActor(
   input: IBuildPolygonShotActorInput,
-): IBuildPolygonShotActorResult {
+): IAutoMovieResult<IBuildPolygonShotActorResult, IAutoMovieMotionError> {
   const {
     shot,
     subject,
@@ -35,16 +36,21 @@ export function buildPolygonShotActor(
   } = input;
   const drawing: ReturnType<typeof buildHumanPolygon> = buildHumanPolygon(
     opening,
-    {
-      ...(partColors === undefined ? {} : { partColors }),
-      presentation: {
-        subject,
-        cues: shot.polygonBodyCues ?? [],
-        poseAt,
-        ...(actorFrameAt === undefined ? {} : { actorFrameAt }),
-      },
-    },
+    partColors === undefined ? {} : { partColors },
   );
+  let prepared: ReturnType<typeof drawing.preparePresentation>;
+  try {
+    prepared = drawing.preparePresentation({
+      subject,
+      cues: shot.polygonBodyCues ?? [],
+      poseAt,
+      ...(actorFrameAt === undefined ? {} : { actorFrameAt }),
+    });
+  } catch (error: unknown) {
+    reportSceneRetirement([drawing.dispose], { error });
+    throw error;
+  }
+  const drawAt: (typeof prepared)["value"] = prepared.value;
   const parentFrame: IPolygonShotParentFrame | undefined =
     actorFrameAt === undefined
       ? undefined
@@ -54,42 +60,49 @@ export function buildPolygonShotActor(
           scale: new Vector3(),
         };
   const shotId: string = shot.id;
-  return {
+  const value: IBuildPolygonShotActorResult = {
     drawing,
-    drawLayer: (layer: IAutoMovieProductionRenderLayer): void => {
+    drawLayer: (layer: IAutoMovieProductionRenderLayer): IAutoMovieResult<null, IAutoMovieMotionError> => {
       if (layer.shot !== shotId)
-        throw new Error(`Polygon actor ${subject} belongs to shot ${shotId}`);
+        return refuseLayer("shot", layer.shot, shotId,
+          `Polygon actor ${subject} belongs to shot ${shotId}`,
+          "Apply the actor to a layer of its source shot.");
       const seconds: number =
         AutoMovieEngineProduction.productionFrameBoundaryToSeconds({
           frame: layer.sourceFrame,
           frameRate,
         });
-      if (actorFrameAt === undefined) {
-        drawing.drawAt!(seconds);
-        return;
-      }
-      const {
-        position: translation,
-        rotation: orientation,
-      }: IAutoMovieRigidTransform = actorFrameAt(seconds);
-      const { x: tx, y: ty, z: tz }: IAutoMovieVector3 = translation;
-      const { x, y, z, w }: IAutoMovieQuaternion = orientation;
-      if (Math.abs(x ** 2 + y ** 2 + z ** 2 + w ** 2 - 1) > 1e-6)
-        throw new Error(`Invalid staging frame for polygon actor ${subject}`);
-      const position: Vector3 = new Vector3(tx, ty, tz);
-      const rotation: Quaternion = new Quaternion(x, y, z, w).normalize();
+      if (actorFrameAt === undefined) return drawAt(seconds);
+      const staged: ReturnType<typeof readPolygonActorFrame> =
+        readPolygonActorFrame(actorFrameAt, seconds, subject);
+      if (!staged.success) return staged;
       const parent = drawing.object.parent;
-      if (parent !== null) {
-        parent.worldToLocal(position);
-        const frame: IPolygonShotParentFrame = parentFrame!;
-        parent.matrixWorld.decompose(
-          frame.position,
-          frame.rotation,
-          frame.scale,
-        );
-        rotation.premultiply(frame.rotation.invert());
-      }
-      drawing.drawAt!(seconds, { position, rotation });
+      if (parent === null) return drawAt(seconds, staged.value, staged.value);
+      const position: Vector3 = parent.worldToLocal(staged.value.position.clone());
+      const frame: IPolygonShotParentFrame = parentFrame!;
+      parent.matrixWorld.decompose(frame.position, frame.rotation, frame.scale);
+      const rotation: Quaternion = staged.value.rotation.clone().premultiply(frame.rotation.invert());
+      return drawAt(seconds, { position, rotation }, staged.value);
     },
   };
+  return { ...prepared, value };
+
+  function refuseLayer(
+    axis: string,
+    observed: unknown,
+    expected: string,
+    reason: string,
+    fix: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        domain: "motion", kind: "rule", severity: "error", axis,
+        performer: subject, act: "drawLayer", instance: 0,
+        path: `$input.${axis}`, value: observed, expected, reason, fix,
+        feasible: null, location: { subject },
+      }],
+    };
+  }
 }

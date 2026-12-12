@@ -1,15 +1,13 @@
-import {
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
 import type {
+  AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffector,
-  IAutoMovieQuaternion,
-  IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { ILocal } from "./ILocal";
 import { humanStrokeFramed } from "./humanStrokeFramed";
 import { humanStrokeSideOf } from "./humanStrokeSideOf";
@@ -22,31 +20,18 @@ export function local(
   context: IAutoMovieMotionHumanActionContext,
   effector: IAutoMovieMotionHumanEffector,
   t: number,
-): ILocal {
-  const hand: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-    context,
-    {
-      target: {
-        type: "link",
-        link:
-          humanStrokeSideOf(context, effector) === "left"
-            ? "leftHand"
-            : "rightHand",
-      },
-    },
-  )(t);
-  const point: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-    context,
-    { target: humanStrokeFramed(context, effector) },
-  )(t);
-  const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
-    hand.rotation,
-  );
-  return {
-    position: AutoMovieEngineQuaternion.rotateVector(
-      inverse,
-      AutoMovieEngineVector3.subtract(point.position, hand.position),
-    ),
-    rotation: AutoMovieEngineQuaternion.multiply(inverse, point.rotation),
-  };
+  bound?: AutoMovieHumanSide,
+): IAutoMovieResult<ILocal, IAutoMovieMotionError, null> {
+  const side: ReturnType<typeof humanStrokeSideOf> = bound === undefined
+    ? humanStrokeSideOf(context, effector, t)
+    : { success: true, value: bound };
+  if (!side.success) return side;
+  const target: ReturnType<typeof humanStrokeFramed> = humanStrokeFramed(context, effector, t);
+  if (!target.success) return withContactWarnings(target, side);
+  const relative: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
+    AutoMovieMotionHumanFrame.prepareRelative(context, {
+      target: target.value,
+      in: { type: "link", link: side.value === "left" ? "leftHand" : "rightHand" },
+    })(t);
+  return withContactWarnings(relative, side, target);
 }

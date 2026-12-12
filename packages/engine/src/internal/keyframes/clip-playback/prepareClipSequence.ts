@@ -17,8 +17,11 @@ import { sameTrackTimes } from "./sameTrackTimes";
  */
 export function prepareClipSequence(
   clips: readonly IAutoMovieClip[],
+  path: string = "$clips",
 ): IPreparedClipSequence {
-  const prepared: IPreparedTracks[] = clips.map(prepareTracks);
+  const prepared: IPreparedTracks[] = clips.map((clip, index) =>
+    prepareTracks(clip, `${path}[${index}]`),
+  );
   const keys: string[] = [];
   const places: Map<string, number> = new Map();
   const candidates: IClipSequenceCandidate[][] = [];

@@ -51,8 +51,12 @@ export function createHumanObjectProp(
       : Object.assign(
           (
             state: Readonly<Record<string, number>>,
-          ): IAutoMovieMotionHumanProp.IPosed =>
-            readHumanObjectPosedModel(model.articulate!(state)),
+          ): IAutoMovieMotionHumanProp.ArticulationResult => {
+            const result = model.articulate!(state);
+            return "success" in result
+              ? { ...result, value: readHumanObjectPosedModel(result.value) }
+              : { success: true, value: readHumanObjectPosedModel(result) };
+          },
           articulateSite === undefined ? {} : { site: articulateSite },
         );
   const prop: IAutoMovieMotionHumanProp = {

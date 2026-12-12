@@ -2,6 +2,7 @@ import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmCarry,
   IAutoMovieMotionHumanArmTrajectory,
@@ -13,9 +14,9 @@ import type {
   IAutoMovieMotionHumanPrimitive,
   IAutoMovieMotionWeaponContact,
   IAutoMovieMotionWeaponPath,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_CHANNEL_MASK_ALL } from "../action-channels/HUMAN_CHANNEL_MASK_ALL";
 import { HUMAN_CHANNEL_MASK_LEGGED } from "../action-channels/HUMAN_CHANNEL_MASK_LEGGED";
 import { HUMAN_CHANNEL_ORDER } from "../action-channels/HUMAN_CHANNEL_ORDER";
@@ -23,12 +24,16 @@ import { humanChannelBit } from "../action-channels/humanChannelBit";
 import { humanChannelMask } from "../action-channels/humanChannelMask";
 import { humanMaskChannels } from "../action-channels/humanMaskChannels";
 import { prepareHumanChannelMerge } from "../action-channels/prepareHumanChannelMerge";
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanContactSeconds } from "../human-contact-windows/humanContactSeconds";
 import type { IComposedHumanActionPlan } from "./IComposedHumanActionPlan";
 import type { IComposedHumanClaim } from "./IComposedHumanClaim";
 import type { IComposedHumanReads } from "./IComposedHumanReads";
 import { prepareHumanPrimitiveHolds } from "./prepareHumanPrimitiveHolds";
 import { prepareHumanPrimitiveReads } from "./prepareHumanPrimitiveReads";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * An action composed of part primitives over a base.
@@ -58,15 +63,11 @@ import { prepareHumanPrimitiveReads } from "./prepareHumanPrimitiveReads";
  * dependencies backward and leaves unrelated writers unevaluated; omitted
  * dependencies require all channels.
  * Parameter props: The base, the clock and the primitives.
- * Returns: The plan.
- * When the base and the clock differ in duration, a primitive
- * claims no channel, a primitive's window is reversed or leaves the clock, or
- * two primitives claim one channel over overlapping windows; and whatever a
- * primitive's plan refuses with (a planned arm's `AutoMovieMotionHumanRefusal`).
+ * Returns: The admitted plan or its playable prefix and planning findings.
  */
 export function composeMotionHumanAction(
   props: IAutoMovieMotionHumanComposeAutoMovieMotionHumanAction.IProps,
-): IComposedHumanActionPlan {
+): IAutoMovieResult<IComposedHumanActionPlan, IAutoMovieMotionError, IComposedHumanActionPlan | null> {
   const duration: number = props.clock.end;
   if (Math.abs(props.base.end - duration) > 1e-6)
     throw new Error("A composed action's base lasts as long as its clock");
@@ -102,7 +103,7 @@ export function composeMotionHumanAction(
         `A primitive on ${p.channels.join(", ")} has a window outside its action`,
       );
   }
-  claims.forEach(({ primitive: a, claim }: IComposedHumanClaim, i: number): void => {
+  for (const [i, { primitive: a, claim }] of claims.entries()) {
     for (const { primitive: b, claim: other } of claims.slice(i + 1))
       if (
         (claim & other) !== 0 &&
@@ -111,31 +112,15 @@ export function composeMotionHumanAction(
         const shared: AutoMovieMotionHumanChannel = a.channels.find(
           (c: AutoMovieMotionHumanChannel): boolean => (humanChannelBit(c) & other) !== 0,
         )!;
-        throw new AutoMovieMotionHumanRefusal({
+        return { success: false, value: null, errors: [toHumanMotionError({
           kind: "channel",
           axis: "channel",
           value: shared,
           reason: `Two primitives claim the ${shared} channel at the same time`,
           fix: "give one of the two movements another body part or another time",
-        });
+        })] };
       }
-  });
-  const contacts: IAutoMovieMotionHumanContactWindow[] = [
-    ...props.base.contacts,
-    ...primitives.flatMap(
-      (
-        p: IAutoMovieMotionHumanPrimitive,
-      ): readonly IAutoMovieMotionHumanContactWindow[] => p.contacts ?? [],
-    ),
-  ];
-  const weapons: IAutoMovieMotionWeaponPath[] = [
-    ...(props.base.weapons ?? []),
-    ...primitives.flatMap(
-      (
-        p: IAutoMovieMotionHumanPrimitive,
-      ): readonly IAutoMovieMotionWeaponPath[] => p.weapons ?? [],
-    ),
-  ];
+  }
   const base: IAutoMovieMotionHumanActionPlan = props.base;
 
   /**
@@ -223,6 +208,8 @@ export function composeMotionHumanAction(
     base: IAutoMovieMotionHumanActionPlan;
     choices: IAutoMovieHumanLimbGoal.Choices | undefined;
     scope: IEvaluationScope;
+    warnings: readonly IAutoMovieMotionError[];
+    errors?: readonly IAutoMovieMotionError[];
   }
 
   interface IArmSlot {
@@ -277,13 +264,26 @@ export function composeMotionHumanAction(
   }
 
   const provisional: IChain = prepareComposition(base, primitives, "prepare");
+  const complete: boolean = provisional.errors === undefined;
+  const admitted = provisional.writers.map(({ primitive }) => primitive);
   const preparedPosture = preparePosture(provisional);
+  const contacts: IAutoMovieMotionHumanContactWindow[] = [
+    ...base.contacts,
+    ...admitted.flatMap((primitive) => primitive.contacts ?? []),
+  ].filter((contact) => complete || (
+    contact.support.kind === "ground" &&
+    (contact.kind === "plant" || contact.kind === "pivot" || contact.kind === "bear")
+  ));
+  const weapons: IAutoMovieMotionWeaponPath[] = complete ? [
+    ...(base.weapons ?? []),
+    ...admitted.flatMap((primitive) => primitive.weapons ?? []),
+  ] : [];
 
   // Primitives that move only the head, the arms and the hands leave the
   // root, the trunk and the legs as the base keeps them: still wherever the
   // base keeps its legs still or holds still altogether.
-  const legsStill: { start: number; end: number } | undefined = claims.some(
-    ({ claim }: IComposedHumanClaim): boolean => (claim & HUMAN_CHANNEL_MASK_LEGGED) !== 0,
+  const legsStill: { start: number; end: number } | undefined = admitted.some(
+    (primitive): boolean => (humanChannelMask(primitive.channels) & HUMAN_CHANNEL_MASK_LEGGED) !== 0,
   )
     ? undefined
     : (base.legsStill ?? base.still);
@@ -291,7 +291,7 @@ export function composeMotionHumanAction(
   // window: the base's and the primitives' (`IAutoMovieMotionHumanPrimitive.follows`).
   const follows: IAutoMovieMotionHumanFollow[] = [
     ...(base.follows ?? []),
-    ...primitives.flatMap(
+    ...admitted.flatMap(
       (p: IAutoMovieMotionHumanPrimitive): IAutoMovieMotionHumanFollow[] =>
         p.follows === true
           ? p.channels.map(
@@ -306,9 +306,9 @@ export function composeMotionHumanAction(
           : [],
     ),
   ];
-  const events: IAutoMovieMotionEvent[] = props.clock.events();
+  const events: IAutoMovieMotionEvent[] = complete ? props.clock.events() : [];
   // The contact is one of the plan's events, named (`motionHumanContact`).
-  if (props.contact !== undefined)
+  if (complete && props.contact !== undefined)
     humanContactSeconds({ contact: props.contact, events });
   const plan: IComposedHumanActionPlan = {
     end: duration,
@@ -330,20 +330,21 @@ export function composeMotionHumanAction(
         0,
       ),
     ),
-    ...(props.contact === undefined ? {} : { contact: props.contact }),
+    ...(!complete || props.contact === undefined ? {} : { contact: props.contact }),
     ...(base.holds === undefined ? {} : { holds: base.holds }),
     // Solved once the performance is placed: the base's own solution, then
     // each primitive's on the posture so far (`IAutoMovieMotionHumanPrimitive.ready`).
-    ...(base.prepare === undefined &&
+    ...(!complete || (base.prepare === undefined &&
     // No primitive solves what it reads of other performers once placed.
     !primitives.some(
       (p: IAutoMovieMotionHumanPrimitive): boolean => p.ready !== undefined,
-    )
+    ))
       ? {}
       : {
-          prepare: (): IComposedHumanActionPlan => {
-            const readyBase: IAutoMovieMotionHumanActionPlan =
-              base.prepare?.() ?? base;
+          prepare: (): ReturnType<NonNullable<IComposedHumanActionPlan["prepare"]>> => {
+            const placed: ReturnType<typeof readPreparedHumanPlan> = readPreparedHumanPlan(base);
+            if (!placed.success && placed.value === null) return { ...placed, value: null };
+            const readyBase: IAutoMovieMotionHumanActionPlan = placed.value!;
             const choices = combineChoices(
               readyBase.armChoices,
               provisional.writers,
@@ -367,8 +368,8 @@ export function composeMotionHumanAction(
               "ready",
             );
             const { prepare: _prepare, ...rest } = plan;
-            const read = preparePosture(ready);
-            return {
+            const read: ReturnType<typeof preparePosture> = preparePosture(ready);
+            const value: IComposedHumanActionPlan = {
               ...rest,
               contacts: [
                 ...readyBase.contacts,
@@ -387,10 +388,29 @@ export function composeMotionHumanAction(
                 : { armChoices: ready.choices }),
               ...(source.goals === undefined ? {} : { goals: source.goals }),
             };
+            const errors: IAutoMovieMotionError[] = [
+              ...(placed.success ? [] : placed.errors),
+              ...(ready.errors ?? []),
+            ];
+            if (errors.length === 0)
+              return withContactWarnings({ success: true, value }, placed, ready);
+            // Only the admitted writers can contribute to the preview.
+            const { contact: _contact, weapons: _weapons, holds: _holds, stop: _stop, ...preview } = value;
+            return withContactWarnings({
+              success: false,
+              value: {
+                ...preview,
+                events: [],
+                contacts: value.contacts.filter((contact: IAutoMovieMotionHumanContactWindow): boolean =>
+                  contact.support.kind === "ground" &&
+                  (contact.kind === "plant" || contact.kind === "pivot" || contact.kind === "bear")),
+              },
+              errors,
+            }, placed, ready);
           },
         }),
     ...(weapons.length === 0 ? {} : { weapons }),
-    ...(base.stop === undefined
+    ...(!complete || base.stop === undefined
       ? {}
       : {
           stop: (events: readonly IAutoMovieMotionWeaponContact[]): void =>
@@ -400,7 +420,10 @@ export function composeMotionHumanAction(
     preparePosture: preparedPosture,
     prepareOutgoing: () => preparePosture(provisional, true)(),
   };
-  return plan;
+  const warnings = provisional.warnings.length === 0 ? {} : { warnings: provisional.warnings };
+  return provisional.errors === undefined
+    ? { success: true, value: plan, ...warnings }
+    : { success: false, value: plan, errors: provisional.errors, ...warnings };
 
   /**
    * A second of the action, the nearest end outside it.
@@ -543,8 +566,10 @@ export function composeMotionHumanAction(
     stage: "prepare" | "ready",
   ): IChain {
     const scope: IEvaluationScope = { current: undefined };
-    const solvedArms: (readonly IAutoMovieMotionHumanArmTrajectory.Played[])[] =
-      [];
+    const solvedArms: (readonly (IAutoMovieMotionHumanArmTrajectory.Played | undefined)[] | null)[] = [];
+    const warnings: IAutoMovieMotionError[] = [];
+    let errors: readonly IAutoMovieMotionError[] | undefined;
+    let failedGroup: number | undefined;
     let prefix: Prefix = prepareRemembered(
       0,
       (
@@ -562,6 +587,8 @@ export function composeMotionHumanAction(
     const written: IWriter[] = [];
     let choices = base.armChoices;
     for (const [i, source] of parts.entries()) {
+      const arm: IArmSlot | undefined = stagedArms[i];
+      if (errors !== undefined && (arm === undefined || arm.slot !== failedGroup)) continue;
       const prepareBefore = (): IAutoMovieMotionHumanPrimitive.Reader =>
         prepareReader(
           prefix,
@@ -569,16 +596,40 @@ export function composeMotionHumanAction(
           scope,
           choices,
         );
-      const arm: IArmSlot | undefined = stagedArms[i];
       let staged: IAutoMovieMotionHumanPrimitive | undefined;
       if (stage === "prepare" && arm !== undefined) {
-        if (i === arm.first)
-          solvedArms[arm.slot] = arm.stage.solve(prepareBefore(), arm.members);
-        staged = arm.stage.bind(solvedArms[arm.slot]![arm.member]!);
-      } else
-        staged = stage === "prepare"
-          ? source.prepare?.(prepareBefore())
-          : source.ready?.(prepareBefore(), base);
+        if (i === arm.first) {
+          const solved = arm.stage.solve(prepareBefore(), arm.members);
+          warnings.push(...(solved.warnings ?? []));
+          solvedArms[arm.slot] = solved.value;
+          if (!solved.success) {
+            errors = solved.errors;
+            failedGroup = arm.slot;
+          }
+        }
+        const played = solvedArms[arm.slot]?.[arm.member];
+        if (played === undefined) continue;
+        staged = arm.stage.bind(played);
+      } else if (stage === "ready") {
+        if (source.ready !== undefined) {
+          const outcome: ReturnType<typeof source.ready> = source.ready(prepareBefore(), base);
+          warnings.push(...(outcome.warnings ?? []));
+          if (!outcome.success) {
+            errors = outcome.errors;
+            break;
+          }
+          staged = outcome.value;
+        }
+      } else {
+        try {
+          staged = source.prepare?.(prepareBefore());
+        } catch (error: unknown) {
+          if (!isHumanMotionAbort(error) || error.structural) throw error;
+          errors = error.findings?.map((finding) =>
+            toHumanMotionError(finding.refusal, finding.time, finding.point)) ?? [error];
+          break;
+        }
+      }
       const primitive: IAutoMovieMotionHumanPrimitive =
         staged === undefined ? source : preparedWriter(source, staged);
       const channels: readonly AutoMovieMotionHumanChannel[] =
@@ -599,7 +650,15 @@ export function composeMotionHumanAction(
       if (primitive.armChoice !== undefined)
         choices = combineChoices(choices, [writer]);
     }
-    return { writers: written, prefix, base, choices, scope };
+    return {
+      writers: written,
+      prefix,
+      base,
+      choices,
+      scope,
+      warnings,
+      ...(errors === undefined ? {} : { errors }),
+    };
   }
 
   /**

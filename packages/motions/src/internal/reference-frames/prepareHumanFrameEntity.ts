@@ -4,16 +4,21 @@ import type {
   IAutoMovieMotionHumanActionContext,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import type { IEntityBinding } from "./IEntityBinding";
+import type { HumanFrameAtResult } from "./HumanFrameAtResult";
+import { bindHumanFrameSelector } from "./bindHumanFrameSelector";
+import type { HumanPostureAt } from "./HumanPostureAt";
+import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
+import { readWorldFrameTarget } from "./readWorldFrameTarget";
 import type { IEntityReader } from "./IEntityReader";
-import type { IEntityStage } from "./IEntityStage";
+import type { IEntityBinding } from "./IEntityBinding";
+import type { EntityStage } from "./EntityStage";
 import type { IHumanFrameSolves } from "./IHumanFrameSolves";
 import { prepareAimedFrameTarget } from "./prepareAimedFrameTarget";
 import { prepareBetweenFrameTarget } from "./prepareBetweenFrameTarget";
 import { prepareHumanFramePlace } from "./prepareHumanFramePlace";
 import { prepareMirrorFrameTarget } from "./prepareMirrorFrameTarget";
 import { prepareOffsetFrameTarget } from "./prepareOffsetFrameTarget";
+import { prepareRefusedFrameTarget } from "./prepareRefusedFrameTarget";
 import { prepareStillFrameTarget } from "./prepareStillFrameTarget";
 import { prepareSurfacePatchAim } from "./prepareSurfacePatchAim";
 import { prepareSurfacePatchFrameTarget } from "./prepareSurfacePatchFrameTarget";
@@ -21,6 +26,7 @@ import { prepareTurnFrameTarget } from "./prepareTurnFrameTarget";
 import { prepareWornFrameTarget } from "./prepareWornFrameTarget";
 import { readHeldFrameTarget } from "./readHeldFrameTarget";
 import { readRingFrameTargetOffset } from "./readRingFrameTargetOffset";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * A frame target as one the engine reads at a film second: a place, a surface,
@@ -31,16 +37,24 @@ export function prepareHumanFrameEntity(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionFrameTarget,
   solves: IHumanFrameSolves,
-): IEntityStage {
+): EntityStage {
   switch (target.type) {
     case "world":
     case "root":
-    case "site":
+      return prepareStillFrameTarget(target);
     case "link":
     case "segment":
-      return prepareStillFrameTarget(target);
+    case "site": {
+      const entity: string = target.entity ?? context.subject;
+      return (binding: IEntityBinding): IEntityReader => {
+        const bind: () => HumanFrameAtResult = prepareFirstHumanBinding((): HumanFrameAtResult =>
+          bindHumanFrameSelector(context.subject, binding.scope.reader(entity), target),
+        );
+        return readWorldFrameTarget((film: number, input?: HumanPostureAt): ReturnType<HumanFrameAtResult> => bind()(film, input));
+      };
+    }
     case "offset": {
-      const of: IEntityStage = prepareHumanFrameEntity(
+      const of: EntityStage = prepareHumanFrameEntity(
         context,
         target.of,
         solves.of!,
@@ -48,24 +62,24 @@ export function prepareHumanFrameEntity(
       return prepareOffsetFrameTarget(target, of);
     }
     case "surfacePatch": {
-      const of: IEntityStage =
+      const of: EntityStage =
         "kind" in target.of
           ? prepareSurfacePatchAim(context, target.of)
           : prepareHumanFrameEntity(context, target.of, solves.of!);
       const placement = target.placement;
-      const toward: IEntityStage | undefined =
+      const toward: EntityStage | undefined =
         placement.type === "nearest"
           ? prepareHumanFrameEntity(context, placement.toward, solves.toward!)
           : undefined;
       return prepareSurfacePatchFrameTarget(placement, of, toward);
     }
     case "mirror": {
-      const of: IEntityStage = prepareHumanFrameEntity(
+      const of: EntityStage = prepareHumanFrameEntity(
         context,
         target.of,
         solves.of!,
       );
-      const plane: IEntityStage = prepareHumanFrameEntity(
+      const plane: EntityStage = prepareHumanFrameEntity(
         context,
         target.plane,
         solves.plane!,
@@ -73,17 +87,17 @@ export function prepareHumanFrameEntity(
       return prepareMirrorFrameTarget(target, of, plane);
     }
     case "turn": {
-      const of: IEntityStage = prepareHumanFrameEntity(
+      const of: EntityStage = prepareHumanFrameEntity(
         context,
         target.of,
         solves.of!,
       );
-      const from: IEntityStage = prepareHumanFrameEntity(
+      const from: EntityStage = prepareHumanFrameEntity(
         context,
         target.from,
         solves.from!,
       );
-      const to: IEntityStage = prepareHumanFrameEntity(
+      const to: EntityStage = prepareHumanFrameEntity(
         context,
         target.to,
         solves.to!,
@@ -91,48 +105,48 @@ export function prepareHumanFrameEntity(
       return prepareTurnFrameTarget(target, of, from, to);
     }
     case "ring": {
-      return prepareHumanFrameEntity(
-        context,
-        readRingFrameTargetOffset(context, target),
-        solves,
-      );
+      const ring: ReturnType<typeof readRingFrameTargetOffset> =
+        readRingFrameTargetOffset(context, target);
+      return ring.success
+        ? prepareHumanFrameEntity(context, ring.value, solves)
+        : prepareRefusedFrameTarget(context.subject, ring);
     }
     case "between": {
-      const share: number = AutoMovieMotionHumanRefusal.Bound.within(
+      const share: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
         "target.share",
         target.share ?? 0.5,
-        0,
-        1,
+        { kind: "range", minimum: 0, maximum: 1, unit: "" },
       );
-      const a: IEntityStage = prepareHumanFrameEntity(
+      if (!share.success) return prepareRefusedFrameTarget(context.subject, share);
+      const a: EntityStage = prepareHumanFrameEntity(
         context,
         target.a,
         solves.a!,
       );
-      const b: IEntityStage = prepareHumanFrameEntity(
+      const b: EntityStage = prepareHumanFrameEntity(
         context,
         target.b,
         solves.b!,
       );
-      return prepareBetweenFrameTarget(context.subject, target, share, a, b);
+      return prepareBetweenFrameTarget(context.subject, target, share.value, a, b);
     }
     case "aimed": {
-      const at: IEntityStage = prepareHumanFrameEntity(
+      const at: EntityStage = prepareHumanFrameEntity(
         context,
         target.at,
         solves.at!,
       );
-      const toward: IEntityStage = prepareHumanFrameEntity(
+      const toward: EntityStage = prepareHumanFrameEntity(
         context,
         target.toward,
         solves.toward!,
       );
-      const roll: IEntityStage = prepareHumanFrameEntity(
+      const roll: EntityStage = prepareHumanFrameEntity(
         context,
         target.roll,
         solves.roll!,
       );
-      return prepareAimedFrameTarget(target, at, toward, roll);
+      return prepareAimedFrameTarget(context.subject, target, at, toward, roll);
     }
     case "place":
       return prepareHumanFramePlace(context, target, solves);
@@ -146,11 +160,24 @@ export function prepareHumanFrameEntity(
           rotation: AutoMovieEngineQuaternion.identity(),
         },
       });
-    case "held":
-      return (): IEntityReader => prepareStillFrameTarget(readHeldFrameTarget(context, target.prop))();
-    case "worn":
-      return (binding: IEntityBinding): IEntityReader => prepareWornFrameTarget(context, target)(
-        binding,
-      );
+    case "held": {
+      let read: IEntityReader | undefined;
+      return (binding: IEntityBinding): IEntityReader => {
+        if (read !== undefined) return read;
+        const held: ReturnType<typeof readHeldFrameTarget> =
+          readHeldFrameTarget(context, target.prop);
+        read = held.success
+          ? prepareStillFrameTarget(held.value)()
+          : prepareRefusedFrameTarget(context.subject, held)(binding);
+        return read;
+      };
+    }
+    case "worn": {
+      let read: IEntityReader | undefined;
+      return (binding: IEntityBinding): IEntityReader => {
+        read ??= prepareWornFrameTarget(context, target)(binding);
+        return read;
+      };
+    }
   }
 }

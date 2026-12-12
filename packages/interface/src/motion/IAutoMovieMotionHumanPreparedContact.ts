@@ -34,6 +34,11 @@ export interface IAutoMovieMotionHumanPreparedContact {
   /** The point of a planted foot that holds its place. */
   socket?: IAutoMovieMotionHumanContactWindow.Socket;
 
-  /** The share of the body's weight this contact bears, in [0, 1]. */
+  /**
+   * The share of the body's weight this contact bears, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   load?: number;
 }

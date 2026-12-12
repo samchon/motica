@@ -9,6 +9,7 @@ import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeBarrel } from "../../furniture/AutoMovieArchetypeBarrel";
 import { createBarrelArchetype } from "./createBarrelArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A millimetre, the tolerance of #3368 for a placed contact.
 const MM: number = 1e-3;
@@ -17,7 +18,7 @@ const INCH: number = AutoMovieArchetypeUnits.INCH;
 test("draws Pipeline Packaging's drums and KegLand's 50 L DIN keg at their sizes and masses", (): void => {
   const size = (kind: AutoMovieArchetypeBarrel.Kind, axis: "x" | "y", minimum: number, maximum: number, source: string) => ({
     name: `${kind} ${axis === "x" ? "diameter" : "height"}`,
-    measure: (seed: number): number => archetypeExtent(createBarrelArchetype({ kind }, seed), axis).size,
+    measure: (seed: number): number => archetypeExtent(requireArchetypeFixture(createBarrelArchetype({ kind }, seed)), axis).size,
     minimum,
     maximum,
     source,
@@ -33,7 +34,7 @@ test("draws Pipeline Packaging's drums and KegLand's 50 L DIN keg at their sizes
         {
           name: "steel drum height and mass",
           measure: (seed: number): readonly number[] => {
-            const drum = createBarrelArchetype({ kind: "steelDrum" }, seed);
+            const drum = requireArchetypeFixture(createBarrelArchetype({ kind: "steelDrum" }, seed));
             return [archetypeExtent(drum, "y").size, drum.properties.mass];
           },
           models: [
@@ -51,7 +52,7 @@ test("draws Pipeline Packaging's drums and KegLand's 50 L DIN keg at their sizes
 test("takes each barrel by two hands at its top rim's ends and stacks on its top inside the rim", (): void => {
   for (const kind of AutoMovieArchetypeBarrel.KINDS)
     for (const seed of [0, 9]) {
-      const barrel = createBarrelArchetype({ kind }, seed);
+      const barrel = requireArchetypeFixture(createBarrelArchetype({ kind }, seed));
       const x = archetypeExtent(barrel, "x");
       const top: number = archetypeExtent(barrel, "y").high;
       for (const [id, rim, out] of [

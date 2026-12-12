@@ -1,8 +1,11 @@
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "../motion/IAutoMovieEngineKernelError";
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionTrajectoryInterval,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -11,7 +14,6 @@ import { preparePhysicalPropRoll } from "../internal/physical-prop/preparePhysic
 import { preparePhysicalPropSlide } from "../internal/physical-prop/preparePhysicalPropSlide";
 import { preparePhysicalPropSpinDown } from "../internal/physical-prop/preparePhysicalPropSpinDown";
 import type { IAutoMovieEngineMotionPlan } from "../motion/IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "../motion/IAutoMovieEngineRefusal";
 
 /**
  * A loose prop rolling, sliding, spinning down or fluttering to the ground.
@@ -33,16 +35,28 @@ export namespace AutoMovieEnginePhysicalProp {
     /** The sliding friction, dimensionless, not negative. */
     friction: number;
 
-    /** Rolling resistance torque over the normal force times radius, nonnegative. */
+    /**
+     * Rolling resistance torque over the normal force times radius, nonnegative.
+     *
+     * @minimum 0
+     */
     resistance: number;
   }
 
   /** A round prop rolling. */
   export interface IRoll {
-    /** Its radius, metres, positive. */
+    /**
+     * Its radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
-    /** Its moment of inertia over mass times radius squared, positive. */
+    /**
+     * Its moment of inertia over mass times radius squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     gyration: number;
 
     /**
@@ -118,16 +132,33 @@ export namespace AutoMovieEnginePhysicalProp {
 
   /** A coin or disc spinning down on its rim. */
   export interface ISpinDown {
-    /** Its radius, metres, positive. */
+    /**
+     * Its radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
-    /** Its thickness, metres, positive. */
+    /**
+     * Its thickness, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     thickness: number;
 
-    /** Its mass, kilograms, positive. */
+    /**
+     * Its mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** Initial angle of the face to the support, from 0 to below 90 degrees. */
+    /**
+     * Initial angle of the face to the support, from 0 to below 90 degrees.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 90
+     */
     tilt: number;
 
     /** The point it spins over, world metres, on the surface. */
@@ -154,7 +185,11 @@ export namespace AutoMovieEnginePhysicalProp {
 
   /** A thin plate falling through air. */
   export interface IFlutter {
-    /** Its chord, metres, positive. */
+    /**
+     * Its chord, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     chord: number;
 
     /** Its thickness in metres, positive and smaller than its chord. */
@@ -184,6 +219,8 @@ export namespace AutoMovieEnginePhysicalProp {
 
   /** A planned fall. */
   export interface IFlutterPlan extends IAutoMovieEngineMotionPlan {
+    /** The drop came to ground. */
+    type: "landed";
     /** Visible pitch in the prepared fall: steady, swinging, turning, or mixed. */
     regime: "steady" | "flutter" | "tumble" | "chaotic";
 
@@ -193,6 +230,15 @@ export namespace AutoMovieEnginePhysicalProp {
     /** Its attitude on the ground. */
     rest: IAutoMovieQuaternion;
   }
+
+  /** The playable part of a drop whose landing could not be established. */
+  export interface IFlutterPreview extends IAutoMovieEngineMotionPlan {
+    /** The available motion ends without a confirmed landing. */
+    type: "partial";
+  }
+
+  /** A landed drop or playable motion through the available solve window. */
+  export type IFlutterResult = IAutoMovieResult<IFlutterPlan, IAutoMovieEngineKernelError<RefusalKind>, IFlutterPreview>;
 
   /** The failed prop or slide clock condition. */
   export type RefusalKind =
@@ -223,10 +269,13 @@ export namespace AutoMovieEnginePhysicalProp {
    */
   export function roll(
     props: IRoll,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IRollPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return preparePhysicalPropRoll(props);
+  ): IAutoMovieResult<
+    IRollPlan,
+    IAutoMovieEngineKernelError<RefusalKind> | IAutoMovieTrajectoryIntegrationError,
+    IRollPlan | null
+  > {
+    const result = preparePhysicalPropRoll(props);
+    return !result.success && "errors" in result ? result : admitKernelResult(result);
   }
 
   /**
@@ -252,10 +301,8 @@ export namespace AutoMovieEnginePhysicalProp {
    */
   export function slide(
     props: AutoMovieEnginePhysicalProp.ISlide,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProp.ISlidePlan>
-    | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
-    return preparePhysicalPropSlide(props);
+  ): IAutoMovieResult<ISlidePlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(preparePhysicalPropSlide(props));
   }
 
   /**
@@ -275,10 +322,8 @@ export namespace AutoMovieEnginePhysicalProp {
    */
   export function spinDown(
     props: ISpinDown,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ISpinDownPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return preparePhysicalPropSpinDown(props);
+  ): IAutoMovieResult<ISpinDownPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(preparePhysicalPropSpinDown(props));
   }
 
   /**
@@ -299,9 +344,7 @@ export namespace AutoMovieEnginePhysicalProp {
    */
   export function flutter(
     props: IFlutter,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFlutterPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
+  ): IFlutterResult {
     return preparePhysicalPropFlutter(props);
   }
 }

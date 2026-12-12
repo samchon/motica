@@ -24,146 +24,145 @@ import { AutoMovieArchetypeValve } from "../../architecture/AutoMovieArchetypeVa
 import { AutoMovieArchetypeWall } from "../../architecture/AutoMovieArchetypeWall";
 import { AutoMovieArchetypeWindow } from "../../architecture/AutoMovieArchetypeWindow";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import type { ArchetypeCaptureSubjectFactory } from "./capture-subjects/ArchetypeCaptureSubjectFactory";
 import type { IArchetypeCaptureSubject } from "./capture-subjects/IArchetypeCaptureSubject";
 import { archetypeCaptureKinds } from "./capture-subjects/archetypeCaptureKinds";
 import { createStillArchetypeCaptureSubject } from "./capture-subjects/createStillArchetypeCaptureSubject";
+import { requireArchetypeFixture } from "../../internal/seeded-parameters/requireArchetypeFixture";
 
 /**
  * The capture catalog's building subjects: doors and the windows, switches and
  * controls beside them, the climbing aids, the fixtures, the obstacles and the
  * street, each every kind of its producers at the middle of their bands.
  *
- * @param door The lever door at rest, which the catalog also shows open.
  * @returns The subjects by name, in the catalog's order.
  */
-export function archetypeCaptureFixtures(
-  door: ReturnType<typeof AutoMovieArchetypeDoor.create>,
-): Readonly<Record<string, IArchetypeCaptureSubject>> {
+export function archetypeCaptureFixtures(): Readonly<Record<string, ArchetypeCaptureSubjectFactory>> {
   return {
-    doors: createStillArchetypeCaptureSubject({
-      "door-lever-right": door,
-      "door-knob-left": AutoMovieArchetypeDoor.create({
+    doors: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
+      "door-lever-right": requireArchetypeFixture(AutoMovieArchetypeDoor.create({ hardware: "lever" })),
+      "door-knob-left": requireArchetypeFixture(AutoMovieArchetypeDoor.create({
         hinge: "left",
         hardware: "knob",
-      }),
-      "door-plate-right": AutoMovieArchetypeDoor.create({ hardware: "plate" }),
-      "door-sliding-left": AutoMovieArchetypeDoor.create({
+      })),
+      "door-plate-right": requireArchetypeFixture(AutoMovieArchetypeDoor.create({ hardware: "plate" })),
+      "door-sliding-left": requireArchetypeFixture(AutoMovieArchetypeDoor.create({
         kind: "sliding",
         hinge: "left",
-      }),
+      })),
       ...archetypeCaptureKinds(
         "window",
         AutoMovieArchetypeWindow.KINDS,
         (kind: AutoMovieArchetypeWindow.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeWindow.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeWindow.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "switch",
         AutoMovieArchetypeSwitch.KINDS,
         (kind: AutoMovieArchetypeSwitch.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeSwitch.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeSwitch.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "control",
         AutoMovieArchetypeControl.KINDS,
         (kind: AutoMovieArchetypeControl.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeControl.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeControl.create({ kind })),
       ),
-      hatch: AutoMovieArchetypeHatch.create(),
-      beerTap: AutoMovieArchetypeBeerTap.create(),
+      hatch: requireArchetypeFixture(AutoMovieArchetypeHatch.create()),
+      beerTap: requireArchetypeFixture(AutoMovieArchetypeBeerTap.create()),
     }),
-    climbing: createStillArchetypeCaptureSubject({
-      stairs: AutoMovieArchetypeStairs.create({ steps: 8 }),
-      ramp: AutoMovieArchetypeRamp.create(),
+    climbing: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
+      stairs: requireArchetypeFixture(AutoMovieArchetypeStairs.create({ steps: 8 })),
+      ramp: requireArchetypeFixture(AutoMovieArchetypeRamp.create()),
       ...archetypeCaptureKinds(
         "ladder",
         AutoMovieArchetypeLadder.KINDS,
         (kind: AutoMovieArchetypeLadder.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeLadder.create({ kind, rungs: 8 }),
+          requireArchetypeFixture(AutoMovieArchetypeLadder.create({ kind, rungs: 8 })),
       ),
       ...archetypeCaptureKinds(
         "bar",
         AutoMovieArchetypeBar.KINDS,
         (kind: AutoMovieArchetypeBar.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeBar.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeBar.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "wall",
         AutoMovieArchetypeWall.KINDS,
         (kind: AutoMovieArchetypeWall.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeWall.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeWall.create({ kind })),
       ),
     }),
-    fixtures: createStillArchetypeCaptureSubject({
+    fixtures: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
       ...archetypeCaptureKinds(
         "sanitary",
         AutoMovieArchetypeSanitary.KINDS,
         (kind: AutoMovieArchetypeSanitary.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeSanitary.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeSanitary.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "appliance",
         AutoMovieArchetypeAppliance.KINDS,
         (kind: AutoMovieArchetypeAppliance.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeAppliance.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeAppliance.create({ kind })),
       ),
     }),
-    obstacles: createStillArchetypeCaptureSubject(
+    obstacles: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject(
       archetypeCaptureKinds(
         "obstacle",
         AutoMovieArchetypeObstacle.KINDS,
         (kind: AutoMovieArchetypeObstacle.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeObstacle.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeObstacle.create({ kind })),
       ),
     ),
-    street: createStillArchetypeCaptureSubject({
+    street: (): IArchetypeCaptureSubject => createStillArchetypeCaptureSubject({
       ...archetypeCaptureKinds(
         "streetFixture",
         AutoMovieArchetypeStreetFixture.KINDS,
         (kind: AutoMovieArchetypeStreetFixture.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeStreetFixture.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeStreetFixture.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "bin",
         AutoMovieArchetypeBin.KINDS,
         (kind: AutoMovieArchetypeBin.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeBin.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeBin.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "gate",
         AutoMovieArchetypeGate.KINDS,
         (kind: AutoMovieArchetypeGate.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeGate.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeGate.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "machine",
         AutoMovieArchetypeMachine.KINDS,
         (kind: AutoMovieArchetypeMachine.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeMachine.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeMachine.create({ kind })),
       ),
-      valve: AutoMovieArchetypeValve.create(),
-      elevator: AutoMovieArchetypeElevator.create(),
+      valve: requireArchetypeFixture(AutoMovieArchetypeValve.create()),
+      elevator: requireArchetypeFixture(AutoMovieArchetypeElevator.create()),
       ...archetypeCaptureKinds(
         "handhold",
         AutoMovieArchetypeHandhold.KINDS,
         (kind: AutoMovieArchetypeHandhold.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeHandhold.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeHandhold.create({ kind })),
       ),
-      cellFront: AutoMovieArchetypeCellFront.create(
+      cellFront: requireArchetypeFixture(AutoMovieArchetypeCellFront.create(
         AutoMovieArchetypeCellFront.REFERENCE,
-      ),
-      saloonDoor: AutoMovieArchetypeSaloonDoor.create(),
+      )),
+      saloonDoor: requireArchetypeFixture(AutoMovieArchetypeSaloonDoor.create()),
       ...archetypeCaptureKinds(
         "mirror",
         AutoMovieArchetypeMirror.KINDS,
         (kind: AutoMovieArchetypeMirror.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeMirror.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeMirror.create({ kind })),
       ),
       ...archetypeCaptureKinds(
         "board",
         AutoMovieArchetypeBoard.KINDS,
         (kind: AutoMovieArchetypeBoard.Kind): AutoMovieArchetype =>
-          AutoMovieArchetypeBoard.create({ kind }),
+          requireArchetypeFixture(AutoMovieArchetypeBoard.create({ kind })),
       ),
     }),
   };

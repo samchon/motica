@@ -9,10 +9,10 @@ import { readInspectHostOptions } from "./readInspectHostOptions";
 import { readInspectProps } from "./readInspectProps";
 import { serveInspectorPage } from "./serveInspectorPage";
 
-/** Serve an Inspector session until the process is interrupted. */
+/** Serve an inspector session until the process is interrupted. */
 export async function runInspectCommand(
   props: AutoMovieCliInspectTypes.InspectProps, inspectDirectory: string): Promise<number> {
-  const { root } = props;
+  const { root }: AutoMovieCliInspectTypes.InspectProps = props;
   const render: typeof Render = loadProductionDependency<typeof Render>(
     root,
     "@automovie/render",
@@ -26,8 +26,6 @@ export async function runInspectCommand(
   // The module's props, read before anything is served.
   const data: unknown = readInspectProps(root, options.props);
 
-  // Vite's CommonJS entry warns once per load; the command loads it on purpose.
-  process.env.VITE_CJS_IGNORE_WARNING = "true";
   const page: AutoMovieCliInspectTypes.ServedPage = await serveInspectorPage({
     root,
     module: options.module,

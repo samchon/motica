@@ -70,10 +70,10 @@ function checkRefusals(): void {
   const only: ReturnType<typeof AutoMovieEngineMotionMinimumSnap.prepare> =
     AutoMovieEngineMotionMinimumSnap.prepare([{ time: 1, position }]);
   assert.ok(!only.success &&
-      only.type === "keys" &&
-      only.axis === "keys" &&
-      only.value === 1 &&
-      only.feasible?.minimum === 2, "the key count gives its permitted minimum");
+      only.errors[0]!.cause === "keys" &&
+      only.errors[0]!.axis === "keys" &&
+      only.errors[0]!.value === 1 &&
+      only.errors[0]?.feasible?.minimum === 2, "the key count gives its permitted minimum");
   for (const time of [2, 1.5]) {
     const outOfOrder: ReturnType<
       typeof AutoMovieEngineMotionMinimumSnap.prepare
@@ -83,10 +83,10 @@ function checkRefusals(): void {
       { time, position },
     ]);
     assert.ok(!outOfOrder.success &&
-        outOfOrder.type === "seconds" &&
-        outOfOrder.axis === "keys[2].time" &&
-        nclose(outOfOrder.value, time, 0) &&
-        outOfOrder.feasible === null, "the first non-increasing film second identifies its key");
+        outOfOrder.errors[0]!.cause === "seconds" &&
+        outOfOrder.errors[0]!.axis === "keys[2].time" &&
+        nclose(outOfOrder.errors[0]!.value, time, 0) &&
+        outOfOrder.errors[0]!.feasible === null, "the first non-increasing film second identifies its key");
   }
   const narrow: ReturnType<typeof AutoMovieEngineMotionMinimumSnap.prepare> =
     AutoMovieEngineMotionMinimumSnap.prepare([
@@ -94,9 +94,9 @@ function checkRefusals(): void {
       { time: 2 ** -300, position: vector(1) },
     ]);
   assert.ok(!narrow.success &&
-      narrow.type === "precision" &&
-      narrow.axis === "keys[1].time" &&
-      nclose(narrow.value, 2 ** -300, 0), "an increasing but unrepresentably short span gives a precision refusal");
+      narrow.errors[0]!.cause === "precision" &&
+      narrow.errors[0]!.axis === "keys[1].time" &&
+      nclose(narrow.errors[0]!.value, 2 ** -300, 0), "an increasing but unrepresentably short span gives a precision refusal");
 }
 
 /** Require a trajectory from the public kernel. */
@@ -105,7 +105,7 @@ function prepare(
 ): AutoMovieEngineMotionMinimumSnap.IPrepared {
   const result: ReturnType<typeof AutoMovieEngineMotionMinimumSnap.prepare> =
     AutoMovieEngineMotionMinimumSnap.prepare(keys);
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
   return result.value;
 }
 

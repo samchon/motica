@@ -12,13 +12,12 @@ export namespace AutoMovieArchetypePaper {
    * @param params Optional scene ID and finite sheet dimensions in their bands.
    * @param seed Numeric seed for omitted values. Omit it for the band
    *   midpoints.
-   * @returns The sheet with `grip` and `face`.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The sheet with `grip` and `face`, or findings about fixed values.
    */
   export function create(
     params?: AutoMovieArchetypePaper.ISheetParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePaper.SheetAffordance,
     AutoMovieArchetypePaper.Dimension
   >;
@@ -34,13 +33,13 @@ export namespace AutoMovieArchetypePaper {
    *   dimensions.
    * @param seed Numeric seed for omitted values. Omit it for a 0.11 by 0.25
    *   metre map with total folded thickness of 0.007 metres.
-   * @returns The map with moving panel and stationary support contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The map with moving panel and support contacts, or findings about
+   *   fixed values.
    */
   export function create(
     params: AutoMovieArchetypePaper.IFoldedMapParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePaper.Affordance,
     AutoMovieArchetypePaper.Dimension
   >;
@@ -51,14 +50,13 @@ export namespace AutoMovieArchetypePaper {
    * @param params Format plus the selected shape's optional ID and fixed
    *   values.
    * @param seed Numeric seed for the selected format's free dimensions.
-   * @returns The chosen shape with the contact names applicable to that format.
-   * @throws {AutoMovieArchetypeRefusal} If the format or a fixed value is
-   *   inadmissible.
+   * @returns The chosen shape with its contact names, or findings about the
+   *   format and fixed values.
    */
   export function create(
     params: AutoMovieArchetypePaper.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePaper.Affordance,
     AutoMovieArchetypePaper.Dimension
   >;
@@ -70,7 +68,7 @@ export namespace AutoMovieArchetypePaper {
   export function create(
     params: AutoMovieArchetypePaper.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePaper.Affordance,
     AutoMovieArchetypePaper.Dimension
   > {

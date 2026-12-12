@@ -1,10 +1,13 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetypeDeer } from "../../animals/AutoMovieArchetypeDeer";
 import { type AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { CreateCohortQuadrupedAddition } from "../quadruped-placement/CreateCohortQuadrupedAddition";
 import type { CreateCohortQuadrupedAffordance } from "../quadruped-placement/CreateCohortQuadrupedAffordance";
 import { createCohortQuadruped } from "../quadruped-placement/createCohortQuadruped";
@@ -24,21 +27,22 @@ import { buildDeerBody } from "./buildDeerBody";
 export function createDeerArchetype(
   params: AutoMovieArchetypeDeer.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   CreateCohortQuadrupedAffordance,
   AutoMovieArchetypeQuadrupedBody.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   if (params.lead !== undefined && params.mass === undefined)
-    throw new AutoMovieArchetypeRefusal({
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "deer",
       axis: "mass",
       value: null,
-      feasible: { kind: "range", minimum: 0, maximum: null, unit: "kg" },
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: "kg", open: "minimum" },
       reason:
         "the bare animal's cohort mean does not measure authored lead equipment",
       fix: "supply the complete authored model mass when adding equipment",
-    });
+    }));
   return createCohortQuadruped<DeerCohortsName>({
     kind: "deer",
     name: (cohort: DeerCohortsName): string =>
@@ -54,14 +58,16 @@ export function createDeerArchetype(
     body: (cohort: DeerCohortsName): AutoMovieArchetypeQuadrupedBody.IBody =>
       buildDeerBody(undefined, cohort),
     params,
+    errors,
     seed,
     prepare: (
       rig: AutoMovieArchetypeQuadrupedBody.IRig,
       cohort: DeerCohortsName,
+      equipment: IAutoMovieArchetypeError[],
     ): CreateCohortQuadrupedAddition | undefined => {
       if (cohort === "boso-adult-female") {
         if (params.antlers === true)
-          throw new AutoMovieArchetypeRefusal({
+          equipment.push(createArchetypeError({
             kind: "parameter",
             archetype: "deer",
             axis: "antlers",
@@ -70,7 +76,7 @@ export function createDeerArchetype(
             reason:
               "the female reference has no sourced male antler geometry",
             fix: "omit antlers or select the adult male reference",
-          });
+          }));
         return;
       }
       if (params.antlers === false) return;

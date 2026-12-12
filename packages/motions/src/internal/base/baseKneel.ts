@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { prepareHeldBase } from "../entry-support/prepareHeldBase";
@@ -12,6 +11,6 @@ import { prepareHeldBase } from "../entry-support/prepareHeldBase";
 export function baseKneel(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IProps<string>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHeldBase> {
   return prepareHeldBase(context, props, "kneeling");
 }

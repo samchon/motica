@@ -1,6 +1,7 @@
 import type {
   IAutoMovieCompiledShotSource,
-  IAutoMovieGeometryActorReader,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { findCompiledActor } from "./findCompiledActor";
@@ -11,24 +12,29 @@ export function prepareActorPose(
   shots: ReadonlyMap<string, IAutoMovieCompiledShotSource>,
   actor: string,
   shotId: string | undefined,
-): (t: number) => Record<string, number | string | boolean> {
-  const found: IAutoMovieGeometryActorReader.ICompiledActor = findCompiledActor(
+): (t: number) => IAutoMovieResult<Record<string, number | string | boolean>, IAutoMovieGeometryError, null> {
+  const found = findCompiledActor(
     shots,
     actor,
     shotId,
   );
-  const reading = prepareActorSpatialReader(found);
-  return (t: number): Record<string, number | string | boolean> => {
-    const spatial: IAutoMovieGeometryActorReader.ISpatialSample =
-      reading.sample(t);
+  if (!found.success) return () => found;
+  const reading = prepareActorSpatialReader(found.value);
+  return (t: number) => {
+    const sampled = reading.sample(t);
+    if (!sampled.success) return sampled;
+    const spatial = sampled.value;
     return {
-      shot: found.compiled.shot.id,
-      actor,
-      held: reading.held,
-      rootX: spatial.position.x,
-      rootY: spatial.position.y,
-      rootZ: spatial.position.z,
-      jointCount: spatial.pose.joints.length,
+      success: true,
+      value: {
+        shot: found.value.compiled.shot.id,
+        actor,
+        held: reading.held,
+        rootX: spatial.position.x,
+        rootY: spatial.position.y,
+        rootZ: spatial.position.z,
+        jointCount: spatial.pose.joints.length,
+      },
     };
   };
 }

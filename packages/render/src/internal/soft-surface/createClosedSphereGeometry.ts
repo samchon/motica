@@ -1,8 +1,7 @@
 import * as THREE from "three";
 
 /**
- * Create a complete sphere with one exact positional sample at its periodic
- * seam.
+ * Create a complete sphere with one exact positional sample at its seam.
  *
  * Finite segment counts use Three's floor/minimum normalization. The two UV
  * columns still have separate indices and texture coordinates, but the last
@@ -10,10 +9,12 @@ import * as THREE from "three";
  * This preserves exact closure after a shared rigid world transform. Collapsed
  * indexed triangles refuse, so the admissible radius also depends on the
  * requested tessellation.
- * Parameter radius: Positive local-metre radius with nondegenerate output.
- * Parameter widthSegments: Finite longitude count, floored with minimum three.
- * Parameter heightSegments: Finite latitude count, floored with minimum two.
- * Returns: Caller-owned SphereGeometry; dispose it when its consumers retire.
+ *
+ * @param radius Positive local-metre radius with nondegenerate output.
+ * @param widthSegments Finite longitude count, floored with minimum three.
+ * @param heightSegments Finite latitude count, floored with minimum two.
+ * @returns Caller-owned SphereGeometry; dispose it when its consumers retire.
+ * @throws When the radius is not positive or a triangle collapses.
  */
 export function createClosedSphereGeometry(
   radius: number = 1,

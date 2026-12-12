@@ -19,6 +19,8 @@ export interface IAutoMovieSkeleton {
    * Nonempty unique bone records with hierarchy, rest pose and ROM. Model
    * admission requires exactly one parent-null root reaching every bone; this
    * gate does not require hips specifically.
+   *
+   * @minItems 1
    */
   bones: IAutoMovieBone[];
 }

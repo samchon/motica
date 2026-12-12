@@ -7,12 +7,13 @@ import { createHospitalBedArchetype } from "../bed-geometry/createHospitalBedArc
 import { createMattressArchetype } from "../bed-geometry/createMattressArchetype";
 import { createPlatformBedArchetype } from "../bed-geometry/createPlatformBedArchetype";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Replay a stored platform bed, loose mattress, care bed, crib or bunk. */
 export function createBedArchetype(
   params: AutoMovieArchetypeBed.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBed.Affordance,
   AutoMovieArchetypeBed.Dimension
 > {
@@ -26,7 +27,7 @@ export function createBedArchetype(
       AutoMovieArchetypeBed.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeBed.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeBed.Affordance,
           AutoMovieArchetypeBed.Dimension
         >
@@ -41,5 +42,7 @@ export function createBedArchetype(
     crib: { build: createCribArchetype },
     bunk: { build: createBunkBedArchetype },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("bed", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

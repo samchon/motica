@@ -12,7 +12,11 @@
  * fill is left out.
  */
 export type IAutoMovieConstructionFill = {
-  /** The disc's radius along the skin, metres, positive. */
+  /**
+   * The disc's radius along the skin, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 } & (
   | {
@@ -23,7 +27,12 @@ export type IAutoMovieConstructionFill = {
       /** A datum carried by the named realized face as that face changes. */
       anchor: {
         face: string;
-        /** Share of the face's owned station interval, from 0 to 1. */
+        /**
+         * Share of the face's owned station interval, from 0 to 1.
+         *
+         * @minimum 0
+         * @maximum 1
+         */
         stationShare: number;
         /** Phase on the face, radians. */
         phase: number;

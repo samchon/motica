@@ -1,13 +1,52 @@
-import type { IAutoMovieMotionHumanScene } from "@automovie/interface";
+import type {
+  IAutoMovieMotionHumanScene,
+} from "@automovie/interface";
 
 import type { AutoMovieMotionHumanChainCore } from "../chain/AutoMovieMotionHumanChainCore";
 import { clearMug as sceneHouseholdClearMug } from "../internal/scene/scene-household/clearMug";
 import { respond as sceneSocialRespond } from "../internal/scene/scene-social/respond";
 import { sceneCanine } from "../internal/scene/sceneCanine";
 import { sceneLookBack } from "../internal/scene/sceneLookBack";
+import { sceneMountedPropDisplay } from "../internal/scene/sceneMountedPropDisplay";
+import { scenePropCueResponse } from "../internal/scene/scenePropCueResponse";
 
 /** Stock scene recipes that append an authored beat to a performer's chain. */
 export namespace AutoMovieMotionHumanScene {
+  /**
+   * Display an inert prop over a seated ride. Optionally mount first or give a
+   * film cue for the display's `accent`. The display uses one arm while the
+   * carrier owns the seat, legs and any held site on the other side.
+   *
+   * @param chain The actor's chain, with the prop in the display hand.
+   * @param props The mount, ride, display and optional film cue.
+   * @param anchor The display's anchor for later reactions.
+   * @returns The chain ending at the ride or a finding when both acts claim the display hand.
+   */
+  export function mountedPropDisplay<Chain extends AutoMovieMotionHumanChainCore>(
+    chain: Chain,
+    props: IAutoMovieMotionHumanScene.IMountedPropDisplay,
+    anchor?: string,
+  ): ReturnType<typeof sceneMountedPropDisplay<Chain>> {
+    return sceneMountedPropDisplay(chain, props, anchor);
+  }
+
+  /**
+   * Place an independent fall, exit or brief reaction on an inert prop's
+   * display accent. Both actors use their own marks and supports.
+   *
+   * @param displaying The actor with the held prop.
+   * @param responding The second actor's chain.
+   * @param props The prop cue, anchor and the second actor's authored response.
+   * @returns The two chains joined at the display event or a finding when one actor takes both roles.
+   */
+  export function propCueResponse(
+    displaying: AutoMovieMotionHumanChainCore,
+    responding: AutoMovieMotionHumanChainCore,
+    props: IAutoMovieMotionHumanScene.IPropCueResponse,
+  ): ReturnType<typeof scenePropCueResponse> {
+    return scenePropCueResponse(displaying, responding, props);
+  }
+
   /**
    * Look back while travelling, from planted feet or during a step turn.
    *

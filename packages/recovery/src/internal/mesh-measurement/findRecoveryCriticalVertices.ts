@@ -8,29 +8,33 @@ import type {
   IAutoMovieRecoveryIndexedMesh,
 } from "@automovie/interface";
 
-/** Classify critical vertices of a piecewise-linear height function. */
+/**
+ * Classify critical vertices of a piecewise-linear height function.
+ *
+ * A vertex is classified by its connected lower and upper links (Bremer et
+ * al. 2004, sections II.C and III.A). Equal heights are ordered by a private
+ * symbolic address order, without perturbing physical coordinates. A strict
+ * regular boundary fan is regular, not an event: a connected simple path,
+ * qualified incident faces and radial edge incidence, no tied neighbour
+ * height, connected nonempty lower and upper links and opposite boundary-end
+ * signs (Turner, Robins and Morgan 2024, Definition 4.6). That condition is a
+ * sufficient local half-disk chart, not an embedding certificate.
+ *
+ * @param skin The indexed mesh with its canonical addresses.
+ * @param axis The height direction, used when no scalar heights are given.
+ * @param scalarHeights One height per vertex, in place of the axis.
+ * @returns The critical vertices; a manifold flag marks a link of one cycle,
+ *   and every other link stays an unresolved observation.
+ * @throws For a zero axis, heights or canonical addresses that do not align
+ *   with the vertices, and an address out of range.
+ * @see https://web.cs.ucdavis.edu/~hamann/BremerEdelsbrunnerHamannPascucci2004TVCG.pdf
+ * @see https://doi.org/10.1007/s41468-024-00175-8
+ */
 export function findRecoveryCriticalVertices(
   skin: IAutoMovieRecoveryIndexedMesh,
   axis: AutoMovieVector3Tuple | undefined = [0, 1, 0],
   scalarHeights?: readonly number[] | undefined,
-  policy:
-    | ("legacy-link-cycle-v1" | "boundary-regular-path-v1")
-    | undefined = "legacy-link-cycle-v1",
 ): IAutoMovieMeshCriticalVertex[] {
-  /*
-   * Classifies generic PL height vertices by connected lower and upper links.
-   * Equal heights use a private symbolic address order without perturbing
-   * physical coordinates. Bremer et al. 2004, sections II.C and III.A:
-   * https://web.cs.ucdavis.edu/~hamann/BremerEdelsbrunnerHamannPascucci2004TVCG.pdf
-   * The returned manifold flag denotes one cycle; other links remain legacy
-   * unresolved observations. The default legacy-link-cycle-v1 policy preserves
-   * that classification. Opt-in boundary-regular-path-v1 additionally omits a
-   * strict regular boundary fan: a connected simple path, qualified incident
-   * faces and radial edge incidence, no tied neighbor height, connected nonempty
-   * lower/upper links and opposite boundary-end signs. This is a sufficient local
-   * half-disk chart condition, not an embedding certificate. Turner, Robins and
-   * Morgan 2024, Definition 4.6: https://doi.org/10.1007/s41468-024-00175-8
-   */
   const direction: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(
     axis,
   );
@@ -43,7 +47,6 @@ export function findRecoveryCriticalVertices(
     skin.vertices.map((point: AutoMovieVector3Tuple): number =>
       AutoMovieEngineSolidVector.dot(point, direction),
     );
-  const boundaryPolicy: boolean = policy === "boundary-regular-path-v1";
   const invalidStars: Set<number> = new Set();
   const invalidAliases: Set<number> = new Set();
   const faces: Set<string> = new Set();
@@ -51,26 +54,24 @@ export function findRecoveryCriticalVertices(
   function edgeKey(a: number, b: number): string {
     return a < b ? `${a},${b}` : `${b},${a}`;
   }
-  if (boundaryPolicy) {
-    if (skin.canon.length !== skin.vertices.length)
+  if (skin.canon.length !== skin.vertices.length)
+    throw new Error(
+      "Critical classification needs aligned canonical addresses",
+    );
+  for (let i: number = 0; i < skin.vertices.length; i++) {
+    const canonical: number = skin.canon[i]!;
+    if (canonical < 0 || canonical >= skin.vertices.length)
       throw new Error(
-        "Boundary classification needs aligned canonical addresses",
+        "Critical classification needs positions and scalar heights",
       );
-    for (let i: number = 0; i < skin.vertices.length; i++) {
-      const canonical: number = skin.canon[i]!;
-      if (canonical < 0 || canonical >= skin.vertices.length)
-        throw new Error(
-          "Boundary classification needs positions and scalar heights",
-        );
-      if (
-        skin.canon[canonical] !== canonical ||
-        heights[i] !== heights[canonical] ||
-        skin.vertices[i]!.some(
-          (x: number, k: number): boolean => x !== skin.vertices[canonical]![k],
-        )
+    if (
+      skin.canon[canonical] !== canonical ||
+      heights[i] !== heights[canonical] ||
+      skin.vertices[i]!.some(
+        (x: number, k: number): boolean => x !== skin.vertices[canonical]![k],
       )
-        invalidAliases.add(canonical);
-    }
+    )
+      invalidAliases.add(canonical);
   }
   const links: Map<number, Map<number, Set<number>>> = new Map();
   function edge(vertex: number, a: number, b: number): void {
@@ -83,49 +84,46 @@ export function findRecoveryCriticalVertices(
   }
   for (const triangle of skin.triangles) {
     if (
-      boundaryPolicy &&
       triangle.some(
         (i: number): boolean => i < 0 || i >= skin.vertices.length,
       )
     )
       throw new Error(
-        "Boundary classification needs valid source face addresses",
+        "Critical classification needs valid source face addresses",
       );
     const t: number[] = triangle.map((i: number): number => skin.canon[i]);
-    if (boundaryPolicy) {
-      const id: string = [...t]
-        .sort((a: number, b: number): number => a - b)
-        .join(",");
-      const a: AutoMovieVector3Tuple = skin.vertices[t[0]]!,
-        b: AutoMovieVector3Tuple = skin.vertices[t[1]]!,
-        c: AutoMovieVector3Tuple = skin.vertices[t[2]]!;
-      const u: number[] = b.map((x: number, i: number): number => x - a[i]!);
-      const v: number[] = c.map((x: number, i: number): number => x - a[i]!);
-      const area: number = Math.hypot(
-        u[1]! * v[2]! - u[2]! * v[1]!,
-        u[2]! * v[0]! - u[0]! * v[2]!,
-        u[0]! * v[1]! - u[1]! * v[0]!,
-      );
-      // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
-      if (
-        new Set(t).size !== 3 ||
-        faces.has(id) ||
-        area <= 0 ||
-        area === Infinity
-      )
-        for (const vertex of t) invalidStars.add(vertex);
-      faces.add(id);
-      // Count source uses before Set-based links can erase duplicate or collapsed incidence.
-      for (let k: number = 0; k < 3; k++) {
-        const p: number = t[k]!,
-          q: number = t[(k + 1) % 3]!;
-        const key: string = edgeKey(p, q);
-        if (!radialEdges.has(key))
-          radialEdges.set(key, { uses: 0, orientation: 0 });
-        const incident: ICriticalIncident = radialEdges.get(key)!;
-        incident.uses++;
-        incident.orientation += p < q ? 1 : p > q ? -1 : 0;
-      }
+    const id: string = [...t]
+      .sort((a: number, b: number): number => a - b)
+      .join(",");
+    const a: AutoMovieVector3Tuple = skin.vertices[t[0]]!,
+      b: AutoMovieVector3Tuple = skin.vertices[t[1]]!,
+      c: AutoMovieVector3Tuple = skin.vertices[t[2]]!;
+    const u: number[] = b.map((x: number, i: number): number => x - a[i]!);
+    const v: number[] = c.map((x: number, i: number): number => x - a[i]!);
+    const area: number = Math.hypot(
+      u[1]! * v[2]! - u[2]! * v[1]!,
+      u[2]! * v[0]! - u[0]! * v[2]!,
+      u[0]! * v[1]! - u[1]! * v[0]!,
+    );
+    // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
+    if (
+      new Set(t).size !== 3 ||
+      faces.has(id) ||
+      area <= 0 ||
+      area === Infinity
+    )
+      for (const vertex of t) invalidStars.add(vertex);
+    faces.add(id);
+    // Count source uses before Set-based links can erase duplicate or collapsed incidence.
+    for (let k: number = 0; k < 3; k++) {
+      const p: number = t[k]!,
+        q: number = t[(k + 1) % 3]!;
+      const key: string = edgeKey(p, q);
+      if (!radialEdges.has(key))
+        radialEdges.set(key, { uses: 0, orientation: 0 });
+      const incident: ICriticalIncident = radialEdges.get(key)!;
+      incident.uses++;
+      incident.orientation += p < q ? 1 : p > q ? -1 : 0;
     }
     if (new Set(t).size !== 3) continue;
     for (let k: number = 0; k < 3; k++)
@@ -176,7 +174,6 @@ export function findRecoveryCriticalVertices(
       (other: number): boolean => heights[other] === level,
     );
     if (
-      boundaryPolicy &&
       lower === 1 &&
       upper === 1 &&
       !flat &&

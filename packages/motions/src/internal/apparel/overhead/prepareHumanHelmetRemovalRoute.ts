@@ -8,7 +8,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
-  IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPropReader,
@@ -36,13 +37,13 @@ function prepareRoute(
   context: IAutoMovieMotionHumanActionContext,
   props: RigidOverHeadInput,
   capture?: number,
-): IHelmetRoute {
+): IAutoMovieResult<IHelmetRoute, IAutoMovieMotionError, null> {
   if (props.partner !== undefined && props.partner !== context.subject)
-    throw refuse("participant", "partner", props.partner, "this removal requires the wearer to take the helmet");
+    return refuse("participant", "partner", props.partner, "this removal requires the wearer to take the helmet");
   if (context.carrier !== undefined || (context.beneath?.length ?? 0) !== 0)
-    throw refuse("base", "base", context.subject, "the head and upper body must stay in the displayed entry pose");
+    return refuse("base", "base", context.subject, "the head and upper body must stay in the displayed entry pose");
   if (context.entry.holds.left !== undefined || context.entry.holds.right !== undefined)
-    throw refuse("affordance", "prop", props.prop, "both hands need to be free at entry");
+    return refuse("affordance", "prop", props.prop, "both hands need to be free at entry");
 
   const model: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
   const { prop }: IAutoMovieMotionHumanPropReader = model;
@@ -51,7 +52,7 @@ function prepareRoute(
       (prop.articulate !== undefined && prop.hasArticulations !== false) ||
       prop.poseAt !== undefined || prop.point !== undefined || prop.motion !== undefined ||
       prop.tracks?.length || prop.tethers?.length || shapes.length === 0)
-    throw refuse("affordance", "prop", props.prop, "helmet removal needs an untethered rigid shell with fixed local colliders");
+    return refuse("affordance", "prop", props.prop, "helmet removal needs an untethered rigid shell with fixed local colliders");
 
   // The prop's incoming path owns the exact capture during settlement.
   // Read the outgoing wearer and shell on the last second before that handoff.
@@ -61,18 +62,22 @@ function prepareRoute(
   const wearer: ReturnType<NonNullable<IAutoMovieMotionHumanPropReader["wearerAt"]>> =
     model.wearerAt?.(second);
   if (wearer?.subject !== context.subject || wearer.bone !== "head")
-    throw refuse("affordance", "wear", props.wear, "the displayed helmet must be worn on this performer's head at capture");
+    return refuse("affordance", "wear", props.wear, "the displayed helmet must be worn on this performer's head at capture");
 
-  const wear: IAutoMovieAffordance = site(model, props.wear, "socket");
-  const brace: IAutoMovieAffordance = site(model, "brace", "handle");
-  const hold: IAutoMovieAffordance = site(model, "hold", "handle");
+  const socketSite = site(model, props.wear, "socket");
+  if (!socketSite.success) return socketSite;
+  const wear = socketSite.value;
+  const braced = site(model, "brace", "handle");
+  if (!braced.success) return braced;
+  const held = site(model, "hold", "handle");
+  if (!held.success) return held;
   const seated: IAutoMovieRigidTransform = model.frame(second);
   if (capture !== undefined) {
     const entry: IAutoMovieRigidTransform = model.frame(context.entry.time);
     if (AutoMovieEngineVector3.distance(entry.position, seated.position) > AutoMovieEngineFilmTolerance.RIGID ||
         AutoMovieEngineQuaternion.angle(entry.rotation, seated.rotation) * 180 / Math.PI >
           AutoMovieEngineFilmTolerance.SITE_ATTITUDE)
-      throw refuse("base", "base", context.subject, "the worn helmet moves between entry and capture");
+      return refuse("base", "base", context.subject, "the worn helmet moves between entry and capture");
   }
   const socket: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareCompose(seated)(
@@ -93,7 +98,7 @@ function prepareRoute(
   if (AutoMovieEngineVector3.distance(socket.position, crown.point) > AutoMovieEngineFilmTolerance.SITE ||
       AutoMovieEngineVector3.dot(upward, crown.normal) <
         Math.cos(AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI / 180))
-    throw refuse("affordance", "wear", props.wear, "the worn socket must sit on the displayed crown and face into it");
+    return refuse("affordance", "wear", props.wear, "the worn socket must sit on the displayed crown and face into it");
   const colliders: readonly IAutoMovieMotionHumanColliders.IPlaced[] =
     prepareHumanCollidersPlaced(context.body, requested)(bones);
   const project: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
@@ -110,7 +115,7 @@ function prepareRoute(
     }
   }
   if (crownHeight === -Infinity)
-    throw refuse("affordance", "wear", props.wear, "the displayed head needs collision geometry");
+    return refuse("affordance", "wear", props.wear, "the displayed head needs collision geometry");
   const height: number =
     Math.max(0, crownHeight + custodySiteExtent(prop, wear.frame, "above")) +
     AutoMovieEngineFilmTolerance.SITE;
@@ -118,9 +123,11 @@ function prepareRoute(
     position: AutoMovieEngineVector3.addScaled(seated.position, upward, height),
     rotation: seated.rotation,
   };
-  if (capture !== undefined)
-    certifyLift(props.prop, shapes, colliders, seated, raised, upward);
-  return { model, seated, raised, brace, hold };
+  if (capture !== undefined) {
+    const blocked = certifyLift(props.prop, shapes, colliders, seated, raised, upward);
+    if (blocked !== undefined) return blocked;
+  }
+  return { success: true, value: { model, seated, raised, brace: braced.value, hold: held.value } };
 }
 
 export { prepareRoute as prepareHumanHelmetRemovalRoute };

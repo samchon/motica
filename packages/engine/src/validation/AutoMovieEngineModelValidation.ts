@@ -6,7 +6,7 @@ import type {
   IAutoMovieValidateModel,
   IAutoMovieValidateProfileCapabilities,
   IAutoMovieValidateTextureScale,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { isMaterialExtension } from "../internal/model-validation/isMaterialExtension";
@@ -26,7 +26,7 @@ export namespace AutoMovieEngineModelValidation {
    */
   export function validateModel(
     props: IAutoMovieValidateModel.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateModelImplementation(props);
   }
 
@@ -36,7 +36,7 @@ export namespace AutoMovieEngineModelValidation {
    */
   export function validateTextureScale(
     props: IAutoMovieValidateTextureScale.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateTextureScaleImplementation(props);
   }
 
@@ -50,7 +50,7 @@ export namespace AutoMovieEngineModelValidation {
    */
   export function validateTextureAssets(
     props: IAutoMovieTextureClosureInput,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateTextureAssetsImplementation(props);
   }
 
@@ -90,7 +90,7 @@ export namespace AutoMovieEngineModelValidation {
    */
   export function validateProfileCapabilities(
     props: IAutoMovieValidateProfileCapabilities.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateProfileCapabilitiesImplementation(props);
   }
 }

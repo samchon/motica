@@ -17,7 +17,11 @@ export interface IAutoMoviePhysicalHandoff {
   /** Exact integer native tick immediately before switching ownership. */
   tick: number;
 
-  /** Positive authored return duration, seconds. */
+  /**
+   * Positive authored return duration, seconds.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 
   /**

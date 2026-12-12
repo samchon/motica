@@ -6,6 +6,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanFoot,
@@ -14,6 +15,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -62,16 +64,17 @@ import { prepareHumanRootTrack } from "./prepareHumanRootTrack";
  *
  * @param context The standing entry and the two named surface readers.
  * @param params The two-step dock and its authored cue names.
- * @returns The transfer's fixed phases and prepared base.
- * @throws {AutoMovieMotionHumanRefusal} For an inadmissible dock or stance.
+ * @returns The transfer's fixed phases and prepared base, or findings for
+ *   an inadmissible dock or stance.
  * @see https://github.com/RobotLocomotion/drake/blob/a09e1934c7efe9350ce61edb978375f6c9386862/multibody/tree/fixed_offset_frame.h
  */
 export function prepareStepDock<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   params: IAutoMovieMotionHumanStep.IDock<Instant>,
-): IAutoMovieMotionHumanStep.IPreparedDock<Instant> {
+): IAutoMovieResult<IAutoMovieMotionHumanStep.IPreparedDock<Instant>, IAutoMovieMotionError, null> {
   const { body, entry, offset }: typeof context = context;
-  prepareStepDockAdmit(params);
+  const admitted: ReturnType<typeof prepareStepDockAdmit> = prepareStepDockAdmit(params);
+  if (!admitted.success) return located(admitted);
   const { cues }: IAutoMovieMotionHumanStep.IDock<Instant> = params;
   const end: number = params.duration;
   const leadOff: number = 0.18 * end;
@@ -79,21 +82,25 @@ export function prepareStepDock<Instant extends string>(
   const trailOff: number = 0.55 * end;
   const trailOn: number = 0.82 * end;
   const through: number = offset + trailOn;
-  const from: ISurface = surface(
+  const readFrom: ReturnType<typeof surface> = surface(
     context.prop(params.from.prop),
     params.from,
     "from",
     offset,
     through,
   );
-  const to: ISurface = surface(
+  if (!readFrom.success) return located(readFrom);
+  const from: ISurface = readFrom.value;
+  const readTo: ReturnType<typeof surface> = surface(
     context.prop(params.to.prop),
     params.to,
     "to",
     offset,
     through,
   );
-  const touchdown: ReturnType<typeof checkSupportTransferDock> =
+  if (!readTo.success) return located(readTo);
+  const to: ISurface = readTo.value;
+  const docked: ReturnType<typeof checkSupportTransferDock> =
     checkSupportTransferDock(
       from,
       to,
@@ -101,24 +108,26 @@ export function prepareStepDock<Instant extends string>(
       trailOn,
       params.docking === "co-moving",
     );
+  if (!docked.success) return located(docked);
+  const touchdown: typeof docked.value = docked.value;
   if (Math.abs(from.origin.y - to.origin.y) > 0.002)
-    refuse(
+    return located(refuse(
       "to",
       to.origin.y - from.origin.y,
       "The two surfaces are at different heights",
       "Dock the deck level with the platform",
-    );
+    ));
   const forward: IAutoMovieVector3 = humanFrameForward(entry.posture.yaw);
   const oldEdge: number = Math.max(...projection(from, forward));
   const newEdge: number = Math.min(...projection(to, forward));
   const gap: number = newEdge - oldEdge;
   if (gap < -0.002 || gap > 0.13)
-    refuse(
+    return located(refuse(
       "to",
       gap,
       "The facing direction does not cross a clear short gap between the named surfaces",
       "Face the deck across a gap from 0 to 0.13 metres",
-    );
+    ));
   const inFrom: (position: IAutoMovieVector3) => boolean = prepareContains(
     from,
   );
@@ -136,7 +145,7 @@ export function prepareStepDock<Instant extends string>(
   )(0.5);
 
   /** Admit the whole sole at both ends of its swing. */
-  function land(side: AutoMovieHumanSide): IAutoMovieMotionHumanFoot.IPlacement {
+  function land(side: AutoMovieHumanSide): IAutoMovieResult<IAutoMovieMotionHumanFoot.IPlacement, IAutoMovieMotionError, null> {
     const part: "leftFoot" | "rightFoot" = `${side}Foot`;
     const standing: IAutoMovieMotionHumanEntryState.IFoot = entry.feet[side];
     const support: IAutoMovieMotionHumanEntryState.ISupport | undefined =
@@ -153,7 +162,7 @@ export function prepareStepDock<Instant extends string>(
       Math.abs(low - from.origin.y) > 0.006 ||
       sockets.some(({ point }) => !inFrom(point))
     )
-      refuse(
+      return refuse(
         "from",
         side,
         "The entry sole does not stand on the named platform",
@@ -177,7 +186,7 @@ export function prepareStepDock<Instant extends string>(
       standing.ankle,
     );
     if (distance > 0.45 * body.measure.hipHeight)
-      refuse(
+      return refuse(
         "landing",
         distance,
         "A sole would need more than the draft's short-step reach",
@@ -188,17 +197,17 @@ export function prepareStepDock<Instant extends string>(
         (socket): boolean => !inTo(prepareHumanFootPoint(body, side, socket)()(goal)),
       )
     )
-      refuse(
+      return refuse(
         "landing",
         side,
         "A landing sole extends past the named deck surface",
         "Move the station inward or use a wider deck surface",
       );
-    return goal;
+    return { success: true, value: goal };
   }
 
-  const phases: IAutoMovieMotionHumanPhases<Instant | "start" | "shift" | "end"> =
-    AutoMovieMotionHumanPhases.sequence<"shift" | Instant>(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"shift" | Instant>> =
+    AutoMovieMotionHumanPhases.sequenceResult<"shift" | Instant>(context, {
       phases: [
         { name: "shift", length: { type: "at", time: leadOff }, event: false },
         { name: cues.leadToeOff, length: { type: "at", time: leadOn } },
@@ -207,8 +216,14 @@ export function prepareStepDock<Instant extends string>(
         { name: cues.trailContact, length: { type: "at", time: end } },
       ],
     });
-  const leftGoal: IAutoMovieMotionHumanFoot.IPlacement = land("left");
-  const rightGoal: IAutoMovieMotionHumanFoot.IPlacement = land("right");
+  if (!timed.success) return located(timed);
+  const phases: IAutoMovieMotionHumanPhases<Instant | "start" | "shift" | "end"> = timed.value;
+  const leftLand: ReturnType<typeof land> = land("left");
+  if (!leftLand.success) return located(leftLand);
+  const rightLand: ReturnType<typeof land> = land("right");
+  if (!rightLand.success) return located(rightLand);
+  const leftGoal: IAutoMovieMotionHumanFoot.IPlacement = leftLand.value;
+  const rightGoal: IAutoMovieMotionHumanFoot.IPlacement = rightLand.value;
   const leadMiddle: number = (leadOff + leadOn) / 2;
   const trailMiddle: number = (trailOff + trailOn) / 2;
   // Read each carrier at the authored keys once. The endpoint check has already
@@ -327,7 +342,7 @@ export function prepareStepDock<Instant extends string>(
         rotation: rootLocal.rotation,
       }),
     );
-  return {
+  return { ...timed, value: {
     phases,
     base: prepareHumanPart({
       ...entered,
@@ -361,7 +376,22 @@ export function prepareStepDock<Instant extends string>(
       ],
       ends: { kind: "standing" },
     }),
-  };
+  } };
+
+  function located(failure: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return {
+      ...failure,
+      errors: failure.errors.map((error: IAutoMovieMotionError): IAutoMovieMotionError => ({
+        ...error,
+        performer: error.performer || context.subject,
+        location: {
+          ...error.location,
+          subject: error.location?.subject ?? context.subject,
+          filmTime: error.location?.filmTime ?? offset,
+        },
+      })),
+    };
+  }
 
   /** Key the swing in the deck prop and hold each plant in its own prop. */
   function leg(

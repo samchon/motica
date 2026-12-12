@@ -7,7 +7,7 @@ import { buildStageBowConstruction } from "./buildStageBowConstruction";
 export function createStageStockBowPropArchetype(
   params: AutoMovieArchetypeStageStockBowProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageStockBowProp.Affordance,
   AutoMovieArchetypeStageStockBowProp.Dimension
 > {

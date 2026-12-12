@@ -5,12 +5,14 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
+import { humanFootPitch } from "../foot-support/humanFootPitch";
 import type { IHumanShuffle } from "./IHumanShuffle";
+import { prepareHumanShufflePivotRise } from "./prepareHumanShufflePivotRise";
 import { prepareStepHumanShuffle } from "./prepareStepHumanShuffle";
 import { prepareSwingHumanShuffleFoot } from "./prepareSwingHumanShuffleFoot";
 
 describe("prepareSwingHumanShuffleFoot", () => {
-  test("lifts stepping feet, slides dragged trailing feet flat on the floor, and pins pivot ball sockets", async () => {
+  test("lifts stepping feet, slides dragged trailing feet flat on the floor, and turns pivots on their pinned ball with the heel up", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {});
     const base: IHumanShuffle = {
@@ -52,5 +54,20 @@ describe("prepareSwingHumanShuffleFoot", () => {
     const pivotSwing = prepareSwingHumanShuffleFoot(body, pivotShuffle, pivotFeet, "left")(0);
     const ballOf = prepareHumanFootPoint(body, "left", "ball")();
     assert.ok(vclose(ballOf(pivotSwing(0)), ballOf(pivotSwing(0.5)), 1e-9));
+    assert.ok(vclose(ballOf(pivotSwing(0)), ballOf(pivotSwing(1)), 1e-9));
+    // The pivot turns on its ball with the heel up, flat only where the turn
+    // is at rest.
+    const flat: number = humanFootPitch(pivotShuffle.entry.left.rotation);
+    const heelOf = prepareHumanFootPoint(body, "left", "heel")();
+    assert.ok(nclose(humanFootPitch(pivotSwing(0).rotation), flat, 1e-9));
+    assert.ok(nclose(humanFootPitch(pivotSwing(1).rotation), flat, 1e-9));
+    assert.ok(
+      nclose(
+        flat - humanFootPitch(pivotSwing(0.5).rotation),
+        prepareHumanShufflePivotRise(body, pivotShuffle, "left")(0, 0.5),
+        1e-6,
+      ),
+    );
+    assert.ok(heelOf(pivotSwing(0.5)).y > heelOf(pivotSwing(0)).y + 0.02);
   });
 });

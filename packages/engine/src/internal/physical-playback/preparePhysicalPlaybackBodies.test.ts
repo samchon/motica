@@ -10,9 +10,9 @@ describe("preparePhysicalPlaybackBodies", () => {
     end: 2,
     rate: 2,
     segments: [
-      ["a", "root"],
-      ["b", "root"],
-      ["a", "tip"],
+      { body: "a", bone: "root" },
+      { body: "b", bone: "root" },
+      { body: "a", bone: "tip" },
     ],
     held: [{ segment: 0, from: 1, to: 3 }],
     contacts: [],

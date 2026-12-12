@@ -5,7 +5,8 @@ import type { IAutoMovieMotionHumanPrepared, IAutoMovieRigidTransform } from "@a
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import type { AutoMovieMotionHumanUtensilTasks } from "../../tasks/AutoMovieMotionHumanUtensilTasks";
 import { prepareHumanHeldClosure } from "./prepareHumanHeldClosure";
 
@@ -52,12 +53,12 @@ describe("prepareHumanHeldClosure", () => {
       ],
     });
 
-    const prepared: IAutoMovieMotionHumanPrepared = prepareHumanHeldClosure(
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(prepareHumanHeldClosure(
       context,
       "jar",
       "lid",
       "openJar",
-    );
+    ));
     assert.ok(Math.abs(prepared.end - 0.75) <= 1e-12);
     assert.equal(prepared.decisive, "opened");
     assert.deepEqual(
@@ -83,20 +84,18 @@ describe("prepareHumanHeldClosure", () => {
       turnSeconds: 0.4,
       liftSeconds: 0.3,
     };
-    assert.throws(
-      () => prepareHumanHeldClosure(motionActionContext(body, params), "jar", "lid", "openJar"),
-      AutoMovieMotionHumanRefusal,
+    const missing: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareHumanHeldClosure(motionActionContext(body, params), "jar", "lid", "openJar"),
     );
-    assert.throws(
-      () =>
-        prepareHumanHeldClosure(
+    assert.equal(missing.kind, "affordance");
+    const negative: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareHumanHeldClosure(
           motionActionContext(body, { ...params, turnSeconds: -0.1 }),
           "jar",
           "lid",
           "openJar",
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.kind === "parameter",
+      ),
     );
+    assert.equal(negative.kind, "parameter");
   });
 });

@@ -15,7 +15,11 @@ export interface IAutoMovieZone {
   /** Floor centre, world metres. */
   center: IAutoMovieVector3;
 
-  /** Radius a subject may stand within, metres; nonnegative. */
+  /**
+   * Radius a subject may stand within, metres; nonnegative.
+   *
+   * @minimum 0
+   */
   radius: number;
 
   /**

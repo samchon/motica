@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -12,10 +13,10 @@ import { standingTransitionsBraceForImpact } from "./standingTransitionsBraceFor
 describe("standingTransitionsBraceForImpact", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const entry = motionActionContext(body, {});
-  const braced: IAutoMovieMotionHumanPrepared = standingTransitionsBraceForImpact(entry);
+  const braced: IAutoMovieMotionHumanPrepared = requireMotionValue(standingTransitionsBraceForImpact(entry));
 
   test("braces as the impact brace: set at half a second, done at one and a half", () => {
-    const impact: IAutoMovieMotionHumanPrepared = everydayBrace({ ...entry, params: { kind: "impact" } });
+    const impact: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayBrace({ ...entry, params: { kind: "impact" } }));
     assert.ok(nclose(second(braced, "set"), second(impact, "set")));
     assert.ok(nclose(second(braced, "set"), 0.5));
     assert.ok(nclose(braced.end, 1.5));

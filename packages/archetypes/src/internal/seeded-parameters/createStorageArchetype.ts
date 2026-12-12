@@ -4,12 +4,13 @@ import { createBookcaseArchetype } from "../storage-mechanisms/createBookcaseArc
 import { createDrawerUnitArchetype } from "../storage-mechanisms/createDrawerUnitArchetype";
 import { createHingedCabinetArchetype } from "../storage-mechanisms/createHingedCabinetArchetype";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Replay a saved wardrobe, chest, filing cabinet, locker or bookcase. */
 export function createStorageArchetype(
   params: AutoMovieArchetypeStorage.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStorage.Affordance,
   AutoMovieArchetypeStorage.Dimension
 > {
@@ -23,7 +24,7 @@ export function createStorageArchetype(
       AutoMovieArchetypeStorage.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeStorage.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeStorage.Affordance,
           AutoMovieArchetypeStorage.Dimension
         >
@@ -36,5 +37,7 @@ export function createStorageArchetype(
     locker: { build: createHingedCabinetArchetype },
     bookcase: { build: createBookcaseArchetype },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("storage", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

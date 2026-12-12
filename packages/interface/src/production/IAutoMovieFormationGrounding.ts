@@ -7,7 +7,7 @@ import type { IAutoMovieWorldSurface } from "./IAutoMovieWorldSurface";
  * is part of where that member stands: a consumer that could ask for a position
  * without the ground would be a consumer that places a crowd flat, which is the
  * defect this exists to remove. The compiled formation snapshots the world
- * surfaces whose ground plan reaches its footprint, so the builder, the gate,
+ * surfaces whose ground plan reaches its footprint, so the shot compile, the gate,
  * the viewer and an offline measurement script all place from one record and
  * cannot answer differently.
  *

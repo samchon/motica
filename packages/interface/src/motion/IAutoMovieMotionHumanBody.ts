@@ -1,4 +1,5 @@
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { AutoMovieHumanSex } from "../human/AutoMovieHumanSex";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMoviePhysicalProfile } from "../physics/IAutoMoviePhysicalProfile";
 import type { IAutoMovieClampPose } from "../pose/IAutoMovieClampPose";
@@ -38,6 +39,12 @@ export interface IAutoMovieMotionHumanBody {
 
   /** The physical profile on the rig's bones. */
   profile: IAutoMoviePhysicalProfile;
+
+  /**
+   * The person's sex, the stratum a law measured by sex reads (a sprinter's
+   * centre of mass behind the line); absent for a rig with no human identity.
+   */
+  sex?: AutoMovieHumanSex;
 
   /** The anthropometric measure, metres and kilograms. */
   measure: IAutoMovieBodyMeasure;

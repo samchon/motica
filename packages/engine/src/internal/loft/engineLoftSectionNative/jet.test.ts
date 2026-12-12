@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionJet, IAutoMovieViewSectionField } from "@automovie/interface";
 
@@ -15,7 +17,7 @@ describe("jet", () => {
   ] as const)
     test(`scales a circle uniformly along the station on a ${name}`, () => {
       // rho(s, phi) = r(s): s = r' e_r, ss = r'' e_r and st = r' e_turn.
-      const read: (phi: number) => IAutoMovieLoftSectionJet = jet({
+      const read: ReturnType<typeof jet> = jet({
         extents: [extent, extent, extent, extent],
         shoulders: [shoulder, shoulder, shoulder, shoulder],
         ...(touch === undefined
@@ -29,7 +31,7 @@ describe("jet", () => {
       for (const phi of [0.3, 2.1, 3.9, 5.5]) {
         const c: number = Math.cos(phi);
         const s: number = Math.sin(phi);
-        const out: IAutoMovieLoftSectionJet = read(phi);
+        const out: IAutoMovieLoftSectionJet = requireLoftSample(read, phi);
         const expected: [number, number][] = [
           [3 * c, 3 * s],
           [0.5 * c, 0.5 * s],
@@ -45,14 +47,13 @@ describe("jet", () => {
 
   test("refuses a chain source declaring both split forms", () => {
     const flat: IAutoMovieViewSectionField.IStationJet = [1, 0, 0];
-    assert.throws(
-      () =>
-        jet({
+    assert.match(
+      readGeometryRefusal(jet({
           extents: [extent, extent, extent, extent],
           shoulders: [shoulder, shoulder, shoulder, shoulder],
           splits: [[flat, flat, flat, flat], [flat, flat, flat, flat], [flat, flat, flat, flat], [flat, flat, flat, flat]],
           pieces: [[], [], [], []],
-        }),
+        })),
       /Native split-quarter chain/,
     );
   });

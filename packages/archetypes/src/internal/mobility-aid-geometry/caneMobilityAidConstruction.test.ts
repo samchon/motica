@@ -2,19 +2,20 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { UP } from "../world-axes/UP";
 import { CANE_HANDLE } from "./CANE_HANDLE";
 import { caneMobilityAidConstruction } from "./caneMobilityAidConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("caneMobilityAidConstruction", (): void => {
   test("tops the shaft with a forward crook at the drawn height", (): void => {
-    const model: ReturnType<typeof caneMobilityAidConstruction> = caneMobilityAidConstruction(
+    const model: Extract<ReturnType<typeof caneMobilityAidConstruction>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(caneMobilityAidConstruction(
       {},
       3,
-    );
+    ));
     const { height, diameter, mass }: typeof model.dimensions = model.dimensions;
     assert.ok(
       height !== undefined && diameter !== undefined && mass !== undefined,

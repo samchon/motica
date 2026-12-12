@@ -17,18 +17,18 @@ const BODY: IAutoMovieHumanCanonicalBody.IBody = humanCanonicalBodyPrepare(M_AVE
 
 describe("humanPhysicalStandingPoseFit", () => {
   test("refuses a tolerance that is not positive and iterations outside 1 to 64", () => {
-    for (const tolerance of [0, -1e-6]) assert.deepEqual(humanPhysicalStandingPoseFit(input({ tolerance })), { success: false, reason: "input" });
-    for (const iterations of [0, 65]) assert.deepEqual(humanPhysicalStandingPoseFit(input({ iterations })), { success: false, reason: "input" });
+    for (const tolerance of [0, -1e-6]) refusal({ tolerance }, "input", "$input.tolerance");
+    for (const iterations of [0, 65]) refusal({ iterations }, "input", "$input.iterations");
   });
 
   test("refuses a massless profile, a segment without a target and a target whose rotation is not unit", () => {
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ profile: { ...BODY.profile, mass: 0 } })), { success: false, reason: "input" });
+    refusal({ profile: { ...BODY.profile, mass: 0 } }, "input", "$input.profile.mass");
     const missing: Record<string, IAutoMovieRigidTransform> = neutral();
     delete missing["leftFoot"];
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ targets: missing })), { success: false, reason: "input" });
+    refusal({ targets: missing }, "input", '$input.targets["leftFoot"]');
     const scaled: Record<string, IAutoMovieRigidTransform> = neutral();
     scaled["chest"] = { position: { x: 0, y: 1.3, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1.01 } };
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ targets: scaled })), { success: false, reason: "input" });
+    refusal({ targets: scaled }, "input", '$input.targets["chest"]');
   });
 
   test("refuses targets that pull a joint apart", () => {
@@ -36,7 +36,7 @@ describe("humanPhysicalStandingPoseFit", () => {
     const head: IAutoMovieRigidTransform | undefined = pulled["head"];
     assert.ok(head !== undefined);
     pulled["head"] = { position: { ...head.position, y: head.position.y + 0.01 }, rotation: head.rotation };
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ targets: pulled })), { success: false, reason: "anchor" });
+    refusal({ targets: pulled }, "anchor", "$input.targets");
   });
 
   test("refuses a profile whose leg chain is broken or whose foot carries no hull", () => {
@@ -44,7 +44,7 @@ describe("humanPhysicalStandingPoseFit", () => {
       ...BODY.profile,
       joints: BODY.profile.joints.filter((joint: IAutoMoviePhysicalJoint): boolean => joint.child !== "rightToes"),
     };
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ profile: broken })), { success: false, reason: "support-geometry" });
+    refusal({ profile: broken }, "support-geometry", "$input.profile.joints");
     const round: IAutoMoviePhysicalProfile = {
       ...BODY.profile,
       segments: BODY.profile.segments.map(
@@ -57,9 +57,22 @@ describe("humanPhysicalStandingPoseFit", () => {
               },
       ),
     };
-    assert.deepEqual(humanPhysicalStandingPoseFit(input({ profile: round })), { success: false, reason: "support-geometry" });
+    refusal({ profile: round }, "support-geometry", "$input.profile.segments");
   });
 });
+
+function refusal(
+  change: Partial<IAutoMovieFitHumanPhysicalStandingPose.IInput>,
+  reason: IAutoMovieFitHumanPhysicalStandingPose.Refusal,
+  path: string,
+): void {
+  const result: IAutoMovieFitHumanPhysicalStandingPose.IResult = humanPhysicalStandingPoseFit(input(change));
+  if (result.success) assert.fail("Invalid standing input produced motor targets");
+  assert.deepEqual(result.errors.map((error) => [error.domain, error.reason, error.path]), [
+    ["geometry", reason, path],
+  ]);
+  assert.deepEqual(result.value, { targets: null, residual: null });
+}
 
 function neutral(): Record<string, IAutoMovieRigidTransform> {
   return Object.fromEntries(

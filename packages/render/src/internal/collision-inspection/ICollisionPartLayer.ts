@@ -1,9 +1,6 @@
 import type { IAutoMovieSceneCollision } from "@automovie/interface";
 import * as THREE from "three";
 
-/*
- * The layer read by the collector and the surfaces and reasons it returns.
- */
 /**
  * One source-owned layer, after its exact placement and world-matrix update.
  */

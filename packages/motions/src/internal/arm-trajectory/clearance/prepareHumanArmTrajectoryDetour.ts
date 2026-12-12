@@ -319,7 +319,7 @@ function least(
     });
   });
   const largest: number = Math.max(...step.map(Math.abs));
-  if (largest === 0) return undefined;
+  if (!Number.isFinite(largest) || largest === 0) return undefined;
   return largest > region
     ? step.map((v: number): number => (v * region) / largest)
     : step;

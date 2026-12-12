@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTorch } from "../../props/AutoMovieArchetypeTorch";
 import type { ITorchModel } from "./ITorchModel";
@@ -11,21 +12,24 @@ import { TORCH_HEAD_DIAMETER } from "./TORCH_HEAD_DIAMETER";
 import { TORCH_MODELS } from "./TORCH_MODELS";
 import { TORCH_PRESS } from "./TORCH_PRESS";
 import { TORCH_UNITS } from "./TORCH_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build a Maglite-style flashlight standing on its tail along `+Y`. */
 export function createTorchArchetype(
   params: AutoMovieArchetypeTorch.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTorch.Affordance,
   AutoMovieArchetypeTorch.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTorch.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTorch.Dimension>(
       "torch",
       TORCH_UNITS,
       seed,
       params,
+      errors,
     );
   // A torch is one of the maker's models whole.
   const model: ITorchModel = draw.model<AutoMovieArchetypeTorch.Model>(
@@ -33,6 +37,7 @@ export function createTorchArchetype(
     params.model,
     TORCH_MODELS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const d: Record<AutoMovieArchetypeTorch.Dimension, number> = {
     length: model.figures.length!,
     diameter: model.figures.diameter!,
@@ -101,5 +106,5 @@ export function createTorchArchetype(
     extent: null,
     travel: TORCH_PRESS,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

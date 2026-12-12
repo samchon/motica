@@ -1,4 +1,4 @@
-import type { IFluidSurfaceAxisCell } from "./IFluidSurfaceAxisCell";
+import type { IFluidSurfaceCell } from "./IFluidSurfaceCell";
 
 /** Fixed inputs shared by all surface reads of an admitted fluid domain. */
 export interface IFluidSurfaceGrid {
@@ -6,7 +6,7 @@ export interface IFluidSurfaceGrid {
   readonly originY: number;
   readonly bed: readonly number[];
   readonly dry: number;
-  readonly columns: readonly IFluidSurfaceAxisCell[];
-  readonly rows: readonly IFluidSurfaceAxisCell[];
-  readonly quads: readonly number[];
+  readonly positions: readonly number[];
+  readonly uvs: readonly number[];
+  readonly cells: readonly IFluidSurfaceCell[];
 }

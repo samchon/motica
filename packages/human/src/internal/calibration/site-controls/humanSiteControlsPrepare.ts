@@ -16,6 +16,7 @@ import type {
 
 import { humanSiteControlsNative } from "./humanSiteControlsNative";
 import { humanSiteControlsOutline } from "./humanSiteControlsOutline";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Resolve original scalar controls directly from anatomical/site input.
@@ -46,7 +47,7 @@ export function humanSiteControlsPrepare(
   let frame: IAutoMovieViewAxis.IAxis | undefined = sharedFrame?.value;
   if (frame === undefined) {
     const evaluated = AutoMovieEngineConstructionViews.frame(input.axis);
-    if (!evaluated.success) return fail("axis", evaluated.reason);
+    if (!evaluated.success) return fail("axis", humanResultReason(evaluated));
     frame = evaluated.value;
   }
   const sites: IAutoMovieHumanSectionSite[] = input.sites;

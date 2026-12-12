@@ -70,7 +70,7 @@ export interface IScope {
   /**
    * The grounded balance's adjustment.
    */
-  adjust: ReturnType<typeof prepareGroundedBalance>;
+  adjust: NonNullable<ReturnType<typeof prepareGroundedBalance>["value"]>;
 
   /**
    * The grounded balance's window.

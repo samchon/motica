@@ -1,11 +1,10 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRoll,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
@@ -15,7 +14,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
  */
 export function floorRoll(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRoll.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const crouch: IAutoMovieMotionHumanVariation.IRange = {
     key: "roll.crouch",
     novice: AutoMovieMotionHumanBase.ROLL.CROUCH,
@@ -44,27 +43,28 @@ export function floorRoll(
     axis: "timing",
     scatter: [0.12, 0.05],
   };
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "tucked" | "over" | "rolled" | "risen" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    phases: [
-      {
-        name: "crouching",
-        length: { type: "range", range: crouch },
-        event: false,
-        fixed: true,
-      },
-      { name: "tucked", length: { type: "range", range: turn }, fixed: true },
-      { name: "over", length: { type: "range", range: turn }, fixed: true },
-      {
-        name: "rolled",
-        length: { type: "range", range: crouch },
-        fixed: true,
-      },
-      { name: "risen", length: 0 },
-    ],
-  });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"crouching" | "tucked" | "over" | "rolled" | "risen">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      phases: [
+        {
+          name: "crouching",
+          length: { type: "range", range: crouch },
+          event: false,
+          fixed: true,
+        },
+        { name: "tucked", length: { type: "range", range: turn }, fixed: true },
+        { name: "over", length: { type: "range", range: turn }, fixed: true },
+        {
+          name: "rolled",
+          length: { type: "range", range: crouch },
+          fixed: true,
+        },
+        { name: "risen", length: 0 },
+      ],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {
       any: [{ window: { start: "risen", end: 1 }, kind: "inertialize", entry: 0 }],
     },
@@ -80,5 +80,5 @@ export function floorRoll(
         : { direction: context.params.direction }),
     }),
     parts: [],
-  });
+  }), clock);
 }

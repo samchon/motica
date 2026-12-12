@@ -1,8 +1,11 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanWalkPace,
   IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IWalkPace } from "./IWalkPace";
@@ -21,19 +24,22 @@ import { walkStrideAirborne } from "./walkStrideAirborne";
  * @returns The timing.
  */
 export function walkStridePace(
+  context: Pick<IAutoMovieMotionHumanActionContext, "offset" | "subject">,
   props: IAutoMovieMotionHumanWalkPace.IProps,
   longest: number,
   entry: IAutoMovieMotionHumanEntryState,
   way: IAutoMovieVector3 | undefined,
   flight?: IWalkStrideFlight,
-): IWalkPace {
+): IAutoMovieResult<IWalkPace, IAutoMovieMotionError, null> {
   if (flight !== undefined)
-    return fitWalkPace({ ...props, firstPlant: flight.remaining }, longest);
+    return fitWalkPace(context, { ...props, firstPlant: flight.remaining }, longest);
   const flying: AutoMovieHumanSide | undefined = walkStrideAirborne(entry);
-  if (flying === undefined) return fitWalkPace(props, longest);
-  const opening: IWalkPace = fitWalkPace({ ...props, stride: 0 }, longest);
+  if (flying === undefined) return fitWalkPace(context, props, longest);
+  const fitted: ReturnType<typeof fitWalkPace> = fitWalkPace(context, { ...props, stride: 0 }, longest);
+  if (!fitted.success) return fitted;
+  const opening: IWalkPace = fitted.value;
   const speed: number = props.entrySpeed ?? 0;
-  if (speed <= 0 || way === undefined) return opening;
+  if (speed <= 0 || way === undefined) return fitted;
   const standing: IAutoMovieVector3 =
     entry.feet[flying === "left" ? "right" : "left"].ankle;
   const ahead: number =
@@ -45,5 +51,5 @@ export function walkStridePace(
     T,
     Math.max(0, (opening.front * opening.stride - ahead) / speed),
   );
-  return fitWalkPace({ ...props, stride: stood }, longest);
+  return fitWalkPace(context, { ...props, stride: stood }, longest);
 }

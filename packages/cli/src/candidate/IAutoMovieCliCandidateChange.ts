@@ -20,7 +20,11 @@ export namespace IAutoMovieCliCandidateChange {
     /** The production's kind. */
     production: IAutoMovieCliCandidateRecord.Production;
 
-    /** ISO 8601 UTC instant of intake. */
+    /**
+     * ISO 8601 UTC instant of intake.
+     *
+     * @format date-time
+     */
     at: string;
   }
 
@@ -47,7 +51,11 @@ export namespace IAutoMovieCliCandidateChange {
     /** Discriminates the completion step. */
     type: "complete";
 
-    /** ISO 8601 UTC instant at which the review ended. */
+    /**
+     * ISO 8601 UTC instant at which the review ended.
+     *
+     * @format date-time
+     */
     at: string;
   }
 }

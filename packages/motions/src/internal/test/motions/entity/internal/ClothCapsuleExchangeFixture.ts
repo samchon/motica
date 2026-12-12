@@ -132,7 +132,7 @@ export namespace ClothCapsuleExchangeFixture {
     const result: ReturnType<typeof AutoMovieMotionCloth.capsuleExchange<"root">> = AutoMovieMotionCloth.capsuleExchange(
       props,
     );
-    if (!result.success) throw new Error(JSON.stringify(result.violations));
+    if (!result.success) throw new Error(JSON.stringify(result.errors));
     return result.value;
   }
 
@@ -142,8 +142,9 @@ export namespace ClothCapsuleExchangeFixture {
       props,
     );
     assert.ok(
-      !result.success && result.violations.some((violation): boolean => violation.path === path && (value === undefined || violation.value === value)),
+      !result.success && result.errors.some((violation): boolean => violation.path === path && (value === undefined || violation.value === value)),
       path,
     );
+    assert.equal(result.value, null);
   }
 }

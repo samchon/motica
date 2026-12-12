@@ -14,7 +14,7 @@ export namespace AutoMovieEngineMotionConveyor {
    */
   export function prepare(
     props: IAutoMovieMotionConveyor.IProps,
-  ): IAutoMovieMotionConveyor.ISuccess | IAutoMovieMotionConveyor.IFailure {
+  ): IAutoMovieMotionConveyor.IResult {
     return conveyorPrepare(props);
   }
 }

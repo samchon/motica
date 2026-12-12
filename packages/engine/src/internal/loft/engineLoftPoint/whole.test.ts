@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
@@ -25,11 +26,11 @@ const near = (actual: readonly number[], expected: readonly number[]): void =>
 describe("whole", () => {
   test("places the section in the station's horizontal frame at every phase", () => {
     const read = whole(chain(), 3.5);
-    for (const t of [0, 1.2, 4, -2]) near(read(t), [2, 3.5, -5]);
+    for (const t of [0, 1.2, 4, -2]) near(requireLoftSample(read, t), [2, 3.5, -5]);
   });
 
   test("raises a lifted section along the frame normal", () => {
     // The frame (x, z) has normal v × u = +y.
-    near(whole(chain([1.5, 1.5, 1.5, 1.5]), 3.5)(0.7), [2, 5, -5]);
+    near(requireLoftSample(whole(chain([1.5, 1.5, 1.5, 1.5]), 3.5), 0.7), [2, 5, -5]);
   });
 });

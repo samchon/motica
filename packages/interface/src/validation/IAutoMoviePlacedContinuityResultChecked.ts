@@ -1,10 +1,10 @@
 import type { IAutoMovieConstraintViolation } from "./IAutoMovieConstraintViolation";
 import type { IAutoMoviePlacedContinuityMotionDelta } from "./IAutoMoviePlacedContinuityMotionDelta";
 
-/** The success variant of `IResult`. */
+/** Findings and available measurements for an evaluated requirement. */
 export interface IAutoMoviePlacedContinuityResultChecked {
-  /** The pair was checked; `violations` holds any findings. */
-  readonly success: true;
+  /** The requirement was checked. */
+  readonly type: "checked";
 
   /** Finds malformed required facts or a known expectation violation. */
   readonly violations: readonly IAutoMovieConstraintViolation[];

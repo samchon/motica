@@ -75,10 +75,18 @@ export interface IAutoMovieConstructionSplit {
   /**
    * Columns of each band round its loop, a multiple of 4 of at least 8: half on
    * the arc, half on the chord (a quarter per seam with `outer`).
+   *
+   * @minimum 8
+   * @multipleOf 4
    */
   count: number;
 
-  /** Grid stations of each band face across its span, at least 1. */
+  /**
+   * Grid stations of each band face across its span, at least 1.
+   *
+   * @minimum 1
+   * @multipleOf 1
+   */
   rows: number;
 
   /** The children in the seams' order, one more than the seams. */
@@ -139,7 +147,11 @@ export namespace IAutoMovieConstructionSplit {
    * derivatives. The opposite end of the host is outside the cut's range.
    */
   export interface IHostArch {
-    /** Positive peak station displacement into the retained host, metres. */
+    /**
+     * Positive peak station displacement into the retained host, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     riseMetres: number;
 
     /** Phase of the first zero, radians. */
@@ -214,6 +226,8 @@ export namespace IAutoMovieConstructionSplit {
     /**
      * The rounding length of the wedge's edges, metres, positive; absent, the
      * edges are sharp.
+     *
+     * @exclusiveMinimum 0
      */
     round?: number;
   }

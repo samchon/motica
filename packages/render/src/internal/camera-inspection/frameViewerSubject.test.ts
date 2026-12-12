@@ -81,6 +81,16 @@ describe("frameViewerSubject", (): void => {
     close(touching.near, radius / 1000, "near floor");
   });
 
+  test("fits a centimetre-scale subject at its own apparent size", (): void => {
+    const insect: IAutoMovieRenderViewerSubjectBounds = {
+      min: { x: -0.01, y: 0, z: 0 },
+      max: { x: 0.01, y: 0, z: 0 },
+    };
+    // A 30° half field fits the 1 cm radius at 2 cm.
+    const pose: IAutoMovieRenderViewerSubjectPose = frameViewerSubject(insect, view(0, 0), square);
+    close(eyeOffset(pose)[2], 0.02, "distance");
+  });
+
   test("refuses a lens outside its angular and aspect domains", (): void => {
     const lenses: readonly (readonly [IAutoMovieRenderViewerSubjectLens, RegExp])[] = [
       [{ fovDeg: 0, aspect: 1 }, /field of view must be within \(0, 180\) degrees, not 0/u],

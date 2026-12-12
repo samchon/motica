@@ -1,3 +1,6 @@
+import type { IAutoMovieError } from "../errors/IAutoMovieError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieIntentTiming } from "./IAutoMovieIntentTiming";
 import type { IAutoMovieScheduleEntry } from "./IAutoMovieScheduleEntry";
 
 /** What the laws see while an intent is placed. */
@@ -14,6 +17,18 @@ export interface IAutoMovieScheduleContext {
    */
   entries: readonly IAutoMovieScheduleEntry[];
 
+  /** Reserve the same placement index for the timing reader and the schedule. */
+  reserveEntry?: () => number;
+
+  /**
+   * Admit a static cut before its placement is published.
+   *
+   * The admitted duration is in seconds. Proximity cuts use the placed action.
+   */
+  checkCut?: (
+    timing: IAutoMovieIntentTiming,
+  ) => IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null>;
+
   /**
    * Place a subject's actions that a parallel group declares but has not placed
    * yet, so a law that reads that subject at a later second finds it placed:
@@ -21,12 +36,17 @@ export interface IAutoMovieScheduleContext {
    * the subject's actions is itself waiting on this read (two parts that read
    * each other), "none" when no part holds any. Absent where the walk places in
    * declaration order only.
+   * When `through` is given, a sequential part advances only as far as that
+   * film second or the first blocked dependency.
    */
-  demand?: (subject: string) => IAutoMovieScheduleContext.Demand;
+  demand?: (
+    subject: string,
+    through?: number,
+  ) => IAutoMovieResult<IAutoMovieScheduleContext.Demand, IAutoMovieError.Mapper["schedule" | "motion"], null>;
 
   /**
-   * The start of the first parallel part, waiting or being placed, that holds a
-   * subject's next actions, film seconds; undefined when no such part remains.
+   * The next unplaced instant of the parallel part holding the subject's
+   * actions, film seconds; undefined when no such part remains.
    * Up to it the subject is known, holding their last placed pose (the entry
    * pose at a group's start), so only a read past it needs that part placed
    * (`demand`). Absent where the walk places in declaration order only.
@@ -51,7 +71,9 @@ export interface IAutoMovieScheduleContext {
    * when no waiting part holds it. Absent where the walk places in declaration
    * order only.
    */
-  demandAnchor?: (anchor: string) => IAutoMovieScheduleContext.Demand;
+  demandAnchor?: (
+    anchor: string,
+  ) => IAutoMovieResult<IAutoMovieScheduleContext.Demand, IAutoMovieError.Mapper["schedule" | "motion"], null>;
 }
 
 /** Companion types of `IAutoMovieScheduleContext`. */

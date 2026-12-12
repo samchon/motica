@@ -7,6 +7,8 @@ import { prepareHumanTrackBase } from "./prepareHumanTrackBase";
 /** Prepare the body's keyed place and rotation as a world or live-frame root track. */
 export function prepareHumanRootTrack(
   keys: IHumanRootTrackKeys,
+  position?: (t: number) => readonly number[],
+  rotation?: (t: number) => readonly number[],
 ): IAutoMovieMotionHumanPreparedRoot {
   return {
     type: "root",
@@ -16,7 +18,8 @@ export function prepareHumanRootTrack(
     position: prepareHumanCurve(
       { type: "vector", keys: keys.position },
       keys.input === undefined && keys.blend !== "add",
+      position,
     ),
-    rotation: prepareHumanCurve({ type: "rotation", keys: keys.rotation }),
+    rotation: prepareHumanCurve({ type: "rotation", keys: keys.rotation }, false, rotation),
   };
 }

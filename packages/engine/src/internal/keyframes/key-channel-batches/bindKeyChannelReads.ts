@@ -1,9 +1,9 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
-
+import type { IAutoMovieResult } from "@automovie/interface";
 import type {
   AutoMovieEngineMotionKeyChannels,
 } from "../../../motion/AutoMovieEngineMotionKeyChannels";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IAutoMovieEngineKernelError } from "../../../motion/IAutoMovieEngineKernelError";
+import { describeKernelRefusal } from "../../validation-shared/describeKernelRefusal";
 import type { IMotionKeyClock } from "../key-clock/IMotionKeyClock";
 import type { IMotionKeyLocation } from "../key-clock/IMotionKeyLocation";
 import type { CompiledKeyChannel } from "./CompiledKeyChannel";
@@ -26,21 +26,20 @@ export function bindKeyChannelReads(
   locate: IMotionKeyClock["locate"],
   channels: readonly CompiledKeyChannel[],
   selections: readonly AutoMovieEngineMotionKeyChannels.IReadSelection[],
-):
-  | IAutoMovieMotionPreparationSuccess<(t: number) => readonly unknown[]>
-  | IAutoMovieEngineRefusal<"channel"> {
+): IAutoMovieResult<(t: number) => readonly unknown[], IAutoMovieEngineKernelError<"channel">, null> {
   if (selections.length === 0)
     return { success: true, value: (): readonly unknown[] => [] };
   const indexByChannel: number[] = new Array<number>(channels.length).fill(-1);
   const plan: IKeyChannelDemand[] = [];
   const slots: IKeyChannelSlot[] = [];
+  const errors: IAutoMovieEngineKernelError<"channel">[] = [];
   for (const [i, { channel, demand }] of selections.entries()) {
     if (
       !Number.isInteger(channel) ||
       channel < 0 ||
       channel >= channels.length
-    )
-      return {
+    ) {
+      errors.push(describeKernelRefusal({
         success: false,
         type: "channel",
         axis: `selections[${i}].channel`,
@@ -55,7 +54,9 @@ export function bindKeyChannelReads(
                 unit: "channel index",
               },
         fix: "Select an available channel by its zero-based integer index.",
-      };
+      }));
+      continue;
+    }
     let index: number = indexByChannel[channel]!;
     if (index < 0) {
       index = plan.length;
@@ -73,6 +74,7 @@ export function bindKeyChannelReads(
     row.incoming ||= demand === "incomingRate";
     slots.push({ index, demand });
   }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   // With one value per channel, the first-demand order is the output order.
   if (
     plan.length === slots.length &&

@@ -3,10 +3,15 @@ import type { IAutoMovieInspectionDiagnostics } from "@automovie/interface";
 import type { IInspectorDiagnosticSeen } from "./IInspectorDiagnosticSeen";
 
 /**
- * Remember one actual sample of the finding `key` in the recent history,
- * extending a frame range the sample's frame follows, and keep at most
- * `HISTORY_LIMIT` entries.
- * Returns: Whether this is a new visit in the recent history.
+ * Remember one actual sample of the finding `key` in the recent history.
+ *
+ * The sample extends a frame range its frame follows, and the history keeps at
+ * most `HISTORY_LIMIT` entries.
+ *
+ * @param recent The recent history, updated in place.
+ * @param key The finding's key.
+ * @param time The sample's time.
+ * @returns Whether this is a new visit in the recent history.
  */
 export function rememberInspectorDiagnosticSample(
   recent: IInspectorDiagnosticSeen[],

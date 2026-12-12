@@ -20,21 +20,31 @@ export namespace IAutoMovieDerivePhysicalActuators {
     /**
      * Positive finite natural angular frequency, rad/s; used directly in I
      * times frequency squared without a 2 pi conversion.
+     *
+     * @exclusiveMinimum 0
      */
     frequency: number;
 
-    /** Finite nonnegative dimensionless damping ratio in the active PD gain. */
+    /**
+     * Finite nonnegative dimensionless damping ratio in the active PD gain.
+     *
+     * @minimum 0
+     */
     dampingRatio: number;
 
     /**
      * Positive finite joint torque cap per kilogram of the neutral downstream
      * subtree, N m/kg.
+     *
+     * @exclusiveMinimum 0
      */
     torquePerKg: number;
 
     /**
      * Finite nonnegative passive angular damping rate, 1/s; omitted means zero.
      * Multiplies directional inertia without choosing a rest angle.
+     *
+     * @minimum 0
      */
     passiveRate?: number;
   }

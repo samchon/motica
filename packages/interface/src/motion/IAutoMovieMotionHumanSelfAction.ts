@@ -40,6 +40,9 @@ export namespace IAutoMovieMotionHumanSelfAction {
     /**
      * Pumps or rolls, a whole number from 1; 3 for a pump, 2 for a roll when
      * absent. A stretch and victory are one each.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 

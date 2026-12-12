@@ -7,6 +7,9 @@ import type { IHumanTrunkPoseWrist } from "../trunk-pose/IHumanTrunkPoseWrist";
 export interface IHumanTrunkWithinHingeKey {
   key: IInfluenceKeyTime;
   beneath: IAutoMovieMotionHumanPosture;
+
+  /** The posture the hinge turns: `beneath`, with any held head goal's tuck. */
+  carried: IAutoMovieMotionHumanPosture;
   held: readonly (IHumanTrunkPoseWrist | undefined)[];
   low: number;
   high: number;

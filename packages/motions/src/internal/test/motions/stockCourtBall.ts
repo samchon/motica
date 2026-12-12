@@ -1,12 +1,14 @@
 import { AutoMovieArchetypeSphericalBall } from "@automovie/archetypes";
 import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../requireArchetypeFixture";
+
 /** The regulation basketball and grip used by the court fixtures. */
 export function stockCourtBall(): IAutoMovieMotionHumanProp {
-  const model = AutoMovieArchetypeSphericalBall.create({
+  const model = requireArchetypeFixture(AutoMovieArchetypeSphericalBall.create({
     id: "ball",
     kind: "basketball",
-  });
+  }));
   return {
     subject: "ball",
     frame: {

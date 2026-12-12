@@ -22,5 +22,5 @@ export function orbitAscentVerticalMinimum(
       FILM_REFINEMENT / scale,
     );
   // An unresolved turning point has no bound; admission reads it as overflow.
-  return root.success ? read(root.value).height : Infinity;
+  return typeof root.value === "number" ? read(root.value).height : Infinity;
 }

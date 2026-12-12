@@ -6,10 +6,11 @@ import type { IAutoMovieModelPart } from "@automovie/interface";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { EQUINE_SADDLE_WEIGHT } from "./EQUINE_SADDLE_WEIGHT";
 import { ofEquineSaddleProp } from "./ofEquineSaddleProp";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("ofEquineSaddleProp", (): void => {
-  const saddled = AutoMovieArchetypeHorse.create({ tack: "saddle" }, 109);
-  const bare = AutoMovieArchetypeHorse.create({ tack: "bare" }, 109);
+  const saddled = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 109));
+  const bare = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 109));
   const prop = ofEquineSaddleProp(saddled, bare);
   const ids = (parts: readonly IAutoMovieModelPart[]): string[] => parts.map((part: IAutoMovieModelPart): string => part.id);
 
@@ -46,6 +47,6 @@ describe("ofEquineSaddleProp", (): void => {
   });
 
   test("refuses a horse without a saddle tree", (): void => {
-    assert.throws((): unknown => ofEquineSaddleProp(AutoMovieArchetypeHorse.create({ tack: "surcingle" }, 109), bare), RangeError);
+    assert.throws((): unknown => ofEquineSaddleProp(requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "surcingle" }, 109)), bare), RangeError);
   });
 });

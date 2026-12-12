@@ -18,6 +18,7 @@ export function clearsOverheadOriginSpan(
   to: IAutoMovieRigidTransform,
   sweep: IOverheadSweep,
   minimum: number,
+  onRefusal?: (ratio: number, measured: number) => void,
 ): boolean {
   const position: (u: number) => IAutoMovieVector3 =
     AutoMovieEngineVector3.prepareLerp(from.position, to.position);
@@ -30,5 +31,6 @@ export function clearsOverheadOriginSpan(
       sweep.gap({ position: position(u), rotation: rotation(u) }),
     travel,
     minimum,
+    onRefusal,
   );
 }

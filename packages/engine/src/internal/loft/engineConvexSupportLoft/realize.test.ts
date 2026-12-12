@@ -38,7 +38,9 @@ function prism(): IAutoMovieRealizeConvexSupportLoft.IInput {
 
 describe("realize", () => {
   test("realizes the open four-face prism with its eight corners", () => {
-    const result: IAutoMovieRealizeConvexSupportLoft.IResult = realize(prism());
+    const realized = realize(prism());
+    assert.ok(realized.success);
+    const result = realized.value;
     assert.equal(result.mesh.indices!.length / 3, 8);
     assert.equal(result.mesh.physicalVertices!.sources.length, 8);
     assert.equal(result.intervals, 1);
@@ -60,16 +62,16 @@ describe("realize", () => {
       { ...prism(), loft: { ...prism().loft, planes: prism().loft.planes.slice(0, 2) } },
       { ...prism(), loft: { ...prism().loft, spans: [] } },
     ])
-      assert.throws(() => realize(input), /invalid-support-loft:/);
+      refuses(input, /invalid-support-loft:/);
   });
 
   test("refuses duplicate identities and non-unit normals", () => {
     const duplicate = prism();
     duplicate.loft.planes[1] = { id: "right", normal: [0, 1] };
-    assert.throws(() => realize(duplicate), /invalid-support-plane:/);
+    refuses(duplicate, /invalid-support-plane:/);
     const scaled = prism();
     scaled.loft.planes[1] = { id: "front", normal: [0, 2] };
-    assert.throws(() => realize(scaled), /invalid-support-plane:/);
+    refuses(scaled, /invalid-support-plane:/);
   });
 
   test("refuses normals that leave a half-plane of directions unbounded", () => {
@@ -81,13 +83,13 @@ describe("realize", () => {
     ];
     open.loft.spans[0]!.offsets = [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1]];
     open.maxPlanes = 3;
-    assert.throws(() => realize(open), /unbounded-support-directions:/);
+    refuses(open, /unbounded-support-directions:/);
   });
 
   test("refuses unordered spans and mismatched shared endpoints", () => {
     const reversed = prism();
     reversed.loft.spans[0]!.interval = { lowerY: 4, upperY: 1 };
-    assert.throws(() => realize(reversed), /invalid-support-span:/);
+    refuses(reversed, /invalid-support-span:/);
     const broken = prism();
     broken.loft.spans.push({
       interval: { lowerY: 4, upperY: 5 },
@@ -98,10 +100,35 @@ describe("realize", () => {
         [1, 1, 1, 1],
       ],
     });
-    assert.throws(() => realize(broken), /invalid-support-coefficients:/);
+    refuses(broken, /invalid-support-coefficients:/);
   });
 
   test("refuses an exhausted vertex budget without a partial mesh", () => {
-    assert.throws(() => realize({ ...prism(), maxVertices: 7 }), /support-vertex-budget-exhausted:/);
+    refuses({ ...prism(), maxVertices: 7 }, /support-vertex-budget-exhausted:/);
+  });
+
+  test("keeps the first lateral span when the second exceeds a work budget", () => {
+    for (const [maxCells, path] of [[4, "$input.maxCells"], [8, "$input.maxVertices"]] as const) {
+      const input = prism();
+      input.loft.spans.push({
+        interval: { lowerY: 4, upperY: 5 },
+        offsets: input.loft.spans[0]!.offsets,
+      });
+      input.maxCells = maxCells;
+      const result = realize(input);
+      assert.ok(!result.success);
+      assert.equal(result.errors[0]?.path, path);
+      assert.equal(result.value?.intervals, 1);
+      assert.equal(result.value?.mesh.indices!.length, 24);
+      assert.equal(result.value?.mesh.physicalVertices!.sources.length, 8);
+      assert.equal(result.value?.construction.length, 6);
+    }
   });
 });
+
+function refuses(input: IAutoMovieRealizeConvexSupportLoft.IInput, reason: RegExp): void {
+  const rejected = realize(input);
+  assert.ok(!rejected.success);
+  assert.equal(rejected.value, null);
+  assert.match(rejected.errors[0]!.reason, reason);
+}

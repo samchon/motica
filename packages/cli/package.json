@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "build": "rimraf lib && ttsc",
+    "build": "rimraf lib && ttsc -p tsconfig.build.json",
     "prepack": "node ../../scripts/copy-package-files.ts README.md",
     "start": "ttsx src/bin.ts",
     "evidence": "evidence"

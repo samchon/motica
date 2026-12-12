@@ -11,7 +11,7 @@ export type * from "./IAutoMovieArticulatedRig";
 export type * from "./IAutoMovieAttachment";
 export type * from "./IAutoMovieBodyMeasure";
 export type * from "./IAutoMovieBone";
-export type * from "./IAutoMovieFlexedAbduction";
+export type * from "./IAutoMovieFlexedCeiling";
 export type * from "./IAutoMovieHandAnthropometry";
 export type * from "./IAutoMovieJointAxes";
 export type * from "./IAutoMovieJointConstraint";

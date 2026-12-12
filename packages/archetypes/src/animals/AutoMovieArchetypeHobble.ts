@@ -17,16 +17,30 @@ export namespace AutoMovieArchetypeHobble {
    * `AutoMovieArchetypeEquineHobble`. The cuff's width and thickness, the
    * strap's radius and the mass are authored.
    *
-   * @param cannon The radius of the cannon the cuffs close round, metres.
-   * @param params The strap's length and the model's id.
-   * @returns The hobble.
-   * @throws {RangeError} For a nonpositive cannon radius or strap length.
+   * @param fit The cannon radius, strap length and optional scene id.
+   * @returns The fitted hobble or findings about the cannon radius and cuff clearance.
    */
+  export function create(fit: AutoMovieArchetypeHobble.IFit): AutoMovieArchetype.IConstruction<never, never>;
+
+  /** Fit a hobble from a separately supplied cannon radius. */
   export function create(
     cannon: number,
     params: AutoMovieArchetypeHobble.IParams,
-  ): AutoMovieArchetype<never, never> {
-    return createHobble(cannon, params);
+  ): AutoMovieArchetype.IConstruction<never, never>;
+
+  export function create(
+    fit: number | AutoMovieArchetypeHobble.IFit,
+    params?: AutoMovieArchetypeHobble.IParams,
+  ): AutoMovieArchetype.IConstruction<never, never> {
+    return typeof fit === "number"
+      ? createHobble(fit, params)
+      : createHobble(fit.cannon, fit);
+  }
+
+  /** One saved fitting, including the equid's cannon radius in metres. */
+  export interface IFit extends IParams {
+    /** The cannon radius the cuffs close round, in metres. */
+    cannon: number;
   }
 
   /** The strap's length between the cuffs and the model's scene id. */

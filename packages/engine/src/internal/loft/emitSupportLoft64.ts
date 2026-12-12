@@ -1,10 +1,13 @@
 import type {
   IAutoMovieConstructionPolyline,
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMovieRealizeConvexSupportLoft,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineBernsteinAlgebra64 } from "../../geometry/AutoMovieEngineBernsteinAlgebra64";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
 import type {
   IAutoMovieSupportLoftCurve64,
@@ -28,7 +31,11 @@ export function emitSupportLoft64(
   plan: IAutoMovieSupportLoftPlan64,
   topologyDomain: string,
   maxVertices: number,
-): IAutoMovieRealizeConvexSupportLoft.IResult {
+): IAutoMovieResult<
+  IAutoMovieRealizeConvexSupportLoft.IResult,
+  IAutoMovieGeometryError,
+  IAutoMovieRealizeConvexSupportLoft.IResult | null
+> {
   const mesh: IAutoMovieMesh = {
     positions: [],
     normals: [],
@@ -41,7 +48,21 @@ export function emitSupportLoft64(
   const points: Map<string, IEmittedSupportLoftVertex> = new Map();
   const stations: Map<string, Map<string, string>> = new Map();
   let maximumBoundaryDefectMeters: number = 0,
-    omittedCollapsedTriangles: number = 0;
+    omittedCollapsedTriangles: number = 0,
+    events: number = 0,
+    intervals: number = 0;
+  function result(): IAutoMovieRealizeConvexSupportLoft.IResult {
+    return {
+      mesh,
+      construction,
+      maximumBoundaryDefectMeters,
+      omittedCollapsedTriangles,
+      events,
+      intervals,
+      faceChordBoundMeters: plan.tolerance,
+      eventQualification: "binary64-numerical-not-certified",
+    };
+  }
   for (let spanIndex: number = 0; spanIndex < plan.spans.length; spanIndex++) {
     const span: IAutoMovieSupportLoftSpanPlan64 = plan.spans[spanIndex];
     const offsetScale: number = Math.max(
@@ -101,7 +122,7 @@ export function emitSupportLoft64(
       phase: number,
       station: string,
       union?: Map<string, string>,
-    ): IEmittedSupportLoftVertex {
+    ): IEmittedSupportLoftVertex | IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
       const representative: string = union
         ? incidenceRepresentative(union, pair)
         : pair;
@@ -133,8 +154,10 @@ export function emitSupportLoft64(
           defect,
         );
         if (defect > roundoff + previous.roundoff)
-          throw new Error(
+          return refuseGeometry(
+            "surface",
             "unresolved-support-boundary: algebraic incidence exceeds roundoff allowance",
+            { path: `$input.loft.spans[${spanIndex}].offsets`, value: defect },
           );
         return previous;
       }
@@ -151,10 +174,20 @@ export function emitSupportLoft64(
       const after: number = span.stations[interval.after].phase;
       const required: number =
         2 * interval.pairs.length * (interval.segments + 1);
+      const sourceCount: number = mesh.physicalVertices!.sources.length;
+      const previousDefect: number = maximumBoundaryDefectMeters;
+      function reject(
+        failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError>,
+      ): IAutoMovieResult.IFailure<IAutoMovieRealizeConvexSupportLoft.IResult | null, IAutoMovieGeometryError> {
+        mesh.physicalVertices!.sources.length = sourceCount;
+        maximumBoundaryDefectMeters = previousDefect;
+        return { ...failure, value: intervals === 0 ? null : result() };
+      }
       if (required + mesh.positions.length / 3 > maxVertices)
-        throw new Error(
-          "support-vertex-budget-exhausted: no partial mesh transferred",
-        );
+        return reject(refuseGeometry("surface",
+          "support-vertex-budget-exhausted: the next interval exceeds the maximum number of render vertices",
+          { path: "$input.maxVertices", value: maxVertices },
+        ));
       const rows: IEmittedSupportLoftVertex[][] = [];
       for (let row: number = 0; row <= interval.segments; row++) {
         const phase: number =
@@ -175,22 +208,26 @@ export function emitSupportLoft64(
             : stationKey(boundary);
         const union: Map<string, string> | undefined =
           boundary === undefined ? undefined : stationUnion(boundary);
-        const ring: IEmittedSupportLoftVertex[] = interval.pairs.map(
-          (pair: string): IEmittedSupportLoftVertex =>
-            point(pair, phase, key, union),
-        );
+        const ring: IEmittedSupportLoftVertex[] = [];
+        for (const pair of interval.pairs) {
+          const vertex = point(pair, phase, key, union);
+          if ("success" in vertex) return reject(vertex);
+          ring.push(vertex);
+        }
         if (
           new Set(
             ring.map((vertex: IEmittedSupportLoftVertex): number => vertex.id),
           ).size < 3
         )
-          throw new Error(
+          return reject(refuseGeometry("surface",
             "unsupported-support-collapse: complete section degenerates at a boundary event",
-          );
+            { path: `$input.loft.spans[${spanIndex}].offsets`, value: phase },
+          ));
         if (rows.length && rows.at(-1)![0].point[1] >= ring[0].point[1])
-          throw new Error(
+          return reject(refuseGeometry("surface",
             "unresolved-support-stations: physical Y increments are unrepresentable",
-          );
+            { path: `$input.loft.spans[${spanIndex}].interval`, value: ring[0]!.point[1] },
+          ));
         rows.push(ring);
       }
       for (let edge: number = 0; edge < interval.pairs.length; edge++) {
@@ -260,20 +297,9 @@ export function emitSupportLoft64(
               vertex.point,
           ),
         });
+      intervals++;
+      if (interval.after + 1 < span.stations.length) events++;
     }
   }
-  return {
-    mesh,
-    construction,
-    maximumBoundaryDefectMeters,
-    omittedCollapsedTriangles,
-    events: plan.events,
-    intervals: plan.spans.reduce(
-      (sum: number, span: IAutoMovieSupportLoftSpanPlan64): number =>
-        sum + span.intervals.length,
-      0,
-    ),
-    faceChordBoundMeters: plan.tolerance,
-    eventQualification: "binary64-numerical-not-certified",
-  };
+  return { success: true, value: result() };
 }

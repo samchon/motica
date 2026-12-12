@@ -22,6 +22,8 @@ export interface IAutoMovieMotionHumanBikeGuide {
   /**
    * Duration in seconds, positive: the span of the bicycle's trajectory to walk
    * beside.
+   *
+   * @exclusiveMinimum 0
    */
   duration: number;
 }

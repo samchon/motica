@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionFrameTarget } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionFrameTarget, IAutoMovieResult } from "@automovie/interface";
 
 import type { HumanPostureAt } from "./HumanPostureAt";
 
@@ -14,6 +14,6 @@ export interface IEntityReader {
    */
   shape: IAutoMovieMotionFrameTarget.IEntity;
 
-  /** The target at a film second. */
-  at: (film: number, input?: HumanPostureAt) => IAutoMovieMotionFrameTarget.IEntity;
+  /** The target at a film second or the findings that prevented it. */
+  at: (film: number, input?: HumanPostureAt) => IAutoMovieResult<IAutoMovieMotionFrameTarget.IEntity, IAutoMovieMotionError, null>;
 }

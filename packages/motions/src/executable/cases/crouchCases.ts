@@ -42,9 +42,10 @@ export function* crouchCases(
     const suffix: string = bodies.length === 1 ? "" : `-${id}`;
 
     for (const depth of ["partial", "full"] as const) {
+      const name: string = `crouch-${depth}${suffix}`;
       const params: IAutoMovieMotionHumanCrouch.IParams = { depth };
-      const performance: IAutoMovieMotionHumanPerformance.IView =
-        FamilyCaseKit.perform(
+      const performance: IAutoMovieMotionHumanPerformance.IView | null =
+        FamilyCaseKit.attempt(out, name, () => FamilyCaseKit.perform(
           "crouch",
           [{ subject: "a", body: who.body }],
           AutoMovieMotionHumanChain.subject("a").play({
@@ -52,7 +53,8 @@ export function* crouchCases(
             template: AutoMovieMotionHumanEveryday.crouch,
             params,
           }).node,
-        );
+        ));
+      if (performance === null) continue;
       const lowest: number = FamilyCaseKit.event(performance, "lowest");
       const knee: number = Math.max(
         FamilyCaseKit.angle(performance, "a", lowest, "leftLowerLeg"),
@@ -66,7 +68,7 @@ export function* crouchCases(
         performance.end,
       );
       out.push({
-        name: `crouch-${depth}${suffix}`,
+        name,
         times: FamilyCaseKit.times(performance, 0.2, [[lowest, "lowest"]]),
         performers: [FamilyCaseKit.figure(performance, who.man)],
         verdicts: [
@@ -90,12 +92,13 @@ export function* crouchCases(
     }
 
     for (const kind of ["one", "both", "sitBack"] as const) {
+      const name: string = `kneel-${kind}${suffix}`;
       const params: IAutoMovieMotionHumanKneel.IParams = {
         kind,
         knee: "right",
       };
-      const performance: IAutoMovieMotionHumanPerformance.IView =
-        FamilyCaseKit.perform(
+      const performance: IAutoMovieMotionHumanPerformance.IView | null =
+        FamilyCaseKit.attempt(out, name, () => FamilyCaseKit.perform(
           "kneel",
           [{ subject: "a", body: who.body }],
           AutoMovieMotionHumanChain.subject("a").play({
@@ -103,7 +106,8 @@ export function* crouchCases(
             template: AutoMovieMotionHumanEveryday.kneel,
             params,
           }).node,
-        );
+        ));
+      if (performance === null) continue;
       const contact: number = FamilyCaseKit.event(performance, "kneeContact");
       const settled: number = FamilyCaseKit.event(performance, "settled");
       const bones = performance.bones("a")(contact);
@@ -171,7 +175,7 @@ export function* crouchCases(
         );
       }
       out.push({
-        name: `kneel-${kind}${suffix}`,
+        name,
         times: FamilyCaseKit.times(performance, 0.25, named),
         performers: [FamilyCaseKit.figure(performance, who.man)],
         verdicts,

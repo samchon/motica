@@ -9,6 +9,7 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { humanGaitMarch } from "./humanGaitMarch";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** Four 30-inch paces. */
 const TO = { x: 0, y: 0, z: 3.048 };
@@ -49,7 +50,7 @@ describe("humanGaitMarch", async () => {
   });
 
   function march(params: IAutoMovieMotionHumanGait.IMarch, seed: string): IAutoMovieMotionHumanActionPlan {
-    return humanGaitMarch.plan(motionActionContext(body, params, { seed }));
+    return requireMotionValue(humanGaitMarch.plan(motionActionContext(body, params, { seed })));
   }
 });
 

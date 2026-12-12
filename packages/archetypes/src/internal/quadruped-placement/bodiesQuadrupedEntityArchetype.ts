@@ -11,19 +11,24 @@ import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchety
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeConvexCell } from "../../core/AutoMovieArchetypeConvexCell";
 import { AutoMovieArchetypeMass } from "../../core/AutoMovieArchetypeMass";
+import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
 import { QUADRUPED_ENTITY_IDENTITY } from "./QUADRUPED_ENTITY_IDENTITY";
+import { linkQuadrupedEntityBone } from "./linkQuadrupedEntityBone";
 import { localQuadrupedEntityFrame } from "./localQuadrupedEntityFrame";
 import { ofQuadrupedCarriage } from "./ofQuadrupedCarriage";
 
 /**
  * The links' bodies: each bar's link carries its own bar and the accessories
- * that ride it (`QuadrupedCarriage`), the nodding tack on the head and the
- * rest on the trunk; its mass is the sum of its parts' masses as the producer
- * distributed the animal's mass (`AutoMovieArchetype.masses`), so the links
- * weigh the whole animal, and its centre is theirs, weighted by those masses,
- * in the link's frame.
+ * that ride it (`ofQuadrupedCarriage`): head-carried tack on the head, the
+ * other nodding tack on the neck, the hindquarters-carried tack on the
+ * hindquarters and the rest on the trunk. A link's mass is the sum of its
+ * parts' masses as the producer distributed the animal's mass
+ * (`AutoMovieArchetype.masses`), so the links weigh the whole animal, and its
+ * centre is theirs, weighted by those masses, in the link's frame. The
+ * part-skinned coat rides no link and weighs nothing: its bars deform it, and
+ * a link would move it again.
  * @param animal The animal at rest.
- * @param species Its species, whose nodding contacts ride the head.
+ * @param species Its species, whose selectors bind the accessories.
  * @param rig Its articulated rig.
  * @param rest Every link's rest frame in the model.
  * @returns One body per link that carries a part.
@@ -50,13 +55,19 @@ export function bodiesQuadrupedEntityArchetype<
       ],
     ),
   );
+  // A skeleton bone outside the link vocabulary rides its link with that link's own bar.
+  for (const bone of QUADRUPED_SKELETON_BONES) {
+    const link: AutoMovieQuadrupedLink = linkQuadrupedEntityBone(bone);
+    if (link !== bone && ids.has(bone)) carried.get(link)!.push(bone);
+  }
+  // An accessory rides the link of the bone the carriage binds it to, as every ride carries it.
   for (const [place, bone] of ofQuadrupedCarriage(
     animal,
     species,
   ).parts.entries())
     if (bone !== undefined)
       carried
-        .get(bone === "neck" ? "head" : "trunk")!
+        .get(linkQuadrupedEntityBone(bone))!
         .push(animal.parts[place]!.id);
   const masses: Readonly<Record<string, number>> = animal.masses;
   const result: IAutoMovieLinkBody<AutoMovieQuadrupedLink>[] = [];

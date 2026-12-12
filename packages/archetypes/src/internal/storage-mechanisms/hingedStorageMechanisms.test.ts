@@ -3,13 +3,14 @@ import { test } from "vitest";
 import type { IAutoMovieAffordance } from "@automovie/interface";
 
 import { hingedStorageMechanisms } from "./hingedStorageMechanisms";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function ids(affordances: readonly IAutoMovieAffordance[]): string[] {
   return affordances.map(({ id }) => id);
 }
 
 test("builds a locker with its single door and hat shelf, weighed at its drawn mass", (): void => {
-  const locker = hingedStorageMechanisms("locker", {}, 7);
+  const locker = requireArchetypeFixture(hingedStorageMechanisms("locker", {}, 7));
   const contacts: string[] = ids(locker.affordances);
   assert.ok(contacts.includes("door") && contacts.includes("shelf1"), contacts.join());
   assert.ok(!contacts.includes("leftDoor"), contacts.join());
@@ -18,7 +19,7 @@ test("builds a locker with its single door and hat shelf, weighed at its drawn m
 });
 
 test("builds a wardrobe with its pair of doors instead of a locker door", (): void => {
-  const wardrobe = hingedStorageMechanisms("wardrobe", {}, 7);
+  const wardrobe = requireArchetypeFixture(hingedStorageMechanisms("wardrobe", {}, 7));
   const contacts: string[] = ids(wardrobe.affordances);
   assert.ok(contacts.includes("leftDoor") && contacts.includes("rightDoor"), contacts.join());
   assert.ok(!contacts.includes("door"), contacts.join());

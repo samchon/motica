@@ -18,7 +18,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
-import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "../arm-pose-planning/prepareProjectHumanLimb";
 import { prepareHumanLimbReference } from "../mobility-aids/crutches/prepareHumanLimbReference";
 import type { HumanDrinkingArmSelectReference } from "../touch-placement/drinking/HumanDrinkingArmSelectReference";
 import type { IHumanDrinkingArmObservation } from "../touch-placement/drinking/IHumanDrinkingArmObservation";
@@ -72,7 +72,7 @@ export function prepareHumanDrinkingArm(
   const frames: IHumanPoseBones = preparePoseBones(body, requested);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body, requested);
-  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+  const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
     body,
     limb,
   );

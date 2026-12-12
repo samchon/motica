@@ -9,6 +9,7 @@ import type {
 } from "@automovie/interface";
 
 import { selectRecoveryFeasibleTrial } from "./selectRecoveryFeasibleTrial";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("selectRecoveryFeasibleTrial", (): void => {
   test("retains actual trial ordering, cost, increments and qualification", (): void => {
@@ -90,11 +91,11 @@ describe("selectRecoveryFeasibleTrial", (): void => {
         linearize: (): never => {
           throw new Error("selector must reuse the caller's current model");
         },
-        retract: (x: number, step: readonly number[]): number => {
+        retract: (x: number, step: readonly number[]): ReturnType<IAutoMovieRecoveryFeasibleProblem<number>["retract"]> => {
           increments.push(step);
           retractions++;
           if (mode === "retract-throw" && retractions === 2) throw marker;
-          return x + step[0];
+          return { success: true, value: x + step[0] };
         },
         constraintValues: (): number[] | null => {
           if (mode === "measure-throw") throw marker;
@@ -147,7 +148,7 @@ describe("selectRecoveryFeasibleTrial", (): void => {
         mixed: arc?.step,
       });
       const selected: IAutoMovieRecoveryFeasibleTrialSelection<number> =
-        selectRecoveryFeasibleTrial(
+        requireRecoveryValue(selectRecoveryFeasibleTrial(
           problem,
           1,
           costAt(1),
@@ -157,14 +158,14 @@ describe("selectRecoveryFeasibleTrial", (): void => {
           mixed === null ? 0 : 2 * scale * mixed,
           remaining,
           trials,
-          (): void => {
+          (): undefined => {
             if (++checkpoints === 2 && mode === "checkpoint-throw") throw marker;
           },
-          (amount: number): void => {
+          (amount: number): undefined => {
             if (mode === "charge-throw" && work > 256) throw marker;
             work += amount;
           },
-        );
+        ));
       return {
         selected,
         trials,
@@ -435,7 +436,7 @@ describe("selectRecoveryFeasibleTrial", (): void => {
     };
     const sideInitial: number[] = [0, e];
     const side: IAutoMovieRecoveryFeasibleTrialSelection<number[]> =
-      selectRecoveryFeasibleTrial(
+      requireRecoveryValue(selectRecoveryFeasibleTrial(
         {
           initial: sideInitial,
           evaluate: (x: number[]): number | null =>
@@ -443,8 +444,8 @@ describe("selectRecoveryFeasibleTrial", (): void => {
           linearize: (): never => {
             throw new Error("same-model comparison required");
           },
-          retract: (x: number[], p: readonly number[]): number[] =>
-            x.map((value: number, at: number): number => value + p[at]),
+          retract: (x: number[], p: readonly number[]): ReturnType<IAutoMovieRecoveryFeasibleProblem<number[]>["retract"]> =>
+            ({ success: true, value: x.map((value: number, at: number): number => value + p[at]) }),
         },
         sideInitial,
         sideCost(sideInitial),
@@ -454,9 +455,9 @@ describe("selectRecoveryFeasibleTrial", (): void => {
         -mixture[0] + s * mixture[1],
         2,
         sideTrials,
-        (): void => {},
-        (): void => {},
-      );
+        (): undefined => undefined,
+        (): undefined => undefined,
+      ));
     const tiltedState: number[] = [tilted[0], e + tilted[1]];
     checks.push(
       side.accepted &&

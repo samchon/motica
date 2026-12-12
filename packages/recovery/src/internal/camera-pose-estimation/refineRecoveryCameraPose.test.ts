@@ -6,6 +6,7 @@ import type {
   IAutoMovieRecoveryMapPose,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { refineRecoveryCameraPose } from "./refineRecoveryCameraPose";
@@ -14,8 +15,8 @@ describe("refineRecoveryCameraPose", (): void => {
   // The first camera is the world frame and the second has a unit baseline,
   // so its pose is the relative pose itself.
   const fixture = createRecoveryMapNumericalFixture();
-  const first: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[0]);
-  const second: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[1]);
+  const first: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[0]));
+  const second: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[1]));
   const truth: IAutoMovieRecoveryMapPose = fixture.poses[1];
   const policy: IAutoMovieRecoveryCameraPoseRefinement.IPolicy = {
     lossScalePx: 1,

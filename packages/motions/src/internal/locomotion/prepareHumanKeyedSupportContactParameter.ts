@@ -1,24 +1,25 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
-/**
- * A refusal of a keyed support contact's parameter.
- * Parameter axis: The parameter refused.
- * Parameter value: Its value.
- * Parameter reason: Why it is refused.
- * Parameter fix: How the author fixes it.
- * Returns: The refusal.
- */
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+
+/** Return a keyed support's authored parameter finding at its local time. */
 export function prepareHumanKeyedSupportContactParameter(
+  context: IAutoMovieMotionHumanActionContext,
   axis: string,
   value: unknown,
   reason: string,
   fix: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+  time?: number,
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return humanValidationFailure(context, [{
     kind: "parameter",
     axis,
     value,
     reason,
     fix,
-  });
+  }], time);
 }

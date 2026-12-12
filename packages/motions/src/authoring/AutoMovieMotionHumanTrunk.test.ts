@@ -10,6 +10,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
@@ -34,15 +36,17 @@ import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanTrunk,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
 
 /**
  * Fit head contact and clearance at preparation keys.
@@ -94,18 +98,18 @@ describe("trunk clearance prepared work", () => {
         if (work.kind === "solve") solved.push(work.command);
       },
     };
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.6,
       hold: 0.5,
       release: 0.4,
-    });
+    }));
     const held: number = (phases.time("contact") + phases.time("release")) / 2;
     const [flexion, abduction, twist] = entry.joints.neck ?? [0, 0, 0];
     const target: IAutoMovieVector3 = temple({
       ...entry,
       joints: { ...entry.joints, neck: [flexion, abduction + 5, twist] },
     });
-    const head = AutoMovieMotionHumanTrunk.head(context, {
+    const head: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanTrunk.head(context, {
       phases,
       start: "start",
       time: "contact",
@@ -121,32 +125,32 @@ describe("trunk clearance prepared work", () => {
           },
         },
       },
-    });
+    }));
     const subjects = [{ type: "obstacles" }] as const;
     const query = AutoMovieMotionHumanClearance.prepareQuery(context, {
       parts: ["head"],
       subjects,
     });
-    const margin: number = query(entry, held)[0]!.distance + 0.03;
-    const clearance = AutoMovieMotionHumanClearance.keep(context, {
+    const margin: number = requireMotionValue(query(entry, held))[0]!.distance + 0.03;
+    const clearance: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanClearance.keep(context, {
       phases,
       parts: ["head"],
       subjects,
       start: "contact",
       end: "release",
       margin,
-    });
+    }));
     assert.ok(solved.includes("AutoMovieMotionHumanTrunk.head") &&
         solved.includes("AutoMovieMotionHumanClearance.keep"), "both commands solve during preparation");
     const solveCount: number = solved.length;
     function readPart(
       part: IAutoMovieMotionHumanPreparedPart,
     ): (seconds: number) => IAutoMovieMotionHumanPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (seconds: number): IAutoMovieMotionHumanPosture =>
         evaluate(seconds, [], undefined, entry);
@@ -157,7 +161,7 @@ describe("trunk clearance prepared work", () => {
       key: "contact.point",
     }).value;
     assert.ok(AutoMovieEngineVector3.distance(temple(readHead(held)), target) <= tolerance, "the displayed left temple meets its reference position");
-    assert.ok(query(readClearance(held), held)[0]!.distance >= margin - 1e-4, "the displayed head opens the additional 30 mm wall clearance");
+    assert.ok(requireMotionValue(query(readClearance(held), held))[0]!.distance >= margin - 1e-4, "the displayed head opens the additional 30 mm wall clearance");
     for (const seconds of [0, held, phases.end, held, 0]) {
       readHead(seconds);
       readClearance(seconds);
@@ -192,10 +196,10 @@ describe("trunk head", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.point",
     }).value;
@@ -255,7 +259,7 @@ describe("trunk head", () => {
       g: IAutoMovieMotionHumanEffectorGoal,
       recourse?: IAutoMovieMotionHumanTrunk.IHead["recourse"],
       placement: IAutoMovieMotionHumanActionContext = context,
-    ): IAutoMovieMotionHumanPreparedPart {
+    ): ReturnType<typeof AutoMovieMotionHumanTrunk.head> {
       return AutoMovieMotionHumanTrunk.head(placement, {
         phases,
         goal: g,
@@ -271,11 +275,11 @@ describe("trunk head", () => {
       part: IAutoMovieMotionHumanPreparedPart,
       placement: IAutoMovieMotionHumanActionContext = context,
     ): (time: number) => IAutoMovieMotionHumanPosture {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(placement, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(placement, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(
         placement.body,
         motion,
@@ -290,7 +294,7 @@ describe("trunk head", () => {
       ...entry,
       joints: { ...entry.joints, neck: [flexion + 5, abduction, twist] },
     });
-    const part = build(goal(target));
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(build(goal(target)));
     const read = prepareRead(part);
     const hold = (phases.time("contact") + phases.time("release")) / 2;
     const held = read(hold);
@@ -340,7 +344,7 @@ describe("trunk head", () => {
       { x: 0, y: -depth, z: 0 },
     );
     const lowerGoal: IAutoMovieMotionHumanEffectorGoal = goal(below);
-    const standingMiss = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const standingMiss: IAutoMovieMotionError = readMotionFinding(
       build(lowerGoal, undefined, crouchContext),
     );
     assert.ok(standingMiss?.kind === "reach" &&
@@ -349,7 +353,7 @@ describe("trunk head", () => {
         nclose(standingMiss.value, depth, tolerance), `the locked chain misses by the goal's 60 mm drop (${standingMiss?.value} m)`);
 
     const lowered = prepareRead(
-      build(lowerGoal, ["lower"], crouchContext),
+      requireMotionValue(build(lowerGoal, ["lower"], crouchContext)),
       crouchContext,
     )(hold);
     const displayLowered = AutoMovieMotionHumanPosture.prepareDisplay(rigid);
@@ -377,7 +381,7 @@ describe("trunk head", () => {
       y: -0.03,
       z: 0.06,
     });
-    const nearPart = build(goal(near), ["lower"]);
+    const nearPart: IAutoMovieMotionHumanPreparedPart = requireMotionValue(build(goal(near), ["lower"]));
     const nearHeld = prepareRead(nearPart)(hold);
     const nearMiss: number = AutoMovieEngineVector3.distance(
       forehead(nearHeld),
@@ -412,11 +416,11 @@ describe("trunk head", () => {
     assert.deepEqual(backward, forward, "backward sampling matches forward");
     assert.deepEqual(shuffled, forward, "shuffled sampling matches forward");
 
-    const reach = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const reach: IAutoMovieMotionError = readMotionFinding(
       build(goal(AutoMovieEngineVector3.add(start, { x: 0, y: 0, z: 1 }))),
     );
     assert.deepEqual([reach?.kind, reach?.axis], ["reach", "goal.target"], "a goal a metre ahead is refused as out of reach");
-    const hand = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const hand: IAutoMovieMotionError = readMotionFinding(
       build(goal(target, { type: "hand", side: "right" })),
     );
     assert.deepEqual([hand?.kind, hand?.axis], ["parameter", "goal.effector"], "a hand effector is refused");
@@ -487,12 +491,12 @@ describe("trunk head partner clearance", () => {
         ],
       },
     );
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.4,
       hold: 0.4,
       release: 0.4,
-    });
-    const refused = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    }));
+    const refused: IAutoMovieMotionError = readMotionFinding(
       AutoMovieMotionHumanTrunk.head(context, {
         phases,
         start: "start",
@@ -510,7 +514,7 @@ describe("trunk head partner clearance", () => {
         refused.axis === "goal.target" &&
         typeof refused.value === "number" &&
         refused.value > AutoMovieEngineFilmTolerance.SELF &&
-        refused.message.includes("the head colliders still overlap"), "the exact forehead point is refused on the head-pair overlap");
+        refused.reason.includes("the head colliders still overlap"), "the exact forehead point is refused on the head-pair overlap");
 
     const filmOffset: number = 1.5;
     const delay: number = 0.125;
@@ -579,11 +583,11 @@ describe("trunk head partner clearance", () => {
       };
     }
     const liveContext = setup(() => apart);
-    const hold = AutoMovieMotionHumanPhases.of(liveContext, {
+    const hold: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(liveContext, {
       approach: 0.4,
       hold: 0.55,
       release: 0.4,
-    });
+    }));
     const contact: number = hold.time("contact");
     const release: number = hold.time("release");
     const window = {
@@ -602,25 +606,25 @@ describe("trunk head partner clearance", () => {
       },
       delay,
     } as const;
-    const frozen = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const frozen: IAutoMovieMotionError = readMotionFinding(
       AutoMovieMotionHumanTrunk.head(
         setup((film: number) => film < filmOffset ? apart : posture),
         { ...window, goal: { ...goal, track: "frozen" } },
       ),
     );
-    assert.ok(frozen?.message.includes("the head colliders still overlap") === true &&
+    assert.ok(frozen?.reason.includes("the head colliders still overlap") === true &&
         reads.length === 2 &&
         nclose(reads[0]!, filmOffset - delay, 1e-9) &&
         nclose(reads[1]!, filmOffset + contact, 1e-9), "the delayed frozen target still refuses the actual overlapping heads");
     reads.length = 0;
     bindings.length = 0;
     demands.length = 0;
-    const part = AutoMovieMotionHumanTrunk.head(liveContext, { ...window, goal });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(liveContext, {
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanTrunk.head(liveContext, { ...window, goal }));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(liveContext, {
       phases: hold,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(rigid, motion);
     for (const seconds of [release, contact, (contact + release) / 2, contact])
       evaluate(seconds, [], undefined, posture);
@@ -677,11 +681,11 @@ describe("trunk head rise", () => {
       },
     };
     const context = motionActionContext(rigid, {}, { posture });
-    const phases = AutoMovieMotionHumanPhases.of(context, {
+    const phases: NonNullable<ReturnType<typeof AutoMovieMotionHumanPhases.of<never>>["value"]> = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
       approach: 0.4,
       hold: 0.4,
       release: 0.4,
-    });
+    }));
     const display = AutoMovieMotionHumanPosture.prepareDisplay(rigid);
     const bones = rigid.poseResolution.prepareBones([
       "head",
@@ -721,7 +725,7 @@ describe("trunk head rise", () => {
     );
     const position: IAutoMovieVector3 =
       AutoMovieEngineVector3.add(forehead(entry), raise);
-    function headAt(recourse?: readonly "rise"[]): IAutoMovieMotionHumanPreparedPart {
+    function headAt(recourse?: readonly "rise"[]): ReturnType<typeof AutoMovieMotionHumanTrunk.head> {
       return AutoMovieMotionHumanTrunk.head(context, {
         phases,
         start: "start",
@@ -741,13 +745,13 @@ describe("trunk head rise", () => {
         ...(recourse === undefined ? {} : { recourse }),
       });
     }
-    const standing = captureRefusal(AutoMovieMotionHumanRefusal, () => headAt());
+    const standing: IAutoMovieMotionError = readMotionFinding(headAt());
     assert.ok(raise.y > 0.025 && standing?.kind === "reach" && standing.axis === "goal.target", "standing cannot reach the raised forehead goal");
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
-      parts: [headAt(["rise"])],
-    });
+      parts: [requireMotionValue(headAt(["rise"]))],
+    }));
     const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(rigid, motion);
     const at: number = (phases.time("contact") + phases.time("release")) / 2;
     const shown: IAutoMovieResolvedBones = bones.map(
@@ -808,10 +812,10 @@ describe("trunk refusal", () => {
       body,
       {},
     );
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const window = { phases, start: "start", end: "end" } as const;
     function refused(
       title: string,
@@ -821,10 +825,7 @@ describe("trunk refusal", () => {
       below?: number,
       short?: true,
     ): void {
-      const error: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        build,
-      );
+      const error: IAutoMovieMotionError = readMotionFinding(build());
       assert.deepEqual([error?.kind, error?.axis], [kind, axis], title);
       assert.ok(error !== null &&
           error.fix.length > 0 &&
@@ -1044,8 +1045,11 @@ describe("trunk refusal", () => {
  *    feet keep their full entered ground plant windows over the prepared act.
  * 8. A bow that prepares a movement starts earlier at elite than at novice
  *    proficiency. Both reach the authored pitch at the original peak time.
+ * 9. A stated lean (10 degrees ahead at the hips with a 0.03 m shift) and a
+ *    60 degree knee-depth crouch each write both legs, and composed over the
+ *    stand's ground plants both feet keep their plant windows over the act.
  *
- * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the depth, the plants, the claims, the bow's pitch and travel, the weight and the counterbalance's shape.
+ * @evidence contracts/development/common.md#meaningful-documentation The scenarios name the depth, the plants, the claims, the bow's pitch and travel, the weight, the counterbalance's shape and the plants a lean and a crouch hold.
  * @evidence contracts/development/testing.md#behavioral-verification Builds crouch, bow and counterbalance parts through the owner and reads their writers' postures.
  * @evidence contracts/development/testing.md#independent-expectations The hips' drop is the stated depth, the pitch the stated angle times the weight, and the plants the entry's ankles, all by hand.
  */
@@ -1057,10 +1061,10 @@ describe("trunk shape", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     const contact: number = phases.time("contact");
     const window = { phases, start: "start", end: "end" } as const;
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
@@ -1080,11 +1084,11 @@ describe("trunk shape", () => {
       "hips",
     );
     function reader(part: IAutoMovieMotionHumanPreparedPart, beneath = entry) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, beneath);
     }
@@ -1093,11 +1097,11 @@ describe("trunk shape", () => {
     }
 
     const crouch: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanTrunk.crouch(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
         ...window,
         depth: 0.1,
         pitch: 0,
-      });
+      }));
     const low: IAutoMovieMotionHumanPosture = written(crouch, contact);
     assert.ok(nclose(hips(entry).y - hips(low).y, 0.1) &&
         nclose(hips(low).x, hips(entry).x) &&
@@ -1105,12 +1109,12 @@ describe("trunk shape", () => {
         vclose(position(low, "leftFoot"), context.entry.feet.left.ankle, 1e-4) &&
         vclose(position(low, "rightFoot"), context.entry.feet.right.ankle, 1e-4), "a crouch lowers the hips by its depth over their floor point, the legs planted at the entry's feet");
     const leftOnly: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanTrunk.crouch(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
         ...window,
         depth: 0.1,
         pitch: 0,
         legs: ["left"],
-      });
+      }));
     assert.ok(crouch.tracks.some((track) => track.type === "root") &&
         crouch.tracks.some((track) => track.type === "limb" && track.limb === "rightLeg") &&
         leftOnly.tracks.some((track) => track.type === "limb" && track.limb === "leftLeg") &&
@@ -1123,11 +1127,11 @@ describe("trunk shape", () => {
     const shankTilt: number = (28 * Math.PI) / 180;
     const thighTilt: number = ((kneeAngle - 28) * Math.PI) / 180;
     const kneeLow: IAutoMovieMotionHumanPosture = written(
-      AutoMovieMotionHumanTrunk.crouch(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
         ...window,
         depth: { type: "knee", degrees: kneeAngle },
         pitch: 0,
-      }),
+      })),
       contact,
     );
     const hipJoint = (posture: IAutoMovieMotionHumanPosture): IAutoMovieVector3 =>
@@ -1142,20 +1146,20 @@ describe("trunk shape", () => {
     // puts the ankles, read by forward kinematics.
     const loose: IAutoMovieMotionHumanPosture = { ...entry, limbs: {} };
     const looseContext = motionActionContext(body, {}, { posture: loose });
-    const looseKnee = AutoMovieMotionHumanTrunk.crouch(looseContext, {
+    const looseKnee: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanTrunk.crouch(looseContext, {
       ...window,
       depth: { type: "knee", degrees: kneeAngle },
       pitch: 0,
-    });
+    }));
     const looseLow = reader(looseKnee, loose)(contact);
     const looseAnkle = position(loose, "leftFoot");
     assert.ok(vclose(position(looseLow, "leftFoot"), looseAnkle, 1e-4), "a knee crouch over legs held by joint angles plants the feet where those angles put them");
     const heelsUp: IAutoMovieMotionHumanPosture = written(
-      AutoMovieMotionHumanTrunk.crouch(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
         ...window,
         depth: { type: "knee", degrees: 140, heels: "up" },
         pitch: 0,
-      }),
+      })),
       contact,
     );
     assert.ok(nclose(heelsUp.joints.leftToes?.[0] ?? 0, 30, 1e-9) &&
@@ -1166,11 +1170,11 @@ describe("trunk shape", () => {
     // knee still bends until the rise ends.
     const descent: number = 0.1 * phases.end;
     const ordered: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanTrunk.crouch(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
         ...window,
         depth: { type: "knee", degrees: 140, heels: "up" },
         pitch: 20,
-      });
+      }));
     const readOrdered = reader(ordered);
     const at = (share: number): IAutoMovieMotionHumanPosture =>
       readOrdered(share * descent);
@@ -1186,15 +1190,15 @@ describe("trunk shape", () => {
     assert.ok(nclose(inclination, 20, 1e-6), "the full descent distributes the requested twenty degrees across pelvis and spine");
 
     const bowed: IAutoMovieMotionHumanPosture = written(
-      AutoMovieMotionHumanTrunk.bow(context, { ...window, angle: 30 }),
+      requireMotionValue(AutoMovieMotionHumanTrunk.bow(context, { ...window, angle: 30 })),
       contact,
     );
     const stepped: IAutoMovieMotionHumanPosture = written(
-      AutoMovieMotionHumanTrunk.bow(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.bow(context, {
         ...window,
         angle: 30,
         back: 0.04,
-      }),
+      })),
       contact,
     );
     assert.ok(nclose(bowed.pitch - entry.pitch, 30) &&
@@ -1205,14 +1209,14 @@ describe("trunk shape", () => {
     const rise: number = 0.1 * phases.end;
     assert.ok(nclose(
         written(
-          AutoMovieMotionHumanTrunk.bow(context, { ...window, angle: 30 }),
+          requireMotionValue(AutoMovieMotionHumanTrunk.bow(context, { ...window, angle: 30 })),
           rise / 2,
         ).pitch - entry.pitch,
         15,
       ), "a bow is weighed by the influence");
 
     function preparation(anticipation: number): IAutoMovieMotionHumanPreparedPart {
-      return AutoMovieMotionHumanTrunk.bow(
+      return requireMotionValue(AutoMovieMotionHumanTrunk.bow(
         {
           ...context,
           skill: {
@@ -1229,7 +1233,7 @@ describe("trunk shape", () => {
           fall: 0.1,
           prepares: "contact",
         },
-      );
+      ));
     }
     const novice: IAutoMovieMotionHumanPreparedPart = preparation(0);
     const elite: IAutoMovieMotionHumanPreparedPart = preparation(1);
@@ -1241,11 +1245,11 @@ describe("trunk shape", () => {
         nclose(written(novice, peak).pitch - entry.pitch, 30), "a bow uses the reported lead to start earlier without moving its peak");
 
     const counter: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanTrunk.counterbalance(context, {
+      requireMotionValue(AutoMovieMotionHumanTrunk.counterbalance(context, {
         ...window,
         time: "contact",
-      });
-    const counterMotion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      }));
+    const counterMotion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part({
         contacts: context.entry.supports.map((support) => ({
@@ -1255,7 +1259,7 @@ describe("trunk shape", () => {
         })),
       }),
       parts: [counter],
-    });
+    }));
     const readCounter = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
       counterMotion,
@@ -1275,6 +1279,56 @@ describe("trunk shape", () => {
             part === support.part && kind === "plant" && start === 0 && end === 1,
         ),
       ), "counterbalance keeps both standing plant windows whole");
+
+    // A stated lean and a knee-depth crouch write both legs and keep both
+    // entered plants over the span they write, so the stand's plants that
+    // their leg tracks release return as theirs.
+    const based = (part: IAutoMovieMotionHumanPreparedPart) =>
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        phases,
+        base: preparedMotion.part({
+          contacts: context.entry.supports.map((support) => ({
+            ...support,
+            start: 0,
+            end: 1,
+          })),
+        }),
+        parts: [part],
+      }));
+    for (const [name, part] of [
+      [
+        "lean",
+        requireMotionValue(AutoMovieMotionHumanTrunk.lean(context, {
+          ...window,
+          toward: { type: "heading", azimuth: 0 },
+          angle: 10,
+          share: "hips",
+          shift: 0.03,
+        })),
+      ],
+      [
+        "knee crouch",
+        requireMotionValue(AutoMovieMotionHumanTrunk.crouch(context, {
+          ...window,
+          depth: { type: "knee", degrees: 60 },
+          pitch: 0,
+        })),
+      ],
+    ] as const) {
+      const legs: readonly string[] = part.tracks.flatMap((track) =>
+        track.type === "limb" && track.limb.endsWith("Leg") ? [track.limb] : [],
+      );
+      assert.deepEqual([...legs].sort(), ["leftLeg", "rightLeg"], `${name} writes both legs`);
+      const motion = based(part);
+      for (const side of ["left", "right"] as const)
+        assert.ok(
+          motion.contacts.some(
+            ({ part: foot, kind, start, end }) =>
+              foot === `${side}Foot` && kind === "plant" && start === 0 && end === 1,
+          ),
+          `${name} keeps the ${side} foot's plant over the act`,
+        );
+    }
   });
 });
 
@@ -1316,9 +1370,9 @@ describe("trunk within", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const base: IAutoMovieMotionHumanPreparedPart = preparedMotion.part({
       contacts: context.entry.supports.map((support) => ({
         ...support,
@@ -1377,7 +1431,7 @@ describe("trunk within", () => {
       goals: readonly IAutoMovieMotionHumanEffectorGoal[],
     ): IAutoMovieMotionHumanPrepared {
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanTrunk.within(context, {
+        requireMotionValue(AutoMovieMotionHumanTrunk.within(context, {
           leans: goals.map(
             (
               g: IAutoMovieMotionHumanEffectorGoal,
@@ -1389,12 +1443,12 @@ describe("trunk within", () => {
               end: 1.4,
             }),
           ),
-        });
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
+        }));
+      return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
     }
     function sample(
       motion: IAutoMovieMotionHumanPrepared,
@@ -1515,9 +1569,9 @@ describe("trunk within head", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const tolerance: number = AutoMovieMotionHumanDefaults.number(context, {
       key: "contact.point",
     }).value;
@@ -1568,7 +1622,7 @@ describe("trunk within head", () => {
     }
     function within(
       g: IAutoMovieMotionHumanEffectorGoal,
-    ): IAutoMovieMotionHumanPreparedPart {
+    ): ReturnType<typeof AutoMovieMotionHumanTrunk.within> {
       return AutoMovieMotionHumanTrunk.within(context, {
         leans: [{ goal: g, start: 0.2, time: 0.6, holdEnd: 1.0, end: 1.4 }],
       });
@@ -1614,11 +1668,11 @@ describe("trunk within head", () => {
           AutoMovieEngineVector3.subtract(surface(entry, site), centre),
         ),
       );
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
-        parts: [within(goal(target, { type: name }))],
-      });
+        parts: [requireMotionValue(within(goal(target, { type: name })))],
+      }));
       const pose = AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(
         0.8,
         [],
@@ -1630,12 +1684,12 @@ describe("trunk within head", () => {
     }
 
     const peek: IAutoMovieVector3 = turned(20);
-    const part: IAutoMovieMotionHumanPreparedPart = within(goal(peek));
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(within(goal(peek)));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: preparedMotion.part(),
       parts: [part],
-    });
+    }));
     const held = AutoMovieMotionHumanEvaluator.prepareRead(body, motion)(
       0.8,
       [],
@@ -1652,9 +1706,8 @@ describe("trunk within head", () => {
       ), "the neck and the head joints are untouched");
 
     const beyond: IAutoMovieVector3 = turned(20, 0.5);
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => within(goal(beyond)),
+    const refused: IAutoMovieMotionError = readMotionFinding(
+      within(goal(beyond)),
     );
     const feasible = refused?.feasible;
     const maximum: number | null =
@@ -1675,11 +1728,10 @@ describe("trunk within head", () => {
       beyond,
       AutoMovieEngineVector3.scale(toward, (maximum ?? 0) - 1e-4),
     );
-    assert.deepEqual(captureRefusal(AutoMovieMotionHumanRefusal, () => within(goal(moved))), null, "the goal moved by the feasible offset is admitted");
+    assert.ok(within(goal(moved)).success, "the goal moved by the feasible offset is admitted");
 
-    const foot: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => within(goal(peek, { type: "foot", side: "right" })),
+    const foot: IAutoMovieMotionError = readMotionFinding(
+      within(goal(peek, { type: "foot", side: "right" })),
     );
     assert.deepEqual([foot?.kind, foot?.axis], ["parameter", "leans[0].goal.effector"], "a foot goal is refused");
 
@@ -1718,9 +1770,9 @@ describe("trunk within read", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", fixed: true, length: 1.4 }],
-    });
+    }));
     const arm: number = body.measure.upperArm + body.measure.forearm;
     const shoulder = body.poseResolution.prepareBones(["rightUpperArm"]).map(
       context.entry.pose,
@@ -1746,13 +1798,14 @@ describe("trunk within read", () => {
 
     // The lean's modifier, prepared on a posture beneath that backs away from
     // the goal at `speed` from `at`, and every second that posture was read.
+    interface ILean {
+      write: (seconds: number) => number;
+      reads: number[];
+    }
     function lean(
       speed: number,
       read: number | undefined,
-    ): {
-      write: (seconds: number) => number;
-      reads: number[];
-    } {
+    ): IAutoMovieResult<ILean, IAutoMovieMotionError, null> {
       const reads: number[] = [];
       const before: (seconds: number) => IAutoMovieMotionHumanPosture = (
         seconds: number,
@@ -1790,25 +1843,27 @@ describe("trunk within read", () => {
         ],
       });
       const owner = AutoMovieMotionHumanAuthoring.over(context, [moving]);
-      const part = AutoMovieMotionHumanTrunk.within(owner, { leans: [one] });
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const result: ReturnType<typeof AutoMovieMotionHumanTrunk.within> = AutoMovieMotionHumanTrunk.within(owner, { leans: [one] });
+      if (!result.success) return result;
+      const part: IAutoMovieMotionHumanPreparedPart = result.value;
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const evaluate = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       reads.length = 0;
-      return {
-        write: (seconds) => evaluate(seconds, [], undefined, entry).pitch - entry.pitch,
+      return { ...result, value: {
+        write: (seconds: number): number => evaluate(seconds, [], undefined, entry).pitch - entry.pitch,
         reads,
-      };
+      } };
     }
 
-    const followed = lean(0.3, undefined);
+    const followed: ILean = requireMotionValue(lean(0.3, undefined));
     const arrival: number = followed.write(at);
     assert.ok(arrival > 0 && followed.write(1.2) > arrival + 1e-6, "read through its hold, the hinge grows as the body backs away");
 
-    const kept = lean(0.3, at);
+    const kept: ILean = requireMotionValue(lean(0.3, at));
     assert.ok(nclose(kept.write(at), arrival, 1e-12) &&
         nclose(kept.write(0.9), arrival, 1e-12) &&
         nclose(kept.write(until * (1 - Number.EPSILON)), arrival, 1e-12) &&
@@ -1818,20 +1873,14 @@ describe("trunk within read", () => {
       { length: 15 },
       (_: unknown, i: number): number => i / 10,
     );
-    const quiet = lean(0.3, at);
+    const quiet: ILean = requireMotionValue(lean(0.3, at));
     for (const s of seconds) quiet.write(s);
-    const busy = lean(0.3, undefined);
+    const busy: ILean = requireMotionValue(lean(0.3, undefined));
     for (const s of seconds) busy.write(s);
     assert.ok(quiet.reads.length === 0 && busy.reads.length === 0, "both fitted leans sample without rereading the moving body");
 
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => lean(2.5, undefined),
-    );
-    const admitted: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => lean(2.5, at),
-    );
-    assert.deepEqual([refused?.kind, refused?.axis, admitted], ["reach", "leans[0].goal.target", null], "a goal out of reach by the hold's end is refused only when read there");
+    const refused: IAutoMovieMotionError = readMotionFinding(lean(2.5, undefined));
+    const admitted: boolean = lean(2.5, at).success;
+    assert.deepEqual([refused.kind, refused.axis, admitted], ["reach", "leans[0].goal.target", true], "a goal out of reach by the hold's end is refused only when read there");
   });
 });

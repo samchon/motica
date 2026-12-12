@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -18,7 +20,7 @@ export interface IGlideSlope {
   /**
    * Validate and project an entering world contact onto the plane.
    */
-  enter(position: IAutoMovieVector3): IAutoMovieVector3;
+  enter(position: IAutoMovieVector3): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null>;
   /**
    * Check a contact's entire straight or circular path against the deck.
    */
@@ -27,5 +29,5 @@ export interface IGlideSlope {
     local: IAutoMovieVector3,
     distance: number,
     curvature: number,
-  ): void;
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

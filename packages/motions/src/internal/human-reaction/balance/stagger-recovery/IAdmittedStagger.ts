@@ -26,4 +26,11 @@ export interface IAdmittedStagger {
    * The recovery's steps and trajectories, or null when no steps catch the push.
    */
   recovery: IStaggerRecovery | null;
+
+  /**
+   * The recovery this entry, push and righting lay for another centre-of-mass
+   * speed, m/s, null where no steps catch it; `recovery` is its reading at the
+   * stated speed. A refusal reads it to bound the push.
+   */
+  catches: (speed: number) => IStaggerRecovery | null;
 }

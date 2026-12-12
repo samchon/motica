@@ -47,10 +47,10 @@ test("accepts touching coasts and refuses the first overlap or extension", () =>
   assert.equal(admitVehicleCoasts([first, { from: 4, to: 10 }], straight), null);
   for (const second of [{ from: 3, to: 7 }, { from: 4, to: 11 }, { from: 4, to: 4 }]) {
     const refusal = admitVehicleCoasts([first, second], straight);
-    assert.equal(refusal?.axis, "coasts[1]");
-    assert.equal(refusal?.value, second.from);
-    assert.deepEqual(refusal?.feasible, {
-      type: "range",
+    assert.equal(refusal?.errors[0]?.path, "$input.coasts[1]");
+    assert.equal(refusal?.errors[0]?.value, second.from);
+    assert.deepEqual(refusal?.errors[0]?.feasible, {
+      kind: "range",
       minimum: 4,
       maximum: 10,
       unit: "m",
@@ -61,10 +61,10 @@ test("accepts touching coasts and refuses the first overlap or extension", () =>
 test("admits a bend on the axle radius bound and names the narrower field", () => {
   assert.equal(admitVehicleRadius(2, { ...straight, bends: [bend] }), null);
   const refusal = admitVehicleRadius(3, { ...straight, bends: [bend] });
-  assert.equal(refusal?.axis, "samples[1]");
-  assert.equal(refusal?.value, 2);
-  assert.deepEqual(refusal?.feasible, {
-    type: "range",
+  assert.equal(refusal?.errors[0]?.path, "$input.samples[1]");
+  assert.equal(refusal?.errors[0]?.value, 2);
+  assert.deepEqual(refusal?.errors[0]?.feasible, {
+    kind: "range",
     minimum: 3,
     maximum: null,
     unit: "m",
@@ -88,9 +88,9 @@ test("measures the lock radius at the root rather than at the rear axle", () => 
     null,
   );
   const refusal = admitVehicleLock(car, { ...straight, bends: [bend] });
-  assert.equal(refusal?.axis, "samples[1]");
-  assert.equal(refusal?.feasible?.type, "range");
-  assert.ok(Math.abs((refusal?.feasible?.minimum ?? 0) - 5) <= 1e-12);
+  assert.equal(refusal?.errors[0]?.path, "$input.samples[1]");
+  assert.equal(refusal?.errors[0]?.feasible?.kind, "range");
+  assert.ok(Math.abs((refusal?.errors[0]?.feasible?.minimum ?? 0) - 5) <= 1e-12);
 });
 
 test("allows a standing curvature change and refuses the first moving change", () => {
@@ -113,10 +113,10 @@ test("allows a standing curvature change and refuses the first moving change", (
     speed: 2,
   };
   const refusal = admitVehicleSteps({ ...straight, steps: [stopped, moving] });
-  assert.equal(refusal?.axis, "samples[2]");
-  assert.equal(refusal?.value, -0.375);
-  assert.deepEqual(refusal?.feasible, {
-    type: "range",
+  assert.equal(refusal?.errors[0]?.path, "$input.samples[2]");
+  assert.equal(refusal?.errors[0]?.value, -0.375);
+  assert.deepEqual(refusal?.errors[0]?.feasible, {
+    kind: "range",
     minimum: 0,
     maximum: 0,
     unit: "1/m",
@@ -132,13 +132,13 @@ test("requires one gear and locates the first invalid tooth count", () => {
   };
   assert.equal(admitVehicleGears(drive), null);
   assert.equal(
-    admitVehicleGears({ ...drive, gears: [] })?.axis,
-    "vehicle.chain.gears",
+    admitVehicleGears({ ...drive, gears: [] })?.errors[0]?.path,
+    "$input.vehicle.chain.gears",
   );
   const refusal = admitVehicleGears({
     ...drive,
     gears: [gear, { chainring: 32, sprocket: 5.5 }],
   });
-  assert.equal(refusal?.axis, "vehicle.chain.gears[1].sprocket");
-  assert.equal(refusal?.value, 5.5);
+  assert.equal(refusal?.errors[0]?.path, "$input.vehicle.chain.gears[1].sprocket");
+  assert.equal(refusal?.errors[0]?.value, 5.5);
 });

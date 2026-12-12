@@ -7,8 +7,9 @@ import { AutoMovieArchetypeDog } from "../../animals/AutoMovieArchetypeDog";
 import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { IQuadrupedBarrelAnimal } from "./IQuadrupedBarrelAnimal";
 import { posedQuadrupedBarrel } from "./posedQuadrupedBarrel";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const DOG = AutoMovieArchetypeDog.create({ mass: 22, cohort: "pet" }, 43);
+const DOG = requireArchetypeFixture(AutoMovieArchetypeDog.create({ mass: 22, cohort: "pet" }, 43));
 
 /** The dog's parts with the trunk moved to a frame. */
 function moved(frame: IAutoMovieTransform | null): IAutoMovieModelPart[] {
@@ -40,6 +41,20 @@ describe("posedQuadrupedBarrel", (): void => {
     assert.equal(bar.length, published.length);
     assert.deepEqual(bar.section, published.section);
     assert.deepEqual(bar.frame, frame);
+  });
+
+  test("scales the section and axis by the part's frame and reads it at unit scale", (): void => {
+    const frame: IAutoMovieTransform = {
+      translation: { x: 0, y: 1, z: 0 },
+      rotation: { x: 0, y: 0, z: 0, w: 1 },
+      scale: { x: 1.1, y: 1, z: 1.05 },
+    };
+    const published = AutoMovieArchetypeQuadruped.record(DOG).barrel.trunk;
+    const bar = posedQuadrupedBarrel(animal(moved(frame)), "trunk");
+    assert.equal(bar.length, published.length);
+    assert.equal(bar.section.halfWidth, published.section.halfWidth * 1.1);
+    assert.equal(bar.section.halfDepth, published.section.halfDepth * 1.05);
+    assert.deepEqual(bar.frame, { ...frame, scale: { x: 1, y: 1, z: 1 } });
   });
 
   test("copies the frame and section rather than sharing them", (): void => {

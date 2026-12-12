@@ -7,8 +7,8 @@ import type {
 } from "@automovie/interface";
 
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanTetherPull } from "./prepareHumanTetherPull";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 function socket(id: string): IAutoMovieAffordance {
   return {
@@ -86,7 +86,7 @@ describe("prepareHumanTetherPull", async () => {
           [{ subject: "lure", time: 0.5 }],
         ),
       (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+        isHumanMotionAbort(error) &&
         error.axis === "tether" &&
         error.value === "lure",
     );

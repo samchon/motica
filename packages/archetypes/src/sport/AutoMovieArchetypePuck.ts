@@ -40,14 +40,13 @@ export namespace AutoMovieArchetypePuck {
    *   recorded bands.
    * @param seed The seed for free dimensions. The band midpoints apply without
    *   a seed.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The puck and its local contacts, or independent findings for its
+   *   recipe dimensions.
    */
   export function create(
     params: AutoMovieArchetypePuck.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePuck.Affordance,
     AutoMovieArchetypePuck.Dimension
   > {

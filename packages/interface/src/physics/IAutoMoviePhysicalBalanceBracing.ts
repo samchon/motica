@@ -17,7 +17,11 @@ export namespace IAutoMoviePhysicalBalanceBracing {
     center: IAutoMovieVector3;
     /** World floor height, metres. */
     floor: number;
-    /** Positive COM height below which standing recovery is withdrawn. */
+    /**
+     * Positive COM height below which standing recovery is withdrawn.
+     *
+     * @exclusiveMinimum 0
+     */
     minimumCenterHeight: number;
     /** Maximum horizontal root-target adjustment, metres. */
     maximumRootShift: number;

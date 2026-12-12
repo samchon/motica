@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
@@ -13,6 +15,7 @@ import type {
   IAutoMovieMotionHumanReachGoalStage,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanTrunk,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -21,16 +24,17 @@ import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHum
 import { AutoMovieMotionHumanFoot } from "../../authoring/AutoMovieMotionHumanFoot";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
 import { prepareFitHumanFixedWrist } from "../hand-kinematics/prepareFitHumanFixedWrist";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanOutgoingTrackSecond } from "../prepared-track-sampling/humanOutgoingTrackSecond";
 import { admitHumanMeasuredReach as admittedReach } from "../reach-placement/admitHumanMeasuredReach";
 import { humanReachTrajectoryLive } from "../reach-placement/humanReachTrajectoryLive";
 import { humanReachTrajectoryPartner } from "../reach-placement/humanReachTrajectoryPartner";
 import { prepareCheckHumanReach } from "../reach-placement/prepareCheckHumanReach";
+import { observeHumanReach } from "../reach-placement/observeHumanReach";
 import { prepareFixedHumanReachLower } from "../reach-placement/prepareFixedHumanReachLower";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { humanTracePlace } from "../trace-placement/humanTracePlace";
 import { prepareHumanTrunkReachLower } from "../trunk-pose/prepareHumanTrunkReachLower";
@@ -44,6 +48,7 @@ import { pointsOf } from "./pointsOf";
 import { prepareRising } from "./prepareRising";
 import { prepareTurning } from "./prepareTurning";
 import { withParts } from "./withParts";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The recourse of every goal, trace and between-stroke stage beyond the arm's
@@ -72,7 +77,30 @@ export function recourse(
   props: IAutoMovieMotionHumanReach.IArm<string>,
   trajectory: ITrajectory,
   uses: IAutoMovieMotionHumanDefault.IUse[],
-): readonly IAutoMovieMotionHumanPreparedPart[] {
+): IAutoMovieResult<readonly IAutoMovieMotionHumanPreparedPart[], IAutoMovieMotionError, null> {
+  /** One endpoint of a between-stroke stage. */
+  interface IStrokeEndpoint {
+    /** Which endpoint of the stroke the goal names. */
+    axis: "from" | "to";
+
+    /** The endpoint's effector goal. */
+    goal: IAutoMovieMotionHumanEffectorGoal;
+  }
+
+  /** A between-stroke endpoint that lies beyond the arm's standing reach. */
+  interface IStrokeMiss {
+    /** Which endpoint of the stroke missed reach. */
+    axis: "from" | "to";
+
+    /** The reach gap at the stroke's arrival. */
+    gap: IGap;
+
+    /** The endpoint's distance from the shoulder, metres. */
+    distance: number;
+
+    /** Whether the endpoint targets the performer's own body. */
+    own: boolean;
+  }
   const arm: IAutoMovieMotionHumanReach.Limb =
     props.side === "left" ? "leftArm" : "rightArm";
   const upright: number =
@@ -80,7 +108,7 @@ export function recourse(
       ? (trajectory.end ?? props.phases.end)
       : props.phases.time(props.upright);
   if (props.upright !== undefined && upright < trajectory.relax)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "upright",
       value: props.upright,
@@ -102,13 +130,27 @@ export function recourse(
     (rung: IAutoMovieMotionHumanDefault.Recourse): boolean => rung === "lean",
   );
   const uprightName: string = props.upright ?? props.back ?? "end";
-  const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context);
+  const beneath: ReturnType<typeof prepareHumanBeneathObservation> =
+    prepareHumanBeneathObservation(context);
+  function frameAt(target: IAutoMovieMotionFrameTarget, posture: IAutoMovieMotionHumanPosture, time: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
+    const read: ReturnType<typeof frameAt> =
+      prepareHumanFrame(context, target)((): IAutoMovieMotionHumanPosture => posture).at(time);
+    if (read.success) warnings.push(...(read.warnings ?? []));
+    return read;
+  }
   const check: ReturnType<typeof prepareCheckHumanReach> =
     prepareCheckHumanReach(context.body, arm);
-  let fixedFit: ReturnType<typeof prepareFitHumanFixedWrist> | undefined;
-  let assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined;
-  let lowerFixed: ReturnType<typeof prepareFixedHumanReachLower> | undefined;
+  const fixing: boolean = props.stages.some(
+    (stage: IAutoMovieMotionHumanReach.IStage<string>): boolean =>
+      stage.type === "goal" && stage.fixedWrist === true,
+  );
+  const fixedFit: ReturnType<typeof prepareFitHumanFixedWrist> | undefined = fixing
+    ? prepareFitHumanFixedWrist(context.body, props.side) : undefined;
+  const assemble: ReturnType<typeof prepareAssembleHumanPosture> | undefined = fixing
+    ? prepareAssembleHumanPosture(context.body) : undefined;
+  const lowerFixed: ReturnType<typeof prepareFixedHumanReachLower> | undefined =
+    fixedFit !== undefined && ladder.includes("lower")
+      ? prepareFixedHumanReachLower(context, props.side, fixedFit) : undefined;
   const rising: (gap: IGap) => number | null = prepareRising(context);
   const turning: (gap: IGap) => number | null = prepareTurning(context);
   function climbed(so: IClimb): IClimb {
@@ -136,12 +178,14 @@ export function recourse(
       ? { ...known, amount }
       : known;
   }
-  const climb: IClimb = props.stages.reduce(
+  const warnings: IAutoMovieMotionError[] = [];
+  const climb = props.stages.reduce<IClimb | IAutoMovieResult.IFailure<null, IAutoMovieMotionError>>(
     (
-      so: IClimb,
+      so,
       stage: IAutoMovieMotionHumanReach.IStage<string>,
       i: number,
-    ): IClimb => {
+    ) => {
+      if ("success" in so) return so;
       // A traced path's farthest point is offered to the act's lean over the
       // trace, as a goal's target is, so the whole path stays within reach.
       if (stage.type === "trace") {
@@ -153,13 +197,15 @@ export function recourse(
           openedName: stage.end,
         };
         if (!(stated && leanable)) {
-          const posture: IAutoMovieMotionHumanPosture = beneath(trace.start);
-          const frame: IAutoMovieRigidTransform = prepareHumanFrame(
-            context,
-            trace.frame,
-          )(() => posture).at(trace.start);
+          const observed: ReturnType<typeof beneath> = beneath(trace.start);
+          if (!observed.success) return observed;
+          warnings.push(...(observed.warnings ?? []));
+          const posture: IAutoMovieMotionHumanPosture = observed.value;
+          const located: ReturnType<typeof frameAt> = frameAt(trace.frame, posture, trace.start);
+          if (!located.success) return located;
+          const frame: IAutoMovieRigidTransform = located.value;
           const shoulder: IAutoMovieVector3 = check(posture, frame.position).root;
-          const reach: number = admittedReach(
+          const admitted: ReturnType<typeof admittedReach> = admittedReach(
             context,
             {
               limb: arm,
@@ -169,6 +215,9 @@ export function recourse(
             },
             uses,
           );
+          if (!admitted.success) return admitted;
+          warnings.push(...(admitted.warnings ?? []));
+          const reach: number = admitted.value;
           let missed: boolean = false;
           for (const [index, point] of trace.points.entries()) {
             const distance: number = AutoMovieEngineVector3.distance(
@@ -179,7 +228,7 @@ export function recourse(
             missed = true;
             if (leanable) break;
             const k: number = index % trace.count;
-            throw new AutoMovieMotionHumanRefusal({
+            return refuseHumanMotion({
               kind: "reach",
               axis: `stages[${trace.index}].path.points[${k}]`,
               value: distance,
@@ -252,17 +301,19 @@ export function recourse(
             ? passed
             : { ...passed, leans: [...passed.leans, ...offered] };
         }
-        const posture: IAutoMovieMotionHumanPosture = (
+        const observed: ReturnType<typeof beneath> = (
           so.fixedLower === undefined
             ? beneath
-            : prepareHumanBeneath(withParts(context, [so.fixedLower]))
+            : prepareHumanBeneathObservation(withParts(context, [so.fixedLower]))
         )(reachTime);
+        if (!observed.success) return observed;
+        warnings.push(...(observed.warnings ?? []));
+        const posture: IAutoMovieMotionHumanPosture = observed.value;
         const misses: IStrokeMiss[] = [];
         for (const { axis, goal } of endpoints) {
-          const frame: IAutoMovieRigidTransform = prepareHumanFrame(
-            context,
-            goal.target,
-          )(() => posture).at(reachTime);
+          const located: ReturnType<typeof frameAt> = frameAt(goal.target, posture, reachTime);
+          if (!located.success) return located;
+          const frame: IAutoMovieRigidTransform = located.value;
           const target: IAutoMovieVector3 =
             goal.offset === undefined
               ? frame.position
@@ -271,7 +322,7 @@ export function recourse(
                 );
           const { root: shoulder, distance }: IAutoMovieMotionHumanReach.ICheck =
             check(posture, target);
-          const reach: number = admittedReach(
+          const admitted: ReturnType<typeof admittedReach> = admittedReach(
             context,
             {
               limb: arm,
@@ -281,6 +332,9 @@ export function recourse(
             },
             uses,
           );
+          if (!admitted.success) return admitted;
+          warnings.push(...(admitted.warnings ?? []));
+          const reach: number = admitted.value;
           if (distance > reach)
             misses.push({
               axis,
@@ -364,14 +418,16 @@ export function recourse(
           }
           if (rung === "step") {
             if (on.stepped !== undefined) return on;
-            const stance: IAutoMovieMotionHumanStep.IStance =
-              AutoMovieMotionHumanStep.stance(context, {
+            const placed = AutoMovieMotionHumanStep.stance(context, {
                 goals: endpoints.map(
                   ({ goal }: IStrokeEndpoint): IAutoMovieMotionHumanEffectorGoal =>
                     goal,
                 ),
                 candidates: ["stay", "step"],
               });
+            if (!placed.success) return placed;
+            warnings.push(...(placed.warnings ?? []));
+            const stance: IAutoMovieMotionHumanStep.IStance = placed.value;
             if (stance.candidate === "stay") continue;
             return {
               ...on,
@@ -413,7 +469,7 @@ export function recourse(
             };
           }
         }
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "reach",
           axis: `stages[${i}].stroke.${worst.axis}.target`,
           value: worst.distance,
@@ -466,21 +522,26 @@ export function recourse(
       const baseTime: number = fixedWrist
         ? humanOutgoingTrackSecond(reachTime, props.phases.end)
         : reachTime;
-      const posture: IAutoMovieMotionHumanPosture = (
+      const observed: ReturnType<typeof beneath> = (
         so.fixedLower === undefined
           ? beneath
-          : prepareHumanBeneath(withParts(context, [so.fixedLower]))
+          : prepareHumanBeneathObservation(withParts(context, [so.fixedLower]))
       )(baseTime);
-      const fixed: IAutoMovieHumanLimbGoal | undefined = fixedWrist
-        ? trajectory.read(posture, reachTime)
+      if (!observed.success) return observed;
+      warnings.push(...(observed.warnings ?? []));
+      const posture: IAutoMovieMotionHumanPosture = observed.value;
+      const wrist: ReturnType<typeof observeHumanReach<IAutoMovieHumanLimbGoal>> | undefined = fixedWrist
+        ? observeHumanReach(trajectory.read, posture, reachTime)
         : undefined;
+      if (wrist !== undefined && !wrist.success) return wrist;
+      warnings.push(...(wrist?.warnings ?? []));
+      const fixed: IAutoMovieHumanLimbGoal | undefined = wrist?.value;
       let target: IAutoMovieVector3;
       if (fixed !== undefined) target = fixed.point;
       else {
-        const frame: IAutoMovieRigidTransform = prepareHumanFrame(
-          context,
-          goal.target,
-        )(() => posture).at(reachTime);
+        const located: ReturnType<typeof frameAt> = frameAt(goal.target, posture, reachTime);
+        if (!located.success) return located;
+        const frame: IAutoMovieRigidTransform = located.value;
         target =
           goal.offset === undefined
             ? frame.position
@@ -490,7 +551,7 @@ export function recourse(
       }
       const { root: shoulder, distance }: IAutoMovieMotionHumanReach.ICheck =
         check(posture, target);
-      const reach: number = admittedReach(
+      const admitted: ReturnType<typeof admittedReach> = admittedReach(
         context,
         {
           limb: arm,
@@ -502,16 +563,18 @@ export function recourse(
         },
         uses,
       );
-      if (
-        distance <= reach &&
-        (fixed === undefined ||
-          (fixedFit ??= prepareFitHumanFixedWrist(context.body, props.side))(
-            (assemble ??= prepareAssembleHumanPosture(context.body))(posture).pose,
-            fixed,
-            [],
-          ).held)
-      )
-        return passed;
+      if (!admitted.success) return admitted;
+      warnings.push(...(admitted.warnings ?? []));
+      const reach: number = admitted.value;
+      if (distance <= reach) {
+        if (fixed === undefined) return passed;
+        const tested: ReturnType<NonNullable<typeof fixedFit>> = fixedFit!(
+          assemble!(posture).pose, fixed, [], context.offset + reachTime,
+        );
+        if (!tested.success) return tested;
+        warnings.push(...(tested.warnings ?? []));
+        if (tested.value.held) return passed;
+      }
       const on: IClimb = own ? passed : climbed(passed);
       const gap: IGap = { shoulder, target, reach, pivot: posture.root };
       const above: boolean = gap.target.y > gap.shoulder.y;
@@ -524,11 +587,7 @@ export function recourse(
         if (rung === "lower") {
           if (on.fixedLower !== undefined) continue;
           if (fixed !== undefined) {
-            const part = (lowerFixed ??= prepareFixedHumanReachLower(
-              context,
-              props.side,
-              (fixedFit ??= prepareFitHumanFixedWrist(context.body, props.side)),
-            ))(
+            const part: ReturnType<ReturnType<typeof prepareFixedHumanReachLower>> = lowerFixed!(
               {
                 phases: props.phases,
                 start: so.openedName,
@@ -541,8 +600,10 @@ export function recourse(
               reach,
               trajectory.read,
             );
-            if (part !== undefined)
-              return { ...on, lower: undefined, fixedLower: part };
+            if (!part.success) return part;
+            warnings.push(...(part.warnings ?? []));
+            if (part.value !== undefined)
+              return { ...on, lower: undefined, fixedLower: part.value };
             continue;
           }
           const drop: number | null = above
@@ -578,11 +639,13 @@ export function recourse(
         }
         if (rung === "step") {
           if (on.stepped !== undefined) return on;
-          const stance: IAutoMovieMotionHumanStep.IStance =
-            AutoMovieMotionHumanStep.stance(context, {
+          const placed = AutoMovieMotionHumanStep.stance(context, {
               goals: [stage.goal],
               candidates: ["stay", "step"],
             });
+          if (!placed.success) return placed;
+          warnings.push(...(placed.warnings ?? []));
+          const stance: IAutoMovieMotionHumanStep.IStance = placed.value;
           if (stance.candidate === "stay") continue;
           return {
             ...on,
@@ -608,7 +671,7 @@ export function recourse(
         }
       }
       const attitude: boolean = fixed !== undefined && distance <= reach;
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "reach",
         axis: `stages[${i}].goal.target`,
         value: attitude ? undefined : distance,
@@ -631,12 +694,18 @@ export function recourse(
       leans: [],
     },
   );
+  if ("success" in climb) return withContactWarnings(climb, { warnings });
   const parts: IAutoMovieMotionHumanPreparedPart[] = [];
+  function place(result: IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
+    warnings.push(...(result.warnings ?? []));
+    if (!result.success) return { ...result, ...(warnings.length === 0 ? {} : { warnings }) };
+    parts.push(result.value);
+    return undefined;
+  }
   const { lower, fixedLower, turn, risen, stepped } = climb;
   if (fixedLower !== undefined) parts.push(fixedLower);
-  else if (lower !== undefined)
-    parts.push(
-      AutoMovieMotionHumanTrunk.crouch(context, {
+  else if (lower !== undefined) {
+    const refusal: ReturnType<typeof place> = place(AutoMovieMotionHumanTrunk.crouch(context, {
         phases: props.phases,
         start: lower.from,
         end: uprightName,
@@ -644,23 +713,23 @@ export function recourse(
         fall: lower.fall,
         depth: lower.amount,
         pitch: 0,
-      }),
-    );
-  if (turn !== undefined)
-    parts.push(
-      AutoMovieMotionHumanTrunk.turn(context, {
-        phases: props.phases,
-        start: turn.from,
-        end: uprightName,
-        rise: turn.rise,
-        fall: turn.fall,
-        by: { type: "yaw", degrees: turn.amount },
-      }),
-    );
+      }));
+    if (refusal !== undefined) return refusal;
+  }
+  if (turn !== undefined) {
+    const refusal: ReturnType<typeof place> = place(AutoMovieMotionHumanTrunk.turn(context, {
+      phases: props.phases,
+      start: turn.from,
+      end: uprightName,
+      rise: turn.rise,
+      fall: turn.fall,
+      by: { type: "yaw", degrees: turn.amount },
+    }));
+    if (refusal !== undefined) return refusal;
+  }
   if (risen !== undefined)
-    for (const foot of ["left", "right"] as const)
-      parts.push(
-        AutoMovieMotionHumanFoot.rock(context, {
+    for (const foot of ["left", "right"] as const) {
+      const refusal: ReturnType<typeof place> = place(AutoMovieMotionHumanFoot.rock(context, {
           phases: props.phases,
           side: foot,
           point: "ball",
@@ -669,50 +738,28 @@ export function recourse(
           peak: risen.peak,
           holdEnd: risen.until,
           end: uprightName,
-        }),
-      );
-  if (stepped !== undefined)
-    parts.push(
-      AutoMovieMotionHumanStep.toward(context, {
-        phases: props.phases,
-        target: { type: "world", transform: stepped.root },
-        start: stepped.from,
-        end: stepped.to,
-      }),
-    );
-  if (climb.leans.length !== 0)
-    parts.push(
-      AutoMovieMotionHumanTrunk.within(withParts(context, parts), {
+      }));
+      if (refusal !== undefined) return refusal;
+    }
+  if (stepped !== undefined) {
+    const step: ReturnType<typeof AutoMovieMotionHumanStep.toward> = AutoMovieMotionHumanStep.toward(context, {
+      phases: props.phases,
+      target: { type: "world", transform: stepped.root },
+      start: stepped.from,
+      end: stepped.to,
+    });
+    const refusal: ReturnType<typeof place> = place(step);
+    if (refusal !== undefined) return refusal;
+  }
+  if (climb.leans.length !== 0) {
+    const refusal: ReturnType<typeof place> = place(AutoMovieMotionHumanTrunk.within(withParts(context, parts), {
         leans: climb.leans,
-      }),
-    );
+      }));
+    if (refusal !== undefined) return refusal;
+  }
   // The prepared body owns the ladder it used, including when a caller rebinds the arm.
   const first = parts[0];
   if (climb.climbed && valued !== undefined && first !== undefined)
     parts[0] = { ...first, defaults: [...first.defaults, valued.use] };
-  return parts;
-}
-
-/** One endpoint of a between-stroke stage. */
-interface IStrokeEndpoint {
-  /** Which endpoint of the stroke the goal names. */
-  axis: "from" | "to";
-
-  /** The endpoint's effector goal. */
-  goal: IAutoMovieMotionHumanEffectorGoal;
-}
-
-/** A between-stroke endpoint that lies beyond the arm's standing reach. */
-interface IStrokeMiss {
-  /** Which endpoint of the stroke missed reach. */
-  axis: "from" | "to";
-
-  /** The reach gap at the stroke's arrival. */
-  gap: IGap;
-
-  /** The endpoint's distance from the shoulder, metres. */
-  distance: number;
-
-  /** Whether the endpoint targets the performer's own body. */
-  own: boolean;
+  return { success: true, value: parts, ...(warnings.length === 0 ? {} : { warnings }) };
 }

@@ -5,7 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
-import type { ICartBuild } from "./ICartBuild";
+import type { CartBuild } from "./CartBuild";
 import { buildCartCarriage } from "./buildCartCarriage";
 
 function near(actual: number | undefined, expected: number): void {
@@ -14,7 +14,7 @@ function near(actual: number | undefined, expected: number): void {
 }
 
 /** The carrier `build` makes from the figures `d`. */
-function built(build: ICartBuild, d: Partial<Record<AutoMovieArchetypeCart.Dimension, number>>) {
+function built(build: CartBuild, d: Partial<Record<AutoMovieArchetypeCart.Dimension, number>>) {
   const builder = new AutoMovieArchetypeBuilder<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension>({
     id: "cart",
     name: "cart",

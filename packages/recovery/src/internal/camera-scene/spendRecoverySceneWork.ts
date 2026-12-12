@@ -1,16 +1,19 @@
 import type {
   AutoMovieRecoverySceneWorkKind,
   IAutoMovieRecoveryCameraSceneBudget,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoverySceneWork,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoverySceneBudget } from "./refuseRecoverySceneBudget";
 /** Add a nonnegative charge to one scene ledger category. */
 export function spendRecoverySceneWork(
   work: IAutoMovieRecoverySceneWork,
   budget: IAutoMovieRecoveryCameraSceneBudget,
   kind: AutoMovieRecoverySceneWorkKind,
   amount: number,
-): void {
+): IAutoMovieResult<null, IAutoMovieRecoveryError.ISceneBudget> {
   const { maxJointFits, maxRefinementIterations } = budget;
   // A negative factor allows no joint iterations, even when two negative caps
   // would multiply to a positive limit.
@@ -28,10 +31,14 @@ export function spendRecoverySceneWork(
   };
   const limit: number = limits[kind];
   const spent: number = work[kind];
-  if (amount < 0 || amount > limit - spent) {
-    const error: Error = new Error(`camera-scene-budget: ${kind} exhausted`);
-    error.name = "RecoverySceneBudget";
-    throw error;
-  }
+  if (amount < 0 || amount > limit - spent)
+    return refuseRecoverySceneBudget(
+      kind,
+      `$work.${kind}`,
+      amount,
+      limit - spent,
+      `camera-scene-budget: ${kind} exhausted`,
+    );
   work[kind] += amount;
+  return { success: true, value: null };
 }

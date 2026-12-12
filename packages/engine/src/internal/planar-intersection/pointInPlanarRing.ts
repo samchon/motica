@@ -3,7 +3,7 @@ import type {
   IAutoMoviePlanarPoint,
 } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../geometry/AutoMovieEngineConstruction";
+import { orientSolidChart } from "../solid-chart-mesh/orientSolidChart";
 
 export function pointInPlanarRing(
   point: IAutoMoviePlanarPoint,
@@ -16,7 +16,7 @@ export function pointInPlanarRing(
     const to: IAutoMoviePlanarPoint = ring[(index + 1) % ring.length]!;
     const upward: boolean = to.y > probe[1];
     if (from.y > probe[1] === upward) continue;
-    const side: number = AutoMovieEngineConstruction.orientSolidChart(
+    const side: number = orientSolidChart(
       [from.x, from.y],
       [to.x, to.y],
       probe,

@@ -13,14 +13,12 @@ export namespace AutoMovieArchetypeStageHolster {
    * @param params The scene id, optional display dimensions and this carrier's
    *   own fit options.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageHolster.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageHolster.Affordance,
     AutoMovieArchetypeStageHolster.Dimension
   > {

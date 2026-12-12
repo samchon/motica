@@ -1,7 +1,8 @@
 import type {
   IAutoMovieHumanGlutealParent,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanGlutealParentCreate } from "../internal/trunk/gluteal-parent/humanGlutealParentCreate";
@@ -12,7 +13,7 @@ export namespace AutoMovieHumanGlutealParent {
   /** Read one actual trunk without inventing an unrelated leg parent. */
   export function trunkOnly(
     part: IAutoMovieViewPart,
-  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent> {
+  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent, IAutoMovieGeometryError, null> {
     return humanGlutealParentTrunkOnly(part);
   }
 
@@ -23,7 +24,7 @@ export namespace AutoMovieHumanGlutealParent {
   export function create(
     trunk: IAutoMovieViewPart,
     leg: IAutoMovieHumanGlutealParent.ICreateLeg,
-  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent> {
+  ): IAutoMovieResult<IAutoMovieHumanGlutealParent.IParent, IAutoMovieGeometryError, null> {
     return humanGlutealParentCreate(trunk, leg);
   }
 }

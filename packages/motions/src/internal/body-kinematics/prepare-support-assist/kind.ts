@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieConstraintError,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionMeetingKind,
@@ -14,6 +15,7 @@ import type {
 } from "@automovie/interface";
 
 import { GET_UP_POSES } from "../../floor-support/recovery/GET_UP_POSES";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import {
   SUPPORT_ASSIST_CONTACTS,
 } from "../../locomotion/SUPPORT_ASSIST_CONTACTS";
@@ -58,9 +60,9 @@ export function kind(side: AutoMovieHumanSide): IAutoMovieMotionMeetingKind {
       stroke: 2 * step,
       relax: SUPPORT_ASSIST_CONTACTS.length * step,
     }),
-    place: (
+    placeResult: (
       roles: readonly IAutoMovieMotionMeetingRole[],
-    ): Record<Phase, IAutoMovieVector3> => {
+    ): IAutoMovieMotionMeetingKind.IPlacementResult => {
       const helped: IAutoMovieMotionMeetingRole = roles.find(
         (r: IAutoMovieMotionMeetingRole): boolean => r.name === "helped",
       )!;
@@ -95,20 +97,32 @@ export function kind(side: AutoMovieHumanSide): IAutoMovieMotionMeetingKind {
         AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(
           frame,
         )(helped.bones[AutoMovieEngineBoneIndex[frame.bone]]!);
-      const goal: ReturnType<
-        typeof AutoMovieEngineCompositionPose.prepareMutualGoal
-      > = AutoMovieEngineCompositionPose.prepareMutualGoal({
+      const prepared = AutoMovieEngineCompositionPose.prepareMutualGoal({
         a: reach(helped),
         b: reach(helper),
       });
-      return {
-        take,
-        seat: goal(shoulder(sitting), hold).point,
-        lift: goal(
-          shoulder(prepareSquat(helped.body, entry)(sitting)),
-          hold,
-        ).point,
-      };
+      if (!prepared.success) return failed("seat", prepared.errors, { take });
+      const sittingGoal = prepared.value(shoulder(sitting), hold);
+      if (!sittingGoal.success) return failed("seat", sittingGoal.errors, { take });
+      const seated = { take, seat: sittingGoal.value.point };
+      const liftingGoal = prepared.value(shoulder(prepareSquat(helped.body, entry)(sitting)), hold);
+      if (!liftingGoal.success) return failed("lift", liftingGoal.errors, seated);
+      return { success: true, value: { ...seated, lift: liftingGoal.value.point } };
     },
   };
+
+  function failed(
+    phase: Phase,
+    errors: readonly IAutoMovieConstraintError[],
+    value: Record<string, IAutoMovieVector3>,
+  ): IAutoMovieMotionMeetingKind.IPlacementResult {
+    return {
+      success: false,
+      value,
+      errors: errors.map((source) => toHumanMotionError({
+        kind: "reach", axis: `assist.${phase}`, value: source.value, feasible: source.feasible ?? null,
+        reason: source.reason, fix: source.fix, source,
+      }, undefined, source.location?.point)),
+    };
+  }
 }

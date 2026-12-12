@@ -1,7 +1,7 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionInterval,
   IAutoMovieMotionLinearSpeedBound,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMoviePhysicalShape,
   IAutoMovieResolveContactEvents,
 } from "@automovie/interface";
@@ -13,7 +13,8 @@ import { cubicHermiteSpeedBound } from "../internal/motion-speed-bounds/cubicHer
 import { nextMotionBoundGrid } from "../internal/motion-speed-bounds/nextMotionBoundGrid";
 import { prepareTimeOfImpact } from "../internal/motion-speed-bounds/prepareTimeOfImpact";
 import { quinticHermiteSpeedBound } from "../internal/motion-speed-bounds/quinticHermiteSpeedBound";
-import type { IAutoMovieEngineRefusal } from "../motion/IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "../motion/IAutoMovieEngineKernelError";
 
 /**
  * Travel bounds for motion curves and continuous sphere and capsule contact.
@@ -31,9 +32,7 @@ export namespace AutoMovieEngineMotionBound {
     /** Binds one requested window against this certificate's coverage. */
     prepareWindow(
       interval: IAutoMovieMotionInterval,
-    ):
-      | IAutoMovieMotionPreparationSuccess<IWindow>
-      | IAutoMovieEngineRefusal<"coverage">;
+    ): IAutoMovieResult<IWindow, IAutoMovieEngineKernelError<"coverage">, null>;
   }
 
   /** Travel operations on a closed covered window. */
@@ -70,9 +69,7 @@ export namespace AutoMovieEngineMotionBound {
     preparePaths(
       a: IAutoMovieResolveContactEvents.IContinuousPath,
       b: IAutoMovieResolveContactEvents.IContinuousPath,
-    ):
-      | IAutoMovieMotionPreparationSuccess<IImpact>
-      | IAutoMovieEngineRefusal<"coverage" | "path">;
+    ): IAutoMovieResult<IImpact, IAutoMovieEngineKernelError<"coverage" | "path">, null>;
   }
 
   /**
@@ -159,10 +156,8 @@ export namespace AutoMovieEngineMotionBound {
   /** Prepares the covered integral of adjacent nonnegative speed bounds. */
   export function prepare(
     bounds: readonly IAutoMovieMotionLinearSpeedBound[],
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<"coverage"> {
-    return prepareMotionTravel(bounds);
+  ): IAutoMovieResult<IPrepared, IAutoMovieEngineKernelError<"coverage">, null> {
+    return admitKernelResult(prepareMotionTravel(bounds));
   }
 
   /** Finds the first subsequent grid index a covered gap cannot skip. */
@@ -185,9 +180,7 @@ export namespace AutoMovieEngineMotionBound {
   export function timeOfImpact(
     a: IAutoMoviePhysicalShape,
     b: IAutoMoviePhysicalShape,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IImpactBinding>
-    | IAutoMovieEngineRefusal<"pair"> {
-    return prepareTimeOfImpact(a, b);
+  ): IAutoMovieResult<IImpactBinding, IAutoMovieEngineKernelError<"pair">, null> {
+    return admitKernelResult(prepareTimeOfImpact(a, b));
   }
 }

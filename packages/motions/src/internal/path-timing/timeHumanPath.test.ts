@@ -10,10 +10,16 @@ test("integrates the acceleration ramp and coast between authored gridpoints", (
   );
 });
 
+test("refuses a nonzero interval with zero path speed at both ends", (): void => {
+  assert.equal(timeHumanPath([0, 1, 2], [0, 0, 1]), undefined);
+  assert.deepEqual(timeHumanPath([0, 1, 2], [0, 1, 0])?.times, [0, 2, 4]);
+});
+
 test("times the fine-grid bang-coast-bang profile by distance", (): void => {
   const grid: number[] = Array.from({ length: 33 }, (_, i) => i / 16);
   const squared: number[] = grid.map((s) => Math.min(1, 2 * s, 2 * (2 - s)));
   const timed = timeHumanPath(grid, squared);
+  assert.ok(timed);
   for (const [i, station] of grid.entries()) {
     const expected: number =
       station <= 0.5 ? Math.sqrt(2 * station)

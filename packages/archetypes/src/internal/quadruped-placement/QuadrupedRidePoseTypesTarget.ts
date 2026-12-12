@@ -20,6 +20,8 @@ export interface QuadrupedRidePoseTypesTarget {
    * Declared relative carpus/hock fold, degrees.
    */
   fold: number;
+  /** A simple unloaded sagittal swing may shorten its fore-aft reach. */
+  adjustSwing: boolean;
   /**
    * Proximal joint before the common body-root displacement.
    */

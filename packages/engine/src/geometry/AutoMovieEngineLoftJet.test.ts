@@ -25,6 +25,7 @@ import {
 import {
   ConstructionNativeContinuation as Made,
 } from "../internal/test/engine/construction/ConstructionNativeContinuation";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 
 function add(a: AutoMovieVector3Tuple, b: AutoMovieVector3Tuple): AutoMovieVector3Tuple {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -122,26 +123,26 @@ describe("AutoMovieEngineLoftJet.at", (): void => {
     for (const s of stations)
       for (const phi of phases) {
         const expected: IAutoMovieLoftSurfaceJet = Made.oracle(s, phi, 1);
-        const actual: IAutoMovieLoftSurfaceJet = AutoMovieEngineLoftJet.at(
+        const actual: IAutoMovieLoftSurfaceJet = requireGeometryValue(AutoMovieEngineLoftJet.at(
           chain,
           s,
           phi,
-        );
+        ));
         for (const key of keys)
           assert.ok(near(actual[key], expected[key]), `jet ${key} at ${s}/${phi}`);
-        assert.ok(near(AutoMovieEngineLoftPoint.point(chain, s, phi), expected.p), `chain point at ${s}/${phi}`);
-        assert.ok(near(AutoMovieEngineLoftPoint.point(chain, s, phi), expected.p), `loft point at ${s}/${phi}`);
+        const point = requireGeometryValue(AutoMovieEngineLoftPoint.point(chain, s, phi));
+        assert.ok(near(point, expected.p), `chain point at ${s}/${phi}`);
       }
     for (const s of stations) {
-      const read = AutoMovieEngineLoftPoint.sampler(chain, s);
+      const read = requireGeometryValue(AutoMovieEngineLoftPoint.sampler(chain, s));
       for (const phi of phases)
-        assert.deepEqual(read(phi), AutoMovieEngineLoftPoint.point(chain, s, phi), `sampler at ${s}/${phi}`);
+        assert.deepEqual(requireGeometryValue(read(phi)), requireGeometryValue(AutoMovieEngineLoftPoint.point(chain, s, phi)), `sampler at ${s}/${phi}`);
     }
 
     let valueReads: number = 0;
     let jetReads: number = 0;
     const reader: IAutoMovieLoftViewFullSource.IReader =
-      AutoMovieEngineLoftViewFullSource.create({
+      requireGeometryValue(AutoMovieEngineLoftViewFullSource.create({
         ...source,
         axis: {
           at: (s: number): IAutoMovieLoftSectionFrame => {
@@ -153,8 +154,8 @@ describe("AutoMovieEngineLoftJet.at", (): void => {
             return source.axis.jet!(s);
           },
         },
-      });
-    const held: (phase: number) => AutoMovieVector3Tuple = reader.pointAt(0.5);
+      }));
+    const held = requireGeometryValue(reader.pointAt(0.5));
     const queries: [number, number][] = [
       [0.5, 0.77],
       [0.5, -0.31],
@@ -163,7 +164,7 @@ describe("AutoMovieEngineLoftJet.at", (): void => {
     ];
     for (const [s, phase] of queries) {
       const expected: IAutoMovieLoftSurfaceJet = Made.oracle(s, phase, 1);
-      const actual: IAutoMovieSolidSurface.IJet = reader.jet(s, phase);
+      const actual: IAutoMovieSolidSurface.IJet = requireGeometryValue(reader.jet(s, phase));
       const vectors: readonly AutoMovieVector3Tuple[] = [
         actual.p,
         actual.u,
@@ -174,11 +175,11 @@ describe("AutoMovieEngineLoftJet.at", (): void => {
       ];
       for (const [index, key] of keys.entries())
         assert.ok(near(vectors[index]!, expected[key]), `original jet ${key} at ${s}/${phase}`);
-      assert.ok(near(reader.point(s, phase), expected.p), `original point at ${s}/${phase}`);
+      assert.ok(near(requireGeometryValue(reader.point(s, phase)), expected.p), `original point at ${s}/${phase}`);
       // A caller can edit a returned vector without affecting later samples.
       actual.p[0] = -100;
     }
-    assert.ok(near(held(0.77), Made.oracle(0.5, 0.77, 1).p), "retained original point");
+    assert.ok(near(requireGeometryValue(held(0.77)), Made.oracle(0.5, 0.77, 1).p), "retained original point");
     assert.deepEqual(valueReads, queries.length + 1, "axis values read");
     assert.deepEqual(jetReads, queries.length, "axis jets read");
   });
@@ -257,7 +258,7 @@ describe("AutoMovieEngineLoftJet.carries", (): void => {
     ).chain;
     if (bare === null) throw new Error("the made cone did not loft");
     const at = (chain: IAutoMovieLoftChain, s: number, t: number): AutoMovieVector3Tuple =>
-      AutoMovieEngineLoftPoint.point(chain, s, t) as AutoMovieVector3Tuple;
+      requireGeometryValue(AutoMovieEngineLoftPoint.point(chain, s, t));
     const centre = (s: number): AutoMovieVector3Tuple => scale(
       add(at(bare, s, 0), at(bare, s, Math.PI)),
       0.5,
@@ -346,11 +347,11 @@ describe("AutoMovieEngineLoftJet.carries", (): void => {
       [55, -0.1],
       [70, 0.5],
     ] as [number, number][]) {
-      const jet: IAutoMovieLoftSurfaceJet = AutoMovieEngineLoftJet.at(
+      const jet: IAutoMovieLoftSurfaceJet = requireGeometryValue(AutoMovieEngineLoftJet.at(
         relieved,
         s,
         t,
-      );
+      ));
       const p = (x: number, y: number): AutoMovieVector3Tuple => at(
         relieved,
         x,
@@ -392,13 +393,13 @@ describe("AutoMovieEngineLoftJet.carries", (): void => {
     }
 
     // 4.
-    assert.throws(() =>
+    assert.equal(
       AutoMovieEngineLoftPoint.point(
         { ...bare, reliefs: [{ ...fielded, turn: undefined }] },
         50,
         0,
-      ), "a field without its turn direction is refused");
-    assert.throws(() =>
+      ).success, false, "a field without its turn direction is refused");
+    assert.equal(
         AutoMovieEngineLoftPoint.point(
           {
             ...bare,
@@ -406,6 +407,6 @@ describe("AutoMovieEngineLoftJet.carries", (): void => {
           },
           50,
           0,
-        ), "a field net of another size than the heights is refused");
+        ).success, false, "a field net of another size than the heights is refused");
   });
 });

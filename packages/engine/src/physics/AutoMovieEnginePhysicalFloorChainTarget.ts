@@ -1,8 +1,8 @@
 import type {
-  IAutoMovieSolvePhysicalArticulationTargets,
   IAutoMovieSolvePhysicalFloorChainTarget,
 } from "@automovie/interface";
 
+import type { IPhysicalFloorChainFit } from "../internal/physical-balance/IPhysicalFloorChainFit";
 import { preparePhysicalFloorChainFit } from "../internal/physical-balance/preparePhysicalFloorChainFit";
 
 /** Physical floor-chain target fitting. */
@@ -10,7 +10,7 @@ export namespace AutoMovieEnginePhysicalFloorChainTarget {
   /** Prepare a solve that fits endpoint and floor constraints together. */
   export function prepareSolve(
     input: FixedInput,
-  ): (moment: MomentInput) => IAutoMovieSolvePhysicalArticulationTargets.IResult {
+  ): IPhysicalFloorChainFit["solve"] {
     return preparePhysicalFloorChainFit(input).solve;
   }
 

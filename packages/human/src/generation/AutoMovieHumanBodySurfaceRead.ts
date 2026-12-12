@@ -62,14 +62,14 @@ export namespace AutoMovieHumanBodySurfaceRead {
   /**
    * Create ring vertices and record their loft coordinates.
    *
-   * @returns The new vertex indices, in phase order.
+   * @returns The new vertex indices in phase order, or a refusal before either buffer grows.
    */
   export function ringVertices(
     context: IAutoMovieHumanSurfaceContext,
     target: IAutoMovieLoftChain,
     station: number,
     phases: readonly number[],
-  ): number[] {
+  ): ReturnType<typeof humanBodySurfaceReadRingVertices> {
     return humanBodySurfaceReadRingVertices(context, target, station, phases);
   }
 }

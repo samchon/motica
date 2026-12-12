@@ -1,5 +1,7 @@
 import type {
   IAutoMovieBlendCrossJet,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -12,8 +14,20 @@ export function solidRibbonOf(
   du: number,
   dv: number,
   a: number,
+): IAutoMovieResult<IAutoMovieBlendCrossJet, IAutoMovieGeometryError, null> {
+  const sampled = surface.jet(u, v);
+  return sampled.success
+    ? { success: true, value: solidRibbonFromJet(sampled.value, du, dv, a) }
+    : sampled;
+}
+
+/** Project a previously admitted surface jet onto the chosen rail direction. */
+export function solidRibbonFromJet(
+  j: IAutoMovieSolidSurface.IJet,
+  du: number,
+  dv: number,
+  a: number,
 ): IAutoMovieBlendCrossJet {
-  const j: IAutoMovieSolidSurface.IJet = surface.jet(u, v);
   return {
     point: j.p,
     first: AutoMovieEngineSolidVector.combine([

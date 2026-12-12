@@ -17,9 +17,9 @@ export namespace AutoMovieCliBuild {
   /**
    * Bundle the production's page with its own Vite configuration.
    *
-   * Target ES2022 and wrap CommonJS modules for SDK require cycles. Use the
-   * production's copy of Three when it resolves. Based on Astro's Vite build
-   * in `packages/astro/src/core/build`.
+   * Target ES2022 and wrap CommonJS modules for `@automovie/human`'s require
+   * cycle. Use the production's copy of Three when it resolves. Based on
+   * Astro's Vite build in `packages/astro/src/core/build`.
    *
    * @param props The production folder, the command's arguments and the
    *   production's `vite`.

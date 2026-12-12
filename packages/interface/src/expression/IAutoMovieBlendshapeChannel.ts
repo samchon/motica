@@ -11,6 +11,11 @@ export interface IAutoMovieBlendshapeChannel {
   /** ARKit channel, from the closed 52-name menu. */
   channel: AutoMovieArkitChannel;
 
-  /** Activation weight in `[0, 1]`: `0` inactive, `1` full. */
+  /**
+   * Activation weight in `[0, 1]`: `0` inactive, `1` full.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   weight: number;
 }

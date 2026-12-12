@@ -15,7 +15,12 @@ export function orbitFromState<Link extends string>(
   const readElements: ReturnType<typeof AutoMovieEngineMotionOrbit.prepareElements> =
     AutoMovieEngineMotionOrbit.prepareElements(mu);
   const elements: ReturnType<typeof readElements> = readElements(state);
-  return elements.success
-    ? orbit({ entity, course: { epoch, mu, elements: elements.value } })
-    : elements;
+  if (!elements.success)
+    return {
+      ...elements, value: null, errors: elements.errors.map((error) => ({
+        ...error, location: { subject: entity.id, filmTime: epoch, point: state.position, ...error.location },
+      })),
+    };
+  const course = orbit({ entity, course: { epoch, mu, elements: elements.value } });
+  return { ...course, warnings: [...(elements.warnings ?? []), ...(course.warnings ?? [])] };
 }

@@ -13,10 +13,11 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import type { IZipSlider } from "./IZipSlider";
 import { admitGuide } from "./admitGuide";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HALF: number = Math.SQRT1_2;
 const DEG: number = Math.PI / 180;
@@ -76,7 +77,7 @@ interface IGuide {
   draw?: IZipSlider;
 }
 
-function admit(guide: IGuide = {}): void {
+function admit(guide: IGuide = {}): ReturnType<typeof admitGuide> {
   const insert: IZipSlider = guide.insert ?? PIN;
   const draw: IZipSlider = guide.draw ?? PULL;
   const reader: IAutoMovieMotionHumanPropReader = {
@@ -95,7 +96,7 @@ function admit(guide: IGuide = {}): void {
     },
     frame: (): IAutoMovieRigidTransform => ORIGIN,
   };
-  admitGuide(reader, IDS, insert, draw);
+  return admitGuide(reader, IDS, insert, draw);
 }
 
 /** A slider along `axis` with the pin's or the pull's site and travel. */
@@ -114,20 +115,16 @@ function lowered(by: number): IAutoMoviePhysicalShapeBox {
   };
 }
 
-function refused(axis: string, value: (value: unknown) => boolean, run: () => void): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === axis &&
-      value(error.value),
-  );
+function refused(axis: string, value: (value: unknown) => boolean, run: () => Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, axis);
+  assert.ok(value(error.value));
 }
 
 describe("admitGuide", () => {
   test("admits a pin that clears the mouth and seats within its radius", () => {
-    admit();
+    requireMotionValue(admit());
   });
 
   test("refuses a guide without a stationary circular mouth and socket seat", () => {
@@ -151,11 +148,11 @@ describe("admitGuide", () => {
     // SITE_ATTITUDE is 5 degrees.
     const tilted = (degrees: number): IZipSlider =>
       along(PULL, { x: Math.sin(degrees * DEG), y: 0, z: Math.cos(degrees * DEG) });
-    admit({ draw: tilted(4) });
+    requireMotionValue(admit({ draw: tilted(4) }));
     refused("dock", (value) => value === "dock", () => admit({ draw: tilted(6) }));
     const beside = (by: number): IAutoMovieAffordance =>
       testAffordance("dock", "socket", { ...AT, x: AT.x + by }, FACING, { rides: "pull" });
-    admit({ dock: beside(SITE - 1e-4) });
+    requireMotionValue(admit({ dock: beside(SITE - 1e-4) }));
     refused("dock", (value) => value === "dock", () => admit({ dock: beside(SITE + 1e-4) }));
     const docks: IAutoMovieAffordance[] = [
       { ...DOCK, kind: "surface" },
@@ -169,7 +166,7 @@ describe("admitGuide", () => {
   test("seats the pin inward toward a bottom below the mouth on its axis", () => {
     const tilted = (degrees: number): IZipSlider =>
       along(PIN, { x: Math.sin(degrees * DEG), y: 0, z: -Math.cos(degrees * DEG) });
-    admit({ insert: tilted(4) });
+    requireMotionValue(admit({ insert: tilted(4) }));
     refused("seat", (value) => value === "seat", () => admit({ insert: tilted(6) }));
     // A bottom no deeper than the film is no seat.
     const deep = (depth: number): IAutoMovieAffordance =>
@@ -177,7 +174,7 @@ describe("admitGuide", () => {
     refused("seat", (value) => value === "seat", () => admit({ seat: deep(RIGID - 1e-4) }));
     const aside = (by: number): IAutoMovieAffordance =>
       testAffordance("seat", "socket", { x: AT.x + by, y: AT.y, z: AT.z - 0.02 }, FACING);
-    admit({ seat: aside(RIGID - 1e-4) });
+    requireMotionValue(admit({ seat: aside(RIGID - 1e-4) }));
     refused("seat", (value) => value === "seat", () => admit({ seat: aside(RIGID + 1e-4) }));
   });
 
@@ -187,8 +184,8 @@ describe("admitGuide", () => {
     // Withdrawn, the pin may sink no more than the film into the mouth; a
     // matching stroke keeps its seated foot on the bottom.
     for (const [by, admitted] of [[RIGID - 1e-4, true], [RIGID + 1e-4, false]] as const) {
-      const run = (): void => admit({ shapes: [lowered(by)], insert: along(PIN, PIN.axis, 0.02 - by) });
-      if (admitted) run();
+      const run: () => ReturnType<typeof admit> = () => admit({ shapes: [lowered(by)], insert: along(PIN, PIN.axis, 0.02 - by) });
+      if (admitted) requireMotionValue(run());
       else refused("pin", bounds, run);
     }
     // Seated, the foot must meet the bottom within the film either way.
@@ -198,13 +195,13 @@ describe("admitGuide", () => {
       [0.02 - RIGID + 1e-4, true],
       [0.02 - RIGID - 1e-4, false],
     ] as const) {
-      const run = (): void => admit({ insert: along(PIN, PIN.axis, stroke) });
-      if (admitted) run();
+      const run: () => ReturnType<typeof admit> = () => admit({ insert: along(PIN, PIN.axis, stroke) });
+      if (admitted) requireMotionValue(run());
       else refused("pin", bounds, run);
     }
     // The pin's corners may pass the mouth's radius by no more than the film.
     const mouth = (radius: number): IAutoMovieAffordance => ({ ...MOUTH, radius });
-    admit({ mouth: mouth(CORNER - RIGID + 1e-4) });
+    requireMotionValue(admit({ mouth: mouth(CORNER - RIGID + 1e-4) }));
     refused("pin", bounds, () => admit({ mouth: mouth(CORNER - RIGID - 1e-4) }));
   });
 

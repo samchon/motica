@@ -14,6 +14,7 @@ import type { IFindCollisionWitnessProps } from "../collision-inspection/IFindCo
 import type { IRigidPairCacheEntry } from "../collision-inspection/IRigidPairCacheEntry";
 import type { IRigidSurfaceSnapshot } from "../collision-inspection/IRigidSurfaceSnapshot";
 import { RIGID_SURFACE_SNAPSHOTS } from "../collision-inspection/RIGID_SURFACE_SNAPSHOTS";
+import { contactAllowancesAtLayer } from "../collision-inspection/contactAllowancesAtLayer";
 import { createCollisionFinding } from "../collision-inspection/createCollisionFinding";
 import { observeSweptCollision } from "../collision-inspection/observeSweptCollision";
 import { prepareCollisionSolidLookup } from "../collision-inspection/prepareCollisionSolidLookup";
@@ -84,13 +85,20 @@ export function observeLayer(
     }
     return readSolid(id);
   }
+  const allowances: readonly IAutoMovieSceneCollision.IAllowance[] =
+    contactAllowancesAtLayer(
+      layer.allowances,
+      layer.filmContactAllowances,
+      layer.localSeconds - props.time.filmTime,
+      layer.localSeconds,
+    );
   const result: IAutoMovieSceneCollision.IResult =
     AutoMovieEngineCollision.measureSceneCollision(
       {
         parts: collected.parts,
         geometry: props.geometry,
         seconds: layer.localSeconds,
-        allowances: layer.allowances,
+        allowances,
         refinement: props.refinement,
         maxComparisons: budget.comparisons,
       },
@@ -161,7 +169,7 @@ export function observeLayer(
   }
   const usePairCache: boolean =
     pairCache !== undefined &&
-    (layer.allowances?.length ?? 0) === 0 &&
+    allowances.length === 0 &&
     budget.comparisons > 1e12 &&
     budget.surfaceTriangles > 1e12 &&
     budget.posedVertices > 1e12;
@@ -217,7 +225,7 @@ export function observeLayer(
         hit,
         surfaces: collected.surfaces,
         solidOf,
-        allowances: layer.allowances ?? [],
+        allowances,
         seconds: layer.localSeconds,
         give,
         budget,
@@ -243,11 +251,16 @@ export function observeLayer(
     if (outcome.success && outcome.type === "permitted") {
       report(
         identity,
-        "excluded",
+        outcome.separation < 0 ? "checked" : "excluded",
         "named-contact-allowance",
         required,
         location,
       );
+      if (outcome.separation < 0)
+        findings.push(createCollisionFinding(
+          identity, paths, "frame", true, outcome.separation, outcome.allowance, outcome.point,
+          { time: props.time }, true,
+        ));
       continue;
     }
     if (outcome.success && outcome.type === "clear") continue;
@@ -314,11 +327,13 @@ export function observeLayer(
     localSeconds: layer.localSeconds,
     collected,
     solidOf,
+    allowances,
     ...(settledOutcomes === undefined ? {} : { settledOutcomes }),
   });
   observeSweptCollision({
     sweeps: layer.sweeps,
     allowances: layer.allowances ?? [],
+    filmContactAllowances: layer.filmContactAllowances,
     parts: collected.parts,
     exclusions: collected.exclusions,
     give: (first: string, second: string): number =>

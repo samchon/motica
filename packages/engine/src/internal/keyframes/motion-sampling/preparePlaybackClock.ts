@@ -1,13 +1,11 @@
 import type {
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionTimePlacement,
 } from "@automovie/interface";
 
 import type {
   AutoMovieEngineMotionSampling,
 } from "../../../motion/AutoMovieEngineMotionSampling";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
 import type { IPlaybackClock } from "./IPlaybackClock";
 import type { PlaybackProjection } from "./PlaybackProjection";
 import type { ProjectedBinding } from "./ProjectedBinding";
@@ -25,43 +23,47 @@ import { prepareUnloopedPlayback } from "./prepareUnloopedPlayback";
 export function preparePlaybackClock<T>(
   props: AutoMovieEngineMotionSampling.IPlaybackTime,
   project: PlaybackProjection<T>,
-):
-  | IAutoMovieMotionPreparationSuccess<IPlaybackClock<T>>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSampling.PlaybackTimeFailure> {
+): AutoMovieEngineMotionSampling.PlaybackTimeResult<IPlaybackClock<T>> {
   const { source, parent, loop, placement, pointSide = "after" } = props;
   const { start, end }: IAutoMovieMotionInterval = source;
   const { start: open, end: close }: IAutoMovieMotionInterval = parent;
   const { offset, scale }: IAutoMovieMotionTimePlacement = placement;
+  const errors: AutoMovieEngineMotionSampling.IPlaybackTimeError[] = [];
   if (start > end)
-    return playbackRefusal(
+    errors.push(playbackRefusal(
       "interval",
       "source.end",
       end,
+      `an ending second at or after ${start}`,
       "Order the source interval.",
-    );
+    ));
   if (open > close)
-    return playbackRefusal(
+    errors.push(playbackRefusal(
       "interval",
       "parent.end",
       close,
+      `an ending second at or after ${open}`,
       "Order the parent window.",
-    );
+    ));
   const rate: number = 1 / scale;
   // The reciprocal of the scale can overflow or underflow.
   if (rate === 0 || Math.abs(rate) === Infinity)
-    return playbackRefusal(
+    errors.push(playbackRefusal(
       "scale",
       "placement.scale",
       scale,
+      "a nonzero, representable reciprocal scale",
       "Use an invertible scale with a representable rate.",
-    );
+    ));
   if (Math.abs(offset) === Infinity)
-    return playbackRefusal(
+    errors.push(playbackRefusal(
       "scale",
       "placement.offset",
       offset,
+      "a finite offset",
       "Use a finite placement offset.",
-    );
+    ));
+  if (errors.length !== 0) return { success: false, value: null, errors };
 
   const from: number = rate > 0 ? start : end;
   const to: number = rate > 0 ? end : start;
@@ -70,12 +72,13 @@ export function preparePlaybackClock<T>(
   const pointSource: boolean = start === end;
   if (loop !== "repeat" && loop !== "mirror") {
     if (from !== to && first >= last)
-      return playbackRefusal(
+      return { success: false, value: null, errors: [playbackRefusal(
         "scale",
         "placement.scale",
         scale,
+        "distinct projected source endpoints",
         "Separate the projected source endpoints.",
-      );
+      )] };
     const bind: ProjectedBinding<T> = prepareUnloopedPlayback(
       from,
       to,
@@ -91,12 +94,13 @@ export function preparePlaybackClock<T>(
     };
   }
   if (open === close && Math.abs(open) === Infinity)
-    return playbackRefusal(
+    return { success: false, value: null, errors: [playbackRefusal(
       "interval",
       "parent.start",
       open,
+      "a finite parent second for a point on a periodic clock",
       "Use a finite parent second for a periodic point.",
-    );
+    )] };
 
   const scaleMagnitude: number = Math.abs(scale);
   const sourceSpan: number = end - start;
@@ -124,15 +128,17 @@ export function preparePlaybackClock<T>(
     seam(-1) >= first ||
     last >= seam(2)
   )
-    return playbackRefusal(
+    return { success: false, value: null, errors: [playbackRefusal(
       "loop",
       "source",
       span,
+      "a positive source leg with distinct projected seams",
       "Use a positive source leg with distinct projected seams.",
-    );
+    )] };
 
   const legAt: (t: number) => number = preparePlaybackSlot(first, span, seam);
-  for (const boundary of [open, close]) {
+  const boundaries = open === close ? [["start", open]] as const : [["start", open], ["end", close]] as const;
+  for (const [side, boundary] of boundaries) {
     if (Math.abs(boundary) === Infinity) continue;
     const leg: number = legAt(boundary);
     const opening: number = seam(leg);
@@ -143,13 +149,15 @@ export function preparePlaybackClock<T>(
       opening > boundary ||
       boundary >= seam(leg + 1)
     )
-      return playbackRefusal(
+      errors.push(playbackRefusal(
         "loop",
-        "parent",
+        `parent.${side}`,
         boundary,
+        "a parent boundary in a distinguishable projected leg",
         "Use a window whose projected legs are distinguishable.",
-      );
+      ));
   }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const bind: ProjectedBinding<T> = preparePeriodicPlayback(
     from,
     to,

@@ -1,4 +1,4 @@
-import type { IAutoMovieLoftViewFullSource } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieLoftViewFullSource, IAutoMovieResult } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftViewFullSource";
 
@@ -11,7 +11,7 @@ export namespace AutoMovieEngineLoftViewFullSource {
   /** Prepare the actual direct field and provide station-scoped point readers. */
   export function create(
     input: IAutoMovieLoftViewFullSource.IInput,
-  ): IAutoMovieLoftViewFullSource.IReader {
+  ): IAutoMovieResult<IAutoMovieLoftViewFullSource.IReader, IAutoMovieGeometryError, null> {
     return implementation.create(input);
   }
 }

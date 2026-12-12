@@ -13,11 +13,10 @@ import { articulate } from "../prop-motion/articulate";
  */
 export function clock<Link extends string>(
   props: AutoMovieMotionMachine.IClock<Link>,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+): IAutoMovieMotionProp.IArticulateResult<Link> {
   const { entity, placement, motor, ticks } = props;
   const result:
-    | IAutoMovieMotionProp.ISuccess<Link>
-    | IAutoMovieMotionProp.IFailure = articulate({
+    IAutoMovieMotionProp.IArticulateResult<Link> = articulate({
       entity,
       placement,
       tracks: ticks.map(
@@ -29,9 +28,9 @@ export function clock<Link extends string>(
     });
   if (!result.success) return result;
   return {
-    success: true,
-    plan: {
-      ...result.plan,
+    ...result,
+    value: {
+      ...result.value,
       instants: ticks.map(
         (tick: AutoMovieMotionMachine.ITick, index: number): IAutoMovieMotionEntityPlan.IInstant => ({
           name: `tick${index + 1}`,

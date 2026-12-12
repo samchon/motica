@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { ashtrayVesselConstruction } from "./ashtrayVesselConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("draws one read ashtray whole: its diameter, height and weight", (): void => {
   assert.deepEqual(
@@ -17,7 +18,7 @@ test("draws one read ashtray whole: its diameter, height and weight", (): void =
         source: "Nachtmann and Harris ashtrays",
         tolerance: 1e-12,
         measure: (seed: number): readonly number[] => {
-          const ashtray = ashtrayVesselConstruction({}, seed);
+          const ashtray = requireArchetypeFixture(ashtrayVesselConstruction({}, seed));
           return [archetypeExtent(ashtray, "x", ["wallFront"]).size, archetypeExtent(ashtray, "y").high, ashtray.body.mass];
         },
       },
@@ -27,5 +28,5 @@ test("draws one read ashtray whole: its diameter, height and weight", (): void =
 });
 
 test("lifts the ashtray in a precision grip", (): void => {
-  assert.equal(ashtrayVesselConstruction({}, 1).affordance("body").grip, "precision");
+  assert.equal(requireArchetypeFixture(ashtrayVesselConstruction({}, 1)).affordance("body").grip, "precision");
 });

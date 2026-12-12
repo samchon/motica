@@ -4,10 +4,11 @@ import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import { createStageHammerPropArchetype } from "./createStageHammerPropArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("puts the striking face on the head's +X side at its centre height, facing +X", (): void => {
   for (const height of [0.85, 1.2]) {
-    const hammer = createStageHammerPropArchetype(height === 0.85 ? {} : { height });
+    const hammer = requireArchetypeFixture(createStageHammerPropArchetype(height === 0.85 ? {} : { height }));
     const head = hammer.parts.find((candidate): boolean => candidate.id === "ornament");
     if (head?.geometry.type !== "primitive" || head.geometry.shape.type !== "box" || head.transform === null) assert.fail("ornament");
     const face = hammer.affordance("face");

@@ -17,6 +17,7 @@ import { blendDualSkinVertex } from "./blendDualSkinVertex";
 import { createSkinPose } from "./createSkinPose";
 import { encloseSkinPose } from "./encloseSkinPose";
 import { evaluateSkinPose } from "./evaluateSkinPose";
+import { readPartSkin } from "./readPartSkin";
 import { resetSkinPose } from "./resetSkinPose";
 import { writeSkinJoint } from "./writeSkinJoint";
 
@@ -40,7 +41,9 @@ import { writeSkinJoint } from "./writeSkinJoint";
  * changes bones or morph influences calls
  * {@link PosedSkinnedMesh.invalidatePose} so Three requests fresh
  * bounds. Explicit bounds, ray and tolerance queries compare the current joint
- * inputs. Repeated point queries follow the writer's pose revision.
+ * inputs. Repeated point queries follow the writer's pose revision. A part
+ * skin's joints are its model's own parts, which writers move as plain
+ * objects, so it invalidates itself on every world update instead.
  *
  * Bounds come in two tiers. The box is the exact CPU extent of the cache. The
  * sphere, which frustum culling, shadow culling and Three's raycast prefilter
@@ -115,6 +118,25 @@ export class PosedSkinnedMesh<
   public invalidatePose(): void {
     this.cpu.palettePending = true;
     PosedSkinnedMesh.clearBounds(this);
+  }
+
+  /**
+   * Update world matrices as Three does. A part skin then marks its pose
+   * possibly changed: its joints are sibling parts, which a transform writer
+   * moves without knowing the skin.
+   */
+  public override updateMatrixWorld(force?: boolean): void {
+    super.updateMatrixWorld(force);
+    if (readPartSkin(this)) this.invalidatePose();
+  }
+
+  /** Update world matrices as Three does, marking a part skin as above. */
+  public override updateWorldMatrix(
+    updateParents: boolean,
+    updateChildren: boolean,
+  ): void {
+    super.updateWorldMatrix(updateParents, updateChildren);
+    if (readPartSkin(this)) this.invalidatePose();
   }
 
   /**

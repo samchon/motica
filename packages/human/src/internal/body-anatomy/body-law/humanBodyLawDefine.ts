@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieHumanBodyLane,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLaw,
   IAutoMovieHumanBodyPreparation,
-  IAutoMovieHumanHeadLane,
   IAutoMovieHumanParameters,
   IAutoMovieHumanSourceRealization,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadLaneCreate } from "../../head/head-lane/humanHeadLaneCreate";
@@ -16,45 +16,53 @@ import { humanBodyLawPrepare } from "./humanBodyLawPrepare";
 
 /**
  * Compose the complete production definition from one canonical preparation.
- * Regional exceptions remain original failures; callers observing only an
- * independent source use prepareSources and its actual original factories
- * instead.
+ * Preserve source findings while composing only the requested full body.
  */
 export function humanBodyLawDefine(
   params: IAutoMovieHumanParameters,
   prepared?: IAutoMovieHumanBodyPreparation.IOutput,
-): IAutoMovieHumanBodyLaw.IDefinition {
-  const context: IAutoMovieHumanBodyPreparation.IOutput =
-    prepared ?? humanBodyLawPrepare(params);
-  const headLane: IAutoMovieHumanHeadLane.IOutput =
-    humanHeadLaneCreate(
-      context.headInputs,
-      humanBodyAnatomySexOf(params),
-      context.neckSource,
-      context.head,
-    );
+): IAutoMovieResult<IAutoMovieHumanBodyLaw.IDefinition, IAutoMovieGeometryError, null> {
+  const admission: ReturnType<typeof humanBodyLawPrepare> = prepared === undefined
+    ? humanBodyLawPrepare(params)
+    : { success: true, value: prepared };
+  if (!admission.success) return admission;
+  const context = admission.value;
+  const head = humanHeadLaneCreate(
+    context.headInputs,
+    humanBodyAnatomySexOf(params),
+    context.neckSource,
+    context.head,
+  );
+  if (!head.success) return head;
+  const headLane = head.value;
   const body = humanBodyPreparationBodyInput(context);
-  const trunk = humanBodyPreparationTrunkSource(context, body);
-  const lane: IAutoMovieHumanBodyLane.IDefinition =
-    humanBodyLaneDefine({
-      ...body,
-      preparedTrunk: trunk,
-      preparedSources: context.rawSources,
-      head: headLane,
-    });
+  if (!body.success) return body;
+  const trunk = humanBodyPreparationTrunkSource(context, body.value);
+  if (!trunk.success) return trunk;
+  const assembled = humanBodyLaneDefine({
+    ...body.value,
+    preparedTrunk: trunk.value,
+    preparedSources: context.rawSources,
+    head: headLane,
+  });
+  if (!assembled.success) return assembled;
+  const lane = assembled.value;
   const rawSources: Map<string, IAutoMovieHumanSourceRealization> =
     new Map(context.rawSources);
   for (const source of lane.sources)
     if (source.result.loft !== null) rawSources.set(source.name, source.result);
   return {
-    lane,
-    prepared: { ...context, body, trunk, rawSources },
-    standing: context.standing,
-    head: headLane,
-    skeleton: context.anatomy.bones,
-    hands: context.anatomy.hands,
-    stature: headLane.stature,
-    neckRaw: context.neckRaw,
-    diagnostics: [...(context.standing.diagnostics ?? []), ...lane.diagnostics],
+    success: true,
+    value: {
+      lane,
+      prepared: { ...context, body: body.value, trunk: trunk.value, rawSources },
+      standing: context.standing,
+      head: headLane,
+      skeleton: context.anatomy.bones,
+      hands: context.anatomy.hands,
+      stature: headLane.stature,
+      neckRaw: context.neckRaw,
+      diagnostics: [...(context.standing.diagnostics ?? []), ...lane.diagnostics],
+    },
   };
 }

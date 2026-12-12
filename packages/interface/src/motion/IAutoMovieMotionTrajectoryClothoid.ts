@@ -13,7 +13,11 @@ export interface IAutoMovieMotionTrajectoryClothoid
   /** The discriminator. */
   kind: "clothoid";
 
-  /** Its horizontal length, metres, positive. */
+  /**
+   * Its horizontal length, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   length: number;
 
   /**

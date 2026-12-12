@@ -1,6 +1,11 @@
-import type { IAutoMovieMotionHumanEntryState } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanEntryState,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IJumpTakeoffSupportRefusalNearest } from "./IJumpTakeoffSupportRefusalNearest";
 
 /**
@@ -9,8 +14,8 @@ import type { IJumpTakeoffSupportRefusalNearest } from "./IJumpTakeoffSupportRef
  * the cut; the remaining take-off and landing checks still run on retry.
  */
 export function jumpTakeoffSupportRefusal(
-  entry: IAutoMovieMotionHumanEntryState,
-): AutoMovieMotionHumanRefusal {
+  { entry, subject, offset }: Pick<IAutoMovieMotionHumanActionContext, "entry" | "subject" | "offset">,
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
   const previous: IAutoMovieMotionHumanEntryState["from"] = entry.from;
   if (previous !== undefined) {
     const t: number = previous.share * previous.motion.end;
@@ -39,7 +44,7 @@ export function jumpTakeoffSupportRefusal(
         };
     }
     if (nearest !== undefined)
-      return new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "base",
         axis: "base",
         value: t,
@@ -51,13 +56,15 @@ export function jumpTakeoffSupportRefusal(
         },
         reason: `a jump takes off from a planted foot, and neither is planted at ${t.toFixed(3)} s of ${previous.name}. Its nearest declared ground support is the ${nearest.side} foot`,
         fix: `move the ${previous.name} cut into that support interval and re-evaluate the jump`,
-      });
+        performer: subject,
+      }, offset);
   }
-  return new AutoMovieMotionHumanRefusal({
+  return refuseHumanMotion({
     kind: "base",
     axis: "base",
     value: null,
     reason: "a jump takes off from a planted foot, and neither is planted",
     fix: "enter the jump from an action that leaves a foot planted, such as stand or walk",
-  });
+    performer: subject,
+  }, offset);
 }

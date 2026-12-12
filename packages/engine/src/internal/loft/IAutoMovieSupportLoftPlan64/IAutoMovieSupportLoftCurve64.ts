@@ -6,9 +6,19 @@ export interface IAutoMovieSupportLoftCurve64 {
   /** Signed determinant of the two unit XZ normal rows. */
   determinant: number;
 
-  /** Four cubic Bernstein X coefficients in metres, over phase [0, 1]. */
+  /**
+   * Cubic Bernstein X coefficients in metres, over phase [0, 1].
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
   x: number[];
 
-  /** Four cubic Bernstein Z coefficients in metres, over phase [0, 1]. */
+  /**
+   * Cubic Bernstein Z coefficients in metres, over phase [0, 1].
+   *
+   * @minItems 4
+   * @maxItems 4
+   */
   z: number[];
 }

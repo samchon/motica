@@ -6,7 +6,7 @@ import { closedCofferScenicContainerConstruction } from "./closedCofferScenicCon
 export function createPlankCofferArchetype(
   params: AutoMovieArchetypePlankCoffer.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePlankCoffer.Affordance,
   AutoMovieArchetypePlankCoffer.Dimension
 > {

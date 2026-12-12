@@ -9,6 +9,10 @@ export interface IAutoMovieCaptureSamplingEven {
   from: number;
   /** End second, exclusive, or null for the subject's end. */
   to: number | null;
-  /** Stills per second, positive. */
+  /**
+   * Stills per second, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   rate: number;
 }

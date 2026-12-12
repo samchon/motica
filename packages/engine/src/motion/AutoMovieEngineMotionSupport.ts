@@ -23,15 +23,13 @@ export namespace AutoMovieEngineMotionSupport {
    * @param bodies The link bodies, each massless or with a positive mass.
    * @returns The reader of the world frame of a link at the sampled second: the
    *   world point masses of the bodies with mass, in `bodies` order, or a
-   *   refusal naming the first body with mass but no declared centre.
+   *   refusal naming each body with mass but no declared centre.
    */
   export function prepareMasses<Link extends string>(
     bodies: readonly IAutoMovieLinkBody<Link>[],
   ): (
     frame: (link: Link) => IAutoMovieTransform,
-  ) =>
-    | IAutoMovieMotionSupport.ISuccess<IAutoMovieMotionSupport.IMass[]>
-    | IAutoMovieMotionSupport.IFailure {
+  ) => IAutoMovieMotionSupport.IResult<IAutoMovieMotionSupport.IMass[]> {
     return supportPrepareMasses<Link>(bodies);
   }
 
@@ -47,9 +45,7 @@ export namespace AutoMovieEngineMotionSupport {
    */
   export function prepareCentre(): (
     masses: readonly IAutoMovieMotionSupport.IMass[],
-  ) =>
-    | IAutoMovieMotionSupport.ISuccess<IAutoMovieMotionSupport.IMass>
-    | IAutoMovieMotionSupport.IFailure {
+  ) => IAutoMovieMotionSupport.IResult<IAutoMovieMotionSupport.IMass> {
     return supportPrepareCentre();
   }
 

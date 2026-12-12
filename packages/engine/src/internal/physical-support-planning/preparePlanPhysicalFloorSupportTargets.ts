@@ -1,8 +1,10 @@
 import type {
   IAutoMoviePhysicalSegment,
   IAutoMoviePhysicalShape,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePlanPhysicalFloorSupportTargets,
   IAutoMoviePlanPhysicalSupportTargets,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -16,6 +18,7 @@ import {
 import {
   preparePhysicalSupportPoint,
 } from "../physical-shape-reads/preparePhysicalSupportPoint";
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 import type {
   IPlanPhysicalFloorSupportTargetsLimb,
 } from "./IPlanPhysicalFloorSupportTargetsLimb";
@@ -36,7 +39,7 @@ export function preparePlanPhysicalFloorSupportTargets(
     IAutoMoviePlanPhysicalFloorSupportTargets.IInput,
     "targets" | "goals" | "planted" | "endpointHeights"
   >,
-) => IAutoMoviePlanPhysicalFloorSupportTargets.IResult {
+) => IAutoMovieResult<IAutoMoviePlanPhysicalFloorSupportTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMoviePlanPhysicalFloorSupportTargets.IResult | null> {
   const refused: boolean =
     fixed.passes < 1 || fixed.passes > 16 || fixed.maximumRootDrop < 0;
   const limbs: readonly IPlanPhysicalFloorSupportTargetsLimb[] =
@@ -61,27 +64,20 @@ export function preparePlanPhysicalFloorSupportTargets(
     typeof preparePlanPhysicalSupportTargets
   > = preparePlanPhysicalSupportTargets(fixed);
   function minimum(
-    { limb, patch }: IPlanPhysicalFloorSupportTargetsLimb,
+    { patch }: IPlanPhysicalFloorSupportTargetsLimb,
     targets: Readonly<Record<string, IAutoMovieRigidTransform>>,
   ): number {
     let lowest: number = Infinity;
-    let hasShape: boolean = false;
     for (const { bone, bounds } of patch) {
-      const pose: IAutoMovieRigidTransform | undefined = targets[bone];
-      if (!bounds || !pose) throw new Error(`Missing support patch ${bone}`);
-      for (const read of bounds) {
-        hasShape = true;
-        lowest = Math.min(lowest, read(pose));
-      }
+      const pose: IAutoMovieRigidTransform = targets[bone]!;
+      for (const read of bounds!) lowest = Math.min(lowest, read(pose));
     }
-    if (!hasShape) throw new Error(`Empty support patch ${limb.bone}`);
     return lowest;
   }
   const fits = limbs.map((entry) => {
     function prepare(planted: boolean): ReturnType<typeof preparePhysicalFloorChainFit> {
       const { limb } = entry;
-      try {
-        return preparePhysicalFloorChainFit({
+      return preparePhysicalFloorChainFit({
           profile: fixed.profile,
           chain: limb.chain,
           contacts: limb.contacts ?? [limb.bone],
@@ -90,11 +86,7 @@ export function preparePlanPhysicalFloorSupportTargets(
           fitPatchMinimum: planted,
           iterations: fixed.iterations,
           tolerance: fixed.tolerance,
-        }, (targets) => minimum(entry, targets));
-      } catch (error) {
-        const refuse = (): never => { throw error; };
-        return { solve: refuse, residual: refuse };
-      }
+      }, (targets) => minimum(entry, targets));
     }
     return { planted: prepare(true), flying: prepare(false) };
   });
@@ -103,7 +95,7 @@ export function preparePlanPhysicalFloorSupportTargets(
       IAutoMoviePlanPhysicalFloorSupportTargets.IInput,
       "targets" | "goals" | "planted" | "endpointHeights"
     >,
-  ): IAutoMoviePlanPhysicalFloorSupportTargets.IResult => {
+  ): IAutoMovieResult<IAutoMoviePlanPhysicalFloorSupportTargets.IResult, IAutoMoviePhysicalSimulationError, IAutoMoviePlanPhysicalFloorSupportTargets.IResult | null> => {
   /*
    * Fit declared support patches to a plane using their actual convex geometry.
    * Keep authored endpoint goals and their floor constraints in the same fit,
@@ -123,26 +115,32 @@ export function preparePlanPhysicalFloorSupportTargets(
         !limbs.some(({ limb }): boolean => limb.bone === bone),
     )
   )
-    throw new Error("Invalid floor-support fitting policy");
+      return refusePhysicalSimulation({
+        kind: "settings", path: "$input", value: fixed.passes,
+        expected: "1–16 passes, nonnegative root-drop limit, and endpoint heights and planted names on declared support limbs",
+        reason: "The floor-support fitting policy is outside the supported ranges.",
+        fix: "Correct the floor-support fitting budget and select declared support limbs.",
+      });
+    const invalidPatch = limbs.find(({ limb, patch }) =>
+      !Object.hasOwn(input.targets, limb.bone) ||
+      patch.some(({ bone, bounds }) => !Object.hasOwn(input.targets, bone) || bounds === undefined) ||
+      !patch.some(({ bounds }) => (bounds?.length ?? 0) > 0),
+    );
+    if (invalidPatch !== undefined)
+      return refusePhysicalSimulation({
+        kind: "relationship", path: "$input.pattern", value: invalidPatch.limb.bone,
+        expected: "placed collider shapes on every declared floor-support patch",
+        reason: "The support limb cannot be measured against the floor.",
+        fix: "Provide the requested support patch geometry and its segment poses.",
+      });
   // Owned copies of each pose's two vectors, the generic serializer's result
   // without its cost.
-    let targets: Record<string, IAutoMovieRigidTransform> = Object.fromEntries(
-    Object.entries(input.targets).map(
-      ([bone, pose]: [string, IAutoMovieRigidTransform]): [
-        string,
-        IAutoMovieRigidTransform,
-      ] => [
-        bone,
-        { position: { ...pose.position }, rotation: { ...pose.rotation } },
-      ],
-    ),
-  );
-    const goals: Record<string, IAutoMovieVector3> = Object.fromEntries(
-      limbs.map(({ limb, point }): [string, IAutoMovieVector3] => [
-        limb.bone,
-        { ...(input.goals[limb.bone] ?? point(targets[limb.bone]!)) },
-      ]),
-    );
+    let targets: Record<string, IAutoMovieRigidTransform> = Object.create(null);
+    for (const [bone, pose] of Object.entries(input.targets))
+      targets[bone] = { position: { ...pose.position }, rotation: { ...pose.rotation } };
+    const goals: Record<string, IAutoMovieVector3> = Object.create(null);
+    for (const { limb, point } of limbs)
+      goals[limb.bone] = { ...(input.goals[limb.bone] ?? point(targets[limb.bone]!)) };
     const stances: readonly IPlanPhysicalFloorSupportTargetsStance[] =
     limbs.map((entry, index): IPlanPhysicalFloorSupportTargetsStance => {
       const planted: boolean = input.planted.includes(entry.limb.bone);
@@ -179,12 +177,21 @@ export function preparePlanPhysicalFloorSupportTargets(
       rootDrop += result.rootDrop;
       for (const { entry, height, plane, fit } of stances) {
         const { limb } = entry;
-        targets = fit.solve({
+        const solved = fit.solve({
         targets,
         goal: goals[limb.bone]!,
         endpointHeight: height,
         floor: plane,
-      }).targets;
+        });
+        if (!solved.success)
+          return {
+            ...solved,
+            value: {
+              targets: solved.value?.targets ?? targets,
+              goals, residuals: {}, floorErrors: {}, rootDrop,
+            },
+          };
+        targets = solved.value.targets;
       }
     // Later fits may move an earlier limb through a shared joint.
       let settled: boolean = true;
@@ -192,7 +199,7 @@ export function preparePlanPhysicalFloorSupportTargets(
         const bone: string = entry.limb.bone;
         const error: number = minimum(entry, targets) - plane;
         goals[bone]!.y = height ?? entry.point(targets[bone]!).y - error;
-        const residual: number = fit.residual(
+        const residual = fit.residual(
           {
             targets,
             goal: goals[bone]!,
@@ -201,11 +208,13 @@ export function preparePlanPhysicalFloorSupportTargets(
           },
           error,
         );
-        residuals[bone] = residual;
+        if (!residual.success)
+          return { ...residual, value: { targets, goals, residuals, floorErrors, rootDrop } };
+        residuals[bone] = residual.value;
         floorErrors[bone] = error;
         if (
         !(
-          residual <= fixed.tolerance &&
+          residual.value <= fixed.tolerance &&
           Math.abs(error) <= fixed.tolerance
         )
       )
@@ -213,6 +222,6 @@ export function preparePlanPhysicalFloorSupportTargets(
       }
       if (settled) break;
     }
-    return { targets, goals, residuals, floorErrors, rootDrop };
+    return { success: true, value: { targets, goals, residuals, floorErrors, rootDrop } };
   };
 }

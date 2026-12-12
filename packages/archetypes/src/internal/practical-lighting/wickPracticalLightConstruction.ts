@@ -15,13 +15,14 @@ export function wickPracticalLightConstruction(
   kind: PracticalLightConstructionWickKind,
   params: Omit<AutoMovieArchetypeLight.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<PracticalLightConstructionWickContact, AutoMovieArchetypeLight.Dimension> {
-  const { builder, d }: ReturnType<typeof drawPracticalLightConstruction<PracticalLightConstructionWickContact>> =
-    drawPracticalLightConstruction<PracticalLightConstructionWickContact>(
-      kind,
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<PracticalLightConstructionWickContact, AutoMovieArchetypeLight.Dimension> {
+  const admitted = drawPracticalLightConstruction<PracticalLightConstructionWickContact>(
+    kind,
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   // A candle's taper, or a torch's shaft with its wick head at the top: the grip runs below the head.
   const length: number = d.length!;
   const radius: number = d.diameter! / 2;
@@ -68,5 +69,5 @@ export function wickPracticalLightConstruction(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

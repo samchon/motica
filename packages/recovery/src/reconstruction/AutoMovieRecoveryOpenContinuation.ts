@@ -1,7 +1,6 @@
 import type {
   IAutoMovieRecoveryInput,
   IAutoMovieRecoveryMeshSections,
-  IAutoMovieRecoveryOpenContinuation,
   IAutoMovieRecoveryOpenSlabGraph,
 } from "@automovie/interface";
 
@@ -26,7 +25,7 @@ export namespace AutoMovieRecoveryOpenContinuation {
     input: IAutoMovieRecoveryInput,
     bundle: IAutoMovieRecoveryMeshSections,
     progress?: (completed: number, total: number) => void,
-  ): IAutoMovieRecoveryOpenContinuation {
+  ): ReturnType<typeof observeRecoveryOpenContinuation> {
     return observeRecoveryOpenContinuation(input, bundle, progress);
   }
   /**
@@ -35,9 +34,7 @@ export namespace AutoMovieRecoveryOpenContinuation {
    */
   export function prepareSlabGraph(
     source: IAutoMovieRecoveryOpenSlabGraph.ISource,
-  ): (
-    input: IAutoMovieRecoveryOpenSlabGraph.IQuery,
-  ) => IAutoMovieRecoveryOpenSlabGraph.IResult {
+  ): ReturnType<typeof AutoMovieRecoveryOpenSlabGraph.prepare> {
     return AutoMovieRecoveryOpenSlabGraph.prepare(source);
   }
 }

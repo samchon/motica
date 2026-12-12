@@ -13,7 +13,7 @@ export interface IPhysicalShapeQuery {
     | readonly [IAutoMovieVector3, IAutoMovieVector3]
     | undefined;
   /** Signed distance of a world segment, in metres. */
-  distance: AutoMovieEnginePhysics.ISegmentDistance;
+  distance: AutoMovieEnginePhysics.SegmentDistance;
   /** Full contact reading of a world segment, optionally widened. */
   nearest(
     a: IAutoMovieVector3,

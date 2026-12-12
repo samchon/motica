@@ -1,13 +1,15 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedInput,
   IAutoMovieMotionHumanPreparedLimb,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanLimbTrackKeys } from "../prepared-tracks/IHumanLimbTrackKeys";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Prepare the limb keys and name an exact reach failure on the authored input. */
 export function fitFootCommand(
@@ -18,10 +20,9 @@ export function fitFootCommand(
   end: number,
   keys: IHumanLimbTrackKeys["keys"],
   input: IAutoMovieMotionHumanPreparedInput | undefined,
-  distance: number | (() => AutoMovieMotionHumanRefusal),
-): IAutoMovieMotionHumanPreparedLimb {
-  try {
-    return prepareHumanLimbTrack({
+  distance: number | (() => IAutoMovieResult.IFailure<null, IAutoMovieMotionError>),
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedLimb, IAutoMovieMotionError, null> {
+  const result: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
       body: context.body,
       limb: `${side}Leg`,
       start,
@@ -30,17 +31,23 @@ export function fitFootCommand(
       ...(input === undefined ? {} : { input: input.name }),
       ...(context.work === undefined ? {} : { work: context.work }),
       keys,
-    });
-  } catch (error: unknown) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach")
-      throw error;
-    if (typeof distance === "function") throw distance();
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "reach",
-      axis: "along",
-      value: distance,
-      reason: error.reason,
-      fix: "shorten the slide or move the base with the foot",
-    });
-  }
+  });
+  if (result.success) return result;
+  return {
+    ...result,
+    errors: result.errors.flatMap((error: IAutoMovieMotionError): readonly IAutoMovieMotionError[] => {
+      if (error.kind !== "reach") return [error];
+      if (typeof distance === "function")
+        return distance().errors.map((finding: IAutoMovieMotionError): IAutoMovieMotionError => ({ ...finding, source: error }));
+      return [toHumanMotionError({
+        kind: "reach",
+        performer: context.subject,
+        axis: "along",
+        value: distance,
+        reason: error.reason,
+        fix: "shorten the slide or move the base with the foot",
+        source: error,
+      }, error.location?.filmTime ?? context.offset + start, error.location?.point ?? context.entry.feet[side].ankle)];
+    }),
+  };
 }

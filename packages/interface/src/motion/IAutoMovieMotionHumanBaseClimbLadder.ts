@@ -8,7 +8,11 @@ export interface IAutoMovieMotionHumanBaseClimbLadder {
   /** The ladder's prop subject. */
   ladder: string;
 
-  /** Rungs climbed, a whole number other than 0; negative climbs down. */
+  /**
+   * Rungs climbed, a whole number other than 0; negative climbs down.
+   *
+   * @multipleOf 1
+   */
   rungs: number;
 
   /** The landing stepped onto or off; none when absent. */

@@ -4,9 +4,11 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanSupportTransfer,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { ISurface } from "./ISurface";
@@ -22,7 +24,7 @@ export function surface(
   axis: SurfaceAxis,
   start: number,
   through: number,
-): ISurface {
+): IAutoMovieResult<ISurface, IAutoMovieMotionError, null> {
   const found: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
     (item: IAutoMovieAffordance): boolean => item.id === target.surface,
   );
@@ -38,11 +40,12 @@ export function surface(
     found.width <= 0 ||
     found.depth <= 0
   )
-    refuse(
+    return refuse(
       axis,
       target,
       "The named affordance is not a rigid rectangular surface",
       "Declare an unarticulated surface with positive width and depth",
+      start,
     );
   const propFrame: IAutoMovieRigidTransform = reader.frame(start);
   const rotation: IAutoMovieRigidTransform["rotation"] =
@@ -50,7 +53,7 @@ export function surface(
       propFrame.rotation,
       found.frame.rotation,
     );
-  return {
+  return { success: true, value: {
     axis,
     frame: (seconds: number): IAutoMovieRigidTransform => reader.frame(seconds),
     propFrame,
@@ -66,5 +69,5 @@ export function surface(
     localRotation: found.frame.rotation,
     x: found.width / 2,
     z: found.depth / 2,
-  };
+  } };
 }

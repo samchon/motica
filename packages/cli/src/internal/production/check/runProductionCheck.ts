@@ -1,6 +1,7 @@
 import type {
   IAutoMovieProductionCheck,
   IAutoMovieProductionCheckMeasurement,
+  IAutoMovieProductionCheckValidation,
 } from "@automovie/interface";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -14,6 +15,7 @@ import { readErrorCode } from "../../file/readErrorCode";
 import { readProductionRevision } from "../readProductionRevision";
 import { createProductionCheckInputScope } from "./createProductionCheckInputScope";
 import { createProductionCheckMediaHash } from "./createProductionCheckMediaHash";
+import { describeProductionValidation } from "./describeProductionValidation";
 import { inspectProductionCheckCapture } from "./inspectProductionCheckCapture";
 import { inspectProductionCheckDelivery } from "./inspectProductionCheckDelivery";
 import { inspectProductionCheckReview } from "./inspectProductionCheckReview";
@@ -158,6 +160,9 @@ export async function runProductionCheck(
 
 const DAMAGED_JSON: unique symbol = Symbol("damaged verification JSON");
 
+/** Receipt payloads that serialize the canonical SDK result. */
+const VALIDATION_RECEIPT_FORMAT = "result-value" as const;
+
 /**
  * Failed criterion admission: a blank unit, no bound or reversed bounds.
  */
@@ -172,7 +177,7 @@ const INVALID_MEASUREMENT_OUTCOME: IOutcome = {
  */
 type IOutcome = Pick<
   IAutoMovieProductionCheck.IResult,
-  "state" | "message" | "evidence"
+  "state" | "message" | "evidence" | "validation"
 >;
 
 /**
@@ -181,6 +186,7 @@ type IOutcome = Pick<
 interface IReceipt {
   readonly signature: string;
   readonly outcome: IOutcome;
+  readonly validationFormat?: typeof VALIDATION_RECEIPT_FORMAT;
   readonly measurement?: number;
   readonly recordSha256?: string;
 }
@@ -201,19 +207,18 @@ async function evaluate(props: IEvaluateProps): Promise<IOutcome> {
     return inspectProductionCheckDelivery(check, root, props.hashMedia);
   if (check.kind === "review")
     return inspectProductionCheckReview(check, root, props.hashMedia);
-  if (check.kind !== "measure" && check.kind !== "capture")
+  if (check.kind !== "measure" && check.kind !== "capture" && check.kind !== "validate")
     throw new Error("Unknown verification check kind.");
 
-  // Retain receipts written before the production command was renamed.
   const file: string = path.join(
     root,
     ".cache",
     "automovie",
-    "verify",
+    "check",
     `${digest([props.target, check.id])}.json`,
   );
   const refresh: boolean =
-    props.execute && (check.kind === "measure" || check.capture !== undefined);
+    props.execute && (check.kind !== "capture" || check.capture !== undefined);
   const retained: IReceipt | undefined | typeof DAMAGED_JSON = refresh
     ? undefined
     : ((await readJson(file)) as IReceipt | undefined | typeof DAMAGED_JSON);
@@ -222,7 +227,9 @@ async function evaluate(props: IEvaluateProps): Promise<IOutcome> {
       path.relative(root, file),
       "Run check --run for this check to rebuild its receipt.",
     );
-  if (check.kind === "measure") {
+  if (check.kind !== "capture") {
+    const operation: "measurement" | "validation" =
+      check.kind === "measure" ? "measurement" : "validation";
     const signature: string = await props.inputScope.identify(
       check,
       props.measurementSources,
@@ -231,24 +238,26 @@ async function evaluate(props: IEvaluateProps): Promise<IOutcome> {
       if (retained === undefined)
         return {
           state: "not-run",
-          message: "Run this measurement with check --run.",
+          message: `Run this ${operation} with check --run.`,
+        };
+      if (
+        check.kind === "validate" &&
+        retained.validationFormat !== VALIDATION_RECEIPT_FORMAT
+      )
+        return {
+          state: "stale",
+          message: "The validation receipt format changed. Run the validation again.",
         };
       if (retained.signature !== signature)
         return {
           state: "stale",
-          message:
-            "The criterion or input bytes changed. Run the measurement again.",
+          message: check.kind === "validate"
+            ? "The criterion, inputs or AutoMovie SDK changed. Run the validation again."
+            : "The criterion or input bytes changed. Run the measurement again.",
         };
-      if (typeof retained.measurement !== "number")
-        return {
-          state: "failed",
-          message:
-            retained.outcome?.state === "failed" &&
-            typeof retained.outcome.message === "string"
-              ? retained.outcome.message
-              : "Run the measurement to record its observed quantity.",
-          evidence: path.relative(root, file),
-        };
+      // A run without a measured quantity recorded why it failed.
+      if (check.kind === "validate" || retained.measurement === undefined)
+        return { ...retained.outcome, evidence: path.relative(root, file) };
       return {
         ...measured(check, retained.measurement),
         evidence: path.relative(root, file),
@@ -257,7 +266,15 @@ async function evaluate(props: IEvaluateProps): Promise<IOutcome> {
     let outcome: IOutcome = INVALID_MEASUREMENT_OUTCOME;
     let measurement: number | undefined;
     try {
-      if (validMeasurementCriterion(check)) {
+      if (check.kind === "validate") {
+        const validation: IAutoMovieProductionCheckValidation.IResult =
+          await check.validate(root);
+        outcome = {
+          state: validation.success ? "passed" : "failed",
+          message: describeProductionValidation(validation),
+          validation,
+        };
+      } else if (validMeasurementCriterion(check)) {
         measurement = await check.measure(root);
         outcome = measured(check, measurement);
       }
@@ -273,11 +290,16 @@ async function evaluate(props: IEvaluateProps): Promise<IOutcome> {
     )
       return {
         state: "stale",
-        message: "Inputs changed while the measurement ran. Run it again.",
+        message: check.kind === "validate"
+          ? "Inputs or the AutoMovie SDK changed while validation ran. Run it again."
+          : "Inputs changed while the measurement ran. Run it again.",
       };
     await writeReceipt(file, {
       signature,
       outcome,
+      ...(check.kind === "validate"
+        ? { validationFormat: VALIDATION_RECEIPT_FORMAT }
+        : {}),
       ...(measurement === undefined ? {} : { measurement }),
     });
     return { ...outcome, evidence: path.relative(root, file) };

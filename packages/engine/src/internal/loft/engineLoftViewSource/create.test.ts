@@ -19,9 +19,9 @@ const ys = (outlines: readonly IAutoMovieViewOutline.IOutline[] | null | undefin
   outlines?.map((o: IAutoMovieViewOutline.IOutline): number[] => [...o.spline.ys]);
 const source = (input: IAutoMovieLoftViewSource.IInput): IAutoMovieLoftViewSource.ISource => {
   const out: IAutoMovieLoftViewSource.IResult | null = create(input);
-  if (out === null || out.source === null) throw new Error(JSON.stringify(out?.diagnostics));
-  assert.deepEqual(out.diagnostics, []);
-  return out.source;
+  if (out === null || !out.success) throw new Error(JSON.stringify(out?.errors));
+  assert.deepEqual(out.warnings ?? [], []);
+  return out.value;
 };
 const split = (): IAutoMovieViewPart.ISplit => ({ u: flat(1), v: flat(1), angle: flat(0.5), shoulder: flat(0.4) });
 
@@ -31,11 +31,15 @@ describe("create", () => {
   });
 
   test("refuses a part without an increasing station interval", () => {
-    for (const stations of [[], [1], [1, 1]])
-      assert.deepEqual(create(part({ stations })), {
-        source: null,
-        diagnostics: [{ contract: "outline", detail: "The view source has no increasing declared station interval." }],
-      });
+    for (const stations of [[], [1], [1, 1]]) {
+      const out = create(part({ stations }));
+      assert.ok(out !== null && !out.success);
+      assert.equal(out.value, null);
+      assert.equal(out.errors[0]?.contract, "outline");
+      assert.equal(out.errors[0]?.path, "$input.stations");
+      assert.deepEqual(out.errors[0]?.value, stations);
+      assert.equal(out.errors[0]?.reason, "The view source has no increasing declared station interval.");
+    }
   });
 
   test("orders the extents lateral, ahead, medial, behind over the declared domain", () => {
@@ -64,11 +68,12 @@ describe("create", () => {
   test("collects every refused outline under its name and prepares no source", () => {
     const single: IAutoMovieViewPart.IOutline = outline([1], [0]);
     const out = create(part({ front: { positive: outline([2, 2.5, 3]), negative: single }, fullness: { kind: "shoulder", shoulder: single } }));
-    assert.equal(out?.source, null);
+    assert.ok(out !== null && !out.success);
     assert.deepEqual(
-      out?.diagnostics.map((d) => d.detail.split(":")[0]),
+      out.errors.map((d) => d.reason.split(":")[0]),
       ["front negative", "shoulder"],
     );
+    assert.deepEqual(out.errors.map(({ path }) => path), ["$input.front.negative.knots", "$input.fullness.shoulder.knots"]);
   });
 
   test("caps a pole at the nearest interior knot", () => {
@@ -137,11 +142,11 @@ describe("create", () => {
     const out = create(
       part({ fullness: { kind: "top", shoulders: [flat(0.3), flat(0.4), flat(0.5), flat(0.6)], splits: [split(), split(), split(), split()], pieces: [[], [], [], []] } }),
     );
-    assert.equal(out?.source, null);
-    assert.deepEqual(out?.diagnostics, [
+    assert.ok(out !== null && !out.success);
+    assert.deepEqual(out.errors.map(({ contract, reason }) => ({ contract, reason })), [
       {
         contract: "outline",
-        detail: "A top fullness declares both one split per quarter and a split list per quarter; it declares one of them.",
+        reason: "A top fullness declares both one split per quarter and a split list per quarter; it declares one of them.",
       },
     ]);
   });
@@ -149,7 +154,7 @@ describe("create", () => {
   test("refuses a top fullness whose split refuses, naming its quarter and point", () => {
     const bad: IAutoMovieViewPart.ISplit = { ...split(), angle: outline([1], [0]) };
     const out = create(part({ fullness: { kind: "top", shoulders: [flat(0.3), flat(0.4), flat(0.5), flat(0.6)], pieces: [[], [split(), bad], [], []] } }));
-    assert.equal(out?.source, null);
-    assert.deepEqual(out?.diagnostics.map((d) => d.detail.split(":")[0]), ["quarter 1 point 1 angle"]);
+    assert.ok(out !== null && !out.success);
+    assert.deepEqual(out.errors.map((d) => d.reason.split(":")[0]), ["quarter 1 point 1 angle"]);
   });
 });

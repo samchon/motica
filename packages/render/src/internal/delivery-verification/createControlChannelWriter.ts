@@ -14,6 +14,8 @@ export function createControlChannelWriter(
     passes: props.passes,
     frameDir: props.frameDir,
     write: props.write,
+    depth: props.depth,
+    pose: props.pose,
     frames: props.passes.map((): IAutoMovieControlRecord.IFrame[] => []),
     mask: undefined,
   };

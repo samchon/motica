@@ -11,9 +11,8 @@ export namespace AutoMovieArchetypePen {
    *   their respective bands. The default ID is `stationery`.
    * @param seed Numeric seed for omitted values. Without it the barrel is
    *   0.14675 metres long and 0.0095 metres in diameter.
-   * @returns A precision grip 0.03 metres behind the tip and an axial `face` at
-   *   the tip.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.the tip.
+
    */
   export function create(
     params: Pick<
@@ -21,7 +20,7 @@ export namespace AutoMovieArchetypePen {
       "id" | "length" | "thickness" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePen.Affordance,
     AutoMovieArchetypePen.Dimension
   > {

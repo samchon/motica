@@ -8,19 +8,19 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("floorCrawlDown", () => {
   const params: AutoMovieMotionHumanFloor.ICrawlDown = { toPalms: 0.5, settle: 0.75, hold: 0.25 };
   async function prepared() {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, params, { seed: "floor-crawl-down", tempo: 1.25 });
-    return { body, context, motion: AutoMovieMotionHumanFloor.crawlDown(context) };
+    return { body, context, motion: requireMotionValue(AutoMovieMotionHumanFloor.crawlDown(context)) };
   }
 
   test("plants both palms 0.5 s in, after the shins bear, and opens the crawl cut at 1.25 s", async () => {
@@ -65,19 +65,19 @@ describe("floorCrawlDown", () => {
 
   test("ends a zero hold at the same cue and refuses zero time on either side of the palms or a crouched entry", async () => {
     const { context } = await prepared();
-    assert.ok(nclose(AutoMovieMotionHumanFloor.crawlDown({ ...context, params: { ...params, hold: 0 } }).end, 1.25));
+    assert.ok(nclose(requireMotionValue(AutoMovieMotionHumanFloor.crawlDown({ ...context, params: { ...params, hold: 0 } })).end, 1.25));
     for (const request of [{ ...params, toPalms: 0 }, { ...params, settle: 0 }]) {
-      const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
         AutoMovieMotionHumanFloor.crawlDown({ ...context, params: request }),
       );
-      assert.equal(refusal?.kind, "parameter");
-      assert.equal(refusal?.axis, "palms");
+      assert.equal(refusal.kind, "parameter");
+      assert.equal(refusal.axis, "palms");
     }
-    const low = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const low: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanFloor.crawlDown({ ...context, entry: { ...context.entry, base: { kind: "crouched" } } }),
     );
-    assert.equal(low?.kind, "base");
-    assert.equal(low?.axis, "base");
+    assert.equal(low.kind, "base");
+    assert.equal(low.axis, "base");
   });
 });
 

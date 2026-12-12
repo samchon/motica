@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieArticulatedRig,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -30,4 +31,10 @@ export interface IPrepareQuadrupedPosePrepared<
     root?: IAutoMovieTransform,
     axial?: QuadrupedPosePlanGoals,
   ): IPrepareQuadrupedPosePosition<Id, Dimension>;
+
+  /**
+   * The skeleton this preparation poses, whose joint ranges every position
+   * must hold (`AutoMovieArchetypeQuadrupedSkeleton.prepareOf`).
+   */
+  readonly rig: IAutoMovieArticulatedRig<AutoMovieArchetypeQuadrupedBody.Bone>;
 }

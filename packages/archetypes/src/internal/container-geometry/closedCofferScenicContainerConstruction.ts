@@ -10,12 +10,14 @@ import { drawScenicContainerConstruction } from "./drawScenicContainerConstructi
 export function closedCofferScenicContainerConstruction(
   params: Omit<ICreateScenicContainerParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<"top", CreateScenicContainerDimension> {
-  const { builder, dimensions }: ReturnType<typeof drawScenicContainerConstruction<"top">> = drawScenicContainerConstruction<"top">(
+): AutoMovieArchetype.IConstruction<"top", CreateScenicContainerDimension> {
+  const admitted = drawScenicContainerConstruction<"top">(
     "plankCoffer",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, dimensions } = admitted.value;
   const {
     width,
     depth,
@@ -23,5 +25,5 @@ export function closedCofferScenicContainerConstruction(
     mass,
   }: Record<CreateScenicContainerDimension, number> = dimensions;
   coffer(builder, width, depth, height);
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

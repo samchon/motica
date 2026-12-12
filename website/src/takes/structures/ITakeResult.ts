@@ -15,4 +15,7 @@ export type ITakeResult =
 
       /** Why, in their words. */
       refusal: IPlaygroundRefusal;
+
+      /** The real sampled fallback for a preview, when drawable. */
+      value: ITake | null;
     };

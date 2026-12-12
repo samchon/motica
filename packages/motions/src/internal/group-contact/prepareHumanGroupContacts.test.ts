@@ -5,12 +5,13 @@ import {
   AutoMovieEnginePhysics,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { indexGroupContactPairs } from "./indexGroupContactPairs";
 import { prepareGroupContactPhases } from "./prepareGroupContactPhases";
 import { prepareGroupContactShapeRanges } from "./prepareGroupContactShapeRanges";
@@ -55,44 +56,46 @@ test("keeps the nearest gap and reports the first penetrating sphere", () => {
   const touching: IGroupPose = groupPose([sphere("touching", 1)]);
   const skin: number = AutoMovieEngineFilmTolerance.SELF;
   assert.equal(
-    readGroupContactMargin(axis, "a", source, "b", spaced, [], undefined, 0)
-      .distance,
+    requireMotionValue(readGroupContactMargin(axis, "a", source, "b", spaced, [], undefined, 0)).distance,
     1 + skin,
   );
   assert.equal(
-    readGroupContactMargin(axis, "a", source, "b", touching, [], undefined, 0)
-      .distance,
+    requireMotionValue(readGroupContactMargin(axis, "a", source, "b", touching, [], undefined, 0)).distance,
     skin,
   );
-  assert.throws(
-    () =>
-      readGroupContactMargin(
-        axis,
-        "a",
-        source,
-        "b",
-        groupPose([sphere("first", 0.75), sphere("deeper", 0.25)]),
-        [],
-        undefined,
-        0.5,
-      ),
-    (error: unknown): boolean => {
-      assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-      assert.equal(error.axis, axis);
-      assert.deepEqual(error.value, {
-        first: {
-          subject: "a",
-          bone: "hips",
-          shape: "left",
-          position: { x: 0, y: 0, z: 0 },
-        },
-        second: { subject: "b", bone: "hips", shape: "first" },
-        time: 0.5,
-        distance: -0.25,
-      });
-      return true;
-    },
+  const result: ReturnType<typeof readGroupContactMargin> = readGroupContactMargin(
+    axis,
+    "a",
+    source,
+    "b",
+    groupPose([sphere("first", 0.75), sphere("deeper", 0.25)]),
+    [],
+    undefined,
+    0.5,
   );
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  const error: IAutoMovieMotionError | undefined = result.errors[0];
+  assert.ok(error);
+  assert.equal(error.axis, axis);
+  assert.equal(error.performer, "a");
+  assert.deepEqual(error.location, {
+    subject: "a",
+    filmTime: 0.5,
+    point: { x: 0, y: 0, z: 0 },
+  });
+  assert.deepEqual(error.value, {
+    first: {
+      subject: "a",
+      bone: "hips",
+      shape: "left",
+      position: { x: 0, y: 0, z: 0 },
+    },
+    second: { subject: "b", bone: "hips", shape: "first" },
+    time: 0.5,
+    distance: -0.25,
+  });
 });
 
 test("bounds relative translation without counting shared velocity", () => {
@@ -144,6 +147,7 @@ test("skips distant partner shape ranges once a closer bounds gap is certified",
   const ranges = prepareGroupContactShapeRanges(partnerShapes);
   farBoundsReads = 0;
   const partner: IGroupPose = {
+    root: nearChunk[0]!.pose.position,
     shapes: partnerShapes,
     site() {
       throw new Error("This group pair has no declared contact sites");
@@ -160,7 +164,7 @@ test("skips distant partner shape ranges once a closer bounds gap is certified",
     undefined,
     0,
   );
-  assert.equal(margin.distance, 0.5 + AutoMovieEngineFilmTolerance.SELF);
+  assert.equal(requireMotionValue(margin).distance, 0.5 + AutoMovieEngineFilmTolerance.SELF);
   // All 12 far shapes sit in later 4-shape ranges whose union gap exceeds the
   // certified margin from chunk 0, so their individual bounds are never read.
   assert.equal(farBoundsReads, 0);
@@ -191,6 +195,7 @@ function sphere(id: string, x: number): IGroupShape {
 
 function groupPose(shapes: readonly IGroupShape[]): IGroupPose {
   return {
+    root: shapes[0]!.pose.position,
     shapes,
     site() {
       throw new Error("This group pair has no declared contact sites");

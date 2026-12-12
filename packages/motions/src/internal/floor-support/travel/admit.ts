@@ -1,29 +1,27 @@
-import type { IAutoMovieMotionHumanLogRoll } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanLogRoll, IAutoMovieResult } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IRawInput } from "./IRawInput";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The authored destination as one tagged variant: saved vocabulary
  * parameters carry the count or the place without the tag.
  */
-export function admit(input: IRawInput): IAutoMovieMotionHumanLogRoll {
+export function admit(input: IRawInput): IAutoMovieResult<IAutoMovieMotionHumanLogRoll, IAutoMovieMotionError, null> {
   const { type, halfTurns, to, ...base }: IRawInput = input;
   if (
     halfTurns !== undefined &&
     to === undefined &&
     (type === undefined || type === "halfTurns")
   )
-    return { ...base, type: "halfTurns", halfTurns };
+    return { success: true, value: { ...base, type: "halfTurns", halfTurns } };
   if (
     to !== undefined &&
     halfTurns === undefined &&
     (type === undefined || type === "to")
   )
-    return { ...base, type: "to", to };
-  throw new AutoMovieMotionHumanRefusal({
+    return { success: true, value: { ...base, type: "to", to } };
+  return refuseHumanMotion({
     kind: "parameter",
     axis: "halfTurns",
     value: halfTurns ?? "none",

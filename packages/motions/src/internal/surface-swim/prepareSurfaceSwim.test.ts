@@ -9,6 +9,7 @@ import { beforeAll, describe, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareSurfaceSwim } from "./prepareSurfaceSwim";
 
 const SEEDS: readonly string[] = ["s1", "s2", "s3", "s4", "s5", "s6"];
@@ -18,7 +19,10 @@ beforeAll(async (): Promise<void> => {
   body = await humanFixtureBody("m-average");
 });
 
-/** Three cycles of a stroke on a 1.2 m plane at a seed and skill. */
+/**
+ * A stroke's default cycles on a 1.2 m plane at a seed and skill: three
+ * cycles of a repeated stroke, and the one struggle a falter is.
+ */
 function swim(
   kind: IAutoMovieMotionHumanSwim.Kind,
   seed: string,
@@ -28,12 +32,12 @@ function swim(
     {
       ...motionActionContext<IAutoMovieMotionHumanSwim.IParams>(
         body,
-        { kind, water: 1.2, count: 3 },
+        { kind, water: 1.2 },
         { seed },
       ),
       skill: motionActionContext.skill(skill, seed),
     };
-  return prepareSurfaceSwim(context);
+  return requireMotionValue(prepareSurfaceSwim(context));
 }
 
 /** The distance a crawl cycle covers, as the prepared plan reports it. */
@@ -77,5 +81,12 @@ describe("prepareSurfaceSwim", () => {
     const elite: number = strokeLength(swim("frontCrawl", "s2", 1));
     assert.ok(Math.abs(novice - 2) < 1e-6, `novice ${novice} m a cycle`);
     assert.ok(Math.abs(elite - 2.2) < 1e-6, `elite ${elite} m a cycle`);
+  });
+
+  test("ends every surface stroke immersed", () => {
+    // As Base.swim does: the next act (treading water, another stroke) enters
+    // a body in the water, never one standing.
+    for (const kind of ["frontCrawl", "backstroke", "breaststroke", "dogPaddle", "falter"] as const)
+      assert.equal(swim(kind, "s1", 0.5).ends?.kind, "immersed", kind);
   });
 });

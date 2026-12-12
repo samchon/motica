@@ -3,28 +3,33 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeDiveMask } from "../../props/AutoMovieArchetypeDiveMask";
 import { DIVE_MASK_BANDS } from "./DIVE_MASK_BANDS";
 import { DIVE_MASK_UNITS } from "./DIVE_MASK_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A diving mask over the eyes and nose. */
 export function createDiveMaskArchetype(
   params: AutoMovieArchetypeDiveMask.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeDiveMask.Affordance,
   AutoMovieArchetypeDiveMask.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeDiveMask.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "diveMask",
       DIVE_MASK_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeDiveMask.Dimension, number> =
     draw.dimensions(DIVE_MASK_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeDiveMask.Affordance,
     AutoMovieArchetypeDiveMask.Dimension
@@ -68,5 +73,5 @@ export function createDiveMaskArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

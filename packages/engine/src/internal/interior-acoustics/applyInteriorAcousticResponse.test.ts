@@ -2,10 +2,22 @@ import { nclose, throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { createInteriorAcousticTestInputs } from "../test/engine/audio/createInteriorAcousticTestInputs";
-import { applyInteriorAcousticResponse } from "./applyInteriorAcousticResponse";
+import { applyInteriorAcousticResponse as outcome } from "./applyInteriorAcousticResponse";
 import { deriveInteriorAcousticResponse } from "./deriveInteriorAcousticResponse";
-import type { IAutoMovieProductionAcousticResponse } from "@automovie/interface";
 import { test12ValuesClose } from "../test/engine/test12ValuesClose";
+
+function applyInteriorAcousticResponse(props: Parameters<typeof outcome>[0]): Float32Array {
+  const response: ReturnType<typeof outcome> = outcome(props);
+  assert.ok(response.success, response.success ? undefined : response.errors.map(({ reason }) => reason).join("\n"));
+  return response.value;
+}
+
+function roomRefused(props: Parameters<typeof outcome>[0], reason: string): boolean {
+  const response: ReturnType<typeof outcome> = outcome(props);
+  assert.equal(response.success, false);
+  assert.deepEqual(response.value, props.samples);
+  return response.errors.some((error) => error.reason.includes(reason));
+}
 
 describe("applyInteriorAcousticResponse", (): void => {
   test("material absorption changes the derived T60 and the complete bounded impulse tail on the existing 100 Hz kernel clock", (): void => {
@@ -36,7 +48,7 @@ describe("applyInteriorAcousticResponse", (): void => {
       profile,
     });
 
-    if (!reflective.success || !absorptive.success)
+    if (reflective.value.type !== "available" || absorptive.value.type !== "available")
       throw new Error("positive material twins unexpectedly lacked responses");
 
     const reflectivePcm: ReturnType<
@@ -67,11 +79,11 @@ describe("applyInteriorAcousticResponse", (): void => {
     }
 
     assert.deepEqual({
-        reflectiveT60: nclose(reflective.reverberationTimeSeconds!, 0.805),
-        absorptiveT60: nclose(absorptive.reverberationTimeSeconds!, 0.20125),
+        reflectiveT60: nclose(reflective.value.reverberationTimeSeconds!, 0.805),
+        absorptiveT60: nclose(absorptive.value.reverberationTimeSeconds!, 0.20125),
         ordered:
-          reflective.reverberationTimeSeconds! >
-          absorptive.reverberationTimeSeconds!,
+          reflective.value.reverberationTimeSeconds! >
+          absorptive.value.reverberationTimeSeconds!,
         longerTail: reflectivePcm.length > absorptivePcm.length,
         greaterTailEnergy: tailEnergy(reflectivePcm) > tailEnergy(absorptivePcm),
       }, {
@@ -114,22 +126,14 @@ describe("applyInteriorAcousticResponse", (): void => {
     const dry: Float32Array = Float32Array.from([1, 0]);
 
     assert.deepEqual([
-        same.success ? "available" : same.type,
-        across.success ? "available" : across.type,
+        same.success ? "available" : same.value.type,
+        across.success ? "available" : across.value.type,
       ], ["available", "available"], "both arranged room-response bases are available before invalidating facts");
 
-    const availableSame: Extract<
-      IAutoMovieProductionAcousticResponse,
-      { success: true }
-    > = same as Extract<IAutoMovieProductionAcousticResponse, { success: true }>;
-
-    const availableAcross: Extract<
-      IAutoMovieProductionAcousticResponse,
-      { success: true }
-    > = across as Extract<
-      IAutoMovieProductionAcousticResponse,
-      { success: true }
-    >;
+    assert.ok(same.success && same.value.type === "available");
+    assert.ok(across.success && across.value.type === "available");
+    const availableSame = { ...same, value: same.value };
+    const availableAcross = { ...across, value: across.value };
 
     assert.deepEqual({
         zeroChannels: throwsError(
@@ -172,77 +176,63 @@ describe("applyInteriorAcousticResponse", (): void => {
             }),
           "must not be empty",
         ),
-        nullTransmission: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        nullTransmission: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableAcross, transmissionGain: null },
-            }),
+              response: { ...availableAcross, value: { ...availableAcross.value, transmissionGain: null } },
+            },
           "transmission gain",
         ),
-        negativeTransmission: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        negativeTransmission: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableAcross, transmissionGain: -1 },
-            }),
+              response: { ...availableAcross, value: { ...availableAcross.value, transmissionGain: -1 } },
+            },
           "transmission gain",
         ),
-        excessTransmission: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        excessTransmission: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableAcross, transmissionGain: 2 },
-            }),
+              response: { ...availableAcross, value: { ...availableAcross.value, transmissionGain: 2 } },
+            },
           "transmission gain",
         ),
-        nullReverberation: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        nullReverberation: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
               response: {
                 ...availableSame,
-                reverberationTimeSeconds: null,
+                value: { ...availableSame.value, reverberationTimeSeconds: null },
               },
-            }),
+            },
           "reverberation time",
         ),
-        zeroReverberation: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        zeroReverberation: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableSame, reverberationTimeSeconds: 0 },
-            }),
+              response: { ...availableSame, value: { ...availableSame.value, reverberationTimeSeconds: 0 } },
+            },
           "reverberation time",
         ),
-        nullRatio: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        nullRatio: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableSame, directToDiffuseRatio: null },
-            }),
+              response: { ...availableSame, value: { ...availableSame.value, directToDiffuseRatio: null } },
+            },
           "direct-to-diffuse ratio",
         ),
-        zeroRatio: throwsError(
-          (): Float32Array =>
-            applyInteriorAcousticResponse({
+        zeroRatio: roomRefused({
               samples: dry,
               channels: 1,
               sampleRate: 100,
-              response: { ...availableSame, directToDiffuseRatio: 0 },
-            }),
+              response: { ...availableSame, value: { ...availableSame.value, directToDiffuseRatio: 0 } },
+            },
           "direct-to-diffuse ratio",
         ),
       }, {

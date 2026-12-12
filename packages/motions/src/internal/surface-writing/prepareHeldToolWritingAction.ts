@@ -1,7 +1,12 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -9,17 +14,16 @@ import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanTrace,
 } from "../../authoring";
 import type { AutoMovieMotionHumanHeldTool } from "../../handling/AutoMovieMotionHumanHeldTool";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { HumanMotionBound } from "../human-refusal-diagnostics/HumanMotionBound";
 
 /** Stage the held pen's approach, stroke and lift in the named surface frame. */
 export function prepareHeldToolWritingAction(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHeldTool.IWrite>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     tool,
     tip,
@@ -32,8 +36,17 @@ export function prepareHeldToolWritingAction(
     approach,
     lift,
   } = context.params;
-  AutoMovieMotionHumanRefusal.Bound.above("ready.y", ready.y, 0, "m");
-  AutoMovieMotionHumanRefusal.Bound.above("lifted.y", lifted.y, 0, "m");
+  const admitted: readonly IAutoMovieResult<number, IAutoMovieMotionError, null>[] = [
+    readHumanValidation(context, (): number => HumanMotionBound.above("ready.y", ready.y, 0, "m")),
+    readHumanValidation(context, (): number => HumanMotionBound.above("lifted.y", lifted.y, 0, "m")),
+    readHumanValidation(context, (): number => HumanMotionBound.above("approach", approach, 0, "s")),
+    readHumanValidation(context, (): number => HumanMotionBound.above("lift", lift, 0, "s")),
+  ];
+  const errors: IAutoMovieMotionError[] = admitted.flatMap(
+    (finding: IAutoMovieResult<number, IAutoMovieMotionError, null>): readonly IAutoMovieMotionError[] =>
+      finding.success ? [] : finding.errors,
+  );
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const stroke: readonly IAutoMovieMotionHumanPhases.IPhase[] = segments.map(
     (
       { seconds }: AutoMovieMotionHumanHeldTool.IWriteSegment,
@@ -45,40 +58,44 @@ export function prepareHeldToolWritingAction(
       event: i === 0,
     }),
   );
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<string>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         {
           name: "approach",
-          length: AutoMovieMotionHumanRefusal.Bound.above(
-            "approach",
-            approach,
-            0,
-            "s",
-          ),
+          length: approach,
           fixed: true,
           event: false,
         },
         ...stroke,
         {
           name: "strokeEnd",
-          length: AutoMovieMotionHumanRefusal.Bound.above("lift", lift, 0, "s"),
+          length: lift,
           fixed: true,
         },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<string> = timing.value;
   const ratio: (seconds: number) => number = phases.linear("start", "end");
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  const held: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    prop: tool,
+    sides: [side],
+    start: "start",
+    end: "end",
+  });
+  if (!held.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: [held],
+    });
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
     parts: [
-      AutoMovieMotionHumanCustody.carry(context, {
-        phases,
-        prop: tool,
-        sides: [side],
-        start: "start",
-        end: "end",
-      }),
+      held,
       AutoMovieMotionHumanTrace.along(context, {
         phases,
         start: "start",
@@ -110,10 +127,10 @@ export function prepareHeldToolWritingAction(
     ],
     family: "write",
     decisive: "strokeStart",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         { target: "write", window: { start: 1, end: 1 }, keep: ["grip"] },
       ],
     }),
-  });
+  }), timing);
 }

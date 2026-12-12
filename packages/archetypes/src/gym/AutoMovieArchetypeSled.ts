@@ -27,14 +27,13 @@ export namespace AutoMovieArchetypeSled {
    * @param seed The seed that draws the model when it is not given and every
    *   dimension left free inside its band; absent, the first model and the
    *   middle of each band.
-   * @returns The sled.
-   * @throws {AutoMovieArchetypeRefusal} For a model Rogue does not list or a
-   *   fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeSled.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSled.Affordance,
     AutoMovieArchetypeSled.Dimension
   > {

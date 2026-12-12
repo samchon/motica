@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionMeeting } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionMeeting } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { requireHumanMeetingMeshSubject } from "./requireHumanMeetingMeshSubject";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const MEETING: IAutoMovieMotionMeeting = {
   kind: "lift",
@@ -18,23 +19,21 @@ const MEETING: IAutoMovieMotionMeeting = {
   solid: true,
 };
 
-describe("requireHumanMeetingMeshSubject", () => {
-  test("returns the performer placed in each role", () => {
-    assert.equal(requireHumanMeetingMeshSubject(MEETING, "base", 0), "ana");
-    assert.equal(requireHumanMeetingMeshSubject(MEETING, "flyer", 1), "bo");
+describe("requireHumanMeetingMeshSubject", (): void => {
+  test("returns the performer placed in each role", (): void => {
+    assert.equal(requireMotionValue(requireHumanMeetingMeshSubject(MEETING, "base", 0)), "ana");
+    assert.equal(requireMotionValue(requireHumanMeetingMeshSubject(MEETING, "flyer", 1)), "bo");
   });
 
-  test("refuses an empty role on the key pose's role index, offering the meeting's roles", () => {
-    assert.throws(
-      () => requireHumanMeetingMeshSubject(MEETING, "spotter", 2),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "participant" &&
-        error.axis === "roles[2]" &&
-        error.value === "spotter" &&
-        error.reason.includes('"lift"') &&
-        JSON.stringify(error.feasible) ===
-          JSON.stringify({ kind: "alternatives", values: ["base", "flyer"] }),
-    );
+  test("refuses an empty role on the key pose's role index, offering the meeting's roles", (): void => {
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(requireHumanMeetingMeshSubject(MEETING, "spotter", 2));
+      assert.ok(finding.kind === "participant" &&
+        finding.axis === "roles[2]" &&
+        finding.value === "spotter" &&
+        finding.reason.includes('"lift"') &&
+        JSON.stringify(finding.feasible) ===
+          JSON.stringify({ kind: "alternatives", values: ["base", "flyer"] }));
+    }
   });
 });

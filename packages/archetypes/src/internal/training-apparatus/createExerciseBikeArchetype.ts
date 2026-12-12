@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -17,6 +20,7 @@ import { EXERCISE_BIKE_SETBACK } from "./EXERCISE_BIKE_SETBACK";
 import { EXERCISE_BIKE_STANCE } from "./EXERCISE_BIKE_STANCE";
 import { EXERCISE_BIKE_TUBE } from "./EXERCISE_BIKE_TUBE";
 import { EXERCISE_BIKE_UNITS } from "./EXERCISE_BIKE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A stationary exercise bike (an indoor cycle): a frame on a floor base with a
@@ -25,19 +29,22 @@ import { EXERCISE_BIKE_UNITS } from "./EXERCISE_BIKE_UNITS";
 export function createExerciseBikeArchetype(
   params: AutoMovieArchetypeExerciseBike.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeExerciseBike.Affordance,
   AutoMovieArchetypeExerciseBike.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeExerciseBike.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeExerciseBike.Dimension>(
       "exerciseBike",
       EXERCISE_BIKE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeExerciseBike.Dimension, number> =
     draw.dimensions(EXERCISE_BIKE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeExerciseBike.Affordance,
     AutoMovieArchetypeExerciseBike.Dimension
@@ -207,5 +214,5 @@ export function createExerciseBikeArchetype(
       rides: "crank",
     });
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

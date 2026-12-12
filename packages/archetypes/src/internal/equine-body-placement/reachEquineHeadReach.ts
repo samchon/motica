@@ -1,7 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { IEquineHeadReachBars } from "./IEquineHeadReachBars";
 import type { IEquineHeadReachTurn } from "./IEquineHeadReachTurn";
 import { toBodyEquineHeadReach } from "./toBodyEquineHeadReach";
@@ -15,9 +16,7 @@ import { turnEquineHeadReach } from "./turnEquineHeadReach";
  * @param archetype The animal's producer name, for a refusal.
  * @param under Whether the poll bends down under the line from the root to
  * the target, as a foal reaches up to an udder; it bends up otherwise.
- * @returns The neck's and head's turns.
- * @throws {AutoMovieArchetypeRefusal} When the target lies outside the two
- * links' band from the neck's root.
+ * @returns The neck's and head's turns or the target's reachable interval.
  */
 export function reachEquineHeadReach(
   bars: IEquineHeadReachBars,
@@ -25,7 +24,7 @@ export function reachEquineHeadReach(
   gap: number,
   archetype: string,
   under: boolean = false,
-): IEquineHeadReachTurn {
+): AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> {
   const local: IAutoMovieVector3 = toBodyEquineHeadReach(
     bars,
     AutoMovieEngineVector3.subtract(target, bars.root),
@@ -38,7 +37,7 @@ export function reachEquineHeadReach(
   const maximum: number = a + b;
   const slack: number = 16 * Number.EPSILON * Math.max(1, maximum);
   if (distance < minimum - slack || distance > maximum + slack)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "target",
@@ -74,12 +73,15 @@ export function reachEquineHeadReach(
     poll,
   );
   return {
-    neck: turnEquineHeadReach(bars, bars.neck, bearing, elevation),
-    head: turnEquineHeadReach(
-      bars,
-      bars.head,
-      Math.atan2(towards.x, towards.z),
-      Math.atan2(towards.y, Math.hypot(towards.x, towards.z)),
-    ),
+    success: true,
+    value: {
+      neck: turnEquineHeadReach(bars, bars.neck, bearing, elevation),
+      head: turnEquineHeadReach(
+        bars,
+        bars.head,
+        Math.atan2(towards.x, towards.z),
+        Math.atan2(towards.y, Math.hypot(towards.x, towards.z)),
+      ),
+    },
   };
 }

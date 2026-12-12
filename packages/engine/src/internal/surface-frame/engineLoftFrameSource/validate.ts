@@ -1,15 +1,20 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftFrameSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { sameFrame } from "./sameFrame";
 
 /** Validate a present retained source without changing its meaning. */
-export function validate(layer: IAutoMovieLoftChain.ILayer): void {
+export function validate(
+  layer: IAutoMovieLoftChain.ILayer,
+): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
   const source: IAutoMovieLoftFrameSource.ISource | undefined =
     layer.frameSource;
-  if (source === undefined) return;
+  if (source === undefined) return { success: true, value: null };
   const derivatives: boolean =
     source.jet === null
       ? layer.frameSlopes === undefined && layer.frameCurvatures === undefined
@@ -21,7 +26,10 @@ export function validate(layer: IAutoMovieLoftChain.ILayer): void {
     !sameFrame(layer.frame, source.frame) ||
     !derivatives
   )
-    throw new Error(
+    return refuseGeometry(
+      "surface",
       `Retained frame source at station ${layer.y} is missing or differs from its layer data`,
+      { path: "$input.frameSource", value: layer.y },
     );
+  return { success: true, value: null };
 }

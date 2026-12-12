@@ -7,6 +7,7 @@ import { sampleOvalLaneOvalCourse } from "../internal/course-geometry/sampleOval
 import { sampleOvalRailOvalCourse } from "../internal/course-geometry/sampleOvalRailOvalCourse";
 import type { AutoMovieArchetypeManoeuvre } from "./AutoMovieArchetypeManoeuvre";
 import type { AutoMovieArchetypeTrajectory } from "./AutoMovieArchetypeTrajectory";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * An oval racecourse run counter-clockwise with the inner rail on the runners'
@@ -27,10 +28,18 @@ export namespace AutoMovieArchetypeOval {
     /** The home straight's running direction, degrees about `+Y` from `+Z`. */
     heading: number;
 
-    /** Each straight's length, metres, positive. */
+    /**
+     * Each straight's length, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     straight: number;
 
-    /** The rail's radius on each turn, metres, positive. */
+    /**
+     * The rail's radius on each turn, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
   }
 
@@ -39,10 +48,18 @@ export namespace AutoMovieArchetypeOval {
     /** The rail distance of the mark, metres. */
     distance: number;
 
-    /** The runner's distance out from the rail there, metres, at least 0. */
+    /**
+     * The runner's distance out from the rail there, metres, at least 0.
+     *
+     * @minimum 0
+     */
     offset: number;
 
-    /** The runner's pace along the rail there, metres per second, positive. */
+    /**
+     * The runner's pace along the rail there, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
   }
 
@@ -109,7 +126,7 @@ export namespace AutoMovieArchetypeOval {
    * @param step Seconds between samples, positive.
    * @param range The gallop's admitted ground speeds.
    * @returns The samples from the first mark to the last.
-   * @throws {AutoMovieArchetypeRefusal} On `marks[i]` for a distance not after
+   * The failure reports these input findings. On `marks[i]` for a distance not after
    *   the one before, a negative offset, or a pace whose ground speed, on a
    *   turn at that offset, leaves the range, giving the paces the range allows
    *   there.
@@ -121,7 +138,7 @@ export namespace AutoMovieArchetypeOval {
     start: number,
     step: number,
     range: AutoMovieArchetypeManoeuvre.ISpeedRange,
-  ): AutoMovieArchetypeTrajectory.ISample[] {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
     return sampleOvalLaneOvalCourse(archetype, oval, marks, start, step, range);
   }
 }

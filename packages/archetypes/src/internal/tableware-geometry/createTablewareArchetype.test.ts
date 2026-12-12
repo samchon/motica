@@ -8,7 +8,8 @@ import { AutoMovieArchetypeFood } from "../../props/AutoMovieArchetypeFood";
 import { AutoMovieArchetypeTableware } from "../../props/AutoMovieArchetypeTableware";
 import { createFoodArchetype } from "../handheld-accessories/createFoodArchetype";
 import { AutoMovieEnginePhysics, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Kind = "plate" | "platter" | "saucer";
 
@@ -17,8 +18,8 @@ const IKEA_365: string = "IKEA 365+ side plate, plate and serving plates";
 const PLATTERS: string = "IKEA 365+ serving plate, Rosenthal Heritage Midas and Thomas Loft platters";
 const SONETTO: string = "Rosenthal Sonetto saucer";
 
-function ware(kind: Kind, seed: number): ReturnType<typeof createTablewareArchetype> {
-  return createTablewareArchetype({ kind }, seed);
+function ware(kind: Kind, seed: number): Extract<ReturnType<typeof createTablewareArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] {
+  return requireArchetypeFixture(createTablewareArchetype({ kind }, seed));
 }
 
 describe("createTablewareArchetype", (): void => {
@@ -82,16 +83,16 @@ describe("createTablewareArchetype stacking", (): void => {
   }
 
   test("stacks five pieces of each kind on one another's top without entering or floating", (): void => {
-    for (const kind of AutoMovieArchetypeTableware.KINDS) assertStack(kind, [0, 1, 2, 3, 4].map((seed) => createTablewareArchetype({ kind }, seed)));
+    for (const kind of AutoMovieArchetypeTableware.KINDS) assertStack(kind, [0, 1, 2, 3, 4].map((seed) => requireArchetypeFixture(createTablewareArchetype({ kind }, seed))));
   });
 
   test("rests each food on a platter's top", (): void => {
-    for (const kind of AutoMovieArchetypeFood.KINDS) assertStack(`${kind} on a platter`, [createTablewareArchetype({ kind: "platter" }, 5), createFoodArchetype({ kind }, 5)]);
+    for (const kind of AutoMovieArchetypeFood.KINDS) assertStack(`${kind} on a platter`, [requireArchetypeFixture(createTablewareArchetype({ kind: "platter" }, 5)), requireArchetypeFixture(createFoodArchetype({ kind }, 5))]);
   });
 
   test("sees a plate set a millimetre below the top it should stand on enter the plate beneath", (): void => {
-    const lower = createTablewareArchetype({ kind: "plate" }, 6);
+    const lower = requireArchetypeFixture(createTablewareArchetype({ kind: "plate" }, 6));
     const sunk: IAutoMovieVector3 = AutoMovieEngineVector3.add(lower.affordance("top").frame.translation, { x: 0, y: -0.001, z: 0 });
-    assert.ok(apart(lower, { x: 0, y: 0, z: 0 }, createTablewareArchetype({ kind: "plate" }, 7), sunk) < -OVERLAP);
+    assert.ok(apart(lower, { x: 0, y: 0, z: 0 }, requireArchetypeFixture(createTablewareArchetype({ kind: "plate" }, 7)), sunk) < -OVERLAP);
   });
 });

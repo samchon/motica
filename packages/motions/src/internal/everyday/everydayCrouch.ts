@@ -1,21 +1,27 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanCrouch,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
+import { AutoMovieMotionHumanBalance } from "../../authoring/AutoMovieMotionHumanBalance";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanBearing } from "../../authoring/AutoMovieMotionHumanBearing";
 import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { declared as humanPhysicsDeclared } from "../law/human-physics/declared";
+import { fromClock as humanPhysicsFromClock } from "../law/human-physics/fromClock";
 import { CROUCH_DESCENT } from "./CROUCH_DESCENT";
 import { CROUCH_INCLINE } from "./CROUCH_INCLINE";
 import { CROUCH_KNEE } from "./CROUCH_KNEE";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Crouch or squat in place: the hips sink over the planted feet to the knee
@@ -24,39 +30,54 @@ import { CROUCH_KNEE } from "./CROUCH_KNEE";
  */
 export function everydayCrouch(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCrouch.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const depth: IAutoMovieMotionHumanCrouch.Depth =
     context.params.depth ?? "partial";
+  const hold: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("hold", context.params.hold ?? 1, {
+    kind: "range", minimum: 0, maximum: null, unit: "s",
+  });
+  if (!hold.success) return hold;
   const down: IAutoMovieMotionHumanPhases.Length = {
     type: "scaled",
     duration: CROUCH_DESCENT[depth],
     by: "hipHeight",
     reference: 0.53 * 1.753,
   };
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "descend" | "lowest" | "ascend" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
-    ...(context.params.manner === undefined
-      ? {}
-      : { manner: context.params.manner }),
-    phases: [
-      { name: "descend", length: down },
-      {
-        name: "lowest",
-        length: AutoMovieMotionHumanRefusal.Bound.least(
-          "hold",
-          context.params.hold ?? 1,
-          0,
-          "s",
-        ),
-        still: true,
-      },
-      { name: "ascend", length: down },
-    ],
-  });
-  const base: IAutoMovieMotionHumanPreparedPart =
-    AutoMovieMotionHumanBase.stand(context, { phases });
-  const crouched: IAutoMovieMotionHumanPreparedPart =
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"descend" | "lowest" | "ascend">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
+      ...(context.params.manner === undefined
+        ? {}
+        : { manner: context.params.manner }),
+      phases: [
+        { name: "descend", length: down },
+        {
+          name: "lowest",
+          length: hold.value,
+          still: true,
+        },
+        { name: "ascend", length: down },
+      ],
+    });
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.stand> =
+    withContactWarnings(AutoMovieMotionHumanBase.stand(context, { phases }), clock);
+  if (!base.success) return base;
+  const balance: IAutoMovieMotionHumanBalance = {
+    by: "trunk",
+    from: { event: "lowest" },
+    to: { event: "ascend" },
+  };
+  const balanceWindow: IAutoMovieMotionHumanBalance.Window =
+    humanPhysicsFromClock(
+      context.params,
+      { balance },
+      context.offset,
+      phases,
+      context.time,
+      context.notice,
+    );
+  const crouch: ReturnType<typeof AutoMovieMotionHumanTrunk.crouch<string>> =
     AutoMovieMotionHumanTrunk.crouch(context, {
       phases,
       start: "descend",
@@ -70,9 +91,26 @@ export function everydayCrouch(
       },
       pitch: CROUCH_INCLINE[depth],
     });
+  if (!crouch.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [crouch] });
+  const kept: ReturnType<typeof AutoMovieMotionHumanBalance.keep<string>> = AutoMovieMotionHumanBalance.keep(
+    AutoMovieMotionHumanAuthoring.over(context, [base.value, crouch.value]),
+    { window: balanceWindow },
+  );
+  if (!kept.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, { phases, base, parts: [crouch, kept] });
   const lowered: IAutoMovieMotionHumanActionContext =
-    AutoMovieMotionHumanAuthoring.over(context, [base, crouched]);
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+    AutoMovieMotionHumanAuthoring.over(context, [base.value, crouch.value, kept.value]);
+  const palms: ReturnType<typeof AutoMovieMotionHumanBearing.bear<string>>[] = (["left", "right"] as const).map((side: "left" | "right"): ReturnType<typeof AutoMovieMotionHumanBearing.bear<string>> =>
+    AutoMovieMotionHumanBearing.bear(lowered, {
+      phases,
+      effector: { type: "hand", side, surface: "palm" },
+      target: { type: "place", name: "aboveKnee", side },
+      start: "lowest",
+      end: "ascend",
+    }),
+  );
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // A crouch stands up at any time, and kneels or handles a low thing
     // from its lowest pose.
     interrupts: {
@@ -121,30 +159,11 @@ export function everydayCrouch(
     yields: ["head", "leftHand", "rightHand", "leftArm", "rightArm"],
     // The trunk's inclination peaks near the deepest posture (Kasahara et
     // al. 2024), so a balance turns the trunk while the low pose holds.
-    balance: {
-      by: "trunk",
-      from: { event: "lowest" },
-      to: { event: "ascend" },
-    },
+    balance,
+    ...humanPhysicsDeclared(context.params, balanceWindow),
     phases,
     base,
     decisive: "lowest",
-    parts: [
-      crouched,
-      AutoMovieMotionHumanBearing.bear(lowered, {
-        phases,
-        effector: { type: "hand", side: "left", surface: "palm" },
-        target: { type: "place", name: "aboveKnee", side: "left" },
-        start: "lowest",
-        end: "ascend",
-      }),
-      AutoMovieMotionHumanBearing.bear(lowered, {
-        phases,
-        effector: { type: "hand", side: "right", surface: "palm" },
-        target: { type: "place", name: "aboveKnee", side: "right" },
-        start: "lowest",
-        end: "ascend",
-      }),
-    ],
+    parts: [crouch, kept, ...palms],
   });
 }

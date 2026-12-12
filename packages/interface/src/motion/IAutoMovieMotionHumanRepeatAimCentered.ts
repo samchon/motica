@@ -10,7 +10,12 @@ export interface IAutoMovieMotionHumanRepeatAimCentered extends Pick<
   mode: "centered";
   /** The target at the centre of the sweep. */
   target: IAutoMovieMotionFrameTarget;
-  /** Full yaw about world up through the wrist, in (0, 180) degrees. */
+  /**
+   * Full yaw about world up through the wrist, in (0, 180) degrees.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 180
+   */
   span: number;
   /**
    * Allow skill and seed to shorten the sweep and redistribute cycle times

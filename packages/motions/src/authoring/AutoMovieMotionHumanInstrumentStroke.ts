@@ -40,7 +40,12 @@ export namespace AutoMovieMotionHumanInstrumentStroke {
     /** The holding hand, inferred from custody when absent. */
     hand?: AutoMovieHumanSide;
 
-    /** Positive whole number of bars. Defaults to two. */
+    /**
+     * Positive whole number of bars. Defaults to two.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     bars?: number;
 
     /** Beats per minute when unlocked. Defaults to 120. */
@@ -74,14 +79,14 @@ export namespace AutoMovieMotionHumanInstrumentStroke {
    * one beat. A cue track must leave a positive opening, and its last
    * interval times recovery. Figure size and rebound are provisional.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a missing or shared grip, a
+   * @returns The figure or its usable portion with findings for a missing or shared grip, a
    *   missing tip, invalid bars or beats, or a nonpositive opening.
    * @see https://github.com/cuthbertLab/music21/blob/40e95ae567fe8b8e35317447dc74d5cdbb2fb83d/music21/tempo.py#L791-L810 for quarter-note timing.
    */
   export function beatFigure(
     context: IAutoMovieMotionHumanActionContext,
     props: IBeatFigure,
-  ): IBeatFigurePlan {
+  ): ReturnType<typeof prepareHumanBeatFigure> {
     return prepareHumanBeatFigure(context, props);
   }
 
@@ -129,14 +134,14 @@ export namespace AutoMovieMotionHumanInstrumentStroke {
    * prepared path slides between those keys before lifting clear along +Y.
    * Compose the returned geometry with a reach and `Trace.along`.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For missing sites or nonpositive
+   * @returns The course, or findings for missing sites or nonpositive
    *   lengths, a share outside its material span, or unusable travel or clearance.
    * @see https://doi.org/10.3813/AAA.918314
    */
   export function bowHair(
     context: IAutoMovieMotionHumanActionContext,
     props: IBowHair,
-  ): IBowHairPlan {
+  ): ReturnType<typeof prepareHumanBowHair> {
     return prepareHumanBowHair(context, props);
   }
 
@@ -180,14 +185,15 @@ export namespace AutoMovieMotionHumanInstrumentStroke {
    * `recover`. Each paired leg uses the same measured travel for its phase
    * length.
    *
-   * @throws {AutoMovieMotionHumanRefusal} For a missing grip or site, a
-   *   portable or nonlevel surface, nonpositive height, or an infeasible arm key.
+   * @returns The stroke or findings for a missing grip or site, a portable or
+   *   nonlevel surface, nonpositive height, or an infeasible arm key. An arm
+   *   fitting failure retains the clock for the existing grip.
    * @see https://ae.vicfirth.com/wp-content/uploads/FA-Drumset-Lessons-1-2.pdf
    */
   export function stickStroke(
     context: IAutoMovieMotionHumanActionContext,
     props: IStickStroke,
-  ): IStickStrokePlan {
+  ): ReturnType<typeof prepareHumanStickStroke> {
     return prepareHumanStickStroke(context, props);
   }
 }

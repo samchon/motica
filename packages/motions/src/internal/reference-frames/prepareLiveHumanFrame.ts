@@ -1,11 +1,11 @@
 import type {
-  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { HumanFrameDelay } from "./HumanFrameDelay";
+import type { HumanPostureAt } from "./HumanPostureAt";
 import type { IHumanLiveFrameReader } from "./IHumanLiveFrameReader";
 import type { IPreparedHumanFrameReader } from "./IPreparedHumanFrameReader";
 import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
@@ -27,13 +27,15 @@ export function prepareLiveHumanFrame(
   target: IAutoMovieMotionFrameTarget,
   delay?: HumanFrameDelay,
 ): IHumanLiveFrameReader {
-  const bind = prepareFrame(context, target, delay);
-  const read: () => IPreparedHumanFrameReader = prepareFirstHumanBinding(() =>
+  const bind: ReturnType<typeof prepareFrame> = prepareFrame(context, target, delay);
+  const read: () => IPreparedHumanFrameReader = prepareFirstHumanBinding((): IPreparedHumanFrameReader =>
     bind("live"),
   );
   return {
-    at: (before, t): IAutoMovieRigidTransform => read().at(t, before),
-    sample: (before, t): IAutoMovieMotionFrameSample =>
+    pose: (before: HumanPostureAt, t: number): IAutoMovieRigidTransform => read().pose(t, before),
+    at: (before: HumanPostureAt, t: number): ReturnType<IHumanLiveFrameReader["at"]> =>
+      read().at(t, before),
+    sample: (before: HumanPostureAt, t: number): ReturnType<IHumanLiveFrameReader["sample"]> =>
       read().sample(t, before),
   };
 }

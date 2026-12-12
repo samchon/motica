@@ -4,7 +4,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeLadle } from "../../props/AutoMovieArchetypeLadle";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { handleHandToolDraw } from "./handleHandToolDraw";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
@@ -15,19 +15,17 @@ export function createLadleArchetype(
     "id" | "length" | "gripDiameter" | "mass" | "bowl"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLadle.Affordance,
   AutoMovieArchetypeLadle.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"ladle", AutoMovieArchetypeLadle.Affordance> =
-    prepareHandToolDraw<"ladle", AutoMovieArchetypeLadle.Affordance>(
-      "ladle",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"ladle", AutoMovieArchetypeLadle.Affordance>(
+    "ladle",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
   const radius: number = d.gripDiameter / 2;
 
@@ -58,5 +56,5 @@ export function createLadleArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass, { rests: "steel" }) };
 }

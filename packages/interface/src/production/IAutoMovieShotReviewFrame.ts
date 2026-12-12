@@ -14,6 +14,10 @@ export interface IAutoMovieShotReviewFrame {
    */
   time: number;
 
-  /** Non-empty unique passes that must be captured. */
+  /**
+   * Non-empty unique passes that must be captured.
+   *
+   * @minItems 1
+   */
   passes: AutoMovieGuidePass[];
 }

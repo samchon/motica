@@ -1,5 +1,5 @@
 import { AutoMovieArchetypeMarks } from "@automovie/archetypes";
-import type { IAutoMovieMark } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieMark, IAutoMovieResult } from "@automovie/interface";
 import {
   AutoMovieRenderInspection,
   AutoMovieRenderInspectionRequest,
@@ -311,13 +311,16 @@ export namespace GalleryStage {
       show: async (
         request: IGalleryRequest,
         reframe: boolean,
-      ): Promise<IGalleryView> => {
+      ): Promise<IAutoMovieResult<IGalleryView, IAutoMovieArchetypeError, IGalleryView | null>> => {
         // Let the page paint its busy state before the synchronous build.
         await new Promise((resolve: (value: void) => void): void => {
           setTimeout(resolve, 30);
         });
-        const made: { content: IContent; view: Omit<IGalleryView, "grid"> } =
-          archetype(request);
+        const prepared: ReturnType<typeof archetype> = archetype(request);
+        let made: IArchetypeView;
+        if (prepared.success) made = prepared.value;
+        else if (prepared.value !== null) made = prepared.value;
+        else return { ...prepared, value: null };
         clear();
         content = made.content;
         scene.add(content.object);
@@ -341,7 +344,7 @@ export namespace GalleryStage {
             tags.set(anchor.id, tag);
           }
         }
-        return { ...made.view, grid: gridCell };
+        return { ...prepared, value: { ...made.view, grid: gridCell } };
       },
       orbit,
       view: (name: IGalleryAdapter.View): void => {
@@ -363,12 +366,19 @@ export namespace GalleryStage {
     };
   }
 
-  /** An archetype's model with its affordance marks. */
-  function archetype(request: IGalleryRequest): {
+  /** A drawn model and its display listing. */
+  interface IArchetypeView {
     content: IContent;
     view: Omit<IGalleryView, "grid">;
-  } {
-    const built: GalleryArchetype.IBuilt = GalleryArchetype.build(request);
+  }
+
+  /** Build an archetype and its affordance marks. */
+  function archetype(request: IGalleryRequest): IAutoMovieResult<IArchetypeView, IAutoMovieArchetypeError, IArchetypeView | null> {
+    const prepared: ReturnType<typeof GalleryArchetype.build> = GalleryArchetype.build(request);
+    let built: GalleryArchetype.IBuilt;
+    if (prepared.success) built = prepared.value;
+    else if (prepared.value !== null) built = prepared.value;
+    else return { ...prepared, value: null };
     const model: IAutoMovieRenderModelObject =
       AutoMovieRenderSceneLayout.buildModel(built.archetype);
     model.object.name = "subject";
@@ -382,7 +392,7 @@ export namespace GalleryStage {
         0.2 * box.getSize(new THREE.Vector3()).length(),
       ),
     );
-    return {
+    const value: IArchetypeView = {
       content: {
         object: model.object,
         marks: AutoMovieArchetypeMarks.of(
@@ -405,5 +415,6 @@ export namespace GalleryStage {
       },
       view: built.view,
     };
+    return { ...prepared, value };
   }
 }

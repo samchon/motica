@@ -23,8 +23,7 @@ export interface IBuildPolygonShotActorInput {
    */
   poseAt: (seconds: number) => Pick<IAutoMovieHumanSkeleton.IOutput, "posed">;
   /**
-   * Deterministic, synchronous actor rigid frame at shot-local time in
-   * scene-world axes. Detach sampling can read the same time again.
+   * Deterministic actor rigid frame at shot-local time in scene-world axes.
    */
   actorFrameAt?: (seconds: number) => IAutoMovieRigidTransform;
   /**

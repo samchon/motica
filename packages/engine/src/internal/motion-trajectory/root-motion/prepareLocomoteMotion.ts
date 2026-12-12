@@ -6,9 +6,14 @@ import type {
 
 import { AutoMovieEngineQuaternion } from "../../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../../math/AutoMovieEngineVector3";
+import { refuseTrajectory } from "../../motion-path/timing/refuseTrajectory";
 import { MOTION_ROOT_WORLD_UP } from "./MOTION_ROOT_WORLD_UP";
 import { prepareTravelMotion } from "./prepareTravelMotion";
 import { scaleMotionClipTime } from "./scaleMotionClipTime";
+
+const POSITIVE_RANGE = {
+  kind: "range", minimum: 0, maximum: null, open: "minimum",
+} as const;
 
 /** Choose whole gait cycles and land at the requested travel distance. */
 export function prepareLocomoteMotion(
@@ -18,14 +23,28 @@ export function prepareLocomoteMotion(
   speed: number,
   direction: IAutoMovieVector3,
   faceTravel: boolean = false,
-): IAutoMovieMotion {
-  if (distance <= 0) throw new Error("locomote distance must be positive");
-  if (speed <= 0) throw new Error("locomote speed must be positive");
+): ReturnType<typeof prepareTravelMotion> {
+  if (distance <= 0)
+    return refuseTrajectory(
+      "distance", distance, "Locomotion distance must be positive.",
+      "Request a positive distance in metres.", { ...POSITIVE_RANGE, unit: "m" },
+    );
+  if (speed <= 0)
+    return refuseTrajectory(
+      "speed", speed, "Locomotion speed must be positive.",
+      "Request a positive speed in metres per second.", { ...POSITIVE_RANGE, unit: "m/s" },
+    );
   if (gait.duration <= 0)
-    throw new Error("locomote gait duration must be positive");
+    return refuseTrajectory(
+      "gait.duration", gait.duration, "Locomotion gait duration must be positive.",
+      "Use a gait clip with a positive duration.", { ...POSITIVE_RANGE, unit: "s" },
+    );
   const directionLength: number = AutoMovieEngineVector3.length(direction);
   if (directionLength === 0)
-    throw new Error("locomote direction must be non-zero");
+    return refuseTrajectory(
+      "direction", direction, "Locomotion direction must be nonzero.",
+      "Supply a travel vector with at least one nonzero component.",
+    );
 
   const quantized: number = distance / (speed * gait.duration);
   const cycles: number = Math.max(1, Math.round(quantized));

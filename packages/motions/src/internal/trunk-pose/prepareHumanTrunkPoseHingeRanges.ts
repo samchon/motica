@@ -1,12 +1,13 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanTrunkPoseAxis } from "./IHumanTrunkPoseAxis";
 import type { IHumanTrunkPoseWrist } from "./IHumanTrunkPoseWrist";
 import type { IInterval } from "./IInterval";
@@ -17,6 +18,7 @@ import { nearestTurn } from "./nearestTurn";
 import { prepareHumanTrunkPoseAxis } from "./prepareHumanTrunkPoseAxis";
 import { prepareHumanTrunkPoseHingeRoom } from "./prepareHumanTrunkPoseHingeRoom";
 import { prepareHumanTrunkPoseShoulder } from "./prepareHumanTrunkPoseShoulder";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * All shared hinge intervals, in degrees, with absent wrists leaving the
@@ -30,7 +32,10 @@ export function prepareHumanTrunkPoseHingeRanges(
   extension: number = 0,
 ): (
   posture: IAutoMovieMotionHumanPosture,
-) => (wrists: readonly (IHumanTrunkPoseWrist | undefined)[]) => readonly IInterval[] {
+) => (
+  wrists: readonly (IHumanTrunkPoseWrist | undefined)[],
+  filmTime?: number,
+) => IAutoMovieResult<readonly IInterval[], IAutoMovieMotionError, null> {
   const axisOf: (posture: IAutoMovieMotionHumanPosture) => IHumanTrunkPoseAxis =
     prepareHumanTrunkPoseAxis(body);
   const roomOf: (posture: IAutoMovieMotionHumanPosture) => number =
@@ -42,10 +47,10 @@ export function prepareHumanTrunkPoseHingeRanges(
   const length: number = body.measure.upperArm + body.measure.forearm;
   return (
     posture: IAutoMovieMotionHumanPosture,
-  ): ((wrists: readonly (IHumanTrunkPoseWrist | undefined)[]) => readonly IInterval[]) => {
+  ): ReturnType<ReturnType<typeof prepareHumanTrunkPoseHingeRanges>> => {
     const hip: IHumanTrunkPoseAxis = axisOf(posture);
     const range: number = (Math.PI / 180) * roomOf(posture);
-    return (wrists: readonly (IHumanTrunkPoseWrist | undefined)[]): readonly IInterval[] => {
+    return (wrists: readonly (IHumanTrunkPoseWrist | undefined)[], filmTime?: number): IAutoMovieResult<readonly IInterval[], IAutoMovieMotionError, null> => {
       let admitted: readonly IInterval[] = [
         [(-extension * Math.PI) / 180, range],
       ];
@@ -115,7 +120,7 @@ export function prepareHumanTrunkPoseHingeRanges(
             (bounds: IInterval): number =>
               feasibleOffset(hip, { along, across }, w, arm, bounds, OFFSET_RADIANS),
           ));
-          throw new AutoMovieMotionHumanRefusal({
+          return refuseHumanMotion({
             kind: "reach",
             axis: field(i),
             value: 0,
@@ -127,13 +132,16 @@ export function prepareHumanTrunkPoseHingeRanges(
             },
             reason: `${subject}: no hinge at the hips within their range brings the ${w.from === undefined ? `${w.side} wrist within the arm` : "body surface onto the goal"}; it stays ${(gap - arm).toFixed(3)} m beyond the ${arm.toFixed(3)} m it may use, and the goal reaches only up to ${offset.toFixed(3)} m along its approach`,
             fix: "move the goal by the feasible offset along its approach, or step or kneel closer first",
-          });
+          }, filmTime, w.point);
         }
         admitted = shared;
       }
-      return admitted.map(([low, high]: IInterval): IInterval =>
-        [(low * 180) / Math.PI, (high * 180) / Math.PI],
-      );
+      return {
+        success: true,
+        value: admitted.map(([low, high]: IInterval): IInterval =>
+          [(low * 180) / Math.PI, (high * 180) / Math.PI],
+        ),
+      };
     };
   };
 }

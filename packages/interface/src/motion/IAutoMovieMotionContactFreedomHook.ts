@@ -28,6 +28,9 @@ export interface IAutoMovieMotionContactFreedomHook {
    * from the site's, at least 0 and below 90: the angle at which the bar
    * still lies across the middle phalanges of the index and little
    * fingers. Cite the source of the value where it is declared.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 90
    */
   diagonal: number;
 }

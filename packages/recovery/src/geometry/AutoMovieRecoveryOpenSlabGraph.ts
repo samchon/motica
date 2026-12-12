@@ -16,9 +16,7 @@ export namespace AutoMovieRecoveryOpenSlabGraph {
    */
   export function prepare(
     source: IAutoMovieRecoveryOpenSlabGraph.ISource,
-  ): (
-    input: IAutoMovieRecoveryOpenSlabGraph.IQuery,
-  ) => IAutoMovieRecoveryOpenSlabGraph.IResult {
+  ): ReturnType<typeof prepareRecoveryOpenSlabGraph> {
     return prepareRecoveryOpenSlabGraph(source);
   }
 }

@@ -25,12 +25,11 @@ export namespace AutoMovieArchetypeDragged {
    *
    * @param params The kind, any dimension the author fixes, and the load's
    *   mass.
-   * @returns The load at rest.
-   * @throws {AutoMovieArchetypeRefusal} For a nonpositive dimension or mass.
+   * @returns The load at rest or findings for its kind, dimensions and mass.
    */
   export function create(
     params: AutoMovieArchetypeDragged.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDragged.Affordance,
     AutoMovieArchetypeDragged.Dimension
   > {

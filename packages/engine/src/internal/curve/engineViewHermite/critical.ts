@@ -1,6 +1,6 @@
 import type { IAutoMovieViewHermite } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../../geometry/AutoMovieEngineConstruction";
+import { rootsViewPolynomial } from "../../exact-polynomials/rootsViewPolynomial";
 
 /** Isolated zero-slope parameters strictly inside each source span. */
 export function critical(curve: IAutoMovieViewHermite.ICurve): number[] {
@@ -9,7 +9,7 @@ export function critical(curve: IAutoMovieViewHermite.ICurve): number[] {
       const scale: number = Math.max(...c.map(Math.abs));
       return scale === 0
         ? []
-        : AutoMovieEngineConstruction.rootsViewPolynomial(
+        : rootsViewPolynomial(
             c.map((v: number, j: number): number => (j + 1) * (v / scale)),
           ).map(
             (t: number): number =>

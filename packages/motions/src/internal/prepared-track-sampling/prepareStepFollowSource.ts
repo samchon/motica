@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -12,11 +13,11 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { motionHumanChannel } from "../action-channels/motionHumanChannel";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
@@ -26,8 +27,11 @@ import { admitStepGround } from "../prepared-tracks/prepare-step-footwork/admitS
 import type { IFollowSource } from "../secondary-follow/IFollowSource";
 import type { IFollowWindow } from "../secondary-follow/IFollowWindow";
 import type { IPreparedStepFollow } from "../secondary-follow/IPreparedStepFollow";
+import { WALK_FOOT_EVENT } from "../walk-step-schedule/WALK_FOOT_EVENT";
 import { prepareReadPreparedRotation } from "./prepareReadPreparedRotation";
 import { prepareReadPreparedVector } from "./prepareReadPreparedVector";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Certify source tracks without depending on how the source was selected. */
 export function prepareStepFollowSource(
@@ -36,7 +40,7 @@ export function prepareStepFollowSource(
   placed: IFollowSource,
   subject: string,
   body: () => IAutoMovieMotionHumanBody,
-): IPreparedStepFollow {
+): IAutoMovieResult<IPreparedStepFollow, IAutoMovieMotionError, null> {
   const { anchor } = props;
   const filmStart: number = context.offset + props.start;
   const filmEnd: number = props.end === undefined
@@ -44,16 +48,20 @@ export function prepareStepFollowSource(
     : context.offset + props.end;
   const start: number = props.start + props.delay;
   const end: number = (props.end ?? filmEnd - context.offset) + props.delay;
-  AutoMovieMotionHumanRefusal.Bound.above("end", end, start, "s");
+  const span: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("end", end, {
+    kind: "range", minimum: start, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!span.success) return span;
   if (placed.subject !== subject || filmStart < placed.entryTime || filmEnd > placed.end)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "anchor",
       value: anchor,
       reason: `${anchor} places ${placed.subject} from ${placed.entryTime} to ${placed.end} film s, and ${subject} is needed from ${filmStart} to ${filmEnd} film s`,
       fix: "name the partner's earlier action that plays throughout the following window",
     });
-  admitStepGround(context);
+  const grounded: ReturnType<typeof admitStepGround> = admitStepGround(context);
+  if (!grounded.success) return grounded;
   const { motion }: IFollowSource = placed;
   const active: readonly IAutoMovieMotionHumanPreparedTrack[] =
     motion.tracks.filter(({ start, end }): boolean =>
@@ -66,8 +74,8 @@ export function prepareStepFollowSource(
       placed.offset + start * motion.end <= filmEnd &&
       placed.offset + end * motion.end > filmStart,
     );
-  function refuse(reason: string): never {
-    throw new AutoMovieMotionHumanRefusal({
+  function refuse(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return refuseHumanMotion({
       kind: "base",
       axis: "anchor",
       value: anchor,
@@ -120,10 +128,10 @@ export function prepareStepFollowSource(
       placed.offset + contact.end * motion.end >= filmEnd,
     )))
       return refuse("the stationary root does not have two fixed foot plants for the window");
-    return { events: [], place: () => prepareHumanPart({}) };
+    return { success: true, value: { events: [], place: (): ReturnType<IPreparedStepFollow["place"]> => ({ success: true, value: prepareHumanPart({}) }) } };
   }
-  function refuseWindow(lastPlant: number): never {
-    throw new AutoMovieMotionHumanRefusal({
+  function refuseWindow(lastPlant: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "end",
       value: props.holdEnd,
@@ -132,21 +140,21 @@ export function prepareStepFollowSource(
       fix: "keep the contact through the final delayed foot plant",
     });
   }
-  if (props.source === undefined && end > props.holdEnd) refuseWindow(end);
+  if (props.source === undefined && end > props.holdEnd) return refuseWindow(end);
   if (placed.offset + root.start !== filmStart ||
       placed.offset + motion.end !== filmEnd ||
       motion.ends?.kind !== "standing" || body() !== context.body)
     return refuse("walking needs the same prepared body and the complete uncut gait");
 
   const swings: readonly IAutoMovieMotionEvent[] = motion.events
-    .filter(({ name, time }): boolean => /^(left|right)(ToeOff|HeelStrike)\d+$/.test(name) &&
+    .filter(({ name, time }): boolean => WALK_FOOT_EVENT.test(name) &&
       time >= root.start && time <= motion.end)
     .sort((a, b): number => a.time - b.time);
   if (swings.length < 4 || swings.length % 2 !== 0 || swings[0]!.time !== root.start)
     return refuse("a complete sequence of walking toe-offs and heel strikes is required");
   if (props.source !== undefined) {
     const lastPlant: number = placed.offset + swings.at(-1)!.time + props.delay - context.offset;
-    if (lastPlant > props.holdEnd) refuseWindow(lastPlant);
+    if (lastPlant > props.holdEnd) return refuseWindow(lastPlant);
   }
 
   const readRoot = prepareReadPreparedVector(root.position);
@@ -170,7 +178,7 @@ export function prepareStepFollowSource(
   for (let i: number = 0; i < swings.length; i += 2) {
     const lift: IAutoMovieMotionEvent = swings[i]!;
     const land: IAutoMovieMotionEvent = swings[i + 1]!;
-    if (!lift.name.includes("ToeOff") || lift.name.replace("ToeOff", "HeelStrike") !== land.name ||
+    if (!lift.name.includes("ToeOff") || land.name.replace(/(?:Heel|Forefoot)Strike/, "ToeOff") !== lift.name ||
         lift.time >= land.time || (i > 0 && swings[i - 2]!.name.startsWith(lift.name.slice(0, lift.name.indexOf("ToeOff")))))
       return refuse("the foot events do not alternate through a complete walking step");
     const displaced: IAutoMovieVector3 = AutoMovieEngineVector3.horizontal(
@@ -246,16 +254,17 @@ export function prepareStepFollowSource(
       return refuse(`the ${side} foot does not enter on the corresponding footprint`);
     tracks.push(leg, toe);
   }
-  walkClear({
+  const clear: ReturnType<typeof walkClear> = walkClear({
     ...context,
     params: { to: AutoMovieEngineVector3.add(last, shift) },
   });
+  if (!clear.success) return clear;
 
   const rootStart: number = root.start;
-  return { events: swings, place };
+  return { success: true, value: { events: swings, place } };
 
-  function place(): IAutoMovieMotionHumanPreparedPart {
-    const placedPart: IAutoMovieMotionHumanPreparedPart = retimeHumanPart(
+  function place(): ReturnType<IPreparedStepFollow["place"]> {
+    const moved: ReturnType<typeof retimeHumanPart> = retimeHumanPart(
       prepareHumanPart({
         tracks,
         events: swings,
@@ -269,10 +278,12 @@ export function prepareStepFollowSource(
         targetEnd: props.actionEnd,
       },
     );
+    if (!moved.success) return moved;
+    const placedPart: IAutoMovieMotionHumanPreparedPart = moved.value;
     const delta: readonly number[] = [shift.x, shift.y, shift.z];
-    return {
+    const value: IAutoMovieMotionHumanPreparedPart = {
       ...placedPart,
-      tracks: placedPart.tracks.map((track): IAutoMovieMotionHumanPreparedTrack => {
+      tracks: placedPart.tracks.map((track: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack => {
         if (track.type !== "root" && track.type !== "limb") return { ...track, start, end: props.actionEnd };
         const powers: number = track.position.degree + 1;
         // A constant translation changes the constant coefficient of each axis.
@@ -282,17 +293,18 @@ export function prepareStepFollowSource(
           end: props.actionEnd,
           position: {
             ...track.position,
-            coefficients: track.position.coefficients.map((value, i): number =>
+            coefficients: track.position.coefficients.map((value: number, i: number): number =>
               i % powers === 0 ? value + delta[(i / powers) % 3]! : value,
             ),
           },
         };
       }),
-      contacts: placedPart.contacts.map((contact, i): IAutoMovieMotionHumanPreparedContact => ({
+      contacts: placedPart.contacts.map((contact: IAutoMovieMotionHumanPreparedContact, i: number): IAutoMovieMotionHumanPreparedContact => ({
         ...contact,
         start: Math.max(start / props.actionEnd, contact.start),
         end: feet[i]!.end === 1 ? 1 : contact.end,
       })),
     };
+    return { ...moved, value };
   }
 }

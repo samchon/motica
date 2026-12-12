@@ -36,6 +36,8 @@ export namespace IAutoMovieStationHermiteLoop {
      * Positive finite period in millimetres, including the closing chord;
      * consistent increasing knot parameters are caller premises, not separately
      * admitted by profileCurve.
+     *
+     * @exclusiveMinimum 0
      */
     length: number;
   }

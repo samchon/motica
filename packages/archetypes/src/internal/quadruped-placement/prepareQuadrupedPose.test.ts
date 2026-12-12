@@ -8,9 +8,10 @@ import { readQuadrupedJoints } from "../quadruped-anatomy/readQuadrupedJoints";
 import { QuadrupedRecord } from "./QuadrupedRecord";
 import { ofQuadrupedCarriage } from "./ofQuadrupedCarriage";
 import { prepareQuadrupedPose } from "./prepareQuadrupedPose";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("prepareQuadrupedPose", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
   const carriage = ofQuadrupedCarriage(horse, QuadrupedRecord(horse).species);
   const pose = prepareQuadrupedPose(horse, carriage.parts, carriage.contacts);
   const limbs = readQuadrupedJoints(horse).limbs;

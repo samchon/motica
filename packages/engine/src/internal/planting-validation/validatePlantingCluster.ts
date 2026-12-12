@@ -1,6 +1,6 @@
 import type {
   IAutoMovieValidatePlantingCluster,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -17,7 +17,7 @@ import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/Aut
  */
 export function validatePlantingCluster(
   props: IAutoMovieValidatePlantingCluster.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const { cluster }: typeof props = props;
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   const root: string = "$input";

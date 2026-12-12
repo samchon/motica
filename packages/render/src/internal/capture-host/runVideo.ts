@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCaptureCell,
   IAutoMovieCaptureCompleteRecord,
   IAutoMovieCaptureDrawing,
@@ -7,6 +8,9 @@ import type {
   IAutoMovieCapturePlanRequest,
   IAutoMovieCaptureSubject,
   IAutoMovieCaptureVideoSource,
+  IAutoMovieConstraintError,
+  IAutoMovieInspectionViewError,
+  IAutoMovieResult,
   IAutoMovieRunVideoCaptureProps,
 } from "@automovie/interface";
 
@@ -22,6 +26,7 @@ import { VIDEO_SCENE_CUT_REPORT } from "./VIDEO_SCENE_CUT_REPORT";
 import { VIDEO_STILL_BACKEND } from "./VIDEO_STILL_BACKEND";
 import { planCaptureVideoFrames } from "./planCaptureVideoFrames";
 import { planRenderCapture } from "./planRenderCapture";
+import { refuseCaptureAdmission } from "./refuseCaptureAdmission";
 import { run } from "./run";
 
 /**
@@ -57,21 +62,32 @@ import { run } from "./run";
  */
 export async function runVideo(
   props: IAutoMovieRunVideoCaptureProps,
-): Promise<IAutoMovieCaptureCompleteRecord> {
+): Promise<IAutoMovieResult<
+  IAutoMovieCaptureCompleteRecord,
+  IAutoMovieCaptureAdmissionError | IAutoMovieConstraintError | IAutoMovieInspectionViewError,
+  IAutoMovieCaptureCompleteRecord | null
+>> {
   // 1. What a file cannot give is refused before the folder is touched.
   const { request } = props;
   if (request.cue !== undefined)
-    throw new Error(
+    return refuseCaptureAdmission(
+      "source", "$input.request.cue", request.cue,
+      "Frame numbers or times on the encoded source clock.",
       "A video file has no played source cues. Capture its frames by number or time.",
+      "Select the file's frames or seconds instead of a played cue.",
     );
-  if (
-    request.views.join(";") !== "film" ||
-    request.passes.length !== 1 ||
-    request.sweep !== null ||
-    formatInspectionRequest(request.inspection).length !== 0
-  )
-    throw new Error(
+  const drawingRequest: "views" | "passes" | "sweep" | "inspection" | undefined =
+    request.views.join(";") !== "film" ? "views"
+      : request.passes.length !== 1 || request.passes[0] !== "beauty" ? "passes"
+      : request.sweep !== null ? "sweep"
+      : formatInspectionRequest(request.inspection).length !== 0 ? "inspection"
+      : undefined;
+  if (drawingRequest !== undefined)
+    return refuseCaptureAdmission(
+      "source", `$input.request.${drawingRequest}`, request[drawingRequest],
+      "The file's already drawn film view without extra drawing options.",
       "A video file's capture takes no views, passes, sweep or inspection: its pixels are drawn already",
+      "Use the file's film view with the default beauty pass and omit drawing options.",
     );
   const subject: IAutoMovieCaptureSubject = {
     ...props.subject,
@@ -83,22 +99,27 @@ export async function runVideo(
     ...request,
     views: [VIDEO_FILE_VIEW],
   };
-  function plan(cuts: readonly number[]): IAutoMovieCapturePlan {
-    const planned: IAutoMovieCapturePlan = planRenderCapture({
+  function plan(cuts: readonly number[]): ReturnType<typeof planRenderCapture> {
+    const planned: ReturnType<typeof planRenderCapture> = planRenderCapture({
       request: fileRequest,
       subject,
       cuts,
     });
-    const between: IAutoMovieCaptureCell | undefined = planned.cells.find(
+    if (!planned.success) return planned;
+    const between: IAutoMovieCaptureCell | undefined = planned.value.cells.find(
       (cell: IAutoMovieCaptureCell): boolean => cell.time.frame === null,
     );
     if (between !== undefined)
-      throw new Error(
+      return refuseCaptureAdmission(
+        "clock", "$input.request.sampling.seconds", between.time.seconds,
+        "A time on the native frame grid.",
         `Second ${between.time.seconds} falls between the frames of ${props.file}`,
+        "Choose a native frame or an even sampling of the file.",
       );
     return planned;
   }
-  plan([]);
+  const initial: ReturnType<typeof planRenderCapture> = plan([]);
+  if (!initial.success) return initial;
 
   // 2. Detect the cuts.
   const opened: ICaptureFolder = await openCaptureFolder({
@@ -125,11 +146,13 @@ export async function runVideo(
   await folder.remove(VIDEO_SCENE_CUT_REPORT);
 
   // 3. Plan with the cuts, keeping only those within the file's stated duration.
-  const planned: IAutoMovieCapturePlan = plan(
-    cuts
-      .map((cut: { seconds: number; score: number }): number => cut.seconds)
-      .filter((seconds: number): boolean => seconds <= subject.durationSeconds),
-  );
+  const times: number[] = cuts
+    .map((cut: { seconds: number; score: number }): number => cut.seconds)
+    .filter((seconds: number): boolean => seconds <= subject.durationSeconds);
+  const replanned: ReturnType<typeof planRenderCapture> =
+    times.length === 0 ? initial : plan(times);
+  if (!replanned.success) return replanned;
+  const planned: IAutoMovieCapturePlan = replanned.value;
 
   // 4. Extract the planned frames, then capture them as cells.
   const extracted: Map<number, string> = new Map(
@@ -154,7 +177,7 @@ export async function runVideo(
   let presentation: IAutoMovieCaptureVideoSource.IPresentation | undefined;
   if (props.extract === undefined) await props.run(extraction);
   else presentation = await props.extract(extraction, selectedFrames);
-  return run({
+  const captured: Awaited<ReturnType<typeof run>> = await run({
     plan: planned,
     folder,
     revision: props.revision,
@@ -186,4 +209,6 @@ export async function runVideo(
       };
     },
   });
+  const warnings = [...(replanned.warnings ?? []), ...(captured.warnings ?? [])];
+  return { ...captured, ...(warnings.length === 0 ? {} : { warnings }) };
 }

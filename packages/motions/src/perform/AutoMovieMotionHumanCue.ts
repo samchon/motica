@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanCue,
+  IAutoMovieResult,
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
@@ -31,14 +33,11 @@ export namespace AutoMovieMotionHumanCue {
    *
    * @param wave The sections' film seconds or their distances, origin second
    *   and speed.
-   * @returns A cue track ready for `AutoMovieMotionHumanPerformance` or the
-   *   schedule resolver.
-   * @throws {Error} If the list is empty, values are outside the documented
-   *   ranges, or computed seconds fail to advance at distinct distances.
+   * On a refusal, retain the placed sections preceding the invalid section.
    */
   export function sectionWave(
     wave: IAutoMovieMotionHumanCue.ISectionWave,
-  ): IAutoMovieScheduleCue[] {
+  ): IAutoMovieResult<IAutoMovieScheduleCue[], IAutoMovieMotionError, IAutoMovieScheduleCue[] | null> {
     return createHumanSectionWaveCues(wave);
   }
 
@@ -51,14 +50,11 @@ export namespace AutoMovieMotionHumanCue {
    * seconds are the screenplay's.
    *
    * @param orders The commands, in the order given.
-   * @returns The track.
-   * @throws {Error} When a caution is not positive, a preparatory word falls
-   *   before the film, or one falls at or before an earlier command's word of
-   *   execution, naming both words.
+   * A refused caution leaves only the preceding commands on the track.
    */
   export function orders(
     orders: readonly IAutoMovieMotionHumanCue.IOrder[],
-  ): IAutoMovieScheduleCue[] {
+  ): IAutoMovieResult<IAutoMovieScheduleCue[], IAutoMovieMotionError, IAutoMovieScheduleCue[] | null> {
     return createHumanOrderCues(orders);
   }
 
@@ -89,13 +85,11 @@ export namespace AutoMovieMotionHumanCue {
    * second bar's first beat as `{ event: "downbeat", index: 1 }`.
    *
    * @param beats The tempo, the first beat, the count and the meter.
-   * @returns The track.
-   * @throws {Error} When the tempo, count or meter is not positive, or the
-   *   number of cues exceeds array capacity.
+   * Refuse a nonpositive tempo, count or meter, or a track too large to store.
    */
   export function beats(
     beats: IAutoMovieMotionHumanCue.IBeats,
-  ): IAutoMovieScheduleCue[] {
+  ): IAutoMovieResult<IAutoMovieScheduleCue[], IAutoMovieMotionError, null> {
     return createHumanBeatCues(beats);
   }
 
@@ -106,13 +100,11 @@ export namespace AutoMovieMotionHumanCue {
    * event: "lineEnd", index: 0 }` the end of the first line.
    *
    * @param lines The lines, in the order spoken.
-   * @returns The track.
-   * @throws {Error} When a line ends before it starts, or an accent or a phrase
-   *   end lies outside its line.
+   * A reversed line or a cue outside its line leaves only earlier complete lines.
    */
   export function dialogue(
     lines: readonly IAutoMovieMotionHumanCue.ILine[],
-  ): IAutoMovieScheduleCue[] {
+  ): IAutoMovieResult<IAutoMovieScheduleCue[], IAutoMovieMotionError, IAutoMovieScheduleCue[] | null> {
     return createHumanDialogueCues(lines);
   }
 }

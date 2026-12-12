@@ -1,12 +1,14 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMoviePolylineFit,
-  IAutoMovieRecoveryChartLeafFit,
   IAutoMovieRecoveryChartMap,
   IAutoMovieRecoveryChartSurface,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { parameterizeRecoveryChart } from "../chart-topology/parameterizeRecoveryChart";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { fitRecoveryBezierPolyline } from "../polyline-fitting/fitRecoveryBezierPolyline";
 import { fitRecoveryChartLeaf } from "./fitRecoveryChartLeaf";
 
@@ -19,7 +21,15 @@ import { fitRecoveryChartLeaf } from "./fitRecoveryChartLeaf";
  */
 export function fitRecoveryChartSurface(
   input: IAutoMovieRecoveryChartSurface.IFitInput,
-): IAutoMovieRecoveryChartSurface.IFitResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartSurface.IFitResult, IAutoMovieRecoveryError, IAutoMovieRecoveryChartSurface.IFitResult | null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A four-sided chart with complete boundary registration and representable fit budgets.",
+      reason,
+      "Correct the named boundary registration or fit policy.",
+    );
+  }
   const curves: IAutoMoviePolylineFit[] = [],
     registrations: number[][] = [],
     partitions: number[][] = [];
@@ -32,10 +42,11 @@ export function fitRecoveryChartSurface(
         (id: number): boolean => id < 0 || id >= input.verticesMm.length,
       )
     )
-      throw new Error("Four nonempty private boundary paths are required");
+      return refuse(`$input.sides[${side}]`, ids, "Four nonempty private boundary paths are required");
     if (input.boundaries) {
       if (input.boundaries.length !== 4)
-        throw new Error(
+        return refuse(
+          "$input.boundaries", input.boundaries.length,
           "A shared authority must supply all four chart boundaries",
         );
       const boundary: NonNullable<typeof input.boundaries>[number] =
@@ -44,7 +55,8 @@ export function fitRecoveryChartSurface(
         boundary.parameters.length !== ids.length ||
         boundary.knots.length !== boundary.fit.curve.spans.length + 1
       )
-        throw new Error(
+        return refuse(
+          `$input.boundaries[${side}]`, boundary,
           "Shared boundary registration does not address every private observation",
         );
       curves.push(boundary.fit);
@@ -66,7 +78,8 @@ export function fitRecoveryChartSurface(
         );
       const denominator: number = Math.hypot(...a) * Math.hypot(...b);
       if (denominator <= 0)
-        throw new Error(
+        return refuse(
+          `$input.sides[${side}][${i}]`, { previous: ids[i - 1], current: ids[i], next: ids[i + 1] },
           "A private boundary path has a collapsed observation edge",
         );
       const cosine: number =
@@ -80,7 +93,7 @@ export function fitRecoveryChartSurface(
       )
         corners.push(i);
     }
-    const fitted: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(
+    const boundaryFit: ReturnType<typeof fitRecoveryBezierPolyline> = fitRecoveryBezierPolyline(
       {
         name: `${input.name}.boundary.${side}`,
         pointsMm: points,
@@ -99,6 +112,16 @@ export function fitRecoveryChartSurface(
         accepted.push({ span, first, last, parameters });
       },
     );
+    if (!boundaryFit.success)
+      return {
+        ...boundaryFit,
+        value: null,
+        errors: boundaryFit.errors.map((finding): IAutoMovieRecoveryError.IAdmission => ({
+          ...finding,
+          path: finding.path.replace(/^\$input\.pointsMm/, `$input.sides[${side}]`),
+        })),
+      };
+    const fitted: IAutoMoviePolylineFit = boundaryFit.value;
     const widths: readonly number[] = fitted.curve.phaseIntervals,
       total: number = widths.reduce(
         (sum: number, width: number): number => sum + width,
@@ -122,7 +145,8 @@ export function fitRecoveryChartSurface(
           i > 0 && value <= values[i - 1]!,
       )
     )
-      throw new Error(
+      return refuse(
+        `$input.sides[${side}]`, values,
         "Accepted boundary fit parameters are not a strictly ordered chart",
       );
     curves.push(fitted);
@@ -130,8 +154,8 @@ export function fitRecoveryChartSurface(
     partitions.push(knots);
   }
   const fixed: Map<number, IFitFixedEntry> = new Map();
-  input.sides.forEach((ids: readonly number[], side: number): void =>
-    ids.forEach((vertex: number, i: number): void => {
+  for (const [side, ids] of input.sides.entries())
+    for (const [i, vertex] of ids.entries()) {
       const value: number = registrations[side]![i]!,
         pair: [number, number] =
           side === 0
@@ -143,26 +167,27 @@ export function fitRecoveryChartSurface(
                 : [0, value];
       const previous: IFitPrevious | undefined = fixed.get(vertex);
       if (previous && (previous.u !== pair[0] || previous.v !== pair[1]))
-        throw new Error("Boundary paths disagree at a private chart corner");
+        return refuse(`$input.sides[${side}][${i}]`, { vertex, previous, current: pair }, "Boundary paths disagree at a private chart corner");
       fixed.set(vertex, { vertex, u: pair[0], v: pair[1] });
-    }),
-  );
-  const map: IAutoMovieRecoveryChartMap.IResult = parameterizeRecoveryChart({
+    }
+  const mapped: ReturnType<typeof parameterizeRecoveryChart> = parameterizeRecoveryChart({
     vertices: input.verticesMm.length,
     triangles: input.triangles,
     fixed: [...fixed.values()],
     tolerance: 1e-10,
     maxIterations: input.maxIterations,
   });
-  if (!map.qualified)
-    throw new Error(
-      `Unqualified private harmonic chart: ${map.diagnostics.join("; ")}`,
-    );
+  if (!mapped.success) return { ...mapped, value: null };
+  const map: IAutoMovieRecoveryChartMap.IResult = mapped.value;
   const maximumRows: number = input.maxObservationRows ?? 250_000,
     maximumRefinements: number = input.maxRefinements ?? 4;
   if (maximumRows < 49 || maximumRefinements < 0)
-    throw new Error("Area-observation and refinement budgets are required");
-  const fitted: IAutoMovieRecoveryChartLeafFit.IResult = fitRecoveryChartLeaf({
+    return refuse(
+      maximumRows < 49 ? "$input.maxObservationRows" : "$input.maxRefinements",
+      maximumRows < 49 ? maximumRows : maximumRefinements,
+      "Area-observation and refinement budgets are required",
+    );
+  const fitted: ReturnType<typeof fitRecoveryChartLeaf> = fitRecoveryChartLeaf({
     name: input.name,
     verticesMm: input.verticesMm,
     triangles: input.triangles,
@@ -176,8 +201,9 @@ export function fitRecoveryChartSurface(
     maxRefinements: maximumRefinements,
     physicalGradientLengthMm: input.physicalGradientLengthMm,
   });
-  return {
-    ...fitted,
+  if (!fitted.success && fitted.value === null) return { ...fitted, value: null };
+  const value: IAutoMovieRecoveryChartSurface.IFitResult = {
+    ...fitted.value!,
     boundary: curves,
     map,
     partition: {
@@ -190,6 +216,7 @@ export function fitRecoveryChartSurface(
     },
     continuity: "C0-only",
   };
+  return { ...fitted, value };
 }
 
 interface IFitAcceptedItem {

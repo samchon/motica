@@ -8,14 +8,14 @@ import type { IAutoMovieRenderDrawView } from "../../draw/IAutoMovieRenderDrawVi
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import type { IAutoMovieRenderViewerSubjectPose } from "../../scene/IAutoMovieRenderViewerSubjectPose";
 import type { IAutoMovieRenderViewerViewpoint } from "../../scene/IAutoMovieRenderViewerViewpoint";
-import { DEGENERATE_RADIUS } from "./DEGENERATE_RADIUS";
+import { INSPECTION_NAMED_VIEWPOINTS } from "./INSPECTION_NAMED_VIEWPOINTS";
 import type { IViewCameras } from "./IViewCameras";
 import { aimInspectionCamera } from "./aimInspectionCamera";
 import { frameViewerSubject } from "./frameViewerSubject";
+import { framingRadius } from "./framingRadius";
 import { perspectiveViewCamera } from "./perspectiveViewCamera";
 import { resolveInspectionViewRecord } from "./resolveInspectionViewRecord";
 import { upOf } from "./upOf";
-import { viewerNamedViewpoints } from "./viewerNamedViewpoints";
 
 /**
  * Resolve an inspection view to the camera that draws it and its record.
@@ -116,9 +116,8 @@ export function resolveInspectionView(
   }
 
   // A named viewpoint is fitted to the bounds.
-  const viewpoints: IAutoMovieRenderViewerViewpoint[] = viewerNamedViewpoints();
   const viewpoint: IAutoMovieRenderViewerViewpoint | undefined =
-    viewpoints.find(
+    INSPECTION_NAMED_VIEWPOINTS.find(
       (candidate: IAutoMovieRenderViewerViewpoint): boolean =>
         candidate.id === view.name,
     );
@@ -126,7 +125,7 @@ export function resolveInspectionView(
     throw new Error(
       `Inspection view "${props.text}" names no view; the names are ${[
         ...Object.keys(props.views ?? {}),
-        ...viewpoints.map(
+        ...INSPECTION_NAMED_VIEWPOINTS.map(
           (candidate: IAutoMovieRenderViewerViewpoint): string => candidate.id,
         ),
       ].join(", ")}, besides film and x,y,z:tx,ty,tz`,
@@ -169,10 +168,12 @@ export function resolveInspectionView(
     (min.y + max.y) / 2,
     (min.z + max.z) / 2,
   );
-  const radius: number = Math.max(
-    Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
-    DEGENERATE_RADIUS,
-  );
+  const halfExtent: IAutoMovieVector3 = {
+    x: (max.x - min.x) / 2,
+    y: (max.y - min.y) / 2,
+    z: (max.z - min.z) / 2,
+  };
+  const radius: number = framingRadius(halfExtent);
   const azimuth: number = THREE.MathUtils.degToRad(viewpoint.azimuthDeg);
   const elevation: number = THREE.MathUtils.degToRad(viewpoint.elevationDeg);
   const direction: THREE.Vector3 = new THREE.Vector3(
@@ -194,19 +195,17 @@ export function resolveInspectionView(
     { x: centre.x, y: centre.y, z: centre.z },
     up,
   );
-  let half: number = DEGENERATE_RADIUS;
-  const corner: THREE.Vector3 = new THREE.Vector3();
-  for (let k: number = 0; k < 8; k++) {
-    corner
-      .set(
-        (k & 1) === 0 ? min.x : max.x,
-        (k & 2) === 0 ? min.y : max.y,
-        (k & 4) === 0 ? min.z : max.z,
-      )
-      .applyMatrix4(camera.matrixWorldInverse);
-    half = Math.max(half, Math.abs(corner.y), Math.abs(corner.x) / aspect);
+  const axis: THREE.Vector3 = new THREE.Vector3();
+  function halfAlong(column: number): number {
+    axis.setFromMatrixColumn(camera.matrixWorld, column);
+    // The support distance of an axis-aligned box along this camera axis.
+    return Math.abs(axis.x) * halfExtent.x +
+      Math.abs(axis.y) * halfExtent.y + Math.abs(axis.z) * halfExtent.z;
   }
-  half *= viewpoint.distanceFactor;
+  const fit: number = Math.max(halfAlong(1), halfAlong(0) / aspect);
+  // Use a neighborhood when a point or an end-on line has no projected extent.
+  const half: number = (fit > Number.EPSILON * radius ? fit : radius) *
+    viewpoint.distanceFactor;
   camera.top = half;
   camera.bottom = -half;
   camera.right = half * aspect;

@@ -11,6 +11,9 @@ export interface IAutoMovieMeshDeformationInfluence {
   /**
    * Finite dimensionless mask in [0, 1]. A zero weight retains the original
    * position, while the gradient can still affect local normal transport.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   weight: number;
 

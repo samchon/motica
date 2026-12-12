@@ -1,17 +1,21 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { readLyingOrientation } from "./readLyingOrientation";
 import { requireFloorRiseEntry } from "./requireFloorRiseEntry";
 
-/** Select the prone route at a quarter turn from supine. */
+/** Distinguish sitting on the floor and the front and back lying routes. */
 export function readFloorRiseEntry(
   context: IAutoMovieMotionHumanActionContext,
-): IAutoMovieMotionHumanBase.RiseEntry {
-  const kind: IAutoMovieMotionHumanBase.Kind = requireFloorRiseEntry(context);
-  if (kind !== "lying") return "low";
+): IAutoMovieResult<IAutoMovieMotionHumanBase.RiseEntry, IAutoMovieMotionError, null> {
+  const entry = requireFloorRiseEntry(context);
+  if (!entry.success) return entry;
+  if (entry.value === "seated") return { success: true, value: "seated" };
+  if (entry.value !== "lying") return { success: true, value: "low" };
   const { turn } = readLyingOrientation(context.entry.posture);
-  return Math.abs(turn) < 90 ? "supine" : "prone";
+  return { success: true, value: Math.abs(turn) < 90 ? "supine" : "prone" };
 }

@@ -1,6 +1,12 @@
-import type { IAutoMovieCreateSupportSectionQuery } from "@automovie/interface";
+import type {
+  IAutoMovieCreateSupportSectionQuery,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieSupportSectionVertex,
+} from "@automovie/interface";
 
 import { overflowsBinary64 } from "../binary64/overflowsBinary64";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { determinantMatrix3 } from "../matrix/matrixDifferentials/determinantMatrix3";
 import type { ICreateSupportSectionQueryEvaluateResult } from "./ICreateSupportSectionQueryEvaluateResult";
 import type { ICreateSupportSectionQueryPair } from "./ICreateSupportSectionQueryPair";
@@ -8,7 +14,7 @@ import type { ICreateSupportSectionQueryVerticesEntry } from "./ICreateSupportSe
 
 export function createSupportSectionQuery(
   input: IAutoMovieCreateSupportSectionQuery.IInput,
-): IAutoMovieCreateSupportSectionQuery.IResult {
+): IAutoMovieCreateSupportSectionQuery.Query {
   const normals: [number, number][] = input.normals.map(
     (normal: readonly [number, number]): [number, number] => [
       normal[0],
@@ -70,20 +76,19 @@ export function createSupportSectionQuery(
     Number.MAX_VALUE,
   );
   let previous: number[] | undefined;
-  return (
-    offsets: readonly number[],
-  ): {
-    pair: [number, number];
-    tight: number[];
-    point: [number, number];
-  }[] => {
+  const query: IAutoMovieCreateSupportSectionQuery.Query = (offsets) => {
+    if (offsets.length !== normals.length)
+      return refuseGeometry("surface", "invalid-support-offsets: each plane needs one offset", {
+        path: "$input.offsets",
+        value: offsets,
+      });
     const vertices: Map<string, ICreateSupportSectionQueryVerticesEntry> =
       new Map();
     const scale: number = Math.max(...offsets.map(Math.abs));
     const coordinates: Float64Array = new Float64Array(2 * pairs.length);
     const computed: Uint8Array = new Uint8Array(pairs.length);
-    function coordinate(index: number): void {
-      if (computed[index]) return;
+    function coordinate(index: number): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | undefined {
+      if (computed[index]) return undefined;
       const pair: (typeof pairs)[number] = pairs[index];
       const a: readonly [number, number] = normals[pair.i],
         b: readonly [number, number] = normals[pair.j];
@@ -96,20 +101,26 @@ export function createSupportSectionQuery(
         overflowsBinary64(x) ||
         overflowsBinary64(z)
       )
-        throw new Error(
+        return refuseGeometry(
+          "surface",
           "overflowed-support-intersection: chart exceeds binary64 coordinates",
+          { path: "$input.offsets", value: [pair.i, pair.j] },
         );
       coordinates[2 * index] = x;
       coordinates[2 * index + 1] = z;
       computed[index] = 1;
+      return undefined;
     }
     if (finiteOffsetLimit <= 0 || scale > finiteOffsetLimit)
-      for (let index: number = 0; index < pairs.length; index++)
-        coordinate(index);
+      for (let index: number = 0; index < pairs.length; index++) {
+        const fault = coordinate(index);
+        if (fault !== undefined) return fault;
+      }
     function evaluate(
       index: number,
-    ): ICreateSupportSectionQueryEvaluateResult | undefined {
-      coordinate(index);
+    ): ICreateSupportSectionQueryEvaluateResult | IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | undefined {
+      const unavailable = coordinate(index);
+      if (unavailable !== undefined) return unavailable;
       const pair: (typeof pairs)[number] = pairs[index];
       const { i, j, determinantSquared, residualSign }: typeof pair = pair;
       const a: readonly [number, number] = normals[i],
@@ -165,12 +176,15 @@ export function createSupportSectionQuery(
             pairIndices[tight[first]][tight[second]];
           if (candidate === undefined) continue;
           if (pairs[candidate].weak)
-            throw new Error(
+            return refuseGeometry(
+              "surface",
               "weak-support-boundary: feasible plane pair is unresolved",
+              { path: "$input.minimumDirectionSine", value: [tight[first], tight[second]] },
             );
           canonical = Math.min(canonical, candidate);
         }
-      coordinate(canonical);
+      const fault = coordinate(canonical);
+      if (fault !== undefined) return fault;
       return {
         pair: [pairs[canonical].i, pairs[canonical].j],
         tight,
@@ -185,6 +199,7 @@ export function createSupportSectionQuery(
           seedFeasible = false;
           break;
         }
+        if ("success" in vertex) return vertex;
         vertices.set(vertex.tight.join(":"), vertex);
       }
     if (!seedFeasible || vertices.size < 3) {
@@ -192,10 +207,12 @@ export function createSupportSectionQuery(
       vertices.clear();
       for (let index: number = 0; index < pairs.length; index++) {
         const vertex: ReturnType<typeof evaluate> = evaluate(index);
-        if (vertex !== undefined) vertices.set(vertex.tight.join(":"), vertex);
+        if (vertex === undefined) continue;
+        if ("success" in vertex) return vertex;
+        vertices.set(vertex.tight.join(":"), vertex);
       }
     }
-    const result: ReturnType<IAutoMovieCreateSupportSectionQuery.IResult> = [
+    const result: IAutoMovieSupportSectionVertex[] = [
       ...vertices.values(),
     ].sort(
       (a: (typeof result)[number], b: (typeof result)[number]): number =>
@@ -203,8 +220,10 @@ export function createSupportSectionQuery(
         pairIndices[b.pair[0]][b.pair[1]]!,
     );
     if (result.length < 3)
-      throw new Error(
+      return refuseGeometry(
+        "surface",
         "unsupported-support-section: positive-area polygon required",
+        { path: "$input.offsets", value: result.length },
       );
     const centre: [number, number] = result.reduce(
       (
@@ -230,10 +249,13 @@ export function createSupportSectionQuery(
         (a[1] - centre[1]) * (b[0] - centre[0]);
     }
     if (area <= 0 || overflowsBinary64(area))
-      throw new Error("unsupported-support-section: unresolved signed area");
+      return refuseGeometry("surface", "unsupported-support-section: unresolved signed area", {
+        path: "$input.offsets",
+        value: area,
+      });
     // With distinct feasible corners, the same bounded cyclic edge system still
     // owns the polygon. Only a collapse or full search requires a new seed.
-    if (seedFeasible && result.length === previous!.length) return result;
+    if (seedFeasible && result.length === previous!.length) return { success: true, value: result };
     const faces: (number | undefined)[] = result.map(
       (vertex: (typeof result)[number], index: number): number | undefined =>
         vertex.tight.find((plane: number): boolean =>
@@ -269,6 +291,7 @@ export function createSupportSectionQuery(
     );
     previous =
       bounded && complete.length === seed.length ? complete : undefined;
-    return result;
+    return { success: true, value: result };
   };
+  return query;
 }

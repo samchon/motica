@@ -26,6 +26,9 @@ export interface IAutoMovieMotionHumanLasso {
   /**
    * How many turns the loop makes overhead before the throw, a whole number
    * from one.
+   *
+   * @minimum 1
+   * @multipleOf 1
    */
   swings: number;
 
@@ -54,7 +57,12 @@ export namespace IAutoMovieMotionHumanLasso {
     /** The carrier's horn contact. */
     horn: string;
 
-    /** Turns of rope round the horn, a whole number from one. */
+    /**
+     * Turns of rope round the horn, a whole number from one.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     turns: number;
   }
 }

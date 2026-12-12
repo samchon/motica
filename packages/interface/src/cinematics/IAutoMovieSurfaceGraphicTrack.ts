@@ -33,6 +33,8 @@ export interface IAutoMovieSurfaceGraphicTrack {
    * Nonempty list of keys in strictly increasing shot-local time, the first at
    * zero. A key's graphic shows from its time until the next key's time; the
    * last shows until the shot ends.
+   *
+   * @minItems 1
    */
   keys: readonly IAutoMovieSurfaceGraphicTrack.IKey[];
 }

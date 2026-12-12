@@ -25,7 +25,7 @@ export function packQuadrupedEquipmentBearing(
   side: "left" | "right",
   rail: IAutoMovieVector3,
   color: string,
-): void {
+): boolean {
   const centre: IAutoMovieVector3 = {
     x: 0,
     y: rig.back - rig.barrel.halfDepth,
@@ -35,26 +35,27 @@ export function packQuadrupedEquipmentBearing(
     rail,
     centre,
   );
-  const station: IQuadrupedEquipmentBearingStation = stationQuadrupedEquipmentBearing(
+  const station: IQuadrupedEquipmentBearingStation | null = stationQuadrupedEquipmentBearing(
     plan,
     rig.barrel,
     outward,
     pack.railRadius,
   );
+  if (station === null) return false;
   const at: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     AutoMovieEngineVector3.add(centre, station.point),
     AutoMovieEngineVector3.scale(station.normal, pack.railRadius),
   );
-  plan.rod(
+  if (!plan.rod(
     `pack-${side}-bearing`,
     pack.railRadius,
     { ...at, z: -pack.length / 2 },
     { ...at, z: pack.length / 2 },
     color,
     pack.clearance,
-  );
+  )) return false;
   for (const end of [-1, 1] as const)
-    joinQuadrupedEquipmentBearing(
+    if (!joinQuadrupedEquipmentBearing(
       plan,
       `pack-${side}-bearing-link-${end}`,
       pack.railRadius,
@@ -62,5 +63,6 @@ export function packQuadrupedEquipmentBearing(
       { ...rail, z: (end * pack.length) / 2 },
       color,
       pack.clearance,
-    );
+    )) return false;
+  return true;
 }

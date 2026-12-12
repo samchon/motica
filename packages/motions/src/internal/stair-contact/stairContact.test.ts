@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test, describe } from "vitest";
 import type { IAutoMovieMotionHumanClimbStairsFlight, IAutoMovieMotionHumanContactWindow, IAutoMovieMotionHumanFoot, IAutoMovieVector3 } from "@automovie/interface";
 
+import { admitStairCount } from "./admitStairCount";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { climbStairsPrintsSchedule } from "./climbStairsPrintsSchedule";
 import { prepareClimbStairsFlightSurface } from "./prepareClimbStairsFlightSurface";
 
@@ -243,15 +245,7 @@ describe("stair climb solver", () => {
       const toes: ReturnType<typeof prepareClimbStairsToes> = prepareClimbStairsToes(
         {
           end: 2,
-          prints: {
-            left: [{ print: { level: 0, placement: scheduled } }],
-            right: [
-              {
-                print: { level: 1, placement: scheduled },
-                move: { side: "right", level: 1, start: 0.2, end: 1 },
-              },
-            ],
-          },
+          breaks: { left: [], right: [0.2, 1] },
           frameAt: (seconds: number): IClimbStairsToesFrame => {
             reads.push(seconds);
             return {
@@ -326,7 +320,9 @@ describe("stair climb solver", () => {
           tread: 0.25,
         };
         const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
-          prepareClimbStairsFlightFlight(body)(posture, stairs, START);
+          requireMotionValue(prepareClimbStairsFlightFlight(body)(
+            posture, stairs, START, requireMotionValue(admitStairCount(stairs.count)),
+          ));
         const crutches: ICrutchStairsFlightClimb = crutchStairsFlightResolve(
           { ...stairs, left: "left", right: "right", duration: 2 },
           body.measure.hipHeight,

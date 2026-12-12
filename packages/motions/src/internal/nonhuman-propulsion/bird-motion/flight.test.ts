@@ -28,11 +28,6 @@ describe("entity bird", () => {
   type Link = "trunk" | "leftShoulder" | "rightShoulder" | "leftTip" | "rightTip";
   type Bone = IAutoMovieArticulatedRig.IBone<Link>;
 
-  type IFlightRefusal = Extract<
-    AutoMovieMotionBird.IFlightResult<Link>,
-    { success: false }
-  >;
-
   /**
    * Pins a bilateral wing stroke on the course's film clock.
    *
@@ -168,7 +163,7 @@ describe("entity bird", () => {
       "stroke exactly at the shoulder limits",
       birdFlight(props).success,
     );
-    const narrow: IFlightRefusal = refused(
+    const narrow: AutoMovieMotionBird.IFlightError = refused(
       { ...props, entity: bird(39.99) },
       "wing-joint",
       "wings.shoulders.left",
@@ -222,19 +217,37 @@ describe("entity bird", () => {
       "wing-joint",
       "wings.folds.left",
     );
+    const partial = birdFlight({
+      ...props,
+      wings: {
+        ...props.wings,
+        shoulders: { ...props.wings.shoulders, right: "trunk" },
+        mass: 0,
+      },
+    });
+    assert.equal(partial.success, false);
+    assert.deepEqual(partial.errors.map(({ path }) => path), [
+      "$input.wings.mass",
+      "$input.wings.shoulders.right",
+    ]);
+    assert.ok(partial.value !== null);
+    const at = 10.25;
+    assert.deepEqual(partial.value.pose(at).root, planFlight(props).pose(at).root);
+    assert.deepEqual(partial.value.pose(at).travels, {});
   }
 
   function refused(
     props: AutoMovieMotionBird.IFlight<Link>,
-    type: IFlightRefusal["type"],
+    cause: AutoMovieMotionBird.IFlightError["cause"],
     axis: string,
-  ): IFlightRefusal {
+  ): AutoMovieMotionBird.IFlightError {
     const result: AutoMovieMotionBird.IFlightResult<Link> =
       birdFlight(props);
     if (result.success) throw new Error("Expected a refusal at " + axis);
-    equals("refusal type at " + axis, result.type, type);
-    equals("refusal field", result.axis, axis);
-    return result;
+    const error = result.errors.find((finding) => finding.axis === axis);
+    assert.ok(error, `no finding at ${axis}`);
+    equals("refusal cause at " + axis, error.cause, cause);
+    return error;
   }
 
   function planFlight(
@@ -242,7 +255,7 @@ describe("entity bird", () => {
   ): IAutoMovieMotionEntityPlan<Link> {
     const result: AutoMovieMotionBird.IFlightResult<Link> =
       birdFlight(props);
-    if (!result.success) throw new Error(result.axis + " " + result.fix);
+    if (!result.success) assert.fail(result.errors.map(({ path, reason }) => `${path}: ${reason}`).join("\n"));
     return result.value;
   }
 

@@ -1,11 +1,9 @@
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionFrameTarget,
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorHeld,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrace,
   IAutoMovieMotionHumanTracePolyline,
   IAutoMovieMotionHumanVariation,
@@ -89,8 +87,8 @@ export namespace AutoMovieMotionHumanTrace {
    *
    * @param context The occurrence and its props and entry supports.
    * @param props The clock, contact instants, hand, screen and width shares.
-   * @returns The prepared arm, finger and contact tracks.
-   * @throws {AutoMovieMotionHumanRefusal} For an occupied hand, an unsuitable
+   * @returns The prepared arm, finger and contact tracks, or a refusal with no part.
+   * Reports an occupied hand, an unsuitable
    *   screen, coincident or out-of-range shares, a window too short for the
    *   trace rate limits, or a screen the hand cannot reach with its pad
    *   seated and facing the glass, or a withdrawal or approach that crosses it.
@@ -98,7 +96,7 @@ export namespace AutoMovieMotionHumanTrace {
   export function swipe<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: ISwipe<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof traceSwipe> {
     return traceSwipe<Instant>(context, props);
   }
 
@@ -139,8 +137,8 @@ export namespace AutoMovieMotionHumanTrace {
    * @param context The occurrence and its displayed entry grip.
    * @param props The phases, start, rigid held effector, polyline, frame, speed
    *   and optional elbow rule.
-   * @returns A prepared arm track spanning the stroke.
-   * @throws {AutoMovieMotionHumanRefusal} For an unheld effector, a missing
+   * @returns The arm track spanning the stroke, or a refusal with no part.
+   * Reports an unheld effector, a missing
    *   site, a held axis request, a course on the same prop, an invalid path
    *   or pace, a stroke that
    *   outlasts the action, or an arm key that cannot be fitted.
@@ -155,7 +153,7 @@ export namespace AutoMovieMotionHumanTrace {
       path: IAutoMovieMotionHumanTracePolyline;
       speed: number;
     },
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof traceTool> {
     return traceTool<Instant>(context, props);
   }
 
@@ -216,8 +214,8 @@ export namespace AutoMovieMotionHumanTrace {
    * @param context The occurrence's context.
    * @param props The phases, the effector, the path, its frame, the contact
    *   and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `effector`) for an
+   * @returns The prepared part, or a refusal with no part.
+   * Reports `parameter` (axis `effector`) for an
    *   effector that is neither a hand surface nor a held prop's point: for a
    *   foot or another body part, use `AutoMovieMotionHumanReach`. `parameter`
    *   (axis `ratios`) for ratios on a circle or ratios that do not match the
@@ -246,7 +244,7 @@ export namespace AutoMovieMotionHumanTrace {
   export function along<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanTrace.IAlong<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof traceAlong> {
     return traceAlong<Instant>(context, props);
   }
 
@@ -271,14 +269,13 @@ export namespace AutoMovieMotionHumanTrace {
    *
    * @param context The occurrence's context.
    * @param props The path and its frame.
-   * @returns The first point's frame target.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link along} does for the path's
-   *   points and a circle's radius.
+   * @returns The first point's frame target, or the path or radius refusal
+   *   reported by {@link along} with no target.
    */
   export function start(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanTrace.IStart,
-  ): IAutoMovieMotionFrameTarget {
+  ): ReturnType<typeof traceStart> {
     return traceStart(context, props);
   }
 
@@ -310,15 +307,15 @@ export namespace AutoMovieMotionHumanTrace {
    *
    * @param context The occurrence's context.
    * @param props The path, its frame and the pace.
-   * @returns Seconds.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `speed`) for a pace
+   * @returns The duration in seconds, or a refusal with no duration.
+   * Reports `parameter` (axis `speed`) for a pace
    *   that is not positive: give the pace in metres per second. As
    *   {@link along} does for the path's points and a circle's radius.
    */
   export function length(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanTrace.ILength,
-  ): number {
+  ): ReturnType<typeof traceLength> {
     return traceLength(context, props);
   }
 }

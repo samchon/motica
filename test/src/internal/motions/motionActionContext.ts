@@ -174,13 +174,15 @@ export function motionActionContext<P extends object>(
   /** Attach the target to its fixed point, prop site or partner region. */
   function prepareAim(
     target: IAutoMovieMotionTarget,
-  ): (t: number) => IAutoMovieMotionHumanPerformanceAim.IResult {
+  ): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> {
+    type ISample = ReturnType<ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]>>;
     if (target.kind === "point" && target.frame === "world") {
       const result: IAutoMovieMotionHumanPerformanceAim.IResult = {
         point: target.at,
         normal: { x: 0, y: 1, z: 0 },
       };
-      return (): IAutoMovieMotionHumanPerformanceAim.IResult => result;
+      const sample: ISample = { success: true, value: result };
+      return (): ISample => sample;
     }
     if (target.kind === "person") {
       const other: IAutoMovieMotionHumanPerformerReader = performer(
@@ -197,8 +199,8 @@ export function motionActionContext<P extends object>(
         AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePointNormal(
           frame,
         );
-      return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
-        place(readBones(t)[index]!);
+      return (t: number): ISample =>
+        ({ success: true, value: place(readBones(t)[index]!) });
     }
     if (target.kind !== "prop") return refuse(`${target.kind} target`);
     const read: IAutoMovieMotionHumanPropReader = prop(target.subject);
@@ -209,10 +211,11 @@ export function motionActionContext<P extends object>(
       const result: IAutoMovieMotionHumanPerformanceAim.IResult = place(
         read.prop.frame,
       );
-      return (): IAutoMovieMotionHumanPerformanceAim.IResult => result;
+      const sample: ISample = { success: true, value: result };
+      return (): ISample => sample;
     }
-    return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
-      place(read.frame(t));
+    return (t: number): ISample =>
+      ({ success: true, value: place(read.frame(t)) });
   }
 
   return {
@@ -244,12 +247,34 @@ export function motionActionContext<P extends object>(
     },
     offset,
     prepareAim,
-    action: (anchor: string): IAutoMovieMotionHumanPlacedAction =>
-      options.actions?.[anchor] ?? refuse(`placed action ${anchor}`),
+    action: (anchor: string): ReturnType<IAutoMovieMotionHumanActionContext["action"]> => {
+      const value: IAutoMovieMotionHumanPlacedAction | undefined = options.actions?.[anchor];
+      if (value !== undefined) return { success: true, value };
+      return {
+        success: false,
+        value: null,
+        errors: [{
+          domain: "motion",
+          kind: "participant",
+          severity: "error",
+          path: "anchor",
+          performer: subject,
+          act: "",
+          instance: 0,
+          axis: "anchor",
+          feasible: null,
+          value: anchor,
+          expected: "An action placed at the requested anchor.",
+          reason: `A unit context reads no placed action ${anchor}.`,
+          fix: "Supply a placed action for the anchor.",
+          location: { subject, filmTime: offset },
+        }],
+      };
+    },
     performer,
     prop,
     meeting,
-    cue: () => [],
+    cue: (): ReturnType<IAutoMovieMotionHumanActionContext["cue"]> => ({ success: true, value: [] }),
     obstacles: () => [],
     random: motionActionContext.random(seed, subject, "unit", 1),
     series: (channel: string): IAutoMovieMotionHumanActionContext.ISeries => ({

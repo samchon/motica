@@ -14,6 +14,8 @@ export namespace IAutoMovieInspectGrammarCut {
      * Positive finite degrees: a same-size cut warns only when its bearing
      * change is strictly less than this value. No 180-degree ceiling is
      * enforced.
+     *
+     * @exclusiveMinimum 0
      */
     minimumCutAngleDegrees: number;
 
@@ -21,6 +23,8 @@ export namespace IAutoMovieInspectGrammarCut {
      * Positive finite world metres: displacement strictly greater than this
      * value requests re-establishing when the incoming measured size is neither
      * null nor wide.
+     *
+     * @exclusiveMinimum 0
      */
     reestablishDistance: number;
   }

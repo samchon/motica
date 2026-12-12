@@ -1,12 +1,12 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionOrbit } from "../../motion/AutoMovieEngineMotionOrbit";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { vectorOverflows } from "../motion-validation/vectorOverflows";
 import { copyOrbitalFrame as copyFrame } from "../orbit/copyOrbitalFrame";
@@ -25,8 +25,8 @@ import { zero } from "./zero";
 export function orbitLand(
   props: AutoMovieEngineMotionOrbit.ILanding,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionOrbit.ILandingPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionOrbit.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionOrbit.ILandingPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionOrbit.RefusalKind> {
   const {
     start,
     touchdown: end,
@@ -90,7 +90,7 @@ export function orbitLand(
     slope,
     AutoMovieEngineVector3.scale(displacement, 3),
   );
-  function precision(): IAutoMovieEngineRefusal<"precision"> {
+  function precision(): IKernelRefusal<"precision"> {
     return refuseKernel(
       "precision",
       "touchdown",

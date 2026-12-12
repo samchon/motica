@@ -9,6 +9,8 @@ import type {
 
 import { INSPECTION_PALETTE } from "../inspection-identity/INSPECTION_PALETTE";
 import { parseInspectionRequest } from "../inspection-identity/parseInspectionRequest";
+import { captureRefusalReason } from "../test/captureRefusalReason";
+import { requireVideoValue } from "../test/requireVideoValue";
 import type { ICaptureStage } from "./ICaptureStage";
 import { planCaptureStage } from "./planCaptureStage";
 
@@ -73,7 +75,7 @@ describe("planCaptureStage", (): void => {
   }
 
   test("colours present parts by the stage they enter, before the request's colours", (): void => {
-    assert.deepEqual(controls(planCaptureStage("color", SHED, INSPECTION, true)), [
+    assert.deepEqual(controls(requireVideoValue(planCaptureStage("color", SHED, INSPECTION, true))), [
       [["site", "shed/post"], [["slab", BLUE], ["post", 0xffffff]], "foundation blue"],
       [
         ["site"],
@@ -88,20 +90,19 @@ describe("planCaptureStage", (): void => {
       [["site", "shed/post"], [["post", 0xffffff]], ""],
       [["site"], [["post", 0xffffff]], ""],
     ];
-    assert.deepEqual(controls(planCaptureStage("plain", SHED, INSPECTION, true)), expected);
-    assert.deepEqual(controls(planCaptureStage("color", SHED, INSPECTION, false)), expected);
+    assert.deepEqual(controls(requireVideoValue(planCaptureStage("plain", SHED, INSPECTION, true))), expected);
+    assert.deepEqual(controls(requireVideoValue(planCaptureStage("color", SHED, INSPECTION, false))), expected);
   });
 
   test("refuses a subject without a build-up or with an empty one", (): void => {
     const { buildup: _buildup, ...bare }: IAutoMovieCaptureSubject = SHED;
-    assert.throws(
-      (): unknown => planCaptureStage("plain", bare, INSPECTION, true),
-      { message: "Capture stages=plain needs a build-up, and subject shed declares none" },
+    assert.equal(
+      captureRefusalReason(planCaptureStage("plain", bare, INSPECTION, true)),
+      "Capture stages=plain needs a build-up, and subject shed declares none",
     );
-    assert.throws(
-      (): unknown =>
-        planCaptureStage("plain", { ...SHED, buildup: { stages: [], parts: [] } }, INSPECTION, true),
-      { message: "Subject shed's build-up declares no stage" },
+    assert.equal(
+      captureRefusalReason(planCaptureStage("plain", { ...SHED, buildup: { stages: [], parts: [] } }, INSPECTION, true)),
+      "Subject shed's build-up declares no stage",
     );
   });
 
@@ -111,15 +112,16 @@ describe("planCaptureStage", (): void => {
       { pattern: "door", enters: "frame", leaves: null },
       { pattern: "shed/gutter", enters: "frame", leaves: null },
     ];
-    assert.throws(
-      (): unknown =>
+    assert.equal(
+      captureRefusalReason(
         planCaptureStage(
           "plain",
           { ...SHED, buildup: { stages: SHED.buildup?.stages ?? [], parts } },
           INSPECTION,
           true,
         ),
-      { message: "Build-up parts of subject shed match no drawn object: door, shed/gutter" },
+      ),
+      "Build-up parts of subject shed match no drawn object: door, shed/gutter",
     );
   });
 
@@ -131,15 +133,12 @@ describe("planCaptureStage", (): void => {
         label: `s${index}`,
       }),
     );
-    assert.throws(
-      (): unknown =>
-        planCaptureStage("color", { ...SHED, buildup: { stages, parts: [] } }, INSPECTION, true),
-      {
-        message: `Subject shed's build-up has ${stages.length} stages, but stages=color has ${INSPECTION_PALETTE.stage.length} distinct stage colours; group stages or use stages=plain`,
-      },
+    assert.equal(
+      captureRefusalReason(planCaptureStage("color", { ...SHED, buildup: { stages, parts: [] } }, INSPECTION, true)),
+      `Subject shed's build-up has ${stages.length} stages, but stages=color has ${INSPECTION_PALETTE.stage.length} distinct stage colours; group stages or use stages=plain`,
     );
     assert.equal(
-      planCaptureStage("plain", { ...SHED, buildup: { stages, parts: [] } }, INSPECTION, true)
+      requireVideoValue(planCaptureStage("plain", { ...SHED, buildup: { stages, parts: [] } }, INSPECTION, true))
         .length,
       stages.length,
     );

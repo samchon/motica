@@ -4,12 +4,12 @@ import type { IAutoMovieTextureReference } from "../material/IAutoMovieTextureRe
 export interface IAutoMovieRenderTextureSource {
   /**
    * Whether reported current fields can certify native allocation state. False
-   * leaves storage and sharing/cardinality unknown. Omission preserves legacy
-   * fresh-context facts; this never replaces missing sampler or identity
-   * authority. Metadata-only manual layouts cannot certify cached native keys
-   * after the SDK mutates their generation flag during upload.
+   * leaves storage and sharing/cardinality unknown; true never replaces missing
+   * sampler or identity authority. Metadata-only manual layouts cannot certify
+   * cached native keys after the SDK mutates their generation flag during
+   * upload.
    */
-  allocationStateKnown?: boolean;
+  allocationStateKnown: boolean;
 
   /**
    * Actual inherited upload decoding. Linear material data uses NoColorSpace;
@@ -47,11 +47,11 @@ export interface IAutoMovieRenderTextureSource {
 
   /**
    * Native factory sampling key for choices outside the authorable sampler
-   * union. Null explicitly leaves that intent uncertified. Missing factory
-   * facts cannot certify an inherited or mip-linear environment sampler; known
-   * legacy non-mip-linear sampling needs no alternate conversion key.
+   * union. Null leaves that intent uncertified, so an inherited or mip-linear
+   * environment sampler cannot be certified; known non-mip-linear sampling
+   * needs no alternate conversion key.
    */
-  environmentSamplerState?: string | null;
+  environmentSamplerState: string | null;
 
   /**
    * Opaque equality token for the host's actual decoded Source object. Tokens
@@ -88,12 +88,12 @@ export interface IAutoMovieRenderTextureSource {
   sampler?: IAutoMovieTextureReference["sampler"];
 
   /**
-   * Actual native sampler key when the host observed it. A null value means
-   * unsupported native sampling; omission retains legacy unreported facts. The
-   * key preserves supported renderer filters absent from the authorable sampler
-   * union. A fully declared binding sampler replaces inherited state.
+   * Actual native sampler key the host observed, or null for unsupported
+   * native sampling. The key preserves supported renderer filters absent from
+   * the authorable sampler union. A fully declared binding sampler replaces
+   * inherited state.
    */
-  samplerState?: string | null;
+  samplerState: string | null;
 
   /**
    * The source object's generation flag, when the host reports it. Native
@@ -107,10 +107,18 @@ export interface IAutoMovieRenderTextureSource {
   /** Project asset id, as a material binding cites it. */
   asset: string;
 
-  /** Decoded width in pixels, a positive integer. */
+  /**
+   * Decoded width in pixels, a positive integer.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Decoded height in pixels, a positive integer. */
+  /**
+   * Decoded height in pixels, a positive integer.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 
   /**

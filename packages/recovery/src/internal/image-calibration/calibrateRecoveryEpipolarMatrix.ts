@@ -11,8 +11,21 @@ import type {
 } from "@automovie/interface";
 
 /**
- * Project a pixel fundamental matrix onto the essential manifold of the
- * supplied pinhole charts.
+ * Project a pixel fundamental matrix onto its charts' essential manifold.
+ *
+ * The equal-singular-value projection and the four-pose ambiguity follow
+ * Hartley and Zisserman, chapter 9. Arrays are row-major.
+ *
+ * @param fundamental The pixel fundamental matrix.
+ * @param first The first camera's chart.
+ * @param second The second camera's chart.
+ * @param maxSweeps The singular decomposition's sweep budget.
+ * @returns The essential and projected fundamental matrices, their relative
+ *   discrepancy and all four relative-pose candidates, each mapping
+ *   first-camera to second-camera coordinates with a unit-norm translation
+ *   that measures no physical length.
+ * @throws When the matrix has fewer than two resolved singular directions.
+ * @see https://www.robots.ox.ac.uk/~vgg/hzbook/hzbook2/HZepipolar.pdf
  */
 export function calibrateRecoveryEpipolarMatrix(
   fundamental: readonly number[],
@@ -20,14 +33,6 @@ export function calibrateRecoveryEpipolarMatrix(
   second: IAutoMovieRecoveryCameraChartCreation.IResult,
   maxSweeps: number,
 ): IAutoMovieRecoveryEpipolarMatrixCalibrate.IResult {
-  /**
-   * Project a pixel fundamental matrix onto the supplied-calibration essential
-   * manifold and return all four relative-pose candidates. Arrays are row-major;
-   * each candidate maps first-camera coordinates to second-camera coordinates.
-   * Translation has unit norm and carries no physical length measurement. The
-   * equal-singular projection and four-pose ambiguity follow HZ chapter 9:
-   * https://www.robots.ox.ac.uk/~vgg/hzbook/hzbook2/HZepipolar.pdf
-   */
   const raw: number[] = AutoMovieEngineMatrix3.multiply(
     AutoMovieEngineMatrix3.transpose(second.matrix),
     AutoMovieEngineMatrix3.multiply(fundamental, first.matrix),

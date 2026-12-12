@@ -9,9 +9,7 @@ import type { IPlan as IStepOverPathPlan } from "../../foot-support/step-over-pa
  * The swing readers.
  */
 export interface ISwing {
-  /**
-   * The height each sole clears over the obstacle, from the floor, metres.
-   */
+  /** The required height over the obstacle, from the floor, metres. */
   top: Record<AutoMovieHumanSide, number>;
 
   /**

@@ -6,10 +6,12 @@ import type {
 
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
+import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { ITransversePoint } from "./ITransversePoint";
 import type { IWaveClock } from "./IWaveClock";
 import type { IWaveResult } from "./IWaveResult";
+import { transverseTurns } from "./transverseTurns";
 
 /** Sfakiotakis, Lane and Davies (1999), DOI 10.1109/48.757275, §III-A and
  * Fig. 5(a), describe body waves by wavelength and amplitude envelope.
@@ -94,6 +96,8 @@ export function prepareTransverse(
             ),
         );
       },
+      turns: (): IAutoMovieEngineMotionChainWave.ITurn[] =>
+        transverseTurns(points, lengths, clock),
     },
   };
 }

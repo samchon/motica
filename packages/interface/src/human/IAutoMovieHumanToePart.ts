@@ -1,10 +1,11 @@
+import type { IAutoMovieLoftContract } from "../construction/IAutoMovieLoftContract";
 import type { IAutoMovieViewParallelAxis } from "../construction/IAutoMovieViewParallelAxis";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieHumanDigitWalk } from "./IAutoMovieHumanDigitWalk";
 import type { IAutoMovieHumanSectionSource } from "./IAutoMovieHumanSectionSource";
 import type { IAutoMovieHumanSourceDefinition } from "./IAutoMovieHumanSourceDefinition";
-import type { IAutoMovieHumanToePartSourceFailure } from "./IAutoMovieHumanToePartSourceFailure";
-import type { IAutoMovieHumanToePartSourceSuccess } from "./IAutoMovieHumanToePartSourceSuccess";
 import type { IAutoMovieHumanToeVertical } from "./IAutoMovieHumanToeVertical";
 
 /**
@@ -86,9 +87,15 @@ export namespace IAutoMovieHumanToePart {
   }
 
   /** A prepared toe source, or the realization that refused it. */
-  export type ISourceResult =
-    | IAutoMovieHumanToePartSourceSuccess
-    | IAutoMovieHumanToePartSourceFailure;
+  export type ISourceResult = IAutoMovieResult<IValue, IAutoMovieGeometryError>;
+
+  /** Prepared toe declaration and the source diagnostics. */
+  export interface IValue {
+    /** Admitted declaration, or null when no source could be prepared. */
+    source: ISource | null;
+    /** Diagnostics consumed by toe realization. */
+    diagnostics: IAutoMovieLoftContract.IDiagnostic[];
+  }
 
   /**
    * Final source plus the exact millimetre coordinate owner used by its axis

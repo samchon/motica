@@ -70,13 +70,12 @@ export namespace AutoMovieArchetypeLariat {
    *
    * @param params Any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The lariat.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeLariat.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLariat.Affordance,
     AutoMovieArchetypeLariat.Dimension
   > {
@@ -104,21 +103,21 @@ export namespace AutoMovieArchetypeLariat {
   /**
    * Lay the standing part of a caught lariat between its two held ends, the
    * horn (or the hand) and the catch on the animal: straight and tensioned once
-   * the ends are as far apart as the rope is long, sagging in a parabola of the
+   * the ends are as far apart as the rope is long, hanging in a catenary of the
    * same length when they are closer.
    *
    * @param from One end, world metres.
    * @param to The other end, world metres.
    * @param length The standing part's length, metres.
    * @param segments How many straight pieces it is laid in.
-   * @returns The laid rope.
+   * @returns The laid rope or the catenary findings.
    */
   export function standing(
     from: IAutoMovieVector3,
     to: IAutoMovieVector3,
     length: number,
     segments: number | undefined = undefined,
-  ): IStanding {
+  ): AutoMovieArchetype.IAdmission<IStanding> {
     return standingLariatArchetype(from, to, length, segments);
   }
 }

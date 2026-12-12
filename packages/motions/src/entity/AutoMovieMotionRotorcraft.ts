@@ -1,12 +1,12 @@
 import {
   AutoMovieEngineMotionRotorcraft,
-  type IAutoMovieEngineRefusal,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
+  IAutoMovieConstraintError,
   IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieMotionTrajectoryFailure,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -45,10 +45,13 @@ export namespace AutoMovieMotionRotorcraft {
     course: ICourse<NoInfer<Link>>;
   }
 
-  /** An entity pose plan or the owning quadrotor kernel's refusal. */
-  export type IResult<Link extends string> =
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionRotorcraft.RefusalKind>;
+  /** The entity pose plan, including available playback alongside a refusal. */
+  export type IResult<Link extends string> = IAutoMovieResult<IAutoMovieMotionEntityPlan<Link> | null, IError>;
+
+  /** Findings from the flight kernel or the displayed blade binding. */
+  export type IError =
+    | IAutoMovieEngineKernelError<AutoMovieEngineMotionRotorcraft.RefusalKind>
+    | IBindingError;
 
   /** A single-rotor craft descending on the authored film clock. */
   export interface IAutorotation<Link extends string> {
@@ -63,9 +66,12 @@ export namespace AutoMovieMotionRotorcraft {
   }
 
   /** A missing or incompatible rotor link. */
-  export interface IBindingRefusal extends IAutoMovieMotionTrajectoryFailure {
+  export interface IBindingError extends IAutoMovieConstraintError {
     /** The origin of the refusal. */
-    type: "rotorBinding";
+    readonly cause: "rotorBinding";
+
+    /** The authored blade channel. */
+    readonly axis: "rotor";
   }
 
   /**
@@ -79,7 +85,7 @@ export namespace AutoMovieMotionRotorcraft {
    *
    * @see {@link https://github.com/RobotLocomotion/drake/blob/a09e1934c7efe9350ce61edb978375f6c9386862/examples/quadrotor/quadrotor_plant.cc | Drake quadrotor plant used by the engine kernel}
    * @param props The rig, film start and local flight course.
-   * @returns The body and blade pose plan or the unchanged kernel refusal
+   * @returns The body and blade pose plan, or the available entry and kernel findings
    *   for waypoint timing or geometry, tilt, thrust or rotor configuration.
    */
   export function flight<Link extends string>(
@@ -96,13 +102,13 @@ export namespace AutoMovieMotionRotorcraft {
    * blade travel through the descent. The final pose holds after touchdown.
    *
    * @param props The rig, blade link and film-clock descent keys.
-   * @returns The entity plan or the typed blade-binding or descent refusal.
+   * @returns The entity plan, including any available descent or held entry on refusal.
    * @see {@link AutoMovieEngineMotionRotorcraft.autorotate} for trajectory and rotor admission.
    * @see {@link https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/helicopter_flying_handbook/hfh_ch11.pdf#page=4 | FAA Helicopter Flying Handbook, chapter 11}
    */
   export function autorotate<Link extends string>(
     props: IAutorotation<Link>,
-  ): IResult<Link> | IBindingRefusal {
+  ): IResult<Link> {
     return autorotateImplementation<Link>(props);
   }
 }

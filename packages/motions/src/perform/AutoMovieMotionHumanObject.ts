@@ -1,18 +1,20 @@
 import { AutoMovieEngineRigidCarrierSample } from "@automovie/engine";
 import type {
-  IAutoMovieAffordance,
+  IAutoMovieResult,
+  IAutoMovieConstraintError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanMeasureFailure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanObject,
-  IAutoMovieMotionHumanObjectChecked,
   IAutoMovieMotionHumanObjectOver,
   IAutoMovieMotionHumanObstacle,
   IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanSeated,
   IAutoMovieMotionObstacleAperture,
   IAutoMovieResolvedBones,
   IAutoMovieRigidTransform,
+  IAutoMovieSoftAnchor,
+  IAutoMovieSoftCollider,
+  IAutoMovieSoftSolver,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -28,6 +30,7 @@ import {
   readHumanObjectArticulateSite,
 } from "../internal/object-articulation/readHumanObjectArticulateSite";
 import { createHumanObjectCord } from "../internal/object-cords/createHumanObjectCord";
+import { createHumanObjectTextile } from "../internal/object-cords/createHumanObjectTextile";
 import { prepareHumanGripFrame } from "../internal/object-grips/prepareHumanGripFrame";
 import {
   prepareHumanObstacleBlocking,
@@ -163,8 +166,53 @@ export namespace AutoMovieMotionHumanObject {
     model: IAutoMovieMotionHumanObject.ISpanModel,
     span: string,
     props: IAutoMovieMotionHumanObject.ICord,
-  ): IAutoMovieMotionHumanProp {
+  ): ReturnType<typeof createHumanObjectCord> {
     return createHumanObjectCord(model, span, props);
+  }
+
+  /** Material and integration settings for a placed textile. */
+  export interface ITextile {
+    /** Particles across a panel's width, or one for a cord. */
+    columns: number;
+    /** Particles along the panel's length or the cord, including its ends. */
+    rows: number;
+    /** Fixed-step integration, constraint response and budget. */
+    solver: IAutoMovieSoftSolver;
+    /** Coulomb coefficient for contact with the boundaries and itself. */
+    friction: number;
+    /** Additional static or moving material anchors. */
+    anchors?: readonly IAutoMovieSoftAnchor[];
+    /** World or actor-bound collision boundaries. */
+    colliders?: readonly IAutoMovieSoftCollider[];
+    /** A flag's separate rigid staff, with the same model origin at rest. */
+    staff?: string;
+  }
+
+  /**
+   * Place a published cloth panel or cord as a deformable performance prop.
+   * Rest positions, mass and thickness come from the supplied model. A flag
+   * follows its separate staff along every particle of its hoist. The other
+   * particles move under native soft-body contact and hand grips.
+   *
+   * @param subject The unique prop subject.
+   * @param model The model and its published `cloth` or `cord` record.
+   * @param placement Where the textile begins, in world metres.
+   * @param props Resolution, material contact, integration and named boundaries.
+   * @returns The performance prop with its validated world-space lattice, or
+   *   the authored material and solver findings.
+   * @mechanics delegated
+   */
+  export function textile(
+    subject: string,
+    model: IAutoMovieMotionHumanObject.IModel & ITextileObjectRecord,
+    placement: IAutoMovieMotionHumanObject.IPlacement,
+    props: ITextile,
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanProp,
+    IAutoMovieMotionError | IAutoMovieConstraintError,
+    null
+  > {
+    return createHumanObjectTextile(prop(subject, model, placement), model.record, props);
   }
 
   /**
@@ -180,17 +228,14 @@ export namespace AutoMovieMotionHumanObject {
    *   a sit follows the seat in its frame and the seat's own contact within it
    *   (`IAutoMovieMotionHumanSeated.ISeat.carrier` and `point`); absent for a
    *   seat in the world that reads nothing of its object.
-   * @returns The reader of the seat where the scene puts the object.
-   * @throws {AutoMovieMotionHumanRefusal} When the object has no such seat, or
-   *   several and none is named, listing its seats.
+   * @returns The reader of the seat where the scene puts the object, or the
+   *   findings about its seat identity and linked supports.
    */
   export function prepareSeat(
     model: IAutoMovieMotionHumanObject.IModel,
     id?: string,
     carrier?: string,
-  ): (
-    placement: IAutoMovieMotionHumanObject.IPlacement,
-  ) => IAutoMovieMotionHumanSeated.ISeat {
+  ): IAutoMovieResult<IAutoMovieMotionHumanObject.SeatReader, IAutoMovieMotionError, null> {
     return prepareHumanObjectSeat(model, id, carrier);
   }
 
@@ -283,14 +328,14 @@ export namespace AutoMovieMotionHumanObject {
    *
    * @param context The occurrence's context.
    * @param props The prop, its site, the kinds and the axis.
-   * @returns The affordance, in the prop's own space at rest.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `axis` when the prop
+   * @returns The affordance in the prop's own space at rest, or `affordance`
+   *   on `axis` when the prop
    *   declares no such site or declares it as another kind.
    */
   export function site(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanObject.ISite,
-  ): IAutoMovieAffordance {
+  ): ReturnType<typeof readHumanObjectSite> {
     return readHumanObjectSite(context, props);
   }
 
@@ -299,8 +344,8 @@ export namespace AutoMovieMotionHumanObject {
    * travels and the hand that holds it.
    *
    * Use it before composing, in place of comparing a prop's data with a number of
-   * one's own. Omitted inputs are not checked, and the first that fails is
-   * reported. Nothing moves, and skill and seed change nothing.
+   * one's own. It reports every independent failure for the supplied checks.
+   * Nothing moves, and skill and seed change nothing.
    *
    * - `kind`: `fixture` is a prop declared `fixed`; `portable` is any other;
    *   `ball` is a portable prop of exactly one sphere shape.
@@ -320,8 +365,8 @@ export namespace AutoMovieMotionHumanObject {
    * @param context The occurrence's context.
    * @param props The prop, what it must be, and the second, seconds since the
    *   action's start (0 when absent).
-   * @returns Success, or an `affordance` failure on the first input the prop
-   *   fails, with the prop's own value and what passes: `prop` for a subject
+   * @returns Success, or the located `affordance` findings with each observed
+   *   value and what passes: `prop` for a subject
    *   the performance lacks, `kind`, `sites[i]`, `joints[i].articulation` for
    *   an articulation it lacks, `joints[i].travel` for a travel outside the
    *   tolerance, or `held`.
@@ -329,9 +374,7 @@ export namespace AutoMovieMotionHumanObject {
   export function check(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanObject.ICheck,
-  ):
-    | IAutoMovieMotionHumanObjectChecked
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<null, IAutoMovieMotionError, null> {
     return checkHumanObjectAdmission(context, props);
   }
 
@@ -356,18 +399,22 @@ export namespace AutoMovieMotionHumanObject {
    * @param context The occurrence's context.
    * @param props The surface, the frame whose origin is read, and the second,
    *   seconds since the action's start.
-   * @returns The place, or `affordance` (axis `site`) for a surface the prop
-   *   lacks or one with a missing or invalid outline: name a surface with a
+   * @returns The place, or `affordance` (axis `prop` or `site`) for a missing
+   *   prop or surface or an invalid outline: name a surface with a
    *   simple outline of nonzero area; or
    *   `reach` (axis `target`) for a point outside it, its value the metres to
    *   the outline's nearest edge: move the point onto the surface.
-   * @throws {Error} When the performance has no prop of that subject, as
-   *   `AutoMovieMotionHumanFrame.face` throws.
    */
   export function over(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanObject.IOver,
-  ): IAutoMovieMotionHumanObjectOver | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<IAutoMovieMotionHumanObjectOver, IAutoMovieMotionError, null> {
     return readHumanObjectOverSurface(context, props);
+  }
+
+
+  /** The published shape and material data of a textile prop. */
+  interface ITextileObjectRecord {
+    readonly record?: unknown;
   }
 }

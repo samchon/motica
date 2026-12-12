@@ -17,7 +17,7 @@ import { restoreSceneRenderModeOnce } from "./restoreSceneRenderModeOnce";
 /**
  * Per-top-level-node flat colors on a black background.
  *
- * This legacy palette records top-level child position, so inserting a child
+ * This index palette records top-level child position, so inserting a child
  * changes later identities. A semantic-palette host uses applySemanticMaskMode.
  * Returned restore returns original materials/background and retires overrides.
  * Active or failed scene retirement refuses before setup; failed restore keeps

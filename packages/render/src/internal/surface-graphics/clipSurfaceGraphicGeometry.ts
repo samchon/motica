@@ -5,11 +5,11 @@ import type { ISurfaceOutlinePoint } from "./ISurfaceOutlinePoint";
 import { signedTriangleArea2 } from "./signedTriangleArea2";
 
 /**
- * Clip a surface graphic's flat geometry to its surface's outline, so no
- * triangle paints where the face has no surface.
+ * Clip a surface graphic's flat geometry to its surface's outline.
  *
- * The geometry lies in the face frame's XZ plane, as every graphic mesh does.
- * The outline, a simple polygon in the same plane, is cut into triangles by
+ * No triangle then paints where the face has no surface. The geometry lies in
+ * the face frame's XZ plane, as every graphic mesh does. The outline, a simple
+ * polygon in the same plane, is cut into triangles by
  * `THREE.ShapeUtils.triangulateShape`; each of the geometry's triangles is
  * clipped against each outline triangle by Sutherland–Hodgman (Sutherland and
  * Hodgman 1974, "Reentrant Polygon Clipping", Communications of the ACM 17(1)),
@@ -19,10 +19,11 @@ import { signedTriangleArea2 } from "./signedTriangleArea2";
  * each piece keeps its triangle's winding; a piece with no area, left where a
  * clip edge runs along a triangle, is dropped. The result is unindexed; the
  * input is disposed.
- * Parameter geometry: A graphic mesh's geometry in the face frame, `y` ignored.
- * Parameter outline: The surface's outline in the face frame's XZ plane, metres.
- * Returns: A new geometry with the same attributes, covering exactly the part
- * of the input inside the outline.
+ *
+ * @param geometry A graphic mesh's geometry in the face frame, `y` ignored.
+ * @param outline The surface's outline in the face frame's XZ plane, metres.
+ * @returns A new geometry with the same attributes, covering exactly the part
+ *   of the input inside the outline.
  */
 export function clipSurfaceGraphicGeometry(
   geometry: THREE.BufferGeometry,

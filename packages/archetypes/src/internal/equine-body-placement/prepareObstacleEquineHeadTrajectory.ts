@@ -18,7 +18,7 @@ export function prepareObstacleEquineHeadTrajectory(
   if (obstacle.kind === "solid") {
     // Godot's convex polygon shape builds its hull in _setup and reuses it
     // for segment queries. This reader belongs to the current obstacle pose.
-    const distance: AutoMovieEnginePhysics.ISegmentDistance =
+    const distance: AutoMovieEnginePhysics.SegmentDistance =
       AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(obstacle.shape)(
         EQUINE_HEAD_TRAJECTORY_ORIGIN,
       );

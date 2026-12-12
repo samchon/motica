@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector2Tuple } from "@automovie/interface";
@@ -21,12 +22,12 @@ describe("solidMeshConstraintsSplit", () => {
 
     const missing = solidMeshConstraintsSplit(chart, constraints, period);
     assert(!missing.success);
-    assert.equal(missing.reason, "subconstraints 0 and 1 cross without a supplied shared vertex");
+    assert.equal(readGeometryFailureReason(missing), "subconstraints 0 and 1 cross without a supplied shared vertex");
 
     const supplied: Map<number, AutoMovieVector2Tuple> = new Map(chart);
     supplied.set(4, [1, 0]);
     const split = solidMeshConstraintsSplit(supplied, constraints, period);
-    assert(split.success, split.success ? undefined : split.reason);
+    assert(split.success, split.success ? undefined : readGeometryFailureReason(split));
     assert.deepEqual(split.value, [
       { a: 0, b: 4, turn: 1, sources: [0] },
       { a: 1, b: 4, turn: 0, sources: [0] },

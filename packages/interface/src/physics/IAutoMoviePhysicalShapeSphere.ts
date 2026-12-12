@@ -6,6 +6,10 @@ export interface IAutoMoviePhysicalShapeSphere
   /** Solid sphere. */
   kind: "sphere";
 
-  /** Positive metres. */
+  /**
+   * Positive metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

@@ -5,20 +5,23 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IWardrobePropParams } from "../../apparel/hands/IWardrobePropParams";
 import { readWardrobeAffordance } from "../../apparel/hands/readWardrobeAffordance";
-import { HumanGraspTarget } from "../../grasp-target/HumanGraspTarget";
+import { prepareHumanGraspTargetModel } from "../../grasp-target/HumanGraspTarget";
 import { prepareHumanGraspHand } from "../../grasp-target/prepareHumanGraspHand";
 import { prepareHumanGripPalmClear } from "../../grasp/prepareHumanGripPalmClear";
+import { isHumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import { preparePickUpPostureShoulder } from "../../prop-handling/preparePickUpPostureShoulder";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import type { IPreparedHeelGrip } from "./IPreparedHeelGrip";
@@ -41,7 +44,7 @@ export function prepareGripFrame(
   prop: IAutoMovieMotionHumanPropReader["prop"],
   hand: AutoMovieHumanSide,
   site: IAutoMovieVector3,
-): (shoe: IAutoMovieRigidTransform) => IWardrobeFootGripFrame {
+): (shoe: IAutoMovieRigidTransform) => IAutoMovieResult<IWardrobeFootGripFrame, IAutoMovieMotionError, null> {
   const { body, entry }: typeof context = context;
   // Choose the heel counter side that faces the working shoulder.
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
@@ -55,24 +58,22 @@ export function prepareGripFrame(
     body,
     hand,
   );
-  function bindSide(id: "heelLeft" | "heelRight"): IPreparedHeelGrip {
+  function bindSide(id: "heelLeft" | "heelRight"): () => IAutoMovieResult<IPreparedHeelGrip, IAutoMovieMotionError, null> {
+    const hold = readWardrobeAffordance(prop, id, "handle");
+    if (!hold.success) return () => hold;
+    const authored: ReturnType<typeof prepareHumanGraspTargetModel> = prepareHumanGraspTargetModel(prop, hold.value, context.offset);
+    const warnings: IAutoMovieMotionError[] = [...(hold.warnings ?? []), ...(authored.warnings ?? [])];
+    if (!authored.success) return () => ({ ...authored, warnings });
     try {
-      const hold: IAutoMovieAffordance = readWardrobeAffordance(
-        prop,
-        id,
-        "handle",
-      );
-      const target: IAutoMovieMotionHumanGrasp.ITarget = HumanGraspTarget(
-        prop,
-        hold.id,
-      ).at(ORIGIN);
+      const target: IAutoMovieMotionHumanGrasp.ITarget = authored.value.at(ORIGIN);
       const nominal: IAutoMovieMotionHumanHand.IWrist = grasp(target);
-      const wrist: IAutoMovieMotionHumanHand.IWrist =
-        target.grip === "precision"
-          ? prepareHumanGripPalmClear(body, hand, target)(nominal)
-          : nominal;
-      return {
-        success: true,
+      const cleared: ReturnType<ReturnType<typeof prepareHumanGripPalmClear>> | undefined = target.grip === "precision"
+        ? prepareHumanGripPalmClear(body, hand, target)(nominal, context.offset)
+        : undefined;
+      if (cleared !== undefined) warnings.push(...(cleared.warnings ?? []));
+      if (cleared?.success === false) return () => ({ ...cleared, warnings });
+      const wrist: IAutoMovieMotionHumanHand.IWrist = cleared?.value ?? nominal;
+      const value: IPreparedHeelGrip = {
         localFrame: {
           position: AutoMovieEngineVector3.add(
             wrist.point,
@@ -82,13 +83,18 @@ export function prepareGripFrame(
         },
         grip: target.grip,
       };
+      return () => ({ success: true, value, warnings });
     } catch (error: unknown) {
-      return { success: false, error };
+      if (!isHumanMotionAbort(error) || error.structural) return () => { throw error; };
+      const errors: readonly IAutoMovieMotionError[] = error.findings?.map(({ refusal, time, point }) =>
+        toHumanMotionError(refusal, time, point),
+      ) ?? [toHumanMotionError(error)];
+      return () => ({ success: false, value: null, errors, warnings });
     }
   }
-  const heelLeft: IPreparedHeelGrip = bindSide("heelLeft");
-  const heelRight: IPreparedHeelGrip = bindSide("heelRight");
-  return (shoe: IAutoMovieRigidTransform): IWardrobeFootGripFrame => {
+  const heelLeft = bindSide("heelLeft");
+  const heelRight = bindSide("heelRight");
+  return (shoe: IAutoMovieRigidTransform): IAutoMovieResult<IWardrobeFootGripFrame, IAutoMovieMotionError, null> => {
     const left: number = AutoMovieEngineVector3.dot(
       AutoMovieEngineQuaternion.rotateVector(shoe.rotation, {
         x: 1,
@@ -98,14 +104,15 @@ export function prepareGripFrame(
       toward,
     );
     const id: "heelLeft" | "heelRight" = left >= 0 ? "heelLeft" : "heelRight";
-    const bound: IPreparedHeelGrip = id === "heelLeft" ? heelLeft : heelRight;
-    if (!bound.success) throw bound.error;
-    return {
+    const bound = (id === "heelLeft" ? heelLeft : heelRight)();
+    if (!bound.success) return bound;
+    const value: IWardrobeFootGripFrame = {
       frame: AutoMovieEngineRigidTransform.prepareCompose(shoe)(
-        bound.localFrame,
+        bound.value.localFrame,
       ),
       site: id,
-      grip: bound.grip,
+      grip: bound.value.grip,
     };
+    return { ...bound, value };
   };
 }

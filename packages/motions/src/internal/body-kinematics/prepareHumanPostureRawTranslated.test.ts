@@ -38,7 +38,7 @@ const POSTURE: IAutoMovieMotionHumanPosture = {
  * `translated` moves the root to a place and every goal in the world, and the
  * whole-body turn's centre, by the same displacement, a goal riding a bone left
  * as it is, the source untouched. `createHumanPostureCurve` is a constant curve
- * whose every read is a fresh copy.
+ * whose every read is its one immutable record.
  *
  * Scenarios:
  *
@@ -49,8 +49,10 @@ const POSTURE: IAutoMovieMotionHumanPosture = {
  * 3. A leg goal or a digit goal riding a bone is not moved; a world digit goal
  *    is.
  * 4. Two limb keys sharing one goal retain that one goal and translate it once.
- * 5. A constant curve returns equal, distinct copies, unaffected by the input's or
- *    a read's later change.
+ * 5. A constant curve returns its one immutable record at every read.
+ * 6. A world arm goal with a family of goals (whose readers are functions)
+ *    moves with its family: the family's goal at any values moves by the same
+ *    displacement, and the family keeps its key and is told the choice.
  */
 test("translates the raw domain's root and world goals and leaves attached goals", async () => {
   // 1. Eligibility.
@@ -146,13 +148,39 @@ test("translates the raw domain's root and world goals and leaves attached goals
         TRANSLATION_ROUNDING,
       ), "a shared world goal moves exactly once");
 
-  // 5. A constant curve.
+  // 5. A constant curve reads its one immutable record at every second, so
+  // a posture whose goals carry functions serves — a deep clone cannot carry
+  // them.
   const source: IAutoMovieMotionHumanPosture = structuredClone(POSTURE);
   const curve: (seconds: number) => IAutoMovieMotionHumanPosture =
     createHumanPostureCurve(source);
-  const a: IAutoMovieMotionHumanPosture = curve(0);
-  a.root.x = 9;
-  source.root.y = 9;
-  const b: IAutoMovieMotionHumanPosture = curve(1);
-  assert.ok(a !== b && b.root.x === 0 && b.root.y === 0.9, "fresh copies of the saved posture");
+  assert.ok(curve(0) === source && curve(1) === source, "one immutable record at every read");
+
+  // 6. A goal family.
+  const chosen: (readonly number[])[] = [];
+  const reach = (x: number): IAutoMovieHumanLimbGoal => ({
+    point: { x, y: 1.2, z: 0.4 },
+    bend: { x, y: 0.9, z: 0.2 },
+  });
+  const family: IAutoMovieHumanLimbGoal.IValueFamily = {
+    key: "grip",
+    axes: [{ from: 0, to: 1, resolution: 0.01, unit: "" }],
+    choose: (values: readonly number[]): void => {
+      chosen.push(values);
+    },
+    at: (values: readonly number[]): IAutoMovieHumanLimbGoal =>
+      reach(0.3 + values[0]!),
+  };
+  const holding: IAutoMovieMotionHumanPosture = prepareHumanPostureRawTranslated({
+    ...POSTURE,
+    limbs: { ...POSTURE.limbs, rightArm: { ...reach(0.3), family } },
+  })({ x: 1, y: 0.9, z: 2 });
+  const carried: IAutoMovieHumanLimbGoal.IFamily | undefined =
+    holding.limbs.rightArm!.family;
+  assert.ok(carried !== undefined && "at" in carried && carried.key === "grip", "the moved goal keeps its family");
+  assert.ok(vclose(holding.limbs.rightArm!.point, { x: 1.3, y: 1.2, z: 2.4 }, TRANSLATION_ROUNDING) &&
+      vclose(carried.at([0.5]).point, { x: 1.8, y: 1.2, z: 2.4 }, TRANSLATION_ROUNDING) &&
+      vclose(carried.at([0.5]).bend, { x: 1.8, y: 0.9, z: 2.2 }, TRANSLATION_ROUNDING), "the family's goals move with the goal");
+  (carried as IAutoMovieHumanLimbGoal.IValueFamily).choose([0.5]);
+  assert.deepEqual(chosen, [[0.5]], "the source family is told the choice");
 });

@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDrinkingArm,
   IAutoMovieMotionHumanPosture,
@@ -28,8 +30,7 @@ import type { OfPlace } from "./prepare-hand-to-face-vessel/OfPlace";
  * Returns: For the posture the arm is solved on at the region, the region,
  * the elbow's hint each candidate starts from (world) and where the vessel is
  * held while the drinker drinks, the side and its drink.
- * When no side admits a drink: the first side's reach
- * refusal, naming every other side's after it; any other refusal at once.
+ * If no side admits a drink, return each side's refusal in trial order.
  */
 export function prepareHandToFaceVessel(
   body: IAutoMovieMotionHumanBody,
@@ -40,7 +41,7 @@ export function prepareHandToFaceVessel(
   place: Pick<IAutoMovieMotionHumanTarget.IPlace, OfPlace>,
   hint: IAutoMovieVector3,
   after: IAutoMovieMotionHumanTouchDrink.IAfter,
-) => IHandToFaceVesselVessel {
+) => IAutoMovieResult<IHandToFaceVesselVessel, IAutoMovieMotionError, null> {
   // The hand's turn at the lips is the facing less the side, so with the
   // sides spaced evenly round the rim (`HumanHeld.SIDES`) the facings need
   // cover only half the turn between two neighbouring sides, rounded up to
@@ -62,7 +63,7 @@ export function prepareHandToFaceVessel(
     place: Pick<IAutoMovieMotionHumanTarget.IPlace, OfPlace>,
     hint: IAutoMovieVector3,
     after: IAutoMovieMotionHumanTouchDrink.IAfter,
-  ): IHandToFaceVesselVessel => {
+  ): IAutoMovieResult<IHandToFaceVesselVessel, IAutoMovieMotionError, null> => {
     const pool: IHumanDrinkingPool = poolOf(posture);
     // The nearest arm of the sides tried before, handed to the next side.
     let nearest: IAutoMovieMotionHumanDrinkingArm.INearest | undefined;
@@ -71,7 +72,7 @@ export function prepareHandToFaceVessel(
     // (`chooseHumanTouchStance`).
     return chooseHumanTouchStance<ICandidate, IHandToFaceVesselVessel>({
       candidates,
-      reach: ({ effector, drinking }: ICandidate): IHandToFaceVesselVessel => {
+      reach: ({ effector, drinking }: ICandidate): IAutoMovieResult<IHandToFaceVesselVessel, IAutoMovieMotionError, null> => {
         const searched: ReturnType<typeof drinking> = drinking(
           posture,
           place,
@@ -81,8 +82,8 @@ export function prepareHandToFaceVessel(
           nearest,
         );
         nearest = searched.nearest;
-        if (searched.refused !== undefined) throw searched.refused;
-        return { effector, drink: searched.drink! };
+        if (searched.refused !== undefined) return searched.refused;
+        return { success: true, value: { effector, drink: searched.drink! } };
       },
     });
   };

@@ -1,8 +1,10 @@
 import type {
   IAutoMovieAssertWorldPlacements,
+  IAutoMovieConstraintError,
   IAutoMovieGroundQueryPoint,
   IAutoMovieModel,
   IAutoMoviePlanarPoint,
+  IAutoMovieResult,
   IAutoMovieVector3,
   IAutoMovieWorldBlock,
   IAutoMovieWorldGroundSample,
@@ -21,6 +23,7 @@ import { prepareReadGroundHeight } from "../internal/world-surface-height/prepar
 import { prepareReadGroundSample } from "../internal/world-surface-height/prepareReadGroundSample";
 import { prepareSurfaceContainsPoint } from "../internal/world-surface-height/prepareSurfaceContainsPoint";
 import { prepareWorldSurfaceHeight } from "../internal/world-surface-height/prepareWorldSurfaceHeight";
+import { prepareWorldHeightfield } from "../internal/world-surface-height/prepareWorldHeightfield";
 import { AutoMovieEngineMath } from "../math/AutoMovieEngineMath";
 import { AutoMovieEngineTransform } from "../math/AutoMovieEngineTransform";
 
@@ -148,64 +151,23 @@ export namespace AutoMovieEngineWorld {
   export function heightfield(
     input: IAutoMovieWorldHeightfield.IInput,
   ): IAutoMovieWorldSurface {
-    const { columns, rows }: IAutoMovieWorldHeightfield.IInput = input;
-    const {
-      x: originX,
-      z: originZ,
-    }: IAutoMovieWorldHeightfield.IInput["origin"] = input.origin;
-    const {
-      x: spacingX,
-      z: spacingZ,
-    }: IAutoMovieWorldHeightfield.IInput["spacing"] = input.spacing;
-    if (spacingX <= 0 || spacingZ <= 0)
-      throw new Error(
-        `World heightfield "${input.id}" requires an origin and positive spacing.`,
-      );
-    if (columns < 2 || rows < 2)
-      throw new Error(
-        `World heightfield "${input.id}" requires at least two sample columns and rows.`,
-      );
+    const result: ReturnType<typeof prepareWorldHeightfield> = prepareWorldHeightfield(input);
+    if (result.success) return result.value;
+    const first: IAutoMovieConstraintError = result.errors[0]!;
+    if (first.path === "$input") throw new RangeError(first.reason);
+    throw new Error(first.reason);
+  }
 
-    let x: number[];
-    let z: number[];
-    let samples: number[];
-    try {
-      x = new Array<number>(columns);
-      z = new Array<number>(rows);
-      samples = new Array<number>(columns * rows);
-    } catch (cause: unknown) {
-      throw new RangeError(
-        `World heightfield "${input.id}" requires at least two sample columns and rows that fit its rectangular lattice.`,
-        { cause },
-      );
-    }
-    writeAxis(x, originX, spacingX, input.id);
-    writeAxis(z, originZ, spacingZ, input.id);
-
-    for (let row: number = 0; row < rows; ++row)
-      for (let column: number = 0; column < columns; ++column) {
-        const height: number = input.height({ x: x[column]!, z: z[row]! });
-        if (Math.abs(height) >= Infinity)
-          throw new Error(
-            `World heightfield "${input.id}" sampled an overflowed height at column ${column}, row ${row}.`,
-          );
-        samples[row * columns + column] = height;
-      }
-    return {
-      id: input.id,
-      polygon: structuredClone(input.polygon),
-      height: {
-        kind: "heightfield",
-        originX,
-        originZ,
-        spacingX,
-        spacingZ,
-        columns,
-        rows,
-        samples,
-      },
-      walkable: input.walkable,
-    };
+  /**
+   * Bake an authored world lattice and locate refused fields or sample cells.
+   *
+   * A lattice that cannot supply every height has no usable surface. The
+   * height callback owns any exception it throws itself.
+   */
+  export function prepareHeightfield(
+    input: IAutoMovieWorldHeightfield.IInput,
+  ): IAutoMovieResult<IAutoMovieWorldSurface, IAutoMovieConstraintError, null> {
+    return prepareWorldHeightfield(input);
   }
 
   /**
@@ -490,28 +452,6 @@ export namespace AutoMovieEngineWorld {
     surface: IAutoMovieWorldSurface,
   ): (point: IAutoMovieGroundQueryPoint) => number {
     return prepareWorldSurfaceHeight(surface);
-  }
-}
-
-/*
- * Write the world coordinates one axis can actually sample in order.
- */
-function writeAxis(
-  coordinates: number[],
-  origin: number,
-  spacing: number,
-  id: string,
-): void {
-  for (let index: number = 0; index < coordinates.length; ++index) {
-    const point: number = origin + index * spacing;
-    if (
-      Math.abs(point) >= Infinity ||
-      (index > 0 && point <= coordinates[index - 1]!)
-    )
-      throw new Error(
-        `World heightfield "${id}" requires an origin and positive representable spacing.`,
-      );
-    coordinates[index] = point;
   }
 }
 

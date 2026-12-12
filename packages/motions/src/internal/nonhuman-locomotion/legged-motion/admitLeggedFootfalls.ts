@@ -1,9 +1,9 @@
 import type {
   IAutoMovieGaitTable,
   IAutoMovieMotionLegged,
-  IAutoMovieMotionLeggedFailure,
   IAutoMovieMotionTrajectory,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
 
 import { refuseLeggedPosture } from "../refuseLeggedPosture";
 
@@ -13,7 +13,7 @@ import { refuseLeggedPosture } from "../refuseLeggedPosture";
  */
 export function admitLeggedFootfalls<Gait extends string, Effector extends string>(
   props: IAutoMovieMotionLegged.IProps<Gait, Effector, string>,
-): IAutoMovieMotionLeggedFailure | null {
+): ILeggedRefusal | null {
   const trajectory: IAutoMovieMotionTrajectory.IPlan = props.trajectory;
   if (trajectory.profile === null)
     return trajectory.trajectory.kind === "timed"
@@ -49,7 +49,7 @@ export function admitLeggedFootfalls<Gait extends string, Effector extends strin
       body.withers,
       "give the withers height in metres",
       "a height is positive",
-      { type: "range", minimum: 0, maximum: null, unit: "m" },
+      { kind: "range", minimum: 0, maximum: null, unit: "m" },
     );
   if (body.hip <= 0)
     return refuseLeggedPosture(
@@ -57,7 +57,7 @@ export function admitLeggedFootfalls<Gait extends string, Effector extends strin
       body.hip,
       "give the hip joint's height in metres",
       "a height is positive",
-      { type: "range", minimum: 0, maximum: null, unit: "m" },
+      { kind: "range", minimum: 0, maximum: null, unit: "m" },
     );
   const tempo: number = body.tempo ?? 0;
   if (tempo < -1 || tempo > 1)
@@ -66,7 +66,7 @@ export function admitLeggedFootfalls<Gait extends string, Effector extends strin
       tempo,
       "give a tempo from -1 to 1",
       "tempo places the stride time within the table's spread",
-      { type: "range", minimum: -1, maximum: 1, unit: "" },
+      { kind: "range", minimum: -1, maximum: 1, unit: "" },
     );
   const massRule: boolean = Object.values<
     IAutoMovieGaitTable.IGait<Effector, string> | undefined
@@ -80,7 +80,7 @@ export function admitLeggedFootfalls<Gait extends string, Effector extends strin
       body.mass,
       "give the body's mass in kilograms",
       "the table changes gait by a mass scaling law",
-      { type: "range", minimum: 0, maximum: null, unit: "kg" },
+      { kind: "range", minimum: 0, maximum: null, unit: "kg" },
     );
   if (props.table.limbs.length === 0)
     return refuseLeggedPosture(
@@ -122,7 +122,7 @@ export function admitLeggedFootfalls<Gait extends string, Effector extends strin
         strides,
         "give a positive number of strides",
         "a change takes a positive number of strides",
-        { type: "range", minimum: 0, maximum: null, unit: "strides" },
+        { kind: "range", minimum: 0, maximum: null, unit: "strides" },
       );
   }
   return null;

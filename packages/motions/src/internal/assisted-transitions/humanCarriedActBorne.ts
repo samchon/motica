@@ -1,19 +1,21 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanCarried,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanBearing } from "../../authoring/AutoMovieMotionHumanBearing";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { Instant } from "./Instant";
 import type { Rows } from "./Rows";
 import { humanCarriedCouplingKey } from "./humanCarriedCouplingKey";
 import { paired } from "./paired";
 import { timed } from "./timed";
 import { window } from "./window";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /*
  * The acts of a named carry, one per role: the borne person (`HumanCarried.
@@ -39,11 +41,11 @@ export function humanCarriedActBorne(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCarried.IBorne>,
   rows: Rows,
   take: number,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
+): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPrepareResult, IAutoMovieMotionError, null> {
   const params: IAutoMovieMotionHumanCarried.IBorne = context.params;
   const by: string | undefined = params.partner;
   if (by === undefined || by === context.subject)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "participant",
       axis: "partner",
       value: by ?? null,
@@ -52,17 +54,21 @@ export function humanCarriedActBorne(
           ? "a carried person rests on a bearer, and none is named"
           : "a person is carried by someone else",
       fix: "name the performer who carries this one",
-    });
+    }]);
   const carry: IAutoMovieMotionHumanCarried.Carry =
     params.carry ?? "piggyback";
-  const other: IAutoMovieMotionHumanCarried.Carry | undefined =
+  const pairedCarry: ReturnType<typeof paired> | undefined =
     params.with === undefined ? undefined : paired(carry, params.with, "with");
-  const phases: IAutoMovieMotionHumanPhases<Instant> = timed(
+  if (pairedCarry?.success === false) return pairedCarry;
+  const other: IAutoMovieMotionHumanCarried.Carry | undefined = pairedCarry?.value;
+  const clock: ReturnType<typeof timed> = timed(
     context,
     params,
     take,
   );
-  return {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<Instant> = clock.value;
+  const value: IAutoMovieMotionHumanAuthoring.IPrepareResult = {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -83,4 +89,5 @@ export function humanCarriedActBorne(
       }),
     ],
   };
+  return { ...clock, value };
 }

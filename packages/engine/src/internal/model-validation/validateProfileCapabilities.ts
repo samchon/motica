@@ -1,6 +1,6 @@
 import type {
   IAutoMovieValidateProfileCapabilities,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -17,7 +17,7 @@ import { unitPositive } from "./unitPositive";
  */
 export function validateProfileCapabilities(
   props: IAutoMovieValidateProfileCapabilities.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   const profileIds: Set<string> = new Set<string>();

@@ -126,7 +126,7 @@ describe("HumanRideHands", () => {
         posture: riding,
       });
     const support: IAutoMovieMotionHumanPropReader = context.prop("bicycle");
-    const hands: IHumanRideHandsHands = HumanRideHands(
+    const prepared: ReturnType<typeof HumanRideHands> = HumanRideHands(
       context,
       "bicycle",
       support,
@@ -134,6 +134,8 @@ describe("HumanRideHands", () => {
       IDENTITY,
       0.6,
     );
+    assert(prepared.success);
+    const hands: IHumanRideHandsHands = prepared.value;
     const grips: ReturnType<IHumanRideHandsHands["gripsAt"]> = hands.gripsAt(
       0,
       IDENTITY,
@@ -247,7 +249,7 @@ describe("HumanRideHands", () => {
         posture: riding,
       });
     const support: IAutoMovieMotionHumanPropReader = context.prop("scooter");
-    const hands: IHumanRideHandsHands = HumanRideHands(
+    const prepared: ReturnType<typeof HumanRideHands> = HumanRideHands(
       context,
       "scooter",
       support,
@@ -255,6 +257,8 @@ describe("HumanRideHands", () => {
       IDENTITY,
       0.6,
     );
+    assert(prepared.success);
+    const hands: IHumanRideHandsHands = prepared.value;
     const grips: ReturnType<IHumanRideHandsHands["gripsAt"]> = hands.gripsAt(
       0,
       IDENTITY,

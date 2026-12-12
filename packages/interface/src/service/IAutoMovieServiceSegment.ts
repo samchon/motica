@@ -30,10 +30,18 @@ export interface IAutoMovieServiceSegment {
    */
   route: IAutoMovieVector3[];
 
-  /** Outer radius in metres used for clash and clearance; greater than `0`. */
+  /**
+   * Outer radius in metres used for clash and clearance; greater than `0`.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
-  /** Internal cross-section in square metres; greater than `0`. */
+  /**
+   * Internal cross-section in square metres; greater than `0`.
+   *
+   * @exclusiveMinimum 0
+   */
   section: number;
 
   /** Ids of the penetrations this run passes through, in no particular order. */

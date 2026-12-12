@@ -43,8 +43,8 @@ export class MotionCaptureFigure {
         posed: bones.map(
           (bone: IAutoMovieHumanBindBone): IAutoMovieHumanBonePlacement => ({
             bone: bone.bone,
-            position: [...bone.position],
-            rotation: [0, 0, 0, 1],
+            position: { x: bone.position[0], y: bone.position[1], z: bone.position[2] },
+            rotation: { x: 0, y: 0, z: 0, w: 1 },
           }),
         ),
       },

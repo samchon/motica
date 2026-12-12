@@ -8,8 +8,9 @@ import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
 import { preparedMotion } from "../../test/motions/preparedMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareSpan } from "./prepareSpan";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("prepareSpan", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -51,7 +52,7 @@ describe("prepareSpan", () => {
       },
     };
 
-    const span = prepareSpan(action, { ...baseTrack, upright: true });
+    const span: NonNullable<ReturnType<typeof prepareSpan>["value"]> = requireMotionValue(prepareSpan(action, { ...baseTrack, upright: true }));
     assert.equal(span.start, 2.2);
     assert.equal(span.end, 3.2);
     // At film second 2.7 (local t = 0.7, halfway through [0.2, 1.2]): position = (0.5, 0.3, 1.0), upright removes pitch tilt!
@@ -60,8 +61,8 @@ describe("prepareSpan", () => {
     assert.ok(qclose(sampled.rotation, identity, 1e-12));
 
     // Self-dependent prop root input refuses.
-    assert.throws(
-      () =>
+    assert.equal(
+      readMotionFinding(
         prepareSpan(
           {
             ...action,
@@ -74,9 +75,8 @@ describe("prepareSpan", () => {
           },
           { ...baseTrack, input: "self-root", source: 0 },
         ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "props.cart.track",
+      ).axis,
+      "props.cart.track",
     );
   });
 });

@@ -1,9 +1,9 @@
 import type { AutoMovieEngineMotionProfile } from "../../../motion/AutoMovieEngineMotionProfile";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 
 /** Refuse a transfer whose travel leaves the joint's range, naming the first side crossed. */
 export function refuseMotionTransferBounds(joint: AutoMovieEngineMotionProfile.ITransferJoint, index: number,
-  minimum: number, maximum: number): IAutoMovieEngineRefusal<"bounds"> | undefined {
+  minimum: number, maximum: number): IKernelRefusal<"bounds"> | undefined {
   const below = minimum < (joint.minimum ?? -Infinity);
   if (!below && maximum <= (joint.maximum ?? Infinity)) return undefined;
   return {

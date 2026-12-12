@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeHat {
    *   admitted by the bands. The default ID is `wearable`.
    * @param seed Numeric seed for omitted values. Omit it for a 0.32738 metre
    *   brim diameter, 0.17181 metre crown diameter and 0.104775 metre height.
-   * @returns The brim and crown with their grasp and wearing frames.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeHat {
       "id" | "width" | "depth" | "height" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHat.Affordance,
     AutoMovieArchetypeHat.Dimension
   > {

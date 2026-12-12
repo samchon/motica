@@ -1,4 +1,4 @@
-import type { IAutoMovieGeometryActorReader } from "@automovie/interface";
+import type { IAutoMovieGeometryActorReader, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import type { IObjectRows } from "./IObjectRows";
 import type { IPreparedActorSample } from "./IPreparedActorSample";
@@ -11,7 +11,7 @@ import { prepareShotObjects } from "./prepareShotObjects";
 export function prepareActorSpatialReader(
   actor: IAutoMovieGeometryActorReader.ICompiledActor,
 ): {
-  sample: (t: number) => IAutoMovieGeometryActorReader.ISpatialSample;
+  sample: (t: number) => IAutoMovieResult<IAutoMovieGeometryActorReader.ISpatialSample, IAutoMovieGeometryError, null>;
   held: boolean;
 } {
   const rows: IObjectRows = prepareObjectRows(

@@ -14,8 +14,8 @@ import { launchCaptureChromium } from "./launchCaptureChromium";
 export async function openCaptureHost(
   props: AutoMovieCliCaptureHost.OpenProps,
 ): Promise<IOpenedCaptureHost> {
-  const { observe } = props;
-  const timeout: number = readPageTimeout(props.timeout);
+  const { observe }: AutoMovieCliCaptureHost.OpenProps = props;
+  const timeout: number = readPageTimeout(props.timeout, "Capture");
 
   const render: AutoMovieCliCaptureHost.IRender =
     loadProductionDependency<AutoMovieCliCaptureHost.IRender>(
@@ -26,8 +26,6 @@ export async function openCaptureHost(
     typeof Playwright
   >(props.root, "playwright-core").chromium;
 
-  // Vite's CommonJS entry warns once per load; the command loads it on purpose.
-  process.env.VITE_CJS_IGNORE_WARNING = "true";
   const page: AutoMovieCliPage.IServeDrawPageHandle = await serveProductionDrawPage({
     root: props.root,
     module: props.module,

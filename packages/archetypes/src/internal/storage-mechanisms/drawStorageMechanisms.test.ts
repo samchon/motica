@@ -4,12 +4,13 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetypeStorage } from "../../furniture/AutoMovieArchetypeStorage";
 import { drawStorageMechanisms } from "./drawStorageMechanisms";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
 /** The drawn figures and the built case's identity, with one placeholder box to build. */
 function drawn(kind: AutoMovieArchetypeStorage.Kind, params: Omit<AutoMovieArchetypeStorage.IParams, "kind">) {
-  const { builder, d } = drawStorageMechanisms(kind, params, 1);
+  const { builder, d } = requireArchetypeFixture(drawStorageMechanisms(kind, params, 1));
   builder.box("case", AutoMovieEngineVector3.create(0.1, 0.1, 0.1), AutoMovieEngineVector3.create(0, 0.05, 0));
   return { d, built: builder.build(10) };
 }

@@ -13,6 +13,6 @@ import { stroke } from "./stroke";
  */
 export function crankSlider<Link extends string>(
   props: AutoMovieMotionMachine.IStroke<Link>,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+): IAutoMovieMotionProp.IArticulateResult<Link> {
   return announceStroke(stroke(props));
 }

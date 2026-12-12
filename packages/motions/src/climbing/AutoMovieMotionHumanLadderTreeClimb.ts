@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanBaseClimbBranches,
   IAutoMovieMotionHumanBaseClimbLadder,
   IAutoMovieMotionHumanClimbLadder,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { ladderTreeClimbClimbLadder } from "../internal/ladder-tree-climb/ladderTreeClimbClimbLadder";
@@ -18,7 +17,11 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
     /** Seconds to keep the entry grips before release. Zero releases on entry. */
     holdSeconds: number;
 
-    /** Positive seconds from release through the landing hold. */
+    /**
+     * Positive seconds from release through the landing hold.
+     *
+     * @exclusiveMinimum 0
+     */
     dropSeconds: number;
 
     /** World Y of the body root when standing on the Y = 0 floor, in metres. */
@@ -36,7 +39,7 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    *
    * @param context The displayed hang and the authored drop and landing.
    * @returns The prepared drop with entry grip and landing plant windows.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for an entry other
+   * @throws {Error} `base` on `base` for an entry other
    *   than hanging. `parameter` on `holdSeconds` or `dropSeconds` outside
    *   their ranges, on `entry.root.y` at or below the landing root height,
    *   or on `land` when the landing root is off standing height.
@@ -46,7 +49,7 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    */
   export function dropFromBranch(
     context: IAutoMovieMotionHumanActionContext<IBranchDrop>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ladderTreeClimbDropFromBranch> {
     return ladderTreeClimbDropFromBranch(context);
   }
 
@@ -94,7 +97,7 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    *
    * @param context The standing entry, fixed ladder and landing, and climb clock.
    * @returns The prepared access with its grip and foot contact windows.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for an invalid rung count,
+   * @throws {Error} `parameter` for an invalid rung count,
    *   direction or phase length, `affordance` for an incompatible ladder,
    *   landing or entry, or `reach` for an unreachable stance.
    * @see https://github.com/samchon/automovie/issues/4492
@@ -102,7 +105,7 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    */
   export function climbLadderAccess(
     context: IAutoMovieMotionHumanActionContext<ILadderAccess>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ladderTreeClimbClimbLadderAccess> {
     return ladderTreeClimbClimbLadderAccess(context);
   }
 
@@ -115,14 +118,14 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    *
    * @param context The entered stance, ladder, grip choice and authored clock.
    * @returns The prepared course with fixed cue seconds and limb contacts.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible ladder or entry,
+   * @throws {Error} For an incompatible ladder or entry,
    *   unreachable holds, an invalid rung count, or insufficient seconds.
    * @see https://github.com/samchon/automovie/issues/4492
    * @mechanics delegated
    */
   export function climbLadder(
     context: IAutoMovieMotionHumanActionContext<ILadderClimb>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ladderTreeClimbClimbLadder> {
     return ladderTreeClimbClimbLadder(context);
   }
 
@@ -135,14 +138,14 @@ export namespace AutoMovieMotionHumanLadderTreeClimb {
    *
    * @param context The entered stance, tree, destination and authored clock.
    * @returns The prepared course with fixed cue seconds and limb contacts.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible tree or entry,
+   * @throws {Error} For an incompatible tree or entry,
    *   unreachable branch holds, or insufficient seconds.
    * @see https://github.com/samchon/automovie/issues/4537
    * @mechanics delegated
    */
   export function climbTree(
     context: IAutoMovieMotionHumanActionContext<ITreeClimb>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ladderTreeClimbClimbTree> {
     return ladderTreeClimbClimbTree(context);
   }
 }

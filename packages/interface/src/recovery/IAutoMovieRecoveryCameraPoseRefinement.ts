@@ -27,13 +27,23 @@ export namespace IAutoMovieRecoveryCameraPoseRefinement {
     /**
      * Positive lower bound on the dimensionless smallest-to-largest
      * normalized original design ratio.
+     *
+     * @exclusiveMinimum 0
      */
     minimumDesignRatio: number;
 
-    /** Positive work cap for one fixed-subset nonlinear optimizer. */
+    /**
+     * Positive work cap for one fixed-subset nonlinear optimizer.
+     *
+     * @exclusiveMinimum 0
+     */
     maxIterations: number;
 
-    /** Positive Jacobi sweep limit for each singular decomposition. */
+    /**
+     * Positive Jacobi sweep limit for each singular decomposition.
+     *
+     * @exclusiveMinimum 0
+     */
     maxSweeps: number;
   }
 

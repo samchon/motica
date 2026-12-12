@@ -53,13 +53,13 @@ export namespace AutoMovieArchetypeShuttlecock {
    *
    * @param params The scene subject and optional fixed rule dimensions.
    * @param seed Draws omitted dimensions reproducibly inside their bands.
-   * @returns The shuttlecock with rigid cork and separate feather volumes.
-   * @throws {AutoMovieArchetypeRefusal} On a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeShuttlecock.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeShuttlecock.Affordance,
     AutoMovieArchetypeShuttlecock.Dimension
   > {

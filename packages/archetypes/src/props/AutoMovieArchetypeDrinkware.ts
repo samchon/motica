@@ -28,15 +28,12 @@ export namespace AutoMovieArchetypeDrinkware {
    * @param params The kind, optional catalogue record, fill and dimensions.
    * @param seed Seed for omitted catalogue choices and band values. Omit it to
    *   use the first applicable record and each band midpoint.
-   * @returns The vessel and its kind-specific affordances.
-   * @throws {AutoMovieArchetypeRefusal} For an invalid kind, unavailable
-   *   catalogue record or dimension, a value outside its band or fixed
-   *   catalogue figure, or a fill other than a ratio from zero to one.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeDrinkware.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDrinkware.Affordance,
     AutoMovieArchetypeDrinkware.Dimension
   > {

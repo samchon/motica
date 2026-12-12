@@ -1,13 +1,15 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanObstacle,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import {
   prepareHumanObstacleBlocking,
 } from "../object-obstacles/prepareHumanObstacleBlocking";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Refuses a place to stand by a person when something solid lies between the
@@ -21,7 +23,7 @@ import {
  */
 export function prepareWalkClearBetween(
   context: IAutoMovieMotionHumanActionContext<object>,
-): (place: IAutoMovieVector3, person: IAutoMovieVector3) => void {
+): (place: IAutoMovieVector3, person: IAutoMovieVector3) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const obstacles: readonly IAutoMovieMotionHumanObstacle[] =
     context.obstacles();
   const need: IAutoMovieMotionHumanObstacle.INeed = {
@@ -30,19 +32,20 @@ export function prepareWalkClearBetween(
   };
   const blocking: ReturnType<typeof prepareHumanObstacleBlocking> =
     prepareHumanObstacleBlocking(obstacles, need);
-  return (place: IAutoMovieVector3, person: IAutoMovieVector3): void => {
+  return (place: IAutoMovieVector3, person: IAutoMovieVector3): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
     const block: IAutoMovieMotionHumanObstacle.IBlock | null = blocking(
       place,
       person,
     );
     if (block !== null)
-      throw new AutoMovieMotionHumanRefusal({
+      return humanValidationFailure(context, [{
         kind: "reach",
         axis: "path",
         value: block.subject,
         feasible: null,
         reason: `${block.subject} stands between the place to stop at and the person, ${block.distance.toFixed(2)} m from that place`,
         fix: "stop on the person's own side of it: name another side of them or another gap",
-      });
+      }], 0, place);
+    return { success: true, value: undefined };
   };
 }

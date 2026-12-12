@@ -1,4 +1,5 @@
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { refuseQuadrupedLocomotion } from "./refuseQuadrupedLocomotion";
 
 /**
@@ -7,16 +8,14 @@ import { refuseQuadrupedLocomotion } from "./refuseQuadrupedLocomotion";
  * @param collected The table's map, if any.
  * @param order The admitted automatic gaits.
  * @param explicit The admitted explicit-only gaits.
- * @returns The copied field to spread into the table, empty when absent.
- * @throws {AutoMovieArchetypeRefusal} For a key that is not explicit-only or
- * a value that is not ordered.
+ * @returns The copied field to spread into the table or its invalid mapping.
  */
 export function collectedQuadrupedGaitAdmission(
   collected: AutoMovieArchetypeQuadrupedGait.ITable["collected"],
   order: readonly AutoMovieArchetypeQuadrupedGait.Gait[],
   explicit: readonly AutoMovieArchetypeQuadrupedGait.Gait[],
-): Pick<AutoMovieArchetypeQuadrupedGait.ITable, "collected"> {
-  if (collected === undefined) return {};
+): AutoMovieArchetype.IAdmission<Pick<AutoMovieArchetypeQuadrupedGait.ITable, "collected">> {
+  if (collected === undefined) return { success: true, value: {} };
   const copy: Partial<
     Record<
       AutoMovieArchetypeQuadrupedGait.Gait,
@@ -30,12 +29,12 @@ export function collectedQuadrupedGaitAdmission(
           known === kind,
       );
     if (gait === undefined || parent === undefined || !order.includes(parent))
-      refuseQuadrupedLocomotion(
+      return refuseQuadrupedLocomotion(
         `table.collected.${kind}`,
         parent,
         "collect an explicit gait out of an ordered gait",
       );
     copy[gait] = parent;
   }
-  return { collected: copy };
+  return { success: true, value: { collected: copy } };
 }

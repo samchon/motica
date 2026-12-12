@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftCapReadJetResultValue } from "./IAutoMovieLoftCapReadJetResultValue";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /** Original-cap station preparation shared by the cap reader and loft jet cache. */
 export namespace IAutoMovieLoftCapRead {
@@ -10,10 +12,8 @@ export namespace IAutoMovieLoftCapRead {
    * The origin uses mm, unitless and 1/mm. The axes use unitless, 1/mm and
    * 1/mm².
    *
-   * A station outside original cap ownership returns null. The collapsed tip,
-   * unavailable scalar derivatives, absent axis derivative callback or a
-   * missing or malformed axis jet cause LoftCapRead.jet to throw. The loft jet
-   * cache retains the prepared callback and rows.
+   * A station without a cap succeeds with null. A collapsed cap or unavailable
+   * derivative returns its finding.
    */
-  export type IJetResult = IAutoMovieLoftCapReadJetResultValue | null;
+  export type IJetResult = IAutoMovieResult<IAutoMovieLoftCapReadJetResultValue | null, IAutoMovieGeometryError, null>;
 }

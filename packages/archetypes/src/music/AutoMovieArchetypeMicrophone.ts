@@ -26,14 +26,12 @@ export namespace AutoMovieArchetypeMicrophone {
    *
    * @param params The kind and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The microphone or stand.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band,
-   *   or one only the other kind has.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeMicrophone.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMicrophone.Affordance,
     AutoMovieArchetypeMicrophone.Dimension
   > {

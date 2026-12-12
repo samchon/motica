@@ -1,6 +1,5 @@
 import type { IAutoMovieRigidTransform } from "@automovie/interface";
 
-import type { IHumanPathKey } from "../prepared-tracks/IHumanPathKey";
 import { prepareHumanPathKeys } from "../prepared-tracks/prepareHumanPathKeys";
 
 /**
@@ -10,6 +9,6 @@ import { prepareHumanPathKeys } from "../prepared-tracks/prepareHumanPathKeys";
 export function humanReachPathKeys(
   path: (t: number) => IAutoMovieRigidTransform,
   stops: readonly number[],
-): readonly Pick<IHumanPathKey, "type" | "time">[] {
+): ReturnType<typeof prepareHumanPathKeys> {
   return prepareHumanPathKeys(path, stops);
 }

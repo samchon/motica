@@ -39,7 +39,7 @@ function prepared(
   sea: IAutoMovieWaterSurfaceGerstner | IAutoMovieWaterSurfaceSea,
 ): AutoMovieEngineWaterSurface.IPrepared {
   const result = AutoMovieEngineWaterSurface.prepare(sea);
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
   return result.value;
 }
 
@@ -199,8 +199,8 @@ describe("AutoMovieEngineWaterSurface.prepare", (): void => {
         waves: [extreme, extreme],
       });
       assert.ok(!doubled.success);
-      assert.equal(doubled.type, "waves");
-      assert.equal(doubled.axis, "waves[1]");
+      assert.equal(doubled.errors[0]!.cause, "waves");
+      assert.equal(doubled.errors[0]!.axis, "waves[1]");
     }
   });
 
@@ -217,9 +217,9 @@ describe("AutoMovieEngineWaterSurface.prepare", (): void => {
     for (const [waves, axis] of cases) {
       const rejected = AutoMovieEngineWaterSurface.prepare({ ...SEA, waves });
       assert.ok(!rejected.success, axis);
-      assert.equal(rejected.axis, axis);
+      assert.equal(rejected.errors[0]!.axis, axis);
       assert.equal(
-        rejected.type,
+        rejected.errors[0]!.cause,
         axis.endsWith(".steepness") ? "steepness" : "waves",
       );
     }
@@ -248,9 +248,9 @@ describe("AutoMovieEngineWaterSurface.prepare", (): void => {
         ...params,
       });
       assert.ok(!rejected.success, axis);
-      assert.equal(rejected.axis, axis);
+      assert.equal(rejected.errors[0]!.axis, axis);
       assert.equal(
-        rejected.type,
+        rejected.errors[0]!.cause,
         axis === "choppiness" ? "steepness" : "spectrum",
       );
     }

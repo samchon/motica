@@ -2,6 +2,7 @@ import type {
   IAutoMovieContourLoft64,
   IAutoMovieModel,
   IAutoMovieRecoveryAnalyticReport,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryTensorConstruction,
   IAutoMovieRecoveryTensorReport,
 } from "..";
@@ -26,6 +27,9 @@ export interface IAutoMovieRecoveryReconstruction {
 
   /** Contour incidences that remain unresolved after selecting delegated owners. */
   unresolved: IAutoMovieContourLoft64.IResult["unresolved"];
+
+  /** Findings from the contour source, including the original geometry diagnosis. */
+  contourFindings?: readonly IAutoMovieRecoveryError.IGeometry[];
 
   /** Numerical and topology diagnostics for the realized contour strips. */
   stripObservations: NonNullable<

@@ -1,13 +1,12 @@
 import type {
   IAutoMovieLoudnessMeter,
-  IAutoMovieProductionFrameRate,
   IAutoMovieProductionSoundAnalysis,
   IAutoMovieProductionSoundEvent,
   IAutoMovieProductionSoundPlan,
 } from "@automovie/interface";
 
 import { createLoudnessMeter } from "../loudness-metering/createLoudnessMeter";
-import { resolveProductionFrameRate } from "../production-clock/resolveProductionFrameRate";
+import type { ISoundSampleClock } from "../sound-rendering/prepareSoundSampleClock";
 
 /**
  * Analyze the exact limited stereo master and measure mixed peaks near expected
@@ -20,7 +19,7 @@ import { resolveProductionFrameRate } from "../production-clock/resolveProductio
 export function analyzeProductionSound(
   plan: IAutoMovieProductionSoundPlan,
   pcm: Float32Array,
-  frameToSample: (frame: number) => number,
+  clock: ISoundSampleClock,
   measuredMaster?: Pick<
     IAutoMovieLoudnessMeter.IMeasurement,
     "integratedLufs" | "truePeakDbtp"
@@ -47,6 +46,8 @@ export function analyzeProductionSound(
     measured = meter.measure();
   }
   const sampleFrames: number = pcm.length / 2;
+  const radius: number = plan.events.length === 0 ? 0 : Math.max(1, clock.at(1));
+  const { numerator, denominator } = clock.frameRate;
   return {
     version: 2,
     sampleRate: 48_000,
@@ -71,8 +72,7 @@ export function analyzeProductionSound(
           event.propagation?.boundary === "trimmed-at-segment"
             ? event.frame
             : (event.propagation?.arrivalFrame ?? event.frame);
-        const expected: number = frameToSample(expectedFrame);
-        const radius: number = Math.max(1, frameToSample(1));
+        const expected: number = clock.at(expectedFrame);
         let peakSample: number = expected;
         let peakValue: number = -1;
         for (
@@ -89,11 +89,9 @@ export function analyzeProductionSound(
             peakSample = sample;
           }
         }
-        const frameRate: IAutoMovieProductionFrameRate =
-          resolveProductionFrameRate(plan);
         const errorFrames: number =
-          (Math.abs(peakSample - expected) * frameRate.numerator) /
-          (plan.sampleRate * frameRate.denominator);
+          (Math.abs(peakSample - expected) * numerator) /
+          (plan.sampleRate * denominator);
         return {
           id: event.id,
           expectedSeconds: expected / plan.sampleRate,

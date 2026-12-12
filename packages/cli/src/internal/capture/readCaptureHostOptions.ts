@@ -4,7 +4,19 @@ import { readPageTimeout } from "../page/readPageTimeout";
 import { splitPageHostOptions } from "../page/splitPageHostOptions";
 import { CAPTURE_OPTIONS } from "./CAPTURE_OPTIONS";
 
-/** Admit capture host options and retain the capture request. */
+/**
+ * Admit capture host options and retain the capture request.
+ *
+ * Each mode refuses every option it does not read, so no option is dropped
+ * unread: `--retained` and `--review-rate` draw and write nothing and read only
+ * their own options, the lookup also its `--subject`, and only a drawn
+ * `--module` capture opens a page, seals a world root or resumes.
+ *
+ * @param values The command line, `--<name>` keys without their dashes.
+ * @returns The host options and the capture request the page reads.
+ * @throws For a missing or conflicting mode, an option the mode does not read
+ *   or a malformed value.
+ */
 export function readCaptureHostOptions(
   values: ReadonlyMap<string, string>,
 ): AutoMovieCliCaptureTypes.HostOptions {
@@ -27,9 +39,14 @@ export function readCaptureHostOptions(
   if (retained !== null && review !== null)
     throw new Error("Capture takes --retained or --review-rate, not both");
   if (retained !== null || review !== null) {
-    if (module !== null || file !== null)
+    const unread: string | undefined =
+      ["module", "file", "out"].find((key: string): boolean => taken.has(key)) ??
+      [...request.keys()].find(
+        (key: string): boolean => retained === null || key !== "subject",
+      );
+    if (unread !== undefined)
       throw new Error(
-        "Capture --retained and --review-rate read no --module or --file",
+        `Capture ${retained !== null ? "--retained" : "--review-rate"} takes no --${unread}`,
       );
   } else if (module !== null && file !== null)
     throw new Error("Capture takes --module or --file, not both");
@@ -37,15 +54,22 @@ export function readCaptureHostOptions(
     throw new Error(
       "Capture needs --module <subject module> to draw a subject, or --file <video> to capture a video file",
     );
+  // Only a drawn capture opens a page, seals a world root or journals its
+  // stills; a video file's are one FFmpeg extraction.
+  const resume: boolean = resumeText !== undefined;
+  if (module === null) {
+    const drawn: string | undefined = resume
+      ? "resume"
+      : ["props", "backend", "timeout-ms", "world-root"].find(
+          (key: string): boolean => taken.has(key),
+        );
+    if (drawn !== undefined)
+      throw new Error(
+        `Capture --${drawn} applies only to a drawn subject's --module`,
+      );
+  }
   const worldRoot: AutoMovieCliCaptureTypes.IWorldRootQuery | null =
     readWorldRoot(taken.get("world-root"));
-  if (worldRoot !== null && module === null)
-    throw new Error("Capture --world-root seals a drawn subject's --module");
-  // Only a drawn capture journals its stills; a video file's are one FFmpeg
-  // extraction, and the read modes draw nothing.
-  const resume: boolean = resumeText !== undefined;
-  if (resume && module === null)
-    throw new Error("Capture --resume resumes a drawn subject's --module");
   return {
     module,
     file,
@@ -54,7 +78,7 @@ export function readCaptureHostOptions(
     worldRoot,
     resume,
     backend: readPageBackend(taken.get("backend"), "Capture"),
-    timeout: readPageTimeout(taken.get("timeout-ms")),
+    timeout: readPageTimeout(taken.get("timeout-ms"), "Capture"),
     retained,
     review,
     request,
@@ -86,13 +110,15 @@ function readRetained(
     return null;
   }
   const recordSha256: string = required(taken, "record-sha256", "--retained");
-  const [fromFrame, endFrame] = wholePair(
+  const [fromFrame, endFrame]: [number, number] = wholePair(
     required(taken, "frames", "--retained"),
     "frames",
   );
   const subject: string | undefined = request.get("subject");
   if (subject === undefined)
-    throw new Error("Capture --retained needs subject=<name> of the record");
+    throw new Error(
+      "Capture --retained needs --subject <name>, the record's subject",
+    );
   const projectionKey: string | undefined = taken.get("projection-key");
   const videoSha256: string | undefined = taken.get("video-sha256");
   const stream: string | undefined = taken.get("stream");
@@ -134,7 +160,10 @@ function readReview(
         throw new Error(`Capture option --${key} needs --review-rate <rate>`);
     return null;
   }
-  const [numerator, denominator = "1"] = rate.split("/");
+  const parts: string[] = rate.split("/");
+  if (parts.length > 2)
+    throw new Error(`Capture --review-rate "${rate}" is not <n> or <n>/<d>`);
+  const [numerator, denominator = "1"]: string[] = parts;
   const decisive: string | undefined = taken.get("decisive");
   return {
     frameRate: [

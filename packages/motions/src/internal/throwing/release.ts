@@ -2,8 +2,7 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanRelease,
 } from "@automovie/interface";
 
@@ -13,7 +12,8 @@ import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Letting go: a hand opens on what it holds, and the held prop leaves it.
@@ -36,7 +36,7 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
  */
 export function release(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRelease.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
     context,
     context.params.hand,
@@ -46,37 +46,57 @@ export function release(
   const launch: IAutoMovieMotionHumanRelease.IParams["launch"] =
     context.params.launch;
   if (held === undefined && launch === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "hand",
       value: side,
       reason: `${context.subject}'s ${side} hand holds nothing to let go of`,
       fix: "take a prop in that hand first, or release the other hand",
-    });
-  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "open" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+    }, context.offset);
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"hold" | "open">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "hold", length: PAUSE, event: false },
         { name: "open", length: PAUSE },
       ],
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "hold" | "open" | "end"> = clock.value;
   const open: number = phases.time("open");
-  const parts: IAutoMovieMotionHumanPreparedPart[] = [];
-  if (held !== undefined && launch?.prop !== held)
+  const parts: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [];
+  if (held !== undefined && launch?.prop !== held) {
+    const sample: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>> =
+      AutoMovieMotionHumanFrame.prepareSample(context, {
+        target: { type: "held", prop: held },
+      })(open);
+    if (!sample.success) {
+      const prefix: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"hold">> =
+        AutoMovieMotionHumanPhases.sequenceResult(context, {
+          phases: [{ name: "hold", length: open, fixed: true, event: false }],
+        });
+      if (!prefix.success) return withContactWarnings({
+        ...prefix, errors: [...sample.errors, ...prefix.errors],
+      }, clock, sample);
+      return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        overlay: true,
+        phases: prefix.value,
+        base: AutoMovieMotionHumanBase.entered(context, { phases: prefix.value }),
+        parts: [sample],
+      }), clock, prefix);
+    }
     parts.push(
-      AutoMovieMotionHumanCustody.launch(context, {
+      withContactWarnings(AutoMovieMotionHumanCustody.prepareLaunch(context, {
         phases,
         prop: held,
         sides: [side],
         time: "open",
         aim: {
           type: "velocity",
-          velocity: AutoMovieMotionHumanFrame.prepareSample(context, {
-            target: { type: "held", prop: held },
-          })(open).velocity,
+          velocity: sample.value.velocity,
         },
-      }),
+      }), sample),
     );
+  }
   if (launch !== undefined)
     parts.push(
       AutoMovieMotionHumanCustody.loose(context, {
@@ -89,7 +109,7 @@ export function release(
         speed: launch.speed,
       }),
     );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     overlay: true,
     interrupts: {
       any: [
@@ -102,7 +122,7 @@ export function release(
       ],
     },
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base: { ...clock, value: AutoMovieMotionHumanBase.entered(context, { phases }) },
     parts,
   });
 }

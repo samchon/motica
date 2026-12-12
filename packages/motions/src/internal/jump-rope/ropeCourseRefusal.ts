@@ -1,14 +1,21 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A rope course's refusal from its positional fields.
  */
 export function ropeCourseRefusal(
-  kind: ConstructorParameters<typeof AutoMovieMotionHumanRefusal>[0]["kind"],
+  context: IAutoMovieMotionHumanActionContext,
+  kind: Parameters<typeof refuseHumanMotion>[0]["kind"],
   axis: string,
   value: unknown,
   reason: string,
   fix: string,
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({ kind, axis, value, reason, fix });
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return refuseHumanMotion(
+    { kind, axis, value, reason, fix, performer: context.subject },
+    context.offset,
+    context.entry.posture.root,
+  );
 }

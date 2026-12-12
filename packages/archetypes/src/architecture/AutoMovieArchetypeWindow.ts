@@ -68,14 +68,12 @@ export namespace AutoMovieArchetypeWindow {
    *   optional simulated pane fracture calibration.
    * @param seed Numeric seed for omitted measurements. With no seed, the frame
    *   opening is 0.9 metres wide by 1.05 metres high.
-   * @returns The window with its sash, moving handle, sill and aperture.
-   * @throws {AutoMovieArchetypeRefusal} If a kind, fixed value or fracture
-   *   calibration is inadmissible.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeWindow.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWindow.Affordance,
     AutoMovieArchetypeWindow.Dimension
   > {

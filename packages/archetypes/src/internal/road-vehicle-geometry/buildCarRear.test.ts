@@ -46,10 +46,10 @@ function rear(kind: AutoMovieArchetypeCar.Kind): { ids: string[]; first: string 
 describe("buildCarRear", (): void => {
   test("gives each class its own rear: a boot, the van's cargo bay, the pickup's bed", (): void => {
     for (const [kind, ids, first] of [
-      ["sedan", ["boot", "load"], "boot"],
-      ["hatchback", ["boot", "load"], "boot"],
-      ["van", ["cargo"], "bulkhead"],
-      ["pickup", ["bed", "tailgate"], "cab-back"],
+      ["sedan", ["boot", "bootGrip", "load"], "boot"],
+      ["hatchback", ["boot", "bootGrip", "load"], "boot"],
+      ["van", ["cargo", "cargoLeftDoor", "cargoLeftDoorHandle", "cargoRightDoor", "cargoRightDoorHandle"], "bulkhead"],
+      ["pickup", ["bed", "tailgate", "tailgateGrip"], "cab-back"],
     ] satisfies [AutoMovieArchetypeCar.Kind, string[], string][]) {
       const built = rear(kind);
       assert.deepEqual(built.ids, ids, kind);

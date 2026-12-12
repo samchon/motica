@@ -3,13 +3,14 @@ import { test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMoviePrimitiveShape } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import { buildStageShaftConstruction } from "./buildStageShaftConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function prop(height: number | undefined, ratio: number) {
-  return buildStageShaftConstruction("pike", height === undefined ? {} : { height }, 1, ratio, (builder, h, top, radius): void => {
+  return requireArchetypeFixture(buildStageShaftConstruction("pike", height === undefined ? {} : { height }, 1, ratio, (builder, h, top, radius): void => {
     builder.ball("ornament", radius, AutoMovieEngineVector3.create(0, h + top, 0));
-  });
+  }));
 }
 
 function solid(archetype: ReturnType<typeof prop>, id: string) {
@@ -48,5 +49,5 @@ test("holds the grip at the shaft's middle over 22% of the height, at most 14 cm
 });
 
 test("refuses a given height outside the authored 0.55-2.4 m scale", (): void => {
-  for (const height of [0.5, 2.5]) assert.throws((): unknown => prop(height, 0.8), AutoMovieArchetypeRefusal, `${height}`);
+  for (const height of [0.5, 2.5]) assert.throws((): unknown => prop(height, 0.8), isArchetypeError, `${height}`);
 });

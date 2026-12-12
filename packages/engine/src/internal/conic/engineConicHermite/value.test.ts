@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieConicHermite } from "@automovie/interface";
 
 import { create } from "./create";
@@ -27,8 +29,8 @@ function cubic(patch: IAutoMovieConicHermite.IPatch, t: number): [number, number
 
 test("reads the extent at the first end and the cubic's radius inside", (): void => {
   const patch = patchOf();
-  assert.equal(value(patch, 0), 2);
+  assert.equal(requireGeometryValue(value(patch, 0)), 2);
   const [x, y] = cubic(patch, 1);
-  assert.ok(Math.abs(value(patch, patch.angle) - Math.hypot(x, y)) < 1e-15);
-  assert.throws((): unknown => value(patch, 1), /no admitted ray/);
+  assert.ok(Math.abs(requireGeometryValue(value(patch, patch.angle)) - Math.hypot(x, y)) < 1e-15);
+  assert.match(readMissingGeometryRefusal(value(patch, 1)), /no admitted ray/);
 });

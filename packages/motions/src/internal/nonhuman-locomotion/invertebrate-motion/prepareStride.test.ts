@@ -39,12 +39,16 @@ describe("prepareStride", () => {
     assert.deepEqual([stride.phase(4), stride.count(4)], [0.5, 2]);
   });
 
-  test("returns the gait's refusal and throws on a clock with no strides", () => {
-    const refused = prepareStride(CLOCK, { pairs: PAIRS, duty: 0, lag: 0.5, opposition: 0.5 });
+  test("reports gait and clock findings from the same invalid stride", () => {
+    const refused = prepareStride(
+      { ...CLOCK, frequency: 0, end: CLOCK.start },
+      { pairs: PAIRS, duty: 0, lag: 0.5, opposition: 0.5 },
+    );
     assert.ok(!refused.success);
-    assert.deepEqual([refused.type, refused.axis], ["duty", "duty"]);
-    const gait = { pairs: PAIRS, duty: 0.5, lag: 0.5, opposition: 0.5 };
-    assert.throws(() => prepareStride({ ...CLOCK, frequency: 0 }, gait), /frequency/);
-    assert.throws(() => prepareStride({ ...CLOCK, end: CLOCK.start }, gait), /end .* start/);
+    assert.equal(refused.value, null);
+    assert.deepEqual(
+      refused.errors.map(({ cause, axis, value }) => [cause, axis, value]),
+      [["duty", "duty", 0], ["frequency", "frequency", 0], ["end", "end", CLOCK.start]],
+    );
   });
 });

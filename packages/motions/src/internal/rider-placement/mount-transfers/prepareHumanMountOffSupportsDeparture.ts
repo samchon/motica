@@ -5,7 +5,7 @@ import {
 } from "@automovie/engine";
 import type { IAutoMovieRigidTransform } from "@automovie/interface";
 
-import type { IHumanMountOffSupportsOffset } from "./IHumanMountOffSupportsOffset";
+import type { HumanMountOffSupportsOffset } from "./HumanMountOffSupportsOffset";
 import type { IHumanMountOffSupportsRate } from "./IHumanMountOffSupportsRate";
 
 /**
@@ -16,7 +16,7 @@ import type { IHumanMountOffSupportsRate } from "./IHumanMountOffSupportsRate";
 export function prepareHumanMountOffSupportsDeparture(
   rate: IHumanMountOffSupportsRate,
   span: number,
-): IHumanMountOffSupportsOffset | undefined {
+): HumanMountOffSupportsOffset | undefined {
   const speed: number =
     AutoMovieEngineVector3.length(rate.spin) /
     AutoMovieEngineQuaternion.DEG2RAD;

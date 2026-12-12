@@ -12,7 +12,7 @@ import type { IContactImpactScanGapResult } from "./IContactImpactScanGapResult"
 import type { IContactImpactScanOther } from "./IContactImpactScanOther";
 import type { IContactImpactScanState } from "./IContactImpactScanState";
 import type { IContactImpactScanStep } from "./IContactImpactScanStep";
-import type { IContactWeaponReader } from "./IContactWeaponReader";
+import type { ContactWeaponReader } from "./ContactWeaponReader";
 import { certifiedContactImpactScan } from "./certifiedContactImpactScan";
 import { contactBoundsDistance } from "./contactBoundsDistance";
 import { contactWeaponFrameBounds } from "./contactWeaponFrameBounds";
@@ -51,7 +51,7 @@ export function prepareContactImpactScan(
 ): ContactImpactScanReader {
   const live: number = weapon.start ?? -Infinity;
   const gone: number = weapon.end ?? Infinity;
-  const sample: IContactWeaponReader = prepareSampleContactWeapon(weapon);
+  const sample: ContactWeaponReader = prepareSampleContactWeapon(weapon);
   return (
     bodies: readonly IAutoMovieResolveContactEvents.IBody[],
     stops: IAutoMovieResolveContactEvents.IStops,

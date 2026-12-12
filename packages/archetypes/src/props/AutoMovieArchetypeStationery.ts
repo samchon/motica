@@ -25,15 +25,13 @@ export namespace AutoMovieArchetypeStationery {
    *   dimensions. Only a clipboard uses a catalogue model.
    * @param seed Numeric seed for omitted values. Without it bands use midpoints
    *   and the clipboard uses model `56055`.
-   * @returns The named construction with its original `stationery` default ID
-   *   and local contact frames.
-   * @throws {AutoMovieArchetypeRefusal} If a kind, model or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.and local contact frames.
+
    */
   export function create(
     params: AutoMovieArchetypeStationery.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStationery.Affordance,
     AutoMovieArchetypeStationery.Dimension
   > {

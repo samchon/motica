@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import { BOW_STRING } from "./BOW_STRING";
 import { bowLimbs } from "./bowLimbs";
 
@@ -58,7 +58,7 @@ describe("bowLimbs", (): void => {
     ] satisfies [number, number, number, "half" | "brace" | "travel"][])
       assert.throws(
         (): unknown => bowLimbs(half, brace, travel),
-        (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === axis,
+        (error: unknown): boolean => isArchetypeError(error) && error.axis === axis,
         `${axis}: ${half}, ${brace}, ${travel}`,
       );
   });
@@ -76,7 +76,7 @@ describe("bowLimbs numerics", (): void => {
     ] as const)
       assert.throws(
         () => bowLimbs(half, brace, travel),
-        (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "geometry",
+        (error: unknown): boolean => isArchetypeError(error) && error.axis === "geometry",
         `${half} ${brace} ${travel}`,
       );
   });

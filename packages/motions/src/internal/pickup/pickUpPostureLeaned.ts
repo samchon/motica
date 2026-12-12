@@ -8,15 +8,16 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareLowerHumanPosture } from "../body-kinematics/prepareLowerHumanPosture";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareRested as seatedHandsPrepareRested } from "../body-kinematics/seated-hands/prepareRested";
@@ -28,6 +29,7 @@ import { prepareHumanTrunkPoseIncline } from "../trunk-pose/prepareHumanTrunkPos
 import type { IStance as IPickUpPostureStance } from "./pick-up-posture/IStance";
 import { SEATED_LEAN as PICK_UP_POSTURE_SEATED_LEAN } from "./pick-up-posture/SEATED_LEAN";
 import { SEATED_REACH as PICK_UP_POSTURE_SEATED_REACH } from "./pick-up-posture/SEATED_REACH";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A seated body leaned forward until the arm reaches a grip: the trunk inclines
@@ -51,7 +53,7 @@ export function pickUpPostureLeaned(
   side: AutoMovieHumanSide,
   grip: IAutoMovieVector3,
   reach?: number,
-): IPickUpPostureStance {
+): IAutoMovieResult<IPickUpPostureStance, IAutoMovieMotionError, null> {
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
   const base: IAutoMovieMotionHumanBase = context.entry.base;
   if (base.kind !== "seated")
@@ -222,24 +224,24 @@ export function pickUpPostureLeaned(
     AutoMovieEngineVector3.subtract(grip, from),
   );
   if (away > extent)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "prop",
       value: away,
       feasible: { kind: "range", minimum: 0, maximum: extent, unit: "m" },
       reason: `${context.subject}: the grip lies ${away.toFixed(3)} m from the ${side} shoulder, beyond the ${extent.toFixed(3)} m a seated person reaches by leaning; stand and step closer first`,
       fix: "stand and step closer first, or bring the prop within the seated reach",
-    });
+    }, context.entry.time, grip);
   const farthestLean: number = far(PICK_UP_POSTURE_SEATED_LEAN);
   if (farthestLean > limit)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "prop",
       value: farthestLean,
       feasible: { kind: "range", minimum: 0, maximum: limit, unit: "m" },
       reason: `${context.subject}: the grip lies ${farthestLean.toFixed(3)} m from the ${side} shoulder even with the trunk leaned ${PICK_UP_POSTURE_SEATED_LEAN} degrees forward from the seat, beyond the arm's ${limit.toFixed(3)} m; stand and step closer first`,
       fix: "stand and step closer first, or bring the prop within the seated reach",
-    });
+    }, context.entry.time, grip);
   // The least lean that reaches, by bisection to a hundredth of a degree.
   const pitch: number =
     far(0) <= limit
@@ -253,11 +255,12 @@ export function pickUpPostureLeaned(
   const at: IPickUpPostureStance["at"] = (
     ratio: number,
   ): IAutoMovieMotionHumanPosture => lower(entry, ratio);
-  return {
+  const value: IPickUpPostureStance = {
     posture: at(1),
     at,
     lower,
   };
+  return { success: true, value };
 }
 
 /**

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanVehicleCabin } from "../../carrier/AutoMovieMotionHumanVehicleCabin";
@@ -12,7 +11,7 @@ import { prepare } from "./prepare";
  */
 export function vehicleCabinPilot(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanVehicleCabin.IPilot>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepare> {
   const { yoke, instrument, throttle }: AutoMovieMotionHumanVehicleCabin.IPilot = context.params;
   return prepare(context, yoke, instrument, throttle, {
     scan: "instrumentScan",

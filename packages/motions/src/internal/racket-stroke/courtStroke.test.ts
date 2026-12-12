@@ -1,15 +1,29 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import type { IAutoMovieMotionHumanActionPlan } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { COURT_STROKE_PROFILES } from "./COURT_STROKE_PROFILES";
 import { REFERENCE_STATURE } from "./court-stroke/REFERENCE_STATURE";
 import { courtStroke } from "./courtStroke";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("courtStroke", () => {
-  test("scales stroke beat duration by sqrt(stature / REFERENCE_STATURE) and mirrors lead foot by side", async () => {
+  test("reports a refused pace before constructing a stroke clock", async (): Promise<void> => {
+    const outcome: ReturnType<typeof courtStroke> = courtStroke(
+      motionActionContext(await humanFixtureBody("m-average"), { manner: { pace: 0 } }),
+      "tennisServe",
+      {},
+    );
+    assert.ok(!outcome.success);
+    assert.equal(outcome.value, null);
+    assert.equal(outcome.errors[0]?.axis, "manner.pace");
+    assert.equal(outcome.errors[0]?.value, 0);
+  });
+
+  test("scales stroke beat duration by sqrt(stature / REFERENCE_STATURE) and mirrors lead foot by side", async (): Promise<void> => {
     const body = await humanFixtureBody("m-average");
     const scale = Math.sqrt(body.measure.stature / REFERENCE_STATURE);
     const beats = COURT_STROKE_PROFILES.tennisForehand.beats;
@@ -17,8 +31,8 @@ describe("courtStroke", () => {
 
     const rightCtx = motionActionContext(body, { side: "right" as const });
     const leftCtx = motionActionContext(body, { side: "left" as const });
-    const rightPlan = courtStroke(rightCtx, "tennisForehand", {});
-    const leftPlan = courtStroke(leftCtx, "tennisForehand", {});
+    const rightPlan: IAutoMovieMotionHumanActionPlan = requireMotionValue(courtStroke(rightCtx, "tennisForehand", {}));
+    const leftPlan: IAutoMovieMotionHumanActionPlan = requireMotionValue(courtStroke(leftCtx, "tennisForehand", {}));
 
     assert.equal(rightPlan.contact, "stroke");
     assert.ok(nclose(rightPlan.end, expectedEnd, 1e-9));
@@ -39,10 +53,10 @@ describe("courtStroke", () => {
     );
   });
 
-  test("inserts symmetric takeoff and landing flight events on airborne strokes", async () => {
+  test("inserts symmetric takeoff and landing flight events on airborne strokes", async (): Promise<void> => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, { side: "right" as const });
-    const serve = courtStroke(ctx, "tennisServe", {});
+    const serve: IAutoMovieMotionHumanActionPlan = requireMotionValue(courtStroke(ctx, "tennisServe", {}));
 
     const takeoff = serve.events.find((e) => e.name === "takeoff")!.time;
     const stroke = serve.events.find((e) => e.name === "stroke")!.time;

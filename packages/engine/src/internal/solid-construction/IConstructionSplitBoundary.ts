@@ -1,6 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieSolidSurface,
+  IAutoMovieSolidCycle,
 } from "@automovie/interface";
 
 /** A regular parent cut prepared for one realization, with its chart maps. */
@@ -15,5 +16,5 @@ export interface IConstructionSplitBoundary {
   out: 1 | -1;
 
   /** The cut's address in the original host chart, in mm. */
-  at: (phase: number) => number;
+  at: NonNullable<IAutoMovieSolidCycle.ICycle["along"]>;
 }

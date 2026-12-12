@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
 import { createSpacecraftArchetype } from "./createSpacecraftArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeSpacecraft } from "../../vehicles/AutoMovieArchetypeSpacecraft";
 import { AutoMovieEngineModelValidation, AutoMovieEngineQuaternion } from "@automovie/engine";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 function near(actual: number | undefined, expected: number): void {
   assert.ok(actual !== undefined, `${expected} is stated`);
@@ -13,7 +14,7 @@ function near(actual: number | undefined, expected: number): void {
 }
 
 describe("createSpacecraftArchetype", (): void => {
-  const craft = createSpacecraftArchetype({}, 1);
+  const craft = requireArchetypeFixture(createSpacecraftArchetype({}, 1));
   const { length, hatchWidth, hatchHeight, walkwayLength } = craft.dimensions;
 
   test("opens the boarding hatch in the rear bulkhead, hinged at its side", (): void => {
@@ -51,19 +52,16 @@ describe("createSpacecraftArchetype staging", (): void => {
   }
 
   test("replays a seed, varies another and refuses a hatch too narrow to walk through", (): void => {
-    const first = createSpacecraftArchetype({}, 1010);
-    const replay = createSpacecraftArchetype({}, 1010);
+    const first = requireArchetypeFixture(createSpacecraftArchetype({}, 1010));
+    const replay = requireArchetypeFixture(createSpacecraftArchetype({}, 1010));
     assert.deepEqual([first.dimensions, first.parts, first.affordances], [replay.dimensions, replay.parts, replay.affordances]);
-    const variant = createSpacecraftArchetype({}, 1011);
+    const variant = requireArchetypeFixture(createSpacecraftArchetype({}, 1011));
     assert.ok(first.dimensions.length !== variant.dimensions.length || first.dimensions.width !== variant.dimensions.width);
-    assert.throws(
-      () => createSpacecraftArchetype({ hatchWidth: 0.4 }, 19),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "hatchWidth",
-    );
+    assertArchetypeRefused(createSpacecraftArchetype({ hatchWidth: 0.4 }, 19), { axis: "hatchWidth" });
   });
 
   test("boards flush from the walkway through the rear aperture onto the deck", (): void => {
-    const set = createSpacecraftArchetype(PARAMS, 18);
+    const set = requireArchetypeFixture(createSpacecraftArchetype(PARAMS, 18));
     assert.ok(AutoMovieEngineModelValidation.validateModel({ model: set }).success);
     assert.equal(set.id, "civilian-transport");
     const aperture: IAutoMovieAffordance = set.affordance("boardingOpening");
@@ -87,7 +85,7 @@ describe("createSpacecraftArchetype staging", (): void => {
   });
 
   test("tapers the hull to a narrower windscreen while keeping the cabin hollow and its headroom", (): void => {
-    const set = createSpacecraftArchetype(PARAMS, 18);
+    const set = requireArchetypeFixture(createSpacecraftArchetype(PARAMS, 18));
     const port = archetypeExtent(set, "x", ["cabin-port"]);
     close(port.high, 2, "half the width");
     assert.ok(archetypeExtent(set, "x", ["windscreen"]).high < port.high - 0.5, "narrower windscreen");
@@ -97,10 +95,10 @@ describe("createSpacecraftArchetype staging", (): void => {
   });
 
   test("swings the hatch out a right angle with its grip, leaving the walkway in place", (): void => {
-    const set = createSpacecraftArchetype(PARAMS, 18);
+    const set = requireArchetypeFixture(createSpacecraftArchetype(PARAMS, 18));
     const pivot: IAutoMovieVector3 = set.affordance("boardingHatch").frame.translation;
     const shut: IAutoMovieVector3 = set.affordance("boardingHandle").frame.translation;
-    const open = set.articulate({ boardingHatch: 90 });
+    const open = requireArchetypeFixture(set.articulate({ boardingHatch: 90 }));
     const handle: IAutoMovieVector3 = open.affordance("boardingHandle").frame.translation;
     close(archetypeExtent(set, "x", ["hatch-leaf"]).size, 1.4, "shut leaf spans the aperture");
     close(archetypeExtent(open, "x", ["hatch-leaf"]).high, -0.7, "open leaf outside the clear width");
@@ -114,8 +112,8 @@ describe("createSpacecraftArchetype staging", (): void => {
   });
 
   test("fixes two cabin handrails along the wall, clear of it, that stay as the hatch opens", (): void => {
-    const set = createSpacecraftArchetype(PARAMS, 18);
-    const open = set.articulate({ boardingHatch: 90 });
+    const set = requireArchetypeFixture(createSpacecraftArchetype(PARAMS, 18));
+    const open = requireArchetypeFixture(set.articulate({ boardingHatch: 90 }));
     const wall: number = archetypeExtent(set, "x", ["cabin-starboard"]).high;
     for (const [id, station] of [
       ["aftHandrail", -2.8],
@@ -140,7 +138,7 @@ describe("createSpacecraftArchetype staging", (): void => {
   });
 
   test("seats the crew facing its console in a tight cabin, clear of the boarding lane", (): void => {
-    const tight = createSpacecraftArchetype({ width: 3.4, length: 6, cabinHeight: 2.45, hatchWidth: 1.6, hatchHeight: 2.2 }, 20);
+    const tight = requireArchetypeFixture(createSpacecraftArchetype({ width: 3.4, length: 6, cabinHeight: 2.45, hatchWidth: 1.6, hatchHeight: 2.2 }, 20));
     assert.ok(AutoMovieEngineModelValidation.validateModel({ model: tight }).success);
     const seat: IAutoMovieAffordance = tight.affordance("crewSeat");
     const controls: IAutoMovieAffordance = tight.affordance("controlConsole");

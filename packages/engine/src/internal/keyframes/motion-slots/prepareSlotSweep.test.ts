@@ -23,34 +23,37 @@ describe("prepareSlotSweep", () => {
     capacity,
     load,
   });
+  const prepare = (capacity: number, load: number) => (claims: readonly IAutoMovieMotionSlot.IClaim[]): IAutoMovieMotionSlot.IError[] => {
+    const errors: IAutoMovieMotionSlot.IError[] = [];
+    prepareSlotSweep(slot(capacity, load))(claims.map((claim, index) => ({ claim, index })), errors);
+    return errors;
+  };
 
   test("admits windows that only touch, since a closing goes before an opening", () => {
-    const sweep = prepareSlotSweep(slot(1, 1));
-    assert.equal(sweep([claim(1, 2), claim(0, 1), claim(2, 3)]), null);
-    assert.equal(sweep([]), null);
+    const sweep = prepare(1, 1);
+    assert.deepEqual(sweep([claim(1, 2), claim(0, 1), claim(2, 3)]), []);
+    assert.deepEqual(sweep([]), []);
   });
 
   test("refuses the open claims past capacity, the one beyond it last", () => {
     const later = claim(1, 3);
     const earlier = claim(0, 2);
-    assert.deepEqual(prepareSlotSweep(slot(1, 10))([later, earlier]), {
-      success: false,
-      type: "capacity",
-      conflicts: [earlier, later],
-    });
+    const errors = prepare(1, 10)([later, earlier]);
+    assert.deepEqual(errors.map(({ cause, conflicts }) => ({ cause, conflicts })), [
+      { cause: "capacity", conflicts: [earlier, later] },
+    ]);
   });
 
   test("refuses the open claims whose weights sum past the load", () => {
     const heavy = claim(0, 2, 0.75);
     const light = claim(1, 3, 0.5);
-    const sweep = prepareSlotSweep(slot(2, 1));
-    assert.deepEqual(sweep([heavy, light]), {
-      success: false,
-      type: "load",
-      conflicts: [heavy, light],
-    });
+    const sweep = prepare(2, 1);
+    const errors = sweep([heavy, light]);
+    assert.deepEqual(errors.map(({ cause, conflicts }) => ({ cause, conflicts })), [
+      { cause: "load", conflicts: [heavy, light] },
+    ]);
     // An unweighted claim adds nothing, and a sum at the load is admitted.
-    assert.equal(sweep([heavy, claim(1, 3)]), null);
-    assert.equal(sweep([heavy, claim(1, 3, 0.25)]), null);
+    assert.deepEqual(sweep([heavy, claim(1, 3)]), []);
+    assert.deepEqual(sweep([heavy, claim(1, 3, 0.25)]), []);
   });
 });

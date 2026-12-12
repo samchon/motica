@@ -7,9 +7,11 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieGeometryError,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalShapeBox,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -48,28 +50,50 @@ export function prepareMeasured(
     parts: readonly IHumanColliderPlacementPlaced[],
   ): ISelectiveSetDownGripMeasure => {
     return {
-      selected: (
+      selected(
         shape: IAutoMoviePhysicalShapeBox,
         frame: IAutoMovieRigidTransform,
         axis: IAutoMovieVector3 = X,
-      ): boolean => {
+      ): ReturnType<ISelectiveSetDownGripMeasure["selected"]> {
         const negative: IAutoMovieVector3 = AutoMovieEngineVector3.scale(axis, -1);
-        return (
-          (hasFace(parts, thumb, shape, frame, axis) &&
-            hasFace(parts, index, shape, frame, negative)) ||
-          (hasFace(parts, index, shape, frame, axis) &&
-            hasFace(parts, thumb, shape, frame, negative))
-        );
+        const first: ReturnType<typeof pair> = pair(thumb, index);
+        if (!first.success || first.value) return first;
+        const second: ReturnType<typeof pair> = pair(index, thumb);
+        return first.warnings === undefined ? second
+          : { ...second, warnings: [...first.warnings, ...(second.warnings ?? [])] };
+
+        function pair(
+          positive: readonly AutoMovieHumanoidBone[],
+          opposed: readonly AutoMovieHumanoidBone[],
+        ): ReturnType<typeof hasFace> {
+          const one: ReturnType<typeof hasFace> = hasFace(parts, positive, shape, frame, axis);
+          if (!one.success || !one.value) return one;
+          const other: ReturnType<typeof hasFace> = hasFace(parts, opposed, shape, frame, negative);
+          return one.warnings === undefined ? other
+            : { ...other, warnings: [...one.warnings, ...(other.warnings ?? [])] };
+        }
       },
-      pinchGaps: (shape, frame, axis): string => {
-        const positive = prepareGripFace(shape, frame, axis);
-        const negative = prepareGripFace(
+      pinchGaps(
+        shape: IAutoMoviePhysicalShapeBox,
+        frame: IAutoMovieRigidTransform,
+        axis: IAutoMovieVector3,
+      ): ReturnType<ISelectiveSetDownGripMeasure["pinchGaps"]> {
+        const positive: ReturnType<typeof prepareGripFace> = prepareGripFace(shape, frame, axis);
+        const negative: ReturnType<typeof prepareGripFace> = prepareGripFace(
           shape,
           frame,
           AutoMovieEngineVector3.scale(axis, -1),
         );
+        const warnings: readonly IAutoMovieGeometryError[] = [...(positive.warnings ?? []), ...(negative.warnings ?? [])];
+        if (!positive.success || !negative.success)
+          return {
+            success: false, value: null,
+            errors: [...(positive.success ? [] : positive.errors), ...(negative.success ? [] : negative.errors)],
+            ...(warnings.length === 0 ? {} : { warnings }),
+          };
+        const faces: readonly [typeof positive.value, typeof negative.value] = [positive.value, negative.value];
         function gaps(digit: readonly AutoMovieHumanoidBone[]): string {
-          return [positive, negative].map((face): string => {
+          return faces.map((face): string => {
             let distance: number = Infinity;
             for (const part of parts)
               if (digit.includes(part.bone))
@@ -84,21 +108,20 @@ export function prepareMeasured(
               : `${(1000 * distance).toFixed(3)} mm`;
           }).join(" / ");
         }
-        return `thumb ${gaps(thumb)}, index ${gaps(index)} (positive / negative face)`;
+        const value: string = `thumb ${gaps(thumb)}, index ${gaps(index)} (positive / negative face)`;
+        return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
       },
-      retained: (
+      retained(
         shape: IAutoMoviePhysicalShapeBox,
         frame: IAutoMovieRigidTransform,
         axis: IAutoMovieVector3 = X,
-      ): boolean => {
+      ): ReturnType<ISelectiveSetDownGripMeasure["retained"]> {
         const palm: IHumanColliderPlacementPlaced | undefined = parts.find(
           (p): boolean => p.bone === `${side}Hand`,
         );
-        return (
-          palm !== undefined &&
-          gap(palm, frame, shape) <= SELECTIVE_SET_DOWN_CONTACT &&
-          hasFace(parts, ring, shape, frame, axis)
-        );
+        return palm !== undefined && gap(palm, frame, shape) <= SELECTIVE_SET_DOWN_CONTACT
+          ? hasFace(parts, ring, shape, frame, axis)
+          : { success: true, value: false };
       },
       clear: (
         shape: IAutoMoviePhysicalShape,
@@ -146,7 +169,7 @@ function hasFace(
   shape: IAutoMoviePhysicalShapeBox,
   frame: IAutoMovieRigidTransform,
   axis: IAutoMovieVector3,
-): boolean {
+): IAutoMovieResult<boolean, IAutoMovieGeometryError, null> {
   const box: IAutoMovieRigidTransform =
     AutoMovieEngineRigidTransform.prepareCompose(frame)(shape.transform);
   const outward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -154,47 +177,46 @@ function hasFace(
     axis,
   );
   let face: ReturnType<typeof prepareGripFace> | undefined;
-  return parts.some(
-    (part): boolean =>
-      digit.includes(part.bone) &&
-      part.shapes.some((segment): boolean => {
-        if (segment.kind !== "capsule") return false;
-        const capsule: IAutoMovieRigidTransform =
-          AutoMovieEngineRigidTransform.prepareCompose(part.pose)(
-            segment.transform,
-          );
-        const span: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-          capsule.rotation,
-          { x: 0, y: segment.halfLength, z: 0 },
-        );
-        const nearest: ReturnType<
-          ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeNearest>
-        > = AutoMovieEnginePhysics.preparePhysicalShapeNearest(shape, [
-          segment.radius,
-          segment.radius,
-        ])(
-          frame,
-          AutoMovieEngineVector3.subtract(capsule.position, span),
-          AutoMovieEngineVector3.add(capsule.position, span),
-        );
-        if (
-          nearest.distance > SELECTIVE_SET_DOWN_CONTACT ||
-          nearest.distance < -ROUNDING
-        )
-          return false;
-        if (AutoMovieEngineVector3.dot(nearest.normal, outward) > 1 - 1e-6)
-          return true;
-        // The global nearest feature can be an adjacent face or edge. A
-        // pad can still bear on the stipulated finite face within the gap.
-        face ??= prepareGripFace(shape, frame, axis);
-        const onFace = face(segment)(part.pose);
-        return (
-          onFace !== undefined &&
-          onFace.clearance >= -ROUNDING &&
-          onFace.clearance <= SELECTIVE_SET_DOWN_CONTACT
-        );
-      }),
-  );
+  for (const part of parts) {
+    if (!digit.includes(part.bone)) continue;
+    for (const segment of part.shapes) {
+      if (segment.kind !== "capsule") continue;
+      const capsule: IAutoMovieRigidTransform =
+        AutoMovieEngineRigidTransform.prepareCompose(part.pose)(segment.transform);
+      const span: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+        capsule.rotation,
+        { x: 0, y: segment.halfLength, z: 0 },
+      );
+      const nearest: ReturnType<
+        ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeNearest>
+      > = AutoMovieEnginePhysics.preparePhysicalShapeNearest(shape, [
+        segment.radius,
+        segment.radius,
+      ])(
+        frame,
+        AutoMovieEngineVector3.subtract(capsule.position, span),
+        AutoMovieEngineVector3.add(capsule.position, span),
+      );
+      if (nearest.distance > SELECTIVE_SET_DOWN_CONTACT || nearest.distance < -ROUNDING)
+        continue;
+      if (AutoMovieEngineVector3.dot(nearest.normal, outward) > 1 - 1e-6)
+        return {
+          success: true, value: true,
+          ...(face?.warnings === undefined ? {} : { warnings: face.warnings }),
+        };
+      // The global nearest feature can be an adjacent face or edge. A
+      // pad can still bear on the stipulated finite face within the gap.
+      face ??= prepareGripFace(shape, frame, axis);
+      if (!face.success) return face;
+      const onFace: ReturnType<ReturnType<typeof face.value>> = face.value(segment)(part.pose);
+      if (
+        onFace !== undefined &&
+        onFace.clearance >= -ROUNDING &&
+        onFace.clearance <= SELECTIVE_SET_DOWN_CONTACT
+      ) return { ...face, value: true };
+    }
+  }
+  return { success: true, value: false, ...(face?.warnings === undefined ? {} : { warnings: face.warnings }) };
 }
 
 /** Bind the finite material face, with face-local Y directed out of the box. */

@@ -19,6 +19,11 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
  *   as the palms push to an arm's reach ahead. The weight shifts back over 3 s,
  *   and the foot returns over 3.3 s. These timings stage the slow, continuous
  *   form of tai chi (Wu and Hitt 2005).
+ * - Front stance (zenkutsu-dachi): the lead foot steps ahead a provisional
+ *   0.34 (novice) to 0.4 (elite) statures as the hips come 0.55 to 0.6 of the
+ *   step forward and sink until both legs reach their feet, the front knee
+ *   bent and the rear leg long, both fists chambered at the hips; held, and
+ *   the foot steps back.
  *
  * Karate and tai chi also have separate linked stance phrases. The karate
  * phrase moves between front and back stances with paired chamber and arm
@@ -41,15 +46,23 @@ export namespace IAutoMovieMotionHumanMartialArt {
     /**
      * Punches of a choku-zuki series, a whole number of at least 1; 4 when
      * absent. Each punch extends in 0.2 s and stays 0.2 s (`martialArt`).
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 
-    /** Seconds the stance is held, at least 0; 1 when absent. */
+    /**
+     * Seconds the stance is held, at least 0; 1 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
 
     /**
-     * Leading foot of a linked stance phrase or reset; the foot opposite the
-     * performer's dominant hand when absent (`IAutoMovieMotionHumanDominance`).
+     * Leading foot of a front stance, a linked stance phrase or a reset; the
+     * foot opposite the performer's dominant hand when absent
+     * (`IAutoMovieMotionHumanDominance`).
      */
     lead?: "left" | "right";
 
@@ -62,6 +75,7 @@ export namespace IAutoMovieMotionHumanMartialArt {
     | "horseStance"
     | "chokuZuki"
     | "taiChiPush"
+    | "frontStance"
     | "karateStanceTransfer"
     | "taiChiTransfer"
     | "taekwondoStanceReset"

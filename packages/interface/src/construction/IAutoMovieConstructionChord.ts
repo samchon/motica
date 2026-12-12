@@ -3,6 +3,10 @@ export interface IAutoMovieConstructionChord {
   /** Discriminator. */
   type: "chord";
 
-  /** The chord, metres, positive. */
+  /**
+   * The chord, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   value: number;
 }

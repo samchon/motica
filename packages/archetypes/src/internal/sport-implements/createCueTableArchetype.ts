@@ -3,12 +3,14 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCueTable } from "../../sport/AutoMovieArchetypeCueTable";
 import { CUE_TABLE_BALL } from "./CUE_TABLE_BALL";
 import { CUE_TABLE_BANDS } from "./CUE_TABLE_BANDS";
 import { CUE_TABLE_MOUTH } from "./CUE_TABLE_MOUTH";
 import { CUE_TABLE_UNITS } from "./CUE_TABLE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A 9 ft pool table: its bed, the cushions' nose line round it and the rails
@@ -17,19 +19,22 @@ import { CUE_TABLE_UNITS } from "./CUE_TABLE_UNITS";
 export function createCueTableArchetype(
   params: AutoMovieArchetypeCueTable.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCueTable.Affordance,
   AutoMovieArchetypeCueTable.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCueTable.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeCueTable.Dimension>(
       "cueTable",
       CUE_TABLE_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeCueTable.Dimension, number> =
     draw.dimensions(CUE_TABLE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeCueTable.Affordance,
     AutoMovieArchetypeCueTable.Dimension
@@ -147,5 +152,5 @@ export function createCueTableArchetype(
       extent: null,
       length: span,
     });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -7,6 +7,7 @@ import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { POUR_VESSEL_BANDS } from "./POUR_VESSEL_BANDS";
 import { createPourVesselArchetype } from "./createPourVesselArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const IDENTITY: IAutoMovieRigidTransform = { position: { x: 0, y: 0, z: 0 }, rotation: AutoMovieEngineQuaternion.identity() };
 
@@ -22,7 +23,7 @@ function close(actual: number, expected: number, label: string, tolerance: numbe
 }
 
 /** Each collider's signed segment distance in model coordinates. */
-function probes(shapes: readonly IAutoMoviePhysicalShape[]): AutoMovieEnginePhysics.ISegmentDistance[] {
+function probes(shapes: readonly IAutoMoviePhysicalShape[]): AutoMovieEnginePhysics.SegmentDistance[] {
   return shapes.map((shape) => AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(IDENTITY));
 }
 
@@ -50,23 +51,36 @@ function downwardMeshTravel(parts: readonly IAutoMovieModelPart[], from: IAutoMo
 
 const WALLS: readonly string[] = Array.from({ length: 16 }, (_, i: number): string => `wall-${i}`);
 
+interface IMeasuredVessel {
+  shapes: IAutoMoviePhysicalShape[];
+  mass: number;
+}
+
 test("draws each vessel's height, diameter and weight inside its read band", (): void => {
-  const rows: archetypeBandSweep.IRow[] = [];
+  const findings: string[] = [];
   for (const kind of ["cup", "pitcher"] satisfies ("cup" | "pitcher")[]) {
     const bands = POUR_VESSEL_BANDS[kind];
-    rows.push(
-      { name: `${kind} height`, ...bands.height, measure: (s: number): number => archetypeExtent(createPourVesselArchetype({ kind }, s), "y", WALLS).high },
-      { name: `${kind} diameter`, ...bands.diameter, measure: (s: number): number => archetypeExtent(createPourVesselArchetype({ kind }, s), "x", WALLS).size },
-      { name: `${kind} mass`, ...bands.mass, measure: (s: number): number => createPourVesselArchetype({ kind }, s).body.mass },
+    findings.push(
+      ...archetypeBandSweep.measure<IMeasuredVessel>(
+        [
+          { name: `${kind} height`, ...bands.height, measure: ({ shapes }) => archetypeExtent(shapes, "y", WALLS).high },
+          { name: `${kind} diameter`, ...bands.diameter, measure: ({ shapes }) => archetypeExtent(shapes, "x", WALLS).size },
+          { name: `${kind} mass`, ...bands.mass, measure: ({ mass }) => mass },
+        ],
+        (seed) => {
+          const vessel = requireArchetypeFixture(createPourVesselArchetype({ kind }, seed));
+          return { shapes: vessel.shapes(), mass: vessel.body.mass };
+        },
+      ),
     );
   }
-  assert.deepEqual(archetypeBandSweep(rows), []);
-  assert.equal(JSON.stringify(createPourVesselArchetype({ kind: "cup" }, 1004)), JSON.stringify(createPourVesselArchetype({ kind: "cup" }, 1004)));
+  assert.deepEqual(findings, []);
+  assert.equal(JSON.stringify(requireArchetypeFixture(createPourVesselArchetype({ kind: "cup" }, 1004))), JSON.stringify(requireArchetypeFixture(createPourVesselArchetype({ kind: "cup" }, 1004))));
 });
 
 test("stands the floor on the ground and opens the mouth at the rim", (): void => {
   for (const kind of ["cup", "pitcher"] satisfies ("cup" | "pitcher")[]) {
-    const vessel = createPourVesselArchetype({ kind }, 1);
+    const vessel = requireArchetypeFixture(createPourVesselArchetype({ kind }, 1));
     close(archetypeExtent(vessel, "y", ["floor"]).low, 0, `${kind} floor`);
     const height: number = archetypeExtent(vessel, "y", WALLS).high;
     near(vessel.affordance("mouth").frame.translation, { x: 0, y: height, z: 0 });
@@ -78,7 +92,7 @@ test("closes every wall on the floor and leaves the inside open from the mouth d
     ["cup", 0.055],
     ["pitcher", 0.17],
   ] as const) {
-    const vessel = createPourVesselArchetype({ kind, height, diameter: kind === "cup" ? 0.082 : 0.11 }, 1);
+    const vessel = requireArchetypeFixture(createPourVesselArchetype({ kind, height, diameter: kind === "cup" ? 0.082 : 0.11 }, 1));
     const shapes: IAutoMoviePhysicalShape[] = vessel.shapes();
     const floor = archetypeExtent(shapes, "y", ["floor"]);
     const walls: IAutoMoviePhysicalShape[] = shapes.filter(({ id }) => id.startsWith("wall-"));
@@ -94,14 +108,14 @@ test("closes every wall on the floor and leaves the inside open from the mouth d
 });
 
 test("pours a pitcher over its spout's outer lip and a cup over its inner rim", (): void => {
-  const pitcher = createPourVesselArchetype({ kind: "pitcher", height: 0.19 }, 1);
+  const pitcher = requireArchetypeFixture(createPourVesselArchetype({ kind: "pitcher", height: 0.19 }, 1));
   // The read jug is 11 cm across; its spout reaches 0.32 of the radius past the rim.
   near(pitcher.affordance("lip").frame.translation, { x: 0, y: 0.19, z: 0.055 * 1.32 });
   close(archetypeExtent(pitcher, "z").high, pitcher.affordance("lip").frame.translation.z, "spout tip", 1e-10);
-  const published = createPourVesselArchetype({ kind: "pitcher", height: 0.17, diameter: 0.11 }, 1);
+  const published = requireArchetypeFixture(createPourVesselArchetype({ kind: "pitcher", height: 0.17, diameter: 0.11 }, 1));
   const spout: IAutoMovieVector3 = { x: 0, y: 0.167, z: 0.06 };
   assert.ok(probes(published.shapes()).every((distance) => distance(spout, spout) > 0.002), "open space behind the spout's tip");
-  const cup = createPourVesselArchetype({ kind: "cup", diameter: 0.086 }, 1);
+  const cup = requireArchetypeFixture(createPourVesselArchetype({ kind: "cup", diameter: 0.086 }, 1));
   near(cup.affordance("lip").frame.translation, { x: 0, y: 0.055, z: 0.043 - 0.0045 });
   assert.equal(pitcher.name, "pouring pitcher");
   assert.equal(cup.name, "serving cup");
@@ -112,7 +126,7 @@ test("hooks the handle's loop behind the vessel at mid-height, its stubs reachin
     ["cup", 0.004, 0.034, 0.026],
     ["pitcher", 0.006, 0.066, 0.03],
   ] satisfies ["cup" | "pitcher", number, number, number][]) {
-    const vessel = createPourVesselArchetype({ kind }, 1);
+    const vessel = requireArchetypeFixture(createPourVesselArchetype({ kind }, 1));
     const radius: number = archetypeExtent(vessel, "x", WALLS).size / 2;
     const height: number = archetypeExtent(vessel, "y", WALLS).high;
     const reach: number = radius + opening + bar;
@@ -135,7 +149,7 @@ test("admits a finger through the published cup's and pitcher's handle loop, the
     ["cup", 0.055, 0.082, 0.052],
     ["pitcher", 0.17, 0.11, 0.07],
   ] as const) {
-    const vessel = createPourVesselArchetype({ kind, height, diameter }, 1);
+    const vessel = requireArchetypeFixture(createPourVesselArchetype({ kind, height, diameter }, 1));
     const shapes: IAutoMoviePhysicalShape[] = vessel.shapes();
     const handle: IAutoMovieAffordance = vessel.affordance("handle");
     const finger: IAutoMovieVector3 = { x: 0, y: height / 2, z: -gap };

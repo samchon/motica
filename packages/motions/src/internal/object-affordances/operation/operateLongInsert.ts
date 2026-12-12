@@ -1,3 +1,5 @@
+import { mapPreparedHumanPlan } from "../../action-preparation/mapPreparedHumanPlan";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKeyframeSearch,
@@ -10,6 +12,7 @@ import type {
   AutoMovieMotionHumanChannel,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -23,12 +26,12 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
 import { prepareHumanArmTargetFromWrist } from "../../arm-placement/prepareHumanArmTargetFromWrist";
 import { humanArmCarryCarried } from "../../arm-trajectory/humanArmCarryCarried";
@@ -55,6 +58,8 @@ import type { IWindow as IOperateLongInsertWindow } from "./operate-long-insert/
 import { operateLongInsertStaff } from "./operateLongInsertStaff";
 import { operateLongInsertStep } from "./operateLongInsertStep";
 import { operateLongInsertTrajectory } from "./operateLongInsertTrajectory";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A staff driven down a bore deeper than one grip reaches, `operate`'s
@@ -89,12 +94,12 @@ import { operateLongInsertTrajectory } from "./operateLongInsertTrajectory";
 export function operateLongInsert(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanOperate.IParams>,
   props: IOperateLongInsertProps,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const mechanism: IAutoMovieMotionHumanOperateInsert.IMechanism =
     props.mechanism;
   if (mechanism.withdraw !== true)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "mechanism.withdraw",
       value: false,
@@ -102,7 +107,7 @@ export function operateLongInsert(
       reason:
         "a staff driven deeper than one grip reaches is regripped along its length, and left in the bore it would leave the carrying hand off the grip it took",
       fix: "draw it back out (withdraw), or insert no deeper than the grip reaches",
-    });
+    }, context.offset);
   const A: AutoMovieHumanSide = props.side;
   const B: AutoMovieHumanSide = A === "left" ? "right" : "left";
   const tool: IAutoMovieMotionHumanStrikingHeld.ITool = props.tool;
@@ -126,19 +131,24 @@ export function operateLongInsert(
       ? AutoMovieEngineVector3.normalize(level)
       : humanFrameForward(yaw);
   const breadth: number = OPERATE_LONG_INSERT_BREADTH * body.measure.hand;
-  const run: IOperateLongInsertStaffRun = operateLongInsertStaff(
+  const shaft: ReturnType<typeof operateLongInsertStaff> = operateLongInsertStaff(
     context,
     mechanism,
+    context.offset,
   );
+  if (!shaft.success) return shaft;
+  const run: IOperateLongInsertStaffRun = shaft.value;
   // The hands' attitudes on the staff's line: the carrying hand's at the
   // presentation, the steadying hand's a power grip from its side (its
   // approach, square to the bore's line from its shoulder, is the same
   // wherever along the line it holds).
-  const presentation: IAutoMovieMotionHumanStrikingHeld.IHandFrame =
-    operateInsertPrepareGrip(context, mechanism, tool, props.socket)(
+  const presented: ReturnType<typeof readHumanValidation<IAutoMovieMotionHumanStrikingHeld.IHandFrame>> =
+    readHumanValidation(context, () => operateInsertPrepareGrip(context, mechanism, tool, props.socket)(
       context.entry.posture,
       0,
-    );
+    ));
+  if (!presented.success) return withContactWarnings(presented, shaft);
+  const presentation: IAutoMovieMotionHumanStrikingHeld.IHandFrame = presented.value;
   const shoulderA: IAutoMovieVector3 =
     bones[
       A === "left"
@@ -186,7 +196,7 @@ export function operateLongInsert(
     "grip",
     "relaxed",
   )().point;
-  const trajectory: IOperateLongInsertTrajectoryResult =
+  const traced: ReturnType<typeof operateLongInsertTrajectory> =
     operateLongInsertTrajectory({
       mouth: props.socket.point,
       normal: n,
@@ -208,13 +218,15 @@ export function operateLongInsert(
       gap: breadth,
       depth: mechanism.depth!,
       withdraw: true,
-    });
+    }, context.offset);
+  if (!traced.success) return withContactWarnings(traced, shaft, presented);
+  const trajectory: IOperateLongInsertTrajectoryResult = traced.value;
   // The phases' lengths: a stroke at the pace, a slide in its aimed time, a
   // step for its walk; the first stance, when it is not the entry's, is
   // stepped to before the hands present the staff. Each step's walk starts
   // from the entry for the first, then from the legs the walk before it ended
   // on (`operateLongInsertStep`).
-  const opening: IAutoMovieMotionHumanActionPlan | undefined =
+  const opened: ReturnType<typeof operateLongInsertStep> | undefined =
     Math.abs(trajectory.presented.x) > 1e-6
       ? operateLongInsertStep(
           context,
@@ -224,6 +236,9 @@ export function operateLongInsert(
           undefined,
         )
       : undefined;
+  if (opened?.success === false) return withContactWarnings(opened, shaft, presented, traced);
+  const opening: IAutoMovieMotionHumanActionPlan | undefined = opened?.value;
+  const warnings: IAutoMovieMotionError[] = [...(shaft.warnings ?? []), ...(presented.warnings ?? []), ...(traced.warnings ?? []), ...(opened?.warnings ?? [])];
   const openedAt: IAutoMovieMotionHumanPosture | undefined = opening?.posture(
     opening.end,
   );
@@ -247,13 +262,17 @@ export function operateLongInsert(
       });
       continue;
     }
-    const walk: IAutoMovieMotionHumanActionPlan = operateLongInsertStep(
+    const step: ReturnType<typeof operateLongInsertStep> = operateLongInsertStep(
       context,
       toward,
       segment.from.x,
       segment.to.x,
       ended,
     );
+    warnings.push(...(step.warnings ?? []));
+    if (!step.success)
+      return { ...step, value: opening ?? null, ...(warnings.length === 0 ? {} : { warnings }) };
+    const walk: IAutoMovieMotionHumanActionPlan = step.value;
     ended = walk.posture(walk.end);
     planned.push({ segment, length: walk.end, walk, ended });
   }
@@ -270,7 +289,7 @@ export function operateLongInsert(
   const reaching: number = aimed(
     AutoMovieEngineVector3.distance(entrySocket, presentation.point),
   );
-  const clock: IAutoMovieMotionClock = motionClockPhrase({
+  const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
     prepare: (opening?.end ?? 0) + reaching,
     delay: HUMAN_TIMING_PAUSES.brief,
     attack: planned.reduce(
@@ -279,7 +298,10 @@ export function operateLongInsert(
     ),
     hold: HUMAN_TIMING_PAUSES.brief,
     retract: reaching,
-  });
+  }, context.offset);
+  warnings.push(...(phrase.warnings ?? []));
+  if (!phrase.success) return { ...phrase, value: opening ?? null, warnings };
+  const clock: IAutoMovieMotionClock = phrase.value;
   const end: number = clock.end;
   // One record per segment, timed, with the differences its easing carries.
   const timed: ITimed[] = [];
@@ -368,7 +390,7 @@ export function operateLongInsert(
     operateLongInsertStepStanding(context.entry.posture, toward, 0, undefined);
   // Standing between the steps: where the last finished walk ended. The
   // windows follow one another, so it is the last that has ended.
-  const opened: ReturnType<
+  const firstAfter: ReturnType<
     typeof AutoMovieEngineKeyframeSearch.prepareFirstAfter
   > = AutoMovieEngineKeyframeSearch.prepareFirstAfter(
     windows.length,
@@ -430,7 +452,7 @@ export function operateLongInsert(
         : (window.plan.preparePosture?.(channels) ?? window.plan.posture),
     }));
     return (t, projection, evaluation): IAutoMovieMotionHumanPosture => {
-      const step = readings[opened(t) - 1];
+      const step: (typeof readings)[number] | undefined = readings[firstAfter(t) - 1];
       if (step !== undefined && t < step.end) {
         const walked: IAutoMovieMotionHumanPosture = step.read(
           t - step.start,
@@ -518,12 +540,15 @@ export function operateLongInsert(
       support: { kind: "prop", subject: mechanism.prop, carries: false },
     };
   }
-  const composed: IAutoMovieMotionHumanActionPlan = composeMotionHumanAction({
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
     base,
     clock,
     contact: "strokeEnd",
     primitives: [carrying, steadying],
   });
+  warnings.push(...(composed.warnings ?? []));
+  const metadata: Pick<typeof composed, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!composed.success) return { ...composed, ...metadata };
   // The carrying hand holds the staff throughout, the staff moving in it as
   // it slides; the steadying hand bears on it without carrying it wherever
   // it keeps its place on the staff, and lets go of it as it slides along.
@@ -550,7 +575,7 @@ export function operateLongInsert(
     },
     ...bears,
   ];
-  return prepareCustody(composed);
+  return { ...composed, value: prepareCustody(composed.value), ...metadata };
 
   function prepareCustody(
     source: IAutoMovieMotionHumanActionPlan,
@@ -562,7 +587,7 @@ export function operateLongInsert(
       contacts: [...source.contacts, ...custody],
       ...(prepare === undefined
         ? {}
-        : { prepare: () => prepareCustody(prepare.call(source)) }),
+        : { prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(source, prepareCustody) }),
     };
   }
 }

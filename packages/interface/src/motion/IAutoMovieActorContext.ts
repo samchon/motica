@@ -30,6 +30,8 @@ export interface IAutoMovieActorContext {
   /**
    * Positive finite ground speed in metres/second used for locomotion sizing,
    * not vertical travel speed.
+   *
+   * @exclusiveMinimum 0
    */
   speed: number;
 

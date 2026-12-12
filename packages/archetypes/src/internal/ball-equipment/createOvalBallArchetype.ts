@@ -2,6 +2,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeOvalBall } from "../../sport/AutoMovieArchetypeOvalBall";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 import { BALL_BUILD_COLORS } from "./BALL_BUILD_COLORS";
 import { contactsBallBuild } from "./contactsBallBuild";
 import { drawBallBuild } from "./drawBallBuild";
@@ -10,19 +11,18 @@ import { drawBallBuild } from "./drawBallBuild";
 export function createOvalBallArchetype(
   params: AutoMovieArchetypeOvalBall.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeOvalBall.Affordance,
   AutoMovieArchetypeOvalBall.Dimension
 > {
   const kind: AutoMovieArchetypeOvalBall.Kind =
     params.kind === undefined ? "rugby" : params.kind;
 
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawBallBuild<AutoMovieArchetypeOvalBall.Affordance>
-  > = drawBallBuild(kind, params, seed, "composite", "soft");
+  if (!AutoMovieArchetypeOvalBall.KINDS.includes(kind))
+    return refuseArchetypeVariant("ovalBall", "kind", kind, { rugby: true, americanFootball: true });
+  const prepared = drawBallBuild<AutoMovieArchetypeOvalBall.Affordance>(kind, params, seed, "composite", "soft");
+  if (!prepared.success) return prepared;
+  const { builder, d } = prepared.value;
   const diameter: number = d.diameter!;
 
   const radius: number = diameter / 2;
@@ -35,5 +35,5 @@ export function createOvalBallArchetype(
     { color: BALL_BUILD_COLORS[kind], round: true },
   );
   contactsBallBuild(builder, diameter, diameter);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

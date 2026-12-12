@@ -4,6 +4,7 @@ import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/en
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createRingArchetype } from "./createRingArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The AIBA technical guide, metres: a 6.10 m square inside the ropes, the canvas 1 m up, an 85 cm apron, four 4 cm ropes at 40, 70, 100 and 130 cm. */
 const SIZE: number = 6.1;
@@ -19,7 +20,7 @@ function near(actual: number, expected: number, label: string): void {
 
 describe("createRingArchetype", (): void => {
   test("raises the canvas on a platform reaching the apron beyond the ropes", (): void => {
-    const ring = createRingArchetype({}, 1);
+    const ring = requireArchetypeFixture(createRingArchetype({}, 1));
     near(archetypeExtent(ring, "y", ["platform"]).low, 0, "platform on the floor");
     near(archetypeExtent(ring, "y", ["platform"]).high, PLATFORM, "canvas height");
     near(archetypeExtent(ring, "x", ["platform"]).size, SIZE + 2 * APRON, "platform width");
@@ -31,7 +32,7 @@ describe("createRingArchetype", (): void => {
   });
 
   test("stands a post at each corner of the square from the canvas to the top rope", (): void => {
-    const ring = createRingArchetype({}, 2);
+    const ring = requireArchetypeFixture(createRingArchetype({}, 2));
     for (const [id, x, z] of [
       ["corner1", 1, 1],
       ["corner2", -1, 1],
@@ -48,7 +49,7 @@ describe("createRingArchetype", (): void => {
   });
 
   test("strings four ropes along every side at the guide's heights, post to post", (): void => {
-    const ring = createRingArchetype({}, 3);
+    const ring = requireArchetypeFixture(createRingArchetype({}, 3));
     for (const side of SIDES)
       LEVELS.forEach((level: number, k: number): void => {
         const rope: string = `${side}Rope${k + 1}`;
@@ -64,7 +65,7 @@ describe("createRingArchetype", (): void => {
   });
 
   test("offers each side's top rope to the hands, facing into the ring", (): void => {
-    const ring = createRingArchetype({}, 4);
+    const ring = requireArchetypeFixture(createRingArchetype({}, 4));
     for (const [id, x, z] of [
       ["northRope", 0, 1],
       ["southRope", 0, -1],

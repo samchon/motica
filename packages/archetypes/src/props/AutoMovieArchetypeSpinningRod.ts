@@ -23,13 +23,12 @@ export namespace AutoMovieArchetypeSpinningRod {
    *   optional scene id.
    * @param seed The seed that draws every dimension left free inside its band;
    *   absent, the middle of each band.
-   * @returns The rod.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSpinningRod.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSpinningRod.Affordance,
     AutoMovieArchetypeSpinningRod.Dimension
   > {

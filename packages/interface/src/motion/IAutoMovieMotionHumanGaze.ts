@@ -123,16 +123,25 @@ export namespace IAutoMovieMotionHumanGaze {
     /**
      * Progress in [0, 1] of the eyes toward its assigned share of the aimed
      * pose.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     eyes: number;
     /**
      * Progress in [0, 1] of the head toward its assigned share of the aimed
      * pose.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     head: number;
     /**
      * Progress in [0, 1] of the trunk toward its assigned share of the aimed
      * pose.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     trunk: number;
   }

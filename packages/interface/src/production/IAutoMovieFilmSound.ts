@@ -1,6 +1,6 @@
 import type { IAutoMovieDialogueSpeakerBinding } from "./IAutoMovieDialogueSpeakerBinding";
-import type { IAutoMovieFilmTimeline } from "./IAutoMovieFilmTimeline";
 import type { IAutoMovieProductionRoomTone } from "./IAutoMovieProductionRoomTone";
+import type { IAutoMovieProductionSoundCue } from "./IAutoMovieProductionSoundCue";
 import type { IAutoMovieProductionSoundPlan } from "./IAutoMovieProductionSoundPlan";
 
 /**
@@ -67,7 +67,13 @@ export namespace IAutoMovieFilmSound {
     /** Speaker whose binding moves an actor's mouth; absent, no mouth moves. */
     speaker?: string;
 
-    /** Film-global start frame, a nonnegative safe integer. */
+    /**
+     * Film-global start frame, a nonnegative safe integer.
+     *
+     * @type int64
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
     startFrame: number;
 
     /** Production-relative path of the mono 32-bit float WAVE file. */
@@ -81,8 +87,42 @@ export namespace IAutoMovieFilmSound {
   }
 
   /**
-   * One adopted cue, placed as a timeline audio track entry is, with `asset`
-   * naming a production-relative WAVE file instead of a registered asset id.
+   * One adopted cue: a span of a recording placed on the film's frame grid,
+   * with its gain, fades and mixing bus.
    */
-  export type ICue = IAutoMovieFilmTimeline["tracks"]["audio"][number];
+  export interface ICue {
+    /** Cue id, unique within the film. */
+    id: string;
+
+    /** Production-relative path of the cue's WAVE file. */
+    asset: string;
+
+    /** Full duration of the recording on the production frame grid. */
+    sourceDurationFrames: number;
+
+    /** First frame of the recording the cue plays. */
+    sourceOffsetFrame: number;
+
+    /** Film-global start frame, inclusive. */
+    startFrame: number;
+
+    /** Number of recording frames the cue plays. */
+    durationFrames: number;
+
+    /**
+     * Non-negative linear amplitude multiplier.
+     *
+     * @minimum 0
+     */
+    gain: number;
+
+    /** Fade-in length within the cue, in frames. */
+    fadeInFrames: number;
+
+    /** Fade-out length within the cue, in frames. */
+    fadeOutFrames: number;
+
+    /** Mixing bus the cue plays on, the sound plan cue's bus. */
+    bus: IAutoMovieProductionSoundCue["bus"];
+  }
 }

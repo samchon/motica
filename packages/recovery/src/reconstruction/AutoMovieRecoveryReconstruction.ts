@@ -5,7 +5,6 @@ import type {
   IAutoMovieRecoveryAnalyticRealization,
   IAutoMovieRecoveryAnalyticRealizationInput,
   IAutoMovieRecoveryAnnularChart,
-  IAutoMovieRecoveryAtlasCompilation,
   IAutoMovieRecoveryChartPatchBudgetFailure,
   IAutoMovieRecoveryDomainLedger,
   IAutoMovieRecoveryEventChartInput,
@@ -100,7 +99,7 @@ export namespace AutoMovieRecoveryReconstruction {
    */
   export function compileAtlas(
     geometry: IAutoMovieBicubicAtlasGeometry,
-  ): IAutoMovieRecoveryAtlasCompilation {
+  ): ReturnType<typeof compileRecoveryAtlas> {
     return compileRecoveryAtlas(geometry);
   }
 
@@ -191,8 +190,8 @@ export namespace AutoMovieRecoveryReconstruction {
   /**
    * Maps declared domains to actual results in original group order.
    *
-   * Legacy ranges match unique exact saved scalar brackets. Unobserved or
-   * ambiguous ownership stays unknown.
+   * Contour primitive ranges match unique exact saved scalar brackets.
+   * Unobserved or ambiguous ownership stays unknown.
    */
   export function describeDomains(
     input: IAutoMovieRecoveryTensorFamiliesInput,

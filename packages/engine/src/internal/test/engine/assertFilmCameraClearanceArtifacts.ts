@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type {
   IAutoMovieCamera,
   IAutoMovieCameraClearanceReport,
-  IAutoMovieConstraintViolation,
+  IAutoMovieConstraintError,
   IAutoMovieMotion,
 } from "@automovie/interface";
 
@@ -49,8 +49,8 @@ export function assertFilmCameraClearanceArtifacts(
   assert.ok([missingAcceptedReport, emptyAcceptedReports, undeclaredReport].every(
       (result: ReturnType<typeof AutoMovieEngineProductionValidation.validateShotArtifact>): boolean =>
         result.success === false &&
-        result.violations.some(
-          (item: IAutoMovieConstraintViolation): boolean =>
+        result.errors.some(
+          (item: IAutoMovieConstraintError): boolean =>
             item.path === "$input.cameraClearance",
         ),
     ), "artifact validation requires one report for exactly each declared delivery");
@@ -133,24 +133,24 @@ export function assertFilmCameraClearanceArtifacts(
       motionIds,
     );
   assert.ok(wrongIntervalCount.success === false &&
-      wrongIntervalCount.violations.some(
-        (item: IAutoMovieConstraintViolation): boolean =>
+      wrongIntervalCount.errors.some(
+        (item: IAutoMovieConstraintError): boolean =>
           item.path === "$input.cameraClearance[0].intervals",
       ) &&
       unsafeIntervalClock.success === false &&
-      unsafeIntervalClock.violations.some(
-        (item: IAutoMovieConstraintViolation): boolean =>
+      unsafeIntervalClock.errors.some(
+        (item: IAutoMovieConstraintError): boolean =>
           item.path === "$input.cameraClearance[0].sampleRate",
       ) &&
       forgedHugeIntervals.success === false &&
-      forgedHugeIntervals.violations.some(
-        (item: IAutoMovieConstraintViolation): boolean =>
+      forgedHugeIntervals.errors.some(
+        (item: IAutoMovieConstraintError): boolean =>
           item.path === "$input.cameraClearance[0].intervals",
       ) &&
       additionalBoundaryReport.success === true &&
       missingBaseInstant.success === false &&
-      missingBaseInstant.violations.some(
-        (item: IAutoMovieConstraintViolation): boolean =>
+      missingBaseInstant.errors.some(
+        (item: IAutoMovieConstraintError): boolean =>
           item.path === "$input.cameraClearance[0].sampleTimes",
       ), "artifact intervals cover the safe base clock and may retain causal keys");
 }

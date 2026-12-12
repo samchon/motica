@@ -4,27 +4,32 @@ import type { AutoMovieArchetypeLoadingTower } from "../../architecture/AutoMovi
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { LOADING_TOWER_BANDS } from "./LOADING_TOWER_BANDS";
 import { LOADING_TOWER_UNITS } from "./LOADING_TOWER_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A fictional timber loading tower with fixed wheel faces and a stage gangway. */
 export function createLoadingTowerArchetype(
   params: AutoMovieArchetypeLoadingTower.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLoadingTower.Affordance,
   AutoMovieArchetypeLoadingTower.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeLoadingTower.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "loading tower",
       LOADING_TOWER_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeLoadingTower.Dimension, number> =
     draw.dimensions(LOADING_TOWER_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeLoadingTower.Affordance,
     AutoMovieArchetypeLoadingTower.Dimension
@@ -188,5 +193,5 @@ export function createLoadingTowerArchetype(
     width: openingWidth,
     height: openingHeight,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -1,13 +1,16 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanSharedCarry,
+  IAutoMovieResult,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { readHumanPerformancePerson } from "../../human-performance-reading/readHumanPerformancePerson";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
-import { refuseHumanSharedCarry } from "../refuseHumanSharedCarry";
+import { sharedCarryFailure } from "../sharedCarryFailure";
 import type { ICue } from "./ICue";
 import { SHARED_CLOCK } from "./SHARED_CLOCK";
 import { sameSharedSecond } from "./sameSharedSecond";
@@ -19,7 +22,8 @@ export function admitRole(
   self: IHumanPerformanceState,
   episode: IAutoMovieMotionHumanSharedCarry.IPreparedEpisode,
   role: IAutoMovieMotionHumanSharedCarry.IPreparedRole,
-): void {
+  point: IAutoMovieVector3,
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const person: IAutoMovieMotionHumanSegment.IPerson =
     readHumanPerformancePerson(self, role.subject);
   const matches: IAutoMovieMotionHumanSegment[] = [
@@ -36,9 +40,10 @@ export function admitRole(
     role.start < segment.entryTime - SHARED_CLOCK ||
     role.end > segment.end + SHARED_CLOCK
   )
-    refuseHumanSharedCarry(
+    return sharedCarryFailure(
       episode,
       "play each named role through its complete grip and displayed verification",
+      role.start, point, role,
     );
   const { offset: start, motion }: IAutoMovieMotionHumanSegment = segment;
   const hand: "leftHand" | "rightHand" =
@@ -77,8 +82,10 @@ export function admitRole(
         ).length !== 1,
     )
   )
-    refuseHumanSharedCarry(
+    return sharedCarryFailure(
       episode,
       "match the played hand, handle and closure, settle and release seconds",
+      role.start, point, role,
     );
+  return { success: true, value: undefined };
 }

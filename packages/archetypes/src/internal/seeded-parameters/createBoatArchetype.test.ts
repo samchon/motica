@@ -1,35 +1,47 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBoat";
+import { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBoat";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { createBoatArchetype } from "./createBoatArchetype";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 test("refuses a model another kind of boat makes, listing the kind's own hulls in catalogue order", (): void => {
   const cases: [AutoMovieArchetypeBoat.Kind, AutoMovieArchetypeBoat.Model, string[]][] = [
     ["rowboat", "prospector16", ["thamesSkiff", "whitehallSkiff", "whitehall17"]],
     ["canoe", "whitehall17", ["prospector16", "discovery169", "spiritII", "minnesotaII"]],
   ];
-  for (const [kind, model, values] of cases)
-    assert.throws(() => createBoatArchetype({ kind, model }, 1), {
-      name: "AutoMovieArchetypeRefusal",
-      archetype: "boat",
-      axis: "model",
-      value: model,
-      feasible: { kind: "alternatives", values },
-    });
+  for (const [kind, model, values] of cases) {
+    const result = createBoatArchetype({ kind, model }, 1);
+    assert.equal(result.success, false);
+    assert.equal(result.errors[0]?.archetype, "boat");
+    assert.equal(result.errors[0]?.path, "$input.model");
+    assert.equal(result.errors[0]?.value, model);
+    assert.deepEqual(result.errors[0]?.feasible, { kind: "alternatives", values });
+  }
+});
+
+test("reports independent hull-owned dimensions through the public factory", (): void => {
+  const result = AutoMovieArchetypeBoat.create({
+    kind: "rowboat",
+    model: "whitehall17",
+    length: 0,
+    beam: 0,
+  });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.errors.map((error) => error.path).sort(), ["$input.beam", "$input.length"]);
 });
 
 test("builds each kind from its own named hull, and a launch from its bands whatever model the saved input names", (): void => {
-  assert.equal(createBoatArchetype({ kind: "rowboat", model: "whitehall17" }, 1).provenance.models["model"], "whitehall17");
-  assert.equal(createBoatArchetype({ kind: "canoe", model: "spiritII" }, 1).provenance.models["model"], "spiritII");
-  assert.equal(createBoatArchetype({ kind: "launch", model: "thamesSkiff" }, 1).provenance.models["model"], undefined);
+  assert.equal(requireArchetypeFixture(createBoatArchetype({ kind: "rowboat", model: "whitehall17" }, 1)).provenance.models["model"], "whitehall17");
+  assert.equal(requireArchetypeFixture(createBoatArchetype({ kind: "canoe", model: "spiritII" }, 1)).provenance.models["model"], "spiritII");
+  assert.equal(requireArchetypeFixture(createBoatArchetype({ kind: "launch", model: "thamesSkiff" }, 1)).provenance.models["model"], undefined);
 });
 
 test("draws each rowboat and canoe as one read hull whole, in one of that hull's layups, over 200 seeds", (): void => {
   const IN: number = 0.0254;
   const LB: number = 0.45359237;
   const figures = (kind: AutoMovieArchetypeBoat.Kind, names: readonly AutoMovieArchetypeBoat.Dimension[]) => (seed: number): number[] => {
-    const dimensions = createBoatArchetype({ kind }, seed).dimensions;
+    const dimensions = requireArchetypeFixture(createBoatArchetype({ kind }, seed)).dimensions;
     return names.map((name): number => dimensions[name]!);
   };
   const canoe = (length: number, beam: number, depth: number, ends: number, masses: readonly number[]): number[][] =>

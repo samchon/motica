@@ -1,15 +1,27 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { admitHumanShuffleClock } from "./admitHumanShuffleClock";
+
+function refused(
+  result: ReturnType<typeof admitHumanShuffleClock>,
+  expected: Partial<IAutoMovieMotionError>,
+): void {
+  assert.equal(result.value, null);
+  const finding: IAutoMovieMotionError = readMotionFinding(result);
+  assert.partialDeepStrictEqual(finding, expected);
+}
 
 type Instant = "start" | "step" | "follow" | "end";
 
@@ -17,16 +29,16 @@ const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
 async function makePhases(): Promise<IAutoMovieMotionHumanPhases<Instant>> {
   const body: IAutoMovieMotionHumanBody = await BODY;
-  return prepareAuthoredHumanPhaseSequence(motionActionContext(body, {}), {
+  return requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(motionActionContext(body, {}), {
     phases: [
       { name: "step", length: 0.4, fixed: true, event: false },
       { name: "follow", length: 0.6, fixed: true },
     ],
-  });
+  }));
 }
 
 describe("admitHumanShuffleClock", () => {
-  test("admits ordered step and drag follows that fit within the phases", async () => {
+  test("admits ordered step and drag follows that fit within the phases", async (): Promise<void> => {
     const phases: IAutoMovieMotionHumanPhases<Instant> = await makePhases();
     const base: IAutoMovieMotionHumanStep.IShuffle<Instant> = {
       phases,
@@ -34,7 +46,7 @@ describe("admitHumanShuffleClock", () => {
       start: "start",
       end: "follow",
     };
-    assert.doesNotThrow(() =>
+    assert.ok(
       admitHumanShuffleClock(
         {
           ...base,
@@ -48,10 +60,10 @@ describe("admitHumanShuffleClock", () => {
           span: 1.0,
           end: 1.0,
         },
-      ),
+      ).success,
     );
     // A drag follow may begin as early as lift while the lead foot is airborne.
-    assert.doesNotThrow(() =>
+    assert.ok(
       admitHumanShuffleClock(
         {
           ...base,
@@ -65,11 +77,11 @@ describe("admitHumanShuffleClock", () => {
           span: 0.8,
           end: 1.0,
         },
-      ),
+      ).success,
     );
   });
 
-  test("refuses reversed primary or follow windows", async () => {
+  test("refuses reversed primary or follow windows", async (): Promise<void> => {
     const phases: IAutoMovieMotionHumanPhases<Instant> = await makePhases();
     const base: IAutoMovieMotionHumanStep.IShuffle<Instant> = {
       phases,
@@ -77,9 +89,8 @@ describe("admitHumanShuffleClock", () => {
       start: "start",
       end: "follow",
     };
-    assert.throws(
-      () =>
-        admitHumanShuffleClock(base, {
+    refused(
+      admitHumanShuffleClock(base, {
           count: 1,
           lift: 0.5,
           land: 0.5,
@@ -87,11 +98,10 @@ describe("admitHumanShuffleClock", () => {
           span: 0.2,
           end: 1.0,
         }),
-      { name: "HumanRefusal", kind: "parameter", axis: "to", value: "follow" },
+      { kind: "parameter", axis: "to", value: "follow" },
     );
-    assert.throws(
-      () =>
-        admitHumanShuffleClock(
+    refused(
+      admitHumanShuffleClock(
           { ...base, follow: { type: "step", start: "follow", end: "end" } },
           {
             count: 1,
@@ -102,11 +112,11 @@ describe("admitHumanShuffleClock", () => {
             end: 1.0,
           },
         ),
-      { name: "HumanRefusal", kind: "parameter", axis: "follow.to", value: "end" },
+      { kind: "parameter", axis: "follow.to", value: "end" },
     );
   });
 
-  test("refuses a step follow lifting before landing and a drag starting before lifting", async () => {
+  test("refuses a step follow lifting before landing and a drag starting before lifting", async (): Promise<void> => {
     const phases: IAutoMovieMotionHumanPhases<Instant> = await makePhases();
     const base: IAutoMovieMotionHumanStep.IShuffle<Instant> = {
       phases,
@@ -114,9 +124,8 @@ describe("admitHumanShuffleClock", () => {
       start: "start",
       end: "follow",
     };
-    assert.throws(
-      () =>
-        admitHumanShuffleClock(
+    refused(
+      admitHumanShuffleClock(
           { ...base, follow: { type: "step", start: "step", end: "end" } },
           {
             count: 1,
@@ -128,16 +137,14 @@ describe("admitHumanShuffleClock", () => {
           },
         ),
       {
-        name: "HumanRefusal",
         kind: "parameter",
         axis: "follow.from",
         value: "step",
         feasible: { kind: "range", minimum: 0.5, maximum: null, unit: "s" },
       },
     );
-    assert.throws(
-      () =>
-        admitHumanShuffleClock(
+    refused(
+      admitHumanShuffleClock(
           { ...base, follow: { type: "drag", start: "start", end: "end" } },
           {
             count: 1,
@@ -149,7 +156,6 @@ describe("admitHumanShuffleClock", () => {
           },
         ),
       {
-        name: "HumanRefusal",
         kind: "parameter",
         axis: "follow.from",
         value: "start",
@@ -158,7 +164,7 @@ describe("admitHumanShuffleClock", () => {
     );
   });
 
-  test("refuses repeated steps whose total span outlasts the phases, stating the maximum whole count", async () => {
+  test("refuses repeated steps whose total span outlasts the phases, stating the maximum whole count", async (): Promise<void> => {
     const phases: IAutoMovieMotionHumanPhases<Instant> = await makePhases();
     const base: IAutoMovieMotionHumanStep.IShuffle<Instant> = {
       phases,
@@ -167,9 +173,8 @@ describe("admitHumanShuffleClock", () => {
       end: "follow",
     };
     // 0.1 + 3 * 0.4 = 1.3 > 1.0; floor((1.0 - 0.1) / 0.4) = 2.
-    assert.throws(
-      () =>
-        admitHumanShuffleClock(base, {
+    refused(
+      admitHumanShuffleClock(base, {
           count: 3,
           lift: 0.1,
           land: 0.5,
@@ -178,7 +183,6 @@ describe("admitHumanShuffleClock", () => {
           end: 1.0,
         }),
       {
-        name: "HumanRefusal",
         kind: "parameter",
         axis: "count",
         value: 3,

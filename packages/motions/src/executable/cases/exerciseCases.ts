@@ -13,7 +13,7 @@ import { AutoMovieMotionHumanBody } from "../../body/AutoMovieMotionHumanBody";
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import { AutoMovieMotionHumanWorkout } from "../../exercise/AutoMovieMotionHumanWorkout";
 import { EXERCISE_THIGH } from "../../internal/workout-planning/EXERCISE_THIGH";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
 import type { humanPolygonMan } from "../internal/humanPolygonMan";
@@ -38,11 +38,16 @@ const TEMPLATE:
  * - `exercise-squat` (parallel): the thigh within 5 degrees of the declared angle
  *   from the horizontal at every `bottom`, and both feet within 5 mm of the
  *   floor while planted;
- * - `exercise-lunge`: the trailing knee within 15 cm of the floor at every
- *   `bottom` (the back knee nearly touches the floor), and the lead ankle back
- *   within 5 mm of its stance at the end;
+ * - `exercise-lunge`, `exercise-lungeTwist` and `exercise-splitSquat`: the
+ *   trailing knee within 15 cm of the floor at every `bottom` (the back knee
+ *   nearly touches the floor), and both ankles back within 5 mm of their
+ *   stance at the end;
+ * - `exercise-lungeTwist`: the shoulders turned at least 20 degrees toward the
+ *   lead leg at every `bottom`, the lead alternating from the right;
  * - `exercise-highKnees`: the raised thigh within 15 degrees of the horizontal at
  *   every `bottom`;
+ * - `exercise-buttKicks`: the raised ankle above its knee and behind the hips
+ *   at every `bottom`;
  * - `exercise-jumpingJack`: both wrists above the crown at every `bottom`.
  * Parameter bodies: The bodies; `m-average` when absent.
  * Returns: The cases.
@@ -54,7 +59,10 @@ export function* exerciseCases(
   const kinds = [
     "squat",
     "lunge",
+    "lungeTwist",
+    "splitSquat",
     "highKnees",
+    "buttKicks",
     "jumpingJack",
   ] as const satisfies readonly IAutoMovieMotionHumanExercise.Kind[];
   for (const id of bodies) {
@@ -80,7 +88,7 @@ export function* exerciseCases(
 
       // Process boundary: a case that throws is reported as that case's refusal, and the remaining cases still run.
       try {
-        performance = new AutoMovieMotionHumanPerformance({
+        performance = requireCapturePerformance({
           seed: "exercise",
           performers: [
             {
@@ -178,11 +186,16 @@ export function* exerciseCases(
           });
           break;
         }
-        case "lunge": {
+        case "lunge":
+        case "lungeTwist":
+        case "splitSquat": {
           counted("hips go down", (t: number): number => at(t, "hips").y);
           let worst: number = 0;
           for (const t of bottoms)
-            worst = Math.max(worst, at(t, "leftLowerLeg").y);
+            worst = Math.max(
+              worst,
+              Math.min(at(t, "leftLowerLeg").y, at(t, "rightLowerLeg").y),
+            );
           verdicts.push(
             everydayVerdicts.within(
               "trailing knee above the floor at bottom",
@@ -191,16 +204,35 @@ export function* exerciseCases(
               "mm",
             ),
           );
-          const a0: IAutoMovieVector3 = at(0, "rightFoot");
-          const a1: IAutoMovieVector3 = at(performance.end, "rightFoot");
-          verdicts.push(
-            everydayVerdicts.within(
-              "lead ankle back on its stance at the end",
-              Math.hypot(a1.x - a0.x, a1.y - a0.y, a1.z - a0.z),
-              0.005,
-              "mm",
-            ),
-          );
+          for (const side of ["left", "right"] as const) {
+            const a0: IAutoMovieVector3 = at(0, `${side}Foot`);
+            const a1: IAutoMovieVector3 = at(performance.end, `${side}Foot`);
+            verdicts.push(
+              everydayVerdicts.within(
+                `${side} ankle back on its stance at the end`,
+                Math.hypot(a1.x - a0.x, a1.y - a0.y, a1.z - a0.z),
+                0.005,
+                "mm",
+              ),
+            );
+          }
+          if (kind === "lungeTwist")
+            for (const [i, t] of bottoms.entries()) {
+              // The shoulder line's turn about +Y from its entry, positive
+              // toward the left; the lead is right on odd repetitions.
+              const turn = (time: number): number => {
+                const l: IAutoMovieVector3 = at(time, "leftUpperArm");
+                const r: IAutoMovieVector3 = at(time, "rightUpperArm");
+                return (Math.atan2(r.z - l.z, l.x - r.x) * 180) / Math.PI;
+              };
+              const toward: number = i % 2 === 0 ? -1 : 1;
+              const turned: number = (turn(t) - turn(0)) * toward;
+              verdicts.push({
+                name: `shoulders turned toward the lead leg at ${t.toFixed(2)} s`,
+                passed: turned >= 20,
+                detail: `${turned.toFixed(1)} deg toward it (at least 20 deg)`,
+              });
+            }
           break;
         }
         case "highKnees": {
@@ -225,6 +257,25 @@ export function* exerciseCases(
               "deg",
             ),
           );
+          break;
+        }
+        case "buttKicks": {
+          counted(
+            "an ankle rises",
+            (t: number): number =>
+              -Math.max(at(t, "leftFoot").y, at(t, "rightFoot").y),
+          );
+          for (const [i, t] of bottoms.entries()) {
+            const side: AutoMovieHumanSide = i % 2 === 0 ? "right" : "left";
+            const ankle: IAutoMovieVector3 = at(t, `${side}Foot`);
+            const knee: IAutoMovieVector3 = at(t, `${side}LowerLeg`);
+            const hips: IAutoMovieVector3 = at(t, "hips");
+            verdicts.push({
+              name: `${side} ankle above its knee and behind the hips at ${t.toFixed(2)} s`,
+              passed: ankle.y > knee.y && ankle.z < hips.z,
+              detail: `${((ankle.y - knee.y) * 1000).toFixed(1)} mm above the knee, ${((hips.z - ankle.z) * 1000).toFixed(1)} mm behind the hips`,
+            });
+          }
           break;
         }
         case "jumpingJack": {

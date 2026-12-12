@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareAssembleHumanPosture } from "../body-kinematics/prepareAssembleHumanPosture";
@@ -12,7 +14,7 @@ export function admitFlightLegKeys(
   context: IAutoMovieMotionHumanActionContext,
   read: (t: number) => IAutoMovieMotionHumanPosture,
   times: readonly number[],
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const assemble: ReturnType<typeof prepareAssembleHumanPosture> = prepareAssembleHumanPosture(
     body,
@@ -28,7 +30,23 @@ export function admitFlightLegKeys(
   for (const time of times) {
     const key: IAutoMovieMotionHumanPosture = read(time);
     const pose: IAutoMoviePose = assemble({ ...key, limbs: {} }).pose;
-    admitLeft(pose, { ...key.limbs.leftLeg!, reach: "exact" });
-    admitRight(pose, { ...key.limbs.rightLeg!, reach: "exact" });
+    const left = admitLeft(pose, { ...key.limbs.leftLeg!, reach: "exact" });
+    if (!left.success) return locate(left, time);
+    const right = admitRight(pose, { ...key.limbs.rightLeg!, reach: "exact" });
+    if (!right.success) return locate(right, time);
+  }
+  return { success: true, value: undefined };
+
+  function locate(
+    declined: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,
+    time: number,
+  ): typeof declined {
+    return {
+      ...declined,
+      errors: declined.errors.map((finding) => ({
+        ...finding,
+        location: { filmTime: context.offset + time, ...finding.location },
+      })),
+    };
   }
 }

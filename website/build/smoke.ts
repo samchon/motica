@@ -27,13 +27,10 @@ import {
   type Request,
 } from "playwright-core";
 
-import { SCENES, SCENE_FPS, SceneTake } from "@automovie/gallery";
+import { SCENES } from "@automovie/gallery";
 import type { IScene } from "@automovie/gallery";
-import {
-  MotionInventory,
-  SceneStatus,
-  TakeCompute,
-} from "@automovie/gallery/compute";
+import { MotionInventory } from "@automovie/gallery/compute";
+import { BakedClient } from "../src/baked/BakedClient";
 import { BakedManifest } from "../src/baked/BakedManifest";
 import type { IBakedManifest } from "../src/baked/IBakedManifest";
 import { MotionIndex } from "../src/motions/package/MotionIndex";
@@ -67,6 +64,9 @@ interface ICase {
 
   /** Whether the browser asks for reduced motion. */
   reduced?: boolean;
+
+  /** The baked take this page must read successfully from the static export. */
+  baked?: string;
 
   /** A further check once the selectors match, adding what it finds to problems. */
   check?: (page: Page, problems: string[]) => Promise<void>;
@@ -174,27 +174,18 @@ const BACKEND: BrowserBackend = readBrowserBackend(
  */
 const COMPUTE_LIMIT: number = 180000;
 
-/** A marked scene that still exercises the packages' refusal path. */
-const REFUSED_SCENE: IScene | undefined = SCENES.find(
-  (scene: IScene): boolean => {
-    if (
-      scene.hidden === true ||
-      scene.composition === null ||
-      scene.takes[0] === undefined ||
-      SceneStatus.of(scene).kind !== "refused" ||
-      (ONLY !== null &&
-        !ONLY.test(
-          `scene ${scene.id} shows the packages' refusal scenes/${scene.id}/`,
-        ))
-    )
-      return false;
-    const result: ReturnType<typeof TakeCompute.take> = TakeCompute.take(
-      SceneTake.apply(scene.composition, scene.takes[0]),
-      SCENE_FPS,
-    );
-    return !("track" in result) && result.kind !== "error";
-  },
+/** The baked example listed on both scene galleries. */
+const HOVER_SCENE: string = "waiting-room";
+
+/** An authored scene whose missing phone action exercises the refusal UI. */
+const REFUSED_SCENE: string = "meeting";
+const REFUSED_ACTION: string = "checkPhone";
+
+const ENTITY_SCENES: readonly IScene[] = SCENES.filter(
+  (scene: IScene): boolean => scene.composition?.entityMotion !== undefined,
 );
+if (ENTITY_SCENES.length === 0)
+  throw new Error("The site lists no stock entity study");
 
 /** A baked still on a card. */
 function STILL(kind: "scenes" | "motions"): string {
@@ -202,13 +193,12 @@ function STILL(kind: "scenes" | "motions"): string {
 }
 
 /**
- * Pointing at the gallery's first card plays its baked take in place of its
+ * Pointing at the waiting-room card plays its baked take in place of its
  * still; the time from pointing to drawing is logged.
  */
 async function hoverCard(page: Page, problems: string[]): Promise<void> {
   const card: Locator = page
-    .locator(`.am-scene-card:has(${STILL("scenes")})`)
-    .first();
+    .locator(`.am-scene-card:has(img[src$="/baked/scenes/${HOVER_SCENE}.svg"])`);
   const started: number = Date.now();
   await card.hover();
   try {
@@ -216,10 +206,10 @@ async function hoverCard(page: Page, problems: string[]): Promise<void> {
       .locator(DRAWN)
       .waitFor({ state: "attached", timeout: COMPUTE_LIMIT });
     console.log(
-      `  the first card drew its take ${((Date.now() - started) / 1000).toFixed(1)} s after it was pointed at`,
+      `  ${HOVER_SCENE} drew its take ${((Date.now() - started) / 1000).toFixed(1)} s after it was pointed at`,
     );
   } catch {
-    problems.push("the first card did not play its take when pointed at");
+    problems.push(`${HOVER_SCENE} did not play its take when pointed at`);
   }
 }
 
@@ -252,6 +242,7 @@ const CASES: readonly ICase[] = [
     lacks: [".am-scene-view-refusal", ".am-scene-view-note.am-danger-text"],
     contexts: 1,
     check: hoverCard,
+    baked: BakedClient.address("scene", HOVER_SCENE, "take"),
   },
   {
     name: "a scene page plays its baked take, its code and its takes",
@@ -259,6 +250,7 @@ const CASES: readonly ICase[] = [
     shows: [`.am-scene-page ${DRAWN}`, ".am-transport", ".am-code"],
     lacks: [".am-scene-view-note.am-danger-text"],
     contexts: 1,
+    baked: BakedClient.address("scene", PLAYED.id, "take"),
     check: async (page: Page, problems: string[]): Promise<void> => {
       await page.getByRole("tab", { name: /^Takes/ }).click();
       try {
@@ -273,17 +265,13 @@ const CASES: readonly ICase[] = [
       }
     },
   },
-  ...(REFUSED_SCENE === undefined
-    ? []
-    : [
-        {
-          name: `scene ${REFUSED_SCENE.id} shows the packages' refusal`,
-          path: `scenes/${REFUSED_SCENE.id}/`,
-          shows: [".am-scene-refused", ".am-scene-view-refusal"],
-          lacks: [".am-scene-view-note.am-danger-text"],
-          contexts: 1,
-        },
-      ]),
+  {
+    name: `scene ${REFUSED_SCENE} shows the packages' refusal`,
+    path: `scenes/${REFUSED_SCENE}/`,
+    shows: [".am-scene-refused", `.am-scene-view-refusal:has-text("${REFUSED_ACTION}")`],
+    lacks: [".am-scene-view-note.am-danger-text"],
+    contexts: 1,
+  },
   {
     name: "a scene page under reduced motion renders as the server did",
     path: `scenes/${PLAYED.id}/`,
@@ -291,6 +279,19 @@ const CASES: readonly ICase[] = [
     lacks: [".am-scene-view-note.am-danger-text"],
     reduced: true,
   },
+  ...ENTITY_SCENES
+    .map((scene: IScene): ICase => ({
+      name: `entity scene ${scene.id} plays its baked take`,
+      path: `scenes/${scene.id}/`,
+      shows: [`.am-scene-page ${DRAWN}`, ".am-transport"],
+      lacks: [".am-scene-view-refusal", ".am-scene-view-note.am-danger-text"],
+      contexts: 1,
+      baked: BakedClient.address("scene", scene.id, "take"),
+      check: async (): Promise<void> => {
+        if (MANIFEST.scenes[scene.id] === undefined)
+          throw new Error(`The build did not bake ${scene.id}`);
+      },
+    })),
   {
     name: "a scene that waits shows what it waits on",
     path: "scenes/line-volley/",
@@ -374,6 +375,7 @@ const CASES: readonly ICase[] = [
     shows: [`.am-scene-page ${DRAWN}`, `a[href$="${MOTION.api}"]`],
     lacks: [".am-scene-view-note.am-danger-text"],
     contexts: 1,
+    baked: BakedClient.address("motion", MOTION.name, "take"),
   },
   {
     name: "a motion named in the catalogue's fragment arrives at its page",
@@ -426,6 +428,7 @@ const CASES: readonly ICase[] = [
     lacks: ['a[href="/playground/"]', ".am-gallery-saved"],
     contexts: 1,
     check: hoverCard,
+    baked: BakedClient.address("scene", HOVER_SCENE, "take"),
   },
   {
     name: "the former editor address opens the gallery",
@@ -502,6 +505,12 @@ async function main(): Promise<void> {
       await context.addInitScript(COUNTERS);
       const page: Page = await context.newPage();
       const problems: string[] = [];
+      let bakedStatus: number | undefined;
+      if (each.baked !== undefined)
+        page.on("response", (response) => {
+          if (new URL(response.url()).pathname === each.baked)
+            bakedStatus = response.status();
+        });
       page.on("console", (message: ConsoleMessage): void => {
         if (message.type() === "error")
           problems.push(`console: ${message.text()}`);
@@ -540,6 +549,8 @@ async function main(): Promise<void> {
         } catch (error: unknown) {
           problems.push(error instanceof Error ? error.message : String(error));
         }
+      if (each.baked !== undefined && bakedStatus !== 200)
+        problems.push(`${each.baked} did not load (HTTP ${bakedStatus ?? "unrequested"})`);
       for (const selector of each.lacks)
         if ((await page.locator(selector).count()) !== 0)
           problems.push(

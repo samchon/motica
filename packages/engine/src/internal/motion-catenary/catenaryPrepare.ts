@@ -1,12 +1,12 @@
 import type {
   IAutoMovieMotionCatenary,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionCatenary } from "../../motion/AutoMovieEngineMotionCatenary";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import { prepareDoubled } from "./prepareDoubled";
 import { prepareSlack } from "./prepareSlack";
@@ -18,8 +18,8 @@ import { prepareTaut } from "./prepareTaut";
 export function catenaryPrepare(
   props: IAutoMovieMotionCatenary.IProps,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionCatenary.ICurve>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionCatenary.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionCatenary.ICurve, never>
+  | IKernelRefusal<AutoMovieEngineMotionCatenary.RefusalKind> {
   const from: IAutoMovieVector3 = AutoMovieEngineVector3.copy(props.from);
   const to: IAutoMovieVector3 = AutoMovieEngineVector3.copy(props.to);
   const length: number = props.length;

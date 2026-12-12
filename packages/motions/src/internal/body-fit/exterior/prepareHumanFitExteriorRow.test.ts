@@ -10,6 +10,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import type { HumanFitExteriorReader } from "./HumanFitExteriorReader";
 import type { IHumanFitExteriorPair } from "./IHumanFitExteriorPair";
 import { humanFitExteriorPrepare } from "./humanFitExteriorPrepare";
@@ -19,8 +20,8 @@ import { prepareHumanFitExteriorRow } from "./prepareHumanFitExteriorRow";
 const RADIUS: number = 1 / 8;
 /** The positions' rounding through the rigid transforms, metres. */
 const ROUNDOFF: number = 1e-12;
-/** SCO's 0.0001 mm constraint accuracy, metres. */
-const REQUIRED_CONTACT_PRECISION: number = 1e-7;
+/** sco's constraint tolerance, metres: trajopt's 1e-4 m (0.1 mm in the fit's millimetre rows). */
+const REQUIRED_CONTACT_PRECISION: number = 1e-4;
 /** The midpoint of the accepted contact interval, millimetres. */
 const HELD_GOAL_MM: number = (REQUIRED_CONTACT_PRECISION * 1000) / 2;
 const ZERO: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -62,18 +63,18 @@ describe("prepareHumanFitExteriorRow", () => {
   };
 
   test("bounds an overlap from below by its depth, the slope -1 toward the obstacle", () => {
-    const overlapping: IHumanFitExteriorPair = humanFitExteriorPrepare(surrounding({ x: 3 / 16, y: 0, z: 0 }).obstacles, 1 / 16)([
+    const overlapping: IHumanFitExteriorPair = requireMotionValue(humanFitExteriorPrepare(surrounding({ x: 3 / 16, y: 0, z: 0 }).obstacles, 1 / 16)([
       { bone: "hips", shapes: [SPHERE] },
-    ])([{ bone: "hips", pose: frame(ZERO), shapes: [SPHERE] }])[0]!;
+    ]))([{ bone: "hips", pose: frame(ZERO), shapes: [SPHERE] }])[0]!;
     const r: IAutoMovieMotionHumanQuadraticProgram.IRow = row(linear, overlapping);
     assert.ok(nclose(r.coef[0]!, -1000, ROUNDOFF));
     assert.ok(nclose(r.l, 62.5, ROUNDOFF));
   });
 
   test("holds a named contact's pair by one equality on the contact interval's midpoint", () => {
-    const held: IHumanFitExteriorPair = humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
+    const held: IHumanFitExteriorPair = requireMotionValue(humanFitExteriorPrepare([...FARTHER.obstacles, ...REMOTE.obstacles], 1 / 16, [GROUP])(
       OFFSET_PLACED,
-    )(OFFSET_PLACED)[0]!;
+    ))(OFFSET_PLACED)[0]!;
     const r: IAutoMovieMotionHumanQuadraticProgram.IRow = row(angular, held);
     // A turn about +Y moves the witness a quarter metre per radian.
     assert.ok(nclose(r.coef[0]!, -250, ROUNDOFF));
@@ -82,16 +83,16 @@ describe("prepareHumanFitExteriorRow", () => {
   });
 
   test("aims only selected ordinary pairs inside nonpenetration", () => {
-    const unmarked: IHumanFitExteriorPair = humanFitExteriorPrepare([ORDINARY], 1 / 16)(OFFSET_PLACED)(OFFSET_PLACED)[0]!;
+    const unmarked: IHumanFitExteriorPair = requireMotionValue(humanFitExteriorPrepare([ORDINARY], 1 / 16)(OFFSET_PLACED))(OFFSET_PLACED)[0]!;
     assert.equal(row(angular, unmarked).l, 0);
-    const interior: IHumanFitExteriorPair[] = humanFitExteriorPrepare(
+    const interior: IHumanFitExteriorPair[] = requireMotionValue(humanFitExteriorPrepare(
       [...surrounding({ x: 1 / 4, y: 0, z: -9 / 32 }).obstacles, ...REMOTE.obstacles, ORDINARY],
       1 / 16,
       [GROUP],
       { bones: REMOTE.bones, distance: REQUIRED_CONTACT_PRECISION },
-    )(OFFSET_PLACED)(OFFSET_PLACED);
+    )(OFFSET_PLACED))(OFFSET_PLACED);
     const marked: IAutoMovieMotionHumanQuadraticProgram.IRow = row(angular, interior.find((pair) => pair.subject === "other")!);
-    assert.ok(nclose(marked.l, 0.0001, ROUNDOFF));
+    assert.ok(nclose(marked.l, 0.1, ROUNDOFF));
     assert.equal(marked.u, Infinity);
     const unchanged: IAutoMovieMotionHumanQuadraticProgram.IRow = row(angular, interior.find((pair) => pair.held === true)!);
     assert.ok(nclose(unchanged.l, -31.25 + HELD_GOAL_MM, ROUNDOFF));

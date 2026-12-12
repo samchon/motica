@@ -6,6 +6,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { assertArchetypeSurfaces } from "../test/archetypes/assertArchetypeSurfaces";
 import { createLadleArchetype } from "./createLadleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -23,7 +24,7 @@ const LENGTH: number = 0.32;
 const BOWL: number = 0.09;
 
 test("puts the bowl beyond the handle, its far side at the read length", (): void => {
-  const ladle = createLadleArchetype({}, 1);
+  const ladle = requireArchetypeFixture(createLadleArchetype({}, 1));
   const bowl = archetypeExtent(ladle, "y", ["bowl"]);
   close(bowl.high, LENGTH, "far side");
   close(bowl.low, LENGTH - BOWL, "near side");
@@ -33,7 +34,7 @@ test("puts the bowl beyond the handle, its far side at the read length", (): voi
 });
 
 test("opens the bowl toward +Z at its rim", (): void => {
-  const face: IAutoMovieAffordance = createLadleArchetype({}, 1).affordance("face");
+  const face: IAutoMovieAffordance = requireArchetypeFixture(createLadleArchetype({}, 1)).affordance("face");
   near(face.frame.translation, { x: 0, y: LENGTH - BOWL / 2, z: BOWL / 2 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 0, z: 1 });
   assert.equal(face.direction, "normal");
@@ -41,5 +42,5 @@ test("opens the bowl toward +Z at its rim", (): void => {
 
 test("makes the ladle of steel resting at steel's pair on concrete", (): void => {
   // Steel on concrete: 0.52 static, 0.46 kinetic.
-  assertArchetypeSurfaces(createLadleArchetype({}, 1), { handle: "steel", bowl: "steel" }, [0.52, 0.46]);
+  assertArchetypeSurfaces(requireArchetypeFixture(createLadleArchetype({}, 1)), { handle: "steel", bowl: "steel" }, [0.52, 0.46]);
 });

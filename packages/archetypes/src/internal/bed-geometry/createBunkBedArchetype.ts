@@ -6,7 +6,7 @@ import { bunkBedConstruction } from "./bunkBedConstruction";
 export function createBunkBedArchetype(
   params: AutoMovieArchetypeBunkBed.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBunkBed.Affordance,
   AutoMovieArchetypeBunkBed.Dimension
 > {

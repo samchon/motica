@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidMesh,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -58,7 +60,7 @@ export namespace AutoMovieEngineSolidMeshWrite {
     mesh: IAutoMovieSolidMesh.IMesh,
     surface: IAutoMovieSolidSurface,
     triangle: readonly [number, number, number],
-  ): AutoMovieVector3Tuple {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return solidMeshWriteFacing(mesh, surface, triangle);
   }
 
@@ -67,7 +69,7 @@ export namespace AutoMovieEngineSolidMeshWrite {
     surface: IAutoMovieSolidSurface,
     u: number,
     v: number,
-  ): AutoMovieVector3Tuple {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return solidMeshWriteOutward(surface, u, v);
   }
 }

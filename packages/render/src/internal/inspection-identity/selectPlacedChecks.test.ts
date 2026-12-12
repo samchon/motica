@@ -83,6 +83,44 @@ describe("selectPlacedChecks", (): void => {
     assert.deepEqual(sampled, [3]);
   });
 
+  test("only admits the skinned joints served by the active displayed socket", (): void => {
+    const root: THREE.Group = new THREE.Group();
+    const skin: THREE.SkinnedMesh = new THREE.SkinnedMesh();
+    const chest: THREE.Bone = new THREE.Bone();
+    chest.name = "chest";
+    const hand: THREE.Bone = new THREE.Bone();
+    hand.name = "hand";
+    const finger: THREE.Bone = new THREE.Bone();
+    finger.name = "finger";
+    const socket: THREE.Object3D = new THREE.Object3D();
+    const held: THREE.Mesh = new THREE.Mesh();
+    chest.add(hand);
+    hand.add(finger, socket);
+    skin.add(chest);
+    root.add(skin, held);
+    const read = (joints: readonly string[], to: number = 1) =>
+      selectPlacedChecks({
+        scene: root,
+        time: { filmTime: 0.5 },
+        fps: 24,
+        grips: [{
+          key: "grip", required: true, path: "grip", maxDistance: 0.05, maxAngle: 0.1,
+          windows: [{
+            from: 0, to, hand: socket, prop: held,
+            expected: { type: "static", transform: at(0) },
+            contactParts: { first: skin, second: held, firstJoints: joints },
+          }],
+        }],
+      })[0]?.contactAllowance;
+    assert.equal(read(["finger"]), undefined);
+    skin.bind(new THREE.Skeleton([chest, hand, finger]));
+    assert.equal(read(["chest"]), undefined);
+    assert.equal(read(["finger"], Infinity)?.endSeconds, Infinity);
+    const admitted = read(["finger"]);
+    assert.equal(admitted?.first, skin);
+    assert.deepEqual(admitted?.firstJoints, ["finger"]);
+  });
+
   test("names the scheduled holder and the nearest declared holder carrying the prop", (): void => {
     const left: THREE.Object3D = new THREE.Object3D();
     const held: THREE.Object3D = new THREE.Object3D();

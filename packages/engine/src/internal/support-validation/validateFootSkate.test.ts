@@ -7,7 +7,7 @@ import type {
   IAutoMovieMotion,
   IAutoMovieSkeleton,
   IAutoMovieTransform,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { makeMotion } from "../test/engine/makeMotion";
@@ -45,12 +45,12 @@ function key(time: number, x: number): IAutoMovieKeyframe {
 /** The whole rig slides 0.2 m/s along x. */
 const SLIDE: IAutoMovieMotion = makeMotion([key(0, 0), key(0.5, 0.1), key(1, 0.2)], 1);
 
-function skate(contacts: IAutoMovieFootContactWindow[], extra: { sampleRate?: number; path?: string; physicsIntent?: string } = {}): IAutoMovieValidation {
+function skate(contacts: IAutoMovieFootContactWindow[], extra: { sampleRate?: number; path?: string; physicsIntent?: string } = {}): IAutoMovieConstraintValidation {
   return validateFootSkate({ motion: SLIDE, skeleton: LEG, contacts, sampleRate: 2, ...extra });
 }
 
-function rows(validation: IAutoMovieValidation): IAutoMovieConstraintViolation[] {
-  return validation.success ? (validation.warnings ?? []) : validation.violations;
+function rows(validation: IAutoMovieConstraintValidation): IAutoMovieConstraintViolation[] {
+  return [...(validation.success ? [] : validation.errors), ...(validation.warnings ?? [])];
 }
 
 describe("validateFootSkate", (): void => {
@@ -67,8 +67,8 @@ describe("validateFootSkate", (): void => {
   });
 
   test("a generous limit or a declared physics intent is clean", (): void => {
-    assert.deepEqual(skate([{ bone: "leftFoot", start: 0, end: 1, maxHorizontalSpeed: 0.25 }]), { success: true });
-    assert.deepEqual(skate([{ bone: "leftFoot", start: 0, end: 1, maxHorizontalSpeed: 0.05 }], { physicsIntent: "moonwalk" }), { success: true });
+    assert.deepEqual(skate([{ bone: "leftFoot", start: 0, end: 1, maxHorizontalSpeed: 0.25 }]), { success: true, value: null });
+    assert.deepEqual(skate([{ bone: "leftFoot", start: 0, end: 1, maxHorizontalSpeed: 0.05 }], { physicsIntent: "moonwalk" }), { success: true, value: null });
   });
 
   test("an undeclared or detached bone and a negative limit are refused", (): void => {

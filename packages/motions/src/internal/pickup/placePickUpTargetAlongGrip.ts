@@ -1,12 +1,14 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanPickUp,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IPickUpAlongContext } from "./IPickUpAlongContext";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * A pick up's grasp target moved to the place along its grip's band the
@@ -21,22 +23,26 @@ import type { IPickUpAlongContext } from "./IPickUpAlongContext";
  */
 export function placePickUpTargetAlongGrip<
   Target extends Pick<IAutoMovieMotionHumanGrasp.ITarget, "point" | "axis">,
->(context: IPickUpAlongContext, target: Target): Target {
+>(context: IPickUpAlongContext, target: Target): IAutoMovieResult<Target, IAutoMovieMotionError, null> {
   const along: IAutoMovieMotionHumanPickUp.Along | undefined =
     context.params.along;
-  if (along === undefined) return target;
-  AutoMovieMotionHumanRefusal.Bound.within("along", along, 0, 1);
+  if (along === undefined) return { success: true, value: target };
+  const shift: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("along", along, {
+    kind: "range", minimum: 0, maximum: 1, unit: "",
+  });
+  if (!shift.success) return shift;
   const length: number =
     context
       .prop(context.params.prop)
       .prop.affordances?.find(
         (a: IAutoMovieAffordance): boolean => a.id === context.params.handle,
       )?.length ?? 0;
-  return {
+  const value: Target = {
     ...target,
     point: AutoMovieEngineVector3.add(
       target.point,
-      AutoMovieEngineVector3.scale(target.axis, (along - 0.5) * length),
+      AutoMovieEngineVector3.scale(target.axis, (shift.value - 0.5) * length),
     ),
   };
+  return { ...shift, value };
 }

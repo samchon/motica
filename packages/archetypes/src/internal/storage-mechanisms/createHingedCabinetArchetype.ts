@@ -6,7 +6,7 @@ import { hingedStorageMechanisms } from "./hingedStorageMechanisms";
 export function createHingedCabinetArchetype(
   params: AutoMovieArchetypeHingedCabinet.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHingedCabinet.Affordance,
   AutoMovieArchetypeHingedCabinet.Dimension
 > {

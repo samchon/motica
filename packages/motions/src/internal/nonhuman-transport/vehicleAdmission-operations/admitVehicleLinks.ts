@@ -1,7 +1,9 @@
 import type {
   IAutoMovieEntity,
-  IAutoMovieMotionVehicleDriveFailure,
+  IAutoMovieMotionVehicleDrive,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 import type { IVehicleRole } from "./IVehicleRole";
 
@@ -10,30 +12,33 @@ import type { IVehicleRole } from "./IVehicleRole";
  * trajectory's failure shape so an author fixes a ride and a trajectory the same way.
  */
 /**
- * The first link the sheet names that the rig lacks, or that names a joint
+ * Every link the sheet names that the rig lacks, or that names a joint
  * of the wrong type for its role.
  */
 export function admitVehicleLinks<Link extends string>(
   entity: IAutoMovieEntity<Link>,
   roles: readonly IVehicleRole<Link>[],
-): IAutoMovieMotionVehicleDriveFailure | null {
+): VehicleDriveRefusal | null {
+  const joints = new Map(entity.rig.bones.map(({ bone, joint }) => [bone, joint.type]));
+  const errors: IAutoMovieMotionVehicleDrive.IError[] = [];
   for (const role of roles) {
-    const type: string | undefined = entity.rig.bones.find(
-      (bone: IAutoMovieEntity<Link>["rig"]["bones"][number]): boolean =>
-        bone.bone === role.link,
-    )?.joint.type;
+    const type: string | undefined = joints.get(role.link);
     if (type !== undefined && role.types.includes(type)) continue;
-    return {
-      success: false,
-      axis: role.field,
-      value: 0,
+    const kinds: string = role.types.join(" or ");
+    errors.push({
+      domain: "constraint",
+      kind: "type",
+      severity: "error",
+      path: `$input.${role.field}`,
+      value: role.link,
       feasible: null,
       reason:
         type === undefined
           ? `the vehicle's rig has no link ${role.link}`
-          : `the link ${role.link} is a ${type} joint, not ${role.types.join(" or ")}`,
-      fix: `name a ${role.types.join(" or ")} link of the vehicle's rig`,
-    };
+          : `the link ${role.link} has joint type ${type}`,
+      expected: `A ${kinds} link of the vehicle's rig.`,
+      fix: `name a ${kinds} link of the vehicle's rig`,
+    });
   }
-  return null;
+  return errors.length === 0 ? null : { success: false, value: null, errors };
 }

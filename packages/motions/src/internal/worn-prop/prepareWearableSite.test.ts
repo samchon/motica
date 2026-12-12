@@ -14,6 +14,8 @@ import { ORIGIN } from "../reference-frames/ORIGIN";
 import type { IWearableSite } from "./prepare-wearable-site/IWearableSite";
 import { prepareWearablePlacement } from "./prepareWearablePlacement";
 import { prepareWearableSite } from "./prepareWearableSite";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IPreparedWearablePlacement } from "./prepare-wearable-placement/IPreparedWearablePlacement";
 
 const CAP: IAutoMovieMotionHumanProp = {
   subject: "cap",
@@ -25,11 +27,14 @@ const CAP: IAutoMovieMotionHumanProp = {
 describe("prepareWearableSite", () => {
   test("turns the wearable about its posture's region at each turn", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const { align, place, trunk } = prepareWearablePlacement(body, CAP, "crown");
+    const { align, place, trunk }: IPreparedWearablePlacement =
+      requireMotionValue(prepareWearablePlacement(body, CAP, "crown"));
+    const read: (posture: IAutoMovieMotionHumanPosture) => IWearableSite =
+      requireMotionValue(prepareWearableSite(body, CAP, "crown"));
     for (const yaw of [0, 120]) {
       const posture: IAutoMovieMotionHumanPosture = motionActionContext(body, {}, { yaw }).entry.posture;
-      const site: IWearableSite = prepareWearableSite(body, CAP, "crown")(posture);
-      const at = trunk(posture);
+      const site: IWearableSite = read(posture);
+      const at: ReturnType<typeof trunk> = trunk(posture);
       for (const turn of [0, 45, 200])
         assert.deepStrictEqual(site.frame(turn), place(at, align(at, posture.yaw), turn));
     }
@@ -38,9 +43,9 @@ describe("prepareWearableSite", () => {
   test("hands out a fresh copy of the region's point", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const posture: IAutoMovieMotionHumanPosture = motionActionContext(body, {}).entry.posture;
-    const site: IWearableSite = prepareWearableSite(body, CAP, "crown")(posture);
+    const site: IWearableSite = requireMotionValue(prepareWearableSite(body, CAP, "crown"))(posture);
     const point: IAutoMovieVector3 = site.point();
-    assert.deepStrictEqual(point, prepareWearablePlacement(body, CAP, "crown").trunk(posture).point);
+    assert.deepStrictEqual(point, requireMotionValue(prepareWearablePlacement(body, CAP, "crown")).trunk(posture).point);
     point.x += 1;
     assert.notDeepStrictEqual(site.point(), point);
   });

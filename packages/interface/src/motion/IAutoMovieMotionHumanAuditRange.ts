@@ -46,6 +46,9 @@ export namespace IAutoMovieMotionHumanAuditRange {
     /**
      * The part of the grid's instants at which some joint is past its range, in
      * [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
      */
     share: number;
   }

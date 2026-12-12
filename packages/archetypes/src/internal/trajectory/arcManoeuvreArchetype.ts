@@ -1,5 +1,6 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeManoeuvre } from "../../core/AutoMovieArchetypeManoeuvre";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
@@ -16,21 +17,25 @@ export function arcManoeuvreArchetype(
   arc: AutoMovieArchetypeManoeuvre.IArc,
   range: AutoMovieArchetypeManoeuvre.ISpeedRange,
   step: number,
-): AutoMovieArchetypeTrajectory.ISample[] {
-  admitSpeedManoeuvre(
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
+  const rate = rateManoeuvre(archetype, arc);
+  if (!rate.success) return rate;
+  const speed = admitSpeedManoeuvre(
     archetype,
     "radius",
     arc.radius,
-    rateManoeuvre(archetype, arc),
+    rate.value,
     range,
     0,
   );
+  if (!speed.success) return speed;
   return sampledManoeuvre(
     arc.start,
     arc.end,
     step,
     (u: number): IAutoMovieVector3 =>
       around(arc.centre, arc.radius, arc.bearing + arc.sweep * u),
+    archetype,
   );
 }
 

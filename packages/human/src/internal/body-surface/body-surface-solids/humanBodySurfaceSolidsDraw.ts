@@ -14,6 +14,7 @@ import type {
   IAutoMovieHumanSurfaceMerge,
   IAutoMovieLoftChain,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidMesh,
   IAutoMovieSolidSurface,
@@ -23,6 +24,7 @@ import { humanLoftMeshGroup } from "../../loft-sampling/loft-mesh/humanLoftMeshG
 import { humanBodySurfaceReadCapHeight } from "../body-surface-read/humanBodySurfaceReadCapHeight";
 import type { IHumanBodySurfaceSolidsBridge } from "./IHumanBodySurfaceSolidsBridge";
 import type { IHumanBodySurfaceSolidsGroup } from "./IHumanBodySurfaceSolidsGroup";
+import type { IHumanBodySurfaceSolidsPoint } from "./IHumanBodySurfaceSolidsPoint";
 import type { IHumanBodySurfaceSolidsPole } from "./IHumanBodySurfaceSolidsPole";
 import type { IHumanBodySurfaceSolidsRings } from "./IHumanBodySurfaceSolidsRings";
 
@@ -35,25 +37,49 @@ import type { IHumanBodySurfaceSolidsRings } from "./IHumanBodySurfaceSolidsRing
 export function humanBodySurfaceSolidsDraw(
   context: IAutoMovieHumanSurfaceContext,
   calibration: IAutoMovieHumanBodyCalibration,
-): IAutoMovieLoftContract.IDiagnostic[] {
+): IAutoMovieResult<IAutoMovieLoftContract.IDiagnostic[], IAutoMovieSolidMesh.IError> {
   const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
+  const errors: IAutoMovieSolidMesh.IError[] = [];
+  const warnings: IAutoMovieSolidMesh.IError[] = [];
   const merges: IAutoMovieHumanSurfaceMerge[] = calibration.merges ?? [];
   if (merges.length === 0 && (calibration.bodies ?? []).length === 0)
-    return diagnostics;
-  function report(contract: string, detail: string): void {
-    diagnostics.push({ producer: "body.solids", level: 7, contract, detail });
+    return { success: true, value: diagnostics };
+  function report(
+    contract: string, detail: string,
+    finding?: IAutoMovieSolidMesh.IError,
+  ): void {
+    const error: IAutoMovieSolidMesh.IError = finding ?? {
+      domain: "geometry", kind: "mesh", severity: "error",
+      path: `body.solids.${contract}`, value: undefined,
+      expected: "Admitted source surfaces for the required mesh.",
+      reason: detail,
+      fix: "Correct the named body surface or its boundary.",
+    };
+    diagnostics.push({ producer: "body.solids", level: 7, contract, detail, findings: [error] });
+    errors.push(error);
   }
 
   // Each named chain's surface once.
-  const surfaces: Map<string, IAutoMovieSolidSurface> = new Map();
-  function surface(name: string): IAutoMovieSolidSurface | null {
-    const known: IAutoMovieSolidSurface | undefined = surfaces.get(name);
-    if (known !== undefined) return known;
+  const names: Set<string> = new Set();
+  for (const merge of merges) {
+    names.add(merge.host);
+    names.add(merge.part);
+    names.add(merge.blend);
+  }
+  for (const body of calibration.bodies ?? []) {
+    for (const point of body.points) names.add(point.chain);
+    for (const face of body.faces) names.add(face.chain);
+  }
+  const surfaces: Map<string, IAutoMovieSolidSurface | null> = new Map();
+  for (const name of names) {
     const chain: IAutoMovieLoftChain | undefined = context.chains.get(name);
-    const made: IAutoMovieSolidSurface | null =
-      chain === undefined ? null : AutoMovieEngineSolidChain.surface(chain);
-    if (made !== null) surfaces.set(name, made);
-    return made;
+    const made: ReturnType<typeof AutoMovieEngineSolidChain.surface> | undefined =
+      chain === undefined ? undefined : AutoMovieEngineSolidChain.surface(chain);
+    if (made?.warnings !== undefined) warnings.push(...made.warnings);
+    if (made === undefined) report("solid chains", `${name} is missing`);
+    else if (!made.success)
+      for (const error of made.errors) report("solid chains", `${name}: ${error.reason}`, error);
+    surfaces.set(name, made?.value ?? null);
   }
 
   // Seams first: their rails become the faces' trims.
@@ -67,18 +93,12 @@ export function humanBodySurfaceSolidsDraw(
   > = new Map();
   const inverted: Set<string> = new Set();
   for (const m of merges) {
-    const host: IAutoMovieSolidSurface | null = surface(m.host);
-    const part: IAutoMovieSolidSurface | null = surface(m.part);
-    const blend: IAutoMovieSolidSurface | null = surface(m.blend);
-    if (host === null || part === null || blend === null) {
-      report(
-        "solid chains",
-        `merge ${m.blend}: ${[m.host, m.part, m.blend].filter((n: string): boolean => surface(n) === null).join(", ")} carries no jets or is missing`,
-      );
-      continue;
-    }
-    groups.push({ name: `${m.blend}/solid`, start: mesh.indices.length });
-    const joined: IAutoMovieSolidMesh.IJoined = AutoMovieEngineSolidMeshTessellate.seam(
+    const host: IAutoMovieSolidSurface | null = surfaces.get(m.host) ?? null;
+    const part: IAutoMovieSolidSurface | null = surfaces.get(m.part) ?? null;
+    const blend: IAutoMovieSolidSurface | null = surfaces.get(m.blend) ?? null;
+    if (host === null || part === null || blend === null) continue;
+    const start: number = mesh.indices.length;
+    const joined: ReturnType<typeof AutoMovieEngineSolidMeshTessellate.seam> = AutoMovieEngineSolidMeshTessellate.seam(
       mesh,
       {
         host,
@@ -90,44 +110,51 @@ export function humanBodySurfaceSolidsDraw(
         rows: m.rows,
       },
     );
-    loops.set(m.host, [...(loops.get(m.host) ?? []), joined.host]);
-    loops.set(m.part, [...(loops.get(m.part) ?? []), joined.part]);
+    if (joined.warnings !== undefined) warnings.push(...joined.warnings);
+    if (!joined.success) {
+      for (const error of joined.errors) report("solid seam", `${m.blend}: ${error.reason}`, error);
+      continue;
+    }
+    groups.push({ name: `${m.blend}/solid`, start });
+    loops.set(m.host, [...(loops.get(m.host) ?? []), joined.value.host]);
+    loops.set(m.part, [...(loops.get(m.part) ?? []), joined.value.part]);
     if (m.diff === true) inverted.add(m.part);
   }
 
   // Each published body: one vertex per shared boundary point, and its
   // faces' original domain sides and actual cuts in their distinct roles.
   for (const body of calibration.bodies ?? []) {
-    const ids: (number | null)[] = body.points.map(
-      (p: { chain: string; chart: [number, number] }): number | null => {
-        const s: IAutoMovieSolidSurface | null = surface(p.chain);
+    const samples: (IHumanBodySurfaceSolidsPoint | null)[] = body.points.map(
+      (source: IAutoMovieSolidBody.IPublished["points"][number]): IHumanBodySurfaceSolidsPoint | null => {
+        const s: IAutoMovieSolidSurface | null = surfaces.get(source.chain) ?? null;
         if (s === null) return null;
-        return AutoMovieEngineSolidMeshWrite.vertex(
-          mesh,
-          s.point?.(p.chart[0], p.chart[1]) ??
-            s.jet(p.chart[0], p.chart[1]).p,
-          AutoMovieEngineSolidMeshWrite.owner(mesh, s),
-          p.chart[0],
-          p.chart[1],
-        );
+        const point: ReturnType<NonNullable<typeof s.point>> | undefined = s.point?.(source.chart[0], source.chart[1]);
+        if (point !== undefined) {
+          if (point.warnings !== undefined) warnings.push(...point.warnings);
+          if (point.success) return { point: point.value, source, surface: s };
+          for (const error of point.errors) report("solid boundary", `${source.chain}: ${error.reason}`, error);
+          return null;
+        }
+        const jet: ReturnType<typeof s.jet> = s.jet(source.chart[0], source.chart[1]);
+        if (jet.warnings !== undefined) warnings.push(...jet.warnings);
+        if (jet.success) return { point: jet.value.p, source, surface: s };
+        for (const error of jet.errors) report("solid boundary", `${source.chain}: ${error.reason}`, error);
+        return null;
       },
     );
-    const missing: string[] = body.faces
-      .map(
-        (f: IAutoMovieSolidBody.IPublished["faces"][number]): string =>
-          f.chain,
-      )
-      .filter((n: string): boolean => surface(n) === null);
     if (
-      missing.length > 0 ||
-      ids.some((v: number | null): boolean => v === null)
-    ) {
-      report(
-        "solid chains",
-        `body ${body.name}: ${[...new Set(missing)].join(", ")} carries no jets or is missing`,
-      );
-      continue;
-    }
+      body.faces.some((face: IAutoMovieSolidBody.IPublished["faces"][number]): boolean =>
+        surfaces.get(face.chain) === null,
+      ) ||
+      samples.some((v: IHumanBodySurfaceSolidsPoint | null): boolean => v === null)
+    ) continue;
+    const ids: number[] = [];
+    for (const sample of samples)
+      if (sample !== null)
+        ids.push(AutoMovieEngineSolidMeshWrite.vertex(
+          mesh, sample.point, AutoMovieEngineSolidMeshWrite.owner(mesh, sample.surface),
+          sample.source.chart[0], sample.source.chart[1],
+        ));
     for (const f of body.faces) {
       /**
        * Both roles retain the same published point identities and this-face
@@ -189,15 +216,20 @@ export function humanBodySurfaceSolidsDraw(
     // Retained positive cap sections share the actual public Point0 owner.
     // Only the exact collapsed tips are left to the endpoint fan; event
     // boundaries do not restore an end that assembly already cut away.
-    let stations: number[] = (
-      chain.solid?.stations ??
-      AutoMovieEngineLoftStations.bisect(
+    const generated: ReturnType<typeof AutoMovieEngineLoftStations.bisect> | null = chain.solid === undefined
+      ? AutoMovieEngineLoftStations.bisect(
         chain,
         grid?.stations[0] ?? bottomTip ?? first,
         grid?.stations[1] ?? topTip ?? last,
         context.tolerance,
       )
-    ).filter(
+      : null;
+    if (generated?.warnings !== undefined) warnings.push(...generated.warnings);
+    if (generated !== null && !generated.success) {
+      for (const error of generated.errors) report("face stations", `${name}: ${error.reason}`, error);
+      continue;
+    }
+    let stations: number[] = (generated?.value ?? chain.solid!.stations).filter(
       (station: number): boolean =>
         station !== bottomTip && station !== topTip,
     );
@@ -223,8 +255,8 @@ export function humanBodySurfaceSolidsDraw(
               : ((grid.phases[1] - grid.phases[0]) * k) /
                 (chain.samples - 1)),
     );
-    groups.push({ name: `${name}/solid`, start: mesh.indices.length });
-    const open: IAutoMovieSolidMesh.IOpen[] = AutoMovieEngineSolidMesh.face(
+    const start: number = mesh.indices.length;
+    const drawn: ReturnType<typeof AutoMovieEngineSolidMesh.face> = AutoMovieEngineSolidMesh.face(
       mesh,
       {
         surface: s,
@@ -233,26 +265,35 @@ export function humanBodySurfaceSolidsDraw(
         loops: trims,
         domainLoops: domains.get(name),
         inverted: inverted.has(name),
-        onFailure: (detail: string): void =>
-          report("face triangulation", `${name}: ${detail}`),
       },
     );
 
+    if (drawn.warnings !== undefined) warnings.push(...drawn.warnings);
+
+    if (!drawn.success)
+      for (const error of drawn.errors) report("face triangulation", `${name}: ${error.reason}`, error);
+    if (drawn.value === null) continue;
+    groups.push({ name: `${name}/solid`, start });
     // An open end meets its event's ring, closes on the chain's pole, or is reported.
-    for (const boundary of open) {
+    for (const boundary of drawn.value) {
       const cycle: number[] = boundary.vertices;
       const end: "bottom" | "top" | null = boundary.end;
       if (cycle.length === 0 || end === null) continue;
       const station: number = boundary.chart[0]![0];
       const ring: number[] | null = rings[end];
       if (ring !== null) {
-        const j: IAutoMovieSolidSurface.IJet = s.jet(
+        const j: ReturnType<typeof s.jet> = s.jet(
           station,
           boundary.chart[0]![1],
         );
+        if (j.warnings !== undefined) warnings.push(...j.warnings);
+        if (!j.success) {
+          for (const error of j.errors) report("face bridge", `${name}: ${error.reason}`, error);
+          continue;
+        }
         const n: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.cross(
-          j.u,
-          j.v,
+          j.value.u,
+          j.value.v,
         );
         const sign: number = s.orientation * (inverted.has(name) ? -1 : 1);
         bridges.push({
@@ -322,7 +363,7 @@ export function humanBodySurfaceSolidsDraw(
     context.coordinates[3 * (offset + p.at)] = context.indices.get(p.chain)!;
     context.coordinates[3 * (offset + p.at) + 1] = p.station;
   }
-  groups.forEach((g: { name: string; start: number }, k: number): void => {
+  groups.forEach((g: IHumanBodySurfaceSolidsGroup, k: number): void => {
     humanLoftMeshGroup(context.mesh, g.name);
     const end: number = groups[k + 1]?.start ?? mesh.indices.length;
     for (let i: number = g.start; i < end; i++)
@@ -346,5 +387,7 @@ export function humanBodySurfaceSolidsDraw(
     );
     for (const t of band) context.mesh.indices.push(t[0], t[1], t[2]);
   }
-  return diagnostics;
+  return errors.length === 0
+    ? { success: true, value: diagnostics, warnings }
+    : { success: false, value: diagnostics, errors, warnings };
 }

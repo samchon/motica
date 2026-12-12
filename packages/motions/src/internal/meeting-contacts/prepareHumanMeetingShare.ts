@@ -1,15 +1,16 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanMeeting,
   IAutoMovieMotionMeeting,
   IAutoMovieMotionMeetingKind,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import {
   prepareHumanMeetingTabletop,
 } from "../material-contact/geometry/prepareHumanMeetingTabletop";
@@ -18,48 +19,49 @@ import { HUMAN_MEETING_KINDS } from "./HUMAN_MEETING_KINDS";
 import { motionHumanMeetingKind } from "./motionHumanMeetingKind";
 import { prepareHumanMeetingClaspRotation } from "./prepareHumanMeetingClaspRotation";
 import { prepareHumanMeetingUpRotation } from "./prepareHumanMeetingUpRotation";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /** Resolve the shared meeting geometry independently of the asking role. */
 export function prepareHumanMeetingShare(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanMeeting.IShare,
-): IAutoMovieMotionHumanMeeting.IShared {
+): IAutoMovieResult<IAutoMovieMotionHumanMeeting.IShared, IAutoMovieMotionError, null> {
   const own: number = props.roles.findIndex(
     (role: IAutoMovieMotionHumanMeeting.IShareRole): boolean =>
       role.subject === context.subject,
   );
   if (own === -1)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "roles",
       value: props.roles,
       reason: `no role of the meeting is played by ${context.subject}`,
       fix: "give the acting performer one of the meeting's roles",
-    });
+    }, context.offset);
   const names: Set<string> = new Set();
   const subjects: Set<string> = new Set();
-  props.roles.forEach(
-    (role: IAutoMovieMotionHumanMeeting.IShareRole, index: number): void => {
+  for (const [index, role] of props.roles.entries()) {
       if (names.has(role.name))
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "parameter",
           axis: `roles[${index}].name`,
           value: role.name,
           reason: `the meeting already has a role named "${role.name}"`,
           fix: "give each meeting role once",
-        });
+        }, context.offset);
       if (subjects.has(role.subject))
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "participant",
           axis: `roles[${index}].subject`,
           value: role.subject,
           reason: `${role.subject} already plays a role in the meeting`,
           fix: "name a different performer for each role",
-        });
+        }, context.offset);
       names.add(role.name);
       subjects.add(role.subject);
-    },
-  );
+  }
   const partners: IAutoMovieMotionHumanActionContext.IPartner[] = props.roles
     .filter(
       (_: IAutoMovieMotionHumanMeeting.IShareRole, i: number): boolean =>
@@ -81,58 +83,47 @@ export function prepareHumanMeetingShare(
     window?.start !== undefined && window.end !== undefined
       ? window.end - window.start
       : props.hold;
-  const declared: IAutoMovieMotionMeetingKind = motionHumanMeetingKind(
+  const declared: ReturnType<typeof motionHumanMeetingKind> = motionHumanMeetingKind(
     context,
     entry,
     hold === undefined ? props : { ...props, hold },
   );
-  const kind: IAutoMovieMotionMeetingKind =
+  if (!declared.success) return declared;
+  const kind: IAutoMovieResult<IAutoMovieMotionMeetingKind, IAutoMovieMotionError, null> =
     props.kind === "armWrestle"
-      ? prepareHumanMeetingTabletop(context, props, declared)
+      ? withContactWarnings(prepareHumanMeetingTabletop(context, props, declared.value), declared)
       : declared;
-  let meeting: IAutoMovieMotionMeeting;
-  try {
-    // A given second only starts the meeting (the window's `from`); the
-    // kind's timing parts the roles after its dwell, the given hold or the
-    // entry's. A window `to` would overwrite that dwell with the second the
-    // contact is left.
-    meeting = context.meeting(
-      kind,
-      props.roles[own]!.name,
-      partners,
-      time === undefined ? undefined : { start: time },
-    );
-  } catch (error: unknown) {
-    // The performance refuses a performer it has none of on `performer`, with
-    // the subject as its value; the role that names that subject is the input
-    // at fault. Every other failure propagates unchanged.
-    if (
-      !(error instanceof AutoMovieMotionHumanRefusal) ||
-      error.kind !== "participant" ||
-      error.axis !== "performer"
-    )
-      throw error;
-    const missing: AutoMovieMotionHumanRefusal = error;
-    const index: number = props.roles.findIndex(
-      (role: IAutoMovieMotionHumanMeeting.IShareRole): boolean =>
-        role.subject === missing.value,
-    );
-    if (index === -1) throw missing;
-    const role: IAutoMovieMotionHumanMeeting.IShareRole = props.roles[index]!;
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "participant",
-      axis: `roles[${index}].subject`,
-      value: role.subject,
-      feasible: missing.feasible,
-      reason: `the meeting's role "${role.name}" names ${role.subject}, and ${missing.reason}`,
-      fix: "name a performer of this performance in each of the meeting's roles",
-    });
-  }
+  if (!kind.success) return kind;
+  // A given second only starts the meeting. Its kind still chooses the dwell.
+  const met: IAutoMovieMotionMeeting.IResult = withContactWarnings(context.meeting(
+    kind.value,
+    props.roles[own]!.name,
+    partners,
+    time === undefined ? undefined : { start: time },
+  ), kind);
+  if (!met.success)
+    return {
+      ...met,
+      value: null,
+      errors: met.errors.map((finding): IAutoMovieMotionError => {
+        if (finding.kind !== "participant" || finding.axis !== "performer") return finding;
+        const index: number = props.roles.findIndex(({ subject }) => subject === finding.value);
+        if (index === -1) return finding;
+        const role: IAutoMovieMotionHumanMeeting.IShareRole = props.roles[index]!;
+        return toHumanMotionError({
+          ...finding,
+          axis: `roles[${index}].subject`,
+          reason: `the meeting's role "${role.name}" names ${role.subject}, and ${finding.reason}`,
+          fix: "name a performer of this performance in each of the meeting's roles",
+        }, finding.location?.filmTime ?? context.offset, finding.location?.point, finding.severity);
+      }),
+    };
+  const meeting: IAutoMovieMotionMeeting = met.value;
   // A role reads the meeting its partner planned at the partner's own
   // start; a contact that falls before this action starts cannot be met by
   // it.
   if (meeting.instants.stroke < context.offset)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "participant",
       axis: "roles",
       value: meeting.instants.stroke,
@@ -144,21 +135,24 @@ export function prepareHumanMeetingShare(
       },
       reason: `the ${props.kind}'s contact falls at ${meeting.instants.stroke.toFixed(3)} s, as its partner planned it, ${(context.offset - meeting.instants.stroke).toFixed(3)} s before ${context.subject}'s action starts at ${context.offset.toFixed(3)} s`,
       fix: "start this action earlier, or have the partner's action wait for it (sync it on this performer's preceding action)",
-    });
+    }, meeting.instants.stroke), met);
   if (props.kind === "armWrestle") {
     if (meeting.tabletop === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return withContactWarnings(refuseHumanMotion({
         kind: "participant",
         axis: "roles",
         value: props.roles,
         reason: "both seated performers must be included in the tabletop fit",
         fix: "play both roles in the same meeting",
-      });
+      }, meeting.instants.stroke), met);
     return {
-      meeting,
-      frames: meeting.tabletop.frames,
-      elbows: meeting.tabletop.elbows,
-      time: meeting.instants.stroke - context.offset,
+      ...met,
+      value: {
+        meeting,
+        frames: meeting.tabletop.frames,
+        elbows: meeting.tabletop.elbows,
+        time: meeting.instants.stroke - context.offset,
+      },
     };
   }
   const heading: IAutoMovieQuaternion =
@@ -194,10 +188,13 @@ export function prepareHumanMeetingShare(
     };
   }
   return {
-    meeting,
-    frames,
-    time: meeting.instants.stroke - context.offset,
-    ...(meeting.turns === undefined ? {} : { turns: meeting.turns }),
-    ...(entry.amplitude === undefined ? {} : { amplitude: entry.amplitude }),
+    ...met,
+    value: {
+      meeting,
+      frames,
+      time: meeting.instants.stroke - context.offset,
+      ...(meeting.turns === undefined ? {} : { turns: meeting.turns }),
+      ...(entry.amplitude === undefined ? {} : { amplitude: entry.amplitude }),
+    },
   };
 }

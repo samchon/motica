@@ -5,6 +5,7 @@ import type {
   IAutoMovieAffordance,
   IAutoMovieAffordanceCouplingTable,
   IAutoMovieModelPart,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -23,6 +24,9 @@ const LOCK: number = 450;
 const CENTRE: number = LOCK / RATIO;
 // 1.8 m wide, each wheel 0.08 m inside the side.
 const TRACK: number = 1.64;
+// Unequal, so a swapped bump and droop fails.
+const BUMP: number = 0.08;
+const DROOP: number = 0.06;
 
 function wheels(): {
   parts: readonly IAutoMovieModelPart[];
@@ -45,6 +49,8 @@ function wheels(): {
       wheelDiameter: 2 * RADIUS,
       steeringRatio: RATIO,
       lockTurns: 2.5,
+      bumpTravel: BUMP,
+      droopTravel: DROOP,
     }),
   );
   // The steering wheel the front wheels follow, which the cabin's controls lay.
@@ -94,12 +100,12 @@ describe("wheelsCarBody", (): void => {
     }
   });
 
-  test("spins each tyre with its hub, the front pair riding their steering", (): void => {
+  test("spins each tyre with its hub, the front pair riding their steering and the rear pair their suspension", (): void => {
     for (const [id, name, rides] of [
       ["frontLeftSpin", "front-left", "frontLeftWheel"],
       ["frontRightSpin", "front-right", "frontRightWheel"],
-      ["rearLeftSpin", "rear-left", undefined],
-      ["rearRightSpin", "rear-right", undefined],
+      ["rearLeftSpin", "rear-left", "rearLeftSuspension"],
+      ["rearRightSpin", "rear-right", "rearRightSuspension"],
     ] satisfies [AutoMovieArchetypeCar.Affordance, string, string | undefined][]) {
       const spin: IAutoMovieAffordance = affordance(id);
       assert.deepEqual(spin.parts, [`wheel-${name}`, `hub-${name}`]);
@@ -116,6 +122,32 @@ describe("wheelsCarBody", (): void => {
       const travel: number | undefined = wheel.travel;
       assert.ok(travel !== undefined, `${id} travels`);
       near(travel, aim(CENTRE, TRACK / 2));
+      assert.equal(wheel.rides, id.replace("Wheel", "Suspension"));
+    }
+  });
+
+  test("carries every wheel on a bounded vertical suspension slider", (): void => {
+    for (const [id, x, z] of [
+      ["frontLeftSuspension", 1, 1.4],
+      ["frontRightSuspension", -1, 1.4],
+      ["rearLeftSuspension", 1, -1.4],
+      ["rearRightSuspension", -1, -1.4],
+    ] satisfies [AutoMovieArchetypeCar.Affordance, number, number][]) {
+      const slider: IAutoMovieAffordance = affordance(id);
+      assert.equal(slider.kind, "slider");
+      assert.equal(slider.travel, BUMP, `${id} bounds its bump travel`);
+      assert.equal(slider.reverse, DROOP, `${id} bounds its droop travel`);
+      assert.equal(slider.rides, undefined, `${id} rides the chassis`);
+      near(slider.frame.translation.x, (x * TRACK) / 2);
+      near(slider.frame.translation.y, RADIUS);
+      near(slider.frame.translation.z, z);
+      const up: IAutoMovieVector3 = AutoMovieArchetypeFrame.axis(
+        slider.frame,
+        "x",
+      );
+      near(up.x, 0, 1e-9);
+      near(up.y, 1, 1e-9);
+      near(up.z, 0, 1e-9);
     }
   });
 

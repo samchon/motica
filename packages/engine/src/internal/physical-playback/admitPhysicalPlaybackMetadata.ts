@@ -1,11 +1,14 @@
 import type {
   IAutoMovieContactReceipt,
+  IAutoMovieVector3,
   IAutoMoviePhysicalOwnershipEvent,
   IAutoMoviePhysicalPlayback,
-  IAutoMovieStepPlanner,
+  IAutoMoviePhysicalPlaybackError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { contactReceiptFault } from "../physical-simulation/contactReceiptFault";
+import { refusePhysicalPlayback } from "./refusePhysicalPlayback";
 
 /**
  * Refuse inconsistent causal metadata even when an archive has a valid
@@ -15,27 +18,26 @@ import { contactReceiptFault } from "../physical-simulation/contactReceiptFault"
  * residuals. Contact episodes must fit the archive's film duration and name
  * known segments or the floor.
  *
- * @throws {Error} When the metadata breaks one of those conditions.
  */
 export function admitPhysicalPlaybackMetadata(
   header: IAutoMoviePhysicalPlayback.IHeader,
-): void {
+): IAutoMovieResult<null, IAutoMoviePhysicalPlaybackError> {
   if (
     header.end <= 0 ||
     !Number.isSafeInteger(header.rate) ||
     header.rate <= 0 ||
     header.segments.length === 0
   )
-    throw new Error("Malformed physical playback metadata");
+    return refuse("header", header.identity, "Malformed physical playback metadata");
   const segments = new Map<string, Map<string, number>>();
   for (const [index, entry] of header.segments.entries()) {
-    if (entry.some((name: string): boolean => !name.trim()))
-      throw new Error("Malformed physical playback segment identity");
-    const [body, bone] = entry;
+    const { body, bone }: IAutoMoviePhysicalPlayback.ISegment = entry;
+    if (!body.trim() || !bone.trim())
+      return refuse(`segments[${index}]`, entry, "Malformed physical playback segment identity");
     let bones = segments.get(body);
     if (bones === undefined) segments.set(body, (bones = new Map()));
     if (bones.has(bone))
-      throw new Error("Duplicate physical playback segment identity");
+      return refuse(`segments[${index}]`, entry, "Duplicate physical playback segment identity");
     bones.set(bone, index);
   }
   function segmentOf(body: string, bone: string): number {
@@ -54,7 +56,7 @@ export function admitPhysicalPlaybackMetadata(
     header.ownership.length >
     (3 * header.end * header.rate + 1) * header.segments.length
   )
-    throw new Error("Malformed physical playback ownership budget");
+    return refuse("ownership", header.ownership.length, "Malformed physical playback ownership budget");
   const owners: (IAutoMoviePhysicalOwnershipEvent | undefined)[] =
     header.segments.map((): undefined => undefined);
   for (const entry of header.ownership) {
@@ -73,13 +75,15 @@ export function admitPhysicalPlaybackMetadata(
           (entry.kind === "return" && previous.kind !== "dynamic") ||
           (entry.kind === "authored" && previous.kind !== "return")))
     )
-      throw new Error("Malformed physical playback ownership transition");
+      return refuse("ownership", entry, "Malformed physical playback ownership transition");
     owners[segment] = entry;
   }
   if (owners.some((entry): boolean => entry === undefined))
-    throw new Error("Missing physical playback initial ownership");
+    return refuse("ownership", undefined, "Missing physical playback initial ownership");
   if (header.supportWrenches.length > Math.round(header.end * header.rate) * segments.size)
-    throw new Error("Malformed physical playback support-wrench budget");
+    return refuse("supportWrenches", header.supportWrenches.length, "Malformed physical playback support-wrench budget");
+  const parts: (keyof (typeof header.supportWrenches)[number]["requested"])[] = ["force", "torque"];
+  const axes: (keyof IAutoMovieVector3)[] = ["x", "y", "z"];
   const wrenchTimes = new Map<string, number>();
   for (const entry of header.supportWrenches) {
     if (
@@ -93,9 +97,9 @@ export function admitPhysicalPlaybackMetadata(
       entry.pointCount < 0 ||
       entry.pointCount > 1024
     )
-      throw new Error("Malformed physical playback support-wrench prediction");
-    for (const kind of ["force", "torque"] as const)
-      for (const axis of ["x", "y", "z"] as const)
+      return refuse("supportWrenches", entry, "Malformed physical playback support-wrench prediction");
+    for (const kind of parts)
+      for (const axis of axes)
         if (
           Math.abs(
             entry.requested[kind][axis] -
@@ -110,12 +114,12 @@ export function admitPhysicalPlaybackMetadata(
                 Math.abs(entry.allocated[kind][axis]),
               )
         )
-          throw new Error("Inconsistent physical playback allocation residual");
+          return refuse("supportWrenches", entry, "Inconsistent physical playback allocation residual");
     wrenchTimes.set(entry.body, entry.time);
   }
   for (const impulse of header.impulses)
     if (!segments.has(impulse.body) || outside(impulse.time))
-      throw new Error("Malformed physical playback impulse");
+      return refuse("impulses", impulse, "Malformed physical playback impulse");
   const contacts = new Set<string>();
   for (const receipt of header.contacts) {
     if (
@@ -125,17 +129,17 @@ export function admitPhysicalPlaybackMetadata(
       outside(receipt.start) ||
       outside(receipt.end)
     )
-      throw new Error("Malformed physical playback contact episode");
+      return refuse("contacts", receipt, "Malformed physical playback contact episode");
     switch (contactReceiptFault(receipt)) {
       case "identity":
       case "episode":
       case "geometric-impulse":
       case "solver-impulse":
-        throw new Error("Malformed physical playback contact episode");
+        return refuse("contacts", receipt, "Malformed physical playback contact episode");
       case "geometric-samples":
-        throw new Error("Geometric contact cannot assert solved samples");
+        return refuse("contacts", receipt, "Geometric contact cannot assert solved samples");
       case "sample":
-        throw new Error("Malformed physical playback contact sample");
+        return refuse("contacts", receipt, "Malformed physical playback contact sample");
       case null:
         break;
     }
@@ -158,7 +162,7 @@ export function admitPhysicalPlaybackMetadata(
       (state.swings !== undefined &&
         (state.swing !== undefined ||
           Object.entries(state.swings).some(
-            ([name, step]: [string, IAutoMovieStepPlanner.IStep]): boolean =>
+            ([name, step]): boolean =>
               step.bone !== name,
           ))) ||
       (state.seating !== undefined &&
@@ -170,22 +174,22 @@ export function admitPhysicalPlaybackMetadata(
             ),
         ))
     )
-      throw new Error("Malformed physical playback recovery state");
+      return refuse("recovery", body, "Malformed physical playback recovery state");
     for (let index: number = 1; index < state.steps.length; index++)
       if (state.steps[index]!.start < state.steps[index - 1]!.start)
-        throw new Error("Nonchronological physical playback recovery steps");
+        return refuse("recovery", body, "Nonchronological physical playback recovery steps");
     for (const step of [
       ...state.steps,
       ...(state.swing ? [state.swing] : []),
       ...Object.values(state.swings ?? {}),
     ]) {
       if (!bone(step.bone) || outside(step.start) || step.end <= step.start)
-        throw new Error("Malformed physical playback recovery swing");
+        return refuse("recovery", step, "Malformed physical playback recovery swing");
       // A final-frame recovery may still be airborne; its planned end can
       // legitimately lie beyond the completed film, unlike measured events.
       for (const placement of [step.from, step.to])
         if (placement.clearance < 0)
-          throw new Error("Malformed physical playback support placement");
+          return refuse("recovery", placement, "Malformed physical playback support placement");
     }
     let previous: number = -1;
     for (const landing of state.landings ?? []) {
@@ -194,7 +198,7 @@ export function admitPhysicalPlaybackMetadata(
         outside(landing.time) ||
         landing.time < previous
       )
-        throw new Error("Malformed physical playback measured landing");
+        return refuse("recovery", landing, "Malformed physical playback measured landing");
       previous = landing.time;
     }
     for (const step of state.steps)
@@ -205,16 +209,32 @@ export function admitPhysicalPlaybackMetadata(
           (step.resolved.status !== "cancelled" &&
             step.resolved.time < step.end))
       )
-        throw new Error("Malformed physical playback recovery resolution");
+        return refuse("recovery", step, "Malformed physical playback recovery resolution");
     if (
       state.handoffs?.some(
         (handoff: NonNullable<typeof state.handoffs>[number]): boolean =>
           !bone(handoff.bone) || outside(handoff.time),
       )
     )
-      throw new Error("Malformed physical playback recovery handoff");
+      return refuse("recovery", body, "Malformed physical playback recovery handoff");
     for (let index: number = 1; index < (state.handoffs?.length ?? 0); index++)
       if (state.handoffs![index]!.time < state.handoffs![index - 1]!.time)
-        throw new Error("Nonchronological physical playback recovery handoffs");
+        return refuse("recovery", body, "Nonchronological physical playback recovery handoffs");
   }
+  return { success: true, value: null };
+}
+
+function refuse(
+  path: string,
+  value: unknown,
+  reason: string,
+): IAutoMovieResult.IFailure<null, IAutoMoviePhysicalPlaybackError> {
+  return refusePhysicalPlayback(
+    "metadata",
+    path,
+    value,
+    "Causal metadata consistent with the recorded segments and film clock",
+    reason,
+    "Regenerate the archive from the matching physical performance.",
+  );
 }

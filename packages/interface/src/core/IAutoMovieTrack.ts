@@ -22,6 +22,8 @@ export interface IAutoMovieTrack {
    * bounded by a positive clip duration. The low-level zero-duration sampler
    * skips the upper bound and samples at time zero; committed clip artifacts
    * require positive duration.
+   *
+   * @minItems 1
    */
   times: number[];
 

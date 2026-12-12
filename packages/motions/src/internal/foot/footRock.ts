@@ -2,13 +2,12 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanLimits,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareRocked } from "./prepareRocked";
 import { turned } from "./turned";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Raises a planted foot's heel over its ball, or its toes over its heel, by
@@ -18,7 +17,7 @@ import { turned } from "./turned";
 export function footRock<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFoot.IRock<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof turned<Instant>> {
   const joints: IAutoMovieMotionHumanLimits["joints"] =
     AutoMovieMotionHumanLimits.of(context).joints;
   const ankle: IAutoMovieMotionHumanLimits.IRange | undefined = (
@@ -33,7 +32,7 @@ export function footRock<Instant extends string>(
         ? -ankle.minimum
         : ankle.maximum;
   if (props.angle < 0 || room < props.angle)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "angle",
       value: props.angle,
@@ -45,7 +44,7 @@ export function footRock<Instant extends string>(
       },
       reason: `a ${props.angle} degree rock about the ${props.point} is beyond the ankle's ${room.toFixed(0)} degree ${props.point === "ball" ? "plantar flexion" : "dorsiflexion"}`,
       fix: "ask for a smaller angle",
-    });
+    }]);
   // Toes up is positive pitch: the heel raised over the ball pitches the
   // toes down, the toes raised over the heel pitch them up.
   const sign: number = props.point === "ball" ? -1 : 1;
@@ -58,13 +57,13 @@ export function footRock<Instant extends string>(
   const fall: number =
     props.holdEnd === undefined ? peak : props.phases.time(props.holdEnd);
   if (peak < start || fall < peak || end < fall || end <= start)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: props.holdEnd === undefined ? "peak" : "until",
       value: props.holdEnd ?? props.peak ?? null,
       reason: `the rock's instants must run from, peak, until, to in order over a window that runs forward`,
       fix: "name a peak and an until inside the window, in order",
-    });
+    }], start);
   return turned(context, props, {
     command: "AutoMovieMotionHumanFoot.rock",
     axis: "pitch",

@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
@@ -18,18 +19,24 @@ export function balanced(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWipe.IParams>,
   phases: IAutoMovieMotionHumanPhases<string>,
   arm: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart[] {
+): IAutoMovieMotionHumanAuthoring.IPartOutcome[] {
   const balance: IAutoMovieMotionHumanBalance | undefined =
     context.params.balance;
   if (balance === undefined) return [];
+  const start: ReturnType<typeof bound> = bound(balance.from, "strokeStart", "balance.from");
+  const end: ReturnType<typeof bound> = bound(balance.to, "strokeEnd", "balance.to");
+  if (!start.success || !end.success) return [
+    ...(start.success ? [] : [start]),
+    ...(end.success ? [] : [end]),
+  ];
   return [
     AutoMovieMotionHumanBalance.keep(
       AutoMovieMotionHumanAuthoring.over(context, [arm]),
       {
         phases,
         ...(balance.by === undefined ? {} : { by: balance.by }),
-        start: bound(balance.from, "strokeStart", "balance.from"),
-        end: bound(balance.to, "strokeEnd", "balance.to"),
+        start: start.value,
+        end: end.value,
       },
     ),
   ];

@@ -1,23 +1,15 @@
-import { compareCodeUnits } from "../text-order/compareCodeUnits";
-import { invalidSemanticMask } from "./invalidSemanticMask";
-
-/*
- * Compare one semantic record's complete key set without normalizing it.
- */
-export function exactSemanticMaskKeys(
-  value: object,
-  expected: readonly string[],
-  name: string,
-): void {
-  const actual: string[] = Object.keys(value).sort(compareCodeUnits);
-  const canonical: string[] = [...expected].sort(compareCodeUnits);
-  if (
-    actual.length !== canonical.length ||
-    actual.some(
-      (key: string, index: number): boolean => key !== canonical[index],
+/** Check a record's exact enumerable string keys. */
+export function exactSemanticMaskKeys<Key extends string>(
+  value: unknown,
+  expected: readonly Key[],
+): value is Record<Key, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === expected.length &&
+    expected.every((key: Key): boolean =>
+      Object.prototype.propertyIsEnumerable.call(value, key),
     )
-  )
-    invalidSemanticMask(
-      `semantic mask ${name} keys are invalid; expected ${canonical.join(", ")}`,
-    );
+  );
 }

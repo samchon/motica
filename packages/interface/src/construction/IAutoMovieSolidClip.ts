@@ -11,6 +11,9 @@ export namespace IAutoMovieSolidClip {
     /**
      * Its phase on the blend chain, increasing along the rail from 0 to under a
      * turn.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
      */
     phase: number;
 

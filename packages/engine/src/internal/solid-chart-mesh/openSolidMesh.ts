@@ -1,10 +1,12 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  IAutoMovieOpenSolidMeshResult,
   IAutoMovieResult,
+  IAutoMovieOpenSolidMeshResult,
   IAutoMovieSolidMesh,
   IAutoMovieSolidMeshConstraints,
   IAutoMovieSolidMeshIncidence,
   IAutoMovieSolidMeshPlan,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidMeshConstraints } from "../../geometry/AutoMovieEngineSolidMeshConstraints";
@@ -20,7 +22,7 @@ export function openSolidMesh(
   first: number,
   last: number,
   period?: number,
-): IAutoMovieResult<IAutoMovieOpenSolidMeshResult> {
+): IAutoMovieResult<IAutoMovieOpenSolidMeshResult, IAutoMovieGeometryError, null> {
   const provenance: Map<string, IAutoMovieSolidMeshConstraints.IEdge> = new Map(
     constraints.map(
       (
@@ -55,10 +57,7 @@ export function openSolidMesh(
             previous.turn === -edge.turn
           ))
       )
-        return {
-          success: false,
-          reason: "triangle edge has nonmanifold or equally directed incidence",
-        };
+        return refuseGeometry("mesh", "triangle edge has nonmanifold or equally directed incidence");
       if (previous === undefined) uses.set(identity, edge);
       else uses.delete(identity);
     }
@@ -67,10 +66,7 @@ export function openSolidMesh(
     const source: IAutoMovieSolidMeshConstraints.IEdge | undefined =
       provenance.get(identity);
     if (source === undefined)
-      return {
-        success: false,
-        reason: "unpaired triangle edge has no source constraint",
-      };
+      return refuseGeometry("mesh", "unpaired triangle edge has no source constraint");
     const trim: boolean = source.sources.some(
       (index: number): boolean => index < trimCount,
     );
@@ -79,14 +75,11 @@ export function openSolidMesh(
         index >= trimCount && index < trimCount + domainCount,
     );
     if (!trim && !domain)
-      return {
-        success: false,
-        reason: "retained-grid boundary was not joined to its residual source",
-      };
+      return refuseGeometry("mesh", "retained-grid boundary was not joined to its residual source");
     edge.domain = domain && !trim;
   }
   const edges: IOpenSolidMeshEdge[] = [...uses.values()];
-  const walks: IAutoMovieResult<IAutoMovieSolidMeshIncidence.IWalk[]> =
+  const walks: IAutoMovieResult<IAutoMovieSolidMeshIncidence.IWalk[], IAutoMovieGeometryError, null> =
     AutoMovieEngineSolidMeshIncidence.walks(chart, edges, period);
   if (!walks.success) return walks;
   const claimed: Set<string> = new Set();
@@ -114,10 +107,7 @@ export function openSolidMesh(
     });
     if (!selected.some((value: boolean): boolean => value)) continue;
     if (!selected.every((value: boolean): boolean => value))
-      return {
-        success: false,
-        reason: "exposed boundary has incompatible directed incidences",
-      };
+      return refuseGeometry("mesh", "exposed boundary has incompatible directed incidences");
     for (const edge of boundary)
       claimed.add(AutoMovieEngineSolidMeshConstraints.key(edge));
     if (
@@ -133,10 +123,7 @@ export function openSolidMesh(
         walk.vertices[k]!,
       );
       if (point === undefined)
-        return {
-          success: false,
-          reason: "open boundary has no native face occurrence",
-        };
+        return refuseGeometry("mesh", "open boundary has no native face occurrence");
       const phase: number = point[1] + walk.lifts[k]! * (period ?? 0);
       points.push([point[0], phase]);
     }
@@ -170,10 +157,6 @@ export function openSolidMesh(
         !claimed.has(AutoMovieEngineSolidMeshConstraints.key(edge)),
     )
   )
-    return {
-      success: false,
-      reason:
-        "exposed domain boundary was not claimed by one positive native walk",
-    };
+    return refuseGeometry("mesh", "exposed domain boundary was not claimed by one positive native walk");
   return { success: true, value: { cycles, partial } };
 }

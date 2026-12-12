@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieSimplexAtom } from "@automovie/interface";
 
 import { solveRecoveryFeasibleDirection } from "./solveRecoveryFeasibleDirection";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("solveRecoveryFeasibleDirection", (): void => {
   test("solves the simplex dual and refuses an objective offset", (): void => {
@@ -15,8 +16,8 @@ describe("solveRecoveryFeasibleDirection", (): void => {
       { indices: [0], values: [1], offset: 1 },
     ];
     const budget = { maxIterations: 10000, maxEntries: 100000, maxWork: 1e8 };
-    const direction: ReturnType<typeof solveRecoveryFeasibleDirection> =
-      solveRecoveryFeasibleDirection(1, rows, 1e-16, budget);
+    const direction: NonNullable<ReturnType<typeof solveRecoveryFeasibleDirection>["value"]> =
+      requireRecoveryValue(solveRecoveryFeasibleDirection(1, rows, 1e-16, budget));
     assert.equal(
       direction.step.length === 1 && nclose(direction.step[0], 0.5, 1e-6),
       true,

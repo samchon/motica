@@ -4,19 +4,25 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieIntegrateMotionTrajectory,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanWater,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 import { ZERO } from "../../reference-frames/ZERO";
 import type { ISegment } from "./ISegment";
 import type { IStrokeKnot } from "./IStrokeKnot";
 import { STROKE_INTERVALS } from "./STROKE_INTERVALS";
 import { prepareSegments } from "./prepareSegments";
 import { prepareStrokeRate } from "./prepareStrokeRate";
+
+type IStrokeResult = IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieMotionError, null>;
 
 /**
  * Integrate heading travel over the prescribed stroke in local seconds.
@@ -34,16 +40,24 @@ export function prepareStroke(
   water: IAutoMovieMotionHumanWater,
 ): (
   stroke: IAutoMovieMotionHumanWater.IStroke,
-) => IAutoMovieIntegrateMotionTrajectory.ITrajectory {
+) => IStrokeResult {
   const segments: readonly ISegment[] = prepareSegments(body, water);
   const inverseMass: number = 1 / body.profile.mass;
   return ({
     duration,
     direction,
     bonesAt,
-  }: IAutoMovieMotionHumanWater.IStroke): IAutoMovieIntegrateMotionTrajectory.ITrajectory => {
-    AutoMovieMotionHumanRefusal.Bound.above("duration", duration, 0, "s");
-    const step: number = duration / STROKE_INTERVALS;
+  }: IAutoMovieMotionHumanWater.IStroke): IStrokeResult => {
+    // At half the least positive substep, division still rounds to zero.
+    const clock: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("duration", duration, {
+      kind: "range",
+      minimum: (STROKE_INTERVALS * Number.MIN_VALUE) / 2,
+      maximum: Number.MAX_VALUE,
+      open: "minimum",
+      unit: "s",
+    });
+    if (!clock.success) return clock;
+    const step: number = clock.value / STROKE_INTERVALS;
     const times: readonly number[] = Array.from(
       { length: STROKE_INTERVALS + 1 },
       (_value: unknown, i: number): number =>
@@ -89,12 +103,22 @@ export function prepareStroke(
     );
     const readRate: IAutoMovieIntegrateMotionTrajectory.IProps["f"] =
       prepareStrokeRate(times, knots, direction);
-    return AutoMovieEngineMotionTrajectory.integrateMotionTrajectory({
+    const integrated: IAutoMovieResult.ISuccess<
+      IAutoMovieIntegrateMotionTrajectory.ITrajectory,
+      IAutoMovieTrajectoryIntegrationError
+    > = AutoMovieEngineMotionTrajectory.integrateMotionTrajectory({
       x0: [0, 0],
       start: 0,
       end: duration,
       h: step,
       f: readRate,
     });
+    const warnings: IAutoMovieMotionError[] = (integrated.warnings ?? []).map((source): IAutoMovieMotionError =>
+      toHumanMotionError({
+        kind: "reach", axis: "stroke", value: source.time,
+        reason: source.reason, fix: source.fix, source,
+      }, undefined, undefined, source.severity),
+    );
+    return { success: true, value: integrated.value, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

@@ -21,19 +21,19 @@ function profile(phases: IAutoMovieSpeedProfile.IPhase[], start: number, end: nu
 const strides: IAutoMovieMotionCycle.IStride[] = [{ speed: 1, length: 2 }];
 
 describe("prepareTurns", () => {
-  const turns = prepareTurns(
-    prepare(
-      profile(
-        [
-          { start: 1, end: 3, from: 0, to: 2, speed: 0, acceleration: 1, anchor: "start", stretch: 0 },
-          { start: 3, end: 5, from: 2, to: 6, speed: 2, acceleration: 0, anchor: "start", stretch: 0 },
-        ],
-        1,
-        5,
-      ),
-      strides,
+  const prepared: ReturnType<typeof prepare> = prepare(
+    profile(
+      [
+        { start: 1, end: 3, from: 0, to: 2, speed: 0, acceleration: 1, anchor: "start", stretch: 0 },
+        { start: 3, end: 5, from: 2, to: 6, speed: 2, acceleration: 0, anchor: "start", stretch: 0 },
+      ],
+      1,
+      5,
     ),
+    strides,
   );
+  assert.ok(prepared.success);
+  const turns = prepareTurns(prepared.value);
 
   test("reads no turns at or before the profile opens and all of them at or after it closes", () => {
     assert.equal(turns(0), 0);
@@ -51,6 +51,8 @@ describe("prepareTurns", () => {
   });
 
   test("reads nothing for a profile without phases", () => {
-    assert.equal(prepareTurns(prepare(profile([], 0, 1), strides))(0.5), 0);
+    const empty: ReturnType<typeof prepare> = prepare(profile([], 0, 1), strides);
+    assert.ok(empty.success);
+    assert.equal(prepareTurns(empty.value)(0.5), 0);
   });
 });

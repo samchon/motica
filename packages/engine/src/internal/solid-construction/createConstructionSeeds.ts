@@ -1,9 +1,11 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionSeed,
   IAutoMovieConstructionSeedTrace,
-  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { CONSTRUCTION_VIEWS_SCALE } from "./CONSTRUCTION_VIEWS_SCALE";
@@ -18,7 +20,7 @@ export function createConstructionSeeds(
   face: number,
   tolerance: number,
   trace?: IAutoMovieConstructionSeedTrace.Sink,
-): IAutoMovieResult<IAutoMovieSolidIntersection.IInput["seed"]> {
+): IAutoMovieResult<IAutoMovieSolidIntersection.IInput["seed"], IAutoMovieGeometryError, null> {
   seed = readConstructionSeed(seed);
   if (seed.type === "point")
     return {
@@ -38,16 +40,10 @@ export function createConstructionSeeds(
     seed.to > 1 ||
     seed.from === seed.to
   )
-    return {
-      success: false,
-      reason: `search shares ${seed.from} and ${seed.to} must lie in [0, 1] and differ`,
-    };
+    return refuseGeometry("construction", `search shares ${seed.from} and ${seed.to} must lie in [0, 1] and differ`);
   const lines: number = seed.phases ?? 1;
   if (lines < 1)
-    return {
-      success: false,
-      reason: `search line count ${seed.phases} must be a positive integer`,
-    };
+    return refuseGeometry("construction", `search line count ${seed.phases} must be a positive integer`);
   // The lines round the part in a fixed order, the declared phase's first; the first line with an admitted meeting is the seed.
   const phases: number[] = Array.from(
     { length: lines },
@@ -60,8 +56,10 @@ export function createConstructionSeeds(
   const a: number = first + seed.from * (last - first);
   const b: number = first + seed.to * (last - first);
   let starts: number = 0;
+  let failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | null = null;
+  const warnings: IAutoMovieGeometryError[] = [];
   for (const phase of phases) {
-    const found: IAutoMovieSolidIntersection.IInput["seed"] | number = createConstructionSeedsAlong(
+    const found: ReturnType<typeof createConstructionSeedsAlong> = createConstructionSeedsAlong(
       a,
       b,
       phase,
@@ -72,14 +70,17 @@ export function createConstructionSeeds(
       tolerance,
       trace,
     );
-    if (typeof found !== "number") return { success: true, value: found };
-    starts = found;
+    if (found.warnings !== undefined) warnings.push(...found.warnings);
+    if (!found.success) {
+      failure ??= found;
+      continue;
+    }
+    if (typeof found.value !== "number")
+      return { success: true, value: found.value, ...(warnings.length === 0 ? {} : { warnings }) };
+    starts = found.value;
   }
-  return {
-    success: false,
-    reason:
-      lines === 1
+  const refusal = failure ?? refuseGeometry("construction", lines === 1
         ? `no admissible meeting converged from ${starts} local starts on the part's station line at phase ${seed.phase} between stations ${a} and ${b} mm; this bounded search does not prove no crossing`
-        : `no admissible meeting converged from ${starts} local starts on each of the part's ${lines} station lines at phases ${phases.map((p: number): string => p.toFixed(4)).join(", ")} between stations ${a} and ${b} mm; this bounded search does not prove no crossing`,
-  };
+        : `no admissible meeting converged from ${starts} local starts on each of the part's ${lines} station lines at phases ${phases.map((p: number): string => p.toFixed(4)).join(", ")} between stations ${a} and ${b} mm; this bounded search does not prove no crossing`);
+  return warnings.length === 0 ? refusal : { ...refusal, warnings };
 }

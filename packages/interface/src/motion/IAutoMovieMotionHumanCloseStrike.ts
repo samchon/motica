@@ -55,7 +55,12 @@ export namespace IAutoMovieMotionHumanCloseStrike {
     /** The striking arm; rear when absent. A headbutt strikes with neither. */
     arm?: IAutoMovieMotionHumanCloseStrike.Arm;
 
-    /** A feint: the share of the delivery shown before returning, in (0, 1). */
+    /**
+     * A feint: the share of the delivery shown before returning, in (0, 1).
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     feint?: number;
 
     /**

@@ -4,9 +4,10 @@ import type { AutoMovieHumanSide, IAutoMovieMotionHumanBody, IAutoMovieMotionHum
 
 import { prepareHumanBeatFigure } from "./prepareHumanBeatFigure";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const BATON: IAutoMovieMotionHumanProp = {
   subject: "baton",
@@ -28,9 +29,23 @@ function close(actual: IAutoMovieVector3, expected: IAutoMovieVector3, label: st
   assert.ok(gap < 1e-12, `${label} misses by ${gap} m`);
 }
 
+test("reports the absent baton at entry without scheduling a beat", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const result: ReturnType<typeof prepareHumanBeatFigure> = prepareHumanBeatFigure(
+    motionActionContext(body, {}, { holds: { right: "baton" }, offset: 3 }),
+    { baton: "baton", ictuses: TWO },
+  );
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.path, "baton");
+  assert.equal(result.errors[0]!.value, "baton");
+  assert.equal(result.errors[0]!.location?.filmTime, 3);
+});
+
 test("beats a 2/4 bar at 120 bpm on the half seconds and recovers over one period", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const plan = prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 });
+  const plan = requireMotionValue(prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 }));
   assert.equal(plan.side, "right");
   assert.equal(plan.phases.end, 1.5);
   assert.equal(plan.phases.time("strokeStart"), 0.5);
@@ -44,7 +59,7 @@ test("places the ictuses about a centre ahead of the holding shoulder", async ()
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const { shoulderHalfWidth, shoulderHeight, forearm, upperArm } = body.measure;
   const centre: IAutoMovieVector3 = { x: -shoulderHalfWidth / 2, y: shoulderHeight - 0.1, z: forearm + 0.6 * upperArm };
-  const { path } = prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 });
+  const { path } = requireMotionValue(prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 }));
   if (path.type !== "polyline") throw new Error("expected a polyline");
   const [tip, rise, down, rebound, side, back] = path.points;
   assert.equal(path.points.length, 6);
@@ -58,8 +73,8 @@ test("places the ictuses about a centre ahead of the holding shoulder", async ()
 
 test("mirrors the figure for a left-handed baton", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-  const right = prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 });
-  const left = prepareHumanBeatFigure(holding(body, "left"), { baton: "baton", ictuses: TWO, bars: 1 });
+  const right = requireMotionValue(prepareHumanBeatFigure(holding(body, "right"), { baton: "baton", ictuses: TWO, bars: 1 }));
+  const left = requireMotionValue(prepareHumanBeatFigure(holding(body, "left"), { baton: "baton", ictuses: TWO, bars: 1 }));
   if (right.path.type !== "polyline" || left.path.type !== "polyline") throw new Error("expected polylines");
   assert.equal(left.side, "left");
   for (let i: number = 1; i < right.path.points.length - 1; ++i) {
@@ -71,7 +86,6 @@ test("mirrors the figure for a left-handed baton", async () => {
 test("refuses a hand that does not hold the baton and a non-integral bar count", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context = holding(body, "right");
-  const axis = (name: string) => (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === name;
-  assert.throws(() => prepareHumanBeatFigure(context, { baton: "baton", ictuses: TWO, hand: "left" }), axis("baton"));
-  assert.throws(() => prepareHumanBeatFigure(context, { baton: "baton", ictuses: TWO, bars: 1.5 }), axis("bars"));
+  assert.equal(readMotionFinding(prepareHumanBeatFigure(context, { baton: "baton", ictuses: TWO, hand: "left" })).axis, "baton");
+  assert.equal(readMotionFinding(prepareHumanBeatFigure(context, { baton: "baton", ictuses: TWO, bars: 1.5 })).axis, "bars");
 });

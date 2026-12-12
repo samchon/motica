@@ -2,23 +2,32 @@ import type {
   IAutoMovieAdmitBicubicAtlas,
   IAutoMovieBicubicAtlasGeometry,
   IAutoMovieBicubicAtlasTessellation64,
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMovieRealizeBicubicAtlas64,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { tessellateBicubicAtlas64 } from "../curve/engineCurve/tessellateBicubicAtlas64";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { admitBicubicAtlas } from "./admitBicubicAtlas";
 
 export function realizeBicubicAtlas64(
   input: IAutoMovieBicubicAtlasGeometry,
   options: IAutoMovieRealizeBicubicAtlas64.IOptions = {},
-): IAutoMovieRealizeBicubicAtlas64.IResult {
+): IAutoMovieResult<
+  IAutoMovieRealizeBicubicAtlas64.IResult,
+  IAutoMovieGeometryError,
+  IAutoMovieRealizeBicubicAtlas64.IResult | null
+> {
+  const admission: ReturnType<typeof admitBicubicAtlas> = admitBicubicAtlas(input);
+  if (!admission.success && admission.value === null)
+    return { ...admission, value: null };
+  const admitted: IAutoMovieAdmitBicubicAtlas.IResult = admission.value!;
   let patchCoefficients: IAutoMovieBicubicAtlasTessellation64.ISummary["patchCoefficients"] =
     options.retainPatchCoefficients ? [] : undefined;
   const patchesWithCoefficients: Set<string> | undefined =
     patchCoefficients === undefined ? undefined : new Set();
-  const admitted: IAutoMovieAdmitBicubicAtlas.IResult =
-    admitBicubicAtlas(input);
   const triangleParameters: number[] | undefined =
     options.retainTriangleParameters ? [] : undefined;
   const mesh: IAutoMovieMesh = {
@@ -37,17 +46,14 @@ export function realizeBicubicAtlas64(
     unresolvedVertexNormals: 0,
     maxErrorBoundMm: 0,
   };
-  if (!admitted.patches.length)
-    return {
-      mesh,
-      ...(triangleParameters === undefined ? {} : { triangleParameters }),
-      ...(patchCoefficients === undefined ? {} : { patchCoefficients }),
-      complete: false,
-      approximationQualified: false,
-      diagnostics,
-      primitiveRanges,
-      counts,
-    };
+  const errors: IAutoMovieGeometryError[] = admission.success ? [] : [...admission.errors];
+  const warnings: IAutoMovieGeometryError[] = [...(admission.warnings ?? [])];
+  function processed(reason: string, severity: IAutoMovieGeometryError["severity"], path: string = "$input.patches"): void {
+    diagnostics.push(reason);
+    const finding = refuseGeometry("surface", reason, { path }).errors[0]!;
+    if (severity === "error") errors.push(finding);
+    else warnings.push({ ...finding, severity });
+  }
   const slots: Map<number, number> = new Map(
     admitted.controls.map((id: number, slot: number): [number, number] => [
       id,
@@ -112,8 +118,10 @@ export function realizeBicubicAtlas64(
       const endVertex: number = vertexCount + addedVertices;
       if (endVertex > input.maxVertices) {
         complete = false;
-        diagnostics.push(
+        processed(
           `resource-unprocessed: maxVertices before patch ${chunk.patch}`,
+          "error",
+          "$input.maxVertices",
         );
         break;
       }
@@ -182,7 +190,7 @@ export function realizeBicubicAtlas64(
         counts.maxErrorBoundMm,
         chunk.counts.maxErrorBoundMm,
       );
-      for (const diagnostic of chunk.diagnostics) diagnostics.push(diagnostic);
+      for (const diagnostic of chunk.diagnostics) processed(diagnostic, "warning");
       result = iterator.next();
     }
     if (result.done) {
@@ -204,7 +212,7 @@ export function realizeBicubicAtlas64(
       complete &&= result.value.omittedPatches === 0;
       approximationQualified = result.value.approximationQualified && complete;
       for (const diagnostic of result.value.diagnostics)
-        diagnostics.push(diagnostic);
+        processed(diagnostic, result.value.omittedPatches === 0 ? "warning" : "error");
     }
   } finally {
     iterator.return({
@@ -258,12 +266,15 @@ export function realizeBicubicAtlas64(
         mesh.physicalVertices!.vertices[i] = remap[original]!;
       }
       mesh.physicalVertices!.sources = sources;
-      diagnostics.push(
+      processed(
         `Omitted ${vertexCount - retained} unreferenced generated render vertices after local omissions; retained physical identities and triangle ordinals are unchanged`,
+        "warning",
       );
     }
   }
-  return {
+  if (!complete && errors.length === 0)
+    processed("The atlas could not generate every declared patch.", "error");
+  const value: IAutoMovieRealizeBicubicAtlas64.IResult = {
     mesh,
     ...(patchCoefficients === undefined ? {} : { patchCoefficients }),
     ...(triangleParameters === undefined ? {} : { triangleParameters }),
@@ -273,4 +284,7 @@ export function realizeBicubicAtlas64(
     primitiveRanges,
     counts,
   };
+  if (errors.length !== 0)
+    return { success: false, value: mesh.indices!.length === 0 ? null : value, errors, warnings };
+  return { success: true, value, warnings };
 }

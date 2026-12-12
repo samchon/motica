@@ -4,7 +4,7 @@ import type { AutoMovieRenderCollisionSource } from "../../scene/AutoMovieRender
 import { ASSEMBLY } from "./ASSEMBLY";
 import type { IAssemblyPart } from "./IAssemblyPart";
 import type { IBoundAssemblyPart } from "./IBoundAssemblyPart";
-import { assemblyPartsByUuid } from "./assemblyPartsByUuid";
+import { recordedPartsByUuid } from "./recordedPartsByUuid";
 import { readBoundAssemblyParts } from "./readBoundAssemblyParts";
 
 /**
@@ -22,7 +22,7 @@ export function buildCollisionAssemblySource(
   const bound: readonly IBoundAssemblyPart[] | undefined =
     readBoundAssemblyParts(root, record);
   const byUuid: ReadonlyMap<string, THREE.Object3D> | undefined =
-    bound === undefined ? assemblyPartsByUuid(root) : undefined;
+    bound === undefined ? recordedPartsByUuid(root) : undefined;
   const parts: AutoMovieRenderCollisionSource.IAssemblyBuilt["parts"][number][] = [];
   for (let i: number = 0; i < record.length; ++i) {
     const entry: IAssemblyPart = record[i]!;

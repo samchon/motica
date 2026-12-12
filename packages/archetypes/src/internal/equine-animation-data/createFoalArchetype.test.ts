@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeFoal } from "../../animals/AutoMovieArchetypeFoal";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createFoalArchetype } from "./createFoalArchetype";
 import { growthFoalArchetype } from "./growthFoalArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The drawn withers height of a foal, which every foal records. */
 function withersHeight(params: AutoMovieArchetypeFoal.IParams, seed: number): number {
-  const height: number | undefined = createFoalArchetype(params, seed).dimensions.withersHeight;
+  const height: number | undefined = requireArchetypeFixture(createFoalArchetype(params, seed)).dimensions.withersHeight;
   assert.ok(height !== undefined, "withers height");
   return height;
 }
@@ -25,12 +25,18 @@ describe("createFoalArchetype", (): void => {
   });
 
   test("builds the same foal from the same parameters and seed", (): void => {
-    assert.equal(JSON.stringify(createFoalArchetype({ age: 30, id: "colt" }, 7)), JSON.stringify(createFoalArchetype({ age: 30, id: "colt" }, 7)));
-    assert.equal(createFoalArchetype({ id: "colt" }, 7).id, "colt");
+    assert.equal(JSON.stringify(requireArchetypeFixture(createFoalArchetype({ age: 30, id: "colt" }, 7))), JSON.stringify(requireArchetypeFixture(createFoalArchetype({ age: 30, id: "colt" }, 7))));
+    assert.equal(requireArchetypeFixture(createFoalArchetype({ id: "colt" }, 7)).id, "colt");
   });
 
-  test("refuses an age outside birth to weaning", (): void => {
-    for (const age of [-1, AutoMovieArchetypeFoal.WEANING + 1])
-      assert.throws((): unknown => createFoalArchetype({ age }), AutoMovieArchetypeRefusal, `age ${age}`);
+  test("reports age outside birth to weaning beside an independent height error", (): void => {
+    for (const age of [-1, AutoMovieArchetypeFoal.WEANING + 1]) {
+      const result = createFoalArchetype({ age, mature: 0 });
+      assert.equal(result.success, false, `age ${age}`);
+      assert.deepEqual(result.errors.map((error) => error.path), [
+        "$input.age",
+        "$input.mature",
+      ]);
+    }
   });
 });

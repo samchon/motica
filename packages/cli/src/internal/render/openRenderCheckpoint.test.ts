@@ -36,6 +36,25 @@ describe("openRenderCheckpoint", () => {
     });
   });
 
+  test("opens the session once for frames asked for together and draws them in the order asked", async () => {
+    await withRoot(async (root: string): Promise<void> => {
+      const first = drawSession();
+      const opened = await open(root, "1", first.open);
+      await opened.session.frame(0, ["beauty"], undefined, undefined, undefined);
+      await opened.session.close();
+
+      // A resumed render asks for the kept frame 0 together with three it lacks.
+      const second = drawSession();
+      const reopened = await open(root, "1", second.open);
+      await Promise.all(
+        [0, 0.25, 0.5, 0.75].map((seconds: number) => reopened.session.frame(seconds, ["beauty"], undefined, undefined, undefined)),
+      );
+      await reopened.session.close();
+      assert.deepEqual([second.opens, second.draws, second.closed], [1, [0.25, 0.5, 0.75], 1]);
+      assert.deepEqual([reopened.receipt.reusedFrames, reopened.receipt.retainedFrames], [[0], [0, 1, 2, 3]]);
+    });
+  });
+
   test("refuses a foreign identity, a damaged frame and a time off the native clock", async () => {
     await withRoot(async (root: string): Promise<void> => {
       const opened = await open(root, "1", drawSession().open);

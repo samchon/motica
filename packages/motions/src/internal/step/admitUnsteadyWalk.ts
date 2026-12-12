@@ -1,7 +1,7 @@
-import type { IAutoMovieMotionHumanWalkParams } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanWalkParams, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { WALK_TEMPO_HOLD } from "../walk-tempo/WALK_TEMPO_HOLD";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Refuse an unsteady walk option outside the range its gait clock keeps.
@@ -13,7 +13,9 @@ import { WALK_TEMPO_HOLD } from "../walk-tempo/WALK_TEMPO_HOLD";
  * walk). An unevenness multiplies the walk's drawn step-to-step variation,
  * which the same hold bounds, so it needs only to be at least 0.
  */
-export function admitUnsteadyWalk(props: IAutoMovieMotionHumanWalkParams): void {
+export function admitUnsteadyWalk(
+  props: IAutoMovieMotionHumanWalkParams,
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const ranges: readonly [
     axis: string,
     value: number | undefined,
@@ -34,13 +36,18 @@ export function admitUnsteadyWalk(props: IAutoMovieMotionHumanWalkParams): void 
       )
     ) {
       const range: string = `${open ? "(" : "["}${minimum}, ${maximum === null ? "∞)" : `${maximum}]`}`;
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "parameter",
-        axis,
-        value,
-        feasible: { kind: "range", minimum, maximum, unit: "" },
-        reason: `the walk's ${axis} ${value} lies outside ${range}`,
-        fix: `give ${axis} within ${range}`,
-      });
+      return {
+        success: false,
+        value: null,
+        errors: [toHumanMotionError({
+          kind: "parameter",
+          axis,
+          value,
+          feasible: { kind: "range", minimum, maximum, unit: "", ...(open ? { open: "minimum" } : {}) },
+          reason: `the walk's ${axis} ${value} lies outside ${range}`,
+          fix: `give ${axis} within ${range}`,
+        })],
+      };
     }
+  return { success: true, value: undefined };
 }

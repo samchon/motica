@@ -1,7 +1,9 @@
-import type { IAutoMovieRecoveryChartBoundaryNetwork } from "..";
-import type { IAutoMovieRecoveryChartBatchFitRefusal } from "./IAutoMovieRecoveryChartBatchFitRefusal";
-import type { IAutoMovieRecoveryChartBatchFitted } from "./IAutoMovieRecoveryChartBatchFitted";
-import type { IAutoMovieRecoveryChartBatchNetworkRefusal } from "./IAutoMovieRecoveryChartBatchNetworkRefusal";
+import type {
+  IAutoMovieRecoveryChartBoundaryNetwork,
+  IAutoMovieRecoveryChartSurface,
+} from "..";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
 
 /**
  * A selected chart batch shares one boundary-network pass before fitting.
@@ -23,19 +25,35 @@ export namespace IAutoMovieRecoveryChartBatch {
 
   /** Discrepancy and work limits shared by the chart fits. */
   export interface IFitPolicy {
-    /** Positive finite positional discrepancy, in millimetres. */
+    /**
+     * Positive finite positional discrepancy, in millimetres.
+     *
+     * @exclusiveMinimum 0
+     */
     toleranceMm: number;
 
-    /** Positive integer limit on fitted boundary spans. */
+    /**
+     * Positive integer limit on fitted boundary spans.
+     *
+     * @exclusiveMinimum 0
+     */
     maxSpans: number;
 
     /** Turning-angle threshold for preserving a corner, in degrees. */
     cornerDegrees: number;
 
-    /** Positive integer limit on chart patches. */
+    /**
+     * Positive integer limit on chart patches.
+     *
+     * @exclusiveMinimum 0
+     */
     maxPatches: number;
 
-    /** Positive integer limit on numerical iterations. */
+    /**
+     * Positive integer limit on numerical iterations.
+     *
+     * @exclusiveMinimum 0
+     */
     maxIterations: number;
 
     /** Maximum retained area-quadrature rows per fit. Defaults to 250,000. */
@@ -50,29 +68,37 @@ export namespace IAutoMovieRecoveryChartBatch {
     /**
      * Nonnegative physical-gradient weight length in millimetres. Defaults to
      * zero.
+     *
+     * @minimum 0
      */
     physicalGradientLengthMm?: number;
   }
 
   /** The boundary and fit stage reached by one selected chart. */
-  export type IResult =
-    | IAutoMovieRecoveryChartBatchNetworkRefusal
-    | IAutoMovieRecoveryChartBatchFitRefusal
-    | IAutoMovieRecoveryChartBatchFitted;
+  export type IResult = IAutoMovieResult<IValue, IAutoMovieRecoveryError>;
 
-  /** Boundary evidence retained alongside each chart outcome. */
-  export interface IBoundaryEvidence {
+  /** The chart, fit and boundary measurements available for one input chart. */
+  export interface IValue {
+    /** The stage reached for this chart. */
+    type: "fitted" | "chart-fit-refused" | "boundary-network-refused";
+
     /** Stable chart name supplied by the caller. */
     name: string;
+
+    /** Registered chart, or null if boundary registration produced none. */
+    chart: IAutoMovieRecoveryChartBoundaryNetwork.IResult["charts"][number] | null;
+
+    /** Computed fit with its own qualification, or null if fitting produced none. */
+    fit: IAutoMovieRecoveryChartSurface.IFitResult | null;
 
     /** Whether the shared boundary network succeeded for the selected batch. */
     sharedBoundaryQualified: boolean;
 
     /**
      * Largest measured displacement in the current boundary network, in
-     * millimetres.
+     * millimetres, or null if no boundary network was available for this chart.
      */
-    networkMaximumPointChangeMm: number;
+    networkMaximumPointChangeMm: number | null;
 
     /** Shared boundary diagnostics observed as the batch is consumed. */
     diagnostics: string[];

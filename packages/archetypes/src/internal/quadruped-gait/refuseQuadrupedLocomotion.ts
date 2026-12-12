@@ -1,10 +1,12 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
-/**
-   * One structured admission refusal with no hidden fallback.
-   */
-export function refuseQuadrupedLocomotion(axis: string, value: unknown, reason: string): never {
-  throw new AutoMovieArchetypeRefusal({
+/** Report the input that prevents admission of a locomotion table. */
+export function refuseQuadrupedLocomotion(
+  axis: string,
+  value: unknown,
+  reason: string,
+): ReturnType<typeof refuseArchetypeOperation> {
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype: "quadrupedLocomotion",
     axis,

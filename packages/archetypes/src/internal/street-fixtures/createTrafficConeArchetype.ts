@@ -3,29 +3,28 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetypeTrafficCone } from "../../architecture/AutoMovieArchetypeTrafficCone";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import type { IStreetFixtureDrawFixture } from "./IStreetFixtureDrawFixture";
+
 import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
+import type { AutoMovieArchetypeStreetFixture } from "../../architecture/AutoMovieArchetypeStreetFixture";
 
 /** A stepped traffic cone with its top grasp and square base on the pavement. */
 export function createTrafficConeArchetype(
-  params: AutoMovieArchetypeTrafficCone.IParams = {},
+  params: Omit<AutoMovieArchetypeTrafficCone.IParams, "model"> & Pick<AutoMovieArchetypeStreetFixture.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTrafficCone.Affordance,
   AutoMovieArchetypeTrafficCone.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IStreetFixtureDrawFixture<AutoMovieArchetypeTrafficCone.Affordance> =
-    beginStreetFixtureDraw(
-      "trafficCone",
-      "traffic cone",
-      "composite",
-      params,
-      seed,
-      "plastic",
-    );
+  const admitted = beginStreetFixtureDraw<AutoMovieArchetypeTrafficCone.Affordance>(
+    "trafficCone",
+    "traffic cone",
+    "composite",
+    params,
+    seed,
+    "plastic",
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const plate: number = PLATE_RATIO * height;
   const base: number = CONE.base * height;
@@ -62,7 +61,7 @@ export function createTrafficConeArchetype(
     extent: null,
     grip: "power",
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }
 
 /**

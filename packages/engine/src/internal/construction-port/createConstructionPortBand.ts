@@ -1,10 +1,12 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionBandEdge,
   IAutoMovieConstructionPortBand,
   IAutoMovieConstructionPortField,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
@@ -26,7 +28,7 @@ import { periodicConstructionPortField } from "./periodicConstructionPortField";
 
 export function createConstructionPortBand(
   input: IAutoMovieConstructionPortBand.IInput,
-): IAutoMovieResult<IAutoMovieConstructionBandEdge> {
+): IAutoMovieResult<IAutoMovieConstructionBandEdge, IAutoMovieGeometryError, null> {
   const {
     host,
     curve,
@@ -42,10 +44,7 @@ export function createConstructionPortBand(
     return (turn * k) / n;
   }
   if (field.length !== n || curve.addresses.length !== n)
-    return {
-      success: false,
-      reason: `the band has ${n} columns, ${field.length} factors and ${curve.addresses.length} port points`,
-    };
+    return refuseGeometry("construction", `the band has ${n} columns, ${field.length} factors and ${curve.addresses.length} port points`);
 
   // Each column's cross speeds, the column strip's own ribbons: factor times the column's chord over each side's speed along its direction.
   const sense: number = Math.sign(childPhases[n - 1]! - childPhases[0]!);
@@ -53,12 +52,16 @@ export function createConstructionPortBand(
   const ends: number[] = [];
   for (let k: number = 0; k < n; ++k) {
     const [u, v]: ConstructionPortBandV2 = curve.addresses[k]!;
-    const h: IAutoMovieSolidSurface.IJet = host.jet(u, v);
+    const near = host.jet(u, v);
+    if (!near.success) return near;
+    const h = near.value;
     const station: number = child.rail.at(childPhases[k]!)[0];
-    const far: IAutoMovieSolidSurface.IJet = child.surface.jet(
+    const distant = child.surface.jet(
       station,
       childPhases[k]!,
     );
+    if (!distant.success) return distant;
+    const far = distant.value;
     const chord: number = AutoMovieEngineSolidVector.norm(
       AutoMovieEngineSolidVector.sub(far.p, h.p),
     );
@@ -84,22 +87,14 @@ export function createConstructionPortBand(
 
   // Admission from the fields' own bounds: positive speeds and a monotone correspondence.
   if (ga.bounds[0] <= 0 || gb.bounds[0] <= 0)
-    return {
-      success: false,
-      reason:
-        "a side's cross speed between the band's columns is not positive",
-    };
+    return refuseGeometry("construction", "a side's cross speed between the band's columns is not positive");
   if (
     !(
       sense !== 0 &&
       (sense > 0 ? 1 + delta.slopes[0] > 0 : 1 - delta.slopes[1] > 0)
     )
   )
-    return {
-      success: false,
-      reason:
-        "the part's phase between the band's columns does not advance with its clock",
-    };
+    return refuseGeometry("construction", "the part's phase between the band's columns does not advance with its clock");
 
   /** Read the part's phase at a band clock, with two derivatives. */
   function phase(c: number): [number, number, number] {
@@ -131,10 +126,7 @@ export function createConstructionPortBand(
         y0 + curve.semi * Math.min(...products) < host.domain[0] ||
         y0 + curve.semi * Math.max(...products) > host.domain[1]
       )
-        return {
-          success: false,
-          reason: `the band reads the host past its domain inside the port curve between columns ${k} and ${k + 1}`,
-        };
+        return refuseGeometry("construction", `the band reads the host past its domain inside the port curve between columns ${k} and ${k + 1}`);
     }
     if (child.surface.domain !== undefined) {
       const rho: [number, number] = child.rail.range(
@@ -146,10 +138,7 @@ export function createConstructionPortBand(
         rho[0] - Math.max(0, -child.into * reach) < child.surface.domain[0] ||
         rho[1] + Math.max(0, child.into * reach) > child.surface.domain[1]
       )
-        return {
-          success: false,
-          reason: `the band reads the part past its domain on its kept side of its rail between columns ${k} and ${k + 1}`,
-        };
+        return refuseGeometry("construction", `the band reads the part past its domain on its kept side of its rail between columns ${k} and ${k + 1}`);
     }
   }
 
@@ -194,7 +183,7 @@ export function createConstructionPortBand(
     orientation: input.orientation,
     period: turn,
     domain: [0, L],
-    jet: (u: number, c: number): IAutoMovieSolidSurface.IJet => {
+    jet: (u, c) => {
       const s: number = u / L;
       const zero: AutoMovieVector3Tuple = [0, 0, 0];
       let out: IConstructionPortBandJet2 = {
@@ -209,45 +198,51 @@ export function createConstructionPortBand(
       // Each side's term vanishes with its whole 2-jet at the other side's seam (`W(1) = W'(1) = W''(1) = 0`).
       if (s !== 1) {
         const edge: ICreateConstructionPortBandEdge = curve.at(c);
+        const source = constructionPortBandSide(
+          host,
+          { p: edge.point, d1: edge.first, d2: edge.second },
+          inside(c),
+          constructionPortBandSigma(s)[0],
+          CREATE_CONSTRUCTION_PORT_BAND_DIRECT,
+        );
+        if (!source.success) return source;
         out = constructionPortBandAdd(
           out,
-          createConstructionPortBandWeigh(
-            constructionPortBandSide(
-              host,
-              { p: edge.point, d1: edge.first, d2: edge.second },
-              inside(c),
-              constructionPortBandSigma(s)[0],
-              CREATE_CONSTRUCTION_PORT_BAND_DIRECT,
-            ),
-            s,
-            1,
-          ),
+          createConstructionPortBandWeigh(source.value, s, 1),
         );
       }
-      if (s !== 0)
+      if (s !== 0) {
+        const source = constructionPortBandSide(
+          child.surface, rail(c), kept(c), constructionPortBandSigma(1 - s)[0],
+          CONSTRUCTION_PORT_BAND_REFLECTED,
+        );
+        if (!source.success) return source;
         out = constructionPortBandAdd(
           out,
-          createConstructionPortBandWeigh(
-            constructionPortBandSide(child.surface, rail(c), kept(c), constructionPortBandSigma(1 - s)[0], CONSTRUCTION_PORT_BAND_REFLECTED),
-            1 - s,
-            -1,
-          ),
+          createConstructionPortBandWeigh(source.value, 1 - s, -1),
         );
+      }
       return {
-        p: out.p,
-        u: constructionPortBandScale(out.s, 1 / L),
-        v: out.v,
-        uu: constructionPortBandScale(out.ss, 1 / (L * L)),
-        uv: constructionPortBandScale(out.sv, 1 / L),
-        vv: out.vv,
+        success: true,
+        value: {
+          p: out.p,
+          u: constructionPortBandScale(out.s, 1 / L),
+          v: out.v,
+          uu: constructionPortBandScale(out.ss, 1 / (L * L)),
+          uv: constructionPortBandScale(out.sv, 1 / L),
+          vv: out.vv,
+        },
       };
     },
   };
   const value: IAutoMovieConstructionBandEdge = {
     surface,
-    rail: (c: number): ConstructionPortBandV2 => rail(c).p,
+    rail: (c: number): ReturnType<IAutoMovieConstructionBandEdge["rail"]> => {
+      const [u, v]: ConstructionPortBandV2 = rail(c).p;
+      return { success: true, value: { u, v } };
+    },
     clock: (target: number): number =>
-      invertConstructionRailPhase(phase, sense, turn, target),
+      invertConstructionRailPhase((clock) => phase(clock)[0], sense, turn, target),
   };
   return { success: true, value };
 }

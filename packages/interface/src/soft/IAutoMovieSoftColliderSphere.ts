@@ -11,6 +11,10 @@ export interface IAutoMovieSoftColliderSphere {
   /** World centre. */
   center: IAutoMovieVector3;
 
-  /** Strictly positive radius in metres. */
+  /**
+   * Strictly positive radius in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

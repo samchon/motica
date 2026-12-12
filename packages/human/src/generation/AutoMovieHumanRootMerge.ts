@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../internal/result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineViewChain,
@@ -410,7 +411,7 @@ export namespace AutoMovieHumanRootMerge {
     const rings: AutoMovieVector3Tuple[][] = [...stations, ...dome].map(
       (s: number): AutoMovieVector3Tuple[] => {
         const point: (t: number) => AutoMovieVector3Tuple =
-          AutoMovieEngineLoftPoint.sampler(chain, s);
+          humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(chain, s));
         return Array.from(
           { length: REGISTER_PHASES },
           (_: unknown, k: number): AutoMovieVector3Tuple =>

@@ -5,6 +5,7 @@ import type { IAutoMoviePlaybackTimeline } from "../production/IAutoMoviePlaybac
 import type { IAutoMovieCaptureInstant } from "./IAutoMovieCaptureInstant";
 import type { IAutoMovieDeliveryContentAudit } from "./IAutoMovieDeliveryContentAudit";
 import type { IAutoMovieInspectionDrawable } from "./IAutoMovieInspectionDrawable";
+import type { IAutoMovieMixFilmSound } from "./IAutoMovieMixFilmSound";
 
 /**
  * What a host learns about a subject from the page before a capture is planned.
@@ -28,6 +29,16 @@ export interface IAutoMovieCaptureSubject
    * soundtrack it encodes, when declared.
    */
   sound?: IAutoMovieFilmSound;
+
+  /**
+   * The events the film's shots realize, lowered onto its frame grid, which
+   * the delivery host mixes with `sound`, or alone without it, when the film
+   * declares any.
+   */
+  soundEvents?: IAutoMovieMixFilmSound.IEvents;
+
+  /** Scheduled sound and the findings of occurrences the subject could not schedule. */
+  soundEventPreparation?: IAutoMovieMixFilmSound.IEventPreparation;
 
   /**
    * The film's cut on the output clock: its sequence entries with their starts

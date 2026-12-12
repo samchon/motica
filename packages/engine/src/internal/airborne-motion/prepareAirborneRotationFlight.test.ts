@@ -18,7 +18,7 @@ describe("prepareAirborneRotationFlight", (): void => {
           w: { x: 0, y: 0, z: Math.PI },
           dx: [1, 2, 3, -4, -5, -6],
         }),
-      });
+      }).value;
 
     const flight = prepareAirborneRotationFlight(trajectory, 2);
     assert.equal(flight.start, 0);

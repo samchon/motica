@@ -30,6 +30,4 @@ export interface IFilmCameraClearanceEvaluationInputs {
     over?: IFilmCameraClearanceEvaluationOverrides,
   ): ReturnType<typeof AutoMovieEngineCameraClearance.evaluateCameraClearance>;
 
-  /** Read the original thrown-error fragment. */
-  throws(closure: () => unknown, text: string): boolean;
 }

@@ -17,12 +17,11 @@ export namespace AutoMovieArchetypeCraftTool {
    * needle's tip enters, facing `+Y`.
    *
    * @param params The kind and the optional scene id.
-   * @returns The tool and its contacts, metres.
-   * @throws {AutoMovieArchetypeRefusal} For a kind outside the set.
+   * @returns The tool and its contacts in metres, or a finding for an unknown kind.
    */
   export function create(
     params: AutoMovieArchetypeCraftTool.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCraftTool.Affordance,
     AutoMovieArchetypeCraftTool.Dimension
   > {

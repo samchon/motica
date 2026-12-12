@@ -15,6 +15,8 @@ export interface IMp4Edit {
 
   /**
    * Integer part of the rate.
+   *
+   * @multipleOf 1
    */
   mediaRateInteger: number;
 

@@ -11,5 +11,5 @@ export interface IPressFinger {
   digit: IAutoMovieMotionHumanGrip.Digit;
   goal: AutoMovieHumanDigit;
   flat: IAutoMovieMotionHumanPosture["joints"];
-  shapes: () => readonly Omit<IClearance, "height">[];
+  shapes: readonly Omit<IClearance, "height">[];
 }

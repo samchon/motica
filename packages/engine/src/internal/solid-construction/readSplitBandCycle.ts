@@ -1,6 +1,6 @@
 import type { IAutoMovieSolidCycle } from "@automovie/interface";
 
-import { AutoMovieEngineSolidCycle } from "../../geometry/AutoMovieEngineSolidCycle";
+import { solidCycleFoot } from "../solid-cycle/solidCycleFoot";
 import type { IConstructionSplitBoundary } from "./IConstructionSplitBoundary";
 import { mapNeighbourPhase } from "./mapNeighbourPhase";
 
@@ -17,16 +17,18 @@ export function readSplitBandCycle(
       across: (
         u: number,
         v: number,
-        p: IAutoMovieSolidCycle.IFoot = AutoMovieEngineSolidCycle.foot(
+        p: IAutoMovieSolidCycle.IFoot = solidCycleFoot(
           cycle,
           u,
           v,
           2 * Math.PI,
         ),
         n: IAutoMovieSolidCycle.INeighbour = cycle.neighbours[p.segment]!,
-      ): [number, number] => {
+      ): ReturnType<IAutoMovieSolidCycle.IExact["across"]> => {
         const phase: number = mapNeighbourPhase(n, p.share);
-        return [n.face === host ? cut.at(phase) : 0, phase];
+        if (n.face !== host) return { success: true, value: { u: 0, v: phase } };
+        const station = cut.at(phase);
+        return station.success ? { ...station, value: { u: station.value, v: phase } } : station;
       },
     },
   };

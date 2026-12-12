@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import type { EquineEncounterPair } from "../internal/quadruped-anatomy/EquineEncounterPair";
@@ -33,14 +35,14 @@ export namespace AutoMovieArchetypeEquineEncounter {
    * @param horses Their rides into the encounter and their retreats.
    * @param acts The acts.
    * @returns The two staged rides.
-   * @throws {AutoMovieArchetypeRefusal} As the stance and the expression layer
+   * The failure reports these input findings. As the stance and the expression layer
    *   refuse: an act while moving, overlapping acts, or an unreachable region.
    */
   export function stage<Id extends string, D extends string>(
     animals: EquineEncounterPair<AutoMovieArchetype<Id, D>>,
     horses: EquineEncounterPair<AutoMovieArchetypeEquineEncounterCue.IHorse<Id, D>>,
     acts: readonly AutoMovieArchetypeEquineEncounterCue.Act[],
-  ): EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>> {
-    return stageEquineEncounterArchetype<Id, D>(animals, horses, acts);
+  ): IAutoMovieResult<EquineEncounterPair<AutoMovieArchetypeRide.IRide<Id, D>>, IAutoMovieArchetypeError> {
+    return stageEquineEncounterArchetype(animals, horses, acts);
   }
 }

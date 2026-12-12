@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_ARM_TRAJECTORY_STEP } from "../arm-trajectory/HUMAN_ARM_TRAJECTORY_STEP";
@@ -67,13 +69,13 @@ export function prepareSupportInterval(
   bind?: PrepareSupportIntervalMaterial,
   floor: Floor = prepareHumanFloorRestHeight(body),
   station?: ReturnType<typeof prepareSupportStationInterval>,
-): (a: IKey, b: IKey, place: SupportContactPlace) => ISupportInterval {
+): (a: IKey, b: IKey, place: SupportContactPlace) => IAutoMovieResult<ISupportInterval, IAutoMovieMotionError, null> {
   const framesOf: ReturnType<typeof prepareSupportHeldFrames> =
     prepareSupportHeldFrames(body, socket);
   const lower: (
     posture: IAutoMovieMotionHumanPosture,
   ) => IAutoMovieMotionHumanPosture = prepareLowerHumanPosture(body)();
-  return (a, b, place) => {
+  return (a: IKey, b: IKey, place: SupportContactPlace): IAutoMovieResult<ISupportInterval, IAutoMovieMotionError, null> => {
     const blend: (w: number) => IAutoMovieMotionHumanPosture =
       prepareSupportKeyBlended(body, a.posture, b.posture);
     const arriving: ReturnType<typeof supportContactsByIdentity> =
@@ -108,7 +110,7 @@ export function prepareSupportInterval(
           },
         };
       };
-      return resting(a, b, write);
+      return { success: true, value: resting(a, b, write) };
     }
     const aimed: Point = observedPoint(place, pin);
     const pinned: IPinned = preparePinned(
@@ -161,9 +163,13 @@ export function prepareSupportInterval(
             },
           };
     };
-    const observed = station === undefined || a.posture === b.posture
-      ? write
+    const observed: ReturnType<ReturnType<typeof prepareSupportStationInterval>> = station === undefined || a.posture === b.posture
+      ? { success: true, value: write }
       : station(a, b, common, place, write);
-    return pinned.material ? { write: observed } : resting(a, b, observed);
+    if (!observed.success) return observed;
+    return {
+      ...observed,
+      value: pinned.material ? { write: observed.value } : resting(a, b, observed.value),
+    };
   };
 }

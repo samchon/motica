@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanFormationPath } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 import { lay } from "./lay";
 import { normalizeHeading } from "./normalizeHeading";
 import { normalizeSpeed } from "./normalizeSpeed";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("formation path", () => {
   const path: IAutoMovieMotionHumanFormationPath = {
@@ -21,7 +21,7 @@ describe("formation path", () => {
   };
 
   test("accelerates and stops on the authored path while turning continuously across the corner", () => {
-    const laid = lay(path, 1, 1);
+    const laid = requireMotionValue(lay(path, 1, 1));
     assert.equal(laid.length, 4);
     assert.equal(laid.end, 8);
 
@@ -34,28 +34,21 @@ describe("formation path", () => {
   });
 
   test("keeps an authored fixed heading through the corner", () => {
-    const laid = lay({ ...path, heading: -30 }, 1, 1);
+    const laid = requireMotionValue(lay({ ...path, heading: -30 }, 1, 1));
     assert.equal(laid.at(5.5).heading, -30);
     assert.equal(laid.at(7).heading, -30);
   });
 
   test("identifies the failing path input when distance or speed is insufficient", () => {
-    assert.throws(() => lay({ ...path, via: [path.via[0]!, path.via[0]!] }, 1, 1), {
-      axis: "frame.via",
-      kind: "parameter",
-    });
-    assert.throws(() => lay({ ...path, speed: 0 }, 1, 1), {
-      axis: "frame.speed",
-      kind: "parameter",
-    });
-    assert.throws(
-      () => lay({ ...path, speed: { marks: [{ time: 3, speed: 4 }] } }, 1, 1),
-      (error: unknown): boolean => {
-        assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-        assert.equal(error.axis, "frame.speed.marks");
-        return true;
-      },
-    );
+    const failures = [
+      ["frame.via", lay({ ...path, via: [path.via[0]!, path.via[0]!] }, 1, 1)],
+      ["frame.speed", lay({ ...path, speed: 0 }, 1, 1)],
+      ["frame.speed.marks", lay({ ...path, speed: { marks: [{ time: 3, speed: 4 }] } }, 1, 1)],
+    ] as const;
+    for (const [axis, failed] of failures) {
+      assert.ok(!failed.success && failed.value === null);
+      assert.deepEqual([failed.errors[0]?.axis, failed.errors[0]?.kind], [axis, "parameter"]);
+    }
   });
 
   test("normalizes speed and heading shorthands while retaining tagged inputs", () => {

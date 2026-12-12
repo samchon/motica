@@ -18,12 +18,12 @@ export namespace AutoMovieArchetypeTransitionRack {
    *
    * @param params Scene identity and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The bay with its bar-top surface.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeTransitionRack.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTransitionRack.Affordance,
     AutoMovieArchetypeTransitionRack.Dimension
   > {

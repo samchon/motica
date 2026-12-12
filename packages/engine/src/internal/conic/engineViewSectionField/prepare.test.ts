@@ -58,7 +58,7 @@ describe("prepared section field", () => {
         const at: IAutoMovieViewSectionField.IPrepared = made(e, r);
         for (const phi of angles) {
           const value: IAutoMovieViewSectionField.IRead = read(at, phi);
-          if (!value.success) assert.fail(`scale ${scale} ellipse ${ellipse} read ${phi}: ${value.detail}`);
+          if (!value.success) assert.fail(`scale ${scale} ellipse ${ellipse} read ${phi}: ${value.errors[0]?.reason}`);
           if (!ellipse) continue;
           // The implicit ellipse is the independent radius and its 2-jet.
           const target: readonly number[] = ConstructionConicFieldOracle.ellipse(e[0]!, e[1]!, phi);
@@ -115,6 +115,6 @@ function inputs(scale: number, ellipse: boolean): { e: Scalar[]; r: Scalar[] } {
 
 function made(e: readonly Scalar[], r: readonly Scalar[]): IAutoMovieViewSectionField.IPrepared {
   const result = prepare(e, r);
-  if (!result.success) assert.fail(result.detail);
-  return result;
+  if (!result.success) assert.fail(result.errors[0]?.reason);
+  return result.value;
 }

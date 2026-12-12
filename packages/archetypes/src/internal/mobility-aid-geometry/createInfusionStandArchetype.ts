@@ -6,7 +6,7 @@ import { infusionStandMobilityAidConstruction } from "./infusionStandMobilityAid
 export function createInfusionStandArchetype(
   params: AutoMovieArchetypeInfusionStand.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeInfusionStand.Affordance,
   AutoMovieArchetypeInfusionStand.Dimension
 > {

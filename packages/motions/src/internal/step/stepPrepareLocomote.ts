@@ -12,6 +12,6 @@ import { prepareLocomotion } from "./prepareLocomotion";
 export function stepPrepareLocomote(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IMeasureLocomote,
-): IAutoMovieMotionHumanStep.IPreparedLocomotion {
+): ReturnType<typeof prepareLocomotion> {
   return prepareLocomotion(context, props);
 }

@@ -5,10 +5,11 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createPellArchetype } from "./createPellArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 test("faces the target out of the post's front at half its height and caps it at the top", (): void => {
   for (const seed of [0, 1, 2]) {
-    const pell = createPellArchetype({}, seed);
+    const pell = requireArchetypeFixture(createPellArchetype({}, seed));
     const { height, diameter } = pell.dimensions;
     assert.ok(height !== undefined && diameter !== undefined);
     const target = pell.affordance("target");
@@ -21,7 +22,7 @@ test("faces the target out of the post's front at half its height and caps it at
 });
 
 test("runs the target's sites from the ground at v 0 to the top at v 1", (): void => {
-  const pell = createPellArchetype();
+  const pell = requireArchetypeFixture(createPellArchetype());
   const span: number = Math.abs(pell.site("target", 0.5, 1).translation.y - pell.site("target", 0.5, 0).translation.y);
   assert.ok(Math.abs(span - archetypeExtent(pell, "y").size) <= 1e-9, `${span}`);
 });

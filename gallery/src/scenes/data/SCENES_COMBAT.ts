@@ -107,20 +107,34 @@ const SPARRING: SceneBuild.Composition = {
         { name: "strikeGuard", params: { duration: 1, facing: at("blue", "face") } },
       ],
     },
+    // Blue stands a jab's range and one guard step-in ahead of red, so red's
+    // one advance brings blue's face into the jab: the striking captures'
+    // range is 1.3 of the bare arm (`strikingScenarios.JAB_RANGE`, 0.78 m for
+    // red's 0.597 m arm), and a step-in covers half a trained stance's 1.1 to
+    // 1.2 shoulder widths (`step.stanceShare`, `HUMAN_GUARD_RANGES`), about
+    // 0.22 m.
     {
       subject: "blue",
       body: "m2",
       x: 0,
-      z: 1.9,
+      z: 1,
       yaw: 180,
       proficiency: "trained",
       actions: [
         { name: "strikeGuard", params: { duration: 1.2, facing: at("red", "face") } },
-        // An unarmed defence against a named strike has no public template
-        // yet, so these acts wait on it as a missing template.
+        // A defence that follows Blue's own defence opens as its strike is
+        // launched, so the combination is met in time rather than late.
         { name: "defend", params: { kind: "parry", against: "jab" } },
-        { name: "defend", params: { kind: "slip", against: "cross" } },
-        { name: "defend", params: { kind: "elbowBlock", against: "body" } },
+        {
+          name: "defend",
+          params: { kind: "slip", against: "cross" },
+          sync: { of: "cross", event: "launch" },
+        },
+        {
+          name: "defend",
+          params: { kind: "elbowBlock", against: "body" },
+          sync: { of: "body", event: "launch" },
+        },
         {
           name: "punch",
           params: {
@@ -141,9 +155,21 @@ const SPARRING: SceneBuild.Composition = {
         },
         { name: "step", params: { direction: "right", steps: 1 } },
         { name: "defend", params: { kind: "check", against: "low" } },
-        { name: "defend", params: { kind: "roll", against: "hook" } },
-        { name: "defend", params: { kind: "cover", against: "upper" } },
-        { name: "defend", params: { kind: "check", against: "knee" } },
+        {
+          name: "defend",
+          params: { kind: "roll", against: "hook" },
+          sync: { of: "hook", event: "launch" },
+        },
+        {
+          name: "defend",
+          params: { kind: "cover", against: "upper" },
+          sync: { of: "upper", event: "launch" },
+        },
+        {
+          name: "defend",
+          params: { kind: "check", against: "knee" },
+          sync: { of: "knee", event: "launch" },
+        },
         { name: "step", params: { direction: "back", steps: 1 } },
         {
           name: "kick",
@@ -233,7 +259,6 @@ export const SCENES_COMBAT: readonly IScene[] = [
     camera: { view: "side" },
     needs: [],
     featured: 2,
-    refusedUntil: 4908,
   },
   {
     id: "dojo",

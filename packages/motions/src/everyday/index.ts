@@ -3,5 +3,7 @@ export * from "./AutoMovieMotionHumanEveryday";
 export * from "./AutoMovieMotionHumanExpression";
 export * from "./AutoMovieMotionHumanFace";
 export * from "./AutoMovieMotionHumanRest";
+export * from "./AutoMovieMotionHumanRitual";
 export * from "./AutoMovieMotionHumanSeatedTransitions";
 export * from "./AutoMovieMotionHumanStandingTransitions";
+export * from "./AutoMovieMotionHumanTextile";

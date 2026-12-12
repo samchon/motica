@@ -56,9 +56,7 @@ export function convertRecoveryCurveBundle(
       ? {}
       : {
           reports: owned.reports.map(
-            (report: {
-              open: readonly { curve: IAutoMovieRecoveryCurveBundle.ICurve }[];
-            }) => ({
+            (report: IAutoMovieRecoveryCurveBundle.IReport): IAutoMovieRecoveryCurveBundle.IReport => ({
               ...report,
               open: report.open.map(
                 (arc: { curve: IAutoMovieRecoveryCurveBundle.ICurve }) => ({
@@ -66,6 +64,14 @@ export function convertRecoveryCurveBundle(
                   curve: curve(arc.curve),
                 }),
               ),
+              ...(report.partial === undefined ? {} : {
+                partial: report.partial.map(
+                  (arc: IAutoMovieRecoveryCurveBundle.IReportOpenItem): IAutoMovieRecoveryCurveBundle.IReportOpenItem => ({
+                    ...arc,
+                    curve: curve(arc.curve),
+                  }),
+                ),
+              }),
             }),
           ),
         }),

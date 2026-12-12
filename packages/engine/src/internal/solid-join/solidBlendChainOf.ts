@@ -19,7 +19,7 @@ export function solidBlendChainOf(
   for (let k: number = 0; k < count; k++) {
     const c: IAutoMovieSolidJoin.IColumn | null = join.column(
       seed + (2 * Math.PI * k) / count,
-    );
+    ).value;
     if (c === null) return null;
 
     // A column with a vanishing outward source (a solve that failed

@@ -1,8 +1,11 @@
 import type {
   IAutoMovieMotionCycle,
+  IAutoMovieResult,
   IAutoMovieSpeedProfile,
 } from "@automovie/interface";
 
+import type { IAutoMovieEngineKernelError } from "../../../motion/IAutoMovieEngineKernelError";
+import { refuseCycle } from "../../motion-cycle/refuseCycle";
 import type { IAffine as IMotionCycleDistanceAffine } from "./IAffine";
 import type { IPhase as IMotionCycleDistancePhase } from "./IPhase";
 import type { IPrepared as IMotionCycleDistancePrepared } from "./IPrepared";
@@ -34,19 +37,22 @@ import { prepareSpan as motionCycleDistancePrepareSpan } from "./prepareSpan";
 export function prepare(
   profile: IAutoMovieSpeedProfile.IProfile,
   strides: readonly IAutoMovieMotionCycle.IStride[],
-): IMotionCycleDistancePrepared {
+): IAutoMovieResult<IMotionCycleDistancePrepared, IAutoMovieEngineKernelError<"stride-table" | "stride-speed" | "stride-length">, null> {
   if (strides.length === 0)
-    throw new Error("AutoMovieEngineMotionCycle: the stride table is empty");
-  strides.forEach((row: IAutoMovieMotionCycle.IStride, k: number): void => {
-    if (row.length <= 0 || row.speed < 0)
-      throw new Error(
-        `AutoMovieEngineMotionCycle: stride row ${k} needs a positive length and a speed of at least 0`,
-      );
-    if (k > 0 && row.speed <= strides[k - 1]!.speed)
-      throw new Error(
-        `AutoMovieEngineMotionCycle: stride row ${k}'s speed does not increase`,
-      );
-  });
+    return refuseCycle("stride-table", "strides", 0, "the stride table is empty", "give at least one speed and stride length",
+      { kind: "range", minimum: 1, maximum: null, whole: true, unit: "rows" });
+  for (const [index, row] of strides.entries()) {
+    if (row.length <= 0)
+      return refuseCycle("stride-length", `strides[${index}].length`, row.length, `stride row ${index} needs a positive length`,
+        "give a positive stride length", { kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m" });
+    if (row.speed < 0)
+      return refuseCycle("stride-speed", `strides[${index}].speed`, row.speed, `stride row ${index} needs a speed of at least 0`,
+        "give a nonnegative speed", { kind: "range", minimum: 0, maximum: null, unit: "m/s" });
+    const previous = strides[index - 1];
+    if (previous !== undefined && row.speed <= previous.speed)
+      return refuseCycle("stride-speed", `strides[${index}].speed`, row.speed, `stride row ${index}'s speed does not increase`,
+        "enter each row at a higher speed than the preceding row", { kind: "range", minimum: previous.speed, maximum: null, open: "minimum", unit: "m/s" });
+  }
   const piece: (speed: number) => IMotionCycleDistanceAffine = motionCycleDistancePreparePiece(
     strides,
   );
@@ -77,5 +83,5 @@ export function prepare(
       end: latest,
     });
   }
-  return { profile, phases, total, length };
+  return { success: true, value: { profile, phases, total, length } };
 }

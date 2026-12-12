@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSkateboard } from "../../sport/AutoMovieArchetypeSkateboard";
 import type { ISkateboardModel } from "./ISkateboardModel";
@@ -10,21 +11,24 @@ import { SKATEBOARD_BANDS } from "./SKATEBOARD_BANDS";
 import { SKATEBOARD_ESTIMATES } from "./SKATEBOARD_ESTIMATES";
 import { SKATEBOARD_MODELS } from "./SKATEBOARD_MODELS";
 import { SKATEBOARD_UNITS } from "./SKATEBOARD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A skateboard standing on its wheels, its nose toward `-Z`. */
 export function createSkateboardArchetype(
   params: AutoMovieArchetypeSkateboard.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSkateboard.Affordance,
   AutoMovieArchetypeSkateboard.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSkateboard.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSkateboard.Dimension>(
       "skateboard",
       SKATEBOARD_UNITS,
       seed,
       params,
+      errors,
     );
   const model: ISkateboardModel = draw.model(
     "model",
@@ -35,6 +39,7 @@ export function createSkateboardArchetype(
     ...draw.dimensions(SKATEBOARD_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSkateboard.Affordance,
     AutoMovieArchetypeSkateboard.Dimension
@@ -159,5 +164,5 @@ export function createSkateboardArchetype(
     width,
     depth: 2 * radius,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

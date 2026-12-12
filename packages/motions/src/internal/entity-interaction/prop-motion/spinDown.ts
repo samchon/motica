@@ -1,7 +1,7 @@
 import { AutoMovieEnginePhysicalProp } from "@automovie/engine";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
-import { bindEntityRootMotion } from "../../nonhuman-transport/bindEntityRootMotion";
+import { bindPropResult } from "./bindPropResult";
 
 /**
  * Stage a coin or disc precessing on its rim.
@@ -13,5 +13,8 @@ export function spinDown<Link extends string>(
 ): AutoMovieMotionProp.IRootResult<Link> {
   const spin: ReturnType<typeof AutoMovieEnginePhysicalProp.spinDown> =
     AutoMovieEnginePhysicalProp.spinDown(props.motion);
-  return spin.success ? bindEntityRootMotion(props.entity, spin.value) : spin;
+  const { entity, motion } = props;
+  return bindPropResult(entity, "spinDown", spin, motion.start, {
+    filmTime: motion.start, point: motion.point,
+  });
 }

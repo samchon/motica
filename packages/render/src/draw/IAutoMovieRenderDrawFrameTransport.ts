@@ -5,20 +5,18 @@
  */
 export interface IAutoMovieRenderDrawFrameTransport {
   /**
-   * Build the loopback endpoint URL that accepts one raw RGBA binary `POST`
-   * body under the unique transfer identifier `id`.
+   * Reserve one `POST` of exactly `bytes` raw RGBA bytes for `id` and return
+   * its loopback endpoint.
    */
-  url(id: string): string;
+  url(id: string, bytes: number): string;
 
   /**
-   * Take and remove the raw RGBA bytes uploaded under `id`, or return
-   * `undefined` when no binary upload arrived for `id`.
+   * Consume the reservation and return its uploaded bytes, if any.
    */
   take(id: string): Uint8Array | undefined;
 
   /**
-   * Release any unclaimed binary buffer stored under `id` after an error or
-   * timeout.
+   * End the reservation and release its bytes even if its upload is pending.
    */
   discard(id: string): void;
 }

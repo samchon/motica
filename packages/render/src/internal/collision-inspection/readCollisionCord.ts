@@ -87,7 +87,7 @@ export function readCollisionCord(
     );
     if (surface === undefined) {
       const topology: ICollisionTopology | null =
-        supportsStockDisplayedMaterial(mesh) &&
+        supportsStockDisplayedMaterial(mesh, "collision") &&
         mesh.constructor === THREE.Mesh
           ? readCollisionTopology(mesh.geometry)
           : null;

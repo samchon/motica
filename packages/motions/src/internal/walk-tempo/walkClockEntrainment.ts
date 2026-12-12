@@ -1,10 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { walkCadenceStrikes } from "../walk-cadence/walkCadenceStrikes";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
 import { type IWalkTempoClock } from "./IWalkTempoClock";
 import { type IWalkTempoStrike } from "./IWalkTempoStrike";
 import { walkTempoEntrainment } from "./walkTempoEntrainment";
@@ -22,18 +25,24 @@ export function walkClockEntrainment(
     Omit<IAutoMovieMotionHumanWalkParams, "pace">
   >,
   planned: Pick<IAutoMovieMotionHumanActionPlan, "end" | "events">,
-): IWalkTempoClock | null {
-  if (context.params.cadence === undefined) return null;
+  drill?: IWalkDrill,
+): IAutoMovieResult<IWalkTempoClock | null, IAutoMovieMotionError> {
+  if (context.params.cadence === undefined) return { success: true, value: null };
   const strikes: IWalkTempoStrike[] = walkTempoStrikes(planned);
-  const times: number[] | null = walkCadenceStrikes(
+  const entrained: ReturnType<typeof walkCadenceStrikes> = walkCadenceStrikes(
     context,
     context.params.cadence,
     strikes,
+    drill,
   );
-  return times === null
-    ? null
-    : (walkTempoEntrainment(
-        strikes,
-        times.map((time: number): number => time - context.offset),
-      ) ?? null);
+  if (!entrained.success) return entrained;
+  const times: number[] | null = entrained.value;
+  if (times === null) return { ...entrained, value: null };
+  const placed: ReturnType<typeof walkTempoEntrainment> = walkTempoEntrainment(
+    context,
+    strikes,
+    times.map((time: number): number => time - context.offset),
+  );
+  const warnings: IAutoMovieMotionError[] = [...(entrained.warnings ?? []), ...(placed.warnings ?? [])];
+  return { ...placed, value: placed.value ?? null, ...(warnings.length === 0 ? {} : { warnings }) };
 }

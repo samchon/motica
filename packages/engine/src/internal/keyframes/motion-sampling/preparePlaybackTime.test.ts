@@ -51,10 +51,11 @@ describe("preparePlaybackTime", () => {
         });
         if (!full.success) {
           assert.throws(() => prepareNormalizeClipTime(duration, loop), {
-            message: full.fix,
+            message: full.errors.map(({ fix }) => fix).join(" "),
           });
           continue;
         }
+        assert.ok(full.value);
         const read = full.value("after");
         const scalar = prepareNormalizeClipTime(duration, loop);
         for (const t of [
@@ -84,7 +85,7 @@ describe("preparePlaybackTime", () => {
       parent: { start: 3, end: 18 },
       loop: "repeat",
     });
-    assert.ok(full.success);
+    assert.ok(full.success && full.value !== null);
     const read = full.value("after");
     const first = read(14);
     assert.deepEqual(first, { time: 2, side: "before", rate: -0.5 });

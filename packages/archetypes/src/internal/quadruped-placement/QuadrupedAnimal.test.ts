@@ -5,6 +5,7 @@ import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDraw
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { QUADRUPED_SPECIES } from "../quadruped-anatomy/QUADRUPED_SPECIES";
 import { buildCatBody } from "../quadruped-anatomy/buildCatBody";
+import { rigQuadrupedBodyArchetype } from "../quadruped-anatomy/rigQuadrupedBodyArchetype";
 import { QuadrupedAnimal } from "./QuadrupedAnimal";
 import { QuadrupedRecord } from "./QuadrupedRecord";
 
@@ -23,9 +24,11 @@ function draw(): AutoMovieArchetypeDrawSession<AutoMovieArchetypeQuadrupedBody.D
 
 describe("QuadrupedAnimal", (): void => {
   const body: AutoMovieArchetypeQuadrupedBody.IBody = buildCatBody();
+  const rig: AutoMovieArchetypeQuadrupedBody.IRig =
+    rigQuadrupedBodyArchetype(body, draw().values);
 
   test("publishes its kind's species at its own body's stance, and weighs its drawn mass", (): void => {
-    const cat = QuadrupedAnimal<"collar">({ kind: "cat", name: "cat", draw: draw(), body });
+    const cat = QuadrupedAnimal<"collar">({ kind: "cat", name: "cat", draw: draw(), body, rig });
     const record = QuadrupedRecord(cat);
     assert.deepEqual(record.species, { ...QUADRUPED_SPECIES.cat, stance: body.stance });
     const total: number = Object.values(cat.masses).reduce((sum: number, mass: number): number => sum + mass, 0);
@@ -41,6 +44,7 @@ describe("QuadrupedAnimal", (): void => {
       name: "cat",
       draw: draw(),
       body,
+      rig,
       add: (builder, rig): void => {
         seen = rig;
         builder.affordance({ id: "collar", kind: "handle", frame: AutoMovieArchetypeFrame.upright({ x: 0, y: 0.2, z: 0.1 }), extent: null });

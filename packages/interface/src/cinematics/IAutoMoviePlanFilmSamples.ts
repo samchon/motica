@@ -20,6 +20,9 @@ export namespace IAutoMoviePlanFilmSamples {
     /**
      * The drawing camera's vertical field of view in degrees, within (0, 180),
      * from which the lens's full-frame equivalent focal length follows.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 180
      */
     fovY: number;
   }

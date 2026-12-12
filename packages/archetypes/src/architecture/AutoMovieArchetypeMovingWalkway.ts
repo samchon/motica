@@ -31,13 +31,12 @@ export namespace AutoMovieArchetypeMovingWalkway {
    *
    * @param params Fixed dimensions.
    * @param seed The seed for any unfixed dimension.
-   * @returns The walkway with its landing, band and handrail contacts.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeMovingWalkway.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMovingWalkway.Affordance,
     AutoMovieArchetypeMovingWalkway.Dimension
   > {
@@ -124,7 +123,7 @@ export namespace AutoMovieArchetypeMovingWalkway {
    * @param placement Its world placement.
    * @param ride The band speed and running direction.
    * @returns The band and handrail frames on the ride's clock.
-   * @throws {AutoMovieArchetypeRefusal} For a speed that is not positive or
+   * The failure reports these input findings. For a speed that is not positive or
    *   exceeds EN 115-1's 0.75 m/s.
    */
   export function ride(
@@ -134,7 +133,7 @@ export namespace AutoMovieArchetypeMovingWalkway {
     >,
     placement: IAutoMovieTransform,
     ride: AutoMovieArchetypeMovingWalkway.IRideParams,
-  ): AutoMovieArchetypeMovingWalkway.IRideResult {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeMovingWalkway.IRideResult> {
     return rideMovingWalkwayArchetype(walkway, placement, ride);
   }
 
@@ -142,7 +141,12 @@ export namespace AutoMovieArchetypeMovingWalkway {
   export type RideDirection = "forward" | "backward";
   /** How the band runs. */
   export interface IRideParams {
-    /** Band speed, m/s, in (0, 0.75]. */
+    /**
+     * Band speed, m/s, in (0, 0.75].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 0.75
+     */
     speed: number;
     /** `forward` runs toward the exit comb at `+Z`; `forward` when absent. */
     direction?: RideDirection;

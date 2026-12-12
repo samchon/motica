@@ -1,7 +1,9 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanLimits,
@@ -16,9 +18,7 @@ import {
   AutoMovieMotionHumanBody,
   AutoMovieMotionHumanLimits,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -50,13 +50,13 @@ describe("limits narrow", () => {
       {},
     );
     const phases: IAutoMovieMotionHumanPhases<Instant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "a", length: 0.5, fixed: true, event: false },
           { name: "b", length: 1, fixed: true, event: false },
           { name: "c", length: 0.5, fixed: true, event: false },
         ],
-      });
+      }));
     const own: IAutoMovieMotionHumanLimits.IJoint = {
       flexion: { minimum: 0, maximum: 150 },
       abduction: { minimum: 0, maximum: 0 },
@@ -72,7 +72,7 @@ describe("limits narrow", () => {
       joint: IAutoMovieMotionHumanLimits.IJoint,
       start: Instant = "b",
       end: Instant = "c",
-    ): IAutoMovieMotionHumanPreparedPart {
+    ): ReturnType<typeof AutoMovieMotionHumanLimits.narrow> {
       return AutoMovieMotionHumanLimits.narrow(context, {
         phases,
         joints: { leftLowerArm: joint },
@@ -81,7 +81,12 @@ describe("limits narrow", () => {
       });
     }
 
-    const part: IAutoMovieMotionHumanPreparedPart = narrow(middle);
+    function accepted(result: ReturnType<typeof narrow>): IAutoMovieMotionHumanPreparedPart {
+      assert.ok(result.success);
+      return result.value;
+    }
+
+    const part: IAutoMovieMotionHumanPreparedPart = accepted(narrow(middle));
     assert.deepEqual(part.limits, [
       { start: 0.5, end: 1.5, joints: { leftLowerArm: middle } },
     ], "one limit from 0.5 to 1.5 s");
@@ -95,38 +100,46 @@ describe("limits narrow", () => {
         part.variations.length,
         part.modifiers?.length ?? 0,
       ], [0, 0, 0, 0, 0, 0, 0, 0], "the limit writes no motion or report entries");
-    assert.deepEqual(narrow(own).limits, [
+    assert.deepEqual(accepted(narrow(own)).limits, [
       { start: 0.5, end: 1.5, joints: { leftLowerArm: own } },
     ], "the full body range is accepted");
-    assert.deepEqual(narrow(own, "b", "b").limits, [{ start: 0.5, end: 0.5, joints: { leftLowerArm: own } }], "one instant is accepted");
+    assert.deepEqual(accepted(narrow(own, "b", "b")).limits, [{ start: 0.5, end: 0.5, joints: { leftLowerArm: own } }], "one instant is accepted");
 
     const base: IAutoMovieMotionHumanPreparedPart =
       AutoMovieMotionHumanBase.entered(context, { phases });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base,
         parts: [part],
-      });
+      }));
     assert.deepEqual(motion.limits, part.limits, "the prepared motion carries the same limit");
 
-    /** Capture only the command's typed refusal. */
-    function refused(task: () => unknown): AutoMovieMotionHumanRefusal | null {
-      return captureRefusal(AutoMovieMotionHumanRefusal, task);
+    function refused(result: ReturnType<typeof narrow>): IAutoMovieMotionError {
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.equal(result.errors.length, 1);
+      return result.errors[0]!;
     }
 
-    const wider: AutoMovieMotionHumanRefusal | null = refused(() =>
+    const wider: IAutoMovieMotionError = refused(
       narrow({ ...own, flexion: { minimum: 0, maximum: 150 + 1e-6 } }),
     );
-    const lower: AutoMovieMotionHumanRefusal | null = refused(() =>
+    const lower: IAutoMovieMotionError = refused(
       narrow({ ...own, flexion: { minimum: -1e-6, maximum: 150 } }),
     );
-    const empty: AutoMovieMotionHumanRefusal | null = refused(() =>
+    const empty: IAutoMovieMotionError = refused(
       narrow({ ...own, twist: { minimum: 10, maximum: -10 } }),
     );
-    const reversed: AutoMovieMotionHumanRefusal | null = refused(() =>
+    const reversed: IAutoMovieMotionError = refused(
       narrow(middle, "c", "b"),
     );
+    const both: ReturnType<typeof narrow> =
+      narrow({ ...own, twist: { minimum: 10, maximum: -10 } }, "c", "b");
+    assert.ok(!both.success);
+    assert.equal(both.value, null);
+    assert.deepEqual(both.errors.map((error: IAutoMovieMotionError): string => error.axis),
+      ["to", "joints.leftLowerArm.twist"]);
     assert.deepEqual([
         [wider?.kind, wider?.axis],
         [lower?.kind, lower?.axis],

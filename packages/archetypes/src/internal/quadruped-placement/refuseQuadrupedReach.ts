@@ -1,4 +1,6 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 
 /**
  * Turn a pose solver's geometric failure at one sample into the ride's typed
@@ -18,9 +20,13 @@ export function refuseQuadrupedReach(
   archetype: string,
   seconds: number,
   error: unknown,
-): AutoMovieArchetypeRefusal {
+): IAutoMovieArchetypeError {
+  if (isArchetypeError(error)) return {
+    ...error,
+    location: { filmTime: seconds, ...error.location },
+  };
   if (!(error instanceof RangeError)) throw error;
-  return new AutoMovieArchetypeRefusal({
+  return createArchetypeError({
     kind: "parameter",
     archetype,
     axis: "trajectory",
@@ -28,5 +34,6 @@ export function refuseQuadrupedReach(
     feasible: null,
     reason: `at ${seconds} s the limbs cannot reach the trajectory's footholds: ${error.message}`,
     fix: "Widen the bend, lower the speed there or move the foothold within reach.",
+    location: { filmTime: seconds },
   });
 }

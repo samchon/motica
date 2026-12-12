@@ -29,7 +29,6 @@ export interface IHumanRideHandsHands {
     grips: Grips,
     frame: IAutoMovieRigidTransform,
     taken: number,
-    heldAt?: number,
   ): IAutoMovieMotionHumanPosture;
 
   /**

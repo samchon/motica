@@ -14,10 +14,11 @@ export function joinQuadrupedEquipmentBearing(
   to: IAutoMovieVector3,
   color: string,
   clearance: number,
-): void {
+): boolean {
   if (
     AutoMovieEngineVector3.length(AutoMovieEngineVector3.subtract(to, from)) >
     0
   )
-    plan.rod(id, radius, from, to, color, clearance);
+    return plan.rod(id, radius, from, to, color, clearance);
+  return true;
 }

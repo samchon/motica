@@ -8,6 +8,7 @@ import type { HandToolDrawHandleContact } from "./HandToolDrawHandleContact";
 import type { IHandToolDrawHandleOptions } from "./IHandToolDrawHandleOptions";
 import { handleHandToolDraw } from "./handleHandToolDraw";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -17,7 +18,7 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 }
 
 function handle(length: number, radius: number, options?: IHandToolDrawHandleOptions) {
-  const { builder } = prepareHandToolDraw<"hammer", HandToolDrawHandleContact>("hammer", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareHandToolDraw<"hammer", HandToolDrawHandleContact>("hammer", {}, 1));
   handleHandToolDraw(builder, length, radius, options);
   return builder.build(0.5);
 }

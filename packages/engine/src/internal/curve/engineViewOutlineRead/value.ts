@@ -1,6 +1,8 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
-  IAutoMovieResult,
   IAutoMovieViewOutline,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { at as atViewParameter } from "../engineViewParameter/at";
@@ -11,12 +13,9 @@ import { valueAt } from "./valueAt";
 export function value(
   outline: IAutoMovieViewOutline.IOutline,
   station: number,
-): IAutoMovieResult<number> {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   if (!containsViewParameter(outline.parameter, station))
-    return {
-      success: false,
-      reason: `station ${station} overflows inside the source parameter domain`,
-    };
+    return refuseGeometry("measurement", `station ${station} overflows inside the source parameter domain`);
   const x: number = atViewParameter(outline.parameter, station);
   return { success: true, value: valueAt(outline, station, x) };
 }

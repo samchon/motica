@@ -39,12 +39,16 @@ export namespace IAutoMovieSolveSoftBodyCompliantSweep {
     /**
      * Positive integer lattice width; particles are indexed by row * columns +
      * column.
+     *
+     * @exclusiveMinimum 0
      */
     columns: number;
 
     /**
      * Positive integer lattice height; P = columns * rows must agree with every
      * buffer.
+     *
+     * @exclusiveMinimum 0
      */
     rows: number;
 
@@ -82,6 +86,8 @@ export namespace IAutoMovieSolveSoftBodyCompliantSweep {
     /**
      * Finite positive duration of this step in seconds; compliance is divided
      * by dt squared, with no local overflow/underflow check.
+     *
+     * @exclusiveMinimum 0
      */
     dt: number;
   }

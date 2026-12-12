@@ -7,6 +7,10 @@ export interface IAutoMovieMotionHumanFreedomChoiceFreedomWrapped {
   kind: "wrapped";
   /** Search increment in the coordinate's own units. */
   step: number;
-  /** Positive wrapping period in the coordinate's own units. */
+  /**
+   * Positive wrapping period in the coordinate's own units.
+   *
+   * @exclusiveMinimum 0
+   */
   period: number;
 }

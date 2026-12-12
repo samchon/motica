@@ -13,6 +13,7 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { everydayKneel } from "./everydayKneel";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("everydayKneel", () => {
   test("keeps the knee bearing window of a balanced half kneel and replays its rise", async () => {
@@ -26,7 +27,7 @@ describe("everydayKneel", () => {
     };
     const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKneel.IParams> =
       { ...motionActionContext(body, params), settled: true };
-    const motion: IAutoMovieMotionHumanPrepared = everydayKneel(context);
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayKneel(context));
     const evaluate: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     function read(t: number): IAutoMovieMotionHumanPosture {

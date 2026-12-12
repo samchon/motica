@@ -1,8 +1,8 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieJointCouplingCrankSlider,
   IAutoMovieJointCouplingRatio,
   IAutoMovieJointCouplingTable,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -14,7 +14,8 @@ import { mechanismPrepareAlong } from "../internal/motion-mechanism/mechanismPre
 import { mechanismPulley } from "../internal/motion-mechanism/mechanismPulley";
 import { mechanismRackPinion } from "../internal/motion-mechanism/mechanismRackPinion";
 import type { AutoMovieEngineMotionPath } from "./AutoMovieEngineMotionPath";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * Gears, racks, pulleys, belts, cranks and cams that tie a prop's joints
@@ -32,10 +33,18 @@ export namespace AutoMovieEngineMotionMechanism {
     /** The link whose joint drives. */
     leader: string;
 
-    /** The driver's teeth, at least 1. */
+    /**
+     * The driver's teeth, at least 1.
+     *
+     * @minimum 1
+     */
     driver: number;
 
-    /** The driven gear's teeth, at least 1. */
+    /**
+     * The driven gear's teeth, at least 1.
+     *
+     * @minimum 1
+     */
     driven: number;
 
     /** Whether one gear is an internal ring, turning them the same way. */
@@ -53,7 +62,11 @@ export namespace AutoMovieEngineMotionMechanism {
     /** Which of the two leads. */
     from: "pinion" | "rack";
 
-    /** The pinion's pitch radius, metres, positive. */
+    /**
+     * The pinion's pitch radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
     /** The follower's value at the leader's 0; 0 when absent. */
@@ -77,10 +90,18 @@ export namespace AutoMovieEngineMotionMechanism {
     /** The link whose joint drives. */
     leader: string;
 
-    /** The driver's radius, metres, positive. */
+    /**
+     * The driver's radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     driver: number;
 
-    /** The driven wheel's radius, metres, positive. */
+    /**
+     * The driven wheel's radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     driven: number;
 
     /** Whether the belt crosses, turning them opposite ways. */
@@ -92,7 +113,11 @@ export namespace AutoMovieEngineMotionMechanism {
     /** The link whose joint turns the crank. */
     leader: string;
 
-    /** The crank's throw, metres, positive. */
+    /**
+     * The crank's throw, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     crank: number;
 
     /** The rod's length, metres. */
@@ -134,10 +159,8 @@ export namespace AutoMovieEngineMotionMechanism {
    */
   export function gear(
     props: IGear,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return mechanismGear(props);
+  ): IAutoMovieResult<IAutoMovieJointCouplingRatio, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(mechanismGear(props));
   }
 
   /**
@@ -152,10 +175,8 @@ export namespace AutoMovieEngineMotionMechanism {
    */
   export function rackPinion(
     props: IRackPinion,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return mechanismRackPinion(props);
+  ): IAutoMovieResult<IAutoMovieJointCouplingRatio, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(mechanismRackPinion(props));
   }
 
   /**
@@ -170,10 +191,8 @@ export namespace AutoMovieEngineMotionMechanism {
    */
   export function pulley(
     props: IPulley,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return mechanismPulley(props);
+  ): IAutoMovieResult<IAutoMovieJointCouplingRatio, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(mechanismPulley(props));
   }
 
   /**
@@ -188,10 +207,8 @@ export namespace AutoMovieEngineMotionMechanism {
    */
   export function belt(
     props: IBelt,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return mechanismBelt(props);
+  ): IAutoMovieResult<IAutoMovieJointCouplingRatio, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(mechanismBelt(props));
   }
 
   /**
@@ -209,10 +226,8 @@ export namespace AutoMovieEngineMotionMechanism {
    */
   export function crankSlider(
     props: ICrankSlider,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingCrankSlider>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return mechanismCrankSlider(props);
+  ): IAutoMovieResult<IAutoMovieJointCouplingCrankSlider, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(mechanismCrankSlider(props));
   }
 
   /**

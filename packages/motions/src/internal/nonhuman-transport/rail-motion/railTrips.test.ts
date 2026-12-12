@@ -96,11 +96,11 @@ describe("train", () => {
   test("refuses a departure that leaves the tail off the open track", () => {
     const short = train({ path: LINE, run: { ...RUN, from: 3.99 }, cars: CARS });
     assert.ok(!short.success);
-    assert.equal(short.type, "head");
-    assert.equal(short.axis, "run.from");
+    assert.equal(short.errors[0]?.cause, "head");
+    assert.equal(short.errors[0]?.axis, "run.from");
     // The consist occupies its two lengths and the gap between them.
-    assert.ok(Math.abs((short.feasible?.minimum ?? 0) - 4) <= 1e-9);
-    assert.ok(Math.abs((short.feasible?.maximum ?? 0) - 12) <= 1e-9);
+    assert.ok(Math.abs((short.errors[0]?.feasible?.minimum ?? 0) - 4) <= 1e-9);
+    assert.ok(Math.abs((short.errors[0]?.feasible?.maximum ?? 0) - 12) <= 1e-9);
   });
 
   test("runs across a closed track's seam to the same point a lap on", () => {
@@ -159,7 +159,7 @@ describe("cableCar", () => {
   test("refuses a run past the anchor", () => {
     const overrun = cableCar({ entity: car("cabin"), path: cable, run: { ...RUN, from: 0, to: 5.01 } });
     assert.ok(!overrun.success);
-    assert.equal(overrun.axis, "run.to");
-    assert.ok(Math.abs((overrun.feasible?.maximum ?? 0) - 5) <= 1e-9);
+    assert.equal(overrun.errors[0]?.axis, "run.to");
+    assert.ok(Math.abs((overrun.errors[0]?.feasible?.maximum ?? 0) - 5) <= 1e-9);
   });
 });

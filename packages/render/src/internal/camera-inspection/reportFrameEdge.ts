@@ -1,4 +1,8 @@
-import type { IAutoMovieInspectionDiagnostics } from "@automovie/interface";
+import type {
+  IAutoMovieFrameEdgeError,
+  IAutoMovieInspectionDiagnostics,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import type { IRow } from "./IRow";
@@ -14,21 +18,23 @@ import type { IRow } from "./IRow";
 export function reportFrameEdge(
   findings: IAutoMovieInspectionDiagnostics.IFinding[],
   row: IRow,
-  result: AutoMovieRenderInspectionCamera.IFrameEdgeResult,
+  result: IAutoMovieResult<AutoMovieRenderInspectionCamera.IFrameEdgeInside | AutoMovieRenderInspectionCamera.IFrameEdgeCrossed, IAutoMovieFrameEdgeError, null>,
 ): IAutoMovieInspectionDiagnostics.ICoverage {
   if (!result.success)
     return {
       ...row,
       success: false,
       type: "unsupported",
-      reason: result.reason,
+      reason: result.errors[0]!.reason,
     };
+  const measured = result.value!;
   if (
-    result.type === "inside" ||
-    (result.surface.success && result.surface.type === "clear")
+    measured.type === "inside" ||
+    (measured.surface.success && measured.surface.value?.type === "clear")
   )
     return { ...row, success: true };
-  const { crossings, surface } = result;
+  const { crossings, surface } = measured;
+  const cut = surface.success && surface.value?.type === "cut" ? surface.value : undefined;
   const extents: number[] = crossings.flatMap(
     (crossing: AutoMovieRenderInspectionCamera.IFrameEdgeCrossing): number[] =>
       crossing.extent === undefined ? [] : [crossing.extent],
@@ -40,7 +46,7 @@ export function reportFrameEdge(
     )
     .join(" ");
   const confirmed: boolean =
-    surface.success && surface.type === "cut" && surface.opaque;
+    cut?.opaque ?? false;
   findings.push({
     check: row.check,
     key: row.key,
@@ -67,19 +73,19 @@ export function reportFrameEdge(
                   },
                 ],
         ),
-        ...(surface.success && surface.type === "cut"
+        ...(cut !== undefined
           ? [
               {
                 name: "frame-edge-triangles",
-                value: surface.triangles,
+                value: cut.triangles,
                 unit: "triangles",
               },
-              ...(surface.fraction === undefined
+              ...(cut.fraction === undefined
                 ? []
                 : [
                     {
                       name: "visible-fraction-by-projected-surface-area",
-                      value: surface.fraction,
+                    value: cut.fraction,
                       unit: "fraction",
                     },
                   ]),
@@ -88,12 +94,12 @@ export function reportFrameEdge(
       ],
     },
   });
-  return surface.success && surface.type === "cut"
+  return surface.success
     ? { ...row, success: true }
     : {
         ...row,
         success: false,
-        type: surface.type === "over-budget" ? "deferred" : "unsupported",
-        reason: surface.reason,
+        type: surface.errors[0]!.cause === "over-budget" ? "deferred" : "unsupported",
+        reason: surface.errors[0]!.reason,
       };
 }

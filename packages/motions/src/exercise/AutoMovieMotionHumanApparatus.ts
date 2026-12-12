@@ -6,7 +6,6 @@ import type {
   IAutoMovieMotionHumanBaseClimbHands,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanLieDown,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRopeTraverseRope,
 } from "@automovie/interface";
 
@@ -60,7 +59,11 @@ export namespace AutoMovieMotionHumanApparatus {
     /** The entry's angle from bottom, in degrees, between 0 and 180 exclusive. */
     amplitude: number;
 
-    /** Seconds displayed from the opening turning point, positive and finite. */
+    /**
+     * Seconds displayed from the opening turning point, positive and finite.
+     *
+     * @exclusiveMinimum 0
+     */
     seconds: number;
   }
 
@@ -135,14 +138,14 @@ export namespace AutoMovieMotionHumanApparatus {
    * @see https://members.loria.fr/kbouyarmane/RSJ_2010.pdf
    * @param context The occurrence, with the apparatus sites and hold clock.
    * @returns The prepared supported motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `approach` or `hold`
+   * @throws {Error} `parameter` on `approach` or `hold`
    *   at zero or below, `parameter` on a hold target on the performer, or
    *   `reach` on `stances` when the contacts cannot be reached together.
    * @mechanics delegated
    */
   export function hold(
     context: IAutoMovieMotionHumanActionContext<IHold>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof apparatusHold> {
     return apparatusHold(context);
   }
 
@@ -156,15 +159,12 @@ export namespace AutoMovieMotionHumanApparatus {
    *
    * @see https://github.com/RobotLocomotion/drake/blob/a09e1934c7efe9350ce61edb978375f6c9386862/examples/pendulum/pendulum_plant.cc#L48-L63
    * @param context The occurrence with its entered grips and displayed window.
-   * @returns The prepared swing on the hanging base.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an unsupported entry,
-   *   `reach` on `holds` for absent or nonstationary grips, or `parameter`
-   *   for an invalid duration, amplitude or opening angle.
+   * @returns The prepared swing or the findings for its entry, clock or grips.
    * @mechanics delegated
    */
   export function swing(
     context: IAutoMovieMotionHumanActionContext<ISwing>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof apparatusSwing> {
     return apparatusSwing(context);
   }
 
@@ -177,13 +177,13 @@ export namespace AutoMovieMotionHumanApparatus {
    *
    * @param context The occurrence, trampoline and authored bounce window.
    * @returns The prepared bounce and moving support.
-   * @throws {AutoMovieMotionHumanRefusal} For invalid spring parameters,
+   * @throws {Error} For invalid spring parameters,
    *   incompatible bed geometry, missing entry support, or a short window.
    * @mechanics delegated
    */
   export function trampolineBounce(
     context: IAutoMovieMotionHumanActionContext<ITrampolineBounce>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareAuthoredTrampolineBounce> {
     return prepareAuthoredTrampolineBounce(context);
   }
 
@@ -196,13 +196,13 @@ export namespace AutoMovieMotionHumanApparatus {
    *
    * @param context The occurrence, entered rope, landing and authored clock.
    * @returns The prepared swing, release and planted landing.
-   * @throws {AutoMovieMotionHumanRefusal} For incompatible entry grips or
+   * @throws {Error} For incompatible entry grips or
    *   landing, or an invalid release or settlement clock.
    * @mechanics delegated
    */
   export function ropeSwing(
     context: IAutoMovieMotionHumanActionContext<IRopeSwing>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof apparatusRopeSwing> {
     return apparatusRopeSwing(context);
   }
 
@@ -215,14 +215,14 @@ export namespace AutoMovieMotionHumanApparatus {
    *
    * @param context The hanging entry, named holds and authored clock.
    * @returns The prepared course with alternating grips, ending hanging.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible entry, a moving
+   * @throws {Error} For an incompatible entry, a moving
    *   hold, an unreachable transfer, or seconds shorter than the course.
    * @see https://github.com/samchon/automovie/issues/4394
    * @mechanics delegated
    */
   export function ropeTraverse(
     context: IAutoMovieMotionHumanActionContext<IRopeTraverse>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof apparatusRopeTraverse> {
     return apparatusRopeTraverse(context);
   }
 
@@ -249,7 +249,7 @@ export namespace AutoMovieMotionHumanApparatus {
    *
    * @param context The staged entry, fixed rope and requested travel.
    * @returns The prepared crawl and its contact windows, ending hanging.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible entry or hands
+   * @throws {Error} For an incompatible entry or hands
    *   already in use at a standing entry, a missing, moving or unsupported
    *   rope, a cut into the hanging continuation, travel outside the admitted
    *   span, or an unreachable support fit.
@@ -257,7 +257,7 @@ export namespace AutoMovieMotionHumanApparatus {
    */
   export function monkeyTraverse(
     context: IAutoMovieMotionHumanActionContext<IMonkeyTraverse>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof apparatusMonkeyTraverse> {
     return apparatusMonkeyTraverse(context);
   }
 }

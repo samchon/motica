@@ -2,6 +2,7 @@ import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeDrawSession } from "../core/AutoMovieArchetypeDrawSession";
 import type { IAutoMovieArchetypeBand } from "../core/IAutoMovieArchetypeBand";
 import { WALL_BANDS } from "../internal/mounted-fixtures/WALL_BANDS";
+import { WALL_MASONRY_MODULE } from "../internal/mounted-fixtures/WALL_MASONRY_MODULE";
 import { WALL_UNITS } from "../internal/mounted-fixtures/WALL_UNITS";
 import { createWallArchetype } from "../internal/mounted-fixtures/createWallArchetype";
 
@@ -16,15 +17,20 @@ export namespace AutoMovieArchetypeWall {
    * is the front edge of its top, a ledge a body climbs or hangs from; a low
    * wall's top is also a `seat` facing `+Z`.
    *
-   * @param params The kind and any dimension the author fixes.
+   * A wall with a `breach` and a `fractureEnergy` breaks there
+   * (`AutoMovieArchetype.broken`): it is laid in masonry courses, each block of
+   * the breach its own fragment set, and the rest of each course and the whole
+   * courses beside the breach stay as the remainder.
+   *
+   * @param params The kind, any dimension the author fixes, and an optional
+   *   breach with its fracture calibration.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The wall.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeWall.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWall.Affordance,
     AutoMovieArchetypeWall.Dimension
   > {
@@ -74,7 +80,49 @@ export namespace AutoMovieArchetypeWall {
 
     /** The model's id, unique in a scene; `wall` when absent. */
     id?: string;
+
+    /**
+     * Where a hit breaks the wall; no source fixes it, so a breaking wall
+     * names it. Requires `fractureEnergy`.
+     */
+    breach?: IBreach;
+
+    /**
+     * The scene's finite positive fracture calibration for the breach, joules.
+     * Requires `breach`.
+     */
+    fractureEnergy?: number;
   }
+
+  /**
+   * The breach: a rectangle on the wall's face, metres. Every masonry block
+   * whose centre lies inside it breaks off, so the hole's edges follow the
+   * courses' joints.
+   */
+  export interface IBreach {
+    /** Its centre along `+X` from the wall's centre. */
+    centre: number;
+
+    /** Its bottom above the floor. */
+    bottom: number;
+
+    /** Its width along `X`. */
+    width: number;
+
+    /** Its height. */
+    height: number;
+  }
+
+  /**
+   * The masonry module a breaking wall is coursed on: an ASTM C90 concrete
+   * block, nominally 16 in long and 8 in high, whose faces are 3/8 in short of
+   * the module for the mortar joint
+   * (https://en.wikipedia.org/wiki/Concrete_masonry_unit). Each block fills
+   * its module, joint included, so the wall stays solid; courses run in half
+   * bond.
+   */
+  export const MODULE: Readonly<{ length: number; height: number }> =
+    WALL_MASONRY_MODULE;
 
   /** The band of each free dimension, by kind. */
   export const BANDS: Readonly<

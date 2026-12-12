@@ -17,7 +17,7 @@ import { projectileFlight } from "./projectileFlight";
  * @param kind One of the round digital silhouettes.
  * @param model The selected reference model if any.
  * @returns The digital model and its authored contact frames.
- * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue profile
+ * @throws {IAutoMovieArchetypeError} For inputs the selected catalogue profile
  *   cannot use.
  */
 export function stageTokenSphere(

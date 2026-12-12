@@ -15,18 +15,30 @@ export interface IAutoMovieRecoveryImageFitPolicy {
   /**
    * Positive safe integer cap on supplied views. The fitter requires at least
    * three views.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxViews: number;
 
   /**
    * Positive safe integer cap on the sum of observed rows across all views,
    * before selecting the common physical domain.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxRows: number;
 
   /**
    * Positive safe integer cap on candidate longitudinal cubic spans. A
    * candidate with N spans needs at least N + 3 common stations.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxSpans: number;
 
@@ -34,6 +46,8 @@ export interface IAutoMovieRecoveryImageFitPolicy {
    * Positive finite limit on absolute silhouette edge residuals, evaluated in
    * each original view's pixels both per section and after fitting the
    * longitudinal profile.
+   *
+   * @exclusiveMinimum 0
    */
   maximumResidualPx: number;
 

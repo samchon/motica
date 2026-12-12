@@ -1,10 +1,9 @@
 import { nclose, throwsError } from "@automovie/config";
 import type {
-  IAutoMovieDeriveProductionSoundPlan,
   IAutoMovieDialogueVisemeTimeline,
-  IAutoMovieFilmTimeline,
   IAutoMovieLoudnessIntent,
   IAutoMovieLoudnessMeter,
+  IAutoMovieProductionSoundCue,
   IAutoMovieProductionSoundPlan,
   IAutoMovieProductionViseme,
   IAutoMovieRenderedProductionSound,
@@ -16,17 +15,17 @@ import { joinDialogueVisemes } from "../dialogue-visemes/joinDialogueVisemes";
 import { phonemesToVisemes } from "../dialogue-visemes/phonemesToVisemes";
 import { deriveInteriorAcousticResponse } from "../interior-acoustics/deriveInteriorAcousticResponse";
 import { createLoudnessMeter } from "../loudness-metering/createLoudnessMeter";
-import { deriveProductionSoundPlan } from "../sound-planning/deriveProductionSoundPlan";
 import { deriveSoundPropagation } from "../sound-propagation/deriveSoundPropagation";
 import { namedFacts } from "../test/archetypes/namedFacts";
 import { createInteriorAcousticTestInputs } from "../test/engine/audio/createInteriorAcousticTestInputs";
 import { createProductionSoundAssetTestInputs } from "../test/engine/audio/createProductionSoundAssetTestInputs";
 import { createSoundPropagationTestInputs } from "../test/engine/audio/createSoundPropagationTestInputs";
 import { test12ValuesClose } from "../test/engine/test12ValuesClose";
-import { renderProductionSound } from "./renderProductionSound";
+import { requireProductionSoundMix as renderProductionSound } from "../test/engine/audio/requireProductionSoundMix";
+import { renderProductionSound as soundOutcome } from "./renderProductionSound";
 
 describe("renderProductionSound", (): void => {
-  test("direct-path receipts and the actual native mix preserve emission, cross-cut arrival, exact legacy bytes and trim silence", (): void => {
+  test("direct-path receipts and the actual native mix preserve emission, cross-cut arrival, exact unpropagated bytes and trim silence", (): void => {
     const {
       profile,
       eventPlan,
@@ -68,7 +67,7 @@ describe("renderProductionSound", (): void => {
           gain: zero.distanceGain,
           high: zero.highFrequencyGain,
           boundary: zero.boundary,
-          legacyBytes: Buffer.from(
+          unpropagatedBytes: Buffer.from(
             renderProductionSound({ plan: eventPlan(zero) })
               .pcm.buffer,
           ).equals(
@@ -83,7 +82,7 @@ describe("renderProductionSound", (): void => {
           gain: 1,
           high: null,
           boundary: "inside-segment",
-          legacyBytes: true,
+          unpropagatedBytes: true,
         },
       ), "zero distance is exact and an explicit no-spectral choice stays null");
 
@@ -285,14 +284,13 @@ describe("renderProductionSound", (): void => {
       >[0],
       assets: Float32Array = source,
     ): boolean {
-      return throwsError(
-        (): IAutoMovieRenderedProductionSound =>
-          renderProductionSound({
-            plan: plan(cue),
-            assets: new Map([["public/bed.wav", assets]]),
-          }),
-        ['cue "bed"', "positive whole-frame span"],
-      );
+      const result = soundOutcome({
+        plan: plan(cue),
+        assets: new Map([["public/bed.wav", assets]]),
+      });
+      assert.equal(result.success, false);
+      const reason: string = result.errors[0]!.reason;
+      return reason.includes('cue "bed"') && reason.includes("positive whole-frame span");
     }
 
     assert.deepEqual(namedFacts([
@@ -615,15 +613,14 @@ describe("renderProductionSound", (): void => {
       ],
     };
 
+    const refused = soundOutcome({ plan: zeroCuePlan });
+    assert.equal(refused.success, false);
+    assert.match(refused.errors[0]!.reason, /cue "zero".*positive whole-frame span/u);
     assert.deepEqual({
         // A cue with no frames has no sample to mix and no source to read: the
         // builder refuses it when lowering the edit, and the mix refuses the
         // same contradiction rather than rendering it as silence.
-        zeroCueRefused: throwsError(
-          (): ReturnType<typeof renderProductionSound> =>
-            renderProductionSound({ plan: zeroCuePlan }),
-          ['cue "zero"', "positive whole-frame span"],
-        ),
+        zeroCueRefused: !refused.success,
       }, {
         zeroCueRefused: true,
       }, "an empty cue span is refused before mixing");
@@ -891,56 +888,6 @@ describe("renderProductionSound", (): void => {
         ) &&
         master.subarray(96_000 * 2).every((x: number): boolean => x === 0), "the line plays at unit rate, so at its own length and pitch, from its start tick");
 
-    // The timeline path.
-    function timeline(
-      captions: IAutoMovieFilmTimeline["tracks"]["captions"],
-    ): IAutoMovieFilmTimeline {
-      return {
-        version: 1,
-        builder: "test",
-        inputFingerprint: "test_engine_sound_dialogue_own_length",
-        sourceDigest: "test",
-        id: "film",
-        fps: 24,
-        totalFrames: 72,
-        segments: [],
-        omissions: [],
-        tracks: { audio: [], captions, effects: [] },
-      };
-    }
-    function derive(
-      captions: IAutoMovieFilmTimeline["tracks"]["captions"],
-    ): IAutoMovieProductionSoundPlan {
-      return deriveProductionSoundPlan({
-        timeline: timeline(captions),
-        contracts: new Map(),
-        compiled: new Map(),
-        speechSamples: new Map([["line", 96_000]]),
-      });
-    }
-    function caption(
-      id: string,
-      endFrame: number,
-    ): IAutoMovieFilmTimeline["tracks"]["captions"][number] {
-      return {
-        id,
-        text: id,
-        language: "en",
-        startFrame: 0,
-        endFrame,
-      };
-    }
-    const admitted: IAutoMovieProductionSoundPlan = derive([
-      caption("line", 54),
-      caption("title", 30),
-    ]);
-    assert.ok(throwsError(
-        () => derive([caption("line", 36)]),
-        ["frame 36", "frame 48"],
-      ) &&
-        admitted.dialogue[0]!.endFrame === 48 &&
-        admitted.dialogue[1]!.endFrame === 30, "captions end on or after the speech");
-
     // Ducking releases after the speech span, not after the caption.
     const music: Float32Array = new Float32Array(144_000).fill(0.05);
     const ducked: Float32Array = renderProductionSound({
@@ -1064,6 +1011,12 @@ describe("renderProductionSound", (): void => {
         { phonemes: "b", startSample: 100, endSample: 101 },
       ],
     });
+    const longerLine = soundOutcome({
+      plan: oneSampleDialoguePlan,
+      dialogue: new Map([["one-sample", Float32Array.from([0.25, 0.5])]]),
+    });
+    assert.equal(longerLine.success, false);
+    assert.match(longerLine.errors[0]!.reason, /has 2 samples/u);
 
     assert.deepEqual({
         missingDialogueSilent: nclose(
@@ -1083,14 +1036,7 @@ describe("renderProductionSound", (): void => {
             }),
           ['"one-sample"', "absolute gate"],
         ),
-        longerLineRefused: throwsError(
-          () =>
-            renderProductionSound({
-              plan: oneSampleDialoguePlan,
-              dialogue: new Map([["one-sample", Float32Array.from([0.25, 0.5])]]),
-            }),
-          "has 2 samples",
-        ),
+        longerLineRefused: !longerLine.success,
         latePhonemeRefused: throwsError(
           () =>
             joinDialogueVisemes({
@@ -1250,57 +1196,46 @@ describe("renderProductionSound", (): void => {
   });
 
   test("ducks the score during adopted dialogue placement", (): void => {
-    const audioCue: IAutoMovieFilmTimeline["tracks"]["audio"][number] = {
+    const bed: IAutoMovieProductionSoundCue = {
       id: "bed",
       asset: "music.wav",
-      sourceDurationFrames: 12,
-      sourceOffsetFrame: 0,
       startFrame: 0,
       durationFrames: 12,
+      sourceOffsetFrame: 0,
+      sourceDurationFrames: 12,
       gain: 1,
       fadeInFrames: 0,
       fadeOutFrames: 0,
       bus: "music",
+      seed: 1,
     };
-    const inputs: IAutoMovieDeriveProductionSoundPlan.IProps = {
-      timeline: {
-        version: 1,
-        builder: "sound-test",
-        inputFingerprint: "test",
-        sourceDigest: "test",
-        id: "test",
-        fps: 24,
-        totalFrames: 12,
-        segments: [],
-        omissions: [],
-        tracks: {
-          audio: [
-            audioCue,
-            { ...audioCue, id: "room", asset: "room.wav", bus: "ambience" },
-          ],
-          captions: [
-            { id: "a", text: "a", language: "en", startFrame: 2, endFrame: 4 },
-            { id: "b", text: "b", language: "en", startFrame: 3, endFrame: 5 },
-            { id: "c", text: "c", language: "en", startFrame: 9, endFrame: 10 },
-          ],
-          effects: [],
-        },
-      },
-      contracts: new Map(),
-      compiled: new Map(),
+    const dry: IAutoMovieProductionSoundPlan = {
+      version: 1,
+      inputFingerprint: "test",
+      fps: 24,
+      totalFrames: 12,
+      sampleRate: 48_000,
+      channels: 2,
+      events: [],
+      cues: [
+        bed,
+        { ...bed, id: "room", asset: "room.wav", bus: "ambience", seed: 2 },
+      ],
+      dialogue: [
+        { id: "a", text: "a", language: "en", startFrame: 2, endFrame: 4 },
+        { id: "b", text: "b", language: "en", startFrame: 3, endFrame: 5 },
+        { id: "c", text: "c", language: "en", startFrame: 9, endFrame: 10 },
+      ],
     };
     const policy: NonNullable<IAutoMovieProductionSoundPlan["scoreDucking"]> = {
       gain: 0.25,
       attackFrames: 1,
       releaseFrames: 2,
     };
-    const dry: IAutoMovieProductionSoundPlan =
-      deriveProductionSoundPlan(inputs);
-    const ducked: IAutoMovieProductionSoundPlan =
-      deriveProductionSoundPlan({
-        ...inputs,
-        scoreDucking: policy,
-      });
+    const ducked: IAutoMovieProductionSoundPlan = {
+      ...dry,
+      scoreDucking: policy,
+    };
     const assets: ReadonlyMap<string, Float32Array> = new Map([
       ["music.wav", new Float32Array(24_000).fill(0.25)],
       ["room.wav", new Float32Array(24_000).fill(0.125)],
@@ -1358,7 +1293,6 @@ describe("renderProductionSound", (): void => {
     ];
     assert.equal(
       (() =>
-        ducked.scoreDucking !== policy &&
         expected.every(
           ([sample, value]: readonly [number, number]): boolean =>
             nclose(actual[sample * 2]!, value, 1e-6) &&
@@ -1369,16 +1303,11 @@ describe("renderProductionSound", (): void => {
       "adopted dialogue attenuates music only, including the strongest overlapping ramp",
     );
 
-    const ntsc: IAutoMovieProductionSoundPlan =
-      deriveProductionSoundPlan({
-        ...inputs,
-        timeline: {
-          ...inputs.timeline,
-          fps: 30_000 / 1_001,
-          frameRate: { numerator: 30_000, denominator: 1_001 },
-        },
-        scoreDucking: policy,
-      });
+    const ntsc: IAutoMovieProductionSoundPlan = {
+      ...ducked,
+      fps: 30_000 / 1_001,
+      frameRate: { numerator: 30_000, denominator: 1_001 },
+    };
     const singleLine: ReadonlyMap<string, Float32Array> = new Map([["a", tone]]);
     // At 48 kHz the exact frame period is 1,601.6 samples. Rounding the
     // absolute anchors gives 1,602 to 3,203 and 6,406 to 9,610.
@@ -1437,14 +1366,6 @@ describe("renderProductionSound", (): void => {
               IAutoMovieProductionSoundPlan["scoreDucking"]
             >,
           ): boolean =>
-            throwsError(
-              (): IAutoMovieProductionSoundPlan =>
-                deriveProductionSoundPlan({
-                  ...inputs,
-                  scoreDucking,
-                }),
-              ["score ducking"],
-            ) &&
             throwsError(
               (): Float32Array => mix({ ...dry, scoreDucking }),
               ["score ducking"],

@@ -7,8 +7,8 @@ import type {
 } from "@automovie/interface";
 
 import { prepareTransverseCurve } from "./prepareTransverseCurve";
+import { requireMotionValue } from "../../../test/motions/requireMotionValue";
 
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
 
 /** Knots every half second. */
 const STEP: number = 0.5;
@@ -46,13 +46,22 @@ function read(curve: IAutoMovieMotionHumanPreparedCurve, segment: number, tau: n
   return { x: axis(0), y: axis(1), z: axis(2) };
 }
 
-function prepare(position: Native, velocity: Native, tangent: IAutoMovieVector3): IAutoMovieMotionHumanPreparedCurve {
-  return prepareTransverseCurve(intervals(position, velocity, () => [0, 2, 0]), ROOT, 1, ENTERED, tangent, world);
+function prepare(position: Native, velocity: Native, tangent: IAutoMovieVector3): ReturnType<typeof prepareTransverseCurve> {
+  return prepareTransverseCurve(intervals(position, velocity, (): readonly number[] => [0, 2, 0]), ROOT, 1, ENTERED, tangent, world, 3);
+}
+
+function refused(result: ReturnType<typeof prepareTransverseCurve>): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, "base");
+  assert.equal(result.errors[0]?.axis, "velocity");
+  assert.equal(result.errors[0]?.location?.filmTime, 3);
+  assert.deepEqual(result.errors[0]?.location?.point, ROOT);
 }
 
 test("carries a planar path's cubic intervals onto the world from the root", () => {
   // x = t, z = t^2 on the plane, which a level tangent keeps as it is.
-  const curve = prepareTransverseCurve(
+  const curve: IAutoMovieMotionHumanPreparedCurve = requireMotionValue(prepareTransverseCurve(
     intervals(
       (t) => [t, 0, t * t],
       (t) => [1, 0, 2 * t],
@@ -63,7 +72,8 @@ test("carries a planar path's cubic intervals onto the world from the root", () 
     ENTERED,
     { x: 0, y: 0, z: 1 },
     world,
-  );
+    3,
+  ));
   assert.deepEqual([curve.times, curve.width, curve.degree], [[0, 0.5, 1], 3, 3]);
   for (const [segment, t0] of [
     [0, 0],
@@ -84,18 +94,15 @@ test("turns the native normal and slope axes by the slope's tangent", () => {
   // its normal; the same path is planar under it and leaves a level plane.
   const position: Native = (t) => [t, t * t, 0];
   const velocity: Native = (t) => [1, 2 * t, 0];
-  const curve = prepare(position, velocity, { x: 0, y: 1, z: 0 });
+  const curve: IAutoMovieMotionHumanPreparedCurve = requireMotionValue(prepare(position, velocity, { x: 0, y: 1, z: 0 }));
   assert.ok(Math.abs(read(curve, 1, 0.25).z - 0.5625) < 1e-12);
-  assert.throws(
-    () => prepare(position, velocity, { x: 0, y: 0, z: 1 }),
-    (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === "velocity",
-  );
+  refused(prepare(position, velocity, { x: 0, y: 0, z: 1 }));
 });
 
 test("refuses an interval whose stated velocity disagrees with its path beyond the film's refinement", () => {
-  assert.throws(
-    () => prepare((t) => [t, t * t, 0], (t) => [1.01, 2 * t, 0], { x: 0, y: 1, z: 0 }),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal && error.axis === "velocity",
-  );
+  refused(prepare(
+    (t: number): readonly number[] => [t, t * t, 0],
+    (t: number): readonly number[] => [1.01, 2 * t, 0],
+    { x: 0, y: 1, z: 0 },
+  ));
 });

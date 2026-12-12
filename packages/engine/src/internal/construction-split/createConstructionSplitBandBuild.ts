@@ -1,14 +1,16 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieBlendCrossJet,
   IAutoMovieConstructionSplitBand,
   IAutoMovieConstructionSplitBandTrace,
   IAutoMovieConstructionSplitSeam,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineSolidRibbon } from "../../geometry/AutoMovieEngineSolidRibbon";
+import { solidRibbonFromJet } from "../solid-join/solidRibbonOf";
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import { stripConstructionSplitBand } from "./stripConstructionSplitBand";
 
@@ -16,7 +18,7 @@ import { stripConstructionSplitBand } from "./stripConstructionSplitBand";
 export function createConstructionSplitBandBuild(
   input: IAutoMovieConstructionSplitBand.IInput,
   trace?: IAutoMovieConstructionSplitBandTrace.Sink,
-): IAutoMovieResult<IAutoMovieConstructionSplitBand.IBand> {
+): IAutoMovieResult<IAutoMovieConstructionSplitBand.IBand, IAutoMovieGeometryError, null> {
   const n: number = input.count;
   const m: number = n / 2;
   const [alpha, beta]: [number, number] = input.arc;
@@ -24,10 +26,12 @@ export function createConstructionSplitBandBuild(
     { length: m + 1 },
     (_: unknown, k: number): number => alpha + ((beta - alpha) * k) / m,
   );
-  const ring: IAutoMovieSolidSurface.IJet[] = hostPhases.map(
-    (phi: number): IAutoMovieSolidSurface.IJet =>
-      input.host.surface.jet(input.host.station, phi),
-  );
+  const ring: IAutoMovieSolidSurface.IJet[] = [];
+  for (const phase of hostPhases) {
+    const sampled = input.host.surface.jet(input.host.station, phase);
+    if (!sampled.success) return sampled;
+    ring.push(sampled.value);
+  }
   const start: AutoMovieVector3Tuple = ring[0]!.p;
   const finish: AutoMovieVector3Tuple = ring[m]!.p;
   // A curved seam: chord column k stands at the share `(k - m) / m` of the
@@ -106,13 +110,9 @@ export function createConstructionSplitBandBuild(
             ),
           );
   if (lateral === null)
-    return {
-      success: false,
-      reason:
-        seam === undefined
+    return refuseGeometry("construction", seam === undefined
           ? "the chord gives no direction square to it in the end plane toward the arc"
-          : "the seam plane holds the direction toward the band's arc",
-    };
+          : "the seam plane holds the direction toward the band's arc");
   // Bound after the refusal, so the hoisted reader below sees a present
   // ruling.
   const ruling: AutoMovieVector3Tuple = lateral;
@@ -130,7 +130,7 @@ export function createConstructionSplitBandBuild(
   function near(
     k: number,
     L: number,
-  ): IAutoMovieResult<IAutoMovieBlendCrossJet> {
+  ): IAutoMovieResult<IAutoMovieBlendCrossJet, IAutoMovieGeometryError, null> {
     if (k > m) {
       const reading: IAutoMovieConstructionSplitSeam.IPoint | null =
         seamAt[k] ?? null;
@@ -171,14 +171,9 @@ export function createConstructionSplitBandBuild(
     }
     const hostSpeed: number = AutoMovieEngineSolidVector.norm(ring[k]!.u);
     if (hostSpeed <= 0)
-      return {
-        success: false,
-        reason: `column ${k}: the host's station speed vanishes at its end`,
-      };
-    const own: IAutoMovieBlendCrossJet = AutoMovieEngineSolidRibbon.of(
-      input.host.surface,
-      input.host.station,
-      hostPhases[k]!,
+      return refuseGeometry("construction", `column ${k}: the host's station speed vanishes at its end`);
+    const own: IAutoMovieBlendCrossJet = solidRibbonFromJet(
+      ring[k]!,
       input.host.into,
       0,
       L / hostSpeed,
@@ -196,10 +191,7 @@ export function createConstructionSplitBandBuild(
       AutoMovieEngineSolidVector.cross(ring[k]!.u, ring[k]!.v),
     );
     if (ahead === null || normal === null)
-      return {
-        success: false,
-        reason: `column ${k}: the host's tangent plane is degenerate`,
-      };
+      return refuseGeometry("construction", `column ${k}: the host's tangent plane is degenerate`);
     const side: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
       AutoMovieEngineSolidVector.sub(
         AutoMovieEngineSolidVector.sub(
@@ -216,10 +208,7 @@ export function createConstructionSplitBandBuild(
       ),
     );
     if (side === null)
-      return {
-        success: false,
-        reason: `column ${k}: the seam's ruling has no direction in the host's tangent plane square to its ribbon`,
-      };
+      return refuseGeometry("construction", `column ${k}: the seam's ruling has no direction in the host's tangent plane square to its ribbon`);
     const angle: number = (Math.PI / 4) * w;
     const V = AutoMovieEngineSolidVector;
     const first: AutoMovieVector3Tuple = V.scale(
@@ -251,11 +240,8 @@ export function createConstructionSplitBandBuild(
     ),
   );
   if (outward === null)
-    return {
-      success: false,
-      reason: "the host's tangent plane at the arc's start is degenerate",
-    };
-  const made: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip> =
+    return refuseGeometry("construction", "the host's tangent plane at the arc's start is degenerate");
+  const made: IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip, IAutoMovieGeometryError, null> =
     stripConstructionSplitBand(
       input.name,
       loop,

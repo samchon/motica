@@ -11,6 +11,12 @@ export interface IAutoMovieAssertCaptureClockHost {
   durationSeconds: number;
   /** Advertised output frames per second, exactly matching the commission. */
   fps: number;
-  /** Full output frame count, a safe integer equal to durationSeconds times fps. */
+  /**
+   * Full output frame count, a safe integer equal to durationSeconds times fps.
+   *
+   * @type int64
+   * @minimum -9007199254740991
+   * @maximum 9007199254740991
+   */
   frameCount: number;
 }

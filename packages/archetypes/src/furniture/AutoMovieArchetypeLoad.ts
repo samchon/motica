@@ -21,14 +21,12 @@ export namespace AutoMovieArchetypeLoad {
    *   contents in kilograms. The ID defaults to `load`.
    * @param seed Numeric seed for omitted dimensions. Omit it for band
    *   midpoints.
-   * @returns The load's geometry, local contacts and total modeled mass.
-   * @throws {AutoMovieArchetypeRefusal} If a kind, fixed dimension or contents
-   *   mass is inadmissible.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeLoad.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLoad.Affordance,
     AutoMovieArchetypeLoad.Dimension
   > {

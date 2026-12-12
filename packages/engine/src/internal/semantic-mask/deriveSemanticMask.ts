@@ -1,7 +1,9 @@
-import {
+import type {
+  IAutoMovieRenderSubject,
+  IAutoMovieResult,
   IAutoMovieSemanticMask,
   IAutoMovieSemanticMaskEntry,
-  type IAutoMovieRenderSubject,
+  IAutoMovieSemanticMaskError,
 } from "@automovie/interface";
 
 import type { IClaim } from "./IClaim";
@@ -9,14 +11,14 @@ import type { IDeriveSemanticMaskSlots } from "./IDeriveSemanticMaskSlots";
 import { SEMANTIC_MASK_PROTOCOL } from "./SEMANTIC_MASK_PROTOCOL";
 import { SEMANTIC_MASK_VERSION } from "./SEMANTIC_MASK_VERSION";
 import { allocate } from "./allocate";
-import { assertSemanticMaskCapacity } from "./assertSemanticMaskCapacity";
+import { admitSemanticMaskCapacity } from "./admitSemanticMaskCapacity";
 import { collectClaims } from "./collectClaims";
 import { collectSlotClaims } from "./collectSlotClaims";
 import { digestSemanticMask } from "./digestSemanticMask";
 
 export function deriveSemanticMask(
   subject: IAutoMovieRenderSubject,
-): IAutoMovieSemanticMask {
+): IAutoMovieResult<IAutoMovieSemanticMask, IAutoMovieSemanticMaskError, null> {
   const claims: IClaim[] = collectClaims(subject);
   // Two claimants of one semantic id would take two colours under one name, and
   // every reverse lookup of that name would answer with whichever entry the
@@ -25,12 +27,27 @@ export function deriveSemanticMask(
   const claimed: Set<string> = new Set<string>();
   for (const claim of claims) {
     if (claimed.has(claim.id))
-      throw new Error(
-        `semantic mask has two claimants of "${claim.id}"; one drawable must not share a semantic id with another`,
-      );
+      return {
+        success: false,
+        value: null,
+        errors: [
+          {
+            domain: "semantic-mask",
+            kind: "duplicate-identity",
+            severity: "error",
+            path: "$input",
+            value: claim.id,
+            semanticId: claim.id,
+            expected: "One semantic claim per stable identity.",
+            reason: `The semantic mask has two claimants of "${claim.id}".`,
+            fix: "Give each claimant a distinct authored identity.",
+          },
+        ],
+      };
     claimed.add(claim.id);
   }
-  assertSemanticMaskCapacity(claims.length);
+  const capacity = admitSemanticMaskCapacity(claims.length);
+  if (!capacity.success) return capacity;
   const slots: IDeriveSemanticMaskSlots = collectSlotClaims(
     subject,
     claims.length,
@@ -46,5 +63,5 @@ export function deriveSemanticMask(
     entries,
     unaddressed: slots.unaddressed,
   };
-  return { ...payload, digest: digestSemanticMask(payload) };
+  return { success: true, value: { ...payload, digest: digestSemanticMask(payload) } };
 }

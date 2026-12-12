@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { check } from "./check";
 
 describe("check", () => {
@@ -29,6 +30,6 @@ describe("check", () => {
       ],
       pole,
     };
-    assert.throws(() => check(chain, pole), /The retained original top cap of column is malformed\./);
+    assert.match(readGeometryRefusal(check(chain, pole)), /The retained original top cap of column is malformed\./);
   });
 });

@@ -6,7 +6,12 @@ import type {
 
 /** One working point entry before canonical ordering and output-row assembly. */
 export interface IAutoMovieRecoveryObservationEntry {
-  /** Canonical phase in [0, 1), before final increasing-order assembly. */
+  /**
+   * Canonical phase in [0, 1), before final increasing-order assembly.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
+   */
   phase: number;
 
   /** Physical position in millimetres. */

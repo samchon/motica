@@ -12,13 +12,13 @@ export namespace AutoMovieArchetypePlatformBed {
    *   its bands. The ID defaults to `bed`.
    * @param seed Numeric seed for omitted values. Without it the mattress top is
    *   0.51 metres high.
-   * @returns The bed with a mattress `surface` and two long-edge seats.
-   * @throws {AutoMovieArchetypeRefusal} If a setting is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypePlatformBed.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePlatformBed.Affordance,
     AutoMovieArchetypePlatformBed.Dimension
   > {

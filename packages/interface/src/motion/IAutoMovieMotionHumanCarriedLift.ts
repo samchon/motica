@@ -15,10 +15,16 @@ export namespace IAutoMovieMotionHumanCarriedLift {
     /**
      * Seconds the lift into the carry takes, at the start, at least 0; none
      * when absent.
+     *
+     * @minimum 0
      */
     lift?: number;
 
-    /** Seconds the set-down takes, at the end, at least 0; none when absent. */
+    /**
+     * Seconds the set-down takes, at the end, at least 0; none when absent.
+     *
+     * @minimum 0
+     */
     setDown?: number;
 
     /**

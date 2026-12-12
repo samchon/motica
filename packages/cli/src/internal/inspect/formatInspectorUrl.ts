@@ -1,6 +1,6 @@
 import type { AutoMovieCliInspectTypes } from "../../inspect/AutoMovieCliInspectTypes";
 
-/** Encode Inspector request pairs in their existing order. */
+/** Encode inspector request pairs in their existing order. */
 export function formatInspectorUrl(
   base: string,
   values: readonly AutoMovieCliInspectTypes.QueryPair[],

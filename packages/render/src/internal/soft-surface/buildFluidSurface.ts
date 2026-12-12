@@ -18,9 +18,7 @@ import { prepareFluidSurfaceIndex } from "./prepareFluidSurfaceIndex";
  * compatible owned buffers when available. A supplied shader can read
  * `aFlow` and `flowing`.
  *
- * Structural passes swap this ordinary mesh's material. Its bounding sphere
- * uses the supplied wet bounds; copied Float32 positions do not establish
- * pixel equality with the numerical depth field.
+ * Framing and culling use the supplied wet bounds at each update.
  */
 export function buildFluidSurface(
   props: IBuildFluidSurfaceObjectProps,
@@ -29,6 +27,10 @@ export function buildFluidSurface(
     THREE.NormalBufferAttributes,
     THREE.BufferGeometryEventMap
   > = new THREE.BufferGeometry();
+  const box: THREE.Box3 = new THREE.Box3();
+  const sphere: THREE.Sphere = new THREE.Sphere();
+  geometry.boundingBox = box;
+  geometry.boundingSphere = sphere;
   const owned: boolean = props.material === undefined;
   const material: THREE.Material<THREE.MaterialEventMap> =
     props.material ??
@@ -70,26 +72,17 @@ export function buildFluidSurface(
     uploadUv(surface.mesh.uvs);
     uploadFlow(surface.flow);
     uploadIndex(surface.mesh.indices);
-    // Supplied wet bounds exclude dry lattice vertices from the culling sphere.
+    // Keep both Three bounds current when the owned buffers are reused.
     const bounds: IAutoMovieFluidSurfaceBounds | null = surface.bounds;
     if (bounds === null) {
-      geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 0);
+      box.makeEmpty();
+      sphere.center.set(0, 0, 0);
+      sphere.radius = 0;
       mesh.visible = false;
     } else {
-      const min: THREE.Vector3 = new THREE.Vector3(
-        bounds.min.x,
-        bounds.min.y,
-        bounds.min.z,
-      );
-      const max: THREE.Vector3 = new THREE.Vector3(
-        bounds.max.x,
-        bounds.max.y,
-        bounds.max.z,
-      );
-      geometry.boundingSphere = new THREE.Sphere(
-        min.clone().add(max).multiplyScalar(0.5),
-        min.distanceTo(max) / 2,
-      );
+      box.min.set(bounds.min.x, bounds.min.y, bounds.min.z);
+      box.max.set(bounds.max.x, bounds.max.y, bounds.max.z);
+      box.getBoundingSphere(sphere);
       mesh.visible = true;
     }
     mesh.userData.domain = surface.domain;

@@ -1,15 +1,14 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
 
-export function velocityRefusal(value: IAutoMovieVector3, reason: string): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+/** Locate the rejected velocity at the slip observation. */
+export function velocityRefusal(value: IAutoMovieVector3, reason: string, filmTime: number, point?: IAutoMovieVector3): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return refuseHumanMotion({
     kind: "base",
     axis: "velocity",
     value,
     reason,
     fix: "give both soles the body's tangential velocity on the same plane within the film's refinement",
-  });
+  }, filmTime, point);
 }

@@ -33,10 +33,7 @@ export namespace AutoMovieEnginePhysicalSpanPose {
    */
   export function preparePose(
     body: IAutoMoviePhysicalSimulationInput.IBody,
-  ): (
-    goals: Readonly<Record<string, IAutoMovieSamplePhysicalTarget.IResult>>,
-    sample: AutoMovieEnginePhysicalBalanceTypes.IPrepareDisturbanceSpanSample,
-  ) => Record<string, IAutoMovieSamplePhysicalTarget.IResult> {
+  ): ReturnType<typeof preparePhysicalSpanPose> {
     return preparePhysicalSpanPose(body);
   }
 

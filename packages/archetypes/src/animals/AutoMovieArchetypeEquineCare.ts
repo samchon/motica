@@ -25,11 +25,11 @@ export namespace AutoMovieArchetypeEquineCare {
     /** The care points at rest, model space. */
     affordances: readonly IAutoMovieAffordance[];
 
-    /** A care point's world frame in a posed sample. */
+    /** A care point's world frame in a posed sample, or the unknown point. */
     frame(
       sample: AutoMovieArchetypeRide.IPose<string, string>,
       id: string,
-    ): IAutoMovieTransform;
+    ): AutoMovieArchetype.IAdmission<IAutoMovieTransform>;
   }
 
   /**

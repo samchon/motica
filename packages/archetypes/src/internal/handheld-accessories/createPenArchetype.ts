@@ -13,20 +13,17 @@ export function createPenArchetype(
     "id" | "length" | "thickness" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePen.Affordance,
   AutoMovieArchetypePen.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareStationeryDraw<AutoMovieArchetypePen.Affordance>
-  > = prepareStationeryDraw<AutoMovieArchetypePen.Affordance>(
+  const admitted = prepareStationeryDraw<AutoMovieArchetypePen.Affordance>(
     "pen",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const thick: number = d.thickness!;
 
@@ -60,5 +57,5 @@ export function createPenArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

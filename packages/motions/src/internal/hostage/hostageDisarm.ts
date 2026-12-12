@@ -1,10 +1,10 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDisarm,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -20,7 +20,7 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
  */
 export function hostageDisarm(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDisarm.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { partner, prop, kind, armed, hand, lever } = context.params;
   const side: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
     context,
@@ -39,18 +39,19 @@ export function hostageDisarm(
           entity: partner,
           site: armed === "left" ? "forearmLeft" : "forearmRight",
         };
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | "gripped" | "taken" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const distance: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> =
+    AutoMovieMotionHumanFrame.prepareDistance(context, {
+      from: { type: "link", link: `${side}Hand` },
+      to: wrist,
+    })(0);
+  if (!distance.success) return distance;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "gripped" | "taken">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "approach",
         length: {
           type: "transport",
-          reach: AutoMovieMotionHumanFrame.prepareDistance(context, {
-            from: { type: "link", link: `${side}Hand` },
-            to: wrist,
-          })(0),
+          reach: distance.value,
         },
         event: false,
       },
@@ -58,7 +59,9 @@ export function hostageDisarm(
       { name: "taken", length: 0.4 },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return withContactWarnings(clock, distance);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "gripped" | "taken" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // Once the weapon is taken, the defender may leave for anything.
     interrupts: {
       any: [
@@ -66,7 +69,7 @@ export function hostageDisarm(
       ],
     },
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base: { ...clock, value: AutoMovieMotionHumanBase.entered(context, { phases }) },
     parts: [
       AutoMovieMotionHumanGrip.on(context, {
         phases,
@@ -92,5 +95,5 @@ export function hostageDisarm(
       }),
     ],
     decisive: "taken",
-  });
+  }), distance, clock);
 }

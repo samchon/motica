@@ -59,11 +59,13 @@ describe("shot lighting resolution", () => {
       [1, 4, 5],
       [0, 2, 8],
     ] as const) {
-      const [unchanged, adjusted] = resolveShotLighting({
+      const result = resolveShotLighting({
         lights: [sun, key],
         clips: [clip],
         seconds,
       });
+      assert.ok(result.success);
+      const [unchanged, adjusted] = result.value;
       assert.equal(unchanged, sun);
       assert.ok(adjusted?.type === "point");
       assert.equal(adjusted.id, key.id);
@@ -120,9 +122,38 @@ describe("shot lighting resolution", () => {
         ],
       };
 
-      assert.throws(
-        () => resolveShotLighting({ lights: [sun], clips: [clip], seconds: 0 }),
-        message,
-      );
+      const result = resolveShotLighting({ lights: [sun], clips: [clip], seconds: 0 });
+      assert.ok(!result.success);
+      assert.equal(result.value[0], sun);
+      assert.equal(result.errors.length, 1);
+      assert.equal(result.errors[0]!.path, "$shot.lightMotions[0].tracks[0].channel");
+      assert.deepEqual(result.errors[0]!.value, channel);
+      assert.match(result.errors[0]!.reason, message);
     });
+
+  test("retains an independent sampled write from a clip with a refused channel", () => {
+    const valid = pointer("/lights/sun/intensity");
+    const missing = pointer("/lights/missing/intensity");
+    const result = resolveShotLighting({
+      lights: [sun],
+      seconds: 0,
+      clips: [{
+        id: "mixed",
+        name: null,
+        duration: 1,
+        loop: "none",
+        tracks: [
+          { channel: missing, times: [0], values: [7], interpolation: "step" },
+          { channel: valid, times: [0], values: [6], interpolation: "step" },
+        ],
+      }],
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value[0]!.intensity, 6);
+    assert.equal(sun.intensity, 2);
+    assert.deepEqual(
+      result.errors.map(({ path, value, location }) => [path, value, location]),
+      [["$shot.lightMotions[0].tracks[0].channel", missing, { subject: "missing" }]],
+    );
+  });
 });

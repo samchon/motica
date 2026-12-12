@@ -56,6 +56,9 @@ export namespace IAutoMovieMotionHumanTouchSite {
      * On a prop's contact that has a length (a handle, a bar, a ledge): how far
      * along it from its middle, as a share of that length in [-0.5, 0.5],
      * toward the contact's own `+X`.
+     *
+     * @minimum -0.5
+     * @maximum 0.5
      */
     along: number;
   }

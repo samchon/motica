@@ -7,6 +7,7 @@ import type {
   IAutoMovieHumanHeadLayout,
   IAutoMovieViewOutline,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /** The back profile's owners for a person. */
 export function humanHeadVaultBackProfile(
@@ -22,16 +23,16 @@ export function humanHeadVaultBackProfile(
     const sourceResult: IAutoMovieViewOutline.IResult =
       AutoMovieEngineViewOutline.create(neck.centre);
     if (!sourceResult.success)
-      throw new Error(`Neck posterior origin: ${sourceResult.detail}`);
+      throw new Error(`Neck posterior origin: ${humanResultReason(sourceResult)}`);
     const source: IAutoMovieViewOutline.IOutline = sourceResult.value;
     const valueResult = AutoMovieEngineViewOutlineRead.value(
       source,
       neck.band[1],
     );
     if (!valueResult.success)
-      throw new Error(`Neck posterior origin: ${valueResult.reason}`);
+      throw new Error(`Neck posterior origin: ${humanResultReason(valueResult)}`);
     const value = valueResult.value;
-    ring = { y: neck.band[1], x: value - neck.extents[2], slope: neck.slope };
+    ring = { y: neck.band[1], x: value - neck.extents.back, slope: neck.slope };
   }
   return {
     centre: plan.centre,

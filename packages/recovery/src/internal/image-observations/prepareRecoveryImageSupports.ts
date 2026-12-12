@@ -1,16 +1,26 @@
 import type {
-  IAutoMovieRecoveryImageChartAssert,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImageObservation,
   IAutoMovieRecoveryImageSupportsPreparation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { assertRecoveryImageChart } from "./assertRecoveryImageChart";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
+import { prepareRecoveryImageChart } from "./prepareRecoveryImageChart";
 
 /** Prepare a common row domain for admitted calibrated silhouette supports. */
 export function prepareRecoveryImageSupports(
   observation: IAutoMovieRecoveryImageObservation,
   limits: IAutoMovieRecoveryImageSupportsPreparation.ILimits,
-): IAutoMovieRecoveryImageSupportsPreparation.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryImageSupportsPreparation.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "Supplied calibrated silhouettes with a common physical row interval inside the declared work budgets.",
+      reason,
+      "Correct the named view or use observations with overlapping calibrated supports.",
+    );
+  }
   if (
     !observation.objectId.trim() ||
     !observation.frame.trim() ||
@@ -19,7 +29,8 @@ export function prepareRecoveryImageSupports(
     observation.views.length < 3 ||
     observation.views.length > limits.maxViews
   )
-    throw new Error(
+    return refuse(
+      "$input", { objectId: observation.objectId, frame: observation.frame, viewCount: observation.views.length, limits },
       "invalid-image-support: named observation, three to maxViews views and positive budgets required",
     );
   const names: Set<string> = new Set();
@@ -42,31 +53,35 @@ export function prepareRecoveryImageSupports(
       view.quantizationMm !== view.camera.pixelPitchMm / 2 ||
       view.rows.length < 4
     )
-      throw new Error(
+      return refuse(
+        `$input.views[${index}]`, view,
         `invalid-observation: supplied camera and dense support rows required at ${index}`,
       );
     rowCount += view.rows.length;
     if (rowCount > limits.maxRows)
-      throw new Error("budget-exhausted: observed rows exceed maxRows");
+      return refuse("$input.limits.maxRows", { rowCount, limit: limits.maxRows }, "budget-exhausted: observed rows exceed maxRows");
     names.add(view.id);
-    const chart: IAutoMovieRecoveryImageChartAssert.IResult =
-      assertRecoveryImageChart(view);
+    const chart: ReturnType<typeof prepareRecoveryImageChart> = prepareRecoveryImageChart(view, `$input.views[${index}]`);
+    if (!chart.success) return chart;
     for (let row: number = 0; row < view.rows.length; row++) {
       const current: (typeof view.rows)[number] = view.rows[row];
       if (
         current.lowerMm >= current.upperMm ||
         (row > 0 && view.rows[row - 1].yMm >= current.yMm)
       )
-        throw new Error(
+        return refuse(
+          `$input.views[${index}].rows[${row}]`, current,
           "invalid-observation: ordered, positive-width support rows required",
         );
-      chart.assertRow(current, row > 0 ? view.rows[row - 1] : undefined);
+      const refused: ReturnType<typeof chart.value.checkRow> = chart.value.checkRow(current, row > 0 ? view.rows[row - 1] : undefined, row);
+      if (refused !== null) return refused;
     }
     lower = Math.max(lower, view.rows[0].yMm);
     upper = Math.min(upper, view.rows.at(-1)!.yMm);
   }
   if (lower >= upper)
-    throw new Error(
+    return refuse(
+      "$input.views", { lowerMm: lower, upperMm: upper },
       "missing-common-support: views have no shared physical station interval",
     );
   const directions: IPrepareRecoveryImageSupportsDirection[] =
@@ -92,7 +107,8 @@ export function prepareRecoveryImageSupports(
     ),
   ].sort((a: number, b: number): number => a - b);
   if (stations.length < 4)
-    throw new Error(
+    return refuse(
+      "$input.views", { lowerMm: lower, upperMm: upper, stations: stations.length },
       "insufficient-common-support: four common-domain stations required",
     );
   const supports: IPrepareRecoveryImageSupportsSupportItem[][] =
@@ -121,7 +137,7 @@ export function prepareRecoveryImageSupports(
         );
       },
     );
-  return { lower, upper, directions, stations, supports };
+  return { success: true, value: { lower, upper, directions, stations, supports } };
 }
 
 interface IPrepareRecoveryImageSupportsDirection {

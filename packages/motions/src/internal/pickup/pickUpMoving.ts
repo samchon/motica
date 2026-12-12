@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionLaw,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPickUpMoving,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { pickUpIntercept } from "./pickUpIntercept";
 import { planMovingPickUpGrasp } from "./planMovingPickUpGrasp";
 
@@ -15,7 +15,8 @@ import { planMovingPickUpGrasp } from "./planMovingPickUpGrasp";
  * lifts with the ordinary pickup's stance, grip and cancellation rules.
  * Register this law in the performance's `laws` and the typed authoring chain.
  */
-export const pickUpMoving: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanPickUpMoving> =
+export const pickUpMoving: Omit<IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanPickUpMoving>, "plan"> &
+  Record<"plan", typeof planPickUpMoving> =
   {
     name: "pickUpMoving",
     family: "pickUp",
@@ -31,7 +32,9 @@ export const pickUpMoving: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanP
  */
 function planPickUpMoving(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPickUpMoving>,
-): IAutoMovieMotionHumanActionPlan {
-  const { closeAt } = context.params;
-  return planMovingPickUpGrasp(context, pickUpIntercept(context, closeAt));
+): ReturnType<typeof planMovingPickUpGrasp> {
+  const intercepted: ReturnType<typeof pickUpIntercept> =
+    pickUpIntercept(context, context.params.closeAt);
+  if (!intercepted.success) return intercepted;
+  return withContactWarnings(planMovingPickUpGrasp(context, intercepted.value), intercepted);
 }

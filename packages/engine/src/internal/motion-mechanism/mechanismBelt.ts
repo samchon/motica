@@ -1,10 +1,10 @@
 import type {
   IAutoMovieJointCouplingRatio,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionMechanism } from "../../motion/AutoMovieEngineMotionMechanism";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -13,8 +13,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function mechanismBelt(
   props: AutoMovieEngineMotionMechanism.IBelt,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieJointCouplingRatio, never>
+  | IKernelRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
   // A belt moves both rims at one speed, ω1 r1 = ω2 r2: the gear relation
   // of JoltPhysics 7f019b7, Jolt/Physics/Constraints/GearConstraint.h, with
   // radii for teeth. An open belt turns both wheels the same way, a crossed

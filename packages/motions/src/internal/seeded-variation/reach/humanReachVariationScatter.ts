@@ -1,9 +1,10 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorGoal,
-  IAutoMovieMotionHumanVariation,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -29,13 +30,14 @@ export function humanReachVariationScatter(
     to: IAutoMovieVector3;
     channel: string;
   },
-): IHumanReachVariationScattered {
+): IAutoMovieResult<IHumanReachVariationScattered, IAutoMovieMotionError, null> {
   const move: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     props.to,
     props.from,
   );
   const distance: number = AutoMovieEngineVector3.length(move);
-  if (distance < HUMAN_REACH_VARIATION_LEAST) return HUMAN_REACH_VARIATION_NONE;
+  if (distance < HUMAN_REACH_VARIATION_LEAST)
+    return { success: true, value: HUMAN_REACH_VARIATION_NONE };
   const direction: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     move,
     1 / distance,
@@ -44,23 +46,29 @@ export function humanReachVariationScatter(
     props.rotation,
     direction,
   );
-  if (room === undefined) return HUMAN_REACH_VARIATION_NONE;
-  const accurate: IAutoMovieMotionHumanVariation.IAccurate =
+  if (room === undefined) return { success: true, value: HUMAN_REACH_VARIATION_NONE };
+  const accurate: ReturnType<typeof AutoMovieMotionHumanVariation.accuracy> =
     AutoMovieMotionHumanVariation.accuracy(context, {
       distance,
       target: room,
     });
+  if (!accurate.success) return accurate;
   // One truncated component along the move, its spread shrunk until it
   // fits half the tolerance's width, so no draw piles up at the bound.
-  const drawn: IAutoMovieMotionHumanVariation.IOffsetted =
+  const drawn: ReturnType<typeof AutoMovieMotionHumanVariation.offset> =
     AutoMovieMotionHumanVariation.offset(context, {
       key: `${humanReachVariationKey(props.goal)}.scatter/${props.channel}`,
-      deviation: accurate.scatter,
+      deviation: accurate.value.scatter,
       bound: room / 2,
       dimensions: 1,
     });
-  return {
-    offset: AutoMovieEngineVector3.scale(direction, drawn.offset[0]!),
-    variations: [...accurate.uses, drawn.use],
+  const result: IAutoMovieResult<IHumanReachVariationScattered, IAutoMovieMotionError, null> = !drawn.success
+    ? drawn
+    : { ...drawn, value: {
+        offset: AutoMovieEngineVector3.scale(direction, drawn.value.offset[0]!),
+        variations: [...accurate.value.uses, drawn.value.use],
+      } };
+  return accurate.warnings === undefined ? result : {
+    ...result, warnings: [...accurate.warnings, ...(result.warnings ?? [])],
   };
 }

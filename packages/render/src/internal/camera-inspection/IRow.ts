@@ -1,8 +1,5 @@
 import type { IAutoMovieInspectionDiagnostics } from "@automovie/interface";
 
-/*
- * Independent diagnostic rows emitted by the placed camera observation.
- */
 /**
  * A coverage row's identity before its outcome.
  */

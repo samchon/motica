@@ -1,3 +1,5 @@
+import { readGeometryRefusal } from "../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -5,6 +7,7 @@ import type {
   AutoMovieVector2Tuple,
   IAutoMovieResult,
   IAutoMovieSolidMeshPlan,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -36,17 +39,14 @@ describe("insertSolidMeshPoints", () => {
   ];
   const keepAll = (): boolean => true;
 
-  function reasonOf(result: IAutoMovieResult<unknown>): string {
+  function reasonOf(result: IAutoMovieResult<unknown, IAutoMovieGeometryError>): string {
     assert.ok(result.success === false);
-    return result.reason;
+    return readGeometryFailureReason(result);
   }
 
   test("refuses a period that is not positive", () => {
     for (const period of [0, -2])
-      assert.deepEqual(insertSolidMeshPoints(chart([3, 1]), [], halves, keepAll, period), {
-        success: false,
-        reason: "interior insertion needs a positive period",
-      });
+      assert.deepEqual(readGeometryRefusal(insertSolidMeshPoints(chart([3, 1]), [], halves, keepAll, period)), "interior insertion needs a positive period");
   });
 
   test("returns a copy of the triangles when no vertex is to be inserted", () => {
@@ -150,13 +150,13 @@ describe("insertSolidMeshPoints", () => {
       ) as [AutoMovieVector2Tuple, AutoMovieVector2Tuple, AutoMovieVector2Tuple];
       return ((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])) / 2;
     };
-    const inserted: IAutoMovieResult<Triangle[]> = insertSolidMeshPoints(
+    const inserted: IAutoMovieResult<Triangle[], IAutoMovieGeometryError, null> = insertSolidMeshPoints(
       vertices,
       [],
       triangles,
       keepAll,
     );
-    assert.ok(inserted.success, inserted.success ? "" : inserted.reason);
+    assert.ok(inserted.success, inserted.success ? "" : readGeometryFailureReason(inserted));
     if (!inserted.success) return;
     assert.equal(inserted.value.length, 8);
     assert.ok(

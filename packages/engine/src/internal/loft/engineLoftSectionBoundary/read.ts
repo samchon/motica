@@ -1,8 +1,10 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieLoftSectionBoundary,
   IAutoMovieLoftViewRead,
-  IAutoMovieResult,
   IAutoMovieViewSectionField,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineStationHermite } from "../../../geometry/AutoMovieEngineStationHermite";
@@ -16,9 +18,9 @@ import { valid } from "./valid";
 export function read(
   bridge: IAutoMovieLoftSectionBoundary.IBridge,
   station: number,
-): IAutoMovieResult<IAutoMovieLoftViewRead.IJets> {
+): IAutoMovieResult<IAutoMovieLoftViewRead.IJets, IAutoMovieGeometryError, null> {
   const fault: string | null = admit(bridge, station);
-  if (fault !== null) return { success: false, reason: fault };
+  if (fault !== null) return refuseGeometry("measurement", fault);
   const [a, b]: readonly [
     IAutoMovieLoftSectionBoundary.IEnd,
     IAutoMovieLoftSectionBoundary.IEnd,
@@ -31,11 +33,7 @@ export function read(
   const square: number = H * H;
   const reciprocal: number = 1 / square;
   if (overflowsBinary64(reciprocal))
-    return {
-      success: false,
-      reason:
-        "The native continuation's physical second derivative is not representable over this span.",
-    };
+    return refuseGeometry("measurement", "The native continuation's physical second derivative is not representable over this span.");
   const u: number = (station - a.station) / H;
   const rows: number[][] = [0, 1, 2].map((order: number): number[] =>
     AutoMovieEngineStationHermite.combine(
@@ -55,9 +53,5 @@ export function read(
   };
   return valid(inputs)
     ? { success: true, value: inputs }
-    : {
-        success: false,
-        reason:
-          "The native continuation's effective scalar2 overflows, underflows or reaches a shoulder boundary.",
-      };
+    : refuseGeometry("measurement", "The native continuation's effective scalar2 overflows, underflows or reaches a shoulder boundary.");
 }

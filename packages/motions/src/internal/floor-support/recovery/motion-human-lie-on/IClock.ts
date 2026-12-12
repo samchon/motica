@@ -3,5 +3,6 @@
  */
 export interface IClock {
   start: number;
+  end: number;
   ratio: (t: number) => number;
 }

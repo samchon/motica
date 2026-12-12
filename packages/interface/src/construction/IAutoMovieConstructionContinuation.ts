@@ -89,10 +89,20 @@ export namespace IAutoMovieConstructionContinuation {
      */
     rail: number;
 
-    /** Columns of the band round the ring, a multiple of 4 of at least 8. */
+    /**
+     * Columns of the band round the ring, a multiple of 4 of at least 8.
+     *
+     * @minimum 8
+     * @multipleOf 4
+     */
     count: number;
 
-    /** Grid stations of the band across its span, at least 1. */
+    /**
+     * Grid stations of the band across its span, at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     rows: number;
 
     /**

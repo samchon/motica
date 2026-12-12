@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanTrunkConstruction,
   IAutoMovieHumanTrunkInputs,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkConstructionApply } from "../internal/trunk/trunk-construction/humanTrunkConstructionApply";
@@ -33,7 +35,7 @@ export namespace AutoMovieHumanTrunkConstruction {
     calibration: IAutoMovieHumanBodyCalibration,
     inputs: IAutoMovieHumanTrunkInputs,
     floor: number,
-  ): IAutoMovieHumanBodyCalibration {
+  ): IAutoMovieResult<IAutoMovieHumanBodyCalibration, IAutoMovieGeometryError, null> {
     return humanTrunkConstructionApply(calibration, inputs, floor);
   }
 
@@ -68,7 +70,7 @@ export namespace AutoMovieHumanTrunkConstruction {
    */
   export function loft(
     prepared: IAutoMovieHumanTrunkConstruction.IPlacement,
-  ): IAutoMovieHumanBodyCalibration {
+  ): IAutoMovieResult<IAutoMovieHumanBodyCalibration, IAutoMovieGeometryError, null> {
     return humanTrunkConstructionLoft(prepared);
   }
 }

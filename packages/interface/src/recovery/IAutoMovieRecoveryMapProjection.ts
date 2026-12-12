@@ -7,7 +7,11 @@ export interface IAutoMovieRecoveryMapProjection {
   /** Owned pixel X and Y in the supplied intrinsic chart. */
   pixel: [number, number];
 
-  /** Finite positive camera-frame Z in the reconstruction's length units. */
+  /**
+   * Finite positive camera-frame Z in the reconstruction's length units.
+   *
+   * @exclusiveMinimum 0
+   */
   depth: number;
 
   /**

@@ -19,7 +19,12 @@ describe("solveRecoveryChartFit", (): void => {
   };
   function solve(input: IAutoMovieRecoveryChartFit.IInput) {
     const prepared = prepareRecoveryChartFit(input);
-    return solveRecoveryChartFit(input, prepared, createRecoveryChartFitSystem(input, prepared));
+    assert.ok(prepared.success);
+    const system = createRecoveryChartFitSystem(input, prepared.value);
+    assert.ok(system.success);
+    const solved = solveRecoveryChartFit(input, prepared.value, system.value);
+    assert.ok(solved.success);
+    return solved.value;
   }
 
   test("recovers a free constant patch from its single observation", (): void => {

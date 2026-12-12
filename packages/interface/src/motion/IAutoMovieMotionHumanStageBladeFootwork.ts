@@ -61,10 +61,17 @@ export namespace IAutoMovieMotionHumanStageBladeFootwork {
      * s (`sabre`) to 0.85 s (`armoured`) at the reference hip
      * (`stageBladeFootwork`, provisional); the foot moves in two windows within
      * it.
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
 
-    /** Share in [0, 1] at which to emit the independent `propCue` editing event. */
+    /**
+     * Share in [0, 1] at which to emit the independent `propCue` editing event.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     propCue?: number;
   }
 }

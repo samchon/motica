@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorHeld,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanTrace,
   IAutoMovieMotionHumanTracePolyline,
 } from "@automovie/interface";
@@ -21,7 +20,7 @@ export function traceTool<Instant extends string>(
     path: IAutoMovieMotionHumanTracePolyline;
     speed: number;
   },
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanToolTrace> {
   return prepareHumanToolTrace(context, {
     effector: props.effector,
     path: props.path,

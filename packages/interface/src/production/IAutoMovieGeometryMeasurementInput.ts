@@ -1,5 +1,4 @@
 import type { IAutoMovieCompiledShotSource } from "./IAutoMovieCompiledShotSource";
-import type { IAutoMovieFilmTimeline } from "./IAutoMovieFilmTimeline";
 import type { IAutoMovieFormationDesign } from "./IAutoMovieFormationDesign";
 import type { IAutoMovieGeometryQuery } from "./IAutoMovieGeometryQuery";
 import type { IAutoMovieProductionDesign } from "./IAutoMovieProductionDesign";
@@ -7,9 +6,8 @@ import type { IAutoMovieShotContract } from "./IAutoMovieShotContract";
 import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
 
 /**
- * Borrow current design, compiled shot and optional canonical timeline records
- * for one geometry measurement; the caller establishes that these snapshots
- * agree.
+ * Borrow current design and compiled shot records for one geometry
+ * measurement; the caller establishes that these snapshots agree.
  */
 export interface IAutoMovieGeometryMeasurementInput {
   /** One compact geometry question. */
@@ -20,12 +18,6 @@ export interface IAutoMovieGeometryMeasurementInput {
 
   /** Current compiled shots keyed by shot id. */
   compiled: ReadonlyMap<string, IAutoMovieCompiledShotSource>;
-
-  /** Canonical film timeline of the current compile, or null without one. */
-  timeline: Pick<
-    IAutoMovieFilmTimeline,
-    "id" | "fps" | "totalFrames" | "segments"
-  > | null;
 }
 
 /** Named shapes of `IAutoMovieGeometryMeasurementInput`. */

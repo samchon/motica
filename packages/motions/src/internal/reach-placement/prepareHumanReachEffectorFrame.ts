@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanVariation,
@@ -17,6 +19,7 @@ import { IDENTITY } from "../reference-frames/IDENTITY";
 import { ZERO } from "../reference-frames/ZERO";
 import { prepareLiveHumanFrame } from "../reference-frames/prepareLiveHumanFrame";
 import { HUMAN_REACH_OPPOSED } from "./HUMAN_REACH_OPPOSED";
+import type { IHumanReachSample } from "./IHumanReachSample";
 import type { IHumanReachTrajectoryGoal } from "./IHumanReachTrajectoryGoal";
 import { humanReachTrajectoryPartner } from "./humanReachTrajectoryPartner";
 import { humanReachTrajectoryTracked } from "./humanReachTrajectoryTracked";
@@ -31,10 +34,7 @@ import { humanReachTrajectoryTracked } from "./humanReachTrajectoryTracked";
 export function prepareHumanReachEffectorFrame(
   context: IAutoMovieMotionHumanActionContext,
   props: IHumanReachTrajectoryGoal,
-): (
-  posture: IAutoMovieMotionHumanPosture,
-  t: number,
-) => IAutoMovieRigidTransform {
+): IHumanReachSample<IAutoMovieRigidTransform> {
   const goal: IAutoMovieMotionHumanEffectorGoal = props.goal;
   const live: boolean =
     goal.track === undefined
@@ -83,15 +83,7 @@ export function prepareHumanReachEffectorFrame(
       ? (film: number): number => (film < contactTime ? delay : 0)
       : undefined,
   );
-  return (
-    posture: IAutoMovieMotionHumanPosture,
-    t: number,
-  ): IAutoMovieRigidTransform => {
-    const read: number = live ? t : props.opening;
-    const frame: IAutoMovieRigidTransform = target.at(
-      (): IAutoMovieMotionHumanPosture => posture,
-      read,
-    );
+  function locate(frame: IAutoMovieRigidTransform): IAutoMovieRigidTransform {
     return {
       position: AutoMovieEngineVector3.add(
         frame.position,
@@ -101,5 +93,21 @@ export function prepareHumanReachEffectorFrame(
         AutoMovieEngineQuaternion.multiply(frame.rotation, local.rotation),
       ),
     };
-  };
+  }
+  function read(posture: IAutoMovieMotionHumanPosture, t: number): IAutoMovieRigidTransform {
+    return locate(target.pose((): IAutoMovieMotionHumanPosture => posture, live ? t : props.opening));
+  }
+  function observe(
+    posture: IAutoMovieMotionHumanPosture,
+    t: number,
+    axes?: (rotation: IAutoMovieQuaternion) => void,
+  ): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> {
+    const frame: ReturnType<typeof target.at> = target.at(
+      (): IAutoMovieMotionHumanPosture => posture, live ? t : props.opening,
+    );
+    if (!frame.success) return frame;
+    axes?.(frame.value.rotation);
+    return { ...frame, value: locate(frame.value) };
+  }
+  return Object.assign(read, { observe });
 }

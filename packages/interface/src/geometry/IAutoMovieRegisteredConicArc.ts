@@ -17,7 +17,11 @@ export interface IAutoMovieRegisteredConicArc {
     Readonly<AutoMovieVector2Tuple>,
   ];
 
-  /** Positive finite middle weight; endpoint weights are exactly one. */
+  /**
+   * Positive finite middle weight; endpoint weights are exactly one.
+   *
+   * @exclusiveMinimum 0
+   */
   weight: number;
 
   /**

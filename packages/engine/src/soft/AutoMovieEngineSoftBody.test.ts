@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nclose, throwsError } from "@automovie/config";
-import type { IAutoMovieResolvedBone, IAutoMovieSoftAnchor, IAutoMovieSoftBodyBoundarySample, IAutoMovieSoftBodyDomain, IAutoMovieSoftSkin, IAutoMovieValidation, IAutoMovieWearableSoftFrame } from "@automovie/interface";
+import type { IAutoMovieResolvedBone, IAutoMovieSoftAnchor, IAutoMovieSoftBodyBoundarySample, IAutoMovieSoftBodyDomain, IAutoMovieSoftSkin, IAutoMovieConstraintValidation, IAutoMovieWearableSoftFrame } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { softPanel } from "../internal/test/engine/softPanel";
@@ -118,7 +118,7 @@ describe("AutoMovieEngineSoftBody lattice measures", (): void => {
     assert.ok(nclose(AutoMovieEngineSoftBody.softBodyTravelNumber(hasty), 4, 1e-12));
     const validation = AutoMovieEngineSoftBody.validateSoftBodyDomain({ domain: hasty });
     assert.ok(hasViolation(validation, "range", "solver.fixedStepSeconds"));
-    assert.ok(!validation.success && validation.violations.some((item): boolean => nclose(item.overshoot ?? 0, 3, 1e-9)));
+    assert.ok(!validation.success && validation.errors.some((item): boolean => nclose(item.overshoot ?? 0, 3, 1e-9)));
   });
 
   test("reads whole fixed steps with a rounding allowance and holds negative time at zero", (): void => {
@@ -271,7 +271,7 @@ describe("AutoMovieEngineSoftBody wearable boundaries", (): void => {
    * Observe only successful admission; this does not synthesize missing capsule
    * geometry.
    */
-  function clean(validation: IAutoMovieValidation): boolean {
+  function clean(validation: IAutoMovieConstraintValidation): boolean {
     return validation.success === true;
   }
 

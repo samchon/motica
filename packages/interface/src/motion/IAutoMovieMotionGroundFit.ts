@@ -1,5 +1,7 @@
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMotionGround } from "./IAutoMovieMotionGround";
 
 /**
@@ -74,21 +76,7 @@ export namespace IAutoMovieMotionGroundFit {
     residuals: number[];
   }
 
-  /** A fitted plane or placed body. */
-  export interface ISuccess<Value> {
-    /** The discriminator. */
-    success: true;
-
-    /** The plane or the placed body. */
-    value: Value;
-  }
-
-  /** A fit with nothing to carry it. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the fit breaks. */
-    reason: string;
-  }
+  /** A fitted plane or placed body, with findings on the support inputs. */
+  export type IResult<Value> =
+    IAutoMovieResult<Value, IAutoMovieConstraintError, null>;
 }

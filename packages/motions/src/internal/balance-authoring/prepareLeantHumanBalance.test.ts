@@ -1,3 +1,5 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPosture, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -23,7 +25,7 @@ describe("prepareLeantHumanBalance", () => {
     // A horizontal force F = (0, 0, +100 N) applied 1.0 m directly above the feet centre
     // creates moment r x F = (0, 1, 0) x (0, 0, 100) = (+100, 0, 0) N*m.
     // Balancing shift is (M_z / W, 0, -M_x / W) = (0, 0, -100 / W).
-    const shift = prepareLeantHumanBalance(
+    const shift: IAutoMovieVector3 = requireMotionValue(requireMotionValue(prepareLeantHumanBalance(
       context,
       {
         type: "force",
@@ -36,8 +38,8 @@ describe("prepareLeantHumanBalance", () => {
           },
         },
       },
-      () => posture,
-    )(0);
+      (): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> => ({ success: true, value: posture }),
+    ))(0)).shift;
 
     assert.ok(nclose(shift.x, 0, 1e-12));
     assert.equal(shift.y, 0);

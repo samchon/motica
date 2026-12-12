@@ -22,6 +22,8 @@ The instrument measures mesh edges, defects and trails. The engine supplies arti
 
 Refuse unsupported mark kinds before drawing. Give each kind a distinct color and count. Flagged marks use the flag color. Keep labels apart and report dropped labels.
 
+The authoring inspector plays the mounted performance and projects its prepared findings at the displayed film sample. A host reviewing a standalone take can pass its SDK result as `validation` to `AutoMovieRenderInspectionOverlay.createDiagnosticOverlay().render`. Located errors draw in red and warnings in amber. Confirmed route and motion errors have translucent red fills. A placed packet supplies the displayed film second. A standalone take can pass `filmTime` for timed points and use `holdMotionWitnesses: true` to keep route and motion errors visible through playback. Untimed world points appear on every picture.
+
 ### Views and passes
 
 A view is one of three things:
@@ -31,7 +33,7 @@ A view is one of three things:
   - An orthographic camera may specify scale and roll.
 - a subject's own view name or a named direction fitted to the drawing
 
-A named direction may be orthographic for scale-true lengths, and may frame only a selected part or only the flagged marks.
+A named direction may be orthographic for scale-true lengths, and may frame only a selected part or only the flagged marks. `side` is another name for the `right` profile.
 
 A named direction uses one camera fitted across the planned times. A follow view fits each time separately. Use trails to track travel in follow views.
 
@@ -59,13 +61,15 @@ The plan refuses, naming the cause:
 
 ### Reader budget
 
-Follow the [reader budget](../../../.agents/skills/visual-debugging/capture.md#stills-and-sheets). Default to a 1568 px longest edge and 200 px minimum cell edge. Captions count toward sheet size outside the cell. Downsample by averaging or nearest pixel for exact values. Keep stills at or below source size.
+Follow the [reader budget](../../../.agents/skills/visual-debugging/capture.md#stills-and-sheets). Default to a 1568 px longest edge, a 1,176,000 px sheet area (1,568 visual tokens) and a 200 px minimum cell edge; the reader downsizes a sheet over either limit. Captions count toward sheet size outside the cell. Downsample by averaging or nearest pixel for exact values. Keep stills at or below source size.
 
 ### Record
 
 Write stills, sheets and record in the capture or round folder. List files before writing and mark complete after the last write. Refuse folders with unlisted files. Replace an interrupted capture on rerun, unless `--resume` asks to reuse the stills it proved for the same plan and source; resuming needs the production in a git checkout.
 
 Record revision, request, budget, layout, times and event windows. Record each cell's outcome by `success`. Per drawn cell, record path, hash, backend, camera, topmost matches and counts for each pattern, the build-up stage it draws when the plan draws stages, and what lies under each requested pick. Record each failed cell with its cause.
+
+`AutoMovieRenderInspectionCamera.decodeRecorded` reads the camera text from a drawn cell. Read `value` on success and `errors` on failure. Each error identifies the invalid input field and the repair. A camera with descriptive settings and no projection identity can still decode.
 
 ### Comparison
 

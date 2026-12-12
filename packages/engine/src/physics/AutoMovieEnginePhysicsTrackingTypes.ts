@@ -128,7 +128,11 @@ export namespace AutoMovieEnginePhysicsTrackingTypes {
     /** The recovery-state revision, shared with preceding posture fits. */
     revision: number;
 
-    /** The positive declared cache frequency, per second. */
+    /**
+     * The positive declared cache frequency, per second.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
   }
 
@@ -164,7 +168,12 @@ export namespace AutoMovieEnginePhysicsTrackingTypes {
     /** The root's sampled intent, its velocity included. */
     rootIntent: IAutoMovieSamplePhysicalTarget.IResult;
 
-    /** The root's tracking strength in [0, 1]. */
+    /**
+     * The root's tracking strength in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     strength: number;
 
     /** The orientation servo's torque about the root, world N m. */
@@ -206,10 +215,20 @@ export namespace AutoMovieEnginePhysicsTrackingTypes {
 
   /** A stance foot's ramping shares. */
   export interface IRootTransitionsSeating {
-    /** Its bearing share in [0, 1]; absent, full. */
+    /**
+     * Its bearing share in [0, 1]; absent, full.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing?: number;
 
-    /** Its entry share in [0, 1]; absent, full. */
+    /**
+     * Its entry share in [0, 1]; absent, full.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     entry?: number;
   }
 }

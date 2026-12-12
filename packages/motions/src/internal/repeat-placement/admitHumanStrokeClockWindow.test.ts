@@ -1,28 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admitHumanStrokeClockWindow } from "./admitHumanStrokeClockWindow";
+import { describeHumanRefusalFeasible } from "../human-refusal-diagnostics/describeHumanRefusalFeasible";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 test("admitHumanStrokeClockWindow admits whole cycles over a window that ends after it starts", () => {
-  assert.doesNotThrow(() => admitHumanStrokeClockWindow(3, 1, 1.5));
+  assert.equal(admitHumanStrokeClockWindow(3, 1, 1.5).success, true);
 });
 
 test("admitHumanStrokeClockWindow refuses an empty or reversed window with the open range after its start", () => {
-  for (const end of [1, 0.5])
-    assert.throws(
-      () => admitHumanStrokeClockWindow(3, 1, end),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "until" &&
-        error.value === end &&
-        error.fix === "name an end instant after the start instant" &&
-        AutoMovieMotionHumanRefusal.describe(error.feasible!) === "more than 1 s",
-    );
+  for (const end of [1, 0.5]) {
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(admitHumanStrokeClockWindow(3, 1, end));
+    assert.equal(error.axis, "until");
+    assert.equal(error.value, end);
+    assert.equal(error.fix, "name an end instant after the start instant");
+    assert.equal(describeHumanRefusalFeasible(error.feasible!), "more than 1 s");
+  }
 });
 
 test("admitHumanStrokeClockWindow refuses the count before the window", () => {
-  assert.throws(
-    () => admitHumanStrokeClockWindow(0, 1, 0),
-    (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === "count",
-  );
+  assert.equal(readMotionFinding(admitHumanStrokeClockWindow(0, 1, 0)).axis, "count");
 });

@@ -1,4 +1,8 @@
-import type { IAutoMovieMotionHumanInterruptRow } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanInterruptRow,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import type { IEntered as IHumanSegmentCutEntered } from "./IEntered";
 import { find } from "./find";
@@ -15,14 +19,14 @@ import { find } from "./find";
  * remaining length in a test-only pass that applies nothing
  * (`_transition_to_next_recursive`).
  * Parameter props: The entry.
- * Returns: The row, or undefined for a first action, a gap, a natural end
- * or a cut no window legalises.
+ * Returns the matching row or null when there is no match. An unknown
+ * event in a window prevents reading the candidate cut.
  */
 export function provisional(
   props: IHumanSegmentCutEntered,
-): IAutoMovieMotionHumanInterruptRow | undefined {
+): IAutoMovieResult<IAutoMovieMotionHumanInterruptRow | null, IAutoMovieMotionError, null> {
   const { previous, before }: IHumanSegmentCutEntered = props;
-  return previous === undefined || before === undefined
-    ? undefined
-    : find(previous, before, props)?.row;
+  if (previous === undefined || before === undefined) return { success: true, value: null };
+  const cut: ReturnType<typeof find> = find(previous, before, props);
+  return cut.success ? { ...cut, value: cut.value?.row ?? null } : cut;
 }

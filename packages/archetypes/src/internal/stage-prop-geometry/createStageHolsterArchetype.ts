@@ -10,7 +10,7 @@ import { facingWearerStageCarrierConstruction } from "./facingWearerStageCarrier
 export function createStageHolsterArchetype(
   params: AutoMovieArchetypeStageHolster.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageHolster.Affordance,
   AutoMovieArchetypeStageHolster.Dimension
 > {

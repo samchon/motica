@@ -24,11 +24,7 @@ function probe(): IAutoMovieProductionVideoProbe {
     kind: "video",
     container: "mp4",
     codec: "h264",
-    width: 4,
-    height: 2,
     runtimeSeconds: 2,
-    frameCount: 48,
-    fps: 24,
     frameRate: { numerator: 24, denominator: 1 },
     brands: { major: "isom", compatible: ["isom", "avc1"] },
     coded: { width: 4, height: 2 },
@@ -70,10 +66,10 @@ describe("assertProductionVideoProfile", (): void => {
 
   test("names the first differing field in its fixed order", (): void => {
     const p: IAutoMovieProductionVideoProbe = probe();
-    assert.throws((): void => check({ ...p, width: 8, brands: { major: "mp42", compatible: ["isom"] } }), {
+    assert.throws((): void => check({ ...p, coded: { width: 8, height: 2 }, brands: { major: "mp42", compatible: ["isom"] } }), {
       message: "unsupported-video-profile.brands.major: expected isom, observed mp42.",
     });
-    assert.throws((): void => check({ ...p, width: 8 }), { message: "unsupported-video-profile.width: expected 4, observed 8." });
+    assert.throws((): void => check({ ...p, coded: { width: 8, height: 2 } }), { message: "unsupported-video-profile.coded.width: expected 4, observed 8." });
   });
 
   test("requires the raster as coded size and as 16.16 track display size, and the unity matrix", (): void => {
@@ -96,9 +92,10 @@ describe("assertProductionVideoProfile", (): void => {
     assert.throws((): void => check({ ...p, frameRate: { numerator: 25, denominator: 1 } }), { message: "unsupported-video-profile.frameRate: expected true, observed false." });
   });
 
-  test("requires as many samples as frames, from time zero to the last frame's slot, filling both runtimes", (): void => {
+  test("requires sample times from zero to the last sample's slot, filling both runtimes", (): void => {
     const p: IAutoMovieProductionVideoProbe = probe();
-    assert.throws((): void => check({ ...p, samples: { ...p.samples, count: 47 } }), { message: "unsupported-video-profile.samples.count: expected 48, observed 47." });
+    // 47 samples end at 46 x 512 = 23 552, not at the stamped 24 064.
+    assert.throws((): void => check({ ...p, samples: { ...p.samples, count: 47 } }), { message: "unsupported-video-profile.samples.lastDts: expected 23552, observed 24064." });
     assert.throws((): void => check({ ...p, samples: { ...p.samples, firstCts: 1024, lastCts: 25_088 } }), { message: "unsupported-video-profile.samples.firstCts: expected 0, observed 1024." });
     assert.throws((): void => check({ ...p, samples: { ...p.samples, lastDts: 24_576 } }), { message: "unsupported-video-profile.samples.lastDts: expected 24064, observed 24576." });
     assert.throws((): void => check({ ...p, presentation: { ...p.presentation, mediaDuration: 25_088 } }), {

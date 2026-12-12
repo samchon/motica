@@ -41,6 +41,7 @@ import { settleHumanContext } from "./prepare-human-context/settleHumanContext";
 import { waiting } from "./prepare-human-context/waiting";
 import { prepareHumanAimPerformer } from "./prepareHumanAimPerformer";
 import { prepareHumanAimTarget } from "./prepareHumanAimTarget";
+import { prepareTravelPeers } from "./prepareTravelPeers";
 
 /**
  * What one placed intent prepares from: its performer's entry state and the
@@ -103,6 +104,8 @@ export function prepareHumanContext(
       intent.subject,
       carrier === undefined ? undefined : prepareCarrierBones(body, carrier),
       named,
+      entry,
+      prepareOwnBones,
       playing.catching,
     );
   }
@@ -166,18 +169,18 @@ export function prepareHumanContext(
     ...(over && previous !== undefined
       ? { beneath: [beneath(previous, origin)] }
       : {}),
-    time: (at: AutoMovieMotionHumanScheduledInstant): number => {
+    time: (at: AutoMovieMotionHumanScheduledInstant) => {
       if (dependency !== undefined && typeof at !== "number")
         dependency.readOpaque = true;
       return readHumanPerformanceInstant(self, at, props.entries);
     },
     prepareAim: (
       target: IAutoMovieMotionTarget,
-    ): ((t: number) => IAutoMovieMotionHumanPerformanceAim.IResult) => {
+    ): ReturnType<IAutoMovieMotionHumanActionContext["prepareAim"]> => {
       if (dependency !== undefined) dependency.readOpaque = true;
       const read: ReturnType<typeof prepareHumanAimTarget> =
         prepareHumanAimTarget(self, target, aiming, meetings);
-      return (t: number): IAutoMovieMotionHumanPerformanceAim.IResult =>
+      return (t: number): ReturnType<typeof read> =>
         read(t, entry.posture);
     },
     forces: prepareForces(origin),
@@ -208,14 +211,13 @@ export function prepareHumanContext(
             return rawCue(...args);
           },
     obstacles: (): readonly IAutoMovieMotionHumanObstacle[] => self.obstacles,
-    performer:
-      dependency === undefined
-        ? rawPerformer
-        : (subject: string): ReturnType<typeof rawPerformer> => {
-            if (subject !== intent.subject)
-              dependency.readPerformers.add(subject);
-            return rawPerformer(subject);
-          },
+    ...("avoid" in params && params.avoid !== undefined
+      ? { prepareTravelPeers: prepareTravelPeers(self, intent.subject) }
+      : {}),
+    performer(this: IAutoMovieMotionHumanActionContext | undefined, subject: string): ReturnType<typeof rawPerformer> {
+      if (subject !== intent.subject) dependency?.readPerformers.add(subject);
+      return rawPerformer(subject, this?.notice);
+    },
     prop:
       dependency === undefined
         ? rawProp

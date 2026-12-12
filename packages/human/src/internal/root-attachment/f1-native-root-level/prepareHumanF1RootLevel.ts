@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import {
   AutoMovieEngineConstruction,
   AutoMovieEngineMath,
@@ -13,8 +14,8 @@ import type {
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
-import type { IHumanF1NativeRootLevelField } from "./IHumanF1NativeRootLevelField";
-import { humanF1NativeRootLevelRadius } from "./humanF1NativeRootLevelRadius";
+import type { IHumanRootLevelField } from "../root-level/IHumanRootLevelField";
+import { humanRootLevelRadius } from "../root-level/humanRootLevelRadius";
 
 /**
  * Solve each original chart ray on the current parent; every emitted point
@@ -44,7 +45,7 @@ export function prepareHumanF1RootLevel(
   const frame: IAutoMovieLoftSectionFrame = candidate.axis.at(
     prepared.metric.station,
   );
-  const field: IHumanF1NativeRootLevelField = humanF1NativeRootLevelRadius(
+  const field: IHumanRootLevelField = humanRootLevelRadius(
     frame,
     prepared.metric.depth * scale[0],
     prepared.metric.breadth * scale[1],
@@ -59,8 +60,8 @@ export function prepareHumanF1RootLevel(
       );
     }) &&
     old.charts.every((at: [number, number], k: number): boolean =>
-      reader
-        .point(at[0], at[1])
+      humanCalibratedValue(reader
+        .point(at[0], at[1]))
         .every((value: number, j: number): boolean =>
           Object.is(value, old.parent[k]![j]),
         ),
@@ -75,7 +76,8 @@ export function prepareHumanF1RootLevel(
       activeLoop.sense * activeLoop.semi.phaseRadians * Math.sin(c);
     const q0: number = oldLoop.shape?.[k] ?? 1;
     const reference: number = prepared.levels[k]!;
-    const originalDerivative: number | null = prepared.derivatives[k]!;
+    const measured: typeof prepared.derivatives[number] = prepared.derivatives[k]!;
+    const originalDerivative: number | null = measured.value;
     const observation: Record<string, unknown> = {
       source: parent.name,
       role: "parent",
@@ -124,10 +126,10 @@ export function prepareHumanF1RootLevel(
         observation.address = address;
         observation.operation = "point";
         observation.level = "unavailable:not yet computed at this query";
-        const point: AutoMovieVector3Tuple = reader.point(
+        const point: AutoMovieVector3Tuple = humanCalibratedValue(reader.point(
           address[0],
           address[1],
-        );
+        ));
         observation.point = point;
         observation.operation = "level";
         const result: number = field.value(point);
@@ -138,7 +140,7 @@ export function prepareHumanF1RootLevel(
         const q: number = footprint.shape?.[k] ?? 1;
         const address: [number, number] =
           AutoMovieEngineConstruction.constructionPortAddress(footprint, c, q);
-        const jet: IAutoMovieSolidSurface.IJet = reader.jet(...address);
+        const jet: IAutoMovieSolidSurface.IJet = humanCalibratedValue(reader.jet(...address));
         const ray: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(
           AutoMovieEngineSolidVector.scale(jet.u, ds),
           AutoMovieEngineSolidVector.scale(jet.v, dt),
@@ -176,16 +178,14 @@ export function prepareHumanF1RootLevel(
         });
         continue;
       }
-      if (
-        originalDerivative === null ||
-        Math.abs(originalDerivative) === Infinity ||
-        originalDerivative === 0
-      )
-        throw new Error(
-          old.input.name +
-            ": original radial branch derivative unavailable: " +
-            prepared.unavailable[k],
+      if (!measured.success)
+        throw new AggregateError(
+          measured.errors,
+          old.input.name + ": original radial branch derivative unavailable",
+          { cause: measured },
         );
+      if (originalDerivative === null || originalDerivative === 0)
+        throw new Error(old.input.name + ": radial branch has no direction");
       const direction: number = Math.sign(originalDerivative);
       function derivative(
         q: number,
@@ -202,16 +202,16 @@ export function prepareHumanF1RootLevel(
         const address: [number, number] = at(q);
         observation.address = address;
         observation.operation = "point";
-        const point: AutoMovieVector3Tuple = reader.point(
+        const point: AutoMovieVector3Tuple = humanCalibratedValue(reader.point(
           address[0],
           address[1],
-        );
+        ));
         observation.point = point;
         observation.operation = "physical2";
-        const jet: IAutoMovieSolidSurface.IJet = reader.jet(
+        const jet: IAutoMovieSolidSurface.IJet = humanCalibratedValue(reader.jet(
           address[0],
           address[1],
-        );
+        ));
         const ray: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(
           AutoMovieEngineSolidVector.scale(jet.u, ds),
           AutoMovieEngineSolidVector.scale(jet.v, dt),
@@ -331,6 +331,7 @@ export function prepareHumanF1RootLevel(
                 ? "infinite:" + String(value)
                 : value,
           ),
+        { cause: error },
       );
     }
   }

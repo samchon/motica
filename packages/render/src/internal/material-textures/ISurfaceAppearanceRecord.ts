@@ -31,9 +31,9 @@ export interface ISurfaceAppearanceRecord {
   /** Source vertex colors, white where the geometry had none. */
   colors: Float32Array;
 
-  /** Whether the last update displaced any vertex. */
+  /** Whether positions or their derived geometry may need restoration. */
   moved: boolean;
 
   /** Posed-point queries and inverse skin differential of the mesh. */
-  adapter: ISurfaceVertexAdapter;
+  adapter: ISurfaceVertexAdapter | null;
 }

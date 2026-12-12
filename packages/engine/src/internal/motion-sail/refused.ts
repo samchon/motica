@@ -1,11 +1,11 @@
 import type { AutoMovieEngineMotionSail } from "../../motion/AutoMovieEngineMotionSail";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 export function refused(
   type: AutoMovieEngineMotionSail.RefusalKind,
   axis: string,
   value: number,
-): IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+): IKernelRefusal<AutoMovieEngineMotionSail.RefusalKind> {
   const fixes = {
     size: "Supply dimensions in the stated range.",
     luff: "Choose a drawing heading across the wind.",

@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -7,7 +7,9 @@ import { sailPlane } from "../internal/motion-sail/sailPlane";
 import { sailPrepareWake } from "../internal/motion-sail/sailPrepareWake";
 import { sailSteady } from "../internal/motion-sail/sailSteady";
 import { sailTurn } from "../internal/motion-sail/sailTurn";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
+import type { AutoMovieEngineMotionProfile } from "./AutoMovieEngineMotionProfile";
 
 /**
  * A sailing hull's speed, heel and manoeuvres, and a motorboat's planing
@@ -22,10 +24,18 @@ import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 export namespace AutoMovieEngineMotionSail {
   /** One sail. */
   export interface ISailPlan {
-    /** The area, square metres, positive. */
+    /**
+     * The area, square metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     area: number;
 
-    /** The centre of effort above the waterline, metres, positive. */
+    /**
+     * The centre of effort above the waterline, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
     /** The least angle to the wind it draws at, degrees; 25 when absent. */
@@ -34,25 +44,53 @@ export namespace AutoMovieEngineMotionSail {
 
   /** A sailing hull. */
   export interface IHull {
-    /** The displaced mass, kilograms, positive. */
+    /**
+     * The displaced mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** The waterline's length, metres, positive. */
+    /**
+     * The waterline's length, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
-    /** The waterline's beam, metres, positive. */
+    /**
+     * The waterline's beam, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     beam: number;
 
-    /** The wetted area, square metres, positive. */
+    /**
+     * The wetted area, square metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     wetted: number;
 
-    /** The metacentric height, metres, positive. */
+    /**
+     * The metacentric height, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     metacentre: number;
 
-    /** The keel's area, square metres, positive. */
+    /**
+     * The keel's area, square metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     keel: number;
 
-    /** The keel's centre below the waterline, metres, positive. */
+    /**
+     * The keel's centre below the waterline, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
 
     /** The heel it capsizes past, degrees, 0 to 180. */
@@ -112,10 +150,18 @@ export namespace AutoMovieEngineMotionSail {
     /** The film second the helm goes over. */
     start: number;
 
-    /** The turning speed, degrees per second, positive. */
+    /**
+     * The turning speed, degrees per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
-    /** Degrees a second squared the turn may start and end with, positive. */
+    /**
+     * Degrees a second squared the turn may start and end with, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     acceleration: number;
   }
 
@@ -142,10 +188,18 @@ export namespace AutoMovieEngineMotionSail {
 
   /** A hard-chine hull at speed. */
   export interface IPlane {
-    /** The mass, kilograms, positive. */
+    /**
+     * The mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** The chine beam, metres, positive. */
+    /**
+     * The chine beam, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     beam: number;
 
     /** The bottom's rise from keel to chine, degrees, 0 to 60. */
@@ -154,10 +208,18 @@ export namespace AutoMovieEngineMotionSail {
     /** Static keel immersion at the longitudinal centre of mass, metres. */
     draft: number;
 
-    /** The centre of mass ahead of the transom, metres, positive. */
+    /**
+     * The centre of mass ahead of the transom, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     centre: number;
 
-    /** The speed, metres per second, positive. */
+    /**
+     * The speed, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
     /** The water's density, kilograms per cubic metre; fresh when absent. */
@@ -181,10 +243,18 @@ export namespace AutoMovieEngineMotionSail {
 
   /** A hull's wake pattern behind it in deep water. */
   export interface IWake {
-    /** The speed, metres per second, positive. */
+    /**
+     * The speed, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
-    /** The hull's waterline length, metres, positive. */
+    /**
+     * The hull's waterline length, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
     /** The bow crest's amplitude before shoulder depression and low-speed fade, metres. */
@@ -210,10 +280,8 @@ export namespace AutoMovieEngineMotionSail {
    */
   export function steady(
     props: ISail,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ISteady>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return sailSteady(props);
+  ): IAutoMovieResult<ISteady, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(sailSteady(props));
   }
 
   /**
@@ -232,10 +300,9 @@ export namespace AutoMovieEngineMotionSail {
    */
   export function turn(
     props: ITurn,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ITurnPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return sailTurn(props);
+  ): IAutoMovieResult<ITurnPlan, IAutoMovieEngineKernelError<RefusalKind | AutoMovieEngineMotionProfile.ProfileRefusal>, null> {
+    const result: ReturnType<typeof sailTurn> = sailTurn(props);
+    return "errors" in result ? result : admitKernelResult(result);
   }
 
   /**
@@ -258,10 +325,8 @@ export namespace AutoMovieEngineMotionSail {
    */
   export function plane(
     props: IPlane,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlaning>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return sailPlane(props);
+  ): IAutoMovieResult<IPlaning, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(sailPlane(props));
   }
 
   /**

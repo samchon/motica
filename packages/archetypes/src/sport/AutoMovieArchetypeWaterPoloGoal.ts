@@ -18,12 +18,12 @@ export namespace AutoMovieArchetypeWaterPoloGoal {
    *
    * @param params Optional scene identity and fixed aperture overrides.
    * @param seed Provenance seed. The reference dimensions are fixed.
-   * @returns A floating frame, open scoring aperture and visible net pocket.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeWaterPoloGoal.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWaterPoloGoal.Affordance,
     AutoMovieArchetypeWaterPoloGoal.Dimension
   > {

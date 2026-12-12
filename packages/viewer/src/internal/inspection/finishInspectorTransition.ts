@@ -6,10 +6,15 @@ import type {
 import type { IInspectorTransition } from "./IInspectorTransition";
 
 /**
- * Composite a planned transition after the shown layer's records: paint the
- * shown layer through `paint` when it has weight, hold it and composite the
- * held layers; a picture with no layer of weight is the cleared canvas.
- * Returns: Whether it composited; otherwise the mount paints.
+ * Composite a planned transition after the shown layer's records.
+ *
+ * The shown layer is painted through `paint` when it has weight, then held, and
+ * the held layers are composited; a picture with no layer of weight is the
+ * cleared canvas.
+ *
+ * @param transition The planned transition and its held layers.
+ * @param paint Paints the shown layer.
+ * @returns Whether it composited; otherwise the mount paints.
  */
 export function finishInspectorTransition<
   TRenderer extends AutoMovieRenderDrawFilm.IRenderer,

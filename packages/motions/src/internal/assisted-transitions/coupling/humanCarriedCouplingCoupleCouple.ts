@@ -9,20 +9,20 @@ import type {
   AutoMovieHumanoidBone,
   AutoMovieHumanoidRegion,
   IAutoMovieMotionCoupling,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanCarried,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
   IAutoMovieResolveCenterOfMass,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { SIDES } from "../../reference-frames/SIDES";
 import { ZERO } from "../../reference-frames/ZERO";
-import { humanTargetFeasible } from "../../target-feasibility/humanTargetFeasible";
 import type { IHumanCarriedGripGapsPlantedContact } from "../IHumanCarriedGripGapsPlantedContact";
 import { humanCarriedCouplingLoadShares } from "../load/humanCarriedCouplingLoadShares";
 import { prepareHumanCarriedCouplingLoadBearable } from "../load/prepareHumanCarriedCouplingLoadBearable";
@@ -69,6 +69,7 @@ import {
   prepareReaches,
 } from "./human-carried-coupling-couple-couple/prepareReaches";
 import { seatedOn } from "./human-carried-coupling-couple-couple/seatedOn";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The coupling of a borne body between its bearers, refused when a bearer
@@ -95,17 +96,18 @@ export function humanCarriedCouplingCoupleCouple(
   keyed: IHumanCarriedCouplingCoupleKeyed,
   extra: number = 0,
   second?: IHumanCarriedCouplingCoupleSecond,
-): IAutoMovieMotionCoupling {
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieMotionCoupling, IAutoMovieMotionError, null> {
   const row: IAutoMovieMotionHumanCarried.IRow = keyed.row;
   if (extra < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "mass",
       value: extra,
       feasible: { kind: "range", minimum: 0, maximum: null, unit: "kg" },
       reason: "a borne person carries no negative mass",
       fix: "give the mass they carry, or none",
-    });
+    }, filmTime);
   // A lone bearer's stance and the borne legs are fitted so its arms
   // reach the holds; a second helper keeps both bearers upright. The
   // described grip is taken where it reaches, a nearer one only where it
@@ -153,32 +155,17 @@ export function humanCarriedCouplingCoupleCouple(
   // The grips are the carry's candidates in its order, each tested for
   // feasibility by the bearer's fit, and the first feasible one is held
   // (`humanTargetFeasible`, Miller and Allen 2004).
-  const chosen: IGripFit = seated
-    ? {
+  const admitted: IAutoMovieResult<IGripFit, IAutoMovieMotionError, null> = seated
+    ? { success: true, value: {
         read: prepareReadHumanCarriedCouplingSeat(bearer, borne, row)(
           seats,
           elbow,
         ),
         held: [null, null],
-      }
-    : humanTargetFeasible<
-        readonly [
-          AutoMovieHumanoidRegion | null,
-          AutoMovieHumanoidRegion | null,
-        ],
-        IGripFit
-      >({
-        candidates: grips,
-        test: (
-          grip: readonly [
-            AutoMovieHumanoidRegion | null,
-            AutoMovieHumanoidRegion | null,
-          ],
-        ): IGripFit => ({
-          read: fitted!(grip),
-          held: grip,
-        }),
-      });
+      } }
+    : choose(fitted!);
+  if (!admitted.success) return admitted;
+  const chosen: IGripFit = admitted.value;
   // The borne body is pitched forward over its supports where its centre
   // lies behind all of them (`humanCarriedPitch`), and then its pelvis set
   // back off the bearer's neck where the pitched key rests it there
@@ -471,16 +458,34 @@ export function humanCarriedCouplingCoupleCouple(
       ? {}
       : { bearers: { [roles.SECOND]: secondFrame } }),
   };
-  prepareHumanCarriedCouplingLoadBearable(
+  const lead: ReturnType<ReturnType<typeof prepareHumanCarriedCouplingLoadBearable>> = prepareHumanCarriedCouplingLoadBearable(
     bearer,
     coupling,
     roles.BEARER,
   )(theirs);
-  if (second !== undefined)
-    prepareHumanCarriedCouplingLoadBearable(
-      second.body,
-      coupling,
-      roles.SECOND,
-    )(secondBones!);
-  return coupling;
+  const next: typeof lead | undefined = second === undefined
+    ? undefined
+    : prepareHumanCarriedCouplingLoadBearable(second.body, coupling, roles.SECOND)(secondBones!);
+  const errors: readonly IAutoMovieMotionError[] = [
+    ...(lead.success ? [] : lead.errors),
+    ...(next?.success === false ? next.errors : []),
+  ];
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  return { ...admitted, value: coupling };
+
+  function choose(read: ReturnType<typeof prepareReadHumanCarriedCouplingFit>): IAutoMovieResult<IGripFit, IAutoMovieMotionError, null> {
+    const errors: IAutoMovieMotionError[] = [];
+    for (const grip of grips) {
+      const tried: ReturnType<typeof read> = read(grip);
+      if (tried.success) return { ...tried, value: { read: tried.value, held: grip } };
+      errors.push(...tried.errors);
+    }
+    return errors.length !== 0
+      ? { success: false, value: null, errors }
+      : refuseHumanMotion({
+          kind: "parameter", axis: "candidates", value: grips.length,
+          reason: "a carry is chosen among at least one candidate grip",
+          fix: "declare the carry's candidate grips",
+        }, filmTime);
+  }
 }

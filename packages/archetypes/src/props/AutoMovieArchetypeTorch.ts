@@ -22,14 +22,13 @@ export namespace AutoMovieArchetypeTorch {
    *   to `torch`. The model supplies all measured dimensions.
    * @param seed Numeric seed for the model when omitted. Omit it for
    *   `twoCellD`, 0.254 metres long and 0.674 kilograms.
-   * @returns The flashlight with `grip`, `lens` and `switch` contacts.
-   * @throws {AutoMovieArchetypeRefusal} If its model is unavailable or a
-   *   catalogue figure is fixed.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeTorch.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTorch.Affordance,
     AutoMovieArchetypeTorch.Dimension
   > {

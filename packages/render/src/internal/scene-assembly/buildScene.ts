@@ -34,7 +34,7 @@ import { buildSceneSpace } from "./buildSceneSpace";
  * their `three.js` equivalents.
  *
  * **The first `scene.nodes.length` top-level children ARE the designed nodes,
- * in design order.** Both mask passes read that: the legacy ramp colours the
+ * in design order.** Both mask passes read that: the index ramp colours the
  * Nth child with the Nth colour, and the stable semantic palette resolves a
  * designed node to `root.children[index]` (see
  * `AutoMovieRenderSemanticMask.apply`). Anything this function adds of its own
@@ -69,11 +69,11 @@ export function buildScene(
     typeof AutoMovieEngineRenderShadow.resolveAutoMovieShadowProfile
   > = AutoMovieEngineRenderShadow.resolveAutoMovieShadowProfile({
     lights: scene.lights,
-    shadows: scene.environment?.shadows,
+    shadows: scene.environment?.shadows ?? null,
   });
   if (!shadowProfile.success)
     throw new Error(
-      "Unsupported shadow profile: " + JSON.stringify(shadowProfile.violations),
+      "Unsupported shadow profile: " + JSON.stringify(shadowProfile.errors),
     );
   const root: THREE.Scene<THREE.Object3DEventMap> = new THREE.Scene();
 

@@ -29,13 +29,12 @@ export namespace AutoMovieArchetypeMotorcycle {
    *
    * @param params The kind, its read model and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The machine.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeMotorcycle.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMotorcycle.Affordance,
     AutoMovieArchetypeMotorcycle.Dimension
   > {

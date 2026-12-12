@@ -1,6 +1,6 @@
-import type { IBindSelfRow } from "./IBindSelfRow";
+import type { BindSelfRow } from "./BindSelfRow";
 
 export interface IPhysicalContactTargetRowsFixedSelf {
   shapeCount: number;
-  pairs: IBindSelfRow[];
+  pairs: BindSelfRow[];
 }

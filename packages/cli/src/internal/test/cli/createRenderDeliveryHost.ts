@@ -27,24 +27,16 @@ import { writeDeliveryMp4Header } from "./writeDeliveryMp4Header";
 export function createRenderDeliveryHost(root: string) {
   const video: string = path.join(root, "out", "film.mp4");
   const report: string = path.join(root, "out", "render-report.json");
-  const state = {
-    /** The subject's declared delivery intent; absent, a generic render. */
-    intent: undefined as IAutoMovieDeliveryContentAudit.IIntent | undefined,
-    /** The subject's playback cut; absent, none. */
-    cut: undefined as IAutoMoviePlaybackTimeline | undefined,
-    /** Whether each frame carries a confirmed scene fault at 0.25 s. */
+  const state: IRenderDeliveryHostState = {
+    intent: undefined,
+    cut: undefined,
     sceneError: false,
-    /** Whether the decoder's video log lists an audio stream. */
+    sceneFindings: undefined,
     includeAudio: false,
-    /** Whether the encoder refuses its input. */
     refuseEncode: false,
-    /** The bytes the encoder writes as the candidate. */
-    encoded: silent() as string | Buffer,
-    /** The candidate paths the encoder wrote, in order. */
-    candidates: [] as string[],
-    /** The soundtrack path the encoder was last handed, if any. */
-    soundtrack: undefined as string | undefined,
-    /** How many draw sessions have closed. */
+    encoded: silent(),
+    candidates: [],
+    soundtrack: undefined,
     sessionsClosed: 0,
   };
   const input: Parameters<typeof AutoMovieCliRender.renderVideo>[0] = {
@@ -73,7 +65,9 @@ export function createRenderDeliveryHost(root: string) {
           {
             pass: "beauty",
             picture: { width: 2, height: 2, pixels: new Uint8ClampedArray(16).fill(255) },
-            ...(state.sceneError ? { diagnostics: diagnostics(seconds) } : {}),
+            ...(state.sceneError || state.sceneFindings !== undefined
+              ? { diagnostics: diagnostics(seconds, state.sceneFindings) }
+              : {}),
           },
         ],
         // No sound list, so no dialogue mouth is handed.
@@ -122,12 +116,14 @@ export function createRenderDeliveryHost(root: string) {
     video,
     report,
     reservation: path.join(root, "out", ".render-publish"),
-    render: (): Promise<unknown> => renderVideoImplementation(input, run),
+    render: (): ReturnType<typeof renderVideoImplementation> => renderVideoImplementation(input, run),
     readReport: async (): Promise<any> => JSON.parse(await fs.readFile(report, "utf8")),
     /** Render once and return the refusal's message; publishing fails the caller. */
     rejected: async (): Promise<string> => {
       try {
-        await renderVideoImplementation(input, run);
+        const result: Awaited<ReturnType<typeof renderVideoImplementation>> = await renderVideoImplementation(input, run);
+        if (!result.success)
+          return [...result.errors.map(({ reason }) => reason), result.value?.report].join("\n");
       } catch (error: unknown) {
         if (error instanceof Error) return error.message;
         throw error;
@@ -178,27 +174,32 @@ function soundtrack(segment: number): Buffer {
   });
 }
 
-/* Scene diagnostics with a confirmed fault on the second frame. */
-function diagnostics(seconds: number): IAutoMovieInspectionDiagnostics {
+/* Scene diagnostics with findings on the second frame. */
+function diagnostics(
+  seconds: number,
+  findings: readonly IAutoMovieInspectionDiagnostics.IFinding[] = [
+    {
+      check: "fixture",
+      key: "collision",
+      code: "SCENE_FIXTURE",
+      paths: ["bed", "person"],
+      category: "error",
+      confidence: "confirmed",
+      message: "Confirmed penetration",
+      witness: {},
+    },
+  ],
+): IAutoMovieInspectionDiagnostics {
   return {
     scope: "film/shot",
     time: { filmTime: seconds },
-    findings:
-      seconds === 0.25
-        ? [
-            {
-              check: "fixture",
-              key: "collision",
-              code: "SCENE_FIXTURE",
-              paths: ["bed", "person"],
-              category: "error",
-              confidence: "confirmed",
-              message: "Confirmed penetration",
-              witness: {},
-            },
-          ]
-        : [],
-    coverage: [{ check: "fixture", key: "collision", required: true, success: true }],
+    findings: seconds === 0.25 ? findings : [],
+    coverage: findings.map(({ check, key }) => ({
+      check,
+      key,
+      required: true,
+      success: true,
+    })),
   };
 }
 
@@ -217,4 +218,28 @@ function videoLog(audio: boolean): string {
     "[Parsed_metadata_3 @ abc] frame:1 pts:250 pts_time:0.25",
     "[Parsed_metadata_3 @ abc] lavfi.black_start=0.25",
   ].join("\n");
+}
+
+/** The fields that steer the fixture host's next attempt. */
+interface IRenderDeliveryHostState {
+  /** The subject's declared delivery intent; absent, a generic render. */
+  intent: IAutoMovieDeliveryContentAudit.IIntent | undefined;
+  /** The subject's playback cut; absent, none. */
+  cut: IAutoMoviePlaybackTimeline | undefined;
+  /** Whether each frame carries a confirmed scene fault at 0.25 s. */
+  sceneError: boolean;
+  /** Explicit measured findings at 0.25 s for this attempt. */
+  sceneFindings: readonly IAutoMovieInspectionDiagnostics.IFinding[] | undefined;
+  /** Whether the decoder's video log lists an audio stream. */
+  includeAudio: boolean;
+  /** Whether the encoder refuses its input. */
+  refuseEncode: boolean;
+  /** The bytes the encoder writes as the candidate. */
+  encoded: string | Buffer;
+  /** The candidate paths the encoder wrote, in order. */
+  candidates: string[];
+  /** The soundtrack path the encoder was last handed, if any. */
+  soundtrack: string | undefined;
+  /** How many draw sessions have closed. */
+  sessionsClosed: number;
 }

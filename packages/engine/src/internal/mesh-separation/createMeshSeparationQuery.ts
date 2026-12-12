@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMovieMeshSeparationQuery,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { triangleIndicesOf } from "../mesh-topology/triangleIndicesOf";
+import { admitTriangleIndicesOf } from "../mesh-topology/admitTriangleIndicesOf";
 import { buildMeshSeparationQuery } from "./buildMeshSeparationQuery";
 
 /**
@@ -15,10 +17,8 @@ import { buildMeshSeparationQuery } from "./buildMeshSeparationQuery";
 export function createMeshSeparationQuery(
   mesh: IAutoMovieMesh,
   representation: "source" | "float32" = "source",
-): IAutoMovieMeshSeparationQuery {
-  return buildMeshSeparationQuery(
-    mesh.positions,
-    triangleIndicesOf(mesh, "Mesh separation"),
-    representation,
-  );
+): IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null> {
+  const indices = admitTriangleIndicesOf(mesh, "Mesh separation");
+  if (!indices.success) return indices;
+  return buildMeshSeparationQuery(mesh.positions, indices.value, representation);
 }

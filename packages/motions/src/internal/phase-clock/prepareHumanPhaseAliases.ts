@@ -1,9 +1,9 @@
-import type { IAutoMovieMotionClock } from "@automovie/interface";
+import type { IAutoMovieMotionClock, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPhaseAlias } from "./IHumanPhaseAlias";
 import { MOTION_CLOCK_END } from "./MOTION_CLOCK_END";
 import { MOTION_CLOCK_START } from "./MOTION_CLOCK_START";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The added names with the instant each names on the clock, each refused on its
@@ -15,17 +15,17 @@ export function prepareHumanPhaseAliases(
   clock: IAutoMovieMotionClock,
   instants: readonly string[],
   instantOf: (instant: string) => string,
-): IHumanPhaseAlias[] {
+): IAutoMovieResult<IHumanPhaseAlias[], IAutoMovieMotionError, null> {
   const occupied: Set<string> = new Set([
     MOTION_CLOCK_START,
     MOTION_CLOCK_END,
     ...instants,
     ...clock.instants.map(({ name }): string => name),
   ]);
-  return Object.entries(names).map(
-    ([instant, alias]: [string, string | undefined]): IHumanPhaseAlias => {
+  const aliases: IHumanPhaseAlias[] = [];
+  for (const [instant, alias] of Object.entries(names)) {
       if (alias === undefined || occupied.has(alias))
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "parameter",
           axis: `${axis}.${instant}`,
           value: alias,
@@ -33,7 +33,7 @@ export function prepareHumanPhaseAliases(
           fix: "give each added name a word no instant of the phases takes",
         });
       occupied.add(alias);
-      return { name: alias, instant: instantOf(instant) };
-    },
-  );
+      aliases.push({ name: alias, instant: instantOf(instant) });
+  }
+  return { success: true, value: aliases };
 }

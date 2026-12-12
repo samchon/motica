@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBalance,
@@ -14,6 +15,7 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanRise,
   IAutoMovieMotionHumanSeated,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -30,7 +32,8 @@ import { fixed as humanPhysicsFixed } from "../../../law/human-physics/fixed";
 import { prepare as humanPhysicsPrepare } from "../../../law/human-physics/prepare";
 import { prepareDuring as humanPhysicsPrepareDuring } from "../../../law/human-physics/prepareDuring";
 import { prepareStandRoot } from "../../../locomotion/prepareStandRoot";
-import { motionManner } from "../../../phase-clock/motionManner";
+import { readMotionManner } from "../../../phase-clock/readMotionManner";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { prepareHumanFramePoint } from "../../../reference-frames/prepareHumanFramePoint";
 import { prepareHipJoints } from "../../../rider-placement/equestrian/prepareHipJoints";
 import { humanMountOffPlan } from "../../../rider-placement/mount-transfers/humanMountOffPlan";
@@ -115,7 +118,7 @@ import { balance as riseBalance } from "./balance";
  */
 export function plan(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRise.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const socketOf: ReturnType<typeof seatedPrepareSocket> =
     seatedPrepareSocket(body);
@@ -125,16 +128,21 @@ export function plan(
 
   // A seat above the band with a foot off the floor is got off, not risen from over the feet.
   if (seatedPreparePerched(body)(context.entry, start, under)) {
-    humanPhysicsFixed(
+    const balance = humanPhysicsFixed(
       context.params,
       "perch dismounts require the seat and feet together to support the transfer",
       { balance: riseBalance },
     );
-    return humanMountOffPlan(context, start, r);
+    const dismount: ReturnType<typeof humanMountOffPlan> = humanMountOffPlan(context, start, r);
+    return balance.success
+      ? dismount
+      : { ...dismount, warnings: [...balance.errors, ...(dismount.warnings ?? [])] };
   }
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, context.params.manner);
+  if (!manner.success) return manner;
   const rising: number =
     seatedTrajectoryDescent(r) *
-    motionManner(context, context.params.manner).tempo;
+    manner.value.tempo;
   const yaw: number = context.entry.posture.yaw;
   const legged: ReturnType<ReturnType<typeof prepareStandingLegs>> =
     prepareStandingLegs(body)(yaw);
@@ -305,7 +313,7 @@ export function plan(
   // continuing the swivel the trajectory chose before it.
   const releasing: number = 0.3 * rising;
   const released: number = prepared + away + releasing;
-  const { posture: rose, settles }: IRiseBodyBody = riseBody({
+  const preparedBody: ReturnType<typeof riseBody> = withContactWarnings(riseBody({
     context,
     body,
     yaw,
@@ -333,7 +341,9 @@ export function plan(
     released,
     STOOD: RISE_STOOD,
     LAG: RISE_LAG,
-  });
+  }), manner);
+  if (!preparedBody.success) return preparedBody;
+  const { posture: rose, settles }: IRiseBodyBody = preparedBody.value;
   const seatedSupport: IAutoMovieMotionHumanEntryState.ISupport | undefined =
     context.entry.supports.find(
       (contact: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
@@ -417,6 +427,7 @@ export function plan(
     context.offset,
     { end: duration, events },
     context.time,
+    context.notice,
   );
   const window: IAutoMovieMotionHumanBalance.Window =
     requested?.by === "hips"
@@ -426,6 +437,7 @@ export function plan(
     window?.by === "trunk"
       ? prepareBearingTrunkBalance(body, window, duration, contacts)
       : prepareGroundedBalance(body, window);
+  if (!adjust.success) return withContactWarnings(adjust, preparedBody);
   // The correction is solved at its knots on the rise's own posture and
   // read from their trajectory (`prepareHumanPostureCorrection`).
   const corrected: (
@@ -448,7 +460,7 @@ export function plan(
           (
             posture: IAutoMovieMotionHumanPosture,
             t: number,
-          ): IAutoMovieMotionHumanPosture => adjust(posture, t),
+          ): IAutoMovieMotionHumanPosture => adjust.value(posture, t),
           {
             root: HUMAN_BALANCE_TOLERANCE,
             angle: AutoMovieEngineRomTolerance,
@@ -456,11 +468,14 @@ export function plan(
           },
         );
   return {
-    end: duration,
-    events,
-    ...humanPhysicsDeclared(context.params, window),
-    contacts,
-    base: { kind: "standing" },
-    posture: (t: number): IAutoMovieMotionHumanPosture => corrected(rose(t), t),
+    ...withContactWarnings(adjust, preparedBody),
+    value: {
+      end: duration,
+      events,
+      ...humanPhysicsDeclared(context.params, window),
+      contacts,
+      base: { kind: "standing" },
+      posture: (t: number): IAutoMovieMotionHumanPosture => corrected(rose(t), t),
+    },
   };
 }

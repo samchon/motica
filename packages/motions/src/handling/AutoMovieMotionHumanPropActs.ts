@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPushPull,
   IAutoMovieMotionHumanRelease,
 } from "@automovie/interface";
@@ -9,7 +8,7 @@ import { pushPull as pushPullPushPull } from "../internal/push-pull/pushPull";
 import { release as throwingRelease } from "../internal/throwing/release";
 
 /**
- * A hand's acts on the prop it holds that move the prop rather than the body.
+ * A person releasing, moving or pressing a prop with their hands.
  */
 export namespace AutoMovieMotionHumanPropActs {
   /**
@@ -31,19 +30,18 @@ export namespace AutoMovieMotionHumanPropActs {
    *
    * @param context The occurrence, with the hand, prop or launch bound.
    * @returns The prepared release.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `hand` when the hand
+   * @throws {Error} `affordance` on `hand` when the hand
    *   holds nothing and no prop is loosed.
    * @mechanics delegated
    */
   export function release(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRelease.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof throwingRelease> {
     return throwingRelease(context);
   }
 
   /**
-   * A heavy load moved by its two handles without being carried: pushed ahead
-   * walking forward, or pulled walking backward
+   * Move a load by its two handles or press it in place with open palms
    * (`IAutoMovieMotionHumanPushPull.IParams`).
    *
    * The hands close on the handles where the load stands and carry it with the
@@ -52,23 +50,25 @@ export namespace AutoMovieMotionHumanPropActs {
    * (`light` 45.5 N, `moderate` 222.5 N, `heavy` 400.5 N), which
    * `AutoMovieMotionHumanCustody.measurePush` balances into the trunk's lean
    * and the walk's pace. A pull keeps the entry heading, facing the load.
+   * A drag walks forward with both handles behind the hips and leans
+   * into the travel. In place, `Custody.press` fits open palms to the
+   * material the force acts against, while both feet keep their plants.
    *
-   * Events: `roll` as the walk starts and `release` as the hands let go at the
-   * stop. Cuts to standing or walking open at `release`.
+   * Events: `roll` at the start of travel, or `press` as the stationary
+   * pressure starts. `release` ends either contact. Cuts to standing or
+   * walking open at `release`.
    *
-   * @param context The standing entry, the load, its handles and the
-   *   destination.
-   * @returns The prepared haul.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `way` for a drag and
-   *   on `moves` for a press in place, which wait on their commands (#4896),
-   *   and on `to` when absent; `base` on a nonstanding or unplanted entry;
-   *   `affordance` or `reach` as the handle grips refuse.
-   * @mechanics local the load level's resistance and the walk under the haul
-   *   (`pushPull`)
+   * @param context The standing entry, the load and its named sites, plus the
+   *   destination for travel or the dwell for stationary pressure.
+   * @returns The prepared travel or press.
+   * @throws {Error} `parameter` on a missing destination
+   *   or positive dwell, or a stationary drag. The custody and walk commands
+   *   admit the terrain, force, material, and grips against the current body.
+   * @mechanics delegated
    */
   export function pushPull(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPushPull.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof pushPullPushPull> {
     return pushPullPushPull(context);
   }
 }

@@ -20,9 +20,19 @@ export interface IAutoMovieSubdivisionParameter {
    */
   corner: number | null;
 
-  /** First local coordinate, from 0 to 1. */
+  /**
+   * First local coordinate, from 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   u: number;
 
-  /** Second local coordinate, from 0 to 1. */
+  /**
+   * Second local coordinate, from 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   v: number;
 }

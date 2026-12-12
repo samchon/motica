@@ -3,11 +3,15 @@ import type {
   IAutoMovieFollowPathMotion,
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieMotion,
+  IAutoMovieMotionTrajectory,
   IAutoMovieMotionTrajectoryInterval,
   IAutoMoviePathLocomotion,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
+  IAutoMovieError,
   IAutoMovieSpeedProfile,
   IAutoMovieSuperposeMinimumJerk,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieTransform,
   IAutoMovieVector3,
   IAutoMovieWarpRoot,
@@ -53,16 +57,16 @@ export namespace AutoMovieEngineMotionTrajectory {
    * from the phases before it.
    *
    * @param props The start, the rates and the stretches.
-   * @returns The profile.
-   * @throws {Error} When the start, a given rate, a speed, a length, a duration
-   *   or a cap is not in its range, a stretch that changes speed lacks a rate
-   *   it needs, a distance stretch's mark lies outside what its length can
-   *   reach, its cap is below its entry or its mark, or a seconds stretch
-   *   changes speed faster than the rates allow.
+   * @returns The profile or its admitted prefix with the finding for the
+   *   first stretch that cannot run. Refused entry settings have no prefix.
    */
   export function speedProfile(
     props: IAutoMovieSpeedProfile.IProps,
-  ): IAutoMovieSpeedProfile.IProfile {
+  ): IAutoMovieResult<
+    IAutoMovieSpeedProfile.IProfile,
+    IAutoMovieMotionTrajectory.IError,
+    IAutoMovieSpeedProfile.IProfile | null
+  > {
     return prepareMotionSpeedProfile(props);
   }
 
@@ -155,14 +159,21 @@ export namespace AutoMovieEngineMotionTrajectory {
    * the larger of the endpoint RMS and sampled physical estimates. The
    * controller uses these estimates on each attempted step.
    *
-   * @throws {Error} For invalid integration bounds, step, tolerance, partition,
-   *   error scope, defect mode or rate shape. Also throws for an empty state,
-   *   an unsafe fixed step count, a negative defect or exhausted adaptive time
-   *   resolution or step attempts. Errors thrown by the model propagate.
+   * When adaptive integration stops, the value holds the admitted interval
+   * ending at the last accepted knot. Errors thrown by the model propagate.
    */
   export function integrateMotionTrajectory(
+    props: IAutoMovieIntegrateMotionTrajectory.IFixedProps,
+  ): IAutoMovieResult.ISuccess<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieTrajectoryIntegrationError>;
+  export function integrateMotionTrajectory(
     props: IAutoMovieIntegrateMotionTrajectory.IProps,
-  ): IAutoMovieIntegrateMotionTrajectory.ITrajectory {
+  ): IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieTrajectoryIntegrationError>;
+  export function integrateMotionTrajectory<Finding extends IAutoMovieError>(
+    props: IAutoMovieIntegrateMotionTrajectory.IFixedReadProps<Finding>,
+  ): IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, Finding, IAutoMovieIntegrateMotionTrajectory.ITrajectory | null>;
+  export function integrateMotionTrajectory<Finding extends IAutoMovieError>(
+    props: IAutoMovieIntegrateMotionTrajectory.IProps | IAutoMovieIntegrateMotionTrajectory.IFixedReadProps<Finding>,
+  ): IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieTrajectoryIntegrationError | Finding, IAutoMovieIntegrateMotionTrajectory.ITrajectory | null> {
     return integrateMotionTrajectoryDynamics(props);
   }
 
@@ -184,12 +195,16 @@ export namespace AutoMovieEngineMotionTrajectory {
    * Facing follows the tangent through the shortest turn and carries the gait's
    * local root offsets with it.
    *
-   * Throws for invalid timing, an unrepresentable baked duration, or a path
-   * without a usable stretch between adjacent waypoints.
+   * A refused waypoint retains any usable path prefix. Invalid entry timing
+   * has no baked value.
    */
   export function followPathMotion(
     props: IAutoMovieFollowPathMotion.IProps,
-  ): IAutoMoviePathLocomotion {
+  ): IAutoMovieResult<
+    IAutoMoviePathLocomotion,
+    IAutoMovieMotionTrajectory.IError,
+    IAutoMoviePathLocomotion | null
+  > {
     return prepareFollowPathMotion(props);
   }
 
@@ -210,6 +225,7 @@ export namespace AutoMovieEngineMotionTrajectory {
    * and add velocity times global seconds to its root. Velocity uses the
    * receiving motion's metre frame, not necessarily the final staged world
    * frame; optional facing rotates base root translation and orientation.
+   * A nonadvancing baked clock retains the usable keyframe prefix.
    */
   export function travelMotion(
     id: string,
@@ -217,7 +233,7 @@ export namespace AutoMovieEngineMotionTrajectory {
     cycles: number,
     velocity: IAutoMovieVector3,
     facing?: IAutoMovieQuaternion,
-  ): IAutoMovieMotion {
+  ): ReturnType<typeof prepareTravelMotion> {
     return prepareTravelMotion(id, base, cycles, velocity, facing);
   }
 
@@ -248,6 +264,7 @@ export namespace AutoMovieEngineMotionTrajectory {
    * direction at a requested positive speed. Whole cycles determine duration; a
    * trip shorter than half a nominal stride compresses one cycle, and optional
    * faceTravel aligns model +Z with the horizontal heading.
+   * Refused inputs and any baked prefix are carried by the trajectory result.
    */
   export function locomoteMotion(
     id: string,
@@ -256,7 +273,7 @@ export namespace AutoMovieEngineMotionTrajectory {
     speed: number,
     direction: IAutoMovieVector3,
     faceTravel: boolean | undefined = undefined,
-  ): IAutoMovieMotion {
+  ): ReturnType<typeof prepareLocomoteMotion> {
     return prepareLocomoteMotion(
       id,
       gait,

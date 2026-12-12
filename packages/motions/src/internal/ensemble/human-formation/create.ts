@@ -1,34 +1,34 @@
-import type { IAutoMovieMotionHumanFormation } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanFormation, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
+import type { IPrepared as IHumanFormationPrepared } from "./IPrepared";
 import { capacity as humanFormationCapacity } from "./capacity";
-import { prepare as humanFormationPrepare } from "./prepare";
+import { admitFormation } from "./prepare";
 
 /**
  * A formation checked: every block's count within its layout's capacity, every
  * size positive.
  *
  * @param formation The formation.
- * @returns The same formation.
- * @throws {AutoMovieMotionHumanRefusal} A `parameter` refusal naming the block and the value
- * at fault.
+ * @param read The guide's placed root reader, when required.
+ * @returns The placed formation or a finding naming the block or frame at fault.
  */
 export function create(
   formation: IAutoMovieMotionHumanFormation,
-): IAutoMovieMotionHumanFormation {
+  read?: IAutoMovieMotionHumanFormation.Reader,
+): IAutoMovieResult<IHumanFormationPrepared, IAutoMovieMotionError, IHumanFormationPrepared | null> {
   if (formation.blocks.length === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "blocks",
       value: 0,
       reason: "a formation has no block",
       fix: "give the formation at least one block",
     });
-  formation.blocks.forEach(
-    (block: IAutoMovieMotionHumanFormation.IBlock, b: number): void => {
+  for (const [b, block] of formation.blocks.entries()) {
       const capacity: number = humanFormationCapacity(block.layout);
       if (block.count <= 0 || block.count > capacity)
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "parameter",
           axis: `blocks[${b}].count`,
           value: block.count,
@@ -41,10 +41,7 @@ export function create(
           reason: `block ${b} holds ${block.count} members, which its ${block.layout.kind} layout cannot place`,
           fix: "give the block a whole number of members its layout holds",
         });
-    },
-  );
+  }
 
-  // A path frame that cannot be laid is refused here, as the formation is checked.
-  if (formation.frame.kind === "path") humanFormationPrepare(formation);
-  return formation;
+  return admitFormation(formation, read);
 }

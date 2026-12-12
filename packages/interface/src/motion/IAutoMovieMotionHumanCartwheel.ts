@@ -33,6 +33,8 @@ export namespace IAutoMovieMotionHumanCartwheel {
      * Seconds the cartwheel takes, positive; 1.6 s when absent
      * (`cartwheel.SECONDS`, provisional: no study of a cartwheel's duration was
      * read).
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }

@@ -9,6 +9,9 @@ import { BIN_MODELS } from "../street-fixtures/BIN_MODELS";
 import { BIN_ESTIMATES as ESTIMATES } from "./BIN_ESTIMATES";
 import { BIN_UNITS } from "./BIN_UNITS";
 import type { IBinModel } from "./IBinModel";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A waste container standing on the ground: a two-wheeled bin or a front-load
@@ -17,22 +20,28 @@ import type { IBinModel } from "./IBinModel";
 export function createBinArchetype(
   params: AutoMovieArchetypeBin.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBin.Affordance,
   AutoMovieArchetypeBin.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBin.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBin.Dimension>(
       "bin",
       BIN_UNITS,
       seed,
+      {},
+      errors,
     );
   const kind: AutoMovieArchetypeBin.Kind = params.kind;
+  if (!Object.hasOwn(BIN_MODELS, kind))
+    return refuseArchetypeVariant("bin", "kind", kind, BIN_MODELS);
   const model: IBinModel = draw.model<AutoMovieArchetypeBin.Model>(
     "model",
     params.model,
     BIN_MODELS[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const read: Readonly<
     Partial<Record<AutoMovieArchetypeBin.Dimension, number>>
   > = model.figures;
@@ -162,8 +171,11 @@ export function createBinArchetype(
     width,
     depth: height,
   });
-  return builder.build(
-    read.mass!,
-    kind === "dumpster" ? { rests: "steel" } : {},
-  );
+  return {
+    success: true,
+    value: builder.build(
+      read.mass!,
+      kind === "dumpster" ? { rests: "steel" } : {},
+    ),
+  };
 }

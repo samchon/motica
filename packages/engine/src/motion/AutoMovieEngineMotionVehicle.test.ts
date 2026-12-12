@@ -11,14 +11,11 @@ import { AutoMovieEngineMotionVehicle } from "../index";
 function steered(
   props: IAutoMovieMotionVehicle.IAckermann,
 ): IAutoMovieMotionVehicle.ISteer {
-  const result:
-    | IAutoMovieMotionVehicle.ISuccess
-    | IAutoMovieMotionVehicle.IFailure =
-    AutoMovieEngineMotionVehicle.prepareAckermann(props)({
-      curvature: props.curvature,
-      ...(props.reverse === undefined ? {} : { reverse: props.reverse }),
-    });
-  if (result.success === false) throw new Error(result.reason);
+  const result = AutoMovieEngineMotionVehicle.prepareAckermann(props)({
+    curvature: props.curvature,
+    ...(props.reverse === undefined ? {} : { reverse: props.reverse }),
+  });
+  if (result.success === false) throw new Error(result.errors[0]!.reason);
   return result.value;
 }
 

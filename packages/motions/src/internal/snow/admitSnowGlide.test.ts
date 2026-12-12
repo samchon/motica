@@ -3,18 +3,13 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanSurface } from "@automovie/interface";
 
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admitSnowGlide } from "./admitSnowGlide";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 /** The axis a refused transfer names, or undefined when it is admitted. */
 function refusal(duration: number, transfer: IAutoMovieMotionHumanSurface.ISkiEdgeTransfer): string | undefined {
-  try {
-    admitSnowGlide(duration, transfer);
-  } catch (error: unknown) {
-    if (error instanceof AutoMovieMotionHumanRefusal) return error.axis;
-    throw error;
-  }
-  return undefined;
+  const result: ReturnType<typeof admitSnowGlide> = admitSnowGlide(duration, transfer);
+  return result.success ? undefined : readMotionFinding(result).axis;
 }
 
 describe("admitSnowGlide", () => {

@@ -1,5 +1,7 @@
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanBodyApertures,
   IAutoMovieLoftChain,
 } from "@automovie/interface";
@@ -22,10 +24,12 @@ export function humanBodyAperturesDetail(
   target: IAutoMovieLoftChain,
   heights: readonly number[],
   phases: readonly number[],
-): number[] {
-  if (!boxes.length) return [...heights];
-  function near(s: number): boolean {
-    return AutoMovieEngineLoftChain.ring(target, s, phases).some(
+): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
+  if (!boxes.length) return { success: true, value: [...heights] };
+  function near(s: number): IAutoMovieResult<boolean, IAutoMovieGeometryError, null> {
+    const ring: ReturnType<typeof AutoMovieEngineLoftChain.ring> = AutoMovieEngineLoftChain.ring(target, s, phases);
+    if (!ring.success) return ring;
+    const value: boolean = ring.value.some(
       (p: [number, number, number]): boolean =>
         boxes.some(
           ([lo, hi]: [
@@ -40,6 +44,7 @@ export function humanBodyAperturesDetail(
             p[2] <= hi[2],
         ),
     );
+    return { ...ring, value };
   }
   return humanBodyAperturesSplit(heights, near);
 }

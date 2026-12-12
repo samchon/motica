@@ -79,6 +79,8 @@ export namespace IAutoMovieMotionContactFreedom {
      * The distance from the ball's centre to the site's contact, metres,
      * positive: the ball's radius plus the palm's stand-off on it. The centre
      * lies this far along the site's palm normal from the site.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
 
@@ -87,6 +89,9 @@ export namespace IAutoMovieMotionContactFreedom {
      * any direction from the site, from 0 to 90. Take it as the arc the
      * palm's half breadth `e` spans on the ball, `asin(min(1, e / radius))`,
      * so the palm keeps covering the site.
+     *
+     * @minimum 0
+     * @maximum 90
      */
     band: number;
   }
@@ -97,10 +102,18 @@ export namespace IAutoMovieMotionContactFreedom {
    * less the hand's breadth, split about the site.
    */
   export interface ISlide {
-    /** The slide against the axis's direction, metres, at least 0. */
+    /**
+     * The slide against the axis's direction, metres, at least 0.
+     *
+     * @minimum 0
+     */
     back: number;
 
-    /** The slide along the axis's direction, metres, at least 0. */
+    /**
+     * The slide along the axis's direction, metres, at least 0.
+     *
+     * @minimum 0
+     */
     ahead: number;
   }
 
@@ -110,10 +123,18 @@ export namespace IAutoMovieMotionContactFreedom {
    * 0, and are mirrored with the limb.
    */
   export interface ITurn {
-    /** The least turn, degrees, from -180. */
+    /**
+     * The least turn, degrees, from -180.
+     *
+     * @minimum -180
+     */
     from: number;
 
-    /** The greatest turn, degrees, at least `from` and at most 180. */
+    /**
+     * The greatest turn, degrees, at least `from` and at most 180.
+     *
+     * @maximum 180
+     */
     to: number;
   }
 }

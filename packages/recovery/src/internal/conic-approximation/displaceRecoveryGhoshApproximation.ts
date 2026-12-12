@@ -1,21 +1,25 @@
 import type { IAutoMovieGhoshConicApproximationDisplacement } from "@automovie/interface";
 
-/** Measures a unique normal intersection with a compactified bitangent conic. */
+/**
+ * Measures a unique normal intersection with a compactified bitangent conic.
+ *
+ * With `rho = w / (1 + w)`, the implicit conic is
+ * `(1 - rho)^2 * l1^2 - 4 * rho^2 * l0 * l2 = 0` in the barycentric coordinates
+ * of the endpoint tangent triangle. At `rho = 1` it is the union of the
+ * triangle's two tangent edges, used only as a boundary search limit. A double
+ * algebraic root counts as one geometric intersection.
+ *
+ * @param coordinate The source point and its Euclidean unit normal in the
+ *   tangent triangle; normal coordinates are per millimetre.
+ * @param rho The compactified weight.
+ * @returns The normal displacement in millimetres for a unique intersection
+ *   inside the positive tangent triangle, or `undefined` for none or two
+ *   distinct valid roots.
+ */
 export function displaceRecoveryGhoshApproximation(
   coordinate: IAutoMovieGhoshConicApproximationDisplacement.ICoordinate,
   rho: number,
 ): number | undefined {
-  /**
-   * Intersect a Euclidean unit normal with a compactified bitangent conic family.
-   * The barycentric point and normal use the endpoint tangent triangle; normal
-   * coordinates have inverse-millimetre units. For rho=w/(1+w), the implicit
-   * conic is (1-rho)^2_l1^2-4_rho^2_l0_l2=0. At rho=1 this is the union of the
-   * triangle's two tangent edges, used only as a boundary search limit.
-   *
-   * A finite normal displacement is returned only for a unique intersection in
-   * the positive tangent triangle. Two distinct valid roots remain unsupported; a
-   * double algebraic root is one geometric intersection. No shape is emitted.
-   */
   const l: readonly number[] = coordinate.value;
   const n: readonly number[] = coordinate.normal;
   const conic: number = (1 - rho) ** 2;

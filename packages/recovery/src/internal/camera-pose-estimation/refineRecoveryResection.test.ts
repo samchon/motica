@@ -6,13 +6,14 @@ import type {
   IAutoMovieRecoveryResectionRefinement,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { refineRecoveryResection } from "./refineRecoveryResection";
 
 describe("refineRecoveryResection", (): void => {
   const fixture = createRecoveryMapNumericalFixture();
-  const chart: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[2]);
+  const chart: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[2]));
   const truth: IAutoMovieRecoveryMapPose = fixture.poses[2];
 
   /** The true pose turned 0.01 rad about y and shifted 2 cm along x. */

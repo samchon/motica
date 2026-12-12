@@ -95,7 +95,7 @@ export namespace AutoMovieViewerDisplay {
     readFrame(): Omit<ICompletedFrame, "control"> | undefined;
     /** Original draw; must throw if it refuses the requested state. */
     produce(seconds: number): void;
-    /** Publish a newly supplied legacy observation at these seconds. */
+    /** Publish a newly supplied producer observation at these seconds. */
     publish(frame: Omit<ICompletedFrame, "control">, seconds: number): void;
   }
 
@@ -371,13 +371,6 @@ export namespace AutoMovieViewerDisplay {
     camera: THREE.PerspectiveCamera;
   }
 
-  /** Reports whether a viewport resize changed the raster or projection. */
-  export type IViewportResizer = (
-    width: number,
-    height: number,
-    pixelRatio: number,
-  ) => boolean;
-
   /** Canvas style and CSS dimensions for a capture host. */
   export interface IApplyCaptureCanvasSizeRequest {
     /** Canvas-like object whose CSS dimensions are set. */
@@ -394,10 +387,10 @@ export namespace AutoMovieViewerDisplay {
     style: Pick<HTMLCanvasElement["style"], "width" | "height">;
   };
 
-  /** Create a synchronizer for CSS viewport dimensions and renderer raster. */
+  /** Prepare a viewport synchronizer that reports raster or projection changes. */
   export function createViewportResize(
     request: AutoMovieViewerDisplay.IViewportResizeRequest,
-  ): AutoMovieViewerDisplay.IViewportResizer {
+  ): ReturnType<typeof createViewportResizeInternal> {
     return createViewportResizeInternal(request);
   }
 

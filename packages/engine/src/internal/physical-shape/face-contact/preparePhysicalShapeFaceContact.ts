@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMoviePhysicalShape,
   IAutoMoviePlanarPoint,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -37,14 +39,12 @@ export function preparePhysicalShapeFaceContact(
   face: IAutoMovieRigidTransform,
   outline: readonly IAutoMovieVector3[],
   column: IAutoMovieVector3 = UP,
-): (
-  shape: AutoMovieEnginePhysicsFaceContactTypes.Shape,
-) => (
-  pose: IAutoMovieRigidTransform,
-) => AutoMovieEnginePhysicsFaceContactTypes.IContact | undefined {
+): IAutoMovieResult<AutoMovieEnginePhysicsFaceContactTypes.PrepareShape, IAutoMovieGeometryError, null> {
+  const partitioned = partition(outline);
+  if (!partitioned.success) return partitioned;
+  const pieces: readonly (readonly ISide[])[] = partitioned.value;
+  if (pieces.length === 0) return { ...partitioned, value: () => () => undefined };
   const inverse: IAutoMovieQuaternion = inverseQuaternion(face.rotation);
-  const pieces: readonly (readonly ISide[])[] = partition(outline);
-  if (pieces.length === 0) return () => () => undefined;
   const axis: IAutoMovieVector3 = scaleVector3(column, 1 / column.y);
   const orthogonal: boolean = axis.x === 0 && axis.z === 0;
   function project(point: IAutoMovieVector3): IAutoMovieVector3 {
@@ -64,7 +64,11 @@ export function preparePhysicalShapeFaceContact(
   const prisms: readonly ReturnType<typeof prepareRoundPrism>[] = pieces.map(
     (sides) => prepareRoundPrism(sides, axis, project),
   );
-  return (shape) => {
+  return { ...partitioned, value: bind };
+
+  function bind(shape: AutoMovieEnginePhysicsFaceContactTypes.Shape): (
+    pose: IAutoMovieRigidTransform,
+  ) => AutoMovieEnginePhysicsFaceContactTypes.IContact | undefined {
     const frameAt: ReturnType<typeof preparePhysicalShapeFrame> =
       preparePhysicalShapeFrame(shape);
     const supportAt: ReturnType<typeof prepareSupport> = prepareSupport(shape);
@@ -150,7 +154,7 @@ export function preparePhysicalShapeFaceContact(
       }
       return best;
     };
-  };
+  }
 }
 
 /** The lowest capsule axis projected once for every piece of the face. */
@@ -194,10 +198,10 @@ function prepareSupport(
 /** Split a polygon into convex pieces that keep a concave boundary. */
 function partition(
   outline: readonly IAutoMovieVector3[],
-): readonly (readonly ISide[])[] {
+): IAutoMovieResult<readonly (readonly ISide[])[], IAutoMovieGeometryError, null> {
   const sides: readonly ISide[] = polygon(outline);
-  if (sides.length === 0) return [];
   if (
+    sides.length !== 0 &&
     sides.every((side: ISide): boolean =>
       outline.every(
         (point: IAutoMovieVector3): boolean =>
@@ -206,15 +210,18 @@ function partition(
       ),
     )
   )
-    return [sides];
+    return { success: true, value: [sides] };
   const points: readonly IAutoMoviePlanarPoint[] = outline.map(
     ({ x, z }: IAutoMovieVector3): IAutoMoviePlanarPoint => ({ x, y: z }),
   );
-  return AutoMovieEngineDrawing.triangulateAutoMoviePolygon(points)
+  const triangles = AutoMovieEngineDrawing.triangulateAutoMoviePolygon(points);
+  if (!triangles.success) return triangles;
+  const value: ISide[][] = triangles.value
     .map((triangle): ISide[] =>
       polygon(triangle.map((i: number): IAutoMovieVector3 => outline[i]!)),
     )
     .filter((piece: ISide[]): boolean => piece.length !== 0);
+  return { ...triangles, value };
 }
 
 /** Read nonzero polygon edges, oriented toward the interior. */

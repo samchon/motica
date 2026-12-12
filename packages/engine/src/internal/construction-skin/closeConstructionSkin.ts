@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConstructionState,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidMesh,
   IAutoMovieSolidSurface,
@@ -14,7 +16,7 @@ export function closeConstructionSkin(
   body: IAutoMovieSolidBody.IBody,
   state: IAutoMovieConstructionState.IState,
   open: readonly (readonly IAutoMovieSolidMesh.IOpen[])[],
-): void {
+): IAutoMovieResult<IAutoMovieSolidBody.IBody, IAutoMovieGeometryError> {
   const chainOf: Map<IAutoMovieSolidSurface, IAutoMovieLoftChain> = new Map(
     state.chainSurfaces.map(
       (
@@ -26,6 +28,8 @@ export function closeConstructionSkin(
       ],
     ),
   );
+  const errors: IAutoMovieGeometryError[] = [];
+  const warnings: IAutoMovieGeometryError[] = [];
   body.faces.forEach((f: IAutoMovieSolidBody.IFace, i: number): void => {
     const chain: IAutoMovieLoftChain | undefined = chainOf.get(f.surface);
     if (chain === undefined) return;
@@ -44,14 +48,19 @@ export function closeConstructionSkin(
       if (pole === undefined) continue;
       const station: number =
         pole.source?.station ?? (end === "bottom" ? first : last);
-      const point: [number, number, number] =
+      const sampled: ReturnType<typeof closeConstructionSkinOwnedPoint> =
         pole.source === undefined
-          ? pole.point
+          ? { success: true, value: pole.point }
           : closeConstructionSkinOwnedPoint(f.surface, station);
+      if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+      if (!sampled.success) {
+        errors.push(...sampled.errors);
+        continue;
+      }
       const owner: number = AutoMovieEngineSolidMeshWrite.owner(body.mesh, f.surface);
       const apex: number = AutoMovieEngineSolidMeshWrite.vertex(
         body.mesh,
-        point,
+        sampled.value,
         owner,
         station,
         0,
@@ -71,4 +80,9 @@ export function closeConstructionSkin(
       );
     }
   });
+  const findings: Pick<IAutoMovieResult.ISuccess<IAutoMovieSolidBody.IBody, IAutoMovieGeometryError>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value: body, ...findings }
+    : { success: false, value: body, errors, ...findings };
 }

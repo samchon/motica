@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -7,4 +9,4 @@ import type {
 export type SelectWardrobeSleeveRoll = (
   points: readonly IAutoMovieVector3[],
   rotations: readonly IAutoMovieQuaternion[],
-) => IAutoMovieQuaternion;
+) => IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null>;

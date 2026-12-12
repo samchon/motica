@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
 
 /**
@@ -43,7 +45,11 @@ export interface IAutoMovieSolidAtlas {
    *   segment. A single-surface adapter always returns true; domain admission
    *   is separate.
    */
-  kept(face: number, u: number, v: number): boolean;
+  kept(
+    face: number,
+    u: number,
+    v: number,
+  ): IAutoMovieResult<boolean, IAutoMovieGeometryError, null>;
 
   /**
    * The neighbour across a face's boundary nearest a chart point that lies past
@@ -60,7 +66,7 @@ export interface IAutoMovieSolidAtlas {
     face: number,
     u: number,
     v: number,
-  ): IAutoMovieSolidAtlas.IAcrossResult | null;
+  ): IAutoMovieResult<IAutoMovieSolidAtlas.IAcrossResult | null, IAutoMovieGeometryError, null>;
 }
 
 /** Named shapes of `IAutoMovieSolidAtlas`. */

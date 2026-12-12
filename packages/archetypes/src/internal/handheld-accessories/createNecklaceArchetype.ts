@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -12,6 +15,8 @@ import { NECKLACE_PIECES } from "./NECKLACE_PIECES";
 import { NECKLACE_SIDE } from "./NECKLACE_SIDE";
 import { NECKLACE_UNITS } from "./NECKLACE_UNITS";
 import { depthNecklaceArchetype } from "./depthNecklaceArchetype";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * Build a rigid elliptical necklace lying in model XZ with its back at the
@@ -20,20 +25,25 @@ import { depthNecklaceArchetype } from "./depthNecklaceArchetype";
 export function createNecklaceArchetype(
   params: AutoMovieArchetypeNecklace.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeNecklace.Affordance,
   AutoMovieArchetypeNecklace.Dimension
 > {
   const kind: AutoMovieArchetypeNecklace.Kind = params.kind ?? "chain";
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeNecklace.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeNecklace.Dimension>(
       kind === "chain" ? "necklace" : "neckMedal",
       NECKLACE_UNITS,
       seed,
       params,
+      errors,
     );
+  if (!Object.hasOwn(NECKLACE_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, NECKLACE_BANDS);
   const d: Record<AutoMovieArchetypeNecklace.Dimension, number> =
     draw.dimensions(NECKLACE_BANDS[kind]);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeNecklace.Affordance,
     AutoMovieArchetypeNecklace.Dimension
@@ -145,5 +155,5 @@ export function createNecklaceArchetype(
       aperture: 2 * thread,
     });
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

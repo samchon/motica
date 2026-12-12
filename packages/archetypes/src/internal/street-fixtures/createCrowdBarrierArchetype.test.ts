@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { IAutoMovieModelPart } from "@automovie/interface";
 
 import { createCrowdBarrierArchetype } from "./createCrowdBarrierArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 1e-12;
 
@@ -12,7 +13,7 @@ function x(part: IAutoMovieModelPart): number {
 }
 
 test("spaces the pickets evenly between the posts, as many as fit the spacing less one", (): void => {
-  const barrier = createCrowdBarrierArchetype({}, 9);
+  const barrier = requireArchetypeFixture(createCrowdBarrierArchetype({}, 9));
   const { length, tube, spacing } = barrier.dimensions;
   assert.ok(length !== undefined && tube !== undefined && spacing !== undefined);
   const span: number = length - 2 * tube;
@@ -25,7 +26,7 @@ test("spaces the pickets evenly between the posts, as many as fit the spacing le
 });
 
 test("grips the top rail along its length between the posts, its centre a tube's radius under the top", (): void => {
-  const barrier = createCrowdBarrierArchetype({}, 9);
+  const barrier = requireArchetypeFixture(createCrowdBarrierArchetype({}, 9));
   const { length, height, tube } = barrier.dimensions;
   assert.ok(length !== undefined && height !== undefined && tube !== undefined);
   const rail = barrier.affordances.find(({ id }) => id === "rail");

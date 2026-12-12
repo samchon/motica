@@ -44,7 +44,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
       end: 2.35,
       seed: "school",
     });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     for (const t of [2, 2.175, 2.35, 2.5]) {
       const z = 2 * (Math.min(t, 2.35) - 2);
       for (const [index, agent] of result.value.agents.entries())
@@ -95,7 +95,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
       end: 0.25,
     };
     const result = Crowd.flock(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const track = result.value.agents[0]!;
     const expected = track.at(0.18).transform.position;
     track.at(0.18).transform.position.x = 900;
@@ -104,7 +104,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
     assert.ok(vclose(track.at(0.18).transform.position, expected), "independent sample");
     assert.ok(goals === 3 && obstacles === 3, "one read per interval");
     const replay = Crowd.flock(props);
-    if (!replay.success) throw new Error(replay.fix);
+    if (!replay.success) throw new Error(replay.errors[0]!.fix);
     assert.ok(vclose(
         replay.value.agents[0]!.at(0.18).transform.position,
         expected,
@@ -118,7 +118,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
       ["end", 0],
     ] as const) {
       const failure = Crowd.flock({ ...props, [axis]: value });
-      assert.ok(!failure.success && failure.axis === axis && failure.feasible !== null, "refused " + axis);
+      assert.ok(!failure.success && failure.errors[0]!.axis === axis && failure.errors[0]!.feasible !== null, "refused " + axis);
     }
   });
 
@@ -152,7 +152,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
       start: 0,
       end: 0.25,
     });
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const velocities = [3, 6, 7.5].map((degrees) => {
       const radians = (degrees * Math.PI) / 180;
       return { x: 2 * Math.sin(radians), y: 0, z: 2 * Math.cos(radians) };
@@ -218,7 +218,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
           { at: { x: 0, y: height, z: 0 }, velocity: { x: 1, y: 0, z: 0 } },
         ],
       });
-      if (!result.success) throw new Error(result.fix);
+      if (!result.success) throw new Error(result.errors[0]!.fix);
       assert.ok(vclose(result.value.agents[0]!.at(0.05).velocity, velocity), "zone heading");
     }
     const facing = { x: 1, y: 0, z: 0 };
@@ -236,7 +236,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
         vision: 90,
         agents: order.map((index) => pair[index]!),
       });
-      if (!result.success) throw new Error(result.fix);
+      if (!result.success) throw new Error(result.errors[0]!.fix);
       for (const [slot, index] of order.entries())
         assert.ok(vclose(result.value.agents[slot]!.at(0.05).velocity, expected[index]!), `attraction boundary in slot ${slot}`);
     }
@@ -251,7 +251,7 @@ describe("AutoMovieEngineMotionCrowd.flock", (): void => {
         };
       });
       const result = Crowd.flock({ ...base, agents, turn: 30 });
-      if (!result.success) throw new Error(result.fix);
+      if (!result.success) throw new Error(result.errors[0]!.fix);
       assert.ok(result.value.polarization(0.1) < 1e-8, "balanced group");
       assert.ok(Math.abs(result.value.milling(0.1) - Number(milling)) < 0.01, "rotational order");
     }
@@ -671,6 +671,7 @@ describe("AutoMovieEngineMotionCrowd.steer", (): void => {
         reported.other.index === 1 &&
         reported.time === pair.start &&
         nclose(reported.depth, 0.25, 1e-12), "ordinary steering reports the initial overlap at the first knot");
+    assert.equal(reference.overlapPrefixEnd, null);
 
     for (const i of [0, 1]) {
       const sign: number = i === 0 ? -1 : 1;

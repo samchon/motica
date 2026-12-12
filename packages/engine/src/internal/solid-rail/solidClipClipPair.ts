@@ -1,12 +1,14 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
   IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidClip,
   IAutoMovieSolidCycle,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { solidCyclePiece } from "../solid-cycle/solidCyclePiece";
-import { solidCycleRead } from "../solid-cycle/solidCycleRead";
+import { keepsSolidClipSide } from "./keepsSolidClipSide";
 import { solidCycleShift } from "../solid-cycle/solidCycleShift";
 import { SOLID_CLIP_SIDE } from "./SOLID_CLIP_SIDE";
 import { solidClipCarried } from "./solidClipCarried";
@@ -29,7 +31,7 @@ export function solidClipClipPair(
     a: IAutoMovieSolidClip.IRailPoint,
     b: IAutoMovieSolidClip.IRailPoint,
   ) => IAutoMovieSolidCycle.INeighbour,
-): IAutoMovieResult<undefined> {
+): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
   const f: IAutoMovieSolidBody.IFace = body.faces[face]!;
   const period: number | undefined = f.surface.period;
   const [e1, x1, e2, x2]: IAutoMovieSolidClip.IRailPoint[] = [
@@ -54,17 +56,11 @@ export function solidClipClipPair(
         p === null,
     )
   )
-    return {
-      success: false,
-      reason: `face ${f.surface.name} has no trim for the rail to cross`,
-    };
+    return refuseGeometry("construction", `face ${f.surface.name} has no trim for the rail to cross`);
   const a: IAutoMovieSolidCycle.ICycle = placed[0]![0];
   const b: IAutoMovieSolidCycle.ICycle = placed[1]![0];
   if (a === b || placed[2]![0] !== b || placed[3]![0] !== a)
-    return {
-      success: false,
-      reason: `the rail's two runs across face ${f.surface.name} do not each join its two trims`,
-    };
+    return refuseGeometry("construction", `the rail's two runs across face ${f.surface.name} do not each join its two trims`);
   /**
    * Walk a trim's arc between crossings, with (`step` 1) or against (-1).
    *
@@ -219,31 +215,15 @@ export function solidClipClipPair(
       Math.min(gap(probe, first[index - 1]!), gap(probe, first[index + 1]!));
     const c: [number, number] = probe.chart.get(face)!;
     const e: [number, number] = probe.across;
-    /** Whether a cycle keeps the probe's side past the rail. */
-    function keeps(k: IAutoMovieSolidCycle.ICycle): boolean {
-      return (
-        solidCycleRead(
-          k,
-          c[0] + side * e[0],
-          c[1] + side * e[1],
-          period,
-        ) &&
-        !solidCycleRead(
-          k,
-          c[0] - side * e[0],
-          c[1] - side * e[1],
-          period,
-        )
-      );
-    }
-    if (keeps(two) && !keeps(one)) chosen = two;
-    else if (!keeps(one))
-      return {
-        success: false,
-        reason: `neither side of the rail's two runs across face ${f.surface.name} keeps the face past the rail`,
-      };
+    const secondHeld: ReturnType<typeof keepsSolidClipSide> = keepsSolidClipSide(two, c, e, side, period);
+    if (!secondHeld.success) return secondHeld;
+    const firstHeld: ReturnType<typeof keepsSolidClipSide> = keepsSolidClipSide(one, c, e, side, period);
+    if (!firstHeld.success) return firstHeld;
+    if (secondHeld.value && !firstHeld.value) chosen = two;
+    else if (!firstHeld.value)
+      return refuseGeometry("construction", `neither side of the rail's two runs across face ${f.surface.name} keeps the face past the rail`);
   }
   f.cycles.splice(f.cycles.indexOf(a), 1, chosen);
   f.cycles.splice(f.cycles.indexOf(b), 1);
-  return { success: true, value: undefined };
+  return { success: true, value: null };
 }

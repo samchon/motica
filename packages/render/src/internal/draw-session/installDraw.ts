@@ -169,6 +169,8 @@ export function installDraw<Props = unknown>(
         resolveView: prepareInspectionCameraViewResolver(),
         resolvePreparedView: prepareInspectionCameraViewResolver(),
         downsampler: createDrawDownsampler(renderer),
+        packedBuffers: [],
+        queue: Promise.resolve(undefined),
       };
     }));
   }
@@ -223,6 +225,9 @@ export function installDraw<Props = unknown>(
             (): void => {
               if (loaded.downsampler !== undefined)
                 disposeDrawDownsampler(loaded.downsampler);
+            },
+            (): void => {
+              loaded.shadeDraw?.dispose();
             },
             // The renderer owns the scene's transmission targets.
             (): void => loaded.renderer.dispose(),

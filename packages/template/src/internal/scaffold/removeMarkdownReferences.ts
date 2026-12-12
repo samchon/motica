@@ -1,37 +1,32 @@
-/*
+/**
  * Remove one-line authored `@reference` comments outside Markdown fences,
  * without changing fenced Markdown samples.
+ *
+ * One pass over the lines tracks CommonMark code fences. A note between two
+ * blank lines leaves one of them, so the paragraphs around it keep one blank
+ * line between them.
  */
 export function removeMarkdownReferences(markdown: string): string {
-  const protectedLines: string[] = [];
+  const kept: string[] = [];
   let fence: IFence | null = null;
-  let protectedMarkdown: string = "";
+  let dropBlank: boolean = false;
   for (const line of markdown.split(/(?<=\n)/u)) {
     const content: string = lineContent(line);
     if (fence !== null) {
-      if (REFERENCE_LINE.test(content)) {
-        protectedMarkdown += referenceToken(protectedLines.length);
-        protectedLines.push(line);
-      } else protectedMarkdown += line;
       if (closesFence(content, fence)) fence = null;
+      kept.push(line);
       continue;
     }
-    const opened: IFence | null = opensFence(content);
-    if (opened !== null) {
-      fence = opened;
-      protectedMarkdown += line;
-    } else protectedMarkdown += line;
+    if (REFERENCE_LINE.test(content)) {
+      dropBlank = kept.length !== 0 && lineContent(kept.at(-1)!) === "";
+      continue;
+    }
+    const blank: boolean = content === "";
+    if (!(dropBlank && blank)) kept.push(line);
+    dropBlank = false;
+    if (!blank) fence = opensFence(content);
   }
-  const stripped: string = protectedMarkdown.replace(
-    /(?<=^|\n)(\r?\n)?<!-- @reference (?:(?!-->)[^\r\n])+ -->[ \t]*(?:\r?\n|$)(\r?\n)?/gu,
-    (_: string, before?: string, after?: string): string =>
-      before ?? after ?? "",
-  );
-  let restored: string = stripped;
-  protectedLines.forEach((line: string, index: number): void => {
-    restored = restored.replace(referenceToken(index), line);
-  });
-  return restored;
+  return kept.join("");
 }
 
 interface IFence {
@@ -60,13 +55,6 @@ function closesFence(line: string, fence: IFence): boolean {
     match[1]![0] === fence.character &&
     match[1]!.length >= fence.length
   );
-}
-
-/*
- * A placeholder no Markdown line contains, numbered by its protected line.
- */
-function referenceToken(index: number): string {
-  return `\u0000REFERENCE_${index}\u0000`;
 }
 
 function lineContent(line: string): string {

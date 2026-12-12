@@ -9,20 +9,17 @@ import { prepareStationeryDraw } from "./prepareStationeryDraw";
 export function createClipboardArchetype(
   params: AutoMovieArchetypeClipboard.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeClipboard.Affordance,
   AutoMovieArchetypeClipboard.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareStationeryDraw<AutoMovieArchetypeClipboard.Affordance>
-  > = prepareStationeryDraw<AutoMovieArchetypeClipboard.Affordance>(
+  const admitted = prepareStationeryDraw<AutoMovieArchetypeClipboard.Affordance>(
     "clipboard",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const width: number = d.width!;
   const length: number = d.length!;
   const thick: number = d.thickness!;
@@ -34,5 +31,5 @@ export function createClipboardArchetype(
     { color: "#8a6a4a" },
   );
   addPanelContactsStationeryDraw(builder, { width, length, thick }, 0);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

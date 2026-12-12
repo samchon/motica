@@ -8,6 +8,7 @@ import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePas
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { envelopePassageArchetype } from "./envelopePassageArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A coordinate bound of 20 m times sixteen rounding operations.
 const ROUNDING: number = 320 * Number.EPSILON;
@@ -17,7 +18,7 @@ const LAST: IAutoMovieVector3 = { x: -1, y: 0.5, z: 1 };
 
 test("encloses both posed boxes in the carrier frame", (): void => {
   // The 2 by 4 m box moves by -1 m in X and +1 m in Z between the poses.
-  corners(envelopePassageArchetype(ride(snapshot(FIRST, [box(FIRST)]), snapshot(LAST, [box(LAST)])), 1, 2, 1), [
+  corners(requireArchetypeFixture(envelopePassageArchetype(ride(snapshot(FIRST, [box(FIRST)]), snapshot(LAST, [box(LAST)])), 1, 2, 1)), [
     { x: -2, y: 0, z: -2 },
     { x: 1, y: 0, z: -2 },
     { x: 1, y: 0, z: 3 },
@@ -27,7 +28,7 @@ test("encloses both posed boxes in the carrier frame", (): void => {
 
 test("extends the enclosure to carried world points while keeping the carrier's edge", (): void => {
   // At 1 s the carrier stands at (10, 2, 20) unturned; at 2 s at (12, 2, 20) after a quarter turn.
-  const envelope = envelopePassageArchetype(
+  const envelope = requireArchetypeFixture(envelopePassageArchetype(
     ride(snapshot(FIRST, [box(FIRST)]), snapshot(LAST, [box(LAST)])),
     1,
     2,
@@ -35,7 +36,7 @@ test("extends the enclosure to carried world points while keeping the carrier's 
     (seconds: number): IAutoMovieVector3[] => [
       seconds === 1 ? { x: 12, y: 5, z: 17 } : { x: 16, y: 5, z: 20 },
     ],
-  );
+  ));
   corners(envelope, [
     { x: -2, y: 0, z: -3 },
     { x: 2, y: 0, z: -3 },
@@ -46,10 +47,10 @@ test("extends the enclosure to carried world points while keeping the carrier's 
 
 test("refuses a ride window with no portable extent on the ride", (): void => {
   const empty: AutoMovieArchetype<string, string> = snapshot(FIRST, []);
-  assert.throws(() => envelopePassageArchetype(ride(empty, empty), 1, 2, 1), {
-    name: "AutoMovieArchetypeRefusal",
-    axis: "ride",
-  });
+  const result = envelopePassageArchetype(ride(empty, empty), 1, 2, 1);
+  assert.equal(result.success, false);
+  assert.equal(result.errors[0]?.domain, "archetype");
+  assert.equal(result.errors[0]?.axis, "ride");
 });
 
 /**

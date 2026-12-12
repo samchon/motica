@@ -5,6 +5,8 @@ import type {
   IAutoMovieCheckLegality,
   IAutoMovieComposition,
   IAutoMovieInteractionEvent,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBlast,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanForce,
@@ -14,6 +16,7 @@ import type {
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanTether,
   IAutoMovieMotionHumanPropFlight,
   IAutoMovieMotionHumanSegment,
   IAutoMovieRigidTransform,
@@ -22,11 +25,12 @@ import type {
   IAutoMovieScheduleCue,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
+import { recordHumanRefusal } from "../human-refusal-diagnostics/recordHumanRefusal";
+import { recordHumanMotionFinding } from "../human-refusal-diagnostics/recordHumanMotionFinding";
 import {
   createHumanPerformanceIndex,
   findHumanPerson,
+  readHumanPerformanceWhere,
   type IHumanActionIndex,
   type IHumanPerformanceIndex,
 } from "../action-placement";
@@ -36,10 +40,11 @@ import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHum
 import { prepare as humanForcePrepare } from "../force-exchange/human-force/prepare";
 import { composeHumanPerson } from "../frame-composition/composeHumanPerson";
 import { prepareHumanGroupContacts } from "../group-contact/prepareHumanGroupContacts";
+import type { IInitialHumanPropCustody } from "../human-contact-windows/IInitialHumanPropCustody";
 import { indexSharedCarry } from "../human-contact-windows/human-performance-hold/indexSharedCarry";
 import { preparePlaced as humanPerformanceHoldPreparePlaced } from "../human-contact-windows/human-performance-hold/preparePlaced";
+import { prepareInitialHumanPropCustody } from "../human-contact-windows/prepareInitialHumanPropCustody";
 import { arrestHumanStrikes } from "../human-hit-resolution/arrestHumanStrikes";
-import { HumanPerformanceSoftBudget } from "../human-performance-reading/HumanPerformanceSoftBudget";
 import { createHumanPerformancePerson } from "../human-performance-reading/createHumanPerformancePerson";
 import { attach as humanPerformanceBondsAttach } from "../human-performance-reading/human-performance-bonds/attach";
 import { HumanMeetingIndex } from "../human-performance-reading/human-performance-meeting/HumanMeetingIndex";
@@ -52,6 +57,8 @@ import {
 import {
   readHumanPerformancePerson,
 } from "../human-performance-reading/readHumanPerformancePerson";
+import { refuseMissingHumanPerformer } from "../human-performance-reading/refuseMissingHumanPerformer";
+import { prepareHumanLivingIdle } from "../performance-breath/prepareHumanLivingIdle";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import {
   collectHumanObjectWriters,
@@ -73,11 +80,11 @@ import { sourceHumanLayers } from "../performance-layers/sourceHumanLayers";
 import {
   resolveHumanPerformanceSchedule,
 } from "../performance-schedule/resolveHumanPerformanceSchedule";
-import { validateInitialPropMounts } from "../rider-placement/validateInitialPropMounts";
-import { listHumanTethersForProp } from "../tethered-props/listHumanTethersForProp";
+import { prepareHumanTetherLine } from "../tethered-props/prepareHumanTetherLine";
 import type { IHumanPerformanceBuildOptions } from "./IHumanPerformanceBuildOptions";
 import type { IHumanPerformanceState } from "./IHumanPerformanceState";
 import type { IHumanPlacementSession } from "./IHumanPlacementSession";
+import { createHumanMotionAbort, isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 /**
  * Everything a performance resolves and its readers share: the people with
@@ -91,6 +98,9 @@ import type { IHumanPlacementSession } from "./IHumanPlacementSession";
  * package does not export it.
  */
 export class HumanPerformanceState implements IHumanPerformanceState {
+  /** Findings from this preparation and its settlement. */
+  public readonly diagnostics: IAutoMovieMotionError[] = [];
+
   /**
    * The resolved schedule.
    */
@@ -275,42 +285,31 @@ export class HumanPerformanceState implements IHumanPerformanceState {
   ) {
     this.entities = entities;
     const indexed: IHumanPerformanceIndex = this.index;
-    const declared: Map<string, IAutoMovieMotionHumanProp> = new Map();
-    // The last declaration of a prop owns its first declaration's position.
-    for (const prop of input.props ?? []) declared.set(prop.subject, prop);
-    const props: readonly IAutoMovieMotionHumanProp[] = [...declared.values()];
-    try {
-      validateInitialPropMounts(props);
-    } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      warnHumanRefusal(error);
-    }
-    const held: Map<string, IAutoMovieMotionHumanProp[]> = new Map();
+    const { props, holds, diagnostics }: IInitialHumanPropCustody =
+      options?.initialProps ?? prepareInitialHumanPropCustody(input);
+    this.diagnostics.push(...diagnostics);
+    const incoming: IAutoMovieMotionHumanPerformanceState.ITethered[][] =
+      props.map((): IAutoMovieMotionHumanPerformanceState.ITethered[] => []);
     this.props = props.map(
       (
         prop: IAutoMovieMotionHumanProp,
         index: number,
       ): IAutoMovieMotionHumanPerformanceState.IPropState => {
         indexed.props.set(prop.subject, index);
-        if (prop.held !== undefined) {
-          const subject: string = prop.held.subject;
-          const owned: IAutoMovieMotionHumanProp[] | undefined = held.get(subject);
-          if (owned === undefined) held.set(subject, [prop]);
-          else owned.push(prop);
-        }
         const state: IAutoMovieMotionHumanPerformanceState.IPropState = {
           prop,
           sharedCarry: [],
           driven: prepareHumanDrivenProp(prop.subject),
-          tethered: listHumanTethersForProp(prop, props),
-          writers: (): readonly IAutoMovieMotionHumanPerformanceState.IWriter[] =>
-            collectHumanObjectWriters(this, prop),
+          tethered: incoming[index]!,
+          writers: (refuseTrack): readonly IAutoMovieMotionHumanPerformanceState.IWriter[] =>
+            collectHumanObjectWriters(this, prop, refuseTrack),
           travel: (t: number): Record<string, number> | undefined =>
             readProvisionalHumanObjectTravel(state.writers(), t),
           flights: (
             through?: number,
           ): readonly IAutoMovieMotionHumanPropFlight.IFlight[] =>
-            sweep(through),
+            // Placement can draw a partial path. The final sweep records the findings.
+            sweep(through).value,
           frame: (
             t: number,
             own?: IAutoMovieMotionHumanPerformanceHold.IPropOwn,
@@ -323,6 +322,18 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         return state;
       },
     );
+    for (const state of this.props) {
+      if (state.prop.tethers === undefined) continue;
+      state.lines = state.prop.tethers.map(
+        (tether: IAutoMovieMotionHumanTether): ReturnType<typeof prepareHumanTetherLine> => {
+          const line: ReturnType<typeof prepareHumanTetherLine> = prepareHumanTetherLine(this, state, tether);
+          this.diagnostics.push(...(line.warnings ?? []));
+          if (line.success) incoming[indexed.props.get(tether.to.prop)!]!.push(line.value);
+          else this.diagnostics.push(...line.errors);
+          return line;
+        },
+      );
+    }
     for (const state of this.props)
       state.display = prepareHumanPerformancePropDisplay(this, state);
     indexSharedCarry(input, this);
@@ -344,19 +355,15 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     > = new Map();
     for (const performer of input.performers) {
       const subject: string = performer.subject;
-      if (indexed.people.has(subject)) {
-        warnHumanRefusal(
-          new AutoMovieMotionHumanRefusal({
+      if (indexed.people.has(subject))
+        throw createHumanMotionAbort({
             kind: "participant",
             performer: subject,
             axis: "performers",
             value: subject,
             reason: `two performers are named ${subject}`,
             fix: "give every performer its own subject id",
-          }),
-        );
-        continue;
-      }
+        });
       const body: IAutoMovieMotionHumanBody = performer.body;
       let stand: ReturnType<typeof prepareStandPosture> | undefined =
         bodyStand.get(body);
@@ -376,50 +383,23 @@ export class HumanPerformanceState implements IHumanPerformanceState {
           this,
           performer,
           input.seed,
-          held.get(subject) ?? [],
+          holds.get(subject) ?? [],
           stand,
           resolveStanding,
         );
       indexed.people.set(subject, people.length);
       people.push(person);
     }
-    let placeGroupContacts:
+    const stagedGroups:
       | ReturnType<typeof prepareHumanGroupContacts>
-      | undefined;
-    if (input.groupContacts?.length) {
-      try {
-        placeGroupContacts = prepareHumanGroupContacts(
-          people,
-          input.groupContacts,
-        );
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
-      }
+      | undefined = input.groupContacts?.length
+      ? prepareHumanGroupContacts(people, input.groupContacts)
+      : undefined;
+    if (stagedGroups !== undefined) {
+      for (const warning of stagedGroups.warnings ?? []) recordHumanMotionFinding(this, warning);
+      if (!stagedGroups.success)
+        for (const error of stagedGroups.errors) recordHumanMotionFinding(this, error);
     }
-    // A prop held from the film's start names a performer the performance
-    // places.
-    for (const { prop } of this.props)
-      if (
-        prop.held !== undefined &&
-        findHumanPerson(this, prop.held.subject) === undefined
-      )
-        warnHumanRefusal(
-          new AutoMovieMotionHumanRefusal({
-            kind: "participant",
-            axis: `props.${prop.subject}.held.subject`,
-            value: prop.held.subject,
-            feasible: {
-              kind: "alternatives",
-              values: people.map(
-                ({ performer }: IAutoMovieMotionHumanSegment.IPerson): string =>
-                  performer.subject,
-              ),
-            },
-            reason: `no performer named ${prop.held.subject} holds ${prop.subject}`,
-            fix: "name a performer of this performance as the prop's holder",
-          }),
-        );
     // Listed before anything is placed, so a law that reads another
     // person's path can tell a finished chain from one still to be placed,
     // and an action can read what its performer does next.
@@ -427,8 +407,14 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     const list = (node: IAutoMovieComposition): void => {
       if (node.type === "at") list(node.part);
       else if (node.type !== "intent") node.parts.forEach(list);
-      else if (node.intent.parameters?.over !== true)
-        findHumanPerson(this, node.intent.subject)?.intended.push(node.intent);
+      else {
+        const person: IAutoMovieMotionHumanSegment.IPerson | undefined =
+          findHumanPerson(this, node.intent.subject);
+        if (person === undefined)
+          throw refuseMissingHumanPerformer(this, node.intent.subject)
+            .locate(readHumanPerformanceWhere(this, node.intent));
+        if (node.intent.parameters?.over !== true) person.intended.push(node.intent);
+      }
     };
     list(composition);
 
@@ -447,7 +433,11 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     // An anchored layer whose window waits for no action has its instants
     // before anything is placed, so actions can be synced to them: they are
     // given to the resolver as one more cue track.
-    this.layered = anchorHumanPerformanceLayers(this);
+    const anchored: ReturnType<typeof anchorHumanPerformanceLayers> =
+      anchorHumanPerformanceLayers(this);
+    this.layered = anchored.value;
+    this.diagnostics.push(...(anchored.warnings ?? []));
+    if (!anchored.success) this.diagnostics.push(...anchored.errors);
     this.placement = options?.placement;
     try {
       this.schedule = resolveHumanPerformanceSchedule(
@@ -459,7 +449,7 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     } finally {
       this.placement = undefined;
     }
-    for (const person of this.people) humanPerformanceOverlaysValidate(person);
+    for (const person of this.people) humanPerformanceOverlaysValidate(person, this);
     // A production's rules (a sport's fouls, a scene's constraints) judge the
     // placed schedule before any contact is resolved: an illegal performance is
     // refused outright, the way an undeclared cut is, instead of being shown.
@@ -468,8 +458,8 @@ export class HumanPerformanceState implements IHumanPerformanceState {
         ? []
         : AutoMovieEngineSchedule.checkLegality(this.schedule, input.rules);
     if (violations.length !== 0)
-      warnHumanRefusal(
-        new AutoMovieMotionHumanRefusal({
+      recordHumanRefusal(this,
+        createHumanMotionAbort({
           kind: "rule",
           axis: "rules",
           value: violations.map(
@@ -492,10 +482,14 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       const preparedLayers: IAutoMovieMotionHumanSegment.ILayered[] = [];
       for (const { source } of layers) {
         try {
-          preparedLayers.push(prepareHumanLayerWindow(this, person, source));
+          const prepared: ReturnType<typeof prepareHumanLayerWindow> =
+            prepareHumanLayerWindow(this, person, source);
+          this.diagnostics.push(...(prepared.warnings ?? []));
+          if (prepared.success) preparedLayers.push(prepared.value);
+          else this.diagnostics.push(...prepared.errors);
         } catch (error) {
-          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-          warnHumanRefusal(error);
+          if (!(isHumanMotionAbort(error))) throw error;
+          recordHumanRefusal(this, error);
         }
       }
       person.layers = preparedLayers;
@@ -505,15 +499,15 @@ export class HumanPerformanceState implements IHumanPerformanceState {
     try {
       humanPerformanceBondsAttach(this);
     } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      warnHumanRefusal(error);
+      if (!(isHumanMotionAbort(error))) throw error;
+      recordHumanRefusal(this, error);
     }
     let strikes: IAutoMovieMotionHumanPerformanceState.IStrike[] = [];
     try {
       strikes = arrestHumanStrikes(this);
     } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      warnHumanRefusal(error);
+      if (!(isHumanMotionAbort(error))) throw error;
+      recordHumanRefusal(this, error);
     }
     this.strikes = strikes;
     this.resolving = false;
@@ -528,62 +522,46 @@ export class HumanPerformanceState implements IHumanPerformanceState {
       if (segment !== undefined)
         segment.end = this.clipped[entry.index] ?? entry.end;
     }
-    for (const person of this.people)
+    for (const person of this.people) {
       person.entered = prepareFindSettledHumanSegment(person.segments);
+      const idle: IAutoMovieMotionHumanSegment.IIdle | undefined = prepareHumanLivingIdle(person);
+      if (idle !== undefined) person.idle = idle;
+    }
     this.end = this.schedule.end;
     this.settle = (): void => {
       for (const state of this.props) {
-        try {
-          state.driven?.admit();
-        } catch (error) {
-          if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-          warnHumanRefusal(error);
-        }
+        const admission: IAutoMovieResult<null, IAutoMovieMotionError> | undefined = state.driven?.admit();
+        for (const warning of admission?.warnings ?? []) recordHumanMotionFinding(this, warning);
+        if (admission?.success === false)
+          for (const finding of admission.errors) recordHumanMotionFinding(this, finding);
       }
       // Every action ends where it is placed, so the props' drives are known.
-      let settleWriters: (() => void) | undefined;
-      try {
-        settleWriters = prepareHumanObjectSettlement(this);
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
-      }
-      try {
+      const settlement: ReturnType<typeof prepareHumanObjectSettlement> = prepareHumanObjectSettlement(this);
+      for (const warning of settlement.warnings ?? []) recordHumanMotionFinding(this, warning);
+      if (!settlement.success)
+        for (const finding of settlement.errors) recordHumanMotionFinding(this, finding);
+      settlement.value();
+      const sharedCarry: ReturnType<typeof admitHumanSharedCarry> =
         admitHumanSharedCarry(this);
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
-      }
-      for (const { prop } of this.props)
-        if (prop.soft !== undefined) {
-          try {
-            HumanPerformanceSoftBudget(prop.subject, prop.soft, this.end);
-          } catch (error) {
-            if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-            warnHumanRefusal(error);
-          }
-        }
+      for (const warning of sharedCarry.warnings ?? []) recordHumanMotionFinding(this, warning);
+      if (!sharedCarry.success)
+        for (const error of sharedCarry.errors) recordHumanMotionFinding(this, error);
 
       // Everything is resolved: every record a read evaluates is solved once
       // here, so every later read is a pure function of its film second.
       try {
-        settleWriters?.();
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
-      }
-      try {
         this.hits = prepareHumanPerformance(this);
       } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
+        if (!(isHumanMotionAbort(error))) throw error;
+        recordHumanRefusal(this, error);
         this.hits = [];
       }
-      try {
-        this.groupContacts = placeGroupContacts?.();
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        warnHumanRefusal(error);
+      if (stagedGroups !== undefined) {
+        const placed: ReturnType<typeof stagedGroups.value> = stagedGroups.value();
+        for (const warning of placed.warnings ?? []) recordHumanMotionFinding(this, warning);
+        if (!placed.success)
+          for (const error of placed.errors) recordHumanMotionFinding(this, error);
+        this.groupContacts = placed.value;
       }
     };
     if (options?.provisional !== true) this.finalize();

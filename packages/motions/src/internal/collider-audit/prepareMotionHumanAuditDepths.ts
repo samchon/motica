@@ -105,7 +105,7 @@ export function prepareMotionHumanAuditDepths(
               );
           if (room !== undefined) roomy = Math.max(roomy, ball.radius - apart);
           if (apart >= ball.radius) continue;
-          const distance: AutoMovieEnginePhysics.ISegmentDistance | undefined =
+          const distance: AutoMovieEnginePhysics.SegmentDistance | undefined =
             distances[s];
           if (distance !== undefined) {
             const point: IAutoMovieVector3 = (local ??= { x: lx, y: ly, z: lz });

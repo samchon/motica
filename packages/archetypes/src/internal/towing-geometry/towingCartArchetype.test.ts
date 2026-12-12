@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError, IAutoMovieTransform } from "@automovie/interface";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { towingCartArchetype } from "./towingCartArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number, expected: number): void {
   assert.ok(Math.abs(actual - expected) < 1e-12, `${actual} is not ${expected}`);
@@ -10,8 +12,8 @@ function near(actual: number, expected: number): void {
 
 describe("towingCartArchetype", (): void => {
   test("rests a two-wheeled cart on its one axle, under the origin at its wheels' height", (): void => {
-    const cart = AutoMovieArchetypeCart.create({ kind: "cart" });
-    const support = towingCartArchetype(cart);
+    const cart: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension> = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "cart" }));
+    const support: NonNullable<ReturnType<typeof towingCartArchetype>["value"]> = requireArchetypeFixture(towingCartArchetype(cart));
     assert.equal(support.kind, "singleAxle");
     if (support.kind !== "singleAxle") return;
     near(support.axle.x, 0);
@@ -20,8 +22,8 @@ describe("towingCartArchetype", (): void => {
   });
 
   test("grounds a wagon on its rear axle and steers it by its front axle's pivot", (): void => {
-    const wagon = AutoMovieArchetypeCart.create({ kind: "wagon" });
-    const support = towingCartArchetype(wagon);
+    const wagon: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension> = requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "wagon" }));
+    const support: NonNullable<ReturnType<typeof towingCartArchetype>["value"]> = requireArchetypeFixture(towingCartArchetype(wagon));
     assert.equal(support.kind, "fixedGround");
     if (support.kind !== "fixedGround") return;
     near(support.axle.x, 0);
@@ -36,9 +38,35 @@ describe("towingCartArchetype", (): void => {
   });
 
   test("refuses a pushed kind, which has no drawn axle", (): void => {
-    assert.throws(
-      () => towingCartArchetype(AutoMovieArchetypeCart.create({ kind: "trolley" })),
-      (error: unknown) => error instanceof AutoMovieArchetypeRefusal && error.axis === "affordance",
+    const trolley: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension> =
+      requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "trolley" }));
+    const result: ReturnType<typeof AutoMovieArchetypeCart.towing> = AutoMovieArchetypeCart.towing(trolley);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    for (const issue of result.errors) {
+      assert.equal(issue.domain, "archetype");
+      assert.equal(issue.axis, "affordance");
+      assert.equal(issue.feasible?.kind, "alternatives");
+    }
+    assert.deepEqual(result.errors.map((issue: IAutoMovieArchetypeError): unknown => issue.value), ["leftSpin", "rightSpin"]);
+  });
+
+  test("reports both displaced axles of a reposed wagon", (): void => {
+    const wagon: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension> =
+      requireArchetypeFixture(AutoMovieArchetypeCart.create({ kind: "wagon" }));
+    const frames: IAutoMovieTransform[] = wagon.affordances.map(
+      (contact: (typeof wagon.affordances)[number]): IAutoMovieTransform =>
+        contact.id === "frontRightSpin" || contact.id === "rearRightSpin"
+          ? { ...contact.frame, translation: { ...contact.frame.translation, z: contact.frame.translation.z + 0.1 } }
+          : contact.frame,
     );
+    const result: ReturnType<typeof AutoMovieArchetypeCart.towing> =
+      AutoMovieArchetypeCart.towing(wagon.reposed([...wagon.parts], frames));
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((issue: IAutoMovieArchetypeError): string => issue.path), [
+      "frontRightSpin", "rearRightSpin",
+    ]);
+    for (const issue of result.errors) assert.match(issue.reason, /share one transverse axle/);
   });
 });

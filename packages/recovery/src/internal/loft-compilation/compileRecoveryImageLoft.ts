@@ -10,6 +10,11 @@ import type {
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { interruptedRecovery } from "../operation-results/interruptedRecovery";
+import { recoveryGeometryFinding } from "../operation-results/recoveryGeometryFinding";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
+import { terminateRecovery } from "../operation-results/terminateRecovery";
 import { scaleRecoveryLoftIntervals } from "./scaleRecoveryLoftIntervals";
 
 /**
@@ -33,13 +38,16 @@ export function compileRecoveryImageLoft(
         recipe.dimensions.heightScale,
       ].every((value: number): boolean => value >= 0.25 && value <= 4)
     )
-      throw new Error(
+      return interruptedRecovery(operator, refuseRecoveryAdmission("$input.recipe",
+        { object: recipe.objectId, frame: recipe.frame, spans: recipe.loft.spans.length, dimensions: recipe.dimensions },
+        "Named object and frame, support spans and each independent dimension scale in [0.25, 4].",
         "invalid-image-recipe: named object and frame, aligned-section spans and admissible independent dimensions required",
-      );
+        "Supply a registered image recipe with admissible metric scales."));
     if (budget.tolerance <= 0 || budget.maxCells < 1 || budget.maxVertices < 3)
-      throw new Error(
+      return interruptedRecovery(operator, refuseRecoveryAdmission("$input.budget", budget,
+        "A positive tolerance, at least one cell and at least three vertices.",
         "invalid-image-loft-budget: positive tolerance, a cell cap and at least three vertices required",
-      );
+        "Declare enough generation capacity and a positive tolerance."));
     const intervals: IAutoMoviePhysicalYInterval[] = scaleRecoveryLoftIntervals(
       recipe.loft.spans,
       recipe.dimensions.heightScale,
@@ -58,7 +66,7 @@ export function compileRecoveryImageLoft(
         }),
       ),
     };
-    const atlas: IAutoMovieCreateEllipticLoftAtlas.IResult =
+    const realization: ReturnType<typeof AutoMovieEngineGeometry.createEllipticLoftAtlas> =
       AutoMovieEngineGeometry.createEllipticLoftAtlas({
         loft: scaled,
         topologyDomain: `image-loft:${recipe.objectId}`,
@@ -66,6 +74,11 @@ export function compileRecoveryImageLoft(
         maxCells: budget.maxCells,
         maxVertices: budget.maxVertices,
       });
+    if (!realization.success)
+      return interruptedRecovery(operator, { ...realization, value: null,
+        errors: realization.errors.map(recoveryGeometryFinding),
+        warnings: realization.warnings?.map(recoveryGeometryFinding) ?? [] });
+    const atlas: IAutoMovieCreateEllipticLoftAtlas.IResult = realization.value;
     const geometry: IAutoMovieBicubicAtlasGeometry = atlas.geometry;
     function point(
       patch: number,
@@ -128,14 +141,10 @@ export function compileRecoveryImageLoft(
         points,
       });
     }
-    return {
+    const completed: IAutoMovieRecoveryResult<IAutoMovieRecoveryImageRealization> = completeRecovery(
       operator,
-      success: true,
-      type: "partial",
-      diagnostics: [
-        "Open lateral surface inferred under an aligned-ellipse prior; end caps and interior remain unobserved",
-      ],
-      value: {
+      "partial",
+      {
         model: {
           id: recipe.objectId,
           name: null,
@@ -158,16 +167,19 @@ export function compileRecoveryImageLoft(
         construction,
         arcDeviationBoundMeters: atlas.arcDeviationBound,
       },
-    };
+      [
+        "Open lateral surface inferred under an aligned-ellipse prior; end caps and interior remain unobserved",
+      ],
+    );
+    return { ...completed, warnings: [...(completed.warnings ?? []), ...(realization.warnings?.map(recoveryGeometryFinding) ?? [])] };
   } catch (failure: unknown) {
-    return {
+    return terminateRecovery(
       operator,
-      success: false,
-      type: "refused",
-      diagnostics: [
+      "refused",
+      [
         failure instanceof Error ? failure.message : String(failure),
       ],
-    };
+    );
   }
 }
 

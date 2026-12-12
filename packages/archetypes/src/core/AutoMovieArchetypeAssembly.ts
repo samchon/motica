@@ -1,9 +1,13 @@
 import type {
   IAutoMovieAffordanceCoupling,
+  IAutoMovieArchetypeError,
+  IAutoMovieResult,
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-import type { preparePoseArchetype } from "../internal/articulated-placement/preparePoseArchetype";
+import type { IArchetypePose } from "../internal/articulated-placement/IArchetypePose";
+import { preparePoseArchetype } from "../internal/articulated-placement/preparePoseArchetype";
+import { travelsArticulationArchetype } from "../internal/articulated-placement/travelsArticulationArchetype";
 import { admitAssemblyCoupling } from "../internal/model-assembly/admitAssemblyCoupling";
 import { prepareAssemblyRest } from "../internal/model-assembly/prepareAssemblyRest";
 import { readPosedAssemblyMember } from "../internal/model-assembly/readPosedAssemblyMember";
@@ -53,7 +57,8 @@ export class AutoMovieArchetypeAssembly<
    * @param state The travel of each leader articulation, by prefixed id.
    * @param readShapes The fixed local shapes from the preceding assembly.
    * @param pose The prepared reader for the same merged rest model.
-   * @throws {AutoMovieArchetypeRefusal} As `AutoMovieArchetype`'s constructor
+   * @param admission The admitted state for the prepared pose reader.
+   * @throws {IAutoMovieArchetypeError} As `AutoMovieArchetype`'s constructor
    *   does.
    */
   private constructor(
@@ -62,8 +67,9 @@ export class AutoMovieArchetypeAssembly<
     state: Partial<Record<AutoMovieArchetypeAssembly.Ids<M>, number>>,
     readShapes?: ArchetypeShapesReader,
     pose?: ReturnType<typeof preparePoseArchetype<AutoMovieArchetypeAssembly.Ids<M>>>,
+    admission?: IArchetypePose<AutoMovieArchetypeAssembly.Ids<M>>,
   ) {
-    super(props, state, readShapes, pose);
+    super(props, state, readShapes, pose, admission);
     this.#members = members;
     this.#props = props;
   }
@@ -76,20 +82,28 @@ export class AutoMovieArchetypeAssembly<
    * @param members The members by key, each an archetype and its placement in
    *   the assembly's space with unit scale; a member's own articulation state
    *   is kept.
-   * @returns The assembly.
-   * @throws {AutoMovieArchetypeRefusal} When there is no member, a key is empty
-   *   or contains `/`, or a placement is not rigid with unit scale.
+   * @returns The assembled model, or the findings on the member set, placements or pose.
    */
   public static of<
     M extends Readonly<Record<string, AutoMovieArchetypeAssembly.IMember>>,
-  >(id: string, name: string, members: M): AutoMovieArchetypeAssembly<M> {
-    const [props, state] = prepareAssemblyRest(
+  >(id: string, name: string, members: M): AutoMovieArchetype.IAdmission<AutoMovieArchetypeAssembly<M>> {
+    const prepared: ReturnType<typeof prepareAssemblyRest<M>> = prepareAssemblyRest(
       AutoMovieArchetypeAssembly.ARCHETYPE,
       id,
       name,
       members,
     );
-    return new AutoMovieArchetypeAssembly<M>(members, props, state);
+    if (!prepared.success) return prepared;
+    const [props, state]: typeof prepared.value = prepared.value;
+    const pose: ReturnType<typeof preparePoseArchetype<AutoMovieArchetypeAssembly.Ids<M>>> = preparePoseArchetype(props);
+    const admitted: ReturnType<typeof pose> = pose(travelsArticulationArchetype(state));
+    const warnings: readonly IAutoMovieArchetypeError[] = [...(prepared.warnings ?? []), ...(admitted.warnings ?? [])];
+    if (!admitted.success) return { ...admitted, warnings };
+    return {
+      success: true,
+      value: new AutoMovieArchetypeAssembly<M>(members, props, state, undefined, pose, admitted.value),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   }
 
   /**
@@ -101,30 +115,33 @@ export class AutoMovieArchetypeAssembly<
    * @param follower The follower's prefixed id; it must not already follow, by
    *   its member's own declaration or an earlier coupling.
    * @param follows Its rule, with the leader's prefixed id.
-   * @returns A new assembly at the same state; this one is unchanged.
-   * @throws {AutoMovieArchetypeRefusal} When the follower is no articulation of
-   *   the assembly, already follows, or the coupling makes a chain of leaders
-   *   return to itself or takes the follower outside its range at the current
-   *   state, as the articulation pose refuses.
+   * @returns An assembly with the coupling or the original assembly with the
+   *   findings for an invalid follower or articulated pose.
    */
   public couple(
     follower: AutoMovieArchetypeAssembly.Ids<M>,
     follows: IAutoMovieAffordanceCoupling & {
       id: AutoMovieArchetypeAssembly.Ids<M>;
     },
-  ): AutoMovieArchetypeAssembly<M> {
-    const props = admitAssemblyCoupling<M>(
+  ): IAutoMovieResult<AutoMovieArchetypeAssembly<M>, IAutoMovieArchetypeError> {
+    const coupled: ReturnType<typeof admitAssemblyCoupling<M>> = admitAssemblyCoupling<M>(
       AutoMovieArchetypeAssembly.ARCHETYPE,
       this.#props,
       follower,
       follows,
     );
-    return new AutoMovieArchetypeAssembly<M>(
-      this.#members,
-      props,
-      this.state,
-      this.preparedShapes,
-    );
+    if (!coupled.success) return { ...coupled, value: this };
+    const props: AutoMovieArchetype.IProps<AutoMovieArchetypeAssembly.Ids<M>, never> = coupled.value;
+    const state: Partial<Record<AutoMovieArchetypeAssembly.Ids<M>, number>> = this.state;
+    const pose: ReturnType<typeof preparePoseArchetype<AutoMovieArchetypeAssembly.Ids<M>>> = preparePoseArchetype(props);
+    const admitted: ReturnType<typeof pose> = pose(travelsArticulationArchetype(state));
+    const warnings: readonly IAutoMovieArchetypeError[] = [...(coupled.warnings ?? []), ...(admitted.warnings ?? [])];
+    if (!admitted.success) return { ...admitted, value: this, warnings };
+    return {
+      success: true,
+      value: new AutoMovieArchetypeAssembly<M>(this.#members, props, state, this.preparedShapes, pose, admitted.value),
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
   }
 
   /**
@@ -134,15 +151,11 @@ export class AutoMovieArchetypeAssembly<
    * @param key The member's key.
    * @returns The member archetype at the travels this assembly gives its
    *   articulations, a coupled follower's included.
-   * @throws {AutoMovieArchetypeRefusal} When the assembly has no such member,
-   *   listing its keys.
+   * When the member is absent, returns the assembly's available keys.
    */
   public member<K extends keyof M & string>(
     key: K,
-  ): AutoMovieArchetype<
-    AutoMovieArchetypeAssembly.MemberId<M[K]>,
-    AutoMovieArchetypeAssembly.MemberDimension<M[K]>
-  > {
+  ): ReturnType<typeof readPosedAssemblyMember<M, K>> {
     return readPosedAssemblyMember(
       AutoMovieArchetypeAssembly.ARCHETYPE,
       this.#members,
@@ -157,19 +170,25 @@ export class AutoMovieArchetypeAssembly<
    *
    * @param state The travel of each leader articulation by prefixed id.
    * @returns A new assembly; this one is unchanged.
-   * @throws {AutoMovieArchetypeRefusal} As `AutoMovieArchetype.articulate`
-   *   does, listing the prefixed ids for an unknown one.
+   * A refusal carries the original assembly as its playable value.
    */
   public override articulate(
     state: Partial<Record<AutoMovieArchetypeAssembly.Ids<M>, number>>,
-  ): AutoMovieArchetypeAssembly<M> {
-    return new AutoMovieArchetypeAssembly<M>(
-      this.#members,
-      this.#props,
-      state,
-      this.preparedShapes,
-      this.preparedPose,
-    );
+  ): IAutoMovieResult<AutoMovieArchetypeAssembly<M>, IAutoMovieArchetypeError> {
+    const admission = this.admitArticulation(state);
+    return admission.success
+      ? {
+          success: true,
+          value: new AutoMovieArchetypeAssembly<M>(
+            this.#members,
+            this.#props,
+            state,
+            this.preparedShapes,
+            this.preparedPose,
+            admission.value,
+          ),
+        }
+      : { ...admission, value: this };
   }
 }
 

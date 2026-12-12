@@ -15,14 +15,13 @@ export namespace AutoMovieArchetypeVendingMachine {
    * @param params The scene identifier, measured model and inside-band
    *   dimension overrides.
    * @param seed Resolves unspecified values.
-   * @returns The fixed model with its typed contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a supplied override lies outside the
-   *   selected profile.
+   * @returns The admitted fixture or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeVendingMachine.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeVendingMachine.Affordance,
     AutoMovieArchetypeVendingMachine.Dimension
   > {

@@ -13,6 +13,11 @@ export interface IAutoMovieMotionHumanBearingSegmentLoad {
   /** The segments whose weight the part bears; at least one. */
   segments: readonly AutoMovieHumanoidBone[];
 
-  /** The share of those segments' weight borne, in [0, 1]. */
+  /**
+   * The share of those segments' weight borne, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   share: number;
 }

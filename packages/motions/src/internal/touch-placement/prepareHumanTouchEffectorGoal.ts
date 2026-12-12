@@ -33,14 +33,14 @@ export function prepareHumanTouchEffectorGoal(
   side: AutoMovieHumanSide,
   effector: IAutoMovieMotionHumanTouchEffector.IEffector,
   endOn: boolean = false,
+  rest: IAutoMovieMotionHumanTouchEffector.ILocalResult =
+    prepareHumanTouchEffectorLocal(body, side)(effector).value,
 ): (
   at: IAutoMovieVector3,
   normal: IAutoMovieVector3,
   tangent: IAutoMovieVector3,
   bend: IAutoMovieVector3,
 ) => IAutoMovieHumanLimbGoal {
-  const rest: IAutoMovieMotionHumanTouchEffector.ILocalResult =
-    prepareHumanTouchEffectorLocal(body, side)(effector);
   const length: number = AutoMovieEngineVector3.length(rest.point);
   const surface: { normal: IAutoMovieVector3; forward: IAutoMovieVector3 } = {
     normal:

@@ -23,7 +23,7 @@ export namespace IAutoMovieSealRenderTarget {
     settings: IAutoMovieRenderTargetSettings;
     /** Assets the drawn frame depends on; order is normalized here. */
     assets: readonly IAutoMovieRenderTargetAsset[];
-    /** Canonical host-decoded upload facts, when measured by the current host. */
-    textureDigest?: string;
+    /** Canonical digest of the host-decoded upload facts the current host measured. */
+    textureDigest: string;
   }
 }

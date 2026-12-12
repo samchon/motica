@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { createConstructionWidths } from "./createConstructionWidths";
@@ -13,17 +14,17 @@ function cylinderTrace(radius: number): IAutoMovieConstructionWidths.ITraced {
   const part: IAutoMovieSolidSurface = {
     name: "cylinder",
     orientation: 1,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => {
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
       const c: number = Math.cos(v);
       const s: number = Math.sin(v);
-      return {
+      return { success: true, value: {
         p: [radius * c, radius * s, u],
         u: [0, 0, 1],
         v: [-radius * s, radius * c, 0],
         uu: [0, 0, 0],
         uv: [0, 0, 0],
         vv: [-radius * c, -radius * s, 0],
-      };
+      } };
     },
   };
   const points: IAutoMovieSolidIntersection.IPoint[] = Array.from(
@@ -46,7 +47,7 @@ function cylinderTrace(radius: number): IAutoMovieConstructionWidths.ITraced {
   return {
     part,
     diff: false,
-    host: { name: "host", faces: [part], kept: () => true, across: () => null },
+    host: { name: "host", faces: [part], kept: () => ({ success: true, value: true }), across: () => ({ success: true, value: null }) },
     curve: {
       part: part.name,
       host: "host",
@@ -75,7 +76,7 @@ describe("createConstructionWidths", () => {
     ];
     for (const [radius, table, expected] of cases) {
       const result = createConstructionWidths(width(table), host, true, cylinderTrace(radius));
-      if (!result.success) assert.fail(result.reason);
+      if (!result.success) assert.fail(readGeometryFailureReason(result));
       const law = result.value.part;
       if (typeof law === "function" || law.type !== "sampled")
         assert.fail("expected a sampled curvature width");
@@ -90,7 +91,7 @@ describe("createConstructionWidths", () => {
     for (const caps of [[0.001, 0.002, 0.003], [0.001, 0, 0.001, 0.001]]) {
       const result = createConstructionWidths(width(caps), host, true, cylinderTrace(100));
       if (result.success) assert.fail("invalid curvature cap accepted");
-      assert.match(result.reason, /curvature caps/);
+      assert.match(readGeometryFailureReason(result), /curvature caps/);
     }
   });
 });

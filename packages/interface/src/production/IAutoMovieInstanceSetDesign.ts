@@ -25,7 +25,13 @@ export interface IAutoMovieInstanceSetDesign {
   /** Optional weighted prototype table; `model` remains the default. */
   prototypes?: IAutoMovieInstancePrototypeDesign[];
 
-  /** Integer slot count from one through 100,000. */
+  /**
+   * Integer slot count from one through 100,000.
+   *
+   * @minimum 1
+   * @maximum 100000
+   * @multipleOf 1
+   */
   count: number;
 
   /** Compact deterministic placement law. */
@@ -40,7 +46,13 @@ export interface IAutoMovieInstanceSetDesign {
   /** Finite base heading in degrees. */
   facingDeg: number;
 
-  /** Full non-negative safe-integer seed. */
+  /**
+   * Full non-negative safe-integer seed.
+   *
+   * @type int64
+   * @minimum 0
+   * @maximum 9007199254740991
+   */
   seed: number;
 
   /** Seed-derived per-slot differences. */

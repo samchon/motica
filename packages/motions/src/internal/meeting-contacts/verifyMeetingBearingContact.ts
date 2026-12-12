@@ -4,8 +4,10 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -23,7 +25,8 @@ export function verifyMeetingBearingContact(
   bones: IAutoMovieResolvedBones,
   partnerBones: IAutoMovieResolvedBones,
   { local, receiving, region }: IHumanMeetingBearingSites,
-): void {
+  film: number,
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
   const a: IAutoMovieRigidTransform = prepareHumanBoneSurfaceFrame(local)(
     bones[AutoMovieEngineBoneIndex[local.bone]]!,
   );
@@ -35,18 +38,24 @@ export function verifyMeetingBearingContact(
   const normalB: IAutoMovieVector3 = meetingBearingNormal(b);
   const facing: number = AutoMovieEngineVector3.dot(normalA, normalB);
   if (gap > AutoMovieEngineFilmTolerance.SITE || !(facing < 0))
-    throw meetingBearingRefusal(
+    return meetingBearingRefusal(
       "reach", "holds[0]", { gap, facing },
       `the displayed ${region} and target need coincident points and opposed normals (gap ${(gap * 1000).toFixed(3)} mm, normal dot ${facing.toFixed(4)})`,
+      film, a.position,
     );
-  checkMeetingBearingMaterial(
-    prepareMeetingBearingShapes(body, bones),
-    prepareMeetingBearingShapes(other, partnerBones),
+  const actor = prepareMeetingBearingShapes(body, bones, film);
+  if (!actor.success) return actor;
+  const partner = prepareMeetingBearingShapes(other, partnerBones, film);
+  if (!partner.success) return partner;
+  return checkMeetingBearingMaterial(
+    actor.value,
+    partner.value,
     local.bone,
     receiving.bone,
     a.position,
     b.position,
     normalA,
     normalB,
+    film,
   );
 }

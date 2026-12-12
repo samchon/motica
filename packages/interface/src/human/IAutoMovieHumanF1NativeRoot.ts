@@ -1,18 +1,15 @@
 import type { IAutoMovieConstructionPointSeed } from "../construction/IAutoMovieConstructionPointSeed";
 import type { IAutoMovieConstructionPortLoop } from "../construction/IAutoMovieConstructionPortLoop";
 import type { IAutoMovieLoftSectionFrame } from "../construction/IAutoMovieLoftSectionFrame";
+import type { IAutoMovieSolidSurface } from "../construction/IAutoMovieSolidSurface";
 import type { IAutoMovieViewAxis } from "../construction/IAutoMovieViewAxis";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
-import type {
-  IAutoMovieHumanF1NativeRootInspected,
-} from "./IAutoMovieHumanF1NativeRootInspected";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type {
   IAutoMovieHumanF1NativeRootProjectedResidual,
 } from "./IAutoMovieHumanF1NativeRootProjectedResidual";
-import type {
-  IAutoMovieHumanF1NativeRootUnavailable,
-} from "./IAutoMovieHumanF1NativeRootUnavailable";
 import type {
   IAutoMovieHumanF1NativeRootUnavailableProjection,
 } from "./IAutoMovieHumanF1NativeRootUnavailableProjection";
@@ -323,7 +320,49 @@ export namespace IAutoMovieHumanF1NativeRoot {
   }
 
   /** The closed outcome of reading one emitted root column. */
-  export type IInspection = IAutoMovieHumanF1NativeRootInspected | IAutoMovieHumanF1NativeRootUnavailable;
+  export type IInspection = IAutoMovieResult<IInspectionValue, IAutoMovieGeometryError>;
+
+  /** Original root column and the physical readings available at that column. */
+  export interface IInspectionValue extends IRootRow {
+    /** Complete second-order reading, or null if a required source was unavailable. */
+    reading: IReading | null;
+  }
+
+  /** Jets and residuals read at the source addresses for one root column. */
+  export interface IReading {
+    /** New target-curve clock2, distinct from physical source derivatives. */
+    targetClock2: IInspectedTargetClock2;
+    /** Emitted rail station minus the raw desired native station, mm. */
+    railReclockStationResidualMm: number;
+    /**
+     * Residual normal/tangent parts at their own actual parent/candidate/final
+     * source.
+     */
+    normalAndTangent: IInspectedNormalAndTangent;
+    /** Actual complete parent physical2 in station-mm/phase-radian coordinates. */
+    physicalParent2: IAutoMovieSolidSurface.IJet;
+    /**
+     * Actual complete provisional candidate physical2 in the same coordinate
+     * units.
+     */
+    physicalCandidate2: IAutoMovieSolidSurface.IJet;
+    /**
+     * Actual complete final source physical2; unavailable orders are not
+     * filled.
+     */
+    physicalFinal2: IAutoMovieSolidSurface.IJet;
+    /** Final minus candidate, by physical derivative order and its own units. */
+    protectedSourceSigned: IAutoMovieSolidSurface.IJet;
+    /** Target residuals of the provisional candidate, world mm. */
+    candidateResidual: IInspectedCandidateResidual;
+    /** Target residuals of the actual final source, world mm. */
+    finalResidual: IInspectedFinalResidual;
+    /**
+     * Actual physical versus new-target/normalized-operator derivative
+     * conventions.
+     */
+    units: string;
+  }
 
   /**
    * Original elliptic-radius level controls for one root, with observed radial
@@ -334,10 +373,8 @@ export namespace IAutoMovieHumanF1NativeRoot {
     metric: IOriginal["metric"];
     /** Original dimensionless radius level at every original parent control. */
     levels: number[];
-    /** Actual derivative in original radial chart share, or null if unavailable. */
-    derivatives: (number | null)[];
-    /** Exact source failure for an unavailable derivative, otherwise null. */
-    unavailable: (string | null)[];
+    /** Original radial derivatives with each source's findings at that address. */
+    derivatives: IAutoMovieResult<number, IAutoMovieGeometryError, null>[];
   }
 
   /** Source-domain evidence for one generated radial root control. */

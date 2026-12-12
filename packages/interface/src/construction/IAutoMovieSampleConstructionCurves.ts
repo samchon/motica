@@ -9,12 +9,20 @@ export namespace IAutoMovieSampleConstructionCurves {
     /**
      * Uniform ring sample count on [0, 2π), a safe integer of at least eight
      * and a multiple of four. The default is 48.
+     *
+     * @minimum 8
+     * @type int64
+     * @maximum 9007199254740991
      */
     phases?: number;
 
     /**
      * Positive safe integer subdivisions between consecutive principal stations
      * or retained bounds. The default is eight.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     steps?: number;
   }

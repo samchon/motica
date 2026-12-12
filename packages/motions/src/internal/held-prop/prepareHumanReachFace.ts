@@ -1,10 +1,14 @@
 import { AutoMovieEngineFilmTolerance } from "@automovie/engine";
 import type {
+  AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   AutoMovieMotionHumanChannel,
   IAutoMovieMotionClock,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanHeld,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHandToFaceArm,
   IAutoMovieMotionHumanHandToFaceRows,
   IAutoMovieMotionHumanJoints,
@@ -18,8 +22,7 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { humanJointsPulse } from "../authored-joint-motion/humanJointsPulse";
@@ -30,15 +33,22 @@ import { handToFaceDrinkable } from "../face-gestures/handToFaceDrinkable";
 import { handToFacePhone } from "../face-gestures/handToFacePhone";
 import { prepareHandToFaceRegion } from "../face-gestures/prepareHandToFaceRegion";
 import { prepareHumanHeadShare } from "../partner-contact/prepareHumanHeadShare";
+import { admitHumanEntryHeld } from "../action-entry/requireHumanEntryHeld";
 import { composeMotionHumanAction } from "../phase-clock/composeMotionHumanAction";
 import { motionClock } from "../phase-clock/motionClock";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { readAdmittedHumanPosture } from "../reference-frames/readAdmittedHumanPosture";
 import { prepareHandToFaceArm } from "../touch-placement/prepareHandToFaceArm";
 import { prepareHandToFaceVessel } from "../touch-placement/prepareHandToFaceVessel";
 import { touchPrimitive } from "../touch-placement/touchPrimitive";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { keepHumanHeldContact } from "./keepHumanHeldContact";
 import { prepareHeldPropEffector } from "./prepareHeldPropEffector";
+import { locateHeldPropRefusal } from "./locateHeldPropRefusal";
 import { readHumanHeldContactSides } from "./readHumanHeldContactSides";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
 /**
  * Prepare one face reach using the daily hand-to-face placement and arm fit.
@@ -51,7 +61,7 @@ import { readHumanHeldContactSides } from "./readHumanHeldContactSides";
 export function prepareHumanReachFace<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IFace<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { phases, start, end, side, region, contact, prop } = props;
   const { body } = context;
   const ready: number = phases.time(start);
@@ -69,7 +79,7 @@ export function prepareHumanReachFace<Instant extends string>(
     (drink && region !== "mouth") ||
     (phone && region !== "earLeft" && region !== "earRight")
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "reach",
       axis: "region",
       value: region,
@@ -79,9 +89,9 @@ export function prepareHumanReachFace<Instant extends string>(
         : phone
           ? "use an ear"
           : "use a region on the head",
-    });
+    }, context.offset + ready);
   if (ready > relax || (wipe && ready === relax))
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "end",
       value: relax,
@@ -92,19 +102,33 @@ export function prepareHumanReachFace<Instant extends string>(
       fix: wipe
         ? "leave a positive contact interval"
         : "order the contact instants",
-    });
+    }, context.offset + relax);
 
+  if (prop !== undefined) {
+    const held: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, { prop, side, axis: "prop" });
+    if (!held.success) return held;
+  }
   const row: IAutoMovieMotionHumanHandToFaceRows.IRow = {
     ...ROWS[contact],
     region,
   };
   const clock: IAutoMovieMotionClock = faceClock(phases.end, ready, relax);
   const layered: boolean = (context.beneath?.length ?? 0) > 0;
+  const carrier: typeof context.carrier = layered ? undefined : context.carrier;
+  const observe: ReturnType<typeof prepareHumanBeneathObservation> = carrier === undefined
+    ? prepareHumanBeneathObservation(context)
+    : (t: number): ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =>
+        ({ success: true, value: carrier.posture(t) });
   const beneath: (t: number) => IAutoMovieMotionHumanPosture =
-    (layered ? undefined : context.carrier?.posture) ??
-    prepareHumanBeneath(context);
-  const entry: IAutoMovieMotionHumanPosture = beneath(0);
-  const at: IAutoMovieMotionHumanPosture = ready === 0 ? entry : beneath(ready);
+    carrier?.posture ?? readAdmittedHumanPosture(observe);
+  const opening: ReturnType<typeof observe> = observe(0);
+  if (!opening.success) return opening;
+  const arrived: ReturnType<typeof observe> | undefined = ready === 0 ? undefined : observe(ready);
+  if (arrived?.success === false) return withContactWarnings(arrived, opening);
+  const departing: ReturnType<typeof observe> | undefined = drink && ready < relax ? observe(relax) : undefined;
+  if (departing?.success === false) return withContactWarnings(departing, opening, arrived);
+  const entry: IAutoMovieMotionHumanPosture = opening.value;
+  const at: IAutoMovieMotionHumanPosture = arrived?.value ?? entry;
   const heldPhone: boolean = phone && prop !== undefined;
   const bones: IAutoMovieResolvedBones = heldPhone
     ? preparePoseBones(body, [bone])(context.entry.pose)
@@ -125,13 +149,16 @@ export function prepareHumanReachFace<Instant extends string>(
   const atFace: IAutoMovieMotionHumanPosture =
     row.head === 0 || (drink && ready < relax) ? at : turn.write(at, ready);
   const turned: IAutoMovieMotionHumanPosture =
-    drink && ready < relax ? turn.write(beneath(relax), relax) : atFace;
-  const vessel: ReturnType<typeof prepareHeldVessel> | undefined =
-    drink && prop !== undefined
+    departing === undefined ? atFace : turn.write(departing.value, relax);
+  const carried: ReturnType<typeof readMotionHumanHeld> | undefined = prop === undefined
+    ? undefined : readMotionHumanHeld(context, side, prop);
+  if (carried?.success === false) return withContactWarnings(carried, opening, arrived, departing);
+  const prepared: ReturnType<typeof prepareHeldVessel> | undefined =
+    drink && carried !== undefined
       ? prepareHeldVessel(
           context,
           props,
-          prop,
+          carried.value,
           row,
           atFace,
           turned,
@@ -140,20 +167,33 @@ export function prepareHumanReachFace<Instant extends string>(
           relax,
         )
       : undefined;
+  if (prepared?.success === false) return withContactWarnings(locateHeldPropRefusal(prepared, context.offset + ready), opening, arrived, departing, carried);
+  const vessel: NonNullable<NonNullable<typeof prepared>["value"]> | undefined = prepared?.value;
+  const heldSite: ReturnType<typeof facePropSite> | undefined = prop !== undefined && vessel === undefined && row.point === undefined
+    ? facePropSite(context, props, prop)
+    : undefined;
+  if (heldSite?.success === false) return withContactWarnings(heldSite, opening, arrived, departing, carried, prepared);
+  const heldEffector: ReturnType<typeof prepareHeldPropEffector> | undefined = carried !== undefined && vessel === undefined
+    ? prepareHeldPropEffector(context, row, carried.value, row.point ?? heldSite?.value)
+    : undefined;
+  const heldWarnings: readonly IAutoMovieMotionError[] = [
+    ...(opening.warnings ?? []),
+    ...(arrived?.warnings ?? []),
+    ...(departing?.warnings ?? []),
+    ...(carried?.warnings ?? []),
+    ...(prepared?.warnings ?? []),
+    ...(heldSite?.warnings ?? []),
+    ...(heldEffector?.warnings ?? []),
+  ];
+  if (heldEffector?.success === false)
+    return heldWarnings.length === 0 ? heldEffector : { ...heldEffector, warnings: heldWarnings };
   const effector: IAutoMovieMotionHumanTouchEffector.IEffector =
     vessel?.effector ??
-    (prop !== undefined
-      ? prepareHeldPropEffector(
-          context,
-          row,
-          side,
-          prop,
-          row.point ?? facePropSite(context, props, prop),
-        )()
-      : phone && body.profile.earRayOrigin !== undefined
+    heldEffector?.value() ??
+    (phone && body.profile.earRayOrigin !== undefined
         ? handToFacePhone(body, side, row.effector)
         : row.effector);
-  const arm: IAutoMovieMotionHumanHandToFaceArm.IArm = prepareHandToFaceArm({
+  const fitted: ReturnType<typeof prepareHandToFaceArm> = prepareHandToFaceArm({
     body,
     side,
     atFace,
@@ -165,6 +205,10 @@ export function prepareHumanReachFace<Instant extends string>(
     own: null,
     ...(vessel === undefined ? {} : { drink: vessel.drink }),
   });
+  if (!fitted.success) return withContactWarnings(
+    locateHeldPropRefusal(fitted, context.offset + ready), { warnings: heldWarnings },
+  );
+  const arm: IAutoMovieMotionHumanHandToFaceArm.IArm = fitted.value;
   const stroke: IAutoMovieMotionHumanTouch.ITouch = {
     body,
     clock,
@@ -209,29 +253,46 @@ export function prepareHumanReachFace<Instant extends string>(
           }
         : {}),
   };
-  const plan: IAutoMovieMotionHumanActionPlan = composeMotionHumanAction({
+  const touch: ReturnType<typeof touchPrimitive> = touchPrimitive(stroke);
+  const warnings: IAutoMovieMotionError[] = [
+    ...heldWarnings,
+    ...(fitted.warnings ?? []),
+  ];
+  if (!touch.success) return withContactWarnings(touch, { warnings });
+  if (touch.warnings !== undefined) warnings.push(...touch.warnings);
+  const composed: ReturnType<typeof composeMotionHumanAction> = composeMotionHumanAction({
     base: { end: phases.end, events: [], contacts: [], posture: beneath },
     clock,
-    primitives: [...(row.head === 0 ? [] : [turn]), ...touchPrimitive(stroke)],
+    primitives: [...(row.head === 0 ? [] : [turn]), ...touch.value],
   });
+  if (composed.value === null) return withContactWarnings(noHumanMotionValue(composed), { warnings });
+  const plan: NonNullable<typeof composed.value> = composed.value;
   const kept: IAutoMovieMotionHumanActionPlan =
-    prop === undefined ? plan : keepHumanHeldContact(context, plan, side, prop);
-  const verify: IAutoMovieMotionHumanActionPlan["verifyDisplayed"] =
-    heldPhone && prop !== undefined && sameEar && body.profile.earRayOrigin !== undefined
+    carried === undefined || !composed.success ? plan : keepHumanHeldContact(context, plan, carried.value);
+  const checked: ReturnType<typeof prepareHandToFaceHeldPhone> | undefined =
+    composed.success && heldPhone && prop !== undefined && sameEar && body.profile.earRayOrigin !== undefined
       ? prepareHandToFaceHeldPhone(context, side, prop, clock)
       : undefined;
+  if (checked?.success === false) return withContactWarnings(checked, { warnings }, composed);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(
+    { ...composed, value: kept, warnings: [...(composed.warnings ?? []), ...(checked?.warnings ?? [])] },
+    context,
+  );
+  if (placed.value === null) return withContactWarnings(noHumanMotionValue(placed), { warnings });
+  const verify: IAutoMovieMotionHumanActionPlan["verifyDisplayed"] = checked?.value;
   const channels: AutoMovieMotionHumanChannel[] = [`${side}Arm`];
   if (prop === undefined) channels.push(`${side}Hand`);
   if (row.head !== 0) channels.push("head");
-  return prepareHumanPlan(
+  const value: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
     {
-      ...planHumanAction(kept, context),
-      events: [{ name: start, time: ready }],
+      ...placed.value,
+      events: placed.success ? [{ name: start, time: ready }] : [],
       hands: [side],
-      ...(verify === undefined ? {} : { verifyDisplayed: verify }),
+      ...(verify === undefined || !placed.success ? {} : { verifyDisplayed: verify }),
     },
-    { name: `reach.face.${side}`, channels, start: 0, end: phases.end },
+    { name: `reach.face.${side}`, channels, start: 0, end: plan.end },
   );
+  return withContactWarnings({ ...placed, value }, { warnings });
 }
 
 /** Map the authored instants onto the daily touch's transport and stroke. */
@@ -261,28 +322,28 @@ function facePropSite(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanReach.IFace<string>, "region" | "side">,
   prop: string,
-): string {
+): IAutoMovieResult<string, IAutoMovieMotionError, null> {
   const use = context.entry.uses[props.side];
   if (
     context.entry.holds[props.side] === prop &&
     use !== undefined &&
     handToFaceDrinkable(use, props.region)
   )
-    return use.tip;
-  throw new AutoMovieMotionHumanRefusal({
+    return { success: true, value: use.tip };
+  return refuseHumanMotion({
     kind: "affordance",
     axis: "prop",
     value: prop,
     reason: `the ${props.side} hand has no grip on ${prop} for use at ${props.region}`,
     fix: "take the prop with that hand for use at the region",
-  });
+  }, context.entry.time);
 }
 
 /** Admit the rim and the low-elbow drinking pose before composing the arm. */
 function prepareHeldVessel(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanReach.IFace<string>, "region" | "side">,
-  prop: string,
+  held: IAutoMovieMotionHumanHeld.IHeld,
   row: IAutoMovieMotionHumanHandToFaceRows.IRow,
   atFace: IAutoMovieMotionHumanPosture,
   turned: IAutoMovieMotionHumanPosture,
@@ -290,16 +351,18 @@ function prepareHeldVessel(
   ready: number,
   relax: number,
 ): ReturnType<ReturnType<typeof prepareHandToFaceVessel>> {
-  const { side } = props;
-  const site: string = facePropSite(context, props, prop);
-  const sides: readonly IAutoMovieMotionHumanTouchEffector.IEffector[] =
-    readHumanHeldContactSides(context, row, side, prop, site);
-  return prepareHandToFaceVessel(context.body, side, sides)(
+  const side: AutoMovieHumanSide = props.side;
+  const site: ReturnType<typeof facePropSite> = facePropSite(context, props, held.prop);
+  if (!site.success) return site;
+  const sides: ReturnType<typeof readHumanHeldContactSides> = readHumanHeldContactSides(context, row, held, site.value);
+  if (!sides.success) return withContactWarnings(sides, site);
+  const value: ReturnType<ReturnType<typeof prepareHandToFaceVessel>> = prepareHandToFaceVessel(context.body, side, sides.value)(
     atFace,
     place(atFace, ready),
     AutoMovieMotionHumanBend.prepareHang(context.body, side)(atFace),
     { posture: turned, place: place(turned, relax) },
   );
+  return withContactWarnings(value, site, sides);
 }
 
 /** The source tasks' effector shapes, head shares and face strokes. */

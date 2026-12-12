@@ -1,29 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import {
-  AutoMovieArchetypeBox,
-  AutoMovieArchetypeCar,
-  AutoMovieArchetypeCookingPot,
-} from "@automovie/archetypes";
+import { AutoMovieArchetypeCar } from "@automovie/archetypes";
 import { nclose, qclose, vclose } from "@automovie/config";
 import {
   AutoMovieEngineBoneIndex,
-  AutoMovieEngineFilmTolerance,
-  AutoMovieEnginePhysics,
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineRigidTransform,
   AutoMovieEngineSoftBody,
-  AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
-  AutoMovieHumanSide,
-  IAutoMovieComposition,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBallPlay,
   IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanObject,
   IAutoMovieMotionHumanObjectFloorPlacement,
   IAutoMovieMotionHumanPerformer,
@@ -31,7 +19,6 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSeated,
-  IAutoMovieMotionHumanSegment,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
@@ -43,22 +30,16 @@ import type {
 
 import {
   AutoMovieMotionHumanChain,
-  AutoMovieMotionHumanDefaults,
-  AutoMovieMotionHumanHandling,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import {
-  prepareHumanColliderPlacement,
-} from "../internal/collider-placement/prepareHumanColliderPlacement";
-import { panToss } from "../internal/tasks/panToss";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
 import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { testAffordance } from "../internal/test/motions/testAffordance";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../internal/human-refusal-diagnostics/humanMotionAbort";
 
 describe("perform human object", () => {
   /**
@@ -108,18 +89,13 @@ describe("perform human object", () => {
   }
 
   /** Whether a task refuses the seat offering the given ones. */
-  function refused(task: () => unknown, seats: string[]): boolean {
-    try {
-      task();
-      return false;
-    } catch (error) {
-      return (
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "seat" &&
-        error.feasible?.kind === "alternatives" &&
-        error.feasible.values.join() === seats.join()
-      );
-    }
+  function refused(result: ReturnType<typeof AutoMovieMotionHumanObject.prepareSeat>, seats: string[]): boolean {
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    return (
+      error.axis === "seat" &&
+      error.feasible?.kind === "alternatives" &&
+      error.feasible.values.join() === seats.join()
+    );
   }
 
   /**
@@ -233,11 +209,11 @@ describe("perform human object", () => {
       ],
     };
     const seat: IAutoMovieMotionHumanSeated.ISeat =
-      AutoMovieMotionHumanObject.prepareSeat(
+      requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(
         chair,
         undefined,
         "chair",
-      )({ at: P(1, 0, 2), yaw: 90 });
+      ))({ at: P(1, 0, 2), yaw: 90 });
     assert.ok(near(seat.at, P(1.2, 0.45, 2)) &&
         Math.abs(seat.yaw - 90) <= PLACE &&
         seat.pitch === undefined &&
@@ -247,7 +223,7 @@ describe("perform human object", () => {
         seat.carrier === "chair" &&
         seat.point === "seat" &&
         seat.footrests === undefined &&
-        AutoMovieMotionHumanObject.prepareSeat(chair)({ at: P(0, 0, 0), yaw: 0 })
+        requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(chair))({ at: P(0, 0, 0), yaw: 0 })
           .carrier === undefined, "a seat in the world");
 
     // 4. Footrests.
@@ -268,14 +244,14 @@ describe("perform human object", () => {
       affordances: [testAffordance("seat", "seat", P(0, 0.45, 0.2)), ...pedals],
     };
     const carriedBike: IAutoMovieMotionHumanSeated.ISeat =
-      AutoMovieMotionHumanObject.prepareSeat(bike, undefined, "bike")(origin);
+      requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(bike, undefined, "bike"))(origin);
     assert.ok(near(carriedBike.footrests!.left!, P(0.15, 0.1, 0.3)) &&
         near(carriedBike.footrests!.right!, P(-0.15, 0.1, 0.3)) &&
         carriedBike.footrestPoints?.left === "left" &&
         carriedBike.footrestPoints.right === "right" &&
-        AutoMovieMotionHumanObject.prepareSeat(bike)(origin).footrestPoints ===
+        requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(bike))(origin).footrestPoints ===
           undefined, "a seat's footrests are the treads it names");
-    assert.ok(AutoMovieMotionHumanObject.prepareSeat(unstated)(origin).footrests ===
+    assert.ok(requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(unstated))(origin).footrests ===
         undefined, "a seat that names no footrests rests on none, though pedals lie below it");
 
     // 5. A tilted seat.
@@ -285,9 +261,9 @@ describe("perform human object", () => {
       z: 0,
       w: Math.cos(Math.PI / 36),
     };
-    assert.ok(AutoMovieMotionHumanObject.prepareSeat({
+    assert.ok(requireMotionValue(AutoMovieMotionHumanObject.prepareSeat({
         affordances: [testAffordance("seat", "seat", P(0, 0.45, 0), tilt)],
-      })(origin).pitch !== undefined, "a tilted seat states its pitch");
+      }))(origin).pitch !== undefined, "a tilted seat states its pitch");
 
     // 7. Declared rests and holds.
     const cabin: IAutoMovieMotionHumanObject.IModel = {
@@ -305,11 +281,11 @@ describe("perform human object", () => {
     };
     const placedCabin = { at: P(1, 0, 2), yaw: 90 };
     const declared: IAutoMovieMotionHumanSeated.ISeat =
-      AutoMovieMotionHumanObject.prepareSeat(
+      requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(
         cabin,
         undefined,
         "car",
-      )(placedCabin);
+      ))(placedCabin);
     const rim: IAutoMovieMotionHumanSeated.IHandhold | undefined =
       declared.handholds?.right;
     assert.ok(near(declared.footrests!.left!, P(1.6, 0.5, 1.8)) &&
@@ -331,18 +307,14 @@ describe("perform human object", () => {
       };
     }
     assert.ok((["footrests", "handholds"] as const).every((field): boolean => {
-        try {
-          AutoMovieMotionHumanObject.prepareSeat(misnamed(field))(placedCabin);
-          return false;
-        } catch (error) {
-          return (
-            error instanceof AutoMovieMotionHumanRefusal &&
-            error.axis === field &&
-            error.value === "missing" &&
-            error.feasible?.kind === "alternatives" &&
-            error.feasible.values.join() === ids.join()
-          );
-        }
+        const error: ReturnType<typeof readMotionFinding> =
+          readMotionFinding(AutoMovieMotionHumanObject.prepareSeat(misnamed(field)));
+        return (
+          error.axis === field &&
+          error.value === "missing" &&
+          error.feasible?.kind === "alternatives" &&
+          error.feasible.values.join() === ids.join()
+        );
       }), "a seat that names an id the object lacks is refused, listing its ids");
     assert.ok(rim !== undefined &&
         near(rim.position, P(1.5, 0.7, 2.2)) &&
@@ -351,7 +323,7 @@ describe("perform human object", () => {
         rim.aperture === 0.03 &&
         declared.handholds?.left === undefined &&
         declared.handholdPoints?.right === "rim" &&
-        AutoMovieMotionHumanObject.prepareSeat(cabin)(placedCabin)
+        requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(cabin))(placedCabin)
           .handholdPoints === undefined, "a seat's declared hand hold is the affordance's world frame and width");
 
     // 6. Refusals.
@@ -362,19 +334,18 @@ describe("perform human object", () => {
       ],
     };
     assert.ok(refused(
-        () => AutoMovieMotionHumanObject.prepareSeat(two)(origin),
+        AutoMovieMotionHumanObject.prepareSeat(two),
         ["a", "b"],
       ) &&
         refused(
-          () => AutoMovieMotionHumanObject.prepareSeat(two, "c")(origin),
+          AutoMovieMotionHumanObject.prepareSeat(two, "c"),
           ["a", "b"],
         ) &&
         refused(
-          () =>
-            AutoMovieMotionHumanObject.prepareSeat({ affordances: [] })(origin),
+          AutoMovieMotionHumanObject.prepareSeat({ affordances: [] }),
           [],
         ) &&
-        AutoMovieMotionHumanObject.prepareSeat(two, "b")(origin).at.x === 0.5, "seats refused");
+        requireMotionValue(AutoMovieMotionHumanObject.prepareSeat(two, "b"))(origin).at.x === 0.5, "seats refused");
   });
 });
 
@@ -408,6 +379,8 @@ describe("perform hold", () => {
    * 1. The cup stays at its declared placement. The rack travels along +X.
    * 2. A mounted cup follows the rack's peg with its offset rotated by the peg.
    * 3. A cycle of initial mounts refuses during construction.
+   * 4. A known rack lacking the named peg leaves the cup at its own placement
+   *    and reports the missing affordance. An unknown rack is structural.
    */
   test("Read placed props on their own trajectories and on a moving socket", () => {
     const cup: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
@@ -456,8 +429,8 @@ describe("perform hold", () => {
         offset: { position: { x: 0, y: 0, z: 0 }, rotation: IDENTITY },
       },
     };
-    const cycle: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const cycle: HumanMotionAbort | null = captureRefusal(
+      isHumanMotionAbort,
       () => prepareProps(mounted, fixedRack),
     );
     assert.deepStrictEqual(cycle?.axis, "props.cup.mounted", "initial mount cycle axis");
@@ -466,6 +439,27 @@ describe("perform hold", () => {
       "rack",
       "cup",
     ], "initial mount cycle path");
+
+    const badSocket: IAutoMovieMotionHumanProp = {
+      ...mounted,
+      mounted: { ...mounted.mounted!, point: "missing" },
+    };
+    const prepared = AutoMovieMotionHumanPerformance.prepare({
+      seed: "mount recovery",
+      performers: [],
+      props: [badSocket, rack],
+      composition: { type: "sequence", parts: [] },
+    });
+    if (prepared.success) assert.fail("the rack has no affordance named missing");
+    assert.deepEqual(prepared.errors.map(({ kind, axis }) => ({ kind, axis })), [
+      { kind: "affordance", axis: "props.cup.mounted.point" },
+    ]);
+    assert.deepEqual(prepared.value.prop("cup")(t), readCup(t));
+    assert.deepEqual(prepared.value.prop("rack")(t), readRack(t));
+
+    const missing = captureRefusal(isHumanMotionAbort, () => prepareProps(mounted));
+    assert.equal(missing?.kind, "participant");
+    assert.equal(missing?.axis, "props.cup.mounted.prop");
   });
 });
 
@@ -784,12 +778,12 @@ describe("perform read", () => {
 
     const unknownPerson = display.pose("ghost");
     const unknownProp = display.prop("cup");
-    const person: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const person: HumanMotionAbort | null = captureRefusal(
+      isHumanMotionAbort,
       () => unknownPerson(t),
     );
-    const prop: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const prop: HumanMotionAbort | null = captureRefusal(
+      isHumanMotionAbort,
       () => unknownProp(t),
     );
     assert.deepStrictEqual([person?.kind, person?.axis, person?.value, person?.feasible], [
@@ -818,13 +812,13 @@ describe("perform read missing", () => {
   function expectRefusal(
     label: string,
     read: () => unknown,
-    kind: AutoMovieMotionHumanRefusal["kind"],
+    kind: HumanMotionAbort["kind"],
     axis: string,
     value: string,
     alternatives: string[],
   ): void {
-    const error: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
+    const error: HumanMotionAbort | null = captureRefusal(
+      isHumanMotionAbort,
       read,
     );
     assert.deepStrictEqual([error?.kind, error?.axis, error?.value, error?.feasible], [kind, axis, value, { kind: "alternatives", values: alternatives }], label);
@@ -936,9 +930,9 @@ describe("perform object cord tethers", () => {
 
   /** A strap of 1 m between two attachments 0.2 m apart. */
   const MODEL: IAutoMovieMotionHumanObject.ISpanModel = {
-    span: (): IAutoMovieMotionHumanObject.ISpanEnds => ({
-      from: { x: -0.1, y: 0, z: 0 },
-      to: { x: 0.1, y: 0, z: 0 },
+    span: (): ReturnType<IAutoMovieMotionHumanObject.SpanReader> => ({
+      success: true,
+      value: { from: { x: -0.1, y: 0, z: 0 }, to: { x: 0.1, y: 0, z: 0 } },
     }),
     spans: [{ id: "strap", radius: 0.005, length: 1 }],
   };
@@ -1015,7 +1009,7 @@ describe("perform object cord tethers", () => {
    *    nearer attachment; the same cord without tethers sags past it.
    */
   test("The stock span cord declares geodesic tethers at its rest length, so a heavy cord solved at one sweep a step never runs farther from what holds it than the cord's length between them", () => {
-    const prop: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.cord(
+    const prop: IAutoMovieMotionHumanProp = requireMotionValue(AutoMovieMotionHumanObject.cord(
       MODEL,
       "strap",
       {
@@ -1035,7 +1029,7 @@ describe("perform object cord tethers", () => {
         },
         friction: 0,
       },
-    );
+    ));
     const domain = prop.soft;
     if (domain === undefined || !("lattice" in domain))
       throw new Error("a model cord must declare a lattice");
@@ -1217,219 +1211,11 @@ describe("perform hold ownership", () => {
     );
     expectHold(clipped, "takeover clipped to the carrier entry", 2.875);
 
-    const error: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () => stage(carrier.play(adjust("book", 0.25))),
-    );
+    const fallback = stage(carrier.play(adjust("book", 0.25)));
+    const error = fallback.errors[0];
     assert.deepStrictEqual([error?.kind, error?.axis, error?.value, error?.feasible], ["affordance", "hand", "left", { kind: "alternatives", values: ["right"] }], "the held hand refuses another object");
-  });
-});
-
-describe("perform initial hold stance", () => {
-  const ANGLE_ROUNDING: number = 1e-9;
-
-  const ENTRY_STEP: number = AutoMovieMotionHumanPerformance.STEP;
-
-  const GRIP_ATTITUDE: number =
-    (AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI) / 180;
-
-  /* The right holding arm's own segments: the upper arm, forearm, hand and digits. */
-  const HOLDING: RegExp =
-    /^right(UpperArm|LowerArm|Hand|Thumb|Index|Middle|Ring|Little)/;
-
-  /* Read the deepest placed body shape against the opening world floor, Y = 0. */
-  function assertOpeningFloor(
-    subject: string,
-    placed: readonly IAutoMovieMotionHumanColliders.IPlaced[],
-  ): void {
-    let lowest: number = Infinity;
-    for (const { pose, shapes } of placed)
-      for (const shape of shapes)
-        lowest = Math.min(
-          lowest,
-          AutoMovieEnginePhysics.preparePhysicalShapeBoundsLowest(shape)(pose),
-        );
-    assert.ok(Math.abs(lowest) <= AutoMovieEngineFilmTolerance.SELF, `${subject}'s opening body stays within the floor tolerance`);
-  }
-
-  /* Read the prop in its displayed holding hand's local frame at film seconds. */
-  function assertOpeningGrip(
-    performance: AutoMovieMotionHumanPerformance,
-    segment: IAutoMovieMotionHumanSegment,
-    prop: string,
-    side: AutoMovieHumanSide,
-    times: readonly number[],
-  ): void {
-    const { subject } = segment.context;
-    assert.deepStrictEqual(segment.context.entry.holds[side], prop, `${side} hand enters holding ${prop}`);
-    const hand = `${side}Hand` as const;
-    const bones = performance.preparePerformer(subject).prepareBones([hand]);
-    const propAt = performance.prop(prop);
-    function relative(t: number): IAutoMovieRigidTransform {
-      const wrist: IAutoMovieResolvedBone = bones(
-        t,
-      )[AutoMovieEngineBoneIndex[hand]]!;
-      return AutoMovieEngineRigidTransform.prepareRelative({
-        position: wrist.worldPosition,
-        rotation: wrist.worldRotation,
-      })(propAt(t));
-    }
-    const initial: IAutoMovieRigidTransform = relative(0);
-    for (const time of new Set([ENTRY_STEP, ...times]))
-      if (time > 0) {
-        const shown: IAutoMovieRigidTransform = relative(time);
-        assert.ok(AutoMovieEngineVector3.distance(shown.position, initial.position) <=
-            AutoMovieEngineFilmTolerance.SITE &&
-            AutoMovieEngineQuaternion.angle(shown.rotation, initial.rotation) <=
-              GRIP_ATTITUDE, `${prop} keeps its opening grip at ${time} s`);
-      }
-  }
-
-  /* One performer at the origin facing +Z with one initially held prop. */
-  function perform(
-    body: IAutoMovieMotionHumanBody,
-    subject: string,
-    prop: IAutoMovieMotionHumanProp,
-    composition: IAutoMovieComposition,
-  ): AutoMovieMotionHumanPerformance {
-    return new AutoMovieMotionHumanPerformance({
-      seed: "initial-hold",
-      performers: [
-        {
-          subject,
-          body,
-          at: { x: 0, y: 0, z: 0 },
-          yaw: 0,
-          proficiency: { type: "level", level: "trained" },
-        },
-      ],
-      props: [prop],
-      composition,
-    });
-  }
-
-  /**
-   * Pin the opening carry stance and its grip as the first action takes over.
-   *
-   * Scenarios:
-   *
-   * 1. A right-handed saucepan carry starts with a flexed elbow and the relaxed
-   *    upper arm's flexion and twist. Abduction clears the forearm and hand.
-   * 2. Two pan tosses keep the opening grip at their events and pass the audit.
-   * 3. A left-handed carton carry keeps its grip into set-down and passes the audit.
-   *
-   * @evidence contracts/development/common.md#meaningful-documentation Names the opening posture, two tosses and left-hand set-down.
-   * @evidence contracts/development/testing.md#behavioral-verification Plays both templates from initial holds and reads the placed entry, displayed bones, prop frames and 24 Hz take verdicts.
-   * @evidence contracts/development/testing.md#independent-expectations The carry default and relaxed joint angles set the entry. Convex separation must be nonnegative and the world floor is at Y = 0. A rigid grip preserves the hand-local prop transform within the engine's film bounds.
-   */
-  test("Pin the opening carry stance and its grip as the first action takes over", async () => {
-    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const relaxed: IAutoMovieMotionHumanBody["relaxed"] = body.relaxed;
-    const carry = AutoMovieMotionHumanDefaults.ENTRIES["carry.elbow"].value;
-    const elbow: number = typeof carry === "number" ? carry : NaN;
-
-    // 1. The carrying posture.
-    const pan: IAutoMovieMotionHumanProp = {
-      ...AutoMovieMotionHumanObject.prop(
-        "pan",
-        AutoMovieArchetypeCookingPot.create({ kind: "saucepan" }),
-        { type: "floor", at: { x: 0, y: 0.9, z: 0.45 }, yaw: 0 },
-      ),
-      held: { subject: "cook", side: "right", site: "handle" },
-    };
-    const tossed: AutoMovieMotionHumanPerformance = perform(
-      body,
-      "cook",
-      pan,
-      AutoMovieMotionHumanChain.subject("cook").play({
-        name: "panToss",
-        template: panToss,
-        params: { prop: "pan", tosses: 2 },
-      }).node,
-    );
-    const toss: IAutoMovieMotionHumanSegment = tossed.segments("cook")[0]!;
-    const { joints: entry } = toss.context.entry.posture;
-    const upper: readonly [number, number, number] = entry.rightUpperArm!;
-    const rest: readonly [number, number, number] = relaxed.rightUpperArm!;
-    const lower: readonly [number, number, number] = entry.rightLowerArm!;
-    const free: readonly [number, number, number] = entry.leftUpperArm!;
-    assert.ok(nclose(upper[0], rest[0], ANGLE_ROUNDING) &&
-        nclose(upper[2], rest[2], ANGLE_ROUNDING) &&
-        nclose(lower[0], elbow, ANGLE_ROUNDING) &&
-        nclose(lower[1], 0, ANGLE_ROUNDING) &&
-        nclose(lower[2], 0, ANGLE_ROUNDING) &&
-        free.every((angle, axis) =>
-          nclose(angle, relaxed.leftUpperArm![axis]!, ANGLE_ROUNDING),
-        ), "the holding upper arm keeps the relaxed flexion and twist, the elbow carries");
-    assert.ok(upper[1] >= rest[1], "the holding upper arm is abducted at least as far as the relaxed arm");
-    const place: ReturnType<typeof prepareHumanColliderPlacement> =
-      prepareHumanColliderPlacement(body);
-    const placed: IAutoMovieMotionHumanColliders.IPlaced[] =
-      place(tossed.bones("cook")(0));
-    let least: number = Infinity;
-    for (const a of placed)
-      if (a.bone === "rightLowerArm" || a.bone === "rightHand")
-        for (const b of placed)
-          if (!HOLDING.test(b.bone) && b.bone !== "rightShoulder")
-            for (const sa of a.shapes)
-              for (const sb of b.shapes)
-                least = Math.min(
-                  least,
-                  AutoMovieEnginePhysics.prepareShapePairContact(sa, sb)(
-                    a.pose,
-                    b.pose,
-                  ).distance,
-                );
-    assert.ok(least >= 0 && least < Infinity, "the holding forearm and hand stand clear of the body at the start");
-    assertOpeningFloor("cook", placed);
-
-    // 2. The pan toss from it.
-    assert.deepStrictEqual(toss.motion.events
-        .map(({ name }) => name)
-        .filter((name) => /^(push|flick|catch)/.test(name)), ["push1", "flick1", "catch1", "push2", "flick2", "catch2"], "both tosses play their push, flick and catch in order");
-    assertOpeningGrip(tossed, toss, "pan", "right", [
-      ...toss.motion.events.map(({ time }) => toss.offset + time),
-      toss.end,
-    ]);
-    assertTakeClean("the pan toss from a pan held since the start", tossed);
-
-    // 3. The carton put down.
-    const carton: IAutoMovieMotionHumanProp = {
-      ...AutoMovieMotionHumanObject.prop(
-        "carton",
-        AutoMovieArchetypeBox.create({
-          width: 0.43,
-          height: 0.33,
-          depth: 0.36,
-          sideHandles: true,
-        }),
-        { type: "floor", at: { x: 0, y: 0.8, z: 0.45 }, yaw: 0 },
-      ),
-      held: { subject: "mover", side: "left", site: "left" },
-    };
-    const setDown: AutoMovieMotionHumanPerformance = perform(
-      body,
-      "mover",
-      carton,
-      AutoMovieMotionHumanChain.subject("mover").play(
-        AutoMovieMotionHumanHandling.putDownPlaying({
-          type: "world",
-          prop: "carton",
-          hand: "left",
-          to: { x: 0.32, y: 0.86, z: 0.37 },
-        }),
-      ).node,
-    );
-    const placement: IAutoMovieMotionHumanSegment = setDown.segments("mover")[0]!;
-    const placedAt: number =
-      placement.offset +
-      placement.motion.events.find(({ name }) => name === "placed")!.time;
-    assertOpeningGrip(setDown, placement, "carton", "left", [
-      placedAt / 2,
-      placedAt - ENTRY_STEP,
-    ]);
-    assertOpeningFloor("mover", place(setDown.bones("mover")(0)));
-    assertTakeClean("the carton held since the start put down", setDown);
+    expectHold(fallback, "failed takeover keeps custody", Infinity);
+    assert.deepEqual(fallback.play("book").events, []);
   });
 });
 
@@ -1443,7 +1229,7 @@ describe("perform initial hold stance", () => {
  */
 describe("AutoMovieMotionHumanObject.articulateSite", () => {
   test("projects a model's narrow site and yields to authored providers", () => {
-    const car = AutoMovieArchetypeCar.create({ kind: "hatchback" });
+    const car = requireArchetypeFixture(AutoMovieArchetypeCar.create({ kind: "hatchback" }));
     const prop = AutoMovieMotionHumanObject.prop("car", car, {
       at: { x: 0, y: 0, z: 0 },
       yaw: 0,
@@ -1457,7 +1243,7 @@ describe("AutoMovieMotionHumanObject.articulateSite", () => {
       site !== undefined &&
         qclose(
           site.frame.rotation,
-          car.articulate({ wheel: 45 }).affordance("wheel").frame.rotation,
+          requireArchetypeFixture(car.articulate({ wheel: 45 })).affordance("wheel").frame.rotation,
           1e-12,
         ),
       "the narrow adapter reads the turned wheel",

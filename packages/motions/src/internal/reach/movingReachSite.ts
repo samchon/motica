@@ -6,11 +6,14 @@ import type {
   IAutoMovieMotionHumanReach,
 } from "@automovie/interface";
 
+import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
+
 /**
  * A shared moving material site may carry an authored trajectory. Restrict
- * this to a rigid prop with its own motion, which takes precedence over
- * custody, and one site throughout. A frozen goal or a released wrist left
- * in the world cannot share this live frame. Like MoveIt
+ * this to a rigid prop with its own motion and one site throughout. For posed
+ * geometry the site must declare a material frame that the prop reader can
+ * bind by name. A frozen goal or a released wrist left in the world cannot
+ * share this live frame. Like MoveIt
  * `AttachedBody::computeTransform`, the live transform carries the local pose.
  */
 export function movingReachSite(
@@ -41,17 +44,17 @@ export function movingReachSite(
       return undefined;
     site = target;
   }
-  try {
-    const { prop }: IAutoMovieMotionHumanPropReader = context.prop(
-      site!.entity!,
-    );
-    return prop.motion !== undefined &&
-      prop.point === undefined &&
-      prop.poseAt === undefined &&
-      prop.soft === undefined
-      ? site
-      : undefined;
-  } catch {
+  if (site?.entity === undefined) return undefined;
+  const reader: IAutoMovieMotionHumanPropReader | undefined =
+    readHumanFrameProp(context, site.entity);
+  if (reader === undefined) return undefined;
+  const { prop }: IAutoMovieMotionHumanPropReader = reader;
+  if (prop.motion === undefined || prop.soft !== undefined ||
+    prop.held !== undefined || prop.worn !== undefined || prop.mounted !== undefined)
     return undefined;
-  }
+  if (prop.point === undefined && prop.poseAt === undefined) return site;
+  const name: string = site.site;
+  return reader.prepareSite !== undefined && prop.affordances?.some(({ id }) => id === name)
+    ? site
+    : undefined;
 }

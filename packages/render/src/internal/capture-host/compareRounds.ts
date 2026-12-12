@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCaptureCellComparison,
   IAutoMovieCaptureCellRecord,
   IAutoMovieCaptureComparison,
@@ -7,6 +8,7 @@ import type {
   IAutoMovieCaptureRecord,
   IAutoMovieRasterComparison,
   IAutoMovieRasterImage,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { diffCaptureFindings } from "../capture-evidence/diffCaptureFindings";
@@ -54,7 +56,7 @@ import { pairCaptureRows } from "./pairCaptureRows";
  */
 export async function compareRounds(
   props: IAutoMovieCaptureComparisonProps,
-): Promise<IAutoMovieCaptureComparison> {
+): Promise<IAutoMovieResult<IAutoMovieCaptureComparison, IAutoMovieCaptureAdmissionError, null>> {
   const { folder, match } = props;
   const earlier: IAutoMovieCaptureRecord.IComparison | null = folder.earlier;
   if (earlier === null)
@@ -71,7 +73,7 @@ export async function compareRounds(
   );
 
   // Claim every file the comparison may write before writing any.
-  const layout: IAutoMovieCaptureLayout = planCaptureLayout({
+  const planned: ReturnType<typeof planCaptureLayout> = planCaptureLayout({
     width: props.raster.width,
     height: props.raster.height,
     count: Math.max(1, pairs.length * 3),
@@ -87,6 +89,8 @@ export async function compareRounds(
       ],
     ),
   });
+  if (!planned.success) return planned;
+  const layout: IAutoMovieCaptureLayout = planned.value;
   const sheetNames: string[] = Array.from(
     { length: layout.sheets },
     (_: unknown, index: number): string =>
@@ -200,7 +204,7 @@ export async function compareRounds(
     );
   }
   if (filled % layout.perSheet !== 0) await flush();
-  return {
+  const value: IAutoMovieCaptureComparison = {
     round: props.round,
     match,
     tolerance: props.tolerance,
@@ -211,4 +215,5 @@ export async function compareRounds(
       current: props.diagnostics,
     }),
   };
+  return { ...planned, value };
 }

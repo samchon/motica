@@ -19,7 +19,7 @@ export function prepareClothCapsuleClearance(
 ): (
   root: IAutoMovieRigidTransform,
   positions: readonly number[],
-) => IClothCapsuleBounds | undefined {
+) => IClothCapsuleBounds {
   const sphereBounds: ReturnType<
     typeof AutoMovieEnginePhysics.preparePhysicalShapeBoundsFromFrame
   > = AutoMovieEnginePhysics.preparePhysicalShapeBoundsFromFrame({
@@ -31,14 +31,8 @@ export function prepareClothCapsuleClearance(
   });
   const a: IAutoMovieVector3 = { x: 0, y: -shape.halfLength, z: 0 };
   const b: IAutoMovieVector3 = { x: 0, y: shape.halfLength, z: 0 };
-  return (root, positions): IClothCapsuleBounds | undefined => {
-    let link: IAutoMovieRigidTransform;
-    try {
-      link = linkAt(root);
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
-      return undefined;
-    }
+  return (root, positions): IClothCapsuleBounds => {
+    const link: IAutoMovieRigidTransform = linkAt(root);
     const capsule: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose(link)(shape.transform);
     const point: (local: IAutoMovieVector3) => IAutoMovieVector3 =

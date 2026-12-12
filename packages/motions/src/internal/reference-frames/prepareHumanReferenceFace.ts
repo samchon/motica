@@ -1,7 +1,10 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
+import { locateHumanFrameFailure } from "./locateHumanFrameFailure";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFrame,
-  IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -14,24 +17,32 @@ import { prepareFirstHumanBinding } from "./prepareFirstHumanBinding";
 export function prepareHumanReferenceFace(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanFrame.IFaceProps, "prop" | "site">,
-): (t: number) => IAutoMovieMotionHumanFrame.IFace | null {
-  const sited = prepareFirstHumanBinding(() => {
-    const prop: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
-    return prepareHumanMaterialContact(prop, props.site);
-  });
-  return (t: number): IAutoMovieMotionHumanFrame.IFace | null => {
-    const film: number = context.offset + t;
-    const site: IHumanPreparedMaterialContactSite | undefined = sited()(film);
-    if (site === undefined) return null;
-    const read: IHumanMaterialContactFace = site.opening();
-    return {
-      frame: {
-        position: { ...read.frame.position },
-        rotation: { ...read.frame.rotation },
-      },
-      outline: read.outline.map(
-        (point: IAutoMovieVector3): IAutoMovieVector3 => ({ ...point }),
-      ),
+): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanFrame.IFace | null, IAutoMovieMotionError, null> {
+  type Read = (t: number) => IAutoMovieResult<IAutoMovieMotionHumanFrame.IFace | null, IAutoMovieMotionError, null>;
+  const bind: () => Read = prepareFirstHumanBinding((): Read => {
+    const prop: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding({ prop: context.prop }, props.prop);
+    if (!prop.success)
+      return (t: number): ReturnType<Read> =>
+        locateHumanFrameFailure(prop, context.subject, context.offset + t);
+    const sited: ReturnType<typeof prepareHumanMaterialContact> =
+      prepareHumanMaterialContact(prop.value, props.site);
+    return (t: number): ReturnType<Read> => {
+      const site: IHumanPreparedMaterialContactSite | undefined = sited(context.offset + t);
+      if (site === undefined) return { success: true, value: null };
+      const opening: ReturnType<typeof site.opening> = site.opening();
+      if (!opening.success) return { ...opening, value: null };
+      const read: IHumanMaterialContactFace = opening.value;
+      return { ...opening, value: {
+        frame: {
+          position: { ...read.frame.position },
+          rotation: { ...read.frame.rotation },
+        },
+        outline: read.outline.map(
+          (point: IAutoMovieVector3): IAutoMovieVector3 => ({ ...point }),
+        ),
+      } };
     };
-  };
+  });
+  return (t: number): ReturnType<Read> => bind()(t);
 }

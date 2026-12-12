@@ -1,8 +1,6 @@
 import type {
-  AutoMovieHumanoidBone,
   IAutoMovieMotionHumanBodyFitTypes,
   IAutoMovieMotionHumanBodyFitTypesBalance,
-  IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanFitGoals,
   IAutoMovieMotionHumanJacobian,
   IAutoMovieMotionHumanQuadraticProgram,
@@ -12,29 +10,25 @@ import type {
 } from "@automovie/interface";
 
 import { prepareReadHumanJacobian } from "../arm-trajectory/kinematics/prepareReadHumanJacobian";
-import { readHumanBone } from "../body-kinematics/readHumanBone";
-import type { IHumanColliderPlacementPlaced } from "../collider-placement/IHumanColliderPlacementPlaced";
-import { prepareHumanCollidersPlaced } from "../collider-placement/prepareHumanCollidersPlaced";
 import { prepareHumanFitTargetsResidual } from "../fit-targets/prepareHumanFitTargetsResidual";
 import { HUMAN_FOOT_BEARING } from "../foot-support/HUMAN_FOOT_BEARING";
 import type { IHumanQuadraticInteriorSessionSession } from "../quadratic/IHumanQuadraticInteriorSessionSession";
 import { prepareHumanQuadraticInteriorBox } from "../quadratic/prepareHumanQuadraticInteriorBox";
 import { prepareHumanQuadraticValue } from "../quadratic/prepareHumanQuadraticValue";
-import { HUMAN_SEQUENTIAL_CONVEX_DEFAULTS } from "../sequential-convex/HUMAN_SEQUENTIAL_CONVEX_DEFAULTS";
 import { prepareHumanSequentialConvexMinimise } from "../sequential-convex/prepareHumanSequentialConvexMinimise";
 import { HUMAN_BODY_FIT_BAND } from "./HUMAN_BODY_FIT_BAND";
 import { HUMAN_BODY_FIT_MM } from "./HUMAN_BODY_FIT_MM";
 import { HUMAN_BODY_FIT_PRICE } from "./HUMAN_BODY_FIT_PRICE";
 import { HUMAN_BODY_FIT_REQUIRED_TOLERANCE } from "./HUMAN_BODY_FIT_REQUIRED_TOLERANCE";
+import { HUMAN_BODY_FIT_SEQUENTIAL_CONVEX } from "./HUMAN_BODY_FIT_SEQUENTIAL_CONVEX";
 import type { IHumanBodyFitMeritEvaluation } from "./IHumanBodyFitMeritEvaluation";
 import type { IHumanBodyFitMeritMerit } from "./IHumanBodyFitMeritMerit";
 import type { IHumanBodyFitRowsRead } from "./IHumanBodyFitRowsRead";
 import type { IHumanBodyFitRowsReading } from "./IHumanBodyFitRowsReading";
 import type { IHumanBodyFitRowsStep } from "./IHumanBodyFitRowsStep";
-import type { HumanFitExteriorReader } from "./exterior/HumanFitExteriorReader";
+import type { IHumanBodyFitExterior } from "./exterior/IHumanBodyFitExterior";
 import type { IHumanFitExteriorPair } from "./exterior/IHumanFitExteriorPair";
 import { humanFitExteriorMiss } from "./exterior/humanFitExteriorMiss";
-import { humanFitExteriorPrepare } from "./exterior/humanFitExteriorPrepare";
 import { prepareHumanFitExteriorRow } from "./exterior/prepareHumanFitExteriorRow";
 import { humanFitGoalsBounds } from "./goals/humanFitGoalsBounds";
 import { humanFitGoalsDirections } from "./goals/humanFitGoalsDirections";
@@ -69,8 +63,9 @@ import { prepareHumanFitVariablesVector } from "./variables/prepareHumanFitVaria
  */
 export function prepareHumanBodyFitFit(
   fixed: Pick<IAutoMovieMotionHumanBodyFitTypes.IProps, Fixed>,
+  exterior?: IHumanBodyFitExterior,
 ): (
-  props: Omit<IAutoMovieMotionHumanBodyFitTypes.IProps, Fixed>,
+  props: Omit<IAutoMovieMotionHumanBodyFitTypes.IProps, Fixed | "exterior">,
   balancePoints?: (bones: IAutoMovieResolvedBones) => readonly IAutoMovieVector3[],
 ) => IAutoMovieMotionHumanBodyFitTypes.IResult {
   const { body }: typeof fixed = fixed;
@@ -93,6 +88,10 @@ export function prepareHumanBodyFitFit(
   );
   const jacobian: ReturnType<typeof prepareReadHumanJacobian> =
     prepareReadHumanJacobian(body, variables);
+  const exteriorRow: ReturnType<typeof prepareHumanFitExteriorRow> | undefined =
+    exterior === undefined
+      ? undefined
+      : prepareHumanFitExteriorRow({ units, index }, jacobian.moves, exterior.bones, HUMAN_BODY_FIT_MM);
   const floorRows: ReturnType<typeof prepareHumanBodyFitFloorRows> =
     prepareHumanBodyFitFloorRows({ units, index });
   const pairRows: readonly ReturnType<typeof prepareHumanFitPairRow>[] =
@@ -126,7 +125,7 @@ export function prepareHumanBodyFitFit(
     );
   }
   return (
-    props: Omit<IAutoMovieMotionHumanBodyFitTypes.IProps, Fixed>,
+    props: Omit<IAutoMovieMotionHumanBodyFitTypes.IProps, Fixed | "exterior">,
     balancePoints?: (bones: IAutoMovieResolvedBones) => readonly IAutoMovieVector3[],
   ): IAutoMovieMotionHumanBodyFitTypes.IResult => {
     const { posture }: typeof props = props;
@@ -169,53 +168,10 @@ export function prepareHumanBodyFitFit(
     );
 
     let evaluate: (x: Float64Array) => IEvaluation = merit.evaluate;
-    let exteriorRow: ReturnType<typeof prepareHumanFitExteriorRow> | undefined;
-    const exterior: IAutoMovieMotionHumanBodyFitTypes.IExterior | undefined =
-    props.exterior;
-    if (
-    exterior !== undefined &&
-    ((exterior.bones.length > 0 && exterior.obstacles.length > 0) ||
-      (exterior.contacts?.length ?? 0) > 0)
-  ) {
-      const place: ( bones: IAutoMovieResolvedBones, ) => IHumanColliderPlacementPlaced[] =
-      prepareHumanCollidersPlaced(body, exterior.bones);
-      const segments = body.colliders.segments.filter(
-      ({ bone }): boolean =>
-        exterior.bones.some((asked): boolean => asked === bone) &&
-        readHumanBone(body, bone as AutoMovieHumanoidBone) !== undefined,
-    );
-      const moving: readonly Pick<
-      IAutoMovieMotionHumanColliders.IPlaced,
-      "bone" | "shapes"
-    >[] = segments.map(
-      ({
-        bone,
-        shapes,
-      }): Pick<IAutoMovieMotionHumanColliders.IPlaced, "bone" | "shapes"> => ({
-        bone: bone as AutoMovieHumanoidBone,
-        shapes,
-      }),
-    );
-      exteriorRow = prepareHumanFitExteriorRow(
-      { units, index },
-      jacobian.moves,
-      moving.map(({ bone }) => bone),
-      HUMAN_BODY_FIT_MM,
-    );
-      const read: HumanFitExteriorReader = humanFitExteriorPrepare(
-      exterior.obstacles,
-      NEAR,
-      exterior.contacts,
-      exterior.clearanceBones === undefined
-        ? undefined
-        : {
-            bones: exterior.clearanceBones,
-            distance: HUMAN_BODY_FIT_REQUIRED_TOLERANCE,
-          },
-    )(moving);
+    if (exterior !== undefined) {
       evaluate = (x: Float64Array): IEvaluation => {
         const current: IHumanBodyFitMeritEvaluation = merit.evaluate(x);
-        const gaps: IHumanFitExteriorPair[] = read(place(current.r.bones));
+        const gaps: IHumanFitExteriorPair[] = exterior.read(current.r.bones);
         let violation: number = current.violation;
         let greatest: number = current.greatest;
         for (const pair of gaps) {
@@ -337,7 +293,7 @@ export function prepareHumanBodyFitFit(
     IEvaluation
   > = prepareHumanSequentialConvexMinimise(
     problem,
-    HUMAN_SEQUENTIAL_CONVEX_DEFAULTS,
+    HUMAN_BODY_FIT_SEQUENTIAL_CONVEX,
   )(vector(props.start ?? posture));
     const r: IHumanBodyFitRowsReading = solved.evaluation.r;
     let exteriorClear: boolean = true;
@@ -372,6 +328,10 @@ export function prepareHumanBodyFitFit(
     exteriorClear && merit.holds(solved.evaluation.misses);
     return {
     posture: r.written,
+    ...(bearing.length === 0 ? {} : {
+      bearing: r.parts.map((height: number): number | null =>
+        height === Infinity ? null : height * HUMAN_BODY_FIT_MM),
+    }),
     ...(closest === undefined ? {} : { exterior: exteriorResidual(closest) }),
     ...(exteriorContacts.length === 0 ? {} : { exteriorContacts }),
     residuals: targets.map(

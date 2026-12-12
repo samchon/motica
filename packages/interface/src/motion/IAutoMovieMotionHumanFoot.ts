@@ -243,10 +243,18 @@ export namespace IAutoMovieMotionHumanFoot {
     /** The foot. */
     side: AutoMovieHumanSide;
 
-    /** Bounces per second, positive. */
+    /**
+     * Bounces per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
-    /** Metres the heel rises, positive. */
+    /**
+     * Metres the heel rises, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     lift: number;
   }
 
@@ -254,7 +262,12 @@ export namespace IAutoMovieMotionHumanFoot {
   export interface IBounceByCount<
     Instant extends string = IAutoMovieMotionHumanPhases.Instant,
   > extends Pick<IBounce<Instant>, "phases" | "start" | "end" | "side"> {
-    /** The positive whole number of beats. */
+    /**
+     * The positive whole number of beats.
+     *
+     * @exclusiveMinimum 0
+     * @multipleOf 1
+     */
     count: number;
 
     /** Peak heel rocker in positive degrees about the ball of the foot. */
@@ -399,7 +412,12 @@ export namespace IAutoMovieMotionHumanFoot {
     /** Ramp end in action seconds. Defaults to the next `attack`, the gap midpoint, or the action end. */
     released?: number;
 
-    /** The share of the pedal's travel, 0 to 1; 1 when absent. */
+    /**
+     * The share of the pedal's travel, 0 to 1; 1 when absent.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     share?: number;
   }
 
@@ -411,7 +429,11 @@ export namespace IAutoMovieMotionHumanFoot {
     /** The foot returns to its entry plant at this action second, after the last released key. */
     end: number;
 
-    /** Metres above the midpoint between the entry and released ankle positions, positive. */
+    /**
+     * Metres above the midpoint between the entry and released ankle positions, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     clearance: number;
 
     /** The released foot placement. By default, stage its heel on the floor by the level plate. */

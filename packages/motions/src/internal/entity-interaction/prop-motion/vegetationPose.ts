@@ -1,11 +1,4 @@
-import {
-  AutoMovieEngineWind,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type {
-  IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
-} from "@automovie/interface";
+import type { AutoMovieEngineWind } from "@automovie/engine";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
 import { prepareVegetationPose } from "../prepareVegetationPose";
@@ -30,10 +23,6 @@ import { prepareVegetationPose } from "../prepareVegetationPose";
  */
 export function vegetationPose<Link extends string>(
   props: AutoMovieMotionProp.IVegetationPose<Link>,
-):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-  | IAutoMovieEngineRefusal<
-      AutoMovieEngineWind.RefusalKind | "hinge" | "clock"
-    > {
+): AutoMovieMotionProp.IRootResult<Link, AutoMovieEngineWind.RefusalKind | "hinge" | "clock"> {
   return prepareVegetationPose<Link>(props, [props]);
 }

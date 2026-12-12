@@ -30,6 +30,9 @@ export interface IAutoMovieGaitLimb {
    * `(0, 1)`. These intervals shape the joint oscillation; they do not
    * constrain a resolved foot to the ground. A walk commonly uses a longer
    * nominal stance fraction than a gallop.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
    */
   duty: number;
 

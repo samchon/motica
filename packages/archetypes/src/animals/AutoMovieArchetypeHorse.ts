@@ -74,13 +74,12 @@ export namespace AutoMovieArchetypeHorse {
    * @param seed The seed that draws every free dimension inside its band and
    *   the seat and the reins among their read sizes; absent, each dimension
    *   takes the middle of its band and each size the first listed.
-   * @returns The horse.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The horse or independent findings for the selected recipe and tack.
    */
   export function create(
     params: AutoMovieArchetypeHorse.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeEquine.Affordance,
     AutoMovieArchetypeEquine.Dimension
   > {

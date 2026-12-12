@@ -14,7 +14,7 @@ import type {
 export function prepareTread(
   placement: IAutoMovieRigidTransform,
   prepared: IAutoMovieMotionConveyor.IPrepared,
-): IAutoMovieMotionFixture.IConveyor["tread"] {
+): IAutoMovieMotionFixture.IConveyorBand["tread"] {
   const point: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
     AutoMovieEngineRigidTransform.preparePoint(placement);
   return (station: number) => {

@@ -29,6 +29,8 @@ export namespace IAutoMovieExternalModelResource {
     /**
      * Positive safe-integer glTF byteLength; resolved resident bytes must equal
      * this count.
+     *
+     * @exclusiveMinimum 0
      */
     byteLength: number;
   }

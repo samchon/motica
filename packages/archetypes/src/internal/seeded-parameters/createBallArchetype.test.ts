@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
@@ -5,13 +7,14 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { AutoMovieArchetypeBall } from "../../sport/AutoMovieArchetypeBall";
 import { createBallArchetype } from "./createBallArchetype";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 /** A millimetre, the tolerance for a placed contact. */
 const MM: number = 1e-3;
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 
-function ball(kind: AutoMovieArchetypeBall.Kind, seed: number): ReturnType<typeof createBallArchetype> {
-  return createBallArchetype({ kind }, seed);
+function ball(kind: AutoMovieArchetypeBall.Kind, seed: number): Extract<ReturnType<typeof createBallArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] {
+  return requireArchetypeFixture(createBallArchetype({ kind }, seed));
 }
 
 describe("createBallArchetype", (): void => {

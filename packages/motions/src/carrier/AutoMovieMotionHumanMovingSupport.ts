@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
@@ -32,7 +31,11 @@ export namespace AutoMovieMotionHumanMovingSupport {
     /** Seconds from lead landing to trailing landing. */
     transfer: number;
 
-    /** Positive seconds on the destination before the action ends. */
+    /**
+     * Positive seconds on the destination before the action ends.
+     *
+     * @exclusiveMinimum 0
+     */
     settle: number;
   }
 
@@ -46,14 +49,14 @@ export namespace AutoMovieMotionHumanMovingSupport {
    * after the transfer if both hands are free.
    *
    * @param context The entered stance, destinations and phase lengths.
-   * @returns The moving-support steps, live plants and optional rail grips.
-   * @throws {AutoMovieMotionHumanRefusal} For disordered landing times, a
+   * @returns The moving-support steps, live plants and optional rail grips,
+   *   or findings for disordered landing times, a
    *   nonpositive settle, unsupported entry, unreachable landing or rail grip.
    * @mechanics delegated
    */
   export function supportTransfer(
     context: IAutoMovieMotionHumanActionContext<ITransfer>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof movingSupportSupportTransfer> {
     return movingSupportSupportTransfer(context);
   }
 
@@ -69,8 +72,8 @@ export namespace AutoMovieMotionHumanMovingSupport {
    * Skill and seed affect the shared standing sway and leave the cues fixed.
    *
    * @param context The standing occurrence and the carrier's scene subject.
-   * @returns The timed stance, both carrier plants and the continuation cut.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` or `carrier` for
+   * @returns The timed stance, both carrier plants and the continuation cut,
+   *   or `base` findings on `base` or `carrier` for
    *   an entry without both feet planted on the named prop. `parameter` on
    *   `duration` at zero or below, or on `sway` below zero. `affordance` on
    *   `hands` when a hand enters holding or bearing on something.
@@ -79,7 +82,7 @@ export namespace AutoMovieMotionHumanMovingSupport {
    */
   export function ride(
     context: IAutoMovieMotionHumanActionContext<IRide>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof movingSupportRide> {
     return movingSupportRide(context);
   }
 }

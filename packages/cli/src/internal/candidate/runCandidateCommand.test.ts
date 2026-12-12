@@ -129,4 +129,18 @@ describe("runCandidateCommand", () => {
       await assert.rejects(fs.access(path.join(root, "docs")));
     });
   });
+
+  test("names the record that is not JSON among those it rates", async () => {
+    await withRoot(async (root: string): Promise<void> => {
+      await fs.writeFile(path.join(root, "first.json"), "{}");
+      await fs.writeFile(path.join(root, "second.json"), '{ "output": ');
+      await assert.rejects(
+        runCandidateCommand({ root, args: ["rate", "first.json", "second.json"] }),
+        (error: unknown): boolean =>
+          error instanceof Error &&
+          error.message === "second.json is not JSON" &&
+          error.cause instanceof SyntaxError,
+      );
+    });
+  });
 });

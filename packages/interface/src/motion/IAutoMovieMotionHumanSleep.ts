@@ -25,6 +25,9 @@ export namespace IAutoMovieMotionHumanSleep {
     /**
      * How many times the sleeper changes position, a whole number of at least
      * 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     changes: number;
 

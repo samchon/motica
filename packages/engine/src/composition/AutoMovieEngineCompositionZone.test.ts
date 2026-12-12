@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
-import { nclose, throwsError } from "@automovie/config";
+import { nclose } from "@automovie/config";
 import type { IAutoMovieVector3, IAutoMovieZone } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { AutoMovieEngineCompositionZone } from "./AutoMovieEngineCompositionZone";
+
+function point(result: ReturnType<typeof AutoMovieEngineCompositionZone.resolve>): IAutoMovieVector3 {
+  assert.ok(result.success);
+  return result.value;
+}
 
 describe("AutoMovieEngineCompositionZone.resolve", (): void => {
   /**
@@ -31,40 +36,39 @@ describe("AutoMovieEngineCompositionZone.resolve", (): void => {
         landmarks: { door: { x: 12, y: 0, z: 21 } },
       },
     ];
-    const centre: IAutoMovieVector3 = AutoMovieEngineCompositionZone.resolve(
+    const centre: IAutoMovieVector3 = point(AutoMovieEngineCompositionZone.resolve(
       zones,
       "yard",
-    );
+    ));
     assert.deepEqual(centre, { x: 10, y: 0, z: 20 }, "centre");
     assert.ok(centre !== zones[0]!.center, "copy");
-    assert.deepEqual(AutoMovieEngineCompositionZone.resolve(zones, "yard", "door"), { x: 12, y: 0, z: 21 }, "landmark");
-    const ahead: IAutoMovieVector3 = AutoMovieEngineCompositionZone.resolve(
+    assert.deepEqual(point(AutoMovieEngineCompositionZone.resolve(zones, "yard", "door")), { x: 12, y: 0, z: 21 }, "landmark");
+    const ahead: IAutoMovieVector3 = point(AutoMovieEngineCompositionZone.resolve(
       zones,
       "yard",
       {
         bearing: 0,
         share: 0.5,
       },
-    );
+    ));
     assert.ok(nclose(ahead.x, 10, 1e-12) && nclose(ahead.z, 22, 1e-12), "ahead");
-    const side: IAutoMovieVector3 = AutoMovieEngineCompositionZone.resolve(
+    const side: IAutoMovieVector3 = point(AutoMovieEngineCompositionZone.resolve(
       zones,
       "yard",
       {
         bearing: Math.PI / 2,
         share: 1,
       },
-    );
+    ));
     assert.ok(nclose(side.x, 14, 1e-12) && nclose(side.z, 20, 1e-12), "side");
-    assert.ok(throwsError(() => AutoMovieEngineCompositionZone.resolve(zones, "roof")), "zone");
-    assert.ok(throwsError(() =>
-        AutoMovieEngineCompositionZone.resolve(zones, "yard", "gate"),
-      ), "landmark name");
-    assert.ok(throwsError(() =>
-        AutoMovieEngineCompositionZone.resolve(zones, "yard", {
-          bearing: 0,
-          share: 2,
-        }),
-      ), "share");
+    for (const [result, path, value] of [
+      [AutoMovieEngineCompositionZone.resolve(zones, "roof"), "$input.id", "roof"],
+      [AutoMovieEngineCompositionZone.resolve(zones, "yard", "gate"), "$input.where", "gate"],
+      [AutoMovieEngineCompositionZone.resolve(zones, "yard", "toString"), "$input.where", "toString"],
+      [AutoMovieEngineCompositionZone.resolve(zones, "yard", { bearing: 0, share: 2 }), "$input.where.share", 2],
+    ] as const) {
+      assert.ok(!result.success);
+      assert.deepEqual([result.errors[0]!.path, result.errors[0]!.value, result.value], [path, value, null]);
+    }
   });
 });

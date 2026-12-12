@@ -1,8 +1,12 @@
 import {
+  type IAutoMovieError,
+  type IAutoMovieResult,
   type IAutoMovieSimplexAtom,
   type IAutoMovieSimplexBudget,
   type IAutoMovieSimplexMinimum,
 } from "@automovie/interface";
+
+import type { AutoMovieEngineMath } from "../../math/AutoMovieEngineMath";
 
 /**
  * Minimize `½‖Σ λᵢaᵢ‖² + Σ λᵢbᵢ` over the simplex of atom weights.
@@ -10,19 +14,19 @@ import {
  * Pairwise Frank-Wolfe (Lacoste-Julien and Jaggi 2015, Algorithm 2) moves
  * mass from the costliest occupied atom to the cheapest, with exact line
  * search. The gap bounds objective error, not parameter error, and does not
- * certify dot-product rounding at a sub-ulp tolerance. `charge` is told each
- * unit of work spent.
+ * certify dot-product rounding at a sub-ulp tolerance. A declined charge
+ * stops before the corresponding work.
  *
  * @throws {Error} When dimensions, tolerance or budget are not positive, an
  *   atom is not sorted and sparse, or pricing turns inconsistent.
  */
-export function minimizeSimplexQuadratic(
+export function minimizeSimplexQuadratic<ErrorT extends IAutoMovieError = IAutoMovieError>(
   width: number,
   atoms: readonly IAutoMovieSimplexAtom[],
   tolerance: number,
   budget: IAutoMovieSimplexBudget,
-  charge: (work: number) => void = (): void => {},
-): IAutoMovieSimplexMinimum {
+  charge?: ((work: number) => void) | AutoMovieEngineMath.ISimplexCharge<ErrorT>,
+): IAutoMovieResult<IAutoMovieSimplexMinimum, ErrorT, null> {
   if (
     width < 1 ||
     atoms.length < 1 ||
@@ -35,12 +39,22 @@ export function minimizeSimplexQuadratic(
     throw new Error(
       "simplex-quadratic: bounded dimensions and tolerance required",
     );
+  const chargeWork: AutoMovieEngineMath.ISimplexCharge<ErrorT>["charge"] | undefined =
+    typeof charge === "function"
+      ? (amount: number): undefined => {
+        charge(amount);
+        return undefined;
+      }
+      : charge?.charge.bind(charge);
   let work: number = 0;
-  function spend(amount: number): number {
-    charge(amount);
-    return amount;
+  function spend(amount: number): IAutoMovieResult.IFailure<null, ErrorT> | null {
+    const charged: ReturnType<NonNullable<typeof chargeWork>> = chargeWork?.(amount);
+    if (charged?.success === false) return charged;
+    work += amount;
+    return null;
   }
-  work += spend(atoms.length);
+  const counting = spend(atoms.length);
+  if (counting !== null) return counting;
   const coefficients: number = atoms.reduce(
     (sum: number, atom: IAutoMovieSimplexAtom): number =>
       sum + atom.indices.length,
@@ -64,7 +78,8 @@ export function minimizeSimplexQuadratic(
     throw new Error(
       "simplex-quadratic: bounded dimensions and tolerance required",
     );
-  work += spend(admission - work);
+  const admitting = spend(admission - work);
+  if (admitting !== null) return admitting;
   for (const atom of atoms) {
     if (atom.values.length !== atom.indices.length)
       throw new Error("simplex-quadratic: sparse atom required");
@@ -78,14 +93,16 @@ export function minimizeSimplexQuadratic(
           "simplex-quadratic: sorted unique coordinates required",
         );
   }
-  work += spend(initialization);
+  const initializing = spend(initialization);
+  if (initializing !== null) return initializing;
   const weights: number[] = new Array<number>(atoms.length).fill(0);
   const aggregate: number[] = new Array<number>(width).fill(0);
   const prices: number[] = new Array<number>(atoms.length).fill(0);
   weights[0] = 1;
   let iterations: number = 0;
   for (;;) {
-    work += spend(passWork);
+    const pricing = spend(passWork);
+    if (pricing !== null) return pricing;
     const mass: number = weights.reduce(
       (sum: number, value: number): number => sum + value,
       0,
@@ -150,19 +167,23 @@ export function minimizeSimplexQuadratic(
       throw new Error("simplex-quadratic: inconsistent simplex pricing");
     if (termination !== null)
       return {
-        weights,
-        aggregate,
-        objective,
-        minimumPrice: prices[entering]!,
-        gap,
-        gapMassAllowance,
-        simplexResidual,
-        converged: termination === "gap",
-        termination,
-        iterations,
-        work,
+        success: true,
+        value: {
+          weights,
+          aggregate,
+          objective,
+          minimumPrice: prices[entering]!,
+          gap,
+          gapMassAllowance,
+          simplexResidual,
+          converged: termination === "gap",
+          termination,
+          iterations,
+          work,
+        },
       };
-    work += spend(transferWork);
+    const transferring = spend(transferWork);
+    if (transferring !== null) return transferring;
     const first: IAutoMovieSimplexAtom = atoms[entering]!;
     const second: IAutoMovieSimplexAtom = atoms[leaving]!;
     let norm: number = 0,
@@ -190,17 +211,20 @@ export function minimizeSimplexQuadratic(
     ) {
       termination = "stalled";
       return {
-        weights,
-        aggregate,
-        objective,
-        minimumPrice: prices[entering]!,
-        gap,
-        gapMassAllowance,
-        simplexResidual,
-        converged: false,
-        termination,
-        iterations,
-        work,
+        success: true,
+        value: {
+          weights,
+          aggregate,
+          objective,
+          minimumPrice: prices[entering]!,
+          gap,
+          gapMassAllowance,
+          simplexResidual,
+          converged: false,
+          termination,
+          iterations,
+          work,
+        },
       };
     }
     weights[entering]! += fraction;

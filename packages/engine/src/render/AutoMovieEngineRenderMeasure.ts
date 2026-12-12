@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMeasureRenderInventory,
   IAutoMovieMeasureRenderPopulation,
   IAutoMovieMeasureRenderSimulation,
@@ -6,6 +7,7 @@ import type {
   IAutoMovieRenderInventory,
   IAutoMovieRenderModelCost,
   IAutoMovieRenderSubject,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { measureInventoryFeeds } from "../internal/render-inventory/measureInventoryFeeds";
@@ -30,7 +32,7 @@ export namespace AutoMovieEngineRenderMeasure {
   /** Measure and attribute the complete subject's render inventory. */
   export function measureAutoMovieRenderInventory(
     props: IAutoMovieMeasureRenderInventory.IProps,
-  ): IAutoMovieRenderInventory {
+  ): IAutoMovieResult<IAutoMovieRenderInventory, IAutoMovieConstraintError, IAutoMovieRenderInventory | null> {
     return measureRenderInventory(props);
   }
 
@@ -41,7 +43,12 @@ export namespace AutoMovieEngineRenderMeasure {
     return measureInventoryPopulation(props);
   }
 
-  /** Add declared effects, cloth, planting and fluid geometry to the inventory. */
+  /**
+   * Add declared effects, cloth, planting and fluid geometry to the inventory.
+   *
+   * A bound fluid domain contributes its corner lattice and up to two triangles
+   * for each nonsolid cell. The bound applies to any solved step.
+   */
   export function measureRenderSimulation(
     props: IAutoMovieMeasureRenderSimulation.IProps,
   ): IAutoMovieMeasureRenderSimulation.IResult {

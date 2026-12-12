@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
 import { DOG_RECIPE_UNITS } from "../quadruped-anatomy/DOG_RECIPE_UNITS";
@@ -25,9 +25,15 @@ const HOOK: AutoMovieArchetypeQuadrupedEquipment.IHook = { radius: 0.01, opening
 
 const PACK: AutoMovieArchetypeQuadrupedEquipment.IPack = { length: 0.6, width: 0.3, thickness: 0.06, railRadius: 0.02, clearance: 0.005, hook: HOOK };
 
-function parts(pack: AutoMovieArchetypeQuadrupedEquipment.IPack): IAutoMovieModelPart[] {
+function planPack(pack: AutoMovieArchetypeQuadrupedEquipment.IPack): IQuadrupedEquipmentPlan {
   const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
   planQuadrupedEquipmentPack(plan, RIG, pack);
+  return plan;
+}
+
+function parts(pack: AutoMovieArchetypeQuadrupedEquipment.IPack): IAutoMovieModelPart[] {
+  const plan: IQuadrupedEquipmentPlan = planPack(pack);
+  assert.deepEqual(plan.findings, []);
   const builder = new AutoMovieArchetypeBuilder<AutoMovieArchetypeQuadrupedEquipment.Affordance, AutoMovieArchetypeQuadrupedBody.Dimension>({
     material: "wood",
     name: "equipment",
@@ -45,8 +51,9 @@ function at(list: readonly IAutoMovieModelPart[], id: string): IAutoMovieVector3
   return transform.translation;
 }
 
-function refusal(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.archetype === "ox" && error.axis === axis;
+function assertRefused(plan: IQuadrupedEquipmentPlan, axis: string): void {
+  const error: IAutoMovieArchetypeError | undefined = plan.findings[0];
+  assert.ok(isArchetypeError(error) && error.archetype === "ox" && error.axis === axis);
 }
 
 describe("planQuadrupedEquipmentPack", (): void => {
@@ -70,10 +77,10 @@ describe("planQuadrupedEquipmentPack", (): void => {
   });
 
   test("refuses a pack the barrel cannot carry", (): void => {
-    assert.throws(() => parts({ ...PACK, width: 0.51 }), refusal("pack.width"));
+    assertRefused(planPack({ ...PACK, width: 0.51 }), "pack.width");
     // The trunk's 1 m less a rail radius at each end.
-    assert.throws(() => parts({ ...PACK, length: 0.97 }), refusal("pack.length"));
-    assert.throws(() => parts({ ...PACK, railRadius: 0.031 }), refusal("pack.railRadius"));
-    assert.throws(() => parts({ ...PACK, hook: { ...HOOK, opening: 0.57 } }), refusal("pack.hook.opening"));
+    assertRefused(planPack({ ...PACK, length: 0.97 }), "pack.length");
+    assertRefused(planPack({ ...PACK, railRadius: 0.031 }), "pack.railRadius");
+    assertRefused(planPack({ ...PACK, hook: { ...HOOK, opening: 0.57 } }), "pack.hook.opening");
   });
 });

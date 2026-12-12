@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEffector,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanRepeat,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { HumanReachTrajectoryRead } from "../reach-placement/HumanReachTrajectoryRead";
@@ -22,5 +24,5 @@ export interface IHumanStrokeArm {
   base?: HumanReachTrajectoryRead;
   reader: (
     goal: IAutoMovieMotionHumanEffectorGoal,
-  ) => HumanReachTrajectoryRead;
+  ) => IAutoMovieResult<HumanReachTrajectoryRead, IAutoMovieMotionError, null>;
 }

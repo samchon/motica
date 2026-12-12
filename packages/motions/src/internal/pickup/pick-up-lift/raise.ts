@@ -12,7 +12,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { BEND_LOWER_REACH } from "../../arm-placement/BEND_LOWER_REACH";
 import { prepareBendLowerSolve } from "../../bend-lowering/prepareBendLowerSolve";
 import { prepareBendLowerStance } from "../../bend-lowering/prepareBendLowerStance";
@@ -143,17 +142,15 @@ export function raise(
   const upright: IAutoMovieMotionHumanPosture = complete?.(held) ?? held;
   for (const reach of [BEND_LOWER_REACH * arm, arm]) {
     // The trunk, inclined toward the lifted place.
-    try {
+    const solved: ReturnType<typeof solveTrunk> = solveTrunk(upright, lifted, reach);
+    if (solved.success)
       return {
         trunk: {
-          ...solveTrunk(upright, lifted, reach),
+          ...solved.value,
           ...(complete === undefined ? {} : { complete }),
         },
         share: 1,
       };
-    } catch (error) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-    }
 
     // The stance, straightened the least share that reaches: scanned up
     // from the bottom, then bisected from the step before.

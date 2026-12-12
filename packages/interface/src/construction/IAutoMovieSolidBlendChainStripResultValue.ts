@@ -13,6 +13,8 @@ export interface IAutoMovieSolidBlendChainStripResultValue {
    * Positive finite mean distance between paired rail points, in millimetres;
    * null replaces the entire result when this span or the orientation anchor
    * is unusable.
+   *
+   * @exclusiveMinimum 0
    */
   length: number;
 }

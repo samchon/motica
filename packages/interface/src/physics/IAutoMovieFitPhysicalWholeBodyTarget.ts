@@ -55,9 +55,17 @@ export namespace IAutoMovieFitPhysicalWholeBodyTarget {
     bones: readonly string[];
     /** The endpoint goal. */
     goal: IInputGoal;
-    /** Positive update budget, at most 64. */
+    /**
+     * Positive update budget, at most 64.
+     *
+     * @exclusiveMinimum 0
+     */
     iterations: number;
-    /** Positive residual early-out, metres. */
+    /**
+     * Positive residual early-out, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     tolerance: number;
   }
 
@@ -85,7 +93,11 @@ export namespace IAutoMovieFitPhysicalWholeBodyTarget {
     localDirection: IAutoMovieVector3;
     /** Unit world direction. */
     direction: IAutoMovieVector3;
-    /** Metres of residual per unit of direction difference; positive. */
+    /**
+     * Metres of residual per unit of direction difference; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     weight: number;
   }
 

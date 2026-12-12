@@ -1,13 +1,12 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanMeeting,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import {
   prepareHumanMeetingLink,
 } from "../meeting-contacts/prepareHumanMeetingLink";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Admit a prepared link or fit the requested partner hold. */
 export function readHumanMeetingLinkPart<Instant extends string>(
@@ -15,7 +14,7 @@ export function readHumanMeetingLinkPart<Instant extends string>(
   props:
     | IAutoMovieMotionHumanMeeting.ILink<Instant>
     | IAutoMovieMotionHumanMeeting.ILinkPairPart,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanMeetingLink<Instant>> {
   if ("pair" in props) {
     const { leader, follower } = props.pair;
     const role: IAutoMovieMotionHumanMeeting.IPreparedLinkRole =
@@ -25,14 +24,14 @@ export function readHumanMeetingLinkPart<Instant extends string>(
       role.body !== context.body ||
       role.offset !== context.offset
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "participant",
         axis: "pair",
         value: context.subject,
         reason: "the link was prepared for two specific bodies on their action clocks",
         fix: "prepare the link pair with these two action entries",
       });
-    return role.part;
+    return { success: true, value: role.part };
   }
   return prepareHumanMeetingLink(context, props);
 }

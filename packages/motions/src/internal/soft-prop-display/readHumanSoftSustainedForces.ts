@@ -8,7 +8,7 @@ import {
 } from "../human-performance-reading/uniqueHumanPerformanceSoftHands";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { collectHumanGrips } from "../prop-custody/collectHumanGrips";
-import { prepareHumanSoftGripLoad } from "./prepareHumanSoftGripLoad";
+import { bindHumanSoftGripLoad } from "./bindHumanSoftGripLoad";
 import { readHumanSoftHeldAnchors } from "./readHumanSoftHeldAnchors";
 
 /** Read the solved grip loads in prop and grip order for one-way display coupling. */
@@ -16,8 +16,9 @@ export function readHumanSoftSustainedForces(
   state: IHumanPerformanceState,
 ): IAutoMovieMotionHumanSustainedForce[] {
   const out: IAutoMovieMotionHumanSustainedForce[] = [];
-  for (const { prop, grips } of state.props) {
-    if (prop.soft === undefined) continue;
+  for (const { prop, grips, soft } of state.props) {
+    if (prop.soft === undefined || soft === undefined || soft.value === null) continue;
+    const solved: IAutoMovieMotionHumanPerformanceSoft.ISolved = soft.value;
     // A hand the domain itself anchors to bears the prop over the whole
     // performance; its record reads every particle that hand bears, so a
     // grip of the same hand adds no record of its own.
@@ -36,12 +37,7 @@ export function readHumanSoftSustainedForces(
         end: state.end,
         force: {
           type: "rule",
-          read: prepareHumanSoftGripLoad(
-            state,
-            subject,
-            h.person,
-            h.side,
-          ),
+          read: bindHumanSoftGripLoad(solved, h.person, h.side),
         },
       });
     for (const g of grips ?? collectHumanGrips(state, subject, prop)) {
@@ -64,7 +60,7 @@ export function readHumanSoftSustainedForces(
         end: g.end,
         force: {
           type: "rule",
-          read: prepareHumanSoftGripLoad(state, subject, g.subject, g.side),
+          read: bindHumanSoftGripLoad(solved, g.subject, g.side),
         },
       });
     }

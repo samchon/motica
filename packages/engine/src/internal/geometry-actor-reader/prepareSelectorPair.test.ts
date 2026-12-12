@@ -28,13 +28,15 @@ function actor(name: string): IAutoMovieGeometrySelector {
 
 describe("prepareSelectorPair", (): void => {
   test("one actor at both ends reads one sample for both", (): void => {
-    const [left, right] = prepareSelectorPair(actor("a"), actor("a"), null, SHOTS)(1);
+    const read = prepareSelectorPair(actor("a"), actor("a"), null, SHOTS)(1);
+    assert.ok(read.success);
+    const [left, right] = read.value;
     assert.deepEqual(left, { x: 1, y: 0, z: 0 });
     assert.equal(right, left);
   });
 
   test("two actors of one shot read their own placements", (): void => {
-    assert.deepEqual(prepareSelectorPair(actor("a"), actor("b"), null, SHOTS, "s")(0.5), [
+    assert.deepEqual(prepareSelectorPair(actor("a"), actor("b"), null, SHOTS, "s")(0.5).value, [
       { x: 1, y: 0, z: 0 },
       { x: 2, y: 0, z: 0 },
     ]);
@@ -42,8 +44,14 @@ describe("prepareSelectorPair", (): void => {
 
   test("an end that cannot bind refuses only when read", (): void => {
     const read = prepareSelectorPair(actor("a"), actor("ghost"), null, SHOTS);
-    assert.throws(() => read(0), /Actor "ghost" does not exist/);
+    const rejected = read(0);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /Actor "ghost" does not exist/);
     const same = prepareSelectorPair(actor("ghost"), actor("ghost"), null, SHOTS);
-    assert.throws(() => same(0), /Actor "ghost" does not exist/);
+    const missing = same(0);
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.match(missing.errors[0]!.reason, /Actor "ghost" does not exist/);
   });
 });

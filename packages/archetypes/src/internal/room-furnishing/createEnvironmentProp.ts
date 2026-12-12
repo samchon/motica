@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieEnvironmentModule,
+  IAutoMovieEnvironmentItem,
   IAutoMovieModel,
   IAutoMoviePropSpec,
   IAutoMovieTransform,
@@ -27,7 +27,7 @@ export function createEnvironmentProp(
     Pick<IAutoMoviePropSpec, "model" | "placement" | "modelRef"> &
       Partial<Pick<IAutoMoviePropSpec, "articulation">>
   >,
-): IAutoMovieEnvironmentModule {
+): IAutoMovieEnvironmentItem["use"] {
   const model: IAutoMovieModel = props.model;
   const anchors: Record<string, IAutoMovieTransform> = Object.fromEntries(
     (model.affordances ?? []).map(({ id, frame }) => [id, frame]),

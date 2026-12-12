@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSegment,
@@ -14,7 +15,6 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HumanPerformanceState } from "../performance-state/HumanPerformanceState";
 import { prepareHumanPerformanceCuffHandoff } from "./prepareHumanPerformanceCuffHandoff";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
@@ -30,8 +30,9 @@ describe("prepareHumanPerformanceCuffHandoff", () => {
       pin(1, "holder", "rightHand", { x: 0, y: 0, z: 3 }),
     ]);
 
-    assert.equal(result.step, 4);
-    assert.deepEqual([...result.targets], [
+    assert.ok(result.success);
+    assert.equal(result.value.step, 4);
+    assert.deepEqual([...result.value.targets], [
       [2, { x: 2, y: 2, z: 3 }],
       [0, { x: 1, y: 2, z: 3 }],
       [3, { x: 1, y: 4, z: 3 }],
@@ -51,7 +52,8 @@ describe("prepareHumanPerformanceCuffHandoff", () => {
       pin(3, "holder", "rightHand", zero),
     ]);
 
-    assert.deepEqual([...result.targets.values()], [
+    assert.ok(result.success);
+    assert.deepEqual([...result.value.targets.values()], [
       { x: 1, y: 2, z: 3 },
       { x: 4, y: 2, z: 3 },
       { x: 8, y: 2, z: 3 },
@@ -62,47 +64,50 @@ describe("prepareHumanPerformanceCuffHandoff", () => {
     assert.deepEqual(otherHolder.samples, [1, 0.75]);
   });
 
-  test("refuses the earlier of two pins a turning hand moves, though its origin stays still", async () => {
+  test("reports both pins a turning hand moves while its origin stays still", async () => {
     const { settle } = await fixture(true);
-    assert.throws(
-      () => settle([
+    const result = settle([
         pin(0, "holder", "rightHand", { x: 0, y: 0, z: 0 }),
         pin(1, "holder", "rightHand", { x: 0.1, y: 0, z: 0 }),
         pin(2, "holder", "rightHand", { x: 0, y: 0, z: 0.1 }),
-      ]),
-      (error: unknown) => refused(error, "pin-1", "settled at the transfer seam"),
-    );
+      ]);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error) => error.value), ["pin-1", "pin-2"]);
+    assert.ok(result.errors.every((error) => refused(error, "settled at the transfer seam")));
   });
 
   test("refuses a later moving pin after earlier settled ones", async () => {
     const { settle } = await fixture(true);
-    assert.throws(
-      () => settle([
+    const result = settle([
         pin(0, "holder", "rightHand", { x: 0, y: 0, z: 0 }),
         pin(1, "holder", "leftHand", { x: 0, y: 0, z: 0 }),
         pin(2, "holder", "rightHand", { x: 0, y: 0, z: 0.1 }),
-      ]),
-      (error: unknown) => refused(error, "pin-2", "settled at the transfer seam"),
-    );
+      ]);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error) => error.value), ["pin-2"]);
+    assert.ok(result.errors.every((error) => refused(error, "settled at the transfer seam")));
   });
 
   test("admits every binding before reading a frame", async () => {
     const { settle, sameHand } = await fixture(true);
-    assert.throws(
-      () => settle([
+    const result = settle([
         pin(0, "holder", "rightHand", { x: 0.1, y: 0, z: 0 }),
         pin(1, "wearer", "rightHand", { x: 0, y: 0, z: 0 }),
-      ]),
-      (error: unknown) => refused(error, "pin-1", "separate holder's hand binding"),
-    );
+      ]);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error) => error.value), ["pin-1"]);
+    assert.ok(result.errors.every((error) => refused(error, "separate holder's hand binding")));
     assert.deepEqual(sameHand.samples, []);
   });
 });
 
-function refused(error: unknown, value: string, reason: string): boolean {
-  return error instanceof AutoMovieMotionHumanRefusal &&
+function refused(error: IAutoMovieMotionError, reason: string): boolean {
+  return error.kind === "affordance" &&
     error.axis === "sock.soft.cuffHandoff.anchors" &&
-    error.value === value &&
+    error.location?.filmTime === 1 &&
     error.reason.includes(reason);
 }
 

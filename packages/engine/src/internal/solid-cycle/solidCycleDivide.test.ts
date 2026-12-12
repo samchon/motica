@@ -4,7 +4,10 @@ import type { IAutoMovieSolidCycle } from "@automovie/interface";
 
 import { solidCycleDivide } from "./solidCycleDivide";
 
-const exact = { count: 3, across: (): [number, number] => [0, 0] } as IAutoMovieSolidCycle.IExact;
+const exact: IAutoMovieSolidCycle.IExact = {
+  count: 3,
+  across: () => ({ success: true, value: { u: 0, v: 0 } }),
+};
 function cycle(withExact: boolean): IAutoMovieSolidCycle.ICycle {
   return {
     kind: "hole",

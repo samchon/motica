@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshPlan,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { IInsertSolidMeshPointsHit } from "./IInsertSolidMeshPointsHit";
@@ -20,7 +22,7 @@ export function insertSolidMeshPointsLocate(
   triangles: readonly IAutoMovieSolidMeshPlan.ITriangle[],
   point: Readonly<AutoMovieVector2Tuple>,
   period: number | undefined,
-): IAutoMovieResult<IInsertSolidMeshPointsHit[]> {
+): IAutoMovieResult<IInsertSolidMeshPointsHit[], IAutoMovieGeometryError, null> {
   const hits: IInsertSolidMeshPointsHit[] = [];
   for (let index: number = 0; index < triangles.length; index++) {
     const triangle: IAutoMovieSolidMeshPlan.ITriangle = triangles[index]!;
@@ -46,15 +48,9 @@ export function insertSolidMeshPointsLocate(
       ];
       if (signs.some((sign: number): boolean => sign < 0)) continue;
       if (contained)
-        return {
-          success: false,
-          reason: "interior point has ambiguous periodic triangle occurrences",
-        };
+        return refuseGeometry("mesh", "interior point has ambiguous periodic triangle occurrences");
       if (signs.filter((sign: number): boolean => sign === 0).length > 1)
-        return {
-          success: false,
-          reason: "interior point coincides with another authoritative vertex",
-        };
+        return refuseGeometry("mesh", "interior point coincides with another authoritative vertex");
       hits.push({ index, lift, signs, chart });
       contained = true;
     }

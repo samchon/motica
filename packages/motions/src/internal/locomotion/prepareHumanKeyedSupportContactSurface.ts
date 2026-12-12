@@ -1,9 +1,11 @@
 import type {
   AutoMovieHumanoidRegion,
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanHand,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IPrepareHumanKeyedSupportContactSurface as ISurface } from "./IPrepareHumanKeyedSupportContactSurface";
@@ -14,36 +16,43 @@ export function prepareHumanKeyedSupportContactSurface(
   context: IAutoMovieMotionHumanActionContext,
   effector: IAutoMovieMotionHumanBase.ISupportEffector,
   axis: string,
-): ISurface {
+  time: number,
+): IAutoMovieResult<ISurface, IAutoMovieMotionError, null> {
   const { regions, sockets }: IAutoMovieHumanoidSurfaces.ISurfaces =
     context.body.surfaces;
   const side: "Left" | "Right" = "side" in effector && effector.side === "right"
     ? "Right"
     : "Left";
-  function named(region: AutoMovieHumanoidRegion, part: ISurface["part"]): ISurface {
-    return { region, part, frame: regions[region] };
+  function named(region: AutoMovieHumanoidRegion, part: ISurface["part"]): IAutoMovieResult.ISuccess<ISurface, IAutoMovieMotionError> {
+    return { success: true, value: { region, part, frame: regions[region] } };
   }
   switch (effector.type) {
     case "foot":
       return {
-        part: `${effector.side}Foot`,
-        frame: sockets[`${effector.point ?? "sole"}${side}`],
+        success: true,
+        value: {
+          part: `${effector.side}Foot`,
+          frame: sockets[`${effector.point ?? "sole"}${side}`],
+        },
       };
     case "hand": {
       const name: IAutoMovieMotionHumanHand.Surface = effector.surface ?? "palm";
       if (name === "grip" || name === "fist")
-        return { part: `${effector.side}Hand`, frame: sockets[`${name}${side}`] };
+        return {
+          success: true,
+          value: { part: `${effector.side}Hand`, frame: sockets[`${name}${side}`] },
+        };
       return named(`${name}${side}`, `${effector.side}Hand`);
     }
     case "elbow":
       return named(`elbow${side}`, `${effector.side}LowerArm`);
     case "forearm":
       if (effector.at !== undefined && effector.at !== 0.5)
-        throw parameter(`${axis}.effector.at`, effector.at, "this support uses the canonical forearm region", "use the forearm midpoint or a named region");
+        return parameter(context, `${axis}.effector.at`, effector.at, "this support uses the canonical forearm region", "use the forearm midpoint or a named region", time);
       return named(`forearm${side}`, `${effector.side}LowerArm`);
     case "shin":
       if (effector.at !== undefined && effector.at !== 0.7)
-        throw parameter(`${axis}.effector.at`, effector.at, "this support uses the canonical shin region", "use the default shin point or a named region");
+        return parameter(context, `${axis}.effector.at`, effector.at, "this support uses the canonical shin region", "use the default shin point or a named region", time);
       return named(`shin${side}`, `${effector.side}LowerLeg`);
     case "knee":
       return named(`knee${side}`, `${effector.side}LowerLeg`);
@@ -72,11 +81,13 @@ export function prepareHumanKeyedSupportContactSurface(
       );
     case "held":
     case "worn":
-      throw parameter(
+      return parameter(
+        context,
         `${axis}.effector`,
         effector.type,
         "this support needs an anatomical point on the body",
         "use the part carrying the prop or bear through the prop separately",
+        time,
       );
   }
 }

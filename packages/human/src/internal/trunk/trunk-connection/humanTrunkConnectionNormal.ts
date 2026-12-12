@@ -13,6 +13,8 @@ import type { HumanTrunkConnectionScalar } from "./HumanTrunkConnectionScalar";
 export function humanTrunkConnectionNormal(
   definition: IAutoMovieHumanHeadNeckCurves.IDefinition,
 ): IAutoMovieHumanTrunkConnection.IDefinition {
+  const { front, left, back, right }: typeof definition.extents = definition.extents;
+  const extents: number[] = [front, left, back, right];
   const y: number = definition.band[1];
   const x: number =
     definition.planeOrigin[0] +
@@ -31,10 +33,10 @@ export function humanTrunkConnectionNormal(
     field: {
       kind: "native",
       inputs: {
-        extents: definition.extents.map(
+        extents: extents.map(
           (value: number): HumanTrunkConnectionScalar => [value, 0, 0],
         ),
-        shoulders: definition.extents.map(
+        shoulders: extents.map(
           (): HumanTrunkConnectionScalar => [
             AutoMovieEngineViewSection.ELLIPSE,
             0,

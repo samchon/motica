@@ -1,5 +1,6 @@
 import type { IAutoMovieLight } from "../scene/IAutoMovieLight";
 import type { IAutoMovieProductionLighting } from "../scene/IAutoMovieProductionLighting";
+import type { IAutoMovieShotLightingInput } from "../scene/IAutoMovieShotLightingInput";
 import type { IAutoMovieShotStoryTime } from "./IAutoMovieShotStoryTime";
 
 /**
@@ -46,4 +47,7 @@ export namespace IAutoMovieInheritProductionLighting {
     /** The instant to evaluate, in shot-local seconds. */
     seconds: number;
   }
+
+  /** The merged lighting, including any original production source findings. */
+  export type IResult = IAutoMovieShotLightingInput.IResult;
 }

@@ -13,36 +13,50 @@
 export function archetypeBandSweep(
   rows: readonly archetypeBandSweep.IRow[],
 ): string[] {
-  if (rows.length === 0) return ["no banded dimension to sweep"];
-  const findings: string[] = [];
-  for (const row of rows) {
-    let low: number = Infinity;
-    let high: number = -Infinity;
-    const slack: number =
-      row.tolerance ?? 1e-9 * Math.max(1, Math.abs(row.maximum));
-    for (let seed: number = 0; seed < archetypeBandSweep.SEEDS; seed++) {
-      const value: number = row.measure(seed);
-      low = Math.min(low, value);
-      high = Math.max(high, value);
-    }
-    if (!(low >= row.minimum - slack && high <= row.maximum + slack))
-      findings.push(
-        `${row.name}: measured ${low} to ${high}, outside ${row.minimum} to ${row.maximum} (${row.source})`,
-      );
-    else if (
-      row.limit !== true &&
-      row.maximum - row.minimum > 2 * slack &&
-      high - low < archetypeBandSweep.COVERAGE * (row.maximum - row.minimum)
-    )
-      findings.push(
-        `${row.name}: measured ${low} to ${high} covers less than ${archetypeBandSweep.COVERAGE} of ${row.minimum} to ${row.maximum} (${row.source})`,
-      );
-  }
-  return findings;
+  return archetypeBandSweep.measure(rows, (seed) => seed);
 }
 
 /** Companion types and constants of {@link archetypeBandSweep}. */
 export namespace archetypeBandSweep {
+  /** Observe every row from a single prepared sample for each seed. */
+  export function measure<Sample>(
+    rows: readonly IRow<Sample>[],
+    sample: (seed: number) => Sample,
+  ): string[] {
+    if (rows.length === 0) return ["no banded dimension to sweep"];
+    const measured = rows.map((row) => ({
+      row,
+      low: Infinity,
+      high: -Infinity,
+    }));
+    for (let seed: number = 0; seed < SEEDS; ++seed) {
+      const value: Sample = sample(seed);
+      for (const result of measured) {
+        const observed: number = result.row.measure(value);
+        result.low = Math.min(result.low, observed);
+        result.high = Math.max(result.high, observed);
+      }
+    }
+    const findings: string[] = [];
+    for (const { row, low, high } of measured) {
+      const slack: number =
+        row.tolerance ?? 1e-9 * Math.max(1, Math.abs(row.maximum));
+      if (!(low >= row.minimum - slack && high <= row.maximum + slack))
+        findings.push(
+          `${row.name}: measured ${low} to ${high}, outside ${row.minimum} to ${row.maximum} (${row.source})`,
+        );
+      else if (
+        row.limit !== true &&
+        row.maximum - row.minimum > 2 * slack &&
+        high - low < COVERAGE * (row.maximum - row.minimum)
+      )
+        findings.push(
+          `${row.name}: measured ${low} to ${high} covers less than ${COVERAGE} of ${row.minimum} to ${row.maximum} (${row.source})`,
+        );
+    }
+    return findings;
+  }
+
   /** How many seeds are swept: the 200 of the archetype campaign's acceptance law (#3365). */
   export const SEEDS: number = 200;
 
@@ -50,12 +64,12 @@ export namespace archetypeBandSweep {
   export const COVERAGE: number = 0.8;
 
   /** One cited dimension of one archetype. */
-  export interface IRow {
+  export interface IRow<Sample = number> {
     /** What is measured, such as `office chair seat height`. */
     name: string;
 
     /** The dimension measured on the archetype produced for a seed, in the band's unit. */
-    measure(seed: number): number;
+    measure(sample: Sample): number;
 
     /** The least cited value. */
     minimum: number;

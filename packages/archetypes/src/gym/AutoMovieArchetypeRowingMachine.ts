@@ -23,20 +23,19 @@ export namespace AutoMovieArchetypeRowingMachine {
    * catch-most place near the feet, `+Z` the way the rower faces; `handle` the
    * bar the hands pull, along `X` in front of the stretchers at rest on its
    * hook; `leftFoot` and `rightFoot` the stretchers' plates, tilted back toward
-   * the rower.
+   * the rower. The seat and the handle travel toward `-Z` through separate
+   * sliders. Both grip sites move with the handle.
    *
    * @param params The legs and any dimension the author fixes.
    * @param seed The seed that draws the legs when they are not given and every
    *   dimension left free inside its band; absent, the standard legs and the
    *   middle of each band.
-   * @returns The rowing machine.
-   * @throws {AutoMovieArchetypeRefusal} For legs Concept2 does not list or a
-   *   fixed dimension outside its band.
+   * @returns The admitted model or the independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRowingMachine.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRowingMachine.Affordance,
     AutoMovieArchetypeRowingMachine.Dimension
   > {
@@ -74,7 +73,9 @@ export namespace AutoMovieArchetypeRowingMachine {
    * - `handle`: the handle, a bar along `X` taken from the rower's side.
    * - `leftFoot`, `rightFoot`: the stretchers' plates, `+Y` out toward the soles.
    */
-  export type Affordance = "seat" | "handle" | "leftFoot" | "rightFoot";
+  export type Affordance =
+    | "seat" | "seatTravel" | "handle" | "handleTravel"
+    | "leftGrip" | "rightGrip" | "leftFoot" | "rightFoot";
 
   /**
    * The free dimensions, metres unless stated:

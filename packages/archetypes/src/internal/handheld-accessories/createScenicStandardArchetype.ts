@@ -3,31 +3,36 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeScenicStandard } from "../../props/AutoMovieArchetypeScenicStandard";
 import { SCENIC_STANDARD_BANDS } from "./SCENIC_STANDARD_BANDS";
 import { SCENIC_STANDARD_UNITS } from "./SCENIC_STANDARD_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build the selected scenic standard with seeded dimensions and grip sites. */
 export function createScenicStandardArchetype(
   params: AutoMovieArchetypeScenicStandard.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeScenicStandard.Affordance,
   AutoMovieArchetypeScenicStandard.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeScenicStandard.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "scenicStandard",
       SCENIC_STANDARD_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeScenicStandard.Kind = params.kind;
   const dimensions: Record<
     AutoMovieArchetypeScenicStandard.Dimension,
     number
   > = draw.dimensions(SCENIC_STANDARD_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeScenicStandard.Affordance,
     AutoMovieArchetypeScenicStandard.Dimension
@@ -104,5 +109,5 @@ export function createScenicStandardArchetype(
     width: dimensions.headSpan,
     depth: dimensions.headSpan,
   });
-  return builder.build(dimensions.mass);
+  return { success: true, value: builder.build(dimensions.mass) };
 }

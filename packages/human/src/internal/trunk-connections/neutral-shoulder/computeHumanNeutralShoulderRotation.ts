@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftPoint,
   AutoMovieEngineSolidVector,
@@ -148,7 +149,7 @@ function samplePositiveSkin(
   const chain: NonNullable<IAutoMovieViewLoft.IResult["chain"]> = loft.chain;
   return stations.flatMap((s: number): AutoMovieVector3Tuple[] => {
     const point: (phase: number) => AutoMovieVector3Tuple =
-      AutoMovieEngineLoftPoint.sampler(chain, s);
+      humanCalibratedSection(AutoMovieEngineLoftPoint.sampler(chain, s));
     return Array.from(
       { length: ringPhases },
       (_: unknown, k: number): AutoMovieVector3Tuple =>

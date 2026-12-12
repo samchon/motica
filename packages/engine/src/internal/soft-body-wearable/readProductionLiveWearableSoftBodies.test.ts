@@ -12,6 +12,9 @@ test("copies the authored order", () => {
 test("refuses a repeated id", () => {
   assert.throws(
     () => readProductionLiveWearableSoftBodies(["cape", "scarf", "cape"]),
-    { message: 'simulation.liveWearableSoftBodies repeats domain id "cape".' },
+    {
+      message:
+        'the live wearable soft-body selection repeats domain id "cape".',
+    },
   );
 });

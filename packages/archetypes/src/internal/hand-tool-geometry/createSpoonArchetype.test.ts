@@ -7,6 +7,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { assertArchetypeSurfaces } from "../test/archetypes/assertArchetypeSurfaces";
 import { HAND_TOOL_DRAW_BOWL } from "./HAND_TOOL_DRAW_BOWL";
 import { createSpoonArchetype } from "./createSpoonArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -27,7 +28,7 @@ function figure(dimensions: Readonly<Partial<Record<string, number>>>, name: str
 
 test("ends the bowl's far rim at the drawn length, the handle running up to the bowl", (): void => {
   for (const seed of [0, 1, 2, 3]) {
-    const spoon = createSpoonArchetype({}, seed);
+    const spoon = requireArchetypeFixture(createSpoonArchetype({}, seed));
     const length: number = figure(spoon.dimensions, "length");
     close(archetypeExtent(spoon, "y").high, length, `length ${seed}`);
     close(archetypeExtent(spoon, "y", ["bowl"]).low, length - 2 * HAND_TOOL_DRAW_BOWL, `bowl ${seed}`);
@@ -38,7 +39,7 @@ test("ends the bowl's far rim at the drawn length, the handle running up to the 
 });
 
 test("faces the bowl's hollow toward +Z at its centre and holds the handle in a precision grip", (): void => {
-  const spoon = createSpoonArchetype({ length: 0.15 }, 1);
+  const spoon = requireArchetypeFixture(createSpoonArchetype({ length: 0.15 }, 1));
   const face: IAutoMovieAffordance = spoon.affordance("face");
   near(face.frame.translation, { x: 0, y: 0.15 - HAND_TOOL_DRAW_BOWL, z: 0.001 });
   near(AutoMovieEngineQuaternion.rotateVector(face.frame.rotation, { x: 0, y: 1, z: 0 }), { x: 0, y: 0, z: 1 });
@@ -48,5 +49,5 @@ test("faces the bowl's hollow toward +Z at its centre and holds the handle in a 
 
 test("makes the spoon of steel resting at steel's pair on concrete", (): void => {
   // Steel on concrete: 0.52 static, 0.46 kinetic.
-  assertArchetypeSurfaces(createSpoonArchetype({}, 1), { handle: "steel", bowl: "steel" }, [0.52, 0.46]);
+  assertArchetypeSurfaces(requireArchetypeFixture(createSpoonArchetype({}, 1)), { handle: "steel", bowl: "steel" }, [0.52, 0.46]);
 });

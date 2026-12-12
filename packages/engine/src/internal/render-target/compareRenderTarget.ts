@@ -18,11 +18,7 @@ export function compareRenderTarget(
       drift.push({ field, reported: String(left), current: String(right) });
   }
   compare("protocol", reported.protocol, current.protocol);
-  compare(
-    "textureDigest",
-    reported.textureDigest ?? "absent",
-    current.textureDigest ?? "absent",
-  );
+  compare("textureDigest", reported.textureDigest, current.textureDigest);
   compare("renderer.api", reported.renderer.api, current.renderer.api);
   compare("renderer.vendor", reported.renderer.vendor, current.renderer.vendor);
   compare("renderer.device", reported.renderer.device, current.renderer.device);

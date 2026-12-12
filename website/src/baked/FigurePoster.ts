@@ -119,7 +119,7 @@ export namespace FigurePoster {
 
     // The key frame is where the limbs reach farthest from the trunk; the
     // ghosts and paths cover the window around it.
-    const key: number = extreme(frames);
+    const key: number = take.figures.length === 0 ? Math.floor(frames.length / 2) : extreme(frames);
     const half: number =
       options.window === undefined
         ? frames.length
@@ -139,10 +139,13 @@ export namespace FigurePoster {
       y1: -Infinity,
     };
     const shapes: readonly PropShapes.IShape[] = options.props ?? [];
-    for (const index of [...chosen, key]) {
+    const drawn: Map<number, IOutline[]> = new Map();
+    for (const index of new Set([...chosen, key])) {
       for (const figure of frames[index]!.figures)
         for (const point of Object.values(figure)) grow(box, point);
-      for (const polygon of outlines(frames[index]!, shapes, camera))
+      const geometry: IOutline[] = outlines(frames[index]!, shapes, camera);
+      drawn.set(index, geometry);
+      for (const polygon of geometry)
         for (const point of polygon.points) grow(box, point);
     }
     for (const frame of span)
@@ -174,11 +177,11 @@ export namespace FigurePoster {
     chosen.forEach((index: number, order: number): void => {
       const opacity: number = 0.1 + (0.14 * (order + 1)) / chosen.length;
       out.push(
-        `<g opacity="${round(opacity, 2)}">${scene(frames[index]!, shapes, camera, px, scale)}</g>`,
+        `<g opacity="${round(opacity, 2)}">${scene(frames[index]!, drawn.get(index)!, px, scale)}</g>`,
       );
     });
     out.push(paths(span, px));
-    out.push(scene(frames[key]!, shapes, camera, px, scale));
+    out.push(scene(frames[key]!, drawn.get(key)!, px, scale));
     out.push("</svg>");
     return out.join("");
   }
@@ -253,20 +256,30 @@ export namespace FigurePoster {
   ): IOutline[] {
     const out: IOutline[] = [];
     shapes.forEach((shape: PropShapes.IShape, i: number): void => {
-      const placed: SceneTrack.IPlacement | undefined = frame.props[i];
+      const group: SceneTrack.IPlacement[] | undefined = frame.props[i];
+      const placed: SceneTrack.IPlacement | undefined = group?.[0];
       if (placed === undefined) return;
       for (const part of shape.parts) {
+        if (part.fracture !== undefined &&
+            (frame.seconds >= part.fracture.from) !== part.fracture.begins)
+          continue;
         const projected: FigureProjection.IPoint[] = [];
-        for (let k: number = 0; k + 2 < part.points.length; k += 3)
+        const local: SceneTrack.IPlacement | undefined =
+          part.entry === undefined ? undefined : group?.[part.entry];
+        for (let k: number = 0; k + 2 < part.points.length; k += 3) {
+          const point: [number, number, number] = [
+            part.points[k]!, part.points[k + 1]!, part.points[k + 2]!,
+          ];
           projected.push(
             FigureProjection.project(
               FigureProjection.place(
-                [part.points[k]!, part.points[k + 1]!, part.points[k + 2]!],
+                local === undefined ? point : FigureProjection.place(point, local),
                 placed,
               ),
               camera,
             ),
           );
+        }
         if (projected.length < 2) continue;
         out.push({
           colour: part.colour,
@@ -278,6 +291,44 @@ export namespace FigurePoster {
         });
       }
     });
+    const surfaces: { positions: readonly number[]; colour: string; opacity: number }[] =
+      frame.water.map((positions) => ({ positions, colour: "#439dc6", opacity: 0.42 }));
+    if (frame.cloth !== undefined) surfaces.push({
+      positions: frame.cloth, colour: "#855b3e", opacity: 1,
+    });
+    for (const positions of frame.textiles)
+      surfaces.push({ positions, colour: "#855b3e", opacity: 1 });
+    for (const { positions, colour, opacity } of surfaces) {
+      const projected: FigureProjection.IPoint[] = [];
+      for (let i: number = 0; i < positions.length; i += 3)
+        projected.push(FigureProjection.project(
+          [positions[i]!, positions[i + 1]!, positions[i + 2]!], camera,
+        ));
+      if (projected.length > 0)
+        out.push({
+          colour,
+          opacity,
+          points: hull(projected),
+          depth: projected.reduce((sum, point) => sum + point.depth, 0) / projected.length,
+        });
+    }
+    for (const { position, size } of frame.spray) {
+      const point: FigureProjection.IPoint = FigureProjection.project(
+        [position.x, position.y, position.z], camera,
+      );
+      const half: number = size / 2;
+      out.push({
+        colour: "#439dc6",
+        opacity: 0.7,
+        points: [
+          { ...point, x: point.x - half, y: point.y - half },
+          { ...point, x: point.x + half, y: point.y - half },
+          { ...point, x: point.x + half, y: point.y + half },
+          { ...point, x: point.x - half, y: point.y + half },
+        ],
+        depth: point.depth,
+      });
+    }
     return out;
   }
 
@@ -312,13 +363,12 @@ export namespace FigurePoster {
   /** A frame's props and figures in painter's order: whatever is farther first. */
   function scene(
     frame: FigureProjection.IFrame,
-    shapes: readonly PropShapes.IShape[],
-    camera: FigureProjection.ICamera,
+    outlines: readonly IOutline[],
     px: (p: FigureProjection.IPoint) => [string, string],
     scale: number,
   ): string {
     const drawn: IDrawn[] = [
-      ...outlines(frame, shapes, camera).map(
+      ...outlines.map(
         (outline: IOutline): IDrawn => ({
           depth: outline.depth,
           text: `<path d="M${outline.points.map((p: FigureProjection.IPoint): string => px(p).join(" ")).join("L")}Z" fill="${outline.colour}" stroke="${outline.colour}" stroke-width="1.5" stroke-linejoin="round"${outline.opacity < 1 ? ` opacity="${round(outline.opacity, 2)}"` : ""}/>`,

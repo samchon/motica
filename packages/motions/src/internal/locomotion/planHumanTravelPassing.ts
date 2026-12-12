@@ -1,18 +1,21 @@
 import type {
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
 import { prepareHumanTravelArrived as prepareArrived } from "./prepareHumanTravelArrived";
 import { prepareHumanTravelPosture as prepareTravelPosture } from "./prepareHumanTravelPosture";
 import { preparePlanHumanRoute } from "./preparePlanHumanRoute";
+import { placeHumanTravelLeg } from "./placeHumanTravelLeg";
 import { prepareStand } from "./prepareStand";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * A travel that stands on a frame at an instant (`ITravel.pass`): the entry
@@ -28,42 +31,57 @@ export function planHumanTravelPassing<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ITravel<Instant>,
   pass: IAutoMovieMotionHumanBase.IPass<Instant>,
-): IHumanPlan {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
   const start: number = props.phases.time(props.start);
   const at: number = props.phases.time(pass.time);
   const end: number = props.phases.time(props.end);
-  const walks: IHumanPlan[] = preparePlanHumanRoute(context, {
+  const walks: ReturnType<ReturnType<typeof preparePlanHumanRoute>> = preparePlanHumanRoute(context, {
     ...props,
     pass: pass.target,
   })(start, (): number => at - start);
-  const first: IHumanPlan = walks[0]!;
-  const second: IHumanPlan = walks[1]!;
+  if (!walks.success && walks.value === null) return { ...walks, value: null };
+  const [firstLeg, secondLeg] = walks.value!;
+  if (firstLeg === undefined) throw new Error("A prepared passing route must retain its first leg.");
+  const first: IHumanPlan = firstLeg.plan;
   const one: number = first.end;
-  const two: number = second.end;
-  if (at - start < one - 1e-9)
-    throw new AutoMovieMotionHumanRefusal({
+  const duration: number = props.phases.end;
+  if (at - start < one - 1e-9) {
+    const timing: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> = humanValidationFailure(context, [{
       kind: "parameter",
       axis: "pass.at",
       value: pass.time,
       feasible: null,
       reason: `the walk to the passed frame takes ${one.toFixed(3)} s, but "${String(pass.time)}" falls ${(at - start).toFixed(3)} s after "${String(props.start)}"`,
       fix: "pass the frame later, or size its phase by AutoMovieMotionHumanBase.route with pass (its first leg)",
-    });
-  if (end - at < two - 1e-9)
-    throw new AutoMovieMotionHumanRefusal({
+    }], at);
+    return failed(null, timing.errors);
+  }
+  if (secondLeg === undefined) {
+    if (walks.success) throw new Error("An admitted passing route must have both legs.");
+    const placed: ReturnType<typeof placeHumanTravelLeg> =
+      placeHumanTravelLeg(context, first, start, duration, firstLeg.complete, false, at);
+    return failed(placed.value, placed.success ? [] : placed.errors, placed.warnings);
+  }
+  const second: IHumanPlan = secondLeg.plan;
+  const two: number = second.end;
+  if (end - at < two - 1e-9) {
+    const timing: IAutoMovieResult.IFailure<null, IAutoMovieMotionError> = humanValidationFailure(context, [{
       kind: "parameter",
       axis: "to",
       value: props.end,
       feasible: null,
       reason: `the walk on from the passed frame takes ${two.toFixed(3)} s, but "${String(props.end)}" falls ${(end - at).toFixed(3)} s after "${String(pass.time)}"`,
       fix: "arrive later, or size its phase by AutoMovieMotionHumanBase.route with pass (its second leg)",
-    });
-  const duration: number = props.phases.end;
+    }], end);
+    const placed: ReturnType<typeof placeHumanTravelLeg> =
+      placeHumanTravelLeg(context, first, start, duration, true, false, at);
+    return failed(placed.value, placed.success ? timing.errors : [...timing.errors, ...placed.errors], placed.warnings);
+  }
   const arrival: number = at + two;
   const rest: number = duration - arrival;
   const held: IAutoMovieMotionHumanPosture = first.posture(one);
-  const settled: IAutoMovieMotionHumanActionPlan | undefined =
-    rest > 0
+  const rested: ReturnType<ReturnType<typeof prepareStand>> | undefined =
+    secondLeg.complete && rest > 0
       ? prepareStand({
           ...context,
           offset: context.offset + arrival,
@@ -71,6 +89,9 @@ export function planHumanTravelPassing<Instant extends string>(
           params: {},
         })(rest)
       : undefined;
+  const settled: IAutoMovieMotionHumanActionPlan | undefined = rested?.value ?? undefined;
+  const admitted: number =
+    secondLeg.complete && rested?.success !== false ? duration : arrival;
   // A leg's ratio as a ratio of the act.
   function leg(opening: number, length: number): (ratio: number) => number {
     return (ratio: number): number => (opening + ratio * length) / duration;
@@ -102,13 +123,13 @@ export function planHumanTravelPassing<Instant extends string>(
     ...(first.defaults ?? []),
     ...(second.defaults ?? []),
   ];
-  return {
-    end: duration,
+  const value: IHumanPlan = {
+    end: admitted,
     events: [
       ...first.events
         .filter(
           (event: IAutoMovieMotionEvent): boolean =>
-            !repeated.includes(event.name),
+            event.name !== "arrive" && !repeated.includes(event.name),
         )
         .map(
           (event: IAutoMovieMotionEvent): IAutoMovieMotionEvent => ({
@@ -116,7 +137,9 @@ export function planHumanTravelPassing<Instant extends string>(
             time: start + event.time,
           }),
         ),
-      ...second.events.map(
+      ...second.events.filter(
+        (event: IAutoMovieMotionEvent): boolean => secondLeg.complete || event.name !== "arrive",
+      ).map(
         (event: IAutoMovieMotionEvent): IAutoMovieMotionEvent => {
           const numbered: RegExpExecArray | null = NUMBERED.exec(event.name);
           return {
@@ -146,11 +169,11 @@ export function planHumanTravelPassing<Instant extends string>(
         ): IAutoMovieMotionHumanContactWindow => ({
           ...window,
           start: window.start <= 0 ? at / duration : late(window.start),
-          end: window.end >= 1 ? 1 : late(window.end),
+          end: secondLeg.complete && window.end >= 1 ? admitted / duration : late(window.end),
         }),
       ),
     ],
-    base: second.base ?? { kind: "standing" },
+    ...(second.base === undefined && !secondLeg.complete ? {} : { base: second.base ?? { kind: "standing" } }),
     ...(defaults.length === 0 ? {} : { defaults }),
     ...(variations.length === 0 ? {} : { variations }),
     ...prepareTravelPosture(
@@ -164,4 +187,24 @@ export function planHumanTravelPassing<Instant extends string>(
         : { start: arrival, end: duration, plan: settled },
     ),
   };
+  if (rested?.success === false) return failed(value, rested.errors, rested.warnings);
+  return {
+    ...walks,
+    value,
+    ...(rested?.warnings === undefined ? {} : { warnings: [...(walks.warnings ?? []), ...rested.warnings] }),
+  };
+
+  function failed(
+    value: IHumanPlan | null,
+    errors: readonly IAutoMovieMotionError[],
+    additional?: readonly IAutoMovieMotionError[],
+  ): IAutoMovieResult.IFailure<IHumanPlan | null, IAutoMovieMotionError> {
+    const warnings: readonly IAutoMovieMotionError[] = [...(walks.warnings ?? []), ...(additional ?? [])];
+    return {
+      success: false,
+      value,
+      errors: walks.success ? errors : [...walks.errors, ...errors],
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+  }
 }

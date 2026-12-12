@@ -5,7 +5,4 @@ export * from "./AutoMovieEngineCompositionOutcome";
 export * from "./AutoMovieEngineCompositionPose";
 export * from "./AutoMovieEngineCompositionZone";
 export * from "./AutoMovieEngineSchedule";
-export * from "./AutoMovieEngineScheduleCut";
-export * from "./AutoMovieEngineScheduleError";
-export * from "./AutoMovieEngineSchedulePlace";
-export * from "./AutoMovieEngineScheduleWalk";
+export { AutoMovieEngineScheduleCut } from "./AutoMovieEngineScheduleCut";

@@ -1,7 +1,11 @@
 import type {
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraMapInput,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 import { assertRecoveryCameraMapControls } from "./assertRecoveryCameraMapControls";
 import { assertRecoveryCameraSeedControls } from "./assertRecoveryCameraSeedControls";
@@ -13,14 +17,23 @@ import { prepareRecoveryCameraViewSet } from "./prepareRecoveryCameraViewSet";
  */
 export function admitRecoveryCameraMap(
   input: IAutoMovieRecoveryCameraMapInput,
-): IAutoMovieRecoveryCameraChartCreation.IResult[] {
+): IAutoMovieResult<IAutoMovieRecoveryCameraChartCreation.IResult[], IAutoMovieRecoveryError.IAdmission, null> {
   if (input.views.length !== 3)
-    throw new Error("invalid-camera-map: a three-view map is required");
-  assertRecoveryCameraSeedControls(input.seedPolicy, input.seedBudget);
-  assertRecoveryCameraMapControls(input.policy, input.budget);
-  return prepareRecoveryCameraViewSet(
+    return refuseRecoveryAdmission(
+      "$input.views", input.views.length, "Exactly three views.",
+      "invalid-camera-map: a three-view map is required", "Supply three calibrated views of the same scene.",
+    );
+  const seed: ReturnType<typeof assertRecoveryCameraSeedControls> =
+    assertRecoveryCameraSeedControls(input.seedPolicy, input.seedBudget, true);
+  if (!seed.success) return seed;
+  const map: ReturnType<typeof assertRecoveryCameraMapControls> =
+    assertRecoveryCameraMapControls(input.policy, input.budget);
+  if (!map.success) return map;
+  const prepared: ReturnType<typeof prepareRecoveryCameraViewSet> = prepareRecoveryCameraViewSet(
     input,
     input.budget.maxPixels,
     input.seedBudget.maxPixels,
-  ).charts;
+  );
+  if (!prepared.success) return prepared;
+  return { success: true, value: prepared.value.charts };
 }

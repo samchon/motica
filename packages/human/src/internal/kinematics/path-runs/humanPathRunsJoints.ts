@@ -2,6 +2,7 @@ import { AutoMovieEngineViewJointedPath } from "@automovie/engine";
 import type { IAutoMovieViewJointedPath } from "@automovie/interface";
 
 import type { AutoMovieHumanPathRuns } from "../../../generation/AutoMovieHumanPathRuns";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * The exact run ends of a jointed path: 0, the middle of every interior centre's turn, and the path's arclength.
@@ -22,7 +23,7 @@ export function humanPathRunsJoints(centres: readonly AutoMovieHumanPathRuns.V3[
     ]),
     halves,
   );
-  if (!pathResult.success) throw new Error("path runs: " + pathResult.reason);
+  if (!pathResult.success) throw new Error("path runs: " + humanResultReason(pathResult));
   const path = pathResult.value;
   const turns: IAutoMovieViewJointedPath.ITurn[] = path.turns;
   const last: IAutoMovieViewJointedPath.ITurn | undefined = turns.at(-1);

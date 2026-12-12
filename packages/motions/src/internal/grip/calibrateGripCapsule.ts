@@ -1,16 +1,18 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrip,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareCloseHumanGrip } from "../grasp-target/prepareCloseHumanGrip";
 import type { IHumanGripChoiceChosen } from "../grasp/IHumanGripChoiceChosen";
 import type { IHumanGripChoiceProps } from "../grasp/IHumanGripChoiceProps";
 import { atGripPoint } from "../grasp/atGripPoint";
-import { motionHumanGripChoice } from "../grasp/motionHumanGripChoice";
+import { prepareHumanGripChoice } from "../grasp/motionHumanGripChoice";
 import { preparePickUpDigitTrajectory } from "../pickup/preparePickUpDigitTrajectory";
 import { readPrehensionAperture } from "../prehension/readPrehensionAperture";
 import type { ICalibratedGrip } from "./ICalibratedGrip";
@@ -29,7 +31,7 @@ export function calibrateGripCapsule(
   nominal: IHumanGripChoiceChosen,
   closure: IAutoMovieMotionHumanGrip.ICloseResult,
   close: ReturnType<typeof prepareCloseHumanGrip>,
-): ICalibratedGrip | undefined {
+): IAutoMovieResult<ICalibratedGrip | undefined, IAutoMovieMotionError, null> {
   const collider = nominal.colliders[0];
   if (
     nominal.grip !== "power" ||
@@ -39,13 +41,15 @@ export function calibrateGripCapsule(
     Math.abs(nominal.aperture - 2 * collider.shape.radius) >= 1e-8 ||
     !Object.values(closure.gaps).some((gap): boolean => gap !== undefined && gap < -0.001)
   )
-    return undefined;
+    return { success: true, value: undefined };
   // The pickup grasp plan uses the same 6 mm increase for the candidate wrist
   // while measuring the original collider.
-  const chosen: IHumanGripChoiceChosen = motionHumanGripChoice(
+  const alternative: ReturnType<typeof prepareHumanGripChoice> = prepareHumanGripChoice(
     atGripPoint(context, reader, affordance, shift, nominal.aperture + 0.006),
     options,
   );
+  if (!alternative.success) return alternative;
+  const chosen: NonNullable<typeof alternative.value> = alternative.value;
   const held: IAutoMovieMotionHumanGrip.ICloseResult = close(
     chosen.wrist,
     nominal.colliders,
@@ -56,10 +60,11 @@ export function calibrateGripCapsule(
       held.joints,
       readPrehensionAperture(nominal.aperture),
     );
-  return joints === undefined
+  const value: ICalibratedGrip | undefined = joints === undefined
     ? undefined
     : {
         chosen: { ...chosen, aperture: nominal.aperture },
         closure: { joints, gaps: {} },
       };
+  return { ...alternative, value };
 }

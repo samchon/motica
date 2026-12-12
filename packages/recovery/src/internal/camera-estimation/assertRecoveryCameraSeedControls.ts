@@ -1,7 +1,11 @@
 import type {
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
   IAutoMovieRecoveryCameraBudget,
   IAutoMovieRecoveryCameraPolicy,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Admit the shared two-view feature, matching and qualification controls
@@ -10,7 +14,8 @@ import type {
 export function assertRecoveryCameraSeedControls(
   policy: IAutoMovieRecoveryCameraPolicy,
   budget: IAutoMovieRecoveryCameraBudget,
-): void {
+  nested: boolean = false,
+): IAutoMovieResult<undefined, IAutoMovieRecoveryError.IAdmission, null> {
   if (
     policy.minimumCornerResponse <= 0 ||
     !insideUnitInterval(policy.suppressionRobustness) ||
@@ -30,7 +35,12 @@ export function assertRecoveryCameraSeedControls(
     policy.minimumDesignSingularRatio <= 0 ||
     policy.refinementLossScalePx <= 0
   )
-    throw new Error("camera-admission: invalid seed policy");
+    return refuseRecoveryAdmission(
+      nested ? "$input.seedPolicy" : "$input.policy", policy,
+      "A calibrated two-view policy with at least eight inliers and admissible sampling and matching thresholds.",
+      "camera-admission: invalid seed policy",
+      "Correct the seed policy thresholds and use an unsigned 32-bit sampling seed.",
+    );
   if (
     [
       budget.maxPixels,
@@ -47,7 +57,13 @@ export function assertRecoveryCameraSeedControls(
     budget.maxFeatures > budget.maxCandidates ||
     budget.minimumRansacTrials > budget.maxRansacTrials
   )
-    throw new Error("camera-admission: invalid seed budget");
+    return refuseRecoveryAdmission(
+      nested ? "$input.seedBudget" : "$input.budget", budget,
+      "Positive seed limits with ordered trial bounds and no more features than candidates.",
+      "camera-admission: invalid seed budget",
+      "Set positive limits and keep each minimum within its cap.",
+    );
+  return { success: true, value: undefined };
 }
 
 function insideUnitInterval(value: number): boolean {

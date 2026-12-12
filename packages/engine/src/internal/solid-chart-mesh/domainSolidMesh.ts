@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshConstraints,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { ISolidMeshDomainSide } from "./ISolidMeshDomainSide";
@@ -14,9 +16,9 @@ export function domainSolidMesh(
   phases: readonly number[],
   at: (i: number, j: number) => number,
   period?: number,
-): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[]> {
+): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[], IAutoMovieGeometryError, null> {
   if (period !== undefined && period <= 0)
-    return { success: false, reason: "domain period must be positive" };
+    return refuseGeometry("mesh", "domain period must be positive");
   if (
     stations.some(
       (value: number, k: number): boolean => k > 0 && value <= stations[k - 1]!,
@@ -25,10 +27,7 @@ export function domainSolidMesh(
       (value: number, k: number): boolean => k > 0 && value <= phases[k - 1]!,
     )
   )
-    return {
-      success: false,
-      reason: "domain grid needs strictly increasing coordinates",
-    };
+    return refuseGeometry("mesh", "domain grid needs strictly increasing coordinates");
   if (stations.length < 2 || phases.length < 2)
     return { success: true, value: [] };
   const sides: ISolidMeshDomainSide[] = [
@@ -39,7 +38,7 @@ export function domainSolidMesh(
     sides.push({ axis: 1, index: 0 }, { axis: 1, index: phases.length - 1 });
   const result: IAutoMovieSolidMeshConstraints.ISegment[] = [];
   for (const side of sides) {
-    const made: IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[]> =
+    const made: IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[], IAutoMovieGeometryError, null> =
       solidMeshDomainRow(
         vertices,
         trim,

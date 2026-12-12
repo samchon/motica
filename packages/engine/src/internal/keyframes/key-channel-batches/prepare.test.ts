@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionKeyChannels as Channels } from "../../../motion/AutoMovieEngineMotionKeyChannels";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IAutoMovieEngineKernelError } from "../../../motion/IAutoMovieEngineKernelError";
 import { prepare } from "./prepare";
 
 describe("prepare", () => {
@@ -112,9 +112,9 @@ describe("prepare", () => {
     for (const index of [-1, 0.5, 2]) {
       const refused = held.prepareRead([{ channel: index, demand: "rate" }]);
       assert.ok(!refused.success);
-      assert.equal(refused.type, "channel");
-      assert.equal(refused.axis, "selections[0].channel");
-      assert.equal(refused.value, index);
+      assert.equal(refused.errors[0]!.cause, "channel");
+      assert.equal(refused.errors[0]!.axis, "selections[0].channel");
+      assert.equal(refused.errors[0]!.value, index);
     }
   });
 
@@ -124,17 +124,34 @@ describe("prepare", () => {
       channels: [{ type: "scalar", values: [], interpolation: [] }],
     });
     assert.ok(!wrongClock.success);
-    assert.equal(wrongClock.type, "times");
-    assert.equal(wrongClock.axis, "times[1]");
+    assert.equal(wrongClock.errors[0]!.cause, "times");
+    assert.equal(wrongClock.errors[0]!.axis, "times[1]");
     const count = prepare({
       times: [1, 2],
       channels: [{ type: "scalar", values: [1, 2], interpolation: [{ type: "stop" }] }],
     });
     assert.ok(!count.success);
-    assert.equal(count.type, "count");
-    assert.equal(count.axis, "channels[0].interpolation.length");
-    assert.equal(count.feasible?.minimum, 2);
-    assert.equal(count.feasible?.maximum, 2);
+    assert.equal(count.errors[0]!.cause, "count");
+    assert.equal(count.errors[0]!.axis, "channels[0].interpolation.length");
+    assert.equal(count.errors[0]!.feasible?.minimum, 2);
+    assert.equal(count.errors[0]!.feasible?.maximum, 2);
+  });
+
+  test("reports each invalid channel in declaration order on a shared valid clock", () => {
+    const result = prepare({
+      times: [0, 1],
+      channels: [
+        { type: "scalar", values: [], interpolation: [] },
+        { type: "scalar", values: [0, 1], interpolation: [{ type: "velocity", velocity: -1 }, { type: "stop" }] },
+      ],
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ cause, path }) => [cause, path]), [
+      ["count", "$input.channels[0].values.length"],
+      ["count", "$input.channels[0].interpolation.length"],
+      ["velocity", "$input.channels[1].interpolation[0].velocity"],
+    ]);
   });
 
   test("retains rotation reads with scalar and vector peak estimation disabled", () => {
@@ -224,8 +241,8 @@ describe("prepare", () => {
     for (const [input, type, axis] of inputs) {
       const result = prepare(input);
       assert.ok(!result.success);
-      assert.equal(result.type, type);
-      assert.equal(result.axis, axis);
+      assert.equal(result.errors[0]!.cause, type);
+      assert.equal(result.errors[0]!.axis, axis);
     }
 
     const outgoing = prepare({
@@ -237,10 +254,10 @@ describe("prepare", () => {
       }],
     });
     assert.ok(!outgoing.success);
-    assert.equal(outgoing.type, "velocity");
-    assert.equal(outgoing.axis, "channels[0].interpolation[1].after");
-    assert.equal(outgoing.feasible?.minimum, -3);
-    assert.equal(outgoing.feasible?.maximum, 0);
+    assert.equal(outgoing.errors[0]!.cause, "velocity");
+    assert.equal(outgoing.errors[0]!.axis, "channels[0].interpolation[1].after");
+    assert.equal(outgoing.errors[0]!.feasible?.minimum, -3);
+    assert.equal(outgoing.errors[0]!.feasible?.maximum, 0);
   });
 
   test("keeps rotation's incoming rate unavailable at a chart cut in a mixed read", () => {
@@ -306,8 +323,8 @@ describe("prepare", () => {
   });
 });
 
-function accept<T>(result: IAutoMovieMotionPreparationSuccess<T> | IAutoMovieEngineRefusal): T {
-  assert.ok(result.success);
+function accept<T>(result: IAutoMovieResult<T, IAutoMovieEngineKernelError<string>, null>): T {
+  assert.ok(result.success && result.value !== null);
   return result.value;
 }
 

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
@@ -94,12 +95,28 @@ test("uses the authored pose and local segment transform, omitting only requeste
   const selected = prepareReferenceBodyColliders(context, { before, without });
 
   assert.deepEqual(seen, []);
-  const given = all(0.5);
-  const filtered = selected(1);
+  const given: IAutoMovieCurlChainUntilContact.ICollider[] = requireMotionValue(all(0.5));
+  const filtered: IAutoMovieCurlChainUntilContact.ICollider[] = requireMotionValue(selected(1));
   same(given, expected(translated, raised));
   same(filtered, expected(translated, raised, without));
   assert(filtered.length < given.length);
   assert.deepEqual(seen, [0.5, 1]);
+});
+
+test("missing partner geometry is unavailable at each delayed observation", async (): Promise<void> => {
+  const { body }: Awaited<typeof standing> = await standing;
+  const read: ReturnType<typeof prepareReferenceBodyColliders> = prepareReferenceBodyColliders(
+    motionActionContext(body, {}, { offset: 2 }),
+    { entity: "absent", delay: 0.25 },
+  );
+  for (const second of [1, 0.5]) {
+    const result: ReturnType<typeof read> = read(second);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]!.kind, "participant");
+    assert.equal(result.errors[0]!.value, "absent");
+    assert.equal(result.errors[0]!.location?.filmTime, 2 + second - 0.25);
+  }
 });
 
 test("reads the partner's collider frames at the delayed film second", async (): Promise<void> => {
@@ -118,6 +135,6 @@ test("reads the partner's collider frames at the delayed film second", async ():
     }],
   });
   const read = prepareReferenceBodyColliders(context, { entity: "partner", delay: 0.2 });
-  same(read(1), expected(body, walking(1.2)));
-  same(read(0.25), expected(body, walking(0.45)));
+  same(requireMotionValue(read(1)), expected(body, walking(1.2)));
+  same(requireMotionValue(read(0.25)), expected(body, walking(0.45)));
 });

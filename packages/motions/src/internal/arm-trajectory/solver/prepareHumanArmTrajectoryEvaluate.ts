@@ -125,6 +125,34 @@ export function prepareHumanArmTrajectoryEvaluate(
   const probes: readonly ISpeedProbe[] = c.still ? [] : PROBES;
   const namePair: ReturnType<typeof prepareNameArmTrajectoryPair> =
     prepareNameArmTrajectoryPair(c);
+  function sweepReason(
+    arm: number,
+    frame: number,
+    time: number,
+    witness: IHumanArmTrajectorySweepSwept,
+    short: number,
+    material: boolean,
+    coordinates?: readonly number[],
+    endpoint?: IAutoMovieMotionHumanArmGeometry.IPlaced,
+  ): string {
+    const name: string = namePair(arm, frame, witness.probe, witness.shape);
+    const after: string = time.toFixed(3);
+    if (Number.isFinite(short))
+      return `${name} swept ${short.toFixed(1)} mm deep after ${after} s`;
+    const shape: IAutoMovieMotionHumanArmGeometry.IShape | undefined =
+      c.frames[arm]![frame]!.shapes[witness.shape];
+    const { lower, clear, start, to, near }: IHumanArmTrajectorySweepSwept = witness;
+    const witnessKind: string = material ? "material" : shape?.shape.kind ?? "unknown";
+    const raw: IAutoMovieVector3 | undefined = endpoint?.probes[witness.probe]?.[0];
+    const pose: IAutoMovieMotionHumanArmGeometry.IShape["pose"] | undefined =
+      material ? undefined : c.frames[arm]![witness.other]?.shapes[witness.shape]?.pose;
+    const input: string = material ? "" :
+      `, terminal second ${times[witness.other]!.toFixed(6)}, coordinates [${coordinates?.join(", ") ?? ""}], probe ${point(raw)}, obstacle poses ${point(shape?.pose.position)} to ${point(pose?.position)}, relative rotation [${Object.values(witness.turn).join(", ")}]`;
+    return `${name} has a nonfinite ${witnessKind} sweep after ${after} s (limit ${lower} m, clearance ${clear} m, shape distance ${near.distance} m, chord ${point(start)} to ${point(to)}${input})`;
+    function point(value: IAutoMovieVector3 | undefined): string {
+      return value === undefined ? "unavailable" : `[${value.x}, ${value.y}, ${value.z}]`;
+    }
+  }
   const arms: readonly IArm[] = c.setups.map(
     (setup: IAutoMovieMotionHumanArmGeometry.ISetup, a: number): IArm => {
       const native: boolean = (c.material?.parts[a] ?? -1) >= 0;
@@ -333,6 +361,8 @@ export function prepareHumanArmTrajectoryEvaluate(
     let placement: IHumanArmTrajectoryModelWorst = worst;
     const failing: boolean[] = new Array<boolean>(n).fill(false);
     const bearing: (IBearing | undefined)[] = [];
+    const placementFailing: boolean[] = new Array<boolean>(n).fill(false);
+    const obstructed: boolean[] = new Array<boolean>(n).fill(false);
     function record(
       excess: number,
       term: HumanArmTrajectoryEvaluateNoteTerm,
@@ -352,6 +382,14 @@ export function prepareHumanArmTrajectoryEvaluate(
       if (value > HUMAN_ARM_TRAJECTORY_TOLERANCE) {
         failing[at] = true;
         if (other >= 0) failing[other] = true;
+        if (term !== "speed") {
+          placementFailing[at] = true;
+          if (other >= 0) placementFailing[other] = true;
+        }
+        if (term === "swept" || term === "probe" || term === "embedded" || term === "crossing") {
+          obstructed[at] = true;
+          if (other >= 0) obstructed[other] = true;
+        }
       }
       const over: boolean = value > worst.value;
       const placing: boolean = term !== "speed" && value > placement.value;
@@ -465,8 +503,10 @@ export function prepareHumanArmTrajectoryEvaluate(
               sweep.from,
               sweep.other,
               0,
-              (): string =>
-                `${namePair(a, k, sweep.probe, sweep.shape)} swept ${short.toFixed(1)} mm deep after ${times[sweep.from]!.toFixed(3)} s`,
+              (): string => sweepReason(
+                a, k, times[sweep.from]!, sweep, short, false,
+                x[a]![sweep.other], placed[a]![sweep.other],
+              ),
             );
         }
         swept[a]![k] = sweeps;
@@ -666,8 +706,7 @@ export function prepareHumanArmTrajectoryEvaluate(
                 k,
                 next,
                 0,
-                (): string =>
-                  `${namePair(a, k, sweep.probe, sweep.shape)} swept ${short.toFixed(1)} mm deep after ${times[k]!.toFixed(3)} s`,
+                (): string => sweepReason(a, k, times[k]!, sweep, short, true),
               );
           }
           swept[a]![k] = [...swept[a]![k]!, ...found];
@@ -717,6 +756,8 @@ export function prepareHumanArmTrajectoryEvaluate(
       worst: heldWorst(worst),
       placement: heldWorst(placement),
       failing,
+      placementFailing,
+      obstructed,
       pairs,
       lifts,
       swept,

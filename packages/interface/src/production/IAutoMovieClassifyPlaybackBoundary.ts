@@ -1,6 +1,6 @@
 import type { IAutoMovieSequence } from "../cinematics/IAutoMovieSequence";
-import type { IAutoMovieClassifyPlaybackBoundaryAvailable } from "./IAutoMovieClassifyPlaybackBoundaryAvailable";
-import type { IAutoMovieClassifyPlaybackBoundaryUnavailable } from "./IAutoMovieClassifyPlaybackBoundaryUnavailable";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMoviePlaybackTimeline } from "./IAutoMoviePlaybackTimeline";
 
 /**
@@ -62,12 +62,15 @@ export namespace IAutoMovieClassifyPlaybackBoundary {
    * same shot exactly where the previous entry ended. `cut` holds across any
    * other edit, and whenever either instant shows a transition overlap.
    * `discontinuity` holds inside a continuous relation crossed by a declared
-   * break. `unavailable` holds when an instant is not finite, the instants are
-   * reversed, or either lies outside `[0, runtime)`.
+   * break. A false result reports an unavailable relation and its cause.
    */
-  export type IResult =
-    | IAutoMovieClassifyPlaybackBoundaryAvailable
-    | IAutoMovieClassifyPlaybackBoundaryUnavailable;
+  export type IResult = IAutoMovieResult<IAvailable, IAutoMovieConstraintError, null>;
+
+  /** Both instants lie on the timeline, with their edit relation. */
+  export interface IAvailable extends IEndpoints {
+    /** How the two instants relate across the edit. */
+    readonly boundary: "continuous" | "cut" | "discontinuity";
+  }
 
   /** The live shot clocks at the two instants. */
   export interface IEndpoints {

@@ -20,14 +20,14 @@ import type { IQuadrupedEquipmentPlan } from "./IQuadrupedEquipmentPlan";
  * @param frame The frame rail's offset from the barrel axis, metres.
  * @param separation The least clearance of the link's centre above the
  * tangent plane, metres.
- * @returns The station that clears the tangent plane farthest.
+ * @returns The admitted station farthest from its tangent plane, or null.
  */
 export function stationQuadrupedEquipmentBearing(
   plan: IQuadrupedEquipmentPlan,
   section: IQuadrupedBarrelSection,
   frame: IAutoMovieVector3,
   separation: number,
-): IQuadrupedEquipmentBearingStation {
+): IQuadrupedEquipmentBearingStation | null {
   let selected: IQuadrupedEquipmentBearingStation | undefined;
   let best: number = -Infinity;
   for (let index: number = 0; index <= QUADRUPED_BARREL_SIDES / 4; index++) {
@@ -53,11 +53,11 @@ export function stationQuadrupedEquipmentBearing(
     }
   }
   if (selected === undefined)
-    plan.refuse(
+    plan.parameter(
       "pack.bearing",
       { frame, separation },
       "no closed-upper-flank barrel ring vertex can connect to the frame without crossing the body's tangent plane",
       "supply frame dimensions with lateral distance at least the body and bearing radii combined",
     );
-  return selected;
+  return selected ?? null;
 }

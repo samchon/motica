@@ -29,14 +29,14 @@ function buildActorTrack(
     for (let r: number = 0; r < order.length; ++r) {
       const p = openingByBone.get(order[r]!)!;
       const dst: number = baseFrame + r * 8;
-      values[dst] = p.position[0];
-      values[dst + 1] = p.position[1];
-      values[dst + 2] = p.position[2];
+      values[dst] = p.position.x;
+      values[dst + 1] = p.position.y;
+      values[dst + 2] = p.position.z;
       values[dst + 3] = 0;
-      values[dst + 4] = p.rotation[0];
-      values[dst + 5] = p.rotation[1];
-      values[dst + 6] = p.rotation[2];
-      values[dst + 7] = p.rotation[3];
+      values[dst + 4] = p.rotation.x;
+      values[dst + 5] = p.rotation.y;
+      values[dst + 6] = p.rotation.z;
+      values[dst + 7] = p.rotation.w;
     }
     const rootDst: number = baseFrame + order.length * 8;
     values[rootDst] = actorIndex * 1.5 + t;
@@ -155,8 +155,8 @@ describe("buildInstancedPolygonActors", (): void => {
             ? p
             : {
                 bone: p.bone,
-                position: [...matched.position] as [number, number, number],
-                rotation: [...matched.rotation] as [number, number, number, number],
+                position: { x: matched.position[0], y: matched.position[1], z: matched.position[2] },
+                rotation: { x: matched.rotation[0], y: matched.rotation[1], z: matched.rotation[2], w: matched.rotation[3] },
               };
         }),
         compression: evaluated.root.compression,

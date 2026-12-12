@@ -28,12 +28,16 @@ export namespace IAutoMovieDetectSupportToppling {
     /**
      * Nonempty borrowed world contact points in metres; projected to an XZ
      * hull, with returned pivot endpoints potentially aliasing these records.
+     *
+     * @minItems 1
      */
     support: readonly IAutoMovieVector3[];
 
     /**
      * Finite nonnegative horizontal allowance in metres, default 0.02; distance
      * equal to margin produces no event.
+     *
+     * @minimum 0
      */
     margin?: number | undefined;
 

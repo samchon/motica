@@ -34,6 +34,9 @@ export interface IWardrobeFootPassage {
   /** The fitted shoe transfers above the floor. */
   raised: boolean;
 
+  /** World height of the floor underneath the exchange, in metres. */
+  groundY: number;
+
   /**
    * The footwear's frame on the floor where the foot wears it.
    */

@@ -59,6 +59,9 @@ export namespace IAutoMovieMotionHumanSurface {
     /**
      * Signed total turn in degrees relative to entry heading, in [-180, 180].
      * Absent is straight.
+     *
+     * @minimum -180
+     * @maximum 180
      */
     turn?: number;
 
@@ -83,7 +86,12 @@ export namespace IAutoMovieMotionHumanSurface {
 
   /** The selected physical edge on each runner with its signed cant. */
   export interface IBladeEdge {
-    /** Signed rotation about each foot's +Z direction, in degrees, in [-90, 90]. */
+    /**
+     * Signed rotation about each foot's +Z direction, in degrees, in [-90, 90].
+     *
+     * @minimum -90
+     * @maximum 90
+     */
     degrees: number;
 
     /**
@@ -125,7 +133,11 @@ export namespace IAutoMovieMotionHumanSurface {
    * hinged around its forefoot.
    */
   export interface ICurlDeliveryParams {
-    /** Positive duration in seconds. */
+    /**
+     * Positive duration in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /**
@@ -152,6 +164,9 @@ export namespace IAutoMovieMotionHumanSurface {
     /**
      * Trailing heel lift by pitch around the ball of the foot, degrees, in (0,
      * 90].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 90
      */
     heel: number;
   }
@@ -311,6 +326,9 @@ export namespace IAutoMovieMotionHumanSurface {
     /**
      * Descent angle in degrees along the entry heading, in [-20, 20]. Absent is
      * level.
+     *
+     * @minimum -20
+     * @maximum 20
      */
     grade?: number;
 

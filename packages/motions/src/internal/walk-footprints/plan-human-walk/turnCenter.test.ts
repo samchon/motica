@@ -15,6 +15,7 @@ describe("turnCenter", async () => {
 
   const pathOf = (length: number): IWalkPath => ({
     length,
+    knots: [0, length],
     at: () => ({ x: 0, y: 0, z: 0 }),
     nearest: () => 0,
     prepareHeading: () => () => 0,

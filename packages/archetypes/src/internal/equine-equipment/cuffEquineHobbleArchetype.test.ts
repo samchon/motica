@@ -14,13 +14,14 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { cuffEquineHobbleArchetype } from "./cuffEquineHobbleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Horse = AutoMovieArchetype<
   AutoMovieArchetypeEquine.Affordance,
   AutoMovieArchetypeEquine.Dimension
 >;
 
-const HORSE: Horse = AutoMovieArchetypeHorse.create({}, 1);
+const HORSE: Horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
 const CANNON: string = AutoMovieArchetypeQuadrupedBody.BONES.leftFore[2];
 
 /** The horse placed 2 m along +X and turned a quarter about up. */

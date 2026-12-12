@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createCrutchArchetype } from "./createCrutchArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const INCH: number = 0.0254;
 
 describe("createCrutchArchetype", (): void => {
   test("puts the handle at the drawn height and the cuff 9 inches above it, on a tip at the floor", (): void => {
     for (const height of [29.8 * INCH, 34 * INCH, 38 * INCH]) {
-      const crutch = createCrutchArchetype({ height });
+      const crutch = requireArchetypeFixture(createCrutchArchetype({ height }));
       const grip = crutch.affordance("grip");
       assert.ok(Math.abs(grip.frame.translation.y - height) <= 1e-12);
       assert.ok(Math.abs((grip.length ?? 0) - 4.25 * INCH) <= 1e-12, "a 4.25 inch handle");
@@ -22,7 +23,7 @@ describe("createCrutchArchetype", (): void => {
   });
 
   test("closes the cuff behind the arm and leaves it open toward the handle side", (): void => {
-    const crutch = createCrutchArchetype({}, 2);
+    const crutch = requireArchetypeFixture(createCrutchArchetype({}, 2));
     const chords: string[] = ["cuff-1", "cuff-2", "cuff-3", "cuff-4"];
     const z = archetypeExtent(crutch, "z", chords);
     const x = archetypeExtent(crutch, "x", chords);
@@ -33,9 +34,6 @@ describe("createCrutchArchetype", (): void => {
   });
 
   test("refuses a handle height outside 29.8 to 38 inches", (): void => {
-    assert.throws(
-      (): unknown => createCrutchArchetype({ height: 40 * INCH }),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "height",
-    );
+    assertArchetypeRefused(createCrutchArchetype({ height: 40 * INCH }), { axis: "height" });
   });
 });

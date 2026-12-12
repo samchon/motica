@@ -136,7 +136,15 @@ describe("inspectProductionCheckReview", () => {
         [(await inspect({ ...accepted, viewed: "still" }, still)).state, (await inspect("{", still)).state],
         ["unobserved", "unobserved"],
       );
-      assert.equal((await inspect("{", still)).evidence, "review.json");
+      assert.deepEqual(await inspect("{", still), {
+        state: "unobserved",
+        message: "Invalid file review JSON. Select a valid still receipt for frame 1.",
+        evidence: "review.json",
+      });
+      assert.equal(
+        (await inspect(accepted, still)).message,
+        "Record still and a named decision for the current video over frame 1.",
+      );
     });
   });
 
@@ -168,6 +176,10 @@ describe("inspectProductionCheckReview", () => {
         message: "Record playback review of frames 0–1.",
         evidence: "review.json",
       });
+      assert.equal(
+        (await inspectProductionCheckReview(still, root, hash)).message,
+        "Record still review of frame 1.",
+      );
       await fs.writeFile(path.join(root, "review.json"), JSON.stringify(accepted));
       assert.deepEqual(await inspectProductionCheckReview(check, root, hash), {
         state: "unobserved",

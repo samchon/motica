@@ -11,7 +11,6 @@ import { indexHumanPerformanceView } from "../test/motions/indexHumanPerformance
 import { preparedCurve } from "../test/motions/preparedCurve";
 import { preparedMotion } from "../test/motions/preparedMotion";
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { prepareHumanLayerWindow } from "./prepareHumanLayerWindow";
 import { sourceHumanLayers } from "./sourceHumanLayers";
@@ -97,11 +96,12 @@ describe("prepareHumanLayerWindow", () => {
       type: "wholeFilm",
       layer: headLayer,
     });
-    assert.equal(whole.start, 0);
-    assert.equal(whole.end, 5.0);
-    assert.equal(whole.fade, 0);
-    assert.equal(whole.part.tracks[0]!.end, Infinity);
-    assert.equal(whole.part.tracks[1]!.end, 4.5);
+    assert.ok(whole.success);
+    assert.equal(whole.value.start, 0);
+    assert.equal(whole.value.end, 5.0);
+    assert.equal(whole.value.fade, 0);
+    assert.equal(whole.value.part.tracks[0]!.end, Infinity);
+    assert.equal(whole.value.part.tracks[1]!.end, 4.5);
 
     const shortWindow = prepareHumanLayerWindow(self, person, {
       type: "value",
@@ -111,7 +111,8 @@ describe("prepareHumanLayerWindow", () => {
       end: 1.2,
       fade: 0.5,
     });
-    assert.ok(Math.abs(shortWindow.fade - 0.1) <= 1e-12);
+    assert.ok(shortWindow.success);
+    assert.ok(Math.abs(shortWindow.value.fade - 0.1) <= 1e-12);
     assert.equal(self.layered[0]!.layers[0]!.cues?.length, 4);
 
     // Touching exact boundary [0.5, 1.5] against [1.5, 2.5] is allowed (until == since).
@@ -121,53 +122,29 @@ describe("prepareHumanLayerWindow", () => {
       start: 0.5,
       end: 1.5,
     });
-    assert.equal(boundarySafe.part.tracks[0]!.end, 1.5);
+    assert.ok(boundarySafe.success);
+    assert.equal(boundarySafe.value.part.tracks[0]!.end, 1.5);
 
-    // Overlapping [1.5, 2.5] on leftArm while leftHand grips refuses with kind === "channel".
-    assert.throws(
-      () =>
-        prepareHumanLayerWindow(self, person, {
-          type: "value",
-          layer: leftArmLayer,
-          start: 1.4,
-          end: 1.8,
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "channel" &&
-        err.axis === "layers",
-    );
+    const overlap = prepareHumanLayerWindow(self, person, {
+      type: "value", layer: leftArmLayer, start: 1.4, end: 1.8,
+    });
+    assert.ok(!overlap.success && overlap.value === null);
+    assert.equal(overlap.errors[0]?.kind, "channel");
+    assert.equal(overlap.errors[0]?.axis, "layers");
 
-    // Colliding anchor name with placed action "holdMug" refuses.
-    assert.throws(
-      () =>
-        prepareHumanLayerWindow(self, person, {
-          type: "value",
-          layer: headLayer,
-          anchor: "holdMug",
-          start: 0,
-          end: 1,
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "parameter" &&
-        err.axis === "layers" &&
-        err.value === "holdMug",
-    );
+    const duplicate = prepareHumanLayerWindow(self, person, {
+      type: "value", layer: headLayer, anchor: "holdMug", start: 0, end: 1,
+    });
+    assert.ok(!duplicate.success && duplicate.value === null);
+    assert.equal(duplicate.errors[0]?.kind, "parameter");
+    assert.equal(duplicate.errors[0]?.axis, "layers");
+    assert.equal(duplicate.errors[0]?.value, "holdMug");
 
-    // end <= start refuses.
-    assert.throws(
-      () =>
-        prepareHumanLayerWindow(self, person, {
-          type: "value",
-          layer: headLayer,
-          start: 2.0,
-          end: 2.0,
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "parameter" &&
-        err.axis === "layers",
-    );
+    const closed = prepareHumanLayerWindow(self, person, {
+      type: "value", layer: headLayer, start: 2, end: 2,
+    });
+    assert.ok(!closed.success && closed.value === null);
+    assert.equal(closed.errors[0]?.kind, "parameter");
+    assert.equal(closed.errors[0]?.axis, "layers");
   });
 });

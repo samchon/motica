@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMoviePose } from "../pose/IAutoMoviePose";
 import type { AutoMovieMotionHumanChannel } from "./AutoMovieMotionHumanChannel";
@@ -99,11 +101,20 @@ export interface IAutoMovieMotionHumanPreparedPosture
    */
   placed?: (t: number, pose: IAutoMoviePose) => IAutoMoviePose | undefined;
 
-  /** Prepare the placed writer on the completed action, where one is authored. */
+  /**
+   * Prepare the writer on the completed action.
+   *
+   * A successful omission leaves the authored posture unchanged. A refused
+   * placement supplies no writer and reports its findings to the performance.
+   */
   preparePlaced?: (
     person: IAutoMovieMotionHumanSegment.IPerson,
     segment: IAutoMovieMotionHumanSegment,
-  ) => IAutoMovieMotionHumanPreparedPosture.IPlacement | undefined;
+  ) => IAutoMovieResult<
+    IAutoMovieMotionHumanPreparedPosture.IPlacement | undefined,
+    IAutoMovieMotionError,
+    null
+  >;
 
   /**
    * The posture's readers under the contacts that stopped the action's weapons,
@@ -134,7 +145,7 @@ export interface IAutoMovieMotionHumanPreparedPosture
       window: IAutoMovieMotionHumanActionPlan.IDisplayedInterval,
       anchor?: string,
     ) => IAutoMovieMotionHumanPreparedPosture.IRigidTranslation | undefined,
-  ) => void;
+  ) => readonly IAutoMovieMotionError[] | undefined;
 }
 
 /** Related types for the prepared posture track. */

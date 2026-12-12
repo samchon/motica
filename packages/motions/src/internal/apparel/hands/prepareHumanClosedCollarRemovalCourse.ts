@@ -6,13 +6,14 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
-  IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalShapeBounds,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -26,8 +27,9 @@ import type {
 } from "../overhead/IHumanClosedCollarRemovalCourse";
 import { CLOSED_COLLAR_HEAD as HEAD } from "./CLOSED_COLLAR_HEAD";
 import { CLOSED_COLLAR_UPPER as UPPER } from "./CLOSED_COLLAR_UPPER";
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { readWardrobeAffordance } from "./readWardrobeAffordance";
+import { wardrobeFinding } from "./wardrobeFinding";
 import { wardrobeOpeningMidpoint } from "./wardrobeOpeningMidpoint";
 
 /**
@@ -39,18 +41,18 @@ function course(
   context: IAutoMovieMotionHumanActionContext,
   { held, garment, opening }: HumanThreadInput,
   closure?: number,
-): IRemovalCourse {
+): IAutoMovieResult<IRemovalCourse, IAutoMovieMotionError, null> {
   if (held === undefined || context.entry.holds[held.hand] !== undefined)
-    throw createWardrobeRefusal("opening", opening, "a free hand must take the collar at its declared handle");
+    return refuseHumanMotion(wardrobeFinding("opening", opening, "a free hand must take the collar at its declared handle"));
   if (context.carrier !== undefined || context.beneath?.length)
-    throw createWardrobeRefusal("base", context.subject, "a rigid collar removal needs a stationary head and neck");
+    return refuseHumanMotion(wardrobeFinding("base", context.subject, "a rigid collar removal needs a stationary head and neck"));
   const reader: IAutoMovieMotionHumanPropReader = context.prop(garment);
   const { prop }: IAutoMovieMotionHumanPropReader = reader;
   const shapes: readonly IAutoMoviePhysicalShape[] = prop.shapes ?? [];
   if (prop.fixed || prop.soft !== undefined || prop.hasArticulations ||
       (prop.articulate !== undefined && prop.hasArticulations !== false) || prop.poseAt !== undefined || prop.point !== undefined ||
       prop.motion !== undefined || prop.tracks?.length || prop.tethers?.length || shapes.length === 0)
-    throw createWardrobeRefusal("opening", opening, "the collar needs a rigid rim and a fixed local aperture");
+    return refuseHumanMotion(wardrobeFinding("opening", opening, "the collar needs a rigid rim and a fixed local aperture"));
   const wornAt: number = closure === undefined
     ? context.entry.time
     : context.offset + closure;
@@ -58,18 +60,23 @@ function course(
     wornAt,
   );
   if (wearer?.subject !== context.subject || wearer.bone !== "neck")
-    throw createWardrobeRefusal("opening", opening, "the displayed collar must be worn on this performer's neck at capture");
-  const aperture: IAutoMovieAffordance = readWardrobeAffordance(
+    return refuseHumanMotion(wardrobeFinding("opening", opening, "the displayed collar must be worn on this performer's neck at capture"), wornAt);
+  const admitted = readWardrobeAffordance(
     prop,
     opening,
     "aperture",
   );
-  const handle: IAutoMovieAffordance = readWardrobeAffordance(
+  if (!admitted.success) return admitted;
+  const aperture = admitted.value;
+  const grip = readWardrobeAffordance(
     prop,
     held.site,
     "handle",
   );
-  const local: IAutoMovieRigidTransform = wardrobeOpeningMidpoint(aperture);
+  if (!grip.success) return grip;
+  const midpoint = wardrobeOpeningMidpoint(aperture);
+  if (!midpoint.success) return midpoint;
+  const local = midpoint.value;
   const seated: IAutoMovieRigidTransform = reader.frame(wornAt);
   const socket: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareCompose(seated)(
     local,
@@ -95,7 +102,7 @@ function course(
   );
   const film: number = AutoMovieEngineFilmTolerance.RIGID;
   if (AutoMovieEngineVector3.dot(axis, up) < Math.cos(AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI / 180))
-    throw createWardrobeRefusal("opening", opening, "the worn aperture must face up the displayed neck axis");
+    return refuseHumanMotion(wardrobeFinding("opening", opening, "the worn aperture must face up the displayed neck axis"), wornAt, socket.position);
   const colliders: readonly IAutoMovieMotionHumanColliders.IPlaced[] =
     prepareHumanCollidersPlaced(context.body, requested)(bones);
   const project: ReturnType<typeof AutoMovieEngineRigidTransform.prepareRelative> =
@@ -110,21 +117,21 @@ function course(
       );
       if (Math.max(-min.x, max.x) > aperture.width! / 2 + film ||
           Math.max(-min.y, max.y) > aperture.height! / 2 + film)
-        throw createWardrobeRefusal("reach", opening, "the displayed head does not fit through the worn collar's aperture");
+        return refuseHumanMotion(wardrobeFinding("reach", opening, "the displayed head does not fit through the worn collar's aperture"), wornAt, socket.position);
       high = Math.max(high, max.z);
     }
   }
-  if (high <= 0) throw createWardrobeRefusal("opening", opening, "the displayed collar must start below the crown");
+  if (high <= 0) return refuseHumanMotion(wardrobeFinding("opening", opening, "the displayed collar must start below the crown"), wornAt, socket.position);
   const inSocket: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.inverse(
     local,
   );
   const low: number = Math.min(0, ...shapes.map((shape: IAutoMoviePhysicalShape): number =>
     AutoMovieEnginePhysics.preparePhysicalShapeBounds(shape)(inSocket).min.z,
   ));
-  return {
+  const value: IRemovalCourse = {
     target: { type: "site", entity: garment, site: held.site },
     handle: AutoMovieEngineRigidTransform.preparePoint(seated)(
-      handle.frame.translation,
+      grip.value.frame.translation,
     ),
     seated,
     raised: {
@@ -138,6 +145,7 @@ function course(
     shapes,
     colliders,
   };
+  return { success: true, value };
 }
 
 export { course as prepareHumanClosedCollarRemovalCourse };

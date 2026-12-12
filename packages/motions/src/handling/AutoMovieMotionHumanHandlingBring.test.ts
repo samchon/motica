@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
 import {
@@ -15,9 +16,8 @@ import type {
 
 import {
   AutoMovieMotionHumanHandling,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { HeldToolPlan } from "../internal/test/motions/handling/HeldToolPlan";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
@@ -77,38 +77,35 @@ describe("AutoMovieMotionHumanHandling.bring", () => {
       },
       hold,
     });
-    const prepare = (
+    function entered(
       bring: AutoMovieMotionHumanHandling.IBring,
-    ): {
-      context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHandling.IBring>;
-      motion: IAutoMovieMotionHumanPrepared;
-    } => {
-      const context = motionActionContext(body, bring, {
+    ): IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHandling.IBring> {
+      return motionActionContext(body, bring, {
         posture,
         props: [pen, paper],
         holds: { right: pen.subject },
       });
-      return { context, motion: AutoMovieMotionHumanHandling.bring(context) };
-    };
+    }
     const brought = (motion: IAutoMovieMotionHumanPrepared): number =>
       motion.events.find((event) => event.name === "brought")!.time;
 
-    const near = prepare(params(0.05));
-    const at: number = brought(near.motion);
-    assert.equal(near.motion.decisive, "brought");
-    assert.ok(at > 0 && nclose(near.motion.end - at, 0.3, 1e-9), `brought at ${at} s of ${near.motion.end} s`);
-    const nibAt = prepareToolPoint(near.context, near.motion, wrist, nib);
+    const context: ReturnType<typeof entered> = entered(params(0.05));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.bring(context));
+    const at: number = brought(motion);
+    assert.equal(motion.decisive, "brought");
+    assert.ok(at > 0 && nclose(motion.end - at, 0.3, 1e-9), `brought at ${at} s of ${motion.end} s`);
+    const nibAt: ReturnType<typeof prepareToolPoint> = prepareToolPoint(context, motion, wrist, nib);
     const pagePoint = AutoMovieEngineRigidTransform.preparePoint(paper.frame);
     assert.ok(vclose(nibAt(0), nib, AutoMovieEngineFilmTolerance.REFINEMENT), "the nib starts where the entry holds it");
-    for (const t of [at, near.motion.end])
+    for (const t of [at, motion.end])
       assert.ok(
         vclose(nibAt(t), pagePoint({ x: 0.05, y: 0.02, z: 0 }), AutoMovieEngineFilmTolerance.REFINEMENT),
         `the nib is on its page point at ${t} s: ${JSON.stringify(nibAt(t))}`,
       );
-    assert.deepEqual(near.motion.holds.map(({ prop, side }) => [prop, side]), [[pen.subject, "right"]]);
+    assert.deepEqual(motion.holds.map(({ prop, side }: IAutoMovieMotionHumanPrepared["holds"][number]): readonly string[] => [prop, side]), [[pen.subject, "right"]]);
     assert.ok(
-      near.motion.contacts.some(
-        (contact) =>
+      motion.contacts.some(
+        (contact: IAutoMovieMotionHumanPrepared["contacts"][number]): boolean =>
           contact.part === "rightHand" &&
           contact.kind === "grip" &&
           contact.support.kind === "prop" &&
@@ -119,16 +116,18 @@ describe("AutoMovieMotionHumanHandling.bring", () => {
       "the hand keeps the pen from start to end",
     );
 
-    assert.ok(brought(prepare(params(0.1)).motion) > at, "a longer bring arrives later");
+    const far: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanHandling.bring(entered(params(0.1))));
+    assert.ok(brought(far) > at, "a longer bring arrives later");
 
     for (const [bring, axis] of [
       [{ hands: {} }, "hands"],
       [{ ...params(0.05), width: -0.01 }, "width"],
       [params(0.05, -1), "hold"],
-    ] as const)
-      assert.equal(
-        captureRefusal(AutoMovieMotionHumanRefusal, () => prepare(bring))?.axis,
-        axis,
-      );
+    ] as const) {
+      const result: ReturnType<typeof AutoMovieMotionHumanHandling.bring> =
+        AutoMovieMotionHumanHandling.bring(entered(bring));
+      assert.equal(readMotionFinding(result).axis, axis);
+      assert.equal(result.value, null);
+    }
   });
 });

@@ -1,7 +1,6 @@
 import type {
   IAutoMoviePhysicalJoint,
   IAutoMoviePhysicalMaterial,
-  IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSegment,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalSimulationInput,
@@ -20,6 +19,7 @@ import { add as addVector3 } from "../vectors/vector3/add";
 import { cross as crossVector3 } from "../vectors/vector3/cross";
 import type { IXpbdWorldBuilder } from "../xpbd-world/IXpbdWorldBuilder";
 import { gravityPhysicalWorldOrder } from "./gravityPhysicalWorldOrder";
+import { indexPhysicalSimulationProfiles } from "./indexPhysicalSimulationProfiles";
 import { rigidPhysicalWorldCore } from "./rigidPhysicalWorldCore";
 
 /**
@@ -36,13 +36,7 @@ export function bindPhysicalWorld(
   restored: boolean,
 ): IAutoMovieEnginePhysicalBinding {
   const bound: IAutoMovieEnginePhysicalBinding = {
-    profiles: Object.fromEntries(
-      input.bodies.map(
-        (
-          body: IAutoMoviePhysicalSimulationInput.IBody,
-        ): [string, IAutoMoviePhysicalProfile] => [body.id, body.profile],
-      ),
-    ),
+    profiles: indexPhysicalSimulationProfiles(input),
     ids: input.bodies.map(
       (body: IAutoMoviePhysicalSimulationInput.IBody): string => body.id,
     ),
@@ -79,9 +73,11 @@ export function bindPhysicalWorld(
     supportCoordinates: [],
   };
   const { bodies, colliders, joints } = world;
-  const bonePlaces = bound.bones.map(
-    (bones) => new Map(bones.map((bone, index) => [bone, index] as const)),
-  );
+  const bonePlaces = bound.bones.map((bones): Map<string, number> => {
+    const places: Map<string, number> = new Map();
+    for (const [index, bone] of bones.entries()) places.set(bone, index);
+    return places;
+  });
   const childrenByBody: number[][][] = [];
   let bi: number = 0;
   let ci: number = 0;
@@ -99,9 +95,9 @@ export function bindPhysicalWorld(
       first.dynamicSegments === undefined
         ? undefined
         : new Set(first.dynamicSegments);
-    const materials = new Map(
-      body.profile.materials.map((material) => [material.id, material] as const),
-    );
+    const materials: Map<string, IAutoMoviePhysicalMaterial> = new Map();
+    for (const material of body.profile.materials)
+      materials.set(material.id, material);
     for (const segment of body.profile.segments) {
       const target: IAutoMovieRigidTransform = first.segments[segment.bone]!;
       const selected: boolean =

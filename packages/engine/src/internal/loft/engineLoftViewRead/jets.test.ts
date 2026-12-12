@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieResult, IAutoMovieViewOutline, IAutoMovieViewSectionField } from "@automovie/interface";
+import type { IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieViewOutline, IAutoMovieViewSectionField, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { create } from "../../curve/engineViewOutline/create";
 import { jets } from "./jets";
@@ -15,7 +16,7 @@ const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: b },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const source = (
@@ -37,7 +38,7 @@ const close = (actual: IAutoMovieViewSectionField.IStationJet[], expected: numbe
 
 describe("jets", () => {
   test("reads extent jets as positive distances and repeats the owner shoulder", () => {
-    const out: IAutoMovieResult<IAutoMovieLoftViewRead.IJets> = jets(
+    const out: IAutoMovieResult<IAutoMovieLoftViewRead.IJets, IAutoMovieGeometryError, null> = jets(
       source({ kind: "shoulder", owner: line(0.4), departures: null }),
       5,
     );
@@ -97,6 +98,6 @@ describe("jets", () => {
   test("refuses a broken source with its fault", () => {
     const out = jets({ ...source({ kind: "shoulder", owner: line(0.4), departures: null }), domain: [5, 5] }, 5);
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /^View source at station 5 mm: The present view source is malformed/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /^View source at station 5 mm: The present view source is malformed/);
   });
 });

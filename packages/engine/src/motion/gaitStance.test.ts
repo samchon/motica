@@ -40,14 +40,15 @@ describe("metachronal gait stance", () => {
         frequency: 1,
         footfalls: timing.value,
       });
-      const footfalls = cycle.footfalls(0);
+      assert.ok(cycle.success);
+      const footfalls = cycle.value.footfalls(0);
       assert.equal(footfalls.length, phases.length);
       const plans = footfalls.map((footfall, index) => {
         const pair = pairs[Math.floor(index / 2)]!;
         assert.equal(footfall.effector, index % 2 === 0 ? pair.left : pair.right);
         const plan = Stride.preparePlan({
           carrier,
-          cycle,
+          cycle: cycle.value,
           footfall,
           mount: { x: 0, y: 0, z: 0 },
           lift: 0.1,
@@ -79,19 +80,21 @@ describe("metachronal gait stance", () => {
       lag: 0.5,
     });
     assert.ok(!within.success);
-    assert.equal(within.type, "pairs");
-    assert.equal(within.axis, "pairs[0].right");
+    assert.equal(within.errors[0]!.cause, "pairs");
+    assert.equal(within.errors[0]!.axis, "pairs[0].right");
     const across = Cycle.metachronal({
       pairs: [pairs[0]!, pairs[1]!, { right: "L1" }],
       duty: 0.5,
       lag: 0.5,
     });
     assert.ok(!across.success);
-    assert.equal(across.type, "pairs");
-    assert.equal(across.axis, "pairs[2].right");
-    assert.equal(across.value, 2);
-    assert.equal(across.feasible?.maximum, 1);
-    assert.equal(across.feasible?.unit, "occurrences");
+    assert.equal(across.errors[0]!.cause, "pairs");
+    assert.equal(across.errors[0]!.axis, "pairs[2].right");
+    assert.equal(across.errors[0]!.value, 2);
+    const feasible = across.errors[0]?.feasible;
+    assert.ok(feasible?.kind === "range");
+    assert.equal(feasible.maximum, 1);
+    assert.equal(feasible.unit, "occurrences");
   });
 });
 

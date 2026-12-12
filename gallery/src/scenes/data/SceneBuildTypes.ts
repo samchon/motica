@@ -34,8 +34,12 @@ export namespace SceneBuildTypes {
    * them yet.
    */
   type LawParams<N extends ActionName> = N extends BoundName
-    ? Extract<Entry, { name: N }>["params"]
+    ? Extract<Entry, IBoundName<N>>["params"]
     : Readonly<Record<string, unknown>>;
+
+  interface IBoundName<Name> {
+    name: Name;
+  }
 
   /** An object's seat, resolved by the playground adapter before planning. */
   export interface ISeatReference {
@@ -94,13 +98,13 @@ export namespace SceneBuildTypes {
 
   /** Action names whose law takes no required arguments. */
   export type OptionalActionName = {
-    [N in ActionName]: {} extends ActionParams<N> ? N : never;
+    [N in ActionName]: Record<never, never> extends ActionParams<N> ? N : never;
   }[ActionName];
 
   /** Chain operators applied to an authored action. */
   export interface IActionOptions extends Pick<
     IPlaygroundComposition.IAction,
-    "anchor" | "sync"
+    "anchor" | "catching" | "sync"
   > {
     /** Where the action is interrupted, in the schedule's tagged form. */
     until?: IAutoMovieIntent.IUntil;
@@ -109,9 +113,14 @@ export namespace SceneBuildTypes {
     over?: AuthoredAction[];
   }
 
+  interface IBoundAction<Name extends ActionName> extends IActionOptions {
+    name: Name;
+    params: ActionParams<Name>;
+  }
+
   /** A built-in or registered action paired with its own law inputs. */
   export type AuthoredAction = {
-    [N in ActionName]: { name: N; params: ActionParams<N> } & IActionOptions;
+    [N in ActionName]: IBoundAction<N>;
   }[ActionName];
 
   /** The mutual law records the site's scenes call, by name. */
@@ -128,20 +137,26 @@ export namespace SceneBuildTypes {
     Parameters<MutualLaws[N]["act"]>[1]
   >;
 
-  /** A mutual name with that law's cast and required or optional inputs. */
+  interface IBoundMutual<Name extends MutualName> {
+    name: Name;
+    cast: MutualCast<Name>;
+    params: MutualParams<Name>;
+  }
+
+  interface IOptionalMutual<Name extends MutualName> extends Omit<IBoundMutual<Name>, "params"> {
+    params?: MutualParams<Name>;
+  }
+
+  /** A mutual law's name, cast and inputs agreed at authoring. */
   export type MutualArguments = {
-    [N in MutualName]: {} extends MutualParams<N>
-      ? [name: N, cast: MutualCast<N>, params?: MutualParams<N>]
-      : [name: N, cast: MutualCast<N>, params: MutualParams<N>];
+    [N in MutualName]: Record<never, never> extends MutualParams<N>
+      ? IOptionalMutual<N>
+      : IBoundMutual<N>;
   }[MutualName];
 
   /** A mutual action paired with its cast and common inputs. */
   export type AuthoredMutual = {
-    [N in MutualName]: {
-      name: N;
-      cast: MutualCast<N>;
-      params: MutualParams<N>;
-    };
+    [N in MutualName]: IBoundMutual<N>;
   }[MutualName];
 
   /** An authored performer whose actions have matching law inputs. */

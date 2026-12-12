@@ -20,7 +20,7 @@ import type { IStrikePosition } from "./IStrikePosition";
  */
 export function prepareStrikePosition(
   keys: readonly IHumanLimbKey[],
-  { windup, time, through, direction, profile }: IStrikePosition,
+  { windup, time, through, direction, profile, chamber }: IStrikePosition,
 ): IAutoMovieMotionHumanPreparedCurve {
   const degree: 5 | 6 = profile.degree;
   const { share }: ReturnType<typeof AutoMovieEngineMotionSampling.prepareMinimumJerk> =
@@ -41,7 +41,13 @@ export function prepareStrikePosition(
     const start: number = first.time - time;
     // Every span from the wind-up to the follow-through runs the drive, so
     // keys refined between them keep its rate and line at each join.
-    const runs: boolean = first.time >= windup && last.time <= through;
+    const shaped: readonly IAutoMovieVector3[] | undefined =
+      chamber !== undefined && first.time >= windup && last.time <= time
+        ? Array.from({ length: degree + 1 }, (_, j) =>
+            chamber(j === degree ? last.time : first.time + (span * j) / degree),
+          )
+        : undefined;
+    const runs: boolean = shaped === undefined && first.time >= windup && last.time <= through;
     const initial: number = runs ? profile.along(start) : 0;
     const travel: number = runs ? profile.along(last.time - time) - initial : 0;
     const drive: readonly number[] = runs
@@ -59,11 +65,21 @@ export function prepareStrikePosition(
     const from: IAutoMovieVector3 = first.goal.point;
     const to: IAutoMovieVector3 = last.goal.point;
     for (const axis of ["x", "y", "z"] as const) {
-      const remainder: number = to[axis] - from[axis] - direction[axis] * travel;
+      const along: number = shaped === undefined
+        ? direction[axis] * travel
+        : shaped.at(-1)![axis] - shaped[0]![axis];
+      const profileOnAxis: readonly number[] | undefined = shaped === undefined
+        ? undefined
+        : polynomialThroughReads(
+          shaped.map((sample) => sample[axis] - shaped[0]![axis]),
+          1,
+        );
+      const remainder: number = to[axis] - from[axis] - along;
       coefficients.push(from[axis]);
       for (let p: number = 1; p <= degree; ++p)
         coefficients.push(
-          ((drive[p] ?? 0) * direction[axis] + (ease[p] ?? 0) * remainder) / scales[p]!,
+          ((profileOnAxis?.[p] ?? (drive[p] ?? 0) * direction[axis]) +
+            (ease[p] ?? 0) * remainder) / scales[p]!,
         );
     }
   }

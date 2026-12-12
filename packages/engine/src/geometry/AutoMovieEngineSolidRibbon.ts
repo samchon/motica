@@ -1,5 +1,7 @@
 import type {
   IAutoMovieBlendCrossJet,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -46,7 +48,7 @@ export namespace AutoMovieEngineSolidRibbon {
     du: number,
     dv: number,
     a: number,
-  ): IAutoMovieBlendCrossJet {
+  ): IAutoMovieResult<IAutoMovieBlendCrossJet, IAutoMovieGeometryError, null> {
     return solidRibbonOf(surface, u, v, du, dv, a);
   }
 }

@@ -16,15 +16,12 @@ export namespace AutoMovieArchetypeStageBladeProp {
    * @param params The silhouette, scene id, and optional overall length in
    *   metres.
    * @param seed The optional draw seed.
-   * @returns The padded model, its named grip approached from -Z, its point and
-   *   any edge.
-   * @throws {AutoMovieArchetypeRefusal} When the silhouette or length is
-   *   inadmissible.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageBladeProp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageBladeProp.Affordance,
     AutoMovieArchetypeStageBladeProp.Dimension
   > {

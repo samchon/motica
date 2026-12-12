@@ -23,7 +23,7 @@ import type { prepareBearingTrunkBalance } from "../bracing/prepareBearingTrunkB
 export function crawlCorrected(
   window: NonNullable<IAutoMovieMotionHumanBalance.Window>,
   whole: IAutoMovieMotionHumanPrimitive,
-  adjust: ReturnType<typeof prepareBearingTrunkBalance>,
+  adjust: NonNullable<ReturnType<typeof prepareBearingTrunkBalance>["value"]>,
   standing: IAutoMovieMotionHumanPosture,
 ): IAutoMovieMotionHumanPrimitive {
   // The base the crawl is written over holds its standing posture, so the

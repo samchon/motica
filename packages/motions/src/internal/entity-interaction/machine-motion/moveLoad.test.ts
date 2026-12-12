@@ -43,10 +43,14 @@ describe("moveLoad", () => {
     assert.ok(Math.abs(machine.pose(6).travels.hoist!) < 1e-9);
   });
 
-  test("refuses a drive that jumps between phases instead of publishing a payload plan", () => {
+  test("refuses a drive that jumps between phases and keeps the payload at its entry", () => {
     const disconnected = moveLoad({ ...props(), retreat: { end: 6, moves: [{ link: "hoist", from: 2, to: 0 }] } });
     assert.equal(disconnected.success, false);
-    if (!disconnected.success) assert.equal(disconnected.axis, "tracks[4].profile");
+    if (!disconnected.success) {
+      assert.equal(disconnected.errors[0]?.path, "$input.tracks[4].profile");
+      assert.deepEqual(disconnected.value.load.pose(5).root, props().loadPlacement);
+      assert.deepEqual(disconnected.value.load.instants, []);
+    }
   });
 });
 
@@ -80,7 +84,7 @@ function props(): AutoMovieMotionMachine.IHandling<Machine, "root"> {
 /** The admitted machine and load plans. */
 function run(input: AutoMovieMotionMachine.IHandling<Machine, "root">) {
   const result = moveLoad(input);
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors.map(({ reason }) => reason).join("\n"));
   return result.value;
 }
 

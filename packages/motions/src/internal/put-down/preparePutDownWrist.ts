@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
@@ -14,20 +15,22 @@ import type {
   IAutoMoviePose,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmReachAttitude } from "../arm-joint-range/prepareHumanArmReachAttitude";
 import { prepareHumanGraspSearch } from "../body-kinematics/prepareHumanGraspSearch";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import { prepareReaches as pickUpPosturePrepareReaches } from "../pickup/pick-up-posture/prepareReaches";
 import type { IPreparedPutDownWrist } from "./IPreparedPutDownWrist";
 import type { IPutDownWrist } from "./IPutDownWrist";
 import { PUT_DOWN_HEADINGS } from "./PUT_DOWN_HEADINGS";
 import { preparePutDownTarget } from "./preparePutDownTarget";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The wrist a put down lays its prop with: the rigid hand-to-prop offset the
@@ -53,15 +56,15 @@ export function preparePutDownWrist(
   body: IAutoMovieMotionHumanBody,
   held: IAutoMovieMotionHumanPosture,
   rested?: IAutoMovieVector3,
-): IPreparedPutDownWrist {
+): IAutoMovieResult<IPreparedPutDownWrist, IAutoMovieMotionError, null> {
   // The hand-to-prop offset the grip keeps, from the displayed frames now.
   const handBone: `${AutoMovieHumanSide}Hand` = `${side}Hand`;
   const hand: IAutoMovieResolvedBone = preparePoseBones(body, [handBone])(
     context.entry.pose,
   )[AutoMovieEngineBoneIndex[handBone]]!;
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(
-    context.params.prop,
-  );
+  const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, context.params.prop);
+  if (!binding.success) return binding;
+  const reader: IAutoMovieMotionHumanPropReader = binding.value;
   const prop: IAutoMovieRigidTransform = reader.frame(context.offset);
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     hand.worldRotation,
@@ -118,9 +121,9 @@ export function preparePutDownWrist(
   const on: IAutoMovieMotionHumanPutDown.IParams["on"] = context.params.on;
   const onto: IAutoMovieMotionHumanPutDown.IParams["onto"] =
     context.params.onto;
-  const socket: IAutoMovieRigidTransform | undefined = preparePutDownTarget(
-    context,
-  )((): IAutoMoviePose => context.entry.pose);
+  const target: ReturnType<typeof preparePutDownTarget> = preparePutDownTarget(context);
+  if (!target.success) return target;
+  const socket: IAutoMovieRigidTransform | undefined = target.value((): IAutoMoviePose => context.entry.pose);
   const wearing: IAutoMovieRigidTransform | undefined =
     socket === undefined || rested === undefined
       ? socket
@@ -129,7 +132,7 @@ export function preparePutDownWrist(
           rotation: socket.rotation,
         };
   if (wearing === undefined && context.params.to === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "to",
       value: "absent",
@@ -137,7 +140,7 @@ export function preparePutDownWrist(
       reason:
         "a put down names where the prop goes: a place, a bone or another prop's socket",
       fix: "give `at`, a world point, `on`, a bone of the performer and the prop's frame on it, or `onto`, another prop's socket",
-    });
+    }, context.offset), ...(target.warnings === undefined ? {} : { warnings: target.warnings }) };
   // A declared resting attitude is laid exactly, through the same grip.
   const attitude: IAutoMovieQuaternion | undefined =
     wearing === undefined ? context.params.rotation : undefined;
@@ -160,21 +163,23 @@ export function preparePutDownWrist(
         point: at(asked),
         rotation: asked,
       };
-      choose = () => fixed;
+      choose = () => ({ success: true, value: fixed });
     } else {
       // A card face up can turn about the vertical to the nearest heading
       // that the posture can reach without losing the laying attitude.
       const reach: ReturnType<typeof prepareHumanArmReachAttitude> =
         prepareHumanArmReachAttitude({ body, side, name: "rotation" });
       choose = (posture, bend) => {
-        const { rotation } = reach({
+        const fitted: ReturnType<typeof reach> = reach({
           posture,
           bend,
           requested: asked,
           axis: { x: 0, y: 1, z: 0 },
           wrist: at,
-        });
-        return { point: at(rotation), rotation };
+        }, context.offset);
+        if (!fitted.success) return fitted;
+        const { rotation }: typeof fitted.value = fitted.value;
+        return { ...fitted, value: { point: at(rotation), rotation } };
       };
     }
   } else if (wearing !== undefined) {
@@ -188,47 +193,57 @@ export function preparePutDownWrist(
       ),
       rotation,
     };
-    choose = () => fixed;
+    choose = () => ({ success: true, value: fixed });
   } else if (context.params.yaw === undefined) {
     const carriedHeading: number = heading(prop.rotation);
     const search: ReturnType<typeof prepareHumanGraspSearch> =
       prepareHumanGraspSearch(body, side, true);
     const reaches: ReturnType<ReturnType<typeof pickUpPosturePrepareReaches>> =
       pickUpPosturePrepareReaches(context, side)(context.entry.posture);
-    choose = (posture, bend) =>
-      search(posture, bend)(
+    choose = (posture, bend) => ({
+      success: true,
+      value: search(posture, bend)(
         (turn: number) => holding(carriedHeading + turn),
         [0],
         undefined,
         PUT_DOWN_HEADINGS,
         undefined,
         reaches,
-      ).wrist;
+      ).wrist,
+    });
   } else {
     const fixed: IAutoMovieMotionHumanHand.IWrist = holding(context.params.yaw);
-    choose = () => fixed;
+    choose = () => ({ success: true, value: fixed });
   }
   function atPosture(
     posture: IAutoMovieMotionHumanPosture,
     bend: IAutoMovieVector3,
-  ): IPutDownWrist {
-    return {
+  ): ReturnType<IPreparedPutDownWrist["refit"]> {
+    const fitted: ReturnType<Placement> = choose(posture, bend);
+    if (!fitted.success) return fitted;
+    const value: IPutDownWrist = {
       hand,
       offset,
       bend,
       on,
       onto,
       attitude,
-      chosen: choose(posture, bend),
+      chosen: fitted.value,
     };
+    return { ...fitted, value };
   }
-  return {
-    first: atPosture(held, firstBend),
+  const initial: ReturnType<typeof atPosture> = atPosture(held, firstBend);
+  const warnings: readonly IAutoMovieMotionError[] = [...(target.warnings ?? []), ...(initial.warnings ?? [])];
+  const metadata: Pick<typeof initial, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!initial.success) return { ...initial, ...metadata };
+  const value: IPreparedPutDownWrist = {
+    first: initial.value,
     refit: (posture) => atPosture(posture, bendOf(posture)),
   };
+  return { ...target, value, ...metadata };
 }
 
 type Placement = (
   posture: IAutoMovieMotionHumanPosture,
   bend: IAutoMovieVector3,
-) => IAutoMovieMotionHumanHand.IWrist;
+) => IAutoMovieResult<IAutoMovieMotionHumanHand.IWrist, IAutoMovieMotionError, null>;

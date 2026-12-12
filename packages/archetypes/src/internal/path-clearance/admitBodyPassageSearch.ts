@@ -1,8 +1,10 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import type { IPassageSearchHull } from "./IPassageSearchHull";
 
 /**
@@ -13,16 +15,17 @@ export function admitBodyPassageSearch(
   axis: string,
   body: AutoMovieArchetypePassage.IObstacle,
   names: Set<string>,
-): IPassageSearchHull {
-  function refuse(field: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<IPassageSearchHull> {
+  const errors: IAutoMovieArchetypeError[] = [];
+  function refuse(field: string, value: unknown, reason: string): void {
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype,
       axis: `${axis}.${field}`,
       value,
       reason,
       fix: "give each body a unique name, a margin and radius of at least 0 and at least one outline point",
-    });
+    }));
   }
   if (body.id.length === 0 || names.has(body.id))
     refuse("id", body.id, `the name "${body.id}" is empty or already taken`);
@@ -40,17 +43,21 @@ export function admitBodyPassageSearch(
       body.footprint.outline,
       "an outline has at least one point",
     );
+  if (errors.length !== 0) return refusedArchetypeConstruction(errors);
   return {
-    points: AutoMovieEngineMath.prepareConvexHull2D()(
-      body.footprint.outline.map(
-        (point: IAutoMovieVector3): IAutoMovieVector3 => ({
-          x: point.x,
-          y: 0,
-          z: point.z,
-        }),
+    success: true,
+    value: {
+      points: AutoMovieEngineMath.prepareConvexHull2D()(
+        body.footprint.outline.map(
+          (point: IAutoMovieVector3): IAutoMovieVector3 => ({
+            x: point.x,
+            y: 0,
+            z: point.z,
+          }),
+        ),
       ),
-    ),
-    radius: body.footprint.radius,
-    margin: body.margin,
+      radius: body.footprint.radius,
+      margin: body.margin,
+    },
   };
 }

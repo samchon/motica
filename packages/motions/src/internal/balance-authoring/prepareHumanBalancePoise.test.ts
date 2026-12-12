@@ -1,3 +1,5 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -9,8 +11,8 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanBalanceReadingPlacement } from "../balance-reading/prepareHumanBalanceReadingPlacement";
+import { HUMAN_BALANCE_POISE_TOLERANCE } from "./HUMAN_BALANCE_POISE_TOLERANCE";
 import { prepareHumanBalancePoise } from "./prepareHumanBalancePoise";
 
 /**
@@ -68,7 +70,7 @@ describe("prepareHumanBalancePoise", async () => {
     const slide = (share: number): number => 0.3 * share * share * share - 0.05;
     const over: IAutoMovieVector3 = { ...place(standing).centre, x: place(standing).centre.x + 0.07 };
     const log: number[] = [];
-    const poised = prepareHumanBalancePoise(context, { posture: family(slide, log), over, axis });
+    const poised: NonNullable<ReturnType<typeof prepareHumanBalancePoise>["value"]> = requireMotionValue(prepareHumanBalancePoise(context, { posture: family(slide, log), over, axis }));
     const reference: number[] = dowellJarratt(
       (share: number): number => centreX(family(slide, [])(share)) - over.x,
       1e-4,
@@ -82,11 +84,11 @@ describe("prepareHumanBalancePoise", async () => {
   test("reaches a straight family's point in one chord, solving three postures", () => {
     const log: number[] = [];
     const over: IAutoMovieVector3 = { ...place(standing).centre, x: place(standing).centre.x + 0.02 };
-    const poised = prepareHumanBalancePoise(context, {
+    const poised: NonNullable<ReturnType<typeof prepareHumanBalancePoise>["value"]> = requireMotionValue(prepareHumanBalancePoise(context, {
       posture: family((share: number): number => (share - 0.5) * 0.2, log),
       over,
       axis,
-    });
+    }));
     assert.equal(log.length, 3);
     assert.equal(poised.share, log[2]);
     assert.ok(Math.abs(centreX(poised.posture) - over.x) <= 1e-4);
@@ -97,23 +99,35 @@ describe("prepareHumanBalancePoise", async () => {
     const posture = family((share: number): number => share * 0.2, log);
     const over: IAutoMovieVector3 = place(posture(0)).centre;
     log.length = 0;
-    const poised = prepareHumanBalancePoise(context, { posture, over, axis });
+    const poised: NonNullable<ReturnType<typeof prepareHumanBalancePoise>["value"]> = requireMotionValue(prepareHumanBalancePoise(context, { posture, over, axis }));
     assert.deepEqual(log, [0]);
     assert.equal(poised.share, 0);
   });
 
   test("refuses a point the family never reaches, naming the posture", () => {
-    assert.throws(
-      () =>
-        prepareHumanBalancePoise(context, {
+    const refused: ReturnType<typeof prepareHumanBalancePoise> = prepareHumanBalancePoise(context, {
           posture: family((share: number): number => (share - 0.5) * 0.2, []),
           over: { ...place(standing).centre, x: place(standing).centre.x + 2 },
           axis,
-        }),
-      (error: unknown) =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "base" &&
-        error.axis === "posture",
-    );
+        });
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(refused);
+    assert.equal(refused.value, null);
+    assert.deepEqual([finding.kind, finding.axis], ["base", "posture"]);
+    assert.equal(finding.source?.domain, "constraint");
+    assert.equal(finding.source?.kind, "range");
+    assert.equal(finding.source?.path, "$input");
+  });
+
+  test("refuses a centre that jumps over the point without settling", () => {
+    const over: IAutoMovieVector3 = place(standing).centre;
+    const refused: ReturnType<typeof prepareHumanBalancePoise> = prepareHumanBalancePoise(context, {
+        posture: family((share: number): number => share < 0.5 ? -0.12 : 0.08, []),
+        over,
+        axis,
+      });
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(refused);
+    assert.equal(refused.value, null);
+    assert.deepEqual([finding.kind, finding.axis], ["base", "posture"]);
+    assert.ok(typeof finding.value === "number" && Math.abs(finding.value) > HUMAN_BALANCE_POISE_TOLERANCE);
   });
 });

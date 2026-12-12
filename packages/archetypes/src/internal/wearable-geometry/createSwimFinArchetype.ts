@@ -3,23 +3,27 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSwimFin } from "../../props/AutoMovieArchetypeSwimFin";
 import { SWIM_FIN_BANDS } from "./SWIM_FIN_BANDS";
 import { SWIM_FIN_UNITS } from "./SWIM_FIN_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build one rubber full-foot swimming fin. */
 export function createSwimFinArchetype(
   params: AutoMovieArchetypeSwimFin.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSwimFin.Affordance,
   AutoMovieArchetypeSwimFin.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSwimFin.Dimension> =
-    new AutoMovieArchetypeDrawSession("swimFin", SWIM_FIN_UNITS, seed, params);
+    new AutoMovieArchetypeDrawSession("swimFin", SWIM_FIN_UNITS, seed, params, errors);
   const d: Record<AutoMovieArchetypeSwimFin.Dimension, number> =
     draw.dimensions(SWIM_FIN_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSwimFin.Affordance,
     AutoMovieArchetypeSwimFin.Dimension
@@ -65,5 +69,5 @@ export function createSwimFinArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

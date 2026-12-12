@@ -1,8 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanBranchEvent,
   IAutoMovieHumanBranchSplit,
   IAutoMovieHumanSurfaceContext,
-  IAutoMovieHumanWebResult,
   IAutoMovieLoftChain,
 } from "@automovie/interface";
 
@@ -37,7 +38,8 @@ export function humanBodySurfaceContact(
   context: IAutoMovieHumanSurfaceContext,
   event: IAutoMovieHumanBranchEvent,
   emitted: AutoMovieHumanBodySurfaceContact.IEmitted,
-): void {
+  parentPhases?: number[],
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
   const parent: IAutoMovieLoftChain = humanBodySurfaceReadChain(
     context,
     event.parent,
@@ -47,20 +49,29 @@ export function humanBodySurfaceContact(
   const childEnd: "bottom" | "top" =
     event.direction === "down" ? "top" : "bottom";
 
-  const phases: number[] = humanBodySurfacePhasesOwnPhases(context, parent);
-  const ring: number[] = humanBodySurfaceReadRingVertices(
+  const chosen: ReturnType<typeof humanBodySurfacePhasesOwnPhases> =
+    parentPhases === undefined
+      ? humanBodySurfacePhasesOwnPhases(context, parent)
+      : { success: true, value: parentPhases };
+  if (!chosen.success) return chosen;
+  const phases: number[] = chosen.value;
+  const start: number = context.mesh.positions.length;
+  const coordinates: number = context.coordinates.length;
+  const sampled: ReturnType<typeof humanBodySurfaceReadRingVertices> = humanBodySurfaceReadRingVertices(
     context,
     parent,
     humanBodySurfaceReadEndHeight(parent, parentEnd),
     phases,
   );
-  context.boundaries.set(parent.name + ":" + parentEnd, {
-    kind: "own",
-    ring,
-  });
+  const warnings: IAutoMovieGeometryError[] = [...(chosen.warnings ?? []), ...(sampled.warnings ?? [])];
+  if (!sampled.success) return { ...sampled, warnings };
+  const ring: number[] = sampled.value;
+  function publishParent(): void {
+    context.boundaries.set(parent.name + ":" + parentEnd, { kind: "own", ring });
+  }
 
   const children: IHumanBodySurfaceContactChild[] = event.splits.map(
-    (split: IAutoMovieHumanBranchSplit) => ({
+    (split: IAutoMovieHumanBranchSplit): IHumanBodySurfaceContactChild => ({
       name: split.child,
       arcs: split.arcs.map((arc: [number, number]): number[] =>
         humanBodySurfacePhasesArcVertices(ring, phases, arc),
@@ -71,7 +82,7 @@ export function humanBodySurfaceContact(
   // Children that start apart from the ring meet it through the webs' own
   // surface, each from its own section.
   if (event.web === true) {
-    const built: IAutoMovieHumanWebResult = humanBodyWebBuild({
+    const built: ReturnType<typeof humanBodyWebBuild> = humanBodyWebBuild({
       mesh: context.mesh,
       coordinates: context.coordinates,
       chain: (name: string): IAutoMovieLoftChain =>
@@ -84,29 +95,39 @@ export function humanBodySurfaceContact(
       ),
       shares: children,
     });
+    if (built.warnings !== undefined) warnings.push(...built.warnings);
+    if (!built.success) {
+      // Only the prospective parent ring has been appended. The web emits
+      // its own vertices after every dependent section has succeeded.
+      context.mesh.positions.length = start;
+      context.coordinates.length = coordinates;
+      return { ...built, warnings };
+    }
+    publishParent();
     for (const c of children)
       context.boundaries.set(c.name + ":" + childEnd, {
         kind: "inherited",
-        ring: built.rings.get(c.name)!,
+        ring: built.value.rings.get(c.name)!,
       });
-    emitted.webs.push(...built.construction);
-    return;
+    emitted.webs.push(...built.value.construction);
+    return { success: true, value: null, warnings };
   }
+  publishParent();
   function whole(arcs: number[][]): boolean {
     return arcs.length === 1 && arcs[0]!.length === ring.length;
   }
   function span(arcs: number[][], k: number): [number, number] {
     return [arcs[k]![arcs[k]!.length - 1]!, arcs[(k + 1) % arcs.length]![0]!];
   }
-  const spans: Set<string> = new Set(
-    children.flatMap((c): string[] =>
-      whole(c.arcs)
-        ? []
-        : c.arcs.map((_: number[], k: number): string =>
-            span(c.arcs, k).join(":"),
-          ),
-    ),
-  );
+  const spans: Map<string, [number, number]> = new Map();
+  for (const child of children) {
+    if (whole(child.arcs)) continue;
+    for (const k of child.arcs.keys()) {
+      const edge: [number, number] = span(child.arcs, k);
+      spans.set(edge.join(":"), edge);
+      for (const vertex of edge) emitted.pinned.add(vertex);
+    }
+  }
   const spacing: number =
     ring.reduce((sum: number, v: number, i: number): number => {
       const a: [number, number, number] = humanLoftMeshPosition(
@@ -120,10 +141,11 @@ export function humanBodySurfaceContact(
       return sum + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     }, 0) / ring.length;
   const bridges: Map<string, number[]> = new Map();
-  function bridge(from: number, to: number): number[] {
-    if (!spans.has(`${to}:${from}`)) return [];
-    const made: number[] | undefined = bridges.get(`${to}:${from}`);
-    if (made !== undefined) return [...made].reverse();
+  // Both orientations share a single row of vertices. Walk the spans in
+  // child order so their first orientation still owns the mesh numbering.
+  for (const [name, [from, to]] of spans) {
+    const reverse: string = `${to}:${from}`;
+    if (!spans.delete(reverse)) continue;
     const a: [number, number, number] = humanLoftMeshPosition(
       context.mesh,
       from,
@@ -148,8 +170,8 @@ export function humanBodySurfaceContact(
       context.coordinates.push(Infinity, Infinity, Infinity);
     });
     const vertices: number[] = humanLoftMeshVertices(context.mesh, points);
-    bridges.set(`${from}:${to}`, vertices);
-    return vertices;
+    bridges.set(name, vertices);
+    bridges.set(reverse, [...vertices].reverse());
   }
   for (const c of children)
     context.boundaries.set(c.name + ":" + childEnd, {
@@ -158,16 +180,9 @@ export function humanBodySurfaceContact(
         ? c.arcs[0]!
         : c.arcs.flatMap((arc: number[], k: number): number[] => [
             ...arc,
-            ...bridge(...span(c.arcs, k)),
+            ...(bridges.get(span(c.arcs, k).join(":")) ?? []),
           ]),
     });
 
-  // A pinch of a span left as a slit lies on the parent and on both
-  // children at once, where the skin turns: its normal is its faces' own,
-  // not the parent's surface it would otherwise take.
-  for (const c of children)
-    if (!whole(c.arcs))
-      c.arcs.forEach((_: number[], k: number): void => {
-        for (const v of span(c.arcs, k)) emitted.pinned.add(v);
-      });
+  return { success: true, value: null, warnings };
 }

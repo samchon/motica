@@ -1,7 +1,9 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
   IAutoMovieLoftSurfaceJet,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { bearing } from "../engineLoftRelief/bearing";
@@ -16,21 +18,31 @@ export function phase(
   s: number,
   t: number,
   collapsed: boolean = false,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  if (reliefs.length === 0) return { success: true, value: null };
+  const p: AutoMovieVector3Tuple = [...value.p];
+  const dt: AutoMovieVector3Tuple = [...value.t];
   for (const relief of reliefs) {
     const h: [number, number, number] = height(relief, s, t);
-    admitPole(h, collapsed);
+    const pole: ReturnType<typeof admitPole> = admitPole(h, collapsed);
+    if (!pole.success) return pole;
     // A direction field turns with the phase by its own net's phase derivative (`bearing`).
-    const [e, e1]: AutoMovieVector3Tuple[] =
-      relief.bearing === undefined
-        ? direction(relief, t)
-        : (([p, , q]: AutoMovieVector3Tuple[]): AutoMovieVector3Tuple[] => [
-            p!,
-            q!,
-          ])(bearing(relief, s, t));
+    let e: AutoMovieVector3Tuple;
+    let e1: AutoMovieVector3Tuple;
+    if (relief.bearing === undefined) [e, e1] = direction(relief, t);
+    else {
+      const field: ReturnType<typeof bearing> = bearing(relief, s, t);
+      if (!field.success) return field;
+      ({ direction: e, phase: e1 } = field.value);
+    }
     for (let k: number = 0; k < 3; k++) {
-      value.p[k]! += h[0] * e[k]!;
-      value.t[k]! += h[2] * e[k]! + h[0] * e1[k]!;
+      p[k]! += h[0] * e[k]!;
+      dt[k]! += h[2] * e[k]! + h[0] * e1[k]!;
     }
   }
+  for (let k: number = 0; k < 3; k++) {
+    value.p[k] = p[k]!;
+    value.t[k] = dt[k]!;
+  }
+  return { success: true, value: null };
 }

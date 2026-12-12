@@ -35,6 +35,10 @@ export namespace IAutoMovieSimulateWearableSoftBody {
     /**
      * Nonnegative safe integer absolute target step, at most
      * domain.solver.maxSteps; zero still requires the initial motion snapshot.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     step: number;
 
@@ -48,12 +52,20 @@ export namespace IAutoMovieSimulateWearableSoftBody {
     /**
      * Nonnegative safe integer slot chosen by the host, strictly below
      * maxSubjects; not an index into frames or actor arrays.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     subjectIndex: number;
 
     /**
      * Nonnegative safe integer live-subject ceiling; zero admits no subject.
      * This call checks its slot only and reserves no global resource.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxSubjects: number;
 

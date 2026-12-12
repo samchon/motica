@@ -4,7 +4,8 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypePalette } from "../../props/AutoMovieArchetypePalette";
+import type { AutoMovieArchetypePalette } from "../../props/AutoMovieArchetypePalette";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 import { PALETTE_SIZES } from "./PALETTE_SIZES";
 
 /**
@@ -14,11 +15,13 @@ import { PALETTE_SIZES } from "./PALETTE_SIZES";
  */
 export function createPaletteArchetype(
   params: AutoMovieArchetypePalette.IParams,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePalette.Affordance,
   AutoMovieArchetypePalette.Dimension
 > {
   const kind: AutoMovieArchetypePalette.Kind = params.kind;
+  if (!Object.hasOwn(PALETTE_SIZES, kind))
+    return refuseArchetypeVariant("palette", "kind", kind, PALETTE_SIZES);
   const size: AutoMovieArchetypePalette.ISize = PALETTE_SIZES[kind];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePalette.Dimension> =
     new AutoMovieArchetypeDrawSession(
@@ -76,5 +79,5 @@ export function createPaletteArchetype(
     width: span,
     depth: size.depth,
   });
-  return builder.build(size.mass);
+  return { success: true, value: builder.build(size.mass) };
 }

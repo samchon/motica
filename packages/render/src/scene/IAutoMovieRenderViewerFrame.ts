@@ -8,7 +8,11 @@ export interface IAutoMovieRenderViewerFrame {
   /** Absolute clip time, in seconds. */
   seconds: number;
 
-  /** Non-negative time since the previous player update, in seconds. */
+  /**
+   * Non-negative time since the previous player update, in seconds.
+   *
+   * @minimum 0
+   */
   deltaSeconds: number;
 
   /** Pose applied to the model after clamping and secondary motion. */

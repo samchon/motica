@@ -1,7 +1,9 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -22,14 +24,14 @@ import { HOUSEHOLD_END_CUT } from "../household-placement/HOUSEHOLD_END_CUT";
  */
 export function prepareHumanMedicineAction(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHousehold.ITakeMedicine>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     cup, side, mouth, atLips, tipped, lowered, raiseSeconds, tipSeconds,
     dwellSeconds, lowerSeconds,
   }: AutoMovieMotionHumanHousehold.ITakeMedicine = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "raise" | "atLips" | "tipped" | "lower" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "raise", length: raiseSeconds, fixed: true, event: false },
       { name: "atLips", length: tipSeconds, fixed: true },
@@ -37,7 +39,11 @@ export function prepareHumanMedicineAction(
       { name: "lower", length: lowerSeconds, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "raise" | "atLips" | "tipped" | "lower" | "end"
+  > = timing.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -56,5 +62,5 @@ export function prepareHumanMedicineAction(
     ],
     decisive: "tipped",
     interrupts: HOUSEHOLD_END_CUT,
-  });
+  }), timing);
 }

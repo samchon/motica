@@ -13,7 +13,7 @@ export function matchesShadowTextureProfile(
   return (
     actual.width === planned.width &&
     actual.height === planned.height &&
-    (actual.faces ?? 1) === planned.faces &&
+    actual.faces === planned.faces &&
     actual.samples === planned.samples &&
     actual.mipmapped === planned.mipmapped &&
     actual.depthBytesPerTexel === planned.depthBytesPerTexel &&

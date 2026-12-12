@@ -1,5 +1,6 @@
 import type {
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEntryState,
 } from "@automovie/interface";
 
@@ -19,4 +20,7 @@ export interface ITrajectoryArmGoalContext {
    * The entry: the displayed pose the action is entered with.
    */
   entry: Pick<IAutoMovieMotionHumanEntryState, "pose">;
+
+  /** The authored action's recipient for trajectory findings. */
+  notice?: IAutoMovieMotionHumanActionContext["notice"];
 }

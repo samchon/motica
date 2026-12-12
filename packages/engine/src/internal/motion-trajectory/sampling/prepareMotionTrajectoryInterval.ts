@@ -15,6 +15,7 @@ export function prepareMotionTrajectoryInterval(
   t1: number,
   steps: readonly IMotionTrajectoryDenseStep[],
 ): (t: number) => IMotionTrajectoryIntervalResult | undefined {
+  if (steps.length === 0) return () => undefined;
   // A segment per step: the last key is only its end.
   const locate: (t: number) => number =
     AutoMovieEngineKeyframeSearch.prepareSegment(

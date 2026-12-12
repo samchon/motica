@@ -1,9 +1,10 @@
 import { AutoMovieEngineMotionSampling } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanArmAngles,
-  IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanArmAnglesAngles } from "../../arm-placement/prepareHumanArmAnglesAngles";
@@ -15,7 +16,7 @@ import type { IBraceArms } from "./prepare-brace-arms/IBraceArms";
 /** Prepare the arms rising from entry to the set goals and holding there. */
 export function prepareBraceArms(
   scope: IBraceArms,
-): ReturnType<typeof gestureHandsPrepareWritten> {
+): IAutoMovieResult<ReturnType<typeof gestureHandsPrepareWritten>, IAutoMovieMotionError, null> {
   const { context, body, end, set, bodyAt, requests }: IBraceArms = scope;
   const entryArms: Record<
     AutoMovieHumanSide,
@@ -31,7 +32,7 @@ export function prepareBraceArms(
   function envelope(t: number): number {
     return share(t / set);
   }
-  const arms: readonly IAutoMovieMotionHumanArmTrajectory.Played[] =
+  const planned: ReturnType<typeof gestureHandsPlanned> =
     gestureHandsPlanned(
       body,
       { start: 0, ready: set, relax: end, end },
@@ -50,5 +51,7 @@ export function prepareBraceArms(
       envelope,
     );
 
-  return gestureHandsPrepareWritten(["left", "right"], arms);
+  return planned.success
+    ? { ...planned, value: gestureHandsPrepareWritten(["left", "right"], planned.value) }
+    : planned;
 }

@@ -4,13 +4,18 @@ import type {
   IAutoMovieMotionHumanHandover,
   IAutoMovieMotionHumanMeeting,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanCustody } from "../../authoring/AutoMovieMotionHumanCustody";
 import { AutoMovieMotionHumanDominance } from "../../authoring/AutoMovieMotionHumanDominance";
 import type { AutoMovieMotionHumanExchange } from "../../handling/AutoMovieMotionHumanExchange";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { HANDOVER_INTERRUPTS } from "./HANDOVER_INTERRUPTS";
 import { RETAINED_OFFER_CUTS } from "./RETAINED_OFFER_CUTS";
 import { prepareOfferMeeting } from "./prepareOfferMeeting";
@@ -23,7 +28,7 @@ import { prepareOfferPhases } from "./prepareOfferPhases";
  */
 export function prepareHandover(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExchange.IHandOverParams>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const { prop, to, handle }: AutoMovieMotionHumanExchange.IHandOverParams = context.params;
   const outcome: IAutoMovieMotionHumanHandover.Outcome =
     context.params.outcome ?? "transfer";
@@ -31,7 +36,10 @@ export function prepareHandover(
     context,
     context.params.hand,
   );
-  const meeting: IAutoMovieMotionHumanMeeting.IShared = prepareOfferMeeting(
+  const receiver: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, to);
+  if (!receiver.success) return receiver;
+  const result: ReturnType<typeof prepareOfferMeeting> = prepareOfferMeeting(
     context,
     prop,
     handle,
@@ -40,20 +48,24 @@ export function prepareHandover(
       name: "receiver",
       subject: to,
       side: AutoMovieMotionHumanDominance.hand(
-        context.performer(to),
+        receiver.value,
         context.params.receiverHand,
       ),
     },
   );
+  if (!result.success) return result;
+  const meeting: IAutoMovieMotionHumanMeeting.IShared = result.value;
   const transfers: boolean = outcome === "transfer";
-  const phases = prepareOfferPhases(
+  const clock: ReturnType<typeof prepareOfferPhases> = prepareOfferPhases(
     context,
     meeting,
     outcome,
     { contact: "offered", release: "offerEnd" },
     transfers,
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return withContactWarnings(clock, result);
+  const phases: typeof clock.value = clock.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "handOver",
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
@@ -72,4 +84,5 @@ export function prepareHandover(
     decisive: "offered",
     interrupts: transfers ? HANDOVER_INTERRUPTS : RETAINED_OFFER_CUTS,
   });
+  return withContactWarnings(prepared, result, clock);
 }

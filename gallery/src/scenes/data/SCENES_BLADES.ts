@@ -163,7 +163,7 @@ export const SCENES_BLADES: readonly IScene[] = [
     "range-counter",
     [
       person("eve", "m2", 0, 0.12, 0, [
-        act("drawFirearm", { prop: "gun" }),
+        act("draw", { prop: "gun" }),
         act("present", { gun: "gun", carriage: "lowReady", target: DOWNRANGE }),
         act("present", { gun: "gun", target: DOWNRANGE }),
         act("fire", { gun: "gun", target: DOWNRANGE }),
@@ -178,7 +178,7 @@ export const SCENES_BLADES: readonly IScene[] = [
         act("present", { gun: "gun", target: DOWNRANGE }),
         act("fire", { gun: "gun", target: DOWNRANGE }),
         act("fire", { gun: "gun", target: DOWNRANGE }),
-        act("holsterFirearm", {
+        act("holster", {
           prop: "gun",
           to: { x: -0.18, y: SceneBuild.COUNTER_TOP, z: 0.42 },
         }),
@@ -210,13 +210,13 @@ export const SCENES_BLADES: readonly IScene[] = [
     "reload-drill",
     [
       person("fil", "m2", 0, 0.12, 0, [
-        act("drawFirearm", { prop: "gun" }),
+        act("draw", { prop: "gun" }),
         act("touch", {
           target: { kind: "prop", subject: "gun", point: "magazine" },
           kind: "press",
           hand: "left",
         }),
-        act("holsterFirearm", {
+        act("holster", {
           prop: "gun",
           to: { x: -0.18, y: SceneBuild.COUNTER_TOP, z: 0.42 },
         }),

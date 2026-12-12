@@ -8,7 +8,7 @@ import type {
   IAutoMovieDesignSubject,
   IAutoMovieDesignVariant,
   IAutoMovieValidateDesignLineage,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -22,7 +22,7 @@ import { validateDesignLineageDerived } from "./validateDesignLineageDerived";
 
 export function validateDesignLineage(
   props: IAutoMovieValidateDesignLineage.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const lineage: IAutoMovieDesignLineage = props.lineage;
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

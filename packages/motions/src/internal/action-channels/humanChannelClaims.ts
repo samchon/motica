@@ -12,6 +12,7 @@ export function humanChannelClaims(
   claim: AutoMovieMotionHumanChannelClaim,
 ): boolean {
   if (claims.includes(claim)) return true;
+  if (claim === "trunkTurn") return claims.includes("trunk");
   const side: RegExpMatchArray | null = claim.match(
     /^(left|right)(Thumb|Index|Middle|Ring|Little)$/,
   );

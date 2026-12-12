@@ -2,15 +2,16 @@ import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { syntheticHumanPlan } from "../test/motions/synthetic/syntheticHumanPlan";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanMeetingMesh } from "./prepareHumanMeetingMesh";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
-describe("prepareHumanMeetingMesh", async () => {
+describe("prepareHumanMeetingMesh", async (): Promise<void> => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context = motionActionContext(body, {}, {
     subject: "alice",
@@ -66,8 +67,28 @@ describe("prepareHumanMeetingMesh", async () => {
     };
   }
 
-  test("adapts a group meeting mesh across distinct performers and places roles in the meeting frame", () => {
-    const meshed = prepareHumanMeetingMesh(context, {
+  test("returns the missing cast member before fitting the group", (): void => {
+    const result: ReturnType<typeof prepareHumanMeetingMesh> = prepareHumanMeetingMesh(context, {
+      type: "group",
+      roles: ["lead", "follow", "third"],
+      meeting: groupMeeting({ x: 2, y: 0, z: 3 }, [
+        { name: "lead", subject: "alice" },
+        { name: "follow", subject: "bob" },
+        { name: "third", subject: "absent" },
+      ]),
+      pose: { lead: key, follow: followKey, third: key },
+      contacts: [],
+    });
+    const missing: IAutoMovieMotionError = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.deepEqual([missing.kind, missing.axis, missing.value], ["participant", "performer", "absent"]);
+    assert.equal(missing.location?.filmTime, context.offset);
+    assert.equal(missing.location?.subject, "absent");
+    assert.deepEqual(missing.feasible, { kind: "alternatives", values: ["bob", "carol"] });
+  });
+
+  test("adapts a group meeting mesh across distinct performers and places roles in the meeting frame", (): void => {
+    const meshed = requireMotionValue(prepareHumanMeetingMesh(context, {
       type: "group",
       roles: ["lead", "follow", "third"],
       meeting: groupMeeting(
@@ -85,7 +106,7 @@ describe("prepareHumanMeetingMesh", async () => {
           b: { role: "follow", bone: "leftHand" },
         },
       ],
-    });
+    }));
 
     assert.ok("lead" in meshed.roles && "follow" in meshed.roles && "third" in meshed.roles);
     assert.ok(
@@ -97,10 +118,9 @@ describe("prepareHumanMeetingMesh", async () => {
     );
   });
 
-  test("refuses duplicate role names, duplicate group subjects, and self-contacts", () => {
-    assert.throws(
-      () =>
-        prepareHumanMeetingMesh(context, {
+  test("refuses duplicate role names, duplicate group subjects, and self-contacts", (): void => {
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(prepareHumanMeetingMesh(context, {
           type: "group",
           roles: ["lead", "lead", "third"],
           meeting: groupMeeting(
@@ -112,13 +132,11 @@ describe("prepareHumanMeetingMesh", async () => {
           ),
           pose: { lead: key, third: key },
           contacts: [],
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "roles",
-    );
-    assert.throws(
-      () =>
-        prepareHumanMeetingMesh(context, {
+        }));
+      assert.ok(finding.axis === "roles");
+    }
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(prepareHumanMeetingMesh(context, {
           type: "group",
           roles: ["lead", "follow", "third"],
           meeting: groupMeeting(
@@ -131,13 +149,11 @@ describe("prepareHumanMeetingMesh", async () => {
           ),
           pose: { lead: key, follow: followKey, third: key },
           contacts: [],
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "roles[1]",
-    );
-    assert.throws(
-      () =>
-        prepareHumanMeetingMesh(context, {
+        }));
+      assert.ok(finding.axis === "roles[1]");
+    }
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(prepareHumanMeetingMesh(context, {
           type: "group",
           roles: ["lead", "follow", "third"],
           meeting: groupMeeting(
@@ -155,9 +171,8 @@ describe("prepareHumanMeetingMesh", async () => {
               b: { role: "lead", bone: "rightHand" },
             },
           ],
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "contacts[0]",
-    );
+        }));
+      assert.ok(finding.axis === "contacts[0]");
+    }
   });
 });

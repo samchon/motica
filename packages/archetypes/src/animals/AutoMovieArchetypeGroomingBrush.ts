@@ -24,13 +24,13 @@ export namespace AutoMovieArchetypeGroomingBrush {
    * @param params Any dimension the author fixes, and the model's id.
    * @param seed The seed that draws each free dimension inside its band;
    *   absent, each takes its band's middle.
-   * @returns The brush.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeGroomingBrush.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGroomingBrush.Affordance,
     AutoMovieArchetypeGroomingBrush.Dimension
   > {

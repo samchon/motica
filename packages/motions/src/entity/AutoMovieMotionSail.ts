@@ -1,11 +1,5 @@
-import {
-  AutoMovieEngineMotionSail,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type {
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieVector3,
-} from "@automovie/interface";
+import type { AutoMovieEngineMotionSail } from "@automovie/engine";
+import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { plane as planeImplementation } from "../internal/nonhuman-propulsion/sail-motion/plane";
 import { prepareWake as prepareWakeImplementation } from "../internal/nonhuman-propulsion/sail-motion/prepareWake";
@@ -26,9 +20,7 @@ export namespace AutoMovieMotionSail {
    */
   export function steady(
     props: AutoMovieEngineMotionSail.ISail,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.ISteady>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+  ): ReturnType<typeof AutoMovieEngineMotionSail.steady> {
     return steadyImplementation(props);
   }
 
@@ -46,9 +38,7 @@ export namespace AutoMovieMotionSail {
    */
   export function turn(
     props: AutoMovieEngineMotionSail.ITurn,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.ITurnPlan>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+  ): ReturnType<typeof AutoMovieEngineMotionSail.turn> {
     return turnImplementation(props);
   }
 
@@ -67,9 +57,7 @@ export namespace AutoMovieMotionSail {
    */
   export function plane(
     props: AutoMovieEngineMotionSail.IPlane,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.IPlaning>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+  ): ReturnType<typeof AutoMovieEngineMotionSail.plane> {
     return planeImplementation(props);
   }
 

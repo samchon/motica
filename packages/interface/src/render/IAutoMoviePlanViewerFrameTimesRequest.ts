@@ -5,10 +5,18 @@
  * rounds step samples to encoded frames. A range may contain no encoded frame.
  */
 export interface IAutoMoviePlanViewerFrameTimesRequest {
-  /** Frames per second of the film's encoded grid, positive. */
+  /**
+   * Frames per second of the film's encoded grid, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   fps: number;
 
-  /** Film running time in seconds, positive. */
+  /**
+   * Film running time in seconds, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   durationSeconds: number;
 
   /** Explicit film seconds, kept as given. */
@@ -20,7 +28,11 @@ export interface IAutoMoviePlanViewerFrameTimesRequest {
   /** End of the range in film seconds, inclusive for encoded frames. */
   to?: number;
 
-  /** Range interval as a positive whole number of frames. */
+  /**
+   * Range interval as a positive whole number of frames.
+   *
+   * @multipleOf 1
+   */
   every?: number;
 
   /** Range interval in seconds, rounded to the nearest frame per sample. */

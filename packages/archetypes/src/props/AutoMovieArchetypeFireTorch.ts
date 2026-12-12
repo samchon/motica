@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypeFireTorch {
    *   diameter or mass within their bands. The ID defaults to `light`.
    * @param seed Numeric seed for omitted values. Omit it for 0.508 metres tall,
    *   with a 0.035 metre shaft and 0.065 metre head diameter.
-   * @returns The shaft and head with their local `grip` and `light` contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeFireTorch.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeFireTorch.Affordance,
     AutoMovieArchetypeFireTorch.Dimension
   > {

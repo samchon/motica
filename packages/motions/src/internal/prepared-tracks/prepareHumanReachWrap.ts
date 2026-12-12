@@ -7,6 +7,7 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanDefault,
@@ -15,11 +16,13 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanReach,
+  IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
+  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import {
   prepareAssembleHumanPosture,
@@ -46,6 +49,14 @@ import { prepareFitHumanLimbKey } from "./prepareFitHumanLimbKey";
 import { prepareHumanCurve } from "./prepareHumanCurve";
 import { prepareHumanJointTrack } from "./prepareHumanJointTrack";
 import { radiansHumanCurve } from "./radiansHumanCurve";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+
+interface IWrapKey {
+  point: IAutoMovieVector3;
+  rotation: IAutoMovieQuaternion;
+  swivel: number;
+  twist: number;
+}
 
 /**
  * Prepare a rear embrace on a fixed partner's displayed chest. Use the neutral
@@ -58,7 +69,7 @@ export function prepareHumanReachWrap<Instant extends string>(
   props: IAutoMovieMotionHumanReach.IWrap<Instant>,
   maximum: number,
   margin: IAutoMovieMotionHumanDefault.IUse,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { body, entry } = context;
   const { phases, sides, partner } = props;
   const duration: number = phases.end;
@@ -66,22 +77,22 @@ export function prepareHumanReachWrap<Instant extends string>(
   const release: number =
     props.end === undefined ? duration : phases.time(props.end);
   if (contact <= 0 || release <= contact || duration < release)
-    throw unsupported("time", { contact, release, duration },
+    return unsupported("time", { contact, release, duration },
       "the embrace needs time to approach and a positive contact window",
       "put the contact after the start and the release after contact within the action");
   if (sides.length !== 1)
-    throw unsupported("sides", sides,
+    return unsupported("sides", sides,
       "a two-arm wrap needs a shared fit for the hands and forearms",
       "name one wrapping arm");
   const side: AutoMovieHumanSide = sides[0]!;
   if ((props.hands ?? "rest") !== "rest")
-    throw unsupported("hands", props.hands, "a clasp needs a shared two-hand closing trajectory",
+    return unsupported("hands", props.hands, "a clasp needs a shared two-hand closing trajectory",
       "choose resting palms");
   if ((props.height ?? "chest") !== "chest")
-    throw unsupported("height", props.height, "this wrap takes its palm contacts from the chest",
+    return unsupported("height", props.height, "this wrap takes its palm contacts from the chest",
       "use chest height");
   if (props.from === "front")
-    throw unsupported("from", props.from, "the prepared flank route is for an embrace from behind",
+    return unsupported("from", props.from, "the prepared flank route is for an embrace from behind",
       "stage the actor behind the partner");
   const gap: IAutoMovieMotionHumanDefault.INumbered | undefined =
     props.clearance === undefined
@@ -91,24 +102,27 @@ export function prepareHumanReachWrap<Instant extends string>(
       : undefined;
   const clearance: number = props.clearance ?? gap!.value;
   if (clearance < 0)
-    throw unsupported("clearance", clearance, "the extra gap is a nonnegative distance",
+    return unsupported("clearance", clearance, "the extra gap is a nonnegative distance",
       "give the gap in metres at or above zero");
   if (clearance >= maximum)
-    throw unreachable(partner, clearance, "the requested gap uses the arm's entire reach", maximum);
+    return unreachable(partner, clearance, "the requested gap uses the arm's entire reach", maximum);
   const heldProp: string | undefined = entry.holds[side];
   if (heldProp !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
+      performer: context.subject,
       kind: "affordance",
       axis: "sides",
       value: heldProp,
       reason: `${context.subject}'s ${side} hand holds ${heldProp}`,
       fix: "free that hand before wrapping the arm",
-    });
+    }, context.offset);
 
-  const other: IAutoMovieMotionHumanPerformerReader = readPartner(
+  const resolved: ReturnType<typeof readPartner> = readPartner(
     context,
     partner,
   );
+  if (!resolved.success) return resolved;
+  const other: IAutoMovieMotionHumanPerformerReader = resolved.value;
   const segments: readonly AutoMovieHumanoidBone[] = humanAuditModelSegments(
     other.body,
   );
@@ -145,13 +159,14 @@ export function prepareHumanReachWrap<Instant extends string>(
         (AutoMovieEngineFilmTolerance.REFINEMENT_ANGLE * Math.PI) / 180;
     });
     if (moving)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
+        performer: context.subject,
         kind: "participant",
         axis: "partner",
         value: partner,
         reason: `the displayed partner moves at ${time} s of a fixed embrace`,
         fix: "stage a still partner through the approach, hold and withdrawal",
-      });
+      }, context.offset + time);
   }
   const chestBone = bones[AutoMovieEngineBoneIndex[chest]]!;
   const front = AutoMovieEngineQuaternion.rotateVector(
@@ -165,7 +180,7 @@ export function prepareHumanReachWrap<Instant extends string>(
   if (AutoMovieEngineVector3.dot(
     AutoMovieEngineVector3.subtract(entry.posture.root, chestBone.worldPosition), front,
   ) >= 0)
-    throw unsupported("from", props.from, "the entry is on the partner's front side",
+    return unsupported("from", props.from, "the entry is on the partner's front side",
       "stage the actor behind the partner");
   const ownBones: IAutoMovieResolvedBones = body.poseResolution.prepareBones(pair).map(
     entry.pose,
@@ -208,7 +223,7 @@ export function prepareHumanReachWrap<Instant extends string>(
   for (const target of [flank, wrist.point]) {
     const distance: number = AutoMovieEngineVector3.distance(shoulder, target);
     if (distance > maximum)
-      throw unreachable(partner, distance, `the ${side} wrist exceeds its reach margin`, maximum);
+      return unreachable(partner, distance, `the ${side} wrist exceeds its reach margin`, maximum);
   }
   const start: IHumanLimbKey["goal"] = {
     point: hand.worldPosition,
@@ -231,16 +246,16 @@ export function prepareHumanReachWrap<Instant extends string>(
     ...keep,
     clearance,
   };
-  const fit = prepareFitHumanLimbKey({
+  const fit: ReturnType<typeof prepareFitHumanLimbKey> = prepareFitHumanLimbKey({
     body,
     limb,
     command: "AutoMovieMotionHumanReach.wrap",
     ...(context.work === undefined ? {} : { work: context.work }),
-  });
+  }, [{}, { retainFittedWrist: true }]);
   // Fit each distinct stationary pose once. The hold and withdrawal reuse
   // those exact wrist positions and swivel branches in reverse clock order.
-  function stop(time: number, goal: IHumanLimbKey["goal"], index: number) {
-    const seed = fit(
+  function stop(time: number, goal: IHumanLimbKey["goal"], index: number): IAutoMovieResult<IWrapKey, IAutoMovieMotionError, null> {
+    const fitted: ReturnType<typeof fit> = fit(
       {
         type: "stop",
         time,
@@ -250,26 +265,39 @@ export function prepareHumanReachWrap<Instant extends string>(
       },
       index,
     );
-    return {
+    if (!fitted.success) {
+      const finding: IAutoMovieMotionError = fitted.errors[0]!;
+      if (finding.kind !== "reach") return fitted;
+      const failure: ReturnType<typeof unreachable> = unreachable(
+        partner, finding.value, `the ${side} arm cannot follow the flank route: ${finding.reason}`, undefined, finding,
+      );
+      return { ...fitted, errors: [...failure.errors, ...fitted.errors.slice(1)] };
+    }
+    const seed: Extract<ReturnType<typeof fit>, { success: true }>["value"] = fitted.value;
+    return { ...fitted, value: {
       point: seed.wrist?.position ?? goal.point,
       rotation: seed.wrist?.rotation ?? goal.rotation,
       swivel: seed.swivel,
       twist: seed.twist ?? 0,
-    };
+    } };
   }
-  let track: IAutoMovieMotionHumanPreparedLimb;
-  try {
-    const open = stop(0, start, 0);
-    const around = stop(approach, route, 1);
-    const settled = stop(contact, held, 2);
-    const keys = [
-      { time: 0, ...open },
-      { time: approach, ...around },
-      { time: contact, ...settled },
-      { time: release, ...settled },
-      ...(retract ? [{ time: retreat, ...around }, { time: duration, ...open }] : []),
-    ];
-    track = {
+  const opened: ReturnType<typeof stop> = stop(0, start, 0);
+  if (!opened.success) return opened;
+  const rounded: ReturnType<typeof stop> = stop(approach, route, 1);
+  if (!rounded.success) return rounded;
+  const contacted: ReturnType<typeof stop> = stop(contact, held, 2);
+  if (!contacted.success) return contacted;
+  const open: IWrapKey = opened.value;
+  const around: IWrapKey = rounded.value;
+  const settled: IWrapKey = contacted.value;
+  const keys: readonly (IWrapKey & { time: number })[] = [
+    { time: 0, ...open },
+    { time: approach, ...around },
+    { time: contact, ...settled },
+    { time: release, ...settled },
+    ...(retract ? [{ time: retreat, ...around }, { time: duration, ...open }] : []),
+  ];
+  const track: IAutoMovieMotionHumanPreparedLimb = {
       type: "limb",
       limb,
       start: 0,
@@ -290,15 +318,7 @@ export function prepareHumanReachWrap<Instant extends string>(
         type: "scalar",
         keys: keys.map(({ time, twist }) => ({ type: "stop", time, value: twist })),
       })),
-    };
-  } catch (error) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal) || error.kind !== "reach") throw error;
-    throw unreachable(
-      partner,
-      error.value,
-      `the ${side} arm cannot follow the flank route: ${error.reason}`,
-    );
-  }
+  };
   const fingers = HumanHandShape(side, "flat");
   const laid = prepareLayPreparedLimb(body, track)(contact, [], entry.posture);
   const display = assemble({
@@ -314,7 +334,7 @@ export function prepareHumanReachWrap<Instant extends string>(
     point,
   );
   if (distance > AutoMovieEngineFilmTolerance.SITE)
-    throw unreachable(partner, distance, `the displayed ${side} palm misses its chest site`, AutoMovieEngineFilmTolerance.SITE);
+    return unreachable(partner, distance, `the displayed ${side} palm misses its chest site`, AutoMovieEngineFilmTolerance.SITE);
   tracks.push(track);
   for (const [bone, angles] of Object.entries(fingers))
     tracks.push(prepareHumanJointTrack({
@@ -336,10 +356,16 @@ export function prepareHumanReachWrap<Instant extends string>(
     end: release / duration,
     support: { kind: "person", type: "region", subject: partner, region },
   };
-  return prepareHumanPart({
+  const warnings: readonly IAutoMovieMotionError[] = [
+    ...(resolved.warnings ?? []),
+    ...(opened.warnings ?? []),
+    ...(rounded.warnings ?? []),
+    ...(contacted.warnings ?? []),
+  ];
+  return { success: true, ...(warnings.length === 0 ? {} : { warnings }), value: prepareHumanPart({
     tracks,
     contacts: [contactWindow],
     events: [{ name: props.time, time: contact }],
     defaults: gap === undefined ? [margin] : [gap.use, margin],
-  });
+  }) };
 }

@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import type { EquineLateralTechnique } from "./EquineLateralTechnique";
 import type { IEquineLateralWindow } from "./IEquineLateralWindow";
 import { admitEquineLateral } from "./admitEquineLateral";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Hooves = Readonly<Record<AutoMovieArchetypeQuadrupedBody.Limb, IAutoMovieVector3>>;
 
@@ -24,11 +25,13 @@ const STRAIGHT: AutoMovieArchetypeQuadruped.IRideLeg = { kind: "straight", lengt
 
 function plan(leg: AutoMovieArchetypeQuadruped.IRideLeg): AutoMovieArchetypeTrajectory.IPlan {
   // An even 3 m/s, so each second covers 3 m.
-  return planArchetypeTrajectoryLegs("horse", { start: { x: 0, z: 0, heading: 0 }, legs: [leg], cruise: 3, startSpeed: 3, endSpeed: 3 });
+  return requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", { start: { x: 0, z: 0, heading: 0 }, legs: [leg], cruise: 3, startSpeed: 3, endSpeed: 3 }));
 }
 
 function admit(leg: AutoMovieArchetypeQuadruped.IRideLeg, technique: EquineLateralTechnique): IEquineLateralWindow {
-  return admitEquineLateral("horse", 0, leg, technique, plan(leg), HOOVES, HOOVES);
+  return requireArchetypeFixture(
+    admitEquineLateral("horse", 0, leg, technique, plan(leg), HOOVES, HOOVES),
+  );
 }
 
 describe("admitEquineLateral", (): void => {
@@ -55,7 +58,10 @@ describe("admitEquineLateral", (): void => {
 
   test("refuses a figure its leg cannot hold", (): void => {
     const refused = (leg: AutoMovieArchetypeQuadruped.IRideLeg, technique: EquineLateralTechnique): void =>
-      assert.throws(() => admit(leg, technique), AutoMovieArchetypeRefusal);
+      assertArchetypeRefused(
+        admitEquineLateral("horse", 0, leg, technique, plan(leg), HOOVES, HOOVES),
+        { axis: "legs[0].equineFootwork" },
+      );
     refused({ kind: "straight", length: 12, reverse: true }, { kind: "leg-yield", toward: "left", angle: 10, blend: 1 });
     refused({ kind: "straight", length: 12, rise: 0.5 }, { kind: "leg-yield", toward: "left", angle: 10, blend: 1 });
     refused(STRAIGHT, { kind: "leg-yield", toward: "left", angle: 10, blend: 2.1 });

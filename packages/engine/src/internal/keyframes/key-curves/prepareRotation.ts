@@ -1,12 +1,12 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
 } from "@automovie/interface";
 
 import type {
   AutoMovieEngineMotionKeyCurve,
 } from "../../../motion/AutoMovieEngineMotionKeyCurve";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { prepareMotionKeyRotation } from "../key-segments/prepareMotionKeyRotation";
 import { prepareMotionKeyClock } from "../prepareMotionKeyClock";
 import { paths } from "./paths";
@@ -23,8 +23,8 @@ import { timePath } from "./timePath";
 export function prepareRotation(
   keys: readonly AutoMovieEngineMotionKeyCurve.IRotationKey[],
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionKeyCurve.IPreparedRotation>
-  | IAutoMovieEngineRefusal<"times" | "domain"> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionKeyCurve.IPreparedRotation, never>
+  | IKernelRefusal<"times" | "domain"> {
   const clock = prepareMotionKeyClock(
     keys.map(
       (key: AutoMovieEngineMotionKeyCurve.IRotationKey): number => key.time,

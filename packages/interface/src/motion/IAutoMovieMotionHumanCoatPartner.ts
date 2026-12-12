@@ -25,6 +25,8 @@ export interface IAutoMovieMotionHumanCoatPartner {
   /**
    * Positive seconds for the partner to thread both sleeves at the collar. The
    * law adds 0.28 s for settling before the jacket is released.
+   *
+   * @exclusiveMinimum 0
    */
   hold: number;
 }

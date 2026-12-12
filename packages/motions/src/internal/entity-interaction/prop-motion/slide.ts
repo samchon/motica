@@ -1,7 +1,7 @@
 import { AutoMovieEnginePhysicalProp } from "@automovie/engine";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
-import { bindEntityRootMotion } from "../../nonhuman-transport/bindEntityRootMotion";
+import { bindPropResult } from "./bindPropResult";
 
 /**
  * Stage a released prop sliding along a plane with its orientation held.
@@ -13,7 +13,8 @@ export function slide<Link extends string>(
 ): AutoMovieMotionProp.IRootResult<Link> {
   const slide: ReturnType<typeof AutoMovieEnginePhysicalProp.slide> =
     AutoMovieEnginePhysicalProp.slide(props.motion);
-  return slide.success
-    ? bindEntityRootMotion(props.entity, slide.value)
-    : slide;
+  const { entity, motion } = props;
+  return bindPropResult(entity, "slide", slide, motion.start, {
+    filmTime: motion.start, point: motion.from.position,
+  }, motion.from);
 }

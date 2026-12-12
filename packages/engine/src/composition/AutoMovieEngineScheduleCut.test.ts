@@ -1,9 +1,25 @@
 import assert from "node:assert/strict";
-import type { IAutoMovieIntent, IAutoMovieIntentTiming, IAutoMovieSchedule, IAutoMovieScheduleEntry, IAutoMovieScheduleLaws } from "@automovie/interface";
+import type { IAutoMovieIntent, IAutoMovieSchedule, IAutoMovieScheduleEntry, IAutoMovieScheduleError, IAutoMovieScheduleLaws } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { AutoMovieEngineComposition } from "./AutoMovieEngineComposition";
 import { AutoMovieEngineSchedule } from "./AutoMovieEngineSchedule";
 import { AutoMovieEngineScheduleCut } from "./AutoMovieEngineScheduleCut";
+
+function admitted(result: AutoMovieEngineSchedule.PlacementResult): IAutoMovieSchedule {
+  assert.ok(result.success);
+  return result.value;
+}
+
+function refused(
+  result: AutoMovieEngineSchedule.PlacementResult,
+  code: IAutoMovieScheduleError.Code,
+): IAutoMovieScheduleError {
+  assert.ok(!result.success);
+  const finding = result.errors[0]!;
+  assert.ok(finding.domain === "schedule" && finding.kind !== "callback");
+  assert.equal(finding.kind, code);
+  return finding;
+}
 
 describe("AutoMovieEngineScheduleCut.normalize", (): void => {
   /**
@@ -27,17 +43,17 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
    *    records the event's name.
    * 3. Metamorphic: moving the cut later moves the next start later by the share
    *    times the duration. The contact (1.0 s) survives a cut at or after it.
-   * 4. A cut at an unknown event throws a message listing the action's events; a
-   *    share outside [0, 1] throws. The raw saved-cut reader keeps a canonical
+   * 4. A cut at an unknown event lists the action's events; a share outside
+   *    [0, 1] produces a finding. The raw saved-cut reader keeps a canonical
    *    cut and rejects untagged, mixed or unknown ones.
    * 5. An uncut sequence and a cut last part record no interrupter.
    * 6. A cut at another subject's event: a 2 s guard of subject b, placed in
    *    parallel with a's kick anchored "k", cut `{ of: "k", event: "impact" }`
-   *    ends at the kick's impact, 1.0 s; an unknown anchor or event throws.
+   *    ends at the kick's impact, 1.0 s; an unknown anchor or event refuses.
    * 7. A proximity cut asks the laws' `until` for its share and ends there; an
    *    `until` law answering undefined (never met) leaves the 2 s guard uncut,
    *    ending at 2 s with no interrupter and the step starting at 2 s; with no
-   *    `until` law it throws.
+   *    `until` law the schedule returns a finding.
    * 8. A part synced into its own subject's running action cuts it, so the sequence
    *    goes on from the synced part's end: b's 2 s guard, then a 1 s step synced
    *    0.5 s before a's kick contact (1.0 s), plays 0.5 to 1.5 s and the stand
@@ -58,25 +74,29 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
    */
   test("an intent cut at a share or a named event ends there, and the next part of its sequence starts there and is recorded as the interrupter", (): void => {
     const laws: IAutoMovieScheduleLaws = {
-      timing: (intent: IAutoMovieIntent): IAutoMovieIntentTiming =>
-        intent.capability === "kick"
-          ? {
-              duration: 2,
-              contact: "impact",
-              events: [
-                { name: "chamber", time: 0.6 },
-                { name: "impact", time: 1 },
-              ],
-            }
-          : intent.capability === "sit"
-            ? {
-                duration: SIT,
-                contact: "seatContact",
-                events: [{ name: "seatContact", time: SEATED }],
-              }
-            : intent.capability === "guard"
-              ? { duration: 2 }
-              : { duration: 1 },
+      timing: (intent: IAutoMovieIntent): ReturnType<IAutoMovieScheduleLaws["timing"]> =>
+        ({
+          success: true,
+          value:
+            intent.capability === "kick"
+              ? {
+                  duration: 2,
+                  contact: "impact",
+                  events: [
+                    { name: "chamber", time: 0.6 },
+                    { name: "impact", time: 1 },
+                  ],
+                }
+              : intent.capability === "sit"
+                ? {
+                    duration: SIT,
+                    contact: "seatContact",
+                    events: [{ name: "seatContact", time: SEATED }],
+                  }
+                : intent.capability === "guard"
+                  ? { duration: 2 }
+                  : { duration: 1 },
+        }),
     };
     function kick(until?: IAutoMovieIntent["until"]): IAutoMovieIntent {
       return {
@@ -86,11 +106,14 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
       };
     }
     const step: IAutoMovieIntent = { subject: "a", capability: "step" };
-    function run(...parts: IAutoMovieIntent[]): IAutoMovieSchedule {
-      return AutoMovieEngineSchedule.resolve(
+    function plan(...parts: IAutoMovieIntent[]): AutoMovieEngineSchedule.PlacementResult {
+      return AutoMovieEngineSchedule.resolveResult(
         AutoMovieEngineComposition.sequence(...parts),
         laws,
       );
+    }
+    function run(...parts: IAutoMovieIntent[]): IAutoMovieSchedule {
+      return admitted(plan(...parts));
     }
     function close(a: number, b: number): boolean {
       return Math.abs(a - b) < 1e-12;
@@ -125,18 +148,41 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
       previous = e.entries[1]!.start;
     }
 
-    assert.ok(((): boolean => {
-        try {
-          run(kick({ type: "event", event: "recoil" }), step);
-          return false;
-        } catch (error) {
-          return (
-            String(error).includes("chamber") && String(error).includes("impact")
-          );
-        }
-      })(), "unknown event lists the events");
-    assert.throws((): unknown =>
-      run(kick({ type: "share", ratio: 1.5 }), step), "share outside [0, 1]");
+    const missing = kick({ type: "event", event: "recoil" });
+    const event = refused(plan(missing, step), "event");
+    assert.ok(event.reason.includes("chamber") && event.reason.includes("impact"),
+      "unknown event lists the events");
+    assert.equal(refused(plan(kick({ type: "share", ratio: 1.5 }), step), "share").value, 1.5);
+    const reviewed = AutoMovieEngineSchedule.resolveResult(
+      AutoMovieEngineComposition.sequence(missing, step),
+      {
+        timing(intent, context): ReturnType<IAutoMovieScheduleLaws["timing"]> {
+          const timing: ReturnType<IAutoMovieScheduleLaws["timing"]> = laws.timing(intent, context);
+          if (!timing.success || context.checkCut === undefined) return timing;
+          const check: ReturnType<NonNullable<typeof context.checkCut>> = context.checkCut(timing.value);
+          assert.ok(!check.success);
+          assert.equal(check.value, null);
+          assert.deepEqual(check.errors, [event]);
+          return check;
+        },
+      },
+    );
+    assert.deepEqual(refused(reviewed, "event"), event);
+    const preview = AutoMovieEngineSchedule.resolveResult(
+      AutoMovieEngineComposition.sequence(missing, step),
+      {
+        timing(intent, context): ReturnType<IAutoMovieScheduleLaws["timing"]> {
+          const timing: ReturnType<IAutoMovieScheduleLaws["timing"]> = laws.timing(intent, context);
+          if (!timing.success || intent.capability !== missing.capability) return timing;
+          return { success: false, value: timing.value, errors: [event] };
+        },
+      },
+    );
+    assert.ok(!preview.success);
+    assert.deepEqual(preview.errors, [event]);
+    assert.deepEqual(preview.value?.entries.map(({ intent, start }) => ({ intent, start })),
+      [{ intent: step, start: 2 }]);
+    assert.equal(preview.value?.end, 3);
     const plain: IAutoMovieSchedule = run(kick(), step);
     const last: IAutoMovieSchedule = run(
       step,
@@ -153,17 +199,23 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
         until,
       };
     }
-    function both(
+    function planBoth(
       until: IAutoMovieIntent["until"],
       l: IAutoMovieScheduleLaws = laws,
-    ): IAutoMovieSchedule {
-      return AutoMovieEngineSchedule.resolve(
+    ): AutoMovieEngineSchedule.PlacementResult {
+      return AutoMovieEngineSchedule.resolveResult(
         AutoMovieEngineComposition.parallel(
           { ...kick(), anchor: "k" },
           AutoMovieEngineComposition.sequence(guard(until), step),
         ),
         l,
       );
+    }
+    function both(
+      until: IAutoMovieIntent["until"],
+      l: IAutoMovieScheduleLaws = laws,
+    ): IAutoMovieSchedule {
+      return admitted(planBoth(until, l));
     }
     const crossed: IAutoMovieSchedule = both({
       type: "anchor-event",
@@ -172,10 +224,8 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
     });
     const g = crossed.entries.find((e) => e.intent.capability === "guard")!;
     assert.ok(close(g.end, 1) && g.cut?.event === "k.impact", "cut at another subject's event");
-    assert.throws((): unknown =>
-      both({ type: "anchor-event", of: "x", event: "impact" }), "unknown anchor");
-    assert.throws((): unknown =>
-      both({ type: "anchor-event", of: "k", event: "recoil" }), "unknown event of the anchor");
+    assert.equal(refused(planBoth({ type: "anchor-event", of: "x", event: "impact" }), "anchor").value, "x");
+    assert.equal(refused(planBoth({ type: "anchor-event", of: "k", event: "recoil" }), "event").value, "recoil");
     const near = both(
       {
         type: "proximity",
@@ -209,15 +259,17 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
         uncut.cut === undefined &&
         uncut.interruptedBy === undefined &&
         close(after.start, 2), "proximity never met runs to the end, uncut");
-    assert.throws((): unknown =>
-      both({
+    refused(
+      planBoth({
         type: "proximity",
         proximity: {
           effector: "palmLeft",
           target: { kind: "none" },
           distance: 0,
         },
-      }), "proximity without an until law");
+      }),
+      "law",
+    );
 
     const canonical: IAutoMovieIntent.IUntil = {
       type: "share",
@@ -265,7 +317,7 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
     function record(intent: IAutoMovieIntent): void {
       if (intent.capability === "step") seen.push(intent);
     }
-    const restored: IAutoMovieSchedule = AutoMovieEngineSchedule.resolve(
+    const restored: IAutoMovieSchedule = admitted(AutoMovieEngineSchedule.resolveResult(
       AutoMovieEngineComposition.sequence(
         anchor,
         AutoMovieEngineComposition.at("saved-kick", savedStep, -0.5, {
@@ -275,7 +327,7 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
         stand,
       ),
       {
-        timing: (intent, context): IAutoMovieIntentTiming => {
+        timing: (intent, context): ReturnType<IAutoMovieScheduleLaws["timing"]> => {
           record(intent);
           return laws.timing(intent, context);
         },
@@ -293,7 +345,7 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
         },
         state: (entry): void => record(entry.intent),
       },
-    );
+    ));
     const [placedAnchor, alignedStep, nextStep, placedStand] = restored.entries;
     assert.ok(seen.length === 9 &&
         seen.every((intent) => intent === savedStep) &&
@@ -310,7 +362,7 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
         nextStep!.interruptedBy === placedStand!.index, "saved cut preserves aligned resume and the next interruption");
 
     function synced(subject: string): IAutoMovieSchedule {
-      return AutoMovieEngineSchedule.resolve(
+      return admitted(AutoMovieEngineSchedule.resolveResult(
         AutoMovieEngineComposition.parallel(
           { ...kick(), anchor: "k" },
           AutoMovieEngineComposition.sequence(
@@ -324,7 +376,7 @@ describe("AutoMovieEngineScheduleCut.normalize", (): void => {
           ),
         ),
         laws,
-      );
+      ));
     }
     const own: IAutoMovieSchedule = synced("b");
     const ownSteps: readonly IAutoMovieScheduleEntry[] = own.entries.filter(

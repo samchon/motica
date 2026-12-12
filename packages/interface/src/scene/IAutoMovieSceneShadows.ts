@@ -6,9 +6,8 @@ export interface IAutoMovieSceneShadows {
   enabled: boolean;
 
   /**
-   * Effective filters are PCF and VSM. The legacy pcfSoft spelling is a PCF
-   * alias. VSM is supported for directional and spot shadows; enabled
-   * shadow-casting point lights with VSM are refused before rendering.
+   * Shadow-map filter. VSM is supported for directional and spot shadows;
+   * enabled shadow-casting point lights with VSM are refused before rendering.
    */
-  type: "pcf" | "pcfSoft" | "vsm";
+  type: "pcf" | "vsm";
 }

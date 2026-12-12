@@ -22,10 +22,14 @@ export const metadata: Metadata = {
  */
 export default function GalleryPage(): ReactElement {
   const manifest: IBakedManifest = BakedManifest.read();
-  const examples: readonly IScene[] = [
-    ...GALLERY_MOTION_EXAMPLES,
-    ...SCENES.filter((scene: IScene): boolean => scene.id === "high-jump"),
-  ];
+  // The high jump shows a full flight beside the short examples. A renamed or
+  // removed scene fails the export instead of leaving the page without it.
+  const highJump: IScene | undefined = SCENES.find(
+    (scene: IScene): boolean => scene.id === "high-jump",
+  );
+  if (highJump === undefined)
+    throw new Error("The gallery features the high-jump scene, which is gone");
+  const examples: readonly IScene[] = [...GALLERY_MOTION_EXAMPLES, highJump];
   return (
     <main className="am-app am-catalogue am-gallery-hub" data-pagefind-body>
       <header className="am-catalogue-head">

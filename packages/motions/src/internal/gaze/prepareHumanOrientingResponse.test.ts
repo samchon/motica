@@ -5,7 +5,8 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanOrientingResponse } from "./prepareHumanOrientingResponse";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -30,21 +31,21 @@ describe("prepareHumanOrientingResponse", () => {
       },
     };
 
-    const uncued = prepareHumanOrientingResponse(context, {
+    const uncued = requireMotionValue(prepareHumanOrientingResponse(context, {
       target,
       hold: HOLD_RANGE,
-    });
+    }));
     assert.equal(uncued.phases.time("turn"), 0);
     assert.ok(uncued.phases.time("track") > 0);
     assert.ok(nclose(uncued.phases.end - uncued.phases.time("track"), 0.4, 1e-6));
 
     // Fixed duration bounds the entire orienting clock exactly.
-    const fitted = prepareHumanOrientingResponse(context, {
+    const fitted = requireMotionValue(prepareHumanOrientingResponse(context, {
       target,
       hold: HOLD_RANGE,
       cue: "signal",
       duration: 1.2,
-    });
+    }));
     assert.ok(fitted.phases.time("turn") > 0);
     assert.ok(nclose(fitted.phases.end, 1.2, 1e-9));
   });
@@ -59,21 +60,13 @@ describe("prepareHumanOrientingResponse", () => {
         rotation: { x: 0, y: 0, z: 0, w: 1 },
       },
     };
-    assert.throws(
-      () =>
-        prepareHumanOrientingResponse(context, {
+    const yaw = readMotionFinding(prepareHumanOrientingResponse(context, {
           target: behind,
           hold: HOLD_RANGE,
           field: 60,
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "yaw",
-    );
-    assert.throws(
-      () =>
-        prepareHumanOrientingResponse(context, {
+        }));
+    assert.deepEqual([yaw.kind, yaw.path], ["parameter", "yaw"]);
+    const duration = readMotionFinding(prepareHumanOrientingResponse(context, {
           target: {
             type: "world",
             transform: {
@@ -83,11 +76,7 @@ describe("prepareHumanOrientingResponse", () => {
           },
           hold: HOLD_RANGE,
           duration: 0,
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "duration",
-    );
+        }));
+    assert.deepEqual([duration.kind, duration.path], ["parameter", "duration"]);
   });
 });

@@ -5,25 +5,32 @@ import { copyDisplayToTexture } from "../film-compositing/copyDisplayToTexture";
 import { captureFramebufferRestore } from "../raster-processing/captureFramebufferRestore";
 import { restoreRenderModeState } from "../render-modes/restoreRenderModeState";
 import type { IDrawDownsampler } from "./IDrawDownsampler";
+import type { IDrawPixelPackContext } from "./IDrawPixelPackContext";
+import { readDrawTargetPixels } from "./readDrawTargetPixels";
 
 /**
  * Filter and Y-flip a default framebuffer on the GPU with exact integer 1x or
- * 2x2 area filtering and straight-alpha conversion, then read back top-down
- * RGBA bytes asynchronously via Three's WebGL2 PBO
- * `readRenderTargetPixelsAsync` (`PIXEL_PACK_BUFFER` + `gl.fenceSync`).
+ * 2x2 area filtering and straight-alpha conversion, and start reading back
+ * top-down RGBA bytes through a pooled `PIXEL_PACK_BUFFER` and a fence.
+ *
+ * The GPU commands are queued and the renderer's state restored before this
+ * returns, so the caller can assemble CPU-side results while the transfer
+ * completes and await the promise last.
  *
  * Returns `undefined` when GPU readback is disabled or unavailable so the
  * caller falls back to CPU `packDrawPixels`.
  */
-export async function downsampleDrawCanvas(
+export function downsampleDrawCanvas(
   downsampler: IDrawDownsampler,
   renderer: IDownsampleRenderer,
   width: number,
   height: number,
   factor: number,
   packedBuffer?: Uint8Array,
-): Promise<Uint8Array | undefined> {
+): Promise<Uint8Array> | undefined {
+  const context: IDrawPixelPackContext | undefined = downsampler.context;
   if (
+    context === undefined ||
     !downsampler.enabled ||
     downsampler.disposed ||
     (factor !== 1 && factor !== 2) ||
@@ -106,7 +113,7 @@ export async function downsampleDrawCanvas(
   const toneMapping: THREE.ToneMapping = renderer.toneMapping;
   const exposure: number = renderer.toneMappingExposure;
   let primary: { error: unknown } | undefined;
-  let reading: Promise<THREE.TypedArray> | undefined;
+  let reading: Promise<Uint8Array> | undefined;
   try {
     copyDisplayToTexture(renderer, downsampler.source);
     const uniforms: THREE.RawShaderMaterial["uniforms"] =
@@ -121,12 +128,11 @@ export async function downsampleDrawCanvas(
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1;
     renderer.render(downsampler.scene, downsampler.camera);
-    // Start PBO readPixels + fenceSync synchronously before restoring state so
-    // the WebGL state is clean while the GPU completes the transfer.
-    reading = renderer.readRenderTargetPixelsAsync(
-      downsampler.target,
-      0,
-      0,
+    // Queue the pack copy and its fence while the target is bound, before
+    // restoring state, so the WebGL state is clean during the transfer.
+    reading = readDrawTargetPixels(
+      downsampler,
+      context,
       outWidth,
       outHeight,
       out,
@@ -146,10 +152,15 @@ export async function downsampleDrawCanvas(
     },
     restoreFramebuffer,
   ];
-  if (primary === undefined) restoreRenderModeState(operations);
-  else restoreRenderModeState(operations, primary);
-  if (reading !== undefined) await reading;
-  return out;
+  if (primary !== undefined) restoreRenderModeState(operations, primary);
+  try {
+    restoreRenderModeState(operations);
+  } catch (error) {
+    // The queued transfer still settles; nothing awaits it once restoring fails.
+    void reading!.catch((): undefined => undefined);
+    throw error;
+  }
+  return reading!;
 }
 
 const VERTEX_SHADER: string = `precision highp float;
@@ -159,7 +170,7 @@ void main() {
 }`;
 
 // Bit-exact GLSL3 equivalent of `packDrawPixels` for `factor === 1` and
-// `factor === 2`: flips Y so `readRenderTargetPixelsAsync` reads rows directly
+// `factor === 2`: flips Y so the pack readback reads rows directly
 // in top-down order, sums premultiplied RGBA8 texels in integer domain, and
 // unpremultiplies via exact round-half-up integer division
 // `min(255, (sum.rgb * 510 + alpha) / (alpha * 2))`.
@@ -216,5 +227,4 @@ type IDownsampleRenderer = IAutoMovieRenderFramebufferRenderer &
     | "resetState"
     | "copyFramebufferToTexture"
     | "render"
-    | "readRenderTargetPixelsAsync"
   >;

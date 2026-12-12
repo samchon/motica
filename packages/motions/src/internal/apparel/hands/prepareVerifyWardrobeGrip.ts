@@ -1,13 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { createWardrobeRefusal } from "./createWardrobeRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareWardrobeGrip } from "./prepareWardrobeGrip";
+import { wardrobeFinding } from "./wardrobeFinding";
 
 /**
  * Prepare the proof that the posed hand reached its geometric goal before
@@ -24,7 +27,8 @@ export function prepareVerifyWardrobeGrip(
 ): (
   posture: IAutoMovieMotionHumanPosture,
   expected: IAutoMovieRigidTransform,
-) => void {
+  film?: number,
+) => IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
   const read: ReturnType<typeof prepareWardrobeGrip> = prepareWardrobeGrip(
     context.body,
     side,
@@ -32,17 +36,19 @@ export function prepareVerifyWardrobeGrip(
   return (
     posture: IAutoMovieMotionHumanPosture,
     expected: IAutoMovieRigidTransform,
-  ): void => {
+    film?: number,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined => {
     const shown: IAutoMovieRigidTransform = read(posture);
     const miss: number = AutoMovieEngineVector3.distance(
       shown.position,
       expected.position,
     );
     if (miss > tolerance)
-      throw createWardrobeRefusal(
+      return refuseHumanMotion(wardrobeFinding(
         "reach",
         miss,
         "the posed grip misses the requested wearable contact",
-      );
+      ), film, shown.position);
+    return undefined;
   };
 }

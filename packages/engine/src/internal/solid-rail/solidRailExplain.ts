@@ -1,16 +1,17 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieSolidAtlas,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidRail,
   IAutoMovieSolidRailPartWidth,
+  IAutoMovieSolidRailSolve,
   IAutoMovieSolidRailSolveAtlasSection,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import { solidDomainJet } from "../solid-trace/solidDomainJet";
-import type { ISolidRailExplainReport } from "./ISolidRailExplainReport";
 import { SOLID_RAIL_ROUNDING } from "./SOLID_RAIL_ROUNDING";
 import { SOLID_RAIL_STEPS } from "./SOLID_RAIL_STEPS";
 import { SOLID_RAIL_SWITCHES } from "./SOLID_RAIL_SWITCHES";
@@ -51,26 +52,33 @@ export function solidRailExplain(
       ? { partWidth: width.chord }
       : { partStation: width.station }),
   };
-  /** Explain a refusal by its premise, with the quantities read so far. */
+  const warnings: IAutoMovieGeometryError[] = [];
+  let sourceErrors: readonly IAutoMovieGeometryError[] | undefined;
+  /** Explain the failed premise with the quantities and findings already read. */
   function refuse(premise: string): IAutoMovieSolidRail.IExplanation {
     return {
       rail: null,
       refusal: premise,
       quantities,
+      ...(sourceErrors === undefined ? {} : { errors: sourceErrors }),
+      ...(warnings.length === 0 ? {} : { warnings }),
     };
   }
-  const a: IAutoMovieSolidSurface.IJet | null = solidDomainJet(
-    part,
-    curve.s,
-    curve.phi,
-  );
-  const surface: IAutoMovieSolidSurface = host.faces[curve.face]!;
-  const b: IAutoMovieSolidSurface.IJet | null = solidDomainJet(
-    surface,
-    curve.y,
-    curve.theta,
-  );
+  /** Record the outcome of a chart read used by the solve. */
+  function readJet(
+    surface: IAutoMovieSolidSurface,
+    u: number,
+    v: number,
+  ): IAutoMovieSolidSurface.IJet | null {
+    const sampled = solidDomainJet(surface, u, v);
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success) sourceErrors = sampled.errors;
+    return sampled.value;
+  }
+  const a = readJet(part, curve.s, curve.phi);
   if (a === null) return refuse("the part has no jet at the curve point");
+  const surface: IAutoMovieSolidSurface = host.faces[curve.face]!;
+  const b = readJet(surface, curve.y, curve.theta);
   if (b === null) return refuse("the host face has no jet at the curve point");
   const outA: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.unit(
     AutoMovieEngineSolidVector.cross(a.u, a.v),
@@ -119,7 +127,7 @@ export function solidRailExplain(
     if (width.type === "chord") {
       const lambda: number | null = solidRailOffset(
         (l: number): IAutoMovieSolidSurface.IJet | null =>
-          solidDomainJet(part, curve.s + side * l, curve.phi),
+          l === 0 ? a : readJet(part, curve.s + side * l, curve.phi),
         [side, 0],
         curve.point,
         width.chord,
@@ -159,7 +167,7 @@ export function solidRailExplain(
     sigma = e[0] >= 0 ? 1 : -1;
     const lambda: number | null = solidRailOffset(
       (l: number): IAutoMovieSolidSurface.IJet | null =>
-        solidDomainJet(part, curve.s + l * e[0], curve.phi + l * e[1]),
+        l === 0 ? a : readJet(part, curve.s + l * e[0], curve.phi + l * e[1]),
       e,
       curve.point,
       width.chord,
@@ -169,13 +177,16 @@ export function solidRailExplain(
         "the part's chord along its square direction found no solution",
       );
     quantities.lambda = lambda;
-    const refined: [number, number] | null = solidRailSection(
+    const section = solidRailSection(
       part,
       [curve.s + lambda * e[0], curve.phi + lambda * e[1]],
       curve.point,
       solidRailPlane(a, e),
       width.chord,
     );
+    if (section.warnings !== undefined) warnings.push(...section.warnings);
+    if (!section.success) sourceErrors = section.errors;
+    const refined = section.value;
     if (refined === null)
       return refuse("the part's normal-section refinement did not converge");
     s = refined[0];
@@ -204,7 +215,7 @@ export function solidRailExplain(
     );
   quantities.acrossY = across[0];
   quantities.acrossTheta = across[1];
-  const report: ISolidRailExplainReport = {
+  const report: IAutoMovieSolidRailSolve.IAtlasReport = {
     reason: "",
     numbers: {},
   };
@@ -230,6 +241,7 @@ export function solidRailExplain(
   for (const [key, value] of Object.entries(report.numbers))
     quantities["atlas." + key] = value;
   if (settled === null) {
+    sourceErrors = report.errors;
     return refuse(
       "the host's normal-section solve across the atlas: " + report.reason,
     );
@@ -240,17 +252,13 @@ export function solidRailExplain(
   quantities.hostFace = face;
   quantities.hostY = hostChart[0];
   quantities.hostTheta = hostChart[1];
-  const partJet: IAutoMovieSolidSurface.IJet | null = solidDomainJet(
-    part,
-    s,
-    phi,
-  );
-  const hostJet: IAutoMovieSolidSurface.IJet | null = solidDomainJet(
+  const partJet = readJet(part, s, phi);
+  if (partJet === null) return refuse("the part has no jet at its rail");
+  const hostJet = readJet(
     host.faces[face]!,
     hostChart[0],
     hostChart[1],
   );
-  if (partJet === null) return refuse("the part has no jet at its rail");
   if (hostJet === null) return refuse("the host face has no jet at its rail");
   if (mode === "lean" && projectLeanAtRail) {
     // The lean is chosen on the contact chart. Carry the same direction in
@@ -280,5 +288,6 @@ export function solidRailExplain(
     },
     refusal: null,
     quantities,
+    ...(warnings.length === 0 ? {} : { warnings }),
   };
 }

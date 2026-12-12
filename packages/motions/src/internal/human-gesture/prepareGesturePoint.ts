@@ -7,7 +7,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { prepareHumanTrunkResolve } from "../trunk-pose/prepareHumanTrunkResolve";
@@ -40,7 +39,7 @@ import { pointingReach } from "./gesture-point/pointingReach";
  * @param body The body supplying rig, measure and contact geometry.
  * @param side The hand.
  * @returns For the instant's inputs, the goal.
- * @throws {AutoMovieMotionHumanRefusal} Without a target.
+ * @throws {Error} If the planner violates the admitted pointing target invariant.
  */
 export function prepareGesturePoint(
   body: IAutoMovieMotionHumanBody,
@@ -58,13 +57,7 @@ export function prepareGesturePoint(
     input: IGestureStrokeInput,
   ): IAutoMovieMotionHumanGestureStroke.IHand => {
     if (input.target === undefined)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "parameter",
-        axis: "target",
-        value: undefined,
-        reason: "Pointing needs a target",
-        fix: "give the point gesture a target",
-      });
+      throw new Error("An admitted pointing stroke must carry its target.");
     const bones: IAutoMovieResolvedBones = resolve(input.base);
     const eye: IAutoMovieVector3 = bones[eyeAt]!.worldPosition;
     const shoulder: IAutoMovieVector3 = bones[shoulderAt]!.worldPosition;

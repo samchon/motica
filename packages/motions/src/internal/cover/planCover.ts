@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCover,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { coverBreach } from "./coverBreach";
@@ -19,7 +18,7 @@ import { coverWindow } from "./coverWindow";
  */
 export function planCover(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCover.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof coverSidle> {
   const p: IAutoMovieMotionHumanCover.IParams = context.params;
   switch (p.kind) {
     case "peek":

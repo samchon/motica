@@ -21,13 +21,15 @@ export function prepareTracedStrikingBlade(
   context: IAutoMovieMotionHumanActionContext,
   stroke: IAutoMovieMotionHumanStrikingBlade.IStroke,
   travel: number,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<StrikingBladePlan> {
   if (stroke.support !== null) return plan(context, stroke);
-  const goals: IAutoMovieMotionHumanActionPlan = plan(
+  const prepared: ReturnType<StrikingBladePlan> = plan(
     context,
     stroke,
     !stroke.stay,
   );
+  if (!prepared.success) return prepared;
+  const goals: IAutoMovieMotionHumanActionPlan = prepared.value;
   const { tool, clock }: IAutoMovieMotionHumanStrikingBlade.IStroke = stroke;
   const end: number = clock.end;
   const ready: number = clock.time("strokeStart");
@@ -39,11 +41,12 @@ export function prepareTracedStrikingBlade(
     ),
     reach,
   );
-  return trajectoryArmGoal({
+  const value: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
     context,
     side: tool.side,
     plan: goals,
     span: { start: 0, ready, relax: end, end },
     pace: (): number => fastest,
   });
+  return { ...prepared, value };
 }

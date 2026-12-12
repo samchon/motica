@@ -11,7 +11,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IAssembleCostumeArmourWearer } from "./IAssembleCostumeArmourWearer";
 import { restFrameCostumeArmour } from "./restFrameCostumeArmour";
 
@@ -95,7 +95,7 @@ function wearer(withSpine: boolean): IAssembleCostumeArmourWearer {
 
 describe("restFrameCostumeArmour", (): void => {
   test("chains the rest rotations from the root and stands on the rest joint", (): void => {
-    const frame: IAutoMovieTransform = restFrameCostumeArmour(wearer(true), "chest");
+    const frame: IAutoMovieTransform = requireArchetypeFixture(restFrameCostumeArmour(wearer(true), "chest"));
     const expected: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
       AutoMovieEngineQuaternion.multiply(HIPS, SPINE),
       CHEST,
@@ -117,14 +117,10 @@ describe("restFrameCostumeArmour", (): void => {
   });
 
   test("refuses a chain with a missing ancestor, naming it", (): void => {
-    assert.throws(
-      (): void => {
-        restFrameCostumeArmour(wearer(false), "chest");
-      },
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal &&
-        error.axis === "body" &&
-        error.value === "spine",
-    );
+    const refused = restFrameCostumeArmour(wearer(false), "chest");
+    assert.ok(!refused.success);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.path, "$input.body");
+    assert.equal(refused.errors[0]?.value, "spine");
   });
 });

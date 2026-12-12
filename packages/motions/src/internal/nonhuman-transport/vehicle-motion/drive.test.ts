@@ -199,9 +199,9 @@ describe("entity vehicle ackermann", () => {
     predicate(
       "a bend past the lock is refused with the least radius",
       !tight.success &&
-        tight.axis === "trajectory.legs[0].radius" &&
-        tight.feasible !== null &&
-        nclose(tight.feasible.minimum!, least, 1e-9),
+        tight.errors[0]!.path === "$input.trajectory.legs[0].radius" &&
+        tight.errors[0]!.feasible !== null &&
+        nclose(tight.errors[0]!.feasible.minimum!, least, 1e-9),
     );
 
     // 6. A curvature step at speed, then eased.
@@ -223,7 +223,7 @@ describe("entity vehicle ackermann", () => {
       });
     predicate(
       "a curvature step at speed is refused",
-      !stepped.success && stepped.axis.startsWith("trajectory"),
+      !stepped.success && stepped.errors[0]!.path.startsWith("$input.trajectory"),
     );
     const easedTrajectory: IAutoMovieMotionTrajectory.IPlan = vehicleEntities.plan(
       {
@@ -317,8 +317,8 @@ describe("entity vehicle ackermann", () => {
     const result: IAutoMovieMotionVehicleDrive.IResult<vehicleEntities.CarLink> =
       vehicleDrive(props);
     if (!result.success)
-      throw new Error(`the ride is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the ride is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* Twenty seconds spread over a trajectory's window, its ends included. */
@@ -468,8 +468,8 @@ describe("entity vehicle hull", () => {
     const result: IAutoMovieMotionVehicleDrive.IResult<vehicleEntities.BoatLink> =
       vehicleDrive(props);
     if (!result.success)
-      throw new Error(`the ride is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the ride is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 });
 
@@ -512,7 +512,7 @@ describe("entity vehicle hull wave longitudinal", () => {
         },
       ],
     });
-    if (!ocean.success) throw new Error(ocean.fix);
+    if (!ocean.success) throw new Error(ocean.errors.map(({ reason }) => reason).join("\n"));
 
     const { entity, vehicle } = vehicleEntities.boat();
     const trajectory = vehicleEntities.plan({
@@ -530,7 +530,7 @@ describe("entity vehicle hull wave longitudinal", () => {
       trajectory,
       surface,
     });
-    if (!ride.success) throw new Error(ride.reason);
+    if (!ride.success) throw new Error(ride.errors[0]!.reason);
 
     for (const step of [2, 0, 1, 2]) {
       const second: number = start + step * encounterQuarter;
@@ -541,7 +541,7 @@ describe("entity vehicle hull wave longitudinal", () => {
       const rise: number = bow - stern;
       const span: number = 2 * halfHull;
       const pitchedSpan: number = Math.hypot(rise, span);
-      const root: IAutoMovieRigidTransform = ride.plan.pose(second).root;
+      const root: IAutoMovieRigidTransform = ride.value.pose(second).root;
       const forward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
         root.rotation,
         { x: 0, y: 0, z: 1 },
@@ -561,17 +561,17 @@ describe("entity vehicle hull wave longitudinal", () => {
     });
     predicate(
       "a hull without support points refuses the fit",
-      !unsupported.success && unsupported.axis === "vehicle.samples",
+      !unsupported.success && unsupported.errors[0]!.path === "$input.vehicle.samples",
     );
-    assert.throws(() => ride.plan.pose(Infinity), RangeError);
+    assert.throws(() => ride.value.pose(Infinity), RangeError);
 
     const endpointReads = [
-      [ride.plan.start, ride.plan.start / 2],
-      [ride.plan.end, ride.plan.end + start / 2],
+      [ride.value.start, ride.value.start / 2],
+      [ride.value.end, ride.value.end + start / 2],
     ] as const;
     const misses = endpointReads.flatMap(([boundary, outside]) => {
-      const held: IAutoMovieRigidTransform = ride.plan.pose(boundary).root;
-      const sampled: IAutoMovieRigidTransform = ride.plan.pose(outside).root;
+      const held: IAutoMovieRigidTransform = ride.value.pose(boundary).root;
+      const sampled: IAutoMovieRigidTransform = ride.value.pose(outside).root;
       return vclose(sampled.position, held.position, 1e-9) &&
         qclose(sampled.rotation, held.rotation, 1e-9)
         ? []
@@ -706,8 +706,8 @@ describe("entity vehicle metamorphic", () => {
     const result: IAutoMovieMotionVehicleDrive.IResult<vehicleEntities.CarLink> =
       vehicleDrive({ entity, vehicle, trajectory });
     if (!result.success)
-      throw new Error(`the ride is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the ride is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* Whether two poses agree within a tolerance. */
@@ -821,14 +821,14 @@ describe("entity vehicle settled rut", () => {
         time: 2,
       }),
     });
-    if (!earlier.success) throw new Error(earlier.reason);
+    if (!earlier.success) throw new Error(earlier.errors[0]!.reason);
     let earlierPoseReads: number = 0;
     const imprint: AutoMovieMotionVehicle.IImprint<Link> = {
       plan: {
-        ...earlier.plan,
+        ...earlier.value,
         pose(t: number): IAutoMovieMotionPose<Link> {
           ++earlierPoseReads;
-          return earlier.plan.pose(t);
+          return earlier.value.pose(t);
         },
       },
       vehicle,
@@ -856,12 +856,12 @@ describe("entity vehicle settled rut", () => {
       ],
     };
     const rut = vehicleImprint(imprint);
-    if (!rut.success) throw new Error(`${rut.axis}: ${rut.fix}`);
+    if (!rut.success) throw new Error(`${rut.errors[0]!.path}: ${rut.errors[0]!.fix}`);
     const rigid = vehicleImprint({
       ...imprint,
       material: { ...imprint.material, compliance: 0 },
     });
-    if (!rigid.success) throw new Error(`${rigid.axis}: ${rigid.fix}`);
+    if (!rigid.success) throw new Error(`${rigid.errors[0]!.path}: ${rigid.errors[0]!.fix}`);
 
     // 6000 N over 5 square metres at 10 micrometres per pascal.
     const depth: number = 0.012;
@@ -890,12 +890,12 @@ describe("entity vehicle settled rut", () => {
       surface: rut.value.at,
     };
     const bearing = vehicleDrive(following);
-    if (!bearing.success) throw new Error(bearing.reason);
+    if (!bearing.success) throw new Error(bearing.errors[0]!.reason);
     const level = vehicleDrive({
       ...following,
       surface: rigid.value.at,
     });
-    if (!level.success) throw new Error(level.reason);
+    if (!level.success) throw new Error(level.errors[0]!.reason);
 
     const wheels = [
       "frontLeftSpin",
@@ -904,11 +904,11 @@ describe("entity vehicle settled rut", () => {
       "rearRightSpin",
     ] as const;
     const place = AutoMovieEngineEntity.prepare(following.entity).links!(wheels);
-    check("first rut read", bearing.plan, 10.25, 3.5, depth);
-    check("after the exit", bearing.plan, 12, 7, 0);
-    check("earlier rut read", bearing.plan, 10, 3, depth);
-    check("replayed rut read", bearing.plan, 10.25, 3.5, depth);
-    check("rigid road", level.plan, 10.25, 3.5, 0);
+    check("first rut read", bearing.value, 10.25, 3.5, depth);
+    check("after the exit", bearing.value, 12, 7, 0);
+    check("earlier rut read", bearing.value, 10, 3, depth);
+    check("replayed rut read", bearing.value, 10.25, 3.5, depth);
+    check("rigid road", level.value, 10.25, 3.5, 0);
 
     const unsupported = vehicleDrive({
       ...following,
@@ -916,7 +916,7 @@ describe("entity vehicle settled rut", () => {
     });
     predicate(
       "the rutted road cannot carry a car with no tyre supports",
-      !unsupported.success && unsupported.axis === "vehicle.samples",
+      !unsupported.success && unsupported.errors[0]!.path === "$input.vehicle.samples",
     );
     equals(
       "the original press reads its drive once",
@@ -1059,8 +1059,8 @@ describe("entity vehicle suspension", () => {
     const result: IAutoMovieMotionVehicleDrive.IResult<vehicleEntities.CarLink> =
       vehicleDrive(props);
     if (!result.success)
-      throw new Error(`the ride is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the ride is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* The body's turn from its trajectory placement at a second. */
@@ -1314,7 +1314,7 @@ describe("entity vehicle tracked", () => {
     });
     predicate(
       "fixed shoe refusal at its authored field",
-      !refused.success && refused.axis === "vehicle.belts[0].shoes[0]",
+      !refused.success && refused.errors[0]!.path === "$input.vehicle.belts[0].shoes[0]",
     );
 
     function drive(
@@ -1325,8 +1325,8 @@ describe("entity vehicle tracked", () => {
         entity,
         vehicle,
       });
-      if (!result.success) throw new Error(result.axis + ": " + result.reason);
-      return result.plan;
+      if (!result.success) throw new Error(result.errors[0]!.path + ": " + result.errors[0]!.reason);
+      return result.value;
     }
     function local(
       plan: IAutoMovieMotionEntityPlan,
@@ -1673,7 +1673,7 @@ describe("entity vehicle two wheel", () => {
       });
     predicate(
       "a reversed leg under a chain is refused",
-      !backward.success && backward.axis === "trajectory.legs[0].reverse",
+      !backward.success && backward.errors[0]!.path === "$input.trajectory.legs[0].reverse",
     );
 
     // 7. Too tight for the lean limit.
@@ -1692,10 +1692,10 @@ describe("entity vehicle two wheel", () => {
     predicate(
       "a bend past the lean limit is refused with the least radius",
       !tight.success &&
-        tight.axis === "trajectory.legs[0].radius" &&
-        tight.feasible !== null &&
+        tight.errors[0]!.path === "$input.trajectory.legs[0].radius" &&
+        tight.errors[0]!.feasible !== null &&
         nclose(
-          tight.feasible.minimum!,
+          tight.errors[0]!.feasible.minimum!,
           64 / (g * Math.tan((50 / 180) * Math.PI)),
           1e-9,
         ),
@@ -2000,8 +2000,8 @@ describe("entity vehicle two wheel", () => {
     const result: IAutoMovieMotionVehicleDrive.IResult<vehicleEntities.BicycleLink> =
       vehicleDrive(props);
     if (!result.success)
-      throw new Error(`the ride is refused: ${result.axis}: ${result.reason}`);
-    return result.plan;
+      throw new Error(`the ride is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`);
+    return result.value;
   }
 
   /* The dot product. */
@@ -2067,7 +2067,7 @@ describe("entity vehicle wheel sampling", () => {
             },
           },
         });
-      if (!drive.success) throw new Error(drive.reason);
+      if (!drive.success) throw new Error(drive.errors[0]!.reason);
 
       const wheels = ([
         ["frontLeftSpin", side, vehicle.wheelbase],
@@ -2076,7 +2076,7 @@ describe("entity vehicle wheel sampling", () => {
         ["rearRightSpin", -side, 0],
       ] as const).map(([link, x, ahead]) => ({
         link,
-        cycle: drive.plan.cycles.find(
+        cycle: drive.value.cycles.find(
           (cycle: IAutoMovieMotionCycle): boolean =>
             cycle.name === "spin:" + link,
         )!,
@@ -2102,7 +2102,7 @@ describe("entity vehicle wheel sampling", () => {
         const state: IAutoMovieMotionTrajectory.IState = trajectory.at(t);
         reads = 0;
         const pose: IAutoMovieMotionPose<vehicleEntities.CarLink> =
-          drive.plan.pose(t);
+          drive.value.pose(t);
         equals(label + " trajectory reads", reads, expectedReads);
         for (const { link, cycle, ratio } of wheels) {
           const turns: number = (state.distance * ratio) / circumference;

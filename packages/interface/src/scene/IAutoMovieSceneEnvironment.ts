@@ -20,7 +20,11 @@ export interface IAutoMovieSceneEnvironment {
   /** Solid background when `image` is null, or null for transparent black. */
   background: IAutoMovieColor | null;
 
-  /** Non-negative image-based-light intensity. */
+  /**
+   * Non-negative image-based-light intensity.
+   *
+   * @minimum 0
+   */
   intensity: number;
 
   /** Finite world-Y rotation of the environment in degrees. */

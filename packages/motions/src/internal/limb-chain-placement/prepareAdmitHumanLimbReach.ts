@@ -6,16 +6,16 @@ import type {
   AutoMovieHumanLimb,
   AutoMovieHumanoidBone,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMoviePlantChain,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 import { humanLimbChain } from "./humanLimbChain";
 import { prepareHumanLimbGoalWorld } from "./prepareHumanLimbGoalWorld";
 
@@ -39,7 +39,8 @@ export function prepareAdmitHumanLimbReach(
 ): (
   pose: IAutoMoviePose,
   goal: IAutoMovieHumanLimbGoal,
-) => IAutoMovieHumanLimbGoal {
+  filmTime?: number,
+) => IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> {
   const chain: IAutoMoviePlantChain = humanLimbChain(limb);
   const demanded: readonly AutoMovieHumanoidBone[] = [
     chain.upper,
@@ -58,8 +59,9 @@ export function prepareAdmitHumanLimbReach(
   return (
     pose: IAutoMoviePose,
     goal: IAutoMovieHumanLimbGoal,
-  ): IAutoMovieHumanLimbGoal => {
-    if (goal.reach !== "exact") return goal;
+    filmTime?: number,
+  ): IAutoMovieResult<IAutoMovieHumanLimbGoal, IAutoMovieMotionError, null> => {
+    if (goal.reach !== "exact") return { success: true, value: goal };
     const bones: ReturnType<typeof read> =
     goal.on === undefined || demanded.includes(goal.on)
       ? read(pose)
@@ -72,16 +74,21 @@ export function prepareAdmitHumanLimbReach(
     AutoMovieEngineVector3.distance(middle, end);
     const point: IAutoMovieVector3 = world(pose, goal, () => bones).point;
     const distance: number = AutoMovieEngineVector3.distance(root, point);
-    if (distance <= length + ADMIT_HUMAN_LIMB_GOAL_REACH_TOLERANCE) return goal;
+    if (distance <= length + ADMIT_HUMAN_LIMB_GOAL_REACH_TOLERANCE)
+      return { success: true, value: goal };
     const short: number = (distance - length) * 1000;
-    throw new AutoMovieMotionHumanRefusal({
-    kind: "reach",
-    axis: `${limb}.point`,
-    value: short,
-    feasible: { kind: "range", minimum: 0, maximum: length, unit: "m" },
-    reason: `the ${limb}'s exact goal lies ${short.toFixed(1)} mm past its reach: ${distance.toFixed(3)} m from its root joint, which its segments reach ${length.toFixed(3)} m from`,
-    fix: "bring the goal within the limb's reach, or let the limb reach toward it",
-  });
+    return {
+      success: false,
+      value: null,
+      errors: [toHumanMotionError({
+        kind: "reach",
+        axis: `${limb}.point`,
+        value: short,
+        feasible: { kind: "range", minimum: 0, maximum: length, unit: "m" },
+        reason: `the ${limb}'s exact goal lies ${short.toFixed(1)} mm past its reach: ${distance.toFixed(3)} m from its root joint, which its segments reach ${length.toFixed(3)} m from`,
+        fix: "bring the goal within the limb's reach, or let the limb reach toward it",
+      }, filmTime, point)],
+    };
   };
 }
 

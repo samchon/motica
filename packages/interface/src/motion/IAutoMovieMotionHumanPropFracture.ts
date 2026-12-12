@@ -1,5 +1,7 @@
 import type { IAutoMovieInteractionEvent } from "../cinematics/IAutoMovieInteractionEvent";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
+import type { IAutoMovieArchetypeError } from "../errors/IAutoMovieArchetypeError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionHumanObject } from "./IAutoMovieMotionHumanObject";
 
@@ -26,7 +28,7 @@ export namespace IAutoMovieMotionHumanPropFracture {
        * Split deterministically from the authored budget, or return null when
        * intact.
        */
-      broken(budget: IRequest<Piece>["budget"]): {
+      broken(budget: IRequest<Piece>["budget"]): IAutoMovieResult<{
         remainder: Piece | null;
         fragments: readonly {
           id: string;
@@ -34,7 +36,7 @@ export namespace IAutoMovieMotionHumanPropFracture {
           /** Launch velocity in the model frame, in metres per second. */
           velocity: IAutoMovieVector3;
         }[];
-      } | null;
+      } | null, IAutoMovieArchetypeError>;
     };
 
     /**

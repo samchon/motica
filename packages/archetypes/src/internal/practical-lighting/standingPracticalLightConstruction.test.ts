@@ -4,10 +4,11 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { standingPracticalLightConstruction } from "./standingPracticalLightConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("standingPracticalLightConstruction", (): void => {
   test("stands a table lamp's 0.3 m stem on a plate a tenth of its 0.15 m base, the shade to 0.41 m", (): void => {
-    const lamp = standingPracticalLightConstruction("tableLamp", {});
+    const lamp = requireArchetypeFixture(standingPracticalLightConstruction("tableLamp", {}));
     cylinder(lamp.parts, "base", 0.075, 0.015, { x: 0, y: 0.0075, z: 0 });
     cylinder(lamp.parts, "stem", 0.006, 0.285, { x: 0, y: 0.1575, z: 0 });
     cylinder(lamp.parts, "shade", 0.095, 0.15, { x: 0, y: 0.335, z: 0 });
@@ -18,7 +19,7 @@ describe("standingPracticalLightConstruction", (): void => {
   });
 
   test("weighs the shade its own 0.19 kg and splits the base's 0.62 kg between plate and stem by volume", (): void => {
-    const lamp = standingPracticalLightConstruction("tableLamp", {});
+    const lamp = requireArchetypeFixture(standingPracticalLightConstruction("tableLamp", {}));
     const { base = NaN, stem = NaN, shade = NaN } = lamp.masses;
     assert.ok(Math.abs(shade - 0.19) <= 1e-9, `shade ${shade}`);
     assert.ok(Math.abs(base + stem - 0.62) <= 1e-9, `base and stem ${base + stem}`);

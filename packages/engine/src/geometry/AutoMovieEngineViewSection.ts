@@ -1,7 +1,9 @@
 import type {
   IAutoMovieCurveLengthMeasurement64,
+  IAutoMovieGeometryError,
   IAutoMoviePolarSector,
   IAutoMovieQuarters,
+  IAutoMovieResult,
   IAutoMovieViewSection,
 } from "@automovie/interface";
 
@@ -88,13 +90,12 @@ export namespace AutoMovieEngineViewSection {
   /**
    * Two actual native target-refinement observations of the same mapped source.
    *
-   * @throws Error when either refinement admits no length, as {@link length}
-   *   reports null.
+   * An unavailable native length is reported with its metric.
    */
   export function measure(
     section: IAutoMovieViewSection.ISection,
-    axisScale: readonly [number, number] | undefined = undefined,
-  ): IAutoMovieCurveLengthMeasurement64 {
+    axisScale?: IAutoMovieViewSection.IAxisScale,
+  ): IAutoMovieResult<IAutoMovieCurveLengthMeasurement64, IAutoMovieGeometryError, null> {
     return implementation.measure(section, axisScale);
   }
 

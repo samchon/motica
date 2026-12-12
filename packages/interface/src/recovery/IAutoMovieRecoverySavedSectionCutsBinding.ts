@@ -2,9 +2,11 @@ import type {
   IAutoMovieRecoveryMeshIncidencePreparation,
   IAutoMovieRecoverySavedSection,
 } from "..";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
+import type { AutoMovieRecoveryBudgetCallback } from "./AutoMovieRecoveryBudgetCallback";
 import type { IAutoMovieMeshPlaneContour } from "./IAutoMovieMeshPlaneContour";
-import type { IAutoMovieRecoverySavedSectionCutsBindingResultBound } from "./IAutoMovieRecoverySavedSectionCutsBindingResultBound";
-import type { IAutoMovieRecoverySavedSectionCutsBindingResultRefused } from "./IAutoMovieRecoverySavedSectionCutsBindingResultRefused";
+import type { IAutoMovieRecoverySlabs } from "./IAutoMovieRecoverySlabs";
 
 /** Callable exact raw-cut binding for a caller-attested saved section. */
 
@@ -30,14 +32,15 @@ export namespace IAutoMovieRecoverySavedSectionCutsBinding {
     prepared: IAutoMovieRecoveryMeshIncidencePreparation.IResult;
 
     /** Synchronous checkpoint called when comparing the raw contour records. */
-    checkpoint: () => void;
+    checkpoint: AutoMovieRecoveryBudgetCallback.Checkpoint;
   }
 
   /**
    * Result of the operation: Compare a complete saved lineage population with
    * one fresh raw section cut.
    */
-  export type IResult =
-    | IAutoMovieRecoverySavedSectionCutsBindingResultBound
-    | IAutoMovieRecoverySavedSectionCutsBindingResultRefused;
+  export type IResult = IAutoMovieResult<
+    IAutoMovieRecoverySlabs["sections"][number] | null,
+    IAutoMovieRecoveryError
+  >;
 }

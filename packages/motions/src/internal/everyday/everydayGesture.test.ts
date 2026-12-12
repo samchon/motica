@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -17,7 +18,7 @@ describe("everydayGesture", () => {
   test("prepares, strokes, holds 0.25 s and retracts a nod, and lets a gesture follow from retraction", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const params: IAutoMovieMotionHumanGesture.IParams = { kind: "nod", count: 1, hold: 0.25 };
-    const plan: IAutoMovieMotionHumanPrepared = everydayGesture(motionActionContext(body, params));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(everydayGesture(motionActionContext(body, params)));
     assert.deepEqual(
       plan.events.map(({ name }): string => name),
       ["prepare", "strokeStart", "strokeEnd", "retract"],
@@ -36,10 +37,10 @@ describe("everydayGesture", () => {
 
     async function gesture(seed: string, p: number): Promise<IAutoMovieMotionHumanPrepared> {
       const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-      return everydayGesture({
+      return requireMotionValue(everydayGesture({
         ...motionActionContext<IAutoMovieMotionHumanGesture.IParams>(body, { kind: "palmsUp" }, { seed }),
         skill: motionActionContext.skill(p, seed),
-      });
+      }));
     }
 
     function drawn(plan: IAutoMovieMotionHumanPrepared): number[] {

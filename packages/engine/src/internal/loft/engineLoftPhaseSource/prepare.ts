@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieLoftPhaseSource,
-  IAutoMovieResult,
   IAutoMovieViewConic,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { readLoftSeamCurvatures } from "../loftSeamSpline/readLoftSeamCurvatures";
@@ -17,7 +19,7 @@ import { finiteWeights } from "./finiteWeights";
 export function prepare(
   coordinates: readonly number[],
   curves: readonly IAutoMovieViewConic.ICurve[],
-): IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource> {
+): IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource, IAutoMovieGeometryError, null> {
   const knots: number[] = [...coordinates];
   const n: number = knots.length;
   if (
@@ -31,17 +33,10 @@ export function prepare(
       return width > 0 && width < Infinity;
     })
   )
-    return {
-      success: false,
-      reason:
-        "native phase source needs matching curves and at least two increasing coordinates of representable width",
-    };
+    return refuseGeometry("surface", "native phase source needs matching curves and at least two increasing coordinates of representable width");
   for (const curve of curves) {
     if (curve.failure !== null || curve.quarters.length !== 4)
-      return {
-        success: false,
-        reason: `native phase source is not admitted: ${curve.failure ?? "four quarters required"}`,
-      };
+      return refuseGeometry("surface", `native phase source is not admitted: ${curve.failure ?? "four quarters required"}`);
     if (
       !curve.quarters.every(
         (quarter: IAutoMovieViewConic.IQuarter): boolean =>
@@ -52,10 +47,7 @@ export function prepare(
           quarter.shoulder < 1,
       )
     )
-      return {
-        success: false,
-        reason: "native phase source has malformed quarter data",
-      };
+      return refuseGeometry("surface", "native phase source has malformed quarter data");
   }
   const identity: number[][] = knots.map((_: number, i: number): number[] =>
     Array.from({ length: n }, (_unused: unknown, j: number): number =>
@@ -65,10 +57,7 @@ export function prepare(
   const curvatures: number[][] = readLoftSeamCurvatures(knots, identity);
   const slopes: number[][] = readLoftSeamSlopes(knots, identity, curvatures);
   if (!slopes.every(finiteWeights) || !curvatures.every(finiteWeights))
-    return {
-      success: false,
-      reason: "native phase source has no cardinal station derivatives",
-    };
+    return refuseGeometry("surface", "native phase source has no cardinal station derivatives");
   return {
     success: true,
     value: { coordinates: knots, curves: [...curves], slopes, curvatures },

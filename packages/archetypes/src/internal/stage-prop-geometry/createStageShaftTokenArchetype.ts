@@ -2,21 +2,27 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import type { AutoMovieArchetypeProjectile } from "../../weapons/AutoMovieArchetypeProjectile";
 import { AutoMovieArchetypeStageShaftToken } from "../../weapons/AutoMovieArchetypeStageShaftToken";
 import { PROJECTILE_STEEL_OVER_ASH } from "./PROJECTILE_STEEL_OVER_ASH";
 import { STAGE_SHAFT_TOKEN_PINCH } from "./STAGE_SHAFT_TOKEN_PINCH";
 import { buildStageTokenConstruction } from "./buildStageTokenConstruction";
 import { projectileFlight } from "./projectileFlight";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { STAGE_SHAFT_TOKEN_KINDS } from "./STAGE_SHAFT_TOKEN_KINDS";
 
 /** Slender shaft stage token. */
 export function createStageShaftTokenArchetype(
-  params: AutoMovieArchetypeStageShaftToken.IParams,
+  params: Omit<AutoMovieArchetypeStageShaftToken.IParams, "model"> &
+    Pick<AutoMovieArchetypeProjectile.IParams, "model">,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageShaftToken.Affordance,
   AutoMovieArchetypeStageShaftToken.Dimension
 > {
   const kind: AutoMovieArchetypeStageShaftToken.Kind = params.kind;
+  if (!STAGE_SHAFT_TOKEN_KINDS.includes(kind))
+    return refuseArchetypeVariant("stageShaftToken", "kind", kind, STAGE_SHAFT_TOKEN_KINDS);
   return buildStageTokenConstruction(kind, params, seed, (builder, d, model) => {
     const length: number = d.length!;
     const head: number = kind === "bolt" ? d.head! : 0;

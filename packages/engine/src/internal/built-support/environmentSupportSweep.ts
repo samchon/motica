@@ -1,8 +1,9 @@
 import type {
   IAutoMovieBuiltEnvironmentSupportSweep,
   IAutoMovieBuiltFloatingBody,
-  IAutoMovieBuiltPlacementBodyLocator,
   IAutoMovieBuiltSupportSweepReport,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
@@ -14,24 +15,18 @@ import type { ICandidateSolid } from "./ICandidateSolid";
 import type { IResolvedBody } from "./IResolvedBody";
 import { firstAtOrBelow } from "./firstAtOrBelow";
 import { resolveBodies } from "./resolveBodies";
+import { supportToleranceFinding } from "./supportToleranceFinding";
 
 export function environmentSupportSweep(
   props: IAutoMovieBuiltEnvironmentSupportSweep.IProps,
-): IAutoMovieBuiltSupportSweepReport {
+): IAutoMovieResult<IAutoMovieBuiltSupportSweepReport, IAutoMovieConstraintError, IAutoMovieBuiltSupportSweepReport | null> {
   const tolerance: number = props.tolerance ?? AutoMovieEngineSupportTolerance;
   if (tolerance < 0)
-    throw new RangeError(
-      `building support tolerance must be non-negative, but was ${String(tolerance)}`,
-    );
+    return { success: false, value: null, errors: [supportToleranceFinding("$input.tolerance", tolerance)] };
   const groundY: number = props.groundY ?? 0;
 
-  const {
-    resolved,
-    unresolved,
-  }: {
-    resolved: IResolvedBody[];
-    unresolved: IAutoMovieBuiltPlacementBodyLocator[];
-  } = resolveBodies(props.environment);
+  const bodies = resolveBodies(props.environment);
+  const { resolved, unresolved } = bodies.value;
   // Descending top heights make the first footprint hit below the slack-adjusted
   // ceiling the nearest admitted candidate.
   const descending: ICandidateSolid[] = resolved
@@ -80,12 +75,12 @@ export function environmentSupportSweep(
       below: nearest,
     });
   }
-  return {
+  return { ...bodies, value: {
     measured: resolved.length,
     compared,
     grounded,
     borne,
     floating,
     unresolved,
-  };
+  } };
 }

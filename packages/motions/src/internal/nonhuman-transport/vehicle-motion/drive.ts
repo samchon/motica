@@ -4,8 +4,9 @@ import type {
   IAutoMovieMotionPose,
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "../refuseVehicleDrive";
 
 import { readVehicleRideRate, type IVehicleRide } from "../vehicleRide";
 import { prepare } from "./drive-operations/prepare";
@@ -21,7 +22,7 @@ import { prepare } from "./drive-operations/prepare";
 export function drive<Link extends string>(
   props: IAutoMovieMotionVehicleDrive.IProps<Link>,
 ): IAutoMovieMotionVehicleDrive.IResult<Link> {
-  const ride: IVehicleRide<Link> | IAutoMovieMotionVehicleDriveFailure =
+  const ride: IVehicleRide<Link> | VehicleDriveRefusal =
     prepare(props);
   if ("success" in ride) return ride;
   const trajectory: IAutoMovieMotionTrajectory.IPlan = props.trajectory;
@@ -43,7 +44,7 @@ export function drive<Link extends string>(
   );
   return {
     success: true,
-    plan: {
+    value: {
       entity: props.entity,
       start: trajectory.knots[0]!,
       end: ride.settles ? trajectory.knots.at(-1)! : Infinity,

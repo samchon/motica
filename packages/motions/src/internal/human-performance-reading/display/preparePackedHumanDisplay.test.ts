@@ -1,13 +1,15 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -15,6 +17,9 @@ import {
   AutoMovieMotionHumanPhases,
 } from "../../../index";
 
+import type { IPackedHumanDisplay } from "./IPackedHumanDisplay";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
+import { standingPerformanceState } from "../../test/motions/standingPerformanceState";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { preparedCurve } from "../../test/motions/preparedCurve";
 import { preparedMotion } from "../../test/motions/preparedMotion";
@@ -45,6 +50,27 @@ const BODY_ORDER: readonly AutoMovieHumanoidBone[] = [
 ];
 
 describe("preparePackedHumanDisplay", () => {
+  test("packs only realized rows when a performer is absent", async (): Promise<void> => {
+    const { state }: standingPerformanceState.IResult = await standingPerformanceState();
+    const packed: ReturnType<typeof preparePackedHumanDisplay> =
+      preparePackedHumanDisplay(state, state.end, {
+        people: [
+          { subject: "missing", order: BODY_ORDER },
+          { subject: "actor", order: ["hips"] },
+        ],
+        rate: 24,
+        start: 0,
+        frames: 3,
+      });
+    assert.ok(!packed.success && packed.value !== null);
+    assert.equal(packed.errors.length, 1);
+    assert.equal(packed.errors[0]?.axis, "performer");
+    assert.equal(packed.errors[0]?.value, "missing");
+    assert.equal(packed.value.tracks.length, 1);
+    assert.equal(packed.value.tracks[0]?.subject, "actor");
+    assert.equal(packed.value.bytes, 3 * 2 * PACKED_HUMAN_DISPLAY_STRIDE * 8);
+  });
+
   test("matches live display rows bit-for-bit across moving and held actors with shutter offsets", async () => {
     const body = await humanFixtureBody("m-average");
     const slide: IAutoMovieMotionHumanPlaying = {
@@ -81,14 +107,14 @@ describe("preparePackedHumanDisplay", () => {
       name: "stand",
       params: {},
       template(context: IAutoMovieMotionHumanActionContext) {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 1, fixed: true, event: false }],
-        });
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        }));
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [],
-        });
+        }));
       },
     };
     const performers: IAutoMovieMotionHumanPerformer[] = [
@@ -121,7 +147,7 @@ describe("preparePackedHumanDisplay", () => {
     const rate: number = 24;
     const frames: number = 13;
     const offsets: readonly number[] = [0, 0.5];
-    const packed = preparePackedHumanDisplay(state, state.end, {
+    const packed: IPackedHumanDisplay = requireMotionValue(preparePackedHumanDisplay(state, state.end, {
       people: [
         { subject: "mover", order: BODY_ORDER },
         { subject: "still", order: BODY_ORDER },
@@ -130,13 +156,13 @@ describe("preparePackedHumanDisplay", () => {
       start: 0,
       frames,
       offsets,
-    });
+    }));
     assert.equal(packed.tracks.length, 2);
     const expectedBytes: number =
       2 * frames * offsets.length * (BODY_ORDER.length + 1) * PACKED_HUMAN_DISPLAY_STRIDE * 8;
     assert.equal(packed.bytes, expectedBytes);
 
-    const live = prepareHumanDisplayBatch(
+    const live: IAutoMovieMotionHumanPerformance.IDisplayReader = requireMotionValue(prepareHumanDisplayBatch(
       state,
       state.end,
       {
@@ -145,8 +171,8 @@ describe("preparePackedHumanDisplay", () => {
           { subject: "still", pose: true, bones: BODY_ORDER },
         ],
       },
-      () => undefined,
-    );
+      (): undefined => undefined,
+    ));
     const rowsPerSample: number = BODY_ORDER.length + 1;
     for (let f: number = 0; f < frames; ++f) {
       for (let s: number = 0; s < offsets.length; ++s) {
@@ -191,14 +217,14 @@ describe("preparePackedHumanDisplay", () => {
       name: "stand",
       params: {},
       template(context: IAutoMovieMotionHumanActionContext) {
-        const phases = AutoMovieMotionHumanPhases.sequence(context, {
+        const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "held"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
           phases: [{ name: "held", length: 1, fixed: true, event: false }],
-        });
-        return AutoMovieMotionHumanAuthoring.prepare(context, {
+        }));
+        return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
           phases,
           base: AutoMovieMotionHumanBase.entered(context, { phases }),
           parts: [],
-        });
+        }));
       },
     };
     const state = new HumanPerformanceState({
@@ -226,13 +252,13 @@ describe("preparePackedHumanDisplay", () => {
       },
     };
 
-    const packed = preparePackedHumanDisplay(state, state.end, {
+    const packed: IPackedHumanDisplay = requireMotionValue(preparePackedHumanDisplay(state, state.end, {
       people: [{ subject: "still", order: BODY_ORDER }],
       rate: 24,
       start: 0,
       frames: 24,
       precision: "float32",
-    });
+    }));
     // One held-pose read during preparation plus t = 0 (non-held boundary).
     assert.ok(reads <= 2, `expected <= 2 reads for 24 still frames, got ${reads}`);
     assert.ok(packed.tracks[0]!.values instanceof Float32Array);

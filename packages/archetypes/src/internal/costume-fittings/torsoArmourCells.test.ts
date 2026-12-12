@@ -70,13 +70,14 @@ describe("torsoArmourCells", (): void => {
     assert.equal(covered(cells, { x: 0.149, y: 0, z: 0 }), true, "side");
   });
 
-  test("hangs hollow sleeves from a shirt out to its record spread", (): void => {
+  test("walls only a shirt's torso, a third of its record spread, leaving its arm openings", (): void => {
     const cells: readonly IArmourProfileCell[] = torsoArmourCells(profile("mail"));
-    assert.equal(cells.length, 16);
-    assert.ok(Math.abs(most(cells, "x") - 0.6) < 1e-12);
-    assert.ok(Math.abs(least(cells, "x") + 0.6) < 1e-12);
-    // The body is a third of the spread; the sleeve is hollow along its axis.
-    assert.equal(covered(cells, { x: 0.4, y: 0.4, z: 0 }), false, "sleeve bore");
-    assert.equal(covered(cells, { x: 0.4, y: 0.449, z: 0 }), true, "sleeve top");
+    assert.equal(cells.length, 8);
+    // The body is a third of the 1.2 m spread; nothing reaches past it.
+    assert.ok(Math.abs(most(cells, "x") - 0.2) < 1e-12);
+    assert.ok(Math.abs(least(cells, "x") + 0.2) < 1e-12);
+    assert.equal(covered(cells, { x: 0.4, y: 0.449, z: 0.149 }), false, "no sleeve");
+    assert.equal(covered(cells, { x: 0.199, y: 0.4, z: 0 }), false, "armhole");
+    assert.equal(covered(cells, { x: 0.199, y: 0, z: 0 }), true, "side");
   });
 });

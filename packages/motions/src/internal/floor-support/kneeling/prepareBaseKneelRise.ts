@@ -7,6 +7,7 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
@@ -18,10 +19,10 @@ import type {
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import {
   AutoMovieMotionHumanEvaluator,
 } from "../../../perform/AutoMovieMotionHumanEvaluator";
@@ -35,6 +36,7 @@ import { HALF_KNEEL_DESCENT_TRACK } from "./HALF_KNEEL_DESCENT_TRACK";
 import { findSupport } from "./findSupport";
 import { prepareEnteredDescent } from "./prepareEnteredDescent";
 import { unavailable } from "./unavailable";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Reverse the fitted half-kneel phases from the displayed entry. */
 export function prepareBaseKneelRise<Instant extends string>(
@@ -42,23 +44,23 @@ export function prepareBaseKneelRise<Instant extends string>(
   props: IAutoMovieMotionHumanBase.IKneelDown<Instant>,
   contact: number,
   settled: number,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const end: number = props.phases.end;
   if (contact <= 0 || settled <= contact || end <= settled)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "times",
       value: { contact, settled },
       reason: "the rise needs a knee release followed by time to reach standing",
       fix: "put contact before settled and both inside the phases",
-    });
+    }, context.offset + contact, context.entry.posture.root);
   if (
     props.knees !== "one" ||
     (props.hands ?? "free") !== "free" ||
     props.on !== undefined ||
     context.carrier !== undefined
   )
-    throw unavailable("the prepared rise needs a free-handed half kneel on fixed ground at its entered site");
+    return unavailable(context, "the prepared rise needs a free-handed half kneel on fixed ground at its entered site");
 
   const { entry, body }: IAutoMovieMotionHumanActionContext = context;
   const from: IAutoMovieMotionHumanEntryState["from"] = entry.from;
@@ -84,11 +86,14 @@ export function prepareBaseKneelRise<Instant extends string>(
   );
   const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
     AutoMovieMotionHumanPosture.prepareDisplay(body);
-  const motion: IAutoMovieMotionHumanPrepared =
-    reusable?.motion ?? prepareEnteredDescent(context, lead, contact, end, display);
+  const descent = reusable === undefined
+    ? prepareEnteredDescent(context, lead, contact, end, display)
+    : { success: true as const, value: reusable.motion };
+  if (!descent.success) return descent;
+  const motion: IAutoMovieMotionHumanPrepared = descent.value;
   const track: IAutoMovieMotionHumanPreparedTrack | undefined = motion.tracks[0];
   if (track?.type !== "posture")
-    throw unavailable("the half-kneel has no prepared posture to reverse");
+    return unavailable(context, "the half-kneel has no prepared posture to reverse");
 
   const knee: IAutoMovieMotionHumanPreparedContact["part"] =
     `${lead}LowerLeg`;
@@ -99,7 +104,7 @@ export function prepareBaseKneelRise<Instant extends string>(
     );
   const enteredAt: number = reusable?.share ?? 1;
   if (bearing === undefined || bearing.start <= 0 || enteredAt < bearing.start)
-    throw unavailable("the requested leading knee has no prepared bearing at entry");
+    return unavailable(context, "the requested leading knee has no prepared bearing at entry");
 
   const landingShare: number = bearing.start;
   const landed: number = landingShare * motion.end;
@@ -114,7 +119,7 @@ export function prepareBaseKneelRise<Instant extends string>(
     entry.supports.length !== retained.length ||
     [...supports.values()].includes(undefined)
   )
-    throw unavailable("the entered knee and feet must still bear on the descent's original ground");
+    return unavailable(context, "the entered knee and feet must still bear on the descent's original ground");
 
   const entered: IAutoMovieMotionHumanPosture | undefined =
     reusable === undefined ? readFloorEntryPosture(context) : undefined;
@@ -143,7 +148,7 @@ export function prepareBaseKneelRise<Instant extends string>(
         (attitude * Math.PI) / 180
     );
   }))
-    throw unavailable("the displayed entry has moved away from the fitted half kneel");
+    return unavailable(context, "the displayed entry has moved away from the fitted half kneel");
 
   const duration: number = settled - contact;
   const rate: number = landed / duration;
@@ -167,7 +172,7 @@ export function prepareBaseKneelRise<Instant extends string>(
       (window) => window.part === part && window.kind === "plant",
     );
     if (foot === undefined)
-      throw unavailable("the descent did not prepare both foot supports");
+      return unavailable(context, "the descent did not prepare both foot supports");
     remapped.push({
       part,
       kind: "plant",
@@ -178,7 +183,7 @@ export function prepareBaseKneelRise<Instant extends string>(
   }
   const prepareRead: IAutoMovieMotionHumanPreparedPosture["prepareRead"] =
     track.prepareRead;
-  return prepareHumanPlan({
+  return { ...descent, value: prepareHumanPlan({
     base: { kind: "standing" },
     end,
     events: [
@@ -195,7 +200,7 @@ export function prepareBaseKneelRise<Instant extends string>(
             return reverse(read, entered ?? read(landed));
           },
         }),
-  });
+  }) };
 
   function riseShare(share: number): number {
     if (share >= landingShare) return contactShare;

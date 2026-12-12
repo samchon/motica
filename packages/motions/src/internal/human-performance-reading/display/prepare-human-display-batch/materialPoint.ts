@@ -8,7 +8,7 @@ import { worldPoint } from "../../worldPoint";
 import type { ContactPoint } from "../ContactPoint";
 
 export function materialPoint(
-  material: IAutoMovieMotionHumanContactWindow.IMaterial,
+  material: Pick<IAutoMovieMotionHumanContactWindow.IMaterial, "point" | "normal">,
   frame: IAutoMovieRigidTransform,
 ): ContactPoint {
   return {

@@ -1,9 +1,10 @@
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import type { IArchetypeCaptureSubject } from "./capture-subjects/IArchetypeCaptureSubject";
 import { createStillArchetypeCaptureSubject } from "./capture-subjects/createStillArchetypeCaptureSubject";
+import { requireArchetypeFixture } from "../../internal/seeded-parameters/requireArchetypeFixture";
 
 /**
  * Rear-access states of every coarse car class, without a performer.
@@ -12,9 +13,7 @@ import { createStillArchetypeCaptureSubject } from "./capture-subjects/createSti
  *   each class's load opening.
  * @throws {RangeError} If an opening has no positive travel.
  */
-export function archetypeCaptureCarOpenings(): Readonly<
-  Record<string, IArchetypeCaptureSubject>
-> {
+export function archetypeCaptureCarOpenings(): IArchetypeCaptureSubject {
   const selected: ReadonlySet<AutoMovieArchetypeCar.Affordance> = new Set([
     "rearLeftDoor",
     "rearRightDoor",
@@ -22,12 +21,14 @@ export function archetypeCaptureCarOpenings(): Readonly<
     "rearRightWindow",
     "boot",
     "slidingDoor",
+    "cargoLeftDoor",
+    "cargoRightDoor",
     "tailgate",
   ]);
   const members: Record<string, AutoMovieArchetype> = {};
   for (const kind of AutoMovieArchetypeCar.KINDS) {
-    const car: ReturnType<typeof AutoMovieArchetypeCar.create> =
-      AutoMovieArchetypeCar.create({ kind }, 17);
+    const car: Extract<ReturnType<typeof AutoMovieArchetypeCar.create>, IAutoMovieResult.ISuccess<unknown>>["value"] =
+      requireArchetypeFixture(AutoMovieArchetypeCar.create({ kind }, 17));
     const movements: Partial<Record<AutoMovieArchetypeCar.Affordance, number>> =
       {};
     for (const id of selected) {
@@ -45,7 +46,7 @@ export function archetypeCaptureCarOpenings(): Readonly<
       movements[id] = contact.travel;
     }
     members[`${kind}-closed`] = car;
-    members[`${kind}-open`] = car.articulate(movements);
+    members[`${kind}-open`] = requireArchetypeFixture(car.articulate(movements));
   }
-  return { "car-rear-openings": createStillArchetypeCaptureSubject(members) };
+  return createStillArchetypeCaptureSubject(members);
 }

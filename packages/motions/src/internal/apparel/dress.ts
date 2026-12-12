@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -7,7 +8,6 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDress,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -51,7 +51,7 @@ import { oppositeSide } from "./dress/oppositeSide";
  */
 export function dress(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDress.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const params: IAutoMovieMotionHumanDress.IParams = context.params;
   const holder: AutoMovieHumanSide =
     params.hand ?? selectHeldPropHand(context.entry.holds, params.prop, undefined);
@@ -84,18 +84,22 @@ export function dress(
           },
         }
       : { type: "site", site: `ear${Other}` };
-  const opposite: string | undefined =
+  const opposing: ReturnType<typeof oppositeSide> | undefined =
     params.item === "hat"
       ? oppositeSide(context, params.prop, holder)
       : undefined;
-  const reach: number = AutoMovieMotionHumanReach.prepareMeasure(context, {
+  if (opposing?.success === false) return opposing;
+  const opposite: string | undefined = opposing?.value;
+  const measured: ReturnType<ReturnType<typeof AutoMovieMotionHumanReach.prepareMeasure>> = AutoMovieMotionHumanReach.prepareMeasure(context, {
     limb: holder === "left" ? "leftArm" : "rightArm",
     side: holder,
     target: worn,
     effector: { type: "held", prop: params.prop, site: "wear" },
-  })(0).travel;
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  })(0);
+  if (!measured.success) return withContactWarnings(measured, opposing);
+  const reach: number = measured.value.travel;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string, "ready">> =
+    AutoMovieMotionHumanPhases.sequenceResult<string, "ready">(context, {
       ...(params.manner === undefined ? {} : { manner: params.manner }),
       phases: [
         {
@@ -112,7 +116,9 @@ export function dress(
       ],
       names: { strokeStart: "ready" },
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return withContactWarnings(timed, opposing, measured);
+  const phases: IAutoMovieMotionHumanPhases<string> = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     family: "dress",
     interrupts: {
       stand: [
@@ -209,5 +215,5 @@ export function dress(
           }),
     ],
     decisive: "stroke",
-  });
+  }), opposing, measured, timed);
 }

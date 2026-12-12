@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineVector3, AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieHumanLimbGoal, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPosture, IAutoMoviePose, IAutoMovieResolvedBones, IAutoMovieSeededChainFit, IAutoMovieVector3, IAutoMovieResolvedBone, IAutoMovieSwivelNear } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieHumanLimbGoal, IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPosture, IAutoMoviePose, IAutoMovieResolvedBones, IAutoMovieSeededChainFit, IAutoMovieVector3, IAutoMovieResolvedBone, IAutoMovieSwivelNear } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
@@ -11,7 +11,6 @@ import { prepareFitHumanLimb } from "./prepareFitHumanLimb";
 import {
   prepareStandPosture,
 } from "../locomotion/prepareStandPosture";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareApplyHumanLimbFit } from "../limb-chain-placement/prepareApplyHumanLimbFit";
 import { nclose } from "@automovie/config";
 import {
@@ -19,10 +18,43 @@ import {
   AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanPerformance,
 } from "../../index";
-import { HumanLimbVanishedRefusal } from "../limb-chain-placement/HumanLimbVanishedRefusal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { mirrorHumanLimbGoal } from "../bone-symmetry/mirrorHumanLimbGoal";
 import { mirrorHumanPose } from "../bone-symmetry/mirrorHumanPose";
 import { prepareFitted as humanLimbPairPrepareFitted } from "../body-kinematics/human-limb-pair/prepareFitted";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+
+test("both limb fit frames report all independent invalid fields at the requested second", async (): Promise<void> => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const pose: IAutoMoviePose = prepareResolveHumanPosture(body)(
+    prepareStandPosture(body)({ x: 0, y: 0, z: 0 }, 0),
+  ).pose;
+  const goal: IAutoMovieHumanLimbGoal = {
+    point: { x: NaN, y: 1, z: 0 },
+    bend: { x: 1, y: Infinity, z: 0 },
+    rotation: { x: 0, y: 0, z: NaN, w: 1 },
+    contact: { x: 0, y: 0, z: -Infinity },
+    reach: "exact",
+  };
+  const film: number = 7.125;
+  for (const result of [
+    prepareFitHumanLimb(body, "leftArm")(pose, goal, [], undefined, undefined, film),
+    prepareApplyHumanLimbFit(body, "leftArm")(pose, goal, [], undefined, undefined, false, undefined, film),
+  ]) {
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map((error: IAutoMovieMotionError): string => error.path), [
+      "leftArm.point", "leftArm.bend", "leftArm.rotation", "leftArm.contact",
+    ]);
+    for (const error of result.errors) {
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.severity, "error");
+      assert.equal(error.location?.filmTime, film);
+      assert.ok(error.fix.length > 0);
+    }
+  }
+});
+
 /**
  * How near a fitted hand lies to its goal, metres: a millimetre, the goal
  * tolerance an arm's plan is solved to (`HUMAN_ARM_TRAJECTORY_TOLERANCE`).
@@ -52,10 +84,10 @@ describe("prepareFitHumanLimb", async () => {
   };
 
   test("puts the hand on its goal within a millimetre and leaves a seed", () => {
-    const fitted: IAutoMovieSeededChainFit = prepareFitHumanLimb(body, "leftArm")(pose, goal, [
+    const fitted: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "leftArm")(pose, goal, [
       "left",
       "right",
-    ]);
+    ]));
     const hand: IAutoMovieVector3 =
       body.poseResolution.resolveMap(fitted.pose)[AutoMovieEngineBoneIndex.leftHand]!.worldPosition;
     assert.ok(Math.hypot(hand.x - goal.point.x, hand.y - goal.point.y, hand.z - goal.point.z) <= REACH);
@@ -94,13 +126,14 @@ describe("prepareFitHumanLimb admission", () => {
       bend: bones[AutoMovieEngineBoneIndex.rightLowerArm]!.worldPosition,
       rotation: bones[AutoMovieEngineBoneIndex.rightHand]!.worldRotation,
     };
-    const doors: ((goal: IAutoMovieHumanLimbGoal) => unknown)[] = [
-      (goal) => prepareApplyHumanLimbFit(body, "rightArm")(pose, goal, []),
-      (goal) => prepareFitHumanLimb(body, "rightArm")(pose, goal, []),
+    type Reading = IAutoMovieResult<IAutoMovieSeededChainFit, IAutoMovieMotionError, null>;
+    const doors: ((goal: IAutoMovieHumanLimbGoal) => Reading)[] = [
+      (goal: IAutoMovieHumanLimbGoal): Reading => prepareApplyHumanLimbFit(body, "rightArm")(pose, goal, []),
+      (goal: IAutoMovieHumanLimbGoal): Reading => prepareFitHumanLimb(body, "rightArm")(pose, goal, []),
     ];
 
     // 1. A finite goal fits.
-    assert.ok(doors.every((door) => door(resting) !== undefined), "the resting goal fits through both doors");
+    for (const door of doors) assert.ok(requireMotionValue(door(resting)).pose, "the resting goal fits through both doors");
 
     // 2. Broken goals are refused, the field named.
     const broken: [string, IAutoMovieHumanLimbGoal][] = [
@@ -117,18 +150,11 @@ describe("prepareFitHumanLimb admission", () => {
     ];
     for (const [field, goal] of broken)
       for (const [d, door] of doors.entries()) {
-        let axis: string | undefined;
-        try {
-          door(goal);
-        } catch (error) {
-          if (
-            error instanceof AutoMovieMotionHumanRefusal &&
-            error.kind === "parameter"
-          )
-            axis = error.axis;
-          else throw error;
-        }
-        assert.deepStrictEqual(axis, `rightArm.${field}`, `door ${d} refuses the broken ${field}`);
+        const result: Reading = door(goal);
+        const finding: IAutoMovieMotionError = readMotionFinding(result);
+        assert.equal(result.value, null);
+        assert.equal(finding.kind, "parameter");
+        assert.deepStrictEqual(finding.axis, `rightArm.${field}`, `door ${d} refuses the broken ${field}`);
       }
   });
 });
@@ -183,9 +209,10 @@ describe("prepareFitHumanLimb reach", () => {
         ...(reach === undefined ? {} : { reach }),
       };
     }
-    const doors: ((g: IAutoMovieHumanLimbGoal) => IAutoMovieSeededChainFit)[] = [
-      (g) => prepareApplyHumanLimbFit(body, "rightArm")(pose, g, []),
-      (g) => prepareFitHumanLimb(body, "rightArm")(pose, g, []),
+    type Reading = IAutoMovieResult<IAutoMovieSeededChainFit, IAutoMovieMotionError, null>;
+    const doors: ((goal: IAutoMovieHumanLimbGoal) => Reading)[] = [
+      (goal: IAutoMovieHumanLimbGoal): Reading => prepareApplyHumanLimbFit(body, "rightArm")(pose, goal, []),
+      (goal: IAutoMovieHumanLimbGoal): Reading => prepareFitHumanLimb(body, "rightArm")(pose, goal, []),
     ];
     function wrist(fit: IAutoMovieSeededChainFit): IAutoMovieVector3 {
       return body.poseResolution.resolveMap(fit.pose)[
@@ -195,15 +222,10 @@ describe("prepareFitHumanLimb reach", () => {
 
     // 1. Exact past reach: refused with its shortfall.
     for (const [d, door] of doors.entries()) {
-      let refused: AutoMovieMotionHumanRefusal | undefined;
-      try {
-        door(goal(length + 0.1, "exact"));
-      } catch (error) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        refused = error;
-      }
-      assert.ok(refused !== undefined &&
-          refused.kind === "reach" &&
+      const result: Reading = door(goal(length + 0.1, "exact"));
+      const refused: IAutoMovieMotionError = readMotionFinding(result);
+      assert.equal(result.value, null);
+      assert.ok(refused.kind === "reach" &&
           refused.axis === "rightArm.point" &&
           typeof refused.value === "number" &&
           nclose(refused.value, 100, 0.5), `door ${d} refuses the exact goal past reach with its shortfall`);
@@ -212,14 +234,14 @@ describe("prepareFitHumanLimb reach", () => {
     // 2. Toward, or unmarked: fitted short of the point.
     for (const reach of ["toward", undefined] as const)
       for (const [d, door] of doors.entries()) {
-        const at: IAutoMovieVector3 = wrist(door(goal(length + 0.1, reach)));
+        const at: IAutoMovieVector3 = wrist(requireMotionValue(door(goal(length + 0.1, reach))));
         assert.ok(AutoMovieEngineVector3.distance(shoulder, at) <= length + 0.001, `door ${d} fits the ${reach ?? "unmarked"} goal within the arm's reach`);
       }
 
     // 3. Exact within reach: on the point.
     for (const [d, door] of doors.entries())
       assert.ok(AutoMovieEngineVector3.distance(
-          wrist(door(goal(length - 0.1, "exact"))),
+          wrist(requireMotionValue(door(goal(length - 0.1, "exact")))),
           ahead(length - 0.1),
         ) <= 0.001, `door ${d} fits the exact goal within reach on its point`);
   });
@@ -247,7 +269,7 @@ describe("prepareFitHumanLimb continuation", () => {
   function legs(body: IAutoMovieMotionHumanBody, pose: IAutoMoviePose): void {
     const bones = body.poseResolution.resolveMap(pose);
     const foot = bones[AutoMovieEngineBoneIndex.rightFoot]!;
-    const quiet = prepareFitHumanLimb(body, "rightLeg")(
+    const quiet: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "rightLeg")(
       pose,
       {
         point: foot.worldPosition,
@@ -255,7 +277,7 @@ describe("prepareFitHumanLimb continuation", () => {
         rotation: foot.worldRotation,
       },
       [],
-    );
+    ));
     const hip: IAutoMovieVector3 =
       bones[AutoMovieEngineBoneIndex.rightUpperLeg]!.worldPosition;
     const start: IAutoMovieHumanLimbGoal = {
@@ -270,7 +292,7 @@ describe("prepareFitHumanLimb continuation", () => {
       const limb = `${side}Leg` as const;
       const end = `${side}Foot` as const;
       const goal = side === "right" ? start : mirrorHumanLimbGoal(start);
-      const previous = prepareFitHumanLimb(body, limb)(pose, goal, []);
+      const previous: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, limb)(pose, goal, []));
       const prior = previous.seed!;
       const held = body.poseResolution.resolveMap(previous.pose)[
         AutoMovieEngineBoneIndex[end]
@@ -281,29 +303,30 @@ describe("prepareFitHumanLimb continuation", () => {
           y: height,
           z: 0,
         });
-        const cold = prepareFitHumanLimb(body, limb)(
+        const cold: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, limb)(
           pose,
           { ...goal, point, rotation: held },
           [],
-        );
+        ));
         const rotation = body.poseResolution.resolveMap(cold.pose)[
           AutoMovieEngineBoneIndex[end]
         ]!.worldRotation;
-        const fitted = prepareFitHumanLimb(body, limb)(
+        const fitted: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, limb)(
           pose,
           { ...goal, point, rotation },
           [],
           undefined,
           { ...prior, tolerance: 0.0001 },
-        );
+        ));
         const shown = body.poseResolution.resolveMap(fitted.pose)[
           AutoMovieEngineBoneIndex[end]
         ]!;
+        const miss: number = AutoMovieEngineVector3.distance(shown.worldPosition, point);
+        const angle: number = AutoMovieEngineQuaternion.angle(shown.worldRotation, rotation);
         assert.ok(fitted.seed?.vanished === true &&
             fitted.seed.branch === prior.branch &&
-            AutoMovieEngineVector3.distance(shown.worldPosition, point) <= 1e-6 &&
-            AutoMovieEngineQuaternion.angle(shown.worldRotation, rotation) <=
-              1e-6, `${limb} keeps its branch and meets the admitted ankle target`);
+            miss <= 1e-6 && angle <= 1e-6,
+          `${limb} keeps its branch and meets the admitted ankle target at ${height} m: ${JSON.stringify({ prior, seed: fitted.seed, miss, angle })}`);
         return shown;
       }
       const before = sample(0.055 - interval);
@@ -343,13 +366,13 @@ describe("prepareFitHumanLimb continuation", () => {
         rotation: hand.worldRotation,
       };
     }
-    const first = prepareFitHumanLimb(body, "rightArm")(
+    const first: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "rightArm")(
       pose,
       goal(145, 110, 0),
       [],
-    );
+    ));
     const next = goal(-20, 0, -80);
-    const cold = prepareFitHumanLimb(body, "rightArm")(pose, next, []);
+    const cold: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "rightArm")(pose, next, []));
     const hand = body.poseResolution.resolveMap(cold.pose)[
       AutoMovieEngineBoneIndex.rightHand
     ]!;
@@ -360,25 +383,19 @@ describe("prepareFitHumanLimb continuation", () => {
           0.001 &&
         AutoMovieEngineQuaternion.angle(hand.worldRotation, next.rotation!) <=
           Math.PI / 180, "the arm reaches the next hand turn cold");
-    assert.ok(refused(() =>
+    assert.ok(refused((): IAutoMovieResult<unknown, IAutoMovieMotionError, null> =>
         prepareFitHumanLimb(body, "rightArm")(pose, next, [], undefined, near),
       ) === "rightArm", "the arm's earlier wrist arc cannot continue to that turn");
 
-    function refused(fit: () => unknown): "leftArm" | "rightArm" {
-      try {
-        fit();
-      } catch (error) {
-        if (
-          error instanceof HumanLimbVanishedRefusal &&
-          error.kind === "reach" &&
-          error.axis === "rotation" &&
-          (error.value === "leftArm" || error.value === "rightArm") &&
-          error.reason.includes(error.value)
-        )
-          return error.value;
-        throw error;
-      }
-      throw new Error("Expected the disconnected hand turn to refuse");
+    function refused(fit: () => IAutoMovieResult<unknown, IAutoMovieMotionError, null>): "leftArm" | "rightArm" {
+      const result: ReturnType<typeof fit> = fit();
+      const finding: IAutoMovieMotionError = readMotionFinding(result);
+      assert.equal(result.value, null);
+      assert.equal(finding.kind, "reach");
+      assert.equal(finding.axis, "rotation");
+      assert.ok(finding.value === "leftArm" || finding.value === "rightArm");
+      assert.ok(finding.reason.includes(finding.value));
+      return finding.value;
     }
     const image: IAutoMoviePose = mirrorHumanPose(pose);
     const reflected: IAutoMovieHumanLimbGoal = mirrorHumanLimbGoal(next);
@@ -388,10 +405,10 @@ describe("prepareFitHumanLimb continuation", () => {
       bend: bones[AutoMovieEngineBoneIndex.leftLowerArm]!.worldPosition,
     };
     assert.deepStrictEqual([
-        refused(() =>
+        refused((): IAutoMovieResult<unknown, IAutoMovieMotionError, null> =>
           prepareFitHumanLimb(body, "rightArm")(pose, next, [], undefined, near),
         ),
-        refused(() =>
+        refused((): IAutoMovieResult<unknown, IAutoMovieMotionError, null> =>
           prepareFitHumanLimb(body, "leftArm")(
             image,
             reflected,
@@ -400,14 +417,14 @@ describe("prepareFitHumanLimb continuation", () => {
             near,
           ),
         ),
-        refused(() =>
+        refused((): IAutoMovieResult<unknown, IAutoMovieMotionError, null> =>
           humanLimbPairPrepareFitted(body)(
             pose,
             { left: other, right: next },
             { right: near },
           ),
         ),
-        refused(() =>
+        refused((): IAutoMovieResult<unknown, IAutoMovieMotionError, null> =>
           humanLimbPairPrepareFitted(body)(
             image,
             { left: reflected, right: mirrorHumanLimbGoal(other) },
@@ -467,13 +484,13 @@ describe("prepareFitHumanLimb continuation", () => {
       asked: IAutoMovieHumanLimbGoal;
       continued: () => ReturnType<ReturnType<typeof prepareFitHumanLimb>>;
     } {
-      const first = prepareFitHumanLimb(body, "rightArm")(
+      const first: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "rightArm")(
         pose,
         goal(flexion, abduction, elbow, axis, 0),
         [],
-      );
+      ));
       const asked = goal(flexion, abduction, elbow, axis, turn);
-      const cold = prepareFitHumanLimb(body, "rightArm")(pose, asked, []);
+      const cold: IAutoMovieSeededChainFit = requireMotionValue(prepareFitHumanLimb(body, "rightArm")(pose, asked, []));
       return {
         miss: AutoMovieEngineQuaternion.angle(
           body.poseResolution.resolveMap(cold.pose)[
@@ -482,7 +499,7 @@ describe("prepareFitHumanLimb continuation", () => {
           asked.rotation!,
         ),
         asked,
-        continued: () =>
+        continued: (): ReturnType<ReturnType<typeof prepareFitHumanLimb>> =>
           prepareFitHumanLimb(body, "rightArm")(pose, asked, [], undefined, {
             ...first.seed!,
             tolerance: 0.0001,
@@ -492,7 +509,7 @@ describe("prepareFitHumanLimb continuation", () => {
     // No elbow path takes the turn: the arm continues on its own seed, the
     // hand on its point and the turn giving way.
     const none = read(0, 10, 90, { x: 0, y: 1, z: 0 }, -90);
-    const given = none.continued();
+    const given: IAutoMovieSeededChainFit = requireMotionValue(none.continued());
     assert.ok(none.miss > (10 * Math.PI) / 180 &&
         given.seed?.vanished === true &&
         given.seed.unreached === true &&
@@ -504,13 +521,12 @@ describe("prepareFitHumanLimb continuation", () => {
         ) <= 0.001, "a turn no elbow path takes gives way on the continued arm");
     // Another elbow path takes the turn: the continued arm refuses the jump.
     const other = read(60, 20, 10, { x: 1, y: 0, z: 0 }, 180);
-    let jumped: string = "";
-    try {
-      other.continued();
-    } catch (error) {
-      if (!(error instanceof HumanLimbVanishedRefusal)) throw error;
-      jumped = error.reason;
-    }
+    const declined: ReturnType<typeof other.continued> = other.continued();
+    const finding: IAutoMovieMotionError = readMotionFinding(declined);
+    assert.equal(declined.value, null);
+    assert.equal(finding.kind, "reach");
+    assert.equal(finding.axis, "rotation");
+    const jumped: string = finding.reason;
     assert.ok(other.miss <= 1e-6 &&
         jumped.includes("the next lies on another elbow path"), "a turn on another elbow path refuses");
   }

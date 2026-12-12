@@ -1,4 +1,5 @@
 import { nclose, vclose } from "@automovie/config";
+import { requireTrajectoryValue } from "../internal/test/engine/motion/requireTrajectoryValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -15,6 +16,13 @@ import {
   AutoMovieEngineMotionStride,
   AutoMovieEngineMotionTrajectory,
 } from "../index";
+
+/** The clock of an admitted stride fixture. */
+function preparedClock(props: IAutoMovieMotionCycle.ITime): IAutoMovieMotionCycle.IPlanned {
+  const result = AutoMovieEngineMotionCycle.prepareFromTime(props);
+  assert.ok(result.success);
+  return result.value;
+}
 
 /*
  * A unit-scale frame at a position, turned by a heading about +Y, radians.
@@ -38,13 +46,32 @@ function frame(
 function planned(
   props: IAutoMovieMotionStride.IProps,
 ): IAutoMovieMotionStride.IPlan {
-  const result: IAutoMovieMotionStride.ISuccess | IAutoMovieMotionStride.IFailure =
+  const result: IAutoMovieMotionStride.IResult =
     AutoMovieEngineMotionStride.preparePlan(props);
-  if (result.success === false) throw new Error(result.reason);
+  if (result.success === false) throw new Error(result.errors[0]!.reason);
   return result.value;
 }
 
 describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
+  test("collects authored stance and search errors before asking for the carrier", (): void => {
+    const result = AutoMovieEngineMotionStride.preparePlace({
+      carrier: () => { throw new Error("An invalid stride cannot sample its carrier."); },
+      mount: { x: 0, y: 0, z: 0 },
+      stances: [{ start: 1, end: 0 }],
+      lift: -1,
+      start: 0,
+      end: 1,
+      foothold: { sole: [], radius: -1, spacing: 0 },
+    });
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.stances[0].end",
+      "$input.lift",
+      "$input.foothold.radius",
+      "$input.foothold.spacing",
+    ]);
+  });
+
   /**
    * Both stride entry points prepare the same holding sole on uneven ground.
    *
@@ -98,7 +125,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       start: 0,
       end: 1.25,
       lift: 0.1,
-      cycle: AutoMovieEngineMotionCycle.prepareFromTime({
+      cycle: preparedClock({
         name: "stride",
         start: 0,
         frequency: 1,
@@ -123,8 +150,8 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       AutoMovieEngineMotionStride.preparePlan({ ...base, foothold });
     const authored: ReturnType<typeof AutoMovieEngineMotionStride.preparePlace> =
       AutoMovieEngineMotionStride.preparePlace({ ...base, foothold, stances });
-    if (!cyclic.success) throw new Error(cyclic.reason);
-    if (!authored.success) throw new Error(authored.reason);
+    if (!cyclic.success) throw new Error(cyclic.errors[0]!.reason);
+    if (!authored.success) throw new Error(authored.errors[0]!.reason);
 
     const groundCount: number = groundReads;
     const carrierCount: number = carrierReads;
@@ -160,8 +187,8 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       AutoMovieEngineMotionStride.preparePlace({ ...base, foothold: fixed, stances }),
     ])
       assert.ok(!attempt.success &&
-          attempt.reason.includes("stance 0 at 0 s") &&
-          attempt.reason.includes("clearance under the whole sole"), "a supported centre with the sole over the ledge gives a stance refusal");
+          attempt.errors[0]!.reason.includes("stance 0 at 0 s") &&
+          attempt.errors[0]!.reason.includes("clearance under the whole sole"), "a supported centre with the sole over the ledge gives a stance refusal");
 
     const tilted: ReturnType<typeof AutoMovieEngineMotionStride.preparePlace> =
       AutoMovieEngineMotionStride.preparePlace({
@@ -186,7 +213,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
         foothold: fixed,
         stances,
       });
-    assert.ok(!tilted.success && tilted.reason.includes("outside the stance range"), "a 20 cm rise moves 10 cm along the rolled carrier's local x axis");
+    assert.ok(!tilted.success && tilted.errors[0]!.reason.includes("outside the stance range"), "a 20 cm rise moves 10 cm along the rolled carrier's local x axis");
 
     let trials: number = 0;
     const bounded: IAutoMovieMotionStride.IPlace = {
@@ -210,7 +237,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
     const unresolved: ReturnType<typeof AutoMovieEngineMotionStride.preparePlace> =
       AutoMovieEngineMotionStride.preparePlace({ ...bounded, foothold: broad });
     assert.ok(!unresolved.success &&
-        unresolved.reason.includes("foothold search unresolved") &&
+        unresolved.errors[0]!.reason.includes("foothold search unresolved") &&
         trials === 4_096, "remaining sites give an unresolved search after exactly 4,096 trials");
 
     const spaced: ReturnType<typeof AutoMovieEngineMotionStride.preparePlace> =
@@ -228,7 +255,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
         foothold: { ...broad, radius: 0.002 },
       });
     assert.ok(!exhausted.success &&
-        exhausted.reason.includes("no holding foothold found at the sampled sites") &&
+        exhausted.errors[0]!.reason.includes("no holding foothold found at the sampled sites") &&
         trials === 13, "the two-interval disk reports complete failure after trialling all 13 sites");
 
     trials = 0;
@@ -246,7 +273,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
         foothold: { ...broad, ...patch },
       });
       assert.ok(!invalid.success &&
-          invalid.reason.includes(`foothold ${axis}`) &&
+          invalid.errors[0]!.reason.includes(`foothold ${axis}`) &&
           trials === 0, `invalid foothold ${axis} is refused before querying terrain`);
     }
   });
@@ -289,9 +316,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       rotation: { x: 0, y: 0, z: 0, w: 1 },
       scale: { x: 1, y: 1, z: 1 },
     });
-    const placed:
-      | IAutoMovieMotionStride.ISuccess
-      | IAutoMovieMotionStride.IFailure = AutoMovieEngineMotionStride.preparePlace(
+    const placed: IAutoMovieMotionStride.IResult = AutoMovieEngineMotionStride.preparePlace(
         {
           carrier,
           mount: { x: 0.2, y: 0, z: 0.5 },
@@ -306,7 +331,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
           end: 5,
         },
       );
-    if (!placed.success) throw new Error(placed.reason);
+    if (!placed.success) throw new Error(placed.errors[0]!.reason);
     const plan: IAutoMovieMotionStride.IPlan = placed.value;
     assert.ok([1.3, 2.5, 3, 4].every(
         (middle: number, k: number): boolean =>
@@ -319,9 +344,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       [0.4, 0],
     ] as const) {
       let carrierReads: number = 0;
-      const bounded:
-        | IAutoMovieMotionStride.ISuccess
-        | IAutoMovieMotionStride.IFailure = AutoMovieEngineMotionStride.preparePlace(
+      const bounded: IAutoMovieMotionStride.IResult = AutoMovieEngineMotionStride.preparePlace(
           {
             carrier: (t: number): IAutoMovieTransform => {
               ++carrierReads;
@@ -338,7 +361,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
             end: 5,
           },
         );
-      if (!bounded.success) throw new Error(bounded.reason);
+      if (!bounded.success) throw new Error(bounded.errors[0]!.reason);
       const at: IAutoMovieVector3 = bounded.value.stances[0]!.position;
       assert.ok(nclose(at.x, 0.2, 1e-12) && nclose(at.z, 1.95 + 0.5 + shift, 1e-12), `a ${deviation} m range plants ${shift} m off the neutral point (${at.z} m)`);
       const count: number = carrierReads;
@@ -364,7 +387,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
         nclose(touchdown.position.z, 6.5, 1e-12), "the lasting stance owns the exact shared touchdown");
 
     const cycle: IAutoMovieMotionCycle.IPlanned =
-      AutoMovieEngineMotionCycle.prepareFromTime({
+      preparedClock({
         name: "stride",
         start: -10,
         frequency: 1,
@@ -374,9 +397,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
       touchdown: 0.25,
       duty: 0.5,
     };
-    const steady:
-      | IAutoMovieMotionStride.ISuccess
-      | IAutoMovieMotionStride.IFailure = AutoMovieEngineMotionStride.preparePlan(
+    const steady: IAutoMovieMotionStride.IResult = AutoMovieEngineMotionStride.preparePlan(
         {
           carrier,
           mount: { x: 0.2, y: 0, z: 0.5 },
@@ -387,10 +408,8 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
           end: 4,
         },
       );
-    if (!steady.success) throw new Error(steady.reason);
-    const windows:
-      | IAutoMovieMotionStride.ISuccess
-      | IAutoMovieMotionStride.IFailure = AutoMovieEngineMotionStride.preparePlace(
+    if (!steady.success) throw new Error(steady.errors[0]!.reason);
+    const windows: IAutoMovieMotionStride.IResult = AutoMovieEngineMotionStride.preparePlace(
         {
           carrier,
           mount: { x: 0.2, y: 0, z: 0.5 },
@@ -405,7 +424,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
           end: 4,
         },
       );
-    if (!windows.success) throw new Error(windows.reason);
+    if (!windows.success) throw new Error(windows.errors[0]!.reason);
     for (const t of [0, 0.25, 0.5, 0.75, 1, 3.75, 4]) {
       const authored: IAutoMovieMotionStride.IFoot = windows.value.sample(t);
       const timed: IAutoMovieMotionStride.IFoot = steady.value.sample(t);
@@ -416,9 +435,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
           vclose(authored.position, timed.position, 1e-12), `steady stance and swing at ${t} s`);
     }
 
-    const changing:
-      | IAutoMovieMotionStride.ISuccess
-      | IAutoMovieMotionStride.IFailure = AutoMovieEngineMotionStride.preparePlace(
+    const changing: IAutoMovieMotionStride.IResult = AutoMovieEngineMotionStride.preparePlace(
         {
           carrier,
           mount: { x: 0.2, y: 0, z: 0.5 },
@@ -433,7 +450,7 @@ describe("AutoMovieEngineMotionStride.preparePlace", (): void => {
           end: 3,
         },
       );
-    if (!changing.success) throw new Error(changing.reason);
+    if (!changing.success) throw new Error(changing.errors[0]!.reason);
     for (const [t, planted, stance, z] of [
       [0.599, true, 0, 0.95],
       [0.6, false, 0, 0.95],
@@ -536,7 +553,7 @@ describe("AutoMovieEngineMotionStride.preparePlan", (): void => {
     // A 1 Hz stride cycle that started 10 s before the window: turns = t + 10,
     // so stance index K touches down at film second K − 10 + 0.25.
     const cycle: IAutoMovieMotionCycle.IPlanned =
-      AutoMovieEngineMotionCycle.prepareFromTime({
+      preparedClock({
         name: "stride",
         start: -10,
         frequency: 1,
@@ -711,7 +728,7 @@ describe("AutoMovieEngineMotionStride.preparePlan", (): void => {
     // end, and starts no later stance.
     const stopped: IAutoMovieMotionStride.IPlan = planned({
       ...base,
-      cycle: AutoMovieEngineMotionCycle.prepareFromTime({
+      cycle: preparedClock({
         name: "stride",
         start: -10,
         end: 3.5,
@@ -743,9 +760,9 @@ describe("AutoMovieEngineMotionStride.preparePlan", (): void => {
         vclose(lifting.position, { x: 0.2, y: 0, z: 1.05 }, 1e-12), "the window endpoint belongs to the swing that starts there");
     const held: IAutoMovieMotionStride.IPlan = planned({
       ...base,
-      cycle: AutoMovieEngineMotionCycle.prepareFromDistance({
+      cycle: distanceClock({
         name: "hold after braking",
-        profile: AutoMovieEngineMotionTrajectory.speedProfile({
+        profile: requireTrajectoryValue(AutoMovieEngineMotionTrajectory.speedProfile({
           start: 2,
           speed: 1,
           deceleration: 1,
@@ -753,7 +770,7 @@ describe("AutoMovieEngineMotionStride.preparePlan", (): void => {
             { kind: "seconds", duration: 1, speed: 0 },
             { kind: "seconds", duration: 1, speed: 0 },
           ],
-        }),
+        })),
         strides: [{ speed: 0, length: 1 }],
       }),
       carrier: (t: number): IAutoMovieTransform => {
@@ -788,3 +805,9 @@ describe("AutoMovieEngineMotionStride.preparePlan", (): void => {
       assert.ok(AutoMovieEngineMotionStride.preparePlan(props).success === false, `${name} is refused`);
   });
 });
+
+function distanceClock(props: IAutoMovieMotionCycle.IDistance) {
+  const prepared = AutoMovieEngineMotionCycle.prepareFromDistance(props);
+  assert.ok(prepared.success);
+  return prepared.value;
+}

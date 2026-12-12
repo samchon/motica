@@ -3,14 +3,17 @@ import {
   AutoMovieEngineQuaternion,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalShapeBounds,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanFrameTurn } from "../../reference-frames/humanFrameTurn";
+import { readHumanFrameProp } from "../../reference-frames/readHumanFrameProp";
 import type { IHumanFramePrepared } from "../../stair-contact/IHumanFramePrepared";
 import { refusal as crossingSurfaceRefusal } from "../crossing-surface/refusal";
 import { BEYOND } from "./BEYOND";
@@ -22,17 +25,18 @@ import type { ILanding } from "./ILanding";
 export function prepareObstacleLanding(
   context: IAutoMovieMotionHumanActionContext,
   frame: IHumanFramePrepared,
-): (obstacle: string) => ILanding {
+): (obstacle: string) => IAutoMovieResult<ILanding, IAutoMovieMotionError, null> {
   const beyond: number = BEYOND * context.body.measure.footLength;
-  return (obstacle: string): ILanding => {
-    const reader: IAutoMovieMotionHumanPropReader = context.prop(obstacle);
-    const shapes: readonly IAutoMoviePhysicalShape[] = reader.prop.shapes ?? [];
-    if (shapes.length === 0)
-    throw crossingSurfaceRefusal(
-      "obstacle",
-      obstacle,
-      "the object has no collision shapes to cross",
-    );
+  return (obstacle: string): IAutoMovieResult<ILanding, IAutoMovieMotionError, null> => {
+    const reader: IAutoMovieMotionHumanPropReader | undefined = readHumanFrameProp(context, obstacle);
+    const shapes: readonly IAutoMoviePhysicalShape[] | undefined = reader?.prop.shapes;
+    if (reader === undefined || !shapes?.length)
+      return crossingSurfaceRefusal(
+        context,
+        "obstacle",
+        obstacle,
+        "the object has no collision shapes to cross",
+      );
     const world: IAutoMovieRigidTransform = reader.frame(context.offset);
     const placed: IAutoMovieRigidTransform = {
       position: frame.local(world.position),
@@ -66,12 +70,13 @@ export function prepareObstacleLanding(
     ),
   );
     if (near <= 0 || far <= near || left >= 0 || right <= 0)
-    throw crossingSurfaceRefusal(
+    return crossingSurfaceRefusal(
+      context,
       "obstacle",
       obstacle,
       "the named shape must span the path ahead",
     );
-    return {
+    return { success: true, value: {
       params: {
         to: frame.point({
           x: 0,
@@ -80,6 +85,6 @@ export function prepareObstacleLanding(
         }),
       },
       subjects: [obstacle],
-    };
+    } };
   };
 }

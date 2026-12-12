@@ -1,11 +1,13 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanSimulationWindow,
   IAutoMoviePerformanceMode,
+  IAutoMoviePhysicalCoupledTargetError,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { warnHumanRefusal } from "../human-refusal-diagnostics/warnHumanRefusal";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { IHumanSimulationReading } from "../simulation-playback/IHumanSimulationReading";
 import { bakeHumanSimulationWindow } from "../simulation-playback/bakeHumanSimulationWindow";
@@ -18,8 +20,8 @@ import { bakeHumanSimulationWindow } from "../simulation-playback/bakeHumanSimul
  * per-window data stay apart, as MuJoCo shares one `mjModel` between the
  * `mjData` states that step it (mujoco/include/mujoco/mjmodel.h, mjdata.h).
  */
-export async function bakeHumanPlayback<Performance>(
-  performance: IAutoMovieMotionHumanPerformance.IView,
+export async function bakeHumanPlayback<Performance extends IAutoMovieMotionHumanPerformance.IView>(
+  performance: Performance,
   state: IHumanPerformanceState,
   input: IAutoMovieMotionHumanPerformance.IInput,
   windows: readonly IHumanSimulationReading[],
@@ -30,14 +32,9 @@ export async function bakeHumanPlayback<Performance>(
     windows: readonly IHumanSimulationReading[],
     resolved: IHumanPerformanceState,
   ) => Performance,
-): Promise<Performance> {
-  try {
-    const reading: IHumanSimulationReading =
-      await bakeHumanSimulationWindow(performance, state, window, mode);
-    return new create(input, [...windows, reading], state);
-  } catch (error) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-    warnHumanRefusal(error);
-    return new create(input, windows, state);
-  }
+): Promise<IAutoMovieResult<Performance, IAutoMovieMotionError | IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError>> {
+  const reading = await bakeHumanSimulationWindow(performance, state, window, mode);
+  if (reading.value === null) return { ...reading, value: performance };
+  const value: Performance = new create(input, [...windows, reading.value], state);
+  return { ...reading, value };
 }

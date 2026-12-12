@@ -16,7 +16,7 @@ function sweep(
   section: readonly { x: number; y: number }[],
   points: IAutoMovieVector3[],
   normal: IAutoMovieVector3,
-): IAutoMovieMesh {
+): ReturnType<typeof meshSweep> {
   return meshSweep({
     sweep: {
       spine: { points, normal },
@@ -55,7 +55,8 @@ describe("meshSweep", () => {
       { x: 1, y: 0, z: 0 },
     );
     // A 4 m^2 square swept 2 m.
-    assert.ok(Math.abs(volume(vertical) - 8) <= 1e-12);
+    assert.ok(vertical.success);
+    assert.ok(Math.abs(volume(vertical.value) - 8) <= 1e-12);
     const small = square.map(({ x, y }) => ({ x: x * 0.1, y: y * 0.1 }));
     const bend: IAutoMovieVector3[] = [
       { x: 0, y: 0, z: 0 },
@@ -63,13 +64,13 @@ describe("meshSweep", () => {
       { x: 2, y: 2, z: 0 },
     ];
     const bent = sweep(small, bend, { x: 0, y: 0, z: 1 });
-    assert.ok(bent.indices!.length > 0);
+    assert.ok(bent.success && bent.value.indices!.length > 0);
     assert.deepEqual(sweep(small, bend, { x: 0, y: 0, z: 1 }), bent);
   });
 
   test("emits one metric UV pair per vertex whose v runs the spine length", () => {
     const unit = square.map(({ x, y }) => ({ x: x / 2, y: y / 2 }));
-    const loft = sweep(
+    const result = sweep(
       unit,
       [
         { x: 0, y: 0, z: 0 },
@@ -77,6 +78,8 @@ describe("meshSweep", () => {
       ],
       { x: 1, y: 0, z: 0 },
     );
+    assert.ok(result.success);
+    const loft = result.value;
     assert.equal(loft.uvs!.length, (loft.positions.length / 3) * 2);
     // v is metres along a 3 m spine, not a normalized 1.
     const v: number[] = loft.uvs!.filter((_: number, i: number): boolean => i % 2 === 1);
@@ -86,9 +89,9 @@ describe("meshSweep", () => {
   test("refuses a spine of one point and one of coincident points", () => {
     const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
     const up: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
-    assert.throws(() => sweep(square, [origin], up), /sweep spine needs at least two points/);
-    assert.throws(
-      () => sweep(square, [origin, { ...origin }], up),
+    refuses(sweep(square, [origin], up), /sweep spine needs at least two points/);
+    refuses(
+      sweep(square, [origin, { ...origin }], up),
       /sweep spine points 0 and 1 coincide/,
     );
   });
@@ -105,17 +108,23 @@ describe("meshSweep", () => {
         correspondence: "parameter" as const,
       },
     };
-    assert.throws(
-      () => meshSweep({ ...base, rows: [0, 0.5] }),
+    refuses(
+      meshSweep({ ...base, rows: [0, 0.5] }),
       /sweep mesh rows must run from 0 to 1 with at least two rings/,
     );
-    assert.throws(
-      () => meshSweep({ ...base, rows: [0, 0.5, 0.5, 1] }),
+    refuses(
+      meshSweep({ ...base, rows: [0, 0.5, 0.5, 1] }),
       /sweep mesh row 2 must follow row 1/,
     );
-    assert.throws(
-      () => meshSweep({ ...base, columns: 2 }),
+    refuses(
+      meshSweep({ ...base, columns: 2 }),
       /sweep mesh columns must be an integer of at least 3/,
     );
   });
 });
+
+function refuses(result: ReturnType<typeof meshSweep>, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.match(result.errors[0]!.reason, reason);
+}

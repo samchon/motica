@@ -1,7 +1,8 @@
 import type {
-  IAutoMovieResult,
   IAutoMovieViewCurves,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/curve/engineViewCurves";
@@ -36,7 +37,7 @@ export namespace AutoMovieEngineViewCurves {
     curve: IAutoMovieViewCurves.ICurve,
     axis: IAutoMovieViewPart["axis"],
     station: number,
-  ): IAutoMovieResult<IAutoMovieViewCurves.IReading> {
+  ): IAutoMovieResult<IAutoMovieViewCurves.IReading, IAutoMovieGeometryError, null> {
     return implementation.at(curve, axis, station);
   }
 }

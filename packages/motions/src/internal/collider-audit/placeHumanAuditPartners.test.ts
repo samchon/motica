@@ -77,15 +77,20 @@ describe("placeHumanAuditPartners", async () => {
     });
     const every: Uint8Array = new Uint8Array(times.length).fill(1);
     const met: Map<string, IAutoMovieMotionHumanAuditPartner.IResult> = new Map(
-      candidates.map(({ one, other, meets }) => [
-        `${one}+${other}`,
-        measureHumanAuditPartnerPair(placed[one]!, placed[other]!, times, meets),
-      ]),
+      candidates.map(({ one, other, meets }) => {
+        const result: ReturnType<typeof measureHumanAuditPartnerPair> =
+          measureHumanAuditPartnerPair(placed[one]!, placed[other]!, times, meets);
+        assert.ok(result.success);
+        return [`${one}+${other}`, result.value];
+      }),
     );
     let deep: number = 0;
     for (let i: number = 0; i < people.length; ++i)
       for (let j: number = i + 1; j < people.length; ++j) {
-        const reference = measureHumanAuditPartnerPair(dense[i]!, dense[j]!, times, every);
+        const result: ReturnType<typeof measureHumanAuditPartnerPair> =
+          measureHumanAuditPartnerPair(dense[i]!, dense[j]!, times, every);
+        assert.ok(result.success);
+        const reference: IAutoMovieMotionHumanAuditPartner.IResult = result.value;
         assert.deepEqual(met.get(`${i}+${j}`) ?? { worst: { value: 0, time: 0, where: "none" }, pairs: [] }, reference);
         deep = Math.max(deep, reference.worst.value);
       }

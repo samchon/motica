@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { drawScenicContainerConstruction } from "./drawScenicContainerConstruction";
 import { fishBasket } from "./fishBasket";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function close(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-12, `${label}: ${actual} is not ${expected}`);
@@ -14,7 +15,7 @@ const H: number = 0.45;
 const PANELS: readonly string[] = Array.from({ length: 8 }, (_, i: number): string => `willow-panel-${i}`);
 
 function basket() {
-  const { builder } = drawScenicContainerConstruction<"inside">("woodenFishBasket", {}, 1);
+  const { builder } = requireArchetypeFixture(drawScenicContainerConstruction<"inside">("woodenFishBasket", {}, 1));
   fishBasket(builder, W, D, H);
   return builder.build(1.5);
 }

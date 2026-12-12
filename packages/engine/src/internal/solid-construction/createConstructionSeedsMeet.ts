@@ -1,10 +1,12 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionSeedTrace,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineSolidDomain } from "../../geometry/AutoMovieEngineSolidDomain";
+import { solidDomainJet } from "../solid-trace/solidDomainJet";
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import { CONSTRUCTION_SEEDS_STEPS } from "./CONSTRUCTION_SEEDS_STEPS";
 import { CREATE_CONSTRUCTION_SEEDS_BACKTRACKINGS } from "./CREATE_CONSTRUCTION_SEEDS_BACKTRACKINGS";
@@ -27,13 +29,11 @@ export function createConstructionSeedsMeet(
   x0: AutoMovieVector3Tuple,
   tolerance: number,
   trace?: IAutoMovieConstructionSeedTrace.Sink,
-): AutoMovieVector3Tuple | null {
+): IAutoMovieResult<AutoMovieVector3Tuple | null, IAutoMovieGeometryError, null> {
   let x: AutoMovieVector3Tuple = [...x0];
-  const p0: IAutoMovieSolidSurface.IJet | null =
-    AutoMovieEngineSolidDomain.jet(part, x[0], phase);
-  const h0: IAutoMovieSolidSurface.IJet | null =
-    AutoMovieEngineSolidDomain.jet(host, x[1], x[2]);
-  if (p0 === null || h0 === null) {
+  const initialPart: ReturnType<typeof solidDomainJet> = solidDomainJet(part, x[0], phase);
+  const initialHost: ReturnType<typeof solidDomainJet> = solidDomainJet(host, x[1], x[2]);
+  if (initialPart.value === null || initialHost.value === null) {
     if (trace !== undefined)
       emitConstructionSeedTrace(trace, {
         kind: "meet-end",
@@ -44,10 +44,12 @@ export function createConstructionSeedsMeet(
         iteration: 0,
         reason: "unavailable-jet",
       });
-    return null;
+    return !initialPart.success ? initialPart
+      : !initialHost.success ? initialHost
+      : { success: true, value: null };
   }
-  let p: IAutoMovieSolidSurface.IJet = p0;
-  let h: IAutoMovieSolidSurface.IJet = h0;
+  let p: IAutoMovieSolidSurface.IJet = initialPart.value;
+  let h: IAutoMovieSolidSurface.IJet = initialHost.value;
   let f: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(p.p, h.p);
   let gap: number = AutoMovieEngineSolidVector.norm(f);
   for (let k: number = 0; k < CONSTRUCTION_SEEDS_STEPS; k++) {
@@ -62,7 +64,7 @@ export function createConstructionSeedsMeet(
           iteration: k,
           reason: "converged",
         });
-      return x;
+      return { success: true, value: x };
     }
     const dx: AutoMovieVector3Tuple | null = AutoMovieEngineSolidVector.solve3(
       p.u,
@@ -81,20 +83,29 @@ export function createConstructionSeedsMeet(
           iteration: k,
           reason: "singular-step",
         });
-      return null;
+      return { success: true, value: null };
     }
     let weight: number = 1;
     let moved: boolean = false;
+    let failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | null = null;
     for (let trial: number = 0; trial < CREATE_CONSTRUCTION_SEEDS_BACKTRACKINGS; trial++, weight /= 2) {
       const next: AutoMovieVector3Tuple = [
         x[0] + weight * dx[0],
         x[1] + weight * dx[1],
         x[2] + weight * dx[2],
       ];
-      const partJet: IAutoMovieSolidSurface.IJet | null =
-        AutoMovieEngineSolidDomain.jet(part, next[0], phase);
-      const hostJet: IAutoMovieSolidSurface.IJet | null =
-        AutoMovieEngineSolidDomain.jet(host, next[1], next[2]);
+      const partRead: ReturnType<typeof solidDomainJet> = solidDomainJet(part, next[0], phase);
+      if (!partRead.success) {
+        failure ??= partRead;
+        continue;
+      }
+      const hostRead: ReturnType<typeof solidDomainJet> = solidDomainJet(host, next[1], next[2]);
+      if (!hostRead.success) {
+        failure ??= hostRead;
+        continue;
+      }
+      const partJet: IAutoMovieSolidSurface.IJet | null = partRead.value;
+      const hostJet: IAutoMovieSolidSurface.IJet | null = hostRead.value;
       if (partJet === null || hostJet === null) continue;
       const residual: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(
         partJet.p,
@@ -131,7 +142,7 @@ export function createConstructionSeedsMeet(
           iteration: k,
           reason: "armijo-exhausted",
         });
-      return null;
+      return failure ?? { success: true, value: null };
     }
   }
   if (trace !== undefined)
@@ -144,5 +155,5 @@ export function createConstructionSeedsMeet(
       iteration: CONSTRUCTION_SEEDS_STEPS,
       reason: gap <= tolerance ? "converged" : "updates-exhausted",
     });
-  return gap <= tolerance ? x : null;
+  return { success: true, value: gap <= tolerance ? x : null };
 }

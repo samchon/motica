@@ -6,6 +6,8 @@ import type {
   AutoMovieHumanLimb,
   IAutoMovieJointPose,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedFits,
   IAutoMovieMotionHumanResolveHumanPosture,
@@ -40,7 +42,7 @@ import { prepareHumanLegSeeds } from "./prepareHumanLegSeeds";
  */
 export function prepareHumanLimbSeeds(
   act: IHumanFitted,
-): IAutoMovieMotionHumanPreparedFits {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedFits, IAutoMovieMotionError, null> {
   // The act's posture is sampled once on the leg seed grid; the arm swivels
   // read the same samples at every knot second they share with it.
   const times: readonly number[] = humanLegSeedTimes(act.end);
@@ -55,7 +57,7 @@ export function prepareHumanLimbSeeds(
     act,
     grid,
   );
-  const arms: TrajectoryLimbSwivelsReader = trajectoryLimbSwivelsSwivels({
+  const solved: ReturnType<typeof trajectoryLimbSwivelsSwivels> = trajectoryLimbSwivelsSwivels({
     entry: entered(act),
     body: act.body,
     posture: act.posture,
@@ -66,6 +68,8 @@ export function prepareHumanLimbSeeds(
       (event: IAutoMovieMotionEvent): number => event.time,
     ),
   });
+  if (!solved.success) return solved;
+  const arms: TrajectoryLimbSwivelsReader = solved.value;
   const { legsStill: still, end }: IHumanFitted = act;
   function near(
     requested: number,
@@ -84,7 +88,7 @@ export function prepareHumanLimbSeeds(
   }
   const kept: IAutoMovieMotionHumanPreparedFits.ILegs | undefined =
     still === undefined ? undefined : keep(act, still, near(still.start));
-  return { near, ...(kept === undefined ? {} : { legs: kept }) };
+  return { ...solved, value: { near, ...(kept === undefined ? {} : { legs: kept }) } };
 }
 
 /**

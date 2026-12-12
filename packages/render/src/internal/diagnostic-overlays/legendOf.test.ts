@@ -27,7 +27,7 @@ function finding(
   return { check: "collision", key: "k", code: "c", paths: [], category, confidence, message: "m", witness };
 }
 
-test("selects located errors of the inspected instant, coloured by confidence", () => {
+test("selects located findings of the inspected instant, coloured by category and confidence", () => {
   const diagnostics: IAutoMovieInspectionDiagnostics = {
     scope: "film",
     time: { filmTime: 2 },
@@ -44,6 +44,7 @@ test("selects located errors of the inspected instant, coloured by confidence", 
   assert.deepEqual(witnesses, [
     { point: { x: 1, y: 2, z: 3 }, color: 0xff0000 },
     { point: { x: 4, y: 5, z: 6 }, color: 0xe6a300 },
+    { point: { x: 0, y: 0, z: 0 }, color: 0xe6a300, warning: true },
   ]);
   assert.deepEqual(select(undefined), []);
 });

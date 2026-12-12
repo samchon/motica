@@ -11,10 +11,18 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 export namespace IAutoMovieMotionVehicle {
   /** A four-wheeled vehicle's steering geometry on a curve. */
   export interface IAckermann {
-    /** Distance between the axles, metres; positive. */
+    /**
+     * Distance between the axles, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     wheelbase: number;
 
-    /** Distance between the steered wheels' kingpins, metres; nonnegative. */
+    /**
+     * Distance between the steered wheels' kingpins, metres; nonnegative.
+     *
+     * @minimum 0
+     */
     track: number;
 
     /**
@@ -54,7 +62,11 @@ export namespace IAutoMovieMotionVehicle {
 
   /** A wheel's path rate. */
   export interface IWheel {
-    /** Distance from the trajectory point back to the rear axle, metres; nonnegative. */
+    /**
+     * Distance from the trajectory point back to the rear axle, metres; nonnegative.
+     *
+     * @minimum 0
+     */
     rear: number;
 
     /** The trajectory point's path curvature, inverse metres, positive turning left. */
@@ -69,7 +81,11 @@ export namespace IAutoMovieMotionVehicle {
 
   /** A two-wheeler's tyre profile for the lean correction. */
   export interface ITyre {
-    /** The radius of the tyre's cross-section crown, metres; nonnegative. */
+    /**
+     * The radius of the tyre's cross-section crown, metres; nonnegative.
+     *
+     * @minimum 0
+     */
     crown: number;
 
     /** The centre of mass's height above the ground upright, metres; above `crown`. */
@@ -90,10 +106,19 @@ export namespace IAutoMovieMotionVehicle {
 
   /** A two-wheeler's front fork on a curve. */
   export interface IFork {
-    /** Distance between the tyre contacts, metres; positive. */
+    /**
+     * Distance between the tyre contacts, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     wheelbase: number;
 
-    /** The steering head's caster angle from vertical, degrees, in `[0, 90)`. */
+    /**
+     * The steering head's caster angle from vertical, degrees, in `[0, 90)`.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 90
+     */
     caster: number;
 
     /** Path curvature, inverse metres, positive turning left. */
@@ -105,7 +130,11 @@ export namespace IAutoMovieMotionVehicle {
 
   /** A towed axle behind a hitch moving along a straight or an arc. */
   export interface ITow {
-    /** Distance from the hitch back to the towed axle, metres; positive. */
+    /**
+     * Distance from the hitch back to the towed axle, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     drawbar: number;
 
     /**
@@ -120,23 +149,5 @@ export namespace IAutoMovieMotionVehicle {
 
     /** The hitch's signed path length from the start, metres; negative backs up. */
     distance: number;
-  }
-
-  /** Steer angles. */
-  export interface ISuccess {
-    /** The discriminator. */
-    success: true;
-
-    /** The angles. */
-    value: ISteer;
-  }
-
-  /** A curve the geometry cannot follow. */
-  export interface IFailure {
-    /** The discriminator. */
-    success: false;
-
-    /** Which condition the curve breaks. */
-    reason: string;
   }
 }

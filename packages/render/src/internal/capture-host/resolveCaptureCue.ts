@@ -1,8 +1,12 @@
 import type {
+  IAutoMovieCaptureAdmissionError,
   IAutoMovieCapturePlanRequest,
   IAutoMovieCaptureSubject,
   IAutoMoviePlaybackEvent,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseCaptureAdmission } from "./refuseCaptureAdmission";
 
 /**
  * Resolve one played cue on the shot and output clocks.
@@ -16,7 +20,7 @@ export function resolveCaptureCue(
     "name" | "durationSeconds" | "playedCues"
   >,
   cue: IAutoMovieCapturePlanRequest.ICue,
-): Readonly<IAutoMoviePlaybackEvent> {
+): IAutoMovieResult<Readonly<IAutoMoviePlaybackEvent>, IAutoMovieCaptureAdmissionError, null> {
   const matching: readonly IAutoMoviePlaybackEvent[] = (
     subject.playedCues ?? []
   ).filter((event: IAutoMoviePlaybackEvent): boolean => event.id === cue.id);
@@ -35,11 +39,21 @@ export function resolveCaptureCue(
       )
       .join(", ");
     if (candidates.length === 0)
-      throw new Error(
+      return refuseCaptureAdmission(
+        "clock",
+        cue.entry === undefined ? "request.cue.id" : "request.cue.entry",
+        { cue, matches: matching },
+        "An occurrence of the source cue at the requested sequence entry.",
         `Subject ${subject.name} has no played cue "${cue.id}"${cue.entry === undefined ? "" : ` at entry ${cue.entry}`}.${listed.length === 0 ? "" : ` Available: ${listed}.`}`,
+        "Select a played cue and an available sequence entry.",
       );
-    throw new Error(
+    return refuseCaptureAdmission(
+      "clock",
+      "request.cue.entry",
+      { cue, matches: candidates },
+      "Exactly one played occurrence.",
       `Subject ${subject.name} plays cue "${cue.id}" more than once: ${listed}. Supply entry to choose one occurrence.`,
+      "Supply the entry of the occurrence to draw.",
     );
   }
   const selected: IAutoMoviePlaybackEvent = candidates[0]!;
@@ -47,11 +61,17 @@ export function resolveCaptureCue(
   // must be the event the shot authored.
   if (
     selected.time !== selected.shotTime ||
+    !Number.isFinite(selected.globalTime) ||
     selected.globalTime < 0 ||
     selected.globalTime > subject.durationSeconds
   )
-    throw new Error(
+    return refuseCaptureAdmission(
+      "clock",
+      "subject.playedCues",
+      selected,
+      "Matching shot time and a global time within the subject.",
       `Subject ${subject.name} has invalid source timing for played cue "${cue.id}".`,
+      "Correct the source cue's played timing.",
     );
-  return structuredClone(selected);
+  return { success: true, value: structuredClone(selected) };
 }

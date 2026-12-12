@@ -26,6 +26,7 @@ import { HUMAN_MOUNT_RIDER_PALM } from "../internal/rider-placement/mount-transf
 import { vehicleRiderFixture } from "../internal/test/motions/fixtures/vehicleRiderFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("AutoMovieMotionHumanVehicleRiding.rideSeated", () => {
   /**
@@ -111,7 +112,7 @@ describe("AutoMovieMotionHumanVehicleRiding.rideSeated", () => {
       seed: "seated-ride",
     });
     const ride: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanVehicleRiding.rideSeated(context);
+      requireMotionValue(AutoMovieMotionHumanVehicleRiding.rideSeated(context));
     const read = vehicleRiderFixture.prepareRead(context, ride);
     const travel = (t: number): IAutoMovieVector3 => ({
       x: 0,

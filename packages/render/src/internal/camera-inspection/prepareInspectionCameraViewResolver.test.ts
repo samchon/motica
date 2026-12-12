@@ -127,6 +127,13 @@ test("resolves inspection views into cameras keyed by their projection", (): voi
   assert.throws((): void => {
     resolve("sideways");
   });
+  const actor: Pick<AutoMovieRenderInspectionCamera.IResolveViewProps, "bounds"> = {
+    bounds: { min: { x: 1, y: 2, z: 3 }, max: { x: 2, y: 4, z: 6 } },
+  };
+  const side = resolve("side@focus=actor@follow", actor).record;
+  const right = resolve("right@focus=actor@follow", actor).record;
+  assert.deepEqual([side.position, side.target], [right.position, right.target]);
+  assert.ok(side.position.x > side.target.x);
   assert.throws((): void => {
     resolve("film", { width: 0 });
   });
@@ -162,6 +169,38 @@ test("resolves inspection views into cameras keyed by their projection", (): voi
       AutoMovieRenderThreeKind.isOrthographicCamera(fitted.camera) &&
       Math.abs(fitted.camera.top - 2.5) < CAMERA_TOLERANCE,
   );
+});
+
+test("fits a centimetre-scale named orthographic subject and frames degenerate bounds", (): void => {
+  const text: string = "right@ortho@focus=set/insect";
+  const camera: THREE.PerspectiveCamera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  function resolve(bounds: AutoMovieRenderInspectionCamera.IResolveViewProps["bounds"]): AutoMovieRenderInspectionCamera.IResolveViewResult {
+    return AutoMovieRenderInspectionCamera.resolveView({
+      view: AutoMovieRenderInspectionRequest.parseView(text), text, bounds,
+      camera, seconds: 0, width: 960, height: 960,
+    });
+  }
+  const min = { x: 1, y: 2, z: 3 };
+  const max = { x: 1.02, y: 2.03, z: 3.04 };
+  const small = resolve({ min, max });
+  assert.ok(AutoMovieRenderThreeKind.isOrthographicCamera(small.camera));
+  // Looking from +X, 4 cm of width fits with a 1.25 margin.
+  assert.ok(Math.abs(small.camera.top - 0.025) < CAMERA_TOLERANCE);
+  assert.ok(Math.abs(small.record.metresPerPixel! * 960 - 0.05) < CAMERA_TOLERANCE);
+  assert.ok(Math.abs(small.camera.near - Math.hypot(0.01, 0.015, 0.02) / 2) < CAMERA_TOLERANCE);
+  for (const x of [min.x, max.x])
+    for (const y of [min.y, max.y])
+      for (const z of [min.z, max.z]) {
+        const point: THREE.Vector3 = new THREE.Vector3(x, y, z).project(small.camera);
+        assert.ok(Math.abs(point.x) <= 0.8 + CAMERA_TOLERANCE);
+        assert.ok(Math.abs(point.y) <= 0.8 + CAMERA_TOLERANCE);
+        assert.ok(Math.abs(point.z) <= 1);
+      }
+  // A point uses the half-metre default, and an end-on two-metre line its own radius.
+  const point = resolve({ min, max: min });
+  const line = resolve({ min, max: { ...min, x: min.x + 2 } });
+  assert.ok(Math.abs(point.record.metresPerPixel! * 960 - 1.25) < CAMERA_TOLERANCE);
+  assert.ok(Math.abs(line.record.metresPerPixel! * 960 - 2.5) < CAMERA_TOLERANCE);
 });
 
 /** Tolerance of the recorded camera. */

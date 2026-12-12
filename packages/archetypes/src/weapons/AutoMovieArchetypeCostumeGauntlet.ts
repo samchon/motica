@@ -1,3 +1,5 @@
+
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import { createCostumeGauntletArchetype } from "../internal/costume-fittings/createCostumeGauntletArchetype";
 import { type AutoMovieArchetypeArmour } from "./AutoMovieArchetypeArmour";
@@ -8,19 +10,20 @@ export namespace AutoMovieArchetypeCostumeGauntlet {
    * Worn gauntlet costume.
    *
    * A segmented costume piece registered to the chosen hand through its wear
-   * frame.
+   * frame: a cuff at the wrist end, `+Y`, the back of the hand, mitten fingers
+   * down to their tip and a thumb on the `+Z` side. Its fingers and its thumb
+   * are each also their own model (`AutoMovieArchetypeArmour.IRecord`), worn on
+   * their own bones so they close with the hand.
    *
    * @param params The scene id and optional measurements and model choice of
    *   this costume.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The fitted model or all input findings for the selected profile.
    */
   export function create(
     params: AutoMovieArchetypeCostumeGauntlet.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCostumeGauntlet.Affordance,
     AutoMovieArchetypeCostumeGauntlet.Dimension
   > {

@@ -1,19 +1,23 @@
 import type {
   IAutoMovieComposition,
   IAutoMovieCompositionAt,
+  IAutoMovieError,
   IAutoMovieIntent,
   IAutoMovieIntentTiming,
   IAutoMovieMotionEvent,
+  IAutoMovieResult,
   IAutoMovieScheduleContext,
   IAutoMovieScheduleCue,
   IAutoMovieScheduleCut,
   IAutoMovieScheduleEntry,
   IAutoMovieScheduleError,
+  IAutoMovieScheduleLaws,
   IAutoMovieScheduleWalk,
 } from "@automovie/interface";
 
-import { AutoMovieEngineScheduleCut } from "./AutoMovieEngineScheduleCut";
-import { AutoMovieEngineScheduleError } from "./AutoMovieEngineScheduleError";
+import type { ISchedulePlacementWalk } from "../internal/schedule-placement/ISchedulePlacementWalk";
+import { refuseSchedulePlacement } from "../internal/schedule-placement/refuseSchedulePlacement";
+import { ScheduleCutPreparation } from "./AutoMovieEngineScheduleCut";
 import { AutoMovieEngineScheduleWalk } from "./AutoMovieEngineScheduleWalk";
 
 /**
@@ -33,118 +37,154 @@ export namespace AutoMovieEngineSchedulePlace {
    * @param reserveIndex The index allocator shared by a reentrant walk.
    * @returns The placement at where it starts, film seconds: where it ends, film
    *   seconds. It writes what it places on the walk.
-   * @throws {AutoMovieEngineScheduleError} When its duration is negative, its
-   *   contact names none of its events, its cut is invalid, or its anchor is
-   *   already placed.
    */
   export function prepareIntent(
-    walk: IAutoMovieScheduleWalk.IWalk,
+    walk: ISchedulePlacementWalk,
     intent: IAutoMovieIntent,
-    reserveIndex: () => number = (): number => walk.entries.length,
-  ): (start: number) => number {
-    const who: Pick<IAutoMovieScheduleError.IProps, "subject" | "capability"> =
+    reserveIndex: () => number,
+  ): (start: number) => IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null> {
+    const who: Pick<IAutoMovieScheduleError, "subject" | "capability"> =
       {
         subject: intent.subject,
         capability: intent.capability,
       };
-    const cutOf: (
-      timing: IAutoMovieIntentTiming,
-      start: number,
-      context: IAutoMovieScheduleContext,
-    ) => IAutoMovieScheduleCut.ICut | undefined =
-      AutoMovieEngineScheduleCut.prepareOf(walk, intent);
-    return (start: number): number => {
+    const cutOf: ReturnType<typeof ScheduleCutPreparation.prepareOf> =
+      ScheduleCutPreparation.prepareOf(walk, intent);
+    function checkAvailableAnchor(): IAutoMovieResult.IFailure<null, IAutoMovieScheduleError> | undefined {
+      if (
+        intent.anchor === undefined ||
+        (AutoMovieEngineScheduleWalk.anchored(walk, intent.anchor) === undefined &&
+          AutoMovieEngineScheduleWalk.track(walk, intent.anchor) === undefined)
+      )
+        return;
+      return refuseSchedulePlacement(
+        walk.site!(),
+        `Duplicate composition anchor ${intent.anchor}`,
+        {
+          ...who,
+          kind: "duplicate",
+          of: intent.anchor,
+          value: intent.anchor,
+          alternatives: AutoMovieEngineScheduleWalk.placed(walk),
+        },
+      );
+    }
+    return (start: number): IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null> => {
+      const occupied: ReturnType<typeof checkAvailableAnchor> = checkAvailableAnchor();
+      if (occupied !== undefined) return occupied;
+      let checked: ReturnType<typeof cutOf> | undefined;
+      let reserved: number | undefined;
+      function reserveEntry(): number {
+        return (reserved ??= reserveIndex());
+      }
       const context: IAutoMovieScheduleContext = {
-      start,
-      entries: walk.entries,
-      ...(walk.demand === undefined ? {} : { demand: walk.demand }),
-      ...(walk.horizon === undefined ? {} : { horizon: walk.horizon }),
-      ...(walk.meeting === undefined ? {} : { meeting: walk.meeting }),
-      ...(walk.demandAnchor === undefined
-        ? {}
-        : { demandAnchor: walk.demandAnchor }),
-    };
-      const timing: IAutoMovieIntentTiming = walk.laws.timing(intent, context);
-      if (timing.duration < 0)
-      throw new AutoMovieEngineScheduleError(
-        `Invalid duration of ${intent.subject}.${intent.capability}`,
-        { ...who, code: "timing", value: timing.duration },
-      );
-    // The contact is one of the timing's events, placed where that event is.
-      const contact: IAutoMovieMotionEvent | undefined =
-      timing.contact === undefined
-        ? undefined
-        : timing.events?.find(
-            (e: IAutoMovieMotionEvent): boolean => e.name === timing.contact,
-          );
-      if (timing.contact !== undefined && contact === undefined)
-      throw new AutoMovieEngineScheduleError(
-        `The contact ${timing.contact} of ${intent.subject}.${intent.capability} is none of its events`,
-        { ...who, code: "timing", value: timing.contact },
-      );
-    // A cut ends the entry early at a share or a named event; a contact
-    // after the cut never happens. Both use action-local seconds, so a cut
-    // at the contact's own event keeps it.
-      const cut: IAutoMovieScheduleCut.ICut | undefined = cutOf(
-        timing,
+        reserveEntry,
         start,
-        context,
-      );
-      const length: number =
-      cut?.time ?? timing.duration;
-    // Timing may place dependencies before this draft. Reserve the draft's
-    // index before outcome and state, which can place dependencies too.
+        entries: walk.entries,
+        ...(intent.until === undefined || intent.until.type === "proximity"
+          ? {}
+          : {
+              checkCut: (
+                timing: IAutoMovieIntentTiming,
+              ): IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null> => {
+                checked = cutOf(timing, start, context);
+                return checked.success
+                  ? { success: true, value: checked.value?.time ?? timing.duration }
+                  : checked;
+              },
+            }),
+        ...(walk.demand === undefined ? {} : { demand: walk.demand }),
+        ...(walk.horizon === undefined ? {} : { horizon: walk.horizon }),
+        ...(walk.meeting === undefined ? {} : { meeting: walk.meeting }),
+        ...(walk.demandAnchor === undefined
+          ? {}
+          : { demandAnchor: walk.demandAnchor }),
+      };
+      const timed: IAutoMovieResult<
+        ReturnType<IAutoMovieScheduleLaws["timing"]>,
+        IAutoMovieError.Mapper["schedule" | "motion"],
+        null
+      > = walk.read("timing", () => walk.laws.timing(intent, context));
+      if (!timed.success) return timed;
+      const prepared: ReturnType<IAutoMovieScheduleLaws["timing"]> = timed.value;
+      if (prepared.warnings !== undefined) walk.warnings.push(...prepared.warnings);
+      if (!prepared.success && prepared.errors.length !== 0) {
+        walk.errors.push(...prepared.errors);
+        if (prepared.value === null || prepared.value.duration < 0)
+          return { success: true, value: start };
+        const end: number = start + prepared.value.duration;
+        walk.previewEnd = Math.max(walk.previewEnd, end);
+        return { success: true, value: end };
+      }
+      if (prepared.value === null) return { success: true, value: start };
+      const checkedCut: ReturnType<typeof cutOf> | undefined = checked;
+      if (checkedCut?.success === false) return checkedCut;
+      const timing: IAutoMovieIntentTiming = prepared.value;
+      if (timing.duration < 0)
+        return refuseSchedulePlacement(
+          walk.site!(),
+          `Invalid duration of ${intent.subject}.${intent.capability}`,
+          { ...who, kind: "timing", value: timing.duration },
+        );
+      // The contact is one of the timing's events, placed where that event is.
+      const contact: IAutoMovieMotionEvent | undefined =
+        timing.contact === undefined
+          ? undefined
+          : timing.events?.find(
+              (e: IAutoMovieMotionEvent): boolean => e.name === timing.contact,
+            );
+      if (timing.contact !== undefined && contact === undefined)
+        return refuseSchedulePlacement(
+          walk.site!(),
+          `The contact ${timing.contact} of ${intent.subject}.${intent.capability} is none of its events`,
+          { ...who, kind: "timing", value: timing.contact },
+        );
+      // A cut ends the entry early at a share or a named event; a contact
+      // after the cut never happens. Both use action-local seconds, so a cut
+      // at the contact's own event keeps it.
+      const cutResult: ReturnType<typeof cutOf> = checkedCut ?? cutOf(timing, start, context);
+      if (!cutResult.success) return cutResult;
+      const cut: IAutoMovieScheduleCut.ICut | undefined = cutResult.value;
+      const length: number = cut?.time ?? timing.duration;
+      // Timing may place dependencies before this draft. Reserve the draft's
+      // index before outcome and state, which can place dependencies too.
       const draft: IAutoMovieScheduleEntry = {
-      index: reserveIndex(),
-      subject: intent.subject,
-      intent,
-      start,
-      ...(contact === undefined ||
-      (cut !== undefined && contact.time > cut.time)
-        ? {}
-        : { contact: start + contact.time }),
-      end: start + length,
-      ...(cut === undefined ? {} : { cut }),
-      ...(timing.events === undefined
-        ? {}
-        : {
-            events: timing.events.map(
-              (
-                e: IAutoMovieMotionEvent,
-              ): IAutoMovieScheduleCue => ({
-                name: e.name,
-                time: start + e.time,
-              }),
-            ),
-          }),
-    };
-      const outcome: string | undefined = walk.laws.outcome?.(draft, context);
-      const state: unknown = walk.laws.state?.(draft, context);
+        index: reserveEntry(),
+        subject: intent.subject,
+        intent,
+        start,
+        ...(contact === undefined || (cut !== undefined && contact.time > cut.time)
+          ? {}
+          : { contact: start + contact.time }),
+        end: start + length,
+        ...(cut === undefined ? {} : { cut }),
+        ...(timing.events === undefined
+          ? {}
+          : {
+              events: timing.events.map(
+                (e: IAutoMovieMotionEvent): IAutoMovieScheduleCue => ({
+                  name: e.name,
+                  time: start + e.time,
+                }),
+              ),
+            }),
+      };
+      const outcome: IAutoMovieResult<string | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> =
+        walk.read("outcome", () => walk.laws.outcome?.(draft, context));
+      if (!outcome.success) return outcome;
+      const state: IAutoMovieResult<unknown, IAutoMovieError.Mapper["schedule" | "motion"], null> =
+        walk.read("state", () => walk.laws.state?.(draft, context));
+      if (!state.success) return state;
+      const taken: ReturnType<typeof checkAvailableAnchor> = checkAvailableAnchor();
+      if (taken !== undefined) return taken;
       walk.entries.push({
         ...draft,
-        ...(outcome === undefined ? {} : { outcome }),
-        ...(state === undefined ? {} : { state }),
+        ...(outcome.value === undefined ? {} : { outcome: outcome.value }),
+        ...(state.value === undefined ? {} : { state: state.value }),
       });
       walk.last = draft.index;
-      if (intent.anchor !== undefined) {
-        if (
-        AutoMovieEngineScheduleWalk.anchored(walk, intent.anchor) !==
-          undefined ||
-        AutoMovieEngineScheduleWalk.track(walk, intent.anchor) !== undefined
-      )
-        throw new AutoMovieEngineScheduleError(
-          `Duplicate composition anchor ${intent.anchor}`,
-          {
-            ...who,
-            code: "duplicate",
-            of: intent.anchor,
-            value: intent.anchor,
-            alternatives: AutoMovieEngineScheduleWalk.placed(walk),
-          },
-        );
-        walk.anchored.push(draft);
-      }
-      return draft.end;
+      if (intent.anchor !== undefined) walk.anchored.push(draft);
+      return { success: true, value: draft.end };
     };
   }
 
@@ -162,121 +202,126 @@ export namespace AutoMovieEngineSchedulePlace {
    * @returns The placement at the cursor, film seconds: where the sequence goes on (`resume`): the part's end when it cuts
    *   its own subject's action that set the cursor, else the later of the
    *   cursor and the part's end, film seconds.
-   * @throws {AutoMovieEngineScheduleError} When the anchor or its event is not
-   *   placed, an occurrence index names no event, the part has no intent to
-   *   align, or the laws cannot align.
    */
   export function prepareAt(
-    walk: IAutoMovieScheduleWalk.IWalk,
+    walk: ISchedulePlacementWalk,
     node: IAutoMovieCompositionAt,
-    place: (part: IAutoMovieComposition) => (start: number) => number,
-  ): (start: number) => number {
+    place: (part: IAutoMovieComposition) => (start: number) => IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null>,
+  ): (start: number) => IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null> {
     const first: IAutoMovieIntent | undefined =
       AutoMovieEngineScheduleWalk.leading(node.part);
-    const placePart: (start: number) => number = place(node.part);
+    const placePart: ReturnType<typeof place> = place(node.part);
     const resume: IResume = prepareResume(walk, first);
-    return (start: number): number => {
-    // An index counts the occurrences of an event; with no event it would
-    // be read as nothing and the part placed at the anchor's contact.
+    return (start: number): IAutoMovieResult<number, IAutoMovieError.Mapper["schedule" | "motion"], null> => {
       if (node.event === undefined && node.index !== undefined)
-      throw new AutoMovieEngineScheduleError(
-        `The part aligned to ${node.anchor} names occurrence ${node.index} of no event; name the event the index counts`,
-        {
-          code: "index",
-          subject: first?.subject,
-          capability: first?.capability,
-          of: node.anchor,
-          value: node.index,
-        },
-      );
-    // An anchor a waiting part of an open group holds is placed first
-    // (`IAutoMovieScheduleContext.demandAnchor`), as a law's read of it is.
+        return refuseSchedulePlacement(
+          walk.site!(),
+          `The part aligned to ${node.anchor} names occurrence ${node.index} of no event; name the event the index counts`,
+          {
+            kind: "index",
+            subject: first?.subject,
+            capability: first?.capability,
+            of: node.anchor,
+            value: node.index,
+          },
+        );
       if (
-      node.event === undefined &&
-      AutoMovieEngineScheduleWalk.anchored(walk, node.anchor) === undefined &&
-      walk.demandAnchor !== undefined
-    )
-      walk.demandAnchor(node.anchor);
-      const source: IAutoMovieScheduleWalk.IAnchorReading | undefined =
-      AutoMovieEngineScheduleWalk.readAnchor(walk, node.anchor);
+        node.event === undefined &&
+        AutoMovieEngineScheduleWalk.anchored(walk, node.anchor) === undefined &&
+        walk.demandAnchor !== undefined
+      ) {
+        const placement: ReturnType<NonNullable<IAutoMovieScheduleContext["demandAnchor"]>> =
+          walk.demandAnchor(node.anchor);
+        if (!placement.success) return placement;
+      }
+      const reading: ReturnType<typeof AutoMovieEngineScheduleWalk.readAnchor> =
+        AutoMovieEngineScheduleWalk.readAnchor(walk, node.anchor);
+      if (!reading.success) return reading;
+      const source: IAutoMovieScheduleWalk.IAnchorReading | undefined = reading.value;
       const events: readonly IAutoMovieScheduleCue[] | undefined = source?.events;
-      const anchor: number | undefined =
-      node.event === undefined
-        ? source?.time
-        : events === undefined
-          ? undefined
-          : AutoMovieEngineScheduleWalk.instant(
-              node.anchor,
-              events,
-              node.event,
-              node.index ?? 0,
-              first,
-            );
+      let anchor: number | undefined = source?.time;
+      if (node.event !== undefined && events !== undefined) {
+        const instant: ReturnType<typeof AutoMovieEngineScheduleWalk.instant> =
+          AutoMovieEngineScheduleWalk.instant(walk, node.anchor, events, node.event, node.index ?? 0, first);
+        if (!instant.success) return instant;
+        anchor = instant.value;
+      }
       if (anchor === undefined)
-      throw new AutoMovieEngineScheduleError(
-        events === undefined
-          ? `Composition anchor ${node.anchor} is not placed earlier`
-          : `Composition anchor ${node.anchor} is a cue track, so the part aligned to it must name one of its events`,
-        events === undefined
-          ? {
-              code: "anchor",
-              subject: first?.subject,
-              capability: first?.capability,
-              of: node.anchor,
-              value: node.anchor,
-              alternatives: AutoMovieEngineScheduleWalk.placed(walk),
-            }
-          : {
-              code: "event",
-              subject: first?.subject,
-              capability: first?.capability,
-              of: node.anchor,
-              value: "",
-              alternatives: events
-                .map((e: IAutoMovieScheduleCue): string => e.name)
-                .filter((event, at, list): boolean => list.indexOf(event) === at),
-            },
-      );
+        return refuseSchedulePlacement(
+          walk.site!(),
+          events === undefined
+            ? `Composition anchor ${node.anchor} is not placed earlier`
+            : `Composition anchor ${node.anchor} is a cue track, so the part aligned to it must name one of its events`,
+          events === undefined
+            ? {
+                kind: "anchor",
+                subject: first?.subject,
+                capability: first?.capability,
+                of: node.anchor,
+                value: node.anchor,
+                alternatives: AutoMovieEngineScheduleWalk.placed(walk),
+              }
+            : {
+                kind: "event",
+                subject: first?.subject,
+                capability: first?.capability,
+                of: node.anchor,
+                value: "",
+                alternatives: events
+                  .map((e: IAutoMovieScheduleCue): string => e.name)
+                  .filter((event, at, list): boolean => list.indexOf(event) === at),
+              },
+        );
       const target: number = anchor + node.offset;
       const before: number = walk.entries.length;
       if (node.align === undefined)
-      return resume(start, before, placePart(target));
+        return placeAndResume(target);
 
-    // The part's own instant falls on the target: the laws say when it must
-    // start for that, since only they know how long it takes to get there.
+      // The part's own instant falls on the target: the laws say when it must
+      // start for that, since only they know how long it takes to get there.
       if (first === undefined)
-      throw new AutoMovieEngineScheduleError(
-        `The part aligned to ${node.anchor} by its ${node.align} begins with no intent`,
-        { code: "law", of: node.anchor, value: node.align },
-      );
-      if (walk.laws.align === undefined)
-      throw new AutoMovieEngineScheduleError(
-        `${first.subject}.${first.capability} aligns its ${node.align}, which these laws cannot resolve`,
-        {
-          code: "law",
-          subject: first.subject,
-          capability: first.capability,
-          of: node.anchor,
-          value: "align",
-        },
-      );
-      return resume(
-        start,
-        before,
-        placePart(
-          walk.laws.align(first, node.align, target, {
-            start: target,
-            entries: walk.entries,
-            anchor: {
-              of: node.anchor,
-              offset: node.offset,
-              ...(node.event === undefined ? {} : { event: node.event }),
-              ...(node.index === undefined ? {} : { index: node.index }),
-              instants: events ?? [],
-            },
-          }),
-        ),
-      );
+        return refuseSchedulePlacement(
+          walk.site!(),
+          `The part aligned to ${node.anchor} by its ${node.align} begins with no intent`,
+          { kind: "law", of: node.anchor, value: node.align },
+        );
+      const align: typeof walk.laws.align = walk.laws.align;
+      const instant: string = node.align;
+      if (align === undefined)
+        return refuseSchedulePlacement(
+          walk.site!(),
+          `${first.subject}.${first.capability} aligns its ${node.align}, which these laws cannot resolve`,
+          {
+            kind: "law",
+            subject: first.subject,
+            capability: first.capability,
+            of: node.anchor,
+            value: "align",
+          },
+        );
+      const aligned: IAutoMovieResult<number | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> =
+        walk.read("align", () => align.call(walk.laws, first, instant, target, {
+          start: target,
+          entries: walk.entries,
+          anchor: {
+            of: node.anchor,
+            offset: node.offset,
+            ...(node.event === undefined ? {} : { event: node.event }),
+            ...(node.index === undefined ? {} : { index: node.index }),
+            instants: events ?? [],
+          },
+        }));
+      if (!aligned.success) return aligned;
+      return aligned.value === undefined
+        ? { success: true, value: start }
+        : placeAndResume(aligned.value);
+
+      function placeAndResume(at: number): ReturnType<typeof placePart> {
+        const placed: ReturnType<typeof placePart> = placePart(at);
+        return placed.success
+          ? { success: true, value: resume(start, before, placed.value) }
+          : placed;
+      }
     };
   }
 
@@ -301,24 +346,24 @@ export namespace AutoMovieEngineSchedulePlace {
     first: IAutoMovieIntent | undefined,
   ): IResume {
     return (start: number, before: number, end: number): number => {
-    // A law's demand may place another part's entries among the part's own
-    // (`IAutoMovieScheduleContext.demand`), so the part is found by its intent.
+      // A law's demand may place another part's entries among the part's own
+      // (`IAutoMovieScheduleContext.demand`), so the part is found by its intent.
       const placed: IAutoMovieScheduleEntry | undefined = walk.entries.find(
-      (e: IAutoMovieScheduleEntry, i: number): boolean =>
-        i >= before && e.intent === first,
-    );
+        (e: IAutoMovieScheduleEntry, i: number): boolean =>
+          i >= before && e.intent === first,
+      );
       const cut: boolean =
-      first !== undefined &&
-      placed !== undefined &&
-      walk.entries
-        .slice(0, before)
-        .some(
-          (e: IAutoMovieScheduleEntry): boolean =>
-            e.subject === first.subject &&
-            e.end === start &&
-            e.start <= placed.start &&
-            placed.start < e.end,
-        );
+        first !== undefined &&
+        placed !== undefined &&
+        walk.entries
+          .slice(0, before)
+          .some(
+            (e: IAutoMovieScheduleEntry): boolean =>
+              e.subject === first.subject &&
+              e.end === start &&
+              e.start <= placed.start &&
+              placed.start < e.end,
+          );
       return cut ? end : Math.max(start, end);
     };
   }

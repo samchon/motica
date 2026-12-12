@@ -1,7 +1,11 @@
 import type {
+  AutoMovieVector2Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftSectionJet,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
   IAutoMovieLoftViewRead,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /*
@@ -13,9 +17,11 @@ export interface IConstructionNativeProfileStation {
    */
   at: number;
   /*
-   * Existing numeric Point0 closure; a collapsed original has no regular curve.
+   * The original section has reduced to a single point.
    */
-  point: ((phase: number) => [number, number]) | null;
+  collapsed: boolean;
+  /** Lazily prepared original Point0. */
+  point?: IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<AutoMovieVector2Tuple>, IAutoMovieGeometryError, null>;
   /*
    * Same immutable original values for the independently requested phase
    * capability.
@@ -24,9 +30,9 @@ export interface IConstructionNativeProfileStation {
   /*
    * Lazy original phase2 does not require physical station2.
    */
-  phase: ((phi: number) => IAutoMovieLoftSectionPhase) | undefined;
+  phase?: IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase>, IAutoMovieGeometryError, null>;
   /*
    * Lazily prepared actual physical2; failures are never cached as success.
    */
-  jet: ((phi: number) => IAutoMovieLoftSectionJet) | undefined;
+  jet?: IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionJet>, IAutoMovieGeometryError, null>;
 }

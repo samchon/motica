@@ -20,7 +20,12 @@ export namespace IAutoMovieSwingTwistRange {
      */
     azimuth: number;
 
-    /** The twist about the rest direction, clinical degrees in [-180, 180). */
+    /**
+     * The twist about the rest direction, clinical degrees in [-180, 180).
+     *
+     * @minimum -180
+     * @exclusiveMaximum 180
+     */
     twist: number;
   }
 }

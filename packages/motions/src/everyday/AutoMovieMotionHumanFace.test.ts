@@ -4,13 +4,18 @@ import { nclose, qclose, vclose } from "@automovie/config";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineQuaternion,
+  AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  AutoMovieHumanoidRegion,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanHandToFace,
   IAutoMovieMotionHumanInterruptRow,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanProp,
@@ -21,31 +26,27 @@ import type {
 } from "@automovie/interface";
 
 import {
-  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEvaluator,
+  AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanFace,
-  AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { testAffordance } from "../internal/test/motions/testAffordance";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 describe("everyday hand to face", () => {
   /** One bare-hand row and its expected contact and action times in seconds. */
   interface IHandCase {
-    contact: AutoMovieMotionHumanFace.IHandContact;
+    contact: IFaceContactExpectation;
     hand?: AutoMovieHumanSide;
+    shownRegion?: AutoMovieHumanoidRegion;
     hold?: number;
     seed?: string;
-    release: number;
-    end: number;
+    dwell: number;
   }
 
   /**
@@ -65,51 +66,48 @@ describe("everyday hand to face", () => {
       {
         contact: { type: "touch", region: "nose" },
         seed: "touch-replay",
-        release: 1.625,
-        end: 2.125,
+        dwell: 1,
       },
       {
-        contact: { type: "cover", region: "cheekLeft" },
+        contact: { type: "cover", region: "cheekRight" },
         hand: "left",
-        release: 1.825,
-        end: 2.325,
+        shownRegion: "cheekLeft",
+        dwell: 1.2,
       },
       {
         contact: { type: "wipe", region: "mouth" },
-        release: 1.225,
-        end: 1.725,
+        dwell: 0.6,
       },
       {
         contact: { type: "wipe", region: "mouth" },
         hold: 0.8,
-        release: 1.425,
-        end: 1.925,
+        dwell: 0.8,
       },
     ];
     let touched:
       | {
           context: IAutoMovieMotionHumanActionContext<
-            AutoMovieMotionHumanFace.IHandToFace
+            IAutoMovieMotionHumanHandToFace.IParams
           >;
           plan: IAutoMovieMotionHumanPrepared;
         }
       | undefined;
-    for (const { contact, hand, hold, seed, release, end } of cases) {
+    for (const { contact, hand, shownRegion, hold, seed, dwell } of cases) {
       const context: IAutoMovieMotionHumanActionContext<
-        AutoMovieMotionHumanFace.IHandToFace
+        IAutoMovieMotionHumanHandToFace.IParams
       > = motionActionContext(
         body,
         {
-          contact,
+          kind: authored(contact, dwell),
           ...(hand === undefined ? {} : { hand }),
           ...(hold === undefined ? {} : { hold }),
         },
         seed === undefined ? undefined : { seed },
       );
       const plan: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanFace.handToFace(context);
+        requireMotionValue(AutoMovieMotionHumanFace.handToFace(context));
       if (contact.type === "touch") touched = { context, plan };
-      checkClock(contact.type, plan, 0.625, release, end);
+      const { ready, relax } = checkClock(contact.type, plan, "atFace", dwell);
       const windows: readonly IAutoMovieMotionHumanPreparedContact[] =
         plan.contacts.filter(
           (window: IAutoMovieMotionHumanPreparedContact): boolean =>
@@ -119,10 +117,10 @@ describe("everyday hand to face", () => {
       const window: IAutoMovieMotionHumanPreparedContact = windows[0]!;
       assert.deepStrictEqual([window.part, window.support], [
           `${hand ?? "right"}Hand`,
-          { kind: "person", subject: context.subject, region: contact.region },
+          { kind: "person", subject: context.subject, region: shownRegion ?? contact.region },
         ], `${contact.type} at its anatomical site`);
-      assert.ok(nclose(window.start * plan.end, 0.625) &&
-          nclose(window.end * plan.end, release), `${contact.type} advertises its whole contact window`);
+      assert.ok(nclose(window.start * plan.end, ready) &&
+          nclose(window.end * plan.end, relax), `${contact.type} advertises its whole contact window`);
       assert.deepStrictEqual(plan.holds.length, 0, `${contact.type} leaves its hands free`);
     }
 
@@ -130,12 +128,11 @@ describe("everyday hand to face", () => {
     const { context, plan } = touched;
     checkClock(
       "alternate seed",
-      AutoMovieMotionHumanFace.handToFace(
+      requireMotionValue(AutoMovieMotionHumanFace.handToFace(
         motionActionContext(body, context.params, { seed: "touch-other" }),
-      ),
-      0.625,
-      1.625,
-      2.125,
+      )),
+      "atFace",
+      1,
     );
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
@@ -146,10 +143,11 @@ describe("everyday hand to face", () => {
         AutoMovieEngineBoneIndex.rightHand
       ]!;
     }
-    const arrived: IAutoMovieResolvedBone = handAt(0.625);
-    handAt(1.625);
+    const ready: number = instant(plan, "ready");
+    const arrived: IAutoMovieResolvedBone = handAt(ready);
+    handAt(instant(plan, "relax"));
     handAt(0);
-    const replayed: IAutoMovieResolvedBone = handAt(0.625);
+    const replayed: IAutoMovieResolvedBone = handAt(ready);
     assert.ok(vclose(replayed.worldPosition, arrived.worldPosition) &&
         qclose(replayed.worldRotation, arrived.worldRotation), "the same contact pose replays after a reverse-order sample");
   }
@@ -181,10 +179,10 @@ describe("everyday hand to face", () => {
       ),
     };
     const cup: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanFace.handToFace(
-        motionActionContext<AutoMovieMotionHumanFace.IHandToFace>(
+      requireMotionValue(AutoMovieMotionHumanFace.handToFace(
+        motionActionContext<IAutoMovieMotionHumanHandToFace.IParams>(
           body,
-          { contact: { type: "drink", prop: "cup" } },
+          { kind: "drink", prop: "cup" },
           {
             props: [
               heldProp(
@@ -199,15 +197,17 @@ describe("everyday hand to face", () => {
             uses: { right: { tip: "lip", at: "mouth", line: "square" } },
           },
         ),
-      );
+      ));
     // Alt Murphy et al. (2006), Table 2: https://doi.org/10.1186/1743-0003-3-18.
-    checkClock("drink", cup, 1.15, 2.86, 4.63);
+    const drink: IClockWindow = checkClock("drink", cup, "atMouth", 1.71);
+    assert.ok(drink.ready >= 1.15 - 1e-9, "the drink preserves the measured forward transport");
+    assert.ok(cup.end - drink.relax >= 1.77 - 1e-9, "the drink preserves the measured return");
     checkCustody(cup, "cup");
     const phone: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanFace.handToFace(
-        motionActionContext<AutoMovieMotionHumanFace.IHandToFace>(
+      requireMotionValue(AutoMovieMotionHumanFace.handToFace(
+        motionActionContext<IAutoMovieMotionHumanHandToFace.IParams>(
           body,
-          { contact: { type: "phone", prop: "phone" } },
+          { kind: "phone", prop: "phone" },
           {
             props: [
               heldProp(
@@ -223,8 +223,8 @@ describe("everyday hand to face", () => {
             carried: { right: IDENTITY },
           },
         ),
-      );
-    checkClock("phone", phone, 1, 4, 5);
+      ));
+    checkClock("phone", phone, "atEar", 3);
     checkCustody(phone, "phone");
   }
 
@@ -234,65 +234,34 @@ describe("everyday hand to face", () => {
    * Scenarios:
    * 1. A hand holding a bag cannot cover the face.
    * 2. A phone must already be in the chosen hand.
-   * 3. A wipe cannot collapse to an instantaneous touch.
+   * 3. An authored hold cannot have a negative duration.
    */
   async function checkRefusals(): Promise<void> {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     function refuse(
-      params: AutoMovieMotionHumanFace.IHandToFace,
+      params: IAutoMovieMotionHumanHandToFace.IParams,
       options?: motionActionContext.IOptions,
-    ): AutoMovieMotionHumanRefusal | null {
-      return captureRefusal(AutoMovieMotionHumanRefusal, () =>
-        AutoMovieMotionHumanFace.handToFace(
+    ): IAutoMovieMotionError {
+      return readMotionFinding(AutoMovieMotionHumanFace.handToFace(
           motionActionContext(body, params, options),
-        ),
-      );
+        ));
     }
-    const busy: AutoMovieMotionHumanRefusal | null = refuse(
-      { contact: { type: "cover", region: "cheekRight" } },
+    const busy: IAutoMovieMotionError = refuse(
+      { kind: authored({ type: "cover", region: "cheekRight" }, 1.2) },
       { holds: { right: "bag" } },
     );
     assert.deepStrictEqual([busy?.kind, busy?.axis, busy?.value], ["affordance", "hand", "bag"], "the occupied bare hand refuses");
-    const wrongHand: AutoMovieMotionHumanRefusal | null = refuse(
-      { contact: { type: "phone", prop: "phone" }, hand: "left" },
+    const wrongHand: IAutoMovieMotionError = refuse(
+      { kind: "phone", prop: "phone", hand: "left" },
       { holds: { right: "phone" } },
     );
     assert.deepStrictEqual([wrongHand?.kind, wrongHand?.axis], ["affordance", "prop"], "the phone must be in the selected hand");
-    const zero: AutoMovieMotionHumanRefusal | null = refuse({
-      contact: { type: "wipe", region: "mouth" },
-      hold: 0,
-    });
-    assert.deepStrictEqual([zero?.kind, zero?.axis], ["parameter", "end"], "a wipe needs a positive window");
-  }
-
-  /**
-   * Audit the fingertip face touch as a complete take through the motions SDK.
-   *
-   * Scenarios:
-   * 1. A standing performer approaches, touches their nose and returns.
-   */
-  async function checkTake(): Promise<void> {
-    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const take: AutoMovieMotionHumanPerformance =
-      new AutoMovieMotionHumanPerformance({
-        seed: "hand-to-face",
-        performers: [
-          {
-            subject: "actor",
-            body,
-            at: { x: 0, y: 0, z: 0 },
-            yaw: 0,
-            proficiency: { type: "level", level: "trained" },
-          },
-        ],
-        props: [],
-        composition: AutoMovieMotionHumanChain.subject("actor").play({
-          name: "handToFace",
-          template: AutoMovieMotionHumanFace.handToFace,
-          params: { contact: { type: "touch", region: "nose" } },
-        }).node,
-      });
-    assertTakeClean("fingertip face touch", take);
+    const negative: IAutoMovieMotionError = refuse({ kind: "wipeMouth", hold: -0.01 });
+    assert.deepStrictEqual([negative?.kind, negative?.axis], ["parameter", "hold"], "authored dwell is nonnegative");
+    const stroke: IAutoMovieMotionError = refuse({ kind: "wipeMouth", strokeSeconds: -0.01 });
+    assert.deepStrictEqual([stroke?.kind, stroke?.axis], ["parameter", "strokeSeconds"], "an authored stroke has nonnegative seconds");
+    const zero = requireMotionValue(AutoMovieMotionHumanFace.handToFace(motionActionContext(body, { kind: "wipeMouth", hold: 0 })));
+    assert.ok(instant(zero, "strokeEnd") > instant(zero, "strokeStart"));
   }
 
   const IDENTITY: IAutoMovieRigidTransform = {
@@ -315,33 +284,61 @@ describe("everyday hand to face", () => {
     };
   }
 
-  /** Read the template's cues, duration and declared release cuts. */
+  /** An authored face row keeps its region, dwell and effector under the vocabulary. */
+  function authored({ type, region }: IHandCase["contact"], hold: number): IAutoMovieMotionHumanHandToFace.TaskInput {
+    return {
+      type: "row",
+      row: {
+        region,
+        effector: type === "touch"
+          ? { surface: "indexTip", shape: "point" }
+          : { surface: "palm", shape: "flat" },
+        kind: type === "wipe" ? "rub" : type === "touch" ? "tap" : "hold",
+        count: 1,
+        hold,
+        tangent: "across",
+        head: 0,
+        at: "atFace",
+      },
+    };
+  }
+
+  function instant(plan: IAutoMovieMotionHumanPrepared, name: string): number {
+    const events: readonly IAutoMovieMotionEvent[] = plan.events.filter(
+      (event: IAutoMovieMotionEvent): boolean => event.name === name,
+    );
+    assert.equal(events.length, 1, name);
+    return events[0]!.time;
+  }
+
+  /** The contact aliases agree with the phrase, and the whole dwell precedes release. */
+  interface IClockWindow {
+    ready: number;
+    relax: number;
+  }
+
+  /** Read the arrival and return boundaries on the prepared clock. */
   function checkClock(
     name: string,
     plan: IAutoMovieMotionHumanPrepared,
-    contact: number,
-    release: number,
-    end: number,
-  ): void {
-    assert.deepStrictEqual(plan.decisive, "contact", `${name} decisive cue`);
-    for (const [cue, time] of [
-      ["contact", contact],
-      ["release", release],
-    ] as const) {
-      const events: readonly IAutoMovieMotionEvent[] = plan.events.filter(
-        (event: IAutoMovieMotionEvent): boolean => event.name === cue,
-      );
-      assert.ok(events.length === 1 && nclose(events[0]!.time, time), `${name} emits ${cue} once at ${time} s`);
-    }
-    assert.ok(nclose(plan.end, end), `${name} returns by ${end} s`);
+    arrival: string,
+    dwell: number,
+  ): IClockWindow {
+    assert.equal(plan.decisive, arrival, `${name} decisive cue`);
+    const ready: number = instant(plan, "ready");
+    const strokeEnd: number = instant(plan, "strokeEnd");
+    const relax: number = instant(plan, "relax");
+    assert.equal(instant(plan, arrival), ready);
+    assert.equal(instant(plan, "contact"), ready);
+    assert.equal(instant(plan, "taskEnd"), strokeEnd);
+    assert.equal(instant(plan, "release"), relax);
+    assert.ok(nclose(relax - strokeEnd, dwell), `${name} keeps its ${dwell} s dwell`);
+    assert.ok(ready > 0 && ready <= strokeEnd && relax < plan.end, `${name} has an approach and return`);
     for (const target of ["stand", "walk", "gesture", "putDown"] as const) {
-      const cut: IAutoMovieMotionHumanInterruptRow | undefined =
-        plan.interrupts[target]?.[0];
-      assert.deepStrictEqual(cut?.window, {
-          start: "release",
-          end: 1,
-        }, `${name} cuts to ${target} from release`);
+      const cut: IAutoMovieMotionHumanInterruptRow | undefined = plan.interrupts[target]?.[0];
+      assert.deepEqual(cut?.window, { start: "relax", end: 1 }, `${name} cuts to ${target} from relax`);
     }
+    return { ready, relax };
   }
 
   /** Read the grip window and the plan's continuing prop hold. */
@@ -370,24 +367,20 @@ describe("everyday hand to face", () => {
    */
   async function checkMimedActs(): Promise<void> {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    for (const [type, contact, release, end] of [
-      ["drink", 1.15, 2.86, 4.63],
-      ["phone", 1, 4, 5],
+    for (const [kind, contact, dwell] of [
+      ["drink", "atMouth", 1.71],
+      ["phone", "atEar", 3],
     ] as const) {
-      const params: AutoMovieMotionHumanFace.IHandToFace = { contact: { type } };
-      const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFace.handToFace(
+      const params: IAutoMovieMotionHumanHandToFace.IParams = { kind };
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.handToFace(
         motionActionContext(body, params),
-      );
-      checkClock(type, plan, contact, release, end);
-      assert.deepStrictEqual(plan.holds, [], `${type} transfers no prop`);
-      const busy: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanFace.handToFace(
+      ));
+      checkClock(kind, plan, contact, dwell);
+      assert.deepStrictEqual(plan.holds, [], `${kind} transfers no prop`);
+      const busy: IAutoMovieMotionError = readMotionFinding(AutoMovieMotionHumanFace.handToFace(
             motionActionContext(body, params, { holds: { right: "bag" } }),
-          ),
-      );
-      assert.deepStrictEqual([busy?.kind, busy?.axis], ["affordance", "hand"], `${type} needs a free hand`);
+          ));
+      assert.deepStrictEqual([busy?.kind, busy?.axis], ["affordance", "hand"], `${kind} needs a free hand`);
     }
   }
 
@@ -413,16 +406,170 @@ describe("everyday hand to face", () => {
   test("Unusable hands and contact intervals are refused", checkRefusals);
 
   /**
-   * A standing performer approaches, touches their nose and returns in a complete take.
-   *
-   * @evidence contracts/development/testing.md#behavioral-verification The fingertip touch is audited through the motions SDK.
-   */
-  test("A standing performer approaches, touches their nose and returns in a complete take", checkTake);
-
-  /**
    * Mimed cup and phone acts preserve the cues without creating prop custody.
    *
    * @evidence contracts/development/common.md#meaningful-documentation The case distinguishes mimed acts from held ones.
    */
   test("Mimed cup and phone acts preserve the cues without creating prop custody", checkMimedActs);
+
+  /**
+   * A custom hold row can name the shared contact cue as decisive.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The canonical task row and its zero stroke enter the public face template.
+   * @evidence contracts/development/testing.md#independent-expectations The authored left palm and 0.8 s dwell constrain the prepared contact and release.
+   */
+  test("An authored contact cue and dwell play through the canonical face task", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const params: IAutoMovieMotionHumanHandToFace.IParams = {
+      kind: {
+        type: "row",
+        row: {
+          region: "cheekRight",
+          effector: { surface: "palm", shape: "flat" },
+          kind: "hold",
+          count: 1,
+          hold: 0.8,
+          tangent: "across",
+          head: 0,
+          at: "contact",
+        },
+      },
+      hand: "left",
+      strokeSeconds: 0,
+    };
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.handToFace(
+      motionActionContext(body, params),
+    ));
+    assert.equal(plan.decisive, "contact");
+    assert.equal(instant(plan, "contact"), instant(plan, "ready"));
+    assert.equal(instant(plan, "release"), instant(plan, "relax"));
+    assert.ok(nclose(instant(plan, "release") - instant(plan, "contact"), 0.8));
+    assert.ok(plan.contacts.some(({ part, support }) =>
+      part === "leftHand" && support.kind === "person" && support.region === "cheekLeft",
+    ));
+  });
+
+  /**
+   * Phone, camera and grooming rows distinguish the cued presentation and the virtual lighter target.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification Public Face entries start from the same free-hand fixture, while the viewfinder action requires custody.
+   * @evidence contracts/development/testing.md#independent-expectations The viewing and grooming rows have distinct decisive cues, and the lighter reaches an implied object without declaring a body contact.
+   */
+  test("Daily face actions keep their viewing and grooming cues", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    assert.equal(requireMotionValue(AutoMovieMotionHumanFace.checkPhone(context)).decisive, "atSheet");
+    assert.equal(requireMotionValue(AutoMovieMotionHumanFace.selfie(context)).decisive, "atCamera");
+    assert.equal(requireMotionValue(AutoMovieMotionHumanFace.applyLipstick(context)).decisive, "atMouth");
+    assert.equal(
+      requireMotionValue(AutoMovieMotionHumanFace.blowNose({ ...context, params: { head: 12 } })).decisive,
+      "atNose",
+    );
+    const lighter: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.lightCigarette(context));
+    assert.equal(lighter.decisive, "atFlame");
+    assert.ok(lighter.contacts.every(({ support }) => support.kind !== "person"));
+    assert.ok(((error: IAutoMovieMotionError) => error.axis === "prop")(readMotionFinding(AutoMovieMotionHumanFace.photograph({
+        ...context,
+        params: {
+          prop: "camera",
+          target: {
+            type: "world",
+            transform: {
+              position: { x: 0.5, y: body.measure.shoulderHeight, z: 2 },
+              rotation: IDENTITY.rotation,
+            },
+          },
+        },
+      }))));
+  });
+
+  /**
+   * A selfie reaches farther than reading and a bowed head moves into the tissue.
+   *
+   * @evidence contracts/development/testing.md#independent-expectations An arm's extension and the authored bow distinguish the shown poses from reading and from a stationary head.
+   */
+  test("A selfie extends the acting arm and a nose wipe bows and returns", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const display: ReturnType<typeof motionActionContext.prepareDisplay> =
+      motionActionContext.prepareDisplay(body);
+    function extension(plan: IAutoMovieMotionHumanPrepared): number {
+      const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+        AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
+      const { bones } = display(
+        read(instant(plan, "ready"), [], undefined, context.entry.posture),
+      );
+      return AutoMovieEngineVector3.distance(
+        bones[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition,
+        bones[AutoMovieEngineBoneIndex.rightHand]!.worldPosition,
+      );
+    }
+    assert.ok(
+      extension(requireMotionValue(AutoMovieMotionHumanFace.selfie(context))) >
+        extension(requireMotionValue(AutoMovieMotionHumanFace.checkPhone(context))),
+      "the selfie extends the acting arm beyond the reading pose",
+    );
+
+    const bow: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.blowNose({
+      ...context,
+      params: { head: 12 },
+    }));
+    const readBow: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+      AutoMovieMotionHumanEvaluator.prepareRead(body, bow);
+    function flexion(t: number): number {
+      const { joints }: IAutoMovieMotionHumanPosture = readBow(
+        t,
+        [],
+        undefined,
+        context.entry.posture,
+      );
+      return (joints.head?.[0] ?? 0) + (joints.neck?.[0] ?? 0);
+    }
+    assert.ok(nclose(flexion(instant(bow, "atNose")) - flexion(0), 12));
+    assert.ok(nclose(flexion(bow.end), flexion(0)));
+  });
+
+  /**
+   * Check the puff's dwell, bilateral face contact, and free-hand fanning.
+   *
+   * @evidence contracts/development/testing.md#behavioral-verification The public daily templates report the puff's clock, the two cheek contacts and the six-beat wave's event sequence.
+   * @evidence contracts/development/testing.md#independent-expectations The puff interval comes from the cited studies and the cheek names come from the staged gesture.
+   */
+  test("Smoking, cream and fanning preserve their distinct timing and contacts", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
+    const smoke: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.smoke(context));
+    const dwell: number = instant(smoke, "relax") - instant(smoke, "strokeEnd");
+    assert.equal(smoke.decisive, "atMouth");
+    assert.ok(dwell >= 1.6 && dwell <= 2.1);
+    assert.deepEqual(requireMotionValue(AutoMovieMotionHumanFace.smoke(context)).events, smoke.events);
+
+    const cream: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.applyCream({
+      ...context,
+      params: { hand: "left" },
+    }));
+    assert.equal(cream.decisive, "atFace");
+    assert.deepEqual(
+      cream.contacts.flatMap(({ part, support }) =>
+        support.kind === "person" && (part === "leftHand" || part === "rightHand")
+          ? [`${part}:${support.region}`]
+          : [],
+      ).sort(),
+      ["leftHand:cheekLeft", "rightHand:cheekRight"],
+    );
+    const fan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFace.fanSelf(context));
+    const wave: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.gesture({
+      ...context,
+      params: { kind: "wave", count: 6 },
+    }));
+    assert.deepEqual(fan.events, wave.events);
+    assert.equal(fan.end, wave.end);
+    assert.deepEqual(fan.holds, []);
+  });
 });
+
+/** The kind and anatomical region of an expected contact. */
+interface IFaceContactExpectation {
+  type: "touch" | "cover" | "wipe";
+  region: AutoMovieHumanoidRegion;
+}

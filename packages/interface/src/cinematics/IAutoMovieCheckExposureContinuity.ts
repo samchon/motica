@@ -19,7 +19,13 @@ export namespace IAutoMovieCheckExposureContinuity {
 
   /** One cut and the exposure it was drawn at. */
   export interface ICut {
-    /** The cut's sequence entry index; a safe integer, unique within `cuts`. */
+    /**
+     * The cut's sequence entry index; a safe integer, unique within `cuts`.
+     *
+     * @type int64
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
     index: number;
 
     /**

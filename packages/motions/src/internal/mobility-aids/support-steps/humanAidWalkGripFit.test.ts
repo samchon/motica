@@ -5,10 +5,9 @@ import type { IAutoMovieAffordance, IAutoMoviePhysicalShape } from "@automovie/i
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { refuse } from "./HumanAidWalk-operations/refuse";
 import { humanAidWalkGripFit } from "./humanAidWalkGripFit";
 
 describe("humanAidWalkGripFit", () => {
@@ -50,7 +49,7 @@ describe("humanAidWalkGripFit", () => {
       },
     };
 
-    const fitted = humanAidWalkGripFit(
+    const fitted = requireMotionValue(humanAidWalkGripFit(
       body,
       ctx.entry.posture,
       "cane",
@@ -60,16 +59,13 @@ describe("humanAidWalkGripFit", () => {
       "cane",
       ["right"],
       [{ frame: start, body: ctx.entry.posture }],
-      refuse,
-    );
+    ));
     assert.equal(fitted.length, 1);
     assert.equal(fitted[0]!.side, "right");
     assert.ok(Math.abs(fitted[0]!.offset) <= 0.07);
     assert.ok(Object.keys(fitted[0]!.digits).length > 0);
 
-    assert.throws(
-      () =>
-        humanAidWalkGripFit(
+    const missing = humanAidWalkGripFit(
           body,
           ctx.entry.posture,
           "cane",
@@ -79,19 +75,16 @@ describe("humanAidWalkGripFit", () => {
           "cane",
           ["right"],
           [{ frame: start, body: ctx.entry.posture }],
-          refuse,
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "prop",
     );
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.equal(missing.errors[0]?.path, "prop");
 
     const unreachable = {
       position: { x: 4.0, y: 0, z: 4.0 },
       rotation: identity,
     };
-    assert.throws(
-      () =>
-        humanAidWalkGripFit(
+    const missed = humanAidWalkGripFit(
           body,
           ctx.entry.posture,
           "cane",
@@ -101,10 +94,9 @@ describe("humanAidWalkGripFit", () => {
           "cane",
           ["right"],
           [{ frame: unreachable, body: ctx.entry.posture }],
-          refuse,
-        ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "grip",
     );
+    assert.ok(!missed.success);
+    assert.equal(missed.value, null);
+    assert.equal(missed.errors[0]?.path, "grip");
   });
 });

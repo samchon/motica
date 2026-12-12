@@ -13,8 +13,6 @@ export function prepareHumanPerformancePropDisplay(
 ): IAutoMovieMotionHumanPerformanceState.IPropDisplay {
   const tied: ReturnType<typeof prepareHumanTetherPull> =
     prepareHumanTetherPull(self, state);
-  if (tied.refuse !== undefined)
-    return { frame: tied.refuse, refuse: tied.refuse };
   return {
     frame: (t, own, path, carrierBones): IAutoMovieRigidTransform => {
       const visits = path ?? [];

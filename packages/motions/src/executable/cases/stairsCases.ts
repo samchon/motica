@@ -1,3 +1,4 @@
+import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanClimbStairs,
@@ -9,7 +10,10 @@ import type {
 
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import { prepareHumanFootSockets } from "../../internal/foot-support/prepareHumanFootSockets";
+import { standFootprints } from "../../internal/foot-support/standFootprints";
+import { prepareHumanAuditLattice } from "../../internal/motion-audit-timing/prepareHumanAuditLattice";
 import { prepareHumanFrameLocal } from "../../internal/reference-frames/prepareHumanFrameLocal";
+import { admitStairCount } from "../../internal/stair-contact/admitStairCount";
 import {
   prepareClimbStairsFlightFlight,
 } from "../../internal/stair-contact/prepareClimbStairsFlightFlight";
@@ -19,6 +23,7 @@ import {
 import { AutoMovieMotionHumanTerrain } from "../../terrain/AutoMovieMotionHumanTerrain";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { FamilyCaseKit } from "./FamilyCaseKit";
+import type { IStairsCasesSocket } from "./internal/IStairsCasesSocket";
 import { everydayVerdicts } from "./internal/everydayVerdicts";
 import { stairsCaseBoxes } from "./internal/stairsCaseBoxes";
 
@@ -75,13 +80,25 @@ export function* stairsCases(
               use.key === "stairs.start",
           )?.value ?? 0,
         );
-        // The action's own posture at its start, the standing the flight is read from.
-        const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight =
-          prepareClimbStairsFlightFlight(who.body)(
-            segment.composed.own(segment.offset),
-            params,
-            start,
-          );
+        // The settled standing the climb reads its flight from: the entry's
+        // feet set flat, as `standFootprints` gives the template.
+        const footprints: ReturnType<typeof standFootprints> = standFootprints(segment.context);
+        if (!footprints.success) {
+          out.push(FamilyCaseKit.declined(name, footprints));
+          continue;
+        }
+        const count: ReturnType<typeof admitStairCount> = admitStairCount(params.count);
+        if (!count.success) {
+          out.push(FamilyCaseKit.declined(name, count));
+          continue;
+        }
+        const resolved: ReturnType<ReturnType<typeof prepareClimbStairsFlightFlight>> =
+          prepareClimbStairsFlightFlight(who.body)(footprints.value.standing, params, start, count.value);
+        if (!resolved.success) {
+          out.push(FamilyCaseKit.declined(name, resolved));
+          continue;
+        }
+        const flight: IAutoMovieMotionHumanClimbStairsFlight.IFlight = resolved.value;
         function planted(side: AutoMovieHumanSide, t: number): boolean {
           return segment.motion.contacts.some(
             (c) =>
@@ -99,8 +116,8 @@ export function* stairsCases(
           prepareClimbStairsFlightSurface(flight);
         const toLocal: ReturnType<typeof prepareHumanFrameLocal> =
           prepareHumanFrameLocal(flight.frame);
-        const bonesOf: ReturnType<typeof performance.bones> =
-          performance.bones("a");
+        const bonesOf: ReturnType<IAutoMovieMotionHumanPerformance.IDisplayedPerformer["prepareBones"]> =
+          performance.preparePerformer("a").prepareBones(["leftFoot", "leftToes", "rightFoot", "rightToes"]);
         const soles: Record<
           AutoMovieHumanSide,
           ReturnType<typeof prepareHumanFootSockets>
@@ -108,10 +125,8 @@ export function* stairsCases(
           left: prepareHumanFootSockets(who.body, "left"),
           right: prepareHumanFootSockets(who.body, "right"),
         };
-        let nosing: IStairsCasesStance = {
-          value: Infinity,
-          where: "none",
-        };
+        let nosing: IStairsCasesStance | undefined;
+        const crossed: Set<number> = new Set();
         let under: IStairsCasesStance = {
           value: Infinity,
           where: "none",
@@ -120,11 +135,21 @@ export function* stairsCases(
           value: 0,
           where: "none",
         };
-        for (let t: number = 0; t <= performance.end + 1e-9; t += 1 / 24) {
+        const grid = prepareHumanAuditLattice(0, performance.end, 24);
+        const times: number[] = [...new Set([
+          ...Array.from({ length: grid.length }, (_value: unknown, i: number): number => grid.at(i)),
+          ...segment.motion.contacts.flatMap(({ start, end }): number[] => [
+            segment.offset + start * segment.motion.end,
+            segment.offset + end * segment.motion.end,
+          ]),
+        ])].filter((t: number): boolean => t >= 0 && t <= performance.end).sort((a: number, b: number): number => a - b);
+        let previousTime: number | undefined;
+        const previous: Partial<Record<AutoMovieHumanSide, readonly IStairsCasesSocket[]>> = {};
+        for (const t of times) {
           const bones = bonesOf(t);
           for (const side of ["left", "right"] as const) {
             const sockets = soles[side](bones);
-            const gaps = sockets.map((s) => {
+            const gaps: readonly IStairsCasesSocket[] = sockets.map((s): IStairsCasesSocket => {
               const local: IAutoMovieVector3 = toLocal(s.point);
               return {
                 socket: s.socket,
@@ -146,29 +171,57 @@ export function* stairsCases(
                   value: Math.abs(low),
                   where: `${side} at ${t.toFixed(2)} s`,
                 };
-            } else
+            } else {
               for (const g of gaps)
                 for (const edge of edges)
-                  if (Math.abs(g.z - edge) <= 0.02) {
-                    const top: number = Math.max(
-                      surfaceAt(edge - 0.001),
-                      surfaceAt(edge + 0.001),
+                  if (Math.abs(g.z - edge) <= 0.02) witness(g.y, edge, side, g.socket, t);
+            }
+            if (previousTime !== undefined && !planted(side, (previousTime + t) / 2)) {
+              const before: number = previousTime;
+              for (const [index, current] of gaps.entries()) {
+                const past: IStairsCasesSocket = previous[side]![index]!;
+                const read = (seconds: number): IAutoMovieVector3 =>
+                  toLocal(soles[side](bonesOf(seconds))[index]!.point);
+                for (const edge of edges) {
+                  for (const line of [edge - 0.02, edge, edge + 0.02]) {
+                    const lo: number = Math.min(past.z, current.z);
+                    const hi: number = Math.max(past.z, current.z);
+                    if (line < lo || line > hi || lo === hi) continue;
+                    const root = AutoMovieEngineMath.bracketedRootSearch(
+                      (seconds: number): number => read(seconds).z - line,
+                      before, t, 1e-6,
                     );
-                    const clear: number = g.y - top;
-                    if (clear < nosing.value)
-                      nosing = {
-                        value: clear,
-                        where: `${side} ${g.socket} at ${t.toFixed(2)} s`,
-                      };
+                    if (!root.success || typeof root.value !== "number") continue;
+                    if (line === edge) crossed.add(edge);
+                    // Check the crossing and its adjacent displayed poses on
+                    // both sides of the root bracket's time resolution.
+                    for (const seconds of [root.value, Math.max(before, root.value - 1e-6), Math.min(t, root.value + 1e-6)])
+                      witness(read(seconds).y, edge, side, current.socket, seconds);
                   }
+                }
+              }
+            }
+            previous[side] = gaps;
           }
+          previousTime = t;
         }
+        function witness(y: number, edge: number, side: AutoMovieHumanSide, socket: IStairsCasesSocket["socket"], t: number): void {
+          const top: number = Math.max(surfaceAt(edge - 0.001), surfaceAt(edge + 0.001));
+          const value: number = y - top;
+          if (nosing === undefined || value < nosing.value)
+            nosing = { value, where: `${side} ${socket} at ${t.toFixed(3)} s` };
+        }
+        const clearance: IStairsCasesStance | undefined = nosing;
         const verdicts: IMotionCaptureCase.IVerdict[] = [
           ...everydayVerdicts.standard(performance, "a", who.body),
           {
             name: "swing sole clears every nosing by 20 mm",
-            passed: nosing.value >= 0.02,
-            detail: `${(nosing.value * 1000).toFixed(1)} mm, worst ${nosing.where}`,
+            passed: clearance !== undefined && crossed.size === edges.length && clearance.value >= 0.02,
+            detail: crossed.size !== edges.length
+              ? `witnessed ${crossed.size} of ${edges.length} nosing crossings`
+              : clearance === undefined
+                ? "no displayed swing witness"
+                : `${(clearance.value * 1000).toFixed(1)} mm, worst ${clearance.where}`,
           },
           {
             name: "no sole socket under the flight by more than 10 mm",
@@ -189,6 +242,7 @@ export function* stairsCases(
           ]),
           performers: [FamilyCaseKit.figure(performance, who.man)],
           boxes: stairsCaseBoxes(flight),
+          ...(footprints.warnings === undefined ? {} : { diagnostics: [...footprints.warnings] }),
           verdicts,
         });
       } catch (error) {

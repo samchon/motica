@@ -65,6 +65,9 @@ export namespace IAutoMovieMotionHumanDefault {
    * - `trace.*`, `press.*`: a traced hand surface's rate and acceleration
    *   limits, and how long a pressed key is held down.
    * - `repeat.*`: a repeated stroke's speed.
+   * - `turn.*`, `dance.*`: how far the head's yaw leads the body into a turn,
+   *   and the free arms' carriage through a dance turn: the shoulder's
+   *   flexion and abduction and the elbow's flexion.
    * - `wipe.*`: the default number of wipes and the radius relative to the
    *   performer's forearm length.
    * - `ride.*`: the share of the balance angle a carried body leans by against
@@ -182,6 +185,10 @@ export namespace IAutoMovieMotionHumanDefault {
     | "press.travel"
     | "press.string"
     | "repeat.speed"
+    | "turn.headLead"
+    | "dance.carriageShoulder"
+    | "dance.carriageAbduction"
+    | "dance.carriageElbow"
     | "wipe.count"
     | "wipe.radiusShare"
     | "stretch.enter"
@@ -291,6 +298,12 @@ export namespace IAutoMovieMotionHumanDefault {
      * other entries.
      */
     load?: number;
+  }
+
+  /** A request for a numeric default. */
+  export interface INumericValue extends IValue {
+    /** The key of a scalar entry. */
+    key: Exclude<Key, "reach.recourse">;
   }
 
   /**

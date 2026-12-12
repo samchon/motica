@@ -18,6 +18,7 @@ import type { ICameraPixelRectangle } from "./ICameraPixelRectangle";
 import type { ISampleCameraOcclusionProps } from "./ISampleCameraOcclusionProps";
 import { SAMPLE_OFFSETS } from "./SAMPLE_OFFSETS";
 import { projectedRectangle } from "./projectedRectangle";
+import { readRenderInspectionEntityPath } from "../inspection-identity/readRenderInspectionEntityPath";
 import { supportsRay } from "./supportsRay";
 
 /**
@@ -40,12 +41,31 @@ export function sampleCameraOcclusion(
     targetMeshes.add(object);
   });
 
-  scene.updateMatrixWorld();
+  if (props.worldCurrent !== true) scene.updateMatrixWorld();
   const world: Box3 = new Box3();
+  const uncertainBounds: Box3[] = [];
   let triangles: number = 0;
   let supportedTarget: boolean = true;
   let unsupportedBlocker: boolean = false;
-  scene.traverseVisible((object: Object3D): void => {
+  function overlaps(region: ICameraPixelRectangle): boolean {
+    return region.maxX >= rectangle.minX && region.minX <= rectangle.maxX &&
+      region.maxY >= rectangle.minY && region.minY <= rectangle.maxY;
+  }
+  if (props.cameraScene !== undefined) {
+    for (const candidate of props.cameraScene.candidates) {
+      if (candidate.projected !== undefined && !overlaps(candidate.projected)) continue;
+      const onTarget: boolean = targetMeshes.has(candidate.object);
+      if (candidate.mesh === undefined) {
+        if (onTarget) supportedTarget = false;
+        else if (candidate.bounds === undefined) unsupportedBlocker = true;
+        else uncertainBounds.push(candidate.bounds);
+      } else {
+        triangles += candidate.triangles;
+        if (triangles > triangleBudget) return undefined;
+        candidates.push(candidate.mesh);
+      }
+    }
+  } else scene.traverseVisible((object: Object3D): void => {
     if (triangles > triangleBudget || !object.layers.test(camera.layers))
       return;
     if (
@@ -77,13 +97,7 @@ export function sampleCameraOcclusion(
     world.copy(local).applyMatrix4(object.matrixWorld);
     if (!frustum.intersectsBox(world)) return;
     const region: ICameraPixelRectangle = projectedRectangle(world, projection);
-    if (
-      region.maxX < rectangle.minX ||
-      region.minX > rectangle.maxX ||
-      region.maxY < rectangle.minY ||
-      region.minY > rectangle.maxY
-    )
-      return;
+    if (!overlaps(region)) return;
     triangles += cost;
     candidates.push(object);
   });
@@ -92,7 +106,7 @@ export function sampleCameraOcclusion(
 
   const raycaster: Raycaster = new Raycaster();
   raycaster.layers.mask = camera.layers.mask;
-  const inverse: Matrix4 = new Matrix4().copy(projection).invert();
+  const inverse: Matrix4 = props.cameraScene?.inverse ?? new Matrix4().copy(projection).invert();
   const nearDepth: number = camera.reversedDepth
     ? 1
     : camera.coordinateSystem === WebGLCoordinateSystem
@@ -100,6 +114,7 @@ export function sampleCameraOcclusion(
       : 0;
   const innerDepth: number = nearDepth === 1 ? 0.5 : (1 + nearDepth) / 2;
   const interior: Vector3 = new Vector3();
+  const unknownHit: Vector3 = new Vector3();
   const witnesses: IAutoMovieCameraInspection.IWitnesses = {
     blocked: 0,
     clear: 0,
@@ -130,24 +145,33 @@ export function sampleCameraOcclusion(
           blocker = hit;
       }
       if (subject === undefined) continue;
+      const subjectDistance: number = subject.distance;
       const epsilon: number =
-        32 * Number.EPSILON * Math.max(1, subject.distance);
+        32 * Number.EPSILON * Math.max(1, subjectDistance);
       if (
         blocker !== undefined &&
-        blocker.distance < subject.distance - epsilon
+        blocker.distance < subjectDistance - epsilon
       ) {
         ++witnesses.blocked;
-        witnesses.blocker ??= {
-          x: blocker.point.x,
-          y: blocker.point.y,
-          z: blocker.point.z,
-        };
+        if (witnesses.blocker === undefined) {
+          witnesses.blocker = {
+            x: blocker.point.x,
+            y: blocker.point.y,
+            z: blocker.point.z,
+          };
+          witnesses.blockerPath = readRenderInspectionEntityPath({ root: scene, object: blocker.object });
+        }
       } else if (
         !unsupportedBlocker &&
-        (blocker === undefined || blocker.distance > subject.distance + epsilon)
+        !uncertainBounds.some((bounds: Box3): boolean =>
+          bounds.containsPoint(raycaster.ray.origin) ||
+          (raycaster.ray.intersectBox(bounds, unknownHit) !== null &&
+            unknownHit.distanceTo(raycaster.ray.origin) <= subjectDistance + epsilon),
+        ) &&
+        (blocker === undefined || blocker.distance > subjectDistance + epsilon)
       ) {
         ++witnesses.clear;
-      }
+      } else witnesses.uncertain = (witnesses.uncertain ?? 0) + 1;
     }
   return witnesses;
 }

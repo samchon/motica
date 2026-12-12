@@ -1,5 +1,7 @@
+import type { EquineHobbleCueRow } from "../internal/equine-equipment/EquineHobbleCueRow";
 import type { EquineStanceExtrasRow } from "../internal/equine-footing/EquineStanceExtrasRow";
 import type { AutoMovieArchetypeEquineExpressionCue } from "./AutoMovieArchetypeEquineExpressionCue";
+import type { AutoMovieArchetypeEquineLibertyCue } from "./AutoMovieArchetypeEquineLibertyCue";
 import type { AutoMovieArchetypeQuadrupedBody } from "./AutoMovieArchetypeQuadrupedBody";
 
 /**
@@ -139,7 +141,12 @@ export namespace AutoMovieArchetypeEquineStanceCue {
     /** Selects this response: crow hops. */
     kind: "crowHops";
 
-    /** How many hops, a whole number from one. */
+    /**
+     * How many hops, a whole number from one.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count: number;
 
     /** Each hop's trunk pitch, degrees, hindquarters up. */
@@ -185,7 +192,12 @@ export namespace AutoMovieArchetypeEquineStanceCue {
     /** Selects this response: the courbette. */
     kind: "courbette";
 
-    /** How many leaps, a positive whole number. */
+    /**
+     * How many leaps, a positive whole number.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     leaps: number;
   }
 
@@ -214,5 +226,7 @@ export namespace AutoMovieArchetypeEquineStanceCue {
     | ICrowHops
     | ISetBack
     | School
-    | EquineStanceExtrasRow;
+    | EquineStanceExtrasRow
+    | AutoMovieArchetypeEquineLibertyCue.Row
+    | EquineHobbleCueRow;
 }

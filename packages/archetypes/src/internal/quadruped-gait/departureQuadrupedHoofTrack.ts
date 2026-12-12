@@ -1,5 +1,6 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /**
  * Admit an optional stationary departure anchor at the trajectory start.
@@ -8,19 +9,17 @@ import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetype
  * hooves.
  * @param archetype Owner printed in the typed trajectory refusal.
  * @returns The initial trajectory state for holding the neutral footprints, when
- * requested.
- * @throws {AutoMovieArchetypeRefusal} If the explicit flag or starting speed
- * cannot represent standing.
+ * requested. A moving start with an explicit standing request yields a finding.
  */
 export function departureQuadrupedHoofTrack(
   plan: AutoMovieArchetypeTrajectory.IPlan,
   requested: true | undefined,
   archetype: string,
-): AutoMovieArchetypeTrajectory.IState | undefined {
-  if (requested === undefined) return undefined;
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.IState | undefined> {
+  if (requested === undefined) return { success: true, value: undefined };
   const initial: AutoMovieArchetypeTrajectory.IState = plan.at(plan.when(0));
-  if (initial.speed === 0) return initial;
-  throw new AutoMovieArchetypeRefusal({
+  if (initial.speed === 0) return { success: true, value: initial };
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype,
     axis: "startFromStanding",

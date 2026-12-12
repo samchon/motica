@@ -6,6 +6,10 @@ export interface IAutoMovieScalarPredicate {
   /** Finite expected value in the unit implied by the selected predicate. */
   value: number;
 
-  /** Finite non-negative absolute comparison tolerance. */
+  /**
+   * Finite non-negative absolute comparison tolerance.
+   *
+   * @minimum 0
+   */
   tolerance: number;
 }

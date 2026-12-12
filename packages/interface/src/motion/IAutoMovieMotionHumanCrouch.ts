@@ -57,7 +57,11 @@ export namespace IAutoMovieMotionHumanCrouch {
     /** The heels; `flat` for a partial and `up` for a full squat when absent. */
     heels?: IAutoMovieMotionHumanCrouch.Heels;
 
-    /** Seconds held at the lowest pose, at least 0; 1 when absent. */
+    /**
+     * Seconds held at the lowest pose, at least 0; 1 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
 
     /** How it is performed. */

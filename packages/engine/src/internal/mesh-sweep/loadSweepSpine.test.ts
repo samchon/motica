@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieSweepTransport } from "@automovie/interface";
 
 import { loadSweepSpine } from "./loadSweepSpine";
 
 describe("loadSweepSpine", () => {
   test("loads the points and start normal and updates the transport", () => {
-    const transport: IAutoMovieSweepTransport = loadSweepSpine(
+    const loaded = loadSweepSpine(
       {
         points: [
           { x: 0, y: 0, z: 0 },
@@ -17,6 +16,8 @@ describe("loadSweepSpine", () => {
       },
       false,
     );
+    assert.ok(loaded.success);
+    const transport = loaded.value;
     assert.equal(transport.count, 3);
     assert.deepEqual([...transport.points], [0, 0, 0, 3, 0, 0, 3, 4, 0]);
     assert.deepEqual([...transport.normal], [0, 0, 1]);
@@ -33,7 +34,7 @@ describe("loadSweepSpine", () => {
   });
 
   test("leaves the first point along an authored start tangent", () => {
-    const transport: IAutoMovieSweepTransport = loadSweepSpine(
+    const loaded = loadSweepSpine(
       {
         points: [
           { x: 0, y: 0, z: 0 },
@@ -44,6 +45,8 @@ describe("loadSweepSpine", () => {
       },
       false,
     );
+    assert.ok(loaded.success);
+    const transport = loaded.value;
     const out: Float64Array = new Float64Array(3);
     transport.tangent(0, out, 0);
     const norm: number = Math.hypot(out[0]!, out[1]!, out[2]!);
@@ -59,10 +62,8 @@ describe("loadSweepSpine", () => {
     for (const [tangents, what] of [
       [{ start: { x: 0, y: 0, z: 0 } }, "start"],
       [{ end: { x: 0, y: 0, z: 0 } }, "end"],
-    ] as const)
-      assert.throws(
-        () =>
-          loadSweepSpine(
+    ] as const) {
+      const rejected = loadSweepSpine(
             {
               points: [
                 { x: 0, y: 0, z: 0 },
@@ -72,8 +73,11 @@ describe("loadSweepSpine", () => {
               tangents,
             },
             true,
-          ),
-        new RegExp(`^Error: sweep spine ${what} tangent must not be zero$`),
       );
+      assert.ok(!rejected.success);
+      assert.equal(rejected.value, null);
+      assert.equal(rejected.errors[0]?.path, `$input.spine.tangents.${what}`);
+      assert.equal(rejected.errors[0]?.reason, `sweep spine ${what} tangent must not be zero`);
+    }
   });
 });

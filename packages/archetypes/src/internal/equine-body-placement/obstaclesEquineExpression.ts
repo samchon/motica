@@ -50,7 +50,7 @@ export function obstaclesEquineExpression(
               id: part.id,
               material: "obstacle",
               kind: "hull",
-              points: pointsQuadrupedBarrel(barrel.section, barrel.length),
+              points: pointsQuadrupedBarrel(barrel.section, barrel.length, barrel.capDepth),
               transform: {
                 position: localEquineExpressionAdmission(
                   base,

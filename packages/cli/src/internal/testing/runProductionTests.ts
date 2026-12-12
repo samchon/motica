@@ -6,7 +6,30 @@ import { performance } from "node:perf_hooks";
 import { importProductionModule } from "../production/imports/importProductionModule";
 import { selectProductionTestFiles } from "./selectProductionTestFiles";
 
-/** Load and execute the selected production test exports. */
+/**
+ * Run a production's exported test functions and resolve to the exit code.
+ *
+ * Test files are the `test_*.ts` files anywhere under `<root>/test/features`,
+ * selected by basename with `selectProductionTestFiles` before any of them is
+ * imported. Each selected file is imported natively with the production's own
+ * resolution (`importProductionModule`, as `motion-take` and `physics` load
+ * production modules), and every exported function whose name starts with
+ * `test_` is called once with no arguments and awaited, file by file in path
+ * order and export by export in name order. Elapsed time comes from the
+ * monotonic `performance.now()` clock and has no acceptance threshold.
+ *
+ * Each case prints `PASS` or `FAIL` with its milliseconds, then the totals
+ * print. A failing case or a file that fails to import is reported with its
+ * error on stderr and makes the run fail; the remaining cases still run. No
+ * test file, an invalid or unmatched selection, or selected files that export
+ * no test function throw, so an empty suite never passes.
+ *
+ * @param root The production folder.
+ * @param args The `--include` and `--exclude` selection.
+ * @param write Where the case lines and totals go, standard output by default.
+ * @param error Where each failure's error goes, standard error by default.
+ * @returns 0 when every case passed, else 1.
+ */
 export async function runProductionTests(
   root: string,
   args: readonly string[],
@@ -17,24 +40,6 @@ export async function runProductionTests(
   process.stderr.write(text);
 },
 ): Promise<number> {
-  /**
-   * Run a production's exported test functions and resolve to the exit code.
-   *
-   * Test files are the `test_*.ts` files anywhere under `<root>/test/features`,
-   * selected by basename with `selectTestFiles` before any of them is imported.
-   * Each selected file is imported natively with the production's own
-   * resolution (`importProductionModule`, as `motion-take` and `physics` load
-   * production modules), and every exported function whose name starts with
-   * `test_` is called once with no arguments and awaited, file by file in path
-   * order and export by export in name order. Elapsed time comes from the
-   * monotonic `performance.now()` clock and has no acceptance threshold.
-   *
-   * Each case prints `PASS` or `FAIL` with its milliseconds, then the totals
-   * print. A failing case or a file that fails to import is reported with its
-   * error on stderr and makes the run fail; the remaining cases still run. No
-   * test file, an invalid or unmatched selection, or selected files that export
-   * no test function throw, so an empty suite never passes.
-   */
   const location: string = path.join(root, "test", "features");
   const files: string[] = listTestFiles(location);
   if (files.length === 0)

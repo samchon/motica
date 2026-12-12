@@ -45,8 +45,10 @@ const HOOK: IAutoMovieMotionHumanLieDown.IPose = {
     rightUpperLeg: [45, 5, 0],
     leftLowerLeg: [90, 0, 0],
     rightLowerLeg: [90, 0, 0],
-    leftFoot: [0, 0, 0],
-    rightFoot: [0, 0, 0],
+    // The shank leans 45° from the vertical, its foot end ahead of the knee,
+    // so the ankle plantarflexes by that lean to lay the sole flat.
+    leftFoot: [-45, 0, 0],
+    rightFoot: [-45, 0, 0],
     leftUpperArm: [0, 10, 0],
     rightUpperArm: [0, 10, 0],
     leftLowerArm: [10, 0, 0],
@@ -165,12 +167,131 @@ function climber(knee: AutoMovieHumanSide): IAutoMovieMotionHumanLieDown.IPose {
 }
 
 /**
+ * The push-up's lowered key: the plank's body line pitched by `pitch`, the
+ * upper arms abducted by `abduction` with the elbows near a right angle.
+ */
+function lowered(
+  pitch: number,
+  abduction: number,
+): IAutoMovieMotionHumanLieDown.IPose {
+  return {
+    pitch,
+    roll: 0,
+    joints: {
+      ...PLANK.joints,
+      leftUpperArm: [25, abduction, 0],
+      rightUpperArm: [25, abduction, 0],
+      leftLowerArm: [85, 0, 0],
+      rightLowerArm: [85, 0, 0],
+    },
+  };
+}
+
+/**
+ * The front support with its body line pitched by `pitch` and the upper arms
+ * abducted by `abduction`, each arm flexed by the pitch so it stays plumb
+ * under its shoulder.
+ */
+function pitchedPlank(
+  pitch: number,
+  abduction: number,
+): IAutoMovieMotionHumanLieDown.IPose {
+  return {
+    pitch,
+    roll: 0,
+    joints: {
+      ...PLANK.joints,
+      leftUpperArm: [pitch, abduction, 0],
+      rightUpperArm: [pitch, abduction, 0],
+    },
+  };
+}
+
+/**
+ * The pike push-up's top: the hips flexed to a right angle, so the trunk
+ * points head down at 45° below the horizontal and the straight legs rise
+ * to the hips at 45°, the arms nearly in line with the trunk.
+ */
+const PIKE: IAutoMovieMotionHumanLieDown.IPose = {
+  pitch: 135,
+  roll: 0,
+  joints: {
+    ...PLANK.joints,
+    leftUpperArm: [160, 5, 0],
+    rightUpperArm: [160, 5, 0],
+    leftUpperLeg: [90, 0, 0],
+    rightUpperLeg: [90, 0, 0],
+    leftToes: [40, 0, 0],
+    rightToes: [40, 0, 0],
+  },
+};
+
+/**
+ * Standing bent forward with the straight arms reaching down and ahead, the
+ * palms flat on a surface at about hip height: the lean onto an incline.
+ */
+const LEAN: IAutoMovieMotionHumanLieDown.IPose = {
+  pitch: 30,
+  roll: 0,
+  joints: {
+    ...FLAT,
+    leftUpperArm: [70, 5, 0],
+    rightUpperArm: [70, 5, 0],
+    leftLowerArm: [5, 0, 0],
+    rightLowerArm: [5, 0, 0],
+    leftHand: [-60, 0, 0],
+    rightHand: [-60, 0, 0],
+  },
+};
+
+/**
+ * The straight-arm side plank on the `side` hand: the plank's straight body
+ * rolled onto that side until its line rises at the plank's 22° from the
+ * floor, the bearing arm abducted plumb under its shoulder, the other arm
+ * resting along the trunk and the legs stacked.
+ */
+function sidePlank(side: AutoMovieHumanSide): IAutoMovieMotionHumanLieDown.IPose {
+  const other: AutoMovieHumanSide = side === "left" ? "right" : "left";
+  // A right-side plank tilts toward the right, a left one toward the left.
+  const roll: number = side === "right" ? PLANK.pitch : -PLANK.pitch;
+  return {
+    pitch: 0,
+    roll,
+    joints: {
+      ...FLAT,
+      [`${side}UpperArm`]: [0, PLANK.pitch, 0],
+      [`${side}LowerArm`]: [5, 0, 0],
+      [`${side}Hand`]: [-90, 0, 0],
+      [`${other}UpperArm`]: [0, 5, 0],
+      [`${other}LowerArm`]: [10, 0, 0],
+      leftUpperLeg: [0, 0, 0],
+      rightUpperLeg: [0, 0, 0],
+      leftLowerLeg: [0, 0, 0],
+      rightLowerLeg: [0, 0, 0],
+      leftFoot: [0, 0, 0],
+      rightFoot: [0, 0, 0],
+    },
+  };
+}
+
+/**
  * The floor postures of the mat exercises (provisional angles, after the
  * exercise figures of ACSM's Guidelines for Exercise Testing and
  * Prescription, 11th ed.).
  *
  * - `plank`, the straight-arm front support; `bottom`, the push-up's lowered
- *   key with the elbows near a right angle.
+ *   key with the elbows near a right angle; `widePlank`/`wideBottom`, the
+ *   same with the hands set wide, the upper arms abducted 25° and lowered
+ *   with the elbows flared to 55° (after the wide base of Cogley et al.
+ *   2005, J Strength Cond Res 19(3):628); `pike`/`pikeBottom`, the hips
+ *   flexed to a right angle and the head lowered toward the floor between
+ *   the hands; `inclinePlank`/`inclineBottom`, pitched 45° and 55° for palms
+ *   on a raised surface ahead; `declinePlank`/`declineBottom`, pitched 95°
+ *   and 100° for toes on a raised surface behind; `lean`, standing bent
+ *   onto the palms on a surface near hip height; `sidePlankLeft`/
+ *   `sidePlankRight`, the straight-arm side plank by the bearing hand. The
+ *   sun salutation's raised arms and dogs are the performer's own
+ *   (`matSalutationPoses`).
  * - `crouch`, the get-up route's deep squat with the trunk pitched further
  *   forward and the straight arms reaching down 20° ahead of plumb, the
  *   palms flat on the floor ahead (the get-up squat's arms reach level
@@ -204,6 +325,29 @@ export const MAT_POSES = {
       rightLowerArm: [85, 0, 0],
     },
   },
+  widePlank: pitchedPlank(PLANK.pitch, 25),
+  wideBottom: lowered(82, 55),
+  pike: PIKE,
+  pikeBottom: {
+    ...PIKE,
+    pitch: 150,
+    joints: {
+      ...PIKE.joints,
+      leftUpperArm: [115, 25, 0],
+      rightUpperArm: [115, 25, 0],
+      leftLowerArm: [90, 0, 0],
+      rightLowerArm: [90, 0, 0],
+      leftUpperLeg: [105, 0, 0],
+      rightUpperLeg: [105, 0, 0],
+    },
+  },
+  inclinePlank: pitchedPlank(45, 5),
+  inclineBottom: lowered(55, 30),
+  declinePlank: pitchedPlank(95, 5),
+  declineBottom: lowered(100, 30),
+  lean: LEAN,
+  sidePlankLeft: sidePlank("left"),
+  sidePlankRight: sidePlank("right"),
   crouch: CROUCH,
   halfPlankLeft: halfPlank("left"),
   halfPlankRight: halfPlank("right"),

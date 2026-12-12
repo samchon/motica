@@ -3,15 +3,14 @@ import type { IAutoMovieMotionTakeAnchor } from "@automovie/interface";
 /** The `selection` argument of `resolveMotionTakeAnchor`. */
 export interface IMotionTakeAnchorSelection {
   /**
-   * Seconds on the edited output clock, within `[0, runtime]`; outside that
-   * range the resolution throws.
+   * Seconds on the edited output clock within `[0, runtime]`.
    */
   outputSeconds: number;
 
   /**
    * Zero-based sequence entry that must own the instant. Required inside a
    * transition overlap to choose the outgoing or incoming occurrence;
-   * elsewhere it must match the selected entry or the resolution throws.
+   * elsewhere it must match the selected entry.
    */
   entry?: number;
 

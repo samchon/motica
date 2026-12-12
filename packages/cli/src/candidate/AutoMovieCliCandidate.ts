@@ -14,7 +14,11 @@ export namespace AutoMovieCliCandidate {
     readonly root: string;
     /** Arguments after the `candidate` subcommand. */
     readonly args: readonly string[];
-    /** Current ISO 8601 UTC instant, defaulting to the time of the call. */
+    /**
+     * Current ISO 8601 UTC instant, defaulting to the time of the call.
+     *
+     * @format date-time
+     */
     readonly now?: string;
   }
 

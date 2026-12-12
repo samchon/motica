@@ -65,8 +65,8 @@ void test("prepared bodies keep their own bind and posed data even under a share
   for (const [index, placement] of translated.entries()) {
     const origin = original[index]!;
     assert.equal(placement.bone, origin.bone);
-    for (const [axis, delta] of [0.5, -0.125, 0.25].entries())
-      assert.ok(Math.abs(placement.position[axis]! - origin.position[axis]! - delta) < 1e-12);
+    for (const [axis, delta] of [["x", 0.5], ["y", -0.125], ["z", 0.25]] as const)
+      assert.ok(Math.abs(placement.position[axis] - origin.position[axis] - delta) < 1e-12);
   }
 });
 

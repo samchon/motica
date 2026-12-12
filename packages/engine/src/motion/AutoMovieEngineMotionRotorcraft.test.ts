@@ -56,7 +56,7 @@ function checkBankAndThrust(): void {
   const result: ReturnType<typeof Rotorcraft.prepare> = Rotorcraft.prepare(
     props,
   );
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
   const plan: Rotorcraft.IPlan = result.value;
   const expected = (t: number, arm: number): number => {
     const a: number = 6 + 6 * t;
@@ -88,11 +88,11 @@ function checkBankAndThrust(): void {
       expected(1, 1) < cap &&
       expected(0.25, 1) > cap &&
       !capped.success &&
-      capped.type === "thrust" &&
-      capped.axis === "rotors[0].speed" &&
-      (capped.feasible?.minimum ?? 0) > cap &&
+      capped.errors[0]!.cause === "thrust" &&
+      capped.errors[0]!.axis === "rotors[0].speed" &&
+      (capped.errors[0]!.feasible?.minimum ?? 0) > cap &&
       !steep.success &&
-      steep.type === "tilt", "the admitted endpoints do not hide an internal rotor overspeed");
+      steep.errors[0]!.cause === "tilt", "the admitted endpoints do not hide an internal rotor overspeed");
   const turns: number[] = plan.turns(0.6);
   assert.ok(turns[0]! < turns[2]! &&
       turns[2]! < 0 &&
@@ -144,7 +144,7 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
     };
     const result: ReturnType<typeof AutoMovieEngineMotionRotorcraft.prepare> =
       AutoMovieEngineMotionRotorcraft.prepare(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const plan: AutoMovieEngineMotionRotorcraft.IPlan = result.value;
     const turns: number[] = plan.turns(1);
     const speeds: number[] = plan.rotors(1);
@@ -195,7 +195,7 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
       ],
     };
     const flight = AutoMovieEngineMotionRotorcraft.prepare(accelerated);
-    if (!flight.success) throw new Error(flight.fix);
+    if (!flight.success) throw new Error(flight.errors[0]!.fix);
     const bank = Math.atan(4 / 9.80665);
     const sample = flight.value.at(1);
     assert.ok(nclose(flight.value.tilt, bank * 180 / Math.PI, 1e-10) &&
@@ -207,7 +207,7 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
       ...accelerated,
       tilt: 10,
     });
-    assert.ok(!steep.success && steep.type === "tilt", "the required bank exceeds ten degrees");
+    assert.ok(!steep.success && steep.errors[0]!.cause === "tilt", "the required bank exceeds ten degrees");
 
     const limited: ReturnType<typeof AutoMovieEngineMotionRotorcraft.prepare> =
       AutoMovieEngineMotionRotorcraft.prepare({
@@ -218,10 +218,10 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
         ],
       });
     assert.ok(!limited.success &&
-        limited.type === "thrust" &&
-        limited.axis === "rotors[3].speed" &&
-        nclose(limited.feasible?.minimum ?? 0, 1, 1e-12) &&
-        limited.feasible?.unit === "rad/s", "the reported range starts at the minimum rotor speed");
+        limited.errors[0]!.cause === "thrust" &&
+        limited.errors[0]!.axis === "rotors[3].speed" &&
+        nclose(limited.errors[0]!.feasible?.minimum ?? 0, 1, 1e-12) &&
+        limited.errors[0]!.feasible?.unit === "rad/s", "the reported range starts at the minimum rotor speed");
 
     const offset: ReturnType<typeof AutoMovieEngineMotionRotorcraft.prepare> =
       AutoMovieEngineMotionRotorcraft.prepare({
@@ -231,7 +231,7 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
           { ...props.rotors[3]!, spin: "clockwise" },
         ],
       });
-    assert.ok(!offset.success && offset.type === "rotors", "a rotor arrangement with unbalanced yaw refuses");
+    assert.ok(!offset.success && offset.errors[0]!.cause === "rotors", "a rotor arrangement with unbalanced yaw refuses");
     const moving: ReturnType<typeof AutoMovieEngineMotionRotorcraft.prepare> =
       AutoMovieEngineMotionRotorcraft.prepare({
         ...props,
@@ -246,9 +246,9 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
         waypoints: [props.waypoints[0]!, { time: 0, position }],
       });
     assert.ok(!moving.success &&
-        moving.axis === "waypoints[1].position" &&
+        moving.errors[0]!.axis === "waypoints[1].position" &&
         !repeated.success &&
-        repeated.axis === "waypoints[1].time", "moving hover waypoints or duplicate times refuse");
+        repeated.errors[0]!.axis === "waypoints[1].time", "moving hover waypoints or duplicate times refuse");
   });
 
   /**
@@ -303,13 +303,13 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
       position: { ...props.position, y: 8 },
     });
     assert.ok(!onMarker.success &&
-        onMarker.type === "height" &&
-        onMarker.axis === "position.y" &&
-        onMarker.value === 8 &&
-        onMarker.feasible === null &&
-        onMarker.fix === "Place the entry above the shot's ground and flare marker.", "entry exactly at the flare marker preserves the height refusal");
+        onMarker.errors[0]!.cause === "height" &&
+        onMarker.errors[0]!.axis === "position.y" &&
+        onMarker.errors[0]!.value === 8 &&
+        onMarker.errors[0]?.feasible === null &&
+        onMarker.errors[0]?.fix === "Place the entry above the shot's ground and flare marker.", "entry exactly at the flare marker preserves the height refusal");
     const result = Rotorcraft.autorotate(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const plan: Rotorcraft.IPlan = result.value;
     const cues: [string, number][] = [
       ["entry", 1],
@@ -394,18 +394,18 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
       keys: [flare, cushion, { ...touchdown, velocity: { ...ZERO, y: -1.25 } }],
     });
     assert.ok(!badClock.success &&
-        badClock.type === "waypoints" &&
-        badClock.axis === "keys[1].time" &&
+        badClock.errors[0]!.cause === "waypoints" &&
+        badClock.errors[0]!.axis === "keys[1].time" &&
         !badBlade.success &&
-        badBlade.type === "rotors" &&
-        badBlade.axis === "keys[1].speed" &&
+        badBlade.errors[0]!.cause === "rotors" &&
+        badBlade.errors[0]!.axis === "keys[1].speed" &&
         !badArc.success &&
-        badArc.type === "waypoints" &&
-        badArc.axis === "keys[1].velocity.y" &&
+        badArc.errors[0]!.cause === "waypoints" &&
+        badArc.errors[0]!.axis === "keys[1].velocity.y" &&
         !badSink.success &&
-        badSink.type === "sink" &&
-        badSink.axis === "keys[2].velocity.y" &&
-        badSink.feasible?.minimum === -1, "clock, blade, descent and arrival bounds refuse at their authored inputs");
+        badSink.errors[0]!.cause === "sink" &&
+        badSink.errors[0]!.axis === "keys[2].velocity.y" &&
+        badSink.errors[0]!.feasible?.minimum === -1, "clock, blade, descent and arrival bounds refuse at their authored inputs");
   });
 
   /**
@@ -437,7 +437,7 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
     const result: ReturnType<typeof Rotorcraft.prepare> = Rotorcraft.prepare(
       props,
     );
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const plan: Rotorcraft.IPlan = result.value;
     plan.at(1).transform.position.y = -100;
     plan.rotors(1)[0] = -100;
@@ -479,11 +479,11 @@ describe("AutoMovieEngineMotionRotorcraft.prepare", (): void => {
       ],
     });
     assert.ok(!capped.success &&
-        capped.type === "thrust" &&
-        capped.axis === "rotors[0].speed" &&
-        nclose(capped.feasible?.minimum ?? 0, Math.sqrt(3), 1e-12) &&
+        capped.errors[0]!.cause === "thrust" &&
+        capped.errors[0]!.axis === "rotors[0].speed" &&
+        nclose(capped.errors[0]!.feasible?.minimum ?? 0, Math.sqrt(3), 1e-12) &&
         !offArc.success &&
-        offArc.type === "waypoints" &&
-        offArc.axis === "waypoints[1].position", "the end-speed limit and the interior path constraint refuse independently");
+        offArc.errors[0]!.cause === "waypoints" &&
+        offArc.errors[0]!.axis === "waypoints[1].position", "the end-speed limit and the interior path constraint refuse independently");
   });
 });

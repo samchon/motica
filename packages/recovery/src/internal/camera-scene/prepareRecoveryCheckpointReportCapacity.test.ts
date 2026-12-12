@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieRecoveryCameraSceneBudget,
-  IAutoMovieRecoveryCheckpointReporting,
   IAutoMovieRecoveryFeasibleJointOptions,
   IAutoMovieRecoveryMapPose,
   IAutoMovieRecoverySceneWork,
@@ -18,19 +17,23 @@ describe("prepareRecoveryCheckpointReportCapacity", (): void => {
 
   test("reserves one pending report for a direct checkpoint", (): void => {
     const work: IAutoMovieRecoverySceneWork = ledger();
-    const result: IAutoMovieRecoveryCheckpointReporting = prepareRecoveryCheckpointReportCapacity(identity, budget(), policy(), work);
+    const result: ReturnType<typeof prepareRecoveryCheckpointReportCapacity> =
+      prepareRecoveryCheckpointReportCapacity(identity, budget(), policy(), work);
     // A direct checkpoint persists no report, so only one 512-entry slot is
     // reserved, and the fit keeps its own 512-entry reserve.
-    assert.deepEqual(result.reporting, { sceneEntries: 3584, fitEntries: 1536, reservedEntries: 512 });
+    assert.ok(result.success);
+    assert.deepEqual(result.value.reporting, { sceneEntries: 3584, fitEntries: 1536, reservedEntries: 512 });
     assert.equal(work.linearWork, 256);
   });
 
   test("copies the fit request", (): void => {
     const options: IAutoMovieRecoveryFeasibleJointOptions = policy();
-    const result: IAutoMovieRecoveryCheckpointReporting = prepareRecoveryCheckpointReportCapacity(identity, budget(), options, ledger());
+    const result: ReturnType<typeof prepareRecoveryCheckpointReportCapacity> =
+      prepareRecoveryCheckpointReportCapacity(identity, budget(), options, ledger());
     options.directionBudget.maxIterations = 10;
     options.maxResidentLinearEntries = 1;
-    assert.deepEqual(result.feasible, policy());
+    assert.ok(result.success);
+    assert.deepEqual(result.value.feasible, policy());
   });
 
   test("requires the exact identity first camera and charges the refused work", (): void => {

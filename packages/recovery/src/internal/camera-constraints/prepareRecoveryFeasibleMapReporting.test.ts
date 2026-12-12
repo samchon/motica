@@ -3,13 +3,11 @@ import { describe, test } from "vitest";
 import type {
   IAutoMovieRecoveryCameraMapBudget,
   IAutoMovieRecoveryFeasibleJointOptions,
-  IAutoMovieRecoveryFeasibleMapReporting,
   IAutoMovieRecoveryMapLandmark,
   IAutoMovieRecoveryMapObservation,
   IAutoMovieRecoveryMapPose,
 } from "@automovie/interface";
 
-import { AutoMovieRecoveryFeasibleCapacityError } from "../../observation/AutoMovieRecoveryFeasibleCapacityError";
 import { prepareRecoveryFeasibleMapReporting } from "./prepareRecoveryFeasibleMapReporting";
 
 describe("prepareRecoveryFeasibleMapReporting", (): void => {
@@ -50,47 +48,50 @@ describe("prepareRecoveryFeasibleMapReporting", (): void => {
   test("reserves its own report slot when no capacity is supplied", (): void => {
     let charged: number = 0;
     // One 512-entry slot leaves exactly the 11000 retained entries to the fit.
-    const result: IAutoMovieRecoveryFeasibleMapReporting = prepareRecoveryFeasibleMapReporting(
+    const result: ReturnType<typeof prepareRecoveryFeasibleMapReporting> = prepareRecoveryFeasibleMapReporting(
       poses,
       landmarks,
       intrinsics,
       budget,
       options(11512),
-      (amount: number): void => {
+      (amount: number): undefined => {
         charged += amount;
       },
     );
-    assert.deepEqual(result.reporting, { sceneEntries: 11000, fitEntries: 11000, reservedEntries: 512 });
-    assert.equal(result.retained, 11000);
+    assert.ok(result.success);
+    assert.deepEqual(result.value.reporting, { sceneEntries: 11000, fitEntries: 11000, reservedEntries: 512 });
+    assert.equal(result.value.retained, 11000);
     // Landmark reads, the reservation, the capacity check and the transfer.
     assert.equal(charged, 24 + 256 + 64 + 1984);
   });
 
   test("refuses a fit whose retained arrays exceed the reporting remainder", (): void => {
-    let reason: string | null = null;
-    try {
-      prepareRecoveryFeasibleMapReporting(poses, landmarks, intrinsics, budget, options(11511), (): void => {});
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieRecoveryFeasibleCapacityError) reason = error.reason;
-    }
-    assert.equal(reason, "resident");
+    const result: ReturnType<typeof prepareRecoveryFeasibleMapReporting> =
+      prepareRecoveryFeasibleMapReporting(poses, landmarks, intrinsics, budget, options(11511), (): undefined => undefined);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map(({ kind, path, value }) => [kind, path, value]),
+      [["feasible-capacity", "$capacity.fitEntries", { resource: "resident", required: 11000, limit: 10999 }]],
+    );
   });
 
   test("uses a supplied capacity without reserving again", (): void => {
     let charged: number = 0;
     const capacity = { sceneEntries: 20000, fitEntries: 11000, reservedEntries: 1024 };
-    const result: IAutoMovieRecoveryFeasibleMapReporting = prepareRecoveryFeasibleMapReporting(
+    const result: ReturnType<typeof prepareRecoveryFeasibleMapReporting> = prepareRecoveryFeasibleMapReporting(
       poses,
       landmarks,
       intrinsics,
       budget,
       options(11512),
-      (amount: number): void => {
+      (amount: number): undefined => {
         charged += amount;
       },
       capacity,
     );
-    assert.equal(result.reporting, capacity);
+    assert.ok(result.success);
+    assert.equal(result.value.reporting, capacity);
     assert.equal(charged, 24 + 64 + 1984);
   });
 
@@ -103,7 +104,7 @@ describe("prepareRecoveryFeasibleMapReporting", (): void => {
     ];
     for (const capacity of cases)
       assert.throws(
-        () => prepareRecoveryFeasibleMapReporting(poses, landmarks, intrinsics, budget, options(11512), (): void => {}, capacity),
+        () => prepareRecoveryFeasibleMapReporting(poses, landmarks, intrinsics, budget, options(11512), (): undefined => undefined, capacity),
         /owned reporting capacity/u,
         JSON.stringify(capacity),
       );

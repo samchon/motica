@@ -4,9 +4,12 @@ import {
   AutoMovieEngineMath,
 } from "@automovie/engine";
 import type {
+  IAutoMovieConstructionProfileSource,
+  IAutoMovieGeometryError,
   IAutoMovieHumanF1Engineering,
   IAutoMovieLoftSectionFrame,
   IAutoMovieLoftViewFullSource,
+  IAutoMovieResult,
   IAutoMovieVector3,
   IAutoMovieViewPart,
 } from "@automovie/interface";
@@ -53,27 +56,28 @@ export function readHumanNativeTapes(
   let pointCalls: number = 0;
   let stationPreparations: number = 0;
   try {
+    function requireValue<T>(result: IAutoMovieResult<T, IAutoMovieGeometryError, null>): T {
+      if (!result.success)
+        throw new Error(result.errors.map((error: IAutoMovieGeometryError): string => error.reason).join("\n"));
+      return result.value;
+    }
     function prepare(
       part: IAutoMovieViewPart,
     ): (s: number, t: number) => IAutoMovieVector3 {
-      const native: ReturnType<
-        typeof AutoMovieEngineConstruction.constructionNativeProfile
-      > = AutoMovieEngineConstruction.constructionNativeProfile(part, {
-        material: params.materialTag,
-        binding: revision + ":" + part.name,
-        revisions: {
-          source: revision,
-          constraints: revision + ":tape",
-          topology: revision + ":native-loop",
-        },
-      });
+      const native: IAutoMovieConstructionProfileSource = requireValue(
+        AutoMovieEngineConstruction.constructionNativeProfile(part, {
+          material: params.materialTag,
+          binding: revision + ":" + part.name,
+          revisions: {
+            source: revision,
+            constraints: revision + ":tape",
+            topology: revision + ":native-loop",
+          },
+        }),
+      );
       sourcePreparations++;
-      const curve:
-        | ReturnType<
-            typeof AutoMovieEngineConstruction.constructionNativeProfile
-          >["curves"] extends ReadonlyMap<unknown, infer V>
-          ? V | undefined
-          : never = native.curves.values().next().value;
+      const curve: IAutoMovieConstructionProfileSource.ICurve | undefined =
+        native.curves.values().next().value;
       if (curve === undefined)
         throw new Error("bare native curve missing: " + part.name);
       let latest: number | undefined;
@@ -83,33 +87,34 @@ export function readHumanNativeTapes(
           stationPreparations++;
           latest = s;
         }
-        const p: readonly number[] = curve.point(s, t);
+        const p: IAutoMovieConstructionProfileSource.ILocalVector =
+          requireValue(curve.point(s, t));
         const f: IAutoMovieLoftSectionFrame = part.axis.at(s);
         return {
-          x: f.origin[0] + p[0]! * f.u[0] + p[1]! * f.v[0],
-          y: f.origin[1] + p[0]! * f.u[1] + p[1]! * f.v[1],
-          z: f.origin[2] + p[0]! * f.u[2] + p[1]! * f.v[2],
+          x: f.origin[0] + p.u * f.u[0] + p.v * f.v[0],
+          y: f.origin[1] + p.u * f.u[1] + p.v * f.v[1],
+          z: f.origin[2] + p.u * f.u[2] + p.v * f.v[2],
         };
       };
     }
-    const skin: IAutoMovieLoftViewFullSource.IReader =
+    const skin: IAutoMovieLoftViewFullSource.IReader = requireValue(
       AutoMovieEngineLoftViewFullSource.create({
         ...parts.trunk,
         reliefs: undefined,
-      });
+      }),
+    );
     sourcePreparations++;
     const breast: (s: number, t: number) => IAutoMovieVector3 = prepare(
       parts.breast,
     );
     function ring(s: number): IAutoMovieVector3[] {
-      const at: (phase: number) => readonly [number, number, number] =
-        skin.pointAt(s);
+      const at = requireValue(skin.pointAt(s));
       return Array.from(
         { length: phases },
         (_: unknown, k: number): IAutoMovieVector3 => {
           pointCalls++;
-          const [x, y, z]: readonly [number, number, number] = at(
-            (2 * Math.PI * k) / phases,
+          const [x, y, z] = requireValue(
+            at((2 * Math.PI * k) / phases),
           );
           return { x, y, z };
         },
@@ -128,17 +133,15 @@ export function readHumanNativeTapes(
         0,
       );
     }
-    const domain: readonly [number, number] = [
-      parts.breast.stations[0]!,
-      parts.breast.stations.at(-1)!,
-    ];
+    const first: number = parts.breast.stations[0]!;
+    const last: number = parts.breast.stations.at(-1)!;
     const intervals: number = params.longitudinalIntervals;
     const addresses: number[] = Array.from(
       { length: intervals + 1 },
       (_: unknown, k: number): number =>
-        domain[0] + ((domain[1] - domain[0]) * k) / intervals,
+        first + ((last - first) * k) / intervals,
     );
-    let apex: IAutoMovieVector3 = breast(domain[0], 0);
+    let apex: IAutoMovieVector3 = breast(first, 0);
     for (const s of addresses)
       for (let k: number = 0; k < phases; k++) {
         const p: IAutoMovieVector3 = breast(s, (2 * Math.PI * k) / phases);

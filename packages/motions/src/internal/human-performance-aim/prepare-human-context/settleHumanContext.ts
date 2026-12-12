@@ -3,6 +3,7 @@ import type {
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionJointTiming,
   IAutoMovieMotionMeeting,
+  IAutoMovieMotionMeetingKind,
 } from "@automovie/interface";
 
 import type { HumanMeetingIndex } from "../../human-performance-reading/human-performance-meeting/HumanMeetingIndex";
@@ -38,16 +39,17 @@ export function settleHumanContext(
     ...context,
     settled: true,
     meeting: (
-      ...[kind, role, partner, window]: Parameters<
-        IAutoMovieMotionHumanActionContext["meeting"]
-      >
-    ): IAutoMovieMotionMeeting => {
+      kind: IAutoMovieMotionMeetingKind,
+      role: string,
+      partner?: Partner,
+      window?: IAutoMovieMotionMeeting.IWindow,
+    ): IAutoMovieMotionMeeting.IResult => {
       const played: readonly string[] =
         partner === undefined ? [subject] : cast(partner);
       const kept: IAutoMovieMotionHumanPerformanceState.IMeetingRecord | undefined =
         meetings.last(kind.name, played, window);
       return kept !== undefined && kept.meeting.instants.relax > start
-        ? kept.meeting
+        ? { success: true, value: kept.meeting }
         : context.meeting(kind, role, partner, window);
     },
     ...(timing === undefined
@@ -55,10 +57,9 @@ export function settleHumanContext(
       : {
           timing: (
             ...[act, role, partner, needs]: Parameters<typeof timing>
-          ): IAutoMovieMotionJointTiming => {
+          ): ReturnType<typeof timing> => {
             const played: readonly string[] = cast(partner);
-            return (
-              self.timings.find(
+            const agreed: IAutoMovieMotionJointTiming | undefined = self.timings.find(
                 (
                   record: IAutoMovieMotionHumanPerformanceState.IJointTimingRecord,
                 ): boolean =>
@@ -73,8 +74,10 @@ export function settleHumanContext(
                     played,
                   ) &&
                   (record.agreed?.phases.at(-1)?.end ?? -Infinity) > start,
-              )?.agreed ?? timing(act, role, partner, needs)
-            );
+              )?.agreed;
+            return agreed === undefined
+              ? timing(act, role, partner, needs)
+              : { success: true, value: agreed };
           },
         }),
   };

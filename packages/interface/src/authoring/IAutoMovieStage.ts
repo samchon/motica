@@ -90,12 +90,19 @@ export namespace IAutoMovieStage {
    * `transmittance` of the subject color at `cameraDepthM`.
    */
   export interface IFogVisibility {
-    /** Positive finite reference camera-axis depth in metres. */
+    /**
+     * Positive finite reference camera-axis depth in metres.
+     *
+     * @exclusiveMinimum 0
+     */
     cameraDepthM: number;
 
     /**
      * Finite fraction of subject color retained at that depth, in (0, 1]. One
      * produces zero fog density.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     transmittance: number;
 

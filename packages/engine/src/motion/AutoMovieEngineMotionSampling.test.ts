@@ -159,8 +159,21 @@ describe("AutoMovieEngineMotionSampling.preparePlaybackTime", () => {
     ] as const) {
       const result = Sampling.preparePlaybackTime(input);
       assert.ok(!result.success);
-      assert.equal(result.type, type);
+      assert.deepEqual(result.errors.map(({ cause }) => cause), [type]);
     }
+  });
+
+  test("reports independent source, window and placement findings together", () => {
+    const result = Sampling.preparePlaybackTime({
+      ...repeat,
+      source: { start: 2, end: 1 },
+      parent: { start: 4, end: 3 },
+      placement: { offset: Infinity, scale: 0 },
+    });
+    assert.ok(!result.success);
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.source.end", "$input.parent.end", "$input.placement.scale", "$input.placement.offset",
+    ]);
   });
 });
 
@@ -266,7 +279,7 @@ type Side = AutoMovieMotionSampleSide;
 
 function playback(input: Sampling.IPlaybackTime): Sampling.IBindPlaybackSide {
   const result = Sampling.preparePlaybackTime(input);
-  assert.ok(result.success);
+  assert.ok(result.success && result.value !== null);
   return result.value;
 }
 

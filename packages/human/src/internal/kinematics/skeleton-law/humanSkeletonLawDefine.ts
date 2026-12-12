@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanSkeletonLaw,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSkeletonLawBody } from "./humanSkeletonLawBody";
@@ -25,14 +27,15 @@ import { humanSkeletonLawComplete } from "./humanSkeletonLawComplete";
 export function humanSkeletonLawDefine(
   root: IAutoMovieHumanBodyCalibration,
   inputs: IAutoMovieHumanSkeletonLaw.IInputs,
-): IAutoMovieHumanSkeletonLaw.IOutput {
-  return humanSkeletonLawComplete(
-    humanSkeletonLawBody(root, {
+): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null> {
+  const body = humanSkeletonLawBody(root, {
       ...inputs,
       neckBase: inputs.head.skeleton.neckBase,
       neckRadius: inputs.head.skeleton.neckRadius,
-    }),
-    inputs.head,
-    root.stature,
-  );
+    });
+  if (!body.success) return body;
+  return {
+    success: true,
+    value: humanSkeletonLawComplete(body.value, inputs.head, root.stature),
+  };
 }

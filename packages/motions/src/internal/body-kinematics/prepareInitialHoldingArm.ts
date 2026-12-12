@@ -11,13 +11,18 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanColliders,
   IAutoMovieMotionHumanPosture,
+  IAutoMoviePhysicalShape,
   IAutoMoviePhysicalShapePairContact,
   IAutoMovieResolvedBones,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanColliderPlacement } from "../collider-placement/prepareHumanColliderPlacement";
 import { poseInitialHoldingArm } from "../human-contact-windows/poseInitialHoldingArm";
+import type { IHeld } from "../human-contact-windows/prepare-initial-prop-holds/IHeld";
+import { bindHumanGripFrame } from "../object-grips/bindHumanGripFrame";
+import { placeHumanHeldProp } from "../object-grips/placeHumanHeldProp";
 import { prepareOmitHumanLimbs } from "../limb-chain-placement/prepareOmitHumanLimbs";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { DOWN } from "../reference-frames/DOWN";
@@ -47,12 +52,14 @@ import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
  * Parameter body: The body.
  * Parameter side: The holding arm.
  * Parameter elbow: The elbow's flexion, degrees.
+ * Parameter paired: This hand's payload when the other hand carries a second prop.
  * Returns: The upper arm's clinical angles: flexion, abduction and twist.
  */
 export function prepareInitialHoldingArm(
   body: IAutoMovieMotionHumanBody,
   side: AutoMovieHumanSide,
   elbow: number,
+  paired?: IHeld,
 ): readonly [number, number, number] {
   const left: boolean = side === "left";
   const relaxed: readonly [number, number, number] = (left
@@ -120,6 +127,15 @@ export function prepareInitialHoldingArm(
                   ),
           ),
   );
+  // With two occupied hands, keep each solid on its own side of the
+  // sagittal plane. A support point gives the exact distance to that plane.
+  const grip: ReturnType<typeof bindHumanGripFrame> | undefined =
+    paired === undefined ? undefined : bindHumanGripFrame(body, paired);
+  const supports: readonly ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeSupport>[] =
+    paired?.shapes.map(
+      (shape: IAutoMoviePhysicalShape): ReturnType<typeof AutoMovieEnginePhysics.preparePhysicalShapeSupport> =>
+        AutoMovieEnginePhysics.preparePhysicalShapeSupport(shape),
+    ) ?? [];
   function reading(abduction: number): IReading {
     const bones: IAutoMovieResolvedBones = poseOf(
       resolve({
@@ -145,11 +161,31 @@ export function prepareInitialHoldingArm(
       if (least === undefined || contact.distance < least.distance)
         least = contact;
     }
-    return {
-      contact: least!,
-      shoulder: bones[shoulder]!.worldPosition,
-      hips: bones[AutoMovieEngineBoneIndex.hips]!.worldPosition,
-    };
+    const hips: IAutoMovieVector3 = bones[AutoMovieEngineBoneIndex.hips]!.worldPosition;
+    const pivot: IAutoMovieVector3 = bones[shoulder]!.worldPosition;
+    if (paired !== undefined && grip !== undefined) {
+      const frame: IAutoMovieRigidTransform = placeHumanHeldProp(
+        grip.frame(bones),
+        paired.offset,
+      );
+      const normal: IAutoMovieVector3 = {
+        x: Math.sign(hips.x - pivot.x),
+        y: 0,
+        z: 0,
+      };
+      for (const support of supports) {
+        const pointA: IAutoMovieVector3 = support(frame, normal);
+        const distance: number = normal.x * (hips.x - pointA.x);
+        if (least === undefined || distance < least.distance)
+          least = {
+            distance,
+            normal,
+            pointA,
+            pointB: { ...pointA, x: hips.x },
+          };
+      }
+    }
+    return { contact: least!, shoulder: pivot, hips };
   }
 
   // Every abduction kept is one a reading confirmed, or the last step's when

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSupport,
 } from "@automovie/interface";
 
@@ -12,7 +11,7 @@ import { HUMAN_SUPPORT_SCRAMBLE } from "../ground-contact/support-transitions/HU
  */
 export function terrainScramble(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanTerrain.support> {
   return AutoMovieMotionHumanTerrain.support({
     ...context,
     params: { ...context.params, ...HUMAN_SUPPORT_SCRAMBLE },

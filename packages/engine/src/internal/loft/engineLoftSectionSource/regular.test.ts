@@ -12,7 +12,7 @@ const constant = (v: number): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: v },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const data: IAutoMovieLoftViewSource.ISource = {

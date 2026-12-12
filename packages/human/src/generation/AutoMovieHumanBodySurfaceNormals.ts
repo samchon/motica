@@ -1,8 +1,10 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanBodySurfaceNormals,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { HUMAN_BODY_SURFACE_NORMALS_AGREE } from "../internal/body-surface/body-surface-normals/HUMAN_BODY_SURFACE_NORMALS_AGREE";
@@ -44,7 +46,7 @@ export namespace AutoMovieHumanBodySurfaceNormals {
     calibration: IAutoMovieHumanBodyCalibration,
     coordinates: readonly number[],
     mesh: number[],
-  ): number[] {
+  ): IAutoMovieResult<number[], IAutoMovieGeometryError> {
     return humanBodySurfaceNormals(calibration, coordinates, mesh);
   }
 
@@ -98,7 +100,7 @@ export namespace AutoMovieHumanBodySurfaceNormals {
   export function stationJet(
     target: IAutoMovieLoftChain,
     s: number,
-  ): IAutoMovieHumanBodySurfaceNormals.IStationJet {
+  ): IAutoMovieResult<IAutoMovieHumanBodySurfaceNormals.IStationJet, IAutoMovieGeometryError, null> {
     return humanBodySurfaceNormalsStationJet(target, s);
   }
 
@@ -107,7 +109,7 @@ export namespace AutoMovieHumanBodySurfaceNormals {
     target: IAutoMovieLoftChain,
     sample: IAutoMovieHumanBodySurfaceNormals.IStationSample,
     t: number,
-  ): AutoMovieVector3Tuple {
+  ): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
     return humanBodySurfaceNormalsPlace(target, sample, t);
   }
 }

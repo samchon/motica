@@ -1,8 +1,22 @@
+import type { IAutoMovieMotionFrameTargetSite } from "@automovie/interface";
+
+import { ArchetypeRegistry } from "../../archetypes/ArchetypeRegistry";
 import type { IScene } from "../structures/IScene";
+import { HUSH } from "./HUSH";
 import { SceneBuild } from "./SceneBuild";
 
 const { act, at, mutual, object, person, scene, seat, to }: typeof SceneBuild =
   SceneBuild;
+
+/** The portrait's subject at both exposure cues. */
+const PORTRAIT: IAutoMovieMotionFrameTargetSite = {
+  type: "site",
+  entity: "gil",
+  site: "face",
+};
+
+/** The actual receiving plane shared by both elbows. */
+const ARM_TABLE = ArchetypeRegistry.build("createTable", { kind: "dining" }).affordance("top");
 
 /** The everyday scenes of emblems, habits and resting poses, and of social mutual actions: hands that talk, care for the face, a photograph, sitting low without a seat, games of the hands and toasts. */
 export const SCENES_GESTURES: readonly IScene[] = [
@@ -55,7 +69,7 @@ export const SCENES_GESTURES: readonly IScene[] = [
           kind: "hold",
         }),
         // Hush: a fingertip held on the lips.
-        act("handToFace", { contact: { type: "touch", region: "mouth" } }),
+        act("handToFace", HUSH),
         act("halt"),
       ]),
     ],
@@ -63,8 +77,6 @@ export const SCENES_GESTURES: readonly IScene[] = [
   scene(
     {
       id: "powder-room",
-      // The face self-care actions have no public template until #4913.
-      refusedUntil: 4913,
       title: "Powder room",
       summary:
         "Two guests freshen up side by side: lipstick and cream, a nose blown and eyes rubbed.",
@@ -83,7 +95,7 @@ export const SCENES_GESTURES: readonly IScene[] = [
         act("checkWatch"),
       ]),
       person("eli", "m1", 0.5, 0, 0, [
-        act("blowNose"),
+        act("blowNose", { head: 15 }),
         act("rubEyes"),
         act("touch", {
           target: { kind: "self", region: "nape" },
@@ -100,8 +112,6 @@ export const SCENES_GESTURES: readonly IScene[] = [
   scene(
     {
       id: "snapshot",
-      // Taking the photograph has no public template until #4912.
-      refusedUntil: 4912,
       title: "Snapshot",
       summary:
         "A tourist photographs a friend twice as she poses, then waves her over to see the shot.",
@@ -117,14 +127,22 @@ export const SCENES_GESTURES: readonly IScene[] = [
           handle: "grip",
           use: { tip: "screen", line: "across", at: { region: "noseBridge" } },
         }),
-        act("photograph", { prop: "camera" }, { anchor: "sn-shot1" }),
+        act(
+          "photograph",
+          { prop: "camera", target: PORTRAIT },
+          { anchor: "sn-shot1" },
+        ),
         // Keep the camera steady as Fay silently asks for a different pose.
         act(
           "stand",
           { hold: 2.05, sway: 0 },
           { anchor: "sn-no", over: [act("gesture", { kind: "shakeHead" })] },
         ),
-        act("photograph", { prop: "camera" }, { anchor: "sn-shot2" }),
+        act(
+          "photograph",
+          { prop: "camera", target: PORTRAIT },
+          { anchor: "sn-shot2" },
+        ),
         act("comeHere", { hand: "left" }, { anchor: "sn-come" }),
         act("look", { target: at("gil", "face"), duration: 1 }),
       ]),
@@ -217,8 +235,8 @@ export const SCENES_GESTURES: readonly IScene[] = [
     ],
     [],
     [
-      mutual("rockPaperScissors", { one: "kas", other: "lin" }),
-      mutual("thumbWrestle", { one: "mia", other: "ned" }),
+      mutual({ name: "rockPaperScissors", cast: { one: "kas", other: "lin" } }),
+      mutual({ name: "thumbWrestle", cast: { one: "mia", other: "ned" } }),
     ],
   ),
   scene(
@@ -240,12 +258,12 @@ export const SCENES_GESTURES: readonly IScene[] = [
     ],
     [],
     [
-      mutual("toast", { host: "ora", guest: "pia" }),
-      mutual(
-        "toastOfFour",
-        { host: "ora", guest: "pia", third: "raf", fourth: "sia" },
-        { at: { x: 0, y: 1.25, z: 0 } },
-      ),
+      mutual({ name: "toast", cast: { host: "ora", guest: "pia" } }),
+      mutual({
+        name: "toastOfFour",
+        cast: { host: "ora", guest: "pia", third: "raf", fourth: "sia" },
+        params: { at: { x: 0, y: 1.25, z: 0 } },
+      }),
     ],
   ),
   scene(
@@ -283,26 +301,24 @@ export const SCENES_GESTURES: readonly IScene[] = [
       object("g4", "createDrinkware", "wineGlass", 0.45, 0.3, 180, 0.736),
     ],
     [
-      mutual(
-        "toast",
-        { host: "val", guest: "wes" },
-        { glasses: { host: "g1", guest: "g2" } },
-      ),
-      mutual(
-        "toastOfFour",
-        { host: "val", guest: "wes", third: "xio", fourth: "yeo" },
-        {
+      mutual({
+        name: "toast",
+        cast: { host: "val", guest: "wes" },
+        params: { glasses: { host: "g1", guest: "g2" } },
+      }),
+      mutual({
+        name: "toastOfFour",
+        cast: { host: "val", guest: "wes", third: "xio", fourth: "yeo" },
+        params: {
           glasses: { host: "g1", guest: "g2", third: "g3", fourth: "g4" },
           at: { x: 0, y: 1.15, z: 0 },
         },
-      ),
+      }),
     ],
   ),
   scene(
     {
       id: "arm-wrestle",
-      // Each wrestler's part has no public template until #4945.
-      refusedUntil: 4945,
       title: "Arm wrestle",
       summary:
         "A challenger and a champion size each other up, sit and arm-wrestle; the champion wins.",
@@ -331,11 +347,18 @@ export const SCENES_GESTURES: readonly IScene[] = [
       object("chairU", "createSeat", "dining", 0, 0.6, 180),
     ],
     [
-      mutual(
-        "armWrestle",
-        { one: "tad", other: "uri" },
-        { table: { x: 0, y: 0.736, z: 0 }, winner: "other", pin: 30 },
-      ),
+      mutual({
+        name: "armWrestle",
+        cast: { one: "tad", other: "uri" },
+        params: {
+          table: ARM_TABLE.frame.translation,
+          surface: { prop: "table", point: "top" },
+          winner: "other",
+          pin: 30,
+          sway: 6,
+          timing: { approach: 1.25, ready: 0.3, struggle: 3, press: 0.6, hold: 0.5, recover: 1 },
+        },
+      }),
     ],
   ),
 ];

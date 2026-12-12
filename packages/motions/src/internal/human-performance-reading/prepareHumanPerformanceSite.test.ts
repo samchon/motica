@@ -8,7 +8,6 @@ import type {
 } from "@automovie/interface";
 import {
   AutoMovieMotionHumanObject,
-  AutoMovieMotionHumanRefusal,
 } from "../../index";
 import {
   prepareHumanPerformanceSite,
@@ -18,6 +17,8 @@ import { drivenDoorState } from "../test/motions/drivenDoorState";
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
 import { testAffordance } from "../test/motions/testAffordance";
 import { preparedCurve } from "../test/motions/preparedCurve";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 /**
  * How far a site may stand from its closed form: a quarter turn of a metre, far
@@ -62,18 +63,10 @@ function near(a: IAutoMovieVector3, b: IAutoMovieVector3): boolean {
   );
 }
 
-/** Whether a task refuses on the axis. */
-function refused(task: () => unknown, axis: string): boolean {
-  try {
-    task();
-    return false;
-  } catch (error) {
-    return (
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.axis === axis &&
-      error.kind === "affordance"
-    );
-  }
+/** Match a missing site without treating its fallback as a frame. */
+function refused(result: ReturnType<ReturnType<typeof prepareHumanPerformanceSite>>, axis: string): boolean {
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  return result.value === null && finding.axis === axis && finding.kind === "affordance";
 }
 
 /**
@@ -128,13 +121,13 @@ describe("prepareHumanPerformanceSite", () => {
 
     // 1. A turned point on a turned prop.
     const tag: IAutoMovieRigidTransform =
-      prepareHumanPerformanceSite(state, "crate", "tag")(0.5);
+      requireMotionValue(prepareHumanPerformanceSite(state, "crate", "tag")(0.5));
     assert.ok(near(tag.position, P(0, 0, -1)) &&
         near(turn(tag.rotation, P(0, 1, 0)), P(0, 0, 1)), "the prop's frame then the point's");
 
     // 2. A placed part.
     const pedal: IAutoMovieRigidTransform =
-      prepareHumanPerformanceSite(state, "cart", "pedal")(1);
+      requireMotionValue(prepareHumanPerformanceSite(state, "cart", "pedal")(1));
     assert.ok(near(pedal.position, P(6, 0.3, 0)) &&
         near(turn(pedal.rotation, P(0, 1, 0)), P(-1, 0, 0)), "a part the prop places");
 
@@ -154,17 +147,17 @@ describe("prepareHumanPerformanceSite", () => {
       },
     ]);
     assert.ok(near(
-        prepareHumanPerformanceSite(self, "door", "pull")(2).position,
+        requireMotionValue(prepareHumanPerformanceSite(self, "door", "pull")(2)).position,
         P(10, 1, 0),
       ), "a posed point");
 
     // 4. Refusals.
     assert.ok(refused(
-        () => prepareHumanPerformanceSite(state, "ghost", "tag")(0),
+        prepareHumanPerformanceSite(state, "ghost", "tag")(0),
         "support",
       ) &&
         refused(
-          () => prepareHumanPerformanceSite(state, "crate", "lid")(0),
+          prepareHumanPerformanceSite(state, "crate", "lid")(0),
           "point",
         ), "unknown props and points");
 
@@ -177,25 +170,25 @@ describe("prepareHumanPerformanceSite", () => {
     }
     const [crateState, cartState] = state.props;
     const carried: IAutoMovieRigidTransform =
-      prepareHumanPropSite(crateState!, onBase, "tag")(0.5);
+      requireMotionValue(prepareHumanPropSite(crateState!, onBase, "tag")(0.5));
     assert.ok(near(carried.position, P(5, 2, 0.5)) &&
         near(turn(carried.rotation, P(0, 1, 0)), P(-1, 0, 0)) &&
         near(
-          prepareHumanPropSite(cartState!, onBase, "pedal")(1).position,
+          requireMotionValue(prepareHumanPropSite(cartState!, onBase, "pedal")(1)).position,
           pedal.position,
         ), "the caller's frame carries a resting point and a world point stays placed");
 
     const world: IAutoMovieRigidTransform =
-      prepareHumanPerformanceSite(state, "crate", "tag@0,1,0:0,0,0,1:world")(0.5);
+      requireMotionValue(prepareHumanPerformanceSite(state, "crate", "tag@0,1,0:0,0,0,1:world")(0.5));
     const local: IAutoMovieRigidTransform =
-      prepareHumanPerformanceSite(state, "crate", "tag@0,1,0:0,0,0,1:of")(0.5);
+      requireMotionValue(prepareHumanPerformanceSite(state, "crate", "tag@0,1,0:0,0,0,1:of")(0.5));
     assert.ok(near(world.position, P(0, 1, -1)) && near(local.position, P(0, 0, 0)) &&
         near(turn(local.rotation, P(0, 1, 0)), P(0, 0, 1)), "a staged material point composes on its exact declared site");
     assert.ok(near(
-        prepareHumanPerformanceSite(state, "crate", explicit)(0.5).position,
+        requireMotionValue(prepareHumanPerformanceSite(state, "crate", explicit)(0.5)).position,
         P(0, 2, 0),
       ), "an explicit point wins over an offset-shaped id");
-    assert.ok(refused(() => prepareHumanPerformanceSite(state, "crate", "missing@0,1,0:0,0,0,1:world")(0), "point") &&
-        refused(() => prepareHumanPerformanceSite(state, "crate", "tag@00,1,0:0,0,0,1:world")(0), "point"), "an unresolved or malformed staged site refuses on point");
+    assert.ok(refused(prepareHumanPerformanceSite(state, "crate", "missing@0,1,0:0,0,0,1:world")(0), "point") &&
+        refused(prepareHumanPerformanceSite(state, "crate", "tag@00,1,0:0,0,0,1:world")(0), "point"), "an unresolved or malformed staged site refuses on point");
   });
 });

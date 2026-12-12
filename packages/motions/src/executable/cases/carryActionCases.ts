@@ -12,6 +12,7 @@ import type {
 import { AutoMovieMotionHumanCarrying } from "../../carrying/AutoMovieMotionHumanCarrying";
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
+import { requireArchetypeFixture } from "../../internal/object-affordances/requireArchetypeFixture";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { FamilyCaseKit } from "./FamilyCaseKit";
@@ -41,12 +42,17 @@ export function carryActionCases(
     z: m.forearm,
   };
   const to: IAutoMovieVector3 = { x: 0, y: 0, z: 1.5 };
+  const carton = AutoMovieArchetypeBox.BANDS;
   const rows = [
     {
       row: "box" as const,
       prop: AutoMovieMotionHumanObject.prop(
         "load",
-        AutoMovieArchetypeBox.create({ width: 0.4, height: 0.25, depth: 0.3 }),
+        requireArchetypeFixture(AutoMovieArchetypeBox.create({
+          width: carton.width.minimum,
+          height: carton.height.minimum,
+          depth: carton.depth.minimum,
+        })),
         { at: held, yaw: 0 },
       ),
       left: "left",
@@ -56,7 +62,7 @@ export function carryActionCases(
       row: "tray" as const,
       prop: AutoMovieMotionHumanObject.prop(
         "load",
-        AutoMovieArchetypeTray.create({ kind: "tray" }),
+        requireArchetypeFixture(AutoMovieArchetypeTray.create({ kind: "tray" })),
         { at: held, yaw: 0 },
       ),
       left: "leftHandle",

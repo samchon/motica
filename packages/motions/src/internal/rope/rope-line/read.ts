@@ -4,12 +4,16 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { ILine } from "./ILine";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type { IRead } from "./IRead";
 import { refusal } from "./refusal";
 
@@ -27,8 +31,10 @@ export function read(
   subject: string,
   id: string,
   mode?: "fixedRigid",
-): ILine {
-  const reader: IAutoMovieMotionHumanPropReader = context.prop(subject);
+): IAutoMovieResult<ILine, IAutoMovieMotionError, null> {
+  const staged: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, subject);
+  if (!staged.success) return staged;
+  const reader: IAutoMovieMotionHumanPropReader = staged.value;
   const bar: IAutoMovieAffordance | undefined = reader.prop.affordances?.find(
     (item: IAutoMovieAffordance): boolean =>
       item.id === id && item.kind === "bar",
@@ -38,7 +44,7 @@ export function read(
     bar?.length === undefined ||
     bar.length <= 0
   )
-    throw refusal("line", id, `${subject} has no fixed rope line ${id}`);
+    return refusal("line", id, `${subject} has no fixed rope line ${id}`, context.offset);
   if (
     mode === "fixedRigid" &&
     (reader.prop.fixed !== true ||
@@ -46,8 +52,11 @@ export function read(
       (reader.prop.tethers?.length ?? 0) !== 0 ||
       bar.frame.scale.x !== 1)
   )
-    throw refusal("line", id, "the crawl needs a fixed rigid rope of unit length scale");
-  const world: IAutoMovieRigidTransform = reader.frame(context.offset);
+    return refusal("line", id, "the crawl needs a fixed rigid rope of unit length scale", context.offset);
+  const placed: ReturnType<typeof readHumanValidation<IAutoMovieRigidTransform>> =
+    readHumanValidation(context, () => reader.frame(context.offset));
+  if (!placed.success) return placed;
+  const world: IAutoMovieRigidTransform = placed.value;
   const center: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     world.position,
     AutoMovieEngineQuaternion.rotateVector(
@@ -60,7 +69,7 @@ export function read(
     { x: 1, y: 0, z: 0 },
   );
   if (axis.y < -1e-6) axis = AutoMovieEngineVector3.scale(axis, -1);
-  return {
+  const value: ILine = {
     low: AutoMovieEngineVector3.add(
       center,
       AutoMovieEngineVector3.scale(axis, -bar.length / 2),
@@ -73,4 +82,5 @@ export function read(
     length: bar.length,
     floor: world.position.y,
   };
+  return { ...placed, value };
 }

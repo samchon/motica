@@ -5,13 +5,15 @@ import { isMesh } from "../three-kinds/isMesh";
 import type { IJointedRecord } from "./IJointedRecord";
 import { JOINTED } from "./JOINTED";
 import { JOINTED_BINDINGS } from "./JOINTED_BINDINGS";
+import { RECORDED_PART } from "./RECORDED_PART";
 import { bindCollisionGeometry } from "./bindCollisionGeometry";
 
 /**
  * Record drawn parts and the owner's self-contact policy.
  *
- * Skip excluded pairs and allow other internal pairs up to `give`. Clones
- * with different UUIDs are checked in full.
+ * Skip excluded pairs and allow other internal pairs up to `give`. Each part
+ * is stamped with its uuid, so a clone of the body resolves its own copies of
+ * the parts and keeps the same exclusions.
  *
  * See MuJoCo `filterBodyPair` at `da8449a` in
  * `src/engine/engine_collision_driver.c:514-557` and Bullet's
@@ -45,8 +47,10 @@ export function bindCollisionJointedBody(
     ),
     give: body.give,
   };
-  for (const part of body.parts)
+  for (const part of body.parts) {
     if (isMesh(part)) bindCollisionGeometry(part.geometry);
+    part.userData[RECORDED_PART] = part.uuid;
+  }
   root.userData[JOINTED] = record;
   JOINTED_BINDINGS.set(root, {
     record,

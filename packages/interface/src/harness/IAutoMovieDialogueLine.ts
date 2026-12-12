@@ -14,10 +14,16 @@ export interface IAutoMovieDialogueLine {
   /**
    * Cast character or scene node who speaks; non-empty, and not checked against
    * the cast.
+   *
+   * @minLength 1
    */
   speaker: string;
 
-  /** The spoken line, verbatim and non-empty. */
+  /**
+   * The spoken line, verbatim and non-empty.
+   *
+   * @minLength 1
+   */
   text: string;
 
   /**

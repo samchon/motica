@@ -1,7 +1,9 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryCameraMapPolicy,
   IAutoMovieRecoveryCameraSceneBudget,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMapLandmark,
   IAutoMovieRecoveryMapObservation,
   IAutoMovieRecoveryMapPose,
@@ -10,6 +12,7 @@ import type {
   IAutoMovieRecoverySceneTriangulation,
   IAutoMovieRecoverySceneWork,
   IAutoMovieRecoveryTrackLinkage,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { projectRecoveryMapPoint } from "../camera-calibration/projectRecoveryMapPoint";
@@ -28,8 +31,8 @@ export function growRecoverySceneLandmarks(
   policy: IAutoMovieRecoveryCameraMapPolicy,
   budget: IAutoMovieRecoveryCameraSceneBudget,
   work: IAutoMovieRecoverySceneWork,
-  checkpoint: () => void,
-): IAutoMovieRecoverySceneGrowth {
+  checkpoint: AutoMovieRecoveryBudgetCallback.Checkpoint,
+): IAutoMovieResult<IAutoMovieRecoverySceneGrowth, IAutoMovieRecoveryError.IInterruption, null> {
   const activeCount: number = poses.reduce(
     (sum: number, pose: IAutoMovieRecoveryMapPose | null): number =>
       sum + (pose === null ? 0 : 1),
@@ -40,12 +43,13 @@ export function growRecoverySceneLandmarks(
       sum + landmark.observations.length,
     0,
   );
-  assertRecoverySceneLinearRetention(
+  const initialCapacity: ReturnType<typeof assertRecoverySceneLinearRetention> = assertRecoverySceneLinearRetention(
     budget,
     activeCount,
     observationCount,
     initial.length,
   );
+  if (!initialCapacity.success) return initialCapacity;
   const landmarks: IAutoMovieRecoveryMapLandmark[] = initial.map(
     (
       landmark: IAutoMovieRecoveryMapLandmark,
@@ -74,7 +78,8 @@ export function growRecoverySceneLandmarks(
   let addedLandmarks: number = 0,
     addedObservations: number = 0;
   for (const track of tracks) {
-    checkpoint();
+    const polled: ReturnType<typeof checkpoint> = checkpoint();
+    if (polled?.success === false) return polled;
     const observations: IAutoMovieRecoveryMapObservation[] =
       track.observations.filter(
         (observation: IAutoMovieRecoveryMapObservation): boolean =>
@@ -105,12 +110,13 @@ export function growRecoverySceneLandmarks(
             projected.pixel[1] - observation.pixel[1],
           ) <= policy.maximumReprojectionErrorPx
         ) {
-          assertRecoverySceneLinearRetention(
+          const capacity: ReturnType<typeof assertRecoverySceneLinearRetention> = assertRecoverySceneLinearRetention(
             budget,
             activeCount,
             observationCount + 1,
             landmarks.length,
           );
+          if (!capacity.success) return capacity;
           existing.observations.push({
             ...observation,
             pixel: [...observation.pixel],
@@ -125,21 +131,25 @@ export function growRecoverySceneLandmarks(
     if (observations.length < 2) continue;
     // Original rows, rotated/left columns, right bases and point/ray scratch
     // require fewer than 64k+128 scalar slots for this four-column design.
-    assertRecoverySceneLinearRetention(
+    const scratch: ReturnType<typeof assertRecoverySceneLinearRetention> = assertRecoverySceneLinearRetention(
       budget,
       activeCount,
       observationCount,
       landmarks.length,
       64 * observations.length + 128,
     );
-    spendRecoverySceneWork(work, budget, "triangulations", 1);
-    spendRecoverySceneWork(
+    if (!scratch.success) return scratch;
+    const triangulation: ReturnType<typeof spendRecoverySceneWork> =
+      spendRecoverySceneWork(work, budget, "triangulations", 1);
+    if (!triangulation.success) return triangulation;
+    const charged: ReturnType<typeof spendRecoverySceneWork> = spendRecoverySceneWork(
       work,
       budget,
       "linearWork",
       (2 * observations.length + 4) * 16 * (budget.maxSingularSweeps + 1) +
         observations.length * observations.length,
     );
+    if (!charged.success) return charged;
     const candidate: IAutoMovieRecoverySceneTriangulation =
       triangulateRecoverySceneTrack(
         observations,
@@ -152,12 +162,13 @@ export function growRecoverySceneLandmarks(
       work.triangulationRefusals++;
       continue;
     }
-    assertRecoverySceneLinearRetention(
+    const capacity: ReturnType<typeof assertRecoverySceneLinearRetention> = assertRecoverySceneLinearRetention(
       budget,
       activeCount,
       observationCount + observations.length,
       landmarks.length + 1,
     );
+    if (!capacity.success) return capacity;
     const landmark: IAutoMovieRecoveryMapLandmark = {
       id: track.id,
       point: candidate.point,
@@ -185,5 +196,5 @@ export function growRecoverySceneLandmarks(
     throw new Error(
       "camera-scene: proposed retained support exceeds admitted limits",
     );
-  return { landmarks, addedLandmarks, addedObservations };
+  return { success: true, value: { landmarks, addedLandmarks, addedObservations } };
 }

@@ -1,6 +1,7 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftChain, IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieLoftChain, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { prepare } from "./prepare";
 
@@ -19,7 +20,11 @@ const chain: IAutoMovieLoftChain = {
 
 describe("prepare", () => {
   test("fits the linear coordinate exactly and chains its station jet", () => {
-    const result: IAutoMovieResult<IAutoMovieLoftChain> = prepare(chain, { type: "root", pole: -1, end: "bottom" });
+    const result: IAutoMovieResult<
+      IAutoMovieLoftChain,
+      IAutoMovieGeometryError,
+      null
+    > = prepare(chain, { type: "root", pole: -1, end: "bottom" });
     assert.ok(result.success);
     if (!result.success) return;
     const bottom = { station: -1, value: [0], slope: [1], curvature: [0] };
@@ -41,34 +46,22 @@ describe("prepare", () => {
   });
 
   test("refuses an inadmissible angle map", () => {
-    assert.deepEqual(prepare(chain, { type: "angle", bottom: 3, top: 3 }), {
-      success: false,
-      reason: "angle parameter needs increasing endpoints and a representable span",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare(chain, { type: "angle", bottom: 3, top: 3 })), "angle parameter needs increasing endpoints and a representable span");
   });
 
   test("refuses poles that differ from the chain's closed ends", () => {
-    assert.deepEqual(prepare(chain, { type: "root", pole: 4, end: "top" }), {
-      success: false,
-      reason: "coefficient parameter endpoints do not match the chain's actual closing ends",
-    });
-    assert.deepEqual(prepare({ ...chain, opposite: undefined }, { type: "root", pole: -1, end: "bottom" }), {
-      success: false,
-      reason: "coefficient parameter endpoints do not match the chain's actual closing ends",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare(chain, { type: "root", pole: 4, end: "top" })), "coefficient parameter endpoints do not match the chain's actual closing ends");
+    assert.deepEqual(readGeometryRefusal(prepare({ ...chain, opposite: undefined }, { type: "root", pole: -1, end: "bottom" })), "coefficient parameter endpoints do not match the chain's actual closing ends");
   });
 
   test("refuses a layer outside the map's domain", () => {
-    assert.deepEqual(prepare(chain, { type: "angle", bottom: -1, top: 2 }), {
-      success: false,
-      reason: "coefficient parameter endpoints do not match the chain's actual closing ends",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare(chain, { type: "angle", bottom: -1, top: 2 })), "coefficient parameter endpoints do not match the chain's actual closing ends");
     assert.deepEqual(
-      prepare(
+      readGeometryRefusal(prepare(
         { ...chain, pole: { end: "top", point: [0, 2, 0] } },
         { type: "angle", bottom: -1, top: 2 },
-      ),
-      { success: false, reason: "coefficient source parameters do not increase through intervals" },
+      )),
+      "coefficient source parameters do not increase through intervals",
     );
   });
 });

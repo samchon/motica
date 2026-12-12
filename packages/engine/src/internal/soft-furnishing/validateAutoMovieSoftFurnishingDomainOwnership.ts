@@ -1,6 +1,6 @@
 import type {
   IAutoMovieSoftFurnishing,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -16,7 +16,7 @@ import type { IValidateSoftFurnishingDomainOwnershipOwnersOwner } from "./IValid
  */
 export function validateAutoMovieSoftFurnishingDomainOwnership(
   furnishings: readonly IAutoMovieSoftFurnishing[],
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   for (const domain of furnishings
     .map((furnishing: IAutoMovieSoftFurnishing): string => furnishing.domain)

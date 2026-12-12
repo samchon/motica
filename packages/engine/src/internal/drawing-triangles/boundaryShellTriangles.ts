@@ -5,6 +5,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import { measureDoubledPlanarArea } from "../planar-area/measureDoubledPlanarArea";
 import { boundaryFacePoint } from "./boundaryFacePoint";
 import { triangulatePolygon } from "./triangulatePolygon";
@@ -16,6 +17,8 @@ export function boundaryShellTriangles(
     measureDoubledPlanarArea(face.outline) < 0
       ? [...face.outline].reverse()
       : face.outline;
+  const caps = triangulatePolygon(outline);
+  if (!caps.success) throw new Error(readGeometryFailureReason(caps));
   const near: IAutoMovieVector3[] = outline.map(
     (point: IAutoMoviePlanarPoint): IAutoMovieVector3 =>
       boundaryFacePoint(face, point, 0),
@@ -32,7 +35,7 @@ export function boundaryShellTriangles(
       { a: near[index]!, b: far[next]!, c: far[index]! },
     );
   }
-  for (const [first, second, third] of triangulatePolygon(outline)) {
+  for (const [first, second, third] of caps.value) {
     triangles.push({ a: far[first]!, b: far[second]!, c: far[third]! });
     triangles.push({ a: near[third]!, b: near[second]!, c: near[first]! });
   }

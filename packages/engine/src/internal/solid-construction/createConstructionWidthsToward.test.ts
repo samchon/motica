@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
@@ -13,13 +14,13 @@ import { createConstructionWidthsToward } from "./createConstructionWidthsToward
 describe("createConstructionWidthsToward", () => {
   const surface = (jet: IAutoMovieSolidSurface.IJet, orientation: 1 | -1): IAutoMovieSolidSurface => ({
     name: "s",
-    jet: (): IAutoMovieSolidSurface.IJet => jet,
+    jet: () => ({ success: true, value: jet }),
     orientation,
   });
   const traced = (part: IAutoMovieSolidSurface, host: IAutoMovieSolidSurface, diff: boolean, point: IAutoMovieSolidIntersection.IPoint): IAutoMovieConstructionWidths.ITraced => ({
     curve: { part: "p", host: "h", parameter: { kind: "phase" }, points: [point], winding: 1, partWinding: 1, at: () => point },
     part,
-    host: { name: "h", faces: [host], kept: () => true, across: () => null },
+    host: { name: "h", faces: [host], kept: () => ({ success: true, value: true }), across: () => ({ success: true, value: null }) },
     diff,
   });
   const at = (tangent: AutoMovieVector3Tuple, second: AutoMovieVector3Tuple): IAutoMovieSolidIntersection.IPoint => ({
@@ -33,7 +34,7 @@ describe("createConstructionWidthsToward", () => {
   const cylinder: IAutoMovieSolidSurface.IJet = { p: [r, 0, 0], u: [0, r, 0], v: [0, 0, 1], uu: [-r, 0, 0], uv: [0, 0, 0], vv: [0, 0, 0] };
   const circle: IAutoMovieSolidIntersection.IPoint = at([0, r, 0], [-r, 0, 0]);
   const read = (point: IAutoMovieSolidIntersection.IPoint, side: "part" | "host", orientation: 1 | -1, diff: boolean): number =>
-    createConstructionWidthsToward(traced(surface(cylinder, orientation), surface(host, 1), diff, point), point, side);
+    requireGeometryValue(createConstructionWidthsToward(traced(surface(cylinder, orientation), surface(host, 1), diff, point), point, side));
 
   test("reads the curve's curvature in the host, signed toward the part's outward normal", () => {
     // The curvature vector (-1/r, 0, 0) lies along the host's square direction; the part's outward normal is +x.

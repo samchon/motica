@@ -1,3 +1,5 @@
+import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
+
 /**
  * World-space phase readings independent of physical-station derivative
  * availability.
@@ -11,18 +13,18 @@ export namespace IAutoMovieConstructionProfilePhase {
    */
   export interface IReading {
     /** World position [x, y, z] in kernel millimetres. */
-    p: [number, number, number];
+    p: IAutoMovieVector3;
 
     /**
      * First world derivative in millimetres per normalized piece-coordinate
      * unit.
      */
-    t: [number, number, number];
+    t: IAutoMovieVector3;
 
     /**
      * Second world derivative in millimetres per squared piece-coordinate unit,
      * or null when no second phase derivative was supplied.
      */
-    tt: [number, number, number] | null;
+    tt: IAutoMovieVector3 | null;
   }
 }

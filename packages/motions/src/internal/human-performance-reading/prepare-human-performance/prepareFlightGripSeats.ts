@@ -31,7 +31,8 @@ export function prepareFlightGripSeats(
   return (flight: IAutoMovieMotionHumanPropFlight.IFlight): void => {
     let endpoint: IAutoMovieRigidTransform | undefined;
     for (const grip of catching.get(flight.published) ?? [])
-      if (grip.start === flight.supersededAt) {
+      if (grip.start === flight.supersededAt &&
+          (grip.caught === undefined || grip.start === flight.capturedAt)) {
         endpoint ??= flight.frame(grip.start);
         grip.offset = humanPerformanceHoldSeat(self, subject, grips, grip, endpoint);
       }

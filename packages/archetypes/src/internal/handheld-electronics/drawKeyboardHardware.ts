@@ -1,7 +1,10 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IKeyboardHardwareDrawResult } from "./IKeyboardHardwareDrawResult";
 import type { IKeyboardHardwareModel } from "./IKeyboardHardwareModel";
@@ -15,6 +18,8 @@ import type { KeyboardHardwareDimension } from "./KeyboardHardwareDimension";
 import type { KeyboardHardwareDrawContact } from "./KeyboardHardwareDrawContact";
 import type { KeyboardHardwareKind } from "./KeyboardHardwareKind";
 import type { KeyboardHardwareModel } from "./KeyboardHardwareModel";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Draws the original dimensions in metres and builds the base and key
@@ -24,13 +29,17 @@ export function drawKeyboardHardware<Id extends string>(
   kind: KeyboardHardwareKind,
   params: Omit<IKeyboardHardwareParams, "kind">,
   seed: number | undefined,
-): IKeyboardHardwareDrawResult<Id> {
+): AutoMovieArchetype.IAdmission<IKeyboardHardwareDrawResult<Id>> {
+  if (!Object.hasOwn(KEYBOARD_HARDWARE_BANDS, kind))
+    return refuseArchetypeVariant("keyboard", "kind", kind, KEYBOARD_HARDWARE_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const drawKeyboardHardware: AutoMovieArchetypeDrawSession<KeyboardHardwareDimension> =
     new AutoMovieArchetypeDrawSession<KeyboardHardwareDimension>(
       "keyboard",
       KEYBOARD_HARDWARE_UNITS,
       seed,
       params,
+      errors,
     );
   const drawn: Partial<Record<KeyboardHardwareDimension, number>> = drawKeyboardHardware.dimensions(
     KEYBOARD_HARDWARE_BANDS[kind],
@@ -51,6 +60,7 @@ export function drawKeyboardHardware<Id extends string>(
     height: read.height!,
     mass: read.mass!,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<KeyboardHardwareDrawContact | Id, KeyboardHardwareDimension> =
     new AutoMovieArchetypeBuilder({
       material: "composite",
@@ -95,5 +105,5 @@ export function drawKeyboardHardware<Id extends string>(
     width: 10 * KEYBOARD_HARDWARE_PITCH,
     depth: KEYBOARD_HARDWARE_PITCH,
   });
-  return { builder, d };
+  return { success: true, value: { builder, d } };
 }

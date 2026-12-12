@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AutoMovieHumanSide } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareBaseRopeStations } from "./prepareBaseRopeStations";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /** Binary64 rounding of a few stride sums at these magnitudes. */
 const ROUNDING: number = 1e-12;
@@ -20,7 +21,7 @@ function replay(
   const hands: Record<AutoMovieHumanSide, number> = { left: upper - stride, right: upper };
   const after: Record<AutoMovieHumanSide, number>[] = [];
   const moves: AutoMovieHumanSide[] = [];
-  for (const { side, height } of prepareBaseRopeStations(upper, stride, rise)) {
+  for (const { side, height } of requireMotionValue(prepareBaseRopeStations(upper, stride, rise))) {
     // Every move travels the way of the rise, and never past the course.
     assert.ok(Math.sign(rise) * (height - hands[side]) > 0, `${side} moves toward the rise`);
     assert.ok(height <= Math.max(upper, upper + rise) + ROUNDING);
@@ -63,14 +64,10 @@ test("ends a fractional course with both hands advanced by exactly the rise", ()
 
 test("leads a descent with the lower hand and lays no station for no rise", () => {
   assert.deepEqual(replay(2, 0.25, -0.5).moves, ["right", "left"]);
-  assert.deepEqual(prepareBaseRopeStations(2, 0.25, 0), []);
+  assert.deepEqual(requireMotionValue(prepareBaseRopeStations(2, 0.25, 0)), []);
 });
 
 test("refuses a stride that does not separate the hands", () => {
   for (const stride of [0, -0.25])
-    assert.throws(
-      () => prepareBaseRopeStations(2, stride, 0.5),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "rope.step",
-    );
+    assert.equal(readMotionFinding(prepareBaseRopeStations(2, stride, 0.5)).axis, "rope.step");
 });

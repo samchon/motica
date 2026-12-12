@@ -6,21 +6,23 @@ import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTraje
 import { alongRideArchetype } from "./alongRideArchetype";
 import { floatSeaArchetype } from "./floatSeaArchetype";
 import { ofSeaArchetype } from "./ofSeaArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
-const CAR = AutoMovieArchetypeElevator.create(undefined, 7);
+const CAR = requireArchetypeFixture(AutoMovieArchetypeElevator.create(undefined, 7));
 const RIDE = alongRideArchetype(
   CAR,
-  AutoMovieArchetypeTrajectory.plan(CAR.archetype, {
+  readArchetypeOperation(AutoMovieArchetypeTrajectory.plan(CAR.archetype, {
     start: { x: 1, z: 2, heading: 30 },
     legs: [{ kind: "straight", length: 20 }],
     cruise: 4,
     startSpeed: 4,
     endSpeed: 4,
-  }),
+  })),
   undefined,
   [{ time: 2, label: "mark" }],
 );
-const SEA = ofSeaArchetype({ height: 1.5, seed: 24 });
+const SEA = requireArchetypeFixture(ofSeaArchetype({ height: 1.5, seed: 24 }));
 const close = (a: number, b: number, what: string): void => assert.ok(Math.abs(a - b) <= 1e-12, `${what}: ${a} is not ${b}`);
 
 test("keeps the ride's plan, length and instants", (): void => {

@@ -4,6 +4,7 @@ import { readTime } from "../capture-clock/readTime";
 import type { ICaptureRecordFields as IFields } from "../capture-journal/ICaptureRecordFields";
 import { isCaptureFileName } from "../capture-journal/isCaptureFileName";
 import type { IStoredStill } from "./IStoredStill";
+import { isSha256Digest } from "./isSha256Digest";
 import { readCaptureMotionTrails } from "./readCaptureMotionTrails";
 
 /**
@@ -13,8 +14,7 @@ export function readStill<T extends IFields>(row: T): (T & IStoredStill) | null 
   if (
     row.success !== true ||
     !isCaptureFileName(row.file) ||
-    (row.hash !== undefined && typeof row.hash !== "string") ||
-    (row.fileSha256 !== undefined && typeof row.fileSha256 !== "string")
+    !isSha256Digest(row.fileSha256)
   )
     return null;
   const still: T & IStoredStill = row as T & IStoredStill;

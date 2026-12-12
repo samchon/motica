@@ -27,13 +27,18 @@ export function validateShotPhysicsAdvice(
     const first: number | undefined = ids.get(item.id);
     if (first !== undefined)
       diagnostics.push({
+        domain: "authoring",
+        kind: "type",
+        severity: "error",
         code: "contract-mismatch",
         phase: "performance",
         path: `${path}.id`,
-        fact: `Physics-advice id "${item.id}" duplicates $runtime.advice[${first}].id.`,
+        value: item.id,
+        expected: "A unique id per physics advice item",
+        reason: `Physics-advice id "${item.id}" duplicates $runtime.advice[${first}].id.`,
         impact:
           "The selected D010 decision cannot be audited against one stable proposal.",
-        recovery: "Give every advice item one id that is unique in this shot.",
+        fix: "Give every advice item one id that is unique in this shot.",
       });
     else ids.set(item.id, index);
 
@@ -54,13 +59,18 @@ export function validateShotPhysicsAdvice(
             : item.selected === null && rationaleValid;
     if (valid === false)
       diagnostics.push({
+        domain: "authoring",
+        kind: "type",
+        severity: "error",
         code: "contract-mismatch",
         phase: "performance",
         path,
-        fact: `D010 advice "${item.id}" has decision ${JSON.stringify(item.decision)}, selected ${item.selected === null ? "null" : "response data"}, and rationale ${JSON.stringify(item.rationale)}.`,
+        value: item,
+        expected: "The selected response and rationale agree with the decision",
+        reason: `D010 advice "${item.id}" has decision ${JSON.stringify(item.decision)}, selected ${item.selected === null ? "null" : "response data"}, and rationale ${JSON.stringify(item.rationale)}.`,
         impact:
           "The artifact cannot distinguish an unchanged proposal, an authored replacement, and a rejected physical suggestion.",
-        recovery:
+        fix:
           "Keep pending selected/rationale null; copy proposal into selected for accepted; provide a different selected response for modified; or keep selected null for rejected. Every decided item needs a non-blank rationale.",
       });
   });

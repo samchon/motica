@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionPath as Path } from "../../motion/AutoMovieEngineMotionPath";
@@ -18,7 +18,7 @@ import { prepareMotionTrafficInputs } from "./prepareMotionTrafficInputs";
 export function prepareMotionTraffic(
   props: Traffic.IProps,
   defaults: Traffic.IDriver,
-): IAutoMovieMotionPreparationSuccess<Traffic.IDrive[]> | PrepareMotionTrafficInputsTrafficRefusal {
+): IAutoMovieResult.ISuccess<Traffic.IDrive[], never> | PrepareMotionTrafficInputsTrafficRefusal {
   const inputs: IPrepareMotionTrafficInputsTrafficInputs | PrepareMotionTrafficInputsTrafficRefusal = prepareMotionTrafficInputs(
     props,
     defaults,

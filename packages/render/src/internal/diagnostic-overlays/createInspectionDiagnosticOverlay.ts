@@ -13,6 +13,7 @@ import type { ICreateInspectionDiagnosticOverlayWitness } from "./ICreateInspect
 import type { IKeptInspectionMark } from "./IKeptInspectionMark";
 import type { IKeptInspectionOverlay } from "./IKeptInspectionOverlay";
 import { buildInspectionMarks } from "./buildInspectionMarks";
+import { createInspectionCubeFills } from "./createInspectionCubeFills";
 import { cube } from "./cube";
 import { legendOf } from "./legendOf";
 import { placeInspectionCube } from "./placeInspectionCube";
@@ -21,41 +22,59 @@ import { select } from "./select";
 /**
  * Create a witness-cube overlay that review pictures share.
  *
- * Each picture draws a translucent red wire cube at every confirmed error's
- * measured point and an amber one at every possible error's, in world space,
- * through the existing stroke renderer. Findings with interval-only or
- * other-time evidence remain in the report for review at their own time.
- * While the number of cubes, their colours and the stroke stay the same, the
- * cubes are moved by rewriting their vertices in place; otherwise they are
- * built again and the previous ones released. The overlay is attached to the
- * scene only for the caller's render, including when it throws.
+ * Each picture draws a red outline at each confirmed error and amber at each
+ * warning or possible error, in world space through the stroke renderer.
+ * Confirmed route and motion errors also get a translucent red box fill.
+ * A shared validation result supplies its world points directly.
+ * A standalone take can retain its route and motion error locations across
+ * its clock. The overlay reuses matching batches, updating their vertices and
+ * fill instance positions. The overlay is attached to the scene only for the
+ * caller's render, including when it throws.
  *
  * @returns The overlay; dispose it when the pictures end.
  */
 export function createInspectionDiagnosticOverlay(): IAutoMovieRenderInspectionDiagnosticOverlay {
   let kept: IKeptInspectionOverlay | undefined;
+  const translation: THREE.Matrix4 = new THREE.Matrix4();
+  function dispose(): void {
+    if (kept === undefined) return;
+    kept.fills?.geometry.dispose();
+    kept.fills?.material.dispose();
+    kept.fills?.dispose();
+    kept.overlay.dispose();
+    kept = undefined;
+  }
   return {
     render: (
       props: IAutoMovieRenderInspectionDiagnosticsProps,
     ): IAutoMovieInspectionLegendEntry[] => {
       if (
-        props.diagnostics === undefined ||
-        props.diagnostics.findings.length === 0
+        (props.diagnostics?.findings.length ?? 0) === 0 &&
+        props.validation === undefined
       ) {
         props.render();
         return [];
       }
       const witnesses: ICreateInspectionDiagnosticOverlayWitness[] = select(
         props.diagnostics,
+        props.validation,
+        props.filmTime,
+        props.holdMotionWitnesses,
       );
       if (witnesses.length === 0) {
         props.render();
         return [];
       }
+      const fillCount: number = witnesses.reduce(
+        (count: number, witness: ICreateInspectionDiagnosticOverlayWitness): number =>
+          count + Number(witness.fill === true),
+        0,
+      );
       let active: IKeptInspectionOverlay | undefined =
         kept !== undefined &&
         kept.stroke === props.stroke &&
-        kept.marks.length === witnesses.length
+        kept.marks.length === witnesses.length &&
+        (kept.fills?.count ?? 0) === fillCount
           ? kept
           : undefined;
       if (active !== undefined) {
@@ -67,8 +86,7 @@ export function createInspectionDiagnosticOverlay(): IAutoMovieRenderInspectionD
           }
       }
       if (active === undefined) {
-        kept?.overlay.dispose();
-        kept = undefined;
+        dispose();
         const marks: IKeptInspectionMark[] = witnesses.map(
           (
             witness: { point: IAutoMovieVector3; color: number },
@@ -91,9 +109,13 @@ export function createInspectionDiagnosticOverlay(): IAutoMovieRenderInspectionD
               for (const material of child.material) material.opacity = 0.78;
             } else child.material.opacity = 0.78;
           }
+        const fills: IKeptInspectionOverlay["fills"] =
+          fillCount === 0 ? null : createInspectionCubeFills(fillCount);
+        if (fills !== null) overlay.object.add(fills);
         active = {
           overlay,
           marks,
+          fills,
           stroke: props.stroke,
           width: 0,
           height: 0,
@@ -103,6 +125,18 @@ export function createInspectionDiagnosticOverlay(): IAutoMovieRenderInspectionD
         const keptMarks: IKeptInspectionMark[] = active.marks;
         for (let i: number = 0; i < witnesses.length; ++i)
           placeInspectionCube(keptMarks[i]!.mark, witnesses[i]!.point);
+      }
+      if (active.fills !== null) {
+        let index: number = 0;
+        for (const { fill, point } of witnesses)
+          if (fill === true)
+            active.fills.setMatrixAt(
+              index++,
+              translation.makeTranslation(point.x, point.y, point.z),
+            );
+        active.fills.instanceMatrix.needsUpdate = true;
+        active.fills.boundingBox = null;
+        active.fills.boundingSphere = null;
       }
       if (active.width !== props.width || active.height !== props.height) {
         active.overlay.resize(props.width, props.height);
@@ -120,9 +154,6 @@ export function createInspectionDiagnosticOverlay(): IAutoMovieRenderInspectionD
       }
       return legendOf(witnesses);
     },
-    dispose: (): void => {
-      kept?.overlay.dispose();
-      kept = undefined;
-    },
+    dispose,
   };
 }

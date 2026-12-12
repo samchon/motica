@@ -1,8 +1,4 @@
-import {
-  AutoMovieEngineMotionSail,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import { AutoMovieEngineMotionSail } from "@automovie/engine";
 
 /**
  * Prepare running trim, rise, wetted keel length and resistance.
@@ -13,8 +9,6 @@ import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
  */
 export function plane(
   props: AutoMovieEngineMotionSail.IPlane,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionSail.IPlaning>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionSail.RefusalKind> {
+): ReturnType<typeof AutoMovieEngineMotionSail.plane> {
   return AutoMovieEngineMotionSail.plane(props);
 }

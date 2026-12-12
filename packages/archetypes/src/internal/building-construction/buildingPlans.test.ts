@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import type { IAutoMovieArchetypeEnvironmentBuildingFootprint } from "../../environments/IAutoMovieArchetypeEnvironmentBuildingFootprint";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertBuildingRefusal } from "./assertBuildingRefusal";
 import { buildingPlans } from "./buildingPlans";
 import type { IBuildingPlansPlanShape } from "./IBuildingPlansPlanShape";
 
@@ -10,7 +12,7 @@ const HALL: IAutoMovieArchetypeEnvironmentBuildingFootprint = { type: "rectangle
 const STUDY: IAutoMovieArchetypeEnvironmentBuildingFootprint = { type: "rectangle", value: { x: 6, z: 0, width: 3, depth: 4 } };
 
 function plan(props: AutoMovieArchetypeEnvironment.IBuildingLevelPlanProps): IBuildingPlansPlanShape {
-  const result = buildingPlans(props);
+  const result = requireArchetypeFixture(buildingPlans(props));
   assert.equal(result.kind, "plan");
   if (result.kind !== "plan") throw new Error("not a level plan");
   return result;
@@ -18,7 +20,7 @@ function plan(props: AutoMovieArchetypeEnvironment.IBuildingLevelPlanProps): IBu
 
 describe("exterior", (): void => {
   test("keeps the facade footprint, height and default swatch", (): void => {
-    const facade = buildingPlans({ type: "exterior", footprint: HALL, height: 7 });
+    const facade = requireArchetypeFixture(buildingPlans({ type: "exterior", footprint: HALL, height: 7 }));
     assert.equal(facade.kind, "facade");
     if (facade.kind !== "facade") return;
     assert.equal(facade.height, 7);
@@ -27,7 +29,7 @@ describe("exterior", (): void => {
   });
 
   test("refuses a nonpositive facade height", (): void => {
-    assert.throws(() => buildingPlans({ type: "exterior", footprint: HALL, height: 0 }), /^Error: facade\.height must be positive$/);
+    assertBuildingRefusal(buildingPlans({ type: "exterior", footprint: HALL, height: 0 }), /^facade\.height must be positive$/);
   });
 });
 
@@ -93,7 +95,7 @@ describe("levels", (): void => {
           rooms: { hall: HALL, study: STUDY },
           openings: [
             { id: "door", kind: "passage", between: { from: "hall", to: "study" }, width: 0.9, height: 2 },
-            { id: "front", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1, sill: 0.9 },
+            { id: "front", kind: "window", between: { from: "hall", to: null }, edge: { from: { x: 0, z: 0 }, to: { x: 6, z: 0 } }, width: 1, height: 1, sill: 0.9 },
           ],
         },
       ],
@@ -107,10 +109,9 @@ describe("levels", (): void => {
 
 describe("refusals", (): void => {
   test("refuses an empty building, a repeated level and an empty level", (): void => {
-    assert.throws(() => buildingPlans({ type: "levels", levels: [] }), /^Error: building\.levels is empty$/);
-    assert.throws(
-      () =>
-        buildingPlans({
+    assertBuildingRefusal(buildingPlans({ type: "levels", levels: [] }), /^building\.levels is empty$/);
+    assertBuildingRefusal(
+      buildingPlans({
           type: "levels",
           levels: [
             { id: "a", rooms: { hall: HALL } },
@@ -119,13 +120,12 @@ describe("refusals", (): void => {
         }),
       /building\.levels repeats name "a"/,
     );
-    assert.throws(() => buildingPlans({ type: "levels", levels: [{ id: "a", rooms: {} }] }), /level "a"\.rooms is empty/);
+    assertBuildingRefusal(buildingPlans({ type: "levels", levels: [{ id: "a", rooms: {} }] }), /level "a"\.rooms is empty/);
   });
 
   test("refuses a storey that does not clear the one below and both slabs", (): void => {
-    assert.throws(
-      () =>
-        buildingPlans({
+    assertBuildingRefusal(
+      buildingPlans({
           type: "levels",
           levels: [
             { id: "a", rooms: { hall: HALL } },
@@ -137,9 +137,8 @@ describe("refusals", (): void => {
   });
 
   test("refuses overlapping rooms", (): void => {
-    assert.throws(
-      () =>
-        buildingPlans({
+    assertBuildingRefusal(
+      buildingPlans({
           type: "levels",
           levels: [
             {
@@ -158,9 +157,8 @@ describe("refusals", (): void => {
       { from: "attic", to: null },
       { from: "hall", to: "attic" },
     ])
-      assert.throws(
-        () =>
-          buildingPlans({
+      assertBuildingRefusal(
+        buildingPlans({
             type: "levels",
             levels: [
               {
@@ -172,9 +170,8 @@ describe("refusals", (): void => {
           }),
         /level "a"\.openings\.gap names an invalid room pair/,
       );
-    assert.throws(
-      () =>
-        buildingPlans({
+    assertBuildingRefusal(
+      buildingPlans({
           type: "levels",
           levels: [
             {
@@ -189,13 +186,13 @@ describe("refusals", (): void => {
   });
 
   test("refuses nonpositive wall or slab thickness", (): void => {
-    assert.throws(
-      () => buildingPlans({ type: "levels", wallThickness: 0, levels: [{ id: "a", rooms: { hall: HALL } }] }),
-      /^Error: wallThickness must be positive$/,
+    assertBuildingRefusal(
+      buildingPlans({ type: "levels", wallThickness: 0, levels: [{ id: "a", rooms: { hall: HALL } }] }),
+      /^wallThickness must be positive$/,
     );
-    assert.throws(
-      () => buildingPlans({ type: "levels", slabThickness: -0.1, levels: [{ id: "a", rooms: { hall: HALL } }] }),
-      /^Error: slabThickness must be positive$/,
+    assertBuildingRefusal(
+      buildingPlans({ type: "levels", slabThickness: -0.1, levels: [{ id: "a", rooms: { hall: HALL } }] }),
+      /^slabThickness must be positive$/,
     );
   });
 });

@@ -1,6 +1,8 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieResult, IAutoMovieViewAxis, IAutoMovieViewAxisJet, IAutoMovieViewParallelAxis } from "@automovie/interface";
+import type { IAutoMovieViewAxis, IAutoMovieViewAxisJet, IAutoMovieViewParallelAxis, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 
 import { create } from "./create";
@@ -17,7 +19,7 @@ const line = (from: number, to: number) => ({
 const origin = (): IAutoMovieViewParallelAxis.IOrigin => ({ x: line(0, 10), y: line(2, 2), z: line(3, 3) });
 
 void test("reads fixed planes whose origin follows the coordinate curves", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = create(origin(), [1, 0, 0], [0, 0, 1]);
+  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = create(origin(), [1, 0, 0], [0, 0, 1]);
   assert.ok(result.success);
   const frame = result.value.at(5);
   assert.ok(near(frame.origin, [5, 2, 3]));
@@ -26,7 +28,7 @@ void test("reads fixed planes whose origin follows the coordinate curves", (): v
 });
 
 void test("differentiates only the origin", (): void => {
-  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = create(origin(), [1, 0, 0], [0, 0, 1]);
+  const result: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = create(origin(), [1, 0, 0], [0, 0, 1]);
   assert.ok(result.success);
   const jet: IAutoMovieViewAxisJet.IJet | null = result.value.jet!(5);
   assert.ok(near(jet!.first.origin, [1, 0, 0]));
@@ -35,15 +37,12 @@ void test("differentiates only the origin", (): void => {
 });
 
 void test("refuses chart directions that are not unit and perpendicular", (): void => {
-  const reason = { success: false, reason: "parallel chart directions must be unit and perpendicular" };
+  const reason = refuseGeometry("surface", "parallel chart directions must be unit and perpendicular");
   assert.deepEqual(create(origin(), [2, 0, 0], [0, 0, 1]), reason);
   assert.deepEqual(create(origin(), [1, 0, 0], [Math.SQRT1_2, 0, Math.SQRT1_2]), reason);
 });
 
 void test("refuses an origin curve with its coordinate and diagnostic", (): void => {
   const broken: IAutoMovieViewParallelAxis.IOrigin = { ...origin(), y: { knots: [{ site: "a", station: 0, value: 2 }] } };
-  assert.deepEqual(create(broken, [1, 0, 0], [0, 0, 1]), {
-    success: false,
-    reason: "parallel origin y: knots a@0=2 are not at least two values by strictly increasing station",
-  });
+  assert.deepEqual(readGeometryRefusal(create(broken, [1, 0, 0], [0, 0, 1])), "parallel origin y: knots a@0=2 are not at least two values by strictly increasing station");
 });

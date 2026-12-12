@@ -16,6 +16,11 @@ export interface IAutoMovieConnectorStation {
   /** Authored facing, or null when the connector declared none. */
   rotation: IAutoMovieQuaternion | null;
 
-  /** Arc-length fraction of the station along the route, in `[0, 1]`. */
+  /**
+   * Arc-length fraction of the station along the route, in `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   at: number;
 }

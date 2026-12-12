@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionHumanAuditMotion,
   IAutoMovieMotionHumanAuditPartner,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { readHumanAuditSampleTimes } from "../motion-audit-timing/readHumanAuditSampleTimes";
@@ -26,7 +28,7 @@ export function measureHumanAuditPartnerContact(
   one: IAutoMovieMotionHumanAuditPartner.IPerson,
   other: IAutoMovieMotionHumanAuditPartner.IPerson,
   rate: number = 24,
-): IAutoMovieMotionHumanAuditPartner.IResult {
+): IAutoMovieResult<IAutoMovieMotionHumanAuditPartner.IResult, IAutoMovieConstraintError> {
   const times: number[] = readHumanAuditSampleTimes(0, motion.end, rate);
   const { placed, candidates }: IHumanAuditPartners = placeHumanAuditPartners(
     motion,

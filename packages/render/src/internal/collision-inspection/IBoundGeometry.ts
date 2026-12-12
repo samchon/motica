@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-import type { IReadTopology } from "./IReadTopology";
+import type { ICollisionTopology } from "./ICollisionTopology";
 import { TOPOLOGY } from "./TOPOLOGY";
 
 export interface IBoundGeometry extends THREE.BufferGeometry {
-  readonly [TOPOLOGY]?: IReadTopology;
+  readonly [TOPOLOGY]?: () => ICollisionTopology | null;
 }

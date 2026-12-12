@@ -1,3 +1,5 @@
+import type { IAutoMovieError } from "../errors/IAutoMovieError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieQuaternion } from "../geometry/IAutoMovieQuaternion";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionTrajectoryInterval } from "./IAutoMovieMotionTrajectoryInterval";
@@ -38,6 +40,8 @@ export namespace IAutoMovieIntegrateMotionTrajectory {
     /**
      * The step, seconds, positive; `STEP` when absent. Under a `tolerance`, the
      * first step tried.
+     *
+     * @exclusiveMinimum 0
      */
     h?: number;
 
@@ -67,14 +71,6 @@ export namespace IAutoMovieIntegrateMotionTrajectory {
     ) => number;
 
     /**
-     * Optional caller-owned unique symbol correlating this operation's
-     * failures. Admitted before the first RHS and copied only to this
-     * integration's MotionTrajectoryFailure; it affects no numerical decision
-     * and is not passed to f or rotationDefect.
-     */
-    errorScope?: symbol;
-
-    /**
      * Optional operation-owned adaptive time mesh. Every trial still computes
      * and admits its own states, RMS and dense physical defect; only exact
      * interval boundaries are shared. The caller releases the mesh after its
@@ -92,6 +88,20 @@ export namespace IAutoMovieIntegrateMotionTrajectory {
      * orientation block or a tolerance ignores them.
      */
     events?: readonly IEvent[];
+  }
+
+  /** Fixed-step integration omits both adaptive controls. */
+  export interface IFixedProps extends Omit<IProps, "tolerance" | "rotationDefect"> {
+    tolerance?: undefined;
+    rotationDefect?: undefined;
+  }
+
+  /** Fixed-step integration that can lose an admitted rate during a step. */
+  export interface IFixedReadProps<Finding extends IAutoMovieError> extends Omit<IFixedProps, "f"> {
+    /** The rate or findings at the attempted time and state. */
+    rate: (
+      ...args: Parameters<IProps["f"]>
+    ) => IAutoMovieResult<IRate, Finding, null>;
   }
 
   /** An event that ends an integration where its function crosses zero. */
@@ -116,10 +126,18 @@ export namespace IAutoMovieIntegrateMotionTrajectory {
    * norm the root mean square of the components' error over that.
    */
   export interface ITolerance {
-    /** The share of a component's value, non-negative. */
+    /**
+     * The share of a component's value, non-negative.
+     *
+     * @minimum 0
+     */
     relative: number;
 
-    /** The component's own unit, non-negative; not both zero. */
+    /**
+     * The component's own unit, non-negative; not both zero.
+     *
+     * @minimum 0
+     */
     absolute: number;
 
     /**

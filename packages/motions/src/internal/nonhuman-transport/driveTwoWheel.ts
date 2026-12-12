@@ -8,11 +8,12 @@ import type {
   IAutoMovieMotionPose,
   IAutoMovieMotionTrajectory,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVehicleTwoWheel,
 } from "@automovie/interface";
+
+import type { VehicleDriveRefusal } from "./refuseVehicleDrive";
 
 import { CADENCE } from "./driveTwoWheel-operations/CADENCE";
 import { prepareContact } from "./driveTwoWheel-operations/prepareContact";
@@ -44,18 +45,20 @@ import {
 export function driveTwoWheel<Link extends string>(
   props: IAutoMovieMotionVehicleDrive.IProps<Link>,
   vehicle: IAutoMovieVehicleTwoWheel<Link>,
-): IVehicleRide<Link> | IAutoMovieMotionVehicleDriveFailure {
+): IVehicleRide<Link> | VehicleDriveRefusal {
   const trajectory: IAutoMovieMotionTrajectory.IPlan = props.trajectory;
-  const refused: IAutoMovieMotionVehicleDriveFailure | null =
-    admitVehicleRadius(vehicle.rear, trajectory) ??
-    admitVehicleLean(vehicle, trajectory) ??
-    admitVehicleSteps(trajectory) ??
-    (vehicle.chain === undefined
-      ? null
-      : (admitVehicleGears(vehicle.chain) ??
-        admitVehicleForward(trajectory) ??
-        admitVehicleCoasts(props.coasts ?? [], trajectory)));
-  if (refused !== null) return refused;
+  const errors: IAutoMovieMotionVehicleDrive.IError[] = [
+    ...(admitVehicleRadius(vehicle.rear, trajectory)?.errors ?? []),
+    ...(admitVehicleLean(vehicle, trajectory)?.errors ?? []),
+    ...(admitVehicleSteps(trajectory)?.errors ?? []),
+  ];
+  if (vehicle.chain !== undefined)
+    errors.push(
+      ...(admitVehicleGears(vehicle.chain)?.errors ?? []),
+      ...(admitVehicleForward(trajectory)?.errors ?? []),
+      ...(admitVehicleCoasts(props.coasts ?? [], trajectory)?.errors ?? []),
+    );
+  if (errors.length > 0) return { success: false, value: null, errors };
   const wheels: IPreparedVehicleWheels<Link> = prepareVehicleWheels(
     props.entity,
     vehicle.wheels,
@@ -95,7 +98,7 @@ export function driveTwoWheel<Link extends string>(
   }
   const chain:
     | IPreparedVehicleChain<Link>
-    | IAutoMovieMotionVehicleDriveFailure
+    | VehicleDriveRefusal
     | null =
     vehicle.chain === undefined
       ? null

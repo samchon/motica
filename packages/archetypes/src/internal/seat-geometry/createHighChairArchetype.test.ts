@@ -4,6 +4,7 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createHighChairArchetype } from "./createHighChairArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3, what: string): void {
   assert.ok(
@@ -22,7 +23,7 @@ function box(parts: readonly IAutoMovieModelPart[], id: string) {
 
 test("frames the seat at the middle of its front edge, up +Y and facing +Z", (): void => {
   for (const seed of [1, 2, 3]) {
-    const chair = createHighChairArchetype({}, seed);
+    const chair = requireArchetypeFixture(createHighChairArchetype({}, seed));
     const { seatHeight, seatDepth } = chair.dimensions;
     assert.ok(seatHeight !== undefined && seatDepth !== undefined);
     const seat = chair.affordance("seat");
@@ -34,7 +35,7 @@ test("frames the seat at the middle of its front edge, up +Y and facing +Z", ():
 
 test("tops the shell at the seat height and stands the back on its rear edge up to the full height", (): void => {
   for (const seed of [1, 2, 3]) {
-    const chair = createHighChairArchetype({}, seed);
+    const chair = requireArchetypeFixture(createHighChairArchetype({}, seed));
     const { seatHeight, seatDepth, seatWidth, height } = chair.dimensions;
     assert.ok(seatHeight !== undefined && seatDepth !== undefined && seatWidth !== undefined && height !== undefined);
     const shell = box(chair.parts, "seat");
@@ -47,7 +48,7 @@ test("tops the shell at the seat height and stands the back on its rear edge up 
 });
 
 test("splays the four legs to the full footprint, each leg's outer side at its edge", (): void => {
-  const chair = createHighChairArchetype({}, 5);
+  const chair = requireArchetypeFixture(createHighChairArchetype({}, 5));
   const { width, depth } = chair.dimensions;
   assert.ok(width !== undefined && depth !== undefined);
   const legs = chair.parts.filter((part) => part.id.startsWith("leg-"));

@@ -1,4 +1,8 @@
-import type { AutoMovieInspectionShade } from "@automovie/interface";
+import type {
+  AutoMovieInspectionDepthPreset,
+  AutoMovieInspectionPosePreset,
+  AutoMovieInspectionShade,
+} from "@automovie/interface";
 import * as THREE from "three";
 
 import type { IAutoMovieRenderModeHandle } from "../../scene/IAutoMovieRenderModeHandle";
@@ -28,6 +32,8 @@ import { VERTEX } from "./VERTEX";
 export function applyInspectionShadeImplementation(
   scene: THREE.Scene,
   shade: AutoMovieInspectionShade,
+  depthPreset?: AutoMovieInspectionDepthPreset,
+  posePreset?: AutoMovieInspectionPosePreset,
 ): IApplyInspectionShadeImplementationResult {
   const pass: IAutoMovieRenderModeHandle =
     shade === "clay"
@@ -65,7 +71,10 @@ export function applyInspectionShadeImplementation(
                 clipping: true,
               }),
           )
-        : applyRenderMode(scene, shade);
+        : applyRenderMode(scene, shade, {
+            depthPreset,
+            posePreset,
+          });
   return {
     update: pass.update ?? ((): void => {}),
     restore: pass.restore,

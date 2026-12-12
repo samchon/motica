@@ -21,6 +21,7 @@ import type { ICaptureJournal } from "./ICaptureJournal";
 import type { ICaptureJournalReuse } from "./ICaptureJournalReuse";
 import { openCaptureJournal } from "./openCaptureJournal";
 import { openCaptureFolder } from "./openCaptureFolder";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 /** A two-second subject at 10 fps, drawn 2 by 1. */
 const SUBJECT: IAutoMovieCaptureSubject = {
@@ -35,11 +36,11 @@ const SUBJECT: IAutoMovieCaptureSubject = {
 };
 
 /** Stills at 0 and 1 seconds. */
-const PLAN: IAutoMovieCapturePlan = planRenderCapture({
+const PLAN: IAutoMovieCapturePlan = requireVideoValue(planRenderCapture({
   request: parseCapturePlanRequest(new URLSearchParams("at=0,1&subject=duel")),
   subject: SUBJECT,
   cuts: [],
-});
+}));
 
 /** Diagnostics carrying the numbers JSON cannot spell. */
 const DIAGNOSTICS: IAutoMovieInspectionDiagnostics = {

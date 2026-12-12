@@ -1,6 +1,8 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 import type { Object3D } from "three";
 
+import type { IAutoMovieRenderContactParts } from "./IAutoMovieRenderContactParts";
+
 /** One half-open support phase. */
 export interface IAutoMovieRenderSelectPlacedChecksSupportPhase {
   /** First owned film second. */
@@ -13,4 +15,6 @@ export interface IAutoMovieRenderSelectPlacedChecksSupportPhase {
   readonly support: Object3D;
   /** Expected point in support-local metres. */
   readonly anchor: IAutoMovieVector3;
+  /** Exact displayed support parts when a contact is bound through anchors. */
+  readonly contactParts?: IAutoMovieRenderContactParts;
 }

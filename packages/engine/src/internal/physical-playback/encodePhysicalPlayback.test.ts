@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type {
-  IAutoMoviePhysicalPlayback,
+  IAutoMoviePhysicalPlaybackError,
   IAutoMoviePhysicalSegmentState,
   IAutoMoviePhysicsCache,
 } from "@automovie/interface";
 
 import { AutoMovieEnginePhysicsCache } from "../../physics/AutoMovieEnginePhysicsCache";
+import type { IPhysicalPlaybackArchiveHeader } from "./IPhysicalPlaybackArchiveHeader";
 import { encodePhysicalPlayback } from "./encodePhysicalPlayback";
 
 describe("encodePhysicalPlayback", () => {
   it("writes the magic, the header and each stored record once, segment-major", async () => {
-    const bytes = await encodePhysicalPlayback(cache(), 1_000_000);
+    const bytes: Uint8Array<ArrayBuffer> = await archive(cache());
     const view: DataView = new DataView(bytes.buffer);
     assert.equal(view.getUint32(0, true), 0x414d5031);
     const length: number = view.getUint32(4, true);
-    const header: IAutoMoviePhysicalPlayback.IHeader = JSON.parse(
+    const header: IPhysicalPlaybackArchiveHeader = JSON.parse(
       new TextDecoder().decode(bytes.subarray(8, 8 + length)),
     );
     assert.deepEqual(header.segments, [
@@ -34,7 +35,7 @@ describe("encodePhysicalPlayback", () => {
   });
 
   it("closes the archive with the SHA-256 of everything before it", async () => {
-    const bytes = await encodePhysicalPlayback(cache(), 1_000_000);
+    const bytes: Uint8Array<ArrayBuffer> = await archive(cache());
     const digest = new Uint8Array(
       await crypto.subtle.digest("SHA-256", bytes.subarray(0, bytes.length - 32)),
     );
@@ -44,26 +45,28 @@ describe("encodePhysicalPlayback", () => {
   it("stores a record whose only change is a signed zero", async () => {
     const source = cache();
     source.frames[1]!.bodies.ball!.tip!.position.z = -0;
-    const bytes = await encodePhysicalPlayback(source, 1_000_000);
+    const bytes: Uint8Array<ArrayBuffer> = await archive(source);
     const view: DataView = new DataView(bytes.buffer);
     const length: number = view.getUint32(4, true);
-    const header: IAutoMoviePhysicalPlayback.IHeader = JSON.parse(
+    const header: IPhysicalPlaybackArchiveHeader = JSON.parse(
       new TextDecoder().decode(bytes.subarray(8, 8 + length)),
     );
     assert.deepEqual(header.held, []);
   });
 
   it("refuses another protocol, a bad budget, an incomplete film and an exceeded budget", async () => {
-    await assert.rejects(
-      encodePhysicalPlayback({ ...cache(), protocol: "other" }, 1_000_000),
+    refused(
+      await encodePhysicalPlayback({ ...cache(), protocol: "other" }, 1_000_000),
+      "format",
       /Incompatible physical cache protocol/,
     );
-    await assert.rejects(encodePhysicalPlayback(cache(), 0), /Invalid physical playback export byte budget/);
-    await assert.rejects(
-      encodePhysicalPlayback({ ...cache(), frames: cache().frames.slice(0, 2) }, 1_000_000),
+    refused(await encodePhysicalPlayback(cache(), 0), "budget", /Invalid physical playback export byte budget/);
+    refused(
+      await encodePhysicalPlayback({ ...cache(), frames: cache().frames.slice(0, 2) }, 1_000_000),
+      "records",
       /Cannot export incomplete physical performance/,
     );
-    await assert.rejects(encodePhysicalPlayback(cache(), 64), /Physical playback export byte budget exceeded/);
+    refused(await encodePhysicalPlayback(cache(), 64), "budget", /Physical playback export byte budget exceeded/);
   });
 
   it("refuses a frame missing a segment of the first frame", async () => {
@@ -72,6 +75,23 @@ describe("encodePhysicalPlayback", () => {
     await assert.rejects(encodePhysicalPlayback(source, 1_000_000), /Incomplete physical frame: ball\/tip/);
   });
 });
+
+async function archive(source: IAutoMoviePhysicsCache): Promise<Uint8Array<ArrayBuffer>> {
+  const result: Awaited<ReturnType<typeof encodePhysicalPlayback>> = await encodePhysicalPlayback(source, 1_000_000);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function refused(
+  result: Awaited<ReturnType<typeof encodePhysicalPlayback>>,
+  kind: IAutoMoviePhysicalPlaybackError["kind"],
+  reason: RegExp,
+): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]?.kind, kind);
+  assert.match(result.errors[0]!.reason, reason);
+}
 
 /** Three frames at 2 Hz: the root moves, the tip holds its first record. */
 function cache(): IAutoMoviePhysicsCache {

@@ -6,15 +6,17 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_POSTURE_LIMBS as LIMBS } from "../body-kinematics/HUMAN_POSTURE_LIMBS";
 import type { IInput as IPrepareInstancePostureInput } from "./prepare-instance-posture/IInput";
 import type { Reader as PrepareInstancePostureReader } from "./prepare-instance-posture/Reader";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Prepare one member as a phase-shifted rigid copy of its template.
@@ -24,12 +26,16 @@ import type { Reader as PrepareInstancePostureReader } from "./prepare-instance-
  */
 export function prepareInstancePosture<Body extends object>(
   props: IPrepareInstancePostureInput<Body>,
-): (t: number) => IAutoMovieMotionHumanPosture {
+): IAutoMovieResult<
+  (t: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null>,
+  IAutoMovieMotionError,
+  null
+> {
   const { name, template, entered, start, end, lag, turnLimit, rate } = props;
   const readable: PrepareInstancePostureReader | undefined =
     template.posture?.bind(template);
   if (readable === undefined || template.body !== props.body)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "of",
       value: name,
@@ -52,7 +58,7 @@ export function prepareInstancePosture<Body extends object>(
       AutoMovieEngineMath.wrapDegrees(yaw - first.yaw),
     );
     if (turned > turnLimit)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "participant",
         axis: "of",
         value: name,
@@ -64,7 +70,7 @@ export function prepareInstancePosture<Body extends object>(
         },
         reason: `${name} turns ${turned.toFixed(1)} degrees ${(k / rate).toFixed(3)} s into the span, so a rigid copy would no longer stand in its place`,
         fix: "perform the member in full through the turn",
-      });
+      }, start + Math.min(end, k / rate));
   }
 
   const turn: number = entered.yaw - first.yaw;
@@ -84,7 +90,7 @@ export function prepareInstancePosture<Body extends object>(
   const spin: IAutoMovieQuaternion = AutoMovieEngineQuaternion.prepareAxisAngle(
     { x: 0, y: 1, z: 0 },
   )(turn);
-  return (t: number): IAutoMovieMotionHumanPosture => {
+  function value(t: number): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
     const source: IAutoMovieMotionHumanPosture = shown(
       Math.min(end, Math.max(0, t)),
     );
@@ -105,13 +111,13 @@ export function prepareInstancePosture<Body extends object>(
       const goal: IAutoMovieHumanLimbGoal | undefined = source.limbs[limb];
       if (goal === undefined) continue;
       if (goal.clear !== undefined || goal.rests !== undefined)
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "participant",
           axis: "of",
           value: name,
           reason: `${name}'s ${limb} keeps clear of or rests on colliders of its own place`,
           fix: "perform the member in full while its limbs work against the scene",
-        });
+        }, start + Math.min(end, Math.max(0, t)));
       limbs[limb] =
         goal.on !== undefined
           ? goal
@@ -129,6 +135,7 @@ export function prepareInstancePosture<Body extends object>(
                   }),
             };
     }
-    return { ...source, root, yaw: source.yaw + turn, limbs };
-  };
+    return { success: true, value: { ...source, root, yaw: source.yaw + turn, limbs } };
+  }
+  return { success: true, value };
 }

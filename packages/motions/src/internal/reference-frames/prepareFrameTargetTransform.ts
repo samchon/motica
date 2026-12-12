@@ -1,7 +1,6 @@
 import { AutoMovieEngineMotionFrame } from "@automovie/engine";
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
-
-import type { HumanFrameAt } from "./HumanFrameAt";
+import type { HumanFrameAtResult } from "./HumanFrameAtResult";
+import type { HumanPostureAt } from "./HumanPostureAt";
 import type { IEntityBinding } from "./IEntityBinding";
 import type { IEntityReader } from "./IEntityReader";
 
@@ -9,12 +8,16 @@ import type { IEntityReader } from "./IEntityReader";
 export function prepareFrameTargetTransform(
   scope: IEntityBinding["scope"],
   read: IEntityReader,
-): HumanFrameAt {
-  const transform = AutoMovieEngineMotionFrame.prepareTransform(
-    scope,
-    read.shape,
-  );
-  if (read.fixed !== undefined) return transform(read.fixed);
-  return (film, input): IAutoMovieRigidTransform =>
-    transform(read.at(film, input))(film, input);
+): HumanFrameAtResult {
+  const transform: ReturnType<typeof AutoMovieEngineMotionFrame.prepareTransform<HumanPostureAt>> =
+    AutoMovieEngineMotionFrame.prepareTransform(scope, read.shape);
+  if (read.fixed !== undefined) {
+    const bound: ReturnType<typeof transform> = transform(read.fixed);
+    return (film, input): ReturnType<HumanFrameAtResult> => ({ success: true, value: bound(film, input) });
+  }
+  return (film, input): ReturnType<HumanFrameAtResult> => {
+    const target: ReturnType<IEntityReader["at"]> = read.at(film, input);
+    if (!target.success) return target;
+    return { ...target, value: transform(target.value)(film, input) };
+  };
 }

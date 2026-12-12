@@ -1,21 +1,19 @@
-import {
+import type {
+  IAutoMovieConstraintError,
   IAutoMovieConstraintViolation,
-  IAutoMovieValidation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-/**
- * Return failure with the supplied violation array when any error exists,
- * otherwise return the same array as warnings or an empty success record.
- */
-export function toValidation(
-  violations: IAutoMovieConstraintViolation[],
-): IAutoMovieValidation {
-  if (
-    violations.some(
-      (v: IAutoMovieConstraintViolation): boolean => v.severity === "error",
-    )
-  )
-    return { success: false, violations };
-  if (violations.length > 0) return { success: true, warnings: violations };
-  return { success: true };
+import { foldConstraintFindings } from "./foldConstraintFindings";
+
+/** Partition findings and realize an admitted value only on success. */
+export function toValidation<T>(
+  violations: readonly IAutoMovieConstraintViolation[],
+  realize: () => T,
+): IAutoMovieResult.ISuccess<T, IAutoMovieConstraintError> | IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+  const { errors, ...advice }: ReturnType<typeof foldConstraintFindings> =
+    foldConstraintFindings(violations);
+  return errors.length === 0
+    ? { success: true, value: realize(), ...advice }
+    : { success: false, value: null, errors, ...advice };
 }

@@ -2,10 +2,11 @@ import type {
   IAutoMovieBuiltElement,
   IAutoMovieBuiltEnvironment,
   IAutoMovieBuiltPopulation,
-  IAutoMovieConstraintViolation,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieStageSetPiece,
   IAutoMovieSubjectContribution,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { validateBuiltEnvironment } from "../built-environment-validation/validateBuiltEnvironment";
@@ -19,24 +20,20 @@ import type {
 } from "./ILowerBuiltEnvironmentWorld";
 import { stageSpaces } from "./stageSpaces";
 
+/** Lower the building only after its authored records pass admission. */
 export function lowerBuiltEnvironment(
   environment: IAutoMovieBuiltEnvironment,
-): IAutoMovieSubjectContribution {
-  const validated: IAutoMovieValidation = validateBuiltEnvironment({
+): IAutoMovieResult<IAutoMovieSubjectContribution, IAutoMovieConstraintError, null> {
+  const validated: IAutoMovieConstraintValidation = validateBuiltEnvironment({
     environment,
   });
-  if (validated.success === false) {
-    const first: IAutoMovieConstraintViolation = validated.violations[0]!;
-    throw new Error(
-      `built environment "${environment.id}" is invalid at ${first.path}: ${first.expected}`,
-    );
-  }
+  if (validated.success === false) return validated;
 
   const matrices: number[][] =
     environmentWorldMatrices(environment);
   const populations: IAutoMovieBuiltPopulation[] =
     environment.populations ?? [];
-  return {
+  const value: IAutoMovieSubjectContribution = {
     models: environment.models,
     set: environment.elements.flatMap(
       (
@@ -69,4 +66,5 @@ export function lowerBuiltEnvironment(
           ),
         }),
   };
+  return { ...validated, value };
 }

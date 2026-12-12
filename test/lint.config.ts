@@ -4,7 +4,7 @@ import type {
   ITtscLintConfig,
 } from "@ttsc/lint";
 
-const base: ITtscLintConfig = createLintConfig({ documented: true });
+const base: ITtscLintConfig = createLintConfig({ sourceOnly: true });
 const testElements: readonly ITtscLintBoundariesElement[] = [
   {
     type: "package",

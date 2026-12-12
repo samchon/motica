@@ -1,23 +1,25 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanBrace,
   IAutoMovieMotionHumanCrabWalk,
   IAutoMovieMotionHumanCrawl,
   IAutoMovieMotionHumanKneel,
   IAutoMovieMotionHumanLogRoll,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanRide,
   IAutoMovieMotionHumanRopeTraverseRope,
+  IAutoMovieMotionHumanSeated,
   IAutoMovieMotionHumanSit,
   IAutoMovieMotionHumanTravelCar,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareBaseClimb } from "../internal/action-preparation/prepareBaseClimb";
-import { prepareBaseHangingSwing } from "../internal/action-preparation/prepareBaseHangingSwing";
+import { placeBaseHangingSwing, prepareBaseHangingSwing } from "../internal/action-preparation/prepareBaseHangingSwing";
 import { prepareBaseBodySlide } from "../internal/approach-placement/prepareBaseBodySlide";
 import { baseBrace } from "../internal/base/baseBrace";
 import { baseCrabCycles } from "../internal/base/baseCrabCycles";
@@ -35,6 +37,7 @@ import { baseLieDown } from "../internal/base/baseLieDown";
 import { baseLieOn } from "../internal/base/baseLieOn";
 import { baseLower } from "../internal/base/baseLower";
 import { baseMeasureRise } from "../internal/base/baseMeasureRise";
+import { baseMeasureScoot } from "../internal/base/baseMeasureScoot";
 import { baseNestle } from "../internal/base/baseNestle";
 import { basePrepareSeating } from "../internal/base/basePrepareSeating";
 import { basePump } from "../internal/base/basePump";
@@ -53,7 +56,7 @@ import { baseTravel } from "../internal/base/baseTravel";
 import { prepareBaseFreeCoast } from "../internal/body-kinematics/prepareBaseFreeCoast";
 import { measureBaseClimb } from "../internal/climbing/measureBaseClimb";
 import { prepareEnteredBase } from "../internal/entry-support/prepareEnteredBase";
-import { requireStandingEntry } from "../internal/entry-support/requireStandingEntry";
+import { admitStandingEntry } from "../internal/entry-support/admitStandingEntry";
 import { prepareBaseCrawlDescent } from "../internal/floor-support/crawl/prepareBaseCrawlDescent";
 import { prepareHumanCrawl } from "../internal/floor-support/crawl/prepareHumanCrawl";
 import { measureBaseKneel } from "../internal/floor-support/kneeling/measureBaseKneel";
@@ -83,9 +86,11 @@ import { fitHeight as humanSeatingFitHeight } from "../internal/locomotion/human
 import { measure as humanSeatingMeasure } from "../internal/locomotion/human-seating/measure";
 import { standEntry as readStandEntry } from "../internal/locomotion/standEntry";
 import { prepareBaseSeatedRide } from "../internal/rider-placement/riding/prepareBaseSeatedRide";
+import { point as seatedPoint } from "../internal/seated-placement/seated/point";
 import { measureBaseSwim } from "../internal/surface-swim/measureBaseSwim";
 import { prepareBaseSwim } from "../internal/surface-swim/prepareBaseSwim";
 import { measureBaseHangingSwing } from "../internal/suspension-exercise/measureBaseHangingSwing";
+import { prepareBaseHangingSwingPlan } from "../internal/suspension-exercise/prepareBaseHangingSwingPlan";
 import { prepareBaseCarEntry } from "../internal/vehicle-transfers/prepareBaseCarEntry";
 
 /**
@@ -128,6 +133,23 @@ import { prepareBaseCarEntry } from "../internal/vehicle-transfers/prepareBaseCa
  *   const seated = AutoMovieMotionHumanBase.seat(context, { phases });
  */
 export namespace AutoMovieMotionHumanBase {
+  /**
+   * Read the fitted point of the body's seat socket in world metres.
+   *
+   * The seat's front edge, depth and orientation locate the socket. The
+   * point includes the height the thighs need to clear the sitting surface.
+   *
+   * @param body The sitter's rest geometry.
+   * @param seat The sitting surface.
+   * @returns The point for the seated socket.
+   */
+  export function seatPoint(
+    body: IAutoMovieMotionHumanBody,
+    seat: IAutoMovieMotionHumanSeated.ISeat,
+  ): IAutoMovieVector3 {
+    return seatedPoint(body, seat);
+  }
+
   /**
    * Fit a seat height at the upper side of a signed bearing crossing.
    *
@@ -205,16 +227,19 @@ export namespace AutoMovieMotionHumanBase {
    * quiet standing and sway, use `stand`; to refuse an act entered on the wrong
    * base, use `stand`, `seat`, `kneel` or `lie`.
    *
-   * The base lasts the action's phases. It can require a standing entry,
-   * release an arm's non-grip bearings or leave occupied hands to custody.
+   * The base lasts the action's phases. It can release an arm's non-grip
+   * bearings. A hand that holds a prop at the entry
+   * is always left to the prop's custody, with its arm, digits and bearing:
+   * custody carries it while no part of the act drives it.
    *
    * Result: under an overlay, a part with no track and no contact, so the
    * carrier's motion beneath (the walk a gesture rides on) keeps every channel
    * the act's parts leave. Otherwise the entry's displayed pose held still:
-   * one root track and one joint track per joint of that pose, each a single
-   * key at 0 s written over the whole act, and every support the body rested
-   * on at the entry (the feet, the seat, a knee, a hand on a rail) open as a
-   * contact window over the whole act. No event, no defaults.
+   * one root track and one joint track per joint of that pose but a holding
+   * hand's, each a single key at 0 s written over the whole act, and every
+   * support the body rested on at the entry (the feet, the seat, a knee, a
+   * hand on a rail) open as a contact window over the whole act, but a
+   * holding hand's. No event, no defaults.
    *
    * Variation: none; the entry decides everything.
    *
@@ -223,16 +248,34 @@ export namespace AutoMovieMotionHumanBase {
    * one key holds its value).
    *
    * @param context The occurrence's context.
-   * @param props The act's phases and optional entry requirements and releases.
+   * @param props The act's phases and optional arm release.
    * @returns The base, as data.
-   * @throws {AutoMovieMotionHumanRefusal} If `standing` is required and the
-   *   entry has no carrier and is not standing.
    */
   export function entered(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IEntered,
   ): IAutoMovieMotionHumanPreparedPart {
     return prepareEnteredBase(context, props);
+  }
+
+  /**
+   * Keep the displayed entry as in {@link entered} when the body can stand.
+   * An airborne entry may land. A carrier already owns the base and keeps
+   * its own pose and supports.
+   *
+   * @param context The occurrence's opening pose and base.
+   * @param props The act's phases and optional arm release.
+   * @returns The held part or a base finding for an incompatible entry.
+   */
+  export function enteredStanding(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanBase.IEntered,
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+    const admitted: ReturnType<typeof admitStandingEntry> = context.carrier === undefined
+      ? admitStandingEntry(context)
+      : { success: true, value: undefined };
+    if (!admitted.success) return admitted;
+    return { ...admitted, value: prepareEnteredBase(context, props) };
   }
 
   /**
@@ -244,12 +287,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The seated entry and its support readers.
    * @param props The required duration and the caller's refusal detail.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an inadmissible support.
+   * @throws {Error} `base` for an inadmissible support.
    */
   export function requireStationarySeatAndFeet(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IStationarySeatAndFeet,
-  ): void {
+  ): ReturnType<typeof baseRequireStationarySeatAndFeet> {
     return baseRequireStationarySeatAndFeet(context, props);
   }
 
@@ -268,7 +311,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, instants, seat, back and legs.
    * @returns The seating transition part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for a nonstanding
+   * @throws {Error} `base` on `base` for a nonstanding
    *   entry or on `seat` outside 20 degrees of the seat heading. `affordance`
    *   on `back` when leaning without a backrest. `reach` on `seat` for a
    *   seat too low or too far. `parameter` for infeasible event or hold times.
@@ -276,7 +319,7 @@ export namespace AutoMovieMotionHumanBase {
   export function sitDown<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISitDown<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseSitDown<Instant>> {
     return baseSitDown<Instant>(context, props);
   }
 
@@ -297,7 +340,7 @@ export namespace AutoMovieMotionHumanBase {
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanSit.IParams,
     timing?: IAutoMovieMotionHumanBase.ISeatClock,
-  ): IAutoMovieMotionHumanBase.IPreparedSeating {
+  ): ReturnType<typeof basePrepareSeating> {
     return basePrepareSeating(context, props, timing);
   }
 
@@ -314,12 +357,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The seat and the manner.
-   * @returns The lengths.
+   * @returns The timing or a manner finding with no usable duration.
    */
   export function measureSit(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureSit,
-  ): IAutoMovieMotionHumanBase.ISitMeasure {
+  ): ReturnType<typeof humanSeatingMeasure> {
     return humanSeatingMeasure(context, props);
   }
 
@@ -335,7 +378,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, instants, push and facing.
    * @returns The standing transition part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for a nonseated
+   * @throws {Error} `base` on `base` for a nonseated
    *   entry or a high seat with a foot off the floor. `affordance` on `seat`
    *   for a moving support, or on `push` for missing armrests or `"none"`.
    *   `parameter` on `to` for a turn, or on `at` unless
@@ -344,7 +387,7 @@ export namespace AutoMovieMotionHumanBase {
   export function standUp<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IStandUp<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseStandUp<Instant>> {
     return baseStandUp<Instant>(context, props);
   }
 
@@ -362,12 +405,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The manner.
-   * @returns The lengths.
+   * @returns The timing or a manner finding with no usable duration.
    */
   export function measureRise(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureManner,
-  ): IAutoMovieMotionHumanBase.IRiseMeasure {
+  ): ReturnType<typeof baseMeasureRise> {
     return baseMeasureRise(context, props);
   }
 
@@ -393,7 +436,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, instants, knees, lead, hands, palm and knee site.
    * @returns A kneeling or standing base with its contacts and events.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for unordered landings
+   * @throws {Error} `parameter` for unordered landings
    *   or a missing approach or hold, `reach` for an infeasible site, `base`
    *   for an incompatible entry or lost support, and `affordance` for an
    *   unavailable floor face or a kneeling entry that cannot join the fitted rise.
@@ -401,7 +444,7 @@ export namespace AutoMovieMotionHumanBase {
   export function kneelDown<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IKneelDown<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseKneelDown<Instant>> {
     return prepareBaseKneelDown(context, props);
   }
 
@@ -416,12 +459,12 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's standing entry.
    * @param props The knee supports, manner, hold and optional rise.
    * @returns The prepared clock, base and composition cues.
-   * @throws {AutoMovieMotionHumanRefusal} For an inadmissible posture or hold.
+   * @throws {Error} For an inadmissible posture or hold.
    */
   export function prepareKneelTransition(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanKneel.IParams,
-  ): IAutoMovieMotionHumanBase.IPreparedKneelTransition {
+  ): ReturnType<typeof prepareKneelTransitionPart> {
     return prepareKneelTransitionPart(context, props);
   }
 
@@ -435,12 +478,12 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The knees and the manner.
    * @returns The descent seconds and the leading and trailing contact shares.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for an inadmissible manner.
+   * An inadmissible manner returns a parameter finding and no timing.
    */
   export function measureKneel(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureKneel,
-  ): IAutoMovieMotionHumanBase.IKneelMeasure {
+  ): ReturnType<typeof measureBaseKneel> {
     return measureBaseKneel(context, props);
   }
 
@@ -455,7 +498,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, instants, distance and side.
    * @returns The seated shift part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for a nonseated
+   * @throws {Error} `base` on `base` for a nonseated
    *   entry or a high seat with a foot off the floor. `affordance` on `seat`
    *   for a moving support. `reach` on `seat` outside named seat material.
    *   `parameter` on `by` beyond 0.35 thigh lengths, or on `at` unless
@@ -464,8 +507,33 @@ export namespace AutoMovieMotionHumanBase {
   export function scoot<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IScoot<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseScoot<Instant>> {
     return baseScoot<Instant>(context, props);
+  }
+
+  /**
+   * Read how long a scoot's slide takes for this body and where its seat
+   * events fall.
+   *
+   * The slide lasts `0.6 + |by|` seconds (provisional). The seat bones
+   * unweight over its first 15 % and bear fully again over its last 15 %
+   * (provisional), so `seatOff` and `seatContact` are those shares of it: time
+   * `times.seatOff` at least the first share after the act's start, since the
+   * unweighting is the scoot's own preparation.
+   *
+   * Skill and seed change nothing here.
+   *
+   * @param context The occurrence's context.
+   * @param props The distance along the seat.
+   * @returns The slide's seconds and its seat events' shares.
+   * @throws {Error} `parameter` on `by` beyond 0.35 thigh
+   *   lengths.
+   */
+  export function measureScoot(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanBase.IMeasureScoot,
+  ): ReturnType<typeof baseMeasureScoot> {
+    return baseMeasureScoot(context, props);
   }
 
   /**
@@ -483,11 +551,9 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, set instant, kind of brace and optional pads.
    * @param anticipation The force source and optional balance correction.
-   * @returns The stance with foot plants, any palm bearings and the `set` event.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on an entry other than standing
-   *   or an unsupported stance, `parameter` for an invalid set instant or
-   *   a shared pad, `affordance` for an unavailable hand or pad, and `reach`
-   *   when a displayed palm cannot bear within its pad.
+   * @returns The stance with foot plants, any palm bearings and the `set` event,
+   *   or the finding for the entry, set instant, pad or displayed palm. If the
+   *   bearing fails during fitting, the result carries the lowered stance.
    */
   export function brace<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
@@ -496,7 +562,11 @@ export namespace AutoMovieMotionHumanBase {
       IAutoMovieMotionHumanBrace.IParams,
       "target" | "balance"
     > = {},
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanPreparedPart,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanPreparedPart | null
+  > {
     return baseBrace<Instant>(context, props, anticipation);
   }
 
@@ -510,16 +580,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, goal, hand, strategy and brace.
-   * @returns The lowering and return with both feet bearing and the `deepest`
-   *   and `upright` events on the action clock.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding entry,
-   *   `parameter` for unordered times or a brace by the reaching hand, or
-   *   `reach` when the bend planner cannot place the palm at the goal.
+   * @returns The lowering and return with both feet bearing and their events,
+   *   or the entry, clock, brace or palm reach finding.
    */
   export function lower<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ILower<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLower<Instant>> {
     return baseLower<Instant>(context, props);
   }
 
@@ -530,14 +597,14 @@ export namespace AutoMovieMotionHumanBase {
    * reaches the authored depth at `times.deepest` and returns at `times.end`.
    * The `deepest` and `upright` events use action seconds.
    *
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding or
+   * @returns The dip or findings about a nonstanding or
    *   unplanted entry, `affordance` for moving supports, `parameter` for
    *   invalid instants or depth, or `reach` when the knees cannot take it.
    */
   export function dip<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IDip<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseDip> {
     return baseDip<Instant>(context, props);
   }
 
@@ -547,7 +614,10 @@ export namespace AutoMovieMotionHumanBase {
    * Each foot stays on its last target until it leaves. The command fits the
    * ankle and pelvis at each departure, swing clearance key and landing.
    * `slide` keeps a bearing window during travel. `sink` lowers the pelvis
-   * at its declared keys. With `on`, the tracks follow the prop's live frame.
+   * at its declared keys. `weight` shifts it toward one foot by a share of
+   * the way from the feet's centre to that ankle, a weight shift or sway
+   * with no step; the far leg's reach then caps the pelvis height. With
+   * `on`, the tracks follow the prop's live frame.
    * Each landing publishes `footfall1`, `footfall2`, and so on, in list order.
    * The upper body stays in the entry posture.
    *
@@ -556,17 +626,17 @@ export namespace AutoMovieMotionHumanBase {
    * fits as in ozz-animation 744eb9d (`ik_two_bone_job.h`).
    *
    * @param context The occurrence's context.
-   * @param props The phases, window, footfalls, sink, lift and support.
+   * @param props The phases, window, footfalls, sink, weight, lift and support.
    * @returns Root and leg tracks, foot contacts and the landing events.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` (axis `steps[i].target`) for a
+   * Reports `reach` (axis `steps[i].target`) for a
    *   footfall beyond the leg's reach. `base` when either entry foot is
-   *   unplanted. `parameter` for an invalid window, lift, sink key, footfall
-   *   order, or two overlapping swings.
+   *   unplanted. `parameter` for an invalid window, lift, sink or weight
+   *   key, footfall order, or two overlapping swings.
    */
   export function footwork<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IFootwork<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseFootwork<Instant>> {
     return baseFootwork<Instant>(context, props);
   }
 
@@ -589,16 +659,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, route, window and landing.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `end`) for an empty
-   *   or reversed window; `parameter` (axis `route`) for fewer
-   *   than two points: give at least two; `parameter` (axis `land`) for a
-   *   landing whose end lies off standing height: end the route at it.
+   * @returns The flight or findings about its window, route, landing height
+   *   or fitted feet.
    */
   export function fly<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IFly<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseFly> {
     return baseFly<Instant>(context, props);
   }
 
@@ -617,15 +684,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants and partner.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` (axis `partner`) for an
-   *   absent partner; `base` for an incompatible entry or lap height;
-   *   `parameter` for a named instant off the fitted clock.
+   * @returns The base plan or findings on the partner, lap height or fitted clock.
    */
   export function lap<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ILap<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLap<Instant>> {
     return baseLap<Instant>(context, props);
   }
 
@@ -636,14 +700,13 @@ export namespace AutoMovieMotionHumanBase {
    * holds the entry joint angles and closes along the receiver's outward
    * normal. From `end` the root follows the bone under the receiving region.
    *
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonlying entry,
-   *   `participant` for an unavailable partner, `parameter` for an invalid
-   *   window or gap, or `reach` when the slide requires a height change.
+   * @returns The slide and attachment, or the findings and any retained
+   *   entry support.
    */
   export function nestle<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.INestle<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseNestle<Instant>> {
     return baseNestle<Instant>(context, props);
   }
 
@@ -685,14 +748,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases and the stance's sway, side and support.
-   * @returns The base, as data.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, as above; `parameter` on
-   *   `sway` when it is negative.
+   * @returns The prepared stance or findings about the entry, support or sway.
    */
   export function stand(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IStand<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseStand> {
     return baseStand(context, props);
   }
 
@@ -704,11 +765,11 @@ export namespace AutoMovieMotionHumanBase {
    * for an action that uses a carrier.
    *
    * @param context The occurrence supplying the entry and body.
-   * @returns The standing reference posture at the first instant.
+   * @returns The opening posture or findings from the stance and its support.
    */
   export function standEntry(
     context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanPosture {
+  ): ReturnType<typeof readStandEntry> {
     return readStandEntry(context);
   }
 
@@ -719,8 +780,10 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence.
    * @internal
    */
-  export function requireStanding(context: IAutoMovieMotionHumanActionContext): void {
-    return requireStandingEntry(context);
+  export function requireStanding(
+    context: IAutoMovieMotionHumanActionContext,
+  ): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+    return admitStandingEntry(context);
   }
 
   /**
@@ -747,13 +810,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function seat(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseSeat> {
     return baseSeat(context, props);
   }
 
@@ -780,13 +842,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function kneel(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseKneel> {
     return baseKneel(context, props);
   }
 
@@ -814,13 +875,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The act's phases.
-   * @returns The base, as data.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, as above.
+   * @returns The held base or the finding for a different entry posture.
    */
   export function lie(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IProps<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLie> {
     return baseLie(context, props);
   }
 
@@ -882,15 +942,13 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, the site, the posture on it, the lean and attitude
    *   shares, the averaging and the foot sites.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` or `parameter`, as
-   *   above.
-   * @throws {Error} When the context's scope has no such entity or site.
+   * @returns The base part or the rider's support findings. A seated ride keeps
+   *   its admitted carried posture if an independent ground plant refuses.
    */
   export function ride(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IRide<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseRide> {
     return baseRide(context, props);
   }
 
@@ -949,13 +1007,13 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, the target posture and its frame, the via points
    *   and the window.
-   * @returns The base, as data, lasting the phases' duration.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, as above.
+   * @returns The base lasting the phases' duration, or the original timing or
+   *   frame finding.
    */
   export function settle(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISettle<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseSettle> {
     return baseSettle(context, props);
   }
 
@@ -1030,13 +1088,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, the stances and whether the frame is braced.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` or `reach`, as above.
+   * @returns The base plan or findings with any admitted stance prefix.
    */
   export function hang(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IHang<string>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseHang> {
     return baseHang(context, props);
   }
 
@@ -1053,14 +1110,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's entry pose and staged prop readers.
    * @param route The bar, signed travel, manner and optional hanging entry.
-   * @returns The prepared clock and base for an authored action.
-   * @throws {AutoMovieMotionHumanRefusal} For an incompatible entry, cut,
-   *   insufficient or unsupported bar span, or unreachable support.
+   * @returns The prepared clock and base, or findings with any admitted traverse.
    */
   export function prepareRopeTraverse(
     context: IAutoMovieMotionHumanActionContext,
     route: IAutoMovieMotionHumanRopeTraverseRope | IAutoMovieMotionHumanBase.IHookedTraverseContinuation,
-  ): IAutoMovieMotionHumanBase.IPreparedRopeTraverse {
+  ): ReturnType<typeof prepareBaseRopeTraverse> {
     return prepareBaseRopeTraverse(context, route);
   }
 
@@ -1106,12 +1161,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The route.
-   * @returns The route's measure.
+   * @returns The route's measure or measured prefix with the original findings.
    */
   export function route(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IRouteMeasure,
-  ): IAutoMovieMotionHumanBase.IRouted {
+  ): ReturnType<typeof baseRoute> {
     return baseRoute(context, props);
   }
 
@@ -1160,13 +1215,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The route, the phases and the window.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `base` or `parameter`, as above.
+   * @returns The prepared base or a playable route prefix with the original findings.
    */
   export function travel<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ITravel<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseTravel<Instant>> {
     return baseTravel<Instant>(context, props);
   }
 
@@ -1213,13 +1267,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, the start and the route.
-   * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` or `base`, as above.
+   * @returns The prepared floor transition or its route or entry finding.
    */
   export function lieDown<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ILieDown<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLieDown<Instant>> {
     return baseLieDown<Instant>(context, props);
   }
 
@@ -1247,19 +1300,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence, including its entry posture and supports.
    * @param props The receiving prop, posture route and named phase instants.
-   * @returns The base, ending lying or seated.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `edge` when lying down
-   *   starts away from a seat. Sit on the edge first. `affordance` on `edge` or
-   *   `surface` when the matching site is missing or the receiving face is
-   *   undefined or tilted. Name a matching seat or dimensioned level face.
-   *   `reach` on `length`, `width` or `surface` when the face is too small or
-   *   the torso misses it. Use a larger support or move nearer its centre.
-   *   `parameter` on `at` when the route has the wrong number of arrivals.
+   * @returns The base ending lying or seated, or the entry, route or material
+   *   finding and any completed stage.
    */
   export function lieOn<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ILieOn<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseLieOn<Instant>> {
     return baseLieOn<Instant>(context, props);
   }
 
@@ -1282,15 +1329,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence and the entry on two planted feet.
    * @param props The act's phases, arrival instants and turn direction.
-   * @returns The base, ending standing when the turn and rise finish.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `risen` for stages
-   *   that do not advance. Name four distinct instants in order. `base` on
-   *   `base` if either foot is unplanted. Start standing on both feet.
+   * @returns The prepared roll through standing, or its phase or entry finding.
    */
   export function roll<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IRoll<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseRoll<Instant>> {
     return baseRoll<Instant>(context, props);
   }
 
@@ -1306,15 +1350,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence and its lying entry posture.
    * @param props The rolling side, counted or placed destination and manner.
-   * @returns The phases, lying base and roll part for `Authoring.prepare`.
-   * @throws {AutoMovieMotionHumanRefusal} `base` if the body starts off the
-   *   lying base, `parameter` for an invalid count or destination variant,
-   *   or `reach` if the point lies too near on the chosen side.
+   * @returns The phases, lying base and roll part, or the entry, destination
+   *   or roll fitting finding with the admitted hold when it was prepared.
    */
   export function prepareLogRoll(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanLogRoll,
-  ): IAutoMovieMotionHumanLogRoll.IPrepared {
+  ): ReturnType<typeof prepareBaseLogRoll> {
     return prepareBaseLogRoll(context, props);
   }
 
@@ -1344,7 +1386,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence with its entry posture and prepared body.
    * @param props The crawl kind, cycle count, manner and optional balance.
    * @returns The crawl, lasting its own clock, with the base it ends on.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for an entry outside
+   * @throws {Error} `base` on `base` for an entry outside
    *   standing, kneeling and crouched. Start on one of those bases. `parameter`
    *   on `count` if it rounds below one. Give at least one cycle. The inchworm
    *   also refuses a stance the body cannot bear on. Use a body that can fit
@@ -1353,7 +1395,7 @@ export namespace AutoMovieMotionHumanBase {
   export function crawl(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCrawl.IParams,
-  ): IAutoMovieMotionHumanPreparedPart & { end: number } {
+  ): ReturnType<typeof prepareHumanCrawl> {
     return prepareHumanCrawl(context, props);
   }
 
@@ -1395,16 +1437,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence with its body and entry posture.
    * @param props The travel, posture choices and act's named instants.
-   * @returns The composed base from entry through arrival.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `height` outside the
-   *   body's limits. Use the reported range. `parameter` on `backbend` when the
-   *   spine cannot reach the arch. Leave the backbend off. `parameter` on
-   *   `arrived` for overlapping stages. Order the instants.
+   * @returns The composed base through arrival or the height, reach or clock finding.
    */
   export function crabWalk<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ICrabWalk<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof baseCrabWalk<Instant>> {
     return baseCrabWalk<Instant>(context, props);
   }
 
@@ -1417,14 +1455,13 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence with its body and entry posture.
    * @param props The entry-local displacement and posture options.
    * @param timing The settle and stride durations.
-   * @returns The phases and base through arrival.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link crabWalk} refuses.
+   * @returns The phases and base through arrival, or the route finding.
    */
   export function prepareCrabWalk(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanCrabWalk.IParams,
     timing: IAutoMovieMotionHumanBase.ICrabWalkTiming,
-  ): IAutoMovieMotionHumanBase.IPreparedCrabWalk {
+  ): ReturnType<typeof prepareTimedCrabWalk> {
     return prepareTimedCrabWalk(context, props, timing);
   }
 
@@ -1433,22 +1470,22 @@ export namespace AutoMovieMotionHumanBase {
    *
    * The back-facing half of a lying turn is supine. A lying posture at or
    * beyond a quarter turn from the back uses the prone route. Low entries
-   * join it after the hands and knees stance.
+   * join it after the hands and knees stance. The seated route starts with a
+   * seat bearing on the floor and brings both feet into support.
    *
    * @param context The occurrence's displayed entry.
    * @returns The route's starting posture.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link getUp} refuses its entry.
+   * @throws {Error} As {@link getUp} refuses its entry.
    */
   export function floorRiseEntry(
     context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanBase.RiseEntry {
+  ): ReturnType<typeof readFloorRiseEntry> {
     return readFloorRiseEntry(context);
   }
 
   /**
-   * A transition from the floor to standing: the body rises from lying,
-   * kneeling or crouched through stances at the act's instants and stands at
-   * the act's end.
+   * A transition from the floor to standing. The body rises through stances
+   * at the act's instants from lying, kneeling, crouched or floor-seated.
    *
    * Use it as the base of an act that gets up off the floor. Name the stances
    * the way adults rise (VanSant 1988, Phys Ther 68:185): symmetrically from
@@ -1477,9 +1514,9 @@ export namespace AutoMovieMotionHumanBase {
    * The contact windows are the stances' supports. The plan's `base` is
    * standing. No event, no defaults.
    *
-   * Refusals: `base` (axis `base`) when the body enters standing, seated,
-   * hanging or leaning; `parameter` (axis `route`) for a route that does not
-   * end `stood`; and what the support planner refuses.
+   * Refusals: `base` (axis `base`) when the entry is outside the supported floor
+   * stances, including a seat on a prop; `parameter` (axis `route`) for a route
+   * that does not end `stood`; and what the support planner refuses.
    *
    * Variation: none of its own; the phases time the stances.
    *
@@ -1490,13 +1527,13 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, the start, the route and the leading foot.
    * @returns The base plan.
-   * @throws {AutoMovieMotionHumanRefusal} `base` or `parameter`, as above.
+   * @throws {Error} `base` or `parameter`, as above.
    */
   export function getUp<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IGetUp<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return baseGetUp<Instant>(context, props);
+  ): ReturnType<typeof baseGetUp<Instant>> {
+    return baseGetUp(context, props);
   }
 
   /**
@@ -1521,7 +1558,7 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The standing occurrence beside the door.
    * @param props The seat and the door's opening.
    * @returns The entry's clock and its base part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `aperture` for an opening
+   * @throws {Error} `reach` on `aperture` for an opening
    *   narrower than the chest, or so low that the crown stays above its top
    *   with the bowing joints flexed to the end of their range; each reports
    *   the size it needs.
@@ -1529,7 +1566,7 @@ export namespace AutoMovieMotionHumanBase {
   export function carEntry(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanTravelCar.IParams,
-  ): IAutoMovieMotionHumanBase.IPreparedCarEntry {
+  ): ReturnType<typeof prepareBaseCarEntry> {
     return prepareBaseCarEntry(context, props);
   }
 
@@ -1555,17 +1592,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The seated occurrence on the support.
    * @param props The support, the seconds and the seat, feet and hands.
-   * @returns The ride's clock and its base part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `duration` at zero or
-   *   below, or below the 0.6 s acquisition with `placeFeet`; `base` on
-   *   `base` for an entry that is not seated (sit on the support first);
-   *   `affordance` on `rising` when a foot rests on no stirrup, or on `seat`
-   *   when the support declares no such point.
+   * @returns The ride's clock and base part, or the duration, entry or support
+   *   findings with any completed ride preparation.
    */
   export function seatedRide(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanRide.IParams,
-  ): IAutoMovieMotionHumanBase.IPreparedSeatedRide {
+  ): ReturnType<typeof prepareBaseSeatedRide> {
     return prepareBaseSeatedRide(context, props);
   }
 
@@ -1584,7 +1617,7 @@ export namespace AutoMovieMotionHumanBase {
   export function support(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISupportStances,
-  ): IAutoMovieMotionHumanPreparedPart & { end: number };
+  ): ReturnType<typeof baseSupport>;
 
   /**
    * Bear the body on any of its parts, each over its own window, through keyed
@@ -1599,7 +1632,12 @@ export namespace AutoMovieMotionHumanBase {
    * A fixed brace with no posture keys holds its fitted pose for the full window.
    * Between two contacts on the same part, a swing key moves the point up by
    * `lift` over the higher endpoint. Fitted keys are interpolated in joint space.
-   * A changing target or posture can drift between keys, so author suitable keys
+   * A fixed sole or palm stays on its material point while the body moves.
+   * A pivot foot turns about a fixed heel or ball. A self-contact keeps the
+   * palm or foot point in the named bone's frame as that part moves. A
+   * relative pose goal uses the same fit and playback without bearing contact.
+   * An included angle on a posture key is fitted on that key with its contacts.
+   * Other changing targets can drift between keys, so author suitable keys
    * where precise placement matters. Static balance checks the projection of the
    * centre of mass against the bearing contacts at each fitted key. Explicit
    * friction coefficients are admitted for stationary horizontal supports.
@@ -1620,8 +1658,7 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, contacts, postures and balance.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `contacts` when an
+   * @returns The prepared part or the authored findings. `parameter` on `contacts` when an
    *   interval has no support, on `contacts[i].end` for a reversed or empty window,
    *   or on `keys[i].time` for a repeated or out-of-order key. `reach` on
    *   `contacts[i].target` when the contacts cannot be fit together. `base` on
@@ -1631,11 +1668,11 @@ export namespace AutoMovieMotionHumanBase {
   export function support<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISupport<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart;
+  ): ReturnType<typeof baseSupport<Instant>>;
   export function support<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISupport<Instant> | IAutoMovieMotionHumanBase.ISupportStances,
-  ): IAutoMovieMotionHumanPreparedPart | (IAutoMovieMotionHumanPreparedPart & { end: number }) {
+  ): ReturnType<typeof baseSupport<Instant>> {
     return baseSupport<Instant>(context, props);
   }
 
@@ -1657,16 +1694,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, the instants and the posture reached.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` when not entered
-   *   standing: stand first; `parameter` on `palms` when the instants do not
-   *   increase: order them; `affordance` for a prone descent or a support other
-   *   than level ground.
+   * @returns The prepared part or the finding for the entry, clock or floor support.
    */
   export function crawlDown<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ICrawlDown<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseCrawlDescent<Instant>> {
     return prepareBaseCrawlDescent(context, props);
   }
 
@@ -1682,15 +1715,12 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, axis, turns, window, shape and ground.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` for invalid turns or
-   *   times, `base` for a nonlying entry, `reach` for an absent pivot, or
-   *   `affordance` for another axis, a different shape or an inclined plane.
+   * @returns The prepared part or the findings for the entry, axis, shape or clock.
    */
   export function tumble<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ITumble<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseTumble> {
     return prepareBaseTumble(context, props);
   }
 
@@ -1708,8 +1738,10 @@ export namespace AutoMovieMotionHumanBase {
    * Cases: a feet-first base slide (`seat`); a head-first slide (`front`); a
    * slide tackle (a hip).
    *
-   * The displayed entry already bears on the selected part on level ground.
-   * The bearing remains on that part through the slide and subsequent rest.
+   * The displayed entry bears on the selected part on level ground. With an
+   * `approach`, the prepared body first meets that part at `start`, and the
+   * slide carries the incoming horizontal velocity. The bearing remains
+   * through the slide and subsequent rest.
    * The events are `slide` and `stopped`. The seated or lying base is retained.
    * It reports no defaults. Skill and seed change nothing.
    *
@@ -1719,14 +1751,16 @@ export namespace AutoMovieMotionHumanBase {
    * @param context The occurrence's context.
    * @param props The phases, part, window, velocity and friction.
    * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` when the entry lacks the
+   * @throws {Error} `base` when the entry lacks the
    *   requested ground bearing; `parameter` for nonpositive friction,
    *   out-of-plane velocity, or a window shorter than the friction stop.
+   *   A prepared approach must reach the declared part without passing through
+   *   the ground earlier.
    */
   export function slide<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISlide<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseBodySlide<Instant>> {
     return prepareBaseBodySlide(context, props);
   }
 
@@ -1739,15 +1773,15 @@ export namespace AutoMovieMotionHumanBase {
    * starts, and its foot releases during the return. Turns lean inward by
    * the motorcycle balance law applied to the lateral acceleration.
    *
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonstanding or
+   * @throws {Error} `base` for a nonstanding or
    *   unplanted entry, `affordance` for a missing runner site, `reach` for
    *   an infeasible crouch, or `parameter` for an invalid path or clock.
    */
   export function glide<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IGlide<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return baseGlide<Instant>(context, props);
+  ): ReturnType<typeof baseGlide<Instant>> {
+    return baseGlide(context, props);
   }
 
   /**
@@ -1773,17 +1807,13 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, the push, the catch and the spin.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a supported entry or a
-   *   preceding independent track. `affordance` for a push, a spinning or
-   *   immersed catch, or a catch without an admissible stationary handhold.
-   *   `reach` when the palm misses the site. `parameter` for an empty clock,
-   *   unordered catch instants or a non-tangential approach.
+   * @returns The prepared part or the entry, clock or catch finding, with any
+   *   free drift that was prepared before the catch.
    */
   export function coast<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ICoast<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseFreeCoast<Instant>> {
     return prepareBaseFreeCoast(context, props);
   }
 
@@ -1794,27 +1824,28 @@ export namespace AutoMovieMotionHumanBase {
    * They reverse on the backward half. Establish any named chain grips before
    * the pump. The seat continues to carry the rider after pumping.
    *
-   * @throws {AutoMovieMotionHumanRefusal} `base` for a nonseated entry,
+   * @returns The pump or findings about a nonseated entry,
    *   `participant` for a missing swing cycle, `reach` for an absent entry
    *   grip, or `parameter` for an invalid lean or window.
    */
   export function pump<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IPump<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof basePump> {
     return basePump<Instant>(context, props);
   }
 
   /**
    * Swing a fixed body shape about stationary horizontal grips.
    *
-   * Read the period from `measureSwing` before timing the phases. For a swing on a
+   * Use `prepareSwing` when the period determines the phases. For a swing on a
    * rope that lands on a spot use `AutoMovieMotionHumanFlight.swing`; for hanging
    * still use `hang`; for hand-over-hand travel use `climb`.
    *
-   * The displayed entry sits at the requested turning angle. The rigid
-   * pendulum swings at its measured period. With `release` the hands let go
-   * at the final phase boundary.
+   * The displayed entry sits at the requested turning angle, or `draw` takes
+   * it there along a controlled minimum-jerk arc before `start`. The rigid
+   * pendulum then swings at its measured period. With `release` the hands
+   * let go at the final phase boundary.
    *
    * Result: every channel over `[from, to]`; a grip window per hand; events
    * `bottom1`, `bottom2` and on, and `release`. It ends `hanging`, or `airborne`
@@ -1825,16 +1856,51 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, grips, amplitude, window, release and shapes.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` for an unsupported entry,
-   *   `parameter` for invalid amplitude or times, `reach` for an absent
-   *   hinge, or `affordance` for changing shape or a giant.
+   * @returns The prepared swing or the grip, amplitude, shape or clock findings.
    */
   export function swing<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISwing<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseHangingSwing> {
     return prepareBaseHangingSwing(context, props);
+  }
+
+  /** A hanging pendulum bound to the body and its stationary grips. */
+  export interface IPreparedSwing {
+    /** Seconds for one complete swing, there and back. */
+    period: number;
+
+    /** Place the prepared swing on a clock with the selected draw and release. */
+    place<Instant extends string>(
+      window: IAutoMovieMotionHumanBase.ISwingWindow<Instant>,
+    ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null>;
+  }
+
+  /**
+   * Bind a hanging pendulum before its measured period is used to time phases.
+   *
+   * Its grip axis and the displayed body's mass distribution fix the period.
+   * `place` keeps those measurements and admits the grips through the ending
+   * second, then builds the chosen draw and passive swing on the caller's clock.
+   *
+   * @param context The athlete's displayed entry on the bar.
+   * @param props The stationary holds and amplitude in degrees.
+   * @returns The measured period and checked placement stage, or the grip finding.
+   */
+  export function prepareSwing(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanBase.IMeasureSwing,
+  ): IAutoMovieResult<IPreparedSwing, IAutoMovieMotionError, null> {
+    const swing: ReturnType<typeof prepareBaseHangingSwingPlan> = prepareBaseHangingSwingPlan(context, props, 0);
+    if (!swing.success) return swing;
+    const planned: typeof swing.value = swing.value;
+    return {
+      ...swing,
+      value: {
+        period: planned.profile.period,
+        place: (window) => placeBaseHangingSwing(context, window, () => ({ success: true, value: planned })),
+      },
+    };
   }
 
   /**
@@ -1855,7 +1921,7 @@ export namespace AutoMovieMotionHumanBase {
   export function measureSwing(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IMeasureSwing,
-  ): IAutoMovieMotionHumanBase.ISwingMeasure {
+  ): ReturnType<typeof measureBaseHangingSwing> {
     return measureBaseHangingSwing(context, props);
   }
 
@@ -1878,14 +1944,14 @@ export namespace AutoMovieMotionHumanBase {
    * carried at the bar's film second, including a hold before or after the
    * authored changes of station.
    *
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` for an unsupported
+   * @throws {Error} `affordance` for an unsupported
    *   course, `reach` for an unreachable hold, or `parameter` for an invalid
    *   window or one shorter than the fitted course.
    */
   export function climb<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.IClimb<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseClimb<Instant>> {
     return prepareBaseClimb(context, props);
   }
 
@@ -1910,12 +1976,12 @@ export namespace AutoMovieMotionHumanBase {
    * film second. Opaque prop callbacks cannot certify this kind of travel.
    *
    * @param props The anchor's frame at film second zero and its world velocity.
-   * @returns A pure reader of the prop's frame at a film second.
-   * @throws {AutoMovieMotionHumanRefusal} For a nonfinite frame or a non-horizontal velocity.
+   * @returns A pure reader of the prop's frame at a film second, or the frame
+   *   or velocity finding.
    */
   export function ropeTranslation(
     props: IAutoMovieMotionHumanBase.IRopeTranslation,
-  ): NonNullable<IAutoMovieMotionHumanProp["motion"]> {
+  ): ReturnType<typeof prepareBaseRopeTranslation> {
     return prepareBaseRopeTranslation(props);
   }
 
@@ -1947,8 +2013,8 @@ export namespace AutoMovieMotionHumanBase {
    *
    * @param context The occurrence's context.
    * @param props The phases, stroke, path, cycles, water and window.
-   * @returns The prepared part.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `water` when no water lies
+   * @returns The prepared part or findings with any admitted swimming prefix.
+   *   `base` on `water` means no water lies
    *   under the body: give its height; `parameter` on `to` shorter than the swim,
    *   with the earliest second: end it later; `parameter` on butterfly's
    *   effective `tempo` outside [1, 1].
@@ -1958,7 +2024,7 @@ export namespace AutoMovieMotionHumanBase {
   export function swim<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBase.ISwim<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareBaseSwim<Instant>> {
     return prepareBaseSwim(context, props);
   }
 

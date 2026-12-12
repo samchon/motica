@@ -7,6 +7,8 @@ import type {
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { TrajectoryLimbSwivelsReader } from "./TrajectoryLimbSwivelsReader";
 import { humanArmTrajectoryGrid } from "../arm-trajectory/humanArmTrajectoryGrid";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import { trajectoryLimbSwivelsSwivels } from "./trajectoryLimbSwivelsSwivels";
@@ -30,7 +32,7 @@ describe("trajectoryLimbSwivelsSwivels", async () => {
     const postures = times.map(postureAt);
 
     let postureReads: number = 0;
-    const reader = trajectoryLimbSwivelsSwivels({
+    const reader: TrajectoryLimbSwivelsReader = requireMotionValue(trajectoryLimbSwivelsSwivels({
       body,
       posture: (t: number): IAutoMovieMotionHumanPosture => {
         ++postureReads;
@@ -39,7 +41,7 @@ describe("trajectoryLimbSwivelsSwivels", async () => {
       limbs: ["leftLeg", "rightLeg"],
       span: { start: 0, end: 0.25 },
       grid: { times, postures },
-    });
+    }));
 
     // All grid knots matched prepared samples, and sampling performs zero preparation reads.
     assert.equal(postureReads, 0);

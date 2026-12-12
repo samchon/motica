@@ -8,7 +8,9 @@ import type {
   IAutoMovieInspectionPick,
   IAutoMovieInspectionTrail,
   IAutoMovieMark,
+  IAutoMovieMotionError,
   IAutoMoviePlaybackEvent,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import {
   AutoMovieRenderFilm,
@@ -1109,7 +1111,8 @@ describe("scene mount placed diagnostics", () => {
  * Scenarios:
  *
  * 1. Two named unit boxes touch at frame zero, penetrate at frames one and two,
- *    and separate at frame three. Only penetration yields a diagnostic cube.
+ *    and separate at frame three. Exact contact is clear, as separation is:
+ *    only penetration yields a pair row and a diagnostic cube.
  * 2. Seeking backward with cubes hidden still reports the collision. Showing
  *    them and seeking backward again puts the cube back at each measured point.
  * 3. The same frame schedule for a plain subject and a film subject gives the
@@ -1125,8 +1128,7 @@ describe("scene mount film collision", () => {
   const FPS: number = 8;
   const CENTRES: readonly number[] = [1, 0.875, 0.75, 1.25];
 
-  // Skipped until #4994 fixes the motion it measures.
-  test.skip("draws the film observer's collision witness at the measured time, after backward seeks too", async (): Promise<void> => {
+  test("draws the film observer's collision witness at the measured time, after backward seeks too", async (): Promise<void> => {
     const baseline: ICollisionRecording = await record(false);
     const film: ICollisionRecording = await record(true);
     const frames: number[] = [0, 1, 2, 3, 2, 2, 1];
@@ -1164,11 +1166,17 @@ describe("scene mount film collision", () => {
       assert.deepEqual(collisions.map((finding) => finding.key), gap < 0 ? [pair] : [], `frame ${frame} collision keys`);
       assert.ok(
         packet.coverage.some(
-          (row) => row.check === "collision" && row.key === (gap <= 0 ? pair : JSON.stringify([FILM, "layer"])) && row.success,
+          (row) => row.check === "collision" && row.key === (gap < 0 ? pair : JSON.stringify([FILM, "layer"])) && row.success,
         ),
         `frame ${frame} completes the static collision check: ${JSON.stringify(
           packet.coverage.filter((row) => row.check === "collision"),
         )}`,
+      );
+      // Exact contact is clear (resolveCollisionHit): only penetration checks the pair.
+      assert.equal(
+        packet.coverage.some((row) => row.check === "collision" && row.key === pair),
+        gap < 0,
+        `frame ${frame} checks the pair only while it penetrates`,
       );
       if (gap >= 0) continue;
 
@@ -1299,6 +1307,109 @@ describe("scene mount film collision", () => {
     }
   }
 });
+
+/**
+ * @evidence contracts/development/common.md#meaningful-documentation The mounted film places its retained movement while reporting a located route failure.
+ * @evidence contracts/development/testing.md#behavioral-verification Uses the registered film subject and normal Inspector mount, then observes the actual rendered pose, the marker mesh and the independent preparation and audit readers.
+ * @evidence contracts/development/testing.md#independent-expectations A quarter second gives half the fixture's permitted half-metre displacement. The obstacle point sets the marker centre and the five-centimetre side bounds the fill.
+ */
+test("plays the retained motion and paints its located error on the same Inspector picture", async (): Promise<void> => {
+  const scene: THREE.Scene = new THREE.Scene();
+  const actor: THREE.Group = new THREE.Group();
+  actor.name = "actor";
+  scene.add(actor);
+  const camera: THREE.PerspectiveCamera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 20);
+  camera.position.z = 5;
+  const error: IAutoMovieMotionError = {
+    domain: "motion", kind: "reach", severity: "error",
+    path: "actor.walk", performer: "actor", act: "walk", instance: 1,
+    axis: "route", value: 2, expected: "A route reaching the goal",
+    reason: "The aisle ends at a wall", fix: "Select a reachable goal",
+    feasible: null, location: { subject: "actor", filmTime: 0.25, point: { x: 2, y: 1, z: 0 } },
+  };
+  const attempted: IAutoMovieResult.IFailure<(seconds: number) => number, IAutoMovieMotionError> = {
+    success: false, value: (seconds: number): number => Math.min(0.5, seconds), errors: [error],
+  };
+  let sourceReads: number = 0;
+  let preparationReads: number = 0;
+  const production: IAutoMovieRenderFilmProduction<typeof attempted> = {
+    scene, camera,
+    humanPerformance: (): typeof attempted => {
+      ++sourceReads;
+      return attempted;
+    },
+    seek: (seconds: number): void => { actor.position.x = attempted.value(seconds); },
+    dispose: (): void => {},
+  };
+  const subjects: ReturnType<typeof AutoMovieRenderFilm.subjects> = AutoMovieRenderFilm.subjects(
+    { partial: { durationSeconds: 1, fps: 8, width: 640, height: 360, create: async () => production } },
+    (): never => assert.fail("Inspector must only read preparation findings"),
+    (source: typeof attempted): readonly IAutoMovieMotionError[] => {
+      ++preparationReads;
+      return source.errors;
+    },
+  );
+  const clock = new InspectorMountRecording.Host();
+  const playhead = new AutoMovieViewerInspectorPlayhead();
+  const pictures: IMotionRefusalPicture[] = [];
+  const findings: IAutoMovieInspectionDiagnostics.IFinding[] = [];
+  const report = Object.assign(new InspectorMountRecording.Report(), {
+    diagnostics: (packet: IAutoMovieInspectionDiagnostics): void => {
+      findings.push(...packet.findings.filter(({ check }): boolean => check === "motion-refusal"));
+    },
+  });
+  const instance: IAutoMovieRenderDrawScene = await subjects(null).partial!.create();
+  const mounted: IAutoMovieViewerInspectorScene = mountInspectorScene({
+    name: "partial", subject: { create: async () => instance },
+    request: readInspectorAddress("at=0"), playhead, report,
+    host: {
+      size: () => clock.size(),
+      requestFrame: (callback) => clock.requestFrame(callback),
+      cancelFrame: (handle) => clock.cancelFrame(handle),
+      createRenderer: () => ({
+        compositor: null,
+        renderer: {
+          ...filmResponseRendererFields(),
+          localClippingEnabled: false,
+          setPixelRatio: (): void => {}, setSize: (): void => {}, dispose: (): void => {},
+          render: (root: THREE.Object3D): void => {
+            const fills: THREE.Box3[] = [];
+            root.traverse((object: THREE.Object3D): void => {
+              if (object instanceof THREE.InstancedMesh && object.material instanceof THREE.MeshBasicMaterial) {
+                assert.equal(object.material.color.getHex(), 0xff0000);
+                assert.ok(object.material.transparent && object.material.opacity > 0 && object.material.opacity < 1);
+                assert.equal(object.material.depthWrite, false);
+                fills.push(new THREE.Box3().setFromObject(object));
+              }
+            });
+            pictures.push({ displacement: actor.position.x, fills });
+          },
+        },
+      }),
+    },
+  });
+  try {
+    await clock.run(0);
+    await clock.run(16);
+    playhead.seek(0.25);
+    await clock.run(32);
+    playhead.seek(0.75);
+    await clock.run(48);
+    assert.deepEqual(pictures.map(({ displacement, fills }) => [displacement, fills.length]), [[0, 0], [0.25, 1], [0.5, 0]]);
+    assert.deepEqual(findings.map(({ category, witness }) => [category, witness.point]), [["error", error.location?.point]]);
+    const box: THREE.Box3 = pictures[1]!.fills[0]!;
+    assert.ok(vclose(box.getCenter(new THREE.Vector3()), { x: 2, y: 1, z: 0 }, 1e-6));
+    assert.ok(vclose(box.getSize(new THREE.Vector3()), { x: 0.05, y: 0.05, z: 0.05 }, 1e-6));
+    assert.deepEqual([sourceReads, preparationReads, report.errors, scene.children], [1, 1, [], [actor]]);
+  } finally {
+    mounted.dispose();
+  }
+});
+
+interface IMotionRefusalPicture {
+  displacement: number;
+  fills: THREE.Box3[];
+}
 
 interface ICollisionRecording {
   placements: number;

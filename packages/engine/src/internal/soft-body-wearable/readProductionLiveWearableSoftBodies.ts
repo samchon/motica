@@ -9,7 +9,7 @@ export function readProductionLiveWearableSoftBodies(
   for (const [index, entry] of selected.entries())
     if (selected.slice(0, index).includes(entry))
       throw new Error(
-        `simulation.liveWearableSoftBodies repeats domain id "${entry}".`,
+        `the live wearable soft-body selection repeats domain id "${entry}".`,
       );
   return [...selected];
 }

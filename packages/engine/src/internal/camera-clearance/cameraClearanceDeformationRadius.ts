@@ -1,6 +1,8 @@
 import {
   IAutoMovieModel,
   type IAutoMovieCameraClearanceDeformationRadius,
+  type IAutoMovieConstraintError,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 
 import { overflowsBinary64 } from "../binary64/overflowsBinary64";
@@ -24,22 +26,29 @@ import { originRadius } from "./originRadius";
  * model with no skeleton answers the farthest rest corner alone.
  *
  * The caller must have validated the model with `validateModel`, which
- * guarantees closed parent links and skin joint names that exist. Throws an
- * `Error` naming the rig or model when an otherwise finite chain or radius
- * overflows to infinity.
+ * guarantees closed parent links and skin joint names that exist. A chain or
+ * radius that exceeds binary64 produces a finding on the affected model field.
  */
 export function cameraClearanceDeformationRadius(
   model: IAutoMovieModel,
   extent: IAutoMovieCameraClearanceDeformationRadius.IExtent,
-): number {
-  const doubled: number = 2 * maximumRigReach(model);
-  const radius: number = originRadius(extent) + doubled;
+): IAutoMovieResult<number, IAutoMovieConstraintError, null> {
+  const reach: ReturnType<typeof maximumRigReach> = maximumRigReach(model);
+  if (!reach.success) return reach;
+  const doubled: number = 2 * reach.value;
+  const restRadius: number = originRadius(extent);
+  const radius: number = restRadius + doubled;
   if (
     overflowsBinary64(doubled) ||
     overflowsBinary64(radius)
   )
-    throw new Error(
-      `camera clearance deformation radius for model "${model.id}" overflows`,
-    );
-  return radius;
+    return { success: false, value: null, errors: [{
+      domain: "constraint", kind: "range", severity: "error",
+      path: overflowsBinary64(restRadius) ? "$input.parts" : "$input.skeleton",
+      value: { restRadius, reach: reach.value, radius },
+      expected: "A representable deformation radius in metres",
+      reason: `camera clearance deformation radius for model "${model.id}" overflows`,
+      fix: "Reduce the model's rest extent or the length of its rig chains.",
+    }] };
+  return { success: true, value: radius };
 }

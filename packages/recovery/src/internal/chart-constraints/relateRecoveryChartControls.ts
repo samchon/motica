@@ -1,22 +1,38 @@
-import type { IAutoMovieRecoveryChartControlRelations } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartControlRelations,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Flattens acyclic affine relations over original control IDs.
  *
  * Fixed coordinates and constants use millimetres. Signed terms combine by ID
- * and exact zeros vanish. Cycles, conflicts, budget exhaustion or overflow
- * throw.
+ * and exact zeros vanish. A refusal identifies the original control or policy.
  */
 export function relateRecoveryChartControls(
   input: IAutoMovieRecoveryChartControlRelations.IInput,
-): IAutoMovieRecoveryChartControlRelations.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartControlRelations.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "An acyclic and representable affine coefficient registry within its declared work bounds.",
+      reason,
+      "Correct the named control ownership or supply a sufficient representable affine budget.",
+    );
+  }
   if (
     input.controls < 0 ||
     input.controls > 0xffffffff ||
     input.maxTerms < 1 ||
     input.maxDepth < 0
   )
-    throw new Error(
+    return refuse(
+      "$input",
+      { controls: input.controls, maxTerms: input.maxTerms, maxDepth: input.maxDepth },
       "A representable control count and sparse/depth budgets are required",
     );
   const fixed: Map<number, readonly [number, number, number]> = new Map();
@@ -24,25 +40,31 @@ export function relateRecoveryChartControls(
     number,
     readonly IRecoveryChartControlRelationsEntryItem[]
   > = new Map();
-  for (const entry of input.fixed) {
+  for (const [index, entry] of input.fixed.entries()) {
     if (entry.id < 0 || entry.id >= input.controls || fixed.has(entry.id))
-      throw new Error("Fixed controls require unique valid IDs");
+      return refuse(`$input.fixed[${index}].id`, entry.id, "Fixed controls require unique valid IDs");
     fixed.set(entry.id, entry.pointMm);
   }
-  for (const entry of input.relations) {
+  for (const [index, entry] of input.relations.entries()) {
     if (
       entry.id < 0 ||
       entry.id >= input.controls ||
       fixed.has(entry.id) ||
       relations.has(entry.id)
     )
-      throw new Error(
+      return refuse(
+        `$input.relations[${index}].id`,
+        entry.id,
         "A control may have one fixed owner or one valid affine relation",
       );
-    for (const term of entry.terms)
+    for (const [at, term] of entry.terms.entries())
       if (term.id < 0 || term.id >= input.controls)
-        throw new Error("Affine terms require valid original control IDs");
+        return refuse(`$input.relations[${index}].terms[${at}].id`, term.id, "Affine terms require valid original control IDs");
     relations.set(entry.id, entry.terms);
+  }
+  function relationPath(id: number): string {
+    const index: number = input.relations.findIndex((entry) => entry.id === id);
+    return `$input.relations[${index}]`;
   }
   const independent: number[] = [],
     flattened: Map<number, number>[] = new Array(input.controls);
@@ -58,7 +80,7 @@ export function relateRecoveryChartControls(
   for (const id of relations.keys()) {
     if (states[id] === 2) continue;
     if (input.maxDepth === 0)
-      throw new Error("An affine relation exceeds maxDepth");
+      return refuse("$input.maxDepth", { control: id, limit: input.maxDepth }, "An affine relation exceeds maxDepth");
     const stack: IRecoveryChartControlRelationsStackItem[] = [{ id, next: 0 }];
     states[id] = 1;
     while (stack.length) {
@@ -66,14 +88,17 @@ export function relateRecoveryChartControls(
       const terms: readonly IRecoveryChartControlRelationsTerm[] =
         relations.get(frame.id)!;
       if (frame.next < terms.length) {
-        const target: number = terms[frame.next++]!.id;
+        const at: number = frame.next++;
+        const target: number = terms[at]!.id;
         if (states[target] === 1)
-          throw new Error(
+          return refuse(
+            `${relationPath(frame.id)}.terms[${at}].id`,
+            target,
             "Affine control relations contain a dependency cycle",
           );
         if (states[target] === 0) {
           if (stack.length >= input.maxDepth)
-            throw new Error("Affine dependency traversal exceeds maxDepth");
+            return refuse("$input.maxDepth", { control: target, limit: input.maxDepth }, "Affine dependency traversal exceeds maxDepth");
           states[target] = 1;
           stack.push({ id: target, next: 0 });
         }
@@ -84,7 +109,7 @@ export function relateRecoveryChartControls(
       for (const term of terms) {
         depth = Math.max(depth, depths[term.id]! + 1);
         if (depth > input.maxDepth)
-          throw new Error("An affine expression exceeds maxDepth");
+          return refuse("$input.maxDepth", { control: frame.id, depth, limit: input.maxDepth }, "An affine expression exceeds maxDepth");
         for (const [source, weight] of flattened[term.id]!) {
           const product: number = term.weight * weight,
             combined: number = (result.get(source) ?? 0) + product;
@@ -94,11 +119,11 @@ export function relateRecoveryChartControls(
               (value: number): boolean => Math.abs(value) === Infinity,
             )
           )
-            throw new Error("Affine coefficient composition overflowed");
+            return refuse(relationPath(frame.id), { source, product, combined }, "Affine coefficient composition overflowed");
           if (combined === 0) result.delete(source);
           else result.set(source, combined);
           if (result.size > input.maxTerms)
-            throw new Error("Affine provenance composition exceeds maxTerms");
+            return refuse("$input.maxTerms", { control: frame.id, terms: result.size, limit: input.maxTerms }, "Affine provenance composition exceeds maxTerms");
         }
       }
       flattened[frame.id] = result;
@@ -126,7 +151,7 @@ export function relateRecoveryChartControls(
       weightSum += weight;
       // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
       if (Math.abs(weightSum) === Infinity)
-        throw new Error("An affine source-weight sum overflowed");
+        return refuse(relationPath(id), { source, weightSum }, "An affine source-weight sum overflowed");
       const point: readonly [number, number, number] | undefined =
         fixed.get(source);
       if (point)
@@ -139,13 +164,13 @@ export function relateRecoveryChartControls(
               (value: number): boolean => Math.abs(value) === Infinity,
             )
           )
-            throw new Error("A folded affine position overflowed");
+            return refuse(relationPath(id), { source, axis, product, sum }, "A folded affine position overflowed");
           constant[axis] = sum;
         }
       else terms.push({ id: source, weight });
     }
     if (terms.length > input.maxTerms)
-      throw new Error("An independent affine expression exceeds maxTerms");
+      return refuse("$input.maxTerms", { control: id, terms: terms.length, limit: input.maxTerms }, "An independent affine expression exceeds maxTerms");
     maximumWeightSumError = Math.max(
       maximumWeightSumError,
       Math.abs(weightSum - 1),
@@ -154,12 +179,15 @@ export function relateRecoveryChartControls(
     expressions.push({ constant, terms });
   }
   return {
-    independent,
-    expressions,
-    maximumTerms,
-    maximumDepth,
-    minimumWeight: minimumWeight === Infinity ? 0 : minimumWeight,
-    maximumWeightSumError,
+    success: true,
+    value: {
+      independent,
+      expressions,
+      maximumTerms,
+      maximumDepth,
+      minimumWeight: minimumWeight === Infinity ? 0 : minimumWeight,
+      maximumWeightSumError,
+    },
   };
 }
 

@@ -6,19 +6,21 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPutDown,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
 import { STRIKING_ROLL_LIMITS } from "../striking-held/STRIKING_ROLL_LIMITS";
-import { preparePutDownTargetRequireRigid } from "./preparePutDownTargetRequireRigid";
-import { preparePutDownTargetSocketFrame } from "./preparePutDownTargetSocketFrame";
-import { preparePutDownTargetWorldSocket } from "./preparePutDownTargetWorldSocket";
+import { admitPutDownRigidFrame } from "./preparePutDownTargetRequireRigid";
+import { readPutDownTargetSocketFrame } from "./preparePutDownTargetSocketFrame";
+import { readPutDownTargetWorldSocket } from "./preparePutDownTargetWorldSocket";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /*
  * The rigid frame a prop is set on: a bone of the performer or another prop's
@@ -39,26 +41,24 @@ export function preparePutDownTargetCheckContact(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPutDown.IParams>,
   side: AutoMovieHumanSide,
   offset: IAutoMovieRigidTransform,
-): (posture: IAutoMovieMotionHumanPosture, t: number) => void {
+): (posture: IAutoMovieMotionHumanPosture, t: number) => IAutoMovieResult<true, IAutoMovieMotionError, null> {
   const { body, params } = context;
   const onto: IAutoMovieMotionHumanPutDown.IParamsOnto = params.onto!;
-  const rigid: (frame: IAutoMovieRigidTransform, t: number) => void =
-    preparePutDownTargetRequireRigid(params.prop);
   const hand: number =
     side === "left"
       ? AutoMovieEngineBoneIndex.leftHand
       : AutoMovieEngineBoneIndex.rightHand;
-  const via: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const via: ReturnType<typeof readPutDownTargetSocketFrame> | undefined =
     onto.via === undefined
       ? undefined
-      : preparePutDownTargetSocketFrame(context.prop(params.prop), onto.via);
-  const socket: (t: number) => IAutoMovieRigidTransform =
-    preparePutDownTargetWorldSocket(context.prop(onto.prop), onto.point);
+      : readPutDownTargetSocketFrame(context.prop(params.prop), onto.via);
+  const socket: ReturnType<typeof readPutDownTargetWorldSocket> = readPutDownTargetWorldSocket(context.prop(onto.prop), onto.point);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);
   const posed: ReturnType<typeof preparePoseBones> = preparePoseBones(body);
-  return (posture: IAutoMovieMotionHumanPosture, t: number): void => {
-    rigid(offset, context.offset);
+  return (posture, t) => {
+    const grip: ReturnType<typeof admitPutDownRigidFrame> = admitPutDownRigidFrame(params.prop, offset, context.offset);
+    if (!grip.success) return grip;
     const prop: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose(
         AutoMovieEngineRigidTransform.bone(
@@ -66,11 +66,23 @@ export function preparePutDownTargetCheckContact(
         ),
       )(offset);
     const filmTime: number = context.offset + t;
+    const carried: ReturnType<NonNullable<typeof via>> | undefined = via?.(filmTime);
+    const receiving: ReturnType<typeof socket> = socket(filmTime);
+    const warnings: readonly IAutoMovieMotionError[] = [...(carried?.warnings ?? []), ...(receiving.warnings ?? [])];
+    if (carried?.success === false || !receiving.success) return {
+      success: false,
+      value: null,
+      errors: [...(carried?.success === false ? carried.errors : []), ...(receiving.success ? [] : receiving.errors)],
+      warnings,
+    };
     const source: IAutoMovieRigidTransform =
-      via === undefined
+      carried === undefined
         ? prop
-        : AutoMovieEngineRigidTransform.prepareCompose(prop)(via(filmTime));
-    check(source, socket(filmTime));
+        : AutoMovieEngineRigidTransform.prepareCompose(prop)(carried.value);
+    const errors: ReturnType<typeof check> = check(source, receiving.value, filmTime);
+    return errors.length === 0
+      ? { success: true, value: true, ...(warnings.length === 0 ? {} : { warnings }) }
+      : { success: false, value: null, errors, warnings };
   };
 }
 
@@ -80,12 +92,14 @@ export function preparePutDownTargetCheckContact(
 function check(
   source: IAutoMovieRigidTransform,
   target: IAutoMovieRigidTransform,
-): void {
+  filmTime: number,
+): readonly IAutoMovieMotionError[] {
+  const errors: IAutoMovieMotionError[] = [];
   const missed: number = AutoMovieEngineVector3.length(
     AutoMovieEngineVector3.subtract(source.position, target.position),
   );
   if (missed > STRIKING_ROLL_LIMITS.MISS)
-    throw new AutoMovieMotionHumanRefusal({
+    errors.push(toHumanMotionError({
       kind: "reach",
       axis: "onto",
       value: missed,
@@ -98,14 +112,14 @@ function check(
       reason:
         "the fitted hand cannot align the held socket at the moving transfer",
       fix: "take a grasp that aligns both sockets, or bring the carrier closer",
-    });
+    }, filmTime, source.position));
 
   // Use the 15-degree alignment bound of the static aperture placement specification.
   const angle: number =
     (AutoMovieEngineQuaternion.angle(source.rotation, target.rotation) * 180) /
     Math.PI;
   if (angle > 15)
-    throw new AutoMovieMotionHumanRefusal({
+    errors.push(toHumanMotionError({
       kind: "reach",
       axis: "onto",
       value: angle,
@@ -113,5 +127,6 @@ function check(
       reason:
         "the fitted source and receiving socket attitudes differ at the moving transfer",
       fix: "take a grasp that aligns the socket attitudes, or turn the carrier",
-    });
+    }, filmTime, source.position));
+  return errors;
 }

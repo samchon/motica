@@ -1,5 +1,7 @@
 import type {
   IAutoMovieRecoveryChartSurface,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { fitRecoveryChartSurface } from "../internal/chart-fitting/fitRecoveryChartSurface";
@@ -27,7 +29,7 @@ export namespace AutoMovieRecoveryChartSurface {
    */
   export function fit(
     input: IAutoMovieRecoveryChartSurface.IFitInput,
-  ): IAutoMovieRecoveryChartSurface.IFitResult {
+  ): IAutoMovieResult<IAutoMovieRecoveryChartSurface.IFitResult, IAutoMovieRecoveryError, IAutoMovieRecoveryChartSurface.IFitResult | null> {
     return fitRecoveryChartSurface(input);
   }
 }

@@ -6,7 +6,7 @@ import type {
   IAutoMoviePlantingCluster,
   IAutoMoviePlantingDomain,
   IAutoMoviePlantingInstallation,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
@@ -47,7 +47,7 @@ interface ICheck {
   half?: number;
 }
 
-function check(props: ICheck): IAutoMovieValidation {
+function check(props: ICheck): IAutoMovieConstraintValidation {
   return AutoMovieEnginePlanting.validatePlantingInstallations({
     environment: roomEnvironment({ semantic: props.semantic, ceiling: props.ceiling, half: props.half }),
     installations: props.installations ?? [plantingInstallation()],
@@ -173,7 +173,7 @@ describe("AutoMovieEnginePlanting.validatePlantingInstallations geometry", () =>
         growth: { stage, onset: 0 },
         foliage: width === null ? null : { density: 2, minLevel: 0, size: { x: width, y: 1 / 8, z: 1 / 16 }, scaleJitter: 0, rollJitter: 0 },
       });
-    const fit = (domain: IAutoMoviePlantingDomain, xScale: number = 1, semantic: boolean = false): IAutoMovieValidation =>
+    const fit = (domain: IAutoMoviePlantingDomain, xScale: number = 1, semantic: boolean = false): IAutoMovieConstraintValidation =>
       check({
         installations: [plantingInstallation({ irrigation: null })],
         clusters: [plantingCluster({ ...SINGLE, scale: { min: { x: xScale, y: 1, z: 1 }, max: { x: xScale, y: 1, z: 1 } } })],
@@ -181,7 +181,7 @@ describe("AutoMovieEnginePlanting.validatePlantingInstallations geometry", () =>
         half: 1 / 5,
         semantic,
       });
-    const crosses = (result: IAutoMovieValidation): boolean => hasViolation(result, "type", "installations[0].cluster");
+    const crosses = (result: IAutoMovieConstraintValidation): boolean => hasViolation(result, "type", "installations[0].cluster");
     assert.ok(crosses(fit(recipe(1 / 4, null))), "a 1/4 m stem");
     assert.ok(fit(recipe(1 / 8, null)).success, "a 1/8 m stem");
     assert.ok(crosses(fit(recipe(1 / 16, 1 / 2))), "a 1/2 m card on an inside trunk");

@@ -1,6 +1,5 @@
 import { object } from "../properties/object";
 import type { IAccessorSource } from "./IAccessorSource";
-import type { IExternalModelAccessorReader } from "./IExternalModelAccessorReader";
 import { SHAPE_COMPONENTS } from "./SHAPE_COMPONENTS";
 import { accessorReader } from "./accessorReader";
 
@@ -30,7 +29,7 @@ export function readMotionAccessor(
     );
   const width: number = SHAPE_COMPONENTS[expectedType]!;
   const count: number = accessor.count as number;
-  const read: IExternalModelAccessorReader = accessorReader(
+  const read: ReturnType<typeof accessorReader> = accessorReader(
     source,
     accessorIndex,
     `Motion accessor ${accessorIndex}`,

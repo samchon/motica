@@ -27,6 +27,7 @@ export const CAPTURE_PLAN_KEYS: readonly string[] = [
   "margin",
   "stages",
   "longest",
+  "pixels",
   "smallest",
   "reduction",
   "round",

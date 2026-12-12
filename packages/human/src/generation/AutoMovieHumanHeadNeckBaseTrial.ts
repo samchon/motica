@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadNeckBaseTrial,
   IAutoMovieHumanHeadNeckCurves,
   IAutoMovieHumanHeadNeckScalars,
+  IAutoMovieResult,
   IAutoMovieViewSection,
 } from "@automovie/interface";
 
@@ -49,11 +51,11 @@ export namespace AutoMovieHumanHeadNeckBaseTrial {
     input: IAutoMovieHumanHeadNeckCurves.IInputs,
     family: IAutoMovieHumanHeadNeckScalars.IOutput,
     template: IAutoMovieViewSection.ISection,
-    extents: IAutoMovieHumanHeadNeckBaseTrial.CreateExtents,
+    extents: IAutoMovieHumanHeadNeckCurves.ISupportExtents,
     base: number,
     work?: IAutoMovieHumanHeadNeckCurves.IWork,
     sharedPolar?: IAutoMovieHumanHeadNeckBaseTrial.IPolar,
-  ): IAutoMovieHumanHeadNeckBaseTrial.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckBaseTrial.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadNeckBaseTrialCreate(
       input,
       family,

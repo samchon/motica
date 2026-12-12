@@ -8,7 +8,7 @@ export namespace AutoMovieCliProductionPageTypes {
     /** Path of the subject module, relative to `root` or absolute. */
     module: string;
 
-    /** Short page name used at the start of the scratch folder name. */
+    /** Short page name: the page folder's name and its entries' prefix. */
     kind: string;
 
     /** The page's `<title>` text. */
@@ -17,14 +17,20 @@ export namespace AutoMovieCliProductionPageTypes {
     /** The body's markup before the script. */
     body: string;
 
-    /** Write `main.js` from the module's import specifier. */
+    /** Write the page's script from the module's import specifier. */
     script: (specifier: string) => string;
   }
 
   /** Production paths shared by page writing and Vite configuration. */
   export interface PageConfig {
-    /** The page's folder, the root it is served from. */
+    /**
+     * The page kind's folder, the root it is served from. It stays the same
+     * across runs, so Vite's dependency cache inside it stays valid.
+     */
     folder: string;
+
+    /** This run's HTML entry, a file name inside `folder`. */
+    entry: string;
 
     /**
      * The production's Vite config file, under any name Vite searches, or
@@ -38,13 +44,16 @@ export namespace AutoMovieCliProductionPageTypes {
 
   /** A written production page and its cleanup operation. */
   export interface WrittenPage extends PageConfig {
-    /** Delete the scratch folder. */
+    /** This run's module script that the entry loads, a file name inside `folder`. */
+    entryScript: string;
+
+    /** Delete this run's entry files, keeping the folder and its cache. */
     remove: () => void;
   }
 
   /** The page's dependency-scanner options. */
   export interface DependencyScan {
-    /** The page's own `index.html`, relative to its root. */
+    /** This run's HTML entry, relative to its root. */
     entries: string[];
   }
 
@@ -54,7 +63,7 @@ export namespace AutoMovieCliProductionPageTypes {
     dedupe: string[];
   }
 
-  /** Vite configuration shared by the page's development and build hosts. */
+  /** Vite configuration shared by the draw and inspector page servers. */
   export interface ViteConfig {
     /** The page's folder. */
     root: string;
@@ -70,6 +79,13 @@ export namespace AutoMovieCliProductionPageTypes {
 
     /** Keep earlier output on screen. */
     clearScreen: false;
+
+    /**
+     * The page kind's own dependency cache. Vite's default, the production's
+     * `node_modules/.vite`, would be shared by page kinds with different roots,
+     * and each would invalidate the other's.
+     */
+    cacheDir: string;
 
     /** Package resolution shared by the SDK and the production. */
     resolve: ResolveOptions;
@@ -89,7 +105,7 @@ export namespace AutoMovieCliProductionPageTypes {
     /** The JavaScript the bundle is written for. */
     target: "es2022";
 
-    /** The CommonJS handling the published SDK needs. */
+    /** The CommonJS handling `@automovie/human`'s require cycle needs. */
     commonjsOptions: CommonjsOptions;
   }
 }

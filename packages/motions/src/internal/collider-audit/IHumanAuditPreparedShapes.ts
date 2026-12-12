@@ -41,7 +41,7 @@ export interface IHumanAuditPreparedShapes {
    * Each non-hull shape's segment distance reader, undefined for hulls.
    */
   readonly distances: readonly (
-    | AutoMovieEnginePhysics.ISegmentDistance
+    | AutoMovieEnginePhysics.SegmentDistance
     | undefined
   )[];
 

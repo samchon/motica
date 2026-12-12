@@ -9,8 +9,9 @@ import { AutoMovieArchetypeQuadrupedBody } from "../../../animals/AutoMovieArche
 import type { AutoMovieArchetypeQuadruped } from "../../../animals/AutoMovieArchetypeQuadruped";
 import { readQuadrupedJoints } from "../../quadruped-anatomy/readQuadrupedJoints";
 import type { IQuadrupedRidePoseGoal } from "../../quadruped-placement/IQuadrupedRidePoseGoal";
-import type { IQuadrupedRidePosePrepared } from "../../quadruped-placement/IQuadrupedRidePosePrepared";
+import { ofQuadrupedCarriage } from "../../quadruped-placement/ofQuadrupedCarriage";
 import { prepareQuadrupedRidePose } from "../../quadruped-placement/prepareQuadrupedRidePose";
+import { requireArchetypeFixture } from "../../seeded-parameters/requireArchetypeFixture";
 
 /** One nanometre for chained rigid arithmetic in metres. */
 const ROUNDING: number = 1e-9;
@@ -42,7 +43,7 @@ export function quadrupedAttachmentObservation<Id extends string, Dimension exte
 ): void {
   const source: string = JSON.stringify(animal);
   const rig: ReturnType<typeof readQuadrupedJoints> = readQuadrupedJoints(animal);
-  const prepared: IQuadrupedRidePosePrepared<Id, Dimension> = prepareQuadrupedRidePose(animal, species, rig);
+  const prepared = requireArchetypeFixture(prepareQuadrupedRidePose(animal, ofQuadrupedCarriage(animal, species), rig));
   const placement: IAutoMovieTransform = {
     translation: { x: 2, y: 0, z: -3 },
     rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(29),
@@ -62,9 +63,10 @@ export function quadrupedAttachmentObservation<Id extends string, Dimension exte
     ...grounded,
     leftFore: { ...grounded.leftFore, lift: height / 128, load: 0 },
   };
-  const settled: ReturnType<typeof prepared.sample> = prepared.sample(grounded, 0, 0);
+  const settled: AutoMovieArchetype<Id, Dimension> = prepared(grounded, 0, 0).sample();
   const snapshot: string = JSON.stringify(settled);
-  const posed: ReturnType<typeof prepared.sample> = prepared.sample(raised, nod, 0);
+  const sample: ReturnType<typeof prepared> = prepared(raised, nod, 0);
+  const posed: AutoMovieArchetype<Id, Dimension> = sample.sample();
   for (const [name, model, goals] of [
     ["grounded", settled, grounded],
     ["raised", posed, raised],
@@ -89,7 +91,7 @@ export function quadrupedAttachmentObservation<Id extends string, Dimension exte
     const composed: IAutoMovieTransform = AutoMovieArchetypeFrame.compose(placement, contact.frame);
     assert.ok(AutoMovieEngineVector3.distance(composed.translation, world(placement, contact.frame.translation)) <= ROUNDING, `${contact.id} world placement`);
     if (!["seat", "hitch", "leftLoad", "rightLoad"].includes(contact.id)) continue;
-    const frame: IAutoMovieTransform | undefined = prepared.frame(raised, nod, 0, contact.id);
+    const frame: IAutoMovieTransform | undefined = sample.frame(contact.id);
     assert.ok(
       frame !== undefined &&
         AutoMovieEngineVector3.distance(frame.translation, contact.frame.translation) <= ROUNDING &&
@@ -100,14 +102,15 @@ export function quadrupedAttachmentObservation<Id extends string, Dimension exte
   posed.parts[0]!.transform!.translation.x += 10;
   posed.affordances[0]!.frame.translation.z += 10;
   assert.equal(JSON.stringify(animal), source, "the source model is untouched");
-  assert.equal(JSON.stringify(prepared.sample(grounded, 0, 0)), snapshot, "an edited sample leaves a repeated read unchanged");
+  assert.equal(JSON.stringify(prepared(grounded, 0, 0).sample()), snapshot, "an edited sample leaves a repeated read unchanged");
 }
 
-/** A measured barrel cell: lateral and dorsoventral semi-axes and axis length, metres. */
+/** A measured barrel cell: section, straight-axis length and cap depth in metres. */
 export interface IQuadrupedBarrel {
   halfWidth: number;
   halfDepth: number;
   length: number;
+  capDepth: number;
 }
 
 /**
@@ -121,13 +124,15 @@ export function quadrupedBarrel(part: IAutoMovieModelPart): IQuadrupedBarrel | n
   const positions: readonly number[] = part.geometry.mesh.positions;
   let halfWidth: number = 0;
   let halfDepth: number = 0;
+  let pole: number = 0;
   for (let i: number = 0; i < positions.length; i += 3) {
     halfWidth = Math.max(halfWidth, Math.abs(positions[i]!));
     halfDepth = Math.max(halfDepth, Math.abs(positions[i + 2]!));
+    pole = Math.max(pole, Math.abs(positions[i + 1]!));
   }
   let rim: number = 0;
   for (let i: number = 0; i < positions.length; i += 3) if (Math.abs(positions[i]!) === halfWidth) rim = Math.max(rim, Math.abs(positions[i + 1]!));
-  return { halfWidth, halfDepth, length: 2 * rim };
+  return { halfWidth, halfDepth, length: 2 * rim, capDepth: pole - rim };
 }
 
 /** Check one posed model against its source and read each terminal's footprint and lowest world Y. */
@@ -162,7 +167,7 @@ function observeAttachment(
     const barrel: IQuadrupedBarrel | null = quadrupedBarrel(parent);
     if (barrel !== null) {
       const cap: number = Math.max(0, Math.abs(value.y) - barrel.length / 2);
-      assert.ok(Math.hypot(value.x / barrel.halfWidth, value.z / barrel.halfDepth, cap / barrel.halfDepth) <= 1 + ROUNDING, `${label}: ${id} lies in ${parent.id}`);
+      assert.ok(Math.hypot(value.x / barrel.halfWidth, value.z / barrel.halfDepth, cap / barrel.capDepth) <= 1 + ROUNDING, `${label}: ${id} lies in ${parent.id}`);
       return;
     }
     const bar = dimensions(parent);
@@ -206,6 +211,8 @@ function observeAttachment(
     ["neck", "trunk"],
     ["head", "neck"],
     ["tail", "hindquarters"],
+    ["tailMiddle", "tail"],
+    ["tailTip", "tailMiddle"],
     ["hindquarters", "trunk"],
   ] as const)
     attached(child, parent);

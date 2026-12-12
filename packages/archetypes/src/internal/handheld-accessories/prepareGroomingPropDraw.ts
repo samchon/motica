@@ -1,5 +1,8 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { IAutoMovieArchetypeBand } from "../../core/IAutoMovieArchetypeBand";
 import { GROOMING_PROP_DRAW_BANDS } from "./GROOMING_PROP_DRAW_BANDS";
 import { GROOMING_PROP_DRAW_MODELS } from "./GROOMING_PROP_DRAW_MODELS";
@@ -13,6 +16,8 @@ import type { GroomingPropDrawModel } from "./GroomingPropDrawModel";
 import type { IGroomingPropDrawModel } from "./IGroomingPropDrawModel";
 import type { IGroomingPropDrawParams } from "./IGroomingPropDrawParams";
 import type { IGroomingPropDrawPrepareResult } from "./IGroomingPropDrawPrepareResult";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Admit one personal-care record and return its ready geometry builder.
@@ -25,20 +30,24 @@ import type { IGroomingPropDrawPrepareResult } from "./IGroomingPropDrawPrepareR
  * @param seed Numeric seed for omitted values and model choice.
  * @returns A builder carrying the same provenance as the returned
  *   measurements.
- * @throws {AutoMovieArchetypeRefusal} If a model or fixed value is
+ * @throws {IAutoMovieArchetypeError} If a model or fixed value is
  *   inadmissible.
  */
 export function prepareGroomingPropDraw<Id extends GroomingPropDrawAffordance>(
   kind: GroomingPropDrawKind,
   params: Omit<IGroomingPropDrawParams, "kind">,
   seed?: number,
-): IGroomingPropDrawPrepareResult<Id> {
+): AutoMovieArchetype.IAdmission<IGroomingPropDrawPrepareResult<Id>> {
+  if (!Object.hasOwn(GROOMING_PROP_DRAW_BANDS, kind))
+    return refuseArchetypeVariant("careItem", "kind", kind, GROOMING_PROP_DRAW_BANDS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<GroomingPropDrawDimension> =
     new AutoMovieArchetypeDrawSession<GroomingPropDrawDimension>(
       "careItem",
       GROOMING_PROP_DRAW_UNITS,
       seed,
       params,
+      errors,
     );
   // A tube is one of Alltub's diameters, its length drawn in that diameter's own range; a razor one of the two razors read, whole.
   const model: IGroomingPropDrawModel = draw.model<GroomingPropDrawModel>(
@@ -58,6 +67,7 @@ export function prepareGroomingPropDraw<Id extends GroomingPropDrawAffordance>(
     ),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<Id, GroomingPropDrawDimension> =
     new AutoMovieArchetypeBuilder({
       material: "composite",
@@ -66,5 +76,5 @@ export function prepareGroomingPropDraw<Id extends GroomingPropDrawAffordance>(
       name: GROOMING_PROP_DRAW_NAMES[kind],
       draw,
     });
-  return { builder, d };
+  return { success: true, value: { builder, d } };
 }

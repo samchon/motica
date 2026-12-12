@@ -18,13 +18,13 @@ export namespace AutoMovieArchetypeCyclingHelmet {
    *   by the bands. The default ID is `wearable`.
    * @param seed Numeric seed for omitted values. Omit it for a 0.21 metre shell
    *   width, 0.27 metre depth and 0.15 metre height.
-   * @returns The shell with a crown grasp and model-space wearing socket.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<Affordance, Dimension> {
+  ): AutoMovieArchetype.IConstruction<Affordance, Dimension> {
     return createCyclingHelmetArchetype(params, seed);
   }
 

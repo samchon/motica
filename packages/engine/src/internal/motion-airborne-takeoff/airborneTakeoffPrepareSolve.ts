@@ -1,6 +1,8 @@
 import type {
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSolveAirborneTakeoff,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -20,7 +22,11 @@ import { prepareAirborneTakeoffTrial } from "../airborne-motion/airborne-takeoff
  */
 export function airborneTakeoffPrepareSolve(
   props: IAutoMovieSolveAirborneTakeoff.IProps,
-): AutoMovieEngineMotionAirborneTakeoff.ISolution {
+): IAutoMovieResult<
+  AutoMovieEngineMotionAirborneTakeoff.ISolution,
+  IAutoMovieTrajectoryIntegrationError,
+  AutoMovieEngineMotionAirborneTakeoff.IIntegratingFlight
+> {
   const flight: number = props.end - props.start;
   if (flight <= 0)
     throw new Error(`The take-off needs a positive flight, got ${flight}`);
@@ -67,9 +73,11 @@ export function airborneTakeoffPrepareSolve(
     start: readonly number[],
     target: readonly number[],
     known?: IPoint,
-  ): IPoint {
+  ): ReturnType<IAirborneTakeoffTrialOperation["evaluate"]> {
     let local: number[] = projected(start);
-    let evaluated: IPoint = operation.evaluate(local, target, true, known);
+    const initial = operation.evaluate(local, target, true, known);
+    if (!initial.success) return initial;
+    let evaluated: IPoint = initial.value;
     let error: number = norm(evaluated.r);
     let rejected: IPoint | undefined;
     for (
@@ -99,13 +107,15 @@ export function airborneTakeoffPrepareSolve(
         // One integration a trial, with its sensitivity: an accepted trial is
         // the next Newton point and needs its Jacobian, and a full step is
         // the usual outcome, so a trial is not integrated twice.
-        const tr: IPoint = operation.evaluate(
+        const trialResult = operation.evaluate(
           trial,
           target,
           true,
           evaluated,
           rejected,
         );
+        if (!trialResult.success) return trialResult;
+        const tr: IPoint = trialResult.value;
         const trialError: number = norm(tr.r);
         if (trialError < error) {
           next = trial;
@@ -120,7 +130,7 @@ export function airborneTakeoffPrepareSolve(
       local = next;
       evaluated = after;
     }
-    return evaluated;
+    return { success: true, value: evaluated };
   }
 
   try {
@@ -153,7 +163,9 @@ export function airborneTakeoffPrepareSolve(
     let reached: number = 0;
     let accepted: IPoint | null = null;
     let stage: number = 1;
-    let solved: IPoint = newton(linearized(stage), request(stage));
+    const initial = newton(linearized(stage), request(stage));
+    if (!initial.success) return initial;
+    let solved: IPoint = initial.value;
     for (;;) {
       if (norm(solved.r) <= tolerance) {
         accepted = solved;
@@ -176,28 +188,27 @@ export function airborneTakeoffPrepareSolve(
           break;
         }
       }
-      solved = newton(
+      const next = newton(
         accepted === null ? linearized(reached + stage) : accepted.local,
         request(reached + stage),
         accepted ?? solved,
       );
+      if (!next.success) return next;
+      solved = next.value;
     }
     // The solution's flight judged once under the momentum budget: the
     // flight that is played back and whose residual is reported.
     const { local } = solved;
     // Without a momentum budget the search's own control is the judged one,
     // so its solution is the judged flight and is not integrated again.
-    const judged: IPoint =
-      props.momentumTolerance === undefined
-        ? operation.retarget(solved, request(1))
-        : operation.evaluate(
-            local,
-            request(1),
-            true,
-            undefined,
-            undefined,
-            true,
-          );
+    let judged: IPoint;
+    if (props.momentumTolerance === undefined)
+      judged = operation.retarget(solved, request(1));
+    else {
+      const evaluation = operation.evaluate(local, request(1), true, undefined, undefined, true);
+      if (!evaluation.success) return evaluation;
+      judged = evaluation.value;
+    }
     const { r } = judged;
     const momentum: IAutoMovieVector3 =
       AutoMovieEngineQuaternion.rotateVector(frame, {
@@ -215,7 +226,7 @@ export function airborneTakeoffPrepareSolve(
       : momentumMet
         ? "residual"
         : "residual-and-momentum";
-    return {
+    const value: AutoMovieEngineMotionAirborneTakeoff.ISolution = {
       momentum,
       residual: {
         somersault: r[0]! / (2 * Math.PI),
@@ -226,6 +237,7 @@ export function airborneTakeoffPrepareSolve(
       missed,
       flight: judged.flight,
     };
+    return { success: true, value };
   } finally {
     operation.clear();
   }

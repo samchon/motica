@@ -1,3 +1,3 @@
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
-export type RefusedPath = IAutoMovieEngineRefusal<"coverage" | "path">;
+export type RefusedPath = IKernelRefusal<"coverage" | "path">;

@@ -5,9 +5,11 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanWaterPolo,
   IAutoMovieMotionPropLaunch,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -18,7 +20,7 @@ import { invalidGoal } from "./readGoals-operations/invalidGoal";
 /** The direct goals of one placed ball, in flight order. */
 export function readGoals(
   props: IAutoMovieMotionHumanWaterPolo.IGoal,
-): readonly IAutoMovieMotionHumanWaterPolo.ICue[] {
+): IAutoMovieResult<readonly IAutoMovieMotionHumanWaterPolo.ICue[], IAutoMovieMotionError, null> {
   const { film, ball, goal }: IAutoMovieMotionHumanWaterPolo.IGoal = props;
   const mouth: IAutoMovieAffordance | undefined = goal.affordances?.find(
     (contact) => contact.id === "mouth" && contact.kind === "aperture",
@@ -31,7 +33,7 @@ export function readGoals(
     mouth.width <= 0 ||
     mouth.height <= 0
   )
-    throw invalidGoal(goal);
+    return invalidGoal(goal);
   const frame: IAutoMovieRigidTransform = film.prop(goal.subject)(0);
   const position: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     frame.position,
@@ -56,7 +58,7 @@ export function readGoals(
     },
   );
   if (Math.abs(up.x) > LEVEL || Math.abs(up.z) > LEVEL || up.y < 1 - LEVEL)
-    throw invalidGoal(goal);
+    return invalidGoal(goal);
   const inverse: IAutoMovieQuaternion =
     AutoMovieEngineQuaternion.inverse(rotation);
   function local(point: IAutoMovieVector3): IAutoMovieVector3 {
@@ -105,5 +107,5 @@ export function readGoals(
         center,
       });
   }
-  return cues;
+  return { success: true, value: cues };
 }

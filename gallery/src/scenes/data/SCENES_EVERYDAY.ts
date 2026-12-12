@@ -200,8 +200,6 @@ export const SCENES_EVERYDAY: readonly IScene[] = [
     takes: SceneTakes.of(MEETING),
     camera: { view: "three-quarter" },
     needs: [],
-    // checkPhone has no public template until #4912.
-    refusedUntil: 4912,
     featured: 1,
   },
   {

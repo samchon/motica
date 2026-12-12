@@ -1,3 +1,6 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieSolidCycle } from "./IAutoMovieSolidCycle";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
 
@@ -10,7 +13,7 @@ export interface IAutoMovieConstructionBandEdge {
   surface: IAutoMovieSolidSurface;
 
   /** The child's chart point on its rail at a band clock. */
-  rail: (clock: number) => [number, number];
+  rail(clock: number): IAutoMovieResult<IAutoMovieSolidCycle.IChartPoint, IAutoMovieGeometryError, null>;
 
   /**
    * The band clock whose rail point stands at a child phase, in `[0, 2 pi)`:
@@ -21,6 +24,8 @@ export interface IAutoMovieConstructionBandEdge {
 
 /** Loop jets read along a band edge. */
 export namespace IAutoMovieConstructionBandEdge {
+  /** Sample a loop at a clock in radians. */
+  export type Loop = (clock: number) => IAutoMovieResult<ILoopJet, IAutoMovieGeometryError, null>;
   /**
    * A band loop's own curve at one band clock, with its clock derivatives.
    *

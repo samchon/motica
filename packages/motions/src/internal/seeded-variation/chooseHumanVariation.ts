@@ -1,28 +1,31 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /** Select a legal authored choice using the occurrence seed. */
 export function chooseHumanVariation(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanVariation.IChoice,
-): IAutoMovieMotionHumanVariation.IQuantified {
+): IAutoMovieResult<IAutoMovieMotionHumanVariation.IQuantified, IAutoMovieMotionError, null> {
   if (
     props.options.length === 0 ||
     props.options.some(
       (o: IAutoMovieMotionHumanVariation.IOption): boolean => o.weight <= 0,
     )
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
+      performer: context.subject,
       axis: "options",
       value: props.options.length,
       reason: "a choice needs at least one option, each with a positive weight",
       fix: "give the options positive weights",
-    });
+    }, context.offset);
   const total: number = props.options.reduce(
     (sum: number, o: IAutoMovieMotionHumanVariation.IOption): number =>
       sum + o.weight,
@@ -43,7 +46,10 @@ export function chooseHumanVariation(
     }
   }
   return {
-    value: picked.value,
-    use: { key: props.key, value: picked.value, source: props.source },
+    success: true,
+    value: {
+      value: picked.value,
+      use: { key: props.key, value: picked.value, source: props.source },
+    },
   };
 }

@@ -2,15 +2,14 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanClimbStairs,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Climb a flight of stairs up or down from standing before its first
@@ -18,20 +17,24 @@ import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanSt
  */
 export function terrainClimbStairs(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanClimbStairs.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { manner, ...flight }: IAutoMovieMotionHumanClimbStairs.IParams =
     context.params;
-  const climbed: IAutoMovieMotionHumanStep.IClimbed =
+  const measured: ReturnType<typeof AutoMovieMotionHumanStep.climbing> =
     AutoMovieMotionHumanStep.climbing(context, flight);
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  if (!measured.success) return measured;
+  const climbed: typeof measured.value = measured.value;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<string>> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(manner === undefined ? {} : { manner }),
       phases: [
         { name: "climb", length: climbed.duration, event: false },
         { name: "arrived", length: climbed.settle },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return withContactWarnings(clock, measured);
+  const phases: IAutoMovieMotionHumanPhases<string> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -44,7 +47,7 @@ export function terrainClimbStairs(
     decisive: "arrived",
     // The climb ends into standing or walking once both feet are on the last
     // tread.
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         {
           target: "stand",
@@ -64,5 +67,5 @@ export function terrainClimbStairs(
       : flight.rail.hand === "left"
         ? { yields: ["head", "rightArm", "rightHand"] }
         : { yields: ["head", "leftArm", "leftHand"] }),
-  });
+  }), measured, clock);
 }

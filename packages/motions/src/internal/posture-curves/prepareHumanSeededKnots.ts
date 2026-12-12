@@ -1,4 +1,5 @@
 import { AutoMovieEngineKeyframeSearch } from "@automovie/engine";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import type { IPrepareHumanAdaptiveKnotsPoint } from "./IPrepareHumanAdaptiveKnotsPoint";
 import type { IPrepareHumanAdaptiveKnotsSeededKnots } from "./IPrepareHumanAdaptiveKnotsSeededKnots";
@@ -26,6 +27,40 @@ import { prepareHumanSeededKnotsJoin as join } from "./prepareHumanSeededKnotsJo
 export function prepareHumanSeededKnots<T>(
   props: IPrepareHumanAdaptiveKnotsSeededProps<T>,
 ): IPrepareHumanAdaptiveKnotsSeededKnots<T> {
+  return prepareHumanSeededKnotsResult(props).value;
+}
+
+/** Lay the same knots while allowing the exact sample to report a finding. */
+export function prepareHumanSeededKnotsResult<T>(
+  props: IPrepareHumanAdaptiveKnotsSeededProps<T>,
+): IAutoMovieResult.ISuccess<IPrepareHumanAdaptiveKnotsSeededKnots<T>, IAutoMovieMotionError>;
+export function prepareHumanSeededKnotsResult<T>(
+  props: Omit<IPrepareHumanAdaptiveKnotsSeededProps<T>, "evaluate"> & {
+    evaluate(
+      t: number,
+      near: IPrepareHumanAdaptiveKnotsPoint<T> | undefined,
+    ): IPrepareHumanAdaptiveKnotsPoint<T> | IAutoMovieResult<IPrepareHumanAdaptiveKnotsPoint<T>, IAutoMovieMotionError, null>;
+  },
+): IAutoMovieResult<IPrepareHumanAdaptiveKnotsSeededKnots<T>, IAutoMovieMotionError, null>;
+export function prepareHumanSeededKnotsResult<T>(
+  props: Omit<IPrepareHumanAdaptiveKnotsSeededProps<T>, "evaluate"> & {
+    evaluate(
+      t: number,
+      near: IPrepareHumanAdaptiveKnotsPoint<T> | undefined,
+    ): IPrepareHumanAdaptiveKnotsPoint<T> | IAutoMovieResult<IPrepareHumanAdaptiveKnotsPoint<T>, IAutoMovieMotionError, null>;
+  },
+): IAutoMovieResult<IPrepareHumanAdaptiveKnotsSeededKnots<T>, IAutoMovieMotionError, null> {
+  type IFailure = IAutoMovieResult.IFailure<null, IAutoMovieMotionError>;
+  const warnings: IAutoMovieMotionError[] = [];
+  function evaluate(
+    t: number,
+    near: IPrepareHumanAdaptiveKnotsPoint<T> | undefined,
+  ): IPrepareHumanAdaptiveKnotsPoint<T> | IFailure {
+    const read: ReturnType<typeof props.evaluate> = props.evaluate(t, near);
+    if (!("success" in read)) return read;
+    warnings.push(...(read.warnings ?? []));
+    return read.success ? read.value : { ...read, warnings };
+  }
   const refine: number = props.refine ?? 1;
   const deviations: number = props.deviations ?? 1;
   const limit: number = props.maxKnots ?? Infinity;
@@ -90,7 +125,7 @@ export function prepareHumanSeededKnots<T>(
 
   // The knots with every tested sub-interval split, until none is left to test
   // or the limit is reached.
-  function swept(given: IKnots<T>): IKnots<T> {
+  function swept(given: IKnots<T>): IKnots<T> | IFailure {
     let knots: IKnots<T> = given;
     for (;;) {
       const { times, points, status }: IKnots<T> = knots;
@@ -106,9 +141,12 @@ export function prepareHumanSeededKnots<T>(
         ),
       );
       // Each sub-interval's split, or its status as it stands.
-      const tested: (ISplit<T> | number)[] = status.map(
-        (s: number, i: number): ISplit<T> | number => {
-        if (s >= CONVERGED) return s;
+      const tested: (ISplit<T> | number)[] = [];
+      for (const [i, s] of status.entries()) {
+        if (s >= CONVERGED) {
+          tested.push(s);
+          continue;
+        }
         const a: number = times[i]!;
         const b: number = times[i + 1]!;
         const h: number = b - a;
@@ -125,12 +163,15 @@ export function prepareHumanSeededKnots<T>(
           middle === a ||
           middle === b ||
           h / 2 < finest
-        )
-          return CONVERGED;
-        const point: IPrepareHumanAdaptiveKnotsPoint<T> = props.evaluate(
+        ) {
+          tested.push(CONVERGED);
+          continue;
+        }
+        const point: ReturnType<typeof evaluate> = evaluate(
           middle,
           points[i],
         );
+        if ("success" in point) return point;
         const guess: readonly number[] = trajectory.position(middle);
         const integral: readonly number[] = gauss(trajectory, a, b);
         // The integral through the three points by the quadratic through
@@ -157,9 +198,8 @@ export function prepareHumanSeededKnots<T>(
             );
           }) &&
           (props.accept?.(point, points[i]!, points[i + 1]!, guess) ?? true);
-        return { time: middle, point, status: s + (pass ? 1 : 0) };
-        },
-      );
+        tested.push({ time: middle, point, status: s + (pass ? 1 : 0) });
+      }
       // Each tested sub-interval split at its midpoint, both halves at the
       // status the test gave.
       knots = {
@@ -187,20 +227,19 @@ export function prepareHumanSeededKnots<T>(
   }
 
   // Evaluate each knot from the one before, including the required events.
-  let knots: IKnots<T> = swept({
+  const points: IPrepareHumanAdaptiveKnotsPoint<T>[] = [];
+  for (const time of initial) {
+    const point: ReturnType<typeof evaluate> = evaluate(time, points.at(-1));
+    if ("success" in point) return point;
+    points.push(point);
+  }
+  let sweptKnots: ReturnType<typeof swept> = swept({
     times: initial,
-    points: initial.reduce(
-      (
-        points: readonly IPrepareHumanAdaptiveKnotsPoint<T>[],
-        time: number,
-      ): readonly IPrepareHumanAdaptiveKnotsPoint<T>[] => [
-        ...points,
-        props.evaluate(time, points.at(-1)),
-      ],
-      [],
-    ),
+    points,
     status: initial.slice(1).map((): number => 0),
   });
+  if ("success" in sweptKnots) return sweptKnots;
+  let knots: IKnots<T> = sweptKnots;
   for (let pass: number = 0; pass < refine; ++pass) {
     const { times, status }: IKnots<T> = knots;
     const widths: number[] = times
@@ -222,15 +261,17 @@ export function prepareHumanSeededKnots<T>(
         w - mean > deviations * spread && w - mean > ROUNDING * (end - start),
     );
     if (!wide.some((reset: boolean): boolean => reset)) break;
-    knots = swept({
+    sweptKnots = swept({
       ...knots,
       status: status.map((s: number, i: number): number => (wide[i]! ? 0 : s)),
     });
+    if ("success" in sweptKnots) return sweptKnots;
+    knots = sweptKnots;
   }
   const values: (readonly number[])[] = knots.points.map(
     (p: IPrepareHumanAdaptiveKnotsPoint<T>): readonly number[] => p.values,
   );
-  return {
+  const value: IPrepareHumanAdaptiveKnotsSeededKnots<T> = {
     times: [...knots.times],
     values,
     payloads: knots.points.map(
@@ -238,4 +279,5 @@ export function prepareHumanSeededKnots<T>(
     ),
     trajectory: join(knots.times, values),
   };
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

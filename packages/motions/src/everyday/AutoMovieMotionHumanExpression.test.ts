@@ -26,20 +26,15 @@ import type {
 } from "@automovie/interface";
 
 import {
-  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanExpression,
-  AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("everyday expression plan", () => {
   /**
@@ -58,19 +53,20 @@ describe("everyday expression plan", () => {
    * 4. The palm follows its cheek from `cover` to `release`, with eight sobs
    *    during the contact, two planted feet and a cut that opens on release.
    * 5. A hand already holding a prop refuses before making the face contact.
-   * 6. The full covered cry passes the display verdicts from a standing entry.
+   *
+   * Take-wide verdicts belong to the bake and the e2e template (#5009).
    */
   async function checkExpression(): Promise<void> {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const laugh: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.laugh(
+    const laugh: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.laugh(
       motionActionContext(body, {}, { seed: "laugh", offset: 8 }),
-    );
-    const replay: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.laugh(
+    ));
+    const replay: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.laugh(
       motionActionContext(body, {}, { seed: "laugh", offset: 8 }),
-    );
-    const alternate: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.laugh(
+    ));
+    const alternate: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.laugh(
       motionActionContext(body, {}, { seed: "another laugh", offset: 8 }),
-    );
+    ));
     for (const plan of [laugh, replay, alternate])
       checkBeat("laugh", plan, "voice", 0.125, "recover", 1.385, 1.76);
     const notes: readonly IAutoMovieMotionEvent[] = laugh.events.filter(isNote);
@@ -106,9 +102,9 @@ describe("everyday expression plan", () => {
     }
 
     for (const row of VOCAL_ROWS) {
-      const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.vocalize(
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.vocalize(
         motionActionContext(body, row.params),
-      );
+      ));
       const kind: string = row.params.kind;
       checkBeat(kind, plan, "voice", row.voice, "recover", row.recover, row.end);
       assert.ok((() =>
@@ -116,21 +112,17 @@ describe("everyday expression plan", () => {
         nclose(joint(plan, "head").angles.coefficients[0]!, row.head, EPSILON))(), `${kind} uses its own jaw and head angles`);
       assert.deepStrictEqual(handContacts(plan), [], `${kind} keeps the hands free`);
     }
-    const negative: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.vocalize(
-          motionActionContext(body, { kind: "shout" as const, hold: -0.001 }),
-        ),
-    );
-    assert.deepStrictEqual([negative?.kind, negative?.axis], ["parameter", "phases[1].length"], "negative vocal hold");
+    const negative: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanExpression.vocalize(
+      motionActionContext(body, { kind: "shout" as const, hold: -0.001 }),
+    ));
+    assert.deepStrictEqual([negative.kind, negative.axis], ["parameter", "phases[1].length"], "negative vocal hold");
 
     for (const row of PAIN_ROWS) {
       const { params, side, region, bone, release, end }: IPainRow = row;
       const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExpression.IPainClutch> =
         motionActionContext(body, params, { subject: "actor" });
       const plan: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanExpression.painClutch(context);
+        requireMotionValue(AutoMovieMotionHumanExpression.painClutch(context));
       checkBeat(params.site, plan, "grip", 0.625, "release", release, end);
       const contacts: readonly IAutoMovieMotionHumanPreparedContact[] = handContacts(
         plan,
@@ -161,41 +153,27 @@ describe("everyday expression plan", () => {
         checkLowerBackContact(context, plan, side, contacts[0]!, release);
     }
     const params: AutoMovieMotionHumanExpression.IPainClutch = { site: "head" };
-    const busy: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.painClutch(
-          motionActionContext(body, params, { holds: { right: "bag" } }),
-        ),
-    );
-    assert.deepStrictEqual([busy?.kind, busy?.axis, busy?.value], ["affordance", "hand", "bag"], "an occupied right hand cannot clutch");
-    const bearing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.painClutch(
-          motionActionContext(body, params, {
-            supports: [
-              { part: "rightHand", kind: "bear", support: { kind: "ground" } },
-            ],
-          }),
-        ),
-    );
-    assert.deepStrictEqual([bearing?.kind, bearing?.axis, bearing?.value], ["affordance", "hand", "rightHand"], "a supporting hand cannot clutch");
-    const negativeClutch: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.painClutch(
-          motionActionContext(body, { ...params, hold: -0.001 }),
-        ),
-    );
-    assert.deepStrictEqual([negativeClutch?.kind, negativeClutch?.axis], ["parameter", "phases[1].length"], "negative clutch hold");
+    const busy: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanExpression.painClutch(
+      motionActionContext(body, params, { holds: { right: "bag" } }),
+    ));
+    assert.deepStrictEqual([busy.kind, busy.axis, busy.value], ["affordance", "hand", "bag"], "an occupied right hand cannot clutch");
+    const bearing: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanExpression.painClutch(
+      motionActionContext(body, params, {
+        supports: [{ part: "rightHand", kind: "bear", support: { kind: "ground" } }],
+      }),
+    ));
+    assert.deepStrictEqual([bearing.kind, bearing.axis, bearing.value], ["affordance", "hand", "rightHand"], "a supporting hand cannot clutch");
+    const negativeClutch: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanExpression.painClutch(
+      motionActionContext(body, { ...params, hold: -0.001 }),
+    ));
+    assert.deepStrictEqual([negativeClutch.kind, negativeClutch.axis], ["parameter", "phases[1].length"], "negative clutch hold");
     checkCoveredCry(body);
   }
 
   function checkCoveredCry(body: IAutoMovieMotionHumanBody): void {
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.cry(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.cry(
       motionActionContext(body, {}, { subject: "actor", seed: "covered-cry" }),
-    );
+    ));
     checkBeat("cry", plan, "cover", 0.625, "release", 4.625, 5.125);
     const contacts: readonly IAutoMovieMotionHumanPreparedContact[] =
       handContacts(plan);
@@ -217,35 +195,13 @@ describe("everyday expression plan", () => {
         (event, i) =>
           event.time > (sobs[i - 1]?.time ?? 0.625) && event.time < 4.625,
       ))(), "every sob peaks while the palm is at the cheek");
-    const busy: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.cry(
-          motionActionContext(body, {}, { holds: { right: "bag" } }),
-        ),
+    const refused = AutoMovieMotionHumanExpression.cry(
+      motionActionContext(body, {}, { holds: { right: "bag" } }),
     );
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, null);
+    const busy = refused.errors[0];
     assert.deepStrictEqual([busy?.kind, busy?.axis, busy?.value], ["affordance", "hand", "bag"], "an occupied right hand cannot cover the face");
-    assertTakeClean(
-      "covered cry",
-      new AutoMovieMotionHumanPerformance({
-        seed: "covered-cry",
-        performers: [
-          {
-            subject: "actor",
-            body,
-            at: { x: 0, y: 0, z: 0 },
-            yaw: 0,
-            proficiency: { type: "level", level: "trained" },
-          },
-        ],
-        props: [],
-        composition: AutoMovieMotionHumanChain.subject("actor").play({
-          name: "cry",
-          template: AutoMovieMotionHumanExpression.cry,
-          params: {},
-        }).node,
-      }),
-    );
   }
 
   /**
@@ -263,12 +219,12 @@ describe("everyday expression plan", () => {
       [{ kind: "neckRoll", count: 1 }, ["neck"], 1],
       [{ kind: "shoulderRoll" }, ["leftShoulder", "rightShoulder"], 2],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.selfAction(
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.selfAction(
         motionActionContext(body, params, { seed: "roll", offset: 4 }),
-      );
-      const replay: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanExpression.selfAction(
+      ));
+      const replay: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanExpression.selfAction(
         motionActionContext(body, params, { seed: "roll", offset: 12 }),
-      );
+      ));
       const start: number = 0.4;
       const stop: number = start + count;
       const peaks: readonly IAutoMovieMotionEvent[] = plan.events.filter(
@@ -297,14 +253,12 @@ describe("everyday expression plan", () => {
         ), [...bones], `${params.kind} acts only on the named joints`);
       assert.deepStrictEqual(handContacts(plan), [], `${params.kind} makes no hand contact`);
     }
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanExpression.selfAction(
-          motionActionContext(body, { kind: "neckRoll", count: 0 }),
-        ),
+    const refusal = AutoMovieMotionHumanExpression.selfAction(
+      motionActionContext(body, { kind: "neckRoll", count: 0 }),
     );
-    assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["parameter", "count"], "zero roll count");
+    assert.equal(refusal.success, false);
+    assert.equal(refusal.value, null);
+    assert.deepStrictEqual([refusal.errors[0]?.kind, refusal.errors[0]?.axis], ["parameter", "count"], "zero roll count");
   }
 
   /** Check the two displayed skin surfaces over the lumbar hold. */
@@ -413,19 +367,12 @@ describe("everyday expression plan", () => {
           contact.support.kind === "ground" && contact.start === 0 && contact.end === 1,
         ),
       ))(), `${name} preserves the entry stance`);
-    assert.deepStrictEqual(Object.keys(plan.interrupts), [
-      "stand",
-      "gesture",
-    ], `${name} cut targets`);
-    for (const target of ["stand", "gesture"] as const) {
-      const cut = plan.interrupts[target]![0]!;
-      assert.deepStrictEqual(cut.window, {
-        start: release,
-        end: 1,
-      }, `${name} cut window to ${target}`);
-      assert.deepStrictEqual([cut.kind, cut.entry], ["inertialize", 0], `${name} cut kind to ${target}`);
-      assert.ok(nclose(cut.blend!, 0.15, EPSILON), `${name} cut to ${target} blends over 0.15 s`);
-    }
+    assert.deepStrictEqual(Object.keys(plan.interrupts), ["any"], `${name} admits every destination after recovery`);
+    assert.equal(plan.interrupts.any!.length, 1);
+    const cut = plan.interrupts.any![0]!;
+    assert.deepStrictEqual(cut.window, { start: release, end: 1 }, `${name} preserves its protected stroke`);
+    assert.deepStrictEqual([cut.kind, cut.entry], ["inertialize", 0], `${name} cut kind`);
+    assert.ok(nclose(cut.blend!, 0.15, EPSILON), `${name} preserves its 0.15 s recovery blend`);
   }
 
   interface IVocalRow {
@@ -523,11 +470,11 @@ describe("everyday expression plan", () => {
    *
    * Scenarios:
    *
-   * 1. Laughter, guards and a covered cry preserve cues, contacts and refusals in the plan and display.
+   * 1. Laughter, guards and a covered cry preserve cues, contacts and refusals in the plan.
    * 2. Neck and shoulder rolls stay on their named joints and replay their local cues.
    *
    * @evidence contracts/development/common.md#meaningful-documentation The cases describe expression timing, contact and the named joints in the roll.
-   * @evidence contracts/development/testing.md#behavioral-verification The cases use public expression and self-action plans and the covered cry's display verdicts.
+   * @evidence contracts/development/testing.md#behavioral-verification The cases use public expression and self-action plans.
    * @evidence contracts/development/testing.md#independent-expectations Authored cue seconds, anatomical sites and requested repetitions anchor the expectations.
    */
   test("Check everyday expression cues, self-contact and self-action roll plans", async () => {

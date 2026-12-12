@@ -18,12 +18,19 @@ export namespace IAutoMovieMotionHumanStreetDance {
     /** The groove. */
     groove: Groove;
 
-    /** Beats per minute, positive; the dance law's `BPM` when absent. */
+    /**
+     * Beats per minute, positive; the dance law's `BPM` when absent.
+     *
+     * @exclusiveMinimum 0
+     */
     bpm?: number;
 
     /**
      * How many beats, a whole number of at least 1; 8 when absent, at the dance
      * law's tempo (`dance.BPM`, 0.5 s a beat): 4 s plus one beat.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 
@@ -38,6 +45,8 @@ export namespace IAutoMovieMotionHumanStreetDance {
      * seconds. The nonnegative value defaults to 0.02. A novice can use the
      * full bound, an elite one quarter. Anticipation ends at the action's
      * start. An exact lock keeps every cue even when `vary` is positive.
+     *
+     * @minimum 0
      */
     vary?: number;
 

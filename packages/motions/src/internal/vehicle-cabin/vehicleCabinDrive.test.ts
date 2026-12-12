@@ -4,8 +4,9 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex, AutoMovieEngineFilmTolerance, AutoMovieEngineQuaternion, AutoMovieEngineRigidTransform, AutoMovieEngineVector3 } from "@automovie/engine";
 import type { IAutoMovieAffordance, IAutoMovieMotionHumanPrepared, IAutoMovieMotionHumanProp, IAutoMovieRigidTransform, IAutoMovieVector3 } from "@automovie/interface";
 import type { AutoMovieMotionHumanVehicleCabin } from "../../carrier/AutoMovieMotionHumanVehicleCabin";
-import { AutoMovieMotionHumanPosture, AutoMovieMotionHumanRefusal } from "../../index";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { AutoMovieMotionHumanPosture } from "../../index";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { vehicleRiderFixture } from "../test/motions/fixtures/vehicleRiderFixture";
 import { motionActionContext } from "../test/motions/motionActionContext";
@@ -98,7 +99,7 @@ describe("carrier vehicle cabin plan", () => {
         command: "adjustThrottle",
       },
     ]) {
-      const plan: IAutoMovieMotionHumanPrepared = row.prepare();
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(row.prepare());
       assert.ok(nclose(plan.end, 2.75, 1e-12));
       assert.equal(plan.decisive, row.command);
       for (const [name, seconds] of [[row.scan, 0.75], [row.command, 1.5], ["recover", 2]] as const)
@@ -158,7 +159,7 @@ describe("carrier vehicle cabin plan", () => {
       );
       const replay = vehicleRiderFixture.prepareRead(
         motionActionContext(body, {}, options),
-        row.prepare(),
+        requireMotionValue(row.prepare()),
       );
       const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
       const rightHand = body.poseResolution.prepareBones(["rightHand"]);
@@ -181,12 +182,12 @@ describe("carrier vehicle cabin plan", () => {
       assert.ok(nclose(read(2.25).root.z - fixture.posture.root.z, 0.18, 1e-8));
     }
 
-    assert.equal(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    assert.equal(readMotionFinding(
       humanVehicleCabinDrive(motionActionContext(body, {
         ...driving, selector: { ...lever, angle: 21 },
       }, options)),
     )?.axis, "mechanism");
-    assert.equal(captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    assert.equal(readMotionFinding(
       humanVehicleCabinPilot(motionActionContext(body, piloting, {
         ...options, base: { kind: "standing" },
       })),

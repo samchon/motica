@@ -4,7 +4,7 @@ import type {
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionFrameSample,
   IAutoMovieMotionPose,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /** Place the kernel's body and ordered blade channels together on the film clock. */
@@ -13,7 +13,7 @@ export function bind<Link extends string>(
   offset: number,
   plan: AutoMovieEngineMotionRotorcraft.IPlan,
   links: readonly Link[],
-): IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>> {
+): IAutoMovieResult.ISuccess<IAutoMovieMotionEntityPlan<Link>, never> {
   const { start, end, at, turns, instants } = plan;
   return {
     success: true,

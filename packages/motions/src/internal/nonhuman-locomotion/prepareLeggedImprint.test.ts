@@ -14,8 +14,9 @@ import type { IAutoMovieMotionGround, IAutoMovieVector3 } from "@automovie/inter
 
 import { prepareLeggedImprint } from "./prepareLeggedImprint";
 import { move } from "./legged-motion/move";
+import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
 
-const horse = AutoMovieArchetypeHorse.create({}, 1);
+const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
 const entity = AutoMovieArchetypeQuadrupedEntity.of(horse);
 const reader = AutoMovieEngineEntity.prepare(entity);
 const ground: IAutoMovieMotionGround = { height: (): number => 0 };
@@ -32,7 +33,7 @@ const result = move({
   body: { withers: horse.dimensions.withersHeight!, hip: 0.98, mass: 500 },
   entity,
   ground,
-  trajectory: trajectory.plan,
+  trajectory: trajectory.value,
 });
 assert.ok(result.success);
 /** The movement admitted above. */
@@ -165,8 +166,9 @@ describe("prepareLeggedImprint", () => {
         })),
       });
       assert.ok(!result.success);
-      assert.equal(result.axis, axis);
-      assert.equal(result.type, "contact");
+      assert.deepEqual(result.errors.map((error) => [error.domain, error.path]), [
+        ["constraint", `$input.${axis}`],
+      ]);
     }
   });
 });

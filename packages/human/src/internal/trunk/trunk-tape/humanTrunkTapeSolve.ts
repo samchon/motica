@@ -8,14 +8,17 @@ import {
 import type {
   IAutoMovieConstructionView,
   IAutoMovieHumanTrunkTape,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewCurves,
   IAutoMovieViewPart,
   IAutoMovieViewSection,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanResultFailure } from "../../result/humanResultFailure";
 import { HUMAN_TRUNK_TAPE_PHASES } from "./HUMAN_TRUNK_TAPE_PHASES";
+import { humanResultReason } from "../../result/humanResultReason";
+import { humanResultContext } from "../../result/humanResultContext";
 
 /**
  * Solve the base's shoulder at the site.
@@ -57,7 +60,7 @@ export function humanTrunkTapeSolve(
             producer: input.producer,
             level: 2,
             contract: "parent tape cut",
-            detail: `${parent.name}: ${parent.points.reason}`,
+            detail: `${parent.name}: ${humanResultReason(parent.points)}`,
           },
         ],
       };
@@ -87,7 +90,7 @@ export function humanTrunkTapeSolve(
     });
   }
   for (const mass of input.masses) {
-    const points: IAutoMovieResult<[number, number][]> = cut(
+    const points: IAutoMovieResult<[number, number][], IAutoMovieGeometryError, null> = cut(
       mass,
       input.plane.y,
       owners,
@@ -100,7 +103,7 @@ export function humanTrunkTapeSolve(
             producer: input.producer,
             level: 2,
             contract: "source tape cut",
-            detail: points.reason,
+            detail: humanResultReason(points),
           },
         ],
       };
@@ -129,7 +132,7 @@ export function humanTrunkTapeSolve(
     const points: [number, number][] = [];
     for (const parent of input.parentsAt?.(r) ?? []) {
       if (!parent.points.success) {
-        unavailable = `${parent.name}: ${parent.points.reason}`;
+        unavailable = `${parent.name}: ${humanResultReason(parent.points)}`;
         return [];
       }
       for (const [index, point] of parent.points.value.entries()) {
@@ -278,7 +281,7 @@ function cut(
     [number, number],
     ICutOwnersEntry
   >,
-): IAutoMovieResult<[number, number][]> {
+): IAutoMovieResult<[number, number][], IAutoMovieGeometryError, null> {
   const out: [number, number][] = [];
   const axis: IAutoMovieConstructionView["axis"] = mass.view.axis;
   if (
@@ -291,16 +294,31 @@ function cut(
     Math.abs(axis.v.z) !== 1 ||
     Math.abs(axis.origin.y * 1000 - y) > ON_PLANE
   )
-    return humanResultFailure(`${mass.part.name}: tape needs the actual fixed AP chart at the common generating level`);
+    return humanResultFailure(
+      `${mass.part.name}: tape needs the actual fixed AP chart at the common generating level`,
+      "$input.mass.part.axis",
+      y,
+      "an actual fixed AP chart at the generating level",
+    );
   const prepared: IAutoMovieViewCurves.IResult = AutoMovieEngineViewCurves.create(
     mass.part,
   );
   if (prepared.diagnostics.length !== 0)
-    return humanResultFailure(`${mass.part.name}: ${JSON.stringify(prepared.diagnostics)}`);
+    return humanResultFailure(
+      `${mass.part.name}: ${JSON.stringify(prepared.diagnostics)}`,
+      "$input.mass.part",
+      prepared.diagnostics,
+      "admitted tape-edge source curves",
+    );
   for (const curve of prepared.curves) {
     if (!curve.name.startsWith("side.")) continue;
     if (curve.outline === null)
-      return humanResultFailure(`${mass.part.name}: unavailable original tape edge ${curve.name}`);
+      return humanResultFailure(
+        `${mass.part.name}: unavailable original tape edge ${curve.name}`,
+        "$input.mass.part",
+        curve.name,
+        "an admitted original side-edge curve",
+      );
     const [s0, s1]: readonly [number, number] = curve.outline.domain;
     const stations: Set<number> = new Set([
       ...curve.outline.knots.map(
@@ -314,7 +332,7 @@ function cut(
       const pointResult: ReturnType<typeof AutoMovieEngineViewCurves.at> =
         AutoMovieEngineViewCurves.at(curve, mass.part.axis, station);
       if (!pointResult.success)
-        return humanResultFailure(`${mass.part.name}: ${pointResult.reason}`);
+        return humanResultContext(pointResult, `${mass.part.name}`);
       const point: typeof pointResult.value = pointResult.value;
       const position: [number, number] = [point.point[0], point.point[2]];
       out.push(position);

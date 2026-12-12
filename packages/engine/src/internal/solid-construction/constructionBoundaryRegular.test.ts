@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieLoftSectionFrame } from "@automovie/interface";
 
 
@@ -22,27 +24,27 @@ describe("constructionBoundaryRegular", () => {
   const frame = (first: IAutoMovieLoftSectionFrame, at: IAutoMovieLoftSectionFrame = value): ConstructionBoundaryFrameJets => [at, first, still];
 
   test("admits a plane advancing along its normal", () => {
-    assert.equal(constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }), [0, 0]), null);
+    assert.equal(requireGeometryValue(constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }), [0, 0])), null);
   });
 
   test("counts the lift's first derivative into the transverse speed", () => {
-    assert.equal(constructionBoundaryRegular(field, frame(still), [0, 2]), null);
+    assert.equal(requireGeometryValue(constructionBoundaryRegular(field, frame(still), [0, 2])), null);
     assert.equal(
-      constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }), [0, -1]),
+      readMissingGeometryRefusal(constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }), [0, -1])),
       "The shared native end has a degenerate or nontransverse frame/lift jet.",
     );
   });
 
   test("refuses a frame without a normal", () => {
     assert.equal(
-      constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }, { origin: [0, 0, 0], u: [1, 0, 0], v: [2, 0, 0] }), [0, 0]),
+      readMissingGeometryRefusal(constructionBoundaryRegular(field, frame({ ...still, origin: [0, 1, 0] }, { origin: [0, 0, 0], u: [1, 0, 0], v: [2, 0, 0] }), [0, 0])),
       "The shared native end has a degenerate or nontransverse frame/lift jet.",
     );
   });
 
   test("refuses a plane whose normal turns", () => {
     assert.equal(
-      constructionBoundaryRegular(field, frame({ origin: [0, 1, 0], u: [0, 1, 0], v: [0, 0, 0] }), [0, 0]),
+      readMissingGeometryRefusal(constructionBoundaryRegular(field, frame({ origin: [0, 1, 0], u: [0, 1, 0], v: [0, 0, 0] }), [0, 0])),
       "Different section orders require a boundary plane without normal turning.",
     );
   });

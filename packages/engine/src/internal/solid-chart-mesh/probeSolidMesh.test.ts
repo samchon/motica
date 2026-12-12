@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -31,7 +32,7 @@ describe("probeSolidMesh", () => {
         edges.push({ a: 4, b: 5, turn: 0 });
       }
       const probe = probeSolidMesh(vertices, edges, walk, undefined);
-      if (!probe.success) assert.fail(probe.reason);
+      if (!probe.success) assert.fail(readGeometryFailureReason(probe));
       const [x, y] = probe.value;
       assert.ok(x > 0 && x < 1 && y > 1 && y < 2);
       if (sliver && x >= 0.25 && x <= 0.75) assert.ok(y > upper);
@@ -66,7 +67,7 @@ describe("probeSolidMesh", () => {
       winding: 0,
     };
     const probe = probeSolidMesh(vertices, edges, walk, period);
-    if (!probe.success) assert.fail(probe.reason);
+    if (!probe.success) assert.fail(readGeometryFailureReason(probe));
     const [x, y] = probe.value;
     assert.ok(Number.isFinite(x) && Number.isFinite(y));
     assert.ok(x > 0 && x < 1 && y > 0 && y < 1);

@@ -2,7 +2,7 @@ import type { AutoMovieCliInspectTypes } from "../../inspect/AutoMovieCliInspect
 import { splitPageHostOptions } from "../page/splitPageHostOptions";
 import { INSPECT_HOST_OPTIONS } from "./INSPECT_HOST_OPTIONS";
 
-/** Admit Inspector host options and retain the request arguments. */
+/** Admit inspector host options and retain the request arguments. */
 export function readInspectHostOptions(
   values: ReadonlyMap<string, string>,
 ): AutoMovieCliInspectTypes.HostOptions {

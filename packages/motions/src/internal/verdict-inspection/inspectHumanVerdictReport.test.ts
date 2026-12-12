@@ -60,6 +60,7 @@ describe("inspectHumanVerdictReport", () => {
           ["/people/0001", "/people/0002"],
           {
             rank: 0.05,
+            time: { filmTime: 0.5 },
             measurements: [
               { name: "partner", value: 0.05, limit: 0.01, unit: "m" },
               { name: "seconds", value: 0.5, unit: "s" },
@@ -71,6 +72,7 @@ describe("inspectHumanVerdictReport", () => {
           ["/people/0003"],
           {
             rank: 0.03,
+            time: { filmTime: 2 },
             measurements: [
               { name: "floor", value: 0.03, limit: 0.01, unit: "m" },
               { name: "seconds", value: 2, unit: "s" },

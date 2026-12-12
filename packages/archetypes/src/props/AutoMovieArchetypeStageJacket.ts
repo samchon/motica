@@ -13,15 +13,12 @@ export namespace AutoMovieArchetypeStageJacket {
    *
    * @param params An optional identity and authored dimensions in metres.
    * @param seed Selects dimensions left unbound by the author.
-   * @returns A model with separate front and back collar holds, wear, sleeve,
-   *   exit and closure contacts.
-   * @throws {AutoMovieArchetypeRefusal} When an authored dimension is outside
-   *   its band.
+   * @returns The admitted model or independent authored input findings.exit and closure contacts.
    */
   export function create(
     params: AutoMovieArchetypeStageJacket.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageJacket.Affordance,
     AutoMovieArchetypeStageJacket.Dimension
   > {

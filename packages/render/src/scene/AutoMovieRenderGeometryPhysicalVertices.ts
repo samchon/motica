@@ -7,12 +7,14 @@ import { writeOwnedGeometryPhysicalVertices } from "../internal/scene-assembly/w
 /**
  * Owned physical source correspondence on generated geometry, or readonly
  * source-pair decoding on an already-loaded static glTF geometry. Neither path
- * changes vertex attributes, opaque source IDs, nullable legacy incidence or
- * caller-owned imported records. Identity is not an anatomical certification.
+ * changes vertex attributes, opaque source IDs, null position-welded entries
+ * or caller-owned imported records. Identity is not an anatomical
+ * certification.
  */
 export class AutoMovieRenderGeometryPhysicalVertices {
   /**
-   * Read an owned table, returning absence for an ordinary legacy geometry.
+   * Read an owned table, returning absence for a geometry without one, whose
+   * vertices are all position-derived.
    * Present malformed/orphan wire data refuses instead of inferring identity.
    * glTF accessors may be interleaved: getters read the declared components,
    * whereas their backing array includes unrelated attributes and padding.

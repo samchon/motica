@@ -37,6 +37,16 @@ describe("prepareValidateJointRom", () => {
     assert.deepEqual(rows, [["rom", "p.abduction", "leftLowerArm abduction must be within [-20, 70]° (anatomical ROM), but was 80 (10° past limit)", 80, 10]]);
   });
 
+  test("reads the external-rotation ceiling raised by flexion", () => {
+    const [rows, sink] = collect();
+    const hip: IAutoMovieJointConstraint = { ...BOX, twist: { min: -45, max: 45 }, twistFlexed: { flexion: 90, max: 60 } };
+    // Flexed 60 degrees, the ceiling is 45 + (60 - 45) * 2 / 3 = 55; straight, 45.
+    prepareValidateJointRom("leftUpperLeg", hip)({ bone: "leftUpperLeg", flexion: 60, abduction: 0, twist: 54 }, "p", sink);
+    assert.deepEqual(rows, []);
+    prepareValidateJointRom("leftUpperLeg", hip)({ bone: "leftUpperLeg", flexion: 0, abduction: 0, twist: 54 }, "p", sink);
+    assert.deepEqual(rows, [["rom", "p.twist", "leftUpperLeg twist must be within [-45, 45]° (anatomical ROM), but was 54 (9° past limit)", 54, 9]]);
+  });
+
   test("reports a swing past the joint's cone", () => {
     const [rows, sink] = collect();
     const cone: IAutoMovieJointConstraint = { flexion: { min: -90, max: 90 }, abduction: { min: -90, max: 90 }, twist: null, swingDeg: 60 };

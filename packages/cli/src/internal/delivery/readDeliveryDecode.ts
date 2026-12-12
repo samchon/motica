@@ -4,10 +4,11 @@ import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
  * Reads native video timing and detector markers from a successful FFmpeg
  * delivery decode. It also identifies the input's first audio stream when one
  * is listed, allowing the host to decide whether the audio pass is required.
- * Parameter log: Complete stderr from a successful video decode.
- * Parameter expected: Commissioned rational frame rate and frame count.
- * Returns: Decoded video evidence and the independently observed audio stream
- * status.
+ *
+ * @param log Complete stderr from a successful video decode.
+ * @param expected Commissioned rational frame rate and frame count.
+ * @returns Decoded video evidence and the independently observed audio stream
+ *   status.
  */
 export async function readDeliveryDecode(
   log: string,
@@ -15,11 +16,11 @@ export async function readDeliveryDecode(
 ): Promise<IDeliveryDecode> {
   let videoIndex: number | undefined;
   let audioIndex: number | undefined;
-  let listingInput = false;
-  let inputListed = false;
+  let listingInput: boolean = false;
+  let inputListed: boolean = false;
   let timeBase: IAutoMovieDeliveryContentAudit.Ratio | undefined;
   let carrier: number | undefined;
-  let malformed = false;
+  let malformed: boolean = false;
   const frames: IFrame[] = [];
   const markers: IMarker[] = [];
 
@@ -30,33 +31,35 @@ export async function readDeliveryDecode(
         listingInput = false;
         inputListed = true;
       }
-      const match =
+      const match: RegExpExecArray | null =
         /^\s+Stream #0:(\d+)(?:\[[^\]]*\])?(?:\([^)]*\))?: (Video|Audio):/u.exec(
           line,
         );
       if (match !== null) {
-        const index = Number(match[1]);
+        const index: number = Number(match[1]);
         if (match[2] === "Video") videoIndex ??= index;
         if (match[2] === "Audio") audioIndex ??= index;
       }
     }
 
-    const video = /^\[Parsed_showinfo_\d+ @ [^\]]+\]\s+(.*)$/u.exec(line)?.[1];
+    const video: string | undefined =
+      /^\[Parsed_showinfo_\d+ @ [^\]]+\]\s+(.*)$/u.exec(line)?.[1];
     if (video !== undefined) {
-      const clock = /^config in time_base:\s*(\d+)\/(\d+),/u.exec(video);
+      const clock: RegExpExecArray | null =
+        /^config in time_base:\s*(\d+)\/(\d+),/u.exec(video);
       if (clock !== null) {
         if (timeBase !== undefined) malformed = true;
         timeBase = [Number(clock[1]), Number(clock[2])];
       }
       if (video.startsWith("n:")) {
-        const row =
+        const row: RegExpExecArray | null =
           /^n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(\S+)\s+duration:\s*(\d+)\s/u.exec(
             video,
           );
-        const index = Number(row?.[1]);
-        const pts = Number(row?.[2]);
-        const ptsTime = row?.[3];
-        const duration = Number(row?.[4]);
+        const index: number = Number(row?.[1]);
+        const pts: number = Number(row?.[2]);
+        const ptsTime: string | undefined = row?.[3];
+        const duration: number = Number(row?.[4]);
         if (
           ptsTime === undefined ||
           ![index, pts, duration, pts + duration].every(Number.isSafeInteger) ||
@@ -67,18 +70,18 @@ export async function readDeliveryDecode(
       }
     }
 
-    const metadata = /^\[Parsed_metadata_\d+ @ [^\]]+\]\s+(.*)$/u.exec(
-      line,
-    )?.[1];
+    const metadata: string | undefined =
+      /^\[Parsed_metadata_\d+ @ [^\]]+\]\s+(.*)$/u.exec(line)?.[1];
     if (metadata === undefined) continue;
     if (metadata.startsWith("frame:")) {
-      const row = /^frame:\s*\d+\s+pts:\s*(-?\d+)\s+pts_time:/u.exec(metadata);
+      const row: RegExpExecArray | null =
+        /^frame:\s*\d+\s+pts:\s*(-?\d+)\s+pts_time:/u.exec(metadata);
       carrier = row === null ? undefined : Number(row[1]);
       if (carrier === undefined || !Number.isSafeInteger(carrier))
         malformed = true;
       continue;
     }
-    const marker =
+    const marker: RegExpExecArray | null =
       /^lavfi\.(black_|freezedetect\.freeze_)(start|end)=(\S+)$/u.exec(
         metadata,
       );
@@ -103,16 +106,18 @@ export async function readDeliveryDecode(
             : "The delivery input stream listing was incomplete",
         }
       : { success: false, type: "missing" };
-  const inventory = {
+  const inventory: Pick<IDeliveryDecode, "audio" | "audioIndex"> = {
     audio,
     ...(audioIndex === undefined ? {} : { audioIndex }),
   };
   if (inputListed && videoIndex === undefined)
     return { video: { success: false, type: "missing" }, ...inventory };
 
-  const { AutoMovieEngineFrameClock } = await import("@automovie/engine");
-  const first = frames[0];
-  const last = frames.at(-1);
+  const {
+    AutoMovieEngineFrameClock,
+  }: typeof import("@automovie/engine") = await import("@automovie/engine");
+  const first: IFrame | undefined = frames[0];
+  const last: IFrame | undefined = frames.at(-1);
   if (
     malformed ||
     videoIndex === undefined ||
@@ -143,7 +148,8 @@ export async function readDeliveryDecode(
         frame.pts === AutoMovieEngineFrameClock.boundary(index, step) &&
         frame.duration === step,
     );
-  const observations = continuous ? readMarkers(markers, frames, timeBase) : [];
+  const observations: IAutoMovieDeliveryContentAudit.IObservation[] | undefined =
+    continuous ? readMarkers(markers, frames, timeBase) : [];
   if (observations === undefined)
     return {
       video: {
@@ -213,8 +219,8 @@ function readMarkers(
   timeBase: IAutoMovieDeliveryContentAudit.Ratio,
 ): IAutoMovieDeliveryContentAudit.IObservation[] | undefined {
   if (markers.length === 0) return [];
-  const byTick = new Map<number, IFrame>();
-  const byPrintedTime = new Map<string, IFrame | null>();
+  const byTick: Map<number, IFrame> = new Map();
+  const byPrintedTime: Map<string, IFrame | null> = new Map();
   for (const frame of frames) {
     byTick.set(frame.pts, frame);
     byPrintedTime.set(
@@ -225,11 +231,11 @@ function readMarkers(
   const open: Partial<Record<Detector, IFrame>> = {};
   const observations: IAutoMovieDeliveryContentAudit.IObservation[] = [];
   for (const marker of markers) {
-    const carrier = byTick.get(marker.carrier);
-    const start = open[marker.detector];
+    const carrier: IFrame | undefined = byTick.get(marker.carrier);
+    const start: IFrame | undefined = open[marker.detector];
     if (carrier === undefined) return undefined;
     if (marker.edge === "start") {
-      const origin =
+      const origin: IFrame | null | undefined =
         marker.detector === "frozen"
           ? byPrintedTime.get(marker.ptsTime)
           : carrier;
@@ -261,7 +267,7 @@ function readMarkers(
   }
 
   for (const detector of ["black", "frozen"] as const) {
-    const start = open[detector];
+    const start: IFrame | undefined = open[detector];
     if (start !== undefined)
       observations.push({
         detector,

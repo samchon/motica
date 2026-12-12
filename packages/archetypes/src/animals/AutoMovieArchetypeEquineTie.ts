@@ -3,6 +3,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import { endEquineTieArchetype } from "../internal/equine-body-placement/endEquineTieArchetype";
 import { layerEquineTieArchetype } from "../internal/equine-equipment/layerEquineTieArchetype";
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 
 /**
  * An equid tied by its lead to a ring or rail and untied again: the lead's held
@@ -35,13 +36,24 @@ export namespace AutoMovieArchetypeEquineTie {
     /**
      * Seconds carrying the lead between its hanging place and the bar,
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     carry: number;
 
-    /** Turns round the bar, a whole number from one. */
+    /**
+     * Turns round the bar, a whole number from one.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     wraps: number;
 
-    /** Seconds each turn takes, positive. */
+    /**
+     * Seconds each turn takes, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     wrap: number;
   }
 
@@ -56,12 +68,18 @@ export namespace AutoMovieArchetypeEquineTie {
     /** The bar's direction at the ring, horizontal, world. */
     axis: IAutoMovieVector3;
 
-    /** The radius the lead wraps the bar at, metres, positive. */
+    /**
+     * The radius the lead wraps the bar at, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
     /**
      * The longest the lead runs from the knot to the halter while tied, metres,
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     tether: number;
 
@@ -80,17 +98,15 @@ export namespace AutoMovieArchetypeEquineTie {
    * @param lead The lead's held-run contact.
    * @param length The lead's whole length, metres.
    * @param tie The tie.
-   * @returns The ride with the lead tied.
-   * @throws {RangeError} For malformed phases or geometry.
-   * @throws {AutoMovieArchetypeRefusal} At a tied sample whose halter is beyond
-   *   the tether, or for a lead line that cannot be laid.
+   * @returns The ride with the lead tied or a finding for its authored phases
+   *   or geometry. Each tied sample reports a halter beyond the tether.
    */
   export function layer<Id extends string, D extends string>(
     ride: AutoMovieArchetypeRide.IRide<Id, D>,
     lead: Id,
     length: number,
     tie: ITie,
-  ): AutoMovieArchetypeRide.IRide<Id, D> {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRide.IRide<Id, D>> {
     return layerEquineTieArchetype<Id, D>(ride, lead, length, tie);
   }
 

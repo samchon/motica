@@ -1,4 +1,7 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
   IAutoMovieMeshPlaneContour,
   IAutoMoviePlaneFrame,
   IAutoMovieRecoveryMeshIncidencePreparation,
@@ -12,8 +15,12 @@ import type {
   IAutoMovieRecoverySlabsInput,
 } from "@automovie/interface";
 
+import { completeRecovery } from "../operation-results/completeRecovery";
+import { terminateRecovery } from "../operation-results/terminateRecovery";
 import type { IRecoveryCancellation } from "../cancellation/IRecoveryCancellation";
 import { pollRecoveryCancellation } from "../cancellation/pollRecoveryCancellation";
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
+import { interruptedRecovery } from "../operation-results/interruptedRecovery";
 import {
   prepareRecoveryMeshIncidence,
 } from "../chart-topology/prepareRecoveryMeshIncidence";
@@ -61,38 +68,31 @@ export function observeRecoverySlabs(
   };
   try {
     if (pollRecoveryCancellation(cancellation))
-      return {
-        operator,
-        success: false,
-        type: "cancelled",
-        diagnostics: ["Cancelled before source slab observation"],
-      };
+      return interruptedRecovery(operator, recoveryCancellation("source-slab-admission"));
 
-    function checkpoint(): void {
-      if (pollRecoveryCancellation(cancellation))
-        throw new Error("Source slab observation cancelled");
+    function checkpoint(phase: string = "source-slab-cuts"): AutoMovieRecoveryBudgetCallback.ICheckpointStatus {
+      return pollRecoveryCancellation(cancellation) ? recoveryCancellation(phase) : undefined;
     }
-    function progress(phase: string, done: number, total: number): void {
-      checkpoint();
+    function progress(phase: string, done: number, total: number): AutoMovieRecoveryBudgetCallback.ICheckpointStatus {
+      const before: ReturnType<typeof checkpoint> = checkpoint(phase);
+      if (before?.success === false) return before;
       options.onProgress?.(phase, done, total);
-      checkpoint();
+      return checkpoint(phase);
     }
-    const frame: IAutoMoviePlaneFrame = createRecoveryPlaneFrame(
+    const registered: ReturnType<typeof createRecoveryPlaneFrame> = createRecoveryPlaneFrame(
       [0, 0, 0],
       input.axis,
       input.reference,
+      "$input.axis",
     );
+    if (!registered.success) return interruptedRecovery(operator, registered);
+    const frame: IAutoMoviePlaneFrame = registered.value;
     if (
       ![frame.n, frame.u, frame.v].every(
         (axis: [number, number, number]): boolean => Math.hypot(...axis) > 0,
       )
     )
-      return {
-        operator,
-        success: false,
-        type: "refused",
-        diagnostics: ["Source slab frame is unresolved"],
-      };
+      return terminateRecovery(operator, "refused", ["Source slab frame is unresolved"]);
     const physicalFrame: IAutoMovieRecoverySlabs["frame"] = {
       originMm: [...frame.origin],
       n: [...frame.n],
@@ -106,15 +106,15 @@ export function observeRecoverySlabs(
         saved.exactCoordinateAliases !== input.exactCoordinateAliases ||
         !sameFrame(saved.frame, physicalFrame)
       )
-        return {
+        return terminateRecovery(
           operator,
-          success: false,
-          type: "refused",
-          diagnostics: [
+          "refused",
+          [
             `Saved section ${saved.coordinateMm} has a different caller source, selection, exact-alias policy or physical frame`,
           ],
-        };
-    progress("source-slab-cuts", 0, input.savedSections.length);
+        );
+    let stopped: ReturnType<typeof progress> = progress("source-slab-cuts", 0, input.savedSections.length);
+    if (stopped?.success === false) return interruptedRecovery(operator, stopped);
     const prepared: IAutoMovieRecoveryMeshIncidencePreparation.IResult =
       prepareRecoveryMeshIncidence(input, input.verticesMm);
     const heights: number[] = input.verticesMm.map(
@@ -134,8 +134,45 @@ export function observeRecoverySlabs(
       true,
     );
     const sections: IAutoMovieRecoverySlabs["sections"] = [];
+    function observation(
+      slabs: IAutoMovieRecoverySlabObservation[],
+      coverage: IAutoMovieRecoveryResult.Coverage,
+      findings: readonly IAutoMovieRecoveryError[],
+    ): IAutoMovieRecoveryResult<IAutoMovieRecoverySlabs> {
+      const value: IAutoMovieRecoverySlabs = {
+        name: input.name,
+        sourceIdentity: input.sourceIdentity,
+        sourceSelectionIdentity: input.sourceSelectionIdentity,
+        axis: [...input.axis],
+        reference: [...input.reference],
+        frame: physicalFrame,
+        bindingAuthority: "raw-cut-addresses-and-closure-only",
+        callerBindingRequired: true,
+        curveCoefficientsRead: false,
+        sections,
+        slabs,
+      };
+      return completeRecovery(
+        operator, coverage, value,
+        [
+          "Caller source/selection/artifact identities were compared, not hashed; the caller owns byte and registration verification",
+          "Raw contour ordinals, source face sets and admitted closure were verified; symbolic curve names do not verify coefficients, degree, phase, direction, fit error or transverse jets",
+          "No coefficient was read or fitted; failed coefficient resume and generated-surface authorization remain unsupported",
+        ],
+        findings,
+      );
+    }
+    function interrupted(
+      failure: IAutoMovieResult.IFailure<unknown, IAutoMovieRecoveryError>,
+      slabs: IAutoMovieRecoverySlabObservation[] = [],
+    ): IAutoMovieRecoveryResult<IAutoMovieRecoverySlabs> {
+      return sections.length === 0 && slabs.length === 0
+        ? interruptedRecovery(operator, { ...failure, value: null })
+        : observation(slabs, "partial", [...(failure.warnings ?? []), ...failure.errors]);
+    }
     for (const [sectionIndex, saved] of input.savedSections.entries()) {
-      checkpoint();
+      stopped = checkpoint();
+      if (stopped?.success === false) return interrupted(stopped);
       const origin: [number, number, number] = [
         frame.n[0] * saved.coordinateMm,
         frame.n[1] * saved.coordinateMm,
@@ -153,19 +190,15 @@ export function observeRecoverySlabs(
           prepared,
           checkpoint,
         });
-      if (!bound.success)
-        return {
-          operator,
-          success: false,
-          type: "refused",
-          diagnostics: [bound.diagnostic],
-        };
+      if (!bound.success) return interrupted(bound);
+      if (bound.value === null) throw new Error("Saved section binding produced no section.");
       sections.push(bound.value);
-      progress(
+      stopped = progress(
         "source-slab-cuts",
         sectionIndex + 1,
         input.savedSections.length,
       );
+      if (stopped?.success === false) return interrupted(stopped);
     }
     let partial: boolean = sections.some(
       (section: IAutoMovieRecoverySlabs["sections"][number]): boolean =>
@@ -175,8 +208,9 @@ export function observeRecoverySlabs(
         ),
     );
     let completed: number = 0;
-    progress("source-slabs", 0, input.slabPairs.length);
-    const slabs: IAutoMovieRecoverySlabObservation[] =
+    stopped = progress("source-slabs", 0, input.slabPairs.length);
+    if (stopped?.success === false) return interrupted(stopped);
+    const observed: ReturnType<typeof observeRecoverySourceSlabs> =
       observeRecoverySourceSlabs({
         prepared,
         heights,
@@ -193,9 +227,10 @@ export function observeRecoverySlabs(
             section: IAutoMovieRecoverySlabs["sections"][number],
           ): typeof section.sourceLineage => section.sourceLineage,
         ),
-        checkpoint,
-        observe: (record: IAutoMovieRecoverySlabObservation): void => {
-          checkpoint();
+        checkpoint: (): ReturnType<typeof checkpoint> => checkpoint("source-slabs"),
+        observe: (record: IAutoMovieRecoverySlabObservation): AutoMovieRecoveryBudgetCallback.ICheckpointStatus => {
+          const before: ReturnType<typeof checkpoint> = checkpoint("source-slabs");
+          if (before?.success === false) return before;
           partial ||=
             record.issues.length > 0 ||
             record.events.some(
@@ -212,43 +247,23 @@ export function observeRecoverySlabs(
                 component.topology.orientable !== true,
             );
           options.onSourceSlab?.(structuredClone(record));
-          checkpoint();
-          progress("source-slabs", ++completed, input.slabPairs.length);
+          const after: ReturnType<typeof checkpoint> = checkpoint("source-slabs");
+          if (after?.success === false) return after;
+          return progress("source-slabs", ++completed, input.slabPairs.length);
         },
       });
-    checkpoint();
-    return {
-      operator,
-      success: true,
-      type: partial ? "partial" : "complete",
-      value: {
-        name: input.name,
-        sourceIdentity: input.sourceIdentity,
-        sourceSelectionIdentity: input.sourceSelectionIdentity,
-        axis: [...input.axis],
-        reference: [...input.reference],
-        frame: physicalFrame,
-        bindingAuthority: "raw-cut-addresses-and-closure-only",
-        callerBindingRequired: true,
-        curveCoefficientsRead: false,
-        sections,
-        slabs,
-      },
-      diagnostics: [
-        "Caller source/selection/artifact identities were compared, not hashed; the caller owns byte and registration verification",
-        "Raw contour ordinals, source face sets and admitted closure were verified; symbolic curve names do not verify coefficients, degree, phase, direction, fit error or transverse jets",
-        "No coefficient was read or fitted; failed coefficient resume and generated-surface authorization remain unsupported",
-      ],
-    };
+    if (!observed.success) return interrupted(observed, observed.value ?? []);
+    stopped = checkpoint("source-slab-publication");
+    if (stopped?.success === false) return interrupted(stopped, observed.value);
+    return observation(observed.value, partial ? "partial" : "complete", observed.warnings ?? []);
   } catch (failure: unknown) {
-    return {
+    return terminateRecovery(
       operator,
-      success: false,
-      type: cancellation.requested ? "cancelled" : "failed",
-      diagnostics: [
+      "failed",
+      [
         failure instanceof Error ? failure.message : String(failure),
       ],
-    };
+    );
   }
 }
 

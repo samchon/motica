@@ -17,6 +17,6 @@ export function radius(
   angle: number,
 ): IAutoMoviePolarSector.Jet {
   const ray: IAutoMovieConicArc.IRay | null = locate(patch, angle);
-  if (ray === null) throw unread(patch, angle);
+  if (ray === null) throw new Error(unread(patch, angle));
   return ray.radial;
 }

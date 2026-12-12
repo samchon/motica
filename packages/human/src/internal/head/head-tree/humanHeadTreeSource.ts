@@ -6,6 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanHeadTreeView } from "./humanHeadTreeView";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Evaluate an explicit metre declaration for fixed-chart caliper bases and
@@ -26,6 +27,6 @@ export function humanHeadTreeSource(
   const declaration: IAutoMovieConstructionView = humanHeadTreeView(part);
   const evaluated = AutoMovieEngineConstructionViews.part(declaration);
   if (!evaluated.success)
-    throw new Error(`Head source ${part.name}: ${evaluated.reason}`);
+    throw new Error(`Head source ${part.name}: ${humanResultReason(evaluated)}`);
   return { part: evaluated.value, view: declaration };
 }

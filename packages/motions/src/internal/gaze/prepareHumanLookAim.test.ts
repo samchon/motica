@@ -1,11 +1,16 @@
+import type {
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
+} from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { prepareAuthoredHumanPhaseSequence } from "../phase-clock/prepareAuthoredHumanPhaseSequence";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { prepareAuthoredHumanPhaseSequenceResult } from "../phase-clock/prepareAuthoredHumanPhaseSequenceResult";
 import { prepareHumanLookAim } from "./prepareHumanLookAim";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -14,12 +19,10 @@ describe("prepareHumanLookAim", () => {
   test("refuses a root bone that is not an ancestor of the aimed effector", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "aim"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "aim", length: 1, fixed: true, event: false }],
-    });
-    assert.throws(
-      () =>
-        prepareHumanLookAim(context, {
+    }));
+    const result = prepareHumanLookAim(context, {
           phases,
           start: "start",
           end: "end",
@@ -33,17 +36,17 @@ describe("prepareHumanLookAim", () => {
               rotation: { x: 0, y: 0, z: 0, w: 1 },
             },
           },
-        }),
-      { name: "HumanRefusal", kind: "parameter", axis: "root", value: "leftUpperLeg" },
-    );
+        });
+    const finding = readMotionFinding(result);
+    assert.deepEqual([finding.kind, finding.path, finding.value], ["parameter", "root", "leftUpperLeg"]);
   });
 
   test("emits a live aim track with monotonically increasing weights for track='live' and static joint tracks for track='frozen'", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {});
-    const phases = prepareAuthoredHumanPhaseSequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "aim"> = requireMotionValue(prepareAuthoredHumanPhaseSequenceResult(context, {
       phases: [{ name: "aim", length: 1, fixed: true, event: false }],
-    });
+    }));
     const common = {
       phases,
       start: "start" as const,
@@ -60,7 +63,7 @@ describe("prepareHumanLookAim", () => {
       },
     };
 
-    const live = prepareHumanLookAim(context, { ...common, track: "live" });
+    const live = requireMotionValue(prepareHumanLookAim(context, { ...common, track: "live" }));
     assert.equal(live.tracks.length, 1);
     assert.equal(live.tracks[0]!.type, "aim");
     assert.equal(live.inputs.length, 1);
@@ -73,7 +76,7 @@ describe("prepareHumanLookAim", () => {
       assert.ok(nclose(live.tracks[0]!.chain[1]!.weight, 1, 1e-12));
     }
 
-    const still = prepareHumanLookAim(context, { ...common, track: "frozen" });
+    const still = requireMotionValue(prepareHumanLookAim(context, { ...common, track: "frozen" }));
     assert.equal(still.inputs.length, 0);
     assert.equal(still.tracks.length, 2);
     assert.ok(still.tracks.every((t): boolean => t.type === "joint"));

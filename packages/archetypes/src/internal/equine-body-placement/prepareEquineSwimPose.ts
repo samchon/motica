@@ -12,10 +12,11 @@ import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetyp
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
+import { QUADRUPED_SKELETON_PARENTS } from "../quadruped-anatomy/QUADRUPED_SKELETON_PARENTS";
 import type { IQuadrupedWorldPosePose } from "../quadruped-placement/IQuadrupedWorldPosePose";
+import { carryQuadrupedRigChildren } from "../quadruped-placement/carryQuadrupedRigChildren";
 import { EQUINE_LATERAL } from "./EQUINE_LATERAL";
 import type { IEquineSwimStrokeAngles } from "./IEquineSwimStrokeAngles";
-import { parentEquineSwimPose } from "./parentEquineSwimPose";
 import { prepareEquineSwimStroke } from "./prepareEquineSwimStroke";
 
 /**
@@ -59,7 +60,9 @@ export function prepareEquineSwimPose(
     prepareEquineSwimStroke("hind");
   // Each bone's parent, at the bone's place in the skeleton's bones.
   const parents: readonly (AutoMovieArchetypeQuadrupedBody.Bone | null)[] =
-    QUADRUPED_SKELETON_BONES.map(parentEquineSwimPose);
+    QUADRUPED_SKELETON_BONES.map(
+      (bone: AutoMovieArchetypeQuadrupedBody.Bone): AutoMovieArchetypeQuadrupedBody.Bone | null => QUADRUPED_SKELETON_PARENTS[bone],
+    );
   return pose;
 
   function pose(
@@ -134,21 +137,23 @@ export function prepareEquineSwimPose(
       }
     }
 
-  // Parent-local rotations of the posed model frames, the trunk placed in the world.
+  // Parent-local rotations of the posed model frames, each bone the stroke leaves in place carried by its parent, the trunk placed in the world.
+    const posed: readonly (IAutoMovieTransform | undefined)[] =
+      carryQuadrupedRigChildren(neutral, frames);
     const local: IAutoMovieQuaternion[] = [];
-    frames.forEach((frame: IAutoMovieTransform | undefined, k: number): void => {
+    posed.forEach((frame: IAutoMovieTransform | undefined, k: number): void => {
     if (frame === undefined) return;
     const parent: AutoMovieArchetypeQuadrupedBody.Bone | null = parents[k]!;
     if (parent !== null)
       local[k] = AutoMovieEngineQuaternion.multiply(
-        AutoMovieEngineQuaternion.inverse(frames[QUADRUPED_SKELETON_INDEX[parent]]!.rotation),
+        AutoMovieEngineQuaternion.inverse(posed[QUADRUPED_SKELETON_INDEX[parent]]!.rotation),
         frame.rotation,
       );
   });
     return {
       root: AutoMovieArchetypeFrame.compose(
         placement,
-        frames[QUADRUPED_SKELETON_INDEX.trunk]!,
+        posed[QUADRUPED_SKELETON_INDEX.trunk]!,
       ),
       local,
     };

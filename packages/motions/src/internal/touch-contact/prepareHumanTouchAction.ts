@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanTouch,
 } from "@automovie/interface";
 
@@ -40,10 +39,15 @@ import { act } from "./prepare-human-touch-action/act";
 export function prepareHumanTouchAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTouch.IParams>,
   duration?: number,
-): IAutoMovieMotionHumanAuthoring.IPrepare {
+): ReturnType<typeof act> {
+  const prepared: ReturnType<typeof act> = act(context, duration);
+  if (!prepared.success) return prepared;
   return {
-    ...act(context, duration),
-    interrupts: HUMAN_TOUCH_INTERRUPTS,
-    overlay: HUMAN_TOUCH_OVERLAY,
+    ...prepared,
+    value: {
+      ...prepared.value,
+      interrupts: HUMAN_TOUCH_INTERRUPTS,
+      overlay: HUMAN_TOUCH_OVERLAY,
+    },
   };
 }

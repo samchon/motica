@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector3Tuple } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryChartBoundary } from "./createRecoveryChartBoundary";
 
 describe("createRecoveryChartBoundary", (): void => {
@@ -10,8 +11,8 @@ describe("createRecoveryChartBoundary", (): void => {
 
   test("fits one canonical boundary shared by a path and its reverse", (): void => {
     const owner = createRecoveryChartBoundary(policy);
-    const forward = owner.get(["a", "b", "c"], straight);
-    const backward = owner.get(["c", "b", "a"], [...straight].reverse());
+    const forward = requireRecoveryValue(owner.get(["a", "b", "c"], straight));
+    const backward = requireRecoveryValue(owner.get(["c", "b", "a"], [...straight].reverse()));
     assert.equal(owner.size(), 1);
     assert.equal(forward.id, backward.id);
     assert.notEqual(forward.reversed, backward.reversed);
@@ -24,7 +25,7 @@ describe("createRecoveryChartBoundary", (): void => {
 
   test("splits the fit at a turn sharper than the corner threshold", (): void => {
     const owner = createRecoveryChartBoundary(policy);
-    const bent = owner.get(["p", "q", "r"], [[0, 0, 0], [2, 0, 0], [2, 2, 0]]);
+    const bent = requireRecoveryValue(owner.get(["p", "q", "r"], [[0, 0, 0], [2, 0, 0], [2, 2, 0]]));
     // The right-angle corner at (2,0,0) must end a span exactly.
     assert.ok(bent.fit.curve.spans.length >= 2);
     assert.ok(bent.fit.curve.spans.some((span): boolean => span[3].every((x: number, k: number): boolean => x === [2, 0, 0][k])));
@@ -32,10 +33,19 @@ describe("createRecoveryChartBoundary", (): void => {
 
   test("refuses conflicting observations of one identity, collapsed edges and an invalid corner policy", (): void => {
     const owner = createRecoveryChartBoundary(policy);
-    owner.get(["a", "b", "c"], straight);
-    assert.throws(() => owner.get(["a", "b", "c"], [[0, 0, 0], [1, 0, 0], [4, 0, 0]]), /conflicting physical observations/u);
-    assert.throws(() => owner.get(["x", "y", "z"], [[5, 0, 0], [5, 0, 0], [6, 0, 0]]), /collapsed or unrepresentable/u);
-    assert.throws(() => owner.get(["x"], [[5, 0, 0]]), /complete private boundary word/u);
+    requireRecoveryValue(owner.get(["a", "b", "c"], straight));
+    const cases: [Parameters<typeof owner.get>, RegExp][] = [
+      [[["a", "b", "c"], [[0, 0, 0], [1, 0, 0], [4, 0, 0]]], /conflicting physical observations/u],
+      [[["x", "y", "z"], [[5, 0, 0], [5, 0, 0], [6, 0, 0]]], /collapsed or unrepresentable/u],
+      [[["x"], [[5, 0, 0]]], /complete private boundary word/u],
+    ];
+    for (const [args, reason] of cases) {
+      const result = owner.get(...args);
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.match(result.errors[0]!.reason, reason);
+      assert.equal(owner.size(), 1);
+    }
     assert.throws(() => createRecoveryChartBoundary({ ...policy, cornerDegrees: 0 }), /strictly between zero and 180/u);
   });
 
@@ -64,16 +74,16 @@ describe("createRecoveryChartBoundary", (): void => {
       );
       const ids: string[] = [];
       for (let i: number = 0; i < count; ++i)
-        ids.push(owner.get(countedWord(words[i]!), pts[i]!).id);
+        ids.push(requireRecoveryValue(owner.get(countedWord(words[i]!), pts[i]!)).id);
       const registerReads: number = reads;
       reads = 0;
       // Re-query every registered boundary in both forward and reversed orientations.
       for (let i: number = 0; i < count; ++i) {
-        const fwd = owner.get(countedWord(words[i]!), pts[i]!);
-        const rev = owner.get(
+        const fwd = requireRecoveryValue(owner.get(countedWord(words[i]!), pts[i]!));
+        const rev = requireRecoveryValue(owner.get(
           countedWord([...words[i]!].reverse()),
           [...pts[i]!].reverse(),
-        );
+        ));
         assert.equal(fwd.id, ids[i]);
         assert.equal(rev.id, ids[i]);
         assert.equal(fwd.reversed, false);

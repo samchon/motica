@@ -3,9 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeHighJump } from "../../sport/AutoMovieArchetypeHighJump";
 import { highJumpBox } from "./highJumpBox";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A vertical jump's apparatus: the high jump's two uprights and crossbar, or
@@ -14,23 +17,28 @@ import { highJumpBox } from "./highJumpBox";
 export function createHighJumpArchetype(
   params: AutoMovieArchetypeHighJump.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHighJump.Affordance,
   AutoMovieArchetypeHighJump.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeHighJump.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeHighJump.Dimension>(
       "highJump",
       AutoMovieArchetypeHighJump.UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeHighJump.Kind = params.kind ?? "highJump";
+  if (!Object.hasOwn(AutoMovieArchetypeHighJump.BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, AutoMovieArchetypeHighJump.BANDS);
   const d: Partial<Record<AutoMovieArchetypeHighJump.Dimension, number>> =
     draw.dimensions(
       AutoMovieArchetypeHighJump.BANDS[kind],
       AutoMovieArchetypeHighJump.BANDS,
     );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeHighJump.Affordance,
     AutoMovieArchetypeHighJump.Dimension
@@ -104,5 +112,5 @@ export function createHighJumpArchetype(
     length,
   });
   if (kind === "poleVault") highJumpBox(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

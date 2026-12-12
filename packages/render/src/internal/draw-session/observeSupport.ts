@@ -30,15 +30,15 @@ export function observeSupport(
     maxGap: 0,
     maxSlip: 0,
   });
-  if (!result.success || result.kind !== "support") return { success: false };
+  if (result.value.type !== "measured" || result.value.kind !== "support") return { success: false };
   return {
     success: true,
     path: readRenderInspectionEntityPath({
       root: scene,
       object: binding.support,
     }),
-    local: result.local,
-    gap: result.gap,
-    slip: result.slip,
+    local: result.value.local,
+    gap: result.value.gap,
+    slip: result.value.slip,
   };
 }

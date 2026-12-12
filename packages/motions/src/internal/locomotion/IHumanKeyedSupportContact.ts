@@ -1,5 +1,7 @@
 import type {
   IAutoMovieHumanoidSurfaces,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -11,9 +13,10 @@ export interface IHumanKeyedSupportContact {
   end: number;
   lift: number;
   friction: number | undefined;
-  fixed: boolean;
+  /** A stationary target's single admitted frame, shared by all keys. */
+  fixed: IAutoMovieRigidTransform | undefined;
   wholeFoot: boolean;
   frame: IAutoMovieHumanoidSurfaces.IFrame;
   window: IAutoMovieMotionHumanPreparedContact;
-  at(t: number): IAutoMovieRigidTransform;
+  at(t: number): IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null>;
 }

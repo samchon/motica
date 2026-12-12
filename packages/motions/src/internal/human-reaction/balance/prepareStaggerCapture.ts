@@ -5,7 +5,6 @@ import type {
 } from "@automovie/interface";
 
 import type { StaggerPendulum } from "./StaggerPendulum";
-import { humanTimingSeconds } from "./humanTimingSeconds";
 import type {
   IStaggerCaptureResult,
 } from "./prepare-stagger-capture/IStaggerCaptureResult";
@@ -87,8 +86,8 @@ export function prepareStaggerCapture(
   // push does (`LATERAL.footOff` of the reaction and weight shift).
   const first: number =
     Math.min(1, STAGGER_LATERAL.footOff) *
-      (humanTimingSeconds(REACTION) +
-        humanTimingSeconds(TRANSFER)) +
+      (REACTION.seconds +
+        TRANSFER.seconds) +
     shortest;
   const distance: (steps: number) => number = staggerCaptureDistance({
     w,

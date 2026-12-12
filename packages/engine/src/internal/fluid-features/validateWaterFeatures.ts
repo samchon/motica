@@ -4,7 +4,7 @@ import type {
   IAutoMovieBuiltSpace,
   IAutoMovieFluidDomain,
   IAutoMovieValidateWaterFeatures,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
   IAutoMovieWaterFeature,
@@ -15,6 +15,8 @@ import { validateFluidDomain } from "../fluid-validation/validateFluidDomain";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
 import { strayCell } from "./strayCell";
 
+import { appendNested } from "../validation-shared/appendNested";
+
 /**
  * Validate every supplied fluid domain, re-pathed, and each water feature's
  * environment, basin space, rim boundaries and domain, then the first bed
@@ -22,7 +24,7 @@ import { strayCell } from "./strayCell";
  */
 export function validateWaterFeatures(
   props: IAutoMovieValidateWaterFeatures.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const environment: IAutoMovieBuiltEnvironment = props.environment;
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   const root: string = "$input";
@@ -66,18 +68,15 @@ export function validateWaterFeatures(
           domain.id,
         );
       seenDomains.add(domain.id);
-      const validation: IAutoMovieValidation = validateFluidDomain({ domain });
+      const validation: IAutoMovieConstraintValidation = validateFluidDomain({ domain });
       soundness.set(domain.id, validation.success);
       // Re-path rather than re-word: the domain's own violation keeps its kind,
       // its measured overshoot and its severity, so a binding report reads as the
       // same finding `validateFluidDomain` would give, at the address the binding
       // knows the domain by.
-      if (validation.success === false)
-        for (const item of validation.violations)
-          out.items.push({
-            ...item,
-            path: item.path.replace("$input", `${root}.domains[${index}]`),
-          });
+      appendNested(out, validation, (path: string): string =>
+        path.replace("$input", `${root}.domains[${index}]`),
+      );
     },
   );
 

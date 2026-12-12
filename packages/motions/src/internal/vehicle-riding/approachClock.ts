@@ -1,10 +1,12 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/index";
-import { AutoMovieMotionHumanRefusal } from "../../law/index";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /** Place the approach and retained contact on the action clock. */
 export function approachClock<Cue extends string>(
@@ -12,27 +14,25 @@ export function approachClock<Cue extends string>(
   approach: number,
   duration: number,
   cue: Cue,
-): IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | Cue> {
-  return AutoMovieMotionHumanPhases.sequence<"approach" | Cue>(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<"start" | "end" | "approach" | Cue>, IAutoMovieMotionError, null> {
+  const range: Parameters<typeof admitHumanNumericRange>[2] = { kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum" } as const;
+  const opening: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("approach", approach, range);
+  const held: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("duration", duration, range);
+  if (!opening.success || !held.success)
+    return {
+      success: false, value: null,
+      errors: [...(opening.success ? [] : opening.errors), ...(held.success ? [] : held.errors)],
+    };
+  return AutoMovieMotionHumanPhases.sequenceResult<"approach" | Cue>(context, {
     phases: [
       {
         name: "approach",
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "approach",
-          approach,
-          0,
-          "s",
-        ),
+        length: opening.value,
         fixed: true,
       },
       {
         name: cue,
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "duration",
-          duration,
-          0,
-          "s",
-        ),
+        length: held.value,
         fixed: true,
       },
     ],

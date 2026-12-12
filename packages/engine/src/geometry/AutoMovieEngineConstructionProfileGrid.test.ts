@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieConstructionProfile,
   IAutoMovieConstructionProfileSource,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
   AutoMovieEngineConstruction,
   AutoMovieEngineConstructionProfile,
   AutoMovieEngineConstructionProfileGrid,
-  AutoMovieEngineLoftAdmissionError,
 } from "../index";
 
 describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
@@ -28,65 +30,68 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
     }
     function refuses(
       description: string,
-      read: () => unknown,
+      read: () => IAutoMovieResult<unknown, IAutoMovieGeometryError, null>,
       reason: string,
     ): void {
-      let caught: unknown;
-      try {
-        read();
-      } catch (error) {
-        caught = error;
-      }
+      const result = read();
       check(
         description,
-        caught instanceof AutoMovieEngineLoftAdmissionError &&
-          caught.message.includes(reason),
+        !result.success && result.value === null &&
+          result.errors.some((error: IAutoMovieGeometryError): boolean =>
+            error.domain === "geometry" && error.reason.includes(reason)),
       );
+    }
+    function value<T>(result: IAutoMovieResult<T, IAutoMovieGeometryError, null>): T {
+      assert.ok(result.success, JSON.stringify(result));
+      return result.value;
     }
     function close(value: number, expected: number): boolean {
       return Math.abs(value - expected) < 1e-12;
     }
-    function point(_station: number, clock: number): [number, number] {
+    function point(_station: number, clock: number): IAutoMovieConstructionProfileSource.ILocalVector {
       const angle = (Math.PI / 2) * clock;
-      return [2 * Math.cos(angle), 2 * Math.sin(angle)];
+      return { u: 2 * Math.cos(angle), v: 2 * Math.sin(angle) };
     }
     const phase: NonNullable<
       IAutoMovieConstructionProfileSource.ICurve["phase"]
     > = (station, clock) => {
       const p = point(station, clock);
-      return {
+      return { success: true, value: {
         p,
-        t: [-(Math.PI / 2) * p[1], (Math.PI / 2) * p[0]],
-        tt: [-(Math.PI ** 2 / 4) * p[0], -(Math.PI ** 2 / 4) * p[1]],
-      };
+        t: { u: -(Math.PI / 2) * p.v, v: (Math.PI / 2) * p.u },
+        tt: { u: -(Math.PI ** 2 / 4) * p.u, v: -(Math.PI ** 2 / 4) * p.v },
+      } };
     };
     const curve: IAutoMovieConstructionProfileSource.ICurve = {
-      domain: [-1, 3],
-      clock: [0, 4],
+      domain: { start: -1, end: 3 },
+      clock: { start: 0, end: 4 },
       period: 4,
-      point,
+      point: (station, clock) => ({ success: true, value: point(station, clock) }),
       phase,
       jet: (station, clock) => {
-        const reading = phase(station, clock)!;
-        return { ...reading, tt: reading.tt!, s: [0, 0], ss: [0, 0], st: [0, 0] };
+        const reading = value(phase(station, clock));
+        return { success: true, value: {
+          ...reading, tt: reading.tt!,
+          s: { u: 0, v: 0 }, ss: { u: 0, v: 0 }, st: { u: 0, v: 0 },
+        } };
       },
     };
     const source: IAutoMovieConstructionProfileSource = {
       definition: {
         name: "circle",
-        domain: [0, 0.002],
+        domain: { start: 0, end: 0.002 },
         plane: "plane",
         loops: [
           {
             id: "outer",
             kind: "outer",
             orientation: 1,
-            domain: [0, 0.002],
+            domain: { start: 0, end: 0.002 },
             pieces: [
               {
                 id: "ring",
                 source: "original",
-                clock: [0, 4],
+                clock: { start: 0, end: 4 },
                 direction: 1,
                 branch: "outer",
               },
@@ -130,49 +135,66 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
       };
     }
     const prepare = AutoMovieEngineConstructionProfile.create;
-    const valid = prepare(source);
+    const valid = value(prepare(source));
     const retained = valid.surfaces.get("ring")!;
     const original = valid.originals.get("ring")!;
-    const cardinal = valid.phase("ring", 1, 0.25);
+    const cardinal = value(valid.phase("ring", 1, 0.25));
     check(
       "closed physical interval section endpoints",
-      valid.section(0)[0] === "outer" && valid.section(2)[0] === "outer",
+      value(valid.section(0))[0] === "outer" && value(valid.section(2))[0] === "outer",
     );
     check(
       "independent cardinal millimetres and phase derivatives",
-      close(cardinal.p[0], 3) &&
-        cardinal.p[1] === 1 &&
-        close(cardinal.p[2], 7) &&
-        close(cardinal.t[0], -4 * Math.PI) &&
-        cardinal.t[1] === 0 &&
-        close(cardinal.t[2], 0) &&
+      close(cardinal.p.x, 3) &&
+        cardinal.p.y === 1 &&
+        close(cardinal.p.z, 7) &&
+        close(cardinal.t.x, -4 * Math.PI) &&
+        cardinal.t.y === 0 &&
+        close(cardinal.t.z, 0) &&
         cardinal.tt !== null &&
-        close(cardinal.tt[0], 0) &&
-        cardinal.tt[1] === 0 &&
-        close(cardinal.tt[2], -8 * Math.PI ** 2),
+        close(cardinal.tt.x, 0) &&
+        cardinal.tt.y === 0 &&
+        close(cardinal.tt.z, -8 * Math.PI ** 2),
     );
-    const alias = retained.point!(0, 1.25);
+    const alias = value(retained.point!(0, 1.25));
     check(
       "finite periodic alias remains readable",
-      valid.atlas.kept(0, 0, 1.25) &&
+      value(valid.atlas.kept(0, 0, 1.25)) &&
         close(alias[0]!, 3) &&
         alias[1] === 0 &&
         close(alias[2]!, 7),
     );
     check(
       "retained membership includes both finite chart corners",
-      valid.contains("skin", "ring", 0, 0) &&
-        valid.contains("skin", "ring", 2, 1),
+      value(valid.contains("skin", "ring", 0, 0)) &&
+        value(valid.contains("skin", "ring", 2, 1)),
     );
     check(
       "finite original station beyond retained end",
-      original.point!(3, 0)[1] === 3,
+      value(original.point!(3, 0))[1] === 3,
+    );
+    refuses(
+      "point remains available when the same chart has no frame total2",
+      () => retained.jet(0, 1.25),
+      "requires actual complete plane2",
     );
     check(
       "finite nonperiodic next boundary maps to first clock",
-      prepare(withCurve({ period: undefined })).atlas.across(0, 1, 1.1)?.v === 0,
+      value(value(prepare(withCurve({ period: undefined }))).atlas.across(0, 1, 1.1))?.v === 0,
     );
-    const grid = AutoMovieEngineConstructionProfileGrid.create(valid, 0.25);
+    const unjoined = value(prepare(withCurve({
+      period: undefined,
+      point: (station, clock) => {
+        const local = point(station, clock);
+        return { success: true, value: { u: local.u + clock, v: local.v } };
+      },
+    })));
+    refuses(
+      "a chart crossing refuses a mismatched unperiodic seam",
+      () => unjoined.atlas.across(0, 1, 1.1),
+      "mismatched actual boundary query",
+    );
+    const grid = value(AutoMovieEngineConstructionProfileGrid.create(valid, 0.25));
     check(
       "finite grid keeps both endpoints and the quarter mark",
       grid.length === 1 &&
@@ -180,25 +202,50 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
         grid[0]!.stations.at(-1) === 2 &&
         grid[0]!.phases.get("ring")!.includes(0.25),
     );
-    const nullable = prepare(
-      withCurve({ phase: () => ({ p: [2, 0], t: [0, Math.PI], tt: null }) }),
-    );
+    const refusedPoint: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> = {
+      success: false,
+      value: null,
+      errors: [
+        {
+          domain: "geometry", kind: "surface", severity: "error",
+          path: "curve.origin", value: null,
+          expected: "A local point from the retained datum.",
+          reason: "The original curve lost its datum.",
+          fix: "Restore the authored station datum.",
+        },
+        {
+          domain: "geometry", kind: "surface", severity: "error",
+          path: "curve.axis", value: null,
+          expected: "A local chart axis.",
+          reason: "The original curve lost its axis.",
+          fix: "Restore the authored chart axis.",
+        },
+      ],
+    };
+    const refusedGrid = value(prepare(withCurve({ point: () => refusedPoint })));
+    assert.deepEqual(AutoMovieEngineConstructionProfileGrid.create(refusedGrid, 0.25), refusedPoint);
+    const nullable = value(prepare(
+      withCurve({ phase: () => ({ success: true, value: {
+        p: { u: 2, v: 0 }, t: { u: 0, v: Math.PI }, tt: null,
+      } }) }),
+    ));
+    const partial = value(nullable.phase("ring", 1, 0));
     check(
       "null second derivative remains available as null",
-      nullable.phase("ring", 1, 0).tt === null &&
-        nullable.phase("ring", 1, 0).t[2] === 4 * Math.PI,
+      partial.tt === null && partial.t.z === 4 * Math.PI,
     );
 
-    for (const domain of [
-      [-Number.MAX_VALUE, Number.MAX_VALUE],
-      [0, Number.MAX_VALUE],
-    ] as const)
+    const unrepresentable: IAutoMovieConstructionProfile["domain"][] = [
+      { start: -Number.MAX_VALUE, end: Number.MAX_VALUE },
+      { start: 0, end: Number.MAX_VALUE },
+    ];
+    for (const domain of unrepresentable)
       refuses(
-        "unrepresentable retained millimetre domain " + domain,
+        "unrepresentable retained millimetre domain " + JSON.stringify(domain),
         () =>
           prepare({
             ...source,
-            definition: { ...source.definition, domain: [...domain] },
+            definition: { ...source.definition, domain },
           }),
         "has no retained domain",
       );
@@ -229,19 +276,21 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
       () => valid.phase("ring", 5, 0),
       "outside its actual piece chart",
     );
-    const overflow = prepare(
+    const overflow = value(prepare(
       withCurve({
-        point: () => [Number.MAX_VALUE, 0],
-        phase: () => ({ p: [2, 0], t: [Number.MAX_VALUE, 0], tt: null }),
+        point: () => ({ success: true, value: { u: Number.MAX_VALUE, v: 0 } }),
+        phase: () => ({ success: true, value: {
+          p: { u: 2, v: 0 }, t: { u: Number.MAX_VALUE, v: 0 }, tt: null,
+        } }),
       }),
-    );
+    ));
     refuses(
       "finite phase coefficients can overflow world derivatives",
       () => overflow.phase("ring", 1, 0),
       "unrepresentable world result",
     );
-    const overflowingPoint = prepare({
-      ...withCurve({ point: () => [Number.MAX_VALUE, 0] }),
+    const overflowingPoint = value(prepare({
+      ...withCurve({ point: () => ({ success: true, value: { u: Number.MAX_VALUE, v: 0 } }) }),
       plane: {
         id: "plane",
         axis: {
@@ -252,18 +301,21 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
           }),
         },
       },
-    });
+    }));
     refuses(
       "finite point operands can overflow world millimetres",
       () => overflowingPoint.surfaces.get("ring")!.point!(1, 0),
       "point is not representable",
     );
-    const narrowClock: [number, number] = [0, Number.MIN_VALUE];
+    const narrowClock: IAutoMovieConstructionProfileSource.ICurve["clock"] = {
+      start: 0,
+      end: Number.MIN_VALUE,
+    };
     refuses(
       "finite source period and width can overflow the normalized period",
       () => {
         const tiny = withCurve({ period: 4, clock: narrowClock });
-        prepare({
+        return prepare({
           ...tiny,
           definition: {
             ...tiny.definition,
@@ -279,24 +331,20 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
       },
       "period is not representable",
     );
-    const fallback = prepare(withCurve({ phase: undefined })).phase(
-      "ring",
-      1,
-      0.25,
-    );
+    const fallback = value(value(prepare(withCurve({ phase: undefined }))).phase("ring", 1, 0.25));
     check(
       "missing phase callback keeps original jet fallback",
-      close(fallback.t[0], -4 * Math.PI) &&
-        close(fallback.tt![2], -8 * Math.PI ** 2),
+      close(fallback.t.x, -4 * Math.PI) &&
+        close(fallback.tt!.z, -8 * Math.PI ** 2),
     );
     const foreign = new Error("original point failure");
-    const throwing = prepare(
+    const throwing = value(prepare(
       withCurve({
         point: () => {
           throw foreign;
         },
       }),
-    );
+    ));
     let seen: unknown;
     try {
       throwing.surfaces.get("ring")!.point!(1, 0);
@@ -320,7 +368,7 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
         { y: 20, coefficients: [10, 0, 0], slopes: [0, 0, 0] },
       ],
     };
-    const curves = AutoMovieEngineConstruction.sampleConstructionCurves(
+    const sampled = AutoMovieEngineConstruction.sampleConstructionCurves(
       {
         chains: [chain],
         surfaces: [
@@ -328,25 +376,27 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
             name: "tube",
             orientation: 1,
             domain: [0, 20],
-            point: (station, angle) => [
+            point: (station, angle) => ({ success: true, value: [
               10 * Math.cos(angle),
               station,
               10 * Math.sin(angle),
-            ],
-            jet: (station, angle) => ({
+            ] }),
+            jet: (station, angle) => ({ success: true, value: {
               p: [10 * Math.cos(angle), station, 10 * Math.sin(angle)],
               u: [0, 1, 0],
               v: [-10 * Math.sin(angle), 0, 10 * Math.cos(angle)],
               uu: [0, 0, 0],
               uv: [0, 0, 0],
               vv: [-10 * Math.cos(angle), 0, -10 * Math.sin(angle)],
-            }),
+            } }),
           },
         ],
         diagnostics: [],
       },
       { phases: 8, steps: 2 },
     );
+    assert.ok(sampled.success);
+    const curves = sampled.value;
     check(
       "inspection preserves seven curves and metre samples",
       curves.length === 7 &&
@@ -361,23 +411,19 @@ describe("AutoMovieEngineConstructionProfileGrid.create", (): void => {
         curves[6].points[7] === 0.02,
     );
     for (const options of [{ steps: 0 }, { phases: 4 }, { phases: 10 }]) {
-      let caught: unknown;
-      try {
-        AutoMovieEngineConstruction.sampleConstructionCurves(
-          { chains: [], surfaces: [], diagnostics: [] },
-          options,
-        );
-      } catch (error) {
-        caught = error;
-      }
+      const rejected = AutoMovieEngineConstruction.sampleConstructionCurves(
+        { chains: [], surfaces: [], diagnostics: [] },
+        options,
+      );
       const field = options.steps === undefined ? "phases" : "steps";
       check(
         "sampling rejects invalid " +
           field +
           ": " +
           (options.steps ?? options.phases),
-        caught instanceof Error &&
-          caught.message.includes("sampleAutoMovieConstructionCurves: " + field),
+        !rejected.success && rejected.value.length === 0 &&
+          rejected.errors.some((error: IAutoMovieGeometryError): boolean =>
+            error.reason.includes("sampleAutoMovieConstructionCurves: " + field)),
       );
     }
     assert.deepEqual(problems, [], "original profile numeric admission and finite controls");

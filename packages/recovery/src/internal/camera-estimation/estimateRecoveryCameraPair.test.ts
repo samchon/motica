@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieRecoveryCameraPairInput } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryCameraFeaturePopulation,
+  IAutoMovieRecoveryCameraPairInput,
+} from "@automovie/interface";
+import { recoveryReasons } from "../test/recoveryReasons";
 import { createForeignRecoveryPixelBuffer } from "../test/recovery/createForeignRecoveryPixelBuffer";
 import { estimateRecoveryCameraPair } from "./estimateRecoveryCameraPair";
 
@@ -13,7 +17,7 @@ test("completes singleton observations with explicit camera refusal and no fabri
   });
 
   // A singleton has no corners to describe or correspondences to solve.
-  assert.ok(outcome.success && outcome.type === "partial");
+  assert.ok(outcome.success && outcome.type === "partial" && outcome.value !== null);
   assert.equal(outcome.value.success, false);
   assert.equal(outcome.value.pose, null);
   assert.equal(outcome.value.consensus, null);
@@ -38,7 +42,7 @@ test("publishes owned view metadata, policy and budgets across caller mutations"
   });
   input.views[0]!.id = "later-change";
 
-  assert.ok(outcome.success && outcome.type === "partial");
+  assert.ok(outcome.success && outcome.type === "partial" && outcome.value !== null);
   assert.equal(outcome.value.objectId, "analytic-singletons");
   assert.equal(outcome.value.policy.minimumCornerResponse, 10);
   assert.equal(outcome.value.budget.maxPixels, 2);
@@ -55,7 +59,7 @@ test("cancels at admission or a progress checkpoint without publishing evidence"
     },
   });
   assert.equal(before.type, "cancelled");
-  assert.equal("value" in before, false);
+  assert.equal(before.value, null);
   assert.equal(reported, false);
 
   let cancelled = false;
@@ -66,7 +70,48 @@ test("cancels at admission or a progress checkpoint without publishing evidence"
     },
   });
   assert.equal(during.type, "cancelled");
-  assert.equal("value" in during, false);
+  assert.equal(during.value, null);
+});
+
+test("cancellation after matching retains both measured feature populations", (): void => {
+  const controller: AbortController = new AbortController();
+  const result: ReturnType<typeof estimateRecoveryCameraPair> =
+    estimateRecoveryCameraPair(singletons(), {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string, completed: number): void => {
+        if (phase === "descriptor-matching" && completed === 1)
+          controller.abort();
+      },
+    });
+  assert.ok(!result.success && result.type === "cancelled");
+  assert.equal(result.errors[0]?.path, "descriptor-matching");
+  assert.ok(result.value && !result.value.success);
+  assert.deepEqual(
+    result.value.features.map(
+      (feature: IAutoMovieRecoveryCameraFeaturePopulation): number =>
+        feature.observedDescriptors,
+    ),
+    [0, 0],
+  );
+  assert.deepEqual(result.value.matches, []);
+  assert.equal(result.value.consensus, null);
+  assert.equal(result.value.pose, null);
+});
+
+test("retains the ready observations and their camera limits on cancellation", (): void => {
+  const completed: ReturnType<typeof estimateRecoveryCameraPair> = estimateRecoveryCameraPair(singletons());
+  assert.ok(completed.success);
+  const controller: AbortController = new AbortController();
+  const result: ReturnType<typeof estimateRecoveryCameraPair> = estimateRecoveryCameraPair(singletons(), {
+    cancelled: (): boolean => controller.signal.aborted,
+    onProgress: (phase: string): void => {
+      if (phase === "observations-ready") controller.abort();
+    },
+  });
+  assert.ok(!result.success && result.type === "cancelled");
+  assert.equal(result.errors[0]?.path, "observations-ready");
+  assert.deepEqual(result.value, completed.value);
+  assert.deepEqual(result.warnings, completed.warnings);
 });
 
 test("returns a progress callback failure without partial observations", (): void => {
@@ -76,8 +121,8 @@ test("returns a progress callback failure without partial observations", (): voi
     },
   });
   assert.equal(outcome.type, "failed");
-  assert.equal("value" in outcome, false);
-  assert.ok(outcome.diagnostics.includes("Owned observer failure"));
+  assert.equal(outcome.value, null);
+  assert.ok(recoveryReasons(outcome).includes("Owned observer failure"));
 });
 
 test("fails admitted textured work when its candidate budget exhausts", (): void => {
@@ -102,8 +147,12 @@ test("fails admitted textured work when its candidate budget exhausts", (): void
   }
   const outcome = estimateRecoveryCameraPair(input);
   assert.equal(outcome.type, "failed");
-  assert.equal("value" in outcome, false);
-  assert.ok(outcome.diagnostics.some((message) => message.includes("candidate budget exhausted")));
+  assert.equal(outcome.value, null);
+  assert.ok(recoveryReasons(outcome).some((message) => message.includes("candidate budget exhausted")));
+  assert.ok(!outcome.success);
+  assert.equal(outcome.errors[0]?.kind, "camera-budget");
+  assert.equal(outcome.errors[0]?.path, "$input.budget.maxCandidates");
+  assert.deepEqual(outcome.errors[0]?.value, { required: 2, limit: 1 });
 });
 
 test("refuses malformed identity, rasters and numerical policy before emitting progress", (): void => {
@@ -132,7 +181,13 @@ test("refuses malformed identity, rasters and numerical policy before emitting p
       },
     });
     assert.equal(outcome.type, "refused", label);
-    assert.equal("value" in outcome, false, label);
+    assert.ok(!outcome.success, label);
+    assert.equal(outcome.errors[0]!.kind, "admission", label);
+    if (label === "duplicate view ID") {
+      assert.equal(outcome.errors[0]!.path, "$input.views[1].id");
+      assert.equal(outcome.errors[0]!.value, input.views[0]!.id);
+    }
+    assert.equal(outcome.value, null, label);
     assert.equal(reported, false, label);
   }
 });
@@ -154,7 +209,7 @@ test("admits borrowed cross-realm RGB bytes under exact low positive limits", ()
   });
 
   const outcome = estimateRecoveryCameraPair(input);
-  assert.ok(outcome.success && outcome.type === "partial");
+  assert.ok(outcome.success && outcome.type === "partial" && outcome.value !== null);
   assert.equal(outcome.value.success, false);
   assert.deepStrictEqual(outcome.value.sources.map((source) => source.id), ["first", "second"]);
   assert.equal(outcome.value.features.length, 2);

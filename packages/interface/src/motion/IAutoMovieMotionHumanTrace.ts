@@ -99,6 +99,8 @@ export namespace IAutoMovieMotionHumanTrace {
      * The pace along the path, metres per second, positive: the law's own
      * cited pace, since a pen writing and a cloth wiping trace paths at
      * speeds an order of magnitude apart.
+     *
+     * @exclusiveMinimum 0
      */
     speed: number;
   }

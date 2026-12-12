@@ -54,6 +54,10 @@ export namespace IAutoMovieMeterIlluminance {
     /**
      * Number of cosine-weighted hemisphere directions estimating the visible
      * sky, a positive safe integer, as a daylight study's `diffuseSamples`.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     diffuseSamples: number;
   }

@@ -12,7 +12,9 @@ const trajectory: IAutoMovieMotionTrajectory.ITrajectory = {
   acceleration: 1,
   deceleration: 1,
 };
-const plan: IAutoMovieMotionTrajectory.IPlan = buildMotionTrajectoryLegs(trajectory);
+const result = buildMotionTrajectoryLegs(trajectory);
+assert.ok(result.success);
+const plan = result.value;
 const placed = (distance: number) => plan.at(plan.when(distance)).placement.translation;
 
 describe("prepareRouteSample", () => {
@@ -40,7 +42,9 @@ describe("prepareRouteSample", () => {
   });
 
   test("turns a reversed leg's tangent against the facing", () => {
-    const reversed = buildMotionTrajectoryLegs({ ...trajectory, legs: [{ kind: "straight", length: 4, reverse: true }] });
+    const result = buildMotionTrajectoryLegs({ ...trajectory, legs: [{ kind: "straight", length: 4, reverse: true }] });
+    assert.ok(result.success);
+    const reversed = result.value;
     const sample = prepareRouteSample(reversed)(2);
     const before = reversed.at(reversed.when(1)).placement.translation;
     const after = reversed.at(reversed.when(3)).placement.translation;

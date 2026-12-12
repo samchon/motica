@@ -7,7 +7,11 @@
  * variation, not secrets.
  */
 export interface IAutoMovieRandom {
-  /** Sixteen lowercase hexadecimal digits identifying the stream's 64-bit key. */
+  /**
+   * Sixteen lowercase hexadecimal digits identifying the stream's 64-bit key.
+   *
+   * @pattern ^[0-9a-f]{16}$
+   */
   readonly seed: string;
 
   /**

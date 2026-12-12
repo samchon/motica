@@ -2,10 +2,12 @@ import { AutoMovieEngineMotionSampling } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanChannel,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanStand,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -14,6 +16,7 @@ import { prepareOf as humanSupportCarryPrepareOf } from "../carrier-support/huma
 import type { IHumanStandSettle } from "../foot-support/IHumanStandSettle";
 import { preparePoseStand } from "../foot-support/preparePoseStand";
 import { prepareStandClock } from "../foot-support/prepareStandClock";
+import { prepareStandSurface } from "../foot-support/prepareStandSurface";
 import { settleStand } from "../foot-support/settleStand";
 import { SIDES } from "../reference-frames/SIDES";
 import type { IPrepareStandReading as IStandReading } from "./IPrepareStandReading";
@@ -25,31 +28,37 @@ import { prepareStandDisplacement } from "./prepareStandDisplacement";
 export function prepareStandReading(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStand.IParams>,
   side: AutoMovieHumanSide,
-): (duration: number) => IStandReading {
-  const stand: IHumanStandSettle = settleStand(context);
-  const { on }: IHumanStandSettle = stand;
+): (duration: number) => IAutoMovieResult<IStandReading, IAutoMovieMotionError, null> {
+  const stood: ReturnType<typeof settleStand> = settleStand(context);
+  if (!stood.success) return (): typeof stood => stood;
+  const stand: IHumanStandSettle = stood.value;
+  const surface: ReturnType<typeof prepareStandSurface> = prepareStandSurface(context, stand.on);
+  if (!surface.success) return (): typeof surface => surface;
   const settleAt: ReturnType<typeof prepareStandClock> =
     prepareStandClock(context, stand);
   const pose: ReturnType<typeof preparePoseStand> = preparePoseStand(
     context.body,
     stand,
   );
-  const prepareDisplacement: ReturnType<typeof prepareStandDisplacement> | undefined =
+  const prepared: ReturnType<typeof prepareStandDisplacement> | undefined =
     stand.sway === 0
       ? undefined
       : prepareStandDisplacement(context, stand, side);
+  if (prepared?.success === false) return (): typeof prepared => prepared;
   const clear: ReturnType<typeof prepareHumanArmSwing> = prepareHumanArmSwing(
     context.body,
     SIDES,
   );
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
-  return (duration: number): IStandReading => {
-    const settle: number = settleAt(duration);
+  const carry: ReturnType<typeof humanSupportCarryPrepareOf> | undefined =
+    prepareStandCarry(surface.value, context.offset);
+  return (duration: number): IAutoMovieResult<IStandReading, IAutoMovieMotionError, null> => {
+    const timed: ReturnType<typeof settleAt> = settleAt(duration);
+    if (!timed.success) return timed;
+    const settle: number = timed.value;
     const displacement: ((t: number) => IAutoMovieVector3) | undefined =
-      prepareDisplacement?.(duration);
-    const carry: ReturnType<typeof humanSupportCarryPrepareOf> | undefined =
-      prepareStandCarry(context, on);
+      prepared?.value(duration);
     function write(t: number): IAutoMovieMotionHumanPosture {
       const inside: number = Math.min(duration, Math.max(0, t));
       return pose(
@@ -62,7 +71,7 @@ export function prepareStandReading(
       const written: IAutoMovieMotionHumanPosture = write(t);
       return t >= settle ? written : clear(written);
     }
-    return {
+    const value: IStandReading = {
       stand,
       settle,
       posture: cleared,
@@ -73,5 +82,9 @@ export function prepareStandReading(
           ? cleared
           : write,
     };
+    const warnings: readonly IAutoMovieMotionError[] = [
+      ...(stood.warnings ?? []), ...(prepared?.warnings ?? []), ...(timed.warnings ?? []),
+    ];
+    return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
   };
 }

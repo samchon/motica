@@ -8,6 +8,8 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
@@ -15,33 +17,32 @@ import type {
 } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanBendForearmLevel } from "./prepareHumanBendForearmLevel";
 import { prepareHumanBendLevel } from "./prepareHumanBendLevel";
 import { prepareHumanBendSolve } from "./prepareHumanBendSolve";
 import { prepareHumanBendSolveAt } from "./prepareHumanBendSolveAt";
 import { prepareHumanBendSolveKeys } from "./prepareHumanBendSolveKeys";
 
-const preparePreset = AutoMovieMotionHumanBend.prepareArm;
+const preparePreset: typeof AutoMovieMotionHumanBend.prepareArm = AutoMovieMotionHumanBend.prepareArm;
 
 test("places a live elbow on its wrist circle under translation and reflection", async (): Promise<void> => {
   const fixture = await bendFixture();
   const { body, posture, point } = fixture;
   const solve = prepareHumanBendSolve({ body, side: "left" }, preparePreset);
-  const elbow: IAutoMovieVector3 = solve({ posture, point });
+  const elbow: IAutoMovieVector3 = accepted(solve({ posture, point }));
   assertOnWristCircle(fixture, point, elbow);
 
   const shift: IAutoMovieVector3 = { x: 0.4, y: -0.2, z: 0.56 };
-  const translated: IAutoMovieVector3 = solve({
+  const translated: IAutoMovieVector3 = accepted(solve({
     posture: { ...posture, root: shift },
     point: AutoMovieEngineVector3.add(point, shift),
-  });
+  }));
   assert.ok(vclose(translated, AutoMovieEngineVector3.add(elbow, shift), 1e-6));
 
   const right = prepareHumanBendSolveAt({ body, side: "right" }, preparePreset)(
     { posture },
   );
-  assert.ok(vclose(right({ point: mirror(point) }), mirror(elbow), 1e-4));
+  assert.ok(vclose(accepted(right({ point: mirror(point) })), mirror(elbow), 1e-4));
 });
 
 test("moves elbow height toward the correct level objective while keeping both segment lengths", async (): Promise<void> => {
@@ -50,11 +51,11 @@ test("moves elbow height toward the correct level objective while keeping both s
   const fixed = { body, side: "left" } as const;
   const goal = { posture, point };
   const neutral: IAutoMovieVector3 =
-    prepareHumanBendSolve(fixed, preparePreset)(goal);
+    accepted(prepareHumanBendSolve(fixed, preparePreset)(goal));
   const upper: IAutoMovieVector3 =
-    prepareHumanBendLevel(fixed, preparePreset)(goal);
+    accepted(prepareHumanBendLevel(fixed, preparePreset)(goal));
   const forearm: IAutoMovieVector3 =
-    prepareHumanBendForearmLevel(fixed, preparePreset)(goal);
+    accepted(prepareHumanBendForearmLevel(fixed, preparePreset)(goal));
 
   assertOnWristCircle(fixture, point, upper);
   assertOnWristCircle(fixture, point, forearm);
@@ -79,17 +80,35 @@ test("refuses geometric reach beyond elbow flexion at sampling or eager key prep
   const point: IAutoMovieVector3 = { ...shoulder, z: shoulder.z + distance };
   const fixed = { body, side: "left" } as const;
   const sample = prepareHumanBendSolveAt(fixed, preparePreset)({ posture });
-  assert.throws(() => sample({ point }), isElbowRefusal);
-  assert.throws(
-    () => prepareHumanBendSolveKeys(fixed, [{ time: 0.25, posture, point }], preparePreset),
-    isElbowRefusal,
-  );
+  const failed: ReturnType<typeof sample> = sample({ point });
+  assert.ok(!failed.success);
+  assert.equal(failed.value, null);
+  assert.equal(failed.errors[0]!.axis, "elbow");
+  assert.equal(failed.errors[0]!.kind, "reach");
+  const mixed: ReturnType<typeof prepareHumanBendSolveKeys> =
+    prepareHumanBendSolveKeys(fixed, [
+      { time: 0.25, posture, point },
+      { time: 0.5, posture, point: fixture.point },
+    ], preparePreset);
+  assert.ok(!mixed.success);
+  assert.equal(mixed.errors[0]!.axis, "elbow");
+  assert.equal(mixed.errors[0]!.kind, "reach");
+  assert.equal(mixed.errors[0]!.path, "keys[0].elbow");
+  assert.ok(mixed.value !== null);
+  assert.equal(mixed.value(0.25), undefined);
+  assertOnWristCircle(fixture, fixture.point, mixed.value(0.5)!);
+  const declined: ReturnType<typeof prepareHumanBendSolveKeys> =
+    prepareHumanBendSolveKeys(fixed, [{ time: 0.25, posture, point }], preparePreset);
+  assert.ok(!declined.success);
+  assert.equal(declined.value, null);
+  assert.equal(declined.errors[0]!.axis, "elbow");
+  assert.equal(declined.errors[0]!.kind, "reach");
 
   const fallback = { ...fixed, fallback: "tucked" } as const;
   const expected: IAutoMovieVector3 = preparePreset(body, "left", "tucked")(posture);
   const read = prepareHumanBendSolveAt(fallback, preparePreset)({ posture });
-  const keyed = prepareHumanBendSolveKeys(fallback, [{ time: 0.25, posture, point }], preparePreset);
-  assert.ok(vclose(read({ point }), expected, 1e-9));
+  const keyed: (t: number) => IAutoMovieVector3 | undefined = accepted(prepareHumanBendSolveKeys(fallback, [{ time: 0.25, posture, point }], preparePreset));
+  assert.ok(vclose(accepted(read({ point })), expected, 1e-9));
   assert.ok(vclose(keyed(0.25)!, expected, 1e-9));
 });
 
@@ -97,7 +116,7 @@ test("fits translated and mirrored key postures eagerly and replays only exact s
   const { body, posture, point } = await bendFixture();
   const shift: IAutoMovieVector3 = { x: 0.4, y: -0.2, z: 0.56 };
   let wristReads = 0;
-  const read = prepareHumanBendSolveKeys(
+  const read: (t: number) => IAutoMovieVector3 | undefined = accepted(prepareHumanBendSolveKeys(
     { body, side: "left" },
     [
       {
@@ -118,12 +137,12 @@ test("fits translated and mirrored key postures eagerly and replays only exact s
       },
     ],
     preparePreset,
-  );
-  const mirrorRead = prepareHumanBendSolveKeys(
+  ));
+  const mirrorRead: (t: number) => IAutoMovieVector3 | undefined = accepted(prepareHumanBendSolveKeys(
     { body, side: "right" },
     [{ time: 0.25, posture, point: mirror(point) }],
     preparePreset,
-  );
+  ));
   assert.equal(wristReads, 2);
   const reference: IAutoMovieVector3 = read(0.25)!;
   assert.ok(vclose(mirrorRead(0.25)!, mirror(reference), 1e-4));
@@ -169,19 +188,19 @@ test("shares placed clearance for several wrist circles and returns owned fallba
   assert.equal(placements, 1);
   assert.ok(preparedProfiles > 0);
 
-  const firstElbow: IAutoMovieVector3 = read({ point });
-  const secondElbow: IAutoMovieVector3 = read({ point: second });
+  const firstElbow: IAutoMovieVector3 = accepted(read({ point }));
+  const secondElbow: IAutoMovieVector3 = accepted(read({ point: second }));
   assertOnWristCircle(fixture, point, firstElbow);
   assertOnWristCircle(fixture, second, secondElbow);
-  const fallback: IAutoMovieVector3 = read({ point: beyond });
+  const fallback: IAutoMovieVector3 = accepted(read({ point: beyond }));
   assert.ok(vclose(fallback, preparePreset(body, "left", "hang")(posture), 1e-9));
 
   const elbowCopy: IAutoMovieVector3 = { ...firstElbow };
   const fallbackCopy: IAutoMovieVector3 = { ...fallback };
   firstElbow.x += 1;
   fallback.x += 1;
-  assert.ok(vclose(read({ point }), elbowCopy, 1e-9));
-  assert.ok(vclose(read({ point: beyond }), fallbackCopy, 1e-9));
+  assert.ok(vclose(accepted(read({ point })), elbowCopy, 1e-9));
+  assert.ok(vclose(accepted(read({ point: beyond })), fallbackCopy, 1e-9));
   assert.equal(placements, 1);
   assert.equal(profileReads, preparedProfiles);
 });
@@ -231,10 +250,10 @@ function assertOnWristCircle(
   assert.ok(nclose(AutoMovieEngineVector3.distance(elbow, wrist), fixture.forearm, 1e-6));
 }
 
-/** Match the public elbow reach refusal without depending on message text. */
-function isElbowRefusal(error: unknown): boolean {
-  return error instanceof AutoMovieMotionHumanRefusal &&
-    error.kind === "reach" && error.axis === "elbow";
+/** Require a complete bend solution before checking its geometry. */
+function accepted<T, Fallback>(result: IAutoMovieResult<T, IAutoMovieMotionError, Fallback>): T {
+  assert.ok(result.success);
+  return result.value;
 }
 
 /** Reflect a world point across the performer's median plane. */

@@ -7,7 +7,7 @@ import type {
   IAutoMovieMotionHumanKick,
   IAutoMovieMotionHumanKnee,
   IAutoMovieMotionHumanLexiconBladeParams,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanLexiconStrikeParams,
   IAutoMovieMotionHumanPunch,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
@@ -20,6 +20,7 @@ import { strikeParry } from "../internal/strike/strikeParry";
 import { strikeRiposte } from "../internal/strike/strikeRiposte";
 import { strikeStageBladeFootwork } from "../internal/strike/strikeStageBladeFootwork";
 import { strikeTaken } from "../internal/strike/strikeTaken";
+import { STRIKE_ROWS } from "../internal/striking-actions/STRIKE_ROWS";
 import { kick as prepareKick } from "../internal/striking-actions/kick";
 import { prepareHumanCloseStrike } from "../internal/striking-actions/prepareHumanCloseStrike";
 import { prepareHumanFootStrike } from "../internal/striking-actions/prepareHumanFootStrike";
@@ -41,7 +42,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function stageBladeFootwork(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["stageBladeFootwork"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeStageBladeFootwork> {
     return strikeStageBladeFootwork(context);
   }
 
@@ -52,7 +53,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function enGarde(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["enGarde"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeEnGarde> {
     return strikeEnGarde(context);
   }
 
@@ -63,7 +64,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function cut(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["cut"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeCut> {
     return strikeCut(context);
   }
 
@@ -74,7 +75,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function lunge(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["lunge"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeLunge> {
     return strikeLunge(context);
   }
 
@@ -85,7 +86,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function parry(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["parry"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeParry> {
     return strikeParry(context);
   }
 
@@ -96,7 +97,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function bind(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["bind"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeBind> {
     return strikeBind(context);
   }
 
@@ -107,7 +108,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function riposte(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["riposte"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeRiposte> {
     return strikeRiposte(context);
   }
 
@@ -118,7 +119,7 @@ export namespace AutoMovieMotionHumanStrike {
    */
   export function taken(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconBladeParams["taken"]>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof strikeTaken> {
     return strikeTaken(context);
   }
 
@@ -133,12 +134,12 @@ export namespace AutoMovieMotionHumanStrike {
    *
    * @param context The occurrence, with the direction and optional length,
    *   count, turn, lead change and guard style.
-   * @returns The prepared motion and its cuts to other guard actions.
+   * @returns The motion and its cuts, or the finding with any admitted step.
    * @mechanics delegated
    */
   export function step(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStep.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikeStep> {
     return prepareHumanStrikeStep(context);
   }
 
@@ -158,13 +159,13 @@ export namespace AutoMovieMotionHumanStrike {
    * @param context The occurrence, with the stance's `stance` (`orthodox` leads
    *   with the left foot; the entry's lead when absent), `facing` and `style`.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `duration`) for a
+   * @throws {Error} `parameter` (axis `duration`) for a
    *   duration under the 0.6 s the stance takes; give 0.6 s or more.
    * @mechanics delegated
    */
   export function guard(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanGuard.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikeGuard> {
     return prepareHumanStrikeGuard(context);
   }
 
@@ -176,11 +177,13 @@ export namespace AutoMovieMotionHumanStrike {
    * from the strike's launch, its contact (or a feint's shown point) and its
    * telegraph (a round kick 1, any other kick, knee or close strike 0.8, a lead
    * straight 0.4, any other punch 0.6), with the defence's movement read at
-   * the skill (`STRIKING_RANGES.defendMovement`). The limb or head moves from
-   * `read` to `set`, holds one movement past the later of `set` and the
-   * strike's `contact`, then returns over one hand recovery. Those instants
-   * are matched to the attacker and keep their lengths under the manner; the
-   * return varies with it.
+   * the skill (`STRIKING_RANGES.defendMovement`). The defender is free to move
+   * from the defence's own opening (the law's `earliest`), so a defender still
+   * busy with the previous action starts there and is late or fails. The limb
+   * or head moves from `read` to `set`, holds one movement past the later of
+   * `set` and the strike's `contact`, then returns over one hand recovery.
+   * Those instants are matched to the attacker and keep their lengths under
+   * the manner; the return varies with it.
    *
    * Where: on the defender's own struck region. The struck side is the
    * region's, or for a central region the side the attacking limb comes in on.
@@ -200,19 +203,27 @@ export namespace AutoMovieMotionHumanStrike {
    * Events: `read`, `set`, `contact` in the order the timing gives them,
    * `release` and `recovered` (`end`); `set` is the decisive instant.
    *
+   * Cuts: from `contact` on, the next defence of a combination or a counter
+   * (`punch`, `kick`, `knee`, `closeStrike`, `footStrike`) may cut the hold
+   * or the return to the guard; every strike's return (`punch`, `kick`,
+   * `knee`, `closeStrike`, `footStrike`) may likewise be cut by a defence
+   * from its impact. A defence placed at its strike's start therefore opens
+   * before the defender's previous defence or strike has recovered.
+   *
    * @param context The occurrence, with the `kind`, the strike's anchor
    *   `against`, the forced `outcome` and the `manner`.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `against`) for a
+   * @throws {Error} `parameter` (axis `against`) for a
    *   strike aimed at someone else, an action that is no strike, a strike with
-   *   no contact, or a defence that would start before its action opens;
-   *   `AutoMovieMotionHumanWeapon.defend`'s refusal of a forced outcome no
-   *   plausible timing reaches.
+   *   no contact, or a defence that opens after the strike's contact (with the
+   *   contact as the latest second); `AutoMovieMotionHumanWeapon.defend`'s
+   *   refusal of a forced outcome no plausible timing from the defence's
+   *   opening reaches.
    * @mechanics delegated
    */
   export function defend(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanDefend.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikeDefend> {
     return prepareHumanStrikeDefend(context);
   }
 
@@ -240,13 +251,16 @@ export namespace AutoMovieMotionHumanStrike {
    * @param context The occurrence, with the target `at` and the `leg` (`lead`
    *   or `rear`, the rear when absent).
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `at`) for a target
+   * @throws {Error} `parameter` (axis `at`) for a target
    *   of kind `none`; aim the knee at a person, a prop or a point.
-   * @mechanics delegated
+   * @mechanics local the hips' drive by what the knee lacks at the contact,
+   *   to move to a primitive that admits a knee goal by the level root
+   *   travel setting the thigh on it, closing on a far target and backing off
+   *   a near one
    */
   export function knee(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKnee.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikeKnee> {
     return prepareHumanStrikeKnee(context);
   }
 
@@ -286,14 +300,14 @@ export namespace AutoMovieMotionHumanStrike {
    *   `hand` (`rear` for an uppercut and `lead` otherwise when absent), the
    *   `accuracy` and a `feint` share.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `feint`) for a feint
+   * @throws {Error} `parameter` (axis `feint`) for a feint
    *   outside (0, 1); show part of the delivery, such as 0.4. Otherwise as
    *   `AutoMovieMotionHumanWeapon.strike` refuses.
    * @mechanics delegated
    */
   export function punch(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPunch.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanStrikePunch> {
     return prepareHumanStrikePunch(context);
   }
 
@@ -326,14 +340,14 @@ export namespace AutoMovieMotionHumanStrike {
    * @param context The occurrence, with the `technique`, the target `at`, the
    *   `arm` (`lead` or `rear`, the rear when absent) and a `feint` share.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `feint`) for a
+   * @throws {Error} `parameter` (axis `feint`) for a
    *   share outside (0, 1), and (axis `at`) for a target of kind `none`; aim
    *   the strike at a person, a prop or a point.
    * @mechanics delegated
    */
   export function closeStrike(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCloseStrike.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanCloseStrike> {
     return prepareHumanCloseStrike(context);
   }
 
@@ -359,14 +373,14 @@ export namespace AutoMovieMotionHumanStrike {
    *   and the lead for a push kick when absent), the `accuracy` and a `feint`
    *   share.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `at`) for a target
+   * @throws {Error} `parameter` (axis `at`) for a target
    *   of kind `none`; aim the kick at a person, a prop or a point. `parameter`
    *   (axis `feint`) for a share outside (0, 0.66]; show part of the chamber.
    * @mechanics delegated
    */
   export function kick(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanKick.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareKick> {
     return prepareKick(context);
   }
 
@@ -396,13 +410,517 @@ export namespace AutoMovieMotionHumanStrike {
    * @param context The occurrence, with the `technique`, the target `at`, the
    *   `leg` (`lead` or `rear`, the rear when absent), `spin` and `jump`.
    * @returns The prepared motion.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `at`) for a target
+   * @throws {Error} `parameter` (axis `at`) for a target
    *   of kind `none`; aim the strike at a person, a prop or a point.
    * @mechanics delegated
    */
   export function footStrike(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanFootStrike.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof prepareHumanFootStrike> {
     return prepareHumanFootStrike(context);
+  }
+
+  /**
+   * A jab: the lead straight, a row of {@link punch} (`straight`, `lead`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared jab.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function jab(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["jab"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.jab.params } });
+  }
+
+  /**
+   * A cross: the rear straight, a row of {@link punch} (`straight`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared cross.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function cross(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["cross"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.cross.params } });
+  }
+
+  /**
+   * A lead hook, a row of {@link punch} (`hook`, `lead`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared hook.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function leadHook(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["leadHook"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.leadHook.params } });
+  }
+
+  /**
+   * A rear hook, a row of {@link punch} (`hook`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared hook.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function rearHook(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["rearHook"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.rearHook.params } });
+  }
+
+  /**
+   * A lead uppercut, a row of {@link punch} (`uppercut`, `lead`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared uppercut.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function leadUppercut(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["leadUppercut"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.leadUppercut.params } });
+  }
+
+  /**
+   * A rear uppercut, a row of {@link punch} (`uppercut`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared uppercut.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function rearUppercut(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["rearUppercut"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.rearUppercut.params } });
+  }
+
+  /**
+   * A wing chun chain punch with the lead hand, a vertical fist along the
+   * centreline: a row of {@link punch} (`verticalFist`, `lead`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared chain punch.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function chainPunch(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["chainPunch"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.chainPunch.params } });
+  }
+
+  /**
+   * A wing chun chain punch with the rear hand: a row of {@link punch}
+   * (`verticalFist`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared chain punch.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function rearChainPunch(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["rearChainPunch"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.rearChainPunch.params } });
+  }
+
+  /**
+   * A backfist with the lead hand, the back of the fist swung out across the
+   * line: a row of {@link punch} (`backfist`, `lead`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared backfist.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function backfist(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["backfist"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.backfist.params } });
+  }
+
+  /**
+   * A hammerfist with the rear hand, the fist's little-finger edge brought
+   * down: a row of {@link punch} (`hammerfist`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared hammerfist.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function hammerfist(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["hammerfist"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.hammerfist.params } });
+  }
+
+  /**
+   * A palm-heel strike with the rear hand, the heel of the open palm driven
+   * along the line: a row of {@link punch} (`palmHeel`, `rear`).
+   *
+   * @param context The occurrence, with the punch's target and options.
+   * @returns The prepared palm-heel strike.
+   * @throws {Error} As {@link punch}.
+   * @mechanics delegated
+   */
+  export function palmHeel(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["palmHeel"]>,
+  ): ReturnType<typeof punch> {
+    return punch({ ...context, params: { ...context.params, ...STRIKE_ROWS.palmHeel.params } });
+  }
+
+  /**
+   * A horizontal elbow with the rear arm, swept across the line: a row of
+   * {@link closeStrike} (`horizontalElbow`, `rear`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared elbow.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function horizontalElbow(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["horizontalElbow"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.horizontalElbow.params } });
+  }
+
+  /**
+   * A rising elbow with the rear arm, brought up under the target: a row of
+   * {@link closeStrike} (`risingElbow`, `rear`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared elbow.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function risingElbow(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["risingElbow"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.risingElbow.params } });
+  }
+
+  /**
+   * A descending elbow with the rear arm, brought down onto the target: a row
+   * of {@link closeStrike} (`descendingElbow`, `rear`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared elbow.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function descendingElbow(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["descendingElbow"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.descendingElbow.params } });
+  }
+
+  /**
+   * A spinning elbow, a whole turn on the lead ball and the rear elbow landing
+   * as it comes past: a row of {@link closeStrike} (`spinningElbow`, `rear`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared elbow.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function spinningElbow(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["spinningElbow"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.spinningElbow.params } });
+  }
+
+  /**
+   * A spinning backfist, a whole turn on the lead ball and the back of the
+   * rear fist landing as it comes past: a row of {@link closeStrike}
+   * (`spinningBackfist`, `rear`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared backfist.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function spinningBackfist(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["spinningBackfist"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.spinningBackfist.params } });
+  }
+
+  /**
+   * A headbutt, the forehead driven onto the target and the hands on a
+   * person's neck: a row of {@link closeStrike} (`headbutt`).
+   *
+   * @param context The occurrence, with the close strike's target and options.
+   * @returns The prepared headbutt.
+   * @throws {Error} As {@link closeStrike}.
+   * @mechanics delegated
+   */
+  export function headbutt(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["headbutt"]>,
+  ): ReturnType<typeof closeStrike> {
+    return closeStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.headbutt.params } });
+  }
+
+  /**
+   * A side kick with the lead leg, the heel driven along the line with the hip
+   * turned over: a row of {@link footStrike} (`side`, `lead`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function sideKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["sideKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.sideKick.params } });
+  }
+
+  /**
+   * A back kick with the rear leg, turned away and the heel thrust behind: a
+   * row of {@link footStrike} (`back`, `rear`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function backKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["backKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.backKick.params } });
+  }
+
+  /**
+   * A hook kick with the lead leg, the heel swept toward the kicker's own
+   * side: a row of {@link footStrike} (`hook`, `lead`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function hookKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["hookKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.hookKick.params } });
+  }
+
+  /**
+   * A crescent kick with the rear leg, the sole swept away from the kicker's
+   * side: a row of {@link footStrike} (`crescent`, `rear`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function crescentKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["crescentKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.crescentKick.params } });
+  }
+
+  /**
+   * Capoeira's meia-lua de frente, the rear leg's straight sweep inward across
+   * the front: a row of {@link footStrike} (`crescent`, `rear`), whose sole
+   * sweeps away from the kicker's own side.
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function meiaLuaDeFrente(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["meiaLuaDeFrente"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.meiaLuaDeFrente.params } });
+  }
+
+  /**
+   * Capoeira's armada, a whole turn and then the rear leg's sweep outward: a
+   * row of {@link footStrike} (`hook`, `rear`, `spin`), whose heel sweeps
+   * toward the kicker's own side.
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function armada(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["armada"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.armada.params } });
+  }
+
+  /**
+   * An axe kick with the rear leg, the heel brought down from above: a row of
+   * {@link footStrike} (`axe`, `rear`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function axeKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["axeKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.axeKick.params } });
+  }
+
+  /**
+   * A stomp with the rear leg, the sole driven straight down onto a
+   * floor-level target: a row of {@link footStrike} (`stomp`, `rear`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared stomp.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function stomp(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["stomp"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.stomp.params } });
+  }
+
+  /**
+   * A leg sweep with the lead leg, the sole reaping the partner's support
+   * ankle: a row of {@link footStrike} (`sweep`, `lead`). The partner's fall
+   * is its own action, synced to the contact.
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared sweep.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function legSweep(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["legSweep"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.legSweep.params } });
+  }
+
+  /**
+   * A spinning hook kick with the rear leg, a whole turn and then the heel
+   * swept across: a row of {@link footStrike} (`hook`, `rear`, `spin`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function spinningHookKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["spinningHookKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.spinningHookKick.params } });
+  }
+
+  /**
+   * A jumping side kick with the lead leg, off the floor at the contact: a row
+   * of {@link footStrike} (`side`, `lead`, `jump`).
+   *
+   * @param context The occurrence, with the foot strike's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link footStrike}.
+   * @mechanics delegated
+   */
+  export function jumpingSideKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["jumpingSideKick"]>,
+  ): ReturnType<typeof footStrike> {
+    return footStrike({ ...context, params: { ...context.params, ...STRIKE_ROWS.jumpingSideKick.params } });
+  }
+
+  /**
+   * A round kick with the rear leg: a row of {@link kick} (`round`, `rear`).
+   *
+   * @param context The occurrence, with the kick's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link kick}.
+   * @mechanics delegated
+   */
+  export function roundKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["roundKick"]>,
+  ): ReturnType<typeof kick> {
+    return kick({ ...context, params: { ...context.params, ...STRIKE_ROWS.roundKick.params } });
+  }
+
+  /**
+   * A switch kick, the round kick with the lead leg: a row of {@link kick}
+   * (`round`, `lead`).
+   *
+   * @param context The occurrence, with the kick's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link kick}.
+   * @mechanics delegated
+   */
+  export function switchKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["switchKick"]>,
+  ): ReturnType<typeof kick> {
+    return kick({ ...context, params: { ...context.params, ...STRIKE_ROWS.switchKick.params } });
+  }
+
+  /**
+   * A push kick with the lead foot: a row of {@link kick} (`push`, `lead`).
+   *
+   * @param context The occurrence, with the kick's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link kick}.
+   * @mechanics delegated
+   */
+  export function pushKick(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["pushKick"]>,
+  ): ReturnType<typeof kick> {
+    return kick({ ...context, params: { ...context.params, ...STRIKE_ROWS.pushKick.params } });
+  }
+
+  /**
+   * A teep, the push kick with the rear foot: a row of {@link kick} (`push`,
+   * `rear`).
+   *
+   * @param context The occurrence, with the kick's target and options.
+   * @returns The prepared kick.
+   * @throws {Error} As {@link kick}.
+   * @mechanics delegated
+   */
+  export function teep(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["teep"]>,
+  ): ReturnType<typeof kick> {
+    return kick({ ...context, params: { ...context.params, ...STRIKE_ROWS.teep.params } });
+  }
+
+  /**
+   * A knee with the lead leg: a row of {@link knee} (`lead`).
+   *
+   * @param context The occurrence, with the knee's target and options.
+   * @returns The prepared knee.
+   * @throws {Error} As {@link knee}.
+   * @mechanics delegated
+   */
+  export function leadKnee(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["leadKnee"]>,
+  ): ReturnType<typeof knee> {
+    return knee({ ...context, params: { ...context.params, ...STRIKE_ROWS.leadKnee.params } });
+  }
+
+  /**
+   * A knee with the rear leg: a row of {@link knee} (`rear`).
+   *
+   * @param context The occurrence, with the knee's target and options.
+   * @returns The prepared knee.
+   * @throws {Error} As {@link knee}.
+   * @mechanics delegated
+   */
+  export function rearKnee(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLexiconStrikeParams["rearKnee"]>,
+  ): ReturnType<typeof knee> {
+    return knee({ ...context, params: { ...context.params, ...STRIKE_ROWS.rearKnee.params } });
   }
 }

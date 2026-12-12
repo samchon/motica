@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { pressing } from "./pressing";
@@ -13,7 +12,7 @@ import { pressing } from "./pressing";
 export function handPress<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.IPress<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof pressing<Instant>> {
   return pressing(
     context,
     props,

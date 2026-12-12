@@ -3,11 +3,13 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanVariation,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -34,7 +36,7 @@ export function prepareHumanReachVariationAimed(
     start: number;
     end: number;
   },
-): IHumanReachVariationAimed {
+): IAutoMovieResult<IHumanReachVariationAimed, IAutoMovieMotionError, null> {
   const move: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     props.to,
     props.from,
@@ -43,9 +45,12 @@ export function prepareHumanReachVariationAimed(
   const duration: number = props.end - props.start;
   if (distance < HUMAN_REACH_VARIATION_LEAST || duration <= 0)
     return {
-      progress: AutoMovieEngineMotionSampling.prepareMinimumJerk().share,
-      uses: [],
-      variations: [],
+      success: true,
+      value: {
+        progress: AutoMovieEngineMotionSampling.prepareMinimumJerk().share,
+        uses: [],
+        variations: [],
+      },
     };
   const width: number | undefined = prepareHumanReachVariationWidth(props.goal)(
     props.rotation,
@@ -55,7 +60,7 @@ export function prepareHumanReachVariationAimed(
     width === undefined
       ? AutoMovieMotionHumanDefaults.value(context, { key: "contact.point" })
       : undefined;
-  const movement: IAutoMovieMotionHumanVariation.IMovement =
+  const prepared: ReturnType<typeof AutoMovieMotionHumanVariation.submovements> =
     AutoMovieMotionHumanVariation.submovements(context, {
       key: humanReachVariationKey(props.goal),
       distance,
@@ -65,9 +70,11 @@ export function prepareHumanReachVariationAimed(
         2 * (typeof tolerance?.value === "number" ? tolerance.value : 0),
       duration,
     });
-  return {
+  if (!prepared.success) return prepared;
+  const movement: IAutoMovieMotionHumanVariation.IMovement = prepared.value;
+  return { success: true, value: {
     progress: (ratio: number): number => movement.ratio(ratio),
     uses: tolerance === undefined ? [] : [tolerance.use],
     variations: movement.uses,
-  };
+  } };
 }

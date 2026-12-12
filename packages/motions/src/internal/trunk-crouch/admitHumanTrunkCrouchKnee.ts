@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanTrunk,
   IAutoMovieMotionHumanTrunkKnee,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Refuse a knee depth's own domain: a knee flexion that is not positive, and
@@ -12,9 +14,10 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 export function admitHumanTrunkCrouchKnee(
   props: IAutoMovieMotionHumanTrunk.ICrouch<string>,
   knee: IAutoMovieMotionHumanTrunkKnee,
-): void {
+  filmTime?: number,
+): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   if (knee.degrees <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "depth.degrees",
       value: knee.degrees,
@@ -27,22 +30,23 @@ export function admitHumanTrunkCrouchKnee(
       },
       reason: `a knee flexion of ${knee.degrees} degrees is not positive`,
       fix: "give the knee's flexion at the lowest pose in positive degrees",
-    });
+    }, filmTime);
   if (props.back !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "back",
       value: props.back,
       reason:
         "a knee depth places the hips over the ankles by the legs' own geometry",
       fix: "omit back, or give the depth in metres",
-    });
+    }, filmTime);
   if (props.legs !== undefined && props.legs.length !== 2)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "legs",
       value: props.legs,
       reason: "a knee depth bends both legs together",
       fix: "omit legs, or give the depth in metres",
-    });
+    }, filmTime);
+  return { success: true, value: null };
 }

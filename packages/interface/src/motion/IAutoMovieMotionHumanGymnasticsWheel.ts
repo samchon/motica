@@ -93,6 +93,8 @@ export namespace IAutoMovieMotionHumanGymnasticsWheel {
      * Nonempty borrowed list of bearing candidates in preference order. Each
      * candidate must name admitted bones; roll does not validate these
      * preconditions.
+     *
+     * @minItems 1
      */
     spokes: readonly IAutoMovieMotionHumanGymnasticsWheel.ISpoke[];
     /**
@@ -103,12 +105,16 @@ export namespace IAutoMovieMotionHumanGymnasticsWheel {
     /**
      * Positive final rotation angle in degrees, a caller precondition not
      * checked by roll.
+     *
+     * @exclusiveMinimum 0
      */
     until: number;
     /**
      * Finite positive target maximum angular spacing in degrees. Actual spacing
      * is until / max(1, ceil(until / step)); roll does not validate positivity
      * or finiteness.
+     *
+     * @exclusiveMinimum 0
      */
     step: number;
   }

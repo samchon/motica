@@ -1,9 +1,11 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
-  IAutoMovieResult,
   IAutoMovieViewOutline,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../../geometry/AutoMovieEngineConstruction";
+import { rootsViewPolynomial } from "../../exact-polynomials/rootsViewPolynomial";
 import { at as atViewParameter } from "../engineViewParameter/at";
 import { station as stationViewParameter } from "../engineViewParameter/station";
 
@@ -13,24 +15,16 @@ export function distanceStations(
   targetStation: number,
   targetValue: number,
   domain: readonly [number, number],
-): IAutoMovieResult<number[]> {
+): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
   if (
     domain.length !== 2 ||
     domain[0] > domain[1] ||
     domain[0] < outline.domain[0] ||
     domain[1] > outline.domain[1]
   )
-    return {
-      success: false,
-      reason:
-        "source graph distance needs a target and closed domain within its source knots",
-    };
+    return refuseGeometry("surface", "source graph distance needs a target and closed domain within its source knots");
   if (outline.parameter?.type === "angle")
-    return {
-      success: false,
-      reason:
-        "source graph distance supports only station/root parameters in a fixed orthonormal chart, not angle, moving-frame or general three-dimensional curves",
-    };
+    return refuseGeometry("surface", "source graph distance supports only station/root parameters in a fixed orthonormal chart, not angle, moving-frame or general three-dimensional curves");
   if (domain[0] === domain[1]) return { success: true, value: [domain[0]] };
   const { xs, ys, curvatures }: IAutoMovieViewOutline.IOutline["spline"] =
     outline.spline;
@@ -78,10 +72,7 @@ export function distanceStations(
       ...ordinate.map(Math.abs),
     );
     if (scale <= 0)
-      return {
-        success: false,
-        reason: `source graph distance interval ${i} has no representable displacement scale`,
-      };
+      return refuseGeometry("surface", `source graph distance interval ${i} has no representable displacement scale`);
     const rows: number[][] = [station, ordinate].map(
       (row: number[]): number[] => row.map((v: number): number => v / scale),
     );
@@ -93,10 +84,7 @@ export function distanceStations(
         ),
       )
     )
-      return {
-        success: false,
-        reason: `source graph distance interval ${i} loses a displacement coefficient under normalization`,
-      };
+      return refuseGeometry("surface", `source graph distance interval ${i} loses a displacement coefficient under normalization`);
     const polynomial: number[] = new Array<number>(
       2 * (Math.max(station.length, ordinate.length) - 1),
     ).fill(0);
@@ -105,15 +93,12 @@ export function distanceStations(
         for (let b: number = 1; b < row.length; b++) {
           const product: number = row[a]! * b * row[b]!;
           if (product === 0 && row[a] !== 0 && row[b] !== 0)
-            return {
-              success: false,
-              reason: `source graph distance interval ${i} loses a derivative product under multiplication`,
-            };
+            return refuseGeometry("surface", `source graph distance interval ${i} loses a derivative product under multiplication`);
           polynomial[a + b - 1] = polynomial[a + b - 1]! + product;
         }
     const lower: number = Math.max(0, (start - x0) / h);
     const upper: number = Math.min(1, (end - x0) / h);
-    for (const t of AutoMovieEngineConstruction.rootsViewPolynomial(
+    for (const t of rootsViewPolynomial(
       polynomial,
     )) {
       if (t <= lower || t >= upper) continue;

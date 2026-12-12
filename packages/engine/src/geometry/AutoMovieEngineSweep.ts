@@ -49,6 +49,8 @@ import {
   type IAutoMovieSweepSectionRadial,
   type IAutoMovieSweepSpine,
   type IAutoMovieSweepSurface,
+  type IAutoMovieGeometryError,
+  type IAutoMovieResult,
   type IAutoMovieSweepTransport,
 } from "@automovie/interface";
 
@@ -389,19 +391,15 @@ export namespace AutoMovieEngineSweep {
    *
    * Use centripetal Catmull-Rom interpolation from Yuksel, Schaefer and Keyser
    * (2011) and the double-reflection transport of Wang, Juttler, Zheng and Liu
-   * (2008). Authored end tangents set direction. Degenerate paths, vanishing
-   * tangents or an incompatible start normal throw.
+   * (2008). Authored end tangents set direction.
    *
    * @param spine The spine, only read.
-   * @returns The compiled path.
-   * @throws Error when the spine has fewer than two points, an end tangent is
-   *   zero, two consecutive points coincide, the path reverses at a point, the
-   *   normal is parallel to the first tangent, or the tangent vanishes
-   *   somewhere on the path.
+   * @returns The compiled path or the finding at its unsupported control,
+   *   tangent or start normal.
    */
   export function frameSweepSpine(
     spine: IAutoMovieSweepSpine,
-  ): IAutoMovieSweepPath {
+  ): IAutoMovieResult<IAutoMovieSweepPath, IAutoMovieGeometryError, null> {
     return frameSweepSpineImplementation(spine);
   }
 
@@ -547,19 +545,17 @@ export namespace AutoMovieEngineSweep {
   /**
    * Prepare a spine transport from the authored path.
    *
-   * The frame table is optional. Degenerate tangents and rejected transport
-   * inputs throw.
+   * The frame table is optional. Refusals locate an inadmissible tangent or
+   * transport premise on the authored spine.
    *
    * @param spine The spine, only read.
    * @param frames Whether the transport builds its frame table.
-   * @returns The updated transport.
-   * @throws Error when an end tangent is zero, and whatever
-   *   `transportSweepSpine` and its `update` refuse.
+   * @returns The updated transport or the originating geometry finding.
    */
   export function loadSweepSpine(
     spine: IAutoMovieSweepSpine,
     frames: boolean,
-  ): IAutoMovieSweepTransport {
+  ): IAutoMovieResult<IAutoMovieSweepTransport, IAutoMovieGeometryError, null> {
     return loadSweepSpineImplementation(spine, frames);
   }
 
@@ -651,8 +647,7 @@ export namespace AutoMovieEngineSweep {
    * retain their corners, and other loops default to 32 samples. Caps and flat
    * shading are enabled by default.
    *
-   * Rejected sweeps, invalid samples or regions, and inconsistent ring winding
-   * throw. The author controls self-intersection.
+   * The author controls self-intersection.
    *
    * @param props.sweep The sweep, only read.
    * @param props.rows Spine parameters of the rings, at least two, strictly
@@ -661,12 +656,13 @@ export namespace AutoMovieEngineSweep {
    *   under parameter correspondence, at least 3; omitted, 32.
    * @param props.caps Whether to close both ends; omitted, true.
    * @param props.shading `flat` or `smooth`; omitted, `flat`.
-   * @returns A new mesh with normals and metric UVs and no skin.
-   * @throws Error when `compileSweep` refuses the sweep, the rows or columns
-   *   are invalid, a ring is not a valid planar region, or a ring winds the
-   *   other way from the first.
+   * @returns A new mesh with normals and metric UVs, or a chart or ring finding.
+   * @throws Error when a section kernel cannot evaluate, or cap triangulation
+   *   cannot find a numerical bridge or ear.
    */
-  export function meshSweep(props: IAutoMovieMeshSweep.IProps): IAutoMovieMesh {
+  export function meshSweep(
+    props: IAutoMovieMeshSweep.IProps,
+  ): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
     return meshSweepImplementation(props);
   }
 

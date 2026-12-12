@@ -8,13 +8,14 @@ import type {
 } from "@automovie/interface";
 
 import { prepareRecoverySceneFeasibleRouting } from "./prepareRecoverySceneFeasibleRouting";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("prepareRecoverySceneFeasibleRouting", (): void => {
   test("copies the request and keeps 64 resident entries for routing", (): void => {
     const input: IAutoMovieRecoveryCameraSceneBudget = budget();
     const options: IAutoMovieRecoveryFeasibleJointOptions = policy();
     const work: IAutoMovieRecoverySceneWork = ledger();
-    const plan: IAutoMovieRecoverySceneFeasibleRouting = prepareRecoverySceneFeasibleRouting(input, options, work);
+    const plan: IAutoMovieRecoverySceneFeasibleRouting = requireRecoveryValue(prepareRecoverySceneFeasibleRouting(input, options, work));
     // 4096 declared entries leave 4096 - 64 for execution; the fit's own 2048
     // already fits inside them.
     assert.deepEqual(
@@ -32,11 +33,11 @@ describe("prepareRecoverySceneFeasibleRouting", (): void => {
   });
 
   test("clamps the fit's resident limit to the execution remainder", (): void => {
-    const plan: IAutoMovieRecoverySceneFeasibleRouting = prepareRecoverySceneFeasibleRouting(
+    const plan: IAutoMovieRecoverySceneFeasibleRouting = requireRecoveryValue(prepareRecoverySceneFeasibleRouting(
       budget(),
       { ...policy(), maxResidentLinearEntries: 4096 },
       ledger(),
-    );
+    ));
     assert.equal(plan.feasible.maxResidentLinearEntries, 4032);
   });
 

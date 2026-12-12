@@ -6,6 +6,7 @@ import type {
   IAutoMovieConicHermiteField,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { finish } from "../engineConicArcField/finish";
 import { orient } from "../engineConicArcField/orient";
 import { AD } from "../engineConicFieldJet/AD";
@@ -16,13 +17,13 @@ import { projective } from "./projective";
 export function read(
   patch: IAutoMovieConicHermite.IPatch<IAutoMovieConicFieldJet.IJet>,
   ray: IAutoMovieConicArc.IRay,
-): IAutoMovieConicArcField.IReading | IAutoMovieConicArcField.IFailure {
+): IAutoMovieConicArcField.IRead {
   if (ray.position === "interior" && ray.clock === null)
-    return {
-      success: false,
-      detail:
-        "A G2 source reading requires the selected interior log-odds clock.",
-    };
+    return refuseGeometry(
+      "measurement",
+      "A G2 source reading requires the selected interior log-odds clock.",
+      { path: "$input.ray.clock", value: ray.clock },
+    );
 
   const weights: IAutoMovieConicFieldJet.IJet[] = patch.weights.map(
     (weight: IAutoMovieConicFieldJet.IJet): IAutoMovieConicFieldJet.IJet =>

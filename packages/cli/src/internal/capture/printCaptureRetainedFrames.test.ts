@@ -13,7 +13,18 @@ describe("printCaptureRetainedFrames", () => {
       {
         requested: 1,
         truncated: false,
-        frames: [{ success: true, frame: 3, file: "a.png", fileSha256: "ff", bytes: Uint8Array.of(1, 2), inspection: "" }],
+        frames: [{
+          success: true,
+          value: {
+            frame: 3,
+            picture: {
+              file: "a.png",
+              fileSha256: "ff",
+              bytes: Uint8Array.of(1, 2),
+              inspection: "",
+            },
+          },
+        }],
       },
     );
     assert.equal(status, 0);
@@ -32,7 +43,15 @@ describe("printCaptureRetainedFrames", () => {
       {
         requested: 2,
         truncated: true,
-        frames: [{ success: false, frame: 9, reason: "not retained" }],
+        frames: [{
+          success: false,
+          value: { frame: 9, picture: null },
+          errors: [{
+            domain: "inspection", kind: "retained-frame", severity: "error",
+            path: "frames[9]", value: 9,
+            expected: "a PNG", reason: "not retained", fix: "recapture the frame",
+          }],
+        }],
       },
     );
     assert.equal(status, 1);

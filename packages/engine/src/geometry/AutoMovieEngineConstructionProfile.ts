@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConstructionProfileSource,
+  IAutoMovieGeometryError,
   IAutoMoviePreparedConstructionProfile,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { createConstructionProfile } from "../internal/construction-profile/createConstructionProfile";
@@ -12,9 +14,8 @@ import { createConstructionProfile } from "../internal/construction-profile/crea
  * Each normalized piece coordinate maps affinely to its actual original clock.
  * Complete source2 and actual plane2 use the existing world product rule, with
  * no interpolation, polar restriction or generated chain. Point0 remains
- * independently readable where total2 is unavailable. Numeric failures are
- * admission errors; exceptions from original functions/getters retain
- * identity.
+ * independently readable where total2 is unavailable. Source refusals retain
+ * their geometry findings.
  *
  * Queried endpoint closure is a binary64 observation. Whole-domain simplicity,
  * topology transitions and cross-face continuity remain separate admission
@@ -29,12 +30,10 @@ export namespace AutoMovieEngineConstructionProfile {
    *
    * @param source Pure profile declaration and the original function owners.
    * @returns Prepared atlas, charts and profile readers.
-   * @throws AutoMovieEngineLoftAdmissionError for malformed domains, guide
-   *   clocks or unavailable source references.
    */
   export function create(
     source: IAutoMovieConstructionProfileSource,
-  ): IAutoMoviePreparedConstructionProfile.IPrepared {
+  ): IAutoMovieResult<IAutoMoviePreparedConstructionProfile.IPrepared, IAutoMovieGeometryError, null> {
     return createConstructionProfile(source);
   }
 }

@@ -11,7 +11,6 @@ import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedMotion } from "../test/motions/preparedMotion";
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { readHumanMeetingWaitSecond } from "./readHumanMeetingWaitSecond";
 
@@ -61,8 +60,12 @@ describe("readHumanMeetingWaitSecond", () => {
   test("reads the partner action's event plus the delay on the entering clock", async () => {
     const ctx = await context();
     // 2 + 0.4 + 0.25 - 1.5
-    assert.ok(Math.abs(readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "contact", delay: 0.25 }) - 1.15) < 1e-12);
-    assert.ok(Math.abs(readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "ready", delay: 0 }) - 0.6) < 1e-12);
+    const contact: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "contact", delay: 0.25 });
+    const ready: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "ready", delay: 0 });
+    assert.ok(contact.success && Math.abs(contact.value - 1.15) < 1e-12);
+    assert.ok(ready.success && Math.abs(ready.value - 0.6) < 1e-12);
   });
 
   test("waits the seeded reaction to the partner's very event when no delay is given", async () => {
@@ -72,24 +75,37 @@ describe("readHumanMeetingWaitSecond", () => {
         stimulus: `b1.${event}`,
       }).delay;
       assert.ok(reaction > 0);
-      const at: number = readHumanMeetingWaitSecond(ctx, { partner: "b1", event });
+      const at: ReturnType<typeof readHumanMeetingWaitSecond> = readHumanMeetingWaitSecond(ctx, { partner: "b1", event });
       const eventTime: number = event === "ready" ? 0.1 : 0.4;
-      assert.ok(Math.abs(at - (2 + eventTime + reaction - 1.5)) < 1e-12, event);
+      assert.ok(at.success && Math.abs(at.value - (2 + eventTime + reaction - 1.5)) < 1e-12, event);
     }
   });
 
   test("refuses an event the partner action lacks, offering its events", async () => {
     const ctx = await context();
-    assert.throws(
-      () => readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "release", delay: 0 }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "participant" &&
-        error.axis === "partner" &&
-        error.value === "release" &&
-        JSON.stringify(error.feasible) ===
-          JSON.stringify({ kind: "alternatives", values: ["ready", "contact"] }),
-    );
+    const result: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(ctx, { partner: "b1", event: "release", delay: 0 });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    const error = result.errors[0]!;
+    assert.deepEqual([error.kind, error.axis, error.value], ["participant", "partner", "release"]);
+    assert.deepEqual(error.feasible, { kind: "alternatives", values: ["ready", "contact"] });
+  });
+
+  test("offers only events that played before a cut", async () => {
+    const ctx = await context();
+    const cut: IAutoMovieMotionHumanActionContext = {
+      ...ctx,
+      action: (): ReturnType<IAutoMovieMotionHumanActionContext["action"]> => ({
+        success: true,
+        value: { ...PARTNER, end: 2.1 },
+      }),
+    };
+    const withheld: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(cut, { partner: "b1", event: "contact", delay: 0 });
+    assert.equal(withheld.success, false);
+    assert.equal(withheld.value, null);
+    assert.deepEqual(withheld.errors[0]?.feasible, { kind: "alternatives", values: ["ready"] });
   });
 
   test("reads an entity plan's instant when no action holds the anchor", async () => {
@@ -99,23 +115,31 @@ describe("readHumanMeetingWaitSecond", () => {
       entity: (id: string): IAutoMovieMotionEntityReader => entity(id, { open: 3.25 }),
     };
     // 3.25 + 0.5 - 1.5
-    assert.ok(Math.abs(readHumanMeetingWaitSecond(withEntity, { partner: "door", event: "open", delay: 0.5 }) - 2.25) < 1e-12);
-    assert.throws(
-      () => readHumanMeetingWaitSecond(withEntity, { partner: "door", event: "shut", delay: 0.5 }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "participant" &&
-        error.axis === "partner" &&
-        error.value === "shut",
-    );
+    const open: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(withEntity, { partner: "door", event: "open", delay: 0.5 });
+    assert.ok(open.success && Math.abs(open.value - 2.25) < 1e-12);
+    const shut: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(withEntity, { partner: "door", event: "shut", delay: 0.5 });
+    assert.equal(shut.success, false);
+    assert.equal(shut.value, null);
+    assert.deepEqual(shut.errors.map(({ kind, axis, value }) => [kind, axis, value]), [["participant", "partner", "shut"]]);
   });
 
-  test("rethrows the missing action's own error when the context reads no entities", async () => {
+  test("returns a missing action finding when the context reads no entities", async () => {
+    const ctx = await context();
+    const result: ReturnType<typeof readHumanMeetingWaitSecond> =
+      readHumanMeetingWaitSecond(ctx, { partner: "door", event: "open", delay: 0 });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors.map(({ kind, axis, value }) => [kind, axis, value]), [["participant", "anchor", "door"]]);
+  });
+
+  test("propagates structural faults in a supplied action reader", async () => {
     const ctx = await context();
     const missing: Error = new Error("no placed action door");
     const strict: IAutoMovieMotionHumanActionContext = {
       ...ctx,
-      action: (): IAutoMovieMotionHumanPlacedAction => {
+      action: (): never => {
         throw missing;
       },
     };

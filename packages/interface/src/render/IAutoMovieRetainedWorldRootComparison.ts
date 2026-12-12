@@ -3,14 +3,6 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieCaptureCellRecord } from "./IAutoMovieCaptureCellRecord";
 import type { IAutoMovieCaptureTime } from "./IAutoMovieCaptureTime";
 import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiagnostics";
-import type { IAutoMovieRetainedWorldRootComparisonCompared } from "./IAutoMovieRetainedWorldRootComparisonCompared";
-import type { IAutoMovieRetainedWorldRootComparisonIncomparable } from "./IAutoMovieRetainedWorldRootComparisonIncomparable";
-import type { IAutoMovieRetainedWorldRootComparisonMissing } from "./IAutoMovieRetainedWorldRootComparisonMissing";
-import type { IAutoMovieRetainedWorldRootComparisonNativeTime } from "./IAutoMovieRetainedWorldRootComparisonNativeTime";
-import type { IAutoMovieRetainedWorldRootComparisonPhase } from "./IAutoMovieRetainedWorldRootComparisonPhase";
-import type { IAutoMovieRetainedWorldRootComparisonPlayedCue } from "./IAutoMovieRetainedWorldRootComparisonPlayedCue";
-import type { IAutoMovieRetainedWorldRootComparisonStale } from "./IAutoMovieRetainedWorldRootComparisonStale";
-import type { IAutoMovieRetainedWorldRootComparisonUnsupported } from "./IAutoMovieRetainedWorldRootComparisonUnsupported";
 
 /**
  * Contracts for comparing one source-authorized world root across two retained
@@ -37,7 +29,11 @@ export namespace IAutoMovieRetainedWorldRootComparison {
     /** Bytes of the sealed source manifest, or null when it is missing. */
     readonly manifest: Uint8Array | null;
 
-    /** Expected SHA-256 of the manifest bytes, lowercase hexadecimal. */
+    /**
+     * Expected SHA-256 of the manifest bytes, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly manifestSha256: string;
 
     /** Index of the drawn cell whose trail sample is compared. */
@@ -51,10 +47,40 @@ export namespace IAutoMovieRetainedWorldRootComparison {
   }
 
   /** The correspondence used to pair the two cells. */
-  export type IMatch =
-    | IAutoMovieRetainedWorldRootComparisonNativeTime
-    | IAutoMovieRetainedWorldRootComparisonPlayedCue
-    | IAutoMovieRetainedWorldRootComparisonPhase;
+  export type IMatch = INativeTime | IPlayedCue | IPhase;
+
+  /** Pair cells drawn at the same native output second. */
+  export interface INativeTime {
+    /** Selects equal presentation time. */
+    readonly type: "native-time";
+  }
+
+  /** Pair cells drawn at a named played cue occurrence on each side. */
+  export interface IPlayedCue {
+    /** Selects matched played occurrences. */
+    readonly type: "played-cue";
+
+    /** The occurrence expected in the earlier capture. */
+    readonly earlier: IOccurrence;
+
+    /** The occurrence expected in the later capture. */
+    readonly current: IOccurrence;
+  }
+
+  /**
+   * Pair cells at the same fraction of two corresponding intervals. This
+   * preserves their relationship when the takes play the action at different rates.
+   */
+  export interface IPhase {
+    /** Selects matched phase. */
+    readonly type: "phase";
+
+    /** The earlier take's interval in output seconds, start before end. */
+    readonly earlier: IPhaseInterval;
+
+    /** The later take's corresponding interval in output seconds. */
+    readonly current: IPhaseInterval;
+  }
 
   /** An output interval that a phase runs from zero to one across. */
   export interface IPhaseInterval {
@@ -82,7 +108,11 @@ export namespace IAutoMovieRetainedWorldRootComparison {
     /** Manifest format version. */
     readonly version: 1;
 
-    /** SHA-256 of the capture record bytes, lowercase hexadecimal. */
+    /**
+     * SHA-256 of the capture record bytes, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly recordSha256: string;
 
     /** The measured role, entity, root path and world frame. */
@@ -97,10 +127,18 @@ export namespace IAutoMovieRetainedWorldRootComparison {
     /** Relative file name with forward slashes. */
     readonly file: string;
 
-    /** SHA-256 of the file before capture, lowercase hexadecimal. */
+    /**
+     * SHA-256 of the file before capture, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly beforeSha256: string;
 
-    /** SHA-256 of the file after capture, lowercase hexadecimal. */
+    /**
+     * SHA-256 of the file after capture, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly afterSha256: string;
   }
 
@@ -164,20 +202,91 @@ export namespace IAutoMovieRetainedWorldRootComparison {
     readonly globalTime: number;
   }
 
-  /** A comparison, or the first reason it could not be made. */
-  export type IResult =
-    | IAutoMovieRetainedWorldRootComparisonCompared
-    | IAutoMovieRetainedWorldRootComparisonMissing
-    | IAutoMovieRetainedWorldRootComparisonStale
-    | IAutoMovieRetainedWorldRootComparisonUnsupported
-    | IAutoMovieRetainedWorldRootComparisonIncomparable;
+  /** The world-metre displacement between two admitted root samples. */
+  export interface ICompared {
+    /** The correspondence that paired the cells. */
+    readonly match: IMatch["type"];
+
+    /** Displacement is expressed in world metres. */
+    readonly basis: "world-metres";
+
+    /** Current root minus earlier root, world metres. */
+    readonly displacement: IAutoMovieVector3;
+
+    /** Length of the displacement, metres. */
+    readonly distance: number;
+
+    /**
+     * Each cell's phase under phase matching. They differ by at most half a
+     * native frame of the later interval.
+     */
+    readonly phase?: IComparedPhase;
+
+    /** Whether both stills share one exact recorded projection. */
+    readonly projection: "same" | "different" | "unavailable";
+
+    /** The earlier admitted witness. */
+    readonly earlier: IWitness;
+
+    /** The later admitted witness. */
+    readonly current: IWitness;
+  }
+
+  /** Specific reason the recorded witnesses could not be compared. */
+  export type IRefusal = IMissing | IStale | IUnsupported | IIncomparable;
+
+  /** A required input is absent. */
+  export interface IMissing extends ISided {
+    /** A required input could not be found. */
+    readonly type: "missing";
+
+    /** The missing input. */
+    readonly reason: "record" | "manifest" | "source" | "still" | "cell" | "sample";
+  }
+
+  /** An input no longer matches its sealed digest. */
+  export interface IStale extends ISided {
+    /** A sealed input changed since capture. */
+    readonly type: "stale";
+
+    /** The changed input. */
+    readonly reason: "record" | "manifest" | "source" | "still";
+  }
+
+  /** An input lacks a form the comparison can admit. */
+  export interface IUnsupported extends ISided {
+    /** An input uses an unsupported form. */
+    readonly type: "unsupported";
+
+    /** The unsupported input. */
+    readonly reason: "record" | "manifest" | "source" | "cue";
+  }
+
+  /** The two sides cannot be compared on the requested basis. */
+  export interface IIncomparable extends ISided {
+    /** The sides disagree or are ambiguous. */
+    readonly type: "incomparable";
+
+    /** The disagreement or ambiguity. */
+    readonly reason: "cell" | "sample" | "cue" | "clock" | "phase" | "role" | "world-frame";
+  }
 
   /** The phases two matched cells occupy in their declared intervals. */
   export interface IComparedPhase {
-    /** Earlier cell's phase in [0, 1]. */
+    /**
+     * Earlier cell's phase in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     readonly earlier: number;
 
-    /** Later cell's phase in [0, 1]. */
+    /**
+     * Later cell's phase in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     readonly current: number;
   }
 

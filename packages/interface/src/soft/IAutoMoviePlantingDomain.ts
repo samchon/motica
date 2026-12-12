@@ -35,7 +35,13 @@ export interface IAutoMoviePlantingDomain {
   /** All authored lengths are measured in metres. */
   units: "meter";
 
-  /** Deterministic seed; any safe integer. */
+  /**
+   * Deterministic seed; any safe integer.
+   *
+   * @type int64
+   * @minimum -9007199254740991
+   * @maximum 9007199254740991
+   */
   seed: number;
 
   /** The recursive branching law. */

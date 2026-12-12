@@ -6,9 +6,9 @@ import type {
 } from "@automovie/interface";
 
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { prepareDeclared } from "./prepareDeclared";
+import { isHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 describe("prepareDeclared", () => {
   const state: IAutoMovieMotionHumanPerformanceState.IPropState = propState("box");
@@ -22,14 +22,14 @@ describe("prepareDeclared", () => {
     const read: () => IAutoMovieMotionHumanPerformanceState.IPropState =
       prepareDeclared(self, "lamp");
     assert.throws(read, (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
+      isHumanMotionAbort(error) &&
       error.kind === "affordance" &&
       error.value === "lamp",
     );
     try {
       read();
     } catch (error: unknown) {
-      assert.deepEqual((error as AutoMovieMotionHumanRefusal).feasible, {
+      assert.deepEqual((error as HumanMotionAbort).feasible, {
         kind: "alternatives",
         values: ["cup", "box"],
       });

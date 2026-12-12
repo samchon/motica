@@ -4,8 +4,9 @@ import type { IAutoMovieMotionFrameTarget, IAutoMovieMotionHumanRepeat } from "@
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanStrokeSide } from "./humanStrokeSide";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("humanStrokeSide", async () => {
   const context = motionActionContext(await humanFixtureBody("m-average"), {}, { holds: { right: "brush" } });
@@ -21,19 +22,16 @@ describe("humanStrokeSide", async () => {
       from: { effector: { type: "held", prop: "brush" }, target: goal },
       to: { effector: { type: "hand", side: "left" }, target: goal },
     };
-    assert.equal(humanStrokeSide(context, between, { type: "hand", side: "left" }), "right");
+    assert.equal(requireMotionValue(humanStrokeSide(context, between, { type: "hand", side: "left" })), "right");
   });
 
   test("strokes on the side of the stroke's own effector, else the command's", () => {
     const twist: IAutoMovieMotionHumanRepeat.IStroke = { type: "twist", effector: { type: "hand", side: "left" }, angle: 30 };
-    assert.equal(humanStrokeSide(context, twist, { type: "hand", side: "right" }), "left");
-    assert.equal(humanStrokeSide(context, slide, { type: "held", prop: "brush" }), "right");
+    assert.equal(requireMotionValue(humanStrokeSide(context, twist, { type: "hand", side: "right" })), "left");
+    assert.equal(requireMotionValue(humanStrokeSide(context, slide, { type: "held", prop: "brush" })), "right");
   });
 
   test("refuses a stroke that names no effector anywhere", () => {
-    assert.throws(
-      () => humanStrokeSide(context, slide, undefined),
-      (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === "effector",
-    );
+    assert.equal(readMotionFinding(humanStrokeSide(context, slide, undefined)).axis, "effector");
   });
 });

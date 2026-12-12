@@ -24,12 +24,13 @@ describe("clearMug", () => {
       "mug-placed",
     );
     assert.deepEqual(capabilities(chain.node), ["pickUp", "putDown"]);
-    if (chain.node.type !== "sequence") return;
+    assert.ok(chain.node.type === "sequence", "the chain is one sequence");
     const pickUp = chain.node.parts[0]!;
     const putDown = chain.node.parts[1]!;
-    assert.equal(pickUp.type, "intent");
-    assert.equal(putDown.type, "intent");
-    if (pickUp.type !== "intent" || putDown.type !== "intent") return;
+    assert.ok(
+      pickUp.type === "intent" && putDown.type === "intent",
+      "pickUp and putDown are intents",
+    );
     const pickPlaying = pickUp.intent.parameters?.playing as IAutoMovieMotionHumanPlaying<{
       prop: string;
       handle: string;
@@ -48,10 +49,13 @@ describe("clearMug", () => {
       deposit: { type: "mark", to: { x: 1.8, y: 0.85, z: 0.5 } },
     });
     assert.deepEqual(capabilities(chain.node), ["pickUp", "walk", "putDown"]);
-    if (chain.node.type !== "sequence") return;
+    assert.ok(chain.node.type === "sequence", "the chain is one sequence");
     const pickUp = chain.node.parts[0]!;
     const putDown = chain.node.parts[2]!;
-    if (pickUp.type !== "intent" || putDown.type !== "intent") return;
+    assert.ok(
+      pickUp.type === "intent" && putDown.type === "intent",
+      "pickUp and putDown are intents",
+    );
     const pickPlaying = pickUp.intent.parameters?.playing as IAutoMovieMotionHumanPlaying<{
       hand: string;
     }>;

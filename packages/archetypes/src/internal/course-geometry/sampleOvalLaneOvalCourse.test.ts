@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 import { sampleOvalLaneOvalCourse } from "./sampleOvalLaneOvalCourse";
 
 const COURSE: Parameters<typeof sampleOvalLaneOvalCourse>[1] = {
@@ -12,7 +15,7 @@ const SPEED: Parameters<typeof sampleOvalLaneOvalCourse>[5] = { minimum: 1, maxi
 
 describe("sampled oval lane", (): void => {
   test("includes the constant-pace mark at its exact terminal time", (): void => {
-    const track = sampleOvalLaneOvalCourse(
+    const track: AutoMovieArchetypeTrajectory.ISample[] = requireArchetypeFixture(sampleOvalLaneOvalCourse(
       "runner",
       COURSE,
       [
@@ -22,7 +25,7 @@ describe("sampled oval lane", (): void => {
       5,
       0.75,
       SPEED,
-    );
+    ));
     assert.deepEqual(track.map(({ time }) => time), [5, 5.75, 6.5, 7]);
     [-3, -1.5, 0, 1].forEach((z, index) => {
       const point = track[index];
@@ -37,23 +40,21 @@ describe("sampled oval lane", (): void => {
     const first = { distance: 6, offset: 1, speed: 2 };
     const marks = [first, { distance: 7, offset: 1, speed: 2 }];
     assert.equal(
-      sampleOvalLaneOvalCourse("runner", COURSE, marks, 0, 0.5, SPEED).at(-1)?.time,
+      requireArchetypeFixture(sampleOvalLaneOvalCourse("runner", COURSE, marks, 0, 0.5, SPEED)).at(-1)?.time,
       0.5,
     );
-    assert.throws(
-      () =>
-        sampleOvalLaneOvalCourse(
-          "runner",
-          COURSE,
-          [first, { distance: 7, offset: 1, speed: 2.125 }],
-          0,
-          0.5,
-          SPEED,
-        ),
-      {
-        axis: "marks[1]",
-        feasible: { kind: "range", minimum: 1, maximum: 2, unit: "m/s" },
-      },
+    const refused: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
+      sampleOvalLaneOvalCourse(
+        "runner",
+        COURSE,
+        [first, { distance: 7, offset: 1, speed: 2.125 }],
+        0,
+        0.5,
+        SPEED,
+      ),
     );
+    assert.deepEqual([refused.axis, refused.feasible], [
+      "marks[1]", { kind: "range", minimum: 1, maximum: 2, unit: "m/s" },
+    ]);
   });
 });

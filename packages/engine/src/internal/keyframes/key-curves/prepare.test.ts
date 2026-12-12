@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionKeyCurve as Curve } from "../../../motion/AutoMovieEngineMotionKeyCurve";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { prepare } from "./prepare";
 
 describe("prepare", () => {
@@ -239,7 +239,7 @@ describe("prepare", () => {
 
 
 function accept<T>(
-  result: IAutoMovieMotionPreparationSuccess<T> | IAutoMovieEngineRefusal,
+  result: IAutoMovieResult.ISuccess<T, never> | IKernelRefusal,
 ): T {
   assert.ok(result.success);
   return result.value;

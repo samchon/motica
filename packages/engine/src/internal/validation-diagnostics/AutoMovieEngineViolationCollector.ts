@@ -2,7 +2,7 @@ import type {
   AutoMovieViolationKind,
   IAutoMovieConstraintViolation,
   IAutoMovieQuaternion,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
@@ -71,13 +71,15 @@ export class AutoMovieEngineViolationCollector
     max: number,
     label: string = "value",
   ): void {
-    if (value < min || value > max)
-      this.push(
-        "range",
-        path,
-        `${label} must be within [${min}, ${max}], but was ${describeInvalidValue(value)}`,
-        value,
-      );
+    if (!(value < min || value > max)) return;
+
+    const interval: string = `[${min}, ${max}]`;
+    const actual: string = describeInvalidValue(value);
+    this.items.push({
+      ...violation("range", path, `${label} must be within ${interval}, but was ${actual}`, value),
+      reason: `${label} was ${actual}, outside ${interval}`,
+      fix: `Set ${path} to a value in ${interval}`,
+    });
   }
 
   /**
@@ -161,10 +163,9 @@ export class AutoMovieEngineViolationCollector
   }
 
   /**
-   * Wrap the current findings with canonical severity folding and shared
-   * storage.
+   * Return separate errors and warnings in their collection order.
    */
-  public toValidation(): IAutoMovieValidation {
-    return toValidation(this.items);
+  public toValidation(): IAutoMovieConstraintValidation {
+    return toValidation(this.items, (): null => null);
   }
 }

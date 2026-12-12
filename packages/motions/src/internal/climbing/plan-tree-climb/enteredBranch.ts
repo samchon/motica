@@ -1,5 +1,7 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanContactWindowPropSupport,
   IAutoMovieMotionHumanEntryState,
@@ -12,7 +14,7 @@ import { enteredBranchRefusal } from "./enteredBranchRefusal";
 export function enteredBranch(
   context: IAutoMovieMotionHumanActionContext,
   tree: string,
-): ITreeClimbDeparture {
+): IAutoMovieResult<ITreeClimbDeparture, IAutoMovieMotionError, null> {
   function plant(
     part: "leftFoot" | "rightFoot",
   ): IAutoMovieMotionHumanContactWindowPropSupport | undefined {
@@ -36,6 +38,6 @@ export function enteredBranch(
     site !== undefined &&
     site === (rightFoot.affordance ?? rightFoot.point)
   )
-    return { site, leftFoot, rightFoot };
-  throw enteredBranchRefusal();
+    return { success: true, value: { site, leftFoot, rightFoot } };
+  return enteredBranchRefusal(context.offset);
 }

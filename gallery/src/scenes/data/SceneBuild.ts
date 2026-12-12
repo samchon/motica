@@ -1,17 +1,18 @@
-import { AutoMovieArchetypeHolster } from "@automovie/archetypes";
+import type { AutoMovieArchetypeArmour } from "@automovie/archetypes";
 import type {
   IAutoMovieMotionHumanGraspUse,
   IAutoMovieMotionTarget,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { ArchetypeRegistry } from "../../archetypes/ArchetypeRegistry";
 import type { IPlaygroundComposition } from "../../playground/structures/IPlaygroundComposition";
 import type { IScene } from "../structures/IScene";
 import type { SceneBuildTypes } from "./SceneBuildTypes";
 import { SceneTakes } from "./SceneTakes";
 
 /** A region of another performer, as a motion target. */
-type PersonTarget = Extract<IAutoMovieMotionTarget, { kind: "person" }>;
+type PersonTarget = Extract<IAutoMovieMotionTarget, IPersonCue>;
 
 /**
  * Shorthands the scene records are written with, so each record reads as who
@@ -28,10 +29,10 @@ export namespace SceneBuild {
   export type Composition = SceneBuildTypes.IAuthoredComposition;
 
   /** A point targeted by a law, with its declared coordinate frame. */
-  export type PointTarget = Extract<IAutoMovieMotionTarget, { kind: "point" }>;
+  export type PointTarget = Extract<IAutoMovieMotionTarget, IPointCue>;
 
   /** A named point of a placed prop, as a motion target. */
-  export type PropTarget = Extract<IAutoMovieMotionTarget, { kind: "prop" }>;
+  export type PropTarget = Extract<IAutoMovieMotionTarget, IPropCue>;
 
   /**
    * A floor point, world metres.
@@ -131,7 +132,7 @@ export namespace SceneBuild {
     z: number,
     yaw: number = 0,
     y: number = 0,
-    params?: Record<string, number | string>,
+    params?: Record<string, IPlaygroundComposition.IObjectParameter>,
   ): IPlaygroundComposition.IObject {
     return {
       subject,
@@ -251,7 +252,7 @@ export namespace SceneBuild {
    * hip from the start: its mouth just above the hip joint, to the side and
    * ahead of it in the hips' frame, its kind's `CARRIER_STANDOFF` off the
    * wearer's own pelvis in the direction 0.2 m to the side and 0.12 m ahead
-   * (`IPlaygroundComposition.IWorn.hip`), tilted forward about the hip's
+   * (`IPlaygroundComposition.IWornPlaced.hip`), tilted forward about the hip's
    * lateral axis by `cant` degrees, the scene's authored hang.
    *
    * @param subject The carrier's id.
@@ -270,12 +271,8 @@ export namespace SceneBuild {
     side: "left" | "right",
     cant: number,
   ): IPlaygroundComposition.IObject {
-    const mouth: { x: number; y: number; z: number } =
-      AutoMovieArchetypeHolster.create(
-        kind === "scabbard"
-          ? { kind, blade: blade as AutoMovieArchetypeHolster.ScabbardBlade }
-          : { kind, blade: blade as AutoMovieArchetypeHolster.SheathBlade },
-      ).affordance("mouth").frame.translation;
+    const mouth: IAutoMovieVector3 =
+      ArchetypeRegistry.build("createHolster", { kind, blade }).affordance("mouth").frame.translation;
     const length: number = mouth.y;
     const half: number = (cant * Math.PI) / 360;
     return {
@@ -409,7 +406,7 @@ export namespace SceneBuild {
     kind: string | undefined,
     wearer: string,
     bone: string,
-    position: { x: number; y: number; z: number },
+    position: IAutoMovieVector3,
   ): IPlaygroundComposition.IObject {
     return {
       subject: thing,
@@ -423,6 +420,36 @@ export namespace SceneBuild {
         bone,
         offset: { position, rotation: { x: 0, y: 0, z: 0, w: 1 } },
       },
+    };
+  }
+
+  /**
+   * A costume armour piece (`createArmour`) fitted to its wearer from the
+   * start (`IPlaygroundComposition.IWornFitted`): each take builds it to that
+   * take's body and wears it where the wearer's whole fitting binds it
+   * (`AutoMovieArchetypeArmour.assembleCostumeArmour`), so it neither clips
+   * into nor floats off any body.
+   *
+   * @param piece The piece's id.
+   * @param kind Its kind.
+   * @param wearer The person who wears it.
+   * @param slot The body part it covers.
+   * @returns The piece.
+   */
+  export function fitted(
+    piece: string,
+    kind: AutoMovieArchetypeArmour.Kind,
+    wearer: string,
+    slot: AutoMovieArchetypeArmour.IAssemblySlot,
+  ): IPlaygroundComposition.IObject {
+    return {
+      subject: piece,
+      producer: "createArmour",
+      kind,
+      x: 0,
+      z: 0,
+      yaw: 0,
+      worn: { subject: wearer, slot },
     };
   }
 
@@ -441,23 +468,11 @@ export namespace SceneBuild {
     return id === undefined ? { $seat: subject } : { $seat: subject, id };
   }
 
-  /**
-   * A mutual action: what several performers do together.
-   *
-   * @param name The mutual action's name.
-   * @param cast The performer cast in each role.
-   * @param params The shared parameters.
-   * @returns The mutual action.
-   */
+  /** Build a shared action from its authored cast and law inputs. */
   export function mutual(
-    ...args: SceneBuildTypes.MutualArguments
-  ): SceneBuildTypes.AuthoredMutual;
-  export function mutual(
-    name: string,
-    cast: Record<string, string>,
-    params: Record<string, unknown> = {},
-  ): IPlaygroundComposition.IMutual {
-    return { name, cast, params };
+    input: SceneBuildTypes.MutualArguments,
+  ): SceneBuildTypes.AuthoredMutual {
+    return { ...input, params: input.params ?? {} } as SceneBuildTypes.AuthoredMutual;
   }
 
   /** What a scene record needs beside its composition. */
@@ -598,4 +613,16 @@ export namespace SceneBuild {
       planned,
     };
   }
+
+  interface IPointCue {
+    kind: "point";
+  }
+
+  interface IPropCue {
+    kind: "prop";
+  }
+}
+
+interface IPersonCue {
+  kind: "person";
 }

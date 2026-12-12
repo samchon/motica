@@ -1,13 +1,15 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanStagger,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { motionManner } from "../../phase-clock/motionManner";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { HUMAN_TARGET_DEFAULTS } from "../../reference-frames/HUMAN_TARGET_DEFAULTS";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
 import { STRIKING_TARGET_LOOK_BACK } from "../../striking-target/STRIKING_TARGET_LOOK_BACK";
@@ -21,6 +23,8 @@ import type { IStaggerRecovery } from "./stagger-recover/IStaggerRecovery";
 import { prepareStaggerRecovery } from "./stagger-recover/prepareStaggerRecovery";
 import type { IAdmittedStagger } from "./stagger-recovery/IAdmittedStagger";
 import type { StaggerFixedEntry } from "./stagger-recovery/StaggerFixedEntry";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
 
 /**
  * Admit a stagger: read its push and lay the recovery that catches it.
@@ -28,26 +32,35 @@ import type { StaggerFixedEntry } from "./stagger-recovery/StaggerFixedEntry";
  * @param context The stagger's context.
  * @returns The push, the entry geometry and the recovery, null when no
  *   `STEPS` recovery steps catch the push.
- * @throws {AutoMovieMotionHumanRefusal} When the speed is not positive or the
- *   manner is out of range.
+ *   A nonpositive speed, an invalid manner or a missing source returns a finding.
  */
 export function staggerRecovery(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanStagger.IParams>,
-): IAdmittedStagger {
+): IAutoMovieResult<IAdmittedStagger, IAutoMovieMotionError, null> {
   const p: IAutoMovieMotionHumanStagger.IParams = context.params;
-  AutoMovieMotionHumanRefusal.Bound.above("speed", p.speed, 0, "m/s");
+  const speed: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("speed", p.speed, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m/s",
+  });
+  if (!speed.success) return speed;
+  const manner: ReturnType<typeof readMotionManner> = readMotionManner(context, p.manner);
+  if (!manner.success) return manner;
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const righting: number =
-    motionManner(context, p.manner).tempo *
-    humanTimingSeconds(STAGGER_RIGHTING);
+  const duration: ReturnType<typeof humanTimingSeconds> = humanTimingSeconds(STAGGER_RIGHTING);
+  if (!duration.success) return withContactWarnings(duration, manner);
+  const righting: number = manner.value.tempo * duration.value;
 
   // The push, read where its source is as the plan begins, the causal read
   // a reaction makes (`ReactionSource`), and the recovery it asks for.
-  const source: IAutoMovieVector3 = prepareReactionSourceAt(
-    context,
-    p.target,
-    HUMAN_TARGET_DEFAULTS.ahead,
-  )(context.offset - STRIKING_TARGET_LOOK_BACK, entry).point;
+  const reading: ReturnType<typeof readHumanValidation<ReturnType<ReturnType<typeof prepareReactionSourceAt>>>> =
+    readHumanValidation(context, (): ReturnType<ReturnType<typeof prepareReactionSourceAt>> =>
+      prepareReactionSourceAt(context, p.target, HUMAN_TARGET_DEFAULTS.ahead)(
+        context.offset - STRIKING_TARGET_LOOK_BACK, entry,
+      ),
+    -STRIKING_TARGET_LOOK_BACK);
+  if (!reading.success) return withContactWarnings(reading, manner, duration);
+  const target: ReturnType<ReturnType<typeof prepareReactionSourceAt>> = reading.value;
+  if (!target.success) return withContactWarnings(target, manner, duration, reading);
+  const source: IAutoMovieVector3 = target.value.point;
   const away: IAutoMovieVector3 = {
     x: entry.root.x - source.x,
     y: 0,
@@ -68,7 +81,7 @@ export function staggerRecovery(
     context.body,
     context.entry,
   );
-  const recovery: IStaggerRecovery | null =
+  const catches: (speed: number) => IStaggerRecovery | null =
     prepareStaggerRecovery(
       context.body,
       context.entry,
@@ -76,6 +89,6 @@ export function staggerRecovery(
       righting,
       true,
       fixed,
-    )(p.speed);
-  return { push, righting, fixed, recovery };
+    );
+  return withContactWarnings({ success: true, value: { push, righting, fixed, recovery: catches(speed.value), catches } }, manner, duration, reading, target);
 }

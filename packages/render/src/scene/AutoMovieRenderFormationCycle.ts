@@ -13,9 +13,11 @@ import { createFormationCycleShadowMaterials as createFormationCycleShadowMateri
 import { prepareApplyFormationCycleCadence as prepareApplyFormationCycleCadenceImplementation } from "../internal/formation-instancing/prepareApplyFormationCycleCadence";
 import { readBoundFormationCycle } from "../internal/formation-instancing/readBoundFormationCycle";
 import { readFormationCycleGait } from "../internal/formation-instancing/readFormationCycleGait";
+import { reportSceneRetirement } from "../internal/scene-assembly/reportSceneRetirement";
 import type { IAutoMovieRenderBakeFormationCycleProps } from "./IAutoMovieRenderBakeFormationCycleProps";
 import type { IAutoMovieRenderFormationCadence } from "./IAutoMovieRenderFormationCadence";
 import type { IAutoMovieRenderFormationCycle } from "./IAutoMovieRenderFormationCycle";
+import type { IAutoMovieRenderFormationCycleTake } from "./IAutoMovieRenderFormationCycleTake";
 
 /** Public operations for Auto Movie Render Formation Cycle. */
 export namespace AutoMovieRenderFormationCycle {
@@ -95,6 +97,22 @@ export namespace AutoMovieRenderFormationCycle {
   export function bakeFormationCycle(
     input: IAutoMovieRenderBakeFormationCycleProps,
   ): IAutoMovieRenderFormationCycle | null {
+    const baked: ReturnType<typeof bakeFormationCycleImplementation> = bakeFormationCycleImplementation(input);
+    if (baked.success) return baked.value;
+    const error: Error = new Error(baked.errors[0]!.reason);
+    reportSceneRetirement(
+      baked.value === null ? [] : [...baked.value.takes.values()].map(
+        (take: IAutoMovieRenderFormationCycleTake): (() => void) => (): void => take.texture.dispose(),
+      ),
+      { error },
+    );
+    throw error;
+  }
+
+  /** Bake valid takes and locate those that cannot use the cycle's common sample grid. */
+  export function prepareFormationCycle(
+    input: IAutoMovieRenderBakeFormationCycleProps,
+  ): ReturnType<typeof bakeFormationCycleImplementation> {
     return bakeFormationCycleImplementation(input);
   }
 

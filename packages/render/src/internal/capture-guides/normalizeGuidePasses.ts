@@ -9,8 +9,7 @@ import { isGuidePass } from "./isGuidePass";
  * Throws `unknown guide pass "<name>"` for a name outside
  * `GUIDE_PASSES`. `planGuidePassOutputs` and the chunked sequence
  * planner both normalize through it, so a request means the same pass order
- * everywhere. The production planner's `assertSingleGuidePass` is a narrower
- * rule and does not use it.
+ * everywhere.
  */
 export function normalizeGuidePasses(
   passes: readonly string[],

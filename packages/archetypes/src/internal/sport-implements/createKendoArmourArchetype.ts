@@ -3,12 +3,15 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeKendoArmour } from "../../sport/AutoMovieArchetypeKendoArmour";
 import type { IKendoArmourPaint } from "./IKendoArmourPaint";
 import { KENDO_ARMOUR_BANDS } from "./KENDO_ARMOUR_BANDS";
 import { KENDO_ARMOUR_PAD } from "./KENDO_ARMOUR_PAD";
 import { KENDO_ARMOUR_UNITS } from "./KENDO_ARMOUR_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A piece of kendo armour (bogu), worn on one body region: the helmet (`men`),
@@ -18,20 +21,25 @@ import { KENDO_ARMOUR_UNITS } from "./KENDO_ARMOUR_UNITS";
 export function createKendoArmourArchetype(
   params: AutoMovieArchetypeKendoArmour.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeKendoArmour.Affordance,
   AutoMovieArchetypeKendoArmour.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeKendoArmour.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeKendoArmour.Dimension>(
       "kendoArmour",
       KENDO_ARMOUR_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeKendoArmour.Kind = params.kind;
+  if (!Object.hasOwn(KENDO_ARMOUR_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, KENDO_ARMOUR_BANDS);
   const d: Record<AutoMovieArchetypeKendoArmour.Dimension, number> =
     draw.dimensions(KENDO_ARMOUR_BANDS[kind]);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeKendoArmour.Affordance,
     AutoMovieArchetypeKendoArmour.Dimension
@@ -238,5 +246,5 @@ export function createKendoArmourArchetype(
       extent: null,
     });
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

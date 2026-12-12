@@ -3,6 +3,7 @@ import { AutoMovieEngineMath, AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { AutoMovieArchetypeVaultingPole } from "../../sport/AutoMovieArchetypeVaultingPole";
@@ -14,6 +15,7 @@ import { VAULTING_POLE_SERIES } from "./VAULTING_POLE_SERIES";
 import { VAULTING_POLE_STAGES } from "./VAULTING_POLE_STAGES";
 import { VAULTING_POLE_TOLERANCE } from "./VAULTING_POLE_TOLERANCE";
 import { VAULTING_POLE_UNITS } from "./VAULTING_POLE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A vaulting pole: a long, smooth tube a vaulter runs with, plants in the box
@@ -22,16 +24,18 @@ import { VAULTING_POLE_UNITS } from "./VAULTING_POLE_UNITS";
 export function createVaultingPoleArchetype(
   params: AutoMovieArchetypeVaultingPole.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeVaultingPole.Affordance,
   AutoMovieArchetypeVaultingPole.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeVaultingPole.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeVaultingPole.Dimension>(
       "vaultingPole",
       VAULTING_POLE_UNITS,
       seed,
       params,
+      errors,
     );
   const series: IVaultingPoleSeries = draw.model(
     "series",
@@ -42,6 +46,7 @@ export function createVaultingPoleArchetype(
     ...draw.dimensions(VAULTING_POLE_BANDS),
     length: series.figures.length,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeVaultingPole.Affordance,
     AutoMovieArchetypeVaultingPole.Dimension
@@ -163,5 +168,5 @@ export function createVaultingPoleArchetype(
     VAULTING_POLE_HAND,
   );
   band("shaft", length / 2, length);
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

@@ -1,13 +1,17 @@
 import type {
   IAutoMovieComposition,
+  IAutoMovieError,
   IAutoMovieIntent,
+  IAutoMovieResult,
   IAutoMovieScheduleCue,
   IAutoMovieScheduleEntry,
+  IAutoMovieScheduleError,
   IAutoMovieScheduleLaws,
   IAutoMovieScheduleWalk,
 } from "@automovie/interface";
 
-import { AutoMovieEngineScheduleError } from "./AutoMovieEngineScheduleError";
+import type { ISchedulePlacementWalk } from "../internal/schedule-placement/ISchedulePlacementWalk";
+import { refuseSchedulePlacement } from "../internal/schedule-placement/refuseSchedulePlacement";
 
 /**
  * The state of one walk of a composition and the readings
@@ -45,10 +49,11 @@ export namespace AutoMovieEngineScheduleWalk {
    *   anchor nor a cue track has that name.
    */
   export function instants(
-    walk: IAutoMovieScheduleWalk.IWalk,
+    walk: ISchedulePlacementWalk,
     of: string,
-  ): readonly IAutoMovieScheduleCue[] | undefined {
-    return readAnchor(walk, of)?.events;
+  ): IAutoMovieResult<readonly IAutoMovieScheduleCue[] | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> {
+    const anchor: ReturnType<typeof readAnchor> = readAnchor(walk, of);
+    return anchor.success ? { success: true, value: anchor.value?.events } : anchor;
   }
 
   /**
@@ -63,16 +68,25 @@ export namespace AutoMovieEngineScheduleWalk {
    * @returns The cue source, or undefined if it has no placed source.
    */
   export function readAnchor(
-    walk: IAutoMovieScheduleWalk.IWalk,
+    walk: ISchedulePlacementWalk,
     of: string,
-  ): IAutoMovieScheduleWalk.IAnchorReading | undefined {
+  ): IAutoMovieResult<IAutoMovieScheduleWalk.IAnchorReading | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> {
     const entry: IAutoMovieScheduleEntry | undefined = anchored(walk, of);
     if (entry === undefined) {
-      const events: readonly IAutoMovieScheduleCue[] | undefined =
-        track(walk, of) ?? walk.laws.instants?.(of, walk.entries);
-      return events === undefined ? undefined : { events };
+      const declared: readonly IAutoMovieScheduleCue[] | undefined = track(walk, of);
+      if (declared !== undefined) return { success: true, value: { events: declared } };
+      const computed: IAutoMovieResult<readonly IAutoMovieScheduleCue[] | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> =
+        walk.read("instants", () => walk.laws.instants?.(of, walk.entries));
+      if (!computed.success) return computed;
+      return {
+        success: true,
+        value: computed.value === undefined ? undefined : { events: computed.value },
+      };
     }
-    const end: number = walk.laws.realizedEnd?.(entry) ?? entry.end;
+    const realized: IAutoMovieResult<number | undefined, IAutoMovieError.Mapper["schedule" | "motion"], null> =
+      walk.read("realizedEnd", () => walk.laws.realizedEnd?.(entry));
+    if (!realized.success) return realized;
+    const end: number = realized.value ?? entry.end;
     const events: readonly IAutoMovieScheduleCue[] = (entry.events ?? []).filter(
       (event: IAutoMovieScheduleCue): boolean =>
         event.time >= entry.start && event.time <= end,
@@ -84,14 +98,17 @@ export namespace AutoMovieEngineScheduleWalk {
     }
     const { contact, start }: IAutoMovieScheduleEntry = entry;
     return {
-      time: contact !== undefined && contact >= start && contact <= end
-        ? contact
-        : start,
-      events: [
-        ...(named("start") ? [] : [{ name: "start", time: entry.start }]),
-        ...events,
-        ...(named("end") ? [] : [{ name: "end", time: end }]),
-      ],
+      success: true,
+      value: {
+        time: contact !== undefined && contact >= start && contact <= end
+          ? contact
+          : start,
+        events: [
+          ...(named("start") ? [] : [{ name: "start", time: entry.start }]),
+          ...events,
+          ...(named("end") ? [] : [{ name: "end", time: end }]),
+        ],
+      },
     };
   }
 
@@ -151,16 +168,15 @@ export namespace AutoMovieEngineScheduleWalk {
    * @param index The occurrence, from 0.
    * @param by The intent that asks, for the error.
    * @returns Film seconds.
-   * @throws {AutoMovieEngineScheduleError} When there is no event of that name
-   *   or that many.
    */
   export function instant(
+    walk: ISchedulePlacementWalk,
     of: string,
     events: readonly IAutoMovieScheduleCue[],
     name: string,
     index: number,
     by: IAutoMovieIntent | undefined,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieScheduleError, null> {
     const same: IAutoMovieScheduleCue[] = events.filter(
       (e: IAutoMovieScheduleCue): boolean => e.name === name,
     );
@@ -168,10 +184,11 @@ export namespace AutoMovieEngineScheduleWalk {
       .map((e: IAutoMovieScheduleCue): string => e.name)
       .filter((event, at, list): boolean => list.indexOf(event) === at);
     if (same.length === 0)
-      throw new AutoMovieEngineScheduleError(
+      return refuseSchedulePlacement(
+        walk.site!(),
         `${of} has no event ${name}; its events are ${names.join(", ") || "none"}`,
         {
-          code: "event",
+          kind: "event",
           subject: by?.subject,
           capability: by?.capability,
           of,
@@ -181,10 +198,11 @@ export namespace AutoMovieEngineScheduleWalk {
       );
     const found: IAutoMovieScheduleCue | undefined = same[index];
     if (found === undefined)
-      throw new AutoMovieEngineScheduleError(
+      return refuseSchedulePlacement(
+        walk.site!(),
         `${of} has ${same.length} ${name} events, so index ${index} names none (the first is 0)`,
         {
-          code: "index",
+          kind: "index",
           subject: by?.subject,
           capability: by?.capability,
           of,
@@ -194,7 +212,7 @@ export namespace AutoMovieEngineScheduleWalk {
           ),
         },
       );
-    return found.time;
+    return { success: true, value: found.time };
   }
 
   /**

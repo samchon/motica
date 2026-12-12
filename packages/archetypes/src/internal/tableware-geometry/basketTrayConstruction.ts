@@ -15,9 +15,10 @@ import { drawTrayConstruction } from "./drawTrayConstruction";
 export function basketTrayConstruction(
   params: Omit<AutoMovieArchetypeTray.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<TrayConstructionBasketContact, AutoMovieArchetypeTray.Dimension> {
-  const { builder, d }: ReturnType<typeof drawTrayConstruction<TrayConstructionBasketContact>> =
-    drawTrayConstruction<TrayConstructionBasketContact>("basket", params, seed);
+): AutoMovieArchetype.IConstruction<TrayConstructionBasketContact, AutoMovieArchetypeTray.Dimension> {
+  const admitted = drawTrayConstruction<TrayConstructionBasketContact>("basket", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const hz: number = d.depth / 2;
   const bar: number = d.height + TRAY_CLEARANCE;
   for (const [id, sign] of [
@@ -61,5 +62,5 @@ export function basketTrayConstruction(
     // The clear bar between the posts, which stand on the walls' mid-planes.
     length: d.depth - TRAY_WALL - TRAY_GRIP,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

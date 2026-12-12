@@ -12,23 +12,23 @@ import { isRecoveryCameraArithmeticOverflow } from "./isRecoveryCameraArithmetic
 import { transformRecoveryMapPoint } from "./transformRecoveryMapPoint";
 
 /**
- * Projects a world point into calibrated pixels.
+ * Project a world point into calibrated pixels, with both Jacobians.
  *
- * Camera Jacobian columns use camera-frame left rotation in radians and
- * additive translation. Point columns use world coordinates. Nonpositive depth
- * returns `null` . Unrepresentable arithmetic throws.
+ * Camera Jacobian columns are a left rotation increment of R alone, in
+ * radians, then an additive camera-frame increment of t. Point Jacobian
+ * columns are world coordinates.
+ *
+ * @param pose The camera's rotation and translation.
+ * @param point The world point.
+ * @param intrinsic The row-major calibration matrix.
+ * @returns The pixel and both Jacobians, or `null` at nonpositive depth.
+ * @throws When camera coordinates, the pixel or a Jacobian overflows.
  */
 export function projectRecoveryMapPoint(
   pose: IAutoMovieRecoveryMapPose,
   point: Readonly<AutoMovieVector3Tuple>,
   intrinsic: readonly number[],
 ): IAutoMovieRecoveryMapProjection | null {
-  /**
-   * Project a finite world point and differentiate the calibrated pixel chart.
-   * Rotation increments act on R alone on the left, while t has an independent
-   * additive camera-frame increment. Point derivatives are in world coordinates.
-   * Nonpositive depth has no supported projection and returns null.
-   */
   const { rotated, camera: q }: IRecoveryMapPointCoordinates =
     transformRecoveryMapPoint(pose, point);
   if (q.some(isRecoveryCameraArithmeticOverflow))

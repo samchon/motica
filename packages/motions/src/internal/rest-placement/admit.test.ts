@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanRest } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admit } from "./admit";
 
 describe("admit", (): void => {
@@ -10,14 +9,11 @@ describe("admit", (): void => {
     left: IAutoMovieMotionHumanRest.Place,
     right: IAutoMovieMotionHumanRest.Place,
   ): unknown => {
-    try {
-      admit(left, right);
-      return undefined;
-    } catch (error: unknown) {
-      return error instanceof AutoMovieMotionHumanRefusal
-        ? [error.axis, error.value]
-        : error;
-    }
+    const report: ReturnType<typeof admit> = admit(left, right);
+    if (report.success) return undefined;
+    assert.equal(report.errors.length, 1);
+    const failure: (typeof report.errors)[number] = report.errors[0]!;
+    return [failure.axis, failure.value];
   };
 
   test("admits independent places and a both-hands place named for both", (): void => {

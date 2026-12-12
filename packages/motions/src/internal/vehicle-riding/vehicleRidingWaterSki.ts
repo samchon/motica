@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanVehicleRiding } from "../../carrier/AutoMovieMotionHumanVehicleRiding";
@@ -12,6 +11,6 @@ import { waterGlide } from "./waterGlide";
  */
 export function vehicleRidingWaterSki(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanVehicleRiding.IWaterGlide>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof waterGlide> {
   return waterGlide(context, "towHeld");
 }

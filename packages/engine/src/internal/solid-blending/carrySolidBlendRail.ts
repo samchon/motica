@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidBlendChain,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -7,7 +9,7 @@ import { AutoMovieEngineSolidVector as Vector } from "../../geometry/AutoMovieEn
 import { carrySurfaceConstructionSplitEdge } from "../construction-split/carrySurfaceConstructionSplitEdge";
 import { CARRY_SOLID_BLEND_RAIL_EDGE_SHARE } from "./CARRY_SOLID_BLEND_RAIL_EDGE_SHARE";
 import { CARRY_SOLID_BLEND_RAIL_REPAIR_ROWS } from "./CARRY_SOLID_BLEND_RAIL_REPAIR_ROWS";
-import type { ICarrySolidBlendRailRibbon } from "./ICarrySolidBlendRailRibbon";
+import type { BlendRailRibbonReader } from "./BlendRailRibbonReader";
 import type { ISolidBlendCarriedRail } from "./ISolidBlendCarriedRail";
 import { carrySolidBlendRailDirection } from "./carrySolidBlendRailDirection";
 import { carrySolidBlendRailInside } from "./carrySolidBlendRailInside";
@@ -30,11 +32,13 @@ export function carrySolidBlendRail(
   blend: IAutoMovieSolidBlendChain.IBlend,
   host: readonly IAutoMovieSolidSurface[],
   part: IAutoMovieSolidSurface,
-): ISolidBlendCarriedRail | null {
+): IAutoMovieResult<ISolidBlendCarriedRail | null, IAutoMovieGeometryError, null> {
   const faces: readonly number[] | undefined = blend.host.faces;
-  if (faces === undefined || faces.length === 0) return null;
+  if (faces === undefined || faces.length === 0)
+    return { success: true, value: null };
   const first: number = faces[0]!;
-  if (!faces.every((face: number): boolean => face === first)) return null;
+  if (!faces.every((face: number): boolean => face === first))
+    return { success: true, value: null };
   const parent: IAutoMovieSolidSurface = host[first]!;
   const from = prepareBlendRailChart(blend.host.chart, parent.period);
   const to = prepareBlendRailChart(blend.part.chart, part.period);
@@ -44,7 +48,7 @@ export function carrySolidBlendRail(
     !carrySolidBlendRailInside(parent, from.u.bounds) ||
     !carrySolidBlendRailInside(part, to.u.bounds)
   )
-    return null;
+    return { success: true, value: null };
 
   const length: number = blend.length;
   const carried: IAutoMovieSolidSurface =
@@ -58,8 +62,12 @@ export function carrySolidBlendRail(
   const lastJets: IAutoMovieSolidSurface.IJet[] = [];
   const widths: number[] = [];
   for (const [k, p] of blend.host.chart.entries()) {
-    const a: IAutoMovieSolidSurface.IJet = parent.jet(...p);
-    const b: IAutoMovieSolidSurface.IJet = part.jet(...blend.part.chart[k]!);
+    const first = parent.jet(...p);
+    if (!first.success) return first;
+    const last = part.jet(...blend.part.chart[k]!);
+    if (!last.success) return last;
+    const a = first.value;
+    const b = last.value;
     firstJets.push(a);
     lastJets.push(b);
     widths.push(Vector.norm(Vector.sub(a.p, b.p)));
@@ -78,7 +86,7 @@ export function carrySolidBlendRail(
   const endRegular: boolean =
     right === null || carrySolidBlendRailTransverse(to, right, endSign, count);
   const folded: boolean = !startRegular || !endRegular;
-  const repaired: IAutoMovieSolidSurface | null = folded
+  const repair = folded
     ? carrySolidBlendRailRepair(
         strip,
         length,
@@ -90,8 +98,10 @@ export function carrySolidBlendRail(
         startSign,
         endSign,
       )
-    : null;
-  const a: ICarrySolidBlendRailRibbon | null =
+    : { success: true as const, value: null };
+  if (!repair.success) return repair;
+  const repaired = repair.value;
+  const a: BlendRailRibbonReader | null =
     left === null || !startRegular || repaired !== null
       ? null
       : carrySolidBlendRailRibbon(
@@ -100,7 +110,7 @@ export function carrySolidBlendRail(
           left,
           CARRY_SOLID_BLEND_RAIL_EDGE_SHARE,
         );
-  const b: ICarrySolidBlendRailRibbon | null =
+  const b: BlendRailRibbonReader | null =
     right === null || !endRegular || repaired !== null
       ? null
       : carrySolidBlendRailRibbon(
@@ -109,14 +119,14 @@ export function carrySolidBlendRail(
           right,
           CARRY_SOLID_BLEND_RAIL_EDGE_SHARE,
         );
-  return {
+  return { success: true, value: {
     surface:
       repaired ??
       (a === null && b === null
         ? carried
         : {
             ...carried,
-            jet: (u: number, c: number): IAutoMovieSolidSurface.IJet => {
+            jet: (u: number, c: number) => {
               const s: number = u / length;
               if (s >= 0 && s < CARRY_SOLID_BLEND_RAIL_EDGE_SHARE && a !== null)
                 return carrySolidBlendRailSplice(carried, a, u, c, s, 1, length);
@@ -128,5 +138,5 @@ export function carrySolidBlendRail(
     start: carrySolidBlendRailSeam(from, parent.period, 0, count),
     end: carrySolidBlendRailSeam(to, part.period, length, count),
     ...(repaired === null ? {} : { minimumRows: CARRY_SOLID_BLEND_RAIL_REPAIR_ROWS }),
-  };
+  } };
 }

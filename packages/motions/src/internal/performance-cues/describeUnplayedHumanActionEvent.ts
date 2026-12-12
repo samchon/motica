@@ -6,5 +6,5 @@ export function describeUnplayedHumanActionEvent(
   event: IAutoMovieScheduleCue,
   end: number,
 ): string {
-  return `${of} stops at ${end.toFixed(3)} s, before its planned ${event.name} at ${event.time.toFixed(3)} s, so that event is never played`;
+  return `${of} stopped at ${end.toFixed(3)} s, before its planned ${event.name} at ${event.time.toFixed(3)} s, so that event is never played`;
 }

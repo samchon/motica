@@ -33,7 +33,7 @@ describe("readSceneShadowTextureTargets", (): void => {
     assert.deepEqual([rows[0].width, rows[0].height, rows[0].formats[0]], [256, 256, "rgba8"]);
   });
 
-  test("plans the VSM map and its blur target, and follows the effective policy over the renderer's state", (): void => {
+  test("plans the VSM map and its blur target, and follows the effective policy, a null one drawing none, over the renderer's state", (): void => {
     const lights: Map<string, THREE.Light> = new Map<string, THREE.Light>([["key", caster(128)]]);
     assert.deepEqual(roles(readSceneShadowTextureTargets("film", host(true, THREE.VSMShadowMap), lights)), ["key:map:planned", "key:blur:planned"]);
     assert.deepEqual(roles(readSceneShadowTextureTargets("film", host(false, THREE.PCFShadowMap), lights, { enabled: true, type: "vsm" })), [
@@ -41,6 +41,7 @@ describe("readSceneShadowTextureTargets", (): void => {
       "key:blur:planned",
     ]);
     assert.deepEqual(readSceneShadowTextureTargets("film", host(true, THREE.PCFShadowMap), lights, { enabled: false, type: "pcf" }), []);
+    assert.deepEqual(readSceneShadowTextureTargets("film", host(true, THREE.VSMShadowMap), lights, null), []);
   });
 
   test("lists a retained target even with shadows off, and plans a replacement only when its profile differs", (): void => {

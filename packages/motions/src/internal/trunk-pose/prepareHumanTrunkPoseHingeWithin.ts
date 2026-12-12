@@ -1,13 +1,13 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanTrunkPoseWrist } from "./IHumanTrunkPoseWrist";
-import {
-  prepareHumanTrunkPoseHingeRanges,
-} from "./prepareHumanTrunkPoseHingeRanges";
+import { prepareHumanTrunkPoseHingeRanges } from "./prepareHumanTrunkPoseHingeRanges";
 
 /**
  * The least hinge about the hip joints' axis that brings every wrist within
@@ -29,13 +29,17 @@ export function prepareHumanTrunkPoseHingeWithin(
   arms: readonly (AutoMovieHumanSide | null)[],
   subject: string,
   field: string,
-): (
-  posture: IAutoMovieMotionHumanPosture,
-) => (wrists: readonly IHumanTrunkPoseWrist[]) => number {
+): (posture: IAutoMovieMotionHumanPosture) => (
+  wrists: readonly IHumanTrunkPoseWrist[],
+  filmTime?: number,
+) => IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const within: ReturnType<typeof prepareHumanTrunkPoseHingeRanges> =
     prepareHumanTrunkPoseHingeRanges(body, arms, subject, () => field);
-  return (posture) => {
-    const ranges = within(posture);
-    return (wrists): number => ranges(wrists)[0]![0];
+  return (posture: IAutoMovieMotionHumanPosture): ReturnType<ReturnType<typeof prepareHumanTrunkPoseHingeWithin>> => {
+    const ranges: ReturnType<typeof within> = within(posture);
+    return (wrists: readonly IHumanTrunkPoseWrist[], filmTime?: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+      const admitted: ReturnType<typeof ranges> = ranges(wrists, filmTime);
+      return admitted.success ? { ...admitted, value: admitted.value[0]![0] } : admitted;
+    };
   };
 }

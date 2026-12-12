@@ -3,7 +3,9 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -27,24 +29,23 @@ export function prepareGoalEquineBankArchetype(
   t: number,
   goal: IQuadrupedRidePoseGoal,
   placement: IAutoMovieTransform,
-) => IQuadrupedRidePoseGoal {
+) => IAutoMovieResult<IQuadrupedRidePoseGoal, IAutoMovieArchetypeError> {
   const share: (t: number) => number = prepareShareEquineBankArchetype(windows);
   const tucked: number = neutral.z + AutoMovieArchetypeEquineBank.TUCK * (attachment.y - neutral.y);
   return (
     t: number,
     goal: IQuadrupedRidePoseGoal,
     placement: IAutoMovieTransform,
-  ): IQuadrupedRidePoseGoal => {
+  ): IAutoMovieResult<IQuadrupedRidePoseGoal, IAutoMovieArchetypeError> => {
     const amount: number = share(t);
-    if (amount === 0 || footing === undefined) return goal;
+    if (amount === 0 || footing === undefined) return { success: true, value: goal };
     const from: number = goal.x ?? neutral.x;
     const x: number = from + (neutral.x - from) * amount;
     const z: number = goal.z + (tucked - goal.z) * amount;
     const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
       placement.rotation,
     );
-    const landing: AutoMovieArchetypeQuadrupedFooting.ILanding =
-      footing.landing(
+    const found = footing.landing(
         AutoMovieEngineVector3.add(
           placement.translation,
           AutoMovieEngineQuaternion.rotateVector(placement.rotation, {
@@ -54,8 +55,10 @@ export function prepareGoalEquineBankArchetype(
           }),
         ),
         placement.rotation,
-      );
-    return {
+    );
+    if (!found.success) return { ...found, value: goal };
+    const landing: AutoMovieArchetypeQuadrupedFooting.ILanding = found.value;
+    const value: IQuadrupedRidePoseGoal = {
       ...goal,
       x,
       z,
@@ -79,5 +82,6 @@ export function prepareGoalEquineBankArchetype(
       lift: (1 - amount) * goal.lift,
       fold: (1 - amount) * goal.fold + amount * AutoMovieArchetypeEquineBank.HOCK,
     };
+    return { ...found, value };
   };
 }

@@ -9,7 +9,6 @@ import { createStationaryMotionProfileState } from "./createStationaryMotionProf
 import { prepareMotionRestJerkLimited } from "./prepareMotionRestJerkLimited";
 import { prepareMotionRestSample } from "./prepareMotionRestSample";
 import { prepareMotionRestTrapezoid } from "./prepareMotionRestTrapezoid";
-import { requirePositiveMotionProfileValue } from "./requirePositiveMotionProfileValue";
 
 /** Prepare a rest-to-rest profile in film seconds. */
 export function prepareRestMotionProfile(
@@ -21,11 +20,7 @@ export function prepareRestMotionProfile(
   const to: number = profile.to;
   const start: number = profile.start;
   const distance: number = Math.abs(to - from);
-  const rate: number = requirePositiveMotionProfileValue("rate", profile.rate);
-  const acceleration: number = requirePositiveMotionProfileValue(
-    "acceleration",
-    profile.acceleration,
-  );
+  const { rate, acceleration }: typeof profile = profile;
   const layout: IMotionRestLayout =
     profile.type === "trapezoid"
       ? prepareMotionRestTrapezoid(distance, rate, acceleration)
@@ -33,7 +28,7 @@ export function prepareRestMotionProfile(
           distance,
           rate,
           acceleration,
-          requirePositiveMotionProfileValue("jerk", profile.jerk),
+          profile.jerk,
         );
   const end: number =
     distance === 0 ? start : start + 2 * layout.accelerating + layout.cruising;

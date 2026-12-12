@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
@@ -16,7 +15,7 @@ import { prepareStepFollowWindow } from "./prepareStepFollowWindow";
 export function prepareStepFollow<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IFollowPartner<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareStepFollowWindow> {
   return prepareStepFollowWindow(context, {
     partner: props.partner,
     anchor: props.anchor,

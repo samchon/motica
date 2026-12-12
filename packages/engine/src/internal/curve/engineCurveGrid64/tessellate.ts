@@ -5,7 +5,9 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieCubicBezierCurve64,
   IAutoMovieCurveGrid64,
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineBernsteinAlgebra64 } from "../../../geometry/AutoMovieEngineBernsteinAlgebra64";
@@ -13,8 +15,8 @@ import { AutoMovieEngineBernsteinGrid64 } from "../../../geometry/AutoMovieEngin
 import { AutoMovieEngineBernsteinSubdivision64 } from "../../../geometry/AutoMovieEngineBernsteinSubdivision64";
 import { AutoMovieEnginePchipField64 } from "../../../geometry/AutoMovieEnginePchipField64";
 import { AutoMovieEngineMath } from "../../../math/AutoMovieEngineMath";
-import { assertCurve64 } from "../engineCurve/assertCurve64";
-import { compileNormalizedPhases64 } from "../engineCurve/compileNormalizedPhases64";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
+import { admitNormalizedPhases64 } from "../engineCurve/admitNormalizedPhases64";
 import { clone as clone64 } from "../engineCurveMath64/clone";
 import { scale as scale64 } from "../engineCurveMath64/scale";
 import { sub as sub64 } from "../engineCurveMath64/sub";
@@ -24,31 +26,50 @@ import type { CurveGrid64SpanFamily } from "./CurveGrid64SpanFamily";
 /** Tessellate one admitted curve grid. */
 export function tessellate(
   input: IAutoMovieCurveGrid64.IInput,
-): IAutoMovieCurveGrid64.IResult {
+): IAutoMovieResult<IAutoMovieCurveGrid64.IResult, IAutoMovieGeometryError, null> {
   const paths: readonly IAutoMovieCubicBezierCurve64[] = input.paths;
   const stations: readonly number[] = input.stations;
   const periodic: boolean = input.period !== undefined;
   const count: number = paths.length;
-  if (!input.name.trim() || !input.topologyDomain.trim())
-    throw new Error("Named grid and physical instance domain required");
+  const named: boolean = input.name.trim().length !== 0;
+  if (!named || !input.topologyDomain.trim())
+    return refuseGeometry("surface", "Named grid and physical instance domain required", {
+      path: named ? "$input.topologyDomain" : "$input.name",
+      value: named ? input.topologyDomain : input.name,
+    });
   if (count < (periodic ? 3 : 2) || stations.length !== count)
-    throw new Error("Corresponding station paths required");
+    return refuseGeometry("surface", "Corresponding station paths required", {
+      path: "$input.paths",
+      value: count,
+    });
   if (input.resolutionMm <= 0 || input.maxVertices < 4)
-    throw new Error("Positive spacing and vertex budget required");
+    return refuseGeometry("surface", "Positive spacing and vertex budget required", {
+      path: input.resolutionMm <= 0 ? "$input.resolutionMm" : "$input.maxVertices",
+      value: input.resolutionMm <= 0 ? input.resolutionMm : input.maxVertices,
+    });
   if (
     stations.some(
       (x: number, i: number): boolean => i > 0 && x <= stations[i - 1]!,
     )
   )
-    throw new Error("Increasing station coordinates required");
+    return refuseGeometry("surface", "Increasing station coordinates required", {
+      path: "$input.stations",
+      value: stations,
+    });
   const period: number = input.period ?? 0;
   if (
     periodic &&
     (period <= 0 || period <= stations[count - 1]! - stations[0]!)
   )
-    throw new Error("Explicit complete station period required");
+    return refuseGeometry("surface", "Explicit complete station period required", {
+      path: "$input.period",
+      value: period,
+    });
   if (input.guides.some((u: number): boolean => u < 0 || u > 1))
-    throw new Error("Normalized guide coordinates required");
+    return refuseGeometry("surface", "Normalized guide coordinates required", {
+      path: "$input.guides",
+      value: input.guides,
+    });
   const stationEnd: number = periodic
     ? stations[0]! + period
     : stations.at(-1)!;
@@ -57,17 +78,31 @@ export function tessellate(
       (x: number): boolean => x < stations[0]! || x > stationEnd,
     )
   )
-    throw new Error(
+    return refuseGeometry("surface",
       "Additional station samples must lie inside the supported chart",
+      { path: "$input.stationSamples", value: input.stationSamples },
     );
-  const partitions: number[][] = paths.map(
-    (path: IAutoMovieCubicBezierCurve64): number[] => {
-      assertCurve64(path);
-      if (path.closed || path.phaseUnit !== "normalized")
-        throw new Error("Open normalized millimetre cubic paths required");
-      return compileNormalizedPhases64(path.phaseIntervals, path.spans.length);
-    },
-  );
+  const partitions: number[][] = [];
+  for (const [index, path] of paths.entries()) {
+    const address: string = `$input.paths[${index}]`;
+    if (!path.name.trim())
+      return refuseGeometry("surface", "Explicit curve identity, topology and units required", {
+        path: `${address}.name`, value: path.name,
+      });
+    if (path.closed || path.phaseUnit !== "normalized")
+      return refuseGeometry("surface", "Open normalized millimetre cubic paths required", {
+        path: address, value: path,
+      });
+    const phases = admitNormalizedPhases64(path.phaseIntervals, path.spans.length, `${address}.phaseIntervals`);
+    if (!phases.success) return phases;
+    partitions.push(phases.value);
+  }
+  function budget(reason: string, required: number): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
+    return refuseGeometry("mesh", reason, {
+      path: "$input.maxVertices",
+      value: { maximum: input.maxVertices, required },
+    });
+  }
   const common: number[] = [...new Set(partitions.flat())].sort(
     (a: number, b: number): number => a - b,
   );
@@ -146,7 +181,7 @@ export function tessellate(
     Math.ceil(pathLength / input.resolutionMm),
   );
   if (pathSteps + 1 > input.maxVertices)
-    throw new Error("Requested path sampling exceeds vertex budget");
+    return budget("Requested path sampling exceeds vertex budget", pathSteps + 1);
   const us: number[] = [
     ...new Set([
       0,
@@ -161,7 +196,7 @@ export function tessellate(
   // Every admitted station contributes at least one output row, independently
   // of displacement refinement and additional station samples.
   if (count * us.length > input.maxVertices)
-    throw new Error("Requested station sampling exceeds vertex budget");
+    return budget("Requested station sampling exceeds vertex budget", count * us.length);
   const guides: Set<number> = new Set(input.guides);
   const intervalCount: number = count - (periodic ? 0 : 1);
   function stationAt(index: number): number {
@@ -175,7 +210,12 @@ export function tessellate(
     return AutoMovieEngineBernsteinAlgebra64.value(nets[j]![k]!, t);
   }
   const rows: CurveGrid64Row[] = [];
+  const stationSamples: number[] = [...new Set(input.stationSamples ?? [])]
+    .sort((a: number, b: number): number => a - b);
+  let nextSample: number = 0;
   for (let j: number = 0; j < intervalCount; j++) {
+    const lower: number = stationAt(j);
+    const upper: number = stationAt(j + 1);
     let displacement: number = 0;
     for (const u of us)
       displacement = Math.max(
@@ -186,29 +226,29 @@ export function tessellate(
       1,
       Math.ceil((3 * displacement) / input.resolutionMm),
     );
-    if ((rows.length + steps + 1) * us.length > input.maxVertices)
-      throw new Error("Requested station sampling exceeds vertex budget");
+    const minimumVertices: number = (rows.length + steps + 1) * us.length;
+    if (minimumVertices > input.maxVertices)
+      return budget("Requested station sampling exceeds vertex budget", minimumVertices);
+    const firstSample: number = nextSample;
+    while (nextSample < stationSamples.length && stationSamples[nextSample]! < upper)
+      nextSample++;
     const sampleStations: number[] = [
       ...new Set([
-        ...(input.stationSamples ?? []).filter(
-          (x: number): boolean => x >= stationAt(j) && x < stationAt(j + 1),
-        ),
+        ...stationSamples.slice(firstSample, nextSample),
         ...Array.from(
           { length: steps },
           (_: unknown, k: number): number =>
-            stationAt(j) + ((stationAt(j + 1) - stationAt(j)) * k) / steps,
+            lower + ((upper - lower) * k) / steps,
         ),
       ]),
     ].sort((a: number, b: number): number => a - b);
-    if (
-      (rows.length + sampleStations.length + (periodic ? 0 : 1)) * us.length >
-      input.maxVertices
-    )
-      throw new Error("Additional station sampling exceeds vertex budget");
+    const sampledVertices: number = (rows.length + sampleStations.length + (periodic ? 0 : 1)) * us.length;
+    if (sampledVertices > input.maxVertices)
+      return budget("Additional station sampling exceeds vertex budget", sampledVertices);
     for (const x of sampleStations)
       rows.push({
         interval: j,
-        t: (x - stationAt(j)) / (stationAt(j + 1) - stationAt(j)),
+        t: (x - lower) / (upper - lower),
         station: x,
       });
   }
@@ -472,7 +512,7 @@ export function tessellate(
       pathPartials: boundaries.stationFirst.pathPartials.map(clone64),
       stationPartials: boundaries.stationFirst.stationPartials.map(clone64),
     };
-  return {
+  const value: IAutoMovieCurveGrid64.IResult = {
     mesh,
     construction: { units: "m", lines },
     boundaries,
@@ -498,4 +538,5 @@ export function tessellate(
       minimumTriangleAreaMm2,
     },
   };
+  return { success: true, value };
 }

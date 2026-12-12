@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanHeadNeckLayout,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadNeckLayoutClose } from "../internal/head/head-neck-layout/humanHeadNeckLayoutClose";
@@ -24,7 +26,7 @@ export namespace AutoMovieHumanHeadNeckLayout {
     bottom: number | undefined,
     spacing: number,
     tragion?: number,
-  ): IAutoMovieHumanHeadNeckLayout.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckLayout.IOutput, IAutoMovieGeometryError> {
     return humanHeadNeckLayoutCreate(input, bottom, spacing, tragion);
   }
 
@@ -34,14 +36,14 @@ export namespace AutoMovieHumanHeadNeckLayout {
     bottom: number | undefined,
     spacing: number,
     tragion?: number,
-  ): IAutoMovieHumanHeadNeckLayout.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckLayout.IOutput, IAutoMovieGeometryError> {
     return humanHeadNeckLayoutDefine(input, bottom, spacing, tragion);
   }
 
   /** Explicitly close the lower family; a refusal leaves the caller's independent definition intact. */
   export function close(
     prepared: IAutoMovieHumanHeadNeckLayout.IOutput,
-  ): IAutoMovieHumanHeadNeckLayout.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadNeckLayout.IOutput, IAutoMovieGeometryError> {
     return humanHeadNeckLayoutClose(prepared);
   }
 }

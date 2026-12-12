@@ -1,16 +1,28 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAffordance, IAutoMovieMotionHumanProp } from "@automovie/interface";
+import type {
+  IAutoMovieAffordance,
+  IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanProp,
+  IAutoMovieQuaternion,
+} from "@automovie/interface";
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { HumanStageProp } from "./HumanStageProp";
 
+function refuses(prepared: ReturnType<typeof HumanStageProp>, axis: string): void {
+  assert.ok(!prepared.success);
+  assert.ok(prepared.errors.some((finding: IAutoMovieMotionError): boolean => finding.axis === axis));
+}
+
 describe("HumanStageProp", () => {
-  const identity = { x: 0, y: 0, z: 0, w: 1 };
+  const identity: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 
   function pointAffordance(id: string, y: number): IAutoMovieAffordance {
     return {
@@ -48,16 +60,17 @@ describe("HumanStageProp", () => {
       },
     );
 
-    const prepared = HumanStageProp(context);
+    const prepared: IAutoMovieMotionHumanPrepared = requireMotionValue(HumanStageProp(context));
     assert.ok(nclose(prepared.end, 1.4, 1e-9));
-    const stroke = prepared.events.find((e) => e.name === "stroke");
+    const stroke: IAutoMovieMotionEvent | undefined = prepared.events.find(
+      (event: IAutoMovieMotionEvent): boolean => event.name === "stroke",
+    );
     assert.ok(stroke !== undefined && stroke.time > 0 && stroke.time < prepared.end);
   });
 
   test("refuses non-positive duration or inconsistent two-handed support grips", async () => {
     const body = await humanFixtureBody("m-average");
-    assert.throws(
-      () =>
+    refuses(
         HumanStageProp(
           motionActionContext(
             body,
@@ -69,12 +82,10 @@ describe("HumanStageProp", () => {
             },
           ),
         ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "duration",
+      "duration",
     );
 
-    assert.throws(
-      () =>
+    refuses(
         HumanStageProp(
           motionActionContext(
             body,
@@ -86,12 +97,10 @@ describe("HumanStageProp", () => {
             },
           ),
         ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "support",
+      "support",
     );
 
-    assert.throws(
-      () =>
+    refuses(
         HumanStageProp(
           motionActionContext(
             body,
@@ -106,8 +115,7 @@ describe("HumanStageProp", () => {
             },
           ),
         ),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "support",
+      "support",
     );
   });
 });

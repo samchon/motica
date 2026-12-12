@@ -52,7 +52,12 @@ export namespace IAutoMovieMotionHumanLongTool {
      */
     hand?: AutoMovieHumanSide;
 
-    /** How many strokes, a whole number of at least 1; 3 when absent. */
+    /**
+     * How many strokes, a whole number of at least 1; 3 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count?: number;
   }
 }

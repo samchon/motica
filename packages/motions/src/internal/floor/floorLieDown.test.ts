@@ -10,25 +10,25 @@ import type {
   IAutoMovieMotionHumanPreparedPosture,
 } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("floorLieDown", () => {
   const hold: number = 0.75;
   const names: readonly string[] = ["getDown", "kneeContact", "handsDown", "prone", "settled"];
   async function prone(seconds: number = hold) {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFloor.lieDown(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFloor.lieDown(
       motionActionContext<IAutoMovieMotionHumanLieDown.IParams>(
         body,
         { kind: "prone", hold: seconds },
         { seed: "prone-floor-plan" },
       ),
-    );
+    ));
     const cues: IAutoMovieMotionEvent[] = motion.events.filter(({ name }) => names.includes(name));
     return { body, motion, cues };
   }
@@ -114,13 +114,13 @@ describe("floorLieDown", () => {
     const { motion: noHold } = await prone(0);
     assert.ok(nclose(noHold.end, cues[4]!.time));
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanFloor.lieDown(
         motionActionContext<IAutoMovieMotionHumanLieDown.IParams>(body, { kind: "prone", hold: -0.01 }, { seed: "prone-floor-plan" }),
       ),
     );
-    assert.equal(refusal?.kind, "parameter");
-    assert.equal(refusal?.axis, "hold");
-    assert.ok(refusal?.feasible?.kind === "range" && refusal.feasible.minimum === 0);
+    assert.equal(refusal.kind, "parameter");
+    assert.equal(refusal.axis, "hold");
+    assert.ok(refusal.feasible?.kind === "range" && refusal.feasible.minimum === 0);
   });
 });

@@ -4,4 +4,4 @@ import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovie
  * Read one foothold's landing on the footing, refusing only when read.
  */
 export type EquineScrambleReadLanding =
-  () => AutoMovieArchetypeQuadrupedFooting.ILanding;
+  () => ReturnType<AutoMovieArchetypeQuadrupedFooting.IPlan["landing"]>;

@@ -15,7 +15,7 @@ import type { IRomReport } from "./IRomReport";
 import type { IRomScan } from "./IRomScan";
 import { SCANNED_AXES } from "./SCANNED_AXES";
 import { gatedRange } from "./gatedRange";
-import { prepareAbductionRange } from "./prepareAbductionRange";
+import { prepareFlexedRange } from "./prepareFlexedRange";
 import { prepareGate } from "./prepareGate";
 import { swingConeAngle } from "./swingConeAngle";
 
@@ -54,19 +54,22 @@ export function prepareScanJointRom(
       rotation?: IAutoMovieQuaternion,
     ): void => gate(rotation ?? compose(joint), report);
   }
-  const abductionRange: (
-    flexion: number | null,
-  ) => IAutoMovieAngleRange | null =
-    prepareAbductionRange(constraint);
+  // A hip's abduction and external-rotation ceilings rise with its flexion (`prepareFlexedRange`).
+  const flexed: Record<
+    "abduction" | "twist",
+    (flexion: number | null) => IAutoMovieAngleRange | null
+  > = {
+    abduction: prepareFlexedRange(constraint, "abduction"),
+    twist: prepareFlexedRange(constraint, "twist"),
+  };
   return (
     joint: IAutoMovieJointPose,
     report: IRomReport,
   ): void => {
     for (const axis of SCANNED_AXES) {
       const angle: number | null = joint[axis];
-      // A hip's abduction ceiling rises with its flexion (`prepareAbductionRange`).
       const allowed: IAutoMovieAngleRange | null =
-        axis === "abduction" ? abductionRange(joint.flexion) : constraint[axis];
+        axis === "flexion" ? constraint.flexion : flexed[axis](joint.flexion);
       if (angle === null) continue;
       // 0 is only implicitly fine on an IMMOBILE axis (it is that axis's rest);
       // against a zero-excluding override like [10, 90] it must report, or

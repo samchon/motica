@@ -4,10 +4,11 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { wickPracticalLightConstruction } from "./wickPracticalLightConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("wickPracticalLightConstruction", (): void => {
   test("stands a 255 mm taper 22 mm across, pinched along its whole length and lit at its top", (): void => {
-    const candle = wickPracticalLightConstruction("candle", {});
+    const candle = requireArchetypeFixture(wickPracticalLightConstruction("candle", {}));
     cylinder(candle.parts, "shaft", 0.011, 0.255, { x: 0, y: 0.1275, z: 0 });
     assert.equal(candle.parts.some((part): boolean => part.id === "head"), false);
     const grip = candle.affordance("grip");
@@ -20,7 +21,7 @@ describe("wickPracticalLightConstruction", (): void => {
   });
 
   test("caps a fire torch's shaft with its 65 mm wick head and grips only the shaft below it", (): void => {
-    const torch = wickPracticalLightConstruction("fireTorch", { length: 0.5, diameter: 0.035, mass: 0.25 });
+    const torch = requireArchetypeFixture(wickPracticalLightConstruction("fireTorch", { length: 0.5, diameter: 0.035, mass: 0.25 }));
     cylinder(torch.parts, "shaft", 0.0175, 0.5, { x: 0, y: 0.25, z: 0 });
     cylinder(torch.parts, "head", 0.0325, 0.065, { x: 0, y: 0.4675, z: 0 });
     const grip = torch.affordance("grip");

@@ -1,12 +1,12 @@
 import type {
-  AutoMovieMotionHumanChannelClaim,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSegment,
   IAutoMovieScheduleEntry,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { humanChannelClaims } from "../../action-channels/humanChannelClaims";
-import { locate as humanPerformanceOverlaysLocate } from "./locate";
+import { cutHolds } from "../../human-contact-windows/human-performance-contacts/cutHolds";
+import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
+import { requireUnclaimed } from "./requireUnclaimed";
 
 /*
  * A planned action placed over its carrier: the channels it claims checked
@@ -26,38 +26,19 @@ import { locate as humanPerformanceOverlaysLocate } from "./locate";
  * span.
  */
 export function finish(
+  state: Pick<IHumanPerformanceState, "clipped">,
   person: IAutoMovieMotionHumanSegment.IPerson,
   entry: IAutoMovieScheduleEntry,
-): void {
+): readonly IAutoMovieMotionError[] {
   const overlay: IAutoMovieMotionHumanSegment.IOverlay =
     person.overlays.at(-1)!;
   overlay.end = entry.end;
-  for (let i: number = 0; i < overlay.index; ++i) {
-    const other: IAutoMovieMotionHumanSegment.IOverlay = person.overlays[i]!;
-    const start: number = Math.max(overlay.entryTime, other.entryTime);
-    if (Math.min(overlay.end, other.end) <= start + 1e-9) continue;
-
-    const shared: AutoMovieMotionHumanChannelClaim[] =
-      overlay.channels.filter(
-        (c: AutoMovieMotionHumanChannelClaim): boolean =>
-          humanChannelClaims(other.channels, c) ||
-          other.channels.some(
-            (o: AutoMovieMotionHumanChannelClaim): boolean =>
-              humanChannelClaims([c], o),
-          ),
-      );
-    if (shared.length !== 0)
-      throw humanPerformanceOverlaysLocate(
-        person,
-        overlay,
-        new AutoMovieMotionHumanRefusal({
-          kind: "channel",
-          axis: "over",
-          value: shared,
-          reason: `${overlay.name} claims ${overlay.channels.join(", ")} while ${other.name} (${other.id}) claims ${other.channels.join(", ")}: both take ${shared.join(", ")} from ${start.toFixed(2)} s`,
-          fix: `give one of them the other hand, or let ${other.name} end first (put ${overlay.name} after it in the same overlay)`,
-        }),
-        entry.intent.capability,
-      );
-  }
+  if (entry.intent.until?.type !== "proximity") return [];
+  const errors = requireUnclaimed(person, overlay);
+  if (errors.length === 0) return errors;
+  // A refused overlay's channels, events and holds end at its entry.
+  overlay.end = overlay.entryTime;
+  state.clipped[overlay.entry] = overlay.entryTime;
+  cutHolds(person, overlay.entry, overlay.entryTime).apply();
+  return errors;
 }

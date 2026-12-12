@@ -1,7 +1,9 @@
 import type { AutoMovieEngineMotionProfile } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBaseSwung,
   IAutoMovieMotionHumanEntryState,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,4 +28,7 @@ export interface IBaseHangingSwingPlan {
 
   /** The entry's grip supports the swing keeps. */
   supports: readonly IAutoMovieMotionHumanEntryState.ISupport[];
+
+  /** Admit the original stationary grips through the ending action second. */
+  admitEnd(end: number): IAutoMovieResult<undefined, IAutoMovieMotionError, null>;
 }

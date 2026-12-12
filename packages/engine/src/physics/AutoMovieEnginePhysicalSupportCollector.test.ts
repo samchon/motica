@@ -1,3 +1,4 @@
+import { requirePhysicalSimulationFixture } from "../internal/test/engine/requirePhysicalSimulationFixture";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -459,7 +460,7 @@ describe("AutoMovieEnginePhysicalSupportCollector", (): void => {
     const input = PhysicalFixtures.input([body], duration);
     input.substeps = 8;
     input.checkpointEvery = 2;
-    const previous = await Simulation.compute(input);
+    const previous = requirePhysicalSimulationFixture(await Simulation.compute(input));
     const checkpoint: IAutoMoviePhysicalControllerCheckpoint =
       previous.cache.controllerCheckpoints[2]!;
     let sampleReads: number = 0;
@@ -480,7 +481,7 @@ describe("AutoMovieEnginePhysicalSupportCollector", (): void => {
       input,
     );
     edited.bodies[0]!.targets[3]!.segments.root!.position.x = 0.001;
-    const resumed = await Simulation.compute(edited, previous);
+    const resumed = requirePhysicalSimulationFixture(await Simulation.compute(edited, previous));
     assert.ok(resumed.cache.frames[2] === previous.cache.frames[2] &&
         resumed.cache.contacts[0] === stale[0] &&
         sampleReads === stale.length, "the checkpoint prefix is reused and stale receipts are read once");

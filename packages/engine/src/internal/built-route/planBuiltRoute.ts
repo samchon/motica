@@ -2,21 +2,26 @@ import type {
   IAutoMovieBuiltConnector,
   IAutoMovieBuiltEnvironment,
   IAutoMovieBuiltRoute,
+  IAutoMovieBuiltRouteDimensionError,
+  IAutoMovieBuiltSpace,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { connectorStops } from "../built-connector/connectorStops";
 import type { IBuiltRouteFloor } from "../built-route-floor/IBuiltRouteFloor";
 import {
+  builtRouteFloorApproach,
   builtRouteFloorSearch,
 } from "../built-route-floor/builtRouteFloorSearch";
 import {
   liftBuiltRouteFloorPoint,
 } from "../built-route-floor/liftBuiltRouteFloorPoint";
+import { requireBuiltSpace } from "../built-space-volume/requireBuiltSpace";
 import type { IBinaryMinHeap } from "../priority-queue/IBinaryMinHeap";
 import { createBinaryMinHeap } from "../priority-queue/createBinaryMinHeap";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
 import { equals } from "../vectors/vector3/equals";
+import { horizontalDistance } from "../vectors/vector3/horizontalDistance";
 import type { IConnectorGeometry } from "./IConnectorGeometry";
 import type { IConnectorSpan } from "./IConnectorSpan";
 import type { IPlacedEnd } from "./IPlacedEnd";
@@ -26,12 +31,14 @@ import type { IRouteStep } from "./IRouteStep";
 import type { IRouteStop } from "./IRouteStop";
 import type { ISpaceFloors } from "./ISpaceFloors";
 import type { IStopFault } from "./IStopFault";
+import { checkBuiltRouteDimensions } from "./checkBuiltRouteDimensions";
 import { connectorNodes } from "./connectorNodes";
 import { connectorSpan } from "./connectorSpan";
 import { cumulativeLengths } from "./cumulativeLengths";
 import { floorReader } from "./floorReader";
 import { open } from "./open";
 import { permits } from "./permits";
+import { planPlan } from "./planPlan";
 import { placeEnd } from "./placeEnd";
 import { planLength } from "./planLength";
 import { realizeLeg } from "./realizeLeg";
@@ -43,11 +50,20 @@ export function planBuiltRoute(
   environment: IAutoMovieBuiltEnvironment,
   props: IAutoMovieBuiltRoute.IProps,
 ): IAutoMovieBuiltRoute.IResult {
-  // A zero radius would let a segment through an edge pass the clearance test.
-  if (props.radius <= 0)
-    throw new Error(
-      `a route through built environment "${environment.id}" needs a positive radius, but was given ${props.radius}`,
-    );
+  const spaces: Map<string, IAutoMovieBuiltSpace> = new Map();
+  for (const space of environment.spaces)
+    if (!spaces.has(space.id)) spaces.set(space.id, space);
+  function spaceOf(id: string): IAutoMovieBuiltSpace {
+    return spaces.get(id) ?? requireBuiltSpace(environment, id);
+  }
+  spaceOf(props.from.space);
+  spaceOf(props.to.space);
+
+  const dimensions: IAutoMovieBuiltRouteDimensionError[] =
+    checkBuiltRouteDimensions(environment.id, props);
+  if (dimensions.length > 0)
+    return { success: false, value: null, errors: dimensions };
+
   const radius: number = props.radius;
   const connectors: IAutoMovieBuiltConnector[] = [
     ...environment.connectors,
@@ -63,18 +79,25 @@ export function planBuiltRoute(
     environment,
     geometry,
     props,
+    spaceOf,
   );
   const start: IPlacedEnd = placeEnd(floorsOf, "from", props.from, props);
-  if (start.success === false) return start;
   const goal: IPlacedEnd = placeEnd(floorsOf, "to", props.to, props);
-  if (goal.success === false) return goal;
+  if (!("node" in start))
+    return {
+      success: false,
+      value: null,
+      errors: "node" in goal ? [start] : [start, goal],
+    };
+  const first: IRouteNode = start.node;
+  const last: IRouteNode | null = "node" in goal ? goal.node : null;
 
   const faults: IStopFault[] = [];
   const stops: IRouteNode[] = [];
   for (const route of geometry)
     if (open(route.connector, props.at))
       stops.push(...connectorNodes(route, floorsOf, faults));
-  const nodes: IRouteNode[] = [start.node, goal.node, ...stops];
+  const nodes: IRouteNode[] = last === null ? [first, ...stops] : [first, last, ...stops];
   nodes.forEach((node: IRouteNode, place: number): void => {
     node.place = place;
   });
@@ -102,7 +125,7 @@ export function planBuiltRoute(
   }
 
   const cost: number[] = nodes.map((): number => Infinity);
-  cost[start.node.place] = 0;
+  cost[first.place] = 0;
   const back: (IRouteStep | undefined)[] = [];
   const settled: boolean[] = nodes.map((): boolean => false);
   const heap: IBinaryMinHeap<IRouteEntry> = createBinaryMinHeap(
@@ -118,13 +141,17 @@ export function planBuiltRoute(
     back[node.place] = step;
     heap.push({ node, cost: reach });
   }
-  heap.push({ node: start.node, cost: 0 });
+  heap.push({ node: first, cost: 0 });
   while (heap.size() > 0) {
     const entry: IRouteEntry = heap.pop();
     const node: IRouteNode = entry.node;
     if (settled[node.place]) continue;
     settled[node.place] = true;
-    if (node === goal.node) break;
+    if (node === last)
+      return {
+        success: true,
+        value: { type: "complete", route: realizeRoute(first, node, back, props.tolerance, radius) },
+      };
     for (const next of byFloor[node.floorGroup]!) {
       if (next === node || settled[next.place]) continue;
       const path: IAutoMovieVector3[] | null = builtRouteFloorSearch(
@@ -162,28 +189,64 @@ export function planBuiltRoute(
       );
     }
   }
-  if (!settled[goal.node.place])
-    return unreachable(
-      environment,
-      props,
-      connectors,
-      nodes,
-      settled,
-      goal.node,
-      faults,
-    );
+  const errors: IAutoMovieBuiltRoute.IError[] = [
+    "node" in goal
+      ? unreachable(environment, props, connectors, nodes, settled, goal.node, faults)
+      : goal,
+  ];
+  const startPoint: IAutoMovieVector3 = liftBuiltRouteFloorPoint(first.floor, first.point);
+  const target: IAutoMovieVector3 = planPlan(props.to.point);
+  const groundedGoal: IAutoMovieVector3 | null = last === null
+    ? null
+    : liftBuiltRouteFloorPoint(last.floor, last.point);
+  const remaining = (point: IAutoMovieVector3): number =>
+    groundedGoal === null ? horizontalDistance(point, target) : spatialDistance(point, groundedGoal);
+  let distance: number = remaining(startPoint);
+  if (!(distance > 0 && distance < Infinity))
+    return { success: false, value: { type: "unavailable", origin: startPoint }, errors };
+  let end: IRouteNode = first;
+  let finalLeg: IRouteStep["leg"] | undefined;
+  for (const node of nodes) {
+    if (!settled[node.place]) continue;
+    const path: IAutoMovieVector3[] = builtRouteFloorApproach(node.floor, node.point, target);
+    const endpoint: IAutoMovieVector3 = liftBuiltRouteFloorPoint(node.floor, path[path.length - 1]!);
+    const reach: number = remaining(endpoint);
+    if (reach >= distance) continue;
+    end = node;
+    finalLeg = { type: "floor", floor: node.floor, path };
+    distance = reach;
+  }
+  const route: IAutoMovieBuiltRoute.IRoute = realizeRoute(first, end, back, props.tolerance, radius, finalLeg, startPoint);
+  return {
+    success: false,
+    value: route.length > 0
+      ? { type: "partial", route }
+      : { type: "unavailable", origin: startPoint },
+    errors,
+  };
+}
 
-  const steps: IRouteStep[] = [];
-  for (let node: IRouteNode = goal.node; node !== start.node; ) {
+/** Realize both complete and partial routes with the usual clearance simplification. */
+function realizeRoute(
+  start: IRouteNode,
+  end: IRouteNode,
+  back: readonly (IRouteStep | undefined)[],
+  tolerance: number,
+  radius: number,
+  finalLeg?: IRouteStep["leg"],
+  startPoint?: IAutoMovieVector3,
+): IAutoMovieBuiltRoute.IRoute {
+  const steps: IRouteStep["leg"][] = finalLeg === undefined ? [] : [finalLeg];
+  for (let node: IRouteNode = end; node !== start; ) {
     const step: IRouteStep = back[node.place]!;
-    steps.push(step);
+    steps.push(step.leg);
     node = step.from;
   }
   const legs: IAutoMovieBuiltRoute.ILeg[] = steps
     .reverse()
     .map(
-      (step: IRouteStep): IAutoMovieBuiltRoute.ILeg =>
-        realizeLeg(step.leg, props.tolerance, radius),
+      (leg: IRouteStep["leg"]): IAutoMovieBuiltRoute.ILeg =>
+        realizeLeg(leg, tolerance, radius),
     )
     .filter(
       (leg: IAutoMovieBuiltRoute.ILeg): boolean => leg.waypoints.length >= 2,
@@ -197,9 +260,9 @@ export function planBuiltRoute(
       )
         waypoints.push(point);
   if (waypoints.length === 0)
-    waypoints.push(liftBuiltRouteFloorPoint(start.node.floor, start.node.point));
+    waypoints.push(startPoint ?? liftBuiltRouteFloorPoint(start.floor, start.point));
   let length: number = 0;
   for (let index: number = 1; index < waypoints.length; ++index)
     length += spatialDistance(waypoints[index - 1]!, waypoints[index]!);
-  return { success: true, value: { waypoints, legs, length } };
+  return { waypoints, legs, length };
 }

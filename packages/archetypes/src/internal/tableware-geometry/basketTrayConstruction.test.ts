@@ -6,6 +6,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { basketTrayConstruction } from "./basketTrayConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The handle bar's 120 mm hand clearance over the rim, and its 25 mm bar. */
 const CLEARANCE: number = 0.12;
@@ -14,7 +15,7 @@ const BAR: number = 0.025;
 describe("basketTrayConstruction", (): void => {
   test("raises the handle bar 120 mm over the rim, front wall to back wall", (): void => {
     for (const model of ["risatorp25", "risatorp42"] satisfies ("risatorp25" | "risatorp42")[]) {
-      const basket = basketTrayConstruction({ model }, 2);
+      const basket = requireArchetypeFixture(basketTrayConstruction({ model }, 2));
       const rim: number = archetypeExtent(basket, "y", ["wallFront"]).high;
       const front = archetypeExtent(basket, "z", ["wallFront"]);
       const back = archetypeExtent(basket, "z", ["wallBack"]);

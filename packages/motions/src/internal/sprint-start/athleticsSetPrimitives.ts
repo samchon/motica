@@ -25,8 +25,12 @@ export function athleticsSetPrimitives(
     hipsAt,
     push,
     hipsRest,
+    extent,
   }: ISprintStartPrimitives = prepared;
-  const pitchDrive: number = 0.25 * target.pitch;
+  // The trunk rises off the set over the drive by a quarter of its set pitch
+  // and a fifth of its flexion, each sized by the manner's extent.
+  const pitchDrive: number = 0.25 * target.pitch * extent;
+  const unfold: number = 0.2 * extent;
   return [
     {
       channels: ["root", "trunk"],
@@ -39,7 +43,7 @@ export function athleticsSetPrimitives(
       ): IAutoMovieMotionHumanPosture => {
         const w: number = into(t);
         const d: number = drive(t);
-        const flexion: number = w - 0.2 * d * d;
+        const flexion: number = w - unfold * d * d;
         // The spine's share of the trunk's tilt comes in with the pelvis's.
         const pitched: IAutoMovieMotionHumanPosture = {
           ...posture,

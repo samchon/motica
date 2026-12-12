@@ -1,14 +1,14 @@
 import type {
-  IAutoMoviePerformedShotSuccess,
-  IAutoMovieStagedSetSuccess,
+  IAutoMoviePerformedShot,
+  IAutoMovieStagedSet,
 } from "@automovie/interface";
 
 
 /** Existing successful performance and staged set for artifact identity assertions. */
 export interface IFilmCameraClearanceArtifactInputs {
   /** The original accepted performed shot. */
-  performed: IAutoMoviePerformedShotSuccess;
+  performed: IAutoMoviePerformedShot.IData;
 
   /** The same original resolved set. */
-  clearStage: IAutoMovieStagedSetSuccess;
+  clearStage: IAutoMovieStagedSet;
 }

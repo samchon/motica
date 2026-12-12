@@ -13,7 +13,7 @@ import type { IInterval } from "./IInterval";
 export function prepareFoot(
   prints: readonly IClimbStairsPrintsEntry[],
   swing: IClimbStairsFeetSwing,
-): (t: number) => IClimbStairsFeetFoot {
+): ((t: number) => IClimbStairsFeetFoot) & IPreparedStairFootReader {
   const intervals: IInterval[] = prints.flatMap(
     ({ print, move }: IClimbStairsPrintsEntry, index: number): IInterval[] => {
       if (move === undefined) return [];
@@ -39,10 +39,20 @@ export function prepareFoot(
       intervals.length,
       (index: number): number => intervals[index]!.end,
     );
-  return (t: number): IClimbStairsFeetFoot => {
+  const read = (t: number): IClimbStairsFeetFoot => {
     const interval: IInterval | undefined = intervals[after(t)];
     if (interval === undefined) return landed;
     if (t < interval.start) return interval.standing;
-    return { placement: interval.swing(interval.ratio(t)) };
+    return interval.swing(interval.ratio(t));
   };
+  return Object.assign(read, { breaks: intervals.flatMap(({ start, end, swing }) => [
+    start,
+    ...swing.breaks.map((share) => start + (end - start) * share),
+    end,
+  ]) });
+}
+
+/** A sample of one stair foot with its prepared event times. */
+interface IPreparedStairFootReader {
+  breaks: readonly number[];
 }

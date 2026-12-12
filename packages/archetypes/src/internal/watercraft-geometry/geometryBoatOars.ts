@@ -1,10 +1,10 @@
-import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBoat";
 import { BOAT_OARS_CLEAR } from "./BOAT_OARS_CLEAR";
 import { BOAT_OARS_INBOARD } from "./BOAT_OARS_INBOARD";
 import { BOAT_OARS_RATIO } from "./BOAT_OARS_RATIO";
 import { BOAT_RECIPE_LOCK } from "./BOAT_RECIPE_LOCK";
 import type { IBoatOarsGeometry } from "./IBoatOarsGeometry";
+import { anglesBoatBlade } from "./anglesBoatBlade";
 
 /**
  * An oar's measures and its lift's angles for a rowboat's dimensions.
@@ -21,30 +21,15 @@ export function geometryBoatOars(
   const outboard: number = inboard * BOAT_OARS_RATIO - inboard;
   const half: number = d.bladeWidth! / 2;
   const root: number = outboard - d.bladeLength!;
-  function degrees(radians: number): number {
-    return radians / AutoMovieArchetypeUnits.DEGREE;
-  }
-
-  // At rest the blade's upper root corner meets the water; lifted, its lower tip corner stands at a height above it.
-  const rest: number = degrees(
-    Math.asin(pivot / Math.hypot(root, half)) + Math.atan2(half, root),
-  );
-  function lifted(height: number): number {
-    return (
-      rest -
-      degrees(
-        Math.asin((pivot - height) / Math.hypot(outboard, half)) -
-          Math.atan2(half, outboard),
-      )
-    );
-  }
+  const absolute = anglesBoatBlade(pivot, outboard, root, half, BOAT_OARS_CLEAR);
+  const rest: number = -absolute.working;
   return {
     span,
     pivot,
     inboard,
     outboard,
     rest,
-    touch: lifted(0),
-    clear: lifted(BOAT_OARS_CLEAR),
+    touch: rest + absolute.touch,
+    clear: rest + absolute.clear,
   };
 }

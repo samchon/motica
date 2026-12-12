@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -15,6 +18,8 @@ import { WHEELCHAIR_RECIPE_RIM } from "./WHEELCHAIR_RECIPE_RIM";
 import { WHEELCHAIR_RECIPE_SEAT_PLANE } from "./WHEELCHAIR_RECIPE_SEAT_PLANE";
 import { WHEELCHAIR_RECIPE_UNITS } from "./WHEELCHAIR_RECIPE_UNITS";
 import { rangesWheelchairRecipe } from "./rangesWheelchairRecipe";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A manual wheelchair: a self-propelled chair on large rear wheels with
@@ -24,20 +29,24 @@ import { rangesWheelchairRecipe } from "./rangesWheelchairRecipe";
 export function createWheelchairArchetype(
   params: AutoMovieArchetypeWheelchair.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWheelchair.Affordance,
   AutoMovieArchetypeWheelchair.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeWheelchair.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeWheelchair.Dimension>(
       "wheelchair",
       WHEELCHAIR_RECIPE_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeWheelchair.Kind =
     params.kind ?? "selfPropelled";
   // One read model of the kind whole, then the ranges its own row states inside it.
+  if (!Object.hasOwn(WHEELCHAIR_RECIPE_MODELS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, WHEELCHAIR_RECIPE_MODELS);
   const model: IWheelchairModel =
     draw.model<AutoMovieArchetypeWheelchair.Model>(
       "model",
@@ -47,9 +56,10 @@ export function createWheelchairArchetype(
   const drawn: Partial<
     Record<AutoMovieArchetypeWheelchair.Dimension, number>
   > = {
-    ...draw.dimensions(rangesWheelchairRecipe(kind, model.name!)),
+    ...(model.name === undefined ? {} : draw.dimensions(rangesWheelchairRecipe(kind, model.name))),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   function need(name: AutoMovieArchetypeWheelchair.Dimension): number {
     const value: number | undefined = drawn[name];
     if (value === undefined)
@@ -331,5 +341,5 @@ export function createWheelchairArchetype(
       { color: frame },
     );
   }
-  return builder.build(d.mass, { rests: "rubber" });
+  return { success: true, value: builder.build(d.mass, { rests: "rubber" }) };
 }

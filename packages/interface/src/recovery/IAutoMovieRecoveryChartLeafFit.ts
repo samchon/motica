@@ -4,6 +4,7 @@ import type {
   IAutoMovieRecoveryChartCollar,
   IAutoMovieRecoveryChartFit,
   IAutoMovieRecoveryChartLeafControls,
+  IAutoMovieRecoveryError,
 } from "..";
 
 /**
@@ -137,6 +138,9 @@ export namespace IAutoMovieRecoveryChartLeafFit {
 
     /** Observed area or fit refusal reason when available. */
     reason: string | null;
+
+    /** Original area-observation findings when the fit used other rows. */
+    findings?: readonly IAutoMovieRecoveryError[];
   }
 
   /** The `refinement` of `Result`. */

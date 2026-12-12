@@ -1,6 +1,9 @@
-import type { IAutoMovieMotionHumanArmTrajectory } from "@automovie/interface";
+import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanArmTrajectory,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { mirrorHumanArmRefusal } from "../../bone-symmetry/mirrorHumanArmRefusal";
 import type { IAdmittedHumanArmTrajectory } from "../solver/IAdmittedHumanArmTrajectory";
 import { planHumanArmTrajectory } from "../solver/planHumanArmTrajectory";
@@ -8,55 +11,23 @@ import type { IMirrorTold as IHumanArmTrajectoryMirrorTold } from "./IMirrorTold
 import type { IProblem as IHumanArmTrajectoryProblem } from "./IProblem";
 import type { ISolved as IHumanArmTrajectorySolved } from "./ISolved";
 
-/*
- * A performer's arms over one action as one trajectory optimisation, in
- * TrajOpt's formulation (Schulman et al. 2014, "Motion planning with sequential
- * convex optimization and convex collision checking", IJRR 33:1251): the arms'
- * joint-space knots over the reach, the hold and the return are the variables,
- * the objective and the constraints are `HumanArmTrajectoryModel`'s, and the
- * problem is solved by penalty sequential convex optimisation with a trust
- * region (TrajOpt's Algorithm 1, `HumanArmOptimiser`) from a laid trajectory or
- * from a seed whose hold is solved by inverse kinematics and whose reach and
- * return are a sampling planner's clear paths (`HumanArmSeed`). The knots are
- * few, and the trajectory played back between them is admitted by the model's
- * own reading of the knots and of every frame between them, the solve's own
- * last reading (`HumanArmTrajectoryEvaluate`). Two arms that move over one span
- * are one problem, their probes kept clear of each other as they both move:
- * planning one after the other is incomplete where their paths are coupled
- * (Erdmann and Lozano-Perez 1987, Algorithmica 2:477). A problem whose first
- * arm is the left is solved as its mirror image (`HumanArmTrajectoryMirror`),
- * so mirrored scenes give mirrored paths. A problem still infeasible at the
- * last penalty is refused.
- */
-
 /**
- * Solve the problem on its knots and admit it on the frame grid.
+ * Solve and certify the problem at its geometric stations and between them.
  *
- * A refused trajectory's hold whose hand pose its law prescribes is first
- * tracked frame by frame on the swivel, with no solve. The knots stay few,
- * and a moving site is held at every frame through their interpolant. The
- * trajectory is optimised on the knots with its clearance read at and between
- * them, so its own last reading admits or refuses the played path. Only an
- * interval that fails between clear knots is split and solved again.
+ * Track prescribed holds on their swivel and retime free transports on their
+ * paths. Placement failures use bounded repairs and the original model
+ * certifies the full path, including each repair's joins. Two arms are checked
+ * together and left-first problems are solved in the right-first mirror.
  *
  * @param read The problem on given waypoints' seconds.
- * @param times The first knots' seconds, ascending, each taken to the frame
- *   grid's nearest instant: knots are grid instants, so a stretch refined to
- *   the end is bounded at the very instants it is admitted at, and the
- *   admission there is the knots' own evaluation.
- * @param trajectory A laid trajectory the model refused (`admitted`): where
- *   its reading is given, only the stretches about the instants it fails at
- *   are optimised, each once, from the trajectory and between two of its
- *   instants held fixed, the rest of the trajectory kept, and a stretch
- *   refused refuses the span; where the trajectory carries no reading (a
- *   stretch cut from one), the whole span is solved once from it at the
- *   knots; the sampling planner's seed (`HumanArmSeed`) on a grid of
- *   thirtieths of a second when absent.
+ * @param times The authored stations in ascending seconds. Used to place
+ *   stations between them when a lay is absent.
+ * @param trajectory A laid route with its prepared geometry, pace and
+ *   evaluation. When absent, fit the constrained stations and lay the route.
  * @param warm An earlier solution of this action on this span's seconds
  *   (`ISolved.state`, retimed by the caller where the span changed): tried
- *   first as it stands and returned where the model admits it, and the one
- *   solve's start at its penalty where no trajectory was read. Any state is
- *   safe to give: nothing of it is trusted.
+ *   as a proposal for missing constrained poses and as a route where the
+ *   current model admits it.
  * @param stretches Whether the span is its law's own, lengthened by a replan
  *   at a slower tempo; a laid trajectory refused only for its speed is then
  *   handed back for the span it needs before any optimisation. False for a
@@ -64,9 +35,8 @@ import type { ISolved as IHumanArmTrajectorySolved } from "./ISolved";
  * @param told Where the plan tells whether it read the mirror image and,
  *   with a `duration` refusal, the solution it was reached at
  *   (`IMirrorTold.state`); a fresh record when absent.
- * @returns Each arm's trajectory, in the problem's order, and the solution.
- * @throws When no trajectory meets the constraints at its knots and on the
- *   frame grid.
+ * @returns The trajectories in problem order, or the constraints that
+ *   prevented the route from being admitted.
  */
 export function solve(
   read: (times: readonly number[]) => IHumanArmTrajectoryProblem,
@@ -75,21 +45,16 @@ export function solve(
   warm?: IAutoMovieMotionHumanArmTrajectory.IState,
   stretches: boolean = false,
   told: IHumanArmTrajectoryMirrorTold = { flip: false },
-): IHumanArmTrajectorySolved {
+): IAutoMovieResult<IHumanArmTrajectorySolved, IAutoMovieMotionError, null> {
   // A problem solved in its mirror image refuses in the mirror's names,
   // told here in the author's (`mirrorHumanArmRefusal`).
-  try {
-    return planHumanArmTrajectory(
-      read,
-      times,
-      trajectory,
-      warm,
-      stretches,
-      told,
-    );
-  } catch (error) {
-    if (told.flip && error instanceof AutoMovieMotionHumanRefusal)
-      throw mirrorHumanArmRefusal(error);
-    throw error;
-  }
+  const result: ReturnType<typeof planHumanArmTrajectory> =
+    planHumanArmTrajectory(read, times, trajectory, warm, stretches, told);
+  if (!told.flip) return result;
+  const warnings: Pick<typeof result, "warnings"> = result.warnings === undefined
+    ? {}
+    : { warnings: result.warnings.map(mirrorHumanArmRefusal) };
+  return result.success
+    ? { ...result, ...warnings }
+    : { ...result, ...warnings, errors: result.errors.map(mirrorHumanArmRefusal) };
 }

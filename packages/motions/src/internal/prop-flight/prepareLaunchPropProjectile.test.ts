@@ -7,12 +7,13 @@ import type {
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareLaunchPropProjectile } from "./prepareLaunchPropProjectile";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareLaunchPropProjectile", () => {
   test("flies an unaimed ball by its rotated sphere centre at the published velocity", () => {
-    const fly = prepareLaunchPropProjectile(RELEASE, undefined);
+    const fly: ReturnType<typeof readRelease> = readRelease(RELEASE, undefined);
     const projectile: IAutoMovieProjectile = fly(ORIGIN, QUARTER_YAW);
     assert.deepStrictEqual(projectile.velocity, RELEASE.velocity);
     assert.ok(Math.abs(projectile.origin.x - (ORIGIN.x - 0.05)) < 1e-12);
@@ -24,7 +25,7 @@ describe("prepareLaunchPropProjectile", () => {
 
   test("aims a timed release through its point from the displayed centre", () => {
     const point: IAutoMovieVector3 = { x: 0.25, y: 1.3, z: 0 };
-    const fly = prepareLaunchPropProjectile(
+    const fly: ReturnType<typeof readRelease> = readRelease(
       { ...RELEASE, sphere: undefined, aim: { point, duration: 0.8 } },
       undefined,
     );
@@ -44,23 +45,18 @@ describe("prepareLaunchPropProjectile", () => {
         return { point: ORIGIN, duration: 0 };
       },
     };
-    assert.throws(
-      () => prepareLaunchPropProjectile(launch, undefined),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "aim",
-    );
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareLaunchPropProjectile(launch, undefined));
+    assert.deepEqual([finding.kind, finding.axis], ["parameter", "aim"]);
     assert.equal(reads, 1);
   });
 
   test("keeps a velocity attitude and gives a spin the displayed turn", () => {
-    const along: IAutoMovieProjectile = prepareLaunchPropProjectile(
+    const along: IAutoMovieProjectile = readRelease(
       { ...PLAIN, attitude: { kind: "velocity" } },
       undefined,
     )(ORIGIN, QUARTER_YAW);
     assert.deepStrictEqual(along.attitude, { kind: "velocity" });
-    const spun: IAutoMovieProjectile = prepareLaunchPropProjectile(
+    const spun: IAutoMovieProjectile = readRelease(
       { ...PLAIN, attitude: { kind: "spin", axis: { x: 0, y: 1, z: 0 }, rate: 3 } },
       undefined,
     )(ORIGIN, QUARTER_YAW);
@@ -73,7 +69,7 @@ describe("prepareLaunchPropProjectile", () => {
   });
 
   test("carries a dragged prop's drag and its solved flight", () => {
-    const projectile: IAutoMovieProjectile = prepareLaunchPropProjectile(
+    const projectile: IAutoMovieProjectile = readRelease(
       PLAIN,
       DRAG,
     )(ORIGIN, IDENTITY);
@@ -91,31 +87,34 @@ describe("prepareLaunchPropProjectile", () => {
         attitude: { kind: "velocity" as const },
       },
     ])
-      assert.throws(
-        () => prepareLaunchPropProjectile(launch, undefined),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.axis === "sphere",
-      );
-    assert.doesNotThrow(() =>
+      assert.equal(readMotionFinding(prepareLaunchPropProjectile(launch, undefined)).axis, "sphere");
+    assert.ok(
       prepareLaunchPropProjectile(
         { ...PLAIN, sphere: { radius: 0.1, centre: ORIGIN, tangentialFriction: 0 } },
         undefined,
-      ),
+      ).success,
     );
   });
 
   test("refuses an aim on a dragged prop", () => {
-    assert.throws(
-      () =>
-        prepareLaunchPropProjectile(
+    assert.equal(
+      readMotionFinding(prepareLaunchPropProjectile(
           { ...PLAIN, aim: { point: ORIGIN, duration: 1 } },
           DRAG,
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "aim",
+        )).axis,
+      "aim",
     );
   });
 });
+
+function readRelease(
+  launch: IAutoMovieMotionPropLaunch,
+  drag: IAutoMovieProjectile.IDrag | undefined,
+): (origin: IAutoMovieVector3, rotation: IAutoMovieQuaternion) => IAutoMovieProjectile {
+  const place: NonNullable<ReturnType<typeof prepareLaunchPropProjectile>["value"]> =
+    requireMotionValue(prepareLaunchPropProjectile(launch, drag));
+  return (origin: IAutoMovieVector3, rotation: IAutoMovieQuaternion): IAutoMovieProjectile => requireMotionValue(place(origin, rotation));
+}
 
 const PLAIN: IAutoMovieMotionPropLaunch = {
   prop: "ball",

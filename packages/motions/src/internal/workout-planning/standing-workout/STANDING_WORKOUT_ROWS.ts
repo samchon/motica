@@ -12,6 +12,7 @@ import { STANDING_WORKOUT_GOBLET_RACK } from "./STANDING_WORKOUT_GOBLET_RACK";
 import { STANDING_WORKOUT_GOOD_MORNING_RACK } from "./STANDING_WORKOUT_GOOD_MORNING_RACK";
 import { STANDING_WORKOUT_REST } from "./STANDING_WORKOUT_REST";
 import { STANDING_WORKOUT_ROCK_ARMS } from "./STANDING_WORKOUT_ROCK_ARMS";
+import { STANDING_WORKOUT_SNATCH_START } from "./STANDING_WORKOUT_SNATCH_START";
 import { STANDING_WORKOUT_SQUAT_RACK } from "./STANDING_WORKOUT_SQUAT_RACK";
 import { STANDING_WORKOUT_TRICEPS_STRETCH } from "./STANDING_WORKOUT_TRICEPS_STRETCH";
 import { standingWorkoutArms } from "./standingWorkoutArms";
@@ -123,27 +124,6 @@ export const STANDING_WORKOUT_ROWS: Readonly<Record<AutoMovieMotionHumanWorkout.
     { leave: "lower", arrive: "bottom", seconds: 1.8, key: standingWorkoutPitched(65, -10, { ...standingWorkoutLegs(75, 15, 5), ...STANDING_WORKOUT_GOOD_MORNING_RACK }) },
     { leave: "rise", arrive: "top", seconds: 1.2 }, STANDING_WORKOUT_BOTH_FEET,
   ),
-  header: {
-    approach: 0,
-    count: 1,
-    first: STANDING_WORKOUT_REST,
-    steps: [
-      {
-        leave: "load",
-        arrive: "loaded",
-        seconds: 0.3,
-        key: standingWorkoutPitched(-12, -10, { ...standingWorkoutLegs(-12, 0, 0), ...standingWorkoutArms([0, 25, 0], 40) }),
-      },
-      {
-        leave: "snap",
-        arrive: "contact",
-        seconds: 0.12,
-        key: standingWorkoutPitched(15, 15, { ...standingWorkoutLegs(15, 0, 0), ...standingWorkoutArms([0, 25, 0], 40) }),
-      },
-      { leave: "reset", arrive: "stood", seconds: 0.3, key: STANDING_WORKOUT_REST },
-    ],
-    feet: STANDING_WORKOUT_BOTH_FEET,
-  },
   kettlebellSwing: standingWorkoutPair(
     0.8, 8, standingWorkoutPitched(50, -20, { ...standingWorkoutLegs(70, 30, 10), ...standingWorkoutArms([25, 0, 0], 3) }),
     { leave: "swing", arrive: "float", seconds: 0.4, key: standingWorkoutPitched(-3, 0, { ...standingWorkoutLegs(-3, 0, 0), ...standingWorkoutArms([87, 0, 0], 3) }) },
@@ -217,6 +197,22 @@ export const STANDING_WORKOUT_ROWS: Readonly<Record<AutoMovieMotionHumanWorkout.
     }) },
     { leave: "lower", arrive: "down", seconds: 0.8 },
   ),
+  snatch: {
+    approach: 1,
+    count: 1,
+    first: STANDING_WORKOUT_SNATCH_START,
+    steps: [
+      { leave: "pull", arrive: "extension", seconds: 0.45, key: standingWorkoutPitched(-5, 0, {
+        ...standingWorkoutLegs(-5, 0, -15), ...standingWorkoutArms([0, 30, 0], 3),
+      }) },
+      { leave: "turnOver", arrive: "catch", seconds: 0.35, hold: 0.3, key: standingWorkoutPitched(
+        15, 0, { ...standingWorkoutLegs(98, 115, 32), ...standingWorkoutArms([165, 30, 0], 3) },
+      ) },
+      { leave: "recover", arrive: "overhead", seconds: 1, hold: 0.5, key: standingWorkoutUpright(standingWorkoutArms([172, 30, 0], 3)) },
+      { leave: "set", arrive: "start", seconds: 1, hold: 0.3, key: STANDING_WORKOUT_SNATCH_START },
+    ],
+    feet: STANDING_WORKOUT_BOTH_FEET,
+  },
   streetRock: standingWorkoutPair(
     0.5, 4, standingWorkoutUpright({ ...standingWorkoutLegs(15, 25, 12), ...STANDING_WORKOUT_ROCK_ARMS, chest: [5, 0, 15], spine: [5, 0, 5], neck: [10, 0, 0] }),
     { leave: "rock", arrive: "up", seconds: 0.25, key: standingWorkoutUpright({

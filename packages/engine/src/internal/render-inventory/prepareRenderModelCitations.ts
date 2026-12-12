@@ -40,15 +40,7 @@ export function prepareRenderModelCitations(
     cite(model(node.model, `scene node "${node.id}"`), null);
   for (const instanceSet of subject.instanceSets ?? []) {
     const prototypes: IAutoMovieCompiledInstancePrototype[] =
-      instanceSet.prototypes ?? [
-        {
-          id: "default",
-          model: instanceSet.model,
-          weight: 1,
-          lod: instanceSet.lod,
-          projectionRadius: instanceSet.projectionRadius,
-        },
-      ];
+      instanceSet.prototypes;
     for (const prototype of prototypes) {
       if (prototype.lod.length === 0)
         throw new Error(

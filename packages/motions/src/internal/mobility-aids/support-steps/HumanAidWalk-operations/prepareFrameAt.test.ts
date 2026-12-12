@@ -12,7 +12,7 @@ describe("prepareFrameAt", () => {
 
   test("holds detached stationary frames outside swings and peaks by LIFT at mid-swing", () => {
     const frameAt = prepareFrameAt(
-      [{ start: 0.5, end: 1.5, floor: [start, end], pause: undefined }],
+      [{ start: 0.5, end: 1.5, from: start, to: end, pause: undefined }],
       start,
     );
 

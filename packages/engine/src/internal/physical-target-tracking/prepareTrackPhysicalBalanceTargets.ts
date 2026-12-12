@@ -1,9 +1,11 @@
 import type {
   IAutoMoviePhysicalBalanceReference,
   IAutoMoviePhysicalJoint,
+  IAutoMoviePhysicalSimulationError,
   IAutoMoviePhysicalSimulationInput,
   IAutoMoviePhysicalTargetInterval,
   IAutoMoviePlanPhysicalSupportTargets,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieStepPlanner,
   IAutoMovieVector3,
@@ -66,7 +68,7 @@ export function prepareTrackPhysicalBalanceTargets(
     AutoMovieEnginePhysicsTrackingTypes.IBalanceTargetsInput,
     "body" | "bound" | "settings" | "root" | "goals"
   >,
-) => AutoMovieEnginePhysics.ITrackPhysicalBalanceTargetsResult {
+) => IAutoMovieResult<AutoMovieEnginePhysics.ITrackPhysicalBalanceTargetsResult, IAutoMoviePhysicalSimulationError, null> {
   /*
    * Balance owns a coherent support posture independently of optional Cartesian
    * endpoint actuators. Fitted interval poses and twists travel together; actual
@@ -167,7 +169,7 @@ export function prepareTrackPhysicalBalanceTargets(
       AutoMovieEnginePhysicsTrackingTypes.IBalanceTargetsInput,
       "body" | "bound" | "settings" | "root" | "goals"
     >,
-  ): AutoMovieEnginePhysics.ITrackPhysicalBalanceTargetsResult => {
+  ): IAutoMovieResult<AutoMovieEnginePhysics.ITrackPhysicalBalanceTargetsResult, IAutoMoviePhysicalSimulationError, null> => {
     const t: number = input.seconds;
     const frameTime: number = input.step / rate;
     let fittedInterval = bound.planned[at];
@@ -209,7 +211,7 @@ export function prepareTrackPhysicalBalanceTargets(
     );
       function fit(
       seed?: Record<string, IAutoMovieRigidTransform>,
-    ): IAutoMoviePlanPhysicalSupportTargets.IResult {
+    ): ReturnType<typeof planOf> {
         return planOf({
           targets,
           seed,
@@ -245,12 +247,14 @@ export function prepareTrackPhysicalBalanceTargets(
           previous: reference.completed,
         })
       : undefined;
-      const result: IAutoMoviePlanPhysicalSupportTargets.IResult =
-      choose({
-        candidates: [
-          ...(lifting && warm ? [] : [fit()]),
-          ...(warm ? [fit(warm)] : []),
-        ],
+      const candidates: IAutoMoviePlanPhysicalSupportTargets.IResult[] = [];
+      for (const seed of [...(lifting && warm ? [] : [undefined]), ...(warm ? [warm] : [])]) {
+        const attempt = fit(seed);
+        if (!attempt.success) return { ...attempt, value: null };
+        candidates.push(attempt.value);
+      }
+      const result: IAutoMoviePlanPhysicalSupportTargets.IResult = choose({
+        candidates,
         reference: reference?.completed,
       });
       let chosen: Record<string, IAutoMovieRigidTransform> = result.targets;
@@ -270,17 +274,17 @@ export function prepareTrackPhysicalBalanceTargets(
         chosen[liftedJoint.parent] &&
         endpoints[liftedLimb.bone] &&
         targets[liftedLimb.bone]
-      )
-        chosen = {
-          ...chosen,
-          ...entry.pose({
+      ) {
+        const swing = entry.pose({
             base: chosen[liftedJoint.parent]!,
             seed: warm,
             authored: targets,
             goal: endpoints[liftedLimb.bone]!,
             rotation: targets[liftedLimb.bone]!.rotation,
-          }).targets,
-        };
+        });
+        if (!swing.success) return { ...swing, value: null };
+        chosen = { ...chosen, ...swing.value.targets };
+      }
       }
     // A lifted swing's chain starts its references where its joints stand at
     // lift-off and is drawn toward the fit over the fade
@@ -379,12 +383,12 @@ export function prepareTrackPhysicalBalanceTargets(
     }
     const ratio: number = fittedInterval!.fraction(t);
     const from: number = planned.fromRootDrop;
-    return {
+    return { success: true, value: {
     planned: fittedInterval!,
     goals: fittedInterval!.sample(t),
     rootDrop: from + (planned.rootDrop - from) * ratio,
     rootDropVelocity:
       (planned.rootDrop - from) / (frameTime - planned.start),
-  };
+    } };
   };
 }

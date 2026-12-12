@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
 import { chooseHumanTouchStance } from "../touch-placement/chooseHumanTouchStance";
 import type { IHumanTargetFeasible } from "./IHumanTargetFeasible";
 
@@ -18,12 +20,11 @@ import type { IHumanTargetFeasible } from "./IHumanTargetFeasible";
  * not tested.
  * Parameter props: The candidates in the law's order and the test of one.
  * Returns: The first feasible candidate's result.
- * When none is feasible: the first candidate's
- * refusal, its reason followed by every other candidate's.
+ * If none is feasible, return the original refusals in trial order.
  */
 export function humanTargetFeasible<Candidate, Result>(
   props: IHumanTargetFeasible<Candidate, Result>,
-): Result {
+): IAutoMovieResult<Result, IAutoMovieMotionError, null> {
   return chooseHumanTouchStance<Candidate, Result>({
     candidates: props.candidates,
     reach: props.test,

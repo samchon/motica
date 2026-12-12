@@ -5,13 +5,19 @@ import * as THREE from "three";
 
 import { instanceMatrix } from "./instanceMatrix";
 
+// The engine's full slot: the heading as a rotation about +Y, the scalar scale
+// on every axis, shown, with the default prototype.
 const slot: IAutoMovieInstanceSlot = {
   slot: 0,
   node: "crowd/0",
   model: "person",
+  prototype: "default",
   position: { x: 5, y: 1, z: -2 },
   facingDeg: 90,
   scale: 2,
+  rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
+  scale3: { x: 2, y: 2, z: 2 },
+  visible: true,
   palette: "a",
   traits: {},
 };
@@ -31,7 +37,7 @@ test("places a slot relative to the anchor, turned by its heading and uniformly 
   scale.toArray().forEach((value: number): void => assert.ok(Math.abs(value - 2) < 1e-12));
 });
 
-test("prefers the slot's own rotation and per-axis scale", () => {
+test("turns and scales a slot by its own rotation and per-axis scale", () => {
   const turned: IAutoMovieInstanceSlot = { ...slot, rotation: { x: 1, y: 0, z: 0, w: 0 }, scale3: { x: 1, y: 2, z: 3 } };
   const [, rotation, scale]: [THREE.Vector3, THREE.Quaternion, THREE.Vector3] = parts(instanceMatrix(turned, { x: 0, y: 0, z: 0 }));
   assert.ok(rotation.angleTo(new THREE.Quaternion(1, 0, 0, 0)) < 1e-12);

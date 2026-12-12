@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionParams,
   IAutoMovieMotionHumanCrossing,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -36,14 +38,16 @@ export function stepOverLanding(
   rest: Record<AutoMovieHumanSide, number>,
   nearest: number,
   stride: number,
-): IStepOverLandingLanding {
+): IAutoMovieResult<IStepOverLandingLanding, IAutoMovieMotionError, null> {
   const onto: IAutoMovieMotionHumanCrossing.ISurface | undefined =
     context.params.onto;
-  if (onto === undefined) return { height: 0, z: stride };
-  const extent: ICrossingSurfaceExtent = crossingSurfacePrepareRead(
+  if (onto === undefined) return { success: true, value: { height: 0, z: stride } };
+  const surface: ReturnType<ReturnType<typeof crossingSurfacePrepareRead>> = crossingSurfacePrepareRead(
     context,
     framed,
   )(onto);
+  if (!surface.success) return surface;
+  const extent: ICrossingSurfaceExtent = surface.value;
   const toes: Record<AutoMovieHumanSide, IAutoMovieVector3> = {
     left: prepareHumanFootOffset(context.body, "left", "toe")(),
     right: prepareHumanFootOffset(context.body, "right", "toe")(),
@@ -66,11 +70,12 @@ export function stepOverLanding(
       rest[side] < extent.left ||
       rest[side] > extent.right
     )
-      throw crossingSurfaceRefusal(
+      return crossingSurfaceRefusal(
+        context,
         "onto.point",
         onto.point,
         `the ${side} foot would land from ${heel.toFixed(3)} to ${toe.toFixed(3)} m along the path at ${rest[side].toFixed(3)} m across, off the surface's ${extent.near.toFixed(3)} to ${extent.far.toFixed(3)} m by ${extent.left.toFixed(3)} to ${extent.right.toFixed(3)} m`,
       );
   }
-  return { height: extent.height, z: landing };
+  return { success: true, value: { height: extent.height, z: landing } };
 }

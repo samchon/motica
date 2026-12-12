@@ -1,32 +1,36 @@
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLimits,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanRangeConstraintAxes } from "./humanRangeConstraintAxes";
 import { humanRangeConstraintOf } from "./humanRangeConstraintOf";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Admit a timed narrowing within the registered joint ranges. */
 export function prepareHumanLimitsNarrowing<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanLimits.INarrow<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const errors: IAutoMovieMotionError[] = [];
   const start: number = props.phases.time(props.start);
   const end: number = props.phases.time(props.end);
   if (end < start)
-    throw new AutoMovieMotionHumanRefusal({
+    errors.push(toHumanMotionError({
+      performer: context.subject,
       kind: "parameter",
       axis: "to",
       value: props.end,
       feasible: { kind: "range", minimum: start, maximum: null, unit: "s" },
       reason: `the narrowing closes at ${end.toFixed(3)} s, before it opens at ${start.toFixed(3)} s`,
       fix: "name a closing instant at or after the opening one",
-    });
+    }, context.offset + start));
   for (const [bone, joint] of Object.entries(props.joints) as [
     AutoMovieHumanoidBone,
     IAutoMovieMotionHumanLimits.IJoint,
@@ -57,7 +61,8 @@ export function prepareHumanLimitsNarrowing<Instant extends string>(
         (body !== undefined &&
           (asked.minimum < body.minimum || asked.maximum > body.maximum))
       )
-        throw new AutoMovieMotionHumanRefusal({
+        errors.push(toHumanMotionError({
+          performer: context.subject,
           kind: "parameter",
           axis: `joints.${bone}.${axis}`,
           value: asked,
@@ -71,10 +76,11 @@ export function prepareHumanLimitsNarrowing<Instant extends string>(
             ? `${bone}'s ${axis} is narrowed to no range, ${asked.minimum} to ${asked.maximum} degrees`
             : `${bone}'s ${axis} range ${asked.minimum} to ${asked.maximum} degrees widens the body's own ${body!.minimum} to ${body!.maximum}`,
           fix: "narrow the axis to a range inside the body's own, its least angle first",
-        });
+        }, context.offset + start));
     }
   }
-  return prepareHumanPart({
+  if (errors.length !== 0) return { success: false, value: null, errors };
+  return { success: true, value: prepareHumanPart({
     limits: [{ joints: props.joints, start: start, end: end }],
-  });
+  }) };
 }

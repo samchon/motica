@@ -1,5 +1,6 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieConstraintError,
   IAutoMovieFlameCue,
   IAutoMovieLight,
   IAutoMovieModel,
@@ -10,20 +11,16 @@ import type {
   IAutoMovieSpotLight,
 } from "@automovie/interface";
 
-import { AutoMovieEngineFlame } from "../../film/AutoMovieEngineFlame";
 import type { IPracticalLightPlan } from "./IPracticalLightPlan";
-import type { IPracticalLightRefusal } from "./IPracticalLightRefusal";
 import type { IPracticalLightRefused } from "./IPracticalLightRefused";
 
 /**
- * Admit one practical light binding against the staged lights, props and
- * models, and compile the flicker of an admitted flame cue that names it.
+ * Admit one practical light binding against staged lights, props and models.
  *
  * The light must be a staged point or spot light. The prop must be staged,
  * its model registered, and the emitter a fixed affordance of that model. Each
- * failed condition files one finding, the light's first; a refused binding
- * compiles no flicker. A flicker the flame refuses files its message against
- * the binding.
+ * failed condition files one finding, the light's first. The plan borrows an
+ * admitted flame cue for the eventual bake.
  *
  * @param binding The binding.
  * @param index The binding's index in the shot's practical lights.
@@ -43,7 +40,7 @@ export function admitPracticalLightBinding(
   },
 ): IPracticalLightPlan | IPracticalLightRefused {
   const path: string = `$input.practicalLights[${index}]`;
-  const refusals: IPracticalLightRefusal[] = [];
+  const refusals: Pick<IAutoMovieConstraintError, "path" | "expected" | "value">[] = [];
   const candidate: IAutoMovieLight | undefined = scene.lights.get(
     binding.light,
   );
@@ -89,42 +86,38 @@ export function admitPracticalLightBinding(
     prop === undefined ||
     emitter === undefined
   )
-    return { success: false, refusals };
+    return {
+      success: false,
+      value: null,
+      errors: refusals.map((finding) => ({
+        ...finding,
+        domain: "constraint",
+        kind: "type",
+        severity: "error",
+        reason: finding.expected,
+        fix: `Set ${finding.path} to a value that ${finding.expected}`,
+      })),
+    };
 
   // A flame cue naming this binding makes the light flicker with it; the
   // binding's `on` stays authoritative for when both burn.
   const flame: IAutoMovieFlameCue | undefined = scene.flames?.find(
     (cue: IAutoMovieFlameCue): boolean => cue.light === binding.id,
   );
-  try {
-    return {
-      success: true,
-      index,
-      binding,
-      path,
-      prop,
-      input: {
-        id: binding.id,
-        duration: scene.duration,
-        light,
-        emitter,
-        sampleTimes: binding.sampleTimes,
-        on: binding.on,
-        ...(flame === undefined
-          ? {}
-          : {
-              flicker: AutoMovieEngineFlame.compileAutoMovieFlameFlicker(
-                { ...flame, on: binding.on },
-                scene.duration,
-              ),
-            }),
-      },
-    };
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    return {
-      success: false,
-      refusals: [{ path, expected: error.message, value: binding }],
-    };
-  }
+  return {
+    success: true,
+    index,
+    binding,
+    path,
+    prop,
+    ...(flame === undefined ? {} : { flame }),
+    input: {
+      id: binding.id,
+      duration: scene.duration,
+      light,
+      emitter,
+      sampleTimes: binding.sampleTimes,
+      on: binding.on,
+    },
+  };
 }

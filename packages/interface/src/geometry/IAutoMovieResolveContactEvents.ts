@@ -1,10 +1,8 @@
 import type { IAutoMovieMotionInterval } from "../motion/IAutoMovieMotionInterval";
 import type { IAutoMovieResolveContactEventsAffinePath } from "./IAutoMovieResolveContactEventsAffinePath";
 import type { IAutoMovieResolveContactEventsClearance } from "./IAutoMovieResolveContactEventsClearance";
-import type { IAutoMovieResolveContactEventsContinuousClear } from "./IAutoMovieResolveContactEventsContinuousClear";
-import type { IAutoMovieResolveContactEventsContinuousHits } from "./IAutoMovieResolveContactEventsContinuousHits";
-import type { IAutoMovieResolveContactEventsContinuousInvalidTime } from "./IAutoMovieResolveContactEventsContinuousInvalidTime";
-import type { IAutoMovieResolveContactEventsContinuousUnresolved } from "./IAutoMovieResolveContactEventsContinuousUnresolved";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMovieResolveContactEventsNoEntry } from "./IAutoMovieResolveContactEventsNoEntry";
 import type { IAutoMovieResolveContactEventsPolynomialPath } from "./IAutoMovieResolveContactEventsPolynomialPath";
 import type { IAutoMovieResolveContactEventsRigidPath } from "./IAutoMovieResolveContactEventsRigidPath";
@@ -95,11 +93,42 @@ export namespace IAutoMovieResolveContactEvents {
     readonly reason: "coverage" | "pair" | "resolution" | "budget" | "ordering";
   }
 
+  /** Strict clearance at every owned second. */
+  export interface IContinuousClear {
+    /** Discriminates clearance. */
+    readonly type: "clear";
+  }
+
+  /** The proved earliest contact and its tied pair samples. */
+  export interface IContinuousHits {
+    /** Discriminates proved contacts. */
+    readonly type: "hits";
+    /** Common covered sample second. */
+    readonly time: number;
+    /** Earliest contact of each tied pair. */
+    readonly hits: readonly IContinuousHit[];
+  }
+
+  /** Incomplete proof for pairs that can contribute to the earliest contact. */
+  export interface IContinuousUnresolved {
+    /** Discriminates an incomplete proof. */
+    readonly type: "unresolved";
+    /** The unproved pairs, ordered by window start then pair index. */
+    readonly issues: readonly IContinuousIssue[];
+  }
+
+  /** The requested query had invalid seconds or bracket width. */
+  export interface IContinuousInvalidTime {
+    /** Discriminates an invalid time. */
+    readonly type: "times";
+  }
+
   /** The outcome of a continuous contact proof. */
-  export type IContinuousResult =
-    | IAutoMovieResolveContactEventsContinuousClear
-    | IAutoMovieResolveContactEventsContinuousHits
-    | IAutoMovieResolveContactEventsContinuousUnresolved;
+  export type IContinuousResult = IAutoMovieResult<
+    IContinuousClear | IContinuousHits,
+    IAutoMovieConstraintError,
+    IContinuousUnresolved | IContinuousInvalidTime
+  >;
 
   /** Planning queries over an already bound geometry and path pair. */
   export interface IContinuousRead {
@@ -116,12 +145,12 @@ export namespace IAutoMovieResolveContactEvents {
     first(
       interval: IAutoMovieMotionInterval,
       maximumBracket?: number,
-    ): IContinuousResult | IAutoMovieResolveContactEventsContinuousInvalidTime;
+    ): IContinuousResult;
 
     /** Check a reserved closing state at one covered second. */
     terminal(
       time: number,
-    ): IContinuousResult | IAutoMovieResolveContactEventsContinuousInvalidTime;
+    ): IContinuousResult;
   }
 
   /** The stops so far: each stopped weapon's contact, in the order they fell. */
@@ -219,7 +248,11 @@ export namespace IAutoMovieResolveContactEvents {
     /** The span's end, where the last step is clipped. */
     end: number;
 
-    /** The step, seconds; positive. */
+    /**
+     * The step, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     step: number;
   }
 
@@ -506,7 +539,11 @@ export namespace IAutoMovieResolveContactEvents {
     /** Span end, seconds. */
     end: number;
 
-    /** Scan step, seconds; positive. */
+    /**
+     * Scan step, seconds; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     step: number;
   }
 

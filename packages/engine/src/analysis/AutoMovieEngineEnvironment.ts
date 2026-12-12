@@ -11,7 +11,7 @@ import {
   type IAutoMovieSunDirection,
   type IAutoMovieSunPosition,
   type IAutoMovieValidateEnvironmentContext,
-  type IAutoMovieValidation,
+  type IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { environmentContextSolids as environmentContextSolidsInternal } from "../internal/environment-context/environmentContextSolids";
@@ -41,7 +41,7 @@ export namespace AutoMovieEngineEnvironment {
    */
   export function validateContext(
     props: IAutoMovieValidateEnvironmentContext.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateEnvironmentContextInternal(props);
   }
 

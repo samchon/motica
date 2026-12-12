@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMoviePose } from "../pose/IAutoMoviePose";
 import type { IAutoMovieSwivelNear } from "../pose/IAutoMovieSwivelNear";
 import type { IAutoMovieSwivelSeed } from "../pose/IAutoMovieSwivelSeed";
@@ -16,6 +18,9 @@ export namespace IAutoMovieMotionHumanResolveHumanPosture {
    * limb's fit has none.
    */
   export interface ISeeded {
+    /** Findings from fitting the limbs, including refusals with a usable pose. */
+    admission?: IAutoMovieResult<null, IAutoMovieMotionError>;
+
     /** The canonical pose. */
     pose: IAutoMoviePose;
 

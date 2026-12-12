@@ -4,7 +4,7 @@
 
 ## Shared configs
 
-`createLintConfig` supplies the workspace correctness, formatting and boundary rules. Keep `format.severity` set to `"off"` so `pnpm format` rewrites files without failing lint checks, and pass `{ documented: true }` only for packages that lint JSDoc on their own `src/`.
+`createLintConfig` supplies the workspace correctness, formatting and boundary rules. Keep `format.severity` set to `"off"` so `pnpm format` rewrites files without failing lint checks. Pass `{ sourceOnly: true }` to limit lint to the calling project's `src/` tree.
 
 `createEvidenceConfig` selects `src/*.ts` and `src/*/*.ts` (excluding `*.test.ts` and `src/internal/test/**`) against `../../.agents/skills/contracts/development/`. Keep callers two levels below the repository root with public declarations at those depths and private code deeper under `src/internal/`.
 

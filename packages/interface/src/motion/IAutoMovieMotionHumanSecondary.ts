@@ -28,12 +28,16 @@ export namespace IAutoMovieMotionHumanSecondary {
     /**
      * The natural frequency, hertz, positive: higher follows the driver more
      * tightly. The defaults key `secondary.frequency` when absent.
+     *
+     * @exclusiveMinimum 0
      */
     frequency?: number;
 
     /**
      * The damping ratio, 0 or more: 1 settles without overshoot, below 1
      * overshoots and rings. The defaults key `secondary.damping` when absent.
+     *
+     * @minimum 0
      */
     damping?: number;
 

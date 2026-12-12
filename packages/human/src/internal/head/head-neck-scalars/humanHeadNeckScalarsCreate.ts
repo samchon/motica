@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { humanHeadNeckScalarsAxis } from "./humanHeadNeckScalarsAxis";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /** Author common controls before the radius-dependent side-site/height trial; no external anterior-support estimate constrains front X. */
 export function humanHeadNeckScalarsCreate(
@@ -132,6 +133,6 @@ function prepare(
   const preparedResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(outline);
   if (!preparedResult.success)
-    throw new Error("Neck original source: " + preparedResult.detail);
+    throw new Error("Neck original source: " + humanResultReason(preparedResult));
   return preparedResult.value;
 }

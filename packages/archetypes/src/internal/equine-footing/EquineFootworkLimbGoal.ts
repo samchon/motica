@@ -1,4 +1,4 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { IQuadrupedRidePoseGoal } from "../quadruped-placement/IQuadrupedRidePoseGoal";
 
@@ -10,4 +10,4 @@ export type EquineFootworkLimbGoal = (
   t: number,
   goal: IQuadrupedRidePoseGoal,
   placement: IAutoMovieTransform,
-) => IQuadrupedRidePoseGoal;
+) => IAutoMovieResult<IQuadrupedRidePoseGoal, IAutoMovieArchetypeError>;

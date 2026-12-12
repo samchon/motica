@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { buildStageBowConstruction } from "./buildStageBowConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const POUND_FORCE: number = 0.45359237 * 9.80665;
 
 function bow(kind: "longbow" | "recurve" | "horseBow", params: Parameters<typeof buildStageBowConstruction>[1], seed: number) {
   let drawn: Readonly<Record<string, number | undefined>> = {};
-  buildStageBowConstruction(kind, params, seed, (builder, d) => {
+  requireArchetypeFixture(buildStageBowConstruction(kind, params, seed, (builder, d) => {
     drawn = d;
     builder.ball("stave", 0.01, { x: 0, y: 0.01, z: 0 });
     return builder.build(1);
-  });
+  }));
   return drawn;
 }
 

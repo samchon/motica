@@ -23,7 +23,7 @@ import type { IHumanArmPlannedReadEntry } from "./IHumanArmPlannedReadEntry";
 import type { IHumanArmPlannedReads } from "./IHumanArmPlannedReads";
 import type { IHumanArmPlannedReadsArm } from "./IHumanArmPlannedReadsArm";
 import type { IHumanArmPlannedReadsScope } from "./IHumanArmPlannedReadsScope";
-import { prepareFitHumanLimb } from "./prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "./prepareProjectHumanLimb";
 
 /**
  * The readings of an arms' plan (`AutoMovieMotionHumanArmPlanned.planned`),
@@ -168,7 +168,7 @@ export function motionHumanArmPlannedReads(
       );
     const both: readonly AutoMovieHumanSide[] = ["left", "right"];
     const other: readonly AutoMovieHumanSide[] = [left ? "right" : "left"];
-    const fitLimb: ReturnType<typeof prepareFitHumanLimb> =
+    const fitLimb: ReturnType<typeof prepareProjectHumanLimb> =
       fits[a]!;
     function fit(t: number): IAutoMoviePose {
       const p: IAutoMovieMotionHumanPosture = at(t).posture;
@@ -358,7 +358,7 @@ export function motionHumanArmPlannedReads(
  */
 interface IPreparedArmReads {
   resolve: ReturnType<typeof prepareResolveHumanPosture>;
-  fits: readonly ReturnType<typeof prepareFitHumanLimb>[];
+  fits: readonly ReturnType<typeof prepareProjectHumanLimb>[];
 }
 
 /**

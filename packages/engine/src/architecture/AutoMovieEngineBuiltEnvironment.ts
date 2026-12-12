@@ -12,13 +12,8 @@ import type {
   IAutoMovieBuiltEnvironmentPlacementOverlapSweep,
   IAutoMovieBuiltEnvironmentSupportStatus,
   IAutoMovieBuiltEnvironmentSupportSweep,
-  IAutoMovieBuiltPlacementBounds,
-  IAutoMovieBuiltPlacementOverlapReport,
-  IAutoMovieBuiltPlacementOverlapResult,
   IAutoMovieBuiltPopulation,
   IAutoMovieBuiltSpace,
-  IAutoMovieBuiltSupportResult,
-  IAutoMovieBuiltSupportSweepReport,
   IAutoMovieConnectorCarriagePlacement,
   IAutoMovieConnectorGeometry,
   IAutoMovieConnectorSectionAt,
@@ -457,11 +452,12 @@ export namespace AutoMovieEngineBuiltEnvironment {
    *
    * Use static CPU part geometry and keep population envelopes compact. A
    * missing or transform-only body returns `null` ; unavailable element
-   * geometry uses its world origin. An along-route layout throws.
+   * geometry uses its world origin. An inadmissible population layout
+   * produces its original findings and a null bound.
    */
   export function environmentPlacementBounds(
     props: IAutoMovieBuiltEnvironmentPlacementBounds.IProps,
-  ): IAutoMovieBuiltPlacementBounds | null {
+  ): ReturnType<typeof environmentPlacementBoundsImplementation> {
     return environmentPlacementBoundsImplementation(props);
   }
 
@@ -475,7 +471,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
    */
   export function environmentPlacementOverlap(
     props: IAutoMovieBuiltEnvironmentPlacementOverlap.IProps,
-  ): IAutoMovieBuiltPlacementOverlapResult {
+  ): ReturnType<typeof environmentPlacementOverlapImplementation> {
     return environmentPlacementOverlapImplementation(props);
   }
 
@@ -484,11 +480,12 @@ export namespace AutoMovieEngineBuiltEnvironment {
    *
    * Population envelopes can include empty space. Report cubic metres and the
    * share of the smaller body's summed part volume, capped at one. Sort by
-   * descending share and volume. Along-route populations throw.
+   * descending share and volume. A population that cannot be placed remains
+   * unresolved beside the measured bodies and its original findings.
    */
   export function environmentPlacementOverlapSweep(
     props: IAutoMovieBuiltEnvironmentPlacementOverlapSweep.IProps,
-  ): IAutoMovieBuiltPlacementOverlapReport {
+  ): ReturnType<typeof environmentPlacementOverlapSweepImplementation> {
     return environmentPlacementOverlapSweepImplementation(props);
   }
 
@@ -528,7 +525,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
   export function environmentSpaceContentBounds(
     environment: IAutoMovieBuiltEnvironment,
     spaceId: string,
-  ): IAutoMovieSubjectBox | null {
+  ): ReturnType<typeof environmentSpaceContentBoundsImplementation> {
     return environmentSpaceContentBoundsImplementation(environment, spaceId);
   }
 
@@ -536,7 +533,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
   export function environmentSpacesContentBounds(
     environment: IAutoMovieBuiltEnvironment,
     spaceIds: readonly string[],
-  ): ReadonlyMap<string, IAutoMovieSubjectBox | null> {
+  ): ReturnType<typeof environmentSpacesContentBoundsImplementation> {
     return environmentSpacesContentBoundsImplementation(environment, spaceIds);
   }
 
@@ -620,7 +617,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
    */
   export function environmentSupportStatus(
     props: IAutoMovieBuiltEnvironmentSupportStatus.IProps,
-  ): IAutoMovieBuiltSupportResult {
+  ): ReturnType<typeof environmentSupportStatusImplementation> {
     return environmentSupportStatusImplementation(props);
   }
 
@@ -639,7 +636,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
    */
   export function environmentSupportSweep(
     props: IAutoMovieBuiltEnvironmentSupportSweep.IProps,
-  ): IAutoMovieBuiltSupportSweepReport {
+  ): ReturnType<typeof environmentSupportSweepImplementation> {
     return environmentSupportSweepImplementation(props);
   }
 
@@ -693,7 +690,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
    * Enclose a compact instance set's prototype in world metres.
    *
    * Placement bounds may include gaps and ignore visibility variation.
-   * Along-route layouts throw because building scope cannot resolve production
+   * Along-route layouts produce a finding because building scope cannot resolve production
    * routes. The first admission failure throws `RangeError` .
    *
    * @param set The population's instance-set design.
@@ -703,7 +700,7 @@ export namespace AutoMovieEngineBuiltEnvironment {
   export function instanceSetPlacementBounds(
     set: IAutoMovieInstanceSetDesign,
     prototypeBounds: IAutoMovieBuiltPopulation["prototypeBounds"],
-  ): IAutoMovieSubjectBox {
+  ): ReturnType<typeof instanceSetPlacementBoundsImplementation> {
     return instanceSetPlacementBoundsImplementation(set, prototypeBounds);
   }
 

@@ -40,8 +40,8 @@ export function trackChecks(
     });
   }
   const base: IEnvelope = envelope(track, after);
-  const live: IAutoMovieClassifyPlaybackBoundary.IResult = classify(after);
-  const current: IObservation | null | undefined = !live.success
+  const live = classify(after).value;
+  const current: IObservation | null | undefined = live === null
     ? undefined
     : track.observe(live.after.shot, live.after.seconds);
   if (current === null) return [];
@@ -61,19 +61,19 @@ export function trackChecks(
   );
   if (before < 0 || incoming === undefined) return checks;
 
-  const edge: IAutoMovieClassifyPlaybackBoundary.IResult = classify(before);
+  const edge = classify(before).value;
   const step: ITrackChecksStep = {
     kind: "step",
     path: track.path,
   };
-  if (!edge.success || edge.boundary !== "continuous")
+  if (edge?.boundary !== "continuous")
     return [
       ...checks,
       {
         ...base,
         input: {
           ...step,
-          boundary: edge.success ? edge.boundary : "unavailable",
+          boundary: edge?.boundary ?? "unavailable",
         },
       },
     ];

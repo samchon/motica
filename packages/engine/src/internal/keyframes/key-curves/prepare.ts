@@ -1,9 +1,9 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
 
 import type {
   AutoMovieEngineMotionKeyCurve,
 } from "../../../motion/AutoMovieEngineMotionKeyCurve";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { prepareMotionKeyClock } from "../prepareMotionKeyClock";
 import { prepareMotionKeyScalar } from "../prepareMotionKeySegments";
 import { paths } from "./paths";
@@ -14,8 +14,8 @@ export function prepare(
   keys: readonly AutoMovieEngineMotionKeyCurve.IKey[],
   options?: AutoMovieEngineMotionKeyCurve.IOptions,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionKeyCurve.IPrepared>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionKeyCurve.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionKeyCurve.IPrepared, never>
+  | IKernelRefusal<AutoMovieEngineMotionKeyCurve.RefusalKind> {
   const clock = prepareMotionKeyClock(
     keys.map((key: AutoMovieEngineMotionKeyCurve.IKey): number => key.time),
     timePath,

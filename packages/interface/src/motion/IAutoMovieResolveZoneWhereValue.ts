@@ -8,6 +8,9 @@ export interface IAutoMovieResolveZoneWhereValue {
   /**
    * Radial fraction in [0, 1], checked by the zone resolution; zero selects the
    * centre and one the boundary. Height remains zone.center.y.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   share: number;
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nclose, vclose } from "@automovie/config";
-import { type IAutoMovieAffordance, IAutoMovieBalanceSupportWindow, type IAutoMovieBodyCollisionResult, type IAutoMovieCollisionActor, IAutoMovieConstraintViolation, type IAutoMovieFootContactWindow, IAutoMovieKeyframe, IAutoMovieMotion, IAutoMoviePose, IAutoMovieSkeleton, IAutoMovieSpace, type IAutoMovieSupportResult, IAutoMovieTransform, IAutoMovieValidation, IAutoMovieVector3 } from "@automovie/interface";
+import { type IAutoMovieAffordance, IAutoMovieBalanceSupportWindow, type IAutoMovieBodyCollisionResult, type IAutoMovieCollisionActor, IAutoMovieConstraintViolation, type IAutoMovieFootContactWindow, IAutoMovieKeyframe, IAutoMovieMotion, IAutoMoviePose, IAutoMovieSkeleton, IAutoMovieSpace, type IAutoMovieSupportResult, IAutoMovieTransform, IAutoMovieConstraintValidation, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
@@ -409,7 +409,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
    */
   test("validateBalanceSupport pins the balance heuristic: callers declare a support window, the validator projects the center of mass and support contacts to XZ, then warns when COM falls outside the support hull margin", (): void => {
     const outsideLine: IAutoMovieSkeleton = skeleton(0.5, 0);
-    const rejected: IAutoMovieValidation =
+    const rejected: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(outsideLine),
         skeleton: outsideLine,
@@ -447,7 +447,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
       ]), { firstKindPhysics: true, ncloseFirstOvershoot: true }, "balance support overshoot");
 
     // physicsIntent (wire-fu / a deliberately off-balance pose) suppresses it.
-    const acknowledged: IAutoMovieValidation =
+    const acknowledged: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(outsideLine),
         skeleton: outsideLine,
@@ -530,7 +530,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
         },
       ],
     };
-    const leanDefault: IAutoMovieValidation =
+    const leanDefault: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(leaningTrunk),
         skeleton: leaningTrunk,
@@ -550,7 +550,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
         "physics",
         "$input.supports[0].samples[0].centerOfMass.supportDistance",
       ), "mass-weighted COM warns on a forward-leaning trunk");
-    const leanHips: IAutoMovieValidation =
+    const leanHips: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(leaningTrunk),
         skeleton: leaningTrunk,
@@ -615,7 +615,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
       }).success, true, "fractional sample window succeeds");
 
     const outsidePolygon: IAutoMovieSkeleton = skeleton(0.5, 0.2);
-    const polygonRejected: IAutoMovieValidation =
+    const polygonRejected: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(outsidePolygon),
         skeleton: outsidePolygon,
@@ -639,7 +639,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
       ), "polygon support warns but succeeds");
 
     {
-        const invalid: IAutoMovieValidation =
+        const invalid: IAutoMovieConstraintValidation =
           AutoMovieEngineSupportValidation.validateBalanceSupport({
             motion: motion(defaultCenter),
             skeleton: defaultCenter,
@@ -677,7 +677,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
         assert.ok(hasViolation(invalid, "range", "$balancePlan.supports[0].margin"), "invalid negative margin");
         assert.ok(hasViolation(invalid, "range", "$balancePlan.sampleRate"), "invalid sample rate");
         assert.deepEqual(violationCount(invalid), 7, "invalid balance count");
-        const invalidCenterOnly: IAutoMovieValidation =
+        const invalidCenterOnly: IAutoMovieConstraintValidation =
           AutoMovieEngineSupportValidation.validateBalanceSupport({
             motion: motion(defaultCenter),
             skeleton: defaultCenter,
@@ -699,7 +699,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
             "$centerOnly.supports[0].centerBone",
           ), "invalid center-only bone");
         assert.deepEqual(violationCount(invalidCenterOnly), 1, "invalid center-only count");
-        const invalidEmptySupportOnly: IAutoMovieValidation =
+        const invalidEmptySupportOnly: IAutoMovieConstraintValidation =
           AutoMovieEngineSupportValidation.validateBalanceSupport({
             motion: motion(defaultCenter),
             skeleton: defaultCenter,
@@ -721,7 +721,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
             "$emptySupportOnly.supports[0].supportBones",
           ), "invalid empty-support-only window");
         assert.deepEqual(violationCount(invalidEmptySupportOnly), 1, "invalid empty-support-only count");
-        const invalidSupportOnly: IAutoMovieValidation =
+        const invalidSupportOnly: IAutoMovieConstraintValidation =
           AutoMovieEngineSupportValidation.validateBalanceSupport({
             motion: motion(defaultCenter),
             skeleton: defaultCenter,
@@ -743,7 +743,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
             "$supportOnly.supports[0].supportBones",
           ), "invalid support-only missing bone");
         assert.deepEqual(violationCount(invalidSupportOnly), 1, "invalid support-only count");
-        const invalidMarginOnly: IAutoMovieValidation =
+        const invalidMarginOnly: IAutoMovieConstraintValidation =
           AutoMovieEngineSupportValidation.validateBalanceSupport({
             motion: motion(defaultCenter),
             skeleton: defaultCenter,
@@ -762,7 +762,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
         assert.ok(hasViolation(invalidMarginOnly, "range", "$marginOnly.supports[0].margin"), "invalid margin-only support");
         assert.deepEqual(violationCount(invalidMarginOnly), 1, "invalid margin-only count");
         for (const rate of [0, Infinity, -Infinity]) {
-          const invalidRate: IAutoMovieValidation =
+          const invalidRate: IAutoMovieConstraintValidation =
             AutoMovieEngineSupportValidation.validateBalanceSupport({
               motion: motion(defaultCenter),
               skeleton: defaultCenter,
@@ -779,7 +779,7 @@ describe("AutoMovieEngineSupportValidation.validateBalanceSupport", (): void => 
       [1, 0],
       [1, 1],
     ];
-    const invalidWindows: IAutoMovieValidation =
+    const invalidWindows: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: motion(defaultCenter),
         skeleton: defaultCenter,
@@ -883,7 +883,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
    */
   test("A physics validator's bone membership is checked against the DECLARED set (skeleton.bones), but resolvePose returns only the FK-REACHABLE set: the bones its root-anchored walk visits", (): void => {
     // footskate: a contact on the detached bone reports, does not crash.
-    const foot: IAutoMovieValidation =
+    const foot: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateFootSkate({
         motion: MOTION,
         skeleton: DETACHED_SKELETON,
@@ -899,14 +899,14 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "footViolationsV",
           (): boolean =>
             foot.success === false &&
-            foot.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            foot.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("not reachable"),
             ),
         ],
       ]), { hasViolationFootType: true, footSuccess: true, footViolationsV: true }, "footskate: detached contact bone is a reachability violation, not a crash");
 
     // balance: a detached centerBone reports, does not crash.
-    const center: IAutoMovieValidation =
+    const center: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: MOTION,
         skeleton: DETACHED_SKELETON,
@@ -924,7 +924,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "centerViolationsV",
           (): boolean =>
             center.success === false &&
-            center.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            center.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("not reachable"),
             ),
         ],
@@ -935,7 +935,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
       }, "balance: detached centerBone is a reachability violation, not a crash");
 
     // balance: a detached support bone reports, does not crash.
-    const support: IAutoMovieValidation =
+    const support: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: MOTION,
         skeleton: DETACHED_SKELETON,
@@ -954,7 +954,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "supportViolationsV",
           (): boolean =>
             support.success === false &&
-            support.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            support.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("not reachable"),
             ),
         ],
@@ -966,7 +966,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
 
     // self-intersection: a capsule endpoint on the detached bone reports at the
     // endpoint's own path, does not crash (#1056).
-    const capsule: IAutoMovieValidation =
+    const capsule: IAutoMovieConstraintValidation =
       AutoMovieEngineShapeValidation.validateSelfIntersection({
         motion: MOTION,
         skeleton: DETACHED_SKELETON,
@@ -991,7 +991,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "capsuleViolationsV",
           (): boolean =>
             capsule.success === false &&
-            capsule.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            capsule.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("not reachable"),
             ),
         ],
@@ -1045,7 +1045,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
 
     // A bone entirely absent from the skeleton still reports "must exist", NOT
     // the reachability message: the two failures stay distinct.
-    const absent: IAutoMovieValidation =
+    const absent: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateFootSkate({
         motion: MOTION,
         skeleton: DETACHED_SKELETON,
@@ -1057,7 +1057,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "absentViolationsV",
           (): boolean =>
             absent.success === false &&
-            absent.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            absent.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("must exist"),
             ),
         ],
@@ -1065,7 +1065,7 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
           "absentViolationsV2",
           (): boolean =>
             absent.success === false &&
-            !absent.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+            !absent.errors.some((v: IAutoMovieConstraintViolation): boolean =>
               v.expected.includes("not reachable"),
             ),
         ],
@@ -1085,14 +1085,14 @@ describe("AutoMovieEngineSupportValidation detached bones", (): void => {
         },
       ],
     };
-    const wellFormed: IAutoMovieValidation =
+    const wellFormed: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateFootSkate({
         motion: { ...MOTION, skeleton: reachableSkeleton.id },
         skeleton: reachableSkeleton,
         contacts: [{ bone: "leftFoot", start: 0, end: 1 }],
       });
     assert.deepEqual(wellFormed.success, true, "footskate: a reachable rig reports no bone-structure violation");
-    const wellFormedBalance: IAutoMovieValidation =
+    const wellFormedBalance: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateBalanceSupport({
         motion: { ...MOTION, skeleton: reachableSkeleton.id },
         skeleton: reachableSkeleton,
@@ -1172,7 +1172,7 @@ describe("AutoMovieEngineSupportValidation.validateFootSkate", (): void => {
       [key(0, 0), key(0.5, 0.1), key(1, 0.2)],
       1,
     );
-    function skate(limit: number, physicsIntent?: string): IAutoMovieValidation {
+    function skate(limit: number, physicsIntent?: string): IAutoMovieConstraintValidation {
       return AutoMovieEngineSupportValidation.validateFootSkate({
         motion,
         skeleton,
@@ -1185,7 +1185,7 @@ describe("AutoMovieEngineSupportValidation.validateFootSkate", (): void => {
     }
 
     // 1.
-    const slid: IAutoMovieValidation = skate(0.05);
+    const slid: IAutoMovieConstraintValidation = skate(0.05);
     assert.ok(validationHasWarning(
         "slide",
         slid,
@@ -1222,7 +1222,7 @@ describe("AutoMovieEngineSupportValidation.validateFootSkate", (): void => {
         "$contactPlan.contacts[0].bone",
       ), "undeclared bone");
     for (const rate of [Infinity, -Infinity]) {
-      const invalid: IAutoMovieValidation =
+      const invalid: IAutoMovieConstraintValidation =
         AutoMovieEngineSupportValidation.validateFootSkate({
           motion,
           skeleton,
@@ -1236,7 +1236,7 @@ describe("AutoMovieEngineSupportValidation.validateFootSkate", (): void => {
       [1, 0],
       [1, 1],
     ];
-    const invalidWindows: IAutoMovieValidation =
+    const invalidWindows: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateFootSkate({
         motion,
         skeleton,
@@ -1328,7 +1328,7 @@ describe("AutoMovieEngineSupportValidation.validateGroundContact", (): void => {
     );
 
     // 1.
-    const dipped: IAutoMovieValidation =
+    const dipped: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateGroundContact({
         motion: dipping,
         skeleton,
@@ -1369,7 +1369,7 @@ describe("AutoMovieEngineSupportValidation.validateGroundContact", (): void => {
       }).success, true, "graze");
 
     // 3.
-    const raised: IAutoMovieValidation =
+    const raised: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateGroundContact({
         motion: makeMotion([key(0, 0), key(1, 0)], 1),
         skeleton,
@@ -1386,7 +1386,7 @@ describe("AutoMovieEngineSupportValidation.validateGroundContact", (): void => {
       ) && validationHasWarningCount("raised", raised, 2), "raised ground");
 
     // 4.
-    const zero: IAutoMovieValidation =
+    const zero: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateGroundContact({
         motion: dipping,
         skeleton,
@@ -1394,7 +1394,7 @@ describe("AutoMovieEngineSupportValidation.validateGroundContact", (): void => {
       });
     assert.ok(zero.success === false && hasViolation(zero, "range", ".sampleRate"), "rate 0");
 
-    const unbounded: IAutoMovieValidation =
+    const unbounded: IAutoMovieConstraintValidation =
       AutoMovieEngineSupportValidation.validateGroundContact({
         motion: dipping,
         skeleton,

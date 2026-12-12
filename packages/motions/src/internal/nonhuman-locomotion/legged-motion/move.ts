@@ -3,8 +3,10 @@ import type {
   IAutoMovieEntity,
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionLegged,
-  IAutoMovieMotionLeggedFailure,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
+import type { ILeggedPlanAdmitted } from "../ILeggedPlanAdmitted";
+import type { ILeggedMovePreparation } from "../ILeggedMovePreparation";
 
 import { planLeggedPose } from "../leggedPose-operations/planLeggedPose";
 import { type ILeggedTableReading } from "../leggedTable-operations/ILeggedTableReading";
@@ -40,7 +42,7 @@ import { planFootfalls } from "./planFootfalls";
  * the rig's joint limits (`AutoMovieEngineMotionChain.prepareReach`; Aristidou and
  * Lasenby, "FABRIK: A fast, iterative solver for the Inverse Kinematics
  * problem", Graphical Models 73:243-260, 2011). On a chain of three or more
- * freely turning links, the two-link closed form then closes FABRIK's
+ * unlocked spherical links, the two-link closed form then closes FABRIK's
  * remaining miss exactly, and the plan runs FABRIK only at the leg's key
  * times: each touchdown, lift-off and swing apex. Between them each link's
  * articulation follows a prepared cubic Hermite polynomial, and the two links
@@ -54,22 +56,29 @@ import { planFootfalls } from "./planFootfalls";
  * Where a plant has no terrain normal, it carries its rest attitude at the
  * stance's heading. A fitted track refuses if its foot cannot follow the
  * path within the film's rigid-contact tolerance. The pose is a pure function
- * of film seconds and holds its endpoints outside its plan. A tail named by
- * `props.tail` trails its parent through the engine's damped secondary motion.
- * It moves independently of planted limbs.
+ * of film seconds and holds its endpoints outside its plan. A tail rooted at
+ * `props.tail` trails its parent through the engine's damped secondary
+ * motion, each of its links turning on its own joint so the chain curls. It
+ * moves independently of planted limbs.
  *
  * An effector with `swingFold` folds its next-to-last joint to the gait's
  * `fold` at the swing's apex, reached and left on a minimum-jerk share of the
  * swing, so it adds nothing at lift-off or touchdown; the closed form still
  * lands the sole on its path.
  *
- * To draw the result, pose a model with `AutoMovieEngineEntity.draw`; to let
- * a person ride or lead the animal, give `plan` to the performance as an
- * entity and read its sites, its `stride` cycle and its footfall instants
- * through `AutoMovieEngineEntity.reader`.
+ * To draw the result, prepare the model's reader once with
+ * `AutoMovieEngineEntity.prepareDraw(model, prepared)` and call it with each
+ * pose; an archetype whose parts ride more than one link (a harnessed or
+ * packed horse's backstrap and croup piece) lays them again through its
+ * `reposed(parts)`. To let a person ride or lead the animal, give `plan` to
+ * the performance as an entity and read its sites, its `stride` cycle and its
+ * footfall instants through `AutoMovieEngineEntity.prepareReader`.
  *
  * @example
- *   const horse = AutoMovieArchetypeHorse.create({}, 1);
+ *   const construction = AutoMovieArchetypeHorse.create({}, 1);
+ *   if (!construction.success)
+ *     throw new Error(construction.errors.map((error) => error.reason).join("\n"));
+ *   const horse = construction.value;
  *   const trajectory = AutoMovieEngineMotionTrajectoryPlanner.plan({
  *     start: { x: 0, z: 0, heading: 0 },
  *     legs: [{ kind: "straight", length: 30 }],
@@ -77,7 +86,8 @@ import { planFootfalls } from "./planFootfalls";
  *     acceleration: 1,
  *     deceleration: 1,
  *   });
- *   if (!trajectory.success) throw new Error(trajectory.reason);
+ *   if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
+ *   if (trajectory.value === null) throw new Error("No trajectory was prepared");
  *   const moved = AutoMovieMotionLegged.move({
  *     table: AutoMovieArchetypeQuadruped.species(horse).table,
  *     body: {
@@ -86,12 +96,12 @@ import { planFootfalls } from "./planFootfalls";
  *       mass: 500,
  *     },
  *     seed: "rowan",
- *     trajectory: trajectory.plan,
+ *     trajectory: trajectory.value,
  *     entity: AutoMovieArchetypeQuadrupedEntity.of(horse),
  *     neck: "neck",
  *     tail: "tail",
  *   });
- *   if (moved.success) moved.plan.pose(4); // the horse 4 s into the trajectory
+ *   if (moved.success) moved.value.plan.pose(4); // the horse 4 s into the trajectory
  *
  * @param props The footfall plan's props, the entity, its neck and tail
  *   links, the ground and any turn lean.
@@ -100,11 +110,13 @@ import { planFootfalls } from "./planFootfalls";
  *   effector carries or a foot path the fitted articulation cannot hold
  *   (`entity.effectors`), a chain link off a spherical joint
  *   or a chain with no parent (`entity.rig`), or a swing fold whose link is
- *   not the next-to-last, with a flexion axis, of a chain of four or five
- *   unlocked, freely turning spherical joints (`entity.effectors.swingFold`).
+ *   not the next-to-last, with a flexion axis whose declared range holds
+ *   the rest, of a chain of four or five unlocked spherical joints
+ *   (`entity.effectors.swingFold`).
  *   Use a spherical neck joint outside the limb chains (`neck`), a separate
- *   free spherical tail branch with a body centre away from its joint
- *   (`tail`) and upward directions for every supplied terrain normal
+ *   unforked chain of unlocked spherical tail links, each joint away from the
+ *   next and the last with a body centre away from its joint (`tail`), and
+ *   upward directions for every supplied terrain normal
  *   (`ground.normal`).
  */
 export function move<
@@ -113,12 +125,12 @@ export function move<
   Link extends string,
 >(
   props: IAutoMovieMotionLegged.IMove<Gait, Effector, Link, string>,
-): IAutoMovieMotionLegged.IMoveResult<Gait, Effector, Link> {
+): ILeggedMovePreparation<Gait, Effector, Link> {
   const reading: ILeggedTableReading<Gait, Effector> =
     prepareLeggedTableReading(props);
   const planned:
-    | IAutoMovieMotionLegged.ISuccess<Gait, Effector>
-    | IAutoMovieMotionLeggedFailure = planFootfalls(props, reading);
+    | ILeggedPlanAdmitted<Gait, Effector>
+    | ILeggedRefusal = planFootfalls(props, reading);
   if (!planned.success) return planned;
   let prepared: IAutoMovieEntity.IPrepared<Link, string>;
   try {
@@ -135,7 +147,7 @@ export function move<
   }
   const posed:
     | IAutoMovieMotionEntityPlan<Link>
-    | IAutoMovieMotionLeggedFailure = planLeggedPose({
+    | ILeggedRefusal = planLeggedPose({
       reading,
       footfalls: planned.value,
       trajectory: props.trajectory,

@@ -24,9 +24,12 @@ const YOKE: Parameters<typeof yokeQuadrupedEquipmentBearing>[2] = {
 
 function recording(): { plan: IQuadrupedEquipmentPlan; rods: Rod[] } {
   const rods: Rod[] = [];
-  const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
-  plan.rod = (...rod: Rod): void => {
-    rods.push(rod);
+  const plan: IQuadrupedEquipmentPlan = {
+    ...prepareQuadrupedEquipmentPlan("ox"),
+    rod: (...rod: Rod): boolean => {
+      rods.push(rod);
+      return true;
+    },
   };
   return { plan, rods };
 }

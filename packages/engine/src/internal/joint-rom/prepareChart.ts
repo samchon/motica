@@ -22,6 +22,7 @@ import type { IReading } from "./IReading";
 import type { IRefused } from "./IRefused";
 import { MARGIN } from "./MARGIN";
 import { PIECE } from "./PIECE";
+import { prepareChartCeilings } from "./prepareChartCeilings";
 import { TURN } from "./TURN";
 
 /*
@@ -59,6 +60,10 @@ export function prepareChart(
         ];
       },
     );
+  // The ceilings that rise with flexion, which the axes' bounds read at their
+  // widest.
+  const ceilingsOf: ReturnType<typeof prepareChartCeilings> =
+    prepareChartCeilings(constraint, frame, alternate);
   return (
     reading: IReading,
     cone: ISwivelReadingCone | null,
@@ -71,25 +76,33 @@ export function prepareChart(
         if (arc === "all") return "all";
         if (arc !== null) arcs.push(arc);
       }
-    if (cone === null) return unionArcs(arcs);
+    if (cone === null && ceilingsOf === null) return unionArcs(arcs);
     const covered: (low: number, high: number) => boolean =
       prepareArcsCover(unionArcs(arcs));
     const exceeded: (low: number, high: number) => boolean =
-      prepareSwivelConeExceeded(cone, alternate, MARGIN);
+      cone === null
+        ? (): boolean => false
+        : prepareSwivelConeExceeded(cone, alternate, MARGIN);
     const within: (low: number, high: number) => boolean =
-      prepareSwivelConeWithin(cone, alternate, MARGIN);
+      cone === null
+        ? (): boolean => true
+        : prepareSwivelConeWithin(cone, alternate, MARGIN);
+    const ceilings: (low: number, high: number) => -1 | 0 | 1 =
+      ceilingsOf === null ? (): -1 => -1 : ceilingsOf(reading);
 
-    // The cone's refused pieces by interval bisection on the piece grid
-    // (branch and bound, Moore 1966, "Interval Analysis"): an interval the
-    // axes refuse already is left, one the cone certainly exceeds is refused
-    // whole, one it certainly stays within holds no refused piece, and any
-    // other is halved down to single pieces. Every bound over an interval
-    // holds over each of its pieces, so the refused pieces are exactly the
-    // grid's.
+    // The pieces the cone and the flexed ceilings refuse, by interval
+    // bisection on the piece grid (branch and bound, Moore 1966, "Interval
+    // Analysis"): an interval the axes refuse already is left, one the cone or
+    // a ceiling certainly exceeds is refused whole, one both certainly stay
+    // within holds no refused piece, and any other is halved down to single
+    // pieces. Every bound over an interval holds over each of its pieces, so
+    // the refused pieces are exactly the grid's.
     function refine(low: number, high: number): IAutoMovieSwivelArcs.IArc[] {
       if (covered(low, high)) return [];
-      if (exceeded(low, high)) return [{ from: low, to: high }];
-      if (high - low <= PIECE || within(low, high)) return [];
+      const ceiling: -1 | 0 | 1 = ceilings(low, high);
+      if (ceiling === 1 || exceeded(low, high)) return [{ from: low, to: high }];
+      if (high - low <= PIECE || (ceiling === -1 && within(low, high)))
+        return [];
       const middle: number =
         low + PIECE * Math.floor((high - low) / (2 * PIECE));
       return [...refine(low, middle), ...refine(middle, high)];

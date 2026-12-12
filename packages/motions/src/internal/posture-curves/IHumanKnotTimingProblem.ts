@@ -31,6 +31,8 @@ export interface IHumanKnotTimingProblem {
    * pass it by between gridpoints, positive: the grid is refined until the
    * method's own bound on that excess (`humanKnotTimingExcess`) is within it
    * on every interval above the resolution floor (`floorHumanKnotTiming`).
+   *
+   * @exclusiveMinimum 0
    */
   overshoot: number;
 }

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { INSTANTS } from "./INSTANTS";
 import { bound } from "./bound";
+import { isHumanMotionAbort } from "../human-refusal-diagnostics/humanMotionAbort";
 
 describe("bound", () => {
   test("bounds an unbounded balance by the fallback instant", () => {
@@ -18,7 +18,7 @@ describe("bound", () => {
   test("refuses another action's event, a repeat or an unknown event", () => {
     function refuses(reason: string): (error: unknown) => boolean {
       return (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
+        isHumanMotionAbort(error) &&
         error.kind === "parameter" &&
         error.axis === "balance.to" &&
         error.reason === reason &&

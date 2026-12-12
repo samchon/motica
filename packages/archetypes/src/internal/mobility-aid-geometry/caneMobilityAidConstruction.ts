@@ -15,13 +15,14 @@ import { tipMobilityAidConstruction } from "./tipMobilityAidConstruction";
 export function caneMobilityAidConstruction(
   params: Omit<AutoMovieArchetypeMobilityAid.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<MobilityAidConstructionCaneContact, AutoMovieArchetypeMobilityAid.Dimension> {
-  const { builder, d }: ReturnType<typeof drawMobilityAidConstruction<MobilityAidConstructionCaneContact>> =
-    drawMobilityAidConstruction<MobilityAidConstructionCaneContact>(
-      "cane",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<MobilityAidConstructionCaneContact, AutoMovieArchetypeMobilityAid.Dimension> {
+  const admitted = drawMobilityAidConstruction<MobilityAidConstructionCaneContact>(
+    "cane",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const r: number = d.diameter! / 2;
   builder.rod(
@@ -56,5 +57,5 @@ export function caneMobilityAidConstruction(
   });
 
   tipMobilityAidConstruction(builder);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

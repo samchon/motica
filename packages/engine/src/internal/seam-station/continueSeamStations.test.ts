@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { continueSeamStations } from "./continueSeamStations";
 
 describe("continueSeamStations", () => {
@@ -45,7 +47,7 @@ describe("continueSeamStations", () => {
   };
 
   it("gives every layer the natural spline's slopes and curvatures", () => {
-    const solved: IAutoMovieLoftChain = continueSeamStations(chain, []);
+    const solved: IAutoMovieLoftChain = requireGeometryValue(continueSeamStations(chain, []));
     solved.layers.forEach((l, k) => {
       assert.ok(near(l.slopes, slopes[k]!), `slopes ${k}`);
       assert.ok(near(l.curvatures!, curvatures[k]!), `curvatures ${k}`);
@@ -60,17 +62,17 @@ describe("continueSeamStations", () => {
       slopes: [9, 9],
       curvatures: [7, 7],
     };
-    const solved: IAutoMovieLoftChain = continueSeamStations(
+    const solved: IAutoMovieLoftChain = requireGeometryValue(continueSeamStations(
       { ...chain, layers: [chain.layers[0]!, own, chain.layers[2]!, chain.layers[3]!] },
       [1],
-    );
+    ));
     assert.equal(solved.layers[1], own);
     assert.ok(near(solved.layers[2]!.curvatures!, curvatures[2]!));
   });
 
   it("refuses a kept layer without curvatures", () => {
-    assert.throws(
-      () => continueSeamStations(chain, [1]),
+    assert.match(
+      readMissingGeometryRefusal(continueSeamStations(chain, [1])),
       /Kept layer 1 of seam carries no curvatures/,
     );
   });
@@ -78,13 +80,13 @@ describe("continueSeamStations", () => {
   it("splines a lift absent on most layers as zero there", () => {
     // Lifts 0, 2, 0, 0 solve 6 M1 + 2 M2 = -18 and 2 M1 + 6 M2 = 6, so
     // M = 0, -3.75, 2.25, 0 and the slopes are 2.625, 0.75, -0.75, 0.375.
-    const solved: IAutoMovieLoftChain = continueSeamStations(
+    const solved: IAutoMovieLoftChain = requireGeometryValue(continueSeamStations(
       {
         ...chain,
         layers: chain.layers.map((l, k) => (k === 1 ? { ...l, lift: [2] } : l)),
       },
       [],
-    );
+    ));
     assert.deepEqual(
       solved.layers.map((l) => l.lift),
       [[0], [2], [0], [0]],
@@ -98,7 +100,7 @@ describe("continueSeamStations", () => {
   });
 
   it("splines stated planes, whose rising origin has unit slope and no curvature", () => {
-    const solved: IAutoMovieLoftChain = continueSeamStations(
+    const solved: IAutoMovieLoftChain = requireGeometryValue(continueSeamStations(
       {
         ...chain,
         layers: chain.layers.map((l) => ({
@@ -107,7 +109,7 @@ describe("continueSeamStations", () => {
         })),
       },
       [],
-    );
+    ));
     for (const l of solved.layers) {
       assert.ok(near([...l.frameSlopes!.origin, ...l.frameSlopes!.u, ...l.frameSlopes!.v], [0, 1, 0, 0, 0, 0, 0, 0, 0]));
       assert.ok(

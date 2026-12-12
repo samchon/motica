@@ -7,16 +7,13 @@ import { drawGoalBuild } from "./drawGoalBuild";
 export function createTennisNetArchetype(
   params: AutoMovieArchetypeTennisNet.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTennisNet.Affordance,
   AutoMovieArchetypeTennisNet.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawGoalBuild<AutoMovieArchetypeTennisNet.Affordance>
-  > = drawGoalBuild("tennisNet", params, seed);
+  const admitted = drawGoalBuild<AutoMovieArchetypeTennisNet.Affordance>("tennisNet", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   buildTennisCourtNet(builder, d);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

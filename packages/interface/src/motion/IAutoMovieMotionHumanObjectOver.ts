@@ -1,8 +1,5 @@
 /** A point over a prop's surface (`AutoMovieMotionHumanObject.over`). */
 export interface IAutoMovieMotionHumanObjectOver {
-  /** The point lies over the surface's outline. */
-  success: true;
-
   /** Metres above the surface along its normal; negative below it. */
   height: number;
 

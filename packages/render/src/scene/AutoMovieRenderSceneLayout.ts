@@ -16,31 +16,52 @@ import { buildScenePropArticulation } from "../internal/scene-assembly/buildScen
 import { captureMetricFrame as captureMetricFrameInternal } from "../internal/scene-assembly/captureMetricFrame";
 import { createMetricOrthographicCamera as createMetricOrthographicCameraInternal } from "../internal/scene-assembly/createMetricOrthographicCamera";
 import { createRenderSphereGeometry } from "../internal/scene-assembly/createRenderSphereGeometry";
+import { buildSceneSoftProps } from "../internal/soft-surface/buildSceneSoftProps";
 import type { IAutoMovieRenderBuildPropArticulationProps } from "./IAutoMovieRenderBuildPropArticulationProps";
 import type { IAutoMovieRenderBuiltPropArticulation } from "./IAutoMovieRenderBuiltPropArticulation";
 import type { IAutoMovieRenderModelObject } from "./IAutoMovieRenderModelObject";
 import type { IAutoMovieRenderPixelPoint } from "./IAutoMovieRenderPixelPoint";
 import type { IAutoMovieRenderPlantingObject } from "./IAutoMovieRenderPlantingObject";
 import type { IAutoMovieRenderSceneObject } from "./IAutoMovieRenderSceneObject";
-import type { IAutoMovieRenderTextureResolver } from "./IAutoMovieRenderTextureResolver";
+import type { AutoMovieRenderTextureResolver } from "./AutoMovieRenderTextureResolver";
 
 /** Public operations for Auto Movie Render Scene Layout. */
 export namespace AutoMovieRenderSceneLayout {
   /** Inputs for a calibrated horizontal metric pixel chart. */
   export interface ICreateMetricOrthographicCameraProps {
-    /** Positive physical output width in pixels. */
+    /**
+     * Positive physical output width in pixels.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
-    /** Positive physical output height in pixels. */
+    /**
+     * Positive physical output height in pixels.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
-    /** Positive world metres represented by one horizontal pixel. */
+    /**
+     * Positive world metres represented by one horizontal pixel.
+     *
+     * @exclusiveMinimum 0
+     */
     pixelPitchMeters: number;
     /** Principal point in pixel-edge coordinates. */
     principalPointPx: IAutoMovieRenderPixelPoint;
     /** Horizontal viewing azimuth in radians. */
     azimuthRadians: number;
-    /** Positive camera distance in metres; selects depth admission only. */
+    /**
+     * Positive camera distance in metres; selects depth admission only.
+     *
+     * @exclusiveMinimum 0
+     */
     distanceMeters: number;
-    /** Positive near depth in metres. */
+    /**
+     * Positive near depth in metres.
+     *
+     * @exclusiveMinimum 0
+     */
     nearMeters: number;
     /** Far depth in metres, greater than near. */
     farMeters: number;
@@ -54,9 +75,17 @@ export namespace AutoMovieRenderSceneLayout {
     scene: THREE.Scene;
     /** Explicit calibrated camera. */
     camera: THREE.Camera;
-    /** Positive physical output width in pixels. */
+    /**
+     * Positive physical output width in pixels.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
-    /** Positive physical output height in pixels. */
+    /**
+     * Positive physical output height in pixels.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
     /** Maximum admitted output pixel count. */
     maxPixels: number;
@@ -117,6 +146,13 @@ export namespace AutoMovieRenderSceneLayout {
    * failed ownership and preserves the same failure for repeated callers.
    */
   export const buildMaterialLibrary: typeof buildMaterialLibraryInternal = buildMaterialLibraryInternal;
+
+  /**
+   * Mount evaluated world-space cloth and cord frames in an existing scene.
+   * A subject keeps its mesh when it appears in consecutive updates. Dispose
+   * the projection when the scene stops using it.
+   */
+  export const buildSoftProps: typeof buildSceneSoftProps = buildSceneSoftProps;
 
   /**
    * Project one derived plant and its arrangement into GPU-instanced batches.
@@ -255,7 +291,7 @@ export namespace AutoMovieRenderSceneLayout {
    * onto their `three.js` equivalents.
    *
    * **The first `scene.nodes.length` top-level children ARE the designed nodes,
-   * in design order.** Both mask passes read that: the legacy ramp colours the
+   * in design order.** Both mask passes read that: the index ramp colours the
    * Nth child with the Nth colour, and the stable semantic palette resolves a
    * designed node to `root.children[index]` (see
    * `AutoMovieRenderSemanticMask.apply`). Anything this function adds of its
@@ -291,6 +327,8 @@ export namespace AutoMovieRenderSceneLayout {
     /**
      * Positive finite local-metre radius whose output remains representable.
      * Defaults to 1.
+     *
+     * @exclusiveMinimum 0
      */
     radius?: number;
     /**
@@ -322,22 +360,29 @@ export namespace AutoMovieRenderSceneLayout {
    * Constructs the bone hierarchy, then attaches each part. A rigid part is
    * parented to its `attachedBone` and rides that bone. A mesh with skin data
    * and no rigid attachment becomes a `THREE.SkinnedMesh` bound to the
-   * skeleton. If both signals are present, `attachedBone` wins: the part is
-   * treated as a rigid prop and its skin payload is ignored by the viewer. An
-   * `attachedBone` the skeleton does not carry throws, the same class as a skin
-   * referencing a missing bone (#1106): a silently root-parented prop renders
-   * frozen at the origin while everything else looks right.
+   * skeleton. A mesh with a part skin and no rigid attachment becomes one bound
+   * to its model's own joint parts: each joint part carries a `THREE.Bone`
+   * named by its part id, and the skin's stored `binds` give the inverse binds
+   * in the build's frame, so the mesh draws `Σ w·P_j(t)·B_j⁻¹` of its rest
+   * vertex however a writer moves those parts and whatever pose the model was
+   * built at. If a skin or part skin comes with an `attachedBone`, the bone
+   * wins: the part is treated as a rigid prop and its skin payload is ignored
+   * by the viewer. An `attachedBone` the skeleton does not carry throws, the
+   * same class as a skin referencing a missing bone (#1106): a silently
+   * root-parented prop renders frozen at the origin while everything else looks
+   * right. A part skin naming a missing joint part throws too.
    *
-   * A skin whose `method` is `"dual-quaternion"` takes a material variant with
-   * the dual quaternion vertex patch, and its mesh casts shadows through its
-   * own patched depth and distance materials, so the shadow deforms like the
-   * surface; the mesh is flagged so guide passes patch the materials they swap
-   * in. Every skinned part is an {@link AutoMovieRenderSkinnedMesh} of its
-   * skin's method, so bounds, culling, raycasts and vertex queries read the
-   * blend the shader draws. Parts with the same ordered joint slots share one
-   * skeleton and bone texture within this model; each mesh retains its own bind
-   * matrix and blend method. Separate model builds own independent skeletons
-   * and pose state.
+   * A skin or part skin whose `method` is `"dual-quaternion"` takes a material
+   * variant with the dual quaternion vertex patch, and its mesh casts shadows
+   * through its own patched depth and distance materials, so the shadow deforms
+   * like the surface; the mesh is flagged so guide passes patch the materials
+   * they swap in. Every skinned or part-skinned part is an
+   * {@link AutoMovieRenderSkinnedMesh} of its skin's method, so bounds, culling,
+   * raycasts and vertex queries read the blend the shader draws. Parts with the
+   * same ordered joint slots share one skeleton and bone texture within this
+   * model, and part skins with the same joints and binds share another; each
+   * mesh retains its own bind matrix and blend method. Separate model builds
+   * own independent skeletons and pose state.
    *
    * A mesh's morph targets reach `morphTargetDictionary` by name, so
    * {@link applyExpression} drives them, and its driven targets are recorded on
@@ -350,7 +395,7 @@ export namespace AutoMovieRenderSceneLayout {
    * `resolveTexture` is how a declared PBR finish gets its pixels, and it is
    * the host's to supply because this package performs no I/O: the caller
    * decodes the model's bindings first (an `AutoMovieRenderTextureCache` primes
-   * them in one pass) and hands over an {@link IAutoMovieRenderTextureResolver}
+   * them in one pass) and hands over an {@link AutoMovieRenderTextureResolver}
    * that answers synchronously. Omitting it builds every material with its
    * scalar coefficients and no maps, which is exactly what a model declaring no
    * texture renders and what every pre-texture production still renders. The
@@ -377,7 +422,7 @@ export namespace AutoMovieRenderSceneLayout {
    */
   export function buildModel(
     model: IAutoMovieModel,
-    resolveTexture?: IAutoMovieRenderTextureResolver,
+    resolveTexture?: AutoMovieRenderTextureResolver,
   ): IAutoMovieRenderModelObject {
     return buildSceneModel(model, resolveTexture);
   }

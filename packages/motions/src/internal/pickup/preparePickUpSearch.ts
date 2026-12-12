@@ -2,6 +2,7 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEntryState,
@@ -9,6 +10,7 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPickUp,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -24,6 +26,7 @@ import { humanGripCandidatesTilts } from "../grasp/humanGripCandidatesTilts";
 import { prepareGraspDemandGrip } from "../grasp/prepareGraspDemandGrip";
 import { prepareGraspDemandKey } from "../grasp/prepareGraspDemandKey";
 import { prepareGraspUse } from "../grasp/prepareGraspUse";
+import { prepareGraspUseGeometry } from "../grasp/prepareGraspUseGeometry";
 import {
   prepareHumanGraspPlacements,
 } from "../grasp/prepareHumanGraspPlacements";
@@ -57,10 +60,10 @@ export function preparePickUpSearch(
   authored: IAutoMovieMotionHumanGrasp.ITarget,
   carried?: IAutoMovieVector3,
   closure?: IAutoMovieRigidTransform,
-): (
+): IAutoMovieResult<(
   stance: IPickUpPostureStance,
   previous?: IPickUpSearchSearched,
-) => IPickUpSearchSearched {
+) => IPickUpSearchSearched, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
 
   // Without a use, the hand takes the grip as the archetype declares it:
@@ -124,21 +127,17 @@ export function preparePickUpSearch(
 
   // A use's presentation shares what no candidate wrist changes across every
   // candidate of this search (`HumanGraspUse.prepare`).
-  const use = context.params.use;
+  const use: typeof context.params.use = context.params.use;
+  const request: Parameters<typeof prepareGraspUse>[0] | undefined = use === undefined
+    ? undefined : { context, prop: context.params.prop, handle: context.params.handle, side, use };
+  const geometry: ReturnType<typeof prepareGraspUseGeometry> | undefined = request === undefined
+    ? undefined : prepareGraspUseGeometry(request, closure);
+  if (geometry?.success === false) return geometry;
+  const material: NonNullable<NonNullable<typeof geometry>["value"]> | undefined = geometry?.value;
   const prepareUse: (() => ReturnType<typeof prepareGraspUse>) | undefined =
-    use === undefined
+    request === undefined || material === undefined
       ? undefined
-      : () =>
-          prepareGraspUse(
-            {
-              context,
-              prop: context.params.prop,
-              handle: context.params.handle,
-              side,
-              use,
-            },
-            closure,
-          );
+      : () => prepareGraspUse(request, material);
   const demanded: ReturnType<typeof prepareGraspDemandKey> =
     prepareGraspDemandKey(body, side);
   const reachesFrom: ReturnType<typeof pickUpPosturePrepareReaches> =
@@ -199,7 +198,7 @@ export function preparePickUpSearch(
     use === undefined
       ? prepareHumanGraspPlacements(declared, tilted, goal)
       : prepareExpanded();
-  return (stance, previous): IPickUpSearchSearched => {
+  function value(stance: IPickUpPostureStance, previous?: IPickUpSearchSearched): IPickUpSearchSearched {
     const held: IAutoMovieMotionHumanPosture = stance.posture;
 
     // The same grip must still hold at the top of the lift, so the lifted
@@ -308,5 +307,6 @@ export function preparePickUpSearch(
     }
     const { use: readUse, ...reach } = chosen;
     return { chosen: reach, bend, stance, readUse, expanded };
-  };
+  }
+  return geometry?.warnings === undefined ? { success: true, value } : { success: true, value, warnings: geometry.warnings };
 }

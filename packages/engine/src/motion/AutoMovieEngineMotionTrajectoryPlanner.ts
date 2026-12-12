@@ -42,7 +42,7 @@ export namespace AutoMovieEngineMotionTrajectoryPlanner {
    * Plan a trajectory of legs.
    *
    * @param trajectory The trajectory.
-   * @returns The plan, or the first defect: no leg; a length, radius, cruising
+   * @returns The plan or the authored defects: no leg; a length, radius, cruising
    *   speed or given rate that is not positive; a rate missing where the trajectory
    *   speeds up or slows; a turn of no angle; a negative speed; speed marks
    *   that do not give one per leg; `endSpeed` beside marks; a mark or end
@@ -52,7 +52,8 @@ export namespace AutoMovieEngineMotionTrajectoryPlanner {
    *   does not stop; a transition that is not positive or takes more from a leg
    *   than its length (with the longest that fits); or a jerk cap that is not
    *   positive, on a trajectory that does not start and end at rest, or with a
-   *   pause shorter than its ramp.
+   *   pause shorter than its ramp. Independent input defects are collected
+   *   before attempting the dependent geometry and clock constraints.
    */
   export function plan(
     trajectory: IAutoMovieMotionTrajectory.ITrajectory,
@@ -68,7 +69,7 @@ export namespace AutoMovieEngineMotionTrajectoryPlanner {
    *
    * @param samples The samples, at least two, their seconds strictly
    *   increasing.
-   * @returns The plan, or the first defect: fewer than two samples, seconds
+   * @returns The plan or the authored defects: fewer than two samples, seconds
    *   that do not increase, or an interior hold that would change the facing.
    */
   export function timed(

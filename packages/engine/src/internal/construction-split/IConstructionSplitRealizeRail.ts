@@ -1,4 +1,4 @@
-import type { IAutoMovieConstructionSkinCut } from "@automovie/interface";
+import type { IAutoMovieConstructionSkinCut, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 /*
  * A child's rail: its one station, or the curve of its declared or derived cut
@@ -13,7 +13,7 @@ export interface IConstructionSplitRealizeRail {
   /*
    * The rail's station at a child phase, mm.
    */
-  at: (psi: number) => number;
+  at(psi: number): IAutoMovieResult<number, IAutoMovieGeometryError, null>;
 
   /*
    * The cut, when the rail is a curve.

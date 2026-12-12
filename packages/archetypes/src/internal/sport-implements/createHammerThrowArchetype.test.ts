@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createHammerThrowArchetype } from "./createHammerThrowArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** World Athletics Technical Rules 36.6 and 36.8: the length from the handle's inside, the head's diameter band, metres; admission mass, kilograms. */
 const RULE = {
@@ -22,7 +23,7 @@ describe("createHammerThrowArchetype", (): void => {
           minimum: RULE[kind].diameter[0],
           maximum: RULE[kind].diameter[1],
           source: "World Athletics Technical Rule 36.8",
-          measure: (s: number): number => archetypeExtent(createHammerThrowArchetype({ kind }, s), "x", ["head"]).size,
+          measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createHammerThrowArchetype({ kind }, s)), "x", ["head"]).size,
         })),
       ),
       [],
@@ -31,7 +32,7 @@ describe("createHammerThrowArchetype", (): void => {
 
   test("measures the rule's length from the handle's inside to the head's far end", (): void => {
     for (const kind of KINDS) {
-      const hammer = createHammerThrowArchetype({ kind }, 6);
+      const hammer = requireArchetypeFixture(createHammerThrowArchetype({ kind }, 6));
       const far: number = archetypeExtent(hammer, "y", ["head"]).low;
       const inside: number = archetypeExtent(hammer, "y", ["handle"]).low;
       assert(Math.abs(inside - far - RULE[kind].length) <= 1e-12, kind);
@@ -39,7 +40,7 @@ describe("createHammerThrowArchetype", (): void => {
   });
 
   test("runs the wire unbroken from the head's top to the handle's inside, at least the rule's gauge", (): void => {
-    const hammer = createHammerThrowArchetype({ kind: "men" }, 6);
+    const hammer = requireArchetypeFixture(createHammerThrowArchetype({ kind: "men" }, 6));
     const wire = archetypeExtent(hammer, "y", ["wire"]);
     assert(Math.abs(wire.low - archetypeExtent(hammer, "y", ["head"]).high) <= 1e-12);
     assert(Math.abs(wire.high - archetypeExtent(hammer, "y", ["handle"]).low) <= 1e-12);
@@ -47,7 +48,7 @@ describe("createHammerThrowArchetype", (): void => {
   });
 
   test("grips the handle two-handed across its width at its centre line", (): void => {
-    const hammer = createHammerThrowArchetype({ kind: "women" }, 6);
+    const hammer = requireArchetypeFixture(createHammerThrowArchetype({ kind: "women" }, 6));
     const handle = hammer.affordance("handle");
     const y = archetypeExtent(hammer, "y", ["handle"]);
     assert.deepEqual(handle.frame.translation, { x: 0, y: (y.low + y.high) / 2, z: 0 });
@@ -58,7 +59,7 @@ describe("createHammerThrowArchetype", (): void => {
 
   test("weighs each hammer at the rule's admission mass and rests the head on the floor", (): void => {
     for (const kind of KINDS) {
-      const hammer = createHammerThrowArchetype({ kind }, 1);
+      const hammer = requireArchetypeFixture(createHammerThrowArchetype({ kind }, 1));
       assert.equal(hammer.body.mass, RULE[kind].mass);
       assert(Math.abs(archetypeExtent(hammer, "y").low) <= 1e-12);
       assert.equal(hammer.affordance("head").frame.translation.y, archetypeExtent(hammer, "y", ["head"]).size / 2);

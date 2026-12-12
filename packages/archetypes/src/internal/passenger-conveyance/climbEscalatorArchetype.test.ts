@@ -1,9 +1,10 @@
+import type { IAutoMovieErrorFeasible } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieTransform } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { climbEscalatorArchetype } from "./climbEscalatorArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const flight = (t: number): IAutoMovieTransform => ({
   translation: { x: 0, y: t, z: t },
@@ -13,28 +14,24 @@ const flight = (t: number): IAutoMovieTransform => ({
 
 describe("climbEscalatorArchetype", (): void => {
   test("climbs the running flight with the steps", (): void => {
-    assert.equal(climbEscalatorArchetype({ direction: "up", flight }, "up"), flight);
-    assert.equal(climbEscalatorArchetype({ direction: "down", flight }, "down"), flight);
+    assert.equal(requireArchetypeFixture(climbEscalatorArchetype({ direction: "up", flight }, "up")), flight);
+    assert.equal(requireArchetypeFixture(climbEscalatorArchetype({ direction: "down", flight }, "down")), flight);
   });
 
   test("climbs against the steps only when the author says so", (): void => {
-    assert.equal(climbEscalatorArchetype({ direction: "down", flight }, "up", true), flight);
-    for (const against of [undefined, false])
-      assert.throws(
-        () => climbEscalatorArchetype({ direction: "down", flight }, "up", against),
-        (error: unknown): boolean => {
-          if (!(error instanceof AutoMovieArchetypeRefusal)) return false;
-          const feasible: AutoMovieArchetypeRefusal.Feasible | null = error.feasible;
-          return (
-            error.archetype === "escalator" &&
-            error.axis === "climb.heading" &&
-            error.value === "up" &&
-            feasible !== null &&
-            feasible.kind === "alternatives" &&
-            JSON.stringify(feasible.values) === JSON.stringify(["down"]) &&
-            error.reason === "the escalator runs down"
-          );
-        },
-      );
+    assert.equal(requireArchetypeFixture(climbEscalatorArchetype({ direction: "down", flight }, "up", true)), flight);
+    for (const against of [undefined, false]) {
+      const result = climbEscalatorArchetype({ direction: "down", flight }, "up", against);
+      assert.equal(result.success, false);
+      const error = result.errors[0];
+      assert.ok(error);
+      assert.equal(error.archetype, "escalator");
+      assert.equal(error.axis, "climb.heading");
+      assert.equal(error.value, "up");
+      const feasible: IAutoMovieErrorFeasible | null = error.feasible;
+      assert.ok(feasible?.kind === "alternatives");
+      assert.deepEqual(feasible.values, ["down"]);
+      assert.equal(error.reason, "the escalator runs down");
+    }
   });
 });

@@ -12,6 +12,8 @@ export interface IAutoMovieRecoveryCameraView {
   /**
    * Caller-asserted lowercase SHA-256 of the encoded source bytes. File hosts
    * verify the digest before decoding.
+   *
+   * @pattern ^[0-9a-f]{64}$
    */
   sourceSha256: string;
 
@@ -21,10 +23,22 @@ export interface IAutoMovieRecoveryCameraView {
    */
   pixelProvenance: string;
 
-  /** Positive safe integer pixel width of the corrected chart. */
+  /**
+   * Positive safe integer pixel width of the corrected chart.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   width: number;
 
-  /** Positive safe integer pixel height of the corrected chart. */
+  /**
+   * Positive safe integer pixel height of the corrected chart.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   height: number;
 
   /** Borrowed row-major unsigned sRGB bytes with exactly three bytes per pixel. */

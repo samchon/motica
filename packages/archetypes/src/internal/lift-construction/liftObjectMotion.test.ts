@@ -6,8 +6,9 @@ import { AutoMovieArchetypeElevator } from "../../architecture/AutoMovieArchetyp
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { buildLiftEnvironment } from "./buildLiftEnvironment";
 import { liftObjectMotion } from "./liftObjectMotion";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const CAR = AutoMovieArchetypeElevator.create(undefined, 7);
+const CAR = requireArchetypeFixture(AutoMovieArchetypeElevator.create(undefined, 7));
 const CONTEXT: IAutoMovieEnvironmentModule.IContext = {
   id: "atrium/lift",
   seed: undefined,
@@ -29,7 +30,7 @@ const SCHEDULE: AutoMovieArchetypeEnvironment.ILiftKey[] = [
   { seconds: 9, stop: "roof", doors: "open" },
 ];
 const GAP: number = 0.05;
-const { environment } = buildLiftEnvironment({ context: CONTEXT, car: CAR, gap: GAP, landingDepth: 1.5, stops: STOPS, first: { seconds: 0, stop: "lobby", doors: "open" } });
+const { environment } = requireArchetypeFixture(buildLiftEnvironment({ context: CONTEXT, car: CAR, gap: GAP, landingDepth: 1.5, stops: STOPS, first: { seconds: 0, stop: "lobby", doors: "open" } }));
 const CLIP = liftObjectMotion(environment, CAR, STOPS, SCHEDULE, GAP);
 
 function translations(node: string): IAutoMovieTrack {

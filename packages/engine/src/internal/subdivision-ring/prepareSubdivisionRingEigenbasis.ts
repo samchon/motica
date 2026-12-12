@@ -1,7 +1,7 @@
 import type { IAutoMovieSubdivisionRingEigenbasis } from "@automovie/interface";
 
 import { EIGEN_STEPS } from "./EIGEN_STEPS";
-import type { ISubdivisionRingEigenbasisReader } from "./ISubdivisionRingEigenbasisReader";
+import type { SubdivisionRingEigenbasisReader } from "./SubdivisionRingEigenbasisReader";
 import type { SubdivisionRingPoints } from "./SubdivisionRingPoints";
 import { normalise } from "./normalise";
 import { prepareSubdivisionRingStep } from "./prepareSubdivisionRingStep";
@@ -11,7 +11,7 @@ import { zeroSum } from "./zeroSum";
 export function prepareSubdivisionRingEigenbasis(
   sharpness: readonly number[],
   faces: number,
-): ISubdivisionRingEigenbasisReader {
+): SubdivisionRingEigenbasisReader {
   const edgeCoordinates: number = 3 * sharpness.length;
   const size: number = 1 + sharpness.length + faces;
   const matrix: number[][] = [];

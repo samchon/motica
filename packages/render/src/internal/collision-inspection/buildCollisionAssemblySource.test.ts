@@ -43,6 +43,15 @@ describe("buildCollisionAssemblySource", (): void => {
     );
   });
 
+  test("resolves a clone's own parts through the uuids stamped at binding", (): void => {
+    const { root } = built();
+    const clone: THREE.Group = root.clone();
+    assert.deepEqual(
+      buildCollisionAssemblySource(clone)?.parts.map((entry): THREE.Object3D => entry.part),
+      clone.children,
+    );
+  });
+
   test("reads nothing for an unbuilt root or once a recorded part is missing", (): void => {
     assert.equal(buildCollisionAssemblySource(new THREE.Group()), undefined);
     const { root, parts } = built();

@@ -81,13 +81,14 @@ export function prepareHumanProximityImpact(
     sphere("effector", radius),
     sphere("target", cut.distance - radius),
   );
-  if (!geometry.success) return undefined;
+  if (!geometry.success || geometry.value === null) return undefined;
+  const bind = geometry.value;
   return (effector, target): ImpactResult | undefined => {
-    const impact = geometry.value.preparePaths(
+    const impact = bind.preparePaths(
       effectorPath(effector),
       path(window, target(window.start), ORIGIN.position),
     );
-    return impact.success
+    return impact.success && impact.value !== null
       ? impact.value.first(
           window,
           velocity === undefined ? maximumBracket : undefined,

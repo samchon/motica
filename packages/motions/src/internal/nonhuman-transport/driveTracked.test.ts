@@ -97,7 +97,7 @@ function course(legs: IAutoMovieMotionTrajectory.ILeg[]): IAutoMovieMotionTrajec
 /** The crawler's ride, failing the test on a refusal. */
 function ride(trajectory: IAutoMovieMotionTrajectory.IPlan): IVehicleRide<string> {
   const result = driveTracked({ ...CRAWLER, trajectory }, CRAWLER.vehicle);
-  assert.ok(!("success" in result), "success" in result ? result.reason : "");
+  assert.ok(!("success" in result), "success" in result ? result.errors[0]!.reason : "");
   return result;
 }
 
@@ -176,7 +176,7 @@ describe("driveTracked", () => {
         { ...vehicle, belts: [{ ...vehicle.belts[0]!, shoes: ["body"] }, vehicle.belts[1]!] },
       );
       assert.ok("success" in refused && !refused.success);
-      assert.equal(refused.axis, "vehicle.belts[0].shoes[0]");
+      assert.equal(refused.errors[0]!.path, "$input.vehicle.belts[0].shoes[0]");
     });
   });
 

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieGaitTable } from "@automovie/interface";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { admitQuadrupedGaitRows } from "./admitQuadrupedGaitRows";
 
 describe("admitQuadrupedGaitRows", (): void => {
@@ -10,7 +11,7 @@ describe("admitQuadrupedGaitRows", (): void => {
       { speed: 1, stride: 1, deviation: 0.1, stance: 0.6 },
       { speed: 2, stride: 0.8, deviation: 0, stance: 0.4, hindStance: 0.3, stances: { fore: 0.35 } },
     ];
-    const admitted: IAutoMovieGaitTable.IRow[] = admitQuadrupedGaitRows(rows, "rows");
+    const admitted: IAutoMovieGaitTable.IRow[] = requireArchetypeFixture(admitQuadrupedGaitRows(rows, "rows"));
     assert.deepEqual(admitted, rows);
     assert.notEqual(admitted[1], rows[1]);
     assert.notEqual(admitted[1]?.stances, rows[1]?.stances);
@@ -29,11 +30,6 @@ describe("admitQuadrupedGaitRows", (): void => {
       ["a NaN fore contact", [{ ...row, stances: { fore: Number.NaN } }], "rows[0].stances.fore"],
       ["a hind contact past the stride", [{ ...row, stances: { hind: 1.5 } }], "rows[0].stances.hind"],
     ] as const)
-      assert.throws(
-        (): unknown => admitQuadrupedGaitRows(rows, "rows"),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieArchetypeRefusal && error.axis === axis,
-        label,
-      );
+      assertArchetypeRefused(admitQuadrupedGaitRows(rows, "rows"), { axis }, label);
   });
 });

@@ -9,8 +9,8 @@ import { distalTwistPrepare } from "../internal/motion-distal-twist/distalTwistP
 import { distalTwistPrepareSolve } from "../internal/motion-distal-twist/distalTwistPrepareSolve";
 import { distalTwistPrepareWithProjection } from "../internal/motion-distal-twist/distalTwistPrepareWithProjection";
 import { AutoMovieEngineKinematicsJointRotation } from "../kinematics/AutoMovieEngineKinematicsJointRotation";
-import type { IAutoMovieEngineMotionJointProjectionPairReader } from "./IAutoMovieEngineMotionJointProjectionPairReader";
-import type { IAutoMovieEngineMotionJointProjectionReader } from "./IAutoMovieEngineMotionJointProjectionReader";
+import type { AutoMovieEngineMotionJointProjectionPairReader } from "./AutoMovieEngineMotionJointProjectionPairReader";
+import type { AutoMovieEngineMotionJointProjectionReader } from "./AutoMovieEngineMotionJointProjectionReader";
 
 /**
  * Fixed-source effector readers and one solve's paired candidate/result
@@ -139,13 +139,13 @@ export namespace AutoMovieEngineMotionDistalTwist {
      * The effector's clinical projection of a raw rotation; absent, the solve
      * prepares it from the effector's basis and frame.
      */
-    projectEffector?: IAutoMovieEngineMotionJointProjectionReader;
+    projectEffector?: AutoMovieEngineMotionJointProjectionReader;
 
     /**
      * The same projection paired with its raw quaternion; absent, the prepared
      * projector's own paired reader is used.
      */
-    projectEffectorWithQuaternion?: IAutoMovieEngineMotionJointProjectionPairReader;
+    projectEffectorWithQuaternion?: AutoMovieEngineMotionJointProjectionPairReader;
 
     /**
      * The mid bone's prepared clinical composition on its basis; absent, the

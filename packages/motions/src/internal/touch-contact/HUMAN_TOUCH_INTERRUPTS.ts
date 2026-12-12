@@ -1,12 +1,12 @@
 import type { IAutoMovieMotionHumanActionLaw } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 
 /**
  * Cancel table.
  */
 export const HUMAN_TOUCH_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       { target: "stand", window: "fromRelax", blend: "smooth" },
       { target: "gesture", window: "fromRelax", blend: "smooth" },

@@ -1,14 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanHand,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareSolveHumanHandDirection } from "../hand-kinematics/prepareSolveHumanHandDirection";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
 import { PARALLEL } from "./PARALLEL";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Turns a named hand orientation (where the fingers point, where the palm
@@ -16,15 +18,28 @@ import { PARALLEL } from "./PARALLEL";
  */
 export function handFacing(
   props: IAutoMovieMotionHumanHand.IFacingProps,
-): IAutoMovieQuaternion {
-  const fingers: IAutoMovieVector3 = prepareSolveHumanHandDirection(
+): IAutoMovieResult<IAutoMovieQuaternion, IAutoMovieMotionError, null> {
+  const fingerDirection: ReturnType<typeof prepareSolveHumanHandDirection> = prepareSolveHumanHandDirection(
     props.side,
     props.facing.fingers,
-  )(0);
-  const palm: IAutoMovieVector3 = prepareSolveHumanHandDirection(
+    "facing.fingers",
+  );
+  const palmDirection: ReturnType<typeof prepareSolveHumanHandDirection> = prepareSolveHumanHandDirection(
     props.side,
     props.facing.palm,
-  )(0);
+    "facing.palm",
+  );
+  if (!fingerDirection.success || !palmDirection.success)
+    return {
+      success: false,
+      value: null,
+      errors: [
+        ...(fingerDirection.success ? [] : fingerDirection.errors),
+        ...(palmDirection.success ? [] : palmDirection.errors),
+      ],
+    };
+  const fingers: IAutoMovieVector3 = fingerDirection.value(0);
+  const palm: IAutoMovieVector3 = palmDirection.value(0);
   if (
     AutoMovieEngineVector3.length(
       AutoMovieEngineVector3.cross(
@@ -33,7 +48,7 @@ export function handFacing(
       ),
     ) < PARALLEL
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "facing",
       value: `${JSON.stringify(props.facing.fingers)} / ${JSON.stringify(props.facing.palm)}`,
@@ -41,5 +56,5 @@ export function handFacing(
         "the fingers and the palm are named along one line, which leaves the hand's turn about it unstated",
       fix: "name a palm direction across the fingers' direction",
     });
-  return prepareRotation(props.side)({ fingers, palm });
+  return { success: true, value: prepareRotation(props.side)({ fingers, palm }) };
 }

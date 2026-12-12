@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCymbalStrike,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { prepareHumanPercussionStroke } from "./prepareHumanPercussionStroke";
@@ -13,7 +12,7 @@ import { prepareHumanPercussionStroke } from "./prepareHumanPercussionStroke";
  */
 export function prepareHumanCymbalStrike(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCymbalStrike>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanPercussionStroke> {
   const { cymbal, hand, stick }: IAutoMovieMotionHumanCymbalStrike =
     context.params;
   return prepareHumanPercussionStroke(

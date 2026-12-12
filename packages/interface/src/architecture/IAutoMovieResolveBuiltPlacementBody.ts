@@ -17,8 +17,8 @@ export namespace IAutoMovieResolveBuiltPlacementBody {
    * can arise from the world-origin fallback or genuine degenerate geometry.
    * Populations delegate to
    * {@link AutoMovieEngineBuiltEnvironment.instanceSetPlacementBounds}: compact
-   * layouts use an envelope law, explicit layouts fold stored transforms, and
-   * along-route throws.
+   * layouts use an envelope and explicit layouts fold stored transforms.
+   * An inadmissible population leaves a null body and its original findings.
    *
    * Null, undefined or empty part answers resolve to null; the existing part
    * lookups use them for undeclared or transform-only elements. An undeclared

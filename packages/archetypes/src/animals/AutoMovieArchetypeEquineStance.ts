@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import { afterEquineStanceArchetype } from "../internal/equine-footing/afterEquineStanceArchetype";
@@ -26,15 +28,14 @@ export namespace AutoMovieArchetypeEquineStance {
    * @param animal The equid at rest, as its producer built it.
    * @param ride Its ride, ending at a halt.
    * @param cues The responses, in time order, not overlapping.
-   * @returns The ride continued by the stance.
-   * @throws {AutoMovieArchetypeRefusal} For a response at a gait, overlapping
-   *   or malformed phases, or a pose the rig cannot take.
+   * @returns The ride continued by the admitted stance. A refusal keeps the
+   *   completed responses and reports the rejected row.
    */
   export function after<Id extends string, D extends string>(
     animal: AutoMovieArchetype<Id, D>,
     ride: AutoMovieArchetypeRide.IRide<Id, D>,
     cues: readonly AutoMovieArchetypeEquineStanceCue.Cue[],
-  ): AutoMovieArchetypeRide.IRide<Id, D> {
-    return afterEquineStanceArchetype<Id, D>(animal, ride, cues);
+  ): IAutoMovieResult<AutoMovieArchetypeRide.IRide<Id, D>, IAutoMovieArchetypeError> {
+    return afterEquineStanceArchetype(animal, ride, cues);
   }
 }

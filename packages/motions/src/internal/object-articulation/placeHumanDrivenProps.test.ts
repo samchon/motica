@@ -2,6 +2,7 @@ import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPreparedProp,
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
@@ -9,8 +10,8 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { preparedMotion } from "../test/motions/preparedMotion";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HumanPerformanceState } from "../performance-state/HumanPerformanceState";
 import { placeHumanDrivenProps } from "./placeHumanDrivenProps";
 
@@ -66,23 +67,24 @@ describe("placeHumanDrivenProps", () => {
       },
     };
 
-    placeHumanDrivenProps(self, action);
+    assert.equal(placeHumanDrivenProps(self, action).success, true);
     assert.ok(vclose(driven.at(0.5)!.frame(0.5).position, { x: 1.0, y: 0, z: 0 }, 1e-12));
 
     // Re-placing with no prop tracks clears the previously registered span.
     action.motion = { ...action.motion, tracks: [] };
-    placeHumanDrivenProps(self, action, [propTrack]);
+    assert.equal(placeHumanDrivenProps(self, action, [propTrack]).success, true);
     assert.equal(driven.at(0.5), undefined);
     action.motion = { ...action.motion, tracks: [propTrack] };
 
     // Weighted prop tracks are refused.
-    assert.throws(
-      () =>
+    assert.equal(
+      readMotionFinding(
         placeHumanDrivenProps(self, {
           ...action,
           motion: {
             ...action.motion,
             tracks: [
+              propTrack,
               {
                 ...propTrack,
                 weight: { times: [0, 1], width: 1, degree: 0, coefficients: [0.5] },
@@ -90,10 +92,31 @@ describe("placeHumanDrivenProps", () => {
             ],
           },
         }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "props.cart.track",
+      ).axis,
+      "props.cart.track",
     );
+    assert.equal(driven.at(0.5), undefined, "a later refusal leaves the first track unpublished");
+
+    // Independent ownership failures must name every blocked track before publication.
+    const blocked: ReturnType<typeof placeHumanDrivenProps> = placeHumanDrivenProps(self, {
+      ...action,
+      motion: {
+        ...action.motion,
+        tracks: [
+          propTrack,
+          { ...propTrack, prop: "absent", start: 0.25 },
+          { ...propTrack, start: 0.5, weight: { times: [0, 1], width: 1, degree: 0, coefficients: [0.5] } },
+        ],
+      },
+    });
+    assert.ok(!blocked.success);
+    assert.equal(blocked.value, null);
+    assert.equal(blocked.errors.length, 2);
+    assert.equal(blocked.errors[0]?.axis, "props.absent.track");
+    assert.equal(blocked.errors[0]?.location?.filmTime, 0.25);
+    assert.equal(blocked.errors[1]?.axis, "props.cart.track");
+    assert.equal(blocked.errors[1]?.location?.filmTime, 0.5);
+    assert.equal(driven.at(0.5), undefined);
 
     // Fixed props are refused.
     const fixedSelf = new HumanPerformanceState({
@@ -102,11 +125,8 @@ describe("placeHumanDrivenProps", () => {
       props: [{ ...cart, fixed: true }],
       composition: { type: "parallel", parts: [] },
     });
-    assert.throws(
-      () => placeHumanDrivenProps(fixedSelf, action),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "props.cart.track",
-    );
+    const fixed: IAutoMovieMotionError = readMotionFinding(placeHumanDrivenProps(fixedSelf, action));
+    assert.equal(fixed.axis, "props.cart.track");
+    assert.equal(fixed.location?.filmTime, action.entryTime);
   });
 });

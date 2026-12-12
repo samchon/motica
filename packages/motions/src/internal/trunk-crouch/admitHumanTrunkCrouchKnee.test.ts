@@ -2,15 +2,18 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanTrunk } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { admitHumanTrunkCrouchKnee } from "./admitHumanTrunkCrouchKnee";
 
 describe("admitHumanTrunkCrouchKnee", () => {
   const props = (extra: Partial<IAutoMovieMotionHumanTrunk.ICrouch<string>>): IAutoMovieMotionHumanTrunk.ICrouch<string> =>
     ({ depth: { type: "knee", degrees: 90 }, pitch: 0, ...extra }) as IAutoMovieMotionHumanTrunk.ICrouch<string>;
-  const refusal = (task: () => void): AutoMovieMotionHumanRefusal | null =>
-    captureRefusal(AutoMovieMotionHumanRefusal, task);
+  function refusal(task: () => ReturnType<typeof admitHumanTrunkCrouchKnee>): ReturnType<typeof readMotionFinding> | null {
+    const result: ReturnType<typeof admitHumanTrunkCrouchKnee> = task();
+    if (result.success) return null;
+    assert.equal(result.value, null);
+    return readMotionFinding(result);
+  }
 
   test("refuses a knee flexion that is not positive and admits the smallest positive one", () => {
     for (const degrees of [0, -10]) {

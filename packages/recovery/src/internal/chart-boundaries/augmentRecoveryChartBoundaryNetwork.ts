@@ -3,13 +3,25 @@ import type {
   IAutoMovieRecoveryBoundaryCut,
   IAutoMovieRecoveryChartBoundaryNetwork,
   IAutoMovieRecoveryChartBoundaryNetworkRegistry,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /** Insert registered base-edge cuts into the copied chart banks. */
 export function augmentRecoveryChartBoundaryNetwork(
   input: IAutoMovieRecoveryChartBoundaryNetwork.IInput,
   context: IAutoMovieRecoveryChartBoundaryNetworkRegistry.IResult,
-): number {
+): IAutoMovieResult<number, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A physical cut that preserves the private chart's area, orientation and boundary incidence.",
+      reason,
+      "Correct the named private triangle, boundary occurrence or declared cut.",
+    );
+  }
   const {
     cuts,
     insertionKeys,
@@ -44,6 +56,7 @@ export function augmentRecoveryChartBoundaryNetwork(
     );
   }
   for (let c: number = 0; c < charts.length; c++) {
+    const path: string = `$input.charts[${c}]`;
     const chart: (typeof charts)[number] = charts[c]!,
       source: (typeof input.charts)[number] = input.charts[c]!;
     const incidence: Map<string, Set<number>> = new Map();
@@ -68,7 +81,7 @@ export function augmentRecoveryChartBoundaryNetwork(
         new Set(t).size !== 3 ||
         t.some((id: number): boolean => id < 0 || id >= chart.verticesMm.length)
       )
-        throw new Error("Private triangle identities are invalid");
+        return refuse(`${path}.triangles[${face}]`, t, "Private triangle identities are invalid");
       const n: Readonly<AutoMovieVector3Tuple> = normal(
         source.verticesMm[t[0]]!,
         source.verticesMm[t[1]]!,
@@ -76,8 +89,9 @@ export function augmentRecoveryChartBoundaryNetwork(
       );
       originalNormals.push(n);
       const area: number = Math.hypot(...n) / 2;
-      if (area <= 0)
-        throw new Error(
+      if (area <= 0 || area === Infinity)
+        return refuse(
+          `${path}.triangles[${face}]`, { triangle: t, areaMm2: area },
           "Private source triangle area is collapsed or unrepresentable",
         );
       originalArea += area;
@@ -98,7 +112,8 @@ export function augmentRecoveryChartBoundaryNetwork(
               allowed.every((v: number, k: number): boolean => v === point[k]),
           )
         )
-          throw new Error(
+          return refuse(
+            `${path}.verticesMm[${i}]`, { point, key, canonical: cut.point },
             "An existing inserted vertex contradicts its declared physical observation",
           );
         maximumPointChange = Math.max(
@@ -123,7 +138,8 @@ export function augmentRecoveryChartBoundaryNetwork(
           originalNormals[face]!,
         )
       )
-        throw new Error(
+        return refuse(
+          `${path}.triangles[${face}]`, t,
           "Canonical point ownership collapsed or reversed an original private triangle",
         );
     }
@@ -139,7 +155,7 @@ export function augmentRecoveryChartBoundaryNetwork(
               : undefined;
       }
       for (const cut of orderedCuts.get(base)!) {
-        for (const side of chart.sides)
+        for (const [sideIndex, side] of chart.sides.entries())
           for (let at: number = 0; at + 1 < side.length; at++) {
             const a: number = side[at]!,
               b: number = side[at + 1]!,
@@ -147,7 +163,8 @@ export function augmentRecoveryChartBoundaryNetwork(
               qb: number | undefined = phase(chart.physicalKeys[b]!);
             if (qa === undefined || qb === undefined) continue;
             if (qa === qb)
-              throw new Error(
+              return refuse(
+                `${path}.sides[${sideIndex}][${at}]`, { a, b, phase: qa },
                 "A declared base-edge bank collapses its physical phase",
               );
             found = true;
@@ -158,7 +175,8 @@ export function augmentRecoveryChartBoundaryNetwork(
               continue;
             const rows: Set<number> | undefined = incidence.get(indexed(a, b));
             if (!rows || rows.size !== 1)
-              throw new Error(
+              return refuse(
+                `${path}.sides[${sideIndex}][${at}]`, { a, b, faces: rows === undefined ? [] : [...rows] },
                 "A quarter-cut bank lacks one unique boundary triangle",
               );
             const face: number = [...rows][0]!,
@@ -169,7 +187,8 @@ export function augmentRecoveryChartBoundaryNetwork(
                   (id === b && old[(i + 1) % 3] === a),
               );
             if (position < 0)
-              throw new Error(
+              return refuse(
+                `${path}.sides[${sideIndex}][${at}]`, { a, b, face },
                 "A private subdivision lost its incident triangle edge",
               );
             const first: number = old[position]!,
@@ -178,7 +197,7 @@ export function augmentRecoveryChartBoundaryNetwork(
               id: number = chart.verticesMm.length;
             const local: number = (cut.fraction - qa) / (qb - qa);
             if (local <= 0 || local >= 1)
-              throw new Error("A bank-local cut has no representable phase");
+              return refuse(`${path}.sides[${sideIndex}][${at}]`, { lower: qa, upper: qb, phase: cut.fraction, local }, "A bank-local cut has no representable phase");
             const prior: Readonly<AutoMovieVector3Tuple> = blend(
               chart.verticesMm[a]!,
               chart.verticesMm[b]!,
@@ -214,7 +233,8 @@ export function augmentRecoveryChartBoundaryNetwork(
                   oldNormal,
                 )
               )
-                throw new Error(
+                return refuse(
+                  `${path}.sides[${sideIndex}][${at}]`, { face, phase: cut.fraction },
                   "A conforming boundary split collapsed or reversed a private triangle",
                 );
             update(old, face, false);
@@ -230,21 +250,23 @@ export function augmentRecoveryChartBoundaryNetwork(
     }
     let finalArea: number = 0;
     const sideEdges: Set<string> = new Set();
-    for (const side of chart.sides)
+    for (const [sideIndex, side] of chart.sides.entries())
       for (let i: number = 0; i + 1 < side.length; i++) {
         const key: string = indexed(side[i]!, side[i + 1]!);
         if (sideEdges.has(key) || incidence.get(key)?.size !== 1)
-          throw new Error(
+          return refuse(
+            `${path}.sides[${sideIndex}][${i}]`, key,
             "Augmented side incidence is duplicated or is not a private boundary",
           );
         sideEdges.add(key);
       }
     for (const [key, faces] of incidence)
       if ((faces.size === 1 && !sideEdges.has(key)) || faces.size > 2)
-        throw new Error(
+        return refuse(
+          `${path}.triangles`, { key, faces: [...faces] },
           "Private triangle boundary is missing from the four sides or nonmanifold",
         );
-    for (const t of chart.triangles) {
+    for (const [triangle, t] of chart.triangles.entries()) {
       const area: number =
         Math.hypot(
           ...normal(
@@ -253,8 +275,8 @@ export function augmentRecoveryChartBoundaryNetwork(
             chart.verticesMm[t[2]]!,
           ),
         ) / 2;
-      if (area <= 0)
-        throw new Error("Augmented private triangle area is unrepresentable");
+      if (area <= 0 || area === Infinity)
+        return refuse(`${path}.triangles`, { triangle, areaMm2: area }, "Augmented private triangle area is unrepresentable");
       finalArea += area;
     }
     if (missingBanks)
@@ -266,7 +288,7 @@ export function augmentRecoveryChartBoundaryNetwork(
     );
   }
 
-  return maximumPointChange;
+  return { success: true, value: maximumPointChange };
 }
 
 interface IRecoveryChartBoundaryNetworkAugmentAncestry {

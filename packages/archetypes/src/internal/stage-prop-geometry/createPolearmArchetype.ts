@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypePolearm } from "../../weapons/AutoMovieArchetypePolearm";
 import type { IPolearmModel } from "./IPolearmModel";
@@ -11,6 +12,8 @@ import { POLEARM_HEAD_THICKNESS } from "./POLEARM_HEAD_THICKNESS";
 import { POLEARM_LANCE_LENGTH } from "./POLEARM_LANCE_LENGTH";
 import { POLEARM_MODELS } from "./POLEARM_MODELS";
 import { POLEARM_UNITS } from "./POLEARM_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A weapon on a long shaft: a staff or a spear held in two hands, or a cavalry
@@ -19,19 +22,23 @@ import { POLEARM_UNITS } from "./POLEARM_UNITS";
 export function createPolearmArchetype(
   params: AutoMovieArchetypePolearm.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePolearm.Affordance,
   AutoMovieArchetypePolearm.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePolearm.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypePolearm.Dimension>(
       "polearm",
       POLEARM_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypePolearm.Kind = params.kind;
   // A spear's head is one catalogued spearhead whole; a lance's shaft is the read lance's overall length less its head.
+  if (!Object.hasOwn(POLEARM_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, POLEARM_BANDS);
   const model: IPolearmModel = draw.model<AutoMovieArchetypePolearm.Model>(
     "model",
     params.model,
@@ -45,6 +52,7 @@ export function createPolearmArchetype(
       ),
       ...model.figures,
     };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const d: Partial<Record<AutoMovieArchetypePolearm.Dimension, number>> =
     kind === "lance"
       ? {
@@ -135,5 +143,5 @@ export function createPolearmArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

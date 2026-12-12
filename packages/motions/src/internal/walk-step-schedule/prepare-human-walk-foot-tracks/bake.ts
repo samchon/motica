@@ -1,5 +1,6 @@
 import {
   AutoMovieEngineFilmTolerance,
+  AutoMovieEngineMotionSampling,
   AutoMovieEnginePhysicalRotationVector,
   AutoMovieEngineQuaternion,
 } from "@automovie/engine";
@@ -11,6 +12,7 @@ import { prepareHumanAdaptiveKnots } from "../../posture-curves/prepareHumanAdap
 import { polynomialThroughReads } from "../../prepared-tracks/polynomialThroughReads";
 import { type IWalkFootEnd } from "../../walk-foot-contacts/IWalkFootEnd";
 import type { IHumanWalkFootTracks } from "../IHumanWalkFootTracks";
+import type { IWalkFootRate } from "./IWalkFootRate";
 import type { IWalkFootSpan } from "./IWalkFootSpan";
 import { ZERO_TAIL } from "./ZERO_TAIL";
 import { quaternion } from "./quaternion";
@@ -38,6 +40,8 @@ export function bake(
     const relative: ReturnType<typeof prepareRelateHumanRotation> =
       prepareRelateHumanRotation(quaternion(origin));
     const duration: number = span.end - span.start;
+    const bias: ((u: number) => readonly number[]) | undefined =
+      prepareRateBias(span, duration, toeLever);
     const knots: ReturnType<typeof prepareHumanAdaptiveKnots> | undefined =
       span.read === undefined ? undefined : prepareHumanAdaptiveKnots({
         start: 0,
@@ -48,10 +52,14 @@ export function bake(
           const { ankle, rotation, toes }: IWalkFootEnd =
             u === 0 ? first : span.read!(u);
           const v: readonly number[] = relative(quaternion(rotation));
-          return [
+          const value: number[] = [
             ankle.x, ankle.y, ankle.z,
             v[0]! * lever, v[1]! * lever, v[2]! * lever, toes * toeLever,
           ];
+          const carried: readonly number[] | undefined = bias?.(u);
+          return carried === undefined
+            ? value
+            : value.map((lane, index) => lane - carried[index]!);
         },
       });
     const breaks: readonly number[] = knots?.times ?? [0, 1];
@@ -77,12 +85,18 @@ export function bake(
       }
       const reads: readonly (readonly number[])[] = Array.from(
         { length: 6 },
-        (_: unknown, j: number): readonly number[] =>
-          j === 0
+        (_: unknown, j: number): readonly number[] => {
+          const u: number = j === 5 ? b : a + ((b - a) * j) / 5;
+          const value: readonly number[] = j === 0
             ? knots.values[i - 1]!
             : j === 5
               ? knots.values[i]!
-              : knots.trajectory.position(a + ((b - a) * j) / 5),
+              : knots.trajectory.position(u);
+          const carried: readonly number[] | undefined = bias?.(u);
+          return carried === undefined
+            ? value
+            : value.map((lane, index) => lane + carried[index]!);
+        },
       );
       function at(value: readonly number[]): readonly number[] {
         return quaternion(
@@ -104,8 +118,35 @@ export function bake(
       );
       for (const axis of [0, 1, 2])
         position.push(...polynomialThroughReads(reads.map((r) => r[axis]!), length));
-      for (const axis of [0, 1, 2])
-        rotation.push(...polynomialThroughReads(vectors.map((r) => r[axis]!), length));
+      const firstRate: IWalkFootRate | undefined = i === 1 ? span.firstRate : undefined;
+      const lastRate: IWalkFootRate | undefined = b === 1 ? span.lastRate : undefined;
+      const endpoint: IWalkFootRate | undefined = firstRate ?? lastRate;
+      const carry: ((time: number) => number) | undefined =
+        endpoint === undefined ? undefined : AutoMovieEngineMotionSampling.prepareCarriedRate(length);
+      // Converting the whole span's rotation vector to this cell's own
+      // origin is nonlinear when the foot turns as it swings. Put back the
+      // exact local pitch rate at toe-off after that conversion.
+      const tangent: number[] | undefined = carry === undefined
+        ? undefined
+        : polynomialThroughReads(Array.from({ length: 6 }, (_, j) =>
+            firstRate !== undefined ? carry((j / 5) * length) : -carry(((5 - j) / 5) * length),
+          ), length);
+      for (const axis of [0, 1, 2]) {
+        const coefficients: number[] = polynomialThroughReads(vectors.map((r) => r[axis]!), length);
+        if (endpoint !== undefined && tangent !== undefined) {
+          const rate: number = axis === 0 ? endpoint.plantarflexion * Math.PI / 180 : 0;
+          let actual: number = coefficients[1]!;
+          if (firstRate === undefined)
+            actual = coefficients.reduce(
+              (sum, coefficient, power) =>
+                power === 0 ? sum : sum + power * coefficient * length ** (power - 1),
+              0,
+            );
+          for (let power: number = 1; power < coefficients.length; ++power)
+            coefficients[power]! += (rate - actual) * tangent[power]!;
+        }
+        rotation.push(...coefficients);
+      }
       angles.push(
         ...polynomialThroughReads(reads.map((r) => r[6]! / toeLever), length),
         0,
@@ -119,5 +160,29 @@ export function bake(
     position: { times, width: 3, degree: 5, coefficients: position },
     rotation: { times, width: 4, degree: 5, coefficients: rotation, origins },
     angles: { times, width: 3, degree: 5, coefficients: angles },
+  };
+}
+
+/**
+ * Fit the residual after removing the known endpoint slopes. Adding back the
+ * same quintic keeps the adaptive fit's tolerances and the physical rates.
+ */
+function prepareRateBias(
+  { firstRate, lastRate }: IWalkFootSpan,
+  duration: number,
+  toeLever: number,
+): ((u: number) => readonly number[]) | undefined {
+  const rate: IWalkFootRate | undefined = firstRate ?? lastRate;
+  if (rate === undefined) return undefined;
+  const carry: (t: number) => number = AutoMovieEngineMotionSampling.prepareCarriedRate(duration);
+  // Only one endpoint of a rocker or swing has a carried rate.
+  const { ankle, plantarflexion }: IWalkFootRate = rate;
+  const rotation: number = plantarflexion * toeLever;
+  return (u: number): readonly number[] => {
+    const share: number = firstRate === undefined
+      ? -carry((1 - u) * duration)
+      : carry(u * duration);
+    return [ankle.x * share, ankle.y * share, ankle.z * share,
+      rotation * share, 0, 0, rotation * share];
   };
 }

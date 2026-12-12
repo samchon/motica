@@ -17,14 +17,18 @@ export function measureContact(
 ): IPlacedObligation {
   const result: IAutoMoviePlacedContact.IResult =
     AutoMovieEngineCollision.measurePlacedContact(input);
-  if (!result.success && result.type === "unsupported")
+  const measured = result.value;
+  if (measured.type === "unsupported")
     return {
       success: false,
       type: "unsupported",
       reason:
         "The declared contact point, rigid frame or target was unavailable.",
     };
-  if (result.violations.length === 0) return checked(result.violations);
+  const violations = measured.type === "measured"
+    ? measured.violations
+    : [...(result.success ? [] : result.errors), ...(result.warnings ?? [])];
+  if (violations.length === 0) return checked(violations);
   const point: IAutoMovieVector3 | undefined =
     input.kind === "support"
       ? input.sample?.point
@@ -33,25 +37,25 @@ export function measureContact(
     point !== undefined && point !== null
       ? { point: { x: point.x, y: point.y, z: point.z } }
       : {};
-  if (!result.success && result.type === "invalid")
-    return { success: true, violations: result.violations, witness };
+  if (measured.type === "invalid")
+    return { success: true, violations, witness };
   const measurements: IAutoMovieInspectionDiagnostics.IMeasurement[] =
-    result.kind === "support" && input.kind === "support"
+    measured.kind === "support" && input.kind === "support"
       ? [
-          { name: "gap", value: result.gap, limit: input.maxGap, unit: "m" },
-          { name: "slip", value: result.slip, limit: input.maxSlip, unit: "m" },
+          { name: "gap", value: measured.gap, limit: input.maxGap, unit: "m" },
+          { name: "slip", value: measured.slip, limit: input.maxSlip, unit: "m" },
         ]
-      : result.kind === "grip" && input.kind === "grip"
+      : measured.kind === "grip" && input.kind === "grip"
         ? [
             {
               name: "distance",
-              value: result.distance,
+              value: measured.distance,
               limit: input.maxDistance,
               unit: "m",
             },
             {
               name: "angle",
-              value: result.angle,
+              value: measured.angle,
               limit: input.maxAngle,
               unit: "rad",
             },
@@ -59,7 +63,7 @@ export function measureContact(
         : [];
   return {
     success: true,
-    violations: result.violations,
+    violations,
     witness: { ...witness, measurements },
   };
 }

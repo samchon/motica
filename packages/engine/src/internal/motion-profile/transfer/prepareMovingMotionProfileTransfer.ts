@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionProfile,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionProfile } from "../../../motion/AutoMovieEngineMotionProfile";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import type { IMotionProfileTransferBlock } from "./IMotionProfileTransferBlock";
 import { prepareMotionTransferAtDuration } from "./prepareMotionTransferAtDuration";
 import { prepareMotionTransferBlock } from "./prepareMotionTransferBlock";
@@ -13,10 +13,10 @@ import { synchronizeMotionTransferTime } from "./synchronizeMotionTransferTime";
 
 /** Synchronize jerk sections without stretching the prescribed boundary derivatives. */
 export function prepareMovingMotionProfileTransfer(input: AutoMovieEngineMotionProfile.ITransfer):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionProfile.ITransferPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionProfile.TransferRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionProfile.ITransferPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionProfile.TransferRefusal> {
   const { joints, start, synchronize = "time", duration } = input;
-  const insufficient = (value: number, minimum?: number): IAutoMovieEngineRefusal<"duration"> => ({
+  const insufficient = (value: number, minimum?: number): IKernelRefusal<"duration"> => ({
     success: false,
     type: "duration",
     axis: "duration",

@@ -1,7 +1,4 @@
-import type {
-  IAutoMoviePoses,
-  IAutoMovieRigidTransform,
-} from "@automovie/interface";
+import type { IAutoMoviePoses } from "@automovie/interface";
 
 import { qualifyPlanPhysicalCoupledTargets } from "./qualifyPlanPhysicalCoupledTargets";
 
@@ -15,13 +12,10 @@ export function localPlanPhysicalCoupledTargetsView(
   const keys: string[] = names.map((bone: string): string =>
     qualifyPlanPhysicalCoupledTargets(body, bone),
   );
-  return (poses: IAutoMoviePoses): IAutoMoviePoses =>
-    Object.fromEntries(
-      names.map(
-        (bone: string, index: number): [string, IAutoMovieRigidTransform] => [
-          bone,
-          poses[keys[index]!]!,
-        ],
-      ),
-    );
+  return (poses: IAutoMoviePoses): IAutoMoviePoses => {
+    const local: Record<string, IAutoMoviePoses[string]> = Object.create(null);
+    for (const [index, bone] of names.entries())
+      local[bone] = poses[keys[index]!]!;
+    return local;
+  };
 }

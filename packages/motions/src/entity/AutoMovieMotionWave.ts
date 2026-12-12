@@ -4,8 +4,8 @@ import type {
   IAutoMovieFluidSpraySample,
   IAutoMovieFluidState,
   IAutoMovieFluidSurface,
-  IAutoMovieMotionPreparationSuccess,
-  IAutoMovieValidationFailure,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
   IAutoMovieWaterSurfaceGerstner,
   IAutoMovieWaterSurfaceSea,
 } from "@automovie/interface";
@@ -101,7 +101,7 @@ export namespace AutoMovieMotionWave {
    * retain playback state.
    *
    * @param props Admitted fluid inputs, consecutive solved states and a film cue.
-   * @returns Placed spray and surface readers, or located domain, state or clock violations.
+   * @returns Placed spray and surface readers, or null with located domain, state or clock violations.
    * @see {@link AutoMovieEngineFluid.prepareFluidSpray}
    * @see {@link AutoMovieEngineFluid.prepareFluidSurfaceGeometry}
    * @evidence contracts/development/common.md#meaningful-documentation Specifies the cue, half-open stepping, solver clock and refusals.
@@ -110,7 +110,7 @@ export namespace AutoMovieMotionWave {
    */
   export function spray(
     props: ISpray,
-  ): IAutoMovieMotionPreparationSuccess<IPreparedSpray> | IAutoMovieValidationFailure {
+  ): IAutoMovieResult<IPreparedSpray, IAutoMovieConstraintError, null> {
     return sprayImplementation(props);
   }
 }

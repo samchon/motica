@@ -23,14 +23,13 @@ export namespace AutoMovieArchetypeSurfboard {
    * @param seed The seed that draws the board when it is not given and every
    *   dimension left free inside its band; absent, the first board and the
    *   middle of each band.
-   * @returns The board.
-   * @throws {AutoMovieArchetypeRefusal} For a board the chart does not list, or
-   *   a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeSurfboard.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSurfboard.Affordance,
     AutoMovieArchetypeSurfboard.Dimension
   > {

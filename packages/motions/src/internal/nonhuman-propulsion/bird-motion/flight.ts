@@ -14,5 +14,26 @@ export function flight<Link extends string>(
 ): AutoMovieMotionBird.IFlightResult<Link> {
   const course: ReturnType<typeof AutoMovieEngineMotionFlight.prepare> =
     AutoMovieEngineMotionFlight.prepare(props.course);
-  return course.success ? bindWings(props, course.value) : course;
+  const wings = bindWings(props, course.value);
+  const warnings: AutoMovieMotionBird.IFlightError[] = [
+    ...(course.warnings?.map((error) => ({
+      ...error,
+      path: "$input.course" + error.path.slice("$input".length),
+    })) ?? []),
+    ...(wings.warnings ?? []),
+  ];
+  const advice = warnings.length === 0 ? {} : { warnings };
+  if (course.success) return { ...wings, ...advice };
+  return {
+    success: false,
+    value: wings.value,
+    errors: [
+      ...course.errors.map((error) => ({
+        ...error,
+        path: "$input.course" + error.path.slice("$input".length),
+      })),
+      ...(wings.success ? [] : wings.errors),
+    ],
+    ...advice,
+  };
 }

@@ -1,6 +1,15 @@
 import type { AutoMovieInspectionShade } from "@automovie/interface";
 
-/** A host's request for a render operation or its observed completion. */
+/**
+ * A host's request for a render operation or its observed completion.
+ *
+ * Operations may overlap. A drawn video asks for frames ahead of the one it
+ * writes, so a `draw-frame` request and its passes can precede the writes of
+ * earlier frames, and their acknowledgements can arrive after later requests.
+ * Match an acknowledgement to its request by stage and frame, or by seconds
+ * and pass for a `draw-pass`. The operation a stopped run waits on is the
+ * oldest one requested and not acknowledged.
+ */
 export type IAutoMovieRenderDrawActivity =
   | IAutoMovieRenderDrawActivity.IRequested
   | IAutoMovieRenderDrawActivity.IAcknowledged;

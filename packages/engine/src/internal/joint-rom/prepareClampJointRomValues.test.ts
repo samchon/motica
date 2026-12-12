@@ -40,6 +40,18 @@ describe("prepareClampJointRomValues", () => {
     assert.equal(clamp(120, 120, null).abduction, 100);
   });
 
+  test("raises the external-rotation ceiling with flexion and keeps internal rotation", () => {
+    // Flexed 60 of 90 degrees, the ceiling rises from 45 two thirds of the way to 60: 55.
+    const clamp = prepareClampJointRomValues("leftUpperLeg", {
+      ...BOX,
+      twist: { min: -45, max: 45 },
+      twistFlexed: { flexion: 90, max: 60 },
+    });
+    assert.equal(clamp(60, 0, 70).twist, 55);
+    assert.equal(clamp(0, 0, 70).twist, 45);
+    assert.equal(clamp(90, 0, -70).twist, -45);
+  });
+
   test("pulls flexion and abduction back along the line to the box's neutral until the swing fits the cone", () => {
     const clamp = prepareClampJointRomValues("leftUpperArm", {
       flexion: { min: -90, max: 90 },

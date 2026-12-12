@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { test } from "vitest";
 import type { IAutoMovieEnvironmentContribution, IAutoMovieEnvironmentModule } from "@automovie/interface";
 
 import type { IFurnishingRectRect } from "./IFurnishingRectRect";
 import { ROOM_CLEARANCES } from "./ROOM_CLEARANCES";
 import { createOfficeKit } from "./createOfficeKit";
+import { requireFurnishingRefusal } from "./requireFurnishingRefusal";
 import { measureFurnishRoom } from "./measureFurnishRoom";
 import { overlapsFurnishingRect } from "./overlapsFurnishingRect";
 
@@ -41,7 +43,7 @@ assert.ok(APPROACH_WIDTH !== null, "ADA 305.3 gives the clear floor a width");
 
 test("stands the filing cabinet so its forward approach reaches the -x wall's run corner", (): void => {
   for (const seed of [undefined, 4]) {
-    const filing = rect(createOfficeKit({ room: ROOM, desks: 1 })(context(seed)), "filing", 90);
+    const filing = rect(requireArchetypeFixture(createOfficeKit({ room: ROOM, desks: 1 })(context(seed))), "filing", 90);
     close(filing.minX, -4);
     const centre: number = (filing.minZ + filing.maxZ) / 2;
     close(Math.max(filing.maxZ, centre + APPROACH_WIDTH / 2), 3);
@@ -49,13 +51,13 @@ test("stands the filing cabinet so its forward approach reaches the -x wall's ru
 });
 
 test("starts the bookcase at the +x wall's run corner, its back on the wall", (): void => {
-  const bookcase = rect(createOfficeKit({ room: ROOM, desks: 1 })(context(undefined)), "bookcase", -90);
+  const bookcase = rect(requireArchetypeFixture(createOfficeKit({ room: ROOM, desks: 1 })(context(undefined))), "bookcase", -90);
   close(bookcase.maxX, 4);
   close(bookcase.minZ, -3);
 });
 
 test("turns each chair to its desk, front at the desk's edge, clear of the filing approach", (): void => {
-  const result = createOfficeKit({ room: ROOM, desks: 3 })(context(undefined));
+  const result = requireArchetypeFixture(createOfficeKit({ room: ROOM, desks: 3 })(context(undefined)));
   const filing = rect(result, "filing", 90);
   const centre: number = (filing.minZ + filing.maxZ) / 2;
   const approach: IFurnishingRectRect = {
@@ -74,9 +76,7 @@ test("turns each chair to its desk, front at the desk's edge, clear of the filin
 });
 
 test("refuses more desks than the room holds", (): void => {
-  assert.throws(() => createOfficeKit({ room: ROOM, desks: 40 })(context(undefined)), {
-    name: "AutoMovieArchetypeRefusal",
-    axis: "desks",
-    value: 40,
-  });
+  const finding = requireFurnishingRefusal(createOfficeKit({ room: ROOM, desks: 40 })(context(undefined)));
+  assert.equal(finding.axis, "desks");
+  assert.equal(finding.value, 40);
 });

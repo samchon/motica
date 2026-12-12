@@ -17,6 +17,10 @@ export interface IAutoMovieMotionProfileBraked {
   /** The film second it is launched. */
   start: number;
 
-  /** The launch speed, the joint's unit per second, positive. */
+  /**
+   * The launch speed, the joint's unit per second, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   rate: number;
 }

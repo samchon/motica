@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -8,15 +8,15 @@ import { AutoMovieEngineMath as M } from "../../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion as Q } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as V } from "../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionCrowd as Crowd } from "../../motion/AutoMovieEngineMotionCrowd";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { AutoMovieEngineRandom } from "../../random/AutoMovieEngineRandom";
 
 /** Advance all headings from the previous population before moving any animal. */
 export function prepareFlock(
   props: Crowd.IFlock,
 ):
-  | IAutoMovieMotionPreparationSuccess<Crowd.IFlockPlan>
-  | IAutoMovieEngineRefusal<Crowd.FlockRefusal> {
+  | IAutoMovieResult.ISuccess<Crowd.IFlockPlan, never>
+  | IKernelRefusal<Crowd.FlockRefusal> {
   const { start, end, speed, turn, repulsion, orientation, attraction } = props;
   const step = props.step ?? 0.1;
   function refuse(
@@ -26,7 +26,7 @@ export function prepareFlock(
     minimum: number,
     unit: string,
     fix: string,
-  ): IAutoMovieEngineRefusal<Crowd.FlockRefusal> {
+  ): IKernelRefusal<Crowd.FlockRefusal> {
     return {
       success: false,
       type,

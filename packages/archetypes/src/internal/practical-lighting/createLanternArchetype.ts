@@ -6,7 +6,7 @@ import { lanternPracticalLightConstruction } from "./lanternPracticalLightConstr
 export function createLanternArchetype(
   params: AutoMovieArchetypeLantern.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLantern.Affordance,
   AutoMovieArchetypeLantern.Dimension
 > {

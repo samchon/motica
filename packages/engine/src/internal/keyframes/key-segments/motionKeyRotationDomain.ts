@@ -1,10 +1,10 @@
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 
 /** Refuse an unusable rotation key or spacing. */
 export function motionKeyRotationDomain(
   axis: string,
   value: number,
-): IAutoMovieEngineRefusal<"domain"> {
+): IKernelRefusal<"domain"> {
   return {
     success: false,
     type: "domain",

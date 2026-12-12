@@ -1,43 +1,32 @@
 import type {
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
 } from "../../authoring/AutoMovieMotionHumanAuthoring";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
 import { AutoMovieMotionHumanStep } from "../../authoring/AutoMovieMotionHumanStep";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
+import { GAIT_YIELDS } from "../locomotion/GAIT_YIELDS";
+import { walkCuts } from "../locomotion/walkCuts";
 
 /** Prepare the authored walk with its footfalls, cuts and available overlays. */
 export function prepareHumanWalkAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWalkParams>,
-): IAutoMovieMotionHumanPrepared {
-  const { phases, base }: IAutoMovieMotionHumanStep.IPreparedWalk =
-    AutoMovieMotionHumanStep.prepareWalk(context, context.params);
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
-      rows: [
-        { target: "stand", window: "anytime", blend: "deliberate" },
-        { target: "walk", window: "anytime", blend: "deliberate" },
-        { target: "run", window: "anytime", blend: "deliberate" },
-        { target: "approach", window: "anytime", blend: "deliberate" },
-        { target: "jump", window: "anytime", blend: 0.15 },
-        { target: "look", window: { start: 1, end: 1 }, blend: "deliberate" },
-        {
-          target: "gesture",
-          window: { start: 1, end: 1 },
-          blend: "deliberate",
-        },
-        { target: "rest", window: { start: 1, end: 1 }, blend: "deliberate" },
-        { target: "sit", window: { start: 1, end: 1 }, blend: "deliberate" },
-      ],
-    }),
-    yields: ["head", "leftHand", "rightHand", "leftArm", "rightArm"],
-    phases,
-    base,
-    parts: [],
-  });
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const walk: ReturnType<typeof AutoMovieMotionHumanStep.prepareWalk> = AutoMovieMotionHumanStep.prepareWalk(context, context.params);
+  if (!walk.success && walk.value === null) return { ...walk, value: null };
+  const { phases, base } = walk.value!;
+  return prepareHumanSupportedAction(context, phases, { ...walk, value: base }, (admitted) =>
+    AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      interrupts: walkCuts,
+      yields: GAIT_YIELDS,
+      phases,
+      base: admitted,
+      parts: [],
+    }));
 }

@@ -6,7 +6,7 @@ import { ashtrayVesselConstruction } from "./ashtrayVesselConstruction";
 export function createAshtrayArchetype(
   params: AutoMovieArchetypeAshtray.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeAshtray.Affordance,
   AutoMovieArchetypeAshtray.Dimension
 > {

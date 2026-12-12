@@ -5,6 +5,8 @@ import type { IAutoMovieQuaternion } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IStance } from "../pickup/pick-up-posture/IStance";
 import { preparePickUpPostureShoulder } from "../prop-handling/preparePickUpPostureShoulder";
 import { humanReachStance } from "./humanReachStance";
 
@@ -22,7 +24,7 @@ describe("humanReachStance", async () => {
       y: rightShoulder.y - 0.15,
       z: rightShoulder.z + 0.25,
     };
-    assert.equal(humanReachStance(context, "right", IDENTITY, [closeStop]), null);
+    assert.equal(requireMotionValue(humanReachStance(context, "right", IDENTITY, [closeStop])), null);
   });
 
   test("adjusts stance when a stop lies below standing arm reach near the floor", () => {
@@ -31,7 +33,7 @@ describe("humanReachStance", async () => {
       y: 0.15,
       z: rightShoulder.z + 0.3,
     };
-    const stance = humanReachStance(context, "right", IDENTITY, [lowStop]);
+    const stance: IStance | null = requireMotionValue(humanReachStance(context, "right", IDENTITY, [lowStop]));
     const shoulderOf = preparePickUpPostureShoulder(context, "right");
     assert.ok(stance !== null);
     assert.ok(shoulderOf(stance.posture).y < shoulderOf(context.entry.posture).y);

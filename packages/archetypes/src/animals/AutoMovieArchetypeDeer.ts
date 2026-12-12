@@ -25,16 +25,12 @@ export namespace AutoMovieArchetypeDeer {
    * @param seed Without a fixed cohort, draws whole adult references uniformly;
    *   seedless construction retains the male reference. An explicit antler
    *   request admits only the sourced male reference.
-   * @returns The model; bare selected male/female references use their
-   *   respective 60.4/39.5 kg means.
-   * @throws {AutoMovieArchetypeRefusal} For unsupported cohorts, female
-   *   antlers, invalid mass/lead, or a lead without explicitly authored
-   *   whole-model mass.
+   * @returns The deer or independent findings for its cohort, antlers, mass, timing and lead.
    */
   export function create(
     params: AutoMovieArchetypeDeer.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     CreateCohortQuadrupedAffordance,
     AutoMovieArchetypeQuadrupedBody.Dimension
   > {

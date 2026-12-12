@@ -47,10 +47,7 @@ export namespace AutoMovieArchetypeEquineDraggedLoad {
    * @param load A load from `AutoMovieArchetypeDragged.create`.
    * @param params The trace length, depth, headland lifts, declared draught and
    *   capacity, and footing.
-   * @returns The load's ride by film second.
-   * @throws {AutoMovieArchetypeRefusal} For a horse without the harness's
-   *   points of draft, nonpositive lengths, a negative depth, a draught over
-   *   capacity, and a ground plane missing under the load.
+   * @returns The load's ride or findings about the harness, load, trace or ground.
    */
   export function create(
     ride: AutoMovieArchetypeRide.IRide<
@@ -66,7 +63,7 @@ export namespace AutoMovieArchetypeEquineDraggedLoad {
       AutoMovieArchetypeDragged.Dimension
     >,
     params: AutoMovieArchetypeEquineDraggedLoad.IParams,
-  ): AutoMovieArchetypeEquineDraggedLoad.IRide {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineDraggedLoad.IRide> {
     return createEquineDraggedLoadArchetype(ride, horse, load, params);
   }
 
@@ -152,7 +149,7 @@ export namespace AutoMovieArchetypeEquineDraggedLoad {
     /** The horse ride's duration. */
     duration: number;
     /** The load at a film second, held at the ride's ends outside it. */
-    at: (t: number) => ISample;
+    at: (t: number) => AutoMovieArchetype.IAdmission<ISample>;
     /**
      * The horse's driving lines at a film second, from its bit rings to the
      * world point a walking driver holds them at, such as a ploughman's
@@ -161,6 +158,6 @@ export namespace AutoMovieArchetypeEquineDraggedLoad {
     lines: (
       t: number,
       held: IAutoMovieVector3,
-    ) => readonly AutoMovieArchetypeRide.ILineState[];
+    ) => AutoMovieArchetype.IAdmission<readonly AutoMovieArchetypeRide.ILineState[]>;
   }
 }

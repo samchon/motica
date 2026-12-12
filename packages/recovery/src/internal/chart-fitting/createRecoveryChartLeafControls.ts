@@ -1,4 +1,10 @@
-import type { IAutoMovieRecoveryChartLeafControls } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartLeafControls,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Define bicubic control relations for a complete axis-aligned unit-square
@@ -6,9 +12,18 @@ import type { IAutoMovieRecoveryChartLeafControls } from "@automovie/interface";
  */
 export function createRecoveryChartLeafControls(
   input: IAutoMovieRecoveryChartLeafControls.IInput,
-): IAutoMovieRecoveryChartLeafControls.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartLeafControls.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A conforming normalized leaf partition and representable affine controls within its budget.",
+      reason,
+      "Correct the named leaf layout or provide sufficient coefficient capacity.",
+    );
+  }
   if (input.leaves.length === 0 || input.maxControls < 1)
-    throw new Error(
+    return refuse(
+      "$input", { leaves: input.leaves.length, limit: input.maxControls },
       "A nonempty leaf partition and a positive safe control budget are required",
     );
   const names: Set<string> = new Set();
@@ -27,7 +42,8 @@ export function createRecoveryChartLeafControls(
       leaf.bounds[0] >= leaf.bounds[1] ||
       leaf.bounds[2] >= leaf.bounds[3]
     )
-      throw new Error(
+      return refuse(
+        `$input.leaves[${p}]`, leaf,
         "Leaf names must be unique and every normalized rectangle must have positive widths",
       );
     names.add(leaf.id);
@@ -52,11 +68,14 @@ export function createRecoveryChartLeafControls(
   for (const axis of [0, 1])
     for (const line of [0, 1])
       if (!lines.has(`${axis}:${line}`))
-        throw new Error(
+        return refuse(
+          "$input.leaves", { axis, line },
           "The leaf partition omits an entire unit-square boundary",
         );
   const masters: IRecoveryChartLeafControlsMaster[] = [];
+  let intervalCount: number = 0;
   for (const [lineKey, group] of lines) {
+    intervalCount += group.intervals.size;
     const intervals: [
       string,
       typeof group.intervals extends Map<string, infer T> ? T : never,
@@ -72,7 +91,8 @@ export function createRecoveryChartLeafControls(
       while (stack.length && stack.at(-1)![1].end <= interval.start)
         stack.pop();
       if (stack.length && interval.end > stack.at(-1)![1].end)
-        throw new Error(
+        return refuse(
+          "$input.leaves", { axis: group.axis, line: group.line, start: interval.start, end: interval.end },
           "Collinear leaf edges overlap without a nested master interval",
         );
       if (!stack.length)
@@ -100,7 +120,7 @@ export function createRecoveryChartLeafControls(
     );
     const exterior: boolean = group.line === 0 || group.line === 1;
     if (exterior && (points[0] !== 0 || points.at(-1) !== 1))
-      throw new Error("The leaf partition leaves an exterior boundary gap");
+      return refuse("$input.leaves", { axis: group.axis, line: group.line, range: [points[0], points.at(-1)] }, "The leaf partition leaves an exterior boundary gap");
     let positive: number = 0,
       negative: number = 0;
     for (let i: number = 0; i < points.length; i++) {
@@ -113,7 +133,8 @@ export function createRecoveryChartLeafControls(
           ? positive + negative !== 1
           : positive + negative !== 0 && (positive !== 1 || negative !== 1)
       )
-        throw new Error(
+        return refuse(
+          "$input.leaves", { axis: group.axis, line: group.line, interval: [points[i], points[i + 1]], positive, negative },
           "Atomic leaf edge coverage has a gap, overlap or unopposed interior incident",
         );
       if (
@@ -126,20 +147,19 @@ export function createRecoveryChartLeafControls(
             ? positive !== 0
             : negative !== 0)
       )
-        throw new Error(
+        return refuse(
+          "$input.leaves", { axis: group.axis, line: group.line, positive, negative },
           "An exterior leaf edge has an invalid incident direction",
         );
     }
     if (positive !== 0 || negative !== 0)
-      throw new Error("Atomic leaf edge events do not close");
+      return refuse("$input.leaves", { axis: group.axis, line: group.line, positive, negative }, "Atomic leaf edge events do not close");
   }
   let controls: number = 0;
   const ids: Map<string, number> = new Map();
   function allocate(key: string): number {
     const old: number | undefined = ids.get(key);
     if (old !== undefined) return old;
-    if (controls >= input.maxControls)
-      throw new Error("Leaf coefficient assembly exceeds maxControls");
     ids.set(key, controls);
     return controls++;
   }
@@ -148,7 +168,15 @@ export function createRecoveryChartLeafControls(
   }
   for (const leaf of input.leaves)
     for (const u of [leaf.bounds[0], leaf.bounds[1]])
-      for (const v of [leaf.bounds[2], leaf.bounds[3]]) corner(u, v);
+      for (const v of [leaf.bounds[2], leaf.bounds[3]]) {
+        corner(u, v);
+        if (controls > input.maxControls)
+          return refuse("$input.maxControls", { required: controls, limit: input.maxControls }, "Leaf coefficient assembly exceeds maxControls");
+      }
+  // Each distinct interval has two handles, and each leaf has four interior controls.
+  const required: number = controls + 2 * intervalCount + 4 * input.leaves.length;
+  if (required > input.maxControls)
+    return refuse("$input.maxControls", { required, limit: input.maxControls }, "Leaf coefficient assembly exceeds maxControls");
   const edges: IAutoMovieRecoveryChartLeafControls.IResult["edges"] = [];
   const masterEdges: Map<string, (typeof edges)[number]> = new Map();
   const relationMap: Map<
@@ -159,13 +187,13 @@ export function createRecoveryChartLeafControls(
     id: number,
     row: readonly number[],
     source: readonly number[],
-  ): void {
+  ): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> | null {
     const combined: Map<number, number> = new Map();
     for (let k: number = 0; k < 4; k++) {
       const value: number = (combined.get(source[k]!) ?? 0) + row[k]!;
       // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
       if (Math.abs(value) === Infinity)
-        throw new Error("A restricted edge coefficient overflowed");
+        return refuse("$input.leaves", { control: id, source: source[k], coefficient: value }, "A restricted edge coefficient overflowed");
       if (value === 0) combined.delete(source[k]!);
       else combined.set(source[k]!, value);
     }
@@ -178,7 +206,7 @@ export function createRecoveryChartLeafControls(
         } => ({ id: control, weight }),
       );
     if (terms.length === 1 && terms[0]!.id === id && terms[0]!.weight === 1)
-      return;
+      return null;
     const previous: IRecoveryChartLeafControlsPreviousItem[] | undefined =
       relationMap.get(id);
     if (
@@ -189,10 +217,12 @@ export function createRecoveryChartLeafControls(
             term.id !== terms[k]!.id || term.weight !== terms[k]!.weight,
         ))
     )
-      throw new Error(
+      return refuse(
+        "$input.leaves", { control: id, previous, terms },
         "One UV corner or edge control has conflicting affine relations",
       );
     if (!previous) relationMap.set(id, terms);
+    return null;
   }
   function split(matrix: number[][], t: number): [number[][], number[][]] {
     const triangle: number[][][] = [
@@ -265,7 +295,8 @@ export function createRecoveryChartLeafControls(
           value.control,
         );
         if (previous && (previous.u !== value.u || previous.v !== value.v))
-          throw new Error(
+          return refuse(
+            "$input.leaves", { control: value.control, previous, current: value },
             "One outer master control has conflicting UV locations",
           );
         boundaryMap.set(value.control, value);
@@ -296,7 +327,8 @@ export function createRecoveryChartLeafControls(
         (interval.start !== edge.start && normalized[0] === 0) ||
         (interval.end !== edge.end && normalized[1] === 1)
       )
-        throw new Error(
+        return refuse(
+          "$input.leaves", { interval: fullKey, normalized },
           "A nested edge interval has no representable canonical phase mapping",
         );
       intervalBindings.set(fullKey, {
@@ -338,8 +370,10 @@ export function createRecoveryChartLeafControls(
           pointRows.set(pointKey, split(identity, phase!)[0][3]!);
         matrix[slot!] = pointRows.get(pointKey)!;
       }
-      for (let k: number = 0; k < 4; k++)
-        register(target[k]!, matrix[k]!, edge.controlIds);
+      for (let k: number = 0; k < 4; k++) {
+        const refusal: ReturnType<typeof register> = register(target[k]!, matrix[k]!, edge.controlIds);
+        if (refusal !== null) return refusal;
+      }
       intervalControls.set(fullKey, target);
     }
   const patches: IAutoMovieRecoveryChartLeafControls.IResult["patches"] = [],
@@ -359,7 +393,8 @@ export function createRecoveryChartLeafControls(
       for (let k: number = 0; k < 4; k++) {
         const slot: number = sideSlots[side]![k]!;
         if (controlIds[slot] !== -1 && controlIds[slot] !== source[k])
-          throw new Error(
+          return refuse(
+            `$input.leaves[${p}]`, { side, slot, previous: controlIds[slot], current: source[k] },
             "Patch corner identity conflicts between its incident sides",
           );
         controlIds[slot] = source[k]!;
@@ -388,7 +423,8 @@ export function createRecoveryChartLeafControls(
         const target: number = terms[frame.next++]!.id;
         if (!relationMap.has(target)) continue;
         if (state[target] === 1)
-          throw new Error(
+          return refuse(
+            "$input.leaves", { control: frame.id, target },
             "Leaf coefficient relations contain a dependency cycle",
           );
         if (state[target] === 0) {
@@ -399,21 +435,25 @@ export function createRecoveryChartLeafControls(
     }
   for (const control of boundaryMap.keys())
     if (relationMap.has(control))
-      throw new Error(
+      return refuse(
+        "$input.leaves", control,
         "An outer master control is dependent and cannot be fixed independently",
       );
   return {
-    controls,
-    patches,
-    relations: [...relationMap].map(
-      ([id, terms]: [number, { id: number; weight: number }[]]): {
-        id: number;
-        terms: { id: number; weight: number }[];
-      } => ({ id, terms }),
-    ),
-    edges,
-    bindings,
-    boundary: [...boundaryMap.values()],
+    success: true,
+    value: {
+      controls,
+      patches,
+      relations: [...relationMap].map(
+        ([id, terms]: [number, { id: number; weight: number }[]]): {
+          id: number;
+          terms: { id: number; weight: number }[];
+        } => ({ id, terms }),
+      ),
+      edges,
+      bindings,
+      boundary: [...boundaryMap.values()],
+    },
   };
 }
 

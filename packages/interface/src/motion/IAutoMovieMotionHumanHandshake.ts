@@ -26,7 +26,12 @@ export namespace IAutoMovieMotionHumanHandshake {
      */
     hand?: AutoMovieHumanSide;
 
-    /** Pump cycles, a whole number of at least 1; 2 when absent. */
+    /**
+     * Pump cycles, a whole number of at least 1; 2 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count?: number;
 
     /**

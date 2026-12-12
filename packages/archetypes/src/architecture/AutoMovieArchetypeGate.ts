@@ -19,14 +19,13 @@ export namespace AutoMovieArchetypeGate {
    *   applicable dimensions. The default ID is `gate`.
    * @param seed Numeric seed for omitted settings. Omission uses lane `457` for
    *   a turnstile or `615` for a speed gate and the band midpoints.
-   * @returns The static barrier, nominal aperture and cabinet top surface.
-   * @throws {AutoMovieArchetypeRefusal} If a kind, lane or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeGate.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGate.Affordance,
     AutoMovieArchetypeGate.Dimension
   > {

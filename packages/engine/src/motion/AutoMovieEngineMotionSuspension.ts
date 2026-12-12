@@ -35,7 +35,7 @@ export namespace AutoMovieEngineMotionSuspension {
    */
   export function prepare(
     props: IAutoMovieMotionSuspension.IProps,
-  ): IAutoMovieMotionSuspension.ISuccess | IAutoMovieMotionSuspension.IFailure {
+  ): IAutoMovieMotionSuspension.IResult {
     return suspensionPrepare(props);
   }
 }

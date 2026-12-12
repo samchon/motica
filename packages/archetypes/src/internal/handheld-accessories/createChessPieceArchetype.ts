@@ -4,7 +4,8 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeChessPiece } from "../../props/AutoMovieArchetypeChessPiece";
+import type { AutoMovieArchetypeChessPiece } from "../../props/AutoMovieArchetypeChessPiece";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 import { CHESS_PIECE_BASE } from "./CHESS_PIECE_BASE";
 import { CHESS_PIECE_HEIGHTS } from "./CHESS_PIECE_HEIGHTS";
 import { CHESS_PIECE_MASS_PER_HEIGHT } from "./CHESS_PIECE_MASS_PER_HEIGHT";
@@ -12,12 +13,21 @@ import { CHESS_PIECE_MASS_PER_HEIGHT } from "./CHESS_PIECE_MASS_PER_HEIGHT";
 /** Build a wooden chess piece standing on its base at Y zero. */
 export function createChessPieceArchetype(
   params: AutoMovieArchetypeChessPiece.IParams,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeChessPiece.Affordance,
   AutoMovieArchetypeChessPiece.Dimension
 > {
   const kind: AutoMovieArchetypeChessPiece.Kind = params.kind;
   const side: AutoMovieArchetypeChessPiece.Side = params.side ?? "white";
+  const errors = [
+    ...(Object.hasOwn(CHESS_PIECE_HEIGHTS, kind)
+      ? []
+      : refuseArchetypeVariant("chessPiece", "kind", kind, CHESS_PIECE_HEIGHTS).errors),
+    ...(Object.hasOwn(CHESS_PIECE_COLORS, side)
+      ? []
+      : refuseArchetypeVariant("chessPiece", "side", side, CHESS_PIECE_COLORS).errors),
+  ];
+  if (errors.length > 0) return { success: false, value: null, errors };
   const height: number = CHESS_PIECE_HEIGHTS[kind];
   const base: number = CHESS_PIECE_BASE * height;
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeChessPiece.Dimension> =
@@ -38,7 +48,7 @@ export function createChessPieceArchetype(
     material: "wood",
     draw,
   });
-  const color: string = side === "white" ? "#efe4cf" : "#2b2622";
+  const color: string = CHESS_PIECE_COLORS[side];
   builder.rod(
     "base",
     base / 2,
@@ -83,5 +93,11 @@ export function createChessPieceArchetype(
     ),
     extent: null,
   });
-  return builder.build(CHESS_PIECE_MASS_PER_HEIGHT * height);
+  return { success: true, value: builder.build(CHESS_PIECE_MASS_PER_HEIGHT * height) };
 }
+
+/** The contrasting finishes for the two sides. */
+const CHESS_PIECE_COLORS: Readonly<Record<AutoMovieArchetypeChessPiece.Side, string>> = {
+  white: "#efe4cf",
+  black: "#2b2622",
+};

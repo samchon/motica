@@ -8,7 +8,7 @@ import type {
   IAutoMovieModel,
   IAutoMoviePlanarPoint,
   IAutoMovieValidateBuiltEnvironment,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -19,7 +19,7 @@ import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/Aut
 import { appendGraphCycles } from "../validation-shared/appendGraphCycles";
 import { collectDeclaredIds } from "../validation-shared/collectDeclaredIds";
 import type { IValidateBuiltEnvironmentBoundaries } from "./IValidateBuiltEnvironmentBoundaries";
-import { appendNested } from "./appendNested";
+import { appendNested } from "../validation-shared/appendNested";
 import { validateBuiltBoundaries } from "./validateBuiltBoundaries";
 import { validateBuiltBuildings } from "./validateBuiltBuildings";
 import { validateBuiltCarriageService } from "./validateBuiltCarriageService";
@@ -46,7 +46,7 @@ const CONNECTOR_KINDS: readonly IAutoMovieBuiltConnector["kind"][] = [
 
 export function validateBuiltEnvironment(
   props: IAutoMovieValidateBuiltEnvironment.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const environment: IAutoMovieBuiltEnvironment = props.environment;
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

@@ -13,4 +13,7 @@ export interface IClimbStairsFeetFoot {
    * The index of the print it bears on; none while it swings.
    */
   print?: number;
+
+  /** Proportion of the toe rocker during this foot's airborne transfer. */
+  rocker?: number;
 }

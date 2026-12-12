@@ -4,7 +4,7 @@ import type {
   IAutoMovieMotionHumanCatchObject,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { catchObject } from "./catchObject";
 import { prepareStageCatch } from "./prepareStageCatch";
 import { stageCatchHands } from "./stageCatchHands";
@@ -32,7 +32,7 @@ export const stageCatch: IAutoMovieMotionHumanCatchObject.IStageLaw = {
   ...catchObject,
   name: "stageCatch",
   family: catchObject.name,
-  accepts: AutoMovieMotionHumanCut.table({
+  accepts: defineHumanCuts({
     rows: [
       { target: "gesture", window: "anytime", blend: "quick" },
       { target: "look", window: "anytime", blend: "quick" },
@@ -46,5 +46,8 @@ export const stageCatch: IAutoMovieMotionHumanCatchObject.IStageLaw = {
   }),
   plan: (
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCatchObject.IStageParams>,
-  ): IAutoMovieMotionHumanCatchObject.IPlan => prepareStageCatch(context).plan,
+  ): ReturnType<IAutoMovieMotionHumanCatchObject.IStageLaw["plan"]> => {
+    const fitted = prepareStageCatch(context);
+    return fitted.success ? { ...fitted, value: fitted.value.plan } : fitted;
+  },
 };

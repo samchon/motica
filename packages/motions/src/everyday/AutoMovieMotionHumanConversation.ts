@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanConversation,
-  IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
 } from "@automovie/interface";
 
@@ -22,8 +21,7 @@ export namespace AutoMovieMotionHumanConversation {
    *
    * @param props The participant, their partner's subject id, the turns in
    *   film-second order, the random stream and eye height in metres.
-   * @returns Gaze layer requests in time order for the performance's gaze.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `turns.start` below
+   * @returns Ordered gaze layer requests, or a `parameter` finding on `turns.start` below
    *   zero, `turns.end` outside the finite seconds after the turn's start, or
    *   `turns.anchor` for an empty or repeated anchor. Give each turn a positive
    *   span on the film clock and each anchored turn a distinct id.
@@ -33,7 +31,7 @@ export namespace AutoMovieMotionHumanConversation {
     props: Omit<IAutoMovieMotionHumanLook.IGlances, "partner" | "release"> & {
       partner: string;
     },
-  ): IAutoMovieMotionHumanGaze.ILayer[] {
+  ): ReturnType<typeof planConversationGaze> {
     return planConversationGaze(props);
   }
 
@@ -44,12 +42,11 @@ export namespace AutoMovieMotionHumanConversation {
    * addressee. Each turn's last gaze releases at its authored end.
    *
    * @param props The group and the speaking spans that direct the gaze.
-   * @returns Glance requests on the film clock.
-   * @throws {AutoMovieMotionHumanRefusal} As {@link AutoMovieMotionHumanLook.groupGlances}.
+   * @returns Glance requests or findings as in {@link AutoMovieMotionHumanLook.groupGlances}.
    */
   export function groupGaze(
     props: IAutoMovieMotionHumanConversation.IGroupGaze,
-  ): IAutoMovieMotionHumanGaze.ILayer[] {
+  ): ReturnType<typeof planGroupGlances> {
     return planGroupGlances(props);
   }
 
@@ -63,11 +60,12 @@ export namespace AutoMovieMotionHumanConversation {
    *
    * @param props The gaze layers and the window in film seconds.
    * @returns The authored person-target time divided by the window's length,
-   *   in [0, 1].
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on a nonfinite `start`,
+   *   in [0, 1], or a `parameter` finding on a nonfinite `start`,
    *   or an `end` outside the finite seconds after `start`.
    */
-  export function share(props: IAutoMovieMotionHumanLook.IShare): number {
+  export function share(
+    props: IAutoMovieMotionHumanLook.IShare,
+  ): ReturnType<typeof readHumanGazeShare> {
     return readHumanGazeShare(props);
   }
 }

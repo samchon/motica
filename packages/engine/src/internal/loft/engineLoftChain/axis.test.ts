@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import { axis } from "./axis";
 
 const slopes: number[] = [0.1, 0.1, 0.1, 0.1, 0, 0, 0, 0];
@@ -27,7 +28,7 @@ function close(actual: readonly number[], expected: readonly number[]): void {
 describe("axis", () => {
   test("places the control mean in the horizontal station frame", () => {
     // The x controls average 1 at the bottom and 2 at the top, so 1.25 at 2.5.
-    close(axis(chain, 2.5), [1.25, 2.5, 3]);
+    close(requireGeometryValue(axis(chain, 2.5)), [1.25, 2.5, 3]);
   });
 
   test("lifts the centre along the frame normal by the mean lift", () => {
@@ -41,6 +42,6 @@ describe("axis", () => {
         liftCurvatures: zero,
       })),
     };
-    close(axis(lifted, 2.5), [1.25, 4.5, 3]);
+    close(requireGeometryValue(axis(lifted, 2.5)), [1.25, 4.5, 3]);
   });
 });

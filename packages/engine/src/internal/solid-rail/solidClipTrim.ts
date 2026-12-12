@@ -1,8 +1,10 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
   IAutoMovieResult,
   IAutoMovieSolidBody,
   IAutoMovieSolidClip,
   IAutoMovieSolidCycle,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { SolidClipDisposition } from "./SolidClipDisposition";
@@ -15,7 +17,7 @@ export function solidClipTrim(
   blend: number,
   kind: IAutoMovieSolidCycle.ICycle["kind"],
   exact?: IAutoMovieSolidCycle.IExact,
-): IAutoMovieResult<undefined> {
+): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
   const n: number = rail.length;
   /** Build the blend-side neighbour record from rail point `a` to `b`. */
   function along(
@@ -58,7 +60,7 @@ export function solidClipTrim(
         ): IAutoMovieSolidCycle.INeighbour => along(r, rail[(k + 1) % n]!),
       ),
     });
-    return { success: true, value: undefined };
+    return { success: true, value: null };
   }
 
   // Runs from crossing to crossing, each on one face. A run that joins two
@@ -90,11 +92,8 @@ export function solidClipTrim(
           ),
     );
     if (face === undefined)
-      return {
-        success: false,
-        reason: `the rail's run from phase ${entry.phase} to ${exit.phase} lies on no one face`,
-      };
-    const clipped: IAutoMovieResult<SolidClipDisposition> = solidClipClip(
+      return refuseGeometry("construction", `the rail's run from phase ${entry.phase} to ${exit.phase} lies on no one face`);
+    const clipped: IAutoMovieResult<SolidClipDisposition, IAutoMovieGeometryError, null> = solidClipClip(
       body,
       face,
       run,
@@ -107,7 +106,7 @@ export function solidClipTrim(
       if (first === undefined) pending.set(face, run);
       else {
         pending.delete(face);
-        const paired: IAutoMovieResult<undefined> = solidClipClipPair(
+        const paired: IAutoMovieResult<null, IAutoMovieGeometryError, null> = solidClipClipPair(
           body,
           face,
           first,
@@ -120,9 +119,6 @@ export function solidClipTrim(
     k = j;
   }
   for (const face of pending.keys())
-    return {
-      success: false,
-      reason: `the rail enters face ${body.faces[face]!.surface.name} through one trim and leaves through another, and crosses it only once`,
-    };
-  return { success: true, value: undefined };
+    return refuseGeometry("construction", `the rail enters face ${body.faces[face]!.surface.name} through one trim and leaves through another, and crosses it only once`);
+  return { success: true, value: null };
 }

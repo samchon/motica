@@ -46,8 +46,6 @@ export type * from "./IAutoMoviePhysicalContactBindingRows";
 export type * from "./IAutoMoviePhysicalContactSupportRows";
 export type * from "./IAutoMoviePhysicalControllerCheckpoint";
 export type * from "./IAutoMoviePhysicalCoupledTargetFit";
-export type * from "./IAutoMoviePhysicalCoupledTargetFitRefused";
-export type * from "./IAutoMoviePhysicalCoupledTargetFitUnconverged";
 export type * from "./IAutoMoviePhysicalFrame";
 export type * from "./IAutoMoviePhysicalGravityTorques";
 export type * from "./IAutoMoviePhysicalHandoff";

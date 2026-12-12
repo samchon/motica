@@ -24,7 +24,11 @@ export namespace IAutoMovieExtrudeProfile {
     /** Strictly convex outline in local XY metres. */
     profile: readonly IAutoMovieProfilePoint[];
 
-    /** Positive extrusion depth along local Z, in metres. */
+    /**
+     * Positive extrusion depth along local Z, in metres.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
   }
 }

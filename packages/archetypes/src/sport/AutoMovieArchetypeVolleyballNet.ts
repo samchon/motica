@@ -14,14 +14,13 @@ export namespace AutoMovieArchetypeVolleyballNet {
    *   supplies the top height.
    * @param seed The seed draws the class and free dimensions. Without a seed,
    *   the men's class and band midpoints apply.
-   * @returns The model with its named contacts in its local frame.
-   * @throws {AutoMovieArchetypeRefusal} When a supplied dimension or choice
-   *   cannot be realized.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeVolleyballNet.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeVolleyballNet.Affordance,
     AutoMovieArchetypeVolleyballNet.Dimension
   > {

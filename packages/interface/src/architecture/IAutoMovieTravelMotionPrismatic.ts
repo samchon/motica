@@ -11,12 +11,18 @@ export interface IAutoMovieTravelMotionPrismatic {
    */
   axis: IAutoMovieVector3;
 
-  /** Lowest travel in metres along the unit axis; finite and at most `0`. */
+  /**
+   * Lowest travel in metres along the unit axis; finite and at most `0`.
+   *
+   * @maximum 0
+   */
   min: number;
 
   /**
    * Highest travel in metres along the unit axis; finite, at least `0`, and
    * strictly greater than `min`.
+   *
+   * @minimum 0
    */
   max: number;
 }

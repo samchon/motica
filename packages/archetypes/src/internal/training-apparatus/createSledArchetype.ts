@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSled } from "../../gym/AutoMovieArchetypeSled";
 import type { ISledModel } from "./ISledModel";
@@ -12,6 +13,7 @@ import { SLED_HAND } from "./SLED_HAND";
 import { SLED_MODELS } from "./SLED_MODELS";
 import { SLED_POLE } from "./SLED_POLE";
 import { SLED_UNITS } from "./SLED_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A push sled: a weighted base on the floor with two upright poles a pusher
@@ -20,22 +22,25 @@ import { SLED_UNITS } from "./SLED_UNITS";
 export function createSledArchetype(
   params: AutoMovieArchetypeSled.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSled.Affordance,
   AutoMovieArchetypeSled.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSled.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSled.Dimension>(
       "sled",
       SLED_UNITS,
       seed,
       params,
+      errors,
     );
   const model: ISledModel = draw.model("model", params.model, SLED_MODELS);
   const d: Record<AutoMovieArchetypeSled.Dimension, number> = {
     ...draw.dimensions(SLED_BANDS),
     ...model.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const width: number = d.width;
   const length: number = d.length;
   const height: number = d.height;
@@ -96,5 +101,5 @@ export function createSledArchetype(
     width,
     depth: length,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

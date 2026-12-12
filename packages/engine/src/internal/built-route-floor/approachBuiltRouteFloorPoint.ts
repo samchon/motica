@@ -22,6 +22,7 @@ export function approachBuiltRouteFloorPoint(
   floor: IBuiltRouteFloor,
   point: IAutoMovieVector3,
 ): IAutoMovieVector3 | null {
+  if (!floor.canFitDisc) return null;
   if (isBuiltRouteFloorPointClear(floor, point)) return point;
   const near: IBuiltRouteFloorNearest = readNearestBuiltRouteFloorEdge(
     floor,

@@ -11,13 +11,13 @@ import { loneCaptureFinding } from "./loneCaptureFinding";
 import { summarizeCaptureFindings } from "./summarizeCaptureFindings";
 
 /**
- * Compare this round's inspection findings with an earlier round's and decide
- * the round outcome from its errors.
+ * Compare this round's inspection findings with an earlier round's.
  *
- * Each finding identity, its `scope`, `check`, `key`, `code` and ordered
- * `paths`, is summarized per round by its worst observation across its
- * episodes, under compareInspectionFindings, the order the reducer
- * keeps an episode's worst witness by.
+ * The round outcome follows from this round's errors. Each finding identity,
+ * its `scope`, `check`, `key`, `code` and ordered `paths`, is summarized per
+ * round by its worst observation across its episodes, under
+ * compareInspectionFindings, the order the reducer keeps an episode's worst
+ * witness by.
  *
  * An identity only one round has is `fixed` or `new` only when the other round
  * checked its episode samples. An isolated second can match a recorded sample
@@ -32,10 +32,11 @@ import { summarizeCaptureFindings } from "./summarizeCaptureFindings";
  * The outcome reads errors only: `worse` when an error is new or carried worse,
  * `better` when none is new, carried worse or unmatched and one is fixed or
  * carried better, and `same` otherwise.
- * Parameter props: The earlier round's audit and this round's, either absent when
- * that record has no diagnostics.
- * Returns: The compared entries and outcome, or `omitted` naming the records
- * without diagnostics.
+ *
+ * @param props The earlier round's audit and this round's, either absent when
+ *   that record has no diagnostics.
+ * @returns The compared entries and outcome, or `omitted` naming the records
+ *   without diagnostics.
  */
 export function diffCaptureFindings(
   props: IAutoMovieCaptureFindingDiffProps,

@@ -1,7 +1,9 @@
 import { AutoMovieEnginePlanarRegion } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieModel,
-  IAutoMovieProfilePoint,
+  IAutoMovieRegionTriangulation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { buildingModel } from "./buildingModel";
@@ -12,21 +14,15 @@ import { buildingModel } from "./buildingModel";
 export function buildingRegionModel(
   id: string,
   name: string,
-  rings: readonly IAutoMovieProfilePoint[][],
+  region: IAutoMovieRegionTriangulation,
   depth: number,
   color: string,
-): IAutoMovieModel {
-  return buildingModel(
-    id,
-    name,
-    {
-      type: "mesh",
-      mesh: AutoMovieEnginePlanarRegion.extrude({
-        outer: rings[0]!,
-        holes: rings.slice(1),
-        depth,
-      }),
-    },
-    color,
-  );
+): IAutoMovieResult<IAutoMovieModel, IAutoMovieGeometryError, null> {
+  const mesh = AutoMovieEnginePlanarRegion.extrudeTriangulation(region, depth);
+  if (!mesh.success) return mesh;
+  return {
+    success: true,
+    value: buildingModel(id, name, { type: "mesh", mesh: mesh.value }, color),
+    warnings: mesh.warnings,
+  };
 }

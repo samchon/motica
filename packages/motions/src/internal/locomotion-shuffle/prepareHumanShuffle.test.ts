@@ -1,3 +1,7 @@
+import type {
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPreparedPart,
+} from "@automovie/interface";
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
@@ -6,21 +10,22 @@ import { motionActionContext } from "../test/motions/motionActionContext";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareHumanShuffle } from "./prepareHumanShuffle";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHumanShuffle", () => {
   test("builds root and leg tracks, ground plant windows, and numbered step events for consecutive shuffle steps", async () => {
     const body = await humanFixtureBody("m-average");
     const ctx = motionActionContext(body, {});
-    const phases = AutoMovieMotionHumanPhases.sequence(ctx, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "lead" | "land" | "trailEnd" | "lift"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(ctx, {
       phases: [
         { name: "lead", length: 0.32, fixed: true, event: false },
         { name: "land", length: 0.32, fixed: true },
         { name: "trailEnd", length: 0.96, fixed: true },
       ],
       names: { start: "lift" },
-    });
+    }));
 
-    const part = prepareHumanShuffle(
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareHumanShuffle(
       ctx,
       {
         phases,
@@ -31,7 +36,7 @@ describe("prepareHumanShuffle", () => {
         follow: { type: "step", start: "land", end: "trailEnd" },
       },
       0.03,
-    );
+    ));
 
     assert.ok(part.tracks.some((t) => t.type === "root"));
     assert.ok(part.tracks.filter((t) => t.type === "limb").length >= 2);

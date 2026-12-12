@@ -1,18 +1,20 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { normalizeRecoveryImagePoints } from "./normalizeRecoveryImagePoints";
 
 test(
   "normalizeImagePoints centers and scales the square and refuses degenerate populations",
   (): void => {
-    const result: ReturnType<typeof normalizeRecoveryImagePoints> =
+    const result = requireRecoveryValue(
       normalizeRecoveryImagePoints([
         [0, 0],
         [2, 0],
         [2, 2],
         [0, 2],
-      ]);
+      ]),
+    );
     assert.ok(
       result.points.every(
         (point: readonly [number, number]): boolean =>
@@ -24,20 +26,14 @@ test(
         ),
       "the normalized square",
     );
-    assert.throws(
-      (): unknown =>
-        normalizeRecoveryImagePoints([
-          [3, 3],
-          [3, 3],
-        ]),
-      /coincident or unrepresentable normalization/,
-      "coincident points",
-    );
-    assert.throws(
-      (): unknown =>
-        normalizeRecoveryImagePoints([]),
-      /empty point population/,
-      "no point",
-    );
+    const coincident = normalizeRecoveryImagePoints([[3, 3], [3, 3]]);
+    assert.ok(!coincident.success);
+    assert.equal(coincident.value, null);
+    assert.equal(coincident.errors[0]?.path, "$input.points");
+    assert.match(coincident.errors[0]!.reason, /coincident or unrepresentable normalization/);
+    const empty = normalizeRecoveryImagePoints([]);
+    assert.ok(!empty.success);
+    assert.equal(empty.value, null);
+    assert.match(empty.errors[0]!.reason, /empty point population/);
   },
 );

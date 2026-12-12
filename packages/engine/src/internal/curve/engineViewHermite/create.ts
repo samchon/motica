@@ -1,9 +1,11 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
   IAutoMovieConstructionOutlineRange,
   IAutoMovieNaturalCubicSpline,
-  IAutoMovieResult,
   IAutoMovieViewHermite,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineConstructionRelativeTolerance } from "../../../geometry/AutoMovieEngineConstructionRelativeTolerance";
@@ -14,27 +16,21 @@ export function create(
   spline: IAutoMovieNaturalCubicSpline,
   knots: readonly IAutoMovieViewPart.IKnot[],
   range: IAutoMovieConstructionOutlineRange | undefined,
-): IAutoMovieResult<IAutoMovieViewHermite.ICurve> {
+): IAutoMovieResult<IAutoMovieViewHermite.ICurve, IAutoMovieGeometryError, null> {
   const { xs, ys, curvatures }: IAutoMovieNaturalCubicSpline = spline;
   const n: number = xs.length;
   const span: number = xs[n - 1]! - xs[0]!;
   const first: number[] = [];
   const second: number[] = [];
   if (span <= 0)
-    return {
-      success: false,
-      reason: "normalized source jets need a positive whole parameter span",
-    };
+    return refuseGeometry("surface", "normalized source jets need a positive whole parameter span");
   if (
     range !== undefined &&
     range.minimum !== null &&
     range.maximum !== null &&
     range.minimum > range.maximum
   )
-    return {
-      success: false,
-      reason: "source range needs ordered bounds or null unbounded sides",
-    };
+    return refuseGeometry("surface", "source range needs ordered bounds or null unbounded sides");
   const minimum: number = range?.minimum ?? -Infinity;
   const maximum: number = range?.maximum ?? Infinity;
   const allowance: number =
@@ -47,10 +43,7 @@ export function create(
     );
   for (let i: number = 0; i < n; i++) {
     if (ys[i]! < minimum - allowance || ys[i]! > maximum + allowance)
-      return {
-        success: false,
-        reason: `source knot ${knots[i]!.site}=${ys[i]} is outside its declared range [${minimum}, ${maximum}]`,
-      };
+      return refuseGeometry("surface", `source knot ${knots[i]!.site}=${ys[i]} is outside its declared range [${minimum}, ${maximum}]`);
     const k: number = i + 1 < n ? i : i - 1;
     const h: number = xs[k + 1]! - xs[k]!;
     const natural: number =
@@ -99,10 +92,7 @@ export function create(
     // the quotient bound below can round under one while they lie in range.
     if (authored) {
       if (!inside(1))
-        return {
-          success: false,
-          reason: `source knot ${knots[i]!.site}: authored jet has no admitted range control hull; this sufficient hull refusal does not prove an actual curve violation`,
-        };
+        return refuseGeometry("surface", `source knot ${knots[i]!.site}: authored jet has no admitted range control hull; this sufficient hull refusal does not prove an actual curve violation`);
       continue;
     }
     const displacement: number[] = [];
@@ -124,10 +114,7 @@ export function create(
     for (let step: number = 0; !inside(factor) && step < 64; step++)
       factor = lowerFactor(factor);
     if (!inside(factor))
-      return {
-        success: false,
-        reason: `source knot ${knots[i]!.site}: parameter jets have no representable in-range control hull within 64 inward binary64 steps`,
-      };
+      return refuseGeometry("surface", `source knot ${knots[i]!.site}: parameter jets have no representable in-range control hull within 64 inward binary64 steps`);
     first[i] = first[i]! * factor;
     second[i] = second[i]! * factor;
   }

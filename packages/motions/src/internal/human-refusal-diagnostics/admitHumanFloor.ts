@@ -1,5 +1,5 @@
-import type { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { createHumanRangeRefusal } from "./createHumanRangeRefusal";
+import { createHumanMotionAbort } from "./humanMotionAbort";
 
 /** Distinguish an inclusive floor from a floor outside the admitted range. */
 export function admitHumanFloor(
@@ -8,7 +8,7 @@ export function admitHumanFloor(
   minimum: number,
   unit: string,
   open: boolean,
-  Refusal: typeof AutoMovieMotionHumanRefusal,
+  Refusal: typeof createHumanMotionAbort,
 ): number {
   if (open ? value > minimum : value >= minimum) return value;
   throw createHumanRangeRefusal(

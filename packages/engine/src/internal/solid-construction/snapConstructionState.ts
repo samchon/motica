@@ -4,7 +4,7 @@ import type {
   IAutoMovieSolidCycle,
 } from "@automovie/interface";
 
-import { AutoMovieEngineSolidCycle } from "../../geometry/AutoMovieEngineSolidCycle";
+import { solidCycleCopy } from "../solid-cycle/solidCycleCopy";
 
 export function snapConstructionState(
   body: IAutoMovieSolidBody.IBody,
@@ -14,7 +14,7 @@ export function snapConstructionState(
     faces: body.faces.length,
     cycles: body.faces.map(
       (f: IAutoMovieSolidBody.IFace): IAutoMovieSolidCycle.ICycle[] =>
-        f.cycles.map(AutoMovieEngineSolidCycle.copy),
+        f.cycles.map(solidCycleCopy),
     ),
     inverted: body.faces.map(
       (f: IAutoMovieSolidBody.IFace): boolean | undefined => f.inverted,

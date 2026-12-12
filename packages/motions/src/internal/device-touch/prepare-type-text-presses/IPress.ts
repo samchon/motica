@@ -33,6 +33,8 @@ export interface IPress {
 
   /**
    * Seconds the lift takes after the press, positive.
+   *
+   * @exclusiveMinimum 0
    */
   lift: number;
 

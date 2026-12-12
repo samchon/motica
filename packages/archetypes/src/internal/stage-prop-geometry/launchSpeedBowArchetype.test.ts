@@ -4,18 +4,19 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import { AutoMovieArchetypeBow } from "../../weapons/AutoMovieArchetypeBow";
 import { BOW_KOOI } from "./BOW_KOOI";
 import { BOW_UNITS } from "./BOW_UNITS";
 import { launchSpeedBowArchetype } from "./launchSpeedBowArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number, expected: number, label: string): void {
   assert(Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected)), `${label}: ${actual}, ${expected} expected`);
 }
 
 function recurve() {
-  const bow = AutoMovieArchetypeBow.create({ kind: "recurve" });
+  const bow = requireArchetypeFixture(AutoMovieArchetypeBow.create({ kind: "recurve" }));
   const draw: number | undefined = bow.dimensions.draw;
   const stroke: number | undefined = bow.affordance("string").travel;
   assert(draw !== undefined && stroke !== undefined, "a recurve reads its draw weight and stroke");
@@ -55,17 +56,17 @@ describe("launchSpeedBowArchetype", (): void => {
     ] satisfies [number, number, "mass" | "travel"][])
       assert.throws(
         (): number => launchSpeedBowArchetype(bow, mass, travel),
-        (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === axis,
+        (error: unknown): boolean => isArchetypeError(error) && error.axis === axis,
         `${axis} ${mass} ${travel}`,
       );
   });
 
   test("gives every hand-drawn kind a positive full-draw speed for any positive arrow mass", (): void => {
     for (const kind of ["longbow", "recurve", "horseBow"] as const) {
-      const bow = AutoMovieArchetypeBow.create({ kind });
+      const bow = requireArchetypeFixture(AutoMovieArchetypeBow.create({ kind }));
       const stroke: number = bow.affordance("string").travel!;
       for (const mass of [Number.MIN_VALUE, 0.02, Number.MAX_VALUE]) assert.ok(launchSpeedBowArchetype(bow, mass, stroke) > 0, `${kind} ${mass} kg`);
-      assert.throws(() => launchSpeedBowArchetype(bow, 0.02, -Number.MIN_VALUE), AutoMovieArchetypeRefusal);
+      assert.throws(() => launchSpeedBowArchetype(bow, 0.02, -Number.MIN_VALUE), isArchetypeError);
     }
   });
 
@@ -93,7 +94,7 @@ describe("launchSpeedBowArchetype", (): void => {
     for (const draw of [undefined, 0, -1])
       assert.throws(
         () => launchSpeedBowArchetype(forced(draw), 0.02, 0.5),
-        (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "draw",
+        (error: unknown): boolean => isArchetypeError(error) && error.axis === "draw",
         `${draw}`,
       );
   });

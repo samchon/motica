@@ -81,7 +81,11 @@ export interface IAutoMovieMotionPropLaunch {
 export namespace IAutoMovieMotionPropLaunch {
   /** The `sphere` of `IAutoMovieMotionPropLaunch`. */
   export interface ISphere {
-    /** The finite positive collider radius, metres. */
+    /**
+     * The finite positive collider radius, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     readonly radius: number;
     /** The centre relative to the displayed prop origin, local metres. */
     readonly centre: IAutoMovieVector3;
@@ -97,7 +101,11 @@ export namespace IAutoMovieMotionPropLaunch {
     /** World point the flight reaches, metres; a sphere aims its centre. */
     readonly point: IAutoMovieVector3;
 
-    /** Positive flight seconds from the displayed release to the point. */
+    /**
+     * Positive flight seconds from the displayed release to the point.
+     *
+     * @exclusiveMinimum 0
+     */
     readonly duration: number;
   }
 

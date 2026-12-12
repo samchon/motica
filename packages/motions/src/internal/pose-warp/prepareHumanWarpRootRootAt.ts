@@ -1,4 +1,3 @@
-import { AutoMovieEngineRigidTransform } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
@@ -14,7 +13,6 @@ import type {
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareReadPreparedRotation } from "../prepared-track-sampling/prepareReadPreparedRotation";
 import { prepareReadPreparedVector } from "../prepared-track-sampling/prepareReadPreparedVector";
-import { prepareHumanFrame } from "../reference-frames/prepareHumanFrame";
 import { readHumanPostureRootFrame } from "../reference-frames/readHumanPostureRootFrame";
 import type { IPrepareHumanWarpRootRootReader as IRootReader } from "./IPrepareHumanWarpRootRootReader";
 import type { IPrepareHumanWarpRootRootTrack as IRootTrack } from "./IPrepareHumanWarpRootRootTrack";
@@ -28,7 +26,6 @@ import type { IPrepareHumanWarpRootRootTrack as IRootTrack } from "./IPrepareHum
 export function prepareHumanWarpRootRootAt(
   context: IAutoMovieMotionHumanActionContext,
   end: number,
-  beneath: (t: number) => IAutoMovieMotionHumanPosture,
 ): IRootReader {
   const parts: readonly IAutoMovieMotionHumanPreparedPart[] =
     context.beneath ?? [];
@@ -53,8 +50,8 @@ export function prepareHumanWarpRootRootAt(
           ? [
               {
                 track,
-                read: (t: number): IAutoMovieRigidTransform =>
-                  readHumanPostureRootFrame(beneath(t)),
+                read: (_: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform =>
+                  readHumanPostureRootFrame(posture),
               },
             ]
           : [];
@@ -75,20 +72,9 @@ export function prepareHumanWarpRootRootAt(
         return { position: position(t), rotation: rotation(t) };
       }
       if (input === undefined) return [{ track, read: local }];
-      const frame: (t: number) => IAutoMovieRigidTransform = prepareHumanFrame(
-        context,
-        input.target,
-      )().at;
-      const delay: number = input.delay ?? 0;
-      return [
-        {
-          track,
-          read: (t: number): IAutoMovieRigidTransform =>
-            AutoMovieEngineRigidTransform.prepareCompose(frame(t - delay))(
-              local(t),
-            ),
-        },
-      ];
+      // The lower evaluator has already applied the delayed input at this key.
+      return [{ track, read: (_: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform =>
+        readHumanPostureRootFrame(posture) }];
     });
   // The track that places the body at the action's last instant.
   const closing: IRootTrack | undefined = tracks.reduce(
@@ -109,7 +95,8 @@ export function prepareHumanWarpRootRootAt(
         );
   }
   return {
-    at: (t: number): IAutoMovieRigidTransform => last(t)?.read(t) ?? entered,
+    at: (t: number, posture: IAutoMovieMotionHumanPosture): IAutoMovieRigidTransform =>
+      last(t)?.read(t, posture) ?? entered,
     times: (t: number): readonly number[] => {
       const track: IRootTrack["track"] | undefined = last(t)?.track;
       return track?.type === "root" ? track.position.times : [];

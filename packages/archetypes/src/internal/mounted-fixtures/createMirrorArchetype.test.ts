@@ -5,6 +5,7 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { createMirrorArchetype } from "./createMirrorArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A millimetre, the tolerance of #3368 for a placed contact.
 const MM: number = 1e-3;
@@ -16,7 +17,7 @@ test("draws every one of Bobrick B-290's seven glass sizes, width and height tog
       {
         name: "wall mirror size",
         measure: (seed: number): readonly number[] => {
-          const face = createMirrorArchetype({ kind: "wall" }, seed).affordance("face");
+          const face = requireArchetypeFixture(createMirrorArchetype({ kind: "wall" }, seed)).affordance("face");
           return [face.width ?? NaN, face.depth ?? NaN];
         },
         models: [
@@ -36,13 +37,13 @@ test("draws every one of Bobrick B-290's seven glass sizes, width and height tog
 });
 
 test("hangs the wall glass's bottom edge at the ADA's 40 in, its face 3/4 in off the wall", (): void => {
-  const face = createMirrorArchetype({ kind: "wall" }, 3).affordance("face");
+  const face = requireArchetypeFixture(createMirrorArchetype({ kind: "wall" }, 3)).affordance("face");
   near(face.frame.translation.y - (face.depth ?? NaN) / 2, 40 * INCH);
   near(face.frame.translation.z, 0.75 * INCH);
 });
 
 test("stands a cheval mirror at IKEA IKORNNES's 52 by 167 by 52 cm", (): void => {
-  const cheval = createMirrorArchetype({ kind: "cheval" }, 3);
+  const cheval = requireArchetypeFixture(createMirrorArchetype({ kind: "cheval" }, 3));
   near(archetypeExtent(cheval, "x").size, 0.52);
   near(archetypeExtent(cheval, "y").size, 1.67);
   near(archetypeExtent(cheval, "z").size, 0.52);

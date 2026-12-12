@@ -21,14 +21,12 @@ export namespace AutoMovieArchetypeScenicShip {
    * @param params Profile, scene id and optional sizes within the profile's
    *   provisional staging band.
    * @param seed Optional number or text used to draw unfixed sizes.
-   * @returns The ship and its deck, boarding and crew contacts.
-   * @throws {AutoMovieArchetypeRefusal} When the profile is unknown or a
-   *   dimension falls outside its band.
+   * @returns The scenic ship and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeScenicShip.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeScenicShip.Affordance,
     AutoMovieArchetypeScenicShip.Dimension
   > {

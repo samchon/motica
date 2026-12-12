@@ -4,7 +4,11 @@ import type { IAutoMovieSoftStiffness } from "./IAutoMovieSoftStiffness";
 
 /** Fixed-step integration settings and declared seek budgets. */
 export interface IAutoMovieSoftSolver {
-  /** Integration step in seconds; strictly positive. */
+  /**
+   * Integration step in seconds; strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   fixedStepDuration: number;
 
   /**
@@ -25,6 +29,9 @@ export interface IAutoMovieSoftSolver {
    * repeats the simultaneous weighted distance correction at linear cost; a
    * larger count does not establish monotonic strain reduction or exact
    * inextensibility.
+   *
+   * @minimum 1
+   * @multipleOf 1
    */
   iterations: number;
 
@@ -50,6 +57,8 @@ export interface IAutoMovieSoftSolver {
    * estimate `dt * referenceSpeed / shortestStructuralRestLength`. The solver
    * does not clamp observed speed to this value, and lattice spacing does not
    * establish that a discrete step cannot tunnel through a thinner collider.
+   *
+   * @exclusiveMinimum 0
    */
   referenceSpeed: number;
 

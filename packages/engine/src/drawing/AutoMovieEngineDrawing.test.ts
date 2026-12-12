@@ -14,6 +14,32 @@ import { test12ValuesClose } from "../internal/test/engine/test12ValuesClose";
 import { AutoMovieEngineSpace } from "../space/AutoMovieEngineSpace";
 import { AutoMovieEngineDrawing } from "./AutoMovieEngineDrawing";
 
+function readDrawingSchedule(
+  input: Parameters<typeof AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule>[0],
+): IAutoMovieDrawingSchedule {
+  const result = AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule(input);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function drawnTriangles(
+  polygon: Parameters<typeof AutoMovieEngineDrawing.triangulateAutoMoviePolygon>[0],
+): [number, number, number][] {
+  const result = AutoMovieEngineDrawing.triangulateAutoMoviePolygon(polygon);
+  assert.ok(result.success);
+  return result.value;
+}
+
+function drawingTriangulationRefused(
+  polygon: Parameters<typeof AutoMovieEngineDrawing.triangulateAutoMoviePolygon>[0],
+  reason: string,
+): boolean {
+  const result = AutoMovieEngineDrawing.triangulateAutoMoviePolygon(polygon);
+  return !result.success &&
+    result.value === null &&
+    result.errors.some((finding) => finding.reason.includes(reason));
+}
+
 describe("AutoMovieEngineDrawing", (): void => {
   test("clips triangles at the drawing plane", (): void => {
     /** The plane z = 0 whose normal +Z faces the viewer. */
@@ -382,9 +408,9 @@ describe("AutoMovieEngineDrawing", (): void => {
     }
 
     const square: Array<[number, number, number]> =
-      AutoMovieEngineDrawing.triangulateAutoMoviePolygon(SQUARE);
+      drawnTriangles(SQUARE);
     const reversed: Array<[number, number, number]> =
-      AutoMovieEngineDrawing.triangulateAutoMoviePolygon([...SQUARE].reverse());
+      drawnTriangles([...SQUARE].reverse());
     assert.equal(
       square.length === 2 &&
         reversed.length === 2 &&
@@ -394,22 +420,21 @@ describe("AutoMovieEngineDrawing", (): void => {
       "a square in both windings",
     );
     const ell: Array<[number, number, number]> =
-      AutoMovieEngineDrawing.triangulateAutoMoviePolygon(ELL);
+      drawnTriangles(ELL);
     assert.equal(
       ell.length === 4 && nclose(area(ELL, ell), 3, ROUNDING),
       true,
       "a concave L",
     );
     assert.deepEqual(
-      AutoMovieEngineDrawing.triangulateAutoMoviePolygon(SQUARE.slice(0, 3))
+      drawnTriangles(SQUARE.slice(0, 3))
         .length,
       1,
       "a triangle",
     );
     assert.equal(
-      throwsError(
-        () =>
-          AutoMovieEngineDrawing.triangulateAutoMoviePolygon(SQUARE.slice(0, 2)),
+      drawingTriangulationRefused(
+        SQUARE.slice(0, 2),
         "at least 3 corners",
       ),
       true,
@@ -1348,7 +1373,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
   test("A door schedule is the plan counted, so the two cannot disagree about how many doors the building has", (): void => {
     const environment: IAutoMovieBuiltEnvironment = drawingEnvironment();
     const schedule: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment,
         subject: "opening",
       });
@@ -1433,7 +1458,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
         },
       ]), "each type is scheduled at the size the design proves, and says which");
     assert.ok(test12ValuesClose(
-        AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+        readDrawingSchedule({
           environment: withoutDoorProfile(environment),
           subject: "opening",
         }).rows.find(
@@ -1470,7 +1495,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
         ["opening-performance", "unsupported"],
       ], "the schedule declares what it could not measure and what it never models");
     assert.ok(test12ValuesClose(
-        AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+        readDrawingSchedule({
           environment: withoutDoorProfile(externalLeaf(environment)),
           subject: "opening",
         }).rows.find(
@@ -1494,7 +1519,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
           },
         },
       ), "a leaf whose model the design does not carry leaves its type unmeasured");
-    assert.deepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.deepEqual(readDrawingSchedule({
         environment: withoutDoorProfile(emptyLeaf(environment)),
         subject: "opening",
       }).rows.find(
@@ -1504,7 +1529,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
     // 4. The bound.
     const many: IAutoMovieBuiltEnvironment = manyPorts(environment, 11);
     const bounded: IAutoMovieDrawingScheduleRow =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment: many,
         subject: "opening",
       }).rows.find(
@@ -1517,7 +1542,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
         bounded.members[0],
       ], [11, 8, 3, "port-00"], "a type with more occurrences than the bound names some and counts the rest");
     const varied: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment: withDrawingOpeningTypes(environment),
         subject: "opening",
       });
@@ -1573,7 +1598,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
       ], [8, 8], "the total still counts every opening the design declares");
     const reversed: IAutoMovieBuiltEnvironment =
       withDrawingOpeningTypes(environment);
-    assert.deepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.deepEqual(readDrawingSchedule({
         environment: { ...reversed, openings: [...reversed.openings].reverse() },
         subject: "opening",
       }).digest, varied.digest, "the order the design authored its openings in does not reach the schedule");
@@ -1590,7 +1615,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
     function spreadVents(
       openings: IAutoMovieBuiltEnvironment["openings"],
     ): IAutoMovieDrawingSchedule {
-      return AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      return readDrawingSchedule({
         environment: { ...spread, openings },
         subject: "opening",
       });
@@ -1613,7 +1638,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
         [["vent", "vent-b"], "north", true],
         [["vent", "vent-b"], "north", true],
       ], "a type row stands where its first member by id stands, in any authored order");
-    assert.deepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.deepEqual(readDrawingSchedule({
         environment: drawingEnvironment(),
         subject: "opening",
       }).digest, schedule.digest, "the same design schedules the same digest twice");
@@ -1622,7 +1647,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
     {
         // 5. Connectors.
         const connectors: IAutoMovieDrawingSchedule =
-          AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+          readDrawingSchedule({
             environment,
             subject: "connector",
           });
@@ -1877,7 +1902,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
             [
               "a triangle is already a triangulation",
               (): boolean =>
-                AutoMovieEngineDrawing.triangulateAutoMoviePolygon([
+                drawnTriangles([
                   { x: 0, y: 0 },
                   { x: 1, y: 0 },
                   { x: 0, y: 1 },
@@ -1886,17 +1911,14 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
             [
               "a square is two triangles",
               (): boolean =>
-                AutoMovieEngineDrawing.triangulateAutoMoviePolygon(square).length ===
+                drawnTriangles(square).length ===
                 2,
             ],
             [
               "fewer than three corners is refused, not returned as an empty face",
               (): boolean =>
-                throwsError(
-                  (): [number, number, number][] =>
-                    AutoMovieEngineDrawing.triangulateAutoMoviePolygon(
-                      square.slice(0, 2),
-                    ),
+                drawingTriangulationRefused(
+                  square.slice(0, 2),
                   "a polygon needs at least 3 corners to triangulate, but had 2",
                 ),
             ],
@@ -1912,7 +1934,7 @@ describe("AutoMovieEngineDrawing opening schedule", (): void => {
                   { x: 0, y: 3 },
                 ];
                 const triangles: Array<[number, number, number]> =
-                  AutoMovieEngineDrawing.triangulateAutoMoviePolygon(ell);
+                  drawnTriangles(ell);
                 // Any simple polygon of n corners triangulates into n - 2 triangles,
                 // and the summed area is the L's own 5 square metres. This does not
                 // separately check overlap or containment of every triangle.
@@ -2733,7 +2755,7 @@ describe("AutoMovieEngineDrawing sheet sets", (): void => {
     const views: [string, IAutoMovieDrawingView][] = sheetViews();
     const sheets: Record<string, IAutoMovieDrawing> = derive(environment, views);
     const schedule: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment,
         subject: "opening",
       });
@@ -2841,7 +2863,7 @@ describe("AutoMovieEngineDrawing sheet sets", (): void => {
       views,
     );
     const extendedSchedule: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment: extended,
         subject: "opening",
       });
@@ -3138,9 +3160,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
 
   /** The one row a zone owns, since a room schedule gives each zone its own. */
   function row(
-    schedule: ReturnType<
-      typeof AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule
-    >,
+    schedule: IAutoMovieDrawingSchedule,
     space: string,
   ): {
     place: IAutoMovieDrawingSpacePlace | null;
@@ -3287,7 +3307,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
   test("A room schedule is the index a reviewer works a building from", (): void => {
     const environment: IAutoMovieBuiltEnvironment = drawingEnvironment();
     const schedule: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment,
         subject: "space",
       });
@@ -3423,7 +3443,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
 
     // 4. Bounded membership.
     const crowded: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment: withExtraLeaves(environment, 11),
         subject: "space",
       });
@@ -3465,7 +3485,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
                   omittedMembers: number;
                   basis: "profile" | "fill" | "unmeasured";
                 } = row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, tetrahedronSpace()),
                     subject: "space",
                   }),
@@ -3494,7 +3514,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
                   omittedMembers: number;
                   basis: "profile" | "fill" | "unmeasured";
                 } = row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, crowdedVaultSpace()),
                     subject: "space",
                   }),
@@ -3526,7 +3546,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
                   omittedMembers: number;
                   basis: "profile" | "fill" | "unmeasured";
                 } = row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, {
                       id: "wing",
                       kind: "room",
@@ -3559,7 +3579,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
               "a chamfered cell is refused rather than boxed off from a guess",
               (): boolean =>
                 row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, {
                       id: "bevel",
                       kind: "room",
@@ -3587,7 +3607,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
               "a cell left open on one side is refused for the same reason",
               (): boolean =>
                 row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, {
                       id: "open",
                       kind: "room",
@@ -3612,7 +3632,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
               "a zone with nothing in it at any depth measures no content at all",
               (): boolean =>
                 row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, {
                       id: "cellar",
                       kind: "room",
@@ -3634,7 +3654,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
               "a zone declaring a faceted approximation says so on its row",
               (): boolean =>
                 row(
-                  AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+                  readDrawingSchedule({
                     environment: withSpace(environment, {
                       id: "apse",
                       kind: "room",
@@ -3667,7 +3687,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
     // 6. Two rooms that are alike are still two rooms.
     const twins: IAutoMovieBuiltEnvironment = twinRooms(environment);
     const twinned: IAutoMovieDrawingSchedule =
-      AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      readDrawingSchedule({
         environment: twins,
         subject: "space",
       });
@@ -3683,15 +3703,15 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
         ["cell-01", ["cell-east"]],
         ["cell-02", ["cell-west"]],
       ], "identical rooms are separate rows, marked in an order the design cannot set");
-    assert.deepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.deepEqual(readDrawingSchedule({
         environment: { ...twins, spaces: [...twins.spaces].reverse() },
         subject: "space",
       }).digest, twinned.digest, "the order the design listed its spaces in does not reach the schedule");
-    assert.deepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.deepEqual(readDrawingSchedule({
         environment: drawingEnvironment(),
         subject: "space",
       }).digest, schedule.digest, "the same design schedules the same digest twice");
-    assert.notDeepEqual(AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+    assert.notDeepEqual(readDrawingSchedule({
         environment: withSpace(environment, {
           id: "cellar",
           kind: "room",
@@ -3711,7 +3731,7 @@ describe("AutoMovieEngineDrawing space schedule", (): void => {
     assert.deepEqual((["opening", "connector"] as const).map(
         (subject: "opening" | "connector"): boolean[] => {
           const other: IAutoMovieDrawingSchedule =
-            AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+            readDrawingSchedule({
               environment,
               subject,
             });
@@ -3763,7 +3783,7 @@ describe("AutoMovieEngineDrawing space enclosure gap", (): void => {
       subject: "space" | "opening" | "connector",
     ): IAutoMovieDrawingGap | null {
       return (
-        AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+        readDrawingSchedule({
           environment: drawingEnvironment(),
           subject,
         }).gaps.find(
@@ -3824,7 +3844,7 @@ describe("AutoMovieEngineDrawing subject locations", (): void => {
     function scheduleOf(
       subject: "space" | "opening" | "connector",
     ): IAutoMovieDrawingSchedule {
-      return AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      return readDrawingSchedule({
         environment,
         subject,
       });
@@ -3966,22 +3986,22 @@ describe("AutoMovieEngineDrawing subject locations", (): void => {
     // The precondition the opening derivation rests on, asserted rather than
     // assumed: `separates` needs no empty case because a boundary citing no
     // region never reaches the schedule.
-    assert.ok(throwsError(
-        (): IAutoMovieDrawingSchedule =>
-          AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
-            environment: {
-              ...environment,
-              boundaries: environment.boundaries.map(
-                (boundary: IAutoMovieBuiltBoundary): IAutoMovieBuiltBoundary =>
-                  boundary.id === "north"
-                    ? { ...boundary, spaces: [] }
-                    : boundary,
-              ),
-            },
-            subject: "opening",
-          }),
-        ["boundaries[0].spaces", "enclose one space or separate two"],
-      ), "a boundary that cites no region is refused before a schedule sees it");
+    const unaffiliated = AutoMovieEngineDrawing.deriveAutoMovieDrawingSchedule({
+      environment: {
+        ...environment,
+        boundaries: environment.boundaries.map(
+          (boundary: IAutoMovieBuiltBoundary): IAutoMovieBuiltBoundary =>
+            boundary.id === "north" ? { ...boundary, spaces: [] } : boundary,
+        ),
+      },
+      subject: "opening",
+    });
+    assert.ok(!unaffiliated.success, "a boundary that cites no region is refused before a schedule sees it");
+    assert.equal(unaffiliated.value, null);
+    assert.ok(unaffiliated.errors.some((finding) =>
+      finding.path.endsWith("boundaries[0].spaces") &&
+      finding.expected.includes("enclose one space or separate two")
+    ));
   });
 });
 
@@ -4652,8 +4672,7 @@ describe("AutoMovieEngineDrawing planar region hygiene", (): void => {
    * @evidence contracts/development/common.md#meaningful-documentation Holes subtract area and either winding yields oriented triangles. Crossings, duplicate or degenerate geometry and invalid hole relationships exercise the shared boundary and the drawing-specific diagnostic.
    */
   test("selected planar consumers share hygiene decisions while retaining their API outcomes", (): void => {
-    const holed: IAutoMovieRegionTriangulation =
-      AutoMovieEnginePlanarRegion.triangulate({
+    const admitted = AutoMovieEnginePlanarRegion.triangulate({
         outer: square,
         holes: [
           [
@@ -4664,13 +4683,15 @@ describe("AutoMovieEngineDrawing planar region hygiene", (): void => {
           ],
         ],
       });
+    assert.ok(admitted.success);
+    const holed: IAutoMovieRegionTriangulation = admitted.value;
     assert.ok(test12ValuesClose(
         {
           area: holed.area,
           rings: holed.rings.length,
           triangles: holed.triangles.length > 0,
           drawing:
-            AutoMovieEngineDrawing.triangulateAutoMoviePolygon(square).length,
+            drawnTriangles(square).length,
         },
         { area: 15, rings: 2, triangles: true, drawing: 2 },
       ), "a valid holed region remains constructible and drawing remains triangulable");
@@ -4694,15 +4715,13 @@ describe("AutoMovieEngineDrawing planar region hygiene", (): void => {
       ),
       holes: [],
     };
+    const rejected = AutoMovieEnginePlanarRegion.triangulate({ outer: crossing });
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
     assert.deepEqual({
-        procedural: throwsError(
-          (): IAutoMovieRegionTriangulation =>
-            AutoMovieEnginePlanarRegion.triangulate({ outer: crossing }),
-          "crosses itself",
-        ),
-        drawing: throwsError(
-          (): [number, number, number][] =>
-            AutoMovieEngineDrawing.triangulateAutoMoviePolygon(crossing),
+        procedural: rejected.errors.some(({ reason }) => reason.includes("crosses itself")),
+        drawing: drawingTriangulationRefused(
+          crossing,
           "crosses itself",
         ),
         footprint: AutoMovieEngineSpace.footprintConvexPieces(footprint).length,
@@ -4832,9 +4851,8 @@ describe("AutoMovieEngineDrawing planar region hygiene", (): void => {
         disjoint: true,
       }, "short, area-free, spiked, redundant, and nested rings keep distinct outcomes");
 
-    assert.deepEqual(throwsError(
-        (): [number, number, number][] =>
-          AutoMovieEngineDrawing.triangulateAutoMoviePolygon(square.slice(0, 2)),
+    assert.deepEqual(drawingTriangulationRefused(
+        square.slice(0, 2),
         "needs at least 3 corners to triangulate",
       ), true, "drawing retains its established short-ring diagnostic");
 
@@ -4850,7 +4868,7 @@ describe("AutoMovieEngineDrawing planar region hygiene", (): void => {
       { x: 0, y: 4 },
     ];
     function tiling(ring: { x: number; y: number }[]): number[] {
-      return AutoMovieEngineDrawing.triangulateAutoMoviePolygon(ring).map(
+      return drawnTriangles(ring).map(
         ([a, b, c]: [number, number, number]): number => {
           const p: { x: number; y: number } = ring[a]!;
           const q: { x: number; y: number } = ring[b]!;

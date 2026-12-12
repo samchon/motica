@@ -5,14 +5,20 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHumanObject";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import { readHumanValidation } from "../../human-refusal-diagnostics/readHumanValidation";
+import { readHumanObjectArticulation } from "../../object-articulation/readHumanObjectArticulation";
 import type { IPlate } from "./IPlate";
 import type { IPlateFrame } from "./IPlateFrame";
 import { plateRefusal } from "./plateRefusal";
@@ -22,11 +28,14 @@ export function preparePlate(
   context: IAutoMovieMotionHumanActionContext,
   target: IAutoMovieMotionHumanFoot.IPedal["target"],
   articulation: string,
-): IPlate {
+): IAutoMovieResult<IPlate, IAutoMovieMotionError, null> {
   if (target.type !== "site" || target.entity === undefined)
-    throw plateRefusal("target", target.type, "name a pedal affordance on a fixed prop");
+    return plateRefusal("target", target.type, "name a pedal affordance on a fixed prop", context.offset);
   const subject: string = target.entity;
-  const source: IAutoMovieMotionHumanPropReader = context.prop(subject);
+  const found: IAutoMovieResult<IAutoMovieMotionHumanPropReader, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): IAutoMovieMotionHumanPropReader => context.prop(subject));
+  if (!found.success) return found;
+  const source: IAutoMovieMotionHumanPropReader = found.value;
   const { prop } = source;
   const affordances: readonly IAutoMovieAffordance[] = prop.affordances ?? [];
   const site: string = target.site;
@@ -42,7 +51,7 @@ export function preparePlate(
     plate?.kind !== "pedal" || plate.width === undefined || plate.depth === undefined ||
     plate.width <= 0 || plate.depth <= 0
   )
-    throw plateRefusal("target", site, "use a fixed prop with a sized pedal plate");
+    return plateRefusal("target", site, "use a fixed prop with a sized pedal plate", context.offset);
   if (
     joint === undefined || joint.travel === undefined || joint.travel <= 0 ||
     joint.rides !== undefined || joint.follows !== undefined ||
@@ -54,27 +63,36 @@ export function preparePlate(
       joint.id,
     ) !== 0
   )
-    throw plateRefusal("articulation", articulation, "use a released pedal drive or the released hinge or slider carrying the plate");
+    return plateRefusal("articulation", articulation, "use a released pedal drive or the released hinge or slider carrying the plate", context.offset);
   const project: IAutoMovieMotionHumanProp["articulateSite"] =
     AutoMovieMotionHumanObject.articulateSite(prop);
   const articulate: IAutoMovieMotionHumanProp["articulate"] = prop.articulate;
   if (project === undefined && articulate === undefined)
-    throw plateRefusal("articulation", articulation, "provide the prop's articulation reader");
-  const place = AutoMovieEngineRigidTransform.prepareCompose(
-    source.frame(context.offset),
-  );
-
-  function at(travel: number): IPlateFrame {
+    return plateRefusal("articulation", articulation, "provide the prop's articulation reader", context.offset);
+  const place: ReturnType<typeof AutoMovieEngineRigidTransform.prepareCompose> =
+    AutoMovieEngineRigidTransform.prepareCompose(
+      source.frame(context.offset),
+    );
+  function at(travel: number, filmTime: number): ReturnType<IPlate["at"]> {
     const state: Readonly<Record<string, number>> = { [articulation]: travel };
-    const posed: IAutoMovieAffordance | undefined =
-      project?.(site, state) ?? articulate?.(state).affordances[slot];
+    let posed: IAutoMovieAffordance | undefined = project?.(site, state);
+    let warnings: readonly IAutoMovieMotionError[] = [];
+    if (posed === undefined && articulate !== undefined) {
+      const reading: IAutoMovieMotionHumanProp.ArticulationResult =
+        readHumanObjectArticulation(prop, state);
+      warnings = (reading.warnings ?? []).map(report);
+      if (!reading.success) return {
+        success: false, value: null, errors: reading.errors.map(report), ...notices(),
+      };
+      posed = reading.value.affordances[slot];
+    }
     if (posed === undefined)
-      throw plateRefusal("articulation", articulation, "project the pedal plate at its declared travel");
+      return { ...plateRefusal("articulation", articulation, "project the pedal plate at its declared travel", filmTime), ...notices() };
     const frame: IAutoMovieRigidTransform = place({
       position: posed.frame.translation,
       rotation: posed.frame.rotation,
     });
-    return {
+    const value: IPlateFrame = {
       point: frame.position,
       rotation: frame.rotation,
       normal: AutoMovieEngineQuaternion.rotateVector(frame.rotation, {
@@ -84,13 +102,28 @@ export function preparePlate(
       }),
       local: AutoMovieEngineRigidTransform.prepareLocalPoint(frame),
     };
+    return { success: true, value, ...notices() };
+
+    function notices(): Pick<ReturnType<IPlate["at"]>, "warnings"> {
+      return warnings.length === 0 ? {} : { warnings };
+    }
+
+    function report(finding: IAutoMovieArchetypeError): IAutoMovieMotionError {
+      return toHumanMotionError({
+        kind: "affordance", axis: finding.path, value: finding.value, performer: context.subject,
+        feasible: finding.feasible, reason: finding.reason, fix: finding.fix, source: finding,
+      }, finding.location?.filmTime ?? filmTime, finding.location?.point, finding.severity);
+    }
   }
   return {
-    prop: subject,
-    site,
-    travel: joint.travel,
-    halfWidth: plate.width / 2,
-    halfDepth: plate.depth / 2,
-    at,
+    ...found,
+    value: {
+      prop: subject,
+      site,
+      travel: joint.travel,
+      halfWidth: plate.width / 2,
+      halfDepth: plate.depth / 2,
+      at,
+    },
   };
 }

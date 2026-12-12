@@ -10,6 +10,8 @@ export interface ICreateCohortQuadrupedPrepared {
    * The same profile is reused by selected model construction.
    */
   body: AutoMovieArchetypeQuadrupedBody.IBody;
+  /** The same rig supplies equipment admission and selected model emission. */
+  rig: AutoMovieArchetypeQuadrupedBody.IRig;
   /**
    * Non-emitting collar/lead plan, absent when none was requested.
    */

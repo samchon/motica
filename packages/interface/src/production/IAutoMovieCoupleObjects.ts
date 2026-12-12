@@ -89,6 +89,8 @@ export namespace IAutoMovieCoupleObjects {
     /**
      * Positive shot duration in seconds, admitted by performShot. Mounts span
      * [0, duration]; explicit attachment ends are clipped to this boundary.
+     *
+     * @exclusiveMinimum 0
      */
     duration: number;
   }

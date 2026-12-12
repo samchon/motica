@@ -40,6 +40,15 @@ export namespace AutoMovieEngineTypography {
   export function buildTextGeometry(
     props: IAutoMovieBuildTextGeometry.IProps,
   ): IAutoMovieTessellation {
+    const prepared: ReturnType<typeof buildTextGeometryInternal> = buildTextGeometryInternal(props);
+    if (prepared.success) return prepared.value;
+    throw new Error(prepared.errors[0]!.reason);
+  }
+
+  /** Lay out and triangulate authored text or locate the refused fields. */
+  export function prepareTextGeometry(
+    props: IAutoMovieBuildTextGeometry.IProps,
+  ): ReturnType<typeof buildTextGeometryInternal> {
     return buildTextGeometryInternal(props);
   }
 
@@ -57,7 +66,9 @@ export namespace AutoMovieEngineTypography {
   export function layoutText(
     props: IAutoMovieLayoutText.IProps,
   ): IAutoMovieLayoutText.IResult {
-    return layoutTextInternal(props);
+    const prepared: ReturnType<typeof layoutTextInternal> = layoutTextInternal(props);
+    if (prepared.success) return prepared.value;
+    throw new Error(prepared.errors[0]!.reason);
   }
 
   /** Flattens and groups one glyph's contours into ink regions. */
@@ -66,7 +77,10 @@ export namespace AutoMovieEngineTypography {
     scale: number,
     tolerance: number,
   ): IAutoMoviePlanarRegion[] {
-    return regionsOfGlyphInternal(glyph, scale, tolerance);
+    const prepared: ReturnType<typeof regionsOfGlyphInternal> =
+      regionsOfGlyphInternal(glyph, scale, tolerance);
+    if (prepared.success) return prepared.value;
+    throw new Error(prepared.errors[0]!.reason);
   }
 
   /** Admits font-source records and appends any diagnostics to the collector. */

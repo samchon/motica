@@ -1,6 +1,7 @@
 import type { IAutoMovieSolidCycle } from "@automovie/interface";
 
 import type { IConstructionSplitRealizeChildRailPublication } from "./IConstructionSplitRealizeChildRailPublication";
+import type { ISplitRailVertices } from "./prepareSplitRailVertices";
 import { constructionSplitRealizeEnds } from "./constructionSplitRealizeEnds";
 
 /*
@@ -11,12 +12,12 @@ import { constructionSplitRealizeEnds } from "./constructionSplitRealizeEnds";
  */
 export function bandRailCycle(
   child: IConstructionSplitRealizeChildRailPublication,
-  vertices: number[],
+  sampled: ISplitRailVertices,
   n: number,
   clock: (column: number) => number,
-  turn: number,
 ): IAutoMovieSolidCycle.ICycle {
-  const { band, rail } = child;
+  const { band } = child;
+  const { indices: vertices, chart, closing } = sampled;
   return {
     kind: "end",
     vertices: vertices.slice(),
@@ -26,17 +27,10 @@ export function bandRailCycle(
     ]),
     neighbours: vertices.map(
       (_: number, k: number): IAutoMovieSolidCycle.INeighbour => {
-        const next: number =
-          k + 1 < n
-            ? band.childPhases[k + 1]!
-            : band.childPhases[0]! +
-              Math.sign(band.childPhases[n - 1]! - band.childPhases[0]!) * turn;
-        const phase: number = band.childPhases[k]!;
-        return {
-          face: child.index,
-          from: [rail.at(phase), phase],
-          to: [rail.at(next), next],
-        };
+        const from = chart[k]!;
+        const to = chart[k + 1] ?? closing;
+        return { face: child.index, from: [...from], to: [...to] };
+
       },
     ),
     ...constructionSplitRealizeEnds(child.edge, n, band.length).band,

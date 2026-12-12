@@ -6,12 +6,13 @@ import { AutoMovieArchetypeStagePoleBladeProp } from "../../props/AutoMovieArche
 import { AutoMovieArchetypeStageShaftProp } from "../../props/AutoMovieArchetypeStageShaftProp";
 import { AutoMovieArchetypeStageWeaponProp } from "../../props/AutoMovieArchetypeStageWeaponProp";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** A digital stage prop with a padded silhouette. */
 export function createStageWeaponPropArchetype(
   params: AutoMovieArchetypeStageWeaponProp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageWeaponProp.Affordance,
   AutoMovieArchetypeStageWeaponProp.Dimension
 > {
@@ -23,7 +24,7 @@ export function createStageWeaponPropArchetype(
       AutoMovieArchetypeStageWeaponProp.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeStageWeaponProp.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeStageWeaponProp.Affordance,
           AutoMovieArchetypeStageWeaponProp.Dimension
         >
@@ -41,5 +42,7 @@ export function createStageWeaponPropArchetype(
     offsetHammer: { build: AutoMovieArchetypeStageHammerProp.create },
     linked: { build: AutoMovieArchetypeStageLinkedProp.create },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("stageWeaponProp", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

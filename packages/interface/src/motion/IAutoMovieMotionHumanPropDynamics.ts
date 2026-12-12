@@ -39,10 +39,18 @@ export namespace IAutoMovieMotionHumanPropDynamics {
     /** The film second or named instant when the drive starts at rest. */
     start: AutoMovieMotionHumanScheduledInstant;
 
-    /** Positive finite drive duration in seconds. */
+    /**
+     * Positive finite drive duration in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
-    /** Positive finite moment of inertia about the hinge in kg m². */
+    /**
+     * Positive finite moment of inertia about the hinge in kg m².
+     *
+     * @exclusiveMinimum 0
+     */
     inertia: number;
 
     /**

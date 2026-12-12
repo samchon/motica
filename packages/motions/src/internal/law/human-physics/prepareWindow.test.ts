@@ -3,10 +3,11 @@ import { describe, test } from "vitest";
 import type {
   AutoMovieMotionHumanScheduledInstant,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBalance,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IClock } from "./IClock";
 import type { IShift } from "./IShift";
 import { fromClock } from "./fromClock";
@@ -28,17 +29,11 @@ function over(
   return { by: "hips", weight: 0.75, from, to, ramp };
 }
 
-/** Whether a call refuses on the named balance field. */
-function refusesOn(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.axis === axis;
-}
-
 describe("prepareWindow", () => {
   test("places a window on the action's own start, end and event occurrences", () => {
     const timing = { end: 2, events };
     assert.deepEqual(
-      prepareWindow(over({ event: "start" }, { event: "end" }), 0, timing, undefined),
+      prepareWindow(over({ event: "start" }, { event: "end" }), 0, timing, undefined).value,
       { by: "hips", start: 0, end: 2, weight: 0.75, ramp: { in: 0, out: 0 } },
     );
     assert.deepEqual(
@@ -50,16 +45,16 @@ describe("prepareWindow", () => {
         0,
         timing,
         undefined,
-      ),
+      ).value,
       { by: "hips", start: 1.25, end: 1.75, weight: 0.75, ramp: { in: 0, out: 0 } },
     );
   });
 
   test("reads an anchored bound on the performance clock less the action's offset", () => {
     const asked: AutoMovieMotionHumanScheduledInstant[] = [];
-    const resolve = (instant: AutoMovieMotionHumanScheduledInstant): number => {
+    const resolve: IAutoMovieMotionHumanActionContext.Instant = (instant) => {
       asked.push(instant);
-      return 3.5;
+      return { success: true, value: 3.5 };
     };
     const window = prepareWindow(
       over({ of: "partner", event: "land", index: 2, offset: 0.1 }, { event: "end" }),
@@ -67,29 +62,30 @@ describe("prepareWindow", () => {
       { end: 2, events },
       resolve,
     );
-    assert.equal(window!.start, 0.5);
+    assert.ok(window.success);
+    assert.equal(window.value?.start, 0.5);
     assert.deepEqual(asked, [{ of: "partner", event: "land", index: 2, offset: 0.1 }]);
   });
 
   test("prepares no window for no shift, a zero weight or a span outside the action", () => {
     const timing = { end: 2, events };
-    assert.equal(prepareWindow(null, 0, timing, undefined), null);
+    assert.equal(prepareWindow(null, 0, timing, undefined).value, null);
     assert.equal(
       prepareWindow(
         { ...over({ event: "start" }, { event: "end" }), weight: 0 },
         0,
         timing,
         undefined,
-      ),
+      ).value,
       null,
     );
     // Ends before the action starts, or opens after it ends.
     assert.equal(
-      prepareWindow(over({ event: "start", offset: -2 }, { event: "start", offset: -1 }), 0, timing, undefined),
+      prepareWindow(over({ event: "start", offset: -2 }, { event: "start", offset: -1 }), 0, timing, undefined).value,
       null,
     );
     assert.equal(
-      prepareWindow(over({ event: "end", offset: 1 }, { event: "end", offset: 2 }), 0, timing, undefined),
+      prepareWindow(over({ event: "end", offset: 1 }, { event: "end", offset: 2 }), 0, timing, undefined).value,
       null,
     );
   });
@@ -97,44 +93,45 @@ describe("prepareWindow", () => {
   test("keeps ramps that fit and shrinks ramps that do not to the span in their ratio", () => {
     const timing = { end: 2, events };
     assert.deepEqual(
-      prepareWindow(over({ event: "start" }, { event: "end" }, { in: 0.5, out: 1.5 }), 0, timing, undefined)!.ramp,
+      prepareWindow(over({ event: "start" }, { event: "end" }, { in: 0.5, out: 1.5 }), 0, timing, undefined).value?.ramp,
       { in: 0.5, out: 1.5 },
     );
     assert.deepEqual(
-      prepareWindow(over({ event: "start" }, { event: "end" }, { in: 3, out: 1 }), 0, timing, undefined)!.ramp,
+      prepareWindow(over({ event: "start" }, { event: "end" }, { in: 3, out: 1 }), 0, timing, undefined).value?.ramp,
       { in: 1.5, out: 0.5 },
     );
     // An instant cannot carry a ramp.
     assert.equal(
-      prepareWindow(over({ event: "start" }, { event: "start" }, { in: 0.1, out: 0 }), 0, timing, undefined),
+      prepareWindow(over({ event: "start" }, { event: "start" }, { in: 0.1, out: 0 }), 0, timing, undefined).value,
       null,
     );
     assert.notEqual(
-      prepareWindow(over({ event: "start" }, { event: "start" }), 0, timing, undefined),
+      prepareWindow(over({ event: "start" }, { event: "start" }), 0, timing, undefined).value,
       null,
     );
   });
 
   test("refuses a reversed span, a negative occurrence, an absent event and an unresolved anchor", () => {
     const timing = { end: 2, events };
-    const cases: [IShift, string][] = [
-      [over({ event: "end" }, { event: "start" }), "balance.to"],
-      [over({ event: "lift", index: -1 }, { event: "end" }), "balance.from"],
-      [over({ event: "lift", index: 2 }, { event: "end" }), "balance.from"],
-      [over({ event: "start" }, { event: "jump" }), "balance.to"],
-      [over({ of: "partner", event: "land" }, { event: "end" }), "balance.from"],
+    const cases = [
+      { shift: over({ event: "end" }, { event: "start" }), axis: "balance.to" },
+      { shift: over({ event: "lift", index: -1 }, { event: "end" }), axis: "balance.from" },
+      { shift: over({ event: "lift", index: 2 }, { event: "end" }), axis: "balance.from" },
+      { shift: over({ event: "start" }, { event: "jump" }), axis: "balance.to" },
+      { shift: over({ of: "partner", event: "land" }, { event: "end" }), axis: "balance.from" },
     ];
-    for (const [shift, axis] of cases)
-      assert.throws(
-        (): unknown => prepareWindow(shift, 0, timing, undefined),
-        refusesOn(axis),
-      );
+    for (const { shift, axis } of cases) {
+      const result = prepareWindow(shift, 0, timing, undefined);
+      assert.ok(!result.success);
+      assert.equal(result.value, null);
+      assert.deepEqual(result.errors.map((error) => error.axis), [axis]);
+    }
   });
 });
 
 describe("fromClock", () => {
   /** A clock whose events getter counts its reads. */
-  function counted(): { clock: IClock; reads: () => number } {
+  function counted(): ICountedClock {
     let reads: number = 0;
     return {
       clock: {
@@ -149,13 +146,13 @@ describe("fromClock", () => {
   }
 
   test("reads the clock's events only for an event bound, and at most once", () => {
-    const cases: [IAutoMovieMotionHumanBalance, number][] = [
-      [{ by: "hips", from: { event: "start" }, to: { event: "end" } }, 0],
-      [{ by: "hips", from: { event: "lift" }, to: { event: "end" } }, 1],
-      [{ by: "hips", from: { event: "start" }, to: { event: "land" } }, 1],
-      [{ by: "hips", from: { event: "lift" }, to: { event: "land" } }, 1],
+    const cases: IClockRequest[] = [
+      { balance: { by: "hips", from: { event: "start" }, to: { event: "end" } }, expected: 0 },
+      { balance: { by: "hips", from: { event: "lift" }, to: { event: "end" } }, expected: 1 },
+      { balance: { by: "hips", from: { event: "start" }, to: { event: "land" } }, expected: 1 },
+      { balance: { by: "hips", from: { event: "lift" }, to: { event: "land" } }, expected: 1 },
     ];
-    for (const [balance, expected] of cases) {
+    for (const { balance, expected } of cases) {
       const { clock, reads } = counted();
       fromClock({ balance }, {}, 0, clock);
       assert.equal(reads(), expected);
@@ -168,11 +165,17 @@ describe("fromClock", () => {
       { of: "partner", event: "lift" },
     ]) {
       const { clock, reads } = counted();
-      assert.throws(
-        (): unknown =>
-          fromClock({ balance: { by: "hips", from, to: { event: "land" } } }, {}, 0, clock),
-        refusesOn("balance.from"),
+      const findings: IAutoMovieMotionError[] = [];
+      const result = fromClock(
+        { balance: { by: "hips", from, to: { event: "land" } } },
+        {},
+        0,
+        clock,
+        undefined,
+        (finding) => { findings.push(finding); },
       );
+      assert.equal(result, null);
+      assert.deepEqual(findings.map((finding) => finding.axis), ["balance.from"]);
       assert.equal(reads(), 0);
     }
     const calls: string[] = [];
@@ -187,9 +190,9 @@ describe("fromClock", () => {
           return events;
         },
       },
-      (): number => {
+      () => {
         calls.push("anchor");
-        return 0.5;
+        return { success: true, value: 0.5 };
       },
     );
     assert.deepEqual(calls, ["anchor", "events"]);
@@ -223,3 +226,13 @@ describe("fromClock", () => {
     assert.equal(reads(), 3);
   });
 });
+
+interface ICountedClock {
+  clock: IClock;
+  reads: () => number;
+}
+
+interface IClockRequest {
+  balance: IAutoMovieMotionHumanBalance;
+  expected: number;
+}

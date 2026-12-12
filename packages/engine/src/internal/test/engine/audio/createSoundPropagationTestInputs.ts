@@ -1,6 +1,7 @@
 import type {
   IAutoMovieCompiledShotSource,
-  IAutoMovieFilmTimeline,
+  IAutoMovieLowerFilmSoundEvents,
+  IAutoMovieMixFilmSound,
   IAutoMovieProductionSoundPlan,
   IAutoMovieShotContract,
   IAutoMovieSoundPropagationProfile,
@@ -24,8 +25,8 @@ import { shotContractFixture } from "../shotContractFixture";
  *
  * Optional propagation and caller edits preserve zero-distance, carried/trimmed
  * arrival, spectral twins, profile snapshots, moving endpoints, short dialogue
- * and malformed-input cases. The asserted minimal timeline/contract/compiled
- * shapes exercise planner fields rather than certify complete production
+ * and malformed-input cases. The asserted minimal film/contract/compiled
+ * shapes exercise lowering fields rather than certify complete production
  * records.
  *
  * Each call returns fresh mutable inputs and closures for portable units, with
@@ -106,30 +107,35 @@ export function createSoundPropagationTestInputs(): ISoundPropagationTestInputs 
     };
   }
 
-  function minimalTimeline(): IAutoMovieFilmTimeline {
+  function minimalFilm(
+    shot: IAutoMovieLowerFilmSoundEvents.IShot = {
+      contract: minimalContract(),
+      compiled: minimalCompiled(),
+    },
+  ): IAutoMovieLowerFilmSoundEvents.IProps {
     return {
-      version: 1,
-      builder: "test",
-      inputFingerprint: digest,
-      sourceDigest: digest,
-      id: "film",
+      film: "film",
       fps: 10,
       totalFrames: 20,
-      segments: [
-        {
-          shot: "shot",
-          sourceInFrame: 0,
-          sourceOutFrame: 10,
-          startFrame: 0,
-          endFrame: 10,
-          headHandleFrames: 0,
-          tailHandleFrames: 0,
-          transitionIn: { kind: "cut" },
-          transitionOut: { kind: "cut" },
-        },
-      ],
-      omissions: [],
-      tracks: { audio: [], captions: [], effects: [] },
+      entries: [{ entry: 0, shot: "shot", start: 0, played: 1, offset: 0 }],
+      shots: new Map([["shot", shot]]),
+    };
+  }
+
+  function planOf(
+    film: Pick<IAutoMovieLowerFilmSoundEvents.IProps, "fps" | "totalFrames">,
+    lowered: IAutoMovieMixFilmSound.IEvents,
+  ): IAutoMovieProductionSoundPlan {
+    return {
+      version: 1,
+      inputFingerprint: digest,
+      fps: film.fps,
+      totalFrames: film.totalFrames,
+      sampleRate: 48_000,
+      channels: 2,
+      ...lowered,
+      cues: [],
+      dialogue: [],
     };
   }
 
@@ -200,7 +206,8 @@ export function createSoundPropagationTestInputs(): ISoundPropagationTestInputs 
     firstAudibleFrame,
     adjacentEnergy,
     transform,
-    minimalTimeline,
+    minimalFilm,
+    planOf,
     minimalContract,
     minimalCompiled,
   };
@@ -237,8 +244,22 @@ interface ISoundPropagationTestInputs {
   /** Fresh identity rotation/unit scale translated along the x axis in metres. */
   transform: (x: number) => IAutoMovieTransform;
 
-  /** Partial film carrier supplying only the fields the tested planner reads. */
-  minimalTimeline: () => IAutoMovieFilmTimeline;
+  /**
+   * A 10 fps, 20-frame film whose one entry plays the given shot, by default
+   * the minimal contract and compiled shot, from second zero for one second.
+   */
+  minimalFilm: (
+    shot?: IAutoMovieLowerFilmSoundEvents.IShot,
+  ) => IAutoMovieLowerFilmSoundEvents.IProps;
+
+  /**
+   * A plan on the film's clock holding only the lowered events and their
+   * propagation profile.
+   */
+  planOf: (
+    film: Pick<IAutoMovieLowerFilmSoundEvents.IProps, "fps" | "totalFrames">,
+    lowered: IAutoMovieMixFilmSound.IEvents,
+  ) => IAutoMovieProductionSoundPlan;
 
   /** Partial shot carrier exposing the existing contact event. */
   minimalContract: () => IAutoMovieShotContract;

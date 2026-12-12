@@ -1,3 +1,4 @@
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineLoftSectionNative,
   AutoMovieEngineLoftViewRead,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieLoftViewSource,
   IAutoMovieViewPart,
 } from "@automovie/interface";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Read the complete original regular family and its actual frame2 before
@@ -19,15 +21,15 @@ export function humanTrunkConnectionCaptureOriginal(
 ): IAutoMovieHumanTrunkConnection.IConnection {
   const prepared: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(part);
-  if (prepared?.source === null || prepared === null)
+  if (prepared === null || !prepared.success)
     throw new Error(
-      `Canonical neck needs its actual direct original: ${JSON.stringify(prepared?.diagnostics ?? [])}`,
+      `Canonical neck needs its actual direct original: ${prepared === null ? "[]" : humanResultReason(prepared)}`,
     );
-  const source: IAutoMovieLoftViewSource.ISource = prepared.source;
+  const source: IAutoMovieLoftViewSource.ISource = prepared.value;
   const inputsResult = AutoMovieEngineLoftViewRead.jets(source, station);
-  if (!inputsResult.success) throw new Error(inputsResult.reason);
+  if (!inputsResult.success) throw new Error(humanResultReason(inputsResult));
   const inputs = inputsResult.value;
-  AutoMovieEngineLoftSectionNative.jet(inputs)(0);
+  humanCalibratedSection(AutoMovieEngineLoftSectionNative.jet(inputs))(0);
   const frame: ReturnType<NonNullable<IAutoMovieViewPart["axis"]["jet"]>> =
     part.axis.jet?.(station) ?? null;
   if (

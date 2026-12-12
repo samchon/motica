@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanTravelCar,
 } from "@automovie/interface";
 
@@ -22,20 +21,27 @@ export namespace AutoMovieMotionHumanCar {
    *
    * @param context The standing performer, the seat and the door's opening.
    * @returns The prepared entry, decisive at `seated`, ending seated.
-   * @throws {AutoMovieMotionHumanRefusal} As `AutoMovieMotionHumanBase.carEntry`.
+   * @throws {Error} As `AutoMovieMotionHumanBase.carEntry`.
    * @see AutoMovieMotionHumanBase.carEntry
    * @mechanics delegated
    */
   export function getIn(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTravelCar.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
-    const { phases, base } = AutoMovieMotionHumanBase.carEntry(
+  ): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+    const entry = AutoMovieMotionHumanBase.carEntry(
       context,
       context.params,
     );
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
+    if (!entry.success) return entry.value === null
+      ? { ...entry, value: null }
+      : AutoMovieMotionHumanAuthoring.prepareResult(context, {
+          phases: { end: entry.value.end, events: () => [] },
+          base: { ...entry, value: entry.value.base },
+          parts: [],
+        });
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases: entry.value.phases,
+      base: { ...entry, value: entry.value.base },
       parts: [],
       decisive: "seated",
       interrupts: {},

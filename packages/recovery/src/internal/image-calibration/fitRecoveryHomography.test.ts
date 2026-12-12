@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { fitRecoveryHomography } from "./fitRecoveryHomography";
 
 describe("fitRecoveryHomography", (): void => {
   test("recovers the independent affine holdout and its reverse transfer", (): void => {
-    const result = fitRecoveryHomography(
+    const result = requireRecoveryValue(fitRecoveryHomography(
       [[0, 0], [2, 0], [0, 2], [2, 2], [1, 0.5]],
       [[1, -2], [5, -2], [1, 4], [5, 4], [3, -0.5]],
       1e-8,
       96,
-    );
+    ));
     // The fitted chart is x' = 2x + 1 and y' = 3y - 2, independent of scale.
     assertTransfer(result.matrix, 5, 1, 11, 1);
     assertTransfer(result.inverse, 11, 1, 5, 1);
@@ -17,18 +18,21 @@ describe("fitRecoveryHomography", (): void => {
   });
 
   test("refuses a missing match and a rank-degenerate collinear design", (): void => {
-    assert.throws(
-      () => fitRecoveryHomography([[0, 0], [1, 0], [0, 1], [1, 1]], [], 1e-8, 96),
-      /at least four paired points/u,
-    );
+    const missing = fitRecoveryHomography([[0, 0], [1, 0], [0, 1], [1, 1]], [], 1e-8, 96);
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.match(missing.errors[0]!.reason, /at least four paired points/u);
     const line: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [2, 0], [3, 0]];
-    assert.throws(() => fitRecoveryHomography(line, line, 1e-8, 96), /rank-degenerate design/u);
+    const degenerate = fitRecoveryHomography(line, line, 1e-8, 96);
+    assert.ok(!degenerate.success);
+    assert.equal(degenerate.value, null);
+    assert.match(degenerate.errors[0]!.reason, /rank-degenerate design/u);
   });
 
   test("recovers a pixel translation and refuses a three-point design", (): void => {
     const first: [number, number][] = [[0, 0], [100, 0], [100, 100], [0, 100]];
     const second: [number, number][] = first.map((point: [number, number]): [number, number] => [point[0] + 5, point[1] + 3]);
-    const fitted = fitRecoveryHomography(first, second, 1e-8, 64);
+    const fitted = requireRecoveryValue(fitRecoveryHomography(first, second, 1e-8, 64));
     const m: number[] = fitted.matrix;
     const close = (value: number, expected: number): boolean => Math.abs(value - expected) <= 1e-9;
     assert.ok(close(Math.abs(m[0]!), 1 / Math.sqrt(37)), "unit Frobenius scale");
@@ -39,7 +43,10 @@ describe("fitRecoveryHomography", (): void => {
     );
     const v: number[] = fitted.inverse;
     assert.ok(close(v[2]! / v[0]!, -5) && close(v[5]! / v[0]!, -3) && close(v[0]! * m[0]!, 1), "the inverse undoes the shift");
-    assert.throws(() => fitRecoveryHomography(first.slice(0, 3), second.slice(0, 3), 1e-8, 64), /at least four paired points required/u);
+    const missing = fitRecoveryHomography(first.slice(0, 3), second.slice(0, 3), 1e-8, 64);
+    assert.ok(!missing.success);
+    assert.equal(missing.value, null);
+    assert.match(missing.errors[0]!.reason, /at least four paired points required/u);
   });
 });
 

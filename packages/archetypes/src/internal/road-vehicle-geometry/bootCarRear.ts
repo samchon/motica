@@ -4,11 +4,12 @@ import type { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBui
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { CAR_BODY_PAINT } from "./CAR_BODY_PAINT";
+import { CAR_RECIPE_HANDLE } from "./CAR_RECIPE_HANDLE";
 import type { ICarBodyLayout } from "./ICarBodyLayout";
 
 /**
- * A sedan's or a hatchback's boot: its floor, walls and lid on a hinge, and
- * the `load` surface on its floor.
+ * A sedan's or a hatchback's boot: its floor, walls and lid on a hinge with a
+ * grip at its free edge, and the `load` surface on its floor.
  */
 export function bootCarRear(
   builder: AutoMovieArchetypeBuilder<
@@ -54,8 +55,8 @@ export function bootCarRear(
     );
     builder.box(
       "boot-lid",
-      AutoMovieEngineVector3.create(width - 0.04, 0.03, length),
-      AutoMovieEngineVector3.create(0, l.belt + 0.015, middle),
+      AutoMovieEngineVector3.create(width - 0.04, SEDAN_LID, length),
+      AutoMovieEngineVector3.create(0, l.belt + SEDAN_LID / 2, middle),
       { color: CAR_BODY_PAINT },
     );
   } else {
@@ -72,12 +73,12 @@ export function bootCarRear(
       AutoMovieEngineVector3.create(
         width - 0.04,
         l.top - 0.04 - (l.floor + 0.1),
-        0.04,
+        HATCH_LID,
       ),
       AutoMovieEngineVector3.create(
         0,
         (l.top - 0.04 + l.floor + 0.1) / 2,
-        l.rear + 0.02,
+        l.rear + HATCH_LID / 2,
       ),
       { color: CAR_BODY_PAINT },
     );
@@ -87,8 +88,8 @@ export function bootCarRear(
     kind: "hinge",
     frame: AutoMovieArchetypeFrame.facing(
       l.kind === "sedan"
-        ? AutoMovieEngineVector3.create(0, l.belt + 0.03, l.back)
-        : AutoMovieEngineVector3.create(0, l.top - 0.04, l.rear + 0.02),
+        ? AutoMovieEngineVector3.create(0, l.belt + SEDAN_LID, l.back)
+        : AutoMovieEngineVector3.create(0, l.top - 0.04, l.rear + HATCH_LID / 2),
       AutoMovieEngineVector3.create(1, 0, 0),
       l.kind === "sedan"
         ? AutoMovieEngineVector3.create(0, 0, -1)
@@ -97,6 +98,24 @@ export function bootCarRear(
     extent: null,
     travel: l.d.bootSwing!,
     parts: ["boot-lid"],
+  });
+  // The opener stands behind the car and hooks the lid's free edge at its middle on the side facing them: a sedan lid's rear edge, a hatchback tailgate's bottom edge on its outer face, since that edge rests on the boot's floor. The grip rides the hinge.
+  builder.affordance({
+    id: "bootGrip",
+    kind: "handle",
+    symmetry: "none",
+    frame: AutoMovieArchetypeFrame.facing(
+      l.kind === "sedan"
+        ? AutoMovieEngineVector3.create(0, l.belt + SEDAN_LID / 2, l.rear)
+        : AutoMovieEngineVector3.create(0, l.floor + 0.1, l.rear),
+      AutoMovieEngineVector3.create(0, 0, -1),
+      AutoMovieEngineVector3.create(1, 0, 0),
+    ),
+    extent: null,
+    grip: "hook",
+    aperture: l.kind === "sedan" ? SEDAN_LID : HATCH_LID,
+    length: CAR_RECIPE_HANDLE.length,
+    rides: "boot",
   });
   builder.affordance({
     id: "load",
@@ -109,3 +128,9 @@ export function bootCarRear(
     depth: length - 0.04,
   });
 }
+
+/** A sedan's boot lid's thickness, metres. */
+const SEDAN_LID: number = 0.03;
+
+/** A hatchback's tailgate's thickness, metres. */
+const HATCH_LID: number = 0.04;

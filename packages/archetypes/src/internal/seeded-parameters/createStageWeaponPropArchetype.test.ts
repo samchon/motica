@@ -1,17 +1,20 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { nclose } from "@automovie/config";
 import { describe, test } from "vitest";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeStageWeaponProp } from "../../props/AutoMovieArchetypeStageWeaponProp";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
-type Prop = ReturnType<typeof AutoMovieArchetypeStageWeaponProp.create>;
+type Prop = Extract<ReturnType<typeof AutoMovieArchetypeStageWeaponProp.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 /** Every padded silhouette at one authored display height. */
 const HEIGHT: number = 1.25;
-const prop = (kind: "mace" | "pike" | "shuo" | "halberd", seed?: number): Prop => AutoMovieArchetypeStageWeaponProp.create({ kind, height: HEIGHT }, seed);
+const prop = (kind: "mace" | "pike" | "shuo" | "halberd", seed?: number): Prop => requireArchetypeFixture(AutoMovieArchetypeStageWeaponProp.create({ kind, height: HEIGHT }, seed));
 
 describe("createStageWeaponPropArchetype", (): void => {
   test("stands every model from the origin to its height, gripped on the shaft with the hand's approach", (): void => {
@@ -39,9 +42,6 @@ describe("createStageWeaponPropArchetype", (): void => {
   test("reproduces the outline from the authored height under any seed and refuses a zero height", (): void => {
     const again: Prop = prop("pike", 17);
     assert.ok(nclose(archetypeExtent(again, "y").size, HEIGHT) && nclose(archetypeExtent(again, "x").size, archetypeExtent(prop("pike"), "x").size));
-    assert.throws(
-      () => AutoMovieArchetypeStageWeaponProp.create({ kind: "pike", height: 0 }),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "height",
-    );
+    assertArchetypeRefused(AutoMovieArchetypeStageWeaponProp.create({ kind: "pike", height: 0 }), { axis: "height" });
   });
 });

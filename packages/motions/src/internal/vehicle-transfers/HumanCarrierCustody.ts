@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPickUp,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
@@ -21,13 +20,13 @@ import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHuma
  */
 export function HumanCarrierCustody(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPickUp.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const pickUp: IAutoMovieMotionHumanPrepared =
-    AutoMovieMotionHumanHandling.pickUp(context);
-  return {
-    ...pickUp,
+): ReturnType<typeof AutoMovieMotionHumanHandling.pickUp> {
+  const pickUp: ReturnType<typeof AutoMovieMotionHumanHandling.pickUp> = AutoMovieMotionHumanHandling.pickUp(context);
+  if (!pickUp.success) return pickUp;
+  const value: NonNullable<typeof pickUp.value> = {
+    ...pickUp.value,
     interrupts: {
-      ...pickUp.interrupts,
+      ...pickUp.value.interrupts,
       stand: [
         {
           window: { start: "gripClosed", end: "lifted" },
@@ -36,7 +35,7 @@ export function HumanCarrierCustody(
           blend: AutoMovieMotionHumanCut.blend("deliberate"),
           keep: ["grip"],
         },
-        ...pickUp.interrupts.stand!,
+        ...pickUp.value.interrupts.stand!,
       ],
       // A draw begins at grip closure, before a lowered or turned body
       // straightens and moves the carrier away from the gripped prop.
@@ -61,5 +60,6 @@ export function HumanCarrierCustody(
         },
       ],
     },
-  };
+  } satisfies typeof pickUp.value;
+  return { ...pickUp, value };
 }

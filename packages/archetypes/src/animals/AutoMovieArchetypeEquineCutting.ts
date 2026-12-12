@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetypeTrajectory } from "../core/AutoMovieArchetypeTrajectory";
 import { planEquineCuttingArchetype } from "../internal/equine-body-placement/planEquineCuttingArchetype";
 import type { AutoMovieArchetypeQuadruped } from "./AutoMovieArchetypeQuadruped";
@@ -26,17 +28,19 @@ export namespace AutoMovieArchetypeEquineCutting {
    * @param withers The horse's height at the withers, metres.
    * @param cow The cow's timed marks, in order.
    * @param cut The declared reaction, offset and herd line.
-   * @returns The horse's timed marks, for `AutoMovieArchetypeTrajectory.timed`.
-   * @throws {AutoMovieArchetypeRefusal} For a malformed cut, a cow on the
-   *   herd's side of the line, a mirrored speed beyond the fastest gait, or two
-   *   reversals closer than the reaction time.
+   * @returns The horse's timed marks or the first impossible cow mark's
+   *   finding. A failure keeps the completed prefix when it can form a route.
    */
   export function plan(
     species: AutoMovieArchetypeQuadruped.ISpecies,
     withers: number,
     cow: readonly AutoMovieArchetypeTrajectory.ISample[],
     cut: ICut,
-  ): AutoMovieArchetypeTrajectory.ISample[] {
+  ): IAutoMovieResult<
+    AutoMovieArchetypeTrajectory.ISample[],
+    IAutoMovieArchetypeError,
+    AutoMovieArchetypeTrajectory.ISample[] | null
+  > {
     return planEquineCuttingArchetype(species, withers, cow, cut);
   }
 }

@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
 } from "@automovie/interface";
 
@@ -15,7 +14,7 @@ import { measureHumanReachMargin as marginReach } from "../reach-placement/measu
 export function reachWrap<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IWrap<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof prepareHumanReachWrap<Instant>> {
   const margin: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "reach.margin" });
   return prepareHumanReachWrap(

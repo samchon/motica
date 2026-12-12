@@ -158,7 +158,7 @@ describe("AutoMovieEngineEnvironment context", (): void => {
    */
   test("validate declared site observations and exercise instant lookup, convex-ray clipping, ground directions and deterministic hemisphere sampling", (): void => {
     const context: IAutoMovieEnvironmentContext = analysisContext();
-    assert.deepEqual(AutoMovieEngineEnvironment.validateContext({ context }), { success: true }, "the declared site validates clean");
+    assert.deepEqual(AutoMovieEngineEnvironment.validateContext({ context }), { success: true, value: null }, "the declared site validates clean");
     assert.deepEqual([
         AutoMovieEngineEnvironment.instant(context, "noon")?.label,
         AutoMovieEngineEnvironment.instant(context, "dawn"),

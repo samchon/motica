@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanVariation } from "../../authoring/AutoMovieMotionHumanVariation";
@@ -40,8 +42,10 @@ export function humanStrokeClock(
     end: number;
     envelope?: "flat" | "sine2";
   },
-): IHumanStrokeClock {
-  admitHumanStrokeClockWindow(props.count, props.start, props.end);
+): IAutoMovieResult<IHumanStrokeClock, IAutoMovieMotionError, null> {
+  const window: ReturnType<typeof admitHumanStrokeClockWindow> =
+    admitHumanStrokeClockWindow(props.count, props.start, props.end, context);
+  if (!window.success) return window;
   const variations: IAutoMovieMotionHumanVariation.IUse[] = [];
   const periods: number[] = [];
   const amplitudes: number[] = [];
@@ -75,5 +79,5 @@ export function humanStrokeClock(
         : props.start + ((props.end - props.start) * elapsed) / total,
     );
   });
-  return { bounds, amplitudes, variations };
+  return { success: true, value: { bounds, amplitudes, variations } };
 }

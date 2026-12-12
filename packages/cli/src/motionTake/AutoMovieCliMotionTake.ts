@@ -1,9 +1,14 @@
 import { AutoMovieEngineMotionTake } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionTake,
   IAutoMoviePose,
+  IAutoMoviePreparePlaybackTimeline,
+  IAutoMovieSequence,
+  IAutoMovieShot,
 } from "@automovie/interface";
 
 import { openMotionTake } from "../internal/motionTake/openMotionTake";
@@ -59,6 +64,27 @@ export namespace AutoMovieCliMotionTake {
     replay: IReplay;
   }
 
+  /** A cut admitted for playback before a motion take is published. */
+  export interface ICutTimeline {
+    /** Edited sequence in the original authored order. */
+    sequence: IAutoMovieSequence;
+    /** Shot sources used for this edit. */
+    shots: readonly IAutoMovieShot[];
+    /** Prepared source-to-output clock mapping. */
+    prepared: IAutoMoviePreparePlaybackTimeline.IResult;
+  }
+
+  /** Independently usable data from a refused open, save or branch. */
+  export interface IOpenFallback {
+    /** Admitted edit when selection or replay refused after cut preparation. */
+    cut?: ICutTimeline;
+    /** Compiled original source when its requested continuation refused. */
+    replay?: IReplay;
+  }
+
+  /** Findings from editorial admission and authored motion compilation. */
+  export type IOpenError = IAutoMovieConstraintError | IAutoMovieMotionError;
+
   /**
    * Verify provenance and prepare replay of the authored edit.
    *
@@ -67,11 +93,11 @@ export namespace AutoMovieCliMotionTake {
    *
    * @param props Production root, source and artifact paths, and creation mode.
    * @returns The admitted take and the prepared Human performance reader.
-   * @throws On unavailable inputs, changed provenance or unsupported motion.
+   * @throws On unavailable inputs or an artifact whose provenance no longer matches.
    */
   export async function open(
     props: AutoMovieCliMotionTake.IOpenInput,
-  ): Promise<AutoMovieCliMotionTake.IOpenResult> {
+  ): ReturnType<typeof openMotionTake> {
     return openMotionTake(props);
   }
 
@@ -81,12 +107,12 @@ export namespace AutoMovieCliMotionTake {
    *
    * @param props Production root and arguments following `motion-take`.
    * @returns The command's JSON output.
-   * @throws On invalid arguments or a failed take operation.
+   * @throws On invalid command arguments or an unavailable host artifact.
    */
   export async function run(props: {
     root: string;
     args: readonly string[];
-  }): Promise<string> {
+  }): ReturnType<typeof runMotionTakeCommand> {
     return runMotionTakeCommand(props);
   }
 }

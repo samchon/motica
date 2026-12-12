@@ -4,11 +4,13 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { requireHumanEntryHeld } from "./requireHumanEntryHeld";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { admitHumanEntryHeld } from "./requireHumanEntryHeld";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
 
-describe("requireHumanEntryHeld", () => {
+describe("admitHumanEntryHeld", (): void => {
   test("selects the requested holding hand and prefers the right hand when both hold the prop", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const both = motionActionContext(
@@ -17,16 +19,16 @@ describe("requireHumanEntryHeld", () => {
       { holds: { left: "staff", right: "staff" } },
     );
     assert.equal(
-      requireHumanEntryHeld(both, { prop: "staff", axis: "prop" }),
+      requireMotionValue(admitHumanEntryHeld(both, { prop: "staff", axis: "prop" })),
       "right",
     );
     assert.equal(
-      requireHumanEntryHeld(both, { prop: "staff", side: "left", axis: "prop" }),
+      requireMotionValue(admitHumanEntryHeld(both, { prop: "staff", side: "left", axis: "prop" })),
       "left",
     );
     const leftOnly = motionActionContext(body, {}, { holds: { left: "cup" } });
     assert.equal(
-      requireHumanEntryHeld(leftOnly, { prop: "cup", axis: "prop" }),
+      requireMotionValue(admitHumanEntryHeld(leftOnly, { prop: "cup", axis: "prop" })),
       "left",
     );
   });
@@ -34,30 +36,25 @@ describe("requireHumanEntryHeld", () => {
   test("refuses an unheld prop or wrong hand and lists currently held props as alternatives", async () => {
     const body: IAutoMovieMotionHumanBody = await BODY;
     const context = motionActionContext(body, {}, { holds: { left: "cup" } });
-    assert.throws(
-      () =>
-        requireHumanEntryHeld(context, {
+    const declined1: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, {
           prop: "cup",
           side: "right",
           axis: "prop",
-        }),
-      {
-        name: "HumanRefusal",
+        });
+    assert.equal(declined1.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined1), {
         kind: "affordance",
         axis: "prop",
         value: "cup",
         feasible: { kind: "alternatives", values: ["cup"] },
-      },
-    );
-    assert.throws(
-      () => requireHumanEntryHeld(context, { prop: "book", axis: "item" }),
-      {
-        name: "HumanRefusal",
+      });
+    const declined2: ReturnType<typeof admitHumanEntryHeld> = admitHumanEntryHeld(context, { prop: "book", axis: "item" });
+    assert.equal(declined2.value, null);
+    assert.partialDeepStrictEqual(readMotionFinding(declined2), {
         kind: "affordance",
         axis: "item",
         value: "book",
         feasible: { kind: "alternatives", values: ["cup"] },
-      },
-    );
+      });
   });
 });

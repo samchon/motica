@@ -18,7 +18,7 @@ export function solidIntersectionTraceAtlas(
   return {
     name: surface.name,
     faces: [surface],
-    kept: (): boolean => true,
-    across: (): null => null,
+    kept: () => ({ success: true, value: true }),
+    across: () => ({ success: true, value: null }),
   };
 }

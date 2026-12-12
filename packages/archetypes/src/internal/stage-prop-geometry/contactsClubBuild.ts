@@ -1,15 +1,14 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
+import type { IAutoMovieAffordance } from "@automovie/interface";
 
-import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import type { AutoMovieArchetypeClub } from "../../weapons/AutoMovieArchetypeClub";
 import { CLUB_BUILD_SWEET } from "./CLUB_BUILD_SWEET";
 import type { ClubBuildContactsGrip } from "./ClubBuildContactsGrip";
 
 /**
  * Attach the original grip and facing surface in the built model frame.
  *
- * @param builder The builder that receives the saved prop's contacts.
+ * @param add Record a contact in the prop's model.
  * @param length The model's full length along local Y, in metres.
  * @param thick The radius at its scene-contact surface, in metres.
  * @param held The model radius at the grip, in metres.
@@ -18,10 +17,7 @@ import type { ClubBuildContactsGrip } from "./ClubBuildContactsGrip";
  * @param grip The grip convention used by the stored prop shape.
  */
 export function contactsClubBuild(
-  builder: AutoMovieArchetypeBuilder<
-    AutoMovieArchetypeClub.Affordance,
-    AutoMovieArchetypeClub.Dimension
-  >,
+  add: (affordance: IAutoMovieAffordance & { id: "grip" | "strike" }) => void,
   length: number,
   thick: number,
   held: number,
@@ -29,7 +25,7 @@ export function contactsClubBuild(
   span: number,
   grip: ClubBuildContactsGrip,
 ): void {
-  builder.affordance({
+  add({
     id: "grip",
     kind: "handle",
     symmetry: "round",
@@ -43,7 +39,7 @@ export function contactsClubBuild(
     aperture: 2 * held,
     length: span,
   });
-  builder.affordance({
+  add({
     id: "strike",
     kind: "surface",
     direction: "normal",

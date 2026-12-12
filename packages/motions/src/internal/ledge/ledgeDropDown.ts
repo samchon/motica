@@ -1,7 +1,4 @@
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
-} from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
 import { AutoMovieMotionHumanLadderTreeClimb } from "../../climbing/AutoMovieMotionHumanLadderTreeClimb";
 
@@ -10,6 +7,6 @@ import { AutoMovieMotionHumanLadderTreeClimb } from "../../climbing/AutoMovieMot
  */
 export function ledgeDropDown(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLadderTreeClimb.IBranchDrop>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanLadderTreeClimb.dropFromBranch> {
   return AutoMovieMotionHumanLadderTreeClimb.dropFromBranch(context);
 }

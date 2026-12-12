@@ -1,7 +1,7 @@
 import type {
   IAutoMovieDesignEvidence,
   IAutoMovieValidateDesignEvidence,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -9,7 +9,7 @@ import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/Aut
 
 export function validateDesignEvidence(
   props: IAutoMovieValidateDesignEvidence.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const out: IAutoMovieViolationCollector = new AutoMovieEngineViolationCollector();
   const root: string = "$input";
   const byDocument: Map<string, Set<string>> = new Map();

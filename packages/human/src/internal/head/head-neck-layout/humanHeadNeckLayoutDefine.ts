@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanHeadNeckCurves,
   IAutoMovieHumanHeadNeckLayout,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadLandmarksAtTragion } from "../head-landmarks/humanHeadLandmarksAtTragion";
@@ -13,7 +15,7 @@ export function humanHeadNeckLayoutDefine(
   bottom: number | undefined,
   spacing: number,
   tragion?: number,
-): IAutoMovieHumanHeadNeckLayout.IOutput {
+): IAutoMovieResult<IAutoMovieHumanHeadNeckLayout.IOutput, IAutoMovieGeometryError> {
   const started: number = performance.now();
   const placed: IAutoMovieHumanHeadLayout =
     tragion === undefined ? input : humanHeadLandmarksAtTragion(input, tragion);
@@ -31,7 +33,7 @@ export function humanHeadNeckLayoutDefine(
     baseNativeEvaluations: 0,
     baseNativeReused: 0,
   };
-  const definition: IAutoMovieHumanHeadNeckCurves.IDefinition | null =
+  const authored =
     placed.neck.base === undefined
       ? null
       : humanHeadNeckCurvesDefine(
@@ -47,13 +49,16 @@ export function humanHeadNeckLayoutDefine(
           },
           neckWork,
         );
-  return {
+  const value: IAutoMovieHumanHeadNeckLayout.IOutput = {
     layout: placed,
-    definition,
+    definition: authored?.value ?? null,
     milliseconds: {
       placement: placementDone - started,
       neckOriginal: performance.now() - placementDone,
       neckWork: placed.neck.base === undefined ? null : neckWork,
     },
   };
+  return authored?.success === false
+    ? { ...authored, value }
+    : { success: true, value };
 }

@@ -1,6 +1,8 @@
 import type {
   IAutoMovieConicArc,
+  IAutoMovieGeometryError,
   IAutoMoviePolarSector,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/conic/engineConicArc";
@@ -93,13 +95,13 @@ export namespace AutoMovieEngineConicArc {
     return implementation.point(a, b, r, phi);
   }
 
-  /**
-   * Radius value in the identical native inverse and normalization as locate.
-   *
-   * @throws Error when phi lies outside the quarter [0, pi/2], or when the
-   *   radius is not positive (a nonpositive extent or an underflowed point).
-   */
-  export function value(a: number, b: number, r: number, phi: number): number {
+  /** Read the radius with the same native inverse used by `locate`. */
+  export function value(
+    a: number,
+    b: number,
+    r: number,
+    phi: number,
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return implementation.value(a, b, r, phi);
   }
 }

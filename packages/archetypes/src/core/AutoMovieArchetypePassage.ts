@@ -11,6 +11,7 @@ import { footprintPassageArchetype } from "../internal/path-clearance/footprintP
 import { obstaclePassageArchetype } from "../internal/path-clearance/obstaclePassageArchetype";
 import type { AutoMovieArchetypeRide } from "./AutoMovieArchetypeRide";
 import type { AutoMovieArchetypeTrajectory } from "./AutoMovieArchetypeTrajectory";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * Clearance between bodies that pass one another on planned trajectories: ridden or
@@ -35,6 +36,8 @@ export namespace AutoMovieArchetypePassage {
     /**
      * Metres the outline grows by on every side, at least 0: a disc's radius
      * about one point, a capsule's about two.
+     *
+     * @minimum 0
      */
     radius: number;
   }
@@ -50,7 +53,11 @@ export namespace AutoMovieArchetypePassage {
     /** Its footprint in its root's frame. */
     footprint: IFootprint;
 
-    /** The clearance it keeps from every other body, metres, at least 0. */
+    /**
+     * The clearance it keeps from every other body, metres, at least 0.
+     *
+     * @minimum 0
+     */
     margin: number;
   }
 
@@ -62,7 +69,11 @@ export namespace AutoMovieArchetypePassage {
     /** Its footprint in the world. */
     footprint: IFootprint;
 
-    /** The clearance it keeps from every participant, metres, at least 0. */
+    /**
+     * The clearance it keeps from every participant, metres, at least 0.
+     *
+     * @minimum 0
+     */
     margin: number;
   }
 
@@ -89,6 +100,8 @@ export namespace AutoMovieArchetypePassage {
     /**
      * Seconds between measured instants, positive, such as one film frame; each
      * sampled minimum between instants is refined.
+     *
+     * @exclusiveMinimum 0
      */
     step: number;
   }
@@ -126,10 +139,10 @@ export namespace AutoMovieArchetypePassage {
    *
    * @param model The model, standing in its own frame.
    * @returns The rectangle's four corners in the model's frame, radius 0.
-   * @throws {AutoMovieArchetypeRefusal} When the model has no portable geometry
+   * The failure reports these input findings. When the model has no portable geometry
    *   to measure.
    */
-  export function footprint(model: IAutoMovieModel): IFootprint {
+  export function footprint(model: IAutoMovieModel): AutoMovieArchetype.IAdmission<IFootprint> {
     return footprintPassageArchetype(model);
   }
 
@@ -146,7 +159,7 @@ export namespace AutoMovieArchetypePassage {
    * @param carried The world points of a body the ride carries at a second,
    *   such as a seated rider's bones; none when absent.
    * @returns The rectangle's four corners in the root's frame, radius 0.
-   * @throws {AutoMovieArchetypeRefusal} When no posed model has portable
+   * The failure reports these input findings. When no posed model has portable
    *   geometry to measure.
    */
   export function envelope(
@@ -156,7 +169,7 @@ export namespace AutoMovieArchetypePassage {
     step: number,
     carried: ((seconds: number) => readonly IAutoMovieVector3[]) | undefined =
       undefined,
-  ): IFootprint {
+  ): AutoMovieArchetype.IAdmission<IFootprint> {
     return envelopePassageArchetype(ride, from, to, step, carried);
   }
 
@@ -169,11 +182,11 @@ export namespace AutoMovieArchetypePassage {
    * @returns The conflicts, each pair's intervals separately; empty for an
    *   admitted passage and for one without participants, since obstacles are
    *   measured only against them.
-   * @throws {AutoMovieArchetypeRefusal} When a name is empty or repeated, a
+   * The failure reports these input findings. When a name is empty or repeated, a
    *   footprint is empty or has a negative radius, a margin is negative, the
    *   window does not run forward, or the step is not positive.
    */
-  export function conflicts(archetype: string, props: IProps): IConflict[] {
+  export function conflicts(archetype: string, props: IProps): AutoMovieArchetype.IAdmission<IConflict[]> {
     return conflictsPassageArchetype(archetype, props);
   }
 
@@ -185,12 +198,12 @@ export namespace AutoMovieArchetypePassage {
    *   a steering obstacle is a bare polygon.
    * @returns The obstacle; its motion reads the plan's position and heading at
    *   a film second.
-   * @throws {AutoMovieArchetypeRefusal} On `footprint.radius` when the radius
+   * The failure reports these input findings. On `footprint.radius` when the radius
    *   is not 0.
    */
   export function obstacle(
     participant: IParticipant,
-  ): IAutoMovieCrowdAgent.IObstacle {
+  ): AutoMovieArchetype.IAdmission<IAutoMovieCrowdAgent.IObstacle> {
     return obstaclePassageArchetype(participant);
   }
 
@@ -199,13 +212,13 @@ export namespace AutoMovieArchetypePassage {
    *
    * @param archetype The name the refusal carries.
    * @param props The passage.
-   * @throws {AutoMovieArchetypeRefusal} As `conflicts` does for malformed
+   * The failure reports these input findings. As `conflicts` does for malformed
    *   inputs, and at the earliest conflict on the later-listed participant's
    *   plan, `participants[i].plan`, with the conflict as its value, the
    *   required clearance as its feasible range and both names and the interval
    *   in its reason.
    */
-  export function admit(archetype: string, props: IProps): void {
+  export function admit(archetype: string, props: IProps): AutoMovieArchetype.IAdmission<null> {
     return admitPassageArchetype(archetype, props);
   }
 }

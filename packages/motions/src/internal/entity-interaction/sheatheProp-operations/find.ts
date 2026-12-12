@@ -1,9 +1,10 @@
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
+  IAutoMovieResult,
 } from "@automovie/interface";
-
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The named affordance of a prop, or a refusal naming the ones it has.
@@ -12,12 +13,12 @@ export function find(
   prop: IAutoMovieMotionHumanProp,
   id: string,
   axis: string,
-): IAutoMovieAffordance {
+): IAutoMovieResult<IAutoMovieAffordance, IAutoMovieMotionError, null> {
   const found: IAutoMovieAffordance | undefined = prop.affordances?.find(
     (affordance: IAutoMovieAffordance): boolean => affordance.id === id,
   );
   if (found === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis,
       value: id,
@@ -30,5 +31,5 @@ export function find(
       reason: `${prop.subject} declares no affordance ${id}`,
       fix: `name one of ${prop.subject}'s affordances`,
     });
-  return found;
+  return { success: true, value: found };
 }

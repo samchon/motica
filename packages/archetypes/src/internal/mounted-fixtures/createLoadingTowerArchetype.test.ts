@@ -7,8 +7,9 @@ import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import type { AutoMovieArchetypeLoadingTower } from "../../architecture/AutoMovieArchetypeLoadingTower";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { createLoadingTowerArchetype } from "./createLoadingTowerArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const TOWER = createLoadingTowerArchetype({}, 3);
+const TOWER = requireArchetypeFixture(createLoadingTowerArchetype({}, 3));
 const SHAPES: IAutoMoviePhysicalShape[] = TOWER.shapes();
 
 test("lays each walking surface level on its own slab's top face", (): void => {

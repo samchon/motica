@@ -2,15 +2,17 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanTrace,
   IAutoMovieVector3,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanNumericDefault } from "../reach-placement/readHumanNumericDefault";
 import { humanTraceLimits } from "../trace-placement/humanTraceLimits";
 import type { IHumanTracePathTimed } from "../trace-timing/IHumanTracePathTimed";
 import { humanTracePathLayout } from "../trace-timing/humanTracePathLayout";
 import { humanTracePathLength } from "../trace-timing/humanTracePathLength";
 import { humanTracePathTime } from "../trace-timing/humanTracePathTime";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * How many seconds a path takes, for sizing the phase {@link along} or a
@@ -21,24 +23,27 @@ import { humanTracePathTime } from "../trace-timing/humanTracePathTime";
 export function traceLength(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrace.ILength,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   if (props.speed <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
+      performer: context.subject,
       kind: "parameter",
       axis: "speed",
       value: props.speed,
       reason: `a path is traced at a positive pace, and this one is ${props.speed} m/s`,
       fix: "give the pace in metres per second",
-    });
-  const points: IAutoMovieVector3[] = humanTracePathLayout(
+    }, context.offset);
+  const layout: ReturnType<typeof humanTracePathLayout> = humanTracePathLayout(
     context,
     props.path,
     props.frame,
   );
+  if (!layout.success) return layout;
+  const points: IAutoMovieVector3[] = layout.value;
   const timed: IHumanTracePathTimed = humanTracePathTime(
     points,
     humanTraceLimits(context).limit,
     readHumanNumericDefault(context, "contact.touch").value,
   );
-  return Math.max(humanTracePathLength(points) / props.speed, timed.end);
+  return { success: true, value: Math.max(humanTracePathLength(points) / props.speed, timed.end) };
 }

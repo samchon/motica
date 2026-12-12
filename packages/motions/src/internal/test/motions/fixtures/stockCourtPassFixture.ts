@@ -3,11 +3,13 @@ import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPlaying,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -86,9 +88,9 @@ export namespace stockCourtPassFixture {
   export function standWithHeldBall(
     context: IAutoMovieMotionHumanActionContext<{ hold: number }>,
   ): IAutoMovieMotionHumanPrepared {
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "hold", length: context.params.hold, fixed: true }],
-    });
+    }));
     const base = AutoMovieMotionHumanBase.entered(context, { phases });
     const occupied = new Set<AutoMovieMotionHumanChannel>();
     for (const side of ["left", "right"] as const) {
@@ -96,7 +98,7 @@ export namespace stockCourtPassFixture {
       occupied.add(`${side}Arm`);
       occupied.add(`${side}Hand`);
     }
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: {
         ...base,
@@ -110,7 +112,7 @@ export namespace stockCourtPassFixture {
       },
       parts: [],
       yields: [...occupied],
-    });
+    }));
   }
 }
 

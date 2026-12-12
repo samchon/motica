@@ -1,3 +1,4 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 import type { IAutoMovieMotionHumanAuditMeasure } from "./IAutoMovieMotionHumanAuditMeasure";
 import type { IAutoMovieMotionHumanAuditTangle } from "./IAutoMovieMotionHumanAuditTangle";
 
@@ -54,6 +55,9 @@ export namespace IAutoMovieMotionHumanAudit {
 
   /** Audit one person of a motion. What an audit read. */
   export interface IReport {
+    /** Findings from bounds that could not be certified during sampling. */
+    errors?: readonly IAutoMovieConstraintError[];
+
     /** Every check's reading; absent for a check left unread. */
     measures: Partial<
       Record<

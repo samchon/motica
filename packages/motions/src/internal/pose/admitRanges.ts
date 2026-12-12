@@ -6,14 +6,16 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieAngleRange,
   IAutoMovieJointConstraint,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanBone } from "../body-kinematics/readHumanBone";
 import type { IKeyed } from "./IKeyed";
 import type { IViaPoints } from "./IViaPoints";
 import { RANGE_TOLERANCE } from "./RANGE_TOLERANCE";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a key path whose joint coordinate passes its joint's range between
@@ -34,21 +36,22 @@ export function admitRanges(
   path: IViaPoints,
   bones: readonly AutoMovieHumanoidBone[],
   keyed: readonly IKeyed<string>[],
-): void {
-  bones.forEach((bone: AutoMovieHumanoidBone, b: number): void => {
+  offset?: number,
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
+  for (const [b, bone] of bones.entries()) {
     const limits: IAutoMovieJointConstraint | null =
       AutoMovieEngineKinematics.getConstraint(
         bone,
         readHumanBone(body, bone)?.constraint ?? null,
       );
-    ([0, 1, 2] as const).forEach((axis: 0 | 1 | 2): void => {
+    for (const axis of [0, 1, 2] as const) {
       const range: IAutoMovieAngleRange | null | undefined =
         axis === 0
           ? limits?.flexion
           : axis === 1
             ? limits?.abduction
             : limits?.twist;
-      if (range === null || range === undefined) return;
+      if (range === null || range === undefined) continue;
       const least: number = range.min - RANGE_TOLERANCE;
       const most: number = range.max + RANGE_TOLERANCE;
       const name: string =
@@ -57,7 +60,7 @@ export function admitRanges(
         path.curves[6 + 3 * b + axis]!;
       const certification: AutoMovieEngineMotionKeyCurve.IWithin =
         curve.within({ low: least, high: most });
-      if (certification.within) return;
+      if (certification.within) continue;
       for (const [s, certified] of certification.segments.entries()) {
         if (certified) continue;
         const { range: hull }: AutoMovieEngineMotionKeyCurve.IScalarSegment =
@@ -69,7 +72,7 @@ export function admitRanges(
           Math.abs(reached - curve.at(times[s + 1]!))
             ? s
             : s + 1;
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "parameter",
           axis: `keys[${nearest}].posture`,
           value: keyed[nearest]!.time,
@@ -81,8 +84,9 @@ export function admitRanges(
           },
           reason: `between "${keyed[s]!.time}" and "${keyed[s + 1]!.time}" the ${bone}'s ${name} may reach ${reached.toFixed(2)} degrees, past its ${high ? "maximum" : "minimum"} of ${(high ? range.max : range.min).toFixed(2)}`,
           fix: "keep the keys' angles farther from the range's end, space the keys farther apart, or stop at the key with a second key of the same posture",
-        });
+        }, offset === undefined ? undefined : offset + times[nearest]!);
       }
-    });
-  });
+    }
+  }
+  return { success: true, value: undefined };
 }

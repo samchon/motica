@@ -1,17 +1,17 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { preparePointInHull } from "../convex-hull/hullQueries";
-import type { IExitHull } from "./IExitHull";
-import { prepareResolveCenterOfMassMargin } from "./prepareResolveCenterOfMassMargin";
+import { prepareHullMargin } from "./prepareHullMargin";
 
 /*
  * Prepare how far a point may move along a direction before it leaves a convex
  * hull on the floor plane.
  * Parameter hull: The hull's corners in order.
  */
-export function prepareExit(hull: readonly IAutoMovieVector3[]): IExitHull {
-  const margin: (point: IAutoMovieVector3) => number =
-    prepareResolveCenterOfMassMargin(hull);
+export function prepareExit(
+  hull: readonly IAutoMovieVector3[],
+  margin: (point: IAutoMovieVector3) => number = prepareHullMargin(hull),
+): (point: IAutoMovieVector3, direction: IAutoMovieVector3) => number {
   const inside: (point: IAutoMovieVector3) => boolean =
     preparePointInHull(hull);
   return (point: IAutoMovieVector3, direction: IAutoMovieVector3): number => {

@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { nclose, vclose } from "@automovie/config";
-import type { IAutoMovieFootprint, IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  AutoMovieViolationKind,
+  IAutoMovieFootprint,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import { describe, test } from "vitest";
 import { navigationMeshFixture } from "../internal/test/engine/space/navigationMeshFixture";
 import { AutoMovieEngineMath } from "../math/AutoMovieEngineMath";
@@ -40,25 +44,29 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
       ground: 3,
       obstacles: [{ footprint, bottom: 5 }],
     });
-    if (!open.success) throw new Error(open.fix);
+    if (!open.success) throw new Error(open.errors[0]?.reason);
+    assert.ok(open.value !== null);
     const straight = open.value.route({ ...from, y: 3 }, { ...to, y: 3 });
-    if (!straight.success) throw new Error(straight.fix);
+    if (!straight.success) throw new Error(straight.errors[0]?.reason);
+    assert.ok(straight.value.type === "complete");
     assert.deepEqual(open.value.polygons.length, 1, "one inset rectangle");
     assert.ok(vclose(open.value.polygons[0]![0]!, { x: 1, y: 3, z: 1 }, 1e-12), "closed inset corner");
-    assert.deepEqual(straight.value.waypoints.length, 2, "a straight walk has two points");
-    assert.ok(nclose(straight.value.length, 6, 1e-12), "direct length");
+    assert.deepEqual(straight.value.route.waypoints.length, 2, "a straight walk has two points");
+    assert.ok(nclose(straight.value.route.length, 6, 1e-12), "direct length");
 
     const blocked = AutoMovieEngineNavigationMesh.prepare({
       ...body,
       obstacles: [{ footprint }],
     });
-    if (!blocked.success) throw new Error(blocked.fix);
+    if (!blocked.success) throw new Error(blocked.errors[0]?.reason);
+    assert.ok(blocked.value !== null);
     const walk = blocked.value.route(from, to);
-    if (!walk.success) throw new Error(walk.fix);
-    assert.deepEqual(walk.value.waypoints.length, 4, "two bends");
-    assert.ok(vclose(walk.value.waypoints[1]!, point(3, 2), 1e-12) &&
-        vclose(walk.value.waypoints[2]!, point(7, 2), 1e-12), "equal detours pick the lower z bends");
-    assert.ok(nclose(walk.value.length, 4 + 2 * Math.sqrt(10), 1e-12), "shortest detour length");
+    if (!walk.success) throw new Error(walk.errors[0]?.reason);
+    assert.ok(walk.value.type === "complete");
+    assert.deepEqual(walk.value.route.waypoints.length, 4, "two bends");
+    assert.ok(vclose(walk.value.route.waypoints[1]!, point(3, 2), 1e-12) &&
+        vclose(walk.value.route.waypoints[2]!, point(7, 2), 1e-12), "equal detours pick the lower z bends");
+    assert.ok(nclose(walk.value.route.length, 4 + 2 * Math.sqrt(10), 1e-12), "shortest detour length");
     assert.deepEqual(blocked.value.clear(from, to), false, "obstacle blocks the chord");
     assert.deepEqual(blocked.value.clear(point(3, 2), point(7, 2)), true, "clearance includes tangency");
     const nearest: IAutoMovieVector3 | null = blocked.value.nearest(
@@ -69,12 +77,36 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
     assert.deepEqual(blocked.value.nearest({ x: 5, y: 1.5, z: 5 }, 2.49), null, "distance bound");
     assert.ok((() => {
       const result = blocked.value.route(point(0, 5), to);
-      return !result.success && result.type === "from";
+      return !result.success &&
+        result.errors[0]?.kind === "offFloor" &&
+        result.errors[0].path === "$input.from";
     })(), "start off mesh");
-    assert.ok((() => {
-      const result = blocked.value.route(from, { ...to, y: 1 });
-      return !result.success && result.type === "to";
-    })(), "end off mesh");
+    const elevated: IAutoMovieVector3 = { ...to, y: 1 };
+    const grounded = blocked.value.route(from, elevated);
+    assert.equal(grounded.success, false);
+    assert.equal(grounded.errors[0]?.kind, "offFloor");
+    assert.equal(grounded.errors[0]?.path, "$input.to");
+    assert.deepEqual(grounded.errors[0]?.location?.point, elevated);
+    assert.deepEqual(grounded.value, { type: "partial", route: walk.value.route });
+    const offStart: IAutoMovieVector3 = point(0, 5);
+    const offGoal: IAutoMovieVector3 = elevated;
+    const bothOutside = blocked.value.route(offStart, offGoal);
+    assert.equal(bothOutside.success, false);
+    assert.equal(bothOutside.value, null);
+    assert.deepEqual(
+      bothOutside.errors.map((error) => [error.kind, error.path, error.location?.point]),
+      [
+        ["offFloor", "$input.from", offStart],
+        ["offFloor", "$input.to", offGoal],
+      ],
+    );
+    const aboveStart: IAutoMovieVector3 = { ...from, y: 1 };
+    const stationary: AutoMovieEngineNavigationMesh.IRouteResult =
+      blocked.value.route(from, aboveStart);
+    assert.equal(stationary.success, false);
+    assert.deepEqual(stationary.value, { type: "unavailable", origin: from });
+    assert.equal(stationary.errors[0]?.kind, "offFloor");
+    assert.deepEqual(stationary.errors[0]?.location?.point, aboveStart);
 
     const barrier: readonly IAutoMovieVector3[] = rectangle(4, 0, 6, 10);
     const link: AutoMovieEngineNavigationMesh.ILink = {
@@ -87,29 +119,37 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
       obstacles: [{ footprint: barrier }],
       links: [link],
     });
-    if (!linked.success) throw new Error(linked.fix);
+    if (!linked.success) throw new Error(linked.errors[0]?.reason);
+    assert.ok(linked.value !== null);
     const crossed = linked.value.route(from, to);
-    if (!crossed.success) throw new Error(crossed.fix);
-    assert.deepEqual(crossed.value.links, [{ waypoint: 1, link: link.id }], "departure waypoint identifies the link");
-    assert.ok(nclose(crossed.value.length, 6, 1e-12), "length includes the crossing");
-    assert.ok((() => {
-      const result = linked.value.route(to, from);
-      return !result.success && result.type === "unreachable";
-    })(), "a one-way link cannot be reversed");
+    if (!crossed.success) throw new Error(crossed.errors[0]?.reason);
+    assert.ok(crossed.value.type === "complete");
+    assert.deepEqual(crossed.value.route.links, [{ waypoint: 1, link: link.id }], "departure waypoint identifies the link");
+    assert.ok(nclose(crossed.value.route.length, 6, 1e-12), "length includes the crossing");
+    const reversed = linked.value.route(to, from);
+    assert.equal(reversed.success, false, "a one-way link cannot be reversed");
+    assert.equal(reversed.errors[0]?.kind, "unreachable");
+    assert.deepEqual(reversed.value, {
+      type: "partial",
+      route: { waypoints: [to, link.to], links: [], length: 1 },
+    }, "the preview stops at the closest point of the reached side");
     const shortcuts = AutoMovieEngineNavigationMesh.prepare({
       ...body,
       links: [{ ...link, cost: 0, both: true }],
     });
-    if (!shortcuts.success) throw new Error(shortcuts.fix);
+    if (!shortcuts.success) throw new Error(shortcuts.errors[0]?.reason);
+    assert.ok(shortcuts.value !== null);
     const shortcut = shortcuts.value.route(to, from);
-    if (!shortcut.success) throw new Error(shortcut.fix);
-    assert.deepEqual(shortcut.value.links, [{ waypoint: 1, link: link.id }], "discounted link beats a clear chord in reverse");
+    if (!shortcut.success) throw new Error(shortcut.errors[0]?.reason);
+    assert.ok(shortcut.value.type === "complete");
+    assert.deepEqual(shortcut.value.route.links, [{ waypoint: 1, link: link.id }], "discounted link beats a clear chord in reverse");
 
     const holed = AutoMovieEngineNavigationMesh.prepare({
       ...body,
       area: { ...area, holes: [AutoMovieEngineSpace.footprintRing(footprint)] },
     });
-    if (!holed.success) throw new Error(holed.fix);
+    if (!holed.success) throw new Error(holed.errors[0]?.reason);
+    assert.ok(holed.value !== null);
     assert.deepEqual(holed.value.clear(from, to), false, "a hole also blocks the chord");
     assert.ok((() => {
       const result = AutoMovieEngineNavigationMesh.prepare({
@@ -124,7 +164,9 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
         },
       });
       return (
-        !result.success && result.type === "area" && result.axis === "area.outer"
+        !result.success &&
+        result.errors[0]?.kind === "topology" &&
+        result.errors[0].path === "$input.area.outer"
       );
     })(), "unsupported outer outline");
     assert.ok((() => {
@@ -133,7 +175,9 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
         radius: 0,
       });
       return (
-        !result.success && result.type === "radius" && result.axis === "radius"
+        !result.success &&
+        result.errors[0]?.kind === "range" &&
+        result.errors[0].path === "$input.radius"
       );
     })(), "zero radius");
     assert.ok((() => {
@@ -141,7 +185,9 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
         ...body,
         radius: 5,
       });
-      return !result.success && result.type === "area";
+      return !result.success &&
+        result.errors[0]?.kind === "topology" &&
+        result.errors[0].path === "$input.area";
     })(), "no positive-area inset");
     assert.ok((() => {
       const result = AutoMovieEngineNavigationMesh.prepare({
@@ -149,7 +195,9 @@ describe("AutoMovieEngineNavigationMesh routes", (): void => {
         links: [{ ...link, from: point(0, 5) }],
       });
       return (
-        !result.success && result.type === "link" && result.axis === "links[0]"
+        !result.success &&
+        result.errors[0]?.kind === "topology" &&
+        result.errors[0].path === "$input.links[0].from"
       );
     })(), "off-mesh link");
   });
@@ -182,7 +230,8 @@ describe("AutoMovieEngineNavigationMesh shared strip clearance", (): void => {
         { footprint: rectangle(10, 6, 14, 10) },
       ],
     });
-    if (!mesh.success) throw new Error(mesh.fix);
+    if (!mesh.success) throw new Error(mesh.errors[0]?.reason);
+    assert.ok(mesh.value !== null);
     const seam: number = 9;
     for (const x of [
       AutoMovieEngineMath.adjacentFloat64(seam, false),
@@ -220,16 +269,16 @@ describe("AutoMovieEngineNavigationMesh numeric admission", (): void => {
     const start: IAutoMovieVector3 = { x: 2, y: 0, z: 5 };
     const end: IAutoMovieVector3 = { x: 8, y: 0, z: 5 };
     const bad: readonly [
-      AutoMovieEngineNavigationMesh.RefusalKind,
+      AutoMovieViolationKind,
       string,
       Partial<AutoMovieEngineNavigationMesh.IProps>,
     ][] = [
-      ["radius", "radius", { radius: Infinity }],
-      ["area", "height", { height: Infinity }],
-      ["area", "ground", { ground: Infinity }],
-      ["area", "step", { step: Infinity }],
+      ["range", "radius", { radius: Infinity }],
+      ["range", "height", { height: Infinity }],
+      ["range", "ground", { ground: Infinity }],
+      ["range", "step", { step: Infinity }],
       [
-        "area",
+        "topology",
         "area.outer",
         {
           area: {
@@ -242,9 +291,9 @@ describe("AutoMovieEngineNavigationMesh numeric admission", (): void => {
           },
         },
       ],
-      ["area", "obstacles[0]", { obstacles: [{ footprint: corners, top: NaN }] }],
+      ["topology", "obstacles[0]", { obstacles: [{ footprint: corners, top: NaN }] }],
       [
-        "link",
+        "range",
         "links[0].cost",
         { links: [{ id: "crossing", from: start, to: end, cost: Infinity }] },
       ],
@@ -255,18 +304,43 @@ describe("AutoMovieEngineNavigationMesh numeric admission", (): void => {
         ...input,
       });
       if (result.success) throw new Error(`accepted invalid ${axis}`);
-      assert.deepEqual([result.type, result.axis], [kind, axis], axis);
+      assert.deepEqual(
+        result.errors.map((error) => [error.kind, error.path]),
+        [[kind, `$input.${axis}`]],
+        axis,
+      );
     }
+    const several = AutoMovieEngineNavigationMesh.prepare({
+      ...props,
+      radius: 0,
+      height: -1,
+      links: [{ id: "crossing", from: start, to: end, cost: -1 }],
+    });
+    assert.equal(several.success, false);
+    assert.deepEqual(
+      several.errors.map((error) => [error.kind, error.path]),
+      [
+        ["range", "$input.radius"],
+        ["range", "$input.height"],
+        ["range", "$input.links[0].cost"],
+      ],
+    );
 
     const prepared = AutoMovieEngineNavigationMesh.prepare(props);
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]?.reason);
+    assert.ok(prepared.value !== null);
     const mesh = prepared.value;
     const nonfinite: IAutoMovieVector3 = { ...start, x: Infinity };
     assert.deepEqual(mesh.nearest(nonfinite, Infinity), null, "nonfinite nearest point");
     assert.deepEqual(mesh.clear(nonfinite, end), false, "nonfinite segment");
     const route = mesh.route(nonfinite, end);
     if (route.success) throw new Error("accepted a nonfinite departure");
-    assert.deepEqual(route.type, "from", "nonfinite departure");
+    assert.equal(route.value, null);
+    assert.deepEqual(
+      route.errors.map((error) => [error.kind, error.path]),
+      [["offFloor", "$input.from"]],
+      "nonfinite departure",
+    );
     assert.deepEqual(mesh.nearest({ x: 0, y: 0, z: 5 }, Infinity), { x: 1, y: 0, z: 5 }, "unbounded distance to a finite point");
   });
 });
@@ -279,13 +353,14 @@ describe("AutoMovieEngineNavigationMesh staggered walls", (): void => {
   ): void {
     for (const path of [expected, [...expected].reverse()]) {
       const route = mesh.route(path[0]!, path[path.length - 1]!);
-      if (!route.success) throw new Error(route.fix);
-      assert.ok(route.value.waypoints.length === path.length &&
-          route.value.waypoints.every((waypoint, i) =>
+      if (!route.success) throw new Error(route.errors[0]?.reason);
+      assert.ok(route.value.type === "complete");
+      assert.ok(route.value.route.waypoints.length === path.length &&
+          route.value.route.waypoints.every((waypoint, i) =>
             vclose(waypoint, path[i]!, 1e-12),
           ), "wall clearance at every bend");
       if (length !== undefined)
-        assert.ok(nclose(route.value.length, length, 1e-12), "shortest local length");
+        assert.ok(nclose(route.value.route.length, length, 1e-12), "shortest local length");
     }
   }
 
@@ -333,7 +408,8 @@ describe("AutoMovieEngineNavigationMesh staggered walls", (): void => {
         { footprint: rectangle(12, 4, 14, 10) },
       ],
     });
-    if (!mesh.success) throw new Error(mesh.fix);
+    if (!mesh.success) throw new Error(mesh.errors[0]?.reason);
+    assert.ok(mesh.value !== null);
     const paths: readonly (readonly IAutoMovieVector3[])[] = [
       [
         point(2, 2),
@@ -371,7 +447,8 @@ describe("AutoMovieEngineNavigationMesh staggered walls", (): void => {
         };
       }),
     });
-    if (!longMesh.success) throw new Error(longMesh.fix);
+    if (!longMesh.success) throw new Error(longMesh.errors[0]?.reason);
+    assert.ok(longMesh.value !== null);
     const x: number = 4 + 42 * 8;
     const detour: readonly IAutoMovieVector3[] = [
       point(x - 2, 2),

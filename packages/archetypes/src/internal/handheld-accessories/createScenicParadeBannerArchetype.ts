@@ -3,24 +3,28 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeScenicParadeBanner } from "../../props/AutoMovieArchetypeScenicParadeBanner";
 import { SCENIC_PARADE_BANNER_BANDS } from "./SCENIC_PARADE_BANNER_BANDS";
 import { SCENIC_PARADE_BANNER_UNITS } from "./SCENIC_PARADE_BANNER_UNITS";
 import type { ScenicParadeBannerAffordance } from "./ScenicParadeBannerAffordance";
 import type { ScenicParadeBannerDimension } from "./ScenicParadeBannerDimension";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A wide parade banner carried as one rigid prop by two performers. */
 export function createScenicParadeBannerArchetype(
   params: AutoMovieArchetypeScenicParadeBanner.IParams = {},
   seed?: number,
-): AutoMovieArchetype<ScenicParadeBannerAffordance, ScenicParadeBannerDimension> {
+): AutoMovieArchetype.IConstruction<ScenicParadeBannerAffordance, ScenicParadeBannerDimension> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<ScenicParadeBannerDimension> =
     new AutoMovieArchetypeDrawSession(
       "scenicParadeBanner",
       SCENIC_PARADE_BANNER_UNITS,
       seed,
       params,
+      errors,
     );
   const {
     width,
@@ -32,6 +36,7 @@ export function createScenicParadeBannerArchetype(
   }: Record<ScenicParadeBannerDimension, number> = draw.dimensions(
     SCENIC_PARADE_BANNER_BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<ScenicParadeBannerAffordance, ScenicParadeBannerDimension> =
     new AutoMovieArchetypeBuilder({
       material: "wood",
@@ -86,5 +91,5 @@ export function createScenicParadeBannerArchetype(
     width,
     depth: panelHeight,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

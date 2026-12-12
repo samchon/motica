@@ -1,11 +1,13 @@
 import type {
   IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhasesScaled,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { admitPhaseDuration } from "./admitPhaseDuration";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Resolve a body's scaled phase length before laying out the clock.
@@ -18,9 +20,9 @@ export function readScaledPhaseLength(
   context: IAutoMovieMotionHumanActionContext,
   axis: string,
   length: IAutoMovieMotionHumanPhasesScaled,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   if (length.reference <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: `${axis}.reference`,
       value: length.reference,
@@ -34,15 +36,15 @@ export function readScaledPhaseLength(
       reason: `a reference ${length.by} of ${length.reference} m scales no length`,
       fix: "give the reference body's measure in positive metres",
     });
-  const duration: number = admitPhaseDuration(
+  const duration: ReturnType<typeof admitPhaseDuration> = admitPhaseDuration(
     `${axis}.duration`,
     length.duration,
   );
-  if (duration === 0) return 0;
+  if (!duration.success || duration.value === 0) return duration;
   const measure: IAutoMovieBodyMeasure = context.body.measure;
   const size: number =
     length.by === "legLength"
       ? measure.thigh + measure.shank
       : measure[length.by];
-  return duration * Math.sqrt(size / length.reference);
+  return { ...duration, value: duration.value * Math.sqrt(size / length.reference) };
 }

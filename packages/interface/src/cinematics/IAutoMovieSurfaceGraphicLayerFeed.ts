@@ -23,6 +23,12 @@ export interface IAutoMovieSurfaceGraphicLayerFeed
   /** Id of a camera in the shot's scene other than the shot's own camera. */
   camera: string;
 
-  /** The feed's height in pixels, an integer from 1 to 2048. */
+  /**
+   * The feed's height in pixels, an integer from 1 to 2048.
+   *
+   * @minimum 1
+   * @maximum 2048
+   * @multipleOf 1
+   */
   pixels: number;
 }

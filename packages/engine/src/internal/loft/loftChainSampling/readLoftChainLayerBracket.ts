@@ -1,5 +1,8 @@
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
+import { admitLayerStation } from "./admitLayerStation";
+
 /**
  * Find the layers bracketing a station.
  *
@@ -10,10 +13,8 @@ export function readLoftChainLayerBracket(
   s: number,
 ): [number, number] {
   const layers: readonly IAutoMovieLoftChain.ILayer[] = chain.layers;
-  const bottom: number = layers[0]!.y;
-  const top: number = layers[layers.length - 1]!.y;
-  if (s < bottom - 1e-9 || s > top + 1e-9)
-    throw new Error(`Station ${s} is outside chain ${chain.name}`);
+  const admitted: ReturnType<typeof admitLayerStation> = admitLayerStation(chain, s);
+  if (!admitted.success) throw new Error(readGeometryFailureReason(admitted));
 
   // Binary search over the sorted layer stations.
   let lo: number = 0;

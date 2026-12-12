@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { blendPhysicalIcpPlannerTools } from "./blendPhysicalIcpPlannerTools";
+import { carryPhysicalIcpPlannerSegments } from "./carryPhysicalIcpPlannerSegments";
 import { initializePhysicalIcpPlannerSegments } from "./initializePhysicalIcpPlannerSegments";
 import { preparePhysicalIcpPlannerSegmentsCompute } from "./preparePhysicalIcpPlannerSegmentsCompute";
+import { preparePhysicalIcpPlannerToolsCubic } from "./preparePhysicalIcpPlannerToolsCubic";
 
 const omega: number = Math.log(2);
 const sole = { origin: { x: 0, z: 0 }, forward: { x: 1, z: 0 } };
@@ -47,5 +50,25 @@ describe("preparePhysicalIcpPlannerSegmentsCompute", () => {
   test("carries the sole copies with a moved sole, fully at the start", () => {
     const moved = { origin: { x: 1, z: 2 }, forward: { x: 1, z: 0 } };
     assert.ok(near(compute(0, moved).position, { x: 1.2, z: 2 }));
+  });
+
+  test("retains the cubic position and velocity when the sole turns and translates", () => {
+    const moved = { origin: { x: 1, z: 2 }, forward: { x: 0, z: 1 } };
+    const local = carryPhysicalIcpPlannerSegments(segments.sole, moved);
+    const from = blendPhysicalIcpPlannerTools(local.start, segments.world.start, segments.startOfSpline / segments.total);
+    const to = blendPhysicalIcpPlannerTools(local.end, segments.world.end, segments.endOfSpline / segments.total);
+    const reference = preparePhysicalIcpPlannerToolsCubic({
+      duration: segments.endOfSpline - segments.startOfSpline,
+      initial: from.position,
+      initialVelocity: from.velocity,
+      final: to.position,
+      finalVelocity: to.velocity,
+    });
+    for (const seconds of [0.5, 0.55, 0.6, 0.65]) {
+      const expected = reference(seconds - segments.startOfSpline);
+      const actual = compute(seconds, moved);
+      assert.ok(near(actual.position, expected.position));
+      assert.ok(near(actual.velocity, expected.velocity));
+    }
   });
 });

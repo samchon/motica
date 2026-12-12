@@ -15,6 +15,8 @@ export interface IAutoMovieDecodedProductionAudioAsset {
   /**
    * Positive integer source rate in samples per second, admitted by the WAVE
    * decoder before resampling.
+   *
+   * @exclusiveMinimum 0
    */
   sourceSampleRate: number;
 
@@ -24,6 +26,8 @@ export interface IAutoMovieDecodedProductionAudioAsset {
   /**
    * Positive number of complete sample frames in the source `data` chunk; empty
    * data is refused by the decoder.
+   *
+   * @exclusiveMinimum 0
    */
   sourceFrames: number;
 
@@ -67,6 +71,8 @@ export namespace IAutoMovieDecodedProductionAudioAsset {
     /**
      * Positive safe-integer output samples per second, validated by the
      * decoder; no default or upper product budget.
+     *
+     * @exclusiveMinimum 0
      */
     sampleRate: number;
   }

@@ -20,7 +20,7 @@ describe("stridePreparePlan", () => {
       stridePreparePlan({ ...base, footfall: { touchdown: 1, duty: 0.5 } } as never),
       stridePreparePlan({ ...base, lift: -0.1, footfall: { touchdown: 0, duty: 0.5 } } as never),
       stridePreparePlan({ ...base, end: 0, footfall: { touchdown: 0, duty: 0.5 } } as never),
-    ].map((r) => (r.success ? "" : r.reason));
+    ].map((r) => (r.success ? "" : r.errors[0]!.reason));
     assert.deepEqual(reasons, [
       "the duty factor 1 is not inside (0, 1)",
       "the touchdown share 1 is not inside [0, 1)",

@@ -6,7 +6,12 @@ import type { IAutoMovieProficiency } from "./IAutoMovieProficiency";
  * this record; action families own their measured interpolation endpoints.
  */
 export interface IAutoMovieMotionHumanSkill {
-  /** The overall value in [0, 1]. */
+  /**
+   * The overall value in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   p: number;
 
   /** Each axis's value in [0, 1]. */

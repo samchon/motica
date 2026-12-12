@@ -6,17 +6,21 @@
  * (https://nodejs.org/download/release/v22.23.0/docs/api/timers.html). It is
  * not a total build or render deadline. Absence keeps the existing two-minute
  * default.
- * Parameter value: The budget as a number or command text, or absent.
- * Returns: The budget, milliseconds.
+ *
+ * @param value The budget as a number or command text, or absent.
+ * @param host The command a refusal names.
+ * @returns The budget, milliseconds.
+ * @throws For command text outside 1 through the setTimeout limit.
  */
 export function readPageTimeout(
   value: string | number | undefined,
+  host: "Capture" | "Render",
 ): number {
   if (value === undefined) return 120_000;
   if (typeof value === "number") return value;
   if (!/^[1-9]\d*$/u.test(value) || Number(value) > TIMER_LIMIT)
     throw new Error(
-      `Page --timeout-ms "${value}" must be a whole number from 1 to ${TIMER_LIMIT} milliseconds`,
+      `${host} --timeout-ms "${value}" is not a whole number of milliseconds from 1 to ${TIMER_LIMIT}`,
     );
   return Number(value);
 }

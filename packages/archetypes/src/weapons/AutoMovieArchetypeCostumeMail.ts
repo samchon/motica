@@ -1,3 +1,5 @@
+
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import { createCostumeMailArchetype } from "../internal/costume-fittings/createCostumeMailArchetype";
 import { type AutoMovieArchetypeArmour } from "./AutoMovieArchetypeArmour";
@@ -7,20 +9,19 @@ export namespace AutoMovieArchetypeCostumeMail {
   /**
    * Worn mail costume.
    *
-   * A torso-mounted costume shirt with a cavity, sleeve openings and existing
-   * wear frame.
+   * A torso-mounted costume shirt with a cavity, arm openings and existing wear
+   * frame; it covers the torso only, since one rigid shell on the chest cannot
+   * move sleeves with the arms.
    *
    * @param params The scene id and optional measurements and model choice of
    *   this costume.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The fitted model or all input findings for the selected profile.
    */
   export function create(
     params: AutoMovieArchetypeCostumeMail.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCostumeMail.Affordance,
     AutoMovieArchetypeCostumeMail.Dimension
   > {

@@ -1,10 +1,13 @@
 /**
- * Count whole frames on the encoded grid by rounding the requested duration to
- * the nearest frame. A nonpositive rate or duration produces zero frames and a
- * count beyond the safe integer range throws.
- * Parameter fps: The frame rate in frames per second.
- * Parameter durationSeconds: The requested running time in seconds.
- * Returns: The number of frames the encoder samples.
+ * Count whole frames on the encoded grid.
+ *
+ * The requested duration rounds to the nearest frame. A nonpositive rate or
+ * duration produces zero frames.
+ *
+ * @param fps The frame rate in frames per second.
+ * @param durationSeconds The requested running time in seconds.
+ * @returns The number of frames the encoder samples.
+ * @throws When the count exceeds the safe integer range.
  */
 export function countEncodedFrames(
   fps: number,

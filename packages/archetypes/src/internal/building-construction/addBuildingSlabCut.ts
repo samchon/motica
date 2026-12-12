@@ -12,7 +12,7 @@ export function addBuildingSlabCut(
   region: IBuildingPlansRegion,
   cut: readonly IAutoMovieArchetypeEnvironmentBuildingPoint[],
   path: string,
-): IBuildingPlansRegion {
+): ReturnType<typeof draftBuildingRegion> {
   /**
    * Convert one stored canonical ring back to the compact plan input.
    */

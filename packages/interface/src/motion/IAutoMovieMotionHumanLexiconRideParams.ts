@@ -9,7 +9,7 @@ import type { IAutoMovieMotionHumanHandrimStroke } from "./IAutoMovieMotionHuman
 import type { IAutoMovieMotionHumanHoldHandles } from "./IAutoMovieMotionHumanHoldHandles";
 import type { IAutoMovieMotionHumanLanceCouch } from "./IAutoMovieMotionHumanLanceCouch";
 import type { IAutoMovieMotionHumanLasso } from "./IAutoMovieMotionHumanLasso";
-import type { IAutoMovieMotionHumanLeadHorse } from "./IAutoMovieMotionHumanLeadHorse";
+import type { IAutoMovieMotionHumanLeadAnimal } from "./IAutoMovieMotionHumanLeadAnimal";
 import type { IAutoMovieMotionHumanLunge } from "./IAutoMovieMotionHumanLunge";
 import type { IAutoMovieMotionHumanMounted } from "./IAutoMovieMotionHumanMounted";
 import type { IAutoMovieMotionHumanPolo } from "./IAutoMovieMotionHumanPolo";
@@ -38,8 +38,8 @@ export interface IAutoMovieMotionHumanLexiconRideParams {
 
   /** Wheel a rolling bicycle by hand, walking beside it. */
   HumanBikeGuide: IAutoMovieMotionHumanBikeGuide;
-  /** Hold a horse's moving lead rope in one hand over an authored walk. */
-  HumanLeadHorse: IAutoMovieMotionHumanLeadHorse;
+  /** Hold an animal's moving lead in one hand over an authored walk. */
+  leadAnimal: IAutoMovieMotionHumanLeadAnimal;
 
   /**
    * Lunge a horse from the circle's centre, turning on the spot with the line

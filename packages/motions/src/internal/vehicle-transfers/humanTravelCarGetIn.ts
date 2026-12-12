@@ -12,7 +12,6 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
@@ -29,7 +28,6 @@ import type {
 
 import { AutoMovieMotionHumanClearance } from "../../authoring/AutoMovieMotionHumanClearance";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareReadHumanLimbSeed } from "../body-kinematics/prepareReadHumanLimbSeed";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -59,25 +57,26 @@ import { HUMAN_TRAVEL_CAR_STAND } from "./HUMAN_TRAVEL_CAR_STAND";
 import { HUMAN_TRAVEL_CAR_STEP } from "./HUMAN_TRAVEL_CAR_STEP";
 import { HUMAN_TRAVEL_CAR_SWING } from "./HUMAN_TRAVEL_CAR_SWING";
 import { BACKS as SIT_PLACE_BACKS } from "./sit-place/BACKS";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Get into a car seat through its door leg first: the nearer leg in, the
  * pelvis lowered onto the seat, the trailing leg in, the head ducked under
  * the opening's top.
  */
-export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanTravelCar.IParams> =
+export const humanTravelCarGetIn =
   {
     name: "getIn",
     interrupts: {},
-    yields: ["leftHand", "rightHand", "leftArm", "rightArm"],
+    yields: ["leftHand", "rightHand", "leftArm", "rightArm"] as const,
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTravelCar.IParams>,
-    ): IAutoMovieMotionHumanActionPlan => {
+    ): ReturnType<typeof planSupport> => {
       const { seat, through }: IAutoMovieMotionHumanTravelCar.IParams =
         context.params;
       const body: IAutoMovieMotionHumanBody = context.body;
       if (through.width < body.measure.chestBreadth)
-        throw new AutoMovieMotionHumanRefusal({
+        return humanValidationFailure(context, [{
           kind: "reach",
           axis: "aperture",
           value: through.width,
@@ -89,7 +88,7 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
           },
           reason: `the door's opening is ${through.width.toFixed(3)} m wide, narrower than the chest's ${body.measure.chestBreadth.toFixed(3)} m`,
           fix: "get in by a wider door, or as a smaller body",
-        });
+        }]);
 
       // Out of the door: level, across the opening's width, away from the seat.
       const depth: number = seat.depth ?? 0.45;
@@ -361,10 +360,12 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
           ];
         },
       };
-      const entered: IAutoMovieMotionHumanActionPlan = planSupport(
+      const support = planSupport(
         { ...context, params: { stances } },
         trajectory,
       );
+      if (!support.success) return support;
+      const entered = support.value;
       const end: number = entered.end;
       const undocked: IAutoMovieMotionHumanActionPlan["posture"] =
         entered.posture;
@@ -489,7 +490,8 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
               : { ...bent.limbs, rightArm: goal },
         };
       };
-      const duck = AutoMovieMotionHumanClearance.prepareCrownOpening({
+      const duck: ReturnType<typeof AutoMovieMotionHumanClearance.prepareCrownOpening> =
+        AutoMovieMotionHumanClearance.prepareCrownOpening({
         body,
         position: through.at,
         out,
@@ -500,8 +502,8 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
         lead: HUMAN_TRAVEL_CAR_LEAD,
         read: undocked,
         bow: bowed,
-        refuse: (t, excess) => {
-          throw new AutoMovieMotionHumanRefusal({
+        refuse: (t: number, excess: number): ReturnType<typeof humanValidationFailure> =>
+          humanValidationFailure(context, [{
             kind: "reach",
             axis: "aperture",
             value: through.height,
@@ -513,9 +515,10 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
             },
             reason: `the door's opening is ${through.height.toFixed(3)} m high, and the crown stays ${(excess * 1000).toFixed(0)} mm above its top even with the trunk, the neck and the head flexed to the end of their range at ${t.toFixed(2)} s`,
             fix: "get in by a higher door, or into a lower seat",
-          });
-        },
+          }], t),
       });
+      if (!duck.success)
+        return { ...duck, warnings: [...(support.warnings ?? []), ...(duck.warnings ?? [])] };
 
       // A foot left on its rest bears on the car's own rest when the seat
       // names its carrier and that rest, and on the rest's place in the
@@ -606,7 +609,7 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
           const clamped: number = Math.min(end, Math.max(0, t));
           return ducked(
             read(clamped, projection, evaluation),
-            duck(clamped),
+            duck.value(clamped),
             clamped,
           );
         };
@@ -618,6 +621,6 @@ export const humanTravelCarGetIn: IAutoMovieMotionHumanActionLaw<IAutoMovieMotio
         posture: prepareDuck(undocked),
         preparePosture: (channels) => prepareDuck(entered.preparePosture?.(channels) ?? undocked),
       };
-      return plan;
+      return { ...support, value: plan, warnings: [...(support.warnings ?? []), ...(duck.warnings ?? [])] };
     },
   };

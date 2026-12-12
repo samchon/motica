@@ -15,6 +15,7 @@ import { humanConstructionViewLength } from "../../construction/construction-vie
 import { humanConstructionViewOf } from "../../construction/construction-view/humanConstructionViewOf";
 import type { HumanTrunkConnectionScalar } from "./HumanTrunkConnectionScalar";
 import { humanTrunkConnectionReplace } from "./humanTrunkConnectionReplace";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Replace the named neck boundary only after preparing the unchanged old
@@ -93,7 +94,7 @@ export function humanTrunkConnectionApply(
       },
     };
     const evaluated = AutoMovieEngineConstructionViews.frame(axis);
-    if (!evaluated.success) throw new Error(evaluated.reason);
+    if (!evaluated.success) throw new Error(humanResultReason(evaluated));
     const common: IAutoMovieViewPart.IOutline = original.fullness.shoulder;
     const shoulders: IAutoMovieViewPart.IQuarters<IAutoMovieViewPart.IOutline> =
       [0, 1, 2, 3].map((q: number): IAutoMovieViewPart.IOutline =>

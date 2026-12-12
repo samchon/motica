@@ -42,7 +42,10 @@ const layer: IAutoMovieSurfaceGraphicLayerText = {
 
 describe("createSurfaceGraphicText", (): void => {
   test("lands each laid-out glyph point at X = left + x and Z = bottom - y on the face", (): void => {
-    const geometry: THREE.BufferGeometry = createSurfaceGraphicText(2, 1, layer, font);
+    const prepared: ReturnType<typeof createSurfaceGraphicText> =
+      createSurfaceGraphicText(2, 1, layer, font, "$input.layer");
+    assert.ok(prepared.success);
+    const geometry: THREE.BufferGeometry = prepared.value;
     const laid: IAutoMovieTessellation = AutoMovieEngineTypography.buildTextGeometry({ font, text: "I", size: 0.25, box: { width: 1, height: 0.5 } });
     // left (0.25 - 0.5)·2 = -0.5; bottom (0.25 + 0.5 - 0.5)·1 = 0.25.
     const expected: number[] = [];
@@ -55,7 +58,10 @@ describe("createSurfaceGraphicText", (): void => {
   });
 
   test("keeps the reading frame's winding, so every glyph triangle faces +Y", (): void => {
-    const geometry: THREE.BufferGeometry = createSurfaceGraphicText(2, 1, layer, font);
+    const prepared: ReturnType<typeof createSurfaceGraphicText> =
+      createSurfaceGraphicText(2, 1, layer, font, "$input.layer");
+    assert.ok(prepared.success);
+    const geometry: THREE.BufferGeometry = prepared.value;
     const position: THREE.BufferAttribute | THREE.InterleavedBufferAttribute = geometry.getAttribute("position");
     const index: number[] = Array.from(geometry.getIndex()?.array ?? []);
     assert.ok(index.length > 0);
@@ -66,6 +72,11 @@ describe("createSurfaceGraphicText", (): void => {
   });
 
   test("propagates the engine's refusal of an unmapped code point", (): void => {
-    assert.throws((): unknown => createSurfaceGraphicText(2, 1, { ...layer, text: "J" }, font));
+    const prepared: ReturnType<typeof createSurfaceGraphicText> =
+      createSurfaceGraphicText(2, 1, { ...layer, text: "J" }, font, "$input.layer");
+    assert.equal(prepared.success, false);
+    assert.equal(prepared.value, null);
+    assert.equal(prepared.errors[0]?.path, "$input.layer.text");
+    assert.match(prepared.errors[0]!.reason, /maps no glyph to U\+004A/u);
   });
 });

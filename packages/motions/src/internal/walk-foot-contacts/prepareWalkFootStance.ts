@@ -58,6 +58,9 @@ import { walkFootStanceSpan } from "./walkFootStanceSpan";
  * Parameter landing: The stance a raised gait's closing stance takes its
  * walking rockers' shares of, seconds (`walkFootStance.landing`); `typical`
  * when absent.
+ * Parameter forefoot: Keep the metatarsophalangeal pivot at every landing,
+ * including arrival and turns.
+ * Parameter entered: Opening heel raise from the displayed entry, degrees.
  */
 export function prepareWalkFootStance(
   body: IHumanFootOffsetBody,
@@ -72,6 +75,8 @@ export function prepareWalkFootStance(
   raised?: number,
   backward?: boolean,
   landing?: number,
+  forefoot?: boolean,
+  entered?: number,
 ) => (t: number) => IAutoMovieMotionHumanWalkFoot.IFoot {
   const heelPoint: Point = prepareHumanFootPoint(body, side, "heel")();
   const mtpPoint: Point = prepareHumanFootPoint(body, side, "mtp")();
@@ -93,6 +98,8 @@ export function prepareWalkFootStance(
     raised = 0,
     backward = false,
     landing = typical,
+    forefoot = false,
+    entered = 0,
   ) => {
     const struck: boolean = strike > -Infinity;
     const leaves: boolean = toeOff < Infinity;
@@ -149,28 +156,30 @@ export function prepareWalkFootStance(
       return flatFoot();
     };
 
-  // A closing stance of a gait on the balls of the feet lands as a walking
-  // foot does, heel first and rolled flat (the reader below): it bears a body
-  // coming to stand, whose extrapolated centre of mass must lie inside the
-  // feet's whole base as the foot takes the weight (Hof, Gazendam and Sinke
-  // 2005), and a heel still raised would leave that base to the forefoot.
-    if (raised > 0 && !(struck && !leaves))
-    return (t: number): IAutoMovieMotionHumanWalkFoot.IFoot => {
-      // On the ball throughout: the heel's height, eased up from a flat start.
-      const held: number =
-        raised *
-        (struck ? 1 : share(t / WALK_FOOT_STANCE_RISE)) *
-        (leaves ? 1 : 0);
-      // From the forefoot rocker's start the pitch goes on one minimum-jerk
-      // curve from the held heel to the push, or stays held where the push is
-      // shallower, so its rate never jumps where the push takes over.
-      const degrees: number =
-        t >= rise
-          ? -held +
-            (Math.min(push, -held) + held) * share((t - rise) / pushSpan)
-          : -held;
-      return { placement: aboutMtp(degrees), toes: -degrees };
-    };
+    // A raised running gait lands heel first at its stop to accept the body's
+    // weight over the whole floor base (Hof, Gazendam and Sinke 2005). A
+    // continuous forefoot walk retains its raised stance at arrival.
+    if (raised > 0 && (forefoot || !(struck && !leaves)))
+      return (t: number): IAutoMovieMotionHumanWalkFoot.IFoot => {
+        // On the ball throughout, easing from the displayed entry.
+        const held: number = struck
+          ? raised
+          : forefoot || leaves
+            ? entered + (raised - entered) * share(t / WALK_FOOT_STANCE_RISE)
+            : 0;
+        // A minimum-jerk rocker takes the held pitch to the push, keeping a
+        // shallower push constant so its rate never jumps at the handover.
+        const degrees: number =
+          t >= rise
+            ? -held +
+              (Math.min(push, -held) + held) * share((t - rise) / pushSpan)
+            : -held;
+        return {
+          placement: aboutMtp(degrees),
+          toes: -degrees,
+          ...(forefoot ? { forefoot: true } : {}),
+        };
+      };
     return (t: number): IAutoMovieMotionHumanWalkFoot.IFoot => {
       if (struck && t < heelEnd) {
         const degrees: number =

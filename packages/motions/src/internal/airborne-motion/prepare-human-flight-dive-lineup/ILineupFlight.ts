@@ -5,6 +5,7 @@ import type {
 
 /** The measured dive flight a line-up binds its shape keys to. */
 export interface ILineupFlight {
+  offset: number;
   release: number;
   takeoff: IAutoMovieMotionHumanPosture;
   shape: IAutoMovieMotionHumanPosture;

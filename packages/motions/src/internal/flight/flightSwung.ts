@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepare as prepareHumanFlightSwingPrepare } from "../airborne-motion/prepare-human-flight-swing/prepare";
@@ -12,6 +14,7 @@ import { prepare as prepareHumanFlightSwingPrepare } from "../airborne-motion/pr
 export function flightSwung(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IPendulum,
-): IAutoMovieMotionHumanFlight.ISwung {
-  return prepareHumanFlightSwingPrepare(context, props, 0).timing;
+): IAutoMovieResult<IAutoMovieMotionHumanFlight.ISwung, IAutoMovieMotionError, null> {
+  const measured = prepareHumanFlightSwingPrepare(context, props, 0);
+  return measured.success ? { ...measured, value: measured.value.timing } : { ...measured, value: null };
 }

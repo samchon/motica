@@ -12,7 +12,10 @@ describe("humanSkeletonPrepare", () => {
         ...M_AVERAGE.params,
         body: { ...M_AVERAGE.params.body, anatomy: { ...M_AVERAGE.params.body.anatomy, stature } },
       };
-      assert.throws(() => humanSkeletonPrepare(params), /requires a positive stature/);
+      const outcome = humanSkeletonPrepare(params);
+      assert.equal(outcome.success, false);
+      assert.equal(outcome.value, null);
+      assert.match(outcome.errors[0]!.reason, /requires a positive stature/);
     }
   });
 });

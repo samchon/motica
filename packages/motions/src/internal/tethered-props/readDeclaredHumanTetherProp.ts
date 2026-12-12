@@ -1,6 +1,8 @@
 import type {
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { refuseHumanTether as refuse } from "./refuseHumanTether";
@@ -11,8 +13,8 @@ import { refuseHumanTether as refuse } from "./refuseHumanTether";
 export function readDeclaredHumanTetherProp(
   state: IAutoMovieMotionHumanPerformanceState.IPropState | undefined,
   subject: string,
-): IAutoMovieMotionHumanProp {
+): IAutoMovieResult<IAutoMovieMotionHumanProp, IAutoMovieMotionError, null> {
   if (state === undefined)
-    throw refuse("tether", subject, `no prop is named ${subject}`);
-  return state.prop;
+    return refuse("tether", subject, `no prop is named ${subject}`);
+  return { success: true, value: state.prop };
 }

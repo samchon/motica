@@ -12,7 +12,7 @@ import { articulate } from "../prop-motion/articulate";
  */
 export function stroke<Link extends string>(
   props: AutoMovieMotionMachine.IStroke<Link>,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
+): IAutoMovieMotionProp.IArticulateResult<Link> {
   return articulate({
     entity: props.entity,
     placement: props.placement,

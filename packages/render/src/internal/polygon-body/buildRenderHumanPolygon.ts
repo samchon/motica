@@ -18,20 +18,14 @@ import { buildHumanPolygon } from "./buildHumanPolygon";
  * modules can overlap or separate when posed; this is not skin binding or a
  * watertight skin.
  *
- * The blockout stays deliberately simple: a fix corrects a wrong value (a
- * radius, a length, a frame) within the same primitives and section count,
- * never adds geometry, smoothing, anatomy or realism, because its job is a
- * cheap, deterministic silhouette for motion checks and diffusion hints.
+ * The shoulder section and hinge bevels preserve the octagonal module style.
  *
  * The head attachment uses the head joint's rest axes: +X forward, +Y up and +Z
  * left. Its bounds describe the emitted polygon, before the posed transform.
  * The caller may attach a face to `head.object` in that same local frame.
  *
  * @param output Generated bones and placements.
- * @param options Optional display colours keyed by emitted bone name,
- *   authored cues sampled on the shot-local source clock and the body's
- *   contact profile, whose never-colliding pairs of its own parts the
- *   drawing declares for the placed-scene collision check.
+ * @param options Display colours and the body's contact profile.
  * @returns Owned surface, actual bone/mesh registries, pose/palette ports,
  *   generating sections, head attachment and cleanup. Local probe points use
  *   registered rest point minus the corresponding rest joint; actor-root

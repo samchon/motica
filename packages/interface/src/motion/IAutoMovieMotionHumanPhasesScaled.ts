@@ -16,6 +16,10 @@ export interface IAutoMovieMotionHumanPhasesScaled {
    */
   by: "hipHeight" | "legLength" | "stature";
 
-  /** The measure's reference value, metres, positive. */
+  /**
+   * The measure's reference value, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   reference: number;
 }

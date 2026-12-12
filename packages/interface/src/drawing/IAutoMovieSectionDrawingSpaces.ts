@@ -78,12 +78,18 @@ export namespace IAutoMovieSectionDrawingSpaces {
     /**
      * Nonnegative integer count of selected spaces with shell present; their
      * cells are skipped regardless of intersection with the plane.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     shelled: number;
 
     /**
      * Nonnegative integer count of selected non-shell cell sections failing the
      * 10 km clipping-window containment test; their polygons are omitted.
+     *
+     * @minimum 0
+     * @multipleOf 1
      */
     unbounded: number;
   }

@@ -306,7 +306,7 @@ export function humanPreparedKinematicsPrepare(
             back: returned,
           };
         }
-        const parent: IAutoMovieHumanBonePlacement | undefined =
+        const parent: IWorldPlacement | undefined =
           compiled.parent === undefined
             ? undefined
             : worlds[compiled.parent]!.placement;
@@ -321,15 +321,13 @@ export function humanPreparedKinematicsPrepare(
             compiled.offset[1],
             compiled.offset[2] + lateral * mmScale,
           ];
-          const placement: IAutoMovieHumanBonePlacement =
+          const placement: IWorldPlacement =
             parent === undefined
               ? {
-                  bone: j.bone,
                   position: AutoMovieEngineSolidVector.scale(j.position, scale),
                   rotation: local,
                 }
               : {
-                  bone: j.bone,
                   position: AutoMovieEngineSolidVector.add(
                     parent.position,
                     AutoMovieEngineSolidVector.scale(humanSkeletonMathRotate(parent.rotation, shifted), scale),
@@ -347,8 +345,17 @@ export function humanPreparedKinematicsPrepare(
         if (selection === undefined || selection.output.has(j.bone))
           posed.push({
             bone: j.bone,
-            position: [...previous.placement.position],
-            rotation: [...previous.bound],
+            position: {
+              x: previous.placement.position[0],
+              y: previous.placement.position[1],
+              z: previous.placement.position[2],
+            },
+            rotation: {
+              x: previous.bound[0],
+              y: previous.bound[1],
+              z: previous.bound[2],
+              w: previous.bound[3],
+            },
           });
       }
       return { posed, clamped };
@@ -491,6 +498,12 @@ interface ILocal {
   back: AutoMovieQuaternionTuple | undefined;
 }
 
+/** The private tuple coordinates used for composition before display. */
+interface IWorldPlacement {
+  position: AutoMovieVector3Tuple;
+  rotation: AutoMovieQuaternionTuple;
+}
+
 /**
  * Exact local/parent identity reuses both world and bind-composed arithmetic.
  */
@@ -503,12 +516,12 @@ interface IWorld {
   /**
    * Private immutable parent placement identity.
    */
-  parent: IAutoMovieHumanBonePlacement | undefined;
+  parent: IWorldPlacement | undefined;
 
   /**
    * Private world position and neutral-relative rotation.
    */
-  placement: IAutoMovieHumanBonePlacement;
+  placement: IWorldPlacement;
 
   /**
    * Same placement rotation composed with the fixed bind-to-neutral turn.

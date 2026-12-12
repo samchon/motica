@@ -6,6 +6,7 @@ import type {
   IAutoMovieRecoverySupportFitPolicy,
 } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
 import { fitRecoveryImageSupportLoft } from "./fitRecoveryImageSupportLoft";
 
 describe("fitRecoveryImageSupportLoft", (): void => {
@@ -28,17 +29,45 @@ describe("fitRecoveryImageSupportLoft", (): void => {
 
   test("reports only the qualified lateral fit from witnessed supports", (): void => {
     const result = fitRecoveryImageSupportLoft(measuredSections(), support);
-    assert.ok(result.success && result.type === "partial", result.diagnostics.join(" "));
-    assert.deepEqual(result.diagnostics, [
+    assert.ok(result.success && result.type === "partial", recoveryReasons(result).join(" "));
+    assert.deepEqual(recoveryReasons(result), [
       "Finite-view convex section approximation with supplied cameras and asserted rigidity; hidden concavity, caps and interior remain unobserved",
       "Common-domain interpolation and fitted supports are conditional on segmentation/calibration; true enclosure is not certified",
       "Boundary events and canonical incidence are binary64 numerical constructions, not interval certificates",
     ]);
   });
 
+  test("retains the accepted support fit and coverage warnings at transfer", (): void => {
+    const completed: ReturnType<typeof fitRecoveryImageSupportLoft> = fitRecoveryImageSupportLoft(measuredSections(), support);
+    assert.ok(completed.success);
+    const controller: AbortController = new AbortController();
+    const result: ReturnType<typeof fitRecoveryImageSupportLoft> = fitRecoveryImageSupportLoft(measuredSections(), support, {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string): void => {
+        if (phase === "support-profile-candidate") controller.abort();
+      },
+    });
+    assert.ok(!result.success && result.type === "cancelled");
+    assert.equal(result.errors[0]?.path, "support-fit-transfer");
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+  });
+
   test("refuses invalid shared counts, residual and rank limits", (): void => {
     for (const key of ["maxViews", "maxRows", "maxSpans", "maximumResidualPx", "minimumSplineRatio"] as const)
       assertRefusal(fitRecoveryImageSupportLoft(measuredSections(), { ...support, [key]: 0 }), /invalid-support-fit:/u, key);
+  });
+
+  test("returns the original pixel chart finding before fitting support coefficients", (): void => {
+    const observation: IAutoMovieRecoveryImageObservation = measuredSections();
+    const row = observation.views[0]!.rows[0]!;
+    row.lowerMm += 0.1;
+    const result = fitRecoveryImageSupportLoft(observation, support);
+    assert.ok(!result.success && result.type === "refused");
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.kind, "admission");
+    assert.equal(result.errors[0]?.path, "$input.views[0].rows[0]");
+    assert.equal(result.errors[0]?.value, row);
   });
 
   test("refuses invalid generation controls at support admission", (): void => {
@@ -64,10 +93,17 @@ describe("fitRecoveryImageSupportLoft", (): void => {
   });
 
   test("preserves Engine vertex exhaustion and transfers no recovered value", (): void => {
+    const result = fitRecoveryImageSupportLoft(measuredSections(), { ...support, generation: { ...support.generation, maxVertices: 1 } });
     assertRefusal(
-      fitRecoveryImageSupportLoft(measuredSections(), { ...support, generation: { ...support.generation, maxVertices: 1 } }),
-      /support-vertex-budget-exhausted: no partial mesh transferred/u,
+      result,
+      /support-vertex-budget-exhausted: the next interval exceeds the maximum number of render vertices/u,
       "one vertex cannot encode the supported section",
+    );
+    const finding = result.success ? undefined : result.errors[0];
+    assert.ok(finding?.kind === "geometry");
+    assert.deepEqual(
+      [finding.source.kind, finding.source.path, finding.source.value],
+      ["surface", "$input.maxVertices", 1],
     );
   });
 
@@ -82,30 +118,26 @@ describe("fitRecoveryImageSupportLoft", (): void => {
 
   test("returns cancelled before fitting and failed when the probe throws", (): void => {
     const cancelled = fitRecoveryImageSupportLoft(measuredSections(), support, { cancelled: (): boolean => true });
-    assert.deepEqual(cancelled, {
-      operator: "image-support-loft-v1",
-      success: false,
-      type: "cancelled",
-      diagnostics: ["Cancelled before support fitting"],
-    });
+    assert.deepEqual(
+      [cancelled.operator, cancelled.success, cancelled.type, cancelled.value, recoveryReasons(cancelled)],
+      ["image-support-loft-v1", false, "cancelled", null, ["Cancelled before support fitting"]],
+    );
     const failed = fitRecoveryImageSupportLoft(measuredSections(), support, {
       cancelled: (): boolean => {
         throw new Error("probe broke");
       },
     });
-    assert.deepEqual(failed, {
-      operator: "image-support-loft-v1",
-      success: false,
-      type: "failed",
-      diagnostics: ["probe broke"],
-    });
+    assert.deepEqual(
+      [failed.operator, failed.success, failed.type, failed.value, recoveryReasons(failed)],
+      ["image-support-loft-v1", false, "failed", null, ["probe broke"]],
+    );
   });
 
   function assertRefusal(result: IAutoMovieRecoveryResult<unknown>, diagnostic: RegExp, label: string): void {
     assert.equal(result.type, "refused", label);
     assert.equal(result.success, false, label);
-    assert.equal("value" in result, false, label);
-    assert.match(result.diagnostics.join(" "), diagnostic, label);
+    assert.equal(result.value, null, label);
+    assert.match(recoveryReasons(result).join(" "), diagnostic, label);
   }
 
   /** Three supplied orthographic views of four constant-width support rows. */

@@ -71,12 +71,17 @@ export namespace IAutoMovieRigSurfaceBridge {
      * Positive integer number of faces along each bridging column. The compiler
      * writes rows-1 interior points; parent patch planning owns count
      * admission.
+     *
+     * @exclusiveMinimum 0
+     * @multipleOf 1
      */
     rows: number;
     /**
      * Positive dimensionless tangent-length/chord-length ratio, admitted by
      * parent patch planning. Each Hermite endpoint tangent is scaled by this
      * ratio times the current endpoint separation.
+     *
+     * @exclusiveMinimum 0
      */
     tension: number;
     /**

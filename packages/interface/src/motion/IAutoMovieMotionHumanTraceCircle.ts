@@ -17,6 +17,9 @@ export interface IAutoMovieMotionHumanTraceCircle {
   /**
    * How many times the circle is gone round, a whole number of at least 1
    * (circles wiped on a table, a pot stirred); once when absent.
+   *
+   * @minimum 1
+   * @multipleOf 1
    */
   turns?: number;
 }

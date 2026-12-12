@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanExerciseKey,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { ledgeClimbUp } from "../internal/ledge/ledgeClimbUp";
@@ -29,7 +28,10 @@ export namespace AutoMovieMotionHumanLedge {
     /** Grip frames at the rim, with +Y out of the contact surface. */
     grips: ITargets;
 
-    /** Positive hold duration in seconds. */
+    /**
+     * Positive hold duration in seconds.
+     * @exclusiveMinimum 0
+     */
     hold: number;
   }
 
@@ -44,19 +46,34 @@ export namespace AutoMovieMotionHumanLedge {
     /** The hand that moves first. */
     lead: AutoMovieHumanSide;
 
-    /** Positive seconds on both grips before the first release. */
+    /**
+     * Positive seconds on both grips before the first release.
+     * @exclusiveMinimum 0
+     */
     shift: number;
 
-    /** Positive seconds for the leading hand to reach the next grip. */
+    /**
+     * Positive seconds for the leading hand to reach the next grip.
+     * @exclusiveMinimum 0
+     */
     leadReach: number;
 
-    /** Positive seconds with both hands bearing before the other hand moves. */
+    /**
+     * Positive seconds with both hands bearing before the other hand moves.
+     * @exclusiveMinimum 0
+     */
     transfer: number;
 
-    /** Positive seconds for the following hand to reach its next grip. */
+    /**
+     * Positive seconds for the following hand to reach its next grip.
+     * @exclusiveMinimum 0
+     */
     followReach: number;
 
-    /** Positive seconds with both new grips closed before the action ends. */
+    /**
+     * Positive seconds with both new grips closed before the action ends.
+     * @exclusiveMinimum 0
+     */
     hold: number;
   }
 
@@ -71,19 +88,34 @@ export namespace AutoMovieMotionHumanLedge {
     /** The first foot to plant on top. */
     lead: AutoMovieHumanSide;
 
-    /** Positive seconds from the hang to the press over the rim. */
+    /**
+     * Positive seconds from the hang to the press over the rim.
+     * @exclusiveMinimum 0
+     */
     pull: number;
 
-    /** Positive seconds from the press to the first foot plant. */
+    /**
+     * Positive seconds from the press to the first foot plant.
+     * @exclusiveMinimum 0
+     */
     step: number;
 
-    /** Positive seconds between the first and second foot plants. */
+    /**
+     * Positive seconds between the first and second foot plants.
+     * @exclusiveMinimum 0
+     */
     follow: number;
 
-    /** Positive seconds bearing on both feet before releasing the hands. */
+    /**
+     * Positive seconds bearing on both feet before releasing the hands.
+     * @exclusiveMinimum 0
+     */
     transfer: number;
 
-    /** Positive seconds from hand release to the final posture. */
+    /**
+     * Positive seconds from hand release to the final posture.
+     * @exclusiveMinimum 0
+     */
     settle: number;
 
     /** The shoulders and trunk over the rim before either foot plants. */
@@ -107,15 +139,13 @@ export namespace AutoMovieMotionHumanLedge {
    * climb-up or drop-down using the same grips. The ending base is hanging.
    *
    * @param context The occurrence with the displayed hang and rim frames.
-   * @returns The held hang for the requested seconds. Skill and seed keep its clock.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for an entry other
-   *   than hanging. The phase clock refuses a nonpositive hold. The support
-   *   fit refuses grips it cannot reach.
+   * @returns The held hang at the authored seconds, or the original entry,
+   *   clock or grip finding with any usable prepared value.
    * @mechanics delegated
    */
   export function hang(
     context: IAutoMovieMotionHumanActionContext<IHang>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ledgeHang> {
     return ledgeHang(context);
   }
 
@@ -132,16 +162,13 @@ export namespace AutoMovieMotionHumanLedge {
    * The scene supplies the timing.
    *
    * @param context The occurrence with the entry hang and both grip pairs.
-   * @returns The transfer with `arrived` decisive. Skill and seed keep the cues.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for an entry other
-   *   than hanging. The phase clock refuses negative lengths or a clock with
-   *   no duration. The support fit refuses unreachable grips or a transfer
-   *   that leaves the body unsupported.
+   * @returns The transfer with `arrived` decisive, or the original entry,
+   *   clock or support finding with any usable prepared value.
    * @mechanics delegated
    */
   export function shimmy(
     context: IAutoMovieMotionHumanActionContext<IShimmy>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ledgeShimmy> {
     return ledgeShimmy(context);
   }
 
@@ -157,16 +184,13 @@ export namespace AutoMovieMotionHumanLedge {
    * The scene supplies the phase lengths and posture keys.
    *
    * @param context The occurrence with the rim, top footholds and crouched finish.
-   * @returns The mantle, decisive at `bothFeetDown`. Skill and seed keep the cues.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` for an entry other
-   *   than hanging. The phase clock refuses negative lengths or a clock with
-   *   no duration. The support fit refuses unreachable contacts, unordered
-   *   keys or an unsupported interval.
+   * @returns The mantle, decisive at `bothFeetDown`, or the original entry,
+   *   clock or support finding with any usable prepared value.
    * @mechanics delegated
    */
   export function mantle(
     context: IAutoMovieMotionHumanActionContext<IAscent>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ledgeMantle> {
     return ledgeMantle(context);
   }
 
@@ -178,14 +202,13 @@ export namespace AutoMovieMotionHumanLedge {
    * The ending base is standing.
    *
    * @param context The occurrence with the rim, top footholds and upright finish.
-   * @returns The climb-up, decisive at `bothFeetDown`. Skill and seed keep the cues.
-   * @throws {AutoMovieMotionHumanRefusal} The entry, phase and support refusals
-   *   of {@link mantle}.
+   * @returns The climb-up, decisive at `bothFeetDown`, or the authored
+   *   findings described by {@link mantle} with any usable prepared value.
    * @mechanics delegated
    */
   export function climbUp(
     context: IAutoMovieMotionHumanActionContext<IAscent>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ledgeClimbUp> {
     return ledgeClimbUp(context);
   }
 
@@ -198,15 +221,14 @@ export namespace AutoMovieMotionHumanLedge {
    * seconds to release on entry. The landing ends standing.
    *
    * @param context The existing ledge hang, authored seconds and landing height.
-   * @returns The descent row of {@link AutoMovieMotionHumanLadderTreeClimb.dropFromBranch}.
-   * @throws {AutoMovieMotionHumanRefusal} As the branch drop refuses an
-   *   incompatible entry, invalid seconds or a non-descending or off-floor route.
+   * @returns The descent row of {@link AutoMovieMotionHumanLadderTreeClimb.dropFromBranch},
+   *   with its original findings and any usable value if preparation is refused.
    * @see https://github.com/mrdoob/three.js/blob/55ac1a2b1c21705e768cac2d0542f48d7e69bd32/src/extras/core/Curve.js#L199-L240
    * @mechanics delegated
    */
   export function dropDown(
     context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLadderTreeClimb.IBranchDrop>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof ledgeDropDown> {
     return ledgeDropDown(context);
   }
 }

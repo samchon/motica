@@ -24,6 +24,7 @@ import { humanHeadEarRidgeOf } from "../head-ear-ridge/humanHeadEarRidgeOf";
 import { humanHeadEarRidgePort } from "../head-ear-ridge/humanHeadEarRidgePort";
 import { HUMAN_HEAD_PRIOR_PRIOR } from "../head-prior/HUMAN_HEAD_PRIOR_PRIOR";
 import { HUMAN_HEAD_EAR_PARTS_INSET } from "./HUMAN_HEAD_EAR_PARTS_INSET";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Both auricles and their parts.
@@ -312,7 +313,7 @@ function insetHelix(
         ),
       });
     if (!sourceResult.success)
-      throw new Error(`Helix height source: ${sourceResult.detail}`);
+      throw new Error(`Helix height source: ${humanResultReason(sourceResult)}`);
     const source: IAutoMovieViewOutline.IOutline = sourceResult.value;
     return Math.max(
       ...[...stations, ...AutoMovieEngineViewOutline.criticalStations(source)].map(
@@ -322,7 +323,7 @@ function insetHelix(
             station,
           );
           if (!valueResult.success)
-            throw new Error(`Helix height source: ${valueResult.reason}`);
+            throw new Error(`Helix height source: ${humanResultReason(valueResult)}`);
           return valueResult.value;
         },
       ),

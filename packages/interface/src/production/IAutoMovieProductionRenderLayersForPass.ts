@@ -9,11 +9,10 @@ export namespace IAutoMovieProductionRenderLayersForPass {
    * weight. A structural guide pass carries classifications or geometric
    * fields, where linearly blending pixels invents values no layer holds, so it
    * gets only the heaviest layer, with weight `1`; on an exact tie the later
-   * layer wins, which is the incoming shot because
-   * `sampleProductionRenderFrame` lists the outgoing layer first. Every result
-   * is a deep copy, so a caller mutating it cannot alter the frame another pass
-   * reads. A guide pass over an empty layer list throws a `TypeError`; a
-   * sampled film frame always has at least one.
+   * layer wins, so a caller listing a transition's outgoing layer first gets
+   * the incoming shot. Every result is a deep copy, so a caller mutating it
+   * cannot alter the frame another pass reads. A guide pass over an empty layer
+   * list throws a `TypeError`.
    */
   export interface IFrame<
     /**

@@ -5,7 +5,6 @@ import type {
 import type * as THREE from "three";
 
 import type { IRigidGeometry } from "../displayed-geometry/IRigidGeometry";
-import type { ICollisionMotionPose } from "./ICollisionMotionPose";
 import type { ICollisionPartOwner } from "./ICollisionPartOwner";
 import type { ICollisionPartSurface } from "./ICollisionPartSurface";
 import type { IDynamicAabbNode } from "./IDynamicAabbNode";
@@ -30,6 +29,12 @@ export interface IPersistentBodyProxy {
   excludedIndices: Set<number>;
   geometry: THREE.BufferGeometry;
   material: THREE.Material | THREE.Material[];
+  /**
+   * Whether `supportsStockDisplayedMaterial` admitted the mesh when it was
+   * last placed. Its inputs are material and mesh fields three.js does not
+   * version, so every synchronization reads it again.
+   */
+  stock: boolean;
   rigid: IRigidGeometry | undefined;
   readonly worldElements: Float64Array;
   part: IAutoMovieSceneCollision.IPart;
@@ -53,8 +58,11 @@ export interface IPersistentBodyProxy {
   leaf: IDynamicAabbNode | null;
   /** `0` or `1` while in `DYNAMIC_SET`; `2` (`STAGE_FIXED`) once promoted to `FIXED_SET`. */
   stage: number;
-  movedThisFrame: boolean;
-  motionPose: ICollisionMotionPose | null | undefined;
-  /** Active broadphase pairs currently referencing this proxy. */
-  readonly pairs: Set<IPersistentBroadphasePair>;
+  /**
+   * Active broadphase pairs referencing this proxy, keyed by the other proxy's
+   * index, so a pair is found by integer lookup as Bullet3's
+   * `btHashedOverlappingPairCache::findPair` hashes proxy uids (`d3afe76132fc`,
+   * `btOverlappingPairCache.cpp:102-125`, zlib).
+   */
+  readonly pairs: Map<number, IPersistentBroadphasePair>;
 }

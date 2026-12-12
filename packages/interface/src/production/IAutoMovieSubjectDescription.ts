@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { AutoMovieSubjectKind } from "./AutoMovieSubjectKind";
 import type { IAutoMovieSubjectBounds } from "./IAutoMovieSubjectBounds";
@@ -6,6 +8,9 @@ import type { IAutoMovieSubjectMemberSummary } from "./IAutoMovieSubjectMemberSu
 
 /** Renderer-independent structural description of one stable compiled subject. */
 export interface IAutoMovieSubjectDescription {
+  /** Findings from measuring a partial description of the authored subject. */
+  findings?: readonly (IAutoMovieConstraintError | IAutoMovieGeometryError)[];
+
   /** Description schema version. */
   version: 1;
 
@@ -39,7 +44,7 @@ export interface IAutoMovieSubjectDescription {
   /** Owning logical-space subject, or null. */
   space: string | null;
 
-  /**
+/**
    * Model- or world-placement transform when the subject has one, otherwise
    * null.
    */

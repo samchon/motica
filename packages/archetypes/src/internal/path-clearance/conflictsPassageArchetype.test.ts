@@ -6,6 +6,7 @@ import { archetypeTrajectoryPlan } from "../test/archetypes/archetypeTrajectoryP
 import type { AutoMovieArchetypePassage } from "../../core/AutoMovieArchetypePassage";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { conflictsPassageArchetype } from "./conflictsPassageArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 32 * Number.EPSILON;
 // A half-second bracket bisected forty times, plus coordinate rounding.
@@ -26,12 +27,13 @@ const RESTING: AutoMovieArchetypePassage.IParticipant = {
 
 test("reports a crossing as one interval at the greater margin", (): void => {
   // Two 0.25 m discs need 1 m between centres, so the 1 m/s pass conflicts from 1 s to 3 s.
-  const found: AutoMovieArchetypePassage.IConflict[] = conflictsPassageArchetype("cross", {
+  const found: AutoMovieArchetypePassage.IConflict[] = requireArchetypeFixture(conflictsPassageArchetype("cross", {
     participants: [MOVING, RESTING],
     step: 0.5,
-  });
+  }));
   assert.equal(found.length, 1);
-  const [hit] = found as [AutoMovieArchetypePassage.IConflict];
+  const [hit] = found;
+  assert.ok(hit);
   assert.equal(hit.subject, "moving");
   assert.equal(hit.other, "resting");
   assert.equal(hit.required, 0.5);
@@ -42,18 +44,18 @@ test("reports a crossing as one interval at the greater margin", (): void => {
 
 test("admits a parallel pass at exactly the required clearance", (): void => {
   const offset: AutoMovieArchetypePassage.IParticipant = { ...MOVING, plan: linear({ x: -2, y: 0, z: 1 }, 1) };
-  assert.deepEqual(conflictsPassageArchetype("cross", { participants: [offset, RESTING], step: 0.5 }), []);
+  assert.deepEqual(requireArchetypeFixture(conflictsPassageArchetype("cross", { participants: [offset, RESTING], step: 0.5 })), []);
 });
 
 test("orders fixed obstacle conflicts by time", (): void => {
-  const found: AutoMovieArchetypePassage.IConflict[] = conflictsPassageArchetype("cross", {
+  const found: AutoMovieArchetypePassage.IConflict[] = requireArchetypeFixture(conflictsPassageArchetype("cross", {
     participants: [MOVING],
     obstacles: [
       { id: "further", footprint: { ...DISC, outline: [{ x: 1, y: 0, z: 0 }] }, margin: 0.5 },
       { id: "nearer", footprint: { ...DISC, outline: [{ x: -1, y: 0, z: 0 }] }, margin: 0.5 },
     ],
     step: 0.5,
-  });
+  }));
   assert.deepEqual(
     found.map((conflict: AutoMovieArchetypePassage.IConflict): string => conflict.other),
     ["nearer", "further"],

@@ -13,6 +13,10 @@ export interface IStrideSportBallThrow {
   stride: number;
   /** Where the ball's centre passes, in world metres ahead of the release. */
   target: IAutoMovieVector3;
-  /** Positive speed in world metres per second at the release. */
+  /**
+   * Positive speed in world metres per second at the release.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 }

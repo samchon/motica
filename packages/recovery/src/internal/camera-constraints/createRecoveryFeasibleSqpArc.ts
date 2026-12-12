@@ -1,10 +1,13 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
 import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryFeasibleModel,
   IAutoMovieRecoverySqpArc,
   IAutoMovieRecoverySqpMix,
   IAutoMovieRecoverySqpOptions,
   IAutoMovieRecoverySqpTightening,
+  IAutoMovieResult,
   IAutoMovieSimplexAtom,
   IAutoMovieSingularDecomposition,
 } from "@automovie/interface";
@@ -22,8 +25,8 @@ export function createRecoveryFeasibleSqpArc(
   tilted: readonly number[],
   tolerance: number,
   options: IAutoMovieRecoverySqpOptions,
-  charge: (work: number) => void,
-): IAutoMovieRecoverySqpArc {
+  charge: AutoMovieRecoveryBudgetCallback.Charge,
+): IAutoMovieResult<IAutoMovieRecoverySqpArc, IAutoMovieRecoveryError.ISceneBudget, null> {
   const n: number = model.width,
     m: number = model.rows.length;
   const result: IAutoMovieRecoverySqpArc = {
@@ -55,11 +58,11 @@ export function createRecoveryFeasibleSqpArc(
       work: 0,
     },
   };
-  function fail(reason: string): IAutoMovieRecoverySqpArc {
+  function fail(reason: string): IAutoMovieResult<IAutoMovieRecoverySqpArc, IAutoMovieRecoveryError.ISceneBudget, null> {
     result.report.reason = reason;
     result.step = null;
     result.correct = null;
-    return result;
+    return { success: true, value: result };
   }
   if (
     n < 1 ||
@@ -87,14 +90,17 @@ export function createRecoveryFeasibleSqpArc(
     for (const entry of values) value = Math.hypot(value, entry);
     return value;
   }
-  function spend(amount: number): boolean {
+  function spend(amount: number): IAutoMovieResult<null, IAutoMovieRecoveryError.ISceneBudget> | null {
     if (amount < 0 || amount > options.maxWork - result.report.work)
-      return false;
-    charge(amount);
+      return null;
+    const charged: ReturnType<typeof charge> = charge(amount);
+    if (charged?.success === false) return charged;
     result.report.work += amount;
-    return true;
+    return { success: true, value: null };
   }
-  if (!spend(8 * m)) return fail("auxiliary-work-unavailable");
+  const scanned: ReturnType<typeof spend> = spend(8 * m);
+  if (scanned === null) return fail("auxiliary-work-unavailable");
+  if (!scanned.success) return scanned;
   let Z: number = 0,
     physicalZ: number = 0,
     H: number = 0;
@@ -113,8 +119,9 @@ export function createRecoveryFeasibleSqpArc(
     options.retainedEntries + initialExtra > options.maxResidentEntries
   )
     return fail("auxiliary-capacity-unavailable");
-  if (!spend(16 * (Z + physicalZ + n + m)))
-    return fail("auxiliary-work-unavailable");
+  const initialized: ReturnType<typeof spend> = spend(16 * (Z + physicalZ + n + m));
+  if (initialized === null) return fail("auxiliary-work-unavailable");
+  if (!initialized.success) return initialized;
   const map: Int32Array = new Int32Array(n).fill(-1);
   const c: number[] = new Array<number>(n).fill(0);
   const coordinates: number[] = [];
@@ -161,7 +168,9 @@ export function createRecoveryFeasibleSqpArc(
     H * H > options.maxEntries
   )
     return fail("auxiliary-capacity-unavailable");
-  if (!spend(reserve)) return fail("auxiliary-work-unavailable");
+  const reserved: ReturnType<typeof spend> = spend(reserve);
+  if (reserved === null) return fail("auxiliary-work-unavailable");
+  if (!reserved.success) return reserved;
   let factor: IAutoMovieSingularDecomposition | null = null;
   const z: number[] = c.map((value: number): number => -value);
   const lambda: number[] = new Array<number>(H).fill(0);
@@ -350,7 +359,7 @@ export function createRecoveryFeasibleSqpArc(
   result.report.reason = mixture.numericalSupported
     ? "full-affine-qp-numerical-mixture"
     : "full-affine-qp-mixed";
-  if (factor === null) return result;
+  if (factor === null) return { success: true, value: result };
   const retainedFactor: NonNullable<typeof factor> = factor;
   const mixedNorm: number = length(mixed);
   const tightening: IAutoMovieRecoverySqpTightening =
@@ -421,5 +430,5 @@ export function createRecoveryFeasibleSqpArc(
     result.report.correctionSupported = true;
     return answer;
   };
-  return result;
+  return { success: true, value: result };
 }

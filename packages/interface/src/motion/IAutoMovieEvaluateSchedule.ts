@@ -10,7 +10,12 @@ export namespace IAutoMovieEvaluateSchedule {
     /** Seconds since its start. */
     local: number;
 
-    /** Share of its duration elapsed, in [0, 1). */
+    /**
+     * Share of its duration elapsed, in [0, 1).
+     *
+     * @minimum 0
+     * @exclusiveMaximum 1
+     */
     ratio: number;
   }
 

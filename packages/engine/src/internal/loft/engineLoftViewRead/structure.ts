@@ -1,17 +1,19 @@
-import type { IAutoMovieLoftViewSource } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieLoftViewSource, IAutoMovieResult } from "@automovie/interface";
 
-/** Throw for a malformed source by the rule it breaks. */
-export function structure(source: IAutoMovieLoftViewSource.ISource): void {
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
+
+/** Admit the declared station domain and its cap supports. */
+export function structure(source: IAutoMovieLoftViewSource.ISource): IAutoMovieResult<null, IAutoMovieGeometryError> {
   if (source.domain[1] <= source.domain[0] || source.caps.length > 2)
-    throw new Error("The present view source is malformed.");
+    return refuseGeometry("surface", "The present view source is malformed.");
   const poles: Set<number> = new Set();
   for (const entry of source.caps) {
     if (!source.domain.includes(entry.pole) || poles.has(entry.pole))
-      throw new Error("A present cap has no unique declared domain endpoint.");
+      return refuseGeometry("surface", "A present cap has no unique declared domain endpoint.");
     poles.add(entry.pole);
     if (entry.span === null) {
       if (entry.near !== null)
-        throw new Error("A constant cap has an inconsistent support endpoint.");
+        return refuseGeometry("surface", "A constant cap has an inconsistent support endpoint.");
     } else if (
       entry.span <= 0 ||
       entry.near === null ||
@@ -20,7 +22,8 @@ export function structure(source: IAutoMovieLoftViewSource.ISource): void {
         ? entry.near > entry.pole
         : entry.near < entry.pole)
     )
-      throw new Error(
+      return refuseGeometry(
+        "surface",
         "A present cap has no consistent positive source-knot span.",
       );
   }
@@ -42,8 +45,10 @@ export function structure(source: IAutoMovieLoftViewSource.ISource): void {
           entry.pole === source.domain[1],
       )!;
     if (lower.near! > upper.near!)
-      throw new Error(
+      return refuseGeometry(
+        "surface",
         "Present cap supports overlap and do not admit a regular maximum source2.",
       );
   }
+  return { success: true, value: null };
 }

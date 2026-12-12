@@ -1,13 +1,16 @@
 import type { IAutoMovieGaitTable } from "@automovie/interface";
 
-import { ofQuadrupedGaitArchetype } from "../internal/quadruped-gait/ofQuadrupedGaitArchetype";
-import { phaseQuadrupedGaitArchetype } from "../internal/quadruped-gait/phaseQuadrupedGaitArchetype";
+import { admitQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitQuadrupedGaitArchetype";
+import { admitPhaseQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitPhaseQuadrupedGaitArchetype";
+import { admitRangeQuadrupedGaitArchetype } from "../internal/quadruped-gait/admitRangeQuadrupedGaitArchetype";
+import { QUADRUPED_GAIT_LIMBS } from "../internal/quadruped-gait/QUADRUPED_GAIT_LIMBS";
+import { QUADRUPED_LEADED_GAITS } from "../internal/quadruped-gait/QUADRUPED_LEADED_GAITS";
 import { prepareTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/prepareTimingQuadrupedGaitArchetype";
-import { rangeQuadrupedGaitArchetype } from "../internal/quadruped-gait/rangeQuadrupedGaitArchetype";
 import { scaleQuadrupedGaitArchetype } from "../internal/quadruped-gait/scaleQuadrupedGaitArchetype";
-import { timingQuadrupedGaitArchetype } from "../internal/quadruped-gait/timingQuadrupedGaitArchetype";
+import { readTimingQuadrupedGaitArchetype } from "../internal/quadruped-gait/readTimingQuadrupedGaitArchetype";
 import type { AutoMovieArchetypeQuadruped } from "./AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "./AutoMovieArchetypeQuadrupedBody";
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 
 /**
  * Reads stride periods, stance fractions and touchdown phases from species
@@ -35,7 +38,7 @@ export namespace AutoMovieArchetypeQuadrupedGait {
     | "reinBack";
 
   /** Gaits with separate mirrored leads, `canter` and `gallop`. */
-  export const LEADED: readonly Gait[] = ["canter", "gallop"];
+  export const LEADED: readonly Gait[] = QUADRUPED_LEADED_GAITS;
 
   /**
    * Trunk oscillation cycles per stride. Canter and gallop use one cycle. Every
@@ -90,13 +93,7 @@ export namespace AutoMovieArchetypeQuadrupedGait {
    * The four limbs every quadruped table declares, left fore first as the
    * stride's reference foot, each with its pair and side.
    */
-  export const LIMBS: readonly IAutoMovieGaitTable.ILimb<AutoMovieArchetypeQuadrupedBody.Limb>[] =
-    [
-      { effector: "leftFore", pair: "fore", side: "left" },
-      { effector: "rightFore", pair: "fore", side: "right" },
-      { effector: "leftHind", pair: "hind", side: "left" },
-      { effector: "rightHind", pair: "hind", side: "right" },
-    ];
+  export const LIMBS: readonly IAutoMovieGaitTable.ILimb<AutoMovieArchetypeQuadrupedBody.Limb>[] = QUADRUPED_GAIT_LIMBS;
 
   /**
    * Species identity for refusals and the gait table for clock and phase
@@ -131,11 +128,11 @@ export namespace AutoMovieArchetypeQuadrupedGait {
    * @param species Species identity and admitted gait table.
    * @param gait Name of the gait to find.
    * @returns The stored gait definition.
-   * @throws {AutoMovieArchetypeRefusal} If the gait is absent. The refusal
+   * The failure reports these input findings. If the gait is absent. The refusal
    *   lists the automatic gait alternatives.
    */
-  export function of(species: ClockSource, gait: Gait): IGait {
-    return ofQuadrupedGaitArchetype(species, gait);
+  export function of(species: ClockSource, gait: Gait): AutoMovieArchetype.IAdmission<IGait> {
+    return admitQuadrupedGaitArchetype(species, gait);
   }
 
   /**
@@ -159,14 +156,14 @@ export namespace AutoMovieArchetypeQuadrupedGait {
    * @param withers Withers height in metres. Defaults to the table reference.
    * @returns Minimum and maximum metres per second. Both are the same for a
    *   single-point clock.
-   * @throws {AutoMovieArchetypeRefusal} If the gait is absent.
+   * The failure reports these input findings. If the gait is absent.
    */
   export function range(
     species: ClockSource,
     gait: Gait,
     withers: number | undefined = undefined,
-  ): IRangeResult {
-    return rangeQuadrupedGaitArchetype(species, gait, withers);
+  ): AutoMovieArchetype.IAdmission<IRangeResult> {
+    return admitRangeQuadrupedGaitArchetype(species, gait, withers);
   }
 
   /**
@@ -185,7 +182,7 @@ export namespace AutoMovieArchetypeQuadrupedGait {
    *   reference height.
    * @returns The clock and planted fractions. A bracket using the default
    *   contact duration for both pairs omits the separate hind duty.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown gait, or a speed, tempo
+   * The failure reports these input findings. For an unknown gait, or a speed, tempo
    *   or height outside its range.
    */
   export function timing(
@@ -194,17 +191,20 @@ export namespace AutoMovieArchetypeQuadrupedGait {
     speed: number,
     tempo: number | undefined = undefined,
     withers: number | undefined = undefined,
-  ): ITiming {
-    return timingQuadrupedGaitArchetype(species, gait, speed, tempo, withers);
+  ): AutoMovieArchetype.IAdmission<ITiming> {
+    return readTimingQuadrupedGaitArchetype(species, gait, speed, tempo, withers);
   }
 
-  /** Bind an admitted gait table and height to read stride timing by speed. */
+  /** Read timing at a speed, reporting any violation of the prepared domain. */
+  export type TimingReader = (speed: number) => AutoMovieArchetype.IAdmission<ITiming>;
+
+  /** Bind a gait table and height once, retaining all preparation findings. */
   export function prepareTiming(
     species: ClockSource,
     gait: Gait,
     tempo: number | undefined = undefined,
     withers: number | undefined = undefined,
-  ): (speed: number) => ITiming {
+  ): AutoMovieArchetype.IAdmission<TimingReader> {
     return prepareTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
   }
 
@@ -218,14 +218,14 @@ export namespace AutoMovieArchetypeQuadrupedGait {
    * @param stride Gait and lead being evaluated.
    * @param limb Foot to read.
    * @returns Touchdown phase from zero up to one, excluding one.
-   * @throws {AutoMovieArchetypeRefusal} If the gait is absent.
+   * The failure reports these input findings. If the gait is absent.
    */
   export function phase(
     species: ClockSource,
     stride: IStride,
     limb: AutoMovieArchetypeQuadrupedBody.Limb,
-  ): number {
-    return phaseQuadrupedGaitArchetype(species, stride, limb);
+  ): AutoMovieArchetype.IAdmission<number> {
+    return admitPhaseQuadrupedGaitArchetype(species, stride, limb);
   }
 
   /** The result of `range`. */

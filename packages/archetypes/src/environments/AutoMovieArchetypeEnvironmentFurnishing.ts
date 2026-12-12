@@ -1,8 +1,8 @@
-import {
-  type IAutoMovieEnvironmentModule,
-  type IAutoMovieFurnishingLayout,
-  type IAutoMovieFurnishingPiece,
-  type IAutoMoviePropSpec,
+import type {
+  IAutoMovieEnvironmentItem,
+  IAutoMovieFurnishingLayout,
+  IAutoMovieFurnishingPiece,
+  IAutoMoviePropSpec,
 } from "@automovie/interface";
 
 import { BEDROOM_CHEST_GAP } from "../internal/room-furnishing/BEDROOM_CHEST_GAP";
@@ -22,8 +22,11 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
   export interface ICafeKitParams extends IAutoMovieFurnishingLayout {
     /**
      * Positive integer count of dining groups. A count the room cannot hold is
-     * refused with an `AutoMovieArchetypeRefusal` at `tables` whose feasible
+     * refused with an `IAutoMovieArchetypeError` at `tables` whose feasible
      * maximum is the count that fits.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     readonly tables: number;
   }
@@ -32,8 +35,11 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
   export interface IOfficeKitParams extends IAutoMovieFurnishingLayout {
     /**
      * Positive integer count of desk groups. A count the room cannot hold is
-     * refused with an `AutoMovieArchetypeRefusal` at `desks` whose feasible
+     * refused with an `IAutoMovieArchetypeError` at `desks` whose feasible
      * maximum is the count that fits.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     readonly desks: number;
   }
@@ -68,8 +74,11 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
   export interface IGymKitParams extends IAutoMovieFurnishingLayout {
     /**
      * Positive integer count of free-weight stations. A count the room cannot
-     * hold is refused with an `AutoMovieArchetypeRefusal` at `stations` whose
+     * hold is refused with an `IAutoMovieArchetypeError` at `stations` whose
      * feasible maximum is the count that fits.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     readonly stations: number;
   }
@@ -118,7 +127,7 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
       Pick<IAutoMoviePropSpec, "model" | "placement" | "modelRef"> &
         Partial<Pick<IAutoMoviePropSpec, "articulation">>
     >,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return createEnvironmentProp(props);
   }
 
@@ -135,10 +144,10 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * room frame when the room is rotated.
    *
    * @param params The room layout and positive number of dining tables.
-   * @returns The placed-room module, with both stage nodes and prop claims.
-   * @throws When the room cannot accommodate the tables and clear approaches.
+   * @returns A room module whose placement yields stage nodes and prop claims
+   *   or reports the table capacity or clearance that prevented furnishing.
    */
-  export function cafeKit(params: ICafeKitParams): IAutoMovieEnvironmentModule {
+  export function cafeKit(params: ICafeKitParams): IAutoMovieEnvironmentItem["use"] {
     return createCafeKit(params);
   }
 
@@ -159,13 +168,12 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * coarse layout rule, not an accessibility claim.
    *
    * @param params The room layout and the positive number of desks.
-   * @returns The placed-room module.
-   * @throws When a piece or clearance leaves the room or overlaps, or the desks
-   *   do not fit, naming the role or the `desks` count.
+   * @returns A room module that reports the desk capacity or clearance that
+   *   prevented furnishing.
    */
   export function officeKit(
     params: IOfficeKitParams,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return createOfficeKit(params);
   }
 
@@ -187,13 +195,12 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * claim.
    *
    * @param params The room layout, the bed size and the wardrobe-to-chest gap.
-   * @returns The placed-room module.
-   * @throws When a piece or clearance leaves the room or overlaps another
-   *   piece, clearance or `keepClear` area, naming the role and clearance.
+   * @returns A room module that reports the role or clearance that prevented
+   *   furnishing.
    */
   export function bedroomKit(
     params: IBedroomKitParams,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return bedroomKitEnvironmentFurnishingArchetype(params);
   }
 
@@ -211,15 +218,12 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * support check can judge a hung mirror or board against it.
    *
    * @param params The room layout and its pieces by role.
-   * @returns The placed-room module.
-   * @throws When a relation or clearance is malformed, names a missing, later
-   *   or other-wall piece, or leaves a piece or clearance outside the room or
-   *   overlapping another piece, clearance or `keepClear` area; each refusal
-   *   names the role.
+   * @returns A room module that reports the relation, role or clearance that
+   *   prevented furnishing.
    */
   export function furnishedRoom(
     params: IFurnishedRoomParams,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return createFurnishedRoom(params);
   }
 
@@ -233,11 +237,10 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * floor centre and follows the kit's placement frame.
    *
    * @param params The useful room layout and positive number of stations.
-   * @returns The placed-room module, with stage nodes and operative prop
-   *   records.
-   * @throws When the requested stations or their clearances do not fit.
+   * @returns A room module that produces stage nodes and operative prop
+   *   records or reports the capacity or clearance that prevented furnishing.
    */
-  export function gymKit(params: IGymKitParams): IAutoMovieEnvironmentModule {
+  export function gymKit(params: IGymKitParams): IAutoMovieEnvironmentItem["use"] {
     return createGymKit(params);
   }
 
@@ -256,13 +259,12 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * figures are a coarse layout rule, not a code compliance claim.
    *
    * @param params The room layout and the number of cooks.
-   * @returns The placed-room module.
-   * @throws When the run leaves the room or its work aisle does not fit, naming
-   *   the role and the work aisle, or when `cooks` is not 1 or 2.
+   * @returns A room module that reports an invalid cook count or the role and
+   *   work aisle that prevented furnishing.
    */
   export function kitchenKit(
     params: IKitchenKitParams,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return createKitchenKit(params);
   }
 
@@ -282,13 +284,11 @@ export namespace AutoMovieArchetypeEnvironmentFurnishing {
    * a distance between a sofa and a coffee table.
    *
    * @param params The room layout and the sofa-to-table gap.
-   * @returns The placed-room module.
-   * @throws When a piece leaves the room or overlaps another piece or a
-   *   `keepClear` area, naming the role.
+   * @returns A room module that reports the role that prevented furnishing.
    */
   export function livingRoomKit(
     params: ILivingRoomKitParams,
-  ): IAutoMovieEnvironmentModule {
+  ): IAutoMovieEnvironmentItem["use"] {
     return livingRoomKitEnvironmentFurnishingArchetype(params);
   }
 

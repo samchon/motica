@@ -6,11 +6,12 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBalance,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_ARM_TRAJECTORY_STEP } from "../arm-trajectory/HUMAN_ARM_TRAJECTORY_STEP";
 import { HUMAN_BALANCE_TOLERANCE } from "../balance-authoring/HUMAN_BALANCE_TOLERANCE";
 import { prepareHumanBalanceCentre } from "../balance-reading/prepareHumanBalanceCentre";
@@ -21,13 +22,14 @@ import { prepareHumanSampledTrajectory } from "../posture-curves/sampling/prepar
 import type { Event } from "./prepare-sit-balance/Event";
 import type { ISeatDescent } from "./prepare-sit-balance/ISeatDescent";
 import type { ISeatTrajectory } from "./prepare-sit-balance/ISeatTrajectory";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Prepare the backward socket travel that precedes seat contact. The absolute
  * event bounds include the preliminary foot placements while the lowering's
  * evaluator reads descent-local seconds.
  */
-export function prepareSitBalance(props: ISeatDescent): ISeatTrajectory {
+export function prepareSitBalance(props: ISeatDescent): IAutoMovieResult<ISeatTrajectory, IAutoMovieMotionError, null> {
   const {
     context,
     start,
@@ -75,9 +77,10 @@ export function prepareSitBalance(props: ISeatDescent): ISeatTrajectory {
     context.offset,
     timing,
     context.time,
+    context.notice,
   );
   if (window !== null && window.by !== "hips")
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "balance.by",
       value: window.by,
@@ -93,7 +96,7 @@ export function prepareSitBalance(props: ISeatDescent): ISeatTrajectory {
     return share(t / across);
   }
   if (window === null || window.start >= prefix + contact || window.end <= prefix)
-    return { clock, window, travel: freeTravel };
+    return { success: true, value: { clock, window, travel: freeTravel } };
   const fall: number = Math.min(
     contact,
     1 /
@@ -104,7 +107,7 @@ export function prepareSitBalance(props: ISeatDescent): ISeatTrajectory {
       ),
   );
   const held: number = contact - fall;
-  if (held <= 0) return { clock, window, travel: freeTravel };
+  if (held <= 0) return { success: true, value: { clock, window, travel: freeTravel } };
   const trajectory: (t: number) => number[] = ((): ((
     t: number,
   ) => number[]) => {
@@ -167,5 +170,5 @@ export function prepareSitBalance(props: ISeatDescent): ISeatTrajectory {
     if (t <= held) return free + weight * (Math.min(free, kept(t)) - free);
     return free + weight * (from - free) * (1 - share((t - held) / fall));
   }
-  return { clock, window, travel };
+  return { success: true, value: { clock, window, travel } };
 }

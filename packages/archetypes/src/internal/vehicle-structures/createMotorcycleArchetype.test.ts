@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMoviePhysicalShape } from "@automovie/i
 
 import { archetypeModelSweep } from "../test/archetypes/archetypeModelSweep";
 import { createMotorcycleArchetype } from "./createMotorcycleArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function box(
   shapes: readonly IAutoMoviePhysicalShape[],
@@ -18,7 +19,7 @@ function box(
 
 describe("createMotorcycleArchetype", (): void => {
   test("seats a scooter rider with both feet forward on the floorboard's two sides", (): void => {
-    const scooter = createMotorcycleArchetype({ kind: "scooter", model: "pcx125" }, 31);
+    const scooter = requireArchetypeFixture(createMotorcycleArchetype({ kind: "scooter", model: "pcx125" }, 31));
     const seat: IAutoMovieAffordance = scooter.affordance("seat");
     assert.equal(seat.astride, false);
     assert.deepEqual(seat.footrests, { left: "leftFloorboard", right: "rightFloorboard" });
@@ -37,7 +38,7 @@ describe("createMotorcycleArchetype", (): void => {
   });
 
   test("seats a motorcycle rider astride with a foot on each peg", (): void => {
-    const motorcycle = createMotorcycleArchetype({ kind: "motorcycle" }, 31);
+    const motorcycle = requireArchetypeFixture(createMotorcycleArchetype({ kind: "motorcycle" }, 31));
     const seat: IAutoMovieAffordance = motorcycle.affordance("seat");
     assert.equal(seat.astride, true);
     assert.deepEqual(seat.footrests, { left: "leftFootrest", right: "rightFootrest" });
@@ -64,7 +65,7 @@ describe("createMotorcycleArchetype models", (): void => {
     // A tyre's outer diameter: the rim plus twice the width times the aspect ratio.
     const tyre = (width: number, aspect: number, rim: number): number => rim * IN + (2 * width * aspect) / 100000;
     const figures = (kind: "motorcycle" | "scooter") => (seed: number): number[] => {
-      const dimensions = createMotorcycleArchetype({ kind }, seed).dimensions;
+      const dimensions = requireArchetypeFixture(createMotorcycleArchetype({ kind }, seed)).dimensions;
       return (["seatHeight", "wheelbase", "width", "frontWheelDiameter", "wheelDiameter", "mass"] as const).map((name): number => dimensions[name]!);
     };
     assert.deepEqual(

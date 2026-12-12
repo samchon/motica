@@ -17,13 +17,13 @@ export namespace AutoMovieArchetypeLantern {
    *   body and bail heights, or mass. The ID defaults to `light`.
    * @param seed Numeric seed for omitted values. Omit it for a 0.3048 metre
    *   body and 0.4064 metre raised-bail height.
-   * @returns The standing lantern with bail contacts and a fixed burner socket.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeLantern.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLantern.Affordance,
     AutoMovieArchetypeLantern.Dimension
   > {

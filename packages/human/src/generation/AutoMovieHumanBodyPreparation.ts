@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLane,
   IAutoMovieHumanBodyLaw,
   IAutoMovieHumanBodyPreparation,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieHumanSourceRealization,
   IAutoMovieHumanTrunkBuild,
   IAutoMovieHumanTrunkInputs,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyPreparationBodyInput } from "../internal/body-anatomy/body-preparation/humanBodyPreparationBodyInput";
@@ -36,21 +38,21 @@ export namespace AutoMovieHumanBodyPreparation {
   /** Explicit production preparation adds actual head/eye and whole bind records, before tree assembly. */
   export function of(
     input: IAutoMovieHumanBodySources.IInput,
-  ): IAutoMovieHumanBodyPreparation.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanBodyPreparation.IOutput, IAutoMovieGeometryError, null> {
     return humanBodyPreparationOf(input);
   }
 
   /** Explicitly add actual head/eye and full skeleton metadata to the same originals; no raw request is made. */
   export function complete(
     original: IAutoMovieHumanBodySources.IOriginal,
-  ): IAutoMovieHumanBodyPreparation.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanBodyPreparation.IOutput, IAutoMovieGeometryError, null> {
     return humanBodyPreparationComplete(original);
   }
 
   /** Prepare the same lazy original factories, without evaluating unrelated siblings. */
   export function bodyInput(
     context: IAutoMovieHumanBodySources.IOriginal,
-  ): IAutoMovieHumanBodyLane.IInput {
+  ): IAutoMovieResult<IAutoMovieHumanBodyLane.IInput, IAutoMovieGeometryError, null> {
     return humanBodyPreparationBodyInput(context);
   }
 
@@ -58,7 +60,7 @@ export namespace AutoMovieHumanBodyPreparation {
   export function trunkSource(
     context: IAutoMovieHumanBodySources.IOriginal,
     input?: IAutoMovieHumanBodyLane.IInput,
-  ): IAutoMovieHumanTrunkBuild.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanTrunkBuild.IOutput, IAutoMovieGeometryError, null> {
     return humanBodyPreparationTrunkSource(context, input);
   }
 
@@ -66,7 +68,7 @@ export namespace AutoMovieHumanBodyPreparation {
   export function original(
     context: IAutoMovieHumanBodySources.IOriginal,
     name: string,
-  ): IAutoMovieHumanSourceDefinition | null {
+  ): IAutoMovieResult<IAutoMovieHumanSourceDefinition | null, IAutoMovieGeometryError, null> {
     return humanBodyPreparationOriginal(context, name);
   }
 
@@ -74,7 +76,7 @@ export namespace AutoMovieHumanBodyPreparation {
   export function loft(
     context: IAutoMovieHumanBodySources.IOriginal,
     name: string,
-  ): IAutoMovieHumanSourceRealization | null {
+  ): IAutoMovieResult<IAutoMovieHumanSourceRealization | null, IAutoMovieGeometryError, null> {
     return humanBodyPreparationLoft(context, name);
   }
 

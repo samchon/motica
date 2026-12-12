@@ -17,6 +17,9 @@ export namespace IAutoMovieContourSlit64 {
     /**
      * Dimensionless segment fraction clamped to [0,1]; zero for coincident
      * endpoints under finite arithmetic.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     t: number;
 

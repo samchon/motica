@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { AutoMovieVector3Tuple, IAutoMovieSolidSurface } from "@automovie/interface";
 
 
-import type { ICarrySolidBlendRailRibbon } from "./ICarrySolidBlendRailRibbon";
+import type { BlendRailRibbonReader } from "./BlendRailRibbonReader";
 import { carrySolidBlendRailSplice } from "./carrySolidBlendRailSplice";
 
 describe("carrySolidBlendRailSplice", () => {
@@ -11,29 +12,35 @@ describe("carrySolidBlendRailSplice", () => {
   const strip: IAutoMovieSolidSurface = {
     name: "strip",
     orientation: 1,
-    jet: (u: number, c: number): IAutoMovieSolidSurface.IJet => ({
-      p: v(u, c, 0),
-      u: v(1, 0, 0),
-      v: v(0, 1, 0),
-      uu: v(0, 0, 1),
-      uv: v(0, 0, 2),
-      vv: v(0, 0, 3),
+    jet: (u: number, c: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: v(u, c, 0),
+        u: v(1, 0, 0),
+        v: v(0, 1, 0),
+        uu: v(0, 0, 1),
+        uv: v(0, 0, 2),
+        vv: v(0, 0, 3),
+      },
     }),
   };
-  const continuation: ICarrySolidBlendRailRibbon = (s: number, c: number) => ({
-    p: v(s, c, 5),
-    s: v(2, 0, 0),
-    v: v(0, 3, 0),
-    ss: v(0, 0, 4),
-    sv: v(0, 0, 6),
-    vv: v(0, 0, 8),
+  const continuation: BlendRailRibbonReader = (s: number, c: number) => ({
+    success: true,
+    value: {
+      p: v(s, c, 5),
+      s: v(2, 0, 0),
+      v: v(0, 3, 0),
+      ss: v(0, 0, 4),
+      sv: v(0, 0, 6),
+      vv: v(0, 0, 8),
+    },
   });
   const near = (actual: readonly number[], expected: readonly number[]): void =>
     actual.forEach((x, i) => assert.ok(Math.abs(x - expected[i]!) < 1e-12, `${i}: ${x} vs ${expected[i]}`));
 
   test("reads the continuation, its cross derivatives scaled by the slope, at the rail", () => {
     // slope = sign / length = -1 / 4.
-    const jet = carrySolidBlendRailSplice(strip, continuation, 2, 1, 0, -1, 4);
+    const jet = requireGeometryValue(carrySolidBlendRailSplice(strip, continuation, 2, 1, 0, -1, 4));
     near(jet.p, [0, 1, 5]);
     near(jet.u, [-0.5, 0, 0]);
     near(jet.v, [0, 3, 0]);
@@ -48,6 +55,6 @@ describe("carrySolidBlendRailSplice", () => {
 
   test("blends the points by the quintic weight between", () => {
     // t = 1/2: the continuation keeps weight 1/2.
-    near(carrySolidBlendRailSplice(strip, continuation, 2, 1, 0.075, 1, 4).p, [(2 + 0.075) / 2, 1, 2.5]);
+    near(requireGeometryValue(carrySolidBlendRailSplice(strip, continuation, 2, 1, 0.075, 1, 4)).p, [(2 + 0.075) / 2, 1, 2.5]);
   });
 });

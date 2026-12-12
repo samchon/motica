@@ -12,13 +12,17 @@ import { CAR_BRIGHT_METAL } from "./CAR_BRIGHT_METAL";
 import { CAR_RECIPE_STEER_STEP } from "./CAR_RECIPE_STEER_STEP";
 import { CAR_TYRE_RUBBER } from "./CAR_TYRE_RUBBER";
 import { CAR_WHEEL_SPINS } from "./CAR_WHEEL_SPINS";
+import { CAR_WHEEL_SUSPENSIONS } from "./CAR_WHEEL_SUSPENSIONS";
 import type { ICarBodyLayout } from "./ICarBodyLayout";
 import { ackermannCarRecipe } from "./ackermannCarRecipe";
 
 /**
  * The road wheels: each on a `knob` that spins it about its axle, the front
  * pair's knobs riding their steering, which follows the steering wheel by its
- * Ackermann angle (`AutoMovieArchetypeCar.ackermann`).
+ * Ackermann angle (`AutoMovieArchetypeCar.ackermann`). Every knob-and-steering
+ * chain rides its wheel's vertical suspension `slider` on the chassis, bounded
+ * by the drawn `bumpTravel` and `droopTravel`, so a wheel bumps or droops
+ * without moving the chassis.
  *
  * @param builder The car under construction.
  * @param l The layout.
@@ -34,6 +38,8 @@ export function wheelsCarBody(
   const radius: number = l.d.wheelDiameter! / 2;
   const ratio: number = l.d.steeringRatio!;
   const lock: number = l.d.lockTurns! * 180;
+  const bump: number = l.d.bumpTravel!;
+  const droop: number = l.d.droopTravel!;
   const track: number = 2 * (l.half - 0.08);
   for (const [name, x, z] of [
     ["front-left", 1, wheelbase / 2],
@@ -59,6 +65,20 @@ export function wheelsCarBody(
       AutoMovieEngineVector3.create(x * (l.half + 0.025), radius, z),
       { color: CAR_BRIGHT_METAL },
     );
+    const suspension: AutoMovieArchetypeCar.Affordance =
+      CAR_WHEEL_SUSPENSIONS[name];
+    builder.affordance({
+      id: suspension,
+      kind: "slider",
+      frame: AutoMovieArchetypeFrame.facing(
+        centre,
+        AutoMovieEngineVector3.create(0, 0, 1),
+        UP,
+      ),
+      extent: null,
+      travel: bump,
+      reverse: droop,
+    });
     const steer: "frontLeftWheel" | "frontRightWheel" | null =
       name === "front-left"
         ? "frontLeftWheel"
@@ -82,6 +102,7 @@ export function wheelsCarBody(
         ),
         extent: null,
         travel: ackermannCarRecipe(lock / ratio, wheelbase, track / 2),
+        rides: suspension,
         follows: {
           type: "table",
           id: "wheel",
@@ -111,7 +132,7 @@ export function wheelsCarBody(
       extent: null,
       travel: 360,
       parts: [`wheel-${name}`, `hub-${name}`],
-      ...(steer === null ? {} : { rides: steer }),
+      rides: steer ?? suspension,
     });
   }
 }

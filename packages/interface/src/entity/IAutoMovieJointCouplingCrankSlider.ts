@@ -9,7 +9,11 @@ export interface IAutoMovieJointCouplingCrankSlider {
   /** The link whose joint turns the crank. */
   leader: string;
 
-  /** The crank's throw, metres, positive. */
+  /**
+   * The crank's throw, metres, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   crank: number;
 
   /** The rod's length, metres, above the crank and the offset together. */

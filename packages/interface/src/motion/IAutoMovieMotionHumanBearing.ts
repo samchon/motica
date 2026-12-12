@@ -1,6 +1,7 @@
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanoidRegion } from "../skeleton/AutoMovieHumanoidRegion";
 import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
+import type { IAutoMovieMotionGoal } from "./IAutoMovieMotionGoal";
 import type { IAutoMovieMotionHumanBearingBearerGrip } from "./IAutoMovieMotionHumanBearingBearerGrip";
 import type { IAutoMovieMotionHumanBearingBorneGrip } from "./IAutoMovieMotionHumanBearingBorneGrip";
 import type { IAutoMovieMotionHumanBearingDownLie } from "./IAutoMovieMotionHumanBearingDownLie";
@@ -8,9 +9,11 @@ import type { IAutoMovieMotionHumanBearingDownStand } from "./IAutoMovieMotionHu
 import type { IAutoMovieMotionHumanBearingLeanLoad } from "./IAutoMovieMotionHumanBearingLeanLoad";
 import type { IAutoMovieMotionHumanBearingOwnGrip } from "./IAutoMovieMotionHumanBearingOwnGrip";
 import type { IAutoMovieMotionHumanBearingSegmentLoad } from "./IAutoMovieMotionHumanBearingSegmentLoad";
+import type { IAutoMovieMotionHumanDefault } from "./IAutoMovieMotionHumanDefault";
 import type { IAutoMovieMotionHumanEffector } from "./IAutoMovieMotionHumanEffector";
 import type { IAutoMovieMotionHumanHand } from "./IAutoMovieMotionHumanHand";
 import type { IAutoMovieMotionHumanPhases } from "./IAutoMovieMotionHumanPhases";
+import type { IAutoMovieMotionHumanReach } from "./IAutoMovieMotionHumanReach";
 
 /**
  * The props of a bearing: a body part bearing on a surface, and a body borne on
@@ -41,6 +44,50 @@ export namespace IAutoMovieMotionHumanBearing {
 
     /** The supports it replaces, released only once it bears; none when absent. */
     replaces?: readonly IAutoMovieMotionHumanEffector[];
+
+    /**
+     * A bearing hand's shape: `flat` when absent. A sprinter's set hand bears
+     * as a `bridge`, on its fingertips with the thumb beside the forefinger.
+     * Only a hand effector takes it.
+     */
+    shape?: IAutoMovieMotionHumanHand.Shape;
+
+    /**
+     * How a bearing hand's frame meets the target's (`IAutoMovieMotionGoal`'s
+     * `align`): `contact` when absent, the hand pressed into the target's +Y
+     * and free to turn about its own normal on the surface; `frame`, the
+     * hand's frame on the target's, its attitude held as the target states it
+     * (a set hand at the frame its body fit gives it). Only a hand effector
+     * takes it.
+     */
+    align?: "contact" | "frame";
+
+    /** Meet a hand's contact point exactly, with no endpoint scatter. */
+    exact?: true;
+
+    /**
+     * How much of the arm's reach the bearing may use before the arm recruits
+     * the body (`IAutoMovieMotionGoal`'s `margin`); the `reach.margin` default
+     * when absent. A sprinter's set hand takes the whole arm, `{ type:
+     * "share", share: 1 }`. Only an effector an arm carries (a hand, or a held
+     * prop's point) takes it.
+     */
+    margin?: IAutoMovieMotionGoal.IMargin;
+
+    /**
+     * The bearing arm's elbow (`IAutoMovieMotionHumanReach.IArm`'s `elbow`);
+     * the side the entry pose bends to when absent. Only an effector an arm
+     * carries takes it.
+     */
+    elbow?: IAutoMovieMotionHumanReach.IElbow;
+
+    /**
+     * How the body helps when the surface lies beyond the arm, tried in order
+     * (`IAutoMovieMotionHumanReach.IArm`'s `recourse`); the defaults key
+     * `reach.recourse` when absent; an empty list refuses instead. Only an
+     * effector an arm carries takes it.
+     */
+    recourse?: readonly IAutoMovieMotionHumanDefault.Recourse[];
 
     /**
      * The weight the part bears, written as the contact window's `load`, a share of
@@ -78,7 +125,11 @@ export namespace IAutoMovieMotionHumanBearing {
      */
     by: IAutoMovieMotionFrameTarget;
 
-    /** The deepest the chest yields, metres; positive. */
+    /**
+     * The deepest the chest yields, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
 
     /** The instant the chest starts to yield. */

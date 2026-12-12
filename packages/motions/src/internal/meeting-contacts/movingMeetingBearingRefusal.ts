@@ -1,11 +1,13 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-export function movingMeetingBearingRefusal(axis: string, value: unknown, reason: string): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+
+export function movingMeetingBearingRefusal(axis: string, value: unknown, reason: string, film: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return refuseHumanMotion({
     kind: "base",
     axis,
     value,
     reason,
     fix: "give both complete unplanted bases fixed joints and the same prepared world translation over the placed hold",
-  });
+  }, film);
 }

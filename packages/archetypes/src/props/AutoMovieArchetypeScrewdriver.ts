@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeScrewdriver {
    *   grip diameter and mass in their bands. The ID defaults to `tool`.
    * @param seed Numeric seed for omitted values. Omit it for 0.20955 metres
    *   overall, a 0.1016 metre shank and a 0.035 metre grip.
-   * @returns The handle grip and axial shank contact.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeScrewdriver {
       "id" | "length" | "gripDiameter" | "mass" | "blade"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeScrewdriver.Affordance,
     AutoMovieArchetypeScrewdriver.Dimension
   > {

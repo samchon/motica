@@ -4,16 +4,17 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieCrowdAgent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanCrowd,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanFormationTrajectory,
   IAutoMovieMotionHumanObstacle,
+  IAutoMovieResult,
   IAutoMovieSteerCrowd,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_ATTRIBUTE_EFFECT_READERS } from "../../ensemble/HUMAN_ATTRIBUTE_EFFECT_READERS";
 import { sampleCrowdTrajectories } from "../sampleCrowdTrajectories";
 import type { ICrowdPlacement } from "./ICrowdPlacement";
@@ -21,6 +22,7 @@ import { STEP as HUMAN_CROWD_STEP } from "./STEP";
 import { groupMembers } from "./groupMembers";
 import { prepareCrowdPlacement } from "./prepareCrowdPlacement";
 import { prepareDesired as humanCrowdPrepareDesired } from "./prepareDesired";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /*
  * A crowd that keeps no formation, steered: each member (or each walking group,
@@ -52,11 +54,12 @@ export function steer(
   ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
   request: IAutoMovieMotionHumanCrowd.IRequest,
   sampleStride: number = 1,
-): IAutoMovieMotionHumanCrowd.IResult {
+): IAutoMovieResult<IAutoMovieMotionHumanCrowd.IResult, IAutoMovieMotionError, IAutoMovieMotionHumanCrowd.IResult | null> {
   const members: readonly IAutoMovieMotionHumanEnsemble.IMember[] =
     ensemble.members;
-  const groups: ReadonlyMap<number, readonly IAutoMovieMotionHumanEnsemble.IMember[]> =
-    groupMembers(members, request.groups ?? []);
+  const assigned = groupMembers(members, request.groups ?? [], request.start);
+  if (!assigned.success) return { ...assigned, value: null };
+  const groups = assigned.value;
 
   const desire: ReturnType<typeof humanCrowdPrepareDesired> = humanCrowdPrepareDesired(
     ensemble,
@@ -69,10 +72,15 @@ export function steer(
     (m: IAutoMovieMotionHumanEnsemble.IMember): boolean =>
       (groups.get(m.index)?.[0]?.index ?? m.index) === m.index,
   );
-  const placement: ICrowdPlacement[] = leaders.map(
-    (leader: IAutoMovieMotionHumanEnsemble.IMember): ICrowdPlacement =>
-      prepareCrowdPlacement(groups.get(leader.index) ?? [leader]),
-  );
+  const placement: ICrowdPlacement[] = [];
+  for (const leader of leaders) {
+    const placed: ReturnType<typeof prepareCrowdPlacement> = prepareCrowdPlacement(
+      groups.get(leader.index) ?? [leader],
+      request.start,
+    );
+    if (!placed.success) return placed;
+    placement.push(placed.value);
+  }
   const agents: IAutoMovieCrowdAgent[] = leaders.map(
     (m: IAutoMovieMotionHumanEnsemble.IMember, i: number): IAutoMovieCrowdAgent => {
       const { at, radius }: ICrowdPlacement = placement[i]!;
@@ -110,36 +118,43 @@ export function steer(
     end: request.end,
     ...(request.panic === undefined ? {} : { panic: request.panic }),
   });
-  const contact: IAutoMovieCrowdAgent.IContact | undefined = pass.contacts[0];
-  if (contact !== undefined) {
-    const other: string =
-      contact.other.kind === "agent"
+  const errors = pass.contacts.map((contact) => {
+      const performer: string = leaders[contact.agent]!.subject;
+      const other: string = contact.other.kind === "agent"
         ? leaders[contact.other.index]!.subject
         : request.obstacles![contact.other.index]!.subject;
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "participant",
-      performer: leaders[contact.agent]!.subject,
-      axis: "crowd",
-      value: other,
-      reason: `${leaders[contact.agent]!.subject} and ${
-        other
-      } overlap by ${(contact.depth * 1000).toFixed(0)} mm from ${contact.time.toFixed(3)} s at consecutive steering knots`,
-      fix: "thin the crowd, widen the way, or start the members apart",
-    });
-  }
+      return toHumanMotionError({
+          kind: "participant",
+          performer,
+          axis: "crowd",
+          value: other,
+          reason: `${performer} and ${other} overlap by ${(contact.depth * 1000).toFixed(0)} mm from ${contact.time.toFixed(3)} s at consecutive steering knots`,
+          fix: "thin the crowd, widen the way, or start the members apart",
+        }, contact.time, pass.trajectories[contact.agent]!.at(contact.time).position);
+  });
+  const prefixEnd = pass.overlapPrefixEnd;
+  if (errors.length !== 0 && (prefixEnd === null || prefixEnd === undefined || prefixEnd <= request.start))
+    return { success: false, value: null, errors };
+  const end = prefixEnd ?? request.end;
 
   const samples: IAutoMovieMotionHumanFormation.ISample[][] = sampleCrowdTrajectories(
     pass.trajectories,
-    request,
+    { start: request.start, end },
     HUMAN_CROWD_STEP,
     sampleStride,
   );
+  if (errors.length > 0)
+    for (const [i, path] of samples.entries()) {
+      if (path.at(-1)?.time === end) continue;
+      const { x, z } = pass.trajectories[i]!.at(end).position;
+      path.push({ time: end, x, y: 0, z });
+    }
   // The agent of each member, by its index: its own, or its group leader's.
   const byLeader: (number | undefined)[] = new Array<number | undefined>(
     members.length,
   ).fill(undefined);
   for (const [a, m] of leaders.entries()) byLeader[m.index] = a;
-  return {
+  const value: IAutoMovieMotionHumanCrowd.IResult = {
     trajectories: members.map(
       (member: IAutoMovieMotionHumanEnsemble.IMember): IAutoMovieMotionHumanCrowd.ITrajectory => {
         const agent: number = byLeader[groups.get(member.index)?.[0]?.index ?? member.index]!;
@@ -159,8 +174,10 @@ export function steer(
               )
             : samples[agent]!,
         };
-        return { frame, arrival: pass.trajectories[agent]!.arrival };
+        const arrival = pass.trajectories[agent]!.arrival;
+        return { frame, arrival: arrival === null || arrival > end ? null : arrival };
       },
     ),
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

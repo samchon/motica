@@ -4,15 +4,16 @@ import {
 } from "@automovie/engine";
 import type { IAutoMovieRandom } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { AutoMovieArchetypeSea } from "../../core/AutoMovieArchetypeSea";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 
 /** A sea from its significant height, heading and seed. */
-export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMovieArchetypeSea.ISea {
+export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSea.ISea> {
   const height: number = options.height;
   if (height < 0)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "sea",
       axis: "height",
@@ -33,14 +34,15 @@ export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMov
     const peak: number =
       (0.877 * AutoMovieEngineGravity.STANDARD * Math.sqrt(0.0246)) /
       (2 * Math.PI * 1.075 * Math.sqrt(height));
-    const width: number = (AutoMovieArchetypeSea.BAND[1] - AutoMovieArchetypeSea.BAND[0]) / AutoMovieArchetypeSea.COMPONENTS;
+    const { minimum, maximum } = AutoMovieArchetypeSea.BAND;
+    const width: number = (maximum - minimum) / AutoMovieArchetypeSea.COMPONENTS;
     const scale: number =
       (1.075 * 1.075) / (0.0246 * AutoMovieEngineGravity.STANDARD);
 
     // E(f) df becomes u19.5^4/g^2 times a dimensionless function of r=f/peak.
     // Taking its square root first leaves H as one final linear factor.
     for (let k: number = 0; k < AutoMovieArchetypeSea.COMPONENTS; k++) {
-      const relative: number = AutoMovieArchetypeSea.BAND[0] + (k + 0.5) * width;
+      const relative: number = minimum + (k + 0.5) * width;
       const frequency: number = peak * relative;
       const amplitude: number =
         height *
@@ -76,7 +78,7 @@ export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMov
         c.frequency <= 0 || c.wavenumber <= 0 || c.amplitude <= 0,
     )
   )
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "sea",
       axis: "height",
@@ -99,7 +101,7 @@ export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMov
   function along(x: number, z: number): number {
     return x * headingX + z * headingZ;
   }
-  return {
+  const value: AutoMovieArchetypeSea.ISea = {
     heading,
     components,
     crest,
@@ -134,6 +136,7 @@ export function ofSeaArchetype(options: AutoMovieArchetypeSea.IOptions): AutoMov
       return { x: rise * headingX, z: rise * headingZ };
     },
   };
+  return { success: true, value };
 }
 
 /** The surface's slope at a point, as `slope` returns it. */

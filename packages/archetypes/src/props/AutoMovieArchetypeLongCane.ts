@@ -22,13 +22,12 @@ export namespace AutoMovieArchetypeLongCane {
    *   optional scene id.
    * @param seed The seed that draws every dimension left free inside its band;
    *   absent, the middle of each band.
-   * @returns The cane.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeLongCane.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLongCane.Affordance,
     AutoMovieArchetypeLongCane.Dimension
   > {

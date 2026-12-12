@@ -17,11 +17,13 @@ function clock(length: number): IAutoMovieMotionCycle.IPlannedDistance {
     endSpeed: 1,
   });
   assert.ok(planned.success);
-  return AutoMovieEngineMotionCycle.prepareFromDistance({
+  const cycle = AutoMovieEngineMotionCycle.prepareFromDistance({
     name: "walk",
-    profile: planned.plan.profile!,
+    profile: planned.value.profile!,
     strides: [{ speed: 1, length }],
   });
+  assert.ok(cycle.success);
+  return cycle.value;
 }
 
 /** A clock that turns once every 2 s. */

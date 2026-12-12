@@ -20,41 +20,42 @@ describe("prepareHumanWarpEffectorTurn", () => {
       body,
       {},
     );
-    const postureAt = (t: number): IAutoMovieMotionHumanPosture => ({
+    function postureAt(t: number): IAutoMovieMotionHumanPosture {
+      return {
       ...context.entry.posture,
       yaw: 20 + 60 * t,
       joints: {
         ...context.entry.posture.joints,
         chest: [0, 0, 30 * t],
       },
-    });
+      };
+    }
 
-    const worldTurn: (t: number) => IAutoMovieQuaternion =
-      prepareHumanWarpEffectorTurn(context, "world", "right", postureAt, 0.5);
-    assert.ok(qclose(worldTurn(0), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
-    assert.ok(qclose(worldTurn(1), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
+    const worldTurn: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieQuaternion =
+      prepareHumanWarpEffectorTurn(context, "world", "right", postureAt(0.5));
+    assert.ok(qclose(worldTurn(postureAt(0)), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
+    assert.ok(qclose(worldTurn(postureAt(1)), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
 
-    const rootTurn: (t: number) => IAutoMovieQuaternion =
-      prepareHumanWarpEffectorTurn(context, "root", "right", postureAt, 0.5);
-    assert.ok(qclose(rootTurn(0.5), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
+    const rootTurn: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieQuaternion =
+      prepareHumanWarpEffectorTurn(context, "root", "right", postureAt(0.5));
+    assert.ok(qclose(rootTurn(postureAt(0.5)), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
     assert.ok(
       qclose(
-        rootTurn(1.0),
+        rootTurn(postureAt(1.0)),
         AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(30),
         1e-9,
       ),
     );
 
-    const shoulderTurn: (t: number) => IAutoMovieQuaternion =
+    const shoulderTurn: (posture: IAutoMovieMotionHumanPosture) => IAutoMovieQuaternion =
       prepareHumanWarpEffectorTurn(
         context,
         "shoulder",
         "right",
-        postureAt,
-        0.5,
+        postureAt(0.5),
       );
-    assert.ok(qclose(shoulderTurn(0.5), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
-    const moved: IAutoMovieQuaternion = shoulderTurn(1.0);
+    assert.ok(qclose(shoulderTurn(postureAt(0.5)), { x: 0, y: 0, z: 0, w: 1 }, 1e-12));
+    const moved: IAutoMovieQuaternion = shoulderTurn(postureAt(1.0));
     assert.ok(Math.abs(moved.w - 1) > 0.02);
   });
 });

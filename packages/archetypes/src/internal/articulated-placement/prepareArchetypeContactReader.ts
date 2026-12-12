@@ -5,13 +5,14 @@ import type {
 
 import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArticulation";
 import { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 /** Prepare the contact shape reader for the given model geometry. */
 export function prepareArchetypeContactReader(
   spans: readonly AutoMovieArchetypeSpan.ISpan[],
   affordances: readonly IAutoMovieAffordance[],
   travels: ReadonlyMap<string, number>,
-  project: ReturnType<typeof AutoMovieArchetypeArticulation.prepare>,
+  project: AutoMovieArchetypeArticulation.Project,
 ): ((id: string, state: Readonly<Partial<Record<string, number>>>) => IAutoMovieAffordance | undefined) | undefined {
   const spanGuard =
     spans.length === 0
@@ -30,7 +31,7 @@ export function prepareArchetypeContactReader(
         inputs.set(contact.id, travel);
     }
     const admitted: AutoMovieArchetypeArticulation.IProjection =
-      project(inputs);
+      readArchetypeOperation(project(inputs));
     for (const span of spans)
       for (const end of [span.from, span.to]) {
         if (end.type === "part") return undefined;
@@ -42,23 +43,19 @@ export function prepareArchetypeContactReader(
           );
       }
   }
-  const contacts: ReadonlyMap<string, IAutoMovieAffordance> = new Map(
-    affordances.map(
-      (contact: IAutoMovieAffordance): [string, IAutoMovieAffordance] => [
-        contact.id,
-        contact,
-      ],
-    ),
-  );
+  const contacts: Map<string, IAutoMovieAffordance> = new Map();
+  for (const contact of affordances) contacts.set(contact.id, contact);
   return (
     id: string,
     state: Readonly<Partial<Record<string, number>>>,
   ): IAutoMovieAffordance | undefined => {
     const contact: IAutoMovieAffordance | undefined = contacts.get(id);
     if (contact === undefined || spanGuard?.held.has(id)) return undefined;
-    const pose: AutoMovieArchetypeArticulation.IProjection = project(
+    const projected = project(
       AutoMovieArchetypeArticulation.travels(state),
     );
+    if (!projected.success) return undefined;
+    const pose: AutoMovieArchetypeArticulation.IProjection = projected.value;
     if (spanGuard !== undefined)
       for (const [anchor, admitted] of spanGuard.anchors)
         if (!sameCarrierFrame(admitted, pose.frame(anchor)!)) return undefined;

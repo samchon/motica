@@ -24,10 +24,12 @@ export namespace AutoMovieArchetypeGolfClub {
    * The affordance ids:
    *
    * - `grip`: the grip, taken from `-Z`, its length along the shaft.
+   * - `primaryGrip`, `supportGrip`: the adjacent single-hand halves, nearest
+   *   the clubhead and butt respectively.
    * - `face`: the striking face toward `+Z`, its `+X` toward the toe.
    * - `head`: the head's centre, its `+Y` down the shaft's line out of the club.
    */
-  export type Affordance = "grip" | "face" | "head";
+  export type Affordance = "grip" | "primaryGrip" | "supportGrip" | "face" | "head";
 
   /**
    * The free dimensions, metres unless stated:
@@ -69,13 +71,12 @@ export namespace AutoMovieArchetypeGolfClub {
    *
    * @param params The kind and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The club.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeGolfClub.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeGolfClub.Affordance,
     AutoMovieArchetypeGolfClub.Dimension
   > {

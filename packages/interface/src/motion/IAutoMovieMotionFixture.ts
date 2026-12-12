@@ -1,9 +1,11 @@
 import type { IAutoMovieEntity } from "../entity/IAutoMovieEntity";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionEntityPlan } from "./IAutoMovieMotionEntityPlan";
 import type { IAutoMovieMotionProfile } from "./IAutoMovieMotionProfile";
-import type { IAutoMovieMotionTrajectoryFailure } from "./IAutoMovieMotionTrajectoryFailure";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
 
 /**
  * Data contracts of the fixture laws (`AutoMovieMotionFixture`): a running
@@ -44,13 +46,25 @@ export namespace IAutoMovieMotionFixture {
      */
     band: Link;
 
-    /** The inclination of the working run, degrees from level; nonnegative. */
+    /**
+     * The inclination of the working run, degrees from level; nonnegative.
+     *
+     * @minimum 0
+     */
     incline: number;
 
-    /** The step or pallet pitch along the band, metres; positive. */
+    /**
+     * The step or pallet pitch along the band, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     pitch: number;
 
-    /** The rated band speed, metres per second; positive. */
+    /**
+     * The rated band speed, metres per second; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
     /** Whether the band runs the path's way (`1`) or against it (`-1`). */
@@ -84,14 +98,17 @@ export namespace IAutoMovieMotionFixture {
     height: number;
   }
 
-  /** A running conveyor. */
+  /** The installed conveyor and any prepared band. */
   export interface IConveyor<Link extends string = string> {
-    /** Marks the planned result, as against a refusal. */
-    success: true;
-
-    /** The fixture's plan: the band link's travel and the `tread` cycle. */
+    /** The band plan with its tread cycle, or the held installed fixture. */
     plan: IAutoMovieMotionEntityPlan<Link>;
 
+    /** Tread and rail access when the conveyor could run. */
+    band: IConveyorBand | null;
+  }
+
+  /** Time readers for an admitted conveyor band. */
+  export interface IConveyorBand {
     /**
      * The level tread that holds a station at the epoch, at a film second.
      *
@@ -106,12 +123,12 @@ export namespace IAutoMovieMotionFixture {
      *
      * @param rail The rail's name.
      * @returns The station selector in metres along the path at the epoch,
-     *   returning the level frame in world metres by film second.
-     * @throws {Error} For a rail the conveyor lacks.
+     *   returning the level frame in world metres by film second, or the
+     *   missing rail and available names.
      */
     rail(
       rail: string,
-    ): (station: number) => (t: number) => IAutoMovieRigidTransform;
+    ): IAutoMovieResult<IConveyorBand["tread"], IAutoMovieMotionError, null>;
   }
 
   /**
@@ -132,7 +149,11 @@ export namespace IAutoMovieMotionFixture {
      */
     hanger: Link;
 
-    /** Pivot to the seated centre of mass, metres; positive. */
+    /**
+     * Pivot to the seated centre of mass, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
     /** The swing angle at the first turning point, degrees, in `(−60, 60)`. */
@@ -141,13 +162,22 @@ export namespace IAutoMovieMotionFixture {
     /** The film second of the first turning point. */
     epoch: number;
 
-    /** Half swings after it; a nonnegative integer. */
+    /**
+     * Half swings after it; a nonnegative integer.
+     *
+     * @minimum 0
+     */
     halves: number;
 
     /** The first half swings pumped; at most `halves`. */
     pumps: number;
 
-    /** The amplitude each pumped half swing adds, degrees, in `[0, 15)`. */
+    /**
+     * The amplitude each pumped half swing adds, degrees, in `[0, 15)`.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 15
+     */
     increment: number;
   }
 
@@ -173,6 +203,9 @@ export namespace IAutoMovieMotionFixture {
      * The beam's angle with an end on the ground, degrees, in `(0, 90)`: the
      * angle whose sine is the pivot height over half the beam. The beam's joint
      * must admit both this angle and its negative.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 90
      */
     limit: number;
 
@@ -182,7 +215,11 @@ export namespace IAutoMovieMotionFixture {
      */
     settle: number;
 
-    /** Seconds one rock from end to end takes; positive. */
+    /**
+     * Seconds one rock from end to end takes; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rock: number;
 
     /**
@@ -250,7 +287,11 @@ export namespace IAutoMovieMotionFixture {
     /** The doors; none when absent. */
     doors?: IDoor<Link>[];
 
-    /** Seconds the doors take to open or to shut; positive. */
+    /**
+     * Seconds the doors take to open or to shut; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     doorDuration: number;
 
     /** The trips, in film-second order. */
@@ -259,13 +300,25 @@ export namespace IAutoMovieMotionFixture {
 
   /** An elevator car's rated limits. */
   export interface IRated {
-    /** Metres per second; positive. */
+    /**
+     * Metres per second; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
-    /** Metres per second squared; positive. */
+    /**
+     * Metres per second squared; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     acceleration: number;
 
-    /** Metres per second cubed; positive. */
+    /**
+     * Metres per second cubed; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     jerk: number;
   }
 
@@ -293,15 +346,12 @@ export namespace IAutoMovieMotionFixture {
     start: number;
   }
 
-  /** A fixture's plan. */
-  export interface ISuccess<Link extends string = string> {
-    /** Marks the planned result, as against a refusal. */
-    success: true;
+  /** Available fixture playback, including the held entry or an admitted prefix on failure. */
+  export type IResult<Link extends string = string> = IAutoMovieResult<IAutoMovieMotionEntityPlan<Link>, IAutoMovieMotionError>;
 
-    /** The plan. */
-    plan: IAutoMovieMotionEntityPlan<Link>;
-  }
-
-  /** Why a fixture cannot run as authored; the trajectory's failure's fields. */
-  export type IFailure = IAutoMovieMotionTrajectoryFailure;
+  /** A running band, or the known fixture pose with the originating findings. */
+  export type IConveyorResult<Link extends string = string> = IAutoMovieResult<
+    IConveyor<Link>,
+    IAutoMovieMotionError | IAutoMovieConstraintError
+  >;
 }

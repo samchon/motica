@@ -1,10 +1,11 @@
 import type { IAutoMovieHumanSkeleton } from "@automovie/interface";
+import type { Mesh } from "three";
 
-import type { AutoMovieRenderCollisionSource } from "../../scene/AutoMovieRenderCollisionSource";
 import type { AutoMovieRenderHumanCartoon } from "../../scene/AutoMovieRenderHumanCartoon";
 import type { AutoMovieRenderHumanPolygon } from "../../scene/AutoMovieRenderHumanPolygon";
-import { readCollisionJointedBody } from "../collision-inspection/readCollisionJointedBody";
+import { JOINTED } from "../collision-inspection/JOINTED";
 import type { ICartoonFaceInputSnapshot } from "./ICartoonFaceInputSnapshot";
+import type { IBuildHumanCartoonFaceResult } from "./IBuildHumanCartoonFaceResult";
 import { buildHumanCartoonFace } from "./buildHumanCartoonFace";
 import { buildHumanPolygon } from "./buildHumanPolygon";
 import { cloneCartoonFaceInput } from "./cloneCartoonFaceInput";
@@ -16,19 +17,15 @@ import { sameCartoonFaceInput } from "./sameCartoonFaceInput";
  * ({@link AutoMovieRenderHumanPolygon.build}) built once from the evaluator's neutral output,
  * and a face ({@link AutoMovieRenderHumanCartoon.buildFace}) on its actual head front.
  *
- * `place` applies an evaluated pose to the existing groups and rebuilds the
- * face only when the head pose or expression changes by value, disposing the
- * previous face, so a held expression costs no geometry. The evaluator is a
+ * `place` applies an evaluated pose to the existing groups. A gaze change
+ * updates the pupils in place. A jaw or expression change rebuilds the face
+ * and releases the previous geometry. The evaluator is a
  * structural function (a Human skeleton evaluator fits); the Viewer imports no
  * figure generator.
  *
  * A supplied profile declares the same body joins as {@link build}. Each
- * face declares its fitted eye and nose joins to the head and each pupil's
- * join to its own eye for the placed-scene collision check.
- *
- * The figure stays deliberately simple: a fix corrects a wrong value within the
- * same primitives, never adds geometry, detail or realism, because its job is a
- * cheap, deterministic silhouette for motion checks and diffusion hints.
+ * face excludes its fitted marks from the head and one another and preserves
+ * the figure's other authored joins for the placed-scene collision check.
  *
  * @returns The figure's root object, its drawing, the pose port and disposal.
  */
@@ -41,10 +38,10 @@ export function createRenderPolygonFigure(input: AutoMovieRenderHumanPolygon.ICr
       ...(profile === undefined ? {} : { profile }),
     },
   );
-  let body: AutoMovieRenderCollisionSource.IJointedBody | undefined =
-    readCollisionJointedBody(drawing.object);
-  let face: AutoMovieRenderHumanCartoon.IFace | null = null;
+  const headMesh: Mesh = drawing.parts.get("head")!;
+  let face: IBuildHumanCartoonFaceResult | null = null;
   let snapshot: ICartoonFaceInputSnapshot | null = null;
+  let registered: unknown;
   let disposed: boolean = false;
   const figure: AutoMovieRenderHumanPolygon.IFigure = {
     object: drawing.object,
@@ -57,16 +54,35 @@ export function createRenderPolygonFigure(input: AutoMovieRenderHumanPolygon.ICr
     ): void => {
       if (disposed) throw new Error("The polygon figure is disposed");
       drawing.setPose(output);
-      if (snapshot !== null && sameCartoonFaceInput(snapshot, head, expression))
+      if (face !== null && snapshot !== null && sameCartoonFaceInput(snapshot, head, expression)) {
+        if (registered !== drawing.object.userData[JOINTED]) {
+          declareHumanPolygonFace(drawing.object, headMesh, face.object, face.object);
+          registered = drawing.object.userData[JOINTED];
+        }
+        if (head?.eyes?.left?.horizontal === snapshot.leftH &&
+            head?.eyes?.left?.vertical === snapshot.leftV &&
+            head?.eyes?.right?.horizontal === snapshot.rightH &&
+            head?.eyes?.right?.vertical === snapshot.rightV) return;
+        face.look(head?.eyes);
+        snapshot = {
+          ...snapshot,
+          neutral: head === undefined && expression === undefined,
+          leftH: head?.eyes?.left?.horizontal,
+          leftV: head?.eyes?.left?.vertical,
+          rightH: head?.eyes?.right?.horizontal,
+          rightV: head?.eyes?.right?.vertical,
+        };
         return;
-      const built: AutoMovieRenderHumanCartoon.IFace =
+      }
+      const built: IBuildHumanCartoonFaceResult =
         buildHumanCartoonFace(drawing.head, expression, head);
       declareHumanPolygonFace(
         drawing.object,
-        drawing.parts.get("head")!,
+        headMesh,
         built.object,
-        body,
+        face?.object,
       );
+      registered = drawing.object.userData[JOINTED];
       if (face !== null) {
         drawing.head.object.remove(face.object);
         face.dispose();
@@ -79,7 +95,6 @@ export function createRenderPolygonFigure(input: AutoMovieRenderHumanPolygon.ICr
     dispose: (): void => {
       if (disposed) return;
       disposed = true;
-      body = undefined;
       snapshot = null;
       if (face !== null) {
         drawing.head.object.remove(face.object);

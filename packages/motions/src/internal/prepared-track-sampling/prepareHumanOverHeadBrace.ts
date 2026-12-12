@@ -5,13 +5,17 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPreparedTrack,
+  IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanReach } from "../../authoring/AutoMovieMotionHumanReach";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   prepareAlignHumanHandSurface,
 } from "../hand-kinematics/prepareAlignHumanHandSurface";
@@ -26,16 +30,17 @@ export function prepareHumanOverHeadBrace(
   apex: IAutoMovieRigidTransform,
   lifted: number,
   bearing: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart {
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanReach.arm<string>> {
+  const phases: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [{ name: "approach", length: lifted, fixed: true, event: false }],
   });
+  if (!phases.success) return phases;
   const held: IAutoMovieMotionHumanPreparedLimb = bearing.tracks.find(
-    (track): track is IAutoMovieMotionHumanPreparedLimb =>
+    (track: IAutoMovieMotionHumanPreparedTrack): track is IAutoMovieMotionHumanPreparedLimb =>
       track.type === "limb" && track.limb === `${side}Arm`,
   )!;
-  const rest = humanHandPrepareOffset(context.body, side, "wrist")();
-  const socket = prepareAlignHumanHandSurface({
+  const rest: IAutoMovieMotionHumanHand.IFrame = humanHandPrepareOffset(context.body, side, "wrist")();
+  const socket: IAutoMovieQuaternion = prepareAlignHumanHandSurface({
     normal: { x: 0, y: 1, z: 0 },
     forward: { x: 0, y: 0, z: 1 },
   })(rest);
@@ -44,8 +49,8 @@ export function prepareHumanOverHeadBrace(
       position: prepareReadPreparedVector(held.position)(lifted),
       rotation: prepareReadPreparedRotation(held.rotation)(lifted),
     });
-  return AutoMovieMotionHumanReach.arm(context, {
-    phases,
+  return withContactWarnings(AutoMovieMotionHumanReach.arm(context, {
+    phases: phases.value,
     side,
     recourse: [],
     stages: [
@@ -68,5 +73,5 @@ export function prepareHumanOverHeadBrace(
         },
       },
     ],
-  });
+  }), phases);
 }

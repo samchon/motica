@@ -93,14 +93,12 @@ export namespace AutoMovieArchetypePoolEdge {
    * @param params Segment kind, optional scene ID and fixed dimensions.
    * @param seed Draws omitted dimensions within their bands. Omit it to use
    *   each band's midpoint.
-   * @returns The fixed end wall, its deck, and the named contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension belonging only to the
-   *   other kind or a fixed value outside its band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypePoolEdge.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePoolEdge.Affordance,
     AutoMovieArchetypePoolEdge.Dimension
   > {

@@ -1,20 +1,18 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanLieDown,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanSupport,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDominance } from "../../../authoring/AutoMovieMotionHumanDominance";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
-import { planHumanAction } from "../../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../../action-preparation/placeHumanActionResult";
 import {
   humanPostureHeading,
 } from "../../body-kinematics/humanPostureHeading";
@@ -32,6 +30,7 @@ import {
   prepareSymmetricFeet,
 } from "./motion-human-get-up/prepareSymmetricFeet";
 import { requireFloorRiseEntry } from "./requireFloorRiseEntry";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The base plan of a rise from the floor (`AutoMovieMotionHumanBase.getUp`):
@@ -52,26 +51,28 @@ import { requireFloorRiseEntry } from "./requireFloorRiseEntry";
  * Parameter context: The occurrence's context.
  * Parameter props: The phases, the start, the route and the leading foot.
  * Returns: The base plan, ending standing.
- * `base` when the body already stands, sits on a seat or hangs; `parameter`
- * on `route` for an empty route or one not ending standing; and what the
- * support planner refuses.
+ * `base` on entry outside the supported floor stances, including a seat on a
+ * prop; `parameter` on `route` for an empty route or one not ending standing;
+ * and what the support planner refuses.
  */
 export function motionHumanGetUp<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IGetUp<Instant>,
-): IHumanPlan {
-  const kind: IAutoMovieMotionHumanBase.Kind = requireFloorRiseEntry(context);
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
+  const entry = requireFloorRiseEntry(context);
+  if (!entry.success) return entry;
+  const kind = entry.value;
   const route: readonly IAutoMovieMotionHumanBase.IRiseStage<Instant>[] =
     props.route;
   if (route.at(-1)?.stage !== "stood")
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "route",
       value: route.at(-1)?.stage ?? "empty",
       feasible: null,
       reason: "a rise from the floor ends standing",
       fix: "end the route with the stood stance",
-    });
+    }, context.offset, context.entry.posture.root);
   const entered: IAutoMovieMotionHumanPosture = readFloorEntryPosture(context);
   // On the back the chest faces up.
   const supine: boolean =
@@ -163,12 +164,15 @@ export function motionHumanGetUp<Instant extends string>(
       };
     },
   );
-  const planned: IAutoMovieMotionHumanActionPlan = planSupport({
+  const planned = planSupport({
     ...context,
     params: { stances },
   });
-  return planHumanAction(
-    { ...planned, events: [], base: { kind: "standing" } },
-    context,
-  );
+  if (!planned.success) return placeHumanActionResult({
+    ...planned,
+    value: planned.value === null ? null : { ...planned.value, events: [] },
+  }, context);
+  return placeHumanActionResult({
+    ...planned, value: { ...planned.value, events: [], base: { kind: "standing" } },
+  }, context);
 }

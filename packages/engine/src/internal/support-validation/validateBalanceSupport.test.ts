@@ -8,7 +8,7 @@ import type {
   IAutoMovieMotion,
   IAutoMovieSkeleton,
   IAutoMovieTransform,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { makeMotion } from "../test/engine/makeMotion";
@@ -56,13 +56,13 @@ function check(
   skeleton: IAutoMovieSkeleton,
   supports: IAutoMovieBalanceSupportWindow[],
   extra: { sampleRate?: number; path?: string; physicsIntent?: string } = {},
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   return validateBalanceSupport({ motion: still(skeleton), skeleton, supports, sampleRate: 1, ...extra });
 }
 
-function rows(validation: IAutoMovieValidation): [string, string][] {
+function rows(validation: IAutoMovieConstraintValidation): [string, string][] {
   const list: IAutoMovieConstraintViolation[] =
-    validation.success ? (validation.warnings ?? []) : validation.violations;
+    [...(validation.success ? [] : validation.errors), ...(validation.warnings ?? [])];
   return list.map(({ kind, path }) => [kind, path]);
 }
 
@@ -85,21 +85,21 @@ describe("validateBalanceSupport", (): void => {
   });
 
   test("a wide margin or a declared physics intent leaves the same lean clean", (): void => {
-    assert.deepEqual(check(spineAt(0.5, 0), [{ centerBone: "spine", supportBones: FEET, start: 0, end: 1, margin: 0.3 }]), { success: true });
+    assert.deepEqual(check(spineAt(0.5, 0), [{ centerBone: "spine", supportBones: FEET, start: 0, end: 1, margin: 0.3 }]), { success: true, value: null });
     assert.deepEqual(
       check(spineAt(0.5, 0), [{ centerBone: "spine", supportBones: FEET, start: 0, end: 1, margin: 0.05 }], { physicsIntent: "wire-fu" }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
   test("a center on one support point, on a segment or inside a sole hull passes", (): void => {
-    assert.deepEqual(check(spineAt(-0.2, 0), [{ centerBone: "spine", supportBones: ["leftFoot"], start: 0, end: 1, margin: 0 }]), { success: true });
-    assert.deepEqual(check(spineAt(0, 0), [{ supportBones: FEET, start: 0, end: 1 }]), { success: true });
+    assert.deepEqual(check(spineAt(-0.2, 0), [{ centerBone: "spine", supportBones: ["leftFoot"], start: 0, end: 1, margin: 0 }]), { success: true, value: null });
+    assert.deepEqual(check(spineAt(0, 0), [{ supportBones: FEET, start: 0, end: 1 }]), { success: true, value: null });
     for (const z of [0, 0.2])
-      assert.deepEqual(check(spineAt(0, z), [{ centerBone: "spine", supportBones: SOLES, start: 0, end: 1, margin: 0 }]), { success: true });
+      assert.deepEqual(check(spineAt(0, z), [{ centerBone: "spine", supportBones: SOLES, start: 0, end: 1, margin: 0 }]), { success: true, value: null });
     assert.deepEqual(
       check(spineAt(0, 0.2), [{ centerBone: "spine", supportBones: SOLES, start: 0, end: 0.75, margin: 0 }], { sampleRate: 2 }),
-      { success: true },
+      { success: true, value: null },
     );
   });
 
@@ -116,7 +116,7 @@ describe("validateBalanceSupport", (): void => {
       rows(check(leaning, [{ supportBones: FEET, start: 0, end: 1, margin: 0.05 }]))[0],
       ["physics", "$input.supports[0].samples[0].centerOfMass.supportDistance"],
     );
-    assert.deepEqual(check(leaning, [{ centerBone: "hips", supportBones: FEET, start: 0, end: 1, margin: 0.05 }]), { success: true });
+    assert.deepEqual(check(leaning, [{ centerBone: "hips", supportBones: FEET, start: 0, end: 1, margin: 0.05 }]), { success: true, value: null });
   });
 
   test("bad bones, windows, margins and rates are refused before sampling", (): void => {

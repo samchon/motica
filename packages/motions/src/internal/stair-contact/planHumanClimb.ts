@@ -1,11 +1,14 @@
 import type {
   IAutoMovieMotionEvent,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanStep,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import type { IClimbStairsStepValues } from "./plan-human-climb/IClimbStairsStepValues";
 import { climb } from "./plan-human-climb/climb";
 
@@ -23,18 +26,19 @@ export function planHumanClimb<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanStep.IClimb<Instant>,
   values: IClimbStairsStepValues,
-): IHumanPlan {
-  const plan: IHumanPlan = planHumanAction(
-    climb(context, props, values),
-    context,
-  );
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
+  const planned: ReturnType<typeof climb<Instant>> = climb(context, props, values);
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const plan: IHumanPlan = placed.value;
   const own: readonly string[] = props.phases
     .events()
     .map((event: IAutoMovieMotionEvent): string => event.name);
-  return {
+  const value: IHumanPlan = {
     ...plan,
     events: plan.events.filter(
       (event: IAutoMovieMotionEvent): boolean => !own.includes(event.name),
     ),
   };
+  return { ...placed, value };
 }

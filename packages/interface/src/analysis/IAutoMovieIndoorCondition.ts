@@ -8,6 +8,11 @@ export interface IAutoMovieIndoorCondition {
   /** Dry-bulb air temperature in degrees Celsius; finite. */
   airTemperature: number;
 
-  /** Relative humidity as a `[0, 1]` fraction, both ends included. */
+  /**
+   * Relative humidity as a `[0, 1]` fraction, both ends included.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   relativeHumidity: number;
 }

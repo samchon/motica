@@ -6,6 +6,7 @@ import type {
 
 import type { IObserveSweptCollisionProps } from "./IObserveSweptCollisionProps";
 import { cellAllowance } from "./cellAllowance";
+import { contactAllowancesAtLayer } from "./contactAllowancesAtLayer";
 import { createCollisionFinding } from "./createCollisionFinding";
 
 /**
@@ -95,7 +96,13 @@ export function observeSweptCollision(
       continue;
     }
     const named: number | "split" = cellAllowance(
-      allowances,
+      contactAllowancesAtLayer(
+        allowances,
+        props.filmContactAllowances,
+        -interval.filmOffset,
+        startSeconds,
+        endSeconds,
+      ),
       paths,
       startSeconds,
       endSeconds,
@@ -119,14 +126,15 @@ export function observeSweptCollision(
         maxPenetration: allowance,
         maxIntervals: Math.min(interval.props.maxIntervals, budget.sweptCells),
       });
-    budget.sweptCells -= sweep.compared;
-    if (!sweep.success) {
-      report(identity, "deferred", sweep.reason, undefined, location);
+    const measured = sweep.value;
+    budget.sweptCells -= measured.compared;
+    if (measured.type === "deferred") {
+      report(identity, "deferred", measured.reason, undefined, location);
       continue;
     }
     const proxy: boolean =
-      sweep.type === "proxy" ||
-      (sweep.type === "clear" && sweep.basis === "proxy");
+      measured.type === "proxy" ||
+      (measured.type === "clear" && measured.basis === "proxy");
     report(
       identity,
       proxy ? "deferred" : "checked",
@@ -134,26 +142,26 @@ export function observeSweptCollision(
       undefined,
       location,
     );
-    if (sweep.type === "clear") continue;
+    if (measured.type === "clear") continue;
     findings.push(
       createCollisionFinding(
         identity,
         paths,
         "sweep",
         !proxy,
-        sweep.separation,
+        measured.separation,
         allowance,
-        sweep.point,
+        measured.point,
         {
           time: {
-            filmTime: sweep.seconds + interval.filmOffset,
+            filmTime: measured.seconds + interval.filmOffset,
             ...(props.shotPath === undefined
               ? {}
-              : { shot: { path: props.shotPath, time: sweep.seconds } }),
+              : { shot: { path: props.shotPath, time: measured.seconds } }),
           },
           interval: {
-            start: sweep.startSeconds + interval.filmOffset,
-            end: sweep.endSeconds + interval.filmOffset,
+            start: measured.startSeconds + interval.filmOffset,
+            end: measured.endSeconds + interval.filmOffset,
           },
         },
       ),

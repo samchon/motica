@@ -8,7 +8,12 @@ export interface IAutoMovieJointLimitCone {
   /** The variant. */
   type: "cone";
 
-  /** The cone's half angle, degrees, from 0 through 180. */
+  /**
+   * The cone's half angle, degrees, from 0 through 180.
+   *
+   * @minimum 0
+   * @maximum 180
+   */
   swing: number;
 
   /** The twist about the swung direction, degrees. */

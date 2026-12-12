@@ -7,7 +7,11 @@ export interface IAutoMovieBernsteinCurvePiece64Polynomial
   /** Selects polynomial evaluation. */
   primitive: "polynomialBezier";
 
-  /** Nonnegative integer degree. */
+  /**
+   * Nonnegative integer degree.
+   *
+   * @minimum 0
+   */
   degree: number;
 
   /** `degree + 1` position coefficients in millimetres and Bernstein order. */

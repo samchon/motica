@@ -10,13 +10,14 @@ import { drawVesselConstruction } from "./drawVesselConstruction";
 export function ashtrayVesselConstruction(
   params: Omit<AutoMovieArchetypeVessel.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<VesselConstructionAshtrayContact, AutoMovieArchetypeVessel.Dimension> {
-  const { builder, d }: ReturnType<typeof drawVesselConstruction<VesselConstructionAshtrayContact>> =
-    drawVesselConstruction<VesselConstructionAshtrayContact>(
-      "ashtray",
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<VesselConstructionAshtrayContact, AutoMovieArchetypeVessel.Dimension> {
+  const admitted = drawVesselConstruction<VesselConstructionAshtrayContact>(
+    "ashtray",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   dishGripVesselConstruction(builder, "precision");
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

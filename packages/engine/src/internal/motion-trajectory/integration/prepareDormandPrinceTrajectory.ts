@@ -1,12 +1,13 @@
 import type {
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion } from "../../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../../math/AutoMovieEngineVector3";
-import { AutoMovieEngineMotionTrajectoryFailure } from "../../../motion/AutoMovieEngineMotionTrajectoryFailure";
 import { prepareMotionTrajectoryPartitionEnd } from "../partition/prepareMotionTrajectoryPartitionEnd";
 import { prepareMotionTrajectoryPartitionSplit } from "../partition/prepareMotionTrajectoryPartitionSplit";
 import { readMotionTrajectoryRotationVectorRate } from "../rotation/readMotionTrajectoryRotationVectorRate";
@@ -24,6 +25,7 @@ import type { IDormandPrinceSum } from "./IDormandPrinceSum";
 import type { IMotionTrajectoryDenseBuilder } from "./IMotionTrajectoryDenseBuilder";
 import type { IMotionTrajectoryDenseResult } from "./IMotionTrajectoryDenseResult";
 import { dormandPrinceErrorRatio } from "./dormandPrinceErrorRatio";
+import { formatMotionTrajectoryFailure } from "./formatMotionTrajectoryFailure";
 import { prepareDormandPrinceSum } from "./prepareDormandPrinceSum";
 import { prepareMotionTrajectoryDense } from "./prepareMotionTrajectoryDense";
 
@@ -65,7 +67,7 @@ export function prepareDormandPrinceTrajectory(
     q: IAutoMovieQuaternion | null,
   ) => IAutoMovieIntegrateMotionTrajectory.IRate,
   step: number,
-): IAutoMovieIntegrateMotionTrajectory.ITrajectory {
+): IAutoMovieResult<IAutoMovieIntegrateMotionTrajectory.ITrajectory, IAutoMovieTrajectoryIntegrationError> {
   const { start: t0, end: t1 } = props;
   const { relative, absolute } = props.tolerance!;
   const controlled: number = props.x0.length;
@@ -99,7 +101,7 @@ export function prepareDormandPrinceTrajectory(
   let h: number = first;
   let rejected: boolean = false;
   let previous: number = DORMAND_PRINCE_STEP_CONTROL.previous;
-  let rejection: AutoMovieEngineMotionTrajectoryFailure["rejection"];
+  let rejection: IAutoMovieTrajectoryIntegrationError.IRejection | undefined;
   const exponent: number = 0.2 - DORMAND_PRINCE_STEP_CONTROL.beta * 0.75;
 
   // Each stage's node, coefficients and weighted sum, entry `i` for stage
@@ -116,9 +118,44 @@ export function prepareDormandPrinceTrajectory(
     0,
   );
   let attempts: number = 0;
+  function refuse(
+    kind: IAutoMovieTrajectoryIntegrationError["kind"],
+    step: number,
+    reason: string,
+  ): IAutoMovieResult.IFailure<
+    IAutoMovieIntegrateMotionTrajectory.ITrajectory,
+    IAutoMovieTrajectoryIntegrationError
+  > {
+    const error: IAutoMovieTrajectoryIntegrationError = {
+      domain: "trajectory-integration",
+      kind,
+      severity: "error",
+      path: kind === "step-resolution" ? "$input.h" : "$input.tolerance",
+      value: kind === "step-resolution" ? step : attempts,
+      expected: kind === "step-resolution"
+        ? "An admissible representable interval"
+        : "A trajectory whose adaptive steps fit the integration budget",
+      reason,
+      fix: kind === "step-resolution"
+        ? "Use representable time bounds or smooth the rate around the last admitted second."
+        : "Split the integration at an admitted knot or smooth the rate over the remaining interval.",
+      location: { filmTime: t },
+      time: t,
+      step,
+      attempts,
+      ...(rejection === undefined ? {} : { rejection }),
+    };
+    return {
+      success: false,
+      value: prepareDenseMotionTrajectoryRead(t0, t, first, steps, { x, q }),
+      errors: [error],
+    };
+  }
   while (t < t1) {
     if (attempts > DORMAND_PRINCE_ATTEMPTS)
-      throw new Error(
+      return refuse(
+        "attempt-limit",
+        h,
         `integrateMotionTrajectory: more than ${DORMAND_PRINCE_ATTEMPTS} adaptive steps are needed to reach ${t1} s from ${t} s`,
       );
     let last: boolean = t + DORMAND_PRINCE_STEP_CONTROL.stretch * h - t1 > 0;
@@ -133,12 +170,7 @@ export function prepareDormandPrinceTrajectory(
       initial = false;
     }
     if (0.1 * Math.abs(h) <= Math.abs(t) * Number.EPSILON || t + h <= t)
-      throw new AutoMovieEngineMotionTrajectoryFailure(
-        t,
-        h,
-        rejection,
-        props.errorScope,
-      );
+      return refuse("step-resolution", h, formatMotionTrajectoryFailure(t, rejection));
     ++attempts;
     // Tableau consistency sum(A_i)=C_i preserves a common stage exactly;
     // sum(E)=0 gives the same stable difference form for embedded error.
@@ -244,12 +276,8 @@ export function prepareDormandPrinceTrajectory(
     let dense: IMotionTrajectoryDenseStep | undefined;
     const rms: number = norm;
     let physical: number | undefined;
-    let kind: NonNullable<
-      AutoMovieEngineMotionTrajectoryFailure["rejection"]
-    >["kind"] = "rms";
-    let probe: NonNullable<
-      AutoMovieEngineMotionTrajectoryFailure["rejection"]
-    >["probe"];
+    let kind: IAutoMovieTrajectoryIntegrationError.IRejection["kind"] = "rms";
+    let probe: IAutoMovieTrajectoryIntegrationError.IProbe | undefined;
     if (norm <= 1) {
       const built: IMotionTrajectoryDenseResult | null =
         buildDense({
@@ -302,11 +330,10 @@ export function prepareDormandPrinceTrajectory(
       const reduced: number =
         h / Math.min(1 / DORMAND_PRINCE_STEP_CONTROL.least, stretched / DORMAND_PRINCE_STEP_CONTROL.safety);
       if (mesh !== undefined && !mesh.split(t, reduced))
-        throw new AutoMovieEngineMotionTrajectoryFailure(
-          t,
+        return refuse(
+          "step-resolution",
           reduced,
-          rejection,
-          props.errorScope,
+          formatMotionTrajectoryFailure(t, rejection),
         );
       h = reduced;
       rejected = true;
@@ -335,5 +362,8 @@ export function prepareDormandPrinceTrajectory(
     h = next;
   }
 
-  return prepareDenseMotionTrajectoryRead(t0, t1, first, steps, { x, q });
+  return {
+    success: true,
+    value: prepareDenseMotionTrajectoryRead(t0, t1, first, steps, { x, q }),
+  };
 }

@@ -1,5 +1,5 @@
-import type { AutoMovieEngineMotionFrame } from "@automovie/engine";
+import type { IHumanBodyFrameReader } from "./IHumanBodyFrameReader";
+import type { IHumanPropFrameReader } from "./IHumanPropFrameReader";
 
-import type { HumanPostureAt } from "./HumanPostureAt";
-
-export type IHumanFrameEntityReader = AutoMovieEngineMotionFrame.IReader<HumanPostureAt>;
+/** A performer supplies its rig for name resolution, a prop its material sites. */
+export type IHumanFrameEntityReader = IHumanBodyFrameReader | IHumanPropFrameReader;

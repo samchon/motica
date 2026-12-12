@@ -2,10 +2,11 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanCustody } from "@automovie/interface";
+import type { IAutoMovieMotionHumanCustody, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { custodyWristLaunchDirection } from "./custodyWristLaunchDirection";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("custodyWristLaunchDirection", () => {
   test("solves a unit launch direction in the release frame that hits an ahead target under gravity", () => {
@@ -16,7 +17,7 @@ describe("custodyWristLaunchDirection", () => {
       centre: { x: 0, y: 1.5, z: 0 },
       forward: { x: 0, y: 0, z: 1 },
     };
-    const localDir = custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: 6 }, 12);
+    const localDir: IAutoMovieVector3 = requireMotionValue(custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: 6 }, 12));
     assert.ok(nclose(AutoMovieEngineVector3.length(localDir), 1, 1e-12));
     // Transform back to world: must point forward (+Z) and upward (+Y) to counter gravity.
     const worldDir = AutoMovieEngineQuaternion.rotateVector(releaseRot, localDir);
@@ -31,21 +32,15 @@ describe("custodyWristLaunchDirection", () => {
       centre: { x: 0, y: 1.5, z: 0 },
       forward: { x: 0, y: 0, z: 1 },
     };
-    assert.throws(
-      () => custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: -2 }, 12),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "reach" &&
-        error.axis === "target" &&
-        error.reason.includes("ahead"),
+    const behind: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: -2 }, 12),
     );
-    assert.throws(
-      () => custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: 50 }, 5),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "reach" &&
-        error.axis === "target" &&
-        error.reason.includes("cannot reach"),
+    assert.deepEqual([behind.kind, behind.axis], ["reach", "target"]);
+    assert.match(behind.reason, /ahead/);
+    const beyond: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      custodyWristLaunchDirection(frame, { x: 0, y: 1.5, z: 50 }, 5),
     );
+    assert.deepEqual([beyond.kind, beyond.axis], ["reach", "target"]);
+    assert.match(beyond.reason, /cannot reach/);
   });
 });

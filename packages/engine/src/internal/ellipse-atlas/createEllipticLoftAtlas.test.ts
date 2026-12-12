@@ -21,7 +21,9 @@ const input = (spans: IAutoMovieEllipticLoftSpan[]): IAutoMovieCreateEllipticLof
 
 describe("createEllipticLoftAtlas", (): void => {
   test("rings each span row with twelve circle controls and four quarter patches", (): void => {
-    const { geometry, arcDeviationBound } = createEllipticLoftAtlas(input([span(0, 1, [2, 2, 2, 2])]));
+    const result = createEllipticLoftAtlas(input([span(0, 1, [2, 2, 2, 2])]));
+    assert.ok(result.success);
+    const { geometry, arcDeviationBound } = result.value;
     assert.equal(geometry.controls.length, 4 * 12);
     assert.deepEqual(geometry.patches.map((patch) => patch.id), ["span.0.quarter.0", "span.0.quarter.1", "span.0.quarter.2", "span.0.quarter.3"]);
     assert.deepEqual(geometry.patches[0]!.controlIds.slice(0, 4), [0, 1, 2, 3]);
@@ -36,7 +38,9 @@ describe("createEllipticLoftAtlas", (): void => {
   });
 
   test("shares the seam row between adjacent spans", (): void => {
-    const { geometry } = createEllipticLoftAtlas(input([span(0, 1), span(1, 3)]));
+    const result = createEllipticLoftAtlas(input([span(0, 1), span(1, 3)]));
+    assert.ok(result.success);
+    const { geometry } = result.value;
     assert.equal(geometry.controls.length, 4 * 12 + 3 * 12);
     assert.equal(geometry.patches.length, 8);
     // The second span's first row is the first span's last row.
@@ -44,14 +48,20 @@ describe("createEllipticLoftAtlas", (): void => {
   });
 
   test("refuses empty or unbudgeted lofts, gapped intervals, flat radii and broken seams", (): void => {
-    assert.throws(() => createEllipticLoftAtlas(input([])), /^Error: An ordered elliptic loft, identity and positive atlas budgets are required$/);
-    assert.throws(() => createEllipticLoftAtlas({ ...input([span(0, 1)]), topologyDomain: " " }), /identity and positive atlas budgets/);
-    assert.throws(() => createEllipticLoftAtlas(input([span(0, 1), span(1.5, 2)])), /^Error: Elliptic loft intervals must be increasing and exactly adjacent$/);
-    assert.throws(() => createEllipticLoftAtlas(input([span(1, 1)])), /^Error: Elliptic loft intervals must be increasing and exactly adjacent$/);
-    assert.throws(() => createEllipticLoftAtlas(input([span(0, 1, [1, 0, 1, 1])])), /^Error: Elliptic radii need positive controls$/);
-    assert.throws(
-      () => createEllipticLoftAtlas(input([span(0, 1), span(1, 2, [2, 2, 2, 2])])),
-      /^Error: Adjacent elliptic profiles must share their endpoint coefficients exactly$/,
+    refuses(createEllipticLoftAtlas(input([])), /^An ordered elliptic loft, identity and positive atlas budgets are required$/);
+    refuses(createEllipticLoftAtlas({ ...input([span(0, 1)]), topologyDomain: " " }), /identity and positive atlas budgets/);
+    refuses(createEllipticLoftAtlas(input([span(0, 1), span(1.5, 2)])), /^Elliptic loft intervals must be increasing and exactly adjacent$/);
+    refuses(createEllipticLoftAtlas(input([span(1, 1)])), /^Elliptic loft intervals must be increasing and exactly adjacent$/);
+    refuses(createEllipticLoftAtlas(input([span(0, 1, [1, 0, 1, 1])])), /^Elliptic radii need positive controls$/);
+    refuses(
+      createEllipticLoftAtlas(input([span(0, 1), span(1, 2, [2, 2, 2, 2])])),
+      /^Adjacent elliptic profiles must share their endpoint coefficients exactly$/,
     );
   });
 });
+
+function refuses(result: ReturnType<typeof createEllipticLoftAtlas>, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.match(result.errors[0]!.reason, reason);
+}

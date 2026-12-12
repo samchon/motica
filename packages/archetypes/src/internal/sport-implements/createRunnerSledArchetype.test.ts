@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createRunnerSledArchetype } from "./createRunnerSledArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const POUND: number = 0.45359237;
@@ -21,7 +22,7 @@ function near(actual: number, expected: number, label: string): void {
 describe("createRunnerSledArchetype", (): void => {
   test("builds each listed sled at its length, width, deck height and weight", (): void => {
     for (const [model, m] of Object.entries(MODELS) as [keyof typeof MODELS, (typeof MODELS)[keyof typeof MODELS]][]) {
-      const sled = createRunnerSledArchetype({ model }, 1);
+      const sled = requireArchetypeFixture(createRunnerSledArchetype({ model }, 1));
       near(archetypeExtent(sled, "z", ["deck", "steeringBar"]).size, m.length * INCH, `${model} length`);
       near(archetypeExtent(sled, "x", ["deck"]).size, WIDTH, `${model} width`);
       near(archetypeExtent(sled, "y", ["deck"]).high, HEIGHT, `${model} height`);
@@ -31,7 +32,7 @@ describe("createRunnerSledArchetype", (): void => {
   });
 
   test("rests both runners on the snow inside the deck's width", (): void => {
-    const sled = createRunnerSledArchetype({ model: "flexibleFlyer54" }, 1);
+    const sled = requireArchetypeFixture(createRunnerSledArchetype({ model: "flexibleFlyer54" }, 1));
     const deck = archetypeExtent(sled, "x", ["deck"]);
     for (const runner of ["leftRunner", "rightRunner"]) {
       near(archetypeExtent(sled, "y", [runner]).low, 0, `${runner} on the snow`);
@@ -42,7 +43,7 @@ describe("createRunnerSledArchetype", (): void => {
   });
 
   test("carries the deck on knees that stand on the runners", (): void => {
-    const sled = createRunnerSledArchetype({}, 3);
+    const sled = requireArchetypeFixture(createRunnerSledArchetype({}, 3));
     const runner: number = archetypeExtent(sled, "y", ["leftRunner"]).high;
     const under: number = archetypeExtent(sled, "y", ["deck"]).low;
     for (const knee of ["leftKnee15", "leftKnee50", "leftKnee85", "rightKnee15", "rightKnee50", "rightKnee85"]) {
@@ -52,7 +53,7 @@ describe("createRunnerSledArchetype", (): void => {
   });
 
   test("curls each runner up from its front end to the steering bar", (): void => {
-    const sled = createRunnerSledArchetype({}, 3);
+    const sled = requireArchetypeFixture(createRunnerSledArchetype({}, 3));
     const bar = archetypeExtent(sled, "z", ["steeringBar"]);
     for (const side of ["left", "right"]) {
       const curl = archetypeExtent(sled, "z", [`${side}Curl`]);
@@ -62,7 +63,7 @@ describe("createRunnerSledArchetype", (): void => {
   });
 
   test("seats the rider on the deck's top and gives the hands both rails near the rear", (): void => {
-    const sled = createRunnerSledArchetype({}, 3);
+    const sled = requireArchetypeFixture(createRunnerSledArchetype({}, 3));
     near(sled.affordance("deck").frame.translation.y, HEIGHT, "deck top");
     const left = sled.affordance("leftRail").frame.translation;
     const right = sled.affordance("rightRail").frame.translation;

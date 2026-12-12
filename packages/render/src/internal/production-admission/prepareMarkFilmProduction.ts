@@ -3,9 +3,11 @@ import {
   AutoMovieEnginePhysicalSkeleton,
 } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieContactReceipt,
   IAutoMovieMark,
   IAutoMoviePhysicalOwnershipEvent,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IAutoMovieRenderDrawScene } from "../../draw/IAutoMovieRenderDrawScene";
@@ -31,13 +33,16 @@ export function prepareMarkFilmProduction(
   if (performance === undefined) return () => (t) => [...custom(t)];
   const { bodies, metresPerNewton, maximumArrowLength } = performance;
   type Reader = NonNullable<IAutoMovieRenderDrawScene["marks"]>;
+  type MarkResult = IAutoMovieResult<IAutoMovieMark[], IAutoMovieConstraintError, IAutoMovieMark[] | null>;
+  type Sample = (seconds: number) => MarkResult;
+  type Prepared = IAutoMovieResult<Sample, IAutoMovieConstraintError, null>;
   let skeleton:
     | ReturnType<typeof AutoMovieEnginePhysicalSkeleton.prepareMark>
     | undefined;
-  let stableContacts: Reader | undefined;
-  let stableSupports: Reader | undefined;
+  let stableContacts: Prepared | undefined;
+  let stableSupports: Prepared | undefined;
 
-  const prepareContacts = (): Reader => {
+  const prepareContacts = (): Prepared => {
     const receipts: readonly IAutoMovieContactReceipt[] =
       typeof performance.contacts === "function"
         ? performance.contacts()
@@ -46,7 +51,7 @@ export function prepareMarkFilmProduction(
       typeof performance.ownership === "function"
         ? performance.ownership()
         : performance.ownership;
-    return AutoMovieEngineCompositionContact.prepareMarkContacts({
+    return AutoMovieEngineCompositionContact.prepareMarkContactsOutcome({
       receipts,
       metresPerNewton,
       ...(maximumArrowLength === undefined
@@ -57,30 +62,38 @@ export function prepareMarkFilmProduction(
   };
   function prepareSupports(
     supports: IAutoMovieRenderFilmProduction.ISupportHistory,
-  ): Reader {
-    return AutoMovieEngineCompositionContact.prepareMarkSupportWrenches({
+  ): Prepared {
+    return AutoMovieEngineCompositionContact.prepareMarkSupportWrenchesOutcome({
       wrenches: supports.wrenches,
       interval: supports.interval,
       metresPerNewton,
     });
   }
-  return (asks): Reader => {
+  function read(prepared: Prepared, seconds: number): MarkResult {
+    if (!prepared.success) return prepared;
+    const result: MarkResult = prepared.value(seconds);
+    const warnings: IAutoMovieConstraintError[] = [
+      ...(prepared.warnings ?? []), ...(result.warnings ?? []),
+    ];
+    return { ...result, ...(warnings.length === 0 ? {} : { warnings }) };
+  }
+  return (asks, report): Reader => {
     const markSkeleton: typeof skeleton =
       asks("joint") || asks("bone")
         ? (skeleton ??= AutoMovieEnginePhysicalSkeleton.prepareMark(bodies))
         : undefined;
-    const markContacts: Reader | undefined =
+    const markContacts: Sample | undefined =
       asks("contact") ||
       (maximumArrowLength !== undefined && asks("contact/clamped"))
         ? typeof performance.contacts === "function" ||
           typeof performance.ownership === "function"
-          ? (t: number): readonly IAutoMovieMark[] => prepareContacts()(t)
-          : (stableContacts ??= prepareContacts())
+          ? (t: number): MarkResult => read(prepareContacts(), t)
+          : (t: number): MarkResult => read((stableContacts ??= prepareContacts()), t)
         : undefined;
     const supportHistory: typeof performance.supports = performance.supports;
     const supportsRequested: boolean =
       asks("support/allocated") || asks("support/shortfall");
-    const markSupports: Reader | undefined =
+    const markSupports: Prepared | undefined =
       supportsRequested &&
       supportHistory !== undefined &&
       typeof supportHistory !== "function"
@@ -93,13 +106,26 @@ export function prepareMarkFilmProduction(
         supportsRequested && typeof performance.supports === "function"
           ? performance.supports()
           : undefined;
+      const own: readonly IAutoMovieMark[] = custom(t);
+      const joints: readonly IAutoMovieMark[] =
+        markSkeleton === undefined ? [] : markSkeleton(performance.frame());
+      const contacts: MarkResult | undefined = markContacts?.(t);
+      const support: Prepared | undefined =
+        liveSupports === undefined ? markSupports : prepareSupports(liveSupports);
+      const supports: MarkResult | undefined = support === undefined ? undefined : read(support, t);
+      const findings: IAutoMovieConstraintError[] = [contacts, supports].flatMap(
+        (result): readonly IAutoMovieConstraintError[] =>
+          result === undefined ? [] : [
+            ...(result.success ? [] : result.errors),
+            ...(result.warnings ?? []),
+          ],
+      );
+      if (findings.length > 0) report?.(findings);
       return [
-        ...custom(t),
-        ...(markSkeleton === undefined ? [] : markSkeleton(performance.frame())),
-        ...(markContacts?.(t) ?? []),
-        ...(liveSupports === undefined
-          ? (markSupports?.(t) ?? [])
-          : prepareSupports(liveSupports)(t)),
+        ...own,
+        ...joints,
+        ...(contacts?.value ?? []),
+        ...(supports?.value ?? []),
       ];
     };
   };

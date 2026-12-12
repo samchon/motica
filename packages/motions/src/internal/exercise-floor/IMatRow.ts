@@ -6,6 +6,12 @@ export interface IMatRow {
   /** The resting support the repetitions start from and return to. */
   family: MatFamily;
 
+  /**
+   * The key the body moves into once from the family's rest before the first
+   * repetition, such as the pike a pike push-up works from; none when absent.
+   */
+  open?: IMatKey;
+
   /** The keys of one repetition, in order. */
   cycle: readonly IMatKey[];
 

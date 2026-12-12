@@ -1,14 +1,18 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanWardrobe,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { wardrobeFoot } from "../footwear/wardrobeFoot";
 import { METADATA } from "./wardrobe/METADATA";
@@ -35,18 +39,18 @@ import { wardrobeZip } from "./wardrobeZip";
  */
 export function wardrobe(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWardrobe>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const params: IAutoMovieMotionHumanWardrobe = context.params;
   const side: AutoMovieHumanSide =
     params.kind === "jacketOn" ? (params.hand ?? "right") : params.side;
-  let plan: IAutoMovieMotionHumanActionPlan;
+  let planned: IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null>;
   switch (params.kind) {
     case "jacketOn":
-      plan = jacket(context, side);
+      planned = jacket(context, side);
       break;
     case "sleeveIn":
     case "sleeveOut":
-      plan = thread(
+      planned = thread(
         context,
         side,
         params.kind === "sleeveOut",
@@ -54,28 +58,43 @@ export function wardrobe(
       );
       break;
     case "closeZip":
-    case "openZip":
-      return AutoMovieMotionHumanAuthoring.prepare(context, {
-        ...wardrobeZip(context, side, params.kind === "openZip"),
+    case "openZip": {
+      const zipped: ReturnType<typeof wardrobeZip> = wardrobeZip(context, side, params.kind === "openZip");
+      if (!zipped.success) return zipped;
+      return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+        ...zipped.value,
         ...METADATA,
-      });
+      }), zipped);
+    }
     case "footwearOn":
     case "footwearOff": {
       const hand: AutoMovieHumanSide = params.hand ?? opposite(side);
-      plan = wardrobeFoot(context, side, hand, params.kind === "footwearOff");
+      planned = wardrobeFoot(context, side, hand, params.kind === "footwearOff");
       break;
     }
   }
-  const motion = planHumanAction(plan, context);
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    ...METADATA,
-    phases: AutoMovieMotionHumanPhases.sequence(context, {
+  if (!planned.success) return planned;
+  const plan: IAutoMovieMotionHumanActionPlan = planned.value;
+  const placed: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(planned, context);
+  if (placed.value === null) return noHumanMotionValue(placed);
+  const motion: typeof placed.value = placed.value;
+  const timing: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"wardrobe">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "wardrobe", length: motion.end, fixed: true, event: false },
       ],
-    }),
-    base: prepareHumanPlan(motion),
+    });
+  if (!timing.success) return withContactWarnings({
+    ...timing, errors: placed.success ? timing.errors : [...placed.errors, ...timing.errors],
+  }, placed);
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    ...METADATA,
+    phases: timing.value,
+    base: {
+      ...placed,
+      value: prepareHumanPlan(motion),
+      warnings: [...(placed.warnings ?? []), ...(timing.warnings ?? [])],
+    },
     parts: [],
-    ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
+    ...(!placed.success || plan.contact === undefined ? {} : { decisive: plan.contact }),
   });
 }

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanStrikingBlade,
 } from "@automovie/interface";
 
@@ -15,7 +14,7 @@ export function planTracedStrikingBlade(
   context: IAutoMovieMotionHumanActionContext,
   stroke: IAutoMovieMotionHumanStrikingBlade.IStroke,
   travel: number,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planStrikingBlade> {
   return prepareTracedStrikingBlade(
     (context, stroke, along) =>
       planStrikingBlade(

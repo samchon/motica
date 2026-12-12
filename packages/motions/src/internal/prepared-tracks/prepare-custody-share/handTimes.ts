@@ -2,7 +2,7 @@ import type { IShareHands } from "./IShareHands";
 import type { IShareHolder } from "./IShareHolder";
 
 /** Keep the grip window boundaries and only the course keys inside it. */
-export function handTimes(setup: IShareHands, holder: IShareHolder): readonly number[] {
+export function handTimes(setup: Pick<IShareHands, "course" | "approach">, holder: IShareHolder): readonly number[] {
   const { start, end }: IShareHolder = holder;
   const courseTimes: readonly number[] = setup.course.position.times;
   const times: number[] = [

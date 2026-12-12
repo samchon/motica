@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieVector2Tuple, IAutoMovieSolidMeshIncidence } from "@automovie/interface";
@@ -27,7 +28,7 @@ describe("solid boundary cover", () => {
         [4, [0, 0]],
       ]);
       const result = AutoMovieEngineConstruction.triangulateSolidBoundary(chart, boundary, period, true);
-      assert(result.success, result.success ? undefined : result.reason);
+      assert(result.success, result.success ? undefined : readGeometryFailureReason(result));
       assert.equal(result.value.length, 3);
 
       let twiceArea: number = 0;
@@ -70,7 +71,7 @@ describe("solid boundary cover", () => {
       true,
     );
     assert(!result.success);
-    assert.equal(result.reason, "kept boundary projects distinct cover edges onto the same global pair");
+    assert.equal(readGeometryFailureReason(result), "kept boundary projects distinct cover edges onto the same global pair");
   });
 });
 

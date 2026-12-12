@@ -33,14 +33,12 @@ export namespace AutoMovieArchetypeControl {
    * @param seed The seed that draws a lever's model when it is not given and
    *   every dimension left free inside its band; absent, the first lever and
    *   the middle of each band.
-   * @returns The control.
-   * @throws {AutoMovieArchetypeRefusal} For a lever the sheet does not list or
-   *   a fixed dimension outside its band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeControl.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeControl.Affordance,
     AutoMovieArchetypeControl.Dimension
   > {

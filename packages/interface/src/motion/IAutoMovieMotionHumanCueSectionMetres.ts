@@ -13,8 +13,16 @@ export interface IAutoMovieMotionHumanCueSectionMetres {
    * cue sections together.
    */
   distances: readonly number[];
-  /** Nonnegative film second when the wave reaches the path origin. */
+  /**
+   * Nonnegative film second when the wave reaches the path origin.
+   *
+   * @minimum 0
+   */
   start: number;
-  /** Positive propagation speed in metres per second. */
+  /**
+   * Positive propagation speed in metres per second.
+   *
+   * @exclusiveMinimum 0
+   */
   speed: number;
 }

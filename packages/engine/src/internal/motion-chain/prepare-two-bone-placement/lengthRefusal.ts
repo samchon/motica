@@ -1,9 +1,9 @@
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 
 export function lengthRefusal(
   axis: "mid" | "end",
   value: number,
-): IAutoMovieEngineRefusal<"length"> {
+): IKernelRefusal<"length"> {
   return {
     success: false,
     type: "length",

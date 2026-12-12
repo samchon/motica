@@ -8,7 +8,7 @@ import { buildStageBladeConstruction } from "./buildStageBladeConstruction";
 export function createStageTwoHandedSwordPropArchetype(
   params: AutoMovieArchetypeStageTwoHandedSwordProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageTwoHandedSwordProp.Affordance,
   AutoMovieArchetypeStageTwoHandedSwordProp.Dimension
 > {

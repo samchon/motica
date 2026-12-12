@@ -1,9 +1,12 @@
 import type {
+  IAutoMoviePlacedPixelsError,
+  IAutoMovieResult,
   IAutoMovieSemanticMaskBinding,
   IAutoMovieSemanticMaskEntry,
 } from "@automovie/interface";
 import * as THREE from "three";
 
+import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import { maskRoots } from "../semantic-mask/maskRoots";
 import { nearestSemanticMaskRoot } from "../semantic-mask/nearestSemanticMaskRoot";
 import { readSceneSemanticMask } from "../semantic-mask/readSceneSemanticMask";
@@ -16,7 +19,7 @@ import { isSprite } from "../three-kinds/isSprite";
 import type { ICameraOcclusionDrawRange } from "./ICameraOcclusionDrawRange";
 import type { ICameraOcclusionDrawable } from "./ICameraOcclusionDrawable";
 import type { ICameraOcclusionLease } from "./ICameraOcclusionLease";
-import type { ICameraOcclusionPixelMeasurement } from "./ICameraOcclusionPixelMeasurement";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 import type { ICameraOcclusionRegion } from "./ICameraOcclusionRegion";
 import type { IMeasureCameraOcclusionPixelsProps } from "./IMeasureCameraOcclusionPixelsProps";
 import { nativeOpaqueMaterial } from "./nativeOpaqueMaterial";
@@ -45,15 +48,15 @@ import { subjectRegion } from "./subjectRegion";
 export function measureCameraOcclusionPixels(
   props: IMeasureCameraOcclusionPixelsProps,
   lease?: ICameraOcclusionLease,
-): ICameraOcclusionPixelMeasurement {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels, IAutoMoviePlacedPixelsError, null> {
   const { renderer, scene, camera, target, width, height, factor } = props;
   const sampleWidth: number = width * factor;
   const sampleHeight: number = height * factor;
-  function unsupported(reason: string): ICameraOcclusionPixelMeasurement {
-    return {
-      success: false,
-      reason,
-    };
+  function unsupported(reason: string): IAutoMovieResult<AutoMovieRenderInspectionCamera.IMeasuredPlacedPixels, IAutoMoviePlacedPixelsError, null> {
+    return refuseCameraMeasurement(
+      "placed-pixels", "unmeasured", "$input", { width, height, target: target.name },
+      reason, "Use a supported delivery renderer and an unambiguous placed target.",
+    );
   }
   if (
     (factor !== 1 && factor !== 2) ||
@@ -207,8 +210,7 @@ export function measureCameraOcclusionPixels(
   if (region === undefined)
     return {
       success: true,
-      passes: 0,
-      pixels: { isolated: 0, visible: 0 },
+      value: { passes: 0, pixels: { isolated: 0, visible: 0 } },
     };
   if (region.width > maximum || region.height > maximum)
     return unsupported("unsupported delivery framebuffer");

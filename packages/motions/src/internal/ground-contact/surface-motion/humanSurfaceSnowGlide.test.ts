@@ -9,6 +9,7 @@ import type {
 
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanSurfaceSnowGlide } from "./humanSurfaceSnowGlide";
 
 describe("humanSurfaceSnowGlide", async () => {
@@ -25,7 +26,7 @@ describe("humanSurfaceSnowGlide", async () => {
   ): IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.ISnowGlideParams> =>
     motionActionContext<IAutoMovieMotionHumanSurface.ISnowGlideParams>(body, params);
   const edgeChanges = (params: IAutoMovieMotionHumanSurface.ISnowGlideParams): number[] =>
-    humanSurfaceSnowGlide(context(params))
+    requireMotionValue(humanSurfaceSnowGlide(context(params)))
       .events.filter((event: IAutoMovieMotionEvent): boolean => event.name === "edgeChange")
       .map((event: IAutoMovieMotionEvent): number => event.time);
 

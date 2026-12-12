@@ -12,6 +12,15 @@ import { AutoMovieEngineQuaternion } from "../../../math/AutoMovieEngineQuaterni
 import type { AutoMovieEnginePhysicsFaceContactTypes } from "../../../physics/AutoMovieEnginePhysicsFaceContactTypes";
 import { preparePhysicalShapeFaceContact } from "./preparePhysicalShapeFaceContact";
 
+function admitFace(
+  face: IAutoMovieRigidTransform,
+  outline: readonly IAutoMovieVector3[],
+): AutoMovieEnginePhysicsFaceContactTypes.PrepareShape {
+  const prepared = preparePhysicalShapeFaceContact(face, outline);
+  assert.ok(prepared.success, JSON.stringify(prepared));
+  return prepared.value;
+}
+
 it("keeps the signed sphere support and refuses lateral separation for either outline winding", () => {
   const face: IAutoMovieRigidTransform = {
     position: { x: 0, y: 0, z: 0 },
@@ -31,7 +40,7 @@ it("keeps the signed sphere support and refuses lateral separation for either ou
     { x: -1, y: 0, z: 1 },
   ];
   for (const points of [outline, [...outline].reverse()]) {
-    const read = preparePhysicalShapeFaceContact(face, points)(sphere);
+    const read = admitFace(face, points)(sphere);
     assert.deepEqual(read({ ...face, position: { x: 0, y: 0.25, z: 0 } }), {
       point: { x: 0, y: 0, z: 0 },
       clearance: -0.25,
@@ -86,25 +95,25 @@ describe("preparePhysicalShapeFaceContact finite supports", () => {
       transform: { ...IDENTITY, position: { x: 0.5, y: 0.5, z: 0.5 } },
       radius: 1,
     };
-    const gap = preparePhysicalShapeFaceContact(IDENTITY, rectangle(0.508, 0.51, 0.508, 0.51))(sphere)(IDENTITY);
+    const gap = admitFace(IDENTITY, rectangle(0.508, 0.51, 0.508, 0.51))(sphere)(IDENTITY);
     assert.ok(gap !== undefined && nclose(gap.clearance, 0.5 - Math.sqrt(1 - 2 * 0.008 ** 2), 1e-12));
   });
 
   it("clips a tipped box to a distant reversed patch", () => {
-    const clipped = preparePhysicalShapeFaceContact(IDENTITY, rectangle(0.65, 0.7, -0.1, 0.1).reverse())(box)(IDENTITY);
+    const clipped = admitFace(IDENTITY, rectangle(0.65, 0.7, -0.1, 0.1).reverse())(box)(IDENTITY);
     assert.ok(clipped !== undefined && nclose(clipped.clearance, 0.3 + 0.65 - 0.05 * Math.SQRT2, 1e-12));
   });
 
   it("retains the full witness patch under a broad sole", () => {
-    const broad = preparePhysicalShapeFaceContact(IDENTITY, rectangle(-0.05, 0.05, -0.1, 0.1))({ ...box, transform: IDENTITY })(IDENTITY);
+    const broad = admitFace(IDENTITY, rectangle(-0.05, 0.05, -0.1, 0.1))({ ...box, transform: IDENTITY })(IDENTITY);
     assert.equal(broad?.patch?.length, 4);
     assert.ok(nclose(broad!.clearance, -0.05, 1e-12));
   });
 
   it("touches an off-centre patch with a flat cap and clears a diagonal one", () => {
-    const touch = preparePhysicalShapeFaceContact(IDENTITY, rectangle(0.1, 0.12, -0.02, 0.02))(circle)(IDENTITY);
+    const touch = admitFace(IDENTITY, rectangle(0.1, 0.12, -0.02, 0.02))(circle)(IDENTITY);
     assert.ok(touch !== undefined && Math.abs(touch.clearance) < 1e-12);
-    assert.equal(preparePhysicalShapeFaceContact(IDENTITY, rectangle(0.12, 0.14, 0.12, 0.14))(circle)(IDENTITY), undefined);
+    assert.equal(admitFace(IDENTITY, rectangle(0.12, 0.14, 0.12, 0.14))(circle)(IDENTITY), undefined);
   });
 
   it("leaves a concave cutout clear while one lobe bears the sphere", () => {
@@ -116,7 +125,7 @@ describe("preparePhysicalShapeFaceContact finite supports", () => {
       { x: 0.3, y: 0, z: 1 },
       { x: 0, y: 0, z: 1 },
     ];
-    const read = preparePhysicalShapeFaceContact(IDENTITY, concave)({
+    const read = admitFace(IDENTITY, concave)({
       id: "sphere",
       kind: "sphere",
       material: "fixture",

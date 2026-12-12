@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBearing,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { motionHumanBearingCouple } from "../internal/assisted-transitions/motionHumanBearingCouple";
@@ -34,14 +36,12 @@ export namespace AutoMovieMotionHumanBearing {
    * @param props The phases, the chest site, the pressing contact, the depth
    *   and the window.
    * @returns One compression track and its `compress.limit` default use.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `depth` or `end` for
-   *   a nonpositive depth or empty window, `reach` on `depth` above the
-   *   body's compression limit, or `participant` on `by` for a missing contact.
+   * Refuse a depth outside the body's compression range or an unbound contact.
    */
   export function compress<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBearing.ICompress<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
     return bearingCompress<Instant>(context, props);
   }
 
@@ -62,12 +62,17 @@ export namespace AutoMovieMotionHumanBearing {
    * site claims that site); `phases`, the act's phases; `from`, the instant it
    * bears from; `to`, the instant it lets go (absent: it bears past the
    * action); `replaces`, the supports it takes over, released once it bears
-   * (absent: none); `load`, the weight it bears (absent: none declared).
+   * (absent: none); `load`, the weight it bears (absent: none declared);
+   * `shape`, a bearing hand's shape (absent: `flat`); `align`, how a bearing
+   * hand meets the target (absent: `contact`, pressed into it; `frame`, at
+   * the target's own frame with its attitude held); `exact`, a hand whose
+   * contact point must meet the target without endpoint scatter.
    *
    * Result: a part. A hand or a foot is brought onto the surface by
    * `AutoMovieMotionHumanReach` (its limb's channels, defaults and any trunk
-   * lean are that owner's), a flat palm free to turn about its own normal on
-   * the surface and a sole held whole. A held prop's point is brought there by
+   * lean are that owner's), a pressed hand in its shape free to turn about its
+   * own palm's normal on the surface, a hand aligned to the target's frame
+   * held at it, and a sole held whole. A held prop's point is brought there by
    * the arm holding the prop, and its bearing is recorded on that hand. Any
    * other part writes no channel: the base or an earlier part must bring it
    * there. The part adds one contact window on the surface over the bearing
@@ -91,7 +96,9 @@ export namespace AutoMovieMotionHumanBearing {
    *   point bears; take it into a hand first, or bear the hand itself;
    * - `parameter` (axis `effector`): a worn prop's point, whose wearing segment
    *   the entry does not record; bear that segment (the hand for a glove, the
-   *   forearm for a strapped shield).
+   *   forearm for a strapped shield);
+   * - `parameter` (axis `shape`, `align` or `exact`): a hand setting on
+   *   another effector; bear a hand, or drop the setting.
    *
    * Variation: a hand's or foot's path varies with skill and seed as
    * `AutoMovieMotionHumanReach` varies it; the contact and claim do not.
@@ -104,14 +111,13 @@ export namespace AutoMovieMotionHumanBearing {
    * @param context The occurrence's context.
    * @param props The body part, the surface, the window, the supports it
    *   replaces and the load.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `base`, `reach`, `affordance`,
-   *   `participant` or `parameter`, as above.
+   * @returns The bearing part, or reach findings with any motion the limb
+   *   completed before the bearing was declined.
    */
   export function bear<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBearing.IBear<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof bearingBear<Instant>> {
     return bearingBear<Instant>(context, props);
   }
 
@@ -231,14 +237,13 @@ export namespace AutoMovieMotionHumanBearing {
    * @param context The occurrence's context.
    * @param props The role, the performers, the keys, the extra load and the
    *   window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter`, `participant` or
-   *   `reach`, as above.
+   * @returns The placed role, or the parameter, participant or reach findings
+   *   from preparing it.
    */
   export function couple<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanBearing.ICouple<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof motionHumanBearingCouple<Instant>> {
     return motionHumanBearingCouple(context, props);
   }
 }

@@ -7,7 +7,13 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 export namespace IAutoMovieProjectIrradianceProbe {
   /** A probe's cube. */
   export interface IProps {
-    /** Texels along each face side, a positive safe integer. */
+    /**
+     * Texels along each face side, a positive safe integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
+     */
     size: number;
 
     /** Six faces covering every direction once, in any order. */

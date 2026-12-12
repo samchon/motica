@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type {
   IAutoMovieFluidDomain,
   IAutoMovieFluidSpray,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { validateFluidDomain } from "./validateFluidDomain";
@@ -49,14 +49,14 @@ function pond(partial: Partial<IAutoMovieFluidDomain> = {}): IAutoMovieFluidDoma
   };
 }
 
-function refusals(validation: IAutoMovieValidation): [string, string][] {
+function refusals(validation: IAutoMovieConstraintValidation): [string, string][] {
   return validation.success
     ? []
-    : validation.violations.map((v) => [v.path, v.expected]);
+    : validation.errors.map((v) => [v.path, v.expected]);
 }
 
 test("admits a stable, consistent domain", () => {
-  assert.deepEqual(validateFluidDomain({ domain: pond() }), { success: true });
+  assert.deepEqual(validateFluidDomain({ domain: pond() }), { success: true, value: null });
 });
 
 test("refuses lattice counts and sizes, then the arrays they size", () => {
@@ -90,7 +90,10 @@ test("refuses a lattice over the cell budget with the excess as overshoot", () =
     domain: pond({ grid: { columns: 65_537, rows: 1, cellX: 1, cellZ: 1, origin: { x: 0, y: 0, z: 0 } } }),
   });
   assert.ok(validation.success === false);
-  assert.deepEqual(validation.violations[0], {
+  assert.deepEqual(validation.errors[0], {
+    domain: "constraint",
+    reason: "fluid lattice must hold at most 65536 cells, but declared 65537",
+    fix: "Use a value for $input.grid that meets the requirement (fluid lattice must hold at most 65536 cells, but declared 65537)",
     kind: "range",
     path: "$input.grid",
     expected: "fluid lattice must hold at most 65536 cells, but declared 65537",
@@ -108,7 +111,7 @@ test("refuses solver scalars and an unstable step with its Courant excess", () =
   });
   assert.ok(unstable.success === false);
   assert.deepEqual(
-    unstable.violations.map((v) => [v.path, v.expected]),
+    unstable.errors.map((v) => [v.path, v.expected]),
     [
       ["$input.solver.drag", "drag must be >= 0, but was -1"],
       ["$input.solver.dryDepth", "dry depth must be >= 0, but was -1"],
@@ -119,12 +122,12 @@ test("refuses solver scalars and an unstable step with its Courant excess", () =
       ],
     ],
   );
-  assert.deepEqual(unstable.violations.slice(0, 3).map((v) => v.overshoot), [
+  assert.deepEqual(unstable.errors.slice(0, 3).map((v) => v.overshoot), [
     undefined,
     undefined,
     undefined,
   ]);
-  assert.ok(Math.abs(unstable.violations[3]!.overshoot! - (Math.SQRT2 - 1)) <= 1e-15);
+  assert.ok(Math.abs(unstable.errors[3]!.overshoot! - (Math.SQRT2 - 1)) <= 1e-15);
 });
 
 test("skips the Courant comparison while an operand is nonpositive", () => {

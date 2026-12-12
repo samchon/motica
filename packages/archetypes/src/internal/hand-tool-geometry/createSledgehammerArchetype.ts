@@ -10,6 +10,9 @@ import { FOREST_AXE_HICKORY } from "./FOREST_AXE_HICKORY";
 import { SLEDGEHAMMER_BANDS } from "./SLEDGEHAMMER_BANDS";
 import { SLEDGEHAMMER_HANDLE_RADIUS } from "./SLEDGEHAMMER_HANDLE_RADIUS";
 import { SLEDGEHAMMER_UNITS } from "./SLEDGEHAMMER_UNITS";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A sledgehammer or a pickaxe: a heavy head on a long handle, swung in two
@@ -18,16 +21,18 @@ import { SLEDGEHAMMER_UNITS } from "./SLEDGEHAMMER_UNITS";
 export function createSledgehammerArchetype(
   params: AutoMovieArchetypeSledgehammer.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSledgehammer.Affordance,
   AutoMovieArchetypeSledgehammer.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSledgehammer.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "sledgehammer",
       SLEDGEHAMMER_UNITS,
       seed,
       params,
+      errors,
     );
   const { length, head, headMass }: Record<"length" | "head" | "headMass", number> =
     draw.dimensions({
@@ -35,19 +40,29 @@ export function createSledgehammerArchetype(
       head: SLEDGEHAMMER_BANDS.head,
       headMass: SLEDGEHAMMER_BANDS.headMass,
     });
-  // The whole weighs at least the head and the hickory handle's own volume.
-  const handle: number =
-    FOREST_AXE_HICKORY * Math.PI * SLEDGEHAMMER_HANDLE_RADIUS ** 2 * (length - 0.08);
+  const kind: AutoMovieArchetypeSledgehammer.Kind = params.kind ?? "sledgehammer";
+  if (kind !== "sledgehammer" && kind !== "pickaxe")
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "sledgehammer",
+      axis: "kind",
+      value: kind,
+      feasible: { kind: "alternatives", values: ["sledgehammer", "pickaxe"] },
+      reason: "the tool has no head profile with this kind",
+      fix: "choose a sledgehammer or a pickaxe",
+    }));
+  // Check the stated mass band independently, and include the calculated
+  // hickory handle and head when both inputs are available.
+  const band = SLEDGEHAMMER_BANDS.mass;
+  const minimum: number = Number.isFinite(length) && Number.isFinite(headMass)
+    ? Math.max(band.minimum, headMass +
+        FOREST_AXE_HICKORY * Math.PI * SLEDGEHAMMER_HANDLE_RADIUS ** 2 * (length - 0.08))
+    : band.minimum;
   const { mass }: Record<"mass", number> = draw.dimensions({
-    mass: AutoMovieArchetypeBand.of(
-      "kg",
-      Math.max(SLEDGEHAMMER_BANDS.mass.minimum, headMass + handle),
-      SLEDGEHAMMER_BANDS.mass.maximum,
-      SLEDGEHAMMER_BANDS.mass.source,
-      SLEDGEHAMMER_BANDS.mass.provisional,
-    ),
+    mass: AutoMovieArchetypeBand.of("kg", minimum, band.maximum, band.source, band.provisional),
   });
-  const pick: boolean = params.kind === "pickaxe";
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
+  const pick: boolean = kind === "pickaxe";
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSledgehammer.Affordance,
     AutoMovieArchetypeSledgehammer.Dimension
@@ -102,5 +117,5 @@ export function createSledgehammerArchetype(
     aperture: 2 * SLEDGEHAMMER_HANDLE_RADIUS,
     length: length - 0.08,
   });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

@@ -93,7 +93,6 @@ describe("AutoMovieEngineShot.performShot", (): void => {
           ],
         },
         staged: {
-          success: true,
           mounts: [],
           scene: {
             id: "studio",
@@ -149,8 +148,9 @@ describe("AutoMovieEngineShot.performShot", (): void => {
     }
 
     function intent(result: IAutoMoviePerformedShot): IAutoMovieCameraIntent {
-      if (!result.success) throw new Error(JSON.stringify(result.violations));
-      return result.shot.cameraIntent![0]!;
+      if (!result.success) throw new Error(JSON.stringify(result.errors));
+      assert.ok(result.value !== null);
+      return result.value.shot.cameraIntent![0]!;
     }
 
     const single: IAutoMovieCameraIntent = intent(perform(point));
@@ -187,7 +187,7 @@ describe("AutoMovieEngineShot.performShot", (): void => {
       nodes: ["marker", "missing"],
     });
     assert.ok(!missing.success &&
-        missing.violations.some(
+        missing.errors.some(
           ({ path }) => path === "$input.draft[0].focusPull.to.nodes[1]",
         ), "missing group member refuses the destination");
   });
@@ -226,8 +226,9 @@ describe("AutoMovieEngineShot.performShot", (): void => {
         registered,
         [createDoorPropSpec()],
       );
-      if (!result.success) assert.fail(JSON.stringify(result.violations));
-      const [baked, ...authored]: IAutoMovieClip[] = result.shot.objectMotions;
+      if (!result.success) assert.fail(JSON.stringify(result.errors));
+      assert.ok(result.value !== null);
+      const [baked, ...authored]: IAutoMovieClip[] = result.value.shot.objectMotions;
       assert.equal(baked?.id, "attach:tag");
       assert.deepEqual(
         baked.tracks.map(
@@ -311,7 +312,6 @@ describe("AutoMovieEngineShot.performShot", (): void => {
         ],
       },
       staged: {
-        success: true,
         mounts: [],
         scene: {
           id: "studio",
@@ -386,9 +386,10 @@ describe("AutoMovieEngineShot.performShot", (): void => {
     const pair: IAutoMoviePerformedShot = perform([first, second]);
     if (!single.success || !pair.success)
       throw new Error(JSON.stringify([single, pair]));
+    assert.ok(pair.value !== null);
     assert.ok(singleReads > 0, "the shot reads the authored motion");
     assert.deepEqual(reads, singleReads, "same authored motion reads for one or two emitters");
-    const clips: IAutoMovieClip[] = pair.shot.lightMotions ?? [];
+    const clips: IAutoMovieClip[] = pair.value.shot.lightMotions ?? [];
     assert.deepEqual(clips.map(({ id }) => id), [first.id, second.id], "light order");
     const nearTrack: IAutoMovieTrack = clips[0]!.tracks[0]!;
     const farTrack: IAutoMovieTrack = clips[1]!.tracks[0]!;
@@ -411,9 +412,9 @@ describe("AutoMovieEngineShot.performShot", (): void => {
       { ...second, sampleTimes: undefined },
     ]);
     assert.ok(!missing.success &&
-        missing.violations.some(
+        missing.errors.some(
           ({ path, expected }) =>
-            path === "$input.practicalLights[1]" &&
+            path === "$input.practicalLights[1].sampleTimes" &&
             expected === "practical light sample times are required for a moving prop",
         ), "later binding still requires explicit samples");
   });

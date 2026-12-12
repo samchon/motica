@@ -79,6 +79,8 @@ export interface IAutoMovieProductionSoundEvent {
    * Modeled spread reduces the centroid's pan magnitude. As spread becomes
    * small relative to distance, this formula approaches the point-source
    * result; it does not measure each member's stereo contribution.
+   *
+   * @minimum -1
    */
   pan: number;
 
@@ -96,7 +98,7 @@ export interface IAutoMovieProductionSoundEvent {
 
   /**
    * Direct-path propagation result when the production selected a profile.
-   * Omitted only on the legacy dry path.
+   * Omitted on the dry path.
    */
   propagation?: IAutoMovieProductionSoundEvent.IPropagation;
 

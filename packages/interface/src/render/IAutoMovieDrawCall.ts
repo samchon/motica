@@ -1,3 +1,4 @@
+import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiagnostics";
 import type { IAutoMovieInspectionRequest } from "./IAutoMovieInspectionRequest";
 
 /**
@@ -26,10 +27,16 @@ export interface IAutoMovieDrawCall {
   height: number;
 
   /**
-   * Seconds over whose drawn boxes a fitted view is framed, the drawn second
-   * among them; ignored by `film`, fixed and subject views.
+   * Seconds whose drawn boxes frame a fitted view, including the drawn second
+   * for a new fit. Ignored by `film`, fixed and subject views.
    */
   frame: number[];
+
+  /**
+   * Prepare one fitted view's framing for a preview, or reuse that framing
+   * with the same view and selection. A reuse call leaves `frame` empty.
+   */
+  framing?: IAutoMovieDrawCall.IFraming;
 
   /**
    * Font pixel size in picture pixels of the labels the host stamps, which
@@ -46,6 +53,12 @@ export interface IAutoMovieDrawCall {
   /** Omit the placed-scene diagnostic packet for this picture. */
   omitInspectionDiagnostics?: true;
 
+  /** Draw the review witnesses over a diagnostic shade as well as beauty. */
+  drawInspectionDiagnostics?: true;
+
+  /** Half-open source time window whose exact witness points this picture shows. */
+  witnessWindow?: IAutoMovieInspectionDiagnostics.IInterval;
+
   /**
    * `transparent` draws the `beauty` pass over a transparent background: the
    * scene's own backdrop is left undrawn, the target is cleared to alpha 0, and
@@ -60,4 +73,15 @@ export interface IAutoMovieDrawCall {
    * its convention.
    */
   background?: "transparent";
+}
+
+export namespace IAutoMovieDrawCall {
+  /** A fitted preview's preparation or reuse at its source clock identity. */
+  export interface IFraming {
+    /** Prepare from the supplied seconds, or reuse the previous preparation. */
+    type: "prepare" | "reuse";
+
+    /** Stable identity of this fitted view's frame grid. */
+    clock: string;
+  }
 }

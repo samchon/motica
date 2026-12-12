@@ -6,10 +6,12 @@ import {
   AutoMovieEngineRigidTransform,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieMotionFrameTargetLink,
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -17,12 +19,14 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieSkeletonPoseResolution,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import { UP } from "../reference-frames/UP";
 import { prepareExternalHumanFrame } from "../reference-frames/prepareExternalHumanFrame";
@@ -41,33 +45,34 @@ export function prepareBaseNestle<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.INestle<Instant>,
   entered: IAutoMovieMotionHumanPreparedPart,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPreparedPart | null
+> {
   const { phases, region, partner, partnerRegion }: IAutoMovieMotionHumanBase.INestle<Instant> = props;
   const start: number = phases.time(props.start);
   const end: number = phases.time(props.end);
   if (!(0 <= start && start < end && end <= phases.end))
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "end",
       value: end,
       reason: "the slide needs a positive window within the action",
       fix: "place the end after the start within the phases",
-    });
+    }]);
   if (partner === context.subject)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "participant",
       axis: "partner",
       value: partner,
       reason: "the receiving region must belong to another performer",
       fix: "name the partner carrying the receiving region",
-    });
-  const gap: number = AutoMovieMotionHumanRefusal.Bound.within(
-    "gap",
-    props.gap ?? 0,
-    0,
-    Infinity,
-    "m",
+    }]);
+  const gap: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+    "gap", props.gap ?? 0, { kind: "range", minimum: 0, maximum: null, unit: "m" },
   );
+  if (!gap.success) return humanValidationFailure(context, gap.errors);
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const surface: IAutoMovieMotionHumanBody["surfaces"]["regions"][typeof region] =
     body.surfaces.regions[region];
@@ -79,49 +84,61 @@ export function prepareBaseNestle<Instant extends string>(
     AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(surface)(
       posed.map(entry.pose)[AutoMovieEngineBoneIndex[bone]]!,
     );
-  const partnerBone: AutoMovieHumanoidBone =
-    context.performer(partner).body.surfaces.regions[partnerRegion].bone;
-  const target: IAutoMovieMotionFrameTargetLink =
-    { type: "link", entity: partner, link: partnerBone };
   const site: IAutoMovieMotionFrameTargetSite =
     { type: "site", entity: partner, site: partnerRegion };
-  const receiving: IAutoMovieRigidTransform = prepareExternalHumanFrame(context, site).at(
-    end,
-  );
-  const carrier: IAutoMovieRigidTransform = prepareExternalHumanFrame(context, target).at(
-    end,
-  );
+  const receiving: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, site).at(end);
+  if (!receiving.success) return { ...receiving, value: entered };
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
-    receiving.rotation,
+    receiving.value.rotation,
     UP,
   );
   const wanted: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
-    receiving.position,
+    receiving.value.position,
     normal,
-    gap,
+    gap.value,
   );
   const slide: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(wanted, own);
   if (Math.abs(slide.y) > AutoMovieEngineFilmTolerance.SITE)
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "reach",
-      axis: "region",
-      value: slide.y,
-      reason: "the contact would lift the body off its support or drive it into it",
-      fix: "stage the two regions at the same bearing height",
-    });
+    return {
+      ...humanValidationFailure(context, [{
+        kind: "reach",
+        axis: "region",
+        value: slide.y,
+        reason: "the contact would lift the body off its support or drive it into it",
+        fix: "stage the two regions at the same bearing height",
+      }], end, receiving.value.position),
+      value: entered,
+      ...(receiving.warnings === undefined ? {} : { warnings: receiving.warnings }),
+    };
+  const bound: ReturnType<typeof readHumanPerformerBinding> = readHumanPerformerBinding(context, partner, end);
+  if (!bound.success) return {
+    ...bound,
+    value: entered,
+    ...(receiving.warnings === undefined ? {} : { warnings: receiving.warnings }),
+  };
+  const partnerBone: AutoMovieHumanoidBone =
+    bound.value.body.surfaces.regions[partnerRegion].bone;
+  const target: IAutoMovieMotionFrameTargetLink =
+    { type: "link", entity: partner, link: partnerBone };
+  const carrier: ReturnType<ReturnType<typeof prepareExternalHumanFrame>["at"]> =
+    prepareExternalHumanFrame(context, target).at(end);
+  const warnings: IAutoMovieMotionError[] = [...(receiving.warnings ?? []), ...(carrier.warnings ?? [])];
+  const notices: Pick<typeof carrier, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!carrier.success) return { ...carrier, ...notices, value: entered };
   const opening: IAutoMovieVector3 = entry.pose.root?.translation ?? entry.posture.root;
   const rotation: IAutoMovieQuaternion = entry.pose.root?.rotation ?? humanPostureHeading(entry.posture);
   const closed: IAutoMovieVector3 = AutoMovieEngineVector3.add(opening, {
     ...slide,
     y: 0,
   });
-  const settled: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(carrier)(
+  const settled: IAutoMovieRigidTransform = AutoMovieEngineRigidTransform.prepareRelative(carrier.value)(
     {
       position: closed,
       rotation,
     },
   );
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     ...entered,
     inputs: [...entered.inputs, { name: INPUT, target }],
     tracks: [
@@ -161,4 +178,5 @@ export function prepareBaseNestle<Instant extends string>(
       },
     ],
   });
+  return { success: true, value, ...notices };
 }

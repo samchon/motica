@@ -33,6 +33,7 @@ import {
 import { planGuidePassOutputs } from "../internal/capture-guides/planGuidePassOutputs";
 import { createCaptureMemory } from "../internal/test/render/capture/createCaptureMemory";
 import { nrows } from "../internal/test/render/nrows";
+import { requireVideoValue } from "../internal/test/requireVideoValue";
 
 describe("motion trails", (): void => {
   /**
@@ -132,7 +133,7 @@ describe("motion trails", (): void => {
     });
     try {
       const inactive = await capture(undefined);
-      const legacy = await capture([providerless]);
+      const motionless = await capture([providerless]);
       const selected = await capture([
         providerless,
         { ...trail, path: "another-actor" },
@@ -145,8 +146,8 @@ describe("motion trails", (): void => {
       assert.equal(unsolicited.bytes, unselected.bytes);
       assert.deepEqual(unsolicited.stills, unselected.stills);
       assert.equal("motionTrails" in unsolicited.row, false);
-      assert.equal(legacy.bytes, inactive.bytes);
-      assert.deepEqual(legacy.stills, inactive.stills);
+      assert.equal(motionless.bytes, inactive.bytes);
+      assert.deepEqual(motionless.stills, inactive.stills);
       assert.deepEqual(selected.stills, inactive.stills);
       assert.equal("motionTrails" in inactive.row, false);
       assert.deepEqual(selected.row.motionTrails, [trail]);
@@ -155,14 +156,14 @@ describe("motion trails", (): void => {
         selected.record.rows,
       );
       const observed = AutoMovieEngineCaptureRecord.observe(selected.record);
-      assert.equal(observed.success, true);
-      assert.equal(observed.rows[0]?.success, true);
-      assert.deepEqual(observed.rows[0]?.motionTrails, [trail]);
+      assert.ok(observed.success && observed.value !== null);
+      assert.equal(observed.value.rows[0]?.success, true);
+      assert.deepEqual(observed.value.rows[0]?.motionTrails, [trail]);
       assert.equal(
-        AutoMovieEngineCaptureRecord.observe(legacy.record).success,
+        AutoMovieEngineCaptureRecord.observe(motionless.record).success,
         true,
       );
-      assert(AutoMovieEngineCaptureRecord.comparison(legacy.record));
+      assert(AutoMovieEngineCaptureRecord.comparison(motionless.record));
 
       const excessiveTimes = Array.from({ length: 1_202 }, (_, at) => at / 60);
       for (const value of [
@@ -201,10 +202,9 @@ describe("motion trails", (): void => {
           ...selected.record,
           rows: [{ ...selected.row, motionTrails: value }],
         };
-        assert.deepEqual(AutoMovieEngineCaptureRecord.observe(corrupt), {
-          success: false,
-          reason: "malformed",
-        });
+        const refused = AutoMovieEngineCaptureRecord.observe(corrupt);
+        assert.ok(!refused.success && refused.value === null);
+        assert.equal(refused.errors[0]?.cause, "malformed");
         assert.equal(AutoMovieEngineCaptureRecord.comparison(corrupt), null);
       }
       const failed = {
@@ -212,10 +212,9 @@ describe("motion trails", (): void => {
         rows: [{ ...selected.row, success: false, cause: "aborted" }],
       };
       assert.equal(AutoMovieEngineCaptureRecord.comparison(failed), null);
-      assert.deepEqual(AutoMovieEngineCaptureRecord.observe(failed), {
-        success: false,
-        reason: "malformed",
-      });
+      const refused = AutoMovieEngineCaptureRecord.observe(failed);
+      assert.ok(!refused.success && refused.value === null);
+      assert.equal(refused.errors[0]?.cause, "malformed");
     } finally {
       await session.close();
     }
@@ -223,7 +222,7 @@ describe("motion trails", (): void => {
     async function capture(evidence: typeof tracks, selectTrail: boolean = true) {
       tracks = evidence;
       const memory = createCaptureMemory();
-      const plan = AutoMovieRenderCapture.plan({
+      const plan = requireVideoValue(AutoMovieRenderCapture.plan({
         request: AutoMovieRenderCapture.parsePlanRequest(
           new URLSearchParams(
             selectTrail ? "at=1.5&trail=walker&reach=.25&ticks=4" : "at=1.5",
@@ -231,7 +230,7 @@ describe("motion trails", (): void => {
         ),
         subject: session.subject,
         cuts: [],
-      });
+      }));
       const result = await AutoMovieRenderCapture.run({
         plan,
         draw: (cell) => session.drawing(cell, plan),
@@ -243,7 +242,7 @@ describe("motion trails", (): void => {
         }),
         revision: "same-source",
         match: "cell",
-      });
+      }).then(requireVideoValue);
       const bytes: string = memory.text("capture/record.json");
       const record = JSON.parse(bytes) as typeof result;
       const row = record.rows[0];
@@ -336,6 +335,7 @@ describe("plan request keys", (): void => {
     ],
     stages: [["stages", "color"]],
     longest: [["longest", "2576"]],
+    pixels: [["pixels", "3588000"]],
     smallest: [["smallest", "256"]],
     reduction: [["reduction", "nearest"]],
     round: [["round", "after"]],
@@ -347,6 +347,8 @@ describe("plan request keys", (): void => {
     parts: [["parts", "hero"]],
     hide: [["hide", "prop"]],
     shade: [["shade", "faces"]],
+    depth: [["depth", "relative"]],
+    pose: [["pose", "bone-segments"]],
     surface: [["surface", "0"]],
     marks: [["marks", "curve/**"]],
     sliver: [["sliver", "6"]],
@@ -504,7 +506,7 @@ describe("host request parity", (): void => {
         "clay",
         "hero/*",
         0.05,
-        { longest: 2576, smallest: 240, reduction: "nearest" },
+        { longest: 2576, pixels: 1176000, smallest: 240, reduction: "nearest" },
         "after",
         "before",
         2,
@@ -633,13 +635,13 @@ describe("finding diff", (): void => {
       fps: number = SUBJECT.fps,
       shotSeconds?: (seconds: number) => number,
     ): Promise<IAutoMovieCaptureFindingDiff | undefined> {
-      const plan: IAutoMovieCapturePlan = AutoMovieRenderCapture.plan({
+      const plan: IAutoMovieCapturePlan = requireVideoValue(AutoMovieRenderCapture.plan({
         request: AutoMovieRenderCapture.parsePlanRequest(
           new URLSearchParams(text),
         ),
         subject: { ...SUBJECT, fps },
         cuts: [],
-      });
+      }));
       const record: Extract<IAutoMovieCaptureRecord, { state: "complete" }> =
         await AutoMovieRenderCapture.run({
           plan,
@@ -677,7 +679,7 @@ describe("finding diff", (): void => {
           }),
           revision: "r",
           match: "cell",
-        });
+        }).then(requireVideoValue);
       return record.comparison?.findings;
     }
     function finding(
@@ -1035,23 +1037,23 @@ describe("finding diff", (): void => {
       ],
     );
 
-    const legacyPath: string = "out/rounds/k4/record.json";
-    const legacy: Extract<IAutoMovieCaptureRecord, { state: "complete" }> =
-      JSON.parse(memory.text(legacyPath));
+    const unclockedPath: string = "out/rounds/k4/record.json";
+    const unclocked: Extract<IAutoMovieCaptureRecord, { state: "complete" }> =
+      JSON.parse(memory.text(unclockedPath));
     await memory.storage.writeFile(
-      legacyPath,
+      unclockedPath,
       JSON.stringify({
-        ...legacy,
+        ...unclocked,
         diagnostics: {
-          ...legacy.diagnostics,
-          coverage: legacy.diagnostics?.coverage.map((range) => ({
+          ...unclocked.diagnostics,
+          coverage: unclocked.diagnostics?.coverage.map((range) => ({
             ...range,
             sampledShotClock: undefined,
           })),
         },
       }),
     );
-    async function atLegacy(
+    async function atUnclocked(
       seconds: string,
       round: string,
     ): Promise<IAutoMovieCaptureFindingDiff | undefined> {
@@ -1063,7 +1065,7 @@ describe("finding diff", (): void => {
         shotTime,
       );
     }
-    assert.deepEqual([await atLegacy("1", "k5"), await atLegacy("0.5", "k6")].map(states),
+    assert.deepEqual([await atUnclocked("1", "k5"), await atUnclocked("0.5", "k6")].map(states),
       [
         ["same", ["a:unmatched:not-sampled"]],
         ["worse", ["a:new"]],
@@ -1165,13 +1167,13 @@ describe("run order", (): void => {
   test("writes every still, sheet and record in order under the round's root", async (): Promise<void> => {
     const memory: createCaptureMemory.IMemory = createCaptureMemory();
     function plan(text: string): IAutoMovieCapturePlan {
-      return AutoMovieRenderCapture.plan({
+      return requireVideoValue(AutoMovieRenderCapture.plan({
         request: AutoMovieRenderCapture.parsePlanRequest(
           new URLSearchParams(text),
         ),
         subject: SUBJECT,
         cuts: [],
-      });
+      }));
     }
     const drawn: string[] = [];
     async function draw(
@@ -1209,7 +1211,7 @@ describe("run order", (): void => {
         }),
         revision: "abc123",
         match: "cell",
-      });
+      }).then(requireVideoValue);
     }
 
     // 1. The order of calls.
@@ -1433,7 +1435,7 @@ describe("failed cells", (): void => {
    */
   test("records a failed cell and marks it on the sheet without stopping the run", async (): Promise<void> => {
     const memory: createCaptureMemory.IMemory = createCaptureMemory();
-    const plan: IAutoMovieCapturePlan = AutoMovieRenderCapture.plan({
+    const plan: IAutoMovieCapturePlan = requireVideoValue(AutoMovieRenderCapture.plan({
       request: AutoMovieRenderCapture.parsePlanRequest(
         new URLSearchParams("at=0.5,1,1.5"),
       ),
@@ -1448,7 +1450,7 @@ describe("failed cells", (): void => {
         marks: [],
       },
       cuts: [],
-    });
+    }));
     function fill(width: number, height: number): IAutoMovieRasterImage {
       const pixels: Uint8ClampedArray = new Uint8ClampedArray(width * height * 4);
       for (let offset: number = 0; offset < pixels.length; offset += 4)
@@ -1478,7 +1480,7 @@ describe("failed cells", (): void => {
         }),
         revision: "r",
         match: "cell",
-      });
+      }).then(requireVideoValue);
     assert.deepEqual([...memory.files.keys()].sort((a: string, b: string): number =>
         a < b ? -1 : a > b ? 1 : 0,
       ),
@@ -1588,13 +1590,13 @@ describe("graphics plate", (): void => {
       drawables: [],
       marks: [],
     };
-    const plan: IAutoMovieCapturePlan = AutoMovieRenderCapture.plan({
+    const plan: IAutoMovieCapturePlan = requireVideoValue(AutoMovieRenderCapture.plan({
       request: AutoMovieRenderCapture.parsePlanRequest(
         new URLSearchParams("at=0&passes=beauty,graphics"),
       ),
       subject,
       cuts: [],
-    });
+    }));
     await AutoMovieRenderCapture.run({
       plan,
       draw: async (): Promise<IAutoMovieCaptureDrawing> => ({
@@ -1610,7 +1612,7 @@ describe("graphics plate", (): void => {
       }),
       revision: "r",
       match: "cell",
-    });
+    }).then(requireVideoValue);
     function still(pass: string): Uint8Array {
       return [...memory.files].find(([path]: [string, Uint8Array]): boolean =>
         path.endsWith(`-${pass}.png`),
@@ -1733,16 +1735,16 @@ describe("video pairing", (): void => {
         root: "out",
         run: runner(report, held),
         revision: "r",
-      });
+      }).then(requireVideoValue);
     }
 
     /** Write a round that draws the source in a different backend. */
     async function source(text: string): Promise<void> {
-      const plan: IAutoMovieCapturePlan = AutoMovieRenderCapture.plan({
+      const plan: IAutoMovieCapturePlan = requireVideoValue(AutoMovieRenderCapture.plan({
         request: request(text),
         subject: SOURCE,
         cuts: [],
-      });
+      }));
       await AutoMovieRenderCapture.run({
         plan,
         folder: await AutoMovieRenderCaptureFolder.open({
@@ -1760,7 +1762,7 @@ describe("video pairing", (): void => {
           labels: [],
           backend: "swiftshader",
         }),
-      });
+      }).then(requireVideoValue);
     }
     await source("rate=2&round=source");
 

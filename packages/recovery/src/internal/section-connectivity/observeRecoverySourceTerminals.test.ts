@@ -4,6 +4,7 @@ import type { AutoMovieVector3Tuple, IAutoMovieRecoverySourceTerminal } from "@a
 
 import { prepareRecoveryMeshIncidence } from "../chart-topology/prepareRecoveryMeshIncidence";
 import { observeRecoverySourceTerminals } from "./observeRecoverySourceTerminals";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("observeRecoverySourceTerminals", (): void => {
   /** A closed right tetrahedron with outward faces; its apex (0, 0, 3) is the only distal vertex. */
@@ -15,12 +16,12 @@ describe("observeRecoverySourceTerminals", (): void => {
     coordinateMm: number,
     support: number[],
   ): IAutoMovieRecoverySourceTerminal[] {
-    return observeRecoverySourceTerminals({
+    return requireRecoveryValue(observeRecoverySourceTerminals({
       prepared: prepareRecoveryMeshIncidence({ triangles: faces, exactCoordinateAliases: false }, vertices),
       heights,
       axis: [0, 0, 1],
       seeds: [{ coordinateMm, loopIndex: 0, curveName: "tip", faces: new Set(support) }],
-    });
+    }));
   }
 
   test("qualifies the apex as a single tip with its critical bracket", (): void => {
@@ -53,23 +54,22 @@ describe("observeRecoverySourceTerminals", (): void => {
     const [terminal] = observe(triangles, 3, [1, 2, 3]);
     assert.deepEqual(terminal?.diagnostics, ["Seed has no source projection strictly beyond its plane"]);
     assert.deepEqual(
-      observeRecoverySourceTerminals({
+      requireRecoveryValue(observeRecoverySourceTerminals({
         prepared: prepareRecoveryMeshIncidence({ triangles, exactCoordinateAliases: false }, vertices),
         heights,
         axis: [0, 0, 1],
         seeds: [],
-      }),
+      })),
       [],
     );
-    assert.throws(
-      () =>
-        observeRecoverySourceTerminals({
-          prepared: prepareRecoveryMeshIncidence({ triangles, exactCoordinateAliases: false }, vertices),
-          heights: [1, 1, 1, 1],
-          axis: [0, 0, 1],
-          seeds: [{ coordinateMm: 0, loopIndex: 0, curveName: "tip", faces: new Set([0]) }],
-        }),
-      /needs a source projection range/u,
-    );
+    const refused = observeRecoverySourceTerminals({
+      prepared: prepareRecoveryMeshIncidence({ triangles, exactCoordinateAliases: false }, vertices),
+      heights: [1, 1, 1, 1],
+      axis: [0, 0, 1],
+      seeds: [{ coordinateMm: 0, loopIndex: 0, curveName: "tip", faces: new Set([0]) }],
+    });
+    assert.equal(refused.success, false);
+    assert.match(refused.errors[0]!.reason, /needs a source projection range/u);
+    assert.equal(refused.value, null);
   });
 });

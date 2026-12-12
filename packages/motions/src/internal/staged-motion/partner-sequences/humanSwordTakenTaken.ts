@@ -1,23 +1,26 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionLaw,
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanPlacedAction,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanStrikingHeld,
   IAutoMovieMotionHumanSword,
   IAutoMovieMotionHumanSwordParry,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { planStrikingBlade } from "../../striking-blade/planStrikingBlade";
 import { readStrikingHeldInterrupts } from "../../striking-held/readStrikingHeldInterrupts";
 import { humanSwordHeld } from "./humanSwordHeld";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import { humanSwordSetup } from "./humanSwordSetup";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { motionClockPhrase } from "./motionClockPhrase";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
+import type { IStagedBladeLaw } from "../../weapon/IStagedBladeLaw";
 
 /*
  * A taken blade: the attacker's blade, stopped by a parry that takes it
@@ -39,41 +42,44 @@ import { motionClockPhrase } from "./motionClockPhrase";
  * aside, then held there until `until` ends. A parry that wields no blade is
  * refused on `against`; an action that ends before this starts on `until`.
  */
-export const humanSwordTakenTaken: IAutoMovieMotionHumanActionLaw<IAutoMovieMotionHumanSwordParry.ITaken> =
+export const humanSwordTakenTaken: IStagedBladeLaw<IAutoMovieMotionHumanSwordParry.ITaken> =
   {
     name: "swordTaken",
     interrupts: readStrikingHeldInterrupts("stroke"),
     plan: (
       context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSwordParry.ITaken>,
-    ): IAutoMovieMotionHumanActionPlan => {
-      const s: IAutoMovieMotionHumanSword.ISetup = humanSwordSetup(context);
+    ): ReturnType<typeof humanSwordSetup> => humanSwordSetup(context, (
+      s: IAutoMovieMotionHumanSword.ISetup,
+    ): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> => {
       const p: IAutoMovieMotionHumanSwordParry.ITaken = context.params;
 
       // The parry and its blade, and the action whose end this holds to.
-      const parry: IAutoMovieMotionHumanPlacedAction = context.action(
-        p.against,
-      );
+      const placed: ReturnType<typeof context.action> = context.action(p.against);
+      if (!placed.success) return placed;
+      const parry: typeof placed.value = placed.value;
       const theirs: string | undefined = parry.motion.wields?.prop;
       if (theirs === undefined)
-        throw new AutoMovieMotionHumanRefusal({
+        return withContactWarnings({ success: false, value: null, errors: [toHumanMotionError({
           kind: "participant",
           axis: "against",
           value: p.against,
           reason: `${p.against} wields no blade to keep the taken blade on`,
           fix: "name the anchor of the parry that took the blade",
-        });
-      const until: IAutoMovieMotionHumanPlacedAction =
-        p.until === undefined ? parry : context.action(p.until);
+        }, context.offset)] }, placed);
+      const ending: ReturnType<typeof context.action> | undefined =
+        p.until === undefined || p.until === p.against ? undefined : context.action(p.until);
+      if (ending?.success === false) return withContactWarnings(ending, placed);
+      const until: typeof placed.value = ending?.value ?? parry;
       const end: number =
         until.offset + until.motion.end - context.offset;
       if (end <= 0)
-        throw new AutoMovieMotionHumanRefusal({
+        return withContactWarnings({ success: false, value: null, errors: [toHumanMotionError({
           kind: "participant",
           axis: "until",
           value: p.until ?? p.against,
           reason: `${p.until ?? p.against} ends before the taken blade is held`,
           fix: "hold the taken blade until an action that ends after the attack",
-        });
+        }, until.offset + until.motion.end)] }, placed, ending);
 
       // The parrying blade's translation since this action's start, read no
       // later than the parry's relax, where it leaves the blade.
@@ -82,7 +88,9 @@ export const humanSwordTakenTaken: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
           (e: IAutoMovieMotionEvent): boolean => e.name === "relax",
         )?.time ?? parry.motion.end;
       const releaseTime: number = parry.offset + relax;
-      const reader: IAutoMovieMotionHumanPropReader = context.prop(theirs);
+      const binding: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, theirs);
+      if (!binding.success) return withContactWarnings(binding, placed, ending);
+      const reader: IAutoMovieMotionHumanPropReader = binding.value;
       const startTime: number = context.offset;
       function follow(t: number): IAutoMovieVector3 {
         const origin: IAutoMovieVector3 = reader.frame(startTime).position;
@@ -113,16 +121,18 @@ export const humanSwordTakenTaken: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
 
       const entered: IAutoMovieMotionHumanStrikingHeld.IHandFrame =
         humanSwordHeld(context, s.tool.side);
-      return planStrikingBlade(
+      const phrase: ReturnType<typeof motionClockPhrase> = motionClockPhrase({
+        prepare: 0,
+        attack: 0,
+        hold: end,
+        retract: 0,
+      }, context.offset);
+      if (!phrase.success) return withContactWarnings(phrase, placed, ending, binding);
+      const planned: ReturnType<typeof planStrikingBlade> = planStrikingBlade(
         context,
         {
           tool: s.tool,
-          clock: motionClockPhrase({
-            prepare: 0,
-            attack: 0,
-            hold: end,
-            retract: 0,
-          }),
+          clock: phrase.value,
           path: (): IAutoMovieMotionHumanStrikingHeld.IHandFrame => entered,
           back: s.tool.length,
           // A timing trial still observes the other action as currently placed.
@@ -137,5 +147,6 @@ export const humanSwordTakenTaken: IAutoMovieMotionHumanActionLaw<IAutoMovieMoti
         undefined,
         prepareFollow,
       );
-    },
+      return withContactWarnings(planned, placed, ending, binding, phrase);
+    }),
   };

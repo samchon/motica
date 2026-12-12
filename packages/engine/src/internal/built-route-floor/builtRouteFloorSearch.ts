@@ -1,10 +1,12 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
+import { bracketedBisection } from "../numeric-search/bracketedSearch/bracketedBisection";
 import type { IBinaryMinHeap } from "../priority-queue/IBinaryMinHeap";
 import { createBinaryMinHeap } from "../priority-queue/createBinaryMinHeap";
 import { horizontalDistance } from "../vectors/vector3/horizontalDistance";
 import type { IBuiltRouteFloor } from "./IBuiltRouteFloor";
 import type { ISearchEntry } from "./ISearchEntry";
+import { isBuiltRouteFloorPointClear } from "./isBuiltRouteFloorPointClear";
 import { isBuiltRouteFloorSweepClear } from "./isBuiltRouteFloorSweepClear";
 import { prepareCornerDistances } from "./prepareCornerDistances";
 
@@ -21,9 +23,7 @@ import { prepareCornerDistances } from "./prepareCornerDistances";
  * destination, a node is relaxed only by a strictly shorter travel, and the
  * search stops when the destination leaves the heap. Godot's nodes are navmesh
  * polygons and its taut path comes from the funnel afterwards; here the nodes
- * are the bends of the taut path themselves, so no funnel is needed. Godot's
- * fallback to the reachable polygon nearest the destination (lines 400-505) is
- * not taken: an exhausted heap is null, and the caller refuses.
+ * are the bends of the taut path themselves, so no funnel is needed.
  *
  * Ties are broken by node index, which is plan-coordinate order for corners
  * and puts the two ends last, so equal routes resolve the same way however the
@@ -37,7 +37,27 @@ export function builtRouteFloorSearch(
   from: IAutoMovieVector3,
   to: IAutoMovieVector3,
 ): IAutoMovieVector3[] | null {
-  if (isBuiltRouteFloorSweepClear(floor, from, to)) return [from, to];
+  return search(floor, from, to, false);
+}
+
+/** Approach a requested point within the reached floor's clearance limits. */
+export function builtRouteFloorApproach(
+  floor: IBuiltRouteFloor,
+  from: IAutoMovieVector3,
+  to: IAutoMovieVector3,
+): IAutoMovieVector3[] {
+  return search(floor, from, to, true) ?? [from];
+}
+
+function search(
+  floor: IBuiltRouteFloor,
+  from: IAutoMovieVector3,
+  to: IAutoMovieVector3,
+  approach: boolean,
+): IAutoMovieVector3[] | null {
+  const canArrive: boolean = !approach ||
+    (isBuiltRouteFloorPointClear(floor, to) && floor.headroom(to));
+  if (canArrive && isBuiltRouteFloorSweepClear(floor, from, to)) return [from, to];
   const visibility: readonly Float64Array[] =
     (floor.cornerDistances ??= prepareCornerDistances(floor));
   const corners: number = floor.corners.length;
@@ -59,7 +79,11 @@ export function builtRouteFloorSearch(
     closed[node] = true;
     if (node === goal) break;
     for (let next: number = 0; next < nodes.length; ++next) {
-      if (closed[next] === true || next === start || (node === start && next === goal)) continue;
+      if (
+        closed[next] ||
+        next === start ||
+        (next === goal && (node === start || !canArrive))
+      ) continue;
       // An edge is taken when it is strictly shorter and clear. Testing the
       // length first skips the clearance sweep for edges that could not
       // relax anyway, and takes the same edges.
@@ -78,9 +102,55 @@ export function builtRouteFloorSearch(
       });
     }
   }
-  if (back[goal] === -1) return null;
-  const path: IAutoMovieVector3[] = [];
-  for (let node: number = goal; node !== -1; node = back[node]!)
-    path.push(nodes[node]!);
-  return path.reverse();
+  if (back[goal] !== -1) return pathTo(goal);
+  if (!approach) return null;
+
+  // Like Godot's closest point on a reached polygon, measure only points a
+  // certified segment can reach from the settled visibility graph.
+  let end: IAutoMovieVector3 = from;
+  let endNode: number = start;
+  let remaining: number = horizontalDistance(from, to);
+  for (let node: number = 0; node <= start; ++node) {
+    const corner: IAutoMovieVector3 = nodes[node]!;
+    if (!closed[node] || !floor.headroom(corner)) continue;
+    const candidate: IAutoMovieVector3 = approachAlongSweep(floor, corner, to);
+    const distance: number = horizontalDistance(candidate, to);
+    if (distance >= remaining) continue;
+    end = candidate;
+    endNode = node;
+    remaining = distance;
+  }
+  const path: IAutoMovieVector3[] = pathTo(endNode);
+  if (end !== nodes[endNode]) path.push(end);
+  return path;
+
+  function pathTo(end: number): IAutoMovieVector3[] {
+    const path: IAutoMovieVector3[] = [];
+    for (let node: number = end; node !== -1; node = back[node]!)
+      path.push(nodes[node]!);
+    return path.reverse();
+  }
+}
+
+/** Retain the last checked clear point along a ray to the request. */
+function approachAlongSweep(
+  floor: IBuiltRouteFloor,
+  from: IAutoMovieVector3,
+  to: IAutoMovieVector3,
+): IAutoMovieVector3 {
+  let best: IAutoMovieVector3 = from;
+  bracketedBisection((t: number): boolean => {
+    const point: IAutoMovieVector3 = {
+      x: from.x * (1 - t) + to.x * t,
+      y: 0,
+      z: from.z * (1 - t) + to.z * t,
+    };
+    const clear: boolean =
+      isBuiltRouteFloorPointClear(floor, point) &&
+      floor.headroom(point) &&
+      isBuiltRouteFloorSweepClear(floor, from, point);
+    if (clear) best = point;
+    return clear;
+  }, 0, 1, 2 ** -32, "lower");
+  return best;
 }

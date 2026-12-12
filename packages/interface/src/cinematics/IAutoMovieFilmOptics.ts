@@ -45,6 +45,9 @@ export interface IAutoMovieFilmOptics {
    * working white by the CAT02 transform, so a neutral surface under a light of
    * this colour renders neutral. Absent applies no adaptation, as a camera
    * balanced for D65 daylight.
+   *
+   * @minimum 1667
+   * @maximum 25000
    */
   whiteBalance?: number;
 
@@ -67,6 +70,10 @@ export interface IAutoMovieFilmOptics {
    * Sampling applies to delivery draws and to plain `beauty` captures; every
    * other draw, including the Viewer's, renders one sharp sample at the
    * second.
+   *
+   * @minimum 2
+   * @type int64
+   * @maximum 9007199254740991
    */
   samples?: number;
 
@@ -96,6 +103,9 @@ export namespace IAutoMovieFilmOptics {
     /**
      * The shutter angle in degrees, within (0, 360]: the share of the frame
      * interval the shutter is open, 180 for half of it.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 360
      */
     angle: number;
   }
@@ -122,7 +132,12 @@ export namespace IAutoMovieFilmOptics {
    * which keeps the frame's total energy.
    */
   export interface IGlare {
-    /** Fraction of each pixel's energy spread into glare, within [0, 0.2]. */
+    /**
+     * Fraction of each pixel's energy spread into glare, within [0, 0.2].
+     *
+     * @minimum 0
+     * @maximum 0.2
+     */
     strength: number;
   }
 

@@ -6,7 +6,7 @@ import { caneMobilityAidConstruction } from "./caneMobilityAidConstruction";
 export function createCaneArchetype(
   params: AutoMovieArchetypeCane.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCane.Affordance,
   AutoMovieArchetypeCane.Dimension
 > {

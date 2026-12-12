@@ -15,7 +15,12 @@ export interface IAutoMovieMotionHumanHandVoiceFretted {
    */
   strings: readonly IAutoMovieMotionHumanHandVoiceString[];
 
-  /** How many semitones the fingerboard stops, a whole number, positive. */
+  /**
+   * How many semitones the fingerboard stops, a whole number, positive.
+   *
+   * @exclusiveMinimum 0
+   * @multipleOf 1
+   */
   frets: number;
 
   /** The hand that stops the strings; `left` when absent. */

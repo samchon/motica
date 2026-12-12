@@ -29,18 +29,7 @@ export function measureCubicCurveLength64(
       curve.spans.map(
         (
           p: AutoMovieCubicBezierControls3,
-        ): [
-          readonly {
-            /** Closed parameter interval, admitted by the caller. */
-            domain: IAutoMovieMeasureCurveLength64.IPieces[number]["domain"];
-            /** World derivative in mm per interval-parameter unit. */
-            derivative: (
-              parameter: number,
-            ) => readonly [number, number, number];
-          }[],
-          number,
-          boolean,
-        ][0][number] => ({
+        ): IAutoMovieMeasureCurveLength64.IPiece => ({
           domain: { start: 0, end: 1 },
           derivative: cubicSpanDerivative64(p),
         }),

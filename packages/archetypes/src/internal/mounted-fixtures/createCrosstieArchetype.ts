@@ -2,7 +2,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import type { AutoMovieArchetypeCrosstie } from "../../architecture/AutoMovieArchetypeCrosstie";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { IObstacleDrawObstacle } from "./IObstacleDrawObstacle";
+
 import { beginObstacleDraw } from "./beginObstacleDraw";
 import { ledgeObstacleDraw } from "./ledgeObstacleDraw";
 
@@ -13,15 +13,13 @@ import { ledgeObstacleDraw } from "./ledgeObstacleDraw";
 export function createCrosstieArchetype(
   params: AutoMovieArchetypeCrosstie.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCrosstie.Affordance,
   AutoMovieArchetypeCrosstie.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IObstacleDrawObstacle<AutoMovieArchetypeCrosstie.Affordance> =
-    beginObstacleDraw("crosstie", "railway crosstie", "wood", params, seed);
+  const admitted = beginObstacleDraw<AutoMovieArchetypeCrosstie.Affordance>("crosstie", "railway crosstie", "wood", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const height: number = d.height!;
   const width: number = d.width!;
@@ -34,5 +32,5 @@ export function createCrosstieArchetype(
     },
   );
   ledgeObstacleDraw(builder, height, length, width, width / 2);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

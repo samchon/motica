@@ -12,7 +12,7 @@ import {
 
 import { GalleryNav } from "../components/gallery/GalleryNav";
 import { SceneCard } from "../components/scenes/SceneCard";
-import { SCENES, IScene } from "@automovie/gallery";
+import { SCENES, IScene, UNSTAGED_ENTITY_LAWS } from "@automovie/gallery";
 import { SceneFacts } from "../scenes/SceneFacts";
 
 /** The address's query: the setting shown and the words searched. */
@@ -35,6 +35,7 @@ const ORDER: readonly IScene.Setting[] = [
   "work",
   "ride",
   "troops",
+  "entity",
 ];
 
 /**
@@ -182,6 +183,20 @@ export default function ScenesMovie(props: {
       })}
       {shown.length === 0 ? (
         <p className="am-status">No scene matches this selection.</p>
+      ) : null}
+
+      {filter.setting === "entity" ? (
+        <details className="am-roadmap">
+          <summary>Entity laws without a scene</summary>
+          <ul className="am-roadmap-list">
+            {Object.entries(UNSTAGED_ENTITY_LAWS).map(([name, reason]) => (
+              <li key={name}>
+                <code>{name}</code>
+                <span>{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       ) : null}
 
       {coming.length === 0 ? null : (

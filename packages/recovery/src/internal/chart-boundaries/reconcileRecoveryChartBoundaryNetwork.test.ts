@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryChartBoundaryNetwork } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryChartBoundary } from "./createRecoveryChartBoundary";
 import { reconcileRecoveryChartBoundaryNetwork } from "./reconcileRecoveryChartBoundaryNetwork";
 
@@ -33,7 +34,7 @@ describe("reconcileRecoveryChartBoundaryNetwork", (): void => {
 
   test("binds the shared edge to one canonical boundary used by both charts", (): void => {
     const input = network();
-    const result = reconcileRecoveryChartBoundaryNetwork(input);
+    const result = requireRecoveryValue(reconcileRecoveryChartBoundaryNetwork(input));
     assert.equal(result.maximumPointChangeMm, 0);
     const [a, b] = result.charts;
     assert.ok(a !== undefined && b !== undefined);
@@ -44,9 +45,10 @@ describe("reconcileRecoveryChartBoundaryNetwork", (): void => {
   });
 
   test("refuses a chart whose physical keys do not align with its points", (): void => {
-    assert.throws(
-      () => reconcileRecoveryChartBoundaryNetwork(network([{ ...left, physicalKeys: ["a", "b"] }])),
-      /aligned points, keys, triangles and four sides/u,
-    );
+    const result = reconcileRecoveryChartBoundaryNetwork(network([{ ...left, physicalKeys: ["a", "b"] }]));
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.path, "$input.charts[0]");
+    assert.match(result.errors[0]!.reason, /aligned points, keys, triangles and four sides/u);
   });
 });

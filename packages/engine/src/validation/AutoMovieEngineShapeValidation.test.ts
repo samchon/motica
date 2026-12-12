@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { nclose } from "@automovie/config";
-import type { AutoMovieHumanoidBone, IAutoMovieCapsuleProxy, IAutoMovieConstraintViolation, IAutoMovieKeyframe, IAutoMovieMesh, IAutoMovieSkeleton, IAutoMovieTransform, IAutoMovieValidation } from "@automovie/interface";
+import type { AutoMovieHumanoidBone, IAutoMovieCapsuleProxy, IAutoMovieConstraintViolation, IAutoMovieKeyframe, IAutoMovieMesh, IAutoMovieSkeleton, IAutoMovieTransform, IAutoMovieConstraintValidation } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { validationHasNoWarnings } from "../internal/test/archetypes/validationHasNoWarnings";
@@ -208,7 +208,7 @@ describe("AutoMovieEngineShapeValidation.validateSelfIntersection", (): void => 
     function check(
       target: IAutoMovieSkeleton,
       extra: { sampleRate?: number; physicsIntent?: string } = {},
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       function key(time: number): IAutoMovieKeyframe {
         return {
           time,
@@ -240,7 +240,7 @@ describe("AutoMovieEngineShapeValidation.validateSelfIntersection", (): void => 
     );
 
     // 1.
-    const crossing: IAutoMovieValidation = check(cross);
+    const crossing: IAutoMovieConstraintValidation = check(cross);
     assert.ok(validationHasWarning(
         "crossing",
         crossing,
@@ -278,7 +278,7 @@ describe("AutoMovieEngineShapeValidation.validateSelfIntersection", (): void => 
 
     // 4.
     for (const rate of [0, Infinity, -Infinity]) {
-      const invalid: IAutoMovieValidation = check(cross, { sampleRate: rate });
+      const invalid: IAutoMovieConstraintValidation = check(cross, { sampleRate: rate });
       assert.ok(invalid.success === false &&
           hasViolation(invalid, "range", ".sampleRate"), "an unusable rate reports one structured violation");
     }

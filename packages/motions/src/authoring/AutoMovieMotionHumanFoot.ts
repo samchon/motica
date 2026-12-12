@@ -5,11 +5,11 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
 } from "@automovie/interface";
 
+import { HUMAN_FOOT_BEARING } from "../internal/foot-support/HUMAN_FOOT_BEARING";
 import { prepareHumanFootSockets } from "../internal/foot-support/prepareHumanFootSockets";
 import { footAttitude } from "../internal/foot/footAttitude";
 import { footBounce } from "../internal/foot/footBounce";
@@ -36,6 +36,9 @@ import { prepareHumanFootPedal } from "../internal/prepared-tracks/prepareHumanF
  * `AutoMovieMotionHumanBase.travel`, which plant their own feet.
  */
 export namespace AutoMovieMotionHumanFoot {
+  /** Maximum clearance above the lowest sole point for bearing, in metres. */
+  export const BEARING: number = HUMAN_FOOT_BEARING;
+
   /**
    * Prepare a repeated floor pattern at the displayed entry foot positions.
    *
@@ -59,11 +62,11 @@ export namespace AutoMovieMotionHumanFoot {
     return footEntryContact<Instant>(context, side, point);
   }
 
-  /** Measure the seconds for a positive whole `count` at `rate` beats per second. */
+  /** Measure the seconds for a positive whole `count` at `rate` beats per second, or return a finding. */
   export function bounceDuration({
     count,
     rate,
-  }: { count: number; rate: number }): number {
+  }: Pick<IAutoMovieMotionHumanFoot.IBounceByCount, "count"> & Pick<IAutoMovieMotionHumanFoot.IBounce, "rate">): ReturnType<typeof footBounceDuration> {
     return footBounceDuration(count, rate);
   }
 
@@ -79,8 +82,8 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, foot, window and requested heel beats.
-   * @returns The rocking leg, toe track and ball plant.
-   * @throws {AutoMovieMotionHumanRefusal} `base` on `base` without a seated
+   * @returns The rocking leg, toe track and ball plant, or a finding.
+   *   `base` on `base` without a seated
    *   entry and a planted foot, `parameter` on `to` for a reversed or empty
    *   window, `parameter` on `rate` unless a positive beat fits, `parameter`
    *   on `count` unless it is a positive whole number, or `reach` on `lift`
@@ -91,7 +94,7 @@ export namespace AutoMovieMotionHumanFoot {
     props:
       | IAutoMovieMotionHumanFoot.IBounce<Instant>
       | IAutoMovieMotionHumanFoot.IBounceByCount<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footBounce<Instant>> {
     return footBounce<Instant>(context, props);
   }
 
@@ -114,8 +117,8 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The foot, the pedal, its articulation and the presses.
-   * @returns The leg track, plate contact, articulation drive and events.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` on `target` or
+   * @returns The leg track, plate contact, articulation drive and events, or a finding.
+   *   `affordance` on `target` or
    *   `articulation` for an incompatible plate or drive. `parameter` on
    *   `presses` for an empty sequence or `presses[i]` for an invalid hold or share.
    *   `reach` on `target` if the ball or pivot cannot hold contact. `parameter`
@@ -124,7 +127,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function pedal<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.IPedal<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanFootPedal<Instant>> {
     return prepareHumanFootPedal(context, props);
   }
 
@@ -140,8 +143,8 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, foot, window, travel and contact part.
-   * @returns The sliding leg and its contact windows.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `to` for an empty
+   * @returns The sliding leg and its contact windows, or a finding.
+   *   `parameter` on `to` for an empty
    *   or reversed window, `parameter` on `along` for travel out of the
    *   support plane, `base` on `side` when the foot does not bear at the
    *   start, or `reach` on `along` when the leg cannot reach a slide key.
@@ -149,7 +152,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function slide<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.ISlide<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footSlide<Instant>> {
     return footSlide<Instant>(context, props);
   }
 
@@ -249,8 +252,7 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, the foot, the surface, the bearing point and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` on `target` when the hip at
+   * @returns The part, or `reach` on `target` when the hip at
    *   the act's entry lies farther from the planted ankle than the straight
    *   leg, with the leg's length feasible (fix: bring the target nearer or
    *   move the base first); `parameter` on `to` when the window does not run
@@ -259,7 +261,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function plant<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.IPlant<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footPlant<Instant>> {
     return footPlant<Instant>(context, props);
   }
 
@@ -279,14 +281,13 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, the foot and its release instant.
-   * @returns The part and its inherited ground contact.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `to` if it does not
+   * @returns The part and its inherited ground contact, or `parameter` on `to` if it does not
    *   follow `start`; choose a later release instant.
    */
   export function keep<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.IKeep<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footKeep<Instant>> {
     return footKeep<Instant>(context, props);
   }
 
@@ -320,8 +321,7 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, the foot, the fixed point, the angle and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `angle` beyond the
+   * @returns The part or a `parameter` finding on `angle` beyond the
    *   ankle's plantar flexion (`ball`) or dorsiflexion (`heel`) range, with
    *   that range feasible (fix: ask for a smaller angle); `parameter` on
    *   `peak` or `until` when the four instants are out of order or the window
@@ -331,7 +331,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function rock<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.IRock<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footRock<Instant>> {
     return footRock<Instant>(context, props);
   }
 
@@ -367,8 +367,7 @@ export namespace AutoMovieMotionHumanFoot {
    *
    * @param context The occurrence's context.
    * @param props The phases, the foot, the point, the yaw and the window.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `yaw` beyond the hip's
+   * @returns The part, or `parameter` on `yaw` beyond the hip's
    *   external (outward) or internal (inward) rotation range, with that range
    *   feasible (fix: turn the pelvis with the foot, `Trunk.turn`, or ask for
    *   less); `parameter` on `heel` for a rise below 0, beyond the ankle's
@@ -381,7 +380,7 @@ export namespace AutoMovieMotionHumanFoot {
   export function pivot<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanFoot.IPivot<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof footPivot<Instant>> {
     return footPivot<Instant>(context, props);
   }
 }

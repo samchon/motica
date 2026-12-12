@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createSnorkelArchetype } from "./createSnorkelArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createSnorkelArchetype", (): void => {
   test("runs the barrel up its drawn length from the mouthpiece to the top opening", (): void => {
     for (const seed of [0, 1, 2]) {
-      const snorkel = createSnorkelArchetype({}, seed);
+      const snorkel = requireArchetypeFixture(createSnorkelArchetype({}, seed));
       const barrel = archetypeExtent(snorkel, "y", ["barrel"]);
       const top = snorkel.affordance("top").frame.translation;
       assert.ok(Math.abs(barrel.low) <= 1e-12 && Math.abs(barrel.high - top.y) <= 1e-12);
@@ -17,7 +18,7 @@ describe("createSnorkelArchetype", (): void => {
   });
 
   test("worn at the mouthpiece's open end, the model's origin", (): void => {
-    const snorkel = createSnorkelArchetype({}, 4);
+    const snorkel = requireArchetypeFixture(createSnorkelArchetype({}, 4));
     const wear = snorkel.affordance("wear").frame.translation;
     assert.deepEqual([wear.x, wear.y, wear.z], [0, 0, 0]);
     const mouth = archetypeExtent(snorkel, "x", ["mouthpiece"]);

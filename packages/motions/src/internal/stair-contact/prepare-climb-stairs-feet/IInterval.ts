@@ -1,6 +1,5 @@
-import type { IAutoMovieMotionHumanFoot } from "@automovie/interface";
-
 import type { IClimbStairsFeetFoot } from "../IClimbStairsFeetFoot";
+import type { IClimbStairsFeetSwing } from "./IClimbStairsFeetSwing";
 
 /**
  * A swing and the stance before it.
@@ -10,5 +9,5 @@ export interface IInterval {
   end: number;
   standing: IClimbStairsFeetFoot;
   ratio: (t: number) => number;
-  swing: (ratio: number) => IAutoMovieMotionHumanFoot.IPlacement;
+  swing: IClimbStairsFeetSwing.IRead;
 }

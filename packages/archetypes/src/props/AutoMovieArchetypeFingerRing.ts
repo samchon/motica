@@ -17,13 +17,12 @@ export namespace AutoMovieArchetypeFingerRing {
    *   and mass. The ID defaults to `fingerRing`.
    * @param seed Numeric seed for omitted values. The seedless nominal inner
    *   circumference is 0.0605 metres, with 0.002 metre wire.
-   * @returns The segmented band with its finger socket and top grip.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeFingerRing.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeFingerRing.Affordance,
     AutoMovieArchetypeFingerRing.Dimension
   > {

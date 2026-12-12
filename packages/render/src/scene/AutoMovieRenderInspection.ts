@@ -1,4 +1,6 @@
 import type {
+  AutoMovieInspectionDepthPreset,
+  AutoMovieInspectionPosePreset,
   AutoMovieInspectionShade,
   IAutoMovieInspectionDiagnostics,
   IAutoMovieInspectionFocus,
@@ -30,6 +32,7 @@ import { observeRendererFrame as observeCompletedRendererFrame } from "../intern
 import { pickRenderInspection } from "../internal/inspection-identity/pickRenderInspection";
 import { placeInspectionLabels } from "../internal/inspection-identity/placeInspectionLabels";
 import { planInspectionTrailTimes } from "../internal/inspection-identity/planInspectionTrailTimes";
+import { prepareShadeDrawImplementation } from "../internal/render-modes/prepareShadeDrawImplementation";
 import { readInspectionTrailSamples } from "../internal/inspection-identity/readInspectionTrailSamples";
 import { selectPlacedChecks as selectPlacedChecksImplementation } from "../internal/inspection-identity/selectPlacedChecks";
 import type { AutoMovieRenderInspectionGeometry } from "./AutoMovieRenderInspectionGeometry";
@@ -82,6 +85,10 @@ export namespace AutoMovieRenderInspection {
     scene: THREE.Scene;
     /** Inspection shade to apply. */
     shade: AutoMovieInspectionShade;
+    /** The depth pass's normalization when `shade` is `depth`. */
+    depth?: AutoMovieInspectionDepthPreset;
+    /** What the pose pass draws when `shade` is `pose`. */
+    pose?: AutoMovieInspectionPosePreset;
   }
   /** Controls for updating the shade and restoring the scene. */
   export interface IApplyShadeResult {
@@ -99,6 +106,43 @@ export namespace AutoMovieRenderInspection {
   /** Apply a named inspection shade and return update and restore operations. */
   export function applyShade(props: IApplyShadeProps): IApplyShadeResult {
     return applyInspectionShade(props);
+  }
+  /** Named input contract for drawing one shaded frame. */
+  /** One shaded frame's draw inputs, at the output raster. */
+  export interface IDrawShadeProps {
+    /** The renderer drawing the frame. */
+    renderer: THREE.WebGLRenderer;
+    /** True when the renderer is a real WebGL renderer driving render targets. */
+    webgl: boolean;
+    /** The scene the inspection shade is applied to. */
+    scene: THREE.Scene;
+    /** The camera drawing the frame. */
+    camera: THREE.Camera;
+    /** The shade in force. */
+    shade: AutoMovieInspectionShade;
+    /** The depth pass's normalization when `shade` is `depth`. */
+    depth: AutoMovieInspectionDepthPreset;
+    /** What the pose pass draws when `shade` is `pose`. */
+    pose: AutoMovieInspectionPosePreset;
+    /** The output raster width in pixels. */
+    width: number;
+    /** The output raster height in pixels. */
+    height: number;
+  }
+  /** A reusable shade-draw pipeline; `dispose` releases its GPU resources. */
+  export interface IPreparedShadeDraw {
+    /** Draw one shaded frame. */
+    draw(props: IDrawShadeProps): void;
+    /** Release the pipeline's GPU resources, once. */
+    dispose(): void;
+  }
+  /**
+   * Open the pipeline a host draws shaded frames through: `relative` depth
+   * and `coco18` pose need per-frame GPU work beyond the materials, and the
+   * pipeline owns it; every other shade is a plain render of the scene.
+   */
+  export function prepareShadeDraw(): IPreparedShadeDraw {
+    return prepareShadeDrawImplementation();
   }
   /** Named input contract for the focus operation. */
   /** A mark and the object whose frame it belongs to, when anchored. */
@@ -141,6 +185,8 @@ export namespace AutoMovieRenderInspection {
     readonly required?: boolean;
     /** Named permitted contact. */
     readonly allowances?: readonly IAutoMovieSceneCollision.IAllowance[];
+    /** Role contact windows in film seconds, resolved to this layer's part paths. */
+    readonly filmContactAllowances?: readonly IAutoMovieSceneCollision.IAllowance[];
   }
 
   /** Work the observation may spend. */
@@ -224,6 +270,8 @@ export namespace AutoMovieRenderInspection {
     required?: boolean;
     /** Named permitted contact for placed frames and motion cells. */
     allowances?: readonly IAutoMovieSceneCollision.IAllowance[];
+    /** Role contact windows at film seconds, resolved to this layer's part paths. */
+    filmContactAllowances?: readonly IAutoMovieSceneCollision.IAllowance[];
     /** Source-certified motion cells with permitted depth from allowances. */
     sweeps?: readonly IPlacedSceneCollisionSweptCell[];
   }

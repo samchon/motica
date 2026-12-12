@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieGaitTable } from "@automovie/interface";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { transitionQuadrupedGait } from "./transitionQuadrupedGait";
 
@@ -25,7 +26,7 @@ function rows(...speeds: number[]): IAutoMovieGaitTable.IRow[] {
 
 describe("transitionQuadrupedGait", (): void => {
   test("leaves the slowest gait without a rule", (): void => {
-    assert.equal(transitionQuadrupedGait(undefined, undefined, rows(1), "a"), undefined);
+    assert.equal(requireArchetypeFixture(transitionQuadrupedGait(undefined, undefined, rows(1), "a")), undefined);
   });
 
   test("copies each closed rule kind", (): void => {
@@ -35,12 +36,12 @@ describe("transitionQuadrupedGait", (): void => {
       { type: "mass", speed: 2, mass: 400, exponent: -0.25 },
     ] as const) {
       const copied: IAutoMovieGaitTable.IChange | undefined =
-        transitionQuadrupedGait(rule, SLOWER, rows(1.5, 3), "a");
+        requireArchetypeFixture(transitionQuadrupedGait(rule, SLOWER, rows(1.5, 3), "a"));
       assert.deepEqual(copied, rule);
       assert.notEqual(copied, rule);
     }
     assert.deepEqual(
-      transitionQuadrupedGait({ type: "overlap" }, SLOWER, rows(2, 3), "a"),
+      requireArchetypeFixture(transitionQuadrupedGait({ type: "overlap" }, SLOWER, rows(2, 3), "a")),
       { type: "overlap" },
     );
   });
@@ -54,12 +55,11 @@ describe("transitionQuadrupedGait", (): void => {
       ["a zero Froude number", { type: "froude", froude: 0 }, SLOWER, rows(1.5), "a.change.froude"],
       ["a zero reference mass", { type: "mass", speed: 1, mass: 0, exponent: 0 }, SLOWER, rows(1.5), "a.change.mass"],
       ["disjoint overlapping ranges", { type: "overlap" }, SLOWER, rows(2.5, 3), "a.change"],
-    ] as const)
-      assert.throws(
-        (): unknown => transitionQuadrupedGait(rule, previous, faster, "a"),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieArchetypeRefusal && error.axis === axis,
-        label,
-      );
+    ] as const) {
+      const declined: ReturnType<typeof transitionQuadrupedGait> =
+        transitionQuadrupedGait(rule, previous, faster, "a");
+      assert.equal(declined.value, null, label);
+      assert.equal(requireArchetypeFinding(declined).axis, axis, label);
+    }
   });
 });

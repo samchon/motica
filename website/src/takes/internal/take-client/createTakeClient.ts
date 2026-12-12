@@ -1,8 +1,9 @@
 import type {
   IPlaygroundComposition,
-  IPlaygroundVerdicts,
+  ITake,
   ITakeRequest,
   ITakeResponse,
+  IVerdictsReady,
 } from "@automovie/gallery";
 import type { ITakeResult } from "../../structures/ITakeResult";
 import type { ICostCache } from "../cost-cache/ICostCache";
@@ -23,8 +24,8 @@ import type { ITakeSlot } from "./ITakeSlot";
  * include/Gaffer/Private/IECorePreview/LRUCache.inl), so the client never
  * serializes a composition. Callers of one key share its pending request; a
  * queued request leaves the queue when its last waiter leaves. A settled take
- * or refusal enters `recent`, whose cost is the bytes of the take's packed
- * backing buffer, so the page retains a bounded number of bytes and entries.
+ * or refusal enters `recent`, which charges the packed backing buffer and
+ * sampled surface data against the page's byte and entry budgets.
  * A failed request is never retained, so a later call retries it. Evicting a
  * result only stops the cache holding it: a view that holds the take keeps it.
  *
@@ -46,12 +47,14 @@ export function createTakeClient(
   let next: number = 0;
 
   function take(
-    key: string,
+    identity: string,
     composition: IPlaygroundComposition,
     fps: number,
     signal?: AbortSignal,
+    preview: boolean = false,
   ): Promise<ITakeResult> {
     if (signal?.aborted === true) return Promise.reject(aborted());
+    const key = takeKey(identity, preview);
     const cached: ITakeResult | undefined = readCostCache(recent, key);
     if (cached !== undefined)
       return follow(key, Promise.resolve(cached), signal);
@@ -59,7 +62,7 @@ export function createTakeClient(
     let entry: ITakePending | undefined = pending.get(key);
     if (entry === undefined) {
       const { job, response }: { job: ITakeJob; response: Promise<ITakeResponse> } =
-        enqueue({ kind: "take", id: next++, composition, fps }, null, key);
+        enqueue({ kind: "take", id: next++, composition, fps, ...(preview ? { preview } : {}) }, null, key);
       const made: ITakePending = {
         job,
         result: response
@@ -67,7 +70,7 @@ export function createTakeClient(
             if (answer.kind === "take")
               return retain(key, { kind: "take", take: answer.take });
             if (answer.kind === "refusal")
-              return retain(key, { kind: "refusal", refusal: answer.refusal });
+              return retain(key, { kind: "refusal", refusal: answer.refusal, value: answer.value });
             throw new Error(
               answer.kind === "error"
                 ? answer.message
@@ -84,21 +87,23 @@ export function createTakeClient(
     return follow(key, entry.result, signal, entry.job);
   }
 
-  /** Enter a settled result into the recent results, at its buffer's bytes. */
+  /** Enter a settled result at the cost of its recorded motion data. */
   function retain(key: string, result: ITakeResult): ITakeResult {
+    const value = result.kind === "take" ? result.take : result.value;
     writeCostCache(
       recent,
       key,
       result,
-      result.kind === "take" ? result.take.track.values.buffer.byteLength : 0,
+      value === null ? 0 : takeCost(value),
     );
     return result;
   }
 
   async function verdicts(
-    key: string,
+    identity: string,
     composition: IPlaygroundComposition,
-  ): Promise<IPlaygroundVerdicts> {
+  ): Promise<IVerdictsReady["verdicts"]> {
+    const key = takeKey(identity, false);
     let builder: ITakeSlot | null = null;
     for (const [slot, built] of builders) if (built === key) builder = slot;
     const answer: ITakeResponse = await enqueue(
@@ -110,9 +115,7 @@ export function createTakeClient(
     throw new Error(
       answer.kind === "error"
         ? answer.message
-        : answer.kind === "refusal"
-          ? answer.refusal.message
-          : `The take worker answered verdicts with ${answer.kind}`,
+        : `The take worker answered verdicts with ${answer.kind}`,
     );
   }
 
@@ -213,8 +216,11 @@ export function createTakeClient(
           const job: ITakeJob | null = made.job;
           made.job = null;
           if (job !== null) {
-            if (response.kind === job.request.kind) {
-              builders.delete(made);
+            builders.delete(made);
+            if (
+              response.kind === job.request.kind &&
+              (response.kind === "take" || response.verdicts.value !== null)
+            ) {
               builders.set(made, job.key);
             }
             job.answer(response);
@@ -243,4 +249,52 @@ export function createTakeClient(
   }
 
   return { take, verdicts };
+}
+
+/** A preview can retain motion from a refusal, so it owns a different cache entry. */
+function takeKey(identity: string, preview: boolean): string {
+  return `${preview ? "preview" : "take"}:${identity}`;
+}
+
+/** Count the data retained by one cached take, including shared mesh topology once. */
+function takeCost(take: ITake): number {
+  let bytes: number = take.track.values.buffer.byteLength;
+  const arrays: Set<readonly number[]> = new Set();
+  function add(data: readonly number[] | null): void {
+    if (data === null || arrays.has(data)) return;
+    arrays.add(data);
+    // Numeric fields occupy up to eight bytes each in the stored arrays.
+    bytes += 32 + 8 * data.length;
+  }
+  for (const track of take.water ?? []) {
+    add(track.topology.uvs);
+    add(track.topology.indices);
+    for (const { mesh, flow } of track.surfaces) {
+      add(mesh.positions);
+      add(mesh.normals);
+      add(flow);
+    }
+    for (const spray of track.spray ?? [])
+      bytes += (spray?.particles.length ?? 0) * 96;
+  }
+  const softTracks = take.cloth === undefined
+    ? take.textiles ?? []
+    : [take.cloth, ...(take.textiles ?? [])];
+  for (const { topology, frames } of softTracks) {
+    add(topology.uvs);
+    add(topology.indices);
+    for (const { mesh } of frames) {
+      add(mesh.positions);
+      add(mesh.normals);
+    }
+  }
+  for (const fracture of take.fractures ?? [])
+    for (const { geometry } of fracture.parts)
+      if (geometry.type === "mesh") {
+        add(geometry.mesh.indices);
+        add(geometry.mesh.uvs);
+        add(geometry.mesh.positions);
+        add(geometry.mesh.normals);
+      }
+  return bytes;
 }

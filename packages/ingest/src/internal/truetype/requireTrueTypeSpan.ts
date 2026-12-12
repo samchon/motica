@@ -1,3 +1,4 @@
+import { formatCount } from "../text/formatCount";
 import type { ITrueTypeBytes } from "./ITrueTypeBytes";
 
 /**
@@ -13,6 +14,6 @@ export function requireTrueTypeSpan(source: ITrueTypeBytes, offset: number, size
     offset + size > source.bytes.byteLength
   )
     throw new Error(
-      `TrueType ${what} at byte ${offset} with length ${size} lies outside the ${source.bytes.byteLength} ${source.name} bytes`,
+      `TrueType ${what} at byte ${offset} with length ${size} lies outside the ${formatCount(source.bytes.byteLength, `${source.name} byte`)}`,
     );
 }

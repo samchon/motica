@@ -1,7 +1,7 @@
 import type {
   IAutoMovieMaterialSubstance,
   IAutoMovieValidateMaterialSubstance,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -11,7 +11,7 @@ import { atLeast } from "./atLeast";
 
 export function validateMaterialSubstance(
   props: IAutoMovieValidateMaterialSubstance.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const substance: IAutoMovieMaterialSubstance = props.substance;
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

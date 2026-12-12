@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieInteractionEvent,
   IAutoMovieMotionHumanObject,
   IAutoMovieMotionHumanPropFracture,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -20,11 +22,12 @@ export function prepareHumanPropFracture<
   request: IAutoMovieMotionHumanPropFracture.IRequest<Piece>,
   hit: IAutoMovieInteractionEvent,
   carrier: (t: number) => IAutoMovieRigidTransform,
-): IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null {
-  const split: ReturnType<typeof request.model.broken> = request.model.broken(
+): IAutoMovieResult<IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null, IAutoMovieArchetypeError> {
+  const broken: ReturnType<typeof request.model.broken> = request.model.broken(
     request.budget,
   );
-  if (split === null) return null;
+  if (broken.value === null) return { ...broken, value: null };
+  const split: NonNullable<typeof broken.value> = broken.value;
 
   const start: number = hit.time;
   const frame: IAutoMovieRigidTransform = carrier(start);
@@ -46,7 +49,7 @@ export function prepareHumanPropFracture<
       at: prepareFlight(archetype, origin, velocity),
     }),
   );
-  return {
+  const value: IAutoMovieMotionHumanPropFracture.IPlan<Piece> = {
     contact,
     at(
       t: number,
@@ -69,4 +72,5 @@ export function prepareHumanPropFracture<
       return placed;
     },
   };
+  return { ...broken, value };
 }

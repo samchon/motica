@@ -7,12 +7,13 @@ import { appendMeshTopology } from "./appendMeshTopology";
 import { validateBufferLength } from "./validateBufferLength";
 import { validateMeshSkin } from "./validateMeshSkin";
 import { validateMeshTargets } from "./validateMeshTargets";
+import { validateSkinInfluences } from "./validateSkinInfluences";
 import { validateTupleBuffer } from "./validateTupleBuffer";
 
 /**
  * Admit tuple/cardinality buffers, dense numeric elements, vertex references,
- * skin bindings, morph targets and their drivers, and shared welded
- * topology.
+ * skin bindings, a part skin's packing (its joints are the owning model's to
+ * judge), morph targets and their drivers, and shared welded topology.
  */
 export function validateMesh(
   mesh: IAutoMovieMesh,
@@ -120,6 +121,23 @@ export function validateMesh(
       boneNames,
       collector,
     );
+  if (mesh.partSkin !== undefined) {
+    if (mesh.skin !== null)
+      collector.push(
+        "type",
+        `${path}.partSkin`,
+        "a mesh binds through its skin or its partSkin, never both",
+        mesh.partSkin,
+      );
+    // The joints name the owning model's parts, which the model judges.
+    validateSkinInfluences(
+      mesh.partSkin,
+      mesh.partSkin.joints.length,
+      vertexCount,
+      `${path}.partSkin`,
+      collector,
+    );
+  }
 
   if (mesh.targets !== undefined)
     validateMeshTargets(

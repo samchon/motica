@@ -3,17 +3,20 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanNaturalBend } from "../body-kinematics/prepareHumanNaturalBend";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import type { IHumanLimbBeneath } from "../reach-placement/IHumanLimbBeneath";
 import type { IHumanLimbBeneathGoal } from "../reach-placement/IHumanLimbBeneathGoal";
 import { prepareHumanLimbBeneath } from "../reach-placement/prepareHumanLimbBeneath";
@@ -30,7 +33,7 @@ import { straight } from "./straight";
 export function reachRedirect<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IRedirect<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const start: number = props.phases.time(props.time);
   const beneath: IHumanLimbBeneath | undefined = prepareHumanLimbBeneath(
     context,
@@ -41,12 +44,13 @@ export function reachRedirect<Instant extends string>(
     props.limb,
     props.side,
   );
-  const old: IAutoMovieVector3 =
-    beneath === undefined ? entry.point : beneath.goal(start).world;
-  const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
-    prepareHumanFrame(context, props.target)().at(start).position,
-    old,
-  );
+  const initial: ReturnType<IHumanLimbBeneath["goal"]> | undefined = beneath?.goal(start);
+  if (initial?.success === false) return initial;
+  const old: IAutoMovieVector3 = initial?.value.world ?? entry.point;
+  const target: ReturnType<ReturnType<ReturnType<typeof prepareHumanFrame>>["at"]> =
+    prepareHumanFrame(context, props.target)().at(start);
+  if (!target.success) return withContactWarnings(target, initial);
+  const step: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(target.value.position, old);
   const duration: number =
     props.duration ?? straight(AutoMovieEngineVector3.length(step));
   // The submovement's share is 0 at its onset and 1 at its end, two stops
@@ -62,9 +66,8 @@ export function reachRedirect<Instant extends string>(
     props.limb === "leftLeg" || props.limb === "rightLeg"
       ? (): null => null
       : prepareHumanNaturalBend(context, props.side);
-  function key({ time, weight }: ISubmovementKey): IHumanLimbKey {
+  function key({ time, weight }: ISubmovementKey, held: IHumanLimbBeneathGoal | undefined): IHumanLimbKey {
     const shift: IAutoMovieVector3 = AutoMovieEngineVector3.scale(step, weight);
-    const held: IHumanLimbBeneathGoal | undefined = beneath?.goal(time);
     const world: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       held?.world ?? entry.point,
       shift,
@@ -95,9 +98,16 @@ export function reachRedirect<Instant extends string>(
       ...(frame === undefined ? {} : { frame }),
     };
   }
-  return prepareHumanPart({
-    tracks: [
-      prepareHumanLimbTrack({
+  const warnings: IAutoMovieMotionError[] = [...(initial?.warnings ?? []), ...(target.warnings ?? [])];
+  const keys: IHumanLimbKey[] = [];
+  for (const onset of onsets) {
+    const held: ReturnType<IHumanLimbBeneath["goal"]> | undefined =
+      onset.time === start ? initial : beneath?.goal(onset.time);
+    if (held?.success === false) return withContactWarnings(held, { warnings });
+    if (onset.time !== start) warnings.push(...(held?.warnings ?? []));
+    keys.push(key(onset, held?.value));
+  }
+  const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
         start,
         end: props.phases.end,
         body: context.body,
@@ -105,11 +115,13 @@ export function reachRedirect<Instant extends string>(
         ...(beneath?.input === undefined
           ? {}
           : { input: beneath.input.name }),
-        keys: onsets.map(key),
+        keys,
         command: "AutoMovieMotionHumanReach.redirect",
         ...(context.work === undefined ? {} : { work: context.work }),
-      }),
-    ],
-    inputs: beneath?.input === undefined ? [] : [beneath.input],
   });
+  if (!track.success) return withContactWarnings(track, { warnings });
+  return withContactWarnings({ ...track, value: prepareHumanPart({
+    tracks: [track.value],
+    inputs: beneath?.input === undefined ? [] : [beneath.input],
+  }) }, { warnings });
 }

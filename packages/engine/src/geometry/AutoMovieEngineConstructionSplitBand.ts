@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieBlendColumn,
   IAutoMovieBlendCrossJet,
@@ -6,8 +7,8 @@ import type {
   IAutoMovieConstructionSplit,
   IAutoMovieConstructionSplitBand,
   IAutoMovieConstructionSplitBandTrace,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { createConstructionSplitBand } from "../internal/construction-split/createConstructionSplitBand";
@@ -63,12 +64,12 @@ export namespace AutoMovieEngineConstructionSplitBand {
    *
    * @param side The side.
    * @param psi The side's phase, radians.
-   * @returns The station, mm.
+   * @returns The station in millimetres or the rail's finding.
    */
   export function railAt(
     side: IAutoMovieConstructionSplitBand.ISide,
     psi: number,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     return railAtConstructionSplitBand(side, psi);
   }
 
@@ -83,7 +84,7 @@ export namespace AutoMovieEngineConstructionSplitBand {
   export function create(
     input: IAutoMovieConstructionSplitBand.IInput,
     trace?: IAutoMovieConstructionSplitBandTrace.Sink,
-  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IBand> {
+  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IBand, IAutoMovieGeometryError, null> {
     return createConstructionSplitBand(input, trace);
   }
 
@@ -115,7 +116,7 @@ export namespace AutoMovieEngineConstructionSplitBand {
     input: IAutoMovieConstructionSplitBand.IFanInput,
     count: number,
     trace?: IAutoMovieConstructionSplitBandTrace.Sink,
-  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IFan> {
+  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IFan, IAutoMovieGeometryError, null> {
     return fanConstructionSplitBand(input, count, trace);
   }
 
@@ -145,7 +146,7 @@ export namespace AutoMovieEngineConstructionSplitBand {
   export function strip(
     name: string,
     loop: readonly AutoMovieVector3Tuple[],
-    near: (k: number, L: number) => IAutoMovieResult<IAutoMovieBlendCrossJet>,
+    near: (k: number, L: number) => IAutoMovieResult<IAutoMovieBlendCrossJet, IAutoMovieGeometryError, null>,
     outward: AutoMovieVector3Tuple,
     child: IAutoMovieConstructionSplitBand.ISide,
     crease?: IAutoMovieConstructionSplit.ICrease,
@@ -153,7 +154,7 @@ export namespace AutoMovieEngineConstructionSplitBand {
     ribbons?: "common" | "column",
     profiles?: readonly IAutoMovieConstructionBandProfile64[],
     trace?: IAutoMovieConstructionSplitBandTrace.Sink,
-  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip> {
+  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IStrip, IAutoMovieGeometryError, null> {
     return stripConstructionSplitBand(
       name,
       loop,
@@ -186,7 +187,7 @@ export namespace AutoMovieEngineConstructionSplitBand {
     plain: IAutoMovieConstructionSplitBand.IStrip,
     profiles: readonly IAutoMovieConstructionBandProfile64[],
     normals: IAutoMovieSolidSurface,
-  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IProfiled> {
+  ): IAutoMovieResult<IAutoMovieConstructionSplitBand.IProfiled, IAutoMovieGeometryError, null> {
     return profiledConstructionSplitBand(plain, profiles, normals);
   }
 

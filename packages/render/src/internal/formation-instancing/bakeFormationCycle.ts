@@ -3,10 +3,12 @@ import {
   AutoMovieEngineMotionClip,
 } from "@automovie/engine";
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieFormationPoseTake,
   IAutoMovieGait,
   IAutoMovieKeyframe,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieSkeleton,
 } from "@automovie/interface";
 import * as THREE from "three";
@@ -47,16 +49,16 @@ import { formationCycleStride } from "./formationCycleStride";
  */
 export function bakeFormationCycle(
   input: IAutoMovieRenderBakeFormationCycleProps,
-): IAutoMovieRenderFormationCycle | null {
+): IAutoMovieResult<IAutoMovieRenderFormationCycle | null, IAutoMovieConstraintError> {
   const skeleton: IAutoMovieSkeleton | null = input.model.skeleton;
-  if (skeleton === null) return null;
+  if (skeleton === null) return { success: true, value: null };
 
   // The cycles to bake: the given pose tables, or each gait of the model synthesised at even phases.
   const samples: number =
-    input.takes?.[0]?.poses.length ??
+    input.takes?.find(({ poses }) => poses.length > 0)?.poses.length ??
     input.samples ??
     FORMATION_CYCLE_SAMPLES;
-  const sources: readonly IAutoMovieFormationPoseTake[] =
+  const candidates: readonly IAutoMovieFormationPoseTake[] =
     input.takes ??
     AutoMovieEngineModel.gaits(input.model).map(
       (gait: IAutoMovieGait): IAutoMovieFormationPoseTake => ({
@@ -71,16 +73,46 @@ export function bakeFormationCycle(
           .map((k: IAutoMovieKeyframe): IAutoMoviePose => k.pose),
       }),
     );
-  if (sources.length === 0) return null;
-  if (
-    sources.some(
-      (t: IAutoMovieFormationPoseTake): boolean =>
-        t.poses.length !== samples || samples < 1,
-    )
-  )
-    throw new Error(
-      "bakeFormationCycle: every pose take holds the same positive count of poses",
-    );
+  const errors: IAutoMovieConstraintError[] = [];
+  const names: Set<string> = new Set();
+  const repeated: Set<string> = new Set();
+  const sources: IAutoMovieFormationPoseTake[] = [];
+  for (const [index, take] of candidates.entries()) {
+    if (names.has(take.gait)) {
+      repeated.add(take.gait);
+      errors.push({
+        domain: "constraint", kind: "type", severity: "error",
+        path: `$input.takes[${index}].gait`, value: take.gait,
+        expected: "A unique gait name",
+        reason: `bakeFormationCycle: gait "${take.gait}" is declared more than once`,
+        fix: "Keep one take for each gait name.",
+      });
+    }
+    names.add(take.gait);
+    if (samples < 1 || take.poses.length !== samples)
+      errors.push({
+        domain: "constraint", kind: "range", severity: "error",
+        path: input.takes === undefined ? "$input.samples" : `$input.takes[${index}].poses`,
+        value: take.poses.length,
+        expected: `The common positive pose count of ${samples}`,
+        reason: "bakeFormationCycle: every pose take holds the same positive count of poses",
+        fix: "Sample the take at the same number of cycle phases as the admitted takes.",
+      });
+    if (take.periodSeconds <= 0)
+      errors.push({
+        domain: "constraint", kind: "range", severity: "error",
+        path: `$input.takes[${index}].periodSeconds`, value: take.periodSeconds,
+        expected: "A positive cycle duration in seconds",
+        reason: `bakeFormationCycle: gait "${take.gait}" has a nonpositive cycle period`,
+        fix: "Supply the positive duration represented by the take.",
+      });
+    if (samples > 0 && take.poses.length === samples && take.periodSeconds > 0)
+      sources.push(take);
+  }
+  const admitted: IAutoMovieFormationPoseTake[] = repeated.size === 0
+    ? sources : sources.filter(({ gait }): boolean => !repeated.has(gait));
+  if (admitted.length === 0)
+    return errors.length === 0 ? { success: true, value: null } : { success: false, value: null, errors };
   const rest: THREE.Matrix4[] = input.parts.map(
     (
       part: THREE.Mesh<
@@ -131,7 +163,7 @@ export function bakeFormationCycle(
       matrices: Float32Array<ArrayBuffer>;
       texture: THREE.DataTexture;
     }[] =>
-      sources.map(
+      admitted.map(
         (
           take: IAutoMovieFormationPoseTake,
         ): {
@@ -209,7 +241,7 @@ export function bakeFormationCycle(
       ),
   );
   const fallback: IAutoMovieRenderFormationCycleTake = takes[0]!;
-  return {
+  const value: IAutoMovieRenderFormationCycle = {
     samples,
     names: input.parts.map(
       (
@@ -242,4 +274,5 @@ export function bakeFormationCycle(
       automovieCycleTurn: { value: 0 },
     },
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

@@ -1,8 +1,9 @@
+import type { IAutoMovieFrameEdgeError, IAutoMovieResult } from "@automovie/interface";
 import { Box3, BufferAttribute, Vector3 } from "three";
 
+import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import { supportsStockDisplayedSurface } from "../displayed-geometry/supportsStockDisplayedSurface";
 import { isAutoMovieSkinnedMesh } from "../three-kinds/isAutoMovieSkinnedMesh";
-import type { CameraFrameEdgeSurface } from "./CameraFrameEdgeSurface";
 import type { IDrawnMaterialRange } from "./IDrawnMaterialRange";
 import type { IMeasureCameraFrameEdgeSurfaceCut } from "./IMeasureCameraFrameEdgeSurfaceCut";
 import type { IMeasureCameraFrameEdgeSurfaceProps } from "./IMeasureCameraFrameEdgeSurfaceProps";
@@ -13,6 +14,7 @@ import { leaves } from "./leaves";
 import { prepareCameraWorldVertices } from "./prepareCameraWorldVertices";
 import { projectedArea } from "./projectedArea";
 import { readDrawnRanges } from "./readDrawnRanges";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 
 /**
  * Check a required subject's drawn surface against the sides of the delivered
@@ -37,14 +39,13 @@ import { readDrawnRanges } from "./readDrawnRanges";
 export function measureCameraFrameEdgeSurface(
   props: IMeasureCameraFrameEdgeSurfaceProps,
   shareVertices?: Parameters<typeof prepareCameraWorldVertices>[2],
-): CameraFrameEdgeSurface {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.IFrameEdgeSurfaceClear | AutoMovieRenderInspectionCamera.IFrameEdgeSurfaceCut, IAutoMovieFrameEdgeError, null> {
   const { meshes, sides, near, projection, triangleBudget }: IMeasureCameraFrameEdgeSurfaceProps = props;
   if (triangleBudget < 0)
-    return {
-      success: false,
-      type: "unmeasured",
-      reason: "Invalid frame-edge triangle budget.",
-    };
+    return refuseCameraMeasurement(
+      "frame-edge", "unmeasured", "$input.triangleBudget", triangleBudget,
+      "Invalid frame-edge triangle budget.", "Give a nonnegative triangle budget.",
+    );
 
   // 1. Keep meshes that reach beyond the near plane and count their triangles.
   const selected: IMeasureCameraFrameEdgeSurfaceSelectedItem[] = [];
@@ -64,11 +65,11 @@ export function measureCameraFrameEdgeSurface(
     for (const range of ranges)
       triangles += Math.floor((range.end - range.start) / 3);
     if (triangles > triangleBudget)
-      return {
-        success: false,
-        type: "over-budget",
-        reason: `Frame-edge check needs more than ${triangleBudget} triangles.`,
-      };
+      return refuseCameraMeasurement(
+        "frame-edge", "over-budget", "$input.triangleBudget", triangleBudget,
+        `Frame-edge check needs more than ${triangleBudget} triangles.`,
+        "Increase the triangle budget for the frame-edge surface measurement.",
+      );
 
     // The owned skin's GPU result may differ by its rounding bound, in mesh units.
     const e: readonly number[] = mesh.matrixWorld.elements;
@@ -129,12 +130,14 @@ export function measureCameraFrameEdgeSurface(
       }
     }
   }
-  if (cut === undefined) return { success: true, type: "clear", triangles };
+  if (cut === undefined) return { success: true, value: { type: "clear", triangles } };
   return {
     success: true,
-    type: "cut",
-    triangles,
-    opaque: cut.opaque,
-    ...(total > 0 ? { fraction: Math.min(1, inside / total) } : {}),
+    value: {
+      type: "cut",
+      triangles,
+      opaque: cut.opaque,
+      ...(total > 0 ? { fraction: Math.min(1, inside / total) } : {}),
+    },
   };
 }

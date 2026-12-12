@@ -1,22 +1,24 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPickUp,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedCuts,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { preparePickUpAction } from "./preparePickUpAction";
 
 /** Keep the pickup grip available as soon as the carrier grasp closes. */
 export function prepareTakeFromCarrierAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPickUp.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  return { ...preparePickUpAction(context), interrupts: CARRIER_PICKUP_CUTS };
+): ReturnType<typeof preparePickUpAction> {
+  const pickup: ReturnType<typeof preparePickUpAction> = preparePickUpAction(context);
+  return pickup.success
+    ? { ...pickup, value: { ...pickup.value, interrupts: CARRIER_PICKUP_CUTS } }
+    : pickup;
 }
 
 const CARRIER_PICKUP_CUTS: IAutoMovieMotionHumanPreparedCuts =
-  AutoMovieMotionHumanCut.table({
+  defineHumanCuts({
     rows: [
       {
         target: "stand",

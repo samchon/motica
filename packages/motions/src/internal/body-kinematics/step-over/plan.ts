@@ -7,12 +7,14 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   AutoMovieMotionHumanChannel,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionParams,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanTrunk,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -30,8 +32,9 @@ import { STAND_DROP } from "../../locomotion/STAND_DROP";
 import { WALK_LEAN } from "../../locomotion/WALK_LEAN";
 import type { IObstacle as IHumanObstacleObstacle } from "../../obstacle-clearance/human-obstacle/IObstacle";
 import { prepareHumanObstacle } from "../../obstacle-clearance/prepareHumanObstacle";
-import { stepOverLeadClearance } from "../../obstacle-clearance/stepOverLeadClearance";
-import { motionManner } from "../../phase-clock/motionManner";
+import { prepareStepOverClearance } from "../../obstacle-clearance/prepareStepOverClearance";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { readMotionManner } from "../../phase-clock/readMotionManner";
 import { prepareReadPreparedScalar } from "../../prepared-track-sampling/prepareReadPreparedScalar";
 import { prepareHumanCurve } from "../../prepared-tracks/prepareHumanCurve";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
@@ -44,7 +47,7 @@ import type { IHumanPoseBones } from "../IHumanPoseBones";
 import { humanPostureHeading } from "../humanPostureHeading";
 import { preparePoseBones } from "../preparePoseBones";
 import type { IPrepared as IStepOverSwingPrepared } from "../step-over-swing/IPrepared";
-import { LeadClearanceRefusal } from "../step-over-swing/LeadClearanceRefusal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 import type { Swing as StepOverSwingSwing } from "../step-over-swing/Swing";
 import { stepOverSwing } from "../stepOverSwing";
 import type { IPrepared as IStepOverPrepared } from "./IPrepared";
@@ -124,14 +127,23 @@ export function plan(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanActionParams["stepOver"]
   >,
-  clock: IStepOverPathClock = stepOverPathMeasure(
-    context.body.measure.hipHeight,
-    motionManner(context, context.params.manner).tempo,
-  ),
-  obstacle: IHumanObstacleObstacle = prepareHumanObstacle(
-    context, context.params.obstacle,
-  )(context.entry.posture.root),
-): IStepOverPrepared {
+  clock?: IStepOverPathClock,
+  obstacle?: IHumanObstacleObstacle,
+): IAutoMovieResult<IStepOverPrepared, IAutoMovieMotionError, null> {
+  let manner: ReturnType<typeof readMotionManner> | undefined;
+  let prepared: ReturnType<typeof prepareHumanObstacle> | undefined;
+  if (clock === undefined) {
+    manner = readMotionManner(context, context.params.manner);
+    if (!manner.success) return manner;
+    clock = stepOverPathMeasure(context.body.measure.hipHeight, manner.value.tempo);
+  }
+  if (obstacle === undefined) {
+    prepared = prepareHumanObstacle(context, context.params.obstacle);
+    if (!prepared.success) return withContactWarnings(prepared, manner);
+    obstacle = prepared.value(context.entry.posture.root);
+  }
+  const walked: ReturnType<typeof stepOverPath> = stepOverPath(context, clock, obstacle);
+  if (!walked.success) return withContactWarnings(walked, manner, prepared);
   const {
     body,
     lead,
@@ -150,8 +162,7 @@ export function plan(
     rocker,
     footAt,
     needed,
-    advance,
-  }: IStepOverPathPlan = stepOverPath(context, clock, obstacle);
+  }: IStepOverPathPlan = walked.value;
   // The pelvis: from over the start to over the end, lowered where a planted leg needs it.
   const framePoint: ReturnType<typeof prepareHumanFramePoint> =
     prepareHumanFramePoint({ origin: { x: 0, y: 0, z: 0 }, yaw });
@@ -164,7 +175,6 @@ export function plan(
       2,
     });
   const startRoot: IAutoMovieVector3 = context.entry.posture.root;
-  const forward: IAutoMovieVector3 = framePoint({ x: 0, y: 0, z: 1 });
   const endMid: IAutoMovieVector3 = {
     x: (end.left.x + end.right.x) / 2 - centre.x,
     y: (end.left.y + end.right.y) / 2 - body.measure.ankleHeight - STAND_DROP,
@@ -292,10 +302,8 @@ export function plan(
       prepareSmooth,
       footAt,
       needed,
-      advance,
       requested,
       observe,
-      forward,
       arrival: preparePosture(0)(windows[trail].end),
     });
   const events: IAutoMovieMotionHumanActionPlan["events"] = [
@@ -334,41 +342,58 @@ export function plan(
     preparePosture: (channels) => preparePosture(landed, swing, channels),
     prepareTrackSource,
   };
-  return result;
+  return withContactWarnings({ ...walked, value: result }, manner, prepared);
 
-  // Native tracks prepare a continuous envelope before curve refinement.
-  // A newly observed sole constrains the entire span it sits within, so
-  // subsequent keys use a single revised curve rather than a local bump.
+  // Prepare both sole trajectories before the native keys are fitted. This
+  // uses the same split of horizontal transport and vertical lift seen in
+  // MIT Cheetah's FootSwingTrajectory, with boundary-stopped minimum jerk
+  // and a measured rig allowance in place of a fixed swing height.
+  // https://github.com/mit-biomimetics/Cheetah-Software/blob/c71c5a138d3e418cc833e94e25357ceea8955daa/common/src/Controllers/FootSwingTrajectory.cpp#L14-L29
   function prepareTrackSource(): IStepOverTrackSource {
-    const leadLimb: `${AutoMovieHumanSide}Leg` = `${lead}Leg`;
-    const measured: IAutoMovieMotionHumanActionPlan["posture"] =
-      preparePosture(landed, swing, [leadLimb]);
-    const lift: ReturnType<typeof stepOverLeadClearance> = stepOverLeadClearance(
-      windows[lead],
-      (t: number): number => measuredLift(measured, t),
-    );
-    const read = preparePosture(landed, (channels) => swing(channels, lift.at));
+    const lift: Record<AutoMovieHumanSide, ReturnType<typeof prepareStepOverClearance>> = {
+      left: prepareLift("left"),
+      right: prepareLift("right"),
+    };
+    const at = { left: lift.left.at, right: lift.right.at };
+    let missedSide: AutoMovieHumanSide | undefined;
+    let missedTime: number = 0;
+    function missed(side: AutoMovieHumanSide, time: number, deficit: number): void {
+      if (source.miss !== undefined) return;
+      missedSide = side;
+      missedTime = time;
+      source.miss = refuseHumanMotion({
+        kind: "reach",
+        axis: "to",
+        value: time,
+        performer: context.subject,
+        reason: `the displayed ${side} sole is ${(deficit * 1000).toFixed(1)} mm below its clearance at ${time.toFixed(3)} s`,
+        fix: "use a lower obstacle or stand farther back before crossing it",
+      }, context.offset + time);
+    }
+    const read: IAutoMovieMotionHumanActionPlan["posture"] = preparePosture(landed,
+      (channels) => swing(channels, at, undefined, undefined, undefined, missed));
     let stabilized: boolean = false;
-    let repair = preparePosture(
-      landed,
-      (channels) => swing(channels, lift.at, true),
-      [leadLimb],
-    );
+    const repair = { left: prepareProbe("left", at), right: prepareProbe("right", at) };
     const source: IStepOverTrackSource = {
-      lead,
       read,
       revision(t: number): number {
-        const { start, end } = windows[lead];
-        if (t < start || t >= end) return 0;
-        return 1 + 2 * lift.revision(t) + (stabilized ? 1 : 0);
+        if (windows[lead].start <= t && t < windows[lead].end)
+          return 2 * lift[lead].revision(t) + (stabilized ? 1 : 0);
+        return lift[trail].revision(t);
       },
-      refine(error: unknown): boolean {
-        if (!(error instanceof LeadClearanceRefusal)) return false;
-        return lift.include(error.time, measuredLift(repair, error.time));
+      refine(): boolean {
+        if (missedSide === undefined) return false;
+        const side: AutoMovieHumanSide = missedSide;
+        if (!lift[side].include(missedTime, repair[side](missedTime).lift)) return false;
+        missedSide = undefined;
+        delete source.miss;
+        source.changed = side;
+        return true;
       },
       stabilizeToes(side: AutoMovieHumanSide): readonly number[] | undefined {
         if (side !== lead || stabilized) return undefined;
         stabilized = true;
+        source.changed = lead;
         // Prepare the compensating toe extension on the sole's measured
         // height clock. Keep the toe at rest when the lead foot leaves or
         // returns to its flat plant. The actual sole is checked with this
@@ -377,34 +402,41 @@ export function plan(
         const toe = prepareReadPreparedScalar(
           prepareHumanCurve({
             type: "scalar",
-            keys: lift.times.map((time, i) =>
-              i === 0 || i === lift.times.length - 1
+            keys: lift[lead].times.map((time, i) =>
+              i === 0 || i === lift[lead].times.length - 1
                 ? { type: "stop", time, value: 0 }
-                : { type: "pass", time, value: repair(time).joints[bone]?.[0] ?? 0 },
+                : { type: "pass", time, value: repair[lead](time).posture.joints[bone]?.[0] ?? 0 },
             ),
           }),
         );
         source.read = preparePosture(landed, (channels) =>
-          swing(channels, lift.at, false, toe),
+          swing(channels, at, undefined, toe, undefined, missed),
         );
-        repair = preparePosture(
-          landed,
-          (channels) => swing(channels, lift.at, true, toe),
-          [leadLimb],
-        );
-        return lift.times;
+        repair[lead] = prepareProbe(lead, at, toe);
+        return lift[lead].times;
       },
     };
     return source;
 
-    function measuredLift(
-      poseAt: IAutoMovieMotionHumanActionPlan["posture"],
-      t: number,
-    ): number {
-      return Math.max(
-        0,
-        poseAt(t).limbs[leadLimb]!.point.y - footAt[lead](t).placement.ankle.y,
-      );
+    function prepareLift(side: AutoMovieHumanSide): ReturnType<typeof prepareStepOverClearance> {
+      const probe = prepareProbe(side);
+      return prepareStepOverClearance(windows[side], (time) => probe(time).lift);
+    }
+
+    function prepareProbe(
+      side: AutoMovieHumanSide,
+      prepared?: Parameters<StepOverSwingSwing>[1],
+      toe?: (t: number) => number,
+    ) {
+      let lift: number = 0;
+      const read = preparePosture(landed, (channels) => swing(
+        channels, prepared, side, toe, (height) => { lift = height; },
+      ), [`${side}Leg`]);
+      return (time: number) => {
+        lift = 0;
+        const posture = read(time);
+        return { posture, lift };
+      };
     }
   }
 

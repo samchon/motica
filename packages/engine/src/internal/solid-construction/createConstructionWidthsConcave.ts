@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
   IAutoMovieConstructionWidths,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -32,10 +34,12 @@ export function createConstructionWidthsConcave(
   curve: IAutoMovieConstructionWidths.ITraced,
   p: IAutoMovieSolidIntersection.IPoint,
   side: "part" | "host",
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const face: IAutoMovieSolidSurface = curve.host.faces[p.face]!;
-  const j: IAutoMovieSolidSurface.IJet =
+  const sample =
     side === "part" ? curve.part.jet(p.s, p.phi) : face.jet(p.y, p.theta);
+  if (!sample.success) return sample;
+  const j = sample.value;
   const sign: number =
     side === "part"
       ? curve.part.orientation * (curve.diff ? -1 : 1)
@@ -46,7 +50,7 @@ export function createConstructionWidthsConcave(
   const F: number = AutoMovieEngineSolidVector.dot(j.u, j.v);
   const G: number = AutoMovieEngineSolidVector.dot(j.v, j.v);
   const det: number = E * G - F * F;
-  if (length <= 0 || det <= 0) return 0;
+  if (length <= 0 || det <= 0) return { success: true, value: 0 };
 
   // The second fundamental form along the outward normal.
   const L: number = (sign * AutoMovieEngineSolidVector.dot(j.uu, n)) / length;
@@ -54,5 +58,5 @@ export function createConstructionWidthsConcave(
   const N: number = (sign * AutoMovieEngineSolidVector.dot(j.vv, n)) / length;
   const mean: number = (E * N - 2 * F * M + G * L) / (2 * det);
   const gauss: number = (L * N - M * M) / det;
-  return mean + Math.sqrt(Math.max(0, mean * mean - gauss));
+  return { success: true, value: mean + Math.sqrt(Math.max(0, mean * mean - gauss)) };
 }

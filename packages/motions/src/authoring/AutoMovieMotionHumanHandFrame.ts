@@ -29,7 +29,7 @@ export namespace AutoMovieMotionHumanHandFrame {
    * @param surface The body site to project.
    * @param shape Optional shape label. Digit articulation comes from the displayed bones.
    * @returns A film-second reader of the point in world metres and both world unit directions.
-   * @throws {AutoMovieMotionHumanRefusal} During preparation for an unknown subject.
+   * @throws {Error} During preparation for an unknown subject.
    * @throws {Error} During preparation for missing required geometry. During
    *   a read if its required bone slots are absent.
    */

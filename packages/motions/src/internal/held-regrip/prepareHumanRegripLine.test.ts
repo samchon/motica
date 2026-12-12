@@ -7,8 +7,9 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IHumanRegripLine } from "./IHumanRegripLine";
 import { prepareHumanRegripLine } from "./prepareHumanRegripLine";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const ROTATION: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
 const FRAME: IAutoMovieRigidTransform = {
@@ -34,32 +35,28 @@ const PROP: IAutoMovieMotionHumanProp = {
   ],
 };
 
-test("turns the line into world space around the prop's projected midpoint", () => {
-  const localShaft = prepareHumanRegripLine(PROP, "shaft")(FRAME);
+test("turns the line into world space around the prop's projected midpoint", (): void => {
+  const localShaft: IHumanRegripLine = requireMotionValue(prepareHumanRegripLine(PROP, "shaft"))(FRAME);
   assert.deepEqual(localShaft, {
     pivot: { x: 9, y: 20, z: 30 },
     direction: { x: -1, y: 0, z: 0 },
   });
   const withShapes = { ...PROP, shapes: [end("grip", 0.5), end("tip", 3.5)] };
   // The two half-metre ends span local X from 0 to 4, centred one metre from the site.
-  assert.deepEqual(prepareHumanRegripLine(withShapes, "shaft")(FRAME), {
+  assert.deepEqual(requireMotionValue(prepareHumanRegripLine(withShapes, "shaft"))(FRAME), {
     pivot: { x: 8, y: 20, z: 30 },
     direction: { x: -1, y: 0, z: 0 },
   });
 });
 
-test("refuses an unknown regrip axis and identifies the available site", () => {
-  assert.throws(
-    () => prepareHumanRegripLine(PROP, "missing"),
-    (error: unknown): boolean => {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) return false;
-      assert.equal(error.kind, "affordance");
-      assert.equal(error.axis, "move");
-      assert.equal(error.value, "missing");
-      assert.deepEqual(error.feasible, { kind: "alternatives", values: ["shaft"] });
-      return true;
-    },
-  );
+test("refuses an unknown regrip axis and identifies the available site", (): void => {
+  const result: ReturnType<typeof prepareHumanRegripLine> = prepareHumanRegripLine(PROP, "missing");
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.kind, "affordance");
+  assert.equal(result.errors[0]!.axis, "move");
+  assert.equal(result.errors[0]!.value, "missing");
+  assert.deepEqual(result.errors[0]!.feasible, { kind: "alternatives", values: ["shaft"] });
 });
 
 function end(id: string, x: number): IAutoMoviePhysicalShapeSphere {

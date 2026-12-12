@@ -1,4 +1,6 @@
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMoviePose } from "../pose/IAutoMoviePose";
 import type { IAutoMovieMotionCoupling } from "./IAutoMovieMotionCoupling";
@@ -56,6 +58,13 @@ export interface IAutoMovieMotionMeeting {
 
 /** Operation-local contracts supporting IAutoMovieMotionMeeting. */
 export namespace IAutoMovieMotionMeeting {
+  /** A synchronized meeting and any finding that prevents its physical contact. */
+  export type IResult = IAutoMovieResult<
+    IAutoMovieMotionMeeting,
+    IAutoMovieMotionError,
+    IAutoMovieMotionMeeting | null
+  >;
+
   /** Both palms and both elbow supports at one fixed tabletop key. */
   export interface ITabletop {
     /** The authored palm frames, by role name, reached by both displayed arms. */

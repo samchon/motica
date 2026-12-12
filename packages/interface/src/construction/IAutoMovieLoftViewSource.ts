@@ -1,3 +1,4 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieLoftViewSourceOutlines } from "./AutoMovieLoftViewSourceOutlines";
 import type { IAutoMovieLoftViewSourceCap } from "./IAutoMovieLoftViewSourceCap";
 import type { IAutoMovieLoftViewSourceFullness } from "./IAutoMovieLoftViewSourceFullness";
@@ -55,22 +56,6 @@ export namespace IAutoMovieLoftViewSource {
     caps: readonly IAutoMovieLoftViewSourceCap[];
   }
 
-  /**
-   * Outcome of preparing the direct scalar field. Source holds the complete
-   * prepared field or null on refusal. Diagnostics preserve the independently
-   * collected input problems.
-   */
-  export interface IResult {
-    /**
-     * Complete prepared scalar field, or null if the requested direct source
-     * could not be admitted.
-     */
-    source: IAutoMovieLoftViewSource.ISource | null;
-
-    /**
-     * Collected scalar admission failures, each using the source name, contract
-     * and detail of its outline diagnostic.
-     */
-    diagnostics: IAutoMovieViewOutline.IFailure[];
-  }
+  /** The prepared field or the independently collected source findings. */
+  export type IResult = IAutoMovieResult<ISource, IAutoMovieViewOutline.IError, null>;
 }

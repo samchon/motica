@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanInteractionMesh, IAutoMovieVector3 } from "@automovie/interface";
 
 import { HUMAN_BODY_FIT_TOLERANCE } from "../body-fit/HUMAN_BODY_FIT_TOLERANCE";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { humanInteractionMeshAdapt } from "./humanInteractionMeshAdapt";
 
 function signedSixVolume(
@@ -33,12 +35,12 @@ describe("humanInteractionMeshAdapt", () => {
       signedSixVolume(reference[0]!, reference[1]!, reference[2]!, reference[3]!),
     );
 
-    const adapted = humanInteractionMeshAdapt({
+    const adapted: IAutoMovieMotionHumanInteractionMesh.IResult = requireMotionValue(humanInteractionMeshAdapt({
       reference,
       bones: [{ from: 0, to: 1, length: 1.25 }],
       contacts: [{ a: 3, b: 0, offset: { x: 0, y: 0, z: 1.1 } }],
       anchors: [{ index: 0, point: { x: 0.2, y: -0.1, z: 0.3 } }],
-    });
+    }));
 
     assert.equal(adapted.points.length, 4);
     assert.ok(
@@ -72,10 +74,11 @@ describe("humanInteractionMeshAdapt", () => {
       { x: 0, y: 1, z: 0 },
       { x: 0, y: 0, z: 1 },
     ];
-    assert.throws(
-      () => humanInteractionMeshAdapt({ reference: four.slice(0, 3), bones: [], contacts: [] }),
-      /at least four points/u,
+    const finding: IAutoMovieMotionError = readMotionFinding(
+      humanInteractionMeshAdapt({ reference: four.slice(0, 3), bones: [], contacts: [] }),
     );
+    assert.match(finding.reason, /at least four points/u);
+    assert.equal(finding.path, "pose");
     assert.throws(
       () =>
         humanInteractionMeshAdapt({

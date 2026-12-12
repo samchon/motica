@@ -1,5 +1,6 @@
 import type { IAutoMovieDeliveryContentAudit } from "@automovie/interface";
 
+import type { IDeliveryAudioTiming } from "./IDeliveryAudioTiming";
 import type { createDeliveryAudioScan } from "./createDeliveryAudioScan";
 
 /**
@@ -10,35 +11,35 @@ import type { createDeliveryAudioScan } from "./createDeliveryAudioScan";
  * final decoded frame, are codec padding: they leave the stream's coverage and
  * content and are reported as trailing padding. A longer overrun is kept, so
  * the audit still sees the real duration.
- * Returns: A line consumer, the first decoded frame format and a completion
- * operation that reconciles timing with the PCM byte stream and the
- * container.
+ *
+ * @returns A line consumer, the first decoded frame format and a completion
+ *   operation that reconciles timing with the PCM byte stream and the
+ *   container.
  */
 export function createDeliveryAudioLog() {
   let format: IAudioFormat | undefined;
-  let firstPts = 0;
-  let nextPts = 0;
-  let frames = 0;
-  let sampleFrames = 0;
-  let lastSamples = 0;
-  let malformed = false;
-  let continuous = true;
+  let firstPts: number = 0;
+  let nextPts: number = 0;
+  let frames: number = 0;
+  let sampleFrames: number = 0;
+  let lastSamples: number = 0;
+  let malformed: boolean = false;
+  let continuous: boolean = true;
 
   return {
     push(line: string): void {
-      const output = /^\[Parsed_ashowinfo_\d+ @ [^\]]+\]\s+(n:.*)$/u.exec(
-        line,
-      )?.[1];
+      const output: string | undefined =
+        /^\[Parsed_ashowinfo_\d+ @ [^\]]+\]\s+(n:.*)$/u.exec(line)?.[1];
       if (output === undefined) return;
-      const row =
+      const row: RegExpExecArray | null =
         /^n:(\d+)\s+pts:(-?\d+)\s+pts_time:\S+\s+fmt:flt\s+channels:(\d+)\s+chlayout:.*?\s+rate:(\d+)\s+nb_samples:(\d+)\s/u.exec(
           output,
         );
-      const index = Number(row?.[1]);
-      const pts = Number(row?.[2]);
-      const channels = Number(row?.[3]);
-      const sampleRate = Number(row?.[4]);
-      const samples = Number(row?.[5]);
+      const index: number = Number(row?.[1]);
+      const pts: number = Number(row?.[2]);
+      const channels: number = Number(row?.[3]);
+      const sampleRate: number = Number(row?.[4]);
+      const samples: number = Number(row?.[5]);
       if (
         ![
           index,
@@ -76,7 +77,7 @@ export function createDeliveryAudioLog() {
     finish(
       index: number,
       pcm: PcmEvidence,
-      presented: { timescale: number; duration: number } | undefined,
+      presented: IDeliveryAudioTiming | undefined,
     ): IAutoMovieDeliveryContentAudit.IStream {
       if (malformed || format === undefined)
         return {
@@ -90,16 +91,17 @@ export function createDeliveryAudioLog() {
           type: "uncovered",
           reason: "Decoded audio samples and frame evidence do not agree",
         };
-      const sampleRate = format.sampleRate;
+      const sampleRate: number = format.sampleRate;
       if (presented !== undefined && presented.timescale !== sampleRate)
         return {
           success: false,
           type: "uncovered",
           reason: "The container and decoded audio clocks differ",
         };
-      const overrun =
+      const overrun: number =
         presented === undefined ? 0 : sampleFrames - presented.duration;
-      const padding = overrun > 0 && overrun < lastSamples ? overrun : 0;
+      const padding: number =
+        overrun > 0 && overrun < lastSamples ? overrun : 0;
       function timestamp(ticks: number): IAutoMovieDeliveryContentAudit.ITimestamp {
         return {
           ticks,

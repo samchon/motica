@@ -1,11 +1,11 @@
 import type { IAutoMovieStageSupportWindow } from "../authoring/IAutoMovieStageSupportWindow";
 import type { IAutoMovieMountBinding } from "../harness/IAutoMovieMountBinding";
-import type { IAutoMovieStagedSetFailure } from "./IAutoMovieStagedSetFailure";
-import type { IAutoMovieStagedSetSuccess } from "./IAutoMovieStagedSetSuccess";
+import type { IAutoMovieScene } from "../scene/IAutoMovieScene";
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /**
- * What `stageScene` returns: the composed {@link IAutoMovieScene} plus the
- * persistent mount couplings staging declared, or every contradiction found.
+ * A set composed by `stageScene`, including its persistent mount couplings.
  *
  * Mounts stay beside the scene rather than inside it because a scene node is a
  * flat world placement: a mounted rider's per-frame world transform comes from
@@ -14,12 +14,22 @@ import type { IAutoMovieStagedSetSuccess } from "./IAutoMovieStagedSetSuccess";
  * `compileAttach`, so the rider rides every beat without re-issuing `attachTo`
  * and the host only plays the clip.
  */
-export type IAutoMovieStagedSet =
-  | IAutoMovieStagedSetSuccess
-  | IAutoMovieStagedSetFailure;
+export interface IAutoMovieStagedSet {
+  /** Rest placements, cameras, lights and environment ready for a shot. */
+  scene: IAutoMovieScene;
+
+  /** One admitted coupling per mounted rider, in actor order. */
+  mounts: IAutoMovieStagedSet.IMount[];
+
+  /** Actor-owned ground windows admitted against the scene space. */
+  supports?: readonly IAutoMovieStagedSet.ISupport[];
+}
 
 /** Data and callback contracts shared by the StagedSet operations. */
 export namespace IAutoMovieStagedSet {
+  /** A staged set or the findings that prevent it from being composed. */
+  export type IResult = IAutoMovieResult<IAutoMovieStagedSet, IAutoMovieConstraintError, null>;
+
   /**
    * One rider-to-parent-bone coupling. `performShot` bakes it into the rider's
    * per-frame follow clip; the host plays that clip and never resolves the
@@ -34,8 +44,8 @@ export namespace IAutoMovieStagedSet {
     binding: IAutoMovieMountBinding;
   }
 
-  /** One element of `supports` of `ISuccess`. */
-  export interface ISuccessSupport {
+  /** An actor's staged support windows. */
+  export interface ISupport {
     /** Staged actor id. */
     node: string;
 

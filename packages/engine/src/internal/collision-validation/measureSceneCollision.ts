@@ -4,7 +4,7 @@ import type {
   IAutoMovieSubjectBox,
 } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { subjectBoxesOverlap } from "../mesh-measures/subjectBoxesOverlap";
 import { readPlacedPhysicalGeometryContact } from "../physical-geometry/readPlacedPhysicalGeometryContact";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
 import type { ICollisionComparisons } from "./ICollisionComparisons";
@@ -84,7 +84,7 @@ export function measureSceneCollision(
       for (const b of right.parts) {
         if (!spend("parts")) return;
         if (excluded?.has(b.source.id) === true) continue;
-        if (!AutoMovieEngineGeometry.subjectBoxesOverlap(a.bounds, b.bounds)) continue;
+        if (!subjectBoxesOverlap(a.bounds, b.bounds)) continue;
         const [first, second]: [IPreparedPart, IPreparedPart] =
           compareCodeUnits(a.source.id, b.source.id) < 0 ? [a, b] : [b, a];
         const allowance: number | null =
@@ -188,7 +188,7 @@ export function measureSceneCollision(
     for (const a of leftRegions)
       for (const b of rightRegions) {
         if (!spend("regions")) return;
-        if (AutoMovieEngineGeometry.subjectBoxesOverlap(a.bounds, b.bounds))
+        if (subjectBoxesOverlap(a.bounds, b.bounds))
           visitParts(a, b, partExclusions);
         if (budgetExhausted) return;
       }

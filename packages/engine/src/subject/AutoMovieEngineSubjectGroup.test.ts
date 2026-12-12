@@ -234,9 +234,10 @@ class LoopedWing extends AutoMovieEngineSubject<IAutoMovieBuiltEnvironment> {
   public render(
     _context: IAutoMovieShotBuildContext,
   ): IAutoMovieSubjectContribution {
-    return AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(
-      this.design(),
-    );
+    const lowered: ReturnType<typeof AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment> =
+      AutoMovieEngineBuiltEnvironmentWorkflow.lowerBuiltEnvironment(this.design());
+    assert.ok(lowered.success);
+    return lowered.value;
   }
 }
 

@@ -57,7 +57,7 @@ function ride(
   props: Partial<IAutoMovieMotionVehicleDrive.IProps<Link>> = {},
 ): IVehicleRide<Link> {
   const result = driveAckermann({ ...CAR, trajectory, ...props }, CAR.vehicle);
-  assert.ok(!("success" in result), "success" in result ? result.reason : "");
+  assert.ok(!("success" in result), "success" in result ? result.errors[0]!.reason : "");
   return result;
 }
 
@@ -143,8 +143,8 @@ describe("driveAckermann", () => {
       CAR.vehicle,
     );
     assert.ok("success" in refused && !refused.success);
-    assert.equal(refused.axis, "trajectory.legs[0].radius");
-    assert.ok(near(refused.feasible?.minimum ?? 0, least, 1e-9));
+    assert.equal(refused.errors[0]!.path, "$input.trajectory.legs[0].radius");
+    assert.ok(near(refused.errors[0]!.feasible?.minimum ?? 0, least, 1e-9));
   });
 
   test("moves the column within its rate bound through an easement", () => {
@@ -159,7 +159,7 @@ describe("driveAckermann", () => {
       deceleration: 2,
     };
     const stepped = driveAckermann({ ...CAR, trajectory: vehicleEntities.plan(joined) }, CAR.vehicle);
-    assert.ok("success" in stepped && stepped.axis.startsWith("trajectory"));
+    assert.ok("success" in stepped && stepped.errors[0]!.path.startsWith("$input.trajectory"));
     const trajectory = vehicleEntities.plan({ ...joined, transition: 4 });
     const eased = ride(trajectory);
     const dt: number = 1e-3;

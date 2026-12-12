@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieRecoveryFeasibleCapacityError } from "../../observation/AutoMovieRecoveryFeasibleCapacityError";
-
 import { prepareRecoveryFeasibleReportCapacity } from "./prepareRecoveryFeasibleReportCapacity";
 
 describe("prepareRecoveryFeasibleReportCapacity", (): void => {
@@ -10,24 +8,25 @@ describe("prepareRecoveryFeasibleReportCapacity", (): void => {
     // keeps its own independent reserve.
     assert.deepEqual(
       prepareRecoveryFeasibleReportCapacity(4096, 2048, 1),
-      { sceneEntries: 3072, fitEntries: 1536, reservedEntries: 1024 },
+      { success: true, value: { sceneEntries: 3072, fitEntries: 1536, reservedEntries: 1024 } },
       "the fit's own limit",
     );
     assert.deepEqual(
       prepareRecoveryFeasibleReportCapacity(1600, 4096, 0),
-      { sceneEntries: 1088, fitEntries: 1088, reservedEntries: 512 },
+      { success: true, value: { sceneEntries: 1088, fitEntries: 1088, reservedEntries: 512 } },
       "the scene's remainder",
     );
   });
 
   test("refuses when everything is reserved and for a zero scene", (): void => {
-    let reason: string | null = null;
-    try {
+    const result: ReturnType<typeof prepareRecoveryFeasibleReportCapacity> =
       prepareRecoveryFeasibleReportCapacity(2048, 2048, 3);
-    } catch (error) {
-      if (error instanceof AutoMovieRecoveryFeasibleCapacityError) reason = error.reason;
-    }
-    assert.equal(reason, "resident", "everything reserved");
+    assert.ok(!result.success, "everything reserved");
+    assert.equal(result.value, null);
+    assert.deepEqual(
+      result.errors.map(({ kind, path, value }) => [kind, path, value]),
+      [["feasible-capacity", "$sceneEntries", { resource: "resident", required: 2048, limit: 2048 }]],
+    );
     assert.throws(() => prepareRecoveryFeasibleReportCapacity(0, 2048, 0), "a zero scene");
   });
 });

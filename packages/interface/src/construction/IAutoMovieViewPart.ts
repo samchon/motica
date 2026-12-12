@@ -70,7 +70,11 @@ export interface IAutoMovieViewPart {
    */
   order: number;
 
-  /** Positive count of ring vertices, independent of the section's spline order. */
+  /**
+   * Positive count of ring vertices, independent of the section's spline order.
+   *
+   * @exclusiveMinimum 0
+   */
   samples: number;
 
   /**

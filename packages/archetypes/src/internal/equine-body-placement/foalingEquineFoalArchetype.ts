@@ -1,4 +1,4 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetypeEquineFoal } from "../../animals/AutoMovieArchetypeEquineFoal";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
@@ -23,22 +23,18 @@ export function foalingEquineFoalArchetype<Id extends string, D extends string>(
   >,
   foal: AutoMovieArchetype<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
   timing: AutoMovieArchetypeEquineFoal.IFoaling,
-): readonly [
-  AutoMovieArchetypeRide.IRide<
-    Id,
-    D | AutoMovieArchetypeQuadrupedBody.Dimension
-  >,
-  AutoMovieArchetypeRide.IRide<
-    Id,
-    D | AutoMovieArchetypeQuadrupedBody.Dimension
-  >,
-] {
+): IAutoMovieResult<
+  AutoMovieArchetypeEquineFoal.IFoalingRides<Id, D>,
+  IAutoMovieArchetypeError,
+  AutoMovieArchetypeEquineFoal.IFoalingFallback<Id, D>
+> {
   /**
    * The source dimensions with the quadruped size the ride solves.
    */
   type Dimension = D | AutoMovieArchetypeQuadrupedBody.Dimension;
-  const lying: AutoMovieArchetypeRide.IRide<Id, Dimension> =
-    afterEquineRecumbency(mare, ride, { from: timing.from, ...timing.mare });
+  const reclined = afterEquineRecumbency(mare, ride, { from: timing.from, ...timing.mare });
+  if (!reclined.success) return { ...reclined, value: { mare: reclined.value, foal: null } };
+  const lying: AutoMovieArchetypeRide.IRide<Id, Dimension> = reclined.value;
   const halt: AutoMovieArchetypeRide.ISample<Id, Dimension> = ride.at(
     ride.duration,
   );
@@ -50,11 +46,12 @@ export function foalingEquineFoalArchetype<Id extends string, D extends string>(
       z: -timing.behind,
     }),
   };
-  const clip: AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, Dimension> =
-    planQuadrupedRestArchetype(
-      foal,
-      restedEquineLibertyArchetype(foal, place, timing.foal),
-    );
+  const rest = restedEquineLibertyArchetype(foal, place, timing.foal);
+  if (!rest.success) return { ...rest, value: { mare: lying, foal: null }, warnings: reclined.warnings };
+  const prepared = planQuadrupedRestArchetype(foal, rest.value);
+  const warnings: IAutoMovieArchetypeError[] = [...(reclined.warnings ?? []), ...(prepared.warnings ?? [])];
+  if (!prepared.success) return { ...prepared, value: { mare: lying, foal: null }, warnings };
+  const clip: AutoMovieArchetypeQuadrupedRestPlan.IClip<Id, Dimension> = prepared.value;
   const down: number = clip.events.bellyOn;
   function at(
     t: number,
@@ -94,10 +91,10 @@ export function foalingEquineFoalArchetype<Id extends string, D extends string>(
       );
     },
   };
-  return [
-    lying,
-    timing.suckle === undefined
-      ? born
-      : nursedEquineFoalArchetype(foal, born, lying, timing.suckle),
-  ];
+  if (timing.suckle === undefined) return { success: true, value: { mare: lying, foal: born }, warnings };
+  const nursed = nursedEquineFoalArchetype(foal, born, lying, timing.suckle);
+  warnings.push(...(nursed.warnings ?? []));
+  return nursed.success
+    ? { success: true, value: { mare: lying, foal: nursed.value }, warnings }
+    : { success: false, value: { mare: lying, foal: nursed.value }, errors: nursed.errors, warnings };
 }

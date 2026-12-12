@@ -1,6 +1,7 @@
 import {
   AutoMovieEngineFilmTolerance,
   AutoMovieEngineHingedArmSwivel,
+  AutoMovieEngineQuaternion,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
@@ -19,16 +20,17 @@ import type { IProblem as IHumanArmTrajectoryProblem } from "../arm-trajectory/h
 import { humanArmRideGripped } from "../arm-trajectory/humanArmRideGripped";
 import { prepareHumanArmRideRiding } from "../arm-trajectory/prepareHumanArmRideRiding";
 import { prepareHumanAdaptiveKnots } from "../posture-curves/prepareHumanAdaptiveKnots";
-import { HUMAN_ARM_PLANNED_STEP } from "./HUMAN_ARM_PLANNED_STEP";
+import { FORWARD } from "../reference-frames/FORWARD";
+import { UP } from "../reference-frames/UP";
 import type { IHumanArmPlannedProblemReaders } from "./IHumanArmPlannedProblemReaders";
 import type { IHumanArmPlannedProblemScope } from "./IHumanArmPlannedProblemScope";
-import { prepareFitHumanLimb } from "./prepareFitHumanLimb";
+import { prepareProjectHumanLimb } from "./prepareProjectHumanLimb";
 
 /**
  * The trajectory problem of an arms' plan
- * (`AutoMovieMotionHumanArmPlanned.planned`): the optimiser's first waypoints,
- * the reach and the return spaced by the arc their blend covers and the hold at
- * the least spacing, each knot and each arm's own hold a waypoint of its own;
+ * (`AutoMovieMotionHumanArmPlanned.planned`): the reach and return take
+ * stations from probe travel, and the hold takes adaptive stations from the
+ * moving task frame. Each authored knot and hold boundary is a station;
  * and the problem over any waypoints, each arm's site read once per instant, a
  * site on a segment of another arm of the group riding that arm. Read from the
  * plan's body, span, arms, readings, borrowed reader and spacing.
@@ -50,19 +52,13 @@ export function motionHumanArmPlannedProblem(
     base,
     holding,
     travel,
-    least,
     spacing,
   }: IHumanArmPlannedProblemScope = scope;
 
-  function spaced(length: number, arc: number): number {
-    return Math.min(
-      Math.ceil(length / STEP),
-      Math.max(
-        Math.ceil(length * least),
-        Math.min(Math.ceil(arc / spacing), TRANSPORT),
-        1,
-      ),
-    );
+  function spaced(start: number, end: number, sign: -1 | 1): number[] {
+    if (end <= start) return [];
+    const length = travel(sign)(sign === 1 ? end : start);
+    return cut(start, end, Math.max(2, Math.ceil(length / spacing)));
   }
   const arms: readonly IArm[] = carries.map(
     (c: IAutoMovieMotionHumanArmPlanned.IPlanned, a: number): IArm => ({
@@ -79,64 +75,56 @@ export function motionHumanArmPlannedProblem(
   // site (AutoMovieMotionHumanArmObservation).
   const disc: number =
     1000 *
-    Math.min(
+    Math.max(AutoMovieEngineFilmTolerance.REFINEMENT, Math.min(
       ...carries.map(
         (c: IAutoMovieMotionHumanArmPlanned.IPlanned): number =>
           c.disc ?? AutoMovieEngineFilmTolerance.SELF,
       ),
-    );
-  function moving(start: number, end: number): number[] {
+    ));
+  const limbLength = body.measure.upperArm + body.measure.forearm + body.measure.hand;
+  const hand = 1000 * body.measure.hand;
+  function moving(start: number, end: number, requiredTimes: readonly number[]): readonly number[] {
     return prepareHumanAdaptiveKnots({
       start,
       end,
       evaluate: (t: number): number[] =>
-        arms.flatMap(({ goal, held }: IArm): number[] => {
-          if (!held(t)) return [0, 0, 0];
-          const point: IAutoMovieVector3 = goal(t).point;
-          return [1000 * point.x, 1000 * point.y, 1000 * point.z];
+        arms.flatMap(({ goal, site }: IArm): number[] => {
+          const { point, rotation } = site(at(t).pose, goal(t));
+          const up: IAutoMovieVector3 = rotation === undefined ? UP : AutoMovieEngineQuaternion.rotateVector(rotation, UP);
+          const ahead: IAutoMovieVector3 = rotation === undefined ? FORWARD : AutoMovieEngineQuaternion.rotateVector(rotation, FORWARD);
+          return [
+            1000 * point.x, 1000 * point.y, 1000 * point.z,
+            hand * up.x, hand * up.y, hand * up.z,
+            hand * ahead.x, hand * ahead.y, hand * ahead.z,
+          ];
         }),
       tolerance: {
         kind: "absolute",
         absolute: disc,
       },
-      maxKnots: Math.max(6, Math.ceil((end - start) / STEP) + 1),
-    }).times.filter((t: number): boolean => t > start && t < end);
+      requiredTimes,
+      finest: (end - start) * AutoMovieEngineFilmTolerance.REFINEMENT / limbLength,
+    }).times;
   }
-  // The optimiser's first waypoints, cut only when the laid trajectory is not
-  // admitted. Each phrase is an interval cut into pieces, its own end left to
-  // the next one; an empty interval (a hold that lasts to the end, a reach
-  // that starts on its site) has no piece, and the last phrase closes on its
-  // end itself.
+  // Reuse the physical stations for the analytic lay and any repair.
+  let stations: number[] | undefined;
   function waypoints(): number[] {
+    if (stations !== undefined) return stations;
+    const own: number[] = [...(span.knots ?? [])];
+    for (const c of carries)
+      if (c.span !== undefined) own.push(c.span.ready, c.span.relax);
     const times: number[] = [
-      ...cut(
-        span.start,
-        span.ready,
-        spaced(span.ready - span.start, travel(1)(span.ready)),
-      ),
-      ...cut(
-        span.ready,
-        span.relax,
-        span.relax > span.ready
-          ? Math.max(1, Math.ceil((span.relax - span.ready) * least))
-          : 0,
-      ),
-      ...cut(
-        span.relax,
-        span.end,
-        spaced(span.end - span.relax, travel(-1)(span.relax)),
-      ),
+      ...spaced(span.start, span.ready, 1),
+      ...spaced(span.relax, span.end, -1),
+      span.ready,
+      span.relax,
       span.end,
     ];
-    // A hold's sites can move faster than the least density assumes (a
-    // punch's fist, a push's palms): the hold also takes the knots AutoKnots
-    // places on the sites' own path (Vitenti et al. 2024, arXiv:2412.13423;
-    // `prepareHumanAdaptiveKnots`) to the solver's own millimetre
-    // (`HUMAN_ARM_TRAJECTORY_TOLERANCE`), no finer than the frame grid, so
-    // the trajectory meets a fast site on waypoints of its own instead of the
-    // optimiser fighting an interpolant too coarse for it.
+    // AutoKnots selects the hold's additional stations from its world
+    // target frame (Vitenti et al. 2024, arXiv:2412.13423). The frame
+    // can turn or translate while its authored local coordinates stay fixed.
     if (span.relax > span.ready)
-      for (const t of moving(span.ready, span.relax))
+      for (const t of moving(span.ready, span.relax, own.filter((t) => span.ready < t && t < span.relax)))
         if (!times.some((u: number): boolean => Math.abs(u - t) < 1e-9))
           times.push(t);
     // An arm's own hold begins and ends on waypoints of its own, and every
@@ -144,9 +132,6 @@ export function motionHumanArmPlannedProblem(
     // as trajopt imposes a pose term at a timestep (github.com/joschu/
     // trajopt, `src/trajopt/problem_description.cpp`; Schulman et al. 2014,
     // section VII-B).
-    const own: number[] = [...(span.knots ?? [])];
-    for (const c of carries)
-      if (c.span !== undefined) own.push(c.span.ready, c.span.relax);
     for (const t of own)
       if (
         t > span.start &&
@@ -154,7 +139,8 @@ export function motionHumanArmPlannedProblem(
         !times.some((u: number): boolean => Math.abs(u - t) < 1e-9)
       )
         times.push(t);
-    return times.sort((a: number, b: number): number => a - b);
+    stations = [...new Set(times)].sort((a: number, b: number): number => a - b);
+    return stations;
   }
 
   // Where the trajectory ends as an arm's hold begins and its law gives the seed
@@ -174,11 +160,11 @@ export function motionHumanArmPlannedProblem(
     const limb: "leftArm" | "rightArm" =
       c.side === "left" ? "leftArm" : "rightArm";
     const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
-    const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(
+    const fit: ReturnType<typeof prepareProjectHumanLimb> = prepareProjectHumanLimb(
       body,
       limb,
     );
-    const near: Parameters<ReturnType<typeof prepareFitHumanLimb>>[4] = {
+    const near: Parameters<ReturnType<typeof prepareProjectHumanLimb>>[4] = {
       ...hold,
       tolerance: AutoMovieEngineHingedArmSwivel.RESOLUTION,
       prescribed: true,
@@ -342,16 +328,3 @@ interface IPlaced {
    */
   located: (t: number) => IHumanArmTrajectoryModelSite | undefined;
 }
-
-/**
- * The spacing of the trajectory's waypoints, seconds at most: the frame grid
- * (`AutoMovieMotionHumanArmTrajectory.STEP`).
- */
-const STEP: number = HUMAN_ARM_PLANNED_STEP;
-/**
- * The intervals a reach or a return is first cut into at most, by its arc:
- * TrajOpt plans an arm's whole path on eleven timesteps, ten intervals
- * (Schulman et al. 2013, section VI); the solve adds knots where the played
- * trajectory's frame-grid reading asks (`HumanArmTrajectoryAdmission`).
- */
-const TRANSPORT: number = 10;

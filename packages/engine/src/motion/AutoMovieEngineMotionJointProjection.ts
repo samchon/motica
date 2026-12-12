@@ -7,7 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { jointProjectionPrepare } from "../internal/motion-joint-projection/jointProjectionPrepare";
-import type { IAutoMovieEngineMotionWristChord } from "./IAutoMovieEngineMotionWristChord";
+import type { AutoMovieEngineMotionWristChord } from "./AutoMovieEngineMotionWristChord";
 
 /** Same-query access to the selected joint's already completed composition. */
 export namespace AutoMovieEngineMotionJointProjection {
@@ -59,6 +59,6 @@ export namespace AutoMovieEngineMotionJointProjection {
      * made with the projection. A foreign, wrapped or unsupported callback has
      * none.
      */
-    readonly chord?: IAutoMovieEngineMotionWristChord | undefined;
+    readonly chord?: AutoMovieEngineMotionWristChord | undefined;
   }
 }

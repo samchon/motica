@@ -3,7 +3,6 @@ import {
   IAutoMovieCompiledContractRealization,
   IAutoMovieCompiledFormation,
   IAutoMovieCompiledPredicateResult,
-  IAutoMovieDiagnostic,
   IAutoMovieFormationDesign,
   IAutoMovieMotion,
   IAutoMovieShotContract,
@@ -17,15 +16,15 @@ import {
   type IAutoMovieCompileDefinedShot,
   type IAutoMovieCompiledDefinedShot,
   type IAutoMoviePerformedShot,
-  type IAutoMoviePerformedShotSuccess,
   type IAutoMovieRealizeShotContract,
   type IAutoMovieRealizeShotContractProps,
   type IAutoMovieResolveBeatProps,
+  type IAutoMovieResult,
   type IAutoMovieShotContractSubjectReader,
   type IAutoMovieStagedSet,
-  type IAutoMovieStagedSetSuccess,
 } from "@automovie/interface";
 
+import { prepareBeatSnapshot } from "../internal/beat-snapshot/resolveBeatSnapshot";
 import type { ICameraOutcome } from "../internal/shot-contract/ICameraOutcome";
 import type { INamedInstant } from "../internal/shot-contract/INamedInstant";
 import type { IPriorActors } from "../internal/shot-contract/IPriorActors";
@@ -36,15 +35,14 @@ import { compactFormationPasses } from "../internal/shot-contract/compactFormati
 import { createShotContractSubjectReader } from "../internal/shot-contract/createShotContractSubjectReader";
 import { errorText } from "../internal/shot-contract/errorText";
 import { fromViolations } from "../internal/shot-contract/fromViolations";
-import { heroesMaterialized } from "../internal/shot-contract/heroesMaterialized";
 import { prepareEvaluateShotPredicate } from "../internal/shot-contract/prepareEvaluateShotPredicate";
 import { prepareRealizeShotCameraOutcome } from "../internal/shot-contract/prepareRealizeShotCameraOutcome";
 import { resumeOpeningSnapshot } from "../internal/shot-contract/resumeOpeningSnapshot";
 import { resumePoses } from "../internal/shot-contract/resumePoses";
 import { resumeStage } from "../internal/shot-contract/resumeStage";
+import { shotContractDiagnostic } from "../internal/shot-contract/shotContractDiagnostic";
 import { validateShotPhysicsAdvice } from "../internal/shot-contract/validateShotPhysicsAdvice";
 import { validateShotProgramContract } from "../internal/shot-contract/validateShotProgramContract";
-import { AutoMovieEngineBeat } from "./AutoMovieEngineBeat";
 import { AutoMovieEngineShot } from "./AutoMovieEngineShot";
 import { AutoMovieEngineStage } from "./AutoMovieEngineStage";
 
@@ -58,17 +56,24 @@ export namespace AutoMovieEngineShotContract {
     try {
       program = props.shot.build(props.context);
     } catch (error) {
+      const message: string = errorText(error);
       return {
         success: false,
-        diagnostics: [
+        value: null,
+        errors: [
           {
             code: "builder-failed",
             phase: "build",
+            domain: "authoring",
+            kind: "type",
+            severity: "error",
             path: "$shot.build",
-            fact: `The registered builder threw ${errorText(error)}.`,
+            value: message,
+            expected: "The registered builder returns a deterministic shot program",
+            reason: `The registered builder threw ${message}.`,
             impact:
               "No deterministic program exists, so stage and motion validation cannot run.",
-            recovery:
+            fix:
               "Correct the named source operation or precondition and return an IAutoMovieShotProgram synchronously.",
           },
         ],
@@ -76,77 +81,74 @@ export namespace AutoMovieEngineShotContract {
     }
 
     let phase: IAutoMovieAuthoringDiagnostic["phase"] = "build";
+    const warnings: IAutoMovieAuthoringDiagnostic[] = [];
     try {
       const contract: IAutoMovieAuthoringDiagnostic[] =
         validateShotProgramContract(props.shot, program);
-      if (contract.length !== 0) return { success: false, diagnostics: contract };
+      if (contract.length !== 0) return { success: false, value: null, errors: contract };
 
       phase = "stage";
       const advice: IAutoMovieAuthoringDiagnostic[] = validateShotPhysicsAdvice(
         props.runtime.advice ?? [],
       );
-      if (advice.length !== 0) return { success: false, diagnostics: advice };
+      if (advice.length !== 0) return { success: false, value: null, errors: advice };
 
-      const authoredStage: IAutoMovieStagedSet = AutoMovieEngineStage.stageScene(
+      const authoredStage: IAutoMovieStagedSet.IResult = AutoMovieEngineStage.stageScene(
         program.script,
         program.stage,
       );
+      warnings.push(...fromViolations("stage", authoredStage.warnings ?? []));
       if (authoredStage.success === false)
         return {
           success: false,
-          diagnostics: fromViolations(
-            "stage",
-            "stage-invalid",
-            authoredStage.violations,
-          ),
+          value: null,
+          errors: fromViolations("stage", authoredStage.errors),
+          ...(warnings.length === 0 ? {} : { warnings }),
         };
-
       phase = "blocking";
       const blocked: IAutoMovieBlockedBeat = blockBeat(
         program.script,
-        authoredStage,
+        authoredStage.value,
         program.blocking,
         props.runtime.previous,
       );
+      warnings.push(...fromViolations("blocking", blocked.warnings ?? []));
       if (blocked.success === false)
         return {
           success: false,
-          diagnostics: fromViolations(
-            "blocking",
-            "blocking-invalid",
-            blocked.violations,
-          ),
+          value: null,
+          errors: fromViolations("blocking", blocked.errors),
+          ...(warnings.length === 0 ? {} : { warnings }),
         };
-
       phase = "stage";
       const prior: IPriorActors | null =
-        blocked.previous === null
+        blocked.value.previous === null
           ? null
           : new Map(
-              blocked.previous.actors.map(
+              blocked.value.previous.actors.map(
                 (
                   actor: IAutoMovieBeatEndActorState,
                 ): [string, IAutoMovieBeatEndActorState] => [actor.node, actor],
               ),
             );
-      const resumedStage: IAutoMovieStagedSet =
+      const resumedStage: IAutoMovieStagedSet.IResult =
         prior === null
           ? authoredStage
           : AutoMovieEngineStage.stageScene(
               program.script,
               resumeStage(program.stage, prior),
             );
+      if (resumedStage !== authoredStage)
+        warnings.push(...fromViolations("stage", resumedStage.warnings ?? []));
       if (resumedStage.success === false)
         return {
           success: false,
-          diagnostics: fromViolations(
-            "stage",
-            "stage-invalid",
-            resumedStage.violations,
-          ),
+          value: null,
+          errors: fromViolations("stage", resumedStage.errors),
+          ...(warnings.length === 0 ? {} : { warnings }),
         };
-      const staged: IAutoMovieStagedSetSuccess = resumePoses(
-        resumedStage,
+      const staged: IAutoMovieStagedSet = resumePoses(
+        resumedStage.value,
         prior,
       );
 
@@ -174,30 +176,28 @@ export namespace AutoMovieEngineShotContract {
           restFrames: props.runtime.restFrames,
           targetAt: props.runtime.targetAt,
           gaits: props.runtime.gaits,
-          blocking: blocked.blocking,
+          blocking: blocked.value.blocking,
           shotId: props.shot.id,
-          previous: blocked.previous,
+          previous: blocked.value.previous,
           surfaceGraphics: program.surfaceGraphics,
           flames: program.flames,
           fonts: props.runtime.fonts,
         },
       );
+      warnings.push(...fromViolations("performance", performed.warnings ?? []));
       if (performed.success === false)
         return {
           success: false,
-          diagnostics: fromViolations(
-            "performance",
-            "performance-invalid",
-            performed.violations,
-          ),
+          value: null,
+          errors: fromViolations("performance", performed.errors),
+          ...(warnings.length === 0 ? {} : { warnings }),
         };
-
-      const motions: IAutoMovieMotion[] = Object.values(performed.motions);
+      const motions: IAutoMovieMotion[] = Object.values(performed.value.motions);
       const source: IAutoMovieShotSourceOutput = {
         eventSamples: structuredClone(program.eventSamples),
         scene: staged.scene,
         motions,
-        shot: performed.shot,
+        shot: performed.value.shot,
       };
       phase = "contract";
       const measured: IAutoMovieRealizeShotContract.IResult = realizeShotContract(
@@ -210,7 +210,6 @@ export namespace AutoMovieEngineShotContract {
               export: props.shot.id,
             },
           },
-          production: null,
           frameFormat: props.runtime.frameFormat,
           world: props.runtime.world ?? null,
           formations: props.runtime.formationDesigns ?? new Map(),
@@ -223,74 +222,90 @@ export namespace AutoMovieEngineShotContract {
             formationMotions: [...(props.runtime.formationMotions ?? [])],
           },
           skeleton: props.runtime.skeleton,
-          collisions: props.runtime.collisions ?? [],
         },
       );
-      if (measured.diagnostics.length !== 0)
+      warnings.push(...(measured.warnings ?? []));
+      const artifacts = {
+        source,
+        realization: measured.value,
+        advice: structuredClone(props.runtime.advice ?? []),
+      };
+      if (!measured.success)
         return {
           success: false,
-          diagnostics: measured.diagnostics.map(
-            (
-              diagnostic: IAutoMovieDiagnostic,
-            ): IAutoMovieAuthoringDiagnostic => ({
-              code: "contract-realization-failed",
-              phase: "contract",
-              path: diagnostic.path ?? "$shot.contract",
-              fact: diagnostic.message,
-              impact:
-                "Independent scene, motion, event, or camera evidence does not realize the registered shot contract.",
-              recovery:
-                "Correct the authored stage, performance, event sample, or camera named by the fact; do not change contract prose to echo the current output.",
-            }),
-          ),
+          value: { ...artifacts, continuity: null },
+          ...(warnings.length === 0 ? {} : { warnings }),
+          errors: measured.errors,
         };
 
       phase = "continuity";
-      const replantedNodes: string[] = performed.plants.map(
-          (entry: IAutoMoviePerformedShotSuccess["plants"][number]): string =>
-            entry.node,
-        );
+      const replantedNodes: Set<string> = new Set(
+        performed.value.plants.map((entry: IAutoMoviePerformedShot.IPlant) => entry.node),
+      );
+      const carriedPlants = (props.runtime.plants ?? []).flatMap((entry, index) =>
+        replantedNodes.has(entry.node)
+          ? []
+          : [{ entry, path: `$input.runtime.plants[${index}].node` }],
+      );
       const continuityProps: IAutoMovieResolveBeatProps = {
         beat: props.shot.contract.beat,
         scene: staged.scene,
-        shot: performed.shot,
+        shot: performed.value.shot,
         motions,
         mounts: staged.mounts,
-        plants: [
-          ...(props.runtime.plants ?? []).filter(
-            (
-              entry: NonNullable<IAutoMovieResolveBeatProps["plants"]>[number],
-            ): boolean => replantedNodes.includes(entry.node) === false,
-          ),
-          ...performed.plants,
-        ],
+        plants: [...carriedPlants.map(({ entry }) => entry), ...performed.value.plants],
       };
+      const prepared = prepareBeatSnapshot(continuityProps, "$continuity", [
+        ...carriedPlants.map(({ path }) => path),
+        ...performed.value.plants.map((_, index) => `$performance.plants[${index}].node`),
+      ]);
+      warnings.push(...fromViolations("continuity", prepared.warnings ?? []));
+      const sampleContinuity = (
+        snapshot: NonNullable<typeof prepared.value>,
+      ): IAutoMovieCompiledDefinedShot.IContinuity => ({
+        opening: resumeOpeningSnapshot(snapshot.sample(0), prior, staged.supports),
+        closing: snapshot.sample(continuityProps.shot.duration),
+      });
+      if (!prepared.success)
+        return {
+          success: false,
+          value: {
+            ...artifacts,
+            continuity: prepared.value === null
+              ? null
+              : sampleContinuity(prepared.value),
+          },
+          errors: fromViolations("continuity", prepared.errors),
+          ...(warnings.length === 0 ? {} : { warnings }),
+        };
       return {
         success: true,
-        source,
-        continuity: {
-          opening: resumeOpeningSnapshot(
-            AutoMovieEngineBeat.resolveBeatOpening(continuityProps),
-            prior,
-            staged.supports,
-          ),
-          closing: AutoMovieEngineBeat.resolveBeatEnd(continuityProps),
+        ...(warnings.length === 0 ? {} : { warnings }),
+        value: {
+          ...artifacts,
+          continuity: sampleContinuity(prepared.value),
         },
-        realization: measured.realization,
-        advice: structuredClone(props.runtime.advice ?? []),
       };
     } catch (error) {
+      const message: string = errorText(error);
       return {
         success: false,
-        diagnostics: [
+        value: null,
+        ...(warnings.length === 0 ? {} : { warnings }),
+        errors: [
           {
             code: "pipeline-failed",
             phase,
+            domain: "authoring",
+            kind: "type",
+            severity: "error",
             path: `$${phase}`,
-            fact: `The ${phase} pipeline threw ${errorText(error)}.`,
+            value: message,
+            expected: `The ${phase} phase completes its registered operation`,
+            reason: `The ${phase} pipeline threw ${message}.`,
             impact:
               "The public authoring boundary cannot publish a partially measured or partially validated shot.",
-            recovery:
+            fix:
               "Correct the runtime capability, authored value, or duplicate continuity input named by the fact, then compile the same registered export again.",
           },
         ],
@@ -312,114 +327,109 @@ export namespace AutoMovieEngineShotContract {
    * sample passes only when every required subject resolves, its box intersects
    * the clipped view frustum of the cropped raster, and the box's depth range
    * satisfies the camera's depth-precision constraint. A formation participant
-   * must materialize its designed count in contiguous chunks, and, once a
-   * production is supplied, every promoted hero node exactly; an actor
-   * participant must be a performed scene node; every builder-reported slot
-   * collision fails.
+   * must materialize its designed count in contiguous chunks; an actor
+   * participant must be a performed scene node.
    *
-   * A reference that cannot be resolved, such as an absent node, rig, bone,
-   * motion, landmark or formation, makes the predicate or camera subject that
-   * named it fail; nothing is substituted for it. Contract clocks must already
-   * be admitted. Camera resolution runs outside the per-subject catch, so an
-   * invalid review time or malformed moving-camera sample can throw here.
+   * A missing reference or unreadable sample fails the affected requirement
+   * and reports the original problem. Independent measurements remain usable.
    *
    * @param props The contract, the compiled artifacts, and the design context.
-   * @returns The realization record, and one `contract-realization-failed`
-   *   diagnostic per slot collision, failing state, mismatched sample list,
-   *   failing event, camera sample, formation and actor, in that order; an
-   *   empty list means the contract is realized.
+   * @returns The realization record and findings in grading order.
    */
   export function realizeShotContract(
     props: IAutoMovieRealizeShotContractProps,
   ): IAutoMovieRealizeShotContract.IResult {
     const reader: IAutoMovieShotContractSubjectReader =
       createShotContractSubjectReader(props);
-    const diagnostics: IAutoMovieDiagnostic[] = [];
-    function fail(field: string, expectation: string): void {
-      diagnostics.push({
-        code: "contract-realization-failed",
-        category: "error",
-        phase: "compile",
-        target: `shot:${props.contract.id}`,
-        path: null,
-        message: `${field} ${expectation}. Correct the actual scene, motion, camera, or source event sample; contract prose and echoed ids are not evidence.`,
+    const errors: IAutoMovieAuthoringDiagnostic[] = [];
+    const warnings: IAutoMovieAuthoringDiagnostic[] = [];
+    function fail(path: string, value: unknown, field: string, expectation: string): void {
+      errors.push(shotContractDiagnostic({
+        kind: "coverage",
+        path,
+        value,
+        expected: expectation,
+        reason: `${field} ${expectation}.`,
+        fix: "Correct the scene, motion, camera, or source event sample named by the grade.",
+      }));
+    }
+    function measurePredicates(
+      predicates: readonly IAutoMovieShotPredicate[],
+      time: number,
+    ): IAutoMovieCompiledPredicateResult[] {
+      return predicates.map((predicate) => {
+        const result = prepareEvaluateShotPredicate(reader, predicate)(time);
+        warnings.push(...(result.warnings ?? []));
+        if (!result.success) errors.push(...result.errors);
+        return result.value;
       });
     }
-    for (const node of props.collisions)
-      fail(
-        `formation slot "${node}"`,
-        "collides with a coding-agent scene node; ordinary formation slots are builder-owned",
-      );
-
     function gradeState(
       state: IAutoMovieShotContract["opening"][number],
       time: number,
+      path: string,
       field: string,
       expectation: string,
     ): IStateOutcome {
       const predicates: IAutoMovieCompiledPredicateResult[] =
-        state.predicates.map(
-          (
-            predicate: IAutoMovieShotPredicate,
-          ): IAutoMovieCompiledPredicateResult =>
-            prepareEvaluateShotPredicate(reader, predicate)(time),
-        );
+        measurePredicates(state.predicates, time);
       const passed: boolean = predicates.every(
         (predicate: IAutoMovieCompiledPredicateResult): boolean =>
           predicate.passed,
       );
-      if (passed === false) fail(`${field} "${state.id}"`, expectation);
+      if (predicates.some((predicate) => !predicate.passed && predicate.actual !== null))
+        fail(path, predicates, `${field} "${state.id}"`, expectation);
       return { id: state.id, predicates, passed };
     }
     const opening: IStateOutcome[] = props.contract.opening.map(
-      (state: IAutoMovieShotContract["opening"][number]): IStateOutcome =>
+      (state, index): IStateOutcome =>
         gradeState(
           state,
           0,
+          `$shot.contract.opening[${index}]`,
           "opening state",
           "must satisfy every typed predicate at time 0",
         ),
     );
     const closing: IStateOutcome[] = props.contract.closing.map(
-      (state: IAutoMovieShotContract["closing"][number]): IStateOutcome =>
+      (state, index): IStateOutcome =>
         gradeState(
           state,
           props.contract.durationSeconds,
+          `$shot.contract.closing[${index}]`,
           "closing state",
           `must satisfy every typed predicate at ${props.contract.durationSeconds}s`,
         ),
     );
 
-    const samples: Map<string, INamedInstant> = new Map(
-      props.compiled.eventSamples.map(
-        (sample: {
-          id: string;
-          time: number;
-        }): [string, { id: string; time: number }] => [sample.id, sample],
-      ),
-    );
+    const samples: Map<string, INamedInstant> = new Map();
+    props.compiled.eventSamples.forEach((sample) => {
+      samples.set(sample.id, sample);
+    });
     if (
       samples.size !== props.compiled.eventSamples.length ||
       samples.size !== props.contract.events.length
     )
-      fail("eventSamples", "must name every authoritative event exactly once");
+      fail(
+        "$shot.compiled.eventSamples",
+        props.compiled.eventSamples,
+        "eventSamples",
+        "must name every authoritative event exactly once",
+      );
     const events: IAutoMovieCompiledContractRealization["events"] =
       props.contract.events.map(
         (
           event: IAutoMovieShotEventContract,
+          index: number,
         ): IAutoMovieCompiledContractRealization["events"][number] => {
           const sample: INamedInstant | undefined = samples.get(
             event.id,
           );
           const time: number = sample?.time ?? event.window.from;
+          const path: string = `$shot.contract.events[${index}]`;
           const predicates: IAutoMovieCompiledPredicateResult[] =
-            event.predicates.map(
-              (
-                predicate: IAutoMovieShotPredicate,
-              ): IAutoMovieCompiledPredicateResult =>
-                prepareEvaluateShotPredicate(reader, predicate)(time),
-            );
-          const passed: boolean =
+            measurePredicates(event.predicates, time);
+          const samplePassed: boolean =
             sample !== undefined &&
             event.subjects.every(
               (subject: string): boolean =>
@@ -427,53 +437,61 @@ export namespace AutoMovieEngineShotContract {
                 reader.formation(subject) !== undefined,
             ) &&
             time >= event.window.from &&
-            time <= event.window.to &&
-            predicates.every(
-              (predicate: IAutoMovieCompiledPredicateResult): boolean =>
-                predicate.passed,
-            );
-          if (passed === false)
+            time <= event.window.to;
+          const compared: boolean = predicates.every((predicate) => predicate.passed);
+          if (
+            !samplePassed ||
+            predicates.some((predicate) => !predicate.passed && predicate.actual !== null)
+          )
             fail(
+              path,
+              { event: event.id, time, predicates },
               `event "${event.id}"`,
               `must resolve every declared subject and have one source sample inside ${event.window.from}..${event.window.to}s whose typed predicates all pass`,
             );
-          return { id: event.id, time, predicates, passed };
+          return { id: event.id, time, predicates, passed: samplePassed && compared };
         },
       );
 
     const cameraTimes: number[] = [
       ...new Set<number>([
         0,
-        ...props.contract.reviewFrames.map(
-          (frame: IAutoMovieShotContract["reviewFrames"][number]): number =>
-            frame.time,
-        ),
+        ...props.contract.reviewFrames.map((frame) => frame.time),
         props.contract.durationSeconds,
       ]),
-    ].sort((left: number, right: number): number => left - right);
+    ].sort((left, right) => left - right);
     const cameraInput: IShotCameraOutcomeInput = {
       requiredSubjects: props.contract.camera.requiredSubjects,
       cameras: props.compiled.scene.cameras,
       camera: props.compiled.shot.camera,
       cameraMotion: props.compiled.shot.cameraMotion,
-      frameFormat: props.production?.frameFormat ?? props.frameFormat,
+      frameFormat: props.frameFormat,
     };
-    const readCamera: (t: number) => ICameraOutcome = prepareRealizeShotCameraOutcome(
+    const readCamera = prepareRealizeShotCameraOutcome(
       cameraInput,
       () => reader.prepareCameraSubjects(cameraInput.requiredSubjects),
     );
-    const camera: ICameraOutcome[] = cameraTimes.map(readCamera);
-    for (const outcome of camera)
-      if (outcome.passed === false)
+    const camera: ICameraOutcome[] = [];
+    for (const time of cameraTimes) {
+      const outcome: IAutoMovieResult<ICameraOutcome, IAutoMovieAuthoringDiagnostic> =
+        readCamera(time);
+      camera.push(outcome.value);
+      warnings.push(...(outcome.warnings ?? []));
+      if (!outcome.success) errors.push(...outcome.errors);
+      else if (!outcome.value.passed)
         fail(
-          `camera at ${outcome.time}s`,
+          "$shot.contract.camera",
+          outcome.value,
+          `camera at ${time}s`,
           "must resolve every required subject bound intersecting the current camera frustum and satisfying its clipping range and declared depth precision",
         );
+    }
 
     const formations: IAutoMovieCompiledContractRealization["formations"] =
       props.contract.participants.flatMap(
         (
           participant: IAutoMovieShotParticipant,
+          index: number,
         ): IAutoMovieCompiledContractRealization["formations"] => {
           if (participant.kind !== "formation") return [];
           const design: IAutoMovieFormationDesign | undefined =
@@ -483,17 +501,13 @@ export namespace AutoMovieEngineShotContract {
           const passed: boolean =
             design !== undefined &&
             formation !== undefined &&
-            compactFormationPasses(design, formation) &&
-            // The source pass runs before the builder adds or corrects promoted
-            // hero nodes, then the builder grades again with the production;
-            // requiring heroes here would make that materialization unreachable
-            // for every formation with an override.
-            (props.production === null ||
-              heroesMaterialized(reader, design, formation));
+            compactFormationPasses(design, formation);
           if (passed === false)
             fail(
+              `$shot.contract.participants[${index}]`,
+              participant.id,
               `formation "${participant.id}"`,
-              `must materialize one compact ${design?.count ?? 0}-slot runtime with matching anonymous/hero count and contiguous chunks${props.production === null ? "" : ", plus exact promoted hero nodes"}`,
+              `must materialize one compact ${design?.count ?? 0}-slot runtime with matching anonymous/hero count and contiguous chunks`,
             );
           return [
             {
@@ -507,28 +521,31 @@ export namespace AutoMovieEngineShotContract {
         },
       );
 
-    for (const participant of props.contract.participants)
+    props.contract.participants.forEach((participant, index) => {
       if (
         participant.kind === "actor" &&
         (reader.node(participant.id) === undefined ||
           reader.performance(participant.id) === undefined)
       )
         fail(
+          `$shot.contract.participants[${index}]`,
+          participant.id,
           `actor "${participant.id}"`,
           "must be a current performed scene node",
         );
+    });
 
-    return {
-      realization: {
-        version: 1,
-        shot: props.contract.id,
-        opening,
-        closing,
-        events,
-        camera,
-        formations,
-      },
-      diagnostics,
+    const value: IAutoMovieCompiledContractRealization = {
+      version: 1,
+      shot: props.contract.id,
+      opening,
+      closing,
+      events,
+      camera,
+      formations,
     };
+    return errors.length === 0
+      ? { success: true, value, ...(warnings.length > 0 ? { warnings } : {}) }
+      : { success: false, value, errors, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 }

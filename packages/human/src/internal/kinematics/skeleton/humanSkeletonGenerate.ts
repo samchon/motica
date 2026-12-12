@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanParameters,
   IAutoMovieHumanSkeleton,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSkeletonPrepare } from "./humanSkeletonPrepare";
@@ -14,6 +16,9 @@ import { humanSkeletonPrepare } from "./humanSkeletonPrepare";
 export function humanSkeletonGenerate(
   params: IAutoMovieHumanParameters,
   clamp: boolean = true,
-): IAutoMovieHumanSkeleton.IOutput {
-  return humanSkeletonPrepare(params)(params.pose ?? {}, clamp);
+): IAutoMovieResult<IAutoMovieHumanSkeleton.IOutput, IAutoMovieGeometryError, null> {
+  const prepared = humanSkeletonPrepare(params);
+  return prepared.success
+    ? { success: true, value: prepared.value(params.pose ?? {}, clamp) }
+    : prepared;
 }

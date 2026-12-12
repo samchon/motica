@@ -6,13 +6,16 @@ import { matchesStockDisplayShader } from "./matchesStockDisplayShader";
 import { supportsStockDisplayedSurface } from "./supportsStockDisplayedSurface";
 
 /**
- * Admit original opaque stock vertex paths with unchanged geometric output.
+ * Admit a stock vertex path whose geometric output the caller can read.
  */
-export function supportsStockDisplayedMaterial(mesh: THREE.Mesh): boolean {
+export function supportsStockDisplayedMaterial(
+  mesh: THREE.Mesh,
+  coverage: "opaque" | "collision" = "opaque",
+): boolean {
   const material: THREE.Material | THREE.Material[] = mesh.material;
   return (
     isMaterial(material) &&
-    supportsStockDisplayedSurface(material) &&
+    supportsStockDisplayedSurface(material, coverage) &&
     matchesStockDisplayShader(mesh, material) &&
     mesh.onBeforeRender === THREE.Object3D.prototype.onBeforeRender
   );

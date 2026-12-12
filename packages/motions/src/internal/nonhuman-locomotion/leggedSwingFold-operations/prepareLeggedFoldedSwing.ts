@@ -20,6 +20,7 @@ import type { ILeggedSwingFoldBound } from "./ILeggedSwingFoldBound";
  * link's world attitude there, `side` the pair's rest bend side in the frame
  * that carries it (`leggedArticulation.side`). Unchanged when that side
  * lies along the line to the foot or no flexion toward the peak closes it.
+ * The bent joint's declared flexion range caps the peak.
  */
 export function prepareLeggedFoldedSwing(
   bound: ILeggedSwingFoldBound,
@@ -93,7 +94,14 @@ export function prepareLeggedFoldedSwing(
     const distance: number = AutoMovieEngineVector3.distance(tip, root);
     const low: number = (distance - a) ** 2;
     const high: number = (distance + a) ** 2;
-    const peak: number = (bound.direction * degrees * Math.PI) / 180;
+    // The joint's declared flexion range caps the fold, as its stop would.
+    const asked: number = bound.direction * degrees;
+    const peak: number =
+      ((bound.range === null
+        ? asked
+        : Math.min(bound.range.max, Math.max(bound.range.min, asked))) *
+        Math.PI) /
+      180;
     let theta: number = peak;
     const reached: number = squared(peak);
     if (reached < low || reached > high) {

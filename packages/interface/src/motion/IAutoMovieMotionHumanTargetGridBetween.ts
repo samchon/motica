@@ -21,7 +21,12 @@ export interface IAutoMovieMotionHumanTargetGridBetween
     AutoMovieMotionHumanTargetGridBase,
   ];
 
-  /** How far from the first to the second, in [0, 1]. */
+  /**
+   * How far from the first to the second, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   share: number;
 
   /** A nudge of the place between; none when absent. */

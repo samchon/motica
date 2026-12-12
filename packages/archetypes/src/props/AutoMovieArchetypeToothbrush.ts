@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeToothbrush {
    *   mass admitted by the bands. The ID defaults to `careItem`.
    * @param seed Numeric seed for omitted values. Omit it for 0.1885 metres
    *   long, 0.011 metres in handle diameter and 0.02 kilograms.
-   * @returns The central handle grip and upward bristle surface.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeToothbrush {
       "id" | "length" | "width" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeToothbrush.Affordance,
     AutoMovieArchetypeToothbrush.Dimension
   > {

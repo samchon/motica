@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanStand,
 } from "@automovie/interface";
 
@@ -11,7 +10,7 @@ export function prepareMountainPose(
   context: IAutoMovieMotionHumanActionContext<
     Omit<IAutoMovieMotionHumanStand.IParams, "hold">
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanEveryday.stand> {
   return AutoMovieMotionHumanEveryday.stand({
     ...context,
     params: { ...context.params, hold: 10 },

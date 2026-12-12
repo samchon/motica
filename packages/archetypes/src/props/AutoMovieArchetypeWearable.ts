@@ -23,15 +23,13 @@ export namespace AutoMovieArchetypeWearable {
    *   admitted by that shape. The default ID is `wearable`.
    * @param seed Numeric seed for omitted measurements. Omit it for the recorded
    *   band defaults.
-   * @returns The wearable in its authored local frame with its holding and
-   *   wearing sites. A watch also has a readable dial.
-   * @throws {AutoMovieArchetypeRefusal} If the kind or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.wearing sites. A watch also has a readable dial.
+
    */
   export function create(
     params: AutoMovieArchetypeWearable.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWearable.Affordance,
     AutoMovieArchetypeWearable.Dimension
   > {

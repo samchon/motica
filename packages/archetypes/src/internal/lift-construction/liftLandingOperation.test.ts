@@ -3,8 +3,9 @@ import { test } from "vitest";
 import { AutoMovieArchetypeElevator } from "../../architecture/AutoMovieArchetypeElevator";
 import { liftBoxPart } from "./liftBoxPart";
 import { liftLandingOperation } from "./liftLandingOperation";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const CAR = AutoMovieArchetypeElevator.create(undefined, 5);
+const CAR = requireArchetypeFixture(AutoMovieArchetypeElevator.create(undefined, 5));
 
 test("states both leaves as prismatic panels the size of their leaf boxes, sliding by their travel", (): void => {
   const operation = liftLandingOperation(CAR, "lift/ground/doors", false);

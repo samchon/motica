@@ -6,6 +6,9 @@ import type { IFurnishRoomItem } from "./IFurnishRoomItem";
 export interface IFurnishRoomGrid {
   /**
    * Positive integer number of repeated groups.
+   *
+   * @minimum 1
+   * @multipleOf 1
    */
   count: number;
 
@@ -22,6 +25,8 @@ export interface IFurnishRoomGrid {
   /**
    * Nonempty props of one group, positioned relative to one grid point and
    * named by local suffix.
+   *
+   * @minItems 1
    */
   group: readonly IFurnishRoomItem[];
 }

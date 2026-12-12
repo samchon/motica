@@ -195,11 +195,25 @@ export namespace IAutoMovieTerrainRecipe {
   export interface ITrees {
     /** Local XZ disk center. */
     center: IXzPoint;
-    /** Strictly positive disk radius in metres. */
+    /**
+     * Strictly positive disk radius in metres.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
-    /** Integer count from one to 100,000. */
+    /**
+     * Integer count from one to 100,000.
+     *
+     * @minimum 1
+     * @maximum 100000
+     * @multipleOf 1
+     */
     count: number;
-    /** Positive scale for the shared tree silhouette. The default is one. */
+    /**
+     * Positive scale for the shared tree silhouette. The default is one.
+     *
+     * @exclusiveMinimum 0
+     */
     scale?: number;
   }
 
@@ -220,13 +234,21 @@ export namespace IAutoMovieTerrainRecipe {
      */
     outline: readonly IXzPoint[];
 
-    /** Least trunk-to-trunk distance in metres, strictly positive. */
+    /**
+     * Least trunk-to-trunk distance in metres, strictly positive.
+     *
+     * @exclusiveMinimum 0
+     */
     spacing: number;
 
     /**
      * Integer number of trees from 1 to 100,000, kept as the first accepted
      * sites in seeded order. Omission plants every accepted site. A count above
      * the accepted sites is refused with the number that fit.
+     *
+     * @minimum 1
+     * @maximum 100000
+     * @multipleOf 1
      */
     count?: number;
 
@@ -236,7 +258,11 @@ export namespace IAutoMovieTerrainRecipe {
      */
     species?: Readonly<Partial<Record<"whiteOak" | "douglasFir", number>>>;
 
-    /** Positive scale for every tree silhouette. The default is one. */
+    /**
+     * Positive scale for every tree silhouette. The default is one.
+     *
+     * @exclusiveMinimum 0
+     */
     scale?: number;
   }
 }

@@ -4,6 +4,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { AutoMovieArchetypeJumpPit } from "../../sport/AutoMovieArchetypeJumpPit";
 import { createJumpPitArchetype } from "./createJumpPitArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 1e-12;
 
@@ -12,7 +13,7 @@ function near(actual: IAutoMovieVector3 | undefined, expected: IAutoMovieVector3
 }
 
 test("ends the board's far edge on the take-off line at the origin", (): void => {
-  const pit = createJumpPitArchetype({}, 11);
+  const pit = requireArchetypeFixture(createJumpPitArchetype({}, 11));
   const { boardWidth, boardLength } = pit.dimensions;
   assert.ok(boardWidth !== undefined && boardLength !== undefined);
   const board = pit.affordances.find(({ id }) => id === "board");
@@ -23,7 +24,7 @@ test("ends the board's far edge on the take-off line at the origin", (): void =>
 });
 
 test("fills the sand from the gap beyond the line to the pit's reach, flush with the runway", (): void => {
-  const pit = createJumpPitArchetype({}, 11);
+  const pit = requireArchetypeFixture(createJumpPitArchetype({}, 11));
   const { gap, reach, width } = pit.dimensions;
   assert.ok(gap !== undefined && reach !== undefined && width !== undefined);
   const sand = pit.affordances.find(({ id }) => id === "sand");

@@ -13,9 +13,10 @@ export function slidingStorageMechanisms(
   kind: StorageMechanismsSlidingKind,
   params: Omit<AutoMovieArchetypeStorage.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<StorageMechanismsSlidingContact, AutoMovieArchetypeStorage.Dimension> {
-  const { builder, d }: ReturnType<typeof drawStorageMechanisms<StorageMechanismsSlidingContact>> =
-    drawStorageMechanisms<StorageMechanismsSlidingContact>(kind, params, seed);
+): AutoMovieArchetype.IConstruction<StorageMechanismsSlidingContact, AutoMovieArchetypeStorage.Dimension> {
+  const admitted = drawStorageMechanisms<StorageMechanismsSlidingContact>(kind, params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   drawersStorageConstruction(builder, d, STORAGE_CONSTRUCTION_DRAWERS[kind]);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

@@ -1,22 +1,31 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import * as path from "node:path";
-import { promisify } from "node:util";
 
 import type { AutoMovieCliPage } from "../../page/AutoMovieCliPage";
 import type { IFrameTransport } from "./IFrameTransport";
 import { createFrameTransport } from "./createFrameTransport";
 import { findAvailableLoopbackPort } from "./findAvailableLoopbackPort";
-import { planPageBuildOptions } from "./planPageBuildOptions";
 import { planProductionPageViteConfig } from "./planProductionPageViteConfig";
+import { settleProductionPageDependencies } from "./settleProductionPageDependencies";
 import { writeProductionModulePage } from "./writeProductionModulePage";
 
-/** Build and serve a production draw page with a cleanup handle. */
+/**
+ * Serve a production draw page from the production's Vite dev server, with a
+ * cleanup handle.
+ *
+ * Vite pre-bundles the page's dependencies once with esbuild and keeps them in
+ * the page kind's cache until the lockfile, patches or configuration change
+ * (Vite, "Dependency Pre-Bundling"), and serves the production's own modules
+ * as they are requested. A production build of the same graph costs tens of
+ * seconds on every capture and render. Hot module replacement and file
+ * watching are off, so an edit made while a render draws never reloads its
+ * page. Since the page cannot reload, the address is returned only after the
+ * server has transformed the page's static graph and committed its
+ * dependency bundles (`settleProductionPageDependencies`).
+ */
 export async function serveProductionDrawPage(
   props: AutoMovieCliPage.IServeDrawPageInput,
 ): Promise<AutoMovieCliPage.IServeDrawPageHandle> {
   const vite: IVite = props.vite as IVite;
-
-  // The generated page, in a scratch folder of this process.
   const page: ReturnType<typeof writeProductionModulePage> =
     writeProductionModulePage({
       root: props.root,
@@ -27,80 +36,81 @@ export async function serveProductionDrawPage(
       script: (specifier: string): string =>
         `import { AutoMovieRenderDraw } from "@automovie/render";\nimport { subjects } from ${JSON.stringify(specifier)};\n\nAutoMovieRenderDraw.installAutoMovieDraw(subjects);\n`,
     });
-  const scratch: string = page.folder;
-  const remove: () => void = page.remove;
-
   try {
-    // The production's configuration, with the generated page as the only input.
-    const outDir: string = path.join(scratch, "dist");
-    const built: (() => void) | undefined = props.begin?.("vite-build");
-    await vite.build({
-      ...planProductionPageViteConfig(page),
-      base: "./",
-      build: {
-        outDir,
-        emptyOutDir: true,
-        ...planPageBuildOptions(),
-        reportCompressedSize: false,
-        chunkSizeWarningLimit: Number.MAX_SAFE_INTEGER,
-        rollupOptions: { input: path.join(scratch, "index.html") },
-      },
-    });
-    built?.();
-
-    const served: (() => void) | undefined = props.begin?.("vite-preview");
+    const served: (() => void) | undefined = props.begin?.("vite-serve");
     const port: number = await findAvailableLoopbackPort();
     const transport: IFrameTransport = createFrameTransport(port);
-    const server: Awaited<ReturnType<IVite["preview"]>> = await vite.preview({
-      root: scratch,
-      configFile: false,
-      base: "./",
-      logLevel: "warn",
-      clearScreen: false,
+    const server: IViteDevServer = await vite.createServer({
+      ...planProductionPageViteConfig(page),
       plugins: [
         {
           name: "automovie-frame-transport",
-          configurePreviewServer(previewServer: IVitePreviewServer): void {
-            previewServer.middlewares.use(
+          configureServer(devServer: IViteServerMiddlewareHost): void {
+            devServer.middlewares.use(
               "/__automovie/frame",
               transport.middleware,
             );
           },
         },
       ],
-      build: { outDir },
-      preview: { host: "127.0.0.1", port, strictPort: true, open: false },
+      server: {
+        host: "127.0.0.1",
+        port,
+        strictPort: true,
+        open: false,
+        hmr: false,
+        watch: null,
+      },
     });
+    try {
+      const client: IViteDevServerEnvironments["client"] | undefined =
+        server.environments?.client;
+      if (client === undefined)
+        throw new Error(
+          `The Vite server in ${props.root} has no client environment. Install the Vite version required by automovie's peer dependencies.`,
+        );
+      await server.listen();
+      await settleProductionPageDependencies(client, `/${page.entryScript}`);
+    } catch (error) {
+      await server.close();
+      throw error;
+    }
     served?.();
     return {
-      url: `http://127.0.0.1:${port}/index.html`,
+      url: `http://127.0.0.1:${port}/${page.entry}`,
       frameTransport: transport.handle,
       close: async (): Promise<void> => {
         transport.clear();
-        server.httpServer.closeAllConnections?.();
-        await promisify((done: (error?: Error) => void): void =>
-          server.httpServer.close(done),
-        )();
-        remove();
+        await server.close();
+        page.remove();
       },
     };
   } catch (error) {
-    remove();
+    page.remove();
     throw error;
   }
 }
 
 /** Structural Vite contract for loading the production's copy at runtime. */
 interface IVite {
-  build(config: object): Promise<unknown>;
-  preview(config: object): Promise<IVitePreviewResult>;
+  createServer(config: object): Promise<IViteDevServer>;
 }
 
-interface IVitePreviewServer {
-  middlewares: IVitePreviewMiddlewares;
+interface IViteDevServer {
+  listen(): Promise<unknown>;
+  close(): Promise<void>;
+  environments?: IViteDevServerEnvironments;
 }
 
-interface IVitePreviewMiddlewares {
+interface IViteDevServerEnvironments {
+  client: Parameters<typeof settleProductionPageDependencies>[0];
+}
+
+interface IViteServerMiddlewareHost {
+  middlewares: IViteServerMiddlewares;
+}
+
+interface IViteServerMiddlewares {
   use(
     route: string,
     handler: (
@@ -109,18 +119,4 @@ interface IVitePreviewMiddlewares {
       next: () => void,
     ) => void,
   ): void;
-}
-
-interface IVitePreviewResult {
-  resolvedUrls: IVitePreviewResultResolvedUrls | null;
-  httpServer: IVitePreviewResultHttpServer;
-}
-
-interface IVitePreviewResultResolvedUrls {
-  local: string[];
-}
-
-interface IVitePreviewResultHttpServer {
-  close(callback: (error?: Error) => void): void;
-  closeAllConnections?(): void;
 }

@@ -10,22 +10,29 @@ const AT: IAutoMovieVector3 = { x: 1, y: 2, z: 3 };
 
 describe("planSelector", (): void => {
   test("plans a point selector with no channels", (): void => {
-    const plan = planSelector({ kind: "point", position: AT }, null, NONE, undefined);
+    const result = planSelector({ kind: "point", position: AT }, null, NONE, undefined);
+    assert.ok(result.success);
+    const plan = result.value;
     assert.equal(plan.objects, undefined);
     assert.deepEqual(plan.keys, []);
-    assert.equal(plan.bind([])(0, () => []), AT);
+    assert.equal(plan.bind([])(0, () => []).value, AT);
   });
 
   test("plans a landmark selector at the landmark's position", (): void => {
     const world = { landmarks: [{ id: "gate", position: AT }] } as unknown as Parameters<typeof planSelector>[1];
-    const plan = planSelector({ kind: "landmark", landmark: "gate" }, world, NONE, undefined);
+    const result = planSelector({ kind: "landmark", landmark: "gate" }, world, NONE, undefined);
+    assert.ok(result.success);
+    const plan = result.value;
     assert.deepEqual(plan.keys, []);
-    assert.equal(plan.bind([])(0, () => []), AT);
+    assert.equal(plan.bind([])(0, () => []).value, AT);
   });
 
   test("refuses a missing landmark at planning", (): void => {
-    assert.throws(
-      () => planSelector({ kind: "landmark", landmark: "gate" }, null, NONE, undefined),
+    const result = planSelector({ kind: "landmark", landmark: "gate" }, null, NONE, undefined);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.match(
+      result.errors[0]!.reason,
       /Landmark "gate" does not exist\. Inspect current world landmarks\./,
     );
   });
@@ -39,10 +46,12 @@ describe("planSelector", (): void => {
     } as unknown as IAutoMovieCompiledShotSource;
     const objects: IShotObjects = { keys: [], project: () => () => [] };
     const seen: IAutoMovieCompiledShotSource[] = [];
-    const plan = planSelector({ kind: "actor", actor: "hero" }, null, new Map([["shot", compiled]]), undefined, (shot) => {
+    const result = planSelector({ kind: "actor", actor: "hero" }, null, new Map([["shot", compiled]]), undefined, (shot) => {
       seen.push(shot);
       return objects;
     });
+    assert.ok(result.success);
+    const plan = result.value;
     assert.deepEqual(seen, [compiled]);
     assert.equal(plan.objects, objects);
     assert.deepEqual(plan.keys, ["node:hero:translation", "node:hero:rotation", "node:hero:scale"]);

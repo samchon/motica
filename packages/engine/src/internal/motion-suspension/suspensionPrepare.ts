@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionSuspension,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -24,24 +25,22 @@ import { scalar } from "./scalar";
  */
 export function suspensionPrepare(
   props: IAutoMovieMotionSuspension.IProps,
-): IAutoMovieMotionSuspension.ISuccess | IAutoMovieMotionSuspension.IFailure {
+): IAutoMovieMotionSuspension.IResult {
   const { start, end } = props;
   const step: number = props.step ?? SUSPENSION_STEP;
+  const errors: IAutoMovieConstraintError[] = [];
   if (end < start)
-    return {
-      success: false,
-      reason: `the interval ends at ${end} s before it starts at ${start} s`,
-    };
+    errors.push(refuse("end", end, `seconds at or after ${start}`, `the interval ends at ${end} s before it starts at ${start} s`));
   if (step <= 0)
-    return {
-      success: false,
-      reason: `the knot step ${step} s is not positive`,
-    };
-  const refusal: string | null =
-    refuse("pitch", props.pitch) ??
-    refuse("roll", props.roll) ??
-    refuse("heave", props.heave);
-  if (refusal !== null) return { success: false, reason: refusal };
+    errors.push(refuse("step", step, "positive knot seconds", `the knot step ${step} s is not positive`));
+  for (const mode of ["pitch", "roll", "heave"] as const) {
+    const { frequency, damping } = props[mode];
+    if (frequency <= 0)
+      errors.push(refuse(`${mode}.frequency`, frequency, "a positive frequency in Hz", `the ${mode} frequency ${frequency} Hz is not positive`));
+    if (damping < 0)
+      errors.push(refuse(`${mode}.damping`, damping, "a nonnegative damping ratio", `the ${mode} damping ratio ${damping} is negative`));
+  }
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const modes: readonly IMode[] = [
     prepareMode(
       props.pitch,

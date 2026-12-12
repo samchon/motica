@@ -4,6 +4,7 @@ import {
   AutoMovieEngineQuaternion,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieModelPart,
   IAutoMovieQuaternion,
   IAutoMovieTransform,
@@ -15,8 +16,8 @@ import type { AutoMovieArchetypeEquineExpressionCue } from "../../animals/AutoMo
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
+import { reportArchetypeRideArticulation } from "../articulated-placement/reportArchetypeRideArticulation";
 import { EQUINE_EXPRESSION_CONSTANTS_CARRIAGES } from "../equine-animation-data/EQUINE_EXPRESSION_CONSTANTS_CARRIAGES";
 import { EQUINE_EXPRESSION_CONSTANTS_CHEW_DEGREES } from "../equine-animation-data/EQUINE_EXPRESSION_CONSTANTS_CHEW_DEGREES";
 import { EQUINE_EXPRESSION_CONSTANTS_CHEW_HZ } from "../equine-animation-data/EQUINE_EXPRESSION_CONSTANTS_CHEW_HZ";
@@ -32,8 +33,9 @@ import type { EquineExpressionConstantsHeading } from "../equine-animation-data/
 import type { EquineExpressionConstantsHeld } from "../equine-animation-data/EquineExpressionConstantsHeld";
 import { QUADRUPED_SKELETON_BONES } from "../quadruped-anatomy/QUADRUPED_SKELETON_BONES";
 import { QUADRUPED_SKELETON_INDEX } from "../quadruped-anatomy/QUADRUPED_SKELETON_INDEX";
-import { speciesQuadrupedArchetype } from "../quadruped-anatomy/speciesQuadrupedArchetype";
+import { admitQuadrupedRecord } from "../quadruped-placement/admitQuadrupedRecord";
 import { prepareQuadrupedFrames } from "../quadruped-placement/prepareQuadrupedFrames";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { EquineHeadTrajectoryTurnReader } from "./EquineHeadTrajectoryTurnReader";
 import { EquineNodding } from "./EquineNodding";
 import type { IEquineExpressionAim } from "./IEquineExpressionAim";
@@ -66,11 +68,13 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
   animal: AutoMovieArchetype<Id, D>,
   ride: AutoMovieArchetypeRide.IRide<Id, D>,
   cues: readonly AutoMovieArchetypeEquineExpressionCue.Cue[],
-): AutoMovieArchetypeEquineExpression.IRide<Id, D> {
-  const species: AutoMovieArchetypeQuadruped.ISpecies =
-    speciesQuadrupedArchetype(animal);
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineExpression.IRide<Id, D>> {
+  const record: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadruped.IRecord> =
+    admitQuadrupedRecord(animal);
+  if (!record.success) return record;
+  const species: AutoMovieArchetypeQuadruped.ISpecies = record.value.species;
   if (species.nodding !== EquineNodding)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: animal.archetype,
       axis: "animal",
@@ -79,18 +83,19 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
       reason: `a ${animal.archetype} has no equid's bridled head`,
       fix: "Layer equine expression over a horse, pony, donkey or mule.",
     });
-  const held: readonly EquineExpressionConstantsHeld[] = admitEquineExpressionAdmission(
+  const admitted: AutoMovieArchetype.IAdmission<readonly EquineExpressionConstantsHeld[]> = admitEquineExpressionAdmission(
     animal.archetype,
     cues,
   );
+  if (!admitted.success) return admitted;
+  const held: readonly EquineExpressionConstantsHeld[] = admitted.value;
   const framesOf: ReturnType<typeof prepareQuadrupedFrames> =
     prepareQuadrupedFrames(animal, QUADRUPED_SKELETON_BONES);
-  const rest: readonly IAutoMovieTransform[] = framesOf(animal);
+  const rest: readonly (IAutoMovieTransform | undefined)[] = framesOf(animal);
   const prepared: IEquineExpressionPosePrepared =
     prepareEquineExpressionPose(
       animal,
-      species.nodding,
-      species.noddingContacts ?? [],
+      species,
       rest,
     );
   const head: IAutoMovieModelPart = partEquineModel(animal, "head");
@@ -171,7 +176,11 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
    * The layered sample at a film second.
    */
   function at(t: number): AutoMovieArchetypeRide.ISample<Id, D> {
-    const base: AutoMovieArchetypeRide.ISample<Id, D> = ride.at(t);
+    return posedAt(t) ?? ride.at(t);
+  }
+
+  /** Pose an active expression and leave idle reads to the base ride. */
+  function posedAt(t: number): AutoMovieArchetypeRide.ISample<Id, D> | undefined {
     const channels: IEquineExpressionPoseChannels = {
       ears: {},
       jaw: 0,
@@ -253,20 +262,32 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
       channels.tail.swing === 0 &&
       Object.keys(channels.ears).length === 0
     )
-      return base;
-    const current: readonly IAutoMovieTransform[] = framesOf(base.archetype);
+      return undefined;
+    const base: AutoMovieArchetypeRide.ISample<Id, D> = ride.at(t);
+    const current: readonly (IAutoMovieTransform | undefined)[] = framesOf(base.archetype);
     const target: IAutoMovieVector3 | undefined = heading?.aim === undefined
       ? undefined
       : localEquineExpressionAdmission(base, heading.aim(t));
-    if (heading !== undefined)
-      channels.head = {
-        turn: trajectory(base, barsOf(current), target, index, t),
-        share: 1,
-      };
-    const posed: AutoMovieArchetypeRide.IPose<Id, D> =
-      pose(base, current, channels);
-    if (heading?.cue.kind === "reach") clearReach!(posed.archetype, target!);
-    return { ...posed, trajectory: base.trajectory };
+    const errors: IAutoMovieArchetypeError[] = [];
+    if (heading !== undefined) {
+      const head: AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> =
+        trajectory(base, barsOf(current), target, index, t);
+      if (head.success) channels.head = { turn: head.value, share: 1 };
+      else errors.push(...head.errors);
+    }
+    let posed: AutoMovieArchetypeRide.IPose<Id, D> = pose(base, current, channels);
+    if (heading?.cue.kind === "reach" && channels.head !== undefined) {
+      errors.push(...clearReach!(posed.archetype, target!));
+      if (errors.length !== 0) {
+        delete channels.head;
+        posed = pose(base, current, channels);
+      }
+    }
+    return reportArchetypeRideArticulation(
+      { ...base, placement: posed.placement },
+      posed.archetype,
+      errors.map((finding) => ({ ...finding, location: { filmTime: t, ...finding.location } })),
+    );
   }
 
   /**
@@ -282,7 +303,7 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
     target: IAutoMovieVector3 | undefined,
     index: number,
     t: number,
-  ): IEquineHeadReachTurn {
+  ): AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> {
     const aim: IEquineExpressionAim = aimed[index]!;
     const cue: EquineExpressionConstantsHeading = aim.cue;
     const before: IEquineExpressionAim | undefined = aimed[index - 1];
@@ -292,9 +313,9 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
       after !== undefined && after.cue.from === cue.to
         ? Infinity
         : (cue.to - t) / cue.ease;
-    const goal: IEquineHeadReachTurn = turn(bars, cue, target);
-    if (rising >= 1 && falling >= 1) return goal;
-    const start: IEquineHeadReachTurn =
+    const goal: AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> = turn(bars, cue, target);
+    if (!goal.success || (rising >= 1 && falling >= 1)) return goal;
+    const start: AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> =
       rising < falling && before !== undefined && before.cue.to === cue.from
         ? turn(
             bars,
@@ -303,19 +324,21 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
               ? undefined
               : localEquineExpressionAdmission(base, before.aim(t)),
           )
-        : still;
+        : { success: true, value: still };
+    if (!start.success) return start;
     const share: number = jerk.share(Math.max(0, Math.min(1, rising, falling)));
-    const path: EquineHeadTrajectoryTurnReader =
-      cue.kind === "reach" && cue.around !== undefined
-        ? planEquineHeadTrajectory(
-            bars,
-            radii,
-            start,
-            goal,
-            obstaclesEquineExpression(base, cue.around.at(t)),
-          )
-        : prepareLegEquineHeadTrajectory(start, goal);
-    return path(share);
+    if (cue.kind !== "reach" || cue.around === undefined)
+      return { success: true, value: prepareLegEquineHeadTrajectory(start.value, goal.value)(share) };
+    const path: AutoMovieArchetype.IAdmission<EquineHeadTrajectoryTurnReader> =
+      planEquineHeadTrajectory(
+        bars,
+        radii,
+        start.value,
+        goal.value,
+        obstaclesEquineExpression(base, cue.around.at(t)),
+        animal.archetype,
+      );
+    return path.success ? { success: true, value: path.value(share) } : path;
   }
 
   /**
@@ -346,13 +369,13 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
     bars: IEquineHeadReachBars,
     cue: EquineExpressionConstantsHeading,
     target: IAutoMovieVector3 | undefined,
-  ): IEquineHeadReachTurn {
+  ): AutoMovieArchetype.IAdmission<IEquineHeadReachTurn> {
     if (cue.kind === "carriage")
-      return pitchedEquineHeadReach(
-        bars,
-        ...EQUINE_EXPRESSION_CONSTANTS_CARRIAGES[cue.carriage],
-      );
-    if (cue.kind === "attend") return faceEquineHeadReach(bars, target!);
+      return {
+        success: true,
+        value: pitchedEquineHeadReach(bars, ...EQUINE_EXPRESSION_CONSTANTS_CARRIAGES[cue.carriage]),
+      };
+    if (cue.kind === "attend") return { success: true, value: faceEquineHeadReach(bars, target!) };
     return reachEquineHeadReach(
       bars,
       target!,
@@ -362,10 +385,25 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
     );
   }
 
-  // A fixed target is solved where it is first fully held, so an unreachable one refuses at admission.
-  for (const cue of held)
-    if (cue.kind === "reach" && cue.target.kind === "point")
-      at(cue.from + cue.ease);
+  // Confirm fixed contacts at admission, and check tracked contacts when their
+  // endpoint events are read.
+  const contact: Map<number, boolean> = new Map();
+  for (const cue of held) {
+    if (cue.kind !== "reach" || cue.target.kind !== "point") continue;
+    const time: number = cue.from + cue.ease;
+    const sample: AutoMovieArchetypeRide.ISample<Id, D> = at(time);
+    if (sample.articulation?.success === false)
+      return { ...sample.articulation, value: null };
+    contact.set(time, true);
+  }
+
+  function confirmed(time: number): boolean {
+    const earlier: boolean | undefined = contact.get(time);
+    if (earlier !== undefined) return earlier;
+    const admitted: boolean = at(time).articulation?.success !== false;
+    contact.set(time, admitted);
+    return admitted;
+  }
 
   const marks: AutoMovieArchetypeEquineExpressionCue.IMark[] = cues
     .filter(
@@ -389,7 +427,7 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
         q: AutoMovieArchetypeEquineExpressionCue.IMark,
       ): number => p.time - q.time,
     );
-  const instants: AutoMovieArchetypeRide.IRideInstant[] = [
+  const baseInstants: AutoMovieArchetypeRide.IRideInstant[] = [
     ...ride.instants,
     ...marks.map(
       (mark: AutoMovieArchetypeEquineExpressionCue.IMark): AutoMovieArchetypeRide.IRideInstant => ({
@@ -403,27 +441,36 @@ export function layerEquineExpressionArchetype<Id extends string, D extends stri
           ? [{ time: cue.at, label: `twitch:${cue.region}` }]
           : [],
     ),
-    ...held.flatMap((cue: EquineExpressionConstantsHeld): AutoMovieArchetypeRide.IRideInstant[] =>
-      cue.kind === "reach"
-        ? [
-            { time: cue.from + cue.ease, label: `${cue.act}On` },
-            { time: cue.to - cue.ease, label: `${cue.act}Off` },
-          ]
-        : [],
-    ),
-  ].sort((p: AutoMovieArchetypeRide.IRideInstant, q: AutoMovieArchetypeRide.IRideInstant): number => p.time - q.time);
-  return {
+  ];
+  let instants: AutoMovieArchetypeRide.IRideInstant[] | undefined;
+  const value: AutoMovieArchetypeEquineExpression.IRide<Id, D> = {
     plan: ride.plan,
     duration: ride.duration,
-    instants,
+    get instants(): readonly AutoMovieArchetypeRide.IRideInstant[] {
+      if (instants !== undefined) return instants;
+      const reaches: AutoMovieArchetypeRide.IRideInstant[] = [];
+      for (const cue of held) {
+        if (cue.kind !== "reach") continue;
+        const on: number = cue.from + cue.ease;
+        const off: number = cue.to - cue.ease;
+        if (!confirmed(on)) continue;
+        reaches.push({ time: on, label: `${cue.act}On` });
+        if (confirmed(off)) reaches.push({ time: off, label: `${cue.act}Off` });
+      }
+      return (instants = [...baseInstants, ...reaches].sort(
+        (p: AutoMovieArchetypeRide.IRideInstant, q: AutoMovieArchetypeRide.IRideInstant): number => p.time - q.time,
+      ));
+    },
     marks,
     at,
     frame: (id: Id, t: number): IAutoMovieTransform => {
-      const sample: AutoMovieArchetypeRide.ISample<Id, D> = at(t);
+      const sample: AutoMovieArchetypeRide.ISample<Id, D> | undefined = posedAt(t);
+      if (sample === undefined) return ride.frame(id, t);
       return AutoMovieArchetypeFrame.compose(
         sample.placement,
         sample.archetype.affordance(id).frame,
       );
     },
   };
+  return { success: true, value };
 }

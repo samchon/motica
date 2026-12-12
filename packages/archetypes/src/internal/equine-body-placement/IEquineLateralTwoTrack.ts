@@ -10,8 +10,14 @@ export interface IEquineLateralTwoTrack {
   /**
    * Degrees between the body heading and the travel heading, above 0 and at
    * most `MAXIMUM`.
+   *
+   * @exclusiveMinimum 0
    */
   angle: number;
-  /** Seconds of the entry and of the recovery, positive. */
+  /**
+   * Seconds of the entry and of the recovery, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   blend: number;
 }

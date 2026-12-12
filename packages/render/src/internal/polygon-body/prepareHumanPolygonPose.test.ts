@@ -6,8 +6,8 @@ import * as THREE from "three";
 import { indexHumanPolygonPose } from "./indexHumanPolygonPose";
 import { prepareHumanPolygonPose } from "./prepareHumanPolygonPose";
 
-const chest: IAutoMovieHumanBonePlacement = { bone: "chest", position: [1, 2, 3], rotation: [0, 0, Math.SQRT1_2, Math.SQRT1_2] };
-const head: IAutoMovieHumanBonePlacement = { bone: "head", position: [0, 4, 0], rotation: [0, 0, 0, 1] };
+const chest: IAutoMovieHumanBonePlacement = { bone: "chest", position: { x: 1, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } };
+const head: IAutoMovieHumanBonePlacement = { bone: "head", position: { x: 0, y: 4, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 
 interface IBound {
   apply: ReturnType<typeof prepareHumanPolygonPose>;
@@ -72,7 +72,7 @@ describe("prepareHumanPolygonPose", (): void => {
     // The pre-#4762 pose composed every target's local matrix on every sample, so
     // its world flag was raised before the world pass; the bound slots defer it.
     const { apply, drawing, headTarget } = bind();
-    const moved: IAutoMovieHumanBonePlacement = { ...head, position: [0, 5, 0] };
+    const moved: IAutoMovieHumanBonePlacement = { ...head, position: { x: 0, y: 5, z: 0 } };
     apply({ posed: [chest, moved] });
     assert.equal(headTarget.matrixWorldNeedsUpdate, false);
     assert.deepEqual(headTarget.matrix.elements, new THREE.Matrix4().elements);
@@ -86,16 +86,16 @@ describe("prepareHumanPolygonPose", (): void => {
   test("places shuffled and extra-joint samples by name exactly as ordered ones", (): void => {
     const ordered: IBound = bind();
     const shuffled: IBound = bind();
-    const moved: IAutoMovieHumanBonePlacement = { ...head, position: [0, 6, 1] };
+    const moved: IAutoMovieHumanBonePlacement = { ...head, position: { x: 0, y: 6, z: 1 } };
     ordered.apply({ posed: [chest, moved] });
-    shuffled.apply({ posed: [{ bone: "extra", position: [0, 0, 0], rotation: [0, 0, 0, 1] }, moved, chest] });
+    shuffled.apply({ posed: [{ bone: "extra", position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }, moved, chest] });
     assert.deepEqual(shuffled.headTarget.position.toArray(), ordered.headTarget.position.toArray());
     assert.deepEqual(shuffled.chestTarget.quaternion.toArray(), ordered.chestTarget.quaternion.toArray());
   });
 
   test("refuses an ordered sample with a non-unit rotation before changing the drawing", (): void => {
     const { apply, headTarget } = bind();
-    assert.throws((): void => apply({ posed: [chest, { ...head, rotation: [0, 0, 0, 2] }] }), /Invalid or duplicate polygon placement: head/u);
+    assert.throws((): void => apply({ posed: [chest, { ...head, rotation: { x: 0, y: 0, z: 0, w: 2 } }] }), /Invalid or duplicate polygon placement: head/u);
     assert.throws((): void => apply({ posed: [chest] }), /Missing polygon placement: head/u);
     assert.deepEqual(headTarget.position.toArray(), [0, 0, 0]);
   });
@@ -148,9 +148,9 @@ describe("prepareHumanPolygonPose", (): void => {
 
     const reference: IBound = bind();
     const samples: readonly { posed: IAutoMovieHumanBonePlacement[]; compression: number }[] = [
-      { posed: [{ bone: "chest", position: [-0, 2, 3], rotation: [0, 0, Math.SQRT1_2, Math.SQRT1_2] }, head], compression: 0.75 },
-      { posed: [chest, { bone: "head", position: [0.5, 4.25, -0.5], rotation: [0, 0, 0, 1] }], compression: 0 },
-      { posed: [chest, { bone: "head", position: [-0, -0, 0], rotation: [0, 0, 0, 1] }], compression: 1.5 },
+      { posed: [{ bone: "chest", position: { x: -0, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 } }, head], compression: 0.75 },
+      { posed: [chest, { bone: "head", position: { x: 0.5, y: 4.25, z: -0.5 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }], compression: 0 },
+      { posed: [chest, { bone: "head", position: { x: -0, y: -0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }], compression: 1.5 },
     ];
     for (const sample of [...samples, ...samples, ...[...samples].reverse()]) {
       apply(sample);
@@ -203,13 +203,13 @@ describe("prepareHumanPolygonPose", (): void => {
     // Changing rotation triggers one Euler sync.
     const turned: IAutoMovieHumanBonePlacement = {
       ...head,
-      rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2],
+      rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
     };
     apply({ posed: [chest, turned] });
     assert.equal(eulerSyncs, 1);
 
     // Repeating the same rotation with a moved position triggers zero additional Euler syncs.
-    apply({ posed: [chest, { ...turned, position: [1, 4, 2] }] });
+    apply({ posed: [chest, { ...turned, position: { x: 1, y: 4, z: 2 } }] });
     assert.equal(eulerSyncs, 1);
     assert.deepEqual(headTarget.position.toArray(), [1, 4, 2]);
   });

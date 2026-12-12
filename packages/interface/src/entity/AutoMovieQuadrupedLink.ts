@@ -6,7 +6,9 @@
  * hindquarters carry the pelvis behind the hip joints. Each fore limb runs
  * scapula, humerus, radius, cannon (metacarpus) and pastern (digit, with the
  * hoof or paw); each hind limb runs femur, tibia, cannon (metatarsus) and
- * pastern. Neck, head and tail hang from the trunk and the hindquarters.
+ * pastern. Neck and head hang from the trunk. The tail hangs from the
+ * hindquarters as three caudal links, each carrying the next: `tail` at the
+ * dock, `tailMiddle` and `tailTip`.
  */
 export type AutoMovieQuadrupedLink =
   | "trunk"
@@ -14,6 +16,8 @@ export type AutoMovieQuadrupedLink =
   | "neck"
   | "head"
   | "tail"
+  | "tailMiddle"
+  | "tailTip"
   | `${"left" | "right"}ForeScapula`
   | `${"left" | "right"}Fore${"Humerus" | "Radius" | "Cannon" | "Pastern"}`
   | `${"left" | "right"}Hind${"Femur" | "Tibia" | "Cannon" | "Pastern"}`;

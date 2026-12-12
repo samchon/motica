@@ -1,17 +1,17 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
-import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanRefusal,
   IAutoMovieMotionHumanSustainedForce,
   IAutoMovieMotionHumanSustainedForceConstant,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
+import { AutoMovieEngineGravity } from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,
@@ -22,11 +22,10 @@ import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanForce } from "./AutoMovieMotionHumanForce";
 import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * The force exchange's owner computes the pull, the break and the resistance
@@ -62,19 +61,6 @@ import { AutoMovieMotionHumanPhases } from "./AutoMovieMotionHumanPhases";
  * @evidence contracts/development/testing.md#independent-expectations Expected values are the cosh and sinh closed forms, the logarithmic inverse, static moment balance and the equal share per grip, each computed here by hand.
  */
 describe("force", () => {
-  /*
-   * The refusal a call throws, or null when it returns.
-   */
-  function refusal(run: () => unknown): IAutoMovieMotionHumanRefusal | null {
-    try {
-      run();
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error;
-      throw error;
-    }
-    return null;
-  }
-
   test("The force exchange's owner computes the pull, the break and the resistance by the inverted pendulum's closed forms, records a pull on its partner with the puller's lean, answers a pull on the pulled body by its forces, and refuses props it cannot define", async () => {
     // 1. The pendulum's closed form.
     const readDrawn = AutoMovieMotionHumanForce.prepareDrawn({
@@ -96,12 +82,12 @@ describe("force", () => {
     const inverse: boolean[] = [];
     for (const seconds of [0.2, 0.5, 1, 2])
       for (const edge of [0.05, 0.1, 0.15]) {
-        const force: number = AutoMovieMotionHumanForce.breaking({
+        const force: number = requireMotionValue(AutoMovieMotionHumanForce.breaking({
           mass: 70,
           frequency: 3,
           edge,
           duration: seconds,
-        });
+        }));
         inverse.push(
           nclose(force, (edge * 70 * 9) / Math.expm1(3 * seconds), 1e-9 * force) &&
             nclose(
@@ -145,11 +131,10 @@ describe("force", () => {
     > = { mass: "kg", frequency: "1/s", edge: "m", duration: "s" };
     for (const axis of ["mass", "frequency", "edge", "duration"] as const)
       for (const value of [0, -1]) {
-        const found: IAutoMovieMotionHumanRefusal | null = refusal(() =>
+        const found: ReturnType<typeof readMotionFinding> = readMotionFinding(
           AutoMovieMotionHumanForce.breaking({ ...valid, [axis]: value }),
         );
-        assert.ok(found !== null &&
-            found.kind === "parameter" &&
+        assert.ok(found.kind === "parameter" &&
             found.axis === (axis === "duration" ? "seconds" : axis) &&
             found.value === value &&
             JSON.stringify(found.feasible) ===
@@ -189,13 +174,13 @@ describe("force", () => {
       { subject: "tori" },
     );
     const phases: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(puller, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(puller, {
         phases: [
           { name: "grip", length: 0.2, fixed: true },
           { name: "pull", length: 0.6, fixed: true },
           { name: "rest", length: 0.2, fixed: true },
         ],
-      });
+      }));
     const props: IAutoMovieMotionHumanForce.IPull<string> = {
       phases,
       subject: "uke",
@@ -207,7 +192,7 @@ describe("force", () => {
       end: "rest",
     };
     const pulled: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanForce.pull(puller, props);
+      requireMotionValue(AutoMovieMotionHumanForce.pull(puller, props));
     const each: IAutoMovieMotionHumanSustainedForceConstant = {
       type: "constant",
       value: { x: 0, y: 0, z: -50 },
@@ -235,11 +220,11 @@ describe("force", () => {
       clock: IAutoMovieMotionHumanPhases<string>,
       part: IAutoMovieMotionHumanPreparedPart,
     ) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases: clock,
         base: AutoMovieMotionHumanBase.entered(context, { phases: clock }),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, context.entry.posture);
     }
@@ -251,10 +236,10 @@ describe("force", () => {
       ["direction", { direction: { x: 0, y: 1, z: 0 } }],
     ];
     for (const [axis, more] of pullCases) {
-      const found: IAutoMovieMotionHumanRefusal | null = refusal(() =>
+      const found: ReturnType<typeof readMotionFinding> = readMotionFinding(
         AutoMovieMotionHumanForce.pull(puller, { ...props, ...more }),
       );
-      assert.ok(found !== null && found.kind === "parameter" && found.axis === axis, `a pull is refused on ${axis}`);
+      assert.ok(found.kind === "parameter" && found.axis === axis, `a pull is refused on ${axis}`);
     }
 
     // 6. The pulled body's answer.
@@ -278,20 +263,20 @@ describe("force", () => {
       };
     }
     const answer: IAutoMovieMotionHumanPhases<string> =
-      AutoMovieMotionHumanPhases.sequence(puller, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(puller, {
         phases: [{ name: "answer", length: 2, fixed: true }],
-      });
+      }));
     // 10 N at the sternum shifts the centre of pressure about 1.5 cm, well
     // inside the heels behind the ankles.
     const light: IAutoMovieMotionHumanActionContext = pulledBy(10);
     const lightRead: IAutoMovieMotionHumanForce.IResponse =
-      AutoMovieMotionHumanForce.response(light, { start: 0 });
+      requireMotionValue(AutoMovieMotionHumanForce.response(light, { start: 0 }));
     const resisting: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanForce.respond(light, {
+      requireMotionValue(AutoMovieMotionHumanForce.respond(light, {
         phases: answer,
         start: "answer",
         end: "end",
-      });
+      }));
     assert.ok(lightRead.outcome === "resist" &&
         lightRead.broken === Number.POSITIVE_INFINITY &&
         resisting.events.length === 1 &&
@@ -300,14 +285,14 @@ describe("force", () => {
         readPart(light, answer, resisting)(lightRead.braced).root.z !== light.entry.posture.root.z, "a light pull is resisted, braced at one pendulum time");
     const heavy: IAutoMovieMotionHumanActionContext = pulledBy(2000);
     const heavyRead: IAutoMovieMotionHumanForce.IResponse =
-      AutoMovieMotionHumanForce.response(heavy, { start: 0 });
+      requireMotionValue(AutoMovieMotionHumanForce.response(heavy, { start: 0 }));
     const drawnPart: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanForce.respond(heavy, {
+      requireMotionValue(AutoMovieMotionHumanForce.respond(heavy, {
         phases: answer,
         start: "answer",
         end: "end",
-      });
-    const stated: IAutoMovieMotionHumanRefusal | null = refusal(() =>
+      }));
+    const stated: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanForce.respond(heavy, {
         phases: answer,
         start: "answer",
@@ -315,7 +300,7 @@ describe("force", () => {
         outcome: "resist",
       }),
     );
-    const none: IAutoMovieMotionHumanRefusal | null = refusal(() =>
+    const none: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanForce.respond(motionActionContext(body, {}), {
         phases: answer,
         start: "answer",
@@ -383,19 +368,19 @@ describe("force push window", () => {
         },
       ],
     });
-    assert.ok(result.success &&
-        vclose(result.impulse, { x: 6, y: 0, z: 2 }, 1e-9) &&
-        nclose(result.velocity.x, 6 / body.massModel.mass, 1e-9) &&
-        nclose(result.velocity.z, 2 / body.massModel.mass, 1e-9) &&
-        result.height > 0, "integrated load gives the expected momentum and velocity");
+    assert.ok(result.success && result.value !== null &&
+        vclose(result.value.impulse, { x: 6, y: 0, z: 2 }, 1e-9) &&
+        nclose(result.value.velocity.x, 6 / body.massModel.mass, 1e-9) &&
+        nclose(result.value.velocity.z, 2 / body.massModel.mass, 1e-9) &&
+        result.value.height > 0, "integrated load gives the expected momentum and velocity");
     const read = AutoMovieMotionHumanForce.direction(context, {
       impulse: { x: 2, y: 6, z: 0 },
     });
-    assert.ok(read.success && read.toward === "front" &&
-        nclose(read.angle, 0, 1e-9) && nclose(read.size, 2, 1e-9), "world +X is front, and size ignores the vertical component");
+    assert.ok(read.success && read.value !== null && read.value.toward === "front" &&
+        nclose(read.value.angle, 0, 1e-9) && nclose(read.value.size, 2, 1e-9), "world +X is front, and size ignores the vertical component");
     const vertical = AutoMovieMotionHumanForce.direction(context, {
       impulse: { x: 0, y: 6, z: 0 },
     });
-    assert.ok(!vertical.success && vertical.axis === "impulse", "vertical has no floor heading");
+    assert.ok(!vertical.success && vertical.errors[0]!.axis === "impulse", "vertical has no floor heading");
   });
 });

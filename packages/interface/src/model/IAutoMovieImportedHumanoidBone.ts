@@ -5,7 +5,11 @@ export interface IAutoMovieImportedHumanoidBone {
   /** Normalized automovie/VRM humanoid slot. */
   bone: AutoMovieHumanoidBone;
 
-  /** Non-negative glTF node index. */
+  /**
+   * Non-negative glTF node index.
+   *
+   * @minimum 0
+   */
   node: number;
 
   /**

@@ -10,6 +10,7 @@ import type { AutoMovieMotionHumanWorkout } from "../../exercise/AutoMovieMotion
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { prepareStandingWorkout } from "./prepareStandingWorkout";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const SEEDS: readonly string[] = ["s1", "s2", "s3", "s4", "s5", "s6"];
 
@@ -30,7 +31,7 @@ function lowerings(seed: string, skill: number): number[] {
       skill: motionActionContext.skill(skill, seed),
     };
   const events: readonly IAutoMovieMotionEvent[] =
-    prepareStandingWorkout(context).events;
+    requireMotionValue(prepareStandingWorkout(context)).events;
   const at = (name: string): number =>
     events.find((event: IAutoMovieMotionEvent): boolean => event.name === name)!
       .time;

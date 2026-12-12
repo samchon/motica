@@ -49,6 +49,8 @@ export namespace IAutoMovieCompileCameraClearanceReports {
      * Finite nonnegative shot length in seconds; zero is a single-instant
      * check. performShot supplies a positive duration, while the evaluator
      * admits zero.
+     *
+     * @minimum 0
      */
     duration: number;
 

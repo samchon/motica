@@ -22,6 +22,7 @@ import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain
 import { AutoMovieMotionHumanHousehold } from "../../daily/AutoMovieMotionHumanHousehold";
 import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
 import { AutoMovieMotionHumanHandling } from "../../handling/AutoMovieMotionHumanHandling";
+import { requireArchetypeFixture } from "../../internal/object-affordances/requireArchetypeFixture";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { FamilyCaseKit } from "./FamilyCaseKit";
@@ -67,7 +68,7 @@ export function householdActionCases(
   const cup = (): IAutoMovieMotionHumanProp =>
     AutoMovieMotionHumanObject.prop(
       "item",
-      AutoMovieArchetypeDrinkware.create({ kind: "cup" }),
+      requireArchetypeFixture(AutoMovieArchetypeDrinkware.create({ kind: "cup" })),
       {
         at: shelf,
         yaw: 0,
@@ -76,10 +77,11 @@ export function householdActionCases(
   const rows: IHouseholdRow[] = [
     {
       row: "laundry",
-      prop: AutoMovieMotionHumanObject.prop("item", AutoMovieArchetypeCleaning.create({ kind: "cloth" }), {
-        at: shelf,
-        yaw: 0,
-      }),
+      prop: AutoMovieMotionHumanObject.prop(
+        "item",
+        requireArchetypeFixture(AutoMovieArchetypeCleaning.create({ kind: "cloth" })),
+        { at: shelf, yaw: 0 },
+      ),
       handle: "grip",
       decisive: "loaded",
       plan: () => {
@@ -113,10 +115,11 @@ export function householdActionCases(
     },
     {
       row: "dish",
-      prop: AutoMovieMotionHumanObject.prop("item", AutoMovieArchetypeCleaning.create({ kind: "sponge" }), {
-        at: shelf,
-        yaw: 0,
-      }),
+      prop: AutoMovieMotionHumanObject.prop(
+        "item",
+        requireArchetypeFixture(AutoMovieArchetypeCleaning.create({ kind: "sponge" })),
+        { at: shelf, yaw: 0 },
+      ),
       handle: "grip",
       decisive: "scrubStart",
       plan: () => {

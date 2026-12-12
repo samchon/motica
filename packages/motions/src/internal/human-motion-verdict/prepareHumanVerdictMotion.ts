@@ -43,9 +43,16 @@ export function prepareHumanVerdictMotion(
       // A contact on a moving part rides the part's frame, not the prop's.
       if (support.kind === "prop") {
         const { subject, point }: typeof support = support;
-        return point !== undefined && performance.site !== undefined
-          ? performance.site(subject, point)
-          : performance.prop(subject);
+        if (point === undefined || performance.site === undefined) return performance.prop(subject);
+        const read: ReturnType<typeof performance.site> = performance.site(subject, point);
+        return (t: number): IAutoMovieRigidTransform => {
+          const observed: ReturnType<typeof read> = read(t);
+          // The audit measures the displayed frame, including a retained
+          // articulation. A published contact must identify a displayed site.
+          if (observed.value === null)
+            throw new Error(`Published support ${subject}.${point} has no frame at ${t} s`);
+          return observed.value;
+        };
       }
       const destination: ReturnType<typeof personContactSupport> =
         personContactSupport(support);

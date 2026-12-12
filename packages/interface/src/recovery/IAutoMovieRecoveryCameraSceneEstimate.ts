@@ -9,6 +9,7 @@ import type {
   IAutoMovieRecoverySceneRegistration,
   IAutoMovieRecoverySceneWork,
 } from "..";
+import type { IAutoMovieRecoveryError } from "../errors/IAutoMovieRecoveryError";
 
 /**
  * Completed sparse-scene evidence with the last qualified checkpoint and the
@@ -41,6 +42,8 @@ export interface IAutoMovieRecoveryCameraSceneEstimate {
 
   /** Available global termination reasons for the seed or extension process. */
   refusalReasons: string[];
+  /** Structured seed-transaction refusals when the seed could not be admitted. */
+  errors?: readonly IAutoMovieRecoveryError[];
 
   /** Detached metadata for all supplied sources, in input order. */
   sources: IAutoMovieRecoveryCameraSource[];
@@ -147,8 +150,8 @@ export interface IAutoMovieRecoveryCameraSceneEstimate {
   /**
    * Last completed joint report retained from a refused seed checkpoint. Its
    * own population is authoritative. A later refusal can retain an already
-   * converged report. The field may be absent in older artifacts, before a
-   * report is retained, or after seed acceptance.
+   * converged report. The field is absent before a report is retained and
+   * after seed acceptance.
    */
   refusedSeedJoint?: IAutoMovieRecoveryMapJointFit;
 

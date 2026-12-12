@@ -55,17 +55,21 @@ describe("prepareXpbdArticulationImpulse", () => {
     const world: XpbdWorldRuntime = runtime();
     const body: AutoMovieEngineXpbdBody = makeBody(world, true);
     const held: AutoMovieEngineXpbdBody = makeBody(world, false);
-    strike(body, ZERO, { x: 4, y: 0, z: 0 });
-    strike(held, ZERO, { x: 4, y: 0, z: 0 });
+    assert(strike(body, ZERO, { x: 4, y: 0, z: 0 }).success);
+    assert(strike(held, ZERO, { x: 4, y: 0, z: 0 }).success);
     assert.deepEqual(body.velocity, { x: 2, y: 0, z: 0 });
     assert.deepEqual(held.velocity, ZERO);
     assert.equal(forestReads, 1);
 
     // A body with no mass set: its inverse inertia is singular.
     const singular: AutoMovieEngineXpbdBody = world.createBody(true, FRAME);
-    assert.throws(() => strike(singular, ZERO, { x: 4, y: 0, z: 0 }), {
-      message: "A struck articulation has a singular inertia",
-    });
+    const rejected = strike(singular, ZERO, { x: 4, y: 0, z: 0 });
+    assert(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.equal(rejected.errors[0]?.reason, "A struck articulation has a singular inertia");
+    assert.equal(rejected.errors[0]?.path, "$input.impulse.body");
+    assert.deepEqual(rejected.errors[0]?.location?.point, ZERO);
+    assert.deepEqual(singular.velocity, ZERO);
   });
 });
 

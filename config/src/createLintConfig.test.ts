@@ -3,20 +3,18 @@ import { test } from "vitest";
 
 import { createLintConfig } from "./createLintConfig";
 
-void test("limits documentation checks to the calling project's source when enabled", () => {
+void test("can limit lint checks to the calling project's source", () => {
   const defaults = createLintConfig();
-  const documented = createLintConfig({ documented: true });
+  const sourceOnly = createLintConfig({ sourceOnly: true });
   assert.equal(defaults.files, undefined);
-  assert.equal(defaults.rules?.["evidence/documented"], undefined);
-  assert.deepEqual(documented.files, [
+  assert.deepEqual(sourceOnly.files, [
     "src/**/*.ts",
     "src/**/*.tsx",
     "src/**/*.mts",
     "src/**/*.cts",
   ]);
-  assert.equal(documented.rules?.["evidence/documented"], "error");
   assert.deepEqual(
-    documented.rules?.["boundaries/element-types"],
+    sourceOnly.rules?.["boundaries/element-types"],
     defaults.rules?.["boundaries/element-types"],
   );
 });

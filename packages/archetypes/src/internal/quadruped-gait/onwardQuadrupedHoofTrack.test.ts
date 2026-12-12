@@ -4,16 +4,17 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajectoryLegs";
 import { onwardQuadrupedHoofTrack } from "./onwardQuadrupedHoofTrack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function plan(endSpeed: number): AutoMovieArchetypeTrajectory.IPlan {
-  return planArchetypeTrajectoryLegs("horse", {
+  return requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
     start: { x: 1, z: 2, heading: 30 },
     legs: [{ kind: "straight", length: 12 }],
     cruise: 3,
     startSpeed: 3,
     endSpeed,
     deceleration: 2,
-  });
+  }));
 }
 
 describe("onwardQuadrupedHoofTrack", (): void => {

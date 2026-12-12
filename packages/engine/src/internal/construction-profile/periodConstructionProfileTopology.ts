@@ -11,7 +11,7 @@ export function periodConstructionProfileTopology(
 ): number | undefined {
   return loop.pieces.length === 1 &&
     curve.period !== undefined &&
-    piece.clock[1] === piece.clock[0] + curve.period
+    piece.clock.end === piece.clock.start + curve.period
     ? 1
     : undefined;
 }

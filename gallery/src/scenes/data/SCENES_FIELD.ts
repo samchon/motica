@@ -1,11 +1,17 @@
+import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
   IAutoMovieMotionTarget,
+  IAutoMovieMotionHumanExerciseKey,
+  IAutoMovieMotionHumanThighTrap,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { ArchetypeRegistry } from "../../archetypes/ArchetypeRegistry";
 import type { IScene } from "../structures/IScene";
 import { FIST_PUMP } from "./FIST_PUMP";
+import { INSTEP_KICK } from "./INSTEP_KICK";
 import { SceneBuild } from "./SceneBuild";
+import { floorTumble, handspringVault } from "./tumblingCourse";
 
 const { act, at, object, person, scene, to }: typeof SceneBuild = SceneBuild;
 
@@ -25,17 +31,51 @@ const SHOT_TARGET: IAutoMovieMotionTarget = {
  * 2007, J Sports Sci Med 6:154), as a small-sided shot after a trap. The
  * 1 m/s lift keeps it low (the scene's choice).
  */
-const SHOT: { speed: number; lift: number } = { speed: 18, lift: 1 };
+const SHOT: IShotVelocity = { speed: 18, lift: 1 };
 
 /** The striker's receiving mark for the throw-in. */
 const RECEIVING_MARK: ReturnType<typeof to> = to(0, 3);
+
+/** The striker's displayed chest mark as he faces the incoming header. */
+const CHEST_MARK: IAutoMovieVector3 = { x: 0, y: 1.23, z: 2.84 };
+
+/**
+ * Where the throw-in's ball passes, world metres: a quarter metre before the
+ * midfielder's forehead toward the thrower, 1.6 m up for the f1 body's
+ * 1.70 m stature (the scene's choice).
+ */
+const THROW_AT: IAutoMovieVector3 = { x: -0.25, y: 1.6, z: 0 };
+
+/**
+ * Seconds from the throw-in's release to its ball passing {@link THROW_AT},
+ * where the header meets it: 0.67 s, the scene's choice, near the flight a
+ * throw-in rising at its 30 degrees takes over the 2.75 m from the thrower.
+ */
+const THROW_FLIGHT: number = 0.67;
+
+/** The ball centre a radius in front of the striker at the catch. */
+const NOD_TARGET: IAutoMovieVector3 = {
+  ...CHEST_MARK,
+  z: CHEST_MARK.z -
+    ArchetypeRegistry.build("createSphericalBall", { kind: "football" }).dimensions.diameter! / 2,
+};
+
+/** The 6 m/s nod-on and its height at the authored chest mark. */
+const NOD_SPEED: number = 6;
+const NOD_FLIGHT: number = Math.hypot(
+  NOD_TARGET.x - THROW_AT.x,
+  NOD_TARGET.z - THROW_AT.z,
+) / NOD_SPEED;
+const NOD_LIFT: number =
+  (NOD_TARGET.y - THROW_AT.y +
+    AutoMovieEngineGravity.STANDARD * NOD_FLIGHT ** 2 / 2) / NOD_FLIGHT;
 
 /**
  * One side shuffle's foot timing: each foot takes the motion defaults'
  * published `step.period`, 0.35 s, read from the 2 to 3.5 steps a second of
  * footwork (provisional).
  */
-const SLIDE: { leadSeconds: number; followSeconds: number } = {
+const SLIDE: ISwingWindow = {
   leadSeconds: 0.35,
   followSeconds: 0.35,
 };
@@ -50,15 +90,27 @@ const KEEPER_LEFT: IAutoMovieVector3 = { x: -0.5, y: 0, z: 0 };
 /** The keeper's shuffle to his own right, facing the pitch along -Z. */
 const KEEPER_RIGHT: IAutoMovieVector3 = { x: 0.5, y: 0, z: 0 };
 
+/** The chest's descending touch feeds the near thigh in the same stance. */
+const THIGH_UPRIGHT: IAutoMovieMotionHumanExerciseKey.IKey = {
+  yaw: 0, pitch: 0, roll: 0, lift: 0, joints: {},
+};
+const THIGH_RAISED: IAutoMovieMotionHumanExerciseKey.IKey = {
+  ...THIGH_UPRIGHT,
+  joints: { rightUpperLeg: [48, 0, 0], rightLowerLeg: [72, 0, 0], rightFoot: [18, 0, 0] },
+};
+const THIGH_CONTROL: IAutoMovieMotionHumanThighTrap = {
+  ball: "ball",
+  side: "right",
+  share: 0.55,
+  gather: { seconds: 0.025, posture: THIGH_UPRIGHT },
+  lift: { seconds: 0.04, posture: THIGH_RAISED },
+  receive: { seconds: 0.015, posture: THIGH_RAISED },
+  lower: { seconds: 0.24, posture: THIGH_UPRIGHT },
+  settle: { seconds: 0.24, posture: THIGH_UPRIGHT },
+};
+
 /** World-space centre and dimensions of the Swim Strokes pool, in metres. */
-const SWIM_POOL: Readonly<{
-  x: number;
-  z: number;
-  water: number;
-  length: number;
-  edgeWidth: number;
-  freeboard: number;
-}> = { x: 1.2, z: 0.5, water: 1.1, length: 13, edgeWidth: 2.5, freeboard: 0.3 };
+const SWIM_POOL: Readonly<IPoolLane> = { x: 1.2, z: 0.5, water: 1.1, length: 13, edgeWidth: 2.5, freeboard: 0.3 };
 
 /** The sport scenes of football, basketball, gymnastics and swimming. */
 export const SCENES_FIELD: readonly IScene[] = [
@@ -76,15 +128,12 @@ export const SCENES_FIELD: readonly IScene[] = [
         dag: "goalkeeper",
       },
       needs: [],
-      // The throw-in has no public template until #4915, the shot's kickLeft
-      // none until #4921, and the header, traps and keeper's dive none until
-      // #4965.
-      refusedUntil: 4915,
     },
     "five-a-side",
     [
       person("ali", "m1", -3, -5.4, 0, [
         act("jog", { to: to(-3, 0), face: 90 }),
+        act("pickUp", { prop: "ball", handle: "grip", lift: 0.15 }),
         act("look", { recruit: "trunk", target: at("bea", "face") }),
         act("gesture", {
           kind: "point",
@@ -94,24 +143,38 @@ export const SCENES_FIELD: readonly IScene[] = [
             at: { ...RECEIVING_MARK, y: 1.4 },
           },
         }),
-        act("throwIn", {}, { anchor: "fs-throw" }),
+        act(
+          "throwIn",
+          { prop: "ball", at: THROW_AT, flightDuration: THROW_FLIGHT },
+          { anchor: "fs-throw" },
+        ),
         act("jog", { to: to(-1.5, 1.5) }),
         act("gesture", { kind: "cheer" }),
       ]),
+      // She faces between the thrower and the striker, so the nod-on turns
+      // the ball through her heading.
       person("bea", "f1", 2.5, -2, 270, [
         act("jog", { to: to(0.5, -3) }),
-        act("jog", { to: to(0, 0), face: 270 }),
+        act("jog", { to: to(0, 0), face: 315 }),
         act("gesture", { kind: "raiseHand", hand: "left" }),
         act(
           "header",
-          {},
+          {
+            ball: "ball",
+            target: { kind: "point", at: NOD_TARGET, frame: "world" },
+            // The header test's own lean and recovery spans.
+            impact: 0.4,
+            recovery: 0.5,
+            speed: NOD_SPEED,
+            lift: NOD_LIFT,
+          },
           {
             anchor: "fs-header",
             sync: {
               of: "fs-throw",
               event: "stroke",
-              align: "contact1",
-              offset: 0.6,
+              align: "stroke",
+              offset: THROW_FLIGHT,
             },
           },
         ),
@@ -120,21 +183,22 @@ export const SCENES_FIELD: readonly IScene[] = [
       ]),
       person("cyr", "m2", 2, 1, 0, [
         act("jog", { to: to(2.3, 4) }),
-        act("jog", { to: RECEIVING_MARK, face: 0 }),
+        act("jog", { to: RECEIVING_MARK, face: 180 }),
         act("gesture", { kind: "raiseHand", hand: "left" }),
         act(
           "chestTrap",
-          {},
+          { ball: "ball", point: CHEST_MARK, impact: 0.28, recovery: 0.035 },
           {
             sync: {
               of: "fs-header",
-              event: "contact1",
-              align: "contact1",
-              offset: 0.5,
+              event: "stroke",
+              align: "trap",
+              offset: NOD_FLIGHT,
             },
           },
         ),
-        act("thighTrap"),
+        act("thighTrap", THIGH_CONTROL),
+        act("walk", { to: to(-0.02, 2.18), via: [to(-0.55, 2.84), to(-0.55, 2.2)], face: 0 }),
         act(
           "kickLeft",
           {
@@ -142,6 +206,7 @@ export const SCENES_FIELD: readonly IScene[] = [
             target: SHOT_TARGET,
             speed: SHOT.speed,
             lift: SHOT.lift,
+            ...INSTEP_KICK,
           },
           { anchor: "shot" },
         ),
@@ -159,12 +224,16 @@ export const SCENES_FIELD: readonly IScene[] = [
         act("gesture", { kind: "stopPalm" }),
         act("sideShuffle", { travel: KEEPER_RIGHT, ...SLIDE }),
         act("sideShuffle", { travel: KEEPER_LEFT, ...SLIDE }),
-        act("goalkeeperDiveRight", {}, { sync: { of: "shot" } }),
+        act("goalkeeperDiveRight", {
+          feet: "both", push: 0.21, velocity: { x: 2.65, y: 1.36, z: -0.1 },
+          friction: 0.55, settle: 0.62,
+        }, { sync: { of: "shot", event: "stroke" } }),
         act("getUp"),
       ]),
     ],
-    // The ball at the striker's feet, ahead of where the support foot plants.
-    [object("ball", "createSphericalBall", "football", 0, 3.3)],
+    // The ball on the touchline before the thrower's feet; the traps carry
+    // it on to the striker's.
+    [object("ball", "createSphericalBall", "football", -2.55, 0)],
   ),
   scene(
     {
@@ -175,8 +244,6 @@ export const SCENES_FIELD: readonly IScene[] = [
       setting: "sport",
       roles: { eli: "guard", fen: "forward" },
       needs: [],
-      // The set shot has no public template until #4915.
-      refusedUntil: 4915,
     },
     "shoot-around",
     [
@@ -290,33 +357,31 @@ export const SCENES_FIELD: readonly IScene[] = [
       setting: "sport",
       roles: { eun: "gymnast", flo: "gymnast" },
       needs: [],
-      // cartwheelRight has no public template until #4930.
-      refusedUntil: 4930,
       view: "side",
     },
     "vault-hall",
     [
       person("eun", "f1", -3, -3.5, 90, [
         act("gesture", { kind: "raiseHand" }),
-        act("cartwheelRight"),
-        act("roundOffRight"),
+        act("tumble", floorTumble("cartwheel", "right", -3, -3.5, 90)),
+        act("tumble", floorTumble("roundOff", "right", -3, -1.89, 90)),
         act("stand", { hold: 0.3 }),
-        act("frontHandspring"),
-        act("handstand"),
+        act("tumble", floorTumble("frontHandspring", "right", -0.8, -1.89, 270)),
+        act("handstand", { hold: 0.5 }),
         act("gesture", { kind: "cheer" }),
       ]),
       person("flo", "f2", -1.5, 1, 90, [
         act("gesture", { kind: "raiseHand" }),
-        act("handspringVault", { on: "box", landOn: "mat" }),
+        act("tumble", handspringVault("box", "mat")),
         act("jog", { to: to(-0.3, 2.2) }),
         act("jog", { to: to(-1.5, 1), face: 90 }),
-        act("handspringVault", { on: "box", landOn: "mat" }),
+        act("tumble", handspringVault("box", "mat")),
         act("gesture", { kind: "raiseHand" }),
       ]),
     ],
     [
-      object("box", "createPlyoBox", "wood", 0, 1, 90),
-      object("mat", "createExerciseMat", "gym", 1.4, 1, 90),
+      { ...object("box", "createPlyoBox", "wood", 0, 1, 90), fixed: true },
+      { ...object("mat", "createExerciseMat", "gym", 1.4, 1, 90), fixed: true },
     ],
   ),
   scene(
@@ -334,30 +399,23 @@ export const SCENES_FIELD: readonly IScene[] = [
         lum: "swimmer",
       },
       needs: [],
-      // The water entry into an immersed base has no public template until
-      // #4919.
-      refusedUntil: 4919,
     },
     "swim-strokes",
     [
       person("hed", "f1", -1.2, -4.5, 0, [
         act("breaststroke", { count: 6, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 3, water: SWIM_POOL.water }),
         act("backstroke", { count: 3, water: SWIM_POOL.water }),
       ]),
       person("ivo", "m1", 0, 4.5, 0, [
         act("backstroke", { count: 6, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 2, water: SWIM_POOL.water }),
         act("frontCrawl", { count: 3, water: SWIM_POOL.water }),
       ]),
-      // Treading and floating start immersed, and a surface stroke leaves the
-      // swimmer on a standing base, so each tread after a stroke follows a
-      // water entry (#4919).
+      // A surface stroke ends immersed, so treading and floating, which
+      // start immersed, follow it directly.
       person("jul", "f2", 1.2, -4.5, 0, [
         act("breaststroke", { count: 2, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 2, water: SWIM_POOL.water }),
         act("floating", { cycles: 3, water: SWIM_POOL.water }),
         act("treadWater", { cycles: 2, water: SWIM_POOL.water }),
@@ -365,16 +423,13 @@ export const SCENES_FIELD: readonly IScene[] = [
       ]),
       person("kip", "m2", 2.4, -4.5, 0, [
         act("frontCrawl", { count: 6, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 2, water: SWIM_POOL.water }),
         act("backstroke", { count: 3, water: SWIM_POOL.water }),
       ]),
       person("lum", "f1", 3.6, -4.5, 0, [
         act("frontCrawl", { count: 2, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 3, water: SWIM_POOL.water }),
         act("frontCrawl", { count: 3, water: SWIM_POOL.water }),
-        act("waterEntry", { water: SWIM_POOL.water }),
         act("treadWater", { cycles: 5, water: SWIM_POOL.water }),
       ]),
     ],
@@ -411,3 +466,22 @@ export const SCENES_FIELD: readonly IScene[] = [
     ],
   ),
 ];
+
+interface IShotVelocity {
+  speed: number;
+  lift: number;
+}
+
+interface ISwingWindow {
+  leadSeconds: number;
+  followSeconds: number;
+}
+
+interface IPoolLane {
+  x: number;
+  z: number;
+  water: number;
+  length: number;
+  edgeWidth: number;
+  freeboard: number;
+}

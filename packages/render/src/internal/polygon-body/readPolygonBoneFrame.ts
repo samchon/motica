@@ -11,10 +11,9 @@ import { admitPolygonRotation } from "./admitPolygonRotation";
 export function readPolygonBoneFrame(
   placement: IAutoMovieHumanBonePlacement,
 ): IHumanPolygonActorFrame {
-  if (placement.position.length !== 3 || placement.rotation.length !== 4)
-    throw new Error(`Invalid polygon placement: ${placement.bone}`);
+  const { position, rotation } = placement;
   return {
-    position: new Vector3(...placement.position),
-    rotation: admitPolygonRotation(...placement.rotation, placement.bone),
+    position: new Vector3(position.x, position.y, position.z),
+    rotation: admitPolygonRotation(rotation.x, rotation.y, rotation.z, rotation.w, placement.bone),
   };
 }

@@ -20,14 +20,17 @@ import { downsampleDrawCanvas } from "./downsampleDrawCanvas";
 /**
  * Read the drawn canvas back into top-down output RGBA bytes and assemble all
  * result metadata without Base64 encoding, reusing supplied scratch buffers.
+ *
+ * A GPU readback is queued first and awaited last, so the metadata is
+ * assembled on the CPU while the GPU finishes the transfer.
  */
 export async function readDrawResultParts(
   props: IReadDrawResultProps,
 ): Promise<IReadDrawResultParts> {
   const { call, width, height, handle }: typeof props = props;
-  let rawPixels: Uint8Array | undefined =
+  const reading: Promise<Uint8Array> | undefined =
     props.downsampler !== undefined
-      ? await downsampleDrawCanvas(
+      ? downsampleDrawCanvas(
           props.downsampler,
           props.renderer,
           width,
@@ -36,8 +39,9 @@ export async function readDrawResultParts(
           props.packedBuffer,
         )
       : undefined;
+  let rawPixels: Uint8Array | undefined;
   let bytes: Uint8Array | undefined = props.readBuffer;
-  if (rawPixels === undefined) {
+  if (reading === undefined) {
     const context: WebGLRenderingContext | WebGL2RenderingContext =
       props.renderer.getContext();
     const readLength: number = width * height * 4;
@@ -62,77 +66,83 @@ export async function readDrawResultParts(
       props.packedBuffer,
     );
   }
-  const placement: IAutoMovieInspectionLabelPlacement = handle.labels(
-    props.resolved.camera,
-    call.width,
-    call.height,
-    call.scale,
-  );
-  const labels: IAutoMovieInspectionLabel[] = placement.labels;
-  const metadata: IAutoMovieDrawResult = {
-    pixels: "",
-    width: call.width,
-    height: call.height,
-    labels: labels.map(
-      (
-        label: IAutoMovieInspectionLabel,
-      ): IAutoMovieDrawResult["labels"][number] => ({
-        text: label.text,
-        x: label.x,
-        y: label.y,
-      }),
-    ),
-    ...(placement.dropped.length === 0
-      ? {}
-      : { droppedLabels: placement.dropped }),
-    legend: [
-      ...handle.legend.map(
+  try {
+    const placement: IAutoMovieInspectionLabelPlacement = handle.labels(
+      props.resolved.camera,
+      call.width,
+      call.height,
+      call.scale,
+    );
+    const labels: IAutoMovieInspectionLabel[] = placement.labels;
+    const metadata: IAutoMovieDrawResult = {
+      pixels: "",
+      width: call.width,
+      height: call.height,
+      labels: labels.map(
         (
-          entry: IAutoMovieInspectionLegendEntry,
-        ): IAutoMovieInspectionLegendEntry => ({ ...entry }),
+          label: IAutoMovieInspectionLabel,
+        ): IAutoMovieDrawResult["labels"][number] => ({
+          text: label.text,
+          x: label.x,
+          y: label.y,
+        }),
       ),
-      ...props.diagnosticLegend,
-    ],
-    ...(props.diagnostics === undefined
-      ? {}
-      : { diagnostics: props.diagnostics }),
-    ...(props.picks === undefined ? {} : { picks: props.picks }),
-    ...(props.motionTrails === undefined
-      ? {}
-      : { motionTrails: props.motionTrails }),
+      ...(placement.dropped.length === 0
+        ? {}
+        : { droppedLabels: placement.dropped }),
+      legend: [
+        ...handle.legend.map(
+          (
+            entry: IAutoMovieInspectionLegendEntry,
+          ): IAutoMovieInspectionLegendEntry => ({ ...entry }),
+        ),
+        ...props.diagnosticLegend,
+      ],
+      ...(props.diagnostics === undefined
+        ? {}
+        : { diagnostics: props.diagnostics }),
+      ...(props.picks === undefined ? {} : { picks: props.picks }),
+      ...(props.motionTrails === undefined
+        ? {}
+        : { motionTrails: props.motionTrails }),
 
-    // The mask pass chose its palette from the scene's attachment, which the
-    // host cannot see, so the page reports what it painted with.
-    ...(props.shade === "mask"
-      ? {
-          semanticMask:
-            readSceneSemanticMask(props.scene)?.mask ?? null,
-        }
-      : {}),
-    ...(props.mouths === undefined ? {} : { mouths: props.mouths }),
-    camera: props.resolved.record,
-    resolved:
-      call.request.parts.length === 0 &&
-      call.request.hide.length === 0 &&
-      call.request.label.length === 0 &&
-      call.request.color.length === 0 &&
-      viewFocusPatterns(parseInspectionView(call.view)).length === 0
-        ? []
-        : resolveCapturePatterns({
-            paths: [
-              ...listRenderInspectionPaths(props.scene).map(
-                (entry: IAutoMovieRenderInspectionPath): string => entry.path,
-              ),
-              ...handle.selected,
-            ],
-            aliases: readInspectionIdentities(props.scene).aliases,
-            request: call.request,
-            view: call.view,
-          }),
-  };
-  return {
-    metadata,
-    rawPixels,
-    ...(bytes === undefined ? {} : { readBuffer: bytes }),
-  };
+      // The mask pass chose its palette from the scene's attachment, which the
+      // host cannot see, so the page reports what it painted with.
+      ...(props.shade === "mask"
+        ? {
+            semanticMask:
+              readSceneSemanticMask(props.scene)?.mask ?? null,
+          }
+        : {}),
+      ...(props.mouths === undefined ? {} : { mouths: props.mouths }),
+      camera: props.resolved.record,
+      resolved:
+        call.request.parts.length === 0 &&
+        call.request.hide.length === 0 &&
+        call.request.label.length === 0 &&
+        call.request.color.length === 0 &&
+        viewFocusPatterns(parseInspectionView(call.view)).length === 0
+          ? []
+          : resolveCapturePatterns({
+              paths: [
+                ...listRenderInspectionPaths(props.scene).map(
+                  (entry: IAutoMovieRenderInspectionPath): string => entry.path,
+                ),
+                ...handle.selected,
+              ],
+              aliases: readInspectionIdentities(props.scene).aliases,
+              request: call.request,
+              view: call.view,
+            }),
+    };
+    return {
+      metadata,
+      rawPixels: rawPixels ?? (await reading!),
+      ...(bytes === undefined ? {} : { readBuffer: bytes }),
+    };
+  } catch (error) {
+    // The queued transfer still settles; nothing awaits it once assembly fails.
+    void reading?.catch((): undefined => undefined);
+    throw error;
+  }
 }

@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLieDown,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { floorLieDown } from "./floorLieDown";
@@ -11,6 +10,6 @@ import { floorLieDown } from "./floorLieDown";
  */
 export function floorLieStill(
   context: IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanLieDown.IParams, "hold">>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof floorLieDown> {
   return floorLieDown({ ...context, params: { ...context.params, hold: 3 } });
 }

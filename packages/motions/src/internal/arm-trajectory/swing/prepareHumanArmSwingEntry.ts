@@ -19,14 +19,18 @@ export function prepareHumanArmSwingEntry(
   body: IAutoMovieMotionHumanBody,
   sides: readonly AutoMovieHumanSide[],
 ): IPreparedSwingEntry {
-  const cleared: IPreparedSwingClearance = prepareCleared(body, sides);
+  const cleared: IPreparedSwingClearance = prepareCleared(body)(sides)();
   return {
     bind(entered?: HumanArmSwingEntered): IPreparedSwing {
-      const baseline = cleared.baseline(entered);
-      return (posture, resolved, hinted) =>
-        cleared.write(posture, resolved, undefined, hinted, baseline);
+      const baseline: ReturnType<typeof cleared.baseline> = cleared.baseline(entered);
+      return (
+        posture: IAutoMovieMotionHumanPosture,
+        resolved?: IAutoMoviePose,
+        hinted?: HumanArmSwingAngles,
+      ): IAutoMovieMotionHumanPosture =>
+        cleared.write(posture, resolved, undefined, hinted, baseline).value;
     },
-    read(posture, entered): IAutoMovieMotionHumanPosture {
+    read(posture: IAutoMovieMotionHumanPosture, entered: HumanArmSwingEntered): IAutoMovieMotionHumanPosture {
       return cleared.write(
         posture,
         undefined,
@@ -34,7 +38,7 @@ export function prepareHumanArmSwingEntry(
         undefined,
         undefined,
         entered,
-      );
+      ).value;
     },
   };
 }

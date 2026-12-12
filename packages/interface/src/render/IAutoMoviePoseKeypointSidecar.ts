@@ -1,12 +1,15 @@
 import type { IAutoMoviePoseKeypointFrame } from "./IAutoMoviePoseKeypointFrame";
 
 /**
- * The per-frame pose-keypoint sidecar of one sequence render: the
- * machine-readable, OpenPose-style companion to the rendered `pose` guide pass,
- * as the caption sidecar accompanies the beauty frames.
+ * The per-frame pose-keypoint sidecar of one sequence render: each performing
+ * actor's humanoid bone heads projected to the frame, keyed by bone name, as
+ * the caption sidecar accompanies the beauty frames.
  *
- * A diffusion host can read it frame for frame to drive pose-conditioned
- * (ControlNet) generation. `planPoseKeypointSidecar` builds it and
+ * These are bones, not the OpenPose COCO-18 joints the `pose` guide pass draws
+ * (`leftShoulder` is the clavicle; there is no nose, eye, ear or finger
+ * keypoint), so a host that conditions on COCO-18 reads the rendered pass. A
+ * host can read the sidecar frame for frame to place, follow or check actors
+ * on screen. `planPoseKeypointSidecar` builds it and
  * `AutoMovieRenderPoseKeypointSidecar.render` serializes it for the host to
  * write; this declaration does not implement that external host.
  */

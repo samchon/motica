@@ -1,5 +1,3 @@
-import type { IAutoMovieMotionHumanGaze } from "@automovie/interface";
-
 import { prepareHumanGlances } from "../gaze/prepareHumanGlances";
 import type { IConversationGazeProps } from "./IConversationGazeProps";
 
@@ -9,7 +7,7 @@ import type { IConversationGazeProps } from "./IConversationGazeProps";
  * Longer face dwell while listening follows Acarturk et al. (2021),
  * Tables 3 and 5, through {@link AutoMovieMotionHumanLook.glances}.
  *
- * @throws {AutoMovieMotionHumanRefusal} `parameter` on `turns.start` below
+ * @returns Gaze layers or a `parameter` finding on `turns.start` below
  *   zero, `turns.end` outside the finite seconds after the turn's start, or
  *   `turns.anchor` for an empty or repeated anchor. Give each turn a positive
  *   span on the film clock and each anchored turn a distinct id.
@@ -17,7 +15,7 @@ import type { IConversationGazeProps } from "./IConversationGazeProps";
  */
 export function planConversationGaze(
   props: IConversationGazeProps,
-): IAutoMovieMotionHumanGaze.ILayer[] {
+): ReturnType<typeof prepareHumanGlances> {
   const { partner, ...plan } = props;
   return prepareHumanGlances({
     ...plan,

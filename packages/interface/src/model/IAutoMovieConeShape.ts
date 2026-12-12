@@ -3,9 +3,17 @@ export interface IAutoMovieConeShape {
   /** Discriminator. */
   type: "cone";
 
-  /** Finite positive base radius, metres. */
+  /**
+   * Finite positive base radius, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 
-  /** Finite positive full height along local Y, metres. */
+  /**
+   * Finite positive full height along local Y, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   height: number;
 }

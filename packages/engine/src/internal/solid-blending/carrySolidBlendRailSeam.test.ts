@@ -1,6 +1,6 @@
-
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import type { CarrySolidBlendRailV2 } from "./CarrySolidBlendRailV2";
 import { carrySolidBlendRailSeam } from "./carrySolidBlendRailSeam";
 import { prepareBlendRailChart } from "./prepareBlendRailChart";
@@ -13,8 +13,15 @@ describe("carrySolidBlendRailSeam", () => {
     turn,
   );
   const seam = carrySolidBlendRailSeam(rail, turn, 7, 8);
-  const close = (actual: readonly number[], expected: readonly number[]): void =>
-    actual.forEach((x: number, k: number): void => assert.ok(Math.abs(x - expected[k]!) < 1e-12, `${k}: ${x} vs ${expected[k]}`));
+  const close = (
+    result: ReturnType<typeof seam.band.across>,
+    expected: readonly [number, number],
+  ): void => {
+    const { u, v } = requireGeometryValue(result);
+    [u, v].forEach((x: number, k: number): void =>
+      assert.ok(Math.abs(x - expected[k]!) < 1e-12, `${k}: ${x} vs ${expected[k]}`),
+    );
+  };
 
   test("maps a band point to the rail's chart point at its clock", () => {
     assert.equal(seam.band.count, 8);

@@ -15,12 +15,11 @@ export namespace AutoMovieArchetypeFoodPortion {
    * tips take it.
    *
    * @param params The kind and the optional scene id.
-   * @returns The portion and its contacts, metres.
-   * @throws {AutoMovieArchetypeRefusal} For a kind outside the set.
+   * @returns The portion and its contacts in metres, or a finding for an unknown kind.
    */
   export function create(
     params: AutoMovieArchetypeFoodPortion.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeFoodPortion.Affordance,
     AutoMovieArchetypeFoodPortion.Dimension
   > {

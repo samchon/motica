@@ -7,7 +7,7 @@ const OAK = { id: "oak", model: "tree/oak", weight: 3 };
 const ELM = { id: "elm", model: "tree/elm", weight: 1 };
 
 describe("prepareSelectInstancePrototype", () => {
-  const select = prepareSelectInstancePrototype({ id: "grove", seed: 7, model: "tree", prototypes: [OAK, ELM] });
+  const select = prepareSelectInstancePrototype({ id: "grove", seed: 7, prototypes: [OAK, ELM] });
 
   test("returns an explicitly named prototype", () => {
     assert.equal(select(0, "elm"), ELM);
@@ -22,14 +22,8 @@ describe("prepareSelectInstancePrototype", () => {
     }
   });
 
-  test("draws the set's own model when it declares no prototypes", () => {
-    const own = prepareSelectInstancePrototype({ id: "grove", seed: 7, model: "tree" });
-    assert.deepEqual(own(3, undefined), { id: "default", model: "tree", weight: 1 });
-    assert.deepEqual(own(3, "default"), { id: "default", model: "tree", weight: 1 });
-  });
-
   test("refuses every slot of a set with an empty prototype list", () => {
-    const none = prepareSelectInstancePrototype({ id: "grove", seed: 7, model: "tree", prototypes: [] });
+    const none = prepareSelectInstancePrototype({ id: "grove", seed: 7, prototypes: [] });
     assert.throws(() => none(0, undefined), /Instance set "grove" has no prototype choices/);
   });
 });

@@ -5,9 +5,10 @@ import type {
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
 
+import { refuseHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { checkHumanObjectAdmission } from "./checkHumanObjectAdmission";
 
 const identity = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -37,6 +38,7 @@ describe("checkHumanObjectAdmission", async () => {
   const context: IAutoMovieMotionHumanActionContext = {
     ...base,
     prop: (name: string) => {
+      if (name !== cabinet.subject) throw refuseHumanMissing("prop", name, [cabinet.subject]);
       const reader = base.prop(name);
       return {
         ...reader,
@@ -49,7 +51,7 @@ describe("checkHumanObjectAdmission", async () => {
 
   test("admits matching kind, sites, joint travel within tolerance, and film-time custody while reporting structured failures", () => {
     assert.deepEqual(
-      checkHumanObjectAdmission(context, {
+      AutoMovieMotionHumanObject.check(context, {
         prop: "cabinet",
         time: 0.5,
         kind: "fixture",
@@ -57,37 +59,50 @@ describe("checkHumanObjectAdmission", async () => {
         joints: [{ articulation: "door", travel: 45.4 }],
         held: "left",
       }),
-      { success: true },
+      { success: true, value: null },
     );
 
-    const missingProp = checkHumanObjectAdmission(context, { prop: "ghost" });
+    const missingProp = AutoMovieMotionHumanObject.check(context, { prop: "ghost" });
     assert.equal(missingProp.success, false);
-    if (!missingProp.success) assert.equal(missingProp.axis, "prop");
+    if (!missingProp.success) assert.equal(missingProp.errors[0]?.path, "prop");
 
-    const wrongKind = checkHumanObjectAdmission(context, {
+    const wrongKind = AutoMovieMotionHumanObject.check(context, {
       prop: "cabinet",
       kind: "portable",
     });
     assert.equal(wrongKind.success, false);
-    if (!wrongKind.success) assert.equal(wrongKind.axis, "kind");
+    if (!wrongKind.success) assert.equal(wrongKind.errors[0]?.path, "kind");
 
-    const badTravel = checkHumanObjectAdmission(context, {
+    const badTravel = AutoMovieMotionHumanObject.check(context, {
       prop: "cabinet",
       time: 0,
       joints: [{ articulation: "door", travel: 45 }],
     });
     assert.equal(badTravel.success, false);
-    if (!badTravel.success) assert.equal(badTravel.axis, "joints[0].travel");
+    if (!badTravel.success) assert.equal(badTravel.errors[0]?.path, "joints[0].travel");
 
-    const otherHolder = checkHumanObjectAdmission(context, {
+    const otherHolder = AutoMovieMotionHumanObject.check(context, {
       prop: "cabinet",
       time: 1.2,
       held: "left",
     });
     assert.equal(otherHolder.success, false);
     if (!otherHolder.success) {
-      assert.equal(otherHolder.axis, "held");
-      assert.equal(otherHolder.value, "bob");
+      assert.equal(otherHolder.errors[0]?.path, "held");
+      assert.equal(otherHolder.errors[0]?.value, "bob");
     }
+    const several = AutoMovieMotionHumanObject.check(context, {
+      prop: "cabinet",
+      time: 1.5,
+      kind: "portable",
+      sites: ["missing"],
+      joints: [{ articulation: "phantom", travel: 12 }, { articulation: "door", travel: 12 }],
+      held: "left",
+    });
+    assert.ok(!several.success);
+    assert.deepEqual(several.errors.map(({ path }) => path), [
+      "kind", "sites[0]", "joints[0].articulation", "joints[1].travel", "held",
+    ]);
+    assert.ok(several.errors.every(({ location }) => location?.filmTime === 3.5 && location.point?.z === 0.6));
   });
 });

@@ -4,9 +4,11 @@ import type {
   IAutoMovieRecoveryCameraBudget,
   IAutoMovieRecoveryCameraPolicy,
   IAutoMovieRecoveryCameraView,
+  IAutoMovieRecoveryImageFeaturesExtraction,
 } from "@automovie/interface";
 
 import { extractRecoveryImageFeatures } from "./extractRecoveryImageFeatures";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("extractRecoveryImageFeatures", (): void => {
   const policy: IAutoMovieRecoveryCameraPolicy = {
@@ -42,13 +44,15 @@ describe("extractRecoveryImageFeatures", (): void => {
   };
 
   test("finds no corner in a uniform chart", (): void => {
-    const result = extractRecoveryImageFeatures(square(96, -1, 0), policy, budget);
+    const result: IAutoMovieRecoveryImageFeaturesExtraction.IResult =
+      requireRecoveryValue(extractRecoveryImageFeatures(square(96, -1, 0), policy, budget));
     assert.equal(result.rawCorners, 0);
     assert.deepEqual(result.points, []);
   });
 
   test("places a unit-norm feature at each corner of a bright square", (): void => {
-    const result = extractRecoveryImageFeatures(square(96, 36, 24), policy, budget);
+    const result: IAutoMovieRecoveryImageFeaturesExtraction.IResult =
+      requireRecoveryValue(extractRecoveryImageFeatures(square(96, 36, 24), policy, budget));
     // Straight edges have a rank-one structure tensor, so only corners respond.
     for (const corner of [[36, 36], [59, 36], [36, 59], [59, 59]])
       assert.ok(
@@ -63,8 +67,10 @@ describe("extractRecoveryImageFeatures", (): void => {
   });
 
   test("moves every feature with an interior translation of the chart", (): void => {
-    const base = extractRecoveryImageFeatures(square(96, 36, 24), policy, budget);
-    const moved = extractRecoveryImageFeatures(square(96, 38, 24, 1), policy, budget);
+    const base: IAutoMovieRecoveryImageFeaturesExtraction.IResult =
+      requireRecoveryValue(extractRecoveryImageFeatures(square(96, 36, 24), policy, budget));
+    const moved: IAutoMovieRecoveryImageFeaturesExtraction.IResult =
+      requireRecoveryValue(extractRecoveryImageFeatures(square(96, 38, 24, 1), policy, budget));
     assert.equal(moved.points.length, base.points.length);
     assert.ok(base.points.length > 0);
     for (const p of base.points) {
@@ -77,12 +83,17 @@ describe("extractRecoveryImageFeatures", (): void => {
   });
 
   test("bounds selected features and refuses an exhausted candidate budget", (): void => {
-    const bounded = extractRecoveryImageFeatures(square(96, 36, 24), policy, { ...budget, maxFeatures: 1 });
+    const bounded: IAutoMovieRecoveryImageFeaturesExtraction.IResult =
+      requireRecoveryValue(extractRecoveryImageFeatures(square(96, 36, 24), policy, { ...budget, maxFeatures: 1 }));
     assert.equal(bounded.selectedBeforeDescriptor, 1);
-    assert.throws(
-      () => extractRecoveryImageFeatures(square(96, 36, 24), policy, { ...budget, maxCandidates: 0 }),
-      /valid candidate budget exhausted/u,
+    const limited: ReturnType<typeof extractRecoveryImageFeatures> = extractRecoveryImageFeatures(
+      square(96, 36, 24), policy, { ...budget, maxCandidates: 0 },
     );
+    assert.ok(!limited.success);
+    assert.equal(limited.value, null);
+    assert.equal(limited.errors[0]?.path, "$input.budget.maxCandidates");
+    assert.deepEqual(limited.errors[0]?.value, { required: 1, limit: 0 });
+    assert.match(limited.errors[0]!.reason, /valid candidate budget exhausted/u);
   });
 
   /** A black `size` chart with a white `side` square whose top-left pixel is (`x`, `x + dy - 2`). */

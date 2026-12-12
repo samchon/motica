@@ -1,6 +1,11 @@
-import type { IAutoMovieSpeedProfile } from "@automovie/interface";
+import type {
+  IAutoMovieMotionTrajectory,
+  IAutoMovieResult,
+  IAutoMovieSpeedProfile,
+} from "@automovie/interface";
 
 import { AutoMovieEngineKeyframeSearch } from "../../../math/AutoMovieEngineKeyframeSearch";
+import { refuseTrajectory } from "../../motion-path/timing/refuseTrajectory";
 import type { IMotionSpeedMoving } from "./IMotionSpeedMoving";
 import type { IMotionSpeedReaching } from "./IMotionSpeedReaching";
 import { prepareMotionSpeedArrival } from "./prepareMotionSpeedArrival";
@@ -10,31 +15,31 @@ import { prepareMotionSpeedReachingPhases } from "./prepareMotionSpeedReachingPh
 /** Solve the phase layout before exposing the speed profile and its inverse. */
 export function prepareMotionSpeedProfile(
   props: IAutoMovieSpeedProfile.IProps,
-): IAutoMovieSpeedProfile.IProfile {
-  function fail(what: string): never {
-    throw new Error(`speedProfile: ${what}`);
+): IAutoMovieResult<
+  IAutoMovieSpeedProfile.IProfile,
+  IAutoMovieMotionTrajectory.IError,
+  IAutoMovieSpeedProfile.IProfile | null
+> {
+  if (props.acceleration !== undefined && props.acceleration <= 0)
+    return refuseTrajectory("acceleration", props.acceleration, `speedProfile: acceleration ${props.acceleration} is not positive`, "Use a positive acceleration.");
+  if (props.deceleration !== undefined && props.deceleration <= 0)
+    return refuseTrajectory("deceleration", props.deceleration, `speedProfile: deceleration ${props.deceleration} is not positive`, "Use a positive deceleration.");
+  if (props.speed < 0)
+    return refuseTrajectory("speed", props.speed, `speedProfile: the start speed ${props.speed} is negative`, "Use a nonnegative start speed.");
+  function fail(
+    axis: string,
+    value: unknown,
+    reason: string,
+    fix: string,
+  ): IAutoMovieResult.IFailure<IAutoMovieSpeedProfile.IProfile, IAutoMovieMotionTrajectory.IError> {
+    return {
+      ...refuseTrajectory(axis, value, `speedProfile: ${reason}`, fix),
+      value: profile(),
+    };
   }
-  const admitRate = (name: string, rate: number | undefined): void => {
-    if (rate !== undefined && rate <= 0)
-      fail(`${name} ${rate} is not positive`);
-  };
-  admitRate("acceleration", props.acceleration);
-  admitRate("deceleration", props.deceleration);
-  // A rate is read only by a stretch that changes speed; one that needs a missing rate fails there.
-  const prepareRate =
-    (name: string, rate: number | undefined): ((k: number) => number) =>
-    (k: number): number =>
-      rate ??
-      fail(`stretch ${k} changes speed, which needs the profile's ${name}`);
-  const accelerationFor: (k: number) => number = prepareRate(
-    "acceleration",
-    props.acceleration,
-  );
-  const decelerationFor: (k: number) => number = prepareRate(
-    "deceleration",
-    props.deceleration,
-  );
-  if (props.speed < 0) fail(`the start speed ${props.speed} is negative`);
+  function missingRate(name: "acceleration" | "deceleration", index: number) {
+    return fail(name, undefined, `stretch ${index} changes speed, which needs the profile's ${name}`, `Supply the profile's ${name} in metres per second squared.`);
+  }
 
   const phases: IAutoMovieSpeedProfile.IPhase[] = [];
   const stretches: IAutoMovieSpeedProfile.IStretch[] = [];
@@ -43,20 +48,28 @@ export function prepareMotionSpeedProfile(
   let v: number = props.speed;
   for (const [k, stretch] of props.stretches.entries()) {
     const end: number = stretch.speed;
-    if (end < 0) fail(`stretch ${k}'s speed ${end} is negative`);
+    const axis: string = `stretches[${k}]`;
+    if (end < 0)
+      return fail(`${axis}.speed`, end, `stretch ${k}'s speed ${end} is negative`, "Use a nonnegative speed mark.");
     if (stretch.kind === "seconds") {
       // One constant rate from the entry speed to the mark over the stated time.
       const duration: number = stretch.duration;
       if (duration <= 0)
-        fail(`stretch ${k}'s duration ${duration} is not positive`);
+        return fail(`${axis}.duration`, duration, `stretch ${k}'s duration ${duration} is not positive`, "Use a positive stretch duration.");
       const change: number = (end - v) / duration;
-      if (change > 0 && change > accelerationFor(k))
-        fail(
+      if (change > 0 && props.acceleration === undefined)
+        return missingRate("acceleration", k);
+      if (change < 0 && props.deceleration === undefined)
+        return missingRate("deceleration", k);
+      if (change > 0 && change > props.acceleration!)
+        return fail(`${axis}.speed`, end,
           `stretch ${k} speeds up at ${change} m/s squared, past the acceleration ${props.acceleration}`,
+          "Lengthen the stretch or place a reachable speed mark.",
         );
-      if (change < 0 && -change > decelerationFor(k))
-        fail(
+      if (change < 0 && -change > props.deceleration!)
+        return fail(`${axis}.speed`, end,
           `stretch ${k} slows at ${-change} m/s squared, past the deceleration ${props.deceleration}`,
+          "Lengthen the stretch or place a reachable speed mark.",
         );
       const to: number = s + ((v + end) * duration) / 2;
       phases.push({
@@ -88,24 +101,29 @@ export function prepareMotionSpeedProfile(
     // A distance stretch: accelerate toward the cap, hold, brake onto the mark.
     const length: number = stretch.length;
     const cap: number = stretch.cap;
-    if (length <= 0) fail(`stretch ${k}'s length ${length} is not positive`);
+    if (length <= 0)
+      return fail(`${axis}.length`, length, `stretch ${k}'s length ${length} is not positive`, "Use a positive stretch length.");
     if (cap <= 0 || cap < v || cap < end)
-      fail(
+      return fail(`${axis}.cap`, cap,
         `stretch ${k}'s cap ${cap} is not positive or lies below its entry ${v} or its mark ${end}`,
+        "Place the speed cap at or above the entry speed and the exit mark.",
       );
     // A stretch entered at its cap never speeds up and one that ends at it never slows; each reads only the rate it uses, and its peak is its cap.
     const rises: boolean = v < cap;
     const falls: boolean = end < cap;
     // A rate the stretch does not use still labels its empty phase when given, so a profile with both rates lays as it always has.
-    const a: number = rises ? accelerationFor(k) : (props.acceleration ?? 0);
-    const b: number = falls ? decelerationFor(k) : (props.deceleration ?? 0);
+    if (rises && props.acceleration === undefined) return missingRate("acceleration", k);
+    if (falls && props.deceleration === undefined) return missingRate("deceleration", k);
+    const a: number = props.acceleration ?? 0;
+    const b: number = props.deceleration ?? 0;
     const highest: number = rises ? Math.sqrt(v * v + 2 * a * length) : v;
     const lowest: number = falls
       ? Math.sqrt(Math.max(0, v * v - 2 * b * length))
       : v;
     if (end < lowest || end > highest)
-      fail(
+      return fail(`${axis}.speed`, end,
         `stretch ${k}'s mark ${end} lies outside the ${lowest} to ${highest} m/s its length reaches`,
+        "Use a reachable speed mark or lengthen the stretch.",
       );
     const peak: number =
       rises && falls
@@ -171,6 +189,9 @@ export function prepareMotionSpeedProfile(
     v = end;
   }
 
+  return { success: true, value: profile() };
+
+  function profile(): IAutoMovieSpeedProfile.IProfile {
   const length: number = s;
   const first: number = props.start;
   const last: number = t;
@@ -231,4 +252,5 @@ export function prepareMotionSpeedProfile(
     at,
     when,
   };
+  }
 }

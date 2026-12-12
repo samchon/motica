@@ -2,7 +2,6 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanSupportCarry,
@@ -10,7 +9,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { planWalk } from "../../gait-admission/planWalk";
+import { planWalkResult } from "../../gait-admission/planWalkResult";
 import { stance as operateLongInsertStepStance } from "./operate-long-insert-step/stance";
 import { standing as operateLongInsertStepStanding } from "./operate-long-insert-step/standing";
 
@@ -37,7 +36,7 @@ export function operateLongInsertStep(
   from: number,
   to: number,
   ended?: IAutoMovieMotionHumanPosture,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof planWalkResult> {
   const carry: IAutoMovieMotionHumanSupportCarry.ICarry =
     operateLongInsertStepStance(toward, from);
   const entry: IAutoMovieMotionHumanEntryState = context.entry;
@@ -80,5 +79,5 @@ export function operateLongInsertStep(
     facing: { type: "yaw", yaw: entry.posture.yaw },
     armSwing: 0,
   };
-  return planWalk({ ...context, params, entry: moved });
+  return planWalkResult({ ...context, params, entry: moved });
 }

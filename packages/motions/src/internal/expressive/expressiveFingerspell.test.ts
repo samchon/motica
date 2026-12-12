@@ -11,11 +11,11 @@ import { AutoMovieMotionHumanEvaluator } from "../../index";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 import type { AutoMovieMotionHumanExpressive } from "../../expressive/AutoMovieMotionHumanExpressive";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { expressiveFingerspell } from "./expressiveFingerspell";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 /**
  * A left-hand phrase of two letters after a 0.25 s approach: 0.125 s and then
@@ -43,7 +43,7 @@ const REST: IAutoMovieMotionHumanPosture = {
 describe("expressiveFingerspell", () => {
   test("keys each letter at the running sum of the authored seconds, whatever the seed", async () => {
     for (const seed of ["unit", "different"]) {
-      const plan: IAutoMovieMotionHumanPrepared = expressiveFingerspell(await context({ seed }));
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(expressiveFingerspell(await context({ seed })));
       assert.ok(nclose(plan.end, 0.25 + 0.125 + 0.25 + 0.375));
       assert.equal(plan.decisive, "letter.2");
       assert.deepEqual(plan.events.map(({ name }) => name), ["letter.1", "letter.2", "spellingEnded"]);
@@ -56,7 +56,7 @@ describe("expressiveFingerspell", () => {
 
   test("shows each authored handshape on the signing hand only, holds the last and returns to entry", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const plan: IAutoMovieMotionHumanPrepared = expressiveFingerspell(await context({}));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(expressiveFingerspell(await context({})));
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, plan);
     // Out of order and repeated: the reads replay the same keys.
@@ -90,9 +90,9 @@ async function context(
   return motionActionContext(body, PARAMS, { posture: REST, ...options });
 }
 
-function expectRefusal(kind: AutoMovieMotionHumanRefusal["kind"], axis: string, plan: () => unknown): void {
-  const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(AutoMovieMotionHumanRefusal, plan);
-  assert.deepEqual([refusal?.kind, refusal?.axis], [kind, axis]);
+function expectRefusal(kind: string, axis: string, plan: () => ReturnType<typeof expressiveFingerspell>): void {
+  const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(plan());
+  assert.deepEqual([refusal.kind, refusal.axis], [kind, axis]);
 }
 
 function time(plan: IAutoMovieMotionHumanPrepared, name: string): number {

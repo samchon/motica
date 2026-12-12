@@ -1,15 +1,58 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
+import type { IAutoMovieSolidCycle } from "./IAutoMovieSolidCycle";
+import type { IAutoMovieSolidMeshPlan } from "./IAutoMovieSolidMeshPlan";
 import type { IAutoMovieSolidSurface } from "./IAutoMovieSolidSurface";
 
 /** Data and callback contracts shared by the SolidMesh operations. */
 export namespace IAutoMovieSolidMesh {
+  /** A face address retained alongside its original mesh finding. */
+  export interface IFaceAddress {
+    /** Source surface that could not be fully drawn. */
+    readonly face: string;
+  }
+
+  /** A failing mesh operation, including its original planning witness. */
+  export type IError = IAutoMovieGeometryError | IAutoMovieSolidMeshPlan.IError;
+
+  /** A finding from one face of a body draw. */
+  export type IDrawError = IAutoMovieSolidMesh.IError & IAutoMovieSolidMesh.IFaceAddress;
+
+  /** Inclusive sampling bounds in one chart direction. */
+  export interface IChartInterval {
+    start: number;
+    end: number;
+  }
+
+  /** One loop's decision for the partition probe. */
+  export interface IMembershipLoop {
+    index: number;
+    kind: IAutoMovieSolidMesh.ILoop["kind"];
+    kept: boolean;
+    centre: IAutoMovieSolidCycle.IChartPoint;
+    foot: IAutoMovieSolidCycle.IFoot | null;
+    edge: IAutoMovieSolidCycle.IChartPoint[];
+  }
+
+  /** The unchanged face and loop membership at a refused partition probe. */
+  export interface IMembership {
+    query: IAutoMovieSolidCycle.IChartPoint;
+    source: boolean;
+    residual: boolean;
+    stationDomain: IAutoMovieSolidMesh.IChartInterval;
+    phaseDomain: IAutoMovieSolidMesh.IChartInterval;
+    period?: number;
+    loops: IAutoMovieSolidMesh.IMembershipLoop[];
+  }
+
   /** One evaluating surface, registered by its unique source name. */
   export interface IOwner {
     /** The surface's name. */
     name: string;
 
     /** Read a point in the owner's native chart, returning world millimetres. */
-    point(a: number, b: number): AutoMovieVector3Tuple;
+    point(a: number, b: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null>;
   }
 
   /** Parallel indexed geometry buffers and their evaluating owners. */
@@ -123,8 +166,6 @@ export namespace IAutoMovieSolidMesh {
      */
     inverted?: boolean;
 
-    /** Receive a named planning refusal or partial endpoint diagnostic. */
-    onFailure?: (detail: string) => void;
   }
 
   /** A drawn boundary carrying its actual face occurrences and closing turn. */
@@ -136,7 +177,11 @@ export namespace IAutoMovieSolidMesh {
       number,
       number,
     ][];
-    /** Integer closing turn relative to the first occurrence. */
+    /**
+     * Integer closing turn relative to the first occurrence.
+     *
+     * @multipleOf 1
+     */
     winding: number;
     /** Complete periodic endpoint, otherwise null for a planar domain rim. */
     end:
@@ -186,7 +231,12 @@ export namespace IAutoMovieSolidMesh {
     /** The part's rail at the same columns. */
     partLoop: IAutoMovieSolidMesh.ILoopChart;
 
-    /** Rows of the blend between its rails, at least 1. */
+    /**
+     * Rows of the blend between its rails, at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     rows: number;
   }
 }

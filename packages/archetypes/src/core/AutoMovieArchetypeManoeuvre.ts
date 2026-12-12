@@ -6,6 +6,7 @@ import { followManoeuvreArchetype } from "../internal/trajectory/followManoeuvre
 import { stationManoeuvreArchetype } from "../internal/trajectory/stationManoeuvreArchetype";
 import { wheelManoeuvreArchetype } from "../internal/trajectory/wheelManoeuvreArchetype";
 import type { AutoMovieArchetypeTrajectory } from "./AutoMovieArchetypeTrajectory";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * Timed paths for mounted manoeuvres, as samples
@@ -34,7 +35,11 @@ export namespace AutoMovieArchetypeManoeuvre {
     /** The arc's centre on the floor, world metres. */
     centre: IAutoMovieVector3;
 
-    /** Its radius, metres, positive. */
+    /**
+     * Its radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
     /** The bearing of the start from the centre, degrees about `+Y` from `+Z`. */
@@ -64,10 +69,16 @@ export namespace AutoMovieArchetypeManoeuvre {
     /**
      * The radius of the file nearest the centre, the pivot flank, metres,
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     inner: number;
 
-    /** The distance from file to file along the ray, metres, positive. */
+    /**
+     * The distance from file to file along the ray, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     spacing: number;
 
     /** The number of files, at least one. */
@@ -101,18 +112,18 @@ export namespace AutoMovieArchetypeManoeuvre {
    * @param range The gait's admitted speeds.
    * @param step Seconds between samples, positive.
    * @returns The samples in time order.
-   * @throws {AutoMovieArchetypeRefusal} On `radius` when the even speed, the
+   * The failure reports these input findings. On `radius` when the even speed, the
    *   swept length over the time, falls outside the range, with the radii that
    *   range allows over the same sweep and time; on `end` when the arc does not
    *   run forward.
-   * @throws {Error} For a `step` that is not positive.
+   * Reports a nonpositive `step` as a finding.
    */
   export function arc(
     archetype: string,
     arc: IArc,
     range: ISpeedRange,
     step: number,
-  ): AutoMovieArchetypeTrajectory.ISample[] {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
     return arcManoeuvreArchetype(archetype, arc, range, step);
   }
 
@@ -124,17 +135,17 @@ export namespace AutoMovieArchetypeManoeuvre {
    * @param range The gait's admitted speeds.
    * @param step Seconds between samples, positive.
    * @returns Each file's samples.
-   * @throws {AutoMovieArchetypeRefusal} On `inner` when a file's speed falls
+   * The failure reports these input findings. On `inner` when a file's speed falls
    *   outside the range, with the inner radii for which every file stays inside
    *   it; on `files` for a count that is not a positive whole number.
-   * @throws {Error} For a `step` that is not positive.
+   * Reports a nonpositive `step` as a finding.
    */
   export function wheel(
     archetype: string,
     wheel: IWheel,
     range: ISpeedRange,
     step: number,
-  ): AutoMovieArchetypeTrajectory.ISample[][] {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[][]> {
     return wheelManoeuvreArchetype(archetype, wheel, range, step);
   }
 
@@ -149,7 +160,7 @@ export namespace AutoMovieArchetypeManoeuvre {
    * @param to The last film second, after `from`.
    * @param step Seconds between samples, positive.
    * @returns The samples in time order.
-   * @throws {Error} For a `step` that is not positive.
+   * Reports a nonpositive `step` as a finding.
    */
   export function station(
     plan: AutoMovieArchetypeTrajectory.IPlan,
@@ -157,7 +168,7 @@ export namespace AutoMovieArchetypeManoeuvre {
     from: number,
     to: number,
     step: number,
-  ): AutoMovieArchetypeTrajectory.ISample[] {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
     return stationManoeuvreArchetype(plan, offset, from, to, step);
   }
 
@@ -173,7 +184,7 @@ export namespace AutoMovieArchetypeManoeuvre {
    * @param step Seconds between samples, positive.
    * @returns The samples in time order; before the leader has gone `gap` the
    *   follower stands at the path's start.
-   * @throws {Error} For a `step` that is not positive.
+   * Reports a nonpositive `step` as a finding.
    */
   export function follow(
     plan: AutoMovieArchetypeTrajectory.IPlan,
@@ -181,7 +192,7 @@ export namespace AutoMovieArchetypeManoeuvre {
     from: number,
     to: number,
     step: number,
-  ): AutoMovieArchetypeTrajectory.ISample[] {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[]> {
     return followManoeuvreArchetype(plan, gap, from, to, step);
   }
 

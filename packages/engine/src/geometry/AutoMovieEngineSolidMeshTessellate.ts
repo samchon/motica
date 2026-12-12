@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidMesh,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -14,7 +16,7 @@ export namespace AutoMovieEngineSolidMeshTessellate {
   export function seam(
     mesh: IAutoMovieSolidMesh.IMesh,
     seam: IAutoMovieSolidMesh.ISeam,
-  ): IAutoMovieSolidMesh.IJoined {
+  ): IAutoMovieResult<IAutoMovieSolidMesh.IJoined, IAutoMovieGeometryError, null> {
     return solidMeshTessellateSeam(mesh, seam);
   }
 

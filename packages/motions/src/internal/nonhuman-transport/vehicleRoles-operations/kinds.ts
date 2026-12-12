@@ -3,6 +3,7 @@ import type { IAutoMovieVehicle } from "@automovie/interface";
 import type { IVehicleRole } from "../vehicleAdmission";
 import { BOUNDED } from "./BOUNDED";
 import { PEDAL } from "./PEDAL";
+import { SLIDING } from "./SLIDING";
 import { TURNING } from "./TURNING";
 import { role } from "./role";
 
@@ -46,13 +47,18 @@ export function kinds<Link extends string>(
           (link: Link, i: number): IVehicleRole<Link> =>
             role(link, `vehicle.oars.sweep[${i}]`, BOUNDED),
         ),
-        ...oars.lift.map(
-          (link: Link, i: number): IVehicleRole<Link> =>
-            role(link, `vehicle.oars.lift[${i}]`, BOUNDED),
+        ...oars.lift.flatMap((lift, index): IVehicleRole<Link>[] =>
+          typeof lift === "string"
+            ? [role(lift, `vehicle.oars.lift[${index}]`, BOUNDED)]
+            : lift.links.map((link, i) => role(link, `vehicle.oars.lift[${index}].links[${i}]`, BOUNDED)),
         ),
         ...(oars.feather ?? []).map(
           (link: Link, i: number): IVehicleRole<Link> =>
             role(link, `vehicle.oars.feather[${i}]`, BOUNDED),
+        ),
+        ...(oars.slide?.links ?? []).map(
+          (link: Link, i: number): IVehicleRole<Link> =>
+            role(link, `vehicle.oars.slide.links[${i}]`, SLIDING),
         ),
       ];
     }

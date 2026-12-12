@@ -3,12 +3,13 @@ import { describe, test } from "vitest";
 
 import type { AutoMovieMotionHumanTasks } from "../../tasks/AutoMovieMotionHumanTasks";
 import { heldToolContext } from "../test/motions/heldToolContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanSewStitch } from "./prepareHumanSewStitch";
 
 describe("prepareHumanSewStitch", () => {
   test("keeps the needle in the needle hand through the stitch", async () => {
     const fixture: heldToolContext.IFixture = await heldToolContext();
-    const plan = prepareHumanSewStitch(
+    const plan: Parameters<typeof fixture.grips>[0] = requireMotionValue(prepareHumanSewStitch(
       fixture.context<AutoMovieMotionHumanTasks.ISewStitch>({
         needle: "tool",
         tip: "tip",
@@ -25,7 +26,7 @@ describe("prepareHumanSewStitch", () => {
         side: "right",
         digits: [],
       }),
-    );
+    ));
     assert.ok(fixture.grips(plan, "tool", "right"), "the right hand grips the needle over the act");
   });
 });

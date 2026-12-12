@@ -5,6 +5,8 @@ import { AutoMovieArchetypeDog, AutoMovieArchetypeHorse, AutoMovieArchetypeQuadr
 import { AutoMovieEngineEntity, AutoMovieEngineMotionTrajectoryPlanner, AutoMovieEngineQuaternion, AutoMovieEngineVector3, AutoMovieEngineKeyframeSearch, AutoMovieEngineMotionChain, AutoMovieEngineFilmTolerance, AutoMovieEnginePhysics, AutoMovieEngineWorld } from "@automovie/engine";
 import type { IAutoMovieQuaternion, IAutoMovieVector3, AutoMovieQuadrupedLink, IAutoMovieArticulatedRig, IAutoMovieEffector, IAutoMovieEntity, IAutoMovieMotionEntityPlan, IAutoMovieMotionLegged, IAutoMovieMotionLeggedMoved, IAutoMovieMotionPose, IAutoMovieMotionTrajectory, IAutoMovieModel, IAutoMovieModelPart, IAutoMoviePhysicalShape, IAutoMovieRigidTransform, IAutoMovieMotionGround, IAutoMovieWorldGroundSample, IAutoMovieWorldSurface } from "@automovie/interface";
 import { move as leggedMove } from "./move";
+import type { ILeggedMovePreparation } from "../ILeggedMovePreparation";
+import { requireArchetypeFixture } from "../../test/requireArchetypeFixture";
 
 /** Assert deep equality, naming the check. */
 function equals<T>(title: string, actual: T, expected: T): void {
@@ -31,9 +33,9 @@ function predicate(title: string, condition: boolean | (() => boolean)): void {
  */
 describe("legged mirrored pose", () => {
   test("a steady trot reflects paired joint frames half a stride apart", () => {
-    const horse = AutoMovieArchetypeHorse.create({}, 1);
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
     verify(horse, horse.dimensions.withersHeight!, 3.6);
-    const dog = AutoMovieArchetypeDog.create(
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       {
         mass: 22,
         cohort: "pet",
@@ -46,7 +48,7 @@ describe("legged mirrored pose", () => {
         },
       },
       43,
-    );
+    ));
     verify(dog, dog.dimensions.withersHeight!, 2.69);
   });
 
@@ -73,7 +75,7 @@ describe("legged mirrored pose", () => {
       startSpeed: speed,
       endSpeed: speed,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     const moved = leggedMove({
       table: AutoMovieArchetypeQuadruped.species(model).table,
       body: {
@@ -82,7 +84,7 @@ describe("legged mirrored pose", () => {
         mass: model.properties.mass,
       },
       entity,
-      trajectory: trajectory.plan,
+      trajectory: trajectory.value,
     });
     if (!moved.success) throw new Error(moved.reason);
     const { plan, footfalls } = moved;
@@ -220,13 +222,13 @@ describe("legged mirrored pose", () => {
  *    stride clock's share.
  * 3. The first pose reads the trajectory at the requested second alone. Standing at
  *    the start, the root is the trajectory's placement and the neck and the tail at
- *    rest; accelerating away, the tail swings off its carriage.
+ *    rest; accelerating away, each of the tail's three links swings off its carriage.
  * 4. A swinging hoof rises above the ground.
  * 5. Before the plan's start it holds its first pose, and after its end its last.
  * 6. The same props give the same poses twice, and reads forward, backward and
  *    shuffled agree.
  * 7. Missing or incompatible joints refuse on their input axes. The neck and tail
- *    cannot compete with planting or each other.
+ *    cannot compete with planting or each other, and a tail may not fork.
  * 8. Cantering a 10 m left-hand circle at 5 m/s with `lean`, the body rolls by
  *    `atan(v² κ / g)` about its long axis, and every planted hoof stays put.
  *
@@ -236,8 +238,8 @@ describe("legged mirrored pose", () => {
  */
 describe("legged move", () => {
   test("a steady trot reflects paired joint frames half a stride apart", () => {
-    const horse: ReturnType<typeof AutoMovieArchetypeHorse.create> =
-      AutoMovieArchetypeHorse.create({}, 1);
+    const horse: Extract<ReturnType<typeof AutoMovieArchetypeHorse.create>, { success: true }>["value"] =
+      requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
     const entity: IAutoMovieEntity<AutoMovieQuadrupedLink> =
       AutoMovieArchetypeQuadrupedEntity.of(horse);
     const prepared: IAutoMovieEntity.IPrepared<AutoMovieQuadrupedLink, string> =
@@ -260,10 +262,9 @@ describe("legged move", () => {
         acceleration: 1,
         deceleration: 1,
       });
-    if (!planned.success) throw new Error(planned.reason);
-    const trajectory: IAutoMovieMotionTrajectory.IPlan = planned.plan;
-    let firstSample: number | null = null;
-    let offSampleReads: number = 0;
+    if (!planned.success) throw new Error(planned.errors[0]!.reason);
+    const trajectory: IAutoMovieMotionTrajectory.IPlan = planned.value;
+    let sampledTimes: number[] | undefined;
     const props: IAutoMovieMotionLegged.IMove<
       AutoMovieArchetypeQuadrupedGait.Gait,
       string,
@@ -274,7 +275,7 @@ describe("legged move", () => {
       trajectory: {
         ...trajectory,
         at: (seconds: number): IAutoMovieMotionTrajectory.IState => {
-          if (firstSample !== null && seconds !== firstSample) ++offSampleReads;
+          sampledTimes?.push(seconds);
           return trajectory.at(seconds);
         },
       },
@@ -289,15 +290,15 @@ describe("legged move", () => {
     > = move(props);
     const plan: IAutoMovieMotionEntityPlan<AutoMovieQuadrupedLink> = moved.plan;
     const identity: IAutoMovieQuaternion = AutoMovieEngineQuaternion.identity();
-    firstSample = plan.start;
+    sampledTimes = [];
     const standing: IAutoMovieMotionPose<AutoMovieQuadrupedLink> =
-      plan.pose(firstSample);
-    firstSample = null;
+      plan.pose(plan.start);
     equals(
-      "the first pose reads the trajectory only at its own second",
-      offSampleReads,
-      0,
+      "the body and tail share one trajectory read at the displayed second",
+      sampledTimes,
+      [plan.start],
     );
+    sampledTimes = undefined;
     // The reach stops within its own tolerance of the target; ten of them bound
     // what the attitude kept and the plant's ground read add.
     const reach: number = 10 * AutoMovieEngineMotionChain.REACH_TOLERANCE;
@@ -377,24 +378,29 @@ describe("legged move", () => {
       "standing, the neck is at rest",
       qclose(standing.links.neck!, identity, 1e-12),
     );
-    predicate(
-      "standing, the tail hangs at rest",
-      qclose(standing.links.tail!, identity, 1e-9),
-    );
+    const caudal = ["tail", "tailMiddle", "tailTip"] as const;
+    for (const link of caudal)
+      predicate(
+        `standing, the tail hangs at rest at ${link}`,
+        qclose(standing.links[link]!, identity, 1e-9),
+      );
     // Accelerating at 1 m/s² from the stand, the tail swings off its rigid
-    // carriage: a driven damped pendulum leaves rest.
-    const swung: number = Math.max(
-      ...[0.5, 1, 1.5, 2].map((t: number): number =>
-        AutoMovieEngineQuaternion.angle(
-          plan.pose(plan.start + t).links.tail!,
-          identity,
+    // carriage: a driven damped chain leaves rest, each link turning on its
+    // own joint, so it curls rather than swinging stiff from the dock.
+    for (const link of caudal) {
+      const swung: number = Math.max(
+        ...[0.5, 1, 1.5, 2].map((t: number): number =>
+          AutoMovieEngineQuaternion.angle(
+            plan.pose(plan.start + t).links[link]!,
+            identity,
+          ),
         ),
-      ),
-    );
-    predicate(
-      `accelerating, the tail swings behind its carriage (${swung})`,
-      swung > 0,
-    );
+      );
+      predicate(
+        `accelerating, the tail's ${link} swings behind its carriage (${swung})`,
+        swung > 0,
+      );
+    }
 
     // 4. A swing rises.
     const swing: IAutoMovieMotionLegged.IStance = moved.footfalls.stances.find(
@@ -462,7 +468,7 @@ describe("legged move", () => {
     const axis: (changed: Partial<Move>) => string | null = (
       changed: Partial<Move>,
     ): string | null => {
-      const result: IAutoMovieMotionLegged.IMoveResult<
+      const result: ILeggedMovePreparation<
         AutoMovieArchetypeQuadrupedGait.Gait,
         string,
         AutoMovieQuadrupedLink
@@ -503,15 +509,33 @@ describe("legged move", () => {
       "tail",
     );
     equals(
-      "a tail without its own body centre",
+      "a tail whose last link has no body centre",
       axis({
         entity: {
           ...entity,
           bodies: entity.bodies.filter(
             (
               body: IAutoMovieEntity<AutoMovieQuadrupedLink>["bodies"][number],
-            ): boolean => body.link !== "tail",
+            ): boolean => body.link !== "tailTip",
           ),
+        },
+      }),
+      "tail",
+    );
+    equals(
+      "a tail that forks",
+      axis({
+        entity: {
+          ...entity,
+          rig: {
+            ...entity.rig,
+            bones: entity.rig.bones.map(
+              (
+                bone: IAutoMovieArticulatedRig.IBone<AutoMovieQuadrupedLink>,
+              ): IAutoMovieArticulatedRig.IBone<AutoMovieQuadrupedLink> =>
+                bone.bone === "tailTip" ? { ...bone, parent: "tail" } : bone,
+            ),
+          },
         },
       }),
       "tail",
@@ -546,12 +570,12 @@ describe("legged move", () => {
         startSpeed: 5,
         endSpeed: 5,
       });
-    if (!circled.success) throw new Error(circled.reason);
+    if (!circled.success) throw new Error(circled.errors[0]!.reason);
     const leaning: IAutoMovieMotionLeggedMoved<
       AutoMovieArchetypeQuadrupedGait.Gait,
       string,
       AutoMovieQuadrupedLink
-    > = move({ ...props, trajectory: circled.plan, lean: true });
+    > = move({ ...props, trajectory: circled.value, lean: true });
     // The steady-turn balance, degrees: atan(v² κ / g) with standard gravity
     // 9.80665 m/s² (3rd CGPM, 1901), toward the inside, about the long axis.
     const balance: number = (Math.atan((5 * 5) / 10 / 9.80665) * 180) / Math.PI;
@@ -563,7 +587,7 @@ describe("legged move", () => {
       qclose(
         leaning.plan.pose(midway).root.rotation,
         AutoMovieEngineQuaternion.multiply(
-          circled.plan.at(midway).placement.rotation,
+          circled.value.at(midway).placement.rotation,
           roll,
         ),
         1e-9,
@@ -632,7 +656,7 @@ describe("legged move", () => {
     string,
     AutoMovieQuadrupedLink
   > {
-    const result: IAutoMovieMotionLegged.IMoveResult<
+    const result: ILeggedMovePreparation<
       AutoMovieArchetypeQuadrupedGait.Gait,
       string,
       AutoMovieQuadrupedLink
@@ -659,12 +683,12 @@ describe("legged move", () => {
  */
 describe("legged moving end", () => {
   test("a legged plan whose trajectory ends moving ends with the trajectory, its feet in the", () => {
-    const dog = AutoMovieArchetypeDog.create(
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       { mass: 22, cohort: "pet", tempo: 0 },
       43,
-    );
+    ));
     verify(dog, dog.dimensions.withersHeight!, 2.69);
-    const horse = AutoMovieArchetypeHorse.create({}, 1);
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
     verify(horse, horse.dimensions.withersHeight!, 3.6);
   });
 
@@ -691,8 +715,8 @@ describe("legged moving end", () => {
       startSpeed: speed,
       endSpeed: speed,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
-    const ending: number = trajectory.plan.knots[trajectory.plan.knots.length - 1]!;
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
+    const ending: number = trajectory.value.knots[trajectory.value.knots.length - 1]!;
     const moved = leggedMove({
       table: AutoMovieArchetypeQuadruped.species(model).table,
       body: {
@@ -701,7 +725,7 @@ describe("legged moving end", () => {
         mass: model.properties.mass,
       },
       entity,
-      trajectory: trajectory.plan,
+      trajectory: trajectory.value,
     });
     if (!moved.success) throw new Error(moved.reason);
     const { plan, footfalls } = moved;
@@ -775,10 +799,10 @@ describe("legged moving end", () => {
  */
 describe("legged paw contact", () => {
   test("a legged plan whose trajectory ends moving ends with the trajectory, its feet in the air still swinging forward to the landings their gait gives them", () => {
-    const dog = AutoMovieArchetypeDog.create(
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       { mass: 22, cohort: "pet", tempo: 0 },
       43,
-    );
+    ));
     const entity = AutoMovieArchetypeQuadrupedEntity.of(dog);
     const prepared = AutoMovieEngineEntity.prepare(entity);
     const draw = AutoMovieEngineEntity.prepareDraw(dog, prepared);
@@ -854,7 +878,7 @@ describe("legged paw contact", () => {
         startSpeed: speed,
         endSpeed: speed,
       });
-      if (!trajectory.success) throw new Error(trajectory.reason);
+      if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
       const moved = leggedMove({
         table: AutoMovieArchetypeQuadruped.species(dog).table,
         body: {
@@ -863,7 +887,7 @@ describe("legged paw contact", () => {
           mass: dog.properties.mass,
         },
         entity,
-        trajectory: trajectory.plan,
+        trajectory: trajectory.value,
       });
       if (!moved.success) throw new Error(moved.reason);
       const { plan, footfalls } = moved;
@@ -925,11 +949,11 @@ describe("legged paw contact", () => {
  */
 describe("legged planted soles", () => {
   test("a stock horse and dog keep every planted sole still, on the ground and at its", () => {
-    const horse = AutoMovieArchetypeHorse.create({}, 1);
-    const dog = AutoMovieArchetypeDog.create(
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       { mass: 22, cohort: "pet", tempo: 0 },
       43,
-    );
+    ));
     for (const speed of [1.5, 3.6])
       verify(horse, horse.dimensions.withersHeight!, speed);
     for (const speed of [0.75, 2.69])
@@ -959,7 +983,7 @@ describe("legged planted soles", () => {
       startSpeed: speed,
       endSpeed: speed,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     const moved = leggedMove({
       table: AutoMovieArchetypeQuadruped.species(model).table,
       body: {
@@ -968,7 +992,7 @@ describe("legged planted soles", () => {
         mass: model.properties.mass,
       },
       entity,
-      trajectory: trajectory.plan,
+      trajectory: trajectory.value,
     });
     if (!moved.success) throw new Error(moved.reason);
     const { plan, footfalls } = moved;
@@ -1043,8 +1067,8 @@ describe("legged planted soles", () => {
  */
 describe("legged swing fold", () => {
   test("a stock horse and dog keep every planted sole still, on the ground and at its touchdown attitude through its whole stance", () => {
-    const horse = AutoMovieArchetypeHorse.create({}, 1);
-    const dog = AutoMovieArchetypeDog.create(
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
+    const dog = requireArchetypeFixture(AutoMovieArchetypeDog.create(
       {
         mass: 22,
         cohort: "pet",
@@ -1057,7 +1081,7 @@ describe("legged swing fold", () => {
         },
       },
       43,
-    );
+    ));
     verify(horse, horse.dimensions.withersHeight!, 1.5, false);
     verify(horse, horse.dimensions.withersHeight!, 3.6, true);
     verify(dog, dog.dimensions.withersHeight!, 0.75, false);
@@ -1078,7 +1102,7 @@ describe("legged swing fold", () => {
       startSpeed: 1.5,
       endSpeed: 1.5,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     for (const [label, change] of [
       [
         "a fold on the chain's first link",
@@ -1110,7 +1134,7 @@ describe("legged swing fold", () => {
               : effector,
           ),
         },
-        trajectory: trajectory.plan,
+        trajectory: trajectory.value,
       });
       predicate(
         `${label} refuses on the effector's swing fold`,
@@ -1145,12 +1169,12 @@ describe("legged swing fold", () => {
       startSpeed: speed,
       endSpeed: speed,
     });
-    if (!trajectory.success) throw new Error(trajectory.reason);
+    if (!trajectory.success) throw new Error(trajectory.errors[0]!.reason);
     const props = {
       table: AutoMovieArchetypeQuadruped.species(model).table,
       body: { withers, hip, mass: model.properties.mass },
       entity,
-      trajectory: trajectory.plan,
+      trajectory: trajectory.value,
     };
     const folded = leggedMove(props);
     if (!folded.success) throw new Error(folded.reason);
@@ -1359,7 +1383,7 @@ describe("legged swing fold", () => {
  */
 describe("legged terrain contacts", () => {
   test("a stock horse reads its support height and normal while placing its steps", () => {
-    const horse = AutoMovieArchetypeHorse.create({}, 1);
+    const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
     const entity = AutoMovieArchetypeQuadrupedEntity.of(horse);
     const reader = AutoMovieEngineEntity.prepare(entity);
     const heading: number = 20;
@@ -1371,12 +1395,12 @@ describe("legged terrain contacts", () => {
         startSpeed: 1.5,
         endSpeed: 1.5,
       });
-    if (!motion.success) throw new Error(motion.reason);
+    if (!motion.success) throw new Error(motion.errors[0]!.reason);
     const props = {
       table: AutoMovieArchetypeEquineGait.TABLE,
       body: { withers: horse.dimensions.withersHeight!, hip: 0.98, mass: 500 },
       entity,
-      trajectory: motion.plan,
+      trajectory: motion.value,
     };
     const height = (x: number, z: number): number =>
       0.06 * x + 0.08 * z + 0.005 * x * z;

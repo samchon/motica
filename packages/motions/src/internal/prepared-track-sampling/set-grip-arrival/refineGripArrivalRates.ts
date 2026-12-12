@@ -7,13 +7,13 @@ import {
 import type {
   AutoMovieHumanLimb,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedLimb,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../../reference-frames/prepareHumanBeneath";
 import { prepareClosePreparedLimb } from "../prepareClosePreparedLimb";
 import { preparePlacePreparedBone } from "../preparePlacePreparedBone";
 import { prepareReadPreparedLimb } from "../prepareReadPreparedLimb";
@@ -24,12 +24,13 @@ import type { IGripArrivalRates } from "./IGripArrivalRates";
 export function refineGripArrivalRates(
   context: IAutoMovieMotionHumanActionContext,
   track: IAutoMovieMotionHumanPreparedLimb,
-  under: ReturnType<typeof prepareHumanBeneath>,
+  posture: IAutoMovieMotionHumanPosture,
+  next: IAutoMovieMotionHumanPosture,
   point: IAutoMovieVector3,
   rotation: IAutoMovieQuaternion,
   velocity: IAutoMovieVector3,
   closed: number,
-  step: number,
+  elapsed: number,
   rates: IGripArrivalRates,
 ): IGripArrivalRates {
   const { body } = context;
@@ -42,17 +43,16 @@ export function refineGripArrivalRates(
     prepareReadPreparedLimb(body, limb);
   const swivel: number = prepareReadPreparedScalar(track.swivel)(closed);
   const twist: number = prepareReadPreparedScalar(track.twist)(closed);
-  const closureParent: IAutoMovieRigidTransform = parentAt(under(closed));
+  const closureParent: IAutoMovieRigidTransform = parentAt(posture);
   const inverse: IAutoMovieQuaternion = AutoMovieEngineQuaternion.inverse(
     read(closureParent, close(closureParent, { position: point, rotation, swivel, twist })).rotation,
   );
   // Linearize the projected pose close to the closure, as EnginePhysics
   // linearizes a projected joint. Use a smaller angular stencil to stay
   // near the active joint limits at the forward probe.
-  const elapsed: number = Math.min(step, Math.cbrt(Number.EPSILON));
   const perturb: number = Math.sqrt(Number.EPSILON);
   const nextParent: IAutoMovieRigidTransform = parentAt(
-    under(closed + elapsed),
+    next,
   );
   const position: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
     point,

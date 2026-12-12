@@ -1,4 +1,6 @@
 import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieMotionHumanAuthoringDrive } from "./IAutoMovieMotionHumanAuthoringDrive";
 import type { IAutoMovieMotionHumanAuthoringHold } from "./IAutoMovieMotionHumanAuthoringHold";
 import type { IAutoMovieMotionHumanAuthoringLaunch } from "./IAutoMovieMotionHumanAuthoringLaunch";
@@ -75,6 +77,27 @@ export namespace IAutoMovieMotionHumanAuthoring {
 
     /** Channels an overlay may take; the descriptor's when absent. */
     yields?: IAutoMovieMotionHumanPrepared["yields"];
+  }
+
+  /** The prepared part or the findings and usable part from its preparation. */
+  export type IPartOutcome =
+    | IAutoMovieMotionHumanPreparedPart
+    | IAutoMovieResult<
+        IAutoMovieMotionHumanPreparedPart,
+        IAutoMovieMotionError,
+        IAutoMovieMotionHumanPreparedPart | null
+      >;
+
+  /** Compose prepared parts and the outcomes of commands that form them. */
+  export interface IPrepareResult extends Omit<IPrepare, "base" | "parts" | "phases"> {
+    /** The realized end, authored events and variation uses of the phase clock. */
+    phases: Pick<IPrepare["phases"], "end" | "events" | "uses">;
+
+    /** The part supporting the body. A failure without support leaves no motion. */
+    base: IPartOutcome;
+
+    /** Parts in dependency order. A refused part can retain its usable prefix. */
+    parts: readonly IPartOutcome[];
   }
 
   /**

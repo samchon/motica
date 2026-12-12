@@ -52,7 +52,7 @@ export function prepareLaidHumanArmTrajectory(
   inheritedPace: IHumanArmTrajectoryModelContext["speed"] | undefined,
   earlier?: IHumanArmLaidTrajectoryRead,
 ): IAdmittedHumanArmTrajectory {
-  const { problem: read, of, context: canonical } = prepared;
+  const { problem: read, mirrored, of, context: canonical } = prepared;
   const n: number = canonical.n;
   const times: readonly number[] = canonical.times;
   const hold: number[] = [];
@@ -127,10 +127,19 @@ export function prepareLaidHumanArmTrajectory(
     };
   }
   const reach: ITransport = transport(0, first, start);
-  const reaching: number[][][] = laidInto(start, reach);
-  const back: ITransport = transport(last, n - 1, reaching);
-  const transports: ITransport[] = [reach, back];
-  let x: number[][][] = laidInto(reaching, back);
+  let x: number[][][] = laidInto(start, reach);
+  const transports: ITransport[] = [reach];
+  for (let i: number = 1; i < hold.length; ++i) {
+    const from: number = hold[i - 1]!;
+    const to: number = hold[i]!;
+    if (to - from <= 1) continue;
+    const gap: ITransport = transport(from, to, x);
+    transports.push(gap);
+    x = laidInto(x, gap);
+  }
+  const back: ITransport = transport(last, n - 1, x);
+  transports.push(back);
+  x = laidInto(x, back);
 
   // The law's own pace at every second (`HumanArmTrajectoryModel.IContext.speed`): each
   // transport's, read on its straight trajectory above, and on the hold the
@@ -203,7 +212,7 @@ export function prepareLaidHumanArmTrajectory(
     const t: ITransport = transports[i]!;
     if (
       !t.laid.effector ||
-      !reading.failing.slice(t.from + 1, t.to).some(Boolean)
+      !reading.placementFailing.slice(t.from + 1, t.to).some(Boolean)
     )
       continue;
     const again: ITransport = { ...t, laid: t.lay(x, [], t.laid.pace) };
@@ -299,6 +308,7 @@ export function prepareLaidHumanArmTrajectory(
     refused: worst.value <= HUMAN_ARM_TRAJECTORY_TOLERANCE ? "" : worst.term,
     read: {
       problem: read,
+      ...(mirrored === true ? { mirrored } : {}),
       of,
       context,
       evaluate,
@@ -314,7 +324,7 @@ export function prepareLaidHumanArmTrajectory(
 /**
  * The inputs shared by every admission of a different hold in one problem.
  */
-type IPrepared = Pick<IHumanArmLaidTrajectoryRead, "problem" | "of" | "context">;
+type IPrepared = Pick<IHumanArmLaidTrajectoryRead, "problem" | "mirrored" | "of" | "context">;
 
 /**
  * A transport of the trajectory, the reach or the return, as it is laid.

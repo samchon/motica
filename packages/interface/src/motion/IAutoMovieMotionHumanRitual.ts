@@ -1,4 +1,5 @@
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
 
 /**
  * Devotional acts composed from shipped actions: the sign of the cross, a
@@ -8,12 +9,12 @@ import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
  *
  * The sign of the cross touches the forehead, the sternum and both shoulders
  * with the fingertips, in that order; the Latin rite crosses the shoulders left
- * then right, the Byzantine rite right then left. A genuflection lowers the
- * right knee to the floor beside the left heel and rises at once (General
- * Instruction of the Roman Missal, no. 274), optionally signing the cross
- * first. A kneeling prayer kneels on both knees with the palms together before
- * the chest for the authored hold, then rises. The ritual law owns the
- * timings: the touch hold, the site and the genuflection hold (provisional).
+ * then right, the Byzantine rite right then left. A genuflection bends the
+ * right knee to the floor and rises at once (General Instruction of the Roman
+ * Missal, no. 274); a signed one plays the sign of the cross before it. A
+ * kneeling prayer kneels on both knees with the palms together before the
+ * chest for the authored hold, then rises. The ritual law owns the timings:
+ * the touch hold, the site and the genuflection hold (provisional).
  */
 
 /** The parameter types of the Ritual methods. */
@@ -40,10 +41,13 @@ export namespace IAutoMovieMotionHumanRitual {
     rite?: IRite;
   }
 
-  /** The parameters of `genuflect`. */
+  /**
+   * The parameters of `genuflect`. A genuflection signed with the cross plays
+   * `signOfCross` before it.
+   */
   export interface IGenuflect {
-    /** Whether to sign the cross before kneeling; `false` when absent. */
-    cross?: boolean;
+    /** How it is performed. */
+    manner?: IAutoMovieMotionManner;
   }
 
   /** The parameters of a kneeling prayer. */

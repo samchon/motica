@@ -8,6 +8,11 @@ import type { IAutoMovieMotionHumanPickUp } from "./IAutoMovieMotionHumanPickUp"
  */
 export interface IAutoMovieMotionHumanPickUpMoving
   extends IAutoMovieMotionHumanPickUp.IParams {
-  /** Seconds from the action's time zero to grip closure, in (0, 2]. */
+  /**
+   * Seconds from the action's time zero to grip closure, in (0, 2].
+   *
+   * @exclusiveMinimum 0
+   * @maximum 2
+   */
   closeAt: number;
 }

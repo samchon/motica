@@ -18,14 +18,12 @@ export namespace AutoMovieArchetypeKayak {
    * @param params Optional scene ID and explicit reference figures, in metres
    *   or kilograms as listed in {@link UNITS}.
    * @param seed Optional seed for the factory. The dimension bands are fixed.
-   * @returns The enclosed-deck hull, open cockpit, seat, and footbrace faces.
-   * @throws {AutoMovieArchetypeRefusal} For a value other than the fixed
-   *   figure.
+   * @returns The kayak and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeKayak.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeKayak.Affordance,
     AutoMovieArchetypeKayak.Dimension
   > {

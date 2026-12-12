@@ -6,7 +6,12 @@ export interface IAutoMovieMotionHumanTreeClimbDescend {
   /** Subject of the tree prop. */
   tree: string;
 
-  /** The branch stood on at the start, from 0. */
+  /**
+   * The branch stood on at the start, from 0.
+   *
+   * @minimum 0
+   * @multipleOf 1
+   */
   branch: number;
 
   /**

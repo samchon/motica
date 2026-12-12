@@ -1,11 +1,18 @@
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import type { IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
-/** Read an interval's midpoint; refuses one not strictly inside. */
-export function createConstructionProfileGridMiddle(a: number, b: number): number {
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+
+/** Read an interval's representable interior midpoint. */
+export function createConstructionProfileGridMiddle(
+  a: number,
+  b: number,
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   const value: number = a + (b - a) / 2;
   if (value <= a || value >= b)
-    AutoMovieEngineLoftAdmissionError.refuse(
+    return refuseGeometry(
+      "mesh",
       "Original profile grid has no representable interior subdivision.",
+      { path: "profile.grid.interval", value: { start: a, end: b } },
     );
-  return value;
+  return { success: true, value };
 }

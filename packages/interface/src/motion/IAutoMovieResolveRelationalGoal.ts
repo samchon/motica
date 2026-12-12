@@ -1,3 +1,6 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMoviePhysicalSimulationError } from "../errors/IAutoMoviePhysicalSimulationError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieFitPhysicalWholeBodyTarget } from "../physics/IAutoMovieFitPhysicalWholeBodyTarget";
@@ -61,6 +64,25 @@ export namespace IAutoMovieResolveRelationalGoal {
     active: boolean;
   }
 
+  /** The performer's actual prior pose when the active fit has no fitted pose. */
+  export interface IUnfittedPose {
+    /** World poses supplied by the performer at this instant. */
+    targets: IResult["targets"];
+
+    /** The resolved world point, or null when the target could not resolve. */
+    point: IAutoMovieVector3 | null;
+
+    /** The goal's window includes this instant. */
+    active: true;
+  }
+
+  /** A sampled fit, a partial fit, or the prior pose when its target is unavailable. */
+  export type Outcome = IAutoMovieResult<
+    IResult,
+    IAutoMoviePhysicalSimulationError | IAutoMovieConstraintError,
+    IResult | IUnfittedPose | null
+  >;
+
   /**
    * Realize a relational goal at one instant: read the target subject's region
    * from its actual pose (at the window's start for `freeze`, at the instant
@@ -82,7 +104,13 @@ export namespace IAutoMovieResolveRelationalGoal {
       Record<string, IAutoMovieResolveRelationalGoal.IBody>
     >;
     /** Film seconds. */ time: number;
-    /** Positive solver budget, at most 64; 32 by default. */ iterations?: number;
+    /**
+     * Positive solver budget, at most 64. The default is 32.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 64
+     */
+    iterations?: number;
     /** Residual early-out, metres; 1e-4 by default. */ tolerance?: number;
     /** Metres of residual per unit approach difference; 0.05 by default. */ approachWeight?: number;
   };

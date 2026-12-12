@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError } from "../errors/IAutoMovieArchetypeError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieQuaternion } from "../geometry/IAutoMovieQuaternion";
 import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
@@ -178,8 +180,7 @@ export interface IAutoMovieMotionHumanProp {
    *
    * @param state Travel by articulation id, in each articulation's own unit; an
    *   articulation left out stays at rest.
-   * @returns The posed contacts and colliders.
-   * @throws {Error} When a travel lies outside its articulation's range.
+   * @returns The posed contacts and colliders with any original model findings.
    */
   articulate?: IAutoMovieMotionHumanProp.IArticulate;
 
@@ -374,11 +375,14 @@ export namespace IAutoMovieMotionHumanProp {
   /** An articulation provider and its own narrow projection, when supplied. */
   export interface IArticulate {
     /** Pose the articulation at the travel `state` of its named joints. */
-    (state: Readonly<Record<string, number>>): IPosed;
+    (state: Readonly<Record<string, number>>): IPosed | ArticulationResult;
 
     /** A contact projection that belongs to this provider. */
     readonly site?: IAutoMovieMotionHumanProp["articulateSite"];
   }
+
+  /** A posed prop or the model's retained pose and admission findings. */
+  export type ArticulationResult = IAutoMovieResult<IPosed, IAutoMovieArchetypeError>;
 
   /** A prop posed in its own frame. */
   export interface IPosed {
@@ -397,7 +401,7 @@ export namespace IAutoMovieMotionHumanProp {
     shapes?: readonly IAutoMoviePhysicalShape[];
 
     /** The model's authored span endpoints in this posed model's local frame. */
-    span?(id: string): IAutoMovieMotionHumanObject.ISpanEnds;
+    span?: IAutoMovieMotionHumanObject.SpanReader;
   }
 
   /** An articulation's travel run by the prop itself from a start instant. */

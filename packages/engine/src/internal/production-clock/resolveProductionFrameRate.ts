@@ -3,7 +3,7 @@ import type {
   IAutoMovieResolveProductionFrameRate,
 } from "@automovie/interface";
 
-import { canonicalProductionFrameRate } from "./canonicalProductionFrameRate";
+import { prepareProductionFrameRate } from "./prepareProductionFrameRate";
 
 /**
  * Resolve the exact ratio carried by a production frame rate.
@@ -14,15 +14,7 @@ import { canonicalProductionFrameRate } from "./canonicalProductionFrameRate";
 export function resolveProductionFrameRate(
   props: IAutoMovieResolveProductionFrameRate.IProps,
 ): IAutoMovieProductionFrameRate {
-  const rate: IAutoMovieProductionFrameRate = canonicalProductionFrameRate(
-    props.frameRate ?? props.fps,
-  );
-  if (
-    props.frameRate !== undefined &&
-    props.fps !== rate.numerator / rate.denominator
-  )
-    throw new Error(
-      `Production fps ${props.fps} does not equal its exact ${rate.numerator}/${rate.denominator} frame-rate identity.`,
-    );
-  return rate;
+  const checked: ReturnType<typeof prepareProductionFrameRate> = prepareProductionFrameRate(props, "$input");
+  if (checked.success) return checked.value;
+  throw new Error(checked.errors[0]!.reason);
 }

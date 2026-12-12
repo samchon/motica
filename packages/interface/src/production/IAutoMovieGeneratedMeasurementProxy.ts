@@ -16,13 +16,25 @@ export namespace IAutoMovieGeneratedMeasurementProxy {
    * `IAutoMovieGeneratedMeasurementProxy`.
    */
   export interface IBoxV1Parameters {
-    /** Positive full local-X extent in meters. */
+    /**
+     * Positive full local-X extent in meters.
+     *
+     * @exclusiveMinimum 0
+     */
     width: number;
 
-    /** Positive full local-Y extent in meters. */
+    /**
+     * Positive full local-Y extent in meters.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** Positive full local-Z extent in meters. */
+    /**
+     * Positive full local-Z extent in meters.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
   }
 
@@ -31,15 +43,25 @@ export namespace IAutoMovieGeneratedMeasurementProxy {
    * `IAutoMovieGeneratedMeasurementProxy`.
    */
   export interface IHumanoidLandmarksV1Parameters {
-    /** Positive full stature in meters. */
+    /**
+     * Positive full stature in meters.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** Positive full shoulder width in meters. */
+    /**
+     * Positive full shoulder width in meters.
+     *
+     * @exclusiveMinimum 0
+     */
     shoulderWidth: number;
 
     /**
      * Positive full hip width in meters; the larger declared width enters the
      * radius estimate.
+     *
+     * @exclusiveMinimum 0
      */
     hipWidth: number;
   }

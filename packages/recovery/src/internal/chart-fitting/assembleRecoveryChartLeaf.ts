@@ -3,7 +3,11 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieBicubicAtlasGeometry,
   IAutoMovieRecoveryChartLeafAssembly,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Publish a fitted rectangular leaf atlas using declared canonical boundary
@@ -11,7 +15,7 @@ import type {
  */
 export function assembleRecoveryChartLeaf(
   charts: IAutoMovieRecoveryChartLeafAssembly.ICharts,
-): IAutoMovieRecoveryChartLeafAssembly.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartLeafAssembly.IResult, IAutoMovieRecoveryError.IAdmission, null> {
   const controlsMm: Readonly<AutoMovieVector3Tuple>[] = [],
     patches: IAutoMovieBicubicAtlasGeometry["patches"] = [],
     boundaryAuthorities: NonNullable<
@@ -26,16 +30,38 @@ export function assembleRecoveryChartLeaf(
     > = new Map(),
     uses: Map<string, number> = new Map();
   let maximumCanonicalRestrictionDifferenceMm: number = 0;
-  for (const chart of charts) {
+  function refuse(
+    path: string,
+    value: unknown,
+    reason: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "Fitted leaf coefficients and a positive oriented restriction inside a registered authority.",
+      reason,
+      "Use the fitted leaf and its original chart boundary registry.",
+    );
+  }
+  for (const [chartIndex, chart] of charts.entries()) {
+    const chartPath: string = `$input.charts[${chartIndex}]`;
+    if (chart.boundaries.length !== 4)
+      return refuse(`${chartPath}.boundaries`, chart.boundaries.length, "A fitted leaf chart requires four boundary authorities");
     const offset: number = controlsMm.length;
-    controlsMm.push(...chart.controlsMm);
-    for (const patch of chart.patches)
+    for (const point of chart.controlsMm) controlsMm.push(point);
+    for (const [index, patch] of chart.patches.entries()) {
+      if (patch.controlIds.some((id: number): boolean => !Number.isSafeInteger(id) || id < 0 || id >= chart.controlsMm.length))
+        return refuse(`${chartPath}.patches[${index}].controlIds`, patch.controlIds, "A leaf patch addresses an unknown fitted coefficient");
       patches.push({
         id: patch.id,
         controlIds: patch.controlIds.map((id: number): number => offset + id),
       });
+    }
     const local: Map<string, IRecoveryChartLeafAssemblyLocalEntry> = new Map();
-    for (const edge of chart.leafLayout.edges) {
+    for (const [index, edge] of chart.leafLayout.edges.entries()) {
+      const edgePath: string = `${chartPath}.leafLayout.edges[${index}]`;
+      if (edge.controlIds.some((id: number): boolean => !Number.isSafeInteger(id) || id < 0 || id >= chart.controlsMm.length))
+        return refuse(`${edgePath}.controlIds`, edge.controlIds, "A leaf edge addresses an unknown fitted coefficient");
       let authority: string = `${chart.name}.master.${edge.id}`,
         start: number = 0,
         end: number = 1,
@@ -64,7 +90,9 @@ export function assembleRecoveryChartLeaf(
               edge.start >= candidate.start && edge.end <= candidate.end,
           );
         if (whole.pieces && !piece)
-          throw new Error(
+          return refuse(
+            edgePath,
+            { edge, boundary: whole.id },
             "An outer leaf crosses a registered common boundary arc",
           );
         const boundary: (typeof chart.boundaries)[number] =
@@ -95,8 +123,10 @@ export function assembleRecoveryChartLeaf(
           boundary.canonicalKnots.findIndex(
             (x: number, i: number): boolean => i > 0 && lower < x,
           ) - 1;
-        if (span < 0 || upper > boundary.canonicalKnots[span + 1]!)
-          throw new Error(
+        if (span < 0 || !(upper > lower && upper <= boundary.canonicalKnots[span + 1]!))
+          return refuse(
+            edgePath,
+            { edge, boundary: boundary.id, start: a, end: b },
             "An outer leaf master crosses a canonical cubic knot",
           );
         const lo: number = boundary.canonicalKnots[span]!,
@@ -111,7 +141,9 @@ export function assembleRecoveryChartLeaf(
           | undefined = authorities.get(authority);
         if (existing) ids = existing.controlIds;
         else {
-          const row = boundary.canonicalCurve.spans[span]!;
+          const row: (typeof boundary.canonicalCurve.spans)[number] | undefined = boundary.canonicalCurve.spans[span];
+          if (!row)
+            return refuse(edgePath, { edge, boundary: boundary.id, span }, "An outer leaf master addresses a missing canonical cubic span");
           function append(point: Readonly<AutoMovieVector3Tuple>): number {
             const id: number = controlsMm.length;
             controlsMm.push(point);
@@ -150,8 +182,12 @@ export function assembleRecoveryChartLeaf(
       [12, 13, 14, 15],
       [0, 4, 8, 12],
     ];
-    for (const binding of chart.leafLayout.bindings) {
-      const master: IRecoveryChartLeafAssemblyMaster = local.get(binding.edge)!;
+    for (const [index, binding] of chart.leafLayout.bindings.entries()) {
+      const path: string = `${chartPath}.leafLayout.bindings[${index}]`;
+      const master: IRecoveryChartLeafAssemblyMaster | undefined = local.get(binding.edge);
+      const patch: (typeof chart.patches)[number] | undefined = byPatch.get(binding.patch);
+      if (!master || !patch)
+        return refuse(path, binding, "A leaf binding addresses a missing fitted patch or master edge");
       const start: number =
         binding.start === 0
           ? master.start
@@ -164,14 +200,14 @@ export function assembleRecoveryChartLeaf(
           : binding.end === 1
             ? master.end
             : (1 - binding.end) * master.start + binding.end * master.end;
-      // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
       if (
         start === end ||
-        [start, end].some(
-          (value: number): boolean => Math.abs(value) === Infinity,
-        )
+        !Number.isFinite(start) ||
+        !Number.isFinite(end)
       )
-        throw new Error(
+        return refuse(
+          path,
+          { binding, start, end },
           "A positive leaf binding collapses in its public canonical chart",
         );
       const record: NonNullable<
@@ -197,7 +233,6 @@ export function assembleRecoveryChartLeaf(
           Math.max(start, end),
         );
       if (start > end) net.reverse();
-      const patch: (typeof chart.patches)[number] = byPatch.get(binding.patch)!;
       for (let k: number = 0; k < 4; k++) {
         const point: Readonly<AutoMovieVector3Tuple> =
           chart.controlsMm[patch.controlIds[sideSlots[binding.side]![k]!]!]!;
@@ -212,7 +247,7 @@ export function assembleRecoveryChartLeaf(
       }
     }
   }
-  return {
+  const value: IAutoMovieRecoveryChartLeafAssembly.IResult = {
     controlsMm,
     patches,
     boundaryAuthorities,
@@ -227,6 +262,7 @@ export function assembleRecoveryChartLeaf(
       "Full-path boundary identity does not establish partial-path sharing across unrelated quarter charts; those external authorities remain unqualified.",
     ],
   };
+  return { success: true, value };
 }
 
 interface IRecoveryChartLeafAssemblyLocalEntry {

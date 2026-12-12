@@ -20,10 +20,10 @@ describe("assertSceneShadowProfile", (): void => {
     assert.throws((): void => assertSceneShadowProfile(scene(true), { enabled: true, type: "vsm" }), /Unsupported shadow profile: .*lamp/u);
   });
 
-  test("admits the same light under PCF, without a cast, or with shadows disabled", (): void => {
+  test("admits the same light under PCF, without a cast, with shadows disabled or in a pass that draws no shadow map", (): void => {
     assertSceneShadowProfile(scene(true), { enabled: true, type: "pcf" });
-    assertSceneShadowProfile(scene(true), { enabled: true, type: "pcfSoft" });
     assertSceneShadowProfile(scene(false), { enabled: true, type: "vsm" });
     assertSceneShadowProfile(scene(true), { enabled: false, type: "vsm" });
+    assertSceneShadowProfile(scene(true), null);
   });
 });

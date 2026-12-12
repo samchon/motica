@@ -321,12 +321,20 @@ export namespace IAutoMoviePhysicalRecoveryState {
      */
     start: number;
 
-    /** The bearing share in [0, 1], ramping toward whether the foot is grounded. */
+    /**
+     * The bearing share in [0, 1], ramping toward whether the foot is grounded.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     bearing?: number;
 
     /**
      * The flatness share in [0, 1], ramping toward whether the foot is grounded
      * and seated.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     flat?: number;
 
@@ -339,6 +347,9 @@ export namespace IAutoMoviePhysicalRecoveryState {
     /**
      * The entry share in [0, 1]: zero while the foot is out of contact and
      * unloaded, ramping in once it touches again.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     entry?: number;
 

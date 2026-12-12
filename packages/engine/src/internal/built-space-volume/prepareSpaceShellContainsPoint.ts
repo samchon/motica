@@ -17,38 +17,33 @@ import {
 export function prepareSpaceShellContainsPoint(
   shell: IAutoMovieSpaceShell,
 ): (point: IAutoMovieVector3) => boolean {
+  let winding: ReturnType<typeof AutoMovieEngineGeometry.createMeshWindingQuery> | null | undefined;
+  return (point) => {
+    if (winding === undefined) winding = prepareWinding(shell);
+    if (winding === null) return false;
+    const answer: IAutoMovieMeshWinding = winding([point.x, point.y, point.z]);
+    return answer.surface || answer.inside;
+  };
+}
+
+function prepareWinding(
+  shell: IAutoMovieSpaceShell,
+): ReturnType<typeof AutoMovieEngineGeometry.createMeshWindingQuery> | null {
+  const { triangles, vertices } = shell;
   const positions: number[] = [];
-  for (let face: number = 0; face + 2 < shell.triangles.length; face += 3) {
-    const corners: IAutoMovieVector3[] = [];
-    for (let corner: number = 0; corner < 3; ++corner) {
-      const vertex: IAutoMovieVector3 | undefined =
-        shell.vertices[shell.triangles[face + corner]!];
-      if (vertex === undefined) break;
-      corners.push(vertex);
-    }
-    if (corners.length < 3) continue;
-    for (const corner of corners) positions.push(corner.x, corner.y, corner.z);
+  for (let face = 0; face + 2 < triangles.length; face += 3) {
+    const a = vertices[triangles[face]!];
+    const b = vertices[triangles[face + 1]!];
+    const c = vertices[triangles[face + 2]!];
+    if (a === undefined || b === undefined || c === undefined) continue;
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
   }
-  if (positions.length === 0) return () => false;
-  try {
-    const winding = AutoMovieEngineGeometry.createMeshWindingQuery({
-      positions,
-      normals: null,
-      uvs: null,
-      indices: null,
-      skin: null,
-    });
-    return (point) => {
-      const answer: IAutoMovieMeshWinding = winding([
-        point.x,
-        point.y,
-        point.z,
-      ]);
-      return answer.surface || answer.inside;
-    };
-  } catch (error) {
-    return (): never => {
-      throw error;
-    };
-  }
+  if (positions.length === 0) return null;
+  return AutoMovieEngineGeometry.createMeshWindingQuery({
+    positions,
+    normals: null,
+    uvs: null,
+    indices: null,
+    skin: null,
+  });
 }

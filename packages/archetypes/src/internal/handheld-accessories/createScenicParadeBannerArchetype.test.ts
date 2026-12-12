@@ -3,6 +3,8 @@ import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { assertArchetypeSurface } from "../test/archetypes/assertArchetypeSurface";
 import { createScenicParadeBannerArchetype } from "./createScenicParadeBannerArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** The stage's positioned-contact tolerance, metres. */
 const MILLIMETRE: number = 0.001;
@@ -15,14 +17,14 @@ describe("createScenicParadeBannerArchetype", (): void => {
   test("lays its upright face on the banner's outer face", (): void => {
     for (const seed of [1, 2, 3])
       assertArchetypeSurface(
-        createScenicParadeBannerArchetype({}, seed),
+        requireArchetypeFixture(createScenicParadeBannerArchetype({}, seed)),
         "face",
         "upright",
       );
   });
 
   test("grips each pole on its own panel edge along the pole's bare length below the panel", (): void => {
-    const model = createScenicParadeBannerArchetype({ width: 1.8, panelHeight: 0.5, depth: 0.012, poleHeight: 1.4, poleDiameter: 0.034 });
+    const model = requireArchetypeFixture(createScenicParadeBannerArchetype({ width: 1.8, panelHeight: 0.5, depth: 0.012, poleHeight: 1.4, poleDiameter: 0.034 }));
     const shapes = model.shapes();
     const panelX = archetypeExtent(shapes, "x", ["panel"]);
     const panelY = archetypeExtent(shapes, "y", ["panel"]);
@@ -51,6 +53,6 @@ describe("createScenicParadeBannerArchetype", (): void => {
   });
 
   test("refuses a pole shorter than its panel, which would bury the grips", (): void => {
-    assert.throws((): unknown => createScenicParadeBannerArchetype({ poleHeight: 0.4, panelHeight: 0.5 }));
+    assertArchetypeRefused(createScenicParadeBannerArchetype({ poleHeight: 0.4, panelHeight: 0.5 }));
   });
 });

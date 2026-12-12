@@ -9,8 +9,9 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
  * that brings `upAxis` nearest to `worldUp`. The result is slerped from the
  * owner's composed rotation by `influence`, the owner's world position and
  * scale are kept, and its subtree recomposes. Channel limits run before this
- * pass, so they never clamp the aimed rotation. A zero axis, or an influence
- * outside `[0, 1]`, throws.
+ * pass, so they never clamp the aimed rotation. Prop admission reports a zero
+ * axis or influence outside `[0, 1]` at its source field. A direct frame
+ * resolution requires those invariants.
  *
  * When `worldUp` is parallel to the aim direction the twist is undefined and
  * skipped. A target at the owner's own position gives no direction, and the
@@ -38,6 +39,9 @@ export interface IAutoMovieAimDriver {
   /**
    * Blend factor `[0, 1]`: `0` keeps the composed rotation, `1` applies the
    * full aim.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   influence: number;
 }

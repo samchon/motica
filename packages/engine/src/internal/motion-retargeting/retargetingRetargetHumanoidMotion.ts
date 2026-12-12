@@ -1,13 +1,12 @@
 import {
   AutoMovieHumanoidBone,
-  IAutoMovieConstraintViolation,
   IAutoMovieJointAxes,
   IAutoMovieMotion,
   type IAutoMovieHumanoidRetargetProps,
   type IAutoMovieHumanoidRetargetResult,
   type IAutoMovieHumanoidRigCharacterization,
   type IAutoMovieRestFrame,
-  type IAutoMovieValidation,
+  type IAutoMovieConstraintValidation,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -17,6 +16,7 @@ import { AutoMovieEngineHumanoidRestFrame } from "../../rom/AutoMovieEngineHuman
 import { AutoMovieEngineMotionValidation } from "../../validation/AutoMovieEngineMotionValidation";
 import { skeletonJointAxes } from "../kinematics/joint-axes/skeletonJointAxes";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
+import { appendNested } from "../validation-shared/appendNested";
 import type { IRetargetHumanoidMotionSourceSpan } from "./IRetargetHumanoidMotionSourceSpan";
 import type { IRetargetHumanoidMotionTargetSpan } from "./IRetargetHumanoidMotionTargetSpan";
 import { RETARGET_EPSILON } from "./RETARGET_EPSILON";
@@ -32,8 +32,7 @@ import { validateSkeleton } from "./validateSkeleton";
  * Retarget an admitted clinical clip from one normalized rig to another,
  * scaling root translation by positive explicit scale or target/source rest
  * height and preserving root rotation. Source, rig/mapping and enabled
- * static-contact failures return null motion/characterization with located
- * validation; target-ROM failure also returns null. Dynamic ground callback
+ * static-contact or target-ROM failures return null with located findings. Dynamic ground callback
  * failures propagate, and contact residual warnings may accompany a
  * successful motion.
  */
@@ -44,24 +43,15 @@ export function retargetingRetargetHumanoidMotion(
     new AutoMovieEngineViolationCollector();
   const requiredBones: AutoMovieHumanoidBone[] = collectRequiredBones(props);
 
-  const sourceValidation: IAutoMovieValidation =
+  const sourceValidation: IAutoMovieConstraintValidation =
     AutoMovieEngineMotionValidation.validateMotion({
       motion: props.motion,
       skeleton: props.source,
     });
-  const sourceFindings: IAutoMovieConstraintViolation[] =
-    sourceValidation.success
-      ? (sourceValidation.warnings ?? [])
-      : sourceValidation.violations;
-  collector.items.push(
-    ...sourceFindings.map(
-      (
-        violation: IAutoMovieConstraintViolation,
-      ): IAutoMovieConstraintViolation => ({
-        ...violation,
-        path: violation.path.replace("$input", "$input.motion"),
-      }),
-    ),
+  appendNested(
+    collector,
+    sourceValidation,
+    (path: string): string => path.replace("$input", "$input.motion"),
   );
 
   const sourceAdmitted: boolean = validateSkeleton(
@@ -158,16 +148,10 @@ export function retargetingRetargetHumanoidMotion(
       props.rootScale ?? rootScale,
     );
 
-  if (
-    collector.items.length > 0 ||
-    sourceHeight === null ||
-    targetHeight === null
-  )
-    return {
-      validation: collector.toValidation(),
-      motion: null,
-      characterization: null,
-    };
+  const admitted: IAutoMovieConstraintValidation = collector.toValidation();
+  if (!admitted.success) return admitted;
+  if (sourceHeight === null || targetHeight === null)
+    throw new Error("An admitted retarget rig must have a prepared rest height");
 
   const sourceRestFrames: Partial<
     Record<AutoMovieHumanoidBone, IAutoMovieRestFrame>
@@ -213,33 +197,39 @@ export function retargetingRetargetHumanoidMotion(
       })({ sourceMotion: props.motion, retargeted: scaled })
     : scaled;
 
-  const targetValidation: IAutoMovieValidation =
+  const targetValidation: IAutoMovieConstraintValidation =
     AutoMovieEngineMotionValidation.validateMotion({
       motion,
       skeleton: props.target,
     });
+  appendNested(collector, targetValidation, (path: string): string => path);
+  const result: IAutoMovieConstraintValidation = collector.toValidation();
+  const useContacts: boolean = targetValidation.success && contactsEnabled;
   if (!targetValidation.success) {
-    collector.items.push(...targetValidation.violations);
-    return {
-      validation: collector.toValidation(),
-      motion: null,
-      characterization: null,
-    };
+    if (result.success)
+      throw new Error("The retargeting result lost its target-motion findings.");
+    if (motion === scaled || !AutoMovieEngineMotionValidation.validateMotion({
+      motion: scaled,
+      skeleton: props.target,
+    }).success)
+      return result;
   }
 
   return {
-    validation: collector.toValidation(),
-    motion,
-    characterization: {
-      source,
-      target,
-      rootScale,
-      facing: "preserve-authored",
-      romPolicy: "target-override-then-default-humanoid",
-      contactPolicy: contactsEnabled
-        ? "pin-source-contacts"
-        : "carry-joint-angles",
-      requiredBones,
+    ...result,
+    value: {
+      motion: useContacts ? motion : scaled,
+      characterization: {
+        source,
+        target,
+        rootScale,
+        facing: "preserve-authored",
+        romPolicy: "target-override-then-default-humanoid",
+        contactPolicy: useContacts
+          ? "pin-source-contacts"
+          : "carry-joint-angles",
+        requiredBones,
+      },
     },
   };
 }

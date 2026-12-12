@@ -1,9 +1,6 @@
 import type { IAutoMovieInspectionPickPoint } from "@automovie/interface";
 import * as THREE from "three";
 
-/*
- * Types of the pick query.
- */
 /**
  * The settled scene, the camera the frame is drawn through and the point.
  */

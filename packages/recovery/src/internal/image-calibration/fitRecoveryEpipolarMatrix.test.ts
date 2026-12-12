@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryEpipolarMatrixFitting } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { fitRecoveryEpipolarMatrix } from "./fitRecoveryEpipolarMatrix";
 
 describe("fitRecoveryEpipolarMatrix", (): void => {
@@ -22,7 +23,7 @@ describe("fitRecoveryEpipolarMatrix", (): void => {
   );
 
   test("recovers horizontal epipolar constraints from eight pairs", (): void => {
-    const fitted: IAutoMovieRecoveryEpipolarMatrixFitting.IResult = fitRecoveryEpipolarMatrix(first, second, 1e-9, 64);
+    const fitted: IAutoMovieRecoveryEpipolarMatrixFitting.IResult = requireRecoveryValue(fitRecoveryEpipolarMatrix(first, second, 1e-9, 64));
     const m: number[] = fitted.matrix;
     assert.ok(nclose(Math.hypot(...m), 1, 1e-9), "unit norm");
     assert.ok([0, 1, 2, 3, 4, 6, 8].every((at: number): boolean => nclose(m[at]!, 0, 1e-6)), "only the translation entries");
@@ -30,9 +31,19 @@ describe("fitRecoveryEpipolarMatrix", (): void => {
   });
 
   test("refuses seven pairs", (): void => {
-    assert.throws(
-      () => fitRecoveryEpipolarMatrix(first.slice(0, 7), second.slice(0, 7), 1e-9, 64),
-      /at least eight paired points required/u,
-    );
+    const result = fitRecoveryEpipolarMatrix(first.slice(0, 7), second.slice(0, 7), 1e-9, 64);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.deepEqual(result.errors[0]?.value, { first: 7, second: 7 });
+    assert.match(result.errors[0]!.reason, /at least eight paired points required/u);
+  });
+
+  test("preserves the degenerate destination population's original address", (): void => {
+    const coincident: [number, number][] = first.map(() => [8, 8]);
+    const result = fitRecoveryEpipolarMatrix(first, coincident, 1e-9, 64);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.path, "$input.second");
+    assert.match(result.errors[0]!.reason, /coincident or unrepresentable normalization/);
   });
 });

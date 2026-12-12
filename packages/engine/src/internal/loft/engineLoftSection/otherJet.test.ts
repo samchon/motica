@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionConnectSpanMixed, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
@@ -7,7 +9,7 @@ import { extend } from "../engineLoftSectionLegacy/extend";
 import { jet as legacyJet } from "../engineLoftSectionLegacy/jet";
 import { jet } from "../engineLoftSectionNative/jet";
 import { jets } from "../engineLoftViewRead/jets";
-import { admitted } from "./admitted";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { otherJet } from "./otherJet";
 
 const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
@@ -17,7 +19,7 @@ const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: b },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const view: IAutoMovieLoftViewSource.ISource = {
@@ -38,18 +40,18 @@ const span = (basis: unknown): IAutoMovieLoftSectionConnectSpanMixed => ({ basis
 
 describe("otherJet", () => {
   test("reads a view basis through its station jets", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(otherJet(span(view), 5)(phi), jet(admitted(jets(view, 5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(otherJet(span(view), 5), phi), requireLoftSample(jet(admitted(jets(view, 5))), phi));
   });
 
   test("reads a basis endpoint as its second-order extension to the station", () => {
     for (const phi of [0.3, 2.2, 4.4]) {
-      assert.deepEqual(otherJet(span(endpoint), 7)(phi), legacyJet(extend(rows, 1, 3, 2), phi));
-      assert.deepEqual(otherJet(span(endpoint), 1)(phi), legacyJet(extend(rows, 1, -3, 2), phi));
+      assert.deepEqual(requireLoftSample(otherJet(span(endpoint), 7), phi), legacyJet(extend(rows, 1, 3, 2), phi));
+      assert.deepEqual(requireLoftSample(otherJet(span(endpoint), 1), phi), legacyJet(extend(rows, 1, -3, 2), phi));
     }
   });
 
   test("throws a view basis refusal", () => {
     const broken: IAutoMovieLoftViewSource.ISource = { ...view, domain: [10, 0] };
-    assert.throws(() => otherJet(span(broken), 11), /View source at station 11 mm/);
+    assert.match(readGeometryRefusal(otherJet(span(broken), 11)), /View source at station 11 mm/);
   });
 });

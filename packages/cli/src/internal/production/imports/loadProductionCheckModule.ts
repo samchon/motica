@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { createProductionCheckInputScope } from "../check/createProductionCheckInputScope";
 import { isProductionCheckPathWithin } from "./isProductionCheckPathWithin";
+import { readProductionModuleFormat } from "./readProductionModuleFormat";
 import { resolveProductionImport } from "./resolveProductionImport";
 
 /**
@@ -102,10 +103,13 @@ export async function loadProductionCheckModule(
     const file: string | undefined =
       filename === undefined ? undefined : names.get(filename);
     if (file === undefined || !edges.has(file)) return next(url, context);
-    const format: typeof context.format = context.format;
 
     // A linked CLI can run under ttsx, which rewrites TypeScript and CommonJS.
     // Give Node the same authored bytes that identify the verification input.
+    // ttsx resolves an extensionless or directory import without naming its
+    // format, so the source's own extension and package scope name it.
+    const format: typeof context.format =
+      context.format ?? readProductionModuleFormat(file);
     const result: ReturnType<LoadHookSync> =
       (format === "module-typescript" ||
         format === "commonjs-typescript" ||

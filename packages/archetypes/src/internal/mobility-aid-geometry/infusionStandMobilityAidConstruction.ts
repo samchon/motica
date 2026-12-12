@@ -15,16 +15,17 @@ import { tipMobilityAidConstruction } from "./tipMobilityAidConstruction";
 export function infusionStandMobilityAidConstruction(
   params: Omit<AutoMovieArchetypeMobilityAid.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   MobilityAidConstructionInfusionStandContact,
   AutoMovieArchetypeMobilityAid.Dimension
 > {
-  const { builder, d }: ReturnType<typeof drawMobilityAidConstruction<MobilityAidConstructionInfusionStandContact>> =
-    drawMobilityAidConstruction<MobilityAidConstructionInfusionStandContact>(
-      "infusionStand",
-      params,
-      seed,
-    );
+  const admitted = drawMobilityAidConstruction<MobilityAidConstructionInfusionStandContact>(
+    "infusionStand",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const r: number = d.diameter! / 2;
   const reach: number = d.width! / 2 - INFUSION_STAND.castor / 2;
@@ -108,5 +109,5 @@ export function infusionStandMobilityAidConstruction(
   });
 
   tipMobilityAidConstruction(builder);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

@@ -1,6 +1,8 @@
 import type { IAutoMovieRigidTransform } from "@automovie/interface";
 import type { Object3D } from "three";
 
+import type { IAutoMovieRenderContactParts } from "./IAutoMovieRenderContactParts";
+
 /** One half-open grip window. */
 export interface IAutoMovieRenderSelectPlacedChecksGripWindow {
   /** First owned film second. */
@@ -13,6 +15,8 @@ export interface IAutoMovieRenderSelectPlacedChecksGripWindow {
   readonly prop: Object3D;
   /** Expected prop frame relative to the hand, constant or at a film second. */
   readonly expected: IAutoMovieRenderSelectPlacedChecksGripWindow.Expected;
+  /** Exact displayed grip parts when a contact is bound through anchors. */
+  readonly contactParts?: IAutoMovieRenderContactParts;
 }
 
 /** The static and sampled expectations of a grip window. */

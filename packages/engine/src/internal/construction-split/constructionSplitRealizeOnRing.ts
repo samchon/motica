@@ -14,11 +14,13 @@ export function constructionSplitRealizeOnRing(
   station: number,
   phase: number,
   rate: number,
-): IAutoMovieConstructionBandEdge.ILoopJet {
-  const j: IAutoMovieSolidSurface.IJet = host.jet(station, phase);
-  return {
-    p: [j.p[0], j.p[1], j.p[2]],
+): ReturnType<IAutoMovieConstructionBandEdge.Loop> {
+  const sampled = host.jet(station, phase);
+  if (!sampled.success) return sampled;
+  const j: IAutoMovieSolidSurface.IJet = sampled.value;
+  return { ...sampled, value: {
+    p: j.p,
     d1: AutoMovieEngineSolidVector.scale(j.v, rate),
     d2: AutoMovieEngineSolidVector.scale(j.vv, rate * rate),
-  };
+  } };
 }

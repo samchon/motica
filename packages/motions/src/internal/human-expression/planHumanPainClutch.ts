@@ -2,17 +2,16 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanPose } from "../../authoring/AutoMovieMotionHumanPose";
 import type { AutoMovieMotionHumanExpression } from "../../everyday/AutoMovieMotionHumanExpression";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { CLUTCH_REACH } from "./CLUTCH_REACH";
 import { CLUTCH_RETURN } from "./CLUTCH_RETURN";
 import { RELEASE_CUTS } from "./RELEASE_CUTS";
@@ -20,6 +19,8 @@ import type { IPain } from "./pain-clutch/IPain";
 import { LOWER_BACK_TURN } from "./pain-clutch/LOWER_BACK_TURN";
 import { PAIN } from "./pain-clutch/PAIN";
 import type { PainInstant } from "./pain-clutch/PainInstant";
+
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Guard a sore area and clutch it with one free hand.
@@ -35,34 +36,34 @@ import type { PainInstant } from "./pain-clutch/PainInstant";
  * The guards, timing and other sites are provisional staging choices.
  *
  * @param context The occurrence with its site, hand and optional dwell.
- * @returns The guard and self-grip with `grip` as its decisive event.
- * @throws {AutoMovieMotionHumanRefusal} `affordance` on `hand` when it holds
- *   an object or bears on a support. Free the hand or choose the other.
- *   `parameter` on `phases[1].length` for a negative `hold`. The grip may
- *   also refuse an unreachable site or an inadmissible approach.
+ * @returns The guard and self-grip with `grip` as its decisive event, or the
+ *   findings from admitting the hand, hold time or reachable contact.
  * @see https://pubmed.ncbi.nlm.nih.gov/6238269/
  * @see https://pubmed.ncbi.nlm.nih.gov/40359619/
  */
 export function planHumanPainClutch(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanExpression.IPainClutch>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { site, hand = "right", hold = 0.75 }: AutoMovieMotionHumanExpression.IPainClutch = context.params;
-  const side: AutoMovieHumanSide = AutoMovieMotionHumanEntry.free(context, {
-    side: hand,
-    axis: "hand",
-  });
+  const admitted: ReturnType<typeof admitHumanEntryFreeHand> =
+    admitHumanEntryFreeHand(context, { side: hand, axis: "hand" });
+  if (!admitted.success) return admitted;
+  const side: AutoMovieHumanSide = admitted.value;
   const row: IPain = PAIN[site];
-  const phases: IAutoMovieMotionHumanPhases<PainInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<
+    Exclude<PainInstant, "start" | "end">
+  >> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "prepare", length: CLUTCH_REACH, fixed: true, event: false },
         { name: "clutch", length: hold, fixed: true, event: false },
         { name: "unwind", length: CLUTCH_RETURN, fixed: true, event: false },
       ],
     });
+  if (!timed.success) return withContactWarnings(timed, admitted);
+  const phases: IAutoMovieMotionHumanPhases<PainInstant> = timed.value;
   const base: IAutoMovieMotionHumanPreparedPart =
     AutoMovieMotionHumanBase.entered(context, { phases });
-  const guard: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+  const guard: ReturnType<typeof AutoMovieMotionHumanPose.add> = AutoMovieMotionHumanPose.add(
     context,
     {
       phases,
@@ -73,9 +74,18 @@ export function planHumanPainClutch(
       angles: row.angles,
     },
   );
+  if (!guard.success)
+    return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      family: "painClutch",
+      interrupts: RELEASE_CUTS,
+      parts: [guard],
+    }), admitted, timed);
   const guarded: IAutoMovieMotionHumanActionContext =
-    AutoMovieMotionHumanAuthoring.over(context, [base, guard]);
-  const contact: IAutoMovieMotionHumanPreparedPart =
+    AutoMovieMotionHumanAuthoring.over(context, [base, guard.value]);
+  const contact: ReturnType<typeof AutoMovieMotionHumanGrip.handBack<PainInstant>>
+    | ReturnType<typeof AutoMovieMotionHumanGrip.on<PainInstant>> =
     site === "back"
       ? AutoMovieMotionHumanGrip.handBack(guarded, {
           phases,
@@ -95,12 +105,12 @@ export function planHumanPainClutch(
           release: "unwind",
           back: "end",
         });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     family: "painClutch",
     decisive: "grip",
     interrupts: RELEASE_CUTS,
     parts: [guard, contact],
-  });
+  }), admitted, timed);
 }

@@ -18,14 +18,9 @@ export function preparePhysicalContactBindingAdmission(
   const receivers: Map<string, PhysicalContactBindingAdmissionBody> = new Map();
   for (const body of bodies)
     if (!receivers.has(body.id)) receivers.set(body.id, body);
-  const profiles: PhysicalContactBindingAdmissionProfiles = Object.fromEntries(
-    bodies.map(
-      (body: PhysicalContactBindingAdmissionBody): [string, IAutoMoviePhysicalProfile] => [
-        body.id,
-        body.profile,
-      ],
-    ),
-  );
+  const profilesById: Map<string, IAutoMoviePhysicalProfile> = new Map();
+  for (const body of bodies) profilesById.set(body.id, body.profile);
+  const profiles: PhysicalContactBindingAdmissionProfiles = Object.fromEntries(profilesById);
   const prepared: Map<PhysicalContactBindingAdmissionBody, PhysicalContactBindingAdmissionAdmit> = new Map();
   return {
     profiles,

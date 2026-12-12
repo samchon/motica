@@ -1,8 +1,10 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshConstraints,
   IAutoMovieSolidMeshIncidence,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import type { ISolidMeshIncidenceHalfedge } from "./ISolidMeshIncidenceHalfedge";
@@ -12,20 +14,13 @@ export function solidMeshIncidenceWalks(
   vertices: ReadonlyMap<number, Readonly<AutoMovieVector2Tuple>>,
   segments: readonly IAutoMovieSolidMeshConstraints.ISegment[],
   period?: number,
-): IAutoMovieResult<IAutoMovieSolidMeshIncidence.IWalk[]> {
+): IAutoMovieResult<IAutoMovieSolidMeshIncidence.IWalk[], IAutoMovieGeometryError, null> {
   if (period !== undefined && period <= 0)
-    return {
-      success: false,
-      reason: "incidence period must be positive",
-    };
+    return refuseGeometry("mesh", "incidence period must be positive");
   for (const entry of vertices) {
     const [id, point]: [number, Readonly<AutoMovieVector2Tuple>] = entry;
     if (id < 0 || point.length !== 2)
-      return {
-        success: false,
-        reason:
-          "incidence needs original nonnegative IDs and chart coordinates",
-      };
+      return refuseGeometry("mesh", "incidence needs original nonnegative IDs and chart coordinates");
   }
   const halves: ISolidMeshIncidenceHalfedge[] = [];
   const around: Map<number, number[]> = new Map();
@@ -41,10 +36,7 @@ export function solidMeshIncidenceWalks(
       b === undefined ||
       (period === undefined && segment.turn !== 0)
     )
-      return {
-        success: false,
-        reason: "incidence needs original endpoints and valid turns",
-      };
+      return refuseGeometry("mesh", "incidence needs original endpoints and valid turns");
     const forward: Readonly<AutoMovieVector2Tuple> = [
       b[0],
       b[1] + segment.turn * (period ?? 0),
@@ -57,10 +49,7 @@ export function solidMeshIncidenceWalks(
       (a[0] === forward[0] && a[1] === forward[1]) ||
       (b[0] === reverse[0] && b[1] === reverse[1])
     )
-      return {
-        success: false,
-        reason: "incidence has an unrepresentable lifted direction",
-      };
+      return refuseGeometry("mesh", "incidence has an unrepresentable lifted direction");
     const index: number = halves.length;
     halves.push(
       {
@@ -102,10 +91,7 @@ export function solidMeshIncidenceWalks(
           halves[outgoing[k]!]!.end,
         ) === 0
       )
-        return {
-          success: false,
-          reason: `vertex ${vertex} has overlapping outgoing directions; constraints must be split first`,
-        };
+        return refuseGeometry("mesh", `vertex ${vertex} has overlapping outgoing directions; constraints must be split first`);
       positions.set(outgoing[k]!, k);
     }
   }
@@ -132,10 +118,7 @@ export function solidMeshIncidenceWalks(
       edge = next[edge]!;
     }
     if (edge !== first)
-      return {
-        success: false,
-        reason: "boundary incidences do not form disjoint successor cycles",
-      };
+      return refuseGeometry("mesh", "boundary incidences do not form disjoint successor cycles");
     result.push({ vertices: ids, lifts, winding });
   }
   return { success: true, value: result };

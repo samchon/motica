@@ -1,24 +1,9 @@
-import { AutoMovieEnginePhysics } from "@automovie/engine";
-import type {
-  IAutoMoviePreparePhysicalGeometry,
-  IAutoMovieSceneCollision,
-  IAutoMovieSubjectBox,
-} from "@automovie/interface";
 import * as THREE from "three";
 
-import type { IRigidGeometry } from "../displayed-geometry/IRigidGeometry";
-import { placeDisplayedBox } from "../displayed-geometry/placeDisplayedBox";
-import { readRigidDisplayedGeometry } from "../displayed-geometry/readRigidDisplayedGeometry";
-import { readSkinnedDisplayEnvelope } from "../displayed-geometry/readSkinnedDisplayEnvelope";
 import { supportsStockDisplayedMaterial } from "../displayed-geometry/supportsStockDisplayedMaterial";
-import { PosedSkinnedMesh } from "../skeletal-pose/PosedSkinnedMesh";
-import { isAutoMovieSkinnedMesh } from "../three-kinds/isAutoMovieSkinnedMesh";
 import { ASSEMBLY } from "./ASSEMBLY";
 import type { IBoundAssemblyPart } from "./IBoundAssemblyPart";
-import type { ICollectCollisionPartsBudget } from "./ICollectCollisionPartsBudget";
 import type { ICollisionGeometryReadings } from "./ICollisionGeometryReadings";
-import type { ICollisionPartSurface } from "./ICollisionPartSurface";
-import type { ICollisionTopology } from "./ICollisionTopology";
 import type { IDynamicAabbNode } from "./IDynamicAabbNode";
 import type { IPersistentAssemblyEntry } from "./IPersistentAssemblyEntry";
 import type { IPersistentBodyProxy } from "./IPersistentBodyProxy";
@@ -26,20 +11,13 @@ import type { IPersistentBroadphasePair } from "./IPersistentBroadphasePair";
 import type { IPersistentCollisionWorld } from "./IPersistentCollisionWorld";
 import type { IPersistentSceneNode } from "./IPersistentSceneNode";
 import { JOINTED } from "./JOINTED";
-import { RIGID_SURFACE_SNAPSHOTS } from "./RIGID_SURFACE_SNAPSHOTS";
 import { insertDynamicAabbLeaf } from "./insertDynamicAabbLeaf";
-import { prepareLazyCollisionSurface } from "./prepareLazyCollisionSurface";
+import { placePersistentProxyGeometry } from "./placePersistentProxyGeometry";
 import { queryDynamicAabbTree } from "./queryDynamicAabbTree";
-import { readCollisionTopology } from "./readCollisionTopology";
-import { readCollisionWorldBox } from "./readCollisionWorldBox";
-import { readSkin } from "./readSkin";
 import { removeDynamicAabbLeaf } from "./removeDynamicAabbLeaf";
 import { sameMatrix16 } from "./sameMatrix16";
 import { updateDynamicAabbLeaf } from "./updateDynamicAabbLeaf";
 
-const UNBOUNDED_SURFACE_BUDGET: ICollectCollisionPartsBudget = {
-  posedVertices: Number.MAX_SAFE_INTEGER,
-};
 const DYNAMIC_FAT_MARGIN: number = 0.02;
 const STAGE_FIXED: number = 2;
 const SCRATCH_ASM_INV: THREE.Matrix4 = new THREE.Matrix4();
@@ -108,25 +86,20 @@ export function syncPersistentCollisionWorld(
   for (let i: number = 0; i < proxies.length; ++i) {
     const p: IPersistentBodyProxy = proxies[i]!;
     const mesh: THREE.Mesh = p.mesh;
-    let changed: boolean = p.isSkinned;
-    if (!changed) {
-      const currentRigid: IRigidGeometry | undefined =
-        readings.readRigid !== undefined &&
-        mesh.geometry === p.geometry &&
-        p.rigid !== undefined
-          ? readings.readRigid(mesh.geometry)
-          : undefined;
-      if (
-        mesh.geometry !== p.geometry ||
-        mesh.material !== p.material ||
-        (p.rigid !== undefined && currentRigid !== p.rigid) ||
-        !sameMatrix16(p.worldElements, mesh.matrixWorld.elements)
-      )
-        changed = true;
-    }
+    // A material edited in place can change collision admission without a
+    // new material object. Reuse that decision when replacing the proxy.
+    const stock: boolean = supportsStockDisplayedMaterial(mesh, "collision");
+    const changed: boolean =
+      p.isSkinned ||
+      mesh.geometry !== p.geometry ||
+      mesh.material !== p.material ||
+      !sameMatrix16(p.worldElements, mesh.matrixWorld.elements) ||
+      stock !== p.stock ||
+      (p.rigid !== undefined &&
+        (readings.readRigid === undefined ||
+          readings.readRigid(mesh.geometry) !== p.rigid));
 
     if (!changed) {
-      p.movedThisFrame = false;
       if (p.bounded && p.stage < STAGE_FIXED) {
         ++p.stage;
         if (p.stage === STAGE_FIXED && p.leaf !== null) {
@@ -146,9 +119,8 @@ export function syncPersistentCollisionWorld(
       continue;
     }
 
-    p.movedThisFrame = true;
     const wasBounded: boolean = p.bounded;
-    updateProxyGeometry(p, readings);
+    placePersistentProxyGeometry(p, readings, stock);
     if (wasBounded !== p.bounded) boundedChanged = true;
 
     if (p.bounded) {
@@ -224,7 +196,7 @@ export function syncPersistentCollisionWorld(
   const pairCache: Map<string, IPersistentBroadphasePair> = world.pairCache;
   for (let d: number = 0; d < dirtyProxies.length; ++d) {
     const p: IPersistentBodyProxy = proxies[dirtyProxies[d]!]!;
-    for (const pair of p.pairs) {
+    for (const pair of p.pairs.values()) {
       const a: IPersistentBodyProxy = pair.first;
       const b: IPersistentBodyProxy = pair.second;
       if (
@@ -238,8 +210,8 @@ export function syncPersistentCollisionWorld(
         b.padMaxZ < a.padMinZ
       ) {
         pairCache.delete(pair.key);
-        a.pairs.delete(pair);
-        b.pairs.delete(pair);
+        a.pairs.delete(b.index);
+        b.pairs.delete(a.index);
         dirtyPairs.delete(pair);
       } else {
         pair.dirty = true;
@@ -251,8 +223,12 @@ export function syncPersistentCollisionWorld(
   // 5. Query `fixedTree` (DYNAMIC vs FIXED) and `dynamicTree` (DYNAMIC vs
   // DYNAMIC) for every dirty bounded proxy.
   const stack: IDynamicAabbNode[] = world.queryStack;
-  function onOverlap(p: IPersistentBodyProxy, otherIdx: number): void {
-    if (otherIdx === p.index) return;
+  // The dirty proxy being queried; one overlap visitor serves every query.
+  let queried: IPersistentBodyProxy;
+  function onOverlap(otherIdx: number): void {
+    const p: IPersistentBodyProxy = queried;
+    // A surviving pair was revalidated above; only a new overlap names its key.
+    if (otherIdx === p.index || p.pairs.has(otherIdx)) return;
     const other: IPersistentBodyProxy = proxies[otherIdx]!;
     if (!other.bounded) return;
     if (p.groupKey !== "" && p.groupKey === other.groupKey) return;
@@ -269,7 +245,6 @@ export function syncPersistentCollisionWorld(
     const [first, second]: [IPersistentBodyProxy, IPersistentBodyProxy] =
       compareCodeUnits(p.id, other.id) < 0 ? [p, other] : [other, p];
     const key: string = `${first.id}\u0000${second.id}`;
-    if (pairCache.has(key)) return;
     const entry: IPersistentBroadphasePair = {
       key,
       first,
@@ -291,16 +266,15 @@ export function syncPersistentCollisionWorld(
       certifiedGap: 0,
     };
     pairCache.set(key, entry);
-    first.pairs.add(entry);
-    second.pairs.add(entry);
+    first.pairs.set(second.index, entry);
+    second.pairs.set(first.index, entry);
     dirtyPairs.add(entry);
   }
 
   for (let d: number = 0; d < dirtyProxies.length; ++d) {
     const p: IPersistentBodyProxy = proxies[dirtyProxies[d]!]!;
     if (!p.bounded) continue;
-    const visit: (otherIdx: number) => void = (otherIdx: number): void =>
-      onOverlap(p, otherIdx);
+    queried = p;
     queryDynamicAabbTree(
       world.fixedTree,
       p.padMinX,
@@ -310,7 +284,7 @@ export function syncPersistentCollisionWorld(
       p.padMaxY,
       p.padMaxZ,
       stack,
-      visit,
+      onOverlap,
     );
     queryDynamicAabbTree(
       world.dynamicTree,
@@ -321,7 +295,7 @@ export function syncPersistentCollisionWorld(
       p.padMaxY,
       p.padMaxZ,
       stack,
-      visit,
+      onOverlap,
     );
   }
 
@@ -379,172 +353,4 @@ function sameAssemblyMatrices(entry: IPersistentAssemblyEntry): boolean {
   for (let i: number = 0; i < entry.bound.length; ++i)
     cached.set(entry.bound[i]!.part.matrixWorld.elements, i * 16);
   return true;
-}
-
-function updateProxyGeometry(
-  proxy: IPersistentBodyProxy,
-  readings: ICollisionGeometryReadings,
-): void {
-  const mesh: THREE.Mesh = proxy.mesh;
-  const identity: Omit<IAutoMovieSceneCollision.IPart, "geometry"> = {
-    id: proxy.id,
-    ...(proxy.group === undefined ? {} : { group: proxy.group }),
-  };
-  proxy.geometry = mesh.geometry;
-  proxy.material = mesh.material;
-  const elements: readonly number[] = mesh.matrixWorld.elements;
-  for (let i: number = 0; i < 16; ++i) proxy.worldElements[i] = elements[i]!;
-  proxy.motionPose = undefined;
-  proxy.shapeCollider = null;
-  proxy.surface = undefined;
-  proxy.reason = undefined;
-  proxy.bounded = false;
-
-  function setUnbounded(reason: string): void {
-    proxy.part = { ...identity, geometry: null };
-    proxy.reason = reason;
-    proxy.rigid = undefined;
-  }
-
-  function applyBounds(bounds: IAutoMovieSubjectBox): void {
-    if (
-      bounds.min.x > bounds.max.x ||
-      bounds.min.y > bounds.max.y ||
-      bounds.min.z > bounds.max.z
-    ) {
-      proxy.bounded = false;
-      return;
-    }
-    const margin: number =
-      32 *
-      2 ** -23 *
-      Math.max(
-        1,
-        Math.abs(bounds.min.x),
-        Math.abs(bounds.min.y),
-        Math.abs(bounds.min.z),
-        Math.abs(bounds.max.x),
-        Math.abs(bounds.max.y),
-        Math.abs(bounds.max.z),
-      );
-    proxy.rawMinX = bounds.min.x;
-    proxy.rawMinY = bounds.min.y;
-    proxy.rawMinZ = bounds.min.z;
-    proxy.rawMaxX = bounds.max.x;
-    proxy.rawMaxY = bounds.max.y;
-    proxy.rawMaxZ = bounds.max.z;
-    proxy.margin = margin;
-    proxy.padMinX = bounds.min.x - margin;
-    proxy.padMinY = bounds.min.y - margin;
-    proxy.padMinZ = bounds.min.z - margin;
-    proxy.padMaxX = bounds.max.x + margin;
-    proxy.padMaxY = bounds.max.y + margin;
-    proxy.padMaxZ = bounds.max.z + margin;
-    proxy.bounded = true;
-  }
-
-  if (!supportsStockDisplayedMaterial(mesh))
-    return setUnbounded("custom-appearance");
-  if (mesh.geometry.morphAttributes.position?.length)
-    return setUnbounded("morph-targets");
-  const skin: PosedSkinnedMesh | undefined = isAutoMovieSkinnedMesh(mesh)
-    ? mesh
-    : undefined;
-  if (skin === undefined && mesh.constructor !== THREE.Mesh)
-    return setUnbounded("custom-mesh");
-  if (skin !== undefined) {
-    proxy.rigid = undefined;
-    const topology: ICollisionTopology | null = readCollisionTopology(
-      mesh.geometry,
-    );
-    if (topology === null) return setUnbounded("no-displayed-geometry");
-    let admitted: boolean = false;
-    const bounds: IAutoMovieSubjectBox | "budget" | null =
-      readSkinnedDisplayEnvelope(skin, (): boolean => {
-        admitted = true;
-        return true;
-      });
-    if (bounds === null || bounds === "budget")
-      return setUnbounded("no-displayed-geometry");
-    proxy.part = { ...identity, geometry: { kind: "envelope", bounds } };
-    proxy.surface = {
-      read: readSkin(skin, topology, UNBOUNDED_SURFACE_BUDGET, admitted),
-    };
-    applyBounds(bounds);
-    return;
-  }
-
-  let rigid: IRigidGeometry | undefined =
-    readings.readRigid !== undefined
-      ? readings.readRigid(mesh.geometry)
-      : readings.rigid.get(mesh.geometry);
-  if (rigid === undefined) {
-    rigid = readRigidDisplayedGeometry(mesh.geometry);
-    readings.rigid.set(mesh.geometry, rigid);
-  }
-  proxy.rigid = rigid;
-  const world: THREE.Matrix4 = mesh.matrixWorld.clone();
-  const { topology, localBox }: IRigidGeometry = rigid;
-  function placed(vertex: number, target: THREE.Vector3): THREE.Vector3 {
-    return target
-      .fromBufferAttribute(topology!.positions, vertex)
-      .applyMatrix4(world);
-  }
-  const box: IAutoMoviePreparePhysicalGeometry.ICollider | null =
-    localBox === null ? null : placeDisplayedBox(proxy.id, localBox, world);
-  if (box !== null) {
-    let surface: ICollisionPartSurface | undefined;
-    if (topology !== null) {
-      surface = {
-        read: prepareLazyCollisionSurface(
-          UNBOUNDED_SURFACE_BUDGET,
-          topology,
-          placed,
-          0,
-          undefined,
-          false,
-          true,
-        ),
-        snapshot: true,
-      };
-      RIGID_SURFACE_SNAPSHOTS.set(surface, { topology, world });
-    }
-    proxy.part = {
-      ...identity,
-      geometry: { kind: "shape", basis: "displayed", collider: box },
-    };
-    proxy.surface = surface;
-    try {
-      const shapeBounds: IAutoMovieSubjectBox =
-        AutoMovieEnginePhysics.preparePhysicalShapeBounds(box.shape)(box.pose);
-      proxy.shapeCollider = box;
-      applyBounds(shapeBounds);
-    } catch (_error) {
-      proxy.bounded = false;
-    }
-    return;
-  }
-  if (topology === null) return setUnbounded("no-displayed-geometry");
-  if (!topology.closed) return setUnbounded("open-surface");
-  const bounds: IAutoMovieSubjectBox | null = readCollisionWorldBox(
-    topology.bounds,
-    world,
-  );
-  if (bounds === null) return setUnbounded("no-displayed-geometry");
-  const surface: ICollisionPartSurface = {
-    read: prepareLazyCollisionSurface(
-      UNBOUNDED_SURFACE_BUDGET,
-      topology,
-      placed,
-      0,
-      undefined,
-      false,
-      true,
-    ),
-    snapshot: true,
-  };
-  RIGID_SURFACE_SNAPSHOTS.set(surface, { topology, world });
-  proxy.part = { ...identity, geometry: { kind: "envelope", bounds } };
-  proxy.surface = surface;
-  applyBounds(bounds);
 }

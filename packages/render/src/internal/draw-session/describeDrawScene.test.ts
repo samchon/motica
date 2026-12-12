@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { throwsError } from "@automovie/config";
 import type {
   IAutoMovieCaptureCell,
-  IAutoMovieCapturePlan,
   IAutoMovieCaptureSubject,
   IAutoMovieInspectionDrawable,
+  IAutoMovieMixFilmSound,
   IAutoMovieModel,
   IAutoMovieTransform,
 } from "@automovie/interface";
@@ -26,6 +25,8 @@ import { createModel } from "../test/engine/createModel";
 import { primitivePart } from "../test/engine/primitivePart";
 import { singleMaterial } from "../test/render/singleMaterial";
 import { describeDrawScene } from "./describeDrawScene";
+import { requireVideoValue } from "../test/requireVideoValue";
+import { captureRefusalReason } from "../test/captureRefusalReason";
 
 /**
  * Capture can request declared kinds that appear after an empty opening,
@@ -102,8 +103,8 @@ test("admits kinds declared before they appear without seeking or inventing mark
     ],
   };
   delete initial.markKinds;
-  const legacy = describeDrawScene("legacy", initial);
-  assert.ok(legacy.marks.includes("curve"));
+  const undeclared = describeDrawScene("undeclared", initial);
+  assert.ok(undeclared.marks.includes("curve"));
   const mixed: ReturnType<typeof describeDrawScene> = describeDrawScene(
     "mixed",
     {
@@ -126,7 +127,7 @@ test("admits kinds declared before they appear without seeking or inventing mark
   });
   assert.deepEqual(
     authored.marks.filter((kind) => kind !== "trail/route"),
-    legacy.marks,
+    undeclared.marks,
   );
   assert.equal(
     authored.marks.filter((kind) => kind === "trail/route").length,
@@ -136,25 +137,25 @@ test("admits kinds declared before they appear without seeking or inventing mark
     new URLSearchParams("at=1&trail=actor&marks=trail/route"),
   );
   assert.equal(
-    AutoMovieRenderCapture.plan({ request, subject: authored, cuts: [] }).cells
+    requireVideoValue(AutoMovieRenderCapture.plan({ request, subject: authored, cuts: [] })).cells
       .length,
     1,
   );
-  assert.throws(
-    () => AutoMovieRenderCapture.plan({ request, subject: legacy, cuts: [] }),
+  assert.match(
+    captureRefusalReason(AutoMovieRenderCapture.plan({ request, subject: undeclared, cuts: [] })),
     /Mark pattern "trail\/route"/u,
   );
   assert.deepEqual([seeks, sourceReads], [0, 0]);
 
   // A grid capture is planned on any subject: the instrument measures its kinds.
   assert.equal(
-    AutoMovieRenderCapture.plan({
+    requireVideoValue(AutoMovieRenderCapture.plan({
       request: AutoMovieRenderCapture.parsePlanRequest(
         new URLSearchParams("at=1&grid=-1,-1,1,1&marks=grid"),
       ),
-      subject: legacy,
+      subject: undeclared,
       cuts: [],
-    }).cells.length,
+    })).cells.length,
     1,
   );
 });
@@ -251,7 +252,7 @@ describe("stable identities", (): void => {
     );
 
     // 2. The build-up is admitted by identity and staged.
-    function plan(of: IAutoMovieCaptureSubject): IAutoMovieCapturePlan {
+    function plan(of: IAutoMovieCaptureSubject): ReturnType<typeof AutoMovieRenderCapture.plan> {
       return AutoMovieRenderCapture.plan({
         request: AutoMovieRenderCapture.parsePlanRequest(
           new URLSearchParams("at=1&shade=clay&stages=color"),
@@ -261,13 +262,13 @@ describe("stable identities", (): void => {
       });
     }
     const blue: number = AutoMovieRenderInspectionPalette.stage[0]!.color;
-    const foundation: IAutoMovieCaptureCell = plan(subject).cells[0]!;
+    const foundation: IAutoMovieCaptureCell = requireVideoValue(plan(subject)).cells[0]!;
     assert.deepEqual([foundation.stage?.id, foundation.request.hide, foundation.request.color],
       ["foundation", ["shed/roof"], [{ pattern: "shed/slab", color: blue }]],
     );
-    assert.ok(throwsError(
-        () =>
-          plan({
+    assert.match(
+      captureRefusalReason(
+        plan({
             ...subject,
             drawables: subject.drawables.map(
               ({
@@ -276,9 +277,9 @@ describe("stable identities", (): void => {
               }: IAutoMovieInspectionDrawable): IAutoMovieInspectionDrawable =>
                 drawable,
             ),
-          }),
-        "match no drawn object: shed/slab, shed/roof",
+        }),
       ),
+      /match no drawn object: shed\/slab, shed\/roof/u,
     );
 
     // 3. The cell's request reaches the drawn meshes.
@@ -316,5 +317,48 @@ describe("stable identities", (): void => {
         request: InspectionScene.ask({ hide: ["shed/door"] }),
       });
     });
+  });
+
+  test("describes the sound events its subject lowers, lowering them once", (): void => {
+    let lowered: number = 0;
+    const events: IAutoMovieMixFilmSound.IEvents = { events: [] };
+    const silent: IAutoMovieRenderDrawScene = {
+      scene: new THREE.Scene(),
+      camera: new THREE.PerspectiveCamera(),
+      durationSeconds: 1,
+      fps: 24,
+      width: 4,
+      height: 4,
+      sound: { lines: [], cues: [], speakers: [] },
+      seek: async (): Promise<void> => {},
+      dispose: (): void => {},
+    };
+    const subject: IAutoMovieRenderDrawScene = {
+      ...silent,
+      soundEvents: (): IAutoMovieMixFilmSound.IEvents => {
+        ++lowered;
+        return events;
+      },
+    };
+    assert.equal(describeDrawScene("film", subject).soundEvents, events);
+    assert.equal(lowered, 1);
+    assert.equal("soundEvents" in describeDrawScene("film", silent), false);
+    const prepared: IAutoMovieMixFilmSound.IEventPreparation = {
+      success: false, value: events, errors: [{
+        domain: "constraint", kind: "coverage", severity: "error",
+        path: '$input.shots["missing"]', value: "missing",
+        expected: "A source for the played shot", reason: "The shot has no sound source",
+        fix: "Supply the sound source.",
+      }],
+    };
+    const described: ReturnType<typeof describeDrawScene> = describeDrawScene("film", {
+      ...silent,
+      prepareSoundEvents: (): IAutoMovieMixFilmSound.IEventPreparation => {
+        ++lowered;
+        return prepared;
+      },
+    });
+    assert.equal(described.soundEventPreparation, prepared);
+    assert.equal(lowered, 2);
   });
 });

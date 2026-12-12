@@ -3,7 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetypeSandbag } from "../../architecture/AutoMovieArchetypeSandbag";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import type { IObstacleDrawObstacle } from "./IObstacleDrawObstacle";
+
 import { beginObstacleDraw } from "./beginObstacleDraw";
 import { ledgeObstacleDraw } from "./ledgeObstacleDraw";
 
@@ -11,15 +11,13 @@ import { ledgeObstacleDraw } from "./ledgeObstacleDraw";
 export function createSandbagArchetype(
   params: AutoMovieArchetypeSandbag.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSandbag.Affordance,
   AutoMovieArchetypeSandbag.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IObstacleDrawObstacle<AutoMovieArchetypeSandbag.Affordance> =
-    beginObstacleDraw("sandbag", "sandbag", "composite", params, seed, "soft");
+  const admitted = beginObstacleDraw<AutoMovieArchetypeSandbag.Affordance>("sandbag", "sandbag", "composite", params, seed, "soft");
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const height: number = d.height!;
   const width: number = d.width!;
@@ -51,5 +49,5 @@ export function createSandbagArchetype(
       grip: "power",
       length: width,
     });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

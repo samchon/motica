@@ -6,7 +6,7 @@ import type {
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionKinematics } from "../../motion/AutoMovieEngineMotionKinematics";
-import type { IAutoMovieEngineChainContinuationObserver } from "../../motion/IAutoMovieEngineChainContinuationObserver";
+import type { AutoMovieEngineChainContinuationObserver } from "../../motion/AutoMovieEngineChainContinuationObserver";
 import { prepareContinueHingedOrientation } from "../hinged-arm-fit/continue-hinged-orientation/prepareContinueHingedOrientation";
 import type { IFitHingedChainBendResult as IPrepareFitHingedChainBendFitHingedChainBendResult } from "../hinged-arm-fit/prepare-fit-hinged-chain-bend/IFitHingedChainBendResult";
 import { prepareFitHingedChainBend } from "../hinged-arm-fit/prepareFitHingedChainBend";
@@ -28,13 +28,13 @@ export function prepareSolveChainContinuation({
 }: AutoMovieEngineMotionKinematics.ISeededChainFitWorkspace): (
   target: IAutoMovieVector3,
   near: IAutoMovieSwivelNear,
-  observe?: IAutoMovieEngineChainContinuationObserver,
+  observe?: AutoMovieEngineChainContinuationObserver,
 ) => IAutoMovieSeededChainFit {
   const source: IPrepareChainFitWorkspace["props"] = chain.props;
   const continued: (
     target: IAutoMovieVector3,
     near: IAutoMovieSwivelNear,
-    observe?: IAutoMovieEngineChainContinuationObserver,
+    observe?: AutoMovieEngineChainContinuationObserver,
   ) => IAutoMovieSeededChainFit | null =
     prepareContinueHingedOrientation(chain);
   const hingedBend: (
@@ -52,7 +52,7 @@ export function prepareSolveChainContinuation({
   return (
     target: IAutoMovieVector3,
     near: IAutoMovieSwivelNear,
-    observe?: IAutoMovieEngineChainContinuationObserver,
+    observe?: AutoMovieEngineChainContinuationObserver,
   ): IAutoMovieSeededChainFit => {
     if (near.branch >= 0 && near.branch <= 1 && near.tolerance > 0) {
       // A new curve policy may omit an unused pole candidate, but it cannot

@@ -1,43 +1,54 @@
-import type { IAutoMovieRecoveryChartBoxSolve } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartBoxSolve,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Minimizes a sparse Gram quadratic within original-coordinate bounds.
  *
- * Supply exact symmetry and nonnegative diagonal. Initial values must be
- * feasible and default to projected zero. Exhaustion returns the best feasible
- * iterate. Invalid data, budget or row norm throws.
+ * The objective is `sum_axis(0.5 * x' H x - rhs' x)` on the control box. The
+ * caller supplies H as an exactly symmetric sparse positive-semidefinite Gram
+ * matrix; the solver checks distinct sparse addresses, reciprocal symmetry and
+ * nonnegative diagonals, and certifies neither semidefiniteness nor rank. An
+ * exactly zero diagonal requires an exactly zero row and three zero `rhs`
+ * entries; that unseen coordinate takes scale one and keeps its initial value.
+ *
+ * With `D_ii = 1 / sqrt(H_ii)`, `x = D y`, `H_s = D H D` and `b_s = D b`, the
+ * scaled problem has the same objective and box in real arithmetic. FISTA
+ * projects in y and restarts its momentum on an objective increase. A scaling
+ * that fails in binary64 reports the unrepresentable input. Active bounds keep
+ * their original endpoints. Termination reads the
+ * original infinity norm of `G_L(x) = L * (x - proj(x - gradient / L))`,
+ * through an equivalent component formula that avoids cancelling two nearly
+ * equal x values. Reported gradients and objectives are binary64 evaluations,
+ * not exact KKT, uniqueness, eigenvalue or geometric accuracy certificates.
+ *
+ * @param input The sparse Hessian rows, `rhs`, the box, the positive safe
+ *   integer attempt budget, the finite nonnegative gradient tolerance and the
+ *   optional initial values: finite, feasible original normalized coordinates,
+ *   three axes per control, copied and never clipped. Without them the solve
+ *   starts at projected zero.
+ * @returns The best finite feasible iterate with its own gradient metric and
+ *   objective, the objective of the initial values, and the projected
+ *   proposals counted, rejected momentum attempts included. Each call starts
+ *   with fresh momentum, and an exhausted budget is not convergence. An empty
+ *   system returns empty. A failed proposal retains the previous best iterate.
  */
 export function solveRecoveryChartBox(
   input: IAutoMovieRecoveryChartBoxSolve.IInput,
-): IAutoMovieRecoveryChartBoxSolve.IResult {
-  /**
-   * Minimize sum_axis(0.5*x' H x - rhs' x) on the supplied original control box.
-   * H is an exactly symmetric sparse positive-semidefinite Gram matrix supplied
-   * by the caller. This helper validates distinct sparse
-   * addresses, reciprocal symmetry and nonnegative diagonals; it does not certify
-   * PSD or rank. An exactly zero diagonal requires an exactly zero row and three
-   * zero RHS entries. Such an unseen coordinate uses scale one and retains its
-   * feasible initial value.
-   *
-   * Dii=1/sqrt(Hii), x=Dy, Hs=DHD and bs=Db give the same real-arithmetic
-   * objective and box after scaling. FISTA projects in y, with objective-based
-   * momentum restarts. Numeric scaling is binary64; failed feasible
-   * transformations throw rather than adding a regularizer or perturbing H.
-   * Active bounds retain original endpoints. Termination uses the original
-   * infinity norm of G_L(x)=L*(x-proj(x-gradient/L)). An equivalent component
-   * formula avoids cancellation of two nearly equal x values. The best finite
-   * feasible original objective is returned, with its own gradient metric;
-   * exhausting the attempt budget is not convergence. Iterations counts all
-   * projected proposals, including rejected momentum attempts. Empty systems
-   * return empty. The attempt budget is a positive safe integer and gradient
-   * tolerance is finite and nonnegative. Reported gradients/objectives are
-   * binary64 evaluations, not exact KKT, uniqueness, eigenvalue or geometric
-   * accuracy certificates. Optional initialValues are copied original normalized
-   * coordinates, interleaved by three axes per control. They must be finite and
-   * feasible without clipping; omission starts at projected zero.
-   * initialObjective records their original Q, and every invocation starts with
-   * fresh momentum and retains that feasible best.
-   */
+): IAutoMovieResult<IAutoMovieRecoveryChartBoxSolve.IResult, IAutoMovieRecoveryError.IAdmission, IAutoMovieRecoveryChartBoxSolve.IResult | null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "A representable and feasible original-coordinate Gram system.",
+      reason,
+      "Correct the named Gram entry or budget, or place the original problem on a representable scale.",
+    );
+  }
   const count: number = input.hessian.length,
     width: number = 3 * count;
   if (
@@ -45,12 +56,14 @@ export function solveRecoveryChartBox(
     input.maxIterations < 1 ||
     input.gradientTolerance < 0
   )
-    throw new Error(
+    return refuse(
+      "$input",
+      { rhs: input.rhs.length, expectedRhs: width, maxIterations: input.maxIterations, gradientTolerance: input.gradientTolerance },
       "Box solve requires matching dimensions, bounds, RHS and explicit iteration/gradient budgets",
     );
   for (let axis: number = 0; axis < 3; axis++)
     if (input.lower[axis]! > input.upper[axis]!)
-      throw new Error("Box endpoints must be ordered on each axis");
+      return refuse(`$input.lower[${axis}]`, { lower: input.lower[axis], upper: input.upper[axis] }, "Box endpoints must be ordered on each axis");
   if (
     input.initialValues !== undefined &&
     (input.initialValues.length !== width ||
@@ -59,21 +72,21 @@ export function solveRecoveryChartBox(
           value < input.lower[i % 3]! || value > input.upper[i % 3]!,
       ))
   )
-    throw new Error(
+    return refuse(
+      "$input.initialValues",
+      input.initialValues,
       "Initial values require exactly three feasible original coordinates per control",
     );
-  const rows: Map<number, number>[] = Array.from(
-    input.hessian,
-    (entries: readonly (readonly [number, number])[]): Map<number, number> => {
-      const row: Map<number, number> = new Map();
-      for (const entry of entries) {
-        if (entry[0] < 0 || entry[0] >= count || row.has(entry[0]))
-          throw new Error("Sparse Gram entries need unique valid addresses");
-        row.set(entry[0], entry[1]);
-      }
-      return row;
-    },
-  );
+  const rows: Map<number, number>[] = [];
+  for (const [index, entries] of input.hessian.entries()) {
+    const row: Map<number, number> = new Map();
+    for (const [at, entry] of entries.entries()) {
+      if (entry[0] < 0 || entry[0] >= count || row.has(entry[0]))
+        return refuse(`$input.hessian[${index}][${at}][0]`, entry[0], "Sparse Gram entries need unique valid addresses");
+      row.set(entry[0], entry[1]);
+    }
+    rows.push(row);
+  }
   const scales: Float64Array = new Float64Array(count);
   let minimumPositiveDiagonal: number | null = null,
     maximumDiagonal: number = 0,
@@ -81,18 +94,20 @@ export function solveRecoveryChartBox(
   for (let i: number = 0; i < count; i++) {
     const diagonal: number = rows[i]!.get(i) ?? 0;
     if (diagonal < 0)
-      throw new Error("A PSD Gram premise requires nonnegative diagonals");
+      return refuse(`$input.hessian[${i}]`, diagonal, "A PSD Gram premise requires nonnegative diagonals");
     if (
       diagonal === 0 &&
       ([...rows[i]!.values()].some((value: number): boolean => value !== 0) ||
         [0, 1, 2].some((k: number): boolean => input.rhs[3 * i + k] !== 0))
     )
-      throw new Error(
+      return refuse(
+        `$input.hessian[${i}]`,
+        input.hessian[i],
         "A zero Gram diagonal must be an unseen exact zero row with zero RHS",
       );
     scales[i] = diagonal > 0 ? 1 / Math.sqrt(diagonal) : 1;
     if (scales[i]! <= 0)
-      throw new Error("Diagonal congruence scale is unrepresentable");
+      return refuse(`$input.hessian[${i}]`, diagonal, "Diagonal congruence scale is unrepresentable");
     if (diagonal > 0)
       minimumPositiveDiagonal =
         minimumPositiveDiagonal === null
@@ -102,31 +117,35 @@ export function solveRecoveryChartBox(
     let sum: number = 0;
     for (const [j, value] of rows[i]!) {
       if ((rows[j]!.get(i) ?? 0) !== value)
-        throw new Error(
+        return refuse(
+          `$input.hessian[${i}]`,
+          { column: j, value, reciprocal: rows[j]!.get(i) ?? 0 },
           "Gram reciprocity must be exactly symmetric before scaling",
         );
       sum += Math.abs(value);
     }
     originalLipschitz = Math.max(originalLipschitz, sum);
   }
-  const scaled: [number, number][][] = rows.map(
-    (row: Map<number, number>, i: number): [number, number][] =>
-      [...row].map(([j, value]: [number, number]): [number, number] => {
-        // Reciprocal entries use one order; the larger scale first avoids premature
-        // underflow when the two diagonal scales are very different.
-        const coefficient: number =
-          value *
-          Math.max(scales[i]!, scales[j]!) *
-          Math.min(scales[i]!, scales[j]!);
-        // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
-        if (
-          (value !== 0 && coefficient === 0) ||
-          Math.abs(coefficient) === Infinity
-        )
-          throw new Error("Scaled Gram entry is unrepresentable");
-        return [j, coefficient];
-      }),
-  );
+  const scaled: [number, number][][] = [];
+  for (const [i, row] of rows.entries()) {
+    const entries: [number, number][] = [];
+    for (const [j, value] of row) {
+      // Reciprocal entries use one order; the larger scale first avoids premature
+      // underflow when the two diagonal scales are very different.
+      const coefficient: number =
+        value *
+        Math.max(scales[i]!, scales[j]!) *
+        Math.min(scales[i]!, scales[j]!);
+      // Detects overflow of this code's own arithmetic, so no NaN reaches the solvers.
+      if (
+        (value !== 0 && coefficient === 0) ||
+        Math.abs(coefficient) === Infinity
+      )
+        return refuse(`$input.hessian[${i}]`, { column: j, value, coefficient }, "Scaled Gram entry is unrepresentable");
+      entries.push([j, coefficient]);
+    }
+    scaled.push(entries);
+  }
   let scaledLipschitz: number = 0;
   for (const row of scaled) {
     let sum: number = 0;
@@ -162,7 +181,7 @@ export function solveRecoveryChartBox(
         (value === hi[i] && input.lower[i % 3] !== input.upper[i % 3]),
     )
   )
-    throw new Error("Scaled RHS or box is unrepresentable");
+    return refuse("$input", { lower: input.lower, upper: input.upper, rhs: input.rhs }, "Scaled RHS or box is unrepresentable");
 
   // Original qualification never subtracts nearly equal projected coordinates.
   function metric(values: Float64Array, gradient: Float64Array): number {
@@ -181,7 +200,7 @@ export function solveRecoveryChartBox(
     }
     return result;
   }
-  function evaluate(values: Float64Array, gradient: Float64Array): number {
+  function evaluate(values: Float64Array, gradient: Float64Array): number | IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
     let objective: number = 0;
     for (let i: number = 0; i < count; i++)
       for (let k: number = 0; k < 3; k++) {
@@ -197,7 +216,7 @@ export function solveRecoveryChartBox(
             (value: number): boolean => Math.abs(value) === Infinity,
           )
         )
-          throw new Error("Original quadratic evaluation is unrepresentable");
+          return refuse(`$input.hessian[${i}]`, { axis: k, product, gradient: gradient[at], objective }, "Original quadratic evaluation is unrepresentable");
       }
     return objective;
   }
@@ -216,13 +235,28 @@ export function solveRecoveryChartBox(
     momentum: number = 1;
   const originalGradient: Float64Array = new Float64Array(width),
     scaledGradient: Float64Array = new Float64Array(width);
-  const initialObjective: number = evaluate(current, originalGradient);
+  const initialObjective: ReturnType<typeof evaluate> = evaluate(current, originalGradient);
+  if (typeof initialObjective !== "number") return initialObjective;
   let objective: number = initialObjective,
     bestObjective: number = objective,
     best: Float64Array = current.slice(),
     bestMetric: number = metric(current, originalGradient);
   let iterations: number = 0,
     restarts: number = 0;
+  function result(firstObjective: number): IAutoMovieRecoveryChartBoxSolve.IResult {
+    return {
+      values: best,
+      iterations,
+      projectedGradient: bestMetric,
+      restarts,
+      objective: bestObjective,
+      initialObjective: firstObjective,
+      minimumPositiveDiagonal,
+      maximumDiagonal,
+      originalLipschitz,
+      scaledLipschitz,
+    };
+  }
   while (
     iterations < input.maxIterations &&
     bestMetric > input.gradientTolerance &&
@@ -247,13 +281,20 @@ export function solveRecoveryChartBox(
             ? input.upper[i % 3]!
             : raw * scales[Math.floor(i / 3)]!;
       if (next[i]! < input.lower[i % 3]! || next[i]! > input.upper[i % 3]!)
-        throw new Error(
-          "Scaled proposal cannot represent a feasible original control",
-        );
+        return {
+          ...refuse(
+            `$input.hessian[${Math.floor(i / 3)}]`,
+            { axis: i % 3, candidate: next[i], lower: input.lower[i % 3], upper: input.upper[i % 3] },
+            "Scaled proposal cannot represent a feasible original control",
+          ),
+          value: result(initialObjective),
+        };
       nextY[i] = next[i]! / scales[Math.floor(i / 3)]!;
     }
-    const nextObjective: number = evaluate(next, originalGradient),
-      nextMetric: number = metric(next, originalGradient);
+    const nextObjective: ReturnType<typeof evaluate> = evaluate(next, originalGradient);
+    if (typeof nextObjective !== "number")
+      return { ...nextObjective, value: result(initialObjective) };
+    const nextMetric: number = metric(next, originalGradient);
     iterations++;
     if (
       nextObjective < bestObjective ||
@@ -280,18 +321,5 @@ export function solveRecoveryChartBox(
     objective = nextObjective;
     momentum = nextMomentum;
   }
-  const returnedObjective: number = evaluate(best, originalGradient),
-    projectedGradient: number = metric(best, originalGradient);
-  return {
-    values: best,
-    iterations,
-    projectedGradient,
-    restarts,
-    objective: returnedObjective,
-    initialObjective,
-    minimumPositiveDiagonal,
-    maximumDiagonal,
-    originalLipschitz,
-    scaledLipschitz,
-  };
+  return { success: true, value: result(initialObjective) };
 }

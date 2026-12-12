@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDrinkingArm,
@@ -57,7 +59,7 @@ export function prepareHumanTouchDrinkHeld(
   hint: IAutoMovieVector3,
   rotation: IAutoMovieQuaternion,
   after?: IAutoMovieMotionHumanTouchDrink.IAfter,
-) => IAutoMovieMotionHumanTouchDrink.IHeld {
+) => IAutoMovieResult<IAutoMovieMotionHumanTouchDrink.IHeld, IAutoMovieMotionError, null> {
   const read: ReturnType<typeof prepareHumanDrinkingArmRead> =
     prepareHumanDrinkingArmRead(body, side);
   const rest: ReturnType<typeof prepareHumanTouchLaidRest> =
@@ -70,7 +72,7 @@ export function prepareHumanTouchDrinkHeld(
     hint: IAutoMovieVector3,
     rotation: IAutoMovieQuaternion,
     after?: IAutoMovieMotionHumanTouchDrink.IAfter,
-  ): IAutoMovieMotionHumanTouchDrink.IHeld => {
+  ): IAutoMovieResult<IAutoMovieMotionHumanTouchDrink.IHeld, IAutoMovieMotionError, null> => {
     const laid: IAutoMovieHumanLimbGoal = rest(posture, place, hint);
     const contact: IAutoMovieVector3 = laid.contact ?? { x: 0, y: 0, z: 0 };
     const at: IAutoMovieVector3 = AutoMovieEngineVector3.add(
@@ -153,8 +155,8 @@ export function prepareHumanTouchDrinkHeld(
         };
       },
     )(undefined);
-    if (found !== undefined) return found;
-    throw humanDrinkingArmRefused(
+    if (found !== undefined) return { success: true, value: found };
+    return humanDrinkingArmRefused(
       side,
       `up to ${HUMAN_DRINKING_LEAN_MOST} degrees in the grasp it was taken up by`,
       kept!,

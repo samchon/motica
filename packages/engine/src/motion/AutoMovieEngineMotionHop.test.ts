@@ -47,7 +47,7 @@ describe("AutoMovieEngineMotionHop.prepare", (): void => {
     };
     const prepared: ReturnType<typeof AutoMovieEngineMotionHop.prepare> =
       AutoMovieEngineMotionHop.prepare(props);
-    if (!prepared.success) throw new Error(prepared.fix);
+    if (!prepared.success) throw new Error(prepared.errors[0]!.fix);
     const plan: AutoMovieEngineMotionHop.IPlan = prepared.value;
     const second: AutoMovieEngineMotionHop.IHop = plan.hops[1]!;
     const quarterSpring: number = (Math.PI * rise) / 2;
@@ -127,7 +127,7 @@ describe("AutoMovieEngineMotionHop.prepare", (): void => {
     for (const [patch, type, axis] of invalid) {
       const refused: ReturnType<typeof AutoMovieEngineMotionHop.prepare> =
         AutoMovieEngineMotionHop.prepare({ ...props, ...patch });
-      assert.ok(!refused.success && refused.type === type && refused.axis === axis, `refuse ${axis}`);
+      assert.ok(!refused.success && refused.errors[0]!.cause === type && refused.errors[0]!.axis === axis, `refuse ${axis}`);
     }
     assert.equal(1, groundReads, "only preparation reads the terrain");
   });
@@ -169,7 +169,7 @@ describe("AutoMovieEngineMotionHop.prepare", (): void => {
     };
     const result: ReturnType<typeof AutoMovieEngineMotionHop.prepare> =
       AutoMovieEngineMotionHop.prepare(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors[0]!.fix);
     const plan: AutoMovieEngineMotionHop.IPlan = result.value;
     const halfStance: number = (3 * Math.PI) / (4 * Math.sqrt(g));
     const ascend: number = 1 / Math.sqrt(g);
@@ -242,7 +242,7 @@ describe("AutoMovieEngineMotionHop.prepare", (): void => {
     for (const planned of cases) {
       const failed: ReturnType<typeof AutoMovieEngineMotionHop.prepare> =
         AutoMovieEngineMotionHop.prepare({ ...props, ...planned.patch });
-      assert.ok(!failed.success && failed.type === planned.type, planned.type);
+      assert.ok(!failed.success && failed.errors[0]!.cause === planned.type, planned.type);
     }
     assert.equal(1, reads, "refusals need no terrain sample");
   });

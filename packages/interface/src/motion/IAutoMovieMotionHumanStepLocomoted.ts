@@ -2,9 +2,6 @@ import type { IAutoMovieMotionHumanStep } from "./IAutoMovieMotionHumanStep";
 
 /** A locomotion's measure (`AutoMovieMotionHumanStep.measureLocomote`). */
 export interface IAutoMovieMotionHumanStepLocomoted {
-  /** Measured. */
-  success: true;
-
   /** Seconds from the first foot's leaving to the last one's landing. */
   duration: number;
 

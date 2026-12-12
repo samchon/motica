@@ -11,7 +11,7 @@ export function measureRenderTextureTarget(
     target.formats.length === 0 ||
     target.depthBytesPerTexel === null ||
     target.depthBytesPerTexel < 0 ||
-    (target.faces !== undefined && target.faces !== 1 && target.faces !== 6)
+    (target.faces !== 1 && target.faces !== 6)
   )
     return null;
   let total: number = 0;
@@ -39,6 +39,6 @@ export function measureRenderTextureTarget(
     if (depth === null) return null;
     total += depth * (1 + target.samples);
   }
-  total *= target.faces ?? 1;
+  total *= target.faces;
   return total > Number.MAX_SAFE_INTEGER ? null : total;
 }

@@ -25,16 +25,13 @@ export namespace AutoMovieArchetypeNecklace {
    *   by that kind. Omission selects `chain`.
    * @param seed Numeric seed for omitted measurements. Without it, the chain is
    *   0.7112 metres long and 0.21 metres across.
-   * @returns The fixed neck loop with rear and pendant sockets, an inner
-   *   aperture and two grips. The default ID is `necklace` for chain and
+   * @returns The admitted model or independent authored input findings.aperture and two grips. The default ID is `necklace` for chain and
    *   `neckMedal` for ribbon.
-   * @throws {AutoMovieArchetypeRefusal} If a kind or fixed value is
-   *   inadmissible.
    */
   export function create(
     params: AutoMovieArchetypeNecklace.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeNecklace.Affordance,
     AutoMovieArchetypeNecklace.Dimension
   > {

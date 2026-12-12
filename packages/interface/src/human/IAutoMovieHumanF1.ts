@@ -3,6 +3,9 @@ import type { IAutoMovieConstructionNode } from "../construction/IAutoMovieConst
 import type { IAutoMovieConstructionPortLoop } from "../construction/IAutoMovieConstructionPortLoop";
 import type { IAutoMovieConstructionSeed } from "../construction/IAutoMovieConstructionSeed";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieHumanBreastConnection } from "./IAutoMovieHumanBreastConnection";
 import type { IAutoMovieHumanConicLoft } from "./IAutoMovieHumanConicLoft";
 import type { IAutoMovieHumanF1NativeRoot } from "./IAutoMovieHumanF1NativeRoot";
 import type { IAutoMovieHumanF1Placement } from "./IAutoMovieHumanF1Placement";
@@ -89,6 +92,12 @@ export namespace IAutoMovieHumanF1 {
      * posed assembly.
      */
     nativePorts?: ReadonlyMap<string, IAutoMovieHumanF1NativeRoot.IRootSpec>;
+
+    /** The measured attachment or its unchanged wall when a source refused a chord. */
+    nativeAttachment?: IAutoMovieResult<
+      IAutoMovieHumanBreastConnection.IAttachmentPlan,
+      IAutoMovieGeometryError
+    >;
 
     /** Excess of the native nose's depth ratio over its breadth ratio. */
     nativeNoseDepthExcess?: number;

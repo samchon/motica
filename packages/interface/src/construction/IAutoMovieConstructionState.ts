@@ -1,4 +1,5 @@
-import type { IAutoMovieResult } from "../core/IAutoMovieResult";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieConstructionDiagnostic } from "./IAutoMovieConstructionDiagnostic";
 import type { IAutoMovieConstructionProfileBody } from "./IAutoMovieConstructionProfileBody";
 import type { IAutoMovieConstructionRealization } from "./IAutoMovieConstructionRealization";
@@ -77,13 +78,16 @@ export namespace IAutoMovieConstructionState {
      * Return the chain with the pending endpoint replacement, or the premise
      * it broke.
      */
-    apply(chain: IAutoMovieLoftChain): IAutoMovieResult<IAutoMovieLoftChain>;
+    apply(chain: IAutoMovieLoftChain): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null>;
 
     /** Whether the part face took it. */
     applied: boolean;
 
     /** The premise it broke, or null. */
     error: string | null;
+
+    /** Findings from a rejected endpoint replacement. */
+    findings?: readonly IAutoMovieGeometryError[];
   }
 
   /**
@@ -163,6 +167,8 @@ export namespace IAutoMovieConstructionState {
     /**
      * Positive reach along mesh edges in millimetres, checked by fairSolidMesh
      * for retained nonempty regions.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
   }

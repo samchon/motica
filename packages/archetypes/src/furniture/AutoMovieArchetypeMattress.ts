@@ -11,14 +11,13 @@ export namespace AutoMovieArchetypeMattress {
    *   ID defaults to `bed`.
    * @param seed Numeric seed for an omitted catalogue size and band values.
    *   Omit it for the 0.90 by 1.90 metre single and 0.20 metre thickness.
-   * @returns The mattress top surface and two long-edge seats.
-   * @throws {AutoMovieArchetypeRefusal} If a size or fixed dimension is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeMattress.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMattress.Affordance,
     AutoMovieArchetypeMattress.Dimension
   > {

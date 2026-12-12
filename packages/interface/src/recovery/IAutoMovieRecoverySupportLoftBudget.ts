@@ -5,25 +5,49 @@
  */
 
 export interface IAutoMovieRecoverySupportLoftBudget {
-  /** Positive finite chord tolerance in model-space metres. */
+  /**
+   * Positive finite chord tolerance in model-space metres.
+   *
+   * @exclusiveMinimum 0
+   */
   tolerance: number;
 
   /**
    * Positive safe integer cap on support planes. A realizable section needs at
    * least three surrounding directions.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxPlanes: number;
 
   /**
    * Nonnegative safe integer cap on retained boundary events. Zero allows an
    * event-free result.
+   *
+   * @minimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   maxEvents: number;
 
-  /** Positive safe integer cap on tessellation cells. */
+  /**
+   * Positive safe integer cap on tessellation cells.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   maxCells: number;
 
-  /** Positive safe integer cap on generated vertices. */
+  /**
+   * Positive safe integer cap on generated vertices.
+   *
+   * @exclusiveMinimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   maxVertices: number;
 
   /**

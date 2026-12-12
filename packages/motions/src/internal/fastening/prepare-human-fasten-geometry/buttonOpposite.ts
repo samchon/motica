@@ -4,6 +4,8 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieAffordance,
   IAutoMoviePhysicalShape,
   IAutoMoviePhysicalShapeSphere,
@@ -25,14 +27,15 @@ export function buttonOpposite(
   initial: IAutoMovieVector3,
   delta: IAutoMovieVector3,
   direction: "close" | "open",
-): IAutoMovieVector3 {
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const axis: string = "fastener.opening";
   if (opening.kind !== "circular-aperture" || opening.radius === undefined || opening.radius <= 0 || opening.rides !== undefined)
-    fastenAffordance(axis, opening.id, "the button needs a fixed circular aperture with a positive radius", "declare the aperture with +Y toward the hand");
+    return fastenAffordance(axis, opening.id, "the button needs a fixed circular aperture with a positive radius", "declare the aperture with +Y toward the hand", filmTime);
   const sphere: IAutoMoviePhysicalShapeSphere | undefined =
     shape?.kind === "sphere" ? shape : undefined;
   if (sphere === undefined || sphere.radius <= 0)
-    fastenAffordance("fastener.button", thumb.id, "the slider needs a spherical collider for the button", "bind one spherical button collider to the slider");
+    return fastenAffordance("fastener.button", thumb.id, "the slider needs a spherical collider for the button", "bind one spherical button collider to the slider", filmTime);
   const centre: IAutoMovieVector3 = sphere.transform.position;
   const radial: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
     thumb.frame.translation,
@@ -41,7 +44,7 @@ export function buttonOpposite(
   const normal: IAutoMovieVector3 = prepareHumanFastenGeometryOutward(thumb);
   const film: number = AutoMovieEngineFilmTolerance.RIGID;
   if (AutoMovieEngineVector3.distance(radial, AutoMovieEngineVector3.scale(normal, sphere.radius)) > film)
-    fastenAffordance("fastener.button", thumb.id, "the working face must point outward from the button surface", "put the face at the sphere's radius along its +Y");
+    return fastenAffordance("fastener.button", thumb.id, "the working face must point outward from the button surface", "put the face at the sphere's radius along its +Y", filmTime);
   const local: (point: IAutoMovieVector3) => IAutoMovieVector3 = AutoMovieEngineRigidTransform.prepareLocalPoint(
     {
       position: opening.frame.translation,
@@ -61,10 +64,11 @@ export function buttonOpposite(
   const back: IAutoMovieVector3 = direction === "close" ? start : end;
   const needed: number = sphere.radius + Math.max(Math.hypot(start.x, start.z), Math.hypot(end.x, end.z));
   if (front.y < sphere.radius || back.y > -sphere.radius || needed > opening.radius + film)
-    fastenAffordance(axis, needed, "the button's swept sphere must clear the aperture and reach both sides of its plane", "widen the opening or align and extend the slider through it");
-  return AutoMovieEngineVector3.addScaled(
+    return fastenAffordance(axis, needed, "the button's swept sphere must clear the aperture and reach both sides of its plane", "widen the opening or align and extend the slider through it", filmTime);
+  const value: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
     AutoMovieEngineVector3.add(centre, initial),
     normal,
     -sphere.radius,
   );
+  return { success: true, value };
 }

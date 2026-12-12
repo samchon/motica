@@ -8,16 +8,19 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanGait,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanStep,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import { motionActionContext } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { WALK_TEMPO_HOLD } from "../internal/walk-tempo/WALK_TEMPO_HOLD";
 
 const TO: IAutoMovieVector3 = { x: 0, y: 0, z: 5 };
@@ -44,27 +47,36 @@ function steps(prepared: Pick<IAutoMovieMotionHumanPreparedPart, "events">): num
 }
 
 /** Prepare the walking base on the occurrence's clock. */
+function planWalk(
+  body: IAutoMovieMotionHumanBody,
+  params: IAutoMovieMotionHumanWalkParams,
+  seed?: string,
+): ReturnType<typeof AutoMovieMotionHumanStep.prepareWalk> {
+  return AutoMovieMotionHumanStep.prepareWalk(
+    motionActionContext(body, params, seed === undefined ? {} : { seed }),
+    params,
+  );
+}
+
+/** Read the base of an admitted walking fixture. */
 function walk(
   body: IAutoMovieMotionHumanBody,
   params: IAutoMovieMotionHumanWalkParams,
   seed?: string,
 ): IAutoMovieMotionHumanPreparedPart {
-  return AutoMovieMotionHumanStep.prepareWalk(
-    motionActionContext(body, params, seed === undefined ? {} : { seed }),
-    params,
-  ).base;
+  return requireMotionValue(planWalk(body, params, seed)).base;
 }
 
 /** Expect a refusal on one axis, with the given value. */
-function refused(axis: string, value: number, run: () => unknown): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === axis &&
-      error.value === value,
-  );
+function refused(
+  axis: string,
+  value: number,
+  result: IAutoMovieResult<unknown, IAutoMovieMotionError>,
+): void {
+  const finding: IAutoMovieMotionError = readMotionFinding(result);
+  assert.equal(finding.kind, "parameter");
+  assert.equal(finding.path, axis);
+  assert.equal(finding.value, value);
 }
 
 /**
@@ -138,7 +150,7 @@ describe("AutoMovieMotionHumanStep.prepareWalk unsteady options", () => {
     // One prepared walk, read on its own clock: no whole take.
     function apart(params: IAutoMovieMotionHumanWalkParams): number {
       const context = motionActionContext(body, params, { seed: "wide" });
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanGait.walk(context);
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanGait.walk(context));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const display = motionActionContext.prepareDisplay(body);
       const gaps: number[] = strikes(motion)
@@ -163,17 +175,17 @@ describe("AutoMovieMotionHumanStep.prepareWalk unsteady options", () => {
   test("refuses shares beyond the gait clock's ranges", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const go = (params: Omit<IAutoMovieMotionHumanWalkParams, "to">) =>
-      walk(body, { to: TO, ...params });
+      planWalk(body, { to: TO, ...params });
     // A limp share past the clock's hold would be clamped unseen.
-    refused("limp.share", WALK_TEMPO_HOLD + 0.05, () =>
+    refused("limp.share", WALK_TEMPO_HOLD + 0.05,
       go({ limp: { side: "right", share: WALK_TEMPO_HOLD + 0.05 } }));
-    refused("limp.share", 0, () => go({ limp: { side: "right", share: 0 } }));
-    go({ limp: { side: "right", share: WALK_TEMPO_HOLD } });
+    refused("limp.share", 0, go({ limp: { side: "right", share: 0 } }));
+    requireMotionValue(go({ limp: { side: "right", share: WALK_TEMPO_HOLD } }));
     // A width below 0 swaps the feet's sides; 0 walks them on one line.
-    refused("width", -0.05, () => go({ width: -0.05 }));
-    go({ width: 0 });
+    refused("width", -0.05, go({ width: -0.05 }));
+    requireMotionValue(go({ width: 0 }));
     // A negative multiple of the drawn variation has no meaning.
-    refused("unevenness", -0.5, () => go({ unevenness: -0.5 }));
-    go({ unevenness: 0 });
+    refused("unevenness", -0.5, go({ unevenness: -0.5 }));
+    requireMotionValue(go({ unevenness: 0 }));
   });
 });

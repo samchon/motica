@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { typeTextTiming } from "../device-touch/typeTextTiming";
@@ -12,10 +14,12 @@ import { typeTextTiming } from "../device-touch/typeTextTiming";
 export function handMeasureType(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanHand.IMeasureType,
-): IAutoMovieMotionHumanHand.ITypeMeasure {
+): IAutoMovieResult<IAutoMovieMotionHumanHand.ITypeMeasure, IAutoMovieMotionError, null> {
   const timing: ReturnType<typeof typeTextTiming> = typeTextTiming(
     { ...context, params: { keyboard: "", ...props } },
     [...props.text].length,
   );
-  return { times: timing.times, duration: timing.duration };
+  if (!timing.success) return timing;
+  const { times, duration }: typeof timing.value = timing.value;
+  return { ...timing, value: { times, duration } };
 }

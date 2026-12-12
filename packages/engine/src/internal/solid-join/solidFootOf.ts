@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidFoot,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
@@ -14,22 +16,26 @@ export function solidFootOf(
   q: Readonly<AutoMovieVector3Tuple>,
   guess: readonly [number, number],
   tolerance: number,
-): IAutoMovieSolidFoot.IFoot | null {
+): IAutoMovieResult<IAutoMovieSolidFoot.IFoot | null, IAutoMovieGeometryError, null> {
   let u: number = guess[0];
   let v: number = guess[1];
+  const warnings: IAutoMovieGeometryError[] = [];
 
   for (let step: number = 0; step < SOLID_FOOT_STEPS; step++) {
-    const j: IAutoMovieSolidSurface.IJet | null =
-      solidDomainJet(surface, u, v);
-    if (j === null) return null;
+    const sampled = solidDomainJet(surface, u, v);
+    if (sampled.warnings !== undefined) warnings.push(...sampled.warnings);
+    if (!sampled.success)
+      return warnings.length === 0 ? sampled : { ...sampled, warnings };
+    const j = sampled.value;
+    if (j === null) return settled(null);
     const r: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.sub(j.p, q);
     const lu: number = AutoMovieEngineSolidVector.norm(j.u);
     const lv: number = AutoMovieEngineSolidVector.norm(j.v);
-    if (lu <= 0 || lv <= 0) return null;
+    if (lu <= 0 || lv <= 0) return settled(null);
     const gu: number = AutoMovieEngineSolidVector.dot(r, j.u);
     const gv: number = AutoMovieEngineSolidVector.dot(r, j.v);
     if (Math.abs(gu) / lu <= tolerance && Math.abs(gv) / lv <= tolerance)
-      return { u, v, point: j.p, distance: AutoMovieEngineSolidVector.norm(r) };
+      return settled({ u, v, point: j.p, distance: AutoMovieEngineSolidVector.norm(r) });
 
     // Newton on the full Hessian where it is positive definite, otherwise
     // Gauss-Newton on the first fundamental form.
@@ -51,7 +57,7 @@ export function solidFootOf(
       d,
       [-gu, -gv],
     );
-    if (delta === null) return null;
+    if (delta === null) return settled(null);
 
     // Bound the step: its world length under the first fundamental form at
     // most the current distance.
@@ -72,9 +78,17 @@ export function solidFootOf(
       trial++ < 20
     )
       k /= 2;
-    if (!solidDomainContains(surface, u + k * delta[0])) return null;
+    if (!solidDomainContains(surface, u + k * delta[0])) return settled(null);
     u += k * delta[0];
     v += k * delta[1];
   }
-  return null;
+  return settled(null);
+
+  function settled(
+    value: IAutoMovieSolidFoot.IFoot | null,
+  ): IAutoMovieResult.ISuccess<IAutoMovieSolidFoot.IFoot | null, IAutoMovieGeometryError> {
+    return warnings.length === 0
+      ? { success: true, value }
+      : { success: true, value, warnings };
+  }
 }

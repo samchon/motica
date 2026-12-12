@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { vehicleCarArchetype } from "./vehicleCarArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function drawn(value: number | undefined, name: string): number {
   assert.ok(value !== undefined, `${name} is drawn`);
@@ -10,7 +11,7 @@ function drawn(value: number | undefined, name: string): number {
 
 describe("vehicleCarArchetype", (): void => {
   for (const kind of AutoMovieArchetypeCar.KINDS) {
-    const car = AutoMovieArchetypeCar.create({ kind }, 7);
+    const car = requireArchetypeFixture(AutoMovieArchetypeCar.create({ kind }, 7));
     const sheet = vehicleCarArchetype(car);
     const wheelbase: number = drawn(car.dimensions.wheelbase, "wheelbase");
 

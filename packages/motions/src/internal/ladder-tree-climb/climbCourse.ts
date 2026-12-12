@@ -1,10 +1,9 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -16,19 +15,20 @@ export function climbCourse(
   context: IAutoMovieMotionHumanActionContext,
   route: IAutoMovieMotionHumanBase.IClimbRoute,
   seconds: number,
-): IAutoMovieMotionHumanPrepared {
-  const phases: IAutoMovieMotionHumanPhases<"start" | "climb" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"climb">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "climb", length: seconds, fixed: true, event: false }],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    phases,
-    base: AutoMovieMotionHumanBase.climb(context, {
-      phases,
-      route,
-      start: "start",
-      end: "end",
-    }),
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const base: ReturnType<typeof AutoMovieMotionHumanBase.climb<"climb">> =
+    AutoMovieMotionHumanBase.climb(context, { phases, route, start: "start", end: "end" });
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases: !base.success && base.value !== null
+      ? { end: base.value.end, events: (): [] => [] }
+      : phases,
+    base,
     parts: [],
-  });
+  }), clock);
 }

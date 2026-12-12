@@ -21,10 +21,12 @@ import { humanFixtureBody } from "./humanFixtureBody";
 import { motionActionContext } from "./motionActionContext";
 
 /**
- * A performer holding a tool in each hand, both forearms raised ahead: each
- * tool's frame and its `tip` sit 25 mm out of the palm of the hand that holds
- * it, and `surface` is a level world frame at the right tool's tip, so a
- * trace that starts there is within reach.
+ * A performer holding a tool in each hand, both hands before the chest —
+ * shoulders little spread and the elbows well bent, as handwork is done — so
+ * each tool's tip lies within the other arm's reach: each tool's frame and
+ * its `tip` sit 25 mm out of the palm of the hand that holds it, and
+ * `surface` is a level world frame at the right tool's tip, so a trace that
+ * starts there is within reach.
  * @returns The context for any parameters, the surface frame, and the
  * reader of whether a plan keeps a hand's grip on a tool over the whole act.
  */
@@ -35,10 +37,10 @@ export async function heldToolContext(): Promise<heldToolContext.IFixture> {
     ...rest,
     joints: {
       ...rest.joints,
-      leftUpperArm: [35, 22, 0],
-      leftLowerArm: [75, 0, 0],
-      rightUpperArm: [35, 22, 0],
-      rightLowerArm: [75, 0, 0],
+      leftUpperArm: [30, 8, 0],
+      leftLowerArm: [85, 0, 0],
+      rightUpperArm: [30, 8, 0],
+      rightLowerArm: [85, 0, 0],
     },
   };
   const bones = body.poseResolution

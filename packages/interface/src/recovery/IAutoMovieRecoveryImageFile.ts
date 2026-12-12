@@ -15,7 +15,11 @@ export interface IAutoMovieRecoveryImageFile {
    */
   path: string;
 
-  /** SHA-256 of the exact original image bytes, as 64 hexadecimal characters. */
+  /**
+   * SHA-256 of the exact original image bytes, as 64 hexadecimal characters.
+   *
+   * @pattern ^[0-9A-Fa-f]{64}$
+   */
   sha256: string;
 
   /** Supplied horizontal orthographic chart calibrated for the decoded pixels. */

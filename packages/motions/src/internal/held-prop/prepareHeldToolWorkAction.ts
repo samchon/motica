@@ -1,41 +1,42 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
   AutoMovieMotionHumanCustody,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanHand,
   AutoMovieMotionHumanPhases,
 } from "../../authoring";
 import type { AutoMovieMotionHumanHeldTool } from "../../handling/AutoMovieMotionHumanHeldTool";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /** Prepare actuation and return while preserving the displayed tool grip. */
 export function prepareHeldToolWorkAction(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanHeldTool.IWorkHeld>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { tool, side, by, position, squeeze, dwell, release } =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<
+  const approach: ReturnType<typeof admitHumanNumericRange> | undefined = position === undefined
+    ? undefined
+    : admitHumanNumericRange("position.seconds", position.seconds, {
+      kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "s",
+    });
+  if (approach?.success === false) return approach;
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<
     "start" | "approach" | "squeeze" | "actuated" | "release" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  >, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "approach",
-        length: position === undefined
-          ? 0
-          : AutoMovieMotionHumanRefusal.Bound.above(
-              "position.seconds",
-              position.seconds,
-              0,
-              "s",
-            ),
+        length: approach?.value ?? 0,
         fixed: true,
         event: false,
       },
@@ -44,9 +45,13 @@ export function prepareHeldToolWorkAction(
       { name: "release", length: release, fixed: true },
     ],
   });
-  const custody: IAutoMovieMotionHumanPreparedPart =
+  if (!clock.success) return withContactWarnings(clock, approach);
+  const phases: IAutoMovieMotionHumanPhases<
+    "start" | "approach" | "squeeze" | "actuated" | "release" | "end"
+  > = clock.value;
+  const custody: ReturnType<typeof AutoMovieMotionHumanCustody.move> =
     position === undefined
-      ? AutoMovieMotionHumanCustody.carry(context, {
+      ? AutoMovieMotionHumanCustody.prepareCarry(context, {
           phases,
           prop: tool,
           sides: [side],
@@ -62,12 +67,12 @@ export function prepareHeldToolWorkAction(
           ...(position.recourse === undefined ? {} : { recourse: position.recourse }),
           ...(position.upright === undefined ? {} : { upright: position.upright }),
         });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
       custody,
-      AutoMovieMotionHumanHand.driveHeld(context, {
+      ...(custody.success ? [AutoMovieMotionHumanHand.driveHeld(context, {
         phases,
         prop: tool,
         side,
@@ -76,11 +81,11 @@ export function prepareHeldToolWorkAction(
         time: "actuated",
         holdEnd: "release",
         end: "end",
-      }),
+      })] : []),
     ],
     family: "workHeld",
     decisive: "actuated",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         {
           target: "workHeld",
@@ -89,5 +94,5 @@ export function prepareHeldToolWorkAction(
         },
       ],
     }),
-  });
+  }), approach, clock);
 }

@@ -23,11 +23,7 @@ export function prepareSelectedPrototype(
     : undefined;
   const ids = transforms === undefined
     ? undefined
-    : new Set(
-        AutoMovieEnginePopulationRuntime.instancePrototypeChoices(set).map(
-          (choice) => choice.id,
-        ),
-      );
+    : new Set(set.prototypes.map((choice) => choice.id));
   const selectedRows = new Map<ReturnType<typeof select>, ISelectedPrototypeResult>();
   return (slot) => {
     const explicit = transforms?.[slot]?.prototype;

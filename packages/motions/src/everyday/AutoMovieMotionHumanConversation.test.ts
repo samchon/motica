@@ -23,12 +23,10 @@ import {
   AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanLook,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * Each change of speaker opens a glance at the same partner's face.
@@ -59,7 +57,7 @@ describe("everyday conversation gaze plan", () => {
       turns: [{ speaker: "partner", start: 1, end: 2 }, reply],
     };
     const layers: IAutoMovieMotionHumanGaze.ILayer[] =
-      AutoMovieMotionHumanConversation.gaze(props);
+      requireMotionValue(AutoMovieMotionHumanConversation.gaze(props));
     for (const start of [1, 3])
       assert.deepEqual(layers.find((layer) => layer.start === start)?.target, { kind: "person", subject: "partner", region: "face" }, `partner at turn opening ${start}`);
 
@@ -68,7 +66,7 @@ describe("everyday conversation gaze plan", () => {
         layer.start >= reply.start,
     );
     const isolated: IAutoMovieMotionHumanGaze.ILayer[] =
-      AutoMovieMotionHumanConversation.gaze({ ...props, turns: [reply] });
+      requireMotionValue(AutoMovieMotionHumanConversation.gaze({ ...props, turns: [reply] }));
     assert.deepEqual(isolated.length, preceded.length, "reply layer count");
     for (const [index, expected] of isolated.entries()) {
       const observed: IAutoMovieMotionHumanGaze.ILayer = preceded[index]!;
@@ -88,23 +86,18 @@ describe("everyday conversation gaze plan", () => {
       ["turns.anchor", [{ ...reply, start: 0, end: 2 }, reply]],
     ] as const)
       for (const plan of [
-        (): IAutoMovieMotionHumanGaze.ILayer[] =>
+        (): ReturnType<typeof AutoMovieMotionHumanConversation.gaze> =>
           AutoMovieMotionHumanConversation.gaze({ ...props, turns }),
-        (): IAutoMovieMotionHumanGaze.ILayer[] =>
+        (): ReturnType<typeof AutoMovieMotionHumanLook.glances> =>
           AutoMovieMotionHumanLook.glances({
             ...props,
             turns,
             partner: (): string => props.partner,
           }),
-      ])
-        assert.throws(
-          plan,
-          (error: unknown): boolean =>
-            error instanceof AutoMovieMotionHumanRefusal &&
-            error.kind === "parameter" &&
-            error.axis === axis,
-          axis,
-        );
+      ]) {
+        const finding = readMotionFinding(plan());
+        assert.deepEqual([finding.kind, finding.path], ["parameter", axis]);
+      }
   });
 });
 
@@ -155,7 +148,7 @@ describe("everyday conversation share range", () => {
       [11, 12, 1],
     ] as const)
       assert.ok(nclose(
-          AutoMovieMotionHumanConversation.share({ layers, start, end }),
+          requireMotionValue(AutoMovieMotionHumanConversation.share({ layers, start, end })),
           seconds / (end - start),
           1e-12,
         ), `face time from ${start} to ${end}`);
@@ -169,14 +162,10 @@ describe("everyday conversation share range", () => {
       for (const share of [
         AutoMovieMotionHumanConversation.share,
         AutoMovieMotionHumanLook.share,
-      ])
-        assert.throws(
-          () => share({ layers, start, end }),
-          (error: unknown): boolean =>
-            error instanceof AutoMovieMotionHumanRefusal &&
-            error.kind === "parameter" &&
-            error.axis === axis,
-        );
+      ]) {
+        const finding = readMotionFinding(share({ layers, start, end }));
+        assert.deepEqual([finding.kind, finding.path], ["parameter", axis]);
+      }
   });
 });
 
@@ -190,8 +179,9 @@ describe("everyday conversation group take", () => {
    *    two participants face the speaker. The three held glances occupy three
    *    seconds of the 3.5-second conversation window.
    * 2. The speaker's prepared requests drive public look actions. Shown head
-   *    rotation changes sides at the redirect, replays after an earlier seek
-   *    and passes the take verdicts.
+   *    rotation changes sides at the redirect and replays after an earlier
+   *    seek. Take-wide verdicts belong to the bake and the e2e template
+   *    (#5009).
    */
   test("Authored changes of speaker and addressee direct gaze in a group take", async () => {
     type Group = IAutoMovieMotionHumanConversation.IGroupGaze;
@@ -214,7 +204,7 @@ describe("everyday conversation group take", () => {
       eyes: 1.6,
       random: { ...seeded, float: (): number => 0.75 },
     };
-    const speaker: Glance[] = AutoMovieMotionHumanConversation.groupGaze(props);
+    const speaker: Glance[] = requireMotionValue(AutoMovieMotionHumanConversation.groupGaze(props));
     for (const [subject, expected] of [
       ["a", ["b", "c", "b"]],
       ["b", ["a", "a", "a"]],
@@ -223,7 +213,7 @@ describe("everyday conversation group take", () => {
       const glances: Glance[] =
         subject === "a"
           ? speaker
-          : AutoMovieMotionHumanConversation.groupGaze({ ...props, subject });
+          : requireMotionValue(AutoMovieMotionHumanConversation.groupGaze({ ...props, subject }));
       assert.deepStrictEqual(glances.length, 3, `${subject}'s glance count`);
       for (const [i, glance] of glances.entries()) {
         assert.deepStrictEqual(glance.target, {
@@ -237,11 +227,11 @@ describe("everyday conversation group take", () => {
       }
     }
     assert.ok(nclose(
-        AutoMovieMotionHumanConversation.share({
+        requireMotionValue(AutoMovieMotionHumanConversation.share({
           layers: speaker,
           start: 0.5,
           end: 4,
-        }),
+        })),
         3 / 3.5,
         1e-12,
       ), "the half-second gap is outside the face time");
@@ -297,7 +287,7 @@ describe("everyday conversation group take", () => {
       },
     });
     for (const [i, turn] of turns.entries())
-      assert.ok(nclose(take.time({ of: `turn-${i}`, event: "start" }), turn.start, 1e-12), `shown turn ${i + 1} onsets on the film clock`);
+      assert.ok(nclose(requireMotionValue(take.time({ of: `turn-${i}`, event: "start" })), turn.start, 1e-12), `shown turn ${i + 1} onsets on the film clock`);
 
     const bones: (t: number) => IAutoMovieResolvedBones = take.bones("a");
     function head(t: number): IAutoMovieQuaternion {
@@ -308,6 +298,5 @@ describe("everyday conversation group take", () => {
     assert.ok(AutoMovieEngineQuaternion.rotateVector(before, { x: 0, y: 0, z: 1 }).x > 0.1 &&
         AutoMovieEngineQuaternion.rotateVector(after, { x: 0, y: 0, z: 1 }).x < -0.1 &&
         qclose(head(2), after, 1e-12), "shown gaze changes sides and replays after a backward seek");
-    assertTakeClean("group conversation", take);
   });
 });

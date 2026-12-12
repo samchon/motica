@@ -29,23 +29,24 @@ import { applySceneLightState } from "../environment-lighting/applySceneLightSta
  * mid-scene gets the staged light back instead of whatever the previous frame
  * left behind.
  *
- * A light the host cannot resolve is skipped: the engine has already refused
- * a clip addressing a light the scene does not stage, so the only way to
- * arrive here unresolved is a host that built a subset of the scene.
+ * Install the admitted lights on either outcome and return any engine findings.
+ * Skip lights outside the host's scene subset.
  */
 export function applySceneLightMotion(
   lights: readonly IAutoMovieLight[],
   clips: readonly IAutoMovieClip[],
   seconds: number,
   resolve: (light: string) => THREE.Light | undefined,
-): void {
-  for (const light of AutoMovieEngineResolve.resolveShotLighting({
+): ReturnType<typeof AutoMovieEngineResolve.resolveShotLighting> {
+  const resolved: ReturnType<typeof AutoMovieEngineResolve.resolveShotLighting> = AutoMovieEngineResolve.resolveShotLighting({
     lights,
     clips,
     seconds,
-  })) {
+  });
+  for (const light of resolved.value) {
     const target: THREE.Light | undefined = resolve(light.id);
     if (target === undefined) continue;
     applySceneLightState(target, light);
   }
+  return resolved;
 }

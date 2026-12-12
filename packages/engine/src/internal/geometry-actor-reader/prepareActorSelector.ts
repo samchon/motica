@@ -1,14 +1,17 @@
 import type {
   AutoMovieHumanoidBone,
   IAutoMovieGeometryActorReader,
+  IAutoMovieGeometryError,
   IAutoMovieGeometrySelector,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
   IAutoMovieSkeleton,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineHumanoidJointAxes } from "../../kinematics/AutoMovieEngineHumanoidJointAxes";
 import { placeTransformedPoint } from "../film-shared/placeTransformedPoint";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { prepareResolvePose } from "../pose-resolution/prepareResolvePose";
 import { of } from "../rigid-transforms/transform/of";
 import { prepareOrRefuse } from "./prepareOrRefuse";
@@ -17,8 +20,9 @@ import { prepareOrRefuse } from "./prepareOrRefuse";
 export function prepareActorSelector(
   selector: Extract<IAutoMovieGeometrySelector, { kind: "actor" }>,
   actor: IAutoMovieGeometryActorReader.ICompiledActor,
-): (spatial: IAutoMovieGeometryActorReader.ISpatialSample) => IAutoMovieVector3 {
-  if (selector.bone === undefined) return (spatial) => spatial.position;
+): (spatial: IAutoMovieGeometryActorReader.ISpatialSample) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieGeometryError, null> {
+  if (selector.bone === undefined)
+    return (spatial) => ({ success: true, value: spatial.position });
   const rig: IAutoMovieSkeleton | null = actor.model.skeleton;
   const resolve =
     rig === null
@@ -32,15 +36,25 @@ export function prepareActorSelector(
             [selector.bone as AutoMovieHumanoidBone],
           ),
         );
-  return (spatial): IAutoMovieVector3 => {
+  return (spatial): IAutoMovieResult<IAutoMovieVector3, IAutoMovieGeometryError, null> => {
     if (resolve === null)
-      throw new Error(
+      return refuseGeometry("measurement",
         `Actor "${selector.actor}" has no skeleton, so bone "${selector.bone}" cannot resolve.`,
+        {
+          path: "$input.selector.bone",
+          value: selector.bone,
+          location: { subject: selector.actor, point: spatial.position },
+        },
       );
     const [bone]: IAutoMovieResolvedBone[] = resolve(spatial.pose);
     if (bone === undefined)
-      throw new Error(
+      return refuseGeometry("measurement",
         `Actor "${selector.actor}" has no resolved bone "${selector.bone}". Correct the selector or rig.`,
+        {
+          path: "$input.selector.bone",
+          value: selector.bone,
+          location: { subject: selector.actor, point: spatial.position },
+        },
       );
     const rootPoint: IAutoMovieVector3 =
       spatial.poseRoot === null
@@ -49,6 +63,6 @@ export function prepareActorSelector(
             of(spatial.poseRoot.translation, spatial.poseRoot.rotation),
             bone.worldPosition,
           );
-    return placeTransformedPoint(spatial.nodeTransform, rootPoint);
+    return { success: true, value: placeTransformedPoint(spatial.nodeTransform, rootPoint) };
   };
 }

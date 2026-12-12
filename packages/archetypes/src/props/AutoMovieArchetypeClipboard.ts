@@ -17,13 +17,13 @@ export namespace AutoMovieArchetypeClipboard {
    *   `stationery`.
    * @param seed Numeric seed for an omitted model. Omit it for `56055` at 168
    *   grams.
-   * @returns The board with `face` on top and `grip` at its near edge.
-   * @throws {AutoMovieArchetypeRefusal} If the catalogue model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeClipboard.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeClipboard.Affordance,
     AutoMovieArchetypeClipboard.Dimension
   > {

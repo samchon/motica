@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftCapSource,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
@@ -12,7 +14,7 @@ export namespace AutoMovieEngineLoftCapSource {
   export function retain(
     chain: IAutoMovieLoftChain,
     axis: IAutoMovieViewPart["axis"],
-  ): IAutoMovieLoftChain {
+  ): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> {
     return implementation.retain(chain, axis);
   }
 

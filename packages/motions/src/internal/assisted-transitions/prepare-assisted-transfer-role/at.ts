@@ -1,19 +1,18 @@
+import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
-  IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionHumanActionContext,
+  IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanFrame,
-} from "../../../authoring/AutoMovieMotionHumanFrame";
-
 /**
- * A frame target's world point at the action's start.
+ * A local point on the seat in its measured opening frame.
  */
 export function at(
-  context: IAutoMovieMotionHumanActionContext,
-  target: IAutoMovieMotionFrameTarget,
+  frame: IAutoMovieRigidTransform,
+  point: IAutoMovieVector3,
 ): IAutoMovieVector3 {
-  return AutoMovieMotionHumanFrame.prepareAt(context, { target })(0).position;
+  return AutoMovieEngineVector3.add(
+    frame.position,
+    AutoMovieEngineQuaternion.rotateVector(frame.rotation, point),
+  );
 }

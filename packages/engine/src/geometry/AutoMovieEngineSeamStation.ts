@@ -3,6 +3,7 @@ import type {
   IAutoMovieSeamStation,
 } from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 import { readLoftSeamCurvatures } from "../internal/loft/loftSeamSpline/readLoftSeamCurvatures";
 import { readLoftSeamSlopes } from "../internal/loft/loftSeamSpline/readLoftSeamSlopes";
 import { continueSeamStations } from "../internal/seam-station/continueSeamStations";
@@ -103,6 +104,8 @@ export namespace AutoMovieEngineSeamStation {
     chain: IAutoMovieLoftChain,
     keep: readonly number[] = [],
   ): IAutoMovieLoftChain {
-    return continueSeamStations(chain, keep);
+    const continued = continueSeamStations(chain, keep);
+    if (!continued.success) throw new Error(readGeometryFailureReason(continued));
+    return continued.value;
   }
 }

@@ -1,10 +1,12 @@
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import type { IAutoMovieMotionFrameTarget } from "@automovie/interface";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { readHumanRepeatStart } from "./readHumanRepeatStart";
 
 describe("readHumanRepeatStart", () => {
@@ -24,29 +26,29 @@ describe("readHumanRepeatStart", () => {
     const palm = { type: "hand" as const, side: "right" as const, surface: "palm" as const };
 
     assert.equal(
-      readHumanRepeatStart(ctx, {
+      requireMotionValue(readHumanRepeatStart(ctx, {
         stroke: {
           type: "between",
           from: { effector: palm, target: targetA },
           to: { effector: palm, target: targetB },
         },
-      }),
+      })),
       targetA,
     );
 
     assert.equal(
-      readHumanRepeatStart(ctx, {
+      requireMotionValue(readHumanRepeatStart(ctx, {
         stroke: {
           type: "slide",
           goal: targetB,
           along: { x: 1, y: 0, z: 0 },
           travel: 0.15,
         },
-      }),
+      })),
       targetB,
     );
 
-    const traceStart = readHumanRepeatStart(ctx, {
+    const traceStart: IAutoMovieMotionFrameTarget = requireMotionValue(readHumanRepeatStart(ctx, {
       stroke: {
         type: "trace",
         effector: palm,
@@ -59,17 +61,13 @@ describe("readHumanRepeatStart", () => {
           ],
         },
       },
-    });
+    }));
     assert.equal(traceStart.type, "offset");
     if (traceStart.type === "offset") {
       assert.equal(traceStart.of, targetA);
       assert.ok(vclose(traceStart.transform.position, { x: 0.05, y: 0.02, z: 0 }, 1e-12));
     }
 
-    assert.throws(
-      () => readHumanRepeatStart(ctx, { stroke: { type: "twist", effector: palm, angle: 30 } }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "stroke",
-    );
+    assert.equal(readMotionFinding(readHumanRepeatStart(ctx, { stroke: { type: "twist", effector: palm, angle: 30 } })).axis, "stroke");
   });
 });

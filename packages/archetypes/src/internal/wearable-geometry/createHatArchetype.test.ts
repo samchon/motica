@@ -2,16 +2,17 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { UP } from "../world-axes/UP";
 import { WORN_PROP_DRAW_THIN } from "./WORN_PROP_DRAW_THIN";
 import { createHatArchetype } from "./createHatArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createHatArchetype", (): void => {
   test("stands the crown on the brim and seats the head under the crown's inside top", (): void => {
-    const model: ReturnType<typeof createHatArchetype> = createHatArchetype({}, 17);
+    const model: Extract<ReturnType<typeof createHatArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(createHatArchetype({}, 17));
     const { width, depth, height, mass }: typeof model.dimensions = model.dimensions;
     assert.ok(
       width !== undefined && depth !== undefined && height !== undefined && mass !== undefined,

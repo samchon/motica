@@ -1,8 +1,9 @@
 import type {
   IAutoMovieBuiltFloatingBody,
   IAutoMovieBuiltPlacementBodyLocator,
-  IAutoMovieBuiltSupportSweepReport,
+  IAutoMovieConstraintError,
   IAutoMovieEnvironmentSupportReport,
+  IAutoMovieResult,
   IAutoMovieSetPieceSupport,
 } from "@automovie/interface";
 
@@ -16,15 +17,21 @@ import { environmentSupportSweep } from "./environmentSupportSweep";
 export function buildingFindings(
   buildings: readonly IAutoMovieEnvironmentSupportReport.IBuilding[],
   tolerance: number,
-): IAutoMovieSetPieceSupport[] {
-  const findings: IAutoMovieSetPieceSupport[] = [];
+): IAutoMovieResult<IAutoMovieSetPieceSupport[], IAutoMovieConstraintError> {
+  const value: IAutoMovieSetPieceSupport[] = [];
+  const errors: IAutoMovieConstraintError[] = [];
+  const warnings: IAutoMovieConstraintError[] = [];
   for (const { environment, groundY } of buildings) {
-    const report: IAutoMovieBuiltSupportSweepReport =
+    const sweep =
       environmentSupportSweep({
         environment,
         groundY,
         tolerance,
       });
+    warnings.push(...(sweep.warnings ?? []));
+    if (!sweep.success) errors.push(...sweep.errors);
+    const report = sweep.value;
+    if (report === null) continue;
     const floating: readonly IAutoMovieBuiltFloatingBody[] = report.floating.filter(
       (body: IAutoMovieBuiltFloatingBody): boolean =>
         body.body.kind === "element",
@@ -37,8 +44,11 @@ export function buildingFindings(
     for (const element of environment.elements) {
       if (element.model === null) continue;
       const node: string = `${environment.id}/${element.id}`;
-      findings.push(buildingFinding(node, element, floating, unresolved));
+      value.push(buildingFinding(node, element, floating, unresolved));
     }
   }
-  return findings;
+  const findings = warnings.length > 0 ? { warnings } : {};
+  return errors.length === 0
+    ? { success: true, value, ...findings }
+    : { success: false, value, errors, ...findings };
 }

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { prepareVector } from "./prepareVector";
 
 describe("prepareVector", () => {
@@ -92,7 +92,7 @@ describe("prepareVector", () => {
 
 
 function accept<T>(
-  result: IAutoMovieMotionPreparationSuccess<T> | IAutoMovieEngineRefusal,
+  result: IAutoMovieResult.ISuccess<T, never> | IKernelRefusal,
 ): T {
   assert.ok(result.success);
   return result.value;

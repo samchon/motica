@@ -15,7 +15,12 @@ export interface IAutoMovieMotionHumanBalanceWindow
    */
   phase?: IAutoMovieMotionHumanBalance.IInterval;
 
-  /** The full share of the needed shift before easing, from 0 to 1. */
+  /**
+   * The full share of the needed shift before easing, from 0 to 1.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   weight: number;
 
   /** Durations of the opening and closing blends in seconds. */

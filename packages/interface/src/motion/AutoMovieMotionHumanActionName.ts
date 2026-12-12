@@ -31,6 +31,7 @@ export type AutoMovieMotionHumanActionName =
   | "shift"
   | "bend"
   | "handshake"
+  | "armWrestle"
   | "pickUp"
   | "putDown"
   | "handOver"

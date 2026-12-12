@@ -80,7 +80,7 @@ describe("AutoMovieEngineMotionChain.crack", () => {
     for (const [props, axis] of cases) {
       const result = Chain.crack(props);
       assert.ok(!result.success);
-      assert.equal(result.axis, axis);
+      assert.equal(result.errors[0]!.axis, axis);
     }
   });
 });

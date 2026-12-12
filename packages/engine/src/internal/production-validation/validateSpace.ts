@@ -2,7 +2,7 @@ import type {
   IAutoMovieSpace,
   IAutoMovieSurface,
   IAutoMovieValidateSpace,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -16,7 +16,7 @@ import { validateSurface } from "./validateSurface";
  */
 export function validateSpace(
   props: IAutoMovieValidateSpace.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const path: string = "$input";
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

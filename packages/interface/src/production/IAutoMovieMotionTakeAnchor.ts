@@ -12,10 +12,18 @@ export interface IAutoMovieMotionTakeAnchor {
   /** Id of this occurrence's source shot. */
   shot: string;
 
-  /** Finite, nonnegative seconds on the edited output clock. */
+  /**
+   * Finite, nonnegative seconds on the edited output clock.
+   *
+   * @minimum 0
+   */
   outputSeconds: number;
 
-  /** Finite, nonnegative seconds on the selected shot's authored clock. */
+  /**
+   * Finite, nonnegative seconds on the selected shot's authored clock.
+   *
+   * @minimum 0
+   */
   sourceSeconds: number;
 
   /**

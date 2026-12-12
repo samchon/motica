@@ -6,6 +6,7 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeVessel } from "../../props/AutoMovieArchetypeVessel";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 const IDENTITY: IAutoMovieRigidTransform = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 
@@ -34,7 +35,7 @@ describe("createVesselArchetype", (): void => {
       { kind: "vase", diameter: 0.16 },
     ] satisfies AutoMovieArchetypeVessel.IParams[])
       for (const seed of [undefined, 31]) {
-        const vessel = AutoMovieArchetypeVessel.create(recipe, seed);
+        const vessel = requireArchetypeFixture(AutoMovieArchetypeVessel.create(recipe, seed));
         const label: string = `${JSON.stringify(recipe)}@${seed}`;
         const inside = vessel.affordance("inside");
         const floor = vessel.parts.find((part) => part.id === "floor");
@@ -54,7 +55,7 @@ describe("createVesselArchetype", (): void => {
 
   test("joins each stockpot grip bar to its wall by two arms inside the pot's outside extent", (): void => {
     for (const seed of [undefined, 31]) {
-      const pot = AutoMovieArchetypeVessel.create({ kind: "stockpot" }, seed);
+      const pot = requireArchetypeFixture(AutoMovieArchetypeVessel.create({ kind: "stockpot" }, seed));
       const shapes: IAutoMoviePhysicalShape[] = pot.shapes();
       const bare: IAutoMoviePhysicalShape[] = shapes.filter(({ id }) => !/Handle(?:Front|Back)$/.test(id));
       for (const axis of ["x", "y", "z"] as const) {

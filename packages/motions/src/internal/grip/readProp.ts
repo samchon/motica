@@ -3,6 +3,8 @@ import type {
   IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
 
+import { isHumanMissing } from "../human-performance-reading/refuseHumanMissing";
+
 /** A prop of the performance, or none where the subject names no prop. */
 export function readProp(
   context: IAutoMovieMotionHumanActionContext,
@@ -10,7 +12,8 @@ export function readProp(
 ): IAutoMovieMotionHumanPropReader | undefined {
   try {
     return context.prop(subject);
-  } catch {
+  } catch (error: unknown) {
+    if (!isHumanMissing(error, "prop", subject)) throw error;
     return undefined;
   }
 }

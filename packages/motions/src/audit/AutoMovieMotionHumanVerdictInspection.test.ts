@@ -28,8 +28,8 @@ describe("audit human verdict inspection", () => {
    * Scenarios:
    *
    * 1. A `slip` finding maps to its identity, performer path, `slip` and `seconds`
-   *    measurements with their units and limit, rank equal to the reading and no
-   *    witness time.
+   *    measurements with their units and limit, rank equal to the reading and
+   *    the same second in the typed film witness.
    * 2. A `partner` finding names both paths and finds checked coverage under its
    *    pair's key.
    * 3. Two `skate` readings of one performer in two spans give one finding at the
@@ -119,7 +119,8 @@ describe("audit human verdict inspection", () => {
       value: 1.25,
       unit: "s",
     }, "seconds measurement");
-    assert.ok(one.witness.rank === 0.02 && one.witness.time === undefined, "rank is the reading and no witness time is set");
+    assert.equal(one.witness.rank, 0.02);
+    assert.deepEqual(one.witness.time, { filmTime: 1.25 });
 
     // 2. A partner finding.
     const partner: ReturnType<
@@ -347,6 +348,7 @@ describe("audit human verdict inspection window", () => {
       ),
     );
     const seconds: number = measured(shown, "seconds");
+    assert.deepEqual(shown.witness.time, { filmTime: seconds });
     assert.ok(nclose(measured(shown, "jump"), SHOWN, 1e-6) &&
         seconds > 0.4 - 1 / 24 &&
         seconds <= 0.4 &&

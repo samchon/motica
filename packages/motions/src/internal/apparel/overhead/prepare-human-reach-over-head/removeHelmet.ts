@@ -1,10 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { prepareCustodyShare } from "../../../prepared-tracks/prepareCustodyShare";
+import { prepareCustodyShareResult } from "../../../prepared-tracks/prepareCustodyShare";
 import { ORIGIN } from "../../../reference-frames/ORIGIN";
 import { prepareHumanReachHelmetCapture } from "../prepareHumanReachHelmetCapture";
 
@@ -12,10 +14,11 @@ import { prepareHumanReachHelmetCapture } from "../prepareHumanReachHelmetCaptur
 export function removeHelmet<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanReach.IOverHead<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  const route: ReturnType<typeof prepareHumanReachHelmetCapture> =
-    prepareHumanReachHelmetCapture(context, props);
-  const bearing: IAutoMovieMotionHumanPreparedPart = prepareCustodyShare(
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const prepared = prepareHumanReachHelmetCapture(context, props);
+  if (!prepared.success) return prepared;
+  const route = prepared.value;
+  const bearing: ReturnType<typeof prepareCustodyShareResult> = prepareCustodyShareResult(
     context,
     {
       phases: props.phases,
@@ -32,12 +35,15 @@ export function removeHelmet<Instant extends string>(
     },
     route,
   );
-  return {
-    ...bearing,
+  const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(bearing.warnings ?? [])];
+  if (!bearing.success) return { ...bearing, warnings };
+  const value: IAutoMovieMotionHumanPreparedPart = {
+    ...bearing.value,
     events: [
       { name: "capture", time: route.capture },
       { name: "lifted", time: route.lifted },
       { name: "carried", time: route.carried },
     ],
   };
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

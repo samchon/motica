@@ -1,13 +1,16 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftSectionConnectSpanMixed,
   IAutoMovieLoftSectionLegacy,
+  IAutoMovieLoftSectionNative,
   IAutoMovieLoftSectionPhase,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { phase as legacyPhase } from "../engineLoftSectionLegacy/phase";
 import { phase as nativePhase } from "../engineLoftSectionNative/phase";
 import { values } from "../engineLoftViewRead/values";
-import { admitted } from "./admitted";
+import { withSectionReading } from "../withSectionReading";
 import { extension } from "./extension";
 
 /**
@@ -19,13 +22,17 @@ import { extension } from "./extension";
 export function otherPhase(
   span: IAutoMovieLoftSectionConnectSpanMixed,
   station: number,
-): (phi: number) => IAutoMovieLoftSectionPhase {
+): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<IAutoMovieLoftSectionPhase>, IAutoMovieGeometryError, null> {
   if (span.basis.kind === "view")
-    return nativePhase(admitted(values(span.basis, station)));
+    return withSectionReading(values(span.basis, station), nativePhase);
   const basis: IAutoMovieLoftSectionLegacy.IPrepared = extension(
     span,
     station,
     0,
   );
-  return (phi: number): IAutoMovieLoftSectionPhase => legacyPhase(basis, phi);
+  return {
+    success: true,
+    value: (phi: number): IAutoMovieResult<IAutoMovieLoftSectionPhase, IAutoMovieGeometryError, null> =>
+      ({ success: true, value: legacyPhase(basis, phi) }),
+  };
 }

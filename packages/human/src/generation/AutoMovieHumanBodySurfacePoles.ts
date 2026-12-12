@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanSurfaceBoundary,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieLoftChain,
@@ -13,6 +15,7 @@ import { humanBodySurfacePolesBoundary } from "../internal/body-surface/body-sur
 import { humanBodySurfacePolesCells } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolesCells";
 import { humanBodySurfacePolesDomeBase } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolesDomeBase";
 import { humanBodySurfacePolesDomed } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolesDomed";
+import { humanBodySurfacePolePoint } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolePoint";
 import { humanBodySurfacePolesPole } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolesPole";
 import { humanBodySurfacePolesZipped } from "../internal/body-surface/body-surface-poles/humanBodySurfacePolesZipped";
 
@@ -45,8 +48,11 @@ export namespace AutoMovieHumanBodySurfacePoles {
     end: "top" | "bottom",
     ring: number[],
     domes: DomeNormals,
-  ): void {
-    return humanBodySurfacePolesPole(context, target, end, ring, domes);
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
+    const point: ReturnType<typeof humanBodySurfacePolePoint> = humanBodySurfacePolePoint(context, target, end);
+    if (!point.success) return point;
+    humanBodySurfacePolesPole(context, target, end, ring, domes, point.value);
+    return { ...point, value: null };
   }
 
   /**
@@ -67,7 +73,7 @@ export namespace AutoMovieHumanBodySurfacePoles {
     context: IAutoMovieHumanSurfaceContext,
     target: IAutoMovieLoftChain,
     end: "top" | "bottom",
-  ): number | null {
+  ): ReturnType<typeof humanBodySurfacePolesDomeBase> {
     return humanBodySurfacePolesDomeBase(context, target, end);
   }
 

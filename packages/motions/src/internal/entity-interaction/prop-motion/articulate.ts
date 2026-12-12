@@ -6,11 +6,13 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieArticulatedRigReader,
+  IAutoMovieConstraintError,
   IAutoMovieMotionCycle,
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionPose,
   IAutoMovieMotionProfile,
   IAutoMovieMotionProp,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { GRID } from "./articulate-operations/GRID";
@@ -19,25 +21,53 @@ import type { IPlanned } from "./articulate-operations/IPlanned";
 import { JOIN } from "./articulate-operations/JOIN";
 import { launch } from "./articulate-operations/launch";
 import { settled } from "./articulate-operations/settled";
+import { holdEntityPlan } from "../../nonhuman-transport/holdEntityPlan";
+import { describePropMotionFinding } from "./describePropMotionFinding";
+import type { IPropMotionFinding } from "./IPropMotionFinding";
+import { refusePropMotion } from "./refusePropMotion";
 
 /**
  * Plan an entity's own joint movements.
  *
- * @throws {Error} As `AutoMovieEngineMotionProfile.prepare` refuses a
- *   profile's own figures.
+ * Reports profile and joint findings alongside the admitted pose interval.
  */
 export function articulate<Link extends string>(
   props: IAutoMovieMotionProp.IArticulateProps<Link>,
-): IAutoMovieMotionProp.ISuccess<Link> | IAutoMovieMotionProp.IFailure {
-  if (props.tracks.length === 0)
+): IAutoMovieMotionProp.IArticulateResult<Link> {
+  function refuseTrack(
+    finding: IPropMotionFinding,
+    filmTime: number = props.tracks[0]?.profile.start ?? 0,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionEntityPlan<Link>, IAutoMovieMotionProp.IError<"track">> {
+    return refusePropMotion(props.entity.id, "articulate", holdEntityPlan(props.entity, props.placement, filmTime),
+      "track", finding, { filmTime, point: props.placement.position });
+  }
+  function kernelFailure<Cause extends "track" | "pose">(
+    cause: Cause,
+    prefix: string,
+    sources: readonly IAutoMovieConstraintError[],
+    filmTime: number,
+    value: IAutoMovieMotionEntityPlan<Link>,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionEntityPlan<Link>, IAutoMovieMotionProp.IError<Cause>> {
     return {
       success: false,
+      value,
+      errors: sources.map((source: IAutoMovieConstraintError): IAutoMovieMotionProp.IError<Cause> => {
+        const field: string = source.path.replace(/^\$input\.?/, "");
+        const axis: string = cause === "pose" || field === "" ? prefix : `${prefix}.${field}`;
+        return describePropMotionFinding(props.entity.id, "articulate", cause, {
+          ...source, axis, path: `$input.${axis}`, feasible: source.feasible ?? null, source,
+        }, { filmTime, point: props.placement.position });
+      }),
+    };
+  }
+  if (props.tracks.length === 0)
+    return refuseTrack({
       axis: "tracks",
       value: 0,
-      feasible: { type: "range", minimum: 1, maximum: null, unit: "" },
+      feasible: { kind: "range", minimum: 1, maximum: null, unit: "" },
       reason: "no joint is moved",
       fix: "give at least one track",
-    };
+    });
   // Each moved link's tracks, in the order the links first appear.
   const moved: IMoved<Link>[] = [];
   const instants: IAutoMovieMotionEntityPlan.IInstant[] = [];
@@ -51,8 +81,7 @@ export function articulate<Link extends string>(
       type === undefined ||
       (type !== "revolute" && type !== "continuous" && type !== "prismatic")
     )
-      return {
-        success: false,
+      return refuseTrack({
         axis: `tracks[${i}].link`,
         value: track.link,
         feasible: null,
@@ -61,14 +90,18 @@ export function articulate<Link extends string>(
             ? `the rig has no link ${track.link}`
             : `the link ${track.link} is a ${type} joint, not one degree of freedom`,
         fix: "name a revolute, continuous or prismatic link of the rig",
-      };
+      }, track.profile.start);
     // A pendulum's one prepared plan carries its period.
-    const pendulum: AutoMovieEngineMotionProfile.IPendulumPlan | undefined =
+    const pendulum: IAutoMovieResult<AutoMovieEngineMotionProfile.IPendulumPlan, ErrorOfProfile, null> | undefined =
       track.profile.type === "pendulum"
         ? AutoMovieEngineMotionProfile.prepare(track.profile)
         : undefined;
-    const plan: IAutoMovieMotionProfile.IPlan =
+    const prepared: ReturnType<typeof AutoMovieEngineMotionProfile.prepare> =
       pendulum ?? AutoMovieEngineMotionProfile.prepare(track.profile);
+    if (!prepared.success) return kernelFailure("track", `tracks[${i}].profile`, prepared.errors, track.profile.start,
+      holdEntityPlan(props.entity, props.placement, track.profile.start));
+    const plan: IAutoMovieMotionProfile.IPlan = prepared.value;
+    const period: number | undefined = pendulum?.success === true ? pendulum.value.period : undefined;
     const known: IMoved<Link> | undefined = moved.find(
       ({ link }: IMoved<Link>): boolean => link === track.link,
     );
@@ -78,50 +111,51 @@ export function articulate<Link extends string>(
     if (previous !== undefined) {
       const last: number = previous.plan.at(previous.plan.end).value;
       if (plan.start < previous.plan.end)
-        return {
-          success: false,
+        return refuseTrack({
           axis: `tracks[${i}].profile.start`,
           value: plan.start,
           feasible: {
-            type: "range",
+            kind: "range",
             minimum: previous.plan.end,
             maximum: null,
             unit: "s",
           },
           reason: `the track begins before ${track.link}'s track before it ends`,
           fix: "begin each track of a link after the one before it ends",
-        };
+        }, plan.start);
       const first: number = plan.at(plan.start).value;
       if (Math.abs(first - last) > JOIN * Math.max(1, Math.abs(last)))
-        return {
-          success: false,
+        return refuseTrack({
           axis: `tracks[${i}].profile`,
           value: first,
-          feasible: { type: "range", minimum: last, maximum: last, unit: "" },
+          feasible: { kind: "range", minimum: last, maximum: last, unit: "" },
           reason: `the track begins at ${first}, not where ${track.link}'s track before it ends, ${last}`,
           fix: "begin each track at the value the one before it ends at",
-        };
+        }, plan.start);
     }
     list.push({
       start: plan.start,
       plan,
       profile: track.profile,
-      period: pendulum?.period,
+      period,
     });
     if (known === undefined) moved.push(tracks);
-    if (pendulum !== undefined)
-      cycles.push(
+    if (period !== undefined) {
+      const cycle: ReturnType<typeof AutoMovieEngineMotionCycle.prepareFromTime> =
         AutoMovieEngineMotionCycle.prepareFromTime({
           name: `swing:${track.link}`,
           start: plan.start,
-          frequency: 1 / pendulum.period,
-        }),
-      );
+          frequency: 1 / period,
+        });
+      if (!cycle.success) return kernelFailure("track", `tracks[${i}].profile`, cycle.errors, plan.start,
+        holdEntityPlan(props.entity, props.placement, plan.start));
+      cycles.push(cycle.value);
+    }
     if (track.launch !== undefined) {
       const t: number = launch(
         track.profile,
         plan,
-        pendulum?.period,
+        period,
         track.launch,
       );
       if (t !== Infinity)
@@ -186,6 +220,9 @@ export function articulate<Link extends string>(
   const breaks: number[] = ends.filter(
     (value: number, at: number): boolean => at === 0 || value !== ends[at - 1],
   );
+  const startTime: number = Math.min(...plans.map((plan) => plan.start));
+  const endTime: number = Math.max(...plans.map((plan) => plan.end));
+  let acceptedUntil: number | undefined;
   for (let k: number = 0; k < breaks.length; ++k) {
     const start: number = breaks[k]!;
     const span: { start: number; end: number } = {
@@ -197,54 +234,46 @@ export function articulate<Link extends string>(
       const t: number =
         span.start + ((span.end - span.start) * step) / pieces;
       const values: number[] = valuesAt(t);
-      try {
-        whole.read(
-          undefined,
-          undefined,
-          slots.map((slot: number): number | undefined =>
-            slot < 0 ? undefined : values[slot],
-          ),
-          order,
-        );
-      } catch (error) {
-        if (!(error instanceof RangeError)) throw error;
-        return {
-          success: false,
-          axis: "tracks",
-          value: t,
-          feasible: null,
-          reason: `the rig refuses the pose at ${t} s: ${error.message}`,
-          fix: "keep each joint within its limit, unlock an interlocked joint before moving it, and drive a coupled joint through its leader",
-        };
+      const resolved: IAutoMovieArticulatedRigReader.IScalarResult = whole.read(
+        undefined,
+        undefined,
+        slots.map((slot: number): number | undefined => slot < 0 ? undefined : values[slot]),
+        order,
+      );
+      if (!resolved.success) {
+        const value: IAutoMovieMotionEntityPlan<Link> = acceptedUntil === undefined
+          ? holdEntityPlan(props.entity, props.placement, startTime)
+          : entityPlan(acceptedUntil, true);
+        return kernelFailure("pose", "tracks", resolved.errors, t, value);
       }
+      acceptedUntil = t;
     }
   }
-  return {
-    success: true,
-    plan: {
+  return { success: true, value: entityPlan(endTime, false) };
+
+  function entityPlan(end: number, partial: boolean): IAutoMovieMotionEntityPlan<Link> {
+    return {
       entity: props.entity,
-      start: Math.min(
-        ...plans.map((p: IAutoMovieMotionProfile.IPlan): number => p.start),
-      ),
-      end: Math.max(
-        ...plans.map((p: IAutoMovieMotionProfile.IPlan): number => p.end),
-      ),
+      start: startTime,
+      end,
       pose: (t: number): IAutoMovieMotionPose<Link> => ({
         root: {
           position: { ...props.placement.position },
           rotation: { ...props.placement.rotation },
         },
         links: {},
-        travels: travelsAt(t),
+        travels: travelsAt(partial ? Math.min(t, end) : t),
       }),
       rate: (): null => null,
-      cycles,
-      instants: instants.sort(
+      cycles: partial ? [] : cycles,
+      instants: (partial ? instants.filter((instant) => instant.time <= end) : instants).sort(
         (
           a: IAutoMovieMotionEntityPlan.IInstant,
           b: IAutoMovieMotionEntityPlan.IInstant,
         ): number => a.time - b.time,
       ),
-    },
-  };
+    };
+  }
 }
+
+type ErrorOfProfile = Extract<ReturnType<typeof AutoMovieEngineMotionProfile.prepare>, { success: false }>["errors"][number];

@@ -1,4 +1,8 @@
-import type { IAutoMovieMotionOscillator } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionOscillator,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import { oscillatorPeak } from "../internal/motion-oscillator/oscillatorPeak";
 import { oscillatorPrepareAdvance } from "../internal/motion-oscillator/oscillatorPrepareAdvance";
@@ -64,9 +68,7 @@ export namespace AutoMovieEngineMotionOscillator {
   }
 
   /** A response that remains compressive and within the material's travel. */
-  export interface ISupportSuccess {
-    /** Marks a valid support response. */
-    success: true;
+  export interface ISupportResponse {
     /** Greatest depth, including the static limit, metres. */
     peak: number;
     /** Depth under the sustained load at rest, metres. */
@@ -76,17 +78,18 @@ export namespace AutoMovieEngineMotionOscillator {
   }
 
   /** A response outside the domain of an attached compressive support. */
-  export interface ISupportFailure {
-    /** Marks a refused support response. */
-    success: false;
-
+  export interface ISupportError extends IAutoMovieConstraintError {
     /**
      * `parameter` for a nonpositive frequency, acceleration or travel or a
      * negative speed, `travel` when the peak depth exceeds the travel, and
      * `separation` when the reaction would pull after an overshoot.
      */
-    type: "parameter" | "travel" | "separation";
+    readonly cause: "parameter" | "travel" | "separation";
   }
+
+  /** The admissible support response or its physical constraints. */
+  export type ISupportResult =
+    IAutoMovieResult<ISupportResponse, ISupportError, null>;
 
   /**
    * Prepare a single critically damped support mode from an arriving velocity.
@@ -98,7 +101,7 @@ export namespace AutoMovieEngineMotionOscillator {
    * gymnastics mats use multiple viscoelastic modes (Mills, Pain and Yeadon,
    * 2006, https://doi.org/10.1123/jab.22.2.103).
    */
-  export function prepareSupport(props: ISupport): ISupportSuccess | ISupportFailure {
+  export function prepareSupport(props: ISupport): ISupportResult {
     return oscillatorPrepareSupport(props);
   }
 

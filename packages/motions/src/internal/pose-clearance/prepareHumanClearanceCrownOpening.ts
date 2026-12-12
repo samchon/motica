@@ -4,7 +4,9 @@ import {
   AutoMovieEngineMotionSampling,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -25,7 +27,7 @@ export function prepareHumanClearanceCrownOpening({
   read,
   bow,
   refuse,
-}: IPrepareHumanClearanceCrownOpeningProps): (t: number) => number {
+}: IPrepareHumanClearanceCrownOpeningProps): IAutoMovieResult<(t: number) => number, IAutoMovieMotionError, null> {
   const { share }: AutoMovieEngineMotionSampling.IMinimumJerk =
     AutoMovieEngineMotionSampling.prepareMinimumJerk();
   const crownAt: ReturnType<typeof prepareHumanTrunkRegion> =
@@ -50,7 +52,7 @@ export function prepareHumanClearanceCrownOpening({
       return over(trial(ratio));
     }
     const excess: number = overAt(1);
-    if (excess > 0) refuse(t, excess);
+    if (excess > 0) return refuse(t, excess);
     // The least share that clears, to the sixteen halvings of the share
     // this search has always kept: the bow is opaque here, so no rate of the
     // crown per share scales a film tolerance onto it.
@@ -72,7 +74,7 @@ export function prepareHumanClearanceCrownOpening({
       needs.length,
       (index: number): number => needs[index]!.at,
     );
-  return (t: number): number => {
+  const value: (t: number) => number = (t: number): number => {
     const lo: number = firstNeeded(t - radius);
     let most: number = 0;
     for (let i: number = lo; i < needs.length; i++) {
@@ -91,4 +93,5 @@ export function prepareHumanClearanceCrownOpening({
     }
     return most;
   };
+  return { success: true, value };
 }

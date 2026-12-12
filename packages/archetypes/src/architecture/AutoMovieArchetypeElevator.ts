@@ -32,15 +32,13 @@ export namespace AutoMovieArchetypeElevator {
    * @param seed The seed that draws each height not given and every dimension
    *   left free inside its band; absent, the least heights and the middle of
    *   each band.
-   * @returns The lift car.
-   * @throws {AutoMovieArchetypeRefusal} For a car height the guide does not
-   *   list, a door height it does not list or one not below the car's, or a
-   *   fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeElevator.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeElevator.Affordance,
     AutoMovieArchetypeElevator.Dimension
   > {

@@ -1,5 +1,9 @@
 import { AutoMovieEngineText } from "@automovie/engine";
-import type { IAutoMovieMeshRayHit } from "@automovie/interface";
+import type {
+  IAutoMovieMeshRayHit,
+  IAutoMovieNearSurfaceError,
+  IAutoMovieResult,
+} from "@automovie/interface";
 import * as THREE from "three";
 
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
@@ -11,6 +15,7 @@ import { frameInspectionRay } from "../diagnostic-overlays/frameInspectionRay";
 import type { INearSurfaceTally } from "./INearSurfaceTally";
 import { NEAR_SURFACE_GRID } from "./NEAR_SURFACE_GRID";
 import { drawnHit } from "./drawnHit";
+import { refuseCameraMeasurement } from "./refuseCameraMeasurement";
 
 /**
  * Estimate near non-subject coverage from a 24 by 24 ray grid.
@@ -20,7 +25,7 @@ import { drawnHit } from "./drawnHit";
  */
 export function measureInspectionNearSurface(
   props: AutoMovieRenderInspectionCamera.INearSurfaceProps,
-): AutoMovieRenderInspectionCamera.INearSurfaceResult {
+): IAutoMovieResult<AutoMovieRenderInspectionCamera.INearSurface, IAutoMovieNearSurfaceError, null> {
   const {
     scene,
     camera,
@@ -53,7 +58,11 @@ export function measureInspectionNearSurface(
       opaqueOnly: true,
       triangleBudget,
     });
-  if (!snapshot.success) return { success: false, reason: snapshot.reason };
+  if (!snapshot.success)
+    return refuseCameraMeasurement(
+      "near-surface", "over-budget", "$input.triangleBudget", triangleBudget,
+      snapshot.reason, "Increase the triangle budget for the near-surface measurement.",
+    );
 
   // Which snapshotted surfaces a subject root holds.
   const held: Set<THREE.Object3D> = new Set<THREE.Object3D>();

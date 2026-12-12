@@ -19,13 +19,12 @@ export namespace AutoMovieArchetypePourVessel {
    *
    * @param params Vessel kind, scene id and any fixed dimensions.
    * @param seed Draws remaining dimensions. Omit it to use the band midpoints.
-   * @returns The model and its three rigid contact sites.
-   * @throws {AutoMovieArchetypeRefusal} For an out-of-band fixed dimension.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypePourVessel.IParams,
     seed?: number,
-  ): AutoMovieArchetype<PourVesselAffordance, PourVesselDimension> {
+  ): AutoMovieArchetype.IConstruction<PourVesselAffordance, PourVesselDimension> {
     return createPourVesselArchetype(params, seed);
   }
 

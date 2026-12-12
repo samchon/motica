@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -16,10 +18,10 @@ export function prepareFootCommandFrame(
   side: AutoMovieHumanSide,
   command: "bounce" | "slide",
   start: number,
-): IFootCommandFrame {
+): IAutoMovieResult<IFootCommandFrame, IAutoMovieMotionError, null> {
   const support: IAutoMovieMotionHumanContactWindow.ISupport =
     humanSupportFrameContact(context, `${side}Foot`);
-  if (support.kind === "ground") return { support };
+  if (support.kind === "ground") return { success: true, value: { support } };
   let target: IAutoMovieMotionFrameTarget;
   if (support.kind === "prop")
     target = support.point === undefined
@@ -33,9 +35,16 @@ export function prepareFootCommandFrame(
       ? { type: "link", entity: support.subject, link: site.bone }
       : { type: "site", entity: support.subject, site: site.region };
   }
-  return {
+  const at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target });
+  // Bounce starts from the entry ankle. Slide starts from the displayed foot.
+  const opened: ReturnType<typeof at> = at(command === "bounce" ? 0 : start);
+  if (!opened.success) return opened;
+  const value: IFootCommandFrame = {
     support,
     input: { name: `foot.${command} ${side} ${start}`, target },
-    at: AutoMovieMotionHumanFrame.prepareAt(context, { target }),
+    opening: opened.value,
+    ...(command === "slide" ? { at } : {}),
   };
+  return { ...opened, value };
 }

@@ -1,4 +1,4 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../core/AutoMovieArchetypeTrajectory";
@@ -66,14 +66,24 @@ export namespace AutoMovieArchetypeEquineFordPlan {
    * (forelimb and hindlimb studies, Table 1); one cycle serves both ends here.
    */
   export interface ISwim {
-    /** The straight distance swum, metres, positive. */
+    /**
+     * The straight distance swum, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
     /**
      * The swimming speed, metres per second, positive; also the wading's end
      * speed and the climbing's start speed.
+     *
+     * @exclusiveMinimum 0
      */
     speed: number;
-    /** One stroke cycle, seconds, positive. */
+    /**
+     * One stroke cycle, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     cycle: number;
     /**
      * The neutral back's depth below the water while floating, metres; negative
@@ -104,7 +114,11 @@ export namespace AutoMovieArchetypeEquineFordPlan {
      * ground under its start is its datum.
      */
     recovery: IGrounded;
-    /** Each cut's inertialization decay, seconds, positive. */
+    /**
+     * Each cut's inertialization decay, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     transition: number;
   }
 
@@ -131,9 +145,10 @@ export namespace AutoMovieArchetypeEquineFordPlan {
     instants: readonly IInstant[];
     /**
      * The crossing at a film second; before 0 the wading's start and after the
-     * end the climbing's end.
+     * end the climbing's end. A refused contact or clearance can carry the
+     * displayed pose together with its findings.
      */
-    sample: (seconds: number) => ISample<Id, D>;
+    sample: (seconds: number) => IAutoMovieResult<ISample<Id, D>, IAutoMovieArchetypeError>;
   }
 
   /**

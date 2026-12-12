@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+
 /**
  * Loft construction diagnostics, and borrowed arrays branded by admission
  * checks.
@@ -33,6 +35,9 @@ export namespace IAutoMovieLoftContract {
      * when available.
      */
     detail: string;
+
+    /** Findings retained from the operation that rejected this premise. */
+    findings?: readonly IAutoMovieGeometryError[];
   }
 
   /**

@@ -7,8 +7,10 @@ import {
 import type {
   IAutoMovieAffordance,
   IAutoMovieMotionFrameTargetSite,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPropReader,
   IAutoMoviePhysicalShapeBox,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,18 +28,22 @@ export function flatButtonIndex(
   slider: IAutoMovieAffordance,
   box: IAutoMoviePhysicalShapeBox,
   thumb: IAutoMovieAffordance,
-): IAutoMovieAffordance {
+  filmTime?: number,
+): IAutoMovieResult<IAutoMovieAffordance, IAutoMovieMotionError, null> {
   const axis: string = "fastener.button";
   if (target.entity !== reader.prop.subject || target.site === thumb.id)
-    fastenAffordance(axis, target, "the flat button needs distinct faces on the same prop", "name its opposite index face");
-  const index: IAutoMovieAffordance = prepareHumanFastenGeometryFastenSite(
+    return fastenAffordance(axis, target, "the flat button needs distinct faces on the same prop", "name its opposite index face", filmTime);
+  const found: ReturnType<typeof prepareHumanFastenGeometryFastenSite> = prepareHumanFastenGeometryFastenSite(
     reader,
     target.site,
     axis,
+    filmTime,
   );
+  if (!found.success) return found;
+  const index: IAutoMovieAffordance = found.value;
   if (thumb.kind !== "surface" || index.kind !== "surface" || index.follows !== undefined ||
       index.rides !== slider.id || thumb.materialPart !== box.id || index.materialPart !== box.id)
-    fastenAffordance(axis, target, "both faces must name the same box and ride its slider", "bind both surfaces to the slider's box part");
+    return fastenAffordance(axis, target, "both faces must name the same box and ride its slider", "bind both surfaces to the slider's box part", filmTime);
   const normal: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     box.transform.rotation,
     UP,
@@ -52,7 +58,7 @@ export function flatButtonIndex(
     if (AutoMovieEngineVector3.dot(prepareHumanFastenGeometryOutward(face), out) < PREPARE_HUMAN_FASTEN_GEOMETRY_OPPOSITION ||
         AutoMovieEngineVector3.distance(face.frame.translation, anchor(ORIGIN, out).point) >
           AutoMovieEngineFilmTolerance.REFINEMENT)
-      fastenAffordance(axis, face.id, "the sites must point out from the centres of the two broad faces", "place them on the box's opposite local Y faces");
+      return fastenAffordance(axis, face.id, "the sites must point out from the centres of the two broad faces", "place them on the box's opposite local Y faces", filmTime);
   }
-  return index;
+  return found;
 }

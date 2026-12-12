@@ -13,6 +13,8 @@ export interface IAutoMoviePlanarRegionExtrusion extends IAutoMoviePlanarRegion 
    * Positive finite depth in metres along local Z. The caps are placed at the
    * negative and positive half-depth. Supply a half-depth that remains nonzero
    * when represented.
+   *
+   * @exclusiveMinimum 0
    */
   depth: number;
 }

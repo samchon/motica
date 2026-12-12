@@ -3,6 +3,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { ISurface } from "./ISurface";
+
 /**
  * One plant of a foot on the planned walk and the support it bears on.
  */
@@ -25,7 +27,7 @@ export interface IPlant {
   /**
    * Named material frame that carries this footprint after touchdown.
    */
-  site?: string;
+  surface?: ISurface;
 
   /**
    * How far it is slid along a surface to keep off an edge, and lifted onto a

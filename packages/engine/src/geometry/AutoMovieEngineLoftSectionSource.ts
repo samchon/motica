@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionSource,
   IAutoMovieLoftSectionSourceFamily,
   IAutoMovieLoftViewSource,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftSectionSource";
@@ -28,7 +30,7 @@ export namespace AutoMovieEngineLoftSectionSource {
     chain: IAutoMovieLoftChain,
     lo: number,
     hi: number,
-  ): IAutoMovieLoftSectionSource.ISource | null {
+  ): IAutoMovieResult<IAutoMovieLoftSectionSource.ISource | null, IAutoMovieGeometryError, null> {
     return implementation.validate(chain, lo, hi);
   }
 
@@ -36,7 +38,7 @@ export namespace AutoMovieEngineLoftSectionSource {
   export function endpoint(
     layer: IAutoMovieLoftChain.ILayer,
     expectedWidth?: number,
-  ): IAutoMovieLoftSectionSource.IEndpoint | null {
+  ): IAutoMovieResult<IAutoMovieLoftSectionSource.IEndpoint | null, IAutoMovieGeometryError, null> {
     return implementation.endpoint(layer, expectedWidth);
   }
 

@@ -28,6 +28,8 @@ export interface IAutoMovieMotionHumanBladeExchange {
   /**
    * Nonnegative film seconds between the block's start and the opening's
    * decisive cue. The placed block supplies its own stroke cue.
+   *
+   * @minimum 0
    */
   readonly blockLeadDuration: number;
 

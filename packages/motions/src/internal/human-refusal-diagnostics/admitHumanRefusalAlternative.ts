@@ -1,17 +1,17 @@
-import type { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { createHumanMotionAbort } from "./humanMotionAbort";
 
 /** Preserve the declared alternative and the repair for an empty choice. */
 export function admitHumanRefusalAlternative<Value extends string>(
   axis: string,
   value: string,
   values: readonly Value[],
-  Refusal: typeof AutoMovieMotionHumanRefusal,
+  Refusal: typeof createHumanMotionAbort,
 ): Value {
   const found: Value | undefined = values.find(
     (candidate: Value): boolean => candidate === value,
   );
   if (found !== undefined) return found;
-  throw new Refusal({
+  throw Refusal({
     kind: "parameter",
     axis,
     value,

@@ -15,25 +15,34 @@ import type { IBakeJob } from "./IBakeJob";
  */
 export namespace BakeJobs {
   /**
+   * First published takes of the visible scenes that play.
+   *
+   * @param catalog Scenes in page order.
+   * @returns The scene jobs in the same order.
+   */
+  export function scenes(catalog: readonly IScene[]): IBakeJob[] {
+    return catalog.filter(
+      (scene: IScene): boolean =>
+        scene.hidden !== true && SceneStatus.of(scene).kind === "plays",
+    ).map((scene: IScene): IBakeJob => {
+      const take: IScene.ITake | undefined = scene.takes[0];
+      if (take === undefined) throw new Error(`${scene.id} has no published take to bake`);
+      return {
+        kind: "scene",
+        id: scene.id,
+        composition: SceneTake.apply(scene.composition!, take),
+        view: scene.camera.view,
+        from: 0,
+      };
+    });
+  }
+
+  /**
    * Every job, scenes first, in the order the pages list them.
    *
    * @returns The jobs.
    */
   export function list(): IBakeJob[] {
-    const scenes: IBakeJob[] = SCENES.filter(
-      (scene: IScene): boolean =>
-        scene.hidden !== true &&
-        scene.takes.length !== 0 &&
-        SceneStatus.of(scene).kind === "plays",
-    ).map(
-      (scene: IScene): IBakeJob => ({
-        kind: "scene",
-        id: scene.id,
-        composition: SceneTake.apply(scene.composition!, scene.takes[0]!),
-        view: scene.camera.view,
-        from: 0,
-      }),
-    );
     const reference: IMotionReference = MotionReference.read();
     const motions: IBakeJob[] = [];
     const seen: Set<string> = new Set<string>();
@@ -56,7 +65,7 @@ export namespace BakeJobs {
         from: MotionUsage.OPENING,
       });
     }
-    return [...scenes, ...motions];
+    return [...scenes(SCENES), ...motions];
   }
 
   /**

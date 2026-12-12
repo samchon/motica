@@ -17,13 +17,13 @@ export namespace AutoMovieArchetypeMoldedCrate {
    *   their bands. The default ID is `scenicContainer`.
    * @param seed Numeric seed for omitted values. Seedless outer sizes are 0.35
    *   by 0.35 by 0.28 metres in X/Z/Y order.
-   * @returns The open crate and its supported interior floor.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeMoldedCrate.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeMoldedCrate.Affordance,
     AutoMovieArchetypeMoldedCrate.Dimension
   > {

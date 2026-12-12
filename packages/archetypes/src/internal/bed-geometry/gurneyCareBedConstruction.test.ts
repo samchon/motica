@@ -5,6 +5,7 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { BedConstructionGurneyContact } from "./BedConstructionGurneyContact";
 import { drawBedConstruction } from "./drawBedConstruction";
 import { gurneyCareBedConstruction } from "./gurneyCareBedConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 const SIDES: readonly ["leftSide" | "rightSide", number][] = [
@@ -18,7 +19,7 @@ function near(actual: number, expected: number, label: string): void {
 
 describe("gurneyCareBedConstruction", (): void => {
   test("raises a Prime stretcher's 0.14 m mattress on its litter over its 20 cm casters touching the floor", (): void => {
-    const { builder, d } = drawBedConstruction<BedConstructionGurneyContact>("gurney", { litter: 0.6 }, 5);
+    const { builder, d } = requireArchetypeFixture(drawBedConstruction<BedConstructionGurneyContact>("gurney", { litter: 0.6 }, 5));
     gurneyCareBedConstruction(builder, d);
     const gurney = builder.build(100);
     const surface = gurney.affordance("surface");

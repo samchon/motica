@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -12,12 +13,10 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
 import { HumanHandShape } from "../../hand-kinematics/presets/HumanHandShape";
 import { preparePlace as humanHandPreparePlace } from "../../hand-placement/human-hand/preparePlace";
@@ -36,6 +35,7 @@ import { planCrabWalkContacts } from "./planCrabWalkContacts";
 import { prepareCrabWalkBoundsHeight } from "./prepareCrabWalkBoundsHeight";
 import { prepareCrabWalkClock } from "./prepareCrabWalkClock";
 import { prepareCrabWalkStep } from "./prepareCrabWalkStep";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Plan a crab walk.
@@ -48,36 +48,38 @@ import { prepareCrabWalkStep } from "./prepareCrabWalkStep";
 export function planHumanCrabWalk<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   params: IAutoMovieMotionHumanBase.ICrabWalk<Instant>,
-  route: ICrabWalkRoute = measureCrabWalkRoute(
-    params.to,
-    context.body.measure.stature,
-  ),
-): IHumanPlan {
+  measuredRoute?: ICrabWalkRoute,
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const start: number = params.phases.time(params.start);
   const settled: number = params.phases.time(params.settled);
   const arrived: number = params.phases.time(params.arrived);
   if (settled <= start || arrived <= settled)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "arrived",
       value: params.arrived,
       reason: "the settle and travel need two successive nonempty windows",
       fix: "name distinct opening, settled and arrival instants in order",
-    });
+    }], start);
   const stature: number = body.measure.stature;
-  const height: number = prepareCrabWalkBoundsHeight(body.measure)(
+  const route: ICrabWalkRoute = measuredRoute ?? measureCrabWalkRoute(params.to, stature);
+  const raised: ReturnType<ReturnType<typeof prepareCrabWalkBoundsHeight>> = prepareCrabWalkBoundsHeight(body.measure)(
     params.height ?? 0.22,
   );
+  if (!raised.success) return raised;
+  const height: number = raised.value;
   const to: IAutoMovieVector3 = params.to;
   const shape: IShape =
     params.backbend === true
       ? HUMAN_CRAB_WALK_SHAPES.backbend
       : HUMAN_CRAB_WALK_SHAPES.plain;
-  const arched: IAutoMovieMotionHumanPosture["joints"] = crabWalkBoundsArch(
+  const arch: ReturnType<typeof crabWalkBoundsArch> = crabWalkBoundsArch(
     body,
     shape.arch,
   );
+  if (!arch.success) return arch;
+  const arched: IAutoMovieMotionHumanPosture["joints"] = arch.value;
 
   // The travel in the world, and the heading the body takes: the feet lead
   // along it, or the head does.
@@ -274,7 +276,7 @@ export function planHumanCrabWalk<Instant extends string>(
     params.start,
     params.settled,
   );
-  return {
+  const value: IHumanPlan = {
     end,
     events: [],
     contacts,
@@ -284,4 +286,5 @@ export function planHumanCrabWalk<Instant extends string>(
       return mix(entering(held));
     },
   };
+  return { success: true, value };
 }

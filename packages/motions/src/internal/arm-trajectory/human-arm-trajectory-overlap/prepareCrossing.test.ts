@@ -100,7 +100,7 @@ describe("prepareCrossing", () => {
     ];
     const placed: IAutoMovieMotionHumanArmGeometry.IPlaced = preparePlaceHumanArm(
       left,
-    )(first)(fixture.zero());
+    )(first)(fixture.rest(left));
     const context: IHumanArmTrajectoryModelContext = {
       ...fixture.context([left], [[first]], [0], true),
       allowed: () => -1 / 128,
@@ -154,7 +154,7 @@ describe("prepareCrossing", () => {
       1 / 32,
     );
     const partner: IAutoMovieMotionHumanArmGeometry.IPlaced =
-      preparePlaceHumanArm(right)(second)(fixture.zero());
+      preparePlaceHumanArm(right)(second)(fixture.rest(right));
     const crossing: IHumanArmTrajectoryModelContext = {
       ...fixture.context([left, right], [[first], [second]], [0], true),
       between: (a) => (a === 0 ? -1 / 256 : 0),
@@ -185,9 +185,9 @@ describe("prepareCrossing", () => {
     assert.ok(nclose(directions[1]!.short, 1000 * (1 / 32 - 3 / 128), GAP_ROUNDING_MM), "the opposite crossing keeps the whole depth");
     const held = prepareCrossing({
       ...crossing,
-      grasped: (a) => (a === 0 ? Infinity : undefined),
+      grasped: (a) => (a === 0 ? 0 : undefined),
     })(0)(placed, partner);
-    assert.deepStrictEqual([...held.values()].map((pair) => pair.a), [1], "only the unbounded grasp direction is excused");
+    assert.ok(held.some(({ a, short }) => a === 0 && short > 0), "a grasp without a fitted depth still reports penetration");
   });
 });
 
@@ -227,7 +227,7 @@ function readClusterCertificate(
   );
   const placed: IAutoMovieMotionHumanArmGeometry.IPlaced = preparePlaceHumanArm(
     arm,
-  )(frame)(fixture.zero());
+  )(frame)(fixture.rest(arm));
   const colliders: IPlacedHumanArmColliders =
     preparePlacedHumanArmColliders(frame)(placed);
   const context: IHumanArmTrajectoryModelContext = fixture.context(

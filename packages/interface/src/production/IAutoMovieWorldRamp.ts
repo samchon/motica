@@ -20,6 +20,8 @@ export namespace IAutoMovieWorldRamp {
     /**
      * Finite positive full width in metres perpendicular to the centerline; the
      * footprint extends half this distance on each side.
+     *
+     * @exclusiveMinimum 0
      */
     width: number;
     /** Finite world Y in metres at from; may be negative. */

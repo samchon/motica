@@ -1,5 +1,6 @@
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeManoeuvre } from "../../core/AutoMovieArchetypeManoeuvre";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { admitSpeedManoeuvre } from "./admitSpeedManoeuvre";
 import { arcManoeuvreArchetype } from "./arcManoeuvreArchetype";
@@ -11,31 +12,37 @@ export function wheelManoeuvreArchetype(
   wheel: AutoMovieArchetypeManoeuvre.IWheel,
   range: AutoMovieArchetypeManoeuvre.ISpeedRange,
   step: number,
-): AutoMovieArchetypeTrajectory.ISample[][] {
-  if (wheel.files < 1)
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeTrajectory.ISample[][]> {
+  const maximumFiles: number = 2 ** 32 - 1;
+  if (wheel.files < 1 || wheel.files > maximumFiles)
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "files",
       value: wheel.files,
-      feasible: { kind: "range", minimum: 1, maximum: null, unit: "" },
+      feasible: { kind: "range", minimum: 1, maximum: maximumFiles, unit: "" },
       reason: `a line of ${wheel.files} files does not wheel`,
       fix: "give a whole number of files",
     });
   const width: number = (wheel.files - 1) * wheel.spacing;
-  const omega: number = rateManoeuvre(archetype, {
+  const rate = rateManoeuvre(archetype, {
     ...wheel,
     radius: wheel.inner,
   });
-  admitSpeedManoeuvre(archetype, "inner", wheel.inner, omega, range, width);
-  return Array.from(
-    { length: wheel.files },
-    (_: unknown, file: number): AutoMovieArchetypeTrajectory.ISample[] =>
-      arcManoeuvreArchetype(
-        archetype,
-        { ...wheel, radius: wheel.inner + file * wheel.spacing },
-        range,
-        step,
-      ),
-  );
+  if (!rate.success) return rate;
+  const speed = admitSpeedManoeuvre(archetype, "inner", wheel.inner, rate.value, range, width);
+  if (!speed.success) return speed;
+  const files: AutoMovieArchetypeTrajectory.ISample[][] = [];
+  const count: number = Math.floor(wheel.files);
+  for (let file: number = 0; file < count; ++file) {
+    const arc = arcManoeuvreArchetype(
+      archetype,
+      { ...wheel, radius: wheel.inner + file * wheel.spacing },
+      range,
+      step,
+    );
+    if (!arc.success) return arc;
+    files.push(arc.value);
+  }
+  return { success: true, value: files };
 }

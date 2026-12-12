@@ -7,9 +7,6 @@ export interface IAutoMovieMotionLeggedMoved<
   Effector extends string = string,
   Link extends string = string,
 > {
-  /** The discriminator. */
-  success: true;
-
   /** The footfall plan the movement keeps, as `plan` gives it. */
   footfalls: IAutoMovieMotionLegged.IPlan<Gait, Effector>;
 

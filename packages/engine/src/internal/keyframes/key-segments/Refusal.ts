@@ -1,3 +1,3 @@
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 
-export type Refusal = IAutoMovieEngineRefusal<"domain" | "velocity">;
+export type Refusal = IKernelRefusal<"domain" | "velocity">;

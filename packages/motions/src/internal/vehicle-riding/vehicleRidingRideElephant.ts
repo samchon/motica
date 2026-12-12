@@ -1,16 +1,14 @@
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
-} from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanEntry,
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
 import type { AutoMovieMotionHumanVehicleRiding } from "../../carrier/AutoMovieMotionHumanVehicleRiding";
-import { AutoMovieMotionHumanRefusal } from "../../law/index";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Ride a moving elephant astride, with the seat and both thighs carried at
@@ -18,31 +16,34 @@ import { AutoMovieMotionHumanRefusal } from "../../law/index";
  */
 export function vehicleRidingRideElephant(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanVehicleRiding.ISeatRide>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { duration, ...seat }: AutoMovieMotionHumanVehicleRiding.ISeatRide = context.params;
-  AutoMovieMotionHumanEntry.base(context, ["seated"]);
-  const phases = AutoMovieMotionHumanPhases.sequence(context, {
+  const seated: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["seated"]);
+  if (!seated.success) return seated;
+  const timed: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("duration", duration, {
+    kind: "range", minimum: 0, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!timed.success) return timed;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"riding">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       {
         name: "riding",
-        length: AutoMovieMotionHumanRefusal.Bound.above(
-          "duration",
-          duration,
-          0,
-          "s",
-        ),
+        length: timed.value,
         fixed: true,
       },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const support: ReturnType<typeof AutoMovieMotionHumanBase.ride> = AutoMovieMotionHumanBase.ride(context, {
+    ...seat,
     phases,
-    base: AutoMovieMotionHumanBase.ride(context, {
-      ...seat,
-      phases,
-      posture: "astride",
-    }),
+    posture: "astride",
+  });
+  return prepareHumanSupportedAction(context, phases, support, (base) => AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
     parts: [],
     decisive: "riding",
-  });
+  }));
 }

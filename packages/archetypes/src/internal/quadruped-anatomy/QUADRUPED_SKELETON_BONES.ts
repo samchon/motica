@@ -1,8 +1,9 @@
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 
 /**
- * Every bone of the quadruped's rigid skeleton, parent first: the order its
- * frames and joints are listed in.
+ * Every bone of the quadruped's rigid skeleton, parent first: the places its
+ * frames and joints are listed at here. An engine rig reader keeps its own
+ * order (`prepareQuadrupedRigOrder` translates).
  */
 export const QUADRUPED_SKELETON_BONES: readonly AutoMovieArchetypeQuadrupedBody.Bone[] = [
   "trunk",
@@ -16,10 +17,12 @@ export const QUADRUPED_SKELETON_BONES: readonly AutoMovieArchetypeQuadrupedBody.
   "head",
   "leftForeHumerus",
   "rightForeHumerus",
+  "tailMiddle",
   "leftHindTibia",
   "rightHindTibia",
   "leftForeRadius",
   "rightForeRadius",
+  "tailTip",
   "leftHindCannon",
   "rightHindCannon",
   "leftForeCannon",
@@ -28,4 +31,8 @@ export const QUADRUPED_SKELETON_BONES: readonly AutoMovieArchetypeQuadrupedBody.
   "rightHindPastern",
   "leftForePastern",
   "rightForePastern",
+  "jaw",
+  "lip",
+  "leftEar",
+  "rightEar",
 ];

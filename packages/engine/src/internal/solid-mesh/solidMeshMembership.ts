@@ -5,8 +5,7 @@ import type {
 
 import { solidCycleCentre } from "../solid-cycle/solidCycleCentre";
 import { solidCycleFoot } from "../solid-cycle/solidCycleFoot";
-import { solidCycleRead } from "../solid-cycle/solidCycleRead";
-import type { ISolidMeshMembershipLoop } from "./ISolidMeshMembershipLoop";
+import { solidCycleReadPolyline } from "../solid-cycle/solidCycleReadPolyline";
 
 /**
  * Explain a failed reading against the unchanged polyline source.
@@ -18,20 +17,13 @@ export function solidMeshMembership(
   source: (u: number, v: number) => boolean,
   u: number,
   v: number,
-): string {
-  const loops: ISolidMeshMembershipLoop[] = input.loops.map(
+): IAutoMovieSolidMesh.IMembership {
+  const loops: IAutoMovieSolidMesh.IMembershipLoop[] = input.loops.map(
     (
       loop: IAutoMovieSolidMesh.ILoop,
       index: number,
-    ): {
-      index: number;
-      kind: IAutoMovieSolidMesh.ILoop["kind"];
-      kept: boolean;
-      centre: [number, number];
-      foot: IAutoMovieSolidCycle.IFoot | null;
-      edge: [number, number][];
-    } => {
-      const kept: boolean = solidCycleRead(
+    ): IAutoMovieSolidMesh.IMembershipLoop => {
+      const kept: boolean = solidCycleReadPolyline(
         loop,
         u,
         v,
@@ -40,32 +32,31 @@ export function solidMeshMembership(
       const foot: IAutoMovieSolidCycle.IFoot | null = kept
         ? null
         : solidCycleFoot(loop, u, v, input.surface.period);
+      const [centerU, centerV] = solidCycleCentre(loop);
+      const edge: IAutoMovieSolidCycle.IChartPoint[] = [];
+      if (foot !== null)
+        for (const [a, b] of [
+          loop.chart[foot.segment]!,
+          loop.chart[(foot.segment + 1) % loop.chart.length]!,
+        ])
+          edge.push({ u: a, v: b });
       return {
         index,
         kind: loop.kind,
         kept,
-        centre: solidCycleCentre(loop),
+        centre: { u: centerU, v: centerV },
         foot,
-        edge:
-          foot === null
-            ? []
-            : [
-                loop.chart[foot.segment]!,
-                loop.chart[(foot.segment + 1) % loop.chart.length]!,
-              ],
+        edge,
       };
     },
   );
-  return JSON.stringify({
-    query: [u, v],
+  return {
+    query: { u, v },
     source: source(u, v),
     residual: false,
-    stationDomain: [
-      input.stations[0],
-      input.stations[input.stations.length - 1],
-    ],
-    phaseDomain: [input.phases[0], input.phases[input.phases.length - 1]],
+    stationDomain: { start: input.stations[0]!, end: input.stations[input.stations.length - 1]! },
+    phaseDomain: { start: input.phases[0]!, end: input.phases[input.phases.length - 1]! },
     period: input.surface.period,
     loops,
-  });
+  };
 }

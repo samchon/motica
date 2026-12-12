@@ -1,13 +1,17 @@
 import type {
   IAutoMoviePlanAlphaWrapProps,
   IAutoMoviePlanVideoEncodingProps,
-  IAutoMoviePlanVideoEncodingResult,
+  IAutoMovieProductionFrameRate,
+  IAutoMovieResult,
+  IAutoMovieVideoEncodingError,
+  IAutoMovieVideoEncodingPlan,
 } from "@automovie/interface";
 
 import { planVideoAlphaWrap } from "../internal/video-rendering/planVideoAlphaWrap";
 import { planVideoEncoding as planVideoEncodingInternal } from "../internal/video-rendering/planVideoEncoding";
 import { readVideoFrameRate } from "../internal/video-rendering/readVideoFrameRate";
 import { renderDrawnVideo as renderDrawnVideoInternal } from "../internal/video-rendering/renderDrawnVideo";
+import { renderPreview as renderPreviewInternal } from "../internal/video-rendering/renderPreview";
 import { renderVideoSpec as renderInternal } from "../internal/video-rendering/renderVideoSpec";
 import { renderVideoSpecAndSee as renderAndSeeInternal } from "../internal/video-rendering/renderVideoSpecAndSee";
 
@@ -35,7 +39,7 @@ export namespace AutoMovieRenderVideo {
   /** Return FFmpeg's exact rational presentation rate for a numeric frame rate. */
   export function frameRate(
     fps: number,
-  ): IAutoMoviePlanVideoEncodingResult["frameRate"] {
+  ): IAutoMovieResult<IAutoMovieProductionFrameRate, IAutoMovieVideoEncodingError, null> {
     return readVideoFrameRate(fps);
   }
 
@@ -48,8 +52,23 @@ export namespace AutoMovieRenderVideo {
    * actually visited. File retention belongs to the host.
    */
   export const renderDrawnVideo: typeof renderDrawnVideoInternal = renderDrawnVideoInternal;
+
+  /**
+   * Stream a silent diagnostic clip over the selected source interval.
+   *
+   * Sample from the inclusive source start at the requested frame rate and
+   * stop before the source out-point. The encoder receives those pictures at
+   * the frame rate scaled by playback speed. Each receipt keeps its exact
+   * source second.
+   *
+   * Give each overlapping preview its own draw session so that the framing
+   * prepared over one preview's interval stays available through its last sample.
+   */
+  export const renderPreview: typeof renderPreviewInternal = renderPreviewInternal;
   /** Plan a lossless, silent QuickTime wrapper for transparent PNG frames. */
-  export function planAlphaWrap(props: IAutoMoviePlanAlphaWrapProps): string[] {
+  export function planAlphaWrap(
+    props: IAutoMoviePlanAlphaWrapProps,
+  ): IAutoMovieResult<string[], IAutoMovieVideoEncodingError, null> {
     return planVideoAlphaWrap(props);
   }
 
@@ -72,12 +91,11 @@ export namespace AutoMovieRenderVideo {
    * 48 kHz stereo AAC at 192 kb/s, and without one the output has no audio
    * stream.
    *
-   * It throws naming what is refused: a clock that is not a whole number of
-   * frames in range, an odd or empty raster, and a blank soundtrack path.
+   * Findings identify an invalid clock, raster or soundtrack path.
    */
   export function planVideoEncoding(
     props: IAutoMoviePlanVideoEncodingProps,
-  ): IAutoMoviePlanVideoEncodingResult {
+  ): IAutoMovieResult<IAutoMovieVideoEncodingPlan, IAutoMovieVideoEncodingError, null> {
     return planVideoEncodingInternal(props);
   }
 }

@@ -23,12 +23,18 @@ export namespace IAutoMovieRevolveProfile {
      * Borrowed ordered meridian with at least two finite radius/height points
      * in metres; radius x is nonnegative. Authored order sets winding; ends off
      * the axis remain open rims.
+     *
+     * @minItems 2
      */
     profile: readonly IAutoMovieProfilePoint[];
 
     /**
      * Safe integer of at least three angular intervals over 2 pi; checked
      * before allocation. One extra duplicate ring carries the UV seam.
+     *
+     * @minimum 3
+     * @type int64
+     * @maximum 9007199254740991
      */
     segments: number;
   }

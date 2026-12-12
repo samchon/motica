@@ -12,7 +12,7 @@ import { waterEntrySupport } from "./waterEntrySupport";
 export function flightPrepareFeetFirstWaterEntry(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IFeetFirstWaterEntry,
-): IAutoMovieMotionHumanFlight.IPreparedFeetFirstWaterEntry {
+): ReturnType<typeof prepareHumanFlightFeetFirstImmersion> {
   return prepareHumanFlightFeetFirstImmersion(context, props, () =>
     waterEntrySupport(context, props.support),
   );

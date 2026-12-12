@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftViewRead,
   IAutoMovieNativeCoordinate,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { locateNativeCoordinate } from "../internal/native-coordinate/locateNativeCoordinate";
@@ -27,7 +29,11 @@ export namespace AutoMovieEngineNativeCoordinate {
     component: 0 | 1,
     half: 1 | -1,
     target: number,
-  ): IAutoMovieNativeCoordinate.IResult {
+  ): IAutoMovieResult<
+    IAutoMovieNativeCoordinate.IResult,
+    IAutoMovieGeometryError,
+    IAutoMovieNativeCoordinate.IResult | null
+  > {
     return locateNativeCoordinate(inputs, component, half, target);
   }
 }

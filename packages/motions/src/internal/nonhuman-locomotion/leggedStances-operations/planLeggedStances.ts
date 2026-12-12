@@ -1,9 +1,9 @@
 import type {
   IAutoMovieGaitTable,
   IAutoMovieMotionLegged,
-  IAutoMovieMotionLeggedFailure,
   IAutoMovieMotionTrajectory,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "../ILeggedRefusal";
 
 import type { ILeggedStride } from "../leggedStrides-operations/ILeggedStride";
 import type { ILeggedTableSlot } from "../leggedTable-operations/ILeggedTableSlot";
@@ -20,7 +20,7 @@ import { prepareLeggedStopLookup } from "./prepareLeggedStopLookup";
  */
 export function planLeggedStances<Gait extends string, Effector extends string>(
   props: ILeggedStancesProps<Gait, Effector>,
-): ILeggedStancesResult<Effector> | IAutoMovieMotionLeggedFailure {
+): ILeggedStancesResult<Effector> | ILeggedRefusal {
   const { reading, strides, during, trajectory } = props;
   const limbs: readonly IAutoMovieGaitTable.ILimb<Effector, string>[] =
     reading.table.limbs;

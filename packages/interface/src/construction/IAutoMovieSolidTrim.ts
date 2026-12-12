@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieBlendCrossJet } from "./IAutoMovieBlendCrossJet";
 import type { IAutoMovieLoftContract } from "./IAutoMovieLoftContract";
 
@@ -46,7 +48,7 @@ export namespace IAutoMovieSolidTrim {
      * @param t Loop parameter.
      * @param a Scale of the cross parameter, world mm per unit.
      */
-    ribbon(t: number, a: number): IAutoMovieBlendCrossJet;
+    ribbon(t: number, a: number): IAutoMovieResult<IAutoMovieBlendCrossJet, IAutoMovieGeometryError, null>;
   }
 
   /** An optional prepared trim and the premise failures reported before return. */
@@ -56,5 +58,11 @@ export namespace IAutoMovieSolidTrim {
 
     /** Every broken premise. */
     diagnostics: IAutoMovieLoftContract.IDiagnostic[];
+
+    /** Original source findings when a chart or landmark could not be read. */
+    errors?: readonly IAutoMovieGeometryError[];
+
+    /** Non-blocking findings in sampling order. */
+    warnings?: readonly IAutoMovieGeometryError[];
   }
 }

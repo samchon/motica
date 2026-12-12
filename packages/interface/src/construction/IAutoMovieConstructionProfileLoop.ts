@@ -1,3 +1,4 @@
+import type { IAutoMovieConstructionProfile } from "./IAutoMovieConstructionProfile";
 import type { IAutoMovieConstructionProfilePiece } from "./IAutoMovieConstructionProfilePiece";
 
 /**
@@ -23,7 +24,7 @@ export interface IAutoMovieConstructionProfileLoop {
   surfaceOrientation?: 1 | -1;
 
   /** Retained physical station interval in metres inside the family's domain. */
-  domain: [number, number];
+  domain: IAutoMovieConstructionProfile.IInterval;
 
   /**
    * End or ends where the whole loop collapses to a point. Omission leaves open

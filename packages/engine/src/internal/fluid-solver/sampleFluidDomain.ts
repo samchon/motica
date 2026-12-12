@@ -3,6 +3,7 @@ import type {
   IAutoMovieFluidState,
 } from "@automovie/interface";
 
+import { fluidDomainStep } from "./fluidDomainStep";
 import { simulateFluidDomain } from "./simulateFluidDomain";
 
 /**
@@ -13,10 +14,5 @@ export function sampleFluidDomain(
   domain: IAutoMovieFluidDomain,
   time: number,
 ): IAutoMovieFluidState {
-  // The fixed clock has no ticks before its origin.
-  const elapsed: number = time - Math.min(time, 0);
-  return simulateFluidDomain(
-    domain,
-    Math.floor(elapsed / domain.solver.fixedStepDuration + 1e-9),
-  );
+  return simulateFluidDomain(domain, fluidDomainStep(domain, time));
 }

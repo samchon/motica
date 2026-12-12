@@ -1,9 +1,9 @@
 import type { IAutoMovieConstraintViolation } from "./IAutoMovieConstraintViolation";
 
-/** A measured grip contact, tagged by `status` and then `kind`. */
+/** A measured grip contact. */
 export interface IAutoMoviePlacedContactCheckedGripResult {
   /** The contact was measured. */
-  readonly success: true;
+  readonly type: "measured";
 
   /** A grip contact. */
   readonly kind: "grip";

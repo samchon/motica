@@ -1,5 +1,5 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
-import type { IAutoMovieMotionHumanSupport } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanSupport, IAutoMovieResult } from "@automovie/interface";
 
 import type { ITreeClimbRouteBody } from "./bind-tree-climb-route/ITreeClimbRouteBody";
 import { BEAT } from "./tree-climb-route-forms/BEAT";
@@ -16,7 +16,8 @@ export function bindTreeClimbRoute(
   body: ITreeClimbRouteBody,
   tree: ITree,
   stances: readonly ITreeClimbRouteStance[],
-): IRoute {
+  offset: number = 0,
+): IAutoMovieResult<IRoute, IAutoMovieMotionError, IRoute | null> {
   const weight: number = body.massModel.mass * AutoMovieEngineGravity.STANDARD;
   const staged: IHold[] = [];
   const out: IAutoMovieMotionHumanSupport.IStance[] = [];
@@ -26,12 +27,16 @@ export function bindTreeClimbRoute(
       if (hold.branch === undefined) continue;
       const branch: IBranch = tree.branches[hold.branch.index]!;
       const bound: number = limit(branch, hold.branch.out);
-      if (share > bound)
-        throw refusal(
+      if (share > bound) {
+        const failed: ReturnType<typeof refusal> = refusal(
           "branch",
           hold.branch.index,
           `branch ${hold.branch.index} bears ${bound.toFixed(0)} N ${hold.branch.out.toFixed(2)} m out, but the ${hold.part} loads it with ${share.toFixed(0)} N`,
+          offset + (out.length + 1) * BEAT,
+          hold.point,
         );
+        return { ...failed, value: out.length === 0 ? null : { stances: out, staged } };
+      }
     }
     out.push({
       contacts: holds.map(
@@ -47,5 +52,5 @@ export function bindTreeClimbRoute(
     });
     staged.push(...holds);
   }
-  return { stances: out, staged };
+  return { success: true, value: { stances: out, staged } };
 }

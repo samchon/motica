@@ -1,54 +1,42 @@
 import {
-  AutoMovieEngineLoftPoint,
   AutoMovieEngineSolidVector,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
-  IAutoMovieArcLengthJet,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanWeb,
   IAutoMovieHumanWebCrests,
   IAutoMovieHumanWebInput,
 } from "@automovie/interface";
 
 import { humanLoftMeshPosition } from "../../loft-sampling/loft-mesh/humanLoftMeshPosition";
-import { HUMAN_WEB_CURVE_H } from "../../shape-curves/web-curve/HUMAN_WEB_CURVE_H";
-import { humanWebCurveLeaving } from "../../shape-curves/web-curve/humanWebCurveLeaving";
+import { prepareHumanWebSection } from "../../shape-curves/web-curve/prepareHumanWebSection";
 
 /** Find the webs of a parent's ring and read the parent's surface at its end ring.
  *
  * @param input What the web needs from the surface being built. */
-export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieHumanWebCrests {
-  const { mesh, parent, down } = input;
-  function position(v: number): Vec3 {
+export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieResult<IAutoMovieHumanWebCrests, IAutoMovieGeometryError, null> {
+  const { mesh, parent, down }: IAutoMovieHumanWebInput = input;
+  function position(v: number): AutoMovieVector3Tuple {
     return humanLoftMeshPosition(mesh, v);
   }
   const sp: number = down
     ? parent.layers[0]!.y
     : parent.layers[parent.layers.length - 1]!.y;
-  const onParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
-    parent,
-    sp,
-  );
-  const inParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
-    parent,
-    sp + (down ? HUMAN_WEB_CURVE_H : -HUMAN_WEB_CURVE_H),
-  );
-  function outward(t: number): Vec3 {
-    return AutoMovieEngineVector3.normalizeTuple(
-      AutoMovieEngineSolidVector.sub(onParent(t), inParent(t)),
-    );
+  const prepared: ReturnType<typeof prepareHumanWebSection> =
+    prepareHumanWebSection(parent, sp, down, -1);
+  if (!prepared.success) return prepared;
+  const { tangent, sample }: typeof prepared.value = prepared.value;
+  const warnings: IAutoMovieGeometryError[] = [...(prepared.warnings ?? [])];
+  function outward(t: number): ReturnType<IAutoMovieHumanWebCrests["outward"]> {
+    const read: ReturnType<typeof tangent> = tangent(t);
+    return read.success ? { ...read, value: read.value.direction } : read;
   }
-  // The parent's station curve at a phase, leaving its ring outward: its
-  // first and second derivatives by the one-sided three-point rule, the jet
-  // a column copies so it leaves the parent G2 (`AutoMovieHumanSeam`, J1).
-  const deepParent: (t: number) => Vec3 = AutoMovieEngineLoftPoint.sampler(
-    parent,
-    sp +
-      (down ? 2 * HUMAN_WEB_CURVE_H : -2 * HUMAN_WEB_CURVE_H),
-  );
-  function parentJet(t: number): IAutoMovieArcLengthJet {
-    return humanWebCurveLeaving(onParent(t), inParent(t), deepParent(t), -1);
+  function parentJet(t: number): ReturnType<IAutoMovieHumanWebCrests["parentJet"]> {
+    const read: ReturnType<typeof sample> = sample(t);
+    return read.success ? { ...read, value: read.value.jet } : read;
   }
 
   // The webs: every pair of pinches two children part at.
@@ -57,27 +45,30 @@ export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieHuman
     return `${Math.min(a, b)}:${Math.max(a, b)}`;
   }
   for (const share of input.shares)
-    share.arcs.forEach((arc: number[], k: number): void => {
+    for (const [k, arc] of share.arcs.entries()) {
       const next: number[] = share.arcs[(k + 1) % share.arcs.length]!;
       const a: number = arc[arc.length - 1]!;
       const b: number = next[0]!;
-      if (webs.has(key(a, b))) return;
+      if (webs.has(key(a, b))) continue;
       const first: number = Math.min(a, b);
       const second: number = Math.max(a, b);
-      const A: Vec3 = position(first);
-      const B: Vec3 = position(second);
-      const xi: Vec3 = AutoMovieEngineVector3.normalizeTuple(
+      const A: AutoMovieVector3Tuple = position(first);
+      const B: AutoMovieVector3Tuple = position(second);
+      const xi: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(
         AutoMovieEngineSolidVector.sub(B, A),
       );
       const rho: number =
         AutoMovieEngineSolidVector.norm(
           AutoMovieEngineSolidVector.sub(B, A),
         ) / 2;
-      const mean: Vec3 = AutoMovieEngineSolidVector.add(
-        outward(input.phase.get(first)!),
-        outward(input.phase.get(second)!),
-      );
-      const ea: Vec3 = AutoMovieEngineVector3.normalizeTuple(
+      const left: ReturnType<typeof outward> = outward(input.phase.get(first)!);
+      if (left.warnings !== undefined) warnings.push(...left.warnings);
+      if (!left.success) return { ...left, warnings };
+      const right: ReturnType<typeof outward> = outward(input.phase.get(second)!);
+      if (right.warnings !== undefined) warnings.push(...right.warnings);
+      if (!right.success) return { ...right, warnings };
+      const mean: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(left.value, right.value);
+      const ea: AutoMovieVector3Tuple = AutoMovieEngineVector3.normalizeTuple(
         AutoMovieEngineSolidVector.sub(
           mean,
           AutoMovieEngineSolidVector.scale(
@@ -105,12 +96,10 @@ export function humanWebCrestOf(input: IAutoMovieHumanWebInput): IAutoMovieHuman
         crest: -1,
         children: new Map(),
       });
-    });
+    }
   function webOf(a: number, b: number): IAutoMovieHumanWeb {
     return webs.get(key(a, b))!;
   }
 
-  return { webs, webOf, position, outward, parentJet };
+  return { success: true, value: { webs, webOf, position, outward, parentJet, sample }, warnings };
 }
-
-type Vec3 = AutoMovieVector3Tuple;

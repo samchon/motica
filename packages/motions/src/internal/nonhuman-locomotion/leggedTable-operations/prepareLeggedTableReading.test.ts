@@ -46,7 +46,7 @@ const QUADRUPED: IAutoMovieGaitTable.ILimb<string, string>[] = [
   { effector: "rf", pair: "fore", side: "right" },
 ];
 
-const TRAJECTORY = TIMED.plan;
+const TRAJECTORY = TIMED.value;
 
 function props(
   over: Partial<Props> & Pick<Props, "table">,

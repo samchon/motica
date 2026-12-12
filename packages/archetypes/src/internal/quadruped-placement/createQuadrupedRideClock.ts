@@ -9,7 +9,7 @@ import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGai
 import type { IQuadrupedRideClockClock } from "./IQuadrupedRideClockClock";
 import type { IQuadrupedRideClockHold } from "./IQuadrupedRideClockHold";
 import type { IQuadrupedRideClockPause } from "./IQuadrupedRideClockPause";
-import type { IQuadrupedRideClockTimingReader } from "./IQuadrupedRideClockTimingReader";
+import type { QuadrupedRideClockTimingReader } from "./QuadrupedRideClockTimingReader";
 import { legIndexQuadrupedRideAdmission } from "./legIndexQuadrupedRideAdmission";
 
 /**
@@ -32,8 +32,7 @@ import { legIndexQuadrupedRideAdmission } from "./legIndexQuadrupedRideAdmission
  * approach's stride adjustment, merged with the route pauses.
  * @returns A prepared continuation reader; requested-speed admission is
  * unchanged.
- * @throws {RangeError} Through strict timing when no declared
- * continuation supports the speed, or timing inputs are malformed.
+ * @throws {RangeError} If the prepared pause events or holds are inconsistent.
  */
 export function createQuadrupedRideClock(
   species: AutoMovieArchetypeQuadruped.ISpecies,
@@ -156,23 +155,15 @@ export function createQuadrupedRideClock(
     return t + elapsed;
   }
 
-  function prepareOrRefuse<Result>(
-    prepare: () => (speed: number) => Result,
-  ): (speed: number) => Result {
-    try {
-      return prepare();
-    } catch (error) {
-      return (): never => {
-        throw error;
-      };
-    }
-  }
   function prepareGaitClock(
       gait: AutoMovieArchetypeQuadrupedGait.Gait,
-    ): IQuadrupedRideClockTimingReader {
+    ): QuadrupedRideClockTimingReader {
     const index: number = order.indexOf(gait);
-    const unsupported: boolean =
-        index < 0 && species.table.gaits[gait] === undefined;
+    const prepared: ReturnType<typeof prepareTimingQuadrupedGaitArchetype> =
+      prepareTimingQuadrupedGaitArchetype(species, gait, tempo, withers);
+    // The ride only needs the clocks selected by its stride decisions.
+    if (!prepared.success) return (): ReturnType<QuadrupedRideClockTimingReader> => prepared;
+    const timing: AutoMovieArchetypeQuadrupedGait.TimingReader = prepared.value;
     const limits: AutoMovieArchetypeQuadrupedGait.IRangeResult | undefined = ranges[index];
     const slower: readonly AutoMovieArchetypeQuadrupedGait.IRangeResult[] = ranges.slice(
       0,
@@ -195,23 +186,14 @@ export function createQuadrupedRideClock(
         index < 0 ? undefined : species.table.gaits[gait]?.change;
     const leave: IAutoMovieGaitTable.IChange | undefined =
         next === undefined ? undefined : species.table.gaits[next]?.change;
-    const timing: (speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming = prepareOrRefuse(
-      (): ((speed: number) => AutoMovieArchetypeQuadrupedGait.ITiming) =>
-        prepareTimingQuadrupedGaitArchetype(species, gait, tempo, withers),
-    );
-    const collect: (speed: number) => number = unsupported || limits !== undefined
-      ? (speed: number): number => speed
-      : prepareOrRefuse((): ((speed: number) => number) =>
-          prepareCollectedQuadrupedSpeed(species, gait, withers),
-        );
-    return (t: number): AutoMovieArchetypeQuadrupedGait.ITiming => {
+    if (limits === undefined) {
+      const collect: (speed: number) => number =
+        prepareCollectedQuadrupedSpeed(species, gait, withers);
+      return (t: number): ReturnType<QuadrupedRideClockTimingReader> =>
+        timing(collect(at(t).speed));
+    }
+    return (t: number): ReturnType<QuadrupedRideClockTimingReader> => {
       const state: AutoMovieArchetypeTrajectory.IState = at(t);
-
-        // Keep unsupported-gait refusals owned by the strict table reader.
-      if (unsupported) return timing(state.speed);
-
-        // A collected gait entered from its parent's speeds holds its fastest declared clock.
-      if (limits === undefined) return timing(collect(state.speed));
       let speed: number = state.speed;
       if (speed < limits.minimum) {
         const departing: boolean =
@@ -263,7 +245,7 @@ export function createQuadrupedRideClock(
       return timing(speed);
     };
   }
-  const timing: Record<AutoMovieArchetypeQuadrupedGait.Gait, IQuadrupedRideClockTimingReader> = {
+  const timing: Record<AutoMovieArchetypeQuadrupedGait.Gait, QuadrupedRideClockTimingReader> = {
     walk: prepareGaitClock("walk"),
     trot: prepareGaitClock("trot"),
     tolt: prepareGaitClock("tolt"),

@@ -9,8 +9,8 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /**
  * Two side loads hung on a pack saddle's load contacts: a box against each
@@ -23,9 +23,10 @@ export function prepareEquinePackLoadArchetype(
     AutoMovieArchetypeEquine.Dimension
   >,
   load: AutoMovieArchetypeEquinePackLoad.ILoad,
-): AutoMovieArchetypeEquinePackLoad.IPrepared {
-  function refuse(axis: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquinePackLoad.IPrepared> {
+  type LoadModel = AutoMovieArchetype<"base", never>;
+  function refuse(axis: string, value: unknown, reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: horse.archetype,
       axis,
@@ -36,16 +37,13 @@ export function prepareEquinePackLoadArchetype(
     });
   }
   for (const key of ["length", "height", "thickness", "mass"] as const)
-    if (load[key] <= 0) refuse(`load.${key}`, load[key], "must be positive");
-  const models: Record<
-    AutoMovieArchetypeEquinePackLoad.Side,
-    AutoMovieArchetype<"base", never>
-  > = {
-    leftLoad: box("leftLoad"),
-    rightLoad: box("rightLoad"),
-  };
-  return {
-    models,
+    if (load[key] <= 0) return refuse(`load.${key}`, load[key], "must be positive");
+  const left: AutoMovieArchetype.IAdmission<LoadModel> = box("leftLoad");
+  if (!left.success) return left;
+  const right: AutoMovieArchetype.IAdmission<LoadModel> = box("rightLoad");
+  if (!right.success) return right;
+  const value: AutoMovieArchetypeEquinePackLoad.IPrepared = {
+    models: { leftLoad: left.value, rightLoad: right.value },
     at: (
       sample: AutoMovieArchetypeRide.ISample<
         AutoMovieArchetypeEquine.Affordance,
@@ -65,6 +63,7 @@ export function prepareEquinePackLoadArchetype(
       ),
     }),
   };
+  return { success: true, value };
 
   /**
    * One side's box, admitted against its pad, with its inner face's centre at
@@ -72,33 +71,31 @@ export function prepareEquinePackLoadArchetype(
    */
   function box(
     side: AutoMovieArchetypeEquinePackLoad.Side,
-  ): AutoMovieArchetype<"base", never> {
-    if (
-      !horse.affordances.some(
-        (a: IAutoMovieAffordance): boolean => a.id === side,
-      )
-    )
-      refuse(
+  ): AutoMovieArchetype.IAdmission<LoadModel> {
+    if (!horse.affordances.some(
+      (affordance: IAutoMovieAffordance): boolean => affordance.id === side,
+    ))
+      return refuse(
         "tack",
         horse.name,
         `the horse has no ${side} contact of a pack saddle`,
       );
     const pad: IAutoMovieAffordance = horse.affordance(side);
     if (pad.width === undefined || pad.depth === undefined)
-      refuse("tack", side, "the load contact declares no pad extent");
-    if (load.length > pad.width!)
-      refuse(
+      return refuse("tack", side, "the load contact declares no pad extent");
+    if (load.length > pad.width)
+      return refuse(
         "load.length",
         load.length,
         `longer than the ${pad.width} m pad along the back`,
       );
-    if (load.height > pad.depth!)
-      refuse(
+    if (load.height > pad.depth)
+      return refuse(
         "load.height",
         load.height,
         `taller than the ${pad.depth} m pad down the side`,
       );
-    return new AutoMovieArchetypeBuilder<"base", never>({
+    const value: LoadModel = new AutoMovieArchetypeBuilder<"base", never>({
       material: "wood",
       name: "pack load",
       draw: new AutoMovieArchetypeDrawSession<never>(
@@ -119,5 +116,6 @@ export function prepareEquinePackLoadArchetype(
         extent: null,
       })
       .build(load.mass);
+    return { success: true, value };
   }
 }

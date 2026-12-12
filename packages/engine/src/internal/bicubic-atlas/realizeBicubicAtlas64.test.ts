@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieBicubicAtlasGeometry as Atlas, IAutoMovieRealizeBicubicAtlas64 } from "@automovie/interface";
+import type { IAutoMovieBicubicAtlasGeometry as Atlas } from "@automovie/interface";
 
 import { realizeBicubicAtlas64 } from "./realizeBicubicAtlas64";
 
@@ -34,7 +34,9 @@ function pair(): Atlas {
 // Ported from the legacy host test_engine_geometry_bicubic_atlas_parameters.
 describe("realizeBicubicAtlas64", () => {
   test("keeps each corner's own chart parameters through shared vertices", () => {
-    const output: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64(pair(), { retainTriangleParameters: true });
+    const realized = realizeBicubicAtlas64(pair(), { retainTriangleParameters: true });
+    assert.ok(realized.success);
+    const output = realized.value;
     const uv: number[] = output.triangleParameters!;
     const ix: number[] = output.mesh.indices!;
     assert.equal(output.complete, true);
@@ -62,24 +64,29 @@ describe("realizeBicubicAtlas64", () => {
   });
 
   test("publishes no parameters without retention and the same mesh", () => {
-    const kept: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64(pair(), { retainTriangleParameters: true });
-    const plain: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64(pair());
-    assert.equal(plain.triangleParameters, undefined);
-    assert.deepEqual([plain.mesh.indices, plain.mesh.positions, plain.mesh.normals], [kept.mesh.indices, kept.mesh.positions, kept.mesh.normals]);
+    const kept = realizeBicubicAtlas64(pair(), { retainTriangleParameters: true });
+    const plain = realizeBicubicAtlas64(pair());
+    assert.ok(kept.success && plain.success);
+    assert.equal(plain.value.triangleParameters, undefined);
+    assert.deepEqual([plain.value.mesh.indices, plain.value.mesh.positions, plain.value.mesh.normals], [kept.value.mesh.indices, kept.value.mesh.positions, kept.value.mesh.normals]);
   });
 
   test("stays partial under a vertex budget, empty without patches and omits collapsed triangles", () => {
-    const partial: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64({ ...pair(), maxVertices: 5 }, { retainTriangleParameters: true });
-    assert.equal(partial.complete, false);
-    assert.equal(partial.triangleParameters!.length, partial.mesh.indices!.length * 2);
-    const empty: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64({ ...plane(), patches: [] }, { retainTriangleParameters: true });
-    assert.deepEqual([empty.triangleParameters, empty.complete, empty.mesh.positions], [[], false, []]);
+    const partial = realizeBicubicAtlas64({ ...pair(), maxVertices: 5 }, { retainTriangleParameters: true });
+    assert.ok(!partial.success && partial.value !== null);
+    assert.equal(partial.value.complete, false);
+    assert.equal(partial.value.triangleParameters!.length, partial.value.mesh.indices!.length * 2);
+    const empty = realizeBicubicAtlas64({ ...plane(), patches: [] }, { retainTriangleParameters: true });
+    assert.ok(!empty.success);
+    assert.equal(empty.value, null);
+    assert.equal(empty.errors[0]?.path, "$input.patches");
     const flat: Atlas = plane();
-    const collapsed: IAutoMovieRealizeBicubicAtlas64.IResult = realizeBicubicAtlas64(
+    const collapsed = realizeBicubicAtlas64(
       { ...flat, controls: flat.controls.map((): { x: number; y: number; z: number } => ({ x: 0, y: 0, z: 0 })) },
       { retainTriangleParameters: true },
     );
-    assert.ok(collapsed.counts.omittedZeroAreaTriangles > 0);
-    assert.equal(collapsed.triangleParameters!.length, 0);
+    assert.ok(collapsed.success);
+    assert.ok(collapsed.value.counts.omittedZeroAreaTriangles > 0);
+    assert.equal(collapsed.value.triangleParameters!.length, 0);
   });
 });

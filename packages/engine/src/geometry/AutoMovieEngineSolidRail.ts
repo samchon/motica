@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidAtlas,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidRail,
@@ -71,8 +73,8 @@ export namespace AutoMovieEngineSolidRail {
    *   and `keep`.
    * @param lean The share of its lean a leaning rail keeps; absent, all of it.
    * @param projectLeanAtRail Evaluate the leaning direction in the solved rail's chart.
-   * @returns Rails, or null on the checked direction, solve or atlas-transition
-   *   failures.
+   * @returns Rails, with a successful null when the local direction or solve
+   *   does not settle.
    */
   export function at(
     part: IAutoMovieSolidSurface,
@@ -85,7 +87,7 @@ export namespace AutoMovieEngineSolidRail {
     toward?: IAutoMovieSolidRail.IToward,
     lean: number = 1,
     projectLeanAtRail: boolean = false,
-  ): IAutoMovieSolidRail.IRail | null {
+  ): IAutoMovieResult<IAutoMovieSolidRail.IRail | null, IAutoMovieGeometryError, null> {
     return solidRailAt(
       part,
       host,

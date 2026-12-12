@@ -6,6 +6,7 @@ import type { IAutoMovieEnvironmentModule, IAutoMovieVector3 } from "@automovie/
 
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
 import { addBuildingOpening } from "./addBuildingOpening";
+import { assertBuildingRefusal } from "./assertBuildingRefusal";
 import { buildingFrame } from "./buildingFrame";
 import type { IBuildingAssembly } from "./IBuildingAssembly";
 import type { IBuildingPlansLevel } from "./IBuildingPlansLevel";
@@ -51,8 +52,8 @@ function near(actual: IAutoMovieVector3 | undefined, x: number, y: number, z: nu
   );
 }
 
-function open(target: IBuildingAssembly, opening: AutoMovieArchetypeEnvironment.IBuildingOpening, turn: boolean): void {
-  addBuildingOpening(target, LEVEL, WALL, 6, 0.2, { opening, turn }, buildingFrame({ x: 0, y: 0, z: 0 }), CONTEXT);
+function open(target: IBuildingAssembly, opening: AutoMovieArchetypeEnvironment.IBuildingOpening, turn: boolean): ReturnType<typeof addBuildingOpening> {
+  return addBuildingOpening(target, LEVEL, WALL, 6, 0.2, { opening, turn }, buildingFrame({ x: 0, y: 0, z: 0 }), CONTEXT);
 }
 
 const PASSAGE: AutoMovieArchetypeEnvironment.IBuildingPassageOpening = {
@@ -67,7 +68,7 @@ const PASSAGE: AutoMovieArchetypeEnvironment.IBuildingPassageOpening = {
 describe("passage", (): void => {
   test("cuts the aperture at the offset from the wall centre with its clear-section anchors", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, PASSAGE, false);
+    assert.ok(open(target, PASSAGE, false).success);
     near(target.anchors["ground/door"]?.translation, 4, 0, 0);
     near(target.anchors["ground/door/clear/left"]?.translation, 3.55, 0, 0);
     near(target.anchors["ground/door/clear/right"]?.translation, 4.45, 0, 0);
@@ -84,7 +85,7 @@ describe("passage", (): void => {
 
   test("adds a threshold and passage connector from the first room", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, PASSAGE, false);
+    assert.ok(open(target, PASSAGE, false).success);
     assert.equal(target.environment.surfaces[0]?.surface.id, "house/ground/door/threshold");
     assert.equal(target.environment.connectors[0]?.from, "ground/hall");
     assert.equal(target.environment.connectors[0]?.to, "ground/study");
@@ -92,7 +93,7 @@ describe("passage", (): void => {
 
   test("mirrors the offset and faces the other way on a turned wall", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, PASSAGE, true);
+    assert.ok(open(target, PASSAGE, true).success);
     near(target.anchors["ground/door"]?.translation, 2, 0, 0);
     near(target.anchors["ground/door/clear/left"]?.translation, 2.45, 0, 0);
   });
@@ -101,7 +102,7 @@ describe("passage", (): void => {
 describe("window", (): void => {
   test("cuts at the sill with neither clear anchors nor threshold", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, { id: "view", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1, sill: 0.9 }, false);
+    assert.ok(open(target, { id: "view", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1, sill: 0.9 }, false).success);
     near(target.anchors["ground/view"]?.translation, 3, 0.9, 0);
     assert.equal(target.anchors["ground/view/clear/left"], undefined);
     const ys: number[] = target.environment.openings[0]?.profile?.outline.map((p): number => p.y) ?? [];
@@ -116,7 +117,7 @@ describe("door", (): void => {
 
   test("places the fixed frame and the hinged leaf as elements and the leaf as a prop", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, DOOR, false);
+    assert.ok(open(target, DOOR, false).success);
     assert.deepEqual(
       target.environment.elements.map((element): [string, string, string | null] => [element.id, element.kind, element.space]),
       [
@@ -138,7 +139,7 @@ describe("door", (): void => {
 
   test("keeps a door without a swing closed: no clip, threshold or connector", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, DOOR, false);
+    assert.ok(open(target, DOOR, false).success);
     assert.deepEqual(target.clips, []);
     assert.deepEqual(target.environment.surfaces, []);
     assert.deepEqual(target.environment.connectors, []);
@@ -146,7 +147,7 @@ describe("door", (): void => {
 
   test("opens the threshold when a swing of at least 90 degrees passes 90 degrees", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, { ...DOOR, swing: { from: 1, to: 3, degrees: 90 } }, false);
+    assert.ok(open(target, { ...DOOR, swing: { from: 1, to: 3, degrees: 90 } }, false).success);
     assert.equal(target.clips.length, 1);
     const opensAt: number = 1 + (3 - 1) * (90 / 90);
     assert.equal(target.environment.surfaces[0]?.surface.availableStart, opensAt);
@@ -155,17 +156,17 @@ describe("door", (): void => {
 
   test("drives a narrower swing on screen but leaves the doorway closed", (): void => {
     const target: IBuildingAssembly = assembly();
-    open(target, { ...DOOR, swing: { from: 1, to: 3, degrees: 60 } }, false);
+    assert.ok(open(target, { ...DOOR, swing: { from: 1, to: 3, degrees: 60 } }, false).success);
     assert.equal(target.clips.length, 1);
     assert.deepEqual(target.environment.surfaces, []);
   });
 });
 
 test("refuses an opening into the wall's end joints or through the storey's clear height", (): void => {
-  assert.throws(() => open(assembly(), { ...PASSAGE, offset: 0, width: 5.85 }, false), /^Error: opening "house\/ground\/door" does not fit/);
-  assert.throws(() => open(assembly(), { ...PASSAGE, offset: 2.6 }, false), /does not fit its wall's width/);
-  assert.throws(
-    () => open(assembly(), { id: "view", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1.9, sill: 0.9 }, false),
+  assertBuildingRefusal(open(assembly(), { ...PASSAGE, offset: 0, width: 5.85 }, false), /^opening "house\/ground\/door" does not fit/);
+  assertBuildingRefusal(open(assembly(), { ...PASSAGE, offset: 2.6 }, false), /does not fit its wall's width/);
+  assertBuildingRefusal(
+    open(assembly(), { id: "view", kind: "window", between: { from: "hall", to: null }, width: 1, height: 1.9, sill: 0.9 }, false),
     /does not fit its wall's width, clear height or end joints/,
   );
 });

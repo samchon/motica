@@ -1,10 +1,12 @@
 import { AutoMovieEngineViewLoft } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadCanonical,
   IAutoMovieHumanHeadComposer,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanPair,
+  IAutoMovieResult,
   IAutoMovieViewLoft,
 } from "@automovie/interface";
 
@@ -27,16 +29,17 @@ export function humanHeadComposerPrepare(
   ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
   neckBase?: number,
   places?: IAutoMovieHumanHeadComposer.IPlaces,
-): IAutoMovieHumanHeadComposer.IBase {
-  const canonical: IAutoMovieHumanHeadCanonical.IPrepared =
-    humanHeadCanonicalPrepare(skeleton, neckBase, ears, places);
+): IAutoMovieResult<IAutoMovieHumanHeadComposer.IBase, IAutoMovieGeometryError, null> {
+  const prepared = humanHeadCanonicalPrepare(skeleton, neckBase, ears, places);
+  if (!prepared.success) return prepared;
+  const canonical = prepared.value;
   let mass: IAutoMovieViewLoft.IResult | undefined;
   function loft(): IAutoMovieViewLoft.IResult {
     if (mass === undefined)
       mass = AutoMovieEngineViewLoft.create(canonical.closed().tape.part);
     return mass;
   }
-  return {
+  const value: IAutoMovieHumanHeadComposer.IBase = {
     layout: canonical.layout,
     guides: canonical.guides,
     guideCurves: canonical.curves,
@@ -65,4 +68,5 @@ export function humanHeadComposerPrepare(
       return mass ?? null;
     },
   };
+  return { success: true, value };
 }

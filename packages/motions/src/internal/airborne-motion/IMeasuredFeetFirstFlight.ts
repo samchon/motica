@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -13,6 +15,6 @@ export interface IMeasuredFeetFirstFlight {
   };
   takeoff: IAutoMovieMotionHumanPosture;
   highestGap: number;
-  admitPatch(root: IAutoMovieVector3, time: number): void;
-  certifyLineup(hips: IAutoMovieVector3, time: number): void;
+  admitPatch(root: IAutoMovieVector3, time: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
+  certifyLineup(hips: IAutoMovieVector3, time: number): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined;
 }

@@ -8,8 +8,10 @@ import type { IAutoMovieEnvironmentModule } from "./IAutoMovieEnvironmentModule"
  * placement.
  */
 export interface IAutoMovieEnvironmentItem {
-  /** Reusable definition instantiated with this occurrence's pose and id. */
-  use: IAutoMovieEnvironmentModule;
+  /** Materialize the definition with this occurrence's frame, id and dependencies. */
+  use: (
+    context: IAutoMovieEnvironmentModule.IContext,
+  ) => IAutoMovieEnvironmentModule.IResult;
 
   /**
    * Position in environment-local metres, or attachment to another item or its

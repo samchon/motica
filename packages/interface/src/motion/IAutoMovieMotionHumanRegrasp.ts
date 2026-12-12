@@ -56,6 +56,9 @@ export namespace IAutoMovieMotionHumanRegrasp {
     /**
      * A twist's nonzero angle, within [-160, 160] degrees. Positive turns
      * counter-clockwise from +X looking toward the axis origin.
+     *
+     * @minimum -160
+     * @maximum 160
      */
     angle?: number;
 

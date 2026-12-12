@@ -13,27 +13,34 @@ import type { IRecoveryChartIncidence } from "./IRecoveryChartIncidence";
 import { measureRecoveryChartFace } from "./measureRecoveryChartFace";
 import { prepareRecoveryChartIncidence } from "./prepareRecoveryChartIncidence";
 
-/** Divides one oriented triangle disk into four equal-arclength sides. */
+/**
+ * Divides one oriented triangle disk into four equal-arclength sides.
+ *
+ * The largest boundary turn that reaches `cornerDegrees` anchors the chart;
+ * ties break by physical key, then by the whole cyclic key-word context, and
+ * indistinguishable contexts fail. Without such a turn the smallest key
+ * anchors it. Repeated physical keys require exactly equal coordinates, and
+ * private occurrences keep distinct ordinals, paired cut edges and their
+ * observations included. Quarter observations subdivide only the unique
+ * incident boundary triangles. Sides run bottom, right, top, left, with top
+ * and left reversed so UV increases. Piecewise-linear geometry is preserved in
+ * real arithmetic; binary64 interpolation and global source embedding are not
+ * certified. Keys, triangles and corner diagnostics stay private fitting
+ * observations; partial boundary-arc authority and publication to fields or
+ * consumers belong to other stages.
+ *
+ * @param input The disk's vertices in millimetres, its triangles, one
+ *   physical key per vertex and the corner threshold in degrees; the arrays
+ *   are only read.
+ * @returns The four sides and the subdivided observations, in millimetres in
+ *   the input frame.
+ * @throws An `Unsupported disk chart` error for fewer than three vertices, no
+ *   triangles, a missing key, a threshold outside (0, 180), invalid incidence,
+ *   links or orientation, and a subdivision that is not representable.
+ */
 export function prepareRecoveryDiskChart(
   input: IAutoMovieRecoveryDiskChart.IInput,
 ): IAutoMovieRecoveryDiskChart.IResult {
-  /**
-   * Divide one coherent private triangle disk into four physical-arclength sides.
-   * A maximum boundary turn meeting cornerDegrees anchors the chart, with stable
-   * physical-key ties followed by the complete coherent cyclic key-word context;
-   * indistinguishable contexts fail. Without a feature the smallest key anchors
-   * it. Repeated physical keys require exactly equal coordinates; private
-   * occurrences retain distinct ordinals, including paired cut edges and their
-   * observations. Quarter observations subdivide only the unique incident
-   * boundary triangles. Coordinates remain millimetres in the input frame, and
-   * input arrays are immutable. Sides are bottom/right/top/left, with top and
-   * left reversed for increasing UV. Invalid incidence, links, orientation or
-   * unrepresentable subdivision throws an explicit unsupported error. PL geometry
-   * is preserved in real arithmetic; binary64 interpolation and global source
-   * embedding are not certified. Keys, triangles and corner diagnostics remain
-   * private fitting observations. Partial boundary-arc authority and all
-   * field/consumer publication belong elsewhere.
-   */
   function fail(reason: string): never {
     throw new Error(`Unsupported disk chart: ${reason}`);
   }

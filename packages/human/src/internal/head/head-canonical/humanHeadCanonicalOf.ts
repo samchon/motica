@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadCanonical,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadCanonicalPrepare } from "./humanHeadCanonicalPrepare";
@@ -23,6 +25,9 @@ export function humanHeadCanonicalOf(
   bottom: number | undefined,
   ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
   places?: IAutoMovieHumanHeadCanonical.IOfPlaces,
-): IAutoMovieHumanHeadCanonical.IOutput {
-  return humanHeadCanonicalPrepare(input, bottom, ears, places).closed();
+): IAutoMovieResult<IAutoMovieHumanHeadCanonical.IOutput, IAutoMovieGeometryError, null> {
+  const prepared = humanHeadCanonicalPrepare(input, bottom, ears, places);
+  return prepared.success
+    ? { success: true, value: prepared.value.closed() }
+    : prepared;
 }

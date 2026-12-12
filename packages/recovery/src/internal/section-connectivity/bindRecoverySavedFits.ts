@@ -6,6 +6,7 @@ import type {
   IAutoMovieMeshPlaneIntersection,
   IAutoMoviePlaneFrame,
   IAutoMoviePolylineFit,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryHermiteCurve,
   IAutoMovieRecoveryHermiteSpan,
   IAutoMovieRecoveryMeshIncidencePreparation,
@@ -14,6 +15,7 @@ import type {
   IAutoMovieRecoveryOrderedLineage,
   IAutoMovieRecoverySavedCurveBinding,
   IAutoMovieRecoverySectionObservation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -24,6 +26,7 @@ import { createRecoveryPlaneFrame } from "../mesh-measurement/createRecoveryPlan
 import {
   findRecoverySourceOrientation,
 } from "../mesh-measurement/findRecoverySourceOrientation";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { isRecoverySavedFrame } from "./isRecoverySavedFrame";
 import { observeRecoverySection } from "./observeRecoverySection";
 
@@ -32,21 +35,30 @@ export function bindRecoverySavedFits(
   input: IAutoMovieRecoveryOrderedLineage.IInput,
   cuts: IAutoMovieRecoveryOrderedCuts,
   targets: readonly IAutoMovieRecoveryOrderedLineage.ITarget[],
-): IAutoMovieRecoverySavedCurveBinding[] {
+): IAutoMovieResult<IAutoMovieRecoverySavedCurveBinding[], IAutoMovieRecoveryError, IAutoMovieRecoverySavedCurveBinding[] | null> {
   if (
     cuts.sourceIdentity !== input.sourceIdentity ||
     cuts.sourceSelectionIdentity !== input.sourceSelectionIdentity
   )
-    throw new Error("Ordered cut artifact belongs to another source selection");
+    return refuseRecoveryAdmission("$input.cuts.sourceSelectionIdentity", {
+      savedSource: cuts.sourceIdentity, selectedSource: input.sourceIdentity,
+      savedSelection: cuts.sourceSelectionIdentity, selectedSelection: input.sourceSelectionIdentity,
+    }, "The original artifact and source selection identities.",
+    "Ordered cut artifact belongs to another source selection", "Load cuts from the supplied registered source selection.");
   const prepared: IAutoMovieRecoveryMeshIncidencePreparation.IResult =
     prepareRecoveryMeshIncidence(input, input.verticesMm);
-  const frame: IAutoMoviePlaneFrame = createRecoveryPlaneFrame(
+  const registered: ReturnType<typeof createRecoveryPlaneFrame> = createRecoveryPlaneFrame(
     [0, 0, 0],
     input.axis,
     input.reference,
+    "$input.axis",
   );
+  if (!registered.success) return registered;
+  const frame: IAutoMoviePlaneFrame = registered.value;
   if (!isRecoverySavedFrame(cuts.frame, frame))
-    throw new Error("Ordered cut artifact has a different physical frame");
+    return refuseRecoveryAdmission("$input.cuts.frame", { saved: cuts.frame, registered: frame },
+      "The physical frame recorded with the original observations.",
+      "Ordered cut artifact has a different physical frame", "Use the original registered axis and reference frame.");
   const orientations: Map<
     1 | -1,
     (
@@ -55,9 +67,11 @@ export function bindRecoverySavedFits(
     ) => number
   > = new Map();
   const seen: Set<string> = new Set();
-  return targets.map(
+  const errors: IAutoMovieRecoveryError[] = [];
+  const value: IAutoMovieRecoverySavedCurveBinding[] = targets.map(
     (
       target: IAutoMovieRecoveryOrderedLineage.ITarget,
+      index: number,
     ): IAutoMovieRecoverySavedCurveBinding => {
       const base: Pick<
         IAutoMovieRecoverySavedCurveBinding,
@@ -73,9 +87,25 @@ export function bindRecoverySavedFits(
       let replayFitQualification:
         | Omit<IAutoMoviePolylineFit, "curve">
         | undefined;
+      function unavailable(findings: readonly IAutoMovieRecoveryError[]): IAutoMovieRecoverySavedCurveBinding {
+        errors.push(...findings);
+        return {
+          ...base,
+          status: "unavailable",
+          diagnostic: findings.map(({ reason }): string => reason).join("\n"),
+          completedStages: [...completedStages],
+          ...(replayFitQualification === undefined ? {} : { replayFitQualification }),
+          ...(completedStages.includes("replay-fit") ? { historicalAcceptedTraceVerified: false as const } : {}),
+        };
+      }
+      function refuse(field: string, observed: unknown, expected: string, reason: string, fix: string): IAutoMovieRecoverySavedCurveBinding {
+        return unavailable(refuseRecoveryAdmission(`$input.targets[${index}].${field}`, observed, expected, reason, fix).errors);
+      }
       try {
         const key: string = `${target.coordinateMm}:${target.contourIndex}`;
-        if (seen.has(key)) throw new Error("Repeated saved-fit target");
+        if (seen.has(key))
+          return refuse("contourIndex", base, "One target for each saved contour.",
+            "Repeated saved-fit target", "Request each saved contour once.");
         seen.add(key);
         const section:
           | IAutoMovieRecoveryOrderedCuts["sections"][number]
@@ -90,9 +120,9 @@ export function bindRecoverySavedFits(
               c.contourIndex === target.contourIndex,
           );
         if (!raw || raw.points.length < (raw.closed ? 3 : 2))
-          throw new Error(
-            "Saved-fit target has no qualified nondegenerate raw contour",
-          );
+          return refuse("contourIndex", { ...base, points: raw?.points.length ?? 0 },
+            "A saved contour with enough original observations to fit its open or closed curve.",
+            "Saved-fit target has no qualified nondegenerate raw contour", "Use the original qualified observation address.");
         const savedSection:
           | IAutoMovieRecoveryOrderedLineage.IInput["savedSections"][number]
           | undefined = input.savedSections.find(
@@ -118,9 +148,9 @@ export function bindRecoverySavedFits(
           publication.curveName !== target.curve.name ||
           (publication.type === "closed") !== target.curve.closed
         )
-          throw new Error(
-            "Saved coefficient target is not its committed raw publication",
-          );
+          return refuse("curve", { saved: publication ?? null, requested: target.curve.name },
+            "The curve originally published from this source contour.",
+            "Saved coefficient target is not its committed raw publication", "Load the saved coefficients from the original observation.");
         if (
           target.policy.toleranceMm <= 0 ||
           target.policy.cornerDegrees <= 0 ||
@@ -128,7 +158,8 @@ export function bindRecoverySavedFits(
           target.policy.maxSpans <= 0 ||
           ![1, -1].includes(target.policy.sourceOrientationSign)
         )
-          throw new Error("Saved-fit policy is invalid");
+          return refuse("policy", target.policy, "A positive fit tolerance and span budget, a corner angle in (0, 180) and a material orientation sign.",
+            "Saved-fit policy is invalid", "Restore the original fitting policy.");
         const sign: 1 | -1 = target.policy.sourceOrientationSign;
         if (!orientations.has(sign))
           orientations.set(sign, findRecoverySourceOrientation(prepared.mesh, sign));
@@ -159,7 +190,7 @@ export function bindRecoverySavedFits(
             t: p.t,
           }),
         );
-        const observed: IAutoMovieRecoverySectionObservation.IResult =
+        const observation: ReturnType<typeof observeRecoverySection> =
           observeRecoverySection({
             coordinateMm: target.coordinateMm,
             plane,
@@ -173,6 +204,9 @@ export function bindRecoverySavedFits(
               traces.push(trace);
             },
           });
+        if (!observation.success)
+          return unavailable(observation.errors);
+        const observed: IAutoMovieRecoverySectionObservation.IResult = observation.value;
         const fitted: IAutoMovieCubicBezierCurve64 | undefined =
           observed.section.loops[0]?.curve ?? observed.report.open[0]?.curve;
         if (fitted !== undefined) {
@@ -189,10 +223,10 @@ export function bindRecoverySavedFits(
           completedStages.push("replay-fit");
         }
         if (!fitted || traces.length !== 1)
-          throw new Error(
-            observed.report.diagnostics.join("; ") ||
-              "Replay did not emit one accepted trace",
-          );
+          return refuse("curve", { fitted: fitted !== undefined, traces: traces.length },
+            "One accepted pointwise trace for the replayed curve.",
+            observed.report.diagnostics.join("\n") || "Replay did not emit one accepted trace",
+            "Replay the qualified source contour with its recorded fitting policy.");
         const converted:
           | IAutoMovieCubicBezierCurve64
           | IAutoMovieRecoveryHermiteCurve = convertRecoveryCurve(
@@ -200,9 +234,10 @@ export function bindRecoverySavedFits(
           target.curve.type === "cubicHermite" ? "hermite" : "bezier",
         );
         if (!sameGeometry(converted, target.curve))
-          throw new Error(
+          return refuse("curve", { replayed: converted, saved: target.curve },
+            "Exactly matching saved and replayed cubic coefficients and physical widths.",
             "Replay coefficients, basis, degree or physical h differ from the saved curve; no phase map emitted",
-          );
+            "Use the original coefficient artifact and fitting policy.");
         completedStages.push("saved-geometry-equality");
         const trace: Trace = traces[0]!;
         if (
@@ -211,9 +246,9 @@ export function bindRecoverySavedFits(
             (s: Trace["spans"][number], i: number): boolean => s.span !== i,
           )
         )
-          throw new Error(
-            "Accepted trace does not cover every saved span in order",
-          );
+          return refuse("curve.spans", { traced: trace.spans.map(({ span }): number => span), saved: target.curve.spans.length },
+            "One accepted trace per saved span in its original order.",
+            "Accepted trace does not cover every saved span in order", "Restore the qualified saved span sequence.");
         const starts: number[] = [0];
         for (const h of target.curve.phaseIntervals)
           starts.push(starts.at(-1)! + h);
@@ -228,9 +263,9 @@ export function bindRecoverySavedFits(
                 v < 0 || v > 1 || (i > 0 && v <= span.parameters[i - 1]!),
             )
           )
-            throw new Error(
-              "Accepted trace has no strict pointwise parameter map",
-            );
+            return refuse(`curve.spans[${span.span}]`, span.parameters,
+              "One strictly increasing local parameter per original sample, all in [0, 1].",
+              "Accepted trace has no strict pointwise parameter map", "Use the original qualified span and sample order.");
           for (let i: number = span.first; i <= span.last; i++) {
             const orderedIndex: number = i % raw.points.length;
             const rawPointIndex: number = trace.reversed
@@ -283,22 +318,19 @@ export function bindRecoverySavedFits(
           endpointJets,
         };
       } catch (failure: unknown) {
-        return {
-          ...base,
-          status: "unavailable",
-          diagnostic:
-            failure instanceof Error ? failure.message : String(failure),
-          completedStages: [...completedStages],
-          ...(replayFitQualification === undefined
-            ? {}
-            : { replayFitQualification }),
-          ...(completedStages.includes("replay-fit")
-            ? { historicalAcceptedTraceVerified: false as const }
-            : {}),
-        };
+        return refuse("curve", base, "A source contour and saved curve that can be replayed together.",
+          failure instanceof Error ? failure.message : String(failure),
+          "Check the saved coefficients and the original source observation.");
       }
     },
   );
+  return errors.length === 0
+    ? { success: true, value }
+    : {
+        success: false,
+        value: value.some((row: IAutoMovieRecoverySavedCurveBinding): boolean => (row.completedStages?.length ?? 0) > 0) ? value : null,
+        errors,
+      };
 }
 
 /**

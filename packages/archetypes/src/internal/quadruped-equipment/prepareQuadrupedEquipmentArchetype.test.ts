@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieModelPart } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieModelPart } from "@automovie/interface";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
 import { DOG_RECIPE_UNITS } from "../quadruped-anatomy/DOG_RECIPE_UNITS";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { prepareQuadrupedEquipmentArchetype } from "./prepareQuadrupedEquipmentArchetype";
 
 // The neck runs (0, 0.6, 0.8) from its root, length 1; the barrel's axis lies
@@ -32,11 +33,30 @@ function ids(params: AutoMovieArchetypeQuadrupedEquipment.IParams): string[] {
     name: "equipment",
     draw: new AutoMovieArchetypeDrawSession<AutoMovieArchetypeQuadrupedBody.Dimension>("equipment", DOG_RECIPE_UNITS, undefined),
   });
-  prepareQuadrupedEquipmentArchetype(RIG, params, "ox").emit(builder);
+  requireArchetypeFixture(prepareQuadrupedEquipmentArchetype(RIG, params, "ox")).emit(builder);
   return builder.build(10).parts.map((part: IAutoMovieModelPart): string => part.id);
 }
 
 describe("prepareQuadrupedEquipmentArchetype", (): void => {
+  test("reports each invalid body radius and an independent yoke defect without an emittable plan", (): void => {
+    const prepared: ReturnType<typeof prepareQuadrupedEquipmentArchetype> =
+      prepareQuadrupedEquipmentArchetype(RIG, { yoke: { ...YOKE, width: 0 } }, "ox", [
+        { id: "first", centre: RIG.neck, radius: 0 },
+        { id: "second", centre: RIG.poll, radius: -0.05 },
+      ]);
+    assert.ok(!prepared.success);
+    assert.equal(prepared.value, null);
+    assert.deepEqual(prepared.errors.map((error: IAutoMovieArchetypeError): string => error.axis), [
+      "spheres[0].radius", "spheres[1].radius", "yoke.width",
+    ]);
+    assert.equal(prepared.errors[1]!.value, -0.05);
+    for (const error of prepared.errors) {
+      assert.equal(error.archetype, "ox");
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.severity, "error");
+    }
+  });
+
   test("plans only the equipment the parameters name", (): void => {
     const yoke: string[] = ids({ yoke: YOKE });
     const pack: string[] = ids({ pack: PACK });

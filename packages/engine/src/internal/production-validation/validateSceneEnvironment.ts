@@ -2,7 +2,7 @@ import type {
   IAutoMovieResolveShadowProfile,
   IAutoMovieSceneEnvironment,
   IAutoMovieValidateSceneEnvironment,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -24,7 +24,7 @@ import { intervalRange } from "./intervalRange";
  */
 export function validateSceneEnvironment(
   props: IAutoMovieValidateSceneEnvironment.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   const value: IAutoMovieSceneEnvironment = props.environment;
@@ -52,7 +52,8 @@ export function validateSceneEnvironment(
         lights: props.lights,
         shadows: value.shadows,
       });
-    if (!profile.success) out.items.push(...profile.violations);
+    if (!profile.success) out.items.push(...profile.errors);
+    out.items.push(...(profile.warnings ?? []));
   }
   return out.toValidation();
 }

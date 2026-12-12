@@ -4,12 +4,15 @@ import {
   AutoMovieEngineMotionKeyCurve,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanFallPath as IPrepareHumanFallHumanFallPath } from "../../human-reaction/fall/prepare-human-fall/IHumanFallPath";
-import { placeHumanKeys } from "../placeHumanKeys";
+import { placeHumanFittedKeys } from "../placeHumanFittedKeys";
+import type { IFallKey } from "./IFallKey";
 import { AXES } from "./AXES";
 import type { ILift } from "./ILift";
 import { ZERO_LIFT } from "./ZERO_LIFT";
@@ -21,22 +24,20 @@ export function preparePosition(
   end: number,
   required: readonly number[],
   lift: AutoMovieEngineMotionKeyCurve.IPrepared | undefined,
-): IAutoMovieMotionHumanPreparedCurve {
-  const states: Map<number, ReturnType<IPrepareHumanFallHumanFallPath["at"]>> = new Map();
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedCurve | null> {
   let coefficients: number[] = [];
-  const lifts: Map<number, ILift> = new Map();
-  const times: readonly number[] = placeHumanKeys({
+  const placed: ReturnType<typeof placeHumanFittedKeys<IFallKey>> = placeHumanFittedKeys<IFallKey>({
+    type: "direct",
+    fit: (time: number): IFallKey => ({ state: state(time), lift: liftAt(time) }),
     times: required,
-    error: (keys: readonly number[]): ((t: number) => number) => {
+    error: (fitted: readonly IFallKey[], keys: readonly number[]): ((t: number) => number) => {
       coefficients = [];
       for (let i: number = 0; i + 1 < keys.length; ++i) {
         const a: number = keys[i]!;
         const b: number = keys[i + 1]!;
-        const sa: ReturnType<IPrepareHumanFallHumanFallPath["at"]> = state(a);
-        const sb: ReturnType<IPrepareHumanFallHumanFallPath["at"]> = state(b);
+        const { state: sa, lift: la }: IFallKey = fitted[i]!;
+        const { state: sb, lift: lb }: IFallKey = fitted[i + 1]!;
         const h: number = b - a;
-        const la: ILift = liftAt(a);
-        const lb: ILift = liftAt(b);
         for (const axis of AXES) {
           const u: number = sa.position[axis] + (axis === "y" ? la.value : 0);
           const v: number = sb.position[axis] + (axis === "y" ? lb.value : 0);
@@ -58,34 +59,23 @@ export function preparePosition(
       };
     },
   });
-  return { times, width: 3, degree: 3, coefficients };
+  if (!placed.success && placed.value === null) return { ...placed, value: null };
+  return { ...placed, value: { times: placed.value!.times, width: 3, degree: 3, coefficients } };
 
   function state(time: number): ReturnType<IPrepareHumanFallHumanFallPath["at"]> {
-    const prior: ReturnType<IPrepareHumanFallHumanFallPath["at"]> | undefined = states.get(
-      time,
-    );
-    if (prior !== undefined) return prior;
-    const read: ReturnType<IPrepareHumanFallHumanFallPath["at"]> = path.at(
-      time === end ? path.measure.land : time - start,
-    );
-    states.set(time, read);
-    return read;
+    return path.at(time === end ? path.measure.land : time - start);
   }
 
   function liftAt(time: number): ILift {
     if (lift === undefined) return ZERO_LIFT;
-    const prior: ILift | undefined = lifts.get(time);
-    if (prior !== undefined) return prior;
     const sample: AutoMovieEngineMotionKeyCurve.ISample<number, number> = lift.sample(
       time,
     );
-    const read: ILift = {
+    return {
       value: sample.value,
       outgoing: sample.rate,
       incoming: lift.rateBefore(time),
     };
-    lifts.set(time, read);
-    return read;
   }
 
   function evaluate(i: number, dt: number): number {

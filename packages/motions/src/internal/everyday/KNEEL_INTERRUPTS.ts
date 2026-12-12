@@ -28,7 +28,7 @@ export const KNEEL_INTERRUPTS: IAutoMovieMotionHumanActionLaw["interrupts"] = {
       blend: AutoMovieMotionHumanCut.blend("deliberate"),
     },
   ],
-  putDown: [
+  any: [
     {
       window: { start: "settled", end: 1 },
       kind: "inertialize",

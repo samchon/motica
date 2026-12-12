@@ -1,10 +1,13 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieConstructionOutlineJet,
-  IAutoMovieResult,
   IAutoMovieViewHermite,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { create } from "./create";
@@ -13,7 +16,7 @@ import { create } from "./create";
 function pair(
   jet: IAutoMovieConstructionOutlineJet | undefined,
   maximum: number,
-): IAutoMovieResult<IAutoMovieViewHermite.ICurve> {
+): IAutoMovieResult<IAutoMovieViewHermite.ICurve, IAutoMovieGeometryError, null> {
   const knots: IAutoMovieViewPart.IKnot[] = [
     { site: "low", station: 0, value: 0.5, jet },
     { site: "high", station: 1, value: 0.5 },
@@ -34,7 +37,7 @@ describe("create", () => {
     assert.equal((1 - 0.5) / ((2 * first) / 5) < 1, true);
     assert.equal(0.5 + (2 * first) / 5, 1);
     const curve = pair({ first, second: 0 }, 1);
-    assert.ok(curve.success, curve.success ? "" : curve.reason);
+    assert.ok(curve.success, curve.success ? "" : readGeometryFailureReason(curve));
     // The authored jet is never scaled.
     assert.equal(curve.value.first[0], first);
     assert.equal(curve.value.second[0], 0);
@@ -43,11 +46,7 @@ describe("create", () => {
   test("refuses an authored jet whose actual controls leave the range", () => {
     // The outer control 0.5 + 2 * 1.5 / 5 = 1.1 exceeds the maximum 1.
     const curve = pair({ first: 1.5, second: null }, 1);
-    assert.deepEqual(curve, {
-      success: false,
-      reason:
-        "source knot low: authored jet has no admitted range control hull; this sufficient hull refusal does not prove an actual curve violation",
-    });
+    assert.deepEqual(readGeometryRefusal(curve), "source knot low: authored jet has no admitted range control hull; this sufficient hull refusal does not prove an actual curve violation");
   });
 
   test("narrows an unauthored jet by its quotient bound", () => {
@@ -64,7 +63,7 @@ describe("create", () => {
       knots,
       { minimum: 0, maximum: 1 },
     );
-    assert.ok(curve.success, curve.success ? "" : curve.reason);
+    assert.ok(curve.success, curve.success ? "" : readGeometryFailureReason(curve));
     assert.deepEqual(
       [curve.value.first, curve.value.second],
       [[2, -1.25], [-6, 0]],

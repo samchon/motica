@@ -12,6 +12,9 @@ export interface IAutoMovieAddCommand {
   /** Allow a nonempty target while preserving existing production files. */
   force: boolean;
 
-  /** Defaults to the directory name. The scaffold validates the chosen name. */
+  /**
+   * Defaults to the name in the target's `package.json`, else the directory
+   * name. The scaffold validates the chosen name.
+   */
   name?: string;
 }

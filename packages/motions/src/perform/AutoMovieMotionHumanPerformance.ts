@@ -2,8 +2,10 @@ import type {
   AutoMovieHumanSide,
   AutoMovieMotionHumanScheduledInstant,
   IAutoMovieInteractionEvent,
+  IAutoMovieMotionError,
+  IAutoMoviePhysicalCoupledTargetError,
+  IAutoMoviePhysicalSimulationError,
   IAutoMovieMotionHumanBallPlay,
-  IAutoMovieMotionHumanMeasureFailure,
   IAutoMovieMotionHumanObject,
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformanceAim,
@@ -14,15 +16,13 @@ import type {
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanSimulation,
   IAutoMovieMotionHumanSimulationWindow,
-  IAutoMovieMotionHumanTether,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionTarget,
   IAutoMoviePerformanceMode,
   IAutoMoviePose,
   IAutoMovieResolvedBones,
   IAutoMovieRigidTransform,
   IAutoMovieSchedule,
-  IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { FADE as HUMAN_SEGMENT_CLOCK_FADE } from "../internal/action-placement/human-segment-clock/FADE";
@@ -43,6 +43,8 @@ import {
 import {
   readHumanPerformanceSegments,
 } from "../internal/human-performance-reading/readHumanPerformanceSegments";
+import { readHumanPerformancePerson } from "../internal/human-performance-reading/readHumanPerformancePerson";
+import { prepareHumanRhythmBearing } from "../internal/human-motion-verdict/prepareHumanRhythmBearing";
 import {
   readHumanPerformanceInstant,
 } from "../internal/performance-layers/readHumanPerformanceInstant";
@@ -76,8 +78,8 @@ import { prepareHumanTetherSpan } from "../internal/tethered-props/prepareHumanT
  * schedule's sampled search. The action retains its end if that search finds no
  * crossing.
  *
- * Authored airborne turns use staged rotation by default. Physical mode solves
- * for angular momentum. Explicit momentum always uses the physical solver.
+ * Airborne actions prepare their authored or momentum-driven turns before the
+ * performance places and samples their tracks.
  *
  * Each instance prepares its own displayed pose, contacts and prop custody. A
  * person stands at their starting place before their first action. Pose reads
@@ -95,6 +97,12 @@ export class AutoMovieMotionHumanPerformance
 
   /** The people, as the performance was given them. */
   public readonly performers: readonly IAutoMovieMotionHumanPerformer[];
+
+  /** Unrealized requirements in film-time order. */
+  public readonly errors: readonly IAutoMovieMotionError[];
+
+  /** Realized actions whose measured input or result warrants review. */
+  public readonly warnings: readonly IAutoMovieMotionError[];
 
   /** The placed actions and state shared by the playback readers. */
   private readonly resolved: IHumanPerformanceState;
@@ -132,19 +140,9 @@ export class AutoMovieMotionHumanPerformance
    *   absent.
    * @param resolved The placed performance a simulated copy shares with its
    *   source; resolved from `input` when absent.
-   * @throws {AutoMovieMotionHumanRefusal} When placement, cuts, contacts,
-   *   constraints or a requested physical flight refuse the performance; or
-   *   when its entities cannot be planned beside the people: a repeated or
-   *   taken entity id (`parameter`, `entities[i].id`), an entity reading an id
-   *   the performance neither plans nor places (`participant`,
-   *   `entities[i].reads`), a cycle of reads, a read the law did not declare,
-   *   or a person reading an entity a performer leads (`participant`,
-   *   `reads`), a cue to an id the performance does not place
-   *   (`participant`, `cues[k].entity`), or cues that change once their
-   *   entity answers them (`participant`, `cues`); or when an action exerts a
-   *   force on a subject the performance does not perform (`participant`,
-   *   `forces[k].subject`), or the exerted forces change once their subjects
-   *   answer them (`participant`, `forces`).
+   * @throws {Error} For structural errors, such as an
+   *   unknown subject, colliding entity ids, a declared read cycle or
+   *   nonfinite authored event data.
    */
   public constructor(
     input: IAutoMovieMotionHumanPerformance.IInput,
@@ -154,10 +152,58 @@ export class AutoMovieMotionHumanPerformance
     this.windows = windows ?? [];
     this.resolved = resolved ?? prepareHumanPlaybackState(input);
     this.input = input;
-    this.schedule = this.resolved.schedule;
+    const displayOnly = new Set<number>();
+    for (const person of this.resolved.people)
+      for (const action of [...person.segments, ...person.overlays])
+        if (action.attempted === true) displayOnly.add(action.entry);
+    const schedule: IAutoMovieSchedule = this.resolved.schedule;
+    this.schedule = displayOnly.size === 0 ? schedule : {
+      ...schedule,
+      entries: schedule.entries.flatMap((entry) => {
+        if (displayOnly.has(entry.index)) return [];
+        if (entry.interruptedBy === undefined || !displayOnly.has(entry.interruptedBy))
+          return [entry];
+        const { interruptedBy: _interruptedBy, ...placed } = entry;
+        return [placed];
+      }),
+    };
     this.end = this.resolved.end;
     this.performers = this.resolved.performers;
+    const diagnostics: readonly IAutoMovieMotionError[] = [
+      ...(this.resolved.diagnostics ?? []),
+    ].sort(
+      (a: IAutoMovieMotionError, b: IAutoMovieMotionError): number =>
+        (a.location?.filmTime ?? 0) - (b.location?.filmTime ?? 0),
+    );
+    this.errors = diagnostics.filter(
+      (finding: IAutoMovieMotionError): boolean => finding.severity === "error",
+    );
+    this.warnings = diagnostics.filter(
+      (finding: IAutoMovieMotionError): boolean => finding.severity === "warning",
+    );
     HUMAN_PERFORMANCE_INSTANCES.add(this);
+  }
+
+  /**
+   * Prepare playback and expose the requirements it was unable to realize.
+   *
+   * A refused action leaves a playable fallback for inspection. Both branches
+   * carry playback; the failure branch also carries its located errors.
+   *
+   * @param input The chain seed, performers, props and composition.
+   * @returns The playback and its preparation findings.
+   */
+  public static prepare(
+    input: IAutoMovieMotionHumanPerformance.IInput,
+  ): IAutoMovieResult<AutoMovieMotionHumanPerformance, IAutoMovieMotionError> {
+    const value: AutoMovieMotionHumanPerformance =
+      new AutoMovieMotionHumanPerformance(input);
+    const { errors, warnings }: AutoMovieMotionHumanPerformance = value;
+    const notes: { warnings?: readonly IAutoMovieMotionError[] } =
+      warnings.length === 0 ? {} : { warnings };
+    return errors.length === 0
+      ? { success: true, value, ...notes }
+      : { success: false, value, errors, ...notes };
   }
 
   /**
@@ -180,19 +226,28 @@ export class AutoMovieMotionHumanPerformance
    * Bind a caller's display projections to this placed performance.
    *
    * @param demand The people and props to read together at each instant.
-   * @returns The reader or a failure identifying the unbound demand.
+   * @returns The reader and any unbound demands. Independent bound demands
+   *   remain readable when another row fails.
    */
   public frame(
     demand: IAutoMovieMotionHumanPerformance.IDisplayDemand,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionHumanPerformance.IDisplayReader>
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<
+    IAutoMovieMotionHumanPerformance.IDisplayReader,
+    IAutoMovieMotionError,
+    IAutoMovieMotionHumanPerformance.IDisplayReader | null
+  > {
     return prepareHumanPlaybackFrame(
       this.resolved,
       this.windows,
       this.end,
       demand,
     );
+  }
+
+  /** Read the displayed upper-body support and prop custody for rhythm checks. */
+  public prepareRhythmBearing(subject: string): (time: number) => IAutoMovieMotionHumanPerformance.IRhythmBearing {
+    const person: IAutoMovieMotionHumanSegment.IPerson = readHumanPerformancePerson(this.resolved, subject);
+    return prepareHumanRhythmBearing(person.segments, person.holds);
   }
 
   /**
@@ -210,15 +265,14 @@ export class AutoMovieMotionHumanPerformance
    * @param window The window.
    * @param mode The physical policy of the window's bodies: `kinematic` shows
    *   this performance's own motion.
-   * @returns The performance with the window baked.
-   * @throws {AutoMovieMotionHumanRefusal} When the window is outside the film,
-   *   names an unknown performer, reaches an obstacle with openings, or would
-   *   replace a performer during a certified group contact or cuff transport.
+   * @returns The baked playback, or this playback and the refused constraint.
    */
-  public async simulate(
+  public simulate(
     window: IAutoMovieMotionHumanSimulationWindow,
     mode: IAutoMoviePerformanceMode,
-  ): Promise<AutoMovieMotionHumanPerformance> {
+  ): Promise<
+    IAutoMovieResult<AutoMovieMotionHumanPerformance, IAutoMovieMotionError | IAutoMoviePhysicalCoupledTargetError | IAutoMoviePhysicalSimulationError>
+  > {
     return bakeHumanPlayback(
       this,
       this.resolved,
@@ -278,7 +332,7 @@ export class AutoMovieMotionHumanPerformance
    * @param subject The person.
    * @returns Their body and preparation for displayed world bones, including
    *   baked motion, sampled in film seconds.
-   * @throws {AutoMovieMotionHumanRefusal} When the subject is unknown.
+   * @throws {Error} When the subject is unknown.
    */
   public preparePerformer(
     subject: string,
@@ -324,20 +378,17 @@ export class AutoMovieMotionHumanPerformance
   }
 
   /**
-   * A prop's named point as a world frame at a film second
-   * (`HumanPerformanceSite`).
-   * A prepared support may also name a staged offset from a prop site.
+   * Prepare a named prop point or staged offset for repeated film-time reads.
    *
-   * @param subject The prop.
-   * @param point The point's name.
-   * @returns The reader of the point's world frame, metres, from film seconds.
-   * @throws {AutoMovieMotionHumanRefusal} When the prop or its point is
-   *   unknown.
+   * @param subject The prop's name in this performance.
+   * @param point The point or staged offset on that prop.
+   * @returns A reader in film seconds. A missing prop or point leaves no frame.
+   *   An articulation failure retains the world frame when one was realized.
    */
   public site(
     subject: string,
     point: string,
-  ): (t: number) => IAutoMovieRigidTransform {
+  ): ReturnType<typeof prepareHumanPerformanceSite> {
     return prepareHumanPerformanceSite(this.resolved, subject, point);
   }
 
@@ -348,12 +399,12 @@ export class AutoMovieMotionHumanPerformance
    *
    * @param subject The prop the line runs from.
    * @param id The line's id on that prop.
-   * @returns The reader of the line as it lies from film seconds.
+   * @returns The line's reader or the findings that prevented its binding.
    */
   public tether(
     subject: string,
     id: string,
-  ): (t: number) => IAutoMovieMotionHumanTether.ISpan {
+  ): ReturnType<typeof prepareHumanTetherSpan> {
     return prepareHumanTetherSpan(this.resolved, subject, id);
   }
 
@@ -420,7 +471,7 @@ export class AutoMovieMotionHumanPerformance
    */
   public fracture<Piece extends IAutoMovieMotionHumanObject.IModel>(
     request: IAutoMovieMotionHumanPropFracture.IRequest<Piece>,
-  ): IAutoMovieMotionHumanPropFracture.IPlan<Piece> | null {
+  ): ReturnType<typeof fractureHumanPerformanceProp<Piece>> {
     return fractureHumanPerformanceProp(this, this.resolved, request);
   }
 
@@ -431,12 +482,10 @@ export class AutoMovieMotionHumanPerformance
    * and every frame rate reads the same state (`HumanPerformanceSoft`).
    *
    * @param subject The soft prop.
-   * @returns The reader of world metres, packed `[x, y, z, ...]` in lattice or
-   *   physical particle order, from film seconds.
-   * @throws {AutoMovieMotionHumanRefusal} When the prop is not soft or the
-   *   performance outlasts its domain's step budget.
+   * @returns The reader of packed world metres in particle order, or the
+   *   prop's material or step-budget findings and any prepared reader.
    */
-  public soft(subject: string): (t: number) => number[] {
+  public soft(subject: string): ReturnType<typeof prepareHumanSoftParticlePositions> {
     return prepareHumanSoftParticlePositions(this.resolved, subject);
   }
 
@@ -446,14 +495,12 @@ export class AutoMovieMotionHumanPerformance
    * @param subject The soft prop.
    * @param name The rim's name on the prop's indexed domain.
    * @returns The reader of world positions in cyclic material order from its
-   *   marker, in metres at a film second.
-   * @throws {AutoMovieMotionHumanRefusal} When the prop has no prepared rim of
-   *   that name.
+   *   marker, or the original findings for an unavailable opening.
    */
   public softRim(
     subject: string,
     name: string,
-  ): (t: number) => IAutoMovieVector3[] {
+  ): ReturnType<typeof prepareHumanSoftRim> {
     return prepareHumanSoftRim(this.resolved, subject, name);
   }
 
@@ -473,7 +520,7 @@ export class AutoMovieMotionHumanPerformance
     subject: string,
     person: string,
     side: AutoMovieHumanSide,
-  ): (t: number) => IAutoMovieVector3 {
+  ): ReturnType<typeof prepareHumanSoftGripLoad> {
     return prepareHumanSoftGripLoad(this.resolved, subject, person, side);
   }
 
@@ -489,11 +536,9 @@ export class AutoMovieMotionHumanPerformance
    * the selected second.
    *
    * @param at The instant.
-   * @returns The film second.
-   * @throws {AutoMovieMotionHumanRefusal} For an unknown anchor or cue track,
-   *   or an absent event occurrence.
+   * @returns The film second, or a finding for an unknown anchor, cue, or occurrence.
    */
-  public time(at: AutoMovieMotionHumanScheduledInstant): number {
+  public time(at: AutoMovieMotionHumanScheduledInstant): IAutoMovieResult<number, IAutoMovieMotionError, null> {
     return readHumanPerformanceInstant(this.resolved, at);
   }
 
@@ -536,7 +581,7 @@ export class AutoMovieMotionHumanPerformance
   ): (
     t: number,
     posture: IAutoMovieMotionHumanPosture,
-  ) => IAutoMovieMotionHumanPerformanceAim.IResult {
+  ) => IAutoMovieResult<IAutoMovieMotionHumanPerformanceAim.IResult, IAutoMovieMotionError, null> {
     return prepareHumanAimTarget(this.resolved, target, own);
   }
 }

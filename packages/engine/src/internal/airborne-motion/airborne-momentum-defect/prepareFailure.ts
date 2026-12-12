@@ -1,31 +1,28 @@
 import type {
+  IAutoMovieAirborneIntegrationContext,
   IAutoMovieIntegrateAirborneRotation,
   IAutoMoviePrincipalTensorFrame,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { AutoMovieEngineMotionTrajectoryFailure } from "../../../motion/AutoMovieEngineMotionTrajectoryFailure";
-import type { IFailureContext as IAirborneMomentumDefectFailureContext } from "./IFailureContext";
 import type { MomentumTolerance } from "./MomentumTolerance";
 import { physicalScale } from "./physicalScale";
 
 /**
- * Add bounded physical snapshots to the same owned, extensible trajectory
- * error. Flat numeric tuples remain visible to ordinary error inspection. The
- * message also carries the complete numeric context when a reporter truncates
- * nested properties. Error identity, stack and rejection survive. Read the
- * unresolved interval's start, rejected endpoint and failed physical probe;
- * the pure history answers each again, and secondary failures are
- * recorded. Neither the original rejection nor any successful numerical path
- * changes.
+ * Add physical snapshots to a refused airborne integration.
+ *
+ * The history supplies the unresolved interval's start, the trial endpoint
+ * and the first failed probe. Secondary history failures are recorded alongside
+ * the original numerical finding.
  */
 export function prepareFailure(
   history: IAutoMovieIntegrateAirborneRotation.IHistory,
   momentum: IAutoMovieVector3,
   tolerance: MomentumTolerance | undefined,
 ): (
-  error: AutoMovieEngineMotionTrajectoryFailure,
-) => AutoMovieEngineMotionTrajectoryFailure & IAirborneMomentumDefectFailureContext {
+  error: IAutoMovieTrajectoryIntegrationError,
+) => IAutoMovieTrajectoryIntegrationError {
   const target: IAutoMovieVector3 = {
     x: momentum.x,
     y: momentum.y,
@@ -40,23 +37,16 @@ export function prepareFailure(
       ? null
       : physicalScale(target, budget.relative, budget.absolute);
   return (
-    error: AutoMovieEngineMotionTrajectoryFailure,
-  ): AutoMovieEngineMotionTrajectoryFailure & IAirborneMomentumDefectFailureContext => {
-    const startRate: NonNullable<
-      AutoMovieEngineMotionTrajectoryFailure["rejection"]
-    >["start"] = error.rejection?.start;
-    const endRate: NonNullable<
-      AutoMovieEngineMotionTrajectoryFailure["rejection"]
-    >["end"] = error.rejection?.end;
-    const probe: NonNullable<
-      AutoMovieEngineMotionTrajectoryFailure["rejection"]
-    >["probe"] = error.rejection?.probe;
+    error: IAutoMovieTrajectoryIntegrationError,
+  ): IAutoMovieTrajectoryIntegrationError => {
+    const startRate = error.rejection?.start;
+    const endRate = error.rejection?.end;
+    const probe = error.rejection?.probe;
     const trialEnd: number | null =
       error.rejection === undefined ? null : error.time + error.rejection.step;
-    const context: IAirborneMomentumDefectFailureContext = {
-      targetMomentum: [target.x, target.y, target.z],
-      momentumBudget:
-        budget === undefined ? null : [budget.relative, budget.absolute],
+    const context: IAutoMovieAirborneIntegrationContext = {
+      targetMomentum: target,
+      momentumBudget: budget ?? null,
       momentumScale,
       startPrincipalMoments: null,
       startPrincipalRotation: null,
@@ -65,11 +55,11 @@ export function prepareFailure(
       startOrientation:
         startRate === undefined
           ? null
-          : [startRate.q.x, startRate.q.y, startRate.q.z, startRate.q.w],
+          : { ...startRate.q },
       startBodyRate:
         startRate === undefined
           ? null
-          : [startRate.w.x, startRate.w.y, startRate.w.z],
+          : { ...startRate.w },
       trialEndTime: trialEnd,
       endPrincipalMoments: null,
       endPrincipalRotation: null,
@@ -78,9 +68,9 @@ export function prepareFailure(
       endOrientation:
         endRate === undefined
           ? null
-          : [endRate.q.x, endRate.q.y, endRate.q.z, endRate.q.w],
+          : { ...endRate.q },
       endBodyRate:
-        endRate === undefined ? null : [endRate.w.x, endRate.w.y, endRate.w.z],
+        endRate === undefined ? null : { ...endRate.w },
       failedProbeTime: probe?.time ?? null,
       principalMoments: null,
       principalRotation: null,
@@ -88,9 +78,9 @@ export function prepareFailure(
       denseOrientation:
         probe === undefined
           ? null
-          : [probe.q.x, probe.q.y, probe.q.z, probe.q.w],
+          : { ...probe.q },
       denseBodyRate:
-        probe === undefined ? null : [probe.w.x, probe.w.y, probe.w.z],
+        probe === undefined ? null : { ...probe.w },
       historyError: null,
     };
     try {
@@ -98,18 +88,9 @@ export function prepareFailure(
         error.time,
       );
       const { moments, rotation }: IAutoMoviePrincipalTensorFrame = start.inertia;
-      context.startPrincipalMoments = [moments.x, moments.y, moments.z];
-      context.startPrincipalRotation = [
-        rotation.x,
-        rotation.y,
-        rotation.z,
-        rotation.w,
-      ];
-      context.startRelativeMomentum = [
-        start.relative.x,
-        start.relative.y,
-        start.relative.z,
-      ];
+      context.startPrincipalMoments = { ...moments };
+      context.startPrincipalRotation = { ...rotation };
+      context.startRelativeMomentum = { ...start.relative };
     } catch (problem) {
       context.startHistoryError =
         problem instanceof Error
@@ -121,18 +102,9 @@ export function prepareFailure(
         const end: IAutoMovieIntegrateAirborneRotation.IInstant =
           history(trialEnd);
         const { moments, rotation }: IAutoMoviePrincipalTensorFrame = end.inertia;
-        context.endPrincipalMoments = [moments.x, moments.y, moments.z];
-        context.endPrincipalRotation = [
-          rotation.x,
-          rotation.y,
-          rotation.z,
-          rotation.w,
-        ];
-        context.endRelativeMomentum = [
-          end.relative.x,
-          end.relative.y,
-          end.relative.z,
-        ];
+        context.endPrincipalMoments = { ...moments };
+        context.endPrincipalRotation = { ...rotation };
+        context.endRelativeMomentum = { ...end.relative };
       } catch (problem) {
         context.endHistoryError =
           problem instanceof Error
@@ -146,18 +118,9 @@ export function prepareFailure(
           probe.time,
         );
         const { moments, rotation }: IAutoMoviePrincipalTensorFrame = instant.inertia;
-        context.principalMoments = [moments.x, moments.y, moments.z];
-        context.principalRotation = [
-          rotation.x,
-          rotation.y,
-          rotation.z,
-          rotation.w,
-        ];
-        context.relativeMomentum = [
-          instant.relative.x,
-          instant.relative.y,
-          instant.relative.z,
-        ];
+        context.principalMoments = { ...moments };
+        context.principalRotation = { ...rotation };
+        context.relativeMomentum = { ...instant.relative };
       } catch (problem) {
         context.historyError =
           problem instanceof Error
@@ -165,7 +128,10 @@ export function prepareFailure(
             : "History query threw a non-Error value";
       }
     }
-    error.message += `; airborne ${JSON.stringify(context)}`;
-    return Object.assign(error, context);
+    return {
+      ...error,
+      reason: `${error.reason}; airborne ${JSON.stringify(context)}`,
+      airborne: context,
+    };
   };
 }

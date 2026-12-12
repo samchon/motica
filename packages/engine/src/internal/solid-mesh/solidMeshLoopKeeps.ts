@@ -3,7 +3,7 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { solidCycleRead } from "../solid-cycle/solidCycleRead";
+import { solidCycleReadPolyline } from "../solid-cycle/solidCycleReadPolyline";
 import { solidMeshLoopMinimum } from "./solidMeshLoopMinimum";
 
 export function solidMeshLoopKeeps(
@@ -14,7 +14,7 @@ export function solidMeshLoopKeeps(
   margin: number,
   period: number | undefined,
 ): boolean {
-  if (!solidCycleRead(loop, u, v, period)) return false;
+  if (!solidCycleReadPolyline(loop, u, v, period)) return false;
 
   return solidMeshLoopMinimum(loop, u, v, jet, margin, period);
 }

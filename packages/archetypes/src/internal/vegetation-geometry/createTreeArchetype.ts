@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
@@ -17,6 +20,8 @@ import { TREE_SEAT_OUT } from "./TREE_SEAT_OUT";
 import { TREE_UNITS } from "./TREE_UNITS";
 import { branchCountTreeArchetype } from "./branchCountTreeArchetype";
 import { cantileverTreeArchetype } from "./cantileverTreeArchetype";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A standing tree: a mature white oak or an old-growth Douglas-fir.
@@ -24,28 +29,46 @@ import { cantileverTreeArchetype } from "./cantileverTreeArchetype";
  * @param params The kind, the branch count and any dimension the author
  *   fixes.
  * @param seed Draws within each free dimension's band. Omit for midpoints.
- * @returns The tree.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
- * @throws {RangeError} For a branch count that is not a whole number from 0
- *   to `TREE_MAX_BRANCHES`.
+ * @returns The tree or findings for its species, dimensions and branch count.
  */
 export function createTreeArchetype(
   params: AutoMovieArchetypeTree.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTree.Affordance,
   AutoMovieArchetypeTree.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTree.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTree.Dimension>(
       "tree",
       TREE_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeTree.Kind = params.kind;
+  const branches: ReturnType<typeof branchCountTreeArchetype> = branchCountTreeArchetype(params.branches);
+  const count: number = branches.value ?? 0;
+  if (!Object.hasOwn(TREE_BANDS, kind)) {
+    const variant: ReturnType<typeof refuseArchetypeVariant> = refuseArchetypeVariant(draw.archetype, "kind", kind, TREE_BANDS);
+    if (count > 0) draw.dimensions(TREE_BRANCH_BANDS);
+    return {
+      ...variant,
+      errors: [
+        ...variant.errors,
+        ...(branches.success ? [] : branches.errors),
+        ...refusedArchetypeConstruction(errors).errors,
+      ],
+    };
+  }
   const d: Record<AutoMovieArchetypeTree.TreeDimension, number> =
     draw.dimensions(TREE_BANDS[kind]);
+  const branch: Record<AutoMovieArchetypeTree.BranchDimension, number> | undefined =
+    count > 0 ? draw.dimensions(TREE_BRANCH_BANDS) : undefined;
+  if (!branches.success)
+    return { ...branches, errors: [...branches.errors, ...refusedArchetypeConstruction(errors).errors] };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeTree.Affordance,
     AutoMovieArchetypeTree.Dimension
@@ -79,11 +102,9 @@ export function createTreeArchetype(
     },
   );
   // Lower branches, when asked for: drawn after every other dimension on their own streams.
-  const count: number = branchCountTreeArchetype(params.branches);
   let crown: number = 1 - trunk;
-  if (count > 0) {
-    const b: Record<AutoMovieArchetypeTree.BranchDimension, number> =
-      draw.dimensions(TREE_BRANCH_BANDS);
+  if (branch !== undefined) {
+    const b = branch;
     const rb: number = b.branchDiameter / 2;
     const strength: number = TREE_RUPTURE[kind];
     for (let k: number = 0; k < count; k++) {
@@ -190,5 +211,5 @@ export function createTreeArchetype(
       share: crown,
     },
   );
-  return builder.build(dry * (1 + d.moisture));
+  return { success: true, value: builder.build(dry * (1 + d.moisture)) };
 }

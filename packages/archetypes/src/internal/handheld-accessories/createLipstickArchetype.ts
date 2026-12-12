@@ -14,20 +14,17 @@ export function createLipstickArchetype(
     "id" | "length" | "width" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLipstick.Affordance,
   AutoMovieArchetypeLipstick.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeLipstick.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeLipstick.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeLipstick.Affordance>(
     "lipstick",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
 
@@ -83,5 +80,5 @@ export function createLipstickArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

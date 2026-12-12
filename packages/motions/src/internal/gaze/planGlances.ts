@@ -1,7 +1,8 @@
 import type {
-  IAutoMovieMotionHumanConversation,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanGaze,
   IAutoMovieMotionHumanLook,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IGlancesPlanned } from "./IGlancesPlanned";
@@ -24,24 +25,32 @@ import { prepareGlanceDraws } from "./prepareGlanceDraws";
  */
 export function planGlances(
   props: IAutoMovieMotionHumanLook.IGlances,
-): IAutoMovieMotionHumanGaze.ILayer[] {
-  admitGlanceAnchors(props.turns);
-  return props.turns.reduce(
-    (
-      planned: IGlancesPlanned,
-      turn: IAutoMovieMotionHumanConversation.ITurn,
-    ): IGlancesPlanned => {
-      const glances: IGlancesPlanned = planTurnGlances(
-        props,
-        turn,
-        prepareGlanceDraws(props.random, props.subject, turn),
-        planned.drawn,
-      );
-      return {
-        layers: [...planned.layers, ...glances.layers],
-        drawn: glances.drawn,
-      };
-    },
-    { layers: [], drawn: 0 },
-  ).layers;
+  order: "independent" | "consecutive",
+): IAutoMovieResult<
+  IAutoMovieMotionHumanGaze.ILayer[],
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanGaze.ILayer[] | null
+> {
+  const anchors: ReturnType<typeof admitGlanceAnchors> =
+    admitGlanceAnchors(props.turns);
+  if (!anchors.success) return anchors;
+  const layers: IAutoMovieMotionHumanGaze.ILayer[] = [];
+  let drawn: number = 0;
+  let startFloor: number = 0;
+  for (const turn of props.turns) {
+    const glances: ReturnType<typeof planTurnGlances> = planTurnGlances(
+      props,
+      turn,
+      prepareGlanceDraws(props.random, props.subject, turn),
+      drawn,
+      startFloor,
+    );
+    if (!glances.success)
+      return { ...glances, value: layers.length === 0 ? null : layers };
+    const planned: IGlancesPlanned = glances.value;
+    for (const layer of planned.layers) layers.push(layer);
+    drawn = planned.drawn;
+    if (order === "consecutive") startFloor = turn.end;
+  }
+  return { success: true, value: layers };
 }

@@ -39,7 +39,9 @@ const prepared: IAutoMovieRecoveryChartFitPrepare.IResult = {
 };
 
 test("assembles one normalized positional row with known Gram, RHS, rank and constant", (): void => {
-  const result = createRecoveryChartFitSystem(input, prepared);
+  const assembled = createRecoveryChartFitSystem(input, prepared);
+  assert.ok(assembled.success);
+  const result = assembled.value;
 
   // The corner coefficient and normalized weight are both 1. Half the
   // squared length of the normalized target (-1/4, 0, 1/4) is 1/16.

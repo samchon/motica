@@ -15,14 +15,12 @@ export namespace AutoMovieArchetypeStillRings {
    * @param params Fixed dimensions within the admitted bands and its model id.
    * @param seed Draws unspecified dimensions within their bands; absent selects
    *   their midpoints.
-   * @returns The framed apparatus with two independently posed suspensions.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension lies outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeStillRings.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStillRings.Affordance,
     AutoMovieArchetypeStillRings.Dimension
   > {

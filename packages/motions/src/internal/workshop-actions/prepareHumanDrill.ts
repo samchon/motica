@@ -1,7 +1,7 @@
 import type {
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -24,13 +24,13 @@ import { prepareRepeatGripCut } from "../prop-custody/prepareRepeatGripCut";
  */
 export function prepareHumanDrill(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IDrill>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     drill: tool, side, trigger, bit, work, ready, depth, squeezeSeconds,
     feedSeconds, withdrawSeconds, releaseSeconds,
   }: AutoMovieMotionHumanUtensilTasks.IDrill = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "squeeze" | "feed" | "fed" | "withdrawn" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"squeeze" | "feed" | "fed" | "withdrawn">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "squeeze", length: squeezeSeconds, fixed: true, event: false },
         { name: "feed", length: feedSeconds, fixed: true },
@@ -38,28 +38,45 @@ export function prepareHumanDrill(
         { name: "withdrawn", length: releaseSeconds, fixed: true },
       ],
     });
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "squeeze" | "feed" | "fed" | "withdrawn" | "end"> = clock.value;
   const ratio: (seconds: number) => number = phases.linear("feed", "withdrawn");
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  const held: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    prop: tool,
+    sides: [side],
+    start: "start",
+    end: "end",
+  });
+  if (!held.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: [held],
+    });
+  const drive: ReturnType<typeof AutoMovieMotionHumanHand.driveHeld> = AutoMovieMotionHumanHand.driveHeld(context, {
+    phases,
+    prop: tool,
+    side,
+    by: { digit: "index", site: trigger },
+    start: "start",
+    time: "feed",
+    holdEnd: "withdrawn",
+    end: "end",
+  });
+  if (!drive.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: [held, drive],
+    });
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
     parts: [
-      AutoMovieMotionHumanCustody.carry(context, {
-        phases,
-        prop: tool,
-        sides: [side],
-        start: "start",
-        end: "end",
-      }),
-      AutoMovieMotionHumanHand.driveHeld(context, {
-        phases,
-        prop: tool,
-        side,
-        by: { digit: "index", site: trigger },
-        start: "start",
-        time: "feed",
-        holdEnd: "withdrawn",
-        end: "end",
-      }),
+      held,
+      drive,
       AutoMovieMotionHumanTrace.along(context, {
         phases,
         start: "feed",

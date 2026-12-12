@@ -37,7 +37,7 @@ describe("preparePhysicalPropRoll", () => {
     };
     const result: ReturnType<typeof preparePhysicalPropRoll> =
       preparePhysicalPropRoll(props);
-    if (!result.success) throw new Error(result.fix);
+    assert(result.success);
     const plan: AutoMovieEnginePhysicalProp.IRollPlan = result.value;
     const initial: number = 2.4;
     const skidBrake: number = 0.3 * gravity;
@@ -84,7 +84,7 @@ describe("preparePhysicalPropRoll", () => {
     };
     const wheeled: ReturnType<typeof preparePhysicalPropRoll> =
       preparePhysicalPropRoll(wheel);
-    if (!wheeled.success) throw new Error(wheeled.fix);
+    assert(wheeled.success);
     assert(wheeled.value.rolling === props.start, "wheel rolls at release");
     assert(nclose(wheeled.value.at(5).velocity.x, 2.4, 1e-9) &&
       nclose(wheeled.value.at(5).transform.position.z, 0, 1e-9) &&
@@ -102,7 +102,7 @@ describe("preparePhysicalPropRoll", () => {
     };
     const incline: ReturnType<typeof preparePhysicalPropRoll> =
       preparePhysicalPropRoll(slope);
-    if (!incline.success) throw new Error(incline.fix);
+    assert(incline.success);
     const downhill: number = gravity * (0.6 - 0.04 * 0.8) / 1.4;
     const onSlope: ReturnType<typeof plan.at> = incline.value.at(4.7);
     assert(nclose(onSlope.acceleration.x, downhill * 0.8, 1e-9) &&
@@ -113,7 +113,7 @@ describe("preparePhysicalPropRoll", () => {
         ...slope,
         surface: { ...slope.surface, friction: 0.24 },
       });
-    assert(!slippery.success &&
+    assert(!slippery.success && "type" in slippery &&
         slippery.type === "surface" &&
         slippery.axis === "surface.friction", "rolling traction refusal");
 
@@ -125,18 +125,18 @@ describe("preparePhysicalPropRoll", () => {
           position: { ...props.from.position, y: 0.25101 },
         },
       });
-    assert(!gap.success && gap.type === "apart" && gap.axis === "from", "contact gap refusal");
+    assert(!gap.success && "type" in gap && gap.type === "apart" && gap.axis === "from", "contact gap refusal");
     const leaving: ReturnType<typeof preparePhysicalPropRoll> =
       preparePhysicalPropRoll({
         ...props,
         velocity: { ...props.velocity, y: 0.00101 / 16 },
       });
-    assert(!leaving.success && leaving.type === "leaving" && leaving.axis === "velocity", "departing velocity refusal");
+    assert(!leaving.success && "type" in leaving && leaving.type === "leaving" && leaving.axis === "velocity", "departing velocity refusal");
     const sideways: ReturnType<typeof preparePhysicalPropRoll> =
       preparePhysicalPropRoll({
         ...wheel,
         velocity: { ...props.velocity, z: 0.00101 / 16 },
       });
-    assert(!sideways.success && sideways.type === "leaving" && sideways.axis === "velocity", "axle-aligned velocity refusal");
+    assert(!sideways.success && "type" in sideways && sideways.type === "leaving" && sideways.axis === "velocity", "axle-aligned velocity refusal");
   });
 });

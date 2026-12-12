@@ -29,6 +29,8 @@ export namespace IAutoMovieMeasureFeatureEdges {
     /**
      * Positive finite retention distance in metres. A segment at exactly this
      * distance remains eligible for a triangle list.
+     *
+     * @exclusiveMinimum 0
      */
     reach: number;
   }

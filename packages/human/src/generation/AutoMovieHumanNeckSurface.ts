@@ -1,6 +1,5 @@
 import type {
   IAutoMovieHumanBodyCalibration,
-  IAutoMovieHumanNeckSurface,
 } from "@automovie/interface";
 
 import { humanNeckSurfaceDerive } from "../internal/neck/neck-surface/humanNeckSurfaceDerive";
@@ -75,7 +74,7 @@ export namespace AutoMovieHumanNeckSurface {
     scale: number,
     publicTargetCircumferenceMm: number | null,
     publicLengthMm: number | null,
-  ): IAutoMovieHumanNeckSurface.IOutput {
+  ): ReturnType<typeof humanNeckSurfaceDerive> {
     return humanNeckSurfaceDerive(
       body,
       scale,

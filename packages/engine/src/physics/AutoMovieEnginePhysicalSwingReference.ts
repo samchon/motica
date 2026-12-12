@@ -48,7 +48,12 @@ export namespace AutoMovieEnginePhysicalSwingReference {
     /** The chain's and its parent's fitted poses by segment, world. */
     fit: Readonly<Record<string, IAutoMovieRigidTransform>>;
 
-    /** The share of the fitted poses, in [0, 1]. */
+    /**
+     * The share of the fitted poses, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     share: number;
   }
 
@@ -98,12 +103,7 @@ export namespace AutoMovieEnginePhysicalSwingReference {
       IPoseInput,
       "profile" | "chain" | "localPoint" | "iterations" | "tolerance"
     >,
-  ): (
-    moment: Omit<
-      IPoseInput,
-      "profile" | "chain" | "localPoint" | "iterations" | "tolerance"
-    >,
-  ) => IPoseResult {
+  ): ReturnType<typeof preparePhysicalSwingReferencePose> {
     return preparePhysicalSwingReferencePose(fixed);
   }
 

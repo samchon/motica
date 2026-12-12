@@ -10,7 +10,11 @@ export namespace IAutoMovieInterpolateSpline {
    * within their span.
    */
   export interface IProps {
-    /** Nonempty finite strictly increasing abscissae in the caller's knot unit. */
+    /**
+     * Nonempty finite strictly increasing abscissae in the caller's knot unit.
+     *
+     * @minItems 1
+     */
     knots: readonly number[];
 
     /**

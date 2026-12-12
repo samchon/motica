@@ -150,11 +150,12 @@ export namespace AutoMovieEngineRenderTexture {
    * conservative 32-bit depth face attachment. Raw channel/internal format does
    * not own them. DFG is a 16-by-16 RG half-float texture, with no mip chain.
    * Driver overhead and encoded/CPU source bytes are outside these uncompressed
-   * storage bounds.
+   * storage bounds. Contradictory resident facts return their source paths
+   * alongside the independently measured rows.
    */
   export function measureAutoMovieRenderTextureClosure(
     props: IAutoMovieMeasureRenderTextureClosure.IProps,
-  ): IAutoMovieRenderTextureCost[] {
+  ): ReturnType<typeof measureRenderTextureClosureInternal> {
     return measureRenderTextureClosureInternal(props);
   }
 

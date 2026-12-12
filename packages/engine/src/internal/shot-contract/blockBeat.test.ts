@@ -4,7 +4,7 @@ import type {
   IAutoMovieBeatEndState,
   IAutoMovieBlocking,
   IAutoMovieScript,
-  IAutoMovieStagedSetSuccess,
+  IAutoMovieStagedSet,
 } from "@automovie/interface";
 
 import { blockBeat } from "./blockBeat";
@@ -12,7 +12,7 @@ import { blockBeat } from "./blockBeat";
 const script = { beats: [{ id: "hold" }] } as unknown as IAutoMovieScript;
 const staged = {
   scene: { nodes: [{ id: "ada" }, { id: "table" }], cameras: [{ id: "a" }, { id: "b" }] },
-} as unknown as IAutoMovieStagedSetSuccess;
+} as unknown as IAutoMovieStagedSet;
 
 function blocking(over: object = {}): IAutoMovieBlocking {
   return {
@@ -25,13 +25,13 @@ function blocking(over: object = {}): IAutoMovieBlocking {
 }
 
 function paths(result: ReturnType<typeof blockBeat>): string[] {
-  return result.success ? [] : result.violations.map((violation) => violation.path);
+  return result.success ? [] : result.errors.map((violation) => violation.path);
 }
 
 describe("blockBeat", (): void => {
   test("a staged plan passes with its blocking and no prior state", (): void => {
     const plan: IAutoMovieBlocking = blocking();
-    assert.deepEqual(blockBeat(script, staged, plan), { success: true, blocking: plan, previous: null });
+    assert.deepEqual(blockBeat(script, staged, plan), { success: true, value: { blocking: plan, previous: null } });
   });
 
   test("the camera may favour a set piece or another camera, never an unplaced id", (): void => {
@@ -62,6 +62,6 @@ describe("blockBeat", (): void => {
     assert.deepEqual(paths(blockBeat(script, staged, blocking(), previous)), ["$previous.actors[1].node", "$previous.actors[2].node"]);
     const resumed = { actors: [{ node: "ada" }] } as unknown as IAutoMovieBeatEndState;
     const result = blockBeat(script, staged, blocking(), resumed);
-    assert.ok(result.success && result.previous === resumed);
+    assert.ok(result.success && result.value.previous === resumed);
   });
 });

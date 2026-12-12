@@ -1,12 +1,14 @@
 import type {
+  IAutoMovieResult,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanForceDirected,
-  IAutoMovieMotionHumanMeasureFailure,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Locate the impulse quadrant in the body's heading.
@@ -17,23 +19,22 @@ import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 export function readHumanForceDirection(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanForce.IDirectionProps,
-):
-  | IAutoMovieMotionHumanForceDirected
-  | IAutoMovieMotionHumanMeasureFailure {
-  const { impulse } = props;
+): IAutoMovieResult<IAutoMovieMotionHumanForceDirected, IAutoMovieMotionError, null> {
+  const { impulse }: IAutoMovieMotionHumanForce.IDirectionProps = props;
   const size: number = Math.hypot(impulse.x, impulse.z);
   if (size === 0)
-    return {
-      success: false,
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "impulse",
       value: impulse,
       feasible: null,
       reason: "a vertical or zero impulse has no heading on the floor",
       fix: "give the impulse a horizontal component",
-    };
-  const posture: IAutoMovieMotionHumanPosture =
-    prepareHumanBeneath(context)(props.time ?? 0);
+    }], props.time);
+  const observed: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(props.time ?? 0);
+  if (!observed.success) return observed;
+  const posture: IAutoMovieMotionHumanPosture = observed.value;
   const yaw: number = (posture.yaw * Math.PI) / 180;
   const left: number = impulse.x * Math.cos(yaw) - impulse.z * Math.sin(yaw);
   const ahead: number = impulse.x * Math.sin(yaw) + impulse.z * Math.cos(yaw);
@@ -47,5 +48,5 @@ export function readHumanForceDirection(
         : angle > 0
           ? "left"
           : "right";
-  return { success: true, toward, angle, size };
+  return { ...observed, value: { toward, angle, size } };
 }

@@ -6,8 +6,9 @@ import type { IAutoMovieArticulatedRig, IAutoMovieQuaternion } from "@automovie/
 
 import type { Shake } from "./Shake";
 import { prepareShakes } from "./prepareShakes";
+import { requireArchetypeFixture } from "../../test/requireArchetypeFixture";
 
-const entity = AutoMovieArchetypeQuadrupedEntity.of(AutoMovieArchetypeDog.create({ cohort: "pet", mass: 22 }, 43));
+const entity = AutoMovieArchetypeQuadrupedEntity.of(requireArchetypeFixture(AutoMovieArchetypeDog.create({ cohort: "pet", mass: 22 }, 43)));
 type Link = (typeof entity.rig.bones)[number]["bone"];
 const bones: Partial<Record<Link, IAutoMovieArticulatedRig.IBone<Link>>> = {};
 for (const bone of entity.rig.bones) bones[bone.bone] = bone;

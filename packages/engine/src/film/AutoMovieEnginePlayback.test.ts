@@ -144,10 +144,11 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
 
     const cut: IAutoMovieCut = AutoMovieEngineEditorial.cutSequence(plan, [shot]);
     if (!cut.success) throw new Error("both plays must retain the handoff");
+    assert.ok(cut.value !== null);
 
-    assert.ok(nclose(cut.runtime, 4.5), "retimed cut runtime");
+    assert.ok(nclose(cut.value.runtime, 4.5), "retimed cut runtime");
     const [fast, slow] = AutoMovieEngineEditorial.sequenceTimeline(
-      cut.sequence,
+      cut.value.sequence,
       [shot],
     ).entries;
     assert.ok(nclose(fast!.start, 0) &&
@@ -157,12 +158,12 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
         nclose(slow!.played, 4) &&
         nclose(slow!.offset, 0.5), "output spans shrink and stretch while both plays keep the source trim");
     const scrubbed: IAutoMoviePlaybackSample | null =
-      AutoMovieEnginePlayback.resolveSequencePlayback(cut.sequence, [shot], 0.75);
+      AutoMovieEnginePlayback.resolveSequencePlayback(cut.value.sequence, [shot], 0.75);
     assert.ok(nclose(scrubbed?.time ?? NaN, 0.625) &&
         nclose(scrubbed?.blend?.time ?? NaN, 2) &&
         nclose(scrubbed?.blend?.alpha ?? NaN, 0.5), "random access samples the same dissolve");
     const replays: IAutoMoviePlaybackEvent[] =
-      AutoMovieEngineEditorial.sequenceEventTimeline(cut.sequence, [shot]).filter(
+      AutoMovieEngineEditorial.sequenceEventTimeline(cut.value.sequence, [shot]).filter(
         (event: IAutoMoviePlaybackEvent): boolean => event.id === handoff.id,
       );
     assert.deepEqual(replays.map((event: IAutoMoviePlaybackEvent): number => event.entry), [0, 1], "one handoff per retained play");
@@ -179,7 +180,8 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
       [shot],
     );
     if (!legacy.success) throw new Error("unit rates must be admitted");
-    assert.deepEqual(legacy.sequence.shots, [entry, entry], "unit rate preserves the entry shape");
+    assert.ok(legacy.value !== null);
+    assert.deepEqual(legacy.value.sequence.shots, [entry, entry], "unit rate preserves the entry shape");
     // The whole placement is compared, so a `playbackRate` field on it is a
     // difference: the two-second trim plays for two seconds from its 0.5 s start.
     const placement: IAutoMoviePlaybackEntry = {
@@ -189,14 +191,14 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
       played: 2,
       offset: 0.5,
     };
-    assert.deepEqual(AutoMovieEngineEditorial.sequenceTimeline(legacy.sequence, [shot]).entries[0]!, placement, "legacy playback placement has no rate field");
+    assert.deepEqual(AutoMovieEngineEditorial.sequenceTimeline(legacy.value.sequence, [shot]).entries[0]!, placement, "legacy playback placement has no rate field");
 
     for (const playbackRate of [0, -1, Number.MIN_VALUE]) {
       const invalid: IAutoMovieCut = AutoMovieEngineEditorial.cutSequence(
         { ...plan, entries: [{ ...entry, playbackRate }], requiredEvents: [] },
         [shot],
       );
-      assert.equal(invalid.success ? undefined : invalid.violations[0]?.path, "$input.entries[0].playbackRate", `invalid or unrepresentable rate ${playbackRate}`);
+      assert.equal(invalid.success ? undefined : invalid.errors[0]?.path, "$input.entries[0].playbackRate", `invalid or unrepresentable rate ${playbackRate}`);
     }
     const underflow: IAutoMovieCut = AutoMovieEngineEditorial.cutSequence(
       {
@@ -206,11 +208,11 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
       },
       [{ ...shot, duration: Number.MIN_VALUE }],
     );
-    assert.equal(underflow.success ? undefined : underflow.violations[0]?.path, "$input.entries[0].playbackRate", "output span underflows to zero");
+    assert.equal(underflow.success ? undefined : underflow.errors[0]?.path, "$input.entries[0].playbackRate", "output span underflows to zero");
     assert.ok(throwsError(
         (): unknown =>
           AutoMovieEngineEditorial.sequenceTimeline(
-            { ...cut.sequence, shots: [{ ...entry, playbackRate: 0 }] },
+            { ...cut.value.sequence, shots: [{ ...entry, playbackRate: 0 }] },
             [shot],
           ),
         "sequence.shots[0].playbackRate",
@@ -227,7 +229,7 @@ describe("AutoMovieEnginePlayback.resolveSequencePlayback", (): void => {
       },
       [shot],
     );
-    assert.equal(overlap.success ? undefined : overlap.violations[0]?.path, "$input.entries[1].transition.duration", "overlap is bounded by the shortened outgoing output span");
+    assert.equal(overlap.success ? undefined : overlap.errors[0]?.path, "$input.entries[1].transition.duration", "overlap is bounded by the shortened outgoing output span");
   });
 });
 
@@ -268,15 +270,16 @@ describe("AutoMovieEnginePlayback.resolveFromTimeline", (): void => {
     );
     assert.equal(cut.success, true, "continuous cut admitted");
     if (!cut.success) throw new Error("Continuous cut was refused.");
+    assert.ok(cut.value !== null);
 
     const timeline: IAutoMoviePlaybackTimeline = AutoMovieEngineEditorial.sequenceTimeline(
-      cut.sequence,
+      cut.value.sequence,
       [shot],
     );
     assert.ok(nclose(timeline.runtime, 2), "two-second runtime");
     for (const seconds of [1.75, 0.75, 0]) {
       const sample: IAutoMoviePlaybackSample = AutoMovieEnginePlayback.resolveFromTimeline(
-        cut.sequence,
+        cut.value.sequence,
         timeline,
         seconds,
       );
@@ -286,13 +289,13 @@ describe("AutoMovieEnginePlayback.resolveFromTimeline", (): void => {
     }
 
     const first: IAutoMoviePlaybackSample = AutoMovieEnginePlayback.resolveFromTimeline(
-      cut.sequence,
+      cut.value.sequence,
       timeline,
       0.75,
     );
     first.time = 99;
     const repeated: IAutoMoviePlaybackSample = AutoMovieEnginePlayback.resolveFromTimeline(
-      cut.sequence,
+      cut.value.sequence,
       timeline,
       0.75,
     );
@@ -323,9 +326,9 @@ describe("AutoMovieEnginePlayback.classifyAutoMoviePlaybackBoundary", (): void =
     before?: readonly [number, string, number],
     after?: readonly [number, string, number],
   ): boolean {
-    if ((result.success ? result.boundary : "unavailable") !== boundary)
+    if ((result.value?.boundary ?? "unavailable") !== boundary)
       return false;
-    if (!result.success) return true;
+    if (!result.success) return result.value === null && result.errors.length > 0;
     function same(
       end: IAutoMovieClassifyPlaybackBoundary.IEndpoint,
       expected: readonly [number, string, number] | undefined,
@@ -337,7 +340,8 @@ describe("AutoMovieEnginePlayback.classifyAutoMoviePlaybackBoundary", (): void =
           nclose(end.seconds, expected[2]))
       );
     }
-    return same(result.before, before) && same(result.after, after);
+    return result.value !== null &&
+      same(result.value.before, before) && same(result.value.after, after);
   }
 
   /**

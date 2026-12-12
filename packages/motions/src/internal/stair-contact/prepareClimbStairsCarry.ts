@@ -14,6 +14,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { blend as humanSupportCarryBlend } from "../carrier-support/human-support-carry/blend";
 import { prepareOf as humanSupportCarryPrepareOf } from "../carrier-support/human-support-carry/prepareOf";
 import type { FootCarry } from "./prepare-climb-stairs-carry/FootCarry";
@@ -176,8 +177,8 @@ export function prepareClimbStairsCarry(
       ...(prepare === undefined
         ? {}
         : {
-            prepare: (): IAutoMovieMotionHumanActionPlan =>
-              preparePlan(prepare.call(source)),
+            prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+              mapPreparedHumanPlan(source, preparePlan),
           }),
     };
   }

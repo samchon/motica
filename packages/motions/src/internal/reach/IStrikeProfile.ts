@@ -7,5 +7,7 @@ export interface IStrikeProfile {
   before: number;
   after: number;
   degree: 5 | 6;
+  /** Along-line acceleration at the contact, metres per second squared. */
+  acceleration: number;
   along(fromContact: number): number;
 }

@@ -1,12 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanCut } from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import type { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
 
@@ -15,17 +14,19 @@ import type { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHuman
  */
 export function floorCrawlDown(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFloor.ICrawlDown>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { toPalms, settle, hold }: AutoMovieMotionHumanFloor.ICrawlDown = context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "lower" | "palms" | "down" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"lower" | "palms" | "down">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "lower", length: toPalms, fixed: true, event: false },
         { name: "palms", length: settle, fixed: true },
         { name: "down", length: hold ?? 0, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "lower" | "palms" | "down" | "end"> = clock.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.crawlDown(context, {
       phases,
@@ -36,7 +37,7 @@ export function floorCrawlDown(
     parts: [],
     family: "crawlDown",
     decisive: "down",
-    interrupts: AutoMovieMotionHumanCut.table({
+    interrupts: defineHumanCuts({
       rows: [
         {
           target: "crawl",

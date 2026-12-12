@@ -71,10 +71,19 @@ export namespace IAutoMovieMotionHumanWeapon {
 
   /** A strike's delivery re-timed as a feint. */
   export interface IFeint {
-    /** The full delivery's time, seconds, positive. */
+    /**
+     * The full delivery's time, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     delivery: number;
 
-    /** The share of the delivery shown, in (0, 1). */
+    /**
+     * The share of the delivery shown, in (0, 1).
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     share: number;
   }
 
@@ -83,11 +92,23 @@ export namespace IAutoMovieMotionHumanWeapon {
     /** The strike's timing. */
     attack: IAttack;
 
-    /** The defence's own movement time, seconds, positive. */
+    /**
+     * The defence's own movement time, seconds, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     movement: number;
 
     /** The outcome the author forces. Drawn from the defender's skill when absent. */
     forced?: IAutoMovieMotionHumanDefenceOutcome.Outcome;
+
+    /**
+     * The film second the defender is free to move, such as the start of the
+     * action the defence is laid in: the movement starts no earlier, so a
+     * defender still busy reacts late or not at all. Free at any second when
+     * absent.
+     */
+    earliest?: number;
   }
 
   /**
@@ -102,7 +123,12 @@ export namespace IAutoMovieMotionHumanWeapon {
     /** The film second it makes contact; after the launch. */
     hit: number;
 
-    /** How much of the strike its preparation shows, in [0, 1]. */
+    /**
+     * How much of the strike its preparation shows, in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     telegraph: number;
 
     /**
@@ -144,14 +170,16 @@ export namespace IAutoMovieMotionHumanWeapon {
    *   the entry posture reaches, it is shortened to the limb's reach left past
    *   the contact (its slack there), no shorter than the defaults' `contact.point`;
    *   a target another part brings within reach (a step in) keeps the unit's own.
-   * - Weapon: with a `stop` outcome, the striking limb from `from` until `at`
-   *   plus the defaults key `weapon.tail`. With any other outcome, none.
+   * - Weapon: with a `stop` or an `extend` outcome, the striking limb from
+   *   `from` until `at` plus the defaults key `weapon.tail`; with a `feint`,
+   *   the limb over the same span with no record. With any other outcome,
+   *   none.
    * - Event, the act's decisive instant, at `at`: `contact` for `land`, `stop`
    *   and `graze`; `shown` for a `feint`; `extended` for an `extend`; `passed`
    *   for a `miss`, the instant a
    *   partner's reaction and its knap read. A `stop`'s committed contact is in
    *   its record.
-   * - Record: with a `stop`, the strike record (the effector, the target, the
+   * - Record: with a `stop` or an `extend`, the strike record (the effector, the target, the
    *   outcome, the contact's instant and speed, and `aim`), so an audit compares
    *   what landed against what the strike meant.
    * - Defaults reported: `strike.impactSpeed.arm` or `strike.impactSpeed.leg`
@@ -246,9 +274,9 @@ export namespace IAutoMovieMotionHumanWeapon {
      * The effector's peak speed, metres per second, as the law's cited range from
      * a novice to an elite on the `speed` axis, such as a lead straight punch's
      * (Liu et al. 2022: 6.317 m/s for national juniors, 7.162 m/s for elite
-     * boxers).
+     * boxers). Required for a limb strike; a head strike reads none.
      */
-    peak: IAutoMovieMotionHumanVariation.IRange;
+    peak?: IAutoMovieMotionHumanVariation.IRange;
 
     /** The instant the strike launches. */
     start: Instant;
@@ -275,6 +303,9 @@ export namespace IAutoMovieMotionHumanWeapon {
      * defaults key of the limb: `strike.impactSpeed.arm` for an arm (0.78, a lead
      * straight punch; Liu et al. 2022), `strike.impactSpeed.leg` for a leg (0.55, a
      * roundhouse kick; Gavagan and Sayers 2017).
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     impact?: number;
 

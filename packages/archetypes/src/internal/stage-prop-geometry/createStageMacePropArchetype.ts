@@ -8,7 +8,7 @@ import { buildStageShaftConstruction } from "./buildStageShaftConstruction";
 export function createStageMacePropArchetype(
   params: AutoMovieArchetypeStageMaceProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageMaceProp.Affordance,
   AutoMovieArchetypeStageMaceProp.Dimension
 > {

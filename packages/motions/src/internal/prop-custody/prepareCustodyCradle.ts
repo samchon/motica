@@ -8,6 +8,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanCustody,
   IAutoMovieMotionHumanHand,
@@ -16,14 +17,14 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import {
   prepareAlignHumanHandSurface,
 } from "../hand-kinematics/prepareAlignHumanHandSurface";
@@ -35,6 +36,8 @@ import { UP } from "../reference-frames/UP";
 import { holdInfantBasis } from "../tasks/holdInfantBasis";
 import { prepareHoldInfantCrook } from "../tasks/prepareHoldInfantCrook";
 import { humanCustodyGrip } from "./humanCustodyGrip";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Lay the same cradling forearm as holdInfant under the model's nape.
@@ -46,38 +49,36 @@ import { humanCustodyGrip } from "./humanCustodyGrip";
 export function prepareCustodyCradle<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanCustody.ICradle<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
   const side: AutoMovieHumanSide = props.crook;
   const other: AutoMovieHumanSide = side === "left" ? "right" : "left";
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+  const holding: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     side,
     props.prop,
   );
+  if (!holding.success) return holding;
+  const held: IAutoMovieMotionHumanHeld.IHeld = holding.value;
   const nape: IAutoMovieVector3 | undefined = held.affordances.find(
     (site) => site.id === "nape" || site.id === "crook",
   )?.frame.translation;
   if (nape === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: props.prop,
       reason: "the carried body declares no crook or nape site",
       fix: "give the body a nape contact site",
-    });
+    }, context.offset);
 
   const time: number = props.phases.time(props.time);
   const end: number = props.phases.end;
   const sway: IAutoMovieMotionHumanCustody.ISway | undefined = props.sway;
-  if (sway !== undefined) {
-    AutoMovieMotionHumanRefusal.Bound.within(
-      "sway.period",
-      sway.period,
-      Number.MIN_VALUE,
-      Infinity,
-    );
-  }
+  const period: ReturnType<typeof admitHumanNumericRange> | undefined = sway === undefined ? undefined : admitHumanNumericRange("sway.period", sway.period, {
+    kind: "range", minimum: Number.MIN_VALUE, maximum: null, unit: "",
+  });
+  if (period?.success === false) return period;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body, [
     `${side}UpperArm`,
     `${side}LowerArm`,
@@ -172,11 +173,12 @@ export function prepareCustodyCradle<Instant extends string>(
     shoulder,
   );
   const radius: number = Math.hypot(shoulderToElbow.x, shoulderToElbow.z);
-  const angle: number = sway === undefined ? 0 :
-    Math.asin(AutoMovieMotionHumanRefusal.Bound.within(
-      "sway.amplitude", sway.amplitude, Number.MIN_VALUE, radius, "m",
-    ) / radius) * 180 / Math.PI;
-  const rate: number = sway === undefined ? 0 : 2 * Math.PI / sway.period;
+  const amplitude: ReturnType<typeof admitHumanNumericRange> | undefined = sway === undefined ? undefined : admitHumanNumericRange("sway.amplitude", sway.amplitude, {
+    kind: "range", minimum: Number.MIN_VALUE, maximum: radius, unit: "m",
+  });
+  if (amplitude?.success === false) return amplitude;
+  const angle: number = amplitude === undefined ? 0 : Math.asin(amplitude.value / radius) * 180 / Math.PI;
+  const rate: number = period === undefined ? 0 : 2 * Math.PI / period.value;
   const approach: (t: number) => number = time === 0
     ? (): number => 1
     : (t: number): number => share(t / time);
@@ -184,7 +186,7 @@ export function prepareCustodyCradle<Instant extends string>(
   const swayLead = prepareSway(shoulder, leadGoal);
   const swaySupport = prepareSway(shoulder, supportGoal);
 
-  return prepareHumanPlan(
+  const value: ReturnType<typeof prepareHumanPlan> = prepareHumanPlan(
     {
       end,
       events: [{ name: "held", time }],
@@ -225,6 +227,7 @@ export function prepareCustodyCradle<Instant extends string>(
       channels: ["leftArm", "rightArm"],
     },
   );
+  return { success: true, value };
 }
 
 type IGoal = Required<Pick<IAutoMovieHumanLimbGoal, "point" | "bend" | "rotation" | "contact">>;

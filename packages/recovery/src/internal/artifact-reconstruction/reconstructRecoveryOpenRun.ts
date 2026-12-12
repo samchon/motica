@@ -99,7 +99,7 @@ export function reconstructRecoveryOpenRun(
           guides.add(phase);
         }
       }
-      const grid: IAutoMovieCurveGrid64.IResult =
+      const prepared: ReturnType<typeof AutoMovieEngineCurveGrid64.tessellate> =
         AutoMovieEngineCurveGrid64.tessellate({
           name: id,
           topologyDomain: id,
@@ -112,6 +112,15 @@ export function reconstructRecoveryOpenRun(
           guides: [...guides].sort((a: number, b: number): number => a - b),
           maxVertices: graph.maxVerticesPerRun,
         });
+      if (!prepared.success) {
+        record.findings = [...prepared.errors, ...(prepared.warnings ?? [])];
+        record.reason = prepared.errors.map(({ reason }): string => reason).join("\n");
+        diagnostics.push(`${id}: open grid unresolved: ${record.reason}`);
+        openReports.runs.push(record);
+        continue;
+      }
+      if (prepared.warnings !== undefined) record.findings = prepared.warnings;
+      const grid: IAutoMovieCurveGrid64.IResult = prepared.value;
       base.model.parts.push({
         id,
         name: null,

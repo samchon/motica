@@ -68,10 +68,7 @@ export namespace AutoMovieEngineSolidMeshPlan {
     indexed: boolean = false,
     occupied?: ReadonlySet<string>,
     scale: number = 1,
-    local?: (
-      ids: readonly number[],
-      charts: readonly [number, number][],
-    ) => [number, number],
+    local?: IAutoMovieSolidMeshPlan.LocalMetric,
   ): IAutoMovieSolidMeshPlan.IResult {
     return solidMeshPlanTriangulate(
       vertices,

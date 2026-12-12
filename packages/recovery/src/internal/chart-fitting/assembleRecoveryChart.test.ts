@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { createRecoveryChartBoundary } from "../chart-boundaries/createRecoveryChartBoundary";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { assembleRecoveryChart } from "./assembleRecoveryChart";
 
 const POLICY: IAutoMovieRecoveryChartBoundary.IPolicy = {
@@ -58,7 +59,7 @@ function planarChart(
 
 describe("assembleRecoveryChart", (): void => {
   test("returns an empty canonical registry for no charts", (): void => {
-    assert.deepEqual(assembleRecoveryChart([]), {
+    assert.deepEqual(requireRecoveryValue(assembleRecoveryChart([])), {
       controlsMm: [],
       patches: [],
       diagnostics: [],
@@ -78,22 +79,22 @@ describe("assembleRecoveryChart", (): void => {
     const c4: AutoMovieVector3Tuple = [60, 0, 0];
     const c5: AutoMovieVector3Tuple = [60, 30, 0];
 
-    const seam = owner.get(["z1", "a2"], [z1, a2]);
+    const seam = requireRecoveryValue(owner.get(["z1", "a2"], [z1, a2]));
     assert.equal(seam.reversed, true);
     const left = planarChart("left", 0, 30, 0, 30, 1, 1, [
-      owner.get(["c0", "z1"], [c0, z1]),
+      requireRecoveryValue(owner.get(["c0", "z1"], [c0, z1])),
       seam,
-      owner.get(["c3", "a2"], [c3, a2]),
-      owner.get(["c0", "c3"], [c0, c3]),
+      requireRecoveryValue(owner.get(["c3", "a2"], [c3, a2])),
+      requireRecoveryValue(owner.get(["c0", "c3"], [c0, c3])),
     ]);
     const right = planarChart("right", 30, 60, 0, 30, 1, 1, [
-      owner.get(["z1", "c4"], [z1, c4]),
-      owner.get(["c4", "c5"], [c4, c5]),
-      owner.get(["a2", "c5"], [a2, c5]),
-      owner.get(["z1", "a2"], [z1, a2]),
+      requireRecoveryValue(owner.get(["z1", "c4"], [z1, c4])),
+      requireRecoveryValue(owner.get(["c4", "c5"], [c4, c5])),
+      requireRecoveryValue(owner.get(["a2", "c5"], [a2, c5])),
+      requireRecoveryValue(owner.get(["z1", "a2"], [z1, a2])),
     ]);
 
-    const assembled = assembleRecoveryChart([left, right]);
+    const assembled: IAutoMovieRecoveryChartAssembly.IResult = requireRecoveryValue(assembleRecoveryChart([left, right]));
     // 16 + 16 controls minus 4 shared seam controls = 28 unique controls.
     assert.equal(assembled.controlsMm.length, 28);
     assert.equal(assembled.patches.length, 2);
@@ -115,15 +116,16 @@ describe("assembleRecoveryChart", (): void => {
 
   test("refuses incomplete boundary authorities and conflicting canonical controls", (): void => {
     const owner = createRecoveryChartBoundary(POLICY);
-    const b0 = owner.get(["a", "b"], [[0, 0, 0], [30, 0, 0]]);
-    const b1 = owner.get(["b", "c"], [[30, 0, 0], [30, 30, 0]]);
-    const b2 = owner.get(["d", "c"], [[0, 30, 0], [30, 30, 0]]);
-    const b3 = owner.get(["a", "d"], [[0, 0, 0], [0, 30, 0]]);
+    const b0 = requireRecoveryValue(owner.get(["a", "b"], [[0, 0, 0], [30, 0, 0]]));
+    const b1 = requireRecoveryValue(owner.get(["b", "c"], [[30, 0, 0], [30, 30, 0]]));
+    const b2 = requireRecoveryValue(owner.get(["d", "c"], [[0, 30, 0], [30, 30, 0]]));
+    const b3 = requireRecoveryValue(owner.get(["a", "d"], [[0, 0, 0], [0, 30, 0]]));
     const base = planarChart("sq", 0, 30, 0, 30, 1, 1, [b0, b1, b2, b3]);
-    assert.throws(
-      () => assembleRecoveryChart([{ ...base, boundaries: [b0, b1, b2] }]),
-      /four complete boundary authorities/u,
-    );
+    const incomplete: ReturnType<typeof assembleRecoveryChart> = assembleRecoveryChart([{ ...base, boundaries: [b0, b1, b2] }]);
+    assert.ok(!incomplete.success);
+    assert.equal(incomplete.value, null);
+    assert.equal(incomplete.errors[0]?.path, "$input.charts[0]");
+    assert.match(incomplete.errors[0]?.reason ?? "", /four complete boundary authorities/u);
     const shiftedSpans: typeof b1.canonicalCurve.spans = [
       [
         [30, 0, 5],
@@ -139,10 +141,11 @@ describe("assembleRecoveryChart", (): void => {
         spans: shiftedSpans,
       },
     };
-    assert.throws(
-      () => assembleRecoveryChart([{ ...base, boundaries: [b0, shifted, b2, b3] }]),
-      /conflicting values/u,
-    );
+    const conflict: ReturnType<typeof assembleRecoveryChart> = assembleRecoveryChart([{ ...base, boundaries: [b0, shifted, b2, b3] }]);
+    assert.ok(!conflict.success);
+    assert.equal(conflict.value, null);
+    assert.equal(conflict.errors[0]?.path, "$input.charts[0].boundaries[1]");
+    assert.match(conflict.errors[0]?.reason ?? "", /conflicting values/u);
   });
 
   test("indexes per-side knots once so multi-span assembly scales sub-quadratically (#4834)", (): void => {
@@ -225,7 +228,7 @@ describe("assembleRecoveryChart", (): void => {
         makeSide("b.3", ["c0", "c3"], 0, 0, 0, 30),
       ];
       const chart = planarChart("grid", 0, 30, 0, 30, spans, spans, boundaries);
-      const result = assembleRecoveryChart([chart]);
+      const result: IAutoMovieRecoveryChartAssembly.IResult = requireRecoveryValue(assembleRecoveryChart([chart]));
       assert.equal(result.patches.length, spans * spans);
       return reads;
     }

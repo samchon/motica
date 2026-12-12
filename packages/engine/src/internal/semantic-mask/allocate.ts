@@ -1,8 +1,4 @@
-import {
-  AutoMovieSemanticKind,
-  IAutoMovieSemanticMaskEntry,
-  IAutoMovieSemanticMaskSlot,
-} from "@automovie/interface";
+import type { IAutoMovieSemanticMaskEntry } from "@automovie/interface";
 
 import { AutoMovieEngineSemanticMaskColors } from "../../render/AutoMovieEngineSemanticMaskColors";
 import { hashRenderId32 } from "../render-id-encoding/hashRenderId32";
@@ -23,17 +19,7 @@ export function allocate(claims: readonly IClaim[]): IAutoMovieSemanticMaskEntry
       compareCodeUnits(left.id, right.id),
     )
     .map(
-      (
-        claim: IClaim,
-      ): {
-        id: string;
-        kind: AutoMovieSemanticKind;
-        label: string | null;
-        color: string;
-        owner: string | null;
-        nodes: string[];
-        slot: IAutoMovieSemanticMaskSlot | null;
-      } => {
+      (claim: IClaim): IAutoMovieSemanticMaskEntry => {
         let color: number =
           1 + (hashRenderId32(claim.id) % AutoMovieEngineSemanticMaskColors);
         // Linear probe wrapped inside `[1, COLORS]`, so the sequence visits every

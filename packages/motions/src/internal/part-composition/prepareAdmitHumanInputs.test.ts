@@ -5,7 +5,6 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { prepareAdmitHumanInputs } from "./prepareAdmitHumanInputs";
 
@@ -42,40 +41,35 @@ function input(name: string, x: number = 0, delay?: number): IAutoMovieMotionHum
   };
 }
 
-/** Whether an error is the refusal of one input name's axis. */
-function refusing(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.axis === axis;
-}
-
 describe("prepareAdmitHumanInputs", () => {
   test("admits a repeated name that reads the same frame after the same delay", () => {
-    const admit = prepareAdmitHumanInputs();
+    const admit: ReturnType<typeof prepareAdmitHumanInputs> = prepareAdmitHumanInputs();
     admit("base", { ...EMPTY, inputs: [input("cup", 0, 0)] });
     // No delay is a delay of zero.
-    assert.doesNotThrow((): void => admit("parts[0]", { ...EMPTY, inputs: [input("cup")] }));
+    assert.equal(admit("parts[0]", { ...EMPTY, inputs: [input("cup")] }), undefined);
   });
 
   test("refuses a repeated name that reads another delay or frame, at its index", () => {
-    const delayed = prepareAdmitHumanInputs();
+    const delayed: ReturnType<typeof prepareAdmitHumanInputs> = prepareAdmitHumanInputs();
     delayed("base", { ...EMPTY, inputs: [input("cup")] });
-    assert.throws(
-      (): void => delayed("parts[0]", { ...EMPTY, inputs: [input("lid"), input("cup", 0, 0.1)] }),
-      refusing("parts[0].inputs[1].name"),
+    assert.equal(
+      delayed("parts[0]", { ...EMPTY, inputs: [input("lid"), input("cup", 0, 0.1)] })?.axis,
+      "parts[0].inputs[1].name",
     );
-    const moved = prepareAdmitHumanInputs();
+    const moved: ReturnType<typeof prepareAdmitHumanInputs> = prepareAdmitHumanInputs();
     moved("base", { ...EMPTY, inputs: [input("cup")] });
-    assert.throws(
-      (): void => moved("parts[0]", { ...EMPTY, inputs: [input("cup", 0.5)] }),
-      refusing("parts[0].inputs[0].name"),
+    assert.equal(
+      moved("parts[0]", { ...EMPTY, inputs: [input("cup", 0.5)] })?.axis,
+      "parts[0].inputs[0].name",
     );
   });
 
   test("compares a name with its first input, not a later admitted repeat", () => {
-    const admit = prepareAdmitHumanInputs([{ ...EMPTY, inputs: [input("cup")] }]);
-    assert.throws(
-      (): void => admit("parts[1]", { ...EMPTY, inputs: [input("cup", 1)] }),
-      refusing("parts[1].inputs[0].name"),
+    const admit: ReturnType<typeof prepareAdmitHumanInputs> =
+      prepareAdmitHumanInputs([{ ...EMPTY, inputs: [input("cup")] }]);
+    assert.equal(
+      admit("parts[1]", { ...EMPTY, inputs: [input("cup", 1)] })?.axis,
+      "parts[1].inputs[0].name",
     );
   });
 
@@ -83,7 +77,7 @@ describe("prepareAdmitHumanInputs", () => {
     // 32 parts each add one distinct input: rebuilding the earlier table per
     // part would read the earlier parts' inputs again, 528 reads in all.
     let reads: number = 0;
-    const admit = prepareAdmitHumanInputs();
+    const admit: ReturnType<typeof prepareAdmitHumanInputs> = prepareAdmitHumanInputs();
     for (let i: number = 0; i < 32; ++i) {
       const own: readonly IAutoMovieMotionHumanPreparedInput[] = [input(`n${i}`)];
       admit(`parts[${i}]`, {

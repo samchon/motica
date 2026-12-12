@@ -62,7 +62,12 @@ export namespace IAutoMovieMotionHumanBreath {
     /** Film second the bout ends and recovery starts. */
     end: number;
 
-    /** Level in [0, 1]: 0 at rest, 1 at hard exercise. */
+    /**
+     * Level in [0, 1]: 0 at rest, 1 at hard exercise.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     level: number;
 
     /** Recovery seconds; 60 when absent, the onset's span (Whipp and Ward 1990). */

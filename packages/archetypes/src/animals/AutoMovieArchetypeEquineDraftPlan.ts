@@ -1,4 +1,5 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { AutoMovieEngineMotionCatenary, IAutoMovieEngineKernelError } from "@automovie/engine";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
@@ -31,6 +32,11 @@ export namespace AutoMovieArchetypeEquineDraftPlan {
    */
   export type Tension = "detached" | "slack" | "taut";
 
+  /** A trace or guide span that cannot reach or be represented. */
+  export type ITraceError =
+    | IAutoMovieArchetypeError
+    | IAutoMovieEngineKernelError<AutoMovieEngineMotionCatenary.RefusalKind>;
+
   /**
    * The take: where the horse starts, how far it backs, the pull and the walk
    * out, and the stage durations.
@@ -38,13 +44,25 @@ export namespace AutoMovieArchetypeEquineDraftPlan {
   export interface IParams {
     /** Where the horse starts and its heading, facing away from the cart. */
     start: AutoMovieArchetypeTrajectory.ITrajectory["start"];
-    /** The rein-back distance into the shafts, metres, positive. */
+    /**
+     * The rein-back distance into the shafts, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     approach: number;
-    /** Seconds standing while the traces are hooked, positive. */
+    /**
+     * Seconds standing while the traces are hooked, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     connect: number;
     /** The drawn legs, ending in the brake to a stop; at least one. */
     pull: readonly AutoMovieArchetypeQuadruped.IRideLeg[];
-    /** Seconds standing while the traces are unhooked, positive. */
+    /**
+     * Seconds standing while the traces are unhooked, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     release: number;
     /** The unloaded legs out of the shafts; at least one. */
     depart: readonly AutoMovieArchetypeQuadruped.IRideLeg[];
@@ -54,8 +72,6 @@ export namespace AutoMovieArchetypeEquineDraftPlan {
     acceleration: number;
     /** The braking, metres per second squared. */
     deceleration: number;
-    /** A slack trace's sag below its chord at its middle, metres, positive. */
-    sag: number;
     /**
      * Authored ground under the horse and the cart's wheels; level Y=0 when
      * absent.
@@ -83,8 +99,8 @@ export namespace AutoMovieArchetypeEquineDraftPlan {
     /** The cart's world placement. */
     placement: IAutoMovieTransform;
     /**
-     * The laid traces, absent when detached; a slack trace sags through
-     * intermediate points.
+     * The laid traces, absent when detached; a slack trace keeps its taut
+     * length, hanging on its catenary through intermediate points.
      */
     traces: readonly AutoMovieArchetypeRide.ILineState[];
     /** The driving lines while the horse stands in the shafts. */
@@ -126,7 +142,18 @@ export namespace AutoMovieArchetypeEquineDraftPlan {
     events: IEvents;
     /** The horse's ride, its trajectory and instants. */
     ride: AutoMovieArchetypeRide.IRide<HorseId, HorseD>;
-    /** The take at a film second. */
-    at: (seconds: number) => ISample<HorseId, HorseD, CartId, CartD>;
+    /** The take at a film second, retaining independent bodies and lines if a trace is refused. */
+    at: (seconds: number) => IAutoMovieResult<ISample<HorseId, HorseD, CartId, CartD>, ITraceError>;
+  }
+
+  /** The completed portion of a draft, with only the stage boundaries it reached. */
+  export interface IPrefix<
+    HorseId extends string,
+    HorseD extends string,
+    CartId extends string,
+    CartD extends string,
+  > extends Omit<ITake<HorseId, HorseD, CartId, CartD>, "events"> {
+    /** Stage boundaries reached within the solved prefix. */
+    events: Partial<IEvents>;
   }
 }

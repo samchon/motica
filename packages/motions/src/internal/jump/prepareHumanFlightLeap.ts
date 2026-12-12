@@ -4,6 +4,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanFlight,
@@ -12,10 +13,11 @@ import type {
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMoviePose,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import {
   humanPostureHeadingAngles,
@@ -23,38 +25,50 @@ import {
 import {
   prepareResolveHumanPosture,
 } from "../body-kinematics/prepareResolveHumanPosture";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareHumanLegGoal } from "../limb-chain-placement/prepareHumanLegGoal";
 import { prepareHumanShapeBlend } from "../pose-shape-blend/prepareHumanShapeBlend";
 import type { ISeatedLeap } from "./ISeatedLeap";
 import { prepareFlightLandingPart } from "./prepareFlightLandingPart";
 import { prepareSeatedLeap } from "./prepareSeatedLeap";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /** Prepare the carried release, ballistic flight and two-foot landing. */
 export function prepareHumanFlightLeap<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.ILeap<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { phases, seat, push }: IAutoMovieMotionHumanFlight.ILeap<Instant> = props;
   const start: number = phases.time(props.start);
   const time: number = phases.time(props.time);
   const end: number = phases.time(props.end);
-  const { within } = AutoMovieMotionHumanRefusal.Bound;
-  within("start", start, 0, phases.end, "s");
-  within("time", time, start, phases.end, "s", "minimum");
-  within("end", end, time, phases.end, "s", "minimum");
-  const leap: ISeatedLeap = prepareSeatedLeap(context, {
+  for (const [axis, value, minimum, open] of [
+    ["start", start, 0, undefined],
+    ["time", time, start, "minimum"],
+    ["end", end, time, "minimum"],
+  ] as const) {
+    const admitted = admitHumanNumericRange(axis, value, {
+      kind: "range", minimum, maximum: phases.end, unit: "s",
+      ...(open === undefined ? {} : { open }),
+    });
+    if (!admitted.success) return admitted;
+  }
+  const measured = prepareSeatedLeap(context, {
     seat,
     time: start,
     ...(push === undefined ? {} : { push }),
   });
+  if (!measured.success) return measured;
+  const leap: ISeatedLeap = measured.value;
   const expected: number = start + leap.measure.duration;
   if (Math.abs(time - expected) > 16 * Number.EPSILON * Math.max(1, time, expected))
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter", axis: "time", value: time,
       feasible: { kind: "range", minimum: expected, maximum: expected, unit: "s" },
       reason: "the touchdown cue does not match the measured floor crossing",
       fix: "add the seconds from measureLeap to the release cue",
-    });
+    }, context.offset + time), measured);
   const { body }: IAutoMovieMotionHumanActionContext = context;
   const { entry, geometry, approach }: ISeatedLeap = leap;
   const arrived: ReturnType<ISeatedLeap["flight"]> = leap.flight(
@@ -94,16 +108,23 @@ export function prepareHumanFlightLeap<Instant extends string>(
     feet.right,
     true,
   );
-  const fitted: IAutoMoviePose = prepareResolveHumanPosture(body)({
-    ...posture,
-    limbs: { leftLeg: left(posture), rightLeg: right(posture) },
-  }).pose;
+  const resolve: ReturnType<typeof prepareResolveHumanPosture> =
+    prepareResolveHumanPosture(body);
+  const fitted: IAutoMovieResult<IAutoMoviePose, IAutoMovieMotionError, null> =
+    readHumanValidation(context, (): IAutoMoviePose =>
+      resolve({
+        ...posture,
+        limbs: { leftLeg: left(posture), rightLeg: right(posture) },
+      }).pose,
+      time,
+    );
+  if (!fitted.success) return withContactWarnings(fitted, measured);
   const joints: IAutoMovieMotionHumanPosture["joints"] = {
     ...posture.joints,
   };
-  for (const joint of fitted.joints)
+  for (const joint of fitted.value.joints)
     joints[joint.bone] = [joint.flexion ?? 0, joint.abduction ?? 0, joint.twist ?? 0];
-  const into: IAutoMovieMotionHumanPreparedPart = prepareFlightLandingPart(
+  const landing = prepareFlightLandingPart(
     context,
     {
       start: time,
@@ -114,6 +135,7 @@ export function prepareHumanFlightLeap<Instant extends string>(
       feet,
     },
   );
+  const into = landing.value;
   const rotation: (weight: number) => IAutoMovieQuaternion = AutoMovieEngineQuaternion.prepareSlerp(
     humanPostureHeading(entry),
     humanPostureHeading(posture),
@@ -152,7 +174,7 @@ export function prepareHumanFlightLeap<Instant extends string>(
       support: leap.carry.support,
     });
   }
-  return prepareHumanPart({
+  const value = prepareHumanPart({
     tracks: [
       ...held,
       {
@@ -175,11 +197,12 @@ export function prepareHumanFlightLeap<Instant extends string>(
           };
         },
       },
-      ...into.tracks,
+      ...(into?.tracks ?? []),
     ],
-    contacts: [...contacts, ...into.contacts],
-    events: [{ name: "left", time: start }, ...into.events],
-    ends: { kind: "standing" },
+    contacts: [...contacts, ...(into?.contacts ?? [])],
+    events: [{ name: "left", time: start }, ...(into?.events ?? [])],
+    ends: { kind: landing.success ? "standing" : "airborne" },
     flights: 1,
   });
+  return withContactWarnings({ ...landing, value }, measured, fitted);
 }

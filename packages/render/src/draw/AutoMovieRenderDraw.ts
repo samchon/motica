@@ -1,9 +1,9 @@
 import type {
-  AutoMovieGuidePass,
   IAutoMovieCaptureCell,
   IAutoMovieCaptureLayout,
   IAutoMovieCaptureSubject,
   IAutoMovieCaptureTime,
+  IAutoMovieConstraintError,
   IAutoMovieDrawCall,
   IAutoMovieInspectionDiagnostics,
   IAutoMovieInspectionRequest,
@@ -12,6 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IPlanDrawCallPlan } from "../internal/draw-session/IPlanDrawCallPlan";
+import { appendInspectionMarkFindings } from "../internal/diagnostic-overlays/appendInspectionMarkFindings";
 import type { IPlanDrawPictureResult } from "../internal/draw-session/IPlanDrawPictureResult";
 import { admitDrawControlPasses } from "../internal/draw-session/admitDrawControlPasses";
 import { bindDrawSceneSoftProps } from "../internal/draw-session/bindDrawSceneSoftProps";
@@ -30,6 +31,8 @@ import type { IAutoMovieRenderDrawScene } from "./IAutoMovieRenderDrawScene";
 
 /** Public capture and picture planning operations owned by Render's draw topic. */
 export namespace AutoMovieRenderDraw {
+  /** Add the original refusal of a requested inspection mark to a sample. */
+  export const reportMarkFindings: typeof appendInspectionMarkFindings = appendInspectionMarkFindings;
   /**
    * Bind a subject's marks to the request before sampling.
    *
@@ -38,8 +41,9 @@ export namespace AutoMovieRenderDraw {
   export function prepareInspectionMarks(
     subject: IAutoMovieRenderDrawScene,
     request: IAutoMovieInspectionRequest,
+    report?: (findings: readonly IAutoMovieConstraintError[]) => void,
   ): IAutoMovieRenderDrawScene["marks"] {
-    return prepareDrawInspectionMarks(subject, request);
+    return prepareDrawInspectionMarks(subject, request, report);
   }
 
   /** The capture-plan fields needed to plan one draw page call. */
@@ -55,7 +59,7 @@ export namespace AutoMovieRenderDraw {
   /** Admit control passes in requested order. */
   export function admitControlPasses(
     passes: readonly string[],
-  ): Exclude<AutoMovieGuidePass, "beauty">[] {
+  ): ReturnType<typeof admitDrawControlPasses> {
     return admitDrawControlPasses(passes);
   }
 
@@ -130,7 +134,12 @@ export namespace AutoMovieRenderDraw {
     layer: IAutoMoviePlaybackLayer;
     /** Held display slot: 1 for the live layer, 0 for the outgoing one. */
     slot: 0 | 1;
-    /** Blend weight in (0, 1]. */
+    /**
+     * Blend weight in (0, 1].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
+     */
     weight: number;
   }
 

@@ -3,8 +3,11 @@ import type {
   IAutoMovieRecoveryChartAreaObservations,
   IAutoMovieRecoveryChartFit,
   IAutoMovieRecoveryChartPhysicalJet,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { createRecoveryChartPhysicalJet } from "./createRecoveryChartPhysicalJet";
 
 /**
@@ -13,29 +16,33 @@ import { createRecoveryChartPhysicalJet } from "./createRecoveryChartPhysicalJet
  */
 export function collectRecoveryChartAreaObservations(
   input: IAutoMovieRecoveryChartAreaObservations.IInput,
-): IAutoMovieRecoveryChartAreaObservations.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartAreaObservations.IResult, IAutoMovieRecoveryError.IAdmission, IAutoMovieRecoveryChartAreaObservations.IResult | null> {
   if (
     input.maxObservations < 49 ||
     input.parameters.length !== input.verticesMm.length
   )
-    throw new Error(
-      "Aligned private observations and a positive quadrature budget are required",
-    );
+    return refuseRecoveryAdmission("$input", { observations: input.parameters.length, vertices: input.verticesMm.length, maxObservations: input.maxObservations },
+      "One chart parameter per source vertex and at least 49 observation slots.", "Aligned private observations and a positive quadrature budget are required",
+      "Supply paired source positions and chart parameters with space for one quadrature batch.");
   if (
     input.physicalGradientLengthMm !== undefined &&
     input.physicalGradientLengthMm < 0
   )
-    throw new Error(
-      "The physical-gradient exchange length must be nonnegative",
-    );
-  for (const knots of [input.u, input.v])
+    return refuseRecoveryAdmission("$input.physicalGradientLengthMm", input.physicalGradientLengthMm,
+      "A nonnegative exchange length in millimetres.", "The physical-gradient exchange length must be nonnegative",
+      "Use a positive derivative exchange length or omit the derivative objective.");
+  for (const axis of ["u", "v"] as const) {
+    const knots: readonly number[] = input[axis];
     if (
       knots.length < 2 ||
       knots[0] !== 0 ||
       knots.at(-1) !== 1 ||
       knots.some((x: number, i: number): boolean => i > 0 && x <= knots[i - 1]!)
     )
-      throw new Error("Increasing unit-chart tensor knots are required");
+      return refuseRecoveryAdmission(`$input.${axis}`, knots,
+        "Strictly increasing chart knots including zero and one.", "Increasing unit-chart tensor knots are required",
+        "Order the original knot edges across the complete unit chart.");
+  }
   const rectangles: readonly (readonly [number, number, number, number])[] =
     input.rectangles ??
     input.v
@@ -63,14 +70,18 @@ export function collectRecoveryChartAreaObservations(
         r[3]! > 1,
     )
   )
-    throw new Error("Positive unit-chart rectangles are required");
+    return refuseRecoveryAdmission("$input.rectangles", rectangles,
+      "Nonempty rectangles with positive widths inside the unit chart.", "Positive unit-chart rectangles are required",
+      "Use positive ordered leaf bounds spanning the normalized chart.");
   const cuts: number[] = [
     ...new Set(
       rectangles.flatMap((r: readonly number[]): number[] => [r[0]!, r[1]!]),
     ),
   ].sort((a: number, b: number): number => a - b);
   if (cuts[0] !== 0 || cuts.at(-1) !== 1)
-    throw new Error("Observation rectangles do not cover the unit square");
+    return refuseRecoveryAdmission("$input.rectangles", { left: cuts[0], right: cuts.at(-1) },
+      "A complete unit-square cover.", "Observation rectangles do not cover the unit square",
+      "Supply a partition that reaches both chart edges.");
   for (let i: number = 1; i < cuts.length; i++) {
     const intervals: readonly (readonly [number, number, number, number])[] =
       rectangles
@@ -84,11 +95,15 @@ export function collectRecoveryChartAreaObservations(
     let previous: number = 0;
     for (const r of intervals) {
       if (r[2] !== previous)
-        throw new Error("Observation rectangles overlap or leave an open gap");
+        return refuseRecoveryAdmission("$input.rectangles", { u: [cuts[i - 1], cuts[i]], prior: previous, current: r[2] },
+          "Contiguous, disjoint intervals within each chart stripe.", "Observation rectangles overlap or leave an open gap",
+          "Correct the adjacent leaf bounds at the reported stripe.");
       previous = r[3]!;
     }
     if (previous !== 1)
-      throw new Error("Observation rectangles leave an uncovered stripe");
+      return refuseRecoveryAdmission("$input.rectangles", { u: [cuts[i - 1], cuts[i]], last: previous },
+        "Coverage through the top chart edge in every stripe.", "Observation rectangles leave an uncovered stripe",
+        "Add the missing normalized chart coverage.");
   }
   type Vertex = {
     uv: [number, number];
@@ -162,16 +177,21 @@ export function collectRecoveryChartAreaObservations(
     integratedAreaMm2: number = 0,
     children: number = 0,
     maximumRelativeAreaDiscrepancy: number = 0;
-  for (const triangle of input.triangles) {
-    const source: Vertex[] = triangle.map((id: number): Vertex => {
-      if (id < 0 || id >= input.verticesMm.length)
-        throw new Error("Private source triangle address is invalid");
+  for (const [face, triangle] of input.triangles.entries()) {
+    const source: Vertex[] = [];
+    for (const [corner, id] of triangle.entries()) {
+      if (!Number.isInteger(id) || id < 0 || id >= input.verticesMm.length)
+        return retain(refuseRecoveryAdmission(`$input.triangles[${face}][${corner}]`, id,
+          "An original source vertex address.", "Private source triangle address is invalid",
+          "Use a triangle addressed into the supplied chart vertices."));
       const uv: readonly number[] = input.parameters[id]!,
         point: Readonly<AutoMovieVector3Tuple> = input.verticesMm[id]!;
       if (uv.length !== 2 || uv.some((x: number): boolean => x < 0 || x > 1))
-        throw new Error("Unit-chart source observations are required");
-      return { uv: [uv[0]!, uv[1]!], point };
-    });
+        return retain(refuseRecoveryAdmission(`$input.parameters[${id}]`, uv,
+          "One coordinate pair inside the unit chart.", "Unit-chart source observations are required",
+          "Use the source vertex's registered normalized UV pair."));
+      source.push({ uv: [uv[0]!, uv[1]!], point });
+    }
     const determinant: number =
       (source[1]!.uv[0] - source[0]!.uv[0]) *
         (source[2]!.uv[1] - source[0]!.uv[1]) -
@@ -183,9 +203,9 @@ export function collectRecoveryChartAreaObservations(
       source[2]!.point,
     );
     if (determinant <= 0 || sourceArea <= 0)
-      throw new Error(
-        "Positive private UV and physical source triangles are required for area fitting",
-      );
+      return retain(refuseRecoveryAdmission(`$input.triangles[${face}]`, { determinant, areaMm2: sourceArea },
+        "Positive UV orientation and physical area.", "Positive private UV and physical source triangles are required for area fitting",
+        "Correct the source winding or remove the degenerate triangle."));
     sourceAreaMm2 += sourceArea;
     let retainedArea: number = 0,
       retainedChildren: number = 0;
@@ -205,9 +225,7 @@ export function collectRecoveryChartAreaObservations(
         minimum[1]! >= v1
       )
         continue;
-      const physicalJet:
-        | IAutoMovieRecoveryChartPhysicalJet.IResult
-        | undefined = input.physicalGradientLengthMm
+      const jet: ReturnType<typeof createRecoveryChartPhysicalJet> | undefined = input.physicalGradientLengthMm
           ? createRecoveryChartPhysicalJet({
               pointsMm: [source[0]!.point, source[1]!.point, source[2]!.point],
               parameters: [source[0]!.uv, source[1]!.uv, source[2]!.uv],
@@ -215,6 +233,18 @@ export function collectRecoveryChartAreaObservations(
               lengthMm: input.physicalGradientLengthMm,
             })
           : undefined;
+      if (jet?.success === false)
+        return retain({
+          ...jet,
+          errors: jet.errors.map((finding): IAutoMovieRecoveryError.IAdmission => ({
+            ...finding,
+            path: finding.path === "$input.lengthMm"
+              ? "$input.physicalGradientLengthMm"
+              : `$input.triangles[${face}]`,
+            value: { patch, measured: finding.value },
+          })),
+        });
+      const physicalJet: IAutoMovieRecoveryChartPhysicalJet.IResult | undefined = jet?.value;
       let polygon: Vertex[] = clip(source, 0, u0, true);
       polygon = clip(polygon, 0, u1, false);
       polygon = clip(polygon, 1, v0, true);
@@ -226,15 +256,18 @@ export function collectRecoveryChartAreaObservations(
         const childArea: number = area(a.point, b.point, c.point);
         if (childArea === 0) continue;
         if (childArea <= 0)
-          throw new Error("Clipped observation area is not representable");
+          return retain(refuseRecoveryAdmission(
+            `$input.triangles[${face}]`, { areaMm2: childArea, patch },
+            "A representable positive clipped source area.",
+            "Clipped observation area is not representable",
+            "Use source triangle coordinates and a partition that retain physical area.",
+          ));
         if (observations.length + 49 > input.maxObservations)
-          throw new Error(
-            "Private chart area-observation budget exhausted before fitting",
-          );
-        children++;
-        retainedChildren++;
-        integratedAreaMm2 += childArea;
-        retainedArea += childArea;
+          return retain(refuseRecoveryAdmission("$input.maxObservations", { required: observations.length + 49, limit: input.maxObservations, face, patch },
+            "Capacity for the next complete quadrature batch.", "Private chart area-observation budget exhausted before fitting",
+            "Increase the observation budget or use a smaller admitted chart partition."),
+          Math.max(maximumRelativeAreaDiscrepancy, Math.abs(retainedArea - sourceArea) / sourceArea));
+        const previousRows: number = observations.length;
         for (let r: number = 0; r < 7; r++)
           for (let s: number = 0; s < 7; s++) {
             const x: number = nodes[r]!,
@@ -260,10 +293,15 @@ export function collectRecoveryChartAreaObservations(
             ];
             const weight: number =
               2 * childArea * x * weights[r]! * weights[s]!;
-            if (weight <= 0)
-              throw new Error(
+            if (weight <= 0) {
+              observations.length = previousRows;
+              return retain(refuseRecoveryAdmission(
+                `$input.triangles[${face}]`, { patch, areaMm2: childArea, weight },
+                "Positive representable weights over one complete clipped quadrature batch.",
                 "A positive source-area quadrature weight is not representable",
-              );
+                "Use a physical scale and partition that preserve quadrature weights.",
+              ));
+            }
             observations.push({
               patch,
               u: (uv[0]! - u0) / (u1 - u0),
@@ -273,12 +311,16 @@ export function collectRecoveryChartAreaObservations(
               physicalJet,
             });
           }
+        children++;
+        retainedChildren++;
+        integratedAreaMm2 += childArea;
+        retainedArea += childArea;
       }
     }
     if (!retainedChildren)
-      throw new Error(
-        "A positive source triangle lost all representable interior observations",
-      );
+      return retain(refuseRecoveryAdmission(`$input.triangles[${face}]`, { areaMm2: sourceArea, integratedMm2: retainedArea },
+        "A positive source triangle retaining interior quadrature coverage.", "A positive source triangle lost all representable interior observations",
+        "Use a better scaled chart partition for this source triangle."), 1);
     maximumRelativeAreaDiscrepancy = Math.max(
       maximumRelativeAreaDiscrepancy,
       Math.abs(retainedArea - sourceArea) / sourceArea,
@@ -290,12 +332,15 @@ export function collectRecoveryChartAreaObservations(
     sourceAreaMm2 === Infinity ||
     integratedAreaMm2 === Infinity
   )
-    throw new Error("Positive source-area coverage is required");
-  return {
-    observations,
-    sourceAreaMm2,
-    integratedAreaMm2,
-    children,
-    maximumRelativeAreaDiscrepancy,
-  };
+    return refuseRecoveryAdmission("$input.triangles", { sourceAreaMm2, integratedAreaMm2 },
+      "Positive representable source and integrated area.", "Positive source-area coverage is required",
+      "Use a registered source chart whose physical areas fit the numerical range.");
+  return { success: true, value: measured(maximumRelativeAreaDiscrepancy) };
+
+  function measured(discrepancy: number): IAutoMovieRecoveryChartAreaObservations.IResult {
+    return { observations, sourceAreaMm2, integratedAreaMm2, children, maximumRelativeAreaDiscrepancy: discrepancy };
+  }
+  function retain(refusal: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission>, discrepancy: number = maximumRelativeAreaDiscrepancy): IAutoMovieResult.IFailure<IAutoMovieRecoveryChartAreaObservations.IResult | null, IAutoMovieRecoveryError.IAdmission> {
+    return { ...refusal, value: observations.length === 0 ? null : measured(discrepancy) };
+  }
 }

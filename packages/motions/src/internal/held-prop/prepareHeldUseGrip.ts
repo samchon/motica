@@ -7,6 +7,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   AutoMovieHumanoidRegion,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGrasp,
@@ -16,12 +17,14 @@ import type {
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanCollidersReading } from "../collider-distance/prepareHumanCollidersReading";
 import { prepareGraspUse } from "../grasp/prepareGraspUse";
+import { prepareGraspUseGeometry } from "../grasp/prepareGraspUseGeometry";
 import { prepareHumanGripChain } from "../grasp/prepareHumanGripChain";
 import { prepareHumanGripBones } from "../pickup/prepareHumanGripBones";
 import { HELD_USE_GRIP_DIGITS } from "./HELD_USE_GRIP_DIGITS";
@@ -49,7 +52,7 @@ export function prepareHeldUseGrip(
   point: string,
   grasp: IAutoMovieMotionHumanHeldUse.IGrasp,
   region: AutoMovieHumanoidRegion,
-): IAutoMovieMotionHumanGrasp.IKey {
+): IAutoMovieResult<IAutoMovieMotionHumanGrasp.IKey, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body)(
     context.entry.pose,
@@ -146,10 +149,13 @@ export function prepareHeldUseGrip(
     use: { tip: point, line: grasp.line, at: { region } },
     clear,
   };
-  return prepareGraspUse(use)({
+  const material: ReturnType<typeof prepareGraspUseGeometry> = prepareGraspUseGeometry(use);
+  if (!material.success) return material;
+  const value: IAutoMovieMotionHumanGrasp.IKey = prepareGraspUse(use, material.value)({
     point: hand?.worldPosition ?? { x: 0, y: 0, z: 0 },
     rotation: hand?.worldRotation ?? AutoMovieEngineQuaternion.identity(),
   });
+  return { ...material, value };
 }
 
 /**

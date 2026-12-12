@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieRecoveryCameraChartCreation,
   IAutoMovieRecoveryLinkedTrack,
   IAutoMovieRecoveryMapPose,
   IAutoMovieRecoverySceneCheckpoint,
   IAutoMovieRecoverySceneWork,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoverySceneNumericalFixture } from "../test/recovery/createRecoverySceneNumericalFixture";
 import { admitRecoveryCameraScene } from "../camera-estimation/admitRecoveryCameraScene";
 import { linkRecoveryCameraTracks } from "../image-descriptors/linkRecoveryCameraTracks";
@@ -16,8 +18,9 @@ describe("completeRecoverySceneCheckpoint", (): void => {
   // With the generating poses of views 0-2 the 48 points seen twice among
   // them are proposed and fit; points 48-71 have one registered view.
   const fixture = createRecoverySceneNumericalFixture();
-  const charts = admitRecoveryCameraScene(fixture.input);
-  const tracks: IAutoMovieRecoveryLinkedTrack[] = linkRecoveryCameraTracks(fixture.features, fixture.pairs, fixture.input.budget).tracks;
+  const charts: IAutoMovieRecoveryCameraChartCreation.IResult[] = requireRecoveryValue(admitRecoveryCameraScene(fixture.input));
+  const tracks: IAutoMovieRecoveryLinkedTrack[] =
+    requireRecoveryValue(linkRecoveryCameraTracks(fixture.features, fixture.pairs, fixture.input.budget)).tracks;
   const poses: (IAutoMovieRecoveryMapPose | null)[] = fixture.poses.map((pose: IAutoMovieRecoveryMapPose, at: number) => (at < 3 ? pose : null));
   function ledger(): IAutoMovieRecoverySceneWork {
     return { cameraAttempts: 0, resectionTrials: 0, triangulations: 0, triangulationRefusals: 0, jointFits: 0, jointIterationAttempts: 0, linearWork: 0 };
@@ -26,7 +29,7 @@ describe("completeRecoverySceneCheckpoint", (): void => {
   test("accepts the exact component and keeps its generating poses", (): void => {
     const proposals: [number, number][] = [];
     const work: IAutoMovieRecoverySceneWork = ledger();
-    const result: IAutoMovieRecoverySceneCheckpoint = completeRecoverySceneCheckpoint(
+    const checkpoint: ReturnType<typeof completeRecoverySceneCheckpoint> = completeRecoverySceneCheckpoint(
       poses,
       [],
       tracks,
@@ -34,11 +37,13 @@ describe("completeRecoverySceneCheckpoint", (): void => {
       fixture.input.policy,
       fixture.input.budget,
       work,
-      (): void => {},
-      (points: number, observations: number): void => {
+      (): undefined => undefined,
+      (points: number, observations: number): undefined => {
         proposals.push([points, observations]);
       },
     );
+    assert.ok(checkpoint.success);
+    const result: IAutoMovieRecoverySceneCheckpoint = checkpoint.value;
     assert.deepEqual([result.accepted, result.reasons, result.landmarks.length], [true, [], 48]);
     assert.deepEqual(proposals[0], [48, 120], "the first proposal holds every triangulated observation");
     result.poses.forEach((pose: IAutoMovieRecoveryMapPose | null, at: number): void => {
@@ -65,7 +70,7 @@ describe("completeRecoverySceneCheckpoint", (): void => {
       [poses[0], null, poses[2], null, null],
     ])
       assert.throws(
-        () => completeRecoverySceneCheckpoint(anchors, [], tracks, charts, fixture.input.policy, fixture.input.budget, ledger(), (): void => {}),
+        () => completeRecoverySceneCheckpoint(anchors, [], tracks, charts, fixture.input.policy, fixture.input.budget, ledger(), (): undefined => undefined),
         /explicit seed must anchor active component/u,
       );
   });

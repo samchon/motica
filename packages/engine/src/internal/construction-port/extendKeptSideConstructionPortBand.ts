@@ -1,4 +1,4 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidSurface } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import { CONSTRUCTION_PORT_BAND_REFLECTED } from "./CONSTRUCTION_PORT_BAND_REFLECTED";
@@ -13,24 +13,29 @@ export function extendKeptSideConstructionPortBand(
   edge: IConstructionPortBandCurve2,
   direction: IConstructionPortBandCurve2,
   share: number,
-): IConstructionPortBandJet2 {
+): IAutoMovieResult<IConstructionPortBandJet2, IAutoMovieGeometryError, null> {
   const [f, f1, f2] = constructionPortBandSigma(share);
-  const j: IConstructionPortBandJet2 = constructionPortBandSide(
+  const sampled = constructionPortBandSide(
     surface,
     edge,
     direction,
     f,
     CONSTRUCTION_PORT_BAND_REFLECTED,
   );
+  if (!sampled.success) return sampled;
+  const j = sampled.value;
   return {
-    p: j.p,
-    s: constructionPortBandScale(j.s, f1),
-    v: j.v,
-    ss: AutoMovieEngineSolidVector.combine([
-      [f1 * f1, j.ss],
-      [f2, j.s],
-    ]),
-    sv: constructionPortBandScale(j.sv, f1),
-    vv: j.vv,
+    success: true,
+    value: {
+      p: j.p,
+      s: constructionPortBandScale(j.s, f1),
+      v: j.v,
+      ss: AutoMovieEngineSolidVector.combine([
+        [f1 * f1, j.ss],
+        [f2, j.s],
+      ]),
+      sv: constructionPortBandScale(j.sv, f1),
+      vv: j.vv,
+    },
   };
 }

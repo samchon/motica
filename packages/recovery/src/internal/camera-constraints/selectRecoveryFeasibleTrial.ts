@@ -1,9 +1,12 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryFeasibleCandidate,
   IAutoMovieRecoveryFeasibleProblem,
   IAutoMovieRecoveryFeasibleTrialSelection,
   IAutoMovieRecoveryFeasibleTrials,
   IAutoMovieRecoverySqpArc,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 /** Select a qualified trial from one unchanged optimization base. */
@@ -17,9 +20,9 @@ export function selectRecoveryFeasibleTrial<State>(
   mixedSlope: number,
   remaining: number,
   trials: IAutoMovieRecoveryFeasibleTrials,
-  checkpoint: () => void,
-  charge: (work: number) => void,
-): IAutoMovieRecoveryFeasibleTrialSelection<State> {
+  checkpoint: AutoMovieRecoveryBudgetCallback.Checkpoint,
+  charge: AutoMovieRecoveryBudgetCallback.Charge,
+): IAutoMovieResult<IAutoMovieRecoveryFeasibleTrialSelection<State>, IAutoMovieRecoveryError.IInterruption, null> {
   if (
     remaining < 1 ||
     baseline.length < 1 ||
@@ -30,7 +33,8 @@ export function selectRecoveryFeasibleTrial<State>(
       "camera-feasible: bounded actual comparison and descent slopes required",
     );
   const trialWork: number = 128 + 12 * baseline.length;
-  charge(256);
+  const prepared: ReturnType<typeof charge> = charge(256);
+  if (prepared?.success === false) return prepared;
   trials.work += 256;
   let used: number = 0,
     qualified: number = 0;
@@ -41,11 +45,13 @@ export function selectRecoveryFeasibleTrial<State>(
     correction: readonly number[] | null,
     slope: number,
     path: "baseline" | "nominal" | "numerical" | "corrected" | "half",
-  ): IAutoMovieRecoveryFeasibleCandidate<State> {
+  ): IAutoMovieResult<IAutoMovieRecoveryFeasibleCandidate<State>, IAutoMovieRecoveryError.IInterruption, null> {
     if (used >= remaining)
       throw new Error("camera-feasible: actual comparison horizon exceeded");
-    checkpoint();
-    charge(trialWork);
+    const polled: ReturnType<typeof checkpoint> = checkpoint();
+    if (polled?.success === false) return polled;
+    const charged: ReturnType<typeof charge> = charge(trialWork);
+    if (charged?.success === false) return charged;
     trials.work += trialWork;
     used++;
     trials[path]++;
@@ -54,8 +60,11 @@ export function selectRecoveryFeasibleTrial<State>(
         ? amount * value
         : amount * value + amount * amount * correction[at]!,
     );
-    const trial: State = problem.retract(state, increment);
-    const trialCost: number | null = problem.evaluate(trial);
+    const retracted: ReturnType<typeof problem.retract> = problem.retract(state, increment);
+    if (!retracted.success) return retracted;
+    const trial: State = retracted.value;
+    const trialCost: ReturnType<typeof problem.evaluate> = problem.evaluate(trial);
+    if (trialCost !== null && typeof trialCost === "object") return trialCost;
     const candidate: IAutoMovieRecoveryFeasibleCandidate<State> = {
       state: trial,
       cost: trialCost,
@@ -79,38 +88,47 @@ export function selectRecoveryFeasibleTrial<State>(
       trials.armijo++;
       trials.lastFailure = "armijo";
     }
-    return candidate;
+    return { success: true, value: candidate };
   }
-  evaluate(baseline, 1, null, baselineSlope, "baseline");
+  const first: ReturnType<typeof evaluate> = evaluate(baseline, 1, null, baselineSlope, "baseline");
+  if (!first.success) return first;
   if (used < remaining && arc !== null && arc.step !== null) {
-    const mixed: IAutoMovieRecoveryFeasibleCandidate<State> = evaluate(
+    const measured: ReturnType<typeof evaluate> = evaluate(
       arc.step,
       1,
       null,
       mixedSlope,
       arc.report.numericalMixSupported ? "numerical" : "nominal",
     );
+    if (!measured.success) return measured;
+    const mixed: IAutoMovieRecoveryFeasibleCandidate<State> = measured.value;
     let acceleratedQualified: boolean = mixed.qualified;
     let correction: number[] | null = null;
     if (!mixed.qualified && used < remaining && arc.correct !== null) {
-      const values: number[] | null =
+      const values: ReturnType<NonNullable<typeof problem.constraintValues>> =
         problem.constraintValues?.(mixed.state, arc.selected) ?? null;
+      if (values !== null && "success" in values) return values;
       correction = values === null ? null : arc.correct(values);
       if (values === null) {
         arc.report.correctionAttempted = true;
         arc.report.reason = "trial-constraint-values-unavailable";
       }
-      if (correction !== null)
-        acceleratedQualified = evaluate(
+      if (correction !== null) {
+        const corrected: ReturnType<typeof evaluate> = evaluate(
           arc.step,
           1,
           correction,
           mixedSlope,
           "corrected",
-        ).qualified;
+        );
+        if (!corrected.success) return corrected;
+        acceleratedQualified = corrected.value.qualified;
+      }
     }
-    if (acceleratedQualified && used < remaining)
-      evaluate(arc.step, 0.5, correction, mixedSlope, "half");
+    if (acceleratedQualified && used < remaining) {
+      const half: ReturnType<typeof evaluate> = evaluate(arc.step, 0.5, correction, mixedSlope, "half");
+      if (!half.success) return half;
+    }
   }
   let amount: number = 0.5;
   let stalled: boolean = false;
@@ -122,13 +140,14 @@ export function selectRecoveryFeasibleTrial<State>(
       stalled = true;
       break;
     }
-    evaluate(baseline, amount, null, baselineSlope, "baseline");
+    const trial: ReturnType<typeof evaluate> = evaluate(baseline, amount, null, baselineSlope, "baseline");
+    if (!trial.success) return trial;
     amount *= 0.5;
   }
   const chosen: IAutoMovieRecoveryFeasibleCandidate<State> | null =
     best[0] ?? null;
   trials.qualifiedUnselected += Math.max(0, qualified - 1);
-  return {
+  const value: IAutoMovieRecoveryFeasibleTrialSelection<State> = {
     state: chosen === null ? state : chosen.state,
     cost: chosen === null ? cost : chosen.cost!,
     accepted: chosen !== null,
@@ -136,4 +155,5 @@ export function selectRecoveryFeasibleTrial<State>(
     stalled,
     increment: chosen?.increment ?? null,
   };
+  return { success: true, value };
 }

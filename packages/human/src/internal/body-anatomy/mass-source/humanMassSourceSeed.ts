@@ -5,11 +5,11 @@ import {
   AutoMovieEngineViewOutlineRead,
 } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   AutoMovieVector3Tuple,
   IAutoMovieHumanGlutealParent,
   IAutoMovieHumanMassSource,
   IAutoMovieResult,
-  IAutoMovieResultFailure,
   IAutoMovieRootSearch,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
@@ -31,28 +31,44 @@ import { humanResultFailure } from "../../result/humanResultFailure";
 export function humanMassSourceSeed(
   part: IAutoMovieViewPart,
   connection: IAutoMovieHumanMassSource.IConnection,
-): IAutoMovieResult<IAutoMovieHumanMassSource.ISeed> {
+): IAutoMovieResult<IAutoMovieHumanMassSource.ISeed, IAutoMovieGeometryError, null> {
   const first: number = part.stations[0]!;
   const last: number = part.stations.at(-1)!;
   const outlineResult: IAutoMovieViewOutline.IResult =
     AutoMovieEngineViewOutline.create(part.front.negative, { top: last });
-  if (!outlineResult.success) return humanResultFailure(outlineResult.detail);
+  if (!outlineResult.success) return outlineResult;
+  const warnings: IAutoMovieGeometryError[] = [...(outlineResult.warnings ?? [])];
+  function fail(
+    reason: string,
+    path: string,
+    value: unknown,
+    expected: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
+    return { ...humanResultFailure(reason, path, value, expected, "construction"), warnings };
+  }
   const outline: IAutoMovieViewOutline.IOutline = outlineResult.value;
-  function at(station: number): IAutoMovieResult<IGuideReading> {
+  function at(station: number): IAutoMovieResult<IGuideReading, IAutoMovieGeometryError, null> {
     const edgeResult: ReturnType<typeof AutoMovieEngineViewOutlineRead.value> =
       AutoMovieEngineViewOutlineRead.value(outline, station);
-    if (!edgeResult.success) return edgeResult;
+    if (edgeResult.warnings !== undefined) warnings.push(...edgeResult.warnings);
+    if (!edgeResult.success) return { ...edgeResult, warnings };
     const edge: number = edgeResult.value;
     const frame: ReturnType<typeof part.axis.at> = part.axis.at(station);
     const point: AutoMovieVector3Tuple = AutoMovieEngineSolidVector.add(
       frame.origin,
       AutoMovieEngineSolidVector.scale(frame.u, edge),
     );
-    const chords: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[]> =
+    const chords: IAutoMovieResult<IAutoMovieHumanGlutealParent.IChord[], IAutoMovieGeometryError, null> =
       connection.parent.chord(point[1], point[2]);
-    if (!chords.success) return chords;
+    if (chords.warnings !== undefined) warnings.push(...chords.warnings);
+    if (!chords.success) return { ...chords, warnings };
     if (chords.value.length !== 1)
-      return humanResultFailure("The lower source guide has no unique admitted parent chord");
+      return fail(
+        "The lower source guide has no unique admitted parent chord",
+        "$input.connection",
+        { station, point },
+        "one admitted parent chord at the guide station",
+      );
     const boundary: IAutoMovieHumanGlutealParent.IBoundary =
       connection.normal[0] > 0 ? chords.value[0]!.front : chords.value[0]!.back;
     return {
@@ -87,29 +103,54 @@ export function humanMassSourceSeed(
   let prior: ISeedPrior | undefined;
   let bracket: [number, number] | undefined;
   for (const station of stations) {
-    const reading: IAutoMovieResult<IGuideReading> = at(station);
+    const reading: IAutoMovieResult<IGuideReading, IAutoMovieGeometryError, null> = at(station);
     if (!reading.success) return reading;
     const value: IGuideReading = reading.value;
     if (Math.abs(value.residual) === Infinity)
-      return humanResultFailure("The lower source guide has an overflowed parent residual");
+      return fail(
+        "The lower source guide has an overflowed parent residual",
+        "$input.part",
+        { station, residual: value.residual },
+        "a representable parent residual",
+      );
     if (prior === undefined && value.residual >= 0)
-      return humanResultFailure("The lower source guide does not start inside its actual parent");
+      return fail(
+        "The lower source guide does not start inside its actual parent",
+        "$input.part",
+        { station, residual: value.residual },
+        "a guide starting inside its parent",
+      );
     if (prior !== undefined && prior.value <= 0 && value.residual > 0) {
       if (bracket !== undefined)
-        return humanResultFailure("The lower source guide has multiple sampled exits from its parent");
+        return fail(
+          "The lower source guide has multiple sampled exits from its parent",
+          "$input.part",
+          { bracket, station },
+          "a guide with one exit from its parent",
+        );
       bracket = [prior.station, station];
     }
     if (prior !== undefined && prior.value > 0 && value.residual < 0)
-      return humanResultFailure("The lower source guide re-enters its parent");
+      return fail(
+        "The lower source guide re-enters its parent",
+        "$input.part",
+        { station, residual: value.residual },
+        "a guide that stays outside after exiting",
+      );
     prior = { station, value: value.residual };
   }
   if (bracket === undefined)
-    return humanResultFailure("The lower source guide has no sampled parent exit bracket");
+    return fail(
+      "The lower source guide has no sampled parent exit bracket",
+      "$input.part",
+      [first, last],
+      "a guide with a sampled exit bracket",
+    );
   // A refused reading has no residual: it stops the search and is returned.
-  let failure: IAutoMovieResultFailure | undefined;
+  let failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | undefined;
   const found: IAutoMovieRootSearch = AutoMovieEngineIllinois.search(
     (station: number): number | null => {
-      const value: IAutoMovieResult<IGuideReading> = at(station);
+      const value: IAutoMovieResult<IGuideReading, IAutoMovieGeometryError, null> = at(station);
       if (!value.success) {
         failure = value;
         return null;
@@ -123,17 +164,26 @@ export function humanMassSourceSeed(
   );
   if (failure !== undefined) return failure;
   if (!found.success)
-    return humanResultFailure("The lower source parent exit did not converge");
+    return fail(
+      "The lower source parent exit did not converge",
+      "$input.part",
+      bracket,
+      "a guide whose parent exit resolves within the bracket",
+    );
   const station: number = found.value;
-  const exit: IAutoMovieResult<IGuideReading> = at(station);
+  const exit: IAutoMovieResult<IGuideReading, IAutoMovieGeometryError, null> = at(station);
   if (!exit.success) return exit;
   const value: IGuideReading = exit.value;
   return Math.abs(value.residual) > 1e-9
-    ? humanResultFailure(
-        "The lower source parent exit has an unsupported residual",
-      )
+    ? fail(
+      "The lower source parent exit has an unsupported residual",
+      "$input.part",
+      { station, residual: value.residual },
+      "a guide exit within the declared residual",
+    )
     : {
         success: true,
+        warnings,
         value: {
           owner: value.boundary.owner,
           point: value.point,

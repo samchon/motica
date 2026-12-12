@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieRealizeBicubicAtlas64,
   IAutoMovieRecoveryDomainAddress,
+  IAutoMovieResult,
 } from "..";
 
 /** Actual tensor-family ownership and engine realization diagnostics. */
@@ -21,12 +23,15 @@ export interface IAutoMovieRecoveryTensorReport {
   /** Whether retained output met the requested approximation bound. */
   approximationQualified: boolean;
 
-  /** Actual engine numerical populations and error bound. */
-  counts: IAutoMovieRealizeBicubicAtlas64.IResultCounts;
+  /** Actual engine populations and error bound when a mesh was retained. */
+  counts: IAutoMovieRealizeBicubicAtlas64.IResultCounts | null;
 
   /** Retained triangles and generating patch intervals. */
   primitiveRanges: IAutoMovieRealizeBicubicAtlas64.IPrimitiveRange[];
 
   /** Actual engine causes, independent of finite output. */
   diagnostics: string[];
+
+  /** Original geometry status, findings and any retained mesh. */
+  realization?: IAutoMovieResult<IAutoMovieRealizeBicubicAtlas64.IResult, IAutoMovieGeometryError, IAutoMovieRealizeBicubicAtlas64.IResult | null>;
 }

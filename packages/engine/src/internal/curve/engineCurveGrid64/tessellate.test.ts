@@ -43,7 +43,9 @@ const area = (positions: number[], indices: number[]): number => {
 
 describe("tessellate", () => {
   test("covers the flat strip exactly, in metres, from path start to end and station to station", () => {
-    const out: IAutoMovieCurveGrid64.IResult = tessellate(input);
+    const result = tessellate(input);
+    assert.ok(result.success);
+    const out = result.value;
     assert.ok(out.counts.vertices >= 4);
     assert.equal(out.counts.paths, 2);
     assert.equal(out.counts.inputSpans, 2);
@@ -75,23 +77,31 @@ describe("tessellate", () => {
       [{ paths: [{ ...path(0), closed: true }, path(1)] }, /Open normalized millimetre cubic paths required/],
       [{ paths: [{ ...path(0), phaseUnit: "mm" }, path(1)] }, /Open normalized millimetre cubic paths required/],
     ] as [Partial<IAutoMovieCurveGrid64.IInput>, RegExp][])
-      assert.throws(() => tessellate({ ...input, ...bad }), message);
+      refuses(tessellate({ ...input, ...bad }), message);
   });
 
   test("refuses a periodic grid without a complete period", () => {
     const periodic: IAutoMovieCurveGrid64.IInput = { ...input, paths: [path(0), path(1), path(2)], stations: [0, 1, 2] };
     for (const period of [0, 2])
-      assert.throws(() => tessellate({ ...periodic, period }), /Explicit complete station period required/);
-    assert.throws(() => tessellate({ ...input, period: 3 }), /Corresponding station paths required/);
+      refuses(tessellate({ ...periodic, period }), /Explicit complete station period required/);
+    refuses(tessellate({ ...input, period: 3 }), /Corresponding station paths required/);
   });
 
   test("refuses sampling beyond the vertex budget", () => {
-    assert.throws(() => tessellate({ ...input, resolutionMm: 0.001, maxVertices: 8 }), /exceeds vertex budget/);
+    refuses(tessellate({ ...input, resolutionMm: 0.001, maxVertices: 8 }), /exceeds vertex budget/);
   });
 
   test("omits collapsed triangles of large finite geometry without non-finite normals", () => {
-    const large: IAutoMovieCurveGrid64.IResult = tessellate({ ...input, paths: [path(0, 1e200), path(1e200, 1e200)], resolutionMm: 1e200 });
+    const result = tessellate({ ...input, paths: [path(0, 1e200), path(1e200, 1e200)], resolutionMm: 1e200 });
+    assert.ok(result.success);
+    const large = result.value;
     assert.ok(large.counts.omittedZeroAreaTriangles > 0);
     assert.ok(large.mesh.normals!.every(Number.isFinite));
   });
 });
+
+function refuses(result: ReturnType<typeof tessellate>, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.match(result.errors[0]!.reason, reason);
+}

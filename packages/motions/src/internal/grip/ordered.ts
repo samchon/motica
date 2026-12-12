@@ -1,17 +1,17 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-/**
- * Refuses an instant that does not come after the one before it (strictly where
- * the move between them takes time).
- */
-export function ordered(
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+
+/** Admit adjacent drive instants and retain the original authored bound. */
+export function admitDriveOrder(
   axis: string,
   before: number,
   after: number,
   strict: boolean,
-): void {
-  if (strict ? after > before : after >= before) return;
-  throw new AutoMovieMotionHumanRefusal({
+  filmTime?: number,
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
+  if (strict ? after > before : after >= before) return { success: true, value: after };
+  return refuseHumanMotion({
     kind: "parameter",
     axis,
     value: after,
@@ -24,5 +24,5 @@ export function ordered(
     },
     reason: `the ${axis} instant at ${after} s comes before ${before} s`,
     fix: "name the drive's instants in clock order",
-  });
+  }, filmTime);
 }

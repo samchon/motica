@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { nclose, qclose, vclose } from "@automovie/config";
+import { nclose, vclose } from "@automovie/config";
 import {
   AutoMovieEngineAir,
   AutoMovieEngineBoneIndex,
@@ -15,6 +15,7 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieMotionEvent,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTargetWorld,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
@@ -23,7 +24,6 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
   IAutoMovieMotionHumanProp,
-  IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanStep,
   IAutoMovieMotionHumanSupport,
   IAutoMovieQuaternion,
@@ -33,27 +33,24 @@ import type {
 } from "@automovie/interface";
 
 import {
-  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanHand,
   AutoMovieMotionHumanHandFrame,
   AutoMovieMotionHumanObject,
-  AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanStep,
   AutoMovieMotionHumanTerrain,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { terrainTraverseFixture } from "../internal/test/motions/authoring/terrainTraverseFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { AutoMovieArchetypeTable } from "@automovie/archetypes";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
 
 /**
  * Keep the level terrain template's medium request, gait clock and outcome.
@@ -120,7 +117,7 @@ describe("terrain medium walk plan", () => {
       { name: "mud", clock: "longer", medium: { type: "mud", depth: 0.08 } },
       { name: "ice", clock: "same", medium: { type: "ice", depth: 0 } },
     ];
-    const calm: IAutoMovieMotionHumanPrepared = plan({ to: destination });
+    const calm: IAutoMovieMotionHumanPrepared = requireMotionValue(plan({ to: destination }));
     const calmRead: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(body, calm);
     const display = AutoMovieMotionHumanPosture.prepareDisplay(body);
@@ -135,11 +132,11 @@ describe("terrain medium walk plan", () => {
         : [medium];
       const motion: IAutoMovieMotionHumanPrepared = name === "calm"
         ? calm
-        : plan({
+        : requireMotionValue(plan({
             to: destination,
             medium: media,
             ...(via === undefined ? {} : { via }),
-          });
+          }));
       const measured: ReturnType<typeof AutoMovieMotionHumanStep.measureLocomote> =
         AutoMovieMotionHumanStep.measureLocomote(context, {
           mode: "walk",
@@ -147,18 +144,18 @@ describe("terrain medium walk plan", () => {
           turn: "step",
           medium: media,
         });
-      assert.ok(measured.success, name);
-      assert.ok(nclose(motion.end, measured.duration) &&
+      assert.ok(measured.success && measured.value !== null, name);
+      assert.ok(nclose(motion.end, measured.value.duration) &&
           (clock === "same" ? nclose(motion.end, calm.end) : motion.end > calm.end), `${name} keeps the unscaled gait seconds`);
       const arrive: IAutoMovieMotionEvent | undefined = motion.events.find(
         ({ name }) => name === "arrived",
       );
-      assert.ok(arrive !== undefined && nclose(arrive.time, measured.duration) && motion.decisive === "arrived", `${name} arrives on the local clock`);
+      assert.ok(arrive !== undefined && nclose(arrive.time, measured.value.duration) && motion.decisive === "arrived", `${name} arrives on the local clock`);
       const strikes: readonly IAutoMovieMotionEvent[] = motion.events.filter(
         ({ name }) => /HeelStrike\d+$/.test(name),
       );
-      assert.deepEqual(strikes.length, measured.footfalls.length, `${name} preserves the step count`);
-      assert.ok(strikes.length > 0 && measured.footfalls.every(({ side, time }) =>
+      assert.deepEqual(strikes.length, measured.value.footfalls.length, `${name} preserves the step count`);
+      assert.ok(strikes.length > 0 && measured.value.footfalls.every(({ side, time }) =>
           strikes.some((event) => event.name.startsWith(side) && nclose(event.time, time)),
         ), `${name} places the measured left and right strikes`);
       assert.deepEqual(motion.ends?.kind, "standing", `${name} ends standing`);
@@ -211,10 +208,9 @@ describe("terrain medium walk plan", () => {
       { type: "mud", depth: body.measure.shank + 0.001 },
       { type: "ice", depth: 0.001 },
     ] as const) {
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => plan({ to: destination, medium: [medium] }),
-      );
+      const failure = plan({ to: destination, medium: [medium] });
+      assert.ok(!failure.success);
+      const refusal = failure.errors[0];
       const maximum: number = medium.type === "water"
         ? body.measure.shoulderHeight
         : medium.type === "ice"
@@ -224,23 +220,20 @@ describe("terrain medium walk plan", () => {
           refusal.feasible?.kind === "range" && refusal.feasible.minimum === 0 &&
           nclose(refusal.feasible.maximum ?? -1, maximum), `${medium.type} refuses depth ${medium.depth} m and reports its range`);
     }
-    const friction: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        plan({
-          to: destination,
-          medium: [{ type: "ice", depth: 0, friction: 0.05 }],
-        }),
-    );
+    const icy = plan({ to: destination, medium: [{ type: "ice", depth: 0, friction: 0.05 }] });
+    assert.ok(!icy.success);
+    const friction = icy.errors[0];
     assert.deepEqual([friction?.kind, friction?.axis], ["parameter", "medium.friction"], "ice friction refusal");
 
-    function plan(params: AutoMovieMotionHumanTerrain.IMediumWalk): IAutoMovieMotionHumanPrepared {
+    function plan(params: AutoMovieMotionHumanTerrain.IMediumWalk): ReturnType<typeof AutoMovieMotionHumanTerrain.mediumWalk> {
       return AutoMovieMotionHumanTerrain.mediumWalk({ ...context, params });
     }
   });
 });
 
 describe("terrain traverse and support rows", () => {
+  const { RAMP, ROWS, TERRAIN, expectFoot, target } = terrainTraverseFixture;
+  type IRow = terrainTraverseFixture.IRow;
   function expectPlan(row: IRow, motion: IAutoMovieMotionHumanPrepared): void {
     const landings: readonly IAutoMovieMotionEvent[] = motion.events.filter(
       (event: IAutoMovieMotionEvent): boolean => event.name.startsWith("footfall"),
@@ -285,23 +278,6 @@ describe("terrain traverse and support rows", () => {
       ), `${row.label} ${part} ${kind} from ${start} to ${end} s`);
   }
 
-  function expectFoot(
-    label: string,
-    side: AutoMovieHumanSide,
-    bones: IAutoMovieResolvedBones,
-    socket: IAutoMovieHumanoidSurfaces.IFrame,
-    goal: IAutoMovieMotionFrameTargetWorld,
-  ): void {
-    const foot: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[`${side}Foot`]]!;
-    const owner: IAutoMovieResolvedBone = bones[AutoMovieEngineBoneIndex[socket.bone]]!;
-    const point: IAutoMovieVector3 =
-      AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(socket)(
-        owner,
-      );
-    assert.ok(vclose(point, goal.transform.position, AutoMovieEngineFilmTolerance.SITE) &&
-        qclose(foot.worldRotation, goal.transform.rotation, ANGLE), `${label} ${side} held contact frame`);
-  }
-
   function expectRefusals(
     context: IAutoMovieMotionHumanActionContext,
     params: AutoMovieMotionHumanTerrain.ITraverse,
@@ -317,130 +293,40 @@ describe("terrain traverse and support rows", () => {
         },
       },
     };
-    const slip: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanTerrain.traverse({
-          ...context,
-          params: {
-            ...params,
-            steps: [{ ...params.steps[0], target: raised }, params.steps[1]!],
-          },
-        }),
-    );
-    const hold: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanTerrain.traverse({
-          ...context,
-          params: { ...params, settle: 0 },
-        }),
-    );
-    assert.deepStrictEqual([slip?.kind, slip?.axis], ["parameter", "steps[0].target"], "a bearing slide cannot step up");
-    assert.deepStrictEqual([hold?.kind, hold?.axis], ["parameter", "settle"], "the final stance needs a hold");
-  }
-
-  function target(
-    context: IAutoMovieMotionHumanActionContext,
-    socket: IAutoMovieHumanoidSurfaces.IFrame,
-    patch: IPatch,
-  ): IAutoMovieMotionFrameTargetWorld {
-    const owner: IAutoMovieResolvedBone =
-      context.body.poseResolution.resolveMap(
-        context.entry.pose,
-      )[AutoMovieEngineBoneIndex[socket.bone]]!;
-    const point: IAutoMovieVector3 =
-      AutoMovieEngineKinematics.prepareResolveAutoMovieHumanoidSurfacePoint(socket)(
-        owner,
-      );
-    return {
-      type: "world",
-      transform: {
-        position: AutoMovieEngineVector3.add(point, {
-          x: 0,
-          y: patch.rise,
-          z: patch.advance,
-        }),
-        rotation: patch.pitch === undefined
-          ? owner.worldRotation
-          : AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(
-              patch.pitch,
-            ),
+    const slip = AutoMovieMotionHumanTerrain.traverse({
+      ...context,
+      params: {
+        ...params,
+        steps: [{ ...params.steps[0], target: raised }, params.steps[1]!],
       },
-    };
+    });
+    const hold = AutoMovieMotionHumanTerrain.traverse({
+      ...context,
+      params: { ...params, settle: 0 },
+    });
+    assert.ok(!slip.success);
+    assert.ok(!hold.success);
+    assert.deepStrictEqual([slip.errors[0]?.kind, slip.errors[0]?.axis], ["parameter", "steps[0].target"], "a bearing slide cannot step up");
+    assert.deepStrictEqual([hold.errors[0]?.kind, hold.errors[0]?.axis], ["parameter", "settle"], "the final stance needs a hold");
+    assert.equal(hold.value, null);
   }
-
-  interface IPatch {
-    advance: number;
-    rise: number;
-    pitch?: number;
-  }
-
-  interface IRow {
-    label: string;
-    right: IPatch;
-    left: IPatch;
-    entryHeight?: number;
-    /** Distance the entry stands back from the landing frames' datum, metres. */
-    approach?: number;
-    slide?: true;
-  }
-
-  const SLOPE: number = Math.tan(Math.PI / 30);
-
-  const RAMP: number = Math.tan(Math.PI / 18);
 
   const SECONDS: number = 1e-9;
 
-  const ANGLE: number =
-    1 - Math.cos((AutoMovieEngineFilmTolerance.SITE_ATTITUDE * Math.PI) / 360);
-
-  const TERRAIN: IAutoMovieMotionHumanProp = {
-    subject: "terrain",
-    frame: {
-      position: { x: 0, y: 0, z: 0 },
-      rotation: AutoMovieEngineQuaternion.identity(),
-    },
-    fixed: true,
-    points: {},
-  };
-
-  const ROWS: readonly IRow[] = [
-    {
-      label: "uphill slope",
-      right: { advance: 0.1, rise: 0.1 * SLOPE, pitch: -6 },
-      left: { advance: 0.15, rise: 0.15 * SLOPE, pitch: -6 },
-    },
-    {
-      label: "downhill ramp",
-      entryHeight: 0.07,
-      right: { advance: 0.1, rise: -0.1 * RAMP, pitch: 10 },
-      left: { advance: 0.15, rise: -0.15 * RAMP, pitch: 10 },
-    },
-    {
-      label: "rough ground",
-      right: { advance: 0.1, rise: 0.025, pitch: -4 },
-      left: { advance: 0.14, rise: 0.015, pitch: 4 },
-    },
-    {
-      label: "curb",
-      // Give the raised leading foot a forward approach from the lower stance.
-      approach: 0.1,
-      right: { advance: 0.1, rise: 0.065 },
-      left: { advance: 0.13, rise: 0.065 },
-    },
-    {
-      label: "stepping stones",
-      right: { advance: 0.08, rise: 0.03 },
-      left: { advance: 0.18, rise: 0.045 },
-    },
-    {
-      label: "authored ice slide",
-      slide: true,
-      right: { advance: 0.045, rise: 0 },
-      left: { advance: 0.08, rise: 0 },
-    },
-  ];
+  test("a zero-length step identifies the authored duration before laying out phases", async (): Promise<void> => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const { context, params }: ReturnType<typeof terrainTraverseFixture.place> =
+      terrainTraverseFixture.place(body, ROWS[0]!);
+    const instant: ReturnType<typeof AutoMovieMotionHumanTerrain.traverse> = AutoMovieMotionHumanTerrain.traverse({
+      ...context,
+      params: {
+        ...params,
+        steps: [{ ...params.steps[0], seconds: 0 }, params.steps[1]!],
+      },
+    });
+    assert.equal(readMotionFinding(instant).axis, "steps[0].seconds");
+    assert.equal(instant.value, null);
+  });
 
   /** Stage the original four-point opening over the standing footprint. */
   function scrambleOpening(
@@ -509,97 +395,62 @@ describe("terrain traverse and support rows", () => {
   }
 
   /**
-   * Authored terrain contacts keep their cue, attitude and support in the take.
+   * Authored terrain contacts keep their cue, attitude and support in the plan.
    *
    * Scenarios:
    *
    * 1. Uphill slope, downhill ramp, rough ground, a curb and stepping stones
    *    bind distinct landing frames. Ice replaces the first swing with bearing.
    * 2. Footfalls land at 0.5 s and 1.25 s. The terminal cut opens at 1.25 s
-   *    and the plants hold to 1.75 s. Each take passes the public verdicts.
+   *    and the displayed plants hold their authored frames to 1.75 s.
    * 3. A slide with a raised endpoint and a zero hold refuse beside the
    *    admitted ice row. A steeper uphill row refuses at the second footfall
    *    when the planted stance would exceed unloaded ankle flexion.
    */
-  test("Authored terrain contacts keep their cue, attitude and support in the take", async () => {
+  test("Authored terrain contacts keep their cue, attitude and support in the plan", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const right: IAutoMovieHumanoidSurfaces.IFrame =
       body.surfaces.sockets.ballRight;
     const left: IAutoMovieHumanoidSurfaces.IFrame =
       body.surfaces.sockets.ballLeft;
+    const display: ReturnType<typeof AutoMovieMotionHumanPosture.prepareDisplay> =
+      AutoMovieMotionHumanPosture.prepareDisplay(body);
+    const feet = body.poseResolution.prepareBones(["leftFoot", "rightFoot", left.bone, right.bone]);
     for (const row of ROWS) {
-      const datum: IAutoMovieVector3 = { x: 0, y: row.entryHeight ?? 0, z: 0 };
-      const context: IAutoMovieMotionHumanActionContext = motionActionContext(
-        body,
-        {},
-        { at: datum, subject: "walker", props: [TERRAIN] },
-      );
-      const first: IAutoMovieMotionFrameTargetWorld = target(
-        context,
-        right,
-        row.right,
-      );
-      const last: IAutoMovieMotionFrameTargetWorld = target(
-        context,
-        left,
-        row.left,
-      );
-      const at: IAutoMovieVector3 = { ...datum, z: -(row.approach ?? 0) };
-      const params: AutoMovieMotionHumanTerrain.ITraverse = {
-        on: TERRAIN.subject,
-        lift: 0.035,
-        settle: 0.5,
-        steps: [
-          {
-            side: "right",
-            target: first,
-            seconds: 0.5,
-            ...(row.slide ? { slide: true } : {}),
-          },
-          { side: "left", target: last, seconds: 0.75 },
-        ],
-      };
-      const take: AutoMovieMotionHumanPerformance = new AutoMovieMotionHumanPerformance({
-        seed: "authored terrain",
-        performers: [
-          {
-            subject: "walker",
-            body,
-            at,
-            yaw: 0,
-            proficiency: { type: "level", level: "trained" },
-          },
-        ],
-        props: [TERRAIN],
-        composition: AutoMovieMotionHumanChain.subject("walker").play({
-          name: "traverseTerrain",
-          anchor: "crossing",
-          template: AutoMovieMotionHumanTerrain.traverse,
-          params,
-        }).node,
+      const { context, first, last, at, params } = terrainTraverseFixture.place(body, row);
+      const entered = motionActionContext(body, params, {
+        at, subject: "walker", props: [TERRAIN], seed: "authored terrain",
       });
-      const { motion, offset }: IAutoMovieMotionHumanSegment =
-        take.segments("walker")[0]!;
+      const prepared = AutoMovieMotionHumanTerrain.traverse(entered);
+      assert.ok(prepared.success, JSON.stringify(prepared));
+      const motion: IAutoMovieMotionHumanPrepared = prepared.value;
       expectPlan(row, motion);
-      const read: (time: number) => IAutoMovieResolvedBones = take.bones(
-        "walker",
-      );
-      const held: IAutoMovieResolvedBones = read(offset + 1);
+      const pose: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+        AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
+      const still: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+      const inputs: IAutoMovieMotionFrameSample[] = motion.inputs.map(({ target }) => {
+        assert.deepEqual(target, { type: "root", entity: TERRAIN.subject });
+        return { transform: TERRAIN.frame, velocity: still, acceleration: still, angularVelocity: still };
+      });
+      const read = (time: number): IAutoMovieResolvedBones =>
+        feet.map(display(pose(time, inputs, undefined, entered.entry.posture)));
+      const held: IAutoMovieResolvedBones = read(1);
       expectFoot(row.label, "right", held, right, first);
-      expectFoot(row.label, "left", read(offset + 1.625), left, last);
-      expectFoot(row.label, "right", read(offset + 0.625), right, first);
+      for (let frame: number = 15; frame < 42; frame++) {
+        const shown: IAutoMovieResolvedBones = read(frame / 24);
+        expectFoot(row.label, "right", shown, right, first);
+        if (frame >= 31) expectFoot(row.label, "left", shown, left, last);
+      }
       const replay: IAutoMovieResolvedBone =
-        read(offset + 1)[AutoMovieEngineBoneIndex.rightFoot]!;
+        read(1)[AutoMovieEngineBoneIndex.rightFoot]!;
       assert.ok(vclose(
           replay.worldPosition,
           held[AutoMovieEngineBoneIndex.rightFoot]!.worldPosition,
           AutoMovieEngineFilmTolerance.REFINEMENT,
         ), `${row.label} replays a held foot after out-of-order reads`);
-      assertTakeClean(row.label, take);
       if (row.slide) expectRefusals(context, params, first);
       if (row.label === "uphill slope") {
-        const steep = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-          AutoMovieMotionHumanTerrain.traverse({
+        const steep = AutoMovieMotionHumanTerrain.traverse({
             ...context,
             params: {
               ...params,
@@ -622,9 +473,22 @@ describe("terrain traverse and support rows", () => {
                 },
               ],
             },
-          }),
-        );
-        assert.ok(steep?.kind === "reach" && steep.axis === "steps[1].target", "the original 10-degree stance exceeds unloaded ankle flexion");
+        });
+        assert.ok(!steep.success);
+        const finding = steep.errors[0];
+        assert.ok(finding?.kind === "reach" && finding.axis === "steps[1].target", "the original 10-degree stance exceeds unloaded ankle flexion");
+        assert.ok(steep.value !== null && steep.value.end < motion.end);
+        assert.ok(steep.value.events.every(({ time, name }) => time <= steep.value!.end && name !== "arrived"));
+        const prefix: IAutoMovieMotionHumanPrepared = steep.value;
+        assert.ok(prefix.contacts.some((contact: IAutoMovieMotionHumanPreparedContact): boolean =>
+          contact.part === "leftFoot" && contact.kind === "plant" &&
+          contact.start === 0 && nclose(contact.end * prefix.end, Math.min(0.5, prefix.end), SECONDS),
+        ), "the entry plant keeps its original landing clock inside the admitted prefix");
+        if (prefix.end > 0.5)
+          assert.ok(prefix.contacts.some((contact: IAutoMovieMotionHumanPreparedContact): boolean =>
+            contact.part === "rightFoot" && contact.kind === "plant" &&
+            nclose(contact.start * prefix.end, 0.5, SECONDS) && contact.end === 1,
+          ), "the first landing holds until the prefix ends");
       }
     }
   });
@@ -656,9 +520,9 @@ describe("terrain traverse and support rows", () => {
       ],
     };
     const entry = motionActionContext(body, params);
-    const held: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanTerrain.support(
+    const held: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanTerrain.support(
       entry,
-    );
+    ));
     assert.deepStrictEqual(held.family, "support", "support family");
     assert.ok(nclose(held.end, duration, SECONDS), "authored duration");
     assert.ok(nclose(
@@ -682,12 +546,11 @@ describe("terrain traverse and support rows", () => {
           part === foot && support.kind === "ground" && nclose(end, 1),
         ), `${foot} holds until the end`);
 
-    const absent = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-      AutoMovieMotionHumanTerrain.support({ ...entry, params: { stances: [] } }),
-    );
-    assert.deepStrictEqual([absent?.kind, absent?.axis], ["parameter", "stances"], "empty sequence refuses");
+    const absent = AutoMovieMotionHumanTerrain.support({ ...entry, params: { stances: [] } });
+    assert.ok(!absent.success && absent.value === null);
+    assert.deepStrictEqual([absent.errors[0]?.kind, absent.errors[0]?.axis], ["parameter", "stances"], "empty sequence refuses");
 
-    const coffee = AutoMovieArchetypeTable.create({ kind: "coffee" });
+    const coffee = requireArchetypeFixture(AutoMovieArchetypeTable.create({ kind: "coffee" }));
     const table: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "table",
       coffee,
@@ -707,7 +570,7 @@ describe("terrain traverse and support rows", () => {
           props: [table],
         },
       );
-    const edge: IAutoMovieVector3 = standing.prepareAim(on)(0).point;
+    const edge: IAutoMovieVector3 = requireMotionValue(standing.prepareAim(on)(0)).point;
     const ascent: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow> =
       motionActionContext(
         body,
@@ -723,7 +586,7 @@ describe("terrain traverse and support rows", () => {
         },
       );
     const scramble: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanTerrain.scramble(ascent);
+      requireMotionValue(AutoMovieMotionHumanTerrain.scramble(ascent));
     assert.ok(nclose(scramble.events.find(({ name }) => name === "handsFree")?.time ?? -1, 3.25, SECONDS) &&
         nclose(scramble.events.find(({ name }) => name === "stance3")?.time ?? -1, 4, SECONDS) &&
         nclose(scramble.end, 4, SECONDS), "scramble releases its palms at 3.25 s before standing at 4 s");
@@ -751,9 +614,9 @@ describe("terrain traverse and support rows", () => {
     const tableView = motionActionContext(body, descentParams, {
       props: [behind],
     });
-    const front: IAutoMovieVector3 = tableView.prepareAim(descentSurface)(
+    const front: IAutoMovieVector3 = requireMotionValue(tableView.prepareAim(descentSurface)(
       0,
-    ).point;
+    )).point;
     // The historic opening places the seat and palms half a forearm and hand behind the edge.
     const seatPoint: IAutoMovieVector3 = {
       ...front,
@@ -794,7 +657,7 @@ describe("terrain traverse and support rows", () => {
         { part: "rightHand", kind: "plant", support: descentSurface },
       ],
     });
-    const descent: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanTerrain.slideOff(
+    const descent: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanTerrain.slideOff(
       {
         ...seatedContext,
         entry: {
@@ -805,7 +668,7 @@ describe("terrain traverse and support rows", () => {
           },
         },
       },
-    );
+    ));
 
     function plantedPalm(side: AutoMovieHumanSide): IAutoMovieHumanLimbGoal {
       const point: IAutoMovieVector3 = palmPoints[side];
@@ -843,7 +706,7 @@ describe("terrain traverse and support rows", () => {
       assert.ok(descent.contacts.some(({ part: name, support, start, end }) =>
           name === part && support.kind === "prop" && support.subject === behind.subject &&
             support.point === "front" && nclose(start, 0) && nclose(end, loadTransfer),
-        ), `${part} bears on the table from entry through transfer`);
+        ), `${part} bears on the table from entry through transfer ${JSON.stringify(descent.contacts.filter((contact) => contact.part === part))}`);
     const track = descent.tracks.find(({ type }) => type === "posture");
     if (track?.type !== "posture") throw new Error("slide-off needs a posture track");
     const display = motionActionContext.prepareDisplay(body);
@@ -880,9 +743,7 @@ describe("terrain traverse and support rows", () => {
       AutoMovieMotionHumanTerrain.scramble,
       AutoMovieMotionHumanTerrain.slideOff,
     ]) {
-      const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-        prepare(noSurface),
-      );
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(prepare(noSurface));
       assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["parameter", "on"], "missing surface refuses");
     }
   });

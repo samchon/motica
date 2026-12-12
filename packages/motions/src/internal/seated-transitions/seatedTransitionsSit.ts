@@ -1,35 +1,47 @@
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSit,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanCut,
   AutoMovieMotionHumanPhases,
 } from "../../authoring/index";
+import { UPPER_BODY_YIELDS } from "../entry-support/UPPER_BODY_YIELDS";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 
 /**
  * Lowers the performer onto a chair, bench or stool and holds the seat.
  */
 export function seatedTransitionsSit(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSit.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const seating: IAutoMovieMotionHumanBase.IPreparedSeating =
-    AutoMovieMotionHumanBase.prepareSeating(context, context.params);
-  const phases: IAutoMovieMotionHumanPhases<"sit" | "start" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const admitted: ReturnType<typeof AutoMovieMotionHumanBase.prepareSeating> = AutoMovieMotionHumanBase.prepareSeating(context, context.params);
+  if (admitted.value === null) return noHumanMotionValue(admitted);
+  const seating: NonNullable<typeof admitted.value> = admitted.value;
+  const clock: IAutoMovieResult<IAutoMovieMotionHumanPhases<"sit" | "start" | "end">, IAutoMovieMotionError, null> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [{ name: "sit", length: seating.end, fixed: true, event: false }],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success)
+    return withContactWarnings({
+      ...clock,
+      errors: admitted.success ? clock.errors : [...admitted.errors, ...clock.errors],
+    }, admitted);
+  const phases: IAutoMovieMotionHumanPhases<"sit" | "start" | "end"> = clock.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: seating.part,
+    base: { ...admitted, value: seating.part, warnings: [] },
     parts: [],
-    interrupts: AutoMovieMotionHumanCut.table({
+    yields: UPPER_BODY_YIELDS,
+    ...(admitted.success ? { interrupts: defineHumanCuts({
       rows: [
         {
           target: "stand",
@@ -42,8 +54,10 @@ export function seatedTransitionsSit(
           blend: "deliberate",
         },
         { target: "shift", window: { start: "seated", end: 1 } },
+        { target: "any", window: { start: "seated", end: 1 } },
       ],
     }),
-    ...(seating.decisive === undefined ? {} : { decisive: seating.decisive }),
-  });
+    ...(admitted.value.decisive === undefined ? {} : { decisive: admitted.value.decisive }),
+    } : {}),
+  }), admitted, clock);
 }

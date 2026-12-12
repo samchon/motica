@@ -1,3 +1,4 @@
+import { recordHumanMotionFinding } from "../human-refusal-diagnostics/recordHumanMotionFinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKinematics,
@@ -61,15 +62,19 @@ export function readHumanScheduleProximity(
   function effector(t: number): IAutoMovieVector3 {
     return place(bones(t)[index]!).point;
   }
-  function target(t: number): IAutoMovieVector3 {
-    return aimCut(t).point;
+  function target(t: number): IAutoMovieVector3 | undefined {
+    const aimed: ReturnType<typeof aimCut> = aimCut(t);
+    for (const warning of aimed.warnings ?? []) recordHumanMotionFinding(self, warning);
+    if (aimed.success) return aimed.value.point;
+    for (const error of aimed.errors) recordHumanMotionFinding(self, error);
+    return undefined;
   }
-  function gap(t: number): number {
-    return (
-      AutoMovieEngineVector3.length(
-        AutoMovieEngineVector3.subtract(effector(t), target(t)),
-      ) - cut.distance
-    );
+  const initial: IAutoMovieVector3 | undefined = target(placed.start);
+  if (initial === undefined) return undefined;
+  function gap(t: number): number | undefined {
+    const point: IAutoMovieVector3 | undefined = t === placed.start ? initial : target(t);
+    if (point === undefined) return undefined;
+    return AutoMovieEngineVector3.length(AutoMovieEngineVector3.subtract(effector(t), point)) - cut.distance;
   }
   const end: number = placed.start + placed.duration;
   const precise: ReturnType<typeof prepareHumanProximityImpact> =
@@ -82,26 +87,34 @@ export function readHumanScheduleProximity(
       additionalDisplay,
       HUMAN_SCHEDULE_CUT_TOLERANCE,
     );
-  const impact = precise?.(effector, target);
+  const impact: ReturnType<NonNullable<typeof precise>> = precise?.(effector, (): IAutoMovieVector3 => initial);
   if (impact?.success === true) {
+    const crossing = impact.value;
     // The engine searches [start, end). At the closing time an authored
     // track can leave the display, so measure that endpoint independently.
-    if (impact.type === "clear" && !(gap(end) <= 0)) return undefined;
-    certifiedStops.set(intent, segment);
-    return impact.type === "clear"
-      ? 1
-      : (impact.time - placed.start) / placed.duration;
+    if (crossing.type === "clear") {
+      const final: number | undefined = gap(end);
+      if (final === undefined || !(final <= 0)) return undefined;
+      certifiedStops.set(intent, segment);
+      return 1;
+    }
+    if (crossing.type === "hits") {
+      certifiedStops.set(intent, segment);
+      return (crossing.time - placed.start) / placed.duration;
+    }
   }
 
   const step: number = 1 / 24;
   let previous: number = placed.start;
-  let clear: number = gap(previous);
+  let clear: number | undefined = gap(previous);
+  if (clear === undefined) return undefined;
   if (clear <= 0) return 0;
   // The grid's last sample is the span's own end, so a gap that closes
   // inside the final partial step is still found.
   for (let k: number = 1; previous < end; k++) {
     const t: number = Math.min(end, placed.start + k * step);
-    const reached: number = gap(t);
+    const reached: number | undefined = gap(t);
+    if (reached === undefined) return undefined;
     if (reached <= 0) {
       // The cut is the latest second measured within the distance, the
       // bracket's near end, so the action is never cut while still short
@@ -113,11 +126,16 @@ export function readHumanScheduleProximity(
         reached,
       ];
       let within: number = t;
+      let refused: boolean = false;
       AutoMovieEngineMath.bracketedRoot(
         (time: number): number => {
           if (time === ends[0]) return ends[1];
           if (time === ends[2]) return ends[3];
-          const apart: number = gap(time);
+          const apart: number | undefined = gap(time);
+          if (apart === undefined) {
+            refused = true;
+            return 0;
+          }
           if (apart <= 0) within = time;
           return apart;
         },
@@ -125,6 +143,7 @@ export function readHumanScheduleProximity(
         ends[2],
         HUMAN_SCHEDULE_CUT_TOLERANCE,
       );
+      if (refused) return undefined;
       return placed.duration === 0
         ? 0
         : (within - placed.start) / placed.duration;

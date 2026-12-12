@@ -11,6 +11,8 @@ export interface IQuadrupedHoofTrackCross {
   /**
    * Metres the crossing hoof's neutral point moves toward that side,
    * nonnegative.
+   *
+   * @minimum 0
    */
   shift: number;
 }

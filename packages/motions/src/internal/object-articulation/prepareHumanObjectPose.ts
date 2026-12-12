@@ -4,6 +4,7 @@ import type {
 
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { prepareHumanObjectState } from "./prepareHumanObjectState";
+import { readHumanObjectArticulation } from "./readHumanObjectArticulation";
 
 /** Pose a prop's declared model at its travel state on the film clock. */
 export function prepareHumanObjectPose(
@@ -15,5 +16,5 @@ export function prepareHumanObjectPose(
     prop,
   );
   return (t: number): IAutoMovieMotionHumanProp.IPosed =>
-    prop.articulate!(state(t));
+    readHumanObjectArticulation(prop, state(t)).value;
 }

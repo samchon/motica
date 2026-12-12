@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type {
@@ -15,7 +14,7 @@ import { prepareHumanCleaningStroke } from "./prepareHumanCleaningStroke";
  */
 export function prepareHumanVacuum(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IVacuum>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanCleaningStroke> {
   return prepareHumanCleaningStroke(context, "vacuum", "forward", [
     { side: context.params.side, site: context.params.grip },
   ]);

@@ -39,7 +39,7 @@ export namespace IAutoMovieScheduleWalk {
      * (`IAutoMovieScheduleContext.demand`); absent where the walk places in
      * declaration order only.
      */
-    demand?: (subject: string) => IAutoMovieScheduleContext.Demand;
+    demand?: IAutoMovieScheduleContext["demand"];
 
     /**
      * The start of the first waiting or placing part that holds a subject's
@@ -60,7 +60,7 @@ export namespace IAutoMovieScheduleWalk {
      * (`IAutoMovieScheduleContext.demandAnchor`); absent where the walk places
      * in declaration order only.
      */
-    demandAnchor?: (anchor: string) => IAutoMovieScheduleContext.Demand;
+    demandAnchor?: IAutoMovieScheduleContext["demandAnchor"];
 
     /** The index of the entry the last placed intent pushed. */
     last?: number;

@@ -3,29 +3,34 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeSafe } from "../../furniture/AutoMovieArchetypeSafe";
 import { SAFE_BANDS } from "./SAFE_BANDS";
 import { SAFE_UNITS } from "./SAFE_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Build a closed steel safe with its back at model Z zero. */
 export function createSafeArchetype(
   params: AutoMovieArchetypeSafe.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeSafe.Affordance,
   AutoMovieArchetypeSafe.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeSafe.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeSafe.Dimension>(
       "safe",
       SAFE_UNITS,
       seed,
       params,
+      errors,
     );
   const s: number = (params.hinge ?? "right") === "right" ? 1 : -1;
   const d: Record<AutoMovieArchetypeSafe.Dimension, number> =
     draw.dimensions(SAFE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSafe.Affordance,
     AutoMovieArchetypeSafe.Dimension
@@ -95,5 +100,5 @@ export function createSafeArchetype(
     extent: null,
     parts: ["door"],
   });
-  return builder.build(d.mass, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass, { rests: "steel" }) };
 }

@@ -67,6 +67,7 @@ function never(): number {
 test("admits a well-formed lattice", () => {
   assert.deepEqual(inspectSoftBodyDomain({ domain: pair() }, never), {
     success: true,
+    value: null,
   });
 });
 
@@ -84,18 +85,25 @@ test("names a wrong schema version and wrong units", () => {
     ),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.version",
           expected: "soft body schema version must be 1, but was 2",
+          reason: "soft body schema version must be 1, but was 2",
+          fix: "Use a value for $input.version that meets the requirement (soft body schema version must be 1, but was 2)",
           value: 2,
           severity: "error",
         },
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.units",
           expected: 'soft body units must be "meter", but was inch',
+          reason: 'soft body units must be "meter", but was inch',
+          fix: "Use a value for $input.units that meets the requirement (soft body units must be \"meter\", but was inch)",
           value: "inch",
           severity: "error",
         },
@@ -119,12 +127,16 @@ test("refuses a lattice of one particle", () => {
     ),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.lattice",
           expected:
             "a soft body lattice must hold at least two particles, or it carries no constraint at all",
+          reason: "a soft body lattice must hold at least two particles, or it carries no constraint at all",
+          fix: "Use a value for $input.lattice that meets the requirement (a soft body lattice must hold at least two particles, or it carries no constraint at all)",
           value: 1,
           severity: "error",
         },
@@ -140,12 +152,16 @@ test("refuses a step that travels past the shortest lattice edge", () => {
   domain.solver.referenceSpeed = 4;
   assert.deepEqual(inspectSoftBodyDomain({ domain }, never), {
     success: false,
-    violations: [
+    value: null,
+    errors: [
       {
+        domain: "constraint",
         kind: "range",
         path: "$input.solver.fixedStepSeconds",
         expected:
           "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+        reason: "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+        fix: "Use a value for $input.solver.fixedStepSeconds that meets the requirement (a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2)",
         value: 0.5,
         overshoot: 1,
         severity: "error",
@@ -161,7 +177,7 @@ test("reads an indexed cloth's shortest edge through the given reader", () => {
       read.push(cloth);
       return 1;
     }),
-    { success: true },
+    { success: true, value: null },
   );
   assert.equal(read.length, 1);
   // A shortest edge of 1 / 4 m makes the 0.5 s step travel 2 edges.
@@ -169,12 +185,16 @@ test("reads an indexed cloth's shortest edge through the given reader", () => {
     inspectSoftBodyDomain({ domain: triangle() }, () => 0.25),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.solver.fixedStepSeconds",
           expected:
             "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+          reason: "a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2",
+          fix: "Use a value for $input.solver.fixedStepSeconds that meets the requirement (a position-based step may not travel further than the shortest constraint: dt·referenceSpeed/shortestRestLength <= 1, but the travel number is 2)",
           value: 0.5,
           overshoot: 1,
           severity: "error",
@@ -191,11 +211,15 @@ test("turns a reader's RangeError into an index violation and rethrows others", 
     }),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.indices",
           expected: "index 7 names no particle",
+          reason: "index 7 names no particle",
+          fix: "Use a value for $input.indices that meets the requirement (index 7 names no particle)",
           value: [0, 1, 2],
           severity: "error",
         },
@@ -243,32 +267,45 @@ test("names duplicate, inverted, degenerate and embedding colliders", () => {
     ),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.colliders[1].id",
           expected: 'collider id "ball" is duplicated',
+          reason: 'collider id "ball" is duplicated',
+          fix: "Use a value for $input.colliders[1].id that meets the requirement (collider id \"ball\" is duplicated)",
           value: "ball",
           severity: "error",
         },
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.colliders[1].max.x",
           expected: "collider box max x must be strictly above its min (5)",
+          reason: "collider box max x must be strictly above its min (5)",
+          fix: "Use a value for $input.colliders[1].max.x that meets the requirement (collider box max x must be strictly above its min (5))",
           value: 5,
           severity: "error",
         },
         {
+          domain: "constraint",
           kind: "range",
           path: "$input.colliders[2].capsule.to",
           expected: "body-capsule endpoints must name two distinct bones",
+          reason: "body-capsule endpoints must name two distinct bones",
+          fix: "Use a value for $input.colliders[2].capsule.to that meets the requirement (body-capsule endpoints must name two distinct bones)",
           value: "leftLowerArm",
           severity: "error",
         },
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.colliders[0]",
           expected: 'rest particle 0 starts inside collider "ball"',
+          reason: 'rest particle 0 starts inside collider "ball"',
+          fix: "Use a value for $input.colliders[0] that meets the requirement (rest particle 0 starts inside collider \"ball\")",
           value: 0,
           severity: "error",
         },
@@ -295,11 +332,15 @@ test("refuses a zero wind direction", () => {
     ),
     {
       success: false,
-      violations: [
+      value: null,
+      errors: [
         {
+          domain: "constraint",
           kind: "type",
           path: "$input.wind.direction",
           expected: "wind direction must be a non-zero vector",
+          reason: "wind direction must be a non-zero vector",
+          fix: "Use a value for $input.wind.direction that meets the requirement (wind direction must be a non-zero vector)",
           value: { x: 0, y: 0, z: 0 },
           severity: "error",
         },

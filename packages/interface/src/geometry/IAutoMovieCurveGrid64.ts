@@ -36,6 +36,8 @@ export namespace IAutoMovieCurveGrid64 {
     /**
      * Positive finite requested display spacing in mm; this is not a
      * full-surface error certificate.
+     *
+     * @exclusiveMinimum 0
      */
     resolutionMm: number;
 
@@ -54,6 +56,10 @@ export namespace IAutoMovieCurveGrid64 {
     /**
      * Positive safe integer bounding generated vertices; invalid or excess
      * budgets reject before allocating output buffers.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maxVertices: number;
   }

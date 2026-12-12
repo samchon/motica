@@ -3,7 +3,6 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { QUADRUPED_SPECIES } from "../quadruped-anatomy/QUADRUPED_SPECIES";
 import { layQuadrupedBodyArchetype } from "../quadruped-anatomy/layQuadrupedBodyArchetype";
-import { rigQuadrupedBodyArchetype } from "../quadruped-anatomy/rigQuadrupedBodyArchetype";
 import type { IQuadrupedAnimalProps } from "./IQuadrupedAnimalProps";
 
 /**
@@ -22,8 +21,6 @@ export function QuadrupedAnimal<Id extends string>(
   const dimensions: Readonly<
     Partial<Record<AutoMovieArchetypeQuadrupedBody.Dimension, number>>
   > = props.draw.values;
-  const rig: AutoMovieArchetypeQuadrupedBody.IRig =
-    rigQuadrupedBodyArchetype(props.body, dimensions);
   const builder: AutoMovieArchetypeBuilder<
     Id,
     AutoMovieArchetypeQuadrupedBody.Dimension
@@ -45,9 +42,9 @@ export function QuadrupedAnimal<Id extends string>(
       props.body,
       builder,
       dimensions.withersHeight!,
-      rig,
+      props.rig,
     ),
   });
-  props.add?.(builder, rig);
+  props.add?.(builder, props.rig);
   return builder.build(dimensions.mass!, { rests: props.body.foot });
 }

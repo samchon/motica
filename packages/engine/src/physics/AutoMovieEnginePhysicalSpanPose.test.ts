@@ -131,7 +131,9 @@ describe("AutoMovieEnginePhysicalSpanPose.preparePose", (): void => {
       const t: number = trigger.time + share * (touchdown.time - trigger.time);
       const sample: AutoMovieEnginePhysicalBalanceTypes.IPrepareDisturbanceSpanSample =
         span.sample(t);
-      const pose = poseAt(goals, sample);
+      const sampled = poseAt(goals, sample);
+      assert(sampled.success);
+      const pose = sampled.value;
       for (const joint of subject.profile.joints) {
         const parent = pose[joint.parent];
         const child = pose[joint.child];

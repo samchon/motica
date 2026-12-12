@@ -11,27 +11,27 @@ import type { IBuildAnalysisOverlayObjectColor } from "./IBuildAnalysisOverlayOb
 import type { IBuildAnalysisOverlayObjectProps } from "./IBuildAnalysisOverlayObjectProps";
 import type { IBuildAnalysisOverlayObjectPropsDomain } from "./IBuildAnalysisOverlayObjectPropsDomain";
 
-/** Build and return a drawable point field for one solved analysis metric. */
+/**
+ * Draw one solved analysis metric as a field of coloured points.
+ *
+ * The points are the run's recorded samples of the metric; no measurement is
+ * recomputed, so a run without a drawable field is refused rather than drawn.
+ * The ramp spans the drawn samples unless the caller pins a domain, so two
+ * instants of one study can share one scale. A field whose values are all
+ * equal is drawn at the middle of the ramp.
+ *
+ * @param props The run, the metric key, and the optional point size, ramp
+ *   domain and borrowed material.
+ * @returns The point field, its sample count and range, and a release that
+ *   keeps a borrowed material.
+ * @throws For a run that is not a success, with its reason; a metric the run
+ *   does not carry; a metric without a value, with its gap reason; a metric
+ *   without spatial samples; a point size at or below zero; and a domain whose
+ *   maximum is below its minimum.
+ */
 export function buildAnalysisOverlay(
   props: IBuildAnalysisOverlayObjectProps,
 ): IAutoMovieRenderAnalysisOverlayObject {
-  /**
-   * Draw one analysis result as a field of coloured points.
-   *
-   * The overlay consumes the artifact's selected metric samples rather than
-   * recomputing the measurement. That is also why it refuses more than it draws:
-   * an `unsupported` or `not-run` run, a metric key the run never carried, a
-   * metric that produced no value, and a metric with no spatial field each throw
-   * with the run's own reason attached. A picture is the most persuasive artifact
-   * a review sees, and a heatmap of an analysis nobody ran would be the most
-   * effective way to launder a missing result.
-   *
-   * The ramp is normalized over the drawn samples unless the caller pins a
-   * domain, which is what lets two instants of the same study be compared against
-   * one scale instead of each being stretched to its own. A field whose values
-   * are all equal is drawn at the middle of the ramp rather than dividing by a
-   * zero span.
-   */
   const run: IAutoMovieAnalysisRun = props.run;
   if (!run.outcome.success)
     throw new Error(

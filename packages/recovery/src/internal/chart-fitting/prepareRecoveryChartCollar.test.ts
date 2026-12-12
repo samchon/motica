@@ -14,7 +14,9 @@ const knots: Input["knots"] = [
 ];
 
 test("covers one unit square with four independently cut sides, corners, and a center", (): void => {
-  const result = prepareRecoveryChartCollar({ knots, maxLeaves: 13 });
+  const admitted = prepareRecoveryChartCollar({ knots, maxLeaves: 13 });
+  assert.ok(admitted.success);
+  const result = admitted.value;
   assert.deepEqual(result.frame, { uL: 1 / 8, uR: 3 / 4, vD: 1 / 4, vU: 7 / 8 });
   assert.equal(result.initialLeaves, 13);
   assert.deepEqual(
@@ -36,7 +38,9 @@ test("covers one unit square with four independently cut sides, corners, and a c
 
 test("splits a retained leaf at a global parameter and preserves its root identity", (): void => {
   const splits: NonNullable<Input["splits"]> = [{ leaf: "center", axis: 0, parameter: 1 / 2 }];
-  const result = prepareRecoveryChartCollar({ knots, maxLeaves: 14, splits });
+  const admitted = prepareRecoveryChartCollar({ knots, maxLeaves: 14, splits });
+  assert.ok(admitted.success);
+  const result = admitted.value;
 
   assert.equal(result.initialLeaves, 13);
   assert.equal(result.leaves.length, 14);
@@ -45,16 +49,18 @@ test("splits a retained leaf at a global parameter and preserves its root identi
     { id: "center.0", root: "center", level: 1, bounds: [1 / 8, 1 / 2, 1 / 4, 7 / 8] },
     { id: "center.1", root: "center", level: 1, bounds: [1 / 2, 3 / 4, 1 / 4, 7 / 8] },
   ]);
-  assert.throws(() => prepareRecoveryChartCollar({ knots, maxLeaves: 12 }), /before leaf allocation/);
-  assert.throws(() => prepareRecoveryChartCollar({ knots, maxLeaves: 13, splits }), /A collar split exceeds maxLeaves/);
-  assert.throws(
-    () => prepareRecoveryChartCollar({ knots, maxLeaves: 15, splits: [...splits, ...splits] }),
-    /missing or already split leaf/,
-  );
-  assert.throws(
-    () => prepareRecoveryChartCollar({ knots, maxLeaves: 14, splits: [{ leaf: "center", axis: 0, parameter: 1 / 8 }] }),
-    /representably inside/,
-  );
+  const invalid: [Input, RegExp, number | null][] = [
+    [{ knots, maxLeaves: 12 }, /before leaf allocation/, null],
+    [{ knots, maxLeaves: 13, splits }, /A collar split exceeds maxLeaves/, 13],
+    [{ knots, maxLeaves: 15, splits: [...splits, ...splits] }, /missing or already split leaf/, 14],
+    [{ knots, maxLeaves: 14, splits: [{ leaf: "center", axis: 0, parameter: 1 / 8 }] }, /representably inside/, 13],
+  ];
+  for (const [input, reason, leaves] of invalid) {
+    const refused = prepareRecoveryChartCollar(input);
+    assert.ok(!refused.success);
+    assert.equal(refused.value?.leaves.length ?? null, leaves);
+    assert.match(refused.errors[0]!.reason, reason);
+  }
 });
 
 test("refuses non-unit or non-increasing side knots", (): void => {
@@ -62,9 +68,13 @@ test("refuses non-unit or non-increasing side knots", (): void => {
     [[1 / 8, 1], /both unit-interval endpoints/],
     [[0, 1 / 2, 1 / 2, 1], /strictly increasing/],
   ] as const;
-  for (const [bottom, reason] of invalid)
-    assert.throws(() => prepareRecoveryChartCollar({
+  for (const [bottom, reason] of invalid) {
+    const result = prepareRecoveryChartCollar({
       knots: [bottom, knots[1], knots[2], knots[3]],
       maxLeaves: 20,
-    }), reason);
+    });
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.match(result.errors[0]!.reason, reason);
+  }
 });

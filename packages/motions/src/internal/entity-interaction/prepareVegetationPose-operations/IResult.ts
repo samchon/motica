@@ -1,14 +1,6 @@
-import {
-  AutoMovieEngineWind,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type {
-  IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
-} from "@automovie/interface";
+import type { AutoMovieEngineWind } from "@automovie/engine";
+
+import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
 
 export type IResult<Link extends string, Refusal extends string = never> =
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-  | IAutoMovieEngineRefusal<
-      AutoMovieEngineWind.RefusalKind | "hinge" | "clock" | Refusal
-    >;
+  AutoMovieMotionProp.IRootResult<Link, AutoMovieEngineWind.RefusalKind | "hinge" | "clock" | Refusal>;

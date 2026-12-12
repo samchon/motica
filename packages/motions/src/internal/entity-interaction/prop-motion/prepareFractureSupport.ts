@@ -1,5 +1,4 @@
-import type { IAutoMovieEngineRefusal } from "@automovie/engine";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieMotionProp, IAutoMovieResult } from "@automovie/interface";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
 import type { IFractureCapture } from "./IFractureCapture";
@@ -12,8 +11,8 @@ import { prepareFractureFloor } from "./prepareFractureFloor";
 export function prepareFractureSupport(
   props: AutoMovieMotionProp.IFractureFall,
 ):
-  | IAutoMovieMotionPreparationSuccess<IFractureSupport>
-  | IAutoMovieEngineRefusal<"span" | "source" | "floor"> {
+  | IAutoMovieResult.ISuccess<IFractureSupport, IAutoMovieMotionProp.IError<"span" | "source" | "floor">>
+  | IAutoMovieResult.IFailure<IFractureCapture | null, IAutoMovieMotionProp.IError<"span" | "source" | "floor">> {
   const capture: ReturnType<typeof prepareFractureCapture> =
     prepareFractureCapture(props);
   if (!capture.success) return capture;
@@ -25,6 +24,6 @@ export function prepareFractureSupport(
     props.floor - bottom,
     props.floor,
   );
-  if (!floor.success) return floor;
+  if (!floor.success) return { ...floor, value: capture.value };
   return { success: true, value: { ...capture.value, floor: floor.value } };
 }

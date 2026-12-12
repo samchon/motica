@@ -11,11 +11,12 @@ import { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQua
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { topEquineFordBarReads } from "./topEquineFordBarReads";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-const DOG: AutoMovieArchetype = AutoMovieArchetypeDog.create(
+const DOG: AutoMovieArchetype = requireArchetypeFixture(AutoMovieArchetypeDog.create(
   { mass: 22, cohort: "pet" },
   43,
-);
+));
 const TRUNK: AutoMovieArchetypeQuadrupedBody.IBarrelPart =
   AutoMovieArchetypeQuadruped.record(DOG).barrel.trunk;
 

@@ -4,7 +4,7 @@ import {
   IAutoMovieEnvironmentInstant,
   IAutoMovieVector3,
   type IAutoMovieValidateEnvironmentContext,
-  type IAutoMovieValidation,
+  type IAutoMovieConstraintValidation,
   type IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -16,7 +16,7 @@ import { normalize } from "../vectors/vector3/normalize";
 
 export function validateEnvironmentContext(
   props: IAutoMovieValidateEnvironmentContext.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const context: IAutoMovieEnvironmentContext = props.context;
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

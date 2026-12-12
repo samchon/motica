@@ -1,3 +1,5 @@
+import type { IAutoMovieMotionError } from "@automovie/interface";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineMotionSampling } from "@automovie/engine";
@@ -5,8 +7,8 @@ import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareSitBalance } from "./prepareSitBalance";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareSitBalance", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -17,7 +19,7 @@ describe("prepareSitBalance", async () => {
     const context = motionActionContext(body, {
       seat: { at: { x: 0, y: 0.45, z: -0.2 }, yaw: 0, depth: 0.45 },
     });
-    const result = prepareSitBalance({
+    const result: NonNullable<ReturnType<typeof prepareSitBalance>["value"]> = requireMotionValue(prepareSitBalance({
       context,
       start: { x: 0, y: 0.9, z: 0 },
       goal: { x: 0, y: 0.45, z: -0.25 },
@@ -28,7 +30,7 @@ describe("prepareSitBalance", async () => {
       duration: 1.2,
       prefix: 0,
       lowered: () => entry.posture,
-    });
+    }));
     assert.equal(result.window, null);
     assert.deepEqual(
       result.clock.events().map(({ name, time }) => [name, time]),
@@ -51,9 +53,8 @@ describe("prepareSitBalance", async () => {
         to: { event: "seatContact" },
       },
     });
-    assert.throws(
-      () =>
-        prepareSitBalance({
+    {
+      const finding: IAutoMovieMotionError = readMotionFinding(prepareSitBalance({
           context,
           start: { x: 0, y: 0.9, z: 0 },
           goal: { x: 0, y: 0.45, z: -0.25 },
@@ -64,11 +65,9 @@ describe("prepareSitBalance", async () => {
           duration: 1.2,
           prefix: 0,
           lowered: () => entry.posture,
-        }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.axis === "balance.by" &&
-        error.value === "trunk",
-    );
+        }));
+      assert.ok(finding.axis === "balance.by" &&
+        finding.value === "trunk");
+    }
   });
 });

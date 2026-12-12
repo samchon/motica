@@ -45,6 +45,8 @@ export namespace IAutoMoviePlanPhysicalSupportTargets {
     /**
      * Nonnegative reach-derived root lowering request in metres, within the
      * supplied budget.
+     *
+     * @minimum 0
      */
     rootDrop: number;
     /**

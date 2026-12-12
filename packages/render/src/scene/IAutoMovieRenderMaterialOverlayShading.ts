@@ -20,7 +20,12 @@ export interface IAutoMovieRenderMaterialOverlayShading {
   /** Factor on the normal map's slopes. */
   normalScale: number;
 
-  /** Factor on the coverage and the slopes, `[0, 1]`. */
+  /**
+   * Factor on the coverage and the slopes, `[0, 1]`.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   strength: number;
 }
 

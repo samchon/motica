@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
@@ -89,9 +89,8 @@ export namespace AutoMovieArchetypeEquineFoal {
       D | AutoMovieArchetypeQuadrupedBody.Dimension
     >,
     keep: IFollow,
-  ): AutoMovieArchetypeRide.IRide<
-    Id,
-    D | AutoMovieArchetypeQuadrupedBody.Dimension
+  ): AutoMovieArchetype.IAdmission<
+    AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>
   > {
     return followEquineFoalArchetype<Id, D>(foal, mare, keep);
   }
@@ -132,7 +131,7 @@ export namespace AutoMovieArchetypeEquineFoal {
    * @param ride The mare's ride, halted where she foals.
    * @param foal The newborn at rest.
    * @param timing The foaling's timing.
-   * @returns The mare's ride and the foal's.
+   * @returns The mare's and foal's rides. A refusal retains each admitted ride.
    */
   export function foaling<Id extends string, D extends string>(
     mare: AutoMovieArchetype<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
@@ -142,17 +141,24 @@ export namespace AutoMovieArchetypeEquineFoal {
     >,
     foal: AutoMovieArchetype<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
     timing: IFoaling,
-  ): readonly [
-    AutoMovieArchetypeRide.IRide<
-      Id,
-      D | AutoMovieArchetypeQuadrupedBody.Dimension
-    >,
-    AutoMovieArchetypeRide.IRide<
-      Id,
-      D | AutoMovieArchetypeQuadrupedBody.Dimension
-    >,
-  ] {
+  ): IAutoMovieResult<IFoalingRides<Id, D>, IAutoMovieArchetypeError, IFoalingFallback<Id, D>> {
     return foalingEquineFoalArchetype<Id, D>(mare, ride, foal, timing);
+  }
+
+  /** Mare and foal playback on the foaling clock. */
+  export interface IFoalingRides<Id extends string, D extends string> {
+    /** The mare's admitted ride and recumbency. */
+    readonly mare: AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>;
+    /** The foal's admitted delivery and optional nursing. */
+    readonly foal: AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>;
+  }
+
+  /** Independently admitted playback following a foaling refusal. */
+  export interface IFoalingFallback<Id extends string, D extends string> {
+    /** The mare's ride, with her recumbency when admitted. */
+    readonly mare: IFoalingRides<Id, D>["mare"];
+    /** The foal's ride, or null when no delivery was prepared. */
+    readonly foal: IFoalingRides<Id, D>["foal"] | null;
   }
 }
 

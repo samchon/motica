@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieTransform } from "../geometry/IAutoMovieTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMoviePose } from "../pose/IAutoMoviePose";
@@ -10,7 +12,8 @@ import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
  * the reader's lifetime.
  *
  * Actor IDs resolve scene-node IDs. With no shot ID, an actor must occur in
- * exactly one compiled shot; missing actors/models and ambiguous actors throw.
+ * exactly one compiled shot. Missing or ambiguous actors return findings.
+ * A compiled node's missing model invalidates its compiled record.
  * Actor sampling requires shot-local seconds in [0, shot.duration]. Performance
  * motion starts at max(0, time - startOffset); node object channels use shot
  * time. Samples are recomputed from current records and no pose cache is
@@ -20,15 +23,14 @@ import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
 export interface IAutoMovieGeometryActorReader {
   /**
    * Resolve a world-space point in metres. Point and landmark selectors return
-   * borrowed vectors and ignore sampling options; a missing landmark throws.
-   * Actor/bone results are sampled, and an absent rig or unresolved bone
-   * throws. Actor-root results may also alias a node translation.
+   * borrowed vectors and ignore sampling options. Missing landmarks and bone
+   * selectors report findings. An actor root may alias its node translation.
    */
   prepareSelector: (
     selector: IAutoMovieGeometrySelector,
     world: Pick<IAutoMovieWorldDesign, "landmarks"> | null,
     shot?: string,
-  ) => (t: number) => IAutoMovieVector3;
+  ) => (t: number) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieGeometryError, null>;
 
   /** Read both selectors in order, sharing object channels for one shot. */
   prepareSelectorPair: (
@@ -36,17 +38,17 @@ export interface IAutoMovieGeometryActorReader {
     to: IAutoMovieGeometrySelector,
     world: Pick<IAutoMovieWorldDesign, "landmarks"> | null,
     shot?: string,
-  ) => (t: number) => [IAutoMovieVector3, IAutoMovieVector3];
+  ) => (t: number) => IAutoMovieResult<[IAutoMovieVector3, IAutoMovieVector3], IAutoMovieGeometryError, null>;
 
   /**
    * Return a fresh wrapper borrowing the matching shot, node and resident
    * model. An omitted shot searches every supplied shot; absent or multi-shot
-   * matches and missing node models throw. No sample time is read.
+   * matches return a finding. No sample time is read.
    */
   find: (
     actor: string,
     shot?: string,
-  ) => IAutoMovieGeometryActorReader.ICompiledActor;
+  ) => IAutoMovieResult<IAutoMovieGeometryActorReader.ICompiledActor, IAutoMovieGeometryError, null>;
 
   /**
    * Sample a known node in the supplied compiled shot at finite shot-local
@@ -57,7 +59,7 @@ export interface IAutoMovieGeometryActorReader {
    */
   prepareSpatial: (
     actor: IAutoMovieGeometryActorReader.ICompiledActor,
-  ) => (t: number) => IAutoMovieGeometryActorReader.ISpatialSample;
+  ) => (t: number) => IAutoMovieResult<IAutoMovieGeometryActorReader.ISpatialSample, IAutoMovieGeometryError, null>;
 
   /**
    * Resolve the actor and model within this compiled shot, then return its
@@ -68,7 +70,7 @@ export interface IAutoMovieGeometryActorReader {
   preparePositions: (
     compiled: IAutoMovieCompiledShotSource,
     actors: readonly string[],
-  ) => (t: number) => IAutoMovieVector3[];
+  ) => (t: number) => IAutoMovieResult<IAutoMovieVector3[], IAutoMovieGeometryError, null>;
 
   /**
    * Return a fresh scalar summary at finite shot-local seconds in [0,
@@ -80,7 +82,7 @@ export interface IAutoMovieGeometryActorReader {
   preparePose: (
     actor: string,
     shot: string | undefined,
-  ) => (t: number) => Record<string, number | string | boolean>;
+  ) => (t: number) => IAutoMovieResult<Record<string, number | string | boolean>, IAutoMovieGeometryError, null>;
 }
 
 /**

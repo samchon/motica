@@ -6,9 +6,10 @@ import type { IAutoMovieModelPart, IAutoMovieTransform } from "@automovie/interf
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { findQuadrupedBarrel } from "../quadruped-anatomy/findQuadrupedBarrel";
 import { obstaclesEquineExpression } from "./obstaclesEquineExpression";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("obstaclesEquineExpression", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 57);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 57));
   const upright: IAutoMovieTransform = {
     translation: { x: 0, y: 0, z: 0 },
     rotation: AutoMovieEngineQuaternion.identity(),

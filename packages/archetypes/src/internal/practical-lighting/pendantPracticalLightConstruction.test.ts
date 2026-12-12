@@ -4,6 +4,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { pendantPracticalLightConstruction } from "./pendantPracticalLightConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 // IKEA SKURUP: a 15 in shade 11 in high on a 4 ft 11 in cord.
@@ -13,7 +14,7 @@ const CORD: number = 59 * INCH;
 
 describe("pendantPracticalLightConstruction", (): void => {
   test("hangs SKURUP's shade on its cord from the hook at the origin, mouth down", (): void => {
-    const pendant = pendantPracticalLightConstruction({});
+    const pendant = requireArchetypeFixture(pendantPracticalLightConstruction({}));
     cylinder(pendant.parts, "cord", 0.003, CORD, { x: 0, y: -CORD / 2, z: 0 });
     cylinder(pendant.parts, "shade", SHADE / 2, HEIGHT, { x: 0, y: -CORD - HEIGHT / 2, z: 0 });
     near(pendant.affordance("hook").frame.translation, { x: 0, y: 0, z: 0 });
@@ -21,7 +22,7 @@ describe("pendantPracticalLightConstruction", (): void => {
   });
 
   test("pinches the shade around its middle and weighs the lamp at its band's midpoint unseeded", (): void => {
-    const pendant = pendantPracticalLightConstruction({});
+    const pendant = requireArchetypeFixture(pendantPracticalLightConstruction({}));
     const grip = pendant.affordance("grip");
     near(grip.frame.translation, { x: 0, y: -CORD - HEIGHT / 2, z: 0 });
     assert.equal(grip.grip, "precision");

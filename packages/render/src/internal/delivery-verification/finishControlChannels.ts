@@ -36,7 +36,10 @@ export function finishControlChannels(
         .join("");
       return {
         pass,
-        convention: controlConvention(pass, writer.mask ?? null),
+        convention: controlConvention(pass, writer.mask ?? null, {
+          depth: writer.depth,
+          pose: writer.pose,
+        }),
         inputPattern: guidePassFramePattern(pass),
         frameCount: frames.length,
         sequenceSha256: readSha256Hex(

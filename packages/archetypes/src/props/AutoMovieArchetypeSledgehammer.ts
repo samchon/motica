@@ -15,12 +15,12 @@ export namespace AutoMovieArchetypeSledgehammer {
    *
    * @param params Scene identity, the kind and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The tool with its contacts.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeSledgehammer.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSledgehammer.Affordance,
     AutoMovieArchetypeSledgehammer.Dimension
   > {

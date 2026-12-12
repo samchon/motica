@@ -4,8 +4,8 @@ import { visitBuiltRouteFloorGridCells } from "./visitBuiltRouteFloorGridCells";
 
 /**
  * Grid the floor's edges in square cells about as many as the edges, never
- * smaller than the radius, so a short test reads a few cells and a cell holds
- * a few edges.
+ * smaller than the radius up to the size of the floor, so a short test reads
+ * a few cells and a cell holds a few edges.
  */
 export function prepareBuiltRouteFloorEdgeGrid(
   edges: readonly IBuiltRouteFloorEdge[],
@@ -24,7 +24,7 @@ export function prepareBuiltRouteFloorEdgeGrid(
   const width: number = highX - lowX;
   const depth: number = highZ - lowZ;
   const size: number = Math.max(
-    radius,
+    Math.min(radius, Math.max(width, depth)),
     Math.sqrt((width * depth) / edges.length),
   );
   const columns: number = Math.max(1, Math.ceil(width / size));
@@ -35,6 +35,7 @@ export function prepareBuiltRouteFloorEdgeGrid(
     size,
     columns,
     rows,
+    maximumDiscRadius: Math.min(width, depth) / 2,
     margin: size * 1e-6,
     cells: Array.from({ length: columns * rows }, (): number[] => []),
     marks: new Uint32Array(edges.length),

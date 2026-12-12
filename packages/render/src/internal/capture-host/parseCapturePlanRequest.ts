@@ -10,6 +10,7 @@ import type {
 import { parseInspectionRequest } from "../inspection-identity/parseInspectionRequest";
 import { parseInspectionView } from "../inspection-identity/parseInspectionView";
 import { CAPTURE_PLAN_DEFAULT_LONGEST } from "./CAPTURE_PLAN_DEFAULT_LONGEST";
+import { CAPTURE_PLAN_DEFAULT_PIXELS } from "./CAPTURE_PLAN_DEFAULT_PIXELS";
 import { CAPTURE_PLAN_DEFAULT_SMALLEST } from "./CAPTURE_PLAN_DEFAULT_SMALLEST";
 import { CAPTURE_PLAN_DEFAULT_THRESHOLD } from "./CAPTURE_PLAN_DEFAULT_THRESHOLD";
 import { CAPTURE_PLAN_DEFAULT_VIEW } from "./CAPTURE_PLAN_DEFAULT_VIEW";
@@ -56,6 +57,7 @@ import { wholeCapturePlanNumber } from "./wholeCapturePlanNumber";
  * | `margin`     | Metres between two units' boxes that still make them neighbours, with `sweep`    | 0                        |
  * | `stages`     | `plain` or `color`: each selection drawn once per build-up stage                 | No stages                |
  * | `longest`    | The reader's longest edge in pixels                                              | 1568                     |
+ * | `pixels`     | The reader's largest sheet area in pixels, at least `smallest` squared           | 1176000                  |
  * | `smallest`   | The smallest legible cell edge in pixels, at most `longest`                      | 200                      |
  * | `reduction`  | `area` or `nearest`                                                              | `area`                   |
  * | `round`      | A round name: letters, digits, `.`, `_`, `-`                                     | The unnamed capture      |
@@ -195,6 +197,15 @@ export function parseCapturePlanRequest(
       String(smallest),
       `at most longest (${longest})`,
     );
+  const pixels: number =
+    wholeCapturePlanNumber("pixels", read("pixels"), 1) ??
+    CAPTURE_PLAN_DEFAULT_PIXELS;
+  if (pixels < smallest * smallest)
+    refuseCapturePlanValue(
+      "pixels",
+      String(pixels),
+      `at least smallest squared (${smallest * smallest})`,
+    );
   const reduction: string = read("reduction") ?? "area";
   if (reduction !== "area" && reduction !== "nearest")
     refuseCapturePlanValue("reduction", reduction, "area or nearest");
@@ -235,7 +246,7 @@ export function parseCapturePlanRequest(
     sweep: sweep === null ? null : sweep.trim(),
     margin: boundedCapturePlanNumber("margin", read("margin"), 0, Infinity) ?? 0,
     ...(stages === null ? {} : { stages }),
-    budget: { longest, smallest, reduction },
+    budget: { longest, pixels, smallest, reduction },
     round,
     compare,
     tolerance,

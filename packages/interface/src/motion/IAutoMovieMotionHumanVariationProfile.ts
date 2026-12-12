@@ -17,7 +17,12 @@ export interface IAutoMovieMotionHumanVariationProfile {
   /** Where the leg is replaced, for `prosthetic`; below the knee when absent. */
   level?: "belowKnee" | "aboveKnee";
 
-  /** Week of pregnancy, 1 to 42, for `pregnant`; 36 when absent. */
+  /**
+   * Week of pregnancy, 1 to 42, for `pregnant`; 36 when absent.
+   *
+   * @minimum 1
+   * @maximum 42
+   */
   week?: number;
 
   /** Body mass index, kg/m², for `obese`; 35 when absent. */

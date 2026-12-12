@@ -2,20 +2,21 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryImageObservation } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { prepareRecoveryImageSupports } from "./prepareRecoveryImageSupports";
 
 describe("prepareRecoveryImageSupports", (): void => {
   const limits = { maxViews: 3, maxRows: 16 };
 
   test("intersects the view stations and reads each support at every common station", (): void => {
-    const result = prepareRecoveryImageSupports(
+    const result = requireRecoveryValue(prepareRecoveryImageSupports(
       observation([
         [25, 65, (k: number) => [k % 2 ? -20 : -10, 20]],
         [35, 75, () => [-30, 10]],
         [35, 65, () => [-10, 30]],
       ]),
       limits,
-    );
+    ));
     // Rows 25..65, 35..75 and 35..65 share only the interval [35, 65].
     assert.equal(result.lower, 35);
     assert.equal(result.upper, 65);
@@ -34,28 +35,36 @@ describe("prepareRecoveryImageSupports", (): void => {
 
   test("refuses disjoint and too short common support intervals", (): void => {
     const full = (): [number, number] => [-20, 20];
-    assert.throws(
-      () => prepareRecoveryImageSupports(observation([[25, 55, full], [65, 95, full], [25, 55, full]]), limits),
-      /missing-common-support/u,
-    );
+    const disjoint = prepareRecoveryImageSupports(observation([[25, 55, full], [65, 95, full], [25, 55, full]]), limits);
+    assert.ok(!disjoint.success);
+    assert.equal(disjoint.value, null);
+    assert.match(disjoint.errors[0]!.reason, /missing-common-support/u);
     // The views share [45, 55], only two stations.
-    assert.throws(
-      () => prepareRecoveryImageSupports(observation([[25, 55, full], [45, 75, full], [25, 55, full]]), limits),
-      /insufficient-common-support/u,
-    );
+    const short = prepareRecoveryImageSupports(observation([[25, 55, full], [45, 75, full], [25, 55, full]]), limits);
+    assert.ok(!short.success);
+    assert.equal(short.value, null);
+    assert.match(short.errors[0]!.reason, /insufficient-common-support/u);
   });
 
   test("refuses view counts, row budgets and view identities outside the admitted domain", (): void => {
     const full = (): [number, number] => [-20, 20];
     const valid = observation([[25, 55, full], [25, 55, full], [25, 55, full]]);
-    assert.throws(() => prepareRecoveryImageSupports({ ...valid, views: valid.views.slice(0, 2) }, limits), /invalid-image-support/u);
-    assert.throws(() => prepareRecoveryImageSupports(valid, { ...limits, maxViews: 2 }), /invalid-image-support/u);
-    // Twelve rows cross a budget of eleven while the third view is read.
-    assert.throws(() => prepareRecoveryImageSupports(valid, { ...limits, maxRows: 11 }), /budget-exhausted/u);
     const duplicate = { ...valid, views: [valid.views[0], valid.views[0], valid.views[2]] };
-    assert.throws(() => prepareRecoveryImageSupports(duplicate, limits), /invalid-observation: .* at 1/u);
     const coarse = { ...valid, views: [{ ...valid.views[0], quantizationMm: 10 }, ...valid.views.slice(1)] };
-    assert.throws(() => prepareRecoveryImageSupports(coarse, limits), /invalid-observation: .* at 0/u);
+    const cases: [IAutoMovieRecoveryImageObservation, typeof limits, RegExp][] = [
+      [{ ...valid, views: valid.views.slice(0, 2) }, limits, /invalid-image-support/u],
+      [valid, { ...limits, maxViews: 2 }, /invalid-image-support/u],
+      // Twelve rows cross a budget of eleven while the third view is read.
+      [valid, { ...limits, maxRows: 11 }, /budget-exhausted/u],
+      [duplicate, limits, /invalid-observation: .* at 1/u],
+      [coarse, limits, /invalid-observation: .* at 0/u],
+    ];
+    for (const [input, budget, reason] of cases) {
+      const refused = prepareRecoveryImageSupports(input, budget);
+      assert.ok(!refused.success);
+      assert.equal(refused.value, null);
+      assert.match(refused.errors[0]!.reason, reason);
+    }
   });
 
   /**

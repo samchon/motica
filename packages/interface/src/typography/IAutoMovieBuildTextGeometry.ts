@@ -24,6 +24,8 @@ export namespace IAutoMovieBuildTextGeometry {
     /**
      * Positive relief depth along `+z` in metres: letters rise from `z = 0` to
      * `z = depth`.
+     *
+     * @exclusiveMinimum 0
      */
     depth: number;
   }

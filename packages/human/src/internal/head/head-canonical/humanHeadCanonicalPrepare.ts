@@ -3,21 +3,23 @@ import {
   AutoMovieEngineViewLoft,
 } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadCanonical,
   IAutoMovieHumanHeadEarFrame,
   IAutoMovieHumanHeadEarPlate,
   IAutoMovieHumanHeadLayout,
-  IAutoMovieHumanHeadNeckLayout,
   IAutoMovieHumanHeadTape,
   IAutoMovieHumanNeckConstruction,
   IAutoMovieHumanNeckSource,
   IAutoMovieHumanPair,
+  IAutoMovieResult,
   IAutoMovieViewCurves,
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
 import { humanNeckConstructionDefine } from "../../neck/neck-construction/humanNeckConstructionDefine";
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanHeadCaliperClose } from "../head-caliper/humanHeadCaliperClose";
 import { humanHeadEarFrameOf } from "../head-ear-frame/humanHeadEarFrameOf";
 import { humanHeadEarPlateOf } from "../head-ear-plate/humanHeadEarPlateOf";
@@ -44,16 +46,19 @@ export function humanHeadCanonicalPrepare(
   bottom: number | undefined,
   ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
   places?: IAutoMovieHumanHeadCanonical.IOfPlaces,
-): IAutoMovieHumanHeadCanonical.IPrepared {
+): IAutoMovieResult<IAutoMovieHumanHeadCanonical.IPrepared, IAutoMovieGeometryError, null> {
   const start: number = performance.now();
-  const authored: IAutoMovieHumanHeadNeckLayout.IOutput =
-    places?.neckOriginal ??
-    humanHeadNeckLayoutCreate(
+  const placement: ReturnType<typeof humanHeadNeckLayoutCreate> =
+    places?.neckOriginal === undefined
+      ? humanHeadNeckLayoutCreate(
       input,
       bottom,
       HUMAN_HEAD_MASS_PART_SPACING,
       places?.tragion,
-    );
+        )
+      : { success: true, value: places.neckOriginal };
+  if (!placement.success) return { ...placement, value: null };
+  const authored = placement.value;
   if (
     places?.neckOriginal !== undefined &&
     (authored.layout !== input ||
@@ -89,7 +94,6 @@ export function humanHeadCanonicalPrepare(
   const baseMilliseconds: number = performance.now() - attachmentStart;
   let completed: IAutoMovieHumanHeadCanonical.IOutput | undefined;
   let attempt: IAutoMovieHumanHeadCanonical.IClosureAttempt = Object.freeze({
-    success: false,
     type: "unrequested",
   });
   let lower:
@@ -121,7 +125,7 @@ export function humanHeadCanonicalPrepare(
   }
   function closed(): IAutoMovieHumanHeadCanonical.IOutput {
     if (completed !== undefined) return completed;
-    if (!attempt.success && attempt.type === "failed") throw attempt.error;
+    if ("success" in attempt && !attempt.success) throw attempt.errors[0]!.value;
     try {
       const earStart: number = performance.now();
       const attachments: [number, number][] = (
@@ -172,14 +176,17 @@ export function humanHeadCanonicalPrepare(
         attachmentMilliseconds,
         tapeMilliseconds: performance.now() - tapeStart,
       };
-      attempt = Object.freeze({ success: true });
+      attempt = Object.freeze({ success: true as const, value: completed });
       return completed;
     } catch (error: unknown) {
-      attempt = Object.freeze({ success: false, type: "failed", error });
+      attempt = Object.freeze(humanResultFailure(
+        error instanceof Error ? error.message : String(error),
+        "$input.layout", error, "a layout that admits full cranial closure", "construction",
+      ));
       throw error;
     }
   }
-  return {
+  const value: IAutoMovieHumanHeadCanonical.IPrepared = {
     layout: plan,
     preparationMilliseconds: Object.freeze({
       ...authored.milliseconds,
@@ -227,6 +234,7 @@ export function humanHeadCanonicalPrepare(
       return value;
     },
   };
+  return { success: true, value };
 }
 
 interface IPrepareLower {

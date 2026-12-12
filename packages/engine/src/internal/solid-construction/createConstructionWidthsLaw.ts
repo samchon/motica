@@ -1,9 +1,10 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionWidth,
   IAutoMovieConstructionWidths,
-  IAutoMovieResult,
   IAutoMovieSolidIntersection,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { CONSTRUCTION_VIEWS_SCALE } from "./CONSTRUCTION_VIEWS_SCALE";
@@ -27,7 +28,7 @@ export function createConstructionWidthsLaw(
   side: "part" | "host",
   square: boolean,
   curve: IAutoMovieConstructionWidths.ITraced | null,
-): IAutoMovieResult<CreateConstructionWidthsWidthLaw> {
+): IAutoMovieResult<CreateConstructionWidthsWidthLaw, IAutoMovieGeometryError, null> {
   switch (width.type) {
     case "chord":
       if (width.value <= 0)
@@ -94,7 +95,9 @@ export function createConstructionWidthsLaw(
           return createConstructionWidthsFailure(
             `the ${side} fold radius read between its table's values is not positive at parameter ${p.t}`,
           );
-        const beta: number = createConstructionWidthsTurn(curve, p);
+        const turn = createConstructionWidthsTurn(curve, p);
+        if (!turn.success) return turn;
+        const beta: number = turn.value;
         const ball: number = R * Math.tan(beta / 2);
 
         // Without a reach, the ball's tangent length alone, cut at the cap.
@@ -111,7 +114,9 @@ export function createConstructionWidthsLaw(
 
         // A ball that governs the chord must fit both surfaces: its radius under the radius each turns toward the fold (`concave`).
         if (ball >= reach) {
-          const bend: number = createConstructionWidthsConcave(curve, p, side);
+          const concave = createConstructionWidthsConcave(curve, p, side);
+          if (!concave.success) return concave;
+          const bend: number = concave.value;
           if (R * CONSTRUCTION_VIEWS_SCALE * bend >= 1)
             return createConstructionWidthsFailure(
               `fold radius: the ${side}'s surface turns toward the fold on a radius of ${1 / bend} mm at parameter ${p.t}, under the fold radius ${R * CONSTRUCTION_VIEWS_SCALE} mm, so a ball of that radius cannot touch it there`,
@@ -120,13 +125,15 @@ export function createConstructionWidthsLaw(
 
         // The ball's contact on this side's wall as its circle of curvature across the curve; the wedge's tangent length where the
         // walls make no fold to solve. The two in quadrature with the reach: the fold's term runs out as the surfaces come tangent.
-        const contact: ICreateConstructionWidthsLawContact | null = readSolidFoldContactChords(
+        const sampled = readSolidFoldContactChords(
           curve.part,
           curve.host.faces[p.face]!,
           curve.diff,
           p,
           R * CONSTRUCTION_VIEWS_SCALE,
         );
+        if (!sampled.success) return sampled;
+        const contact: ICreateConstructionWidthsLawContact | null = sampled.value;
         const chord: number = contact === null
           ? ball
           : contact[side] / CONSTRUCTION_VIEWS_SCALE;
@@ -167,15 +174,14 @@ export function createConstructionWidthsLaw(
         width.caps === undefined
           ? (): number => width.cap
           : createConstructionWidthsPeriodic(width.caps, 0);
-      const values: number[] = curve.curve.points.map(
-        (p: IAutoMovieSolidIntersection.IPoint): number => {
-          const k: number =
+      const values: number[] = [];
+      for (const p of curve.curve.points) {
+          const sampled =
             side === "part"
-              ? createConstructionWidthsAcross(curve.part.jet(p.s, p.phi), p.tangent)
-              : createConstructionWidthsAcross(
-                  curve.host.faces[p.face]!.jet(p.y, p.theta),
-                  p.tangent,
-                );
+              ? curve.part.jet(p.s, p.phi)
+              : curve.host.faces[p.face]!.jet(p.y, p.theta);
+          if (!sampled.success) return sampled;
+          const k: number = createConstructionWidthsAcross(sampled.value, p.tangent);
           // The end bound: a share of the station distance to the rail surface's nearer end, so a rail near a pole stays on the surface.
           const surface: IAutoMovieSolidSurface =
             side === "part" ? curve.part : curve.host.faces[p.face]!;
@@ -196,12 +202,11 @@ export function createConstructionWidthsLaw(
 
           // The tighter of the two radii the rail must stay inside: the surface's turn across the curve and, for a square
           // offset, the curve's own turn toward the rail. Where the curve's is not the tighter, `bend` is `k` itself.
-          const bend: number = square
-            ? Math.max(k, createConstructionWidthsToward(curve, p, side))
-            : k;
-          return bend > 0 ? Math.min(cap, width.share / bend) : cap;
-        },
-      );
+          const inward = square ? createConstructionWidthsToward(curve, p, side) : undefined;
+          if (inward !== undefined && !inward.success) return inward;
+          const bend: number = inward === undefined ? k : Math.max(k, inward.value);
+          values.push(bend > 0 ? Math.min(cap, width.share / bend) : cap);
+      }
       return {
         success: true,
         value: createConstructionWidthsPeriodic(

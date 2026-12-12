@@ -1,16 +1,17 @@
 import { AutoMovieEngineMath, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IAnkleRidePedalFootTurn } from "../../bicycle-transfers/IAnkleRidePedalFootTurn";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { HUMAN_FOOT_BEARING } from "../../foot-support/HUMAN_FOOT_BEARING";
 import { prepareHipJoints } from "../equestrian/prepareHipJoints";
 import type { IPlaceRideFeetReach } from "./IPlaceRideFeetReach";
-import type { IPlaceRideFeetRidePedal } from "./IPlaceRideFeetRidePedal";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuse a pedal the leg cannot reach, never stretched.
@@ -35,7 +36,7 @@ import type { IPlaceRideFeetRidePedal } from "./IPlaceRideFeetRidePedal";
  * length is unreached).
  * Parameter props: The ride's pedals, its cheap turn reader and its posture.
  */
-export function placeRideFeetReach(props: IPlaceRideFeetReach): void {
+export function placeRideFeetReach(props: IPlaceRideFeetReach): IAutoMovieResult<null, IAutoMovieMotionError, null> {
   const { context, pedals } = props;
   const hipsAt = prepareHipJoints(context.body);
   const duration: number = context.params.duration;
@@ -47,7 +48,7 @@ export function placeRideFeetReach(props: IPlaceRideFeetReach): void {
   const grid: (readonly IAnkleRidePedalFootTurn[])[] = times.map(
     (at: number): readonly IAnkleRidePedalFootTurn[] => props.turns(at),
   );
-  pedals.forEach((pedal: IPlaceRideFeetRidePedal, p: number): void => {
+  for (const [p, pedal] of pedals.entries()) {
     function distance(i: number): number {
       return grid[i]![p]!.distance;
     }
@@ -72,9 +73,9 @@ export function placeRideFeetReach(props: IPlaceRideFeetReach): void {
           : { at: times[i]!, distance: distance(i) };
       if (worst === undefined || peak.distance > worst.distance) worst = peak;
     }
-    if (worst === undefined) return;
+    if (worst === undefined) continue;
     const modelled: IAnkleRidePedalFootTurn = props.turns(worst.at)[p]!;
-    if (modelled.shortfall <= HUMAN_FOOT_BEARING) return;
+    if (modelled.shortfall <= HUMAN_FOOT_BEARING) continue;
     const posed: IAutoMovieMotionHumanPosture = props.posture(worst.at);
     const hip: IAutoMovieVector3 = hipsAt(
       posed.root,
@@ -85,8 +86,8 @@ export function placeRideFeetReach(props: IPlaceRideFeetReach): void {
       posed.limbs[pedal.side === "left" ? "leftLeg" : "rightLeg"]!.point;
     const far: number = AutoMovieEngineVector3.distance(ankle, hip);
     const shortfall: number = far - modelled.length;
-    if (shortfall <= HUMAN_FOOT_BEARING) return;
-    throw new AutoMovieMotionHumanRefusal({
+    if (shortfall <= HUMAN_FOOT_BEARING) continue;
+    return refuseHumanMotion({
       kind: "reach",
       axis: "feet",
       value: far,
@@ -98,6 +99,7 @@ export function placeRideFeetReach(props: IPlaceRideFeetReach): void {
       },
       reason: `the ${pedal.side} leg reaches ${modelled.length.toFixed(3)} m from the hip to the ankle, and on ${pedal.id} at ${worst.at.toFixed(2)} s the ankle lies ${far.toFixed(3)} m from it with the foot pointed down as far as it goes: ${(1000 * shortfall).toFixed(1)} mm short`,
       fix: "lower the seat or bring the pedal nearer, or seat a rider whose legs reach it",
-    });
-  });
+    }, context.offset + worst.at, ankle);
+  }
+  return { success: true, value: null };
 }

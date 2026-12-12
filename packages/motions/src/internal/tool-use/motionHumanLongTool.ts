@@ -6,6 +6,7 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -16,20 +17,20 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import type { HumanHandAxis } from "../hand-kinematics/HumanHandAxis";
 import {
   prepareHumanHandAlignment,
 } from "../hand-kinematics/prepareHumanHandAlignment";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
-import { prepareHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
+import { readHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
 import {
   prepareLiveHumanLegGoal as prepareHumanLegGoal,
 } from "../pool-transitions/prepareLiveHumanLegGoal";
@@ -37,6 +38,7 @@ import { selectHeldPropHand } from "../prop-custody/selectHeldPropHand";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import type { ILongToolStroke } from "./ILongToolStroke";
 import type { ILongToolStrokePose } from "./ILongToolStrokePose";
+import { admitHumanToolCycleCount } from "./admitHumanToolCycleCount";
 import { BOW } from "./motion-human-long-tool/BOW";
 import { REACH } from "./motion-human-long-tool/REACH";
 import { REACH_LIMIT } from "./motion-human-long-tool/REACH_LIMIT";
@@ -45,16 +47,17 @@ import { prepareClosed } from "./motion-human-long-tool/prepareClosed";
 import { prepareElbow } from "./motion-human-long-tool/prepareElbow";
 import { prepareLongToolStroke } from "./prepareLongToolStroke";
 import { prepareToolWorkPhase } from "./prepareToolWorkPhase";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 
 /** Prepare both arms as one held tool trajectory over planted feet. */
 export function motionHumanLongTool(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanLongTool.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params } = context;
-  const cycles: number = AutoMovieMotionHumanRefusal.Bound.whole(
-    "count",
-    params.count ?? 3,
-  );
+  const count: ReturnType<typeof admitHumanToolCycleCount> = admitHumanToolCycleCount(context, params.count ?? 3);
+  if (!count.success) return count;
+  const cycles: number = count.value;
   const trail: AutoMovieHumanSide =
     params.hand ?? selectHeldPropHand(entry.holds, params.prop, undefined);
   const lead: AutoMovieHumanSide = trail === "left" ? "right" : "left";
@@ -63,13 +66,15 @@ export function motionHumanLongTool(
     prepareHumanFramePoint({ origin: { x: 0, y: 0, z: 0 }, yaw });
 
   // The held tool: its face and line in the trailing hand's frame.
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+  const custody: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     trail,
     params.prop,
   );
-  const face: IAutoMovieMotionHumanHeld.IPointResult =
-    prepareHumanHeldPoint(held)("face");
+  if (!custody.success) return custody;
+  const working: ReturnType<ReturnType<typeof readHumanHeldPoint>> = readHumanHeldPoint(custody.value)("face", context.offset);
+  if (!working.success) return working;
+  const face: IAutoMovieMotionHumanHeld.IPointResult = working.value;
   const length: number = AutoMovieEngineVector3.length(face.point);
   const line: IAutoMovieVector3 = AutoMovieEngineVector3.scale(
     face.point,
@@ -136,7 +141,7 @@ export function motionHumanLongTool(
   );
   const far: number = AutoMovieEngineVector3.distance(stroke.contact, bowed);
   if (far > REACH_LIMIT * arm)
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "reach",
       axis: "at",
       value: far,
@@ -148,7 +153,7 @@ export function motionHumanLongTool(
       },
       reason: `the ${params.prop}'s grip at contact lies ${far.toFixed(2)} m from the trailing shoulder, beyond the ${(REACH_LIMIT * arm).toFixed(2)} m the arm reaches`,
       fix: "stand the performer nearer the work point",
-    });
+    }]);
 
   const period: number = stroke.period;
   const recover: number = REACH + cycles * period;
@@ -277,7 +282,7 @@ export function motionHumanLongTool(
     contacts,
     posture,
   };
-  return trajectoryArmGoal({
+  return readHumanValidation(context, (): IAutoMovieMotionHumanActionPlan => trajectoryArmGoal({
     context,
     plan,
     side: trail,
@@ -291,5 +296,5 @@ export function motionHumanLongTool(
       },
     ],
     span: { start: 0, ready: REACH, relax: duration - REACH, end: duration },
-  });
+  }));
 }

@@ -53,7 +53,7 @@ export function createScaffold(
   return files;
 }
 
-/*
+/**
  * Pass every file of one scaffold layer to `add`, expanding shared-skill
  * placeholders and renaming the root `_gitignore`.
  */
@@ -64,8 +64,9 @@ function readLayer(
 ): void {
   const root: string = path.join(packageRoot, "scaffold", layer);
 
-  /*
-   * Strip the source note while keeping one of its surrounding blank lines.
+  /**
+   * Read a layer file, without the authored `@reference` notes of instruction
+   * Markdown.
    */
   function read(file: string): string {
     const text: string = fs.readFileSync(file, "utf8");
@@ -92,7 +93,7 @@ function readLayer(
   }
 }
 
-/*
+/**
  * The `evidence.config.ts` of a production, reading its own skills or, inside a
  * workspace, the root's.
  */
@@ -111,7 +112,7 @@ function renderEvidenceConfig(workspace: boolean): string {
   ].join("\n");
 }
 
-/*
+/**
  * Spell a platform-relative path with the forward slashes scaffold keys use.
  */
 function toPosix(relative: string): string {

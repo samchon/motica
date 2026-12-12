@@ -4,11 +4,11 @@ import {
   type IAutoMovieEngineMotionKeyChannelVector,
 } from "@automovie/engine";
 import type {
-  IAutoMovieMotionLeggedFailure,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import type { ILeggedRefusal } from "./ILeggedRefusal";
 
 import type { ILimbKey } from "./ILimbKey";
 import type { IPostureLimb } from "./IPostureLimb";
@@ -18,7 +18,7 @@ import { refuseLeggedPosture } from "./refuseLeggedPosture";
 /** Sample the limb's tip and joint guides on one clock. */
 export function prepareLeggedPostureLimbCurves<Link extends string>(
   limb: IPostureLimb<Link>,
-): IPostureLimbReader<Link> | IAutoMovieMotionLeggedFailure {
+): IPostureLimbReader<Link> | ILeggedRefusal {
   const { keys, links, parent, close, bend } = limb;
   const interpolation: IAutoMovieEngineMotionKeyChannelRotation["interpolation"] =
     keys.map(
@@ -79,7 +79,7 @@ export function prepareLeggedPostureLimbCurves<Link extends string>(
   const goalFix: string = "Give finite leg goals over strictly increasing seconds.";
   if (!prepared.success) {
     const match: RegExpExecArray | null = /^channels\[(\d+)\]\./.exec(
-      prepared.axis,
+      prepared.errors[0]?.axis ?? "",
     );
     const channel: number = match === null ? -1 : Number(match[1]);
     const fix: string =
@@ -90,7 +90,7 @@ export function prepareLeggedPostureLimbCurves<Link extends string>(
           : channel >= guideStart
             ? "Give the limb compatible quaternion keys."
             : goalFix;
-    return refuseLeggedPosture("keys", limb.id, fix);
+    return refuseLeggedPosture("keys", limb.id, fix, fix, null, prepared.errors);
   }
   const at = prepared.value.prepareRead([
     { channel: 0, demand: "value" },
@@ -105,7 +105,9 @@ export function prepareLeggedPostureLimbCurves<Link extends string>(
       ? []
       : [{ channel: distal, demand: "value" } as const]),
   ]);
-  if (!at.success) return refuseLeggedPosture("keys", limb.id, goalFix);
+  if (!at.success)
+    return refuseLeggedPosture("keys", limb.id, goalFix, goalFix, null, at.errors);
+  const read = at.value;
   const guideEnd: number = 2 + links.length;
   return {
     parent,
@@ -114,7 +116,7 @@ export function prepareLeggedPostureLimbCurves<Link extends string>(
       carrier: IAutoMovieRigidTransform,
       pose: Partial<Record<Link, IAutoMovieQuaternion>>,
     ): void {
-      const values = at.value(t);
+      const values = read(t);
       const placed: readonly IAutoMovieQuaternion[] = close(
         carrier,
         values.slice(2, guideEnd) as readonly IAutoMovieQuaternion[],

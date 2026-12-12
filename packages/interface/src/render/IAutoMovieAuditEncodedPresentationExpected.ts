@@ -6,7 +6,11 @@
  * observations.
  */
 export interface IAutoMovieAuditEncodedPresentationExpected {
-  /** Whole seconds, positive. */
+  /**
+   * Whole seconds, positive.
+   *
+   * @exclusiveMinimum 0
+   */
   durationSeconds: number;
   /** Raster width, pixels. */
   width: number;

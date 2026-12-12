@@ -9,7 +9,6 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import {
   findHumanProp,
 } from "../action-placement";
@@ -19,6 +18,7 @@ import { readStagedHangHold } from "../suspension-exercise/readStagedHangHold";
 import {
   prepareHumanPerformanceProp,
 } from "./prepareHumanPerformanceProp";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A named point of a prop as a world frame at a film second: where the prop
@@ -32,26 +32,25 @@ import {
  * Parameter self: The performance.
  * Parameter subject: The prop.
  * Parameter id: The point's name.
- * Returns: At film seconds, the point's world frame, metres.
- * When the prop or its point is unknown.
+ * Returns the point's world frame in metres at each film second. A missing
+ * prop or point yields a finding and null. A rejected articulation may
+ * still provide a world frame alongside its findings.
  */
 export function prepareHumanPerformanceSite(
   self: IHumanPerformanceState,
   subject: string,
   id: string,
-): (t: number) => IAutoMovieRigidTransform {
+): (t: number) => ReturnType<ReturnType<typeof prepareHumanPropSite>> {
   const state: IAutoMovieMotionHumanPerformanceState.IPropState | undefined =
     findHumanProp(self, subject);
   if (state === undefined)
-    return (): never => {
-    throw new AutoMovieMotionHumanRefusal({
+    return (t: number): ReturnType<typeof refuseHumanMotion> => refuseHumanMotion({
       kind: "affordance",
       axis: "support",
       value: subject,
       reason: `no prop ${subject} is in the performance`,
       fix: "name a prop of the performance",
-    });
-  };
+    }, t);
   const frame: IAutoMovieMotionHumanPropReader["frame"] =
     prepareHumanPerformanceProp(self, subject);
   const staged: ReturnType<typeof readStagedHangHold> = readStagedHangHold(
@@ -62,14 +61,16 @@ export function prepareHumanPerformanceSite(
 
   const base: ReturnType<typeof prepareHumanPropSite> =
     prepareHumanPropSite(state, frame, staged.of.site);
-  const { transform, axes } = staged;
+  const { transform, axes }: typeof staged = staged;
   return prepareHumanPropSite(
     state,
     frame,
     id,
-    (t): IAutoMovieRigidTransform => {
-      const here: IAutoMovieRigidTransform = base(t);
-      return axes === "world"
+    (t: number): ReturnType<typeof base> => {
+      const original: ReturnType<typeof base> = base(t);
+      if (original.value === null) return original;
+      const here: IAutoMovieRigidTransform = original.value;
+      const value: IAutoMovieRigidTransform = axes === "world"
         ? {
             position: AutoMovieEngineVector3.add(
               here.position,
@@ -83,6 +84,7 @@ export function prepareHumanPerformanceSite(
             ),
           }
         : AutoMovieEngineRigidTransform.prepareCompose(here)(transform);
+      return { ...original, value };
     },
   );
 }

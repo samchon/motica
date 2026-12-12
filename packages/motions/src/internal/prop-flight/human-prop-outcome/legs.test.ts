@@ -11,8 +11,10 @@ import type {
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { legs } from "./legs";
+import { prepareDecide } from "./prepareDecide";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 describe("legs", () => {
   test("re-enters every whole second under gravity and reads each midpoint in closed form", () => {
@@ -23,7 +25,7 @@ describe("legs", () => {
       [-2, 3],
     ] as const) {
       let queries: number = 0;
-      const out = legs({
+      const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = continueFlight({
         ...BASE,
         projectile: { ...BASE.projectile, gravity: { ...ZERO, y: g } },
         meet: (projectile, start, leave, departing) => {
@@ -61,7 +63,7 @@ describe("legs", () => {
       [-5, 0.1, -1, false],
       [0, 0.1, 1, false],
     ] as const) {
-      const out = legs({
+      const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = continueFlight({
         ...BASE,
         meeting: meeting(0, { ...ZERO, y: normal }),
         projectile: {
@@ -80,7 +82,7 @@ describe("legs", () => {
   });
 
   test("does not attach a ball to a wall through tangential gravity", () => {
-    const out = legs({
+    const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = continueFlight({
       ...BASE,
       meeting: meeting(0, { ...ZERO, x: 1 }),
       projectile: {
@@ -95,7 +97,7 @@ describe("legs", () => {
 
   test("ends a leg at its later contact's absolute second", () => {
     let sweeps: number = 0;
-    const out = legs({
+    const out: IAutoMovieMotionHumanPropOutcome.ILeg[] = continueFlight({
       ...BASE,
       meeting: meeting(0.25),
       meet: () => (++sweeps === 1 ? meeting(0.5, { ...ZERO, y: -1 }) : null),
@@ -110,34 +112,43 @@ describe("legs", () => {
   });
 
   test("refuses a negative horizon or first contact", () => {
-    assert.throws(() => legs({ ...BASE, horizon: -1 }), refusal("horizon"));
-    assert.throws(
-      () => legs({ ...BASE, meeting: meeting(-1) }),
-      refusal("contact.time"),
-    );
+    assert.equal(readMotionFinding(legs({ ...BASE, horizon: -1 })).axis, "horizon");
+    assert.equal(readMotionFinding(legs({ ...BASE, meeting: meeting(-1) })).axis, "contact.time");
   });
 
   test("refuses a later contact that does not advance past the contact resolution, sweeping once", () => {
     for (const next of [0, -1, Number.MIN_VALUE]) {
       let calls: number = 0;
-      assert.throws(
-        () =>
-          legs({
+      assert.equal(
+        readMotionFinding(legs({
             ...BASE,
             meeting: meeting(0.25),
             meet: () => {
               ++calls;
               return meeting(next);
             },
-          }),
-        refusal("contact.time"),
+          })).axis,
+        "contact.time",
       );
       assert.equal(calls, 1);
     }
   });
 
   test("gives a contact at the horizon no outgoing leg", () => {
-    assert.deepEqual(legs({ ...BASE, meeting: meeting(BASE.horizon) }), []);
+    assert.deepEqual(continueFlight({ ...BASE, meeting: meeting(BASE.horizon) }), []);
+  });
+
+  test("retains the placed leg when the following contact refuses", () => {
+    let sweeps: number = 0;
+    const continued: ReturnType<typeof legs> = legs({
+      ...BASE,
+      meeting: meeting(0.25),
+      meet: () => ++sweeps === 1 ? meeting(0.5, { ...ZERO, y: -1 }) : meeting(0),
+    });
+    assert.equal(readMotionFinding(continued).axis, "contact.time");
+    assert.deepEqual(continued.value.map(
+      (leg: IAutoMovieMotionHumanPropOutcome.ILeg): readonly [number, number] => [leg.start, leg.end],
+    ), [[0.25, 0.75]]);
   });
 });
 
@@ -171,15 +182,16 @@ const BASE: Parameters<typeof legs>[0] = {
   prop: PROP,
   horizon: 2.25,
   meeting: meeting(0),
+  firstOutcome: requireMotionValue(prepareDecide(PROP)({ kind: "ground" })),
   projectile: { origin: ZERO, velocity: { ...ZERO, y: -1 }, gravity: ZERO },
   meet: () => null,
-  settle: (m, p) => ({
+  settle: (m, p, _base, outcome) => ({
     struck: m.struck,
     point: m.hit.point,
     normal: m.hit.normal!,
     velocity: AutoMovieEngineAir.prepareProjectile(p)(m.hit.time).velocity,
     offset: FRAME,
-    outcome: "bounce",
+    outcome: outcome?.kind ?? "stick",
   }),
 };
 
@@ -202,7 +214,6 @@ function close(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
     );
 }
 
-function refusal(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.axis === axis;
+function continueFlight(props: Parameters<typeof legs>[0]): IAutoMovieMotionHumanPropOutcome.ILeg[] {
+  return requireMotionValue(legs(props));
 }

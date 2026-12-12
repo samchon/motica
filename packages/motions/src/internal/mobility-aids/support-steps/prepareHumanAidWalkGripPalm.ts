@@ -4,7 +4,9 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
-  IAutoMoviePose,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanResolveHumanPosture,
+  IAutoMovieResult,
   IAutoMovieResolvedBone,
 } from "@automovie/interface";
 
@@ -12,6 +14,7 @@ import type { IHumanPoseBones } from "../../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareRefitHumanPosture } from "../../body-kinematics/prepareRefitHumanPosture";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 
 /**
  * Observe the palm for one synchronous candidate search. A leg with a world
@@ -24,7 +27,7 @@ export function prepareHumanAidWalkGripPalm(
 ): (
   posture: IAutoMovieMotionHumanPosture,
   arm: IAutoMovieHumanLimbGoal,
-) => IAutoMovieResolvedBone {
+) => IAutoMovieResult<IAutoMovieResolvedBone, IAutoMovieMotionError, null> {
   const hand: "leftHand" | "rightHand" =
     side === "left" ? "leftHand" : "rightHand";
   const place: IHumanPoseBones = preparePoseBones(body, [hand]);
@@ -39,9 +42,8 @@ export function prepareHumanAidWalkGripPalm(
   return (
     posture: IAutoMovieMotionHumanPosture,
     arm: IAutoMovieHumanLimbGoal,
-  ): IAutoMovieResolvedBone => {
+  ): IAutoMovieResult<IAutoMovieResolvedBone, IAutoMovieMotionError, null> => {
     const limbs: IAutoMovieMotionHumanPosture["limbs"] = posture.limbs;
-    let pose: IAutoMoviePose;
     if (
       posture.rotation === undefined &&
       posture.digits === undefined &&
@@ -50,13 +52,23 @@ export function prepareHumanAidWalkGripPalm(
       limbs.leftLeg?.on === undefined &&
       limbs.rightLeg?.on === undefined
     ) {
-      const stance: IAutoMoviePose = resolve(posture).pose;
-      pose = refit(stance, goalOf(arm), {}).pose;
-    } else
-      pose = resolve({
-        ...posture,
-        limbs: { ...limbs, ...goalOf(arm) },
-      }).pose;
-    return place(pose)[AutoMovieEngineBoneIndex[hand]]!;
+      const stance: IAutoMovieMotionHumanResolveHumanPosture.ISeeded = resolve(posture);
+      if (stance.admission?.success === false) return stance.admission;
+      const fit: ReturnType<typeof refit.result> = withContactWarnings(
+        refit.result(stance.pose, goalOf(arm), {}), stance.admission,
+      );
+      if (!fit.success) return { ...fit, value: null };
+      return { ...fit, value: place(fit.value.pose)[AutoMovieEngineBoneIndex[hand]]! };
+    }
+    const fit: IAutoMovieMotionHumanResolveHumanPosture.ISeeded = resolve({
+      ...posture,
+      limbs: { ...limbs, ...goalOf(arm) },
+    });
+    if (fit.admission?.success === false) return fit.admission;
+    return {
+      ...fit.admission,
+      success: true,
+      value: place(fit.pose)[AutoMovieEngineBoneIndex[hand]]!,
+    };
   };
 }

@@ -12,9 +12,10 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import { flatButtonIndex } from "./flatButtonIndex";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HALF: number = Math.SQRT1_2;
 const DEG: number = Math.PI / 180;
@@ -85,26 +86,22 @@ function about(axis: IAutoMovieVector3, degrees: number): IAutoMovieQuaternion {
   return { x: axis.x * s, y: axis.y * s, z: axis.z * s, w: Math.cos((degrees * DEG) / 2) };
 }
 
-function refused(value: (value: unknown) => boolean, run: () => unknown): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "fastener.button" &&
-      value(error.value),
-  );
+function refused(value: (value: unknown) => boolean, run: () => Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "fastener.button");
+  assert.ok(value(error.value));
 }
 
 describe("flatButtonIndex", () => {
   test("returns the index face opposite the thumb on the slider's box", () => {
-    assert.equal(flatButtonIndex(reader(), TARGET, SLIDER, box(), THUMB), INDEX);
+    assert.equal(requireMotionValue(flatButtonIndex(reader(), TARGET, SLIDER, box(), THUMB)), INDEX);
     // The thumb on the box's -Y face takes the index onto its +Y face.
     const under: IAutoMovieAffordance = face("thumb", { x: 0, y: -THICK, z: 0 }, DOWN);
     const over: IAutoMovieAffordance = face("index", { x: 0, y: THICK, z: 0 }, UPRIGHT, {
       rides: "slider",
     });
-    assert.equal(flatButtonIndex(reader(over), TARGET, SLIDER, box(), under), over);
+    assert.equal(requireMotionValue(flatButtonIndex(reader(over), TARGET, SLIDER, box(), under)), over);
     // A box turned a quarter about +Z carries its broad faces onto world X.
     const turned: IAutoMovieQuaternion = { x: 0, y: 0, z: HALF, w: HALF };
     const left: IAutoMovieAffordance = face("thumb", { x: -THICK, y: 0, z: 0 }, turned);
@@ -114,21 +111,21 @@ describe("flatButtonIndex", () => {
       { x: 0, y: 0, z: -HALF, w: HALF },
       { rides: "slider" },
     );
-    assert.equal(flatButtonIndex(reader(right), TARGET, SLIDER, box(turned), left), right);
+    assert.equal(requireMotionValue(flatButtonIndex(reader(right), TARGET, SLIDER, box(turned), left)), right);
   });
 
   test("admits faces within the opposition and refinement bounds", () => {
     // cos 7 deg = 0.9925 clears the 0.99 opposition; cos 9 deg = 0.9877 fails.
     const tilted = (degrees: number): IAutoMovieAffordance =>
       face("thumb", { x: 0, y: THICK, z: 0 }, about({ x: 1, y: 0, z: 0 }, degrees));
-    flatButtonIndex(reader(), TARGET, SLIDER, box(), tilted(7));
+    requireMotionValue(flatButtonIndex(reader(), TARGET, SLIDER, box(), tilted(7)));
     refused((value) => value === "thumb", () =>
       flatButtonIndex(reader(), TARGET, SLIDER, box(), tilted(9)),
     );
     const refinement: number = AutoMovieEngineFilmTolerance.REFINEMENT;
     const shifted = (by: number): IAutoMovieAffordance =>
       face("index", { x: by, y: -THICK, z: 0 }, DOWN, { rides: "slider" });
-    flatButtonIndex(reader(shifted(0.9 * refinement)), TARGET, SLIDER, box(), THUMB);
+    requireMotionValue(flatButtonIndex(reader(shifted(0.9 * refinement)), TARGET, SLIDER, box(), THUMB));
     refused((value) => value === "index", () =>
       flatButtonIndex(reader(shifted(1.1 * refinement)), TARGET, SLIDER, box(), THUMB),
     );

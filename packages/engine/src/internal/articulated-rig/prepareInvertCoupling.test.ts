@@ -14,9 +14,13 @@ describe("prepareInvertCoupling", () => {
       [{ type: "table", leader: "drive", points: [{ leader: 0, follower: 20 }, { leader: 10, follower: 0 }] }, [0, 2.5, 10]],
     ];
     for (const [coupling, leaders] of couplings) {
-      const apply = prepareApplyCoupling(coupling);
-      const invert = prepareInvertCoupling(coupling);
-      for (const leader of leaders) assert.ok(Math.abs(invert(apply(leader)) - leader) <= 1e-9, `${coupling.type} ${leader}`);
+      const apply: ReturnType<typeof prepareApplyCoupling> = prepareApplyCoupling(coupling);
+      const invert: ReturnType<typeof prepareInvertCoupling> = prepareInvertCoupling(coupling);
+      for (const leader of leaders) {
+        const result: ReturnType<typeof invert> = invert(apply(leader));
+        assert.ok(result.success);
+        assert.ok(Math.abs(result.value - leader) <= 1e-9, `${coupling.type} ${leader}`);
+      }
     }
   });
 });

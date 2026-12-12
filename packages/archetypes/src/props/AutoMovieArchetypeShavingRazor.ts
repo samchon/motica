@@ -14,13 +14,13 @@ export namespace AutoMovieArchetypeShavingRazor {
    *   diameter in metres.
    * @param seed Numeric seed for omitted values. Omit it for the Edwin Jagger
    *   model, 0.129 metres long and 0.087 kilograms.
-   * @returns A handle with `grip` and a flat cartridge with `face`.
-   * @throws {AutoMovieArchetypeRefusal} If the model or diameter is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeShavingRazor.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeShavingRazor.Affordance,
     AutoMovieArchetypeShavingRazor.Dimension
   > {

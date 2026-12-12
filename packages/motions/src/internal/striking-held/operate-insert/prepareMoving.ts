@@ -63,7 +63,7 @@ export function prepareMoving(
   )().point;
   const place: ReturnType<typeof preparePlaceHumanHandSurface> =
     preparePlaceHumanHandSurface(grip);
-  const solve: ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve> =
+  const solve: AutoMovieMotionHumanBend.PresetReader =
     AutoMovieMotionHumanBend.prepareSolve({
       body: context.body,
       side,
@@ -104,7 +104,7 @@ export function prepareMoving(
           posture,
           point: wrist.point,
           rotation: hand.rotation,
-        }),
+        }).value,
       };
     },
   };

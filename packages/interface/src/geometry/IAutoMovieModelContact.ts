@@ -24,6 +24,9 @@ export interface IAutoMovieModelContact {
    * The share of `part`'s surface area, in [0, 1], whose triangle centroids lie
    * inside `other` by its winding number. One centroid stands for each
    * triangle, so the share resolves at the triangle size.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   inside: number;
 

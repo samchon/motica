@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AutoMovieCliCandidate } from "../../candidate/AutoMovieCliCandidate";
 import type { IAutoMovieCliCandidateChange } from "../../candidate/IAutoMovieCliCandidateChange";
 import type { IAutoMovieCliCandidateRecord } from "../../candidate/IAutoMovieCliCandidateRecord";
+import { parseJsonFile } from "../file/parseJsonFile";
 import { readErrorCode } from "../file/readErrorCode";
 import type { ICandidateCommand } from "./ICandidateCommand";
 import { rateCandidates } from "./rateCandidates";
@@ -24,8 +25,9 @@ export async function runCandidateCommand(
     const records: IAutoMovieCliCandidateRecord[] = await Promise.all(
       command.records.map(
         async (file: string): Promise<IAutoMovieCliCandidateRecord> =>
-          JSON.parse(
+          parseJsonFile(
             await readFile(path.resolve(root, file), "utf8"),
+            file,
           ) as IAutoMovieCliCandidateRecord,
       ),
     );
@@ -68,12 +70,12 @@ export async function runCandidateCommand(
 async function readRecord(
   file: string,
 ): Promise<IAutoMovieCliCandidateRecord | null> {
+  let text: string;
   try {
-    return JSON.parse(
-      await readFile(file, "utf8"),
-    ) as IAutoMovieCliCandidateRecord;
+    text = await readFile(file, "utf8");
   } catch (error) {
     if (readErrorCode(error) === "ENOENT") return null;
     throw error;
   }
+  return parseJsonFile(text, file) as IAutoMovieCliCandidateRecord;
 }

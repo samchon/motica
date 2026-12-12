@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieRecoveryImageInput } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
 import { recoveryImageFixture } from "../test/recovery/recoveryImageFixture";
 import { observeRecoveryImages } from "./observeRecoveryImages";
 
@@ -13,6 +14,7 @@ describe("observeRecoveryImages", (): void => {
       name: string;
       make: (value: IAutoMovieRecoveryImageInput) => void;
       reason: string;
+      retained?: number;
     }
 
     const input: IAutoMovieRecoveryImageInput = recoveryImageFixture();
@@ -23,7 +25,7 @@ describe("observeRecoveryImages", (): void => {
       "complete",
       "supported image observation completes",
     );
-    assert.equal(result.success, true);
+    assert.ok(result.success && result.value !== null);
     for (const view of result.value.views) {
       assert.equal(view.rows.length, 400, "every occupied row retained");
       assert.equal(
@@ -132,6 +134,7 @@ describe("observeRecoveryImages", (): void => {
           value.views[0].rgb8.fill(240);
         },
         reason: "insufficient-support",
+        retained: 2,
       },
       {
         name: "border",
@@ -139,6 +142,7 @@ describe("observeRecoveryImages", (): void => {
           value.views[0].rgb8[0] = 0;
         },
         reason: "clipped-foreground",
+        retained: 2,
       },
       {
         name: "hole",
@@ -150,6 +154,7 @@ describe("observeRecoveryImages", (): void => {
           );
         },
         reason: "unsupported-support",
+        retained: 2,
       },
       {
         name: "missing row",
@@ -157,6 +162,7 @@ describe("observeRecoveryImages", (): void => {
           value.views[0].rgb8.fill(240, 3 * 100 * 256, 3 * 101 * 256);
         },
         reason: "unsupported-support",
+        retained: 2,
       },
       {
         name: "disconnected consecutive rows",
@@ -170,6 +176,7 @@ describe("observeRecoveryImages", (): void => {
           }
         },
         reason: "invalid-pixel-support",
+        retained: 2,
       },
 
       {
@@ -199,6 +206,7 @@ describe("observeRecoveryImages", (): void => {
           value.views[0].rgb8 = value.views[0].rgb8.subarray(0, -1);
         },
         reason: "invalid-capture: RGB8 length",
+        retained: 2,
       },
       {
         name: "background channel above a byte",
@@ -227,6 +235,7 @@ describe("observeRecoveryImages", (): void => {
           value.views[1].id = value.views[0].id;
         },
         reason: "invalid-capture: distinct view identities",
+        retained: 1,
       },
     ];
     const unrefused: string[] = [];
@@ -238,13 +247,14 @@ describe("observeRecoveryImages", (): void => {
       > = observeRecoveryImages(malformed);
       if (
         refusal.success ||
-        refusal.type !== "refused" ||
-        !refusal.diagnostics.some((message: string): boolean =>
+        refusal.type !== (variant.retained === undefined ? "refused" : "partial") ||
+        (refusal.value?.views.length ?? 0) !== (variant.retained ?? 0) ||
+        !recoveryReasons(refusal).some((message: string): boolean =>
           message.includes(variant.reason),
         )
       )
         unrefused.push(
-          `${variant.name}: ${refusal.type} ${refusal.diagnostics.join(" ")}`,
+          `${variant.name}: ${refusal.type} ${recoveryReasons(refusal).join(" ")}`,
         );
     }
     assert.deepStrictEqual(
@@ -282,19 +292,17 @@ describe("observeRecoveryImages", (): void => {
     for (const offset of [1e20, Number.MAX_VALUE]) {
       const overflow: IAutoMovieRecoveryImageInput = recoveryImageFixture();
       overflow.views[0].camera.principalPointPx[0] = offset;
-      assert.equal(
-        observeRecoveryImages(overflow).type,
-        "refused",
-        "unrepresentable metric chart refuses",
-      );
+      const refusal = observeRecoveryImages(overflow);
+      assert.ok(!refusal.success && refusal.type === "partial");
+      assert.equal(refusal.errors[0]?.path, "$input.views[0].camera");
+      assert.deepEqual(refusal.value.views.map(({ id }) => id), ["view.1", "view.2"]);
     }
     const underflow: IAutoMovieRecoveryImageInput = recoveryImageFixture();
     underflow.views[0].camera.pixelPitchMm = Number.MIN_VALUE;
-    assert.equal(
-      observeRecoveryImages(underflow).type,
-      "refused",
-      "metre pitch underflow refuses",
-    );
+    const refusal = observeRecoveryImages(underflow);
+    assert.ok(!refusal.success && refusal.type === "partial");
+    assert.equal(refusal.errors[0]?.path, "$input.views[0].camera");
+    assert.equal(refusal.value.views.length, 2);
     const controller: AbortController = new AbortController();
     controller.abort();
     assert.equal(
@@ -304,14 +312,31 @@ describe("observeRecoveryImages", (): void => {
       "cancelled",
       "pre-aborted observation is cancelled",
     );
-    assert.equal(
-      observeRecoveryImages(input, {
-        onProgress: (): void => {
-          throw new Error("observer failure");
-        },
-      }).type,
-      "failed",
-      "progress failure remains failed",
-    );
+    const failed = observeRecoveryImages(input, {
+      onProgress: (): void => {
+        throw new Error("observer failure");
+      },
+    });
+    assert.ok(!failed.success && failed.type === "failed");
+    assert.deepEqual(failed.value?.views.map(({ id }) => id), ["view.0"]);
+    assert.equal(failed.errors[0]?.reason, "observer failure");
+  });
+
+  test("retains measured views and their sibling findings when a later scan is cancelled", (): void => {
+    const input = recoveryImageFixture();
+    input.views[2].pixelProvenance = "";
+    const controller: AbortController = new AbortController();
+    const result = observeRecoveryImages(input, {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string, completed: number): void => {
+        if (phase === "image-support" && completed === 1) controller.abort();
+      },
+    });
+    assert.ok(!result.success && result.type === "cancelled");
+    assert.deepEqual(result.value?.views.map(({ id }) => id), ["view.0"]);
+    assert.deepEqual(result.errors.map(({ kind, path }) => [kind, path]), [
+      ["admission", "$input.views[2]"],
+      ["cancelled", "orthographic-images-v1"],
+    ]);
   });
 });

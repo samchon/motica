@@ -6,6 +6,7 @@ import {
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionFrameSample,
   IAutoMovieMotionHumanInterruptRow,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
@@ -21,6 +22,7 @@ import {
 import assert from "node:assert/strict";
 
 import { nclose } from "@automovie/config";
+import { requireMotionValue } from "../requireMotionValue";
 import { motionActionContext } from "../motionActionContext";
 
 /** Shared entry posture, tool coordinates and assertions for the held-tool tests. */
@@ -134,7 +136,7 @@ export namespace HeldToolPlan {
     return (t: number): IAutoMovieVector3 => {
       const posture: IAutoMovieMotionHumanPosture = read(
         t,
-        inputs.map((input) => input(t)),
+        inputs.map((input: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(input(t))),
         undefined,
         context.entry.posture,
       );

@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanFlight,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanFlightRotation } from "../airborne-motion/prepareHumanFlightRotation";
 
 /**
@@ -13,11 +12,7 @@ export function flightMeasureRotate(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IMeasureRotate,
 ): IAutoMovieMotionHumanFlight.IRotateMeasure {
-  try {
-    return prepareHumanFlightRotation(context, props).measure;
-  } catch (error) {
-    if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-    const { kind, axis, value, feasible, reason, fix } = error;
-    return { success: false, kind, axis, value, feasible, reason, fix };
-  }
+  const rotation: ReturnType<typeof prepareHumanFlightRotation> =
+    prepareHumanFlightRotation(context, props, "measure");
+  return rotation.success ? { ...rotation, value: rotation.value.measure } : { ...rotation, value: null };
 }

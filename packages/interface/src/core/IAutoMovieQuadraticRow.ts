@@ -25,12 +25,18 @@ export interface IAutoMovieQuadraticRow {
   /**
    * Inclusive lower endpoint, finite with magnitude below `1e30` and at most
    * `upper`, or null when the row has no lower bound.
+   *
+   * @exclusiveMinimum -1e+30
+   * @exclusiveMaximum 1e+30
    */
   lower: number | null;
 
   /**
    * Inclusive upper endpoint, finite with magnitude below `1e30` and at least
    * `lower`, or null when the row has no upper bound.
+   *
+   * @exclusiveMinimum -1e+30
+   * @exclusiveMaximum 1e+30
    */
   upper: number | null;
 }

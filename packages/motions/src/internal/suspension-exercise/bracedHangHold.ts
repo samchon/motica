@@ -2,6 +2,8 @@ import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -21,7 +23,7 @@ export function bracedHangHold(
   context: IAutoMovieMotionHumanActionContext,
   hold: IAutoMovieMotionHumanBase.IHold,
   staged: readonly IHangStaged[],
-): IHangBracedHold {
+): IAutoMovieResult<IHangBracedHold, IAutoMovieMotionError, null> {
   const { target } = hold;
   const anchor: HangHoldAnchor = readHangHoldAnchor(target);
   const name: string | undefined =
@@ -32,10 +34,12 @@ export function bracedHangHold(
     anchor.type === "site"
       ? hangStagedAt(staged, anchor.entity!, name!)
       : undefined;
-  const frame: IAutoMovieRigidTransform = (
+  const reading: ReturnType<IHangStaged["frame"]> = (
     place?.frame ?? AutoMovieMotionHumanFrame.prepareAt(context, { target })
   )(0);
-  return {
+  if (!reading.success) return reading;
+  const frame: IAutoMovieRigidTransform = reading.value;
+  return { ...reading, value: {
     point: frame.position,
     normal: AutoMovieEngineQuaternion.rotateVector(frame.rotation, UP),
     along: AutoMovieEngineQuaternion.rotateVector(frame.rotation, {
@@ -50,5 +54,5 @@ export function bracedHangHold(
       anchor.type === "surface"
         ? { kind: "ground" }
         : { kind: "prop", subject: anchor.entity!, point: name! },
-  };
+  } };
 }

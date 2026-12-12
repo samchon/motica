@@ -15,10 +15,11 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../../reference-frames/ORIGIN";
 import type { IHumanFastenGeometry } from "./IHumanFastenGeometry";
 import { prepare } from "./prepare";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HALF: number = Math.SQRT1_2;
 const UPRIGHT: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
@@ -174,9 +175,8 @@ function refusal(
   kind: string,
   axis: string,
   value: (value: unknown) => boolean,
-): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal &&
+): (error: ReturnType<typeof readMotionFinding>) => boolean {
+  return (error: ReturnType<typeof readMotionFinding>): boolean =>
     error.kind === kind &&
     error.axis === axis &&
     value(error.value);
@@ -187,14 +187,14 @@ function zip(
   fastener: IAutoMovieMotionHumanHand.IFastener = ZIP,
   direction: "close" | "open" = "close",
   touch: number = TOUCH,
-): IHumanFastenGeometry {
+): ReturnType<typeof prepare> {
   return prepare(value.context, fastener, direction, TIME, ZERO, touch);
 }
 
 describe("prepare", () => {
   test("places a zip's pull faces and stroke through the prop frame", () => {
     const at: IStage = stage(jacket(), { zipper: 0.05 });
-    const geometry: IHumanFastenGeometry = zip(at);
+    const geometry: IHumanFastenGeometry = requireMotionValue(zip(at));
     // The state and frame are read at the action's clock past its offset.
     assert.deepStrictEqual(at.asked, [OFFSET + TIME, OFFSET + TIME]);
     assert.equal(geometry.subject, "jacket");
@@ -217,10 +217,10 @@ describe("prepare", () => {
       pull: ZIP.pull,
       articulation: ZIP.articulation,
     };
-    assert.equal(zip(stage(jacket()), free, "open").to, 0.3);
-    assert.equal(zip(stage(jacket()), free, "close").to, -0.01);
+    assert.equal(requireMotionValue(zip(stage(jacket()), free, "open")).to, 0.3);
+    assert.equal(requireMotionValue(zip(stage(jacket()), free, "close")).to, -0.01);
     // A state the prop does not report starts at rest.
-    assert.equal(zip(stage(jacket()), free, "open").from, 0);
+    assert.equal(requireMotionValue(zip(stage(jacket()), free, "open")).from, 0);
   });
 
   test("refuses travels beyond the slider's stops", () => {
@@ -229,16 +229,11 @@ describe("prepare", () => {
       [0.31, 0, 0.31],
       [-0.02, 0, -0.02],
       [0.2, 0.4, 0.4],
-    ] as const)
-      assert.throws(
-        (): unknown => zip(stage(jacket(), { zipper: state }), { ...ZIP, travel }),
-        (error: unknown): boolean => {
-          if (!refusal("parameter", "fastener.travel", (v) => v === value)(error))
-            return false;
-          assert.deepStrictEqual((error as AutoMovieMotionHumanRefusal).feasible, range);
-          return true;
-        },
-      );
+    ] as const) {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(zip(stage(jacket(), { zipper: state }), { ...ZIP, travel }));
+      assert.ok(refusal("parameter", "fastener.travel", (v) => v === value)(finding));
+      assert.deepStrictEqual(finding.feasible, range);
+    }
   });
 
   test("refuses a zip slider that cannot carry the pull", () => {
@@ -255,10 +250,9 @@ describe("prepare", () => {
       [jacket(undefined, { articulate: undefined }), ZIP],
       [jacket(), { ...ZIP, articulation: "missing" }],
     ] as const)
-      assert.throws(
-        (): unknown => zip(stage(value), fastener),
-        refusal("affordance", "fastener.articulation", (v) => v === fastener.articulation),
-      );
+      assert.ok((refusal("affordance", "fastener.articulation", (v) => v === fastener.articulation))(readMotionFinding(
+        zip(stage(value), fastener),
+      )));
   });
 
   test("refuses pull faces that do not oppose across a gap on one slider", () => {
@@ -271,30 +265,26 @@ describe("prepare", () => {
       // The 8 mm gap is no wider than the touch.
       [jacket(), ZIP, 0.008],
     ] as const)
-      assert.throws(
-        (): unknown => zip(stage(value), fastener, "close", touch),
-        refusal("affordance", "fastener.pull", (v) => v === fastener.pull),
-      );
-    assert.throws(
-      (): unknown =>
-        zip(stage(jacket()), { ...ZIP, pull: [{ ...ZIP.pull[0], entity: undefined }, ZIP.pull[1]] }),
-      refusal("affordance", "fastener.pull", (v) => v === "pullFront"),
-    );
-    assert.throws(
-      (): unknown => zip(stage(jacket(undefined, { fixed: false })), ZIP),
-      refusal("affordance", "fastener.pull", (v) => v === "jacket"),
-    );
+      assert.ok((refusal("affordance", "fastener.pull", (v) => v === fastener.pull))(readMotionFinding(
+        zip(stage(value), fastener, "close", touch),
+      )));
+    assert.ok((refusal("affordance", "fastener.pull", (v) => v === "pullFront"))(readMotionFinding(
+      zip(stage(jacket()), { ...ZIP, pull: [{ ...ZIP.pull[0], entity: undefined }, ZIP.pull[1]] }),
+    )));
+    assert.ok((refusal("affordance", "fastener.pull", (v) => v === "jacket"))(readMotionFinding(
+      zip(stage(jacket(undefined, { fixed: false })), ZIP),
+    )));
   });
 
   test("places a round button's opposite pole and keeps the hand on its face", () => {
-    const geometry: IHumanFastenGeometry = prepare(
+    const geometry: IHumanFastenGeometry = requireMotionValue(prepare(
       stage(shirt()).context,
       BUTTON,
       "close",
       TIME,
       ABOVE,
       TOUCH,
-    );
+    ));
     assert.equal(geometry.from, 0);
     assert.equal(geometry.to, 0.026);
     assert.equal(geometry.articulation, "slide");
@@ -305,14 +295,11 @@ describe("prepare", () => {
     near(geometry.delta, { x: 0.026, y: 0, z: 0 });
     near(geometry.forward, { x: 1, y: 0, z: 0 });
     // A hand below the working face would press it from inside.
-    assert.throws(
-      (): unknown =>
-        prepare(stage(shirt()).context, BUTTON, "close", TIME, { ...ABOVE, y: -0.1 }, TOUCH),
-      refusal("affordance", "fastener.button", (v) => v === "face"),
-    );
-    assert.throws(
-      (): unknown =>
-        prepare(
+    assert.ok((refusal("affordance", "fastener.button", (v) => v === "face"))(readMotionFinding(
+      prepare(stage(shirt()).context, BUTTON, "close", TIME, { ...ABOVE, y: -0.1 }, TOUCH),
+    )));
+    assert.ok((refusal("affordance", "fastener.opening", (v) => (v as { entity?: string }).entity === "other"))(readMotionFinding(
+      prepare(
           stage(shirt()).context,
           { ...BUTTON, opening: { ...BUTTON.opening, entity: "other" } },
           "close",
@@ -320,8 +307,7 @@ describe("prepare", () => {
           ABOVE,
           TOUCH,
         ),
-      refusal("affordance", "fastener.opening", (v) => (v as { entity?: string }).entity === "other"),
-    );
+    )));
   });
 
   test("binds a flat button's named faces to one thin box on its slider", () => {
@@ -367,14 +353,14 @@ describe("prepare", () => {
       opposite: { type: "site", entity: "shirt", site: "bottom" },
     };
     const wrist: IAutoMovieVector3 = { x: 0, y: 0.1, z: -0.005 };
-    const geometry: IHumanFastenGeometry = prepare(
+    const geometry: IHumanFastenGeometry = requireMotionValue(prepare(
       stage(shirt([slot, slide, top, bottom], [box])).context,
       flat,
       "close",
       TIME,
       wrist,
       TOUCH,
-    );
+    ));
     assert.equal(geometry.indexSite, "bottom");
     near(geometry.thumb, { x: 0, y: 0.0055, z: -0.005 });
     near(geometry.index, { x: 0, y: 0.0045, z: -0.005 });
@@ -385,9 +371,8 @@ describe("prepare", () => {
       [{ ...box, halfExtents: { x: 0.003, y: 0.004, z: 0.002 } }],
       [box, { ...box, id: "button" }],
     ] as IAutoMoviePhysicalShape[][])
-      assert.throws(
-        (): unknown =>
-          prepare(
+      assert.ok((refusal("affordance", "fastener.button", (v) => v === "top"))(readMotionFinding(
+        prepare(
             stage(shirt([slot, slide, top, bottom], shapes)).context,
             flat,
             "close",
@@ -395,7 +380,6 @@ describe("prepare", () => {
             wrist,
             TOUCH,
           ),
-        refusal("affordance", "fastener.button", (v) => v === "top"),
-      );
+      )));
   });
 });

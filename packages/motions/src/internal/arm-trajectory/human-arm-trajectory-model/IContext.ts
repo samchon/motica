@@ -3,6 +3,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import type { prepareFixedArmCollisionSolid } from "../../arm-shape/HumanArmShapes";
 import type { prepareHumanArmPartContacts } from "../clearance/prepareHumanArmPartContacts";
 import type { HumanArmPart } from "../kinematics/HumanArmPart";
 import type { IContextBeyond } from "./IContextBeyond";
@@ -75,6 +76,8 @@ export interface IContext {
    * Each arm's frame at each waypoint.
    */
   frames: IAutoMovieMotionHumanArmGeometry.IFrame[][];
+  /** Fixed obstacle readers shared by this trajectory's certificates. */
+  fixedSolid: ReturnType<typeof prepareFixedArmCollisionSolid>;
   /**
    * Each arm's site at each waypoint, on the hold.
    */
@@ -118,15 +121,9 @@ export interface IContext {
    * How much deeper than `between` a probe of one arm's segment may lie in
    * the other arm's collider shape (by index) at a waypoint when both
    * segments are in their arms' declared grasp of one object, metres; none
-   * for any other pair. On the hold, where both hands are on their sites, it
-   * is unbounded (`Infinity`): the pair is the allowed-collision set of the
-   * shared grasp, as a motion planner's allowed-collision matrix excuses the
-   * links that grasp an object. As the hands close on it and part from it, it
-   * is the segment's own depth in that shape with both arms on the hold (the
-   * goal's own solution, `guess`), read at that waypoint's base as the rest
-   * reference is, scaled by the ratio of the reach made, so it falls to the
-   * margin every pair keeps at rest and a parting hand cannot pass through
-   * the other arm. Clearance against the body stays.
+   * for any other pair. On the hold this is the depth measured at the goal's
+   * own fit and bounded by the existing soft-depth tolerance, or zero without
+   * a fitted witness. The reach scales that depth as the hands close or part.
    */
   grasped: (
     a: number,

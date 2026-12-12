@@ -82,7 +82,7 @@ describe("entity aquatic jets", () => {
     const seconds: readonly number[] = [4, 4.5, 5, 6, 6.5, 7];
     for (const { name, prepare, props, axis } of rows) {
       const result: ReturnType<typeof prepare> = prepare(props);
-      if (!result.success) throw new Error(result.fix);
+      if (!result.success) throw new Error(result.errors.map(({ reason }) => reason).join("\n"));
       const plan: typeof result.value = result.value;
       equals(
         `${name} pulse cues`,
@@ -138,7 +138,8 @@ describe("entity aquatic jets", () => {
       });
       predicate(
         `${name} admits a refill through the end of the pulse and refuses an overrun`,
-        fullRefill.success && !overrun.success && overrun.axis === "refill",
+        fullRefill.success && !overrun.success &&
+          overrun.errors.some(({ axis }) => axis === "refill"),
       );
     }
   });

@@ -19,7 +19,11 @@ export namespace IAutoMovieWind {
     /** The gusts' standard deviation over the mean speed, not negative. */
     intensity: number;
 
-    /** The gusts' length along the wind, metres, positive. */
+    /**
+     * The gusts' length along the wind, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
     /** The seed; equal seeds give equal gusts. */
@@ -28,7 +32,11 @@ export namespace IAutoMovieWind {
 
   /** A power-law growth with height, `(y / height)^exponent`. */
   export interface IShear {
-    /** The height the mean is stated at, metres above world 0, positive. */
+    /**
+     * The height the mean is stated at, metres above world 0, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
     /** The exponent; about 0.14 over open ground. */

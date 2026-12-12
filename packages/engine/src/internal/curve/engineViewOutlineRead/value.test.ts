@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieViewOutline } from "@automovie/interface";
 
 import { value } from "./value";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
 
 // y = x in x = sqrt(s) about the bottom pole 0.
 const root: IAutoMovieViewOutline.IOutline = {
@@ -19,9 +20,9 @@ describe("value", () => {
   });
 
   test("refuses a station outside the parameter domain", () => {
-    assert.deepEqual(value(root, -1), {
-      success: false,
-      reason: "station -1 overflows inside the source parameter domain",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(value(root, -1)),
+      "station -1 overflows inside the source parameter domain",
+    );
   });
 });

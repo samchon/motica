@@ -21,12 +21,20 @@ export namespace IAutoMovieRecoveryChartBoxSolve {
     /** Upper componentwise endpoints of the original normalized box. */
     upper: readonly [number, number, number];
 
-    /** Positive safe integer cap on projected proposals. */
+    /**
+     * Positive safe integer cap on projected proposals.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maxIterations: number;
 
     /**
      * Finite nonnegative threshold on the original normalized projected
      * gradient.
+     *
+     * @minimum 0
      */
     gradientTolerance: number;
 

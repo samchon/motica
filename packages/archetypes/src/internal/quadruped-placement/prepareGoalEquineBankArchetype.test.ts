@@ -4,6 +4,7 @@ import type { IAutoMovieQuaternion, IAutoMovieTransform, IAutoMovieVector3 } fro
 
 import { AutoMovieArchetypeEquineBank } from "../../animals/AutoMovieArchetypeEquineBank";
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import type { IQuadrupedRidePoseGoal } from "./IQuadrupedRidePoseGoal";
 import { prepareGoalEquineBankArchetype } from "./prepareGoalEquineBankArchetype";
 
@@ -25,9 +26,9 @@ function ground(): { plan: Pick<AutoMovieArchetypeQuadrupedFooting.IPlan, "landi
   return {
     asked,
     plan: {
-      landing: (point: IAutoMovieVector3, rotation: IAutoMovieQuaternion): AutoMovieArchetypeQuadrupedFooting.ILanding => {
+      landing: (point: IAutoMovieVector3, rotation: IAutoMovieQuaternion): ReturnType<AutoMovieArchetypeQuadrupedFooting.IPlan["landing"]> => {
         asked.push(point);
-        return { surface: "ground", depth: 0, point: { ...point, y: -1.2 }, normal: { x: 0, y: 1, z: 0 }, rotation };
+        return { success: true, value: { surface: "ground", depth: 0, point: { ...point, y: -1.2 }, normal: { x: 0, y: 1, z: 0 }, rotation } };
       },
     },
   };
@@ -41,15 +42,15 @@ describe("prepareGoalEquineBankArchetype", (): void => {
   test("keeps the gait's goal outside a slide or without footing", (): void => {
     const { plan } = ground();
     const goal = prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan);
-    assert.equal(goal(-1, GOAL, STILL), GOAL);
-    assert.equal(goal(10, GOAL, STILL), GOAL);
+    assert.equal(requireArchetypeFixture(goal(-1, GOAL, STILL)), GOAL);
+    assert.equal(requireArchetypeFixture(goal(10, GOAL, STILL)), GOAL);
     const bare = prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, undefined);
-    assert.equal(bare(5, GOAL, STILL), GOAL);
+    assert.equal(requireArchetypeFixture(bare(5, GOAL, STILL)), GOAL);
   });
 
   test("tucks the hoof TUCK of its hang forward under the hip, on the face, hock folded HOCK", (): void => {
     const { plan, asked } = ground();
-    const sat = prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(5, GOAL, STILL);
+    const sat = requireArchetypeFixture(prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(5, GOAL, STILL));
     const tucked = -0.5 + AutoMovieArchetypeEquineBank.TUCK * 1;
     assert.ok(sat.x !== undefined, "the sitting goal sets its X");
     near(sat.x, 0.2);
@@ -65,7 +66,7 @@ describe("prepareGoalEquineBankArchetype", (): void => {
   test("blends from the gait's goal by the slide's share while sitting down", (): void => {
     const { plan } = ground();
     // Halfway through the entry the minimum-jerk share is one half.
-    const half = prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(1, GOAL, STILL);
+    const half = requireArchetypeFixture(prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(1, GOAL, STILL));
     assert.ok(half.x !== undefined, "the blended goal sets its X");
     near(half.x, 0.25);
     near(half.z, (0.4 + (-0.5 + AutoMovieArchetypeEquineBank.TUCK)) / 2);
@@ -81,7 +82,7 @@ describe("prepareGoalEquineBankArchetype", (): void => {
       rotation: { x: 0, y: Math.SQRT1_2, z: 0, w: Math.SQRT1_2 },
       scale: { x: 1, y: 1, z: 1 },
     };
-    const sat = prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(5, GOAL, placement);
+    const sat = requireArchetypeFixture(prepareGoalEquineBankArchetype(WINDOWS, NEUTRAL, ATTACHMENT, plan)(5, GOAL, placement));
     const tucked = -0.5 + AutoMovieArchetypeEquineBank.TUCK;
     const [query] = asked;
     assert.ok(query !== undefined, "the footing is asked");

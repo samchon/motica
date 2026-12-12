@@ -1,12 +1,15 @@
 import { AutoMovieEngineSpace } from "@automovie/engine";
 import type {
   AutoMovieRingPlacement,
+  IAutoMovieArchetypeError,
   IAutoMovieFootprint,
   IAutoMovieFootprintRing,
   IAutoMovieHeightRule,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { ITerrainGradePath } from "./ITerrainGradePath";
 import { fitTerrainRouteStrip } from "./fitTerrainRouteStrip";
 import { measureTerrainRouteGrade } from "./measureTerrainRouteGrade";
@@ -19,14 +22,14 @@ import { prepareTerrainRimDistance } from "./prepareTerrainRimDistance";
  *   limit.
  * @param footprint Closed rectangular parcel with its excluded hole rings.
  * @param rule World height authority retained for staging and rendering.
- * @throws {Error} If the prescribed width misses support, a waypoint misses its
- *   fixed height or the slope is infeasible.
+ * @returns Admission or the waypoint, width or slope that cannot use the
+ *   terrain.
  */
 export function admitTerrainRoute(
   path: ITerrainGradePath,
   footprint: IAutoMovieFootprint,
   rule: IAutoMovieHeightRule,
-): void {
+): IAutoMovieResult<null, IAutoMovieArchetypeError> {
   const obstructions: IAutoMovieVector3[][] = footprint.holes.flatMap(
     (outer: IAutoMovieFootprintRing): IAutoMovieVector3[][] =>
       AutoMovieEngineSpace.footprintConvexPieces({ outer, holes: [] }),
@@ -43,8 +46,9 @@ export function admitTerrainRoute(
     AutoMovieEngineSpace.prepareFootprintRingPlacement(footprint.outer);
   for (const [index, point] of path.points.entries()) {
     if (!contains(point.x, point.z))
-      throw new Error(
+      return refuse(`waypoints[${index}]`, point,
         `Terrain path "${path.id}" waypoint ${index} is outside parcel land.`,
+        "Move the waypoint onto the parcel's usable land.", point,
       );
     const value: number = height(point.x, point.z);
     if (
@@ -52,8 +56,9 @@ export function admitTerrainRoute(
       Math.abs(value - point.y) >
         8 * Number.EPSILON * Math.max(1, Math.abs(point.y))
     )
-      throw new Error(
+      return refuse(`waypoints[${index}].height`, point.y,
         `Terrain path "${path.id}" waypoint ${index} needs height ${point.y} m but its shared ground is ${value} m.`,
+        "Match the fixed height to the shared ground or change the grading.", point,
       );
     if (index > 0 && index + 1 < path.points.length) {
       if (
@@ -63,8 +68,9 @@ export function admitTerrainRoute(
             rim(point) < path.radius,
         )
       )
-        throw new Error(
+        return refuse(`turns[${index}].width`, path.radius * 2,
           `Terrain path "${path.id}" turn ${index} cannot fit its ${path.radius * 2} m width on parcel land.`,
+          "Move the turn or reduce its width.", point,
         );
     }
   }
@@ -72,15 +78,31 @@ export function admitTerrainRoute(
     if (
       !fitTerrainRouteStrip(segment, path.radius, outerPlacement, obstructions)
     )
-      throw new Error(
+      return refuse(`segments[${index}].width`, path.radius * 2,
         `Terrain path "${path.id}" segment ${index} cannot fit its ${path.radius * 2} m width on parcel land.`,
+        "Move the segment or reduce its width.",
       );
     if (path.maxSlope !== undefined) {
       const grade: number = measureTerrainRouteGrade(segment, rule, height);
       if (grade - path.maxSlope > 32 * Number.EPSILON * Math.max(1, grade))
-        throw new Error(
+        return refuse(`segments[${index}].slope`, grade,
           `Terrain path "${path.id}" segment ${index} grades to ${grade}, above its limit ${path.maxSlope}.`,
+          "Extend the segment or reduce its rise.",
         );
     }
+  }
+  return { success: true, value: null };
+
+  function refuse(
+    axis: string,
+    value: unknown,
+    reason: string,
+    fix: string,
+    point?: IAutoMovieVector3,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieArchetypeError> {
+    return refuseArchetypeOperation({
+      kind: "site", archetype: path.id, axis, value, reason, fix,
+      ...(point === undefined ? {} : { location: { point } }),
+    });
   }
 }

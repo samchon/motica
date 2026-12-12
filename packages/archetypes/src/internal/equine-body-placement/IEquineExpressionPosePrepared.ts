@@ -1,7 +1,6 @@
 import type { IAutoMovieQuaternion } from "@automovie/interface";
 
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
-import type { IEquineExpressionPosePart } from "./IEquineExpressionPosePart";
 
 /**
  * The source's rest frames and carriers, prepared once.
@@ -18,10 +17,11 @@ export interface IEquineExpressionPosePrepared {
   head: IAutoMovieQuaternion;
 
   /**
-   * The carrier and role of each part, at the part's place in the source's
-   * parts.
+   * The bone that carries each part, at the part's place in the source's
+   * parts: a bone part's own, and none for a part-skinned part, which its
+   * joint parts deform where it stays.
    */
-  parts: readonly IEquineExpressionPosePart[];
+  parts: readonly (AutoMovieArchetypeQuadrupedBody.Bone | undefined)[];
 
   /**
    * The carrier of each contact, at the contact's place in the source's

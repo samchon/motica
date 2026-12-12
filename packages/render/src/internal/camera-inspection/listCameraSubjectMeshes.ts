@@ -6,6 +6,8 @@ import { isLine } from "../three-kinds/isLine";
 import { isMesh } from "../three-kinds/isMesh";
 import { isPoints } from "../three-kinds/isPoints";
 import { isSprite } from "../three-kinds/isSprite";
+import type { ICameraThreeRuntime } from "./ICameraThreeRuntime";
+import { STOCK_CAMERA_THREE } from "./STOCK_CAMERA_THREE";
 import { keepsVertices } from "./keepsVertices";
 
 /**
@@ -28,6 +30,7 @@ import { keepsVertices } from "./keepsVertices";
 export function listCameraSubjectMeshes(
   target: Object3D,
   camera: Camera,
+  runtimes: readonly ICameraThreeRuntime[] = STOCK_CAMERA_THREE,
 ): Mesh[] | undefined {
   const meshes: Mesh[] = [];
   let supported: boolean = true;
@@ -44,7 +47,9 @@ export function listCameraSubjectMeshes(
     }
     if (
       object.geometry.getAttribute("position") === undefined ||
-      object.onAfterRender !== Object3D.prototype.onAfterRender
+      !runtimes.some(({ Object3D }: ICameraThreeRuntime): boolean =>
+        object.onAfterRender === Object3D.prototype.onAfterRender,
+      )
     ) {
       supported = false;
       return;
@@ -57,10 +62,12 @@ export function listCameraSubjectMeshes(
       return;
     }
     if (
-      object.constructor !== Mesh ||
-      object.onBeforeRender !== Object3D.prototype.onBeforeRender ||
+      !runtimes.some(({ Mesh, Object3D }: ICameraThreeRuntime): boolean =>
+        object.constructor === Mesh &&
+        object.onBeforeRender === Object3D.prototype.onBeforeRender,
+      ) ||
       object.geometry.morphAttributes.position?.length ||
-      !keepsVertices(object.material)
+      !keepsVertices(object.material, runtimes)
     ) {
       supported = false;
       return;

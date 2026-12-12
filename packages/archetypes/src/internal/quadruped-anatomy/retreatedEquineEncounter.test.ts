@@ -9,18 +9,20 @@ import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTraje
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import type { AutoMovieArchetypeEquine } from "../../animals/AutoMovieArchetypeEquine";
 import { retreatedEquineEncounter } from "./retreatedEquineEncounter";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 type Id = AutoMovieArchetypeEquine.Affordance;
 type D = AutoMovieArchetypeEquine.Dimension;
 
-const HORSE: AutoMovieArchetype<Id, D> = AutoMovieArchetypeHorse.create();
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = AutoMovieArchetypeTrajectory.timed(
+const HORSE: AutoMovieArchetype<Id, D> = requireArchetypeFixture(AutoMovieArchetypeHorse.create());
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = readArchetypeOperation(AutoMovieArchetypeTrajectory.timed(
   "horse",
   [
     { time: 0, x: 0, z: 0 },
     { time: 1, x: 1, z: 0 },
   ],
-);
+));
 
 /** A ride whose placement X reads `offset + t`, so each source is visible. */
 function ride(

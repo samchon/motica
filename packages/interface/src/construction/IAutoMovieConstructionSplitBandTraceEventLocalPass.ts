@@ -5,7 +5,12 @@ export interface IAutoMovieConstructionSplitBandTraceEventLocalPass {
   /** Discriminator: one pass of the local scale field. */
   kind: "local-pass";
 
-  /** The pass's index, from 0. */
+  /**
+   * The pass's index, from 0.
+   *
+   * @minimum 0
+   * @multipleOf 1
+   */
   pass: number;
 
   /** The indices of the backward columns. */

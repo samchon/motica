@@ -19,14 +19,12 @@ export namespace AutoMovieArchetypeStageWeaponProp {
    * @param params The outline, scene id and optional overall display height in
    *   metres.
    * @param seed A seed for the builder's draw session.
-   * @returns A foam model with a named grip for kinematic staging.
-   * @throws {AutoMovieArchetypeRefusal} When the outline or height is out of
-   *   range.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStageWeaponProp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageWeaponProp.Affordance,
     AutoMovieArchetypeStageWeaponProp.Dimension
   > {

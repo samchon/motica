@@ -10,6 +10,7 @@ import type { ITravelInterlock } from "./ITravelInterlock";
 export interface ITravelJoint {
   at: number;
   limit: IAutoMovieAngleRange | null;
+  unit: "m" | "degrees";
 
   /**
    * How it follows its leader; null for a joint that leads itself.

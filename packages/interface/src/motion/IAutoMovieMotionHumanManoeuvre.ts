@@ -1,3 +1,6 @@
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionHumanCrowd } from "./IAutoMovieMotionHumanCrowd";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionHumanChainCore } from "./IAutoMovieMotionHumanChainCore";
 import type { IAutoMovieMotionHumanFormation } from "./IAutoMovieMotionHumanFormation";
@@ -54,6 +57,11 @@ export interface IAutoMovieMotionHumanManoeuvre {
  * The contracts of a drill.
  */
 export namespace IAutoMovieMotionHumanManoeuvre {
+  /** The admitted formation change or the steered frames prepared before an overlap. */
+  export type IResult = IAutoMovieResult<
+    readonly IPart[], IAutoMovieMotionError, IAutoMovieMotionHumanCrowd.IResult | null
+  >;
+
   /** The drills by name. */
   export type Row =
     | "wheel"

@@ -13,7 +13,9 @@ function triangulate(
   region: IAutoMoviePlanarRegion,
   label: string = "polygon",
 ): IAutoMovieRegionTriangulation {
-  return triangulateRegion(region.outer, region.holes ?? [], label);
+  const result = triangulateRegion(region.outer, region.holes ?? [], label);
+  assert.ok(result.success);
+  return result.value;
 }
 
 describe("triangulateRegion", () => {

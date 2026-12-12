@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionEvent } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionEvent, IAutoMovieResult } from "@automovie/interface";
 
 /** The `kind: "events"` variant of `Bound`. */
 export interface IBoundEvents {
@@ -10,5 +10,5 @@ export interface IBoundEvents {
   /**
    * Resolve the occurrence against the local named events in order.
    */
-  read(events: readonly IAutoMovieMotionEvent[]): number;
+  read(events: readonly IAutoMovieMotionEvent[]): IAutoMovieResult<number, IAutoMovieMotionError, null>;
 }

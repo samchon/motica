@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSeated,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -27,6 +29,7 @@ export function prepareMountMaterialSeat(
   context: MountContext,
   seat: IAutoMovieMotionHumanSeated.ISeat,
   final: () => IHumanMountOnFrameFrame,
-): IAutoMovieVector3 | undefined {
-  return bind(context, seat, final)?.goal;
+): IAutoMovieResult<IAutoMovieVector3 | undefined, IAutoMovieMotionError, null> {
+  const bound: ReturnType<typeof bind> = bind(context, seat, final);
+  return bound.success ? { ...bound, value: bound.value?.goal } : bound;
 }

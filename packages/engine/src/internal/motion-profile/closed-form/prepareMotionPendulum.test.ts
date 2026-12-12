@@ -5,6 +5,7 @@ import type { IAutoMovieMotionProfilePendulum } from "@automovie/interface";
 import { STANDARD_GRAVITY } from "../../physical-gravity/STANDARD_GRAVITY";
 import type { IPreparedMotionPendulum } from "./IPreparedMotionPendulum";
 import { prepareMotionPendulum } from "./prepareMotionPendulum";
+import { prepareMotionProfile } from "./prepareMotionProfile";
 
 function pendulum(release: number, rest: number = 10): IAutoMovieMotionProfilePendulum {
   return { type: "pendulum", release, start: 0, pendulum: { mass: 1, arm: 1, moment: 1, rest } };
@@ -33,12 +34,16 @@ describe("prepareMotionPendulum", () => {
   });
 
   test("refuses a figure that is not positive and a release at or beyond the inverted balance", () => {
-    for (const axis of ["mass", "moment", "arm"] as const)
-      assert.throws(
-        () => prepareMotionPendulum({ ...pendulum(20), pendulum: { mass: 1, arm: 1, moment: 1, rest: 0, [axis]: 0 } }),
-        new RegExp(`pendulum.${axis} 0 is not positive`),
-      );
-    assert.throws(() => prepareMotionPendulum(pendulum(190)), /180 degrees from rest/);
-    assert.throws(() => prepareMotionPendulum(pendulum(-170)), /180 degrees from rest/);
+    for (const axis of ["mass", "moment", "arm"] as const) {
+      const result: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({ ...pendulum(20), pendulum: { mass: 1, arm: 1, moment: 1, rest: 0, [axis]: 0 } });
+      assert.ok(!result.success);
+      assert.deepEqual([result.errors[0]!.axis, result.errors[0]!.value], [`pendulum.${axis}`, 0]);
+    }
+    for (const release of [190, -170]) {
+      const result: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile(pendulum(release));
+      assert.ok(!result.success);
+      assert.deepEqual([result.errors[0]!.cause, result.errors[0]!.value], ["libration", release]);
+      assert.match(result.errors[0]!.reason, /180 degrees from rest/);
+    }
   });
 });

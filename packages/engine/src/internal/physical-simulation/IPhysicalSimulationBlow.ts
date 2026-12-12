@@ -7,6 +7,7 @@ import type { AutoMovieEngineXpbdBody } from "../../physics/AutoMovieEngineXpbdB
 /** One authored blow, its segment and its impulse resolved. */
 export interface IPhysicalSimulationBlow {
   struck: AutoMovieEngineXpbdBody;
+  subject: string;
   point: IAutoMovieVector3;
   impulse: IAutoMovieVector3;
   softens: boolean;

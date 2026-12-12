@@ -6,14 +6,15 @@ import { ofQuadrupedTimedRoute } from "../quadruped-gait/ofQuadrupedTimedRoute";
 import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
 import { QuadrupedRecord } from "./QuadrupedRecord";
 import { createQuadrupedRideClock } from "./createQuadrupedRideClock";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createQuadrupedRideClock", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({}, 1);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({}, 1));
   const species = QuadrupedRecord(horse).species;
   const withers: number = horse.dimensions.withersHeight ?? Number.NaN;
   const tempo: number = horse.dimensions.tempo ?? 0;
   // From a halt to a 1.5 m/s walk down 10 m and back to a halt.
-  const { plan, trajectory } = ofQuadrupedTimedRoute(
+  const { plan, trajectory } = requireArchetypeFixture(ofQuadrupedTimedRoute(
     species,
     {
       start: { x: 0, z: 0, heading: 0 },
@@ -26,7 +27,7 @@ describe("createQuadrupedRideClock", (): void => {
     },
     withers,
     "walk",
-  );
+  ));
   const clock = (holds?: Parameters<typeof createQuadrupedRideClock>[5]) =>
     createQuadrupedRideClock(species, trajectory, plan, tempo, withers, holds);
 
@@ -71,9 +72,12 @@ describe("createQuadrupedRideClock", (): void => {
 
   test("walks a standing departure and a halting arrival on the walk's slowest clock", (): void => {
     const free = clock();
-    const slowest = prepareTimingQuadrupedGaitArchetype(species, "walk", tempo, withers)(
+    const slowest: ReturnType<typeof free.timing.walk> = requireArchetypeFixture(
+      prepareTimingQuadrupedGaitArchetype(species, "walk", tempo, withers),
+    )(
       rangeQuadrupedGaitArchetype(species, "walk", withers).minimum,
     );
+    assert.ok(slowest.success);
     assert.equal(free.at(free.start).speed, 0);
     assert.deepEqual(free.timing.walk(free.start), slowest);
     assert.equal(free.at(free.end).speed, 0);

@@ -32,6 +32,8 @@ export interface IAutoMovieCameraIntent {
   /**
    * Positive lens intent in millimetres, full-frame equivalent, or `null` when
    * the action named none.
+   *
+   * @exclusiveMinimum 0
    */
   focalLength: number | null;
 

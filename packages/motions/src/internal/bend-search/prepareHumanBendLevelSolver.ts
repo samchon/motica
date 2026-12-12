@@ -1,6 +1,5 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanBendArmPreset } from "./IHumanBendArmPreset";
 import type {
   IHumanBendCarried as ICarried,
@@ -15,6 +14,7 @@ import type { IHumanBendSearchScore } from "./IHumanBendSearchScore";
 import {
   prepareSearchHumanBendSearch,
 } from "./prepareSearchHumanBendSearch";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Choose an admitted elbow by target height and its stable tie score. */
 export function prepareHumanBendLevelSolver(
@@ -24,14 +24,14 @@ export function prepareHumanBendLevelSolver(
   segment: string,
   height: (chain: IHumanBendChain, moment: IMoment) => number,
   tied: (moment: IMoment) => (candidate: IHumanBendSearchCandidate) => number,
-): (moment: IMoment) => IAutoMovieVector3 {
+): (moment: IMoment) => IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const fallback: ((posture: ICarried) => IAutoMovieVector3) | undefined =
     props.fallback === undefined
       ? undefined
       : preparePreset(props.body, props.side, props.fallback);
   const search: ReturnType<typeof prepareSearchHumanBendSearch> =
     prepareSearchHumanBendSearch(props.body, props.side);
-  return (moment: IMoment): IAutoMovieVector3 => {
+  return (moment: IMoment): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> => {
     const tie: (candidate: IHumanBendSearchCandidate) => number = tied(moment);
     const found: IHumanBendSearchCandidate | string = search(moment)(
       moment,
@@ -55,9 +55,9 @@ export function prepareHumanBendLevelSolver(
         });
       },
     );
-    if (typeof found !== "string" && found.overshoot === 0) return found.elbow;
-    if (fallback !== undefined) return fallback(moment.posture);
-    throw new AutoMovieMotionHumanRefusal({
+    if (typeof found !== "string" && found.overshoot === 0) return { success: true, value: found.elbow };
+    if (fallback !== undefined) return { success: true, value: fallback(moment.posture) };
+    return refuseHumanMotion({
       kind: "reach",
       axis: "elbow",
       value,

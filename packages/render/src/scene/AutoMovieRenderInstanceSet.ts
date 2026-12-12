@@ -1,4 +1,5 @@
 import { buildInstancedInstanceSet as buildInstancedInstanceSetInternal } from "../internal/formation-instancing/buildInstancedInstanceSet";
+import { reportSceneRetirement } from "../internal/scene-assembly/reportSceneRetirement";
 import type { IAutoMovieRenderBuildInstancedInstanceSetProps } from "./IAutoMovieRenderBuildInstancedInstanceSetProps";
 import type { IAutoMovieRenderInstanceSetViewerObject } from "./IAutoMovieRenderInstanceSetViewerObject";
 
@@ -29,6 +30,17 @@ export namespace AutoMovieRenderInstanceSet {
   export function buildInstancedInstanceSet(
     input: IAutoMovieRenderBuildInstancedInstanceSetProps,
   ): IAutoMovieRenderInstanceSetViewerObject {
+    const built: ReturnType<typeof buildInstancedInstanceSetInternal> = buildInstancedInstanceSetInternal(input);
+    if (built.success) return built.value;
+    const error: Error = new Error(built.errors[0]!.reason);
+    reportSceneRetirement(built.value === null ? [] : [(): void => built.value!.dispose()], { error });
+    throw error;
+  }
+
+  /** Prepare the instance set and retain independently admitted prototypes. */
+  export function prepareInstancedInstanceSet(
+    input: IAutoMovieRenderBuildInstancedInstanceSetProps,
+  ): ReturnType<typeof buildInstancedInstanceSetInternal> {
     return buildInstancedInstanceSetInternal(input);
   }
 }

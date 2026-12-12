@@ -1,11 +1,14 @@
 import { AutoMovieEnginePlanarGeometry } from "@automovie/engine";
 import type {
   IAutoMovieEnvironmentModule,
+  IAutoMovieError,
   IAutoMoviePlanarPoint,
+  IAutoMovieResult,
   IAutoMovieTerrainRecipe,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { ITerrainGradePad } from "./ITerrainGradePad";
 import type { ITerrainGradePath } from "./ITerrainGradePath";
 import type { ITerrainGradePoint } from "./ITerrainGradePoint";
@@ -30,55 +33,63 @@ import { taperTerrainShoulder } from "./taperTerrainShoulder";
  *   the parcel.
  * @param base The finite, ungraded world-height sampler.
  * @returns Resolved paths and an evaluator for the shared ground lattice.
- * @throws {Error} When two grades or two aprons overlap at different heights.
+ *   Overlapping grades or aprons at different heights refuse the plan.
  */
 export function prepareTerrainGrades(
   context: IAutoMovieEnvironmentModule.IContext,
   recipe: IAutoMovieTerrainRecipe,
   base: (point: ITerrainGradePoint) => number,
-): ITerrainGrades {
+): IAutoMovieResult<ITerrainGrades, IAutoMovieError, null> {
   const origin: IAutoMovieVector3 = context.frame.translation;
-  const pads: ITerrainGradePad[] = Object.entries(recipe.pads ?? {}).map(
-    ([name, pad]: [string, IAutoMovieTerrainRecipe.IPad]): ITerrainGradePad =>
-      prepareTerrainGradePad(context, recipe.size, "pads", name, pad),
-  );
-  const waters: ITerrainGradePad[] = Object.entries(recipe.water ?? {}).map(
-    ([name, water]: [
-      string,
-      IAutoMovieTerrainRecipe.IWater,
-    ]): ITerrainGradePad =>
-      prepareTerrainGradePad(context, recipe.size, "water", name, water),
-  );
-  const grades: ITerrainGradePad[] = [...pads, ...waters];
-  grades.forEach((a: ITerrainGradePad, first: number): void => {
-    for (const b of grades.slice(first + 1))
-      if (
-        a.height !== b.height &&
-        AutoMovieEnginePlanarGeometry.polygonsOverlap(a.outline, b.outline)
-      )
-        throw new Error(
-          `Terrain grades "${a.id}" and "${b.id}" overlap at different heights.`,
-        );
-  });
+  const warnings: Set<IAutoMovieError> = new Set();
+  const errors: Set<IAutoMovieError> = new Set();
+  function collect<T>(prepared: IAutoMovieResult<T, IAutoMovieError, null>, values: T[]): void {
+    for (const warning of prepared.warnings ?? []) warnings.add(warning);
+    if (prepared.success) values.push(prepared.value);
+    else for (const error of prepared.errors) errors.add(error);
+  }
+  const pads: ITerrainGradePad[] = [];
+  for (const [name, pad] of Object.entries(recipe.pads ?? {}))
+    collect(prepareTerrainGradePad(context, recipe.size, "pads", name, pad), pads);
+  const grades: ITerrainGradePad[] = [...pads];
+  for (const [name, water] of Object.entries(recipe.water ?? {}))
+    collect(prepareTerrainGradePad(context, recipe.size, "water", name, water), grades);
+  if (errors.size !== 0) return { success: false, value: null, errors: [...errors], warnings: [...warnings] };
+  // An apron is the closed polygon offset by half the shoulder. For disjoint
+  // rings, a closest pair on straight edges includes an endpoint: nonparallel
+  // lines meet, and parallel edges attain their minimum at an endpoint too.
+  // Test both vertex sets so a short edge can lie opposite either long edge.
+  for (const [first, a] of grades.entries())
+    for (let second: number = first + 1; second < grades.length; ++second) {
+      const b: ITerrainGradePad = grades[second]!;
+      if (a.height === b.height) continue;
+      const overlap: boolean = AutoMovieEnginePlanarGeometry.polygonsOverlap(a.outline, b.outline);
+      const radius: number = a.shoulder / 2 + b.shoulder / 2;
+      if (!overlap &&
+          !a.outline.some((point: IAutoMoviePlanarPoint): boolean => measureTerrainRingDistance(point, b.outline) <= radius) &&
+          !b.outline.some((point: IAutoMoviePlanarPoint): boolean => measureTerrainRingDistance(point, a.outline) <= radius))
+        continue;
+      const family: string = second < pads.length ? "pads" : "water";
+      const name: string = b.id.slice(context.id.length + family.length + 2);
+      errors.add(createArchetypeError({
+        archetype: context.id, kind: "site", axis: family,
+        path: `$input.${family}[${JSON.stringify(name)}]`, value: b.height,
+        reason: `Terrain ${overlap ? "grades" : "aprons"} "${a.id}" and "${b.id}" overlap at different heights.`,
+        fix: "Separate the level areas or give them a common height.",
+      }));
+    }
+  if (errors.size !== 0) return { success: false, value: null, errors: [...errors], warnings: [...warnings] };
 
   function padAt(point: IAutoMoviePlanarPoint): ITerrainGradePad | undefined {
-    let chosen: ITerrainGradePad | undefined;
-    for (const pad of grades) {
-      if (measureTerrainRingDistance(point, pad.outline) > pad.shoulder / 2)
-        continue;
-      if (chosen !== undefined && chosen.height !== pad.height)
-        throw new Error(
-          `Terrain aprons "${chosen.id}" and "${pad.id}" overlap at different heights.`,
-        );
-      chosen = pad;
-    }
-    return chosen;
+    return grades.find((pad: ITerrainGradePad): boolean =>
+      measureTerrainRingDistance(point, pad.outline) <= pad.shoulder / 2,
+    );
   }
 
-  const paths: ITerrainGradePath[] = Object.entries(recipe.paths ?? {}).map(
-    ([name, path]: [string, IAutoMovieTerrainRecipe.IPath]): ITerrainGradePath =>
-      prepareTerrainGradePath(context, name, path, base, padAt),
-  );
+  const paths: ITerrainGradePath[] = [];
+  for (const [name, path] of Object.entries(recipe.paths ?? {}))
+    collect(prepareTerrainGradePath(context, name, path, base, padAt), paths);
+  if (errors.size !== 0) return { success: false, value: null, errors: [...errors], warnings: [...warnings] };
   const holes: IAutoMoviePlanarPoint[][] = (recipe.holes ?? []).map(
     (
       ring: readonly IAutoMovieTerrainRecipe.IXzPoint[],
@@ -109,7 +120,7 @@ export function prepareTerrainGrades(
     }
     for (const point of path.points) levels.push(point.y);
   }
-  return {
+  const value: ITerrainGrades = {
     featureSize,
     commonLevel: levels.every((level: number): boolean => level === levels[0])
       ? levels[0]
@@ -176,4 +187,5 @@ export function prepareTerrainGrades(
       return hole === -1 ? null : `${context.id}/holes/${hole}`;
     },
   };
+  return { success: true, value, warnings: [...warnings] };
 }

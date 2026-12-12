@@ -83,31 +83,10 @@ export function readInstanceSlot(
     throw new RangeError(
       `Instance set "${instanceSet.id}" slot ${slot} has an empty palette.`,
     );
-  const legacy: boolean =
-    instanceSet.prototypes === undefined &&
-    instanceSet.layout.kind !== "lattice" &&
-    instanceSet.layout.kind !== "explicit" &&
-    instanceSet.variation.scale3 === undefined &&
-    instanceSet.variation.rotationDeg === undefined &&
-    instanceSet.variation.visibleProbability === undefined;
   const selected: Pick<
     IAutoMovieCompiledInstancePrototype,
     "id" | "model" | "weight"
   > = prototype(slot, explicit?.prototype);
-  const base: IAutoMovieInstanceSlot = {
-    slot,
-    node:
-      explicit === undefined
-        ? `instance:${instanceSet.id}:slot:${String(slot).padStart(6, "0")}`
-        : `instance:${instanceSet.id}:${explicit.id}`,
-    model: selected.model,
-    position,
-    facingDeg: instanceSet.facingDeg,
-    scale,
-    palette,
-    traits: { ...traits, ...explicit?.traits },
-  };
-  if (legacy) return base;
   const scale3: IAutoMovieVector3 =
     explicit?.scale ??
     (instanceSet.variation.scale3 === undefined
@@ -133,7 +112,17 @@ export function readInstanceSlot(
     multiply(facing, explicit?.rotation ?? seeded(slot)),
   );
   return {
-    ...base,
+    slot,
+    node:
+      explicit === undefined
+        ? `instance:${instanceSet.id}:slot:${String(slot).padStart(6, "0")}`
+        : `instance:${instanceSet.id}:${explicit.id}`,
+    model: selected.model,
+    position,
+    facingDeg: instanceSet.facingDeg,
+    scale,
+    palette,
+    traits: { ...traits, ...explicit?.traits },
     prototype: selected.id,
     rotation,
     scale3,

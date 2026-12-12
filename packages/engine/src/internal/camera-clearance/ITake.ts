@@ -18,4 +18,7 @@ export interface ITake {
    * The take's camera clip, or null for a locked-off camera.
    */
   motion: IAutoMovieShot["cameraMotion"];
+
+  /** Input path of the take's clip. */
+  motionPath: string;
 }

@@ -1,3 +1,4 @@
+import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
 import type { IAutoMovieMotionHumanGesture } from "./IAutoMovieMotionHumanGesture";
 import type { IAutoMovieMotionHumanHandToFace } from "./IAutoMovieMotionHumanHandToFace";
 import type { IAutoMovieMotionHumanSeatedHeelBounce } from "./IAutoMovieMotionHumanSeatedHeelBounce";
@@ -35,16 +36,16 @@ export interface IAutoMovieMotionHumanLexiconHabitParams {
    * right hand took it up by its `grip` for this use (`pickUp` with
    * `use: { tip: "screen", line: "across", at: { region: "noseBridge" } }`),
    * brings its back to the bridge of the nose as that grasp presents it, and
-   * the left hand takes its `support` end, the device archetype's compact
-   * camera (`AutoMovieArchetypeDevice.create({ kind: "camera" })`) declaring
-   * all three. Without the camera in hand the row is refused: no hand holds the
-   * attitude an implied camera would ask at the eye. The camera's own points
-   * replace the task's implied effector.
+   * the opposite hand takes its `support` end. The `lens` points at the
+   * framing target sampled on entry. The compact camera declares those sites.
    */
   photograph: Omit<
     IAutoMovieMotionHumanHandToFace.IParams,
-    "point" | "grasp" | "other" | "kind"
-  >;
+    "point" | "grasp" | "other" | "kind" | "prop" | "aim"
+  > & {
+    prop: string;
+    target: IAutoMovieMotionFrameTarget;
+  };
 
   /** A look at a held screen, as a phone read at the reading distance. */
   checkPhone: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind">;
@@ -82,18 +83,27 @@ export interface IAutoMovieMotionHumanLexiconHabitParams {
 
   /**
    * Blowing the nose: the hand, as with a tissue, held over the nose with the
-   * head bowed a little (first pass; hold and bow provisional).
+   * head bowed by the authored angle as the hand arrives.
    */
-  blowNose: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind">;
+  blowNose: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind"> & {
+    /**
+     * Positive degrees of forward head flexion.
+     *
+     * @exclusiveMinimum 0
+     */
+    head: number;
+  };
 
   /** Cream rubbed on the face with both palms, twice up the cheeks. */
-  applyCream: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind" | "count">;
+  applyCream: Omit<
+    IAutoMovieMotionHumanHandToFace.IParams,
+    "kind" | "count" | "prop" | "point" | "grasp" | "other"
+  >;
 
-  /**
-   * Fanning oneself with a hand: six beats beside the face (first pass on the
-   * wave's stroke, provisional).
-   */
-  fanSelf: Omit<IAutoMovieMotionHumanGesture.IParams, "kind" | "count">;
+  /** Six beats beside the face with a free hand or a held fan. */
+  fanSelf:
+    | Omit<IAutoMovieMotionHumanGesture.IParams, "kind" | "count">
+    | IAutoMovieMotionHumanFanSelfHeld;
 
   /**
    * Smelling a held thing: brought under the nose and held, the head bowed to
@@ -108,16 +118,15 @@ export interface IAutoMovieMotionHumanLexiconHabitParams {
   >;
 
   /**
-   * A selfie: a phone held out before the eyes at the reading distance, the
-   * elbow-bent convention of about 30 cm, the head level, held a second and a
-   * half (provisional).
+   * A selfie: a held or implied phone at eye level on the performer's heading,
+   * with the screen facing the performer at the reading distance.
    */
   selfie: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind">;
 
   /**
-   * Lighting a cigarette: a flame brought to the cigarette's end before the
-   * lips, the head bowed to it (first pass with one hand; the second, cupping
-   * hand is not placed).
+   * A one-handed lighting gesture: a held or implied lighter brought toward
+   * the end of an implied cigarette. The occurrence only places the hand and
+   * emits a cue.
    */
   lightCigarette: Omit<IAutoMovieMotionHumanHandToFace.IParams, "kind">;
 
@@ -137,4 +146,19 @@ export interface IAutoMovieMotionHumanLexiconHabitParams {
 
   /** Bounce the heel from a seated posture. */
   seatedHeelBounce: IAutoMovieMotionHumanSeatedHeelBounce;
+}
+
+/** Fanning with a prop already in hand, away from the cheek. */
+export interface IAutoMovieMotionHumanFanSelfHeld extends Pick<
+  IAutoMovieMotionHumanHandToFace.IParams,
+  "hand" | "hold" | "manner"
+> {
+  /** The held fan's subject ID. */
+  prop: string;
+
+  /** The working site on the fan. */
+  point: string;
+
+  /** Clearance in metres, measured out from the cheek along its normal. */
+  distance: number;
 }

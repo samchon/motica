@@ -31,10 +31,6 @@ export interface IAutoMovieWorldDesign {
   /** Deterministic effect regions bound to recipes. */
   effectZones: IAutoMovieWorldEffectZone[];
 
-  /**
-   * Compact non-formation instance sets such as civilians, trees, or debris.
-   *
-   * Omitted is equivalent to an empty list for backwards compatibility.
-   */
-  instanceSets?: IAutoMovieInstanceSetDesign[];
+  /** Compact non-formation instance sets such as civilians, trees, or debris. */
+  instanceSets: IAutoMovieInstanceSetDesign[];
 }

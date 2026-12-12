@@ -1,14 +1,11 @@
-import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPerformanceAim,
-  IAutoMovieMotionHumanPosture,
   IAutoMovieMotionTarget,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { HumanAimReader } from "./HumanAimReader";
-import { heading } from "./prepare-human-aim-target/heading";
+import { prepareNoneAim } from "./prepare-human-aim-target/prepareNoneAim";
 import { preparePersonAim } from "./prepare-human-aim-target/preparePersonAim";
 import { preparePointAim } from "./prepare-human-aim-target/preparePointAim";
 import { preparePropAim } from "./prepare-human-aim-target/preparePropAim";
@@ -49,27 +46,7 @@ export function prepareHumanAimTarget(
       return preparePropAim(self, target, own);
     case "point":
       return preparePointAim(target, own);
-    case "none": {
-      const { line, range } = target;
-      const y: number =
-        line === "low"
-          ? own.heights.low
-          : line === "high"
-            ? own.heights.high
-            : own.heights.middle;
-      return (
-        _: number,
-        posture: IAutoMovieMotionHumanPosture,
-      ): IAutoMovieMotionHumanPerformanceAim.IResult => {
-        const forward: IAutoMovieVector3 = heading(posture.yaw);
-        return {
-          point: AutoMovieEngineVector3.add(
-            { x: posture.root.x, y, z: posture.root.z },
-            AutoMovieEngineVector3.scale(forward, range ?? own.range),
-          ),
-          normal: AutoMovieEngineVector3.scale(forward, -1),
-        };
-      };
-    }
+    case "none":
+      return prepareNoneAim(target, own);
   }
 }

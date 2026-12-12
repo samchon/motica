@@ -1,9 +1,10 @@
 import type {
   IAutoMovieBuiltPopulation,
-  IAutoMovieConstraintViolation,
+  IAutoMovieConstraintError,
   IAutoMovieExplicitInstanceTransform,
   IAutoMovieInstanceSetDesign,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieSubjectBox,
   IAutoMovieVector3,
   IAutoMovieViolationCollector,
@@ -31,29 +32,35 @@ import { scaled } from "./scaled";
 export function instanceSetPlacementBounds(
   set: IAutoMovieInstanceSetDesign,
   prototypeBounds: IAutoMovieBuiltPopulation["prototypeBounds"],
-): IAutoMovieSubjectBox {
+  path: string = "$input",
+): IAutoMovieResult<IAutoMovieSubjectBox, IAutoMovieConstraintError, null> {
   const layout: IAutoMovieInstanceSetDesign["layout"] = set.layout;
-  if (layout.kind === "along-route")
-    throw new Error(
-      `instance set "${set.id}" is placed along world route "${layout.route}", which a built environment carries no field to resolve`,
-    );
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   AutoMovieEngineArchitecture.validateBuiltPopulation(
     { set, prototypeBounds },
-    "$input",
+    path,
     collector,
   );
-  const first: IAutoMovieConstraintViolation | undefined = collector.items[0];
-  if (first !== undefined)
-    throw new RangeError(
-      `instance set "${set.id}" cannot be bounded: ${first.path} ${first.expected}`,
-    );
+  const admission = collector.toValidation();
+  if (!admission.success)
+    return {
+      success: false,
+      value: null,
+      errors: admission.errors.map((finding) => ({
+        ...finding,
+        location: { ...finding.location, subject: set.id },
+      })),
+      ...(admission.warnings === undefined ? {} : { warnings: admission.warnings }),
+    };
+  if (layout.kind === "along-route")
+    throw new Error("Population admission accepted a production-world route layout.");
+  const warnings = admission.warnings === undefined ? {} : { warnings: admission.warnings };
   const corners: IAutoMovieVector3[] = prototypeBoxCorners(prototypeBounds);
   const facing: IAutoMovieQuaternion =
     prepareAxisAngle(UP)(set.facingDeg);
   if (layout.kind === "explicit")
-    return boundWorldPoints(
+    return { success: true, ...warnings, value: boundWorldPoints(
       layout.transforms
         .slice(0, set.count)
         .flatMap(
@@ -83,7 +90,7 @@ export function instanceSetPlacementBounds(
             );
           },
         ),
-    )!;
+    )! };
   const placement: IAutoMovieSubjectBox =
     layout.kind === "scatter"
       ? {
@@ -106,7 +113,11 @@ export function instanceSetPlacementBounds(
         )!;
   const offset: IAutoMovieSubjectBox = prototypeOffsetBounds(set, corners);
   return {
-    min: add(placement.min, offset.min),
-    max: add(placement.max, offset.max),
+    success: true,
+    ...warnings,
+    value: {
+      min: add(placement.min, offset.min),
+      max: add(placement.max, offset.max),
+    },
   };
 }

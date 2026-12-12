@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanGrip,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { planGrip } from "./planGrip";
@@ -14,6 +13,6 @@ import { planGrip } from "./planGrip";
 export function gripOn<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanGrip.IOn<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): ReturnType<typeof planGrip<Instant>> {
   return planGrip(context, props, false);
 }

@@ -20,12 +20,16 @@ export namespace IAutoMovieFairSolidMesh {
     /**
      * Nonempty integer vertex IDs in [0, mesh.positions.length/3); duplicates
      * are accepted.
+     *
+     * @minItems 1
      */
     vertices: readonly number[];
 
     /**
      * Positive finite edge-path reach in millimetres; vertices exactly this far
      * from every seed remain fixed.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
   }

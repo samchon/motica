@@ -17,13 +17,11 @@ export namespace AutoMovieArchetypeStageBayonet {
    * draw or fix the bayonet.
    *
    * @param params A generated musket and an optional bayonet id.
-   * @returns The bayonet and its model-space contact frames, in metres.
-   * @throws {AutoMovieArchetypeRefusal} If the gun is not a generated musket
-   *   with a barrel, or the ids coincide.
+   * @returns The inert display with its model-space contacts, or findings about the model and identity.
    */
   export function create(
     params: AutoMovieArchetypeStageBayonet.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageBayonet.Affordance,
     AutoMovieArchetypeStageBayonet.Dimension
   > {
@@ -54,7 +52,10 @@ export namespace AutoMovieArchetypeStageBayonet {
      * An `AutoMovieArchetypeLongGun` musket whose barrel the socket slides
      * over.
      */
-    gun: ReturnType<typeof AutoMovieArchetypeLongGun.create>;
+    gun: AutoMovieArchetype<
+      AutoMovieArchetypeLongGun.Affordance,
+      AutoMovieArchetypeLongGun.Dimension
+    >;
 
     /** The bayonet's own id, distinct from the musket's id. */
     id?: string;

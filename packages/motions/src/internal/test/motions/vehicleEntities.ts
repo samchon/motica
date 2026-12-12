@@ -354,9 +354,9 @@ export namespace vehicleEntities {
       AutoMovieEngineMotionTrajectoryPlanner.plan(trajectory);
     if (!result.success)
       throw new Error(
-        `the trajectory is refused: ${result.axis}: ${result.reason}`,
+        `the trajectory is refused: ${result.errors[0]!.path}: ${result.errors[0]!.reason}`,
       );
-    return result.plan;
+    return result.value;
   }
 }
 

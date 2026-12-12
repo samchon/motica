@@ -1,12 +1,12 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionGround,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareGroundImprint } from "../internal/ground-imprint/prepareGroundImprint";
-import type { IAutoMovieEngineRefusal } from "../motion/IAutoMovieEngineRefusal";
 
 /** Prepare persistent footprints, wheel-track sections and other presses. */
 export namespace AutoMovieEngineGroundImprint {
@@ -18,10 +18,20 @@ export namespace AutoMovieEngineGroundImprint {
     /** Maximum penetration below the original ground in metres. */
     depth: number;
 
-    /** Fraction of displaced volume retained by compression, from 0 to 1. */
+    /**
+     * Fraction of displaced volume retained by compression, from 0 to 1.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     compression: number;
 
-    /** Maximum slope of the imprint displacement, in (0, 90] degrees. */
+    /**
+     * Maximum slope of the imprint displacement, in (0, 90] degrees.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 90
+     */
     repose: number;
 
     /** Spacing in metres of the XZ sample grid rooted at world zero. */
@@ -33,7 +43,11 @@ export namespace AutoMovieEngineGroundImprint {
     /** The world XZ outline in metres, read at the start of a loaded soft contact. */
     outline: (t: number) => readonly IAutoMovieVector3[];
 
-    /** A nonnegative vertical load in newtons, uniform over the outline. */
+    /**
+     * A nonnegative vertical load in newtons, uniform over the outline.
+     *
+     * @minimum 0
+     */
     load: number;
   }
 
@@ -73,9 +87,6 @@ export namespace AutoMovieEngineGroundImprint {
     sunk: (contact: number) => (t: number) => number;
   }
 
-  /** An inadmissible material or contact. */
-  export type RefusalKind = "material" | "contact";
-
   /**
    * Permanently lower the sample columns under each admitted press.
    *
@@ -100,13 +111,11 @@ export namespace AutoMovieEngineGroundImprint {
    * authored press that has started owns the shared edge or corner sample.
    *
    * @param props The support, material and ordered contacts on one clock.
-   * @returns Prepared readers, or the first material or contact refusal.
+   * @returns Prepared readers or the material and contact errors in input order.
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<RefusalKind> {
+  ): IAutoMovieResult<IPrepared, IAutoMovieConstraintError, null> {
     return prepareGroundImprint(props);
   }
 }

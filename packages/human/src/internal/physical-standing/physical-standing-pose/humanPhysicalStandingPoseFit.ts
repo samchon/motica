@@ -16,6 +16,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { openHumanPhysicalArms } from "../physical-arms/openHumanPhysicalArms";
 import type { IHumanPhysicalSoleVertex } from "../physical-sole/IHumanPhysicalSoleVertex";
 import { findLowestHumanPhysicalSoleVertex } from "../physical-sole/findLowestHumanPhysicalSoleVertex";
@@ -85,19 +86,36 @@ export function humanPhysicalStandingPoseFit(
   input: IAutoMovieFitHumanPhysicalStandingPose.IInput,
 ): IAutoMovieFitHumanPhysicalStandingPose.IResult {
   const { profile, targets, floor, tolerance, iterations } = input;
-  if (
-    tolerance <= 0 ||
-    iterations < 1 ||
-    iterations > 64 ||
-    profile.mass <= 0 ||
-    profile.segments.some(
-      (segment: IAutoMoviePhysicalSegment): boolean =>
-        !valid(targets[segment.bone]),
-    )
-  )
-    return { success: false, reason: "input" };
+  function refuse(
+    reason: IAutoMovieFitHumanPhysicalStandingPose.Refusal,
+    path: string,
+    value: unknown,
+    expected: string,
+    residual?: number,
+  ): IAutoMovieFitHumanPhysicalStandingPose.IResult {
+    return {
+      ...humanResultFailure(
+        reason,
+        path,
+        value,
+        expected,
+      ),
+      value: { targets: null, residual: residual ?? null },
+    };
+  }
+  if (tolerance <= 0)
+    return refuse("input", "$input.tolerance", tolerance, "a positive fit tolerance in metres");
+  if (iterations < 1 || iterations > 64)
+    return refuse("input", "$input.iterations", iterations, "1 to 64 articulation updates");
+  if (profile.mass <= 0)
+    return refuse("input", "$input.profile.mass", profile.mass, "a positive profile mass");
+  const invalid: IAutoMoviePhysicalSegment | undefined = profile.segments.find(
+    (segment: IAutoMoviePhysicalSegment): boolean => !valid(targets[segment.bone]),
+  );
+  if (invalid !== undefined)
+    return refuse("input", `$input.targets[${JSON.stringify(invalid.bone)}]`, targets[invalid.bone], "a rigid segment target with a unit rotation");
   const anchors = prepareAnchors(profile);
-  if (!anchors(targets)) return { success: false, reason: "anchor" };
+  if (!anchors(targets)) return refuse("anchor", "$input.targets", targets, "coincident authored joint anchors");
 
   const bones: string[] = [];
   const seeded: Record<string, IAutoMovieRigidTransform> = { ...targets };
@@ -120,7 +138,7 @@ export function humanPhysicalStandingPoseFit(
         ),
       )
     )
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.profile.joints", leg, "a connected pelvis-to-toes chain");
     bones.push(...leg.slice(0, -1));
 
     const foot: string = `${side}Foot`;
@@ -132,10 +150,10 @@ export function humanPhysicalStandingPoseFit(
             candidate.bone === bone,
         );
       if (!segment || segment.shapes.length === 0)
-        return { success: false, reason: "support-geometry" };
+        return refuse("support-geometry", "$input.profile.segments", bone, "a foot or toe segment with support colliders");
       for (const shape of segment.shapes) {
         if (shape.kind !== "hull")
-          return { success: false, reason: "support-geometry" };
+          return refuse("support-geometry", "$input.profile.segments", { bone, shape: shape.kind }, "hull geometry for the foot support");
         const region: IVertex["region"] =
           bone !== foot
             ? undefined
@@ -168,7 +186,7 @@ export function humanPhysicalStandingPoseFit(
       !own.some((point: IVertex): boolean => point.region === "heel") ||
       !own.some((point: IVertex): boolean => point.region === "forefoot")
     )
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.profile.segments", foot, "a sole with heel and forefoot regions");
 
     // The authored sole bears on the floor as the motion foot model reads
     // it: its lowest hull point within the model's bearing allowance and
@@ -181,7 +199,7 @@ export function humanPhysicalStandingPoseFit(
         ),
       ) - floor;
     if (bearing < -tolerance || bearing > BEARING)
-      return { success: false, reason: "support-plane" };
+      return refuse("support-plane", "$input.floor", { foot, floor, bearing }, "an authored foot bearing on the supplied floor");
     // The foot turns on the ankle's own flexion axis, so the native ankle
     // takes the whole turn and no leg twists to supply a sideways part.
     const flexion: IAutoMoviePhysicalJointAxis | undefined = profile.joints
@@ -191,7 +209,7 @@ export function humanPhysicalStandingPoseFit(
           axis.channel === `${foot}.flexion`,
       );
     if (flexion === undefined)
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.profile.joints", foot, "an authored ankle flexion axis");
     const placed: IAutoMovieRigidTransform | undefined =
       plantHumanPhysicalSole(
         targets[foot]!,
@@ -208,7 +226,7 @@ export function humanPhysicalStandingPoseFit(
       );
 
     if (placed === undefined)
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.targets", { foot, target: targets[foot] }, "a foot target that can plant on the floor");
     const planted: Poses = { ...targets, [foot]: placed };
     plans.push({ side, foot: placed });
     const heel: IVertex | undefined = findLowestHumanPhysicalSoleVertex(
@@ -222,7 +240,7 @@ export function humanPhysicalStandingPoseFit(
       "forefoot",
     );
     if (!heel || !forefoot || forefoot.local.z - heel.local.z <= tolerance)
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.profile.segments", { foot, heel: heel?.local, forefoot: forefoot?.local }, "distinct heel and forefoot contact points");
     const line: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
       AutoMovieEngineVector3.subtract(forefoot.local, heel.local),
     );
@@ -241,7 +259,7 @@ export function humanPhysicalStandingPoseFit(
       }
     }
     if (span <= tolerance)
-      return { success: false, reason: "support-geometry" };
+      return refuse("support-geometry", "$input.profile.segments", { foot, span }, "a sole with a lateral support span");
 
     vertices.push(points);
     for (const vertex of [heel, forefoot, lateral])
@@ -268,10 +286,10 @@ export function humanPhysicalStandingPoseFit(
   );
   // A planted ankle no drop reaches leaves the fit unresolved.
   if (lowerings.some((value: number | null): boolean => value === null))
-    return { success: false, reason: "fit" };
+    return refuse("fit", "$input.targets", lowerings, "native leg targets that reach both planted ankles");
   const drop: number =
     Math.max(0, ...(lowerings as number[])) + flexion(profile, targets);
-  if (Math.abs(drop) === Infinity) return { success: false, reason: "fit" };
+  if (Math.abs(drop) === Infinity) return refuse("fit", "$input.targets", drop, "a representable pelvis lowering");
   for (const bone of Object.keys(seeded))
     seeded[bone] = {
       position: {
@@ -282,7 +300,7 @@ export function humanPhysicalStandingPoseFit(
     };
   for (const plan of plans)
     if (!swingHumanPhysicalShank(profile, seeded, plan.side, plan.foot))
-      return { success: false, reason: "fit" };
+      return refuse("fit", "$input.targets", plan.side, "a shank target that reaches its planted ankle");
 
   const solve = AutoMovieEnginePhysics.prepareSolvePhysicalArticulationTargets({
     profile,
@@ -301,18 +319,20 @@ export function humanPhysicalStandingPoseFit(
         return [error.x, error.y, error.z];
       }),
   });
-  const residual: number = fit.residual;
-  if (residual > tolerance) return { success: false, reason: "fit", residual };
+  if (!fit.success)
+    return { ...fit, value: { targets: null, residual: fit.value?.residual ?? null } };
+  const residual: number = fit.value.residual;
+  if (residual > tolerance) return refuse("fit", "$input.tolerance", residual, "a geometric fit residual at or below the admitted tolerance", residual);
   // A forearm resting on the waist is admitted as the skin's give in the
   // display but would start inside a rigid hull: each arm opens at the
   // shoulder by the least abduction that clears it. It opens after the
   // solve, which still turns the thighs the hands hang beside, and turns
   // only the whole arm about its shoulder anchor, so every anchor stays
   // closed; the checks below read the result.
-  const posed: Record<string, IAutoMovieRigidTransform> = { ...fit.targets };
+  const posed: Record<string, IAutoMovieRigidTransform> = { ...fit.value.targets };
   if (!openHumanPhysicalArms(profile, posed, tolerance))
-    return { success: false, reason: "fit", residual };
-  if (!anchors(posed)) return { success: false, reason: "anchor", residual };
+    return refuse("fit", "$input.targets", posed, "a standing arm pose clear of rigid body colliders", residual);
+  if (!anchors(posed)) return refuse("anchor", "$input.targets", posed, "coincident fitted joint anchors", residual);
   if (
     profile.joints.some((joint: IAutoMoviePhysicalJoint): boolean =>
       AutoMovieEnginePhysics.prepareMeasurePhysicalJointLimits(joint)(
@@ -323,7 +343,7 @@ export function humanPhysicalStandingPoseFit(
       ),
     )
   )
-    return { success: false, reason: "joint-limit", residual };
+    return refuse("joint-limit", "$input.targets", posed, "a fitted pose within native joint travel", residual);
 
   const base: IAutoMovieVector3[] | undefined = support(
     vertices,
@@ -343,7 +363,7 @@ export function humanPhysicalStandingPoseFit(
       ),
     )
   )
-    return { success: false, reason: "support-plane", residual };
+    return refuse("support-plane", "$input.floor", { floor, base }, "an admitted support polygon above the floor", residual);
 
   const center: IAutoMovieVector3 = profile.segments.reduce(
     (
@@ -369,8 +389,8 @@ export function humanPhysicalStandingPoseFit(
       base,
     )(center) < 0
   )
-    return { success: false, reason: "balance", residual };
-  return { success: true, targets: posed, residual };
+    return refuse("balance", "$input.targets", center, "a centre of mass within the support polygon", residual);
+  return { success: true, value: { targets: posed, residual } };
 }
 
 interface IFitPlan {

@@ -24,15 +24,18 @@ const SHOT: IAutoMovieCompiledShotSource = {
 describe("preparePositions", (): void => {
   test("reads each actor's placed root in request order", (): void => {
     const read = preparePositions(SHOT, ["rooted", "plain"]);
-    assert.deepEqual(read(1), [{ x: 10.5, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }]);
+    assert.deepEqual(read(1), { success: true, value: [{ x: 10.5, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }] });
   });
 
   test("no actors read an empty row", (): void => {
-    assert.deepEqual(preparePositions(SHOT, [])(0), []);
+    assert.deepEqual(preparePositions(SHOT, [])(0), { success: true, value: [] });
   });
 
   test("a missing actor binds and refuses when read", (): void => {
     const read = preparePositions(SHOT, ["plain", "ghost"]);
-    assert.throws(() => read(0), /Actor "ghost" does not exist in shot "s" in current compiled scenes\./);
+    const rejected = read(0);
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /Actor "ghost" does not exist in shot "s" in current compiled scenes\./);
   });
 });

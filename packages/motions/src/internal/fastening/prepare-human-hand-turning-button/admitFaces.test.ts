@@ -9,8 +9,9 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { admitFaces } from "./admitFaces";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const DEG: number = Math.PI / 180;
 const CENTRE: IAutoMovieVector3 = { x: 0.01, y: 0.02, z: 0.03 };
@@ -58,31 +59,27 @@ const THUMB: IAutoMovieAffordance = face("thumb", TOP, OUT);
 const INDEX: IAutoMovieAffordance = face("index", BOTTOM, IN);
 
 function refused(id: string, thumb: IAutoMovieAffordance, index: IAutoMovieAffordance): void {
-  assert.throws(
-    (): unknown => admitFaces(BOX, HINGE, thumb, index),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "fastener.button" &&
-      error.value === id,
-  );
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(admitFaces(BOX, HINGE, thumb, index));
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "fastener.button");
+  assert.equal(error.value, id);
 }
 
 describe("admitFaces", () => {
   test("admits outward faces at the opposite broad face centres", () => {
-    admitFaces(BOX, HINGE, THUMB, INDEX);
+    requireMotionValue(admitFaces(BOX, HINGE, THUMB, INDEX));
     // The thumb's side picks the box's face: the swapped pair is admitted.
-    admitFaces(BOX, HINGE, face("thumb", BOTTOM, IN), face("index", TOP, OUT));
+    requireMotionValue(admitFaces(BOX, HINGE, face("thumb", BOTTOM, IN), face("index", TOP, OUT)));
   });
 
   test("bounds the normal by its opposition and the centre by the refinement", () => {
     // cos 7 deg = 0.9925 clears the 0.99 opposition; cos 9 deg = 0.9877 fails.
-    admitFaces(BOX, HINGE, face("thumb", TOP, about(7)), INDEX);
+    requireMotionValue(admitFaces(BOX, HINGE, face("thumb", TOP, about(7)), INDEX));
     refused("thumb", face("thumb", TOP, about(9)), INDEX);
     const refinement: number = AutoMovieEngineFilmTolerance.REFINEMENT;
     const shifted = (by: number): IAutoMovieAffordance =>
       face("index", { ...BOTTOM, x: by }, IN);
-    admitFaces(BOX, HINGE, THUMB, shifted(0.9 * refinement));
+    requireMotionValue(admitFaces(BOX, HINGE, THUMB, shifted(0.9 * refinement)));
     refused("index", THUMB, shifted(1.1 * refinement));
   });
 

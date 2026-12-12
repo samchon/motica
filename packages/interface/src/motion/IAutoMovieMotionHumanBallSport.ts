@@ -29,8 +29,10 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
  * - Dig: in a crouch, both arms reach from the displayed shoulders, nearly
  *   straight, to a platform pointing 40 degrees below the horizontal, the palms
  *   together; the platform lifts 10 degrees at the contact.
- * - Set: in a crouch, both hands stand above the forehead, palms up and forward;
- *   at the contact the legs extend and the hands rise overhead.
+ * - Set: in a crouch, both hands stand above the forehead, palms up, forward
+ *   and in, the fingers up, back and out and the thumbs toward each other (the
+ *   hand frame provisional); at the contact the legs extend and the hands rise
+ *   overhead.
  * - Ready: volleyball's ready stance, held `hold` seconds: in a crouch, the
  *   hands open and apart before the waist, each in front of its shoulder, the
  *   palms facing each other and the forearms forward. No hand grips.
@@ -38,7 +40,9 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
  *   drawn behind the head while the trunk arches back about the hips, and they
  *   come over the head and forward as the trunk flexes, along a line rising at
  *   30 degrees, the distance-best release angle (Linthorne and Everett 2006),
- *   to where it meets the arms' reach about the flexed shoulders.
+ *   to where it meets the arms' reach about the flexed shoulders. A held ball
+ *   leaves there along that line through `at`, or through `at`
+ *   `flightDuration` seconds later when the author times its flight.
  *
  * The existing implied phrases use a ready position, stroke and return. The
  * court and volleyball variants define support and arm timings for their
@@ -57,6 +61,9 @@ export namespace IAutoMovieMotionHumanBallSport {
      * Bounces of the implied `dribble` only, a whole number of at least 1; 4
      * when absent, at 2 bounces a second (`ballSport.BOUNCES`, provisional): a
      * 2 s dribble. A `dribbleRelease` pushes the ball once and ignores it.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     count?: number;
 
@@ -83,11 +90,14 @@ export namespace IAutoMovieMotionHumanBallSport {
     at?: IAutoMovieVector3;
 
     /**
-     * Seconds, positive, from the release to the ball passing `at` for a chest
-     * pass, a set shot or a handball throw, or to a bounce pass's first impact;
-     * each court skill's own provisional time when absent: a chest pass 0.42 s,
-     * a bounce pass 0.28 s, a set shot 0.88 s, a handball throw 0.33 s. A
-     * `dribbleRelease` and a contest have none.
+     * Seconds, positive, from the release to the ball passing `at` for a
+     * throw-in of a held ball, a chest pass, a set shot or a handball throw, or
+     * to a bounce pass's first impact. When absent, a throw-in rises at 30
+     * degrees through `at`, and each court skill takes its own provisional
+     * time: a chest pass 0.42 s, a bounce pass 0.28 s, a set shot 0.88 s, a
+     * handball throw 0.33 s. A `dribbleRelease` and a contest have none.
+     *
+     * @exclusiveMinimum 0
      */
     flightDuration?: number;
 
@@ -99,34 +109,81 @@ export namespace IAutoMovieMotionHumanBallSport {
   }
 
   /**
-   * A basketball dribble over a ground walk or run: the hand that holds the
-   * ball pushes it down, the floor bounces it back, and the same hand takes it
-   * at the top of its rise beside the hip and pushes again, `count` times,
-   * holding it after the last bounce. Each push's velocity is solved from where
-   * the hand will take the ball back and the ball's restitution, so nothing of
-   * the flight is authored. Enter with the ball in the chosen hand and put the
-   * dribble over a ground-level `walk` or `run`. A carrier on a raised or
-   * moving support is refused on `over`. The ball must be portable and have a
-   * spherical collider and restitution.
+   * A basketball dribble (`AutoMovieMotionHumanCourt.dribble`), standing or
+   * over a ground-level `walk` or `run`. The hand that holds the ball takes
+   * it at `palm`, palm down, rides it down `stroke` metres and lets it go;
+   * the floor bounces it back into the same hand at `palm` `period` seconds
+   * after the push began. This repeats `count` times, and the hand holds the
+   * ball after the last bounce.
    *
-   * The performer's skill changes the bounce period, the push duration and
-   * where beside the hip the hand places the ball. The seed varies each push's
-   * placement within the arm's reach. Repeating the same seeded action
-   * preserves each bounce. The plan names `push1`, `release1` and successive
-   * pairs through `count`, then `held` when the last rebound has been taken.
+   * Each push's velocity is solved from where the hand stands at the next
+   * catch on the composed body, the carrier's stride included, and from the
+   * ball's restitution, so nothing of the flight is authored. The palm's place
+   * rides the performer's root, so a run carries it.
+   *
+   * No measured study gives a dribble's cadence, the hand's time on the ball,
+   * where beside the hip the hand takes it or how far it pushes, so the author
+   * gives all four.
+   *
+   * Enter with the ball in the dribbling hand alone. A carrier on a raised or
+   * moving support is refused on `over`. The ball must be portable, with a
+   * spherical collider and a restitution.
+   *
+   * Events: `push1` where the hand starts the first push, `release1` where the
+   * ball leaves it, `push2` where the hand takes the rebound and pushes again,
+   * and so on through `release` of `count`, then `held` when the last rebound
+   * is taken.
    */
   export interface IDribble {
     /**
-     * Subject id of the portable spherical court ball, held in `hand` as the
-     * dribble enters; it must declare a restitution.
+     * Subject id of the portable spherical court ball, held in `hand` alone as
+     * the dribble enters; it must declare a restitution.
      */
     ball: string;
 
     /** The dribbling hand; the performer's dominant hand when absent. */
     hand?: AutoMovieHumanSide;
 
-    /** How many bounces, a whole number of at least 1; 4 when absent. */
-    count?: number;
+    /**
+     * How many bounces, a whole number of at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
+    count: number;
+
+    /**
+     * Seconds from one push's start to the next, positive.
+     *
+     * @exclusiveMinimum 0
+     */
+    period: number;
+
+    /**
+     * Seconds the hand rides the ball from taking it to letting it go,
+     * between 0 and `period` exclusive; the rest of `period` is the ball's
+     * bounce.
+     *
+     * @exclusiveMinimum 0
+     */
+    contact: number;
+
+    /**
+     * Where the hand takes the ball, palm down and fingers ahead: the palm's
+     * centre from the pelvis along the performer's root frame (`+Z` ahead,
+     * `+Y` up, `+X` to the performer's left), metres. The origin is where the
+     * pelvis stands over the rig origin at rest, so `{ x: -0.25, y: 0.1, z:
+     * 0.25 }` is a right-handed dribble a little above hip height. Read live
+     * on the root, so a carrier's run carries it.
+     */
+    palm: IAutoMovieVector3;
+
+    /**
+     * Metres the hand rides the ball down before letting it go, at least 0.
+     *
+     * @minimum 0
+     */
+    stroke: number;
   }
 
   /** The supported legacy, court and volleyball phrases. */

@@ -1,14 +1,15 @@
-import {
-  AutoMovieEngineConvexFracture,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
+import { AutoMovieEngineConvexFracture } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieGeometryError,
+  IAutoMovieMotionProp,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
+import type { IPropMotionFinding } from "./IPropMotionFinding";
+import { refusePropMotion } from "./refusePropMotion";
 
 /**
  * Replace a convex set prop with its prepared pieces at a film cue.
@@ -26,24 +27,30 @@ import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
  */
 export function fracture<Link extends string>(
   props: AutoMovieMotionProp.IFracture<Link>,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieMotionProp.IFracturePlan>
-  | IAutoMovieEngineRefusal<"time" | "entity" | "geometry"> {
+): IAutoMovieResult<
+  AutoMovieMotionProp.IFracturePlan,
+  IAutoMovieMotionProp.IError<"time" | "entity" | "geometry"> | IAutoMovieGeometryError,
+  AutoMovieMotionProp.IFracturePlacement | null
+> {
   const { source, time, geometry }: AutoMovieMotionProp.IFracture<Link> = props;
+  function refuse(
+    cause: "time" | "entity" | "geometry", finding: IPropMotionFinding,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieMotionProp.IError<"time" | "entity" | "geometry">> {
+    return refusePropMotion(source.entity.id, "fracture", null, cause, finding,
+      cause === "time" ? { filmTime: time } : { filmTime: time, point: source.pose(time).root.position });
+  }
   if (time < source.start || time > source.end)
-    return {
-      success: false,
-      type: "time",
+    return refuse("time", {
       axis: "time",
       value: time,
       feasible: {
-        type: "range",
+        kind: "range",
         minimum: source.start,
         maximum: source.end === Infinity ? null : source.end,
         unit: "s",
       },
       fix: "Give a film second within the source plan.",
-    };
+    });
   const bones: IAutoMovieEntity<Link>["rig"]["bones"] =
     source.entity.rig.bones;
   if (
@@ -51,48 +58,47 @@ export function fracture<Link extends string>(
     bones[0]!.parent !== null ||
     bones[0]!.joint.type !== "fixed"
   )
-    return {
-      success: false,
-      type: "entity",
+    return refuse("entity", {
       axis: "source.entity.rig",
       value: bones.length,
       feasible: null,
       fix: "Use an entity with one fixed root link.",
-    };
+    });
   if (geometry.sites.length < 2)
-    return {
-      success: false,
-      type: "geometry",
+    return refuse("geometry", {
       axis: "geometry.sites",
       value: geometry.sites.length,
-      feasible: { type: "range", minimum: 2, maximum: null, unit: "" },
+      feasible: { kind: "range", minimum: 2, maximum: null, unit: "" },
       fix: "Give at least two distinct sites on or inside the hull.",
-    };
-  let shards: readonly AutoMovieEngineConvexFracture.IShard[];
-  try {
-    shards = AutoMovieEngineConvexFracture.partition(
-      geometry.corners,
-      geometry.sites,
-    );
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    return {
-      success: false,
-      type: "geometry",
-      axis: "geometry",
-      value: geometry.corners.length,
-      feasible: null,
-      fix: error.message,
-    };
-  }
+    });
+  const partition = AutoMovieEngineConvexFracture.partition(
+    geometry.corners,
+    geometry.sites,
+  );
   const { position, rotation }: IAutoMovieRigidTransform =
     source.pose(time).root;
+  const frame = { position: { ...position }, rotation: { ...rotation } };
+  const locate = (error: IAutoMovieGeometryError): IAutoMovieGeometryError => ({
+    ...error,
+    location: { subject: source.entity.id, filmTime: time, point: position, ...error.location },
+  });
+  const warnings = partition.warnings === undefined
+    ? {}
+    : { warnings: partition.warnings.map(locate) };
+  if (!partition.success)
+    return {
+      success: false,
+      value: partition.value === null ? null : { frame, shards: partition.value },
+      errors: partition.errors.map(locate),
+      ...warnings,
+    };
   const placed: AutoMovieMotionProp.IFracturePlacement = {
-    frame: { position: { ...position }, rotation: { ...rotation } },
-    shards,
+    frame,
+    shards: partition.value,
   };
   return {
     success: true,
+    ...warnings,
     value: {
       instant: { name: "fracture", time },
       at: (t: number): AutoMovieMotionProp.IFracturePlacement | null => (t < time

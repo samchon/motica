@@ -1,12 +1,11 @@
-import type { ISpring } from "./ISpring";
+import type { IAutoMovieConstraintError } from "@automovie/interface";
 
 /**
- * The reason a spring cannot be read, null where it can.
+ * One authored value outside the suspension's oscillator domain.
  */
-export function refuse(name: string, spring: ISpring): string | null {
-  return spring.frequency <= 0
-    ? `the ${name} frequency ${spring.frequency} Hz is not positive`
-    : spring.damping < 0
-      ? `the ${name} damping ratio ${spring.damping} is negative`
-      : null;
+export function refuse(field: string, value: number, expected: string, reason: string): IAutoMovieConstraintError {
+  return {
+    domain: "constraint", kind: "range", severity: "error",
+    path: `$input.${field}`, value, expected, reason, fix: `give ${field} ${expected}`,
+  };
 }

@@ -11,8 +11,9 @@ import type { IFfmpegSources } from "./IFfmpegSources";
  * has no binary for this platform refuses naming both `FFMPEG_PATH` and
  * `ffmpeg-static`, so a capture that plans a video says how to supply one
  * before it touches its folder.
- * Parameter props: The environment and the production's loader.
- * Returns: The executable's path.
+ *
+ * @param props The environment and the production's loader.
+ * @returns The executable's path.
  */
 export function resolveFfmpeg(props: IFfmpegSources): string {
   const given: string | undefined = props.env.FFMPEG_PATH?.trim();

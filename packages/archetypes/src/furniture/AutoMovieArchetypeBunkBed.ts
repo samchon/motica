@@ -11,14 +11,13 @@ export namespace AutoMovieArchetypeBunkBed {
    *   defaults to `bed`.
    * @param seed Numeric seed for omitted settings. Without it the lower and
    *   upper mattress tops are 0.345 and 1.255 metres above the floor.
-   * @returns The lower surface and side seats, the `upper` surface and the
-   *   continuous `-X` `guard` bar.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed setting is inadmissible.
+   * @returns The admitted model or independent authored input findings.continuous `-X` `guard` bar.
+
    */
   export function create(
     params: AutoMovieArchetypeBunkBed.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBunkBed.Affordance,
     AutoMovieArchetypeBunkBed.Dimension
   > {

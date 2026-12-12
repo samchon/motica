@@ -1,13 +1,16 @@
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import type { readQuadrupedJoints } from "../quadruped-anatomy/readQuadrupedJoints";
 import { calledQuadrupedChange } from "../quadruped-gait/calledQuadrupedChange";
 import { prepareCollectedQuadrupedSpeed } from "../quadruped-gait/prepareCollectedQuadrupedSpeed";
 import { rangeQuadrupedGaitArchetype } from "../quadruped-gait/rangeQuadrupedGaitArchetype";
-import { timingQuadrupedGaitArchetype } from "../quadruped-gait/timingQuadrupedGaitArchetype";
+import { readTimingQuadrupedGaitArchetype } from "../quadruped-gait/readTimingQuadrupedGaitArchetype";
 import type { IQuadrupedRideAdmissionDomain } from "./IQuadrupedRideAdmissionDomain";
 import { legIndexQuadrupedRideAdmission } from "./legIndexQuadrupedRideAdmission";
 
@@ -21,9 +24,8 @@ import { legIndexQuadrupedRideAdmission } from "./legIndexQuadrupedRideAdmission
  * @param withers The animal's withers height, metres.
  * @param rig The limb chains, whose hip height sets the change points.
  * @param dimensions The animal's dimensions, for mass-scaled change points.
- * @throws {AutoMovieArchetypeRefusal} When a named gait is absent, a
- * requested speed lies outside every applicable declared domain, or a
- * yielding footing sinks a hoof as deep as its carpus or hock stands.
+ * @returns Findings for unavailable gaits, speeds outside the declared
+ * domains, or footing that prevents a hoof from lifting.
  */
 export function admitQuadrupedRideAdmission(
   species: AutoMovieArchetypeQuadruped.ISpecies,
@@ -34,7 +36,9 @@ export function admitQuadrupedRideAdmission(
   withers: number,
   rig: ReturnType<typeof readQuadrupedJoints>,
   dimensions: Readonly<Partial<Record<string, number>>>,
-): void {
+): AutoMovieArchetype.IAdmission<undefined> {
+  const errors: IAutoMovieArchetypeError[] = [];
+  const warnings: IAutoMovieArchetypeError[] = [];
   // The table's backward gait is taken only where the footwork backs a leg.
   const backward: AutoMovieArchetypeQuadrupedGait.Gait | undefined =
     species.table.backward;
@@ -52,15 +56,17 @@ export function admitQuadrupedRideAdmission(
       ),
     ] as const)
       if (which === backward)
-        throw new AutoMovieArchetypeRefusal({
+        errors.push(createArchetypeError({
           kind: "parameter",
           archetype: species.archetype,
           axis,
+          path: `$input.${axis}`,
           value: which,
           feasible: null,
           reason: `the ${backward} is the backward gait, taken only where the footwork backs a leg`,
           fix: "name a forward gait, and back the leg through the footwork",
-        });
+        }));
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const domains: readonly IQuadrupedRideAdmissionDomain[] = species.table.order.map(
     (which: AutoMovieArchetypeQuadrupedGait.Gait): IQuadrupedRideAdmissionDomain => ({
       gait: which,
@@ -68,13 +74,7 @@ export function admitQuadrupedRideAdmission(
     }),
   );
   if (gait !== undefined)
-    timingQuadrupedGaitArchetype(
-      species,
-      gait,
-      trajectory.cruise,
-      tempo,
-      withers,
-    );
+    fixed(gait, trajectory.cruise);
   if (
     gait === undefined &&
     trajectory.legs.some(
@@ -96,10 +96,8 @@ export function admitQuadrupedRideAdmission(
           dimensions,
           rig.limbs.leftHind[0]!.y,
         );
-      if (
-        fastest >=
-        rangeQuadrupedGaitArchetype(species, which, withers).minimum
-      )
+      if (species.table.gaits[which] === undefined) fixed(which, fastest);
+      else if (fastest >= rangeQuadrupedGaitArchetype(species, which, withers).minimum)
         speed(leg.gait ?? gait, fastest);
     },
   );
@@ -123,15 +121,26 @@ export function admitQuadrupedRideAdmission(
   for (const plane of trajectory.footing?.planes ?? []) {
     const depth: number = plane.yield?.depth ?? 0;
     if (depth >= clear)
-      throw new AutoMovieArchetypeRefusal({
+      errors.push(createArchetypeError({
         kind: "parameter",
         archetype: species.archetype,
         axis: "footing",
+        path: "$input.footing",
         value: depth,
         feasible: { kind: "range", minimum: 0, maximum: clear, unit: "m" },
         reason: `the ${plane.id} footing sinks a hoof ${depth} m, not below the ${clear} m its carpus or hock stands above it, so the hoof cannot be lifted clear`,
         fix: "Declare a shallower yield, or plan the passage as a plunge or a stuck interval.",
-      });
+      }));
+  }
+  return errors.length === 0
+    ? { success: true, value: undefined, ...(warnings.length ? { warnings } : {}) }
+    : { success: false, value: null, errors, ...(warnings.length ? { warnings } : {}) };
+
+  function fixed(which: AutoMovieArchetypeQuadrupedGait.Gait, value: number): void {
+    const admitted: ReturnType<typeof readTimingQuadrupedGaitArchetype> =
+      readTimingQuadrupedGaitArchetype(species, which, value, tempo, withers);
+    warnings.push(...(admitted.warnings ?? []));
+    if (!admitted.success) errors.push(...admitted.errors);
   }
 
   /**
@@ -150,12 +159,9 @@ export function admitQuadrupedRideAdmission(
     )
       return;
     if (which !== undefined) {
-      timingQuadrupedGaitArchetype(
-        species,
+      fixed(
         which,
         prepareCollectedQuadrupedSpeed(species, which, withers)(value),
-        tempo,
-        withers,
       );
       return;
     }
@@ -166,14 +172,15 @@ export function admitQuadrupedRideAdmission(
       )
     )
       return;
-    throw new AutoMovieArchetypeRefusal({
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: species.archetype,
       axis: "speed",
+      path: "$input.speed",
       value,
       feasible: null,
       reason: `no declared gait covers ${value} m/s; available domains: ${domains.map((domain: IQuadrupedRideAdmissionDomain): string => `${domain.gait} [${domain.minimum}, ${domain.maximum}]`).join(", ")}`,
       fix: "Choose a covered speed or supply explicitly authored gait clocks covering it.",
-    });
+    }));
   }
 }

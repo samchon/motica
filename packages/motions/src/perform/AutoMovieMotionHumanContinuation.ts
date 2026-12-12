@@ -20,17 +20,15 @@ export namespace AutoMovieMotionHumanContinuation {
    * @param sourceTime Saved source second, strictly before the join.
    * @param retainedParts Number of complete outer sequence groups to preserve.
    * @param suffix Replacement composition made of untimed groups and intents.
-   * @returns The original reader, branch reader and exact source second of the
-   *   join.
-   * @throws {Error} When the join, preserved motion or replacement is
-   *   unsupported.
+   * @returns The original reader, branch reader and exact join second, or the
+   *   findings and the original reader when it was prepared.
    */
   export function compile(
     input: IAutoMovieMotionHumanPerformance.IInput,
     sourceTime: number,
     retainedParts: number,
     suffix: IAutoMovieComposition,
-  ): IAutoMovieMotionHumanContinuation.IResult {
+  ): IAutoMovieMotionHumanContinuation.Outcome {
     return continuationCompile(input, sourceTime, retainedParts, suffix);
   }
 }

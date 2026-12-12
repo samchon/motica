@@ -1,8 +1,9 @@
 import type { IAutoMovieCompiledInstanceSet } from "@automovie/interface";
 
 /**
- * The existing hand-built window instance set with requested slot/chunk counts
- * and one near tier.
+ * The existing hand-built window instance set with requested slot/chunk counts,
+ * one near tier and the `default` prototype every compiled set heads its table
+ * with.
  *
  * @evidence contracts/development/testing.md#behavioral-verification Existing semantic, instancing and render-budget cases pass this compact record through real consumers and assert their observed population behavior; no compiler result is fabricated as an expectation here.
  * @evidence contracts/development/testing.md#independent-expectations Grid columns equal count, chunk starts use ceil(count/chunks), and each chunk count is the remaining count capped by that size. Bounds and both repeated-character digests are authored fixtures, not measured or cryptographically sealed production evidence.
@@ -20,11 +21,23 @@ export function instanceSetFixture(props: {
     min: { x: 0, y: 0, z: 0 },
     max: { x: 1, y: 1, z: 1 },
   };
+  const lod: IAutoMovieCompiledInstanceSet["lod"] = [
+    {
+      tier: "near",
+      maxDistance: null,
+      model: "window",
+      modelDigest: `sha256:${"0".repeat(64)}`,
+      runtimeModel: props.model ?? "window-model",
+    },
+  ];
   return {
     version: 1,
     id: props.id,
     count: props.count,
     model: "window",
+    prototypes: [
+      { id: "default", model: "window", weight: 1, lod, projectionRadius: 1 },
+    ],
     layout: {
       kind: "grid",
       rows: 1,
@@ -52,15 +65,7 @@ export function instanceSetFixture(props: {
         centroid: { x: 0.5, y: 0.5, z: 0.5 },
       }),
     ),
-    lod: [
-      {
-        tier: "near",
-        maxDistance: null,
-        model: "window",
-        modelDigest: `sha256:${"0".repeat(64)}`,
-        runtimeModel: props.model ?? "window-model",
-      },
-    ],
+    lod,
     digest: `sha256:${"1".repeat(64)}`,
   };
 }

@@ -16,6 +16,8 @@ export interface IAutoMovieMotionGeometry {
   /**
    * Nonempty uniquely named collision carriers; independent carriers are
    * allowed.
+   *
+   * @minItems 1
    */
   segments: IAutoMovieMotionGeometry.ISegment[];
   /**
@@ -59,11 +61,17 @@ export namespace IAutoMovieMotionGeometry {
   export interface IMaterial {
     /** Unique material identity referenced by shapes. */
     id: string;
-    /** Nonnegative metres per newton; zero is rigid. */
+    /**
+     * Nonnegative metres per newton; zero is rigid.
+     *
+     * @minimum 0
+     */
     compliance: number;
     /**
      * Positive metre depth strictly smaller than the solid core
      * radius/half-extent when compliant.
+     *
+     * @exclusiveMinimum 0
      */
     maximumCompression?: number;
   }

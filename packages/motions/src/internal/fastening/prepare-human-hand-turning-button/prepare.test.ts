@@ -18,10 +18,11 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { UP } from "../../reference-frames/UP";
 import type { IHumanTurningButton } from "./IHumanTurningButton";
 import { prepare } from "./prepare";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HALF: number = Math.SQRT1_2;
 const OFFSET: number = 0.5;
@@ -191,7 +192,7 @@ function context(scene: IScene): IAutoMovieMotionHumanActionContext {
   } as IAutoMovieMotionHumanActionContext;
 }
 
-function turning(scene: IScene = {}, call: Partial<ICall> = {}): IHumanTurningButton {
+function turning(scene: IScene = {}, call: Partial<ICall> = {}): ReturnType<typeof prepare> {
   return prepare(
     context(scene),
     call.fastener ?? FASTENER,
@@ -228,20 +229,16 @@ function posed(actual: IAutoMovieRigidTransform, expected: IPose): void {
   near(AutoMovieEngineQuaternion.rotateVector(actual.rotation, ACROSS), expected.across);
 }
 
-function refused(axis: string, value: unknown, run: () => unknown): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === axis &&
-      error.value === value,
-  );
+function refused(axis: string, value: unknown, run: () => Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, axis);
+  assert.equal(error.value, value);
 }
 
 describe("prepare", () => {
   test("turns and slides the thumb face from rest to the closed pose", () => {
-    const button: IHumanTurningButton = turning();
+    const button: IHumanTurningButton = requireMotionValue(turning());
     assert.deepStrictEqual(
       [button.subject, button.slider, button.hinge],
       ["coat", "slider", "hinge"],
@@ -260,10 +257,10 @@ describe("prepare", () => {
   });
 
   test("opens from the displayed closed state past the slider's reverse stop", () => {
-    const button: IHumanTurningButton = turning(
+    const button: IHumanTurningButton = requireMotionValue(turning(
       { state: { slider: 0.01, hinge: 90 } },
       { direction: "open", wrist: out(CLOSED, 0.1) },
-    );
+    ));
     assert.deepStrictEqual(
       [button.from, button.to, button.angleFrom, button.angleTo],
       [0.01, -0.002, 90, 0],
@@ -363,31 +360,23 @@ describe("prepare", () => {
     for (const turn of [
       { ...TURN, closed: 95 },
       { ...TURN, open: -5 },
-    ])
-      assert.throws(
-        (): unknown => turning({}, { turn }),
-        (error: unknown): boolean => {
-          if (
-            !(error instanceof AutoMovieMotionHumanRefusal) ||
-            error.kind !== "parameter" ||
-            error.axis !== "fastener.turn" ||
-            error.value !== turn
-          )
-            return false;
-          assert.deepStrictEqual(error.feasible, {
-            kind: "range",
-            minimum: 0,
-            maximum: 90,
-            unit: "deg",
-          });
-          return true;
-        },
-      );
+    ]) {
+      const error: ReturnType<typeof readMotionFinding> = readMotionFinding(turning({}, { turn }));
+      assert.equal(error.kind, "parameter");
+      assert.equal(error.axis, "fastener.turn");
+      assert.equal(error.value, turn);
+      assert.deepStrictEqual(error.feasible, {
+        kind: "range",
+        minimum: 0,
+        maximum: 90,
+        unit: "deg",
+      });
+    }
   });
 
   test("refuses a thumb face that does not face the approaching hand", () => {
     // The wrist 100 mm out from the face clears a 99 mm touch but not 101.
-    turning({}, { touch: 0.099 });
+    requireMotionValue(turning({}, { touch: 0.099 }));
     refused("fastener.button", "thumb", () => turning({}, { touch: 0.101 }));
     refused("fastener.button", "thumb", () => turning({}, { wrist: out(REST, -0.1) }));
   });

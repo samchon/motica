@@ -14,7 +14,8 @@ import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
  * lightly away from the threat (a quarter of the reach's lean limit) and the
  * hips shift away by 1.8 % of the stature, so the head moves by the trunk's
  * height above the hips times the lean's sine plus the shift; the neck ducks
- * lightly, the hands close into fists and rise to cover the face (provisional
+ * lightly, each free hand closes into a fist and rises to cover the face while
+ * a hand that holds a prop keeps its grip and its arm (provisional
  * sizes, no located kinematic amplitude). The lean pivots at the hips and the
  * feet stay planted. Every part leaves what the entry held and returns to it,
  * so a flinch out of quiet standing ends in quiet standing. The threat is a
@@ -40,6 +41,9 @@ export namespace IAutoMovieMotionHumanFlinch {
      * `flinch.SHIFT`, `flinch.DUCK`, provisional); the peak comes at 0.2 s and
      * the body is back by 0.6 s (Landis and Hunt 1939). 1 fits a start or a
      * near miss; less fits a small twitch.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     intensity?: number;
 

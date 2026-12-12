@@ -333,6 +333,10 @@ describe("AutoMovieEngineEntity.draw", (): void => {
     // 5. The input is unchanged and drawing is repeatable.
     assert.deepEqual(model.parts[2]!.transform, null, "the input model is unchanged");
     assert.deepEqual(JSON.stringify(draw(pose(90))), JSON.stringify(open), "drawing twice gives the same model");
+    const restLinks = prepared.pose(pose(0)).links;
+    const posed = prepared.pose(pose(90));
+    const drawResolved = AutoMovieEngineEntity.prepareDrawFromLinks(model, prepared.entity, restLinks);
+    assert.deepEqual(drawResolved(posed.links), open, "drawing resolved links keeps the same rigid part placements");
   });
 });
 

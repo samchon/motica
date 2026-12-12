@@ -20,7 +20,11 @@ export namespace IAutoMovieEngineMotionChainWave {
     /** The links' lengths, head to tail, metres, positive. */
     links: readonly number[];
 
-    /** The wave's length along the chain, metres, positive. */
+    /**
+     * The wave's length along the chain, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     wavelength: number;
 
     /** Waves a second, hertz; negative travels toward the head. */
@@ -46,6 +50,26 @@ export namespace IAutoMovieEngineMotionChainWave {
 
     /** Each link's leading point's velocity, metres per second. */
     rate: (t: number) => IAutoMovieVector3[];
+
+    /**
+     * Each joint's turn over the whole wave, head to tail: the link behind the
+     * joint against the one ahead, about the frames' shared normal `+Z × side`,
+     * so a positive turn turns the link behind's `+Z` toward the side. A wave
+     * that bends nothing turns every joint by zero. Solved when called, so read
+     * it once.
+     *
+     * @returns One turn range per joint, one fewer than the links.
+     */
+    turns: () => IAutoMovieEngineMotionChainWave.ITurn[];
+  }
+
+  /** The least and greatest turn of one joint over a wave. */
+  export interface ITurn {
+    /** The least turn, degrees. */
+    minimum: number;
+
+    /** The greatest turn, degrees. */
+    maximum: number;
   }
 
   /** Why a wave is refused. */

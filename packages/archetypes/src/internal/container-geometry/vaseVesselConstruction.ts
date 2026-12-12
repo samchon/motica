@@ -12,9 +12,10 @@ import { drawVesselConstruction } from "./drawVesselConstruction";
 export function vaseVesselConstruction(
   params: Omit<AutoMovieArchetypeVessel.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<VesselConstructionVaseContact, AutoMovieArchetypeVessel.Dimension> {
-  const { builder, d }: ReturnType<typeof drawVesselConstruction<VesselConstructionVaseContact>> =
-    drawVesselConstruction<VesselConstructionVaseContact>("vase", params, seed);
+): AutoMovieArchetype.IConstruction<VesselConstructionVaseContact, AutoMovieArchetypeVessel.Dimension> {
+  const admitted = drawVesselConstruction<VesselConstructionVaseContact>("vase", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   builder.affordance({
     id: "body",
     kind: "handle",
@@ -28,5 +29,5 @@ export function vaseVesselConstruction(
     grip: "power",
     aperture: d.diameter,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

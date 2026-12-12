@@ -30,7 +30,11 @@ export namespace IAutoMovieSampleContactSurfaceResponse {
     radius: number;
     /** Accumulation weight per N s. */
     weightPerImpulse: number;
-    /** Positive decay time, seconds; Infinity retains marks. */
+    /**
+     * Positive decay time, seconds; Infinity retains marks.
+     *
+     * @exclusiveMinimum 0
+     */
     decayDuration: number;
     /** Formula-derived N s for geometric contacts. */
     geometricImpulses: Readonly<Record<string, number>>;

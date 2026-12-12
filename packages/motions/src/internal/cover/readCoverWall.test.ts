@@ -6,13 +6,15 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { ICoverWallContext } from "./ICoverWallContext";
 import { readCoverWall } from "./readCoverWall";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { ICoverFace } from "./ICoverFace";
 
 test("reads the wall axes and width in its displayed world frame", () => {
   const readSeconds: number[] = [];
-  const face = readCoverWall(wallContext(4, false, readSeconds), "wall", "face");
+  const face: ICoverFace = requireMotionValue(readCoverWall(wallContext(4, false, readSeconds), "wall", "face"));
 
   assert.deepEqual(readSeconds, [2.75]);
   assert.deepEqual(face.center, { x: 3, y: 0, z: -2 });
@@ -33,17 +35,12 @@ test("refuses unavailable wall geometry before reading the displayed frame", () 
     { width: 0, moving: false, face: "face" },
     { width: 4, moving: true, face: "face" },
   ];
-  for (const { width, moving, face } of requests)
-    assert.throws(
-      () => readCoverWall(wallContext(width, moving, readSeconds), "wall", face),
-      (error: unknown): boolean => {
-        assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-        assert.equal(error.kind, "affordance");
-        assert.equal(error.axis, "face");
-        assert.equal(error.value, face);
-        return true;
-      },
-    );
+  for (const { width, moving, face } of requests) {
+    const wall: ReturnType<typeof readCoverWall> = readCoverWall(wallContext(width, moving, readSeconds), "wall", face);
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(wall);
+    assert.equal(wall.value, null);
+    assert.deepEqual([error.kind, error.axis, error.value], ["affordance", "face", face]);
+  }
   assert.deepEqual(readSeconds, []);
 });
 

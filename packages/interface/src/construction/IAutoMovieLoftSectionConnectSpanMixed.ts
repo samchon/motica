@@ -42,6 +42,8 @@ export interface IAutoMovieLoftSectionConnectSpanMixed {
   /**
    * With nativeEnd inside, the length of each ramp in millimetres, positive and
    * at most half the span. Absent otherwise.
+   *
+   * @exclusiveMinimum 0
    */
   taper?: number;
 

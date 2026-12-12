@@ -3,6 +3,8 @@ import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain, IAutoMovieLoftSectionSourceBinding, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
 import { create } from "../../curve/engineViewOutline/create";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { validate } from "./validate";
 
 const constant = (v: number): IAutoMovieViewOutline.IOutline => {
@@ -12,7 +14,7 @@ const constant = (v: number): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: v },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const data: IAutoMovieLoftViewSource.ISource = {
@@ -42,24 +44,24 @@ const bound: IAutoMovieLoftChain = { ...base, nativeSource: { kind: "view", data
 
 describe("validate", () => {
   test("returns nothing for a chain without a native source", () => {
-    assert.equal(validate(base, 0, 1), null);
+    assert.equal(requireGeometryValue(validate(base, 0, 1)), null);
   });
 
   test("returns the native source of a span whose rows still match", () => {
-    assert.equal(validate(bound, 1, 2), bound.nativeSource);
+    assert.equal(requireGeometryValue(validate(bound, 1, 2)), bound.nativeSource);
   });
 
   test("refuses a changed basis or rule by the chain's name", () => {
-    assert.throws(() => validate({ ...bound, rule: "sagittal" }, 0, 1), /native source of torso has a changed basis\/rule/);
+    assert.match(readGeometryRefusal(validate({ ...bound, rule: "sagittal" }, 0, 1)), /native source of torso has a changed basis\/rule/);
     const { basis: _, ...harmonic } = bound;
-    assert.throws(() => validate(harmonic, 0, 1), /changed basis\/rule/);
+    assert.match(readGeometryRefusal(validate(harmonic, 0, 1)), /changed basis\/rule/);
   });
 
   test("refuses a span endpoint rewritten after binding", () => {
     const rewritten: IAutoMovieLoftChain = { ...bound, layers: [layer(0), { ...layer(5), coefficients: [5, 2] }, layer(10)] };
-    assert.throws(() => validate(rewritten, 1, 2), /rows of torso at 5 were rewritten/);
+    assert.match(readGeometryRefusal(validate(rewritten, 1, 2)), /rows of torso at 5 were rewritten/);
     // Only the span's own endpoints are checked.
-    assert.equal(validate(rewritten, 0, 0), rewritten.nativeSource);
+    assert.equal(requireGeometryValue(validate(rewritten, 0, 0)), rewritten.nativeSource);
   });
 
   test("refuses a stale section endpoint before reading the source", () => {
@@ -72,6 +74,6 @@ describe("validate", () => {
         binding: row(1),
       },
     };
-    assert.throws(() => validate({ ...base, layers: [stale, layer(5)] }, 0, 1), /stale or malformed/);
+    assert.match(readGeometryRefusal(validate({ ...base, layers: [stale, layer(5)] }, 0, 1)), /stale or malformed/);
   });
 });

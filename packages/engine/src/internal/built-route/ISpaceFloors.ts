@@ -9,7 +9,7 @@ export interface ISpaceFloors {
   available: IBuiltRouteFloor[];
 
   /**
-   * Floors not yet available, each with the second it becomes so.
+   * Future surfaces whose membership is read only to diagnose a refusal.
    */
   later: ILaterFloor[];
 }

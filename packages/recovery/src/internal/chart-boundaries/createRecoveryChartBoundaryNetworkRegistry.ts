@@ -4,12 +4,24 @@ import type {
   IAutoMovieRecoveryBoundaryCut,
   IAutoMovieRecoveryChartBoundaryNetwork,
   IAutoMovieRecoveryChartBoundaryNetworkRegistry,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /** Create the registry for one selected boundary network. */
 export function createRecoveryChartBoundaryNetworkRegistry(
   input: IAutoMovieRecoveryChartBoundaryNetwork.IInput,
-): IAutoMovieRecoveryChartBoundaryNetworkRegistry.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartBoundaryNetworkRegistry.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A complete private chart registry with consistent source keys and insertion provenance.",
+      reason,
+      "Correct the named chart, physical observation or base-edge insertion.",
+    );
+  }
   /** An unordered name pair; the low name's length prefix keeps the key injective. */
   function pair(a: string, b: string): string {
     const [low, high]: [string, string] = a < b ? [a, b] : [b, a];
@@ -50,12 +62,15 @@ export function createRecoveryChartBoundaryNetworkRegistry(
   > = new Map();
   const declaredPoints: Map<string, Readonly<AutoMovieVector3Tuple>[]> =
     new Map();
-  for (const chart of input.charts) {
+  for (const [chartIndex, chart] of input.charts.entries()) {
+    const path: string = `$input.charts[${chartIndex}]`;
     if (!chart)
-      throw new Error(
+      return refuse(
+        path, chart,
         "Every private chart needs its insertion provenance array",
       );
-    for (const cut of chart.insertions) {
+    for (const [index, cut] of chart.insertions.entries()) {
+      const address: string = `${path}.insertions[${index}]`;
       if (
         !cut.edgeKeys.every((key: string): boolean => key.length > 0) ||
         cut.edgeKeys[0] === cut.edgeKeys[1] ||
@@ -63,7 +78,8 @@ export function createRecoveryChartBoundaryNetworkRegistry(
         cut.fractionFromFirst <= 0 ||
         cut.fractionFromFirst >= 1
       )
-        throw new Error(
+        return refuse(
+          address, cut,
           "Complete noncollapsed base-edge insertion provenance is required",
         );
       const endpoints: [string, string] =
@@ -76,11 +92,12 @@ export function createRecoveryChartBoundaryNetworkRegistry(
             ? cut.fractionFromFirst
             : 1 - cut.fractionFromFirst;
       if (fraction <= 0 || fraction >= 1)
-        throw new Error("Canonical insertion reflection collapsed its phase");
+        return refuse(`${address}.fractionFromFirst`, cut.fractionFromFirst, "Canonical insertion reflection collapsed its phase");
       const old: IRecoveryChartBoundaryNetworkRegistryOld | undefined =
         insertionKeys.get(cut.key);
       if (old && (old.base !== base || old.fraction !== fraction))
-        throw new Error(
+        return refuse(
+          `${address}.key`, { key: cut.key, previous: old, current: { base, fraction } },
           "One inserted physical key has conflicting base-edge ancestry",
         );
       insertionKeys.set(cut.key, { base, fraction });
@@ -107,38 +124,40 @@ export function createRecoveryChartBoundaryNetworkRegistry(
     names: Set<string> = new Set(),
     breaks: Set<string> = new Set();
   const charts: IAutoMovieRecoveryChartBoundaryNetwork.IResult["charts"] = [];
-  for (const chart of input.charts) {
+  for (const [index, chart] of input.charts.entries()) {
+    const path: string = `$input.charts[${index}]`;
     if (
       !chart.name ||
       names.has(chart.name) ||
       chart.verticesMm.length !== chart.physicalKeys.length ||
       chart.sides.length !== 4
     )
-      throw new Error(
+      return refuse(
+        path, { name: chart.name, points: chart.verticesMm.length, keys: chart.physicalKeys.length, sides: chart.sides.length },
         "Unique private charts need aligned points, keys, triangles and four sides",
       );
     names.add(chart.name);
     for (let i: number = 0; i < chart.verticesMm.length; i++) {
       const key: string = chart.physicalKeys[i]!,
         point: Readonly<AutoMovieVector3Tuple> = chart.verticesMm[i]!;
-      if (!key) throw new Error("Private physical observations must be named");
+      if (!key) return refuse(`${path}.physicalKeys[${i}]`, key, "Private physical observations must be named");
       const old: Readonly<AutoMovieVector3Tuple> | undefined = points.get(key);
       if (
         old &&
         !insertionKeys.has(key) &&
         old.some((v: number, k: number): boolean => v !== point[k])
       )
-        throw new Error("One original physical key has conflicting points");
+        return refuse(`${path}.verticesMm[${i}]`, { key, previous: old, current: point }, "One original physical key has conflicting points");
       if (!old) points.set(key, [...point]);
     }
-    for (const side of chart.sides) {
+    for (const [sideIndex, side] of chart.sides.entries()) {
       if (
         side.length < 2 ||
         side.some(
           (id: number): boolean => id < 0 || id >= chart.verticesMm.length,
         )
       )
-        throw new Error("A private side must address an ordered point path");
+        return refuse(`${path}.sides[${sideIndex}]`, side, "A private side must address an ordered point path");
       breaks.add(chart.physicalKeys[side[0]!]!);
       breaks.add(chart.physicalKeys[side.at(-1)!]!);
     }
@@ -148,7 +167,8 @@ export function createRecoveryChartBoundaryNetworkRegistry(
       chart.sides[2][0] !== chart.sides[3].at(-1) ||
       chart.sides[3][0] !== chart.sides[0][0]
     )
-      throw new Error(
+      return refuse(
+        `${path}.sides`, chart.sides,
         "The four ordered private sides do not share their quarter-corner occurrences",
       );
     charts.push({
@@ -197,7 +217,8 @@ export function createRecoveryChartBoundaryNetworkRegistry(
       insertionKeys.has(endpoints[0]) ||
       insertionKeys.has(endpoints[1])
     )
-      throw new Error(
+      return refuse(
+        "$input.charts", endpoints,
         "A base edge needs two original physical endpoints, not unresolved nested ancestry",
       );
     let previous: Readonly<AutoMovieVector3Tuple> = a;
@@ -207,7 +228,7 @@ export function createRecoveryChartBoundaryNetworkRegistry(
         point.every((v: number, k: number): boolean => v === previous[k]) ||
         point.every((v: number, k: number): boolean => v === b[k])
       )
-        throw new Error("A canonical cut point is collapsed");
+        return refuse("$input.charts", { endpoints, fraction: cut.fraction, point }, "A canonical cut point is collapsed");
       for (const key of cut.aliases) {
         aliases.set(key, cut.key);
         const old: Readonly<AutoMovieVector3Tuple> | undefined =
@@ -225,8 +246,8 @@ export function createRecoveryChartBoundaryNetworkRegistry(
       previous = point;
     }
   }
-  for (const chart of input.charts)
-    for (const cut of chart.insertions) {
+  for (const [chartIndex, chart] of input.charts.entries())
+    for (const [index, cut] of chart.insertions.entries()) {
       const ancestry: IRecoveryChartBoundaryNetworkRegistryAncestry =
         insertionKeys.get(cut.key)!;
       const expected: Readonly<AutoMovieVector3Tuple> = blend(
@@ -245,7 +266,9 @@ export function createRecoveryChartBoundaryNetworkRegistry(
             ),
         )
       )
-        throw new Error(
+        return refuse(
+          `$input.charts[${chartIndex}].insertions[${index}].pointMm`,
+          { observed: cut.pointMm, expected, canonical },
           "An insertion point contradicts its declared affine base-edge observation",
         );
       maximumPointChange = Math.max(
@@ -263,21 +286,24 @@ export function createRecoveryChartBoundaryNetworkRegistry(
   const diagnostics: string[] = [];
 
   return {
-    cuts,
-    insertionKeys,
-    declaredPoints,
-    points,
-    charts,
-    aliases,
-    orderedCuts,
-    canonicalBreaks,
-    diagnostics,
-    maximumPointChange,
-    pair,
-    indexed,
-    compare: AutoMovieEngineText.compareCodeUnits,
-    blend,
-    normal,
+    success: true,
+    value: {
+      cuts,
+      insertionKeys,
+      declaredPoints,
+      points,
+      charts,
+      aliases,
+      orderedCuts,
+      canonicalBreaks,
+      diagnostics,
+      maximumPointChange,
+      pair,
+      indexed,
+      compare: AutoMovieEngineText.compareCodeUnits,
+      blend,
+      normal,
+    },
   };
 }
 

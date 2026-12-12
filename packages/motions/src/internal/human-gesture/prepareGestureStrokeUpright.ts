@@ -12,7 +12,7 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanFrame } from "../floor-support/crawl/prepareHumanFrame";
-import { prepareSolveHumanHandDirection } from "../hand-kinematics/prepareSolveHumanHandDirection";
+import { prepareHumanHandDirection } from "../hand-kinematics/prepareHumanHandDirection";
 import { prepareFacing as humanHandPrepareFacing } from "../hand-placement/human-hand/prepareFacing";
 import { prepareRotation } from "../hand-placement/human-hand/prepareRotation";
 import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
@@ -69,8 +69,8 @@ export function prepareGestureStrokeUpright(
     preparePlaceHumanTargetGrid(body, side);
   const rotation: ReturnType<typeof prepareRotation> =
     prepareRotation(side);
-  const forwardAt: ReturnType<typeof prepareSolveHumanHandDirection> =
-    prepareSolveHumanHandDirection(side, "forward");
+  const forwardAt: ReturnType<ReturnType<typeof prepareHumanHandDirection>> =
+    prepareHumanHandDirection(side)("forward");
   return (
     u: number,
     input: IGestureStrokeInput,

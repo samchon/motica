@@ -6,7 +6,11 @@ export interface IAutoMovieMotionHumanWater {
   /** The surface's height, world metres. */
   surface: number;
 
-  /** Positive density in kg/m³. Omit to use 1,000 kg/m³. */
+  /**
+   * Positive density in kg/m³. Omit to use 1,000 kg/m³.
+   *
+   * @exclusiveMinimum 0
+   */
   density?: number;
 
   /**
@@ -20,7 +24,11 @@ export interface IAutoMovieMotionHumanWater {
 export namespace IAutoMovieMotionHumanWater {
   /** Prescribed bone motion for a stroke starting from rest. */
   export interface IStroke {
-    /** Positive duration in seconds. */
+    /**
+     * Positive duration in seconds.
+     *
+     * @exclusiveMinimum 0
+     */
     duration: number;
 
     /** World horizontal unit heading. */

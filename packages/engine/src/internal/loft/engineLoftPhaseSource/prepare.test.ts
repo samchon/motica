@@ -1,6 +1,7 @@
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieLoftPhaseSource, IAutoMovieResult, IAutoMovieViewConic } from "@automovie/interface";
+import type { IAutoMovieLoftPhaseSource, IAutoMovieViewConic, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { NUMBER } from "../../conic/engineConicFieldJet/NUMBER";
 import { curvatures } from "../../conic/engineConicPreparation/curvatures";
@@ -20,7 +21,11 @@ const SHAPE: string =
 describe("prepare", () => {
   test("gives two stations the linear cardinal slopes and no curvature", () => {
     const curves: IAutoMovieViewConic.ICurve[] = [circle(2), circle(4)];
-    const result: IAutoMovieResult<IAutoMovieLoftPhaseSource.ISource> = prepare([0, 1], curves);
+    const result: IAutoMovieResult<
+      IAutoMovieLoftPhaseSource.ISource,
+      IAutoMovieGeometryError,
+      null
+    > = prepare([0, 1], curves);
     assert.deepEqual(result, {
       success: true,
       value: {
@@ -47,27 +52,18 @@ describe("prepare", () => {
       [[-Number.MAX_VALUE, Number.MAX_VALUE], 2],
     ] as const)
       assert.deepEqual(
-        prepare(coordinates, Array.from({ length: count }, (): IAutoMovieViewConic.ICurve => circle(1))),
-        { success: false, reason: SHAPE },
+        readGeometryRefusal(prepare(coordinates, Array.from({ length: count }, (): IAutoMovieViewConic.ICurve => circle(1)))),
+        SHAPE,
       );
   });
 
   test("refuses a failed curve, missing quarters and malformed quarter data", () => {
-    assert.deepEqual(prepare([0, 1], [circle(1), { quarters: [], failure: "refused" }]), {
-      success: false,
-      reason: "native phase source is not admitted: refused",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare([0, 1], [circle(1), { quarters: [], failure: "refused" }])), "native phase source is not admitted: refused");
     const three: IAutoMovieViewConic.ICurve = circle(1);
     three.quarters = three.quarters.slice(0, 3);
-    assert.deepEqual(prepare([0, 1], [circle(1), three]), {
-      success: false,
-      reason: "native phase source is not admitted: four quarters required",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare([0, 1], [circle(1), three])), "native phase source is not admitted: four quarters required");
     const flat: IAutoMovieViewConic.ICurve = circle(1);
     flat.quarters[2]!.shoulder = 1;
-    assert.deepEqual(prepare([0, 1], [circle(1), flat]), {
-      success: false,
-      reason: "native phase source has malformed quarter data",
-    });
+    assert.deepEqual(readGeometryRefusal(prepare([0, 1], [circle(1), flat])), "native phase source has malformed quarter data");
   });
 });

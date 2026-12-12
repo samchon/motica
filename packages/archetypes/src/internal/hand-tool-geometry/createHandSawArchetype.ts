@@ -7,7 +7,7 @@ import { AutoMovieArchetypeHandSaw } from "../../props/AutoMovieArchetypeHandSaw
 import { HAND_TOOL_DRAW_BLADE_DEPTH } from "./HAND_TOOL_DRAW_BLADE_DEPTH";
 import { HAND_TOOL_DRAW_GRIP } from "./HAND_TOOL_DRAW_GRIP";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
 /** Build a hand saw with its blade running along model `+Y`. */
@@ -17,19 +17,17 @@ export function createHandSawArchetype(
     "id" | "length" | "gripDiameter" | "mass" | "blade"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHandSaw.Affordance,
   AutoMovieArchetypeHandSaw.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"saw", AutoMovieArchetypeHandSaw.Affordance> =
-    prepareHandToolDraw<"saw", AutoMovieArchetypeHandSaw.Affordance>(
-      "saw",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"saw", AutoMovieArchetypeHandSaw.Affordance>(
+    "saw",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
   const radius: number = d.gripDiameter / 2;
 
@@ -120,5 +118,5 @@ export function createHandSawArchetype(
     extent: null,
     length: d.blade,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

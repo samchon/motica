@@ -8,6 +8,7 @@ import type {
 import { humanSiteDefinitionOf } from "../../calibration/site-definition/humanSiteDefinitionOf";
 import { humanConstructionViewOf } from "../../construction/construction-view/humanConstructionViewOf";
 import { humanToePartSource } from "./humanToePartSource";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Prepare the actual original once, leaving realization to the caller.
@@ -23,13 +24,12 @@ import { humanToePartSource } from "./humanToePartSource";
 export function humanToePartDefine(
   input: IAutoMovieHumanToePart.IInput,
 ): IAutoMovieHumanToePart.IDefinition {
-  const declaration: IAutoMovieHumanToePart.ISourceResult = humanToePartSource(
+  const source: IAutoMovieHumanToePart.ISourceResult = humanToePartSource(
     input,
   );
-  if (!declaration.success) {
-    const { success: _success, ...failure } = declaration;
-    return failure;
-  }
+  const declaration: IAutoMovieHumanToePart.ISource | null = source.value.source;
+  if (!source.success || declaration === null)
+    return { part: null, view: null, diagnostics: source.value.diagnostics };
   const prepared: IAutoMovieHumanSourceDefinition =
     humanSiteDefinitionOf(declaration);
   if (prepared.part === null) return prepared;
@@ -48,7 +48,7 @@ export function humanToePartDefine(
           producer: `view.${input.name}`,
           level: 2,
           contract: "axis",
-          detail: axis.reason,
+          detail: humanResultReason(axis),
         },
       ],
     };

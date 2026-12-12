@@ -2,9 +2,11 @@ import type { IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { equineBreathingDisplay } from "../quadruped-anatomy/equineBreathingDisplay";
 import type { IQuadrupedFootingFramedPlane } from "./IQuadrupedFootingFramedPlane";
 import type { IQuadrupedFootingSource } from "./IQuadrupedFootingSource";
 import type { QuadrupedRestFloorPartFloor } from "./QuadrupedRestFloorPartFloor";
+import { displayQuadrupedFootingPart } from "./displayQuadrupedFootingPart";
 import { frameQuadrupedFootingPlane } from "./frameQuadrupedFootingPlane";
 import { preparePoseQuadrupedRestFloor } from "./preparePoseQuadrupedRestFloor";
 import { prepareQuadrupedFootingOverlap } from "./prepareQuadrupedFootingOverlap";
@@ -41,8 +43,9 @@ export function prepareQuadrupedFootingClearance(
       ...frameQuadrupedFootingPlane(plane),
     }),
   );
+  const display: ReturnType<typeof equineBreathingDisplay> = equineBreathingDisplay(source);
   const floors: readonly QuadrupedRestFloorPartFloor[] = preparePoseQuadrupedRestFloor(
-    source,
+    source, source.parts, display,
   );
   return (model: Pick<IQuadrupedFootingSource, "parts" | "convexCells">, placement: IAutoMovieTransform): number => {
     let lift: number = 0;
@@ -51,7 +54,10 @@ export function prepareQuadrupedFootingClearance(
         throw new RangeError(
           `Footing clearance needs a posed solid ${part.id}`,
         );
-      if (part.geometry.type === "primitive" && part.geometry.shape.type === "plane")
+      if (
+        displayQuadrupedFootingPart(part, model.convexCells, display?.ribcage) ||
+        (part.geometry.type === "primitive" && part.geometry.shape.type === "plane")
+      )
         continue;
       const floor: QuadrupedRestFloorPartFloor = floors[index]!;
       const world: IAutoMovieTransform =

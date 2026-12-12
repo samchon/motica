@@ -23,6 +23,8 @@ export interface IAutoMovieMeshSeparationAttachment {
   /**
    * Nonempty original triangle ordinal sequence including the seat triangle.
    * Each listed triangle must contain every positive-weight seat corner.
+   *
+   * @minItems 1
    */
   supports: readonly number[];
 }

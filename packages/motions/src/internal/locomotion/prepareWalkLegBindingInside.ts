@@ -25,7 +25,7 @@ export function prepareWalkLegBindingInside(
   shape: IAutoMovieMotionHumanColliders.IPlaced["shapes"][number],
 ): (local: IAutoMovieVector3, floor: number) => number {
   if (shape.kind !== "hull") {
-    const distance: AutoMovieEnginePhysics.ISegmentDistance =
+    const distance: AutoMovieEnginePhysics.SegmentDistance =
       AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(
         WALK_LEG_CAPSULES_IDENTITY,
       );

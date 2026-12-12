@@ -54,11 +54,13 @@ describe("fractureSeparate", () => {
     const short = fractureSeparate({ ...separation(split), velocities: VELOCITIES.slice(0, 1) });
     assert.equal(short.success, false);
     if (!short.success) {
-      assert.equal(short.type, "velocity-count");
-      assert.equal(short.axis, "velocities.length");
-      assert.equal(short.value, 1);
+      assert.equal(short.errors[0]!.cause, "velocity-count");
+      assert.equal(short.errors[0]!.axis, "velocities.length");
+      assert.equal(short.errors[0]!.value, 1);
+      assert.ok(short.value !== null);
+      assert.equal(short.value.end, split.instant.time);
       assert.deepEqual(
-        [short.feasible?.type === "range" ? short.feasible.minimum : undefined, short.feasible?.type === "range" ? short.feasible.maximum : undefined],
+        [short.errors[0]!.feasible?.kind === "range" ? short.errors[0]!.feasible.minimum : undefined, short.errors[0]!.feasible?.kind === "range" ? short.errors[0]!.feasible.maximum : undefined],
         [2, 2],
       );
     }
@@ -70,9 +72,11 @@ describe("fractureSeparate", () => {
       const refused = fractureSeparate({ ...separation(split), ...change });
       assert.equal(refused.success, false, label);
       if (refused.success) continue;
-      assert.equal(refused.type, "floor", label);
-      assert.equal(refused.axis, "floor", label);
-      assert.ok(Math.abs((refused.value as number) - time) < 1e-9, label);
+      assert.equal(refused.errors[0]!.cause, "floor", label);
+      assert.equal(refused.errors[0]!.axis, "floor", label);
+      const observed = refused.errors[0]!.value;
+      assert.ok(typeof observed === "number" && Math.abs(observed - time) < 1e-9, label);
+      assert.ok(refused.value !== null && Math.abs(refused.value.end - time) < 1e-9, label);
     }
   });
 });
@@ -135,13 +139,15 @@ function fractured(rotation: IAutoMovieQuaternion): AutoMovieMotionProp.IFractur
     time: 4.25,
     geometry: { corners, sites: [{ x: 5 / 8, y: 1 / 2, z: 1 / 2 }, { x: 1 / 8, y: 1 / 2, z: 1 / 2 }] },
   });
-  if (!split.success) throw new Error(split.fix);
+  if (!split.success) throw new Error(split.errors[0]!.fix);
+  assert.ok(split.value !== null);
   return split.value;
 }
 
 /** The plan of an admitted separation. */
 function admitted(result: ReturnType<typeof fractureSeparate>): AutoMovieMotionProp.IFractureSeparationPlan {
-  if (!result.success) throw new Error(result.fix);
+  if (!result.success) throw new Error(result.errors[0]!.fix);
+  assert.ok(result.value !== null);
   return result.value;
 }
 

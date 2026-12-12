@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyPreparation,
   IAutoMovieHumanBodySources,
   IAutoMovieHumanParameters,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyPreparationComplete } from "../body-preparation/humanBodyPreparationComplete";
@@ -14,7 +16,7 @@ import { humanBodyLawPrepareSources } from "./humanBodyLawPrepareSources";
 export function humanBodyLawPrepare(
   params: IAutoMovieHumanParameters,
   original?: IAutoMovieHumanBodySources.IOriginal,
-): IAutoMovieHumanBodyPreparation.IOutput {
+): IAutoMovieResult<IAutoMovieHumanBodyPreparation.IOutput, IAutoMovieGeometryError, null> {
   return humanBodyPreparationComplete(
     original ?? humanBodyLawPrepareSources(params),
   );

@@ -1,35 +1,20 @@
 import type {
   IAutoMovieGeometry,
-  IAutoMovieRealizeBicubicAtlas64,
   IAutoMovieRealizeGeometry,
 } from "@automovie/interface";
 
-import { realizeBicubicAtlas64 } from "../bicubic-atlas/realizeBicubicAtlas64";
-import { tessellateToMesh } from "./tessellateToMesh";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
+import { realizeGeometryResult } from "./realizeGeometryResult";
 
 export function realizeGeometry(
   geometry: IAutoMovieGeometry,
   requirement: "complete" | "display" = "display",
 ): IAutoMovieRealizeGeometry.IResult {
-  switch (geometry.type) {
-    case "primitive":
-      return {
-        mesh: tessellateToMesh(geometry.shape),
-        complete: true,
-        diagnostics: [],
-      };
-    case "mesh":
-      return { mesh: geometry.mesh, complete: true, diagnostics: [] };
-    case "bicubic-atlas": {
-      const realized: IAutoMovieRealizeBicubicAtlas64.IResult =
-        realizeBicubicAtlas64(geometry);
-      if (requirement === "complete" && !realized.complete)
-        throw new Error(
-          `Bicubic atlas processing is incomplete: ${realized.diagnostics.join("; ")}`,
-        );
-      return realized;
-    }
-    default:
-      throw new Error("Unknown public geometry recipe");
-  }
+  const realized = realizeGeometryResult(geometry);
+  if (realized.success) return realized.value;
+  if (requirement === "display" && realized.value !== null)
+    return realized.value;
+  throw new Error(
+    `Bicubic atlas processing is incomplete: ${readGeometryFailureReason(realized)}`,
+  );
 }

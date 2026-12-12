@@ -43,7 +43,7 @@ describe("legged frog hop", () => {
     };
     const result: ReturnType<typeof frogHop> =
       frogHop(props);
-    if (!result.success) throw new Error(result.fix);
+    if (!result.success) throw new Error(result.errors.map(({ reason }) => reason).join("\n"));
 
     const plan: typeof result.value = result.value;
     const preparedReads: number = groundReads;
@@ -108,12 +108,14 @@ describe("legged frog hop", () => {
     predicate(
       "a traveling hop reports that only zero distance is admitted",
       !refused.success &&
-        refused.type === "distance" &&
-        refused.axis === "distance" &&
-        refused.value === 0.001 &&
-        refused.feasible?.type === "range" &&
-        refused.feasible.minimum === 0 &&
-        refused.feasible.maximum === 0,
+        refused.errors.some((error) =>
+          error.cause === "distance" &&
+          error.axis === "distance" &&
+          error.value === 0.001 &&
+          error.feasible?.kind === "range" &&
+          error.feasible.minimum === 0 &&
+          error.feasible.maximum === 0,
+        ),
     );
   });
 });

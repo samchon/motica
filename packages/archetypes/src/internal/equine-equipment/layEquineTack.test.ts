@@ -7,10 +7,11 @@ import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { EQUINE_SADDLE_WEIGHT } from "./EQUINE_SADDLE_WEIGHT";
 import { EQUINE_SIDE_SADDLE_WEIGHT } from "./EQUINE_SIDE_SADDLE_WEIGHT";
 import { saddleEquinePack } from "./saddleEquinePack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("layEquineTack", (): void => {
   function horse(tack: AutoMovieArchetypeEquine.Tack) {
-    return AutoMovieArchetypeHorse.create({ tack }, 91);
+    return requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack }, 91));
   }
   function ids(model: ReturnType<typeof horse>): string[] {
     return model.affordances.map((affordance): string => affordance.id);

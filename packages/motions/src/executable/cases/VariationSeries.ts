@@ -1,8 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanPerformer,
+  IAutoMovieProficiency,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,21 +26,22 @@ export namespace VariationSeries {
   export const RATIO: number = 2;
 
   /*
-   * One performer, trained, at the origin facing +Z, and an optional partner a
-   * gap ahead facing back.
+   * One performer at the origin facing +Z, trained by default, and an
+   * optional partner a gap ahead facing back.
    */
   export function perform(
     body: IAutoMovieMotionHumanBody,
     chain: AutoMovieMotionHumanChain,
     partner?: IPerformPartner,
-  ): IAutoMovieMotionHumanPerformance.IView {
+    proficiency: IAutoMovieProficiency = { type: "level", level: "trained" },
+  ): ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> {
     const performers: IAutoMovieMotionHumanPerformer[] = [
       {
         subject: "a",
         body,
         at: { x: 0, y: 0, z: 0 },
         yaw: 0,
-        proficiency: { type: "level", level: "trained" },
+        proficiency,
       },
     ];
     if (partner !== undefined)
@@ -51,7 +52,7 @@ export namespace VariationSeries {
         yaw: 180,
         proficiency: { type: "level", level: "trained" },
       });
-    return new AutoMovieMotionHumanPerformance({
+    return AutoMovieMotionHumanPerformance.prepare({
       seed: "variation",
       performers,
       composition: chain.node,

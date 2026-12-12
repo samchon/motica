@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createKendoArmourArchetype } from "./createKendoArmourArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** The repository's provisional kendo armour bands, metres: width, height and depth by piece. */
 const BANDS = {
@@ -16,7 +17,7 @@ const BANDS = {
 /** The armour's padding thickness, metres. */
 const PAD: number = 0.02;
 
-type Armour = ReturnType<typeof createKendoArmourArchetype>;
+type Armour = Extract<ReturnType<typeof createKendoArmourArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 function near(actual: number, expected: number, label: string): void {
   assert(Math.abs(actual - expected) <= 1e-9, `${label}: ${actual}, ${expected} expected`);
@@ -32,7 +33,7 @@ function sweep(kind: keyof typeof BANDS, axis: "x" | "y" | "z", dimension: "widt
     minimum: BANDS[kind][dimension][0],
     maximum: BANDS[kind][dimension][1],
     source: `provisional (${axis})`,
-    measure: (s: number): number => measure(createKendoArmourArchetype({ kind }, s)),
+    measure: (s: number): number => measure(requireArchetypeFixture(createKendoArmourArchetype({ kind }, s))),
   };
 }
 
@@ -55,7 +56,7 @@ describe("createKendoArmourArchetype", (): void => {
   });
 
   test("builds the men round the head: the grille before the face, the flaps below, the throat flap under the grille", (): void => {
-    const men: Armour = createKendoArmourArchetype({ kind: "men", width: 0.26, height: 0.32, depth: 0.28 }, 1);
+    const men: Armour = requireArchetypeFixture(createKendoArmourArchetype({ kind: "men", width: 0.26, height: 0.32, depth: 0.28 }, 1));
     assert.equal(men.name, "kendo men");
     near(archetypeExtent(men, "y", ["shell"]).high, 0.32, "crown");
     near(archetypeExtent(men, "z", ["grille"]).high, 0.14, "grille's face");
@@ -70,7 +71,7 @@ describe("createKendoArmourArchetype", (): void => {
   });
 
   test("stands the do its depth before the trunk and opens its strike targets toward the flanks", (): void => {
-    const plate: Armour = createKendoArmourArchetype({ kind: "do", width: 0.4, height: 0.44, depth: 0.08 }, 2);
+    const plate: Armour = requireArchetypeFixture(createKendoArmourArchetype({ kind: "do", width: 0.4, height: 0.44, depth: 0.08 }, 2));
     near(archetypeExtent(plate, "z", ["plate"]).high, 0.08, "plate's face");
     near(archetypeExtent(plate, "z", ["plate"]).size, PAD, "plate thickness");
     near(archetypeExtent(plate, "y", ["plate"]).low + archetypeExtent(plate, "y", ["plate"]).high, 0, "centred on the wear point");
@@ -90,7 +91,7 @@ describe("createKendoArmourArchetype", (): void => {
   });
 
   test("joins the kote's cuff to its mitten and targets the forearm's back", (): void => {
-    const kote: Armour = createKendoArmourArchetype({ kind: "kote", width: 0.11, height: 0.34, depth: 0.1 }, 3);
+    const kote: Armour = requireArchetypeFixture(createKendoArmourArchetype({ kind: "kote", width: 0.11, height: 0.34, depth: 0.1 }, 3));
     near(archetypeExtent(kote, "y", ["cuff"]).low, 0, "cuff's open end");
     near(archetypeExtent(kote, "y", ["cuff"]).high, archetypeExtent(kote, "y", ["mitten"]).low, "cuff into the mitten");
     near(archetypeExtent(kote, "y", ["mitten"]).high, 0.34, "fingertips");
@@ -102,7 +103,7 @@ describe("createKendoArmourArchetype", (): void => {
   });
 
   test("hangs the tare's three flaps from the belt without overlap", (): void => {
-    const tare: Armour = createKendoArmourArchetype({ kind: "tare" }, 4);
+    const tare: Armour = requireArchetypeFixture(createKendoArmourArchetype({ kind: "tare" }, 4));
     const belt = archetypeExtent(tare, "x", ["belt"]);
     const [right, middle, left] = (["rightFlap", "middleFlap", "leftFlap"] satisfies string[]).map((id) => archetypeExtent(tare, "x", [id]));
     assert(right !== undefined && middle !== undefined && left !== undefined, "three flaps");

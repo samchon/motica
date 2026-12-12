@@ -6,6 +6,18 @@ import { prepareArticulatedRig } from "./prepareArticulatedRig";
 type Link = IAutoMovieArticulatedRig.IBone<string>;
 type Demand = IAutoMovieArticulatedRigReader.IDemand;
 
+function placedTravel(result: IAutoMovieArticulatedRigReader.IScalarResult): readonly (IAutoMovieTransform | undefined)[] {
+  assert.ok(result.success);
+  return result.value;
+}
+
+function refusedTravel(result: IAutoMovieArticulatedRigReader.IScalarResult, path: string, reason: RegExp): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.path, `$input.travels[${JSON.stringify(path)}]`);
+  assert.match(result.errors[0]!.reason, reason);
+}
+
 const X: IAutoMovieVector3 = { x: 1, y: 0, z: 0 };
 const Y: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
 const Z: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
@@ -116,18 +128,18 @@ describe("prepareArticulatedRig", () => {
     const second = prepare(drive, root, tip, rack);
     assert.deepEqual(first.bones, [root.bone, rack.bone, drive.bone, tip.bone]);
     assert.deepEqual(second.bones, [root.bone, drive.bone, rack.bone, tip.bone]);
-    const placed = first.demand().read(
+    const placed: readonly (IAutoMovieTransform | undefined)[] = placedTravel(first.demand().read(
       undefined,
       undefined,
       [undefined, undefined, 0.25],
       [2],
-    );
-    const reordered = second.demand().read(
+    ));
+    const reordered: readonly (IAutoMovieTransform | undefined)[] = placedTravel(second.demand().read(
       undefined,
       undefined,
       [undefined, 0.25],
       [1],
-    );
+    ));
     assert.deepEqual(placed, [
       reordered[0],
       reordered[2],
@@ -136,12 +148,12 @@ describe("prepareArticulatedRig", () => {
     ]);
     position(placed[2], 0.25, 0, 0);
     position(placed[3], 1, 0, 0.5);
-    const demanded = first.demand([tip.bone]).read(
+    const demanded: readonly (IAutoMovieTransform | undefined)[] = placedTravel(first.demand([tip.bone]).read(
       undefined,
       undefined,
       [undefined, undefined, 0.25],
       [2],
-    );
+    ));
     assert.deepEqual(demanded[3], placed[3]);
     assert.equal(demanded[2], undefined);
   });
@@ -212,22 +224,16 @@ describe("prepareArticulatedRig", () => {
       link("slide", "base", slide(X, 0, 0.5)),
     ).demand();
     position(limited.read()[1], 1, 0, 0);
-    position(limited.read(undefined, undefined, [90], [0])[1], 0, 1, 0);
-    position(continuous.read(undefined, undefined, [450], [0])[1], 0, 1, 0);
+    position(placedTravel(limited.read(undefined, undefined, [90], [0]))[1], 0, 1, 0);
+    position(placedTravel(continuous.read(undefined, undefined, [450], [0]))[1], 0, 1, 0);
     position(
-      drawer.read(undefined, undefined, [undefined, 0.5], [1])[1],
+      placedTravel(drawer.read(undefined, undefined, [undefined, 0.5], [1]))[1],
       0.5,
       0,
       0,
     );
-    assert.throws(
-      () => limited.read(undefined, undefined, [90.01], [0]),
-      /pivot.*declared range/,
-    );
-    assert.throws(
-      () => drawer.read(undefined, undefined, [undefined, 0.501], [1]),
-      /slide.*declared range/,
-    );
+    refusedTravel(limited.read(undefined, undefined, [90.01], [0]), "pivot", /pivot.*declared range/);
+    refusedTravel(drawer.read(undefined, undefined, [undefined, 0.501], [1]), "slide", /slide.*declared range/);
     assert.throws(
       () => drawer.read(undefined, undefined, [1], [0]),
       /No one-axis articulated bone base/,
@@ -336,24 +342,21 @@ function coupled(): Demand {
 describe("articulated rig coupling", () => {
   test("applies a signed ratio and interpolates and clamps a table", () => {
     const demand = coupled();
-    const middle = demand.read(undefined, undefined, [0.5], [0]);
+    const middle: readonly (IAutoMovieTransform | undefined)[] = placedTravel(demand.read(undefined, undefined, [0.5], [0]));
     position(middle[1], 0.5, -0.5, 0);
     position(middle[2], 0.5, 0, 0.5);
-    position(demand.read(undefined, undefined, [-2], [0])[2], -2, 0, 3);
-    position(demand.read(undefined, undefined, [2], [0])[2], 2, 0, 0);
+    position(placedTravel(demand.read(undefined, undefined, [-2], [0]))[2], -2, 0, 3);
+    position(placedTravel(demand.read(undefined, undefined, [2], [0]))[2], 2, 0, 0);
   });
 
   test("derives the leader from the last reversible follower and rejects an explicit conflict", () => {
     const demand = coupled();
     const travel = [undefined, -1.5, 2];
-    position(demand.read(undefined, undefined, travel, [1])[0], 1, 0, 0);
-    position(demand.read(undefined, undefined, travel, [2])[0], -0.5, 0, 0);
-    position(demand.read(undefined, undefined, travel, [1, 2])[0], -0.5, 0, 0);
-    position(demand.read(undefined, undefined, travel, [2, 1])[0], 1, 0, 0);
-    assert.throws(
-      () => demand.read(undefined, undefined, [0, -1.5], [0, 1]),
-      /ratio and its leader lead conflict/,
-    );
+    position(placedTravel(demand.read(undefined, undefined, travel, [1]))[0], 1, 0, 0);
+    position(placedTravel(demand.read(undefined, undefined, travel, [2]))[0], -0.5, 0, 0);
+    position(placedTravel(demand.read(undefined, undefined, travel, [1, 2]))[0], -0.5, 0, 0);
+    position(placedTravel(demand.read(undefined, undefined, travel, [2, 1]))[0], 1, 0, 0);
+    refusedTravel(demand.read(undefined, undefined, [0, -1.5], [0, 1]), "ratio", /ratio and its leader lead conflict/);
   });
 
   test("refuses invalid coupling dependencies and writes to one-way followers", () => {
@@ -390,10 +393,7 @@ describe("articulated rig coupling", () => {
       link("lead", null, slide(X, -1, 1)),
       link("follow", "lead", follows("lead")),
     ).demand();
-    assert.throws(
-      () => oneWay.read(undefined, undefined, [undefined, 0.2], [1]),
-      /cannot be set directly/,
-    );
+    refusedTravel(oneWay.read(undefined, undefined, [undefined, 0.2], [1]), "follow", /cannot be set directly/);
   });
 
   test("checks a lock against resolved follower travel", () => {
@@ -412,23 +412,23 @@ describe("articulated rig coupling", () => {
       link("handle", "door", undefined, frame(1)),
     ).demand();
     position(demand.read()[4], 1, 0, 0);
-    assert.throws(
-      () =>
-        demand.read(
+    refusedTravel(
+      demand.read(
           undefined,
           undefined,
           [undefined, 40, undefined, 90],
           [1, 3],
-        ),
+      ),
+      "bolt",
       /door is locked/,
     );
     position(
-      demand.read(
+      placedTravel(demand.read(
         undefined,
         undefined,
         [undefined, 45, undefined, 90],
         [1, 3],
-      )[4],
+      ))[4],
       0,
       0,
       -1,

@@ -12,7 +12,7 @@ export function solidCycleHeld(
   u: number,
   v: number,
   period: number | undefined,
-): boolean {
+): ReturnType<typeof solidCycleRead> {
   if (cycle.segments === undefined) {
     const whole: IAutoMovieSolidCycle.IExact | undefined =
       cycle.exact?.count === cycle.chart.length ? cycle.exact : undefined;
@@ -20,7 +20,8 @@ export function solidCycleHeld(
       ? whole.kept(u, v)
       : solidCycleRead(cycle, u, v, period);
   }
-  const chords: boolean = solidCycleRead(cycle, u, v, period);
+  const chords = solidCycleRead(cycle, u, v, period);
+  if (!chords.success) return chords;
   const at: IAutoMovieSolidCycle.IFoot = solidCycleFoot(cycle, u, v, period);
   const beside: IAutoMovieSolidCycle.IExactSegment | null =
     cycle.segments[at.segment] ?? null;
@@ -35,5 +36,7 @@ export function solidCycleHeld(
     beside.sense *
     ((b[0] - a[0]) * (w - a[1]) -
       (solidCycleShift(b[1], a[1], period) - a[1]) * (u - a[0]));
-  return side > 0 === beside.exact.kept(u, v) ? !chords : chords;
+  const exact = beside.exact.kept(u, v);
+  if (!exact.success) return exact;
+  return { ...exact, value: side > 0 === exact.value ? !chords.value : chords.value };
 }

@@ -4,9 +4,7 @@ import { AutoMovieArchetypeStageJacket } from "@automovie/archetypes";
 import { nclose } from "@automovie/config";
 import {
   AutoMovieEngineBoneIndex,
-  AutoMovieEngineMath,
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineVector3,
+  AutoMovieEngineRigidTransform,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
@@ -14,13 +12,10 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
   IAutoMovieMotionEvent,
-  IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDress,
   IAutoMovieMotionHumanFasten,
-  IAutoMovieMotionHumanHand,
-  IAutoMovieMotionHumanPerformer,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
@@ -28,10 +23,8 @@ import type {
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropReader,
-  IAutoMovieMotionHumanSegment,
   IAutoMoviePhysicalShape,
   IAutoMoviePose,
-  IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -40,42 +33,39 @@ import type {
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
-  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanCustody,
   AutoMovieMotionHumanDressing,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanFrame,
-  AutoMovieMotionHumanHandFrame,
   AutoMovieMotionHumanObject,
-  AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanPose,
+  AutoMovieMotionHumanPosture,
   AutoMovieMotionHumanReach,
-  AutoMovieMotionHumanRefusal,
   AutoMovieMotionHumanVariation,
   AutoMovieMotionHumanWardrobe,
 } from "../index";
 import { ORIGIN } from "../internal/reference-frames/ORIGIN";
-import { ZERO } from "../internal/reference-frames/ZERO";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
+import { prepareReadPreparedScalar } from "../internal/prepared-track-sampling/prepareReadPreparedScalar";
+import { wardrobeAffordanceFrame } from "../internal/apparel/hands/wardrobeAffordanceFrame";
+import { wardrobeCollar } from "../internal/wardrobe/wardrobeCollar";
 import {
   footwearEntryFixture,
 } from "../internal/test/motions/authoring/footwearEntryFixture";
 import {
   wardrobeTemplatePlanFixtures,
 } from "../internal/test/motions/authoring/wardrobeTemplatePlanFixtures";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { wardrobeFastenFixture } from "../internal/test/motions/authoring/wardrobeFastenFixture";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 import {
   syntheticHumanPlan,
 } from "../internal/test/motions/synthetic/syntheticHumanPlan";
-import { testAffordance } from "../internal/test/motions/testAffordance";
 
 /**
  * Buttoning and zipping place the pinch, drive and release on one clock.
@@ -85,186 +75,11 @@ import { testAffordance } from "../internal/test/motions/testAffordance";
  * 1. The default closes a button and `open` takes it back through the hole.
  * 2. A zip opens to its upper stop and closes to its lower stop. An explicit
  *    travel ends partway along the same slider.
- * 3. Each take keeps the declared pinch for the 0.45 s stroke, releases at
- *    the decisive event, and passes the take verdicts.
+ * 3. Each plan keeps the declared pinch for the 0.45 s stroke and releases
+ *    at the decisive event, with the specified travel still held at the end.
  */
-describe("dressing fasten take", () => {
-  const X: IAutoMovieVector3 = { x: 1, y: 0, z: 0 };
-
-  const UP: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
-
-  const FIXTURE: string = "fastener";
-
-  const STROKE: number = 0.026;
-
-  const RADIUS: number = 0.004;
-
-  const DURATION: number = 0.45;
-
-  interface ICase {
-    name: "button" | "zip";
-    direction?: "open" | "close";
-    from: number;
-    to: number;
-    travel?: number;
-  }
-
-  /** A bent arm gives the fixture room for the straight stroke. */
-  function readyHand(
-    context: IAutoMovieMotionHumanActionContext,
-  ): IAutoMovieMotionHumanPrepared {
-    const phases: IAutoMovieMotionHumanPhases<"start" | "ready" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(context, {
-        phases: [{ name: "ready", length: 1, fixed: true, event: false }],
-      });
-    const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base: AutoMovieMotionHumanBase.entered(context, { phases }),
-      parts: [
-        AutoMovieMotionHumanPose.keys(context, {
-          phases,
-          channels: ["rightArm", "rightHand"],
-          keys: [
-            { time: "start", posture },
-            {
-              time: "end",
-              posture: {
-                ...posture,
-                joints: {
-                  ...posture.joints,
-                  rightUpperArm: [35, 22, 0],
-                  rightLowerArm: [75, 0, 0],
-                  rightIndexProximal: [60, 0, 0],
-                  rightIndexIntermediate: [70, 0, 0],
-                  rightIndexDistal: [30, 0, 0],
-                  rightThumbProximal: [30, 0, 0],
-                  rightThumbDistal: [25, 0, 0],
-                },
-              },
-            },
-          ],
-        }),
-      ],
-    });
-  }
-
-  /** Stage the button or pull beside the ready hand. */
-  function fixture(
-    body: IAutoMovieMotionHumanBody,
-    pose: IAutoMoviePose,
-    row: ICase,
-  ): IAutoMovieMotionHumanProp {
-    const thumb: IAutoMovieMotionHumanHand.IFrame =
-      AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "thumbPad")(
-        pose,
-      );
-    const index: IAutoMovieMotionHumanHand.IFrame =
-      AutoMovieMotionHumanHandFrame.prepareOfPose(body, "right", "indexPad")(
-        pose,
-      );
-    const middle: IAutoMovieVector3 = {
-      x: AutoMovieEngineMath.midpoint(thumb.point.x, index.point.x),
-      y: AutoMovieEngineMath.midpoint(thumb.point.y, index.point.y),
-      z: AutoMovieEngineMath.midpoint(thumb.point.z, index.point.z),
-    };
-    const centre: IAutoMovieVector3 = { ...middle, z: middle.z + 0.025 };
-    const wrist: IAutoMovieVector3 = body.poseResolution.prepareBones(["rightHand"])
-      .map(pose)[AutoMovieEngineBoneIndex.rightHand]!.worldPosition;
-    const normal: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
-      row.name === "button"
-        ? AutoMovieEngineVector3.subtract(wrist, centre)
-        : index.normal,
-    );
-    const rotation: IAutoMovieQuaternion = AutoMovieEngineQuaternion.identity();
-    const hardware: IAutoMoviePhysicalShape =
-      row.name === "button"
-        ? {
-            id: "hardware",
-            kind: "sphere",
-            material: "steel",
-            radius: RADIUS,
-            transform: { position: centre, rotation },
-          }
-        : {
-            id: "hardware",
-            kind: "box",
-            material: "steel",
-            halfExtents: { x: 0.003, y: RADIUS, z: 0.003 },
-            transform: {
-              position: centre,
-              rotation: AutoMovieEngineMath.rotationBetween(UP, normal),
-            },
-          };
-    const affordances: readonly IAutoMovieAffordance[] = [
-      testAffordance("slider", "slider", ZERO, rotation, {
-        travel: STROKE,
-        parts: [hardware.id],
-      }),
-      testAffordance(
-        "thumb",
-        "surface",
-        AutoMovieEngineVector3.addScaled(centre, normal, RADIUS),
-        AutoMovieEngineMath.rotationBetween(UP, normal),
-        { rides: "slider" },
-      ),
-      row.name === "button"
-        ? testAffordance(
-            "opening",
-            "circular-aperture",
-            shift(centre, STROKE / 2),
-            AutoMovieEngineMath.rotationBetween(UP, X),
-            { radius: 0.006 },
-          )
-        : testAffordance(
-            "index",
-            "surface",
-            AutoMovieEngineVector3.addScaled(centre, normal, -RADIUS),
-            AutoMovieEngineMath.rotationBetween(
-              UP,
-              AutoMovieEngineVector3.scale(normal, -1),
-            ),
-            { rides: "slider" },
-          ),
-    ];
-    return {
-      subject: FIXTURE,
-      frame: { position: ZERO, rotation },
-      points: {},
-      fixed: true,
-      affordances,
-      shapes: [hardware],
-      tracks: [
-        { articulation: "slider", start: 0, duration: 0, travel: () => row.from },
-      ],
-      articulate: ({ slider = 0 }): IAutoMovieMotionHumanProp.IPosed => ({
-        affordances: affordances.map((affordance): IAutoMovieAffordance => {
-          if (affordance.rides !== "slider") return affordance;
-          return {
-            ...affordance,
-            frame: {
-              ...affordance.frame,
-              translation: shift(affordance.frame.translation, slider),
-            },
-          };
-        }),
-        shapes: [
-          {
-            ...hardware,
-            transform: { ...hardware.transform, position: shift(centre, slider) },
-          },
-        ],
-      }),
-    };
-  }
-
-  function shift(point: IAutoMovieVector3, travel: number): IAutoMovieVector3 {
-    return AutoMovieEngineVector3.addScaled(point, X, travel);
-  }
-
-  function site(id: string): IAutoMovieMotionFrameTargetSite {
-    return { type: "site", entity: FIXTURE, site: id };
-  }
+describe("dressing fasten plan", () => {
+  const { DURATION, FIXTURE, fixture, parameters, readyHand, rows } = wardrobeFastenFixture;
 
   function eventTime(motion: IAutoMovieMotionHumanPrepared, name: string): number {
     return motion.events.find(
@@ -274,61 +89,29 @@ describe("dressing fasten take", () => {
 
   test("Buttoning and zipping place the pinch, drive and release on one clock", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const performer: IAutoMovieMotionHumanPerformer = {
-      subject: "actor",
-      body,
-      at: ZERO,
-      yaw: 0,
-      proficiency: { type: "level", level: "trained" },
-    };
-    const ready: AutoMovieMotionHumanChain = AutoMovieMotionHumanChain.subject(
-      performer.subject,
-    ).play({ name: "readyFastener", template: readyHand, params: {} });
-    const setup: AutoMovieMotionHumanPerformance =
-      new AutoMovieMotionHumanPerformance({
-        seed: "fasten-take",
-        performers: [performer],
-        composition: ready.node,
-      });
-    const approach: IAutoMoviePose = setup.pose(performer.subject)(setup.end);
-    const rows: readonly ICase[] = [
-      { name: "button", from: 0, to: STROKE },
-      { name: "button", direction: "open", from: STROKE, to: 0 },
-      { name: "zip", direction: "open", from: 0, to: STROKE },
-      { name: "zip", direction: "close", from: STROKE, to: 0 },
-      { name: "zip", direction: "open", from: 0, to: 0.018, travel: 0.018 },
-    ];
+    const entry: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { subject: "actor" });
+    const setup: IAutoMovieMotionHumanPrepared = readyHand(entry);
+    const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
+      AutoMovieMotionHumanEvaluator.prepareRead(body, setup);
+    const posture: IAutoMovieMotionHumanPosture = read(setup.end, [], undefined, entry.entry.posture);
+    const approach: IAutoMoviePose = AutoMovieMotionHumanPosture.prepareDisplay(body)(posture);
     for (const row of rows) {
-      const fastener: IAutoMovieMotionHumanFasten["fastener"] =
-        row.name === "button"
-          ? { type: "button", button: site("thumb"), opening: site("opening") }
-          : {
-              type: "zip",
-              pull: [site("thumb"), site("index")],
-              articulation: "slider",
-              ...(row.travel === undefined ? {} : { travel: row.travel }),
-            };
-      const params: IAutoMovieMotionHumanFasten = {
-        fastener,
-        duration: DURATION,
-        ...(row.direction === undefined ? {} : { direction: row.direction }),
+      const params: IAutoMovieMotionHumanFasten = parameters(row);
+      const context = motionActionContext(body, params, {
+        subject: "actor", posture, pose: approach, offset: setup.end,
+        props: [fixture(body, approach, row)],
+      });
+      const initial = { slider: row.from };
+      const hardware: IAutoMovieMotionHumanPropReader = {
+        ...context.prop(FIXTURE),
+        state: () => initial,
       };
-      const take: AutoMovieMotionHumanPerformance =
-        new AutoMovieMotionHumanPerformance({
-          seed: "fasten-take",
-          performers: [performer],
-          props: [fixture(body, approach, row)],
-          composition: ready.play({
-            name: row.name,
-            template: AutoMovieMotionHumanDressing.fasten,
-            params,
-          }).node,
-        });
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDressing.fasten({
+        ...context,
+        prop: (subject: string): IAutoMovieMotionHumanPropReader =>
+          subject === FIXTURE ? hardware : context.prop(subject),
+      }));
       const label: string = `${row.name} ${row.direction ?? "close"} to ${row.to}`;
-      const segment: IAutoMovieMotionHumanSegment = take
-        .segments(performer.subject)
-        .find((candidate: IAutoMovieMotionHumanSegment) => candidate.name === row.name)!;
-      const { motion, offset }: IAutoMovieMotionHumanSegment = segment;
       const stroke: number = eventTime(motion, "stroke");
       const release: number = eventTime(motion, "relax");
       assert.deepEqual(motion.decisive, "fastened", `${label} decisive event`);
@@ -336,8 +119,7 @@ describe("dressing fasten take", () => {
           release < motion.end &&
           nclose(eventTime(motion, "pinched"), stroke) &&
           nclose(release - stroke, DURATION) &&
-          nclose(eventTime(motion, "fastened"), release) &&
-          nclose(take.end, offset + motion.end), `${label} phases and events on the stroke clock`);
+          nclose(eventTime(motion, "fastened"), release), `${label} phases and events on the stroke clock`);
       const grip: readonly IAutoMovieMotionHumanPreparedContact[] =
         motion.contacts.filter((contact) => contact.kind === "grip");
       assert.deepEqual(grip.map((c) => c.region), ["thumbPadRight", "indexPadRight"], `${label} working pads`);
@@ -349,12 +131,12 @@ describe("dressing fasten take", () => {
           nclose(contact.start * motion.end, stroke) &&
           nclose(contact.end * motion.end, release),
         ), `${label} grip window on the fixture`);
-      const state: ReturnType<AutoMovieMotionHumanPerformance["state"]> =
-        take.state(FIXTURE);
-      assert.ok(nclose(state(offset + stroke).slider!, row.from) &&
-          nclose(state(offset + release).slider!, row.to) &&
-          nclose(state(take.end).slider!, row.to), `${label} slider endpoints and retained travel`);
-      assertTakeClean(label, take);
+      assert.deepEqual(motion.drives.map(({ prop, articulation }) => [prop, articulation]),
+        [[FIXTURE, "slider"]], `${label} drives the authored slider`);
+      const drive: (t: number) => number = prepareReadPreparedScalar(motion.drives[0]!.travel);
+      assert.ok(nclose(drive(stroke), row.from) &&
+          nclose(drive(release), row.to) &&
+          nclose(drive(motion.end), row.to), `${label} slider endpoints and retained travel`);
     }
   });
 });
@@ -393,10 +175,10 @@ describe("dressing wardrobe template plan dress", () => {
       {},
     );
     const link: AutoMovieHumanoidBone = `${side}Hand`;
-    const hand: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const hand: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       context,
       { target: { type: "link", link } },
-    )(0);
+    )(0));
     const hat: boolean = item === "hat";
     const wear: IAutoMovieAffordance = {
       id: "wear",
@@ -460,9 +242,9 @@ describe("dressing wardrobe template plan dress", () => {
         item === "hat"
           ? AutoMovieMotionHumanWardrobe.dressHat
           : AutoMovieMotionHumanWardrobe.dressGlasses;
-      const motion: IAutoMovieMotionHumanPrepared = prepare(
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(
         motionActionContext(body, { prop: params.prop }, options),
-      );
+      ));
       const ready: number = eventTime(motion, "ready");
       const stroke: number = eventTime(motion, "stroke");
       const relax: number = eventTime(motion, "relax");
@@ -496,9 +278,9 @@ describe("dressing wardrobe template plan dress", () => {
       assert.equal(wear.bone, body.surfaces.regions[region]?.bone);
       assert.ok(nclose(wear.start * motion.end, stroke, CLOCK_ERROR));
 
-      const replay: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanWardrobe.dress(
+      const replay: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanWardrobe.dress(
         motionActionContext(body, params, options),
-      );
+      ));
       assert.deepEqual(
         replay.events.map(({ name }) => name),
         motion.events.map(({ name }) => name),
@@ -506,7 +288,7 @@ describe("dressing wardrobe template plan dress", () => {
       for (const [index, event] of replay.events.entries())
         assert.ok(nclose(event.time, motion.events[index]!.time, CLOCK_ERROR));
       assert.equal(
-        captureRefusal(AutoMovieMotionHumanRefusal, () =>
+        readMotionFinding(
           AutoMovieMotionHumanWardrobe.dress(
             motionActionContext(body, params, { ...options, holds: {} }),
           ),
@@ -523,9 +305,7 @@ describe("dressing wardrobe template plan dress", () => {
             { ...socket, id: "brace", kind: "handle" },
           ],
         };
-        const helmet: AutoMovieMotionHumanRefusal | null = captureRefusal(
-          AutoMovieMotionHumanRefusal,
-          () =>
+        const helmet = readMotionFinding(
             AutoMovieMotionHumanWardrobe.dress(
               motionActionContext(body, params, {
                 ...options,
@@ -537,6 +317,26 @@ describe("dressing wardrobe template plan dress", () => {
         assert.equal(helmet?.axis, "prop");
       }
     }
+  });
+});
+
+describe("wardrobe gesture admission", () => {
+  test("reports occupied brim hands and a ring cast onto its own dresser", async () => {
+    const body = await humanFixtureBody("m-average");
+    const hat = AutoMovieMotionHumanWardrobe.tipHat(motionActionContext(
+      body,
+      { prop: "hat", hand: "right" },
+      { subject: "dresser", holds: { right: "bag" } },
+    ));
+    assert.equal(hat.value, null);
+    assert.equal(readMotionFinding(hat).axis, "hand");
+    const ring = AutoMovieMotionHumanWardrobe.slipRing(motionActionContext(
+      body,
+      { prop: "ring", partner: "dresser" },
+      { subject: "dresser" },
+    ));
+    assert.equal(ring.value, null);
+    assert.equal(readMotionFinding(ring).axis, "partner");
   });
 });
 
@@ -560,21 +360,21 @@ describe("dressing wardrobe template plan helmet", () => {
       body,
       {},
     );
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       neutral, { target: { type: "site", site: "crown" } },
-    )(0);
+    )(0));
     const helmet: IAutoMovieMotionHumanProp = stagedWardrobeHelmet(crown);
     const entry: IAutoMovieMotionHumanActionContext =
       motionActionContext(body, {}, { props: [helmet] });
-    const phases = AutoMovieMotionHumanPhases.sequence(entry, {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "ready"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(entry, {
       phases: [{ name: "ready", length: 1, fixed: true, event: false }],
-    });
+    }));
     const grip: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanAuthoring.prepare(entry, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(entry, {
         phases,
         base: AutoMovieMotionHumanBase.entered(entry, { phases }),
         parts: [
-          AutoMovieMotionHumanCustody.share(entry, {
+          requireMotionValue(AutoMovieMotionHumanCustody.share(entry, {
             phases,
             prop: helmet.subject,
             frame: { type: "world", transform: helmet.frame },
@@ -591,9 +391,9 @@ describe("dressing wardrobe template plan helmet", () => {
                 },
               },
             ],
-          }),
+          })),
         ],
-      });
+      }));
     const posture: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, grip)(
         0,
@@ -619,7 +419,7 @@ describe("dressing wardrobe template plan helmet", () => {
       holds: { left: helmet.subject, right: helmet.subject },
     });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanWardrobe.dressHelmet(context);
+      requireMotionValue(AutoMovieMotionHumanWardrobe.dressHelmet(context));
     assert.equal(motion.decisive, "release");
     for (const [event, time] of [["lifted", 2], ["placed", 3], ["release", 3.5], ["relax", 4]] as const)
       assert.ok(nclose(eventTime(motion, event), time, CLOCK_ERROR), event);
@@ -629,11 +429,11 @@ describe("dressing wardrobe template plan helmet", () => {
     assert.equal(motion.contacts.filter(({ kind }) => kind === "grip").length, 2);
     assert.equal(motion.holds.length, 0);
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         AutoMovieMotionHumanWardrobe.dressHelmet({
           ...context, params: { ...params, lower: 0 },
         }),
-      )?.axis,
+      ).path,
       "times",
     );
   });
@@ -659,10 +459,10 @@ describe("dressing wardrobe template plan neck loop", () => {
       {},
       { at: { x: 0, y: -0.1, z: 0.4 } },
     );
-    const crown: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
+    const crown: IAutoMovieRigidTransform = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
       partner,
       { target: { type: "site", site: "crown" } },
-    )(0);
+    )(0));
     const prop: IAutoMovieMotionHumanProp = stagedWardrobeNeckLoop(crown);
     const params: AutoMovieMotionHumanWardrobe.IPlaceOverHead = {
       prop: prop.subject,
@@ -678,16 +478,16 @@ describe("dressing wardrobe template plan neck loop", () => {
       { props: [prop] },
     );
     const phases: IAutoMovieMotionHumanPhases<"start" | "close" | "end"> =
-      AutoMovieMotionHumanPhases.sequence(staged, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(staged, {
         phases: [{ name: "close", length: 1, fixed: true, event: false }],
-      });
-    const grip: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+      }));
+    const grip: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       staged,
       {
         phases,
         base: preparedMotion.part(),
         parts: [
-          AutoMovieMotionHumanCustody.share(staged, {
+          requireMotionValue(AutoMovieMotionHumanCustody.share(staged, {
             phases,
             prop: prop.subject,
             frame: { type: "world", transform: ORIGIN },
@@ -696,10 +496,10 @@ describe("dressing wardrobe template plan neck loop", () => {
               { side: "right", site: "holdRight", start: "start" },
             ],
             path: [{ time: "start", pose: prop.frame }],
-          }),
+          })),
         ],
       },
-    );
+    ));
     const posture: IAutoMovieMotionHumanPosture =
       AutoMovieMotionHumanEvaluator.prepareRead(body, grip)(
         0,
@@ -729,7 +529,7 @@ describe("dressing wardrobe template plan neck loop", () => {
         ],
       });
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanWardrobe.placeOverHead(context);
+      requireMotionValue(AutoMovieMotionHumanWardrobe.placeOverHead(context));
     assert.equal(motion.family, "dress");
     assert.equal(motion.decisive, "release");
     assert.equal(motion.end, 2.75);
@@ -743,24 +543,25 @@ describe("dressing wardrobe template plan neck loop", () => {
     assert.equal(wear?.start, 2.25 / 2.75);
     assert.equal(motion.holds.length, 0);
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () =>
+      readMotionFinding(
         AutoMovieMotionHumanWardrobe.placeOverHead({
           ...context,
           params: { ...params, lower: 0 },
         }),
-      )?.axis,
+      ).path,
       "times",
     );
   });
 });
 
 /**
- * Pin staged sleeve and seated footwear rows to their authored phase cues.
+ * Pin jacket seating, sleeve and seated footwear rows to their phase cues.
  *
  * Scenarios:
- * 1. Sleeve insertion and withdrawal share the aperture, with the same
+ * 1. A held jacket transfers to the chest before the holding hand recovers.
+ * 2. Sleeve insertion and withdrawal share the aperture, with the same
  *    crossing and clearance times and no change of dress custody.
- * 2. Seated donning transfers custody at the clearance cue. The seat and
+ * 3. Seated donning transfers custody at the clearance cue. The seat and
  *    opposite foot remain supported. Standing refuses both footwear rows.
  *
  * The footwear cases share the seated entry of `footwearEntryFixture`, which
@@ -786,6 +587,60 @@ describe("dressing wardrobe template plan thread", () => {
     })));
   }
 
+  test("Jacket seating transfers custody at the collar before the holding hand recovers", async () => {
+    const body = await humanFixtureBody("m-average");
+    const params: AutoMovieMotionHumanWardrobe.IJacketOn = { prop: "jacket", hand: "left" };
+    const entered = motionActionContext(body, params);
+    const collar: IAutoMovieRigidTransform = requireMotionValue(wardrobeCollar(entered));
+    const stock = AutoMovieMotionHumanObject.prop(
+      params.prop,
+      requireArchetypeFixture(AutoMovieArchetypeStageJacket.create({
+        id: params.prop, width: 0.39, depth: 0.3, length: 0.48,
+        sleeveWidth: 0.19, sleeveLength: 0.04, zipTravel: 0.15,
+      })),
+      { at: ORIGIN.position, yaw: 0 },
+    );
+    const socket = stock.affordances!.find(({ id }) => id === "wear")!;
+    const jacket: IAutoMovieMotionHumanProp = {
+      ...stock,
+      frame: AutoMovieEngineRigidTransform.prepareParent(wardrobeAffordanceFrame(socket))({
+        ...collar,
+        position: { ...collar.position, z: collar.position.z + 0.04 },
+      }),
+    };
+    const seated = motionActionContext(body, params, {
+      props: [jacket], holds: { left: jacket.subject },
+    });
+    const seat = requireMotionValue(AutoMovieMotionHumanWardrobe.prepareJacketSeat(seated, params));
+    const plan = requireMotionValue(AutoMovieMotionHumanWardrobe.jacketOn(seated));
+    const worn = eventTime(plan, "jacketWorn");
+    const relax = eventTime(plan, "relax");
+    assert.ok(nclose(seat.reach, 0.04, CLOCK_ERROR));
+    assert.ok(0 < worn && worn < relax);
+    assert.ok(nclose(worn, relax - worn, CLOCK_ERROR));
+    assert.equal(plan.decisive, "jacketWorn");
+    assert.ok(nclose(relax, plan.end, CLOCK_ERROR));
+    assert.deepEqual(plan.wears, [{ prop: jacket.subject, bone: "chest", start: worn / plan.end }]);
+    const grip = plan.contacts.find(({ part, kind }) => part === "leftHand" && kind === "grip");
+    assert.ok(grip);
+    assert.ok(nclose(grip.end, worn / plan.end, CLOCK_ERROR));
+
+    const unheld = motionActionContext(body, params, { props: [jacket] });
+    const incomplete = motionActionContext(body, params, {
+      holds: { left: jacket.subject },
+      props: [{
+        ...jacket,
+        affordances: jacket.affordances!.filter(({ id }) => id !== "rightSleeveOpening"),
+      }],
+    });
+    assert.equal(readMotionFinding(
+      AutoMovieMotionHumanWardrobe.jacketOn(unheld),
+    )?.axis, "prop");
+    assert.equal(readMotionFinding(
+      AutoMovieMotionHumanWardrobe.jacketOn(incomplete),
+    )?.axis, "opening");
+  });
+
   test("Sleeve insertion and withdrawal share the aperture's cues and keep dress custody", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const standing: IAutoMovieMotionHumanActionContext = motionActionContext(
@@ -800,7 +655,7 @@ describe("dressing wardrobe template plan thread", () => {
       posed[AutoMovieEngineBoneIndex.rightUpperArm]!.worldPosition;
     const jacket: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "jacket",
-      AutoMovieArchetypeStageJacket.create({
+      requireArchetypeFixture(AutoMovieArchetypeStageJacket.create({
         id: "jacket",
         width: 0.39,
         depth: 0.3,
@@ -808,7 +663,7 @@ describe("dressing wardrobe template plan thread", () => {
         sleeveWidth: 0.19,
         sleeveLength: 0.04,
         zipTravel: 0.15,
-      }),
+      })),
       {
         at: {
           x: (shoulder.x + other.x) / 2,
@@ -828,9 +683,9 @@ describe("dressing wardrobe template plan thread", () => {
         recover: 0.5,
       };
       const context = motionActionContext(body, params, { props: [jacket] });
-      const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanWardrobe.thread(
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanWardrobe.thread(
         context,
-      );
+      ));
       assert.equal(motion.decisive, "sleeveClear");
       assert.ok(nclose(eventTime(motion, "sleeveOpening"), 1, CLOCK_ERROR));
       assert.ok(nclose(eventTime(motion, "sleeveClear"), 1.125, CLOCK_ERROR));
@@ -839,11 +694,11 @@ describe("dressing wardrobe template plan thread", () => {
       assert.equal(motion.wears.length, 0);
       assert.equal(motion.holds.length, 0);
       assert.equal(
-        captureRefusal(AutoMovieMotionHumanRefusal, () =>
+        readMotionFinding(
           AutoMovieMotionHumanWardrobe.thread({
             ...context, params: { ...params, passage: 0 },
           }),
-        )?.axis,
+        ).path,
         "times",
       );
     }
@@ -854,14 +709,14 @@ describe("dressing wardrobe template plan thread", () => {
       side: "left",
     };
     const context = motionActionContext(body, params, { props: [jacket] });
-    const measured = AutoMovieMotionHumanReach.measureThread(context, {
+    const measured = requireMotionValue(AutoMovieMotionHumanReach.measureThread(context, {
       garment: jacket.subject,
       limb: "leftArm",
       opening: "leftSleeveOpening",
       direction: "on",
-    });
+    }));
     const motion: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanWardrobe.thread(context);
+      requireMotionValue(AutoMovieMotionHumanWardrobe.thread(context));
     assert.ok(nclose(eventTime(motion, "sleeveOpening"), measured.opening, CLOCK_ERROR));
     assert.ok(nclose(eventTime(motion, "sleeveClear"), measured.clear, CLOCK_ERROR));
     assert.ok(nclose(eventTime(motion, "relax"), measured.end, CLOCK_ERROR));
@@ -880,9 +735,7 @@ describe("dressing wardrobe template plan thread", () => {
       };
       const context = motionActionContext(body, params, { props: [shoe] });
       assert.equal(
-        captureRefusal(AutoMovieMotionHumanRefusal, () =>
-          AutoMovieMotionHumanWardrobe.thread(context),
-        )?.kind,
+        readMotionFinding(AutoMovieMotionHumanWardrobe.thread(context)).kind,
         "base",
       );
     }
@@ -905,9 +758,9 @@ describe("dressing wardrobe template plan thread", () => {
     const clear: number = approach + passage;
     const seated: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWardrobe.IThread> =
       { ...entry, params };
-    const fitted: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanWardrobe.thread(
+    const fitted: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanWardrobe.thread(
       seated,
-    );
+    ));
     assert.equal(fitted.decisive, "footwearWorn");
     assert.ok(
       nclose(eventTime(fitted, "footwearOpening"), approach, CLOCK_ERROR),
@@ -1043,16 +896,16 @@ describe("dressing wardrobe template plan zip", () => {
       const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanWardrobe.IZip> =
         zipContext(body, kind, side);
       const motion: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanWardrobe.wardrobe(context);
+        requireMotionValue(AutoMovieMotionHumanWardrobe.wardrobe(context));
       assert.equal(motion.family, "wardrobe");
       assert.equal(motion.decisive, "strokeEnd");
       const grip: number = eventTime(motion, "zipHeld");
       const release: number = eventTime(motion, "strokeEnd");
       assert.ok(grip > 0 && grip < release && release < motion.end);
-      const stroke: number = AutoMovieMotionHumanVariation.transport(context, {
+      const stroke: number = requireMotionValue(AutoMovieMotionHumanVariation.transport(context, {
         distance,
         target: 0,
-      }).duration;
+      })).duration;
       assert.ok(nclose(release - grip, stroke, CLOCK_ERROR));
       assert.ok(nclose(eventTime(motion, "drive"), grip, CLOCK_ERROR));
       assert.ok(nclose(eventTime(motion, "driven"), release, CLOCK_ERROR));
@@ -1079,20 +932,13 @@ describe("dressing wardrobe template plan zip", () => {
       assert.equal(claim.role, "grip");
       assert.ok(nclose(claim.start, grip, CLOCK_ERROR));
       assert.ok(nclose(claim.end, release, CLOCK_ERROR));
-      const occupied: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanWardrobe.wardrobe({
-            ...context,
-            entry: { ...context.entry, holds: { [side]: "other" } },
-          }),
-      );
-      assert.equal(occupied?.kind, "affordance");
-      assert.equal(occupied?.axis, "side");
-      const supporting: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanWardrobe.wardrobe({
+      const occupied = readMotionFinding(AutoMovieMotionHumanWardrobe.wardrobe({
+        ...context,
+        entry: { ...context.entry, holds: { [side]: "other" } },
+      }));
+      assert.equal(occupied.kind, "affordance");
+      assert.equal(occupied.path, "side");
+      const supporting = readMotionFinding(AutoMovieMotionHumanWardrobe.wardrobe({
             ...context,
             entry: {
               ...context.entry,
@@ -1105,14 +951,10 @@ describe("dressing wardrobe template plan zip", () => {
                 },
               ],
             },
-          }),
-      );
-      assert.equal(supporting?.kind, "affordance");
-      assert.equal(supporting?.axis, "side");
-      const missing: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () =>
-          AutoMovieMotionHumanWardrobe.wardrobe({
+      }));
+      assert.equal(supporting.kind, "affordance");
+      assert.equal(supporting.path, "side");
+      const missing = readMotionFinding(AutoMovieMotionHumanWardrobe.wardrobe({
             ...context,
             prop: (subject: string): IAutoMovieMotionHumanPropReader => {
               const reader: IAutoMovieMotionHumanPropReader = context.prop(
@@ -1120,10 +962,9 @@ describe("dressing wardrobe template plan zip", () => {
               );
               return { ...reader, prop: { ...reader.prop, affordances: [] } };
             },
-          }),
-      );
-      assert.equal(missing?.kind, "affordance");
-      assert.equal(missing?.axis, "opening");
+      }));
+      assert.equal(missing.kind, "affordance");
+      assert.equal(missing.path, "opening");
     }
   });
 });

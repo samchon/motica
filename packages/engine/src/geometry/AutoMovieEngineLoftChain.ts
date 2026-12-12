@@ -1,9 +1,13 @@
 import type {
+  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionFrame,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineLoftChain";
+import { readGeometryFailureReason } from "../internal/geometry-result/readGeometryFailureReason";
 
 /**
  * Read a chain from its immutable principal values and explicit
@@ -103,7 +107,17 @@ export namespace AutoMovieEngineLoftChain {
     chain: IAutoMovieLoftChain,
     s: number,
   ): IAutoMovieLoftSectionFrame {
-    return implementation.frame(chain, s);
+    const frame: ReturnType<typeof implementation.frame> = implementation.frame(chain, s);
+    if (!frame.success) throw new Error(readGeometryFailureReason(frame));
+    return frame.value;
+  }
+
+  /** Read the frame and lifted axis at a station with their source findings. */
+  export function placement(
+    chain: IAutoMovieLoftChain,
+    station: number,
+  ): IAutoMovieResult<IAutoMovieLoftChain.IPlacement, IAutoMovieGeometryError, null> {
+    return implementation.placement(chain, station);
   }
 
   /** Central-axis point `[x, y, z]` in mm at station s: the section centroid. */
@@ -111,7 +125,9 @@ export namespace AutoMovieEngineLoftChain {
     chain: IAutoMovieLoftChain,
     s: number,
   ): [number, number, number] {
-    return implementation.axis(chain, s);
+    const axis: ReturnType<typeof implementation.axis> = implementation.axis(chain, s);
+    if (!axis.success) throw new Error(readGeometryFailureReason(axis));
+    return axis.value;
   }
 
   /**
@@ -167,7 +183,7 @@ export namespace AutoMovieEngineLoftChain {
     chain: IAutoMovieLoftChain,
     s: number,
     phases: readonly number[],
-  ): [number, number, number][] {
+  ): IAutoMovieResult<AutoMovieVector3Tuple[], IAutoMovieGeometryError, null> {
     return implementation.ring(chain, s, phases);
   }
 }

@@ -12,10 +12,11 @@ import { EQUINE_ENCOUNTER_KICK_PITCH } from "./EQUINE_ENCOUNTER_KICK_PITCH";
 import { EQUINE_ENCOUNTER_STRIKE_PITCH } from "./EQUINE_ENCOUNTER_STRIKE_PITCH";
 import { EQUINE_ENCOUNTER_TUCK } from "./EQUINE_ENCOUNTER_TUCK";
 import { planEquineEncounterRows } from "./planEquineEncounterRows";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("planEquineEncounterRows", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 47);
-  const body = prepareEquineBodyPose(horse);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 47));
+  const body = requireArchetypeFixture(prepareEquineBodyPose(horse));
   const nowhere: IAutoMovieVector3 = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
   const start: IEquineStanceRowsState = {
     trunk: { rotation: AutoMovieEngineQuaternion.identity(), translation: { x: 0, y: 0, z: 0 } },

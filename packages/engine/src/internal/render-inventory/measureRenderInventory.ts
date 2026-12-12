@@ -1,6 +1,7 @@
 import type {
   AutoMovieRenderMetric,
   IAutoMovieCompiledInstanceSet,
+  IAutoMovieConstraintError,
   IAutoMovieMaterial,
   IAutoMovieMeasureRenderInventory,
   IAutoMovieModel,
@@ -12,6 +13,8 @@ import type {
   IAutoMovieRenderTargetSettings,
   IAutoMovieRenderTotals,
   IAutoMovieRenderWaterBody,
+  IAutoMovieResolveShadowProfile,
+  IAutoMovieResult,
   IAutoMovieSemanticMask,
   IAutoMovieSemanticMaskEntry,
   IAutoMovieSpace,
@@ -22,6 +25,7 @@ import type { IRenderMaterialResolution } from "../render-material/IRenderMateri
 import { prepareRenderMaterialTable } from "../render-material/prepareRenderMaterialTable";
 import { resolveRenderMaterialCandidates } from "../render-material/resolveRenderMaterialCandidates";
 import { semanticMaskNodeIndex } from "../semantic-mask/semanticMaskNodeIndex";
+import { resolveShadowProfile } from "../shadow-admission/resolveShadowProfile";
 import { compareCodeUnits } from "../text-order/compareCodeUnits";
 import type { IMeasureRenderInventoryPopulation } from "./IMeasureRenderInventoryPopulation";
 import type { IMeasureRenderInventorySimulation } from "./IMeasureRenderInventorySimulation";
@@ -81,7 +85,7 @@ import { measureRenderTextures } from "./measureRenderTextures";
  */
 export function measureRenderInventory(
   props: IAutoMovieMeasureRenderInventory.IProps,
-): IAutoMovieRenderInventory {
+): IAutoMovieResult<IAutoMovieRenderInventory, IAutoMovieConstraintError, IAutoMovieRenderInventory | null> {
   const {
     subject,
     mask,
@@ -90,6 +94,22 @@ export function measureRenderInventory(
     mask: IAutoMovieSemanticMask;
     settings?: IAutoMovieRenderTargetSettings;
   } = props;
+  const shadowProfile: IAutoMovieResolveShadowProfile.IResult = resolveShadowProfile({
+    lights: subject.scene.lights,
+    shadows:
+      subject.scene.environment?.shadows ??
+      (props.settings === undefined
+        ? null
+        : {
+            enabled: props.settings.shadows,
+            type:
+              props.settings.shadowType === "none"
+                ? "pcf"
+                : props.settings.shadowType,
+          }),
+  });
+  if (!shadowProfile.success) return shadowProfile;
+  const { casters } = shadowProfile.value;
   const nodeIndex: Map<string, IAutoMovieSemanticMaskEntry> =
     semanticMaskNodeIndex(mask);
   const byId: Map<string, IAutoMovieModel> = new Map(
@@ -123,7 +143,7 @@ export function measureRenderInventory(
     // A row is the owner's own cost unless the caller says it is one further
     // pass over what the rows before it already counted. Only the frame passes
     // below say otherwise, and the report ranks the two differently.
-    kind: NonNullable<IAutoMovieRenderOwnerCost["kind"]> = "own",
+    kind: IAutoMovieRenderOwnerCost["kind"] = "own",
   ): void {
     owners.push({ owner, source, metric, cost, kind });
   }
@@ -243,13 +263,13 @@ export function measureRenderInventory(
 
   // --- materials and textures ----------------------------------------------
   const {
-    casters,
     textures,
     textureBytes,
     textureAllocations,
+    errors: textureErrors,
   }: IMeasureRenderTexturesResult = measureRenderTextures({
     subject,
-    ...(props.settings === undefined ? {} : { settings: props.settings }),
+    casters,
     byId,
     drawnModels,
     materials,
@@ -322,7 +342,7 @@ export function measureRenderInventory(
     fluidCells: unsolved.length !== 0 ? null : fluidCells,
     fluidParticles: unsolved.length !== 0 ? null : fluidParticles,
   };
-  return {
+  const value: IAutoMovieRenderInventory = {
     version: 1,
     models: [...costs.values()].sort(
       (
@@ -345,7 +365,7 @@ export function measureRenderInventory(
           instanceSet: instanceSet.id,
           slots: instanceSet.count,
           chunks: instanceSet.chunks.length,
-          prototypes: (instanceSet.prototypes ?? [null]).length,
+          prototypes: instanceSet.prototypes.length,
           drawCallUpperBound: owners
             .filter(
               (entry: IAutoMovieRenderOwnerCost): boolean =>
@@ -388,4 +408,7 @@ export function measureRenderInventory(
     ),
     gaps,
   };
+  return textureErrors.length === 0
+    ? { ...shadowProfile, value }
+    : { ...shadowProfile, success: false, value, errors: textureErrors };
 }

@@ -1,14 +1,16 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanObstacle,
   IAutoMovieMotionObstacleAperture,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanObstacleBlocking } from "../object-obstacles/prepareHumanObstacleBlocking";
 import type { IWalkClearContext } from "./IWalkClearContext";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Refuses a walked way that goes through something solid: a wall with no
@@ -27,10 +29,10 @@ import type { IWalkClearContext } from "./IWalkClearContext";
  */
 export function walkClear(
   context: IAutoMovieMotionHumanActionContext<IWalkClearContext>,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const obstacles: readonly IAutoMovieMotionHumanObstacle[] =
     context.obstacles();
-  if (obstacles.length === 0) return;
+  if (obstacles.length === 0) return { success: true, value: undefined };
   const body: IAutoMovieMotionHumanBody = context.body;
   const way: readonly IAutoMovieVector3[] = [
     context.entry.posture.root,
@@ -51,7 +53,7 @@ export function walkClear(
     if (block === null) continue;
     const where: string = `${block.subject} at (${block.at.x.toFixed(2)}, ${block.at.z.toFixed(2)}), ${block.distance.toFixed(2)} m along the way`;
     if (block.cause === "solid")
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "reach",
         axis: "path",
         value: block.subject,
@@ -66,8 +68,8 @@ export function walkClear(
         },
         reason: `the way goes through ${where}, which has no opening there`,
         fix: "pass by one of its openings, or by places that go round it",
-      });
-    throw new AutoMovieMotionHumanRefusal({
+      }, undefined, block.at);
+    return refuseHumanMotion({
       kind: "reach",
       axis: "path",
       value: block.short?.has ?? null,
@@ -82,6 +84,7 @@ export function walkClear(
         block.cause === "narrow"
           ? "pass by a wider opening, or turn sideways through it as an action of its own"
           : "pass by a higher opening, or duck through it as an action of its own",
-    });
+    }, undefined, block.at);
   }
+  return { success: true, value: undefined };
 }

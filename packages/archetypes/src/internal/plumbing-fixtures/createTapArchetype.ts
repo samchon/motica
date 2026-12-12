@@ -4,29 +4,34 @@ import type { AutoMovieArchetypeTap } from "../../architecture/AutoMovieArchetyp
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { TAP_BANDS } from "./TAP_BANDS";
 import { TAP_SPOUT } from "./TAP_SPOUT";
 import { TAP_TURN } from "./TAP_TURN";
 import { TAP_UNITS } from "./TAP_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A single-lever mixer tap of a sink or a basin. */
 export function createTapArchetype(
   params: AutoMovieArchetypeTap.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTap.Affordance,
   AutoMovieArchetypeTap.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTap.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTap.Dimension>(
       "tap",
       TAP_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeTap.Dimension, number> =
     draw.dimensions(TAP_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeTap.Affordance,
     AutoMovieArchetypeTap.Dimension
@@ -91,5 +96,5 @@ export function createTapArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

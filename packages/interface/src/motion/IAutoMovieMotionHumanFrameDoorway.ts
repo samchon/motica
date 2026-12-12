@@ -2,9 +2,6 @@ import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransf
 
 /** A doorway's opening (`AutoMovieMotionHumanFrame.doorway`). */
 export interface IAutoMovieMotionHumanFrameDoorway {
-  /** Read. */
-  success: true;
-
   /** The middle of the sill on the near side, +Z through the opening, +Y up. */
   near: IAutoMovieRigidTransform;
 

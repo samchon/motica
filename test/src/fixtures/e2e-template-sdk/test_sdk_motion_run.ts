@@ -9,7 +9,6 @@ import {
   AutoMovieMotionHumanEveryday,
   AutoMovieMotionHumanGait,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "@automovie/motions";
 import { TestValidator } from "@nestia/e2e";
 
@@ -30,7 +29,7 @@ import { sdkBody } from "./internal/sdkBody";
  *    order, the shipped verdict report is clean, and the real-time ratio is
  *    printed.
  * 3. A stand with a sway of -0.01 m is refused by the performance with an
- *    `AutoMovieMotionHumanRefusal` from the installed class, naming its kind,
+ *    `IAutoMovieMotionError` returned from preparation, naming its kind,
  *    axis and fix.
  */
 export function test_sdk_motion_run(): void {
@@ -94,25 +93,21 @@ export function test_sdk_motion_run(): void {
   );
   sdkAssertTake("stand, walk, stand", take, prepared);
 
-  let refusal: unknown = null;
-  try {
-    new AutoMovieMotionHumanPerformance(
-      input(
-        AutoMovieMotionHumanChain.subject("a").play({
-          name: "stand",
-          template: AutoMovieMotionHumanEveryday.stand,
-          params: { hold: 1, sway: -0.01 },
-        }).node,
-      ),
-    );
-  } catch (error: unknown) {
-    refusal = error;
-  }
+  const refused = AutoMovieMotionHumanPerformance.prepare(
+    input(
+      AutoMovieMotionHumanChain.subject("a").play({
+        name: "stand",
+        template: AutoMovieMotionHumanEveryday.stand,
+        params: { hold: 1, sway: -0.01 },
+      }).node,
+    ),
+  );
+  const refusal = refused.success ? undefined : refused.errors[0];
   TestValidator.predicate(
-    `a negative sway is refused with its kind, axis and fix: ${refusal instanceof AutoMovieMotionHumanRefusal ? `${refusal.kind} on ${refusal.axis}, ${refusal.fix}` : String(refusal)}`,
-    refusal instanceof AutoMovieMotionHumanRefusal &&
-      refusal.kind.length !== 0 &&
-      refusal.axis.length !== 0 &&
+    "a negative sway is refused with its kind, axis and fix",
+    refusal !== undefined &&
+      refusal.kind === "parameter" &&
+      refusal.axis === "sway" &&
       refusal.fix.length !== 0,
   );
 }

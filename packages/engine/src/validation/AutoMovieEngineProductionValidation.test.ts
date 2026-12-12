@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type AutoMovieChannelValueType, type AutoMovieInterpolation, type IAutoMovieCamera, type IAutoMovieCameraInspection, type IAutoMovieCameraIntent, type IAutoMovieClip, type IAutoMovieColor, type IAutoMovieConstraintViolation, type IAutoMovieHeightRule, type IAutoMovieInteractionEvent, IAutoMovieMotion, IAutoMovieScene, type IAutoMovieSceneEnvironment, type IAutoMovieScriptNode, IAutoMovieShot, type IAutoMovieShotCoverage, type IAutoMovieTrack, type IAutoMovieTransform, type IAutoMovieValidation } from "@automovie/interface";
+import { type AutoMovieChannelValueType, type AutoMovieInterpolation, type IAutoMovieCamera, type IAutoMovieCameraInspection, type IAutoMovieCameraIntent, type IAutoMovieClip, type IAutoMovieColor, type IAutoMovieConstraintViolation, type IAutoMovieHeightRule, type IAutoMovieInteractionEvent, IAutoMovieMotion, IAutoMovieScene, type IAutoMovieSceneEnvironment, type IAutoMovieScriptNode, IAutoMovieShot, type IAutoMovieShotCoverage, type IAutoMovieTrack, type IAutoMovieTransform, type IAutoMovieConstraintValidation } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
@@ -201,7 +201,7 @@ describe("AutoMovieEngineProductionValidation", (): void => {
     }
 
     /** The artifact gate's verdict on a shot carrying only `one`. */
-    function verdict(one: IAutoMovieTrack): IAutoMovieValidation {
+    function verdict(one: IAutoMovieTrack): IAutoMovieConstraintValidation {
       return AutoMovieEngineProductionValidation.validateShotArtifact(
         shot(one),
         scene(),
@@ -211,10 +211,10 @@ describe("AutoMovieEngineProductionValidation", (): void => {
 
     /** Whether any violation's path starts with `prefix`. */
     function reportsAt(one: IAutoMovieTrack, prefix: string): boolean {
-      const validation: IAutoMovieValidation = verdict(one);
+      const validation: IAutoMovieConstraintValidation = verdict(one);
       return (
         validation.success === false &&
-        validation.violations.some(
+        validation.errors.some(
           (entry: IAutoMovieConstraintViolation): boolean =>
             entry.path.startsWith(prefix),
         )
@@ -223,10 +223,10 @@ describe("AutoMovieEngineProductionValidation", (): void => {
 
     /** Whether any violation's message mentions the joint unit-quaternion rule. */
     function reportsNonUnit(one: IAutoMovieTrack): boolean {
-      const validation: IAutoMovieValidation = verdict(one);
+      const validation: IAutoMovieConstraintValidation = verdict(one);
       return (
         validation.success === false &&
-        validation.violations.some(
+        validation.errors.some(
           (entry: IAutoMovieConstraintViolation): boolean =>
             entry.expected.includes("unit quaternion"),
         )
@@ -546,10 +546,10 @@ describe("AutoMovieEngineProductionValidation", (): void => {
       AutoMovieEngineProductionValidation.validateSceneEnvironment({
         environment: base,
       }),
-      { success: true },
+      { success: true, value: null },
       "valid lower boundaries are admitted",
     );
-    const failed: IAutoMovieValidation = AutoMovieEngineProductionValidation.validateSceneEnvironment(
+    const failed: IAutoMovieConstraintValidation = AutoMovieEngineProductionValidation.validateSceneEnvironment(
       {
         environment: {
           ...base,
@@ -563,7 +563,7 @@ describe("AutoMovieEngineProductionValidation", (): void => {
     if (failed.success)
       throw new Error("The contradictory environment must be refused");
     assert.deepEqual(
-      failed.violations.map(({ kind, path }) => [kind, path]),
+      failed.errors.map(({ kind, path }) => [kind, path]),
       [
         ["type", "$input.background"],
         ["type", "$input.background.hex"],
@@ -722,10 +722,10 @@ describe("AutoMovieEngineProductionValidation", (): void => {
       return { id, name: null, duration: 1, loop: "none", tracks: [] };
     }
 
-    function pathsOf(validation: IAutoMovieValidation): string[] {
+    function pathsOf(validation: IAutoMovieConstraintValidation): string[] {
       return validation.success === true
         ? []
-        : validation.violations.map(
+        : validation.errors.map(
             (violation: IAutoMovieConstraintViolation): string => violation.path,
           );
     }
@@ -1047,6 +1047,31 @@ describe("AutoMovieEngineProductionValidation.validateFilmContinuity walks", ():
     return { beat, scene, shot, motions: [walk] };
   }
 
+  test("film continuity traces duplicate performance data and still measures independent drift", (): void => {
+    const first = beatProps("b1", 0, 0.5);
+    const incoming = beatProps("b2", 0, 0.5);
+    const added = { ...first.scene.nodes[0]!, id: "witness" };
+    first.scene.nodes.push(added);
+    incoming.scene.nodes.push(added);
+    incoming.shot.performances.push(
+      { node: "witness", motion: null, startOffset: 0 },
+      { node: "witness", motion: "walk", startOffset: 0 },
+    );
+
+    const result = AutoMovieEngineProductionValidation.validateFilmContinuity({
+      beats: [first, incoming],
+    });
+
+    assert.equal(result.success, false);
+    assert.deepEqual(result.errors.map(({ kind, path, value }) => [kind, path, value]), [
+      ["type", "$input.beats[1].shot.performances[2].node", "witness"],
+    ]);
+    assert.match(result.errors[0]!.reason, /first declared at props\.shot\.performances\[1\]\.node/);
+    assert.deepEqual(result.warnings?.map(({ path }) => path), [
+      "$input.beats[1].opening.actors[node=hero].transform.translation",
+    ]);
+  });
+
   /**
    * The whole-film continuity linter (#1172): walk the film in playback order and
    * compare each beat's opening against the previous beat's end. This audit reads
@@ -1070,10 +1095,10 @@ describe("AutoMovieEngineProductionValidation.validateFilmContinuity walks", ():
    * @evidence contracts/development/testing.md#independent-expectations An empty or single-beat sequence has no adjacent pair. The fixture ends its first walk at x = 1, so a second beat staged at x = 1 resumes and one staged at x = 0 drifts by one metre at the next translation path.
    */
   test("the whole-film continuity linter (#1172): walk the film in playback order and compare each beat's opening against the previous beat's end", (): void => {
-    assert.deepEqual(AutoMovieEngineProductionValidation.validateFilmContinuity({ beats: [] }), { success: true }, "an empty film passes");
+    assert.deepEqual(AutoMovieEngineProductionValidation.validateFilmContinuity({ beats: [] }), { success: true, value: null }, "an empty film passes");
     assert.deepEqual(AutoMovieEngineProductionValidation.validateFilmContinuity({
         beats: [beatProps("b1", 0, 0.5)],
-      }), { success: true }, "a single-beat film has no cut");
+      }), { success: true, value: null }, "a single-beat film has no cut");
 
     const resumed: ReturnType<
       typeof AutoMovieEngineProductionValidation.validateFilmContinuity
@@ -1188,11 +1213,11 @@ describe("AutoMovieEngineProductionValidation.validateScriptTree", (): void => {
     const fixture: Input = createScriptTreeFixture();
     function refused(
       label: string,
-      result: IAutoMovieValidation,
+      result: IAutoMovieConstraintValidation,
       path: string,
     ): void {
       return assert.ok(result.success === false &&
-          result.violations.some(
+          result.errors.some(
             (v: IAutoMovieConstraintViolation): boolean =>
               v.kind === "type" && v.path === `$input.tree${path}`,
           ), label);
@@ -1202,7 +1227,7 @@ describe("AutoMovieEngineProductionValidation.validateScriptTree", (): void => {
         string,
         (node: IAutoMovieScriptNode) => IAutoMovieScriptNode
       >,
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return AutoMovieEngineProductionValidation.validateScriptTree({
         ...fixture,
         tree: fixture.tree.map(
@@ -1263,13 +1288,13 @@ describe("AutoMovieEngineProductionValidation.validateScriptTree", (): void => {
       edit({ act1: (n) => ({ ...n, parent: "scene1" }) }),
       "[1].parent",
     );
-    const temporal: IAutoMovieValidation = edit({
+    const temporal: IAutoMovieConstraintValidation = edit({
       b1: (n) => ({ ...n, temporal: "b1" }),
       b2: (n) => ({ ...n, temporal: "ghost" }),
     });
     refused("self temporal", temporal, "[4].temporal");
     refused("dangling temporal", temporal, "[5].temporal");
-    const interacts: IAutoMovieValidation = edit({
+    const interacts: IAutoMovieConstraintValidation = edit({
       b1: (n) => ({ ...n, interactsWith: ["b1", "ghost"] }),
     });
     refused("self interaction", interacts, "[4].interactsWith[0]");

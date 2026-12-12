@@ -1,9 +1,14 @@
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Seconds given for a phase, refused on its axis when negative. */
-export function admitPhaseDuration(axis: string, length: number): number {
+export function admitPhaseDuration(
+  axis: string,
+  length: number,
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   if (length < 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis,
       value: length,
@@ -11,5 +16,5 @@ export function admitPhaseDuration(axis: string, length: number): number {
       reason: `a phase lasts ${length} s`,
       fix: "give the phase a length of 0 or more seconds",
     });
-  return length;
+  return { success: true, value: length };
 }

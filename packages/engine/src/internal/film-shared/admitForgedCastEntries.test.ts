@@ -38,16 +38,16 @@ describe("admitForgedCastEntries", (): void => {
       [actor, guest],
       [entry],
     );
-    if (!valid.success) throw new Error(JSON.stringify(valid.violations));
-    assert.deepEqual(Object.getOwnPropertyNames(valid.models), [actor.node], "the forged node is emitted as an own key");
-    assert.ok(valid.models[actor.node] === model, "the dictionary reads the admitted model at the literal key");
+    if (!valid.success) throw new Error(JSON.stringify(valid.errors));
+    assert.deepEqual(Object.getOwnPropertyNames(valid.value), [actor.node], "the forged node is emitted as an own key");
+    assert.ok(valid.value[actor.node] === model, "the dictionary reads the admitted model at the literal key");
 
     const missing: IAutoMovieForgedCast = admitForgedCastEntries(
       [actor, guest],
       [],
     );
     if (missing.success) throw new Error("missing stand-in was accepted");
-    assert.deepEqual(missing.violations.map(({ path, value }) => [path, value]), [["$input.entries", actor.node]], "only the cast member without an import is missing");
+    assert.deepEqual(missing.errors.map(({ path, value }) => [path, value]), [["$input.entries", actor.node]], "only the cast member without an import is missing");
 
     const refused: IAutoMovieForgedCast = admitForgedCastEntries(
       [actor, guest, actor],
@@ -69,7 +69,7 @@ describe("admitForgedCastEntries", (): void => {
       ],
     );
     if (refused.success) throw new Error("contradictory entries were accepted");
-    const paths: string[] = refused.violations.map(({ path }) => path);
+    const paths: string[] = refused.errors.map(({ path }) => path);
     for (const path of [
       "$script.cast[2].node",
       "$input.entries[0].node",

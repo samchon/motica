@@ -39,7 +39,7 @@ const DRIVEN = (() => {
     }),
   });
   assert.ok(result.success);
-  return result.plan;
+  return result.value;
 })();
 
 /** A soft road that yields 1 mm per 100 N up to 2 cm. */
@@ -153,10 +153,10 @@ describe("prepareVehicleImprint", () => {
       const props: AutoMovieMotionVehicle.IImprint<Link> = {
         ...PROPS,
         plan: {
-          ...earlier.plan,
+          ...earlier.value,
           pose: (t: number) => {
             ++reads.pose;
-            return earlier.plan.pose(t);
+            return earlier.value.pose(t);
           },
         },
         contacts: [
@@ -234,11 +234,11 @@ describe("prepareVehicleImprint", () => {
       const level = drive(following(rigid.at));
       assert.ok(bearing.success && level.success);
       // Out of order, with a replay.
-      bears(bearing.plan, 10.25, 3.5, DEPTH);
-      bears(bearing.plan, 12, 7, 0);
-      bears(bearing.plan, 10, 3, DEPTH);
-      bears(bearing.plan, 10.25, 3.5, DEPTH);
-      bears(level.plan, 10.25, 3.5, 0);
+      bears(bearing.value, 10.25, 3.5, DEPTH);
+      bears(bearing.value, 12, 7, 0);
+      bears(bearing.value, 10, 3, DEPTH);
+      bears(bearing.value, 10.25, 3.5, DEPTH);
+      bears(level.value, 10.25, 3.5, 0);
       assert.equal(reads.pose, 1);
     });
 
@@ -246,7 +246,7 @@ describe("prepareVehicleImprint", () => {
       const props = following(pressed().rut.at);
       const refused = drive({ ...props, vehicle: { ...props.vehicle, wheels: [] } });
       assert.ok(!refused.success);
-      assert.equal(refused.axis, "vehicle.samples");
+      assert.equal(refused.errors[0]!.path, "$input.vehicle.samples");
     });
   });
 
@@ -259,8 +259,25 @@ describe("prepareVehicleImprint", () => {
     ] as const satisfies readonly (readonly [string, AutoMovieMotionVehicle.IImprint<Link>])[]) {
       const refused = prepareVehicleImprint(props);
       assert.ok(!refused.success);
-      assert.equal(refused.type, "contact");
-      assert.equal(refused.axis, `contacts[0].${field}`);
+      assert.deepEqual(refused.errors.map((error) => [error.domain, error.path]), [
+        ["constraint", `$input.contacts[0].${field}`],
+      ]);
     }
+  });
+
+  /**
+   * @evidence contracts/development/testing.md#behavioral-verification Supplies an unknown wheel and a negative load in separate valid time windows.
+   * @evidence contracts/development/testing.md#independent-expectations Locates both constraints by their original contact row and exposes no imprint reader.
+   */
+  test("reports independent wheel and load defects across the authored contacts", () => {
+    const result = prepareVehicleImprint({
+      ...PROPS,
+      contacts: [{ ...CONTACTS[0]!, wheel: "column" }, { ...CONTACTS[1]!, load: -1 }],
+    });
+    assert.ok(!result.success && !("data" in result));
+    assert.deepEqual(result.errors.map(({ path }) => path), [
+      "$input.contacts[0].wheel",
+      "$input.contacts[1].load",
+    ]);
   });
 });

@@ -16,19 +16,13 @@ import {
 function prepareDistance(
   placements: readonly IHumanColliderPlacementPlaced<IShapes>[],
 ): IDistance {
-  const distance = prepareHumanPlacedColliderDistance(
+  return prepareHumanPlacedColliderDistance(
     placements,
-    (metres, bone): IAutoMovieMotionHumanColliders.IDistance => ({
+    (metres: number, bone: IAutoMovieMotionHumanColliders.IPlaced["bone"]): IAutoMovieMotionHumanColliders.IDistance => ({
       distance: metres,
       bone,
     }),
   );
-  return (
-    a,
-    b,
-    taper,
-    widest = taper === undefined ? 0 : Math.max(taper[0], taper[1]),
-  ) => distance(a, b, taper, widest);
 }
 
 export { prepareDistance as prepareHumanColliderPartDistance };

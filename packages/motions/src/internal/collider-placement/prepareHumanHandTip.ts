@@ -19,6 +19,7 @@ import type {
 } from "@automovie/interface";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
+import { humanDigitForward } from "../hand-frame/humanDigitForward";
 import type { HumanSideLabel } from "../hand-kinematics/HumanSideLabel";
 import { HumanHandShape } from "../hand-kinematics/presets/HumanHandShape";
 import type { IHumanHandTipShaped } from "./IHumanHandTipShaped";
@@ -61,8 +62,10 @@ export function prepareHumanHandTip(
   const Side: HumanSideLabel = side === "left" ? "Left" : "Right";
   const region: IAutoMovieHumanoidSurfaces.IFrame =
     body.surfaces.regions[`${surface}${Side}` as AutoMovieHumanoidRegion];
-  const { normal: forward }: IAutoMovieHumanoidSurfaces.IFrame =
-    body.surfaces.sockets[`palm${Side}` as AutoMovieHumanoidSocket];
+  const forward: IAutoMovieVector3 = humanDigitForward(
+    body.surfaces.sockets[`palm${Side}` as AutoMovieHumanoidSocket],
+    surface,
+  );
   const rides: number = AutoMovieEngineBoneIndex[region.bone];
   const wrist: number =
     side === "left"

@@ -54,8 +54,28 @@ describe("readCollisionJointedBody", (): void => {
     assert.equal(readCollisionJointedBody(root), undefined);
   });
 
-  test("finds none of the parts in a clone, whose parts carry new uuids", (): void => {
+  test("reads a clone's own parts and exclusions through the uuids stamped at binding", (): void => {
     const { root } = body();
-    assert.equal(readCollisionJointedBody(root.clone()), undefined);
+    const clone: THREE.Group = root.clone();
+    const pelvis: THREE.Object3D = clone.children[0]!;
+    const thigh: THREE.Object3D = pelvis.children[0]!;
+    const shin: THREE.Object3D = thigh.children[0]!;
+    assert.deepEqual(readCollisionJointedBody(clone), {
+      parts: [pelvis, thigh, shin],
+      exclusions: [
+        [pelvis, thigh],
+        [thigh, shin],
+      ],
+      give: 0.002,
+    });
+  });
+
+  test("keeps a clone's exclusions after a sibling is inserted before a part", (): void => {
+    const { root } = body();
+    const clone: THREE.Group = root.clone();
+    const pelvis: THREE.Object3D = clone.children[0]!;
+    clone.add(new THREE.Mesh());
+    clone.children.unshift(clone.children.pop()!);
+    assert.equal(readCollisionJointedBody(clone)?.exclusions[0]?.[0], pelvis);
   });
 });

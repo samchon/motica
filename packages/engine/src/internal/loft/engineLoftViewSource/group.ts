@@ -4,6 +4,7 @@ import type {
   IAutoMovieViewPart,
 } from "@automovie/interface";
 
+import { readViewOutlineError } from "../../curve/engineViewOutline/readViewOutlineError";
 import { curve } from "./curve";
 
 /** Admit every quarter, even after another fails. */
@@ -11,17 +12,21 @@ export function group(
   outlines: readonly IAutoMovieViewPart.IOutline[],
   ends: IAutoMovieViewOutline.IEnds,
   name: string,
-  diagnostics: IAutoMovieViewOutline.IFailure[],
+  findings: IAutoMovieViewOutline.IError[],
+  path: string = "$input",
 ): AutoMovieLoftViewSourceOutlines | null {
   const values: (IAutoMovieViewOutline.IOutline | null)[] = outlines.map(
     (
       outline: IAutoMovieViewPart.IOutline,
       q: number,
     ): IAutoMovieViewOutline.IOutline | null =>
-      curve(outline, ends, `${name} ${q}`, diagnostics),
+      curve(outline, ends, `${name} ${q}`, findings, `${path}[${q}]`),
   );
+  if (values.length !== 4) {
+    findings.push(readViewOutlineError("outline", path, values.length, `${name} requires four quarter outlines`));
+    return null;
+  }
   if (
-    values.length !== 4 ||
     values.some(
       (value: IAutoMovieViewOutline.IOutline | null): boolean => value === null,
     )

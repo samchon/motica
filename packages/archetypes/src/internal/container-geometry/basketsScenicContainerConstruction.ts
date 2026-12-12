@@ -14,13 +14,14 @@ export function basketsScenicContainerConstruction(
   kind: ScenicContainerConstructionBasketsKind,
   params: Omit<ICreateScenicContainerParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<ScenicContainerConstructionBasketsContact, CreateScenicContainerDimension> {
-  const { builder, dimensions }: ReturnType<typeof drawScenicContainerConstruction<ScenicContainerConstructionBasketsContact>> =
-    drawScenicContainerConstruction<ScenicContainerConstructionBasketsContact>(
-      kind,
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<ScenicContainerConstructionBasketsContact, CreateScenicContainerDimension> {
+  const admitted = drawScenicContainerConstruction<ScenicContainerConstructionBasketsContact>(
+    kind,
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, dimensions } = admitted.value;
   const {
     width,
     depth,
@@ -29,5 +30,5 @@ export function basketsScenicContainerConstruction(
   }: Record<CreateScenicContainerDimension, number> = dimensions;
   if (kind === "coilBasket") coilBasket(builder, width, depth, height);
   else fishBasket(builder, width, depth, height);
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

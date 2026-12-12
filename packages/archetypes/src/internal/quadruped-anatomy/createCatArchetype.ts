@@ -10,7 +10,7 @@ import { buildCatBody } from "./buildCatBody";
 export function createCatArchetype(
   params: AutoMovieArchetypeCat.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   CreateCohortQuadrupedAffordance,
   AutoMovieArchetypeQuadrupedBody.Dimension
 > {

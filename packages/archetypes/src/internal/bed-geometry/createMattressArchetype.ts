@@ -6,7 +6,7 @@ import { platformBedConstruction } from "./platformBedConstruction";
 export function createMattressArchetype(
   params: AutoMovieArchetypeMattress.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeMattress.Affordance,
   AutoMovieArchetypeMattress.Dimension
 > {

@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import {
@@ -39,15 +40,15 @@ import {
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { testAffordance } from "../internal/test/motions/testAffordance";
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
 
 describe("handling finger acts plan", () => {
   /** Check alternating contacts, recovery, fixed cues and refusal. */
@@ -121,12 +122,12 @@ describe("handling finger acts plan", () => {
     function stationary(subject: string): IAutoMovieMotionHumanPropReader {
       return { ...context.prop(subject), restsThrough: (): boolean => true };
     }
-    const motion: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFingerActs.text(
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFingerActs.text(
       {
         ...context,
         prop: stationary,
       },
-    );
+    ));
 
     assertDeepClose(namedEvents(motion), [
         ["tap1", 0.125],
@@ -173,15 +174,32 @@ describe("handling finger acts plan", () => {
         props: [screen],
         seed: "another",
       });
-    assert.deepStrictEqual(AutoMovieMotionHumanFingerActs.text({ ...other, prop: stationary }), motion, "a different seed keeps both exact finger plans");
-    assert.deepStrictEqual(captureRefusal(AutoMovieMotionHumanRefusal, () => AutoMovieMotionHumanFingerActs.text(context))?.kind, "reach", "a screen without a stationary material window refuses");
+    assert.deepStrictEqual(requireMotionValue(AutoMovieMotionHumanFingerActs.text({ ...other, prop: stationary })), motion, "a different seed keeps both exact finger plans");
+    const refusal: ReturnType<typeof AutoMovieMotionHumanFingerActs.text> = AutoMovieMotionHumanFingerActs.text(context);
+    assert.ok(!refusal.success);
+    assert.equal(refusal.errors[0]?.kind, "reach", "a screen without a stationary material window refuses");
+    const invalidTiming: ReturnType<typeof AutoMovieMotionHumanFingerActs.text> =
+      AutoMovieMotionHumanFingerActs.text({
+        ...context,
+        prop: stationary,
+        params: {
+          ...text,
+          taps: [{ ...leftTap, approach: -leftTap.approach }, rightTap, leftTap],
+        },
+      });
+    const timingFinding: ReturnType<typeof readMotionFinding> =
+      readMotionFinding(invalidTiming);
+    assert.deepStrictEqual(
+      [timingFinding.kind, timingFinding.axis, invalidTiming.value],
+      ["parameter", "phases[0].length", null],
+    );
   }
 
   /** Check the hinge and edge named by the book template. */
   function verifyPageTurn(body: IAutoMovieMotionHumanBody): void {
     const book: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
       "book",
-      AutoMovieArchetypeBook.create(),
+      requireArchetypeFixture(AutoMovieArchetypeBook.create()),
       { at: { x: -0.28, y: 1.02, z: 0.30 }, yaw: 0 },
     );
     const params: AutoMovieMotionHumanFingerActs.ITurnPage = {
@@ -244,15 +262,13 @@ describe("handling finger acts plan", () => {
       const { page, hinge } = state(time);
       assert.ok(nclose(page ?? 0, angle, 1e-9) && nclose(hinge ?? 0, 180, 1e-9), `only the leaf turns at ${time} s`);
     }
-    const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanFingerActs.turnPage({
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanFingerActs.turnPage({
           ...context,
           params: { ...params, angle: 181 },
         }),
     );
-    assert.deepStrictEqual(refusal?.axis, "mechanism", "a swing beyond the book hinge refuses");
+    assert.deepStrictEqual(refusal.axis, "mechanism", "a swing beyond the book hinge refuses");
   }
 
   /** A hover point independently placed at the thumb's entry frame. */
@@ -314,6 +330,134 @@ describe("handling finger acts plan", () => {
     verifyText(body);
     verifyPageTurn(body);
   });
+});
+
+describe("handling finger regrasp plan", () => {
+  /**
+   * Plan a held cylinder's in-hand moves on the authored length.
+   *
+   * Scenarios:
+   * 1. A shift to another grip and a small twist each end at `regrasped`, the
+   *    decisive cue, at the authored 0.5 s. Both cuts open there, and one grip
+   *    window on the right hand carries the cylinder through the move.
+   * 2. Another seed keeps the cue and the grip window.
+   * 3. A move that takes no time refuses on `duration` beside the admitted 0.5 s, and
+   *    the free left hand refuses on `prop` beside the holding right hand.
+   *
+   * @evidence contracts/development/common.md#meaningful-documentation Names the two moves, the cue, the window and each refusal beside its admitted value.
+   * @evidence contracts/development/testing.md#behavioral-verification Calls the public FingerActs template and reads only its prepared plan.
+   * @evidence contracts/development/testing.md#independent-expectations The cue second is the authored length, and the window spans the whole act.
+   */
+  test("Plan a held cylinder's in-hand moves on the authored length", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const origin: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+    const cylinder: IAutoMovieMotionHumanProp = {
+      subject: "cylinder",
+      frame: { position: origin, rotation: AutoMovieEngineQuaternion.identity() },
+      points: {},
+      shapes: [
+        {
+          id: "wall",
+          kind: "capsule",
+          material: "solid",
+          radius: 0.025,
+          halfLength: 0.11,
+          transform: {
+            position: origin,
+            rotation: AutoMovieEngineQuaternion.prepareAxisAngle({
+              x: 0, y: 0, z: 1,
+            })(90),
+          },
+        },
+      ],
+      affordances: [
+        testAffordance("near", "handle", origin, AutoMovieEngineQuaternion.identity(), {
+          aperture: 0.05, radius: 0.025,
+        }),
+        testAffordance("far", "handle", { x: 0.04, y: 0, z: 0 }, AutoMovieEngineQuaternion.identity(), {
+          aperture: 0.05,
+        }),
+      ],
+    };
+    const params: AutoMovieMotionHumanFingerActs.IRegrasp = {
+      prop: cylinder.subject,
+      side: "right",
+      move: { type: "shift", site: { type: "site", site: "far" } },
+      duration: 0.5,
+    };
+    const held = (
+      seed: string,
+    ): IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFingerActs.IRegrasp> => {
+      const attached: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFingerActs.IRegrasp> =
+        motionActionContext(body, params, {
+          props: [cylinder],
+          holds: { right: cylinder.subject },
+          carried: {
+            right: {
+              position: { x: 0.015, y: 0.055, z: 0.02 },
+              rotation: AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 })(25),
+            },
+          },
+          seed,
+        });
+      return {
+        ...attached,
+        entry: { ...attached.entry, holdSites: { right: { site: "near", grip: "power" } } },
+      };
+    };
+    const context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanFingerActs.IRegrasp> =
+      held("regrasp");
+
+    /** The cue, the cuts and the grip windows a plan states. */
+    const summary = (plan: IAutoMovieMotionHumanPrepared) => ({
+      events: namedEvents(plan),
+      decisive: plan.decisive,
+      cuts: [plan.interrupts.stand?.[0]?.window.start, plan.interrupts.walk?.[0]?.window.start],
+      grips: plan.contacts
+        .filter((contact) => contact.kind === "grip")
+        .map((contact) => [
+          contact.part,
+          contact.support.kind === "prop" ? contact.support.subject : undefined,
+          contact.start * plan.end,
+          contact.end * plan.end,
+          contact.inHand !== undefined,
+        ]),
+    });
+    const shifted: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFingerActs.regrasp(context));
+    const expected = {
+      events: [["regrasped", 0.5]],
+      decisive: "regrasped",
+      cuts: ["regrasped", "regrasped"],
+      grips: [["rightHand", "cylinder", 0, 0.5, true]],
+    };
+    assertDeepClose(summary(shifted), expected, "the shift closes its new grip at the authored length");
+    const twisted: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFingerActs.regrasp({
+      ...context,
+      params: { ...params, move: { type: "twist", axis: "near", angle: 3 } },
+    }));
+    assertDeepClose(
+      [namedEvents(twisted), twisted.decisive, twisted.holds.map(({ prop, side }) => [prop, side])],
+      [[["regrasped", 0.5]], "regrasped", [["cylinder", "right"]]],
+      "the twist ends at the same cue and keeps the hold",
+    );
+    assertDeepClose(summary(requireMotionValue(AutoMovieMotionHumanFingerActs.regrasp(held("another")))), expected, "another seed keeps the cue and the window");
+    const instant: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanFingerActs.regrasp({ ...context, params: { ...params, duration: 0 } }),
+    );
+    assert.deepStrictEqual([instant.kind, instant.axis], ["parameter", "duration"], "a move that takes no time refuses");
+    const free: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanFingerActs.regrasp({ ...context, params: { ...params, side: "left" } }),
+    );
+    assert.deepStrictEqual([free.kind, free.axis], ["affordance", "prop"], "the free hand refuses");
+  });
+
+  /** Prepared events in their supplied order, with local seconds. */
+  function namedEvents(motion: IAutoMovieMotionHumanPrepared): readonly (readonly [string, number])[] {
+    return motion.events.map((event: IAutoMovieMotionEvent) => [
+      event.name,
+      event.time,
+    ]);
+  }
 });
 
 describe("handling finger piece placement plan", () => {
@@ -400,7 +544,9 @@ describe("handling finger piece placement plan", () => {
           props: [piece],
           holds: { right: piece.subject },
         });
-      const plan: IAutoMovieMotionHumanPrepared = template(context);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(
+        template(context),
+      );
       assert.deepStrictEqual(plan.events.map(({ name }) => name), [landed, released], piece.subject + " cues");
       assert.deepStrictEqual(plan.decisive, released, piece.subject + " decisive cue");
       assert.ok(nclose(plan.events[0]!.time, 0.5, 1e-12) &&
@@ -430,11 +576,16 @@ describe("handling finger piece placement plan", () => {
             AutoMovieEngineFilmTolerance.SITE,
           ), piece.subject + " bears at its mark at " + time + " s");
       }
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => template({ ...context, params: { ...params, side: "left" } }),
+      const refusal: ReturnType<typeof template> = template({
+        ...context,
+        params: { ...params, side: "left" },
+      });
+      assert.equal(refusal.success, false);
+      assert.deepStrictEqual(
+        [refusal.errors[0]?.kind, refusal.errors[0]?.path],
+        ["affordance", "prop"],
+        piece.subject + " refuses a free hand",
       );
-      assert.deepStrictEqual([refusal?.kind, refusal?.axis], ["affordance", "prop"], piece.subject + " refuses a free hand");
     }
   });
 });

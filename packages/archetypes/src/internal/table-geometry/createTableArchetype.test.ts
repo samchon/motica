@@ -3,14 +3,15 @@ import { describe, test } from "vitest";
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import { createTableArchetype } from "./createTableArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
 describe("createTableArchetype", (): void => {
   test("runs a sized service counter's stacking site to the edge of its top", (): void => {
     // The standard counter is 30 in long; the length36 model is 36 in, its stack reaching 18 in each side.
-    const standard = createTableArchetype({ kind: "serviceCounter" }).affordance("top");
-    const counter = createTableArchetype({ kind: "serviceCounter", size: "length36" });
+    const standard = requireArchetypeFixture(createTableArchetype({ kind: "serviceCounter" })).affordance("top");
+    const counter = requireArchetypeFixture(createTableArchetype({ kind: "serviceCounter", size: "length36" }));
     const top = counter.affordance("top");
     const stack = counter.affordance("stack");
     assert.ok(Math.abs((standard.width ?? NaN) - 30 * INCH) <= 1e-12);
@@ -22,7 +23,7 @@ describe("createTableArchetype", (): void => {
   });
 
   test("tops a bar at 42 in and leaves 12 in of knee clearance on the sitting side only", (): void => {
-    const shapes = createTableArchetype({ kind: "bar" }).shapes();
+    const shapes = requireArchetypeFixture(createTableArchetype({ kind: "bar" })).shapes();
     const top = shapes.find((shape) => shape.id === "top");
     const base = shapes.find((shape) => shape.id === "base");
     assert.ok(top?.kind === "box" && base?.kind === "box");

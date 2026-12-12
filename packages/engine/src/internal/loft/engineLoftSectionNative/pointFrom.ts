@@ -1,30 +1,41 @@
-import type { IAutoMovieViewConic } from "@automovie/interface";
+import type {
+  AutoMovieVector2Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieLoftSectionNative,
+  IAutoMovieResult,
+  IAutoMovieViewConic,
+} from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineViewConic } from "../../../geometry/AutoMovieEngineViewConic";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { cartesian } from "./cartesian";
 
 /** Prepare the point reader of prepared conic geometry. */
 export function pointFrom(
   geometry: IAutoMovieViewConic.ICurve,
-): (phi: number) => [number, number] {
-  if (geometry.failure !== null)
-    throw new AutoMovieEngineLoftAdmissionError(
-      `Native value source: ${geometry.failure}`,
-    );
-  return (phi: number): [number, number] => {
+): IAutoMovieLoftSectionNative.Reader<AutoMovieVector2Tuple> {
+  if (geometry.failure !== null) {
+    const failure: IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> =
+      refuseGeometry("surface", `Native value source: ${geometry.failure}`);
+    return (): IAutoMovieResult<AutoMovieVector2Tuple, IAutoMovieGeometryError, null> => failure;
+  }
+  return (phi: number): IAutoMovieResult<AutoMovieVector2Tuple, IAutoMovieGeometryError, null> => {
     const ray: Pick<IAutoMovieViewConic.IRay, "point" | "quarter"> | null =
       AutoMovieEngineViewConic.point(geometry, phi);
     if (ray === null)
-      throw new AutoMovieEngineLoftAdmissionError(
+      return refuseGeometry(
+        "surface",
         "The native source has no admitted phase reading.",
+        { path: "$input.phase", value: phi },
       );
     const p: [number, number] = cartesian(ray);
     const size: number = Math.hypot(p[0], p[1]);
     if (size <= 0)
-      throw new AutoMovieEngineLoftAdmissionError(
+      return refuseGeometry(
+        "surface",
         "The native primal point has no positive norm.",
+        { path: "$input.point", value: p },
       );
-    return p;
+    return { success: true, value: p };
   };
 }

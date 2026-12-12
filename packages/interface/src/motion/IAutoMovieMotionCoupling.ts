@@ -114,6 +114,9 @@ export namespace IAutoMovieMotionCoupling {
     /**
      * Lowering as a share of the body's squat drop in [0, 1]; zero is the
      * standing alignment.
+     *
+     * @minimum 0
+     * @maximum 1
      */
     depth: number;
   }
@@ -135,7 +138,12 @@ export namespace IAutoMovieMotionCoupling {
      */
     kind: "bear" | "grip";
 
-    /** The share of the borne weight it carries, in [0, 1]; a grip carries none. */
+    /**
+     * The share of the borne weight it carries, in [0, 1]; a grip carries none.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     load: number;
 
     /**

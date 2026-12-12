@@ -1,3 +1,16 @@
+import type {
+  AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanDefault,
+  IAutoMovieMotionHumanDuck,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieRigidTransform,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose } from "@automovie/config";
@@ -5,28 +18,17 @@ import {
   AutoMovieEngineKinematics,
   AutoMovieEnginePhysics,
 } from "@automovie/engine";
-import type {
-  AutoMovieHumanoidBone,
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanBody,
-  IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanDuck,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieRigidTransform,
-} from "@automovie/interface";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   prepareHumanCollidersPlaced,
 } from "../internal/collider-placement/prepareHumanCollidersPlaced";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -86,20 +88,13 @@ describe("duck", () => {
   /** Documented crown clearance resolution in metres. */
   const CONTACT = 0.001;
 
-  /*
-   * The kind and axis of the refusal a call throws, and whether its feasible
-   * range's minimum lies above a height; null when it returns.
-   */
+  /** Read the rejected edge and the lowest height that admits the duck. */
   function refusal(
-    run: () => unknown,
+    result: ReturnType<ReturnType<typeof AutoMovieMotionHumanDuck.prepareDepth>>,
     height: number,
-  ): readonly [string, string, boolean] | null {
-    const refused: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      run,
-    );
-    if (refused === null) return null;
-    const feasible: AutoMovieMotionHumanRefusal["feasible"] = refused.feasible;
+  ): readonly [string, string, boolean] {
+    const refused: IAutoMovieMotionError = readMotionFinding(result);
+    const feasible: IAutoMovieMotionError["feasible"] = refused.feasible;
     return [
       refused.kind,
       refused.axis,
@@ -124,7 +119,7 @@ describe("duck", () => {
       const margin: number = 0.05;
 
       const bowed = AutoMovieMotionHumanDuck.prepareBowed(standing);
-      const depth = AutoMovieMotionHumanDuck.prepareDepth(body, {
+      const depth: ReturnType<typeof AutoMovieMotionHumanDuck.prepareDepth> = AutoMovieMotionHumanDuck.prepareDepth(body, {
         posture: standing,
         margin,
       });
@@ -154,16 +149,16 @@ describe("duck", () => {
 
       // The boundary pair: an edge at the margin above the crown (plus a
       // rounding nanometre) needs no duck; one a millimetre lower does.
-      const free: IAutoMovieMotionHumanDuck.IDuck = depth(
+      const free: IAutoMovieMotionHumanDuck.IDuck = requireMotionValue(depth(
         edge(upright + margin + EPSILON),
-      );
-      const short: IAutoMovieMotionHumanDuck.IDuck = depth(
+      ));
+      const short: IAutoMovieMotionHumanDuck.IDuck = requireMotionValue(depth(
         edge(upright + margin - 0.001),
-      );
+      ));
       assert.ok(free.share === 0 && free.drop === 0 && short.share > 0 && short.drop === 0, `${name}: an edge at the margin needs no duck, one a millimetre lower does`);
 
       const mid: number = (upright + bowedCrown) / 2 + margin;
-      const bow: IAutoMovieMotionHumanDuck.IDuck = depth(edge(mid));
+      const bow: IAutoMovieMotionHumanDuck.IDuck = requireMotionValue(depth(edge(mid)));
       const resolution: number =
         CONTACT / Math.max(upright - bowedCrown, CONTACT);
       assert.ok(bow.drop === 0 &&
@@ -178,18 +173,18 @@ describe("duck", () => {
             margin, `${name}: the bow takes the least share that clears (${bow.share.toFixed(4)})`);
 
       const low: number = bowedCrown + margin - 0.1;
-      const drop: IAutoMovieMotionHumanDuck.IDuck = depth(edge(low));
+      const drop: IAutoMovieMotionHumanDuck.IDuck = requireMotionValue(depth(edge(low)));
       assert.ok(drop.share === 1 &&
           nclose(drop.drop, 0.1, CONTACT), `${name}: a low edge needs the full bow and a drop that clears by the margin (drop ${(drop.drop * 1000).toFixed(1)} mm)`);
 
-      assert.deepEqual(refusal((): unknown => depth(edge(0.05)), 0.05), ["reach", "edge", true], `${name}: an edge 5 cm above the floor refuses on the edge, a passable height above it`);
+      assert.deepEqual(refusal(depth(edge(0.05)), 0.05), ["reach", "edge", true], `${name}: an edge 5 cm above the floor refuses on the edge, a passable height above it`);
 
-      const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+      const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
         context,
         { approach: 0.6, hold: 0.5, release: 0.4 },
-      );
+      ));
       const part: IAutoMovieMotionHumanPreparedPart =
-        AutoMovieMotionHumanDuck.under(context, {
+        requireMotionValue(AutoMovieMotionHumanDuck.under(context, {
           phases,
           edge: {
             type: "world",
@@ -200,7 +195,7 @@ describe("duck", () => {
           },
           start: "contact",
           end: "release",
-        });
+        }));
       assert.ok(part.tracks.length > 0 &&
           part.tracks.every((track) =>
             nclose(track.start, phases.time("contact") - 0.2, EPSILON) &&
@@ -212,7 +207,7 @@ describe("duck", () => {
 
       // Every 1/30 s from the root going under to its coming clear, the
       // modifier's output keeps the head the stated margin below a low edge.
-      const passing: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanDuck.under(
+      const passing: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanDuck.under(
         context,
         {
           phases,
@@ -227,12 +222,12 @@ describe("duck", () => {
           end: "release",
           margin,
         },
-      );
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      ));
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [passing],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const samples: number[] = [];
       for (

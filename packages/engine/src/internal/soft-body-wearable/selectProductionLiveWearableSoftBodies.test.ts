@@ -40,7 +40,7 @@ test("refuses an unselected moving domain or a selected static one", () => {
     () => selectProductionLiveWearableSoftBodies([moving("cape")], []),
     {
       message:
-        'Live wearable soft body "cape" declares a moving boundary but simulation.liveWearableSoftBodies does not select it.',
+        'Live wearable soft body "cape" declares a moving boundary but the live wearable soft-body selection does not select it.',
     },
   );
   assert.throws(

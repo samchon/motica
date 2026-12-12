@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createAxillaryCrutchArchetype } from "./createAxillaryCrutchArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
 describe("createAxillaryCrutchArchetype", (): void => {
   test("tops the crutch with its pad at the drawn length and sets the handgrip at 0.485/0.72 of it", (): void => {
     for (const length of [45 * INCH, 61 * INCH]) {
-      const crutch = createAxillaryCrutchArchetype({ length }, 1);
+      const crutch = requireArchetypeFixture(createAxillaryCrutchArchetype({ length }, 1));
       const y = archetypeExtent(crutch, "y");
       assert.ok(Math.abs(y.low) <= 1e-12 && Math.abs(y.high - length) <= 1e-12);
       const pad = crutch.affordance("pad");
@@ -22,7 +23,7 @@ describe("createAxillaryCrutchArchetype", (): void => {
   });
 
   test("grips the handgrip across the shaft's diameter and stands the tip on the floor", (): void => {
-    const crutch = createAxillaryCrutchArchetype({}, 3);
+    const crutch = requireArchetypeFixture(createAxillaryCrutchArchetype({}, 3));
     assert.ok(Math.abs((crutch.affordance("grip").aperture ?? 0) - archetypeExtent(crutch, "x", ["shaft"]).size) <= 1e-12);
     assert.equal(crutch.affordance("tip").frame.translation.y, 0);
   });

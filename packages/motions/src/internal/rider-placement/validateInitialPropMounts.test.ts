@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionHumanProp, IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanProp, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import { softPanel } from "../test/engine/softPanel";
 import { testAffordance } from "../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { validateInitialPropMounts } from "./validateInitialPropMounts";
 
 /** No offset. */
@@ -41,33 +40,33 @@ function holder(subject: string, mounted?: IAutoMovieMotionHumanProp.IMounted): 
 
 const CUP: IAutoMovieMotionHumanProp = holder("cup", { prop: "rack", point: "peg", offset: AT });
 
-/** The refusal a call throws. */
-function refusal(task: () => void): AutoMovieMotionHumanRefusal {
-  try {
-    task();
-  } catch (error) {
-    assert.ok(error instanceof AutoMovieMotionHumanRefusal);
-    return error;
-  }
-  assert.fail("expected a refusal");
+/** The finding for one refused mount. */
+function refusal(result: ReturnType<typeof validateInitialPropMounts>): IAutoMovieMotionError {
+  assert.ok(!result.success);
+  const error: IAutoMovieMotionError | undefined = result.errors[0];
+  assert.ok(error !== undefined);
+  return error;
 }
 
 describe("validateInitialPropMounts", () => {
   test("admits a two-level chain through a prop's own socket and an unmounted prop", () => {
-    assert.doesNotThrow(() =>
-      validateInitialPropMounts([RACK, CUP, holder("lid", { prop: "cup", point: "rim", offset: AT }), holder("spare")]),
-    );
+    const props = [RACK, CUP, holder("lid", { prop: "cup", point: "rim", offset: AT }), holder("spare")];
+    const admitted = validateInitialPropMounts(props);
+    assert.ok(admitted.success);
+    assert.deepEqual(admitted.value, props);
   });
 
   test("refuses a chain that returns, naming its path", () => {
-    const refused = refusal(() =>
-      validateInitialPropMounts([
-        holder("a", { prop: "b", point: "rim", offset: AT }),
-        holder("b", { prop: "a", point: "rim", offset: AT }),
-      ]),
-    );
+    const mounted = holder("b", { prop: "a", point: "rim", offset: AT });
+    const result = validateInitialPropMounts([
+      holder("a", { prop: "b", point: "rim", offset: AT }),
+      mounted,
+    ]);
+    const refused = refusal(result);
     assert.equal(refused.axis, "props.a.mounted");
     assert.deepEqual(refused.value, ["a", "b", "a"]);
+    assert.equal(result.value[0]?.mounted, undefined);
+    assert.equal(result.value[1], mounted);
   });
 
   test("refuses a mounted prop with another placement authority, on its mount", () => {
@@ -77,16 +76,16 @@ describe("validateInitialPropMounts", () => {
       { soft: softPanel({ columns: 2, rows: 2 }) },
       { motion: (): IAutoMovieRigidTransform => AT },
     ])
-      assert.equal(refusal(() => validateInitialPropMounts([RACK, { ...CUP, ...change }])).axis, "props.cup.mounted");
+      assert.equal(refusal(validateInitialPropMounts([RACK, { ...CUP, ...change }])).axis, "props.cup.mounted");
   });
 
   test("refuses a mount on a missing prop or an undeclared affordance, on that field", () => {
     assert.equal(
-      refusal(() => validateInitialPropMounts([holder("cup", { prop: "shelf", point: "peg", offset: AT })])).axis,
+      refusal(validateInitialPropMounts([holder("cup", { prop: "shelf", point: "peg", offset: AT })])).axis,
       "props.cup.mounted.prop",
     );
     assert.equal(
-      refusal(() => validateInitialPropMounts([RACK, holder("cup", { prop: "rack", point: "hook", offset: AT })])).axis,
+      refusal(validateInitialPropMounts([RACK, holder("cup", { prop: "rack", point: "hook", offset: AT })])).axis,
       "props.cup.mounted.point",
     );
   });
@@ -94,7 +93,7 @@ describe("validateInitialPropMounts", () => {
   test("refuses an offset whose rotation is not a unit quaternion", () => {
     const offset: IAutoMovieRigidTransform = { ...AT, rotation: { x: 0, y: 0, z: 0, w: 2 } };
     assert.equal(
-      refusal(() => validateInitialPropMounts([RACK, holder("cup", { prop: "rack", point: "peg", offset })])).axis,
+      refusal(validateInitialPropMounts([RACK, holder("cup", { prop: "rack", point: "peg", offset })])).axis,
       "props.cup.mounted.offset",
     );
   });

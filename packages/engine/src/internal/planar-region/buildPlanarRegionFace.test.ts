@@ -8,7 +8,9 @@ describe("buildPlanarRegionFace", () => {
   test("builds a winding-free face with upward normals, metric UVs and an open boundary", () => {
     const outer = [p(-2, -1), p(2, -1), p(2, 1), p(-2, 1)];
     const hole = [p(-0.5, -0.25), p(0.5, -0.25), p(0.5, 0.25), p(-0.5, 0.25)];
-    const face = buildPlanarRegionFace({ outer, holes: [hole] });
+    const built = buildPlanarRegionFace({ outer, holes: [hole] });
+    assert.ok(built.success);
+    const face = built.value;
     const x: number[] = face.positions;
     assert.equal(x.length, 24);
     assert.deepEqual(face.normals, Array.from({ length: 24 }, (_, i: number) => (i % 3 === 2 ? 1 : 0)));
@@ -29,8 +31,11 @@ describe("buildPlanarRegionFace", () => {
         uses.set(key, (uses.get(key) ?? 0) + 1);
       }
     assert.equal([...uses.values()].filter((count: number): boolean => count === 1).length, 8);
-    assert.deepEqual(buildPlanarRegionFace({ outer: [...outer].reverse(), holes: [[...hole].reverse()] }), face);
-    assert.throws(() => buildPlanarRegionFace({ outer: [p(0, 0), p(4, 4), p(4, 0), p(0, 3)] }), /crosses itself/);
+    assert.deepEqual(buildPlanarRegionFace({ outer: [...outer].reverse(), holes: [[...hole].reverse()] }), built);
+    const rejected = buildPlanarRegionFace({ outer: [p(0, 0), p(4, 4), p(4, 0), p(0, 3)] });
+    assert.ok(!rejected.success);
+    assert.equal(rejected.value, null);
+    assert.match(rejected.errors[0]!.reason, /crosses itself/);
   });
 });
 

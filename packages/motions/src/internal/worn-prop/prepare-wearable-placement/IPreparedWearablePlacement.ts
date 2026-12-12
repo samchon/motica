@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieAffordance,
   IAutoMovieMotionHumanTrunk,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
@@ -8,6 +9,7 @@ import type { prepareHumanTrunkRegion } from "../../trunk-pose/prepareHumanTrunk
 
 /** A wear socket bound to a body region, ready to pose the wearable. */
 export interface IPreparedWearablePlacement {
+  wear: IAutoMovieAffordance;
   align: (
     at: IAutoMovieMotionHumanTrunk.IRegionResult,
     yaw: number,

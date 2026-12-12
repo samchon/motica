@@ -619,10 +619,10 @@ describe("AutoMovieEngineCoupling.coupleObjects", (): void => {
       });
       assert.ok(
         !out.success &&
-          out.violations.some((v: IAutoMovieConstraintViolation): boolean =>
+          out.errors.some((v: IAutoMovieConstraintViolation): boolean =>
             v.path.includes(field),
           ),
-        JSON.stringify(out.success ? [] : out.violations),
+        JSON.stringify(out.success ? [] : out.errors),
       );
     }
     rejects({ parent: "absent" }, "parent");

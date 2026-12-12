@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "@automovie/interface";
+
 /**
  * The physical bounds a performance breaks, as the package's `AutoMovieMotionHumanVerdicts`
  * reports them.
@@ -11,6 +13,9 @@ export interface IPlaygroundVerdicts {
 
   /** The bounds that do not hold. */
   findings: IPlaygroundVerdicts.IFinding[];
+
+  /** Findings from scans that could not check the full interval. */
+  errors?: readonly IAutoMovieConstraintError[];
 }
 export namespace IPlaygroundVerdicts {
   /** One bound that does not hold. */
@@ -24,7 +29,12 @@ export namespace IPlaygroundVerdicts {
     /** The action the reading lies in; empty when it lies in none. */
     act: string;
 
-    /** Which occurrence of that action, from 1; 0 when `act` is empty. */
+    /**
+     * Which occurrence of that action, from 1; 0 when `act` is empty.
+     *
+     * @minimum 0
+     * @multipleOf 1
+     */
     instance: number;
 
     /** The reading. */

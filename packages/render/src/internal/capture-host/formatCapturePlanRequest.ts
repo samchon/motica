@@ -74,6 +74,8 @@ export function formatCapturePlanRequest(
   if (request.stages !== undefined) values.push(["stages", request.stages]);
   if (request.budget.longest !== absent.budget.longest)
     values.push(["longest", String(request.budget.longest)]);
+  if (request.budget.pixels !== absent.budget.pixels)
+    values.push(["pixels", String(request.budget.pixels)]);
   if (request.budget.smallest !== absent.budget.smallest)
     values.push(["smallest", String(request.budget.smallest)]);
   if (request.budget.reduction !== absent.budget.reduction)

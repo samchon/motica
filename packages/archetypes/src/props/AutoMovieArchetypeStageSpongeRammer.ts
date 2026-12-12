@@ -11,9 +11,8 @@ export namespace AutoMovieArchetypeStageSpongeRammer {
    *   or kilograms.
    * @param seed The seed for the recorded recipe. Without a seed, the draw uses
    *   the original defaults.
-   * @returns The model with its named contact frames in model space.
-   * @throws {AutoMovieArchetypeRefusal} When the model or a fixed parameter
-   *   lies outside its admitted recipe.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -21,7 +20,7 @@ export namespace AutoMovieArchetypeStageSpongeRammer {
       "id" | "length" | "shaftDiameter" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStageSpongeRammer.Affordance,
     AutoMovieArchetypeStageSpongeRammer.Dimension
   > {

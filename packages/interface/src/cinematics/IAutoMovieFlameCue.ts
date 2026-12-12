@@ -37,7 +37,13 @@ export interface IAutoMovieFlameCue {
    */
   emitter: string;
 
-  /** Nonnegative safe integer seeding the flame's noise. */
+  /**
+   * Nonnegative safe integer seeding the flame's noise.
+   *
+   * @minimum 0
+   * @type int64
+   * @maximum 9007199254740991
+   */
   seed: number;
 
   /**
@@ -86,10 +92,18 @@ export namespace IAutoMovieFlameCue {
     /** Discriminant. */
     kind: "small";
 
-    /** Flame height above the emitter, metres, positive. */
+    /**
+     * Flame height above the emitter, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     height: number;
 
-    /** Widest flame radius, metres, positive. */
+    /**
+     * Widest flame radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
   }
 
@@ -98,10 +112,18 @@ export namespace IAutoMovieFlameCue {
     /** Discriminant. */
     kind: "open";
 
-    /** Heat release rate, kW, positive. */
+    /**
+     * Heat release rate, kW, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     heatRelease: number;
 
-    /** Fuel bed diameter, metres, at least 0.04. */
+    /**
+     * Fuel bed diameter, metres, at least 0.04.
+     *
+     * @minimum 0.04
+     */
     diameter: number;
   }
 
@@ -110,7 +132,11 @@ export namespace IAutoMovieFlameCue {
     /** Discriminant. */
     kind: "ember";
 
-    /** Disc radius, metres, positive. */
+    /**
+     * Disc radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
   }
 

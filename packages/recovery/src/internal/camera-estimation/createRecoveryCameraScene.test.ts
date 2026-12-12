@@ -1,25 +1,52 @@
 import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieRecoveryFeasibleJointOptions } from "@automovie/interface";
+import type { IAutoMovieRecoveryCameraChartCreation, IAutoMovieRecoveryFeasibleJointOptions } from "@automovie/interface";
 
+import { recoveryCancellation } from "../cancellation/recoveryCancellation";
 import { createRecoveryConflictingSceneFixture } from "../test/recovery/createRecoveryConflictingSceneFixture";
 import { createRecoverySceneNumericalFixture } from "../test/recovery/createRecoverySceneNumericalFixture";
 import { admitRecoveryCameraScene } from "./admitRecoveryCameraScene";
 import { createRecoveryCameraScene } from "./createRecoveryCameraScene";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 
 describe("createRecoveryCameraScene", (): void => {
+  test("cancellation during the first component retains the seed without committing its cameras", (): void => {
+    const fixture: ReturnType<typeof createRecoverySceneNumericalFixture> =
+      createRecoverySceneNumericalFixture();
+    const stopped: ReturnType<typeof recoveryCancellation> =
+      recoveryCancellation("scene-seed-component");
+    const result: ReturnType<typeof createRecoveryCameraScene> =
+      createRecoveryCameraScene(
+        fixture.input,
+        fixture.features,
+        requireRecoveryValue(admitRecoveryCameraScene(fixture.input)),
+        fixture.pairs,
+        fixture.comparisons,
+        (phase: string): typeof stopped | undefined =>
+          phase === "scene-seed-component" ? stopped : undefined,
+      );
+    assert.ok(!result.success);
+    assert.equal(result.errors[0], stopped.errors[0]);
+    assert.ok(result.value?.seed.success);
+    assert.equal(result.value.descriptorComparisons, fixture.comparisons);
+    assert.deepEqual(result.value.registeredViews, []);
+    assert.deepEqual(result.value.landmarks, []);
+    assert.deepEqual(result.value.refusalReasons, []);
+    assert.equal(result.value.work.cameraAttempts, 0);
+  });
+
   test("registers cameras unlocked by newly registered landmarks", (): void => {
     const fixture = createRecoverySceneNumericalFixture();
     const before: string = JSON.stringify({ features: fixture.features, pairs: fixture.pairs, poses: fixture.poses });
-    const result = createRecoveryCameraScene(
+    const result = requireRecoveryValue(createRecoveryCameraScene(
       fixture.input,
       fixture.features,
-      admitRecoveryCameraScene(fixture.input),
+      requireRecoveryValue(admitRecoveryCameraScene(fixture.input)),
       fixture.pairs,
       fixture.comparisons,
-      (): void => {},
-    );
+      (): undefined => undefined,
+    ));
     assert.ok(
       result.status === "accepted-sparse-component" &&
         result.stopReason === "all-registered" &&
@@ -76,14 +103,14 @@ describe("createRecoveryCameraScene", (): void => {
 
   test("withholds conflicting late-image tracks from the seed", (): void => {
     const fixture = createRecoveryConflictingSceneFixture();
-    const result = createRecoveryCameraScene(
+    const result = requireRecoveryValue(createRecoveryCameraScene(
       fixture.input,
       fixture.features,
-      admitRecoveryCameraScene(fixture.input),
+      requireRecoveryValue(admitRecoveryCameraScene(fixture.input)),
       fixture.pairs,
       fixture.comparisons,
-      (): void => {},
-    );
+      (): undefined => undefined,
+    ));
     assert.ok(
       result.seed.matches.length === 23 &&
         result.conflictingTracks === 1 &&
@@ -105,7 +132,7 @@ describe("createRecoveryCameraScene", (): void => {
 
   test("preserves scene checkpoints and defaults through explicit routing", (): void => {
     const fixture = createRecoverySceneNumericalFixture();
-    const charts = admitRecoveryCameraScene(fixture.input);
+    const charts: IAutoMovieRecoveryCameraChartCreation.IResult[] = requireRecoveryValue(admitRecoveryCameraScene(fixture.input));
     function request(): IAutoMovieRecoveryFeasibleJointOptions {
       return {
         directionBudget: { maxIterations: 10000, maxEntries: 25000, maxWork: 10000000000 },
@@ -116,15 +143,15 @@ describe("createRecoveryCameraScene", (): void => {
       };
     }
     const before: string = JSON.stringify({ features: fixture.features, pairs: fixture.pairs, poses: fixture.poses });
-    const routed = createRecoveryCameraScene(
+    const routed = requireRecoveryValue(createRecoveryCameraScene(
       fixture.input,
       fixture.features,
       charts,
       fixture.pairs,
       fixture.comparisons,
-      (): void => {},
+      (): undefined => undefined,
       request(),
-    );
+    ));
     assert.ok(
       routed.status === "accepted-sparse-component" &&
         routed.seed.success &&
@@ -152,13 +179,13 @@ describe("createRecoveryCameraScene", (): void => {
     const boundedOptions: IAutoMovieRecoveryFeasibleJointOptions = { ...request(), maxResidentLinearEntries: 90000 };
     const boundedInput: typeof fixture.input = { ...fixture.input, budget: { ...fixture.input.budget } };
     let mutated: boolean = false;
-    const bounded = createRecoveryCameraScene(
+    const bounded = requireRecoveryValue(createRecoveryCameraScene(
       boundedInput,
       fixture.features,
       charts,
       fixture.pairs,
       fixture.comparisons,
-      (): void => {
+      (): undefined => {
         if (!mutated) {
           mutated = true;
           boundedOptions.directionBudget.maxEntries = 1;
@@ -170,7 +197,7 @@ describe("createRecoveryCameraScene", (): void => {
         }
       },
       boundedOptions,
-    );
+    ));
     assert.ok(
       bounded.status === "seed-only" &&
         bounded.registeredViews.join(",") === "0,1" &&
@@ -184,6 +211,11 @@ describe("createRecoveryCameraScene", (): void => {
         bounded.attempts.length === 1 &&
         bounded.attempts[0]!.outcome === "joint-refused" &&
         bounded.attempts[0]!.reasons.includes("camera-feasible-capacity: resident") &&
+        bounded.attempts[0]!.errors?.some(
+          (error): boolean => error.kind === "feasible-capacity" &&
+            error.value.resource === "resident" &&
+            error.value.required > error.value.limit,
+        ) &&
         bounded.budget.maxJointFits === 32 &&
         bounded.budget.maxResidentLinearEntries === 250000 &&
         bounded.budget.maxLinearWork === 10000000000 &&
@@ -203,20 +235,25 @@ describe("createRecoveryCameraScene", (): void => {
       }) && before === JSON.stringify({ features: fixture.features, pairs: fixture.pairs, poses: fixture.poses }),
       "every accepted point retains prescribed identity and geometry after rollback",
     );
-    const tiny = createRecoveryCameraScene(
+    const tiny = requireRecoveryValue(createRecoveryCameraScene(
       fixture.input,
       fixture.features,
       charts,
       fixture.pairs,
       fixture.comparisons,
-      (): void => {},
+      (): undefined => undefined,
       { ...request(), maxResidentLinearEntries: 1 },
-    );
+    ));
     assert.ok(
       tiny.stopReason === "seed-refused" &&
         tiny.registeredViews.length === 0 &&
         tiny.landmarks.length === 0 &&
         tiny.refusalReasons.includes("camera-feasible-capacity: resident") &&
+        tiny.errors?.some(
+          (error): boolean => error.kind === "feasible-capacity" &&
+            error.value.resource === "resident" &&
+            error.value.limit === 1,
+        ) &&
         tiny.work.jointFits === 1 &&
         tiny.work.triangulations === 24 &&
         tiny.work.linearWork > 256,
@@ -228,12 +265,17 @@ describe("createRecoveryCameraScene", (): void => {
       charts,
       fixture.pairs,
       fixture.comparisons,
-      (): void => {},
+      (): undefined => undefined,
       { ...request(), directionBudget: { maxIterations: 10000, maxEntries: 25000, maxWork: 256 } },
     );
     assert.ok(
-      exhausted.stopReason === "budget-exhausted" && exhausted.work.linearWork === 256 && exhausted.landmarks.length === 0,
+      !exhausted.success && exhausted.value?.stopReason === "budget-exhausted" &&
+        exhausted.value.work.linearWork === 256 && exhausted.value.landmarks.length === 0,
       "aggregate exhaustion remains distinct from fit capacity",
+    );
+    assert.deepEqual(
+      exhausted.errors.map(({ kind, value }) => [kind, value]),
+      [["scene-budget", { resource: "linearWork", required: 256, limit: 0 }]],
     );
     const marker: Error = new Error("camera-map: callback is not a geometric refusal");
     let caught: unknown = null;
@@ -244,7 +286,7 @@ describe("createRecoveryCameraScene", (): void => {
         charts,
         fixture.pairs,
         fixture.comparisons,
-        (phase: string): void => {
+        (phase: string): undefined => {
           if (phase === "scene-seed-component") throw marker;
         },
         request(),

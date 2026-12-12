@@ -45,15 +45,12 @@ export namespace AutoMovieArchetypeTree {
    * @param params The kind, the branch count and any dimension the author
    *   fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The tree.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
-   * @throws {RangeError} For a branch count that is not a whole number from 0
-   *   to `MAX_BRANCHES`.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeTree.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeTree.Affordance,
     AutoMovieArchetypeTree.Dimension
   > {
@@ -172,6 +169,10 @@ export namespace AutoMovieArchetypeTree {
      * How many lower branches to draw below the crown, a whole number from 0 to
      * `MAX_BRANCHES`; none when absent, and a branch dimension fixed then is
      * not read.
+     *
+     * @minimum 0
+     * @maximum 6
+     * @multipleOf 1
      */
     branches?: number;
   }
@@ -183,11 +184,10 @@ export namespace AutoMovieArchetypeTree {
    * The admitted branch count.
    *
    * @param value The count asked for.
-   * @returns It, or 0 when absent.
-   * @throws {RangeError} For a count that is not a whole number from 0 to
-   *   `MAX_BRANCHES`.
+   * @returns Zero when absent, or the whole number from zero through
+   *   `MAX_BRANCHES`. Other inputs return a finding on `branches`.
    */
-  export function branchCount(value: number | undefined): number {
+  export function branchCount(value: number | undefined): AutoMovieArchetype.IAdmission<number> {
     return branchCountTreeArchetype(value);
   }
 

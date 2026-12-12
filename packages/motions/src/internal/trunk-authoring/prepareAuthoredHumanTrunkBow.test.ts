@@ -11,28 +11,30 @@ import type {
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareAuthoredHumanTrunkBow } from "./prepareAuthoredHumanTrunkBow";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareAuthoredHumanTrunkBow", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
   const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {});
   const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(context, {
+  const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(context, {
     approach: 0.5,
     hold: 0.4,
     release: 0.5,
-  });
+  }));
   const contact: number = phases.time("contact");
 
   const hipsAt = (posture: IAutoMovieMotionHumanPosture) =>
@@ -45,23 +47,23 @@ describe("prepareAuthoredHumanTrunkBow", async () => {
     );
 
   test("hinges forward from the hips by the stated angle and shifts hips back while keeping feet planted", () => {
-    const part = prepareAuthoredHumanTrunkBow(context, {
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(prepareAuthoredHumanTrunkBow(context, {
       phases,
       start: "start",
       end: "end",
       angle: 15,
       back: 0.06,
-    });
+    }));
     assert.deepEqual(part.defaults, []);
     assert.deepEqual(part.events, []);
 
     const read = AutoMovieMotionHumanEvaluator.prepareRead(
       body,
-      AutoMovieMotionHumanAuthoring.prepare(context, {
+      requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: prepareHumanPart({}),
         parts: [part],
-      }),
+      })),
     );
     const bowed = read(contact, [], undefined, entry);
     assert.ok(nclose(bowed.pitch - entry.pitch, 15, 1e-6));
@@ -83,35 +85,18 @@ describe("prepareAuthoredHumanTrunkBow", async () => {
 
   test("refuses non-positive angles and angles exceeding remaining hip flexion room", () => {
     for (const invalid of [0, -10]) {
-      assert.throws(
-        () =>
-          prepareAuthoredHumanTrunkBow(context, {
-            phases,
-            start: "start",
-            end: "end",
-            angle: invalid,
-          }),
-        (err: unknown): boolean =>
-          err instanceof AutoMovieMotionHumanRefusal &&
-          err.axis === "angle" &&
-          err.value === invalid,
+      const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
+        prepareAuthoredHumanTrunkBow(context, { phases, start: "start", end: "end", angle: invalid }),
       );
+      assert.deepEqual([refusal.axis, refusal.value], ["angle", invalid]);
     }
-    assert.throws(
-      () =>
-        prepareAuthoredHumanTrunkBow(context, {
-          phases,
-          start: "start",
-          end: "end",
-          angle: 175,
-        }),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "angle" &&
-        err.feasible?.kind === "range" &&
-        err.feasible.maximum !== null &&
-        err.feasible.maximum > 0 &&
-        err.feasible.maximum < 175,
+    const limited: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      prepareAuthoredHumanTrunkBow(context, { phases, start: "start", end: "end", angle: 175 }),
     );
+    assert.ok(limited.axis === "angle" &&
+      limited.feasible?.kind === "range" &&
+      limited.feasible.maximum !== null &&
+      limited.feasible.maximum > 0 &&
+      limited.feasible.maximum < 175);
   });
 });

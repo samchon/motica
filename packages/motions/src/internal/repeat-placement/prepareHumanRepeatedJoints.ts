@@ -1,6 +1,7 @@
 import type { AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanJoints,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanRepeat,
   IAutoMovieMotionHumanRepeatJoint,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
@@ -28,15 +30,17 @@ export function prepareHumanRepeatedJoints<Instant extends string>(
   props: IAutoMovieMotionHumanRepeat.IOf<Instant>,
   start: number,
   end: number,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const stroke: IAutoMovieMotionHumanRepeatJoint =
     props.stroke as IAutoMovieMotionHumanRepeatJoint;
-  const clock: IHumanStrokeClock = humanStrokeClock(context, {
+  const timing: ReturnType<typeof humanStrokeClock> = humanStrokeClock(context, {
     count: props.count,
     start,
     end,
     ...(props.envelope === undefined ? {} : { envelope: props.envelope }),
   });
+  if (!timing.success) return timing;
+  const clock: IHumanStrokeClock = timing.value;
   const orbit: IAutoMovieMotionHumanJoints.Angles | undefined = stroke.orbit;
   const weights: readonly (readonly [number, number])[] =
     orbit === undefined ? JOINT_SWING_WEIGHTS : JOINT_ORBIT_WEIGHTS;
@@ -61,7 +65,7 @@ export function prepareHumanRepeatedJoints<Instant extends string>(
   const bones: AutoMovieHumanoidBone[] = Object.keys(
     orbit === undefined ? stroke.angles : { ...stroke.angles, ...orbit },
   ) as AutoMovieHumanoidBone[];
-  return prepareHumanPart({
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: bones.map(
       (bone: AutoMovieHumanoidBone): IAutoMovieMotionHumanPreparedJoint => {
         const angles: readonly [number, number, number] =
@@ -103,4 +107,5 @@ export function prepareHumanRepeatedJoints<Instant extends string>(
           ),
     variations: clock.variations,
   });
+  return { ...timing, value };
 }

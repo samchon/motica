@@ -18,6 +18,9 @@ export interface IAutoMovieFormationBlock {
   /**
    * How many slots it holds, a positive whole number within its layout's
    * capacity.
+   *
+   * @exclusiveMinimum 0
+   * @multipleOf 1
    */
   count: number;
 
@@ -33,6 +36,8 @@ export interface IAutoMovieFormationBlock {
   /**
    * Its dressing's and scatter's seed, a whole number; the design's seed when
    * absent.
+   *
+   * @multipleOf 1
    */
   seed?: number;
 }

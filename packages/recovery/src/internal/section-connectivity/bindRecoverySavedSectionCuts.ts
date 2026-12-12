@@ -4,6 +4,7 @@ import type {
   IAutoMovieRecoverySourceLineage,
 } from "@automovie/interface";
 
+import { recoveryFinding } from "../operation-results/recoveryFinding";
 import { collectRecoveryContourFaceSupport } from "./collectRecoveryContourFaceSupport";
 
 /**
@@ -13,10 +14,17 @@ import { collectRecoveryContourFaceSupport } from "./collectRecoveryContourFaceS
 export function bindRecoverySavedSectionCuts(
   input: IAutoMovieRecoverySavedSectionCutsBinding.IInput,
 ): IAutoMovieRecoverySavedSectionCutsBinding.IResult {
-  function refuse(reason: string): IBindRecoverySavedSectionCutsRefuseResult {
+  function refuse(reason: string): IAutoMovieRecoverySavedSectionCutsBinding.IResult {
     return {
       success: false,
-      diagnostic: `Saved section ${input.saved.coordinateMm}: ${reason}`,
+      value: null,
+      errors: [
+        recoveryFinding(
+          "saved",
+          "saved-section-binding",
+          `Saved section ${input.saved.coordinateMm}: ${reason}`,
+        ),
+      ],
     };
   }
   if (input.saved.sourceLineage.length !== input.contours.length)
@@ -81,7 +89,8 @@ export function bindRecoverySavedSectionCuts(
     rawContours: [],
   };
   for (const [contourIndex, contour] of input.contours.entries()) {
-    input.checkpoint();
+    const polled: ReturnType<typeof input.checkpoint> = input.checkpoint();
+    if (polled?.success === false) return polled;
     const saved: IAutoMovieRecoverySourceLineage = records.get(contourIndex)!;
     const support: Set<number> = collectRecoveryContourFaceSupport(
       contour.pts,
@@ -152,9 +161,4 @@ function sameSet(
     values.length === target.size &&
     values.every((value: number): boolean => target.has(value))
   );
-}
-
-interface IBindRecoverySavedSectionCutsRefuseResult {
-  success: false;
-  diagnostic: string;
 }

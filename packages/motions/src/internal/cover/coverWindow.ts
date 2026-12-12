@@ -1,3 +1,4 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
@@ -6,18 +7,17 @@ import type {
   IAutoMovieMotionHumanCover,
   IAutoMovieMotionHumanCoverWindow,
   IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { ICoverFace } from "./ICoverFace";
 import { coverLane } from "./coverLane";
 import { coverTravel } from "./coverTravel";
 import { readCoverWall } from "./readCoverWall";
 import { refuseCoverWall } from "./refuseCoverWall";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Pass a window crouched below its sill. The ordinary walk follows a lane on
@@ -30,17 +30,19 @@ import { refuseCoverWall } from "./refuseCoverWall";
 export function coverWindow(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCover.IParams>,
   p: IAutoMovieMotionHumanCoverWindow,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof coverTravel> {
   const body: IAutoMovieMotionHumanBody = context.body;
-  const face: ICoverFace = readCoverWall(context, p.window, "aperture");
+  const wall: ReturnType<typeof readCoverWall> = readCoverWall(context, p.window, "aperture");
+  if (!wall.success) return wall;
+  const face: ICoverFace = wall.value;
   const reader: IAutoMovieMotionHumanPropReader = context.prop(p.window);
   const sill: IAutoMovieAffordance | undefined =
     reader.prop.affordances?.find(
       (item: IAutoMovieAffordance): boolean => item.id === "sill",
     );
   if (sill === undefined)
-    throw refuseCoverWall("window", p.window, "the window has no sill");
-  const sillHeight: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+    return withContactWarnings(refuseCoverWall("window", p.window, "the window has no sill", context.offset), wall);
+  const sillHeightFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: {
       type: "offset",
       of: { type: "root", entity: p.window },
@@ -49,7 +51,9 @@ export function coverWindow(
         rotation: sill.frame.rotation,
       },
     },
-  })(0).position.y;
+  })(0);
+  if (!sillHeightFrame.success) return withContactWarnings(sillHeightFrame, wall);
+  const sillHeight: number = sillHeightFrame.value.position.y;
   const margin: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.sillMargin" });
   const crouch: IAutoMovieMotionHumanDefault.INumbered =
@@ -60,7 +64,7 @@ export function coverWindow(
     body.measure.headHeight - (sillHeight - margin.value),
   );
   if (drop > deepest)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(humanValidationFailure(context, [{
       kind: "reach",
       axis: "window",
       value: p.window,
@@ -72,7 +76,7 @@ export function coverWindow(
       },
       reason: "the sill is lower than the crouched head can pass under",
       fix: "pass a higher window or crawl under it",
-    });
+    }]), wall, sillHeightFrame);
 
   // The lane runs along the room's side of the window wall, a step off it.
   const gap: number = body.measure.chestDepth + body.measure.footLength;
@@ -84,7 +88,7 @@ export function coverWindow(
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.pitch" });
   const creep: IAutoMovieMotionHumanDefault.INumbered =
     AutoMovieMotionHumanDefaults.number(context, { key: "cover.creep" });
-  return coverTravel(
+  return withContactWarnings(coverTravel(
     context,
     {
       target: coverLane(face, gap, p.along),
@@ -98,5 +102,5 @@ export function coverWindow(
       },
     },
     [margin.use, crouch.use, pitch.use, creep.use],
-  );
+  ), wall, sillHeightFrame);
 }

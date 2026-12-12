@@ -18,6 +18,8 @@ export interface IObserveSweptCollisionProps {
    * The layer's named windows.
    */
   readonly allowances: readonly IAutoMovieSceneCollision.IAllowance[];
+  /** Role contact bounds in film seconds. Each cell supplies its local offset. */
+  readonly filmContactAllowances?: readonly IAutoMovieSceneCollision.IAllowance[] | undefined;
   /**
    * The parts collected for the frame, including their managed groups.
    */

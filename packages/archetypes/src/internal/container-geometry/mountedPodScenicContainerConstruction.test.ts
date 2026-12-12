@@ -5,6 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { mountedPodScenicContainerConstruction } from "./mountedPodScenicContainerConstruction";
 import { scenicPodScenicContainerConstruction } from "./scenicPodScenicContainerConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -15,8 +16,8 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 
 test("builds the scenic pod and adds a mounting socket at its foot", (): void => {
   for (const seed of [0, 1, 2]) {
-    const mounted = mountedPodScenicContainerConstruction({}, seed);
-    const plain = scenicPodScenicContainerConstruction({}, seed);
+    const mounted = requireArchetypeFixture(mountedPodScenicContainerConstruction({}, seed));
+    const plain = requireArchetypeFixture(scenicPodScenicContainerConstruction({}, seed));
     assert.deepEqual(mounted.shapes(), plain.shapes(), `shape ${seed}`);
     assert.equal(mounted.body.mass, plain.body.mass);
     assert.ok(Math.abs(archetypeExtent(mounted, "y").low) <= 1e-12);

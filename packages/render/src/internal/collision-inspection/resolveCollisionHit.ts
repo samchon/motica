@@ -1,6 +1,7 @@
 import type { CollisionHitResolution } from "./CollisionHitResolution";
 import type { IFindCollisionWitnessProps } from "./IFindCollisionWitnessProps";
 import type { IResolveCollisionHitProps } from "./IResolveCollisionHitProps";
+import type { IPermittedCollisionHit } from "./IPermittedCollisionHit";
 import { allowanceLaw } from "./allowanceLaw";
 import { findCollisionWitness } from "./findCollisionWitness";
 
@@ -23,7 +24,10 @@ export function resolveCollisionHit(
   props: IResolveCollisionHitProps,
 ): CollisionHitResolution {
   const { hit } = props;
-  if (hit.status === "permitted") return { success: true, type: "permitted" };
+  if (hit.status === "permitted") return {
+    success: true, type: "permitted", point: hit.point,
+    separation: hit.separation!, allowance: hit.allowance!,
+  };
   if (hit.status === "candidate" && hit.basis === "displayed")
     return { success: true, type: "clear" };
   if (hit.status === "confirmed")
@@ -40,7 +44,19 @@ export function resolveCollisionHit(
     props.seconds,
     hit,
   );
-  return findCollisionWitness({
+  let permitted: IPermittedCollisionHit | undefined;
+  const observeAllowed: IFindCollisionWitnessProps["observeAllowed"] = props.allowances.length === 0
+    ? undefined
+    : (point, separation, mover, moverJoint, holderJoint): void => {
+        if (permitted !== undefined && separation >= permitted.separation) return;
+        const allowance: number = named(mover, moverJoint, holderJoint);
+        if (allowance > 0 && -separation <= allowance)
+          permitted = {
+            success: true, type: "permitted", point: { x: point.x, y: point.y, z: point.z },
+            separation, allowance,
+          };
+      };
+  const result: CollisionHitResolution = findCollisionWitness({
     pair: hit,
     surfaces: props.surfaces,
     solidOf: props.solidOf,
@@ -54,5 +70,8 @@ export function resolveCollisionHit(
             Math.max(named(mover, moverJoint, holderJoint), props.give)
         : named,
     budget: props.budget,
+    ...(observeAllowed === undefined ? {} : { observeAllowed }),
+    ...(props.rejected === undefined ? {} : { rejected: props.rejected }),
   });
+  return result.success && result.type === "clear" && permitted !== undefined ? permitted : result;
 }

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type { AutoMovieMotionHumanLadderTreeClimb } from "../../climbing/AutoMovieMotionHumanLadderTreeClimb";
@@ -11,7 +10,7 @@ import { climbCourse } from "./climbCourse";
  */
 export function ladderTreeClimbClimbLadder(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLadderTreeClimb.ILadderClimb>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof climbCourse> {
   const { seconds, ...route }: AutoMovieMotionHumanLadderTreeClimb.ILadderClimb = context.params;
   return climbCourse(context, { ...route, type: "ladder" }, seconds);
 }

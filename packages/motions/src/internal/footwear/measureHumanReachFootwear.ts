@@ -1,4 +1,4 @@
-import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
 import type { HumanThreadInput } from "../apparel/overhead/HumanThreadInput";
 import type { IHumanThreadMeasure } from "../apparel/overhead/IHumanThreadMeasure";
@@ -9,6 +9,9 @@ import { readHumanReachFootwear as footwear } from "./readHumanReachFootwear";
 export function measureHumanReachFootwear(
   context: IAutoMovieMotionHumanActionContext,
   props: HumanThreadInput,
-): IHumanThreadMeasure {
-  return measureWardrobeFoot(...footwear(context, props));
+): IAutoMovieResult<IHumanThreadMeasure, IAutoMovieMotionError, null> {
+  const bound = footwear(context, props);
+  if (!bound.success) return bound;
+  const { context: staged, foot, hand, remove } = bound.value;
+  return measureWardrobeFoot(staged, foot, hand, remove);
 }

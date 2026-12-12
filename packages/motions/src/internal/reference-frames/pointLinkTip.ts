@@ -1,11 +1,14 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanColliders,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareHumanCollidersCast } from "../collider-distance/prepareHumanCollidersCast";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { POINT_LINK_OUTSIDE } from "./POINT_LINK_OUTSIDE";
 
 /**
@@ -17,7 +20,7 @@ export function pointLinkTip(
   cast: ReturnType<ReturnType<typeof prepareHumanCollidersCast>>,
   link: AutoMovieHumanoidBone,
   rest: IAutoMovieVector3,
-): IAutoMovieVector3 {
+): IAutoMovieResult<IAutoMovieVector3, IAutoMovieMotionError, null> {
   const along: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(rest);
   const hit: IAutoMovieMotionHumanColliders.IHit | undefined = cast(
     AutoMovieEngineVector3.scale(along, POINT_LINK_OUTSIDE),
@@ -25,6 +28,12 @@ export function pointLinkTip(
     POINT_LINK_OUTSIDE,
   );
   if (hit === undefined)
-    throw new Error(`The ${link} has no colliders to end at`);
-  return hit.point;
+    return refuseHumanMotion({
+      kind: "base",
+      axis: "target.link",
+      value: link,
+      reason: `The ${link} has no colliders to end at`,
+      fix: "choose a terminal link with a collider along its rest axis",
+    });
+  return { success: true, value: hit.point };
 }

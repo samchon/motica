@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { IAutoMovieConstructionSkinCut, IAutoMovieSolidSurface } from "@automovie/interface";
 
 
@@ -10,19 +12,26 @@ describe("sectionConstructionComposedEnd", () => {
   const cylinder: IAutoMovieSolidSurface = {
     name: "child",
     orientation: 1,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [Math.cos(v), Math.sin(v), u],
-      u: [0, 0, 1],
-      v: [-Math.sin(v), Math.cos(v), 0],
-      uu: [0, 0, 0],
-      uv: [0, 0, 0],
-      vv: [-Math.cos(v), -Math.sin(v), 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [Math.cos(v), Math.sin(v), u],
+        u: [0, 0, 1],
+        v: [-Math.sin(v), Math.cos(v), 0],
+        uu: [0, 0, 0],
+        uv: [0, 0, 0],
+        vv: [-Math.cos(v), -Math.sin(v), 0],
+      },
     }),
   };
   // A cut standing at 10 + 2 sin ψ with its two derivatives.
-  const cut = {
-    at: (psi: number): [number, number, number] => [10 + 2 * Math.sin(psi), 2 * Math.cos(psi), -2 * Math.sin(psi)],
-  } as unknown as IAutoMovieConstructionSkinCut.ICut;
+  const cut: IAutoMovieConstructionSkinCut.ICut = {
+    reach: { minimum: 8, maximum: 12 },
+    at: (psi: number) => ({
+      success: true,
+      value: { station: 10 + 2 * Math.sin(psi), first: 2 * Math.cos(psi), second: -2 * Math.sin(psi) },
+    }),
+  };
   const near = (actual: readonly number[], expected: readonly number[]): void =>
     actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]!) < 1e-12, `${i}: ${v} vs ${expected[i]}`));
 
@@ -40,7 +49,7 @@ describe("sectionConstructionComposedEnd", () => {
     const made = sectionConstructionComposedEnd("arm", cylinder, cut, 1, 8);
     assert.ok(made.success);
     const psi: number = 0.7;
-    const at = made.value.at(psi);
+    const at = requireGeometryValue(made.value.at(psi));
     near(at.point, [Math.cos(psi), Math.sin(psi), 10 + 2 * Math.sin(psi)]);
     near(at.first, [-Math.sin(psi), Math.cos(psi), 2 * Math.cos(psi)]);
     assert.ok(at.second !== undefined);
@@ -48,10 +57,16 @@ describe("sectionConstructionComposedEnd", () => {
   });
 
   test("refuses stations without a mean direction", () => {
-    const flat: IAutoMovieSolidSurface = { ...cylinder, jet: (u: number, v: number) => ({ ...cylinder.jet(u, v), u: [0, 0, 0] }) };
-    assert.deepEqual(sectionConstructionComposedEnd("arm", flat, cut, 1, 8), {
-      success: false,
-      reason: "the stations of arm have no mean direction across its section",
-    });
+    const flat: IAutoMovieSolidSurface = {
+      ...cylinder,
+      jet: (u: number, v: number) => ({
+        success: true,
+        value: { ...requireGeometryValue(cylinder.jet(u, v)), u: [0, 0, 0] },
+      }),
+    };
+    assert.equal(
+      readMissingGeometryRefusal(sectionConstructionComposedEnd("arm", flat, cut, 1, 8)),
+      "the stations of arm have no mean direction across its section",
+    );
   });
 });

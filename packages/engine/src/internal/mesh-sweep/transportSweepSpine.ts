@@ -1,5 +1,11 @@
-import type { IAutoMovieSweepTransport } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieSweepTransport,
+} from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { TRANSPORT_SWEEP_SPINE_DENSITY } from "./TRANSPORT_SWEEP_SPINE_DENSITY";
 
 /** Allocate a spine transport for at least two points. */
@@ -99,7 +105,11 @@ export function transportSweepSpine(
         segments[g + 6 + a]! * h10 +
         (segments[g + 3 + a]! * h01 + segments[g + 9 + a]! * h11);
   }
-  function tangent(u: number, out: Float64Array, offset: number): void {
+  function tangentFailure(
+    u: number,
+    out: Float64Array,
+    offset: number,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> | null {
     const c: number = clamp(u);
     const k: number = locate(c);
     const s: number = (c - knots[k]!) / (knots[k + 1]! - knots[k]!);
@@ -116,9 +126,18 @@ export function transportSweepSpine(
       size += d * d;
     }
     size = Math.sqrt(size);
-    if (size <= 0) throw new Error(`sweep spine tangent vanishes at u = ${c}`);
+    if (size <= 0)
+      return refuseGeometry("surface", `sweep spine tangent vanishes at u = ${c}`, {
+        path: "$input.spine.points",
+        value: c,
+      });
     for (let a: number = 0; a < 3; ++a)
       out[offset + a] = out[offset + a]! / size;
+    return null;
+  }
+  function tangent(u: number, out: Float64Array, offset: number): void {
+    const failure = tangentFailure(u, out, offset);
+    if (failure !== null) throw new Error(readGeometryFailureReason(failure));
   }
   // the first axis carried from table entry i to a point with the given origin and normal, written at out[offset]
   function reflect(
@@ -168,7 +187,7 @@ export function transportSweepSpine(
     out[offset + 2] = z / size;
   }
 
-  function update(): void {
+  function updateChecked(): IAutoMovieResult<null, IAutoMovieGeometryError, null> {
     let total: number = 0;
     knots[0] = 0;
     for (let k: number = 1; k < n; ++k) {
@@ -177,7 +196,10 @@ export function transportSweepSpine(
       const az: number = points[3 * k + 2]! - points[3 * k - 1]!;
       const chord: number = Math.hypot(ax, ay, az);
       if (chord === 0)
-        throw new Error(`sweep spine points ${k - 1} and ${k} coincide`);
+        return refuseGeometry("surface", `sweep spine points ${k - 1} and ${k} coincide`, {
+          path: `$input.spine.points[${k}]`,
+          value: [points[3 * k], points[3 * k + 1], points[3 * k + 2]],
+        });
       total += chord;
       knots[k] = total;
       if (k >= 2) {
@@ -189,7 +211,10 @@ export function transportSweepSpine(
           bx * ax + by * ay + bz * az <=
           -(1 - 1e-12) * Math.hypot(bx, by, bz) * chord
         )
-          throw new Error(`sweep spine doubles back at point ${k - 1}`);
+          return refuseGeometry("surface", `sweep spine doubles back at point ${k - 1}`, {
+            path: `$input.spine.points[${k - 1}]`,
+            value: [points[3 * k - 3], points[3 * k - 2], points[3 * k - 1]],
+          });
       }
     }
     length = total;
@@ -208,8 +233,9 @@ export function transportSweepSpine(
     }
     steer(6, start);
     steer(12 * (n - 2) + 9, end);
-    if (!frames) return;
-    tangent(0, scratch, 3);
+    if (!frames) return { success: true, value: null };
+    const initial = tangentFailure(0, scratch, 3);
+    if (initial !== null) return initial;
     const dot: number =
       normal[0]! * scratch[3]! +
       normal[1]! * scratch[4]! +
@@ -222,8 +248,9 @@ export function transportSweepSpine(
       size <=
       1e-9 * Math.max(1, Math.hypot(normal[0]!, normal[1]!, normal[2]!))
     )
-      throw new Error(
+      return refuseGeometry("surface",
         "sweep spine normal must not be parallel to its first tangent",
+        { path: "$input.spine.normal", value: [...normal] },
       );
     point(0, table, 0);
     table[3] = fx / size;
@@ -234,9 +261,15 @@ export function transportSweepSpine(
       const u: number = i / samples;
       const e: number = 9 * i;
       point(u, table, e);
-      tangent(u, table, e + 6);
+      const failure = tangentFailure(u, table, e + 6);
+      if (failure !== null) return failure;
       reflect(i - 1, table, e, table, e + 6, table, e + 3);
     }
+    return { success: true, value: null };
+  }
+  function update(): void {
+    const result = updateChecked();
+    if (!result.success) throw new Error(readGeometryFailureReason(result));
   }
   function frame(u: number, out: Float64Array, offset: number): void {
     if (!frames) throw new Error("this spine transport carries no frames");
@@ -270,6 +303,7 @@ export function transportSweepSpine(
     start,
     end,
     update,
+    updateChecked,
     length: (): number => length,
     point,
     tangent,

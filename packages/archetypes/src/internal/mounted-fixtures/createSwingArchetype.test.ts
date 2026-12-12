@@ -4,10 +4,12 @@ import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createSwingArchetype } from "./createSwingArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("createSwingArchetype", (): void => {
   test("spaces the posts 60 cm wider than the seat and lays the beam across their tops", (): void => {
-    const swing = createSwingArchetype({ pivot: 2.4, clearance: 0.4, seatWidth: 0.4, seatDepth: 0.2, grip: 0.6, mass: 100 });
+    const swing = requireArchetypeFixture(createSwingArchetype({ pivot: 2.4, clearance: 0.4, seatWidth: 0.4, seatDepth: 0.2, grip: 0.6, mass: 100 }));
     // The span is the 0.4 m seat plus 0.6 m: 1 m.
     for (const [id, x] of [
       ["leftPost", 0.5],
@@ -23,7 +25,7 @@ describe("createSwingArchetype", (): void => {
   });
 
   test("refuses a beam lower than its 2 m band", (): void => {
-    assert.throws((): unknown => createSwingArchetype({ pivot: 1.9 }));
+    assertArchetypeRefused(createSwingArchetype({ pivot: 1.9 }));
   });
 });
 

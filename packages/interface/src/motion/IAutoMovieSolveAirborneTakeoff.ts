@@ -68,12 +68,6 @@ export namespace IAutoMovieSolveAirborneTakeoff {
       "relative" | "absolute"
     >;
 
-    /**
-     * Optional caller-owned unique symbol forwarded to each flight's numeric
-     * failure, never to the shape history. Admitted before seed/history reads;
-     * it changes no shooting or integration decision.
-     */
-    errorScope?: symbol;
   }
 
   /** A solved take-off. */

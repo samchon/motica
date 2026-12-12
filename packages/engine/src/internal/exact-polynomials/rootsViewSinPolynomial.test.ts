@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieResult } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { rootsViewSinPolynomial } from "./rootsViewSinPolynomial";
 
 describe("rootsViewSinPolynomial", () => {
   test("finds where a sine crosses a constant", () => {
     // sin(pi t) = 1/2 at t = 1/6 and 5/6.
-    const result: IAutoMovieResult<number[]> = rootsViewSinPolynomial(
+    const result: IAutoMovieResult<number[], IAutoMovieGeometryError, null> = rootsViewSinPolynomial(
       [-0.5],
       0,
       Math.PI,
@@ -21,7 +21,7 @@ describe("rootsViewSinPolynomial", () => {
   });
 
   test("keeps only roots inside the requested subinterval", () => {
-    const result: IAutoMovieResult<number[]> = rootsViewSinPolynomial(
+    const result: IAutoMovieResult<number[], IAutoMovieGeometryError, null> = rootsViewSinPolynomial(
       [-0.5],
       0,
       Math.PI,
@@ -32,7 +32,7 @@ describe("rootsViewSinPolynomial", () => {
   });
 
   test("falls back to the polynomial roots without a sine", () => {
-    const result: IAutoMovieResult<number[]> = rootsViewSinPolynomial(
+    const result: IAutoMovieResult<number[], IAutoMovieGeometryError, null> = rootsViewSinPolynomial(
       [-0.25, 1],
       0,
       1,

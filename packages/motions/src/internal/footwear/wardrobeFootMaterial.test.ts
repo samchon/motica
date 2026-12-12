@@ -153,4 +153,33 @@ describe("wardrobeFootMaterial (#4671)", async () => {
     assert.deepStrictEqual(baselined(bones, rightHitShoe), rightHit);
     assert.equal(baselined(bones, entryShoe), undefined);
   });
+
+  test("limits a shoe's grasp exemption to the carrying hand and decays it after release", () => {
+    const palm = body.colliders.segments.find(({ bone }) => bone === "leftHand")!;
+    const [placedPalm] = prepareHumanColliderPlacementPlace([palm])(bones);
+    const onPalm: IAutoMovieRigidTransform = {
+      position: AutoMovieEngineRigidTransform.preparePoint(placedPalm!.pose)(
+        palm.shapes[0]!.transform.position,
+      ),
+      rotation: IDENTITY,
+    };
+    const small: IAutoMovieMotionHumanProp = {
+      ...shoe,
+      shapes: [{ ...sole, halfExtents: { x: 0.005, y: 0.005, z: 0.005 } }],
+    };
+    const read = wardrobeFootMaterial(context, "left", "right", small, clearShoe);
+    assert.match(read(bones, onPalm)!.parts, /^leftHand\//);
+    assert.equal(read(bones, onPalm, true), undefined);
+    const release = read.prepareRelease(bones, onPalm);
+    assert.equal(release(bones, onPalm, 0), undefined);
+    assert.match(release(bones, onPalm, 1)!.parts, /^leftHand\//);
+    assert.match(read(bones, rightHitShoe, true)!.parts, /rightLowerLeg/);
+
+    const chair: IAutoMovieMotionHumanColliders.IExternal = {
+      subject: "chair", part: "seat", pose: rightHitShoe, shapes: [sole], rigid: true,
+    };
+    const withChair = wardrobeFootMaterial(context, "left", "right", small, undefined, chair);
+    assert.match(withChair(bones)!.parts, /rightLowerLeg.+chair/);
+    assert.match(withChair(bones, onPalm, true)!.parts, /rightLowerLeg.+chair/);
+  });
 });

@@ -31,17 +31,11 @@ export namespace IAutoMovieCliChromium {
 
   /** A page's optional browser event subscription. */
   export interface IPageDiagnostics {
-    /** Portable draw-only drivers may omit browser diagnostics. */
-    on?: IAutoMovieCliChromium.IPageEvents;
-  }
-
-  /** Subscribe to uncaught page errors or console messages. */
-  export interface IPageEvents {
     /** Subscribe to uncaught page errors. */
-    (event: "pageerror", listener: (error: Error) => void): unknown;
+    on?(event: "pageerror", listener: (error: Error) => void): unknown;
 
     /** Subscribe to console messages. */
-    (
+    on?(
       event: "console",
       listener: (message: IAutoMovieCliChromium.IConsoleMessage) => void,
     ): unknown;

@@ -1,7 +1,8 @@
 import type {
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryOrderedCuts,
   IAutoMovieRecoveryOrderedLineage,
-  IAutoMovieRecoverySavedCurveBinding,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieRecoveryShape } from "../geometry/AutoMovieRecoveryShape";
@@ -20,12 +21,12 @@ export namespace AutoMovieRecoveryOrderedLineage {
    * Reobserves saved sections in their original registered millimetre frame.
    *
    * Supply verified artifact identities and one unique native face ordinal per
-   * triangle. Keep arrays unchanged. Invalid maps or mismatched frames or
-   * contour populations throw.
+   * triangle. A refused saved binding returns its findings and any already
+   * bound sections. An invalid face map throws.
    */
   export function observeCuts(
     input: IAutoMovieRecoveryOrderedLineage.IInput,
-  ): IAutoMovieRecoveryOrderedCuts {
+  ): IAutoMovieResult<IAutoMovieRecoveryOrderedCuts, IAutoMovieRecoveryError, IAutoMovieRecoveryOrderedCuts | null> {
     return AutoMovieRecoveryShape.observeOrderedCuts(input);
   }
 
@@ -40,7 +41,7 @@ export namespace AutoMovieRecoveryOrderedLineage {
     input: IAutoMovieRecoveryOrderedLineage.IInput,
     cuts: IAutoMovieRecoveryOrderedCuts,
     targets: readonly IAutoMovieRecoveryOrderedLineage.ITarget[],
-  ): IAutoMovieRecoverySavedCurveBinding[] {
+  ): ReturnType<typeof bindRecoverySavedFits> {
     return bindRecoverySavedFits(input, cuts, targets);
   }
 }

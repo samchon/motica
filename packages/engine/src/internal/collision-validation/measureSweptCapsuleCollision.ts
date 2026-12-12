@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieCollisionError,
   IAutoMovieClosestSegmentPoints,
   IAutoMovieSweptCapsuleCollision,
 } from "@automovie/interface";
@@ -9,6 +10,7 @@ import type { ISweepSample } from "./ISweepSample";
 import type { IWitness } from "./IWitness";
 import { admissible } from "./admissible";
 import { blend } from "./blend";
+import { deferSweptCapsulePrecision } from "./deferSweptCapsulePrecision";
 import { down } from "./down";
 import { measureWitness } from "./measureWitness";
 import { sample } from "./sample";
@@ -37,7 +39,22 @@ export function measureSweptCapsuleCollision(
 
   const { first, second } = props;
   if (first === null || second === null)
-    return { success: false, reason: "unsupported-motion", compared: 0 };
+    return {
+      success: false,
+      value: { type: "deferred", reason: "unsupported-motion", compared: 0 },
+      errors: (["first", "second"] as const)
+        .filter((span): boolean => props[span] === null)
+        .map((span): IAutoMovieCollisionError => ({
+          domain: "collision",
+          kind: "unsupported-motion",
+          severity: "error",
+          path: `$input.${span}`,
+          value: null,
+          expected: "A capsule with certified affine motion throughout the interval",
+          reason: `The source cannot certify the ${span} capsule's motion.`,
+          fix: "Supply an affine capsule span or retain incomplete coverage.",
+        })),
+    };
   if (!admissible(first) || !admissible(second))
     throw new Error("Invalid affine collision capsule");
 
@@ -49,7 +66,8 @@ export function measureSweptCapsuleCollision(
 
   const upper: number = up(up(radius) - props.maxPenetration);
   const lower: number = Math.max(0, down(down(radius) - props.maxPenetration));
-  if (upper <= 0) return { success: true, type: "clear", basis, compared: 0 };
+  if (upper <= 0)
+    return { success: true, value: { type: "clear", basis, compared: 0 } };
   const upperSquared: number = up(upper * upper);
   const firstShare: number = first.radius / radius;
 
@@ -62,7 +80,22 @@ export function measureSweptCapsuleCollision(
   let compared: number = 0;
   for (let index: number = 0; index < cells.length; ++index) {
     if (compared === props.maxIntervals)
-      return { success: false, reason: "budget", compared };
+      return {
+        success: false,
+        value: { type: "deferred", reason: "budget", compared },
+        errors: [
+          {
+            domain: "collision",
+            kind: "budget",
+            severity: "error",
+            path: "$input.maxIntervals",
+            value: props.maxIntervals,
+            expected: "Enough intervals to establish clearance or sample a violation",
+            reason: "The sweep used its interval budget before establishing coverage.",
+            fix: "Allow more intervals for this sweep.",
+          },
+        ],
+      };
 
     const cell: ISweepCell = cells[index]!;
     ++compared;
@@ -85,7 +118,7 @@ export function measureSweptCapsuleCollision(
       fraction,
     );
     if (seconds <= startSeconds || seconds >= endSeconds)
-      return { success: false, reason: "precision", compared };
+      return deferSweptCapsulePrecision(compared, startSeconds, endSeconds);
 
     const middle: ISweepSample = sample(first, second, fraction);
     let witness: IWitness | null;
@@ -99,18 +132,20 @@ export function measureSweptCapsuleCollision(
         );
       witness = measureWitness(middle, nearest, lower, radius, firstShare);
     } catch (_error) {
-      return { success: false, reason: "precision", compared };
+      return deferSweptCapsulePrecision(compared, startSeconds, endSeconds);
     }
 
     if (witness !== null)
       return {
         success: true,
-        type: basis === "displayed" ? "confirmed" : "proxy",
-        seconds,
-        startSeconds,
-        endSeconds,
-        ...witness,
-        compared,
+        value: {
+          type: basis === "displayed" ? "confirmed" : "proxy",
+          seconds,
+          startSeconds,
+          endSeconds,
+          ...witness,
+          compared,
+        },
       };
 
     cells.push(
@@ -118,5 +153,5 @@ export function measureSweptCapsuleCollision(
       { start: middle, end: cell.end },
     );
   }
-  return { success: true, type: "clear", basis, compared };
+  return { success: true, value: { type: "clear", basis, compared } };
 }

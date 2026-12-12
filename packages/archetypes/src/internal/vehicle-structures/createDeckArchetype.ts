@@ -5,7 +5,8 @@ import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder"
 import { AutoMovieArchetypeDensity } from "../../core/AutoMovieArchetypeDensity";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeDeck } from "../../vehicles/AutoMovieArchetypeDeck";
 import { UP } from "../world-axes/UP";
 import { ZERO } from "../world-axes/ZERO";
@@ -14,6 +15,7 @@ import { DECK_PAINT } from "./DECK_PAINT";
 import { DECK_PLATE } from "./DECK_PLATE";
 import { DECK_RAIL_PAINT } from "./DECK_RAIL_PAINT";
 import { DECK_UNITS } from "./DECK_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A stretch of a ship's flush weather deck between its two sides, with a
@@ -23,53 +25,57 @@ import { DECK_UNITS } from "./DECK_UNITS";
  * @param params The deck's length and beam and any dimension the author fixes.
  * @param seed Draws within each free dimension's band. Omit for midpoints.
  * @returns The deck.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band, a
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band, a
  *   length that is not positive, or a beam no wider than the two stanchions.
  */
 export function createDeckArchetype(
   params: AutoMovieArchetypeDeck.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeDeck.Affordance,
   AutoMovieArchetypeDeck.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeDeck.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeDeck.Dimension>(
       "deck",
       DECK_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<
     Exclude<AutoMovieArchetypeDeck.Dimension, "mass">,
     number
   > = draw.dimensions(DECK_BANDS);
   const { length, beam }: AutoMovieArchetypeDeck.IParams = params;
-  if (length <= 0)
-    throw new AutoMovieArchetypeRefusal({
+  if (!Number.isFinite(length) || length <= 0)
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "deck",
       axis: "length",
       value: length,
-      feasible: { kind: "range", minimum: 0, maximum: null, unit: "m" },
+      feasible: { kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m" },
       reason: `a deck of ${length} m has no length`,
       fix: "give the stretch of deck's length in metres",
-    });
-  if (beam <= 2 * d.breadth)
-    throw new AutoMovieArchetypeRefusal({
+    }));
+  if (!Number.isFinite(beam) || (Number.isFinite(d.breadth) && beam <= 2 * d.breadth))
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "deck",
       axis: "beam",
       value: beam,
-      feasible: {
+      feasible: Number.isFinite(d.breadth) ? {
         kind: "range",
         minimum: 2 * d.breadth,
         maximum: null,
+        open: "minimum",
         unit: "m",
-      },
+      } : null,
       reason: `a deck ${beam} m wide leaves no room between its two stanchions of ${d.breadth} m`,
       fix: `give the ship's beam, more than ${2 * d.breadth} m`,
-    });
+    }));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
 
   // The stanchions: the fewest bays that keep each inside the spacing, evenly from end to end.
   const bays: number = Math.ceil(length / d.spacing);
@@ -157,7 +163,10 @@ export function createDeckArchetype(
     2 *
       ((bays + 1) * d.breadth * d.thickness * post +
         (rails * Math.PI * (d.rail / 2) ** 2 + tube) * length);
-  return builder.build(
-    draw.derive("mass", AutoMovieArchetypeDensity.STEEL * volume),
-  );
+  return {
+    success: true,
+    value: builder.build(
+      draw.derive("mass", AutoMovieArchetypeDensity.STEEL * volume),
+    ),
+  };
 }

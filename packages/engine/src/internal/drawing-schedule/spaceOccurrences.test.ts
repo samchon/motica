@@ -6,9 +6,10 @@ import type { IOccurrence } from "./IOccurrence";
 import { spaceOccurrences } from "./spaceOccurrences";
 
 void test("sizes each boxed space by its wider plan side and its height", (): void => {
-  const occurrences: IOccurrence[] = spaceOccurrences(canonicalDrawingEnvironment());
+  const result: ReturnType<typeof spaceOccurrences> = spaceOccurrences(canonicalDrawingEnvironment());
+  assert.ok(result.success);
   assert.deepEqual(
-    occurrences.map(({ id, width, height, basis }: IOccurrence) => ({ id, width, height, basis })),
+    result.value.map(({ id, width, height, basis }: IOccurrence) => ({ id, width, height, basis })),
     [
       { id: "site", width: null, height: null, basis: "unmeasured" },
       { id: "hall", width: 10, height: 3, basis: "profile" },
@@ -18,7 +19,9 @@ void test("sizes each boxed space by its wider plan side and its height", (): vo
 });
 
 void test("places a space in its building with its parent, box and connectors", (): void => {
-  const hall: IOccurrence = spaceOccurrences(canonicalDrawingEnvironment())[1]!;
+  const result: ReturnType<typeof spaceOccurrences> = spaceOccurrences(canonicalDrawingEnvironment());
+  assert.ok(result.success);
+  const hall: IOccurrence = result.value[1]!;
   const place = hall.place as Extract<IOccurrence["place"], { kind: "space" }>;
   assert.equal(place.kind, "space");
   assert.equal(place.building, "unit-a");

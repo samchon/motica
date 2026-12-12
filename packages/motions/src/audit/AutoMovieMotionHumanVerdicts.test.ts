@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -9,6 +10,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  AutoMovieHumanSide,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanContactWindowGround,
@@ -114,6 +116,100 @@ describe("audit human verdicts", () => {
   });
 });
 
+test("acting rhythm reports full observed spans and honours the declared beats and contact roles", async () => {
+  const subject: string = "actor";
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const context = motionActionContext(body, {});
+  const stand: IAutoMovieResolvedBones = auditStanceMotion(body).bones(subject)(0);
+  const end: number = 3;
+  const yaw = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 0, y: 1, z: 0 });
+  const grip: IAutoMovieMotionHumanContactWindow = {
+    part: "rightHand", kind: "grip", support: { kind: "prop", subject: "cup" }, start: 0, end: 1,
+  };
+  function view(
+    position: (time: number) => number,
+    raised: boolean | ((t: number) => AutoMovieHumanSide) = false,
+    contacts: IAutoMovieMotionHumanContactWindow[] = [],
+    turn: (t: number) => number = () => 0,
+    motionEnd: number = end,
+    name: string = "walk",
+    height: (t: number) => number = () => 0,
+  ): IAutoMovieMotionHumanVerdicts.IActingRhythmView {
+    const motion: IAutoMovieMotionHumanPrepared = {
+      ...prepareHumanPlan({ end: motionEnd, posture: () => context.entry.posture, contacts, events: [] }),
+      end: motionEnd,
+      interrupts: {},
+    };
+    return {
+      end,
+      performers: [{ subject, body }],
+      segments: () => [{ id: "beat", index: 0, name, offset: 0, entryTime: 0, end: motionEnd, params: {}, motion }],
+      bones: () => (t) => stand.map((bone, i) => {
+        if (bone === undefined) return undefined;
+        const z: number = bone.worldPosition.z + position(t);
+        const side: AutoMovieHumanSide | undefined = typeof raised === "function"
+          ? raised(t) : raised ? "right" : undefined;
+        const base: number = side !== undefined && i === AutoMovieEngineBoneIndex[`${side}Hand`]
+          ? stand[AutoMovieEngineBoneIndex[`${side}UpperArm`]]!.worldPosition.y + 0.2
+          : bone.worldPosition.y;
+        const y: number = base + height(t);
+        return { ...bone, worldPosition: { x: bone.worldPosition.x, y, z }, worldRotation: yaw(turn(t)) };
+      }),
+    };
+  }
+  const report = (
+    performance: IAutoMovieMotionHumanVerdicts.IActingRhythmView,
+    options: IAutoMovieMotionHumanVerdicts.IActingRhythmOptions = {},
+  ) => AutoMovieMotionHumanVerdicts.readActingRhythm(performance, { rate: 4, ...options });
+  const hops = report(view((t) => Math.floor(t) / 2 + Math.min(0.5, t % 1)));
+  assert.equal(hops.success, true);
+  assert.deepEqual(hops.warnings?.map(({ kind, path, span }) => [kind, path, span]),
+    [["stop-start", subject, [0, 2.5]]]);
+  const finalStop = report(view((t) => Math.min(1, Math.floor(t) / 2 + Math.min(0.5, t % 1))));
+  assert.equal(finalStop.warnings, undefined);
+  const crouch = report(view((t) => 0.04 * (t % 1), false, [], () => 0, end, "athleticStance",
+    (t) => 0.14 * Math.min(0.5, t % 1)));
+  assert.equal(crouch.warnings, undefined);
+  const release = (t: number): number => 35 * Math.max(0, t - 2);
+  const frozen = report(view(() => 0, true, [], release));
+  assert.deepEqual(frozen.warnings?.map(({ kind, path, span, value }) => [kind, path, span, value]),
+    [["frozen-hold", subject, [0, 2], 2]]);
+  assert.equal(report(view((t) => Math.max(0, t - 2), true, [grip])).warnings, undefined);
+  assert.equal(report(view(() => 0, true, [grip], () => 0, 0.5)).warnings, undefined);
+  assert.equal(report(view(() => 0, (t) => Math.floor(t / 0.75) % 2 === 0 ? "left" : "right")).warnings, undefined);
+  assert.equal(report(view((t) => Math.max(0, t - 2), true, [
+    { ...grip, part: "leftHand" }, { ...grip, kind: "strike" },
+  ])).warnings?.[0]?.kind, "frozen-hold");
+  assert.equal(report(view(() => 0, true, [], release), {
+    holds: [{ subject, start: 0, end: 2 }],
+  }).warnings, undefined);
+  const heldBetweenFrames = report(view(() => 0, true), {
+    holds: [{ subject, start: 0.27, end: 1.37 }],
+  });
+  assert.deepEqual(heldBetweenFrames.warnings?.map(({ kind, span }) => [kind, span]),
+    [["frozen-hold", [1.37, 3]]]);
+  const facing = report(view(() => 0, false, [], (t) => t < 1.5 ? 180 : 0), {
+    focus: [{ subject, start: 0.25, end: 2, point: () => ({ x: 0, y: 1.5, z: 10 }) }],
+  });
+  assert.deepEqual(facing.warnings?.map(({ kind, path, span, location }) => [kind, path, span, location?.filmTime]),
+    [["facing-drift", subject, [0.25, 1.25], 1.25]]);
+  assert.ok(Number(facing.warnings?.[0]?.value) > 170);
+  assert.deepEqual(
+    report(view((t) => t, true)).warnings?.map(({ kind, span }) => [kind, span]),
+    [["frozen-hold", [0, 3]]],
+  );
+  const target = (sample: number): IAutoMovieVector3 => {
+    assert.ok(sample >= 0.27 && sample < 1.37);
+    return { x: 0, y: 1.5, z: 10 };
+  };
+  const offGrid = report(view(() => 0, false, [], (t) => t < 1.38 ? 180 : 0), {
+    focus: [{ subject, start: 0.27, end: 1.37, point: target }],
+  });
+  assert.deepEqual(offGrid.warnings?.map(({ kind, span }) => [kind, span]),
+    [["facing-drift", [0.27, 1.37]]]);
+  assert.equal(report(view((t) => t)).warnings, undefined);
+});
+
 describe("audit inclined ground support", () => {
   const SUBJECT: string = "actor";
 
@@ -134,9 +230,7 @@ describe("audit inclined ground support", () => {
   test("A fixed ground plane carries its heel pivot, shape clearance and footprint", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, { hold: 1 });
-    const stood: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanEveryday.stand(
-      context,
-    );
+    const stood: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.stand(context));
     const standing: IAutoMovieResolvedBones = auditStanceMotion(body).bones(SUBJECT)(
       0,
     );
@@ -224,7 +318,7 @@ describe("audit inclined ground support", () => {
         name: "stand",
         params: { hold: 1 },
         template: (given): IAutoMovieMotionHumanPrepared => ({
-          ...AutoMovieMotionHumanEveryday.stand(given),
+          ...requireMotionValue(AutoMovieMotionHumanEveryday.stand(given)),
           contacts: [{
             ...plant,
             material: {
@@ -240,7 +334,8 @@ describe("audit inclined ground support", () => {
     const displayed = performance.frame({
       people: [{ subject: SUBJECT, contacts: true }],
     });
-    if (!displayed.success) throw new Error(displayed.reason);
+    if (!displayed.success) throw new Error(displayed.errors[0]?.reason);
+    assert.ok(displayed.value !== null);
     for (const time of [0.75, 0.25]) {
       const contact = displayed.value(time).people[0]!.contacts!.active[0]!;
       const geometry = contact.support.geometry;

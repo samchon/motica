@@ -8,8 +8,9 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { gripMeasureSlide } from "./gripMeasureSlide";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 type Context = Pick<IAutoMovieMotionHumanActionContext, "prop" | "offset">;
 
@@ -89,7 +90,7 @@ test("measures the signed stroke to the forward stop or to rest from the state a
   ];
   for (const [state, to, travel] of cases) {
     const { context, reads } = staged(() => state);
-    assert.deepEqual(gripMeasureSlide(context, { ...forward, to }), {
+    assert.deepEqual(requireMotionValue(gripMeasureSlide(context, { ...forward, to })), {
       travel,
       distance: Math.abs(travel),
     });
@@ -99,7 +100,7 @@ test("measures the signed stroke to the forward stop or to rest from the state a
 
 test("measures from rest when the prop has no state", () => {
   const { context } = staged(undefined);
-  assert.deepEqual(gripMeasureSlide(context, forward), { travel: 0.125, distance: 0.125 });
+  assert.deepEqual(requireMotionValue(gripMeasureSlide(context, forward)), { travel: 0.125, distance: 0.125 });
 });
 
 test("refuses a site that is not an articulated slider with travel and parts, before reading the state", () => {
@@ -113,25 +114,23 @@ test("refuses a site that is not an articulated slider with travel and parts, be
   ];
   for (const [affordances, site, articulated] of cases) {
     const { context, reads } = staged(() => ({ slider: 0 }), affordances, articulated);
-    assert.throws(
-      (): unknown => gripMeasureSlide(context, { ...forward, site }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "opening" &&
-        error.value === site,
-    );
+    const result: ReturnType<typeof gripMeasureSlide> = gripMeasureSlide(context, { ...forward, site });
+    const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+    assert.equal(result.value, null);
+    assert.equal(error.kind, "affordance");
+    assert.equal(error.axis, "opening");
+    assert.equal(error.value, site);
+    assert.equal(error.location?.filmTime, 3);
     assert.deepEqual(reads, []);
   }
 });
 
 test("refuses a state that does not determine one travel", () => {
   const { context } = staged(() => ({ slider: 0.0625, follower: 0.25 }));
-  assert.throws(
-    (): unknown => gripMeasureSlide(context, forward),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "kind",
-  );
+  const result: ReturnType<typeof gripMeasureSlide> = gripMeasureSlide(context, forward);
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+  assert.equal(result.value, null);
+  assert.equal(error.kind, "parameter");
+  assert.equal(error.axis, "kind");
+  assert.equal(error.location?.filmTime, 3);
 });

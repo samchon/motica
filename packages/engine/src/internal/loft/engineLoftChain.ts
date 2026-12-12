@@ -2,6 +2,7 @@ export { axis } from "./engineLoftChain/axis";
 export { center } from "./engineLoftChain/center";
 export { closed } from "./engineLoftChain/closed";
 export { local } from "./engineLoftChain/local";
+export { placement } from "./engineLoftChain/placement";
 export { ring } from "./engineLoftChain/ring";
 export { station } from "./engineLoftChain/station";
 export { readLoftChainCoefficients as coefficients } from "./loftChainSampling/readLoftChainCoefficients";

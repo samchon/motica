@@ -7,6 +7,8 @@ import {
 import type {
   IAutoMovieAffordance,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieRigidTransform,
@@ -25,7 +27,7 @@ import { retainedSocket } from "./placeRideFeetRetain-operations/retainedSocket"
  * Parameter input: The entering foot, goal and support.
  * Returns: A material-relative foot reader when the mount owns the plant.
  */
-export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeetRetained | undefined {
+export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IAutoMovieResult<IPlaceRideFeetRetained | undefined, IAutoMovieMotionError, null> {
   const { entry, foot, goal, support, side, id, start } = input;
   const prepareSite: IAutoMovieMotionHumanPropReader["prepareSite"] =
     support.prepareSite;
@@ -41,7 +43,7 @@ export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeet
         a.id === id && a.kind === "stirrup",
     )
   )
-    return undefined;
+    return { success: true, value: undefined };
 
   const bearing: IAutoMovieMotionHumanEntryState.ISupport | undefined =
     entry.supports.find(
@@ -53,8 +55,11 @@ export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeet
         entry.support.point === id &&
         retainedSocket(entry.socket) !== undefined,
     );
-  if (bearing === undefined) return undefined;
-  const site = prepareSite.call(support, id);
+  if (bearing === undefined) return { success: true, value: undefined };
+  const site: ReturnType<typeof prepareSite> = prepareSite.call(support, id);
+  const opening: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, IAutoMovieRigidTransform | null> =
+    site(start);
+  if (!opening.success) return { ...opening, value: null };
   const socket: IPlaceRideFeetRetained["socket"] = retainedSocket(
     bearing.socket,
   )!;
@@ -62,7 +67,7 @@ export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeet
     socket === "ball" ? goal.contact : socket;
 
   const local: IAutoMovieRigidTransform =
-    AutoMovieEngineRigidTransform.prepareRelative(site(start))({
+    AutoMovieEngineRigidTransform.prepareRelative(opening.value)({
       position: foot.ankle,
       rotation: foot.rotation,
     });
@@ -70,22 +75,22 @@ export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeet
     AutoMovieEngineQuaternion.inverse(foot.rotation),
     AutoMovieEngineVector3.subtract(goal.bend, foot.ankle),
   );
-  return {
+  const value: IPlaceRideFeetRetained = {
     side,
     id,
     socket,
     at(
       t: number,
       sample?: AutoMovieEngineRigidCarrierSample.IRead,
-    ): IAutoMovieHumanLimbGoal {
+    ): ReturnType<IPlaceRideFeetRetained["at"]> {
       const part: IAutoMovieTransform | undefined = sample?.point(id);
+      const current: ReturnType<typeof site> = part !== undefined
+        ? { success: true, value: { position: part.translation, rotation: part.rotation } }
+        : t === start ? { success: true, value: opening.value } : site(t);
+      if (!current.success && current.value === null) return { ...current, value: null };
       const ankle: IAutoMovieRigidTransform =
-        AutoMovieEngineRigidTransform.prepareCompose(
-          part === undefined
-            ? site(t)
-            : { position: part.translation, rotation: part.rotation },
-        )(local);
-      return {
+        AutoMovieEngineRigidTransform.prepareCompose(current.value!)(local);
+      const held: IAutoMovieHumanLimbGoal = {
         ...goal,
         point: ankle.position,
         rotation: ankle.rotation,
@@ -94,8 +99,10 @@ export function placeRideFeetRetain(input: IPlaceRideFeetRetain): IPlaceRideFeet
           ankle.position,
           AutoMovieEngineQuaternion.rotateVector(ankle.rotation, bend),
         ),
-        planted: true,
+        planted: current.success,
       };
+      return { ...current, value: held };
     },
   };
+  return { ...opening, value };
 }

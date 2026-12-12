@@ -7,24 +7,9 @@ import type {
 
 import { prepareLivePhysicalPlaybackBreaks } from "./prepareLivePhysicalPlaybackBreaks";
 
+// The breaks contract's cases run over this reader at the contract's owner,
+// `prepareCompletedPhysicalPlaybackBreaks.test.ts`.
 describe("prepareLivePhysicalPlaybackBreaks", () => {
-  // At 10 Hz the contact 0.2..0.3 stamps the frames closing intervals 1 and
-  // 2, and the impulse at 0.3 strikes its body's interval 3.
-  it("breaks the contact's two bones and the struck body at their steps", () => {
-    const live = prepareLivePhysicalPlaybackBreaks(
-      [receipt(0.2, 0.3)],
-      [{ body: "box", time: 0.3 }],
-      10,
-    );
-    for (const [body, bone, expected] of [
-      ["ball", "root", [false, true, true, false, false]],
-      ["ball", "tip", [false, false, false, false, false]],
-      ["floor", "floor", [false, true, true, false, false]],
-      ["box", "side", [false, false, false, true, false]],
-    ] as const)
-      assert.deepEqual([0, 1, 2, 3, 4].map((step) => live(step)(body, bone)), expected);
-  });
-
   it("reads receipts a running simulation appends after preparation", () => {
     const contacts: IAutoMovieContactReceipt[] = [receipt(0.2, 0.3)];
     const impulses: IAutoMoviePhysicalImpulseEvent[] = [];

@@ -33,7 +33,12 @@ export interface IAutoMovieMaterialOverlay {
    */
   colorFactor?: IAutoMovieMaterialOverlay.IColorFactor;
 
-  /** Roughness where the layer covers, `[0, 1]`; omitted, the material's. */
+  /**
+   * Roughness where the layer covers, `[0, 1]`; omitted, the material's.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   roughness?: number;
 
   /**
@@ -56,6 +61,9 @@ export interface IAutoMovieMaterialOverlay {
    * Finite factor in `[0, 1]` scaling colour/roughness/replacement-normal
    * coverage and multiply-normal XY. At zero, multiply-normal Z can still
    * change an existing tilted normal; this is not a universal disable switch.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   strength: number;
 }

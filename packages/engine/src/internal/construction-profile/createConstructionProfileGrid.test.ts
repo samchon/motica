@@ -9,11 +9,15 @@ describe("createConstructionProfileGrid", () => {
   const prepared = { definition: { loops: [] } } as unknown as IAutoMoviePreparedConstructionProfile.IPrepared;
 
   test("refuses a chord tolerance that is not positive", () => {
-    assert.throws(() => createConstructionProfileGrid(prepared, 0), /positive millimetre chord tolerance/);
-    assert.throws(() => createConstructionProfileGrid(prepared, -1), /positive millimetre chord tolerance/);
+    for (const tolerance of [0, -1]) {
+      const result = createConstructionProfileGrid(prepared, tolerance);
+      assert.ok(!result.success);
+      assert.match(result.errors[0]!.reason, /positive millimetre chord tolerance/);
+      assert.equal(result.errors[0]!.value, tolerance);
+    }
   });
 
   test("reads no grid for a profile without loops", () => {
-    assert.deepEqual(createConstructionProfileGrid(prepared, 0.1), []);
+    assert.deepEqual(createConstructionProfileGrid(prepared, 0.1), { success: true, value: [] });
   });
 });

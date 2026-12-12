@@ -6,13 +6,15 @@ import type {
   IAutoMovieHumanSectionSource,
   IAutoMovieHumanSourceDefinition,
   IAutoMovieHumanWalkPart,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSiteDefinitionOf } from "../../calibration/site-definition/humanSiteDefinitionOf";
 import { humanWalkPartSource } from "../../construction/walk-part/humanWalkPartSource";
 import { humanBendArcHalf } from "../../kinematics/bend-arc/humanBendArcHalf";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /** Prepare the identical original digit, without constructing its raw loft. */
 export function humanDigitWalkDefine(
@@ -91,7 +93,7 @@ export function humanDigitWalkDefine(
       ),
     }),
   );
-  const preparedResult: IAutoMovieResult<IAutoMovieHumanWalkPart.ISource> =
+  const preparedResult: IAutoMovieResult<IAutoMovieHumanWalkPart.ISource, IAutoMovieGeometryError, null> =
     humanWalkPartSource({
       name: input.name,
       centres: input.centres,
@@ -117,7 +119,7 @@ export function humanDigitWalkDefine(
           producer: `walk.${input.name}`,
           level: 2,
           contract: "axis",
-          detail: preparedResult.reason,
+          detail: humanResultReason(preparedResult),
         },
       ],
     };

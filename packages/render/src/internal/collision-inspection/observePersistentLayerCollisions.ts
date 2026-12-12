@@ -208,6 +208,9 @@ export function observePersistentLayerCollisions(
       surfB !== undefined && surfB.owns === undefined
         ? RIGID_SURFACE_SNAPSHOTS.get(surfB)
         : undefined;
+    // The margin both rigid proofs below failed at, so the witness search
+    // does not run them again.
+    let rejected: number | undefined;
 
     if (
       snapA !== undefined &&
@@ -287,6 +290,7 @@ export function observePersistentLayerCollisions(
         );
         continue;
       }
+      rejected = worldMargin;
     }
 
     pair.relElements = null;
@@ -299,6 +303,7 @@ export function observePersistentLayerCollisions(
       seconds: layer.localSeconds,
       give,
       budget,
+      ...(rejected === undefined ? {} : { rejected }),
     });
   }
 

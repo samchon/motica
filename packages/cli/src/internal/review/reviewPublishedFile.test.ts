@@ -94,34 +94,6 @@ describe("reviewPublishedFile", () => {
     }
   }
 
-  test("takes untagged direct options in the command line's mode and refuses a time without a file", async () => {
-    await withFilm(async ({ root, publish }) => {
-      const legacy: AutoMovieCliReviewTypes.ReviewFileProps["options"] = {
-        file: "film.mp4",
-        mark: null,
-        requested: { from: 0.18, to: null },
-        note: "Legacy direct file mark",
-        reviewer: null,
-        decision: null,
-        viewed: null,
-        out: "legacy",
-      };
-      await assert.rejects(
-        reviewPublishedFile({ options: { ...legacy, file: null }, root, env: {} }),
-        /needs --at or --from and --to, and --note/u,
-      );
-      await publish("original");
-      const mark: IAutoMovieCliReviewObservation = await reviewPublishedFile({ options: legacy, root, env: {} });
-      assert.deepEqual([mark.note, mark.requested], [legacy.note, legacy.requested]);
-      const untagged: IAutoMovieCliReviewObservation = await reviewPublishedFile({
-        options: { ...legacy, type: undefined, out: "legacy-untagged" },
-        root,
-        env: {},
-      });
-      assert.deepEqual(untagged.requested, legacy.requested);
-    });
-  });
-
   test("records the decoded frame and second cut occurrence of a point apart from the requested time", async () => {
     await withFilm(async ({ root, publish, review }) => {
       await publish("original");
@@ -177,7 +149,9 @@ describe("reviewPublishedFile", () => {
       await assert.rejects(
         review([["mark", "before/review.json"]]),
         (error: Error): boolean =>
-          error.message.includes("requested 0.18 s") &&
+          error.message.includes(
+            "Original film.mp4, requested 0.18 s. Frame 4, PTS 4004–5005 at 1/24000 s per tick.",
+          ) &&
           error.message.includes("Shot repeat is absent from the replacement cut"),
       );
       retake.cut = [
@@ -241,12 +215,14 @@ describe("reviewPublishedFile", () => {
         const values: Map<string, string> = AutoMovieRenderCapture.readArguments(args);
         const out: string = values.get("out")!;
         for (const key of ["out", "module", "props"]) values.delete(key);
-        const plan: IAutoMovieCapturePlan = AutoMovieRenderCapture.plan({
+        const planned = AutoMovieRenderCapture.plan({
           request: AutoMovieRenderCapture.parsePlanRequest(values),
           subject: { name: "scene", durationSeconds: 1, fps: 24, width: 4, height: 2, views: [], drawables: [], marks: [] },
           cuts: [],
         });
-        await AutoMovieRenderCapture.run({
+        assert.ok(planned.success, JSON.stringify(planned));
+        const plan: IAutoMovieCapturePlan = planned.value;
+        const captured = await AutoMovieRenderCapture.run({
           plan,
           draw: async (cell: IAutoMovieCaptureCell): Promise<IAutoMovieCaptureDrawing> => ({
             picture: { width: 4, height: 2, pixels: new Uint8ClampedArray(4 * 2 * 4).fill(255) },
@@ -277,6 +253,7 @@ describe("reviewPublishedFile", () => {
           revision: "r",
           match: "cell",
         });
+        assert.ok(captured.success, JSON.stringify(captured));
         const file: string = path.join(out, "record.json");
         return { file, text: await fs.readFile(file, "utf8") };
       };

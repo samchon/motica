@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieMotionHumanArmWrestle,
   IAutoMovieMotionHumanMutual,
   IAutoMovieMotionHumanSocial,
 } from "@automovie/interface";
@@ -6,14 +7,7 @@ import type {
 import type { HumanMutualPairRole } from "./HumanMutualPairRole";
 
 /**
- * Arm wrestling across a table: both perform `armWrestle` on one point of the
- * table's top, `table` in world metres, and `winner` pins the other after
- * `seconds` of struggle (3 when absent), the forearms ending `pin` degrees
- * from upright (the law's own when absent; an angle past either arm's range
- * is refused with the angle it holds). Register the `armWrestle` law with it.
- * The pin lands 3 s after the go when `seconds` is absent, the forearms
- * ending 70 degrees from upright (`armWrestle.PIN`, provisional: no timing or
- * angle study); a friendly contest, a show of strength.
+ * Cast both seated roles in one contest with a shared clock and table.
  */
 export const humanSocialArmWrestle: IAutoMovieMotionHumanMutual<
   IAutoMovieMotionHumanSocial.IArmWrestle,
@@ -26,22 +20,24 @@ export const humanSocialArmWrestle: IAutoMovieMotionHumanMutual<
     params: IAutoMovieMotionHumanSocial.IArmWrestle,
     cast: Readonly<Record<HumanMutualPairRole, string>>,
   ): IAutoMovieMotionHumanMutual.IAct => {
-    if (params === undefined)
-      throw new Error("An arm wrestle states its table point and its winner");
+    const other: HumanMutualPairRole = role === "one" ? "other" : "one";
     return {
       name: "armWrestle",
       params: {
-        partner: role === "one" ? cast.other : cast.one,
+        partner: cast[other],
         table: params.table,
-        wins: params.winner === role,
+        surface: params.surface,
+        role: params.winner === role ? "winner" : "loser",
+        timing: params.timing,
+        sway: params.sway,
+        pin: params.pin,
         ...(params.pads?.[role] === undefined
           ? {}
           : { pad: params.pads[role] }),
-        ...(params.duration === undefined
+        ...(params.pads?.[other] === undefined
           ? {}
-          : { duration: params.duration }),
-        ...(params.pin === undefined ? {} : { pin: params.pin }),
-      },
+          : { partnerPad: params.pads[other] }),
+      } satisfies IAutoMovieMotionHumanArmWrestle.IParams,
     };
   },
 };

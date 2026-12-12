@@ -17,6 +17,8 @@ export namespace IAutoMovieCompactCurveApproximation {
     /**
      * Positive threshold in millimetres for admitted held-out source-to-fit
      * correspondence.
+     *
+     * @exclusiveMinimum 0
      */
     toleranceMm: number;
 
@@ -26,18 +28,30 @@ export namespace IAutoMovieCompactCurveApproximation {
      */
     degree: 3 | 4 | 5 | "mixed";
 
-    /** Positive safe-integer budget for accepted pieces and unresolved leaves. */
+    /**
+     * Positive safe-integer budget for accepted pieces and unresolved leaves.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
+     */
     maximumPieces: number;
 
     /**
      * Positive safe-integer limit through 52 on binary subdivision depth in an
      * initial smooth chart.
+     *
+     * @exclusiveMinimum 0
      */
     maximumDepth: number;
 
     /**
      * Positive safe-integer budget for source position and derivative
      * invocations, including nested conic fitting.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     maximumQueries: number;
   }

@@ -39,7 +39,12 @@ export namespace IAutoMoviePhysicalSimulationInput {
      */
     dynamicSegments?: string[];
 
-    /** Tracking strength in [0,1]. */
+    /**
+     * Tracking strength in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     strength: number;
 
     /**
@@ -123,6 +128,8 @@ export namespace IAutoMoviePhysicalSimulationInput {
      * Positive seconds for a dynamic subtree to return through one
      * native/display trajectory with continuous relative pose and velocity;
      * defaults to 0.2.
+     *
+     * @exclusiveMinimum 0
      */
     handoffDuration?: number;
 
@@ -138,6 +145,10 @@ export namespace IAutoMoviePhysicalSimulationInput {
      * Maximum collider and point relationships together per sampled target,
      * integer 1..256; defaults to 16. Admission also counts contact,
      * point-bound sides, self-contact, floor and endpoint residual rows.
+     *
+     * @minimum 1
+     * @maximum 256
+     * @multipleOf 1
      */
     maximumBindings?: number;
 
@@ -153,7 +164,12 @@ export namespace IAutoMoviePhysicalSimulationInput {
     /** Post-contact softening duration, seconds. */
     complianceDuration: number;
 
-    /** Tracking fraction while the region is compliant, in [0,1]. */
+    /**
+     * Tracking fraction while the region is compliant, in [0,1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     complianceStrength: number;
 
     /**
@@ -246,7 +262,11 @@ export namespace IAutoMoviePhysicalSimulationInput {
     /** Total bounded geometric updates, 1..64. */
     iterations: number;
 
-    /** Positive metre residual tolerance. */
+    /**
+     * Positive metre residual tolerance.
+     *
+     * @exclusiveMinimum 0
+     */
     tolerance: number;
   }
 
@@ -291,12 +311,16 @@ export namespace IAutoMoviePhysicalSimulationInput {
     /**
      * Positive finite local film duration in seconds; duration times rate must
      * be a safe integer.
+     *
+     * @exclusiveMinimum 0
      */
     duration: number;
 
     /**
      * Positive safe-integer cached intervals per second; native steps occur at
      * rate times substeps.
+     *
+     * @exclusiveMinimum 0
      */
     rate: number;
 
@@ -357,24 +381,36 @@ export namespace IAutoMoviePhysicalSimulationInput {
     /**
      * Positive safe-integer number of cached intervals between complete
      * native/controller/balance snapshots; frame zero also has a checkpoint.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     checkpointEvery: number;
 
     /**
      * Positive safe-integer number of cached intervals between host yields and
      * progress reports; completion also reports progress.
+     *
+     * @exclusiveMinimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     yieldEvery: number;
 
     /**
      * Positive safe-integer cap on duration times rate, checked before native
      * allocation; does not include frame zero.
+     *
+     * @exclusiveMinimum 0
      */
     maximumSteps: number;
 
     /**
      * Positive safe-integer cap on the sum of physical profile segment counts
      * across bodies.
+     *
+     * @exclusiveMinimum 0
      */
     maximumSegments: number;
   }
@@ -387,7 +423,11 @@ export namespace IAutoMoviePhysicalSimulationInput {
     /** Upper horizontal coordinates, metres. */
     max: IInputFloorBoundsMax;
 
-    /** Positive solid floor depth below its top, metres. */
+    /**
+     * Positive solid floor depth below its top, metres.
+     *
+     * @exclusiveMinimum 0
+     */
     thickness: number;
   }
 

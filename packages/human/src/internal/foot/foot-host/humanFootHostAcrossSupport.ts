@@ -11,6 +11,7 @@ import type {
 
 import { HUMAN_REFERENCE_OUTLINES_FOOT } from "../../body-anatomy/reference-outlines/HUMAN_REFERENCE_OUTLINES_FOOT";
 import { humanReferenceOutlinesAt } from "../../body-anatomy/reference-outlines/humanReferenceOutlinesAt";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Brannock horizontal breadth is the distance between across support planes
@@ -49,7 +50,7 @@ export function humanFootHostAcrossSupport(
       );
     if (!sourceResult.success)
       throw new Error(
-        `The foot's ${column} source failed: ${sourceResult.detail}`,
+        `The foot's ${column} source failed: ${humanResultReason(sourceResult)}`,
       );
     const source: IAutoMovieViewOutline.IOutline = sourceResult.value;
     const from: number = plan.fifth * d.length;
@@ -66,7 +67,7 @@ export function humanFootHostAcrossSupport(
         const valueResult = AutoMovieEngineViewOutlineRead.value(source, station);
         if (!valueResult.success)
           throw new Error(
-            `The foot's ${column} source support failed: ${valueResult.reason}`,
+            `The foot's ${column} source support failed: ${humanResultReason(valueResult)}`,
           );
         return valueResult.value;
       }),

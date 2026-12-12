@@ -1,6 +1,5 @@
 import type {
   IAutoMovieChannel,
-  IAutoMovieClipChannelGate,
   IAutoMovieConstraintViolation,
   IAutoMovieLightChannelProperty,
   IAutoMovieLightPointer,
@@ -17,7 +16,7 @@ import { pushViolation } from "../validation-shared/pushViolation";
  */
 export function lightClipChannelGate(
   stagedLights: ReadonlyMap<string, unknown> | null,
-): IAutoMovieClipChannelGate {
+) {
   return (
     channel: IAutoMovieChannel,
     path: string,

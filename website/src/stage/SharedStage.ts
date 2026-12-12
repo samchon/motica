@@ -23,6 +23,9 @@ export namespace SharedStage {
     /** The camera it draws through; its aspect is kept to the canvas. */
     camera: THREE.PerspectiveCamera;
 
+    /** Optionally draw a preview's diagnostics around the view's render. */
+    render?: (width: number, height: number, draw: () => void) => void;
+
     /**
      * Advance the view to a wall-clock time and say whether it must be drawn.
      *
@@ -227,7 +230,8 @@ export namespace SharedStage {
     r.setViewport(0, 0, width, height);
     r.setScissor(0, 0, width, height);
     r.setScissorTest(true);
-    r.render(view.scene, view.camera);
+    if (view.render === undefined) r.render(view.scene, view.camera);
+    else view.render(width, height, () => r.render(view.scene, view.camera));
 
     const context: CanvasRenderingContext2D | null =
       view.canvas.getContext("2d");

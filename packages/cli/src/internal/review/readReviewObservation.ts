@@ -81,7 +81,8 @@ function readReviewObservationObserved(
   const ticks: number = value.end.ticks - value.start.ticks;
   const frames: number = value.endFrame - value.firstFrame;
   const stride: number = ticks / frames;
-  const [numerator, denominator] = value.start.timeBase;
+  const [numerator, denominator]: IAutoMovieDeliveryContentAudit.ITimestamp["timeBase"] =
+    value.start.timeBase;
   const start: number = (value.start.ticks * numerator) / denominator;
   const afterFirst: number =
     ((value.start.ticks + stride) * numerator) / denominator;

@@ -40,6 +40,8 @@ export interface IAutoMoviePerformance {
   /**
    * Finite positive shot-local duration in seconds; every action span must lie
    * inside `[0, duration]`.
+   *
+   * @exclusiveMinimum 0
    */
   duration: number;
 }

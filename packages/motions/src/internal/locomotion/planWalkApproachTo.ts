@@ -1,19 +1,18 @@
 import type {
-  IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanApproach,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanEffort,
   IAutoMovieMotionTarget,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { humanGap } from "../approach-placement/humanGap";
 import { prepareHumanStandoff } from "../approach-placement/prepareHumanStandoff";
 import { WALK_STRIDE_RANGE } from "../gait-admission/WALK_STRIDE_RANGE";
-import { planWalk } from "../gait-admission/planWalk";
+import { planWalkResult } from "../gait-admission/planWalkResult";
 import { modifiers as humanEffortModifiers } from "../human-effort/human-effort/modifiers";
 import { prepareHumanFramePoint } from "../reference-frames/prepareHumanFramePoint";
 import { prepareHumanTrunkRegion } from "../trunk-pose/prepareHumanTrunkRegion";
@@ -24,6 +23,8 @@ import { WALK_ELBOWS_RANGE } from "./WALK_ELBOWS_RANGE";
 import { prepareApproachAbeam } from "./prepareApproachAbeam";
 import { prepareWalkClearBetween } from "./prepareWalkClearBetween";
 import { walkApproachChest } from "./walkApproachChest";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Plan the walk to the stop place of a target given where it is: the stop,
@@ -31,15 +32,14 @@ import { walkApproachChest } from "./walkApproachChest";
  */
 export function planWalkApproachTo(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanApproach.IParams>,
-  other: IAutoMovieBodyMeasure,
+  gap: number,
   aimed: IAutoMovieMotionHumanApproach.IAim,
   path: readonly IAutoMovieVector3[] = [],
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const p: IAutoMovieMotionHumanApproach.IParams = context.params;
   const target: IAutoMovieMotionTarget = p.target;
   const point: IAutoMovieVector3 = aimed.point;
-  const gap: number = humanGap(p.at ?? "personal", body.measure, other);
   const feet: IAutoMovieVector3 = {
     x:
       (context.entry.feet.left.ankle.x + context.entry.feet.right.ankle.x) /
@@ -54,26 +54,19 @@ export function planWalkApproachTo(
   // The stop: along the line from the start, or on a named side of a person.
   let stop: IToStop;
   if (p.from === undefined) {
-    const now: number = Math.hypot(point.x - feet.x, point.z - feet.z) - lead;
-    if (now < gap - 1e-9)
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "parameter",
-        axis: "at",
-        value: gap,
-        feasible: { kind: "range", minimum: 0, maximum: now, unit: "m" },
-        reason: `the target is ${now.toFixed(3)} m from the chest, nearer than the requested gap ${gap.toFixed(3)} m`,
-        fix: "request a gap no larger than the present distance, or walk away from the target first",
-      });
-    stop = prepareHumanStandoff(gap, lead)(feet, point);
+    const standoff: ReturnType<ReturnType<typeof prepareHumanStandoff>> =
+      prepareHumanStandoff(context, gap, lead)(feet, point);
+    if (!standoff.success) return standoff;
+    stop = standoff.value;
   } else {
     if (target.kind !== "person")
-      throw new AutoMovieMotionHumanRefusal({
+      return humanValidationFailure(context, [{
         kind: "parameter",
         axis: "from",
         value: context.params.from,
         reason: `a side is a person's side; this target is a ${target.kind}`,
         fix: "leave side out for a target that is not a person",
-      });
+      }], 0, point);
     const facing: number =
       (Math.atan2(aimed.normal.x, aimed.normal.z) * 180) / Math.PI;
     const turn: number =
@@ -99,8 +92,10 @@ export function planWalkApproachTo(
     };
   }
 
-  if (target.kind === "person")
-    prepareWalkClearBetween(context)(stop.at, point);
+  if (target.kind === "person") {
+    const clear: ReturnType<ReturnType<typeof prepareWalkClearBetween>> = prepareWalkClearBetween(context)(stop.at, point);
+    if (!clear.success) return clear;
+  }
 
   // Walk round people in the way: a waypoint abeam each one the straight leg would pass nearer than the clearance plus their half breadth, on the side that deviates least. The person approached is walked round too when the stop lies on a side of them the straight leg would reach through them.
   const round: string[] = [...(p.avoid ?? [])];
@@ -114,12 +109,16 @@ export function planWalkApproachTo(
   const abeam: ReturnType<typeof prepareApproachAbeam> = prepareApproachAbeam(
     WALK_APPROACH_CLEARANCE + body.measure.chestBreadth / 2,
   );
+  const observations: IAutoMovieMotionError[] = [];
   for (const subject of round) {
-    const at: IAutoMovieVector3 = context.prepareAim({
+    const aim: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim({
       kind: "person",
       subject,
       region: "sternum",
-    })(context.offset).point;
+    })(context.offset);
+    if (!aim.success) return withContactWarnings(aim, { warnings: observations });
+    observations.push(...(aim.warnings ?? []));
+    const at: IAutoMovieVector3 = aim.value.point;
     const from: IAutoMovieVector3 = via.at(-1) ?? feet;
     const waypoint: IAutoMovieVector3 | undefined = abeam(from, stop.at, at);
     if (waypoint !== undefined) via.push(waypoint);
@@ -128,8 +127,8 @@ export function planWalkApproachTo(
   const mods: IAutoMovieMotionHumanEffort.IModifiers = humanEffortModifiers(
     p.effort,
   );
-  function walkTo(at: IAutoMovieVector3): IAutoMovieMotionHumanActionPlan {
-    return planWalk({
+  function walkTo(at: IAutoMovieVector3): ReturnType<typeof planWalkResult> {
+    return planWalkResult({
       ...context,
       params: {
         to: at,
@@ -170,18 +169,29 @@ export function planWalkApproachTo(
   // gap's error once (the walk's arrival posture, with its lean and its
   // closing step, places the chest a few centimetres off the standing
   // estimate).
-  const first: IAutoMovieMotionHumanActionPlan = walkTo(stop.at);
+  const first: ReturnType<typeof walkTo> = withContactWarnings(walkTo(stop.at), { warnings: observations });
+  if (!first.success) return first;
+  const initial: IAutoMovieMotionHumanActionPlan = first.value;
   const arrived: IAutoMovieVector3 = prepareHumanTrunkRegion({
     body,
     region: "sternum",
-  })(first.posture(first.end)).point;
+  })(initial.posture(initial.end)).point;
   const error: number =
     Math.hypot(point.x - arrived.x, point.z - arrived.z) - gap;
   if (Math.abs(error) <= 0.002) return first;
   const length: number = Math.hypot(point.x - stop.at.x, point.z - stop.at.z);
-  return walkTo({
+  const corrected: ReturnType<typeof walkTo> = walkTo({
     x: stop.at.x + ((point.x - stop.at.x) / length) * error,
     y: 0,
     z: stop.at.z + ((point.z - stop.at.z) / length) * error,
   });
+  const warnings: IAutoMovieMotionError[] = [...(first.warnings ?? []), ...(corrected.warnings ?? [])];
+  const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (corrected.success) return { ...corrected, ...notes };
+  const fallback: IAutoMovieMotionHumanActionPlan = corrected.value ?? initial;
+  return {
+    ...corrected,
+    ...notes,
+    value: { ...fallback, events: fallback.events.filter(({ name }) => name !== "arrive") },
+  };
 }

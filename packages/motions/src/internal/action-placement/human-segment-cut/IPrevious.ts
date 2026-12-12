@@ -5,5 +5,5 @@ import type { IAutoMovieMotionHumanSegment } from "@automovie/interface";
  */
 export type IPrevious = Pick<
   IAutoMovieMotionHumanSegment,
-  "name" | "offset" | "end" | "motion"
+  "name" | "offset" | "end" | "motion" | "attempted"
 >;

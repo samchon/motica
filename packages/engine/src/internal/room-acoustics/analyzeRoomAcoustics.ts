@@ -10,6 +10,8 @@ import {
   type IAutoMovieAcousticSource,
   type IAutoMovieAcousticSurface,
   type IAutoMovieAnalyzeAcoustics,
+  type IAutoMovieConstraintError,
+  type IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSabineConstant } from "../../analysis/AutoMovieEngineSabineConstant";
@@ -23,19 +25,23 @@ import { validateAcousticRequest } from "./validateAcousticRequest";
 
 export function analyzeRoomAcoustics(
   props: IAutoMovieAnalyzeAcoustics.IProps,
-): IAutoMovieAnalysisRun {
+): IAutoMovieResult<IAutoMovieAnalysisRun, IAutoMovieConstraintError, IAutoMovieAnalysisRun | null> {
   const request: IAutoMovieAcousticRequest = props.request;
-  validateAcousticRequest(request);
+  const errors: IAutoMovieConstraintError[] = validateAcousticRequest(request);
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const powers: number[] = request.sources.map(
     (source: IAutoMovieAcousticSource): number =>
       Math.pow(10, source.soundPower / 10),
   );
   // Computed for every receiver even when no level will be reported, because
   // the same pass refuses a receiver standing on a source.
-  const direct: number[] = request.receivers.map(
-    (receiver: IAutoMovieAcousticReceiver): number =>
-      directField(request.sources, powers, receiver),
-  );
+  const direct: number[] = [];
+  for (const [index, receiver] of request.receivers.entries()) {
+    const measured: ReturnType<typeof directField> =
+      directField(request.sources, powers, receiver, index);
+    if (measured.success) direct.push(measured.value);
+    else errors.push(...measured.errors);
+  }
   const warnings: IAutoMovieAnalysisWarning[] = [];
   const area: number = request.surfaces.reduce(
     (sum: number, surface: IAutoMovieAcousticSurface): number =>
@@ -77,11 +83,13 @@ export function analyzeRoomAcoustics(
           4) /
         roomConstant;
   const levels: number[] | null =
-    diffuse === null || request.sources.length === 0
+    diffuse === null || request.sources.length === 0 || errors.length !== 0
       ? null
       : direct.map((field: number): number => 10 * Math.log10(field + diffuse));
   const noField: IAutoMovieAnalysisMetricGap =
-    request.sources.length === 0
+    errors.length !== 0
+      ? { reason: errors[0]!.reason, remedy: errors[0]!.fix }
+      : request.sources.length === 0
       ? {
           reason:
             "the room declares no noise source, so there is no equipment sound pressure level to report",
@@ -263,7 +271,7 @@ export function analyzeRoomAcoustics(
           }),
         );
 
-  return sealAnalysisRun({
+  const value: IAutoMovieAnalysisRun = sealAnalysisRun({
     id: request.id,
     domain: "acoustic",
     subject: request.subject,
@@ -277,4 +285,7 @@ export function analyzeRoomAcoustics(
     settings: acousticSettings(request),
     outcome: { success: true, metrics, samples, warnings },
   });
+  return errors.length === 0
+    ? { success: true, value }
+    : { success: false, value, errors };
 }

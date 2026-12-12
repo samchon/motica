@@ -1,18 +1,21 @@
 import { AutoMovieEngineAir } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPerformanceState,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanPropFlight,
   IAutoMovieMotionHumanPropOutcome,
   IAutoMovieMotionPropLaunch,
   IAutoMovieProjectile,
+  IAutoMovieProjectileContinue,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
-  IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { drag as humanPropOutcomeDrag } from "../../prop-flight/human-prop-outcome/drag";
 import { legs as humanPropOutcomeLegs } from "../../prop-flight/human-prop-outcome/legs";
+import { prepareDecide as humanPropOutcomePrepareDecide } from "../../prop-flight/human-prop-outcome/prepareDecide";
 import { prepareLaunchPropProjectile } from "../../prop-flight/prepareLaunchPropProjectile";
 import type { IApproach as IHumanPropCatchHandsApproach } from "../../prop-interception/human-prop-catch-hands/IApproach";
 import { forLaunch as humanPropCatchHandsForLaunch } from "../../prop-interception/human-prop-catch-hands/forLaunch";
@@ -21,6 +24,7 @@ import { prepareSample as humanPropFlightFramePrepareSample } from "../human-pro
 import type { IHandback as IHumanPropSweepHandback } from "../human-prop-sweep/IHandback";
 import type { IResult as IHumanPropSweepResult } from "../human-prop-sweep/IResult";
 import { prepareSweep as humanPropSweepPrepareSweep } from "../human-prop-sweep/prepareSweep";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { placeHumanRebound } from "../placeHumanRebound";
 import { prepareHumanPerformanceProp } from "../prepareHumanPerformanceProp";
 import type { Handover } from "./Handover";
@@ -40,7 +44,7 @@ export function fly(
   filmEnd: number,
   reserved: readonly IHumanPropCatchHandsApproach[],
   handover: Handover,
-): IAutoMovieMotionHumanPropFlight.IFlight {
+): IAutoMovieResult<IAutoMovieMotionHumanPropFlight.IFlight, IAutoMovieMotionError, IAutoMovieMotionHumanPropFlight.IFlight | null> {
   // The prop leaves from where it is shown at the launch, when a grip
   // shows it there; a prop set on its way leaves from the launch's point.
   let held: boolean = false;
@@ -77,17 +81,24 @@ export function fly(
   );
   // If a cut removed the return, keep the original flight. The receiving
   // grip, when placed, supplies the same clock even to a bounded read.
-  const velocity: IAutoMovieVector3 | undefined =
+  const bounce: ReturnType<typeof placeHumanRebound> | undefined =
     rebound === undefined || returning === undefined ||
     returning !== superseded || drag !== undefined
       ? undefined
       : placeHumanRebound(self, prop, launch, rebound, {
         subject: source.subject, from: time, to: returning, shown: start,
       });
-  const thrown: IAutoMovieProjectile = prepareLaunchPropProjectile(
-    velocity === undefined ? launch : { ...launch, velocity },
+  if (bounce?.success === false) return bounce;
+  const launchReady: ReturnType<typeof prepareLaunchPropProjectile> = prepareLaunchPropProjectile(
+    bounce === undefined ? launch : { ...launch, velocity: bounce.value },
     drag,
-  )(start.position, start.rotation);
+    time,
+  );
+  if (!launchReady.success) return withContactWarnings(launchReady, bounce);
+  const launched: ReturnType<typeof launchReady.value> = launchReady.value(start.position, start.rotation);
+  const warnings: IAutoMovieMotionError[] = [...(bounce?.warnings ?? []), ...(launchReady.warnings ?? []), ...(launched.warnings ?? [])];
+  if (!launched.success) return { ...launched, ...notices() };
+  const thrown: IAutoMovieProjectile = launched.value;
   const supersededAt: number | undefined =
     superseded !== undefined && superseded <= filmEnd ? superseded : undefined;
   const capturedAt: number | undefined =
@@ -104,16 +115,11 @@ export function fly(
       projectile,
       at: AutoMovieEngineAir.prepareProjectile(projectile),
       end: Infinity,
-      ...(supersededAt === undefined ? {} : { supersededAt }),
-      ...(capturedAt === undefined ? {} : { capturedAt }),
     };
   }
   if (through <= 0) {
     const flight: ReturnType<typeof prepareFlight> = prepareFlight(thrown);
-    return {
-      ...flight,
-      frame: humanPropFlightFramePrepareSample(self, flight),
-    };
+    return { success: true, value: drawable(flight), ...notices() };
   }
 
   // A later launch that ends this flight meets the prop by its own fit,
@@ -142,7 +148,7 @@ export function fly(
       handback,
     );
   const contactOf: ReturnType<typeof prepareContactOf> =
-    prepareContactOf(self, outcomeProp, launch.sphere);
+    prepareContactOf(self, launch.sphere);
   function meet(
     p: IAutoMovieProjectile,
     base: number,
@@ -166,8 +172,9 @@ export function fly(
     m: IAutoMovieMotionHumanPropOutcome.IMeeting,
     p: IAutoMovieProjectile,
     base: number,
+    outcome: IAutoMovieProjectileContinue.IOutcome | undefined,
   ): IAutoMovieMotionHumanPropFlight.IContact {
-    return contactOf(m, p, time + base);
+    return contactOf(m, p, time + base, outcome);
   }
 
   // A ball that starts resting on the floor and is kicked upward is
@@ -184,11 +191,14 @@ export function fly(
   );
   const flight: ReturnType<typeof prepareFlight> = prepareFlight(projectile);
   if (first === null)
-    return {
-      ...flight,
-      frame: humanPropFlightFramePrepareSample(self, flight),
-    };
-  const legs: IAutoMovieMotionHumanPropOutcome.ILeg[] = humanPropOutcomeLegs(
+    return { success: true, value: drawable(flight), ...notices() };
+  const end: number = time + first.hit.time;
+  const decided: ReturnType<ReturnType<typeof humanPropOutcomePrepareDecide>> =
+    humanPropOutcomePrepareDecide(outcomeProp, launch.sphere?.radius)(first.struck, end);
+  warnings.push(...(decided.warnings ?? []));
+  if (!decided.success)
+    return { ...decided, value: drawable({ ...flight, end }, false), ...notices() };
+  const legs: ReturnType<typeof humanPropOutcomeLegs> = humanPropOutcomeLegs(
     {
       prop: outcomeProp,
       ...(launch.sphere === undefined
@@ -196,19 +206,36 @@ export function fly(
         : { sphereRadius: launch.sphere.radius }),
       projectile,
       meeting: first,
+      firstOutcome: decided.value,
+      launchTime: time,
       horizon: through,
       meet,
       settle,
     },
   );
+  warnings.push(...(legs.warnings ?? []));
   const landed: Omit<IAutoMovieMotionHumanPropFlight.IFlight, "frame"> = {
     ...flight,
-    end: time + first.hit.time,
-    contact: settle(first, projectile, 0),
-    ...(legs.length === 0 ? {} : { legs }),
+    end,
+    contact: settle(first, projectile, 0, decided.value),
+    ...(legs.value.length === 0 ? {} : { legs: legs.value }),
   };
-  return {
-    ...landed,
-    frame: humanPropFlightFramePrepareSample(self, landed),
-  };
+  return { ...legs, value: drawable(landed, legs.success), ...notices() };
+
+  function drawable(
+    flight: Omit<IAutoMovieMotionHumanPropFlight.IFlight, "frame">,
+    complete: boolean = true,
+  ): IAutoMovieMotionHumanPropFlight.IFlight {
+    // A refused contact ends the drawable prefix before the planned handover.
+    const shown: typeof flight = {
+      ...flight,
+      ...(complete && supersededAt !== undefined ? { supersededAt } : {}),
+      ...(complete && capturedAt !== undefined ? { capturedAt } : {}),
+    };
+    return { ...shown, frame: humanPropFlightFramePrepareSample(self, shown) };
+  }
+
+  function notices(): Pick<ReturnType<typeof fly>, "warnings"> {
+    return warnings.length === 0 ? {} : { warnings };
+  }
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { IAutoMovieBone, IAutoMovieColor, IAutoMovieConstraintViolation, IAutoMoviePose, IAutoMovieQuaternion, IAutoMovieSkeleton, IAutoMovieTransform, IAutoMovieValidation, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieBone, IAutoMovieColor, IAutoMovieConstraintViolation, IAutoMoviePose, IAutoMovieQuaternion, IAutoMovieSkeleton, IAutoMovieTransform, IAutoMovieConstraintValidation, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { createSkeleton } from "../internal/test/archetypes/createSkeleton";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
@@ -83,21 +83,21 @@ describe("AutoMovieEngineValidation.validateExpressionResult", (): void => {
    * @evidence contracts/development/testing.md#independent-expectations The valid intensity and weight lie in [0, 1], while two and 1.5 exceed it. Two jawOpen rows violate channel uniqueness despite their individually valid weights.
    */
   test("validateExpressionResult admits a supported preset with unique channels whose intensity and weights lie in [0, 1]", (): void => {
-    const valid: IAutoMovieValidation = AutoMovieEngineValidation.validateExpressionResult(
+    const valid: IAutoMovieConstraintValidation = AutoMovieEngineValidation.validateExpressionResult(
       makeExpression("happy", 0.8, [{ channel: "jawOpen", weight: 0.3 }]),
     );
     assert.deepEqual(valid.success, true, "valid");
-    const intensity: IAutoMovieValidation = AutoMovieEngineValidation.validateExpressionResult(
+    const intensity: IAutoMovieConstraintValidation = AutoMovieEngineValidation.validateExpressionResult(
       makeExpression("happy", 2),
     );
     assert.deepEqual(intensity.success, false, "intensity fails");
     assert.ok(hasViolation(intensity, "range", ".intensity"), "intensity range");
-    const weight: IAutoMovieValidation = AutoMovieEngineValidation.validateExpressionResult(
+    const weight: IAutoMovieConstraintValidation = AutoMovieEngineValidation.validateExpressionResult(
       makeExpression("neutral", 0.5, [{ channel: "jawOpen", weight: 1.5 }]),
     );
     assert.deepEqual(weight.success, false, "weight fails");
     assert.ok(hasViolation(weight, "range", ".weight"), "weight range");
-    const duplicate: IAutoMovieValidation = AutoMovieEngineValidation.validateExpressionResult(
+    const duplicate: IAutoMovieConstraintValidation = AutoMovieEngineValidation.validateExpressionResult(
       makeExpression("neutral", 0.5, [
         { channel: "jawOpen", weight: 0.3 },
         { channel: "jawOpen", weight: 0.6 },
@@ -140,7 +140,7 @@ describe("AutoMovieEngineValidation.validatePoseResult", (): void => {
     assert.deepEqual(AutoMovieEngineValidation.validatePoseResult(createValidPose(), skeleton)
         .success, true, "valid");
 
-    const relabelled: IAutoMovieValidation =
+    const relabelled: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         { ...createValidPose(), skeleton: "skeleton-2" },
         skeleton,
@@ -148,7 +148,7 @@ describe("AutoMovieEngineValidation.validatePoseResult", (): void => {
     assert.deepEqual(relabelled.success, false, "relabelled fails");
     assert.ok(hasViolation(relabelled, "type", "$input.skeleton"), "skeleton id");
 
-    const unknown: IAutoMovieValidation =
+    const unknown: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         makePose([joint("jaw", { flexion: 10 })]),
         skeleton,
@@ -156,7 +156,7 @@ describe("AutoMovieEngineValidation.validatePoseResult", (): void => {
     assert.deepEqual(unknown.success, false, "unknown bone fails");
     assert.ok(hasViolation(unknown, "type", ".bone"), "unknown bone");
 
-    const duplicate: IAutoMovieValidation =
+    const duplicate: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         makePose([
           joint("leftLowerArm", { flexion: 30 }),
@@ -167,7 +167,7 @@ describe("AutoMovieEngineValidation.validatePoseResult", (): void => {
     assert.deepEqual(duplicate.success, false, "duplicate fails");
     assert.ok(hasViolation(duplicate, "type", ".bone"), "duplicate bone");
 
-    const impossible: IAutoMovieValidation =
+    const impossible: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         makePose([joint("leftLowerArm", { flexion: 175 })]),
         skeleton,
@@ -204,14 +204,14 @@ describe("AutoMovieEngineValidation.validatePoseResult", (): void => {
     }
     assert.deepEqual(AutoMovieEngineValidation.validatePoseResult(rooted(root), skeleton)
         .success, true, "valid root");
-    const turned: IAutoMovieValidation =
+    const turned: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         rooted({ ...root, rotation: { ...root.rotation, w: 2 } }),
         skeleton,
       );
     assert.deepEqual(turned.success, false, "non-unit rotation fails");
     assert.ok(hasViolation(turned, "range", "$input.root.rotation"), "rotation length");
-    const flat: IAutoMovieValidation =
+    const flat: IAutoMovieConstraintValidation =
       AutoMovieEngineValidation.validatePoseResult(
         rooted({ ...root, scale: { ...root.scale, y: 0 } }),
         skeleton,

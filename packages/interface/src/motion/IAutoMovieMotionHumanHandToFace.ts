@@ -1,7 +1,6 @@
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieMotionFrameTarget } from "./IAutoMovieMotionFrameTarget";
 import type { IAutoMovieMotionHumanHandToFaceHold } from "./IAutoMovieMotionHumanHandToFaceHold";
-import type { IAutoMovieMotionHumanHandToFaceLegacyHoldRange } from "./IAutoMovieMotionHumanHandToFaceLegacyHoldRange";
-import type { IAutoMovieMotionHumanHandToFaceLegacyTask } from "./IAutoMovieMotionHumanHandToFaceLegacyTask";
 import type { IAutoMovieMotionHumanHandToFaceRows } from "./IAutoMovieMotionHumanHandToFaceRows";
 import type { IAutoMovieMotionHumanHandToFaceTask } from "./IAutoMovieMotionHumanHandToFaceTask";
 import type { IAutoMovieMotionHumanHeldUse } from "./IAutoMovieMotionHumanHeldUse";
@@ -44,14 +43,10 @@ import type { IAutoMovieMotionManner } from "./IAutoMovieMotionManner";
  * it, as a camera is held in both hands.
  */
 export namespace IAutoMovieMotionHumanHandToFace {
-  /**
-   * The task as authored: tagged, a table name alone, or an untagged row as
-   * saved before the tag.
-   */
+  /** A table name or a tagged task. */
   export type TaskInput =
     | IAutoMovieMotionHumanHandToFaceTask
-    | IAutoMovieMotionHumanHandToFaceRows.Task
-    | IAutoMovieMotionHumanHandToFaceLegacyTask;
+    | IAutoMovieMotionHumanHandToFaceRows.Task;
 
   /** Numeric bounds for a face hold duration range, in seconds. */
   export interface ISecondsRange {
@@ -68,25 +63,35 @@ export namespace IAutoMovieMotionHumanHandToFace {
     between: ISecondsRange;
   }
 
-  /**
-   * The hold as authored: tagged, bare seconds, or an untagged range as saved
-   * before the tag.
-   */
-  export type HoldInput =
-    | IAutoMovieMotionHumanHandToFaceHold
-    | number
-    | IAutoMovieMotionHumanHandToFaceLegacyHoldRange;
+  /** Fixed seconds or a tagged hold. */
+  export type HoldInput = IAutoMovieMotionHumanHandToFaceHold | number;
+
+  /** Aim a kept prop about its point at the face. */
+  export interface IAim {
+    /** The outward-facing affordance that points at the target. */
+    site: string;
+
+    /** The framing target, read at the start of the occurrence. */
+    target: IAutoMovieMotionFrameTarget;
+  }
 
   /** Parameters. */
   export interface IParams {
     /** The task: one of the table's by name, or a row of the production's own. */
     kind: TaskInput;
 
-    /** The hand of a one-hand task; `right` when absent. */
+    /** The acting hand. Defaults to the held prop's hand or the dominant free hand. */
     hand?: AutoMovieHumanSide;
 
     /** Repetitions at the face; the row's when absent. */
     count?: number;
+
+    /**
+     * Authored seconds from the start to the end of all strokes, before the
+     * dwell. Zero holds the presented pose without a stroke. When absent the
+     * task's movement determines the stroke duration.
+     */
+    strokeSeconds?: number;
 
     /**
      * Seconds at the face after the repetitions, at least 0, or two such bounds
@@ -122,6 +127,9 @@ export namespace IAutoMovieMotionHumanHandToFace {
      * place of the row's other region. The row's other hand when absent.
      */
     other?: string;
+
+    /** With a kept grasp, aim a second prop affordance beyond the face. */
+    aim?: IAim;
 
     /** How it is performed. */
     manner?: IAutoMovieMotionManner;

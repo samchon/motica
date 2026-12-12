@@ -3,6 +3,7 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeTable } from "../../furniture/AutoMovieArchetypeTable";
 import { TABLE_ALTAR_PEDESTAL } from "./TABLE_ALTAR_PEDESTAL";
@@ -13,23 +14,29 @@ import { TABLE_LEG_RADIUS } from "./TABLE_LEG_RADIUS";
 import { TABLE_PUPIL_TOP } from "./TABLE_PUPIL_TOP";
 import { TABLE_SIZES } from "./TABLE_SIZES";
 import { TABLE_UNITS } from "./TABLE_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** Creates a table or counter with its physical top and contact frames. */
 export function createTableArchetype(
   params: AutoMovieArchetypeTable.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeTable.Affordance,
   AutoMovieArchetypeTable.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeTable.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeTable.Dimension>(
       "table",
       TABLE_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeTable.Kind = params.kind;
+  if (!Object.hasOwn(TABLE_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, TABLE_BANDS);
   const d: Partial<Record<AutoMovieArchetypeTable.Dimension, number>> =
     draw.dimensions(TABLE_BANDS[kind], TABLE_BANDS);
   // A service counter's length and a pupil desk's height are one of the sizes their sheets list, never a value between two.
@@ -38,6 +45,7 @@ export function createTableArchetype(
     params.size,
     TABLE_SIZES[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const sized: Partial<Record<AutoMovieArchetypeTable.Dimension, number>> = {
     ...d,
     ...size.figures,
@@ -162,7 +170,7 @@ export function createTableArchetype(
       extent: null,
       length: span,
     });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }
 
 /**

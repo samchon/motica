@@ -1,4 +1,4 @@
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
@@ -11,6 +11,9 @@ import type { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBui
  * requested nonnegative clearance from those producer solids.
  */
 export interface IQuadrupedEquipmentPlan {
+  /** Findings recorded before any geometry is emitted to a builder. */
+  readonly findings: readonly IAutoMovieArchetypeError[];
+
   /**
    * Find a connected pack bridge's upper support plane from body solids.
    *
@@ -22,8 +25,7 @@ export interface IQuadrupedEquipmentPlan {
    * @param clearance Finite nonnegative separation from additional spheres,
    *   metres.
    * @returns The admitted lower height or a conservative upper sphere support
-   *   height, metres.
-   * @throws {AutoMovieArchetypeRefusal} For invalid inputs.
+   *   height in metres, or null when an input is refused.
    */
   bridgeHeight(
     minimum: number,
@@ -31,7 +33,7 @@ export interface IQuadrupedEquipmentPlan {
     z: number,
     radius: number,
     clearance: number,
-  ): number;
+  ): number | null;
 
   /** Append the fully admitted fixed plan to the genuine animal builder. */
   emit(
@@ -51,8 +53,7 @@ export interface IQuadrupedEquipmentPlan {
    * @param color Optical display color without material-physics implications.
    * @param clearance Finite nonnegative separation from each additional body
    *   sphere, metres; defaults to zero, allowing exact contact.
-   * @throws {AutoMovieArchetypeRefusal} For invalid geometry/clearance or
-   *   insufficient sphere separation.
+   * @returns Whether the bar was recorded with its required clearance.
    */
   rod(
     id: string,
@@ -61,7 +62,7 @@ export interface IQuadrupedEquipmentPlan {
     to: IAutoMovieVector3,
     color: string,
     clearance?: number,
-  ): void;
+  ): boolean;
 
   /**
    * Record one side pad after its authored positive dimensions passed assembly
@@ -74,8 +75,7 @@ export interface IQuadrupedEquipmentPlan {
    * @param color Optical display color without material-physics implications.
    * @param clearance Finite nonnegative additional-sphere separation, metres;
    *   defaults to zero, allowing exact contact.
-   * @throws {AutoMovieArchetypeRefusal} For invalid clearance or insufficient
-   *   sphere separation.
+   * @returns Whether the pad was recorded with its required clearance.
    */
   box(
     id: string,
@@ -83,7 +83,7 @@ export interface IQuadrupedEquipmentPlan {
     at: IAutoMovieVector3,
     color: string,
     clearance?: number,
-  ): void;
+  ): boolean;
 
   /**
    * Plan the three real U bars and their +Y inner bearing contact from admitted
@@ -97,8 +97,7 @@ export interface IQuadrupedEquipmentPlan {
    * @param color Optical display color for all three bars.
    * @param clearance Finite nonnegative additional-sphere separation for every
    *   bar, metres; defaults to zero.
-   * @throws {AutoMovieArchetypeRefusal} For invalid derived bar geometry or
-   *   insufficient sphere separation; no builder has been mutated.
+   * @returns Whether the admitted bars and bearing contact were recorded.
    */
   hook(
     name: string,
@@ -107,20 +106,23 @@ export interface IQuadrupedEquipmentPlan {
     hook: AutoMovieArchetypeQuadrupedEquipment.IHook,
     color: string,
     clearance?: number,
-  ): void;
+  ): boolean;
 
   /** Admit all three authored U dimensions before planning either assembly. */
   admitHook(name: string, hook: AutoMovieArchetypeQuadrupedEquipment.IHook): void;
 
+  /** Check independent fields before the assembly uses them. */
+  admitFields(check: () => void): boolean;
+
   /** Admit strictly positive metres without reporting zero as feasible. */
-  positive(axis: string, value: number): void;
+  positive(axis: string, value: number): boolean;
 
   /** Admit nonnegative clearance, including exact contact at zero. */
-  nonnegative(axis: string, value: number): void;
+  nonnegative(axis: string, value: number): boolean;
 
   /** Admit an already positive occupied length at its inclusive fit limit. */
-  atMost(axis: string, value: number, maximum: number): void;
+  atMost(axis: string, value: number, maximum: number): boolean;
 
-  /** Preserve one physical request as an actionable producer refusal. */
-  refuse(axis: string, value: unknown, reason: string, fix: string): never;
+  /** Report a recoverable input error during an independent field check. */
+  parameter(axis: string, value: unknown, reason: string, fix: string): false;
 }

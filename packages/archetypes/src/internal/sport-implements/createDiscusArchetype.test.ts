@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { createDiscusArchetype } from "./createDiscusArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 /** World Athletics Technical Rule 34.2: each discus's diameter and centre thickness, metres, and admission mass, kilograms. */
 const RULE = {
@@ -21,14 +22,14 @@ describe("createDiscusArchetype", (): void => {
             minimum: RULE[kind].diameter[0],
             maximum: RULE[kind].diameter[1],
             source: "World Athletics Technical Rule 34.2",
-            measure: (s: number): number => archetypeExtent(createDiscusArchetype({ kind }, s), "x").size,
+            measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createDiscusArchetype({ kind }, s)), "x").size,
           },
           {
             name: `${kind}'s discus thickness`,
             minimum: RULE[kind].thickness[0],
             maximum: RULE[kind].thickness[1],
             source: "World Athletics Technical Rule 34.2",
-            measure: (s: number): number => archetypeExtent(createDiscusArchetype({ kind }, s), "y").size,
+            measure: (s: number): number => archetypeExtent(requireArchetypeFixture(createDiscusArchetype({ kind }, s)), "y").size,
           },
         ]),
       ),
@@ -37,12 +38,12 @@ describe("createDiscusArchetype", (): void => {
   });
 
   test("weighs each discus at the rule's admission mass and refuses another", (): void => {
-    for (const kind of ["men", "women"] satisfies ("men" | "women")[]) assert.equal(createDiscusArchetype({ kind }, 3).body.mass, RULE[kind].mass);
-    assert.throws((): unknown => createDiscusArchetype({ kind: "men", mass: 1 }, 1), AutoMovieArchetypeRefusal);
+    for (const kind of ["men", "women"] satisfies ("men" | "women")[]) assert.equal(requireArchetypeFixture(createDiscusArchetype({ kind }, 3)).body.mass, RULE[kind].mass);
+    assertArchetypeRefused(createDiscusArchetype({ kind: "men", mass: 1 }, 1));
   });
 
   test("lays the discus flat on the floor and hooks the grip through its middle", (): void => {
-    const discus = createDiscusArchetype({ kind: "men" }, 4);
+    const discus = requireArchetypeFixture(createDiscusArchetype({ kind: "men" }, 4));
     const y = archetypeExtent(discus, "y");
     assert(Math.abs(y.low) <= 1e-12);
     const grip = discus.affordance("grip");
@@ -52,7 +53,7 @@ describe("createDiscusArchetype", (): void => {
   });
 
   test("puts the rim ledge on the disc's top edge toward +Z", (): void => {
-    const discus = createDiscusArchetype({ kind: "women" }, 4);
+    const discus = requireArchetypeFixture(createDiscusArchetype({ kind: "women" }, 4));
     const rim = discus.affordance("rim").frame.translation;
     assert(Math.abs(rim.y - archetypeExtent(discus, "y").high) <= 1e-12);
     assert(Math.abs(rim.z - archetypeExtent(discus, "z").high) <= 1e-12);

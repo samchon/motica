@@ -1,4 +1,6 @@
 import type { IAutoMovieLoftContract } from "../construction/IAutoMovieLoftContract";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { AutoMovieHumanSex } from "./AutoMovieHumanSex";
 import type { AutoMovieHumanSide } from "./AutoMovieHumanSide";
@@ -36,10 +38,16 @@ export namespace IAutoMovieHumanLimbRest {
    */
   export interface IOutput {
     /** Resolve only this arm and hand from their direct attachment definition. */
-    arm(side: AutoMovieHumanSide): IArm;
+    arm(side: AutoMovieHumanSide): IAutoMovieResult<IArm, IAutoMovieGeometryError, null>;
 
     /** Resolve only this leg and foot from the shared lower-body datum. */
     leg(side: AutoMovieHumanSide): ILeg;
+  }
+
+  /** Rest requests when the supplied shoulder is already admitted. */
+  export interface IAdmittedOutput extends IOutput {
+    /** Prepare the actual arm from its admitted attachment. */
+    arm(side: AutoMovieHumanSide): IAutoMovieResult.ISuccess<IArm, IAutoMovieGeometryError>;
   }
 
   /** Actual side-qualified arm and hand, before any source curve. */
@@ -84,9 +92,15 @@ export namespace IAutoMovieHumanLimbRest {
     diagnostics: IAutoMovieLoftContract.IDiagnostic[];
 
     /** Explicit common shoulder definition, requested only by an arm. */
-    shoulder(): IShoulder;
+    shoulder(): IAutoMovieResult<IShoulder, IAutoMovieGeometryError, null>;
 
     /** Common lower-body axis datum, calibration mm; no trunk solve. */
     hipForward: number;
+  }
+
+  /** Inputs with an already admitted, fully usable shoulder supplier. */
+  export interface IAdmittedInput extends IInput {
+    /** Return the admitted shoulder on demand. */
+    shoulder(): IAutoMovieResult.ISuccess<IShoulder, IAutoMovieGeometryError>;
   }
 }

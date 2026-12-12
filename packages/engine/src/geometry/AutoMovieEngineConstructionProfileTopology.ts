@@ -3,6 +3,8 @@ import type {
   IAutoMovieConstructionProfileLoop,
   IAutoMovieConstructionProfilePiece,
   IAutoMovieConstructionProfileSource,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { admitConstructionProfileTopology } from "../internal/construction-profile/admitConstructionProfileTopology";
@@ -24,12 +26,11 @@ export namespace AutoMovieEngineConstructionProfileTopology {
    *
    * @param definition Profile carrying the end roles and piece source keys.
    * @param source Original curve owners looked up by those keys.
-   * @throws AutoMovieEngineLoftAdmissionError for an invalid role or period.
    */
   export function admit(
     definition: IAutoMovieConstructionProfile,
     source: IAutoMovieConstructionProfileSource,
-  ): void {
+  ): IAutoMovieResult<null, IAutoMovieGeometryError> {
     return admitConstructionProfileTopology(definition, source);
   }
 

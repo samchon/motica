@@ -1,4 +1,4 @@
-import {
+import type {
   IAutoMovieBuildingUnit,
   IAutoMovieBuiltBoundary,
   IAutoMovieBuiltEnvironment,
@@ -17,22 +17,12 @@ export function environmentClaims(
   owned: Set<string>,
 ): IClaim[] {
   const scope: string = environment.id;
-  const buildingOfElement: Map<string, string> = new Map(
-    environment.buildings.map(
-      (building: IAutoMovieBuildingUnit): [string, string] => [
-        building.element,
-        building.id,
-      ],
-    ),
-  );
-  const buildingOfSpace: Map<string, string> = new Map(
-    environment.buildings.map(
-      (building: IAutoMovieBuildingUnit): [string, string] => [
-        building.space,
-        building.id,
-      ],
-    ),
-  );
+  const buildingOfElement: Map<string, string> = new Map();
+  const buildingOfSpace: Map<string, string> = new Map();
+  for (const building of environment.buildings) {
+    buildingOfElement.set(building.element, building.id);
+    buildingOfSpace.set(building.space, building.id);
+  }
   // The tightest declared container of an element: the opening it fills, else
   // the boundary it realizes, else its parent element, else its building unit.
   // Ties inside one layer break on the ascending owner id so the chain is a
@@ -54,16 +44,7 @@ export function environmentClaims(
       openingOfElement.set(opening.fill, opening.id);
 
   const claims: IClaim[] = environment.buildings.map(
-    (
-      building: IAutoMovieBuildingUnit,
-    ): {
-      id: string;
-      kind: "building";
-      label: null;
-      owner: null;
-      nodes: never[];
-      slot: null;
-    } => ({
+    (building: IAutoMovieBuildingUnit): IClaim => ({
       id: `building:${scope}/${building.id}`,
       kind: "building",
       label: null,

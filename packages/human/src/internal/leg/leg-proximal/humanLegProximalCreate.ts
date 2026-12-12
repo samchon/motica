@@ -16,6 +16,7 @@ import type {
 
 import { humanFootSourceAt } from "../../foot/foot-source/humanFootSourceAt";
 import { humanFootSourcePrepare } from "../../foot/foot-source/humanFootSourcePrepare";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Constrain only the unmeasured pole-to-thigh outward source. The canonical
@@ -229,7 +230,7 @@ export function humanLegProximalCreate(
       outward === 1 ? child.side.positive : child.side.negative,
       { bottom: child.stations[0]!, top: child.stations.at(-1)! },
     );
-  if (!originalResult.success) throw new Error(originalResult.detail);
+  if (!originalResult.success) throw new Error(humanResultReason(originalResult));
   const original: IAutoMovieViewOutline.IOutline = originalResult.value;
   if (
     original.knots.some(
@@ -273,7 +274,7 @@ export function humanLegProximalCreate(
       original,
       knot.station,
     );
-    if (!readingResult.success) throw new Error(readingResult.reason);
+    if (!readingResult.success) throw new Error(humanResultReason(readingResult));
     const reading = readingResult.value;
     knots.push({
       ...knot,

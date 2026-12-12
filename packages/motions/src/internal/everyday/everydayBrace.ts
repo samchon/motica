@@ -1,8 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBrace,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -18,12 +18,10 @@ import { BRACE_SET } from "./BRACE_SET";
  */
 export function everydayBrace(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBrace.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { hold = BRACE_SECONDS, kind }: IAutoMovieMotionHumanBrace.IParams =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "prepare" | "set" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"prepare" | "set">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "prepare", length: BRACE_SET, fixed: true, event: false },
       {
@@ -34,7 +32,9 @@ export function everydayBrace(
       },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return timed;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "prepare" | "set" | "end"> = timed.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.brace(
       context,
@@ -43,6 +43,7 @@ export function everydayBrace(
     ),
     parts: [],
     interrupts: {
+      any: [{ window: { start: 0, end: 1 }, kind: "inertialize", entry: 0 }],
       stand: [
         {
           window: { start: 0, end: 1 },
@@ -53,4 +54,6 @@ export function everydayBrace(
       ],
     },
   });
+  const warnings: readonly IAutoMovieMotionError[] = [...(timed.warnings ?? []), ...(prepared.warnings ?? [])];
+  return warnings.length === 0 ? prepared : { ...prepared, warnings };
 }

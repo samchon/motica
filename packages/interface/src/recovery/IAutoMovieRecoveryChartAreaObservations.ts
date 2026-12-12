@@ -41,6 +41,8 @@ export namespace IAutoMovieRecoveryChartAreaObservations {
     /**
      * Positive millimetre exchange length for the optional tangent derivative
      * objective.
+     *
+     * @exclusiveMinimum 0
      */
     physicalGradientLengthMm?: number;
   }

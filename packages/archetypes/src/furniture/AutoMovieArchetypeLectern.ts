@@ -21,14 +21,13 @@ export namespace AutoMovieArchetypeLectern {
    *   defaults to `lectern`.
    * @param seed Numeric seed for omitted settings. Without it, the mass defaults
    *   to 22.5 kilograms.
-   * @returns A lectern with a sloped `top` frame and a `front` ledge contact at
-   *   the lower edge of the reading surface.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is outside its band.
+   * @returns The admitted model or independent authored input findings.the lower edge of the reading surface.
+
    */
   export function create(
     params: AutoMovieArchetypeLectern.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeLectern.Affordance,
     AutoMovieArchetypeLectern.Dimension
   > {

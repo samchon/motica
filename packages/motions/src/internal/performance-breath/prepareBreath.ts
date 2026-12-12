@@ -3,7 +3,9 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBreath,
+  IAutoMovieResult,
   IAutoMovieMotionHumanLayer,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMovieMotionHumanPreparedPart,
@@ -11,7 +13,6 @@ import type {
 
 import { prepareHumanPart } from "../../internal/action-preparation/prepareHumanPart";
 import { prepareHumanJointTrack } from "../../internal/prepared-tracks/prepareHumanJointTrack";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IBreathKey } from "./prepare-breath/IBreathKey";
 import type { IExertionRead } from "./prepare-breath/IExertionRead";
 import type { ITidal } from "./prepare-breath/ITidal";
@@ -21,6 +22,7 @@ import { breaths } from "./prepare-breath/breaths";
 import { prepareCycles } from "./prepare-breath/prepareCycles";
 import { prepareExertion } from "./prepare-breath/prepareExertion";
 import { restingRate } from "./prepare-breath/restingRate";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
 
 /**
  * Breathing as an additive layer: the chest, the upper chest and the lumbar
@@ -76,18 +78,19 @@ import { restingRate } from "./prepare-breath/restingRate";
  */
 export function prepareBreath(
   options: IAutoMovieMotionHumanBreath.IOptions = {},
-): IAutoMovieMotionHumanLayer {
-  const exertion: (t: number) => IExertionRead = prepareExertion(
-    admitExertion(options.exertion ?? []),
-  );
-  if (options.rate !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.above(
-      "rate",
-      options.rate,
-      0,
-      "breaths per minute",
+): IAutoMovieResult<IAutoMovieMotionHumanLayer, IAutoMovieMotionError, IAutoMovieMotionHumanLayer | null> {
+  const bouts: ReturnType<typeof admitExertion> = admitExertion(options.exertion ?? []);
+  const errors: IAutoMovieMotionError[] = bouts.success ? [] : [...bouts.errors];
+  if (options.rate !== undefined) {
+    const rate: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+      "rate", options.rate,
+      { kind: "range", minimum: 0, maximum: null, unit: "breaths per minute", open: "minimum" },
     );
-  return {
+    if (!rate.success) return { success: false, value: null, errors: [...errors, ...rate.errors] };
+  }
+  if (!bouts.success && bouts.value.length === 0) return { success: false, value: null, errors };
+  const exertion: (t: number) => IExertionRead = prepareExertion(bouts.value);
+  const value: IAutoMovieMotionHumanLayer = {
     name: "breath",
     channels: ["trunk"],
     prepare: (
@@ -126,4 +129,5 @@ export function prepareBreath(
       });
     },
   };
+  return errors.length === 0 ? { success: true, value } : { success: false, value, errors };
 }

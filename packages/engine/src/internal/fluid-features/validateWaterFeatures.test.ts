@@ -4,7 +4,7 @@ import type {
   IAutoMovieBuiltEnvironment,
   IAutoMovieFluidDomain,
   IAutoMovieValidateWaterFeatures,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieWaterFeature,
 } from "@automovie/interface";
 
@@ -95,25 +95,29 @@ function props(
   return { environment: house, features: [feature()], domains: [pool()], ...partial };
 }
 
-function refusals(validation: IAutoMovieValidation): [string, string][] {
+function refusals(validation: IAutoMovieConstraintValidation): [string, string][] {
   return validation.success
     ? []
-    : validation.violations.map((v) => [v.path, v.expected]);
+    : validation.errors.map((v) => [v.path, v.expected]);
 }
 
 test("admits a resolved feature whose lattice stands in its basin", () => {
-  assert.deepEqual(validateWaterFeatures(props()), { success: true });
+  assert.deepEqual(validateWaterFeatures(props()), { success: true, value: null });
 });
 
 test("reports the first bed centre outside the basin", () => {
   // From x0 = 1 the centres are x = 1.5 and 2.5; (2.5, 0, 0.5) is outside.
   assert.deepEqual(validateWaterFeatures(props({ domains: [pool("pool", 1)] })), {
     success: false,
-    violations: [
+    value: null,
+    errors: [
       {
+        domain: "constraint",
         kind: "type",
         path: "$input.features[0].domain",
         expected: 'fluid lattice of "pool" reaches outside basin space "court"',
+        reason: 'fluid lattice of "pool" reaches outside basin space "court"',
+        fix: "Use a value for $input.features[0].domain that meets the requirement (fluid lattice of \"pool\" reaches outside basin space \"court\")",
         value: { x: 2.5, y: 0, z: 0.5 },
         severity: "error",
       },

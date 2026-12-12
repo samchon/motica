@@ -6,6 +6,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBoat";
 import { buildBoatConstruction } from "./buildBoatConstruction";
 import { outfitCanoeHull } from "./outfitCanoeHull";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Boat = AutoMovieArchetype<AutoMovieArchetypeBoat.Affordance, AutoMovieArchetypeBoat.Dimension>;
 
@@ -35,7 +36,7 @@ function box(boat: Boat, id: string): { size: IAutoMovieVector3; at: IAutoMovieV
 
 /** The Selway-Fisher Thames skiff: 168 in long, 50 in beam, 18 in deep on a 5 in draft. */
 function skiff(): Boat {
-  return buildBoatConstruction("rowboat", { model: "thamesSkiff" }, 1, (): void => {});
+  return requireArchetypeFixture(buildBoatConstruction("rowboat", { model: "thamesSkiff" }, 1, (): void => {}));
 }
 
 describe("buildBoatConstruction", (): void => {
@@ -76,7 +77,7 @@ describe("buildBoatConstruction", (): void => {
   });
 
   test("points a canoe at both ends, its posts rising to the ends' height, and outfits it", (): void => {
-    const canoe: Boat = buildBoatConstruction("canoe", { model: "prospector16" }, 1, outfitCanoeHull);
+    const canoe: Boat = requireArchetypeFixture(buildBoatConstruction("canoe", { model: "prospector16" }, 1, outfitCanoeHull));
     assert.equal(box(canoe, "transom"), undefined);
     const stem = box(canoe, "stem");
     const post = box(canoe, "sternpost");

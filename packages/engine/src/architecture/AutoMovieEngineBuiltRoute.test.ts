@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { nclose, throwsError, vclose } from "@automovie/config";
+import { nclose, vclose } from "@automovie/config";
 import type { IAutoMovieBuiltConnector, IAutoMovieBuiltEnvironment, IAutoMovieBuiltRoute, IAutoMovieCrowdAgent, IAutoMovieEnvironment, IAutoMovieFollowPathMotion, IAutoMovieSurface, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { AutoMovieArchetypeEnvironment } from "../../../archetypes/src/environments/AutoMovieArchetypeEnvironment";
@@ -241,6 +241,56 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
     lowDoorSide?: boolean;
   }
 
+  test("reads a future boundary only when an unavailable endpoint needs it", (): void => {
+    const environment: IAutoMovieBuiltEnvironment = levels();
+    const existing: IAutoMovieSurface = environment.surfaces.find(
+      (entry): boolean => entry.surface.id === "office-floor",
+    )!.surface;
+    const polygon: IAutoMovieVector3[] = existing.polygon;
+    let boundaryReads: number = 0;
+    const pending: IAutoMovieSurface = {
+      ...existing,
+      id: "office-later",
+      availableStart: 5,
+      get polygon(): IAutoMovieVector3[] {
+        ++boundaryReads;
+        return polygon;
+      },
+    };
+    const props: IAutoMovieBuiltRoute.IProps = {
+      ...MOVER,
+      from: { space: "office", point: { x: 12, y: 0, z: 2 } },
+      to: { space: "office", point: { x: 13, y: 0, z: 3 } },
+      at: 0,
+      tolerance: 0,
+    };
+    const route: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan({
+      ...environment,
+      connectors: [],
+      surfaces: [...environment.surfaces, { space: "office", surface: pending }],
+      walkable: [...environment.walkable, pending.id],
+    }, props);
+    assert.equal(route.success, true);
+    assert.ok(nclose(route.value.route.length, Math.SQRT2, 1e-9));
+    assert.equal(boundaryReads, 0);
+
+    const unavailable: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan({
+      ...environment,
+      connectors: [],
+      surfaces: [{ space: "office", surface: pending }],
+      walkable: [pending.id],
+    }, props);
+    assert.equal(unavailable.success, false);
+    assert.equal(unavailable.value, null);
+    assert.deepEqual(unavailable.errors.map(({ kind, path }) => ({ kind, path })), [
+      { kind: "unavailable", path: "$input.from.point" },
+      { kind: "unavailable", path: "$input.to.point" },
+    ]);
+    assert.ok(unavailable.errors.every((error): boolean =>
+      error.kind === "unavailable" && error.surface === pending.id && error.availableFrom === 5));
+    assert.equal(boundaryReads, 1);
+  });
+
   /*
    * One level walkable floor patch.
    */
@@ -363,7 +413,8 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
   ): IAutoMovieBuiltRoute.IRoute {
     if (result.success === false)
       throw new Error(`expected a route, got ${JSON.stringify(result)}`);
-    return result.value;
+    assert.ok(result.value.type === "complete");
+    return result.value.route;
   }
 
   /*
@@ -374,9 +425,10 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
     result: IAutoMovieBuiltRoute.IResult,
     reached: readonly string[],
   ): IAutoMovieBuiltRoute.IBlocker[] | null {
-    if (result.success !== false || result.type !== "unreachable") return null;
-    if (!sameList(result.reached, reached)) return null;
-    return result.blockers;
+    if (result.success !== false) return null;
+    const error: IAutoMovieBuiltRoute.IError | undefined = result.errors[0];
+    if (error?.kind !== "unreachable" || !sameList(error.reached, reached)) return null;
+    return error.blockers;
   }
 
   /*
@@ -384,8 +436,9 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
    * type.
    */
   function legKinds(result: IAutoMovieBuiltRoute.IResult): string[] {
-    if (result.success === false) return [result.type];
-    return result.value.legs.map((leg: IAutoMovieBuiltRoute.ILeg): string =>
+    if (result.success === false) return result.errors.map(({ kind }) => kind);
+    assert.ok(result.value.type === "complete");
+    return result.value.route.legs.map((leg: IAutoMovieBuiltRoute.ILeg): string =>
       leg.type === "floor"
         ? `floor:${leg.space}`
         : `${leg.kind}:${leg.connector}`,
@@ -402,8 +455,10 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
     return (
       a.success === true &&
       b.success === true &&
+      a.value.type === "complete" &&
+      b.value.type === "complete" &&
       sameList(legKinds(a), legKinds(b)) &&
-      samePolyline(a.value.waypoints, b.value.waypoints)
+      samePolyline(a.value.route.waypoints, b.value.route.waypoints)
     );
   }
 
@@ -436,6 +491,139 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
       a.every((v: string, i: number): boolean => v === b[i])
     );
   }
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Check both dimensions individually and together, then allow zero headroom.
+   * @evidence contracts/development/testing.md#behavioral-verification The public route returns both authored violations without preparing connectors and still creates the point-to-itself route.
+   * @evidence contracts/development/testing.md#independent-expectations A zero radius cannot give edge clearance and a negative height cannot represent required headroom.
+   */
+  test("reports independent authored dimensions before placement", (): void => {
+    const environment: IAutoMovieBuiltEnvironment = levels();
+    const unprepared: IAutoMovieBuiltEnvironment = {
+      ...environment,
+      get connectors(): IAutoMovieBuiltConnector[] {
+        throw new Error("dimension admission must not prepare connectors");
+      },
+    };
+    const point: IAutoMovieVector3 = { x: 13, y: 0, z: 3 };
+    const office: IAutoMovieBuiltRoute.IEnd = { space: "office", point };
+    const props: IAutoMovieBuiltRoute.IProps = {
+      ...MOVER,
+      from: office,
+      to: office,
+      tolerance: -1,
+    };
+    const refused: IAutoMovieBuiltRoute.IResult =
+      AutoMovieEngineBuiltRoute.plan(unprepared, {
+        ...props,
+        radius: 0,
+        height: -1,
+      });
+    assert.equal(refused.success, false);
+    assert.equal("data" in refused, false);
+    assert.equal(refused.value, null);
+    assert.deepEqual(refused.errors, [
+      {
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        path: "$input.radius",
+        value: 0,
+        expected: "A positive clearance radius in metres",
+        reason: `a route through built environment "${environment.id}" needs a positive radius, but was given 0`,
+        fix: "Set $input.radius to a positive number of metres, such as half the mover's width",
+      },
+      {
+        domain: "constraint",
+        kind: "range",
+        severity: "error",
+        path: "$input.height",
+        value: -1,
+        expected: "A nonnegative headroom requirement in metres",
+        reason: `a route through built environment "${environment.id}" needs a nonnegative height, but was given -1`,
+        fix: "Set $input.height to the mover's height in metres, or to 0 to require no additional headroom",
+      },
+    ]);
+
+    const heightOnly: IAutoMovieBuiltRoute.IResult =
+      AutoMovieEngineBuiltRoute.plan(unprepared, { ...props, height: -1 });
+    assert.equal(heightOnly.success, false);
+    assert.deepEqual(heightOnly.errors, [refused.errors[1]]);
+
+    const radiusOnly: IAutoMovieBuiltRoute.IResult =
+      AutoMovieEngineBuiltRoute.plan(unprepared, { ...props, radius: 0 });
+    assert.equal(radiusOnly.success, false);
+    assert.deepEqual(radiusOnly.errors, [refused.errors[0]]);
+
+    const zeroHeight: IAutoMovieBuiltRoute.IResult =
+      AutoMovieEngineBuiltRoute.plan(environment, { ...props, height: 0 });
+    assert.ok(zeroHeight.success && zeroHeight.value.type === "complete");
+    assert.equal(zeroHeight.value.route.legs.length, 0);
+    assert.equal(zeroHeight.value.route.waypoints.length, 1);
+    assert.ok(vclose(zeroHeight.value.route.waypoints[0]!, point));
+    assert.ok(nclose(zeroHeight.value.route.length, 0));
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Check the largest finite and unbounded radius against a bounded floor.
+   * @evidence contracts/development/testing.md#behavioral-verification Plans through the public route owner with the same point on the same floor.
+   * @evidence contracts/development/testing.md#independent-expectations A disc wider than the entire floor fits neither endpoint. The request still has the route domain's ordinary cramped finding.
+   */
+  test("reports both cramped endpoints when the radius exceeds the whole floor", (): void => {
+    const environment: IAutoMovieBuiltEnvironment = levels();
+    const point: IAutoMovieVector3 = { x: 13, y: 0, z: 3 };
+    const end: IAutoMovieBuiltRoute.IEnd = { space: "office", point };
+    for (const radius of [Number.MAX_VALUE, Infinity]) {
+      const result: IAutoMovieBuiltRoute.IResult =
+        AutoMovieEngineBuiltRoute.plan(environment, {
+          ...MOVER,
+          from: end,
+          to: end,
+          radius,
+          tolerance: 0,
+        });
+      assert.equal(result.success, false);
+      assert.equal(result.value, null);
+      assert.deepEqual(
+        result.errors.map((error) => [error.kind, error.path, error.location?.point]),
+        [
+          ["cramped", "$input.from.point", point],
+          ["cramped", "$input.to.point", point],
+        ],
+      );
+    }
+  });
+
+  /**
+   * @evidence contracts/development/common.md#meaningful-documentation Address the missing start and goal independently.
+   * @evidence contracts/development/testing.md#behavioral-verification Both references throw through the route owner with admitted and refused dimensions.
+   * @evidence contracts/development/testing.md#independent-expectations The fixture has no logical space named missing, so the thrown message must name the environment and that id.
+   */
+  test("an undeclared endpoint space remains a programmer error", (): void => {
+    const environment: IAutoMovieBuiltEnvironment = levels();
+    const point: IAutoMovieVector3 = { x: 13, y: 0, z: 3 };
+    const office: IAutoMovieBuiltRoute.IEnd = { space: "office", point };
+    const missing: IAutoMovieBuiltRoute.IEnd = { space: "missing", point };
+    const props: IAutoMovieBuiltRoute.IProps = {
+      ...MOVER,
+      from: office,
+      to: office,
+      tolerance: 0,
+    };
+    for (const overrides of [
+      { from: missing },
+      { to: missing },
+      { from: missing, radius: 0, height: -1 },
+      { to: missing, radius: 0, height: -1 },
+    ])
+      assert.throws(
+        (): IAutoMovieBuiltRoute.IResult =>
+          AutoMovieEngineBuiltRoute.plan(environment, { ...props, ...overrides }),
+        {
+          message: `built environment "${environment.id}" has no logical space "missing"`,
+        },
+      );
+  });
 
   /**
    * Plan clear routes through built environments, resolve equal routes the same
@@ -629,6 +817,22 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
       space: "hall",
       point: { x: 2, y: 0, z: 3 },
     };
+    const rejected: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan(
+      environment,
+      {
+        ...MOVER,
+        from: { space: "office", point: { x: 20, y: 0, z: 3 } },
+        to: { space: "office", point: { x: 13.9, y: 0, z: 3 } },
+        tolerance: 0,
+      },
+    );
+    assert.equal(rejected.success, false);
+    assert.equal(rejected.value, null);
+    assert.deepEqual(
+      rejected.errors.map(({ kind, path }) => [kind, path]),
+      [["offFloor", "$input.from.point"], ["cramped", "$input.to.point"]],
+      "both independent endpoint failures are reported in walking order",
+    );
     const outside: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan(
       environment,
       {
@@ -638,10 +842,15 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
         tolerance: 0,
       },
     );
-    assert.ok(outside.success === false &&
-        outside.type === "off-floor" &&
-        outside.end === "to" &&
-        outside.space === "office", "a goal beyond the office floor is off-floor");
+    const outsideError: IAutoMovieBuiltRoute.IError | undefined =
+      outside.success ? undefined : outside.errors[0];
+    assert.ok(outsideError?.kind === "offFloor" &&
+        outsideError.end === "to" &&
+        outsideError.space === "office", "a goal beyond the office floor is off-floor");
+    assert.ok(!outside.success && outside.value?.type === "partial");
+    const officePrefix: IAutoMovieBuiltRoute.IRoute = outside.value.route;
+    assert.ok(vclose(officePrefix.waypoints[0]!, office.point));
+    assert.ok(vclose(officePrefix.waypoints.at(-1)!, { x: 14 - MOVER.radius, y: 0, z: 3 }, 1e-8));
     const cramped: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan(
       environment,
       {
@@ -651,9 +860,10 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
         tolerance: 0,
       },
     );
-    assert.ok(cramped.success === false &&
-        cramped.type === "cramped" &&
-        nclose(cramped.clearance, 0.1, 1e-9), "a goal 0.1 m from the wall is cramped and says how close");
+    const crampedError: IAutoMovieBuiltRoute.IError | undefined =
+      cramped.success ? undefined : cramped.errors[0];
+    assert.ok(crampedError?.kind === "cramped" &&
+        nclose(crampedError.clearance, 0.1, 1e-9), "a goal 0.1 m from the wall is cramped and says how close");
     const narrow: IAutoMovieBuiltRoute.IBlocker[] | null = blockersOf(
       AutoMovieEngineBuiltRoute.plan(environment, {
         ...MOVER,
@@ -685,8 +895,7 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
           to: "closet",
         },
       ], "a door with no connector is named as the blocker");
-    const split: IAutoMovieBuiltRoute.IBlocker[] | null = blockersOf(
-      AutoMovieEngineBuiltRoute.plan(environment, {
+    const split = AutoMovieEngineBuiltRoute.plan(environment, {
         ...MOVER,
         from: office,
         to: hallEnd,
@@ -702,21 +911,15 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
             ],
           },
         ],
-      }),
-      ["office"],
-    );
-    assert.deepEqual(split, [{ type: "floor-split", space: "office" }], "a partition leaving a 0.3 m gap splits the office floor");
-    assert.ok(throwsError(
-        (): IAutoMovieBuiltRoute.IResult =>
-          AutoMovieEngineBuiltRoute.plan(environment, {
-            ...MOVER,
-            from: office,
-            to: office,
-            radius: 0,
-            tolerance: 0,
-          }),
-        "positive radius",
-      ), "a zero radius throws");
+    });
+    assert.deepEqual(blockersOf(split, ["office"]), [{ type: "floor-split", space: "office" }], "a partition leaving a 0.3 m gap splits the office floor");
+    assert.equal(split.success, false);
+    assert.ok(split.value?.type === "partial");
+    const prefix: IAutoMovieBuiltRoute.IRoute = split.value.route;
+    assert.ok(prefix.length > 0);
+    assert.ok(vclose(prefix.waypoints[0]!, office.point));
+    assert.ok(prefix.waypoints.every((point) => point.x >= 11.7 + MOVER.radius - 1e-8));
+    assert.ok(prefix.legs.every((leg) => leg.type === "floor" && leg.space === "office"));
 
     // 5. Time.
     const timed: IAutoMovieBuiltEnvironment = levels({ doorOpensAt: 2 });
@@ -746,11 +949,12 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
         to: hallEnd,
         tolerance: 0,
       });
-    assert.ok(lateOffice.success === false &&
-        lateOffice.type === "unavailable" &&
-        lateOffice.end === "from" &&
-        lateOffice.surface === "office-floor" &&
-        lateOffice.availableFrom === 5, "a start on a floor available at second 5 is unavailable at second 0");
+    const lateError: IAutoMovieBuiltRoute.IError | undefined =
+      lateOffice.success ? undefined : lateOffice.errors[0];
+    assert.ok(lateError?.kind === "unavailable" &&
+        lateError.end === "from" &&
+        lateError.surface === "office-floor" &&
+        lateError.availableFrom === 5, "a start on a floor available at second 5 is unavailable at second 0");
     assert.deepEqual(blockersOf(
         AutoMovieEngineBuiltRoute.plan(levels({ laterFloor: "hall" }), {
           ...MOVER,
@@ -809,10 +1013,11 @@ describe("AutoMovieEngineBuiltRoute.plan", (): void => {
         height: 2.05,
       },
     );
-    assert.ok(lowStart.success === false &&
-        lowStart.type === "low-headroom" &&
-        lowStart.end === "from" &&
-        lowStart.space === "office", "a 2.05 m mover cannot start under the 2 m end");
+    const lowError: IAutoMovieBuiltRoute.IError | undefined =
+      lowStart.success ? undefined : lowStart.errors[0];
+    assert.ok(lowError?.kind === "lowHeadroom" &&
+        lowError.end === "from" &&
+        lowError.space === "office", "a 2.05 m mover cannot start under the 2 m end");
     assert.ok(sameLegs(
         AutoMovieEngineBuiltRoute.plan(lowOffice, {
           ...MOVER,
@@ -959,7 +1164,8 @@ describe("AutoMovieEngineBuiltRoute.plan large rooms", (): void => {
     );
     if (result.success === false)
       throw new Error(`expected a route, got ${JSON.stringify(result)}`);
-    const waypoints: IAutoMovieVector3[] = result.value.waypoints;
+    assert.ok(result.value.type === "complete");
+    const waypoints: IAutoMovieVector3[] = result.value.route.waypoints;
     assert.ok(vclose(waypoints[0]!, { x: 0.5, y: 0, z: 0.5 }) &&
         vclose(waypoints[waypoints.length - 1]!, { x: 39.5, y: 0, z: 39.3 }), "the route joins the two corners");
     assert.ok(waypoints.every(
@@ -1080,10 +1286,13 @@ describe("AutoMovieEngineBuiltRoute.plan stock buildings", (): void => {
    */
   test("plan through the stock building as a writer would: its swinging door is a passage that opens with the leaf, and its stair flight is never walked under", (): void => {
     const radius: number = 0.25;
-    const site: IAutoMovieEnvironment = AutoMovieArchetypeEnvironment.create({
-      id: "route-test",
-      items: { home: { use: stockBuilding(), at: { x: 0, y: 0, z: 0 } } },
-    });
+    const assembled: ReturnType<typeof AutoMovieArchetypeEnvironment.create> =
+      AutoMovieArchetypeEnvironment.create({
+        id: "route-test",
+        items: { home: { use: stockBuilding(), at: { x: 0, y: 0, z: 0 } } },
+      });
+    assert.equal(assembled.success, true);
+    const site: IAutoMovieEnvironment = assembled.value;
     const stock: IAutoMovieBuiltEnvironment = site.builtEnvironments[0]!;
     const door: IAutoMovieBuiltConnector | undefined = stock.connectors.find(
       (connector: IAutoMovieBuiltConnector): boolean =>
@@ -1106,12 +1315,13 @@ describe("AutoMovieEngineBuiltRoute.plan stock buildings", (): void => {
       stock,
       { ...props, at: 0.5 },
     );
-    assert.ok(early.success === false &&
-        early.type === "unreachable" &&
-        early.reached.join() === "ground/office" &&
-        early.blockers.length === 1 &&
-        early.blockers[0]!.type === "closed-connector" &&
-        early.blockers[0]!.connector === "ground/door", "before the leaf clears the doorway the door is a closed connector");
+    const earlyError: IAutoMovieBuiltRoute.IError | undefined =
+      early.success ? undefined : early.errors[0];
+    assert.ok(earlyError?.kind === "unreachable" &&
+        earlyError.reached.join() === "ground/office" &&
+        earlyError.blockers.length === 1 &&
+        earlyError.blockers[0]!.type === "closed-connector" &&
+        earlyError.blockers[0]!.connector === "ground/door", "before the leaf clears the doorway the door is a closed connector");
 
     const result: IAutoMovieBuiltRoute.IResult = AutoMovieEngineBuiltRoute.plan(
       stock,
@@ -1119,7 +1329,8 @@ describe("AutoMovieEngineBuiltRoute.plan stock buildings", (): void => {
     );
     if (result.success === false)
       throw new Error(`expected a route, got ${JSON.stringify(result)}`);
-    const tour: IAutoMovieBuiltRoute.IRoute = result.value;
+    assert.ok(result.value.type === "complete");
+    const tour: IAutoMovieBuiltRoute.IRoute = result.value.route;
     assert.deepEqual(tour.legs.map((leg: IAutoMovieBuiltRoute.ILeg): string =>
         leg.type === "floor"
           ? `floor:${leg.space}`

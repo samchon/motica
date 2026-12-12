@@ -2,9 +2,6 @@ import type { IAutoMovieSubjectBox } from "@automovie/interface";
 
 import type { ICollisionMotionPoint } from "./ICollisionMotionPoint";
 
-/*
- * Feature poses and their comparison between instants.
- */
 /**
  * A part's features, world box and thickness at one instant.
  */

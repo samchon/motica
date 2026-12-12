@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftSectionBoundary, IAutoMovieLoftSectionConnectSpanMixed, IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
@@ -7,7 +9,7 @@ import { create } from "../engineLoftSectionBoundary/create";
 import { values as boundaryValues } from "../engineLoftSectionBoundary/values";
 import { phase } from "../engineLoftSectionNative/phase";
 import { values as viewValues } from "../engineLoftViewRead/values";
-import { admitted } from "./admitted";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { nativePhase } from "./nativePhase";
 
 const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
@@ -17,7 +19,7 @@ const line = (a: number, b: number = a): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: b },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const view: IAutoMovieLoftViewSource.ISource = {
@@ -39,16 +41,16 @@ const span = (native: unknown): IAutoMovieLoftSectionConnectSpanMixed => ({ nati
 
 describe("nativePhase", () => {
   test("reads a view native law through its station values", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(nativePhase(span(view), 5)(phi), phase(admitted(viewValues(view, 5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(nativePhase(span(view), 5), phi), requireLoftSample(phase(admitted(viewValues(view, 5))), phi));
   });
 
   test("reads a scalar bridge through its interpolated station values", () => {
-    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(nativePhase(span(bridge), 2.5)(phi), phase(admitted(boundaryValues(bridge, 2.5)))(phi));
+    for (const phi of [0.3, 2.2, 4.4]) assert.deepEqual(requireLoftSample(nativePhase(span(bridge), 2.5), phi), requireLoftSample(phase(admitted(boundaryValues(bridge, 2.5))), phi));
     // At the bridge's end it reads the exact endpoint values.
-    assert.deepEqual(nativePhase(span(bridge), 10)(1.1), phase({ extents: at(10).extents.map((j) => j[0]), shoulders: at(10).shoulders.map((j) => j[0]) })(1.1));
+    assert.deepEqual(requireLoftSample(nativePhase(span(bridge), 10), 1.1), requireLoftSample(phase({ extents: at(10).extents.map((j) => j[0]), shoulders: at(10).shoulders.map((j) => j[0]) }), 1.1));
   });
 
   test("throws the native law's refusal", () => {
-    assert.throws(() => nativePhase(span(bridge), 11), /outside station/);
+    assert.match(readGeometryRefusal(nativePhase(span(bridge), 11)), /outside station/);
   });
 });

@@ -7,6 +7,7 @@ import type {
 
 import { AutoMovieEngineSolidBlend } from "../../geometry/AutoMovieEngineSolidBlend";
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type { ISolidJoinNormalCheckFailure } from "./ISolidJoinNormalCheckFailure";
 
 /**
@@ -36,12 +37,26 @@ export function solidJoinNormalCheck(
 ): ISolidJoinNormalCheckFailure | null {
   const step: number = period / (16 * curve.points.length);
   for (const c of columns) {
-    const before: IAutoMovieSolidJoin.IColumn | null = column(
+    const earlier: ReturnType<IAutoMovieSolidJoin.IJoin["column"]> = column(
       c.rail.curve.t - step,
     );
-    const after: IAutoMovieSolidJoin.IColumn | null = column(
+    if (!earlier.success)
+      return {
+        contract: "rails",
+        detail: readGeometryFailureReason(earlier),
+        findings: earlier.errors,
+      };
+    const later: ReturnType<IAutoMovieSolidJoin.IJoin["column"]> = column(
       c.rail.curve.t + step,
     );
+    if (!later.success)
+      return {
+        contract: "rails",
+        detail: readGeometryFailureReason(later),
+        findings: later.errors,
+      };
+    const before: IAutoMovieSolidJoin.IColumn | null = earlier.value;
+    const after: IAutoMovieSolidJoin.IColumn | null = later.value;
     if (before === null || after === null)
       return {
         contract: "rails",

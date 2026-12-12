@@ -30,6 +30,8 @@ export namespace IAutoMovieFitDigitDescent {
     /**
      * Positive finite variable resolution: the finite-difference step and the
      * stop.
+     *
+     * @exclusiveMinimum 0
      */
     step: number;
 

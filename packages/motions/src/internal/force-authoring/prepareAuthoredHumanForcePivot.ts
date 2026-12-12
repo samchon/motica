@@ -1,14 +1,16 @@
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import type { AutoMovieEngineMotionKeyCurve } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanPreparedJoint,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanPathError } from "../action-preparation/prepareHumanPathError";
 import type { IHumanForceExchangeAnswer } from "../force-exchange/IHumanForceExchangeAnswer";
@@ -21,6 +23,7 @@ import { prepareHumanJointTrack } from "../prepared-tracks/prepareHumanJointTrac
 import { prepareHumanRootTrack } from "../prepared-tracks/prepareHumanRootTrack";
 import { prepareKeyHumanPath } from "../prepared-tracks/prepareKeyHumanPath";
 import { prepareAuthoredHumanForcePath } from "./prepareAuthoredHumanForcePath";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A drawn body turned over the thrower's fulcrum and thrown: from the break
@@ -33,25 +36,32 @@ import { prepareAuthoredHumanForcePath } from "./prepareAuthoredHumanForcePath";
 export function prepareAuthoredHumanForcePivot<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanForce.IPivot<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const start: number = props.phases.time(props.start);
   const end: number = props.phases.end;
-  const answered: IHumanForceExchangeAnswer = prepareHumanForceExchangeAnswer(
+  const answer: ReturnType<typeof prepareHumanForceExchangeAnswer> =
+    prepareHumanForceExchangeAnswer(
     context,
     start,
     "drawn",
-  );
-  const thrown: IHumanForceExchangeThrow = prepareHumanForceExchangeThrown(
+    );
+  if (!answer.success) return answer;
+  const answered: IHumanForceExchangeAnswer = answer.value;
+  const flight: ReturnType<typeof prepareHumanForceExchangeThrown> = prepareHumanForceExchangeThrown(
     context,
     answered,
     props,
+    start,
   );
+  const flightWarnings: readonly IAutoMovieMotionError[] = [...(answer.warnings ?? []), ...(flight.warnings ?? [])];
+  if (flight.value === null) return { ...noHumanMotionValue(flight), ...(flightWarnings.length === 0 ? {} : { warnings: flightWarnings }) };
+  const thrown: IHumanForceExchangeThrow = flight.value;
   const broken: number = start + answered.broken;
-  const land: number = broken + thrown.land;
+  const land: number = broken + thrown.end;
   // Phases sized on `response` sum the same seconds in another order, so a
   // landing within rounding of their end is in them.
-  if (land > end + 1e-9 * Math.max(1, end))
-    throw new AutoMovieMotionHumanRefusal({
+  if (flight.success && land > end + 1e-9 * Math.max(1, end))
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "phases",
       value: end,
@@ -63,7 +73,7 @@ export function prepareAuthoredHumanForcePivot<Instant extends string>(
       },
       reason: `the thrown body lands at ${land.toFixed(3)} s, after the phases end at ${end.toFixed(3)} s`,
       fix: "size the phases on `AutoMovieMotionHumanForce.response` with the fulcrum",
-    });
+    }, context.offset + end);
   // The rigid body is the throw's alone: its joints hold the shape it was
   // drawn to, and its root follows the turn and the flight, keyed at the
   // break, the release, the landing and the end and as closely between as
@@ -72,20 +82,29 @@ export function prepareAuthoredHumanForcePivot<Instant extends string>(
     thrown,
     broken,
   );
-  const keys: readonly IHumanPathKey[] = prepareKeyHumanPath(path)(
-    placeHumanKeys({
-      times: [broken, broken + thrown.release, land, end].filter(
+  const through: number = flight.success ? end : Math.min(land, end);
+  const fitted: ReturnType<typeof placeHumanKeys> = placeHumanKeys({
+      times: [broken, Math.min(through, broken + thrown.release), Math.min(through, land), through].filter(
         (time: number, i: number, times: readonly number[]): boolean =>
           i === 0 || time > times[i - 1]!,
       ),
       error: prepareHumanPathError(path),
-    }),
-  );
-  return prepareHumanPart({
+  });
+  const errors: IAutoMovieMotionError[] = [
+    ...(flight.success ? [] : flight.errors),
+    ...(fitted.success ? [] : fitted.errors),
+  ];
+  const warnings: IAutoMovieMotionError[] = [...flightWarnings, ...(fitted.warnings ?? [])];
+  const notices: Pick<typeof fitted, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (fitted.value === null) return { success: false, value: null, errors, ...notices };
+  const keys: readonly IHumanPathKey[] = prepareKeyHumanPath(path)(fitted.value);
+  const preparedEnd: number = keys.at(-1)!.time;
+  const release: number = broken + thrown.release;
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
     tracks: [
       prepareHumanRootTrack({
         start: broken,
-        end,
+        end: preparedEnd,
         position: keys.map(
           (key: IHumanPathKey): AutoMovieEngineMotionKeyCurve.IVectorKey => ({
             type: key.type,
@@ -113,7 +132,7 @@ export function prepareAuthoredHumanForcePivot<Instant extends string>(
         ]): IAutoMovieMotionHumanPreparedJoint =>
           prepareHumanJointTrack({
             start: broken,
-            end,
+            end: preparedEnd,
             bone,
             blend: "replace",
             angles: [
@@ -132,13 +151,16 @@ export function prepareAuthoredHumanForcePivot<Instant extends string>(
         kind: "bear",
         region: props.on ?? "abdomen",
         start: broken / end,
-        end: (broken + thrown.release) / end,
+        end: Math.min(release, preparedEnd) / end,
         support: { kind: "person", subject: props.by, region: props.fulcrum },
       },
     ],
     events: [
-      { name: "release", time: (broken + thrown.release) },
-      { name: "land", time: land },
+      ...(release <= preparedEnd ? [{ name: "release", time: release }] : []),
+      ...(flight.success && fitted.success ? [{ name: "land", time: land }] : []),
     ],
   });
+  return flight.success && fitted.success
+    ? { success: true, value, ...notices }
+    : { success: false, value, errors, ...notices };
 }

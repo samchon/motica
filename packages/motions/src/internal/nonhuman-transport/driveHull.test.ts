@@ -38,7 +38,7 @@ const SHARE: number = 0.0084 * RATE + 0.251;
 /** The boat's ride, failing the test on a refusal. */
 function ride(props: Partial<IAutoMovieMotionVehicleDrive.IProps<Link>> = {}): IVehicleRide<Link> {
   const result = driveHull({ ...BOAT, trajectory: COURSE, ...props }, BOAT.vehicle);
-  assert.ok(!("success" in result), "success" in result ? result.reason : "");
+  assert.ok(!("success" in result), "success" in result ? result.errors[0]!.reason : "");
   return result;
 }
 
@@ -223,7 +223,7 @@ describe("driveHull", () => {
         { ...BOAT.vehicle, samples: [] },
       );
       assert.ok("success" in refused && !refused.success);
-      assert.equal(refused.axis, "vehicle.samples");
+      assert.equal(refused.errors[0]!.path, "$input.vehicle.samples");
     });
   });
 

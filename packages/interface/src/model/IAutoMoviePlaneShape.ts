@@ -3,9 +3,17 @@ export interface IAutoMoviePlaneShape {
   /** Discriminator. */
   type: "plane";
 
-  /** Finite positive full size along local X, metres. */
+  /**
+   * Finite positive full size along local X, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   width: number;
 
-  /** Finite positive full size along local Z, metres. */
+  /**
+   * Finite positive full size along local Z, metres.
+   *
+   * @exclusiveMinimum 0
+   */
   depth: number;
 }

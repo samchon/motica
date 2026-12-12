@@ -14,12 +14,12 @@ export namespace AutoMovieArchetypeChessPiece {
    *
    * @param params Required piece kind, optional side and scene ID. The defaults
    *   are `white` and `chessPiece`.
-   * @returns The scaled piece with its upward pinch and base socket.
-   * @throws {AutoMovieArchetypeRefusal} If the kind or side is inadmissible.
+   * @returns The scaled piece with its upward pinch and base socket, or findings
+   *   for the selected kind and side.
    */
   export function create(
     params: AutoMovieArchetypeChessPiece.IParams,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeChessPiece.Affordance,
     AutoMovieArchetypeChessPiece.Dimension
   > {

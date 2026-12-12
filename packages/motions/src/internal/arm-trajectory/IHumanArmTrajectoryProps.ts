@@ -75,4 +75,7 @@ export interface IHumanArmTrajectoryProps {
    * The trajectory problem on given waypoints, the optimiser's own.
    */
   problem: (times: readonly number[]) => IHumanArmTrajectoryProblem;
+
+  /** Geometric stations and named events on the authored path. */
+  waypoints: () => readonly number[];
 }

@@ -31,12 +31,12 @@ export function prepareFrameAt(
     move,
     duration: move.end - move.start,
     position: AutoMovieEngineVector3.prepareLerp(
-      move.floor[0].position,
-      move.floor[1].position,
+      move.from.position,
+      move.to.position,
     ),
     rotation: AutoMovieEngineQuaternion.prepareSlerp(
-      move.floor[0].rotation,
-      move.floor[1].rotation,
+      move.from.rotation,
+      move.to.rotation,
     ),
   }));
   return (t: number): IAutoMovieRigidTransform => {
@@ -53,7 +53,7 @@ export function prepareFrameAt(
           rotation: rotation(blend),
         };
       }
-      stable = move.floor[1];
+      stable = move.to;
     }
     return structuredClone(stable);
   };

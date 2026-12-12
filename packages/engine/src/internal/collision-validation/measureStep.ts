@@ -7,6 +7,7 @@ import { validateTransformScalars } from "../model-validation/validateTransformS
 import { angle as quaternionAngle } from "../rotation/quaternion/angle";
 import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/AutoMovieEngineViolationCollector";
 import { distance as vectorDistance } from "../vectors/vector3/distance";
+import { unsupportedPlacedCheck } from "./unsupportedPlacedCheck";
 
 /**
  * Compare a continuous endpoint pair: admit both clocks, transforms and limits,
@@ -19,9 +20,9 @@ export function measureStep(
 ): IAutoMoviePlacedContinuity.IResult {
   const { path, boundary, before, after, maxDistance, maxAngle } = props;
   if (boundary === "cut" || boundary === "discontinuity")
-    return { success: false, type: "excluded" };
+    return { success: true, value: { type: "excluded" } };
   if (boundary === "unavailable" || before === undefined || after === undefined)
-    return { success: false, type: "unsupported" };
+    return unsupportedPlacedCheck(path, "Two placed endpoints on a declared continuous boundary");
 
   const collector: AutoMovieEngineViolationCollector =
     new AutoMovieEngineViolationCollector();
@@ -75,7 +76,7 @@ export function measureStep(
       "angular displacement limit",
     );
   if (collector.items.length !== 0)
-    return { success: true, violations: collector.items };
+    return { success: true, value: { type: "checked", violations: collector.items } };
 
   const distance: number = vectorDistance(
     before.transform.translation,
@@ -101,7 +102,6 @@ export function measureStep(
   );
   return {
     success: true,
-    violations: collector.items,
-    motion: { distance, angle },
+    value: { type: "checked", violations: collector.items, motion: { distance, angle } },
   };
 }

@@ -5,15 +5,14 @@ import type { IAutoMovieRenderInspectionDiagnosticsProps } from "../../scene/IAu
 import { createInspectionDiagnosticOverlay } from "./createInspectionDiagnosticOverlay";
 
 /**
- * Render one review picture with translucent red wire cubes for confirmed
- * errors and amber cubes for possible errors.
+ * Render one review picture with the placed red and amber witness cubes.
  *
  * A one-shot use of `createInspectionDiagnosticOverlay`: the cubes are
  * built for this picture and released before returning, including on render
  * failure.
  *
  * @param props The review scene, draw callback, actual draw raster, stroke
- *   width and optional placed diagnostics.
+ *   width and optional inspection or validation diagnostics.
  * @returns Legend entries for the kinds of witnesses drawn.
  */
 export function renderWithInspectionDiagnostics(

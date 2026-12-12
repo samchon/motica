@@ -46,6 +46,18 @@ describe("focusRenderInspection", (): void => {
     });
   });
 
+  test("reevaluates the drawn paths underneath a repeated focus pattern", (): void => {
+    const focus: { type: "pattern"; pattern: string } = { type: "pattern", pattern: "actor/**" };
+    assert.deepEqual(
+      focusRenderInspection({ focus, objects: [{ ...objects[0]!, path: "actor/torso" }], marks: [] }),
+      { min: { x: -1, y: -1, z: -1 }, max: { x: 1, y: 1, z: 1 } },
+    );
+    assert.deepEqual(
+      focusRenderInspection({ focus, objects: [{ ...objects[1]!, path: "actor/hand" }], marks: [] }),
+      { min: { x: 4, y: -1, z: -1 }, max: { x: 6, y: 1, z: 1 } },
+    );
+  });
+
   test("refuses a focus that frames nothing", (): void => {
     assert.throws(
       (): unknown => focusRenderInspection({ focus: { type: "pattern", pattern: "zzz" }, objects, marks }),

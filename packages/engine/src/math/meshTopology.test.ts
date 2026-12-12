@@ -61,7 +61,7 @@ describe("physical vertex and edge identities", () => {
 
   test("reports invalid authored references both directly and at mesh validation", () => {
     const create = () => physicalMesh([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2], [0, 1, 2]);
-    assert.deepEqual(Validate.validateMeshTopology({ mesh: create() }), { success: true });
+    assert.deepEqual(Validate.validateMeshTopology({ mesh: create() }), { success: true, value: null });
     const mutate: ((mesh: IAutoMovieMesh) => void)[] = [
       (mesh) => { mesh.positions.pop(); },
       (mesh) => { mesh.physicalVertices!.vertices.pop(); },
@@ -76,7 +76,7 @@ describe("physical vertex and edge identities", () => {
       assert.throws(() => MathEngine.resolveMeshPhysicalVertices(mesh), /physicalVertices/);
       const validation = Validate.validateMeshTopology({ mesh, path: "$model.mesh" });
       assert.ok(!validation.success);
-      assert.ok(validation.violations.some(({ path }) => path === "$model.mesh.physicalVertices"));
+      assert.ok(validation.errors.some(({ path }) => path === "$model.mesh.physicalVertices"));
     }
 
     const cell = physicalMesh([0, 0, 0, 0.49e-9, 0, 0], [], [0, 0]);

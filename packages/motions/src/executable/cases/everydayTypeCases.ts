@@ -116,7 +116,16 @@ export function everydayTypeCases(
     [...text].forEach((letter: string, i: number): void => {
       const t: number =
         segment.offset + segment.motion.events[i]!.time;
-      const k = humanTypingPassageKey(letter);
+      const read: ReturnType<typeof humanTypingPassageKey> = humanTypingPassageKey(letter, t);
+      if (!read.success) {
+        for (const error of read.errors) verdicts.push({
+          name: `resolve key ${letter}`,
+          passed: false,
+          detail: error.reason,
+        });
+        return;
+      }
+      const k: IAutoMovieMotionHumanTypeText.IKeyResult = read.value;
       const tip: IAutoMovieVector3 = tips[k.side](bonesOf(t)).point;
       const target: IAutoMovieVector3 = {
         x: keyboard.at.x + k.at.x,

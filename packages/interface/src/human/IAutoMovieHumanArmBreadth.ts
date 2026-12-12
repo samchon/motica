@@ -1,4 +1,5 @@
-import type { IAutoMovieResult } from "../core/IAutoMovieResult";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieHumanSectionSource } from "./IAutoMovieHumanSectionSource";
 
 /**
@@ -30,7 +31,7 @@ export namespace IAutoMovieHumanArmBreadth {
    * millimetres, or the source admission failure. Read the selected source's
    * outward support using the common scalar owner.
    */
-  export type IMaximumResult = IAutoMovieResult<IMaximum>;
+  export type IMaximumResult = IAutoMovieResult<IMaximum, IAutoMovieGeometryError, null>;
 
   /** The largest outward deltoid support and where it is attained. */
   export interface IMaximum {

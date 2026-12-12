@@ -1,8 +1,10 @@
 import { qclose, vclose } from "@automovie/config";
+import type { IAutoMovieResolvedBone } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { motionActionContext } from "../../test/motions/motionActionContext";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 import { prepareHumanAidWalkGripPalm } from "./prepareHumanAidWalkGripPalm";
 
@@ -17,11 +19,11 @@ describe("prepareHumanAidWalkGripPalm", () => {
       planted: false,
     };
 
-    const fastWrist = readPalm(ctx.entry.posture, armGoal);
-    const fullWrist = readPalm(
+    const fastWrist: IAutoMovieResolvedBone = requireMotionValue(readPalm(ctx.entry.posture, armGoal));
+    const fullWrist: IAutoMovieResolvedBone = requireMotionValue(readPalm(
       { ...ctx.entry.posture, digits: {} },
       armGoal,
-    );
+    ));
 
     assert.ok(vclose(fastWrist.worldPosition, fullWrist.worldPosition, 1e-9));
     assert.ok(qclose(fastWrist.worldRotation, fullWrist.worldRotation, 1e-9));

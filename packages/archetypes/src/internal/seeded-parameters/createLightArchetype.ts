@@ -6,12 +6,13 @@ import { createLanternArchetype } from "../practical-lighting/createLanternArche
 import { createPendantLampArchetype } from "../practical-lighting/createPendantLampArchetype";
 import { createStandingLampArchetype } from "../practical-lighting/createStandingLampArchetype";
 import type { IArchetypeDispatch } from "./IArchetypeDispatch";
+import { refuseArchetypeVariant } from "./refuseArchetypeVariant";
 
 /** Build the selected practical-light prop from a saved recipe. */
 export function createLightArchetype(
   params: AutoMovieArchetypeLight.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLight.Affordance,
   AutoMovieArchetypeLight.Dimension
 > {
@@ -25,7 +26,7 @@ export function createLightArchetype(
       AutoMovieArchetypeLight.Kind,
       IArchetypeDispatch<
         Omit<AutoMovieArchetypeLight.IParams, "kind">,
-        AutoMovieArchetype<
+        AutoMovieArchetype.IConstruction<
           AutoMovieArchetypeLight.Affordance,
           AutoMovieArchetypeLight.Dimension
         >
@@ -39,5 +40,7 @@ export function createLightArchetype(
     floorLamp: { build: createStandingLampArchetype },
     lantern: { build: createLanternArchetype },
   };
+  if (!Object.hasOwn(variants, kind))
+    return refuseArchetypeVariant("light", "kind", kind, variants);
   return variants[kind].build(params, seed);
 }

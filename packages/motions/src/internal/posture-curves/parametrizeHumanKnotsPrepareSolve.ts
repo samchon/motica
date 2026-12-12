@@ -68,6 +68,10 @@ export function parametrizeHumanKnotsPrepareSolve(
     });
     if (solved.status !== "ok")
       throw new Error(`TOPP-RA failed in its ${solved.status} pass`);
-    return timeHumanPath(gridpoints, solved.parametrization);
+    const timed: IHumanPathParameterizationTimed | undefined =
+      timeHumanPath(gridpoints, solved.parametrization);
+    if (timed === undefined)
+      throw new Error("TOPP-RA cannot traverse an interval of the planned path");
+    return timed;
   };
 }

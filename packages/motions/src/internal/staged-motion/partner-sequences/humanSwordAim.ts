@@ -1,13 +1,20 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieResult,
   IAutoMovieMotionHumanStrikingAdvance,
   IAutoMovieMotionHumanSword,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { admitHumanNumericRange } from "../../human-refusal-diagnostics/admitHumanNumericRange";
+import { locateHumanFrameFailure } from "../../reference-frames/locateHumanFrameFailure";
+
 import { prepareOffset } from "../../hand-placement/human-hand/prepareOffset";
 import { prepareStrikingBladeShoulder } from "../../striking-blade/prepareStrikingBladeShoulder";
+import { readStrikingHeldWristOffset } from "../../striking-held/readStrikingHeldWristOffset";
 import { readStrikingTargetLine } from "../../striking-target/readStrikingTargetLine";
 import { prepareStrikingAdvanceStance } from "../../striking-travel/prepareStrikingAdvanceStance";
 import { readStrikingAdvanceTravel } from "../../striking-travel/readStrikingAdvanceTravel";
@@ -16,21 +23,29 @@ import { HUMAN_SWORD_REACH } from "./HUMAN_SWORD_REACH";
 /**
  * Read an attack's target, line and advance: the target named, or with none a
  * stand-in opponent of the performer's own measure whose sternum lies
- * straight ahead at the arm's `REACH`, the hand's and the landing part's span
- * from the shoulder, the centre of the fencing target; and with no advance
- * named the least that reaches.
+ * straight ahead where the landing part `back` behind the tool's working
+ * point lands with the wrist at the arm's `REACH` from the shoulder, the
+ * centre of the fencing target; and with no advance named the least that
+ * reaches.
  */
 export function humanSwordAim(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSword.IAttack>,
   s: IAutoMovieMotionHumanSword.ISetup,
-  span: number,
-): IAutoMovieMotionHumanSword.IAim {
+  back: number,
+): IAutoMovieResult<IAutoMovieMotionHumanSword.IAim, IAutoMovieMotionError, null> {
   const p: IAutoMovieMotionHumanSword.IAttack = context.params;
+  if (p.feint !== undefined) {
+    const fraction: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(
+      "feint", p.feint, { kind: "range", minimum: 0, maximum: 1, unit: "", open: "both" },
+    );
+    if (!fraction.success)
+      return locateHumanFrameFailure(fraction, context.subject, context.offset);
+  }
   const root: IAutoMovieVector3 = context.entry.posture.root;
-  const given: IAutoMovieVector3 | undefined =
-    p.target === undefined
-      ? undefined
-      : context.prepareAim(p.target)(context.offset).point;
+  const observed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    p.target === undefined ? undefined : context.prepareAim(p.target)(context.offset);
+  if (observed?.success === false) return observed;
+  const given: IAutoMovieVector3 | undefined = observed?.value.point;
   const line: IAutoMovieVector3 = readStrikingTargetLine(
     root,
     given ??
@@ -42,36 +57,44 @@ export function humanSwordAim(
   );
   const yaw: number = AutoMovieEngineVector3.heading(line);
 
-  // The arm reaches a target `span` nearer than the held thing's landing
-  // part, and the hand from the wrist to the grip nearer again: the target
-  // lies within reach where it is no farther from the shoulder than `REACH`
-  // of the arm, the hand and that span together. The arm's own bound is
-  // read at the wrist (`prepareReachableStrikingRoll`), so a choice that
-  // left the hand out took no advance for a target the wrist fell short of.
-  const hand: number = AutoMovieEngineVector3.length(
+  // The arm's own bound is read at the wrist (`prepareReachableStrikingRoll`):
+  // the landing part on the target, the tool on the line from the shoulder,
+  // and the wrist behind it by the hand's own offset to the landing part,
+  // `along` the tool and `aside` of it. The target lies within reach where
+  // that wrist stands no farther from the shoulder than `REACH` of the arm.
+  const held: IAutoMovieVector3 = AutoMovieEngineVector3.add(
+    readStrikingHeldWristOffset(s.tool, back),
     prepareOffset(context.body, s.tool.side, "grip")().point,
   );
+  const along: number = AutoMovieEngineVector3.dot(held, s.tool.axis);
+  const aside: number = AutoMovieEngineVector3.length(
+    AutoMovieEngineVector3.subtract(
+      held,
+      AutoMovieEngineVector3.scale(s.tool.axis, along),
+    ),
+  );
+  const arm: number = HUMAN_SWORD_REACH * s.arm;
   function within(
     candidate: IAutoMovieMotionHumanStrikingAdvance.Advance,
     travel: number = readStrikingAdvanceTravel(context, candidate),
   ): boolean {
     return (
       given === undefined ||
-      AutoMovieEngineVector3.length(
-        AutoMovieEngineVector3.subtract(
-          given,
-          prepareStrikingBladeShoulder(
-            context,
-            s.tool.side,
-            candidate,
-            line,
-            travel,
+      Math.hypot(
+        AutoMovieEngineVector3.length(
+          AutoMovieEngineVector3.subtract(
+            given,
+            prepareStrikingBladeShoulder(
+              context,
+              s.tool.side,
+              candidate,
+              line,
+              travel,
+            ),
           ),
-        ),
-      ) -
-        span -
-        hand <=
-        HUMAN_SWORD_REACH * s.arm
+        ) - along,
+        aside,
+      ) <= arm
     );
   }
 
@@ -108,8 +131,8 @@ export function humanSwordAim(
   const m: IAutoMovieMotionHumanActionContext["body"]["measure"] =
     context.body.measure;
   const drop: number = m.chestHeight - m.shoulderHeight;
-  const far: number = HUMAN_SWORD_REACH * s.arm + hand + span;
-  return {
+  const far: number = along + Math.sqrt(Math.max(0, arm * arm - aside * aside));
+  const value: IAutoMovieMotionHumanSword.IAim = {
     target:
       given ??
       AutoMovieEngineVector3.add(
@@ -133,6 +156,7 @@ export function humanSwordAim(
         ? context.entry.posture
         : prepareStrikingAdvanceStance(context, s.tool.side, line)(travel, null),
   };
+  return withContactWarnings({ success: true, value }, observed);
 }
 
 /**

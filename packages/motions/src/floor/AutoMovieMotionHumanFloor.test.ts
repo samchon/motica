@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { AutoMovieArchetypeBed } from "@automovie/archetypes";
 import { nclose } from "@automovie/config";
 import type {
   IAutoMovieMotionHumanBody,
@@ -9,12 +10,15 @@ import type {
 
 import {
   AutoMovieMotionHumanFloor,
-  AutoMovieMotionHumanRefusal,
+  AutoMovieMotionHumanObject,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 
 describe("floor historical rows plan", () => {
   /** Read a required event at its action-relative second. */
@@ -22,15 +26,6 @@ describe("floor historical rows plan", () => {
     const found = plan.events.find((event): boolean => event.name === name);
     assert.ok(found, name);
     return found.time;
-  }
-
-  /** Recognize the crawl cycle refusal at the public boundary. */
-  function invalidCount(error: unknown): boolean {
-    return (
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "count"
-    );
   }
 
   /**
@@ -48,7 +43,7 @@ describe("floor historical rows plan", () => {
       ["knees", AutoMovieMotionHumanFloor.crawl, "kneeling"],
       ["bear", AutoMovieMotionHumanFloor.bearCrawl, "crouched"],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = prepare(one);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(one));
       const down: number = cue(plan, "down");
       assert.equal(plan.decisive, "down", label);
       assert.equal(plan.ends?.kind, exit, label);
@@ -69,7 +64,11 @@ describe("floor historical rows plan", () => {
         !plan.events.some(({ name }) => name === "leftHandLiftoff2"),
         label,
       );
-      assert.throws(() => prepare(zero), invalidCount);
+      const refused = prepare(zero);
+      assert.equal(refused.success, false);
+      assert.equal(refused.value, null);
+      assert.equal(refused.errors[0]?.kind, "parameter");
+      assert.equal(refused.errors[0]?.axis, "count");
     }
   });
 
@@ -79,13 +78,17 @@ describe("floor historical rows plan", () => {
     const one = motionActionContext(body, { count: 1 });
     const zero = motionActionContext(body, { count: 0 });
     const inchworm: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanFloor.inchworm(one);
+      requireMotionValue(AutoMovieMotionHumanFloor.inchworm(one));
     assert.equal(inchworm.ends?.kind, "standing");
     assert.ok(cue(inchworm, "down") < cue(inchworm, "plank1"));
     assert.ok(cue(inchworm, "plank1") < cue(inchworm, "folded1"));
     assert.ok(cue(inchworm, "folded1") < cue(inchworm, "standing"));
     assert.ok(!inchworm.events.some(({ name }) => name === "plank2"));
-    assert.throws(() => AutoMovieMotionHumanFloor.inchworm(zero), invalidCount);
+    const refused = AutoMovieMotionHumanFloor.inchworm(zero);
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.kind, "parameter");
+    assert.equal(refused.errors[0]?.axis, "count");
   });
 
   /** The four resting floor rows keep their three-second hold and terminal base. */
@@ -98,7 +101,7 @@ describe("floor historical rows plan", () => {
       [AutoMovieMotionHumanFloor.sitCrossLegged, "seated", "seated"],
       [AutoMovieMotionHumanFloor.sitSideways, "seated", "seated"],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = prepare(rest);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(rest));
       const settled: number = cue(plan, "settled");
       assert.equal(plan.ends?.kind, exit);
       assert.ok(nclose(cue(plan, arrival), settled));
@@ -110,6 +113,68 @@ describe("floor historical rows plan", () => {
     }
   });
 
+  test("Rising from a crossed floor seat gains foot support before the seat lifts", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const seated: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFloor.sitCrossLegged(motionActionContext(body, {})));
+    const down = seated.tracks.find(
+      (track): track is IAutoMovieMotionHumanPreparedPosture => track.type === "posture" && !track.over,
+    );
+    assert.ok(down !== undefined && seated.ends?.kind === "seated");
+    const entry = down.read(seated.end);
+    const context = motionActionContext(body, {}, {
+      posture: entry,
+      base: seated.ends,
+      supports: seated.contacts.filter(({ end }) => end === 1),
+    });
+    const plan = requireMotionValue(AutoMovieMotionHumanFloor.getUp(context));
+    const up = plan.tracks.find(
+      (track): track is IAutoMovieMotionHumanPreparedPosture => track.type === "posture" && !track.over,
+    );
+    assert.ok(up !== undefined && plan.ends?.kind === "standing");
+    assert.ok(up.read(plan.end).root.y > entry.root.y);
+    const loading: number = cue(plan, "seated") / plan.end;
+    for (const part of ["seat", "leftFoot", "rightFoot"] as const)
+      assert.ok(plan.contacts.some((contact) =>
+        contact.part === part && contact.support.kind === "ground" &&
+        contact.start <= loading && loading <= contact.end,
+      ), part);
+
+    assert.ok(((error) => error.axis === "base")(readMotionFinding(AutoMovieMotionHumanFloor.getUp({
+      ...context,
+      entry: {
+        ...context.entry,
+        supports: [{ part: "seat", kind: "seat", support: { kind: "prop", subject: "chair" } }],
+      },
+    }))));
+  });
+
+  test("A raised-surface rise cannot start from standing or a different bed", async () => {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const bed = AutoMovieMotionHumanObject.prop(
+      "bed",
+      requireArchetypeFixture(AutoMovieArchetypeBed.create({ kind: "single" })),
+      { at: { x: 0, y: 0, z: 0 }, yaw: 0 },
+    );
+    const context = motionActionContext(
+      body,
+      { prop: "bed", edge: "rightSide", rise: true },
+      { props: [bed] },
+    );
+    const refusal = (result: ReturnType<typeof AutoMovieMotionHumanFloor.lieOnSurface>): void => {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(result);
+      assert.deepEqual([finding.kind, finding.axis], ["base", "surface"]);
+    };
+    refusal(AutoMovieMotionHumanFloor.lieOnSurface(context));
+    refusal(AutoMovieMotionHumanFloor.lieOnSurface({
+      ...context,
+      entry: {
+        ...context.entry,
+        base: { kind: "lying" },
+        supports: [{ part: "back", kind: "lie", support: { kind: "prop", subject: "other", point: "surface" } }],
+      },
+    }));
+  });
+
   /** The two roll rows use the same cuts and travel in opposite directions. */
   test("The two roll rows use the same cuts and travel in opposite directions", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -118,7 +183,7 @@ describe("floor historical rows plan", () => {
       [AutoMovieMotionHumanFloor.forwardRoll, 1],
       [AutoMovieMotionHumanFloor.backwardRoll, -1],
     ] as const) {
-      const plan: IAutoMovieMotionHumanPrepared = prepare(rest);
+      const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(prepare(rest));
       const track: IAutoMovieMotionHumanPreparedPosture | undefined =
         plan.tracks.find(
           (part): part is IAutoMovieMotionHumanPreparedPosture =>
@@ -146,15 +211,15 @@ describe("floor historical rows plan", () => {
       to: { x: 0, y: 0, z: 0.16 * body.measure.stature },
     });
     const oneStride: IAutoMovieMotionHumanPrepared =
-      AutoMovieMotionHumanFloor.crabWalk(crabContext);
-    const crab: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanFloor.crabWalk(
+      requireMotionValue(AutoMovieMotionHumanFloor.crabWalk(crabContext));
+    const crab: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanFloor.crabWalk(
       {
         ...crabContext,
         params: {
           to: { ...crabContext.params.to, z: 0.2 * body.measure.stature },
         },
       },
-    );
+    ));
     const settled: number = cue(crab, "settled");
     const arrived: number = cue(crab, "arrived");
     assert.ok(nclose(settled, cue(oneStride, "settled")));

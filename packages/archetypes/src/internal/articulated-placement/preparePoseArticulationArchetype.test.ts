@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMovieModelPart } from "@automovie/inter
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { preparePoseArticulationArchetype } from "./preparePoseArticulationArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 128 * Number.EPSILON;
 /** A door hinge at (1, 0, 0) turning the leaf about its frame's +Y. */
@@ -30,7 +31,7 @@ const FRAME: IAutoMovieModelPart = part("frame", 0);
 const POSE = preparePoseArticulationArchetype("door", { parts: [LEAF, FRAME], affordances: [HINGE] });
 
 test("turns each carried part about its articulation and leaves the others as they were", (): void => {
-  const posed = POSE(new Map([["hinge", 90]]));
+  const posed = requireArchetypeFixture(POSE(new Map([["hinge", 90]])));
   assert.equal(posed.travels.get("hinge"), 90);
   const [leaf, frame] = posed.parts;
   assert.ok(leaf?.transform);
@@ -41,9 +42,9 @@ test("turns each carried part about its articulation and leaves the others as th
 });
 
 test("turns a carried part without a transform from the model origin", (): void => {
-  const posed = preparePoseArticulationArchetype("door", { parts: [part("leaf", null)], affordances: [HINGE] })(
+  const posed = requireArchetypeFixture(preparePoseArticulationArchetype("door", { parts: [part("leaf", null)], affordances: [HINGE] })(
     new Map([["hinge", 90]]),
-  );
+  ));
   const translation = posed.parts[0]?.transform?.translation;
   assert.ok(translation);
   // The origin 1 m along -X of the hinge swings to 1 m along +Z of it.
@@ -51,7 +52,7 @@ test("turns a carried part without a transform from the model origin", (): void 
 });
 
 test("poses at rest without travel, and projects the same frames as the full pose", (): void => {
-  assert.deepEqual(POSE(new Map()).parts[0]?.transform, LEAF.transform);
+  assert.deepEqual(requireArchetypeFixture(POSE(new Map())).parts[0]?.transform, LEAF.transform);
   const state = new Map([["hinge", 45]]);
-  assert.deepEqual(POSE.project(state).frame("hinge"), POSE(state).affordances[0]?.frame);
+  assert.deepEqual(requireArchetypeFixture(POSE.project(state)).frame("hinge"), requireArchetypeFixture(POSE(state)).affordances[0]?.frame);
 });

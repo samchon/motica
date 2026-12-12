@@ -9,8 +9,9 @@ import type {
   IAutoMovieHumanTrunkViewPart,
   IAutoMovieHumanTrunkViews,
   IAutoMovieLoftContract,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSiteControlsOutline } from "../../calibration/site-controls/humanSiteControlsOutline";
@@ -22,6 +23,7 @@ import { HUMAN_TRUNK_VIEW_PART_GAP } from "./HUMAN_TRUNK_VIEW_PART_GAP";
 import { HUMAN_TRUNK_VIEW_PART_NAME } from "./HUMAN_TRUNK_VIEW_PART_NAME";
 import { HUMAN_TRUNK_VIEW_PART_ORDER } from "./HUMAN_TRUNK_VIEW_PART_ORDER";
 import { HUMAN_TRUNK_VIEW_PART_SAMPLES } from "./HUMAN_TRUNK_VIEW_PART_SAMPLES";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /** Prepare the identical original outlines, fullness, canonical neck and axis before raw lofting. */
 export function humanTrunkViewPartDefine(
@@ -234,7 +236,7 @@ export function humanTrunkViewPartDefine(
         a.station - b.station,
     ),
   };
-  const axisResult: IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult> =
+  const axisResult: IAutoMovieResult<IAutoMovieHumanTrunkAxis.IResult, IAutoMovieGeometryError, null> =
     humanTrunkAxisCreate(back, humanSiteControlsOutline(definition, 0), {
       bottom: views.perineum.y,
       ...(top === undefined ? {} : { top: top.y }),
@@ -249,7 +251,7 @@ export function humanTrunkViewPartDefine(
           producer: `view.${HUMAN_TRUNK_VIEW_PART_NAME}`,
           level: 2,
           contract: "world back source",
-          detail: axisResult.reason,
+          detail: humanResultReason(axisResult),
         },
       ],
     };

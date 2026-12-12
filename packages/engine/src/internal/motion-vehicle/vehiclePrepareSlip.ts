@@ -1,14 +1,13 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieMotionVehicle,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionVehicle } from "../../motion/AutoMovieEngineMotionVehicle";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
 import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 import { DEG2RAD as DEGREE } from "../rotation/quaternion/DEG2RAD";
 import { readAckermannSteer } from "./readAckermannSteer";
-import { shortRadiusReason } from "./shortRadiusReason";
+import { readVehicleRadiusError } from "./readVehicleRadiusError";
 
 /**
  * Reads the steer and wheel speeds of a car drifting or skidding at a stated
@@ -24,9 +23,7 @@ export function vehiclePrepareSlip(
     AutoMovieEngineMotionVehicle.ISlip,
     "wheelbase" | "track" | "rear" | "front" | "friction" | "peak"
   >,
-) =>
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionVehicle.ISlipResult>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionVehicle.SlipRefusal> {
+) => IAutoMovieResult.ISuccess<AutoMovieEngineMotionVehicle.ISlipResult, AutoMovieEngineMotionVehicle.ISlipError> | IAutoMovieResult.IFailure<null, AutoMovieEngineMotionVehicle.ISlipError> {
   const grip: number = vehicle.friction * STANDARD_GRAVITY;
   const halfTrack: number = vehicle.track / 2;
   const { wheelbase, rear, front, peak } = vehicle;
@@ -36,40 +33,34 @@ export function vehiclePrepareSlip(
       AutoMovieEngineMotionVehicle.ISlip,
       "wheelbase" | "track" | "rear" | "front" | "friction" | "peak"
     >,
-  ):
-    | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionVehicle.ISlipResult>
-    | IAutoMovieEngineRefusal<AutoMovieEngineMotionVehicle.SlipRefusal> => {
+  ): IAutoMovieResult.ISuccess<AutoMovieEngineMotionVehicle.ISlipResult, AutoMovieEngineMotionVehicle.ISlipError> | IAutoMovieResult.IFailure<null, AutoMovieEngineMotionVehicle.ISlipError> => {
     const { curvature, reverse } = path;
     const turn: number = reverse === true ? -curvature : curvature;
     const bend: number = Math.abs(turn);
     const offset: number = rear * bend;
-    if (offset > 1)
-      return {
-        success: false,
-        type: "radius",
-        axis: "curvature",
-        value: curvature,
-        feasible: {
-          type: "range",
-          minimum: -1 / rear,
-          maximum: 1 / rear,
-          unit: "1/m",
-        },
-        fix: shortRadiusReason(rear, bend),
-      };
+    const errors: AutoMovieEngineMotionVehicle.ISlipError[] = [];
+    if (offset > 1) errors.push(readVehicleRadiusError(rear, curvature));
     const longitudinal: number = Math.abs(path.acceleration);
     const lateral: number = path.speed * path.speed * bend;
-    if (Math.hypot(longitudinal, lateral) > grip)
-      return {
-        success: false,
-        type: "friction",
-        axis: "speed",
+    const demand: number = Math.hypot(longitudinal, lateral);
+    if (demand > grip)
+      errors.push({
+        domain: "constraint",
+        kind: "physics",
+        severity: "error",
+        cause: "friction",
+        path: "$input.speed",
         value: path.speed,
+        expected: `A combined acceleration no greater than ${grip} m/s².`,
+        reason:
+          longitudinal > grip
+            ? `The longitudinal acceleration alone requires ${longitudinal} m/s² of grip.`
+            : `The speed and acceleration together require ${demand} m/s² of grip.`,
         feasible:
           longitudinal > grip
             ? null
             : {
-                type: "range",
+                kind: "range",
                 minimum: 0,
                 maximum: Math.sqrt(
                   Math.sqrt((grip - longitudinal) * (grip + longitudinal)) /
@@ -81,27 +72,34 @@ export function vehiclePrepareSlip(
           longitudinal > grip
             ? "reduce the longitudinal acceleration"
             : "lower the speed on the bend",
-      };
+      });
+    if (offset > 1) return { success: false, value: null, errors };
     const forward: number = Math.sqrt((1 - offset) * (1 + offset));
     const side: number = rearToMass * turn;
     const angleDegrees: number = path.angle;
     if (angleDegrees !== 0) {
       const massHeading: number = Math.atan2(side, forward) / DEGREE;
       if (Math.abs(angleDegrees - massHeading) >= 90)
-        return {
-          success: false,
-          type: "angle",
-          axis: "angle",
+        errors.push({
+          domain: "constraint",
+          kind: "range",
+          severity: "error",
+          cause: "angle",
+          path: "$input.angle",
           value: angleDegrees,
+          expected: "A positive longitudinal component of the axle velocity.",
+          reason: `The slide angle must be less than 90 degrees from the ${massHeading}-degree mass velocity heading.`,
           feasible: {
-            type: "range",
+            kind: "range",
             minimum: massHeading - 90,
             maximum: massHeading + 90,
             unit: "deg",
+            open: "both",
           },
           fix: "keep the longitudinal component of the axle velocity positive",
-        };
+        });
     }
+    if (errors.length !== 0) return { success: false, value: null, errors };
     // Rotate the mass centre's velocity into the yawed chassis frame.
     // Rigid-body point velocities then give each axle's contact direction.
     const angle: number = angleDegrees * DEGREE;

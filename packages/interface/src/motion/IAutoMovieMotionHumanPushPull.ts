@@ -2,11 +2,8 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionHumanCustody } from "./IAutoMovieMotionHumanCustody";
 
 /**
- * A heavy load that is not carried moved by its two handles: a crate, a
- * wardrobe or a car pushed ahead walking forward, pulled toward the body
- * walking backward, or a sack dragged behind walking forward; or pushed and
- * pulled at and not moved at all, the scene where force is shown and nothing
- * moves.
+ * Move a load along the floor by two handles or press it in place with open
+ * palms.
  *
  * The hold is the sled push's: the hands reach the handles where
  * the load stands, close on them and are carried with the chest, so the gripped
@@ -25,21 +22,18 @@ import type { IAutoMovieMotionHumanCustody } from "./IAutoMovieMotionHumanCustod
  * handles' height into the trunk's lean and the walk's pace, so a heavier load
  * leans the trunk further and walks it slower, never faster than the walk's
  * slow gait. A load that does not move (`moves: false`) is pressed for
- * `duration` seconds standing in place, the hands bearing on its handles
- * without gripping, so it stays where it stands.
- *
- * Not yet: the drag and the press in place (#4896); walking a tall load corner
- * by corner (the load's own pivot on the floor is not modelled), the breakaway
- * and per-step events, and the step-to-step pauses a seed draws under heavy
- * loads.
+ * `duration` seconds standing in place, with both feet planted and the palms
+ * bearing on two named material faces. A round bar presents its wall opposite
+ * the force. A flat pad presents its authored outward face. A stationary
+ * `pull` presses backward against a face that supports that direction.
  */
 export namespace IAutoMovieMotionHumanPushPull {
   /** Parameters. */
   export interface IParams {
-    /** The moved prop's subject id. */
+    /** The subject id of the load. */
     prop: string;
 
-    /** How the load is moved. */
+    /** The direction of travel or stationary pressure. */
     way: IAutoMovieMotionHumanPushPull.Way;
 
     /**
@@ -65,18 +59,19 @@ export namespace IAutoMovieMotionHumanPushPull {
 
     /**
      * Whether the load moves; `false` presses it standing in place for
-     * `seconds`; `true` when absent.
+     * `duration`; `true` when absent. A drag requires travel.
      */
     moves?: boolean;
 
     /**
-     * Seconds the hands press a load that does not move; required then, and
-     * read only then. The author sets it: no natural duration is defined
-     * (provisional: no study of a held push).
+     * Positive seconds of open-palm pressure. Required when `moves` is
+     * `false`, for the interval from `press` to `release`.
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }
 
-  /** How the load is moved. */
+  /** The direction of travel or stationary pressure. */
   export type Way = "push" | "pull" | "drag";
 }

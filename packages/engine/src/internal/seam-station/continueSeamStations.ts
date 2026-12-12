@@ -1,9 +1,12 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineStationHermite } from "../../geometry/AutoMovieEngineStationHermite";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { FINITE } from "../loft/engineLoftContract/FINITE";
 import { jet } from "../loft/engineLoftContract/jet";
 import { splineGap } from "../loft/engineLoftContract/splineGap";
@@ -22,7 +25,7 @@ import { validate as validateFrame } from "../surface-frame/engineLoftFrameSourc
 export function continueSeamStations(
   chain: IAutoMovieLoftChain,
   keep: readonly number[],
-): IAutoMovieLoftChain {
+): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> {
   const rows: readonly IAutoMovieLoftChain.ILayer[] = chain.layers;
   const t: IAutoMovieLoftContract.IStations = stations(
     chain.name,
@@ -30,8 +33,16 @@ export function continueSeamStations(
     splineGap(rows.map((l: IAutoMovieLoftChain.ILayer): number => l.y)),
   );
   const kept: Set<number> = new Set(keep);
-  for (let q: number = 0; q + 1 < rows.length; q++)
-    validateSection(chain, q, q + 1);
+  for (const [index, layer] of rows.entries())
+    if (kept.has(index) && layer.curvatures === undefined && layer.sectionSource === undefined)
+      return refuseGeometry("surface", `Kept layer ${index} of ${chain.name} carries no curvatures`, {
+        path: `$input.chain.layers[${index}].curvatures`,
+        value: layer.y,
+      });
+  for (let q: number = 0; q + 1 < rows.length; q++) {
+    const validated = validateSection(chain, q, q + 1);
+    if (!validated.success) return validated;
+  }
   const native: boolean = chain.nativeSource !== undefined;
   const coefficientSources: boolean =
     native ||
@@ -82,49 +93,42 @@ export function continueSeamStations(
   const pM: number[][] = planeSpline ? readLoftSeamCurvatures(t, planes) : [];
   const pS: number[][] = planeSpline ? readLoftSeamSlopes(t, planes, pM) : [];
 
-  return finish({
-    ...chain,
-    layers: rows.map(
-      (
-        l: IAutoMovieLoftChain.ILayer,
-        k: number,
-      ): IAutoMovieLoftChain.ILayer => {
-        validateFrame(l);
-        if (kept.has(k) || l.sectionSource !== undefined) {
-          if (l.curvatures === undefined && l.sectionSource === undefined)
-            throw new Error(
-              `Kept layer ${k} of ${chain.name} carries no curvatures`,
-            );
-          return l;
-        }
-        const coefficientSlopes: number[] =
-          !native && l.coefficientSource === undefined ? cS[k]! : l.slopes;
-        const coefficientCurvatures: number[] | undefined =
-          !native && l.coefficientSource === undefined ? cM[k]! : l.curvatures;
-        if (coefficientCurvatures === undefined && !native)
-          throw new Error(
-            "A retained coefficient source carries no station curvatures",
-          );
-        jet(chain.name + " layer " + k + " slopes", coefficientSlopes, FINITE);
-        if (coefficientCurvatures !== undefined)
-          jet(
-            chain.name + " layer " + k + " curvatures",
-            coefficientCurvatures,
-            FINITE,
-          );
-        return {
-          ...l,
-          slopes: coefficientSlopes,
-          curvatures: coefficientCurvatures,
-          ...(lifted ? { lift: lifts[k]!, liftSlopes: lS[k]! } : {}),
-          ...(planeSpline && l.frameSource === undefined
-            ? {
-                frameSlopes: AutoMovieEngineStationHermite.unflat(pS[k]!),
-                frameCurvatures: AutoMovieEngineStationHermite.unflat(pM[k]!),
-              }
-            : {}),
-        };
-      },
-    ),
-  });
+  const layers: IAutoMovieLoftChain.ILayer[] = [];
+  for (const [k, layer] of rows.entries()) {
+    const frame = validateFrame(layer);
+    if (!frame.success) return frame;
+    if (kept.has(k) || layer.sectionSource !== undefined) {
+      layers.push(layer);
+      continue;
+    }
+    const coefficientSlopes: number[] =
+      !native && layer.coefficientSource === undefined ? cS[k]! : layer.slopes;
+    const coefficientCurvatures: number[] | undefined =
+      !native && layer.coefficientSource === undefined ? cM[k]! : layer.curvatures;
+    if (coefficientCurvatures === undefined && !native)
+      return refuseGeometry("surface", "A retained coefficient source carries no station curvatures", {
+        path: `$input.chain.layers[${k}].curvatures`,
+        value: layer.y,
+      });
+    jet(chain.name + " layer " + k + " slopes", coefficientSlopes, FINITE);
+    if (coefficientCurvatures !== undefined)
+      jet(
+        chain.name + " layer " + k + " curvatures",
+        coefficientCurvatures,
+        FINITE,
+      );
+    layers.push({
+      ...layer,
+      slopes: coefficientSlopes,
+      curvatures: coefficientCurvatures,
+      ...(lifted ? { lift: lifts[k]!, liftSlopes: lS[k]! } : {}),
+      ...(planeSpline && layer.frameSource === undefined
+        ? {
+            frameSlopes: AutoMovieEngineStationHermite.unflat(pS[k]!),
+            frameCurvatures: AutoMovieEngineStationHermite.unflat(pM[k]!),
+          }
+        : {}),
+    });
+  }
+  return finish({ ...chain, layers });
 }

@@ -3,6 +3,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { ellipsePerimeterRamanujan1 } from "../ellipse-atlas/ellipsePerimeterRamanujan1";
 import {
   add as addVector3,
   cross as crossVector3,
@@ -22,6 +23,7 @@ import { RING_LEFT } from "./RING_LEFT";
 import { SIDES } from "./SIDES";
 import { TIP_BEVEL } from "./TIP_BEVEL";
 import { WAIST_SHARE } from "./WAIST_SHARE";
+import { hingeBevel } from "./hingeBevel";
 import { section } from "./section";
 import { vector } from "./vector";
 
@@ -150,6 +152,10 @@ export function resolveHumanoidRingModules(
   const chest: IAutoMovieResolveHumanoidRingModules.IBone = boneAt("chest");
   const neck: IAutoMovieResolveHumanoidRingModules.IBone = boneAt("neck");
   const head: IAutoMovieResolveHumanoidRingModules.IBone = boneAt("head");
+  const leftThigh: IAutoMovieResolveHumanoidRingModules.IBone =
+    boneAt("leftUpperLeg");
+  const rightThigh: IAutoMovieResolveHumanoidRingModules.IBone =
+    boneAt("rightUpperLeg");
   function span(left: string, right: string, floor: number): number {
     return Math.max(
       floor,
@@ -182,13 +188,24 @@ export function resolveHumanoidRingModules(
     Math.max(chest.radius, CHEST_SHARE * shoulderBreadth),
   );
   const pelvisBottom: IAutoMovieVector3 = at(hips);
-  pelvisBottom.y -= Math.min(
-    boneAt("leftUpperLeg").radius,
-    boneAt("rightUpperLeg").radius,
-  );
+  const thighRadius: number = Math.min(leftThigh.radius, rightThigh.radius);
+  pelvisBottom.y -= thighRadius;
+  // Narrow to the medial thigh borders at the crotch. Where the two tubes
+  // touch, keep the central section inside their shared proximal width.
+  const crotch: number =
+    Math.abs(leftThigh.position[2] - rightThigh.position[2]) / 2 -
+    thighRadius;
   add(
     hips,
-    [section(pelvisBottom, hips.radius, hipBreadth), hipRing, lumbarRing],
+    [
+      {
+        centre: pelvisBottom,
+        depth: Math.min(hipRing.depth, thighRadius),
+        breadth: crotch > 0 ? crotch : thighRadius / 2,
+      },
+      hipRing,
+      lumbarRing,
+    ],
     UP,
     null,
     null,
@@ -209,14 +226,18 @@ export function resolveHumanoidRingModules(
           z: 0,
         });
   const neckTop: number = neck.radius * 0.92;
-  const neckRings: ISection[] = [
-    section(at(neck), neck.radius, neck.radius),
-    section(at(head), neckTop, neckTop),
-  ];
+  const lowerNeck: IAutoMovieVector3 = at(neck);
   const headCentre: IAutoMovieVector3 = at(head);
+  // Vertebral centres lie behind the throat. Align the anterior surfaces
+  // at the atlas's anterior tangent and share the lower section with chest.
+  const throat: number = headCentre.x + neckTop;
+  const neckRings: ISection[] = [
+    section({ ...lowerNeck, x: throat - neck.radius }, neck.radius, neck.radius),
+    section({ ...headCentre, x: throat - neckTop }, neckTop, neckTop),
+  ];
   const jawTip: readonly [number, number, number] | null | undefined =
     find("jaw")?.tip;
-  const behind: number = headCentre.x - neckTop;
+  const behind: number = neckRings[1]!.centre.x - neckTop;
   let jawRing: ISection = neckRings[1]!;
   if (
     jawTip !== null &&
@@ -240,28 +261,47 @@ export function resolveHumanoidRingModules(
   }
   const crownAt: (ratio: number) => IAutoMovieVector3 =
     prepareLerp(headCentre, crown);
+  // FaceBase 3D Facial Norms, age 23, European Caucasian combined group:
+  // 148.12 mm maximum width over 191.36 mm maximum length, rounded to 0.77
+  // (Weinberg et al., doi:10.1597/15-199, CDC tables 39061/DS2 pp. 3, 19).
+  // The stylized vault takes that ratio at the brow. Both measurements are
+  // skull maxima; the selection of the brow as their section is authored.
+  // Preserve the brow's circumference and front edge.
+  const cranialBreadthRatio: number = 0.77;
+  const depth: number =
+    (2 * Math.PI * head.radius) /
+    ellipsePerimeterRamanujan1(1, cranialBreadthRatio);
+  const brow: IAutoMovieVector3 = crownAt(0.35);
+  const previousBrow: ISection = section(brow, head.radius, 0.92 * head.radius);
+  brow.x += previousBrow.depth - depth;
+  const band: number = (0.75 - 0.35) / (1 - 0.35);
+  const topBand: IAutoMovieVector3 = prepareLerp(brow, crown)(band);
+  const topScale: number = Math.sqrt(1 - band * band);
   add(
     head,
     [
       jawRing,
-      section(crownAt(0.35), head.radius, head.radius * 0.92),
-      section(crownAt(0.75), head.radius * 0.85, head.radius * 0.8),
+      { centre: brow, depth, breadth: depth * cranialBreadthRatio },
+      {
+        centre: topBand,
+        depth: depth * topScale,
+        breadth: depth * topScale * cranialBreadthRatio,
+      },
     ],
     UP,
     null,
     crown,
   );
-  add(
-    chest,
-    [
-      chestRing,
-      section(shoulderCentre, chest.radius, shoulderBreadth),
-      neckRings[0]!,
-    ],
-    UP,
-    null,
-    null,
-  );
+  const neckBase: ISection = neckRings[0]!;
+  const shoulderRing: ISection = section(shoulderCentre, chest.radius, shoulderBreadth);
+  // The midpoint of a quarter-ellipse keeps the shoulder cap on the broad
+  // side of the neck-to-shoulder chord.
+  const trapezius: ISection = {
+    centre: prepareLerp(shoulderCentre, neckBase.centre)(0.5),
+    depth: (shoulderRing.depth + neckBase.depth) / 2,
+    breadth: neckBase.breadth + (shoulderBreadth - neckBase.breadth) * Math.sqrt(0.75),
+  };
+  add(chest, [chestRing, shoulderRing, trapezius, neckBase], UP, null, null);
   add(neck, neckRings, UP, null, null);
 
   const footAxes: IFootAxes = { left: undefined, right: undefined };
@@ -281,25 +321,24 @@ export function resolveHumanoidRingModules(
     // The palm's axis aims at the mean of the finger roots and its end
     // section sits at the farthest root along that axis, so every finger
     // starts on or inside the palm and no knuckle is left bare beyond it.
+    const wristCentre: IAutoMovieVector3 = at(hand);
     const mean: IAutoMovieVector3 = average(roots);
-    const toward: IAutoMovieVector3 = subtract(mean, at(hand));
+    const toward: IAutoMovieVector3 = subtract(mean, wristCentre);
     const reach: number = lengthVector3(toward);
     if (reach <= 0)
       throw new Error(
         `The palm of ${hand.bone} has no length to its fingers`,
       );
+    const palmDirection: IAutoMovieVector3 = scale(toward, 1 / reach);
     const farthest: number = Math.max(
       ...roots.map(
         (root: IAutoMovieResolveHumanoidRingModules.IBone): number =>
-          dot(
-            subtract(at(root), at(hand)),
-            toward,
-          ) / reach,
+          dot(subtract(at(root), wristCentre), palmDirection),
       ),
     );
     const knuckles: IAutoMovieVector3 = addVector3(
-      at(hand),
-      scale(toward, farthest / reach),
+      wristCentre,
+      scale(palmDirection, farthest),
     );
     const across: IAutoMovieVector3 = subtract(at(roots[0]!), at(roots[3]!));
     const width: number =
@@ -312,10 +351,11 @@ export function resolveHumanoidRingModules(
     add(
       hand,
       [
-        section(at(hand), wrist, wrist),
+        hingeBevel(wristCentre, palmDirection, wrist, -1),
+        section(wristCentre, wrist, wrist),
         section(knuckles, hand.radius, Math.max(width, hand.radius)),
       ],
-      subtract(knuckles, at(hand)),
+      palmDirection,
       across,
       null,
     );
@@ -462,17 +502,36 @@ export function resolveHumanoidRingModules(
       prepareLerp(start, finish);
     const last: IAutoMovieVector3 =
       setBack === 0 ? finish : lineAt(1 - setBack / length);
+    const limb: string = bone.bone.replace(/^(?:left|right)/u, "");
+    const lowerArm: boolean = limb === "LowerArm";
+    const lowerLeg: boolean = limb === "LowerLeg";
+    const upperArm: boolean = limb === "UpperArm";
+    const upperLeg: boolean = limb === "UpperLeg";
+    const startIsHinge: boolean = lowerArm || lowerLeg;
+    const endIsHinge: boolean = upperArm || upperLeg || lowerArm;
+    const proximal: number = startIsHinge
+      ? Math.min(bone.radius, boneAt(bone.parent!).radius)
+      : bone.radius;
+    // Forearm belly at 0.215 of its elbow-to-stylion length (four scanned
+    // reference bodies). Calf at the mean of ANSUR 1988 men's and women's
+    // axial sites measured down from the knee: 0.346 and 0.359.
+    const middleShare: number = lowerArm ? 0.215 : lowerLeg ? 0.3525 : 0.5;
+    const middleRadius: number =
+      upperArm || upperLeg ? (bone.radius + distal) / 2 : bone.radius;
+    const sections: ISection[] = [
+      section(start, proximal, proximal),
+      section(lineAt(middleShare), middleRadius, middleRadius),
+      section(last, distal, distal),
+    ];
+    if (startIsHinge || endIsHinge) {
+      const unitAxis: IAutoMovieVector3 = scale(axis, 1 / length);
+      if (startIsHinge)
+        sections.unshift(hingeBevel(start, unitAxis, proximal, -1));
+      if (endIsHinge) sections.push(hingeBevel(last, unitAxis, distal, 1));
+    }
     add(
       bone,
-      [
-        { centre: start, depth: bone.radius, breadth: bone.radius },
-        {
-          centre: lineAt(0.5),
-          depth: bone.radius,
-          breadth: bone.radius,
-        },
-        { centre: last, depth: distal, breadth: distal },
-      ],
+      sections,
       outlineAxis ?? axis,
       outlineAxis === undefined ? null : crossVector3(outlineAxis, UP),
       null,

@@ -7,12 +7,14 @@ import type {
   IAutoMovieRecoverySourceLineage,
 } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryPlaneFrame } from "../mesh-measurement/createRecoveryPlaneFrame";
 import { observeRecoverySlabs } from "./observeRecoverySlabs";
 
 describe("observeRecoverySlabs", (): void => {
   /** A closed right tetrahedron; the plane z = 1 cuts one closed triangle through faces 1, 2 and 3. */
-  const plane: IAutoMoviePlaneFrame = createRecoveryPlaneFrame([0, 0, 0], [0, 0, 1], [0, 1, 0]);
+  const plane: IAutoMoviePlaneFrame = requireRecoveryValue(createRecoveryPlaneFrame([0, 0, 0], [0, 0, 1], [0, 1, 0]));
   const closed: IAutoMovieRecoverySourceLineage = {
     coordinateMm: 1,
     contourIndex: 0,
@@ -49,7 +51,7 @@ describe("observeRecoverySlabs", (): void => {
         phases.push(`${phase} ${done}/${total}`);
       },
     });
-    assert.ok(result.success);
+    assert.ok(result.success && result.value !== null);
     assert.deepEqual([result.operator, result.type], ["source-slabs-v1", "complete"]);
     assert.deepEqual(phases, ["source-slab-cuts 0/1", "source-slab-cuts 1/1", "source-slabs 0/0"]);
     assert.deepEqual(result.value.frame, saved.frame);
@@ -74,17 +76,42 @@ describe("observeRecoverySlabs", (): void => {
   test("refuses a foreign saved section and an unbound raw population", (): void => {
     const foreign = observeRecoverySlabs({ ...input, savedSections: [{ ...saved, sourceIdentity: "other" }] });
     assert.deepEqual(
-      [foreign.type, foreign.diagnostics],
+      [foreign.type, recoveryReasons(foreign)],
       ["refused", ["Saved section 1 has a different caller source, selection, exact-alias policy or physical frame"]],
     );
     const unbound = observeRecoverySlabs({ ...input, savedSections: [{ ...saved, sourceLineage: [] }] });
-    assert.deepEqual([unbound.type, unbound.diagnostics], ["refused", ["Saved section 1: saved and raw contour counts differ"]]);
+    assert.deepEqual([unbound.type, recoveryReasons(unbound)], ["refused", ["Saved section 1: saved and raw contour counts differ"]]);
   });
 
-  test("stops before work when cancelled and fails on an unresolved plane", (): void => {
+  test("stops before work when cancelled and refuses an unresolved plane at its source", (): void => {
     const cancelled = observeRecoverySlabs(input, { cancelled: (): boolean => true });
-    assert.deepEqual([cancelled.type, cancelled.diagnostics], ["cancelled", ["Cancelled before source slab observation"]]);
+    assert.equal(cancelled.success, false);
+    assert.equal(cancelled.value, null);
+    assert.deepEqual([cancelled.type, recoveryReasons(cancelled)], ["cancelled", ["Recovery cancelled at source-slab-admission"]]);
+    assert.equal(cancelled.errors[0]?.path, "source-slab-admission");
     const parallel = observeRecoverySlabs({ ...input, reference: [0, 0, 2] });
-    assert.deepEqual([parallel.type, parallel.diagnostics], ["failed", ["Plane reference is parallel to its normal"]]);
+    assert.ok(!parallel.success);
+    assert.equal(parallel.value, null);
+    assert.deepEqual([parallel.type, parallel.errors[0]?.path, recoveryReasons(parallel)], [
+      "refused", "$input.reference", ["Plane reference is parallel to its normal"],
+    ]);
+  });
+
+  test("retains a bound cut when cancelled before observing slabs", (): void => {
+    const completed: ReturnType<typeof observeRecoverySlabs> = observeRecoverySlabs(input);
+    assert.ok(completed.success);
+    const controller: AbortController = new AbortController();
+    const cancelled: ReturnType<typeof observeRecoverySlabs> = observeRecoverySlabs(input, {
+      cancelled: (): boolean => controller.signal.aborted,
+      onProgress: (phase: string, completed: number): void => {
+        if (phase === "source-slab-cuts" && completed === 1) controller.abort();
+      },
+    });
+    assert.equal(cancelled.success, false);
+    assert.equal(cancelled.type, "cancelled");
+    assert.equal(cancelled.errors[0]?.path, "source-slab-cuts");
+    assert.deepEqual(cancelled.value?.sections.map(({ coordinateMm }) => coordinateMm), [1]);
+    assert.deepEqual(cancelled.value?.slabs, []);
+    assert.deepEqual(cancelled.warnings, completed.warnings);
   });
 });

@@ -7,6 +7,7 @@ import type {
   IAutoMovieRecoveryChartBatch,
   IAutoMovieRecoveryChartBoundary,
   IAutoMovieRecoveryChartInventory,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryPendingChartObservation,
   IAutoMovieRecoveryScalarIntervalsSelection,
 } from "@automovie/interface";
@@ -102,16 +103,18 @@ export function publishRecoveryAtlasObservation(
   const fitReports: IRecoveryAtlasObservationPublishFitReport[] = [];
   for (const result of batch) {
     const prepared: IAutoMovieRecoveryPendingChartObservation | undefined =
-      pendingByName.get(result.name);
+      pendingByName.get(result.value.name);
     if (!prepared)
       throw new Error("A common-network result lost its private source owner");
     if (!result.success) {
       prepared.outcomes.push({
         component: prepared.component,
         chart: null,
-        proposedChart: result.name,
+        proposedChart: result.value.name,
         sourceFaces: prepared.sourceFaces,
-        reason: result.reason,
+        reason: result.errors.map(({ reason }): string => reason).join("; "),
+        findings: result.errors,
+        ...(result.warnings ? { warnings: result.warnings } : {}),
       });
       const key: string = `${prepared.interval}:${prepared.component}`;
       if (!failedSelectedComponents.has(key)) {
@@ -120,9 +123,11 @@ export function publishRecoveryAtlasObservation(
       }
       continue;
     }
-    const { fit, chart } = result;
+    const { fit, chart, name, sharedBoundaryQualified } = result.value;
+    if (fit === null || chart === null)
+      throw new Error("A fitted chart result omitted its chart or fit");
     fittedCharts.push({
-      name: result.name,
+      name,
       controlsMm: fit.controlsMm,
       patches: fit.patches,
       partition: fit.partition,
@@ -142,7 +147,7 @@ export function publishRecoveryAtlasObservation(
         controlIds: patch.controlIds.map((id: number): number => offset + id),
       });
     charts.push({
-      id: result.name,
+      id: name,
       interval: prepared.interval,
       beforeMm: prepared.beforeMm,
       afterMm: prepared.afterMm,
@@ -153,6 +158,7 @@ export function publishRecoveryAtlasObservation(
       joint: fit.joint,
       areaObservation: fit.areaObservation,
       refinement: fit.refinement,
+      ...(result.warnings ? { warnings: result.warnings } : {}),
       map: {
         qualified: fit.map.qualified,
         residual: fit.map.residual,
@@ -182,14 +188,14 @@ export function publishRecoveryAtlasObservation(
       diskConstruction: prepared.diskConstruction,
       commonBoundaryNetwork: {
         scope: "entire-selected-chart-domain",
-        succeeded: result.sharedBoundaryQualified,
-        networkMeasuredPointChangeMm: result.networkMaximumPointChangeMm,
-        diagnostics: result.diagnostics,
+        succeeded: sharedBoundaryQualified,
+        networkMeasuredPointChangeMm: result.value.networkMaximumPointChangeMm,
+        diagnostics: result.value.diagnostics,
       },
       physicalGradientLengthMm: input.physicalGradientLengthMm ?? 0,
       externalBoundaryAuthorityQualified:
         prepared.externalBoundaryAuthorityQualified &&
-        result.sharedBoundaryQualified,
+        sharedBoundaryQualified,
       boundary: fit.boundary.map(
         (boundary: (typeof fit.boundary)[number], side: number): object => ({
           authorityId: chart.boundaries[side]!.id,
@@ -205,11 +211,11 @@ export function publishRecoveryAtlasObservation(
         "all-selected-families-share-declared-physical-subarcs; physical-gradient-fit-is-not-exact-G1; global-neighbor-and-cut-bank-qualification-remains-explicit",
     });
     fitReports.push({
-      id: result.name,
+      id: name,
       qualified: fit.qualified,
       externalBoundaryAuthorityQualified:
         prepared.externalBoundaryAuthorityQualified &&
-        result.sharedBoundaryQualified,
+        sharedBoundaryQualified,
       patches: fit.patches.map(
         (patch: (typeof fit.patches)[number]): string => patch.id,
       ),
@@ -219,7 +225,7 @@ export function publishRecoveryAtlasObservation(
     for (const face of prepared.sourceFaces) representedFaces.add(face);
     prepared.outcomes.push({
       component: prepared.component,
-      chart: result.name,
+      chart: name,
       sourceFaces: prepared.sourceFaces,
       qualified: fit.qualified,
       reason: null,
@@ -228,7 +234,7 @@ export function publishRecoveryAtlasObservation(
     });
     observe?.({
       phase: "common-network-chart-fit",
-      chart: result.name,
+      chart: name,
       representedCharts: charts.length,
       pendingCharts: pending.length,
       rows: fit.areaObservation.rows,
@@ -246,9 +252,9 @@ export function publishRecoveryAtlasObservation(
     | undefined;
   let boundaryAuthorities: IAutoMovieBicubicAtlasGeometry["boundaryAuthorities"],
     boundaryBindings: IAutoMovieBicubicAtlasGeometry["boundaryBindings"];
-  try {
-    const merged: IAutoMovieRecoveryChartAssembly.IResult =
-      assembleRecoveryChart(fittedCharts);
+  const mergedResult: ReturnType<typeof assembleRecoveryChart> = assembleRecoveryChart(fittedCharts);
+  if (mergedResult.success) {
+    const merged: IAutoMovieRecoveryChartAssembly.IResult = mergedResult.value;
     boundaryAuthorities = merged.boundaryAuthorities;
     boundaryBindings = merged.boundaryBindings;
     controls.length = 0;
@@ -268,11 +274,12 @@ export function publishRecoveryAtlasObservation(
       unmatchedBoundarySpans: merged.unmatchedBoundarySpans,
     };
     assembly = assembled;
-  } catch (failure: unknown) {
+  } else {
     assembly = {
       failed: true,
+      findings: mergedResult.errors,
       diagnostics: [
-        `Canonical boundary assembly failed; finite independently fitted charts retained: ${failure instanceof Error ? failure.message : String(failure)}`,
+        `Canonical boundary assembly failed; finite independently fitted charts retained: ${mergedResult.errors.map(({ reason }): string => reason).join("; ")}`,
       ],
     };
   }
@@ -410,6 +417,7 @@ interface IRecoveryAtlasObservationPublishFitReportJoint {
 interface IRecoveryAtlasObservationPublishAssembly {
   diagnostics: string[];
   failed: true;
+  findings: readonly IAutoMovieRecoveryError.IAdmission[];
 }
 
 interface IRecoveryAtlasObservationPublishFitReport {

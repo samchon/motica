@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { requireGeometryValue as admitted } from "../internal/test/engine/geometry/requireGeometryValue";
+import { readGeometryRefusal } from "../internal/test/engine/geometry/readGeometryRefusal";
 import { describe, test } from "vitest";
 import type {
   AutoMovieVector3Tuple,
@@ -119,7 +121,7 @@ describe("AutoMovieEngineViewLoft.create", (): void => {
       ],
     };
     const at = (chain: IAutoMovieLoftChain, s: number, t: number): AutoMovieVector3Tuple =>
-      AutoMovieEngineLoftPoint.point(chain, s, t);
+      admitted(AutoMovieEngineLoftPoint.point(chain, s, t));
     const phases: number[] = [0, 0.7, 2, -1.2, Math.PI];
 
     // 1.
@@ -176,8 +178,8 @@ describe("AutoMovieEngineViewLoft.create", (): void => {
       }
 
     // 5.
-    assert.throws(() =>
-      at(
+    assert.match(readGeometryRefusal(
+      AutoMovieEngineLoftPoint.point(
         {
           ...plain,
           sectionSpans: [
@@ -193,6 +195,6 @@ describe("AutoMovieEngineViewLoft.create", (): void => {
         },
         50,
         0,
-      ), "an inside law with no taper is refused");
+      )), /needs a positive taper/, "an inside law with no taper is refused");
   });
 });

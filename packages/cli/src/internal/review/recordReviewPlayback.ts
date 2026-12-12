@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import type { AutoMovieCliReviewTypes } from "../../review/AutoMovieCliReviewTypes";
 import { planCaptureChromiumLaunch } from "../capture/planCaptureChromiumLaunch";
 
-/** Record an Inspector playback through a browser context. */
+/** Record an inspector playback through a browser context. */
 export async function recordReviewPlayback(
   props: AutoMovieCliReviewTypes.PlaybackProps,
 ): Promise<AutoMovieCliReviewTypes.PlaybackRecord> {

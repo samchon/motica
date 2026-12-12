@@ -13,7 +13,7 @@ import { refrigeratorApplianceConstruction } from "./refrigeratorApplianceConstr
 export function createRefrigeratorArchetype(
   params: AutoMovieArchetypeRefrigerator.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRefrigerator.Affordance,
   AutoMovieArchetypeRefrigerator.Dimension
 > {

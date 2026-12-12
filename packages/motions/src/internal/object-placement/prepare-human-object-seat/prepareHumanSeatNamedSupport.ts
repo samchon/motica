@@ -5,12 +5,14 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanSeated,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanSeatNamedSupport } from "./IHumanSeatNamedSupport";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * One affordance a seat names for a side of its sitter, resolved once; none
@@ -22,44 +24,52 @@ export function prepareHumanSeatNamedSupport(
   field: "footrests" | "handholds",
   side: AutoMovieHumanSide,
   id: string | undefined,
-): IHumanSeatNamedSupport | undefined {
-  if (id === undefined) return undefined;
+): IAutoMovieResult<IHumanSeatNamedSupport | null, IAutoMovieMotionError, null> {
+  if (id === undefined) return { success: true, value: null };
   const named: IAutoMovieAffordance | undefined = affordances.find(
     (affordance: IAutoMovieAffordance): boolean => affordance.id === id,
   );
   if (named === undefined)
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "affordance",
-      axis: field,
-      value: id,
-      feasible: {
-        kind: "alternatives",
-        values: affordances.map(
-          (affordance: IAutoMovieAffordance): string => affordance.id,
-        ),
-      },
-      reason: `the seat ${seat.id} names ${id} for its sitter's ${side} ${field === "footrests" ? "foot" : "hand"}, and the object has no such affordance`,
-      fix: "name one of the object's affordances, or give the object the one it names",
-    });
+    return {
+      success: false,
+      value: null,
+      errors: [{
+        ...toHumanMotionError({
+          kind: "affordance",
+          axis: field,
+          value: id,
+          feasible: {
+            kind: "alternatives",
+            values: affordances.map(
+              (affordance: IAutoMovieAffordance): string => affordance.id,
+            ),
+          },
+          reason: `the seat ${seat.id} names ${id} for its sitter's ${side} ${field === "footrests" ? "foot" : "hand"}, and the object has no such affordance`,
+          fix: "name one of the object's affordances, or give the object the one it names",
+        }),
+        path: `${field}.${side}`,
+      }],
+    };
   return {
-    id: named.id,
-    frame: (
-      world: IAutoMovieRigidTransform,
-    ): IAutoMovieMotionHumanSeated.IHandhold => ({
-      position: AutoMovieEngineVector3.add(
-        world.position,
-        AutoMovieEngineQuaternion.rotateVector(
-          world.rotation,
-          named.frame.translation,
+    success: true,
+    value: {
+      id: named.id,
+      frame: (
+        world: IAutoMovieRigidTransform,
+      ): IAutoMovieMotionHumanSeated.IHandhold => ({
+        position: AutoMovieEngineVector3.add(
+          world.position,
+          AutoMovieEngineQuaternion.rotateVector(
+            world.rotation,
+            named.frame.translation,
+          ),
         ),
-      ),
-      rotation: AutoMovieEngineQuaternion.multiply(
-        world.rotation,
-        named.frame.rotation,
-      ),
-      ...(named.aperture === undefined
-        ? {}
-        : { aperture: named.aperture }),
-    }),
+        rotation: AutoMovieEngineQuaternion.multiply(
+          world.rotation,
+          named.frame.rotation,
+        ),
+        ...(named.aperture === undefined ? {} : { aperture: named.aperture }),
+      }),
+    },
   };
 }

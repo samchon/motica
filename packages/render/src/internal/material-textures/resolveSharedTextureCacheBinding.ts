@@ -10,7 +10,7 @@ import { resolveTextureCacheBinding } from "./resolveTextureCacheBinding";
  * Issue one wrapper per distinct object binding and share it among equal ones.
  *
  * Equal object bindings make `resolveMaterialTexture` write the same state onto
- * their wrapper. A legacy string binding takes its colour space from the slot
+ * their wrapper. A bare asset-id binding takes its colour space from the slot
  * it fills, which it does not name, so it always receives a fresh wrapper.
  */
 export function resolveSharedTextureCacheBinding(

@@ -14,7 +14,7 @@ import { prepareDeclared } from "./prepareDeclared";
  * @param subject The prop.
  * @returns The reader of its frame at a film second, with the performer
  * reading the prop and their own bones, for a prop they may carry.
- * @throws {AutoMovieMotionHumanRefusal} If the selected socket chain revisits a prop at the
+ * @throws {Error} If the selected socket chain revisits a prop at the
  * same film second.
  */
 export function prepareProp(

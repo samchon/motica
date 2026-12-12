@@ -17,14 +17,12 @@ export namespace AutoMovieArchetypeSafe {
    *   their recorded band values.
    * @param seed Numeric seed for omitted dimensions. This model's bands have
    *   equal endpoints.
-   * @returns The closed safe and its resting `door` hinge frame.
-   * @throws {AutoMovieArchetypeRefusal} If hinge side or a fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeSafe.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSafe.Affordance,
     AutoMovieArchetypeSafe.Dimension
   > {

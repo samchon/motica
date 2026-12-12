@@ -20,7 +20,7 @@ import { AutoMovieEngineQuaternion } from "../../../math/AutoMovieEngineQuaterni
 import { AutoMovieEngineVector3 } from "../../../math/AutoMovieEngineVector3";
 import type { AutoMovieEngineMotionKinematics } from "../../../motion/AutoMovieEngineMotionKinematics";
 import { AutoMovieEnginePlantResidualEpsilon } from "../../../motion/AutoMovieEnginePlantResidualEpsilon";
-import type { IAutoMovieEngineChainContinuationObserver } from "../../../motion/IAutoMovieEngineChainContinuationObserver";
+import type { AutoMovieEngineChainContinuationObserver } from "../../../motion/AutoMovieEngineChainContinuationObserver";
 import { AutoMovieEngineRomTolerance } from "../../../rom/AutoMovieEngineRomTolerance";
 import type { IWorkspace as IPrepareChainFitWorkspace } from "../../motion-chain/prepare-chain-fit/IWorkspace";
 import type { IFrames as IPrepareResolvePreparedChainFramesFrames } from "../../motion-chain/prepare-resolve-prepared-chain-frames/IFrames";
@@ -57,7 +57,7 @@ export function prepareContinueHingedOrientation(
 ): (
   point: IAutoMovieVector3,
   near: IAutoMovieSwivelNear,
-  observe?: IAutoMovieEngineChainContinuationObserver,
+  observe?: AutoMovieEngineChainContinuationObserver,
 ) => IAutoMovieSeededChainFit | null {
   const { prepared, props, rig }: IPrepareChainFitWorkspace = workspace;
   if (
@@ -156,7 +156,7 @@ export function prepareContinueHingedOrientation(
   return (
     point: IAutoMovieVector3,
     near: IAutoMovieSwivelNear,
-    observe?: IAutoMovieEngineChainContinuationObserver,
+    observe?: AutoMovieEngineChainContinuationObserver,
   ): IAutoMovieSeededChainFit | null => {
     const target: IAutoMovieHingedArmSwivel.IPreparedTarget = geometry.target(
       point,

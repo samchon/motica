@@ -5,8 +5,9 @@ import {
   AutoMovieEngineSpace,
 } from "@automovie/engine";
 import type {
-  IAutoMovieEnvironmentContribution,
+  IAutoMovieResult,
   IAutoMovieEnvironmentModule,
+  IAutoMovieErrorRange,
   IAutoMovieExplicitInstanceTransform,
   IAutoMovieHeightRule,
   IAutoMovieInstancePrototypeDesign,
@@ -16,13 +17,17 @@ import type {
   IAutoMovieRandom,
   IAutoMovieTerrainRecipe,
   IAutoMovieVector3,
+  IAutoMovieArchetypeError,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeTree } from "../../nature/AutoMovieArchetypeTree";
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
 import { TREE_KINDS } from "../vegetation-geometry/TREE_KINDS";
 import { createTreeArchetype } from "../vegetation-geometry/createTreeArchetype";
+import { requireStockArchetype } from "../seeded-parameters/requireStockArchetype";
+import type { ITerrainVegetation } from "./ITerrainVegetation";
+import type { ITerrainWoodSpeciesWeight } from "./ITerrainWoodSpeciesWeight";
 
 /**
  * Plant each named wood of a terrain recipe as one explicit instance set.
@@ -50,15 +55,8 @@ import { createTreeArchetype } from "../vegetation-geometry/createTreeArchetype"
  * @param ground The accepted world height rule of the finished ground.
  * @param protectedArea The first protected feature within a radius of a world
  *   plan point, or null.
- * @returns One prototype model per planted species and one instance set per
- *   wood.
- * @throws {Error} Naming the wood for a malformed outline, spacing, count,
- *   scale or species weight, or no accepted site.
- * @throws {AutoMovieArchetypeRefusal} For a grid beyond `MAX_CELLS`, more than
- *   100,000 accepted sites without a count, or a count above the accepted
- *   sites: a `parameter` refusal of the terrain occurrence at
- *   `woods.<name>.count` or `woods.<name>.spacing` whose feasible maximum is
- *   the budget or the accepted site count.
+ * @returns The admitted model prototypes and sites with any wood-specific
+ *   refusal and its available capacity.
  */
 export function terrainWoods(
   context: IAutoMovieEnvironmentModule.IContext,
@@ -68,35 +66,37 @@ export function terrainWoods(
     center: IAutoMoviePlanarPoint,
     radius: number,
   ) => string | null,
-): Required<
-  Pick<IAutoMovieEnvironmentContribution, "instanceSets" | "models">
-> {
+): IAutoMovieResult<ITerrainVegetation, IAutoMovieArchetypeError, ITerrainVegetation | null> {
   const heightAt: (x: number, z: number) => number =
     AutoMovieEngineSpace.prepareSurfaceHeightAt({ height: ground });
   const instanceSets: IAutoMovieInstanceSetDesign[] = [];
   const models: IAutoMovieModel[] = [];
+  const errors: IAutoMovieArchetypeError[] = [];
   const origin: IAutoMovieVector3 = context.frame.translation;
   const { width, depth }: IAutoMovieTerrainRecipe.ISize = recipe.size;
   for (const [name, woods] of Object.entries(recipe.woods ?? {})) {
     const id: string = `${context.id}/woods/${name}`;
     const scale: number = woods.scale ?? 1;
     const spacing: number = woods.spacing;
-    if (spacing <= 0)
-      throw new Error(`Terrain woods "${id}" need a positive spacing.`);
-    if (scale <= 0)
-      throw new Error(`Terrain woods "${id}" need a positive scale.`);
+    const prior: number = errors.length;
+    for (const axis of ["spacing", "scale"] as const) {
+      const dimension: number = axis === "spacing" ? spacing : scale;
+      if (dimension <= 0)
+        reject(name, axis, dimension, `Terrain woods "${id}" need a positive ${axis}.`, `Give the wood a positive ${axis}.`);
+    }
     if (
       woods.count !== undefined &&
       (woods.count < 1 || woods.count > MAX_TREES)
-    )
-      throw budgetRefusal(
+    ) {
+      errors.push(budgetRefusal(
         context.id,
         `woods.${name}.count`,
         woods.count,
         { kind: "range", minimum: 1, maximum: MAX_TREES, unit: "" },
         `Terrain woods "${id}" need a count from one to 100,000: ${woods.count}.`,
         `set a count from 1 to ${MAX_TREES}`,
-      );
+      ));
+    }
     const outline: IAutoMoviePlanarPoint[] = woods.outline.map(
       ({ x, z }: IAutoMovieTerrainRecipe.IXzPoint): IAutoMoviePlanarPoint => ({
         x,
@@ -109,32 +109,30 @@ export function terrainWoods(
       },
       id,
     );
-    if (failure !== null) throw new Error(failure);
-    if (
+    if (failure !== null) {
+      reject(name, "outline", woods.outline, failure, "Give the wood a simple outline.");
+    } else if (
       outline.some(
         (p: IAutoMoviePlanarPoint): boolean =>
           p.x <= 0 || p.y <= 0 || p.x >= width || p.y >= depth,
       )
-    )
-      throw new Error(
+    ) {
+      reject(name, "outline", woods.outline,
         `Terrain woods "${id}" need an outline strictly inside the parcel.`,
+        "Move the outline inside the parcel.",
       );
+    }
 
     // The weighted species in a fixed order, each with its own prototype.
-    const seed: string = AutoMovieEngineRandom.deriveSeed(
-      String(context.seed ?? 0),
-      "woods",
-      name,
-    );
-    const weights: [AutoMovieArchetypeTree.Kind, number][] =
+    const weights: ITerrainWoodSpeciesWeight[] =
       TREE_KINDS.flatMap(
         (
           kind: AutoMovieArchetypeTree.Kind,
-        ): [AutoMovieArchetypeTree.Kind, number][] => {
+        ): ITerrainWoodSpeciesWeight[] => {
           const weight: number | undefined = (woods.species ?? { whiteOak: 1 })[
             kind
           ];
-          return weight === undefined ? [] : [[kind, weight]];
+          return weight === undefined ? [] : [{ kind, weight }];
         },
       );
     if (
@@ -146,33 +144,40 @@ export function terrainWoods(
           ),
       ) ||
       weights.some(
-        ([, weight]: [AutoMovieArchetypeTree.Kind, number]): boolean =>
-          weight <= 0,
+        ({ weight }: ITerrainWoodSpeciesWeight): boolean => weight <= 0,
       )
-    )
-      throw new Error(
+    ) {
+      reject(name, "species", woods.species,
         `Terrain woods "${id}" need positive weights for whiteOak or douglasFir.`,
+        "Use positive weights for the available species.",
       );
+    }
+    if (errors.length !== prior) continue;
+    const seed: string = AutoMovieEngineRandom.deriveSeed(
+      String(context.seed ?? 0),
+      "woods",
+      name,
+    );
     const total: number = weights.reduce(
       (
         sum: number,
-        [, weight]: [AutoMovieArchetypeTree.Kind, number],
+        { weight }: ITerrainWoodSpeciesWeight,
       ): number => sum + weight,
       0,
     );
-    const prototypes: ReturnType<typeof createTreeArchetype>[] =
+    const prototypes: Extract<ReturnType<typeof createTreeArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"][] =
       weights.map(
-        ([kind]: [AutoMovieArchetypeTree.Kind, number]): ReturnType<
+        ({ kind }: ITerrainWoodSpeciesWeight): Extract<ReturnType<
           typeof createTreeArchetype
-        > =>
-          createTreeArchetype(
+        >, IAutoMovieResult.ISuccess<unknown>>["value"] =>
+          requireStockArchetype(createTreeArchetype(
             { id: `${id}/${kind}`, kind },
             deriveArchetypeSeed(context.seed ?? 0, "woods", name, kind),
-          ),
+          )),
       );
     const trunk: number = Math.max(
       ...prototypes.map(
-        (tree: ReturnType<typeof createTreeArchetype>): number =>
+        (tree: Extract<ReturnType<typeof createTreeArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"]): number =>
           (tree.dimensions.dbh! * scale) / 2,
       ),
     );
@@ -193,15 +198,17 @@ export function terrainWoods(
     const cell: number = 1.5 * spacing;
     const columns: number = Math.ceil((maxX - minX) / cell);
     const rows: number = Math.ceil((maxZ - minZ) / cell);
-    if (columns * rows > MAX_CELLS)
-      throw budgetRefusal(
+    if (columns * rows > MAX_CELLS) {
+      errors.push(budgetRefusal(
         context.id,
         `woods.${name}.spacing`,
         columns * rows,
         { kind: "range", minimum: null, maximum: MAX_CELLS, unit: "cells" },
         `Terrain woods "${id}" need ${columns * rows} grid cells, more than ${MAX_CELLS}.`,
         "widen the spacing or shrink the outline",
-      );
+      ));
+      continue;
+    }
     const random: IAutoMovieRandom = AutoMovieEngineRandom.createRandom(seed);
     const sites: ISite[] = [];
     for (let row: number = 0; row < rows; ++row)
@@ -231,8 +238,8 @@ export function terrainWoods(
         // species takes what remains.
         let remaining: number = (pick / 4294967296) * total;
         let species: AutoMovieArchetypeTree.Kind =
-          weights[weights.length - 1]![0];
-        for (const [kind, weight] of weights.slice(0, -1)) {
+          weights[weights.length - 1]!.kind;
+        for (const { kind, weight } of weights.slice(0, -1)) {
           if (remaining < weight) {
             species = kind;
             break;
@@ -258,36 +265,37 @@ export function terrainWoods(
     sites.sort(
       (a: ISite, b: ISite): number => a.key - b.key || a.index - b.index,
     );
-    if (sites.length === 0)
-      throw new Error(`Terrain woods "${id}" have no site to plant.`);
-    const count: number = woods.count ?? sites.length;
-    if (count > sites.length)
-      throw budgetRefusal(
+    if (sites.length === 0) {
+      reject(name, "outline", woods.outline, `Terrain woods "${id}" have no site to plant.`,
+        "Increase the planting area or reduce the spacing.");
+      continue;
+    }
+    const requested: number = woods.count ?? sites.length;
+    if (requested > sites.length)
+      errors.push(budgetRefusal(
         context.id,
         `woods.${name}.count`,
-        count,
+        requested,
         { kind: "range", minimum: 1, maximum: sites.length, unit: "" },
-        `Terrain woods "${id}" cannot plant ${count} trees (${sites.length} sites fit).`,
+        `Terrain woods "${id}" cannot plant ${requested} trees (${sites.length} sites fit).`,
         `lower the count to ${sites.length} or less, or narrow the spacing`,
-      );
-    if (count > MAX_TREES)
-      throw budgetRefusal(
+      ));
+    if (requested > MAX_TREES)
+      errors.push(budgetRefusal(
         context.id,
         `woods.${name}.count`,
-        count,
+        requested,
         { kind: "range", minimum: 1, maximum: MAX_TREES, unit: "" },
         `Terrain woods "${id}" accept ${sites.length} sites, more than ${MAX_TREES}.`,
         `set a count of at most ${MAX_TREES} or widen the spacing`,
-      );
+      ));
+    const count: number = Math.min(requested, sites.length, MAX_TREES);
     for (const tree of prototypes) models.push({ ...tree });
     instanceSets.push({
       id,
       model: prototypes[0]!.id,
       prototypes: weights.map(
-        ([kind, weight]: [
-          AutoMovieArchetypeTree.Kind,
-          number,
-        ]): IAutoMovieInstancePrototypeDesign => ({
+        ({ kind, weight }: ITerrainWoodSpeciesWeight): IAutoMovieInstancePrototypeDesign => ({
           id: kind,
           model: `${id}/${kind}`,
           weight,
@@ -315,7 +323,16 @@ export function terrainWoods(
       },
     });
   }
-  return { instanceSets, models };
+  const value: ITerrainVegetation = { instanceSets, models };
+  return errors.length === 0
+    ? { success: true, value }
+    : { success: false, value: instanceSets.length === 0 ? null : value, errors };
+
+  function reject(name: string, field: string, value: unknown, reason: string, fix: string): void {
+    errors.push(createArchetypeError({
+      kind: "parameter", archetype: context.id, axis: `woods.${name}.${field}`, value, reason, fix,
+    }));
+  }
 }
 
 /**
@@ -357,11 +374,11 @@ function budgetRefusal(
   archetype: string,
   axis: string,
   value: number,
-  feasible: AutoMovieArchetypeRefusal.IRange,
+  feasible: IAutoMovieErrorRange,
   reason: string,
   fix: string,
-): AutoMovieArchetypeRefusal {
-  return new AutoMovieArchetypeRefusal({
+): IAutoMovieArchetypeError {
+  return createArchetypeError({
     kind: "parameter",
     archetype,
     axis,

@@ -1,3 +1,4 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
 import {
   AutoMovieRenderSceneLayout,
   AutoMovieRenderSceneResource,
@@ -21,14 +22,16 @@ export namespace GalleryCard {
    * @param variant Its first kind, or the empty text when it has none.
    * @returns The card.
    */
-  export function build(subject: string, variant: string): IGalleryCard {
-    const built: GalleryArchetype.IBuilt = GalleryArchetype.build({
+  export function build(subject: string, variant: string): IAutoMovieResult<IGalleryCard, IAutoMovieArchetypeError, null> {
+    const prepared = GalleryArchetype.build({
       subject,
       variant,
       seed: null,
       state: {},
       affordances: false,
     });
+    if (!prepared.success) return { ...prepared, value: null };
+    const built = prepared.value;
     const model: IAutoMovieRenderModelObject =
       AutoMovieRenderSceneLayout.buildModel(built.archetype);
     const scene: THREE.Scene = new THREE.Scene();
@@ -74,7 +77,7 @@ export namespace GalleryCard {
       );
     camera.lookAt(target);
 
-    return {
+    const value: IGalleryCard = {
       scene,
       camera,
       turn: (radians: number): void => {
@@ -84,5 +87,6 @@ export namespace GalleryCard {
         model.object,
       ),
     };
+    return { ...prepared, value };
   }
 }

@@ -1,6 +1,8 @@
 import type { IAutoMovieLoftChain } from "../construction/IAutoMovieLoftChain";
 import type { IAutoMovieLoftContract } from "../construction/IAutoMovieLoftContract";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieHumanBodyCalibration } from "./IAutoMovieHumanBodyCalibration";
 import type { IAutoMovieHumanBodyFrame } from "./IAutoMovieHumanBodyFrame";
@@ -36,7 +38,7 @@ export namespace IAutoMovieHumanBodySources {
      * Explicit common neck scalar/section/frame request; no metadata read
      * invokes its constraints.
      */
-    common(): ICommon;
+    common(): IAutoMovieResult<ICommon, IAutoMovieGeometryError, null>;
 
     /** Shared source stature in calibration mm, without acquiring a head source. */
     readonly stature: number;
@@ -81,31 +83,31 @@ export namespace IAutoMovieHumanBodySources {
      * Explicit actual cut/seat request from the common scalar family; a head or
      * S00 original never pays this unrelated legacy receiver implicitly.
      */
-    neckBoundary(): IAutoMovieHumanNeckBoundary.IOutput;
+    neckBoundary(): IAutoMovieResult<IAutoMovieHumanNeckBoundary.IOutput, IAutoMovieGeometryError, null>;
 
     /**
      * Explicit head-original request, using the same preceding neck controls as
      * production.
      */
-    headSource(): IAutoMovieHumanHeadLane.IPrepared;
+    headSource(): IAutoMovieResult<IAutoMovieHumanHeadLane.IPrepared, IAutoMovieGeometryError, null>;
 
     /**
      * Explicit common legacy trunk constraints, without a raw neck or full head
      * prerequisite.
      */
-    trunkSolution(): IAutoMovieHumanTrunkSolution;
+    trunkSolution(): IAutoMovieResult<IAutoMovieHumanTrunkSolution, IAutoMovieGeometryError, null>;
 
     /**
      * Body-owned bone/rest/hand descriptors from shared datum and public
      * inputs, without head/eye construction.
      */
-    bodyAnatomy(): IAutoMovieHumanSkeletonLaw.IOutput;
+    bodyAnatomy(): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null>;
 
     /**
      * Explicit actual legacy raw request; metadata and property reads never
      * invoke it.
      */
-    neckRaw(): IAutoMovieLoftChain;
+    neckRaw(): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null>;
 
     /**
      * Explicitly completed production metadata, retained in this same
@@ -162,7 +164,7 @@ export namespace IAutoMovieHumanBodySources {
     trunkInputs: IAutoMovieHumanTrunkInputs;
 
     /** Explicit genuine coupled-parent request supplied by the production owner. */
-    completeLeg?: () => void;
+    completeLeg?: () => IAutoMovieResult<null, IAutoMovieGeometryError>;
   }
 
   /**

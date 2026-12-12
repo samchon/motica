@@ -1,5 +1,6 @@
 import type { AutoMovieArchetypeEquineExpressionCue } from "../../animals/AutoMovieArchetypeEquineExpressionCue";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { EquineExpressionAdmissionChannel } from "./EquineExpressionAdmissionChannel";
 import type { EquineExpressionAdmissionHeld } from "./EquineExpressionAdmissionHeld";
 
@@ -8,16 +9,14 @@ import type { EquineExpressionAdmissionHeld } from "./EquineExpressionAdmissionH
  * clearances that agree with their acts.
  * @param archetype The animal's producer name, for a refusal.
  * @param cues The cues.
- * @returns The held cues.
- * @throws {AutoMovieArchetypeRefusal} For a malformed window, overlapping
- * cues on a channel or a clearance its act contradicts.
+ * @returns The held cues or a finding for their windows or clearances.
  */
 export function admitEquineExpressionAdmission(
   archetype: string,
   cues: readonly AutoMovieArchetypeEquineExpressionCue.Cue[],
-): readonly EquineExpressionAdmissionHeld[] {
-  function refuse(axis: string, value: unknown, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<readonly EquineExpressionAdmissionHeld[]> {
+  function refuse(axis: string, value: unknown, reason: string, time: number): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis,
@@ -25,6 +24,7 @@ export function admitEquineExpressionAdmission(
       feasible: null,
       reason,
       fix: "Give each cue a window longer than twice its ease, one cue at a time per channel, and a clearance its act allows.",
+      location: { filmTime: time },
     });
   }
   const held: EquineExpressionAdmissionHeld[] = [];
@@ -33,7 +33,7 @@ export function admitEquineExpressionAdmission(
       continue;
     }
     if (cue.ease <= 0 || 2 * cue.ease > cue.to - cue.from)
-      refuse("ease", cue.ease, `a ${cue.kind} cue needs from + 2 ease <= to`);
+      return refuse("ease", cue.ease, `a ${cue.kind} cue needs from + 2 ease <= to`, cue.from);
     if (cue.kind === "reach") {
       // Acts whose muzzle touches its target.
       const touching: boolean =
@@ -46,12 +46,13 @@ export function admitEquineExpressionAdmission(
         cue.act === "bite" ||
         cue.act === "suckle";
       if (touching ? cue.gap !== 0 : cue.gap <= 0)
-        refuse(
+        return refuse(
           "gap",
           cue.gap,
           touching
             ? `a ${cue.act} touches its target, so its clearance is zero`
             : "a sniff keeps a positive clearance",
+          cue.from,
         );
     }
     held.push(cue);
@@ -68,17 +69,18 @@ export function admitEquineExpressionAdmission(
   const ordered: EquineExpressionAdmissionHeld[] = [...held].sort(
     (p: EquineExpressionAdmissionHeld, q: EquineExpressionAdmissionHeld): number => p.from - q.from,
   );
-  ordered.forEach((cue: EquineExpressionAdmissionHeld, index: number): void => {
+  for (const [index, cue] of ordered.entries()) {
     // The latest earlier cue on the same channel.
     let before: EquineExpressionAdmissionHeld | undefined;
     for (let k: number = index - 1; k >= 0 && before === undefined; --k)
       if (channel(ordered[k]!) === channel(cue)) before = ordered[k];
     if (before !== undefined && cue.from < before.to)
-      refuse(
+      return refuse(
         "cues",
         channel(cue),
         `two cues overlap on the ${channel(cue)} channel at ${cue.from} s`,
+        cue.from,
       );
-  });
-  return held;
+  }
+  return { success: true, value: held };
 }

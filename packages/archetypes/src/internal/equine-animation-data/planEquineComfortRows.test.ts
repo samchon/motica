@@ -8,10 +8,11 @@ import { prepareEquineBodyPose } from "../equine-body-placement/prepareEquineBod
 import type { IEquineStanceRowsState } from "../equine-footing/IEquineStanceRowsState";
 import { EQUINE_COMFORT_LOAD } from "./EQUINE_COMFORT_LOAD";
 import { planEquineComfortRows } from "./planEquineComfortRows";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("planEquineComfortRows", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare" }, 45);
-  const body = prepareEquineBodyPose(horse);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare" }, 45));
+  const body = requireArchetypeFixture(prepareEquineBodyPose(horse));
   const nowhere: IAutoMovieVector3 = { x: Number.NaN, y: Number.NaN, z: Number.NaN };
   const start: IEquineStanceRowsState = {
     trunk: { rotation: AutoMovieEngineQuaternion.identity(), translation: { x: 0, y: 0, z: 0 } },

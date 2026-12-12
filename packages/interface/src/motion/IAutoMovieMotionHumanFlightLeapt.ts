@@ -2,9 +2,6 @@ import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 
 /** A leap's measure (`AutoMovieMotionHumanFlight.measureLeap`). */
 export interface IAutoMovieMotionHumanFlightLeapt {
-  /** Measured. */
-  success: true;
-
   /** Seconds in the air. */
   duration: number;
 

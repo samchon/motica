@@ -1,4 +1,5 @@
 import type { IAutoMovieRecoveryMeshIncidencePreparation } from "..";
+import type { AutoMovieRecoveryBudgetCallback } from "./AutoMovieRecoveryBudgetCallback";
 
 /**
  * Callable source terminal observation from physically registered closed-loop
@@ -27,7 +28,7 @@ export namespace IAutoMovieRecoverySourceTerminalsObservation {
     seeds: readonly IInputSeed[];
 
     /** Optional synchronous checkpoint invoked before observing a seed. */
-    checkpoint?: () => void;
+    checkpoint?: AutoMovieRecoveryBudgetCallback.Checkpoint;
   }
 
   /** One element of `seeds` of `IInput`. */

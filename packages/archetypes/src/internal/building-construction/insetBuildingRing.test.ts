@@ -2,11 +2,13 @@ import { nclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieProfilePoint } from "@automovie/interface";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
+import { assertBuildingRefusal } from "./assertBuildingRefusal";
 import { insetBuildingRing } from "./insetBuildingRing";
 
 test("insets a counterclockwise square by the setback on every side", (): void => {
-  const inner: IAutoMovieProfilePoint[] = insetBuildingRing(
+  const inner: IAutoMovieProfilePoint[] = requireArchetypeFixture(insetBuildingRing(
     [
       { x: 0, y: 0 },
       { x: 4, y: 0 },
@@ -15,7 +17,7 @@ test("insets a counterclockwise square by the setback on every side", (): void =
     ],
     0.5,
     "room",
-  );
+  ));
   const expected: IAutoMovieProfilePoint[] = [
     { x: 0.5, y: 0.5 },
     { x: 3.5, y: 0.5 },
@@ -35,13 +37,12 @@ test("returns the ring unchanged for a zero setback", (): void => {
     { x: 2, y: 0 },
     { x: 0, y: 2 },
   ];
-  assert.deepEqual(insetBuildingRing(ring, 0, "room"), ring);
+  assert.deepEqual(requireArchetypeFixture(insetBuildingRing(ring, 0, "room")), ring);
 });
 
 test("refuses a setback that reverses an inset edge", (): void => {
-  assert.throws(
-    () =>
-      insetBuildingRing(
+  assertBuildingRefusal(
+    insetBuildingRing(
         [
           { x: 0, y: 0 },
           { x: 1, y: 0 },
@@ -51,6 +52,6 @@ test("refuses a setback that reverses an inset edge", (): void => {
         0.6,
         "level.room",
       ),
-    /^Error: level\.room has a collapsed wall setback/,
+    /^level\.room has a collapsed wall setback/,
   );
 });

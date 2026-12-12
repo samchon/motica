@@ -1,41 +1,24 @@
-
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanRangeChecked } from "./prepareHumanRangeChecked";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareHumanRangeChecked", () => {
   const check = prepareHumanRangeChecked(90, "shoulder.flexion");
 
   test("accepts sourced degrees at zero, interior, and upper endpoint", () => {
-    check({ type: "explicit", degrees: 0, source: "AAOS 1965" });
-    check({ type: "explicit", degrees: 45, source: "AAOS 1965" });
-    check({ type: "explicit", degrees: 90, source: "AAOS 1965" });
+    for (const degrees of [0, 45, 90])
+      assert.equal(requireMotionValue(check({ type: "explicit", degrees, source: "AAOS 1965" })), degrees);
   });
 
   test("rejects blank or whitespace-only sources", () => {
-    assert.throws(
-      () => check({ type: "explicit", degrees: 30, source: "" }),
-      /Explicit degrees state their source/,
-    );
-    assert.throws(
-      () => check({ type: "explicit", degrees: 30, source: "   " }),
-      /Explicit degrees state their source/,
-    );
+    for (const source of ["", "   "])
+      assert.match(readMotionFinding(check({ type: "explicit", degrees: 30, source })).reason, /Explicit degrees state their source/);
   });
 
   test("refuses negative degrees or degrees exceeding the bound", () => {
-    assert.throws(
-      () => check({ type: "explicit", degrees: -0.5, source: "AAOS 1965" }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "shoulder.flexion",
-    );
-    assert.throws(
-      () => check({ type: "explicit", degrees: 90.5, source: "AAOS 1965" }),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.axis === "shoulder.flexion",
-    );
+    for (const degrees of [-0.5, 90.5])
+      assert.equal(readMotionFinding(check({ type: "explicit", degrees, source: "AAOS 1965" })).path, "shoulder.flexion");
   });
 });

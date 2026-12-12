@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieAffordance, IAutoMovieArchetypeError } from "@automovie/interface";
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedEquipment } from "../../animals/AutoMovieArchetypeQuadrupedEquipment";
 import { DOG_RECIPE_UNITS } from "../quadruped-anatomy/DOG_RECIPE_UNITS";
@@ -32,12 +32,14 @@ function builder(): AutoMovieArchetypeBuilder<
   });
 }
 
-function refusal(axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieArchetypeRefusal &&
+function assertRefused(plan: IQuadrupedEquipmentPlan, axis: string): void {
+  const error: IAutoMovieArchetypeError | undefined = plan.findings.at(-1);
+  assert.ok(
+    isArchetypeError(error) &&
     error.archetype === "ox" &&
     error.axis === axis &&
-    error.feasible === null;
+    error.feasible === null,
+  );
 }
 
 describe("prepareQuadrupedEquipmentPlan", (): void => {
@@ -73,23 +75,25 @@ describe("prepareQuadrupedEquipmentPlan", (): void => {
 
   test("refuses nonpositive lengths, negative clearance and lengths above their fit", (): void => {
     const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
-    assert.throws(() => plan.positive("yoke.width", 0), refusal("yoke.width"));
-    plan.nonnegative("yoke.clearance", 0);
-    assert.throws(() => plan.nonnegative("yoke.clearance", -1e-9), refusal("yoke.clearance"));
-    plan.atMost("yoke.width", 0.5, 0.5);
-    assert.throws(() => plan.atMost("yoke.width", 0.5000001, 0.5), refusal("yoke.width"));
-    assert.throws(() => plan.atMost("yoke.width", 0, 0), refusal("yoke.width"));
-    assert.throws(() => plan.admitHook("pack.hook", { ...HOOK, depth: 0 }), refusal("pack.hook.depth"));
-    assert.throws(
-      () => plan.rod("bar", 0.01, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, "#000000"),
-      refusal("bar.length"),
-    );
+    assert.equal(plan.positive("yoke.width", 0), false);
+    assertRefused(plan, "yoke.width");
+    assert.equal(plan.nonnegative("yoke.clearance", 0), true);
+    assert.equal(plan.nonnegative("yoke.clearance", -1e-9), false);
+    assertRefused(plan, "yoke.clearance");
+    assert.equal(plan.atMost("yoke.width", 0.5, 0.5), true);
+    assert.equal(plan.atMost("yoke.width", 0.5000001, 0.5), false);
+    assertRefused(plan, "yoke.width");
+    assert.equal(plan.atMost("yoke.width", 0, 0), false);
+    assertRefused(plan, "yoke.width");
+    plan.admitHook("pack.hook", { ...HOOK, depth: 0 });
+    assertRefused(plan, "pack.hook.depth");
+    assert.equal(plan.rod("bar", 0.01, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, "#000000"), false);
+    assertRefused(plan, "bar.length");
   });
 
   test("refuses a hook whose top overflows above its bearing", (): void => {
     const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox");
-    assert.throws(
-      () =>
+    assert.equal(
         plan.hook(
           "h",
           "leftLoad",
@@ -97,10 +101,10 @@ describe("prepareQuadrupedEquipmentPlan", (): void => {
           { ...HOOK, depth: Number.MAX_VALUE },
           "#000000",
         ),
-      refusal("pack.hook.depth"),
+      false,
     );
-    assert.throws(
-      () =>
+    assertRefused(plan, "pack.hook.depth");
+    assert.equal(
         plan.hook(
           "h",
           "hitch",
@@ -108,8 +112,9 @@ describe("prepareQuadrupedEquipmentPlan", (): void => {
           { ...HOOK, depth: Number.MAX_VALUE },
           "#000000",
         ),
-      refusal("yoke.hook.depth"),
+      false,
     );
+    assertRefused(plan, "yoke.hook.depth");
   });
 
   test("admits each bar and pad against the copied body spheres", (): void => {
@@ -119,28 +124,27 @@ describe("prepareQuadrupedEquipmentPlan", (): void => {
     ]);
     centre.y = 100;
     // The bar passes 0.5 below the hump's centre: a 0.3 - 0.01 gap.
-    plan.rod("bar", 0.01, { x: -1, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, "#000000", 0.28);
-    assert.throws(
-      () => plan.rod("bar2", 0.01, { x: -1, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, "#000000", 0.3),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal && error.axis === "equipment.bar2",
-    );
-    assert.throws(
-      () => plan.box("pad", { x: 0.2, y: 0.2, z: 0.2 }, { x: 0, y: 0.5, z: 0 }, "#000000"),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieArchetypeRefusal && error.axis === "equipment.pad",
-    );
+    assert.equal(plan.rod("bar", 0.01, { x: -1, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, "#000000", 0.28), true);
+    assert.equal(plan.rod("bar2", 0.01, { x: -1, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, "#000000", 0.3), false);
+    assertRefused(plan, "equipment.bar2");
+    assert.equal(plan.box("pad", { x: 0.2, y: 0.2, z: 0.2 }, { x: 0, y: 0.5, z: 0 }, "#000000"), false);
+    assertRefused(plan, "equipment.pad");
   });
 
   test("admits the bridge inputs before lifting it over a met sphere", (): void => {
     const plan: IQuadrupedEquipmentPlan = prepareQuadrupedEquipmentPlan("ox", [
       { id: "hump", radius: 0.2, centre: { x: 0, y: 1, z: 0 } },
     ]);
-    assert.ok(plan.bridgeHeight(0.5, 0.3, 0, 0.01, 0) > 1.21);
+    const raised: number | null = plan.bridgeHeight(0.5, 0.3, 0, 0.01, 0);
+    assert.ok(raised !== null && raised > 1.21);
     assert.equal(plan.bridgeHeight(0.5, 0.3, 5, 0.01, 0), 0.5);
-    assert.throws(() => plan.bridgeHeight(0, 0.3, 0, 0.01, 0), refusal("pack.bridge.height"));
-    assert.throws(() => plan.bridgeHeight(0.5, 0, 0, 0.01, 0), refusal("pack.bridge.halfSpan"));
-    assert.throws(() => plan.bridgeHeight(0.5, 0.3, 0, 0, 0), refusal("pack.bridge.radius"));
-    assert.throws(() => plan.bridgeHeight(0.5, 0.3, 0, 0.01, -1), refusal("pack.clearance"));
+    assert.equal(plan.bridgeHeight(0, 0.3, 0, 0.01, 0), null);
+    assertRefused(plan, "pack.bridge.height");
+    assert.equal(plan.bridgeHeight(0.5, 0, 0, 0.01, 0), null);
+    assertRefused(plan, "pack.bridge.halfSpan");
+    assert.equal(plan.bridgeHeight(0.5, 0.3, 0, 0, 0), null);
+    assertRefused(plan, "pack.bridge.radius");
+    assert.equal(plan.bridgeHeight(0.5, 0.3, 0, 0.01, -1), null);
+    assertRefused(plan, "pack.clearance");
   });
 });

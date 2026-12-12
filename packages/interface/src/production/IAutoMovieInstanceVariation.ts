@@ -14,6 +14,9 @@ export interface IAutoMovieInstanceVariation {
   /**
    * Seeded visibility probability in [0, 1]; omission keeps every procedural
    * slot visible.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   visibleProbability?: number;
 
@@ -22,6 +25,8 @@ export interface IAutoMovieInstanceVariation {
    * decodes them with `srgbHexToLinearColor`, as it does model palettes.
    * `IAutoMovieColor` instead stores linear components and a derived hex label,
    * so use the same conversion when moving a swatch into that contract.
+   *
+   * @minItems 1
    */
   palette: string[];
 
@@ -33,10 +38,18 @@ export interface IAutoMovieInstanceVariation {
 export namespace IAutoMovieInstanceVariation {
   /** The `scale` of `IAutoMovieInstanceVariation`. */
   export interface IScale {
-    /** Positive lower endpoint. */
+    /**
+     * Positive lower endpoint.
+     *
+     * @exclusiveMinimum 0
+     */
     min: number;
 
-    /** Positive upper endpoint, at least min. */
+    /**
+     * Positive upper endpoint, at least min.
+     *
+     * @exclusiveMinimum 0
+     */
     max: number;
   }
 

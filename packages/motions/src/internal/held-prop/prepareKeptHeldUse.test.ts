@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 import { prepareKeptHeldUse } from "./prepareKeptHeldUse";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 function unexpectedRead(): never {
   throw new Error("Admission must precede reading the body and tool");
@@ -22,33 +23,22 @@ const UNREAD: Parameters<typeof prepareKeptHeldUse>[0] = {
 };
 
 test("keeps no grasp when no held tool use is requested", (): void => {
-  assert.equal(prepareKeptHeldUse(UNREAD, "right", {}, null), null);
+  assert.equal(requireMotionValue(prepareKeptHeldUse(UNREAD, "right", {}, null)), null);
 });
 
 test("refuses a second handle without a primary grasp", (): void => {
-  assert.throws(
-    () => prepareKeptHeldUse(UNREAD, "right", { other: "support" }, null),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "parameter" &&
-      error.axis === "other" &&
-      error.value === "support",
-  );
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareKeptHeldUse(UNREAD, "right", { other: "support" }, null));
+  assert.deepEqual([finding.kind, finding.axis, finding.value], ["parameter", "other", "support"]);
 });
 
 test("requires a working point on the held tool and a body region", (): void => {
   const grasp = { handle: "grip", line: "square" } as const;
-  assert.throws(
-    () =>
-      prepareKeptHeldUse(
+  const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareKeptHeldUse(
         UNREAD,
         "right",
         { prop: "cup", point: "rim", grasp },
         null,
-      ),
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.axis === "grasp" &&
-      error.value === grasp,
-  );
+  ));
+  assert.equal(finding.axis, "grasp");
+  assert.equal(finding.value, grasp);
 });

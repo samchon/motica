@@ -1,3 +1,4 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
 import { AutoMovieEngineLoftChain } from "@automovie/engine";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
@@ -13,12 +14,12 @@ export function humanTrunkNeckSeatRingAt(
   neck: IAutoMovieLoftChain,
   y: number,
 ): [number, number, number][] {
-  return AutoMovieEngineLoftChain.ring(
+  return humanCalibratedValue(AutoMovieEngineLoftChain.ring(
     neck,
     y,
     Array.from(
       { length: HUMAN_TRUNK_NECK_SEAT_COUNT },
       (_: unknown, i: number): number => (2 * Math.PI * i) / HUMAN_TRUNK_NECK_SEAT_COUNT,
     ),
-  );
+  ));
 }

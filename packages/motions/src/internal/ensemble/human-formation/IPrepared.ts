@@ -1,5 +1,7 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanFormation,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,13 +28,10 @@ export interface IPrepared {
    * The formation's frame at a film second: its origin and heading.
    *
    * @param t Film seconds.
-   * @param read Reads the guide's placed root, for a guide frame.
    * @returns The origin, world metres, and the heading, degrees.
-   * @throws {AutoMovieMotionHumanRefusal} When a guide frame is read without a reader.
    */
   frame(
     t: number,
-    read?: IAutoMovieMotionHumanFormation.Reader,
   ): IAutoMovieMotionHumanFormation.IFrameResult;
 
   /**
@@ -40,16 +39,11 @@ export interface IPrepared {
    * a film second.
    *
    * @param index The slot.
-   * @returns The slot at film seconds `t`; `read` reads the guide's placed
-   * root, for a guide frame.
-   * @throws {RangeError} When the slot lies outside the formation.
+   * @returns A slot reader or a finding naming an unavailable slot.
    */
   slot(
     index: number,
-  ): (
-    t: number,
-    read?: IAutoMovieMotionHumanFormation.Reader,
-  ) => IAutoMovieMotionHumanFormation.ISlot;
+  ): IAutoMovieResult<(t: number) => IAutoMovieMotionHumanFormation.ISlot, IAutoMovieMotionError, null>;
 
   /**
    * A slot's way's reader, between two film seconds, sampled every `step`
@@ -59,8 +53,8 @@ export interface IPrepared {
    * @param index The slot.
    * @returns The samples in time order from the first film second `start` to
    * the last, `end`, after it; `step` is seconds between samples, `SAMPLE`
-   * when absent; `read` reads the guide's placed root, for a guide frame.
-   * @throws {RangeError} When the slot lies outside the formation.
+   * when absent.
+   *   Reports an invalid end or step before an unavailable slot.
    */
   path(
     index: number,
@@ -68,8 +62,7 @@ export interface IPrepared {
     start: number,
     end: number,
     step?: number,
-    read?: IAutoMovieMotionHumanFormation.Reader,
-  ) => IAutoMovieMotionHumanFormation.ISample[];
+  ) => IAutoMovieResult<IAutoMovieMotionHumanFormation.ISample[], IAutoMovieMotionError, null>;
 
   /**
    * Which slot each member takes, read at a film second: in member order, or
@@ -79,15 +72,10 @@ export interface IPrepared {
    * @param members Where each member stands, world metres.
    * @param rule `order` keeps member order; `nearest` minimises the total
    * distance.
-   * @returns The slot of each member at film seconds `t`; `read` reads the
-   * guide's placed root, for a guide frame.
-   * @throws {AutoMovieMotionHumanRefusal} When there are more members than slots.
+   * @returns A reader for each member's slot, or a capacity finding.
    */
   assign(
     members: readonly IAutoMovieVector3[],
     rule: HumanFormationAssignRule,
-  ): (
-    t: number,
-    read?: IAutoMovieMotionHumanFormation.Reader,
-  ) => number[];
+  ): IAutoMovieResult<(t: number) => number[], IAutoMovieMotionError, null>;
 }

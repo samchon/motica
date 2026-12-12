@@ -5,6 +5,7 @@ import {
 import type {
   AutoMovieHumanoidBone,
   AutoMovieHumanoidRegion,
+  AutoMovieMotionHumanChannel,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
@@ -17,8 +18,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { readPreparedHumanPlan } from "../action-preparation/readPreparedHumanPlan";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPoseBones } from "../body-kinematics/IHumanPoseBones";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -38,6 +39,10 @@ import { SIT_ON_LAP_THIGHS } from "./SIT_ON_LAP_THIGHS";
 import { bears } from "./bears";
 import { prepareLap } from "./prepareLap";
 import { preparePlaced } from "./preparePlaced";
+import { admitLapSupport } from "./admitLapSupport";
+import { readHumanPerformerBinding } from "../human-performance-reading/readHumanPerformerBinding";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Sit on a seated partner's lap. The lap is the seated partner's thighs where
@@ -52,25 +57,34 @@ import { preparePlaced } from "./preparePlaced";
  */
 export function planSitOnLap(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSitOnLap>,
-): IAutoMovieMotionHumanActionPlan {
+): ReturnType<typeof sitPlan> {
   const p: IAutoMovieMotionHumanSitOnLap = context.params;
-  requireOtherPerformer(
+  const other: ReturnType<typeof requireOtherPerformer> = requireOtherPerformer(
     context.subject,
     p.partner,
     "a performer sits on another performer's lap",
+    context.offset,
   );
-  const partner: IAutoMovieMotionHumanPerformerReader = context.performer(
-    p.partner,
-  );
-  const lap: (bones: IAutoMovieResolvedBones) => ILap = prepareLap(
-    partner,
-    p.partner,
-  );
-  const partnerBones = partner.prepareBones(SIT_ON_LAP_LEGS);
+  if (!other.success) return other;
+  const found: ReturnType<typeof readHumanPerformerBinding> =
+    readHumanPerformerBinding(context, p.partner, 0);
+  if (!found.success) return {
+    ...found,
+    errors: found.errors.map((error: typeof found.errors[number]): typeof error =>
+      ({ ...error, axis: "partner", path: "partner" })),
+  };
+  const partner: IAutoMovieMotionHumanPerformerReader = found.value;
+  const lap: ReturnType<typeof prepareLap> = prepareLap(partner);
+  const partnerBones: ReturnType<typeof partner.prepareBones> = partner.prepareBones(SIT_ON_LAP_LEGS);
   function at(t: number): ILap {
     return lap(partnerBones(context.offset + t));
   }
-  const start: ILap = at(0);
+  function admitted(t: number): ReturnType<typeof admitLapSupport> {
+    return admitLapSupport(p.partner, at(t), partner.body.measure.thigh, context.offset + t);
+  }
+  const entry: ReturnType<typeof admitLapSupport> = admitted(0);
+  if (!entry.success) return entry;
+  const start: ILap = entry.value;
   const forward: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
     start.frame.rotation,
     { x: 0, y: 0, z: 1 },
@@ -89,17 +103,19 @@ export function planSitOnLap(
     ...(p.hold === undefined ? {} : { hold: p.hold }),
     ...(p.manner === undefined ? {} : { manner: p.manner }),
   };
-  const plan: IAutoMovieMotionHumanActionPlan = sitPlan({
+  const seated: ReturnType<typeof sitPlan> = sitPlan({
     ...context,
     params,
   });
+  if (!seated.success) return seated;
+  const plan: IAutoMovieMotionHumanActionPlan = seated.value;
   const entered: number =
     (plan.contacts.find(
       (contact: IAutoMovieMotionHumanContactWindow): boolean =>
         contact.part === "seat",
     )?.start ?? 1) * plan.end;
   const full: number =
-    plan.events.find((event): boolean => event.name === "seated")?.time ?? plan.end;
+    plan.events.find((event: typeof plan.events[number]): boolean => event.name === "seated")?.time ?? plan.end;
   const own: AutoMovieHumanoidBone = context.body.surfaces.sockets.seat.bone;
   const pelvis: IHumanPoseBones = preparePoseBones(context.body, [own]);
   const thighs: readonly IThigh[] = SIT_ON_LAP_THIGHS.map(
@@ -113,7 +129,7 @@ export function planSitOnLap(
       ),
     }),
   );
-  const resolve = prepareResolveHumanPosture(context.body);
+  const resolve: ReturnType<typeof prepareResolveHumanPosture> = prepareResolveHumanPosture(context.body);
   const placed: Placed = preparePlaced(start.frame, entered, full);
 
   // Prepare the pelvis on each thigh it bears on at a second, by the height
@@ -121,8 +137,8 @@ export function planSitOnLap(
   function prepareCheck(
     read: IAutoMovieMotionHumanActionPlan["posture"],
     t: number,
+    receiver: ILap,
   ): (correction: number) => IHumanMaterialContactPair[] {
-    const receiver: ILap = at(t);
     const source: IAutoMovieMotionHumanPosture = read(t);
     const receivers: readonly IReceiver[] = thighs.map(
       ({ surface, pair }: IThigh): IReceiver => ({
@@ -150,93 +166,104 @@ export function planSitOnLap(
       );
     };
   }
-  const preparePosture = (
+  function preparePosture(
     read: IAutoMovieMotionHumanActionPlan["posture"],
     lift: number,
-  ): IAutoMovieMotionHumanActionPlan["posture"] =>
-    (...args): IAutoMovieMotionHumanPosture =>
+  ): IAutoMovieMotionHumanActionPlan["posture"] {
+    return (...args: Parameters<typeof read>): IAutoMovieMotionHumanPosture =>
       placed(read(...args), args[0], at(args[0]), lift);
+  }
   function contactsOf(source: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanContactWindow[] {
     return source.contacts.flatMap(
-    (
-      window: IAutoMovieMotionHumanContactWindow,
-    ): IAutoMovieMotionHumanContactWindow[] =>
-      window.part !== "seat"
-        ? [window]
-        : SIT_ON_LAP_THIGHS.map(
-            (
-              region: AutoMovieHumanoidRegion,
-            ): IAutoMovieMotionHumanContactWindow => ({
-              ...window,
-              ...(window.load === undefined ? {} : { load: window.load / 2 }),
-              support: { kind: "person", subject: p.partner, region },
-            }),
-          ),
+      (
+        window: IAutoMovieMotionHumanContactWindow,
+      ): IAutoMovieMotionHumanContactWindow[] =>
+        window.part !== "seat"
+          ? [window]
+          : SIT_ON_LAP_THIGHS.map(
+              (
+                region: AutoMovieHumanoidRegion,
+              ): IAutoMovieMotionHumanContactWindow => ({
+                ...window,
+                ...(window.load === undefined ? {} : { load: window.load / 2 }),
+                support: { kind: "person", subject: p.partner, region },
+              }),
+            ),
     );
   }
-  const contacts = contactsOf(plan);
-  return {
-    ...plan,
-    contacts,
-    posture: preparePosture(plan.posture, 0),
-    preparePosture: (channels) =>
-      preparePosture(plan.preparePosture?.(channels) ?? plan.posture, 0),
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const { prepare: _prepare, ...prepared } = plan.prepare?.() ?? plan;
-      const check: (correction: number) => IHumanMaterialContactPair[] =
-        prepareCheck(prepared.posture, full);
-      function gap(correction: number): number {
-        return Math.min(
-          ...check(correction).map(
-            (pair: IHumanMaterialContactPair): number => pair.first.clearance,
-          ),
-        );
-      }
-      const range: number = context.body.measure.thighRadius;
-      const low: number = gap(-range);
-      const high: number = gap(range);
-      const lift: number =
-        AutoMovieMotionHumanBase.fitSeatHeight({
-          low: { height: -range, clearance: low },
-          high: { height: range, clearance: high },
-          clearance: gap,
-          tolerance: 0.0001,
-        }) ?? 0;
-      const held: IHumanMaterialContactPair[] = check(lift);
-      const last: IHumanMaterialContactPair[] = prepareCheck(prepared.posture, prepared.end)(
-        lift,
-      );
-      if (!bears(held) || !bears(last))
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "reach",
-          axis: "partner",
-          value: p.partner,
-          reason:
-            "both displayed thighs cannot continue to bear the seated pelvis",
-          fix: "keep the receiver seated with both thighs under the sitter",
-        });
-      const bearing: IAutoMovieMotionHumanActionPlan["contacts"] =
-        contactsOf(prepared).map(
-        (
-          window: IAutoMovieMotionHumanContactWindow,
-        ): IAutoMovieMotionHumanContactWindow => {
-          if (window.part !== "seat" || window.support.kind !== "person")
-            return window;
-          const destination: ReturnType<typeof personContactSupport> =
-            personContactSupport(window.support);
-          if (destination.type !== "region") return window;
-          const index: number =
-            destination.region === SIT_ON_LAP_THIGHS[0] ? 0 : 1;
-          return { ...window, material: held[index]!.first };
-        },
-      );
-      return {
-        ...prepared,
-        contacts: bearing,
-        posture: preparePosture(prepared.posture, lift),
-        preparePosture: (channels) =>
-          preparePosture(prepared.preparePosture?.(channels) ?? prepared.posture, lift),
-      };
-    },
+  if (context.settled !== true)
+    return { ...seated, value: carry(plan, contactsOf(plan), 0) };
+  if (context.stops !== undefined && context.stops.length !== 0) plan.stop?.(context.stops);
+  const settled: ReturnType<typeof readPreparedHumanPlan> = withContactWarnings(readPreparedHumanPlan(plan), seated);
+  if (!settled.success) return settled.value === null ? settled : {
+    ...settled, value: carry(settled.value, contactsOf(settled.value), 0),
   };
+  const { prepare: _prepare, stop: _stop, ...prepared }: IAutoMovieMotionHumanActionPlan = settled.value;
+  const loaded: ReturnType<typeof admitLapSupport> = admitted(full);
+  if (!loaded.success) return withContactWarnings(loaded, settled);
+  const final: ReturnType<typeof admitLapSupport> = prepared.end === full ? loaded : admitted(prepared.end);
+  if (!final.success) return withContactWarnings(final, settled, loaded);
+  const check: (correction: number) => IHumanMaterialContactPair[] =
+    prepareCheck(prepared.posture, full, loaded.value);
+  function gap(correction: number): number {
+    return Math.min(
+      ...check(correction).map(
+        (pair: IHumanMaterialContactPair): number => pair.first.clearance,
+      ),
+    );
+  }
+  const range: number = context.body.measure.thighRadius;
+  const low: number = gap(-range);
+  const high: number = gap(range);
+  const lift: number =
+    AutoMovieMotionHumanBase.fitSeatHeight({
+      low: { height: -range, clearance: low },
+      high: { height: range, clearance: high },
+      clearance: gap,
+      tolerance: 0.0001,
+    }) ?? 0;
+  const held: IHumanMaterialContactPair[] = check(lift);
+  const last: IHumanMaterialContactPair[] = prepared.end === full
+    ? held
+    : prepareCheck(prepared.posture, prepared.end, final.value)(lift);
+  const missed: number | undefined = !bears(held) ? full : !bears(last) ? prepared.end : undefined;
+  if (missed !== undefined)
+    return withContactWarnings(refuseHumanMotion({
+      kind: "reach",
+      axis: "partner",
+      value: p.partner,
+      reason:
+        "both displayed thighs cannot continue to bear the seated pelvis",
+      fix: "keep the receiver seated with both thighs under the sitter",
+    }, context.offset + missed, (missed === full ? loaded : final).value.frame.position), settled, loaded, final === loaded ? undefined : final);
+  const bearing: IAutoMovieMotionHumanActionPlan["contacts"] =
+    contactsOf(prepared).map(
+      (
+        window: IAutoMovieMotionHumanContactWindow,
+      ): IAutoMovieMotionHumanContactWindow => {
+        if (window.part !== "seat" || window.support.kind !== "person")
+          return window;
+        const destination: ReturnType<typeof personContactSupport> =
+          personContactSupport(window.support);
+        if (destination.type !== "region") return window;
+        const index: number =
+          destination.region === SIT_ON_LAP_THIGHS[0] ? 0 : 1;
+        return { ...window, material: held[index]!.first };
+      },
+    );
+  return withContactWarnings({ success: true, value: carry(prepared, bearing, lift) }, settled, loaded, final === loaded ? undefined : final);
+
+  function carry(
+    source: IAutoMovieMotionHumanActionPlan,
+    contacts: IAutoMovieMotionHumanActionPlan["contacts"],
+    lift: number,
+  ): IAutoMovieMotionHumanActionPlan {
+    return {
+      ...source,
+      contacts,
+      posture: preparePosture(source.posture, lift),
+      preparePosture: (channels: readonly AutoMovieMotionHumanChannel[]): IAutoMovieMotionHumanActionPlan["posture"] =>
+        preparePosture(source.preparePosture?.(channels) ?? source.posture, lift),
+    };
+  }
 }

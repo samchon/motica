@@ -32,7 +32,8 @@ export function prepareShownHumanPlaybackPose(
     if (performer === undefined) continue;
     const { end, last }: IHumanSimulationReading = reading;
     layers.push({
-      start: reading.record.window.start,
+      start: reading.start,
+      prefix: reading.record === null,
       end,
       last,
       pose: preparePoseFromHumanSimulation(reading, performer),
@@ -42,7 +43,7 @@ export function prepareShownHumanPlaybackPose(
 
   // A window that ends where it starts, before the film's end, shows nothing.
   const admitted: IHumanPlaybackLayer[] = layers.filter(
-    ({ start, end, last }: IHumanPlaybackLayer): boolean => last || start < end,
+    ({ start, end, last, prefix }: IHumanPlaybackLayer): boolean => last || prefix || start < end,
   );
   if (admitted.length === 0)
     return (_t: number, base: IAutoMoviePose): IAutoMoviePose => base;
@@ -60,15 +61,17 @@ export function prepareShownHumanPlaybackPose(
   const active: (leaf: number) => readonly number[] = preparePlaybackOrdinals(
     times.length,
     (cover): void => {
-      for (const [index, { start, end, last }] of admitted.entries())
-        cover(after(start) - 1, last ? times.length - 1 : after(end) - 2, index);
+      for (const [index, { start, end, last, prefix }] of admitted.entries())
+        cover(after(start) - 1, last ? times.length - 1 : after(end) - (prefix ? 1 : 2), index);
     },
   );
   return (t: number, base: IAutoMoviePose): IAutoMoviePose => {
     if (t < times[0]!) return base;
     let pose: IAutoMoviePose = base;
-    for (const index of active(after(t) - 1))
-      pose = admitted[index]!.pose(t, pose);
+    for (const index of active(after(t) - 1)) {
+      const layer = admitted[index]!;
+      if (!layer.prefix || t <= layer.end) pose = layer.pose(t, pose);
+    }
     return pose;
   };
 }

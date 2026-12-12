@@ -42,7 +42,7 @@ function counting(reader: SceneTrack.IReader, rows: { count: number }): SceneTra
 }
 
 function slot(bone: string): SceneTrack.IPlacement {
-  return { bone, position: [0, 0, 0], rotation: [0, 0, 0, 1] };
+  return { bone, position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 }
 
 describe("poseSceneFigures", () => {
@@ -61,13 +61,13 @@ describe("poseSceneFigures", () => {
 
     reader.seek(0.5);
     poseSceneFigures(reader, [figure]);
-    assert.deepEqual(hips.position, [1, 1, 0]);
-    assert.deepEqual(head.position, [1, 1.7, 0]);
+    assert.deepEqual(hips.position, { x: 1, y: 1, z: 0 });
+    assert.deepEqual(head.position, { x: 1, y: 1.7, z: 0 });
 
     reader.seek(1);
     poseSceneFigures(reader, [figure]);
-    assert.deepEqual(hips.position, [2, 1, 0]);
-    assert.deepEqual(head.position, [2, 1.8, 0]);
+    assert.deepEqual(hips.position, { x: 2, y: 1, z: 0 });
+    assert.deepEqual(head.position, { x: 2, y: 1.8, z: 0 });
 
     // The same slots and pose each seek, and only the figure's two rows.
     assert.equal(figure.pose.posed[0], hips);

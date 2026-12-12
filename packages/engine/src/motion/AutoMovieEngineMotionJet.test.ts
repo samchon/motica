@@ -28,8 +28,10 @@ describe("AutoMovieEngineMotionJet.prepare", () => {
     for (const [props, type, axis] of cases) {
       const result = Jet.prepare(props);
       assert.ok(!result.success);
-      assert.equal(result.type, type);
-      assert.equal(result.axis, axis);
+      assert.equal(result.value, null);
+      assert.equal(result.errors[0]!.cause, type);
+      assert.equal(result.errors[0]!.axis, axis);
+      assert.equal(result.errors[0]!.path, `$input.${axis}`);
     }
   });
 

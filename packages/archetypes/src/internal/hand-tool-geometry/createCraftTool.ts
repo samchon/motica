@@ -5,6 +5,7 @@ import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder"
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCraftTool } from "../../props/AutoMovieArchetypeCraftTool";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 import { CRAFT_TOOL_SIZES } from "./CRAFT_TOOL_SIZES";
 
 /**
@@ -20,16 +21,17 @@ import { CRAFT_TOOL_SIZES } from "./CRAFT_TOOL_SIZES";
  * enters, facing `+Y`.
  *
  * @param params The kind and the optional scene id.
- * @returns The tool and its contacts, metres.
- * @throws {AutoMovieArchetypeRefusal} For a kind outside the set.
+ * @returns The tool and its contacts in metres, or a finding for an unknown kind.
  */
 export function createCraftTool(
   params: AutoMovieArchetypeCraftTool.IParams,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeCraftTool.Affordance,
   AutoMovieArchetypeCraftTool.Dimension
 > {
   const kind: AutoMovieArchetypeCraftTool.Kind = params.kind;
+  if (!Object.hasOwn(CRAFT_TOOL_SIZES, kind))
+    return refuseArchetypeVariant("craftTool", "kind", kind, CRAFT_TOOL_SIZES);
   const size: AutoMovieArchetypeCraftTool.ISize = CRAFT_TOOL_SIZES[kind];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeCraftTool.Dimension> =
     new AutoMovieArchetypeDrawSession(
@@ -91,5 +93,5 @@ export function createCraftTool(
       width: 0.01,
       depth: 0.03,
     });
-  return builder.build(size.mass);
+  return { success: true, value: builder.build(size.mass) };
 }

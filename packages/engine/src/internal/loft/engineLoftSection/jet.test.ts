@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireLoftSample } from "../../test/engine/geometry/requireLoftSample";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain, IAutoMovieLoftSectionBoundary, IAutoMovieLoftSectionConnect, IAutoMovieLoftSectionConnectSpanMixed, IAutoMovieLoftSectionSourceBinding, IAutoMovieLoftSectionSourceFamily, IAutoMovieLoftViewRead, IAutoMovieLoftViewSource, IAutoMovieViewOutline } from "@automovie/interface";
 
@@ -8,7 +9,7 @@ import { read } from "../engineLoftSectionBoundary/read";
 import { jet as sectionJet } from "../engineLoftSectionNative/jet";
 import { bind } from "../engineLoftSectionSource/bind";
 import { jets } from "../engineLoftViewRead/jets";
-import { admitted } from "./admitted";
+import { requireGeometryValue as admitted } from "../../test/engine/geometry/requireGeometryValue";
 import { familyJet } from "./familyJet";
 import { nativeJet } from "./nativeJet";
 import { otherJet } from "./otherJet";
@@ -27,7 +28,7 @@ const constant = (v: number): IAutoMovieViewOutline.IOutline => {
       { site: "high", station: 10, value: v },
     ],
   });
-  if (!out.success) throw new Error(out.detail);
+  if (!out.success) throw new Error(out.errors.map(({ reason }) => reason).join("\n"));
   return out.value;
 };
 const data: IAutoMovieLoftViewSource.ISource = {
@@ -62,48 +63,48 @@ const PHI: number[] = [0.3, 2.2, 4.4];
 
 describe("jet", () => {
   test("prepares nothing for a chain without section sources or a station without an owner", () => {
-    assert.equal(jet(chain({}), 3), null);
-    assert.equal(jet(chain({ sectionSpans: [{ kind: "basis", from: 0, to: 10 }] }), 3), null);
+    assert.deepEqual(jet(chain({}), 3), { success: true, value: null });
+    assert.deepEqual(jet(chain({ sectionSpans: [{ kind: "basis", from: 0, to: 10 }] }), 3), { success: true, value: null });
   });
 
   test("reads a native source through its view jets", () => {
     const bound: IAutoMovieLoftChain = chain({ nativeSource: { kind: "view", data, rows: [row(0), row(5), row(10)] } });
-    for (const phi of PHI) assert.deepEqual(jet(bound, 3)!(phi), sectionJet(admitted(jets(data, 3)))(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(bound, 3), phi), requireLoftSample(sectionJet(admitted(jets(data, 3))), phi));
   });
 
   test("reads a layer endpoint as its family", () => {
     const family: IAutoMovieLoftChain = chain({}, [layer(0), layer(5), { ...layer(10), sectionSource: bind(layer(10), basis) }]);
-    for (const phi of PHI) assert.deepEqual(jet(family, 10)!(phi), familyJet(basis)(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(family, 10), phi), requireLoftSample(familyJet(basis), phi));
   });
 
   test("reads a native span through its bridge jets", () => {
     const law: IAutoMovieLoftSectionBoundary.IBridge = bridge(0, 5);
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [{ kind: "native", law }] });
-    for (const phi of PHI) assert.deepEqual(jet(spans, 2.5)!(phi), sectionJet(admitted(read(law, 2.5)))(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(spans, 2.5), phi), requireLoftSample(sectionJet(admitted(read(law, 2.5))), phi));
   });
 
   test("reads a mixed span's native law alone where its weight is whole and flat", () => {
     const span: IAutoMovieLoftSectionConnectSpanMixed = mixed(bind(layer(10), basis));
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [span as IAutoMovieLoftSectionConnect.ISpan] });
-    for (const phi of PHI) assert.deepEqual(jet(spans, 5)!(phi), nativeJet(span, 5)(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(spans, 5), phi), requireLoftSample(nativeJet(span, 5), phi));
   });
 
   test("reads a bound basis endpoint's family at its own station", () => {
     const span: IAutoMovieLoftSectionConnectSpanMixed = mixed(bind(layer(10), basis));
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [span as IAutoMovieLoftSectionConnect.ISpan] });
-    for (const phi of PHI) assert.deepEqual(jet(spans, 10)!(phi), familyJet(basis)(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(spans, 10), phi), requireLoftSample(familyJet(basis), phi));
   });
 
   test("reads a view basis alone where the native weight vanishes flat", () => {
     const span: IAutoMovieLoftSectionConnectSpanMixed = mixed(data);
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [span as IAutoMovieLoftSectionConnect.ISpan] });
-    for (const phi of PHI) assert.deepEqual(jet(spans, 10)!(phi), otherJet(span, 10)(phi));
+    for (const phi of PHI) assert.deepEqual(requireLoftSample(jet(spans, 10), phi), requireLoftSample(otherJet(span, 10), phi));
   });
 
   test("blends both laws by the span weight inside the span", () => {
     const span: IAutoMovieLoftSectionConnectSpanMixed = mixed(bind(layer(10), basis));
     const spans: IAutoMovieLoftChain = chain({ sectionSpans: [span as IAutoMovieLoftSectionConnect.ISpan] });
     for (const phi of PHI)
-      assert.deepEqual(jet(spans, 7.5)!(phi), jetProduct(nativeJet(span, 7.5)(phi), otherJet(span, 7.5)(phi), weight(span, 7.5)));
+      assert.deepEqual(requireLoftSample(jet(spans, 7.5), phi), jetProduct(requireLoftSample(nativeJet(span, 7.5), phi), requireLoftSample(otherJet(span, 7.5), phi), admitted(weight(span, 7.5))));
   });
 });

@@ -1,8 +1,8 @@
-import type { IAutoMovieMotionHumanVerdicts } from "@automovie/interface";
+import type { IAutoMovieActingRhythmError, IAutoMovieMotionError, IAutoMovieMotionHumanVerdicts } from "@automovie/interface";
 
 import type { IHumanVerdictInspectionPacket as Packet } from "../internal/verdict-inspection/IHumanVerdictInspectionPacket";
 import { inspectHumanVerdictReport } from "../internal/verdict-inspection/inspectHumanVerdictReport";
-import { readHumanVerdictInspection } from "../internal/verdict-inspection/readHumanVerdictInspection";
+import { readHumanVerdictInspection, readPreparedHumanMotion } from "../internal/verdict-inspection/readHumanVerdictInspection";
 
 /**
  * The verdict report of a performance as the shared inspection findings and
@@ -59,10 +59,24 @@ export namespace AutoMovieMotionHumanVerdictInspection {
    *   and the window the film shows.
    * @returns The findings and coverage rows of one inspection packet.
    * @throws {Error} When a performer has no path.
-   * @throws {AutoMovieMotionHumanRefusal} When the window does not lie within
+   * @throws {Error} When the window does not lie within
    *   the performance or ends before it starts.
    */
   export function read(source: IAutoMovieMotionHumanVerdicts.ISource): Packet {
     return readHumanVerdictInspection(source);
+  }
+
+  /**
+   * Read prepared motion findings for immediate display. Requires no pose
+   * sampling. Timed findings use the displayed film clock, and world points
+   * and untimed findings keep their authored locations.
+   *
+   * @param source The prepared performance and optional displayed window.
+   * @returns The prepared errors and warnings inside that window.
+   */
+  export function readPreparedMotion(
+    source: Pick<IAutoMovieMotionHumanVerdicts.ISource, "performance" | "start" | "end">,
+  ): readonly (IAutoMovieMotionError | IAutoMovieActingRhythmError)[] {
+    return readPreparedHumanMotion(source);
   }
 }

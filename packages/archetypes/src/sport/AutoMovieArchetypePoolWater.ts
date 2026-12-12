@@ -15,15 +15,14 @@ export namespace AutoMovieArchetypePoolWater {
    * @param params Optional fixed surface dimensions, in metres, and model id.
    * @param seed The seed for omitted dimensions. With no seed, use each band's
    *   midpoint.
-   * @returns A visual archetype with water geometry, dimensions and a placement
-   *   reference.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension is outside its
-   *   band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypePoolWater.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<"water", AutoMovieArchetypePoolWater.Dimension, null> {
+  ): AutoMovieArchetype.IAdmission<
+    AutoMovieArchetype<"water", AutoMovieArchetypePoolWater.Dimension, null>
+  > {
     return createPoolWaterArchetype(params, seed);
   }
 

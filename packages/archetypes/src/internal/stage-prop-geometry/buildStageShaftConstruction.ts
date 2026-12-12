@@ -9,6 +9,9 @@ import { STAGE_SHAFT_DISPLAY_HEIGHTS } from "./STAGE_SHAFT_DISPLAY_HEIGHTS";
 import { STAGE_SHAFT_HEIGHT } from "./STAGE_SHAFT_HEIGHT";
 import { STAGE_SHAFT_UNITS } from "./STAGE_SHAFT_UNITS";
 import type { StageShaftConstructionDecorate } from "./StageShaftConstructionDecorate";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Build a padded stage form around its hand-held base.
@@ -21,9 +24,7 @@ import type { StageShaftConstructionDecorate } from "./StageShaftConstructionDec
  * @param decorate Adds the selected silhouette's parts and contacts.
  * @param params An optional scene id and height in metres.
  * @param seed Uses the original named draw session to resolve omitted settings.
- * @returns The digital model and its authored contact frames.
- * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue profile
- *   cannot use.
+ * @returns The admitted digital model or authored input findings.
  */
 export function buildStageShaftConstruction(
   kind: AutoMovieArchetypeStageWeaponProp.Kind,
@@ -31,10 +32,13 @@ export function buildStageShaftConstruction(
   seed: number | undefined,
   shaftRatio: number,
   decorate: StageShaftConstructionDecorate,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageWeaponProp.Affordance,
   AutoMovieArchetypeStageWeaponProp.Dimension
 > {
+  if (!Object.hasOwn(STAGE_SHAFT_DISPLAY_HEIGHTS, kind))
+    return refuseArchetypeVariant("stageWeaponProp", "kind", kind, STAGE_SHAFT_DISPLAY_HEIGHTS);
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStageWeaponProp.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "stageWeaponProp",
@@ -43,12 +47,14 @@ export function buildStageShaftConstruction(
       {
         height: params.height,
       },
+      errors,
     );
   // The chosen silhouette fixes its display height unless the scene supplies one.
   const height: number =
     params.height === undefined
       ? draw.derive("height", STAGE_SHAFT_DISPLAY_HEIGHTS[kind])
       : draw.dimensions({ height: STAGE_SHAFT_HEIGHT }).height;
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeStageWeaponProp.Affordance,
     AutoMovieArchetypeStageWeaponProp.Dimension
@@ -87,5 +93,5 @@ export function buildStageShaftConstruction(
     aperture: 2 * shaftRadius,
     length: gripLength,
   });
-  return builder.build(0.2);
+  return { success: true, value: builder.build(0.2) };
 }

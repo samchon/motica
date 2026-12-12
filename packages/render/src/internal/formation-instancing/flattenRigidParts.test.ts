@@ -49,8 +49,9 @@ test("merges world-rest clones with part indices, filled colour and relief, and 
     new THREE.BufferAttribute(new Float32Array([0.25, 0.5, 0.75]), 1),
   );
 
-  const { geometry, materials }: ReturnType<typeof flattenRigidParts> =
-    flattenRigidParts(parts, "rigid pack");
+  const prepared: ReturnType<typeof flattenRigidParts> = flattenRigidParts(parts, "rigid pack");
+  assert.ok(prepared.success);
+  const { geometry, materials }: typeof prepared.value = prepared.value;
   assert.equal(retired.length, 2);
   for (const [index, clone] of retired.entries())
     assert.notEqual(clone, parts[index]!.geometry);
@@ -168,10 +169,12 @@ test("wraps owned Float32 buffers directly without subclass copies and preserves
 
   // Clear observations from fixture setup so only flattenRigidParts writes count.
   attributed.length = 0;
-  const packed: ReturnType<typeof flattenRigidParts> = flattenRigidParts(
+  const prepared: ReturnType<typeof flattenRigidParts> = flattenRigidParts(
     [rgbaMesh, bareMesh],
     "rgba pack",
   );
+  assert.ok(prepared.success);
+  const packed: typeof prepared.value = prepared.value;
   assert.ok(attributed.length > 0);
   for (const record of attributed) {
     assert.equal(
@@ -206,12 +209,6 @@ test("wraps owned Float32 buffers directly without subclass copies and preserves
     bareGeo,
     new THREE.MeshBasicMaterial(),
   );
-  assert.throws(
-    (): void => {
-      flattenRigidParts([skinned], "refuse");
-    },
-    /skinned source mesh/u,
-  );
   const morphGeo: THREE.BufferGeometry = new THREE.BufferGeometry();
   morphGeo.setAttribute(
     "position",
@@ -224,28 +221,24 @@ test("wraps owned Float32 buffers directly without subclass copies and preserves
     morphGeo,
     new THREE.MeshBasicMaterial(),
   );
-  assert.throws(
-    (): void => {
-      flattenRigidParts([morphMesh], "refuse");
-    },
-    /morph-target source geometry/u,
-  );
   const multiMesh: THREE.Mesh = new THREE.Mesh(bareGeo, [
     new THREE.MeshBasicMaterial(),
     new THREE.MeshBasicMaterial(),
   ]);
-  assert.throws(
-    (): void => {
-      flattenRigidParts([multiMesh], "refuse");
-    },
-    /multi-material source mesh/u,
-  );
-  assert.throws(
-    (): void => {
-      flattenRigidParts([], "refuse");
-    },
-    /cannot be flattened/u,
-  );
+  const refused: ReturnType<typeof flattenRigidParts> =
+    flattenRigidParts([skinned, morphMesh, multiMesh], "refuse");
+  assert.equal(refused.success, false);
+  assert.equal(refused.value, null);
+  assert.deepEqual(refused.errors.map((error) => error.path), [
+    "$input.parts[0].skin", "$input.parts[1].geometry.morphAttributes", "$input.parts[2].material",
+  ]);
+  assert.match(refused.errors[0]!.reason, /skinned source mesh/u);
+  assert.match(refused.errors[1]!.reason, /morph-target source geometry/u);
+  assert.match(refused.errors[2]!.reason, /multi-material source mesh/u);
+  const empty: ReturnType<typeof flattenRigidParts> = flattenRigidParts([], "refuse");
+  assert.equal(empty.success, false);
+  assert.equal(empty.value, null);
+  assert.match(empty.errors[0]!.reason, /cannot be flattened/u);
 
   packed.geometry.dispose();
   rgbaGeo.dispose();

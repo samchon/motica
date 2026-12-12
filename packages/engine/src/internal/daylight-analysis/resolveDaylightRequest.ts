@@ -1,7 +1,7 @@
 import {
   IAutoMovieConstraintViolation,
   IAutoMovieEnvironmentInstant,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieVector3,
   type IAutoMovieAnalysisWorkplane,
   type IAutoMovieDaylightRequest,
@@ -28,11 +28,11 @@ export function resolveDaylightRequest(
   ] as const)
     if (value.trim().length === 0)
       throw new Error(`a daylight study must state a non-blank ${label}`);
-  const validated: IAutoMovieValidation = validateEnvironmentContext({
+  const validated: IAutoMovieConstraintValidation = validateEnvironmentContext({
     context: request.context,
   });
   if (validated.success === false) {
-    const first: IAutoMovieConstraintViolation = validated.violations[0]!;
+    const first: IAutoMovieConstraintViolation = validated.errors[0]!;
     throw new Error(
       `daylight study "${request.id}" reads an invalid environment context at ${first.path}: ${first.expected}`,
     );

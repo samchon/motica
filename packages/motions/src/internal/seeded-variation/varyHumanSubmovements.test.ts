@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { varyHumanSubmovements } from "./varyHumanSubmovements";
 
 describe("varyHumanSubmovements", async () => {
@@ -14,34 +15,30 @@ describe("varyHumanSubmovements", async () => {
       [{ key: "k", distance: 0.3, target: -0.02, duration: 0.5 }, "target"],
       [{ key: "k", distance: 0.3, target: 0.02, duration: 0 }, "duration"],
     ] as const) {
-      assert.throws(
-        () => varyHumanSubmovements(context, props),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal && error.axis === axis,
-      );
+      assert.equal(readMotionFinding(varyHumanSubmovements(context, props)).path, axis);
     }
   });
 
   test("handles zero distance as a single zero-amplitude stroke", () => {
-    const move = varyHumanSubmovements(context, {
+    const move = requireMotionValue(varyHumanSubmovements(context, {
       key: "still",
       distance: 0,
       target: 0.02,
       duration: 0.5,
-    });
+    }));
     assert.equal(move.strokes.length, 1);
     assert.equal(move.strokes[0]!.amplitude, 0);
     assert.equal(move.ratio(0.5), 0);
   });
 
   test("conserves total normalized amplitude to 1 and partitions [0, 1] contiguously", () => {
-    const move = varyHumanSubmovements(context, {
+    const move = requireMotionValue(varyHumanSubmovements(context, {
       key: "reach",
       distance: 0.5,
       target: 0.01,
       duration: 0.8,
       skill: motionActionContext.skill(0, "sub"),
-    });
+    }));
     assert.ok(move.strokes.length >= 1);
     assert.equal(move.strokes[0]!.start, 0);
     assert.equal(move.strokes.at(-1)!.end, 1);

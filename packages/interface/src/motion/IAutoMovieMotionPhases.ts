@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieMotionClock } from "./IAutoMovieMotionClock";
 import type { IAutoMovieMotionEvent } from "./IAutoMovieMotionEvent";
 import type { IAutoMovieMotionInfluence } from "./IAutoMovieMotionInfluence";
@@ -65,13 +67,12 @@ export interface IAutoMovieMotionPhases<Instant extends string = string> {
    * An influence over two instants, with minimum-jerk ramps.
    *
    * @param props The opening and closing instants, the ramps and the peak.
-   * @returns The influence.
-   * @throws When the window closes at or before it opens, a ramp is
-   *   negative, the ramps exceed the window, or the peak leaves [0, 1].
+   * @returns The influence, or a null value and findings for an empty
+   *   window, invalid ramps or a peak outside [0, 1].
    */
   influence(
     props: IAutoMovieMotionPhases.IInfluence<Instant>,
-  ): IAutoMovieMotionInfluence;
+  ): IAutoMovieResult<IAutoMovieMotionInfluence, IAutoMovieMotionError, null>;
 
   /**
    * A scalar keyed at instants, such as a joint angle that drives a shape (a
@@ -85,11 +86,11 @@ export interface IAutoMovieMotionPhases<Instant extends string = string> {
    * from the first value to the second there.
    *
    * @param props The keys, in time order.
-   * @returns The scalar at a second since the action's start.
-   * @throws When there is no key, or a key falls before the one listed
-   *   before it.
+   * @returns A scalar reader, or findings for missing keys and reversed instants.
    */
-  shape(props: IAutoMovieMotionPhases.IShape<Instant>): (t: number) => number;
+  shape(
+    props: IAutoMovieMotionPhases.IShape<Instant>,
+  ): IAutoMovieResult<(t: number) => number, IAutoMovieMotionError, null>;
 }
 
 /** The phases' lengths and specifications. */
@@ -186,7 +187,12 @@ export namespace IAutoMovieMotionPhases {
     /** Seconds the weight takes to fall from the peak; 0.1 of the window when absent. */
     fall?: number;
 
-    /** The weight held between the ramps, in [0, 1]; 1 when absent. */
+    /**
+     * The weight held between the ramps, in [0, 1]; 1 when absent.
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     peak?: number;
   }
 }

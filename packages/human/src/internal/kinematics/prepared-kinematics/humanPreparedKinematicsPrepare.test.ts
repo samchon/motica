@@ -17,14 +17,14 @@ test("rebinds only a demanded joint whose pose or parent changed", () => {
   const { prepared, turns } = body(0.001);
   const chest = prepared.select(["chest", "chest"]);
   const first = prepared.evaluate({}, true, chest);
-  near(placement(first).position, [0.1, 1.3, 0.2]);
-  near(placement(first).rotation, [0, 0, 0, 1]);
+  near(Object.values(placement(first).position), [0.1, 1.3, 0.2]);
+  near(Object.values(placement(first).rotation), [0, 0, 0, 1]);
   const firstPass = ["hips", "spine", "chest"];
   assert.deepEqual(turns.reads, firstPass);
 
-  placement(first).position[0] = 9;
+  placement(first).position.x = 9;
   const repeated = prepared.evaluate({}, true, chest);
-  near(placement(repeated).position, [0.1, 1.3, 0.2]);
+  near(Object.values(placement(repeated).position), [0.1, 1.3, 0.2]);
   assert.deepEqual(
     turns.reads,
     firstPass,
@@ -45,8 +45,8 @@ test("rebinds only a demanded joint whose pose or parent changed", () => {
   const pose: IAutoMovieHumanPose = { spine: { lumbar: { flexion: 30 } } };
   const bent = prepared.evaluate(pose, true, chest);
   // At 30 degrees, the upright 20 cm chest offset moves 10 cm forward.
-  near(placement(bent).position, [0.2, 1.1 + Math.sqrt(3) / 10, 0.2]);
-  near(placement(bent).rotation, [
+  near(Object.values(placement(bent).position), [0.2, 1.1 + Math.sqrt(3) / 10, 0.2]);
+  near(Object.values(placement(bent).rotation), [
     0,
     0,
     -Math.sin(Math.PI / 12),
@@ -76,8 +76,8 @@ test("owns placement reuse separately for preparations with different scales", (
 
   const small = first.prepared.evaluate({}, false, demandFirst);
   const large = second.prepared.evaluate({}, false, demandSecond);
-  near(placement(small).position, [0.1, 1.3, 0.2]);
-  near(placement(large).position, [0.2, 2.6, 0.4]);
+  near(Object.values(placement(small).position), [0.1, 1.3, 0.2]);
+  near(Object.values(placement(large).position), [0.2, 2.6, 0.4]);
   assert.deepEqual(first.prepared.evaluate({}, false, demandFirst), small);
   assert.deepEqual(second.prepared.evaluate({}, false, demandSecond), large);
   assert.deepEqual(first.turns.reads, ["hips", "spine", "chest"]);
@@ -154,10 +154,10 @@ test("invalidates and reuses coupled shoulder-lift, forearm-hand twist, and jaw-
       const a = actual.posed[i]!;
       const e = expected.posed[i]!;
       assert.equal(a.bone, e.bone);
-      for (let k: number = 0; k < 3; ++k)
-        assert.ok(Object.is(a.position[k], e.position[k]), `${a.bone}.position[${k}]`);
-      for (let k: number = 0; k < 4; ++k)
-        assert.ok(Object.is(a.rotation[k], e.rotation[k]), `${a.bone}.rotation[${k}]`);
+      for (const axis of ["x", "y", "z"] as const)
+        assert.ok(Object.is(a.position[axis], e.position[axis]), `${a.bone}.position.${axis}`);
+      for (const axis of ["x", "y", "z", "w"] as const)
+        assert.ok(Object.is(a.rotation[axis], e.rotation[axis]), `${a.bone}.rotation.${axis}`);
     }
     return actual;
   }
@@ -218,9 +218,9 @@ test("invalidates and reuses coupled shoulder-lift, forearm-hand twist, and jaw-
   const jawShiftedPos = jawMoved.posed.find((p) => p.bone === "jaw")!.position;
   near(
     [
-      jawShiftedPos[0] - jawRestPos[0],
-      jawShiftedPos[1] - jawRestPos[1],
-      jawShiftedPos[2] - jawRestPos[2],
+      jawShiftedPos.x - jawRestPos.x,
+      jawShiftedPos.y - jawRestPos.y,
+      jawShiftedPos.z - jawRestPos.z,
     ],
     [0.006, 0, -0.004],
   );

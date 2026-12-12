@@ -11,9 +11,18 @@ import type { IAutoMovieResolvedCamera } from "./IAutoMovieResolvedCamera";
  * is not positive.
  */
 export interface IAutoMovieGrammarCameraObservation extends IAutoMovieResolvedCamera {
-  /** Vertical field of view in degrees, in `(0, 180)`. */
+  /**
+   * Vertical field of view in degrees, in `(0, 180)`.
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 180
+   */
   fovY: number;
 
-  /** Raster width divided by height; positive. */
+  /**
+   * Raster width divided by height; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   aspect: number;
 }

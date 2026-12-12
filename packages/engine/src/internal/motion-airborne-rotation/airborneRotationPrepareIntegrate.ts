@@ -2,13 +2,14 @@ import type {
   IAutoMovieIntegrateAirborneRotation,
   IAutoMovieIntegrateMotionTrajectory,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../../math/AutoMovieEngineVector3";
 import { AutoMovieEngineMotionTrajectory } from "../../motion/AutoMovieEngineMotionTrajectory";
-import { AutoMovieEngineMotionTrajectoryFailure } from "../../motion/AutoMovieEngineMotionTrajectoryFailure";
 import { prepareAirborneMomentumDefect } from "../airborne-motion/airborne-momentum-defect/prepareAirborneMomentumDefect";
 import { prepareFailure as airborneMomentumDefectPrepareFailure } from "../airborne-motion/airborne-momentum-defect/prepareFailure";
 import { airborneInstantFactor } from "../airborne-motion/airborneInstantFactor";
@@ -25,10 +26,8 @@ import { prepareInverseTensor } from "./prepareInverseTensor";
  */
 export function airborneRotationPrepareIntegrate(
   props: IAutoMovieIntegrateAirborneRotation.IProps,
-): IAutoMovieIntegrateAirborneRotation.IFlight {
+): IAutoMovieResult<IAutoMovieIntegrateAirborneRotation.IFlight, IAutoMovieTrajectoryIntegrationError> {
   const { history, momentum } = props;
-  const requestedScope: symbol | undefined = props.errorScope;
-  const errorScope: symbol = requestedScope ?? Symbol("airborne trajectory");
   const variations: readonly IAutoMovieVector3[] = props.variations ?? [];
   if (props.momentumTolerance !== undefined && props.tolerance === undefined)
     throw new Error(
@@ -41,7 +40,7 @@ export function airborneRotationPrepareIntegrate(
   if (isNativeAirborneHistory(history)) {
     const invariant: IAutoMovieIntegrateAirborneRotation.IFlight | undefined =
       solveAirborneInvariant(props);
-    if (invariant !== undefined) return invariant;
+    if (invariant !== undefined) return { success: true, value: invariant };
   }
 
   // Sensitivities guide Newton but do not feed the physical orientation.
@@ -56,9 +55,7 @@ export function airborneRotationPrepareIntegrate(
           ...props.tolerance,
           blocks: variations.length === 0 ? [] : [3 * variations.length],
         };
-  let trajectory: IAutoMovieIntegrateMotionTrajectory.ITrajectory;
-  try {
-    trajectory = AutoMovieEngineMotionTrajectory.integrateMotionTrajectory({
+  const trajectory = AutoMovieEngineMotionTrajectory.integrateMotionTrajectory({
       f: (
         t: number,
         x: readonly number[],
@@ -114,7 +111,6 @@ export function airborneRotationPrepareIntegrate(
       end: props.end,
       h: props.h,
       tolerance,
-      errorScope,
       partition: props.partition,
       rotationDefect:
         props.momentumTolerance === undefined
@@ -124,18 +120,14 @@ export function airborneRotationPrepareIntegrate(
               momentum,
               props.momentumTolerance,
             ),
-    });
-  } catch (error) {
-    if (
-      error instanceof AutoMovieEngineMotionTrajectoryFailure &&
-      error.scope === errorScope
-    )
-      throw airborneMomentumDefectPrepareFailure(
-        history,
-        momentum,
-        props.momentumTolerance,
-      )(error);
-    throw error;
-  }
-  return prepareAirborneRotationFlight(trajectory, variations.length);
+  });
+  const value = prepareAirborneRotationFlight(trajectory.value, variations.length);
+  if (trajectory.success) return { success: true, value };
+  return {
+    success: false,
+    value,
+    errors: trajectory.errors.map(airborneMomentumDefectPrepareFailure(
+      history, momentum, props.momentumTolerance,
+    )),
+  };
 }

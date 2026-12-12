@@ -1,8 +1,8 @@
-import type { IAutoMovieMotionHumanMeeting } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanMeeting, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IJoint as IHumanHoldMeshJoint } from "../interaction-mesh/human-hold-mesh/IJoint";
 import { requireHumanMeetingMeshBone } from "./requireHumanMeetingMeshBone";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Admit a declared endpoint on the mesh cast. */
 export function requireHumanMeetingMeshJoint(
@@ -10,10 +10,10 @@ export function requireHumanMeetingMeshJoint(
   axis: string,
   index: ReadonlyMap<string, number>,
   keys: readonly IAutoMovieMotionHumanMeeting.IMeshKey[],
-): IHumanHoldMeshJoint {
+): IAutoMovieResult<IHumanHoldMeshJoint, IAutoMovieMotionError, null> {
   const role: number | undefined = index.get(endpoint.role);
   if (role === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: `${axis}.role`,
       value: endpoint.role,
@@ -21,11 +21,13 @@ export function requireHumanMeetingMeshJoint(
       reason: "the contact names a role outside the key pose's cast",
       fix: "name a role that the key pose adapts",
     });
-  requireHumanMeetingMeshBone(
+  const bone: ReturnType<typeof requireHumanMeetingMeshBone> = requireHumanMeetingMeshBone(
     keys[role]!,
     endpoint.bone,
     `${axis}.bone`,
     endpoint.role,
   );
-  return { role, bone: endpoint.bone };
+  return bone.success
+    ? { ...bone, value: { role, bone: endpoint.bone } }
+    : bone;
 }

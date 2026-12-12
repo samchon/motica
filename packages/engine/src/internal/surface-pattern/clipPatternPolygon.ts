@@ -1,12 +1,12 @@
 import type { IAutoMoviePatternPoint } from "@automovie/interface";
 
-import { AutoMovieEngineGeometry } from "../../geometry/AutoMovieEngineGeometry";
+import { intersectConvexPolygons } from "../planar-intersection/intersectConvexPolygons";
 
 export function clipPatternPolygon(
   subject: readonly IAutoMoviePatternPoint[],
   clipper: readonly IAutoMoviePatternPoint[],
 ): IAutoMoviePatternPoint[] {
-  return AutoMovieEngineGeometry.intersectConvexPolygons(
+  return intersectConvexPolygons(
     subject.map((point: IAutoMoviePatternPoint): [number, number] => [
       point.u,
       point.v,

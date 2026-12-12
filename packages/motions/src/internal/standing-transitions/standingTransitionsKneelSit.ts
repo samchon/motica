@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconPoseParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { everydayKneel } from "../everyday/everydayKneel";
@@ -14,7 +13,7 @@ export function standingTransitionsKneelSit(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconPoseParams["kneelSit"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof everydayKneel> {
   return everydayKneel({
     ...context,
     params: { ...context.params, ...HUMAN_SEAT_KNEEL_SIT },

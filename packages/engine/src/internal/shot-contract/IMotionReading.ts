@@ -1,10 +1,17 @@
 import type {
+  IAutoMovieAuthoringDiagnostic,
   IAutoMovieMotion,
+  IAutoMovieResult,
   IAutoMovieTransform,
 } from "@automovie/interface";
 
-/** One skeletal motion with its prepared root-transform reader. */
+/** One skeletal motion whose root reader is prepared on its first use. */
 export interface IMotionReading {
   motion: IAutoMovieMotion;
-  rootAt: (t: number) => IAutoMovieTransform | null;
+  index: number;
+  root?: IAutoMovieResult<
+    (t: number) => IAutoMovieTransform | null,
+    IAutoMovieAuthoringDiagnostic,
+    null
+  >;
 }

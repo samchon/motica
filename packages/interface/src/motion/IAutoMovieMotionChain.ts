@@ -100,7 +100,12 @@ export namespace IAutoMovieMotionChain {
 
   /** A fixed pass budget, never a wall-clock one. */
   export interface ISolver {
-    /** The most passes; at least 1. */
+    /**
+     * The most passes; at least 1.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     iterations: number;
 
     /**

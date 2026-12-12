@@ -4,8 +4,11 @@ import type {
   AutoMovieVector3Tuple,
   IAutoMovieRecoveryChartAssembly,
   IAutoMovieRecoveryChartLeafAssembly,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 import { assembleRecoveryChartLeaf } from "./assembleRecoveryChartLeaf";
 
 /**
@@ -14,7 +17,7 @@ import { assembleRecoveryChartLeaf } from "./assembleRecoveryChartLeaf";
  */
 export function assembleRecoveryChart(
   charts: IAutoMovieRecoveryChartAssembly.ICharts,
-): IAutoMovieRecoveryChartAssembly.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartAssembly.IResult, IAutoMovieRecoveryError.IAdmission, null> {
   if (
     charts.length &&
     charts.every(
@@ -40,15 +43,31 @@ export function assembleRecoveryChart(
     boundaryUses: Map<string, number> = new Map(),
     endpoints: Map<string, Readonly<AutoMovieVector3Tuple>> = new Map();
   let maximumCanonicalRestrictionDifferenceMm: number = 0;
+  function refuse(
+    path: string,
+    value: unknown,
+    reason: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "A complete fitted tensor chart with consistent shared coefficient authorities.",
+      reason,
+      "Correct the fitted chart or register compatible oriented boundary intervals.",
+    );
+  }
   function install(
+    path: string,
     key: string,
     point: Readonly<AutoMovieVector3Tuple>,
-  ): number {
+  ): number | IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
     const existing: number | undefined = ids.get(key);
     if (existing !== undefined) {
       const old: Readonly<AutoMovieVector3Tuple> = controlsMm[existing]!;
       if (old.some((x: number, k: number): boolean => x !== point[k]))
-        throw new Error(
+        return refuse(
+          path,
+          { key, retained: old, proposed: point },
           "One declared canonical coefficient has conflicting values",
         );
       return existing;
@@ -58,7 +77,8 @@ export function assembleRecoveryChart(
     ids.set(key, id);
     return id;
   }
-  for (const chart of charts) {
+  for (const [chartIndex, chart] of charts.entries()) {
+    const chartPath: string = `$input.charts[${chartIndex}]`;
     const nu: number = chart.partition.u.length - 1,
       nv: number = chart.partition.v.length - 1,
       stride: number = 3 * nu + 1,
@@ -67,10 +87,13 @@ export function assembleRecoveryChart(
       chart.boundaries.length !== 4 ||
       chart.controlsMm.length !== stride * (3 * nv + 1)
     )
-      throw new Error(
+      return refuse(
+        chartPath,
+        { name: chart.name, boundaries: chart.boundaries.length, controls: chart.controlsMm.length },
         "A fitted tensor chart and four complete boundary authorities are required",
       );
     for (let side: number = 0; side < 4; side++) {
+      const boundaryPath: string = `${chartPath}.boundaries[${side}]`;
       const binding: (typeof chart.boundaries)[number] =
           chart.boundaries[side]!,
         knots: readonly number[] =
@@ -148,13 +171,18 @@ export function assembleRecoveryChart(
           const which: number = locateCanonicalSpan(a);
           const start: number = canonicalKnots[which]!,
             end: number = canonicalKnots[which + 1]!;
-          if (a < start || b > end || b <= a)
-            throw new Error(
+          if (!(a >= start && b <= end && b > a))
+            return refuse(
+              boundaryPath,
+              { id: binding.id, interval, start: a, end: b },
               "A canonical boundary interval crosses an unregistered coefficient knot",
             );
+          const source: AutoMovieCubicBezierControls3 | undefined = binding.canonicalCurve.spans[which];
+          if (!source)
+            return refuse(boundaryPath, { id: binding.id, interval, span: which }, "A canonical boundary interval addresses a missing cubic span");
           const restricted: AutoMovieVector3Tuple[] =
             AutoMovieEngineBernsteinSubdivision64.restrict(
-              binding.canonicalCurve.spans[which]!.map(
+              source.map(
                 (
                   point: Readonly<AutoMovieVector3Tuple>,
                 ): [number, number, number] => [point[0], point[1], point[2]],
@@ -208,22 +236,31 @@ export function assembleRecoveryChart(
             maximumCanonicalRestrictionDifferenceMm,
             Math.hypot(old[0] - point[0], old[1] - point[1], old[2] - point[2]),
           );
-          local[at] = install(controlKey, point);
+          const installed: ReturnType<typeof install> = install(boundaryPath, controlKey, point);
+          if (typeof installed !== "number") return installed;
+          local[at] = installed;
         }
       }
     }
-    for (const patch of chart.patches)
-      patches.push({
-        id: patch.id,
-        controlIds: patch.controlIds.map((id: number): number => {
-          if (local[id]! < 0)
-            local[id] = install(
-              `${chart.name}.interior.${id}`,
-              chart.controlsMm[id]!,
-            );
-          return local[id]!;
-        }),
-      });
+    for (const [patchIndex, patch] of chart.patches.entries()) {
+      const path: string = `${chartPath}.patches[${patchIndex}].controlIds`;
+      const controlIds: number[] = [];
+      for (const [index, id] of patch.controlIds.entries()) {
+        if (!Number.isSafeInteger(id) || id < 0 || id >= local.length)
+          return refuse(`${path}[${index}]`, id, "A tensor patch addresses an unknown fitted coefficient");
+        if (local[id]! < 0) {
+          const installed: ReturnType<typeof install> = install(
+            `${path}[${index}]`,
+            `${chart.name}.interior.${id}`,
+            chart.controlsMm[id]!,
+          );
+          if (typeof installed !== "number") return installed;
+          local[id] = installed;
+        }
+        controlIds.push(local[id]!);
+      }
+      patches.push({ id: patch.id, controlIds });
+    }
   }
   let sharedBoundarySpans: number = 0;
   let unmatchedBoundarySpans: number = 0;
@@ -240,7 +277,7 @@ export function assembleRecoveryChart(
     diagnostics.push(
       `Canonical boundary restriction changes fitted tensor boundary controls by at most ${maximumCanonicalRestrictionDifferenceMm} mm; add this binary64 estimate to reported observation residuals`,
     );
-  return {
+  const value: IAutoMovieRecoveryChartAssembly.IResult = {
     controlsMm,
     patches,
     diagnostics,
@@ -248,6 +285,7 @@ export function assembleRecoveryChart(
     sharedBoundarySpans,
     unmatchedBoundarySpans,
   };
+  return { success: true, value };
 }
 
 interface IRecoveryChartAssemblyPatch {

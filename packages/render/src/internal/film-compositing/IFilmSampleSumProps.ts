@@ -26,11 +26,17 @@ export interface IFilmSampleSumProps {
 
   /**
    * This sample's index, from 0.
+   *
+   * @minimum 0
+   * @multipleOf 1
    */
   index: number;
 
   /**
    * The number of samples of the second, at least 2.
+   *
+   * @minimum 2
+   * @multipleOf 1
    */
   count: number;
 

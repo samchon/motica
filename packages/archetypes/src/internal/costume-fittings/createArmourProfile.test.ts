@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieBodyMeasure } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { requireArchetypeFinding } from "../test/archetypes/requireArchetypeFinding";
 import type { AutoMovieArchetypeArmour } from "../../weapons/AutoMovieArchetypeArmour";
 import type { IArmourProfileProfile } from "./IArmourProfileProfile";
 import { createArmourProfile } from "./createArmourProfile";
@@ -21,9 +23,13 @@ const BODY: Partial<IAutoMovieBodyMeasure> = {
   shank: 0.42,
 };
 
+function profileOf(...args: Parameters<typeof createArmourProfile>): IArmourProfileProfile {
+  return requireArchetypeFixture(createArmourProfile(...args));
+}
+
 describe("createArmourProfile", (): void => {
   test("keeps an unfitted record as its outer envelope and walls it inward by the plate", (): void => {
-    const profile: IArmourProfileProfile = createArmourProfile("cuirass", "met22359", {
+    const profile: IArmourProfileProfile = profileOf("cuirass", "met22359", {
       height: 0.362,
       width: 0.305,
       depth: 0.305,
@@ -39,7 +45,7 @@ describe("createArmourProfile", (): void => {
   });
 
   test("fits a helmet's padded cavity to the head radius", (): void => {
-    const profile: IArmourProfileProfile = createArmourProfile(
+    const profile: IArmourProfileProfile = profileOf(
       "closedHelmet",
       "met23232",
       { height: 0.292, width: 0.216, depth: 0.286, mass: 2.749, thickness: 0.002, pad: 0.019 },
@@ -52,7 +58,7 @@ describe("createArmourProfile", (): void => {
   });
 
   test("fits a cuirass across the chest and from waist to shoulders", (): void => {
-    const profile: IArmourProfileProfile = createArmourProfile(
+    const profile: IArmourProfileProfile = profileOf(
       "cuirass",
       "met22359",
       { height: 0.362, width: 0.305, depth: 0.305, mass: 4.536, thickness: 0.002 },
@@ -76,7 +82,7 @@ describe("createArmourProfile", (): void => {
       ["greave", 0.05, 0.42],
     ];
     for (const [kind, radius, length] of rows) {
-      const profile: IArmourProfileProfile = createArmourProfile(
+      const profile: IArmourProfileProfile = profileOf(
         kind,
         kind === "gauntlet" ? "met23255" : kind === "vambrace" ? "met24896" : "met22970",
         dims,
@@ -89,7 +95,7 @@ describe("createArmourProfile", (): void => {
   });
 
   test("fits mail's cavity to the chest and grows its outer by the mail wall", (): void => {
-    const profile: IArmourProfileProfile = createArmourProfile(
+    const profile: IArmourProfileProfile = profileOf(
       "mail",
       "met34324",
       { height: 0.915, width: 1.43, depth: 0.62, mass: 9.0719 },
@@ -103,14 +109,15 @@ describe("createArmourProfile", (): void => {
   });
 
   test("refuses a plate that leaves no cavity", (): void => {
-    assert.throws((): void => {
+    const error: ReturnType<typeof requireArchetypeFinding> = requireArchetypeFinding(
       createArmourProfile("cuirass", "met22359", {
         height: 0.362,
         width: 0.305,
         depth: 0.305,
         mass: 4.536,
         thickness: 0.2,
-      });
-    }, AutoMovieArchetypeRefusal);
+      }),
+    );
+    assert.ok(isArchetypeError(error));
   });
 });

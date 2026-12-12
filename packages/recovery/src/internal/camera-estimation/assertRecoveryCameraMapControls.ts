@@ -1,7 +1,11 @@
 import type {
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
   IAutoMovieRecoveryCameraMapBudget,
   IAutoMovieRecoveryCameraMapPolicy,
 } from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Admit point, resection and joint-fit controls shared by the fixed triad and
@@ -10,7 +14,7 @@ import type {
 export function assertRecoveryCameraMapControls(
   policy: IAutoMovieRecoveryCameraMapPolicy,
   budget: IAutoMovieRecoveryCameraMapBudget,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieRecoveryError.IAdmission, null> {
   if (
     policy.maximumReprojectionErrorPx <= 0 ||
     policy.minimumPointParallaxDegrees <= 0 ||
@@ -27,7 +31,12 @@ export function assertRecoveryCameraMapControls(
     !insideUnitInterval(policy.maximumRotationProjectionError) ||
     policy.lossScalePx <= 0
   )
-    throw new Error("camera-admission: invalid map policy");
+    return refuseRecoveryAdmission(
+      "$input.policy", policy,
+      "A calibrated map policy with at least six resection inliers and admissible projection and sampling thresholds.",
+      "camera-admission: invalid map policy",
+      "Correct the map policy thresholds and use an unsigned 32-bit sampling seed.",
+    );
   if (
     [
       budget.maxPixels,
@@ -43,7 +52,13 @@ export function assertRecoveryCameraMapControls(
     ].some((limit: number): boolean => limit < 1) ||
     budget.minimumResectionTrials > budget.maxResectionTrials
   )
-    throw new Error("camera-admission: invalid map budget");
+    return refuseRecoveryAdmission(
+      "$input.budget", budget,
+      "Positive map limits with ordered trial bounds.",
+      "camera-admission: invalid map budget",
+      "Set positive limits and keep each minimum within its cap.",
+    );
+  return { success: true, value: undefined };
 }
 
 function insideUnitInterval(value: number): boolean {

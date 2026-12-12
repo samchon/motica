@@ -12,7 +12,7 @@ import type { IAutoMovieRelationalGoal } from "./IAutoMovieRelationalGoal";
  * The engine never interprets `capability`; it is the production's own
  * vocabulary (a verb a subject can perform), so the same schedule machinery
  * serves any film. Timing, outcomes and state come from the production's pure
- * functions handed to `AutoMovieEngineSchedule.resolve`.
+ * functions handed to `AutoMovieEngineSchedule.resolveResult`.
  */
 export interface IAutoMovieIntent {
   /** Stable id of the acting subject. */

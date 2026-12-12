@@ -1,3 +1,4 @@
+import type { IFixtureFinding } from "../../fixtureAdmission-operations/IFixtureFinding";
 import type { IAutoMovieMotionFixture } from "@automovie/interface";
 
 /**
@@ -5,17 +6,17 @@ import type { IAutoMovieMotionFixture } from "@automovie/interface";
  */
 export function spaced<Link extends string>(
   props: IAutoMovieMotionFixture.ISeesawProps<Link>,
-): IAutoMovieMotionFixture.IFailure | null {
+): (IFixtureFinding & { index: number; value: number }) | null {
   for (let k: number = 0; k < props.pushes.length; ++k) {
     const before: number = k === 0 ? props.settle : props.pushes[k - 1]!;
     const at: number = props.pushes[k]!;
     if (at >= before + props.rock) continue;
     return {
-      success: false,
+      index: k,
       axis: `pushes[${k}]`,
       value: at,
       feasible: {
-        type: "range",
+        kind: "range",
         minimum: before + props.rock,
         maximum: null,
         unit: "s",

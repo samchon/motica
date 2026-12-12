@@ -13,21 +13,41 @@ export interface IAutoMoviePhysicalMaterial {
   /** Nonblank profile-local id. */
   id: string;
 
-  /** Coulomb coefficient in [0,1]. */
+  /**
+   * Coulomb coefficient in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   friction: number;
 
-  /** Restitution in [0,1]. */
+  /**
+   * Restitution in [0,1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   restitution: number;
 
-  /** Nonnegative contact compliance, metres per newton; zero is rigid. */
+  /**
+   * Nonnegative contact compliance, metres per newton; zero is rigid.
+   *
+   * @minimum 0
+   */
   compliance: number;
 
   /**
    * Positive soft-layer depth in metres when compliance is nonzero; a rigid
    * core limits compression.
+   *
+   * @exclusiveMinimum 0
    */
   maximumCompression?: number;
 
-  /** Nonnegative dissipative contact time constant, seconds. */
+  /**
+   * Nonnegative dissipative contact time constant, seconds.
+   *
+   * @minimum 0
+   */
   damping: number;
 }

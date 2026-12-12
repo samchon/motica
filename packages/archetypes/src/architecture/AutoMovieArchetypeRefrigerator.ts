@@ -13,14 +13,13 @@ export namespace AutoMovieArchetypeRefrigerator {
    * @param params The scene identifier and any dimensions to fix inside their
    *   bands.
    * @param seed Resolves unspecified values.
-   * @returns The fixed model with its typed contacts.
-   * @throws {AutoMovieArchetypeRefusal} If a supplied override lies outside the
-   *   selected profile.
+   * @returns The admitted fixture or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeRefrigerator.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRefrigerator.Affordance,
     AutoMovieArchetypeRefrigerator.Dimension
   > {

@@ -1,8 +1,10 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -23,13 +25,12 @@ import { humanStrokeSideOf } from "../repeat-placement/humanStrokeSideOf";
  */
 export function prepareHumanKnitStitch(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanTasks.IKnitStitch>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const {
     needle, tip, restingNeedle, ready, inserted, wrapped, drawn, slipped,
     insertSeconds, wrapSeconds, drawSeconds, slipSeconds, side, digits,
   }: AutoMovieMotionHumanTasks.IKnitStitch = context.params;
-  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const timing: IAutoMovieResult<IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant>, IAutoMovieMotionError, null> = AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "insert", length: insertSeconds, fixed: true, event: false },
         { name: "inserted", length: wrapSeconds, fixed: true },
@@ -38,8 +39,40 @@ export function prepareHumanKnitStitch(
         { name: "slipped", length: 0, fixed: true },
       ],
     });
+  if (!timing.success) return timing;
+  const phases: IAutoMovieMotionHumanPhases<AutoMovieMotionHumanTasks.KnitInstant> = timing.value;
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  const working: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
+    phases,
+    prop: needle,
+    sides: [side],
+    start: "start",
+    end: "end",
+  });
+  const carried: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry>[] = [working];
+  if (restingNeedle.type === "held") {
+    const support: ReturnType<typeof humanStrokeSideOf> = humanStrokeSideOf(context, restingNeedle);
+    carried.push(support.success
+      ? AutoMovieMotionHumanCustody.prepareCarry(context, {
+          phases,
+          prop: restingNeedle.prop,
+          sides: [support.value],
+          start: "start",
+          end: "end",
+        })
+      : support);
+  }
+  const resting: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> | undefined = carried[1];
+  if (!working.success || resting?.success === false)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: !working.success && resting?.success === true
+        ? [resting, working]
+        : carried,
+    });
   const ratio: (time: number) => number = phases.linear("start", "end");
-  const trace: IAutoMovieMotionHumanPreparedPart =
+  const trace: ReturnType<typeof AutoMovieMotionHumanTrace.along> =
     AutoMovieMotionHumanTrace.along(context, {
       phases,
       start: "start",
@@ -58,39 +91,23 @@ export function prepareHumanKnitStitch(
         1,
       ],
     });
-  // The working hand keeps its needle through the stitch, and the hand that
-  // holds the resting needle keeps it there.
-  const carried: IAutoMovieMotionHumanPreparedPart[] = [
-    AutoMovieMotionHumanCustody.carry(context, { phases, prop: needle, sides: [side], start: "start", end: "end" }),
-    ...(restingNeedle.type === "held"
-      ? [
-          AutoMovieMotionHumanCustody.carry(context, {
-            phases,
-            prop: restingNeedle.prop,
-            sides: [humanStrokeSideOf(context, { type: "held", prop: restingNeedle.prop, site: tip })],
-            start: "start",
-            end: "end",
-          }),
-        ]
-      : []),
-  ];
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    base,
     parts: [
       ...carried,
       trace,
       // The fingers move on their own keys only when the author gives some;
       // without any, the grip holds as the carry set it.
-      ...(digits.length === 0
+      ...(!trace.success || digits.length === 0
         ? []
         : [
             AutoMovieMotionHumanHand.sequence(
-              AutoMovieMotionHumanAuthoring.over(context, [trace]),
+              AutoMovieMotionHumanAuthoring.over(context, [trace.value]),
               { phases, side, prop: needle, keys: digits },
             ),
           ]),
     ],
     decisive: "drawn",
-  });
+  }), timing);
 }

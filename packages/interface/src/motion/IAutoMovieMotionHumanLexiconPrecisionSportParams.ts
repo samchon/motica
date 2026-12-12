@@ -1,4 +1,5 @@
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
+import type { IAutoMovieMotionHumanForehand } from "./IAutoMovieMotionHumanForehand";
 import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
 
 /**
@@ -26,8 +27,11 @@ export interface IAutoMovieMotionHumanLexiconPrecisionSportParams {
   /** Cricket front-foot drive after the delivery bounce. */
   cricketDrive: IAutoMovieMotionHumanLexiconPrecisionSportParams.IStroke;
 
-  /** A one-handed tennis racket stroke that returns the live ball. */
-  tennisForehandReturn: IAutoMovieMotionHumanLexiconPrecisionSportParams.IStroke;
+  /**
+   * A one-handed tennis racket stroke that returns the live ball: the forehand
+   * template's own parameters (`AutoMovieMotionHumanSport.forehand`).
+   */
+  tennisForehandReturn: IAutoMovieMotionHumanForehand.IParams;
 
   /**
    * A one-handed tennis backhand: the racket shoulder leads and the ball is met
@@ -106,6 +110,8 @@ export namespace IAutoMovieMotionHumanLexiconPrecisionSportParams {
     /**
      * Positive seconds from the action start to impact. Omit for the stroke's
      * neutral timing (the row's own, provisional).
+     *
+     * @exclusiveMinimum 0
      */
     impact?: number;
 
@@ -113,6 +119,8 @@ export namespace IAutoMovieMotionHumanLexiconPrecisionSportParams {
      * Positive outgoing ball speed in metres per second. The row fixes the
      * departure inclination. No natural value is defined: choose it for the
      * beat (provisional, missing).
+     *
+     * @exclusiveMinimum 0
      */
     speed: number;
 

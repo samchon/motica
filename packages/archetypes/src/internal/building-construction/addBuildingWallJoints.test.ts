@@ -34,7 +34,7 @@ function assembly(): IBuildingAssembly {
 
 test("adds one storey-high joint element per hull, centred at mid-storey", (): void => {
   const target: IBuildingAssembly = assembly();
-  addBuildingWallJoints(
+  const result = addBuildingWallJoints(
     target,
     LEVEL,
     {
@@ -53,6 +53,7 @@ test("adds one storey-high joint element per hull, centred at mid-storey", (): v
     },
     "#ffffff",
   );
+  assert.ok(result.success);
   assert.deepEqual(
     target.environment.elements.map((element): [string, string, string | null, string | null] => [
       element.id,
@@ -75,7 +76,7 @@ test("adds one storey-high joint element per hull, centred at mid-storey", (): v
 
 test("adds nothing without hulls", (): void => {
   const target: IBuildingAssembly = assembly();
-  addBuildingWallJoints(target, LEVEL, { trims: [], hulls: [] }, "#ffffff");
+  assert.ok(addBuildingWallJoints(target, LEVEL, { trims: [], hulls: [] }, "#ffffff").success);
   assert.deepEqual(target.environment.elements, []);
   assert.deepEqual(target.environment.models, []);
 });

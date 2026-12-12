@@ -5,6 +5,9 @@ import type { IDelivery } from "./IDelivery";
 
 // Provisional screen blocking for planted deliveries. The high and low
 // landmarks and the elevation choices follow the existing sports-ball rows.
+// Every style recovers 0.55 s after the release with the hand following
+// through 0.12 arm lengths (provisional: no study of a planted throw's
+// recovery was read).
 // https://github.com/samchon/automovie/issues/3232
 export const DELIVERY: Readonly<Record<IStyledSportBallThrow["style"], IDelivery>> = {
   overarm: {
@@ -13,6 +16,8 @@ export const DELIVERY: Readonly<Record<IStyledSportBallThrow["style"], IDelivery
     spread: spread("overarm"),
     bound: 10,
     deliver: clock("overarm", 0.65),
+    recover: 0.55,
+    follow: 0.12,
   },
   underarm: {
     wrist: { x: 0.27, y: -0.68, z: 0.36 },
@@ -20,6 +25,8 @@ export const DELIVERY: Readonly<Record<IStyledSportBallThrow["style"], IDelivery
     spread: spread("underarm"),
     bound: 12,
     deliver: clock("underarm", 0.6),
+    recover: 0.55,
+    follow: 0.12,
   },
   toss: {
     wrist: { x: 0.23, y: -0.39, z: 0.42 },
@@ -27,6 +34,8 @@ export const DELIVERY: Readonly<Record<IStyledSportBallThrow["style"], IDelivery
     spread: spread("toss"),
     bound: 12,
     deliver: clock("toss", 0.5),
+    recover: 0.55,
+    follow: 0.12,
   },
 };
 

@@ -3,30 +3,22 @@ import type {
   IAutoMovieDialogueSpeakerBinding,
   IAutoMovieDialogueVisemeCompilation,
   IAutoMovieJoinDialogueVisemes,
+  IAutoMovieProductionLipSyncJoin,
 } from "@automovie/interface";
 
 export function joinDialogueVisemes(
   props: IAutoMovieJoinDialogueVisemes.IProps,
 ): IAutoMovieDialogueVisemeCompilation {
   if (props.line.speaker === undefined)
-    return {
-      join: { success: false, reason: "speaker-not-declared" },
-      timeline: null,
-    };
+    return notJoined("speaker-not-declared", "$input.line.speaker", undefined);
   const bindings: IAutoMovieDialogueSpeakerBinding[] = props.bindings.filter(
     (binding: IAutoMovieDialogueSpeakerBinding): boolean =>
       binding.speaker === props.line.speaker,
   );
   if (bindings.length === 0)
-    return {
-      join: { success: false, reason: "speaker-actor-not-found" },
-      timeline: null,
-    };
+    return notJoined("speaker-actor-not-found", "$input.bindings", props.line.speaker);
   if (bindings.length > 1)
-    return {
-      join: { success: false, reason: "speaker-actor-ambiguous" },
-      timeline: null,
-    };
+    return notJoined("speaker-actor-ambiguous", "$input.bindings", bindings);
   const binding: IAutoMovieDialogueSpeakerBinding = bindings[0]!;
   if (props.visemes.length === 0)
     throw new Error(`dialogue line "${props.line.id}" has no viseme timing`);
@@ -73,10 +65,37 @@ export function joinDialogueVisemes(
   return {
     join: {
       success: true,
-      actor: binding.actor,
-      timing: "emission",
-      composition: "mouth-layer-over-authored-expression",
+      value: {
+        type: "available",
+        actor: binding.actor,
+        timing: "emission",
+        composition: "mouth-layer-over-authored-expression",
+      },
     },
     timeline: { line: props.line.id, actor: binding.actor, ranges },
   };
+
+  function notJoined(
+    reason: IAutoMovieProductionLipSyncJoin.IUnavailable["reason"],
+    path: string,
+    value: unknown,
+  ): IAutoMovieDialogueVisemeCompilation {
+    return {
+      join: {
+        success: false,
+        value: { type: "not-run", reason },
+        errors: [{
+          domain: "constraint",
+          kind: "coverage",
+          severity: "error",
+          path,
+          value,
+          expected: "One declared actor binding for the line's speaker",
+          reason: `Dialogue line "${props.line.id}" could not bind its lip-sync actor (${reason}).`,
+          fix: "Declare the line's speaker and bind that speaker to exactly one actor.",
+        }],
+      },
+      timeline: null,
+    };
+  }
 }

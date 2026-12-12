@@ -1,5 +1,3 @@
-import type { IAutoMovieCaptureFindingDiffCompared } from "./IAutoMovieCaptureFindingDiffCompared";
-import type { IAutoMovieCaptureFindingDiffOmitted } from "./IAutoMovieCaptureFindingDiffOmitted";
 import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiagnostics";
 
 /**
@@ -22,11 +20,35 @@ import type { IAutoMovieInspectionDiagnostics } from "./IAutoMovieInspectionDiag
  * and `lacking` names the records without them.
  */
 export type IAutoMovieCaptureFindingDiff =
-  | IAutoMovieCaptureFindingDiffCompared
-  | IAutoMovieCaptureFindingDiffOmitted;
+  | IAutoMovieCaptureFindingDiff.ICompared
+  | IAutoMovieCaptureFindingDiff.IOmitted;
 
 /** Entries of a finding diff. */
 export namespace IAutoMovieCaptureFindingDiff {
+  /** Both rounds' findings, compared identity by identity. */
+  export interface ICompared {
+    /** Both rounds supplied diagnostic findings. */
+    success: true;
+
+    /** How this round's errors changed against the earlier round's. */
+    outcome: "worse" | "better" | "same";
+
+    /**
+     * One entry per finding identity of either round, in this round's first
+     * observation order, followed by entries only the earlier round has.
+     */
+    entries: IEntry[];
+  }
+
+  /** A comparison omitted because one of the records lacks diagnostics. */
+  export interface IOmitted {
+    /** At least one round could supply no diagnostic findings. */
+    success: false;
+
+    /** The records without diagnostics. */
+    lacking: ("earlier" | "current")[];
+  }
+
   /**
    * Why a finding is unmatched: one round's open coverage status over a needed
    * interval, or `not-sampled` when its coverage leaves a gap.

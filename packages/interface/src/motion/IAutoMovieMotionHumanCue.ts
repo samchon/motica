@@ -37,13 +37,19 @@ export namespace IAutoMovieMotionHumanCue {
      * Positive tempo in beats per minute. Fractional tempo is allowed. A walk
      * keeping step takes one step per beat. Quick and double time in drill use
      * 120 and 180 BPM, respectively.
+     *
+     * @exclusiveMinimum 0
      */
     bpm: number;
 
     /** Film second of the first downbeat. Defaults to 0. */
     start?: number;
 
-    /** Number of beats to emit, positive. */
+    /**
+     * Number of beats to emit, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     count: number;
 
     /** Beats per bar, positive. Defaults to 4. */

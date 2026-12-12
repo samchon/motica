@@ -26,3 +26,15 @@ test("narrows a swing-twist joint's twist and caps the flexed abduction", () => 
   assert.deepEqual(out.swingTwist, { swing: 80, twist: { min: -30, max: 90 } });
   assert.deepEqual(out.abductionFlexed, { flexion: 45, max: 20 });
 });
+
+test("caps the flexed external rotation by the twist limit", () => {
+  const own = {
+    flexion: { min: -30, max: 120 }, abduction: null, twist: { min: -45, max: 45 },
+    twistFlexed: { flexion: 90, max: 58.9 },
+  } as unknown as IAutoMovieJointConstraint;
+  assert.deepEqual(narrowed(own, limits).twistFlexed, { flexion: 90, max: 58.9 });
+  assert.deepEqual(
+    narrowed(own, { ...limits, twist: { minimum: -30, maximum: 50 } } as IAutoMovieMotionHumanLimits.IJoint).twistFlexed,
+    { flexion: 90, max: 50 },
+  );
+});

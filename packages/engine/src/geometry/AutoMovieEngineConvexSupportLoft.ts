@@ -1,4 +1,8 @@
-import type { IAutoMovieRealizeConvexSupportLoft } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieRealizeConvexSupportLoft,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import * as implementation from "../internal/loft/engineConvexSupportLoft";
 
@@ -26,10 +30,16 @@ export namespace AutoMovieEngineConvexSupportLoft {
    * budgets. Normals come from the face equations; caps and interior are not
    * emitted. The chord bound covers interpolation only, not event isolation,
    * roundoff or source fit.
+   *
+   * A failure retains the completed lateral intervals, if any.
    */
   export function realize(
     input: IAutoMovieRealizeConvexSupportLoft.IInput,
-  ): IAutoMovieRealizeConvexSupportLoft.IResult {
+  ): IAutoMovieResult<
+    IAutoMovieRealizeConvexSupportLoft.IResult,
+    IAutoMovieGeometryError,
+    IAutoMovieRealizeConvexSupportLoft.IResult | null
+  > {
     return implementation.realize(input);
   }
 }

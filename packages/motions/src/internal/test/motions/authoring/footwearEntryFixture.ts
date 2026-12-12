@@ -1,10 +1,12 @@
-import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanProp,
 } from "@automovie/interface";
+import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -15,6 +17,7 @@ import assert from "node:assert/strict";
 
 import { wardrobeTemplatePlanFixtures } from "./wardrobeTemplatePlanFixtures";
 import { motionActionContext } from "../motionActionContext";
+import { requireMotionValue } from "../requireMotionValue";
 
 /** Prepare a supported seated entry with a displayed grip on the shoe. */
 export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
@@ -23,16 +26,16 @@ export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
   held: IAutoMovieMotionHumanPosture;
 } {
   const standing = motionActionContext(body, {});
-  const down = AutoMovieMotionHumanPhases.sequence(standing, {
+  const down: IAutoMovieMotionHumanPhases<"start" | "end" | "lower" | "touch" | "settle"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(standing, {
     phases: [
       { name: "lower", length: 3.2, fixed: true, event: false },
       { name: "touch", length: 2.5, fixed: true, event: false },
       { name: "settle", length: 1, fixed: true, event: false },
     ],
-  });
-  const sit = AutoMovieMotionHumanAuthoring.prepare(standing, {
+  }));
+  const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(standing, {
     phases: down,
-    base: AutoMovieMotionHumanBase.sitDown(standing, {
+    base: requireMotionValue(AutoMovieMotionHumanBase.sitDown(standing, {
       phases: down,
       times: { contact: "touch", seated: "settle" },
       seat: {
@@ -47,9 +50,9 @@ export function footwearEntryFixture(body: IAutoMovieMotionHumanBody): {
         yaw: 0,
         depth: 0.45,
       },
-    }),
+    })),
     parts: [],
-  });
+  }));
   assert.ok(sit.ends);
   const posture: IAutoMovieMotionHumanPosture =
     AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(

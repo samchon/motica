@@ -5,6 +5,8 @@ import {
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
@@ -13,7 +15,6 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { UP as HUMAN_SUPPORT_STEP_DATA_UP } from "../../reference-frames/UP";
 import { HEAD_ON as HUMAN_SUPPORT_STEP_PLANTS_HEAD_ON } from "./HEAD_ON";
 import type { IAssigned as IHumanSupportStepPlantsAssigned } from "./IAssigned";
@@ -25,6 +26,7 @@ import { fit as humanSupportStepPlantsFit } from "./fit";
 import { holds as humanSupportStepPlantsHolds } from "./holds";
 import { local as humanSupportStepPlantsLocal } from "./local";
 import { outside } from "./outside";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /*
  * The footprints of a support step (`HumanSupportStep`): which support each of
@@ -51,11 +53,12 @@ export function prepareAssign(
   walked: IAutoMovieMotionHumanActionPlan,
   land: number,
   leave: number,
-) => IHumanSupportStepPlantsAssigned {
+) => IAutoMovieResult<IHumanSupportStepPlantsAssigned, IAutoMovieMotionError, null> {
   const {
     context,
     prepareMoved,
     fromSurfaces,
+    opening: leftSurfaces,
     ontoSurfaces,
     soles,
     level,
@@ -74,11 +77,26 @@ export function prepareAssign(
     walked: IAutoMovieMotionHumanActionPlan,
     land: number,
     leave: number,
-  ): IHumanSupportStepPlantsAssigned => {
-    const leftSurfaces: IHumanSupportStepPlantsSurface[] =
-      fromSurfaces === undefined ? [] : fromSurfaces(0);
-    const rightSurfaces: IHumanSupportStepPlantsSurface[] =
-      ontoSurfaces === undefined ? [] : ontoSurfaces(land);
+  ): IAutoMovieResult<IHumanSupportStepPlantsAssigned, IAutoMovieMotionError, null> => {
+    const arrival: ReturnType<NonNullable<typeof ontoSurfaces>> | undefined =
+      ontoSurfaces?.(land);
+    if (arrival?.success === false) return { ...arrival, value: null };
+    const rightSurfaces: IHumanSupportStepPlantsSurface[] = arrival?.value ?? [];
+    const warnings: IAutoMovieMotionError[] = [...(arrival?.warnings ?? [])];
+    const errors: IAutoMovieMotionError[] = [];
+    function observed(
+      read: IHumanSupportStepPlantsStep["fromSurfaces"],
+      down: number,
+    ): IHumanSupportStepPlantsSurface[] | null {
+      if (read === undefined) return [];
+      if (read === fromSurfaces && down === 0) return leftSurfaces;
+      if (read === ontoSurfaces && down === land) return rightSurfaces;
+      const result: ReturnType<typeof read> = read(down);
+      warnings.push(...(result.warnings ?? []));
+      if (result.success) return result.value;
+      errors.push(...result.errors);
+      return null;
+    }
     // A point carried by a support from a second of the step to another; the
     // support is read only where it moves the point.
     const prepareSpan = (
@@ -109,7 +127,7 @@ export function prepareAssign(
         : {
             kind: "prop",
             subject: prop,
-            ...(plant.site === undefined ? {} : { point: plant.site }),
+            ...(plant.surface?.id === undefined ? {} : { point: plant.surface.id }),
           };
     };
     const contacts: IAutoMovieMotionHumanContactWindow[] =
@@ -178,17 +196,13 @@ export function prepareAssign(
                 landing(leaving(point));
             } else placed = prepareSpan(from, 0, down);
             const bearing: string | undefined = plant.arrived ? onto : from;
-            const surfacesOf: ((t: number) => IHumanSupportStepPlantsSurface[]) | undefined =
+            const surfacesOf: IHumanSupportStepPlantsStep["fromSurfaces"] =
               plant.arrived ? ontoSurfaces : fromSurfaces;
-            const beside: ((t: number) => IHumanSupportStepPlantsSurface[]) | undefined =
+            const beside: IHumanSupportStepPlantsStep["fromSurfaces"] =
               plant.arrived ? fromSurfaces : ontoSurfaces;
             const mid: IAutoMovieVector3 = placed(centre);
-            const owned: IHumanSupportStepPlantsSurface[] =
-              surfacesOf === undefined
-                ? []
-                : down === 0
-                  ? leftSurfaces
-                  : surfacesOf(down);
+            const owned: IHumanSupportStepPlantsSurface[] | null = observed(surfacesOf, down);
+            if (owned === null) return window;
             const candidates: IHumanSupportStepPlantsSurface[] = owned.filter(
               (surface: IHumanSupportStepPlantsSurface): boolean => humanSupportStepPlantsHolds(surface, mid),
             );
@@ -197,7 +211,7 @@ export function prepareAssign(
                 (surface: IHumanSupportStepPlantsSurface): boolean =>
                   surface.width < Infinity && surface.depth < Infinity,
               ) ?? candidates[0];
-            if (own?.id !== undefined) plant.site = own.id;
+            if (own?.id !== undefined) plant.surface = own;
             if (window.start > 0) {
               const footprint: IAutoMovieVector3[] = sole.map(placed);
               let shift: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
@@ -206,19 +220,23 @@ export function prepareAssign(
                   own,
                   footprint,
                 );
-                if (correction === null)
-                  throw new AutoMovieMotionHumanRefusal({
+                if (correction === null) {
+                  errors.push(...humanValidationFailure(context, [{
                     kind: "reach",
                     axis: "support",
                     value: bearing,
                     reason: `the ${side} sole is larger than the support it lands on`,
                     fix: "choose a wider or deeper landing surface",
-                  });
+                  }], down, mid).errors);
+                  return window;
+                }
                 shift = plant.arrived
                   ? { ...correction, y: correction.y - humanSupportStepPlantsLocal(own, mid).y }
                   : correction;
               } else if (bearing === undefined && beside !== undefined) {
-                for (const s of beside(down)) {
+                const neighbors: IHumanSupportStepPlantsSurface[] | null = observed(beside, down);
+                if (neighbors === null) return window;
+                for (const s of neighbors) {
                   const edge: IAutoMovieVector3 =
                     AutoMovieEngineQuaternion.rotateVector(s.rotation, {
                       x: 0,
@@ -280,11 +298,14 @@ export function prepareAssign(
           return { ...window, support: supportOf(plant) };
         },
       );
+    const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> =
+      warnings.length === 0 ? {} : { warnings };
+    if (errors.length > 0) return { success: false, value: null, errors, ...notes };
     const byDown = (a: IHumanSupportStepPlantsPlant, b: IHumanSupportStepPlantsPlant): number => a.down - b.down;
     return {
-      left: leftPlants.sort(byDown),
-      right: rightPlants.sort(byDown),
-      contacts,
+      success: true,
+      value: { left: leftPlants.sort(byDown), right: rightPlants.sort(byDown), contacts },
+      ...notes,
     };
   };
 }

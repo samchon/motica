@@ -3,32 +3,19 @@ import { describe, test } from "vitest";
 import * as THREE from "three";
 
 import type { ICollisionPartSurface } from "./ICollisionPartSurface";
-import { RIGID_SURFACE_SNAPSHOTS } from "./RIGID_SURFACE_SNAPSHOTS";
 import { isRigidPairSeparatedOverSpan } from "./isRigidPairSeparatedOverSpan";
-import { prepareLazyCollisionSurface } from "./prepareLazyCollisionSurface";
+import { prepareRigidCollisionSurface } from "./prepareRigidCollisionSurface";
 import { readCollisionTopology } from "./readCollisionTopology";
 
 function rigidSnapshot(
   geometry: THREE.BufferGeometry,
   world: THREE.Matrix4,
 ): ICollisionPartSurface {
-  const topology = readCollisionTopology(geometry)!;
-  const matrix: THREE.Matrix4 = world.clone();
-  const surface: ICollisionPartSurface = {
-    read: prepareLazyCollisionSurface(
-      { posedVertices: Number.MAX_SAFE_INTEGER },
-      topology,
-      (vertex: number, target: THREE.Vector3): THREE.Vector3 =>
-        target.fromBufferAttribute(topology.positions, vertex).applyMatrix4(matrix),
-      0,
-      undefined,
-      false,
-      true,
-    ),
-    snapshot: true,
-  };
-  RIGID_SURFACE_SNAPSHOTS.set(surface, { topology, world: matrix });
-  return surface;
+  return prepareRigidCollisionSurface(
+    { posedVertices: Number.MAX_SAFE_INTEGER },
+    readCollisionTopology(geometry)!,
+    world.clone(),
+  );
 }
 
 describe("isRigidPairSeparatedOverSpan", (): void => {

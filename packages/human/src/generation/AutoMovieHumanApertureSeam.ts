@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieHumanApertureSeam,
   IAutoMovieHumanApertureSpan,
   IAutoMovieHumanLoftAperture,
@@ -33,7 +35,7 @@ export namespace AutoMovieHumanApertureSeam {
     seam: NonNullable<IAutoMovieHumanLoftAperture["seam"]>,
     chainOf: IAutoMovieHumanApertureSeam.DrawnChainOf,
     across: IAutoMovieHumanApertureSeam.DrawnAcross,
-  ): IAutoMovieHumanApertureSpan.IPoint[] {
+  ): IAutoMovieResult<IAutoMovieHumanApertureSpan.IPoint[], IAutoMovieGeometryError, null> {
     return humanApertureSeamDrawn(points, seam, chainOf, across);
   }
 }

@@ -4,7 +4,6 @@ import type {
 } from "@automovie/interface";
 import * as THREE from "three";
 
-import type { AutoMovieRenderSceneRenderMode } from "../../scene/AutoMovieRenderSceneRenderMode";
 import type { IAutoMovieRenderModeHandle } from "../../scene/IAutoMovieRenderModeHandle";
 import { createAlbedoMaterial } from "../material-textures/createAlbedoMaterial";
 import { readSceneSemanticMask } from "../semantic-mask/readSceneSemanticMask";
@@ -13,7 +12,9 @@ import { hideSurfaceGraphic } from "../surface-graphics/hideSurfaceGraphic";
 import { isMaterial } from "../three-kinds/isMaterial";
 import { DEPTH_NORMALIZATION_RANGE } from "./DEPTH_NORMALIZATION_RANGE";
 import { EDGE_WIDTH } from "./EDGE_WIDTH";
+import type { IApplyRenderModeOptions } from "./IApplyRenderModeOptions";
 import { applyDepthMode } from "./applyDepthMode";
+import { applyInverseDepthMode } from "./applyInverseDepthMode";
 import { applyEdgeMode } from "./applyEdgeMode";
 import { applyMaskMode } from "./applyMaskMode";
 import { applyPoseMode } from "./applyPoseMode";
@@ -38,12 +39,14 @@ import { suspendFog } from "./suspendFog";
  * - `depth`: meshes use clamp(1-viewZ/range,0,1) with camera-space depth and a
  *   shared AutoMovieRenderDepthNormalizationRange, independent of near/far
  *   normalization. Camera changes can change a world point's viewZ; black is
- *   the far-range/background convention.
+ *   the far-range/background convention. With the `relative` preset meshes
+ *   write the reciprocal of viewZ instead, which only the inspection hosts'
+ *   per-frame normalization turns into a picture.
  * - `mask`: the segmentation pass. A scene handed its palette by
  *   `AutoMovieRenderSemanticMask.attach` is painted by
  *   `AutoMovieRenderSemanticMask.apply`, so every colour is the one that entity's
  *   own semantic id earned and survives a rebuild in a different order. A scene
- *   handed none keeps the legacy ramp, where each top-level child gets a flat
+ *   handed none draws the index ramp, where each top-level child gets a flat
  *   unlit colour by its index: readable as coverage and silhouette, never as
  *   identity, because inserting one node repaints everything after it.
  * - `normal`: every mesh swapped to `MeshNormalMaterial`: the unlit
@@ -52,8 +55,10 @@ import { suspendFog } from "./suspendFog";
  *   AutoMovieRenderEdgeWidth in model space, leaving white contours on black.
  *   Object/instance scaling and camera projection affect world thickness and
  *   screen line weight.
- * - `pose`: meshes hidden, and a line-segment overlay of every bone→child bone
- *   connection drawn over a black background: the skeleton pose pass.
+ * - `pose`: meshes hidden over a black background. With the `bone-segments`
+ *   preset a line-segment overlay of every bone→child bone connection draws
+ *   the skeleton. With the `coco18` preset no overlay joins the scene: the
+ *   inspection hosts rasterize the keypoints where they draw.
  * - `albedo`: every mesh drawn unlit in its material's base colour on black, one
  *   `createAlbedoMaterial` per original material: the material channel
  *   for a neural renderer that is given lighting separately.
@@ -85,7 +90,7 @@ import { suspendFog } from "./suspendFog";
 export function applyRenderMode(
   scene: THREE.Scene,
   mode: AutoMovieGuidePass,
-  options?: AutoMovieRenderSceneRenderMode.IApplyOptions,
+  options?: IApplyRenderModeOptions,
 ): IAutoMovieRenderModeHandle {
   guardRenderModeRetirement(scene);
   if (mode === "beauty")
@@ -103,10 +108,12 @@ export function applyRenderMode(
       switch (mode) {
         case "depth":
           return (): IAutoMovieRenderModeHandle =>
-            applyDepthMode(
-              scene,
-              options?.depthRange ?? DEPTH_NORMALIZATION_RANGE,
-            );
+            options?.depthPreset === "relative"
+              ? applyInverseDepthMode(scene)
+              : applyDepthMode(
+                  scene,
+                  options?.depthRange ?? DEPTH_NORMALIZATION_RANGE,
+                );
         case "normal":
           return (): IAutoMovieRenderModeHandle =>
             overrideRenderModeMaterials(
@@ -123,7 +130,8 @@ export function applyRenderMode(
         case "mask":
           return (): IAutoMovieRenderModeHandle => applyMaskMode(scene);
         case "pose":
-          return (): IAutoMovieRenderModeHandle => applyPoseMode(scene);
+          return (): IAutoMovieRenderModeHandle =>
+            applyPoseMode(scene, options?.posePreset ?? "bone-segments");
         case "graphics":
           return (): IAutoMovieRenderModeHandle => applyGraphicsMode(scene);
         case "albedo":

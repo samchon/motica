@@ -111,31 +111,31 @@ describe("AutoMovieEngineMotionOscillator.prepareSupport", (): void => {
 
     const peakTime: number = 2 / 15;
     assert.ok(nclose(
-      result.peak, 0.1 + 0.3 * Math.exp(-4 / 3), 1e-12,
-    ) && nclose(result.at(peakTime).speed, 0, 1e-12), "the peak is one plus its decaying overshoot");
+      result.value.peak, 0.1 + 0.3 * Math.exp(-4 / 3), 1e-12,
+    ) && nclose(result.value.at(peakTime).speed, 0, 1e-12), "the peak is one plus its decaying overshoot");
     for (const t of [0.3, 0, peakTime, 0.1, 0.3]) {
-      const sample: AutoMovieEngineMotionOscillator.ISupportSample = result.at(t);
+      const sample: AutoMovieEngineMotionOscillator.ISupportSample = result.value.at(t);
       const decayed: number = Math.exp(-10 * t);
       assert.ok(nclose(sample.depth, 0.1 + (3 * t - 0.1) * decayed, 1e-12) &&
         nclose(sample.speed, (4 - 30 * t) * decayed, 1e-12), `critical support at ${t} s`);
     }
     assert.ok(nclose(
-      result.at(Infinity).depth, 0.1, 1e-12,
-    ) && nclose(result.at(Infinity).speed, 0, 1e-12), "the long-time state keeps the static load");
+      result.value.at(Infinity).depth, 0.1, 1e-12,
+    ) && nclose(result.value.at(Infinity).speed, 0, 1e-12), "the long-time state keeps the static load");
 
     const slow: ReturnType<typeof AutoMovieEngineMotionOscillator.prepareSupport> =
       AutoMovieEngineMotionOscillator.prepareSupport({ ...props, speed: 0 });
     assert.ok(slow.success &&
-      nclose(slow.peak, 0.1, 1e-12) && nclose(slow.at(0.1).depth, 0.1 - 0.2 / Math.E, 1e-12), "a static load settles monotonically from zero speed");
+      nclose(slow.value.peak, 0.1, 1e-12) && nclose(slow.value.at(0.1).depth, 0.1 - 0.2 / Math.E, 1e-12), "a static load settles monotonically from zero speed");
     const shallow: ReturnType<typeof AutoMovieEngineMotionOscillator.prepareSupport> =
       AutoMovieEngineMotionOscillator.prepareSupport({ ...props, travel: 0.15 });
-    assert.ok(!shallow.success && shallow.type === "travel", "limited material travel refuses");
+    assert.ok(!shallow.success && shallow.errors[0]?.cause === "travel", "limited material travel refuses");
     const pulls: ReturnType<typeof AutoMovieEngineMotionOscillator.prepareSupport> =
       AutoMovieEngineMotionOscillator.prepareSupport({
         ...props,
         speed: 30,
         travel: 2,
       });
-    assert.ok(!pulls.success && pulls.type === "separation", "a tensile normal force refuses");
+    assert.ok(!pulls.success && pulls.errors[0]?.cause === "separation", "a tensile normal force refuses");
   });
 });

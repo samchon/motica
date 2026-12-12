@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 
-import type { IAutoMovieRenderTextureLoader } from "../../scene/IAutoMovieRenderTextureLoader";
+import type { AutoMovieRenderTextureLoader } from "../../scene/AutoMovieRenderTextureLoader";
 
 /**
  * One shot's decoded texture assets, the binding wrappers issued over them and
@@ -8,7 +8,7 @@ import type { IAutoMovieRenderTextureLoader } from "../../scene/IAutoMovieRender
  */
 export interface ITextureCache {
   /** The host-owned loader for assets no model carries. */
-  readonly load: IAutoMovieRenderTextureLoader;
+  readonly load: AutoMovieRenderTextureLoader;
 
   /** Each asset's one decode, registered before the host loader runs. */
   readonly pending: Map<string, Promise<THREE.Texture>>;

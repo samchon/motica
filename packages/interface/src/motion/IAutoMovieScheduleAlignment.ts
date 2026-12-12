@@ -22,7 +22,11 @@ export namespace IAutoMovieScheduleAlignment {
     /** The event named; the anchor's contact or start when absent. */
     event?: string;
 
-    /** The occurrence of the event, from 0; the first when absent. */
+    /**
+     * The occurrence of the event, from 0; the first when absent.
+     *
+     * @minimum 0
+     */
     index?: number;
 
     /** Seconds added to the instant. */

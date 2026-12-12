@@ -10,7 +10,7 @@ For people, prepare the phases, base and parts through their public owners in `@
 
 When a command must fit over prepared parts, give it the context from `AutoMovieMotionHumanAuthoring.over`. Pass each prepared part to `prepare` once, as the base or in the parts list. For a whole action that can play over a carrier, set `overlay`. Declare the channels a carrier `yields`.
 
-For an animal, vehicle or fixture, use the corresponding public planning API. Report a missing primitive to its package owner. In the template, use public commands and kernels for fits, searches and other motion computation.
+For an animal, vehicle or fixture, use the corresponding public planning API in `@automovie/motions`, such as `AutoMovieMotionQuadruped`, `AutoMovieMotionBird`, `AutoMovieMotionFlock`, `AutoMovieMotionFish`, `AutoMovieMotionSnake`, `AutoMovieMotionVehicle`, `AutoMovieMotionAircraft` or `AutoMovieMotionRotorcraft`. A coarse form without an archetype takes the law of its kind. Report a missing primitive to its package owner. In the template, use public commands and kernels for fits, searches and other motion computation.
 
 ## Entry and transitions
 

@@ -1,7 +1,6 @@
 import { AutoMovieEngineViolationCollector } from "@automovie/engine";
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieResult, IAutoMovieRigidTransform } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { Endpoint } from "./Endpoint";
 import type { IRectangle } from "./IRectangle";
 import type { ITouchdown } from "./ITouchdown";
@@ -10,6 +9,7 @@ import { prepareCarried } from "./prepareCarried";
 import { prepareCheckLevel } from "./prepareCheckLevel";
 import { prepareNear } from "./prepareNear";
 import { rectangle } from "./rectangle";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Check dock alignment at the transfer's keys: its entry and its trailing
@@ -40,7 +40,7 @@ export function checkSupportTransferDock(
   start: number,
   end: number,
   coMoving: boolean,
-): ITouchdown {
+): IAutoMovieResult<ITouchdown, IAutoMovieMotionError, null> {
   const admission: AutoMovieEngineViolationCollector =
     new AutoMovieEngineViolationCollector();
   const levelFrom: ReturnType<typeof prepareCheckLevel> =
@@ -50,14 +50,17 @@ export function checkSupportTransferDock(
     [from, levelFrom],
     [to, levelTo],
   ] as const) {
-    checkFrame(admission, endpoint, endpoint.propFrame, start);
-    checkFrame(
+    const prop: ReturnType<typeof checkFrame> = checkFrame(admission, endpoint, endpoint.propFrame, start);
+    if (!prop.success) return prop;
+    const site: ReturnType<typeof checkFrame> = checkFrame(
       admission,
       endpoint,
       { position: endpoint.origin, rotation: endpoint.rotation },
       start,
     );
-    checkLevel(endpoint.rotation, start);
+    if (!site.success) return site;
+    const level: ReturnType<typeof checkLevel> = checkLevel(endpoint.rotation, start);
+    if (!level.success) return level;
   }
 
   // The trailing touchdown is the key after the entry, which the checks above
@@ -69,8 +72,10 @@ export function checkSupportTransferDock(
   const deck: IAutoMovieRigidTransform = to.rests
     ? to.propFrame
     : to.frame(time);
-  checkFrame(admission, from, platform, time);
-  checkFrame(admission, to, deck, time);
+  const platformFrame: ReturnType<typeof checkFrame> = checkFrame(admission, from, platform, time);
+  if (!platformFrame.success) return platformFrame;
+  const deckFrame: ReturnType<typeof checkFrame> = checkFrame(admission, to, deck, time);
+  if (!deckFrame.success) return deckFrame;
   const carriedFrom: ReturnType<typeof prepareCarried> = prepareCarried(
     from,
     from,
@@ -84,34 +89,37 @@ export function checkSupportTransferDock(
       [to, deck, carriedTo, levelTo, nearTo],
     ] as const) {
       const now: IRectangle = carry(frame);
-      level(now.rotation, time);
+      const levelled: ReturnType<typeof level> = level(now.rotation, time);
+      if (!levelled.success) return levelled;
       if (!near(rectangle(endpoint), now))
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
           kind: "base",
           axis: endpoint.axis,
           value: time,
           feasible: null,
           reason: "A support moves before the trailing foot lands",
           fix: "Keep both props stationary through 82 percent of the transfer",
-        });
+        }, time);
     }
-    return { platform, deck };
+    return { success: true, value: { platform, deck } };
   }
 
   // The deck's rectangle where the platform's rigid motion carries it, and
   // where the deck's own motion has it.
   const expected: IRectangle = prepareCarried(to, from)(platform);
   const actual: IRectangle = carriedTo(deck);
-  levelFrom(carriedFrom(platform).rotation, time);
-  levelTo(actual.rotation, time);
+  const platformLevel: ReturnType<typeof levelFrom> = levelFrom(carriedFrom(platform).rotation, time);
+  if (!platformLevel.success) return platformLevel;
+  const deckLevel: ReturnType<typeof levelTo> = levelTo(actual.rotation, time);
+  if (!deckLevel.success) return deckLevel;
   if (!nearTo(expected, actual))
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "base",
       axis: "to",
       value: time,
       feasible: null,
       reason: "The deck moves relative to the platform during the crossing",
       fix: "Keep the dock gap fixed in the platform frame through trailing touchdown",
-    });
-  return { platform, deck };
+    }, time);
+  return { success: true, value: { platform, deck } };
 }

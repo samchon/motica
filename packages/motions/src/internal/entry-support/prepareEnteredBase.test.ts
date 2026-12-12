@@ -12,8 +12,10 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { humanMotionDrives } from "../held-stroke/humanMotionDrives";
 import { prepareEnteredBase } from "./prepareEnteredBase";
+import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("prepareEnteredBase", async () => {
   const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
@@ -47,17 +49,13 @@ describe("prepareEnteredBase", async () => {
     assert.equal(part.tracks[0]!.end, 1.5);
   });
 
-  test("leaves a holding hand's arm, fingers and bearing to custody", () => {
-    const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { pose, supports, holds: { left: "cup" } });
-    const part: IAutoMovieMotionHumanPreparedPart = prepareEnteredBase(context, { phases, heldHands: "custody" });
-    assert.deepEqual(bones(part), ["leftLowerLeg", "rightLowerArm"]);
-    assert.deepEqual(parts(part), ["leftFoot", "rightHand", "rightLowerArm"]);
-  });
-
-  test("keeps held hands when custody is not asked", () => {
+  test("always leaves a holding hand's arm, fingers and bearing to custody", () => {
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { pose, supports, holds: { left: "cup" } });
     const part: IAutoMovieMotionHumanPreparedPart = prepareEnteredBase(context, { phases });
-    assert.deepEqual(bones(part), pose.joints.map(({ bone }) => bone));
+    assert.deepEqual(bones(part), ["leftLowerLeg", "rightLowerArm"]);
+    assert.deepEqual(parts(part), ["leftFoot", "rightHand", "rightLowerArm"]);
+    assert.equal(humanMotionDrives(part, "left"), false, "custody may carry the held hand");
+    assert.equal(humanMotionDrives(part, "right"), true, "the free hand keeps its entry");
   });
 
   test("releases one arm's bearings but keeps its grips and its joints", () => {
@@ -69,7 +67,13 @@ describe("prepareEnteredBase", async () => {
 
   test("requires a standing entry when asked", () => {
     const context: IAutoMovieMotionHumanActionContext = motionActionContext(body, {}, { base: { kind: "kneeling" } });
-    assert.throws(() => prepareEnteredBase(context, { phases, standing: true }), AutoMovieMotionHumanRefusal);
+    const refused: ReturnType<typeof AutoMovieMotionHumanBase.enteredStanding> =
+      AutoMovieMotionHumanBase.enteredStanding(context, { phases });
+    assert.equal(refused.success, false);
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.axis, "base");
+    assert.equal(refused.errors[0]?.value, "kneeling");
+    assert.equal(refused.errors[0]?.location?.filmTime, context.offset);
     assert.equal(prepareEnteredBase(context, { phases }).tracks.length > 0, true);
   });
 
@@ -78,7 +82,9 @@ describe("prepareEnteredBase", async () => {
       ...motionActionContext(body, {}, { pose, supports, base: { kind: "kneeling" } }),
       carrier: {} as NonNullable<IAutoMovieMotionHumanActionContext["carrier"]>,
     };
-    const part: IAutoMovieMotionHumanPreparedPart = prepareEnteredBase(context, { phases, standing: true });
+    const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(
+      AutoMovieMotionHumanBase.enteredStanding(context, { phases }),
+    );
     assert.deepEqual(part.tracks, []);
     assert.deepEqual(part.contacts, []);
   });

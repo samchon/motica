@@ -4,13 +4,13 @@ import type {
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMovieMotionHumanPreparedTrack,
-  IAutoMovieMotionHumanRefusal,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import type { Read } from "./Read";
 import { readHumanPerformanceWhere } from "./index";
+import { runLocatedHumanRefusal } from "../human-refusal-diagnostics/runLocatedHumanRefusal";
+import type { IHumanMotionAbortPlace } from "../human-refusal-diagnostics/IHumanMotionAbortPlace";
 
 /**
  * A placed motion whose refusal at a read names its act: its posture tracks,
@@ -24,11 +24,11 @@ export function prepareLocate(
   motion: IAutoMovieMotionHumanPrepared,
 ) => IAutoMovieMotionHumanPrepared {
   return () => {
-    const where: IAutoMovieMotionHumanRefusal.IWhere =
+    const where: IHumanMotionAbortPlace =
       readHumanPerformanceWhere(self, intent);
     function located(read: Read): Read {
       return (...args: Parameters<Read>): IAutoMovieMotionHumanPosture =>
-        AutoMovieMotionHumanRefusal.located(
+        runLocatedHumanRefusal(
           where,
           (): IAutoMovieMotionHumanPosture => read(...args),
         );
@@ -42,7 +42,7 @@ export function prepareLocate(
           ? {}
           : {
               prepareRead: (...args: Parameters<typeof prepareRead>): Read =>
-                AutoMovieMotionHumanRefusal.located(where, () =>
+                runLocatedHumanRefusal(where, () =>
                   located(prepareRead(...args)),
                 ),
             }),
@@ -63,14 +63,14 @@ export function prepareLocate(
             ...(preparePlaced === undefined
               ? {}
               : {
-                  preparePlaced: (...args: Parameters<typeof preparePlaced>) => {
-                    const placement = AutoMovieMotionHumanRefusal.located(
+                  preparePlaced: (...args: Parameters<typeof preparePlaced>): ReturnType<typeof preparePlaced> => {
+                    const placement: ReturnType<typeof preparePlaced> = runLocatedHumanRefusal(
                       where,
                       () => preparePlaced(...args),
                     );
-                    return placement?.read === undefined
+                    return !placement.success || placement.value?.read === undefined
                       ? placement
-                      : { ...placement, read: located(placement.read) };
+                      : { ...placement, value: { ...placement.value, read: located(placement.value.read) } };
                   },
                 }),
             ...(stop === undefined
@@ -79,7 +79,7 @@ export function prepareLocate(
                   stop: (
                     ...args: Parameters<typeof stop>
                   ): IAutoMovieMotionHumanPreparedPosture.IReads =>
-                    AutoMovieMotionHumanRefusal.located(where, () =>
+                    runLocatedHumanRefusal(where, () =>
                       locatedReads(stop(...args)),
                     ),
                 }),

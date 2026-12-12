@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { recoveryFinding } from "../operation-results/recoveryFinding";
+import { recoveryReasons } from "../test/recoveryReasons";
 import { recoveryPrismOracle as prism } from "../test/recovery/recoveryPrismOracle";
 import { reconstructRecoveryModel } from "./reconstructRecoveryModel";
 
@@ -31,8 +33,13 @@ describe("reconstructRecoveryModel", (): void => {
 
   test("retains valid geometry and reports the unsupported disjoint domain", (): void => {
     const result = reconstructWithoutChanging(prism.makeInput(true));
-    assert.ok(result.success && result.type === "partial");
+    assert.ok(result.success && result.type === "partial" && result.value !== null);
     prism.measure(result);
+    const warning = result.warnings?.find(({ kind }) => kind === "geometry");
+    assert.ok(warning?.kind === "geometry");
+    assert.equal(warning.severity, "warning");
+    assert.equal(warning.source.path, "$input.intervals[0].groups[1]");
+    assert.equal(warning.source.reason, "General domain intentionally unsupported");
     assert.ok(
       result.value.unresolved.some(
         (record) =>
@@ -41,6 +48,23 @@ describe("reconstructRecoveryModel", (): void => {
           record.reason === "General domain intentionally unsupported",
       ),
     );
+  });
+
+  test("preserves an authored interval refusal and the independent lofted prism", (): void => {
+    const input: prism.Input = prism.makeInput(false);
+    const invalid: NonNullable<prism.Input["loft"]["intervals"]>[number] = {
+      beforeMm: 0, afterMm: 4, groups: [],
+    };
+    const result = reconstructWithoutChanging({
+      ...input,
+      loft: { ...input.loft, intervals: [invalid, ...input.loft.intervals!] },
+    });
+    assert.ok(!result.success && result.type === "partial");
+    const finding = result.errors[0];
+    assert.ok(finding?.kind === "geometry");
+    assert.equal(finding.source.path, "$input.intervals[0]");
+    assert.equal(finding.severity, "error");
+    assert.ok(result.value.model.parts.length > 0);
   });
 
   test("keeps successful geometry partial when the supplied sections are a prefix", (): void => {
@@ -64,23 +88,44 @@ describe("reconstructRecoveryModel", (): void => {
   test("refuses a bundle without interval incidence", (): void => {
     const input: prism.Input = prism.makeInput(false);
     const { intervals: _intervals, ...loft } = input.loft;
-    assert.deepEqual(reconstructWithoutChanging({ ...input, loft }), {
-      operator: "legacy-contour-v1",
-      success: false,
-      type: "refused",
-      diagnostics: ["A saved cubic bundle with explicit interval incidence is required"],
+    const refused = reconstructWithoutChanging({ ...input, loft });
+    assert.deepEqual(
+      [refused.operator, refused.success, refused.type, refused.value, recoveryReasons(refused)],
+      ["contour-v1", false, "refused", null, ["A saved cubic bundle with explicit interval incidence is required"]],
+    );
+  });
+
+  test("keeps section advice on a successful reconstruction and on cancellation", (): void => {
+    const input: prism.Input = prism.makeInput(false);
+    const finding: ReturnType<typeof recoveryFinding> = recoveryFinding(
+      "$input.section", "coverage", "The observed section has limited coverage",
+    );
+    input.reports[0]!.findings = [finding];
+    const completed: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(input);
+    assert.ok(completed.success);
+    assert.deepEqual(completed.warnings, [{ ...finding, path: "$input.reports[0].section" }]);
+    let polls: number = 0;
+    const cancelled: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(input, {
+      cancelled: (): boolean => ++polls === 3,
     });
+    assert.equal(cancelled.type, "cancelled");
+    assert.deepEqual(cancelled.warnings, completed.warnings);
+    assert.deepEqual(cancelled.value, completed.value);
   });
 
   test("names the stage a cancellation stopped", (): void => {
+    const completed: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(prism.makeInput(false));
+    assert.ok(completed.success);
     const stops: string[][] = [];
     for (let at: number = 1; at <= 4; at++) {
       let polls: number = 0;
-      const result = reconstructWithoutChanging(prism.makeInput(false), {
+      const result: ReturnType<typeof reconstructRecoveryModel> = reconstructWithoutChanging(prism.makeInput(false), {
         cancelled: (): boolean => ++polls >= at,
       });
       assert.equal(result.type, "cancelled");
-      stops.push(result.diagnostics);
+      assert.deepEqual(result.value, at < 3 ? null : completed.value);
+      if (at >= 3) assert.deepEqual(result.warnings, completed.warnings);
+      stops.push(recoveryReasons(result));
     }
     assert.deepEqual(stops, [
       ["Cancelled before reconstruction"],

@@ -1,17 +1,18 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBikeTransfer,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHumanObject";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../../body-kinematics/prepareResolveHumanPosture";
@@ -24,6 +25,8 @@ import { plan as sitPlan } from "../../seated-placement/sit/plan";
 import { HUMAN_BIKE_TRANSFER_INTERVALS } from "../HUMAN_BIKE_TRANSFER_INTERVALS";
 import { prepareHumanBikeTransferLine } from "../prepareHumanBikeTransferLine";
 import { prepareStoppedBicycle } from "../prepareStoppedBicycle";
+import type { IHumanMotionFinding } from "../../human-refusal-diagnostics/IHumanMotionFinding";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Enter or leave the same stopped bicycle at a race boundary, using the
@@ -39,7 +42,7 @@ import { prepareStoppedBicycle } from "../prepareStoppedBicycle";
  */
 export function planHumanBikeTransfer(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanBikeTransfer>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const { body, entry, params, offset: start }: typeof context = context;
   const { line, mode, on }: typeof params = params;
   const mount: boolean = mode === "mount";
@@ -55,7 +58,7 @@ export function planHumanBikeTransfer(
       ? entry.base.kind !== "standing"
       : entry.base.kind !== "seated" || !seatedOnBicycle
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return failed({
       kind: "base",
       axis: "base",
       value: entry.base.kind,
@@ -73,12 +76,19 @@ export function planHumanBikeTransfer(
 
   const bicycle: ReturnType<typeof context.prop> = context.prop(on);
   const stopped: IAutoMovieRigidTransform = bicycle.frame(start);
-  const seat: ReturnType<
-    ReturnType<typeof AutoMovieMotionHumanObject.prepareSeat>
-  > = AutoMovieMotionHumanObject.prepareSeat(
+  const preparedSeat = AutoMovieMotionHumanObject.prepareSeat(
     { affordances: bicycle.prop.affordances ?? [] },
     "saddle",
-  )(stopped);
+  );
+  if (!preparedSeat.success)
+    return {
+      ...preparedSeat,
+      errors: preparedSeat.errors.map((error): IAutoMovieMotionError => ({
+        ...error,
+        location: { ...error.location, filmTime: start, point: stopped.position, subject: on },
+      })),
+    };
+  const seat = preparedSeat.value(stopped);
   // The pedals' live points at a second, those the bicycle declares.
   const leftPedal: ReturnType<NonNullable<typeof bicycle.prop.point>> | undefined =
     bicycle.prop.point?.("leftPedal");
@@ -98,16 +108,16 @@ export function planHumanBikeTransfer(
   const pedals: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> =
     pedalsAt(start);
   if (pedals.left === undefined || pedals.right === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return failed({
       kind: "affordance",
       axis: "on",
       value: on,
       feasible: null,
       reason: "the bicycle lacks both live pedal contacts",
       fix: "bind the saddle and both posed pedals of the same bicycle",
-    });
+    }, null, start, stopped.position);
   const socket: IAutoMovieVector3 = seatedPrepareSocket(body)(entry.posture);
-  const plan: IAutoMovieMotionHumanActionPlan = mount
+  const prepared: ReturnType<typeof sitPlan> = mount
     ? sitPlan({
         ...context,
         params: { seat: { ...seat, footrests: pedals } },
@@ -117,6 +127,8 @@ export function planHumanBikeTransfer(
         socket,
         socket.y / seatedPopliteal(body),
       );
+  if (!prepared.success) return prepared;
+  const plan: IAutoMovieMotionHumanActionPlan = prepared.value;
 
   const still: ReturnType<typeof prepareStoppedBicycle> =
     prepareStoppedBicycle(stopped, {
@@ -134,14 +146,14 @@ export function planHumanBikeTransfer(
     const now: Partial<Record<AutoMovieHumanSide, IAutoMovieVector3>> =
       pedalsAt(t);
     if (still(frame, now)) continue;
-    throw new AutoMovieMotionHumanRefusal({
+    return failed({
       kind: "affordance",
       axis: "on",
       value: t,
       feasible: null,
       reason: "the bicycle or pedals move during the stopped transfer",
       fix: "hold the frame and crank at the boundary for the whole mount or dismount",
-    });
+    }, null, t, frame.position);
   }
 
   const beyond: (sole: readonly IAutoMovieVector3[]) => boolean =
@@ -205,7 +217,7 @@ export function planHumanBikeTransfer(
   }
   const plant: number = Math.min(...plants);
   if (plant === Infinity)
-    throw new AutoMovieMotionHumanRefusal({
+    return failed({
       kind: "rule",
       axis: "line",
       value: line,
@@ -214,9 +226,9 @@ export function planHumanBikeTransfer(
         ? "no full grounded sole is beyond the mount line"
         : "no full landing sole is before the dismount line",
       fix: "adjust the stopping point so a whole foot lands on the required side of the line",
-    });
+    }, plan, start, { x: line.x, y: 0, z: line.z });
 
-  return {
+  const placed: IAutoMovieMotionHumanActionPlan = {
     ...plan,
     events: [
       ...plan.events,
@@ -236,4 +248,18 @@ export function planHumanBikeTransfer(
           : window,
     ),
   };
+  return { ...prepared, value: placed };
+
+  function failed(
+    finding: IHumanMotionFinding,
+    fallback: IAutoMovieMotionHumanActionPlan | null = null,
+    time: number = start,
+    point?: IAutoMovieVector3,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionHumanActionPlan | null, IAutoMovieMotionError> {
+    return {
+      success: false,
+      value: fallback,
+      errors: [toHumanMotionError({ ...finding, performer: context.subject }, time, point)],
+    };
+  }
 }

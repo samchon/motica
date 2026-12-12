@@ -13,7 +13,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { prepareHumanPerformanceCuffHandoff } from "../../human-performance-reading/prepareHumanPerformanceCuffHandoff";
+import type { ICuffHandoff } from "../../human-performance-reading/prepare-human-performance-cuff-handoff/ICuffHandoff";
 import { uniqueHumanPerformanceSoftHands as hands } from "../../human-performance-reading/uniqueHumanPerformanceSoftHands";
 import type { IHumanPerformanceState } from "../../performance-state/IHumanPerformanceState";
 import { readHumanSoftHeldAnchors } from "../../soft-prop-display/readHumanSoftHeldAnchors";
@@ -33,9 +33,9 @@ export function prepareSettlement(
   authored: ReadonlySet<number>,
   bones: HumanSoftBoundaryBoneReader,
   dt: number,
-  spans: ReturnType<typeof prepareHumanSoftBoundarySeed>["spans"],
+  spans: NonNullable<ReturnType<typeof prepareHumanSoftBoundarySeed>["value"]>["spans"],
   windows: readonly IAutoMovieMotionHumanPerformanceState.IGrip[],
-  handoff: ReturnType<typeof prepareHumanPerformanceCuffHandoff> | undefined,
+  handoff: ICuffHandoff | undefined,
 ): ISoftSettlement {
   const prepareBoundary: ReturnType<typeof prepareHumanPerformanceSoftBoundary> =
     prepareHumanPerformanceSoftBoundary(state, seed, bones, dt, spans, handoff);

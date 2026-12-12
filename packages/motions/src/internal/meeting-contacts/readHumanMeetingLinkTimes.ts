@@ -3,6 +3,7 @@ import type {
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
+import { WALK_FOOT_EVENT } from "../walk-step-schedule/WALK_FOOT_EVENT";
 import type { IHumanMeetingLinkedFollow } from "./IHumanMeetingLinkedFollow";
 
 /** Collect the hold boundaries and the phase and gait keys inside them. */
@@ -20,7 +21,7 @@ export function readHumanMeetingLinkTimes(
   for (const { time } of phases) add(time);
   for (const { events } of beneath)
     for (const { name, time } of events)
-      if (/^(left|right)(ToeOff|HeelStrike)\d+$/.test(name)) add(time);
+      if (WALK_FOOT_EVENT.test(name)) add(time);
   if (follow !== undefined)
     for (const { time } of follow.part.events) {
       add(time - follow.delay);

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanWipe,
 } from "@automovie/interface";
 
@@ -29,8 +28,8 @@ export namespace AutoMovieMotionHumanSurfaceTasks {
    * `relax` as it lifts.
    *
    * @param context The occurrence, with the surface patch and count bound.
-   * @returns The prepared wipe.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `count` for a count
+   * @returns The prepared wipe or its findings and available motion.
+   * Reports `parameter` on `count` for a count
    *   that is not a whole number of at least 1; `reach` on a circle beyond the
    *   lean's reach, or an approach the arm cannot make clear.
    * @mechanics local the lean that keeps the circle's far point in reach
@@ -38,7 +37,7 @@ export namespace AutoMovieMotionHumanSurfaceTasks {
    */
   export function wipe(
     context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanWipe.IParams>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof tasksWipe> {
     return tasksWipe(context);
   }
 }

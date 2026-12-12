@@ -3,12 +3,15 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeParallelBars } from "../../gym/AutoMovieArchetypeParallelBars";
 import { PARALLEL_BARS_BANDS } from "./PARALLEL_BARS_BANDS";
 import { PARALLEL_BARS_SET } from "./PARALLEL_BARS_SET";
 import { PARALLEL_BARS_UNITS } from "./PARALLEL_BARS_UNITS";
 import { PARALLEL_BARS_UPRIGHT } from "./PARALLEL_BARS_UPRIGHT";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * Two level bars side by side to bear on with the hands: gymnastics' parallel
@@ -17,20 +20,25 @@ import { PARALLEL_BARS_UPRIGHT } from "./PARALLEL_BARS_UPRIGHT";
 export function createParallelBarsArchetype(
   params: AutoMovieArchetypeParallelBars.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeParallelBars.Affordance,
   AutoMovieArchetypeParallelBars.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeParallelBars.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeParallelBars.Dimension>(
       "parallelBars",
       PARALLEL_BARS_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeParallelBars.Kind = params.kind;
+  if (!Object.hasOwn(PARALLEL_BARS_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, PARALLEL_BARS_BANDS);
   const d: Record<AutoMovieArchetypeParallelBars.Dimension, number> =
     draw.dimensions(PARALLEL_BARS_BANDS[kind], PARALLEL_BARS_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const half: number = d.length / 2;
   const height: number = d.height;
   const slim: number = d.diameter / 2;
@@ -80,5 +88,5 @@ export function createParallelBarsArchetype(
       aperture: d.diameter,
     });
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

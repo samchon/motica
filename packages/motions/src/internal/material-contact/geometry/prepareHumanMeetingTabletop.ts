@@ -5,9 +5,11 @@ import {
   AutoMovieEngineRomTolerance,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { readHumanPropBinding } from "../../human-performance-reading/readHumanPropBinding";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanHand,
@@ -20,6 +22,7 @@ import type {
   IAutoMoviePose,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieSeededChainFit,
   IAutoMovieSwivelSeed,
@@ -27,7 +30,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmObstacles } from "../../arm-clearance/HumanArmClearance";
 import { prepareFitHumanLimb } from "../../arm-pose-planning/prepareFitHumanLimb";
 import { prepareHumanArmOvershoot } from "../../arm-trajectory/kinematics/prepareHumanArmOvershoot";
@@ -51,23 +53,26 @@ import { prepareHumanMaterialContactPoint } from "./prepareHumanMaterialContactP
 import { prepareHumanMaterialContactWorld } from "./prepareHumanMaterialContactWorld";
 import { refuseTabletopCast } from "./refuseTabletopCast";
 import { refuseTabletopReach } from "./refuseTabletopReach";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Bind the authored tabletop geometry to the shared meeting clock. */
 export function prepareHumanMeetingTabletop(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanMeeting.IShareArmWrestle,
   kind: IAutoMovieMotionMeetingKind,
-): IAutoMovieMotionMeetingKind {
-  const [first, second] = ["first", "second"] as const;
-  if (props.roles.length !== 2) refuseTabletopCast(props.roles);
+): IAutoMovieResult<IAutoMovieMotionMeetingKind, IAutoMovieMotionError, null> {
+  const first = "first";
+  const second = "second";
+  if (props.roles.length !== 2 || !props.roles.some((role) => role.name === first) || !props.roles.some((role) => role.name === second))
+    return refuseTabletopCast(props.roles, context.offset);
   const selections: Readonly<Record<"first" | "second", ITabletopRole>> = {
     first: select(first),
     second: select(second),
   };
-  const clasp: IAutoMovieRigidTransform = AutoMovieMotionHumanFrame.prepareAt(
-    context,
-    { target: props.clasp },
-  )(0);
+  const placed: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+    AutoMovieMotionHumanFrame.prepareAt(context, { target: props.clasp })(0);
+  if (!placed.success) return placed;
+  const clasp: IAutoMovieRigidTransform = placed.value;
   const rotation: IAutoMovieRigidTransform["rotation"] =
     AutoMovieEngineQuaternion.normalize(clasp.rotation);
   const position: IAutoMovieVector3 = { ...clasp.position };
@@ -113,14 +118,14 @@ export function prepareHumanMeetingTabletop(
     `${kind.name}:${role(selections.first)};${role(selections.second)};` +
     `${position.x},${position.y},${position.z};` +
     `${x * sign},${y * sign},${z * sign},${w * sign}`;
-  return {
+  return { ...placed, value: {
     ...kind,
     name,
-    surfaces: (): Record<string, IAutoMovieMotionMeetingKind.ISurface> => palms,
+    surfaces: (): IAutoMovieMotionMeetingKind.ISurfaceResult => ({ success: true, value: palms }),
     tabletop: (
       roles: readonly IAutoMovieMotionMeetingRole[],
       instants: IAutoMovieMotionMeetingTiming,
-    ): IAutoMovieMotionMeeting.ITabletop => {
+    ): IAutoMovieResult<IAutoMovieMotionMeeting.ITabletop, IAutoMovieMotionError, null> => {
       const [own, other] = roles;
       if (
         own?.name !== first ||
@@ -128,28 +133,40 @@ export function prepareHumanMeetingTabletop(
         own.subject !== selections.first.subject ||
         other.subject !== selections.second.subject
       )
-        return refuseTabletopCast(roles);
-      const a: ITabletopArm = fit(first, own, instants);
-      const b: ITabletopArm = fit(second, other, instants);
+        return refuseTabletopCast(roles, instants.stroke);
+      const warnings: IAutoMovieMotionError[] = [];
+      const a: ReturnType<typeof fit> = fit(first, own, instants, warnings);
+      const b: ReturnType<typeof fit> = fit(second, other, instants, warnings);
+      if (!a.success || !b.success)
+        return {
+          success: false,
+          value: null,
+          errors: [...(a.success ? [] : a.errors), ...(b.success ? [] : b.errors)],
+          ...(warnings.length === 0 ? {} : { warnings }),
+        };
       if (
-        !nearTabletopEdge(a.palm.point, b.palm.point) ||
-        AutoMovieEngineVector3.dot(a.palm.normal, b.palm.normal) > -TABLETOP_COSINE ||
-        !clearTabletopArm(a, b)
+        !nearTabletopEdge(a.value.palm.point, b.value.palm.point) ||
+        AutoMovieEngineVector3.dot(a.value.palm.normal, b.value.palm.normal) > -TABLETOP_COSINE ||
+        !clearTabletopArm(a.value, b.value)
       )
-        throw new AutoMovieMotionHumanRefusal({
+        return { ...refuseHumanMotion({
           kind: "reach",
           axis: "clasp",
           value: props.clasp,
           reason: "the displayed tabletop clasp separates the palms or intersects the other performer",
           fix: "place the seated performers and the clasp where both palms meet and their arms clear",
-        });
+        }, instants.stroke, position), ...(warnings.length === 0 ? {} : { warnings }) };
       return {
-        frames,
-        elbows: { first: a.support, second: b.support },
-        poses: { first: a.pose, second: b.pose },
+        success: true,
+        ...(warnings.length === 0 ? {} : { warnings }),
+        value: {
+          frames,
+          elbows: { first: a.value.support, second: b.value.support },
+          poses: { first: a.value.pose, second: b.value.pose },
+        },
       };
     },
-  };
+  } };
 
   function select(name: "first" | "second"): ITabletopRole {
     const { subject, side } = props.roles.find((role) => role.name === name)!;
@@ -160,42 +177,54 @@ export function prepareHumanMeetingTabletop(
     name: "first" | "second",
     role: IAutoMovieMotionMeetingRole,
     instants: IAutoMovieMotionMeetingTiming,
-  ): ITabletopArm {
+    warnings: IAutoMovieMotionError[],
+  ): IAutoMovieResult<ITabletopArm, IAutoMovieMotionError, null> {
     const { side, support } = selections[name];
     if (role.seated !== true || role.entry === undefined)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "participant",
         axis: `roles.${name}`,
         value: role.subject,
         reason: "the tabletop fit requires a displayed seated entry",
         fix: "seat the performer before its part of the meeting",
-      });
-    function refuseSupport(reason: string): never {
-      throw new AutoMovieMotionHumanRefusal({
+      }, instants.stroke);
+    function refuseSupport(
+      reason: string,
+      source?: IAutoMovieMotionError,
+    ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+      return refuseHumanMotion({
         kind: "affordance",
         axis: `elbows.${name}`,
         value: support,
         reason,
         fix: "name a stationary finite face whose origin bears on the displayed elbow",
-      });
+        performer: role.subject,
+        ...(source === undefined ? {} : { source }),
+      }, instants.stroke);
     }
-    const prop: IAutoMovieMotionHumanPropReader = (() => {
-      try {
-        return context.prop(support.prop);
-      } catch (error: unknown) {
-        if (error instanceof AutoMovieMotionHumanRefusal) throw error;
-        return refuseSupport("the declared elbow support prop is unavailable");
-      }
-    })();
+    const bound: ReturnType<typeof readHumanPropBinding> =
+      readHumanPropBinding(context, support.prop, instants.stroke - context.offset);
+    warnings.push(...(bound.warnings ?? []));
+    if (!bound.success)
+      return {
+        ...bound,
+        errors: bound.errors.flatMap((error: IAutoMovieMotionError): readonly IAutoMovieMotionError[] =>
+          refuseSupport("the declared elbow support prop is unavailable", error).errors,
+        ),
+      };
+    const prop: IAutoMovieMotionHumanPropReader = bound.value;
     if (prop.restsThrough?.(instants.relax) !== true)
-      refuseSupport(
+      return refuseSupport(
         "the elbow support must be proven stationary through the key and its dwell",
       );
     const site: ReturnType<ReturnType<typeof prepareHumanMaterialContact>> =
       prepareHumanMaterialContact(prop, support.point)(instants.stroke);
     if (site === undefined)
       return refuseSupport("the declared elbow support has no finite receiving face");
-    const face: IHumanMaterialContactFace = site.opening();
+    const opening: ReturnType<typeof site.opening> = site.opening();
+    warnings.push(...(opening.warnings ?? []));
+    if (!opening.success) return { ...opening, value: null };
+    const face: IHumanMaterialContactFace = opening.value;
     const up: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       face.frame.rotation,
       HUMAN_MATERIAL_CONTACT_NORMAL,
@@ -204,7 +233,7 @@ export function prepareHumanMeetingTabletop(
       up.y < TABLETOP_COSINE ||
       prepareHumanMaterialContactPoint(face)(face.frame.position) === undefined
     )
-      refuseSupport(
+      return refuseSupport(
         "the declared point is outside its receiving face or the face does not point up",
       );
 
@@ -228,16 +257,18 @@ export function prepareHumanMeetingTabletop(
       enteredElbow === undefined ||
       chain === undefined
     )
-      return refuseTabletopReach(name, role, "the body has no mapped arm chain");
+      return refuseTabletopReach(name, role, "the body has no mapped arm chain", instants.stroke);
 
     // Use the displayed, supported entry to locate the elbow joint above its
     // physical bearing. A collider's bearing need not lie under that joint.
     const material: ReturnType<typeof prepareHumanMaterialContactBody> =
       prepareHumanMaterialContactBody(body, [lower], site.prepareContact());
+    warnings.push(...(material.warnings ?? []));
+    if (!material.success) return material;
     const world: ReturnType<typeof prepareHumanMaterialContactWorld> =
       prepareHumanMaterialContactWorld(face);
     const elbow: IAutoMovieVector3 = enteredElbow;
-    if (!bears(material(entered, face.frame)))
+    if (!bears(material.value(entered, face.frame)))
       return refuseSupport(
         "the displayed entry elbow must already bear on the declared point",
       );
@@ -255,6 +286,7 @@ export function prepareHumanMeetingTabletop(
         name,
         role,
         "the support and clasp do not close both displayed arm lengths",
+        instants.stroke,
       );
 
     const readPalm: ReturnType<typeof humanHandPrepareFrame> =
@@ -271,7 +303,7 @@ export function prepareHumanMeetingTabletop(
         elbow: "placed",
       };
       const opposite: AutoMovieHumanSide = side === "left" ? "right" : "left";
-      const fitArm = prepareFitHumanLimb(body, limb);
+      const fitArm: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(body, limb);
       const enteredWrist: IAutoMovieVector3 | undefined =
         entered[AutoMovieEngineBoneIndex[hand]]?.worldPosition;
       // The displayed hinge already closes at this wrist. Prescribe its
@@ -283,7 +315,7 @@ export function prepareHumanMeetingTabletop(
           AutoMovieEngineFilmTolerance.RIGID
           ? prepareReadHumanLimbSeed(body, limb)(role.entry.pose)
           : null;
-      let fit: IAutoMovieSeededChainFit = fitArm(
+      const fitted: ReturnType<typeof fitArm> = fitArm(
         role.entry.pose,
         goal,
         [opposite],
@@ -295,19 +327,26 @@ export function prepareHumanMeetingTabletop(
               prescribed: true,
               tolerance: AutoMovieEngineRomTolerance,
             },
+        instants.stroke,
       );
+      warnings.push(...(fitted.warnings ?? []));
+      if (!fitted.success) return fitted;
+      let fit: IAutoMovieSeededChainFit = fitted.value;
       pose = fit.pose;
       bones = read(pose);
       palm = readPalm(bones);
       if (seed?.twist !== undefined && !reachesKey(bones, palm)) {
         // Let the forearm share a turn the wrist alone cannot take. The same
         // hinge branch and swivel still locate the bearing, which is read back.
-        fit = fitArm(role.entry.pose, goal, [opposite], undefined, {
+        const shared: ReturnType<typeof fitArm> = fitArm(role.entry.pose, goal, [opposite], undefined, {
           swivel: seed.swivel,
           branch: seed.branch,
           prescribed: true,
           tolerance: AutoMovieEngineRomTolerance,
-        });
+        }, instants.stroke);
+        warnings.push(...(shared.warnings ?? []));
+        if (!shared.success) return shared;
+        fit = shared.value;
         pose = fit.pose;
         bones = read(pose);
         palm = readPalm(bones);
@@ -335,8 +374,8 @@ export function prepareHumanMeetingTabletop(
           joint?.twist ?? 0,
         ]);
       });
-      const materialKey = material(bones, face.frame);
-      const score = fit.value;
+      const materialKey: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = material.value(bones, face.frame);
+      const score: IAutoMovieSeededChainFit["value"] = fit.value;
       if (
         (score?.overshoot ?? 0) > 0 ||
         blocked > 0 ||
@@ -371,16 +410,17 @@ export function prepareHumanMeetingTabletop(
             ` upper/lower/hand range excess degrees: ${range.map((degrees) => degrees.toFixed(4)).join(", ")};` +
             ` self-obstruction score degrees at exact/placed keys: ${obstruction(elbow, wrist.point).toFixed(4)}, ${blocked.toFixed(4)};` +
             ` fitted overshoot degrees: ${score?.overshoot.toFixed(4) ?? "unavailable"})`,
+          instants.stroke,
         );
       }
       if (!bears(materialKey))
-        refuseSupport(
+        return refuseSupport(
           "the displayed elbow exterior does not bear on the declared point",
         );
     }
     const segments: readonly IHumanColliderPlacementPlaced[] =
       prepareHumanColliderPlacementPlace(body.colliders.segments)(bones);
-    return { support: face.frame, palm, hand, pose, segments };
+    return { success: true, value: { support: face.frame, palm, hand, pose, segments } };
 
     function reachesKey(
       shown: IAutoMovieResolvedBones,

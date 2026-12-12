@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
@@ -5,8 +7,9 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeMobilityAid } from "../../props/AutoMovieArchetypeMobilityAid";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-type Aid = ReturnType<typeof AutoMovieArchetypeMobilityAid.create>;
+type Aid = Extract<ReturnType<typeof AutoMovieArchetypeMobilityAid.create>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 /** Drive Medical's offset cane and its 10210-1 walker. */
 const DRIVE: string = "Drive Medical offset cane and walker 10210-1";
@@ -18,9 +21,9 @@ const { INCH, POUND } = AutoMovieArchetypeUnits;
 
 describe("createMobilityAidArchetype", (): void => {
   test("keeps a cane, both walkers and an infusion stand inside their cited bands over 200 seeds", (): void => {
-    const cane = (seed: number): Aid => AutoMovieArchetypeMobilityAid.create({ kind: "cane" }, seed);
-    const walker = (seed: number, model?: "adult" | "junior"): Aid => AutoMovieArchetypeMobilityAid.create({ kind: "walker", ...(model === undefined ? {} : { model }) }, seed);
-    const stand = (seed: number): Aid => AutoMovieArchetypeMobilityAid.create({ kind: "infusionStand" }, seed);
+    const cane = (seed: number): Aid => requireArchetypeFixture(AutoMovieArchetypeMobilityAid.create({ kind: "cane" }, seed));
+    const walker = (seed: number, model?: "adult" | "junior"): Aid => requireArchetypeFixture(AutoMovieArchetypeMobilityAid.create({ kind: "walker", ...(model === undefined ? {} : { model }) }, seed));
+    const stand = (seed: number): Aid => requireArchetypeFixture(AutoMovieArchetypeMobilityAid.create({ kind: "infusionStand" }, seed));
     assert.deepEqual(
       archetypeBandSweep([
         { name: "cane handle height", minimum: 30 * INCH, maximum: 39 * INCH, source: DRIVE, measure: (seed) => archetypeExtent(cane(seed), "y").high },
@@ -41,7 +44,7 @@ describe("createMobilityAidArchetype", (): void => {
 
   test("sets the walker's grips on its side rails, the frame's width less one tube apart", (): void => {
     for (const seed of [0, 1, 2]) {
-      const walker: Aid = AutoMovieArchetypeMobilityAid.create({ kind: "walker" }, seed);
+      const walker: Aid = requireArchetypeFixture(AutoMovieArchetypeMobilityAid.create({ kind: "walker" }, seed));
       const left = walker.affordance("leftGrip");
       const apart: number = left.frame.translation.x - walker.affordance("rightGrip").frame.translation.x;
       assert.ok(Math.abs(apart - (archetypeExtent(walker, "x").size - left.aperture!)) <= 1e-9, `${seed}: ${apart}`);
@@ -51,7 +54,7 @@ describe("createMobilityAidArchetype", (): void => {
   test("stands the infusion stand on the floor, hook at its top and its mass below the outer tube's middle", (): void => {
     // An 8.9 kg base under 3.1 kg of tubes keeps the balance low.
     for (const seed of [0, 1, 2]) {
-      const stand: Aid = AutoMovieArchetypeMobilityAid.create({ kind: "infusionStand" }, seed);
+      const stand: Aid = requireArchetypeFixture(AutoMovieArchetypeMobilityAid.create({ kind: "infusionStand" }, seed));
       const whole = archetypeExtent(stand, "y");
       const outer = archetypeExtent(stand, "y", ["outerTube"]);
       assert.ok(Math.abs(whole.low) <= 1e-9, `${seed}`);

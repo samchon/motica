@@ -14,21 +14,22 @@ import type {
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 
+import { requireArchetypeFixture } from "../test/requireArchetypeFixture";
 import {
   AutoMovieMotionHumanChain,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../../index";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { humanTravelLeafOpenDoor } from "./humanTravelLeafOpenDoor";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 // The archetypes' stock plate door with its hinge at the origin; the leaf starts turning at FROM seconds.
 const FROM: number = 0.65;
-const DOOR = AutoMovieArchetypeDoor.create(
+const DOOR = requireArchetypeFixture(AutoMovieArchetypeDoor.create(
   { kind: "hinged", hinge: "right", hardware: "plate" },
   3331921857904601,
-);
+));
 const HINGE = DOOR.affordance("hinge");
 const HANDLE = DOOR.affordance("pull");
 const MOBILE = new Set([...HINGE.parts!, ...(HANDLE.parts ?? [])]);
@@ -148,7 +149,7 @@ describe("humanTravelLeafOpenDoor on the stock plate door", () => {
   test("grips the plate handle before the leaf turns and holds it through a short swing", async () => {
     const swing = { degrees: 9, to: 6.65 };
     const opened = await film("hillside-door", swing.to + 0.2, swing, true);
-    assert.ok(opened.time({ of: "open", event: "gripClosed" }) < FROM);
+    assert.ok(requireMotionValue(opened.time({ of: "open", event: "gripClosed" })) < FROM);
     const bones = opened.bones("opener");
     const wrist = (time: number): IAutoMovieVector3 =>
       bones(time)[AutoMovieEngineBoneIndex.rightHand]!.worldPosition;
@@ -189,15 +190,9 @@ describe("humanTravelLeafOpenDoor on the stock plate door", () => {
 
   test("refuses a leaf swung faster than the walk follows on its handle with the largest swing followed", async () => {
     const swing = { degrees: 90, to: FROM + 1 };
-    let refused: unknown;
-    try {
-      (await film("travel-leaf", swing.to + 0.2, swing)).bones("opener")(
-        FROM + 0.5,
-      );
-    } catch (error) {
-      refused = error;
-    }
-    assert.ok(refused instanceof AutoMovieMotionHumanRefusal);
+    const performance = await film("travel-leaf", swing.to + 0.2, swing);
+    const refused = performance.errors[0];
+    assert.ok(refused);
     assert.deepEqual(
       [refused.kind, refused.axis, refused.feasible?.kind],
       ["reach", "handle", "range"],
@@ -211,7 +206,7 @@ describe("humanTravelLeafOpenDoor on the stock plate door", () => {
   test("holds a parked door's handle without carrying the door", async () => {
     const duration: number = 2;
     const held = await film("parked-door", duration);
-    const closed: number = held.time({ of: "open", event: "gripClosed" });
+    const closed: number = requireMotionValue(held.time({ of: "open", event: "gripClosed" }));
     assert.ok(closed > 0 && closed < duration);
     const wrist: IAutoMovieVector3 = held.bones("opener")(duration)[
       AutoMovieEngineBoneIndex.rightHand

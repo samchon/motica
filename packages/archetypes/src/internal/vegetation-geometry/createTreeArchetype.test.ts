@@ -1,12 +1,29 @@
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
+import { AutoMovieArchetypeTree } from "../../nature/AutoMovieArchetypeTree";
 import { createTreeArchetype } from "./createTreeArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Kind = "whiteOak" | "douglasFir";
-type Tree = ReturnType<typeof createTreeArchetype>;
+type Tree = Extract<ReturnType<typeof createTreeArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
+
+test("keeps an omitted count distinct from a refused branch count", (): void => {
+  assert.equal(requireArchetypeFixture(AutoMovieArchetypeTree.branchCount(undefined)), 0);
+  const count: ReturnType<typeof AutoMovieArchetypeTree.branchCount> =
+    AutoMovieArchetypeTree.branchCount(0.5);
+  assert.ok(!count.success);
+  assert.equal(count.value, null);
+  assert.equal(count.errors[0]?.path, "$input.branches");
+  const tree: ReturnType<typeof createTreeArchetype> =
+    createTreeArchetype({ kind: "whiteOak", branches: 0.5 });
+  assert.ok(!tree.success);
+  assert.deepEqual(tree.errors, count.errors);
+});
 
 const SOURCE: string = "USDA silvics, Spiecker 2021, Ishii and Wilson 2001, Hummel 2009";
 
@@ -40,7 +57,7 @@ const ALLOMETRY: Readonly<
 };
 
 function tree(kind: Kind, seed: number): Tree {
-  return createTreeArchetype({ kind }, seed);
+  return requireArchetypeFixture(createTreeArchetype({ kind }, seed));
 }
 
 /** The crown base as a share of the whole height: the trunk part's top. */

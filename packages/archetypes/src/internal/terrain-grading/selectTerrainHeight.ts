@@ -1,6 +1,9 @@
 import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieConstraintError,
   IAutoMovieEnvironmentModule,
   IAutoMovieHeightRule,
+  IAutoMovieResult,
   IAutoMovieTerrainRecipe,
 } from "@automovie/interface";
 
@@ -26,13 +29,13 @@ export function selectTerrainHeight(
   tolerance: number,
   base: ITerrainBase,
   grades: ITerrainGrades,
-): IAutoMovieHeightRule {
+): IAutoMovieResult<IAutoMovieHeightRule, IAutoMovieArchetypeError | IAutoMovieConstraintError, null> {
   if (
     base.rule !== undefined &&
     (grades.featureSize === Infinity ||
       (base.rule.kind === "constant" && grades.commonLevel === base.rule.value))
   )
-    return base.rule;
+    return { success: true, value: base.rule };
   // The cell diagonal stays within the smallest hard apron or waypoint landing.
   const pitch: number = Math.min(base.pitch, grades.featureSize / Math.SQRT2);
   return bakeTerrainHeight(

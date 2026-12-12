@@ -149,12 +149,17 @@ export function unreachable(
     (blocker: IAutoMovieBuiltRoute.IBlocker): string => remedy(blocker, props),
   );
   return {
-    success: false,
-    type: "unreachable",
+    domain: "route",
+    kind: "unreachable",
+    severity: "error",
+    path: "$input.to",
+    value: props.to,
+    expected: `A clear walking connection to "${props.to.space}" at second ${props.at}`,
+    location: { point: props.to.point },
     reached: spaces,
     blockers: sorted,
     reason: `no route keeps a ${metres(radius)} m radius clear at second ${props.at} from space "${props.from.space}" to space "${props.to.space}"; it reaches only ${spaces.map((space: string): string => `"${space}"`).join(", ")}`,
-    remedy:
+    fix:
       remedies.length === 0
         ? `declare a connector from one of the reached spaces toward space "${props.to.space}"`
         : remedies.join("; "),

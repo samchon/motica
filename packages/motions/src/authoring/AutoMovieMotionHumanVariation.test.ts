@@ -1,21 +1,21 @@
-import assert from "node:assert/strict";
-import {
-  describe,
-  test,
-} from "vitest";
 import type {
-  IAutoMovieMotionHumanBody,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPreparedPart,
-  IAutoMovieMotionHumanRefusal,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionHumanVariationProfile,
   IAutoMovieMotionHumanVariationProfiled,
   IAutoMovieResolvedBone,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import {
+  describe,
+  test,
+} from "vitest";
 import {
   AutoMovieMotionHumanVariation,
   AutoMovieMotionHumanBase,
@@ -38,9 +38,7 @@ import {
 import {
   motionSmoothness,
 } from "../internal/test/motions/authoring/motionSmoothness";
-import {
-  captureRefusal,
-} from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import {
   preparedCurve,
 } from "../internal/test/motions/preparedCurve";
@@ -48,22 +46,20 @@ import {
   preparedMotion,
 } from "../internal/test/motions/preparedMotion";
 import {
-  AutoMovieMotionHumanRefusal,
-} from "../law/AutoMovieMotionHumanRefusal";
-import {
   AutoMovieMotionHumanPhases,
 } from "./AutoMovieMotionHumanPhases";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 describe("AutoMovieMotionHumanVariation.strike", () => {
   test("aims at the region's own point without a manner variation", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
     assert.deepEqual(
-      AutoMovieMotionHumanVariation.strike(context, {
+      requireMotionValue(AutoMovieMotionHumanVariation.strike(context, {
         key: "punch/1",
         radius: 0.08,
         scatter: 0.01,
-      }),
+      })),
       { up: 0, out: 0 },
     );
   });
@@ -71,13 +67,13 @@ describe("AutoMovieMotionHumanVariation.strike", () => {
   test("spreads each repeat within the region and replays a key", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {});
-    const draw = (key: string) =>
-      AutoMovieMotionHumanVariation.strike(context, {
+    const draw = (key: string): IAutoMovieMotionHumanVariation.ITangent =>
+      requireMotionValue(AutoMovieMotionHumanVariation.strike(context, {
         key,
         radius: 0.08,
         scatter: 0.01,
         manner: { variation: 1 },
-      });
+      }));
     const offsets = ["punch/1", "punch/2", "punch/3", "punch/4"].map(draw);
     for (const offset of offsets)
       assert.ok(Math.hypot(offset.up, offset.out) <= 0.08 + 1e-12);
@@ -168,10 +164,10 @@ describe("variation fault", () => {
       ],
     });
     const weigh = (p: number, seed: string): IAutoMovieMotionHumanPreparedPart =>
-      AutoMovieMotionHumanVariation.fault(context(p, seed), {
+      requireMotionValue(AutoMovieMotionHumanVariation.fault(context(p, seed), {
         key: "guard.drop",
         part: shape,
-      });
+      }));
     const weight = (part: IAutoMovieMotionHumanPreparedPart): number =>
       part.variations!.find((u) => u.key === "guard.drop.weight")!.value;
 
@@ -200,24 +196,14 @@ describe("variation fault", () => {
     assert.ok(Math.abs(shown / SEEDS.length - 0.8) < 0.07, "the novice shows the fault in about its chance of instances");
     assert.deepEqual(JSON.stringify(weigh(0.3, "r")), JSON.stringify(weigh(0.3, "r")), "the same seed replays the part");
 
-    const refused = (run: () => unknown): string | undefined => {
-      try {
-        run();
-      } catch (error: unknown) {
-        if (error instanceof AutoMovieMotionHumanRefusal)
-          return (error as IAutoMovieMotionHumanRefusal).axis;
-        throw error;
-      }
-      return undefined;
-    };
-    const axes = (seed: string): (string | undefined)[] => [
-      refused(() =>
+    const axes = (seed: string): string[] => [
+      readMotionFinding(
         AutoMovieMotionHumanVariation.fault(context(0, seed), {
           key: "guard.high",
           part: shape,
         }),
-      ),
-      refused(() =>
+      ).path,
+      readMotionFinding(
         AutoMovieMotionHumanVariation.fault(context(0, seed), {
           key: "guard.drop",
           part: {
@@ -225,7 +211,7 @@ describe("variation fault", () => {
             events: [{ name: "arrival", time: 0.3 }],
           },
         }),
-      ),
+      ).path,
     ];
     assert.deepEqual(axes("a"), ["key", "part"], "refusals on key and part");
     assert.deepEqual(axes("b"), axes("a"), "refusals do not depend on the seed");
@@ -238,19 +224,19 @@ describe("variation fault", () => {
       source: { type: "cited", citation: "a test hold" },
       axis: "timing",
     };
-    const phases = AutoMovieMotionHumanPhases.sequence(context(0), {
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "hold" | "swing"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context(0), {
       phases: [
         { name: "hold", length: { type: "range", range: hold } },
         { name: "swing", length: { type: "transport", reach: 0.5 }, fixed: true },
       ],
-    });
-    const transport: number = AutoMovieMotionHumanVariation.transport(
+    }));
+    const transport: number = requireMotionValue(AutoMovieMotionHumanVariation.transport(
       context(0),
       {
         distance: 0.5,
         target: 0,
       },
-    ).duration;
+    )).duration;
     assert.ok(nclose(phases.time("swing") - phases.time("hold"), 0.6) &&
         nclose(phases.end - phases.time("swing"), transport) &&
         phases.uses?.some((u) => u.key === "hold.seconds" && nclose(u.value, 0.6)) === true &&
@@ -325,10 +311,10 @@ describe("variation mechanisms", () => {
     let tiled: boolean = true;
     for (const seed of SEEDS)
       (["novice", "elite"] as const).forEach((level, side: number): void => {
-        const movement = AutoMovieMotionHumanVariation.submovements(context(level, seed), {
+        const movement: IAutoMovieMotionHumanVariation.IMovement = requireMotionValue(AutoMovieMotionHumanVariation.submovements(context(level, seed), {
           key: "reach",
           ...REACH,
-        });
+        }));
         counts[side]! += movement.strokes.length;
         costs[side]! += motionSmoothness.jerk(path(movement), 0, 1, 1 / 2000);
         peaks[side]! += motionSmoothness.peaks(path(movement), 0, 1, 0.1, 1 / 2000);
@@ -345,13 +331,16 @@ describe("variation mechanisms", () => {
       });
     assert.ok(tiled, "submovements tile the movement and land on the goal");
     assert.ok(counts[0] > counts[1] && costs[0] > costs[1] && peaks[0] > peaks[1], "the novice corrects more and moves less smoothly than the elite");
-    assert.deepEqual(AutoMovieMotionHumanVariation.submovements(context("novice", "x"), { key: "reach", ...REACH }).strokes, AutoMovieMotionHumanVariation.submovements(context("novice", "x"), { key: "reach", ...REACH }).strokes, "the same seed gives the same submovements");
+    function seededStrokes(): IAutoMovieMotionHumanVariation.IMovement["strokes"] {
+      return requireMotionValue(AutoMovieMotionHumanVariation.submovements(context("novice", "x"), { key: "reach", ...REACH })).strokes;
+    }
+    assert.deepEqual(seededStrokes(), seededStrokes(), "the same seed gives the same submovements");
 
-    const chain = (level: "novice" | "elite") =>
-      AutoMovieMotionHumanVariation.coordination(context(level), {
+    const chain = (level: "novice" | "elite"): IAutoMovieMotionHumanVariation.ICoordinated =>
+      requireMotionValue(AutoMovieMotionHumanVariation.coordination(context(level), {
         segments: 4,
         duration: 0.5,
-      });
+      }));
     const novice = chain("novice");
     const elite = chain("elite");
     assert.ok(nclose(novice.gains[3]!, 0.5) &&
@@ -363,11 +352,11 @@ describe("variation mechanisms", () => {
         ) &&
         nclose(elite.coupling, 0.3), "the novice freezes and couples; the elite releases and sequences");
 
-    const aim = (level: "novice" | "elite", target: number = REACH.target) =>
-      AutoMovieMotionHumanVariation.accuracy(context(level), {
+    const aim = (level: "novice" | "elite", target: number = REACH.target): IAutoMovieMotionHumanVariation.IAccurate =>
+      requireMotionValue(AutoMovieMotionHumanVariation.accuracy(context(level), {
         distance: REACH.distance,
         target,
-      });
+      }));
     const noviceAim = aim("novice");
     const eliteAim = aim("elite");
     assert.ok(eliteAim.duration < noviceAim.duration &&
@@ -418,36 +407,27 @@ describe("variation mechanisms", () => {
           1.2,
         ), "a discipline's range replaces the generic one");
 
-    const refused = (run: () => unknown): string | undefined => {
-      try {
-        run();
-      } catch (error: unknown) {
-        if (error instanceof AutoMovieMotionHumanRefusal) return error.axis;
-        throw error;
-      }
-      return undefined;
-    };
-    const axes = (seed: string): (string | undefined)[] => [
-      refused(() =>
+    const axes = (seed: string): string[] => [
+      readMotionFinding(
         AutoMovieMotionHumanVariation.submovements(context("novice", seed), {
           key: "reach",
           ...REACH,
           distance: -1,
         }),
-      ),
-      refused(() =>
+      ).path,
+      readMotionFinding(
         AutoMovieMotionHumanVariation.submovements(context("novice", seed), {
           key: "reach",
           ...REACH,
           duration: 0,
         }),
-      ),
-      refused(() =>
+      ).path,
+      readMotionFinding(
         AutoMovieMotionHumanVariation.coordination(context("novice", seed), {
           segments: 0,
           duration: 1,
         }),
-      ),
+      ).path,
     ];
     assert.deepEqual(axes("a"), ["distance", "duration", "segments"], "refusals on their axes, alike for every seed");
     assert.deepEqual(axes("b"), axes("a"), "refusals do not depend on the seed");
@@ -489,7 +469,7 @@ describe("variation offset", () => {
     const draw = (
       seed: string,
       props: Partial<IAutoMovieMotionHumanVariation.IOffset>,
-    ): IAutoMovieMotionHumanVariation.IOffsetted =>
+    ): ReturnType<typeof AutoMovieMotionHumanVariation.offset> =>
       AutoMovieMotionHumanVariation.offset(context(seed), {
         key: "reach.endpoint",
         deviation: 0.02,
@@ -497,9 +477,12 @@ describe("variation offset", () => {
         dimensions: 2,
         ...props,
       });
+    function offset(seed: string, props: Partial<IAutoMovieMotionHumanVariation.IOffset>): IAutoMovieMotionHumanVariation.IOffsetted {
+      return requireMotionValue(draw(seed, props));
+    }
 
     assert.ok(SEEDS.every((seed: string): boolean => {
-        const drawn = draw(seed, {});
+        const drawn = offset(seed, {});
         const size: number = Math.hypot(...drawn.offset);
         return (
           drawn.offset.length === 2 &&
@@ -510,7 +493,7 @@ describe("variation offset", () => {
 
     const values: number[] = SEEDS.map(
       (seed: string): number =>
-        draw(seed, { dimensions: 1, bound: 1 }).offset[0]!,
+        offset(seed, { dimensions: 1, bound: 1 }).offset[0]!,
     );
     const mean: number = values.reduce((s: number, v: number) => s + v, 0) / values.length;
     const deviation: number = Math.sqrt(
@@ -519,22 +502,12 @@ describe("variation offset", () => {
     );
     assert.ok(Math.abs(deviation / 0.02 - 0.88) < 0.25, "a wide bound keeps the deviation's spread");
 
-    assert.ok(JSON.stringify(draw("x", {}).offset) === JSON.stringify(draw("x", {}).offset) &&
-        draw("x", { deviation: 0 }).offset.every((c: number): boolean => c === 0), "the same seed repeats; no deviation gives zeros");
+    assert.ok(JSON.stringify(offset("x", {}).offset) === JSON.stringify(offset("x", {}).offset) &&
+        offset("x", { deviation: 0 }).offset.every((c: number): boolean => c === 0), "the same seed repeats; no deviation gives zeros");
 
-    const refused = (run: () => unknown): string | undefined => {
-      try {
-        run();
-      } catch (error: unknown) {
-        if (error instanceof AutoMovieMotionHumanRefusal)
-          return (error as IAutoMovieMotionHumanRefusal).axis;
-        throw error;
-      }
-      return undefined;
-    };
     assert.deepEqual([
-        refused(() => draw("a", { deviation: -1 })),
-        refused(() => draw("a", { bound: -1 })),
+        readMotionFinding(draw("a", { deviation: -1 })).path,
+        readMotionFinding(draw("a", { bound: -1 })).path,
       ], ["deviation", "bound"], "negative deviations and bounds are refused");
   });
 });
@@ -579,7 +552,7 @@ describe("variation profile", () => {
       },
     };
     const ordinary: IAutoMovieMotionHumanBase.IRouted =
-      AutoMovieMotionHumanBase.route(context, { target });
+      requireMotionValue(AutoMovieMotionHumanBase.route(context, { target }));
 
     const measured: readonly IExpectedProfile[] = [
       {
@@ -733,10 +706,10 @@ describe("variation profile", () => {
       },
     ];
     for (const expected of measured) {
-      const { gait, speed, width, uses } = AutoMovieMotionHumanVariation.profile(
+      const { gait, speed, width, uses } = requireMotionValue(AutoMovieMotionHumanVariation.profile(
         context,
         expected.input,
-      );
+      ));
       const hip: number = context.body.measure.hipHeight;
       const step: number = gait.step(gait.froude) * hip;
       const cadence: number = (60 * speed) / step;
@@ -776,20 +749,20 @@ describe("variation profile", () => {
     };
     for (const explicit of defaults) {
       const implicit: IAutoMovieMotionHumanVariationProfiled =
-        AutoMovieMotionHumanVariation.profile(context, { kind: explicit.kind });
+        requireMotionValue(AutoMovieMotionHumanVariation.profile(context, { kind: explicit.kind }));
       const chosen: IAutoMovieMotionHumanVariationProfiled =
-        AutoMovieMotionHumanVariation.profile(replay, explicit);
+        requireMotionValue(AutoMovieMotionHumanVariation.profile(replay, explicit));
       assert.ok(nclose(implicit.speed, chosen.speed, 0) &&
           nclose(implicit.width, chosen.width, 0) &&
           nclose(implicit.gait.step(implicit.gait.froude), chosen.gait.step(chosen.gait.froude), 0) &&
           implicit.gait.limp?.side === chosen.gait.limp?.side, `${explicit.kind} has a deterministic default cohort`);
     }
     const prosthetic: IAutoMovieMotionHumanVariationProfiled =
-      AutoMovieMotionHumanVariation.profile(context, {
+      requireMotionValue(AutoMovieMotionHumanVariation.profile(context, {
         kind: "prosthetic",
         level: "aboveKnee",
         side: "left",
-      });
+      }));
     assert.ok(prosthetic.gait.limp?.side === "left" &&
         nclose(prosthetic.gait.limp.share, 0.0913 / 1.5227, 1e-9) &&
         nclose(prosthetic.gait.swing, 2 - (1.5227 * 100.7493) / 120, 1e-9), "the shorter measured transfemoral stance is mapped to the selected side");
@@ -811,7 +784,7 @@ describe("variation profile", () => {
       surfaces.regions.chin,
     )(head).y;
     const profile: IAutoMovieMotionHumanVariationProfiled =
-      AutoMovieMotionHumanVariation.profile(other, { kind: "elderly" });
+      requireMotionValue(AutoMovieMotionHumanVariation.profile(other, { kind: "elderly" }));
     const { gait, proportions } = profile;
     assert.ok(nclose(proportions.head * measure.stature, crownY - chinY) &&
         nclose(proportions.shoulders * measure.stature, 2 * measure.shoulderHalfWidth) &&
@@ -831,25 +804,21 @@ describe("variation profile", () => {
       [{ kind: "obese", bmi: 29.99 }, "bmi", 29.99],
     ];
     for (const [input, axis, value] of refused) {
-      const error: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => AutoMovieMotionHumanVariation.profile(context, input),
-      );
-      assert.ok(error?.kind === "parameter" &&
-          error.axis === axis &&
+      const error = readMotionFinding(AutoMovieMotionHumanVariation.profile(context, input));
+      assert.ok(error.kind === "parameter" &&
+          error.path === axis &&
           error.value === value &&
           error.feasible !== null &&
           error.fix.length > 0, `${input.kind} refuses ${axis} ${value} with an actionable bound`);
     }
 
     const profiled: IAutoMovieMotionHumanBase.IRouted =
-      AutoMovieMotionHumanBase.route(context, {
+      requireMotionValue(AutoMovieMotionHumanBase.route(context, {
         target,
-        gait: AutoMovieMotionHumanVariation.profile(context, { kind: "elderly" })
-          .gait,
-      });
+        gait: requireMotionValue(AutoMovieMotionHumanVariation.profile(context, { kind: "elderly" })).gait,
+      }));
     const replayed: IAutoMovieMotionHumanBase.IRouted =
-      AutoMovieMotionHumanBase.route(context, { target, gait: {} });
+      requireMotionValue(AutoMovieMotionHumanBase.route(context, { target, gait: {} }));
     assert.ok(profiled.duration > ordinary.duration &&
         replayed.steps === ordinary.steps &&
         nclose(replayed.duration, ordinary.duration, 0) &&

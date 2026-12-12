@@ -78,8 +78,8 @@ void test("reads each rest index once across admission and independent integrati
 
   const initial = { step: 0, anchors: [], capsules: [] };
   const next = { ...initial, step: 1 };
-  const first = admitted.prepareStepWithBoundaries()(initial);
-  const second = admitted.prepareStepWithBoundaries()(initial);
+  const first = admitted.value.prepareStepWithBoundaries()(initial);
+  const second = admitted.value.prepareStepWithBoundaries()(initial);
   const rest = second.read();
   first.advance(next, null, true);
   assert.equal(first.step, next.step);
@@ -116,9 +116,11 @@ void test("keeps the first indexed rest finding in both admission paths", () => 
     const prepared = AutoMovieEngineSoftBody.prepareIndexedSoftClothDomain(domain);
     assert.deepEqual(prepared, only);
     assert(!only.success);
-    assert.deepEqual(only.violations[0], {
+    assert.deepEqual(only.errors[0], {
       kind: "range", severity: "error", path: "$input.indices", expected: reason,
       value: domain.indices,
+      domain: "constraint", reason,
+      fix: `Use a value for $input.indices that meets the requirement (${reason})`,
     });
   }
 
@@ -131,7 +133,7 @@ void test("keeps the first indexed rest finding in both admission paths", () => 
     assert.equal(prepared.success, success);
     if (!only.success) {
       assert.deepEqual(prepared, only);
-      assert.equal(only.violations[0]!.path, "$input.solver.fixedStepSeconds");
+      assert.equal(only.errors[0]!.path, "$input.solver.fixedStepSeconds");
     }
   }
 });

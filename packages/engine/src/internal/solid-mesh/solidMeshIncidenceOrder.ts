@@ -1,6 +1,6 @@
 import type { AutoMovieVector2Tuple } from "@automovie/interface";
 
-import { AutoMovieEngineConstruction } from "../../geometry/AutoMovieEngineConstruction";
+import { orientSolidChart } from "../solid-chart-mesh/orientSolidChart";
 
 /** Order directions counterclockwise without atan2 or normalization. */
 export function solidMeshIncidenceOrder(
@@ -13,5 +13,5 @@ export function solidMeshIncidenceOrder(
   const halfB: number =
     b[1] > origin[1] || (b[1] === origin[1] && b[0] >= origin[0]) ? 0 : 1;
   if (halfA !== halfB) return halfA - halfB;
-  return -AutoMovieEngineConstruction.orientSolidChart(origin, a, b);
+  return -orientSolidChart(origin, a, b);
 }

@@ -5,6 +5,10 @@ export interface IAutoMovieSphere {
   /** Borrowed world-space center in metres; intersection admits values. */
   center: IAutoMovieVector3;
 
-  /** Positive radius in world meters. */
+  /**
+   * Positive radius in world meters.
+   *
+   * @exclusiveMinimum 0
+   */
   radius: number;
 }

@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError } from "../errors/IAutoMovieConstraintError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieServiceNetwork } from "./IAutoMovieServiceNetwork";
 
 /** System-root traversal input with an optional closed-node blocking policy. */
@@ -21,8 +23,8 @@ export namespace IAutoMovieServiceSystemReach {
    *
    * A system whose root does not resolve reaches nothing rather than reaching a
    * name; the validator owns reporting the dangling root itself. An unknown
-   * system id throws. Nodes, ports and segment references must already be
-   * structurally admitted; the queue walk is not an arbitrary-JSON gate.
+   * system id returns a constraint finding and null. Nodes, ports and segment
+   * references must already be structurally admitted.
    */
   export interface IProps {
     /**
@@ -31,10 +33,7 @@ export namespace IAutoMovieServiceSystemReach {
      */
     network: IAutoMovieServiceNetwork;
 
-    /**
-     * Exact system id controlling root and traversal direction; unknown ids
-     * throw.
-     */
+    /** Exact system id controlling root and traversal direction. */
     system: string;
 
     /**
@@ -44,4 +43,7 @@ export namespace IAutoMovieServiceSystemReach {
      */
     closedValvesBlock?: boolean | undefined;
   }
+
+  /** Declaration-ordered reached nodes, or null for an unknown system. */
+  export type IResult = IAutoMovieResult<string[], IAutoMovieConstraintError, null>;
 }

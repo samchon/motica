@@ -1,4 +1,5 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieInspectionRequest,
   IAutoMovieInspectionTrail,
   IAutoMovieMark,
@@ -35,10 +36,11 @@ export async function placeDrawPlacementSecond(
     clearMouths: () => void,
   ) => void,
   onTrails?: (trails: readonly IAutoMovieInspectionTrail[]) => void,
+  onMarkFindings?: (findings: readonly IAutoMovieConstraintError[]) => void,
 ): Promise<IAutoMovieMark[]> {
   const { name, scene }: IDrawPlacement = placement;
   const readMarks: IAutoMovieRenderDrawScene["marks"] =
-    prepareDrawInspectionMarks(scene, request);
+    prepareDrawInspectionMarks(scene, request, onMarkFindings);
   const placed: IPlanDrawPictureResult["placed"] =
     preparedPlacement === undefined
       ? planDrawPicture(name, scene, seconds).placed

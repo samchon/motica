@@ -21,6 +21,9 @@ export interface IAutoMoviePhysicalRecoveryPolicy {
   /**
    * Tracking strength of recovery IK goals, [0,1]; defaults to full bounded
    * tracking.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   jointStrength?: number;
   /** Recovery coordinate-descent budget, 1..64; defaults to 24. */

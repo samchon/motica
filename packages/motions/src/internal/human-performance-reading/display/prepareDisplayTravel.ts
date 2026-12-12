@@ -43,7 +43,7 @@ export function prepareDisplayTravel(
           throw new Error(
             `The settled articulation ${key} cannot supply ${id}`,
           );
-        return result.travel;
+        return result.value.travel;
       }
       return 0;
     };

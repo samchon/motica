@@ -14,12 +14,12 @@ export namespace AutoMovieArchetypeFeedingBottle {
    *
    * @param params Scene identity and dimensions within their bands.
    * @param seed Draws free dimensions within their bands.
-   * @returns The bottle with its contacts.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeFeedingBottle.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeFeedingBottle.Affordance,
     AutoMovieArchetypeFeedingBottle.Dimension
   > {

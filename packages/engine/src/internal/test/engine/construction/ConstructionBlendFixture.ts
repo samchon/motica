@@ -16,6 +16,7 @@ import type {
 } from "@automovie/interface";
 
 import { ConstructionShapes } from "./ConstructionShapes";
+import { requireGeometryValue } from "../geometry/requireGeometryValue";
 
 /**
  * The smallest merge the body-level clip functions need: a post (radius 0.015
@@ -157,10 +158,8 @@ export namespace ConstructionBlendFixture {
         sign: AutoMovieEngineConstructionContinuation.sign("top", "bottom"),
       });
     }
-    const blendSurface: IAutoMovieSolidSurface | null =
-      AutoMovieEngineSolidChain.surface(joined.blend.chain);
-    if (blendSurface === null)
-      throw new Error("the fixture blend carries no jets");
+    const blendSurface: IAutoMovieSolidSurface =
+      requireGeometryValue(AutoMovieEngineSolidChain.surface(joined.blend.chain));
     return {
       body,
       join: joined.join,

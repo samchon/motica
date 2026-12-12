@@ -5,6 +5,7 @@ import type { IAutoMovieMotionHumanDanceTrajectory } from "@automovie/interface"
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { danceFootworkCompose } from "./danceFootworkCompose";
 
 describe("danceFootworkCompose", () => {
@@ -41,7 +42,9 @@ describe("danceFootworkCompose", () => {
       ],
     };
 
-    const plan = danceFootworkCompose(body, entry, trajectory, { kind: "ground" });
+    const plan: Extract<ReturnType<typeof danceFootworkCompose>, { success: true }>["value"] = requireMotionValue(
+      danceFootworkCompose(body, entry, trajectory, { kind: "ground" }),
+    );
     assert.equal(plan.end, 2);
     assert.deepEqual(plan.events, [
       { name: "beat1", time: 0.5 },

@@ -21,9 +21,9 @@ export function humanHeadTapeSourceOf(
 ): IAutoMovieHumanHeadTapeSource.IReader {
   const admitted: IAutoMovieLoftViewSource.IResult | null =
     AutoMovieEngineLoftViewSource.create(part);
-  if (admitted === null || admitted.source === null)
+  if (admitted === null || !admitted.success)
     throw new Error(
       `Head tape has no admitted direct original source: ${part.name}`,
     );
-  return { part, source: admitted.source };
+  return { part, source: admitted.value };
 }

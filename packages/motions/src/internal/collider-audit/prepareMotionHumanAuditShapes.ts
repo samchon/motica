@@ -37,8 +37,8 @@ export function prepareMotionHumanAuditShapes(
   >(count);
   const hulls: (readonly IAutoMoviePhysicalHullFaces.IFace[] | undefined)[] =
     new Array<readonly IAutoMoviePhysicalHullFaces.IFace[] | undefined>(count);
-  const distances: (AutoMovieEnginePhysics.ISegmentDistance | undefined)[] =
-    new Array<AutoMovieEnginePhysics.ISegmentDistance | undefined>(count);
+  const distances: (AutoMovieEnginePhysics.SegmentDistance | undefined)[] =
+    new Array<AutoMovieEnginePhysics.SegmentDistance | undefined>(count);
   let allHulls: boolean = true;
   for (let s: number = 0; s < count; ++s) {
     const shape: IAutoMoviePhysicalShape = shapes[s]!;

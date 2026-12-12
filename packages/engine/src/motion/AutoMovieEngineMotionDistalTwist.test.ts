@@ -14,8 +14,8 @@ import {
   AutoMovieEngineMotionDistalTwist,
   AutoMovieEngineMotionJointProjection,
   AutoMovieEngineQuaternion,
-  type IAutoMovieEngineMotionJointProjectionPairReader,
-  type IAutoMovieEngineMotionWristChord,
+  type AutoMovieEngineMotionJointProjectionPairReader,
+  type AutoMovieEngineMotionWristChord,
 } from "../index";
 
 /** Hamilton product of a Z turn and 20 degrees about X. */
@@ -85,12 +85,12 @@ describe("AutoMovieEngineMotionDistalTwist.prepareWithProjection", (): void => {
         clamp: clampEffector,
       });
     const reads: IAutoMovieQuaternion[] = [];
-    const chord: IAutoMovieEngineMotionWristChord | undefined = (
-      project.withQuaternion as IAutoMovieEngineMotionJointProjectionPairReader &
+    const chord: AutoMovieEngineMotionWristChord | undefined = (
+      project.withQuaternion as AutoMovieEngineMotionJointProjectionPairReader &
         AutoMovieEngineMotionJointProjection.IChorded
     ).chord;
     assert.ok(chord !== undefined, "native cardinal wrist has a chord bound");
-    const recorded: IAutoMovieEngineMotionJointProjectionPairReader &
+    const recorded: AutoMovieEngineMotionJointProjectionPairReader &
       AutoMovieEngineMotionJointProjection.IChorded =
       Object.assign(
         (

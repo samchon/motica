@@ -11,7 +11,7 @@ import { roundGuardStageBladeConstruction } from "./roundGuardStageBladeConstruc
 export function createStagePracticeSwordPropArchetype(
   params: AutoMovieArchetypeStagePracticeSwordProp.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStagePracticeSwordProp.Affordance,
   AutoMovieArchetypeStagePracticeSwordProp.Dimension
 > {

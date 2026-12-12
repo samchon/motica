@@ -1,5 +1,11 @@
 import { AutoMovieEngineText } from "@automovie/engine";
-import type { IAutoMovieRecoveryChartRefinementClosure } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartRefinementClosure,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Split a unit-square rectangular leaf and propagate opposite interface
@@ -7,7 +13,7 @@ import type { IAutoMovieRecoveryChartRefinementClosure } from "@automovie/interf
  */
 export function closeRecoveryChartRefinement(
   input: IAutoMovieRecoveryChartRefinementClosure.IInput,
-): IAutoMovieRecoveryChartRefinementClosure.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartRefinementClosure.IResult, IAutoMovieRecoveryError.IAdmission, null> {
   type Leaf =
     IAutoMovieRecoveryChartRefinementClosure.IResult["leaves"][number];
   type Split =
@@ -19,24 +25,40 @@ export function closeRecoveryChartRefinement(
     positive: Edge[];
     negative: Edge[];
   };
-  if (input.leaves.length === 0 || input.maxLeaves < input.leaves.length)
-    throw new Error(
-      "A covering private partition, split request and safe leaf budget are required",
+  function refuse(
+    path: string,
+    value: unknown,
+    reason: string,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path,
+      value,
+      "A complete unit-square partition and a representable split within its leaf limit.",
+      reason,
+      "Correct the indicated partition or split, or increase the allowed number of leaves.",
     );
+  }
+  if (input.leaves.length === 0)
+    return refuse("$input.leaves", input.leaves, "A covering private partition is required");
+  if (!Number.isSafeInteger(input.maxLeaves) || input.maxLeaves < input.leaves.length)
+    return refuse("$input.maxLeaves", input.maxLeaves, "The private partition requires a safe leaf budget");
   const leaves: Map<string, Leaf> = new Map(),
     names: Set<string> = new Set(),
     splits: Split[] = [];
-  for (const leaf of input.leaves) {
+  for (const [index, leaf] of input.leaves.entries()) {
     if (
       !leaf.id.trim() ||
       names.has(leaf.id) ||
       !leaf.root.trim() ||
+      !Number.isSafeInteger(leaf.level) ||
       leaf.level < 0 ||
       !leaf.bounds.every((x: number): boolean => x >= 0 && x <= 1) ||
       leaf.bounds[0] >= leaf.bounds[1] ||
       leaf.bounds[2] >= leaf.bounds[3]
     )
-      throw new Error(
+      return refuse(
+        `$input.leaves[${index}]`,
+        leaf,
         "Private leaves need unique names, roots, safe levels and positive unit rectangles",
       );
     names.add(leaf.id);
@@ -47,7 +69,7 @@ export function closeRecoveryChartRefinement(
       bounds: [leaf.bounds[0], leaf.bounds[1], leaf.bounds[2], leaf.bounds[3]],
     });
   }
-  function coverage(): void {
+  function coverage(): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> | undefined {
     const rows: Leaf[] = [...leaves.values()];
     const ys: number[] = [
       ...new Set(
@@ -84,7 +106,9 @@ export function closeRecoveryChartRefinement(
       events[0]!.x !== 0 ||
       events.at(-1)!.x !== 1
     )
-      throw new Error(
+      return refuse(
+        "$input.leaves",
+        input.leaves,
         "Private rectangles do not reach every unit-square boundary",
       );
     const minimum: number[] = new Array(4 * ys.length).fill(0),
@@ -123,29 +147,44 @@ export function closeRecoveryChartRefinement(
           ? minimum[1] !== 1 || maximum[1] !== 1
           : minimum[1] !== 0 || maximum[1] !== 0
       )
-        throw new Error(
+        return refuse(
+          "$input.leaves",
+          { x, next: events[at]?.x ?? null },
           "Private rectangle coverage has a positive-area gap or overlap",
         );
     }
   }
-  coverage();
-  function split(request: Split): void {
+  const invalidCover: ReturnType<typeof coverage> = coverage();
+  if (invalidCover) return invalidCover;
+  function split(request: Split): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> | undefined {
     const parent: Leaf | undefined = leaves.get(request.leaf);
     if (!parent || (request.axis !== 0 && request.axis !== 1))
-      throw new Error(
+      return refuse(
+        "$input.request",
+        request,
         "A closure split requires a retained leaf, axis and global phase",
       );
     const lower: number = 2 * request.axis,
       upper: number = lower + 1;
     if (
-      request.parameter <= parent.bounds[lower]! ||
-      request.parameter >= parent.bounds[upper]!
+      !(request.parameter > parent.bounds[lower]! &&
+        request.parameter < parent.bounds[upper]!)
     )
-      throw new Error("A closure split is not representably inside its leaf");
+      return refuse("$input.request.parameter", request, "A closure split is not representably inside its leaf");
     if (leaves.size >= input.maxLeaves)
-      throw new Error("Private interface closure exceeds maxLeaves");
-    if (names.has(`${parent.id}.0`) || names.has(`${parent.id}.1`))
-      throw new Error(
+      return refuse(
+        "$input.maxLeaves",
+        { limit: input.maxLeaves, required: leaves.size + 1, split: request },
+        "Private interface closure exceeds maxLeaves",
+      );
+    if (
+      !Number.isSafeInteger(parent.level + 1) ||
+      names.has(`${parent.id}.0`) ||
+      names.has(`${parent.id}.1`)
+    )
+      return refuse(
+        "$input.request",
+        request,
         "Closure child levels or names cannot be represented uniquely",
       );
     leaves.delete(parent.id);
@@ -163,7 +202,11 @@ export function closeRecoveryChartRefinement(
     }
     splits.push({ ...request });
   }
-  split({ ...input.request, reason: "requested" });
+  const invalidRequest: ReturnType<typeof split> = split({
+    ...input.request,
+    reason: "requested",
+  });
+  if (invalidRequest) return invalidRequest;
   for (;;) {
     const lines: Map<string, Line> = new Map();
     for (const leaf of leaves.values())
@@ -229,18 +272,23 @@ export function closeRecoveryChartRefinement(
       if (next) break;
     }
     if (!next) break;
-    split(next);
+    const invalidPropagation: ReturnType<typeof split> = split(next);
+    if (invalidPropagation) return invalidPropagation;
   }
-  coverage();
+  const invalidClosure: ReturnType<typeof coverage> = coverage();
+  if (invalidClosure) return invalidClosure;
   return {
-    leaves: [...leaves.values()].sort((a: Leaf, b: Leaf): number =>
-      AutoMovieEngineText.compareCodeUnits(a.id, b.id),
-    ),
-    splits,
-    diagnostics: [
-      `Private interface closure applied ${splits.length - 1} propagated splits after one requested split; exact rectangle coverage and opposed laminar intervals checked`,
-      "Coefficient C0 constraints, field prolongation, added degrees of freedom and source correspondence require separate consumer validation",
-    ],
+    success: true,
+    value: {
+      leaves: [...leaves.values()].sort((a: Leaf, b: Leaf): number =>
+        AutoMovieEngineText.compareCodeUnits(a.id, b.id),
+      ),
+      splits,
+      diagnostics: [
+        `Private interface closure applied ${splits.length - 1} propagated splits after one requested split; exact rectangle coverage and opposed laminar intervals checked`,
+        "Coefficient C0 constraints, field prolongation, added degrees of freedom and source correspondence require separate consumer validation",
+      ],
+    },
   };
 }
 

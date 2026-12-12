@@ -11,16 +11,16 @@ import type { IPhysicalContactBindingRowsShapeSelector } from "./IPhysicalContac
  * geometry.
  */
 export function shapePhysicalContactBindingRows(
-  profile: IAutoMoviePhysicalProfile,
+  profile: IAutoMoviePhysicalProfile | undefined,
   selector: IPhysicalContactBindingRowsShapeSelector,
-): IAutoMoviePhysicalShape {
-  return profile.segments
+): IAutoMoviePhysicalShape | undefined {
+  return profile?.segments
     .find(
       (segment: IAutoMoviePhysicalSegment): boolean =>
         segment.bone === selector.bone,
-    )!
-    .shapes.find(
+    )
+    ?.shapes.find(
       (candidate: IAutoMoviePhysicalShape): boolean =>
         candidate.id === selector.shape,
-    )!;
+    );
 }

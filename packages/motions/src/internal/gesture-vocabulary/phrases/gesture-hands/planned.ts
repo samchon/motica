@@ -2,7 +2,6 @@ import type {
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmPlanned,
-  IAutoMovieMotionHumanArmTrajectory,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
@@ -39,7 +38,7 @@ export function planned(
   ) => IGestureHandsPrior,
   envelope: (t: number) => number,
   plan?: Parameters<typeof humanArmPlannedPlanned>[4],
-): readonly IAutoMovieMotionHumanArmTrajectory.Played[] {
+): ReturnType<typeof humanArmPlannedPlanned> {
   return humanArmPlannedPlanned(
     body,
     span,

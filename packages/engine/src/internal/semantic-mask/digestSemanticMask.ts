@@ -1,10 +1,10 @@
-import { IAutoMovieSemanticMask } from "@automovie/interface";
+import type { IAutoMovieSemanticMask } from "@automovie/interface";
 
-import { digestRenderText } from "../render-id-encoding/digestRenderText";
 import { canonicalSemanticMaskPayload } from "./canonicalSemanticMaskPayload";
+import { digestCanonicalSemanticMaskPayload } from "./digestCanonicalSemanticMaskPayload";
 
 export function digestSemanticMask(
   mask: Omit<IAutoMovieSemanticMask, "digest">,
 ): string {
-  return digestRenderText(JSON.stringify(canonicalSemanticMaskPayload(mask)));
+  return digestCanonicalSemanticMaskPayload(canonicalSemanticMaskPayload(mask));
 }

@@ -1,6 +1,8 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { along } from "../engineLoftRelief/along";
@@ -14,13 +16,21 @@ export function point(
   s: number,
   t: number,
   collapsed: boolean = false,
-): void {
+): IAutoMovieResult<null, IAutoMovieGeometryError> {
+  if (reliefs.length === 0) return { success: true, value: null };
+  const displaced: AutoMovieVector3Tuple = [...p];
   for (const relief of reliefs) {
     const h: [number, number, number] = height(relief, s, t);
-    admitPole(h, collapsed);
+    const pole: ReturnType<typeof admitPole> = admitPole(h, collapsed);
+    if (!pole.success) return pole;
     const d: number = h[0];
     if (d === 0) continue;
-    const e: AutoMovieVector3Tuple = along(relief, s, t);
-    for (let k: number = 0; k < 3; k++) p[k]! += d * e[k]!;
+    const e: ReturnType<typeof along> = along(relief, s, t);
+    if (!e.success) return e;
+    for (let k: number = 0; k < 3; k++) displaced[k]! += d * e.value[k]!;
   }
+  p[0] = displaced[0];
+  p[1] = displaced[1];
+  p[2] = displaced[2];
+  return { success: true, value: null };
 }

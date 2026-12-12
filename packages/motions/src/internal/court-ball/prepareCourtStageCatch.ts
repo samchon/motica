@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanIntercept,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanPrepared,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import {
@@ -15,6 +17,8 @@ import type {
 } from "../../sport/AutoMovieMotionHumanCourt";
 import { CATCH_ACCEPTS } from "./prepare-court-stage-catch/CATCH_ACCEPTS";
 import { CATCH_INTERRUPTS } from "./prepare-court-stage-catch/CATCH_INTERRUPTS";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import {
   PAIRED_CATCH_INTERRUPTS,
 } from "./prepare-court-stage-catch/PAIRED_CATCH_INTERRUPTS";
@@ -22,35 +26,32 @@ import {
 /** Prepare the launch reception with the requested hand or both palms. */
 export function prepareCourtStageCatch(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanCourt.IStageCatch>,
-): IAutoMovieMotionHumanPrepared {
-  if (context.params.hands !== undefined) {
-    const { phases, base, part }: IAutoMovieMotionHumanIntercept.IPreparedPaired =
-      AutoMovieMotionHumanIntercept.preparePaired(context, context.params);
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
-      phases,
-      base,
-      parts: [part],
-      decisive: "contact",
-      family: "catchObject",
-      interrupts: PAIRED_CATCH_INTERRUPTS,
-      accepts: CATCH_ACCEPTS,
-      ...(context.carrier === undefined ? {} : { overlay: true }),
-    });
-  }
-  const { phases, base, part }: IAutoMovieMotionHumanIntercept.IPreparedSingle =
-    AutoMovieMotionHumanIntercept.prepareSingle(context, {
-      ...context.params,
-      anticipation: 0.1,
-      recovery: 1.15,
-    });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
+  const params: AutoMovieMotionHumanCourt.IStageCatch = context.params;
+  const paired: boolean = params.hands !== undefined;
+  const received: ReturnType<typeof AutoMovieMotionHumanIntercept.preparePaired> | ReturnType<typeof AutoMovieMotionHumanIntercept.prepareSingle> = params.hands !== undefined
+    ? AutoMovieMotionHumanIntercept.preparePaired(context, params)
+    : AutoMovieMotionHumanIntercept.prepareSingle(context, {
+        ...params,
+        anticipation: 0.1,
+        recovery: 1.15,
+      });
+  if (received.value === null) return noHumanMotionValue(received);
+  const { phases, base }: typeof received.value = received.value;
+  const part: IAutoMovieMotionHumanAuthoring.IPartOutcome = received.success
+    ? received.value.part
+    : { success: false, value: "part" in received.value ? received.value.part : null, errors: received.errors };
+  const composed: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base,
     parts: [part],
-    decisive: "contact",
     family: "catchObject",
-    interrupts: CATCH_INTERRUPTS,
-    accepts: CATCH_ACCEPTS,
+    ...(received.success ? {
+      decisive: "contact",
+      interrupts: paired ? PAIRED_CATCH_INTERRUPTS : CATCH_INTERRUPTS,
+      accepts: CATCH_ACCEPTS,
+    } : {}),
     ...(context.carrier === undefined ? {} : { overlay: true }),
   });
+  return withContactWarnings(composed, received);
 }

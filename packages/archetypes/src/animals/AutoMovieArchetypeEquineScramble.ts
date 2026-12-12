@@ -5,10 +5,10 @@ import type {
 
 import type { AutoMovieArchetypeTrajectory } from "../core/AutoMovieArchetypeTrajectory";
 import { admitEquineScrambleArchetype } from "../internal/equine-body-placement/admitEquineScrambleArchetype";
-import type { IQuadrupedRidePoseGoal } from "../internal/quadruped-placement/IQuadrupedRidePoseGoal";
 import { prepareGoalEquineScrambleArchetype } from "../internal/quadruped-placement/prepareGoalEquineScrambleArchetype";
 import type { AutoMovieArchetypeQuadruped } from "./AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedFooting } from "./AutoMovieArchetypeQuadrupedFooting";
+import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 
 /**
  * A horse's scramble up a steep bank on a supported route: on a face too steep
@@ -59,17 +59,29 @@ export namespace AutoMovieArchetypeEquineScramble {
     /**
      * The static friction coefficient between a loaded hoof and the face,
      * dimensionless, nonnegative.
+     *
+     * @minimum 0
      */
     friction: number;
     /** Where the friction comes from: a citation, or "authored". */
     source: string;
-    /** Trajectory metres one bound covers, positive. */
+    /**
+     * Trajectory metres one bound covers, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     bound: number;
-    /** Seconds the gait blends into the first bound, positive. */
+    /**
+     * Seconds the gait blends into the first bound, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     entry: number;
     /**
      * Seconds the last bound blends back into the gait on the run-out,
      * positive.
+     *
+     * @exclusiveMinimum 0
      */
     exit: number;
   }
@@ -102,7 +114,7 @@ export namespace AutoMovieArchetypeEquineScramble {
    * @param footing The trajectory's authored footing.
    * @param reach The fore limb's length, metres.
    * @returns The window.
-   * @throws {AutoMovieArchetypeRefusal} For a leg that is not a straight climb
+   * The failure reports these input findings. For a leg that is not a straight climb
    *   over footing with a run-out at its top, a face its hooves hold or one
    *   steeper than `AutoMovieArchetypeEquineBank.STEEPEST`, a bound climbing
    *   beyond `CLIMB` of the fore's reach, and overlapping blends.
@@ -116,7 +128,7 @@ export namespace AutoMovieArchetypeEquineScramble {
     plan: AutoMovieArchetypeTrajectory.IPlan,
     footing: AutoMovieArchetypeQuadrupedFooting.IScene | undefined,
     reach: number,
-  ): IWindow {
+  ): AutoMovieArchetype.IAdmission<IWindow> {
     return admitEquineScrambleArchetype(
       archetype,
       index,
@@ -149,11 +161,7 @@ export namespace AutoMovieArchetypeEquineScramble {
     attachment: IAutoMovieVector3,
     footing: AutoMovieArchetypeQuadrupedFooting.IPlan | undefined,
     fixedFooting: boolean | undefined = undefined,
-  ): (
-    t: number,
-    goal: IQuadrupedRidePoseGoal,
-    placement: IAutoMovieTransform,
-  ) => IQuadrupedRidePoseGoal {
+  ): ReturnType<typeof prepareGoalEquineScrambleArchetype> {
     return prepareGoalEquineScrambleArchetype(
       windows,
       fore,

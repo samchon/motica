@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieAffordance, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 
 import { createPramArchetype } from "./createPramArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: number | undefined, expected: number): void {
   assert.ok(actual !== undefined, `${expected} is stated`);
@@ -17,7 +18,7 @@ function centre(parts: readonly IAutoMovieModelPart[], id: string): IAutoMovieVe
 
 describe("createPramArchetype", (): void => {
   for (const seed of [1, 5]) {
-    const pram = createPramArchetype({}, seed);
+    const pram = requireArchetypeFixture(createPramArchetype({}, seed));
     const { length, width, handleHeight } = pram.dimensions;
 
     test(`spans the drawn length from the front wheels' axle to the push bar (seed ${seed})`, (): void => {

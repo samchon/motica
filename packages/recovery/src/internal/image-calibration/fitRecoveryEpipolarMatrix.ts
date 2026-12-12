@@ -1,7 +1,9 @@
 import { AutoMovieEngineMath, AutoMovieEngineMatrix3 } from "@automovie/engine";
 import type {
   IAutoMovieRecoveryEpipolarMatrixFitting,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryImagePointsNormalization,
+  IAutoMovieResult,
   IAutoMovieSingularDecomposition,
   IAutoMovieSingularMatrixBudget,
 } from "@automovie/interface";
@@ -9,6 +11,7 @@ import type {
 import {
   normalizeRecoveryImagePoints,
 } from "../camera-calibration/normalizeRecoveryImagePoints";
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Fit a normalized algebraic fundamental matrix from at least eight paired
@@ -19,13 +22,23 @@ export function fitRecoveryEpipolarMatrix(
   second: readonly (readonly [number, number])[],
   minimumRatio: number,
   maxSweeps: number,
-): IAutoMovieRecoveryEpipolarMatrixFitting.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryEpipolarMatrixFitting.IResult, IAutoMovieRecoveryError.IAdmission, null> {
+  function refuse(value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      "$input", value,
+      "Eight or more paired pixels with a representable rank-two fundamental matrix.",
+      reason,
+      "Supply distinct matched points with enough nondegenerate camera geometry.",
+    );
+  }
   if (first.length !== second.length || first.length < 8)
-    throw new Error("camera-design: at least eight paired points required");
-  const a: IAutoMovieRecoveryImagePointsNormalization.IResult =
-    normalizeRecoveryImagePoints(first);
-  const b: IAutoMovieRecoveryImagePointsNormalization.IResult =
-    normalizeRecoveryImagePoints(second);
+    return refuse({ first: first.length, second: second.length }, "camera-design: at least eight paired points required");
+  const normalizedFirst: ReturnType<typeof normalizeRecoveryImagePoints> = normalizeRecoveryImagePoints(first, "$input.first");
+  if (!normalizedFirst.success) return normalizedFirst;
+  const normalizedSecond: ReturnType<typeof normalizeRecoveryImagePoints> = normalizeRecoveryImagePoints(second, "$input.second");
+  if (!normalizedSecond.success) return normalizedSecond;
+  const a: IAutoMovieRecoveryImagePointsNormalization.IResult = normalizedFirst.value;
+  const b: IAutoMovieRecoveryImagePointsNormalization.IResult = normalizedSecond.value;
   const rows: number[][] = a.points.map(
     (point: [number, number], at: number): number[] => {
       const other: [number, number] = b.points[at]!;
@@ -52,7 +65,7 @@ export function fitRecoveryEpipolarMatrix(
   const ratio: number =
     decomposition.singularValues[7]! / decomposition.singularValues[0]!;
   if (decomposition.singularValues[0] === 0 || ratio < minimumRatio)
-    throw new Error("camera-design: rank-degenerate eight-point design");
+    return refuse({ designSingularRatio: ratio, minimumRatio }, "camera-design: rank-degenerate eight-point design");
   const homogeneous: number[] = decomposition.rightColumns[8]!;
   const rank: IAutoMovieSingularDecomposition =
     AutoMovieEngineMath.decomposeSingularMatrix(
@@ -76,14 +89,17 @@ export function fitRecoveryEpipolarMatrix(
     AutoMovieEngineMatrix3.multiply(rankTwo, a.transform),
   );
   const norm: number = Math.hypot(...matrix);
-  if (norm <= 0)
-    throw new Error("camera-design: nonrepresentable fundamental matrix");
+  if (norm <= 0 || norm === Infinity)
+    return refuse(norm, "camera-design: nonrepresentable fundamental matrix");
   let anchor: number = 0;
   for (let at: number = 1; at < 9; at++)
     if (Math.abs(matrix[at]!) > Math.abs(matrix[anchor]!)) anchor = at;
   const sign: number = matrix[anchor]! < 0 ? -1 : 1;
   return {
-    matrix: matrix.map((value: number): number => (sign * value) / norm),
-    designSingularRatio: ratio,
+    success: true,
+    value: {
+      matrix: matrix.map((value: number): number => (sign * value) / norm),
+      designSingularRatio: ratio,
+    },
   };
 }

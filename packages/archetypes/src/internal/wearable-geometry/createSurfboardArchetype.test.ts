@@ -2,21 +2,22 @@ import { nclose, vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
 
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { UP } from "../world-axes/UP";
 import { createSurfboardArchetype } from "./createSurfboardArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = AutoMovieArchetypeUnits.INCH;
 
 describe("createSurfboardArchetype", (): void => {
   test("builds the 6'0 board to its read length, width and thickness", (): void => {
-    const model: ReturnType<typeof createSurfboardArchetype> = createSurfboardArchetype(
+    const model: Extract<ReturnType<typeof createSurfboardArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(createSurfboardArchetype(
       { model: "6'0" },
       41,
-    );
+    ));
     assert.equal(model.name, "surfboard 6'0");
     assert.ok(nclose(archetypeExtent(model, "z").size, 72 * INCH));
     assert.ok(nclose(archetypeExtent(model, "x").size, 19.18 * INCH));
@@ -27,10 +28,10 @@ describe("createSurfboardArchetype", (): void => {
   });
 
   test("lays every deck patch on the deck inside the board's outline", (): void => {
-    const model: ReturnType<typeof createSurfboardArchetype> = createSurfboardArchetype(
+    const model: Extract<ReturnType<typeof createSurfboardArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"] = requireArchetypeFixture(createSurfboardArchetype(
       { model: "5'10" },
       43,
-    );
+    ));
     const length: number = 70 * INCH;
     const width: number = 18.75 * INCH;
     const thickness: number = 2.36 * INCH;

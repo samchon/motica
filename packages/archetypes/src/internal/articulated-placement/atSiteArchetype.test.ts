@@ -5,6 +5,7 @@ import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interfa
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { atSiteArchetype } from "./atSiteArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const AT: IAutoMovieVector3 = { x: 0, y: 0, z: 1 };
 const TREAD: IAutoMovieAffordance = {
@@ -17,32 +18,30 @@ const TREAD: IAutoMovieAffordance = {
 };
 
 test("spreads a stirrup tread across its width and depth", (): void => {
-  for (const [u, v, x, z] of [
-    [0.5, 0, 0, 0.975],
-    [0.5, 1, 0, 1.025],
-    [0, 0.5, -0.1, 1],
-    [1, 0.5, 0.1, 1],
-  ] satisfies [number, number, number, number][])
-    near(atSiteArchetype("fixture", TREAD, u, v).translation, { x, y: 0, z });
+  for (const { u, v, x, z } of [
+    { u: 0.5, v: 0, x: 0, z: 0.975 },
+    { u: 0.5, v: 1, x: 0, z: 1.025 },
+    { u: 0, v: 0.5, x: -0.1, z: 1 },
+    { u: 1, v: 0.5, x: 0.1, z: 1 },
+  ])
+    near(requireArchetypeFixture(atSiteArchetype("fixture", TREAD, u, v)).translation, { x, y: 0, z });
 });
 
 test("keeps a depthless tread on its centreline", (): void => {
   const loop: IAutoMovieAffordance = { ...TREAD, id: "loop", depth: undefined };
   for (const v of [0, 1])
-    near(atSiteArchetype("fixture", loop, 0.5, v).translation, AT);
+    near(requireArchetypeFixture(atSiteArchetype("fixture", loop, 0.5, v)).translation, AT);
 });
 
-test("refuses a coordinate outside zero through one by its affordance axis", (): void => {
-  for (const [axis, u, v] of [
-    ["u", 1.5, 0.5],
-    ["v", 0.5, -0.5],
-  ] satisfies ["u" | "v", number, number][])
-    assert.throws(() => atSiteArchetype("fixture", TREAD, u, v), {
-      name: "AutoMovieArchetypeRefusal",
-      kind: "site",
-      axis: `tread.${axis}`,
-      feasible: { kind: "range", minimum: 0, maximum: 1, unit: "" },
-    });
+test("refuses out-of-range coordinates by their affordance axes", (): void => {
+  const result = atSiteArchetype("fixture", TREAD, 1.5, -0.5);
+  assert.equal(result.success, false);
+  assert.deepEqual(result.errors.map(({ axis }) => axis), ["tread.u", "tread.v"]);
+  for (const error of result.errors) {
+    assert.equal(error.domain, "archetype");
+    assert.equal(error.kind, "site");
+    assert.deepEqual(error.feasible, { kind: "range", minimum: 0, maximum: 1, unit: "" });
+  }
 });
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {

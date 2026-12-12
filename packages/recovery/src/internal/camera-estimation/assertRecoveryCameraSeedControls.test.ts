@@ -7,6 +7,7 @@ import type {
 } from "@automovie/interface";
 
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
+import { assertRecoveryAdmissionFailure } from "../test/assertRecoveryAdmissionFailure";
 import { assertRecoveryCameraSeedControls } from "./assertRecoveryCameraSeedControls";
 
 describe("assertRecoveryCameraSeedControls", (): void => {
@@ -24,7 +25,7 @@ describe("assertRecoveryCameraSeedControls", (): void => {
       { samplingSeed: 0xffffffff },
     ];
     for (const change of admitted)
-      assert.doesNotThrow(() => assertRecoveryCameraSeedControls({ ...policy, ...change }, budget), JSON.stringify(change));
+      assert.ok(assertRecoveryCameraSeedControls({ ...policy, ...change }, budget).success, JSON.stringify(change));
   });
 
   test("refuses each policy value outside its interval", (): void => {
@@ -49,23 +50,20 @@ describe("assertRecoveryCameraSeedControls", (): void => {
       { refinementLossScalePx: 0 },
     ];
     for (const change of refused)
-      assert.throws(() => assertRecoveryCameraSeedControls({ ...policy, ...change }, budget), /invalid seed policy/u, JSON.stringify(change));
+      assertRecoveryAdmissionFailure(assertRecoveryCameraSeedControls({ ...policy, ...change }, budget), /invalid seed policy/u, JSON.stringify(change));
   });
 
   test("refuses a nonpositive limit and inverted feature or trial bounds", (): void => {
     for (const limit of Object.keys(budget) as (keyof IAutoMovieRecoveryCameraBudget)[])
-      assert.throws(() => assertRecoveryCameraSeedControls(policy, { ...budget, [limit]: 0 }), /invalid seed budget/u, limit);
-    assert.doesNotThrow(
-      () => assertRecoveryCameraSeedControls(policy, { ...budget, maxFeatures: budget.maxCandidates, minimumRansacTrials: budget.maxRansacTrials }),
+      assertRecoveryAdmissionFailure(assertRecoveryCameraSeedControls(policy, { ...budget, [limit]: 0 }), /invalid seed budget/u, limit);
+    assert.ok(assertRecoveryCameraSeedControls(policy, { ...budget, maxFeatures: budget.maxCandidates, minimumRansacTrials: budget.maxRansacTrials }).success,
       "equal bounds",
     );
-    assert.throws(
-      () => assertRecoveryCameraSeedControls(policy, { ...budget, maxFeatures: budget.maxCandidates + 1 }),
+    assertRecoveryAdmissionFailure(assertRecoveryCameraSeedControls(policy, { ...budget, maxFeatures: budget.maxCandidates + 1 }),
       /invalid seed budget/u,
       "features over candidates",
     );
-    assert.throws(
-      () => assertRecoveryCameraSeedControls(policy, { ...budget, minimumRansacTrials: budget.maxRansacTrials + 1 }),
+    assertRecoveryAdmissionFailure(assertRecoveryCameraSeedControls(policy, { ...budget, minimumRansacTrials: budget.maxRansacTrials + 1 }),
       /invalid seed budget/u,
       "minimum over maximum trials",
     );

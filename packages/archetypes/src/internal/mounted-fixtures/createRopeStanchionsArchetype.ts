@@ -4,7 +4,7 @@ import type { AutoMovieArchetypeRopeStanchions } from "../../architecture/AutoMo
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { ROPE_STANCHIONS_BASE_THICKNESS } from "../street-fixtures/ROPE_STANCHIONS_BASE_THICKNESS";
-import type { IObstacleDrawObstacle } from "./IObstacleDrawObstacle";
+
 import { beginObstacleDraw } from "./beginObstacleDraw";
 
 /**
@@ -14,22 +14,20 @@ import { beginObstacleDraw } from "./beginObstacleDraw";
 export function createRopeStanchionsArchetype(
   params: AutoMovieArchetypeRopeStanchions.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRopeStanchions.Affordance,
   AutoMovieArchetypeRopeStanchions.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IObstacleDrawObstacle<AutoMovieArchetypeRopeStanchions.Affordance> =
-    beginObstacleDraw(
-      "ropeAndPosts",
-      "rope and posts",
-      "composite",
-      params,
-      seed,
-      "metal",
-    );
+  const admitted = beginObstacleDraw<AutoMovieArchetypeRopeStanchions.Affordance>(
+    "ropeAndPosts",
+    "rope and posts",
+    "composite",
+    params,
+    seed,
+    "metal",
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const height: number = d.height!;
   const r: number = d.post! / 2;
@@ -96,5 +94,5 @@ export function createRopeStanchionsArchetype(
     aperture: d.ropeDiameter!,
     length: length - d.post!,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

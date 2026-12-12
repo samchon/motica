@@ -33,6 +33,8 @@ export namespace IAutoMovieMotionHumanRoundOff {
      * Seconds the round-off takes, positive; 1.2 s when absent
      * (provisional: quicker than the cartwheel, the entry
      * to a tumbling run).
+     *
+     * @exclusiveMinimum 0
      */
     duration?: number;
   }

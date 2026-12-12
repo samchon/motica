@@ -1,5 +1,6 @@
 import { AutoMovieArchetypeManoeuvre } from "../../core/AutoMovieArchetypeManoeuvre";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 
 /**
@@ -9,9 +10,9 @@ import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 export function rateManoeuvre(
   archetype: string,
   arc: AutoMovieArchetypeManoeuvre.IArc,
-): number {
+): AutoMovieArchetype.IAdmission<number> {
   if (arc.end <= arc.start || arc.radius <= 0)
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: "end",
@@ -20,8 +21,7 @@ export function rateManoeuvre(
       reason: `an arc of radius ${arc.radius} m from ${arc.start} s to ${arc.end} s does not run forward`,
       fix: "give a positive radius and an end after the start",
     });
-  return (
-    (Math.abs(arc.sweep) * AutoMovieArchetypeUnits.DEGREE) /
-    (arc.end - arc.start)
-  );
+  const value: number =
+    (Math.abs(arc.sweep) * AutoMovieArchetypeUnits.DEGREE) / (arc.end - arc.start);
+  return { success: true, value };
 }

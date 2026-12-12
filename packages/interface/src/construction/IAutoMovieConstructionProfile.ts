@@ -19,7 +19,7 @@ export interface IAutoMovieConstructionProfile {
    * Finite increasing physical station interval in metres. Each retained loop
    * must lie inside it.
    */
-  domain: [number, number];
+  domain: IAutoMovieConstructionProfile.IInterval;
 
   /** Key of the common physical section frame in the invocation source. */
   plane: string;
@@ -49,6 +49,15 @@ export interface IAutoMovieConstructionProfile {
 
 /** Named shapes of `IAutoMovieConstructionProfile`. */
 export namespace IAutoMovieConstructionProfile {
+  /** Inclusive domain or clock bounds in the containing field's units. */
+  export interface IInterval {
+    /** Lower bound. */
+    readonly start: number;
+
+    /** Upper bound. */
+    readonly end: number;
+  }
+
   /** The `revisions` of `IAutoMovieConstructionProfile`. */
   export interface IRevisions {
     /** Identity of the original source-function revision. */

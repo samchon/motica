@@ -1,5 +1,6 @@
 import { DynamicExecutor } from "@nestia/e2e";
 import chalk from "chalk";
+import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
@@ -28,15 +29,25 @@ async function main(): Promise<void> {
     }
   }
 
+  const location: string = path.join(__dirname, "integration");
+  const extension: string = path.extname(__filename);
+  const included = (name: string): boolean =>
+    (include.length === 0 || include.some((term): boolean => name.includes(term))) &&
+    exclude.every((term): boolean => !name.includes(term));
+  const expected: string[] = fs
+    .readdirSync(location, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.startsWith("test_") && entry.name.endsWith(extension))
+    .map((entry) => entry.name.slice(0, -extension.length))
+    .filter(included);
+  if (expected.length === 0)
+    throw new Error("No integration scenarios matched the selection");
+
   const report: DynamicExecutor.IReport = await DynamicExecutor.validate({
     prefix: "test_",
-    location: path.join(__dirname, "integration"),
+    location,
     parameters: (): [] => [],
-    extension: path.extname(__filename).slice(1),
-    filter: (name: string): boolean =>
-      (include.length === 0 ||
-        include.some((term: string): boolean => name.includes(term))) &&
-      exclude.every((term: string): boolean => !name.includes(term)),
+    extension: extension.slice(1),
+    filter: included,
     onComplete: (exec: DynamicExecutor.IExecution): void => {
       const elapsed: number =
         new Date(exec.completed_at).getTime() -
@@ -48,6 +59,10 @@ async function main(): Promise<void> {
     },
   });
 
+  const executed: Set<string> = new Set(report.executions.map(({ name }) => name));
+  const absent: string[] = expected.filter((name) => !executed.has(name));
+  if (absent.length > 0)
+    throw new Error(`Integration scenarios did not execute: ${absent.join(", ")}`);
   const failures: DynamicExecutor.IExecution[] = report.executions.filter(
     (exec: DynamicExecutor.IExecution): boolean => exec.error !== null,
   );

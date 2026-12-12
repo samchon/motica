@@ -1,12 +1,12 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
   IAutoMovieMotionHumanForceDirected,
   IAutoMovieMotionHumanForceImpulsed,
-  IAutoMovieMotionHumanMeasureFailure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
-
 import { readHumanPushImpulse } from "../internal/body-kinematics/readHumanPushImpulse";
 import { prepareAuthoredHumanForceEntry } from "../internal/force-authoring/prepareAuthoredHumanForceEntry";
 import { prepareAuthoredHumanForcePivot } from "../internal/force-authoring/prepareAuthoredHumanForcePivot";
@@ -14,7 +14,6 @@ import {
   prepareAuthoredHumanForceResponse,
 } from "../internal/force-authoring/prepareAuthoredHumanForceResponse";
 import { prepareAuthoredHumanPull } from "../internal/force-authoring/prepareAuthoredHumanPull";
-import { prepareAuthoredHumanUnbalance } from "../internal/force-authoring/prepareAuthoredHumanUnbalance";
 import { readAuthoredHumanForceResponse } from "../internal/force-authoring/readAuthoredHumanForceResponse";
 import { readHumanForceBreakingTime } from "../internal/force-authoring/readHumanForceBreakingTime";
 import { readHumanForceDirection } from "../internal/force-authoring/readHumanForceDirection";
@@ -85,8 +84,8 @@ export namespace AutoMovieMotionHumanForce {
   export function pull<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IPull<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return prepareAuthoredHumanPull<Instant>(context, props);
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+    return prepareAuthoredHumanPull<Instant>(context, { ...props, type: "pull" });
   }
 
   /**
@@ -108,8 +107,8 @@ export namespace AutoMovieMotionHumanForce {
   export function unbalance<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IUnbalance<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return prepareAuthoredHumanUnbalance<Instant>(context, props);
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+    return prepareAuthoredHumanPull<Instant>(context, { ...props, type: "unbalance" });
   }
 
   /**
@@ -146,7 +145,7 @@ export namespace AutoMovieMotionHumanForce {
   export function enter<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IEnter<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
     return prepareAuthoredHumanForceEntry<Instant>(context, props);
   }
 
@@ -189,7 +188,7 @@ export namespace AutoMovieMotionHumanForce {
   export function respond<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IRespond<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareAuthoredHumanForceResponse<Instant>> {
     return prepareAuthoredHumanForceResponse<Instant>(context, props);
   }
 
@@ -212,7 +211,7 @@ export namespace AutoMovieMotionHumanForce {
   export function response(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IResponseProps,
-  ): IAutoMovieMotionHumanForce.IResponse {
+  ): ReturnType<typeof readAuthoredHumanForceResponse> {
     return readAuthoredHumanForceResponse(context, props);
   }
 
@@ -243,7 +242,7 @@ export namespace AutoMovieMotionHumanForce {
   export function pivot<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IPivot<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareAuthoredHumanForcePivot<Instant>> {
     return prepareAuthoredHumanForcePivot<Instant>(context, props);
   }
 
@@ -271,9 +270,7 @@ export namespace AutoMovieMotionHumanForce {
   export function impulse(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IImpulseProps,
-  ):
-    | IAutoMovieMotionHumanForceImpulsed
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<IAutoMovieMotionHumanForceImpulsed, IAutoMovieMotionError, null> {
     return readHumanPushImpulse(context, props);
   }
 
@@ -296,9 +293,7 @@ export namespace AutoMovieMotionHumanForce {
   export function direction(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanForce.IDirectionProps,
-  ):
-    | IAutoMovieMotionHumanForceDirected
-    | IAutoMovieMotionHumanMeasureFailure {
+  ): IAutoMovieResult<IAutoMovieMotionHumanForceDirected, IAutoMovieMotionError, null> {
     return readHumanForceDirection(context, props);
   }
 
@@ -346,7 +341,7 @@ export namespace AutoMovieMotionHumanForce {
    */
   export function breaking(
     props: IAutoMovieMotionHumanForce.IBreakingProps,
-  ): number {
+  ): IAutoMovieResult<number, IAutoMovieMotionError, null> {
     return solveHumanForceBreakingLoad(props);
   }
 

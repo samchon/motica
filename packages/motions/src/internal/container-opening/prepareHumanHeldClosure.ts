@@ -1,7 +1,7 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -20,22 +20,25 @@ export function prepareHumanHeldClosure(
   vessel: string,
   closure: string,
   family: "openJar" | "openBottle",
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { frame, side, steady, loosened, lifted, turnSeconds, liftSeconds } =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "turn" | "loosened" | "opened" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  type Clock = IAutoMovieMotionHumanPhases<"start" | "turn" | "loosened" | "opened" | "end">;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"turn" | "loosened" | "opened">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "turn", length: turnSeconds, fixed: true, event: false },
         { name: "loosened", length: liftSeconds, fixed: true },
         { name: "opened", length: 0, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return timed;
+  const phases: Clock = timed.value;
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
-      AutoMovieMotionHumanCustody.carry(context, {
+      AutoMovieMotionHumanCustody.prepareCarry(context, {
         phases,
         prop: vessel,
         sides: [steady],
@@ -55,5 +58,5 @@ export function prepareHumanHeldClosure(
     ],
     decisive: "opened",
     family,
-  });
+  }), timed);
 }

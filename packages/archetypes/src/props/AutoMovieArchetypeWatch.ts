@@ -14,8 +14,8 @@ export namespace AutoMovieArchetypeWatch {
    *   mass admitted by the bands. The default ID is `wearable`.
    * @param seed Numeric seed for omitted values. Omit it for 0.0367 metres case
    *   width, 0.0085 metres case thickness and a 0.22 metre strap.
-   * @returns The flat watch with the case hold, dial plane and wrist socket.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed value is inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: Pick<
@@ -23,7 +23,7 @@ export namespace AutoMovieArchetypeWatch {
       "id" | "width" | "depth" | "height" | "mass"
     > | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeWatch.Affordance,
     AutoMovieArchetypeWatch.Dimension
   > {

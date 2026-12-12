@@ -18,7 +18,8 @@ import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain
 import { prepareHumanCollidersLowest } from "../../internal/collider-placement/bounds/prepareHumanCollidersLowest";
 import { prepareHumanTouchEffectorLocal } from "../../internal/touch-placement/prepareHumanTouchEffectorLocal";
 import { prepareHumanTouchEffectorPoint } from "../../internal/touch-placement/prepareHumanTouchEffectorPoint";
-import { AutoMovieMotionHumanPerformance } from "../../perform/AutoMovieMotionHumanPerformance";
+import { requireCapturePerformance } from "./internal/requireCapturePerformance";
+import { AutoMovieMotionHumanCourt } from "../../sport/AutoMovieMotionHumanCourt";
 import { AutoMovieMotionHumanSport } from "../../sport/AutoMovieMotionHumanSport";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
@@ -39,7 +40,9 @@ import { everydayVerdicts } from "./internal/everydayVerdicts";
  * - `team-ball-dig`: the two wrists within 8 cm of each other at `stroke` and the
  *   forearms pointing between 10 and 60 degrees below the horizontal (the
  *   platform);
- * - `team-ball-set`: both wrists above the crown at `stroke`;
+ * - `team-ball-set`: both wrists above the crown at `stroke`, each palm facing
+ *   up, forward and in and its fingers pointing up, back and out, so the
+ *   thumbs point toward each other;
  * - `team-ball-throwIn`: both wrists behind the head at `ready` and, at the
  *   instant the hands move fastest, their path rising between 20 and 40 degrees
  *   (about 30 degrees, Linthorne and Everett 2006);
@@ -51,7 +54,13 @@ import { everydayVerdicts } from "./internal/everydayVerdicts";
  *   displayed ball passing within 10 mm of its aim (a pass's partner chest
  *   4 m ahead, a set shot's rim 4.6 m ahead and 3.05 m up, a handball throw's
  *   goal 7 m ahead, a bounce pass's floor spot 2.4 m ahead, met by the ball's
- *   lowest point); a dribble release only leaves the hand.
+ *   lowest point); a dribble release only leaves the hand;
+ * - `team-ball-court-dribble`: `Court.dribble` bouncing the held basketball
+ *   four times beside the right hip, with the palm within 30 degrees of
+ *   straight down and within 10 mm of its authored place at each push, each
+ *   bounce's lowest point within 10 mm of the floor, and the ball's centre
+ *   moving at most 10 mm across each catch (the hand takes the rebound where
+ *   the flight brings it).
  * Parameter bodies: The bodies; `m-average` when absent.
  * Returns: The cases.
  */
@@ -86,7 +95,7 @@ export function* ballSportCases(
 
       // Process boundary: a case that throws is reported as that case's refusal, and the remaining cases still run.
       try {
-        performance = new AutoMovieMotionHumanPerformance({
+        performance = requireCapturePerformance({
           seed: "ball",
           performers: [
             {
@@ -216,7 +225,8 @@ export function* ballSportCases(
             detail: `${lows.length} palm drops`,
           });
           let worst: number = 0;
-          const local = prepareHumanTouchEffectorLocal(body, "right")(palm);
+          const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+            prepareHumanTouchEffectorLocal(body, "right")(palm).value;
           for (const t of lows) {
             const hand = bonesOf(t)[AutoMovieEngineBoneIndex.rightHand]!;
             const n: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -275,12 +285,39 @@ export function* ballSportCases(
             body,
             region: "crown",
           })(stroke).point.y;
-          for (const side of ["left", "right"] as const)
+          const palm = { surface: "palm", shape: "flat" } as const;
+          for (const side of ["left", "right"] as const) {
             verdicts.push({
               name: `${side} wrist above the crown at stroke`,
               passed: at(stroke, `${side}Hand`).y > crown,
               detail: `${((at(stroke, `${side}Hand`).y - crown) * 1000).toFixed(1)} mm`,
             });
+            // The performer faces +Z with +X to the left, so a hand's inward
+            // side is toward -X on the left and +X on the right.
+            const inward: number = side === "left" ? -1 : 1;
+            const bone: AutoMovieHumanoidBone = `${side}Hand`;
+            const hand = bonesOf(stroke)[AutoMovieEngineBoneIndex[bone]]!;
+            const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+              prepareHumanTouchEffectorLocal(body, side)(palm).value;
+            const n: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+              hand.worldRotation,
+              local.normal,
+            );
+            const f: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+              hand.worldRotation,
+              local.forward,
+            );
+            verdicts.push({
+              name: `${side} palm faces up, forward and in at stroke`,
+              passed: n.y > 0 && n.z > 0 && inward * n.x > 0,
+              detail: `(${n.x.toFixed(2)}, ${n.y.toFixed(2)}, ${n.z.toFixed(2)})`,
+            });
+            verdicts.push({
+              name: `${side} fingers point up, back and out at stroke`,
+              passed: f.y > 0 && f.z < 0 && inward * f.x < 0,
+              detail: `(${f.x.toFixed(2)}, ${f.y.toFixed(2)}, ${f.z.toFixed(2)})`,
+            });
+          }
           break;
         }
         case "throwIn": {
@@ -331,10 +368,166 @@ export function* ballSportCases(
         verdicts,
       });
     }
+    out.push(courtDribbleCase(`team-ball-court-dribble${suffix}`, man, body));
     // Release this body's performances before the next body is built.
     yield* out.splice(0);
   }
   yield* out;
+}
+
+/*
+ * `Court.dribble` from quiet standing: four bounces of the held basketball
+ * beside the right hip. The contract cites no source for the cadence, the
+ * hand's time on the ball, its place or its push, so the case keeps the
+ * values of the template's unit test.
+ * Parameter name: The case.
+ * Parameter man: The figure.
+ * Parameter body: The body.
+ * Returns: The case, or its refusal.
+ */
+function courtDribbleCase(
+  name: string,
+  man: humanPolygonMan.IPolygonMan,
+  body: IAutoMovieMotionHumanBody,
+): IMotionCaptureCase {
+  const params = {
+    ball: BALL.subject,
+    hand: "right",
+    count: 4,
+    period: 0.6,
+    contact: 0.25,
+    palm: { x: -0.25, y: 0.1, z: 0.25 },
+    stroke: 0.12,
+  } as const satisfies IAutoMovieMotionHumanBallSport.IDribble;
+  let performance: IAutoMovieMotionHumanPerformance.IView;
+
+  // Process boundary: a case that throws is reported as that case's refusal, and the remaining cases still run.
+  try {
+    performance = requireCapturePerformance({
+      seed: "ball",
+      performers: [
+        {
+          subject: "a",
+          body,
+          at: { x: 0, y: 0, z: 0 },
+          yaw: 0,
+          proficiency: { type: "level", level: "trained" as const },
+        },
+      ],
+      props: [BALL],
+      composition: AutoMovieMotionHumanChain.subject("a").play({
+        name: "dribble",
+        template: AutoMovieMotionHumanCourt.dribble,
+        params,
+      }).node,
+    });
+  } catch (error) {
+    return FamilyCaseKit.refused(name, error);
+  }
+  const pushes: number[] = Array.from({ length: params.count }, (_, i) =>
+    TouchVerdicts.event(performance, "a", `push${i + 1}`),
+  );
+  const releases: number[] = Array.from({ length: params.count }, (_, i) =>
+    TouchVerdicts.event(performance, "a", `release${i + 1}`),
+  );
+  const held: number = TouchVerdicts.event(performance, "a", "held");
+  // Each later push takes the previous rebound, and `held` takes the last.
+  const catches: number[] = [...pushes.slice(1), held];
+  const bonesOf: ReturnType<typeof performance.bones> = performance.bones("a");
+  const ballAt: ReturnType<typeof performance.prop> = performance.prop(
+    BALL.subject,
+  );
+
+  // The palm at each push: its facing, and its centre against the authored
+  // place, given from the pelvis's rest place over the rig origin along the
+  // root frame. That frame is the displayed pose's root, the posture root
+  // turned by its yaw, pitch and roll; the hips bone would add the pelvis
+  // joint's own turn.
+  const poseOf: ReturnType<typeof performance.pose> = performance.pose("a");
+  const authored: IAutoMovieVector3 = AutoMovieEngineVector3.add(
+    body.rest[AutoMovieEngineBoneIndex.hips]!,
+    params.palm,
+  );
+  const palm = { surface: "palm", shape: "flat" } as const;
+  const pointOf: ReturnType<typeof prepareHumanTouchEffectorPoint> =
+    prepareHumanTouchEffectorPoint(body, "right", palm);
+  const local: ReturnType<ReturnType<typeof prepareHumanTouchEffectorLocal>>["value"] =
+    prepareHumanTouchEffectorLocal(body, "right")(palm).value;
+  let tilt: number = 0;
+  let off: number = 0;
+  for (const t of pushes) {
+    const bones = bonesOf(t);
+    const hand = bones[AutoMovieEngineBoneIndex.rightHand]!;
+    const n: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
+      hand.worldRotation,
+      local.normal,
+    );
+    tilt = Math.max(
+      tilt,
+      (Math.acos(Math.max(-1, Math.min(1, -n.y))) * 180) / Math.PI,
+    );
+    const root = poseOf(t).root;
+    const place: IAutoMovieVector3 =
+      root === null
+        ? authored
+        : AutoMovieEngineVector3.add(
+            root.translation,
+            AutoMovieEngineQuaternion.rotateVector(root.rotation, authored),
+          );
+    off = Math.max(off, AutoMovieEngineVector3.distance(pointOf(bones), place));
+  }
+
+  // Each flight's lowest point, sampled every 0.1 ms so a bounce's turn is
+  // missed by well under a millimetre.
+  let floor: number = 0;
+  releases.forEach((release: number, i: number) => {
+    let low: number = Infinity;
+    for (let t: number = release; t <= catches[i]!; t += 1e-4)
+      low = Math.min(low, ballAt(t).position.y - RADIUS);
+    floor = Math.max(floor, Math.abs(low));
+  });
+
+  // The ball's centre across each catch, 10 microseconds either side.
+  let jump: number = 0;
+  for (const t of catches)
+    jump = Math.max(
+      jump,
+      AutoMovieEngineVector3.distance(
+        ballAt(t - 1e-5).position,
+        ballAt(t + 1e-5).position,
+      ),
+    );
+  return {
+    name,
+    times: TouchVerdicts.times(performance.end, 0.1, [
+      [pushes[0]!, "push1"],
+      [releases[0]!, "release1"],
+      [held, "held"],
+    ]),
+    performers: [TouchVerdicts.figure(performance, "a", man)],
+    verdicts: [
+      ...everydayVerdicts.standard(performance, "a", body),
+      everydayVerdicts.within(
+        "palm off straight down at each push",
+        tilt,
+        30,
+        "deg",
+      ),
+      everydayVerdicts.within(
+        "palm off its authored place at each push",
+        off,
+        0.01,
+        "mm",
+      ),
+      everydayVerdicts.within(
+        "each bounce's lowest point off the floor",
+        floor,
+        0.01,
+        "mm",
+      ),
+      everydayVerdicts.within("ball moved across each catch", jump, 0.01, "mm"),
+    ],
+  };
 }
 
 /*

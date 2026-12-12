@@ -4,7 +4,7 @@ import type {
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import type { Loop } from "../solid-construction/Loop";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { constructionSplitRealizeOnRing } from "./constructionSplitRealizeOnRing";
 import { constructionSplitRealizeOnSeam } from "./constructionSplitRealizeOnSeam";
 
@@ -21,10 +21,10 @@ export function constructionSplitRealizeFanLoop(
   station: number,
   stretches: readonly IAutoMovieConstructionSplitBand.IStretch[],
   count: number,
-): Loop {
+): IAutoMovieConstructionBandEdge.Loop {
   const turn: number = 2 * Math.PI;
   const step: number = turn / count;
-  return (clock: number): IAutoMovieConstructionBandEdge.ILoopJet => {
+  return (clock: number): ReturnType<IAutoMovieConstructionBandEdge.Loop> => {
     const x: number = (((clock % turn) + turn) % turn) / step;
     let k: number = 0;
     for (const [i, s] of stretches.entries()) {
@@ -38,14 +38,14 @@ export function constructionSplitRealizeFanLoop(
               s.from + (s.to - s.from) * f,
               (s.to - s.from) * rate,
             )
-          : constructionSplitRealizeOnSeam(
+          : { success: true, value: constructionSplitRealizeOnSeam(
               s.curve,
               s.forward ? f : 1 - f,
               s.forward ? rate : -rate,
-            );
+            ) };
       }
       k += s.columns;
     }
-    throw new Error("a band's loop has no stretch");
+    return refuseGeometry("construction", "the band loop has no stretch");
   };
 }

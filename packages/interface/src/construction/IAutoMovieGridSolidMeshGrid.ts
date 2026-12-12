@@ -60,11 +60,8 @@ export interface IAutoMovieGridSolidMeshGrid {
    * from the grid jets of the cell holding the centroid, a band's corner column
    * at f1's crotch fork, where the band's columns converge within one cell,
    * took the wrong diagonal and folded 63 degrees. Missing skin points, a
-   * singular chart fit, or a nonfinite/nonpositive fitted metric use [0,
-   * metric], the face mean.
+   * singular chart fit, or a nonfinite/nonpositive fitted metric use the
+   * face mean with zero shear.
    */
-  local: (
-    ids: readonly number[],
-    charts: readonly Readonly<AutoMovieVector2Tuple>[],
-  ) => [number, number];
+  local: IAutoMovieSolidMeshPlan.LocalMetric;
 }

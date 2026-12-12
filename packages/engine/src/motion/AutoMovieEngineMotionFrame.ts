@@ -1,17 +1,18 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionFrameSample,
   IAutoMovieMotionFrameTarget,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IAt } from "../internal/motion-frame/IAt";
 import { frameAttach } from "../internal/motion-frame/frameAttach";
 import { framePrepareSample } from "../internal/motion-frame/framePrepareSample";
 import { framePrepareTransform } from "../internal/motion-frame/framePrepareTransform";
+import { prepareDifference as prepareFrameDifference } from "../internal/motion-frame/prepareDifference";
 import { MOTION_TRAJECTORY_INTEGRATION_STEP } from "../internal/motion-trajectory/integration/MOTION_TRAJECTORY_INTEGRATION_STEP";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /**
  * Frames named by what carries them, read at film seconds with their motion:
@@ -29,6 +30,19 @@ export namespace AutoMovieEngineMotionFrame {
    * (`AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep`).
    */
   export const STEP: number = MOTION_TRAJECTORY_INTEGRATION_STEP;
+
+  /**
+   * Measure motion from three already sampled transforms.
+   *
+   * @param step Seconds from the centre to either neighbour.
+   * @returns The centre transform with its world velocity, angular velocity
+   *   and acceleration from the earlier, centre and later samples.
+   */
+  export function prepareDifference(
+    step: number,
+  ): ReturnType<typeof prepareFrameDifference> {
+    return prepareFrameDifference(step);
+  }
 
   /** An entity reader that can use an input supplied with each timed read. */
   export interface IReader<Input> extends IAutoMovieMotionEntityReader {
@@ -179,8 +193,11 @@ export namespace AutoMovieEngineMotionFrame {
     offsets: readonly IAutoMovieRigidTransform[];
   }
 
-  /** Why an attachment is refused. */
-  export type AttachRefusal = "parents" | "opposed";
+  /** An authored parent or orientation constraint of a frame attachment. */
+  export interface IAttachmentError extends IAutoMovieConstraintError {
+    /** The rule the attachment failed. */
+    readonly cause: "parents" | "opposed";
+  }
 
   /**
    * Holds a frame in parents whose weights change over time, each at a fixed
@@ -203,15 +220,12 @@ export namespace AutoMovieEngineMotionFrame {
    * the blend.
    *
    * @param attachment The child, the second and the parents.
-   * @returns The attached frame, or a refusal: `parents` (axis `parents`) for
-   *   none: give one; `opposed` (axis `parents[i].offset`) for parents half a
-   *   turn apart at `time`: give the offset.
+   * @returns The attached frame or authored findings. Supply at least one
+   *   parent and an explicit offset for parents half a turn apart at `time`.
    */
   export function attach(
     attachment: IAttachment,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAttached>
-    | IAutoMovieEngineRefusal<AttachRefusal> {
+  ): IAutoMovieResult<IAttached, IAttachmentError, null> {
     return frameAttach(attachment);
   }
 }

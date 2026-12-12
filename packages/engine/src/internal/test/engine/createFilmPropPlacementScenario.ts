@@ -3,7 +3,7 @@ import type {
   IAutoMovieConstraintViolation,
   IAutoMoviePropSpec,
   IAutoMovieStageSetPiece,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
 } from "@automovie/interface";
 
 import { AutoMovieEngineProp } from "../../../index";
@@ -34,7 +34,7 @@ export function createFilmPropPlacementScenario(): {
     props?: IAutoMoviePropSpec[],
     set?: IAutoMovieStageSetPiece[],
     builtEnvironments?: IAutoMovieBuiltEnvironment[],
-  ) => IAutoMovieValidation;
+  ) => IAutoMovieConstraintValidation;
   violated: (
     mutate: (
       props: IAutoMoviePropSpec[],
@@ -81,7 +81,7 @@ export function createFilmPropPlacementScenario(): {
     props: IAutoMoviePropSpec[] = propRegistry(),
     set: IAutoMovieStageSetPiece[] = propSet(),
     builtEnvironments: IAutoMovieBuiltEnvironment[] = [propEnvironment()],
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return AutoMovieEngineProp.validatePropPlacements({
       props,
       set,
@@ -109,10 +109,10 @@ export function createFilmPropPlacementScenario(): {
     const set: IAutoMovieStageSetPiece[] = propSet();
     const environments: IAutoMovieBuiltEnvironment[] = [propEnvironment()];
     mutate(props, set, environments);
-    const result: IAutoMovieValidation = validate(props, set, environments);
+    const result: IAutoMovieConstraintValidation = validate(props, set, environments);
     return (
       result.success === false &&
-      result.violations.some(
+      result.errors.some(
         (item: IAutoMovieConstraintViolation): boolean =>
           item.path === path &&
           (message === undefined || item.expected.includes(message)),

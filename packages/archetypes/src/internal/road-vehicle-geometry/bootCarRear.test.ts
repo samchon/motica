@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMovieModelPart, IAutoMovieVector3 } fro
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { CAR_RECIPE_UNITS } from "./CAR_RECIPE_UNITS";
 import { bootCarRear } from "./bootCarRear";
@@ -78,6 +79,8 @@ describe("bootCarRear", (): void => {
     nearVector(load.frame.translation, 0, 0.4, -1.8618);
     near(load.width, 1.72);
     near(load.depth, 1.2084);
+    // The lid's rear edge, 0.921 to 0.951 m up at the rear.
+    grip(sedan, [0, 0.936, -2.486], 0.03);
   });
 
   test("walls a hatchback's boot to the roof and hinges its tailgate under the roof at the rear", (): void => {
@@ -86,5 +89,18 @@ describe("bootCarRear", (): void => {
     check(hatchback, "boot-roof", [1.8, 0.04, 1.2484], [0, 1.43, -1.8618]);
     check(hatchback, "boot-lid", [1.76, 1.01, 0.04], [0, 0.905, -2.466]);
     nearVector(hatchback.affordance("boot").frame.translation, 0, 1.41, -2.466);
+    // The tailgate's bottom edge rests on the boot's floor 0.4 m up, so the grip takes its outer face.
+    grip(hatchback, [0, 0.4, -2.486], 0.04);
   });
 });
+
+/** Check the boot's grip: a hook on the lid's free edge, facing back toward the opener and riding the hinge. */
+function grip(car: Rear, at: readonly [number, number, number], aperture: number): void {
+  const handle: IAutoMovieAffordance = car.affordance("bootGrip");
+  assert.deepEqual([handle.kind, handle.grip, handle.rides], ["handle", "hook", "boot"]);
+  nearVector(handle.frame.translation, ...at);
+  nearVector(AutoMovieArchetypeFrame.axis(handle.frame, "y"), 0, 0, -1);
+  nearVector(AutoMovieArchetypeFrame.axis(handle.frame, "x"), 1, 0, 0);
+  near(handle.aperture, aperture);
+  near(handle.length, 0.12);
+}

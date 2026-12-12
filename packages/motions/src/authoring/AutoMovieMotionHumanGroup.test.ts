@@ -1,10 +1,3 @@
-import assert from "node:assert/strict";
-import { describe, test } from "vitest";
-import { nclose, vclose } from "@automovie/config";
-import {
-  AutoMovieEngineBoneIndex,
-  AutoMovieEngineFilmTolerance,
-} from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -13,24 +6,150 @@ import type {
   IAutoMovieMotionHumanFormation,
   IAutoMovieMotionHumanGroup,
   IAutoMovieMotionHumanObstacle,
+  IAutoMovieMotionHumanPerformance,
+  IAutoMovieMotionHumanPhases,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedContact,
+  IAutoMovieMotionHumanProp,
   IAutoMovieResolvedBones,
+  IAutoMovieRigidTransform,
   IAutoMovieSteerCrowd,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import assert from "node:assert/strict";
+import { describe, test } from "vitest";
+import { nclose, vclose } from "@automovie/config";
+import {
+  AutoMovieEngineBoneIndex,
+  AutoMovieEngineFilmTolerance,
+  AutoMovieEngineQuaternion,
+  AutoMovieEngineVector3,
+} from "@automovie/engine";
 
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
+  AutoMovieMotionHumanChain,
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanGroup,
+  AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
-  AutoMovieMotionHumanRefusal,
+  AutoMovieMotionHumanVerdicts,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
+function createGroup(
+  input: IAutoMovieMotionHumanEnsemble.IInput,
+): IAutoMovieMotionHumanEnsemble.IEnsemble {
+  return requireMotionValue(AutoMovieMotionHumanGroup.create(input));
+}
+
+/**
+ * @evidence contracts/development/testing.md#behavioral-verification Plays four seeded reactions against one moving focus and inspects their cues, displayed bones and rhythm findings.
+ * @evidence contracts/development/testing.md#independent-expectations The shared cue sets the lower time bound, its analytic trajectory gives the look direction, and the idle entry fixes grounded support and relaxed hand height.
+ */
+test("a moving focus carries four distinct reactions and returns their arms to rest", async () => {
+  const body = await humanFixtureBody("m-average");
+  const cue: number = 0.25;
+  const reactionKinds = ["cheer", "deject", "startle", "brace"] as const;
+  const point = (t: number): IAutoMovieVector3 => ({
+    x: -1.7 + 3.4 * Math.min(1, Math.max(0, (t - cue) / 0.96)), y: 1.4, z: 3.75,
+  });
+  const focus: IAutoMovieMotionHumanProp = {
+    subject: "focus",
+    frame: { position: point(0), rotation: AutoMovieEngineQuaternion.identity() },
+    motion: (t: number): IAutoMovieRigidTransform => ({ position: point(t), rotation: AutoMovieEngineQuaternion.identity() }),
+    points: { centre: { point: { x: 0, y: 0, z: 0 }, normal: { x: 0, y: 0, z: -1 } } },
+  };
+  const performers = reactionKinds.map((reaction, index) => ({
+    subject: reaction,
+    body,
+    at: { x: (index - 1.5) * 0.9, y: 0, z: 0 },
+    yaw: 0,
+    proficiency: { type: "level" as const, level: "trained" as const },
+  }));
+  const result = AutoMovieMotionHumanPerformance.prepare({
+    seed: "staggered reactions",
+    performers,
+    props: [focus],
+    cues: { ball: [{ name: "score", time: cue }] },
+    composition: {
+      type: "parallel",
+      parts: performers.map(({ subject }) => AutoMovieMotionHumanChain.subject(subject)
+        .play({
+          name: "react",
+          anchor: subject,
+          params: { reaction: subject, target: { kind: "prop", subject: focus.subject, point: "centre" } },
+          template: AutoMovieMotionHumanGroup.reactToCue,
+        })
+        .sync({ of: "ball", event: "score" }).node),
+    },
+  });
+  if (!result.success) assert.fail(JSON.stringify(result.errors));
+  const take = result.value;
+  const display = take.frame({ people: performers.map(({ subject }) => ({
+    subject, bones: ["head", "chest", "leftHand", "rightHand"] as const, contacts: true,
+  })) });
+  if (!display.success) assert.fail(JSON.stringify(display.errors));
+  assert.ok(display.value !== null);
+  const onsets: number[] = [];
+  const spans = performers.map(({ subject }, index) => {
+    const start: number = requireMotionValue(take.time({ of: subject, event: "reaction" }));
+    const end: number = requireMotionValue(take.time({ of: subject, event: "reactionSettled" }));
+    const strokeStart: number = requireMotionValue(take.time({ of: subject, event: "strokeStart" }));
+    const strokeEnd: number = requireMotionValue(take.time({ of: subject, event: "strokeEnd" }));
+    const stroke: number = (strokeStart + strokeEnd) / 2;
+    assert.ok(start >= cue + 0.06 && start <= cue + 0.28, `${subject} starts within the seeded window`);
+    onsets.push(start);
+    assert.ok(start <= strokeStart && strokeStart <= strokeEnd && strokeEnd <= end);
+    for (const t of [start, stroke, end + 0.1]) {
+      const actor: IAutoMovieMotionHumanPerformance.IDisplayedFrame =
+        display.value(t).people[index]!;
+      const head = actor.bones![AutoMovieEngineBoneIndex.head]!;
+      const direction = AutoMovieEngineVector3.normalize(AutoMovieEngineVector3.subtract(point(t), head.worldPosition));
+      const forward = AutoMovieEngineQuaternion.rotateVector(head.worldRotation, { x: 0, y: 0, z: 1 });
+      assert.ok(AutoMovieEngineVector3.dot(direction, forward) > 0.5, `${subject} faces the moving focus at ${t} s`);
+      const plants: readonly IAutoMovieMotionHumanPerformance.IDisplayedContact[] =
+        actor.contacts!.active.filter(({ window }) => window.contact.kind === "plant");
+      assert.deepEqual(plants.map(({ window }) => window.contact.part).sort(), ["leftFoot", "rightFoot"]);
+    }
+    const after = display.value(end + 0.1).people[index]!.bones!;
+    const before = display.value(cue).people[index]!.bones!;
+    const raised = display.value(stroke).people[index]!.bones!;
+    if (subject === "deject") {
+      const chest: number = AutoMovieEngineBoneIndex.chest;
+      const change: number = AutoMovieEngineQuaternion.angle(before[chest]!.worldRotation, raised[chest]!.worldRotation);
+      assert.ok(change > 2 * Math.PI / 180, `the slump moves the chest by ${change} radians`);
+    } else {
+      const moved: number = Math.max(...(["leftHand", "rightHand"] as const).map((hand): number =>
+        AutoMovieEngineVector3.distance(
+          before[AutoMovieEngineBoneIndex[hand]]!.worldPosition,
+          raised[AutoMovieEngineBoneIndex[hand]]!.worldPosition,
+        )));
+      assert.ok(moved > 0.1, `${subject} moves a hand by ${moved} m during its stroke`);
+    }
+    const early = display.value(start).people[index]!.bones![AutoMovieEngineBoneIndex.head]!;
+    const late = after[AutoMovieEngineBoneIndex.head]!;
+    const direction: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(AutoMovieEngineVector3.subtract(point(end + 0.1), late.worldPosition));
+    const headForward = (rotation: IAutoMovieRigidTransform["rotation"]): IAutoMovieVector3 =>
+      AutoMovieEngineQuaternion.rotateVector(rotation, { x: 0, y: 0, z: 1 });
+    const tracked: number = AutoMovieEngineVector3.dot(headForward(late.worldRotation), direction);
+    const frozen: number = AutoMovieEngineVector3.dot(headForward(early.worldRotation), direction);
+    assert.ok(tracked > frozen + 0.03, `${subject} tracks the moving focus better than its earlier head orientation (${tracked} versus ${frozen})`);
+    for (const hand of ["leftHand", "rightHand"] as const)
+      assert.ok(Math.abs(after[AutoMovieEngineBoneIndex[hand]]!.worldPosition.y - before[AutoMovieEngineBoneIndex[hand]]!.worldPosition.y) < 0.08, `${subject} lowers ${hand} after the reaction`);
+    return { subject, start: cue, end: end + 0.1, point };
+  });
+  assert.equal(new Set(onsets).size, performers.length);
+  const rhythm = AutoMovieMotionHumanVerdicts.readActingRhythm(take, { focus: spans });
+  assert.equal(rhythm.success, true);
+  assert.deepEqual(rhythm.warnings?.filter(({ kind }) => kind === "frozen-hold" || kind === "facing-drift") ?? [], []);
+});
 
 /**
  * Pins the tracks and shoulder envelope of a walking group.
@@ -88,24 +207,24 @@ describe("group crowd contact", () => {
         },
       },
     };
-    const { duration } = AutoMovieMotionHumanBase.route(context, route);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const { duration }: Extract<ReturnType<typeof AutoMovieMotionHumanBase.route>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.route(context, route));
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: duration, fixed: true },
         { name: "rest", length: 0.5, still: true },
       ],
-    });
-    const base = AutoMovieMotionHumanBase.travel(context, {
+    }));
+    const base: Extract<ReturnType<typeof AutoMovieMotionHumanBase.travel>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,
       start: "walk",
       end: "rest",
-    });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    }));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(member.body, motion);
     const { bones } = motionActionContext.prepareDisplay(member.body)(
       read((duration + motion.end) / 2, [], undefined, context.entry.posture),
@@ -132,7 +251,7 @@ describe("group crowd contact", () => {
       places: marks.map((at) => ({ at, yaw: 0 })),
     };
     const request: IAutoMovieMotionHumanGroup.ICrowd = {
-      ensemble: AutoMovieMotionHumanGroup.create(input),
+      ensemble: createGroup(input),
       groups: [{ index: 0, members: [0, 1] }],
       goals: marks.map(({ x, y }) => [{ x, y, z: 2.5 }]),
       gait: "walk",
@@ -142,8 +261,9 @@ describe("group crowd contact", () => {
     const result: IAutoMovieMotionHumanGroup.ICrowdResult = AutoMovieMotionHumanGroup.crowd(
       request,
     );
-    if (!result.success) throw new Error(result.reason);
-    const [first, second] = result.trajectories;
+    if (!result.success) throw new Error(result.errors[0]!.reason);
+    assert.ok(result.value !== null);
+    const [first, second] = result.value.trajectories;
     assert.ok(first!.frame.samples.length === second!.frame.samples.length &&
       first!.arrival !== null && second!.arrival === first!.arrival &&
       first!.frame.samples.every(({ time, x, y, z }, i): boolean => {
@@ -151,7 +271,7 @@ describe("group crowd contact", () => {
         return next.time === time && vclose(next, { x: x + 2, y, z }, 1e-9);
       }), "the grouped travel preserves distinct member marks");
     for (const member of request.ensemble.members)
-      displayMemberEnd(member, result.trajectories[member.index]!, start);
+      displayMemberEnd(member, result.value.trajectories[member.index]!, start);
 
     const obstruction: IAutoMovieMotionHumanGroup.ICrowdResult = AutoMovieMotionHumanGroup.crowd(
       {
@@ -171,25 +291,25 @@ describe("group crowd contact", () => {
         ],
       },
     );
-    assert.ok(!obstruction.success && obstruction.kind === "participant" &&
-      obstruction.axis === "crowd" && obstruction.value === "post", "the shoulder envelope includes the outer mark");
+    assert.ok(!obstruction.success && obstruction.errors[0]!.kind === "participant" &&
+      obstruction.errors[0]!.axis === "crowd" && obstruction.errors[0]!.value === "post", "the shoulder envelope includes the outer mark");
     const overlap: IAutoMovieMotionHumanGroup.ICrowdResult = AutoMovieMotionHumanGroup.crowd(
       {
         ...request,
-        ensemble: AutoMovieMotionHumanGroup.create({
+        ensemble: createGroup({
           ...input,
           places: marks.map(() => ({ at: marks[0]!, yaw: 0 })),
         }),
       },
     );
-    assert.ok(!overlap.success && overlap.kind === "participant" && overlap.axis === "crowd", "group travel refuses intersecting opening marks");
+    assert.ok(!overlap.success && overlap.errors[0]!.kind === "participant" && overlap.errors[0]!.axis === "crowd", "group travel refuses intersecting opening marks");
     const duplicate: IAutoMovieMotionHumanGroup.ICrowdResult = AutoMovieMotionHumanGroup.crowd(
       {
         ...request,
         groups: [{ index: 0, members: [0, 0] }],
       },
     );
-    assert.ok(!duplicate.success && duplicate.kind === "parameter" && duplicate.axis === "groups[0].members", "each member is assigned to one group once");
+    assert.ok(!duplicate.success && duplicate.errors[0]!.kind === "parameter" && duplicate.errors[0]!.axis === "groups[0].members", "each member is assigned to one group once");
   });
 });
 
@@ -220,7 +340,7 @@ describe("group crowd pressure", () => {
       speed: 1,
     };
     const request: IAutoMovieMotionHumanGroup.ICrowd = {
-      ensemble: AutoMovieMotionHumanGroup.create({
+      ensemble: createGroup({
         id: "pressure",
         seed: "receding",
         count: 1,
@@ -262,10 +382,12 @@ describe("group crowd pressure", () => {
         obstacles: [wall],
         panic: { ...panic, body: 0 },
       });
-    if (!pressed.success) throw new Error(pressed.reason);
-    if (!unforced.success) throw new Error(unforced.reason);
-    const samples = pressed.trajectories[0]!.frame.samples;
-    const reference = unforced.trajectories[0]!.frame.samples;
+    if (!pressed.success) throw new Error(pressed.errors[0]!.reason);
+    assert.ok(pressed.value !== null);
+    if (!unforced.success) throw new Error(unforced.errors[0]!.reason);
+    assert.ok(unforced.value !== null);
+    const samples = pressed.value.trajectories[0]!.frame.samples;
+    const reference = unforced.value.trajectories[0]!.frame.samples;
     assert.ok(samples[0]?.x === origin.x &&
         samples.at(-1)?.time === request.end &&
         samples.some(({ x }, i): boolean => x > reference[i]!.x + 1e-6), "the prepared normal response moves away from the receding wall");
@@ -273,7 +395,7 @@ describe("group crowd pressure", () => {
     const overlap: IAutoMovieMotionHumanGroup.ICrowdResult =
       AutoMovieMotionHumanGroup.crowd({
         ...request,
-        ensemble: AutoMovieMotionHumanGroup.create({
+        ensemble: createGroup({
           ...request.ensemble.input,
           count: 2,
           places: [
@@ -284,8 +406,8 @@ describe("group crowd pressure", () => {
         goals: [[destination], [destination]],
       });
     assert.ok(!overlap.success &&
-        overlap.kind === "participant" &&
-        overlap.axis === "crowd", "persistent shoulder overlap still refuses a travel station");
+        overlap.errors[0]!.kind === "participant" &&
+        overlap.errors[0]!.axis === "crowd", "persistent shoulder overlap still refuses a travel station");
 
     const invalid: IAutoMovieMotionHumanGroup.ICrowdResult =
       AutoMovieMotionHumanGroup.crowd({
@@ -293,8 +415,8 @@ describe("group crowd pressure", () => {
         panic: { ...panic, friction: -1 },
       });
     assert.ok(!invalid.success &&
-        invalid.kind === "parameter" &&
-        invalid.axis === "panic.friction", "the negative coefficient identifies its authored axis");
+        invalid.errors[0]!.kind === "parameter" &&
+        invalid.errors[0]!.axis === "panic.friction", "the negative coefficient identifies its authored axis");
   });
 });
 
@@ -335,7 +457,7 @@ describe("group crowd pressure pair", () => {
         yaw: 90 * sign,
       }));
       return AutoMovieMotionHumanGroup.crowd({
-        ensemble: AutoMovieMotionHumanGroup.create({
+        ensemble: createGroup({
           id: "shoulders",
           seed: "release",
           count: 2,
@@ -358,22 +480,22 @@ describe("group crowd pressure pair", () => {
     const touches = steer(0, panic.body);
     const untouched = steer(0, 0);
     const persistent = steer(breadth / 4, panic.body);
-    if (!pressed.success) throw new Error(pressed.reason);
-    if (!unforced.success) throw new Error(unforced.reason);
-    if (!touches.success) throw new Error(touches.reason);
-    if (!untouched.success) throw new Error(untouched.reason);
+    if (!pressed.success) throw new Error(pressed.errors[0]!.reason);
+    if (!unforced.success) throw new Error(unforced.errors[0]!.reason);
+    if (!touches.success) throw new Error(touches.errors[0]!.reason);
+    if (!untouched.success) throw new Error(untouched.errors[0]!.reason);
 
-    const left = pressed.trajectories[0]!.frame.samples;
-    const right = pressed.trajectories[1]!.frame.samples;
+    const left = pressed.value.trajectories[0]!.frame.samples;
+    const right = pressed.value.trajectories[1]!.frame.samples;
     assert.ok(nclose(right[0]!.x - left[0]!.x, breadth - depth, 1e-9) &&
         left.slice(1).every(
           ({ x }, i): boolean => right[i + 1]!.x - x >= breadth,
         ), "the marks start in shallow contact and later prepared positions clear it");
     for (const [i, sign] of directions.entries()) {
-      const samples = pressed.trajectories[i]!.frame.samples;
-      const reference = unforced.trajectories[i]!.frame.samples;
-      const touching = touches.trajectories[i]!.frame.samples;
-      const zero = untouched.trajectories[i]!.frame.samples;
+      const samples = pressed.value.trajectories[i]!.frame.samples;
+      const reference = unforced.value.trajectories[i]!.frame.samples;
+      const touching = touches.value.trajectories[i]!.frame.samples;
+      const zero = untouched.value.trajectories[i]!.frame.samples;
       assert.ok(samples[0]!.time === start &&
           samples.at(-1)!.time === end &&
           nclose(samples[0]!.x, (sign * (breadth - depth)) / 2, 1e-9) &&
@@ -391,9 +513,9 @@ describe("group crowd pressure pair", () => {
         ), `member ${i} receives no added pressure without penetration`);
     }
     assert.ok(!persistent.success &&
-        persistent.kind === "participant" &&
-        persistent.axis === "crowd" &&
-        persistent.value === "shoulders.1", "an unresolved overlap between different people still refuses travel");
+        persistent.errors[0]!.kind === "participant" &&
+        persistent.errors[0]!.axis === "crowd" &&
+        persistent.errors[0]!.value === "shoulders.1", "an unresolved overlap between different people still refuses travel");
   });
 });
 
@@ -429,7 +551,7 @@ describe("group crowd station", () => {
       bodies: [body],
     };
     const request: IAutoMovieMotionHumanGroup.ICrowd = {
-      ensemble: AutoMovieMotionHumanGroup.create({
+      ensemble: createGroup({
         ...input,
         places: marks.map((at) => ({ at, yaw: 0 })),
       }),
@@ -440,9 +562,10 @@ describe("group crowd station", () => {
     };
     const crowd: IAutoMovieMotionHumanGroup.ICrowdResult =
       AutoMovieMotionHumanGroup.crowd(request);
-    if (!crowd.success) throw new Error(crowd.reason);
-    assert.ok(crowd.trajectories.length === marks.length &&
-        crowd.trajectories.every(
+    if (!crowd.success) throw new Error(crowd.errors[0]!.reason);
+    assert.ok(crowd.value !== null);
+    assert.ok(crowd.value.trajectories.length === marks.length &&
+        crowd.value.trajectories.every(
           ({ frame, arrival }, i): boolean =>
             arrival !== null &&
             arrival > start &&
@@ -452,7 +575,7 @@ describe("group crowd station", () => {
             frame.samples.every((sample) => nclose(sample.x, marks[i]!.x, 1e-9)),
         ), "both members arrive in their own lanes on the film clock");
 
-    const { frame } = crowd.trajectories[0]!;
+    const { frame } = crowd.value.trajectories[0]!;
     const finish = frame.samples.at(-1)!;
     const member = request.ensemble.members[0]!;
     const context = motionActionContext(
@@ -473,7 +596,7 @@ describe("group crowd station", () => {
           rotation: { x: 0, y: 0, z: 0, w: 1 },
         },
       },
-      station: AutoMovieMotionHumanGroup.station({
+      station: requireMotionValue(AutoMovieMotionHumanGroup.station({
         ensemble: request.ensemble,
         member,
         formation: {
@@ -490,26 +613,26 @@ describe("group crowd station", () => {
             },
           ],
         },
-      }),
+      })),
     };
-    const { duration } = AutoMovieMotionHumanBase.route(context, route);
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
+    const { duration }: Extract<ReturnType<typeof AutoMovieMotionHumanBase.route>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.route(context, route));
+    const phases: IAutoMovieMotionHumanPhases<"start" | "end" | "walk" | "rest"> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "walk", length: duration, fixed: true },
         { name: "rest", length: 0.5, still: true },
       ],
-    });
-    const base = AutoMovieMotionHumanBase.travel(context, {
+    }));
+    const base: Extract<ReturnType<typeof AutoMovieMotionHumanBase.travel>, { success: true }>["value"] = requireMotionValue(AutoMovieMotionHumanBase.travel(context, {
       ...route,
       phases,
       start: "walk",
       end: "rest",
-    });
-    const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+    }));
+    const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base,
       parts: [],
-    });
+    }));
     const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
     const display = motionActionContext.prepareDisplay(body);
     const settled: number = (duration + motion.end) / 2;
@@ -549,7 +672,7 @@ describe("group crowd station", () => {
       AutoMovieMotionHumanGroup.crowd({
         ...request,
         mood: "calm",
-        ensemble: AutoMovieMotionHumanGroup.create({
+        ensemble: createGroup({
           ...input,
           places: [
             { at: marks[0]!, yaw: 0 },
@@ -558,13 +681,13 @@ describe("group crowd station", () => {
         }),
       });
     assert.ok(!overlap.success &&
-        overlap.kind === "participant" &&
-        overlap.axis === "crowd", "calm crowd travel refuses overlapping members");
+        overlap.errors[0]!.kind === "participant" &&
+        overlap.errors[0]!.axis === "crowd", "calm crowd travel refuses overlapping members");
     const unconfigured: IAutoMovieMotionHumanGroup.ICrowdResult =
       AutoMovieMotionHumanGroup.crowd({ ...request, mood: "panic" });
     assert.ok(!unconfigured.success &&
-        unconfigured.kind === "parameter" &&
-        unconfigured.axis === "mood", "panic without a pressure law is refused");
+        unconfigured.errors[0]!.kind === "parameter" &&
+        unconfigured.errors[0]!.axis === "mood", "panic without a pressure law is refused");
   });
 });
 
@@ -588,7 +711,7 @@ describe("group travel", () => {
     const follower = { x: 0, y: 0, z: -1 };
     const exit = { x: 0, y: 0, z: 1 };
     const ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble =
-      AutoMovieMotionHumanGroup.create({
+      createGroup({
         id: "ticket",
         seed: "queue",
         count: 2,
@@ -613,26 +736,26 @@ describe("group travel", () => {
       ],
     };
     const performers = AutoMovieMotionHumanGroup.performers(ensemble);
-    const station = AutoMovieMotionHumanGroup.station({
+    const station = requireMotionValue(AutoMovieMotionHumanGroup.station({
       ensemble,
       formation,
       member: ensemble.members[1]!,
       end: 6,
-    });
+    }));
     assert.ok(performers.length === 2 &&
         vclose(performers[1]!.at, follower, 1e-9) &&
         station.slot === 1 && station.end === 6, "performer marks and station carry member order");
-    const moves = AutoMovieMotionHumanGroup.queue({
+    const moves = requireMotionValue(AutoMovieMotionHumanGroup.queue({
       ensemble,
       exit,
       time: 2,
       delay: 0.5,
-    });
+    }));
     assert.ok(moves.length === 2 && nclose(moves[0]!.time, 2, 1e-9) &&
         moves[1]!.time > 2.5 && nclose(moves[1]!.facing, 0, 1e-9) &&
         vclose(moves[0]!.path[1]!, exit, 1e-9) &&
         vclose(moves[1]!.path[1]!, head, 1e-9), "the next rank waits and then takes the head's mark");
-    const solo = AutoMovieMotionHumanGroup.create({
+    const solo = createGroup({
       id: "solo",
       seed: "crowd",
       count: 1,
@@ -646,7 +769,7 @@ describe("group travel", () => {
       end: 4,
       goals: [[exit]],
     });
-    assert.ok(steered.success && steered.trajectories[0]!.arrival !== null, "one unobstructed member arrives");
+    assert.ok(steered.success && steered.value !== null && steered.value.trajectories[0]!.arrival !== null, "one unobstructed member arrives");
     const omitted = AutoMovieMotionHumanGroup.crowd({
       ensemble: solo,
       gait: "walk",
@@ -654,7 +777,24 @@ describe("group travel", () => {
       end: 4,
       goals: [[]],
     });
-    assert.ok(!omitted.success && omitted.axis === "goals", "an empty goal list is refused");
+    assert.ok(!omitted.success && omitted.errors[0]!.axis === "goals", "an empty goal list is refused");
+    const invalid = AutoMovieMotionHumanGroup.crowd({
+      ensemble: solo,
+      gait: "walk",
+      mood: "panic",
+      start: 2,
+      end: 1,
+      goals: [[]],
+      panic: { body: -1, friction: -2, speed: 0 },
+    });
+    assert.ok(!invalid.success);
+    assert.deepEqual(invalid.errors.map(({ path, location }) => [path, location?.filmTime]), [
+      ["end", 2],
+      ["goals", 2],
+      ["panic.body", 2],
+      ["panic.friction", 2],
+      ["panic.speed", 2],
+    ]);
   });
 });
 
@@ -676,14 +816,8 @@ describe("group travel", () => {
 describe("ensemble human ensemble", () => {
   function refusal(
     input: IAutoMovieMotionHumanEnsemble.IInput,
-  ): string | undefined {
-    try {
-      AutoMovieMotionHumanGroup.create(input);
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) return error.axis;
-      throw error;
-    }
-    return undefined;
+  ): string {
+    return readMotionFinding(AutoMovieMotionHumanGroup.create(input)).path;
   }
 
   test("Check ensemble identities, placements and stable seeded attributes", async () => {
@@ -693,7 +827,7 @@ describe("ensemble human ensemble", () => {
       count: number,
       origin: number,
     ): IAutoMovieMotionHumanEnsemble.IEnsemble {
-      return AutoMovieMotionHumanGroup.create({
+      return createGroup({
         id,
         count,
         seed: "members",
@@ -708,6 +842,15 @@ describe("ensemble human ensemble", () => {
     const many: IAutoMovieMotionHumanEnsemble.IEnsemble = build("cast", 3, 10);
     const one: IAutoMovieMotionHumanEnsemble.IEnsemble = build("cast", 1, 10);
     const other: IAutoMovieMotionHumanEnsemble.IEnsemble = build("other", 1, 30);
+    const applause = AutoMovieMotionHumanGroup.applause({ ensemble: many, start: 1, end: 2, sync: 1 });
+    assert.ok(applause.success);
+    assert.deepEqual(applause.value, many.members.map(({ index }) => ({ member: index, claps: [1, 1.5] })));
+    const unavailable = AutoMovieMotionHumanGroup.applause({ ensemble: many, start: 1, end: 2 ** 32, sync: 1 });
+    assert.ok(!unavailable.success);
+    assert.equal(unavailable.value, null);
+    assert.deepEqual(unavailable.errors.map(({ axis, reason }) => [axis, reason]), [
+      ["count", "A beat track's cue count exceeds array capacity"],
+    ]);
     assert.deepEqual([...many.members, ...other.members].map((member) => member.subject), ["cast.0", "cast.1", "cast.2", "other.0"], "member identities");
     assert.ok(many.members.every((member, index) =>
         nclose(member.place.at.x, 10 + index, 1e-12),
@@ -719,13 +862,7 @@ describe("ensemble human ensemble", () => {
         nclose(first.place.yaw, solo.place.yaw, 1e-12) &&
         first.attributes.morale !== undefined &&
         first.attributes.morale === solo.attributes.morale, "the first member keeps its place and seeded morale when the count changes");
-    let axis: string | undefined;
-    try {
-      build("cast", 0, 0);
-    } catch (error: unknown) {
-      if (error instanceof AutoMovieMotionHumanRefusal) axis = error.axis;
-    }
-    assert.deepEqual(axis, "cast.count", "no members");
+    assert.deepEqual(refusal({ ...many.input, count: 0 }), "cast.count", "no members");
 
     const values: readonly IAutoMovieMotionHumanEnsemble.IPlace[] = [
       { at: { x: 4, y: 0, z: 1 }, yaw: 10 },
@@ -744,9 +881,9 @@ describe("ensemble human ensemble", () => {
       },
     };
     const shorthand: IAutoMovieMotionHumanEnsemble.IEnsemble =
-      AutoMovieMotionHumanGroup.create(input);
+      createGroup(input);
     const tagged: IAutoMovieMotionHumanEnsemble.IEnsemble =
-      AutoMovieMotionHumanGroup.create({
+      createGroup({
         ...input,
         places: { type: "list", values },
         roles: {
@@ -766,7 +903,7 @@ describe("ensemble human ensemble", () => {
       ), [null, "lead", "rear"], "indices and rear select the intended members");
     const reads: number[] = [];
     const ruled: IAutoMovieMotionHumanEnsemble.IEnsemble =
-      AutoMovieMotionHumanGroup.create({
+      createGroup({
         ...input,
         places: {
           type: "rule",

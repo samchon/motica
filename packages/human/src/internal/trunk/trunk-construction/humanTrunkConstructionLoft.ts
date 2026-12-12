@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanTrunkConstruction,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkChainsBuild } from "../trunk-chains/humanTrunkChainsBuild";
@@ -18,20 +20,25 @@ import { humanTrunkChainsBuild } from "../trunk-chains/humanTrunkChainsBuild";
  */
 export function humanTrunkConstructionLoft(
   prepared: IAutoMovieHumanTrunkConstruction.IPlacement,
-): IAutoMovieHumanBodyCalibration {
-  const made: IAutoMovieLoftChain[] = humanTrunkChainsBuild(prepared.solution, {
+): IAutoMovieResult<IAutoMovieHumanBodyCalibration, IAutoMovieGeometryError, null> {
+  const made = humanTrunkChainsBuild(prepared.solution, {
     samples: SAMPLES,
     rule: "sagittal",
   });
+  if (!made.success) return made;
   return {
-    ...prepared.calibration,
-    chains: [
-      ...made,
-      ...prepared.calibration.chains.filter(
-        (chain: IAutoMovieLoftChain): boolean =>
-          chain.name !== "trunk" && chain.name !== "upper",
-      ),
-    ],
+    success: true,
+    value: {
+      ...prepared.calibration,
+      chains: [
+        made.value.trunk,
+        made.value.upper,
+        ...prepared.calibration.chains.filter(
+          (chain: IAutoMovieLoftChain): boolean =>
+            chain.name !== "trunk" && chain.name !== "upper",
+        ),
+      ],
+    },
   };
 }
 

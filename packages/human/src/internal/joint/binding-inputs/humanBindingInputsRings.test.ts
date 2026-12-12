@@ -5,6 +5,12 @@ import type { AutoMovieVector3Tuple, IAutoMovieHumanBodyCalibration, IAutoMovieH
 import { humanLimbFrameLayers } from "../../kinematics/limb-frame/humanLimbFrameLayers";
 import { humanBindingInputsRings } from "./humanBindingInputsRings";
 
+function accepted(...args: Parameters<typeof humanBindingInputsRings>): NonNullable<ReturnType<typeof humanBindingInputsRings>["value"]> {
+  const result: ReturnType<typeof humanBindingInputsRings> = humanBindingInputsRings(...args);
+  assert.ok(result.success);
+  return result.value;
+}
+
 describe("humanBindingInputsRings", () => {
   const calibration: IAutoMovieHumanBodyCalibration = {
     stature: 1750,
@@ -16,9 +22,9 @@ describe("humanBindingInputsRings", () => {
   };
 
   test("samples every chain at its layer stations and 48 phases, in the calibration's order", () => {
-    const rings: IAutoMovieHumanChainRings[] = humanBindingInputsRings(calibration, null);
+    const rings: IAutoMovieHumanChainRings[] = accepted(calibration, null);
     assert.deepEqual(rings.map((r: IAutoMovieHumanChainRings): string => r.chain), ["trunk", "leg.left"]);
-    const [, leg] = rings;
+    const [, leg]: IAutoMovieHumanChainRings[] = rings;
     assert.ok(leg !== undefined);
     assert.deepEqual(leg.stations, [100, 400, 700]);
     assert.equal(leg.phases, 48);
@@ -29,7 +35,7 @@ describe("humanBindingInputsRings", () => {
   });
 
   test("keeps each ring's radius about the axis", () => {
-    const [trunk] = humanBindingInputsRings(calibration, null);
+    const [trunk]: IAutoMovieHumanChainRings[] = accepted(calibration, null);
     assert.ok(trunk !== undefined);
     for (let k: number = 0; k < 2 * 48; ++k) {
       const radius: number = Math.hypot(trunk.points[3 * k] ?? NaN, trunk.points[3 * k + 2] ?? NaN);
@@ -39,7 +45,7 @@ describe("humanBindingInputsRings", () => {
 
   test("keeps only the chains whose name the pattern matches", () => {
     assert.deepEqual(
-      humanBindingInputsRings(calibration, /^leg\./).map((r: IAutoMovieHumanChainRings): string => r.chain),
+      accepted(calibration, /^leg\./).map((r: IAutoMovieHumanChainRings): string => r.chain),
       ["leg.left"],
     );
   });

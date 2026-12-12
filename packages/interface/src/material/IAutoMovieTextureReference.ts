@@ -20,8 +20,8 @@ export interface IAutoMovieTextureReference {
   texCoord: number;
 
   /**
-   * What one unit of the addressed UV set means. Omission preserves legacy raw
-   * UV sampling without making a new claim about the set's unit or extent.
+   * What one unit of the addressed UV set means. Omission samples the raw UV
+   * set without a claim about its unit or extent.
    *
    * Declare `"surface-metres"` for an atlas-bearing procedural surface, which
    * the geometry kernel emits and most generated members carry. Omitting the

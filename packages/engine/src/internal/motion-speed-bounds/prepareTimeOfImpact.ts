@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMoviePhysicalShape,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionBound } from "../../geometry/AutoMovieEngineMotionBound";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { prepareRoundImpact } from "../motion-bounds/prepareRoundImpact";
 
 /**
@@ -15,9 +15,9 @@ export function prepareTimeOfImpact(
   a: IAutoMoviePhysicalShape,
   b: IAutoMoviePhysicalShape,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionBound.IImpactBinding>
-  | IAutoMovieEngineRefusal<"pair"> {
-  function refuse(axis: string, value: number): IAutoMovieEngineRefusal<"pair"> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionBound.IImpactBinding, never>
+  | IKernelRefusal<"pair"> {
+  function refuse(axis: string, value: number): IKernelRefusal<"pair"> {
     return {
       success: false,
       type: "pair",

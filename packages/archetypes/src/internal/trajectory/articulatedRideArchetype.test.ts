@@ -5,15 +5,17 @@ import type { IAutoMovieTransform } from "@automovie/interface";
 import { AutoMovieArchetypeElevator } from "../../architecture/AutoMovieArchetypeElevator";
 import { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
 import { articulatedRideArchetype } from "./articulatedRideArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
-const CAR = AutoMovieArchetypeElevator.create(undefined, 7);
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = AutoMovieArchetypeTrajectory.plan(CAR.archetype, {
+const CAR = requireArchetypeFixture(AutoMovieArchetypeElevator.create(undefined, 7));
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = readArchetypeOperation(AutoMovieArchetypeTrajectory.plan(CAR.archetype, {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 8 }],
   cruise: 2,
   startSpeed: 2,
   endSpeed: 2,
-});
+}));
 const TRAVEL: number = ((): number => {
   const travel = CAR.affordance("leftDoor").travel;
   assert.ok(typeof travel === "number" && travel > 0);
@@ -47,7 +49,7 @@ test("poses the model by the reading at each time, the same as articulating it t
   const ride = articulatedRideArchetype(CAR, PLAN, counter.read);
   for (const t of [0, 2, 4]) {
     const posed = ride.at(t).archetype;
-    const expected = CAR.articulate({ leftDoor: (TRAVEL * t) / 4 });
+    const expected = requireArchetypeFixture(CAR.articulate({ leftDoor: (TRAVEL * t) / 4 }));
     assert.deepEqual(posed.affordance("leftDoor").frame, expected.affordance("leftDoor").frame, `${t}`);
   }
   assert.ok(counter.calls >= 3);

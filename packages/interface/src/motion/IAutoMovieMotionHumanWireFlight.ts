@@ -105,10 +105,17 @@ export namespace IAutoMovieMotionHumanWireFlight {
     /**
      * When the foot meets the virtual support, as a share of the flight in (0,
      * 1).
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
      */
     ratio: number;
 
-    /** The root's rise above the route, metres; positive. */
+    /**
+     * The root's rise above the route, metres; positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rise: number;
   }
 
@@ -123,7 +130,12 @@ export namespace IAutoMovieMotionHumanWireFlight {
     /** The surface point it meets. */
     target: IAutoMovieMotionTarget;
 
-    /** When, as a share of the flight in [0, 1]. */
+    /**
+     * When, as a share of the flight in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     ratio: number;
   }
 

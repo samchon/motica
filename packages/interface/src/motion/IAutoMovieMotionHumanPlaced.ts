@@ -139,6 +139,8 @@ export namespace IAutoMovieMotionHumanPlaced {
     /**
      * The ball's radius, metres, positive: the distance from its centre to
      * the place's point.
+     *
+     * @exclusiveMinimum 0
      */
     radius: number;
 

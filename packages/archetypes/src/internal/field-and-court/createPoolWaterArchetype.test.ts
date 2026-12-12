@@ -3,10 +3,11 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 
 import { createPoolWaterArchetype } from "./createPoolWaterArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 describe("createPoolWaterArchetype", (): void => {
   test("lays one level quad the drawn width by the drawn length, centred on the origin", (): void => {
-    const water = createPoolWaterArchetype({ width: 10, length: 25 }, 1);
+    const water = requireArchetypeFixture(createPoolWaterArchetype({ width: 10, length: 25 }, 1));
     const geometry = water.parts[0]?.geometry;
     assert(geometry !== undefined && geometry.type === "mesh", "a mesh surface");
     const positions: readonly number[] = geometry.mesh.positions;
@@ -22,7 +23,7 @@ describe("createPoolWaterArchetype", (): void => {
   });
 
   test("winds both triangles to face up", (): void => {
-    const geometry = createPoolWaterArchetype({}, 3).parts[0]?.geometry;
+    const geometry = requireArchetypeFixture(createPoolWaterArchetype({}, 3)).parts[0]?.geometry;
     assert(geometry !== undefined && geometry.type === "mesh", "a mesh surface");
     const { positions, indices } = geometry.mesh;
     assert(indices !== null, "an indexed surface");
@@ -40,7 +41,7 @@ describe("createPoolWaterArchetype", (): void => {
   });
 
   test("draws the water translucent so the pool floor shows through", (): void => {
-    const material = createPoolWaterArchetype({}, 2).materials[0];
+    const material = requireArchetypeFixture(createPoolWaterArchetype({}, 2)).materials[0];
     assert(material !== undefined, "a water material");
     assert.equal(material.alphaMode, "blend");
     assert(material.opacity < 1, "translucent");

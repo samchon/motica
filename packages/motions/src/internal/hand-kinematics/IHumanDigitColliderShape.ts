@@ -7,7 +7,7 @@ interface IDigitShape {
   sphere: (pose: IAutoMovieRigidTransform) => IHumanBall;
   distance: (
     pose: IAutoMovieRigidTransform,
-  ) => AutoMovieEnginePhysics.ISegmentDistance;
+  ) => AutoMovieEnginePhysics.SegmentDistance;
 }
 
 export type { IDigitShape as IHumanDigitColliderShape };

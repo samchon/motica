@@ -27,7 +27,12 @@ export interface IAutoMovieObservedCandidate {
   /** Primitive ids this reading is built from; at least one, distinct. */
   primitives: string[];
 
-  /** Inclusive `[0, 1]` confidence in this reading. */
+  /**
+   * Inclusive `[0, 1]` confidence in this reading.
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   confidence: number;
 
   /**

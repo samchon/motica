@@ -3,9 +3,15 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-export type IHumanColliderDistanceRead = (
-  a: IAutoMovieVector3,
-  b: IAutoMovieVector3,
-  taper?: readonly [number, number],
-  widest?: number,
-) => IAutoMovieMotionHumanColliders.IDistance;
+/** Distance reader over the shapes present in a single posed placement. */
+export interface IHumanColliderDistanceRead<
+  Result = IAutoMovieMotionHumanColliders.IDistance,
+> {
+  readonly empty: boolean;
+  (
+    a: IAutoMovieVector3,
+    b: IAutoMovieVector3,
+    taper?: readonly [number, number],
+    widest?: number,
+  ): Result;
+}

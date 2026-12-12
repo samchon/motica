@@ -2,7 +2,13 @@ import {
   AutoMovieEngineMath,
   AutoMovieEngineSparseQuadratic,
 } from "@automovie/engine";
-import type { IAutoMovieMotionHumanQuadraticProgram } from "@automovie/interface";
+import type {
+  IAutoMovieConstraintError,
+  IAutoMovieMotionHumanQuadraticProgram,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+type Step = IAutoMovieResult<Float64Array, IAutoMovieConstraintError.IQuadratic, null>;
 
 /**
  * Prepare one arm linearisation as a sparse quadratic program.
@@ -20,7 +26,7 @@ import type { IAutoMovieMotionHumanQuadraticProgram } from "@automovie/interface
  */
 export function prepareHumanArmTrajectoryQuadratic(
   model: IAutoMovieMotionHumanQuadraticProgram.IProblem,
-): (trust: readonly IInterval[], penalty: number) => Float64Array | undefined {
+): (trust: readonly IInterval[], penalty: number) => Step {
   let penalized: ReturnType<typeof prepareProgram> | undefined;
   let unpenalized: ReturnType<typeof prepareProgram> | undefined;
   let screened:
@@ -29,7 +35,7 @@ export function prepareHumanArmTrajectoryQuadratic(
   return (
     trust: readonly IInterval[],
     penalty: number,
-  ): Float64Array | undefined => {
+  ): Step => {
     if (penalty === 0)
       return (unpenalized ??= prepareProgram(model, false))(trust, penalty);
     if (penalized === undefined && Number.isFinite(penalty) && penalty > 0) {
@@ -55,10 +61,10 @@ export function prepareHumanArmTrajectoryQuadratic(
           ({ l, u }, i): boolean => l <= trust[i]!.l && trust[i]!.u <= u,
         )
       ) {
-        const step: Float64Array | undefined = screened.solve(trust, penalty);
+        const step: Step = screened.solve(trust, penalty);
         if (
-          step !== undefined &&
-          screened.omitted.every((row): boolean => satisfies(row, step))
+          step.success &&
+          screened.omitted.every((row): boolean => satisfies(row, step.value))
         )
           return step;
       }
@@ -74,7 +80,7 @@ function prepareProgram(
   model: IAutoMovieMotionHumanQuadraticProgram.IProblem,
   soft: boolean,
   screen?: IRowScreen,
-): (trust: readonly IInterval[], penalty: number) => Float64Array | undefined {
+): (trust: readonly IInterval[], penalty: number) => Step {
   const linear: number[] = Array.from(model.q);
   const lower: number[] = [];
   const upper: number[] = [];
@@ -159,7 +165,7 @@ function prepareProgram(
   return (
     trust: readonly IInterval[],
     penalty: number,
-  ): Float64Array | undefined => {
+  ): Step => {
     if (appliedPenalty !== penalty) {
       linear.fill(penalty, model.n);
       appliedPenalty = penalty;
@@ -175,10 +181,10 @@ function prepareProgram(
       lower,
       upper,
     });
-    if (!result.success) return undefined;
+    if (!result.success) return result;
     const step: Float64Array = new Float64Array(model.n);
-    for (let i: number = 0; i < model.n; ++i) step[i] = result.x[i]!;
-    return step;
+    for (let i: number = 0; i < model.n; ++i) step[i] = result.value.x[i]!;
+    return { success: true, value: step };
   };
 }
 

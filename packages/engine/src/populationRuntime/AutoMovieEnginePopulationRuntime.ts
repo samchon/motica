@@ -6,7 +6,6 @@ import type {
   IAutoMovieCreateCompiledSlotSummary,
   IAutoMovieCreateSourceOracle,
   IAutoMovieFormationSlot,
-  IAutoMovieInstancePrototypeChoices,
   IAutoMovieInstanceSetPlacement,
   IAutoMovieInstanceSlot,
   IAutoMovieMaterializeCompiledFormation,
@@ -29,7 +28,6 @@ import { createCompiledSlotSummary as createCompiledSlotSummaryImplementation } 
 import { createSourceOracle } from "../internal/population-runtime/createSourceOracle";
 import { instanceAddress } from "../internal/population-runtime/instanceAddress";
 import { instanceAddressSlot } from "../internal/population-runtime/instanceAddressSlot";
-import { instancePrototypeChoices as instancePrototypeChoicesImplementation } from "../internal/population-runtime/instancePrototypeChoices";
 import { materializeCompiledFormation as materializeCompiledFormationImplementation } from "../internal/population-runtime/materializeCompiledFormation";
 import { materializeCompiledFormationInventory as materializeCompiledFormationInventoryImplementation } from "../internal/population-runtime/materializeCompiledFormationInventory";
 import { materializeCompiledInstanceSet as materializeCompiledInstanceSetImplementation } from "../internal/population-runtime/materializeCompiledInstanceSet";
@@ -198,10 +196,9 @@ export namespace AutoMovieEnginePopulationRuntime {
   /**
    * The prototype one instance slot draws, or the explicit one it names.
    *
-   * A set with a prototype table draws from it, and a compiled table already
-   * starts with the base model's default, counted once. A set without a table
-   * draws its base model under the id `default`. An explicit member names its
-   * choice outright, and naming one the table lacks refuses. Otherwise the
+   * The set draws from its prototype table, which starts with the base model's
+   * `default`. An explicit member names its choice outright, and naming one the
+   * table lacks refuses. Otherwise the
    * slot's seeded sample, drawn under the prototype salt, is spent across the
    * weights in table order: every choice but the last is tested, and the last
    * is what remains, which is both the weighted answer and the answer when a
@@ -211,8 +208,7 @@ export namespace AutoMovieEnginePopulationRuntime {
    * through here, so a diff counts a prototype change exactly where a
    * regenerated member changes prototype. The choice returned is the table's
    * own entry, so a caller holding a compiled table reads that entry's tiers.
-   * An explicitly empty table throws; only an absent table creates the
-   * default.
+   * An empty table throws.
    */
   export function selectInstancePrototype<Choice extends Pick<
       IAutoMovieCompiledInstancePrototype,
@@ -221,8 +217,7 @@ export namespace AutoMovieEnginePopulationRuntime {
     instanceSet: IAutoMovieSelectInstancePrototype.IInstanceSet<Choice>,
     slot: number,
     explicit: string | undefined,
-  ): | Choice
-    | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight"> {
+  ): Choice {
     return prepareSelectInstancePrototypeImplementation(instanceSet)(
       slot,
       explicit,
@@ -238,10 +233,7 @@ export namespace AutoMovieEnginePopulationRuntime {
       "id" | "model" | "weight"
     >>(
     instanceSet: IAutoMovieSelectInstancePrototype.IInstanceSet<Choice>,
-  ): (
-    slot: number,
-    explicit: string | undefined,
-  ) => Choice | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight"> {
+  ): (slot: number, explicit: string | undefined) => Choice {
     return prepareSelectInstancePrototypeImplementation(instanceSet);
   }
 
@@ -381,30 +373,6 @@ export namespace AutoMovieEnginePopulationRuntime {
     props: IAutoMovieCompiledPopulationRepresentation.IProps,
   ): IAutoMovieCompiledPopulationRepresentation.IResult {
     return compiledPopulationRepresentationImplementation(props);
-  }
-
-  /**
-   * The prototype table one instance set draws its members from.
-   *
-   * A set with a prototype table draws from that table, which in a compiled set
-   * already starts with the base model's default, counted once. A set without a
-   * table draws only its base model, as one choice with the id `default` and
-   * weight 1. The returned array is the set's own table when it has one, so the
-   * caller must not mutate it.
-   *
-   * @param instanceSet Set whose table is read.
-   * @returns The choices in table order.
-   */
-  export function instancePrototypeChoices<Choice extends Pick<
-      IAutoMovieCompiledInstancePrototype,
-      "id" | "model" | "weight"
-    >>(
-    instanceSet: IAutoMovieInstancePrototypeChoices.IInstanceSet<Choice>,
-  ): readonly (
-    | Choice
-    | Pick<IAutoMovieCompiledInstancePrototype, "id" | "model" | "weight">
-  )[] {
-    return instancePrototypeChoicesImplementation(instanceSet);
   }
 
   /**

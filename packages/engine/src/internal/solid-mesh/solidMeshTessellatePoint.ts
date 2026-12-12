@@ -1,5 +1,7 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -8,6 +10,7 @@ export function solidMeshTessellatePoint(
   surface: IAutoMovieSolidSurface,
   u: number,
   v: number,
-): AutoMovieVector3Tuple {
-  return surface.jet(u, v).p;
+): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> {
+  const jet = surface.jet(u, v);
+  return jet.success ? { ...jet, value: jet.value.p } : jet;
 }

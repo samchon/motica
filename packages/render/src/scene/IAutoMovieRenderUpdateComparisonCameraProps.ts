@@ -8,7 +8,11 @@ export interface IAutoMovieRenderUpdateComparisonCameraProps {
   comparison: THREE.OrthographicCamera;
   /** The source camera's target in world coordinates. */
   target: THREE.Vector3;
-  /** Positive separation from centre to each comparison view, in metres. */
+  /**
+   * Positive separation from centre to each comparison view, in metres.
+   *
+   * @exclusiveMinimum 0
+   */
   halfSeparation: number;
   /** Mutable screen-right offset scratch vector. */
   offset: THREE.Vector3;

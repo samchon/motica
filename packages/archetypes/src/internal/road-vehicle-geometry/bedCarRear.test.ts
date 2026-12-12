@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMovieModelPart, IAutoMovieVector3 } fro
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { CAR_RECIPE_UNITS } from "./CAR_RECIPE_UNITS";
 import { bedCarRear } from "./bedCarRear";
@@ -73,6 +74,14 @@ describe("bedCarRear", (): void => {
     nearVector(hinge.frame.translation, 0, 0.75, -2.466);
     assert.equal(hinge.travel, 90);
     assert.deepEqual(hinge.parts, ["tailgate"]);
+    // The grip hooks the tailgate's top edge on its outer face, facing back toward the opener and riding the hinge.
+    const grip: IAutoMovieAffordance = pickup.affordance("tailgateGrip");
+    assert.deepEqual([grip.kind, grip.grip, grip.rides], ["handle", "hook", "tailgate"]);
+    nearVector(grip.frame.translation, 0, 1.25, -2.486);
+    nearVector(AutoMovieArchetypeFrame.axis(grip.frame, "y"), 0, 0, -1);
+    nearVector(AutoMovieArchetypeFrame.axis(grip.frame, "x"), 1, 0, 0);
+    near(grip.aperture, 0.04);
+    near(grip.length, 0.12);
     const bed: IAutoMovieAffordance = pickup.affordance("bed");
     nearVector(bed.frame.translation, 0, 0.75, -1.586);
     near(bed.width, 1.5);

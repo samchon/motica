@@ -12,9 +12,9 @@ import type {
 
 import {
   AutoMovieMotionHumanAerial,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -85,11 +85,11 @@ describe("sport canopy descent plan", () => {
           return frame;
         },
       };
-      return AutoMovieMotionHumanAerial.canopyDescent({
+      return requireMotionValue(AutoMovieMotionHumanAerial.canopyDescent({
         ...context,
         prop: (subject: string): IAutoMovieMotionHumanPropReader =>
           subject === "landing" ? landing : context.prop(subject),
-      });
+      }));
     }
     const plan: IAutoMovieMotionHumanPrepared = descentAt(options);
     const shifted: IAutoMovieMotionHumanPrepared = descentAt({
@@ -112,28 +112,20 @@ describe("sport canopy descent plan", () => {
         ), "placement and seed preserve the local cues");
     assert.deepStrictEqual([plan.decisive, plan.ends?.kind, plan.contacts.length], ["touchdown", "airborne", 0], "airborne handoff");
 
-    const supported: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanAerial.canopyDescent(
+    const supported = readMotionFinding(AutoMovieMotionHumanAerial.canopyDescent(
           motionActionContext(body, params, {
             ...options,
             base: { kind: "standing" },
           }),
-        ),
-    );
-    const tooLow: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanAerial.canopyDescent(
+    ));
+    const tooLow = readMotionFinding(AutoMovieMotionHumanAerial.canopyDescent(
           motionActionContext(
             body,
             { ...params, canopy: { ...params.canopy, height: 1 } },
             options,
           ),
-        ),
-    );
-    assert.deepStrictEqual([supported?.kind, supported?.axis], ["base", "base"], "supported entry");
-    assert.deepStrictEqual([tooLow?.kind, tooLow?.axis], ["parameter", "canopy.height"], "late inflation");
+    ));
+    assert.deepStrictEqual([supported.kind, supported.path], ["base", "base"], "supported entry");
+    assert.deepStrictEqual([tooLow.kind, tooLow.path], ["parameter", "canopy.height"], "late inflation");
   });
 });

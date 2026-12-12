@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { drawScenicContainerConstruction } from "./drawScenicContainerConstruction";
 import { podScenicContainerConstruction } from "./podScenicContainerConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function close(actual: number, expected: number, label: string): void {
   assert.ok(Math.abs(actual - expected) <= 1e-12, `${label}: ${actual} is not ${expected}`);
@@ -13,7 +14,7 @@ const D: number = 0.4;
 const H: number = 0.3;
 
 function pod() {
-  const { builder } = drawScenicContainerConstruction<"top">("cargoPod", {}, 1);
+  const { builder } = requireArchetypeFixture(drawScenicContainerConstruction<"top">("cargoPod", {}, 1));
   podScenicContainerConstruction(builder, W, D, H);
   return builder.build(5);
 }

@@ -12,8 +12,9 @@ export namespace IAutoMovieResolveProductionLighting {
    * track, so it is resolved by {@link resolveShotLighting}, the code a shot's
    * `lightMotions` runs through: sampled, checked, accumulated per light and
    * applied the same way. A source no clip touches comes back by identity, and
-   * a clip that addresses a missing light or a property its kind does not carry
-   * throws, as it does for a shot. `inheritProductionLighting` calls it at the
+   * a clip that addresses a missing light or an unsupported property produces
+   * a finding. Independently sampled sources remain available to
+   * `inheritProductionLighting`, which calls it at the
    * story moment a pinned shot's instant maps to and merges the result into the
    * shot's staged lights.
    */

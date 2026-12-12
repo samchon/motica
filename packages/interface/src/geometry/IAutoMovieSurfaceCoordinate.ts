@@ -6,12 +6,18 @@ export interface IAutoMovieSurfaceCoordinate {
   /**
    * Normalized across-patch coordinate in [0, 1], aligned with grid columns
    * when present.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   s: number;
 
   /**
    * Normalized along-patch coordinate in [0, 1], aligned with grid rows when
    * present.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   t: number;
 }

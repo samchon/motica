@@ -6,12 +6,14 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieBodyMeasure,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanVariation,
   IAutoMovieMotionHumanVariationProfile,
   IAutoMovieMotionHumanVariationProfiled,
   IAutoMovieMotionHumanWalkGait,
   IAutoMovieResolvedBone,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
@@ -24,8 +26,10 @@ import { humanVariationProfileRow } from "./humanVariationProfileRow";
 export function prepareHumanVariationProfile(
   body: IAutoMovieMotionHumanBody,
   props: IAutoMovieMotionHumanVariationProfile,
-): IAutoMovieMotionHumanVariationProfiled {
-  const row: IHumanVariationProfileRow = humanVariationProfileRow(props);
+): IAutoMovieResult<IAutoMovieMotionHumanVariationProfiled, IAutoMovieMotionError, null> {
+  const selected: ReturnType<typeof humanVariationProfileRow> = humanVariationProfileRow(props);
+  if (!selected.success) return selected;
+  const row: IHumanVariationProfileRow = selected.value;
   const m: IAutoMovieBodyMeasure = body.measure;
   // Separate population means can round or average to different speeds. Keep
   // the measured step and cadence coupled on the planner's one speed clock.
@@ -64,7 +68,7 @@ export function prepareHumanVariationProfile(
     root: null,
     joints: [],
   })[AutoMovieEngineBoneIndex.head]!;
-  return {
+  const value: IAutoMovieMotionHumanVariationProfiled = {
     gait,
     stoop: gait.lean,
     width,
@@ -82,4 +86,5 @@ export function prepareHumanVariationProfile(
     },
     uses,
   };
+  return { success: true, value };
 }

@@ -4,13 +4,12 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionTrajectory,
-  IAutoMovieMotionVehicle,
   IAutoMovieMotionVehicleDrive,
-  IAutoMovieMotionVehicleDriveFailure,
   IAutoMovieVector3,
   IAutoMovieVehicleAckermann,
 } from "@automovie/interface";
 
+import { refuseVehicleDrive, type VehicleDriveRefusal } from "./refuseVehicleDrive";
 import type { IFrame } from "./prepareVehicleSlides-operations/IFrame";
 import type { ISlides } from "./prepareVehicleSlides-operations/ISlides";
 import type { IWindow } from "./prepareVehicleSlides-operations/IWindow";
@@ -24,8 +23,9 @@ export function prepareVehicleSlides<Link extends string>(
   vehicle: IAutoMovieVehicleAckermann<Link>,
   trajectory: IAutoMovieMotionTrajectory.IPlan,
   slips: readonly IAutoMovieMotionVehicleDrive.ISlip[],
-): ISlides | IAutoMovieMotionVehicleDriveFailure | undefined {
+): ISlides | VehicleDriveRefusal | undefined {
   const windows: IWindow[] = [];
+  const errors: IAutoMovieMotionVehicleDrive.IError[] = [];
   const knots: number[] = [...trajectory.knots];
   const ideal = AutoMovieEngineMotionVehicle.prepareAckermann(vehicle);
   const grid = sampleVehicleRollGrid(trajectory.knots)
@@ -36,16 +36,15 @@ export function prepareVehicleSlides<Link extends string>(
       slip.to <= slip.from ||
       slip.to > trajectory.length ||
       slip.ramp < 0
-    )
-      return {
-        success: false,
-        axis: `slips[${index}]`,
-        value: slip.from,
-        feasible: null,
-        reason:
-          "the slide needs an ordered interval on the path and nonnegative ramps",
-        fix: "place the slide within the path after the preceding slide",
-      } satisfies IAutoMovieMotionVehicleDriveFailure;
+    ) {
+      errors.push(...refuseVehicleDrive(
+        `slips[${index}]`,
+        slip.from,
+        "the slide needs an ordered interval on the path and nonnegative ramps",
+        "place the slide within the path after the preceding slide",
+      ).errors);
+      continue;
+    }
     if (slip.angle === 0 && !slip.handbrake) continue;
     const read = AutoMovieEngineMotionVehicle.prepareSlip({
       ...vehicle,
@@ -61,8 +60,10 @@ export function prepareVehicleSlides<Link extends string>(
       .sort((a, b) => a - b)
       .filter((s, i, all) => i === 0 || s !== all[i - 1]);
     const samples: IFrame[] = [];
+    const exceeded: Set<string> = new Set();
     for (const station of stations) {
-      const state = trajectory.at(trajectory.when(station));
+      const time: number = trajectory.when(station);
+      const state = trajectory.at(time);
       const angle =
         ramp === 0
           ? slip.angle
@@ -73,22 +74,43 @@ export function prepareVehicleSlides<Link extends string>(
               (slip.to - station) / ramp,
             );
       const result = read({ ...state, angle, handbrake: false });
-      if (!result.success)
-        return {
-          ...result,
-          reason: `slide ${index} at ${station} m exceeds its ${result.type} limit`,
-        };
-      const steer = result.value.steer;
-      if (Math.abs(steer.mean * vehicle.ratio) > vehicle.lock)
-        return {
-          success: false,
-          axis: `slips[${index}].angle`,
-          value: angle,
-          feasible: null,
-          reason: "the countersteer exceeds the steering column lock",
-          fix: "reduce the angle or widen the bend",
-        } satisfies IAutoMovieMotionVehicleDriveFailure;
-      const baseline = ideal(state) as IAutoMovieMotionVehicle.ISuccess;
+      if (!result.success) {
+        for (const error of result.errors) {
+          if (exceeded.has(error.cause)) continue;
+          exceeded.add(error.cause);
+          errors.push({
+            ...error,
+            path: error.cause === "angle" ? `$input.slips[${index}].angle` : error.path,
+            location: { filmTime: time },
+            reason: `slide ${index} at ${station} m exceeds its ${error.cause} limit. ${error.reason}`,
+          });
+        }
+        continue;
+      }
+      const slide = result.value;
+      const steer = slide.steer;
+      if (Math.abs(steer.mean * vehicle.ratio) > vehicle.lock) {
+        if (!exceeded.has("lock")) {
+          exceeded.add("lock");
+          errors.push(...refuseVehicleDrive(
+            `slips[${index}].angle`,
+            angle,
+            "the countersteer exceeds the steering column lock",
+            "reduce the angle or widen the bend",
+          ).errors);
+        }
+        continue;
+      }
+      if (exceeded.size > 0) continue;
+      const baseline = ideal(state);
+      if (!baseline.success) {
+        for (const error of baseline.errors) {
+          if (exceeded.has(error.cause)) continue;
+          exceeded.add(error.cause);
+          errors.push({ ...error, location: { filmTime: time, ...error.location } });
+        }
+        continue;
+      }
       samples.push({
         angle,
         mean: steer.mean - baseline.value.mean,
@@ -97,9 +119,10 @@ export function prepareVehicleSlides<Link extends string>(
         rolling:
           state.speed === 0
             ? Math.cos((angle * Math.PI) / 180)
-            : Math.abs(result.value.wheel) / state.speed,
+            : Math.abs(slide.wheel) / state.speed,
       });
     }
+    if (exceeded.size > 0) continue;
     const after = AutoMovieEngineKeyframeSearch.prepareFirstAfter(
       stations.length,
       (i) => stations[i]!,
@@ -127,6 +150,7 @@ export function prepareVehicleSlides<Link extends string>(
       },
     });
   }
+  if (errors.length > 0) return { success: false, value: null, errors };
   if (windows.length === 0) return undefined;
   const after = AutoMovieEngineKeyframeSearch.prepareFirstAfter(
     windows.length,
@@ -156,11 +180,14 @@ export function prepareVehicleSlides<Link extends string>(
         const longitudinal = frame.rolling - centre.x * turn;
         let rate = Math.abs(longitudinal);
         if (!rear) {
-          const base = ideal(s) as IAutoMovieMotionVehicle.ISuccess;
+          const admitted = ideal(s);
+          if (!admitted.success)
+            throw new RangeError(admitted.errors[0]!.reason, { cause: admitted.errors });
+          const base: typeof admitted.value = admitted.value;
           const steer =
             centre.x > 0
-              ? base.value.left + frame.left
-              : base.value.right + frame.right;
+              ? base.left + frame.left
+              : base.right + frame.right;
           rate = Math.abs(longitudinal / Math.cos((steer * Math.PI) / 180));
         }
         return Math.hypot(rate, s.grade) / Math.hypot(1, s.grade);

@@ -1,3 +1,4 @@
+import { refuseRootSearch } from "../refuseRootSearch";
 import type { IFoldedRootSearch } from "./IFoldedRootSearch";
 
 /**
@@ -24,13 +25,13 @@ export function foldRootSearch<Carried>(
   const [ra, first]: readonly [number | null, Carried] = f(a, initial);
   if (ra === null)
     return {
-      search: { success: false, type: "evaluation", at: a },
+      search: refuseRootSearch({ type: "evaluation", at: a }, a),
       carried: first,
     };
   const [rb, second]: readonly [number | null, Carried] = f(b, first);
   if (rb === null)
     return {
-      search: { success: false, type: "evaluation", at: b },
+      search: refuseRootSearch({ type: "evaluation", at: b }, b),
       carried: second,
     };
   let carried: Carried = second;
@@ -64,7 +65,7 @@ export function foldRootSearch<Carried>(
     const [fx, next]: readonly [number | null, Carried] = f(x, carried);
     carried = next;
     if (fx === null)
-      return { search: { success: false, type: "evaluation", at: x }, carried };
+      return { search: refuseRootSearch({ type: "evaluation", at: x }, x), carried };
     if (fx === 0) return { search: { success: true, value: x }, carried };
     if (fx > 0 === fb > 0) {
       b = x;
@@ -82,13 +83,12 @@ export function foldRootSearch<Carried>(
     search:
       Math.abs(b - a) <= tolerance
         ? { success: true, value: x }
-        : {
-            success: false,
+        : refuseRootSearch({
             type: "limit",
             at: x,
             low: Math.min(a, b),
             high: Math.max(a, b),
-          },
+          }),
     carried,
   };
 }

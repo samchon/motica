@@ -1,4 +1,6 @@
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { FURNISHING_RECT_EPSILON } from "./FURNISHING_RECT_EPSILON";
 import type { IFurnishingRectOrigin } from "./IFurnishingRectOrigin";
 import type { IFurnishingRectPlacement } from "./IFurnishingRectPlacement";
@@ -28,8 +30,7 @@ import { withinFurnishingRect } from "./withinFurnishingRect";
  * @param placed The placement to accept.
  * @param room The useful room.
  * @param blocked Rectangles already blocked, extended on acceptance.
- * @throws {AutoMovieArchetypeRefusal} When the box leaves the room or enters a
- *   blocked rectangle.
+ * @returns The placement admission or a finding naming the blocked rectangle.
  */
 export function claimFurnishingRect(
   id: string,
@@ -38,7 +39,7 @@ export function claimFurnishingRect(
   placed: IFurnishingRectPlacement,
   room: IFurnishingRectRect,
   blocked: Map<string, IFurnishingRectRect>,
-): void {
+): IAutoMovieResult<null, IAutoMovieArchetypeError> {
   const local: IFurnishingRectRect = projectFurnishingRect(
     planFurnishingRect(placed.bounds),
     placed.rotation,
@@ -53,7 +54,7 @@ export function claimFurnishingRect(
       placed.rect.minX < room.minX - FURNISHING_RECT_EPSILON ||
       placed.rect.maxX > room.maxX + FURNISHING_RECT_EPSILON;
     const fits: boolean = xMaximum >= xMinimum && zMaximum >= zMinimum;
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "site",
       archetype: id,
       axis: `${axis}.${offX ? "x" : "z"}`,
@@ -80,7 +81,7 @@ export function claimFurnishingRect(
       blocked,
       value,
     );
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "site",
       archetype: id,
       axis,
@@ -93,4 +94,5 @@ export function claimFurnishingRect(
     });
   }
   blocked.set(label, placed.rect);
+  return { success: true, value: null };
 }

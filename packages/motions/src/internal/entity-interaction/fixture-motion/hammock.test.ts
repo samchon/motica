@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineGravity } from "@automovie/engine";
-import type { IAutoMovieMotionFixture } from "@automovie/interface";
+import type { IAutoMovieMotionEntityPlan } from "@automovie/interface";
 
 import { fixtureEntities } from "../../test/motions/fixtureEntities";
 import type { AutoMovieMotionFixture } from "../../../entity/AutoMovieMotionFixture";
@@ -9,7 +9,7 @@ import { hammock } from "./hammock";
 
 describe("hammock", () => {
   test("turns every half period of the loaded pendulum from the epoch, alternating the start angle", () => {
-    const { plan } = run(props());
+    const plan = run(props());
     assert.deepEqual(
       plan.instants.map(({ name }) => name),
       ["turn1", "turn2"],
@@ -22,7 +22,7 @@ describe("hammock", () => {
   });
 
   test("sways through level at a quarter period and holds the outer turns before and after the plan", () => {
-    const { plan } = run(props());
+    const plan = run(props());
     for (const [elapsed, angle] of [
       [3 * HALF, 15],
       [HALF, -15],
@@ -33,13 +33,13 @@ describe("hammock", () => {
       const travel: number = plan.pose(7 + elapsed).travels.hanger!;
       assert.ok(Math.abs(travel - angle) < 1e-10, `${elapsed} s: ${travel}`);
     }
-    const still = run({ ...props(), halves: 0 }).plan;
+    const still = run({ ...props(), halves: 0 });
     assert.equal(still.pose(9).travels.hanger, 15);
     assert.deepEqual(still.cycles, []);
   });
 
   test("keeps the amplitude without pumping", () => {
-    const { plan } = run({ ...props(), start: -12, halves: 5 });
+    const plan = run({ ...props(), start: -12, halves: 5 });
     for (let k: number = 0; k <= 5; ++k)
       assert.ok(Math.abs(Math.abs(plan.pose(7 + k * HALF).travels.hanger!) - 12) < 1e-10, `turn ${k}`);
   });
@@ -54,15 +54,15 @@ describe("hammock", () => {
       const refused = hammock({ ...props(), ...change });
       assert.equal(refused.success, false, axis);
       if (refused.success) continue;
-      assert.equal(refused.axis, axis);
+      assert.equal(refused.errors[0]?.axis, axis);
       assert.deepEqual(
-        refused.feasible?.type === "range" ? [refused.feasible.minimum, refused.feasible.maximum] : null,
+        refused.errors[0]?.feasible?.kind === "range" ? [refused.errors[0]?.feasible.minimum, refused.errors[0]?.feasible.maximum] : null,
         [minimum, maximum],
       );
     }
     const fixed = hammock({ ...props(), hanger: "frame" });
     assert.equal(fixed.success, false);
-    if (!fixed.success) assert.equal(fixed.axis, "hanger");
+    if (!fixed.success) assert.equal(fixed.errors[0]?.axis, "hanger");
   });
 });
 
@@ -86,8 +86,8 @@ function props(): AutoMovieMotionFixture.IHammock<Link> {
 }
 
 /** The admitted hammock. */
-function run(input: AutoMovieMotionFixture.IHammock<Link>): IAutoMovieMotionFixture.ISuccess<Link> {
+function run(input: AutoMovieMotionFixture.IHammock<Link>): IAutoMovieMotionEntityPlan<Link> {
   const result = hammock(input);
-  if (!result.success) throw new Error(`${result.axis}: ${result.reason}`);
-  return result;
+  if (!result.success) assert.fail(result.errors.map(({ reason }) => reason).join("\n"));
+  return result.value;
 }

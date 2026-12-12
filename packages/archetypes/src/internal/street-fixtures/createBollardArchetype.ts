@@ -3,23 +3,22 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetypeBollard } from "../../architecture/AutoMovieArchetypeBollard";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import type { IStreetFixtureDrawFixture } from "./IStreetFixtureDrawFixture";
+
 import { beginStreetFixtureDraw } from "./beginStreetFixtureDraw";
 import { shaftStreetFixtureDraw } from "./shaftStreetFixtureDraw";
+import type { AutoMovieArchetypeStreetFixture } from "../../architecture/AutoMovieArchetypeStreetFixture";
 
 /** A ground-standing steel bollard with a shaft grip and a top surface. */
 export function createBollardArchetype(
-  params: AutoMovieArchetypeBollard.IParams = {},
+  params: Omit<AutoMovieArchetypeBollard.IParams, "model"> & Pick<AutoMovieArchetypeStreetFixture.IParams, "model"> = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBollard.Affordance,
   AutoMovieArchetypeBollard.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IStreetFixtureDrawFixture<AutoMovieArchetypeBollard.Affordance> =
-    beginStreetFixtureDraw("bollard", "bollard", "steel", params, seed);
+  const admitted = beginStreetFixtureDraw<AutoMovieArchetypeBollard.Affordance>("bollard", "bollard", "steel", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const height: number = d.height!;
   const diameter: number = d.diameter!;
   builder.rod(
@@ -43,5 +42,5 @@ export function createBollardArchetype(
     width: diameter,
     depth: diameter,
   });
-  return builder.build(d.mass!, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass!, { rests: "steel" }) };
 }

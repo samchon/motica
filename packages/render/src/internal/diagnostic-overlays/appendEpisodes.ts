@@ -45,8 +45,26 @@ export function appendEpisodes(
       ? adjacent?.episodes.get(key)
       : undefined;
     if (previous !== undefined) {
-      if (compareInspectionFindings(finding, previous.worst.finding) > 0)
+      const worst: IAutoMovieInspectionDiagnostics.IObservation = previous.worst;
+      const comparison: number = compareInspectionFindings(finding, worst.finding);
+      if (comparison > 0)
         previous.worst = observation;
+      else if (
+        comparison === 0 &&
+        worst.finding.witness.point === undefined &&
+        finding.witness.point !== undefined &&
+        finding.witness.time !== undefined &&
+        worst.finding.witness.time !== undefined &&
+        worst.time.filmTime === observation.time.filmTime &&
+        sameInspectionShotClock(worst.time, observation.time)
+      )
+        previous.worst = {
+          ...worst,
+          finding: {
+            ...worst.finding,
+            witness: { ...worst.finding.witness, point: finding.witness.point },
+          },
+        };
       previous.last = packet.time;
       ++previous.samples;
       if (!sampledShotClock) previous.sampledShotClock = false;
@@ -57,6 +75,9 @@ export function appendEpisodes(
     const episode: IMutableEpisode = {
       scope: packet.scope,
       first: observation,
+      ...(observation.time.filmTime === packet.time.filmTime
+        ? {}
+        : { firstSample: packet.time }),
       worst: observation,
       last: packet.time,
       samples: 1,

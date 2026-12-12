@@ -10,7 +10,7 @@ import { cookerApplianceConstruction } from "./cookerApplianceConstruction";
 export function createRangeArchetype(
   params: AutoMovieArchetypeRange.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeRange.Affordance,
   AutoMovieArchetypeRange.Dimension
 > {

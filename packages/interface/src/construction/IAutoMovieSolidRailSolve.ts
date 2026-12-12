@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+
 /** Mutable diagnostics supplied to the atlas normal-section rail solver. */
 export namespace IAutoMovieSolidRailSolve {
   /**
@@ -19,5 +21,8 @@ export namespace IAutoMovieSolidRailSolve {
      * failures may provide only a subset.
      */
     numbers: Record<string, number>;
+
+    /** Source findings when a surface or chart admission refused a read. */
+    errors?: readonly IAutoMovieGeometryError[];
   }
 }

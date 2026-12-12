@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import type { AutoMovieMotionHumanCarrying } from "../../carrying/AutoMovieMotionHumanCarrying";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { carryingCarry } from "./carryingCarry";
 
 const PARAMS: AutoMovieMotionHumanCarrying.IParams = {
@@ -20,22 +20,17 @@ const PARAMS: AutoMovieMotionHumanCarrying.IParams = {
 
 describe("carryingCarry", () => {
   test("refuses non-standing entries and undeclared or unheld rigid props", async () => {
-    const body = await humanFixtureBody("m-average");
+    const body: Awaited<ReturnType<typeof humanFixtureBody>> = await humanFixtureBody("m-average");
 
-    assert.throws(
-      () =>
-        carryingCarry(
-          motionActionContext<AutoMovieMotionHumanCarrying.IParams>(body, PARAMS, {
-            base: { kind: "seated" },
-          }),
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.kind === "base",
-    );
+    const seated: ReturnType<typeof readMotionFinding> = readMotionFinding(carryingCarry(
+      motionActionContext<AutoMovieMotionHumanCarrying.IParams>(body, PARAMS, {
+        base: { kind: "seated" },
+      }),
+    ));
+    assert.equal(seated.kind, "base");
 
-    assert.throws(
-      () =>
-        carryingCarry(
+    const noSite: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      carryingCarry(
           motionActionContext<AutoMovieMotionHumanCarrying.IParams>(
             body,
             PARAMS,
@@ -53,8 +48,8 @@ describe("carryingCarry", () => {
               ],
             },
           ),
-        ),
-      AutoMovieMotionHumanRefusal,
+      ),
     );
+    assert.deepEqual([noSite.kind, noSite.axis], ["affordance", "holders[0].site"]);
   });
 });

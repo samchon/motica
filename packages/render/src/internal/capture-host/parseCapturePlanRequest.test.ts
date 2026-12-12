@@ -43,7 +43,7 @@ describe("parseCapturePlanRequest", (): void => {
         sweep: null,
         margin: 0,
         stages: undefined,
-        budget: { longest: 1568, smallest: 200, reduction: "area" },
+        budget: { longest: 1568, pixels: 1176000, smallest: 200, reduction: "area" },
         round: null,
         compare: null,
         tolerance: 0,
@@ -56,7 +56,7 @@ describe("parseCapturePlanRequest", (): void => {
     const request: IAutoMovieCapturePlanRequest = parse(
       "subject=hero&from=1.5&to=4&rate=2&events=3, 0.5,&window=0&threshold=12.5" +
         "&views=film; front@ortho&passes=depth, mask&sweep= hero/* &margin=0.25&stages=color" +
-        "&longest=800&smallest=800&reduction=nearest&round=r-1&compare=r.0&tolerance=255",
+        "&longest=800&pixels=640000&smallest=800&reduction=nearest&round=r-1&compare=r.0&tolerance=255",
     );
     assert.deepEqual(
       [
@@ -87,7 +87,7 @@ describe("parseCapturePlanRequest", (): void => {
         "hero/*",
         0.25,
         "color",
-        { longest: 800, smallest: 800, reduction: "nearest" },
+        { longest: 800, pixels: 640000, smallest: 800, reduction: "nearest" },
         "r-1",
         "r.0",
         255,
@@ -106,7 +106,7 @@ describe("parseCapturePlanRequest", (): void => {
 
   test("reads every value at its accepted limit", (): void => {
     const limits: IAutoMovieCapturePlanRequest = parse(
-      "from=0&window=0&compare=b&tolerance=255&longest=300&smallest=300&sweep=a&margin=0",
+      "from=0&window=0&compare=b&tolerance=255&longest=300&pixels=90000&smallest=300&sweep=a&margin=0",
     );
     assert.deepEqual(
       [limits.sampling, limits.window, limits.tolerance, limits.budget, limits.margin],
@@ -114,7 +114,7 @@ describe("parseCapturePlanRequest", (): void => {
         { kind: "even", from: 0, to: null, rate: 5 },
         0,
         255,
-        { longest: 300, smallest: 300, reduction: "area" },
+        { longest: 300, pixels: 90000, smallest: 300, reduction: "area" },
         0,
       ],
     );
@@ -157,6 +157,8 @@ describe("parseCapturePlanRequest", (): void => {
       ["stages=all", 'Capture stages "all" is not plain or color'],
       ["longest=0", 'Capture longest "0" is not a whole number of at least 1'],
       ["longest=100&smallest=101", 'Capture smallest "101" is not at most longest (100)'],
+      ["pixels=0", 'Capture pixels "0" is not a whole number of at least 1'],
+      ["smallest=200&pixels=39999", 'Capture pixels "39999" is not at least smallest squared (40000)'],
       ["reduction=cubic", 'Capture reduction "cubic" is not area or nearest'],
       ["round=-a", 'Capture round "-a" is not a name of letters, digits, dots, underscores and hyphens'],
       ["compare=a&tolerance=256", 'Capture tolerance "256" is not a number from 0 to 255'],

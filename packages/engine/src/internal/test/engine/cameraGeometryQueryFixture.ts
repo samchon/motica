@@ -1,6 +1,5 @@
 import type {
   IAutoMovieCompiledShotSource,
-  IAutoMovieFilmTimeline,
   IAutoMovieGeometryQuery,
   IAutoMovieProductionDesign,
   IAutoMovieSceneNode,
@@ -99,7 +98,7 @@ const contract: Pick<IAutoMovieShotContract, "participants" | "camera"> = {
 };
 
 /** Dispatch a geometry query using the camera fixture for default records. */
-function measureCameraGeometry(props: {
+function askCameraGeometry(props: {
   request: IAutoMovieGeometryQuery;
   compiled?: ReadonlyMap<string, IAutoMovieCompiledShotSource>;
   contracts?: ReadonlyMap<
@@ -107,13 +106,8 @@ function measureCameraGeometry(props: {
     Pick<IAutoMovieShotContract, "participants" | "camera">
   >;
   production?: Pick<IAutoMovieProductionDesign, "frameFormat"> | null;
-  timeline?: Pick<
-    IAutoMovieFilmTimeline,
-    "id" | "fps" | "totalFrames" | "segments"
-  > | null;
-}): Record<string, number | string | boolean> {
-  const result: ReturnType<typeof AutoMovieEngineGeometryObservation.measure> =
-    AutoMovieEngineGeometryObservation.measure({
+}): ReturnType<typeof AutoMovieEngineGeometryObservation.measure> {
+  return AutoMovieEngineGeometryObservation.measure({
       request: props.request,
       design: {
         production:
@@ -123,11 +117,16 @@ function measureCameraGeometry(props: {
         shots: props.contracts ?? new Map([["look", contract]]),
       },
       compiled: props.compiled ?? new Map([["look", cameraQueryShot()]]),
-      timeline: props.timeline ?? null,
-    });
-  if (result.kind !== "measurement")
+  });
+}
+
+function measureCameraGeometry(
+  props: Parameters<typeof askCameraGeometry>[0],
+): Record<string, number | string | boolean> {
+  const result = askCameraGeometry(props);
+  if (!result.success || result.value.kind !== "measurement")
     throw new Error("a measurement was expected");
-  return result.values;
+  return result.value.values;
 }
 
 function cameraGeometryQuery(
@@ -148,5 +147,6 @@ export const cameraGeometryQueryFixture = {
   root: cameraQueryRoot,
   shot: cameraQueryShot,
   camera: cameraGeometryQuery,
+  ask: askCameraGeometry,
   measure: measureCameraGeometry,
 };

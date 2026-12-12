@@ -17,6 +17,10 @@ export namespace IAutoMovieProductionFrameBoundaryToSeconds {
     /**
      * Nonnegative safe integer film-boundary index, not a duration. A frame
      * owns time from this boundary through, but excluding, the next boundary.
+     *
+     * @minimum 0
+     * @type int64
+     * @maximum 9007199254740991
      */
     frame: number;
     /**

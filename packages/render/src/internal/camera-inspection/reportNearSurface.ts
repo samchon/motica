@@ -1,4 +1,8 @@
-import type { IAutoMovieInspectionDiagnostics } from "@automovie/interface";
+import type {
+  IAutoMovieInspectionDiagnostics,
+  IAutoMovieNearSurfaceError,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
 import type { AutoMovieRenderInspectionCamera } from "../../scene/AutoMovieRenderInspectionCamera";
 import { DEFAULT_NEAR_SURFACE } from "./DEFAULT_NEAR_SURFACE";
@@ -49,7 +53,7 @@ export function reportNearSurface(
       type: "unsupported",
       reason: "An override material hides which surfaces draw opaque.",
     };
-  const measured: AutoMovieRenderInspectionCamera.INearSurfaceResult =
+  const measured: IAutoMovieResult<AutoMovieRenderInspectionCamera.INearSurface, IAutoMovieNearSurfaceError, null> =
     measureInspectionNearSurface({
       scene: sample.scene,
       camera: sample.camera,
@@ -62,14 +66,14 @@ export function reportNearSurface(
       ...row,
       success: false,
       type: "deferred",
-      reason: measured.reason,
+      reason: measured.errors[0]!.reason,
     };
   const {
     fraction,
     nodes,
     rays,
     skipped,
-  }: AutoMovieRenderInspectionCamera.INearSurface = measured.value;
+  }: AutoMovieRenderInspectionCamera.INearSurface = measured.value!;
   if (fraction > limit.maxCoverage && nodes.length !== 0)
     findings.push({
       check: row.check,

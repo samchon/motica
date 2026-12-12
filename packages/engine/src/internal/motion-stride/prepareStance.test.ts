@@ -29,6 +29,9 @@ describe("prepareStance", () => {
   test("names the stance in a foothold refusal", () => {
     const stance = prepareStance({ carrier, mount: { x: 0, y: 0, z: 0 }, end: 1, foothold: { sole: [], radius: 0 } } as never, { height: (): number => 0 }, 0.01);
     const refused = stance({ index: 4, start: 0.5, end: 1 });
-    assert.ok(!refused.success && refused.reason.startsWith("stance 4 at 0.5 s: "));
+    assert.ok(!refused.success && refused.errors[0]!.reason.startsWith("stance 4 at 0.5 s: "));
+    assert.equal(refused.value, null);
+    assert.equal(refused.errors[0]?.cause, "sole");
+    assert.deepEqual(refused.errors[0]?.location, { filmTime: 0.75, point: { x: 0, y: 0, z: 0.75 } });
   });
 });

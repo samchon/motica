@@ -23,6 +23,8 @@ export namespace IAutoMovieMeshSweep {
      * At least two finite strictly increasing normalized spine coordinates,
      * exactly 0 first and 1 last. Omission uses the spine points' chord-length
      * shares.
+     *
+     * @minItems 2
      */
     rows?: readonly number[];
 

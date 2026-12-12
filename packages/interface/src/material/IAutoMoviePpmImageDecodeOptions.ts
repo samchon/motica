@@ -13,12 +13,16 @@ export interface IAutoMoviePpmImageDecodeOptions {
   /**
    * Positive safe-integer upper bound on width * height; checked before copying
    * RGB bytes.
+   *
+   * @exclusiveMinimum 0
    */
   maxPixels: number;
 
   /**
    * Positive safe-integer byte ceiling from the P6 magic through the single
    * whitespace byte immediately preceding the raster.
+   *
+   * @exclusiveMinimum 0
    */
   maxHeaderBytes: number;
 

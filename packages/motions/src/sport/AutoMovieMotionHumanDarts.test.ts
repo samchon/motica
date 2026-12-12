@@ -1,3 +1,5 @@
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
@@ -10,9 +12,7 @@ import type {
 import {
   AutoMovieMotionHumanDarts,
   AutoMovieMotionHumanEvaluator,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
@@ -70,9 +70,9 @@ describe("sport darts template plan", () => {
       released: { rightUpperArm: [65, 0, 0], rightLowerArm: [55, 0, 0] },
       followed: { rightUpperArm: [65, 0, 0], rightLowerArm: [30, 0, 0] },
     };
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanDarts.throwDart(
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanDarts.throwDart(
       motionActionContext(body, params, options),
-    );
+    ));
     const beats = [
       ["ready", 0.375],
       ["release", 0.5],
@@ -104,21 +104,17 @@ describe("sport darts template plan", () => {
     ] as const)
       assert.ok(nclose(read(time, []).joints.rightLowerArm![0], angle, 1e-6), `throwing elbow at ${time} s`);
     assert.ok(nclose(read(0.5625, []).joints.rightIndexProximal![0], 0, 1e-6), "the index opens during follow-through even with a long recovery");
-    const replay = AutoMovieMotionHumanDarts.throwDart(
+    const replay: IAutoMovieMotionHumanPrepared["launches"][number] = requireMotionValue(AutoMovieMotionHumanDarts.throwDart(
       motionActionContext(body, params, options),
-    ).launches[0]!;
+    )).launches[0]!;
     assert.ok(vclose(launch.velocity, replay.velocity), "the same seed replays the launch");
-    const unheld: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
+    const unheld: ReturnType<typeof readMotionFinding> = readMotionFinding(
         AutoMovieMotionHumanDarts.throwDart(
           motionActionContext(body, params, { ...options, holds: {} }),
         ),
     );
     assert.deepStrictEqual([unheld?.kind, unheld?.axis], ["affordance", "dart"], "unheld dart");
-    const zero: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
+    const zero: ReturnType<typeof readMotionFinding> = readMotionFinding(
         AutoMovieMotionHumanDarts.throwDart(
           motionActionContext(body, { ...params, flight: 0 }, options),
         ),

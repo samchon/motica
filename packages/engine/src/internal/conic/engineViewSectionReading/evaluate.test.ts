@@ -11,8 +11,8 @@ function prepared() {
     [[3, 1, 0], [2, 0, 0], [4, 0, 0], [1, 0, 0]],
     [[0.2, 0, 0], [0.4, 0, 0], [0.6, 0, 0], [0.3, 0, 0]],
   );
-  if (!made.success) throw new Error(made.detail);
-  return made;
+  if (!made.success) throw new Error(made.errors[0]?.reason);
+  return made.value;
 }
 
 test("keeps the numeric phase jet of conic and G2 rays", (): void => {
@@ -26,7 +26,7 @@ test("keeps the numeric phase jet of conic and G2 rays", (): void => {
   for (const phi of phases) {
     const ray: IAutoMovieViewConic.IRay = read(field.geometry, phi)!;
     const reading = evaluate(field, ray);
-    if (!reading.success) return assert.fail(`${phi}: ${reading.detail}`);
+    if (!reading.success) return assert.fail(`${phi}: ${reading.errors[0]?.reason}`);
     assert.equal(reading.value[0], ray.radial[0]);
     assert.equal(reading.value[2], ray.radial[1]);
     assert.equal(reading.value[5], ray.radial[2]);
@@ -46,8 +46,7 @@ test("refuses a G2 ray on a quarter without that end", (): void => {
   const q: number = field.source.quarters.findIndex((arc) => arc.start === null);
   assert.ok(q >= 0);
   const ray: IAutoMovieViewConic.IRay = read(field.geometry, (q * Math.PI) / 2 + 0.3)!;
-  assert.match(
-    (evaluate(field, { ...ray, kind: "start", position: "interior", clock: 0 }) as { detail: string }).detail,
-    /no corresponding source preparation/,
-  );
+  const unsupported = evaluate(field, { ...ray, kind: "start", position: "interior", clock: 0 });
+  assert.equal(unsupported.success, false);
+  assert.match(unsupported.errors[0]!.reason, /no corresponding source preparation/);
 });

@@ -15,7 +15,7 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanCollidersDistance } from "../collider-distance/prepareHumanCollidersDistance";
 import { prepareHumanReferenceBodyHit } from "./prepareHumanReferenceBodyHit";
 
@@ -100,17 +100,17 @@ test("hits the frontmost displayed sphere and honours the exact link mask", asyn
   const unchecked = prepareHumanReferenceBodyHit(context, read);
   const chestOnly = prepareHumanReferenceBodyHit(context, { ...read, links: ["chest"] });
   const front = { from: { x: 0.25, y: 1, z: 1.2 }, direction: backwards, time: 0.5 };
-  const arm = unchecked(front);
-  const chest = chestOnly(front);
+  const arm: IAutoMovieRigidTransform = requireMotionValue(unchecked(front));
+  const chest: IAutoMovieRigidTransform = requireMotionValue(chestOnly(front));
   close(arm.position, { x: 0.25, y: 1, z: 0.75 });
   close(chest.position, { x: 0.25, y: 1, z: 0.3 });
   close(axis(arm, up), forward);
   close(axis(chest, up), forward);
   close(axis(arm, forward), lateral);
   close(axis(chest, forward), lateral);
-  const reverse = unchecked({
+  const reverse: IAutoMovieRigidTransform = requireMotionValue(unchecked({
     from: { x: 0, y: 1, z: -0.5 }, direction: forward, time: 0.25,
-  });
+  }));
   close(reverse.position, { x: 0, y: 1, z: -0.1 });
   close(axis(reverse, up), backwards);
   assert.deepEqual(reads, [2.25, 2.25, 2]);
@@ -123,14 +123,29 @@ test("places the acting chest contact on its displayed skin", async (): Promise<
   const chest = bones[AutoMovieEngineBoneIndex.chest];
   assert(chest);
   const p = chest.worldPosition;
-  const pose = prepareHumanReferenceBodyHit(context, { links: ["chest"] })({
+  const pose: IAutoMovieRigidTransform = requireMotionValue(prepareHumanReferenceBodyHit(context, { links: ["chest"] })({
     from: { ...p, z: p.z + 0.5 },
     direction: backwards,
     time: 0.2,
-  });
+  }));
   const distance = prepareHumanCollidersDistance(body)(bones)(pose.position).distance;
   assert(distance >= -1e-12 && distance <= 1e-5);
   assert(axis(pose, up).z > 0);
+});
+
+test("a missing body reports the requested subject after the ray is admitted", async (): Promise<void> => {
+  const context: IAutoMovieMotionHumanActionContext = motionActionContext(await rig, {}, { offset: 2 });
+  const read: ReturnType<typeof prepareHumanReferenceBodyHit> =
+    prepareHumanReferenceBodyHit(context, { entity: "absent" });
+  const invalid: ReturnType<typeof read> = read({ from: origin, direction: origin, time: 0.5 });
+  assert.equal(invalid.success, false);
+  assert.equal(invalid.errors[0]!.axis, "direction");
+  const result: ReturnType<typeof read> = read({ from: origin, direction: forward, time: 0.5 });
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors[0]!.kind, "participant");
+  assert.equal(result.errors[0]!.value, "absent");
+  assert.equal(result.errors[0]!.location?.filmTime, 2.5);
 });
 
 test("refuses the ray direction before its length and a miss after either admission", async (): Promise<void> => {
@@ -146,10 +161,13 @@ test("refuses the ray direction before its length and a miss after either admiss
     [invalidLength, { ...base, direction: origin }, "parameter", "direction"],
     [invalidLength, base, "parameter", "distance"],
     [measure, base, "reach", "direction"],
-  ] as const) assert.throws(
-    () => sample(ray),
-    (error) => error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === kind && error.axis === axis,
-  );
+  ] as const) {
+    const hit: ReturnType<typeof sample> = sample(ray);
+    assert.equal(hit.success, false);
+    assert.equal(hit.value, null);
+    assert.equal(hit.errors[0]?.kind, kind);
+    assert.equal(hit.errors[0]?.axis, axis);
+    assert.equal(hit.errors[0]?.location?.filmTime, context.offset + ray.time);
+  }
   assert.deepEqual(reads, [2]);
 });

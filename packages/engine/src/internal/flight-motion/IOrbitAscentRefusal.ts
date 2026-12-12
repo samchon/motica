@@ -1,5 +1,5 @@
 import type { AutoMovieEngineMotionOrbit } from "../../motion/AutoMovieEngineMotionOrbit";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 
 export type IOrbitAscentRefusal =
-  IAutoMovieEngineRefusal<AutoMovieEngineMotionOrbit.RefusalKind>;
+  IKernelRefusal<AutoMovieEngineMotionOrbit.RefusalKind>;

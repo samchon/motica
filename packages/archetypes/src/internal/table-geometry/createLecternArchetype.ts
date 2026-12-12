@@ -6,11 +6,13 @@ import {
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import type { AutoMovieArchetypeLectern } from "../../furniture/AutoMovieArchetypeLectern";
 import { LECTERN_BANDS } from "./LECTERN_BANDS";
 import { LECTERN_UNITS } from "./LECTERN_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * Build a wooden lectern centred at the floor origin.
@@ -21,24 +23,27 @@ import { LECTERN_UNITS } from "./LECTERN_UNITS";
  *   to 22.5 kilograms.
  * @returns A lectern with a sloped `top` frame and a `front` ledge contact at
  *   the lower edge of the reading surface.
- * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is outside its band.
+ * @throws {IAutoMovieArchetypeError} If a fixed dimension is outside its band.
  */
 export function createLecternArchetype(
   params: AutoMovieArchetypeLectern.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeLectern.Affordance,
   AutoMovieArchetypeLectern.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeLectern.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeLectern.Dimension>(
       "lectern",
       LECTERN_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeLectern.Dimension, number> =
     draw.dimensions(LECTERN_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeLectern.Affordance,
     AutoMovieArchetypeLectern.Dimension
@@ -102,7 +107,7 @@ export function createLecternArchetype(
     extent: null,
     length: d.width,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }
 
 interface ICreateMiddle {

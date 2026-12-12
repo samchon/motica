@@ -15,8 +15,8 @@ import {
 } from "@automovie/interface";
 
 import { AutoMovieEnginePlanarGeometry } from "../architecture/AutoMovieEnginePlanarGeometry";
-import { AutoMovieEngineGeometry } from "../geometry/AutoMovieEngineGeometry";
-import { AutoMovieEnginePlanarRegion } from "../geometry/AutoMovieEnginePlanarRegion";
+import { planarCross } from "../internal/planar-intersection/planarCross";
+import { planarRegionFailure } from "../internal/planar-region/planarRegionFailure";
 import { footprintRing as footprintRingOf } from "../internal/space-footprint/footprintRing";
 import { prepareSurfaceGround } from "../internal/surface-ground/prepareSurfaceGround";
 import { AutoMovieEngineMath } from "../math/AutoMovieEngineMath";
@@ -54,7 +54,7 @@ export namespace AutoMovieEngineSpace {
   export function footprintConvexPieces(
     footprint: IAutoMovieFootprint,
   ): IAutoMovieVector3[][] {
-    const failure: string | null = AutoMovieEnginePlanarRegion.failure(
+    const failure = planarRegionFailure(
       {
         outer: footprint.outer.plan,
         holes: footprint.holes.map(
@@ -476,7 +476,7 @@ function prepareTopmostSurface<Tag>(
  */
 function isConvexRing(ring: IAutoMovieFootprintRing): boolean {
   for (let index: number = 0; index < ring.plan.length; ++index) {
-    const turn: number = AutoMovieEngineGeometry.planarCross(
+    const turn: number = planarCross(
       ring.plan[index]!,
       ring.plan[(index + 1) % ring.plan.length]!,
       ring.plan[(index + 2) % ring.plan.length]!,

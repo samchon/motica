@@ -7,20 +7,39 @@ import type { AutoMovieArchetypeQuadrupedRestPlan } from "./AutoMovieArchetypeQu
 export namespace AutoMovieArchetypeQuadrupedLateralRestPlan {
   /** Placement and clock for a turn onto one side followed by return. */
   export interface IParams {
-    /** Authored positive roll angle in degrees about the longitudinal axis. */
+    /**
+     * Authored positive roll angle in degrees about the longitudinal axis.
+     *
+     * @exclusiveMinimum 0
+     */
     rollDegrees: number;
     /**
      * Authored inward proximal tuck of the two lower-side limbs, in [0, 90)
      * degrees.
+     *
+     * @minimum 0
+     * @exclusiveMaximum 90
      */
     tuckDegrees: number;
     /** The animal's side placed onto the floor. */
     side: "left" | "right";
-    /** Positive seconds per turn, from the sternum to the side or back. */
+    /**
+     * Positive seconds per turn, from the sternum to the side or back.
+     *
+     * @exclusiveMinimum 0
+     */
     turnSeconds: number;
-    /** Nonnegative seconds held in lateral recumbency. */
+    /**
+     * Nonnegative seconds held in lateral recumbency.
+     *
+     * @minimum 0
+     */
     holdSeconds: number;
-    /** Nonnegative lateral offset, metres, toward the chosen side. */
+    /**
+     * Nonnegative lateral offset, metres, toward the chosen side.
+     *
+     * @minimum 0
+     */
     offset: number;
   }
 

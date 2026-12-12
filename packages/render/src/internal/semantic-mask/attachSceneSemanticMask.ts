@@ -11,8 +11,8 @@ import { SCENE_MASK_KEY } from "./SCENE_MASK_KEY";
  * that needs it is several calls below whoever knows it. A compiled shot's
  * runtime hands `applyRenderMode` a pass name and nothing else, so a mask that
  * had to arrive as an argument could only arrive by widening every signature
- * between the page and the pass. A scene given no palette keeps the legacy
- * index ramp, which is what an asset turntable and any host without a compiled
+ * between the page and the pass. A scene given no palette draws the index
+ * ramp, which is what an asset turntable and any host without a compiled
  * design draw.
  */
 export function attachSceneSemanticMask(

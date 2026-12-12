@@ -10,10 +10,20 @@
  * a `RangeError` for a malformed window instead of clamping it.
  */
 export interface IAutoMovieDeliveryCrop {
-  /** Left edge in `[0, 1)`, measured from the uncropped gate's left edge. */
+  /**
+   * Left edge in `[0, 1)`, measured from the uncropped gate's left edge.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
+   */
   left: number;
 
-  /** Top edge in `[0, 1)`, measured from the uncropped gate's top edge. */
+  /**
+   * Top edge in `[0, 1)`, measured from the uncropped gate's top edge.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
+   */
   top: number;
 
   /** Right edge in `(left, 1]`, measured from the uncropped gate's left edge. */

@@ -7,8 +7,9 @@ import type {
 } from "@automovie/interface";
 
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanSoftBoundarySeed } from "./prepareHumanSoftBoundarySeed";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const INDEXED_CLOTH: IAutoMovieIndexedSoftCloth = {
   type: "indexed-cloth",
@@ -75,35 +76,30 @@ describe("prepareHumanSoftBoundarySeed", async () => {
   const { state } = await standingPerformanceState([rack]);
 
   test("returns the domain untouched with no spans when no span binding is given", () => {
-    const result = prepareHumanSoftBoundarySeed(state, INDEXED_CLOTH, undefined, 2);
+    const result: NonNullable<ReturnType<typeof prepareHumanSoftBoundarySeed>["value"]> = requireMotionValue(
+      prepareHumanSoftBoundarySeed(state, INDEXED_CLOTH, undefined, 2),
+    );
     assert.equal(result.seed, INDEXED_CLOTH);
     assert.equal(result.spans, undefined);
   });
 
   test("refuses a span binding on an indexed cloth that lacks lattice cord endpoints", () => {
-    assert.throws(
-      () =>
-        prepareHumanSoftBoundarySeed(
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareHumanSoftBoundarySeed(
           state,
           INDEXED_CLOTH,
           { id: "line", owner: "rack" },
           2,
-        ),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "softSpan" &&
-        error.value === "line",
-    );
+    ));
+    assert.deepEqual([finding.kind, finding.axis, finding.value], ["parameter", "softSpan", "line"]);
   });
 
   test("places node-bound cord endpoints into the owner's world frame for every replay step", () => {
-    const result = prepareHumanSoftBoundarySeed(
+    const result: NonNullable<ReturnType<typeof prepareHumanSoftBoundarySeed>["value"]> = requireMotionValue(prepareHumanSoftBoundarySeed(
       state,
       CORD_DOMAIN,
       { id: "line", owner: "rack" },
       2,
-    );
+    ));
     assert.equal(result.seed, CORD_DOMAIN);
     assert.equal(result.spans?.length, 3);
     for (const span of result.spans!) {

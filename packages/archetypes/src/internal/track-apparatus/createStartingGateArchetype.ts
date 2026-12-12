@@ -4,8 +4,10 @@ import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeStartingGate } from "../../sport/AutoMovieArchetypeStartingGate";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A horse-racing starting gate: a row of stalls between padded partitions under
@@ -15,45 +17,47 @@ import { AutoMovieArchetypeStartingGate } from "../../sport/AutoMovieArchetypeSt
 export function createStartingGateArchetype(
   params: AutoMovieArchetypeStartingGate.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStartingGate.Affordance,
   AutoMovieArchetypeStartingGate.Dimension
 > {
-  const requested: number =
+  const errors: IAutoMovieArchetypeError[] = [];
+  const stalls: number =
     params.stalls ?? AutoMovieArchetypeStartingGate.STALLS;
-  const row: number[] = Array.from(
-    {
-      length: Math.min(requested, AutoMovieArchetypeStartingGate.MOST_STALLS),
-    },
-    (_: unknown, index: number): number => index,
-  );
-  const stalls: number = row.length;
-  if (stalls === 0 || stalls !== requested)
-    throw new AutoMovieArchetypeRefusal({
+  if (!Number.isInteger(stalls) || stalls < 1 || stalls > AutoMovieArchetypeStartingGate.MOST_STALLS)
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "startingGate",
       axis: "stalls",
-      value: requested,
+      value: stalls,
       feasible: {
         kind: "range",
         minimum: 1,
         maximum: AutoMovieArchetypeStartingGate.MOST_STALLS,
         unit: "",
       },
-      reason: `a gate of ${requested} stalls is not a whole number from 1 to ${AutoMovieArchetypeStartingGate.MOST_STALLS}`,
+      reason: `a gate of ${stalls} stalls is not a whole number from 1 to ${AutoMovieArchetypeStartingGate.MOST_STALLS}`,
       fix: "give a whole number of stalls a racing gate carries",
-    });
+    }));
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStartingGate.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeStartingGate.Dimension>(
       "startingGate",
       AutoMovieArchetypeStartingGate.UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeStartingGate.Dimension, number> = {
     ...draw.dimensions(AutoMovieArchetypeStartingGate.BANDS),
     pitch: AutoMovieArchetypeStartingGate.PITCH,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
+  const row: number[] = Array.from(
+    {
+      length: stalls,
+    },
+    (_: unknown, index: number): number => index,
+  );
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeStartingGate.Affordance,
     AutoMovieArchetypeStartingGate.Dimension
@@ -176,5 +180,5 @@ export function createStartingGateArchetype(
       depth: d.depth,
     });
   }
-  return builder.build(d.mass * stalls);
+  return { success: true, value: builder.build(d.mass * stalls) };
 }

@@ -1,9 +1,11 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionSource,
   IAutoMovieConstructionView,
-  IAutoMovieResult,
   IAutoMovieViewAxis,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { CONSTRUCTION_VIEWS_SCALE } from "./CONSTRUCTION_VIEWS_SCALE";
@@ -14,32 +16,32 @@ import { partConstructionViewsPair } from "./partConstructionViewsPair";
 export function partConstructionViews(
   view: IAutoMovieConstructionView | IAutoMovieConstructionSource,
   sources?: ReadonlyMap<string, IAutoMovieViewPart>,
-): IAutoMovieResult<IAutoMovieViewPart> {
+): IAutoMovieResult<IAutoMovieViewPart, IAutoMovieGeometryError, null> {
   if (view.type === "source") {
+    const key: string = view.source;
+    function missing(reason: string): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
+      return refuseGeometry("construction", reason, {
+        path: "$input.source",
+        value: key,
+        expected: `A nonempty key identifying the evaluated part ${view.name}.`,
+        fix: `Bind the evaluated part ${view.name} to ${key || "a nonempty invocation key"}.`,
+      });
+    }
     if (view.source.length === 0)
-      return {
-        success: false,
-        reason: "an evaluated source needs a nonempty invocation key",
-      };
+      return missing("an evaluated source needs a nonempty invocation key");
     const source: IAutoMovieViewPart | undefined = sources?.get(view.source);
     if (source === undefined)
-      return {
-        success: false,
-        reason: `evaluated source ${view.source} is absent from this invocation`,
-      };
-    if (source === null || source.name !== view.name)
-      return {
-        success: false,
-        reason: `evaluated source ${view.source} does not name ${view.name}`,
-      };
+      return missing(`evaluated source ${view.source} is absent from this invocation`);
+    if (source.name !== view.name)
+      return missing(`evaluated source ${view.source} does not name ${view.name}`);
     return { success: true, value: source };
   }
-  const axis: IAutoMovieResult<IAutoMovieViewAxis.IAxis> = frameConstructionViews(
+  const axis: IAutoMovieResult<IAutoMovieViewAxis.IAxis, IAutoMovieGeometryError, null> = frameConstructionViews(
     view.axis,
   );
   if (!axis.success) return axis;
   return {
-    success: true,
+    ...axis,
     value: {
       name: view.name,
       axis: axis.value,

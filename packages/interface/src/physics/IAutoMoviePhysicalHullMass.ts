@@ -19,7 +19,11 @@ export namespace IAutoMoviePhysicalHullMass {
    * placement in the world.
    */
   export interface IResult {
-    /** Positive hull volume in cubic metres. */
+    /**
+     * Positive hull volume in cubic metres.
+     *
+     * @exclusiveMinimum 0
+     */
     volume: number;
 
     /** Uniform-solid centroid in the input points' shape-local frame, metres. */

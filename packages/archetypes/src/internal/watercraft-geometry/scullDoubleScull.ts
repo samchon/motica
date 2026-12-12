@@ -4,6 +4,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeDoubleScull } from "../../vehicles/AutoMovieArchetypeDoubleScull";
 import { UP } from "../world-axes/UP";
+import { DOUBLE_SCULL_BLADE_LENGTH } from "./DOUBLE_SCULL_BLADE_LENGTH";
 import { DOUBLE_SCULL_CARBON } from "./DOUBLE_SCULL_CARBON";
 import { DOUBLE_SCULL_DECK } from "./DOUBLE_SCULL_DECK";
 import { DOUBLE_SCULL_RIM } from "./DOUBLE_SCULL_RIM";
@@ -23,7 +24,7 @@ export function scullDoubleScull(
   length: number,
 ): void {
   const inboard: number = 0.88;
-  const bladeLength: number = 0.44;
+  const bladeLength: number = DOUBLE_SCULL_BLADE_LENGTH;
   const gripLength: number = 0.115;
   const bladeEnd: number = length - inboard;
   // The swivel stands its side's height of work above the seat, the left one higher.

@@ -5,6 +5,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeDoor } from "../../architecture/AutoMovieArchetypeDoor";
 import { AutoMovieArchetypeDrinkware } from "../../props/AutoMovieArchetypeDrinkware";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const momentum: IAutoMovieVector3 = { x: 0, y: 0, z: 2 };
 
@@ -14,10 +15,12 @@ function partIds(model: AutoMovieArchetype): string[] {
 
 for (const [fill, threshold] of [[0, 40], [1, 30]] satisfies [number, number][]) {
   test(`beer-bottle fill ${fill} separates at its declared energy`, (): void => {
-    const bottle = AutoMovieArchetypeDrinkware.create({ kind: "beerBottle", fill });
+    const bottle = requireArchetypeFixture(AutoMovieArchetypeDrinkware.create({ kind: "beerBottle", fill }));
 
-    assert.equal(bottle.broken({ energy: threshold - 1, momentum }), null);
-    const split = bottle.broken({ energy: threshold, momentum });
+    assert.equal(requireArchetypeFixture(bottle.broken({ energy: threshold - 1, momentum })), null);
+    const split: ReturnType<typeof bottle.broken>["value"] = requireArchetypeFixture(
+      bottle.broken({ energy: threshold, momentum }),
+    );
     assert(split?.remainder);
     assert.equal(split.fragments.length, 1);
     const [piece] = split.fragments;
@@ -47,10 +50,10 @@ for (const [fill, threshold] of [[0, 40], [1, 30]] satisfies [number, number][])
 }
 
 test("keeps the hinged door intact at 79 J and separates the leaf at 80 J", (): void => {
-  const closed = AutoMovieArchetypeDoor.create({ kind: "hinged" });
+  const closed = requireArchetypeFixture(AutoMovieArchetypeDoor.create({ kind: "hinged" }));
 
-  assert.equal(closed.broken({ energy: 79, momentum }), null);
-  const split = closed.broken({ energy: 80, momentum });
+  assert.equal(requireArchetypeFixture(closed.broken({ energy: 79, momentum })), null);
+  const split: ReturnType<typeof closed.broken>["value"] = requireArchetypeFixture(closed.broken({ energy: 80, momentum }));
   assert(split?.remainder);
   const leaf = split.fragments.find(({ id }) => id === "leaf");
   assert(leaf);
@@ -63,12 +66,12 @@ test("keeps the hinged door intact at 79 J and separates the leaf at 80 J", (): 
 
 test("leaves an undeclared bottle fill and mug intact even at a high energy", (): void => {
   const hit = { energy: 1000, momentum };
-  const bottle = AutoMovieArchetypeDrinkware.create({
+  const bottle = requireArchetypeFixture(AutoMovieArchetypeDrinkware.create({
     kind: "beerBottle",
     fill: 0.5,
-  });
-  const mug = AutoMovieArchetypeDrinkware.create({ kind: "mug" });
+  }));
+  const mug = requireArchetypeFixture(AutoMovieArchetypeDrinkware.create({ kind: "mug" }));
 
-  assert.equal(bottle.broken(hit), null);
-  assert.equal(mug.broken(hit), null);
+  assert.equal(requireArchetypeFixture(bottle.broken(hit)), null);
+  assert.equal(requireArchetypeFixture(mug.broken(hit)), null);
 });

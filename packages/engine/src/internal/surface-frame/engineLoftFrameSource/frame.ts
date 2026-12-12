@@ -1,9 +1,10 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionFrame,
+  IAutoMovieResult,
   IAutoMovieStationHermite,
-  IAutoMovieViewAxis,
 } from "@automovie/interface";
 
 import { AutoMovieEngineStationHermite } from "../../../geometry/AutoMovieEngineStationHermite";
@@ -20,14 +21,16 @@ export function frame(
   s: number,
   lo: number,
   hi: number,
-): IAutoMovieLoftSectionFrame {
+): IAutoMovieResult<IAutoMovieLoftSectionFrame, IAutoMovieGeometryError, null> {
   const layers: readonly IAutoMovieLoftChain.ILayer[] = chain.layers;
   const a: IAutoMovieLoftChain.ILayer = layers[lo]!;
   const b: IAutoMovieLoftChain.ILayer = layers[hi]!;
-  const axis: IAutoMovieViewAxis.IAxis | null = owner(a, b);
+  const owned = owner(a, b);
+  if (!owned.success) return owned;
+  const axis = owned.value;
   if (axis !== null) {
     const value: IAutoMovieLoftSectionFrame = axis.at(s);
-    return value;
+    return { success: true, value };
   }
   if (
     AutoMovieEngineStationHermite.framed(a) &&
@@ -45,9 +48,10 @@ export function frame(
       0,
       quintic,
     );
-    return AutoMovieEngineStationHermite.unflat(
+    const value = AutoMovieEngineStationHermite.unflat(
       AutoMovieEngineStationHermite.combine(ea, eb, w),
     );
+    return { success: true, value };
   }
   if (
     a.frame === undefined &&
@@ -55,7 +59,7 @@ export function frame(
     layers[lo - 1]?.frame === undefined &&
     layers[hi + 1]?.frame === undefined
   )
-    return horizontalLoftFrame(s);
+    return { success: true, value: horizontalLoftFrame(s) };
   function frameOf(k: number): IAutoMovieLoftSectionFrame {
     return (
       layers[k]!.frame ?? horizontalLoftFrame(layers[k]!.y)
@@ -108,7 +112,7 @@ export function frame(
     }
     return [w[0] * H, w[1] * H, w[2] * H];
   }
-  return interpolateLoftFrame(
+  const value = interpolateLoftFrame(
     frameOf(lo),
     frameOf(hi),
     tangent(lo),
@@ -117,4 +121,5 @@ export function frame(
     velocity(lo),
     velocity(hi),
   );
+  return { success: true, value };
 }

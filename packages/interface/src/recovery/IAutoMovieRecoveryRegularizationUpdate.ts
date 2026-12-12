@@ -13,6 +13,8 @@ export interface IAutoMovieRecoveryRegularizationUpdate {
   /**
    * Positive column-scaled damping used by every candidate at the previous
    * base.
+   *
+   * @exclusiveMinimum 0
    */
   previousDamping: number;
 
@@ -31,7 +33,11 @@ export interface IAutoMovieRecoveryRegularizationUpdate {
    */
   predictedDecrease: number | null;
 
-  /** Positive finite computed actual/predicted ratio; null without that support. */
+  /**
+   * Positive finite computed actual/predicted ratio; null without that support.
+   *
+   * @exclusiveMinimum 0
+   */
   ratio: number | null;
 
   /** Accepted-radius reciprocal multiplier; null before a supported ratio. */

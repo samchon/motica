@@ -28,12 +28,17 @@ export namespace IAutoMovieMotionHumanJuggle {
      * from the flight by Shannon's theorem at a dwell ratio of 0.75
      * (`juggle.DWELL`, Beek and Lewbel 1995), so a higher throw is slower in
      * every beat; a vacancy under `juggle.VACANCY` (0.12 s) is refused.
+     *
+     * @exclusiveMinimum 0
      */
     height?: number;
 
     /**
      * How many throws, a whole number of at least 1; three for each ball when
      * absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
      */
     throws?: number;
 

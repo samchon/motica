@@ -5,8 +5,9 @@ import type {
   IAutoMovieMotionHumanPropReader,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { readWardrobeAffordance } from "./readWardrobeAffordance";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const HANDLE: IAutoMovieAffordance = contact("collar", "handle");
 const APERTURE: IAutoMovieAffordance = contact("collar", "aperture");
@@ -22,9 +23,9 @@ describe("readWardrobeAffordance", () => {
       SECOND,
     ]);
 
-    assert.equal(readWardrobeAffordance(prop, "collar"), HANDLE);
-    assert.equal(readWardrobeAffordance(prop, "collar", "aperture"), APERTURE);
-    assert.equal(readWardrobeAffordance(prop, "cuff", "aperture"), CUFF);
+    assert.equal(requireMotionValue(readWardrobeAffordance(prop, "collar")), HANDLE);
+    assert.equal(requireMotionValue(readWardrobeAffordance(prop, "collar", "aperture")), APERTURE);
+    assert.equal(requireMotionValue(readWardrobeAffordance(prop, "cuff", "aperture")), CUFF);
   });
 
   test("refuses an absent contact or one of another kind", () => {
@@ -32,16 +33,13 @@ describe("readWardrobeAffordance", () => {
       [wearable([HANDLE]), "cuff", undefined],
       [wearable([HANDLE]), "collar", "aperture"],
       [wearable(undefined), "collar", undefined],
-    ] as const)
-      assert.throws(
-        () => readWardrobeAffordance(prop, id, kind),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "affordance" &&
-          error.axis === "opening" &&
-          error.value === id &&
-          error.reason === "the wearable does not declare a compatible contact",
-      );
+    ] as const) {
+      const missing = readWardrobeAffordance(prop, id, kind);
+      assert.equal(missing.value, null);
+      const finding = readMotionFinding(missing);
+      assert.deepEqual([finding.kind, finding.path, finding.value], ["affordance", "opening", id]);
+      assert.equal(finding.reason, "the wearable does not declare a compatible contact");
+    }
   });
 });
 

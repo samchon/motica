@@ -1,13 +1,16 @@
 import type {
   IAutoMoviePlanVideoEncodingProps,
-  IAutoMoviePlanVideoEncodingResult,
   IAutoMovieRenderSpec,
+  IAutoMovieResult,
+  IAutoMovieVideoEncodingError,
+  IAutoMovieVideoEncodingPlan,
 } from "@automovie/interface";
 
 import { ffmpegArgs } from "../encoded-media/ffmpegArgs";
 import { framePattern } from "../encoded-media/framePattern";
 import { MAXIMUM_FRAMES } from "./MAXIMUM_FRAMES";
 import { readVideoFrameRate } from "./readVideoFrameRate";
+import { refuseVideoEncoding } from "./refuseVideoEncoding";
 
 /**
  * Admit a drawn video's exact clock and raster and plan the one FFmpeg run
@@ -28,12 +31,11 @@ import { readVideoFrameRate } from "./readVideoFrameRate";
  * 48 kHz stereo AAC at 192 kb/s, and without one the output has no audio
  * stream.
  *
- * It throws naming what is refused: a clock that is not a whole number of
- * frames in range, an odd or empty raster, and a blank soundtrack path.
+ * Clock, raster and path refusals identify the authored input.
  */
 export function planVideoEncoding(
   props: IAutoMoviePlanVideoEncodingProps,
-): IAutoMoviePlanVideoEncodingResult {
+): IAutoMovieResult<IAutoMovieVideoEncodingPlan, IAutoMovieVideoEncodingError, null> {
   const { fps, width, height }: IAutoMovieRenderSpec["frameFormat"] =
     props.spec.frameFormat;
   // The clock must hold whole frames: the nearest whole count must give back
@@ -46,22 +48,34 @@ export function planVideoEncoding(
     frameCount < 1 ||
     frameCount > MAXIMUM_FRAMES
   )
-    throw new Error(
+    return refuseVideoEncoding(
+      "clock", "$input.durationSeconds", { seconds: props.durationSeconds, fps, frameCount },
+      `A positive clock containing 1 to ${MAXIMUM_FRAMES} whole frames.`,
       `A video of ${props.durationSeconds} s at ${fps} fps is not a whole number of frames from 1 to ${MAXIMUM_FRAMES}`,
+      "Set the duration to a whole output frame count divided by the frame rate.",
     );
   if (
     ![width, height].every(
       (size: number): boolean => size > 0 && size % 2 === 0,
     )
   )
-    throw new Error(
+    return refuseVideoEncoding(
+      "raster", "$input.spec.frameFormat", { width, height },
+      "Positive, even width and height in pixels.",
       `A video raster of ${width}x${height} is not positive and even on both sides`,
+      "Choose a positive even width and height for the output raster.",
     );
   if (props.audio !== null && props.audio.trim() === "")
-    throw new Error("A video's soundtrack path is blank");
+    return refuseVideoEncoding(
+      "audio", "$input.audio", props.audio, "A soundtrack path or null.",
+      "A video's soundtrack path is blank",
+      "Supply the complete soundtrack path or select a silent output.",
+    );
 
-  const frameRate = readVideoFrameRate(fps);
-  const [numerator, denominator] = frameRate;
+  const admitted = readVideoFrameRate(fps, "$input.spec.frameFormat.fps");
+  if (!admitted.success) return admitted;
+  const frameRate: IAutoMovieVideoEncodingPlan["frameRate"] = admitted.value;
+  const { numerator, denominator } = frameRate;
   const rate =
     denominator === 1 ? String(numerator) : [numerator, denominator].join("/");
   const base: string[] = ffmpegArgs(
@@ -72,7 +86,7 @@ export function planVideoEncoding(
   base[base.indexOf("-framerate") + 1] = rate;
   base[base.indexOf("-r") + 1] = rate;
   const codec: number = base.indexOf("-c:v");
-  return {
+  const value: IAutoMovieVideoEncodingPlan = {
     frameCount,
     frameRate,
     args: [
@@ -118,4 +132,5 @@ export function planVideoEncoding(
       props.outputPath,
     ],
   };
+  return { success: true, value };
 }

@@ -6,9 +6,12 @@ import type {
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanHeadLipContact,
   IAutoMovieHumanHeadPrior,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { humanResultFailure } from "../../result/humanResultFailure";
 import { humanHeadDomeAttempt } from "../head-dome/humanHeadDomeAttempt";
 import { humanHeadLipContactCreate } from "../head-lip-contact/humanHeadLipContactCreate";
 import { humanHeadLipPartOf } from "../head-lip-part/humanHeadLipPartOf";
@@ -167,15 +170,19 @@ export function humanHeadFeaturesPrepare(
           if (wanted !== null && !wanted.has(name)) return [];
           const previous: IAttempt | undefined = retained.get(name);
           if (previous !== undefined) {
-            if (!previous.success) throw previous.error;
-            return previous.parts;
+            if (!previous.success) throw previous.errors[0]!.value;
+            return previous.value;
           }
           try {
             const parts: IAutoMovieHumanHeadFeatures.IFeature[] = make();
-            retained.set(name, { success: true, parts });
+            retained.set(name, { success: true, value: parts });
             return parts;
           } catch (error: unknown) {
-            retained.set(name, { success: false, error });
+            retained.set(name, humanResultFailure(
+              error instanceof Error ? error.message : String(error),
+              `$input.features[${JSON.stringify(name)}]`, error,
+              "the original regional feature's admitted geometry", "construction",
+            ));
             throw error;
           }
         },
@@ -183,14 +190,11 @@ export function humanHeadFeaturesPrepare(
     },
   };
 }
-
 /**
  * One factory's actual return or original thrown value, owned by this
  * preparation.
  */
-type IAttempt =
-  | IAttemptReturned
-  | IAttemptThrew;
+type IAttempt = IAutoMovieResult<IAutoMovieHumanHeadFeatures.IFeature[], IAutoMovieGeometryError, null>;
 
 /**
  * One dome feature.
@@ -248,14 +252,4 @@ function dome(
           elongated: Math.max(...extents) > 2 * Math.min(...extents),
         },
       ];
-}
-
-interface IAttemptReturned {
-  success: true;
-  parts: IAutoMovieHumanHeadFeatures.IFeature[];
-}
-
-interface IAttemptThrew {
-  success: false;
-  error: unknown;
 }

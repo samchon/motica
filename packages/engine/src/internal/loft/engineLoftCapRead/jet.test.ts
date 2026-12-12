@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../AutoMovieEngineLoftAdmissionError";
 import { jet } from "./jet";
 
 const chain: IAutoMovieLoftChain = {
@@ -30,16 +29,14 @@ const chain: IAutoMovieLoftChain = {
 
 describe("jet", () => {
   test("reads no cap jet inside the layers or past the retained source", () => {
-    assert.equal(jet(chain, 5), null);
-    assert.equal(jet(chain, 13), null);
+    assert.deepEqual(jet(chain, 5), { success: true, value: null });
+    assert.deepEqual(jet(chain, 13), { success: true, value: null });
   });
 
   test("refuses the collapsed pole itself before reading any native view", () => {
-    assert.throws(
-      () => jet(chain, 12),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieEngineLoftAdmissionError &&
-        error.message === "The collapsed original pole has no regular physical2 chart.",
-    );
+    const result: ReturnType<typeof jet> = jet(chain, 12);
+    assert.ok(!result.success);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.reason, "The collapsed original pole has no regular physical2 chart.");
   });
 });

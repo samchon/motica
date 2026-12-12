@@ -3,7 +3,7 @@ import type {
   IAutoMovieBone,
   IAutoMovieSkeletonTopology,
   IAutoMovieValidateBalanceSupport,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -33,7 +33,7 @@ import { prepareWeightedCenterOfMass } from "./prepareWeightedCenterOfMass";
  */
 export function validateBalanceSupport(
   props: IAutoMovieValidateBalanceSupport.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   const suppressed: boolean = props.physicsIntent !== undefined;

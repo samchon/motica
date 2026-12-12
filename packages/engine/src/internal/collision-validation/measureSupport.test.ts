@@ -16,10 +16,10 @@ describe("measureSupport", (): void => {
       frame: { position: { x: 1, y: 0, z: 0 }, rotation: { x: 0, y: half, z: 0, w: half } },
       anchor: { x: 0, y: 0, z: 0 },
     });
-    assert.ok(result.success && result.kind === "support");
-    assert.ok(Math.abs(result.gap - 0.005) < 1e-12);
-    assert.ok(Math.abs(result.slip - 0.003) < 1e-12);
-    assert.equal(result.violations.length, 0);
+    assert.ok(result.success && result.value.type === "measured" && result.value.kind === "support");
+    assert.ok(Math.abs(result.value.gap - 0.005) < 1e-12);
+    assert.ok(Math.abs(result.value.slip - 0.003) < 1e-12);
+    assert.equal(result.value.violations.length, 0);
   });
 
   test("reports a gap beyond the limit as a range finding", (): void => {
@@ -28,9 +28,9 @@ describe("measureSupport", (): void => {
       frame: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
       anchor: { x: 0, y: 0, z: 0 },
     });
-    assert.ok(result.success && result.kind === "support");
-    assert.equal(result.gap, -0.05);
-    assert.deepEqual(result.violations.map(({ path }) => path), ["$s.gap"]);
+    assert.ok(result.success && result.value.type === "measured" && result.value.kind === "support");
+    assert.equal(result.value.gap, -0.05);
+    assert.deepEqual(result.value.violations.map(({ path }) => path), ["$s.gap"]);
   });
 
   test("refuses a non-unit frame or negative limits before measuring", (): void => {
@@ -42,7 +42,7 @@ describe("measureSupport", (): void => {
         anchor: { x: 0, y: 0, z: 0 },
       },
     );
-    assert.ok(!result.success && result.type === "invalid");
-    assert.deepEqual(result.violations.map(({ path }) => path), ["$s.frame.rotation", "$s.maxSlip"]);
+    assert.ok(!result.success && result.value.type === "invalid");
+    assert.deepEqual(result.errors.map(({ path }) => path), ["$s.frame.rotation", "$s.maxSlip"]);
   });
 });

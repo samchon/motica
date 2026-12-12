@@ -9,8 +9,8 @@ import { humanReachTrajectoryOwn } from "../humanReachTrajectoryOwn";
 
 /**
  * The performer's own segment a hand goal lays the hand on, declared as its
- * rest (`IAutoMovieHumanLimbGoal.restsOwn`) so the hand's placement on it is
- * not read as a collision; none for any other target.
+ * rest (`IAutoMovieHumanLimbGoal.restsOwn`) to fit the palm against the
+ * segment's surface while retaining the geometric clearance constraints.
  */
 export function rested(
   context: IAutoMovieMotionHumanActionContext,

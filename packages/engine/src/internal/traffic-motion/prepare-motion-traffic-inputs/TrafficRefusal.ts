@@ -1,4 +1,4 @@
 import type { AutoMovieEngineMotionTraffic as Traffic } from "../../../motion/AutoMovieEngineMotionTraffic";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 
-export type TrafficRefusal = IAutoMovieEngineRefusal<Traffic.RefusalKind>;
+export type TrafficRefusal = IKernelRefusal<Traffic.RefusalKind>;

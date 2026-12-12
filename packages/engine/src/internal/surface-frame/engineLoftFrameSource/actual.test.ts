@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import type { IAutoMovieLoftChain, IAutoMovieViewAxis, IAutoMovieViewAxisJet } from "@automovie/interface";
 
 
@@ -18,14 +20,17 @@ const layer = (source?: IAutoMovieViewAxis.IAxis): IAutoMovieLoftChain.ILayer =>
 
 void test("reads the common source axis's jet at the station", (): void => {
   const shared: IAutoMovieViewAxis.IAxis = axis(JET);
-  assert.equal(actual(layer(shared), layer(shared), 3), JET);
+  assert.equal(requireGeometryValue(actual(layer(shared), layer(shared), 3)), JET);
 });
 
 void test("returns null at a layer-defined span", (): void => {
-  assert.equal(actual(layer(), layer(), 3), null);
+  assert.equal(requireGeometryValue(actual(layer(), layer(), 3)), null);
 });
 
 void test("refuses a retained axis without a jet at the station", (): void => {
   const shared: IAutoMovieViewAxis.IAxis = axis(null);
-  assert.throws(() => actual(layer(shared), layer(shared), 3), /Retained axis has no analytic frame jet at station 3 mm/);
+  assert.match(
+    readMissingGeometryRefusal(actual(layer(shared), layer(shared), 3)),
+    /Retained axis has no analytic frame jet at station 3 mm/,
+  );
 });

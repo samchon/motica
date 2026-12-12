@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
 import { nclose } from "@automovie/config";
 import { AutoMovieEngineModelValidation, AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { archetypeSpanObservation } from "../test/archetypes/archetypeSpanObservation";
 import { siegeStructureControls } from "../test/archetypes/siegeStructureControls";
 import { siegeStructureFloor } from "../test/archetypes/siegeStructureFloor";
 import { siegeStructureMass } from "../test/archetypes/siegeStructureMass";
 import { createSiegeEngineArchetype } from "./createSiegeEngineArchetype";
 import { launchSiegeEngineArchetype } from "./launchSiegeEngineArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 test("lets the arm rise past level as far as it was cocked beyond its quarter-turn rest, energy kept", (): void => {
   for (const kind of ["trebuchet", "mangonel"] satisfies ("trebuchet" | "mangonel")[])
     for (const seed of [0, 6]) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const { reach, cocked } = engine.dimensions;
       assert.ok(reach !== undefined && cocked !== undefined, kind);
       assert.equal(reach, 180 + cocked);
@@ -24,7 +25,7 @@ test("lets the arm rise past level as far as it was cocked beyond its quarter-tu
 
 test("weighs the engine at its drawn mass", (): void => {
   for (const kind of ["trebuchet", "mangonel"] satisfies ("trebuchet" | "mangonel")[]) {
-    const engine = createSiegeEngineArchetype({ kind }, 2);
+    const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, 2));
     const mass: number | undefined = engine.dimensions.mass;
     assert.ok(mass !== undefined, kind);
     const sum: number = Object.values(engine.masses).reduce((total: number, part: number): number => total + part, 0);
@@ -33,13 +34,13 @@ test("weighs the engine at its drawn mass", (): void => {
 });
 
 test("refuses an arm far outside its band and draws the same engine for the same seed", (): void => {
-  assert.throws((): unknown => createSiegeEngineArchetype({ kind: "mangonel", armLength: 1000 }), AutoMovieArchetypeRefusal);
-  assert.deepEqual(createSiegeEngineArchetype({ kind: "trebuchet" }, 4).parts, createSiegeEngineArchetype({ kind: "trebuchet" }, 4).parts);
+  assertArchetypeRefused(createSiegeEngineArchetype({ kind: "mangonel", armLength: 1000 }));
+  assert.deepEqual(requireArchetypeFixture(createSiegeEngineArchetype({ kind: "trebuchet" }, 4)).parts, requireArchetypeFixture(createSiegeEngineArchetype({ kind: "trebuchet" }, 4)).parts);
 });
 
 
 describe("createSiegeEngineArchetype fittings", (): void => {
-  type Engine = ReturnType<typeof createSiegeEngineArchetype>;
+  type Engine = Extract<ReturnType<typeof createSiegeEngineArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
   type Kind = "trebuchet" | "mangonel";
   const CASES = (["trebuchet", "mangonel"] as const).flatMap((kind) => [0, 3, 7, 12].map((seed) => ({ kind, seed, label: `${kind}/${seed}` })));
 
@@ -93,7 +94,7 @@ describe("createSiegeEngineArchetype fittings", (): void => {
 
   test("keeps the primary arm and axle figures, the stated mass over its solids and every solid above the floor", (): void => {
     for (const { kind, seed, label } of CASES) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const { long, short, height } = figures(kind);
       near(engine.dimensions.armLength!, long, `${label} long arm`);
       near(engine.dimensions.shortArm!, short, `${label} short arm`);
@@ -109,12 +110,12 @@ describe("createSiegeEngineArchetype fittings", (): void => {
 
   test("swings the rigid arm about the shaft between its posts, carrying both folded slings and the open cradle", (): void => {
     for (const { kind, seed, label } of CASES) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const { long, short, height } = figures(kind);
       const r: number = section(kind);
       const d = engine.dimensions;
       for (const angle of [-d.cocked!, 0, 90, d.release!, d.reach!]) {
-        const posed = engine.articulate({ arm: angle });
+        const posed = requireArchetypeFixture(engine.articulate({ arm: angle }));
         const at: string = `${label}/${angle}`;
         assert.ok(AutoMovieEngineModelValidation.validateModel({ model: posed }).success, `${at} admitted`);
         const turn: number = (angle * Math.PI) / 180;
@@ -160,11 +161,11 @@ describe("createSiegeEngineArchetype fittings", (): void => {
 
   test("hangs the trebuchet's counterweight plumb from the pin on the arm's short end, its pin and windlass on their controls", (): void => {
     for (const { kind, seed, label } of CASES) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const { short, height } = figures(kind);
       const d = engine.dimensions;
       for (const angle of [-d.cocked!, 0, 90, d.release!, d.reach!]) {
-        const posed = engine.articulate({ arm: angle });
+        const posed = requireArchetypeFixture(engine.articulate({ arm: angle }));
         const at: string = `${label}/${angle}`;
         if (kind === "trebuchet") {
           const turn: number = (angle * Math.PI) / 180;
@@ -184,37 +185,37 @@ describe("createSiegeEngineArchetype fittings", (): void => {
 
   test("replays every pose in any order without its outputs rewriting the source", (): void => {
     for (const { kind, seed, label } of CASES) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const original: string = JSON.stringify(engine);
       const d = engine.dimensions;
       const angles: number[] = [-d.cocked!, 0, 90, d.release!, d.reach!];
-      const snapshots: string[] = angles.map((angle) => JSON.stringify(engine.articulate({ arm: angle })));
-      [...angles].reverse().forEach((angle, k) => assert.equal(JSON.stringify(engine.articulate({ arm: angle })), snapshots[angles.length - 1 - k], `${label}/${angle}`));
-      const state = engine.span("sling-left");
+      const snapshots: string[] = angles.map((angle) => JSON.stringify(requireArchetypeFixture(engine.articulate({ arm: angle }))));
+      [...angles].reverse().forEach((angle, k) => assert.equal(JSON.stringify(requireArchetypeFixture(engine.articulate({ arm: angle }))), snapshots[angles.length - 1 - k], `${label}/${angle}`));
+      const state: NonNullable<ReturnType<typeof engine.span>["value"]> = requireArchetypeFixture(engine.span("sling-left"));
       const bytes: string = JSON.stringify(state);
       state.from.x += 100;
       state.length += 100;
-      assert.equal(JSON.stringify(engine.span("sling-left")), bytes, `${label} span state`);
-      const mutable = engine.articulate({ arm: 30 });
+      assert.equal(JSON.stringify(requireArchetypeFixture(engine.span("sling-left"))), bytes, `${label} span state`);
+      const mutable = requireArchetypeFixture(engine.articulate({ arm: 30 }));
       const replay: string = JSON.stringify(mutable);
       part(mutable, "pouch").transform!.translation.y += 100;
-      assert.equal(JSON.stringify(engine.articulate({ arm: 30 })), replay, `${label} posed output`);
+      assert.equal(JSON.stringify(requireArchetypeFixture(engine.articulate({ arm: 30 }))), replay, `${label} posed output`);
       assert.equal(JSON.stringify(engine), original, `${label} source`);
     }
   });
 
   test("launches from the cradle at release with the long arm's tip speed, and refuses pin and arm travel past their range", (): void => {
     for (const { kind, seed, label } of CASES) {
-      const engine = createSiegeEngineArchetype({ kind }, seed);
+      const engine = requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed));
       const release: number = engine.dimensions.release!;
       // An arm turning 120 degrees per second through its release.
       const shot = launchSiegeEngineArchetype(engine, 120);
       const rate: number = ((120 * Math.PI) / 180) * figures(kind).long;
       const turn: number = (release * Math.PI) / 180;
       point(shot.velocity, { x: 0, y: rate * Math.cos(turn), z: -rate * Math.sin(turn) }, `${label} velocity`);
-      point(shot.origin, engine.articulate({ arm: release }).affordance("pouch").frame.translation, `${label} origin`);
-      assert.throws(() => engine.articulate({ pin: 0.3 + 1e-6 }), AutoMovieArchetypeRefusal, `${label} pin`);
-      assert.throws(() => engine.articulate({ arm: engine.dimensions.reach! + 1e-6 }), AutoMovieArchetypeRefusal, `${label} arm`);
+      point(shot.origin, requireArchetypeFixture(engine.articulate({ arm: release })).affordance("pouch").frame.translation, `${label} origin`);
+      assertArchetypeRefused(engine.articulate({ pin: 0.3 + 1e-6 }), {}, `${label} pin`);
+      assertArchetypeRefused(engine.articulate({ arm: engine.dimensions.reach! + 1e-6 }), {}, `${label} arm`);
     }
   });
 });

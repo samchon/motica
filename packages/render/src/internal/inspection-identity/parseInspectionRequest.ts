@@ -1,11 +1,15 @@
 import type { IAutoMovieInspectionRequest } from "@automovie/interface";
 
+import { DEPTH_PRESETS } from "./DEPTH_PRESETS";
 import { INSPECTION_REACH } from "./INSPECTION_REACH";
+import { POSE_PRESETS } from "./POSE_PRESETS";
 import { SHADES } from "./SHADES";
 import { STROKE } from "./STROKE";
 import { TICKS } from "./TICKS";
 import { colors } from "./colors";
 import { flag } from "./flag";
+import { isDepthPreset } from "./isDepthPreset";
+import { isPosePreset } from "./isPosePreset";
 import { isShade } from "./isShade";
 import { list } from "./list";
 import { parseInspectionRequestGrid } from "./parseInspectionRequestGrid";
@@ -27,6 +31,8 @@ import { readPositiveInspectionNumber } from "./readPositiveInspectionNumber";
  * | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
  * | `parts`, `hide` | Path patterns separated by commas                                                                                                                                                                                                                                                       | No pattern         |
  * | `shade`         | `beauty`, `depth`, `mask`, `normal`, `outline`, `pose`, `albedo`, `clay` or `faces`                                                                                                                                                                                                     | `beauty`           |
+ * | `depth`         | `linear` or `relative`, the normalization of the `depth` shade                                                                                                                                                                                                                          | `linear`           |
+ * | `pose`          | `coco18` or `bone-segments`, what the `pose` shade draws                                                                                                                                                                                                                                | `coco18`           |
  * | `surface`       | A switch                                                                                                                                                                                                                                                                                | On                 |
  * | `marks`         | Kind patterns separated by commas, such as `curve/section,defect`                                                                                                                                                                                                                       | No mark            |
  * | `sliver`        | A positive aspect limit                                                                                                                                                                                                                                                                 | No sliver measured |
@@ -62,10 +68,22 @@ export function parseInspectionRequest(
     throw new Error(
       `Inspection shade "${shade}" is not one of ${Object.keys(SHADES).join(", ")}`,
     );
+  const depthText: string = read("depth") ?? "linear";
+  if (!isDepthPreset(depthText))
+    throw new Error(
+      `Inspection depth preset "${depthText}" is not one of ${Object.keys(DEPTH_PRESETS).join(", ")}`,
+    );
+  const poseText: string = read("pose") ?? "coco18";
+  if (!isPosePreset(poseText))
+    throw new Error(
+      `Inspection pose preset "${poseText}" is not one of ${Object.keys(POSE_PRESETS).join(", ")}`,
+    );
   return {
     parts: list(read("parts")),
     hide: list(read("hide")),
     shade,
+    depth: depthText,
+    pose: poseText,
     surface: flag("surface", read("surface"), true),
     marks: list(read("marks")),
     sliver: readPositiveInspectionNumber("sliver", read("sliver")),

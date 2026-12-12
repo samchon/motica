@@ -24,9 +24,9 @@ export namespace IAutoMovieMeasureRenderTextureClosure {
    * consumer; this is an upper bound, not a census.
    *
    * Missing object identities in a multi-resident closure leave required bytes
-   * unknown. Legacy single-shot facts describe a fresh context. Opaque object
-   * tokens are used only for equality; stable resident owners identify the
-   * result. PMREM bounds follow r186: a half-float atlas is 3_max(cubeSize,112)
+   * unknown. Facts without a residency record describe a fresh context. Opaque
+   * object tokens are used only for equality; stable resident owners identify
+   * the result. PMREM bounds follow r186: a half-float atlas is 3_max(cubeSize,112)
    * by 4_cubeSize, cubeSize=power-of-two floor(width/4). The background cube
    * retains six RGBA color faces of the inherited component type and a
    * conservative 32-bit depth face attachment. Raw channel/internal format does

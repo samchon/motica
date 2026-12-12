@@ -13,25 +13,33 @@ import type { IPoolEdgeCentre } from "./IPoolEdgeCentre";
 import { POOL_EDGE_BANDS } from "./POOL_EDGE_BANDS";
 import { POOL_EDGE_ESTIMATES } from "./POOL_EDGE_ESTIMATES";
 import { POOL_EDGE_UNITS } from "./POOL_EDGE_UNITS";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /** Build a pool end-wall segment and its deck and water contacts. */
 export function createPoolEdgeArchetype(
   params: AutoMovieArchetypePoolEdge.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePoolEdge.Affordance,
   AutoMovieArchetypePoolEdge.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePoolEdge.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypePoolEdge.Dimension>(
       "poolEdge",
       POOL_EDGE_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypePoolEdge.Kind = params.kind;
+  if (!Object.hasOwn(POOL_EDGE_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, POOL_EDGE_BANDS);
   const d: Partial<Record<AutoMovieArchetypePoolEdge.Dimension, number>> =
     draw.dimensions(POOL_EDGE_BANDS[kind], POOL_EDGE_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypePoolEdge.Affordance,
     AutoMovieArchetypePoolEdge.Dimension
@@ -134,7 +142,7 @@ export function createPoolEdgeArchetype(
     extent: null,
     length: width,
   });
-  if (kind === "deckEdge") return builder.build(d.mass!);
+  if (kind === "deckEdge") return { success: true, value: builder.build(d.mass!) };
 
   // The platform: a pedestal set back from the wall's line, the top slab over it sloping down toward the water, its front on the wall's line. The pedestal's level top meets the slab's underside at its own middle, so the slab neither floats over it nor is pierced by it: the slope moves the underside by less than the slab's thickness across the pedestal.
   const size: number = d.platformSize!;
@@ -240,5 +248,5 @@ export function createPoolEdgeArchetype(
     extent: null,
     length: size,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

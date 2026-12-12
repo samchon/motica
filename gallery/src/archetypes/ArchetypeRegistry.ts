@@ -1,7 +1,12 @@
 import * as archetypes from "@automovie/archetypes";
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type {
+  IAutoMovieArchetypeError,
+  IAutoMovieMotionEntityPlan,
+  IAutoMovieTransform,
+  IAutoMovieResult,
+} from "@automovie/interface";
 
-import { ARCHETYPE_FAMILY_EXPORTS } from "./ArchetypeFamilyExports.generated";
+import { ARCHETYPE_FAMILY_EXPORTS, ARCHETYPE_VALIDATING_FACTORIES } from "./ArchetypeFamilyExports.generated";
 
 /** Stable authored IDs whose package owners are namespaces with `.create`. */
 const STABLE_PRODUCER_IDS: Readonly<Record<string, string>> = {
@@ -69,6 +74,7 @@ const STABLE_PRODUCER_IDS: Readonly<Record<string, string>> = {
   AutoMovieArchetypeMattress: "createMattress",
   AutoMovieArchetypePlatformBed: "createPlatformBed",
   AutoMovieArchetypeGolfClub: "createGolfClub",
+  AutoMovieArchetypeGolfTee: "createGolfTee",
   AutoMovieArchetypePoloMallet: "createPoloMallet",
 
   AutoMovieArchetypeMicrowave: "createMicrowave",
@@ -195,6 +201,7 @@ const STABLE_PRODUCER_IDS: Readonly<Record<string, string>> = {
   AutoMovieArchetypeRack: "createRack",
   AutoMovieArchetypeGlove: "createGlove",
   AutoMovieArchetypeIceSkate: "createIceSkate",
+  AutoMovieArchetypeIcePatch: "createIcePatch",
   AutoMovieArchetypePoolWater: "createPoolWater",
   AutoMovieArchetypePuttingGreen: "createPuttingGreen",
   AutoMovieArchetypeSnowboard: "createSnowboard",
@@ -376,6 +383,7 @@ const STABLE_PRODUCER_IDS: Readonly<Record<string, string>> = {
   AutoMovieArchetypeArmour: "createArmour",
   AutoMovieArchetypeLongGun: "createLongGun",
   AutoMovieArchetypeHolster: "createHolster",
+  AutoMovieArchetypeHandcuffs: "createHandcuffs",
   AutoMovieArchetypeHandgun: "createHandgun",
   AutoMovieArchetypeClub: "createClub",
   AutoMovieArchetypeCannon: "createCannon",
@@ -401,6 +409,18 @@ const STABLE_PRODUCER_IDS: Readonly<Record<string, string>> = {
   AutoMovieArchetypeTableKnife: "createTableKnife",
   AutoMovieArchetypeZipperPouch: "createZipperPouch",
   AutoMovieArchetypePaper: "createPaper",
+  AutoMovieArchetypeCloth: "createCloth",
+  AutoMovieArchetypeCord: "createCord",
+  AutoMovieArchetypeLaceUpShoe: "createLaceUpShoe",
+  AutoMovieArchetypeAircraft: "createAircraft",
+  AutoMovieArchetypeHelicopter: "createHelicopter",
+  AutoMovieArchetypeBird: "createBird",
+  AutoMovieArchetypeFish: "createFish",
+  AutoMovieArchetypeInsect: "createInsect",
+  AutoMovieArchetypeSnake: "createSnake",
+  AutoMovieArchetypeFlower: "createFlower",
+  AutoMovieArchetypeGrass: "createGrass",
+  AutoMovieArchetypeShrub: "createShrub",
 };
 
 /**
@@ -416,6 +436,13 @@ const STABLE_MEMBER_IDS: Readonly<
     createViolinBow: "createViolinBow",
   },
   AutoMovieArchetypeRailCarriage: { createPlatform: "createRailPlatform" },
+  AutoMovieArchetypeWheelService: {
+    createHub: "createWheelHub",
+    createWheel: "createServiceWheel",
+    createFastener: "createWheelFastener",
+    createWrench: "createLugWrench",
+    createJack: "createServiceJack",
+  },
 };
 
 /** The website's local resolver for the installed archetype package. */
@@ -433,8 +460,10 @@ export namespace ArchetypeRegistry {
     id: string;
     /** Source expression used in generated scene code. */
     expression: string;
-    /** The actual package function. */
-    call: (params: Record<string, unknown>, seed?: number) => Model;
+    /** The installed producer with its declared construction outcome. */
+    call: InstalledFactory;
+    /** Whether the public function exposes a validation result. */
+    validates: boolean;
     /** The selector parameter and supported variant IDs. */
     variant: IVariant;
     /** Parameters stated by the package for a gallery reference. */
@@ -447,7 +476,7 @@ export namespace ArchetypeRegistry {
 
   /** A producer's selector. */
   export interface IVariant {
-    /** `kind`, `frame`, `format`, or empty for one form. */
+    /** `kind`, `frame`, `format`, `model`, or empty for one form. */
     key: string;
     /** Supported values, in package order. */
     values: readonly string[];
@@ -458,6 +487,7 @@ export namespace ArchetypeRegistry {
     KINDS?: readonly string[];
     FRAMES?: readonly string[];
     FORMATS?: readonly string[];
+    MODELS?: readonly string[];
     REFERENCE?: IFactory["reference"];
     PRODUCERS?: Readonly<Record<string, unknown>>;
     PRODUCER_VARIANTS?: Readonly<Record<string, string>>;
@@ -471,12 +501,26 @@ export namespace ArchetypeRegistry {
     factories: readonly IFactory[];
   }
 
+  /** A factory's original installed return contract. */
+  type InstalledFactory = (
+    params: Record<string, unknown>,
+    seed?: number,
+  ) => Model | IAutoMovieResult<Model, IAutoMovieArchetypeError, null>;
+
   /** A package export associated with a stable authored root ID. */
-  type IRoot = Pick<IFactory, "id" | "expression" | "call">;
+  interface IRoot extends Pick<IFactory, "id" | "expression"> {
+    call: InstalledFactory;
+  }
+
+  /** Installed roots under one family ID. */
+  interface IFamilyRoots {
+    id: string;
+    roots: IRoot[];
+  }
 
   /** Registration order and direct lookup of the same installed producers. */
   interface IRegistration {
-    families: { id: string; roots: IRoot[] }[];
+    families: IFamilyRoots[];
     byId: ReadonlyMap<string, IRoot>;
     ids: readonly string[];
   }
@@ -497,7 +541,7 @@ export namespace ArchetypeRegistry {
         const owner: unknown = Reflect.get(archetypes, name);
         if (!isRecord(owner)) continue;
         const stableId: string | undefined = STABLE_PRODUCER_IDS[name];
-        const members: [string, string][] = Object.entries(
+        const members = Object.entries<string>(
           STABLE_MEMBER_IDS[name] ?? {},
         );
         if (stableId !== undefined) members.unshift(["create", stableId]);
@@ -571,11 +615,75 @@ export namespace ArchetypeRegistry {
     seed?: number,
   ): Model {
     const found: IFactory | undefined = get(id);
-    if (found === undefined)
-      throw new Error(
-        `The installed @automovie/archetypes has no producer named ${id}`,
-      );
-    return found.call(params, seed);
+    return requireValue(found === undefined ? missingProducer(id) : construct(found, params, seed));
+  }
+
+  /** Preserve an unpublished producer and its placed subject for authored readers. */
+  export function missingProducer(
+    producer: string,
+    subject: string = producer,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieArchetypeError> {
+    return { success: false, value: null, errors: [{
+      domain: "archetype", kind: "parameter", severity: "error",
+      archetype: producer, axis: "producer", path: "producer", value: producer,
+      expected: "a published archetype producer",
+      reason: `The installed @automovie/archetypes has no producer named ${producer}`,
+      fix: "Choose a producer from the installed gallery.",
+      feasible: null, location: { subject },
+    }] };
+  }
+
+  /** Identify an archetype finding from a producer. */
+  export function isArchetypeError(error: unknown): error is IAutoMovieArchetypeError {
+    return typeof error === "object" && error !== null &&
+      "domain" in error && error.domain === "archetype";
+  }
+
+  /** Name the producer, failed axis, and authored correction. */
+  export function describeError(error: IAutoMovieArchetypeError): string {
+    return `${error.archetype} ${error.axis}: ${error.reason}. ${error.fix}`;
+  }
+
+  /** Read the model from its installed producer, retaining any refusal details. */
+  export function construct(
+    producer: IFactory,
+    params: Record<string, unknown>,
+    seed?: number,
+  ): IAutoMovieResult<Model, IAutoMovieArchetypeError, null> {
+    const { key, values } = producer.variant;
+    const variant: unknown = params[key];
+    if (producer.validates && key !== "" && variant !== undefined) {
+      if (typeof variant !== "string" || !values.includes(variant))
+        return { success: false, value: null, errors: [{
+          domain: "archetype",
+          kind: "parameter",
+          severity: "error",
+          archetype: producer.id,
+          axis: key,
+          path: key,
+          value: variant,
+          feasible: { kind: "alternatives", values },
+          expected: `a published ${key}`,
+          reason: `the ${key} does not name one of this producer's forms`,
+          fix: `choose a published ${key}`,
+        }] };
+    }
+    try {
+      const made: ReturnType<InstalledFactory> = producer.call(params, seed);
+      return "success" in made ? made : { success: true, value: made };
+    } catch (error) {
+      if (!isArchetypeError(error)) throw error;
+      return { success: false, value: null, errors: [error] };
+    }
+  }
+
+  /** Read a successful authored archetype result, keeping its full findings on failure. */
+  export function requireValue<Value, Fallback>(
+    result: IAutoMovieResult<Value, IAutoMovieArchetypeError, Fallback>,
+  ): Value {
+    if (!result.success)
+      throw new Error(result.errors.map(describeError).join("\n"));
+    return result.value;
   }
 
   /**
@@ -585,9 +693,14 @@ export namespace ArchetypeRegistry {
    * @throws {Error} When the producer has no native vehicle trajectory.
    */
   export function trajectoryExpression(id: string): string {
-    if (!Object.hasOwn(TRAJECTORY_EXPRESSIONS, id))
-      throw new Error(`"${id}" does not supply a vehicle trajectory.`);
-    return TRAJECTORY_EXPRESSIONS[id]!;
+    const expression = findTrajectoryExpression(id);
+    if (expression === undefined) throw new Error(`"${id}" does not supply a vehicle trajectory.`);
+    return expression;
+  }
+
+  /** The trajectory expression available to a scene excerpt, if present. */
+  export function findTrajectoryExpression(id: string): string | undefined {
+    return Object.hasOwn(TRAJECTORY_EXPRESSIONS, id) ? TRAJECTORY_EXPRESSIONS[id] : undefined;
   }
 
   /**
@@ -600,6 +713,9 @@ export namespace ArchetypeRegistry {
 
     /** The ride's named instants: the trajectory's and any its support adds. */
     instants: readonly IInstant[];
+
+    /** The existing plan when something follows the ride's moving sites. */
+    plan?: IAutoMovieMotionEntityPlan;
   }
 
   /** One film second of a ride. */
@@ -616,6 +732,9 @@ export namespace ArchetypeRegistry {
      * law's ride, whose state alone moves the archetype at rest.
      */
     archetype?: archetypes.AutoMovieArchetype<string, string>;
+
+    /** Evidence retained when posed articulation uses its admitted fallback. */
+    articulation?: archetypes.AutoMovieArchetypeRide.ISample<string, string>["articulation"];
   }
 
   /** A ride's named instant. */
@@ -632,29 +751,40 @@ export namespace ArchetypeRegistry {
     createCar: "AutoMovieMotionVehicle.drive",
     createBicycle: "AutoMovieMotionVehicle.drive",
     createMotorcycle: "AutoMovieMotionVehicle.drive",
+    createDoubleScull: "AutoMovieMotionVehicle.drive",
     createHorse: "AutoMovieMotionLegged.move",
     createPony: "AutoMovieMotionLegged.move",
+    createDog: "AutoMovieMotionLegged.move",
+    createOx: "AutoMovieMotionLegged.move",
     createCart: "AutoMovieArchetypeRide.along",
     createCarriage: "AutoMovieArchetypeRide.along",
   };
 
   /** Find the namespace metadata by the function used in dispatcher tables. */
-  const NAMESPACE_OWNERS: ReadonlyMap<IFactory["call"], string> = new Map(
+  const NAMESPACE_OWNERS: ReadonlyMap<InstalledFactory, string> = new Map(
     Object.keys(STABLE_PRODUCER_IDS).flatMap(
-      (name: string): [IFactory["call"], string][] => {
+      (name: string) => {
         const owner: unknown = Reflect.get(archetypes, name);
         if (!isRecord(owner)) return [];
         const create: unknown = Reflect.get(owner, "create");
-        return isFactory(create) ? [[create, name]] : [];
+        return isFactory(create) ? [[create, name] as const] : [];
       },
     ),
+  );
+
+  /** Installed factories that expose typed admission instead of a bare model. */
+  const VALIDATING: ReadonlySet<unknown> = new Set(
+    Object.entries(ARCHETYPE_VALIDATING_FACTORIES).flatMap(([owner, methods]) => {
+      const namespace: object = Reflect.get(archetypes, owner);
+      return methods.map((name: string): unknown => Reflect.get(namespace, name));
+    }),
   );
 
   /** Reads exact producer metadata and child factory references. */
   function record(
     id: string,
     expression: string,
-    factory: IFactory["call"],
+    factory: InstalledFactory,
   ): IFactory {
     const owner: string | undefined = NAMESPACE_OWNERS.get(factory);
     const table: string =
@@ -669,7 +799,9 @@ export namespace ArchetypeRegistry {
           ? { key: "frame", values: metadata.FRAMES }
           : metadata.FORMATS !== undefined
             ? { key: "format", values: metadata.FORMATS }
-            : { key: "", values: [] };
+            : metadata.MODELS !== undefined
+              ? { key: "model", values: metadata.MODELS }
+              : { key: "", values: [] };
     const producers: Record<string, IFactory> = {};
     for (const [name, child] of Object.entries(metadata.PRODUCERS ?? {}))
       if (isFactory(child))
@@ -682,6 +814,7 @@ export namespace ArchetypeRegistry {
       id,
       expression: owner === undefined ? expression : `${table}.create`,
       call: factory,
+      validates: VALIDATING.has(factory),
       variant,
       ...(metadata.REFERENCE === undefined
         ? {}
@@ -694,7 +827,7 @@ export namespace ArchetypeRegistry {
   }
 
   /** A producer the registry can call. */
-  function isFactory(value: unknown): value is IFactory["call"] {
+  function isFactory(value: unknown): value is InstalledFactory {
     return typeof value === "function";
   }
 
@@ -709,6 +842,7 @@ export namespace ArchetypeRegistry {
     const kinds: unknown = Reflect.get(owner, "KINDS");
     const frames: unknown = Reflect.get(owner, "FRAMES");
     const formats: unknown = Reflect.get(owner, "FORMATS");
+    const models: unknown = Reflect.get(owner, "MODELS");
     const reference: unknown = Reflect.get(owner, "REFERENCE");
     const producers: unknown = Reflect.get(owner, "PRODUCERS");
     const producerVariants: unknown = Reflect.get(owner, "PRODUCER_VARIANTS");
@@ -716,6 +850,7 @@ export namespace ArchetypeRegistry {
       ...(isStringArray(kinds) ? { KINDS: kinds } : {}),
       ...(isStringArray(frames) ? { FRAMES: frames } : {}),
       ...(isStringArray(formats) ? { FORMATS: formats } : {}),
+      ...(isStringArray(models) ? { MODELS: models } : {}),
       ...(isReference(reference) ? { REFERENCE: reference } : {}),
       ...(isRecord(producers) ? { PRODUCERS: producers } : {}),
       ...(isStringRecord(producerVariants)

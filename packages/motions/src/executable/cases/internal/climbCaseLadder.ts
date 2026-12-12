@@ -1,6 +1,7 @@
 import { AutoMovieArchetypeLadder } from "@automovie/archetypes";
 import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
 
+import { requireArchetypeFixture } from "../../../internal/object-affordances/requireArchetypeFixture";
 import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHumanObject";
 
 /*
@@ -13,7 +14,7 @@ import { AutoMovieMotionHumanObject } from "../../../perform/AutoMovieMotionHuma
 export function climbCaseLadder(): IAutoMovieMotionHumanProp {
   return AutoMovieMotionHumanObject.prop(
     "ladder",
-    AutoMovieArchetypeLadder.create({ kind: "fixed", rungs: 10, spacing: 0.3 }),
+    requireArchetypeFixture(AutoMovieArchetypeLadder.create({ kind: "fixed", rungs: 10, spacing: 0.3 })),
     { at: { x: 0, y: 0, z: 0.35 }, yaw: 180, fixed: true },
   );
 }

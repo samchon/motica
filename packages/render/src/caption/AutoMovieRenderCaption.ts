@@ -1,24 +1,18 @@
 import type {
   IAutoMovieBeatCaption,
-  IAutoMovieCaptionGraphemeRuntime,
   IAutoMovieCaptionLanguageIdentity,
-  IAutoMovieCaptionReadabilityProfile,
-  IAutoMovieCaptionReadabilityReport,
   IAutoMovieCaptionSidecar,
-  IAutoMovieFilmTimeline,
   IAutoMoviePlanCaptionSidecarProps,
   IAutoMovieScript,
 } from "@automovie/interface";
 
 import { buildBeatCaptions } from "../internal/caption-text/buildBeatCaptions";
-import { inspectCaptionReadability } from "../internal/caption-text/inspectCaptionReadability";
 import { isWebVttIdentifier as isWebVttIdentifierImplementation } from "../internal/caption-text/isWebVttIdentifier";
 import { parseCaptionLanguage } from "../internal/caption-text/parseCaptionLanguage";
 import { planCaptionSidecar } from "../internal/caption-text/planCaptionSidecar";
 import { renderCaptionSidecar } from "../internal/caption-text/renderCaptionSidecar";
 import { serializeWebVttIdentifier as serializeWebVttIdentifierImplementation } from "../internal/caption-text/serializeWebVttIdentifier";
 import { sliceCaptionSidecar } from "../internal/caption-text/sliceCaptionSidecar";
-import { writeProductionWebVtt } from "../internal/caption-text/writeProductionWebVtt";
 
 /** Caption planning, validation, measurement and serialization for Render. */
 export namespace AutoMovieRenderCaption {
@@ -34,38 +28,6 @@ export namespace AutoMovieRenderCaption {
     script: IAutoMovieScript,
   ): Map<string, IAutoMovieBeatCaption> {
     return buildBeatCaptions(script);
-  }
-
-  /**
-   * Write canonical WebVTT while preserving authored cue metadata.
-   *
-   * Refuse invalid identifiers, language tags, frame intervals or placement.
-   *
-   * @param timeline The compiled film timeline.
-   * @returns Canonical WebVTT text.
-   */
-  export function canonicalProductionWebVtt(
-    timeline: IAutoMovieFilmTimeline,
-  ): string {
-    return writeProductionWebVtt(timeline);
-  }
-
-  /**
-   * Measure caption readability in cue order.
-   *
-   * Report `not-run` for unsupported or missing language profiles.
-   *
-   * @param timeline The compiled film timeline.
-   * @param profiles Readability profiles by language.
-   * @param runtime The identity-bearing grapheme segmentation runtime.
-   * @returns Measurements and outcomes in cue order.
-   */
-  export function inspectReadabilityWithRuntime(
-    timeline: IAutoMovieFilmTimeline,
-    profiles: readonly IAutoMovieCaptionReadabilityProfile[],
-    runtime: IAutoMovieCaptionGraphemeRuntime,
-  ): IAutoMovieCaptionReadabilityReport {
-    return inspectCaptionReadability(timeline, profiles, runtime);
   }
 
   /**

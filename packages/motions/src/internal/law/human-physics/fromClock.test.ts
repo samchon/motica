@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionEvent } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionEvent } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IClock } from "./IClock";
 import { fromClock } from "./fromClock";
 
@@ -67,17 +66,19 @@ describe("fromClock", () => {
 
   test("refuses reversed event windows on balance.to without extra event reads", () => {
     const local = countedClock();
-    assert.throws(
-      () =>
-        fromClock(
+    const findings: IAutoMovieMotionError[] = [];
+    const result = fromClock(
           { balance: { by: "hips", from: { event: "land" }, to: { event: "lift" } } },
           {},
           0,
           local.clock,
-        ),
-      (err: unknown): boolean =>
-        err instanceof AutoMovieMotionHumanRefusal && err.axis === "balance.to",
+          undefined,
+          (finding): void => { findings.push(finding); },
     );
+    assert.equal(result, null);
+    assert.deepEqual(findings.map(({ domain, axis, value }) => ({ domain, axis, value })), [
+      { domain: "motion", axis: "balance.to", value: 0.3 },
+    ]);
     assert.equal(local.count(), 1);
   });
 });

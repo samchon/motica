@@ -6,13 +6,14 @@ import type { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBo
 import { createCanoeArchetype } from "./createCanoeArchetype";
 import { createRowboatArchetype } from "./createRowboatArchetype";
 import { vehicleBoatArchetype } from "./vehicleBoatArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 
 describe("vehicleBoatArchetype", (): void => {
   test("floats the hull on its stem, stern and both sides at the waterline", (): void => {
     const hull: IAutoMovieVehicleHull<AutoMovieArchetypeBoat.Affordance> = vehicleBoatArchetype(
-      createRowboatArchetype({ model: "thamesSkiff" }, 1),
+      requireArchetypeFixture(createRowboatArchetype({ model: "thamesSkiff" }, 1)),
     );
     assert.equal(hull.type, "hull");
     assert.deepEqual(hull.samples, [
@@ -24,7 +25,7 @@ describe("vehicleBoatArchetype", (): void => {
   });
 
   test("rows a boat with oarlocks on them, lifting the oars as far as their hinges travel", (): void => {
-    const rowboat = createRowboatArchetype({ model: "thamesSkiff" }, 1);
+    const rowboat = requireArchetypeFixture(createRowboatArchetype({ model: "thamesSkiff" }, 1));
     const oars = vehicleBoatArchetype(rowboat).oars;
     assert.ok(oars !== undefined, "a rowboat is rowed");
     assert.deepEqual(oars.sweep, ["leftOarlock", "rightOarlock"]);
@@ -35,6 +36,6 @@ describe("vehicleBoatArchetype", (): void => {
   });
 
   test("gives a boat without oarlocks no oars", (): void => {
-    assert.equal(vehicleBoatArchetype(createCanoeArchetype({}, 1)).oars, undefined);
+    assert.equal(vehicleBoatArchetype(requireArchetypeFixture(createCanoeArchetype({}, 1))).oars, undefined);
   });
 });

@@ -7,9 +7,11 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBodyFitTypes,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -29,6 +31,7 @@ import type { ISupportStepFixed } from "./ISupportStepFixed";
 import type { ISupportStepProps } from "./ISupportStepProps";
 import { type SupportContactPlace } from "./SupportContactPlace";
 import type { SupportFloorLaid } from "./SupportFloorLaid";
+import type { SupportKeySolve } from "./SupportKeySolve";
 import { footOf } from "./footOf";
 import { heelTarget } from "./heelTarget";
 import { prepareSupportContactPoints } from "./prepareSupportContactPoints";
@@ -36,6 +39,8 @@ import { prepareSupportContactSwing } from "./prepareSupportContactSwing";
 import { prepareSupportTrajectorySwings } from "./prepareSupportTrajectorySwings";
 import { supportContactOnFloor } from "./supportContactOnFloor";
 import { up } from "./up";
+
+type IStepResult = IAutoMovieResult<ISupportStepped, IAutoMovieMotionError, null>;
 
 /**
  * The keys of one step: the stepping limbs let go and swing while the rest
@@ -61,7 +66,7 @@ import { up } from "./up";
  */
 export function prepareSupportStep(
   fixed: ISupportStepFixed,
-): (props: ISupportStepProps) => ISupportStepped {
+): (props: ISupportStepProps) => IStepResult {
   const { body, form, solve, heels, record, trajectory } = fixed;
   const headingLeft: ReturnType<typeof prepareSupportTrajectoryFootHeading> =
     prepareSupportTrajectoryFootHeading(body, "left");
@@ -73,7 +78,7 @@ export function prepareSupportStep(
   const bonesOf: ReturnType<typeof preparePoseBones> = preparePoseBones(body);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);
-  return (props: ISupportStepProps): ISupportStepped => {
+  return (props: ISupportStepProps): IStepResult => {
     const { kept, added, stance } = props;
     // The floor places so far, which the places of the key before and of the
     // arriving stance read.
@@ -143,6 +148,7 @@ export function prepareSupportStep(
     );
     const interval: number =
       steps === 1 ? props.move / 3 : (2 * props.move) / (3 * (steps + 1));
+    const warnings: IAutoMovieMotionError[] = [];
     // A stepping foot's trajectory keeps the heading it leaves with (turned out
     // from the body's), read once from the key it leaves.
     const first: IAutoMovieMotionHumanPosture = props.before;
@@ -204,7 +210,7 @@ export function prepareSupportStep(
     const union: ISupportContactPlaced[] = [...kept, ...added];
     function setDown(
       from: IAutoMovieMotionHumanPosture,
-    ): IAutoMovieMotionHumanPosture {
+    ): ReturnType<SupportKeySolve> {
       return solve(
         props.arriving(from, place),
         from,
@@ -214,6 +220,8 @@ export function prepareSupportStep(
         heels(union, place),
         false,
         stance.prefer !== undefined,
+        undefined,
+        props.time + interval * (steps + 1),
       );
     }
     // The set-down key, solved once the first lift is known, places each
@@ -297,9 +305,11 @@ export function prepareSupportStep(
         l,
       );
       if (l === 1 && unnamed !== -1) {
-        const set: IAutoMovieMotionHumanPosture = setDown(start);
-        landed = set;
-        above = ends(set).map(up);
+        const set: ReturnType<SupportKeySolve> = setDown(start);
+        warnings.push(...(set.warnings ?? []));
+        if (!set.success) return { ...set, ...(warnings.length === 0 ? {} : { warnings }) };
+        landed = set.value;
+        above = ends(set.value).map(up);
       }
       let n: number = 0;
       const swings: IAutoMovieMotionHumanBodyFitTypes.ITarget[] = [];
@@ -340,7 +350,7 @@ export function prepareSupportStep(
               : foot.level(top.goal),
         );
       }
-      const posture: IAutoMovieMotionHumanPosture = solve(
+      const fitted: ReturnType<SupportKeySolve> = solve(
         preferred,
         start,
         kept,
@@ -349,7 +359,12 @@ export function prepareSupportStep(
         [...heels(kept, oldPlace), ...shoulders, ...swings],
         false,
         false,
+        undefined,
+        time,
       );
+      warnings.push(...(fitted.warnings ?? []));
+      if (!fitted.success) return { ...fitted, ...(warnings.length === 0 ? {} : { warnings }) };
+      const posture: IAutoMovieMotionHumanPosture = fitted.value;
       keys.push({
         posture,
         time,
@@ -364,7 +379,12 @@ export function prepareSupportStep(
       place = props.located(laid);
     }
     time += interval;
-    const posture: IAutoMovieMotionHumanPosture = landed ?? setDown(start);
+    const fitted: ReturnType<SupportKeySolve> = landed === undefined
+      ? setDown(start)
+      : { success: true, value: landed };
+    warnings.push(...(fitted.warnings ?? []));
+    if (!fitted.success) return { ...fitted, ...(warnings.length === 0 ? {} : { warnings }) };
+    const posture: IAutoMovieMotionHumanPosture = fitted.value;
     keys.push({
       posture,
       time,
@@ -373,10 +393,11 @@ export function prepareSupportStep(
       located: props.located,
       legs: route(steps),
     });
-    return {
+    const value: ISupportStepped = {
       keys,
       laid: record(laid, posture, union),
       time: time + props.move / 3,
     };
+    return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
   };
 }

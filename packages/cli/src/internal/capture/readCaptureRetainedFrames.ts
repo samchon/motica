@@ -8,14 +8,21 @@ import * as path from "node:path";
 
 import type { AutoMovieCliCaptureTypes } from "../../capture/AutoMovieCliCaptureTypes";
 import { hashBytes } from "../file/hashBytes";
+import { parseJsonFile } from "../file/parseJsonFile";
 import { loadProductionDependency } from "../production/imports/loadProductionDependency";
 
 /** Read a recorded capture using its retained documents. */
 export async function readCaptureRetainedFrames(
   props: AutoMovieCliCaptureTypes.IReadRetainedFramesProps,
 ): Promise<AutoMovieCliCaptureTypes.IRetainedFrames> {
-  const { AutoMovieEngineCaptureRecord } = await import("@automovie/engine");
-  const { fromFrame, endFrame, source } = props;
+  const {
+    AutoMovieEngineCaptureRecord,
+  }: typeof import("@automovie/engine") = await import("@automovie/engine");
+  const {
+    fromFrame,
+    endFrame,
+    source,
+  }: AutoMovieCliCaptureTypes.IReadRetainedFramesProps = props;
   const limit: number = props.limit ?? 32;
   if (fromFrame < 0 || endFrame <= fromFrame || limit < 1 || limit > 256)
     throw new Error(
@@ -36,7 +43,10 @@ export async function readCaptureRetainedFrames(
     throw new Error(
       `Capture record ${recordFile} does not match its expected SHA-256.`,
     );
-  const value: unknown = JSON.parse(recordBytes.toString("utf8"));
+  const value: unknown = parseJsonFile(
+    recordBytes.toString("utf8"),
+    recordFile,
+  );
   const stored: AutoMovieEngineCaptureRecord.IRetainedFrames | null =
     AutoMovieEngineCaptureRecord.retainedFrames(value);
   if (stored === null || stored.subject !== props.subject)
@@ -114,19 +124,20 @@ function videoClock(
 ): ReadonlyMap<number, IAutoMovieDeliveryContentAudit.ITimestamp> {
   const clock: AutoMovieEngineCaptureRecord.IRetainedVideoClock | undefined =
     stored.type === "video" ? stored.clock : undefined;
-  if (clock?.success === false && clock.reason === "invalid-frame")
+  const retained = clock?.value;
+  if (retained?.type === "unusable" && retained.reason === "invalid-frame")
     throw new Error(
       "The retained decoder clock contains an invalid or duplicate native frame.",
     );
   if (
-    clock?.success !== true ||
-    clock.fileSha256 !== source.fileSha256 ||
-    clock.streamIndex !== source.streamIndex
+    retained?.type !== "exact" ||
+    retained.fileSha256 !== source.fileSha256 ||
+    retained.streamIndex !== source.streamIndex
   )
     throw new Error(
       "The retained record has no exact decoder clock for the expected file and stream.",
     );
-  return clock.times;
+  return retained.times;
 }
 
 /**
@@ -178,8 +189,17 @@ async function readPicture(
   ): AutoMovieCliCaptureTypes.IUnavailableFrame {
     return {
       success: false,
-      frame,
-      reason,
+      value: { frame, picture: null },
+      errors: [{
+        domain: "inspection",
+        kind: "retained-frame",
+        severity: "error",
+        path: `frames[${frame}]`,
+        value: frame,
+        expected: "One checked PNG at the requested frame address",
+        reason,
+        fix: "Select the recorded view, pass and source or capture this frame again",
+      }],
     };
   }
   if (rows.length !== 1)
@@ -218,11 +238,15 @@ async function readPicture(
     return unavailable("The stored PNG does not match its byte digest.");
   return {
     success: true,
-    frame,
-    file,
-    fileSha256: row.fileSha256,
-    bytes,
-    inspection,
-    ...(presentation === undefined ? {} : { presentation }),
+    value: {
+      frame,
+      picture: {
+        file,
+        fileSha256: row.fileSha256,
+        bytes,
+        inspection,
+        ...(presentation === undefined ? {} : { presentation }),
+      },
+    },
   };
 }

@@ -18,14 +18,12 @@ export namespace AutoMovieArchetypeRamp {
    * @param params Scene ID and any fixed rise, slope, width or total mass.
    * @param seed Draws omitted dimensions. Without a seed they take their band
    *   midpoints, giving a rise of 0.455 m and a slope of 1:15.
-   * @returns The composite ramp, its support and its top landing.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension is outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeRamp.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRamp.Affordance,
     AutoMovieArchetypeRamp.Dimension
   > {

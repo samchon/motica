@@ -1,6 +1,5 @@
 import type {
   IAutoMovieHumanFootPath,
-  IAutoMovieHumanFootSurface,
 } from "@automovie/interface";
 
 import { humanFootPath } from "../internal/foot/foot-path/humanFootPath";
@@ -35,7 +34,7 @@ export namespace AutoMovieHumanFootPath {
   export function minimum(
     address: IAutoMovieHumanFootPath.IAddress,
     score: IAutoMovieHumanFootPath.MinimumScore,
-  ): IAutoMovieHumanFootPath.IMinimum {
+  ): ReturnType<typeof humanFootPathMinimum> {
     return humanFootPathMinimum(address, score);
   }
 
@@ -56,7 +55,7 @@ export namespace AutoMovieHumanFootPath {
     address: IAutoMovieHumanFootPath.IAddress,
     phases: number[],
     scale: number,
-  ): IAutoMovieHumanFootSurface.IPath {
+  ): ReturnType<typeof humanFootPath> {
     return humanFootPath(address, phases, scale);
   }
 }

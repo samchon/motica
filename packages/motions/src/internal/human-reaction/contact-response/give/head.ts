@@ -1,10 +1,13 @@
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanAuthoring,
   IAutoMovieMotionHumanGive,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
 
@@ -35,25 +38,29 @@ export function head(
   contact: IAutoMovieMotionFrameTarget | undefined,
   pull: boolean,
   intensity: number,
-): IAutoMovieMotionHumanPreparedPart[] {
-  const across: number =
+): IAutoMovieResult<IAutoMovieMotionHumanAuthoring.IPartOutcome[], IAutoMovieMotionError, null> {
+  const contactFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> | undefined =
     contact === undefined
-      ? 0
+      ? undefined
       : AutoMovieMotionHumanFrame.prepareRelative(context, {
           target: contact,
           in: { type: "root" },
-        })(0).position.x;
+        })(0);
+  if (contactFrame?.success === false) return contactFrame;
+  const across: number = contactFrame?.value.position.x ?? 0;
   const side: number = (across > 0) !== pull ? -1 : 1;
-  const eyes: number =
+  const face: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareRelative>> =
     AutoMovieMotionHumanFrame.prepareRelative(context, {
       target: { type: "site", site: "face" },
       in: { type: "root" },
-    })(0).position.y;
+    })(0);
+  if (!face.success) return withContactWarnings(face, contactFrame);
+  const eyes: number = face.value.position.y;
   const turned: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: TURN });
   const tilted: IAutoMovieMotionHumanVariation.IQuantified =
     AutoMovieMotionHumanVariation.quantity(context, { range: TILT });
-  return [
+  const value: IAutoMovieMotionHumanAuthoring.IPartOutcome[] = [
     prepareHumanPart({
       variations: [turned.use, tilted.use],
     }),
@@ -90,4 +97,5 @@ export function head(
       roll: side * tilted.value * intensity,
     }),
   ];
+  return withContactWarnings({ success: true, value }, contactFrame, face);
 }

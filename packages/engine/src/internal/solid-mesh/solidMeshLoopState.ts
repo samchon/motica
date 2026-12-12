@@ -1,6 +1,6 @@
 import type { IAutoMovieSolidMesh } from "@automovie/interface";
 
-import { solidCyclePrepare } from "../solid-cycle/solidCyclePrepare";
+import { solidCyclePreparePolyline } from "../solid-cycle/solidCyclePreparePolyline";
 import { solidCycleShift } from "../solid-cycle/solidCycleShift";
 import type { ISolidMeshLoopState } from "./ISolidMeshLoopState";
 import type { SolidMeshLoopChart } from "./SolidMeshLoopChart";
@@ -42,7 +42,7 @@ export function solidMeshLoopState(
   const narrow: boolean = period === undefined || last - first < period / 2;
   return {
     chart,
-    side: solidCyclePrepare(chart, period),
+    side: solidCyclePreparePolyline(chart, period),
     deltas,
     box: [
       low,

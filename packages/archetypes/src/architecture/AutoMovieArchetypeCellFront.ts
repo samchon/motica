@@ -25,14 +25,12 @@ export namespace AutoMovieArchetypeCellFront {
    *
    * @param params The cell's width and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The cell front.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band,
-   *   or a width too narrow for two bars at the drawn centres.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeCellFront.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCellFront.Affordance,
     AutoMovieArchetypeCellFront.Dimension
   > {

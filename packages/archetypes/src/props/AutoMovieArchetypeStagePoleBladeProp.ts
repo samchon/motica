@@ -16,14 +16,12 @@ export namespace AutoMovieArchetypeStagePoleBladeProp {
    * @param params The scene identity and optional total display height in
    *   metres, with a choice of profile.
    * @param seed Resolves omitted settings.
-   * @returns The digital model and its authored contact frames.
-   * @throws {AutoMovieArchetypeRefusal} For inputs the selected catalogue
-   *   profile cannot use.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeStagePoleBladeProp.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeStagePoleBladeProp.Affordance,
     AutoMovieArchetypeStagePoleBladeProp.Dimension
   > {

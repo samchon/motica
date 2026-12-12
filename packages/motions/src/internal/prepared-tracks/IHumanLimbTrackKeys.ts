@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanLimb,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPreparedCurve,
   IAutoMovieMotionHumanWork,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanLimbKey } from "./IHumanLimbKey";
@@ -24,6 +26,9 @@ export interface IHumanLimbTrackKeys extends IHumanTrackKeys {
 
   /** Prepare the prescribed position through the fitted keys. */
   position?: (keys: readonly IHumanLimbKey[]) => IAutoMovieMotionHumanPreparedCurve;
+
+  /** Fit a prescribed sampled curve after the world or input-frame keys are admitted. */
+  positionResult?: (keys: readonly IHumanLimbKey[]) => IAutoMovieResult<IAutoMovieMotionHumanPreparedCurve, IAutoMovieMotionError, null>;
 
   /** Retain the fitted hand's clinical angles through playback. */
   wristAngles?: true;

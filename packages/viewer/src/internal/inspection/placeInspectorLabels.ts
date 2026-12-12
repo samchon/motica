@@ -15,9 +15,10 @@ import type { IAutoMovieViewerInspectorSceneHost } from "../../inspector/IAutoMo
  * height scale by the ratio of the canvas's size to that raster, and the
  * stamp's font pixel stays at least one CSS pixel, as a capture keeps it at
  * least one sheet pixel.
- * Parameter props: The applied inspection, the camera drawn through, the subject's
- * raster and the canvas size shown.
- * Returns: The kept labels, their line height and the number dropped.
+ *
+ * @param props The applied inspection, the camera drawn through, the subject's
+ *   raster and the canvas size shown.
+ * @returns The kept labels, their line height and the number dropped.
  */
 export function placeInspectorLabels(
   props: IPlaceInspectorLabelsProps,

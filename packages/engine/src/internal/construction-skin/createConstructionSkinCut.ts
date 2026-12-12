@@ -1,36 +1,33 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { mapGeometryFailureReason } from "../geometry-result/mapGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionSkinCut,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineSolidVector } from "../../geometry/AutoMovieEngineSolidVector";
 import type { ICreateConstructionSkinCutSample } from "./ICreateConstructionSkinCutSample";
 
 export function createConstructionSkinCut(
   input: IAutoMovieConstructionSkinCut.IInput,
-): IAutoMovieResult<IAutoMovieConstructionSkinCut.ICut> {
+): IAutoMovieResult<IAutoMovieConstructionSkinCut.ICut, IAutoMovieGeometryError, null> {
   const { surface, planes, into }: IAutoMovieConstructionSkinCut.IInput =
     input;
   const turn: number = 2 * Math.PI;
   const m: number = input.samples;
   if (planes.length === 0)
-    return { success: false, reason: "the cut has no plane" };
+    return refuseGeometry("construction", "the cut has no plane");
   if (m < 8)
-    return {
-      success: false,
-      reason: `the cut's ${m} samples are fewer than 8`,
-    };
+    return refuseGeometry("construction", `the cut's ${m} samples are fewer than 8`);
   const ordered: number[] =
     into === 1 ? [...input.stations] : [...input.stations].reverse();
   if (ordered.length < 2)
-    return { success: false, reason: "the face has fewer than two stations" };
-  const [low, high]: [number, number] = [
-    Math.min(ordered[0]!, ordered[ordered.length - 1]!),
-    Math.max(ordered[0]!, ordered[ordered.length - 1]!),
-  ];
+    return refuseGeometry("construction", "the face has fewer than two stations");
+  const low: number = Math.min(ordered[0]!, ordered[ordered.length - 1]!);
+  const high: number = Math.max(ordered[0]!, ordered[ordered.length - 1]!);
   const round: number | undefined = input.round;
 
   /**
@@ -64,8 +61,9 @@ export function createConstructionSkinCut(
     return least - round * Math.log(sum);
   }
   /** Read the residual on the skin at a station and phase. */
-  function residual(u: number, psi: number): number {
-    return field(surface.jet(u, psi).p);
+  function residual(u: number, psi: number): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
+    const read = surface.jet(u, psi);
+    return read.success ? { ...read, value: field(read.value.p) } : read;
   }
 
   /**
@@ -73,8 +71,10 @@ export function createConstructionSkinCut(
    *
    * The chart's jet is kept for the implicit derivatives at the root.
    */
-  function sample(u: number, psi: number): ICreateConstructionSkinCutSample {
-    const jet: IAutoMovieSolidSurface.IJet = surface.jet(u, psi);
+  function sample(u: number, psi: number): IAutoMovieResult<ICreateConstructionSkinCutSample, IAutoMovieGeometryError, null> {
+    const read = surface.jet(u, psi);
+    if (!read.success) return read;
+    const jet: IAutoMovieSolidSurface.IJet = read.value;
     const weights: number[] = [];
     const F: number = field(jet.p, weights);
     const gradient: AutoMovieVector3Tuple = [0, 0, 0];
@@ -86,12 +86,8 @@ export function createConstructionSkinCut(
       },
     );
     return {
-      u,
-      jet,
-      weights,
-      gradient,
-      F,
-      Fu: AutoMovieEngineSolidVector.dot(gradient, jet.u),
+      ...read,
+      value: { u, jet, weights, gradient, F, Fu: AutoMovieEngineSolidVector.dot(gradient, jet.u) },
     };
   }
 
@@ -113,56 +109,57 @@ export function createConstructionSkinCut(
   }
 
   /** Find the first root from the facing end by bracket and bisection. */
-  function bracketed(psi: number): IAutoMovieResult<number> {
+  function bracketed(psi: number): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
     let before: number = ordered[0]!;
-    if (residual(before, psi) >= 0)
-      return {
-        success: false,
-        reason: `at phase ${psi} rad the skin is already inside the cut at the end that faces the band`,
-      };
+    const initial = residual(before, psi);
+    if (!initial.success) return initial;
+    if (initial.value >= 0)
+      return refuseGeometry("construction", `at phase ${psi} rad the skin is already inside the cut at the end that faces the band`);
     for (let i: number = 1; i < ordered.length; ++i) {
       const here: number = ordered[i]!;
-      if (residual(here, psi) > 0) {
-        let [lo, hi]: [number, number] = [before, here];
+      const end = residual(here, psi);
+      if (!end.success) return end;
+      if (end.value > 0) {
+        let lo: number = before;
+        let hi: number = here;
         for (let step: number = 0; step < 200; ++step) {
           const mid: number = (lo + hi) / 2;
           if (mid === lo || mid === hi) break;
-          if (residual(mid, psi) > 0) hi = mid;
+          const read = residual(mid, psi);
+          if (!read.success) return read;
+          if (read.value > 0) hi = mid;
           else lo = mid;
         }
         return { success: true, value: hi };
       }
       before = here;
     }
-    return {
-      success: false,
-      reason: `at phase ${psi} rad the skin never enters the cut inside its domain [${low}, ${high}] mm`,
-    };
+    return refuseGeometry("construction", `at phase ${psi} rad the skin never enters the cut inside its domain [${low}, ${high}] mm`);
   }
 
   // The admitted roots at the sample phases.
   const table: number[] = [];
   for (let k: number = 0; k < m; ++k) {
     const psi: number = (turn * k) / m;
-    const root: IAutoMovieResult<number> = bracketed(psi);
+    const root: IAutoMovieResult<number, IAutoMovieGeometryError, null> = bracketed(psi);
     if (!root.success) return root;
-    if (into * sample(root.value, psi).Fu <= 0)
-      return {
-        success: false,
-        reason: `at phase ${psi} rad the skin is tangent to the cut`,
-      };
+    const sampled = sample(root.value, psi);
+    if (!sampled.success) return sampled;
+    if (into * sampled.value.Fu <= 0)
+      return refuseGeometry("construction", `at phase ${psi} rad the skin is tangent to the cut`);
     table.push(root.value);
   }
 
   /** Solve the root at a phase: Newton from admitted roots, else bracket. */
-  function solve(psi: number): ICreateConstructionSkinCutSample {
+  function solve(psi: number): IAutoMovieResult<ICreateConstructionSkinCutSample, IAutoMovieGeometryError, null> {
     const x: number = (((psi % turn) + turn) % turn) * (m / turn);
     const k: number = Math.min(m - 1, Math.floor(x));
     const f: number = x - k;
     let u: number = table[k]! * (1 - f) + table[(k + 1) % m]! * f;
     for (let step: number = 0; step < 24; ++step) {
-      const read: ICreateConstructionSkinCutSample = sample(u, psi);
-      const { F, Fu }: ICreateConstructionSkinCutSample = read;
+      const read = sample(u, psi);
+      if (!read.success) return read;
+      const { F, Fu }: ICreateConstructionSkinCutSample = read.value;
       if (into * Fu <= 0) break;
       const next: number = u - F / Fu;
       if (next < low || next > high) break;
@@ -170,20 +167,24 @@ export function createConstructionSkinCut(
         return Object.is(next, u) ? read : sample(next, psi);
       u = next;
     }
-    const root: IAutoMovieResult<number> = bracketed(psi);
-    if (!root.success)
-      throw new AutoMovieEngineLoftAdmissionError(
-        `${surface.name}'s cut: ${root.reason}`,
-      );
-    return sample(root.value, psi);
+    const root: IAutoMovieResult<number, IAutoMovieGeometryError, null> = bracketed(psi);
+    return root.success
+      ? sample(root.value, psi)
+      : mapGeometryFailureReason(root, (reason) => `${surface.name}'s cut: ${reason}`);
   }
   const value: IAutoMovieConstructionSkinCut.ICut = {
-    reach: [Math.min(...table), Math.max(...table)],
-    at: (psi: number): [number, number, number] => {
-      const { u, jet, gradient, weights, Fu }: ICreateConstructionSkinCutSample = solve(psi);
+    reach: { minimum: Math.min(...table), maximum: Math.max(...table) },
+    at(psi: number): IAutoMovieResult<IAutoMovieConstructionSkinCut.IStationJet, IAutoMovieGeometryError, null> {
+      if (!Number.isFinite(psi))
+        return refuseGeometry("construction", `${surface.name}'s cut requires a finite phase`, { path: "phase", value: psi });
+      const solved = solve(psi);
+      if (!solved.success) return solved;
+      const { u, jet, gradient, weights, Fu }: ICreateConstructionSkinCutSample = solved.value;
       if (into * Fu <= 0)
-        throw new AutoMovieEngineLoftAdmissionError(
+        return refuseGeometry(
+          "construction",
           `${surface.name}'s cut: at phase ${psi} rad the skin is tangent to the cut`,
+          { path: "phase", value: psi },
         );
       const first: number = -AutoMovieEngineSolidVector.dot(gradient, jet.v) / Fu;
       const Fuu: number =
@@ -192,7 +193,10 @@ export function createConstructionSkinCut(
         quadratic(jet.u, jet.v, gradient, weights) + AutoMovieEngineSolidVector.dot(gradient, jet.uv);
       const Fvv: number =
         quadratic(jet.v, jet.v, gradient, weights) + AutoMovieEngineSolidVector.dot(gradient, jet.vv);
-      return [u, first, -(Fvv + 2 * Fuv * first + Fuu * first * first) / Fu];
+      return {
+        ...solved,
+        value: { station: u, first, second: -(Fvv + 2 * Fuv * first + Fuu * first * first) / Fu },
+      };
     },
   };
   return { success: true, value };

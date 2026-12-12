@@ -15,24 +15,19 @@ import { DRESS as HUMAN_ENSEMBLE_DRESS } from "./DRESS";
  *
  * @param ensemble The ensemble.
  * @param member The member.
- * @param formation The formation it keeps; the ensemble's when absent.
- * @param until The film second the station ends; the frame's rest when
+ * @param formation The formation it keeps.
+ * @param end The film second the station ends; the frame's rest when
  * absent.
  * @returns The station.
- * @throws {Error} When neither a formation nor the ensemble's is given.
  */
 export function station(
   ensemble: IAutoMovieMotionHumanEnsemble.IEnsemble,
   member: IAutoMovieMotionHumanEnsemble.IMember,
-  formation?: IAutoMovieMotionHumanFormation,
+  formation: IAutoMovieMotionHumanFormation,
   end?: number,
 ): IAutoMovieMotionHumanFormation.IStation {
-  const kept: IAutoMovieMotionHumanFormation | undefined =
-    formation ?? ensemble.input.formation;
-  if (kept === undefined)
-    throw new Error(`${member.subject} keeps no formation`);
   return {
-    formation: kept,
+    formation,
     slot: member.index,
     ...(end === undefined ? {} : { end }),
     dress: {

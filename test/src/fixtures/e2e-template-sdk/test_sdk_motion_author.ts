@@ -1,13 +1,15 @@
+import assert from "node:assert/strict";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
   IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPerformance,
-  IAutoMovieMotionHumanPrepared,
+  IAutoMovieMotionHumanTemplate,
   IAutoMovieMotionHumanSegment,
   IAutoMovieMotionHumanStand,
   IAutoMovieMotionTarget,
@@ -25,7 +27,6 @@ import {
   AutoMovieMotionHumanPerformance,
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanReach,
-  AutoMovieMotionHumanRefusal,
 } from "@automovie/motions";
 import { TestValidator } from "@nestia/e2e";
 
@@ -47,9 +48,8 @@ import { sdkBody } from "./internal/sdkBody";
  *    order, the shipped verdict report is clean, and the real-time ratio is
  *    printed.
  * 3. Playing `quiet` twice with the same anchor yields a typed anchor refusal.
- * 4. `pressBell` checks its hold with the public
- *    `AutoMovieMotionHumanRefusal.Bound.within` (0.05 to 2 s), so a 5 s hold
- *    is refused as a shipped law refuses a parameter: kind `parameter` on axis
+ * 4. A 5 s `pressBell` hold violates the authored 0.05 to 2 s range.
+ *    Its template reports kind `parameter` on axis
  *    `hold`, the value, the accepted range and the fix, located on performer
  *    `a`'s first `pressBell`.
  *
@@ -60,30 +60,61 @@ import { sdkBody } from "./internal/sdkBody";
 export function test_sdk_motion_author(): void {
   function pressBell(
     context: IAutoMovieMotionHumanActionContext<IPressBell>,
-  ): IAutoMovieMotionHumanPrepared {
-    const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
-      context,
-      { target: context.params.bell, facing: "entry" },
-    );
-    const hold: number = AutoMovieMotionHumanRefusal.Bound.within(
-      "hold",
-      context.params.hold ?? 0.3,
-      0.05,
-      2,
-      "s",
-    );
-    const phases = AutoMovieMotionHumanPhases.sequence(context, {
-      phases: [
-        {
-          name: "reach",
-          length: { type: "transport", reach: 0.5 },
-          event: false,
-        },
-        { name: "press", length: hold, still: true },
-        { name: "release", length: { type: "transport", reach: 0.5 } },
-      ],
+  ): ReturnType<IAutoMovieMotionHumanTemplate<IPressBell>> {
+    const hold: number = context.params.hold ?? 0.3;
+    if (hold < 0.05 || hold > 2)
+      return {
+        success: false,
+        value: null,
+        errors: [{
+          domain: "motion",
+          kind: "parameter",
+          severity: "error",
+          path: "hold",
+          performer: "",
+          act: "",
+          instance: 0,
+          axis: "hold",
+          value: hold,
+          feasible: { kind: "range", minimum: 0.05, maximum: 2, unit: "s" },
+          expected: "0.05 to 2 s",
+          reason: "The bell press must stay within its authored hold interval.",
+          fix: "Set the hold to 0.05 to 2 s.",
+        }],
+      };
+    const focus: ReturnType<typeof AutoMovieMotionHumanFrame.of> =
+      AutoMovieMotionHumanFrame.of(context, {
+        target: context.params.bell,
+        facing: "entry",
+      });
+    if (!focus.success) return focus;
+    const target: IAutoMovieMotionFrameTarget = focus.value;
+    const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"reach" | "press" | "release">> =
+      AutoMovieMotionHumanPhases.sequenceResult(context, {
+        phases: [
+          {
+            name: "reach",
+            length: { type: "transport", reach: 0.5 },
+            event: false,
+          },
+          { name: "press", length: hold, still: true },
+          { name: "release", length: { type: "transport", reach: 0.5 } },
+        ],
+      });
+    const warnings: IAutoMovieMotionError[] = [
+      ...(focus.warnings ?? []),
+      ...(clock.warnings ?? []),
+    ];
+    if (!clock.success) return { ...clock, warnings };
+    const phases: typeof clock.value = clock.value;
+    const gaze: ReturnType<typeof AutoMovieMotionHumanLook.at> = AutoMovieMotionHumanLook.at(context, {
+      phases,
+      start: "start",
+      end: "end",
+      target,
+      recruit: "head",
     });
-    return AutoMovieMotionHumanAuthoring.prepare(context, {
+    const plan: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
       phases,
       base: AutoMovieMotionHumanBase.entered(context, { phases }),
       parts: [
@@ -114,23 +145,18 @@ export function test_sdk_motion_author(): void {
           start: "start",
           back: "end",
         }),
-        AutoMovieMotionHumanLook.at(context, {
-          phases,
-          start: "start",
-          end: "end",
-          target,
-          recruit: "head",
-        }),
+        gaze,
       ],
       decisive: "press",
     });
+    return warnings.length === 0 ? plan : { ...plan, warnings: [...warnings, ...(plan.warnings ?? [])] };
   }
 
   function quiet(
     context: IAutoMovieMotionHumanActionContext<
       Omit<IAutoMovieMotionHumanStand.IParams, "sway">
     >,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof AutoMovieMotionHumanEveryday.stand> {
     return AutoMovieMotionHumanEveryday.stand({
       ...context,
       params: { ...context.params, sway: 0 },
@@ -155,44 +181,48 @@ export function test_sdk_motion_author(): void {
   };
 
   const body: IAutoMovieMotionHumanBody = sdkBody("a");
-  const input = (
+  function input(
     press: IPressBell = { bell: target },
     after: string = "after",
-  ): IAutoMovieMotionHumanPerformance.IInput => ({
-    seed: "sdk-author",
-    performers: [
-      {
-        subject: "a",
-        body,
-        at: { x: 0.4, y: 0, z: 0.2 },
-        yaw: 30,
-        proficiency: { type: "level", level: "trained" },
-      },
-    ],
-    composition: AutoMovieMotionHumanChain.subject("a")
-      .play({
-        name: "quiet",
-        template: quiet,
-        params: { hold: 0.6 },
-        anchor: "settle",
-      })
-      .play({
-        name: "pressBell",
-        template: pressBell,
-        params: press,
-        anchor: "ring",
-      })
-      .play({
-        name: "quiet",
-        template: quiet,
-        params: { hold: 0.4 },
-        anchor: after,
-      }).node,
-  });
+  ): IAutoMovieMotionHumanPerformance.IInput {
+    return {
+      seed: "sdk-author",
+      performers: [
+        {
+          subject: "a",
+          body,
+          at: { x: 0.4, y: 0, z: 0.2 },
+          yaw: 30,
+          proficiency: { type: "level", level: "trained" },
+        },
+      ],
+      composition: AutoMovieMotionHumanChain.subject("a")
+        .play({
+          name: "quiet",
+          template: quiet,
+          params: { hold: 0.6 },
+          anchor: "settle",
+        })
+        .play({
+          name: "pressBell",
+          template: pressBell,
+          params: press,
+          anchor: "ring",
+        })
+        .play({
+          name: "quiet",
+          template: quiet,
+          params: { hold: 0.4 },
+          anchor: after,
+        }).node,
+    };
+  }
 
   const started: number = performance.now();
-  const take: AutoMovieMotionHumanPerformance =
-    new AutoMovieMotionHumanPerformance(input());
+  const played: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> =
+    AutoMovieMotionHumanPerformance.prepare(input());
+  assert.ok(played.success, JSON.stringify(played.success ? [] : played.errors));
+  const take: AutoMovieMotionHumanPerformance = played.value;
   const prepared: number = performance.now() - started;
 
   const segments: readonly IAutoMovieMotionHumanSegment[] = take.segments("a");
@@ -208,7 +238,9 @@ export function test_sdk_motion_author(): void {
     segments[1]?.motion.decisive,
     "press",
   );
-  const press: number = take.time({ of: "ring", event: "press" });
+  const pressed: ReturnType<typeof take.time> = take.time({ of: "ring", event: "press" });
+  assert.ok(pressed.success, JSON.stringify(pressed.success ? [] : pressed.errors));
+  const press: number = pressed.value;
   const fingertip: IAutoMovieVector3 = AutoMovieMotionHumanHandFrame.prepareAt(
     take,
     "a",
@@ -222,29 +254,25 @@ export function test_sdk_motion_author(): void {
   );
   sdkAssertTake("an authored template and a specialized stand", take, prepared);
 
-  let collision: unknown = null;
-  try {
-    new AutoMovieMotionHumanPerformance(input({ bell: target }, "settle"));
-  } catch (error: unknown) {
-    collision = error;
-  }
+  const repeated: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> = AutoMovieMotionHumanPerformance.prepare(
+    input({ bell: target }, "settle"),
+  );
+  const collision: IAutoMovieMotionError | undefined = repeated.success ? undefined : repeated.errors[0];
   TestValidator.predicate(
-    `a repeated playing anchor is refused: ${String(collision)}`,
-    collision instanceof AutoMovieMotionHumanRefusal &&
+    "a repeated playing anchor is refused",
+    collision !== undefined &&
       collision.kind === "parameter" &&
       collision.axis === "anchor" &&
       collision.value === "settle",
   );
 
-  let bounded: unknown = null;
-  try {
-    new AutoMovieMotionHumanPerformance(input({ bell: target, hold: 5 }));
-  } catch (error: unknown) {
-    bounded = error;
-  }
+  const outside: ReturnType<typeof AutoMovieMotionHumanPerformance.prepare> = AutoMovieMotionHumanPerformance.prepare(
+    input({ bell: target, hold: 5 }),
+  );
+  const bounded: IAutoMovieMotionError | undefined = outside.success ? undefined : outside.errors[0];
   TestValidator.predicate(
-    `an authored law refuses its parameter as a shipped one does: ${bounded instanceof AutoMovieMotionHumanRefusal ? `${bounded.kind} on ${bounded.axis} = ${String(bounded.value)} at ${bounded.performer} ${bounded.act}#${bounded.instance}, ${bounded.fix}` : String(bounded)}`,
-    bounded instanceof AutoMovieMotionHumanRefusal &&
+    "an authored law refuses its parameter as a shipped one does",
+    bounded !== undefined &&
       bounded.kind === "parameter" &&
       bounded.axis === "hold" &&
       bounded.value === 5 &&
@@ -255,6 +283,11 @@ export function test_sdk_motion_author(): void {
       bounded.act === "pressBell" &&
       bounded.instance === 1 &&
       bounded.fix.includes("hold"),
+  );
+  TestValidator.equals(
+    "the refused press does not add a motion before the subsequent stand",
+    outside.value.segments("a").map(({ name }: IAutoMovieMotionHumanSegment): string => name),
+    ["quiet", "quiet"],
   );
 }
 

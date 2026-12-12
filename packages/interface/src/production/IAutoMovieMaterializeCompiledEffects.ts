@@ -9,7 +9,7 @@ import type { IAutoMovieWorldDesign } from "./IAutoMovieWorldDesign";
  */
 export namespace IAutoMovieMaterializeCompiledEffects {
   /**
-   * Materialize effect cues into builder-owned deterministic streams.
+   * Materialize effect cues into deterministic streams.
    *
    * A shot contract owns shot-local cues and a production and film pair owns
    * film-global cues; each owner derives a domain-separated stream seed from
@@ -24,10 +24,9 @@ export namespace IAutoMovieMaterializeCompiledEffects {
    * A cue whose zone or recipe is absent materializes nothing, because the
    * owner's validator reports that refusal. Streams are ordered by code-unit
    * cue id, every stream steps at the caller's `fixedStepSeconds`, and each
-   * carries the SHA-256 of its canonical JSON, computed without a Node built-in
-   * and equal to the Node builder digest of the same stream. Bounds, recipe and
-   * intensity are deep copies, so editing a stream never edits the world or the
-   * cue.
+   * carries the SHA-256 of its canonical JSON, computed without a Node built-in.
+   * Bounds, recipe and intensity are deep copies, so editing a stream never
+   * edits the world or the cue.
    */
   export type IProps =
     | IAutoMovieMaterializeCompiledEffectsShot
@@ -58,8 +57,8 @@ export namespace IAutoMovieMaterializeCompiledEffects {
   /** The production and film pair whose identity seeds film-global streams. */
   export interface IFilmSeedOwner {
     /**
-     * Production identity in the film seed domain; identity admission belongs
-     * to materializeProductionFilmEffects.
+     * Production identity in the film seed domain, which the caller supplies
+     * and admits.
      */
     production: string;
     /**

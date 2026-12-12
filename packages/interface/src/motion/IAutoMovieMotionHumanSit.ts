@@ -62,7 +62,11 @@ export namespace IAutoMovieMotionHumanSit {
     /** The seated back; `upright` when absent. */
     back?: "upright" | "lean" | "slump";
 
-    /** Seconds to stay seated after `seated`, at least 0; 1 when absent. */
+    /**
+     * Seconds to stay seated after `seated`, at least 0; 1 when absent.
+     *
+     * @minimum 0
+     */
     hold?: number;
 
     /**

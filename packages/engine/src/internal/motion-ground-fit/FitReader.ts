@@ -7,6 +7,4 @@ import type {
 export type FitReader<Value> = (
   placement: IAutoMovieMotionGroundFit.IProps["placement"],
   ground?: IAutoMovieMotionGround,
-) =>
-  | IAutoMovieMotionGroundFit.ISuccess<Value>
-  | IAutoMovieMotionGroundFit.IFailure;
+) => IAutoMovieMotionGroundFit.IResult<Value>;

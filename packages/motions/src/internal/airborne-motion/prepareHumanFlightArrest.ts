@@ -1,16 +1,21 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { prepareHumanCurve } from "../prepared-tracks/prepareHumanCurve";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Place the virtual root using the uniform-acceleration stages in AutoMovie
@@ -20,7 +25,7 @@ import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
 export function prepareHumanFlightArrest<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IArrest<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, IAutoMovieMotionHumanPreparedPart | null> {
   const { phases, drop, stop }: IAutoMovieMotionHumanFlight.IArrest<Instant> =
     props;
   const start: number = phases.time(props.start);
@@ -28,19 +33,29 @@ export function prepareHumanFlightArrest<Instant extends string>(
   const g: number = AutoMovieEngineGravity.STANDARD;
   const bound: number = props.deceleration ?? 2 * g;
   const hold: number = props.hold ?? 0.4;
-  const entry: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(
-    start,
-  );
+  const entered: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(start);
+  if (!entered.success) return entered;
+  const entry: IAutoMovieMotionHumanPosture = entered.value;
   const stopMaximum: number = entry.root.y - drop;
   const room: number = stopMaximum - stop;
-  const above: typeof AutoMovieMotionHumanRefusal.Bound.above =
-    AutoMovieMotionHumanRefusal.Bound.above;
-  above("drop", drop, 0, "m");
-  above("deceleration", bound, 0, "m/s²");
-  AutoMovieMotionHumanRefusal.Bound.within("hold", hold, 0, Infinity, "s");
-  AutoMovieMotionHumanRefusal.Bound.within("stop", stop, 0, Infinity, "m");
-  if (room <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+  for (const [axis, value, unit, open] of [
+    ["drop", drop, "m", "minimum"], ["deceleration", bound, "m/s²", "minimum"],
+    ["hold", hold, "s", undefined], ["stop", stop, "m", undefined],
+  ] as const) {
+    const admitted = admitHumanNumericRange(axis, value, {
+      kind: "range", minimum: 0, maximum: null, unit, ...(open === undefined ? {} : { open }),
+    });
+    if (!admitted.success) return withContactWarnings(admitted, entered);
+  }
+  const { x, y, z } = entry.root;
+  const times: number[] = [start];
+  const coefficients: number[] = [];
+  const events: IAutoMovieMotionEvent[] = [];
+  const speed: number = Math.sqrt(2 * g * drop);
+  const caught: number = start + speed / g;
+  if (room <= 0) {
+    const finding = refuseHumanMotion({
       kind: "parameter",
       axis: "stop",
       value: stop,
@@ -49,31 +64,30 @@ export function prepareHumanFlightArrest<Instant extends string>(
         : { kind: "range", minimum: 0, maximum: stopMaximum, open: "maximum", unit: "m" },
       reason: "the virtual root has no braking interval left after the drop",
       fix: "set a lower stop or a shorter drop in the animation",
-    });
-
-  const speed: number = Math.sqrt(2 * g * drop);
+    }, context.offset + caught, { x, y: stopMaximum, z });
+    return withContactWarnings({ ...finding, value: prefixFall() }, entered);
+  }
   const braking: number = (g * drop) / room;
-  AutoMovieMotionHumanRefusal.Bound.within(
-    "deceleration",
-    braking,
-    0,
-    bound,
-    "m/s²",
-  );
-  const caught: number = start + speed / g;
+  const admitted = admitHumanNumericRange("deceleration", braking, {
+    kind: "range", minimum: 0, maximum: bound, unit: "m/s²",
+  });
+  if (!admitted.success) return withContactWarnings({ ...admitted, value: prefixFall() }, entered);
   const stopped: number = caught + speed / braking;
   const lowering: number = stopped + hold;
-  above("end", end, lowering, "s");
-
-  const { x, y, z } = entry.root;
-  const times: number[] = [start, caught, stopped];
-  const coefficients: number[] = [];
+  const finishes = admitHumanNumericRange("end", end, {
+    kind: "range", minimum: lowering, maximum: null, unit: "s", open: "minimum",
+  });
+  if (!finishes.success && end <= caught) return withContactWarnings({ ...finishes, value: prefixFall() }, entered);
+  times.push(caught, Math.min(stopped, end));
   segment(y, 0, -g / 2);
   segment(stopMaximum, -speed, braking / 2);
-  if (lowering > stopped) {
-    times.push(lowering);
+  events.push({ name: "caught", time: caught });
+  if (stopped <= end) events.push({ name: "stopped", time: stopped });
+  if (lowering > stopped && end > stopped) {
+    times.push(Math.min(lowering, end));
     segment(stop);
   }
+  if (!finishes.success) return withContactWarnings({ ...finishes, value: place(false) }, entered);
   times.push(end);
   // Flash and Hogan (1985), minimum jerk between two stops. Express the
   // quintic in seconds, in the same power basis as the fall and brake.
@@ -87,13 +101,25 @@ export function prepareHumanFlightArrest<Instant extends string>(
     -6 * stop * rate ** 5,
   );
 
-  const land: number = end / phases.end;
-  return prepareHumanPart({
+  events.push({ name: "land", time: end });
+  return withContactWarnings({ success: true, value: place(true) }, entered);
+
+  function prefixFall(): IAutoMovieMotionHumanPreparedPart | null {
+    const until = Math.min(end, caught, start + Math.sqrt(2 * Math.max(0, y) / g));
+    if (!(until > start)) return null;
+    times.push(until);
+    segment(y, 0, -g / 2);
+    return place(false);
+  }
+
+  function place(landed: boolean): IAutoMovieMotionHumanPreparedPart {
+    const land: number = end / phases.end;
+    return prepareHumanPart({
     tracks: [
       {
         type: "root",
         start,
-        end,
+        end: times.at(-1)!,
         position: { times, width: 3, degree: 5, coefficients },
         rotation: prepareHumanCurve({
           type: "rotation",
@@ -103,21 +129,18 @@ export function prepareHumanFlightArrest<Instant extends string>(
         }),
       },
     ],
-    events: [
-      { name: "caught", time: caught },
-      { name: "stopped", time: stopped },
-      { name: "land", time: end },
-    ],
-    contacts: (["leftFoot", "rightFoot"] as const).map((part) => ({
+    events,
+    contacts: landed ? (["leftFoot", "rightFoot"] as const).map((part) => ({
       part,
       kind: "plant",
       start: land,
       end: land,
       support: { kind: "ground" },
-    })),
-    ends: { kind: "standing" },
+    })) : [],
+    ...(landed ? { ends: { kind: "standing" as const } } : {}),
     flights: 1,
-  });
+    });
+  }
 
   function segment(
     a: number,

@@ -22,10 +22,16 @@ export namespace IAutoMovieDistributePhysicalSupportWrench {
     /**
      * Finite nonnegative cap on total upward normal force, newtons; zero
      * returns no allocations.
+     *
+     * @minimum 0
      */
     maximumForce: number;
 
-    /** Contact points; at most 1024. */
+    /**
+     * Contact points; at most 1024.
+     *
+     * @maxItems 1024
+     */
     points: readonly IContact[];
   }
 
@@ -37,7 +43,11 @@ export namespace IAutoMovieDistributePhysicalSupportWrench {
     /** Finite world point in metres, kept by reference in the output row. */
     point: IAutoMovieVector3;
 
-    /** Finite nonnegative coefficient mu for |fx| + |fz| <= mu * fy. */
+    /**
+     * Finite nonnegative coefficient mu for |fx| + |fz| <= mu * fy.
+     *
+     * @minimum 0
+     */
     friction: number;
   }
 

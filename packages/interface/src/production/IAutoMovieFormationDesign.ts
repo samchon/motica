@@ -25,6 +25,10 @@ export interface IAutoMovieFormationDesign {
    * Integer number of derived slots from 1 through 100,000. Generated output
    * stores bounded chunks and hero exceptions; anonymous slots are regenerated
    * from index and seed and rendered through instancing.
+   *
+   * @minimum 1
+   * @maximum 100000
+   * @multipleOf 1
    */
   count: number;
 
@@ -51,13 +55,19 @@ export interface IAutoMovieFormationDesign {
   /** Finite world-space heading in degrees. */
   facingDeg: number;
 
-  /** Integer deterministic seed from zero through `MAX_SAFE_INTEGER`. */
+  /**
+   * Integer deterministic seed from zero through `MAX_SAFE_INTEGER`.
+   *
+   * @minimum 0
+   * @maximum 9007199254740991
+   * @type int64
+   */
   seed: number;
 
   /**
    * Unique intended formation behaviors for source/review coordination.
    *
-   * These labels are not a builder permission boundary and do not prove that
+   * These labels are not a permission boundary and do not prove that
    * source implemented or avoided a motion.
    */
   capabilities: AutoMovieFormationCapability[];

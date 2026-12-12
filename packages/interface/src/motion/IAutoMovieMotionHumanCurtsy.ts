@@ -12,6 +12,9 @@ export interface IAutoMovieMotionHumanCurtsy {
   /**
    * Additional pelvis drop from the crossed standing posture, as a share of hip
    * height in (0, 0.08]. Defaults to 0.045.
+   *
+   * @exclusiveMinimum 0
+   * @maximum 0.08
    */
   depth?: number;
 

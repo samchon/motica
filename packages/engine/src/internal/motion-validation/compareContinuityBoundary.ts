@@ -17,6 +17,7 @@ export function compareContinuityBoundary(
   root: string,
   tolerances: IAutoMovieContinuityTolerances,
   collector: IAutoMovieViolationCollector,
+  unresolvedOpeningNodes?: ReadonlySet<string>,
 ): void {
   const openingByNode: Map<string, IAutoMovieBeatEndActorState> = new Map(
     opening.actors.map(
@@ -26,6 +27,7 @@ export function compareContinuityBoundary(
     ),
   );
   previous.actors.forEach((prev: IAutoMovieBeatEndActorState): void => {
+    if (unresolvedOpeningNodes?.has(prev.node)) return;
     const open: IAutoMovieBeatEndActorState | undefined = openingByNode.get(
       prev.node,
     );

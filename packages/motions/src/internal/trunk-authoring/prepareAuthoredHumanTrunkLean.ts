@@ -1,22 +1,28 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
 import type {
+  AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanLimits,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieMotionHumanPreparedTrack,
   IAutoMovieMotionHumanTrunk,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
 import { AutoMovieMotionHumanLimits } from "../../authoring/AutoMovieMotionHumanLimits";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { joinHumanParts } from "../part-composition/joinHumanParts";
 import { prepareHumanTrunkWithinReach } from "../trunk-clearance/prepareHumanTrunkWithinReach";
 import type { IHumanTrunkPoseSpinal } from "../trunk-pose/IHumanTrunkPoseSpinal";
-import { prepareHumanTrunkLedInfluence } from "./prepareHumanTrunkLedInfluence";
+import { prepareHumanTrunkInfluence } from "./prepareHumanTrunkInfluence";
+import { prepareHumanTrunkHeldPlants } from "./prepareHumanTrunkHeldPlants";
 import { prepareHumanTrunkStatedLean } from "./prepareHumanTrunkStatedLean";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Lean by an angle or by the least amount that keeps goals within reach.
@@ -24,7 +30,7 @@ import { prepareHumanTrunkStatedLean } from "./prepareHumanTrunkStatedLean";
  * Default forward sharing follows the lumbopelvic rhythm of Esola et al.
  * (1996).
  *
- * @throws {AutoMovieMotionHumanRefusal} `parameter`: on `toward` or `angle`
+ * @returns The fitted lean, or a parameter finding on `toward` or `angle`
  *   when only one of the two is given (fix: give both, or neither with goals
  *   in `within`), or when neither is given with no goals (fix: give a
  *   direction and an angle, or the goals); on `angle` when it is not positive
@@ -40,12 +46,12 @@ import { prepareHumanTrunkStatedLean } from "./prepareHumanTrunkStatedLean";
 export function prepareAuthoredHumanTrunkLean<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanTrunk.ILean<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  const { influence, variations } = prepareHumanTrunkLedInfluence(
-    context,
-    props,
-    props.phases.influence(props),
-  );
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const timed: ReturnType<typeof prepareHumanTrunkInfluence> =
+    prepareHumanTrunkInfluence(context, props);
+  if (!timed.success) return timed;
+  const { influence, variations }: typeof timed.value = timed.value;
+  const filmTime: number = context.offset + influence.start;
   // A lean against a steady force takes the angle whose tangent is the
   // force's share on this body over the body's weight.
   const angle: number | undefined =
@@ -63,25 +69,25 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
     angle === undefined &&
     props.shift !== undefined;
   if (!travel && (props.toward === undefined) !== (angle === undefined))
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: props.toward === undefined ? "toward" : "angle",
       value: props.toward ?? angle,
       reason: "a stated lean needs both a direction and an angle",
       fix: "give toward and angle together, or neither with goals in within",
-    });
+    }, filmTime), timed);
   const goals: readonly IAutoMovieMotionHumanEffectorGoal[] =
     props.within ?? [];
   if (props.toward === undefined && goals.length === 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "toward",
       value: props.toward,
       reason: "the lean names no direction, no angle and no goal",
       fix: "give toward and angle, or the goals the lean keeps within reach",
-    });
+    }, filmTime), timed);
   if (angle !== undefined && angle <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: "angle",
       value: angle,
@@ -94,7 +100,7 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
       },
       reason: `a lean of ${angle} degrees is not positive`,
       fix: "give a positive angle and point toward where the lean goes",
-    });
+    }, filmTime), timed);
   const share: IAutoMovieMotionHumanTrunk.Share = props.share ?? "rhythm";
   // The spine's shares are read only when the spine takes part of the lean.
   const spine: readonly IAutoMovieMotionHumanDefault.INumbered[] =
@@ -132,31 +138,52 @@ export function prepareAuthoredHumanTrunkLean<Instant extends string>(
   );
   const limits: IAutoMovieMotionHumanLimits["joints"] =
     AutoMovieMotionHumanLimits.of(context).joints;
-  return joinHumanParts([
+  const stated: ReturnType<typeof prepareHumanTrunkStatedLean> =
+    props.toward === undefined || (angle === undefined && !travel)
+      ? { success: true, value: [] }
+      : prepareHumanTrunkStatedLean(context, {
+          toward: props.toward,
+          angle: angle ?? 0,
+          share,
+          shift: props.shift ?? 0,
+          weights,
+          influence,
+          ankle:
+            share === "ankles"
+              ? {
+                  left: limits.leftFoot?.flexion,
+                  right: limits.rightFoot?.flexion,
+                }
+              : { left: undefined, right: undefined },
+        });
+  if (!stated.success) return withContactWarnings(stated, timed);
+  const tracks: readonly IAutoMovieMotionHumanPreparedTrack[] = stated.value;
+  // The lean lowers the root onto the planted legs it writes, which keep their
+  // feet on the entered ground.
+  const legs: readonly AutoMovieHumanSide[] = (["left", "right"] as const).filter(
+    (side: AutoMovieHumanSide): boolean =>
+      tracks.some(
+        (track: IAutoMovieMotionHumanPreparedTrack): boolean =>
+          track.type === "limb" && track.limb === `${side}Leg`,
+      ),
+  );
+  const reachable: ReturnType<typeof prepareHumanTrunkWithinReach> = prepareHumanTrunkWithinReach(context, { leans });
+  if (!reachable.success) return withContactWarnings(reachable, timed, stated);
+  const value: IAutoMovieMotionHumanPreparedPart = joinHumanParts([
     prepareHumanPart({
-      tracks:
-        props.toward === undefined || (angle === undefined && !travel)
-          ? []
-          : prepareHumanTrunkStatedLean(context, {
-              toward: props.toward,
-              angle: angle ?? 0,
-              share,
-              shift: props.shift ?? 0,
-              weights,
-              influence,
-              ankle:
-                share === "ankles"
-                  ? {
-                      left: limits.leftFoot?.flexion,
-                      right: limits.rightFoot?.flexion,
-                    }
-                  : { left: undefined, right: undefined },
-            }),
+      tracks,
+      contacts: prepareHumanTrunkHeldPlants(context, {
+        legs,
+        influence,
+        end: props.phases.end,
+        rolls: false,
+      }),
       defaults: spine.map(
         (read: IAutoMovieMotionHumanDefault.INumbered) => read.use,
       ),
       variations,
     }),
-    prepareHumanTrunkWithinReach(context, { leans }),
+    reachable.value,
   ]);
+  return withContactWarnings({ success: true, value }, timed, stated, reachable);
 }

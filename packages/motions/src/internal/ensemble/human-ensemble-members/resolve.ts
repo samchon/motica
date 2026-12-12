@@ -4,11 +4,12 @@ import type {
   IAutoMovieMotionHumanEnsemblePreset,
   IAutoMovieMotionHumanEnsembleRolePick,
   IAutoMovieMotionHumanFormation,
-  IAutoMovieMotionHumanRefusal,
+  IAutoMovieErrorFeasible,
+  IAutoMovieMotionError,
   IAutoMovieProficiency,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { LEVELS as HUMAN_SKILL_LEVELS } from "../../striking-timing/human-skill/LEVELS";
 import { HUMAN_ATTRIBUTE_EFFECTS } from "../HUMAN_ATTRIBUTE_EFFECTS";
 import { HUMAN_ENSEMBLE_PRESETS } from "../HUMAN_ENSEMBLE_PRESETS";
@@ -19,13 +20,14 @@ import type { IPrepared as IHumanFormationPrepared } from "../human-formation/IP
 import { count as humanFormationCount } from "../human-formation/count";
 import { create as humanFormationCreate } from "../human-formation/create";
 import { local as humanFormationLocal } from "../human-formation/local";
-import { prepare as humanFormationPrepare } from "../human-formation/prepare";
 import { rear as humanFormationRear } from "../human-formation/rear";
 import type { Placement } from "./Placement";
 import { flank } from "./flank";
 import { normalizePick } from "./normalizePick";
 import { normalizePlaces } from "./normalizePlaces";
 import { placeOf } from "./placeOf";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * How an ensemble's members are resolved from its input (`HumanEnsemble`):
@@ -42,72 +44,77 @@ import { placeOf } from "./placeOf";
  * @param input The ensemble.
  * @param read Reads a guide's placed root, when the formation follows a
  * guide.
- * @returns The ensemble.
- * @throws {AutoMovieMotionHumanRefusal} When the count, the pool, a distribution, a role or
+ * @returns The ensemble, or a finding when the count, the pool, a distribution, a role or
  * a place cannot be met, naming the ensemble and the axis.
  */
 export function resolve(
   input: IAutoMovieMotionHumanEnsemble.IInput,
   read?: IAutoMovieMotionHumanFormation.Reader,
-): IAutoMovieMotionHumanEnsemble.IEnsemble {
+): IAutoMovieResult<IAutoMovieMotionHumanEnsemble.IEnsemble, IAutoMovieMotionError, null> {
+  const warnings: IAutoMovieMotionError[] = [];
   function refuse(
     axis: string,
     value: unknown,
     reason: string,
     fix: string,
-    feasible?: IAutoMovieMotionHumanRefusal.IFeasible,
-  ): never {
-    throw new AutoMovieMotionHumanRefusal({
+    feasible?: IAutoMovieErrorFeasible,
+  ): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+    return withContactWarnings(refuseHumanMotion({
       kind: "parameter",
       axis: `${input.id}.${axis}`,
       value,
       ...(feasible === undefined ? {} : { feasible }),
       reason,
       fix,
-    });
+    }), { warnings });
   }
   if (input.count <= 0)
-    refuse(
+    return refuse(
       "count",
       input.count,
       "an ensemble has a positive whole number of members",
       "give a positive count",
     );
   if (input.bodies.length === 0)
-    refuse(
+    return refuse(
       "bodies",
       0,
       "an ensemble's body pool is empty",
       "give at least one body",
     );
   if (input.formation !== undefined && input.places !== undefined)
-    refuse(
+    return refuse(
       "places",
       input.places,
       "an ensemble uses a formation or places",
       "give only one source of member placement",
     );
-  const formation: IAutoMovieMotionHumanFormation | undefined =
+  const admitted: ReturnType<typeof humanFormationCreate> | undefined =
     input.formation === undefined
       ? undefined
-      : humanFormationCreate(input.formation);
-  const prepared: IHumanFormationPrepared | undefined =
-    formation === undefined ? undefined : humanFormationPrepare(formation);
-  if (
-    formation !== undefined &&
-    humanFormationCount(formation) < input.count
-  )
-    refuse(
-      "formation",
-      humanFormationCount(formation),
-      `the formation holds ${humanFormationCount(formation)} slots for ${input.count} members`,
-      "give the formation a slot for every member",
-      { kind: "range", minimum: input.count, maximum: null, unit: "" },
-    );
-  const placement: Placement =
-    prepared === undefined
-      ? normalizePlaces(input, refuse)
-      : { type: "formation", prepared };
+      : humanFormationCreate(input.formation, read);
+  if (admitted?.success === false) return { ...admitted, value: null };
+  if (admitted?.warnings !== undefined) warnings.push(...admitted.warnings);
+  const prepared: IHumanFormationPrepared | undefined = admitted?.value;
+  const formation: IAutoMovieMotionHumanFormation | undefined = prepared?.formation;
+  if (formation !== undefined) {
+    const slots: number = humanFormationCount(formation);
+    if (slots < input.count)
+      return refuse(
+        "formation",
+        slots,
+        `the formation holds ${slots} slots for ${input.count} members`,
+        "give the formation a slot for every member",
+        { kind: "range", minimum: input.count, maximum: null, unit: "" },
+      );
+  }
+  let placement: Placement;
+  if (prepared === undefined) {
+    const places: ReturnType<typeof normalizePlaces> = normalizePlaces(input, refuse);
+    if (!places.success) return places;
+    if (places.warnings !== undefined) warnings.push(...places.warnings);
+    placement = places.value;
+  } else placement = { type: "formation", prepared };
 
   // The distributions: the preset's rows, overridden by the input's.
   const preset: IAutoMovieMotionHumanEnsemblePreset | undefined =
@@ -127,6 +134,20 @@ export function resolve(
     input.proficiency ??
       preset?.proficiency ?? { mean: HUMAN_SKILL_LEVELS.trained, spread: 0 };
 
+  const draws: [IAutoMovieMotionHumanAttribute.Name, (index: number) => number][] = [];
+  for (const name of HUMAN_ATTRIBUTE_NAMES) {
+    const distribution: IAutoMovieMotionHumanAttribute.IDistribution | undefined = distributions[name];
+    if (distribution === undefined) continue;
+    const draw: ReturnType<typeof humanAttributeDraw> = humanAttributeDraw(input.seed, input.id, name, distribution);
+    if (!draw.success) return withContactWarnings(draw, { warnings });
+    if (draw.warnings !== undefined) warnings.push(...draw.warnings);
+    draws.push([name, draw.value]);
+  }
+  const proficiencyDraw: ReturnType<typeof humanAttributeDraw> = humanAttributeDraw(input.seed, input.id, "proficiency", proficiency);
+  if (!proficiencyDraw.success) return withContactWarnings(proficiencyDraw, { warnings });
+  if (proficiencyDraw.warnings !== undefined) warnings.push(...proficiencyDraw.warnings);
+  const origin: IAutoMovieMotionHumanFormation.IFrameResult | undefined = prepared?.frame(0);
+
   // Each member's own draws, keyed by its index.
   const drawn: IAutoMovieMotionHumanEnsemble.IMember[] = [];
   for (let index: number = 0; index < input.count; ++index) {
@@ -134,25 +155,8 @@ export function resolve(
     const attributes: Partial<
       Record<IAutoMovieMotionHumanAttribute.Name, number>
     > = {};
-    for (const name of HUMAN_ATTRIBUTE_NAMES) {
-      const d: IAutoMovieMotionHumanAttribute.IDistribution | undefined =
-        distributions[name];
-      if (d !== undefined)
-        attributes[name] = humanAttributeDraw(
-          input.seed,
-          input.id,
-          index,
-          name,
-          d,
-        );
-    }
-    const p: number = humanAttributeDraw(
-      input.seed,
-      input.id,
-      index,
-      "proficiency",
-      proficiency,
-    );
+    for (const [name, draw] of draws) attributes[name] = draw(index);
+    const p: number = proficiencyDraw.value(index);
     const axes: Partial<Record<IAutoMovieProficiency.Axis, number>> = {};
     if (attributes.discipline !== undefined)
       for (const axis of HUMAN_ATTRIBUTE_EFFECTS.discipline.axes)
@@ -164,20 +168,27 @@ export function resolve(
           input.bodies.length,
       ),
     );
-    const slot: IAutoMovieMotionHumanFormation.ILocal | null =
-      formation === undefined ? null : humanFormationLocal(formation, index);
-    const place: IAutoMovieMotionHumanEnsemble.IPlace =
-      placement.type === "formation"
-        ? placeOf(placement.prepared.slot(index)(0, read))
-        : placement.type === "rule"
-          ? placement.read(index)
-          : (placement.values[index] ??
-            refuse(
-              "places",
-              placement.values.length,
-              `${placement.values.length} places for ${input.count} members`,
-              "give a place for every member",
-            ));
+    let slot: IAutoMovieMotionHumanFormation.ILocal | null = null;
+    let place: IAutoMovieMotionHumanEnsemble.IPlace;
+    if (placement.type === "formation") {
+      const local: ReturnType<typeof humanFormationLocal> =
+        humanFormationLocal(placement.prepared.formation, index);
+      if (!local.success) return withContactWarnings(local, { warnings });
+      if (local.warnings !== undefined) warnings.push(...local.warnings);
+      slot = local.value;
+      place = placeOf(origin!, slot);
+    } else if (placement.type === "rule") place = placement.read(index);
+    else {
+      const listed: IAutoMovieMotionHumanEnsemble.IPlace | undefined = placement.values[index];
+      if (listed === undefined)
+        return refuse(
+          "places",
+          placement.values.length,
+          `${placement.values.length} places for ${input.count} members`,
+          "give a place for every member",
+        );
+      place = listed;
+    }
     drawn.push({
       index,
       subject,
@@ -205,26 +216,23 @@ export function resolve(
     );
     const pick: IAutoMovieMotionHumanEnsembleRolePick | undefined =
       normalizePick(spec.pick);
-    const candidates: IAutoMovieMotionHumanEnsemble.IMember[] =
-      pick?.type === "indices"
-        ? pick.indices.map(
-            (
-              i: number,
-              k: number,
-              all: readonly number[],
-            ): IAutoMovieMotionHumanEnsemble.IMember =>
-              drawn[i] !== undefined &&
-              roled[i] === null &&
-              all.indexOf(i) === k
-                ? drawn[i]!
-                : refuse(
-                    `roles.${role}.pick`,
-                    i,
-                    `member ${i} does not exist, already has a role or is picked twice`,
-                    "pick distinct free members by index",
-                  ),
-          )
-        : pick?.rank === "front"
+    let candidates: IAutoMovieMotionHumanEnsemble.IMember[];
+    if (pick?.type === "indices") {
+      candidates = [];
+      const seen: Set<number> = new Set();
+      for (const i of pick.indices) {
+        const candidate: IAutoMovieMotionHumanEnsemble.IMember | undefined = drawn[i];
+        if (candidate === undefined || roled[i] !== null || seen.has(i))
+          return refuse(
+            `roles.${role}.pick`,
+            i,
+            `member ${i} does not exist, already has a role or is picked twice`,
+            "pick distinct free members by index",
+          );
+        candidates.push(candidate);
+        seen.add(i);
+      }
+    } else candidates = pick?.rank === "front"
           ? free.filter(
               (m: IAutoMovieMotionHumanEnsemble.IMember): boolean =>
                 m.slot === null || m.slot.rank === 0,
@@ -244,7 +252,7 @@ export function resolve(
               ? flank(free, formation)
               : free;
     if (spec.count < 0 || spec.count > candidates.length)
-      refuse(
+      return refuse(
         `roles.${role}`,
         spec.count,
         `the role ${role} asks ${spec.count} members and ${candidates.length} can take it`,
@@ -273,5 +281,9 @@ export function resolve(
       };
     },
   );
-  return { input, members };
+  return {
+    success: true,
+    value: { input, members },
+    ...(warnings.length === 0 ? {} : { warnings }),
+  };
 }

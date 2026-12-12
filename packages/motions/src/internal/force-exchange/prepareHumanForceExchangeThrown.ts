@@ -8,6 +8,7 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieIntegrateAirborneRotation,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanForce,
@@ -17,10 +18,11 @@ import type {
   IAutoMovieResolveCenterOfMass,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
+  IAutoMovieTrajectoryIntegrationError,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeading } from "../body-kinematics/humanPostureHeading";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareResolveHumanPosture } from "../body-kinematics/prepareResolveHumanPosture";
@@ -37,6 +39,8 @@ import { prepareForceExchangeTurnIn } from "./prepareForceExchangeTurnIn";
 import { prepareHumanForceExchangeFrozen } from "./prepareHumanForceExchangeFrozen";
 import { prepareHumanForceExchangeSite } from "./prepareHumanForceExchangeSite";
 import { prepareHumanForceExchangeSwing } from "./prepareHumanForceExchangeSwing";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * A drawn body's throw over a thrower's fulcrum from its break.
@@ -49,7 +53,8 @@ export function prepareHumanForceExchangeThrown(
   context: IAutoMovieMotionHumanActionContext,
   answered: IHumanForceExchangeAnswer,
   props: IAutoMovieMotionHumanForce.IFulcrum,
-): IHumanForceExchangeThrow {
+  actionStart: number,
+): IAutoMovieResult<IHumanForceExchangeThrow, IAutoMovieMotionError, IHumanForceExchangeThrow | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const model: IAutoMovieResolveCenterOfMass.IModel = answered.stance.model;
   const direction: IAutoMovieVector3 = answered.direction;
@@ -63,7 +68,7 @@ export function prepareHumanForceExchangeThrown(
   const point: IAutoMovieVector3 = prepareHumanForceExchangeSite(thrower.body, {
     type: "region",
     region: props.fulcrum,
-  })(thrower.prepareBones()(context.offset + broken));
+  })(thrower.prepareBones()(context.offset + actionStart + broken));
 
   // The swing's plane holds the vertical and the pull; its axis turns the
   // vertical toward the pull.
@@ -118,14 +123,14 @@ export function prepareHumanForceExchangeThrown(
     end: answered.span - (broken - answered.onset),
   });
   if (swing === null)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "outcome",
       value: "drawn",
       feasible: null,
       reason: `the momentum the pull left does not carry the body over ${props.by}'s ${props.fulcrum}: at the break the centre stands ${(centre.y - point.y).toFixed(3)} m above the fulcrum and ${AutoMovieEngineVector3.dot(r, direction).toFixed(3)} m along the pull, ${((start * 180) / Math.PI).toFixed(1)} degrees from its vertical, turning at ${rate0.toFixed(3)} rad/s`,
       fix: "pull harder, or bring the fulcrum under the body's centre",
-    });
+    }, context.offset + broken, point);
   const turnAt: (angle: number) => IAutoMovieQuaternion = prepareForceExchangeTurnAt(
     axis,
     start,
@@ -195,7 +200,7 @@ export function prepareHumanForceExchangeThrown(
           (): IAutoMovieResolvedBones => local,
         )(0)
       : undefined;
-  const flight: IAutoMovieIntegrateAirborneRotation.IFlight =
+  const rotation: ReturnType<typeof AutoMovieEngineMotionAirborneRotation.prepareIntegrate> =
     AutoMovieEngineMotionAirborneRotation.prepareIntegrate({
       history:
         fixed ?? ((): IAutoMovieIntegrateAirborneRotation.IInstant => rigid!),
@@ -206,6 +211,7 @@ export function prepareHumanForceExchangeThrown(
       ),
       momentum,
     });
+  const flight: IAutoMovieIntegrateAirborneRotation.IFlight = rotation.value;
   const turnIn: (flown: number) => IAutoMovieQuaternion = prepareForceExchangeTurnIn(
     flight,
     inverse,
@@ -223,20 +229,24 @@ export function prepareHumanForceExchangeThrown(
     path,
     turnIn,
   );
-  let land: number = fall;
+  const available: number = Math.min(fall, flight.end);
+  let shown: number = available;
+  let landed: boolean = false;
   for (
     let flown: number = 0;
-    flown <= fall;
+    flown <= available;
     flown += AutoMovieEngineMotionTrajectory.integrateMotionTrajectoryStep()
   )
     if (lowest(flown) <= 0) {
-      land = flown;
+      shown = flown;
+      landed = true;
       break;
     }
-  const flownMost: number = land;
-  return {
+  if (!landed && lowest(available) <= 0) landed = true;
+  const flownMost: number = shown;
+  const value: IHumanForceExchangeThrow = {
     release: swing.release,
-    land: swing.release + land,
+    end: swing.release + shown,
     posture: (t: number): IAutoMovieMotionHumanPosture => {
       if (t < swing.release)
         return {
@@ -258,4 +268,16 @@ export function prepareHumanForceExchangeThrown(
       };
     },
   };
+  const warnings: IAutoMovieMotionError[] = (rotation.warnings ?? []).map(report);
+  const notices: Pick<ReturnType<typeof prepareHumanForceExchangeThrown>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  if (rotation.success || landed) return { success: true, value, ...notices };
+  return { success: false, value, errors: rotation.errors.map(report), ...notices };
+
+  function report(source: IAutoMovieTrajectoryIntegrationError): IAutoMovieMotionError {
+    return toHumanMotionError({
+      kind: "reach", axis: "rotation", value: source.time,
+      reason: source.reason, fix: source.fix, source,
+    }, context.offset + actionStart + broken + swing!.release + source.time, path(source.time), source.severity);
+  }
 }

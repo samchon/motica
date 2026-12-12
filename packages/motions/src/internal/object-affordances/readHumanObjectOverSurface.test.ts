@@ -5,7 +5,7 @@ import type { IAutoMovieMotionHumanProp } from "@automovie/interface";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { readHumanObjectOverSurface } from "./readHumanObjectOverSurface";
+import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 
 const identity = { x: 0, y: 0, z: 0, w: 1 };
 
@@ -31,7 +31,7 @@ describe("readHumanObjectOverSurface", async () => {
 
   test("measures signed height and inward edge margin over a surface outline and reports outside distance on miss", () => {
     // Desk top spans x in [0.5, 1.5], z in [1.7, 2.3], y = 0.75.
-    const over = readHumanObjectOverSurface(context, {
+    const over = AutoMovieMotionHumanObject.over(context, {
       prop: "desk",
       site: "top",
       time: 0,
@@ -42,11 +42,12 @@ describe("readHumanObjectOverSurface", async () => {
     });
     assert.equal(over.success, true);
     if (over.success) {
-      assert.ok(nclose(over.height, 0.2, 1e-12));
-      assert.ok(nclose(over.inside, 0.15, 1e-12));
+      assert.ok(over.value);
+      assert.ok(nclose(over.value.height, 0.2, 1e-12));
+      assert.ok(nclose(over.value.inside, 0.15, 1e-12));
     }
 
-    const outside = readHumanObjectOverSurface(context, {
+    const outside = AutoMovieMotionHumanObject.over(context, {
       prop: "desk",
       site: "top",
       time: 0,
@@ -57,9 +58,11 @@ describe("readHumanObjectOverSurface", async () => {
     });
     assert.equal(outside.success, false);
     if (!outside.success) {
-      assert.equal(outside.kind, "reach");
-      assert.equal(outside.axis, "target");
-      assert.ok(nclose(Number(outside.value), 0.25, 1e-12));
+      const finding = outside.errors[0]!;
+      assert.equal(finding.kind, "reach");
+      assert.equal(finding.path, "target");
+      assert.ok(nclose(Number(finding.value), 0.25, 1e-12));
+      assert.deepEqual(finding.location?.point, { x: 1.75, y: 0.85, z: 2 });
     }
   });
 });

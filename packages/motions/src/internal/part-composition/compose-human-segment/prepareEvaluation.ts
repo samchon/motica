@@ -54,7 +54,7 @@ export function prepareEvaluation(
           own,
           spans,
           sample: (t: number): IAutoMovieMotionFrameSample =>
-            poseInput(frame.at(t)),
+            poseInput(frame.pose(t)),
         };
       }
       const frame: ReturnType<typeof prepareLiveHumanFrame> =
@@ -62,8 +62,8 @@ export function prepareEvaluation(
       return {
         own,
         spans,
-        sample: (t, before): IAutoMovieMotionFrameSample =>
-          poseInput(frame.at(before!, t)),
+        sample: (t: number, before?: (time: number) => IAutoMovieMotionHumanPosture): IAutoMovieMotionFrameSample =>
+          poseInput(frame.pose(before!, t)),
       };
     },
   );

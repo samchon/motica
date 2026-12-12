@@ -16,14 +16,13 @@ export namespace AutoMovieArchetypeCookingPot {
    *   dimensions in its bands. The ID defaults to `vessel`.
    * @param seed Numeric seed for omitted mass. Seedless masses are 1.1
    *   kilograms for the saucepan and 2.4 for the stockpot.
-   * @returns The joined pot with its opening, supported inner floor and grips.
-   * @throws {AutoMovieArchetypeRefusal} If the kind or fixed value is
-   *   inadmissible.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeCookingPot.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCookingPot.Affordance,
     AutoMovieArchetypeCookingPot.Dimension
   > {

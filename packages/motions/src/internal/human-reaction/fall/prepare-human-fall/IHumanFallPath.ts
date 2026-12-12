@@ -6,5 +6,9 @@ import type { IDescent } from "./IDescent";
 export interface IHumanFallPath {
   measure: IAutoMovieMotionHumanFlightFallen;
   inflated?: number;
+  /** Actual opening elapsed time when descent ends during inflation. */
+  opened?: number;
+  /** A prepared descent prefix that stops before a confirmed landing. */
+  landed?: false;
   at: IDescent["at"];
 }

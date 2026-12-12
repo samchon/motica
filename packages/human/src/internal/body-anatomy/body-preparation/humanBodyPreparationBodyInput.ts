@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLane,
   IAutoMovieHumanBodySources,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyLaneInterimOf } from "../body-lane-interim/humanBodyLaneInterimOf";
@@ -8,17 +10,22 @@ import { humanBodyLaneInterimOf } from "../body-lane-interim/humanBodyLaneInteri
 /** Prepare the same lazy original factories, without evaluating unrelated siblings. */
 export function humanBodyPreparationBodyInput(
   context: IAutoMovieHumanBodySources.IOriginal,
-): IAutoMovieHumanBodyLane.IInput {
-  if (context.body !== undefined) return context.body;
-  return humanBodyLaneInterimOf({
+): IAutoMovieResult<IAutoMovieHumanBodyLane.IInput, IAutoMovieGeometryError, null> {
+  if (context.body !== undefined) return { success: true, value: context.body };
+  const trunk = context.trunkSolution();
+  if (!trunk.success) return trunk;
+  const boundary = context.neckBoundary();
+  if (!boundary.success) return boundary;
+  const value = humanBodyLaneInterimOf({
     params: context.params,
-    solution: context.trunkSolution(),
+    solution: trunk.value,
     scale: context.limbs.legs.scale,
     stature: context.stature,
     crotch: context.limbs.crotch,
     trunk: context.trunkInputs,
-    neckConnection: context.neckBoundary().connection,
+    neckConnection: boundary.value.connection,
     sources: context.limbSources(),
     frame: context.frame,
   });
+  return { success: true, value };
 }

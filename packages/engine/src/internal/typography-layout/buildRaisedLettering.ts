@@ -6,6 +6,7 @@ import type {
   IAutoMoviePlanarRegion,
 } from "@automovie/interface";
 
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import { extrudePlanarRegion } from "../planar-region/extrudePlanarRegion";
 import { TOLERANCE } from "./TOLERANCE";
 import { layoutText } from "./layoutText";
@@ -19,7 +20,9 @@ export function buildRaisedLettering(
       `Raised lettering depth must be positive, not ${props.depth}`,
     );
   const tolerance: number = props.tolerance ?? TOLERANCE;
-  const layout: IAutoMovieLayoutText.IResult = layoutText(props);
+  const checked: ReturnType<typeof layoutText> = layoutText(props);
+  if (!checked.success) throw new Error(checked.errors[0]!.reason);
+  const layout: IAutoMovieLayoutText.IResult = checked.value;
   const glyphs: Map<number, IAutoMovieFontGlyph> = new Map(
     props.font.glyphs.map(
       (glyph: IAutoMovieFontGlyph): [number, IAutoMovieFontGlyph] => [
@@ -38,14 +41,18 @@ export function buildRaisedLettering(
     let solid: IAutoMovieMesh[] | undefined = solids.get(placed.codePoint);
     if (solid === undefined) {
       const glyph: IAutoMovieFontGlyph = glyphs.get(placed.codePoint)!;
-      solid = regionsOfGlyph(glyph, layout.scale, tolerance).map(
+      const regions: ReturnType<typeof regionsOfGlyph> = regionsOfGlyph(glyph, layout.scale, tolerance);
+      if (!regions.success) throw new Error(regions.errors[0]!.reason);
+      solid = regions.value.map(
         (region: IAutoMoviePlanarRegion): IAutoMovieMesh => {
           try {
-            return extrudePlanarRegion({
+            const extruded = extrudePlanarRegion({
               outer: region.outer,
               ...(region.holes === undefined ? {} : { holes: region.holes }),
               depth: props.depth,
             });
+            if (!extruded.success) throw new Error(readGeometryFailureReason(extruded));
+            return extruded.value;
           } catch (error) {
             throw new Error(
               `Glyph U+${glyph.codePoint.toString(16).toUpperCase().padStart(4, "0")} "${String.fromCodePoint(glyph.codePoint)}" cannot be extruded: ${(error as Error).message}`,

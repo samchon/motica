@@ -1,3 +1,5 @@
+import { readHumanPersonFrameTarget } from "../reference-frames/readHumanPersonFrameTarget";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionFrameTarget,
@@ -5,7 +7,6 @@ import type {
   IAutoMovieMotionHumanCloseStrike,
   IAutoMovieMotionHumanGuard,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -14,9 +15,7 @@ import {
 import {
   AutoMovieMotionHumanBase,
 } from "../../authoring/AutoMovieMotionHumanBase";
-import {
-  AutoMovieMotionHumanCut,
-} from "../../authoring/AutoMovieMotionHumanCut";
+import { defineHumanCuts } from "../action-cuts/defineHumanCuts";
 import {
   AutoMovieMotionHumanFrame,
 } from "../../authoring/AutoMovieMotionHumanFrame";
@@ -41,47 +40,47 @@ import {
 import {
   AutoMovieMotionHumanWeapon,
 } from "../../authoring/AutoMovieMotionHumanWeapon";
-import {
-  AutoMovieMotionHumanRefusal,
-} from "../../law/AutoMovieMotionHumanRefusal";
 import { STRIKING_RANGES } from "./STRIKING_RANGES";
 import { CLOSE_TURN } from "./prepare-human-close-strike/CLOSE_TURN";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /** Prepares the selected close-range staged action and recovery. */
 export function prepareHumanCloseStrike(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCloseStrike.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const p: IAutoMovieMotionHumanCloseStrike.IParams = context.params;
   if (p.feint !== undefined && (p.feint <= 0 || p.feint >= 1))
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "feint",
       value: p.feint,
       feasible: { kind: "range", minimum: 0, maximum: 1, unit: "", open: "both" },
       reason: `a feint shows ${p.feint} of the delivery`,
       fix: "give a feint share between 0 and 1",
-    });
+    }]);
   if (p.at.kind === "none")
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "at",
       value: p.at.kind,
       reason: "a close strike lands on something within the forearm's length",
       fix: "aim the strike at a person, a prop or a point",
-    });
+    }]);
   const stance: IAutoMovieMotionHumanGuard.IStance = AutoMovieMotionHumanGuard.stance(
     context,
   );
   const side: AutoMovieHumanSide = p.arm === "lead" ? stance.lead : stance.rear;
   const spinning: boolean =
     p.technique === "spinningElbow" || p.technique === "spinningBackfist";
-  const target: IAutoMovieMotionFrameTarget = AutoMovieMotionHumanFrame.of(
+  const resolved: ReturnType<typeof AutoMovieMotionHumanFrame.of> = AutoMovieMotionHumanFrame.of(
     context,
     {
       target: p.at,
       facing: "entry",
     },
   );
+  if (!resolved.success) return resolved;
+  const target: IAutoMovieMotionFrameTarget = resolved.value;
   const delivery: number = AutoMovieMotionHumanVariation.quantity(context, {
     range: STRIKING_RANGES.punchDelivery,
   }).value;
@@ -96,9 +95,8 @@ export function prepareHumanCloseStrike(
     recovery,
     [0.4, 0.6],
   );
-  const phases: IAutoMovieMotionHumanPhases<
-    "turn" | "take" | "drive" | "impact" | "hold" | "start" | "end" | "launch" | "recovered"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"turn" | "take" | "drive" | "impact" | "hold" | "start" | "end" | "launch" | "recovered", "launch" | "recovered">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
     ...(p.manner === undefined ? {} : { manner: p.manner }),
     phases: [
       { name: "turn", length: turning, event: false },
@@ -109,17 +107,21 @@ export function prepareHumanCloseStrike(
     ],
     names: { start: "launch", end: "recovered" },
   });
+  if (!clock.success) return withContactWarnings(clock, resolved);
+  const phases: IAutoMovieMotionHumanPhases<"turn" | "take" | "drive" | "impact" | "hold" | "start" | "end" | "launch" | "recovered"> = clock.value;
   const turn: number = AutoMovieMotionHumanGuard.yaw(
     CLOSE_TURN[p.technique][p.arm === "lead" ? "lead" : "rear"],
     stance.rear,
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
-    interrupts: AutoMovieMotionHumanCut.table({
+  return withContactWarnings(AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    interrupts: defineHumanCuts({
       rows: [
         { target: "closeStrike", window: { start: "impact", end: 1 }, blend: 0.12 },
         { target: "punch", window: { start: "impact", end: 1 }, blend: 0.12 },
+        { target: "defend", window: { start: "impact", end: 1 }, blend: 0.1 },
       ],
     }),
+    family: "closeStrike",
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -131,7 +133,6 @@ export function prepareHumanCloseStrike(
               target,
               outcome:
                 p.feint !== undefined ? { type: "feint", share: p.feint } : { type: "land" },
-              peak: STRIKING_RANGES.punchPeak,
               start: "drive",
               time: "impact",
               end: "end",
@@ -146,9 +147,7 @@ export function prepareHumanCloseStrike(
                         type: "goal",
                         goal: {
                           effector: { type: "hand", side: "left", surface: "palm" },
-                          target: AutoMovieMotionHumanFrame.of(context, {
-                            target: { kind: "person", subject: p.at.subject, region: "neckRight" },
-                          }),
+                          target: readHumanPersonFrameTarget({ kind: "person", subject: p.at.subject, region: "neckRight" }),
                           align: "contact",
                           track: "live",
                         },
@@ -167,9 +166,7 @@ export function prepareHumanCloseStrike(
                         type: "goal",
                         goal: {
                           effector: { type: "hand", side: "right", surface: "palm" },
-                          target: AutoMovieMotionHumanFrame.of(context, {
-                            target: { kind: "person", subject: p.at.subject, region: "neckLeft" },
-                          }),
+                          target: readHumanPersonFrameTarget({ kind: "person", subject: p.at.subject, region: "neckLeft" }),
                           align: "contact",
                           track: "live",
                         },
@@ -252,5 +249,5 @@ export function prepareHumanCloseStrike(
           ]),
     ],
     decisive: "impact",
-  });
+  }), resolved, clock);
 }

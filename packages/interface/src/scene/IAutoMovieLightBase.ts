@@ -31,17 +31,18 @@ export interface IAutoMovieLightBase {
    * nits (candela per square metre) for an area panel. Three's rectangular-area
    * power convention is luminous flux in lumens equal to intensity times width
    * times height times PI.
+   *
+   * @minimum 0
    */
   intensity: number;
 
   /**
-   * Whether this source casts a shadow map. Omitted preserves legacy output.
+   * Whether this source casts a shadow map; omitted casts none.
    *
    * What this light would cast, not what the frame renders: a scene's
    * `environment.shadows.enabled` is the master switch and turning it off
    * renders no shadow map for any light, which is also how the render budget
-   * prices it. A scene declaring no environment leaves the decision to the host
-   * renderer, exactly as it did before environments existed.
+   * prices it. A scene declaring no environment renders no shadow map.
    *
    * Only the three punctual kinds can cast one. A rectangular area source is
    * analytically integrated rather than rasterized from a light-space camera,

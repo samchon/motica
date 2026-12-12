@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftChain } from "@automovie/interface";
 
+import { readGeometryRefusal } from "../../test/engine/geometry/readGeometryRefusal";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import { readLoftChainFrame } from "./readLoftChainFrame";
 
 describe("readLoftChainFrame", () => {
@@ -19,7 +21,7 @@ describe("readLoftChainFrame", () => {
         }),
       ),
     };
-    assert.deepEqual(readLoftChainFrame(chain, 3.5), {
+    assert.deepEqual(requireGeometryValue(readLoftChainFrame(chain, 3.5)), {
       origin: [0, 3.5, 0],
       u: [1, 0, 0],
       v: [0, 0, 1],
@@ -40,6 +42,6 @@ describe("readLoftChainFrame", () => {
         }),
       ),
     };
-    assert.throws(() => readLoftChainFrame(chain, 11), /outside chain plain/);
+    assert.match(readGeometryRefusal(readLoftChainFrame(chain, 11)), /outside chain plain/);
   });
 });

@@ -3,14 +3,16 @@ import type {
   IAutoMovieHumanLegProximal,
   IAutoMovieHumanLegWalk,
   IAutoMovieHumanWalkPart,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
   IAutoMovieViewPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSiteDefinitionOf } from "../../calibration/site-definition/humanSiteDefinitionOf";
 import { humanLegDistalRetain } from "../leg-distal/humanLegDistalRetain";
 import { humanLegWalkReparent } from "./humanLegWalkReparent";
 import { humanLegWalkSource } from "./humanLegWalkSource";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Prepare the actual leg family once; its retained distal interval serves the
@@ -31,7 +33,7 @@ export function humanLegWalkDefine(
   gap: number,
   parent?: IAutoMovieHumanLegProximal.IParent,
 ): IAutoMovieHumanLegWalk.IDefinition {
-  const preparedResult: IAutoMovieResult<IAutoMovieHumanWalkPart.ISource> =
+  const preparedResult: IAutoMovieResult<IAutoMovieHumanWalkPart.ISource, IAutoMovieGeometryError, null> =
     humanLegWalkSource(name, bones, law, gap);
   if (!preparedResult.success)
     return {
@@ -43,7 +45,7 @@ export function humanLegWalkDefine(
           producer: `walk.${name}`,
           level: 2,
           contract: "axis",
-          detail: preparedResult.reason,
+          detail: humanResultReason(preparedResult),
         },
       ],
     };

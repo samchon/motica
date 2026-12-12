@@ -22,13 +22,12 @@ export interface IAutoMovieInstanceSetPlacement
     | "variation"
   > {
   /**
-   * Weighted prototype choices with the default first, or absent when the base
-   * model is the only choice.
-   *
-   * This follows the compiled table, which includes the default. A caller
-   * holding a design prepends `{ id: "default", model, weight: 1 }`.
+   * Weighted prototype choices with the base model's `default` first. A
+   * compiled set's table already is one; a caller holding a design prepends
+   * `{ id: "default", model, weight: 1 }` to the design's own table, which may
+   * be absent.
    */
-  prototypes?: readonly Pick<
+  prototypes: readonly Pick<
     IAutoMovieCompiledInstancePrototype,
     "id" | "model" | "weight"
   >[];

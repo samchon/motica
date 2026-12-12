@@ -33,6 +33,8 @@ export namespace IAutoMovieMotionHumanStand {
     /**
      * How long to stand, seconds, positive; 1.5 when absent (provisional,
      * `stand.SECONDS`): a beat between actions, not a held pose.
+     *
+     * @exclusiveMinimum 0
      */
     hold?: number;
 
@@ -41,6 +43,8 @@ export namespace IAutoMovieMotionHumanStand {
      * performer's own when absent (3 mm times the skill's sway factor, 1.0 to
      * 1.6), and 0 for a stance that keeps exactly still, such as a reference
      * scene a mirror or a difference is read against.
+     *
+     * @minimum 0
      */
     sway?: number;
 

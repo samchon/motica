@@ -1,11 +1,14 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionGround,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionStride,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionFoothold } from "../../motion/AutoMovieEngineMotionFoothold";
+import { readStrideError } from "../motion-stride/readStrideError";
+import { admitKernelResult } from "../validation-shared/admitKernelResult";
 import type { IContact } from "./IContact";
 import { MAX_CANDIDATES } from "./MAX_CANDIDATES";
 import { contact } from "./contact";
@@ -28,13 +31,11 @@ export function findStrideFoothold(
   near: IAutoMovieVector3,
   heading: number,
   contains?: (position: IAutoMovieVector3) => boolean,
-):
-  | IAutoMovieMotionPreparationSuccess<IContact>
-  | IAutoMovieMotionStride.IFailure {
+): IAutoMovieResult<IContact, IAutoMovieConstraintError, null> {
   const { radius }: IAutoMovieMotionStride.IFootholdSearch = search;
   const prepared: ReturnType<typeof prepareFootholdAtPoint> =
     prepareFootholdAtPoint({ ...search, ground, heading });
-  if (!prepared.success) return { success: false, reason: prepared.fix };
+  if (!prepared.success) return admitKernelResult(prepared);
   const fitAt: typeof prepared.value = prepared.value;
   const nominal: ReturnType<typeof fitAt> = fitAt(near.x, near.z);
   if (nominal.success && holds(nominal.value)) return contact(nominal.value);
@@ -47,7 +48,22 @@ export function findStrideFoothold(
       if (tried === MAX_CANDIDATES)
         return {
           success: false,
-          reason: `foothold search unresolved after ${MAX_CANDIDATES} site trials within ${radius} m; increase foothold spacing or reduce the radius`,
+          value: null,
+          errors: [
+            {
+              ...readStrideError(
+                "coverage",
+                "foothold.radius",
+                radius,
+                "A supported foothold within the search budget.",
+                `foothold search unresolved after ${MAX_CANDIDATES} site trials within ${radius} m`,
+                "Increase foothold spacing or reduce the radius.",
+              ),
+              cause: "search",
+              location: { point: near },
+            },
+            ...(nominal.success ? [] : admitKernelResult(nominal).errors),
+          ],
         };
       ++tried;
       const fit: ReturnType<typeof fitAt> = fitAt(
@@ -57,14 +73,32 @@ export function findStrideFoothold(
       if (fit.success && holds(fit.value)) return contact(fit.value);
     }
   }
-  const reason: string = !nominal.success
-    ? nominal.fix
-    : nominal.value.slips
-      ? "the nominal sole slips"
-      : "the grounded nominal sole lies outside the stance range";
+  if (!nominal.success) {
+    const rejected = admitKernelResult(nominal);
+    return {
+      ...rejected,
+      errors: rejected.errors.map((error) => ({ ...error, location: { point: near } })),
+    };
+  }
+  const slips: boolean = nominal.value.slips;
+  const reason: string = slips
+    ? "the nominal sole slips"
+    : "the grounded nominal sole lies outside the stance range";
   return {
     success: false,
-    reason: `no holding foothold found at the sampled sites within ${radius} m (${reason})`,
+    value: null,
+    errors: [{
+      ...readStrideError(
+        "physics",
+        "foothold",
+        slips ? nominal.value.demand : nominal.value.position,
+        "A holding foothold within the stance's range.",
+        `no holding foothold found at the sampled sites within ${radius} m (${reason})`,
+        slips ? "Increase sole friction or use a shallower support." : "Adjust the stance range or foothold search.",
+      ),
+      cause: slips ? "slips" : "range",
+      location: { point: nominal.value.position },
+    }],
   };
 
   function holds(foothold: AutoMovieEngineMotionFoothold.IFoothold): boolean {

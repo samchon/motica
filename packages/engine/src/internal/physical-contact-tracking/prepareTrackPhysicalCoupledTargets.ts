@@ -1,12 +1,14 @@
 import type {
+  IAutoMoviePhysicalCoupledTargetError,
   IAutoMoviePhysicalSimulationInput,
   IAutoMoviePoses,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieEnginePhysicalCoupledTargetError } from "../../physics/AutoMovieEnginePhysicalCoupledTargetError";
 import type { AutoMovieEnginePhysicalTracking } from "../../physics/AutoMovieEnginePhysicalTracking";
 import type { IAutoMovieEnginePhysicalBinding } from "../../physics/IAutoMovieEnginePhysicalBinding";
 import { preparePhysicalContactBindingAdmission } from "../physical-contact-targets/preparePhysicalContactBindingAdmission";
+import { reportPhysicalCoupledTargetError } from "../physical-coupled-targets-error/reportPhysicalCoupledTargetError";
 import { planPhysicalTargetInterval } from "../physical-target-interval/planPhysicalTargetInterval";
 import { preparePhysicalTargetInterval } from "../physical-target-interval/preparePhysicalTargetInterval";
 import type { ICoupledTargetSlot } from "./ICoupledTargetSlot";
@@ -27,7 +29,7 @@ export function prepareTrackPhysicalCoupledTargets(
   input: IAutoMoviePhysicalSimulationInput.IInput,
   bound: IAutoMovieEnginePhysicalBinding,
   preparedBodies: readonly IPhysicalContactTrackingBody[],
-): (bodyIndex: number, moment: ITrackPhysicalCoupledTargetsMoment) => void {
+): (bodyIndex: number, moment: ITrackPhysicalCoupledTargetsMoment) => IAutoMovieResult<null, IAutoMoviePhysicalCoupledTargetError> {
   const nativeRate: number = input.rate * input.substeps!;
   const floor: number = input.floor - input.contactTolerance!;
   const schedule: IAutoMovieEnginePhysicalBinding.ICoupledTargetSchedule =
@@ -57,66 +59,71 @@ export function prepareTrackPhysicalCoupledTargets(
     }
     return byBody;
   });
-  return (bodyIndex, moment): void => {
+  const completed: IAutoMovieResult.ISuccess<null, IAutoMoviePhysicalCoupledTargetError> = { success: true, value: null };
+  return (bodyIndex, moment): IAutoMovieResult<null, IAutoMoviePhysicalCoupledTargetError> => {
     const { step, t } = moment;
     const body = input.bodies[bodyIndex]!;
     const label: string = moment.target.coupledGroup!;
     const slot: ICoupledTargetSlot | undefined = slots[step]?.[bodyIndex];
     if (slot === undefined || slot.group.group !== label)
-      throw new AutoMovieEnginePhysicalCoupledTargetError({
+      return { success: false, value: null, errors: [reportPhysicalCoupledTargetError({
         step,
         group: label,
         members: [body.id],
         kind: "refused",
         reason: "declaration",
         detail: "The frame requires an admitted coupled target group.",
-      });
+      }, t)] };
 
     // Every member reads the caller's snapshot, with authored roots in place.
     const actual: Record<string, IAutoMoviePoses> = { ...moment.scene };
-    const members: ITrackPhysicalCoupledTargetsMember[] =
-      slot.members.map(
-        (prepared: ICoupledTargetStepMember): ITrackPhysicalCoupledTargetsMember => {
-          const member: TrackPhysicalCoupledTargetsBody = prepared.body;
-          let target: TrackPhysicalCoupledTargetsTarget = moment.target;
-          if (member !== body) {
-            const before: boolean = bound.contactReleased[prepared.index] === true;
-            const sampled: ReturnType<
-              ReturnType<
-                typeof AutoMovieEnginePhysicalTracking.prepareSampleTarget
-              >
-            > = prepared.sample(
-              prepared.target,
-              moment.contacts,
-              t,
-              before,
-            );
-            if (sampled.released && !before) {
-              bound.contactReleased[prepared.index] = true;
-              bound.contactReleaseOrder.push(prepared.index);
-            }
-            target = sampled.target;
-          }
-          const revision: number =
-            member === body
-              ? moment.revision
-              : (moment.recovery[member.id]?.revision ?? 0);
-          return {
-            body: member,
-            prepared,
-            target,
-            revision,
-            seed: prepared.seed(
-              target,
-              step,
-              revision,
-              moment.scene,
-            ),
-          };
-        },
-      );
+    const members: ITrackPhysicalCoupledTargetsMember[] = [];
+    for (const prepared of slot.members) {
+      const member: TrackPhysicalCoupledTargetsBody = prepared.body;
+      let target: TrackPhysicalCoupledTargetsTarget = moment.target;
+      if (member !== body) {
+        const before: boolean = bound.contactReleased[prepared.index] === true;
+        const sampled: ReturnType<
+          ReturnType<
+            typeof AutoMovieEnginePhysicalTracking.prepareSampleTarget
+          >
+        > = prepared.sample(
+          prepared.target,
+          moment.contacts,
+          t,
+          before,
+        );
+        if (sampled.released && !before) {
+          bound.contactReleased[prepared.index] = true;
+          bound.contactReleaseOrder.push(prepared.index);
+        }
+        target = sampled.target;
+      }
+      const revision: number =
+        member === body
+          ? moment.revision
+          : (moment.recovery[member.id]?.revision ?? 0);
+      const seed = prepared.seed(target, step, revision, moment.scene);
+      if (!seed.success)
+        return {
+          success: false,
+          value: null,
+          errors: [reportPhysicalCoupledTargetError({
+            step, group: slot.group.group, members: slot.group.members,
+            kind: "refused", reason: "poses",
+            detail: seed.errors.map((error) => error.reason).join("; "),
+          }, t)],
+        };
+      members.push({
+        body: member,
+        prepared,
+        target,
+        revision,
+        seed: seed.value,
+      });
+    }
     for (const member of members) actual[member.body.id] = member.seed.actual;
-    const fit: ReturnType<ReturnType<typeof prepareFitPhysicalCoupledTargetGroup>> =
+    const result: ReturnType<ReturnType<typeof prepareFitPhysicalCoupledTargetGroup>> =
       slot.fit({
         actual,
         members: members.map(
@@ -135,7 +142,9 @@ export function prepareTrackPhysicalCoupledTargets(
             ),
           }),
         ),
-      });
+      }, t);
+    if (!result.success) return result;
+    const fit = result.value;
 
     // Publish only after the whole group converged.
     for (const member of members) {
@@ -159,5 +168,6 @@ export function prepareTrackPhysicalCoupledTargets(
     const { fits } = bound.coupling!;
     if (fits[step] === undefined) fits[step] = [];
     fits[step][slot.position] = fit.report;
+    return completed;
   };
 }

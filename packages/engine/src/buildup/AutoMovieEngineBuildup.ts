@@ -1,12 +1,17 @@
 import type {
   IAutoMovieBuildup,
   IAutoMovieBuildupState,
+  IAutoMovieConstraintError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { resolveBuildup } from "../internal/buildup/resolveBuildup";
+import { prepareBuildup, resolveBuildup } from "../internal/buildup/resolveBuildup";
 
 /** Answers about what a staged build-up shows at each stage. */
 export namespace AutoMovieEngineBuildup {
+  /** Prepare all part intervals once and resolve stages by id. */
+  export const prepare: typeof prepareBuildup = prepareBuildup;
+
   /**
    * Report which parts stand once one stage of a build-up completes.
    *
@@ -14,7 +19,7 @@ export namespace AutoMovieEngineBuildup {
    * counting as before the first, and does not leave at or before `i`. Parts
    * keep input order and identity.
    *
-   * Throws for a duplicated stage id, a part naming an undeclared stage, a
+   * Reports a duplicated stage id, a part naming an undeclared stage, a
    * `leaves` not strictly after `enters`, or an undeclared asked stage.
    *
    * @param buildup Stages in completion order and the staged parts.
@@ -24,7 +29,7 @@ export namespace AutoMovieEngineBuildup {
   export function resolve(
     buildup: IAutoMovieBuildup,
     stage: string,
-  ): IAutoMovieBuildupState {
+  ): IAutoMovieResult<IAutoMovieBuildupState, IAutoMovieConstraintError, null> {
     return resolveBuildup(buildup, stage);
   }
 }

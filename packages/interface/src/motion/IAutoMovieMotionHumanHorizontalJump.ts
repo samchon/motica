@@ -21,6 +21,8 @@ export namespace IAutoMovieMotionHumanHorizontalJump {
     /**
      * The measured jump, metres, positive, from the take-off line to the
      * nearest heel mark, perpendicular to the line.
+     *
+     * @exclusiveMinimum 0
      */
     distance: number;
   }

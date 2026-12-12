@@ -1,8 +1,8 @@
 import { AutoMovieEngineGravity } from "@automovie/engine";
-import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanActionContext, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanStandSettle } from "./IHumanStandSettle";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Refuse a stance whose feet the entry left unplanted too high above the floor:
@@ -12,23 +12,24 @@ import type { IHumanStandSettle } from "./IHumanStandSettle";
  */
 export function prepareRequireStandFloor(
   context: IAutoMovieMotionHumanActionContext,
-  stand: IHumanStandSettle,
-): (duration: number) => void {
+  stand: Pick<IHumanStandSettle, "from" | "middle">,
+): (duration: number) => IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const drop: number = stand.from.y - stand.middle.y;
   const airborne: boolean =
     !context.entry.feet.left.planted && !context.entry.feet.right.planted;
-  return (duration: number): void => {
+  return (duration: number): IAutoMovieResult<undefined, IAutoMovieMotionError, null> => {
     if (
       airborne &&
       ((10 / Math.sqrt(3)) * drop) / (duration * duration) >
         AutoMovieEngineGravity.STANDARD
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return humanValidationFailure(context, [{
         kind: "base",
         axis: "base",
         value: drop,
         reason: `the entry is ${drop.toFixed(2)} m above the floor with no foot planted, so a stand has nothing to land on`,
         fix: "end the preceding action on the floor, for example a wireFlight to standing height or a wireArrest",
-      });
+      }], 0, context.entry.posture.root);
+    return { success: true, value: undefined };
   };
 }

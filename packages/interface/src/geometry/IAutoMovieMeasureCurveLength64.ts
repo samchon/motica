@@ -1,3 +1,6 @@
+import type { IAutoMovieError } from "../errors/IAutoMovieError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { AutoMovieVector3Tuple } from "./AutoMovieVector3Tuple";
 import type { IAutoMovieCurveDomain } from "./IAutoMovieCurveDomain";
 
 /** Data and callback contracts shared by the MeasureCurveLength64 operations. */
@@ -26,6 +29,15 @@ export namespace IAutoMovieMeasureCurveLength64 {
     /** Finite increasing bounds in this derivative's own parameter chart. */
     domain: IAutoMovieCurveDomain;
     /** Original world derivative in mm per domain-parameter unit. */
-    derivative: (parameter: number) => readonly [number, number, number];
+    derivative: (parameter: number) => Readonly<AutoMovieVector3Tuple>;
+  }
+
+  /** Original derivative whose owner may refuse a point in the closed chart. */
+  export interface ICheckedPiece<ErrorT extends IAutoMovieError> {
+    /** Finite increasing bounds in the derivative's parameter chart. */
+    domain: IAutoMovieCurveDomain;
+
+    /** World derivative or the original findings that prevent its realization. */
+    derivative: (parameter: number) => IAutoMovieResult<Readonly<AutoMovieVector3Tuple>, ErrorT, null>;
   }
 }

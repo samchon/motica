@@ -9,16 +9,16 @@ import type {
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanArmPlanned,
   IAutoMovieMotionHumanContactWindow,
-  IAutoMovieMotionHumanEntryState,
   IAutoMovieMotionHumanMountRider,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanProp,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieMotionHumanSurface,
   IAutoMovieQuaternion,
+  IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanArmAnglesAngles } from "../arm-placement/prepareHumanArmAnglesAngles";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import type { ITrajectoryArmGoalArm } from "../arm-targeting/ITrajectoryArmGoalArm";
@@ -39,62 +39,33 @@ import type { IRideGrip } from "./prepareSurfaceBoardRide-operations/IRideGrip";
  * SURFACE_BOARD_GRIP_SECONDS. The board's motion then carries the grip with
  * the deck-local foot plants.
  *
- * Refuse an unsupported foot, a missing handhold or invalid duration.
+ * The caller has admitted the duration, both feet and all handholds.
  * https://pmc.ncbi.nlm.nih.gov/articles/PMC7961430/
  */
 export function prepareSurfaceBoardRide(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSurface.IBoardRideParams>,
-): IAutoMovieMotionHumanActionPlan {
+  support: IAutoMovieMotionHumanPropReader,
+  sides: readonly AutoMovieHumanSide[],
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const { body, entry, params }: typeof context = context;
-  const end: number = AutoMovieMotionHumanRefusal.Bound.above(
-    "duration",
-    params.duration,
-    0,
-    "s",
-  );
-  const sides: readonly ["left", "right"] = ["left", "right"];
-  for (const side of sides)
-    if (
-      !entry.supports.some(
-        (support: IAutoMovieMotionHumanEntryState.ISupport): boolean =>
-          support.part === `${side}Foot` &&
-          (support.kind === "plant" ||
-            support.kind === "bear" ||
-            support.kind === "pivot") &&
-          support.support.kind === "prop" &&
-          support.support.subject === params.on,
-      )
-    )
-      throw new AutoMovieMotionHumanRefusal({
-        kind: "affordance",
-        axis: "on",
-        value: params.on,
-        feasible: null,
-        reason: `board ride needs the ${side} foot on ${params.on} at entry`,
-        fix: "place both feet on the named board before riding it",
-      });
-  const support: IAutoMovieMotionHumanPropReader = context.prop(params.on);
+  const end: number = params.duration;
+  const opening: IAutoMovieRigidTransform = support.frame(context.offset);
+  const warnings: IAutoMovieMotionError[] = [];
+  const errors: IAutoMovieMotionError[] = [];
   const grips: IRideGrip[] = sides.flatMap(
     (side: AutoMovieHumanSide): IRideGrip[] => {
       const id: string | undefined = params.hands?.[side];
       if (id === undefined) return [];
-      if (!Object.hasOwn(support.prop.points, id))
-        throw new AutoMovieMotionHumanRefusal({
-          kind: "affordance",
-          axis: `hands.${side}`,
-          value: id,
-          feasible: {
-            kind: "alternatives",
-            values: Object.keys(support.prop.points),
-          },
-          reason: `${params.on} has no point named ${id}`,
-          fix: "name a point of the support the hand holds",
-        });
-      const placed: IAutoMovieMotionHumanProp.IPlacedPoint = context.prepareAim({
+      const placed: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim({
         kind: "prop",
         subject: params.on,
         point: id,
       })(context.offset);
+      warnings.push(...(placed.warnings ?? []));
+      if (!placed.success) {
+        errors.push(...placed.errors);
+        return [];
+      }
       const affordance: IAutoMovieAffordance | undefined =
         support.prop.affordances?.find(
           (item: IAutoMovieAffordance): boolean => item.id === id,
@@ -103,15 +74,15 @@ export function prepareSurfaceBoardRide(
         affordance === undefined
           ? undefined
           : AutoMovieEngineQuaternion.multiply(
-              support.frame(context.offset).rotation,
+              opening.rotation,
               affordance.frame.rotation,
             );
       return [
         {
           side,
           grip: {
-            point: placed.point,
-            normal: placed.normal,
+            point: placed.value.point,
+            normal: placed.value.normal,
             radius: (affordance?.aperture ?? 0) / 2,
             ...(rotation === undefined
               ? {}
@@ -127,6 +98,7 @@ export function prepareSurfaceBoardRide(
     },
   );
 
+  if (errors.length !== 0) return { success: false, value: null, errors, warnings };
   const placed: IAutoMovieMotionHumanPosture = entry.posture;
   const knee: IAutoMovieMotionHumanPosture["limbs"] = prepareStandingLegs(body)(
     placed.yaw,
@@ -219,7 +191,7 @@ export function prepareSurfaceBoardRide(
     return held;
   }
   const carried: IAutoMovieMotionHumanActionPlan = humanSupportCarryOn(
-    context,
+    context.offset,
     {
       end: end,
       events: [{ name: "ride", time: 0 }],
@@ -227,17 +199,18 @@ export function prepareSurfaceBoardRide(
       physicalWindow: null,
       posture: holding,
     },
-    params.on,
+    support,
+    opening,
   );
   const [first, ...others]: IRideGrip[] = grips;
-  if (first === undefined) return carried;
+  if (first === undefined) return { success: true, value: carried };
   const span: IAutoMovieMotionHumanArmPlanned.ISpan = {
     start: 0,
     ready: reach,
     relax: end,
     end,
   };
-  return trajectoryArmGoal({
+  const value: IAutoMovieMotionHumanActionPlan = trajectoryArmGoal({
     context,
     plan: carried,
     side: first.side,
@@ -250,4 +223,5 @@ export function prepareSurfaceBoardRide(
       }),
     ),
   });
+  return warnings.length === 0 ? { success: true, value } : { success: true, value, warnings };
 }

@@ -46,7 +46,7 @@ export function everydayConversationCases(
       { speaker: "a", start: 0.3, end: 2.8 },
       { speaker: "b", start: 2.8, end: 5.3 },
     ];
-    const glances: IAutoMovieMotionHumanGaze.ILayer[] =
+    const glances: ReturnType<typeof AutoMovieMotionHumanConversation.gaze> =
       AutoMovieMotionHumanConversation.gaze({
         subject: "a",
         partner: "b",
@@ -54,8 +54,9 @@ export function everydayConversationCases(
         random: random(`${name}-a`),
         eyes,
       });
+    if (!glances.success) out.push(FamilyCaseKit.declined(name, glances));
     const performance: IAutoMovieMotionHumanPerformance.IView | null =
-      FamilyCaseKit.attempt(out, name, () =>
+      glances.success ? FamilyCaseKit.attempt(out, name, () =>
         FamilyCaseKit.perform(
           "conversation",
           [
@@ -65,7 +66,7 @@ export function everydayConversationCases(
           {
             type: "parallel",
             parts: [
-              looks(glances, 5.3).node,
+              looks(glances.value, 5.3).node,
               AutoMovieMotionHumanChain.subject("b").play({
                 name: "stand",
                 template: AutoMovieMotionHumanEveryday.stand,
@@ -74,14 +75,14 @@ export function everydayConversationCases(
             ],
           },
         ),
-      );
-    if (performance !== null)
+      ) : null;
+    if (performance !== null && glances.success)
       out.push({
         name,
         times: FamilyCaseKit.times(
           performance,
           0.25,
-          glances.map((g, i) => [g.start, `glance ${i + 1}`] satisfies [number, string]),
+          glances.value.map((g, i) => [g.start, `glance ${i + 1}`] satisfies [number, string]),
         ),
         performers: [
           FamilyCaseKit.figure(performance, c.man, "a"),
@@ -98,7 +99,7 @@ export function everydayConversationCases(
       { speaker: "a", addressee: "c", start: 1.8, end: 3.3 },
       { speaker: "b", addressee: "a", start: 3.6, end: 5.1 },
     ];
-    const glances: IAutoMovieMotionHumanGaze.ILayer[] =
+    const glances: ReturnType<typeof AutoMovieMotionHumanConversation.groupGaze> =
       AutoMovieMotionHumanConversation.groupGaze({
         subject: "a",
         participants: ["a", "b", "c"],
@@ -110,8 +111,9 @@ export function everydayConversationCases(
       ["b", { x: 1.15, y: 0, z: 2.1 }],
       ["c", { x: -1.15, y: 0, z: 2.1 }],
     ];
+    if (!glances.success) out.push(FamilyCaseKit.declined(name, glances));
     const performance: IAutoMovieMotionHumanPerformance.IView | null =
-      FamilyCaseKit.attempt(out, name, () =>
+      glances.success ? FamilyCaseKit.attempt(out, name, () =>
         FamilyCaseKit.perform(
           "conversation",
           [
@@ -121,7 +123,7 @@ export function everydayConversationCases(
           {
             type: "parallel",
             parts: [
-              looks(glances, 5.1).node,
+              looks(glances.value, 5.1).node,
               ...others.map(
                 ([subject]) =>
                   AutoMovieMotionHumanChain.subject(subject).play({
@@ -133,7 +135,7 @@ export function everydayConversationCases(
             ],
           },
         ),
-      );
+      ) : null;
     if (performance !== null) {
       const bones = performance.bones("a");
       // The head's forward yaw, degrees, positive toward the performer's left.

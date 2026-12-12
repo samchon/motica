@@ -1,11 +1,15 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBalance,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrimitive,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { fromClock as humanPhysicsFromClock } from "../law/human-physics/fromClock";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readBalanceWindow } from "../law/human-physics/readBalanceWindow";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareWeightAt } from "../law/human-physics/prepareWeightAt";
 import { unsupported as humanPhysicsUnsupported } from "../law/human-physics/unsupported";
 import type { IHumanTrunkPoseCrouch } from "./IHumanTrunkPoseCrouch";
@@ -31,18 +35,25 @@ import { prepareHumanTrunkPoseCrouched } from "./prepareHumanTrunkPoseCrouched";
  */
 export function humanTrunkPoseCrouch(
   props: IHumanTrunkPoseCrouch,
-  window: IAutoMovieMotionHumanBalance.Window = humanPhysicsFromClock(
-    props,
-    { balance: { by: "hips" } },
-    0,
-    props.clock,
-  ),
-): IAutoMovieMotionHumanPrimitive {
+): IAutoMovieResult<IAutoMovieMotionHumanPrimitive, IAutoMovieMotionError, null> {
+  const requested: ReturnType<typeof readBalanceWindow> = readBalanceWindow(
+    props, { balance: { by: "hips" } }, 0, { end: props.clock.end, events: [] },
+    undefined, () => props.clock.events(),
+  );
+  if (!requested.success) return requested;
+  const window: IAutoMovieMotionHumanBalance.Window = requested.value;
   if (window?.by === "trunk")
-    humanPhysicsUnsupported(
+    return withContactWarnings(humanPhysicsUnsupported(
       window.by,
       "the crouch prescribes the trunk pitch and moves the hips under it",
-    );
+    ), requested);
+  for (const axis of ["depth", "pitch"] as const)
+    if (props[axis] < 0) return withContactWarnings(refuseHumanMotion({
+      kind: "parameter", axis, value: props[axis],
+      feasible: { kind: "range", minimum: 0, maximum: null, unit: axis === "depth" ? "m" : "degrees" },
+      reason: `a crouch's ${axis} cannot be negative`,
+      fix: "give a depth and inclination of zero or more",
+    }), requested);
   const fit: IHumanTrunkPoseCrouchFit = prepareHumanTrunkPoseCrouch(
     props,
     window,
@@ -58,7 +69,7 @@ export function humanTrunkPoseCrouch(
     props.fall,
   );
   const legs: readonly AutoMovieHumanSide[] = props.legs ?? ["left", "right"];
-  return {
+  const value: IAutoMovieMotionHumanPrimitive = {
     channels: [
       "root",
       "trunk",
@@ -72,4 +83,5 @@ export function humanTrunkPoseCrouch(
     ): IAutoMovieMotionHumanPosture =>
       crouched(posture, envelope(t), weightAt(t)),
   };
+  return { ...requested, value };
 }

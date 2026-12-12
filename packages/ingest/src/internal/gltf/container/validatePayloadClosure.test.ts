@@ -80,7 +80,7 @@ describe("validatePayloadClosure", (): void => {
       { message: "buffers[1] cannot use the GLB BIN chunk in this container." },
     );
     assert.throws(() => validatePayloadClosure({ ...glb, bin: null, buffers: [{ byteLength: 1 }] }), {
-      message: "buffers[0] declares 1 bytes but the GLB has no BIN chunk.",
+      message: "buffers[0] declares 1 byte but the GLB has no BIN chunk.",
     });
   });
 });

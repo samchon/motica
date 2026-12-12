@@ -1,7 +1,6 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { playRockPaperScissors } from "../internal/play/playRockPaperScissors";
@@ -41,7 +40,7 @@ export namespace AutoMovieMotionHumanPlay {
    *
    * @param context One player, the selected sign and the shared timing.
    * @returns The player's plan with three pump cues and `reveal` decisive.
-   * @throws {AutoMovieMotionHumanRefusal} On an unsupported entry or an
+   * @throws {Error} On an unsupported entry or an
    *   occupied hand, nonpositive timing, or a refused digit pose.
    * @see https://wrpsa.com/rules
    * @see https://github.com/samchon/automovie/issues/3350
@@ -49,7 +48,7 @@ export namespace AutoMovieMotionHumanPlay {
    */
   export function rockPaperScissors(
     context: IAutoMovieMotionHumanActionContext<IRockPaperScissors>,
-  ): IAutoMovieMotionHumanPrepared {
+  ): ReturnType<typeof playRockPaperScissors> {
     return playRockPaperScissors(context);
   }
 }

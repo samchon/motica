@@ -1,7 +1,10 @@
 import type {
+  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftCoefficientSource,
-  IAutoMovieLoftSectionFrame,
+  IAutoMovieLoftSectionNative,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSplineCurve } from "../../../geometry/AutoMovieEngineSplineCurve";
@@ -11,6 +14,7 @@ import { place } from "../../surface-frame/engineLoftFrame/place";
 import { controls } from "../engineLoftCoefficientSource/controls";
 import { weights as coefficientWeights } from "../engineLoftCoefficientSource/weights";
 import { point as reliefPoint } from "../engineLoftReliefCompose/point";
+import { admitLayerStation } from "../loftChainSampling/admitLayerStation";
 import { readLoftChainFrame } from "../loftChainSampling/readLoftChainFrame";
 import { readLoftChainLayerBracket } from "../loftChainSampling/readLoftChainLayerBracket";
 import type { Entry } from "./Entry";
@@ -26,14 +30,19 @@ import type { Pick } from "./Pick";
 export function lazy(
   chain: IAutoMovieLoftChain,
   s: number,
-): (t: number) => [number, number, number] {
+): IAutoMovieResult<IAutoMovieLoftSectionNative.Reader<AutoMovieVector3Tuple>, IAutoMovieGeometryError, null> {
+  const admitted = admitLayerStation(chain, s);
+  if (!admitted.success) return admitted;
   const layers: readonly IAutoMovieLoftChain.ILayer[] = chain.layers;
-  const [lo, hi]: [number, number] = readLoftChainLayerBracket(chain, s);
+  const bracket = readLoftChainLayerBracket(chain, s);
+  const [lo, hi] = bracket;
   const a: IAutoMovieLoftChain.ILayer = layers[lo]!;
   const b: IAutoMovieLoftChain.ILayer = layers[hi]!;
   const H: number = b.y - a.y;
   const u: number = Math.min(1, Math.max(0, (s - a.y) / H));
-  const f: IAutoMovieLoftSectionFrame = readLoftChainFrame(chain, s);
+  const frame = readLoftChainFrame(chain, s, bracket);
+  if (!frame.success) return frame;
+  const f = frame.value;
   const n: [number, number, number] = normal(f);
   const N: number = chain.order;
 
@@ -115,7 +124,7 @@ export function lazy(
     }
     filled[j] = 1;
   }
-  return (t: number): [number, number, number] => {
+  const value = (t: number): IAutoMovieResult<AutoMovieVector3Tuple, IAutoMovieGeometryError, null> => {
     // The four controls `evaluatePeriodicBSpline` reads at t.
     const i: number = Math.min(
       N - 1,
@@ -132,7 +141,8 @@ export function lazy(
       const h: number = AutoMovieEngineSplineCurve.evaluate(lifted, N, t)[0];
       for (let k: number = 0; k < 3; k++) q[k]! += h * n[k]!;
     }
-    reliefPoint(q, chain.reliefs ?? [], s, t);
-    return q;
+    const relieved: ReturnType<typeof reliefPoint> = reliefPoint(q, chain.reliefs ?? [], s, t);
+    return relieved.success ? { ...relieved, value: q } : relieved;
   };
+  return { ...frame, value };
 }

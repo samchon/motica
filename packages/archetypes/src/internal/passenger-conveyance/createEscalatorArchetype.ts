@@ -2,14 +2,17 @@ import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetypeEscalator } from "../../architecture/AutoMovieArchetypeEscalator";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { ESCALATOR_BANDS } from "./ESCALATOR_BANDS";
 import { ESCALATOR_LANDING } from "./ESCALATOR_LANDING";
 import { ESCALATOR_PLATE } from "./ESCALATOR_PLATE";
@@ -17,6 +20,7 @@ import { ESCALATOR_RAIL_OFFSET } from "./ESCALATOR_RAIL_OFFSET";
 import { ESCALATOR_UNITS } from "./ESCALATOR_UNITS";
 import { profileEscalatorArchetype } from "./profileEscalatorArchetype";
 import { stationEscalatorArchetype } from "./stationEscalatorArchetype";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * An escalator between two floors: a lower landing at `y = 0` before the lower
@@ -27,16 +31,18 @@ import { stationEscalatorArchetype } from "./stationEscalatorArchetype";
 export function createEscalatorArchetype(
   params: AutoMovieArchetypeEscalator.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeEscalator.Affordance,
   AutoMovieArchetypeEscalator.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeEscalator.Dimension> =
     new AutoMovieArchetypeDrawSession(
       "escalator",
       ESCALATOR_UNITS,
       seed,
       params,
+      errors,
     );
   const {
     rise,
@@ -47,8 +53,31 @@ export function createEscalatorArchetype(
     draw.dimensions(ESCALATOR_BANDS);
   const incline: AutoMovieArchetypeEscalator.Incline = params.incline ?? 30;
   const speed: AutoMovieArchetypeEscalator.Speed = params.speed ?? 0.5;
-  if (incline === 35 && (rise > 6 || speed > 0.5))
-    throw new AutoMovieArchetypeRefusal({
+  const inclines: readonly number[] = [27.3, 30, 35];
+  const speeds: readonly number[] = [0.5, 0.65, 0.75];
+  if (!inclines.includes(incline))
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "escalator",
+      axis: "incline",
+      value: incline,
+      feasible: { kind: "alternatives", values: inclines.map(String) },
+      reason: "the escalator has no profile at this inclination",
+      fix: "choose one of the listed inclinations in degrees",
+    }));
+  const speedAdmitted: boolean = speeds.includes(speed);
+  if (!speedAdmitted)
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "escalator",
+      axis: "speed",
+      value: speed,
+      feasible: { kind: "alternatives", values: speeds.map(String) },
+      reason: "the escalator has no profile at this nominal speed",
+      fix: "choose one of the listed speeds in metres per second",
+    }));
+  if (incline === 35 && (rise > 6 || (speedAdmitted && speed > 0.5)))
+    errors.push(createArchetypeError({
       kind: "parameter",
       archetype: "escalator",
       axis: "incline",
@@ -56,7 +85,8 @@ export function createEscalatorArchetype(
       feasible: { kind: "alternatives", values: ["27.3", "30"] },
       reason: "EN 115-1 allows 35 degrees only up to a 6 m rise at 0.5 m/s",
       fix: "choose 30 degrees, or a rise of at most 6 m at 0.5 m/s",
-    });
+    }));
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
 
   // EN 115-1 as KONE 5.7 and 5.9 state it: two horizontal steps and 1.0 m
   // radii at 0.5 m/s up to a 6 m rise, three steps and a 1.5 m upper radius
@@ -88,10 +118,9 @@ export function createEscalatorArchetype(
     material: "steel",
     draw,
   });
-  const profile: AutoMovieArchetypeEscalator.IProfile =
-    profileEscalatorArchetype({
-      dimensions,
-    });
+  const admission = profileEscalatorArchetype({ dimensions });
+  if (!admission.success) return admission;
+  const profile: AutoMovieArchetypeEscalator.IProfile = admission.value;
   const top: IAutoMovieVector3 = stationEscalatorArchetype(
     profile,
     profile.length,
@@ -232,5 +261,5 @@ export function createEscalatorArchetype(
       length: profile.flat,
       aperture: 0.08,
     });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

@@ -122,6 +122,9 @@ export namespace IAutoMovieSolidBlendChain {
      * Interior dimensionless share of the physical chord span, strictly between
      * 0 and 1 and increasing across the supplied sections; caller owns this
      * premise.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
      */
     t: number;
 

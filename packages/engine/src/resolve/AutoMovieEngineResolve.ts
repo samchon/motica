@@ -148,12 +148,12 @@ export namespace AutoMovieEngineResolve {
    *
    * Each track must name a canonical pointer to an existing light and an
    * animatable property carried by its light kind. Untouched lights are
-   * returned by reference. Reconstructed lights retain unanimated fields. Admit
-   * shots before resolving their producer uniqueness.
+   * returned by reference. Refusals retain independently sampled light
+   * properties. Admit shots before resolving producer uniqueness.
    */
   export function resolveShotLighting(
     input: IAutoMovieShotLightingInput,
-  ): IAutoMovieLight[] {
+  ): IAutoMovieShotLightingInput.IResult {
     return resolveShotLightingImplementation(input);
   }
 

@@ -1,7 +1,7 @@
 import type {
   IAutoMovieMotionHumanPreparedPosture,
   IAutoMovieMotionHumanPreparedRoot,
-  IAutoMovieRigidTransform,
+  IAutoMovieMotionHumanPosture, IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
 /** A track that places the body over a window. */
@@ -11,5 +11,5 @@ export interface IPrepareHumanWarpRootRootTrack {
     | IAutoMovieMotionHumanPreparedPosture;
 
   /** The root's world frame the track places. */
-  read: (t: number) => IAutoMovieRigidTransform;
+  read: (t: number, posture: IAutoMovieMotionHumanPosture) => IAutoMovieRigidTransform;
 }

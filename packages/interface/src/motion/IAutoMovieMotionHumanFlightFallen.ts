@@ -1,8 +1,5 @@
 /** A long fall's measure (`AutoMovieMotionHumanFlight.measureFall`). */
 export interface IAutoMovieMotionHumanFlightFallen {
-  /** Measured. */
-  success: true;
-
   /** Seconds from the exit to the canopy's opening; to the landing without one. */
   open: number;
 

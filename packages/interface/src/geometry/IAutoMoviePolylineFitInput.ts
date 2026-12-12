@@ -25,12 +25,18 @@ export interface IAutoMoviePolylineFitInput {
   /** Observation indices with declared independent one-sided tangents. */
   corners: readonly number[];
 
-  /** Positive full-polyline approximation tolerance, millimetres. */
+  /**
+   * Positive full-polyline approximation tolerance, millimetres.
+   *
+   * @exclusiveMinimum 0
+   */
   toleranceMm: number;
 
   /**
    * Positive safe-integer output-span budget; exhaustion throws from the fitter
    * without a coefficient result.
+   *
+   * @exclusiveMinimum 0
    */
   maxSpans: number;
 

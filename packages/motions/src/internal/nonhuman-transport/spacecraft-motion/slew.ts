@@ -1,8 +1,8 @@
-import { AutoMovieEngineMotionAttitude } from "@automovie/engine";
+import { AutoMovieEngineMotionAttitude, type AutoMovieEngineMotionProfile, type IAutoMovieEngineKernelError } from "@automovie/engine";
 import type {
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -12,15 +12,15 @@ import { bindEntityRootMotion } from "../bindEntityRootMotion";
 /**
  * Turn a spacecraft in place between two attitudes at rest.
  *
- * @throws {Error} When the turn's motion profile refuses the drive limits.
  * @see AutoMovieEngineMotionAttitude.prepareSlew
  */
 export function slew<Link extends string>(
   props: AutoMovieMotionSpacecraft.ISlew<Link>,
-): IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>> {
+): IAutoMovieResult<IAutoMovieMotionEntityPlan<Link>, IAutoMovieEngineKernelError<AutoMovieEngineMotionProfile.ProfileRefusal>, null> {
   const position: IAutoMovieVector3 = { ...props.position };
-  const { start, end, at }: AutoMovieEngineMotionAttitude.ISlewPlan =
-    AutoMovieEngineMotionAttitude.prepareSlew(props.turn);
+  const turn: ReturnType<typeof AutoMovieEngineMotionAttitude.prepareSlew> = AutoMovieEngineMotionAttitude.prepareSlew(props.turn);
+  if (!turn.success) return turn;
+  const { start, end, at }: AutoMovieEngineMotionAttitude.ISlewPlan = turn.value;
   return bindEntityRootMotion(props.entity, {
     start,
     end,

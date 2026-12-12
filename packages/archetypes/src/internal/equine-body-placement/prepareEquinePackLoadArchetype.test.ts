@@ -5,19 +5,21 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type { AutoMovieArchetypeEquinePackLoad } from "../../animals/AutoMovieArchetypeEquinePackLoad";
 import { AutoMovieArchetypeHorse } from "../../animals/AutoMovieArchetypeHorse";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { prepareEquinePackLoadArchetype } from "./prepareEquinePackLoadArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 describe("prepareEquinePackLoadArchetype", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "pack" }, 77);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "pack" }, 77));
   const pad = horse.affordance("leftLoad");
   const width: number = pad.width ?? Number.NaN;
   const depth: number = pad.depth ?? Number.NaN;
   const load: AutoMovieArchetypeEquinePackLoad.ILoad = { length: width / 2, height: depth / 2, thickness: 0.2, mass: 30 };
 
   test("builds a box per side, its inner face's centre on its origin", (): void => {
-    const prepared = prepareEquinePackLoadArchetype(horse, load);
+    const prepared = requireArchetypeFixture(prepareEquinePackLoadArchetype(horse, load));
     for (const side of ["leftLoad", "rightLoad"] satisfies AutoMovieArchetypeEquinePackLoad.Side[]) {
       const model = prepared.models[side];
       assert.equal(model.parts.length, 1);
@@ -29,8 +31,8 @@ describe("prepareEquinePackLoadArchetype", (): void => {
   });
 
   test("carries each box on its load contact through the ride", (): void => {
-    const prepared = prepareEquinePackLoadArchetype(horse, load);
-    const ride = AutoMovieArchetypeRide.along(horse, {
+    const prepared = requireArchetypeFixture(prepareEquinePackLoadArchetype(horse, load));
+    const ride = readArchetypeOperation(AutoMovieArchetypeRide.along(horse, {
       start: { x: 0, z: 0, heading: 0 },
       startSpeed: 0,
       cruise: 1,
@@ -38,7 +40,7 @@ describe("prepareEquinePackLoadArchetype", (): void => {
       acceleration: 1,
       deceleration: 1,
       legs: [{ kind: "straight", length: 4 }],
-    });
+    }));
     for (const t of [0, 1.3, ride.duration]) {
       const sample = ride.at(t);
       const at = prepared.at(sample);
@@ -56,7 +58,7 @@ describe("prepareEquinePackLoadArchetype", (): void => {
       { ...load, length: width + 0.01 },
       { ...load, height: depth + 0.01 },
     ])
-      assert.throws((): unknown => prepareEquinePackLoadArchetype(horse, each), AutoMovieArchetypeRefusal);
+      assertArchetypeRefused(prepareEquinePackLoadArchetype(horse, each));
   });
 
   test("admits a load that exactly fits the narrower pad and refuses a millimetre over on its own axis", (): void => {
@@ -66,19 +68,20 @@ describe("prepareEquinePackLoadArchetype", (): void => {
       length: Math.min(width, right.width ?? Number.NaN),
       height: Math.min(depth, right.depth ?? Number.NaN),
     };
-    prepareEquinePackLoadArchetype(horse, fit);
+    assert.equal(prepareEquinePackLoadArchetype(horse, fit).success, true);
     for (const axis of ["length", "height"] as const)
-      assert.throws(
-        (): unknown => prepareEquinePackLoadArchetype(horse, { ...fit, [axis]: fit[axis] + 0.001 }),
-        (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === `load.${axis}`,
+      assertArchetypeRefused(
+        prepareEquinePackLoadArchetype(horse, { ...fit, [axis]: fit[axis] + 0.001 }),
+        { axis: `load.${axis}` },
       );
-    assert.throws(
-      (): unknown => prepareEquinePackLoadArchetype(horse, { ...fit, mass: 0 }),
-      (error: unknown): boolean => error instanceof AutoMovieArchetypeRefusal && error.axis === "load.mass",
+    assertArchetypeRefused(
+      prepareEquinePackLoadArchetype(horse, { ...fit, mass: 0 }),
+      { axis: "load.mass" },
     );
   });
 
   test("refuses a horse under no pack saddle", (): void => {
-    assert.throws((): unknown => prepareEquinePackLoadArchetype(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 77), load), AutoMovieArchetypeRefusal);
+    const saddle = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "saddle" }, 77));
+    assertArchetypeRefused(prepareEquinePackLoadArchetype(saddle, load), { axis: "tack" });
   });
 });

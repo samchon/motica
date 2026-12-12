@@ -10,6 +10,8 @@ import type {
 import type { IWalkTempoClock } from "./IWalkTempoClock";
 import type { IWalkTempoPlan } from "./IWalkTempoPlan";
 import { walkClock } from "./walkClock";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import type { IWalkStationPlan } from "./IWalkStationPlan";
 
 type Context = IAutoMovieMotionHumanActionContext<Omit<IAutoMovieMotionHumanWalkParams, "pace">>;
 
@@ -45,7 +47,7 @@ const CALLED = { called: true } as IAutoMovieMotionHumanWalkGait;
 
 describe("walkClock", () => {
   test("keeps a cadenced gait's own plan when no beat entrains it", () => {
-    assert.equal(walkClock(CONTEXT, PLAN, CALLED, null), PLAN);
+    assert.equal(requireMotionValue(walkClock(CONTEXT, PLAN, CALLED, null)), PLAN);
   });
 
   test("puts the plan on an entrained clock, whatever the gait", () => {
@@ -54,7 +56,7 @@ describe("walkClock", () => {
       toFilm: (t: number): number => t + 1,
       toPlan: (t: number): number => t - 1,
     };
-    const timed = walkClock(CONTEXT, PLAN, CALLED, late);
+    const timed: IWalkStationPlan = requireMotionValue(walkClock(CONTEXT, PLAN, CALLED, late));
     assert.deepEqual(
       timed.events.map(({ time }) => time),
       [1.5, 2.5, 3.5],

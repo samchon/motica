@@ -1,11 +1,12 @@
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanClearance,
   IAutoMovieMotionHumanPosture,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import type { IExternalSubject } from "./IExternalSubject";
 import type { IFramedSubjects } from "./IFramedSubjects";
 import type { IHumanClearanceFramedReader } from "./IHumanClearanceFramedReader";
@@ -18,6 +19,7 @@ import { prepareFramedSubjects } from "./prepareFramedSubjects";
 import { prepareKeepHumanClearanceRestore as prepareRestore } from "./prepareKeepHumanClearanceRestore";
 import { preparePartExternal } from "./preparePartExternal";
 import { readFramedSubjects } from "./readFramedSubjects";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The parts of a posture kept clear at a second (`keep`).
@@ -32,7 +34,7 @@ export function prepareKeepHumanClearanceKept(
 ): (
   posture: IAutoMovieMotionHumanPosture,
   t: number,
-) => IAutoMovieMotionHumanPosture {
+) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
   const keepSafe: IRestore = prepareRestore(
     context.body,
     minimum,
@@ -51,16 +53,18 @@ export function prepareKeepHumanClearanceKept(
   return (
     posture: IAutoMovieMotionHumanPosture,
     t: number,
-  ): IAutoMovieMotionHumanPosture => {
+  ): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> => {
     const film: number = context.offset + t;
     // Another entity's colliders do not move with this posture: read once.
-    const others: IFramedSubjects = readFramedSubjects(framed, film);
+    const sampled: ReturnType<typeof readFramedSubjects> = readFramedSubjects(framed, film);
+    if (!sampled.success) return { ...sampled, value: null };
+    const others: IFramedSubjects = sampled.value;
     const external: readonly (readonly (IExternalSubject | undefined)[])[] =
       readExternal.map((row) => row.map((read, i) => read?.(others[i]!)));
     const safe: IRestored | IStopped = keepSafe(external, posture);
     if (!safe.success) {
       const short: string = (1000 * safe.short).toFixed(1);
-      throw new AutoMovieMotionHumanRefusal({
+      return { ...sampled, ...humanValidationFailure(context, [{
         kind: "reach",
         axis: "parts",
         value: safe.part,
@@ -72,10 +76,10 @@ export function prepareKeepHumanClearanceKept(
               : "The correction budget was spent within the joint ranges."
         }`,
         fix: "place the body or the subject farther apart in the act, or narrow the margin",
-      });
+      }], t) };
     }
-    if (keepExtra === undefined) return safe.posture;
+    if (keepExtra === undefined) return { ...sampled, value: safe.posture };
     const extra: IRestored | IStopped = keepExtra(external, safe.posture);
-    return extra.success ? extra.posture : safe.posture;
+    return { ...sampled, value: extra.success ? extra.posture : safe.posture };
   };
 }

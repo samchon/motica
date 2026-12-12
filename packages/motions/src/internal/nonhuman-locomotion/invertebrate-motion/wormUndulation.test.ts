@@ -36,8 +36,10 @@ describe("wormUndulation", () => {
     assert.ok(Math.hypot(tail.x, tail.y, tail.z + 0.0003) <= 1e-12);
     const refused = wormUndulation({ ...WAVE, winding: -0.001 });
     assert.ok(!refused.success);
-    assert.deepEqual([refused.type, refused.axis], ["amplitude", "winding"]);
-    assert.ok(refused.feasible?.type === "range");
-    assert.equal(refused.feasible.minimum, 0);
+    const error = refused.errors[0];
+    assert.ok(error);
+    assert.deepEqual([error.cause, error.axis], ["amplitude", "winding"]);
+    assert.ok(error.feasible?.kind === "range");
+    assert.equal(error.feasible.minimum, 0);
   });
 });

@@ -16,12 +16,18 @@ export namespace IAutoMovieGatherSoftBodyCorrections {
    * buffers.
    */
   export interface IProps {
-    /** Positive integer lattice width; particle index is row * columns + column. */
+    /**
+     * Positive integer lattice width; particle index is row * columns + column.
+     *
+     * @exclusiveMinimum 0
+     */
     columns: number;
 
     /**
      * Positive integer lattice height; P = columns * rows must match every
      * working buffer.
+     *
+     * @exclusiveMinimum 0
      */
     rows: number;
 

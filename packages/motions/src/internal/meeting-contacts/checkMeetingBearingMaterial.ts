@@ -4,6 +4,8 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -21,7 +23,8 @@ export function checkMeetingBearingMaterial(
   b: IAutoMovieVector3,
   normalA: IAutoMovieVector3,
   normalB: IAutoMovieVector3,
-): void {
+  film: number,
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> | undefined {
   const site: number = AutoMovieEngineFilmTolerance.SITE;
   let contact: boolean = false;
   for (const left of actor)
@@ -46,14 +49,16 @@ export function checkMeetingBearingMaterial(
         [left.bounds, right.bounds],
       );
       if (distance < -AutoMovieEngineFilmTolerance.SELF)
-        throw meetingBearingRefusal(
+        return meetingBearingRefusal(
           "affordance", "holds[0]", { a: left.bone, b: right.bone, distance },
           `the displayed ${left.bone} and ${right.bone} have a ${(distance * 1000).toFixed(3)} mm signed gap outside the film bound`,
+          film, a,
         );
       if (!contact && matching && distance <= site &&
           isOnMeetingBearingSurface(queryA, left.pose, a, normalA) && isOnMeetingBearingSurface(queryB, right.pose, b, normalB))
         contact = true;
     }
   if (!contact)
-    throw meetingBearingRefusal("affordance", "holds[0]", { segment, target }, "the named regions have no matching material contact");
+    return meetingBearingRefusal("affordance", "holds[0]", { segment, target }, "the named regions have no matching material contact", film, a);
+  return undefined;
 }

@@ -6,8 +6,8 @@
  * their runtime owner.
  */
 export interface IAutoMovieRenderTextureCost {
-  /** Stable upload-state variant within this asset; absent on legacy reports. */
-  variant?: string;
+  /** Stable upload-state variant within this asset. */
+  variant: string;
 
   /** Project asset id cited by a material binding. */
   asset: string | null;
@@ -34,12 +34,12 @@ export interface IAutoMovieRenderTextureCost {
     | "transmission-target";
 
   /**
-   * Texture allocations represented by an aggregate target row, including an
-   * actual custom depth Texture. Null leaves native cardinality unknown;
-   * omission is one legacy allocation. Depth renderbuffers contribute bytes
-   * without increasing the Texture population.
+   * Texture allocations this row represents: one for a single resident
+   * representation, more for an aggregate target row that holds an actual
+   * custom depth Texture. Null leaves native cardinality unknown. Depth
+   * renderbuffers contribute bytes without increasing the Texture population.
    */
-  allocations?: number | null;
+  allocations: number | null;
 
   /**
    * Stable simultaneously live shot owners using this allocation, when a host

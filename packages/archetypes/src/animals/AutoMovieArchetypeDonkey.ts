@@ -34,13 +34,12 @@ export namespace AutoMovieArchetypeDonkey {
    *
    * @param params The tack and any dimension the author fixes.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The donkey.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The donkey or independent findings for its dimensions and tack.
    */
   export function create(
     params: AutoMovieArchetypeEquine.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeEquine.Affordance,
     AutoMovieArchetypeEquine.Dimension
   > {

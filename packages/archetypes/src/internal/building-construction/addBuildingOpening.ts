@@ -3,9 +3,11 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMovieClip,
   IAutoMovieEnvironmentModule,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieTransform,
 } from "@automovie/interface";
 
@@ -21,6 +23,7 @@ import { addBuildingThreshold } from "./addBuildingThreshold";
 import { buildingDoor } from "./buildingDoor";
 import { buildingFrame } from "./buildingFrame";
 import { buildingRectangle } from "./buildingRectangle";
+import { refuseBuildingInput } from "./refuseBuildingInput";
 
 /**
  * Resolve a single wall cut into an aperture, named sill, and optional moving
@@ -35,12 +38,12 @@ export function addBuildingOpening(
   binding: IBuildingWallsBinding,
   local: IAutoMovieTransform,
   context: IAutoMovieEnvironmentModule.IContext,
-): void {
+): IAutoMovieResult<null, IAutoMovieArchetypeError> {
   const { opening, turn } = binding;
   const leafKey: string = `${level.id}/${opening.id}`;
   const id: string = `${context.id}/${leafKey}`;
   const room: string = `${level.id}/${opening.between.from}`;
-  const door: IBuildingDoorDoor | null =
+  const produced =
     opening.kind === "door"
       ? buildingDoor(
           id,
@@ -50,6 +53,10 @@ export function addBuildingOpening(
             : deriveArchetypeSeed(context.seed, leafKey),
         )
       : null;
+  if (produced?.success === false) return produced;
+  const door: IBuildingDoorDoor | null = produced?.value ?? null;
+  const warnings: readonly IAutoMovieArchetypeError[] | undefined =
+    produced?.warnings;
   const width: number = opening.kind === "door" ? door!.width : opening.width;
   const height: number =
     opening.kind === "door" ? door!.height : opening.height;
@@ -63,10 +70,15 @@ export function addBuildingOpening(
     sill + height >= level.height ||
     center - width / 2 <= thickness / 2 ||
     center + width / 2 >= wallWidth - thickness / 2
-  )
-    throw new Error(
+  ) {
+    const failure = refuseBuildingInput(
+      `levels.${level.id}.openings.${opening.id}`,
+      opening,
       `opening "${id}" does not fit its wall's width, clear height or end joints`,
+      "Resize the opening or move it clear of the wall ends and ceiling.",
     );
+    return { ...failure, warnings };
+  }
   const facing: IAutoMovieQuaternion = turn
     ? AutoMovieEngineQuaternion.prepareAxisAngle(
         AutoMovieEngineVector3.create(0, 1, 0),
@@ -163,7 +175,8 @@ export function addBuildingOpening(
     );
     if (clip !== null) assembly.clips.push(clip);
     const swing: typeof opening.swing = opening.swing;
-    if (swing === undefined || swing.degrees < 90) return;
+    if (swing === undefined || swing.degrees < 90)
+      return { success: true, value: null, warnings };
     availableFrom = swing.from + (swing.to - swing.from) * (90 / swing.degrees);
   }
   if (opening.kind !== "window")
@@ -180,4 +193,5 @@ export function addBuildingOpening(
       clearHeight,
       availableFrom,
     );
+  return { success: true, value: null, warnings };
 }

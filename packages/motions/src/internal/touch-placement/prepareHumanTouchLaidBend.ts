@@ -60,7 +60,7 @@ export function prepareHumanTouchLaidBend(
     prepareHumanTouchEffectorGoal(body, side, effector, along === "reach");
   const lie: ReturnType<typeof prepareHumanTouchLaidLie> =
     prepareHumanTouchLaidLie(body, side, along, elbow);
-  const bend: ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve> = (
+  const bend: AutoMovieMotionHumanBend.PresetReader = (
     elbow === "level"
       ? AutoMovieMotionHumanBend.prepareLevel
       : AutoMovieMotionHumanBend.prepareSolve
@@ -91,6 +91,6 @@ export function prepareHumanTouchLaidBend(
       lying,
       hang(posture),
     );
-    return bend({ posture, point: g.point, rotation: g.rotation! });
+    return bend({ posture, point: g.point, rotation: g.rotation! }).value;
   };
 }

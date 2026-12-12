@@ -1,36 +1,24 @@
-import type { IAutoMovieSolidCycle } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidCycle } from "@automovie/interface";
 
-import type { ISolidCyclePrepared } from "./ISolidCyclePrepared";
+import { prepareSolidCycleChart } from "./solidCyclePreparePolyline";
 import { solidCycleOn } from "./solidCycleOn";
 import { solidCycleRead } from "./solidCycleRead";
-import { solidCycleSpan } from "./solidCycleSpan";
-import { solidCycleWindingEnd } from "./solidCycleWindingEnd";
 
+/** Cache the exact winding segments for repeated queries on one chart. */
 export function solidCyclePrepare(
   cycle: Pick<IAutoMovieSolidCycle.ICycle, "kind" | "chart" | "along">,
   period: number | undefined,
-): (u: number, v: number) => boolean {
-  const curve: ((v: number) => number) | undefined = cycle.along;
-  const prepared: ISolidCyclePrepared =
-    cycle.kind === "hole" || cycle.kind === "island"
-      ? { span: solidCycleSpan(cycle) }
-      : {
-          ends: cycle.chart.map(
-            (a: [number, number], k: number): [number, number, number] => {
-              const raw: [number, number] =
-                cycle.chart[(k + 1) % cycle.chart.length]!;
-              return solidCycleWindingEnd(a, raw, period ?? 2 * Math.PI);
-            },
-          ),
-          ...(curve === undefined
-            ? {}
-            : {
-                on: cycle.chart.map(
-                  (a: [number, number], k: number): boolean =>
-                    solidCycleOn(curve, a, cycle.chart[(k + 1) % cycle.chart.length]!),
-                ),
-              }),
-        };
-  return (u: number, v: number): boolean =>
-    solidCycleRead(cycle, u, v, period, prepared);
+): IAutoMovieResult<(u: number, v: number) => ReturnType<typeof solidCycleRead>, IAutoMovieGeometryError, null> {
+  const prepared = prepareSolidCycleChart(cycle, period);
+  const curve = cycle.along;
+  if (curve !== undefined && prepared.ends !== undefined) {
+    const on: boolean[] = [];
+    for (const [index, a] of cycle.chart.entries()) {
+      const checked = solidCycleOn(curve, a, cycle.chart[(index + 1) % cycle.chart.length]!);
+      if (!checked.success) return checked;
+      on.push(checked.value);
+    }
+    prepared.on = on;
+  }
+  return { success: true, value: (u, v) => solidCycleRead(cycle, u, v, period, prepared) };
 }

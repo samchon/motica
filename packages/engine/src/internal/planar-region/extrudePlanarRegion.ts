@@ -1,77 +1,21 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
-  IAutoMovieMeshTarget,
   IAutoMoviePlanarRegionExtrusion,
-  IAutoMovieProfilePoint,
-  IAutoMovieRegionTriangulation,
-  IAutoMovieVector3,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { positive } from "../geometry-admission/positive";
-import { emptyMeshTarget } from "../mesh-building/emptyMeshTarget";
-import { PLANAR_REGION_CAPS } from "./PLANAR_REGION_CAPS";
+import { emitPlanarRegionPrism } from "./emitPlanarRegionPrism";
+import { planarExtrusionDepthFailure } from "./planarExtrusionDepthFailure";
 import { triangulateRegion } from "./triangulateRegion";
 
-/**
- * Extrude a region symmetrically about its XY plane by a positive depth: two
- * caps of its triangulation and one flat-shaded quad per ring edge, with wall
- * UVs of arc length and height.
- */
+/** Triangulate the contours and emit a closed prism at the admitted depth. */
 export function extrudePlanarRegion(
   input: IAutoMoviePlanarRegionExtrusion,
-): IAutoMovieMesh {
-  positive(input.depth, "polygon extrusion depth");
-  const plan: IAutoMovieRegionTriangulation = triangulateRegion(
-    input.outer,
-    input.holes ?? [],
-    "polygon",
-  );
-  const half: number = input.depth / 2;
-  const target: IAutoMovieMeshTarget = emptyMeshTarget();
-  for (const [outward, cap] of PLANAR_REGION_CAPS) {
-    const base: number = target.positions.length / 3;
-    const z: number = cap * half;
-    for (const point of plan.points) {
-      target.positions.push(point.x, point.y, z);
-      target.normals.push(0, 0, outward);
-      target.uvs.push(point.x, point.y * outward);
-    }
-    for (let at: number = 0; at < plan.triangles.length; at += 3)
-      target.indices.push(
-        base + plan.triangles[at]!,
-        base + plan.triangles[at + (outward === 1 ? 1 : 2)]!,
-        base + plan.triangles[at + (outward === 1 ? 2 : 1)]!,
-      );
-  }
-  for (const span of plan.rings) {
-    let along: number = 0;
-    for (let step: number = 0; step < span.count; ++step) {
-      const from: IAutoMovieProfilePoint = plan.points[span.start + step]!;
-      const to: IAutoMovieProfilePoint =
-        plan.points[span.start + ((step + 1) % span.count)]!;
-      const length: number = Math.hypot(to.x - from.x, to.y - from.y);
-      const normal: IAutoMovieVector3 = {
-        x: (to.y - from.y) / length,
-        y: (from.x - to.x) / length,
-        z: 0,
-      };
-      const base: number = target.positions.length / 3;
-      const corners: ReadonlyArray<
-        readonly [IAutoMovieProfilePoint, number, number]
-      > = [
-        [from, half, along],
-        [from, -half, along],
-        [to, -half, along + length],
-        [to, half, along + length],
-      ];
-      for (const [point, z, u] of corners) {
-        target.positions.push(point.x, point.y, z);
-        target.normals.push(normal.x, normal.y, normal.z);
-        target.uvs.push(u, z);
-      }
-      target.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      along += length;
-    }
-  }
-  return { ...target, skin: null };
+): IAutoMovieResult<IAutoMovieMesh, IAutoMovieGeometryError, null> {
+  const failure = planarExtrusionDepthFailure(input.depth);
+  if (failure !== null) return failure;
+  const triangulated = triangulateRegion(input.outer, input.holes ?? [], "polygon");
+  if (!triangulated.success) return triangulated;
+  return { success: true, value: emitPlanarRegionPrism(triangulated.value, input.depth) };
 }

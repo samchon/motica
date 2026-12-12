@@ -35,11 +35,15 @@ export namespace IAutoMovieSolveBoundedDisplacement {
     /**
      * Finite positive absolute maximum row-bound violation accepted on the
      * returned vector, in the supplied rows' numerical units.
+     *
+     * @exclusiveMinimum 0
      */
     tolerance: number;
     /**
      * Positive safe-integer limit on restricted solves; an unresolved problem
      * at that count throws instead of returning partial travel.
+     *
+     * @exclusiveMinimum 0
      */
     maximumRounds: number;
   }

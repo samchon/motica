@@ -1,8 +1,8 @@
 import type { IAutoMovieMotionHumanPosture } from "@automovie/interface";
 
-/** A throw read by seconds since the break. */
+/** A throw or its admitted portion, read by seconds since the break. */
 export interface IHumanForceExchangeThrow {
   release: number;
-  land: number;
+  end: number;
   posture(t: number): IAutoMovieMotionHumanPosture;
 }

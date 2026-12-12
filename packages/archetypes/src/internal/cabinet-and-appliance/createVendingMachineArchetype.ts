@@ -1,6 +1,6 @@
 import type { AutoMovieArchetypeVendingMachine } from "../../architecture/AutoMovieArchetypeVendingMachine";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { IServiceCabinetCabinet } from "./IServiceCabinetCabinet";
+
 import { beginServiceCabinet } from "./beginServiceCabinet";
 import { facesServiceCabinet } from "./facesServiceCabinet";
 
@@ -11,18 +11,19 @@ import { facesServiceCabinet } from "./facesServiceCabinet";
 export function createVendingMachineArchetype(
   params: AutoMovieArchetypeVendingMachine.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeVendingMachine.Affordance,
   AutoMovieArchetypeVendingMachine.Dimension
 > {
-  const cabinet: IServiceCabinetCabinet<AutoMovieArchetypeVendingMachine.Affordance> =
-    beginServiceCabinet(
-      "vendingMachine",
-      "vending machine",
-      "#b3202a",
-      params,
-      seed,
-    );
+  const admitted = beginServiceCabinet<AutoMovieArchetypeVendingMachine.Affordance>(
+    "vendingMachine",
+    "vending machine",
+    "#b3202a",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const cabinet = admitted.value;
   facesServiceCabinet(cabinet);
-  return cabinet.builder.build(cabinet.mass);
+  return { success: true, value: cabinet.builder.build(cabinet.mass) };
 }

@@ -1,13 +1,13 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanIntercept,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { prepareHumanPairedIntercept } from "../internal/action-preparation/prepareHumanPairedIntercept";
 import { interceptGive } from "../internal/intercept/interceptGive";
 import { interceptPrepareSingle } from "../internal/intercept/interceptPrepareSingle";
 import { interceptTake } from "../internal/intercept/interceptTake";
+import { interceptTakeGloved } from "../internal/intercept/interceptTakeGloved";
 import {
   prepareHumanReachIntercept,
 } from "../internal/reach-placement/prepareHumanReachIntercept";
@@ -31,6 +31,25 @@ import {
  * yes-or-no condition, so it never depends on a seed.
  */
 export namespace AutoMovieMotionHumanIntercept {
+  /**
+   * Receive a ball into a worn glove's declared pocket over a prepared base.
+   * The pocket follows the fitted arm at contact and the captured ball stays
+   * with that hand through the give. Play with a catching reservation for
+   * the named ball and hand.
+   *
+   * @param context The acting performer and its prepared support beneath.
+   * @param props The act's clock, launch anchor, worn glove and catching hand.
+   * @returns The arm, receiving events and captured hold. If the glove or its
+   *   pocket is unavailable, the ball misses the fitted reach or the give
+   *   cannot finish, the result carries the findings and any usable part.
+   */
+  export function takeGloved<Instant extends string>(
+    context: IAutoMovieMotionHumanActionContext,
+    props: IAutoMovieMotionHumanIntercept.IGloved<Instant>,
+  ): ReturnType<typeof interceptTakeGloved<Instant>> {
+    return interceptTakeGloved(context, props);
+  }
+
   /**
    * Where and when a hand meets a moving prop: the earliest second in the
    * window at which the prop's flight comes within the hand's reach in time, or
@@ -73,9 +92,9 @@ export namespace AutoMovieMotionHumanIntercept {
    * @param props The prop, the throwing action's anchor, the hands allowed
    *   (both when absent), the window in seconds since the action's start and
    *   the pinned second.
-   * @returns The meeting.
-   * @throws {AutoMovieMotionHumanRefusal} `affordance` (axis `prop`) for a
-   *   fixed, worn or self-moving prop, or one whose reader tracks no flights:
+   * @returns The meeting or the findings that prevented it. An `affordance`
+   *   finding on `prop` names an absent, fixed, worn or self-moving prop,
+   *   or one whose reader tracks no flights. To resolve it,
    *   intercept a thrown, kicked or struck prop in a performance that places
    *   its launches. `participant` (axis `anchor`) when the anchored action
    *   publishes no single launch of the prop: name the action that releases it.
@@ -91,7 +110,7 @@ export namespace AutoMovieMotionHumanIntercept {
   export function solve(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanIntercept.ISolve,
-  ): IAutoMovieMotionHumanIntercept.IIntercept {
+  ): ReturnType<typeof prepareHumanReachIntercept> {
     return prepareHumanReachIntercept(context, props);
   }
 
@@ -130,8 +149,7 @@ export namespace AutoMovieMotionHumanIntercept {
    *   hands at the meeting.
    * @param props The phases, the hands, the meeting `solve` returned and the
    *   instant the give ends (the action's end when absent).
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` (axis `until`) when the
+   * @returns The part or its preparation findings. `parameter` (axis `until`) when the
    *   give would end at or before the meeting: end it at an instant after the
    *   contact. `parameter` (axis `sides[i]`) when no part beneath holds that
    *   hand's goal at the meeting: give only with the hands a grip or a reach
@@ -142,7 +160,7 @@ export namespace AutoMovieMotionHumanIntercept {
   export function give<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanIntercept.IGive<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof interceptGive<Instant>> {
     return interceptGive<Instant>(context, props);
   }
 
@@ -171,8 +189,8 @@ export namespace AutoMovieMotionHumanIntercept {
    *
    * @param context The occurrence's context.
    * @param props The prop, the hand, the meeting and the instants.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `parameter` on `at` for a second
+   * @returns The part, or an admitted grip with findings if the give fails.
+   *   `parameter` on `at` for a second
    *   different from the meeting, on `start` or `until` for an empty approach
    *   or give, on `sides` for a missing or repeated hand, and on
    *   `stages[i].start` for a held stage at or before closure. `channel` on
@@ -184,7 +202,7 @@ export namespace AutoMovieMotionHumanIntercept {
   export function take<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanIntercept.ITake<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof interceptTake<Instant>> {
     return interceptTake<Instant>(context, props);
   }
 
@@ -202,7 +220,7 @@ export namespace AutoMovieMotionHumanIntercept {
   export function prepareSingle(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanIntercept.ISingle,
-  ): IAutoMovieMotionHumanIntercept.IPreparedSingle {
+  ): ReturnType<typeof interceptPrepareSingle> {
     return interceptPrepareSingle(context, props);
   }
 
@@ -221,8 +239,8 @@ export namespace AutoMovieMotionHumanIntercept {
    *
    * @param context The receiver's entry, placement and flight readers.
    * @param props The launch's action anchor and ball, and seconds after release.
-   * @returns The fitted receiving part, its clock and the base beneath it.
-   * @throws {AutoMovieMotionHumanRefusal} For a base or hand that cannot receive,
+   * @returns The fitted receiving part, its clock and the base beneath it,
+   *   or findings for a base or hand that cannot receive,
    *   an absent or ambiguous launch, a ball without spherical flight, or a
    *   meeting that exceeds reach or falls too early to prepare.
    * @see https://github.com/samchon/automovie/issues/4464
@@ -230,7 +248,7 @@ export namespace AutoMovieMotionHumanIntercept {
   export function preparePaired(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanIntercept.IPaired,
-  ): IAutoMovieMotionHumanIntercept.IPreparedPaired {
+  ): ReturnType<typeof prepareHumanPairedIntercept> {
     return prepareHumanPairedIntercept(context, props);
   }
 }

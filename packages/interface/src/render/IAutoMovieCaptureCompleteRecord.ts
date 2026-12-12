@@ -48,8 +48,11 @@ export interface IAutoMovieCaptureCompleteRecord {
   /** File names of the contact sheets, in order. */
   sheets: string[];
 
-  /** The comparison against an earlier round, or null when none was asked. */
+  /** The written comparison against an earlier round, or null when unavailable. */
   comparison: IAutoMovieCaptureComparison | null;
+
+  /** Why the requested comparison could not be written after capturing the stills. */
+  comparisonErrors?: readonly IAutoMovieCaptureAdmissionError[];
 
   /**
    * The video file the stills were taken from, with its detected cuts, or null
@@ -78,3 +81,4 @@ export interface IAutoMovieCaptureCompleteRecord {
   /** Every file name the capture wrote in its folder, this record included. */
   files: string[];
 }
+import type { IAutoMovieCaptureAdmissionError } from "../errors/IAutoMovieCaptureAdmissionError";

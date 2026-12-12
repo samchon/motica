@@ -37,13 +37,14 @@ export interface IAutoMovieEffector<Link extends string = string> {
   swingFold?: IAutoMovieEffector.ISwingFold<Link>;
 }
 
-/** Folds of chains with freely turning spherical joints. */
+/** Folds of chains with unlocked spherical joints. */
 export namespace IAutoMovieEffector {
-  /** A fold in a chain of four or five freely turning spherical joints. */
+  /** A fold in a chain of four or five unlocked spherical joints. */
   export interface ISwingFold<Link extends string = string> {
     /**
      * The next-to-last link, such as the cannon below a carpus or hock, whose
-     * joint folds about its flexion axis.
+     * joint folds about its flexion axis. A clinical flexion range on it,
+     * which must hold the rest, caps the fold.
      */
     link: Link;
 

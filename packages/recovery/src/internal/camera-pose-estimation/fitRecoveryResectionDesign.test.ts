@@ -7,6 +7,7 @@ import type {
   IAutoMovieRecoveryResectionDesign,
 } from "@automovie/interface";
 
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { createRecoveryMapNumericalFixture } from "../test/recovery/createRecoveryMapNumericalFixture";
 import { createRecoveryCameraChart } from "../camera-calibration/createRecoveryCameraChart";
 import { projectRecoveryMapPoint } from "../camera-calibration/projectRecoveryMapPoint";
@@ -17,7 +18,7 @@ describe("fitRecoveryResectionDesign", (): void => {
     // The transformed world coordinates change the camera matrix while
     // leaving each physical pixel prediction fixed.
     const fixture = createRecoveryMapNumericalFixture();
-    const chart: IAutoMovieRecoveryCameraChartCreation.IResult = createRecoveryCameraChart(fixture.input.views[2]!);
+    const chart: IAutoMovieRecoveryCameraChartCreation.IResult = requireRecoveryValue(createRecoveryCameraChart(fixture.input.views[2]!));
     const pixels: [number, number][] = fixture.pixels[2]!.map(
       (pixel: [number, number], at: number): [number, number] => [
         pixel[0] + 0.05 * Math.sin(at + 1),

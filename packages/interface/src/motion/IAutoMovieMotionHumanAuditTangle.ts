@@ -58,7 +58,11 @@ export namespace IAutoMovieMotionHumanAuditTangle {
     /** The segment it lies in. */
     b: AutoMovieHumanoidBone;
 
-    /** How deep beyond the rest pose, metres, positive. */
+    /**
+     * How deep beyond the rest pose, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     depth: number;
 
     /** The film second of that depth; zero for a single pose. */

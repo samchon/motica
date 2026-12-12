@@ -7,7 +7,8 @@ import type { IAutoMovieMotionTarget } from "./IAutoMovieMotionTarget";
 
 /**
  * Working with a one-handed tool held in the hand, in cycles over a work point
- * while standing: hammering, sawing, stirring or turning a screwdriver.
+ * from the performer's current support: hammering, sawing, stirring or
+ * turning a screwdriver.
  *
  * The tool is the prop the hand holds (`prop`, taken up before, as `pickUp`
  * does), rigid in the hand from the instant its grip closed, so its working
@@ -54,7 +55,9 @@ export namespace IAutoMovieMotionHumanUseTool {
     /**
      * The work point: a nail, a cut line's middle, a screw; for a stir, the
      * vessel's `inside` (`{ kind: "prop", subject, point: "inside" }`), whose
-     * `rim` bounds the circle.
+     * `rim` bounds the circle. A named prop surface or point with an authored
+     * normal directs the driver into that surface and turns the hammer or saw
+     * to meet it.
      */
     on: IAutoMovieMotionTarget;
 
@@ -64,7 +67,12 @@ export namespace IAutoMovieMotionHumanUseTool {
      */
     hand?: AutoMovieHumanSide;
 
-    /** How many cycles, a whole number of at least 1; 4 when absent. */
+    /**
+     * How many cycles, a whole number of at least 1; 4 when absent.
+     *
+     * @minimum 1
+     * @multipleOf 1
+     */
     count?: number;
 
     /** How it is performed. */

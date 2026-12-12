@@ -27,11 +27,11 @@ import type {
 import {
   AutoMovieMotionHumanMeeting,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../../../index";
 import { prepareMotionMeeting } from "../../meeting-timing/prepareMotionMeeting";
 import { prepareHumanColliderPlacementPlace } from "../../collider-placement/prepareHumanColliderPlacementPlace";
-import { captureRefusal } from "../../test/motions/captureRefusal";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { testAffordance } from "../../test/motions/testAffordance";
 import { motionActionContext } from "../../test/motions/motionActionContext";
@@ -358,7 +358,7 @@ describe("prepareReach tabletop clasp", () => {
       clasp: { type: "world", transform: { position, rotation } },
       hold: 1,
     };
-    const byName = new Map<string, IAutoMovieMotionMeeting>();
+    const byName = new Map<string, IAutoMovieMotionMeeting.IResult>();
     let attempted: string = "";
 
     function context(
@@ -380,7 +380,7 @@ describe("prepareReach tabletop clasp", () => {
           assert.ok(prop);
           return { prop, frame: () => prop.frame, restsThrough: () => stationary };
         },
-        meeting: (kind: IAutoMovieMotionMeetingKind): IAutoMovieMotionMeeting => {
+        meeting: (kind: IAutoMovieMotionMeetingKind): IAutoMovieMotionMeeting.IResult => {
           attempted = kind.name;
           const existing = byName.get(kind.name);
           if (existing !== undefined) return existing;
@@ -391,10 +391,10 @@ describe("prepareReach tabletop clasp", () => {
       };
     }
 
-    const left = AutoMovieMotionHumanMeeting.share(context("a", cast), props);
+    const left = requireMotionValue(AutoMovieMotionHumanMeeting.share(context("a", cast), props));
     const id: string = attempted;
     const { x, y, z, w } = rotation;
-    const right = AutoMovieMotionHumanMeeting.share(
+    const right = requireMotionValue(AutoMovieMotionHumanMeeting.share(
       context("b", [...cast].reverse()),
       {
         ...props,
@@ -404,7 +404,7 @@ describe("prepareReach tabletop clasp", () => {
           transform: { position, rotation: { x: -x, y: -y, z: -z, w: -w } },
         },
       },
-    );
+    ));
     assert.equal(left.meeting, right.meeting);
     assert.ok(
       Math.abs(left.meeting.instants.relax - left.meeting.instants.stroke - 1) < 1e-9,
@@ -420,7 +420,7 @@ describe("prepareReach tabletop clasp", () => {
         );
       }
 
-    const tilted = AutoMovieMotionHumanMeeting.share(context("a", cast), {
+    const tilted = requireMotionValue(AutoMovieMotionHumanMeeting.share(context("a", cast), {
       ...props,
       clasp: {
         ...props.clasp,
@@ -432,13 +432,13 @@ describe("prepareReach tabletop clasp", () => {
           ),
         },
       },
-    });
+    }));
     assert.notEqual(tilted.meeting, left.meeting);
 
     const first = prepareOpenEntry(a, 10);
     const second = prepareOpenEntry(b, -10);
     const enters = [first, second] as const;
-    const fitted = AutoMovieMotionHumanMeeting.share(
+    const fitted = requireMotionValue(AutoMovieMotionHumanMeeting.share(
       context(
         "a",
         enters.map(({ role }) => role),
@@ -446,7 +446,7 @@ describe("prepareReach tabletop clasp", () => {
         enters.map(({ pad }) => pad),
       ),
       { ...props, elbows: supports(first, second) },
-    );
+    ));
     assert.notEqual(attempted, id);
     assert.ok(
       AutoMovieEngineVector3.distance(first.pad.frame.position, second.pad.frame.position) > PAD_WIDTH,
@@ -463,21 +463,21 @@ describe("prepareReach tabletop clasp", () => {
       );
     }
 
-    const standing = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const standing = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(
         context("a", [{ ...a.role, seated: false }, b.role]),
         { ...props, hold: 0.5 },
       ),
     );
     assert.equal(standing?.axis, "roles.first");
-    const moving = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const moving = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(context("a", cast, false), {
         ...props,
         hold: 0.5,
       }),
     );
     assert.equal(moving?.axis, "elbows.first");
-    const missing = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const missing = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(context("a", cast), {
         ...props,
         elbows: {
@@ -500,7 +500,7 @@ describe("prepareReach tabletop clasp", () => {
         },
       },
     };
-    const sunken = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const sunken = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(
         context("a", cast, true, [raised, b.pad]),
         {
@@ -517,7 +517,7 @@ describe("prepareReach tabletop clasp", () => {
     assert.equal(sunken.axis, "elbows.first");
     assert.notEqual(attempted, id);
 
-    const high = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const high = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(context("a", cast), {
         ...props,
         clasp: {
@@ -529,7 +529,7 @@ describe("prepareReach tabletop clasp", () => {
     assert.equal(high?.kind, "reach");
     assert.notEqual(attempted, id);
 
-    const wrongSide = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const wrongSide = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(context("a", cast), {
         ...props,
         roles: [{ ...props.roles[0]!, side: "right" }, props.roles[1]!],
@@ -559,7 +559,7 @@ describe("prepareReach tabletop clasp", () => {
       "right",
       -1,
     );
-    const unreachable = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const unreachable = readMotionFinding(
       AutoMovieMotionHumanMeeting.share(
         context("a", [oldA.role, oldB.role], true, [oldA.pad, oldB.pad]),
         {

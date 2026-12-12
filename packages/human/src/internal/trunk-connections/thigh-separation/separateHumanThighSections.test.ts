@@ -133,10 +133,11 @@ describe("separateHumanThighSections", () => {
       makeSyntheticLegPair(65, 70, 30);
     const [outLeft, outRight]: [IAutoMovieViewPart, IAutoMovieViewPart] =
       separateHumanThighSections(left, right, 400, PARAMS);
-    const readL: IAutoMovieLoftViewFullSource.IReader =
+    const readL: ReturnType<typeof AutoMovieEngineLoftViewFullSource.create> =
       AutoMovieEngineLoftViewFullSource.create(outLeft);
-    const readR: IAutoMovieLoftViewFullSource.IReader =
+    const readR: ReturnType<typeof AutoMovieEngineLoftViewFullSource.create> =
       AutoMovieEngineLoftViewFullSource.create(outRight);
+    assert.ok(readL.success && readR.success);
 
     for (const s of [0, 50, 100, 200, 300, 400]) {
       let minLeftZ: number = Infinity;
@@ -144,8 +145,11 @@ describe("separateHumanThighSections", () => {
       let maxRightZ: number = -Infinity;
       for (let k: number = 0; k < 64; ++k) {
         const phase: number = (2 * Math.PI * k) / 64;
-        const zl: number = readL.point(s, phase)[2]!;
-        const zr: number = readR.point(s, phase)[2]!;
+        const leftPoint: ReturnType<IAutoMovieLoftViewFullSource.IReader["point"]> = readL.value.point(s, phase);
+        const rightPoint: ReturnType<IAutoMovieLoftViewFullSource.IReader["point"]> = readR.value.point(s, phase);
+        assert.ok(leftPoint.success && rightPoint.success);
+        const zl: number = leftPoint.value[2];
+        const zr: number = rightPoint.value[2];
         minLeftZ = Math.min(minLeftZ, zl);
         maxLeftZ = Math.max(maxLeftZ, zl);
         maxRightZ = Math.max(maxRightZ, zr);

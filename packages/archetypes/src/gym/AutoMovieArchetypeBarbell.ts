@@ -65,13 +65,12 @@ export namespace AutoMovieArchetypeBarbell {
    *
    * @param params The kind, any dimension the author fixes, and the load.
    * @param seed Draws within each free dimension's band. Omit for midpoints.
-   * @returns The barbell.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeBarbell.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBarbell.Affordance,
     AutoMovieArchetypeBarbell.Dimension
   > {

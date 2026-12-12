@@ -1,12 +1,12 @@
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IGiven } from "../../performance-state/human-performance-entities/IGiven";
 import { cued } from "../../performance-state/human-performance-entities/cued";
+import { createHumanMotionAbort, type HumanMotionAbort } from "../../human-refusal-diagnostics/humanMotionAbort";
 
 /** Refusal when re-placed human actions change the cues they gave an entity. */
 export function refuseShiftingCues(
   cues: readonly IGiven[],
-): AutoMovieMotionHumanRefusal {
-  return new AutoMovieMotionHumanRefusal({
+): HumanMotionAbort {
+  return createHumanMotionAbort({
     kind: "participant",
     axis: "cues",
     value: [...cued(cues)],

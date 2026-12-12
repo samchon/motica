@@ -1,8 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanTypeText,
 } from "@automovie/interface";
 
@@ -15,18 +15,25 @@ import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHuman
  */
 export function everydayTypeText(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanTypeText.IParams>,
-): IAutoMovieMotionHumanPrepared {
-  const typing: IAutoMovieMotionHumanHand.IPreparedTyping =
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const prepared: ReturnType<typeof AutoMovieMotionHumanHand.prepareTyping> =
     AutoMovieMotionHumanHand.prepareTyping(context, context.params);
-  const phases: IAutoMovieMotionHumanPhases<string> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  if (!prepared.success) return prepared;
+  const typing: IAutoMovieMotionHumanHand.IPreparedTyping = prepared.value;
+  const timed: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"typing">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "typing", length: typing.end, fixed: true, event: false },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  const warnings: IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(timed.warnings ?? [])];
+  if (!timed.success) return warnings.length === 0 ? timed : { ...timed, warnings };
+  const phases: IAutoMovieMotionHumanPhases<"start" | "typing" | "end"> = timed.value;
+  const composed: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases: { ...phases, events: () => [] },
     base: typing.part,
     parts: [],
   });
+  warnings.push(...(composed.warnings ?? []));
+  return warnings.length === 0 ? composed : { ...composed, warnings };
 }

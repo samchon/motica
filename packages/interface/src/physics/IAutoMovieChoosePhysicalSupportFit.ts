@@ -18,7 +18,11 @@ export namespace IAutoMovieChoosePhysicalSupportFit {
    * authored-seed fit first.
    */
   export interface IInput<Fit extends ICandidate> {
-    /** Nonempty candidates in tie-break order. */
+    /**
+     * Nonempty candidates in tie-break order.
+     *
+     * @minItems 1
+     */
     candidates: readonly Fit[];
 
     /** The fit's own residual tolerance, metres. */

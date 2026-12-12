@@ -1,32 +1,21 @@
-import {
+import type {
+  IAutoMovieCompilePerformShotCameras,
+  IAutoMovieConstraintError,
   IAutoMovieProductionFrameRate,
-  type IAutoMovieCompilePerformShotCameras,
-  type IAutoMovieEnginePerformShotGateContext,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieEngineProduction } from "../../film/AutoMovieEngineProduction";
+import { prepareProductionFrameRate } from "../production-clock/prepareProductionFrameRate";
 
 /**
- * The exact delivery rate, or undefined when no `fps` is stated or it is
- * refused.
+ * The exact delivery rate, or undefined when no `fps` is stated.
  */
 export function deliveryFrameRate(
-  context: IAutoMovieEnginePerformShotGateContext,
   format: IAutoMovieCompilePerformShotCameras.IProps["frameFormat"],
-): IAutoMovieProductionFrameRate | undefined {
-  if (format?.fps === undefined) return undefined;
-  try {
-    return AutoMovieEngineProduction.resolveProductionFrameRate({
-      fps: format.fps,
-      frameRate: format.frameRate,
-    });
-  } catch (error) {
-    context.out.push(
-      "range",
-      "$input.frameFormat.fps",
-      error instanceof Error ? error.message : String(error),
-      format.fps,
-    );
-    return undefined;
-  }
+): IAutoMovieResult<IAutoMovieProductionFrameRate | undefined, IAutoMovieConstraintError, null> {
+  if (format?.fps === undefined) return { success: true, value: undefined };
+  return prepareProductionFrameRate({
+    fps: format.fps,
+    frameRate: format.frameRate,
+  }, "$input.frameFormat");
 }

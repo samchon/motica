@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadCanonical,
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanPair,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanHeadCanonicalOf } from "../internal/head/head-canonical/humanHeadCanonicalOf";
@@ -36,7 +38,7 @@ export namespace AutoMovieHumanHeadCanonical {
     bottom: number | undefined,
     ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
     places?: IAutoMovieHumanHeadCanonical.IOfPlaces,
-  ): IAutoMovieHumanHeadCanonical.IOutput {
+  ): IAutoMovieResult<IAutoMovieHumanHeadCanonical.IOutput, IAutoMovieGeometryError, null> {
     return humanHeadCanonicalOf(input, bottom, ears, places);
   }
 
@@ -56,7 +58,7 @@ export namespace AutoMovieHumanHeadCanonical {
     bottom: number | undefined,
     ears: IAutoMovieHumanPair<IAutoMovieHumanEar>,
     places?: IAutoMovieHumanHeadCanonical.IOfPlaces,
-  ): IAutoMovieHumanHeadCanonical.IPrepared {
+  ): IAutoMovieResult<IAutoMovieHumanHeadCanonical.IPrepared, IAutoMovieGeometryError, null> {
     return humanHeadCanonicalPrepare(input, bottom, ears, places);
   }
 }

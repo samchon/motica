@@ -8,13 +8,26 @@ export interface IAutoMovieViewerAudioCue {
   /** Source id. */
   asset: string;
 
-  /** Onset, film seconds; nonnegative. */
+  /**
+   * Onset, film seconds; nonnegative.
+   *
+   * @minimum 0
+   */
   seconds: number;
 
-  /** Linear gain; nonnegative. */
+  /**
+   * Linear gain; nonnegative.
+   *
+   * @minimum 0
+   */
   gain: number;
 
-  /** Equal-power pan in [-1, 1]; 0 by default. */
+  /**
+   * Equal-power pan in [-1, 1]; 0 by default.
+   *
+   * @minimum -1
+   * @maximum 1
+   */
   pan?: number;
 
   /** Source offset, seconds; 0 by default. */

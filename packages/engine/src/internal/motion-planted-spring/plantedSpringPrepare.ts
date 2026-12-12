@@ -1,17 +1,24 @@
-import { AutoMovieEngineKeyframeSearch } from "../../math/AutoMovieEngineKeyframeSearch";
+import type { IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieEngineMotionPlantedSpring } from "../../motion/AutoMovieEngineMotionPlantedSpring";
 import { PLANTED_SPRING_STEP } from "./PLANTED_SPRING_STEP";
 import { advance } from "./advance";
+import { preparePlantedSpringSwing } from "./preparePlantedSpringSwing";
 import { release } from "./release";
 
 /**
  * Prepare Linthorne's flexible-pole model once, from plant through recoil.
  */
 export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.IProps): AutoMovieEngineMotionPlantedSpring.Outcome {
-  const { radius, velocity, mass, buckling, stiffness, gravity, upright } = props;
+  const { radius, velocity, mass, buckling, stiffness, gravity, upright }: AutoMovieEngineMotionPlantedSpring.IProps = props;
   const length: number = Math.hypot(radius.forward, radius.up);
+  const samples: AutoMovieEngineMotionPlantedSpring.ISample[] = [];
   if (radius.up <= 0 || mass <= 0 || buckling <= 0 || stiffness <= 0 || gravity < 0)
-    return { success: false, reason: "the plant needs an elevated end and positive mass, load and stiffness" };
+    return failure(
+      "parameter", props,
+      "the plant needs an elevated end and positive mass, load and stiffness",
+      "Supply an elevated end, positive mass, buckling load and stiffness, and nonnegative gravity.",
+    );
 
   const speed: number = Math.hypot(velocity.forward, velocity.up);
   const along: number =
@@ -32,12 +39,11 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
     velocity: { forward: velocity.forward * kept, up: velocity.up * kept },
     acceleration: { forward: 0, up: 0 },
   };
-  const samples: AutoMovieEngineMotionPlantedSpring.ISample[] = [];
   // Only this contact is integrated. Refuse if it persists for three seconds.
   for (let k: number = 1; k <= 300; ++k) {
     const chord: number = Math.hypot(now.position.forward, now.position.up);
     if (chord === 0)
-      return { success: false, reason: "the moving end reaches the pivot" };
+      return failure("pivot", now, "the moving end reaches the pivot", "Adjust the plant or entry velocity to keep the end away from the pivot.");
     const outward: number =
       (buckling / mass) * (1 + 0.6 * Math.max(0, (length - chord) / length));
     now.acceleration = {
@@ -52,7 +58,7 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
     const reached: number = Math.hypot(next.position.forward, next.position.up);
     if (reached >= length) {
       if (k === 1)
-        return { success: false, reason: "the plant carries the moving end away from the pivot" };
+        return failure("separation", next, "the plant carries the moving end away from the pivot", "Direct the entry velocity inward so the strut compresses.");
       const released: AutoMovieEngineMotionPlantedSpring.ISample = release(
         now,
         next,
@@ -60,39 +66,48 @@ export function plantedSpringPrepare(props: AutoMovieEngineMotionPlantedSpring.I
         chord,
       );
       if (released.position.up <= 0)
-        return { success: false, reason: "the moving end falls to the pivot's height" };
+        return failure("height", released, "the moving end falls to the pivot's height", "Raise the plant or change the entry velocity to keep the end above the pivot.");
       samples.push(released);
-      const segment: (t: number) => number = AutoMovieEngineKeyframeSearch.prepareSegment(
-        samples.length,
-        (i: number): number => samples[i]!.time,
-        "next",
-      );
       return {
         success: true,
-        value: {
-          length,
-          samples,
-          end: released.time,
-          at: (t: number): AutoMovieEngineMotionPlantedSpring.ISample =>
-            t <= 0
-              ? samples[0]!
-              : t >= released.time
-                ? released
-                : advance(samples[segment(t)]!, t),
-        },
+        value: preparePlantedSpringSwing(length, samples),
       };
     }
     if (next.position.up <= 0)
-      return { success: false, reason: "the moving end falls to the pivot's height" };
+      return failure("height", next, "the moving end falls to the pivot's height", "Raise the plant or change the entry velocity to keep the end above the pivot.");
     const angle: number = Math.atan2(next.position.forward, next.position.up);
     const turning: number =
       next.position.up * next.velocity.forward - next.position.forward * next.velocity.up;
     if (turning <= 0 && angle < upright)
-      return { success: false, reason: "the loaded strut turns back before reaching its outgoing angle" };
+      return failure("reversal", next, "the loaded strut turns back before reaching its outgoing angle", "Adjust the entry velocity or supported load to reach the outgoing angle.");
     now = next;
   }
-  return {
-    success: false,
-    reason: "the strut has not recoiled after three seconds",
-  };
+  samples.push(now);
+  return failure("recoil", now, "the strut has not recoiled after three seconds", "Adjust the supported load, stiffness or entry velocity to produce a complete recoil.");
+
+  function failure(
+    cause: AutoMovieEngineMotionPlantedSpring.ICompressionError["cause"],
+    value: AutoMovieEngineMotionPlantedSpring.IProps | AutoMovieEngineMotionPlantedSpring.ISample,
+    reason: string,
+    fix: string,
+  ): IAutoMovieResult.IFailure<
+    AutoMovieEngineMotionPlantedSpring.ISwing | null,
+    AutoMovieEngineMotionPlantedSpring.ICompressionError
+  > {
+    return {
+      success: false,
+      value: samples.length >= 2 ? preparePlantedSpringSwing(length, samples) : null,
+      errors: [{
+        domain: "constraint",
+        kind: cause === "parameter" ? "range" : "physics",
+        severity: "error",
+        cause,
+        path: "$input",
+        value,
+        expected: "A compressive plant that returns to its unloaded length above the pivot.",
+        reason,
+        fix,
+      }],
+    };
+  }
 }

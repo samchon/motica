@@ -1,12 +1,14 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionBandProfile64,
   IAutoMovieConstructionSplitBand,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidBlendChain } from "../../geometry/AutoMovieEngineSolidBlendChain";
-import { AutoMovieEngineSolidChain } from "../../geometry/AutoMovieEngineSolidChain";
+import { solidChainSurface } from "../solid-join/solidChainSurface";
 import type { IProfiledConstructionSplitBandMade } from "./IProfiledConstructionSplitBandMade";
 import { constructionSplitBandSections } from "./constructionSplitBandSections";
 
@@ -14,30 +16,19 @@ export function profiledConstructionSplitBand(
   plain: IAutoMovieConstructionSplitBand.IStrip,
   profiles: readonly IAutoMovieConstructionBandProfile64[],
   normals: IAutoMovieSolidSurface,
-): IAutoMovieResult<IAutoMovieConstructionSplitBand.IProfiled> {
+): IAutoMovieResult<IAutoMovieConstructionSplitBand.IProfiled, IAutoMovieGeometryError, null> {
+  const sections: ReturnType<typeof constructionSplitBandSections> =
+    constructionSplitBandSections(plain.surface, plain.length, plain.loop.length, profiles, normals);
+  if (!sections.success) return sections;
   const made: IProfiledConstructionSplitBandMade | null = AutoMovieEngineSolidBlendChain.strip(
     plain.chain.name,
     plain.columns,
     plain.outward,
-    constructionSplitBandSections(
-      plain.surface,
-      plain.length,
-      plain.loop.length,
-      profiles,
-      normals,
-    ),
+    sections.value,
   );
   if (made === null)
-    return {
-      success: false,
-      reason: "the profiled strip has no positive span or no outward side",
-    };
-  const surface: IAutoMovieSolidSurface | null =
-    AutoMovieEngineSolidChain.surface(made.chain);
-  if (surface === null)
-    return {
-      success: false,
-      reason: "the profiled strip chain carries no surface",
-    };
-  return { success: true, value: { chain: made.chain, surface } };
+    return refuseGeometry("construction", "the profiled strip has no positive span or no outward side");
+  const surface = solidChainSurface(made.chain);
+  if (!surface.success) return surface;
+  return { success: true, value: { chain: made.chain, surface: surface.value } };
 }

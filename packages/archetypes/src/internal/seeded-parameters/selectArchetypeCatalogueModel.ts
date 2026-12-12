@@ -1,9 +1,10 @@
 import { AutoMovieEngineRandom } from "@automovie/engine";
 
 import type { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "./createArchetypeError";
 import type { IArchetypeDrawState } from "./IArchetypeDrawState";
 import { ownArchetypeRecordKeys } from "./ownArchetypeRecordKeys";
+import { reportArchetypeDrawError } from "./reportArchetypeDrawError";
 
 /** Select an admitted model entry and record the dimensions it supplies. */
 export function selectArchetypeCatalogueModel<Dimension extends string, Name extends string>(
@@ -16,16 +17,22 @@ export function selectArchetypeCatalogueModel<Dimension extends string, Name ext
   const names: Name[] =
     models === undefined ? [] : ownArchetypeRecordKeys(models);
   // A dependent selection supplies only some of its axis's names.
-  if (value !== undefined && !names.includes(value))
-    throw new AutoMovieArchetypeRefusal({
-      kind: "parameter",
-      archetype: archetype,
-      axis,
-      value,
-      feasible: { kind: "alternatives", values: names },
-      reason: `${axis} "${value}" is not one this selection makes`,
-      fix: `set ${axis} to one of the listed values`,
-    });
+  if (value !== undefined && !names.includes(value)) {
+    reportArchetypeDrawError(
+      state.errors,
+      createArchetypeError({
+        kind: "parameter",
+        archetype,
+        axis,
+        value,
+        feasible: { kind: "alternatives", values: names },
+        reason: `${axis} "${value}" is not one this selection makes`,
+        fix: `set ${axis} to one of the listed values`,
+      }),
+    );
+    const none: Partial<Record<Dimension, number>> = {};
+    return { name: undefined, figures: none };
+  }
   if (names.length === 0) {
     // No figures: an empty record, which a generic Dimension cannot type-check as empty without being told.
     const none: Partial<Record<Dimension, number>> = {};
@@ -52,15 +59,18 @@ export function selectArchetypeCatalogueModel<Dimension extends string, Name ext
   const dimensions: Dimension[] = ownArchetypeRecordKeys(figures);
   for (const dimension of dimensions)
     if (state.fixed[dimension] !== undefined)
-      throw new AutoMovieArchetypeRefusal({
-        kind: "parameter",
-        archetype: archetype,
-        axis: dimension,
-        value: state.fixed[dimension],
-        feasible: { kind: "alternatives", values: names },
-        reason: `${dimension} is the ${axis} ${name}'s own figure, ${figures[dimension]}`,
-        fix: `leave ${dimension} out, and give the ${axis} whose ${dimension} you want`,
-      });
+      reportArchetypeDrawError(
+        state.errors,
+        createArchetypeError({
+          kind: "parameter",
+          archetype,
+          axis: dimension,
+          value: state.fixed[dimension],
+          feasible: { kind: "alternatives", values: names },
+          reason: `${dimension} is the ${axis} ${name}'s own figure, ${figures[dimension]}`,
+          fix: `leave ${dimension} out, and give the ${axis} whose ${dimension} you want`,
+        }),
+      );
   for (const dimension of dimensions) {
     const unit: AutoMovieArchetypeDrawSession.Unit = state.units[dimension];
     state.values[dimension] = figures[dimension];

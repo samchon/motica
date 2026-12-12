@@ -1,9 +1,9 @@
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
-import type { IAutoMovieMotionHumanPosture } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionHumanPosture, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { ICrabWalkBoundsBones } from "./ICrabWalkBoundsBones";
 import { extension } from "./crab-walk-bounds-arch/extension";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The trunk's extension shared among its bones by the room each has (its
@@ -17,7 +17,7 @@ import { extension } from "./crab-walk-bounds-arch/extension";
 export function crabWalkBoundsArch(
   body: ICrabWalkBoundsBones,
   degrees: number,
-): IAutoMovieMotionHumanPosture["joints"] {
+): IAutoMovieResult<IAutoMovieMotionHumanPosture["joints"], IAutoMovieMotionError, null> {
   const spine: number = extension(body.bones[AutoMovieEngineBoneIndex.spine]);
   const chest: number = extension(body.bones[AutoMovieEngineBoneIndex.chest]);
   const upperChest: number = extension(
@@ -25,7 +25,7 @@ export function crabWalkBoundsArch(
   );
   const room: number = spine + chest + upperChest;
   if (degrees > room)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "backbend",
       value: true,
@@ -33,11 +33,12 @@ export function crabWalkBoundsArch(
       reason: `a full backbend arches the trunk by ${degrees} degrees; this body's spine and chest extend by ${room.toFixed(0)}`,
       fix: "crawl without the backbend",
     });
-  return room > 0
+  const value: IAutoMovieMotionHumanPosture["joints"] = room > 0
     ? {
         spine: [(-degrees * spine) / room, 0, 0],
         chest: [(-degrees * chest) / room, 0, 0],
         upperChest: [(-degrees * upperChest) / room, 0, 0],
       }
     : {};
+  return { success: true, value };
 }

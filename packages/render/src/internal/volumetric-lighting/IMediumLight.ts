@@ -2,9 +2,6 @@ import * as THREE from "three";
 
 import type { IMediumLightShadow } from "./IMediumLightShadow";
 
-/*
- * The records `collectMediumLights` returns.
- */
 /**
  * One light as the medium's march reads it, in world metres.
  */

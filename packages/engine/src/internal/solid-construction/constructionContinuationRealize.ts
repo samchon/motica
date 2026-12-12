@@ -1,13 +1,14 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   IAutoMovieConstructionContinuation,
   IAutoMovieConstructionNode,
   IAutoMovieConstructionState,
   IAutoMovieLoftChain,
-  IAutoMovieResult,
   IAutoMovieSolidBody,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
 import { AutoMovieEngineLoftChain } from "../../geometry/AutoMovieEngineLoftChain";
 import { AutoMovieEngineSolidBody } from "../../geometry/AutoMovieEngineSolidBody";
 import { applyConstructionContinuation } from "./applyConstructionContinuation";
@@ -22,7 +23,10 @@ export function constructionContinuationRealize(
   body: IAutoMovieSolidBody.IBody,
   state: IAutoMovieConstructionState.IState,
   walk: (node: IAutoMovieConstructionNode) => void,
-  report: (node: string, contract: string, detail: string) => void,
+  report: (
+    node: string, contract: string, detail: string,
+    findings?: readonly IAutoMovieGeometryError[],
+  ) => void,
 ): void {
   // Two ends whose sections cannot share one ring are joined by a band (`IAutoMovieConstructionContinuation.band`).
   if (node.band !== undefined)
@@ -58,15 +62,16 @@ export function constructionContinuationRealize(
   const override: IAutoMovieConstructionState.IOverride = {
     apply: (
       chain: IAutoMovieLoftChain,
-    ): IAutoMovieResult<IAutoMovieLoftChain> => {
+    ): IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> => {
       // Both ends of one leaf can belong to enclosing continuation nodes.
       // Preserve their endpoint transformations and their distinct outcomes.
       let inherited: IAutoMovieLoftChain = chain;
       if (previous !== undefined) {
-        const result: IAutoMovieResult<IAutoMovieLoftChain> =
+        const result: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> =
           previous.apply(chain);
         if (!result.success) {
-          previous.error = result.reason;
+          previous.error = readGeometryFailureReason(result);
+          previous.findings = result.errors;
           return result;
         }
         previous.applied = true;
@@ -86,8 +91,8 @@ export function constructionContinuationRealize(
   /*
    * Keep the diagnostic while discarding every post-checkpoint part effect.
    */
-  function fail(detail: string): void {
-    report(node.name, "shared end", detail);
+  function fail(detail: string, findings?: readonly IAutoMovieGeometryError[]): void {
+    report(node.name, "shared end", detail, findings);
     restoreConstructionState(body, state, snapshot);
   }
   state.overrides.set(node.partFace, override);
@@ -97,6 +102,7 @@ export function constructionContinuationRealize(
     if (!override.applied || partIndex === undefined)
       return fail(
         override.error ?? `the part face ${node.partFace} was not realized`,
+        override.findings,
       );
     const partKind: "start" | "end" =
       node.partEnd === "bottom" ? "start" : "end";
@@ -107,7 +113,7 @@ export function constructionContinuationRealize(
     if (hostChain.samples < 3)
       return fail("the shared ring needs at least three host phase samples");
     const partChain: IAutoMovieLoftChain = state.chains.get(node.partFace)!;
-    createConstructionRing(body, {
+    const ring = createConstructionRing(body, {
       host: hostIndex,
       hostStation: AutoMovieEngineLoftChain.station(hostChain, node.hostEnd),
       hostKind,
@@ -117,10 +123,10 @@ export function constructionContinuationRealize(
       count: hostChain.samples,
       sign: signConstructionContinuation(node.hostEnd, node.partEnd),
     });
+    if (!ring.success) return fail(readGeometryFailureReason(ring), ring.errors);
   } catch (error: unknown) {
     restoreConstructionState(body, state, snapshot);
-    if (!(error instanceof AutoMovieEngineLoftAdmissionError)) throw error;
-    report(node.name, "shared end", error.message);
+    throw error;
   } finally {
     if (previous === undefined) state.overrides.delete(node.partFace);
     else state.overrides.set(node.partFace, previous);

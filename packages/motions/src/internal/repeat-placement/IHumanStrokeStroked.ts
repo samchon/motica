@@ -14,6 +14,9 @@ import type { IHumanStrokeClock } from "./IHumanStrokeClock";
 export interface IHumanStrokeStroked {
   hold: IHumanReachTrajectoryHold;
   clock: IHumanStrokeClock;
+  /** Held or settled times on the action clock. */
+  stops: readonly number[];
+
   events: readonly { name: string; time: number }[];
   variations: IAutoMovieMotionHumanVariation.IUse[];
 

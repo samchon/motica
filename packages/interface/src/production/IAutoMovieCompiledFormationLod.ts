@@ -8,7 +8,11 @@ export interface IAutoMovieCompiledFormationLod {
   /** Semantic near-to-far tier. */
   tier: "hero" | "near" | "far";
 
-  /** Positive maximum distance, or null only for the final tier. */
+  /**
+   * Positive maximum distance, or null only for the final tier.
+   *
+   * @exclusiveMinimum 0
+   */
   maxDistance: number | null;
 
   /** Model group id the population design names for this tier. */

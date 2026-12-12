@@ -16,7 +16,7 @@ describe("detectSupportToppling", (): void => {
     for (const x of [0, 1.01])
       assert.deepEqual(
         detectSupportToppling({ centerOfMass: { x, y: 1, z: 0 }, support: SQUARE }),
-        { validation: { success: true }, events: [], toppling: null },
+        { validation: { success: true, value: null }, events: [], toppling: null },
       );
   });
 
@@ -49,17 +49,30 @@ describe("detectSupportToppling", (): void => {
       support: SQUARE,
       physicsIntent: "pushed over on cue",
     });
-    assert.deepEqual([result.validation, result.toppling, result.events.length], [{ success: true }, null, 1]);
+    assert.deepEqual([result.validation, result.toppling, result.events.length], [{ success: true, value: null }, null, 1]);
   });
 
   test("no support points and a negative margin are refused before any hull", (): void => {
     assert.deepEqual(
       detectSupportToppling({ centerOfMass: { x: 0, y: 0, z: 0 }, support: [], path: "$p" }).validation,
-      { success: false, violations: [{ kind: "type", path: "$p.support", expected: "support must contain at least one contact point", value: [], severity: "error" }] },
+      {
+        success: false,
+        value: null,
+        errors: [{
+          domain: "constraint",
+          kind: "type",
+          path: "$p.support",
+          expected: "support must contain at least one contact point",
+          reason: "support must contain at least one contact point",
+          fix: "Use a value for $p.support that meets the requirement (support must contain at least one contact point)",
+          value: [],
+          severity: "error",
+        }],
+      },
     );
     const negative = detectSupportToppling({ centerOfMass: { x: 0, y: 0, z: 0 }, support: SQUARE, margin: -1 });
     assert.deepEqual(
-      negative.validation.success ? [] : negative.validation.violations.map(({ path }) => path),
+      negative.validation.success ? [] : negative.validation.errors.map(({ path }) => path),
       ["$input.margin"],
     );
   });

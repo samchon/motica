@@ -1,10 +1,10 @@
 import type {
   IAutoMovieJointCouplingRatio,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionMechanism } from "../../motion/AutoMovieEngineMotionMechanism";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 
 /**
@@ -13,8 +13,8 @@ import { refuseKernel } from "../motion-validation/refuseKernel";
 export function mechanismGear(
   props: AutoMovieEngineMotionMechanism.IGear,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieJointCouplingRatio>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieJointCouplingRatio, never>
+  | IKernelRefusal<AutoMovieEngineMotionMechanism.RefusalKind> {
   // Jolt's gear holds w1·a + r w2·b = 0 with r = driven / driver teeth, so
   // the driven turns -driver/driven of the driver; an internal ring's axis
   // turns the same way (JoltPhysics 7f019b7,

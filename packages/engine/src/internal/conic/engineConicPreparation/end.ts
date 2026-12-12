@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import type {
+  IAutoMovieResult,
   IAutoMovieConicFieldJet,
   IAutoMovieConicHermite,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { norm } from "../engineConicArcField/norm";
@@ -19,18 +21,14 @@ export function end<T>(
   r: T,
   shared: T,
   own: T,
-): IAutoMovieResult<IAutoMovieConicHermite.IPatch<T> | null> {
+): IAutoMovieResult<IAutoMovieConicHermite.IPatch<T> | null, IAutoMovieGeometryError, null> {
   if (
     ![a, b, own, shared].every((value: T): boolean => ops.value(value) > 0) ||
     ops.value(r) <= 0 ||
     ops.value(r) >= 1 ||
     ops.value(shared) > ops.value(own)
   )
-    return {
-      success: false,
-      reason:
-        "G2 conic end needs positive extents/curvatures and shared curvature no greater than own",
-    };
+    return refuseGeometry("surface", "G2 conic end needs positive extents/curvatures and shared curvature no greater than own");
   if (ops.value(shared) === ops.value(own))
     return { success: true, value: null };
 
@@ -109,11 +107,7 @@ export function end<T>(
     ops.value(points[2]![0]) >= 1 ||
     ops.value(deficit) >= ops.value(a)
   )
-    return {
-      success: false,
-      reason:
-        "G2 conic end has no positive native/angular extent or rational weights",
-    };
+    return refuseGeometry("surface", "G2 conic end has no positive native/angular extent or rational weights");
   return {
     success: true,
     value: {

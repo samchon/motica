@@ -1,3 +1,6 @@
+import { prepareMovingFrame } from "../../../carrier-support/human-support-frame/prepareMovingFrame";
+import { readSupportObservation } from "../../../carrier-support/readSupportObservation";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import {
   AutoMovieEngineKinematics,
   AutoMovieEngineVector3,
@@ -5,6 +8,8 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieConstraintError,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -22,17 +27,15 @@ import type {
   IAutoMovieResolveBalanceOutcome,
   IAutoMovieResolveCenterOfMass,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import {
-  AutoMovieMotionHumanRefusal,
-} from "../../../../law/AutoMovieMotionHumanRefusal";
-import {
   AutoMovieMotionHumanReaction,
 } from "../../../../reaction/AutoMovieMotionHumanReaction";
-import { planHumanAction } from "../../../action-preparation/planHumanAction";
+import { readHumanActionPlan } from "../../../action-preparation/readHumanActionPlan";
 import { prepareHumanPlan } from "../../../action-preparation/prepareHumanPlan";
 import { preparePoseBones } from "../../../body-kinematics/preparePoseBones";
 import {
@@ -59,7 +62,6 @@ import {
 import {
   prepareHumanFrameLocal,
 } from "../../../reference-frames/prepareHumanFrameLocal";
-import { humanTimingSeconds } from "../../balance/humanTimingSeconds";
 import type {
   IAdmittedStagger,
 } from "../../balance/stagger-recovery/IAdmittedStagger";
@@ -80,6 +82,9 @@ import { SOCKETS } from "./prepare-perturb/SOCKETS";
 import { absorb } from "./prepare-perturb/absorb";
 import { prepareDecide } from "./prepare-perturb/prepareDecide";
 import { preparePerturbStepTime } from "./preparePerturbStepTime";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
+import { noHumanMotionValue } from "../../../human-refusal-diagnostics/noHumanMotionValue";
+import { toHumanMotionError } from "../../../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Plan a perturbation.
@@ -90,16 +95,23 @@ import { preparePerturbStepTime } from "./preparePerturbStepTime";
  */
 export function preparePerturb(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPerturb.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError, IAutoMovieMotionHumanPrepared | null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const material: IAutoMovieMotionHumanContactWindow.ISupport =
     entered(context);
   // A prop-borne entry is read relative to the bearing frame's motion at
   // the onset; ground and partner supports keep the world entry.
-  const frame: IAutoMovieMotionHumanSupportFrame.IFrame | undefined =
-    material.kind === "prop"
-      ? prepareAt(context, material)(context.entry.time)
-      : undefined;
+  const moving: ReturnType<typeof prepareMovingFrame> | undefined =
+    material.kind === "prop" ? prepareMovingFrame(context, material) : undefined;
+  const measured: ReturnType<ReturnType<typeof prepareAt>> | undefined =
+    moving === undefined ? undefined : prepareAt(context, material, moving)(context.entry.time);
+  if (measured?.success === false) return { ...measured, value: null };
+  const frame: IAutoMovieMotionHumanSupportFrame.IFrame | undefined = measured?.value;
+  const start: ReturnType<NonNullable<typeof moving>> | undefined =
+    context.offset === context.entry.time ? undefined : moving?.(context.offset);
+  if (start?.success === false)
+    return withContactWarnings({ ...start, value: null }, measured);
+  const opening: IAutoMovieRigidTransform | undefined = start?.value ?? frame;
   const entry: IAutoMovieMotionHumanEntryState =
     frame === undefined
       ? context.entry
@@ -167,7 +179,7 @@ export function preparePerturb(
   // the landing of the step `stagger` itself takes, read from its plan.
   const swing: number = preparePerturbStepTime(entry.posture.yaw)(impulse);
 
-  const decide: (first: number) => IAutoMovieResolveBalanceOutcome.IOutcome =
+  const decide: ReturnType<typeof prepareDecide> =
     prepareDecide({
       centre,
       velocity: entry.velocity.linear,
@@ -183,9 +195,23 @@ export function preparePerturb(
   // The absorb's bound and the velocity after the impulse do not depend on
   // the step's landing; past the absorb, the landing is the one `stagger`
   // lays for this push, and a push it cannot catch is a fall.
-  const balanced: IAutoMovieResolveBalanceOutcome.IOutcome = decide(
-    humanTimingSeconds(STAGGER_FIRST_LANDING),
+  const projected = decide(
+    STAGGER_FIRST_LANDING.seconds,
   );
+  const warnings: IAutoMovieMotionError[] = [
+    ...(measured?.warnings ?? []),
+    ...(start?.warnings ?? []),
+  ];
+  for (const finding of projected.warnings ?? [])
+    warnings.push(balanceFinding(finding, 0));
+  if (!projected.success)
+    return {
+      success: false,
+      value: null,
+      errors: projected.errors.map((finding) => balanceFinding(finding, 0)),
+      warnings,
+    };
+  const balanced: IAutoMovieResolveBalanceOutcome.IOutcome = projected.value;
   const magnitude: number = Math.hypot(impulse.x, impulse.z);
   const speed: number = Math.hypot(balanced.velocity.x, balanced.velocity.z);
   const push: IAutoMovieVector3 =
@@ -207,21 +233,46 @@ export function preparePerturb(
       entry,
       params: { target: from, speed: Math.max(speed, Number.MIN_VALUE) },
     };
-  const admitted: IAdmittedStagger | null =
+  const checked: ReturnType<typeof staggerRecovery> | null =
     balanced.outcome === "absorb" ? null : staggerRecovery(staggered);
-  const caught: IAutoMovieMotionHumanActionPlan | null =
+  warnings.push(...(checked?.warnings ?? []));
+  if (checked !== null && !checked.success) return { ...checked, warnings };
+  const admitted: IAdmittedStagger | null = checked?.value ?? null;
+  const planned: ReturnType<typeof planRecoveredStagger> | null =
     admitted === null || admitted.recovery === null
       ? null
       : planRecoveredStagger(staggered, admitted.recovery, admitted.fixed);
+  warnings.push(...(planned?.warnings ?? []));
+  if (planned !== null && !planned.success) {
+    if (planned.value === null) return { ...planned, value: null, warnings };
+    const partial: ReturnType<typeof preparedRecovery> = preparedRecovery(planned.value);
+    return {
+      ...planned, warnings,
+      errors: partial.success ? planned.errors : [...planned.errors, ...partial.errors],
+      value: partial.value === null ? null : { ...partial.value, events: [], interrupts: {} },
+    };
+  }
+  const caught: IAutoMovieMotionHumanActionPlan | null = planned?.value ?? null;
   const landing: IAutoMovieMotionEvent | undefined = caught?.events.find(
     (e: IAutoMovieMotionEvent): boolean => e.name === "caught",
   );
-  const outcome: IAutoMovieResolveBalanceOutcome.IOutcome =
-    balanced.outcome === "absorb"
-      ? balanced
-      : caught === null || landing === undefined
-        ? { ...balanced, outcome: "fall" }
-        : decide(landing.time);
+  let outcome: IAutoMovieResolveBalanceOutcome.IOutcome = balanced;
+  if (balanced.outcome !== "absorb") {
+    if (landing === undefined) outcome = { ...balanced, outcome: "fall" };
+    else {
+      const confirmed = decide(landing.time);
+      for (const finding of confirmed.warnings ?? [])
+        warnings.push(balanceFinding(finding, landing.time));
+      if (!confirmed.success)
+        return {
+          success: false,
+          value: null,
+          errors: confirmed.errors.map((finding) => balanceFinding(finding, landing.time)),
+          warnings,
+        };
+      outcome = confirmed.value;
+    }
+  }
   const requested: NonNullable<
     IAutoMovieMotionHumanPerturb.IParams["outcome"]
   > = context.params.outcome ?? "auto";
@@ -232,12 +283,15 @@ export function preparePerturb(
     requested === "resist" ||
     requested === "yield" ||
     requested === "thrown"
-  )
-    return finished(prepare(context, requested, outcome));
+  ) {
+    const response: ReturnType<typeof prepare> = prepare(context, requested, outcome);
+    const combined: IAutoMovieMotionError[] = [...warnings, ...(response.warnings ?? [])];
+    return combined.length === 0 ? response : { ...response, warnings: combined };
+  }
   const asked: PlanAsked = requested;
   const chosen: PlanChosen = asked === "auto" ? outcome.outcome : asked;
   if (asked !== "auto" && asked !== outcome.outcome)
-    throw new AutoMovieMotionHumanRefusal({
+    return { ...refuseHumanMotion({
       kind: "parameter",
       axis: "outcome",
       value: asked,
@@ -259,7 +313,7 @@ export function preparePerturb(
       },
       reason: `${frame === undefined ? "an impulse" : "a net balance impulse"} of ${magnitude.toFixed(1)} N s on ${model.mass.toFixed(1)} kg ends in ${outcome.outcome}, not ${asked}`,
       fix: `give an impulse in the feasible range, or the outcome ${outcome.outcome}`,
-    });
+    }, context.offset, centre), warnings };
 
   // Every outcome is planned on the support as it stands at the onset,
   // then carried by the support's motion. Each contact the plan lays on the
@@ -267,9 +321,12 @@ export function preparePerturb(
   // land support-local on a moving deck.
   function preparedRecovery(
     plan: IAutoMovieMotionHumanActionPlan,
-  ): IAutoMovieMotionHumanPrepared {
-    return carry({
-      ...prepareHumanPlan(planHumanAction(plan, context)),
+  ): ReturnType<typeof preparePerturb> {
+    const settled: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(plan, context);
+    warnings.push(...(settled.warnings ?? []));
+    if (settled.value === null) return { ...noHumanMotionValue(settled), warnings };
+    const played: ReturnType<typeof carry> = carry({
+      ...prepareHumanPlan(settled.value),
       end: plan.end,
       interrupts: PERTURB_ACTION_INTERRUPTS,
       ...(plan.contact === undefined ? {} : { decisive: plan.contact }),
@@ -280,21 +337,19 @@ export function preparePerturb(
         ? {}
         : { balanceWindow: plan.balanceWindow }),
     });
+    return settled.success ? played : {
+      ...settled, warnings, value: { ...played.value, events: [], interrupts: {} },
+    };
   }
   function carry(
     motion: IAutoMovieMotionHumanPrepared,
-  ): IAutoMovieMotionHumanPrepared {
-    if (material.kind !== "prop") return finished(motion);
-    const reader: ReturnType<typeof context.prop> = context.prop(
-      material.subject,
-    );
-    const site = material.point === undefined
-      ? undefined
-      : reader.prepareSite?.(material.point);
-    const world = (t: number): IAutoMovieRigidTransform =>
-      site?.(t) ?? reader.frame(t);
+  ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
+    if (moving === undefined || opening === undefined) return finished(motion);
+    const world: (t: number) => IAutoMovieRigidTransform =
+      (t: number): IAutoMovieRigidTransform =>
+        t === context.offset ? opening : readSupportObservation(context, moving(t)) ?? opening;
     const carryAt: ReturnType<typeof prepareOf> =
-      prepareOf(world(context.offset), world);
+      prepareOf(opening, world);
     function placed(
       read: IAutoMovieMotionHumanActionPlan.Read,
     ): IAutoMovieMotionHumanActionPlan.Read {
@@ -330,24 +385,39 @@ export function preparePerturb(
   }
   function finished(
     motion: IAutoMovieMotionHumanPrepared,
-  ): IAutoMovieMotionHumanPrepared {
+  ): IAutoMovieResult.ISuccess<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
     return {
-      ...motion,
-      physical: PERTURB_ACTION_PHYSICAL,
-      accepts: PERTURB_ACTION_ACCEPTS,
-      interrupts: PERTURB_ACTION_INTERRUPTS,
+      success: true,
+      value: {
+        ...motion,
+        physical: PERTURB_ACTION_PHYSICAL,
+        accepts: PERTURB_ACTION_ACCEPTS,
+        interrupts: PERTURB_ACTION_INTERRUPTS,
+      },
+      warnings,
     };
+  }
+  function balanceFinding(finding: IAutoMovieConstraintError, time: number): IAutoMovieMotionError {
+    return toHumanMotionError({
+        kind: "base",
+        axis: finding.axis ?? finding.path,
+        value: finding.value,
+        feasible: finding.feasible,
+        reason: finding.reason,
+        fix: finding.fix,
+        source: finding,
+    }, context.offset + time, centre, finding.severity);
   }
   if (chosen === "step") {
     if (outcome.steps.length > 1)
-      throw new AutoMovieMotionHumanRefusal({
+      return { ...refuseHumanMotion({
         kind: "parameter",
         axis: "outcome",
         value: "step",
         feasible: null,
         reason: `the impulse needs ${outcome.steps.length} capture steps; this first pass lays one`,
         fix: "give a smaller impulse, or the outcome fall",
-      });
+      }, context.offset, centre), warnings };
     return preparedRecovery(caught!);
   }
   // A fall goes the way the push goes in the body's frame: a push from
@@ -358,9 +428,8 @@ export function preparePerturb(
       origin: { x: 0, y: 0, z: 0 },
       yaw: entry.posture.yaw,
     })(push);
-    if (local.z >= -Math.abs(local.x) && Math.hypot(local.x, local.z) > 0)
-      return carry(
-        collapse({
+    if (local.z >= -Math.abs(local.x) && Math.hypot(local.x, local.z) > 0) {
+      const falling: ReturnType<typeof collapse> = collapse({
           ...context,
           entry,
           params: {
@@ -368,15 +437,31 @@ export function preparePerturb(
             side: local.x >= 0 ? "left" : "right",
             target: from,
           },
-        }),
-      );
-    return carry(
+        });
+      warnings.push(...(falling.warnings ?? []));
+      if (falling.success) return carry(falling.value);
+      return { ...falling, warnings, value: falling.value === null ? null : carry(falling.value).value };
+    }
+    const down: ReturnType<typeof AutoMovieMotionHumanReaction.knockdown> =
       AutoMovieMotionHumanReaction.knockdown({
         ...context,
         entry,
         params: { target: from },
-      }),
-    );
+      });
+    warnings.push(...(down.warnings ?? []));
+    if (down.success) return carry(down.value);
+    if (down.value === null) return { ...down, warnings };
+    const partial: IAutoMovieMotionHumanPrepared = carry(down.value).value;
+    return { ...down, warnings, value: { ...partial, interrupts: {} } };
   }
-  return preparedRecovery(absorb(context, outcome, push));
+  const recovered = absorb(context, outcome, push);
+  warnings.push(...(recovered.warnings ?? []));
+  const recovery: typeof recovered.value = recovered.value;
+  if (recovery === null) return { ...noHumanMotionValue(recovered), warnings };
+  const placed: ReturnType<typeof preparedRecovery> = preparedRecovery(recovery);
+  if (recovered.success) return placed;
+  return {
+    ...recovered, value: placed.value, warnings,
+    errors: placed.success ? recovered.errors : [...recovered.errors, ...placed.errors],
+  };
 }

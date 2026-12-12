@@ -9,24 +9,13 @@ import type {
  * [0, 1].
  */
 export function findRecoveryCubicCriticalParameters(
-  controls: readonly [
-    Readonly<AutoMovieVector2Tuple>,
-    Readonly<AutoMovieVector2Tuple>,
-    Readonly<AutoMovieVector2Tuple>,
-    Readonly<AutoMovieVector2Tuple>,
-  ],
+  controls: IAutoMovieCubicCriticalParameters.IControls,
 ): IAutoMovieCubicCriticalParameters {
-  const raw: Readonly<AutoMovieVector2Tuple>[] = controls
-    .slice(1)
-    .map(
-      (
-        p: Readonly<AutoMovieVector2Tuple>,
-        i: number,
-      ): Readonly<AutoMovieVector2Tuple> => [
-        p[0] - controls[i]![0],
-        p[1] - controls[i]![1],
-      ],
-    );
+  const raw: Readonly<AutoMovieVector2Tuple>[] = [
+    difference(controls.firstControl, controls.start),
+    difference(controls.secondControl, controls.firstControl),
+    difference(controls.end, controls.secondControl),
+  ];
   const scale: number = Math.max(
     ...raw.flatMap((p: Readonly<AutoMovieVector2Tuple>): number[] => [
       Math.abs(p[0]),
@@ -133,4 +122,12 @@ export function findRecoveryCubicCriticalParameters(
     collinear,
     diagnostics,
   };
+}
+
+/** Subtract neighboring controls in the source frame. */
+function difference(
+  end: Readonly<AutoMovieVector2Tuple>,
+  start: Readonly<AutoMovieVector2Tuple>,
+): Readonly<AutoMovieVector2Tuple> {
+  return [end[0] - start[0], end[1] - start[1]];
 }

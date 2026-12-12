@@ -1,13 +1,14 @@
 import type {
   AutoMovieEngineMotionPath,
+  AutoMovieEngineMotionProfile,
   IAutoMovieEngineMotionChainAlong,
-  IAutoMovieEngineRefusal,
+  IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   IAutoMovieEntity,
   IAutoMovieMotionEntityPlan,
   IAutoMovieMotionPose,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionProfileJerkLimited,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
@@ -77,8 +78,10 @@ export namespace AutoMovieMotionRail {
   }
 
   /** A train or tram trip outside its track, or a refused consist geometry. */
-  export type IRailRefusal = IAutoMovieEngineRefusal<
-    IAutoMovieEngineMotionChainAlong.RefusalKind | "head"
+  export type IRailResult<T> = IAutoMovieResult<
+    T,
+    IAutoMovieEngineKernelError<IAutoMovieEngineMotionChainAlong.RefusalKind | AutoMovieEngineMotionProfile.ProfileRefusal | "head">,
+    null
   >;
 
   /**
@@ -98,11 +101,10 @@ export namespace AutoMovieMotionRail {
    *   for either end of the run falling outside `[consist length, path length]`
    *   on an open track. The chain reader throws if a car's reference points
    *   coincide at a sampled second.
-   * @throws {Error} When the profile refuses the travel limits.
    */
   export function train<Link extends string>(
     props: ITrain<Link>,
-  ): IAutoMovieMotionPreparationSuccess<IConsist<Link>> | IRailRefusal {
+  ): IRailResult<IConsist<Link>> {
     return trainImplementation<Link>(props);
   }
 
@@ -119,9 +121,7 @@ export namespace AutoMovieMotionRail {
    */
   export function tram<Link extends string>(
     props: ITram<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IRailRefusal {
+  ): IRailResult<IAutoMovieMotionEntityPlan<Link>> {
     return tramImplementation<Link>(props);
   }
 
@@ -142,9 +142,7 @@ export namespace AutoMovieMotionRail {
    */
   export function cableCar<Link extends string>(
     props: ICableCar<Link>,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-    | IAutoMovieEngineRefusal<"head"> {
+  ): ReturnType<typeof cableCarImplementation<Link>> {
     return cableCarImplementation<Link>(props);
   }
 }

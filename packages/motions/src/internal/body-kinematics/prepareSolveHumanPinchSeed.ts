@@ -43,7 +43,7 @@ export function prepareSolveHumanPinchSeed(
   try {
     return prepareSeed(body, side);
   } catch (refused) {
-    // A refusal of the hand's own is thrown where a width is asked.
+    // An invalid rig is reported when this reader is used for a width.
     return (): IHumanPinchSeed => {
       throw refused;
     };

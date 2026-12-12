@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanSupport,
 } from "@automovie/interface";
 
@@ -13,7 +12,7 @@ import { HUMAN_SUPPORT_SLIDE_OFF } from "../ground-contact/support-transitions/H
  */
 export function terrainSlideOff(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanSupport.IRow>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanTerrain.support> {
   const params: IAutoMovieMotionHumanBase.ISupportStances = {
     ...context.params,
     stances: HUMAN_SUPPORT_SLIDE_OFF.stances.map(

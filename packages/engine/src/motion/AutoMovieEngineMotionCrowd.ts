@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieSteerCrowd,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -7,7 +7,8 @@ import type {
 import { prepareFlock } from "../internal/crowd-motion/prepareFlock";
 import { crowdSteer } from "../internal/motion-crowd/crowdSteer";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /** Public crowd steering operations for Engine Motion. */
 export namespace AutoMovieEngineMotionCrowd {
@@ -164,13 +165,26 @@ export namespace AutoMovieEngineMotionCrowd {
     /** Metres within which it moves toward them, at least `orientation`. */
     attraction: number;
 
-    /** The angle it sees over, degrees, above 0 to 360. */
+    /**
+     * The angle it sees over, degrees, above 0 to 360.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 360
+     */
     vision: number;
 
-    /** The speed it flies or swims, metres per second, positive. */
+    /**
+     * The speed it flies or swims, metres per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
 
-    /** The fastest it turns, degrees per second, positive. */
+    /**
+     * The fastest it turns, degrees per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     turn: number;
 
     /** The spread of its heading's noise, degrees, not negative. */
@@ -209,7 +223,11 @@ export namespace AutoMovieEngineMotionCrowd {
     /** Its centre at a film second, world metres. */
     centre: (t: number) => IAutoMovieVector3;
 
-    /** Its radius, metres, positive. */
+    /**
+     * Its radius, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
     /** Metres beyond it at which animals flee it as a predator; 0 absent. */
@@ -251,9 +269,7 @@ export namespace AutoMovieEngineMotionCrowd {
    */
   export function flock(
     props: IFlock,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IFlockPlan>
-    | IAutoMovieEngineRefusal<FlockRefusal> {
-    return prepareFlock(props);
+  ): IAutoMovieResult<IFlockPlan, IAutoMovieEngineKernelError<FlockRefusal>, null> {
+    return admitKernelResult(prepareFlock(props));
   }
 }

@@ -10,7 +10,11 @@ export interface IAutoMovieMotionHumanPianoPedal {
    */
   prop: string;
 
-  /** Nonempty, ordered strokes with disjoint press windows. */
+  /**
+   * Nonempty, ordered strokes with disjoint press windows.
+   *
+   * @minItems 1
+   */
   presses: readonly IAutoMovieMotionHumanPianoPedal.IPress[];
 
   /**

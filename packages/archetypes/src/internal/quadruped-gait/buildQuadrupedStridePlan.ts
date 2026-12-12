@@ -1,7 +1,12 @@
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
+
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
+import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { reinBackPhaseEquineFootwork } from "../equine-footing/reinBackPhaseEquineFootwork";
 import type { IQuadrupedRideClockClock } from "../quadruped-placement/IQuadrupedRideClockClock";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { IQuadrupedStridePlanMoved } from "./IQuadrupedStridePlanMoved";
 import type { IQuadrupedStridePlanPlan } from "./IQuadrupedStridePlanPlan";
 import type { IQuadrupedStridePlanPreparedStride } from "./IQuadrupedStridePlanPreparedStride";
@@ -19,10 +24,7 @@ import { shiftQuadrupedGaitChange } from "./shiftQuadrupedGaitChange";
  * @param decide The stride decision.
  * @param initial The stride assumed before the trajectory.
  * @param moved Landings moved by technique planners.
- * @returns The plan.
- * @throws {AutoMovieArchetypeRefusal} Through `admitQuadrupedPhase` for an
- * unrepresentable advance.
- * @throws {RangeError} When moved landings stop a hoof's landings increasing.
+ * @returns The plan or the phase capacity or landing-order finding.
  */
 export function buildQuadrupedStridePlan(
   species: AutoMovieArchetypeQuadruped.ISpecies,
@@ -30,41 +32,42 @@ export function buildQuadrupedStridePlan(
   decide: QuadrupedStridePlanDecide,
   initial: IQuadrupedStridePlanStride,
   moved: readonly IQuadrupedStridePlanMoved[] = [],
-): IQuadrupedStridePlanPlan {
+): AutoMovieArchetype.IAdmission<IQuadrupedStridePlanPlan> {
   const step: number = (clock.movingEnd - clock.start) / QUADRUPED_STRIDE_PLAN_STEPS;
-  function prepared(stride: IQuadrupedStridePlanStride): IQuadrupedStridePlanPreparedStride {
-    return { ...stride, timing: clock.timing[stride.gait] };
-  }
-  const first: IQuadrupedStridePlanPreparedStride = prepared(
-    decide(clock.at(clock.start), initial),
-  );
-  const strides: IQuadrupedStridePlanPreparedStride[] = [
+  const warnings: IAutoMovieArchetypeError[] = [];
+  const first: IQuadrupedStridePlanStride = decide(clock.at(clock.start), initial);
+  const strides: IQuadrupedStridePlanStride[] = [
     first,
-    prepared(decide(clock.at(clock.start), first)),
+    decide(clock.at(clock.start), first),
   ];
   const phases: number[] = [0];
   for (let i: number = 0; i < QUADRUPED_STRIDE_PLAN_STEPS; i++) {
-    const current: IQuadrupedStridePlanPreparedStride = strides[Math.floor(
+    const current: IQuadrupedStridePlanStride = strides[Math.floor(
       phases[i]!,
     )]!;
-    const next: number = admitQuadrupedPhase(
+    const reading: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =
+      clock.timing[current.gait](clock.filmAt(clock.start + (i + 0.5) * step));
+    warnings.push(...(reading.warnings ?? []));
+    if (!reading.success) return { ...reading, warnings };
+    const advanced: AutoMovieArchetype.IAdmission<number> = admitQuadrupedPhase(
       species.archetype,
       phases[i]!,
       step,
-      current.timing(
-        clock.filmAt(clock.start + (i + 0.5) * step),
-      ).stride,
+      reading.value.stride,
       QUADRUPED_STRIDE_PLAN_STEPS,
     );
+    warnings.push(...(advanced.warnings ?? []));
+    if (!advanced.success) return { ...advanced, warnings };
+    const next: number = advanced.value;
     for (let n: number = Math.floor(phases[i]!) + 1; n <= next; n++)
-      strides[n + 1] = prepared(decide(
+      strides[n + 1] = decide(
         clock.at(
           clock.filmAt(
             clock.start + (i + (n - phases[i]!) / (next - phases[i]!)) * step,
           ),
         ),
         strides[n]!,
-      ));
+      );
     phases.push(next);
   }
   const overrides: Map<string, number> = new Map(
@@ -74,7 +77,7 @@ export function buildQuadrupedStridePlan(
     ]),
   );
   function strideOf(index: number): IQuadrupedStridePlanPreparedStride {
-    return strides[Math.max(0, Math.min(strides.length - 1, index))]!;
+    return committed[Math.max(0, Math.min(committed.length - 1, index))]!;
   }
   function secondsAtPhase(phase: number): number {
     let low: number = 0;
@@ -96,17 +99,47 @@ export function buildQuadrupedStridePlan(
     const t: number = secondsAtPhase(
       Math.min(n, phases[QUADRUPED_STRIDE_PLAN_STEPS]!),
     );
+    const previous: IQuadrupedStridePlanStride = strides[n - 1]!;
+    const next: IQuadrupedStridePlanStride = strides[n]!;
+    const before: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =
+      clock.timing[previous.gait](t);
+    const after: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =
+      previous.gait === next.gait ? before : clock.timing[next.gait](t);
+    warnings.push(...(before.warnings ?? []));
+    if (previous.gait !== next.gait) warnings.push(...(after.warnings ?? []));
+    if (!before.success || !after.success)
+      return {
+        success: false,
+        value: null,
+        errors: [
+          ...(!before.success ? before.errors : []),
+          ...(previous.gait !== next.gait && !after.success ? after.errors : []),
+        ],
+        warnings,
+      };
     shifts.push(
       shifts[n - 1]! +
         shiftQuadrupedGaitChange(
           species,
-          strides[n - 1]!,
-          strides[n]!,
-          strides[n - 1]!.timing(t),
-          strides[n]!.timing(t),
+          previous,
+          next,
+          before.value,
+          after.value,
         ),
     );
   }
+  const committed: IQuadrupedStridePlanPreparedStride[] = strides.map(
+    (stride: IQuadrupedStridePlanStride): IQuadrupedStridePlanPreparedStride => ({
+      ...stride,
+      timing(t: number): AutoMovieArchetypeQuadrupedGait.ITiming {
+        const read: AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedGait.ITiming> =
+          clock.timing[stride.gait](t);
+        if (!read.success)
+          throw new AggregateError(read.errors, "An admitted stride lost its timing domain");
+        return read.value;
+      },
+    }),
+  );
   function landing(
     limb: AutoMovieArchetypeQuadrupedBody.Limb,
     index: number,
@@ -121,15 +154,25 @@ export function buildQuadrupedStridePlan(
           : phaseQuadrupedGaitArchetype(species, stride, limb))
     );
   }
-  for (const entry of moved)
-    if (
-      landing(entry.limb, entry.index - 1) >= entry.phase ||
-      entry.phase >= landing(entry.limb, entry.index + 1)
-    )
-      throw new RangeError(
-        `A moved ${entry.limb} landing must stay between its neighbours`,
-      );
-  return {
+  for (const [index, entry] of moved.entries()) {
+    const before: number = landing(entry.limb, entry.index - 1);
+    const after: number = landing(entry.limb, entry.index + 1);
+    if (before >= entry.phase || entry.phase >= after) {
+      const refusal: ReturnType<typeof refuseArchetypeOperation> = refuseArchetypeOperation({
+        kind: "parameter",
+        archetype: species.archetype,
+        axis: `gait.landings[${index}].phase`,
+        value: entry.phase,
+        feasible: before < after
+          ? { kind: "range", minimum: before, maximum: after, open: "both", unit: "cycles" }
+          : null,
+        reason: `A moved ${entry.limb} landing must stay between its neighbours`,
+        fix: "Move the landing to a phase strictly between its neighbours.",
+      });
+      return { ...refusal, warnings };
+    }
+  }
+  const value: IQuadrupedStridePlanPlan = {
     total: phases[QUADRUPED_STRIDE_PLAN_STEPS]!,
     strideOf,
     phaseAt: (t: number): number => {
@@ -152,4 +195,5 @@ export function buildQuadrupedStridePlan(
       return m;
     },
   };
+  return { success: true, value, ...(warnings.length === 0 ? {} : { warnings }) };
 }

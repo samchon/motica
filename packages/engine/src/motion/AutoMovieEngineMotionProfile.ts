@@ -1,12 +1,13 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionProfile,
   IAutoMovieMotionProfilePendulum,
 } from "@automovie/interface";
 
 import { prepareMotionProfile } from "../internal/motion-profile/closed-form/prepareMotionProfile";
 import { prepareMotionProfileTransfer } from "../internal/motion-profile/transfer/prepareMotionProfileTransfer";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /**
  * One joint's travel as a closed form of film seconds, for any entity: the
@@ -33,23 +34,25 @@ export namespace AutoMovieEngineMotionProfile {
    * changing the caller's record afterwards changes nothing it returns.
    *
    * @param profile The profile.
-   * @returns The plan, sampled at any film second.
-   * @throws {Error} When a minimum-jerk window does not end after its start; a
+   * @returns The plan, sampled at any film second, or a finding when a minimum-jerk window does not end after its start, a
    *   rate, acceleration, jerk, frequency, mass, moment or arm is not positive;
    *   or a pendulum's release is 180 degrees or more from rest, past the single
    *   libration well about the hanging balance.
    */
   export function prepare(
     profile: IAutoMovieMotionProfilePendulum,
-  ): IPendulumPlan;
+  ): IAutoMovieResult<IPendulumPlan, IAutoMovieEngineKernelError<ProfileRefusal>, null>;
   export function prepare(
     profile: IAutoMovieMotionProfile,
-  ): IAutoMovieMotionProfile.IPlan;
+  ): IAutoMovieResult<IAutoMovieMotionProfile.IPlan, IAutoMovieEngineKernelError<ProfileRefusal>, null>;
   export function prepare(
     profile: IAutoMovieMotionProfile,
-  ): IAutoMovieMotionProfile.IPlan {
+  ): IAutoMovieResult<IAutoMovieMotionProfile.IPlan, IAutoMovieEngineKernelError<ProfileRefusal>, null> {
     return prepareMotionProfile(profile);
   }
+
+  /** A motion profile's authored window, cap or pendulum release can be declined. */
+  export type ProfileRefusal = "window" | "parameter" | "libration";
 
   /** A planned pendulum. */
   export interface IPendulumPlan extends IAutoMovieMotionProfile.IPlan {
@@ -57,6 +60,8 @@ export namespace AutoMovieEngineMotionProfile {
      * Its exact period, seconds, positive, `4 K(m) / ω` with `m = sin^2(θ0 /
      * 2)` (DLMF 22.19.2): `2 π / ω` for an infinitesimal swing, growing without
      * bound as the release nears the inverted balance.
+     *
+     * @exclusiveMinimum 0
      */
     period: number;
   }
@@ -81,13 +86,25 @@ export namespace AutoMovieEngineMotionProfile {
     /** The state at the end. */
     to: ITransferState;
 
-    /** The greatest speed, the joint's unit per second, positive. */
+    /**
+     * The greatest speed, the joint's unit per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     rate: number;
 
-    /** The greatest acceleration, that unit per second squared, positive. */
+    /**
+     * The greatest acceleration, that unit per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     acceleration: number;
 
-    /** The greatest jerk, that unit per second cubed, positive. */
+    /**
+     * The greatest jerk, that unit per second cubed, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     jerk: number;
 
     /** The least value the joint may pass through; none when absent. */
@@ -164,9 +181,7 @@ export namespace AutoMovieEngineMotionProfile {
    */
   export function transfer(
     transfer: ITransfer,
-  ):
-    | IAutoMovieMotionPreparationSuccess<ITransferPlan>
-    | IAutoMovieEngineRefusal<TransferRefusal> {
-    return prepareMotionProfileTransfer(transfer);
+  ): IAutoMovieResult<ITransferPlan, IAutoMovieEngineKernelError<TransferRefusal>, null> {
+    return admitKernelResult(prepareMotionProfileTransfer(transfer));
   }
 }

@@ -1,5 +1,5 @@
 import { AutoMovieEngineMath } from "@automovie/engine";
-import type { IAutoMovieMotionHumanContactWindow } from "@automovie/interface";
+import type { IAutoMovieMotionHumanContactWindow, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
 import type { IHumanMaterialContactArrivalResult } from "./IHumanMaterialContactArrivalResult";
 
@@ -14,47 +14,58 @@ import type { IHumanMaterialContactArrivalResult } from "./IHumanMaterialContact
  * bracket free of a brief contact. A caller can still read a face proven at
  * rest once (`still`).
  */
-export function prepareHumanMaterialContactArrival(
+export function prepareHumanMaterialContactArrival<
+  Sample extends Pick<IAutoMovieMotionHumanContactWindow.IMaterial, "clearance"> = IAutoMovieMotionHumanContactWindow.IMaterial,
+>(
   duration: number,
 ): (
-  read: (t: number) => IAutoMovieMotionHumanContactWindow.IMaterial | undefined,
-) => IHumanMaterialContactArrivalResult | undefined {
+  read: (t: number) => IAutoMovieResult<Sample | undefined, IAutoMovieMotionError, null>,
+) => IAutoMovieResult<IHumanMaterialContactArrivalResult<Sample> | undefined, IAutoMovieMotionError, null> {
+  type IReading = IAutoMovieResult<Sample | undefined, IAutoMovieMotionError, null>;
+  type IArrival = IAutoMovieResult<IHumanMaterialContactArrivalResult<Sample> | undefined, IAutoMovieMotionError, null>;
   const count: number = Math.max(1, Math.ceil(duration * 120));
-  const times: number[] = Array.from(
-    { length: count },
-    (_: unknown, i: number): number => duration * ((i + 1) / count),
-  );
-  return (
-    read: (
-      t: number,
-    ) => IAutoMovieMotionHumanContactWindow.IMaterial | undefined,
-  ): IHumanMaterialContactArrivalResult | undefined => {
-    function sample(t: number): number {
-      return read(t)?.clearance ?? 1;
+  return (read: (t: number) => IReading): IArrival => {
+    const warnings: IAutoMovieMotionError[] = [];
+    function finish(result: IArrival): IArrival {
+      return warnings.length ? { ...result, warnings } : result;
     }
     let low: number = 0;
-    let before: number = sample(low);
-    if (before <= 0) return undefined;
-    for (const high of times) {
-      const after: number = sample(high);
+    const first: IReading = read(low);
+    warnings.push(...(first.warnings ?? []));
+    if (!first.success) return finish(first);
+    let before: number = first.value?.clearance ?? 1;
+    if (before <= 0) return finish({ success: true, value: undefined });
+    for (let i: number = 1; i <= count; ++i) {
+      const high: number = duration * (i / count);
+      const sampled: IReading = read(high);
+      warnings.push(...(sampled.warnings ?? []));
+      if (!sampled.success) return finish(sampled);
+      const after: number = sampled.value?.clearance ?? 1;
       if (before > 0 && after <= 0) {
-        const t: number = AutoMovieEngineMath.bracketedCrossing({
-          f: sample,
-          low,
-          high,
-          known: { low: before, high: after },
-          past: (clearance: number): boolean => clearance <= 0,
-          tolerance: 1e-6,
-        }).high;
-        const material:
-          | IAutoMovieMotionHumanContactWindow.IMaterial
-          | undefined = read(t);
+        let material: Sample | undefined = sampled.value;
+        const bracket: ReturnType<typeof AutoMovieEngineMath.checkedCrossing<IAutoMovieMotionError>> =
+          AutoMovieEngineMath.checkedCrossing({
+            f: (time: number): IAutoMovieResult<number, IAutoMovieMotionError, null> => {
+              const observed: IReading = read(time);
+              if (!observed.success) return observed;
+              const value: number = observed.value?.clearance ?? 1;
+              if (value <= 0) material = observed.value;
+              return { ...observed, value };
+            },
+            low,
+            high,
+            known: { low: before, high: after },
+            past: (clearance: number): boolean => clearance <= 0,
+            tolerance: 1e-6,
+          });
+        warnings.push(...(bracket.warnings ?? []));
+        if (!bracket.success) return finish(bracket);
         if (material !== undefined && material.clearance >= -1e-4)
-          return { time: t, material };
+          return finish({ success: true, value: { time: bracket.value.high, material } });
       }
       low = high;
       before = after;
     }
-    return undefined;
+    return finish({ success: true, value: undefined });
   };
 }

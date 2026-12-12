@@ -1,4 +1,6 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPosture,
@@ -19,7 +21,7 @@ import { prepareOpened } from "./prepareOpened";
 export function fitHumanSegment(
   person: IAutoMovieMotionHumanSegment.IPerson,
   segment: IAutoMovieMotionHumanSegment,
-): IAutoMovieMotionHumanPrepared {
+): IAutoMovieResult<IAutoMovieMotionHumanPrepared, IAutoMovieMotionError> {
   const motion: IAutoMovieMotionHumanPrepared = segment.motion;
   // The temporary opening leaves other actors, carried holds and overlays out.
   // Retain cold reads where its own writers can still observe a live placement.
@@ -43,7 +45,9 @@ export function fitHumanSegment(
       share = false;
     if (postures[track.slot] === undefined) postures[track.slot] = track;
   }
-  return {
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  const value: IAutoMovieMotionHumanPrepared = {
     ...motion,
     tracks: motion.tracks.map(
       (
@@ -60,7 +64,7 @@ export function fitHumanSegment(
         const samples: Map<number, IAutoMovieMotionHumanPosture> | undefined =
           share ? new Map() : undefined;
         try {
-          const fits = prepareHumanLimbSeeds({
+          const fits: ReturnType<typeof prepareHumanLimbSeeds> = prepareHumanLimbSeeds({
             body: person.performer.body,
             entry: segment.context.entry.pose,
             end: motion.end,
@@ -72,7 +76,11 @@ export function fitHumanSegment(
               ? {}
               : { legsStill: posture.legsStill }),
           });
-          return { ...track, fits };
+          warnings.push(...(fits.warnings ?? []));
+          if (fits.success) return { ...track, fits: fits.value };
+          errors.push(...fits.errors);
+          const { fits: _prior, ...openTrack } = track;
+          return openTrack;
         } finally {
           // Only this goal slot's seed preparation owns these samples.
           samples?.clear();
@@ -88,4 +96,9 @@ export function fitHumanSegment(
       },
     ),
   };
+  const notices: Pick<ReturnType<typeof fitHumanSegment>, "warnings"> =
+    warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value, ...notices }
+    : { success: false, value, errors, ...notices };
 }

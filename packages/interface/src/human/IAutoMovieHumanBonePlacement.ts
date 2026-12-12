@@ -1,21 +1,12 @@
-import type { AutoMovieQuaternionTuple } from "../geometry/AutoMovieQuaternionTuple";
-import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
-
-/** One bone's world placement: geometry at the bind moves rigidly with it. */
-export interface IAutoMovieHumanBonePlacement {
+import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
+/**
+ * One bone's placement in Human registered coordinates.
+ *
+ * The position is in metres with +X forward, +Y up, and +Z anatomical left.
+ * The rotation maps the bind geometry into this placement.
+ */
+export interface IAutoMovieHumanBonePlacement extends IAutoMovieRigidTransform {
   /** Bone id. */
   bone: string;
 
-  /**
-   * Joint position in Human registered body coordinates, metres (+X forward, +Y
-   * up, +Z anatomical left); no authored scene transform is applied.
-   */
-  position: AutoMovieVector3Tuple;
-
-  /**
-   * Unit quaternion `[x, y, z, w]` rotating the achieved bind geometry into
-   * this placement in Human registered coordinates; identity leaves the bind
-   * orientation unchanged.
-   */
-  rotation: AutoMovieQuaternionTuple;
 }

@@ -10,8 +10,9 @@ import type {
 } from "@automovie/interface";
 
 import { testAffordance } from "../../test/motions/testAffordance";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { buttonOpposite } from "./buttonOpposite";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const FILM: number = AutoMovieEngineFilmTolerance.RIGID;
 const RADIUS: number = 0.004;
@@ -59,7 +60,7 @@ function input(
   };
 }
 
-function call(value: IInput): IAutoMovieVector3 {
+function call(value: IInput): ReturnType<typeof buttonOpposite> {
   return buttonOpposite(
     value.opening,
     value.shape,
@@ -84,9 +85,8 @@ function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
 function refusal(
   axis: string,
   value: (value: unknown) => boolean,
-): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal &&
+): (error: ReturnType<typeof readMotionFinding>) => boolean {
+  return (error: ReturnType<typeof readMotionFinding>): boolean =>
     error.kind === "affordance" &&
     error.axis === axis &&
     value(error.value);
@@ -94,22 +94,22 @@ function refusal(
 
 describe("buttonOpposite", () => {
   test("returns the sphere's pole opposite the thumb at the initial offset", () => {
-    near(call(input()), { x: PLANE.x - 0.013, y: 0.2 - RADIUS, z: 0.301 });
+    near(requireMotionValue(call(input())), { x: PLANE.x - 0.013, y: 0.2 - RADIUS, z: 0.301 });
     // A thumb inside the film off its radius still names the same pole.
     const base: IInput = input();
     near(
-      call({
+      requireMotionValue(call({
         ...base,
         thumb: testAffordance("thumb", "surface", {
           ...base.thumb.frame.translation,
           y: base.thumb.frame.translation.y + 0.9 * FILM,
         }),
-      }),
+      })),
       { x: PLANE.x - 0.013, y: 0.2 - RADIUS, z: 0.301 },
     );
     // Opening runs the same sweep from the hand side back through the plane.
     near(
-      call(input(-0.013, { direction: "open" })),
+      requireMotionValue(call(input(-0.013, { direction: "open" }))),
       { x: PLANE.x + 0.013, y: 0.2 - RADIUS, z: 0.301 },
     );
   });
@@ -122,10 +122,9 @@ describe("buttonOpposite", () => {
       { ...base.opening, radius: 0 },
       { ...base.opening, rides: "slider" },
     ])
-      assert.throws(
-        (): unknown => call({ ...base, opening }),
-        refusal("fastener.opening", (value) => value === "opening"),
-      );
+      assert.ok((refusal("fastener.opening", (value) => value === "opening"))(readMotionFinding(
+        call({ ...base, opening }),
+      )));
   });
 
   test("refuses a button with no spherical collider", () => {
@@ -141,10 +140,9 @@ describe("buttonOpposite", () => {
         transform: base.shape!.transform,
       } satisfies IAutoMoviePhysicalShape,
     ] as (IAutoMoviePhysicalShape | undefined)[])
-      assert.throws(
-        (): unknown => call({ ...base, shape }),
-        refusal("fastener.button", (value) => value === "thumb"),
-      );
+      assert.ok((refusal("fastener.button", (value) => value === "thumb"))(readMotionFinding(
+        call({ ...base, shape }),
+      )));
   });
 
   test("refuses a thumb face off the sphere's radius along its +Y", () => {
@@ -156,10 +154,9 @@ describe("buttonOpposite", () => {
       // On the radius but facing world +Z.
       testAffordance("thumb", "surface", at, { x: HALF, y: 0, z: 0, w: HALF }),
     ])
-      assert.throws(
-        (): unknown => call({ ...base, thumb }),
-        refusal("fastener.button", (value) => value === "thumb"),
-      );
+      assert.ok((refusal("fastener.button", (value) => value === "thumb"))(readMotionFinding(
+        call({ ...base, thumb }),
+      )));
   });
 
   test("refuses a sweep that misses the aperture or a side of its plane", () => {
@@ -169,10 +166,10 @@ describe("buttonOpposite", () => {
       typeof value === "number" && Math.abs(value - needed) < 1e-12;
     const base: IInput = input();
     assert.doesNotThrow(() =>
-      call({
+      requireMotionValue(call({
         ...base,
         opening: { ...base.opening, radius: needed - FILM + 1e-4 },
-      }),
+      })),
     );
     for (const value of [
       // Narrower than the swept sphere beyond the film.
@@ -184,9 +181,8 @@ describe("buttonOpposite", () => {
       // Opening from the hand side runs the sweep backwards.
       { ...base, direction: "open" as const },
     ])
-      assert.throws(
-        (): unknown => call(value),
-        refusal("fastener.opening", wide),
-      );
+      assert.ok((refusal("fastener.opening", wide))(readMotionFinding(
+        call(value),
+      )));
   });
 });

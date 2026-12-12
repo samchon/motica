@@ -1,7 +1,7 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieViewCurves } from "../construction/IAutoMovieViewCurves";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
-import type { IAutoMovieHumanHeadCanonicalClosureFailed } from "./IAutoMovieHumanHeadCanonicalClosureFailed";
-import type { IAutoMovieHumanHeadCanonicalClosureSucceeded } from "./IAutoMovieHumanHeadCanonicalClosureSucceeded";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieHumanHeadCanonicalClosureUnrequested } from "./IAutoMovieHumanHeadCanonicalClosureUnrequested";
 import type { IAutoMovieHumanHeadLayout } from "./IAutoMovieHumanHeadLayout";
 import type { IAutoMovieHumanHeadNeckLayout } from "./IAutoMovieHumanHeadNeckLayout";
@@ -138,8 +138,7 @@ export namespace IAutoMovieHumanHeadCanonical {
    */
   export type IClosureAttempt =
     | IAutoMovieHumanHeadCanonicalClosureUnrequested
-    | IAutoMovieHumanHeadCanonicalClosureSucceeded
-    | IAutoMovieHumanHeadCanonicalClosureFailed;
+    | IAutoMovieResult<IOutput, IAutoMovieGeometryError, null>;
 
   /**
    * Actual canonical original and its independently named calibration stages.

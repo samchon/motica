@@ -1,9 +1,11 @@
 import {
   IAutoMovieSequenceEntry,
+  type IAutoMovieConstraintError,
   type IAutoMovieMotionTake,
   type IAutoMovieMotionTakeAnchor,
   type IAutoMoviePlaybackEntry,
   type IAutoMoviePreparePlaybackTimeline,
+  type IAutoMovieResult,
   type IAutoMovieSequence,
 } from "@automovie/interface";
 
@@ -19,6 +21,7 @@ import { ledger } from "../internal/motion-take/ledger";
 import { object } from "../internal/motion-take/object";
 import { properties } from "../internal/motion-take/properties";
 import { provider } from "../internal/motion-take/provider";
+import { refuseMotionTakeAnchor } from "../internal/motion-take/refuseMotionTakeAnchor";
 import { seconds } from "../internal/motion-take/seconds";
 import { seed } from "../internal/motion-take/seed";
 import { uniqueRows } from "../internal/motion-take/uniqueRows";
@@ -120,16 +123,19 @@ export namespace AutoMovieEngineMotionTake {
     sequence: IAutoMovieSequence,
     prepared: IAutoMoviePreparePlaybackTimeline.IResult,
     selection: IMotionTakeAnchorSelection,
-  ): IAutoMovieMotionTakeAnchor {
+  ): IAutoMovieResult<IAutoMovieMotionTakeAnchor, IAutoMovieConstraintError, null> {
     const seconds: number = selection.outputSeconds;
     const side: IAutoMovieMotionTakeAnchor["side"] = selection.side ?? "after";
     const { entries, runtime } = prepared.timeline;
     if (seconds < 0 || seconds > runtime)
-      throw new Error(
+      return refuseMotionTakeAnchor("outputSeconds", seconds, seconds,
         "take-time: outputSeconds must lie within the edited sequence",
-      );
+        "Output seconds between the start and end of this edit.",
+        "Choose a time within the edited sequence.", { kind: "range", minimum: 0, maximum: runtime, unit: "s" });
     if (side !== "before" && side !== "after")
-      throw new Error('take-side: side must be "before" or "after"');
+      return refuseMotionTakeAnchor("side", side, seconds, 'take-side: side must be "before" or "after"',
+        "The incoming or outgoing side of the selected output instant.",
+        "Choose before or after.", { kind: "alternatives", values: ["before", "after"] });
 
     const live: IAutoMoviePlaybackEntry = AutoMovieEnginePlayback.playbackEntryAt(
       entries,
@@ -146,23 +152,27 @@ export namespace AutoMovieEngineMotionTake {
     let chosen: IAutoMoviePlaybackEntry = live;
     if (side === "before") {
       if (seconds === 0 || (!atEnd && !hardCut))
-        throw new Error(
+        return refuseMotionTakeAnchor("side", side, seconds,
           'take-side: "before" requires a hard cut or sequence end',
-        );
+          "An outgoing side at a hard cut or the end of the edited sequence.",
+          "Use after here or select a hard cut or the sequence end.", { kind: "alternatives", values: ["after"] });
       chosen = AutoMovieEnginePlayback.playbackEntryAt(entries, seconds, false);
     } else if (atEnd)
-      throw new Error('take-side: use "before" at the sequence end');
+      return refuseMotionTakeAnchor("side", side, seconds, 'take-side: use "before" at the sequence end',
+        "The outgoing side at the final instant.", "Select before at the sequence end.", { kind: "alternatives", values: ["before"] });
     else if (overlap) {
       if (selection.entry === undefined)
-        throw new Error(
+        return refuseMotionTakeAnchor("entry", null, seconds,
           `take-overlap: choose source entry ${previous!.entry} or ${live.entry}`,
-        );
+          "An explicit outgoing or incoming entry in the transition overlap.",
+          "Choose the intended source occurrence to anchor.", { kind: "alternatives", values: [String(previous!.entry), String(live.entry)] });
       if (selection.entry === previous!.entry) chosen = previous!;
     }
     if (selection.entry !== undefined && selection.entry !== chosen.entry)
-      throw new Error(
+      return refuseMotionTakeAnchor("entry", selection.entry, seconds,
         `take-entry: entry ${selection.entry} does not own this instant`,
-      );
+        "An entry that occupies the selected output second and side.", "Select the owning occurrence for this instant.",
+        { kind: "alternatives", values: overlap && side === "after" ? [String(previous!.entry), String(live.entry)] : [String(chosen.entry)] });
 
     const source: IAutoMovieSequenceEntry = sequence.shots[chosen.entry]!;
     let sourceSeconds: number;
@@ -179,12 +189,8 @@ export namespace AutoMovieEngineMotionTake {
     } else
       sourceSeconds = playbackSampleAt(sequence, entries, chosen, seconds).time;
     return {
-      sequence: sequence.id,
-      entry: chosen.entry,
-      shot: chosen.shot,
-      outputSeconds: seconds,
-      sourceSeconds,
-      side,
+      success: true,
+      value: { sequence: sequence.id, entry: chosen.entry, shot: chosen.shot, outputSeconds: seconds, sourceSeconds, side },
     };
   }
 

@@ -46,7 +46,7 @@ function near(actual: IAutoMovieVector3 | undefined, x: number, y: number, z: nu
 
 test("adds one stair element per tread in the lower room under the given parent", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR);
+  assert.ok(emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR).success);
   assert.deepEqual(
     target.elements.map((element): [string, string, string | null, string | null] => [element.id, element.kind, element.parent, element.space]),
     [1, 2, 3, 4].map((step: number): [string, string, string | null, string | null] => [`stairs/main/step${step}`, "stair", "structure", "ground/hall"]),
@@ -59,7 +59,7 @@ test("adds one stair element per tread in the lower room under the given parent"
 
 test("places walkable tread support in the scene frame", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR);
+  assert.ok(emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR).success);
   assert.equal(target.surfaces.length, 4);
   assert.ok(target.surfaces.every((record): boolean => record.space === "ground/hall"));
   // The flight runs along building +X; its first tread's left edge is on +Z.
@@ -73,7 +73,7 @@ test("places walkable tread support in the scene frame", (): void => {
 
 test("connects the two rooms with an equal-step stair connector", (): void => {
   const target: IAutoMovieBuiltEnvironment = environment();
-  emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR);
+  assert.ok(emitBuildingStair(target, "structure", buildingFrame({ x: 10, y: 0, z: 0 }), STAIR).success);
   const [connector] = target.connectors;
   assert.equal(connector?.id, "stairs/main");
   assert.equal(connector?.kind, "stair");

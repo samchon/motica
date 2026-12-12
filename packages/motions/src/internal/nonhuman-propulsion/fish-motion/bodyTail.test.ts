@@ -51,7 +51,7 @@ describe("entity fish body tail", () => {
             return distance >= firstMovingStation ? 0.06 : 0;
           },
         });
-      if (!result.success) throw new Error(result.fix);
+      if (!result.success) assert.fail(result.errors.map(({ path, reason }) => `${path}: ${reason}`).join("\n"));
 
       const plan: typeof result.value = result.value;
       const entry: IAutoMovieRigidTransform[] = plan.at(0);
@@ -96,9 +96,9 @@ describe("entity fish body tail", () => {
       fishBodyTail({ ...props, amplitude: (): number => 0.001 });
     predicate(
       "the authored envelope must start with a stationary head",
-      !refused.success &&
-        refused.type === "amplitude" &&
-        refused.axis === "amplitude",
+      !refused.success && refused.errors.some(({ cause, axis }) =>
+        cause === "amplitude" && axis === "amplitude",
+      ),
     );
   });
 });

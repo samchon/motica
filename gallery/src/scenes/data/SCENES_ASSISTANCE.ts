@@ -4,7 +4,7 @@ import type { IPlaygroundComposition } from "../../playground/structures/IPlaygr
 import type { IScene } from "../structures/IScene";
 import { SceneBuild } from "./SceneBuild";
 
-const { act, mutual, object, person, scene, seat }: typeof SceneBuild =
+const { act, mutual, object, person, scene, seat, to }: typeof SceneBuild =
   SceneBuild;
 
 /**
@@ -26,13 +26,16 @@ interface IAidStage {
 
   /** The aid producer's height dimension, metres. */
   height: number;
+
+  /** This scene's authored share of the person's weight borne by the aid. */
+  load: number;
 }
 
 /** The three recorded floor-aid props and the body that fits each stage mark. */
 const AIDS: readonly IAidStage[] = [
-  { kind: "cane", body: "m1", x: -0.29, z: 0.16, height: 0.9 },
-  { kind: "walker", body: "m1", x: 0, z: 0.13, height: 0.9 },
-  { kind: "crutch", body: "f1", x: -0.24, z: 0.16, height: 0.9 },
+  { kind: "cane", body: "m1", x: -0.29, z: 0.16, height: 0.9, load: 0.15 },
+  { kind: "walker", body: "m1", x: 0, z: 0.13, height: 0.9, load: 0.22 },
+  { kind: "crutch", body: "f1", x: -0.24, z: 0.16, height: 0.9, load: 0.19 },
 ];
 
 /** One route starts, changes heading and comes to a grounded stop. */
@@ -49,12 +52,23 @@ const WALKER_ROUTE: typeof ROUTE = [
   { x: 0.049, z: 0.34, turn: 15, duration: 1.05 },
 ];
 
+/** Hold the earlier footstep durations after the aid advances and settles. */
+function bracedStations(route: typeof ROUTE, load: number): IAutoMovieMotionHumanAidWalk.IStation[] {
+  const advance: number = 0.2;
+  const settle: number = 0.06;
+  return route.map((station) => ({
+    ...station,
+    duration: advance + settle + station.duration,
+    brace: { advance, settle, lead: station.duration / 2, load },
+  }));
+}
+
 /**
  * Aid travel and an interrupted room walk followed by a supported seat
  * transfer.
  */
 export const SCENES_ASSISTANCE: readonly IScene[] = [
-  ...AIDS.map(({ kind, body, x, z, height }: IAidStage): IScene => {
+  ...AIDS.map(({ kind, body, x, z, height, load }: IAidStage): IScene => {
     const walker: boolean = kind === "walker";
     const aid: IPlaygroundComposition.IObject = {
       ...object(
@@ -81,8 +95,6 @@ export const SCENES_ASSISTANCE: readonly IScene[] = [
         setting: "everyday",
         roles: { walker: "walker" },
         needs: [],
-        // The aid walk's braced aid step has no public command until #4966.
-        refusedUntil: 4966,
         view: "three-quarter",
         bodySwap: false,
       },
@@ -92,8 +104,9 @@ export const SCENES_ASSISTANCE: readonly IScene[] = [
           act("aidWalk", {
             kind,
             prop: "aid",
-            stations: walker ? WALKER_ROUTE : ROUTE,
-          }),
+            origin: to(0, 0),
+            stations: bracedStations(walker ? WALKER_ROUTE : ROUTE, load),
+          }, { anchor: "aided-walk" }),
         ]),
       ],
       [aid],
@@ -123,16 +136,16 @@ export const SCENES_ASSISTANCE: readonly IScene[] = [
       object("bed", "createBed", "single", 0.45, 0.5, 0, 0, { height: 0.49 }),
     ],
     [
-      mutual(
-        "assistedTransfer",
-        { helper: "helper", helped: "recipient" },
-        {
+      mutual({
+        name: "assistedTransfer",
+        cast: { helper: "helper", helped: "recipient" },
+        params: {
           from: { prop: "chair", point: "seat" },
           to: { prop: "bed", point: "rightSide", along: -0.66 },
           clasp: { x: 0.01, y: 0.88, z: -0.68 },
           duration: 0.55,
         },
-      ),
+      }),
     ],
   ),
 ];

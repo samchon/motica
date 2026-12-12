@@ -1,10 +1,11 @@
+import type { IAutoMovieVector3 } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { rotateVector } from "../rotation/quaternion/rotateVector";
 import { alongFitPhysicalWholeBodyTarget } from "./alongFitPhysicalWholeBodyTarget";
 
 describe("alongFitPhysicalWholeBodyTarget", () => {
-  const turnsXOnto = (direction: { x: number; y: number; z: number }): void => {
+  const turnsXOnto = (direction: IAutoMovieVector3): void => {
     const q = alongFitPhysicalWholeBodyTarget(direction);
     const length = Math.hypot(direction.x, direction.y, direction.z);
     const turned = rotateVector(q, { x: 1, y: 0, z: 0 });

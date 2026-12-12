@@ -7,15 +7,16 @@ import { planArchetypeTrajectoryLegs } from "../trajectory/planArchetypeTrajecto
 import type { IQuadrupedHoofTrackStance } from "./IQuadrupedHoofTrackStance";
 import type { IQuadrupedStridePlanPreparedStride } from "./IQuadrupedStridePlanPreparedStride";
 import { stancesQuadrupedHoofTrack } from "./stancesQuadrupedHoofTrack";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // 12 m straight at an even 3 m/s; one stride is one second.
-const PLAN: AutoMovieArchetypeTrajectory.IPlan = planArchetypeTrajectoryLegs("horse", {
+const PLAN: AutoMovieArchetypeTrajectory.IPlan = requireArchetypeFixture(planArchetypeTrajectoryLegs("horse", {
   start: { x: 0, z: 0, heading: 0 },
   legs: [{ kind: "straight", length: 12 }],
   cruise: 3,
   startSpeed: 3,
   endSpeed: 3,
-});
+}));
 
 const TIMING: AutoMovieArchetypeQuadrupedGait.ITiming = { stride: 3, deviation: 0, duty: 0.5, hindDuty: 0.25 };
 

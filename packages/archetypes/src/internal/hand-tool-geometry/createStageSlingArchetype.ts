@@ -2,7 +2,7 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeStageSling } from "../../props/AutoMovieArchetypeStageSling";
 import { slingThrowers } from "../handheld-accessories/slingThrowers";
 import type { ILongImplementDrawParams } from "./ILongImplementDrawParams";
-import type { ILongImplementDrawPrepareResult } from "./ILongImplementDrawPrepareResult";
+
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
 
 /** Inert sling prop with its original display pouch and hand contacts. */
@@ -12,19 +12,17 @@ export function createStageSlingArchetype(
     "id" | "length" | "shaftDiameter" | "pouchLength" | "pouchWidth" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageSling.Affordance,
   AutoMovieArchetypeStageSling.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ILongImplementDrawPrepareResult<"sling", AutoMovieArchetypeStageSling.Affordance> =
-    prepareLongImplementDraw<"sling", AutoMovieArchetypeStageSling.Affordance>(
-      "sling",
-      params,
-      seed,
-    );
+  const admitted = prepareLongImplementDraw<"sling", AutoMovieArchetypeStageSling.Affordance>(
+    "sling",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   slingThrowers(builder, d);
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

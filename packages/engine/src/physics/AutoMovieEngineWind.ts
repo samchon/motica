@@ -1,5 +1,7 @@
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "../motion/IAutoMovieEngineKernelError";
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
   IAutoMovieWind,
 } from "@automovie/interface";
@@ -7,7 +9,6 @@ import type {
 import { prepareBranchSway } from "../internal/wind/prepareBranchSway";
 import { prepareWindField } from "../internal/wind/prepareWindField";
 import { readWindElementForce } from "../internal/wind/readWindElementForce";
-import type { IAutoMovieEngineRefusal } from "../motion/IAutoMovieEngineRefusal";
 
 /** Ambient air velocity and the aerodynamic load on a surface element. */
 export namespace AutoMovieEngineWind {
@@ -55,25 +56,50 @@ export namespace AutoMovieEngineWind {
     /** Its direction at rest, unit, world. */
     direction: IAutoMovieVector3;
 
-    /** Its length, metres, positive. */
+    /**
+     * Its length, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     length: number;
 
-    /** The radius at its base, metres, positive. */
+    /**
+     * The radius at its base, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     radius: number;
 
-    /** The radius at its tip, metres, positive. */
+    /**
+     * The radius at its tip, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     tip: number;
 
-    /** Young's modulus, pascals, positive. */
+    /**
+     * Young's modulus, pascals, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     stiffness: number;
 
-    /** Kilograms per cubic metre, positive. */
+    /**
+     * Kilograms per cubic metre, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     density: number;
 
     /** The leaf area it carries, square metres, not negative. */
     leaves: number;
 
-    /** The damping ratio, above 0 and under 1. */
+    /**
+     * The damping ratio, above 0 and under 1.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 1
+     */
     damping: number;
   }
 
@@ -105,10 +131,8 @@ export namespace AutoMovieEngineWind {
    */
   export function prepare(
     wind: IAutoMovieWind,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IField>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareWindField(wind);
+  ): IAutoMovieResult<IField, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareWindField(wind));
   }
 
   /**
@@ -144,9 +168,7 @@ export namespace AutoMovieEngineWind {
   export function sway(
     branch: IBranch,
     field: IField,
-  ):
-    | IAutoMovieMotionPreparationSuccess<(t: number) => IBend>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return prepareBranchSway(branch, field);
+  ): IAutoMovieResult<(t: number) => IBend, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(prepareBranchSway(branch, field));
   }
 }

@@ -14,10 +14,6 @@ export function prepareMinimumJerkMotionProfile(
 ): IAutoMovieMotionProfile.IPlan {
   const { from, to, start, end }: IAutoMovieMotionProfileMinimumJerk = profile;
   const duration: number = end - start;
-  if (duration <= 0)
-    throw new Error(
-      `AutoMovieEngineMotionProfile: a minimum-jerk window ${start} to ${end} s does not end after it starts`,
-    );
   const travel: number = to - from;
   const square: number = duration * duration;
   const jerk: AutoMovieEngineMotionSampling.IMinimumJerk = prepareMinimumJerk();

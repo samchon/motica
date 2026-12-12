@@ -16,6 +16,7 @@ import { humanConicLoftReader } from "../../conic/conic-loft/humanConicLoftReade
 import { humanConicSectionChain } from "../../conic/conic-section/humanConicSectionChain";
 import { HUMAN_F1_PLACING_PATHS } from "../f1-placing/HUMAN_F1_PLACING_PATHS";
 import { humanF1PathLawHalfLeast } from "./humanF1PathLawHalfLeast";
+import { humanResultReason } from "../../result/humanResultReason";
 
 /**
  * Every turn of a family against the turn rule: the reach is the family's own section read toward the centre of curvature at the
@@ -33,7 +34,7 @@ export function humanF1PathLawFolds(family: IAutoMovieHumanConicLoft.IFamily): I
     family.centres,
     family.halves,
   );
-  if (!preparedResult.success) throw new Error("path of " + family.name + ": " + preparedResult.reason);
+  if (!preparedResult.success) throw new Error("path of " + family.name + ": " + humanResultReason(preparedResult));
   const prepared = preparedResult.value;
   const names: readonly string[] = HUMAN_F1_PLACING_PATHS[family.name] ?? [];
   const axis: IAutoMovieViewAxis.IAxis = humanConicLoftAxis(family);

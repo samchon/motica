@@ -15,6 +15,7 @@ import type {
   IAutoMovieFitDigitToTarget,
   IAutoMovieHumanoidSurfaces,
   IAutoMovieJointPose,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
@@ -24,20 +25,21 @@ import type {
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanProp,
   IAutoMoviePose,
+  IAutoMovieResult,
   IAutoMovieSkeleton,
   IAutoMovieSkeletonTopology,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { FADE as HUMAN_SEGMENT_CLOCK_FADE } from "../action-placement/human-segment-clock/FADE";
-import { motionHumanHeld } from "../compose/motionHumanHeld";
+import { readMotionHumanHeld } from "../compose/motionHumanHeld";
 import { readHumanDigitBones } from "../hand-kinematics/readHumanDigitBones";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
-import { prepareHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
+import { readHumanHeldPoint } from "../held-prop/prepareHumanHeldPoint";
 import { prepareBlendHumanJointBetween } from "../joint-interpolation/prepareBlendHumanJointBetween";
 import { prepareMotionIntervalProgress } from "../phase-clock/prepareMotionIntervalProgress";
 import { prepareJitter as humanSkillPrepareJitter } from "../striking-timing/human-skill/prepareJitter";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Plan keyed presses by the free thumb of the hand that holds a prop.
@@ -58,14 +60,16 @@ import { prepareJitter as humanSkillPrepareJitter } from "../striking-timing/hum
  */
 export function manipulateHeld(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanManipulate.IParams>,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, IAutoMovieMotionHumanActionPlan | null> {
   const side: AutoMovieHumanSide =
     context.entry.holds.left === context.params.prop ? "left" : "right";
-  const held: IAutoMovieMotionHumanHeld.IHeld = motionHumanHeld(
+  const gripAtEntry: ReturnType<typeof readMotionHumanHeld> = readMotionHumanHeld(
     context,
     side,
     context.params.prop,
   );
+  if (!gripAtEntry.success) return gripAtEntry;
+  const held: NonNullable<typeof gripAtEntry.value> = gripAtEntry.value;
   const prop: IAutoMovieMotionHumanProp = context.prop(held.prop).prop;
   if (
     prop.fixed === true ||
@@ -81,23 +85,23 @@ export function manipulateHeld(
         window.inHand !== undefined,
     ) === true
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "prop",
       value: held.prop,
       reason: "the thumb overlay requires a rigid prop offset in the hand",
       fix: "end the prop's independent or in-hand movement before the overlay",
-    });
+    }, context.offset);
   const contacts: readonly IAutoMovieMotionHumanManipulate.IContact[] =
     context.params.contacts ?? [];
   if (contacts.length === 0 || context.params.text !== undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "contacts",
       value: contacts.length,
       reason: "a held-prop thumb overlay needs named contact sites",
       fix: "supply the prop's affordance ids as contacts",
-    });
+    }, context.offset);
   const timed: boolean = contacts[0]!.time !== undefined;
   if (
     contacts.some(
@@ -105,13 +109,13 @@ export function manipulateHeld(
         (contact.time !== undefined) !== timed,
     )
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "contacts.at",
       value: timed,
       reason: "explicit press times must be supplied for every contact",
       fix: "give every contact a time or omit every time",
-    });
+    }, context.offset);
 
   // The wrist is the local origin. Its three descendants keep the original
   // bind offsets and constraints, so their fit never evaluates another limb.
@@ -130,13 +134,13 @@ export function manipulateHeld(
       side === "left" ? "thumbTipLeft" : "thumbTipRight"
     ];
   if (chain.length !== bones.length + 1 || tip === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "thumb",
       value: side,
       reason: "the holding thumb needs its joints and fingertip surface",
       fix: "use a rig with a complete thumb on the holding hand",
-    });
+    }, context.offset);
   const skeleton: IAutoMovieSkeleton = {
     id: context.body.skeleton.id,
     bones: chain.map((bone: IAutoMovieBone): IAutoMovieBone =>
@@ -152,8 +156,8 @@ export function manipulateHeld(
     side,
     "grip",
   )().point;
-  const pointOf: ReturnType<typeof prepareHumanHeldPoint> =
-    prepareHumanHeldPoint(held);
+  const pointOf: ReturnType<typeof readHumanHeldPoint> =
+    readHumanHeldPoint(held);
   const jitter: ReturnType<typeof humanSkillPrepareJitter> =
     humanSkillPrepareJitter(context.skill);
   const fitThumb: ReturnType<typeof AutoMovieEngineKinematics.prepareFitDigitToTarget> =
@@ -185,26 +189,28 @@ export function manipulateHeld(
       time < HUMAN_SEGMENT_CLOCK_FADE ||
       (previous !== undefined && time <= previous)
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return failed(refuseHumanMotion({
         kind: "parameter",
         axis: "contacts.at",
         value: time,
         reason:
           "press times must follow the entrance fade and increase strictly",
         fix: "use increasing times or use the seeded tap interval",
-      });
+      }, context.offset + time));
     if (
       (contact.hand !== undefined && contact.hand !== side) ||
       (contact.digit !== undefined && contact.digit !== "thumb")
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return failed(refuseHumanMotion({
         kind: "channel",
         axis: "contacts",
         value: contact.site,
         reason: "the overlay claims only the holding thumb",
         fix: "use the thumb of the hand holding the prop",
-      });
-    const site: IAutoMovieMotionHumanHeld.IPointResult = pointOf(contact.site);
+      }, context.offset + time));
+    const contactPoint: ReturnType<typeof pointOf> = pointOf(contact.site, context.offset + time);
+    if (!contactPoint.success) return failed(contactPoint);
+    const site: IAutoMovieMotionHumanHeld.IPointResult = contactPoint.value;
     const affordance: IAutoMovieAffordance = held.affordances.find(
       (candidate: IAutoMovieAffordance): boolean =>
         candidate.id === contact.site,
@@ -217,22 +223,22 @@ export function manipulateHeld(
             affordance.kind,
           )))
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return failed(refuseHumanMotion({
         kind: "affordance",
         axis: "contacts.site",
         value: contact.site,
         reason: "the held thumb needs a site fixed to the prop frame",
         fix: "target a rigid site or drive the articulation with an operation",
-      });
+      }, context.offset + time));
     const depth: number = contact.depth ?? affordance.travel ?? 0;
     if (depth < 0)
-      throw new AutoMovieMotionHumanRefusal({
+      return failed(refuseHumanMotion({
         kind: "parameter",
         axis: "contacts.depth",
         value: depth,
         reason: "the site's travel must be nonnegative",
         fix: "give the site's measured travel in metres",
-      });
+      }, context.offset + time));
     const target: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       grip,
       AutoMovieEngineVector3.add(
@@ -246,13 +252,13 @@ export function manipulateHeld(
       AutoMovieEngineVector3.scale(site.direction, -1),
     );
     if (fit.residual > CONTACT_BOUND)
-      throw new AutoMovieMotionHumanRefusal({
+      return failed(refuseHumanMotion({
         kind: "reach",
         axis: "contacts.site",
         value: contact.site,
         reason: `the holding thumb misses ${contact.site} by ${(fit.residual * 1000).toFixed(1)} mm`,
         fix: "choose a reachable site or change the prop's grip",
-      });
+      }, context.offset + time));
 
     if (previous !== undefined)
       knots.push({ time: (previous + time) / 2, angles: rest });
@@ -262,49 +268,59 @@ export function manipulateHeld(
     if (!timed)
       next = time + jitter(context.random(`press${index}`), TAP_INTERVAL);
   }
-  const duration: number =
-    pressTimes.at(-1)! + TAP_INTERVAL + HUMAN_SEGMENT_CLOCK_FADE;
-  knots.push({ time: duration, angles: rest });
-  const body: IAutoMovieMotionHumanBody = { ...context.body, skeleton };
-  const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
-  const blends = bones.map((bone) => prepareBlendHumanJointBetween(body, bone));
-  const segmentAt: (t: number) => number =
-    AutoMovieEngineKeyframeSearch.prepareSegment(
-      knots.length,
-      (index: number): number => knots[index]!.time,
-      "next",
-    );
-  const segments = knots.slice(0, -1).map((before, index) => {
-    const after: IKnot = knots[index + 1]!;
-    const progress = prepareMotionIntervalProgress(before.time, after.time);
-    const read = blends.map((blend, joint) =>
-      blend(before.angles[joint]!, after.angles[joint]!),
-    );
-    return (t: number): IAutoMovieMotionHumanPosture["joints"] => {
-      const ratio: number = progress(t);
-      const joints: IAutoMovieMotionHumanPosture["joints"] = {};
-      bones.forEach((bone: AutoMovieHumanoidBone, index: number): void => {
-        joints[bone] = read[index]!(ratio);
-      });
-      return joints;
-    };
-  });
-  return {
-    end: duration,
-    events: pressTimes.map(
-      (time: number, index: number): IAutoMovieMotionEvent => ({
-        name: `press${index + 1}`,
-        time,
+  return { success: true, value: finish() };
+
+  function failed(
+    result: IAutoMovieResult.IFailure<null, IAutoMovieMotionError>,
+  ): IAutoMovieResult.IFailure<IAutoMovieMotionHumanActionPlan | null, IAutoMovieMotionError> {
+    return pressTimes.length === 0 ? result : { ...result, value: finish() };
+  }
+
+  function finish(): IAutoMovieMotionHumanActionPlan {
+    const duration: number =
+      pressTimes.at(-1)! + TAP_INTERVAL + HUMAN_SEGMENT_CLOCK_FADE;
+    knots.push({ time: duration, angles: rest });
+    const body: IAutoMovieMotionHumanBody = { ...context.body, skeleton };
+    const posture: IAutoMovieMotionHumanPosture = context.entry.posture;
+    const blends: readonly ReturnType<typeof prepareBlendHumanJointBetween>[] = bones.map((bone) => prepareBlendHumanJointBetween(body, bone));
+    const segmentAt: (t: number) => number =
+      AutoMovieEngineKeyframeSearch.prepareSegment(
+        knots.length,
+        (index: number): number => knots[index]!.time,
+        "next",
+      );
+    const segments: readonly ((t: number) => IAutoMovieMotionHumanPosture["joints"])[] = knots.slice(0, -1).map((before, index) => {
+      const after: IKnot = knots[index + 1]!;
+      const progress: ReturnType<typeof prepareMotionIntervalProgress> = prepareMotionIntervalProgress(before.time, after.time);
+      const read: readonly ReturnType<ReturnType<typeof prepareBlendHumanJointBetween>>[] = blends.map((blend, joint) =>
+        blend(before.angles[joint]!, after.angles[joint]!),
+      );
+      return (t: number): IAutoMovieMotionHumanPosture["joints"] => {
+        const ratio: number = progress(t);
+        const joints: IAutoMovieMotionHumanPosture["joints"] = {};
+        bones.forEach((bone: AutoMovieHumanoidBone, index: number): void => {
+          joints[bone] = read[index]!(ratio);
+        });
+        return joints;
+      };
+    });
+    return {
+      end: duration,
+      events: pressTimes.map(
+        (time: number, index: number): IAutoMovieMotionEvent => ({
+          name: `press${index + 1}`,
+          time,
+        }),
+      ),
+      contacts: [],
+      channels: [`${side}Thumb`],
+      posture: (t: number): IAutoMovieMotionHumanPosture => ({
+        ...posture,
+        joints: segments[segmentAt(t)]!(t),
+        digits: {},
       }),
-    ),
-    contacts: [],
-    channels: [`${side}Thumb`],
-    posture: (t: number): IAutoMovieMotionHumanPosture => ({
-      ...posture,
-      joints: segments[segmentAt(t)]!(t),
-      digits: {},
-    }),
-  };
+    };
+  }
 }
 
 /**

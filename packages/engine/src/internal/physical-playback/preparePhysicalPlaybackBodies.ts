@@ -34,7 +34,7 @@ export function preparePhysicalPlaybackBodies(
     new Map();
   let base: number = 0;
   for (const [index, held] of runs.entries()) {
-    const [body, bone] = header.segments[index]!;
+    const { body, bone }: IAutoMoviePhysicalPlayback.ISegment = header.segments[index]!;
     let bones: Map<string, ReadPhysicalPlaybackSegment> | undefined =
       bodies.get(body);
     if (bones === undefined) bodies.set(body, (bones = new Map()));

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireGeometryValue } from "../internal/test/engine/geometry/requireGeometryValue";
 import { describe, test } from "vitest";
 import type {
   IAutoMovieConstructionNode,
@@ -339,7 +340,7 @@ describe("AutoMovieEngineConstructionSplitCompose", (): void => {
     ])
       assert.ok(faces.includes(name), `nested face ${name}`);
     function fork(band: string, clock: number): readonly number[] {
-      return ConstructionRead.surface(nested, band).jet(0, clock).p;
+      return requireGeometryValue(ConstructionRead.surface(nested, band).jet(0, clock)).p;
     }
     for (const clock of [0, Math.PI]) {
       assert.ok(Math.abs(fork("band.f.0", clock)[0]!) <= 1e-6, `outer fork ${clock}`);
@@ -582,14 +583,14 @@ describe("AutoMovieEngineConstructionSplitCompose", (): void => {
       const out = { point: 0, tangent: 0 };
       for (let i: number = 0; i < n / 4; ++i) {
         const share: number = (i + 0.5) / (n / 4);
-        const p: IAutoMovieSolidSurface.IJet = outer.jet(
+        const p: IAutoMovieSolidSurface.IJet = requireGeometryValue(outer.jet(
           0,
           (C.TURN * (n - (n / 4) * share)) / n,
-        );
-        const q: IAutoMovieSolidSurface.IJet = inner.jet(
+        ));
+        const q: IAutoMovieSolidSurface.IJet = requireGeometryValue(inner.jet(
           0,
           (C.TURN * (n / 4 + (n / 4) * share)) / n,
-        );
+        ));
         out.point = Math.max(
           out.point,
           Math.hypot(p.p[0] - q.p[0], p.p[1] - q.p[1], p.p[2] - q.p[2]),

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { requireGeometryValue } from "../../test/engine/geometry/requireGeometryValue";
 import { describe, test } from "vitest";
 import type { IAutoMovieLoftRelief } from "@automovie/interface";
 
@@ -23,13 +24,13 @@ function close(actual: readonly number[], expected: readonly number[]): void {
 
 describe("along", () => {
   test("follows the phase-turned axis without a direction field", () => {
-    close(along(relief, 20, 0.75), [Math.cos(0.25), 0, Math.sin(0.25)]);
+    close(requireGeometryValue(along(relief, 20, 0.75)), [Math.cos(0.25), 0, Math.sin(0.25)]);
   });
 
   test("follows the declared direction field when one is present", () => {
     const angle: number = -0.6;
     close(
-      along({ ...relief, bearing: { turn: new Array<number>(16).fill(angle) } }, 20, 0.75),
+      requireGeometryValue(along({ ...relief, bearing: { turn: new Array<number>(16).fill(angle) } }, 20, 0.75)),
       [Math.cos(angle), 0, Math.sin(angle)],
     );
   });

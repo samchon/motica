@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { drawKeyboardHardware } from "./drawKeyboardHardware";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 /** ISO and ANSI key pitch, 19.05 mm, and the 10 mm field margin. */
 const PITCH: number = 0.01905;
@@ -9,7 +10,7 @@ const MARGIN: number = 0.01;
 
 describe("drawKeyboardHardware", (): void => {
   test("builds Apple's Magic Keyboard with Touch ID whole: 418.7 by 10.9 by 114.9 mm of 0.369 kg", (): void => {
-    const { builder, d } = drawKeyboardHardware<never>("keyboard", { model: "touchId" }, 9);
+    const { builder, d } = requireArchetypeFixture(drawKeyboardHardware<never>("keyboard", { model: "touchId" }, 9));
     assert.deepEqual(d, { width: 0.4187, depth: 0.1149, height: 0.0109, mass: 0.369 });
     const keyboard = builder.build(d.mass);
     for (const [axis, size] of [
@@ -22,7 +23,7 @@ describe("drawKeyboardHardware", (): void => {
 
   test("lays five key rows back from the front margin, the home row centred in the third", (): void => {
     for (const model of ["numericKeypad", "touchId"] satisfies ("numericKeypad" | "touchId")[]) {
-      const { builder, d } = drawKeyboardHardware<never>("keyboard", { model }, 2);
+      const { builder, d } = requireArchetypeFixture(drawKeyboardHardware<never>("keyboard", { model }, 2));
       const keyboard = builder.build(d.mass);
       const x = archetypeExtent(keyboard, "x");
       const y = archetypeExtent(keyboard, "y");

@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 
 /**
- * The module props an Inspector session passes its subjects: the JSON file
+ * The module props an inspector session passes its subjects: the JSON file
  * `--props` names against the production, or null without one. It reads them
  * before anything is served, so an unreadable file stops the session.
  */

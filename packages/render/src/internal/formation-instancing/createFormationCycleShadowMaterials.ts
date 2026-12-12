@@ -7,25 +7,23 @@ import { constructOwnedSceneResources } from "../scene-assembly/constructOwnedSc
 import { reportSceneRetirement } from "../scene-assembly/reportSceneRetirement";
 import { applyFormationCycleMaterial } from "./applyFormationCycleMaterial";
 
-/** Create this cycle tier's owned shadow projections and palette selector. */
+/**
+ * Create this cycle tier's owned shadow projections and palette selector.
+ *
+ * Both projections read the uniform cells and instance attributes that beauty
+ * reads. Each palette material has one shadow program; repeated palette
+ * references share it, and a temporary structural override adds none to the
+ * tier's program cache.
+ *
+ * @param cycle The tier's resolved cycle.
+ * @param palette The beauty materials of the tier's geometry groups.
+ * @returns The depth and distance projections, the per-draw palette selector
+ *   and their release.
+ */
 export function createFormationCycleShadowMaterials(
   cycle: IAutoMovieRenderFormationCycle,
   palette: readonly THREE.Material[],
 ): AutoMovieRenderFormationCycle.IShadowMaterials {
-  /*
-   * Own the two shadow projections of one tier's already-resolved cycle.
-   *
-   * Three copies the current beauty group's alpha, side, clipping and
-   * displacement properties into a custom shadow material before each shadow
-   * draw. Unlike its default shadow materials, custom materials bypass its
-   * per-group variant cache. A program identity per owned palette material
-   * isolates uniform uploads between groups even when their shader features
-   * match. Notify the supported material update boundary after that copy to
-   * select that group's cached program. The uniform cells and instance attributes
-   * remain the same ones beauty reads. Repeated palette references share that
-   * identity, and temporary structural overrides do not create new identities in
-   * the tier's program cache.
-   */
   return constructOwnedSceneResources(
     (
       own: <Resource extends IOwnedResource>(
@@ -74,6 +72,12 @@ export function createFormationCycleShadowMaterials(
           material: THREE.Material,
           paletteMaterial: THREE.Material,
         ): void => {
+          // Three copies the drawn group's alpha, side, clipping and
+          // displacement into a custom shadow material before each shadow
+          // draw, and a custom material bypasses its per-group variant cache.
+          // One program per palette material keeps the groups' uniform uploads
+          // apart even when their shader features match; the update flag makes
+          // Three select that program.
           paletteIdentity = identities.get(paletteMaterial)!;
           material.needsUpdate = true;
         },

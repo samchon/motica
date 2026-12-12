@@ -5,6 +5,7 @@ import type { IAutoMovieModelPart, IAutoMovieVector3 } from "@automovie/interfac
 
 import { ROPE_STANCHIONS_BASE_THICKNESS } from "../street-fixtures/ROPE_STANCHIONS_BASE_THICKNESS";
 import { createRopeStanchionsArchetype } from "./createRopeStanchionsArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const INCH: number = 0.0254;
 const LENGTH: number = 72 * INCH;
@@ -15,7 +16,7 @@ const ROPE: number = 1.5 * INCH;
 
 describe("createRopeStanchionsArchetype", (): void => {
   test("stands Lavi's 40 in posts 6 ft apart on their 14.5 in bases and grips each shaft at mid height", (): void => {
-    const stanchions = createRopeStanchionsArchetype({}, 3);
+    const stanchions = requireArchetypeFixture(createRopeStanchionsArchetype({}, 3));
     for (const [id, x] of [
       ["leftPost", LENGTH / 2],
       ["rightPost", -LENGTH / 2],
@@ -38,7 +39,7 @@ describe("createRopeStanchionsArchetype", (): void => {
   });
 
   test("hangs the 1.5 in rope with its top at the post tops, between the shafts' inner faces", (): void => {
-    const stanchions = createRopeStanchionsArchetype({}, 3);
+    const stanchions = requireArchetypeFixture(createRopeStanchionsArchetype({}, 3));
     const hang: number = HEIGHT - ROPE / 2;
     cylinder(stanchions.parts, "rope", ROPE / 2, LENGTH - POST, { x: 0, y: hang, z: BASE / 2 });
     const rope = stanchions.affordance("rope");

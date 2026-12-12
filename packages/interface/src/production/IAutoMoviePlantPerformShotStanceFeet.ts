@@ -4,7 +4,7 @@ import type { IAutoMovieRestFrame } from "../pose/IAutoMovieRestFrame";
 import type { AutoMovieHumanoidBone } from "../skeleton/AutoMovieHumanoidBone";
 import type { IAutoMovieJointAxes } from "../skeleton/IAutoMovieJointAxes";
 import type { IAutoMovieSkeleton } from "../skeleton/IAutoMovieSkeleton";
-import type { IAutoMovieStagedSetSuccess } from "./IAutoMovieStagedSetSuccess";
+import type { IAutoMovieStagedSet } from "./IAutoMovieStagedSet";
 
 /**
  * Mutable motion table and borrowed rig context for world-aware stance
@@ -34,7 +34,7 @@ export namespace IAutoMoviePlantPerformShotStanceFeet {
      * yaw-only rotation for the world/model ground conversion; absent scene
      * space uses model y = 0 ground.
      */
-    staged: IAutoMovieStagedSetSuccess;
+    staged: IAutoMovieStagedSet;
     /**
      * Caller-owned mutable node-to-motion table. Eligible entries are replaced
      * with planted motions in code-unit actor-id order; untouched actors keep

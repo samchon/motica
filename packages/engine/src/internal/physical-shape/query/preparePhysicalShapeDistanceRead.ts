@@ -16,7 +16,7 @@ export function preparePhysicalShapeDistanceRead(
   shape: IAutoMoviePhysicalShape,
 ): (
   pose: IAutoMovieRigidTransform,
-) => AutoMovieEnginePhysics.ISegmentDistance {
+) => AutoMovieEnginePhysics.SegmentDistance {
   const at = preparePhysicalShapePlacedQuery(shape);
   return (pose) => at(pose).distance;
 }

@@ -1,7 +1,7 @@
-import type { AutoMovieHumanSide } from "@automovie/interface";
+import type { AutoMovieHumanSide, IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { mirrorHumanSide } from "../bone-symmetry/mirrorHumanSide";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import type { IBaseRopeStation } from "./IBaseRopeStation";
 
 /**
@@ -17,11 +17,11 @@ export function prepareBaseRopeStations(
   upper: number,
   stride: number,
   rise: number,
-): readonly IBaseRopeStation[] {
-  if (rise === 0) return [];
+): IAutoMovieResult<readonly IBaseRopeStation[], IAutoMovieMotionError, null> {
+  if (rise === 0) return { success: true, value: [] };
   const lower: number = upper - stride;
   if (stride <= 0 || lower === upper)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "rope.step",
       value: stride,
@@ -48,5 +48,5 @@ export function prepareBaseRopeStations(
       { side: leading, height: terminal },
       { side: mirrorHumanSide(leading), height: terminal - direction * stride },
     );
-  return stations;
+  return { success: true, value: stations };
 }

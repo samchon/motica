@@ -1,5 +1,5 @@
 import type {
-  IAutoMovieEnvironmentContribution,
+  IAutoMovieEnvironmentItem,
   IAutoMovieEnvironmentModule,
   IAutoMovieModel,
   IAutoMoviePropBox,
@@ -8,10 +8,12 @@ import type {
 import type { AutoMovieArchetypeEnvironmentFurnishing } from "../../environments/AutoMovieArchetypeEnvironmentFurnishing";
 import { createSeat } from "../seat-geometry/createSeat";
 import { deriveArchetypeSeed } from "../seeded-parameters/deriveArchetypeSeed";
+import { requireStockArchetype } from "../seeded-parameters/requireStockArchetype";
 import { createTableArchetype } from "../table-geometry/createTableArchetype";
-import { FURNISH_ROOM_DEFAULT_AISLE } from "./FURNISH_ROOM_DEFAULT_AISLE";
 import { furnishRoom } from "./furnishRoom";
 import { measureFurnishRoom } from "./measureFurnishRoom";
+import { prepareFurnishRoomLayout } from "./prepareFurnishRoomLayout";
+import { refuseFurnishRoomLayout } from "./refuseFurnishRoomLayout";
 
 /**
  * Furnish a room with a service counter and dining groups of one table and two
@@ -26,34 +28,37 @@ import { measureFurnishRoom } from "./measureFurnishRoom";
  * frame when the room is rotated.
  *
  * @param params The room layout and positive number of dining tables.
- * @returns The placed-room module, with both stage nodes and prop claims.
- * @throws {AutoMovieArchetypeRefusal} When the room cannot accommodate the
- *   tables and clear approaches.
+ * @returns A reusable room definition. Its placement returns the staged props
+ *   or the table count or clearance that prevented furnishing.
  */
 export function createCafeKit(
   params: AutoMovieArchetypeEnvironmentFurnishing.ICafeKitParams,
-): IAutoMovieEnvironmentModule {
+): IAutoMovieEnvironmentItem["use"] {
+  const tables: number = params.tables;
+  const layout: ReturnType<typeof prepareFurnishRoomLayout> = prepareFurnishRoomLayout(params, { count: tables, capacity: "tables" });
   return (
     context: IAutoMovieEnvironmentModule.IContext,
-  ): IAutoMovieEnvironmentContribution => {
+  ): IAutoMovieEnvironmentModule.IResult => {
+    if (layout.refusals.length !== 0)
+      return refuseFurnishRoomLayout(context.id, layout.refusals);
     const seed: number | undefined = context.seed;
-    const counter: IAutoMovieModel = createTableArchetype(
+    const counter: IAutoMovieModel = requireStockArchetype(createTableArchetype(
       { kind: "serviceCounter" },
       seed === undefined ? undefined : deriveArchetypeSeed(seed, "counter"),
-    );
-    const table: IAutoMovieModel = createTableArchetype(
+    ));
+    const table: IAutoMovieModel = requireStockArchetype(createTableArchetype(
       { kind: "dining" },
       seed === undefined ? undefined : deriveArchetypeSeed(seed, "table"),
-    );
-    const chair: IAutoMovieModel = createSeat(
+    ));
+    const chair: IAutoMovieModel = requireStockArchetype(createSeat(
       { kind: "dining" },
       seed === undefined ? undefined : deriveArchetypeSeed(seed, "chair"),
-    );
+    ));
     const counterBox: IAutoMoviePropBox = measureFurnishRoom(counter);
     const tableBox: IAutoMoviePropBox = measureFurnishRoom(table);
     const chairBox: IAutoMoviePropBox = measureFurnishRoom(chair);
     return furnishRoom(context, {
-      layout: params,
+      layout,
       pieces: {
         // The counter centred on the back wall, with an approach as deep as
         // the aisle and at least as wide across its service side.
@@ -64,13 +69,13 @@ export function createCafeKit(
             kind: "wall",
             wall: "-z",
             offset:
-              (params.room.width - (counterBox.max.x - counterBox.min.x)) / 2,
+              (layout.width - (counterBox.max.x - counterBox.min.x)) / 2,
           },
-          clear: [{ depth: params.aisle ?? FURNISH_ROOM_DEFAULT_AISLE }],
+          clear: [{ depth: layout.aisle }],
         },
       },
       grid: {
-        count: params.tables,
+        count: tables,
         capacity: "tables",
         prefix: "table",
         group: [

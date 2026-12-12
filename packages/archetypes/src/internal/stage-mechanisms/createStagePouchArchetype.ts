@@ -8,7 +8,7 @@ import { layCartridgeBox } from "./layCartridgeBox";
 export function createStagePouchArchetype(
   params: AutoMovieArchetypeStagePouch.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStagePouch.Affordance,
   AutoMovieArchetypeStagePouch.Dimension
 > {

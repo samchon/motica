@@ -1,7 +1,6 @@
 import { object } from "../properties/object";
 import { COMPONENT_BYTES } from "./COMPONENT_BYTES";
 import type { IAccessorSource } from "./IAccessorSource";
-import type { IExternalModelAccessorReader } from "./IExternalModelAccessorReader";
 import { accessorElementByteLength } from "./accessorElementByteLength";
 
 /**
@@ -15,7 +14,7 @@ export function accessorReader(
   source: IAccessorSource,
   accessorIndex: number,
   role: string,
-): IExternalModelAccessorReader {
+): (element: number, component: number) => number {
   const accessor: Record<string, unknown> = object(
     source.accessors[accessorIndex],
     `accessors[${accessorIndex}]`,
@@ -53,14 +52,22 @@ export function accessorReader(
         ? 1 / 255
         : 1 / 65535
       : 1;
-  return (element: number, component: number): number => {
-    const offset: number = base + element * stride + component * size;
-    const value: number =
-      type === 5121
-        ? data.getUint8(offset)
-        : type === 5123
-          ? data.getUint16(offset, true)
-          : data.getFloat32(offset, true);
-    return scale === 1 ? value : value * scale;
-  };
+  function offset(element: number, component: number): number {
+    return base + element * stride + component * size;
+  }
+  if (type === 5126)
+    return (element: number, component: number): number =>
+      data.getFloat32(offset(element, component), true);
+  if (type === 5121) {
+    if (scale === 1)
+      return (element: number, component: number): number =>
+        data.getUint8(offset(element, component));
+    return (element: number, component: number): number =>
+      data.getUint8(offset(element, component)) * scale;
+  }
+  if (scale === 1)
+    return (element: number, component: number): number =>
+      data.getUint16(offset(element, component), true);
+  return (element: number, component: number): number =>
+    data.getUint16(offset(element, component), true) * scale;
 }

@@ -7,20 +7,22 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGrasp,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanQuadraticProgram,
   IAutoMoviePhysicalShapePairContact,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareCloseHumanGrip } from "../grasp-target/prepareCloseHumanGrip";
 import { humanQuadraticProgramSolve } from "../quadratic/humanQuadraticProgramSolve";
 import { HUMAN_GRIP_PAD } from "./HUMAN_GRIP_PAD";
 import { prepareHumanGripMaterial } from "./prepareHumanGripMaterial";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The wrist that keeps a pinch's palm out of the part it pinches.
@@ -54,15 +56,13 @@ export function prepareHumanGripPalmClear(
   body: IAutoMovieMotionHumanBody,
   side: AutoMovieHumanSide,
   target: IAutoMovieMotionHumanGrasp.ITarget,
-): (wrist: IAutoMovieMotionHumanHand.IWrist) => IAutoMovieMotionHumanHand.IWrist {
+): (wrist: IAutoMovieMotionHumanHand.IWrist, filmTime?: number) => IAutoMovieResult<IAutoMovieMotionHumanHand.IWrist, IAutoMovieMotionError, null> {
   const hand: AutoMovieHumanoidBone = `${side}Hand`;
   const palm = body.colliders.segments.find(
     ({ bone }: { bone: string }): boolean => bone === hand,
   );
   if (palm === undefined)
-    return (
-      wrist: IAutoMovieMotionHumanHand.IWrist,
-    ): IAutoMovieMotionHumanHand.IWrist => wrist;
+    return (wrist) => ({ success: true, value: wrist });
   const socket: IAutoMovieRigidTransform = {
     position: palm.offset,
     rotation: palm.rotation,
@@ -80,9 +80,7 @@ export function prepareHumanGripPalmClear(
       frame,
     })),
   );
-  return (
-    wrist: IAutoMovieMotionHumanHand.IWrist,
-  ): IAutoMovieMotionHumanHand.IWrist => {
+  return (wrist, filmTime) => {
     const palmFrame: IAutoMovieRigidTransform =
       AutoMovieEngineRigidTransform.prepareCompose({
         position: wrist.point,
@@ -102,7 +100,7 @@ export function prepareHumanGripPalmClear(
           u: Infinity,
         });
     }
-    if (rows.length === 0) return wrist;
+    if (rows.length === 0) return { success: true, value: wrist };
     const { x } = humanQuadraticProgramSolve({
       n: 3,
       band: 2,
@@ -124,14 +122,14 @@ export function prepareHumanGripPalmClear(
       Math.abs(gaps.Index ?? Infinity) <= HUMAN_GRIP_PAD &&
       prepareHumanGripMaterial(body, side, target.colliders)(moved, joints)
     )
-      return moved;
-    throw new AutoMovieMotionHumanRefusal({
+      return { success: true, value: moved };
+    return refuseHumanMotion({
       kind: "reach",
       axis: "hand",
       value: 1000 * AutoMovieEngineVector3.length(move),
       reason:
         "the hand cannot close its pinch on the part without its palm or digits entering the part's material",
       fix: "grasp the part where the thumb and index reach its faces from outside the material",
-    });
+    }, filmTime, moved.point);
   };
 }

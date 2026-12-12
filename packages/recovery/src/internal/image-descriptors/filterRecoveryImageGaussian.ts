@@ -1,4 +1,19 @@
-/** Filter a borrowed finite row-major grayscale raster with sigma in pixels. */
+/**
+ * Filter a borrowed finite row-major grayscale raster with sigma in pixels.
+ *
+ * The kernels are separable sampled Gaussians, truncated at four sigma with
+ * half-sample reflection at the edges, as `scipy.ndimage.gaussian_filter`
+ * documents. A first derivative uses the Gaussian's own derivative, not a
+ * finite difference of a blur.
+ *
+ * @param source The raster; it is only read.
+ * @param width The raster's width in pixels.
+ * @param height The raster's height in pixels.
+ * @param sigma The Gaussian's standard deviation in pixels.
+ * @param derivative The axis to differentiate along, or `none`.
+ * @returns A new filtered raster of the same size.
+ * @see https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html
+ */
 export function filterRecoveryImageGaussian(
   source: Float64Array,
   width: number,
@@ -6,13 +21,6 @@ export function filterRecoveryImageGaussian(
   sigma: number,
   derivative: "none" | "x" | "y" = "none",
 ): Float64Array {
-  /**
-   * Filter one finite grayscale chart with separable sampled Gaussian kernels.
-   * First derivatives use the derivative of the Gaussian, not a finite difference
-   * of an unrelated blur. Four-sigma truncation and half-sample reflection follow
-   * scipy.ndimage's documented Gaussian-filter chart used by the experiment.
-   * https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html
-   */
   const radius: number = Math.round(4 * sigma);
   const gaussian: Float64Array = new Float64Array(2 * radius + 1);
   let total: number = 0;

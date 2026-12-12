@@ -1,4 +1,4 @@
-import type { IAutoMovieRigidTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieRigidTransform } from "@automovie/interface";
 
 import type { ISiteSample } from "./ISiteSample";
 
@@ -8,4 +8,5 @@ export interface IPropSample {
   readonly state?: readonly number[];
   readonly sites: readonly ISiteSample[];
   readonly hasContactFrame: boolean;
+  readonly diagnostics?: readonly IAutoMovieArchetypeError[];
 }

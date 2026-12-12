@@ -6,7 +6,8 @@ import type {
 } from "@automovie/interface";
 
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
-import { retimeHumanPart } from "../../prepared-motion-travel/retimeHumanPart";
+import type { IHumanRetiming } from "../../action-admission/IHumanRetiming";
+import { retimeHumanTrack } from "../../prepared-motion-travel/retimeHumanTrack";
 import type { ISegment } from "./ISegment";
 
 /**
@@ -22,6 +23,7 @@ export function placed(
   tracks: readonly IAutoMovieMotionHumanPreparedTrack[],
 ): IAutoMovieMotionHumanPreparedPart {
   const end: number = offset + duration;
+  const retiming: IHumanRetiming = { offset, scale: 1, sourceEnd: duration, targetEnd: duration };
   function name(input: string): string {
     return `${entry}:${input}`;
   }
@@ -34,23 +36,19 @@ export function placed(
         name: name(input.name),
       }),
     ),
-    tracks: retimeHumanPart(prepareHumanPart({ tracks }), {
-      offset,
-      scale: 1,
-      sourceEnd: duration,
-      targetEnd: duration,
-    }).tracks.map(
-      (
-        track: IAutoMovieMotionHumanPreparedTrack,
-      ): IAutoMovieMotionHumanPreparedTrack => ({
-        ...track,
-        ...("input" in track && track.input !== undefined
-          ? { input: name(track.input) }
-          : {}),
-        ...(track.type === "posture" ? { name: name(track.name) } : {}),
-        ...(track.type === "goals" ? { of: name(track.of) } : {}),
-        end: track.end >= end - 1e-9 ? Infinity : track.end,
-      }),
+    tracks: tracks.map(
+      (source: IAutoMovieMotionHumanPreparedTrack): IAutoMovieMotionHumanPreparedTrack => {
+        const track: IAutoMovieMotionHumanPreparedTrack = retimeHumanTrack(source, retiming);
+        return {
+          ...track,
+          ...("input" in track && track.input !== undefined
+            ? { input: name(track.input) }
+            : {}),
+          ...(track.type === "posture" ? { name: name(track.name) } : {}),
+          ...(track.type === "goals" ? { of: name(track.of) } : {}),
+          end: track.end >= end - 1e-9 ? Infinity : track.end,
+        };
+      },
     ),
   });
 }

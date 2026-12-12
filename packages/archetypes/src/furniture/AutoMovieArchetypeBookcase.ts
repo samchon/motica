@@ -18,15 +18,13 @@ export namespace AutoMovieArchetypeBookcase {
    *   Defaults to ID `storage` and the standard BILLY body size.
    * @param seed Numeric seed for any free dimensions. Omit it for the 34 kg
    *   mass midpoint.
-   * @returns The bookcase with side `push`, `top` and five `stack-top` shelf
-   *   contacts.
-   * @throws {AutoMovieArchetypeRefusal} If an authored dimension lies outside
-   *   the bookcase's bands.
+   * @returns The admitted model or independent authored input findings.contacts.
+
    */
   export function create(
     params: AutoMovieArchetypeBookcase.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBookcase.Affordance,
     AutoMovieArchetypeBookcase.Dimension
   > {

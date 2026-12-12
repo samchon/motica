@@ -1,11 +1,4 @@
-import {
-  AutoMovieEngineWind,
-  type IAutoMovieEngineRefusal,
-} from "@automovie/engine";
-import type {
-  IAutoMovieMotionEntityPlan,
-  IAutoMovieMotionPreparationSuccess,
-} from "@automovie/interface";
+import type { AutoMovieEngineWind } from "@automovie/engine";
 
 import type { AutoMovieMotionProp } from "../../../entity/AutoMovieMotionProp";
 import { prepareVegetationPose } from "../prepareVegetationPose";
@@ -30,14 +23,6 @@ import { prepareVegetationPose } from "../prepareVegetationPose";
  */
 export function vegetationSiblingPose<Link extends string>(
   props: AutoMovieMotionProp.IVegetationSiblingPose<Link>,
-):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieMotionEntityPlan<Link>>
-  | IAutoMovieEngineRefusal<
-      | AutoMovieEngineWind.RefusalKind
-      | "hinge"
-      | "clock"
-      | "duplicate"
-      | "non-sibling"
-    > {
+): AutoMovieMotionProp.IRootResult<Link, AutoMovieEngineWind.RefusalKind | "hinge" | "clock" | "duplicate" | "non-sibling"> {
   return prepareVegetationPose<Link>(props, props.branches);
 }

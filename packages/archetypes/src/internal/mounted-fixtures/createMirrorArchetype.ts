@@ -4,12 +4,15 @@ import type { AutoMovieArchetypeMirror } from "../../architecture/AutoMovieArche
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { IMirrorSize } from "./IMirrorSize";
 import { MIRROR_BANDS } from "./MIRROR_BANDS";
 import { MIRROR_ESTIMATES as ESTIMATES } from "./MIRROR_ESTIMATES";
 import { MIRROR_SIZES } from "./MIRROR_SIZES";
 import { MIRROR_UNITS } from "./MIRROR_UNITS";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A mirror: a framed mirror on a wall, or a standing (cheval) mirror on the
@@ -18,18 +21,22 @@ import { MIRROR_UNITS } from "./MIRROR_UNITS";
 export function createMirrorArchetype(
   params: AutoMovieArchetypeMirror.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeMirror.Affordance,
   AutoMovieArchetypeMirror.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeMirror.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeMirror.Dimension>(
       "mirror",
       MIRROR_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeMirror.Kind = params.kind;
+  if (!Object.hasOwn(MIRROR_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, MIRROR_BANDS);
   const size: IMirrorSize = draw.model<AutoMovieArchetypeMirror.Size>(
     "size",
     params.size,
@@ -42,6 +49,7 @@ export function createMirrorArchetype(
     ),
     ...size.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeMirror.Affordance,
     AutoMovieArchetypeMirror.Dimension
@@ -121,5 +129,5 @@ export function createMirrorArchetype(
     width,
     depth: kind === "wall" ? height : height - ESTIMATES.foot,
   });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

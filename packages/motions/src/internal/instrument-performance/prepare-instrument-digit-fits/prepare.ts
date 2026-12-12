@@ -23,7 +23,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../../body-kinematics/preparePoseBones";
 import { prepareFrameRead } from "../../hand-placement/human-hand/prepareFrameRead";
 import { certifyHumanHandSequence } from "../../pose-clearance/certifyHumanHandSequence";
@@ -31,6 +30,8 @@ import type { Goals } from "./Goals";
 import type { IDigitMiss } from "./IDigitMiss";
 import type { IInstrumentDigit } from "./IInstrumentDigit";
 import type { IInstrumentDigitFits } from "./IInstrumentDigitFits";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
+import type { IHumanMotionAbortProps } from "../../human-refusal-diagnostics/IHumanMotionAbortProps";
 
 /** Read the actual fitted tip or pad against its requested contact point. */
 export function prepare(
@@ -125,10 +126,10 @@ export function prepare(
       at: number,
       goals: Goals,
       axis: (digit: AutoMovieHumanDigit) => string,
-    ): void {
-      const [miss] = misses(pose, goals);
-      if (miss === undefined) return;
-      throw new AutoMovieMotionHumanRefusal({
+      measured: readonly IDigitMiss[] = misses(pose, goals),
+    ): ReturnType<IInstrumentDigitFits["verify"]> {
+      if (measured.length === 0) return { success: true, value: undefined };
+      return humanValidationFailure(context, measured.map((miss: IDigitMiss): IHumanMotionAbortProps => ({
         kind: "reach",
         axis: axis(miss.digit),
         value: miss.distance,
@@ -140,16 +141,17 @@ export function prepare(
         },
         reason: `${miss.digit} misses the playing surface by ${miss.distance} m at ${at} s`,
         fix: "move the wrist or trade the note to a reachable digit",
-      });
+      })), at);
     },
     certify(
       tracks: readonly IAutoMovieMotionHumanPreparedJoint[],
       poses: readonly IAutoMoviePose[],
       start: number,
       end: number,
-    ): void {
-      if (unique.length > 1)
-        certifyHumanHandSequence(context, unique, tracks, poses, start, end, touch.value);
+    ): ReturnType<typeof certifyHumanHandSequence> {
+      return unique.length > 1
+        ? certifyHumanHandSequence(context, unique, tracks, poses, start, end, touch.value)
+        : { success: true, value: undefined };
     },
   };
 }

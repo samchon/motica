@@ -1,6 +1,7 @@
 import type { IAutoMovieMotionHumanRangeExplicit } from "@automovie/interface";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * Refuses explicit degrees that are unsourced, negative or past a limit.
@@ -8,16 +9,16 @@ import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefus
 export function prepareHumanRangeChecked(
   most: number,
   what: string,
-): (amount: IAutoMovieMotionHumanRangeExplicit) => void {
-  return (amount: IAutoMovieMotionHumanRangeExplicit): void => {
+): (amount: IAutoMovieMotionHumanRangeExplicit) => ReturnType<typeof admitHumanNumericRange> {
+  return (amount: IAutoMovieMotionHumanRangeExplicit): ReturnType<typeof admitHumanNumericRange> => {
     if (amount.source.trim() === "")
-      throw new Error("Explicit degrees state their source");
-    AutoMovieMotionHumanRefusal.Bound.within(
-      what,
-      amount.degrees,
-      0,
-      most,
-      "degrees",
-    );
+      return refuseHumanMotion({
+        kind: "parameter", axis: "source", value: amount.source,
+        reason: "Explicit degrees state their source",
+        fix: "give the source of the authored angle",
+      });
+    return admitHumanNumericRange(what, amount.degrees, {
+      kind: "range", minimum: 0, maximum: most === Infinity ? null : most, unit: "degrees",
+    });
   };
 }

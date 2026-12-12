@@ -1,7 +1,7 @@
 import type {
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import {
@@ -23,34 +23,45 @@ import { prepareRepeatGripCut } from "../prop-custody/prepareRepeatGripCut";
  */
 export function prepareHumanCutWithKnifeAndFork(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.ICutWithKnifeAndFork>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { knife, knifeSide, blade, fork, forkSide, course, path, seconds }: AutoMovieMotionHumanUtensilTasks.ICutWithKnifeAndFork =
     context.params;
-  const phases: IAutoMovieMotionHumanPhases<"start" | "cutStart" | "cutEnd" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"cutStart" | "cutEnd">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "cutStart", length: seconds, fixed: true },
         { name: "cutEnd", length: 0, fixed: true },
       ],
     });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: IAutoMovieMotionHumanPhases<"start" | "cutStart" | "cutEnd" | "end"> = clock.value;
+  const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanBase.entered(context, { phases });
+  const steady: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
     phases,
-    base: AutoMovieMotionHumanBase.entered(context, { phases }),
+    prop: fork,
+    sides: [forkSide],
+    start: "start",
+    end: "end",
+  });
+  const held: ReturnType<typeof AutoMovieMotionHumanCustody.prepareCarry> = AutoMovieMotionHumanCustody.prepareCarry(context, {
+    phases,
+    prop: knife,
+    sides: [knifeSide],
+    start: "start",
+    end: "end",
+  });
+  if (!steady.success || !held.success)
+    return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+      phases,
+      base,
+      parts: !steady.success && held.success ? [held, steady] : [steady, held],
+    });
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
+    phases,
+    base,
     parts: [
-      AutoMovieMotionHumanCustody.carry(context, {
-        phases,
-        prop: fork,
-        sides: [forkSide],
-        start: "start",
-        end: "end",
-      }),
-      AutoMovieMotionHumanCustody.carry(context, {
-        phases,
-        prop: knife,
-        sides: [knifeSide],
-        start: "start",
-        end: "end",
-      }),
+      steady,
+      held,
       AutoMovieMotionHumanTrace.along(context, {
         phases,
         start: "cutStart",

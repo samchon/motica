@@ -5,15 +5,16 @@ import type {
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanLieDown,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanRope,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../../authoring/AutoMovieMotionHumanAuthoring";
+import { noHumanMotionValue } from "../../human-refusal-diagnostics/noHumanMotionValue";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { AutoMovieMotionHumanBase } from "../../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanDefaults } from "../../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanFrame } from "../../../authoring/AutoMovieMotionHumanFrame";
+import { readRopeEntryPair } from "../readRopeEntryPair";
 import { prepareHumanPart } from "../../action-preparation/prepareHumanPart";
 import { humanFrameForward } from "../../floor-support/crawl/humanFrameForward";
 import { prepareBaseRopeStations } from "../../jump-rope/prepareBaseRopeStations";
@@ -62,7 +63,7 @@ import type { UprightP } from "./UprightP";
 export function upright(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRope.IParams>,
   p: UprightP,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   if (p.kind === "descend" && p.style !== undefined)
     return p.style === "rappel"
       ? prepareRopeRappel(context, p)
@@ -72,7 +73,7 @@ export function upright(
   // The defaults the plan reads, each with the use it reports, in the order
   // they are read.
   function numbered(
-    key: IAutoMovieMotionHumanDefault.Key,
+    key: IAutoMovieMotionHumanDefault.INumericValue["key"],
   ): IAutoMovieMotionHumanDefault.INumbered {
     return AutoMovieMotionHumanDefaults.number(context, { key });
   }
@@ -91,7 +92,9 @@ export function upright(
   const split: number = splitRead.value;
   const standOff: number = standOffRead.value;
   const spread: number = spreadRead.value;
-  const line: IRopeLineLine = ropeLineRead(context, p.rope, p.line);
+  const preparedLine: ReturnType<typeof ropeLineRead> = ropeLineRead(context, p.rope, p.line);
+  if (!preparedLine.success) return preparedLine;
+  const line: IRopeLineLine = preparedLine.value;
   const arm: number = measure.upperArm + measure.forearm;
   const stepRead: IAutoMovieMotionHumanDefault.INumbered =
     numbered("rope.step");
@@ -104,25 +107,21 @@ export function upright(
       : undefined;
   const floor: number = line.floor;
   const start: number = floor + measure.shoulderHeight + 0.5 * arm;
-  function entered(link: string): IAutoMovieVector3 {
-    return AutoMovieMotionHumanFrame.prepareAt(context, {
-      target: { type: "link", link },
-    })(0).position;
-  }
+  type EnteredPair = Record<AutoMovieHumanSide, IAutoMovieVector3>;
   // A descent starts from where the entering hands hold the rope.
-  const hands: Record<AutoMovieHumanSide, IAutoMovieVector3> | undefined =
-    p.kind === "descend"
-      ? { left: entered("leftHand"), right: entered("rightHand") }
-      : undefined;
+  const gripping: ReturnType<typeof readRopeEntryPair> | undefined = p.kind === "descend" ? readRopeEntryPair(context, "Hand") : undefined;
+  if (gripping?.success === false) return withContactWarnings(gripping, preparedLine);
+  const hands: EnteredPair | undefined = gripping?.value;
   const rise: number = p.kind === "climb" ? Math.max(0, p.rise) : 0;
   const top: number =
     p.kind === "climb" ? start + rise : Math.max(hands!.left.y, hands!.right.y);
   if (top > line.high.y)
-    throw ropeLineRefusal(
+    return withContactWarnings(ropeLineRefusal(
       p.kind === "climb" ? "rise" : "line",
       p.kind === "climb" ? p.rise : p.line,
       `the rope is ${(top - line.high.y).toFixed(3)} m too short`,
-    );
+      context.offset,
+    ), preparedLine, gripping);
 
   const forward: IAutoMovieVector3 = humanFrameForward(
     context.entry.posture.yaw,
@@ -130,7 +129,9 @@ export function upright(
   const lateral: IAutoMovieVector3 = humanFrameForward(
     context.entry.posture.yaw + 90,
   );
-  const holds: IRopeHoldsOn = ropeHoldsOn(context, p.rope, p.line);
+  const bound: ReturnType<typeof ropeHoldsOn> = ropeHoldsOn(context, p.rope, p.line);
+  if (!bound.success) return withContactWarnings(bound, preparedLine, gripping);
+  const holds: IRopeHoldsOn = bound.value;
   const atHeight: ReturnType<typeof prepareAtHeight> =
     prepareAtHeight(line);
   const toward: ReturnType<typeof ropeHoldsPrepareToward> =
@@ -209,15 +210,15 @@ export function upright(
   }
 
   // A climb stands on the floor where it stood: its feet's places at entry.
-  const toes: Record<AutoMovieHumanSide, IAutoMovieVector3> | undefined =
-    p.kind === "climb"
-      ? { left: entered("leftToes"), right: entered("rightToes") }
-      : undefined;
+  const planted: ReturnType<typeof readRopeEntryPair> | undefined = p.kind === "climb" ? readRopeEntryPair(context, "Toes") : undefined;
+  if (planted?.success === false) return withContactWarnings(planted, preparedLine, gripping, bound);
+  const toes: EnteredPair | undefined = planted?.value;
   const steps: IRopeHoldsStep[] = [];
   if (p.kind === "climb") {
     // Grip and lock, then draw up the lock whenever the lower hand rises.
     const stations: ReturnType<typeof prepareBaseRopeStations> =
       prepareBaseRopeStations(start, step, rise);
+    if (!stations.success) return withContactWarnings(stations, preparedLine, gripping, bound, planted);
     const heights: Record<AutoMovieHumanSide, number> = {
       right: start,
       left: start - step,
@@ -237,7 +238,7 @@ export function upright(
       ),
       stance("lock", [grips.right, grips.left, ...feet], CLIMB),
     );
-    for (const { side, height } of stations) {
+    for (const { side, height } of stations.value) {
       heights[side] = height;
       grips[side] = hand(side, height);
       steps.push(
@@ -267,11 +268,12 @@ export function upright(
     // reach the floor and the hands let go.
     const speed: number = p.speed ?? descentRead!.value;
     if (speed <= 0)
-      throw ropeLineRefusal(
+      return withContactWarnings(ropeLineRefusal(
         "speed",
         speed,
         "a descent needs a positive speed bound",
-      );
+        context.offset,
+      ), preparedLine, gripping, bound, planted);
     const duration: number = Math.max(beat, (2 * step) / speed);
     let right: number = hands!.right.y;
     let left: number = hands!.left.y;
@@ -331,18 +333,27 @@ export function upright(
       stance("release", [ground("left"), ground("right")], UPRIGHT),
     );
   }
-  const clock: IRopeHoldsClock = ropeHoldsClock(
+  const timed: ReturnType<typeof ropeHoldsClock> = ropeHoldsClock(
     context,
     ropeHoldsOneFootAtATime(steps),
     p.manner,
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!timed.success) return withContactWarnings(timed, preparedLine, gripping, bound, planted);
+  const clock: IRopeHoldsClock = timed.value;
+  const hanging: ReturnType<typeof AutoMovieMotionHumanBase.hang> = withContactWarnings(
+    AutoMovieMotionHumanBase.hang(context, clock), preparedLine, gripping, bound, planted, timed,
+  );
+  const base: typeof hanging.value = hanging.value;
+  if (base === null) return noHumanMotionValue(hanging);
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     yields: [],
     phases: clock.phases,
-    base: {
-      ...AutoMovieMotionHumanBase.hang(context, clock),
-      ends: p.kind === "climb" ? { kind: "hanging" } : { kind: "standing" },
-    },
+    base: { ...hanging, value: {
+      ...base,
+      ...(hanging.success ? {
+        ends: p.kind === "climb" ? { kind: "hanging" } : { kind: "standing" },
+      } : {}),
+    } },
     parts: [
       prepareHumanPart({
         defaults: [

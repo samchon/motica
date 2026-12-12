@@ -41,7 +41,7 @@ export function preparePosedHumanFrame({
     }
     return {
       skeleton: id,
-      root: AutoMovieEngineTransform.of(posture.root, rotation),
+      root: AutoMovieEngineTransform.of({ ...posture.root }, rotation),
       joints,
     };
   };

@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieAffordance } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance } from "@automovie/interface";
 
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
 import { createHighJumpArchetype } from "./createHighJumpArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
-type Apparatus = ReturnType<typeof createHighJumpArchetype>;
+type Apparatus = Extract<ReturnType<typeof createHighJumpArchetype>, IAutoMovieResult.ISuccess<unknown>>["value"];
 
 const WA: string = "World Athletics Technical Rules 2020";
 
 function vault(seed: number): Apparatus {
-  return createHighJumpArchetype({ kind: "poleVault" }, seed);
+  return requireArchetypeFixture(createHighJumpArchetype({ kind: "poleVault" }, seed));
 }
 
 function contacts(apparatus: Apparatus): string[] {
@@ -70,7 +71,7 @@ describe("createHighJumpArchetype", (): void => {
 
   test("adds the box only to the pole vault and keeps the high jump above the floor", (): void => {
     assert.deepEqual(contacts(vault(3)), ["bar:bar", "box:socket"]);
-    const high: Apparatus = createHighJumpArchetype({}, 3);
+    const high: Apparatus = requireArchetypeFixture(createHighJumpArchetype({}, 3));
     assert.deepEqual(contacts(high), ["bar:bar"]);
     assert.ok(archetypeExtent(high, "y").low >= -1e-9);
   });

@@ -1,4 +1,4 @@
-import type { IAutoMovieSolidCycle } from "@automovie/interface";
+import type { IAutoMovieGeometryError, IAutoMovieResult, IAutoMovieSolidCycle } from "@automovie/interface";
 
 import { solidCycleRead } from "../solid-cycle/solidCycleRead";
 import { solidCycleShift } from "../solid-cycle/solidCycleShift";
@@ -15,7 +15,7 @@ export function solidClipLost(
   old: IAutoMovieSolidCycle.ICycle,
   candidate: IAutoMovieSolidCycle.ICycle,
   period: number | undefined,
-): number {
+): IAutoMovieResult<number, IAutoMovieGeometryError, null> {
   let count: number = 0;
   const n: number = old.chart.length;
   for (let k: number = 0; k < n; k++) {
@@ -30,22 +30,15 @@ export function solidClipLost(
     if (Math.hypot(off[0], off[1]) <= 0) continue;
     const plus: [number, number] = [middle[0] + off[0], middle[1] + off[1]];
     const minus: [number, number] = [middle[0] - off[0], middle[1] - off[1]];
-    const keepsPlus: boolean = solidCycleRead(old, plus[0], plus[1], period);
-    if (
-      keepsPlus ===
-      solidCycleRead(old, minus[0], minus[1], period)
-    )
-      continue;
-    const removed: [number, number] = keepsPlus ? minus : plus;
-    if (
-      solidCycleRead(
-        candidate,
-        removed[0],
-        removed[1],
-        period,
-      )
-    )
-      count++;
+    const keepsPlus: ReturnType<typeof solidCycleRead> = solidCycleRead(old, plus[0], plus[1], period);
+    if (!keepsPlus.success) return keepsPlus;
+    const keepsMinus: ReturnType<typeof solidCycleRead> = solidCycleRead(old, minus[0], minus[1], period);
+    if (!keepsMinus.success) return keepsMinus;
+    if (keepsPlus.value === keepsMinus.value) continue;
+    const removed: [number, number] = keepsPlus.value ? minus : plus;
+    const regained: ReturnType<typeof solidCycleRead> = solidCycleRead(candidate, removed[0], removed[1], period);
+    if (!regained.success) return regained;
+    if (regained.value) count++;
   }
-  return count;
+  return { success: true, value: count };
 }

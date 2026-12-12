@@ -1,11 +1,11 @@
 import type {
   IAutoMovieMotionHumanActionPlan,
-  IAutoMovieMotionHumanArmTarget,
-  IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPreparedPosture,
+  IAutoMovieMotionHumanSegment,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import type { IPrepareToolPlaybackProps } from "./prepare-tool-playback/IPrepareToolPlaybackProps";
-import { prepareSameFrame } from "./prepare-tool-playback/prepareSameFrame";
 import { prepareTrajectory } from "./prepare-tool-playback/prepareTrajectory";
 import { prepareUnderTool } from "./prepare-tool-playback/prepareUnderTool";
 
@@ -17,62 +17,30 @@ import { prepareUnderTool } from "./prepare-tool-playback/prepareUnderTool";
 export function prepareToolPlayback<Plan extends IAutoMovieMotionHumanActionPlan>(
   props: IPrepareToolPlaybackProps<Plan>,
 ): Plan {
-  const { side, entry, ready, recover, target, compose, finish } =
-    props;
-  const frame: IAutoMovieMotionHumanPosture = {
-    ...entry,
-    root: { ...entry.root },
-  };
-  const sameFrame: (posture: IAutoMovieMotionHumanPosture) => boolean =
-    prepareSameFrame(frame);
+  if (props.work === undefined) return props.plan;
   return {
     ...props.plan,
-    prepare: (): IAutoMovieMotionHumanActionPlan => {
-      const fixed: IAutoMovieMotionHumanArmTarget.ITarget = target(frame, ready);
-      const composed: IAutoMovieMotionHumanActionPlan = compose(
-        (posture, t) => {
-          // Both joins of a still tool motion use the work site's fixed goal.
-          if (sameFrame(posture) && (t <= ready || recover <= t))
-            return {
-              ...fixed,
-              point: { ...fixed.point },
-              rotation: { ...fixed.rotation },
-              bend: { ...fixed.bend },
-            };
-          return target(posture, t);
+    prepare: (): ReturnType<typeof mapPreparedHumanPlan> => mapPreparedHumanPlan(
+      props.plan,
+      (prepared: IAutoMovieMotionHumanActionPlan): IAutoMovieMotionHumanActionPlan => ({
+        ...prepared,
+        preparePlaced: (
+          person: IAutoMovieMotionHumanSegment.IPerson,
+          segment: IAutoMovieMotionHumanSegment,
+        ): ReturnType<NonNullable<IAutoMovieMotionHumanPreparedPosture["preparePlaced"]>> => {
+          const result: ReturnType<typeof prepareTrajectory> = prepareTrajectory(
+            { ...props, plan: prepared }, person, segment,
+          );
+          if (!result.success) return result;
+          return {
+            ...result,
+            value: result.value === undefined ? undefined : {
+              placed: result.value,
+              read: prepareUnderTool(props.base, props.side, props.fingers),
+            },
+          };
         },
-      );
-      const prepared: IAutoMovieMotionHumanActionPlan =
-        composed.prepare?.() ?? composed;
-      const { prepare: _prepare, preparePosture: _preparePosture, ...authored } =
-        props.plan;
-      const plan: IAutoMovieMotionHumanActionPlan = {
-        ...authored,
-        posture: finish(prepared.posture),
-        preparePosture: (channels) =>
-          finish(
-            prepared.preparePosture?.(channels) ?? prepared.posture,
-            channels,
-          ),
-        ...(props.work === undefined
-          ? {}
-          : {
-              preparePlaced: (person, segment) => {
-                const placed = prepareTrajectory(
-                  { ...props, plan },
-                  person,
-                  segment,
-                );
-                return placed === undefined
-                  ? undefined
-                  : {
-                      placed,
-                      read: prepareUnderTool(props.base, side, props.fingers),
-                    };
-              },
-            }),
-      };
-      return plan;
-    },
+      }),
+    ),
   };
 }

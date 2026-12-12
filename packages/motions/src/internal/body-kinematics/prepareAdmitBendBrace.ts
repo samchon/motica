@@ -4,20 +4,22 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareFrame as humanHandPrepareFrame } from "../hand-placement/human-hand/prepareFrame";
 import { KNEE } from "./prepare-admit-bend-brace/KNEE";
 import { THIGH } from "./prepare-admit-bend-brace/THIGH";
 import { preparePoseBones } from "./preparePoseBones";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * Admit a bend's bracing palm on its thigh at the deepest second. A point-only
@@ -36,7 +38,7 @@ export function prepareAdmitBendBrace(
   body: IAutoMovieMotionHumanBody,
   trajectory: IAutoMovieMotionHumanActionPlan,
   free: AutoMovieHumanSide,
-): (t: number) => IAutoMovieMotionHumanPosture {
+): (t: number, filmTime?: number) => IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> {
   const knees: number = KNEE[free];
   const hips: number = THIGH[free];
   const resolved: ReturnType<typeof prepareResolveHumanPosture> =
@@ -46,7 +48,7 @@ export function prepareAdmitBendBrace(
     humanHandPrepareFrame(body, free, "palm", "flat");
   const margin: number =
     body.measure.hand / 2 - AutoMovieEngineFilmTolerance.SELF;
-  return (t: number): IAutoMovieMotionHumanPosture => {
+  return (t: number, filmTime?: number): IAutoMovieResult<IAutoMovieMotionHumanPosture, IAutoMovieMotionError, null> => {
     const held: IAutoMovieMotionHumanPosture = trajectory.posture(t);
     const shown: IAutoMovieResolvedBones = posed(resolved(held).pose);
     const knee: IAutoMovieVector3 = shown[knees]!.worldPosition;
@@ -71,14 +73,14 @@ export function prepareAdmitBendBrace(
       station < margin ||
       AutoMovieEngineVector3.length(femur) - station < margin
     )
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "reach",
         axis: "region",
         value: `${free}UpperLeg`,
         reason:
           "the open support palm cannot bear against the front of the thigh between its ends",
         fix: "choose a lowering that leaves room for the bracing wrist",
-      });
-    return held;
+      }, filmTime, contact.point);
+    return { success: true, value: held };
   };
 }

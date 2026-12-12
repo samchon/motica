@@ -1,7 +1,9 @@
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
+import type { IAutoMovieResult } from "@automovie/interface";
+
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 import { wingPrepare } from "../internal/motion-wing/wingPrepare";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 
 /**
  * A mirrored pair of wing poses by local seconds.
@@ -11,13 +13,25 @@ import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
 export namespace AutoMovieEngineMotionWing {
   /** A flyer and how it flies. */
   export interface IProps {
-    /** The body's mass, kilograms, positive. */
+    /**
+     * The body's mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
-    /** Tip to tip, metres, positive. */
+    /**
+     * Tip to tip, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     span: number;
 
-    /** Both wings' area, square metres, positive. */
+    /**
+     * Both wings' area, square metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     area: number;
 
     /** How it flies. */
@@ -26,19 +40,35 @@ export namespace AutoMovieEngineMotionWing {
     /** Active beats per second, positive. Defaults to Pennycuick's cruising-bird estimate. */
     frequency?: number;
 
-    /** Peak-to-peak stroke angle in degrees, in (0, 180]. */
+    /**
+     * Peak-to-peak stroke angle in degrees, in (0, 180].
+     *
+     * @exclusiveMinimum 0
+     * @maximum 180
+     */
     amplitude: number;
 
     /**
      * The share of each `flapBound` or `flapGlide` period spent flapping,
      * in (0, 1]. Use 1 for a beat with no pause.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     duty: number;
 
-    /** Positive gravity in m/s². Defaults to 9.80665. */
+    /**
+     * Positive gravity in m/s². Defaults to 9.80665.
+     *
+     * @exclusiveMinimum 0
+     */
     gravity?: number;
 
-    /** Positive fluid density in kg/m³. Defaults to 1.225. */
+    /**
+     * Positive fluid density in kg/m³. Defaults to 1.225.
+     *
+     * @exclusiveMinimum 0
+     */
     density?: number;
   }
 
@@ -112,9 +142,7 @@ export namespace AutoMovieEngineMotionWing {
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPrepared>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return wingPrepare(props);
+  ): IAutoMovieResult<IPrepared, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(wingPrepare(props));
   }
 }

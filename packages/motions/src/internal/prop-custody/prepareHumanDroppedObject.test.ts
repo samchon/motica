@@ -19,8 +19,9 @@ import { beforeAll, describe, test } from "vitest";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import { AutoMovieMotionHumanPosture } from "../../posture/AutoMovieMotionHumanPosture";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanDroppedObject } from "./prepareHumanDroppedObject";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 /** The tolerance of a phase sum, seconds, and of a composed point, metres. */
 const ROUNDING: number = 1e-9;
@@ -32,13 +33,14 @@ describe("prepareHumanDroppedObject", () => {
   });
 
   /** A drop by `side` after `hold` seconds, opening over `open`. */
-  const drop = (hold: number, open: number, side: "left" | "right" = "right"): IAutoMovieMotionHumanPrepared =>
-    prepareHumanDroppedObject(
+  function drop(hold: number, open: number, side: "left" | "right" = "right"): ReturnType<typeof prepareHumanDroppedObject> {
+    return prepareHumanDroppedObject(
       fixture.held({ prop: fixture.prop.subject, side, holdSeconds: hold, openSeconds: open }),
     );
+  }
 
   test("releases the still grip on the one dropped cue with one launch at rest from its entry point", () => {
-    const plan: IAutoMovieMotionHumanPrepared = drop(0.3, 0.45);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(drop(0.3, 0.45));
     assert.equal(plan.decisive, "dropped");
     const dropped: IAutoMovieMotionHumanPrepared["events"] = plan.events.filter(
       (event): boolean => event.name === "dropped",
@@ -61,16 +63,15 @@ describe("prepareHumanDroppedObject", () => {
   });
 
   test("places the cue and the launch at the authored hold, whatever the opening", () => {
-    const plan: IAutoMovieMotionHumanPrepared = drop(0.5, 0.2);
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(drop(0.5, 0.2));
     assert.ok(Math.abs(plan.launches[0]!.time - 0.5) <= ROUNDING);
     assert.ok(Math.abs(plan.end - 0.7) <= ROUNDING);
   });
 
   test("refuses a hand without custody of the prop on its affordance", () => {
-    assert.throws(
-      (): unknown => drop(0.3, 0.45, "left"),
-      (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.kind === "affordance",
-    );
+    const refused: ReturnType<typeof drop> = drop(0.3, 0.45, "left");
+    assert.equal(readMotionFinding(refused).kind, "affordance");
+    assert.equal(refused.value?.launches.length ?? 0, 0);
   });
 });
 

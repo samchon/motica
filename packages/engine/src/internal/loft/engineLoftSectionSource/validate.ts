@@ -1,9 +1,12 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionSource,
   IAutoMovieLoftSectionSourceBinding,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { endpoint } from "./endpoint";
 import { find } from "./find";
 import { fits } from "./fits";
@@ -17,14 +20,25 @@ export function validate(
   chain: IAutoMovieLoftChain,
   lo: number,
   hi: number,
-): IAutoMovieLoftSectionSource.ISource | null {
+): IAutoMovieResult<IAutoMovieLoftSectionSource.ISource | null, IAutoMovieGeometryError, null> {
   const source: IAutoMovieLoftSectionSource.ISource | undefined =
     chain.nativeSource;
-  for (const index of [lo, hi]) endpoint(chain.layers[index]!, 2 * chain.order);
-  if (source === undefined) return null;
+  for (const index of [lo, hi]) {
+    const layer = chain.layers[index];
+    if (layer === undefined)
+      return refuseGeometry("surface", `Chain ${chain.name} has no layer at index ${index}.`, {
+        path: "$input.layers",
+        value: index,
+      });
+    const bound = endpoint(layer, 2 * chain.order);
+    if (!bound.success) return bound;
+  }
+  if (source === undefined) return { success: true, value: null };
   if (chain.basis !== "spline" || chain.rule !== "polar")
-    throw new Error(
+    return refuseGeometry(
+      "surface",
       `The present native source of ${chain.name} has a changed basis/rule.`,
+      { path: "$input.nativeSource", value: chain.name },
     );
   for (const index of [lo, hi]) {
     const layer: IAutoMovieLoftChain.ILayer = chain.layers[index]!;
@@ -34,9 +48,11 @@ export function validate(
       layer.y,
     );
     if (binding === null || !fits(layer, binding, 2 * chain.order))
-      throw new Error(
+      return refuseGeometry(
+        "surface",
         `Native compatibility rows of ${chain.name} at ${layer.y} were rewritten without re-expressing their source.`,
+        { path: `$input.layers[${index}]`, value: layer.y },
       );
   }
-  return source;
+  return { success: true, value: source };
 }

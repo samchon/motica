@@ -9,5 +9,5 @@ export function placedPartBoxes(
   model: IAutoMovieModel | undefined,
   world: number[],
 ): IAutoMovieSubjectBox[] {
-  return preparePlacedPartBoxes(model)(world);
+  return preparePlacedPartBoxes(model, true).value!(world);
 }

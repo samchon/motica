@@ -12,10 +12,11 @@ import type {
 import { prepareHumanBowHair } from "./prepareHumanBowHair";
 
 import type { AutoMovieMotionHumanInstrumentStroke } from "../../authoring/AutoMovieMotionHumanInstrumentStroke";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { testAffordance } from "../test/motions/testAffordance";
 import { motionActionContext } from "../test/motions/motionActionContext";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const IDENTITY: IAutoMovieRigidTransform = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } };
 
@@ -59,7 +60,7 @@ function near(a: IAutoMovieVector3, b: IAutoMovieVector3): boolean {
 }
 
 test("draws the hair across the sounding point from the travel's start to its end, lifted clear on either side", async () => {
-  const plan: AutoMovieMotionHumanInstrumentStroke.IBowHairPlan = prepareHumanBowHair(await stage(), HAIR);
+  const plan: AutoMovieMotionHumanInstrumentStroke.IBowHairPlan = requireMotionValue(prepareHumanBowHair(await stage(), HAIR));
   // A quarter of the string's length off its centre; the hair runs along +Z
   // from 0.1 to 0.9 of its 0.7 m behind the point.
   const opening: IAutoMovieVector3 = { x: 0.0825, y: 0, z: -0.07 };
@@ -75,7 +76,7 @@ test("draws the hair across the sounding point from the travel's start to its en
 });
 
 test("tilts the hair about the string's axis", async () => {
-  const plan = prepareHumanBowHair(await stage(), { ...HAIR, tilt: 30 });
+  const plan: AutoMovieMotionHumanInstrumentStroke.IBowHairPlan = requireMotionValue(prepareHumanBowHair(await stage(), { ...HAIR, tilt: 30 }));
   const turn = AutoMovieEngineQuaternion.prepareAxisAngle({ x: 1, y: 0, z: 0 })(30);
   assert.ok(AutoMovieEngineQuaternion.angle(plan.contact.transform.rotation, turn) < 1e-9);
   // The hair axis turns from +Z towards -Y, so the opening 0.07 m behind the point rises.
@@ -84,12 +85,10 @@ test("tilts the hair about the string's axis", async () => {
 
 test("refuses a bow without both hair ends, an unmeasured string, or bounds the stroke cannot meet", async () => {
   const context: IAutoMovieMotionHumanActionContext = await stage();
-  const refusal = (axis: string) => (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.axis === axis;
   const tipless: IAutoMovieMotionHumanActionContext = await stage([testAffordance("hairFrog", "handle", { x: 0, y: 0, z: 0 })]);
-  assert.throws(() => prepareHumanBowHair(tipless, HAIR), AutoMovieMotionHumanRefusal);
+  assert.equal(prepareHumanBowHair(tipless, HAIR).success, false);
   const unmeasured: IAutoMovieMotionHumanActionContext = await stage(undefined, 0);
-  assert.throws(() => prepareHumanBowHair(unmeasured, HAIR), refusal("string.length"));
+  assert.equal(readMotionFinding(prepareHumanBowHair(unmeasured, HAIR)).axis, "string.length");
   for (const [change, axis] of [
     [{ sounding: 0.6 }, "sounding"],
     [{ travel: [-0.1, 0.9] }, "travel.from"],
@@ -97,5 +96,5 @@ test("refuses a bow without both hair ends, an unmeasured string, or bounds the 
     [{ travel: [0.5, 0.5] }, "travel"],
     [{ clearance: 0 }, "clearance"],
   ] as const)
-    assert.throws(() => prepareHumanBowHair(context, { ...HAIR, ...change }), refusal(axis), axis);
+    assert.equal(readMotionFinding(prepareHumanBowHair(context, { ...HAIR, ...change })).axis, axis);
 });

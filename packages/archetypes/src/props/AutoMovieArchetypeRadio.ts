@@ -16,13 +16,13 @@ export namespace AutoMovieArchetypeRadio {
    * @param params Optional scene ID and battery model. The ID defaults to
    *   `device`.
    * @param seed Numeric seed for an omitted model. Omit it for `nimh1400`.
-   * @returns The radio slab with `grip` and a front-face `speaker` contact.
-   * @throws {AutoMovieArchetypeRefusal} If the catalogue model is unavailable.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeRadio.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeRadio.Affordance,
     AutoMovieArchetypeRadio.Dimension
   > {

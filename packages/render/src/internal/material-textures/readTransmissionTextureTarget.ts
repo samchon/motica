@@ -38,5 +38,6 @@ export function readTransmissionTextureTarget(
     samples: Math.max(4, renderer.capabilities.samples),
     depthBytesPerTexel: 4,
     depthTexture: false,
+    faces: 1,
   };
 }

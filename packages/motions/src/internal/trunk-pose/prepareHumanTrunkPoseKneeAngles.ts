@@ -1,8 +1,9 @@
 import { AutoMovieEngineDefaultHumanoidRom } from "@automovie/engine";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import type { IAutoMovieMotionError, IAutoMovieResult } from "@automovie/interface";
 import type { IHumanTrunkPoseKneeAngles } from "./IHumanTrunkPoseKneeAngles";
 import { humanTrunkPoseFlexionLimit } from "./humanTrunkPoseFlexionLimit";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * A knee crouch's leg angles at its lowest pose: the shank tilts forward by
@@ -21,7 +22,7 @@ import { humanTrunkPoseFlexionLimit } from "./humanTrunkPoseFlexionLimit";
 export function prepareHumanTrunkPoseKneeAngles(
   ankle: number,
   field: string,
-): (knee: number, heel: number) => IHumanTrunkPoseKneeAngles {
+): (knee: number, heel: number, filmTime?: number) => IAutoMovieResult<IHumanTrunkPoseKneeAngles, IAutoMovieMotionError, null> {
   const dorsiflexion: number = Math.min(
     ankle,
     humanTrunkPoseFlexionLimit(AutoMovieEngineDefaultHumanoidRom.leftFoot),
@@ -29,11 +30,11 @@ export function prepareHumanTrunkPoseKneeAngles(
   const hipRange: number = humanTrunkPoseFlexionLimit(
     AutoMovieEngineDefaultHumanoidRom.leftUpperLeg,
   );
-  return (knee: number, heel: number): IHumanTrunkPoseKneeAngles => {
+  return (knee: number, heel: number, filmTime?: number): IAutoMovieResult<IHumanTrunkPoseKneeAngles, IAutoMovieMotionError, null> => {
     const shankTilt: number = dorsiflexion + heel;
     const thighTilt: number = knee - shankTilt;
     if (thighTilt >= hipRange)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "parameter",
         axis: field,
         value: knee,
@@ -46,7 +47,7 @@ export function prepareHumanTrunkPoseKneeAngles(
         },
         reason: `a knee flexion of ${knee} degrees needs ${thighTilt.toFixed(0)} degrees of hip flexion before the trunk inclines, past the ${hipRange} degree range; with ${heel === 0 ? "flat heels" : "these heels"} the knee flexion must stay under ${(hipRange + shankTilt).toFixed(0)} degrees`,
         fix: `crouch less deep${heel === 0 ? ", or raise the heels" : ""}`,
-      });
-    return { dorsiflexion, shankTilt, thighTilt, hipRange };
+      }, filmTime);
+    return { success: true, value: { dorsiflexion, shankTilt, thighTilt, hipRange } };
   };
 }

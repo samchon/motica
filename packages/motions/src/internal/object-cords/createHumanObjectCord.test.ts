@@ -3,14 +3,15 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionHumanObject } from "@automovie/interface";
 
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { createHumanObjectCord } from "./createHumanObjectCord";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const span: IAutoMovieMotionHumanObject.ISpanModel = {
   spans: [{ id: "strap", radius: 0.01, length: 10 }],
-  span: (): IAutoMovieMotionHumanObject.ISpanEnds => ({
-    from: { x: 0, y: 0, z: 0 },
-    to: { x: 6, y: 0, z: 0 },
+  span: (): ReturnType<IAutoMovieMotionHumanObject.SpanReader> => ({
+    success: true,
+    value: { from: { x: 0, y: 0, z: 0 }, to: { x: 6, y: 0, z: 0 } },
   }),
 };
 
@@ -40,7 +41,7 @@ const settings: IAutoMovieMotionHumanObject.ICord = {
 
 describe("preparing an object cord", () => {
   test("places rest particles in world space and binds endpoints in owner space", () => {
-    const prop = createHumanObjectCord(span, "strap", settings);
+    const prop = requireMotionValue(createHumanObjectCord(span, "strap", settings));
     const soft = prop.soft;
     if (soft === undefined || !("lattice" in soft))
       assert.fail("The cord must declare a soft lattice");
@@ -76,7 +77,7 @@ describe("preparing an object cord", () => {
   });
 
   test("splits mass by link length when the two halves have unequal link counts", () => {
-    const soft = createHumanObjectCord(span, "strap", settings).soft;
+    const soft = requireMotionValue(createHumanObjectCord(span, "strap", settings)).soft;
     if (soft === undefined || !("lattice" in soft))
       assert.fail("The cord must declare a soft lattice");
 
@@ -90,13 +91,10 @@ describe("preparing an object cord", () => {
       ["strap", { ...settings, links: 1 }, "links"],
       ["strap", { ...settings, subject: "carrier" }, "subject"],
     ] as const;
-    for (const [id, props, axis] of cases)
-      assert.throws(
-        () => createHumanObjectCord(span, id, props),
-        (error: unknown): boolean =>
-          error instanceof AutoMovieMotionHumanRefusal &&
-          error.kind === "parameter" &&
-          error.axis === axis,
-      );
+    for (const [id, props, axis] of cases) {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(createHumanObjectCord(span, id, props));
+      assert.equal(finding.kind, "parameter");
+      assert.equal(finding.axis, axis);
+    }
   });
 });

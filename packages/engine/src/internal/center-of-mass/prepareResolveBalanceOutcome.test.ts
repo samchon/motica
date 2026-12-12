@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResolveBalanceOutcome, IAutoMovieVector3 } from "@automovie/interface";
 import type { IBalanceMoment } from "./IBalanceMoment";
 import { prepareResolveBalanceOutcome } from "./prepareResolveBalanceOutcome";
 
@@ -12,6 +12,22 @@ function close(actual: number, expected: number, tolerance = 1e-12): void {
     Math.abs(actual - expected) <= tolerance,
     `expected ${expected}, received ${actual}`,
   );
+}
+
+function admit(
+  result: ReturnType<ReturnType<typeof prepareResolveBalanceOutcome>>,
+): IAutoMovieResolveBalanceOutcome.IOutcome {
+  assert.ok(result.success, JSON.stringify(result));
+  return result.value;
+}
+
+function assertRefused(
+  result: ReturnType<ReturnType<typeof prepareResolveBalanceOutcome>>,
+  reason: RegExp,
+): void {
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.match(result.errors[0]!.reason, reason);
 }
 
 describe("centre of mass and balance", () => {
@@ -37,34 +53,31 @@ describe("centre of mass and balance", () => {
     const growth = Math.exp(frequency * 0.4);
     const absorb = 7 * frequency;
     const step = 70 * frequency * (0.1 + 0.6 / (growth - 1));
-    const still = classify(moment(0));
+    const still = admit(classify(moment(0)));
     assert.deepEqual(
       [still.outcome, still.bounds.absorb, still.bounds.step],
       ["absorb", Infinity, Infinity],
     );
     const impulse = 0.9 * absorb;
-    const stable = classify(moment(impulse));
+    const stable = admit(classify(moment(impulse)));
     assert.equal(stable.outcome, "absorb");
     assert.deepEqual(stable.steps, []);
     close(stable.bounds.absorb, absorb, 1e-9);
     close(stable.bounds.step, step, 1e-9);
     close(stable.velocity.x, impulse / 70);
     close(stable.angular.z, -0.5 * impulse);
-    const recovery = classify(moment(1.1 * absorb));
+    const recovery = admit(classify(moment(1.1 * absorb)));
     assert.equal(recovery.outcome, "step");
     assert.equal(recovery.steps.length, 1);
     close(recovery.steps[0]!.x, 0.1 + 0.01 * growth);
-    const lost = classify(moment(2 * step));
+    const lost = admit(classify(moment(2 * step)));
     assert.deepEqual([lost.outcome, lost.steps], ["fall", []]);
-    assert.throws(
-      () =>
-        prepareResolveBalanceOutcome({ ...body, mass: 0 })(
-          moment(1),
-        ),
+    assertRefused(
+      prepareResolveBalanceOutcome({ ...body, mass: 0 })(moment(1)),
       /positive mass/,
     );
-    assert.throws(
-      () => classify({ ...moment(1), support: [] }),
+    assertRefused(
+      classify({ ...moment(1), support: [] }),
       /support point/,
     );
   });
@@ -98,14 +111,14 @@ describe("centre of mass and balance", () => {
         step: swing,
       });
       return (impulse: IAutoMovieVector3, at?: IAutoMovieVector3) =>
-        read({
+        admit(read({
           centre,
           velocity: ORIGIN,
           impulse,
           ...(at === undefined ? {} : { at }),
           support,
           first,
-        });
+        }));
     };
     const scale = (d: IAutoMovieVector3, k: number): IAutoMovieVector3 => ({
       x: d.x * k,
@@ -190,7 +203,7 @@ describe("centre of mass and balance", () => {
       }
     });
 
-    test("refuses a nonpositive body number or first landing and an empty support", () => {
+    test("refuses a nonpositive body number, gravity or first landing and an empty support", () => {
       const body = { mass: 76, length: 1, reach, margin, step: swing };
       const moment = { centre, velocity: ORIGIN, impulse: { x: 0, y: 0, z: 1 }, support };
       for (const broken of [
@@ -199,16 +212,19 @@ describe("centre of mass and balance", () => {
         { reach: 0 },
         { step: 0 },
       ])
-        assert.throws(
-          () => prepareResolveBalanceOutcome({ ...body, ...broken })(moment),
+        assertRefused(
+          prepareResolveBalanceOutcome({ ...body, ...broken })(moment),
           /positive mass, pendulum length, reach and step time/,
         );
       const outcome = prepareResolveBalanceOutcome(body);
-      assert.throws(
-        () => outcome({ ...moment, first: 0 }),
+      assertRefused(
+        outcome({ ...moment, first: 0 }),
         /positive mass, pendulum length, reach and step time/,
       );
-      assert.throws(() => outcome({ ...moment, support: [] }), /support point/);
+      assertRefused(outcome({ ...moment, support: [] }), /support point/);
+      const withoutGravity = prepareResolveBalanceOutcome({ ...body, gravity: 0 });
+      assertRefused(withoutGravity(moment), /positive gravity/);
+      assertRefused(withoutGravity({ ...moment, support: [] }), /support point/);
     });
   });
 });

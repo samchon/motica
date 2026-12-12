@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { prepare } from "./prepare";
+import { readMissingGeometryRefusal } from "../../test/engine/geometry/readMissingGeometryRefusal";
 
 describe("prepare", () => {
   test("keeps the station identity for an absent map", () => {
@@ -21,13 +22,10 @@ describe("prepare", () => {
   test("refuses a nonincreasing or overflowing angle span", () => {
     const reason: string =
       "angle parameter needs increasing endpoints and a representable span";
-    assert.deepEqual(prepare({ type: "angle", bottom: 1, top: 1 }), {
-      success: false,
+    assert.equal(readMissingGeometryRefusal(prepare({ type: "angle", bottom: 1, top: 1 })), reason);
+    assert.equal(
+      readMissingGeometryRefusal(prepare({ type: "angle", bottom: -Number.MAX_VALUE, top: Number.MAX_VALUE })),
       reason,
-    });
-    assert.deepEqual(
-      prepare({ type: "angle", bottom: -Number.MAX_VALUE, top: Number.MAX_VALUE }),
-      { success: false, reason },
     );
   });
 });

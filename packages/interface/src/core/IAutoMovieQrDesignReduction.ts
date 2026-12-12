@@ -10,7 +10,11 @@ export interface IAutoMovieQrDesignReduction {
   /** Length-n transformed right side in the same objective's units. */
   right: number[];
 
-  /** Nonnegative norm of the discarded x-independent orthogonal residual. */
+  /**
+   * Nonnegative norm of the discarded x-independent orthogonal residual.
+   *
+   * @minimum 0
+   */
   orthogonalResidualNorm: number;
 
   /**

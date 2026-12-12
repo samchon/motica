@@ -1,4 +1,5 @@
-import type { IAutoMovieResult } from "@automovie/interface";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import type { IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { rootsViewPolynomial } from "./rootsViewPolynomial";
 
@@ -13,7 +14,7 @@ export function rootsViewSinPolynomial(
   span: number,
   amplitude: number,
   interval: readonly [number, number] = [0, 1],
-): IAutoMovieResult<number[]> {
+): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
   if (
     coefficients.length < 1 ||
     coefficients.length > 5 ||
@@ -24,11 +25,7 @@ export function rootsViewSinPolynomial(
     interval[0] >= interval[1] ||
     interval[1] > 1
   )
-    return {
-      success: false,
-      reason:
-        "affine source root needs degree-four terms and an increasing angular subinterval inside [0,pi]",
-    };
+    return refuseGeometry("surface", "affine source root needs degree-four terms and an increasing angular subinterval inside [0,pi]");
   if (amplitude === 0)
     return {
       success: true,
@@ -51,11 +48,7 @@ export function rootsViewSinPolynomial(
         value === 0 && coefficients[i] !== 0,
     )
   )
-    return {
-      success: false,
-      reason:
-        "affine source derivative terms cannot share a representable normalized scale",
-    };
+    return refuseGeometry("surface", "affine source derivative terms cannot share a representable normalized scale");
   while (polynomial.length > 1 && polynomial.at(-1) === 0) polynomial.pop();
   const rows: number[][] = [polynomial];
   const amplitudes: number[] = [sine];
@@ -67,11 +60,7 @@ export function rootsViewSinPolynomial(
     );
     amplitudes.push(amplitudes[order - 1]! * span);
     if (amplitudes[order] === 0)
-      return {
-        success: false,
-        reason:
-          "affine source trigonometric derivatives are not finitely representable",
-      };
+      return refuseGeometry("surface", "affine source trigonometric derivatives are not finitely representable");
   }
   function value(order: number, t: number): number {
     let result: number = 0;

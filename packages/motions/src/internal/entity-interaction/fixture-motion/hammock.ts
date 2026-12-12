@@ -1,3 +1,5 @@
+import { refuseFixture } from "../fixtureAdmission-operations/refuseFixture";
+import type { IFixtureFinding } from "../fixtureAdmission-operations/IFixtureFinding";
 import type { IAutoMovieMotionFixture } from "@automovie/interface";
 
 import type { AutoMovieMotionFixture } from "../../../entity/AutoMovieMotionFixture";
@@ -12,8 +14,8 @@ import { swing } from "./swing";
  */
 export function hammock<Link extends string>(
   props: AutoMovieMotionFixture.IHammock<Link>,
-): IAutoMovieMotionFixture.ISuccess<Link> | IAutoMovieMotionFixture.IFailure {
-  const refusal: IAutoMovieMotionFixture.IFailure | null =
+): IAutoMovieMotionFixture.IResult<Link> {
+  const refusal: IFixtureFinding | null =
     admitFixtureRange(
       "start",
       props.start,
@@ -30,5 +32,7 @@ export function hammock<Link extends string>(
       "",
       Number.isSafeInteger(props.halves) && props.halves >= 0,
     );
-  return refusal ?? swing({ ...props, pumps: 0, increment: 0 });
+  if (refusal !== null) return refuseFixture(props, "hammock", props.epoch, refusal);
+  const sway: IAutoMovieMotionFixture.IResult<Link> = swing({ ...props, pumps: 0, increment: 0 });
+  return sway.success ? sway : { ...sway, errors: sway.errors.map((error) => ({ ...error, act: "hammock" })) };
 }

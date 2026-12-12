@@ -17,18 +17,21 @@ export function prepareStation(
     site: string,
     kind: IAutoMovieAffordance["kind"],
     role?: IAutoMovieMotionSlot.Role,
-  ) => SiteRead,
+  ) => SiteRead | null,
   waterline: number,
-): StationRead {
-  const seat: SiteRead = bind(station.seat, "seat", "seat");
-  const seatPoint: ReturnType<typeof prepareScullSeatPoint> =
-    prepareScullSeatPoint(seat.depth);
-  const leftFoot: SiteRead = bind(station.leftFoot, "surface");
-  const rightFoot: SiteRead = bind(station.rightFoot, "surface");
-  const leftGrip: SiteRead = bind(station.leftGrip, "handle", "grip");
-  const rightGrip: SiteRead = bind(station.rightGrip, "handle", "grip");
-  const leftBlade: SiteRead = bind(station.leftBlade, "surface");
-  const rightBlade: SiteRead = bind(station.rightBlade, "surface");
+): StationRead | null {
+  const seat = bind(station.seat, "seat", "seat");
+  const leftFoot = bind(station.leftFoot, "surface");
+  const rightFoot = bind(station.rightFoot, "surface");
+  const leftGrip = bind(station.leftGrip, "handle", "grip");
+  const rightGrip = bind(station.rightGrip, "handle", "grip");
+  const leftBlade = bind(station.leftBlade, "surface");
+  const rightBlade = bind(station.rightBlade, "surface");
+  if (seat === null || leftFoot === null || rightFoot === null ||
+      leftGrip === null || rightGrip === null || leftBlade === null ||
+      rightBlade === null)
+    return null;
+  const seatPoint = prepareScullSeatPoint(seat.depth);
   function blade(
     frame: IAutoMovieRigidTransform,
   ): IAutoMovieMotionHumanAquaticCrew.IBlade {

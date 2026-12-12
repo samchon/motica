@@ -21,6 +21,8 @@ export interface IAutoMoviePhysicalProfile {
   /**
    * Positive total mass in kilograms, including equipment. Use the sum of the
    * declared segment masses.
+   *
+   * @exclusiveMinimum 0
    */
   mass: number;
 

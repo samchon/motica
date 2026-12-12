@@ -9,6 +9,8 @@ export interface IAutoMovieInstanceSetLayoutAlongRoute {
   /**
    * Finite non-negative maximum lateral offset from the route centerline in
    * meters.
+   *
+   * @minimum 0
    */
   lateralJitter: number;
 }

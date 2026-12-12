@@ -1,6 +1,5 @@
 import type {
   IAutoMovieIntent,
-  IAutoMovieMotionHumanRefusal,
   IAutoMovieMotionHumanResponse,
   IAutoMovieMotionHumanSegment,
   IAutoMovieScheduleAlignment,
@@ -13,6 +12,7 @@ import {
 import type { IHumanPerformanceState } from "../performance-state/IHumanPerformanceState";
 import { latency as humanResponseLatency } from "../seeded-variation/human-response/latency";
 import { stream as humanSkillStream } from "../striking-timing/human-skill/stream";
+import type { IHumanMotionAbortPlace } from "../human-refusal-diagnostics/IHumanMotionAbortPlace";
 
 /**
  * Draw latency on the action occurrence's seeded stream. A same-occurrence
@@ -22,7 +22,7 @@ export function readHumanScheduleLatency(
   self: IHumanPerformanceState,
   intent: IAutoMovieIntent,
   context: IAutoMovieScheduleAlignment,
-  where: IAutoMovieMotionHumanRefusal.IWhere,
+  where: IHumanMotionAbortPlace,
 ): number {
   const raw: unknown = intent.parameters?.latency;
   const kind: IAutoMovieMotionHumanResponse.Latency | undefined =

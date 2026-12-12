@@ -1,11 +1,16 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieModelPart } from "@automovie/interface";
+import type {
+  IAutoMovieModelPart,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import { AutoMovieArchetypeStageBayonet } from "../../weapons/AutoMovieArchetypeStageBayonet";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { LONG_GUN_NAMES } from "../stage-mechanisms/LONG_GUN_NAMES";
 import { STAGE_BAYONET_ESTIMATES } from "./STAGE_BAYONET_ESTIMATES";
 import { STAGE_BAYONET_MASS } from "./STAGE_BAYONET_MASS";
@@ -14,18 +19,27 @@ import { refuseStageBayonet } from "./refuseStageBayonet";
 /** Fit an inert socket bayonet to a separately generated musket's muzzle. */
 export function createStageBayonetArchetype(
   params: AutoMovieArchetypeStageBayonet.IParams,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStageBayonet.Affordance,
   AutoMovieArchetypeStageBayonet.Dimension
 > {
   const { gun, id = "stageBayonet" }: AutoMovieArchetypeStageBayonet.IParams =
     params;
-  if (
-    gun.archetype !== "longGun" ||
-    gun.name !== LONG_GUN_NAMES.musket ||
-    id === gun.id
-  )
-    throw refuseStageBayonet(gun.id);
+  const errors: IAutoMovieArchetypeError[] = [];
+  if (id === gun?.id)
+    errors.push(createArchetypeError({
+      kind: "parameter",
+      archetype: "stageBayonet",
+      axis: "id",
+      value: id,
+      feasible: null,
+      reason: "the fitted prop and display model share a scene identity",
+      fix: "give the attached prop its own scene id",
+    }));
+  if (gun?.archetype !== "longGun" || gun.name !== LONG_GUN_NAMES.musket) {
+    errors.push(refuseStageBayonet(gun?.id));
+    return refusedArchetypeConstruction(errors);
+  }
   const barrel: IAutoMovieModelPart | undefined = gun.parts.find(
     (part: IAutoMovieModelPart): boolean => part.id === "barrel",
   );
@@ -33,9 +47,12 @@ export function createStageBayonetArchetype(
   if (
     shape?.type !== "primitive" ||
     (shape.shape.type !== "capsule" && shape.shape.type !== "cylinder") ||
-    shape.shape.radius <= 0
-  )
-    throw refuseStageBayonet(gun.id);
+    !(Number.isFinite(shape.shape.radius) && shape.shape.radius > 0)
+  ) {
+    errors.push(refuseStageBayonet(gun.id));
+    return refusedArchetypeConstruction(errors);
+  }
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const bore: number = shape.shape.radius + STAGE_BAYONET_ESTIMATES.gap;
   const outer: number = bore + STAGE_BAYONET_ESTIMATES.wall;
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeStageBayonet.Dimension> =
@@ -147,5 +164,5 @@ export function createStageBayonetArchetype(
     ),
     extent: null,
   });
-  return builder.build(STAGE_BAYONET_MASS);
+  return { success: true, value: builder.build(STAGE_BAYONET_MASS) };
 }

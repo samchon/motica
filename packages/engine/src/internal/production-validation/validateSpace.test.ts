@@ -19,7 +19,7 @@ const paths = (surfaces: string[], walkable: string[]): string[] => {
   const result = validateSpace({
     space: { surfaces: surfaces.map(surface), walkable } as unknown as IAutoMovieSpace,
   });
-  return result.success ? [] : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path);
+  return result.success ? [] : result.errors.map((v: IAutoMovieConstraintViolation): string => v.path);
 };
 
 describe("validateSpace", (): void => {
@@ -48,7 +48,7 @@ describe("validateSpace", (): void => {
     });
     assert.equal(result.success, false);
     assert.deepEqual(
-      result.success ? [] : result.violations.map((v: IAutoMovieConstraintViolation): string => v.path),
+      result.success ? [] : result.errors.map((v: IAutoMovieConstraintViolation): string => v.path),
       ["$input.surfaces[1].availableStart"],
     );
   });

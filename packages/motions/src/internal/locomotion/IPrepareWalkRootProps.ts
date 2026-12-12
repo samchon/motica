@@ -99,5 +99,5 @@ export interface IPrepareWalkRootProps {
   /**
    * Travel/facing heading at that distance and point, degrees.
    */
-  heading: (distance: number, point: IAutoMovieVector3) => number;
+  heading: (distance: number, point: IAutoMovieVector3, time: number) => number;
 }

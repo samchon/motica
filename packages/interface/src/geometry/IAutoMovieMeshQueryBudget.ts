@@ -10,6 +10,10 @@ export interface IAutoMovieMeshQueryBudget {
   /**
    * Nonnegative safe integer of remaining work. Each successful spend
    * decrements it in place before the associated geometry operation.
+   *
+   * @minimum 0
+   * @type int64
+   * @maximum 9007199254740991
    */
   remaining: number;
 }

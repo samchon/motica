@@ -1,11 +1,15 @@
 import type {
   IAutoMoviePhysicalPlayback,
+  IAutoMoviePhysicalPlaybackError,
   IAutoMoviePhysicalSegmentState,
   IAutoMoviePhysicsCache,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEnginePhysicsCache } from "../../physics/AutoMovieEnginePhysicsCache";
+import type { IPhysicalPlaybackArchiveHeader } from "./IPhysicalPlaybackArchiveHeader";
 import { PHYSICAL_PLAYBACK_RECORD_BYTES } from "./PHYSICAL_PLAYBACK_RECORD_BYTES";
+import { refusePhysicalPlayback } from "./refusePhysicalPlayback";
 
 /**
  * Pack a complete cache once on a build machine; checkpoints remain with the
@@ -18,11 +22,17 @@ import { PHYSICAL_PLAYBACK_RECORD_BYTES } from "./PHYSICAL_PLAYBACK_RECORD_BYTES
 export async function encodePhysicalPlayback(
   cache: IAutoMoviePhysicsCache,
   maximumBytes: number,
-): Promise<Uint8Array<ArrayBuffer>> {
+): Promise<IAutoMovieResult<Uint8Array<ArrayBuffer>, IAutoMoviePhysicalPlaybackError, null>> {
   if (cache.protocol !== AutoMovieEnginePhysicsCache.protocol)
-    throw new Error("Incompatible physical cache protocol; recompute the performance");
+    return refusePhysicalPlayback(
+      "format", "cache.protocol", cache.protocol, AutoMovieEnginePhysicsCache.protocol,
+      "Incompatible physical cache protocol", "Recompute the performance before writing the archive.",
+    );
   if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0)
-    throw new Error("Invalid physical playback export byte budget");
+    return refusePhysicalPlayback(
+      "budget", "maximumBytes", maximumBytes, "A positive safe integer",
+      "Invalid physical playback export byte budget", "Set the maximum archive size in bytes.",
+    );
   const frames: number = Math.round(cache.end * cache.rate) + 1;
   if (
     !Number.isSafeInteger(cache.rate) ||
@@ -33,20 +43,23 @@ export async function encodePhysicalPlayback(
       cache.end !== (frames - 1) / cache.rate) ||
     cache.frames.length !== frames
   )
-    throw new Error("Cannot export incomplete physical performance");
-  const segments: [string, string][] = Object.entries(
+    return refusePhysicalPlayback(
+      "records", "cache.frames", cache.frames.length, "A complete cache covering the declared clock",
+      "Cannot export incomplete physical performance", "Compute the full performance before exporting.",
+    );
+  const segments: IAutoMoviePhysicalPlayback.ISegment[] = Object.entries(
     cache.frames[0]!.bodies,
   ).flatMap(
-    ([body, bones]: [string, Record<string, IAutoMoviePhysicalSegmentState>]): [
-      string,
-      string,
-    ][] =>
-      Object.keys(bones).map((bone: string): [string, string] => [body, bone]),
+    ([body, bones]): IAutoMoviePhysicalPlayback.ISegment[] =>
+      Object.keys(bones).map((bone: string): IAutoMoviePhysicalPlayback.ISegment => ({ body, bone })),
   );
   if (!segments.length)
-    throw new Error("Physical playback needs at least one segment");
+    return refusePhysicalPlayback(
+      "records", "cache.frames", 0, "At least one cached body and bone",
+      "Physical playback needs at least one segment", "Include at least one physical body before exporting.",
+    );
   const records: readonly ((frame: number) => number[])[] = segments.map(
-    ([body, bone]: [string, string]) =>
+    ({ body, bone }: IAutoMoviePhysicalPlayback.ISegment) =>
       (frame: number): number[] => {
         const bodies: IAutoMoviePhysicsCache["frames"][number]["bodies"] =
           cache.frames[frame]!.bodies;
@@ -80,13 +93,13 @@ export async function encodePhysicalPlayback(
       else held.push({ segment, from: frame - 1, to: frame });
     }
   }
-  const header: IAutoMoviePhysicalPlayback.IHeader = {
+  const header: IPhysicalPlaybackArchiveHeader = {
     format: 3,
     protocol: AutoMovieEnginePhysicsCache.protocol,
     identity: cache.identity,
     end: cache.end,
     rate: cache.rate,
-    segments,
+    segments: segments.map(({ body, bone }): string[] => [body, bone]),
     contacts: cache.contacts,
     recovery: cache.recovery,
     ownership: cache.ownership,
@@ -94,18 +107,24 @@ export async function encodePhysicalPlayback(
     impulses: cache.impulses,
     held,
   };
-  const metadata: Uint8Array = new TextEncoder().encode(
-    JSON.stringify(header, (_key: string, value: unknown): unknown => {
-      // JSON cannot carry an overflowed measure; refuse it rather than write null.
-      if (typeof value === "number" && Math.abs(value) === Infinity)
-        throw new Error("Overflowed physical playback metadata");
-      return value;
-    }),
-  );
+  let overflow: string | undefined;
+  const serialized: string = JSON.stringify(header, (key: string, value: unknown): unknown => {
+    if (typeof value === "number" && Math.abs(value) === Infinity) overflow ??= key;
+    return value;
+  });
+  if (overflow !== undefined)
+    return refusePhysicalPlayback(
+      "metadata", "metadata", overflow, "Measures representable in the archive header",
+      "Overflowed physical playback metadata", "Recompute with inputs that keep the measured quantities representable.",
+    );
+  const metadata: Uint8Array = new TextEncoder().encode(serialized);
   const offset: number = Math.ceil((8 + metadata.length) / 8) * 8;
   const length: number = offset + stored * PHYSICAL_PLAYBACK_RECORD_BYTES + 32;
   if (length > maximumBytes || metadata.length > 0xffffffff)
-    throw new Error("Physical playback export byte budget exceeded");
+    return refusePhysicalPlayback(
+      "budget", "maximumBytes", length, `An archive of at most ${maximumBytes} bytes with a 32-bit header length`,
+      "Physical playback export byte budget exceeded", "Increase the archive budget or reduce the performance size.",
+    );
   const bytes: Uint8Array<ArrayBuffer> = new Uint8Array(length);
   const view: DataView = new DataView(bytes.buffer);
   view.setUint32(0, 0x414d5031, true);
@@ -135,7 +154,7 @@ export async function encodePhysicalPlayback(
     ),
     bytes.length - 32,
   );
-  return bytes;
+  return { success: true, value: bytes };
 }
 
 /**

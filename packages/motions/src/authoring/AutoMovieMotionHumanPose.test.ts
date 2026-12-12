@@ -44,7 +44,6 @@ import {
   AutoMovieMotionHumanPhases,
   AutoMovieMotionHumanPose,
   AutoMovieMotionHumanPosture,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import {
   prepareWalkSwingSeams,
@@ -59,12 +58,14 @@ import {
 import { ZERO } from "../internal/reference-frames/ZERO";
 import { motionHumanBody } from "../internal/test/human/motionHumanBody";
 import { makeRng } from "../internal/test/motions/authoring/makeRng";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
 import { preparedMotion } from "../internal/test/motions/preparedMotion";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
 /**
  * The free foot inherits the actual contact pose at either swing boundary. In
@@ -201,16 +202,16 @@ describe("pose", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.6, hold: 0.5, release: 0.4 },
-    );
+    ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, entry);
     }
@@ -225,7 +226,7 @@ describe("pose", () => {
       yaw: entry.yaw + 40,
       joints: { ...entry.joints, spine: [30, 0, 0] },
     };
-    const keyed: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.keys(
+    const keyed: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(
       context,
       {
         phases,
@@ -234,7 +235,7 @@ describe("pose", () => {
           { time: "end", posture: low },
         ],
       },
-    );
+    ));
     const write = reader(keyed);
     const spine = (posture: IAutoMovieMotionHumanPosture): number =>
       posture.joints.spine?.[0] ?? 0;
@@ -251,7 +252,7 @@ describe("pose", () => {
 
     // Three keys moving the root on: the body passes the middle key without
     // stopping, its rate the same from either side and not zero.
-    const through: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.keys(
+    const through: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.keys(
       context,
       {
         phases,
@@ -273,7 +274,7 @@ describe("pose", () => {
           },
         ],
       },
-    );
+    ));
     const moving = reader(through);
     const z = (seconds: number): number => moving(seconds).root.z;
     const h: number = 1e-5;
@@ -284,20 +285,17 @@ describe("pose", () => {
         nclose((z(start + h) - z(start)) / h, 0, 1e-3) &&
         nclose((z(end) - z(end - h)) / h, 0, 1e-3), "an interior key is passed at a continuous, non-zero rate; the ends are at rest");
 
-    function refusedOn(axis: string, build: () => unknown): boolean {
-      const error: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        build,
-      );
-      return error?.kind === "parameter" && error.axis === axis;
+    function refusedOn(axis: string, result: ReturnType<typeof AutoMovieMotionHumanPose.keys>): boolean {
+      return !result.success && result.value === null &&
+        result.errors[0]?.kind === "parameter" && result.errors[0]?.axis === axis;
     }
-    assert.ok(refusedOn("keys", () =>
+    assert.ok(refusedOn("keys",
         AutoMovieMotionHumanPose.keys(context, {
           phases,
           keys: [{ time: "start", posture: entry }],
         }),
       ) &&
-        refusedOn("keys[1].time", () =>
+        refusedOn("keys[1].time",
           AutoMovieMotionHumanPose.keys(context, {
             phases,
             keys: [
@@ -306,7 +304,7 @@ describe("pose", () => {
             ],
           }),
         ) &&
-        refusedOn("keys[1].posture.limbs", () =>
+        refusedOn("keys[1].posture.limbs",
           AutoMovieMotionHumanPose.keys(context, {
             phases,
             keys: [
@@ -316,10 +314,10 @@ describe("pose", () => {
           }),
         ), "keys refuse one key, a falling instant and a moving limb goal");
 
-    const added: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+    const added: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.add(
       context,
       { phases, start: "start", end: "end", angles: { neck: [12, 0, 0] } },
-    );
+    ));
     const layered = reader(added)(contact);
     assert.ok(nclose(
         (layered.joints.neck?.[0] ?? 0) - (entry.joints.neck?.[0] ?? 0),
@@ -334,7 +332,7 @@ describe("pose", () => {
       z: 0,
       w: Math.cos(Math.PI / 12),
     };
-    const placed: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.root(
+    const placed: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.root(
       context,
       {
         phases,
@@ -352,7 +350,7 @@ describe("pose", () => {
           },
         ],
       },
-    );
+    ));
     const rooted = reader(placed);
     // The entry frame: the entry's root and heading; its forward axis carries
     // the key's metre, and a pitch about its left axis adds to the entry's.
@@ -391,7 +389,7 @@ describe("pose", () => {
       source: { type: "cited", citation: "a test range" },
     };
     const ranged = (level: "novice" | "elite") => {
-      const part: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.add(
+      const part: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.add(
         {
           ...context,
           skill: motionActionContext.skill(
@@ -400,7 +398,7 @@ describe("pose", () => {
           ),
         },
         { phases, start: "start", end: "end", angles: { neck: [NOD, 0, 0] } },
-      );
+      ));
       const written = reader(part)(contact);
       return {
         added: written.joints.neck![0] - (entry.joints.neck?.[0] ?? 0),
@@ -481,12 +479,12 @@ describe("pose exercise", () => {
       },
     );
     const phases: IAutoMovieMotionHumanPhases<PushUpInstant> =
-      AutoMovieMotionHumanPhases.sequence(context, {
+      requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
         phases: [
           { name: "lower", length: 1, fixed: true },
           { name: "bottom", length: 1, fixed: true },
         ],
-      });
+      }));
     const { regions, sockets }: IAutoMovieHumanoidSurfaces.ISurfaces = body.surfaces;
     const sites: readonly IStation[] = [
       { frame: regions.palmLeft, effector: { type: "hand", side: "left" } },
@@ -535,22 +533,22 @@ describe("pose exercise", () => {
       balance: "free",
       ends: "leaning",
     } as const;
-    const base: IAutoMovieMotionHumanPreparedPart = AutoMovieMotionHumanPose.exercise(
+    const base: IAutoMovieMotionHumanPreparedPart = requireMotionValue(AutoMovieMotionHumanPose.exercise(
       context,
       {
         phases,
         keys,
         support,
       },
-    );
-    const plan: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanAuthoring.prepare(
+    ));
+    const plan: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(
       context,
       {
         phases,
         base,
         parts: [],
       },
-    );
+    ));
     assert.deepEqual(plan.contacts.map((contact) =>
       [contact.part, contact.kind, contact.socket]), [
       ["leftHand", "bear", undefined],
@@ -579,14 +577,12 @@ describe("pose exercise", () => {
         context.entry.posture,
       ).joints.rightLowerArm![0];
     assert.ok(flexion(1) > flexion(0) + 3 && flexion(1) > flexion(1.9) + 3, "the bottom bends the elbow before it extends again");
-    const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
-      AutoMovieMotionHumanPose.exercise(context, {
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanPose.exercise(context, {
         phases,
         keys: [keys[1]!, keys[1]!],
         support,
-      }),
-    );
-    assert.deepEqual([refusal?.kind, refusal?.axis], ["parameter", "keys[1].time"], "two keys at one instant");
+      }));
+    assert.deepEqual([refusal?.kind, refusal?.path], ["parameter", "keys[1].time"], "two keys at one instant");
   }
 
   /**
@@ -605,7 +601,7 @@ describe("pose exercise", () => {
     const prop: IAutoMovieMotionHumanProp = {
       ...AutoMovieMotionHumanObject.prop(
         "dumbbell",
-        AutoMovieArchetypeDumbbell.create({}),
+        requireArchetypeFixture(AutoMovieArchetypeDumbbell.create({})),
         { at: ZERO, yaw: 0 },
       ),
       held: { subject, side: "right", site: "grip" },
@@ -619,15 +615,15 @@ describe("pose exercise", () => {
         params: {},
         template: (context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPrepared => {
           const phases = curlPhases(context);
-          return AutoMovieMotionHumanAuthoring.prepare(context, {
+          return requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
             phases,
-            base: AutoMovieMotionHumanPose.exercise(context, {
+            base: requireMotionValue(AutoMovieMotionHumanPose.exercise(context, {
               phases,
               keys: CURL,
               load: { prop: prop.subject },
-            }),
+            })),
             parts: [],
-          });
+          }));
         },
       }).node,
     });
@@ -678,14 +674,14 @@ describe("pose exercise", () => {
       body,
       {},
     );
-    const refusal = captureRefusal(AutoMovieMotionHumanRefusal, () =>
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(
       AutoMovieMotionHumanPose.exercise(empty, {
         phases: curlPhases(empty),
         keys: CURL,
         load: { prop: prop.subject, hand: "left" },
       }),
     );
-    assert.deepEqual([refusal?.kind, refusal?.axis], ["affordance", "prop"], "a load must already be held");
+    assert.deepEqual([refusal.kind, refusal.path], ["affordance", "prop"], "a load must already be held");
   }
 
   interface IStation {
@@ -698,12 +694,12 @@ describe("pose exercise", () => {
   type CurlInstant = "start" | "curl" | "middle" | "end";
 
   function curlPhases(context: IAutoMovieMotionHumanActionContext): IAutoMovieMotionHumanPhases<CurlInstant> {
-    return AutoMovieMotionHumanPhases.sequence(context, {
+    return requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(context, {
       phases: [
         { name: "curl", length: 1, fixed: true },
         { name: "middle", length: 1, fixed: true },
       ],
-    });
+    }));
   }
 
   const UP: IAutoMovieVector3 = { x: 0, y: 1, z: 0 };
@@ -783,16 +779,16 @@ describe("pose support", () => {
       {},
     );
     const entry: IAutoMovieMotionHumanPosture = context.entry.posture;
-    const phases: IAutoMovieMotionHumanPhases = AutoMovieMotionHumanPhases.of(
+    const phases: IAutoMovieMotionHumanPhases = requireMotionValue(AutoMovieMotionHumanPhases.of(
       context,
       { approach: 0.8, hold: 0.2, release: 0.4 },
-    );
+    ));
     function reader(part: IAutoMovieMotionHumanPreparedPart) {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: preparedMotion.part(),
         parts: [part],
-      });
+      }));
       const read = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       return (time: number) => read(time, [], undefined, entry);
     }
@@ -827,7 +823,7 @@ describe("pose support", () => {
       limbs: {},
     });
     const rolled: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanPose.keys(context, {
+      requireMotionValue(AutoMovieMotionHumanPose.keys(context, {
         phases,
         keys: [
           { time: "start", lying: { yaw: 30, turn: 0 }, posture: lying(0.4) },
@@ -835,7 +831,7 @@ describe("pose support", () => {
         ],
         support: { type: "surface", under: { x: 0.5, y: 0, z: -0.2 } },
         pivot: "hips",
-      });
+      }));
     const write = reader(rolled);
     const side = AutoMovieMotionHumanPose.lying({ yaw: 30, turn: 90 });
     assert.ok(nclose(write(middle).yaw, side.yaw, 1e-9) &&
@@ -876,7 +872,7 @@ describe("pose support", () => {
     // move into the held value never passes it, though the root keeps moving
     // through the middle key.
     const held: IAutoMovieMotionHumanPreparedPart =
-      AutoMovieMotionHumanPose.keys(context, {
+      requireMotionValue(AutoMovieMotionHumanPose.keys(context, {
         phases,
         keys: [
           { time: "start", posture: { ...entry, joints: { spine: [0, 0, 0] } } },
@@ -897,7 +893,7 @@ describe("pose support", () => {
             },
           },
         ],
-      });
+      }));
     const readHeld = reader(held);
     const spine = (seconds: number): number =>
       readHeld(seconds).joints.spine![0];
@@ -915,8 +911,7 @@ describe("pose support", () => {
       readHeld(seconds).root.z;
     assert.ok(holds && bounded && (z(contact + 1e-4) - z(contact)) / 1e-4 > 0.1, "a held joint stays put between its keys and never overshoots into them");
 
-    let refused: boolean = false;
-    try {
+    const mixed: ReturnType<typeof AutoMovieMotionHumanPose.keys> =
       AutoMovieMotionHumanPose.keys(context, {
         phases,
         keys: [
@@ -924,13 +919,10 @@ describe("pose support", () => {
           { time: "contact", posture: entry },
         ],
       });
-    } catch (error) {
-      refused =
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "parameter" &&
-        error.axis === "keys[1].lying";
-    }
-    assert.ok(refused, "a lying attitude in one key only is refused");
+    assert.ok(!mixed.success, "a lying attitude in one key only is refused");
+    assert.equal(mixed.value, null);
+    assert.equal(mixed.errors[0]?.kind, "parameter");
+    assert.equal(mixed.errors[0]?.axis, "keys[1].lying");
   });
 });
 

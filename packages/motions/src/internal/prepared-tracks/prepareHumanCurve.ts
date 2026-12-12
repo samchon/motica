@@ -17,16 +17,17 @@ import { prepareHumanKeyReader } from "./prepareHumanKeyReader";
  *
  * @param channel The scalar, vector or rotation keys.
  * @param rootStops Allow the closed-form encoding for absolute root stops.
+ * @param read The admitted reader for authored keys, otherwise bind generated keys here.
  */
 export function prepareHumanCurve(
   channel: IHumanKeyTrack,
   rootStops: boolean = false,
+  read: (t: number) => readonly number[] = generatedReader(channel),
 ): IAutoMovieMotionHumanPreparedCurve {
   const keys: readonly IKey[] = channel.keys;
   const times: number[] = keys.map(({ time }: IKey): number => time);
   const width: 1 | 3 | 4 =
     channel.type === "scalar" ? 1 : channel.type === "vector" ? 3 : 4;
-  const read: (t: number) => readonly number[] = prepareHumanKeyReader(channel);
   if (
     rootStops && channel.type === "vector" && times.length > 1 &&
     channel.keys.every(({ type }): boolean => type === "stop")
@@ -97,4 +98,13 @@ export function prepareHumanCurve(
     coefficients,
     ...(width === 4 ? { origins } : {}),
   };
+}
+
+/** Authored channels supply their admitted reader. Internally generated keys
+ * must already be a valid channel on the law's own clock. */
+function generatedReader(channel: IHumanKeyTrack): (t: number) => readonly number[] {
+  const prepared: ReturnType<typeof prepareHumanKeyReader> = prepareHumanKeyReader(channel);
+  if (!prepared.success)
+    throw new Error(`Invalid generated ${channel.type} curve: ${prepared.errors[0]!.reason}`);
+  return prepared.value;
 }

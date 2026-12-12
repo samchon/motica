@@ -37,11 +37,17 @@ export interface IAutoMoviePhysicalPointBound {
   minimum?: number;
   /** Inclusive upper projection, metres. */
   maximum?: number;
-  /** Positive bounded geometric updates, at most 32. */
+  /**
+   * Positive bounded geometric updates, at most 32.
+   *
+   * @exclusiveMinimum 0
+   */
   iterations: number;
   /**
    * Positive metre residual early-out; an unreachable interval retains its
    * measured error.
+   *
+   * @exclusiveMinimum 0
    */
   tolerance: number;
 }

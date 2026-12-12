@@ -1,5 +1,6 @@
 import { AutoMovieEnginePhysics } from "@automovie/engine";
 import type {
+  IAutoMovieArchetypeError,
   IAutoMoviePhysicalShape,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
@@ -18,8 +19,7 @@ import { refuseQuadrupedEquipmentSolid } from "./refuseQuadrupedEquipmentSolid";
  * @param at Already admitted box centre in the neutral model frame, metres.
  * @param clearance Already admitted nonnegative body separation, metres; the
  *   plan defaults it to zero.
- * @throws {AutoMovieArchetypeRefusal} If any sphere lacks the required box
- *   separation.
+ * @returns The first sphere that lacks the required box separation.
  */
 export function admitQuadrupedEquipmentBox(
   spheres: readonly AutoMovieArchetypeQuadrupedEquipment.ISphere[],
@@ -28,7 +28,7 @@ export function admitQuadrupedEquipmentBox(
   size: IAutoMovieVector3,
   at: IAutoMovieVector3,
   clearance: number,
-): void {
+): IAutoMovieArchetypeError | null {
   const pose: IAutoMovieRigidTransform = {
     position: at,
     rotation: { x: 0, y: 0, z: 0, w: 1 },
@@ -49,11 +49,12 @@ export function admitQuadrupedEquipmentBox(
   for (const sphere of spheres) {
     const distance: number = distanceTo(sphere.centre, sphere.centre);
     if (distance < sphere.radius + clearance)
-      refuseQuadrupedEquipmentSolid(
+      return refuseQuadrupedEquipmentSolid(
         archetype,
         id,
         { size, at, clearance, sphere: sphere.id },
         sphere.id,
       );
   }
+  return null;
 }

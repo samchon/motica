@@ -4,83 +4,59 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { IFluidSurfaceAxisCell } from "./IFluidSurfaceAxisCell";
+import { vertexNormals } from "../primitive-meshing/vertexNormals";
+import { UP } from "../vectors/vector3/UP";
 import type { IFluidSurfaceGrid } from "./IFluidSurfaceGrid";
 
-/** Project one compatible solved state onto the prepared grid. */
+/**
+ * Draw every wet cell and average its samples onto its incident vertices.
+ *
+ * VTK's vtkCellDataToPointData averages the cells using a point. Here only the
+ * wet nonsolid cells own faces, so dry cells and solid obstacles contribute no
+ * bed heights or flow to the drawn surface.
+ *
+ * @see https://vtk.org/doc/nightly/release/9.4/html/classvtkCellDataToPointData.html
+ */
 export function sampleFluidSurfaceGrid(
   grid: IFluidSurfaceGrid,
   state: IAutoMovieFluidState,
 ): IAutoMovieFluidSurface {
-  const { originY, bed, dry, columns, rows, quads }: IFluidSurfaceGrid = grid;
+  const { originY, bed, dry, cells }: IFluidSurfaceGrid = grid;
   const { depth, velocityX, velocityZ }: IAutoMovieFluidState = state;
-  const elevation: Float64Array = new Float64Array(
-    columns.length * rows.length,
-  );
-  for (let cell: number = 0; cell < elevation.length; ++cell)
-    elevation[cell] = bed[cell] + depth[cell];
-
-  const positions: number[] = new Array<number>(elevation.length * 3);
-  const normals: number[] = new Array<number>(positions.length);
-  const uvs: number[] = new Array<number>(elevation.length * 2);
-  const flow: number[] = new Array<number>(uvs.length);
-  for (let rowIndex: number = 0; rowIndex < rows.length; ++rowIndex) {
-    const row: IFluidSurfaceAxisCell = rows[rowIndex];
-    const xFaceStart: number = row.offset + rowIndex;
-    const northFaceStart: number = row.offset + columns.length;
-    for (const column of columns) {
-      const cell: number = row.offset + column.offset;
-      const vectorOffset: number = cell * 3;
-      const pairOffset: number = cell * 2;
-      positions[vectorOffset] = column.center;
-      positions[vectorOffset + 1] = originY + elevation[cell];
-      positions[vectorOffset + 2] = row.center;
-      const slopeX: number =
-        columns.length === 1
-          ? 0
-          : (elevation[row.offset + column.after] -
-              elevation[row.offset + column.before]) /
-            column.span;
-      const slopeZ: number =
-        rows.length === 1
-          ? 0
-          : (elevation[row.after + column.offset] -
-              elevation[row.before + column.offset]) /
-            row.span;
-      const length: number = Math.sqrt(slopeX * slopeX + 1 + slopeZ * slopeZ);
-      normals[vectorOffset] = -slopeX / length;
-      normals[vectorOffset + 1] = 1 / length;
-      normals[vectorOffset + 2] = -slopeZ / length;
-      uvs[pairOffset] = column.uv;
-      uvs[pairOffset + 1] = row.uv;
-      const westFace: number = xFaceStart + column.offset;
-      flow[pairOffset] = (velocityX[westFace] + velocityX[westFace + 1]) / 2;
-      flow[pairOffset + 1] =
-        (velocityZ[cell] + velocityZ[northFaceStart + column.offset]) / 2;
-    }
-  }
-
+  const positions: number[] = grid.positions.slice();
+  const flow: number[] = new Array<number>(grid.uvs.length).fill(0);
+  const contributions: Uint8Array = new Uint8Array(positions.length / 3);
   const indices: number[] = [];
-  for (let slot: number = 0; slot < quads.length; slot += 4) {
-    const here: number = quads[slot];
-    const east: number = quads[slot + 1];
-    const north: number = quads[slot + 2];
-    const corner: number = quads[slot + 3];
-    if (
-      depth[here] > dry &&
-      depth[east] > dry &&
-      depth[north] > dry &&
-      depth[corner] > dry
-    )
-      indices.push(here, north, east, east, north, corner);
+  for (const { index, corners, westFace, northFace } of cells) {
+    if (depth[index]! <= dry) continue;
+    const [sw, se, nw, ne]: typeof corners = corners;
+    indices.push(sw, nw, se, se, nw, ne);
+    const height: number = bed[index]! + depth[index]!;
+    const xFlow: number = (velocityX[westFace]! + velocityX[westFace + 1]!) / 2;
+    const zFlow: number = (velocityZ[index]! + velocityZ[northFace]!) / 2;
+    for (const corner of corners) {
+      ++contributions[corner]!;
+      positions[corner * 3 + 1] += height;
+      flow[corner * 2] += xFlow;
+      flow[corner * 2 + 1] += zFlow;
+    }
   }
 
   const low: IAutoMovieVector3 = { x: Infinity, y: Infinity, z: Infinity };
   const high: IAutoMovieVector3 = { x: -Infinity, y: -Infinity, z: -Infinity };
-  for (const index of indices) {
-    const x: number = positions[index * 3];
-    const y: number = positions[index * 3 + 1];
-    const z: number = positions[index * 3 + 2];
+  for (let index: number = 0; index < contributions.length; ++index) {
+    const at: number = index * 3;
+    const count: number = contributions[index]!;
+    if (count === 0) {
+      positions[at + 1] = originY;
+      continue;
+    }
+    const x: number = positions[at]!;
+    const y: number = originY + positions[at + 1]! / count;
+    const z: number = positions[at + 2]!;
+    positions[at + 1] = y;
+    flow[index * 2] /= count;
+    flow[index * 2 + 1] /= count;
     low.x = Math.min(low.x, x);
     low.y = Math.min(low.y, y);
     low.z = Math.min(low.z, z);
@@ -91,7 +67,13 @@ export function sampleFluidSurfaceGrid(
   return {
     domain: grid.domain,
     step: state.step,
-    mesh: { positions, normals, uvs, indices, skin: null },
+    mesh: {
+      positions,
+      normals: vertexNormals(positions, indices, UP),
+      uvs: grid.uvs.slice(),
+      indices,
+      skin: null,
+    },
     bounds: indices.length === 0 ? null : { min: low, max: high },
     flow,
   };

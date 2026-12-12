@@ -1,12 +1,13 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { rotorcraftAutorotate } from "../internal/motion-rotorcraft/rotorcraftAutorotate";
 import { rotorcraftPrepare } from "../internal/motion-rotorcraft/rotorcraftPrepare";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /** Rotorcraft body frames and blade angles by local seconds. */
 export namespace AutoMovieEngineMotionRotorcraft {
@@ -33,13 +34,25 @@ export namespace AutoMovieEngineMotionRotorcraft {
     /** The way it turns viewed from body +Y. */
     spin: "clockwise" | "counterclockwise";
 
-    /** Thrust over speed squared, newton second squared, positive. */
+    /**
+     * Thrust over speed squared, newton second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     thrust: number;
 
-    /** Positive drag moment magnitude over speed squared, N·m·s². */
+    /**
+     * Positive drag moment magnitude over speed squared, N·m·s².
+     *
+     * @exclusiveMinimum 0
+     */
     moment: number;
 
-    /** The greatest speed, radians per second, positive. */
+    /**
+     * The greatest speed, radians per second, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     speed: number;
   }
 
@@ -51,7 +64,11 @@ export namespace AutoMovieEngineMotionRotorcraft {
      */
     waypoints: readonly IWaypoint[];
 
-    /** The mass, kilograms, positive. */
+    /**
+     * The mass, kilograms, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     mass: number;
 
     /** Principal moments of inertia, kilogram square metres, positive. */
@@ -60,7 +77,12 @@ export namespace AutoMovieEngineMotionRotorcraft {
     /** Four matched rotors in blade-output order. */
     rotors: readonly IRotor[];
 
-    /** The greatest tilt, degrees, above 0 and under 90. */
+    /**
+     * The greatest tilt, degrees, above 0 and under 90.
+     *
+     * @exclusiveMinimum 0
+     * @exclusiveMaximum 90
+     */
     tilt: number;
   }
 
@@ -90,7 +112,11 @@ export namespace AutoMovieEngineMotionRotorcraft {
     /** The ground's height, world metres. */
     ground: number;
 
-    /** The rotor's displayed entry speed, radians per second, nonnegative. */
+    /**
+     * The rotor's displayed entry speed, radians per second, nonnegative.
+     *
+     * @minimum 0
+     */
     speed: number;
 
     /** The rotor's direction viewed from body +Y. */
@@ -99,10 +125,19 @@ export namespace AutoMovieEngineMotionRotorcraft {
     /** Fixed heading in degrees about +Y, from +Z toward +X. */
     heading: number;
 
-    /** Entry pitch in degrees about body +X, within [-180, 180]. */
+    /**
+     * Entry pitch in degrees about body +X, within [-180, 180].
+     *
+     * @minimum -180
+     * @maximum 180
+     */
     pitch: number;
 
-    /** The flare marker's height above the ground, metres, positive. */
+    /**
+     * The flare marker's height above the ground, metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     flare: number;
 
     /** The shot's maximum downward arrival speed, metres per second. */
@@ -127,10 +162,19 @@ export namespace AutoMovieEngineMotionRotorcraft {
     /** World metres per second, with a continuous descent between keys. */
     velocity: IAutoMovieVector3;
 
-    /** Degrees about body +X within [-180, 180], with zero rate at the cue. */
+    /**
+     * Degrees about body +X within [-180, 180], with zero rate at the cue.
+     *
+     * @minimum -180
+     * @maximum 180
+     */
     pitch: number;
 
-    /** Displayed rotor speed, radians per second, nonnegative. */
+    /**
+     * Displayed rotor speed, radians per second, nonnegative.
+     *
+     * @minimum 0
+     */
     speed: number;
   }
 
@@ -167,10 +211,8 @@ export namespace AutoMovieEngineMotionRotorcraft {
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return rotorcraftPrepare(props);
+  ): IAutoMovieResult<IPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(rotorcraftPrepare(props));
   }
 
   /**
@@ -186,9 +228,7 @@ export namespace AutoMovieEngineMotionRotorcraft {
    */
   export function autorotate(
     props: IAutorotation,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return rotorcraftAutorotate(props);
+  ): IAutoMovieResult<IPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(rotorcraftAutorotate(props));
   }
 }

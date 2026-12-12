@@ -1,12 +1,15 @@
 import { AutoMovieEnginePlanarArea } from "@automovie/engine";
 import type {
+  AutoMovieRecoveryBudgetCallback,
   AutoMovieVector2Tuple,
   AutoMovieVector3Tuple,
   IAutoMovieContourLoft64,
   IAutoMoviePolylineFit,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMeshSections,
   IAutoMovieRecoverySectionObservation,
   IAutoMovieRecoverySourceLineage,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { projectRecoveryPlanePoint } from "../mesh-measurement/projectRecoveryPlanePoint";
@@ -16,7 +19,8 @@ import { collectRecoveryContourFaceSupport } from "./collectRecoveryContourFaceS
 /** Observe every contour on one fixed registered millimetre plane. */
 export function observeRecoverySection(
   input: IAutoMovieRecoverySectionObservation.IInput,
-): IAutoMovieRecoverySectionObservation.IResult {
+): IAutoMovieResult<IAutoMovieRecoverySectionObservation.IResult, IAutoMovieRecoveryError.IInterruption, null> {
+  let interrupted: AutoMovieRecoveryBudgetCallback.ICheckpointStatus;
   const {
     coordinateMm,
     plane,
@@ -44,6 +48,7 @@ export function observeRecoverySection(
   const faces: Set<number>[] = [],
     defects: Set<number>[] = [];
   for (let ci: number = 0; ci < contours.length; ci++) {
+    if (interrupted?.success === false) return interrupted;
     const contour: (typeof contours)[number] = contours[ci]!;
     const faceSupport: Set<number> = collectRecoveryContourFaceSupport(
       contour.pts,
@@ -112,7 +117,7 @@ export function observeRecoverySection(
         )
           corners.push(i);
       }
-      const fit: IAutoMoviePolylineFit = fitRecoveryBezierPolyline(
+      const fitted: ReturnType<typeof fitRecoveryBezierPolyline> = fitRecoveryBezierPolyline(
         {
           name: `${input.name ?? "section"}.${coordinateMm}.contour.${ci}`,
           pointsMm: points,
@@ -138,6 +143,20 @@ export function observeRecoverySection(
               });
             },
       );
+      if (!fitted.success) {
+        const findings: IAutoMovieRecoveryError[] = fitted.errors.map((finding): IAutoMovieRecoveryError.IAdmission => ({
+          ...finding,
+          path: finding.path.replace(/^\$input/, `$input.contours[${ci}]`),
+        }));
+        (report.findings ??= []).push(...findings);
+        if (fitted.value !== null) (report.partial ??= []).push(fitted.value);
+        const diagnostic: string = findings.map(({ reason }) => reason).join("; ");
+        if (input.onSourceLineage) publication = { success: false, type: "failed", diagnostic };
+        defects.push(faceSupport);
+        report.diagnostics.push(`Contour ${ci} unresolved: ${diagnostic}`);
+        continue;
+      }
+      const fit: IAutoMoviePolylineFit = fitted.value;
       if (accepted !== undefined)
         acceptedFit = { contourIndex: ci, reversed, spans: accepted };
       observations += points.length;
@@ -196,7 +215,7 @@ export function observeRecoverySection(
         `Contour ${ci} unresolved: ${failure instanceof Error ? failure.message : String(failure)}`,
       );
     } finally {
-      input.onSourceLineage?.({
+      interrupted = input.onSourceLineage?.({
         coordinateMm,
         contourIndex: ci,
         sourceTriangleIds: [...faceSupport],
@@ -205,8 +224,10 @@ export function observeRecoverySection(
           : { exactSourceTriangleIds: [...contour.exactSourceTriangleIds] }),
         publication: publication ?? { success: false, type: "degenerate" },
       });
-      if (acceptedFit !== undefined) input.onAcceptedFit?.(acceptedFit);
+      if (interrupted?.success !== false && acceptedFit !== undefined)
+        input.onAcceptedFit?.(acceptedFit);
     }
   }
-  return { section, report, supports, faces, defects, observations, spans };
+  if (interrupted?.success === false) return interrupted;
+  return { success: true, value: { section, report, supports, faces, defects, observations, spans } };
 }

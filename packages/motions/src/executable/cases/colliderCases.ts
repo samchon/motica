@@ -18,6 +18,7 @@ import * as THREE from "three";
 
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { MotionBodies } from "../internal/MotionBodies";
+import { colliderCaseExterior } from "./internal/colliderCaseExterior";
 import { colliderCaseInside } from "./internal/colliderCaseInside";
 import { colliderCaseNearest } from "./internal/colliderCaseNearest";
 
@@ -33,7 +34,7 @@ import { colliderCaseNearest } from "./internal/colliderCaseNearest";
  * lies on one of the segment's hulls within 10 micrometres (the single
  * precision of the mesh buffer over a two metre body), every drawn edge
  * midpoint and triangle centroid within 3 mm of one, and every sampled point of
- * every hull face within 3 mm of the segment's drawn triangles. The 3 mm is the
+ * the compound hull's exposed faces within 3 mm of the drawn triangles. The 3 mm is the
  * fidelity the contact laws rely on: a hull of two rings of different
  * proportions may join one ring's corner to the next ring's neighbouring corner
  * where the drawing folds the quad of matching corners.
@@ -111,6 +112,11 @@ export function* colliderCases(
       (segment: IAutoMoviePhysicalSegment): boolean =>
         !segment.bone.startsWith("right"),
     );
+    const placed = new Map(left.map((segment: IAutoMoviePhysicalSegment) => [
+      segment.bone,
+      segment.shapes.map((shape: IAutoMoviePhysicalShape) =>
+        AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(segment.neutral)),
+    ] as const));
     function hulled(segment: IAutoMoviePhysicalSegment): boolean {
       return segment.shapes.every(
         (shape: IAutoMoviePhysicalShape): boolean => shape.kind === "hull",
@@ -126,17 +132,12 @@ export function* colliderCases(
         throw new Error(`The drawn ${mesh.joint} has no collider segment`);
       const segment: IAutoMoviePhysicalSegment = found;
       // Each shape's distance reader, prepared once with the segment's pose.
-      const distances: readonly AutoMovieEnginePhysics.ISegmentDistance[] =
-        segment.shapes.map(
-          (shape: IAutoMoviePhysicalShape): AutoMovieEnginePhysics.ISegmentDistance =>
-            AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(
-              segment.neutral,
-            ),
-        );
+      const distances: readonly AutoMovieEnginePhysics.SegmentDistance[] =
+        placed.get(segment.bone)!;
       function off(p: THREE.Vector3): number {
         return Math.min(
           ...distances.map(
-            (distance: AutoMovieEnginePhysics.ISegmentDistance): number =>
+            (distance: AutoMovieEnginePhysics.SegmentDistance): number =>
               Math.abs(distance(p, p)),
           ),
         );
@@ -149,7 +150,7 @@ export function* colliderCases(
           0,
           Math.min(
             ...distances.map(
-              (distance: AutoMovieEnginePhysics.ISegmentDistance): number =>
+              (distance: AutoMovieEnginePhysics.SegmentDistance): number =>
                 distance(p, p),
             ),
           ),
@@ -184,8 +185,12 @@ export function* colliderCases(
       const own: THREE.Triangle[] = meshes
         .filter((mesh: IMesh): boolean => mesh.carrier === segment.bone)
         .flatMap((mesh: IMesh): THREE.Triangle[] => mesh.triangles);
-      for (const shape of segment.shapes)
-        for (const p of samples(segment.neutral, shape))
+      const hulls: readonly (AutoMovieEnginePhysics.SegmentDistance | undefined)[] =
+        placed.get(segment.bone)!.map((distance, index) =>
+          segment.shapes[index]!.kind === "hull" ? distance : undefined);
+      for (const [index, shape] of segment.shapes.entries())
+        for (const p of samples(segment.neutral, shape, (point, normal): boolean =>
+          colliderCaseExterior(hulls, index, point, normal, PRECISION)))
           if (shape.kind === "hull")
             note(worst.face, colliderCaseNearest(p, own), shape.id);
           else if (!colliderCaseInside(p, every))
@@ -302,6 +307,7 @@ const FIDELITY: number = 3e-3;
 function samples(
   pose: IAutoMovieRigidTransform,
   shape: IAutoMoviePhysicalShape,
+  exposed: (point: IAutoMovieVector3, normal: IAutoMovieVector3) => boolean,
 ): THREE.Vector3[] {
   const centre: IAutoMovieVector3 = AutoMovieEngineVector3.add(
     pose.position,
@@ -315,23 +321,26 @@ function samples(
     shape.transform.rotation,
   );
   const out: THREE.Vector3[] = [];
-  function push(local: IAutoMovieVector3): void {
+  function push(local: IAutoMovieVector3, normal?: IAutoMovieVector3): void {
     const p: IAutoMovieVector3 = AutoMovieEngineVector3.add(
       centre,
       AutoMovieEngineQuaternion.rotateVector(rotation, local),
     );
-    out.push(new THREE.Vector3(p.x, p.y, p.z));
+    if (normal === undefined || exposed(p, normal))
+      out.push(new THREE.Vector3(p.x, p.y, p.z));
   }
   if (shape.kind === "hull") {
     for (const face of AutoMovieEnginePhysicalHullFaces.build(shape.points)
       .faces) {
+      const normal: IAutoMovieVector3 =
+        AutoMovieEngineQuaternion.rotateVector(rotation, face.normal);
       let middle: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
       for (const p of face.loop)
         middle = AutoMovieEngineVector3.add(
           middle,
           AutoMovieEngineVector3.scale(p, 1 / face.loop.length),
         );
-      push(middle);
+      push(middle, normal);
       face.loop.forEach((p: IAutoMovieVector3, i: number): void => {
         const q: IAutoMovieVector3 = face.loop[(i + 1) % face.loop.length]!;
         for (let a: number = 1; a <= 4; a++)
@@ -346,6 +355,7 @@ function samples(
                   AutoMovieEngineVector3.scale(q, wq),
                 ),
               ),
+              normal,
             );
           }
       });

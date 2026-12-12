@@ -4,9 +4,19 @@
  * size.
  */
 export interface IAutoMovieInspectionPickPoint {
-  /** Fraction of the picture width from its left edge, in [0, 1]. */
+  /**
+   * Fraction of the picture width from its left edge, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   u: number;
 
-  /** Fraction of the picture height from its top edge, in [0, 1]. */
+  /**
+   * Fraction of the picture height from its top edge, in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   v: number;
 }

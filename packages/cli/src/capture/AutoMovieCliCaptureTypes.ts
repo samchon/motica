@@ -2,7 +2,9 @@ import type {
   IAutoMovieCapturePlanRequest,
   IAutoMovieCaptureRequestSource,
   IAutoMovieDeliveryContentAudit,
+  IAutoMovieRetainedFrameError,
   IAutoMovieInspectionRequest,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import type { AutoMovieRenderCapture } from "@automovie/render";
 
@@ -35,24 +37,30 @@ export namespace AutoMovieCliCaptureTypes {
     recorded?: (file: string, text: string) => void;
   }
 
-  /** Result of splitting capture host options from request options. */
+  /**
+   * Result of splitting capture host options from request options.
+   *
+   * Exactly one mode is set: a drawn `module`, a video `file`, a `retained`
+   * lookup or a `review` plan. An option a mode does not read was refused, so
+   * it holds its default there.
+   */
   export interface HostOptions {
-    /** Subject module path, or null for a video file. */
+    /** Subject module path; null for a video file and in the read modes. */
     module: string | null;
 
-    /** Video file path, or null for a drawn subject. */
+    /** Video file path; null for a drawn subject and in the read modes. */
     file: string | null;
 
-    /** Path of the props JSON file, or null for none. */
+    /** Path of the drawn subject's props JSON file, or null for none. */
     props: string | null;
 
-    /** Root folder, or null for the default. */
+    /** Root folder, or null for the default; null in the read modes. */
     out: string | null;
 
-    /** The graphics backend Chromium draws with. */
+    /** The graphics backend Chromium draws a drawn subject with. */
     backend: AutoMovieCliCaptureBackend;
 
-    /** Milliseconds per readiness, subject or draw operation. */
+    /** Milliseconds per readiness, subject or draw operation of a drawn subject. */
     timeout: number;
 
     /** The role and root path a drawn capture seals for comparison, or null. */
@@ -67,7 +75,10 @@ export namespace AutoMovieCliCaptureTypes {
     /** A native review cadence to plan and print instead of capturing, or null. */
     review: IReviewQuery | null;
 
-    /** The remaining options, keyed by the capture request grammar. */
+    /**
+     * The remaining options, keyed by the capture request grammar; in the read
+     * modes, at most the lookup's `subject`.
+     */
     request: Map<string, string>;
   }
 
@@ -154,7 +165,11 @@ export namespace AutoMovieCliCaptureTypes {
     /** Path to the complete capture record, relative to root or absolute. */
     readonly record: string;
 
-    /** SHA-256 of the expected record bytes, lowercase hexadecimal. */
+    /**
+     * SHA-256 of the expected record bytes, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly recordSha256: string;
 
     /** Recorded subject identity. */
@@ -237,21 +252,29 @@ export namespace AutoMovieCliCaptureTypes {
   export interface IVideoSource {
     /** Discriminates an encoded video file. */
     readonly type: "video";
-    /** SHA-256 of the expected encoded video, lowercase hexadecimal. */
+    /**
+     * SHA-256 of the expected encoded video, lowercase hexadecimal.
+     *
+     * @pattern ^[0-9a-f]{64}$
+     */
     readonly fileSha256: string;
     /** Absolute selected stream index in the input video. */
     readonly streamIndex: number;
   }
 
   /** Verified evidence or the reason a requested frame could not be opened. */
-  export type RetainedFrame = IRetainedPicture | IUnavailableFrame;
+  export type RetainedFrame = IAutoMovieResult<IRetainedFrameValue, IAutoMovieRetainedFrameError>;
+
+  /** The requested address and its verified picture, when available. */
+  export interface IRetainedFrameValue {
+    /** Native frame index within the requested source. */
+    readonly frame: number;
+    /** The authenticated PNG, or null when it could not be verified. */
+    readonly picture: IRetainedPicture | null;
+  }
 
   /** Original retained PNG and its checked file identity. */
   export interface IRetainedPicture {
-    /** Marks an opened picture. */
-    readonly success: true;
-    /** Native frame index within its source. */
-    readonly frame: number;
     /** Absolute path of the stored PNG. */
     readonly file: string;
     /** SHA-256 of the bytes returned. */
@@ -268,14 +291,10 @@ export namespace AutoMovieCliCaptureTypes {
   }
 
   /** Missing, ambiguous, or unverifiable picture at a requested address. */
-  export interface IUnavailableFrame {
-    /** Marks an unavailable picture. */
-    readonly success: false;
-    /** Native frame requested. */
-    readonly frame: number;
-    /** The reason the picture is unavailable. */
-    readonly reason: string;
-  }
+  export type IUnavailableFrame = IAutoMovieResult.IFailure<
+    IRetainedFrameValue,
+    IAutoMovieRetainedFrameError
+  >;
 
   /** The admitted record and bounded native frame lookup results. */
   export interface IRetainedFrames {

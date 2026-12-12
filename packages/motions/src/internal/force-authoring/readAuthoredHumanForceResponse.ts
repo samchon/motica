@@ -1,10 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanForce,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanForceExchangeAnswer } from "../force-exchange/IHumanForceExchangeAnswer";
-import type { IHumanForceExchangeThrow } from "../force-exchange/IHumanForceExchangeThrow";
 import { prepareHumanForceExchangeAnswer } from "../force-exchange/prepareHumanForceExchangeAnswer";
 import { prepareHumanForceExchangeThrown } from "../force-exchange/prepareHumanForceExchangeThrown";
 
@@ -17,12 +18,15 @@ import { prepareHumanForceExchangeThrown } from "../force-exchange/prepareHumanF
 export function readAuthoredHumanForceResponse(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanForce.IResponseProps,
-): IAutoMovieMotionHumanForce.IResponse {
-  const answered: IHumanForceExchangeAnswer = prepareHumanForceExchangeAnswer(
+): IAutoMovieResult<IAutoMovieMotionHumanForce.IResponse, IAutoMovieMotionError, IAutoMovieMotionHumanForce.IResponse | null> {
+  const answer: ReturnType<typeof prepareHumanForceExchangeAnswer> =
+    prepareHumanForceExchangeAnswer(
     context,
     props.start,
     props.pivot === undefined ? props.outcome : "drawn",
-  );
+    );
+  if (!answer.success) return answer;
+  const answered: IHumanForceExchangeAnswer = answer.value;
   const read: IAutoMovieMotionHumanForce.IResponse = {
     outcome: answered.outcome,
     start: answered.onset,
@@ -30,15 +34,20 @@ export function readAuthoredHumanForceResponse(
     braced: answered.braced,
     broken: answered.broken,
   };
-  if (props.pivot === undefined) return read;
-  const thrown: IHumanForceExchangeThrow = prepareHumanForceExchangeThrown(
+  if (props.pivot === undefined) return { ...answer, value: read };
+  const thrown: ReturnType<typeof prepareHumanForceExchangeThrown> = prepareHumanForceExchangeThrown(
     context,
     answered,
     props.pivot,
+    props.start,
   );
-  return {
+  const warnings: readonly IAutoMovieMotionError[] = [...(answer.warnings ?? []), ...(thrown.warnings ?? [])];
+  const notices: Pick<ReturnType<typeof readAuthoredHumanForceResponse>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  if (!thrown.success)
+    return { ...thrown, ...notices, value: thrown.value === null ? read : { ...read, release: answered.broken + thrown.value.release } };
+  return { ...thrown, ...notices, value: {
     ...read,
-    release: answered.broken + thrown.release,
-    land: answered.broken + thrown.land,
-  };
+    release: answered.broken + thrown.value.release,
+    land: answered.broken + thrown.value.end,
+  } };
 }

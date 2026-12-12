@@ -10,6 +10,8 @@ export interface ICreateCohortQuadrupedParams {
   /**
    * Positive complete kilograms; omission is valid only with a measured
    * bare-reference mass.
+   *
+   * @exclusiveMinimum 0
    */
   mass?: number;
   /** Coordinate -1..1 of the table's declared timing spread. */

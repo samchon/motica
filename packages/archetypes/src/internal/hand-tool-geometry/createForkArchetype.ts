@@ -5,7 +5,7 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeFork } from "../../props/AutoMovieArchetypeFork";
 import { HAND_TOOL_DRAW_TINES } from "./HAND_TOOL_DRAW_TINES";
 import type { IHandToolDrawParams } from "./IHandToolDrawParams";
-import type { IHandToolDrawPrepareResult } from "./IHandToolDrawPrepareResult";
+
 import { handleHandToolDraw } from "./handleHandToolDraw";
 import { prepareHandToolDraw } from "./prepareHandToolDraw";
 
@@ -16,19 +16,17 @@ export function createForkArchetype(
     "id" | "length" | "gripDiameter" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeFork.Affordance,
   AutoMovieArchetypeFork.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: IHandToolDrawPrepareResult<"fork", AutoMovieArchetypeFork.Affordance> =
-    prepareHandToolDraw<"fork", AutoMovieArchetypeFork.Affordance>(
-      "fork",
-      params,
-      seed,
-    );
+  const admitted = prepareHandToolDraw<"fork", AutoMovieArchetypeFork.Affordance>(
+    "fork",
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length;
   const radius: number = d.gripDiameter / 2;
 
@@ -62,5 +60,5 @@ export function createForkArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass, { rests: "steel" });
+  return { success: true, value: builder.build(d.mass, { rests: "steel" }) };
 }

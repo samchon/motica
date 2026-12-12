@@ -1,7 +1,7 @@
 // Lay the baked stills out on one contact sheet, for looking at them.
 //
 //   pnpm run posters [--kind scenes|motions] [--columns 6] [--width 1800]
-//     [--backend gpu|software] [id ...]
+//     [--backend gpu|software] [--out path] [id ...]
 //
 // Reads `public/baked/<kind>/*.svg` (every one, or the ids given), places
 // them in a grid with their ids under them, and saves the sheet as
@@ -34,6 +34,9 @@ const width: number = Number(option("--width", "1800"));
 const backend: BrowserBackend = readBrowserBackend(
   option("--backend", "gpu"),
 );
+const output: string = path.resolve(
+  option("--out", path.join(__dirname, "..", ".shots", `posters-${kind}.png`)),
+);
 
 /** Draw the contact sheet. */
 async function main(): Promise<void> {
@@ -46,6 +49,7 @@ async function main(): Promise<void> {
           .filter((file: string): boolean => file.endsWith(".svg"))
           .map((file: string): string => file.slice(0, -4))
           .sort();
+  if (ids.length === 0) throw new Error(`No baked ${kind} stills were selected`);
   const cells: string = ids
     .map(
       (id: string): string =>
@@ -54,8 +58,7 @@ async function main(): Promise<void> {
           .toString("base64")}"/><figcaption>${id}</figcaption></figure>`,
     )
     .join("");
-  const out: string = path.resolve(__dirname, "..", ".shots");
-  fs.mkdirSync(out, { recursive: true });
+  fs.mkdirSync(path.dirname(output), { recursive: true });
   const browser: Browser = await launchBrowser(backend);
   try {
     const page: Page = await browser.newPage({
@@ -64,9 +67,8 @@ async function main(): Promise<void> {
     await page.setContent(
       `<style>body{margin:8px;font:12px monospace;display:grid;grid-template-columns:repeat(${columns},1fr);gap:8px}figure{margin:0}img{width:100%;display:block}</style>${cells}`,
     );
-    const file: string = path.join(out, `posters-${kind}.png`);
-    await page.screenshot({ path: file, fullPage: true });
-    console.log(`${ids.length} stills: ${file}`);
+    await page.screenshot({ path: output, fullPage: true });
+    console.log(`${ids.length} stills: ${output}`);
   } finally {
     await browser.close();
   }

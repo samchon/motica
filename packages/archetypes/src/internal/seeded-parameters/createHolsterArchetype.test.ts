@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { AutoMovieEngineModelValidation, AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
+import type { IAutoMovieResult, IAutoMovieAffordance, IAutoMovieVector3 } from "@automovie/interface";
 import { describe, test } from "vitest";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import { AutoMovieArchetypeUnits } from "../../core/AutoMovieArchetypeUnits";
 import { AutoMovieArchetypeHolster } from "../../weapons/AutoMovieArchetypeHolster";
 import { AutoMovieArchetypeSword } from "../../weapons/AutoMovieArchetypeSword";
 import { archetypeBandSweep } from "../test/archetypes/archetypeBandSweep";
 import { archetypeExtent } from "../test/archetypes/archetypeExtent";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
+import { requireArchetypeFixture } from "./requireArchetypeFixture";
 
 const { INCH, POUND } = AutoMovieArchetypeUnits;
 
@@ -19,12 +20,8 @@ function near(actual: number, expected: number, label: string, tolerance: number
   assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} is not ${expected}`);
 }
 
-function slotsOf(carrier: ReturnType<typeof AutoMovieArchetypeHolster.create>): IAutoMovieAffordance[] {
+function slotsOf(carrier: Extract<ReturnType<typeof AutoMovieArchetypeHolster.create>, IAutoMovieResult.ISuccess<unknown>>["value"]): IAutoMovieAffordance[] {
   return carrier.affordances.filter(({ id }) => id.startsWith("slot"));
-}
-
-function refusedOnSlots(error: unknown): boolean {
-  return error instanceof AutoMovieArchetypeRefusal && error.axis === "slots";
 }
 
 describe("createHolsterArchetype", (): void => {
@@ -38,11 +35,11 @@ describe("createHolsterArchetype", (): void => {
     });
     assert.deepEqual(
       archetypeBandSweep([
-        row("holster ride", -1.5 * INCH, 1.5 * INCH, "Safariland ride heights", (s) => AutoMovieArchetypeHolster.create({}, s).affordance("socket").frame.translation.y),
-        row("scabbard length", 0.606 + 0.015, 1.04 + 0.015, FIT, (s) => archetypeExtent(AutoMovieArchetypeHolster.create({ kind: "scabbard" }, s), "y").size),
-        row("sheath length", 0.178 + 0.015, 0.36 + 0.015, FIT, (s) => archetypeExtent(AutoMovieArchetypeHolster.create({ kind: "sheath" }, s), "y").size),
-        row("quiver depth", 18 * INCH, 22.5 * INCH, "back quivers, 18 to 22.5 in", (s) => AutoMovieArchetypeHolster.create({ kind: "quiver" }, s).affordance("socket").frame.translation.y),
-        row("quiver mass", 0.62, 1.5 * POUND, "20 in back quivers", (s) => AutoMovieArchetypeHolster.create({ kind: "quiver" }, s).body.mass),
+        row("holster ride", -1.5 * INCH, 1.5 * INCH, "Safariland ride heights", (s) => requireArchetypeFixture(AutoMovieArchetypeHolster.create({}, s)).affordance("socket").frame.translation.y),
+        row("scabbard length", 0.606 + 0.015, 1.04 + 0.015, FIT, (s) => archetypeExtent(requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "scabbard" }, s)), "y").size),
+        row("sheath length", 0.178 + 0.015, 0.36 + 0.015, FIT, (s) => archetypeExtent(requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "sheath" }, s)), "y").size),
+        row("quiver depth", 18 * INCH, 22.5 * INCH, "back quivers, 18 to 22.5 in", (s) => requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "quiver" }, s)).affordance("socket").frame.translation.y),
+        row("quiver mass", 0.62, 1.5 * POUND, "20 in back quivers", (s) => requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "quiver" }, s)).body.mass),
       ]),
       [],
     );
@@ -62,24 +59,24 @@ describe("createHolsterArchetype", (): void => {
     ];
     for (const [drawn, made] of fits)
       for (let seed: number = 0; seed < 10; seed++) {
-        const blade = AutoMovieArchetypeSword.create(drawn, seed);
+        const blade = requireArchetypeFixture(AutoMovieArchetypeSword.create(drawn, seed));
         const length: number = blade.dimensions.bladeLength!;
         const width: number = blade.dimensions.bladeWidth!;
-        const fitted = AutoMovieArchetypeHolster.create(drawn.model === undefined ? { ...made, length: length + 0.015, width: width + 0.02 } : made, seed);
+        const fitted = requireArchetypeFixture(AutoMovieArchetypeHolster.create(drawn.model === undefined ? { ...made, length: length + 0.015, width: width + 0.02 } : made, seed));
         const label: string = `${drawn.kind}@${seed}`;
         assert.ok(archetypeExtent(fitted, "y").size > length, `${label} longer than the blade`);
         assert.ok(archetypeExtent(fitted, "z", ["throat"]).size > width, `${label} throat wider than the blade`);
       }
     for (const kind of ["scabbard", "sheath"] as const)
       for (const seed of [0, 1, 2]) {
-        const carrier = AutoMovieArchetypeHolster.create({ kind }, seed);
+        const carrier = requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind }, seed));
         near(carrier.affordance("mouth").frame.translation.y, archetypeExtent(carrier, "y", ["throat"]).high, `${kind}@${seed} mouth`);
       }
   });
 
   test("stands one upright quiver slot per arrow on the mouth, inside the tube and evenly apart", (): void => {
     for (const count of [undefined, 1, 24, 50] as const) {
-      const quiver = AutoMovieArchetypeHolster.create({ kind: "quiver", slots: count }, 3);
+      const quiver = requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "quiver", slots: count }, 3));
       const n: number = count ?? 12;
       const slots: IAutoMovieAffordance[] = slotsOf(quiver);
       const r: number = quiver.dimensions.diameter! / 2;
@@ -98,13 +95,14 @@ describe("createHolsterArchetype", (): void => {
             `${n}: ${slots[i]!.id} crowds ${slots[j]!.id}`,
           );
     }
-    for (const slots of [0, 51, 2.5]) assert.throws(() => AutoMovieArchetypeHolster.create({ kind: "quiver", slots }), refusedOnSlots);
+    for (const slots of [0, 51, 2.5])
+      assertArchetypeRefused(AutoMovieArchetypeHolster.create({ kind: "quiver", slots }), { axis: "slots", value: slots });
     const holsterSlots: { kind: "holster"; slots: number } extends AutoMovieArchetypeHolster.IParams ? true : false = false;
     assert.equal(holsterSlots, false);
   });
 
   test("builds the 1841 Ordnance Manual's cartridge box: its size, its 20 cartridge places and its flap", (): void => {
-    const box = AutoMovieArchetypeHolster.create({ kind: "pouch" }, 1);
+    const box = requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "pouch" }, 1));
     for (const [name, inches] of [
       ["length", 7.7],
       ["thickness", 1.6],
@@ -132,13 +130,14 @@ describe("createHolsterArchetype", (): void => {
         const q: IAutoMovieVector3 = slots[b]!.frame.translation;
         assert.ok(Math.hypot(p.x - q.x, p.z - q.z) >= cell - 1e-9, `${slots[a]!.id} overlaps ${slots[b]!.id}`);
       }
-    assert.equal(slotsOf(AutoMovieArchetypeHolster.create({ kind: "pouch", slots: 6 }, 1)).length, 6);
-    for (const count of [0, 21, 2.5]) assert.throws(() => AutoMovieArchetypeHolster.create({ kind: "pouch", slots: count }, 1), refusedOnSlots);
+    assert.equal(slotsOf(requireArchetypeFixture(AutoMovieArchetypeHolster.create({ kind: "pouch", slots: 6 }, 1))).length, 6);
+    for (const count of [0, 21, 2.5])
+      assertArchetypeRefused(AutoMovieArchetypeHolster.create({ kind: "pouch", slots: count }, 1), { axis: "slots", value: count });
 
     const lid: IAutoMovieAffordance = box.affordance("lid");
     assert.equal(lid.kind, "hinge");
     assert.ok(lid.travel! > 0);
-    const open = box.articulate({ lid: lid.travel! });
+    const open = requireArchetypeFixture(box.articulate({ lid: lid.travel! }));
     for (const posed of [box, open]) assert.ok(AutoMovieEngineModelValidation.validateModel({ model: posed }).success);
     assert.ok(archetypeExtent(open, "y", ["lid"]).high > archetypeExtent(box, "y", ["lid"]).high);
     for (const id of ["strap", "belt"] as const) assert.equal(box.affordance(id).kind, "hook");

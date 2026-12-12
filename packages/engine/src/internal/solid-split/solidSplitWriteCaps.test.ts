@@ -5,6 +5,8 @@ import type { IAutoMovieMesh } from "@automovie/interface";
 import type { ISolidSplitBoundaryEdge } from "./ISolidSplitBoundaryEdge";
 
 import { MOTION_KEY_ZERO } from "../exact-polynomials/motionKeyFraction";
+import { readGeometryRefusal } from "../test/engine/geometry/readGeometryRefusal";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { solidSplitWriteCaps } from "./solidSplitWriteCaps";
 import { solidSplitWriteMesh } from "./solidSplitWriteMesh";
 
@@ -38,7 +40,7 @@ describe("solidSplitWriteCaps", () => {
   test("closes one rim with the same triangles facing either way", () => {
     const negative = solidSplitWriteMesh(empty());
     const positive = solidSplitWriteMesh(empty());
-    solidSplitWriteCaps(rim([[0, 0], [2, 0], [2, 2], [0, 2]]), up, origin, negative, positive);
+    requireGeometryValue(solidSplitWriteCaps(rim([[0, 0], [2, 0], [2, 2], [0, 2]]), up, origin, negative, positive));
     assert.equal(signedArea(negative.mesh), 4);
     assert.equal(signedArea(positive.mesh), -4);
   });
@@ -48,7 +50,7 @@ describe("solidSplitWriteCaps", () => {
     const positive = solidSplitWriteMesh(empty());
     const outer: [number, number][] = [[-2, -2], [2, -2], [2, 2], [-2, 2]];
     const hole: [number, number][] = [[-1, -1], [-1, 1], [1, 1], [1, -1]];
-    solidSplitWriteCaps(rim(outer, hole), up, origin, negative, positive);
+    requireGeometryValue(solidSplitWriteCaps(rim(outer, hole), up, origin, negative, positive));
     assert.equal(signedArea(negative.mesh), 12);
     assert.equal(signedArea(positive.mesh), -12);
   });
@@ -57,7 +59,7 @@ describe("solidSplitWriteCaps", () => {
     const writers = () => [solidSplitWriteMesh(empty()), solidSplitWriteMesh(empty())] as const;
     const open = rim([[0, 0], [1, 0], [0, 1]]);
     open.delete("1,0");
-    assert.throws(() => solidSplitWriteCaps(open, up, origin, ...writers()), /disjoint closed rims/);
-    assert.throws(() => solidSplitWriteCaps(rim([[0, 0], [0, 1], [1, 0]]), up, origin, ...writers()), /inconsistent rim winding/);
+    assert.match(readGeometryRefusal(solidSplitWriteCaps(open, up, origin, ...writers())), /disjoint closed rims/);
+    assert.match(readGeometryRefusal(solidSplitWriteCaps(rim([[0, 0], [0, 1], [1, 0]]), up, origin, ...writers())), /inconsistent rim winding/);
   });
 });

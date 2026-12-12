@@ -1,3 +1,4 @@
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
@@ -10,8 +11,8 @@ describe("leanOnSole", () => {
   test("pins the sole over start..end with level world-Y heading matching the entry foot's yaw", async () => {
     const body = await humanFixtureBody("m-average");
     const context = motionActionContext(body, {}, { yaw: 60 });
-    const left = leanOnSole(context, "left");
-    const right = leanOnSole(context, "right");
+    const left: NonNullable<ReturnType<typeof leanOnSole>["value"]> = requireMotionValue(leanOnSole(context, "left"));
+    const right: NonNullable<ReturnType<typeof leanOnSole>["value"]> = requireMotionValue(leanOnSole(context, "right"));
 
     assert.deepEqual(left.effector, { type: "foot", side: "left", point: "sole" });
     assert.equal(left.start, "start");

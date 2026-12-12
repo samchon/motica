@@ -11,6 +11,31 @@ import type {
 import type { IHumanSimulationReading } from "../simulation-playback/IHumanSimulationReading";
 import { prepareShownHumanPlaybackPose } from "./prepareShownHumanPlaybackPose";
 
+test("shows a simulation prefix through its last sample before returning to authored motion", () => {
+  const samples: number[] = [];
+  const window: IHumanSimulationReading = {
+    ...windowOf(1, 2, false, (local) => samples.push(local), () => {}),
+    record: null,
+  };
+  const later = windowOf(4, 5, false, () => {}, () => {});
+  const base: IAutoMoviePose = {
+    skeleton: "hips",
+    root: {
+      translation: NEUTRAL.position,
+      rotation: NEUTRAL.rotation,
+      scale: { x: 1, y: 1, z: 1 },
+    },
+    joints: [],
+  };
+  for (const windows of [[window], [window, later]]) {
+    const read = prepareShownHumanPlaybackPose(windows, "actor")!;
+    assert.strictEqual(read(0.5, base), base);
+    assert.deepEqual(read(2, base).root?.translation, { x: 1, y: 1, z: 1 });
+    assert.strictEqual(read(2.1, base), base);
+  }
+  assert.deepEqual(samples, [1, 1]);
+});
+
 test("composes nested bakes in authored order across exact boundaries and seeks", () => {
   const nested = 128;
   // Coprime stride gives a bake order unrelated to either boundary order.
@@ -133,6 +158,7 @@ function windowOf(
   const rate = 120;
   const steps = duration * rate;
   return {
+    start,
     record: {
       window: { start, end, subjects: ["actor"] },
       mode: { kind: "simulated" },

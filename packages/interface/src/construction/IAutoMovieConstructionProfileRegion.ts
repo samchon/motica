@@ -1,3 +1,5 @@
+import type { IAutoMovieConstructionProfile } from "./IAutoMovieConstructionProfile";
+
 /**
  * Logical selection and material and binding references for original piece
  * charts. Supply any shorter active station interval in metres. Omission of
@@ -18,7 +20,7 @@ export interface IAutoMovieConstructionProfileRegion {
    * Optional active physical station interval in metres. Omission uses the
    * profile domain.
    */
-  domain?: [number, number];
+  domain?: IAutoMovieConstructionProfile.IInterval;
 
   /**
    * Optional original membership owner key. Omission or null keeps the

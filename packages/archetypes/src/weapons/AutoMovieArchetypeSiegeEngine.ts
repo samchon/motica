@@ -41,16 +41,14 @@ export namespace AutoMovieArchetypeSiegeEngine {
    * @param params The kind and any dimension the author fixes.
    * @param seed The seed that draws every dimension left free inside its band;
    *   absent, the middle of each band.
-   * @returns The engine.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band
-   *   or one the kind lacks.
+   * @returns The admitted model or independent authored input findings.
    * @throws {RangeError} If no positive representable moving section or fitting
    *   clears its complete declared angular floor domain.
    */
   export function create(
     params: AutoMovieArchetypeSiegeEngine.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSiegeEngine.Affordance,
     AutoMovieArchetypeSiegeEngine.Dimension
   > {

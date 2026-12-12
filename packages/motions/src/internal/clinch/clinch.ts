@@ -1,14 +1,14 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
   AutoMovieHumanSide,
-  IAutoMovieMotionFrameTarget,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionFrameTargetSite,
   IAutoMovieMotionFrameTargetSurfacePatch,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanClinch,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
@@ -19,7 +19,9 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
+import { prepareHumanSupportedAction } from "../base/prepareHumanSupportedAction";
 import { regions } from "../phase-clock/clinch/regions";
+import { headlockRegions } from "./headlockRegions";
 
 /**
  * Take a clinch grip on a partner and hold it (`IAutoMovieMotionHumanClinch`):
@@ -30,17 +32,15 @@ import { regions } from "../phase-clock/clinch/regions";
  */
 export function clinch(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanClinch.IParams>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanSupportedAction> {
   const p: IAutoMovieMotionHumanClinch.IParams = context.params;
   const grip: IAutoMovieMotionHumanClinch.Grip = p.grip ?? "plum";
   const collar: AutoMovieHumanSide = AutoMovieMotionHumanDominance.hand(
     context,
     p.hand,
   );
-  const table: IAutoMovieMotionHumanClinch.IRegionsResult = regions(
-    grip,
-    collar,
-  );
+  const table: IAutoMovieMotionHumanClinch.IRegionsResult =
+    grip === "headlock" ? headlockRegions(collar) : regions(grip, collar);
   const site = (side: AutoMovieHumanSide): IAutoMovieMotionFrameTargetSite => ({
     type: "site",
     entity: p.partner,
@@ -57,13 +57,6 @@ export function clinch(
     up: 0,
     out: -table[side].across * half,
   });
-  const goal = (side: AutoMovieHumanSide): IAutoMovieMotionFrameTarget =>
-    table[side].across === 0
-      ? site(side)
-      : AutoMovieMotionHumanFrame.surfacePatch(context, {
-          of: site(side),
-          placement: offset(side),
-        });
   // The approach is the farther hand's aimed movement to a grip's width on a
   // body; the hold the author's, or the defaults table's.
   const width: IAutoMovieMotionHumanDefault.INumbered = AutoMovieMotionHumanDefaults.number(
@@ -74,16 +67,26 @@ export function clinch(
     p.hold === undefined
       ? AutoMovieMotionHumanDefaults.number(context, { key: "clinch.hold" })
       : { value: p.hold };
-  const reach: number = Math.max(
-    ...(["left", "right"] as const).map((side: AutoMovieHumanSide): number =>
+  const warnings: IAutoMovieMotionError[] = [];
+  let reach: number = 0;
+  for (const side of ["left", "right"] as const) {
+    const target: ReturnType<typeof AutoMovieMotionHumanFrame.surfacePatch> =
+      table[side].across === 0
+        ? { success: true, value: site(side) }
+        : AutoMovieMotionHumanFrame.surfacePatch(context, { of: site(side), placement: offset(side) });
+    warnings.push(...(target.warnings ?? []));
+    if (!target.success) return { ...target, warnings };
+    const distance: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareDistance>> =
       AutoMovieMotionHumanFrame.prepareDistance(context, {
         from: { type: "link", link: `${side}Hand` },
-        to: goal(side),
-      })(0),
-    ),
-  );
-  const phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "ready" | "relax" | "end"> =
-    AutoMovieMotionHumanPhases.sequence(context, {
+        to: target.value,
+      })(0);
+    warnings.push(...(distance.warnings ?? []));
+    if (!distance.success) return { ...distance, warnings };
+    reach = Math.max(reach, distance.value);
+  }
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | "ready" | "relax">> =
+    AutoMovieMotionHumanPhases.sequenceResult(context, {
       ...(p.manner === undefined ? {} : { manner: p.manner }),
       phases: [
         {
@@ -95,8 +98,14 @@ export function clinch(
         { name: "relax", length: { type: "aimed", reach, target: width.value } },
       ],
     });
-  const hands: readonly IAutoMovieMotionHumanPreparedPart[] = (["left", "right"] as const).map(
-    (side: AutoMovieHumanSide): IAutoMovieMotionHumanPreparedPart =>
+  if (!clock.success) return withContactWarnings(clock, { warnings });
+  const phases: typeof clock.value = clock.value;
+  const support: Parameters<typeof prepareHumanSupportedAction>[2] = p.under === undefined
+    ? { success: true as const, value: AutoMovieMotionHumanBase.entered(context, { phases }) }
+    : sunk(context, phases, p.partner, p.under);
+  return prepareHumanSupportedAction(context, phases, withContactWarnings(support, { warnings }, clock), (base: IAutoMovieMotionHumanPreparedPart): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> => {
+  const hands = (["left", "right"] as const).map(
+    (side: AutoMovieHumanSide) =>
       AutoMovieMotionHumanGrip.on(context, {
         phases,
         side,
@@ -107,17 +116,14 @@ export function clinch(
         back: "end",
       }),
   );
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     // A held clinch goes into a knee; once the hands let go, into anything.
     interrupts: {
       knee: [{ window: { start: "ready", end: 1 }, kind: "inertialize", entry: 0, blend: 0.15 }],
       any: [{ window: { start: "relax", end: 1 }, kind: "inertialize", entry: 0 }],
     },
     phases,
-    base:
-      p.under === undefined
-        ? AutoMovieMotionHumanBase.entered(context, { phases })
-        : sunk(context, phases, p.partner, p.under),
+    base,
     parts: [
       ...hands,
       prepareHumanPart({
@@ -125,6 +131,7 @@ export function clinch(
       }),
     ],
     decisive: "ready",
+  });
   });
 }
 
@@ -139,16 +146,20 @@ function sunk(
   phases: IAutoMovieMotionHumanPhases<"start" | "approach" | "ready" | "relax" | "end">,
   partner: string,
   under: IAutoMovieMotionHumanClinch.IParamsUnder,
-): IAutoMovieMotionHumanPreparedPart {
-  const fulcrum: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+): ReturnType<typeof AutoMovieMotionHumanBase.footwork> {
+  const fulcrumFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", site: under.fulcrum },
-  })(0).position.y;
-  const on: number = AutoMovieMotionHumanFrame.prepareAt(context, {
+  })(0);
+  if (!fulcrumFrame.success) return fulcrumFrame;
+  const fulcrum: number = fulcrumFrame.value.position.y;
+  const onFrame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "site", entity: partner, site: under.on },
-  })(phases.time("ready")).position.y;
+  })(phases.time("ready"));
+  if (!onFrame.success) return withContactWarnings(onFrame, fulcrumFrame);
+  const on: number = onFrame.value.position.y;
   const depth: number = fulcrum - on;
-  return depth <= 0
-    ? AutoMovieMotionHumanBase.entered(context, { phases })
+  return withContactWarnings(depth <= 0
+    ? { success: true, value: AutoMovieMotionHumanBase.entered(context, { phases }) }
     : AutoMovieMotionHumanBase.footwork(context, {
         phases,
         start: "start",
@@ -158,5 +169,5 @@ function sunk(
           { time: "ready", depth },
           { time: "relax", depth },
         ],
-      });
+      }), fulcrumFrame, onFrame);
 }

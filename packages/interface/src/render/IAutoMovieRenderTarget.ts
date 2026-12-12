@@ -14,10 +14,10 @@ import type { IAutoMovieRenderTargetSettings } from "./IAutoMovieRenderTargetSet
  * target against the target in front of it and treats a mismatch as stale
  * rather than as a pass.
  *
- * Identical declared renderer, settings, asset and optional texture facts
- * produce the same fingerprint across hosts. Fixed-position JSON tuples
- * preserve embedded tabs and newlines, and asset ordering uses UTF-16 code
- * units rather than locale collation.
+ * Identical declared renderer, settings, asset and texture facts produce the
+ * same fingerprint across hosts. Fixed-position JSON tuples preserve embedded
+ * tabs and newlines, and asset ordering uses UTF-16 code units rather than
+ * locale collation.
  *
  * Sealing validates supplied facts rather than acquiring a renderer or reading
  * assets; closure completeness and byte provenance belong to the caller. The
@@ -28,13 +28,10 @@ import type { IAutoMovieRenderTargetSettings } from "./IAutoMovieRenderTargetSet
  */
 export interface IAutoMovieRenderTarget {
   /** Versioned fingerprint protocol. */
-  protocol: "automovie.render-target.v1" | "automovie.render-target.v2";
+  protocol: "automovie.render-target.v2";
 
-  /**
-   * Host-decoded upload fact identity. Version two targets include this digest;
-   * legacy version one targets omit it and cannot certify those host facts.
-   */
-  textureDigest?: string;
+  /** Host-decoded upload fact identity. */
+  textureDigest: string;
 
   /** Who draws the frame. */
   renderer: IAutoMovieRenderTargetRenderer;

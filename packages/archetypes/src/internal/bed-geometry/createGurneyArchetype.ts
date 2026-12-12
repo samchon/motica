@@ -6,7 +6,7 @@ import { gurneyBedConstruction } from "./gurneyBedConstruction";
 export function createGurneyArchetype(
   params: AutoMovieArchetypeGurney.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeGurney.Affordance,
   AutoMovieArchetypeGurney.Dimension
 > {

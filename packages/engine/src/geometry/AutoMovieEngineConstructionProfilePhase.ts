@@ -1,7 +1,7 @@
 import type {
   IAutoMovieConstructionProfile,
-  IAutoMovieConstructionProfilePhase,
   IAutoMovieConstructionProfileSource,
+  IAutoMoviePreparedConstructionProfile,
 } from "@automovie/interface";
 
 import { createConstructionProfilePhase } from "../internal/construction-profile/createConstructionProfilePhase";
@@ -19,24 +19,18 @@ export namespace AutoMovieEngineConstructionProfilePhase {
   /**
    * Build a named-piece phase reader from the already admitted sources. It
    * accepts a physical millimetre station on the retained piece and a
-   * normalized coordinate in [0, 1]. A phase callback returning null refuses
-   * the read. An absent callback uses the complete local jet.
+   * normalized coordinate in [0, 1]. An absent callback uses the complete
+   * local jet.
    *
    * @param source Original curve and plane-frame functions.
    * @param definition The admitted profile declaration.
    * @returns Reader of finite world value and phase derivatives. A null second
    *   derivative keeps the value and first derivative available.
-   * @throws AutoMovieEngineLoftAdmissionError from a read with an unavailable
-   *   chart or derivatives, or an unrepresentable world result.
    */
   export function create(
     source: IAutoMovieConstructionProfileSource,
     definition: IAutoMovieConstructionProfile,
-  ): (
-    piece: string,
-    station: number,
-    coordinate: number,
-  ) => IAutoMovieConstructionProfilePhase.IReading {
+  ): IAutoMoviePreparedConstructionProfile.IPrepared["phase"] {
     return createConstructionProfilePhase(source, definition);
   }
 }

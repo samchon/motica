@@ -10,11 +10,14 @@ import { admitConstructionProfileTopology } from "./admitConstructionProfileTopo
 
 describe("admitConstructionProfileTopology", () => {
   const curve = (period: number | undefined): IAutoMovieConstructionProfileSource.ICurve => ({
-    domain: [0, 1],
-    clock: [0, 1],
+    domain: { start: 0, end: 1 },
+    clock: { start: 0, end: 1 },
     ...(period === undefined ? {} : { period }),
-    point: () => [0, 0],
-    jet: () => null,
+    point: () => ({ success: true, value: { u: 0, v: 0 } }),
+    jet: () => ({ success: true, value: {
+      p: { u: 0, v: 0 }, s: { u: 0, v: 0 }, t: { u: 0, v: 0 },
+      ss: { u: 0, v: 0 }, st: { u: 0, v: 0 }, tt: { u: 0, v: 0 },
+    } }),
   });
   const definition = {
     loops: [
@@ -22,10 +25,10 @@ describe("admitConstructionProfileTopology", () => {
         id: "outer",
         kind: "outer",
         orientation: 1,
-        domain: [0, 1],
+        domain: { start: 0, end: 1 },
         pieces: [
-          { id: "a", source: "first", clock: [0, 1], direction: 1, branch: "b" },
-          { id: "b", source: "second", clock: [0, 1], direction: 1, branch: "b" },
+          { id: "a", source: "first", clock: { start: 0, end: 1 }, direction: 1, branch: "b" },
+          { id: "b", source: "second", clock: { start: 0, end: 1 }, direction: 1, branch: "b" },
         ],
       },
     ],
@@ -34,16 +37,19 @@ describe("admitConstructionProfileTopology", () => {
     ({ curves: new Map([["first", curve(first)], ["second", curve(second)]]) }) as unknown as IAutoMovieConstructionProfileSource;
 
   test("admits positive and omitted periods", () => {
-    admitConstructionProfileTopology(definition, source(1, undefined));
-    admitConstructionProfileTopology(definition, source(undefined, 2 * Math.PI));
+    assert.ok(admitConstructionProfileTopology(definition, source(1, undefined)).success);
+    assert.ok(admitConstructionProfileTopology(definition, source(undefined, 2 * Math.PI)).success);
   });
 
   test("admits a piece whose source the source does not declare", () => {
-    admitConstructionProfileTopology(definition, { curves: new Map() } as unknown as IAutoMovieConstructionProfileSource);
+    assert.ok(admitConstructionProfileTopology(definition, { curves: new Map() } as unknown as IAutoMovieConstructionProfileSource).success);
   });
 
   test("refuses the first piece whose declared period is not positive", () => {
-    assert.throws(() => admitConstructionProfileTopology(definition, source(1, 0)), /Original piece b has no positive declared period/);
-    assert.throws(() => admitConstructionProfileTopology(definition, source(-1, 0)), /Original piece a has no positive declared period/);
+    const second = admitConstructionProfileTopology(definition, source(1, 0));
+    const first = admitConstructionProfileTopology(definition, source(-1, 0));
+    assert.ok(!first.success && !second.success);
+    assert.match(second.errors[0]!.reason, /Original piece b has no positive declared period/);
+    assert.match(first.errors[0]!.reason, /Original piece a has no positive declared period/);
   });
 });

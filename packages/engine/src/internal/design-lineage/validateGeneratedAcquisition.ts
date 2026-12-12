@@ -1,7 +1,7 @@
 import type {
   IAutoMovieGeneratedAcquisition,
   IAutoMovieValidateGeneratedAcquisition,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -10,7 +10,7 @@ import { AutoMovieEngineViolationCollector } from "../validation-diagnostics/Aut
 
 export function validateGeneratedAcquisition(
   props: IAutoMovieValidateGeneratedAcquisition.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const acquisition: IAutoMovieGeneratedAcquisition = props.acquisition;
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();

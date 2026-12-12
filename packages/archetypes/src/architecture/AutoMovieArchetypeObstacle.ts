@@ -21,13 +21,13 @@ export namespace AutoMovieArchetypeObstacle {
    *   identifier.
    * @param seed The seed used by the selected producer under the original draw
    *   key.
-   * @returns The selected fixture in its original frame.
-   * @throws {AutoMovieArchetypeRefusal} For a rejected model or dimension.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeObstacle.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeObstacle.Affordance,
     AutoMovieArchetypeObstacle.Dimension
   > {
@@ -173,7 +173,7 @@ export namespace AutoMovieArchetypeObstacle {
     crowdBarrier: AutoMovieArchetypeCrowdBarrier.create,
     ropeAndPosts: AutoMovieArchetypeRopeStanchions.create,
   } as const satisfies Readonly<
-    Record<Kind, (...args: never[]) => AutoMovieArchetype>
+    Record<Kind, (...args: never[]) => AutoMovieArchetype.IAdmission<AutoMovieArchetype>>
   >;
 
   /** The obstacles' estimated construction sizes, the shape of `ESTIMATES`. */

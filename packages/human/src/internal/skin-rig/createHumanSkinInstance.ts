@@ -23,6 +23,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { humanResultFailure } from "../result/humanResultFailure";
+
 /**
  * Create an independent mutable pose instance backed by an immutable prepared
  * realistic Human shape.
@@ -130,31 +132,45 @@ export function createHumanSkinInstance(
     return null;
   }
 
+  function refuseUpdate(
+    reason: string,
+    path: string,
+    value: unknown,
+    expected: string,
+  ): IAutoMovieHumanSkinInstanceUpdateResult {
+    return {
+      ...humanResultFailure(
+        reason,
+        path,
+        value,
+        expected,
+        "mesh",
+      ),
+      value: { revision: poseRevision },
+    };
+  }
+
   function commitState(
     nextPose: IAutoMoviePose,
     nextExpressions: Record<string, number>,
   ): IAutoMovieHumanSkinInstanceUpdateResult {
     if (disposed)
-      return {
-        success: false,
-        reason: "instance has been disposed",
-        revision: poseRevision,
-      };
+      return refuseUpdate("instance has been disposed", "$instance.disposed", disposed, "an active skin instance");
     const poseError: string | null = validatePoseAdmission(
       nextPose,
       prepared.skeleton.id,
       bonesByName,
     );
     if (poseError !== null)
-      return { success: false, reason: poseError, revision: poseRevision };
+      return refuseUpdate(poseError, "$input.pose", nextPose, "a pose admitted by the prepared skeleton");
     const exprError: string | null = validateExpressions(nextExpressions);
     if (exprError !== null)
-      return { success: false, reason: exprError, revision: poseRevision };
+      return refuseUpdate(exprError, "$input.expressionWeights", nextExpressions, "admitted expression weights");
     currentPose = clonePose(nextPose);
     expressionWeights = { ...nextExpressions };
     poseRevision += 1;
     poseUpdates += 1;
-    return { success: true, revision: poseRevision };
+    return { success: true, value: { revision: poseRevision } };
   }
 
   function resolveJointRigidTransform(
@@ -248,11 +264,7 @@ export function createHumanSkinInstance(
       patch: IAutoMovieHumanSkinInstancePatch,
     ): IAutoMovieHumanSkinInstanceUpdateResult {
       if (disposed)
-        return {
-          success: false,
-          reason: "instance has been disposed",
-          revision: poseRevision,
-        };
+        return refuseUpdate("instance has been disposed", "$instance.disposed", disposed, "an active skin instance");
       const nextPose: IAutoMoviePose = clonePose(currentPose);
       if (patch.root !== undefined) nextPose.root = patch.root;
       if (patch.compression !== undefined)
@@ -269,11 +281,7 @@ export function createHumanSkinInstance(
         const patchSeen: Set<AutoMovieHumanoidBone> = new Set();
         for (const j of patch.joints) {
           if (patchSeen.has(j.bone))
-            return {
-              success: false,
-              reason: `patch duplicates joint "${j.bone}"`,
-              revision: poseRevision,
-            };
+            return refuseUpdate(`patch duplicates joint "${j.bone}"`, "$input.joints", j.bone, "one edit per joint");
           patchSeen.add(j.bone);
           merged.set(j.bone, { ...j });
         }

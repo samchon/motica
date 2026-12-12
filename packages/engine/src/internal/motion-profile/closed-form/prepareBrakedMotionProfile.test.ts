@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionProfile } from "@automovie/interface";
 
 import { prepareBrakedMotionProfile } from "./prepareBrakedMotionProfile";
+import { prepareMotionProfile } from "./prepareMotionProfile";
 
 describe("prepareBrakedMotionProfile", () => {
   test("brakes from the rate to rest over T = 2 |D| / rate with constant deceleration", () => {
@@ -42,9 +43,8 @@ describe("prepareBrakedMotionProfile", () => {
     });
     assert.equal(plan.end, 3);
     assert.deepEqual(plan.at(3), { value: 2, rate: 0, acceleration: 0 });
-    assert.throws(
-      () => prepareBrakedMotionProfile({ type: "braked", from: 0, to: 1, start: 0, rate: -1 }),
-      /rate -1 is not positive/,
-    );
+    const result: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({ type: "braked", from: 0, to: 1, start: 0, rate: -1 });
+    assert.ok(!result.success);
+    assert.deepEqual([result.errors[0]!.axis, result.errors[0]!.value], ["rate", -1]);
   });
 });

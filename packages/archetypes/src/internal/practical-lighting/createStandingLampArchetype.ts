@@ -6,7 +6,7 @@ import { standingPracticalLightConstruction } from "./standingPracticalLightCons
 export function createStandingLampArchetype(
   params: AutoMovieArchetypeStandingLamp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStandingLamp.Affordance,
   AutoMovieArchetypeStandingLamp.Dimension
 > {

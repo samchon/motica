@@ -1,22 +1,30 @@
-import type { IAutoMovieSolidSurface } from "@automovie/interface";
+import type {
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
+  IAutoMovieSolidSurface,
+} from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector as Vector } from "../../geometry/AutoMovieEngineSolidVector";
 import { CARRY_SOLID_BLEND_RAIL_EDGE_SHARE } from "./CARRY_SOLID_BLEND_RAIL_EDGE_SHARE";
-import type { ICarrySolidBlendRailRibbon } from "./ICarrySolidBlendRailRibbon";
+import type { BlendRailRibbonReader } from "./BlendRailRibbonReader";
 import { carrySolidBlendRailWeight } from "./carrySolidBlendRailWeight";
 
 /** Blend the kept-side continuation into the strip before its middle. */
 export function carrySolidBlendRailSplice(
   strip: IAutoMovieSolidSurface,
-  continuation: ICarrySolidBlendRailRibbon,
+  continuation: BlendRailRibbonReader,
   u: number,
   c: number,
   s: number,
   sign: 1 | -1,
   length: number,
-): IAutoMovieSolidSurface.IJet {
-  const a = strip.jet(u, c);
-  const b = continuation(s, c);
+): IAutoMovieResult<IAutoMovieSolidSurface.IJet, IAutoMovieGeometryError, null> {
+  const base = strip.jet(u, c);
+  if (!base.success) return base;
+  const carried = continuation(s, c);
+  if (!carried.success) return carried;
+  const a = base.value;
+  const b = carried.value;
   const slope: number = sign / length;
   const t: number = s / CARRY_SOLID_BLEND_RAIL_EDGE_SHARE;
   const ds: number = slope / CARRY_SOLID_BLEND_RAIL_EDGE_SHARE;
@@ -27,7 +35,7 @@ export function carrySolidBlendRailSplice(
   const d = Vector.sub(b.p, a.p);
   const dx = Vector.sub(Vector.scale(b.s, slope), a.u);
   const dc = Vector.sub(b.v, a.v);
-  return {
+  return { success: true, value: {
     p: Vector.combine([
       [1, a.p],
       [w, d],
@@ -56,5 +64,5 @@ export function carrySolidBlendRailSplice(
       [1 - w, a.vv],
       [w, b.vv],
     ]),
-  };
+  } };
 }

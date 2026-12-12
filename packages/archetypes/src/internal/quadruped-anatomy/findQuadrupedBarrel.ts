@@ -13,7 +13,7 @@ import { publishedQuadrupedBarrel } from "./publishedQuadrupedBarrel";
  * @param id Any part's id.
  * @returns The barrel, or undefined for a part the record publishes no barrel
  *   of.
- * @throws {AutoMovieArchetypeRefusal} When the animal is no quadruped's.
+ * @throws {IAutoMovieArchetypeError} When the animal is no quadruped's.
  * @throws {RangeError} When the barrel's part is not transformed.
  */
 export function findQuadrupedBarrel(animal: IQuadrupedBarrelAnimal, id: string): IQuadrupedBarrelBar | undefined {

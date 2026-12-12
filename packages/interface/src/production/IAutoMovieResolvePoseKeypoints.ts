@@ -54,6 +54,8 @@ export namespace IAutoMovieResolvePoseKeypoints {
      * Positive width/height ratio before delivery crop, default 16/9.
      * Finiteness and positivity are caller premises; this function does not
      * independently validate the ratio.
+     *
+     * @exclusiveMinimum 0
      */
     aspect?: number;
 

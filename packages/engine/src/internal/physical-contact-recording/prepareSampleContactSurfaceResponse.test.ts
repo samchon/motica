@@ -12,14 +12,20 @@ describe("prepareSampleContactSurfaceResponse", () => {
 
   it("weights a geometric receipt only by an explicit formula estimate", () => {
     const geometric = receipt("touch", "geometric", null);
-    assert.throws(() => weight(geometric, {}));
+    assert.throws(() => weight(geometric, {}), {
+      name: "Error",
+      message: "Surface response requires an impulse for touch",
+    });
     close(weight(geometric, { touch: 3 }), 0.3);
   });
 
   it("refuses a geometric receipt that asserts a solved impulse or solver samples", () => {
     const geometric = receipt("touch", "geometric", null);
     for (const forged of [{ ...geometric, impulse: 2 }, { ...geometric, samples: [sample(geometric)] }])
-      assert.throws(() => weight(forged, { touch: 3 }));
+      assert.throws(() => weight(forged, { touch: 3 }), {
+        name: "Error",
+        message: "Geometric contact cannot assert solved impulses",
+      });
   });
 });
 

@@ -1,4 +1,4 @@
-import type { IAutoMovieTransform } from "@automovie/interface";
+import type { IAutoMovieArchetypeError, IAutoMovieResult, IAutoMovieTransform } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
@@ -30,16 +30,15 @@ export namespace AutoMovieArchetypeEquineLiberty {
    * @param ride Its ride, halted where the work starts.
    * @param rows The bow, kneel and sit rows, or any other stance rows.
    * @param recline The lie-down or dead hold after the rows, if any.
-   * @returns The ride with the work over its halt.
-   * @throws {AutoMovieArchetypeRefusal} For a recline asked for before the halt
-   *   or before the last row ends, or anything the stance or the rests refuse.
+   * @returns The ride with the work over its halt. A refusal retains the
+   *   admitted ride, stance and any sternal rest that could be prepared.
    */
   export function after<Id extends string, D extends string>(
     animal: AutoMovieArchetype<Id, D>,
     ride: AutoMovieArchetypeRide.IRide<Id, D>,
     rows: readonly AutoMovieArchetypeEquineStanceCue.Cue[],
     recline?: AutoMovieArchetypeEquineLibertyCue.IRecline,
-  ): AutoMovieArchetypeRide.IRide<Id, D> {
+  ): IAutoMovieResult<AutoMovieArchetypeRide.IRide<Id, D>, IAutoMovieArchetypeError> {
     return afterEquineLibertyArchetype<Id, D>(animal, ride, rows, recline);
   }
 
@@ -50,13 +49,14 @@ export namespace AutoMovieArchetypeEquineLiberty {
    * @param animal The equid at rest.
    * @param placement Where it lies down.
    * @param rest The authored rest.
-   * @returns The rest plan's parameters in the placement's model space.
+   * @returns The rest parameters in model space or the original animal and
+   *   carriage findings.
    */
   export function rested<Id extends string, D extends string>(
     animal: AutoMovieArchetype<Id, D>,
     placement: IAutoMovieTransform,
     rest: AutoMovieArchetypeEquineLibertyCue.Rest,
-  ): AutoMovieArchetypeQuadrupedRestPlan.IParams {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedRestPlan.IParams> {
     return restedEquineLibertyArchetype<Id, D>(animal, placement, rest);
   }
 }

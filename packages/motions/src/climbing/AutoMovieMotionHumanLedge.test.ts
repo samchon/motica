@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { nclose, vclose } from "@automovie/config";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionFrameTargetWorld,
   IAutoMovieMotionHumanActionContext,
@@ -16,15 +17,15 @@ import type {
 import {
   AutoMovieMotionHumanEvaluator,
   AutoMovieMotionHumanLedge,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
-import { captureRefusal } from "../internal/test/motions/captureRefusal";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
   motionActionContext,
 } from "../internal/test/motions/motionActionContext";
+import { prepareLedgeFixtureGrips } from "../internal/test/motions/prepareLedgeFixtureGrips";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
 
-describe("climbing ledge plan", () => {
+describe("climbing ledge plan", (): void => {
   /** Check the event names and seconds against the authored scene clock. */
   function checkCues(
     motion: IAutoMovieMotionHumanPrepared,
@@ -95,7 +96,7 @@ describe("climbing ledge plan", () => {
   interface IAscentRow {
     plan(
       context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanLedge.IAscent>,
-    ): IAutoMovieMotionHumanPrepared;
+    ): ReturnType<typeof AutoMovieMotionHumanLedge.mantle>;
     end: "crouched" | "standing";
     lead: AutoMovieHumanSide;
     finishPose: IAutoMovieMotionHumanExerciseKey.IKey;
@@ -160,7 +161,7 @@ describe("climbing ledge plan", () => {
    * @evidence contracts/development/testing.md#behavioral-verification Calls the public ledge templates with a fixed rim and a stored performer, then reads their cues, contact windows and prepared posture.
    * @evidence contracts/development/testing.md#independent-expectations Authored phase lengths fix the grip transfers. The drop's 0.25 s hold and 0.5 s descent give 0.71 s touchdown, leaving 0.04 s on both feet at the authored floor mark.
    */
-  test("Pin the ledge templates' support transfers and outcomes at the public entry", async () => {
+  test("Pin the ledge templates' support transfers and outcomes at the public entry", async (): Promise<void> => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const initial: IAutoMovieMotionHumanActionContext = motionActionContext(
       body,
@@ -207,15 +208,14 @@ describe("climbing ledge plan", () => {
         },
       },
     };
-    const grips: AutoMovieMotionHumanLedge.ITargets = {
-      left: frame(0.22, 1.9, 0.16),
-      right: frame(-0.22, 1.9, 0.16),
-    };
+    const rim: ReturnType<typeof prepareLedgeFixtureGrips> =
+      prepareLedgeFixtureGrips(body, hanging.entry.pose);
+    const grips: AutoMovieMotionHumanLedge.ITargets = rim();
     const hold: AutoMovieMotionHumanLedge.IHang = { grips, hold: 0.5 };
-    const hang: IAutoMovieMotionHumanPrepared = AutoMovieMotionHumanLedge.hang({
+    const hang: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanLedge.hang({
       ...hanging,
       params: hold,
-    });
+    }));
     assert.deepStrictEqual(hang.ends?.kind, "hanging", "hanging base");
     assert.deepStrictEqual(hang.decisive, "hanging", "hanging cue");
     checkCues(hang, 0.5, [["hanging", 0]]);
@@ -232,9 +232,7 @@ describe("climbing ledge plan", () => {
 
     for (const lead of ["left", "right"] as const) {
       const forward: boolean = lead === "left";
-      const next: AutoMovieMotionHumanLedge.ITargets = forward
-        ? { left: frame(0.34, 1.9, 0.16), right: frame(-0.1, 1.9, 0.16) }
-        : { left: frame(0.1, 1.9, 0.16), right: frame(-0.34, 1.9, 0.16) };
+      const next: AutoMovieMotionHumanLedge.ITargets = rim(forward ? 0.12 : -0.12);
       const context: IAutoMovieMotionHumanActionContext<
         AutoMovieMotionHumanLedge.IShimmy
       > = {
@@ -251,7 +249,7 @@ describe("climbing ledge plan", () => {
         },
       };
       const shimmy: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanLedge.shimmy(context);
+        requireMotionValue(AutoMovieMotionHumanLedge.shimmy(context));
       const leadingHand: IAutoMovieMotionHumanPreparedContact["part"] =
         forward ? "leftHand" : "rightHand";
       const followingHand: IAutoMovieMotionHumanPreparedContact["part"] =
@@ -263,7 +261,7 @@ describe("climbing ledge plan", () => {
         ["arrived", 0.75],
       ];
       checkCues(shimmy, 1, cues);
-      checkCues(AutoMovieMotionHumanLedge.shimmy(context), 1, cues);
+      checkCues(requireMotionValue(AutoMovieMotionHumanLedge.shimmy(context)), 1, cues);
       checkContacts(shimmy, [
         { part: leadingHand, kind: "grip", from: 0, to: 0.125 },
         { part: followingHand, kind: "grip", from: 0, to: 0.5 },
@@ -286,7 +284,7 @@ describe("climbing ledge plan", () => {
       right: frame(-0.14, 1.9, 0.34),
     };
     for (const { plan, end, lead, finishPose } of ASCENTS) {
-      const motion: IAutoMovieMotionHumanPrepared = plan({
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(plan({
         ...hanging,
         params: {
           grips,
@@ -302,7 +300,7 @@ describe("climbing ledge plan", () => {
           transferPose: CROUCH,
           finishPose,
         },
-      });
+      }));
       checkCues(motion, 1.5, [
         ["pressed", 0.5],
         ["leadFootDown", 0.75],
@@ -325,10 +323,10 @@ describe("climbing ledge plan", () => {
 
     const height: number = initial.entry.posture.root.y;
     const drop = (holdSeconds: number): IAutoMovieMotionHumanPrepared =>
-      AutoMovieMotionHumanLedge.dropDown({
+      requireMotionValue(AutoMovieMotionHumanLedge.dropDown({
         ...hanging,
         params: { holdSeconds, dropSeconds: 0.5, landingRootHeight: height },
-      });
+      }));
     const descent: IAutoMovieMotionHumanPrepared = drop(0.25);
     checkCues(descent, 0.75, [
       ["release", 0.25],
@@ -370,15 +368,15 @@ describe("climbing ledge plan", () => {
       { part: "leftFoot", kind: "plant", from: 0.46, to: 0.5 },
       { part: "rightFoot", kind: "plant", from: 0.46, to: 0.5 },
     ]);
-    const standingDrop: AutoMovieMotionHumanRefusal | null = captureRefusal(
-      AutoMovieMotionHumanRefusal,
-      () =>
-        AutoMovieMotionHumanLedge.dropDown({
-          ...initial,
-          params: { holdSeconds: 0, dropSeconds: 0.5, landingRootHeight: height },
-        }),
-    );
-    assert.deepStrictEqual([standingDrop?.kind, standingDrop?.axis], ["base", "base"], "a standing entry refuses the drop");
+    const standingDrop: ReturnType<typeof AutoMovieMotionHumanLedge.dropDown> = AutoMovieMotionHumanLedge.dropDown({
+      ...initial,
+      params: { holdSeconds: 0, dropSeconds: 0.5, landingRootHeight: height },
+    });
+    assert.ok(!standingDrop.success);
+    assert.equal(standingDrop.value, null);
+    assert.equal(standingDrop.errors.length, 1);
+    const entry: IAutoMovieMotionError = standingDrop.errors[0]!;
+    assert.deepStrictEqual([entry.kind, entry.path, entry.value], ["base", "base", "standing"], "a standing entry refuses the drop");
 
     for (const { context, kind, axis } of [
       { context: { ...initial, params: hold }, kind: "base", axis: "base" },
@@ -388,11 +386,12 @@ describe("climbing ledge plan", () => {
         axis: "phases",
       },
     ] as const) {
-      const refusal: AutoMovieMotionHumanRefusal | null = captureRefusal(
-        AutoMovieMotionHumanRefusal,
-        () => AutoMovieMotionHumanLedge.hang(context),
-      );
-      assert.deepStrictEqual([refusal?.kind, refusal?.axis], [kind, axis], `refusal on ${axis}`);
+      const refusal: ReturnType<typeof AutoMovieMotionHumanLedge.hang> = AutoMovieMotionHumanLedge.hang(context);
+      assert.ok(!refusal.success);
+      assert.equal(refusal.value, null);
+      assert.equal(refusal.errors.length, 1);
+      const finding: IAutoMovieMotionError = refusal.errors[0]!;
+      assert.deepStrictEqual([finding.kind, finding.path], [kind, axis], `refusal on ${axis}`);
     }
   });
 });

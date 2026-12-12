@@ -6,11 +6,13 @@ import {
 import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanMountRider,
   IAutoMovieMotionHumanPosture,
   IAutoMovieQuaternion,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -56,8 +58,9 @@ export function crossRideReinGrip(
   posture: IAutoMovieMotionHumanPosture,
   grip: IAutoMovieMotionHumanMountRider.IHoldGrip,
   palm: IAutoMovieMotionHumanHand.IFrame,
+  filmTime: number,
   shown?: IHumanRideHandsShown,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const square: IAutoMovieQuaternion = prepareHumanMountRiderWrist(body)(
     posture,
     grip,
@@ -91,7 +94,7 @@ export function crossRideReinGrip(
         ) *
         180) /
       Math.PI;
-    return twist - 360 * Math.round(twist / 360);
+    return { success: true, value: twist - 360 * Math.round(twist / 360) };
   }
   const skin: IAutoMovieVector3 = AutoMovieEngineVector3.addScaled(
     grip.point,
@@ -100,12 +103,14 @@ export function crossRideReinGrip(
   );
   const place: ReturnType<typeof preparePlaceHumanHandSurface> =
     preparePlaceHumanHandSurface(palm.point);
-  return prepareHumanArmReachAttitude({ body, side, name: "hands" })({
+  const turned: ReturnType<ReturnType<typeof prepareHumanArmReachAttitude>> =
+    prepareHumanArmReachAttitude({ body, side, name: "hands" })({
     posture,
     bend: AutoMovieMotionHumanBend.prepareHang(body, side, 0.2)(posture),
     requested: square,
     axis: normal,
     wrist: (rotation: IAutoMovieQuaternion): IAutoMovieVector3 =>
       place(skin, rotation).point,
-  }).turn;
+  }, filmTime);
+  return turned.success ? { ...turned, value: turned.value.turn } : turned;
 }

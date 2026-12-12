@@ -1,11 +1,14 @@
 import type {
   IAutoMovieConstructionOutlineParameter,
+  IAutoMovieGeometryError,
   IAutoMovieLoftChain,
   IAutoMovieLoftSectionFrame,
+  IAutoMovieResult,
   IAutoMovieViewAxis,
   IAutoMovieViewAxisJet,
 } from "@automovie/interface";
 
+import { readLoftChainFrame } from "../internal/loft/loftChainSampling/readLoftChainFrame";
 import * as implementation from "../internal/surface-frame/engineLoftFrameSource";
 
 /**
@@ -25,7 +28,9 @@ export namespace AutoMovieEngineLoftFrameSource {
   }
 
   /** Validate a present retained source without changing its meaning. */
-  export function validate(layer: IAutoMovieLoftChain.ILayer): void {
+  export function validate(
+    layer: IAutoMovieLoftChain.ILayer,
+  ): ReturnType<typeof implementation.validate> {
     return implementation.validate(layer);
   }
 
@@ -38,20 +43,22 @@ export namespace AutoMovieEngineLoftFrameSource {
     b: IAutoMovieLoftChain.ILayer,
     station: number,
     parameter?: IAutoMovieConstructionOutlineParameter,
-  ): IAutoMovieViewAxisJet.IJet | null {
+  ): IAutoMovieResult<IAutoMovieViewAxisJet.IJet | null, IAutoMovieGeometryError, null> {
     return implementation.actual(a, b, station, parameter);
   }
 
   /**
    * Source frame or the original component/rotation Hermite between bracketed
-   * layers.
+   * layers. Omit the two layer indices to admit the station and resolve a
+   * retained cap or its principal interval.
    */
   export function frame(
     chain: IAutoMovieLoftChain,
     s: number,
-    lo: number,
-    hi: number,
-  ): IAutoMovieLoftSectionFrame {
-    return implementation.frame(chain, s, lo, hi);
+    ...bracket: [] | [lo: number, hi: number]
+  ): IAutoMovieResult<IAutoMovieLoftSectionFrame, IAutoMovieGeometryError, null> {
+    return bracket.length === 0
+      ? readLoftChainFrame(chain, s)
+      : implementation.frame(chain, s, bracket[0], bracket[1]);
   }
 }

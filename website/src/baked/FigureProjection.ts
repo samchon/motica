@@ -1,5 +1,7 @@
 import { SceneTrack } from "@automovie/gallery";
 import type { IScene, ITake } from "@automovie/gallery";
+import type { IAutoMovieFluidSprayParticle } from "@automovie/interface";
+import { AutoMovieRenderFrameGrid } from "@automovie/render";
 
 /**
  * A take's figures seen orthographically from a named view, as flat capsules:
@@ -38,14 +40,29 @@ export namespace FigureProjection {
 
   /** Every figure at one instant, with each figure's hip in the world for the floor, and every prop's frame. */
   export interface IFrame {
+    /** The sample's film second, used by timed prop appearances. */
+    seconds: number;
+
     /** The figures, in the take's order. */
     figures: IFigure[];
 
     /** Each figure's hip, world metres. */
     hips: [number, number, number][];
 
-    /** Each prop's frame in the world, in the take's order. */
-    props: SceneTrack.IPlacement[];
+    /** Each prop's world frame followed by its model-local part frames. */
+    props: SceneTrack.IPlacement[][];
+
+    /** World-space triples of each drawn water surface at this second. */
+    water: readonly number[][];
+
+    /** Each live fountain particle at this second. */
+    spray: readonly IAutoMovieFluidSprayParticle[];
+
+    /** World-space triples of the projected cloth, when one was baked. */
+    cloth?: readonly number[];
+
+    /** World-space triples of the soft props placed by a human performance. */
+    textiles: readonly (readonly number[])[];
   }
 
   /** One capsule ready to draw. */
@@ -145,7 +162,7 @@ export namespace FigureProjection {
       (_figure: ITake.IFigure, f: number): IFigure => {
         const out: IFigure = {};
         for (const placed of groups[f]!) {
-          const [x, y, z]: [number, number, number] = placed.position;
+          const { x, y, z } = placed.position;
 
           // Human's own frame to the world, by the column-major reflection.
           const p: [number, number, number] = [
@@ -174,11 +191,22 @@ export namespace FigureProjection {
         return out;
       },
     );
-    const props: SceneTrack.IPlacement[] = take.props.map(
-      (_subject: string, i: number): SceneTrack.IPlacement =>
-        groups[take.figures.length + i]![0]!,
+    const props: SceneTrack.IPlacement[][] = groups.slice(take.figures.length);
+    const surfaces: ITake.IWater[] = take.water ?? [];
+    const frame: number = surfaces.length === 0 && take.cloth === undefined && take.textiles === undefined ? 0 : AutoMovieRenderFrameGrid.nearest(
+      seconds, take.duration, take.track.fps, take.track.frames - 1,
     );
-    return { figures, hips, props };
+    return {
+      seconds, figures, hips, props,
+      water: surfaces.map((water) =>
+        water.surfaces[water.surfaces.length === 1 ? 0 : frame]!.mesh.positions),
+      spray: surfaces.flatMap((water) => water.spray?.[frame]?.particles ?? []),
+      cloth: take.cloth?.frames[frame]?.mesh.positions,
+      textiles: (take.textiles ?? []).flatMap(({ frames }) => {
+        const positions = frames[frame]?.mesh.positions;
+        return positions === undefined ? [] : [positions];
+      }),
+    };
   }
 
   /**
@@ -193,16 +221,16 @@ export namespace FigureProjection {
     frame: SceneTrack.IPlacement,
   ): [number, number, number] {
     const [x, y, z]: readonly [number, number, number] = point;
-    const [qx, qy, qz, qw]: [number, number, number, number] = frame.rotation;
+    const { x: qx, y: qy, z: qz, w: qw } = frame.rotation;
 
     // Rotate by the unit quaternion, then translate.
     const tx: number = 2 * (qy * z - qz * y);
     const ty: number = 2 * (qz * x - qx * z);
     const tz: number = 2 * (qx * y - qy * x);
     return [
-      x + qw * tx + (qy * tz - qz * ty) + frame.position[0],
-      y + qw * ty + (qz * tx - qx * tz) + frame.position[1],
-      z + qw * tz + (qx * ty - qy * tx) + frame.position[2],
+      x + qw * tx + (qy * tz - qz * ty) + frame.position.x,
+      y + qw * ty + (qz * tx - qx * tz) + frame.position.y,
+      z + qw * tz + (qx * ty - qy * tx) + frame.position.z,
     ];
   }
 

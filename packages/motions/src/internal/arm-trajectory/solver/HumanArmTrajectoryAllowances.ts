@@ -435,8 +435,8 @@ export function HumanArmTrajectoryAllowances(
   // the other forearm) is the same pair contact, kept by the ratio as the
   // arms close into it and part from it; on the hold it rests no deeper
   // than where the segments meet at the goal's own solution (the ratio's
-  // whole depth, `IRest`), where a shared grasp's segments close on the
-  // object between them unbounded.
+  // whole depth, `IRest`). The film's existing soft depth bounds each fitted
+  // overlap. A grasp without a fitted witness adds no depth.
   const grasping: boolean =
     problem.arms.length === 2 &&
     problem.arms.every((arm: Arm): boolean => (arm.grasp ?? []).length !== 0);
@@ -515,11 +515,14 @@ export function HumanArmTrajectoryAllowances(
         ): (Float64Array | undefined)[] => {
           const theirs: IAutoMovieMotionHumanArmGeometry.IShape[] =
             prepareHumanArmColliderReaders(frames[1 - a]![k]!)(held[1 - a]!);
+          const distances: readonly AutoMovieEnginePhysics.SegmentDistance[] = theirs.map(
+            ({ shape, pose }) => AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(shape)(pose),
+          );
           return meeting[a]!.map((meets: boolean, own: number): Float64Array | undefined =>
             meets
               ? Float64Array.from(
-                  theirs,
-                  (s: IAutoMovieMotionHumanArmGeometry.IShape): number => {
+                  distances,
+                  (distance: AutoMovieEnginePhysics.SegmentDistance): number => {
                     let deepest: number = 0;
                     ownArm.probes.forEach(
                       (
@@ -532,8 +535,7 @@ export function HumanArmTrajectoryAllowances(
                         )
                           deepest = Math.max(
                             deepest,
-                            r -
-                              AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(s.shape)(s.pose)(p, p),
+                            r - distance(p, p),
                           );
                       },
                     );
@@ -556,15 +558,11 @@ export function HumanArmTrajectoryAllowances(
     const s: number = segmentIndex(own);
     const o: number = segmentIndex(other);
     const shared: boolean = grasping && grasps[a]![s]! && grasps[1 - a]![o]!;
-    if (!shared && !crossed[a]![s]![o]!) return undefined;
-    const depth: Float64Array | undefined = depths[k]![a]?.[s];
-    // On the hold a declared rest meets at the goal's own depth; without a
-    // goal solution to read it from, it stays unbounded as a grasp's.
-    if (holding[k]!)
-      return shared || depth === undefined ? Infinity : depth[shape]!;
-    const ratio: number = ratios[k]!;
-    if (ratio <= 0) return 0;
-    return depth === undefined ? 0 : ratio * depth[shape]!;
+    const restsHere: boolean = crossed[a]![s]![o]!;
+    if (!shared && !restsHere) return undefined;
+    if (holding[k]! && !restsHere) return 0;
+    const depth: number = Math.min(skin, depths[k]![a]?.[s]?.[shape] ?? 0);
+    return holding[k]! ? depth : ratios[k]! * depth;
   };
 
   return { rested, allowed, between, lying, inside, grasped };

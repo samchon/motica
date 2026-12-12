@@ -1,8 +1,5 @@
 /** A tethered fall's measure (`AutoMovieMotionHumanFlight.measureTether`). */
 export interface IAutoMovieMotionHumanFlightTethered {
-  /** Measured. */
-  success: true;
-
   /** Seconds from the jump to the cord's going taut. */
   taut: number;
 

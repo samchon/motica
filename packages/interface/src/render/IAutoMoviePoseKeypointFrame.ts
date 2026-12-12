@@ -9,7 +9,12 @@ import type { IAutoMoviePoseKeypointActor } from "./IAutoMoviePoseKeypointActor"
  * change every frame.
  */
 export interface IAutoMoviePoseKeypointFrame {
-  /** Output frame index, from 0, on the sidecar's `fps` clock. */
+  /**
+   * Output frame index, from 0, on the sidecar's `fps` clock.
+   *
+   * @minimum 0
+   * @multipleOf 1
+   */
   frame: number;
 
   /**

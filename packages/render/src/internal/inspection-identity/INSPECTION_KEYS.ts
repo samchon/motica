@@ -5,6 +5,8 @@ export const INSPECTION_KEYS: readonly string[] = [
   "parts",
   "hide",
   "shade",
+  "depth",
+  "pose",
   "surface",
   "marks",
   "sliver",

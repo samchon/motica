@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@automovie/interface": ["../interface/lib/index.d.ts"]
+    }
+  }
+}

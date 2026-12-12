@@ -1,3 +1,4 @@
+import type { IFixtureFinding } from "./IFixtureFinding";
 import type { IAutoMovieMotionFixture } from "@automovie/interface";
 
 /**
@@ -8,13 +9,12 @@ export function admitFixtureJoint<Link extends string>(
   link: Link,
   axis: string,
   types: readonly string[],
-): IAutoMovieMotionFixture.IFailure | null {
+): IFixtureFinding | null {
   const type: string | undefined = entity.rig.bones.find(
     (bone: (typeof entity.rig.bones)[number]): boolean => bone.bone === link,
   )?.joint.type;
   if (type !== undefined && types.includes(type)) return null;
   return {
-    success: false,
     axis,
     value: link,
     feasible: null,

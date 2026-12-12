@@ -1,10 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { prepareStepFollowSource } from "../prepared-track-sampling/prepareStepFollowSource";
 import type { IFollowSource } from "./IFollowSource";
 import type { IFollowWindow } from "./IFollowWindow";
@@ -13,34 +15,33 @@ import type { IFollowWindow } from "./IFollowWindow";
 export function prepareStepFollowWindow(
   context: IAutoMovieMotionHumanActionContext,
   props: IFollowWindow,
-): IAutoMovieMotionHumanPreparedPart {
-  const partner: string = AutoMovieMotionHumanEntry.partner(context, {
-    partner: props.partner,
-    axis: "partner",
-  });
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const partner: string = props.partner;
+  if (partner === context.subject)
+    return refuseHumanMotion({
+      kind: "participant",
+      axis: "partner",
+      value: partner,
+      reason: `${partner} cannot act with itself`,
+      fix: "set partner to another performer",
+    });
   const anchor: string | undefined = props.anchor;
   if (anchor === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "participant",
       axis: "anchor",
       value: null,
       reason: `the subject ${partner} alone supplies no placed support schedule`,
       fix: "name the partner's earlier placed action in anchor",
     });
-  let placed: IFollowSource;
-  try {
-    placed = props.source ?? context.action(anchor);
-  } catch (error: unknown) {
-    if (!(error instanceof Error)) throw error;
-    throw new AutoMovieMotionHumanRefusal({
-      kind: "participant",
-      axis: "anchor",
-      value: anchor,
-      reason: error.message,
-      fix: "name a partner action placed earlier in the performance",
-    });
-  }
-  return prepareStepFollowSource(
-    context, { ...props, anchor }, placed, partner, () => context.performer(partner).body,
-  ).place();
+  const placed: IAutoMovieResult<IFollowSource, IAutoMovieMotionError, null> = props.source === undefined
+    ? context.action(anchor)
+    : { success: true, value: props.source };
+  if (!placed.success) return placed;
+  const prepared: ReturnType<typeof prepareStepFollowSource> = prepareStepFollowSource(
+    context, { ...props, anchor }, placed.value, partner, () => context.performer(partner).body,
+  );
+  return prepared.success
+    ? withContactWarnings(prepared.value.place(), placed, prepared)
+    : withContactWarnings(prepared, placed);
 }

@@ -1,7 +1,7 @@
 import {
   IAutoMovieBeatEndActorState,
   IAutoMovieSceneNode,
-  type IAutoMovieStagedSetSuccess,
+  type IAutoMovieStagedSet,
 } from "@automovie/interface";
 
 import type { IPriorActors } from "./IPriorActors";
@@ -10,9 +10,9 @@ import type { IPriorActors } from "./IPriorActors";
  * Carry prior articulation onto the resumed scene's opening frame.
  */
 export function resumePoses(
-  staged: IAutoMovieStagedSetSuccess,
+  staged: IAutoMovieStagedSet,
   prior: IPriorActors | null,
-): IAutoMovieStagedSetSuccess {
+): IAutoMovieStagedSet {
   if (prior === null) return staged;
   return {
     ...staged,

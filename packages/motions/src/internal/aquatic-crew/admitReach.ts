@@ -3,6 +3,7 @@ import {
   AutoMovieEngineVector3,
 } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanAquaticCrew,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
@@ -10,7 +11,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanGrip } from "../../authoring/AutoMovieMotionHumanGrip";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { SCULL_CATCH_LEAN as PREPARE_SCULL_STATION_SCULL_CATCH_LEAN } from "../aquatic-ensemble/prepare-scull-station/SCULL_CATCH_LEAN";
 import { SCULL_FINISH_LEAN as PREPARE_SCULL_STATION_SCULL_FINISH_LEAN } from "../aquatic-ensemble/prepare-scull-station/SCULL_FINISH_LEAN";
 import { prepareScullStretcher } from "../aquatic-ensemble/prepare-scull-station/prepareScullStretcher";
@@ -18,13 +18,16 @@ import { humanPostureHeadingAngles } from "../body-kinematics/humanPostureHeadin
 import { prepareRoot as seatedPrepareRoot } from "../seated-placement/seated/prepareRoot";
 import { prepareResolveHumanTrunk } from "../trunk-pose/prepareResolveHumanTrunk";
 import { band as sitPlaceBand } from "../vehicle-transfers/sit-place/band";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /** Check the wrists and sole balls against the seated body's key reach. */
 export function admitReach(
   station: IAutoMovieMotionHumanAquaticCrew.IStation,
   first: IAutoMovieMotionHumanAquaticCrew.IStationFrame,
   finish: IAutoMovieMotionHumanAquaticCrew.IStationFrame,
-): void {
+  catchTime?: number,
+  extractionTime?: number,
+): readonly IAutoMovieMotionError[] {
   const { body } = station;
   const root: ReturnType<typeof seatedPrepareRoot> = seatedPrepareRoot(body);
   const pose: ReturnType<typeof prepareResolveHumanTrunk> =
@@ -43,6 +46,7 @@ export function admitReach(
     finish,
   ];
   const armLength: number = body.measure.upperArm + body.measure.forearm;
+  const errors: IAutoMovieMotionError[] = [];
   function posture(
     frame: IAutoMovieMotionHumanAquaticCrew.IStationFrame,
     lean: number,
@@ -79,28 +83,31 @@ export function admitReach(
         key[hip]!.worldPosition,
         footAt(ankle.position, ankle.rotation).ankle,
       );
-      if (distance < near || distance > far) refuse(foot, i);
+      if (distance < near || distance > far) refuse(foot, i, ankle);
       if (
         AutoMovieEngineVector3.distance(
           key[shoulder]!.worldPosition,
           wristAt(wrist.position, wrist.rotation).point,
         ) > armLength
       )
-        refuse(grip, i);
+        refuse(grip, i, wrist);
     }
   }
+  return errors;
+
   function refuse(
     contact: keyof IAutoMovieMotionHumanAquaticCrew.IStationIdentity,
     key: number,
-  ): never {
+    frame: IAutoMovieRigidTransform,
+  ): void {
     const site: string = station[contact];
-    throw new AutoMovieMotionHumanRefusal({
+    errors.push(toHumanMotionError({
       kind: "reach",
       performer: station.performer,
       axis: "hull.site",
       value: site,
       reason: `the seated performer cannot reach ${site} at ${key === 0 ? "the catch" : "extraction"}`,
       fix: "move this site within the performer's seated reach",
-    });
+    }, key === 0 ? catchTime : extractionTime, frame.position));
   }
 }

@@ -55,14 +55,14 @@ describe("searchIllinoisRoot", () => {
     ] satisfies [number, number][]) {
       const found: IAutoMovieRootSearch = searchIllinoisRoot(square, a, b, 1e-14, 100);
       assert.ok(
-        found.success && Math.abs(found.value - Math.SQRT2) <= 1e-12,
+        found.success && typeof found.value === "number" && Math.abs(found.value - Math.SQRT2) <= 1e-12,
         `[${a}, ${b}]`,
       );
     }
     const steep = (x: number): number => Math.exp(x) - 2;
     const found: IAutoMovieRootSearch = searchIllinoisRoot(steep, 0, 5, 1e-12, 20);
     assert.ok(
-      found.success &&
+      found.success && typeof found.value === "number" &&
         Math.abs(steep(found.value)) <= 1e-12 &&
         Math.abs(found.value - Math.LN2) <= 1e-12,
       "stagnation",
@@ -86,8 +86,7 @@ describe("searchIllinoisRoot", () => {
 
   test("refuses same-sign ends and stops at the first unread argument", () => {
     const asked: number[] = [];
-    assert.deepStrictEqual(
-      [
+    const refused: IAutoMovieRootSearch[] = [
         searchIllinoisRoot(
           (x: number): number | null => (x === 2 ? null : square(x)),
           0,
@@ -106,11 +105,17 @@ describe("searchIllinoisRoot", () => {
           10,
         ),
         searchIllinoisRoot((x: number): number => x * x + 1, -1, 1, 1e-12, 10),
-      ],
+    ];
+    assert.deepStrictEqual(
+      refused.map((result) => {
+        assert.ok(!result.success);
+        assert.equal(result.errors.length, 1);
+        return result.value;
+      }),
       [
-        { success: false, type: "evaluation", at: 2 },
-        { success: false, type: "evaluation", at: 1 },
-        { success: false, type: "bracket" },
+        { type: "evaluation", at: 2 },
+        { type: "evaluation", at: 1 },
+        { type: "bracket" },
       ],
     );
     // The first chord of x^2 - 2 over [0, 2] is (0 * 2 - 2 * -2) / (2 + 2) = 1.

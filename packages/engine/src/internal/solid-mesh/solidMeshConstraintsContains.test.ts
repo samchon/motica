@@ -1,6 +1,7 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { AutoMovieVector2Tuple, IAutoMovieResult } from "@automovie/interface";
+import type { AutoMovieVector2Tuple, IAutoMovieGeometryError, IAutoMovieResult } from "@automovie/interface";
 
 import { solidMeshConstraintsContains } from "./solidMeshConstraintsContains";
 
@@ -11,8 +12,8 @@ const VERTICES: ReadonlyMap<number, Readonly<AutoMovieVector2Tuple>> = new Map<n
   [3, [1, 1]],
 ]);
 
-function value(result: IAutoMovieResult<boolean>): boolean | string {
-  return result.success ? result.value : result.reason;
+function value(result: IAutoMovieResult<boolean, IAutoMovieGeometryError, null>): boolean | string {
+  return result.success ? result.value : readGeometryFailureReason(result);
 }
 
 describe("solidMeshConstraintsContains", (): void => {

@@ -14,7 +14,12 @@ export interface IAutoMovieCameraInspection {
    */
   framing: IAutoMovieCameraInspection.Framing;
 
-  /** Source-authored maximum occluded fraction, inclusive and in [0, 1]. */
+  /**
+   * Source-authored maximum occluded fraction, inclusive and in [0, 1].
+   *
+   * @minimum 0
+   * @maximum 1
+   */
   maxOcclusionRatio?: number;
 
   /** Checked rays that meet the subject's admitted surface. */
@@ -47,8 +52,14 @@ export namespace IAutoMovieCameraInspection {
     /** Rays that met the subject with no potential intervening surface found. */
     clear: number;
 
+    /** Rays that met the subject but could not establish depth order. */
+    uncertain?: number;
+
     /** Camera-visible blocker hit in world metres, when available. */
     blocker?: IAutoMovieVector3;
+
+    /** Inspection path of the mesh at `blocker`. */
+    blockerPath?: string;
   }
 
   /** Pixel counts using the same pose, projection, clipping and output raster. */

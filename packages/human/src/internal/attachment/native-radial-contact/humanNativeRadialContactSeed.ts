@@ -67,11 +67,11 @@ export function humanNativeRadialContactSeed(line: (s: number) => readonly numbe
         1e-9 * Math.max(1, Math.abs(high)),
         64,
       );
-    if (!found.success)
-      throw new Error(
-        `radial contact: the seed line leaves the host's station domain at ${found.at} mm while its crossing is refined`,
-      );
-    return found.value;
+    if (found.success && typeof found.value === "number") return found.value;
+    const reason: string = found.success
+      ? "The root search supplied no converged station."
+      : found.errors[0]!.reason;
+    throw new Error(`radial contact: the seed line's crossing could not be refined. ${reason}`);
   }
   let previous: number = from;
   let before: number | null = inside(from);

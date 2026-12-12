@@ -35,6 +35,8 @@ export namespace IAutoMovieRecordPhysicalContact {
     /**
      * Positive native integration duration represented by this sample, seconds;
      * contributions merged at one instant must use the same duration.
+     *
+     * @exclusiveMinimum 0
      */
     dt: number;
 
@@ -53,6 +55,8 @@ export namespace IAutoMovieRecordPhysicalContact {
     /**
      * Positive measured normal impulse in N s before explicit response gains;
      * caller owns finite-value admission.
+     *
+     * @exclusiveMinimum 0
      */
     impulse: number;
 

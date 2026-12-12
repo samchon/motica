@@ -11,16 +11,20 @@ import { addEdgeStagePoleBladeProp } from "./addEdgeStagePoleBladeProp";
 import { addOutlineStagePoleBladeProp } from "./addOutlineStagePoleBladeProp";
 import { addRearStagePoleBladeProp } from "./addRearStagePoleBladeProp";
 import { buildStageShaftConstruction } from "./buildStageShaftConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
+import { STAGE_POLE_BLADE_PROP_KINDS } from "./STAGE_POLE_BLADE_PROP_KINDS";
 
 /** Padded pole-blade silhouette. */
 export function createStagePoleBladePropArchetype(
   params: AutoMovieArchetypeStagePoleBladeProp.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeStagePoleBladeProp.Affordance,
   AutoMovieArchetypeStagePoleBladeProp.Dimension
 > {
   const kind: AutoMovieArchetypeStagePoleBladeProp.Kind = params.kind;
+  if (!STAGE_POLE_BLADE_PROP_KINDS.includes(kind))
+    return refuseArchetypeVariant("stagePoleBladeProp", "kind", kind, STAGE_POLE_BLADE_PROP_KINDS);
   const blade: IStagePoleBladePropBlade = STAGE_POLE_BLADE_PROP_BLADES[kind];
   return buildStageShaftConstruction(
     kind,

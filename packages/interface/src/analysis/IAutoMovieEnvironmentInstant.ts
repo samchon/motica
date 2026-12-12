@@ -40,6 +40,9 @@ export interface IAutoMovieEnvironmentInstant {
   /**
    * Outdoor relative humidity as a `[0, 1]` fraction, or `null`. No solver
    * reads it yet.
+   *
+   * @minimum 0
+   * @maximum 1
    */
   outdoorRelativeHumidity: number | null;
 }

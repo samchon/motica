@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieMeshQueryBudget,
   IAutoMovieMeshSeparationQuery,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -26,29 +28,32 @@ describe("mesh separation snapshots", () => {
     for (const representation of ["source", "float32"] as const) {
       const mutableIndices: number[] = indices.slice();
       const mutableFirst: number[] = first.slice();
-      const snapshot = prepareMeshSeparationQuery(
+      const prepared: ReturnType<typeof prepareMeshSeparationQuery> = prepareMeshSeparationQuery(
         26,
         mutableIndices,
         representation,
       );
+      assert.ok(prepared.success);
       mutableIndices.fill(0);
-      const original: IAutoMovieMeshSeparationQuery = snapshot(mutableFirst);
-      const moved: IAutoMovieMeshSeparationQuery = snapshot(second);
+      const original: ReturnType<typeof prepared.value> = prepared.value(mutableFirst);
+      const moved: ReturnType<typeof prepared.value> = prepared.value(second);
+      assert.ok(original.success && moved.success);
       mutableFirst.fill(100);
       const checks: [IAutoMovieMeshSeparationQuery, number][] = [
-        [moved, 5], [original, 10], [moved, 5],
+        [moved.value, 5], [original.value, 10], [moved.value, 5],
       ];
       for (const [query, witness] of checks) {
         const budget: IAutoMovieMeshQueryBudget = { remaining: 12 };
         assert.deepEqual(
-          query.separated([point], { clearance: 15, budget }),
+          query.separated([point], { clearance: 15, budget }).value,
           { certified: false, witness },
         );
         assert.equal(budget.remaining, 0);
-        assert.throws(
-          () => query.separated([point], { clearance: 15, budget: { remaining: 11 } }),
-          /exhausted its shared geometry budget/,
-        );
+        const exhausted: ReturnType<IAutoMovieMeshSeparationQuery["separated"]> =
+          query.separated([point], { clearance: 15, budget: { remaining: 11 } });
+        assert.ok(!exhausted.success);
+        assert.equal(exhausted.value, null);
+        assert.match(exhausted.errors[0]!.reason, /exhausted its shared geometry budget/);
       }
     }
   });
@@ -65,7 +70,8 @@ describe("mesh separation snapshots", () => {
         return Reflect.get(target, key, receiver);
       },
     });
-    const snapshot = prepareMeshSeparationQuery(30, indices);
+    const prepared: ReturnType<typeof prepareMeshSeparationQuery> = prepareMeshSeparationQuery(30, indices);
+    assert.ok(prepared.success);
     // Binding copies the 60 indices once.
     assert.equal(reads, 60);
     const point: IAutoMovieVector3 = { x: 0, y: 0, z: -1 };
@@ -74,11 +80,14 @@ describe("mesh separation snapshots", () => {
       for (let vertex: number = 0; vertex < 30; ++vertex)
         positions.push(vertex, step * (vertex % 3), 0);
       // Every triangle lies in z = 0, so the point stands 1 m below.
+      const snapshot: IAutoMovieResult<IAutoMovieMeshSeparationQuery, IAutoMovieGeometryError, null> =
+        prepared.value(positions);
+      assert.ok(snapshot.success);
       assert.equal(
-        snapshot(positions).separated([point], {
+        snapshot.value.separated([point], {
           clearance: 0.5,
           budget: { remaining: 100 },
-        }).certified,
+        }).value?.certified,
         true,
       );
     }
@@ -88,11 +97,15 @@ describe("mesh separation snapshots", () => {
   });
 
   test("refuses an unbound vertex or a snapshot with different cardinality", () => {
-    assert.throws(
-      () => prepareMeshSeparationQuery(1, [0, 0, 1]),
-      /indexes a vertex the mesh does not carry/,
-    );
-    const snapshot = prepareMeshSeparationQuery(1, [0, 0, 0]);
-    assert.throws(() => snapshot([0, 0, 0, 0, 0, 0]), /bound number of positions/);
+    const unbound: ReturnType<typeof prepareMeshSeparationQuery> = prepareMeshSeparationQuery(1, [0, 0, 1]);
+    assert.ok(!unbound.success);
+    assert.equal(unbound.value, null);
+    assert.match(unbound.errors[0]!.reason, /indexes a vertex the mesh does not carry/);
+    const prepared: ReturnType<typeof prepareMeshSeparationQuery> = prepareMeshSeparationQuery(1, [0, 0, 0]);
+    assert.ok(prepared.success);
+    const mismatch: ReturnType<typeof prepared.value> = prepared.value([0, 0, 0, 0, 0, 0]);
+    assert.ok(!mismatch.success);
+    assert.equal(mismatch.value, null);
+    assert.match(mismatch.errors[0]!.reason, /bound number of positions/);
   });
 });

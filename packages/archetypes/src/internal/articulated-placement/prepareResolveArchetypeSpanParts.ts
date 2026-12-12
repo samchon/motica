@@ -4,7 +4,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 
 /**
@@ -16,32 +17,22 @@ import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
  * @param read Shared endpoint-state owner, reading the current dependency
  *   pose.
  * @returns Current line geometry and states in declaration order.
- * @throws {AutoMovieArchetypeRefusal} For missing or non-cylinder line parts,
+ * Returns findings for missing or non-cylinder line parts,
  *   duplicate declarations or cyclic line attachments.
  */
 export function prepareResolveArchetypeSpanParts(
   archetype: string,
   spans: readonly AutoMovieArchetypeSpan.ISpan[],
   rest: readonly IAutoMovieModelPart[],
-): (
-  parts: IAutoMovieModelPart[],
-  read: (
-    span: AutoMovieArchetypeSpan.ISpan,
-    current: readonly IAutoMovieModelPart[],
-  ) => AutoMovieArchetypeSpan.IState,
-) => IResolveArchetypeSpanPartsResult {
+): AutoMovieArchetype.IAdmission<ResolveArchetypeSpanParts> {
   const indices: Map<string, number> = new Map();
-  const partIndices: Map<string, number> = new Map(
-    rest.map((part: IAutoMovieModelPart, index: number): [string, number] => [
-      part.id,
-      index,
-    ]),
-  );
+  const partIndices: Map<string, number> = new Map();
+  for (const [index, part] of rest.entries()) partIndices.set(part.id, index);
   const places: number[] = [];
   for (let index: number = 0; index < spans.length; index++) {
     const span: AutoMovieArchetypeSpan.ISpan = spans[index]!;
     if (indices.has(span.id))
-      refuse(span.id, "a span id must be declared only once");
+      return refuse(span.id, "a span id must be declared only once");
     const partIndex: number | undefined = partIndices.get(span.id);
     const part: IAutoMovieModelPart | undefined =
       partIndex === undefined ? undefined : rest[partIndex];
@@ -49,7 +40,7 @@ export function prepareResolveArchetypeSpanParts(
       part?.geometry.type !== "primitive" ||
       part.geometry.shape.type !== "cylinder"
     )
-      refuse(span.id, "a declared span requires its actual cylinder part");
+      return refuse(span.id, "a declared span requires its actual cylinder part");
     indices.set(span.id, index);
     places.push(partIndex!);
   }
@@ -73,19 +64,21 @@ export function prepareResolveArchetypeSpanParts(
       incoming[follower] = incoming[follower]! - 1;
       if (incoming[follower] === 0) ready.push(follower);
     }
-  return (parts, read) => {
+  const value: ResolveArchetypeSpanParts = (parts, read) => {
     const current: IAutoMovieModelPart[] = [...parts];
     const states: AutoMovieArchetypeSpan.IState[] = [];
     for (const index of ready) {
       const span: AutoMovieArchetypeSpan.ISpan = spans[index]!;
-      const state: AutoMovieArchetypeSpan.IState = read(span, current);
+      const outcome = read(span, current);
+      if (!outcome.success) return outcome;
+      const state: AutoMovieArchetypeSpan.IState = outcome.value;
       const partIndex: number = places[index]!;
       const part: IAutoMovieModelPart = current[partIndex]!;
       if (
         part.geometry.type !== "primitive" ||
         part.geometry.shape.type !== "cylinder"
       )
-        refuse(
+        return refuse(
           span.id,
           "the line's admitted primitive was lost during dependency resolution",
         );
@@ -121,15 +114,13 @@ export function prepareResolveArchetypeSpanParts(
       states[index] = state;
     }
     if (ready.length !== spans.length)
-      refuse(
+      return refuse(
         "span",
         "cyclic span attachments have no independent current-frame solution",
       );
-    return {
-      parts: current,
-      states,
-    };
+    return { success: true, value: { parts: current, states } };
   };
+  return { success: true, value };
 
   /**
    * Preserve ordinary arithmetic order while avoiding an overflowing same-sign
@@ -145,8 +136,8 @@ export function prepareResolveArchetypeSpanParts(
    * A malformed physical dependency is a producer/request error, never a
    * fallback pose.
    */
-  function refuse(id: string, reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+  function refuse(id: string, reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: id,
@@ -157,6 +148,14 @@ export function prepareResolveArchetypeSpanParts(
     });
   }
 }
+
+type ResolveArchetypeSpanParts = (
+  parts: IAutoMovieModelPart[],
+  read: (
+    span: AutoMovieArchetypeSpan.ISpan,
+    current: readonly IAutoMovieModelPart[],
+  ) => AutoMovieArchetype.IAdmission<AutoMovieArchetypeSpan.IState>,
+) => AutoMovieArchetype.IAdmission<IResolveArchetypeSpanPartsResult>;
 
 /** The model with its flexible lines rebuilt. */
 interface IResolveArchetypeSpanPartsResult {

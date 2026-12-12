@@ -13,7 +13,8 @@ export interface IPrepareQuadrupedPoseBinding {
   part: IAutoMovieModelPart;
 
   /**
-   * Bone whose rigid delta carries this part.
+   * Bone whose rigid delta carries this part; none for a part-skinned part,
+   * which stays where the model has it.
    */
-  bone: AutoMovieArchetypeQuadrupedBody.Bone;
+  bone: AutoMovieArchetypeQuadrupedBody.Bone | undefined;
 }

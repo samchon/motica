@@ -24,10 +24,16 @@ export namespace IAutoMovieRecoveryChartMap {
     /**
      * Positive absolute residual tolerance for the reconstructed normalized
      * Laplacian equations.
+     *
+     * @exclusiveMinimum 0
      */
     tolerance: number;
 
-    /** Positive iteration cap for each coordinate solve. */
+    /**
+     * Positive iteration cap for each coordinate solve.
+     *
+     * @exclusiveMinimum 0
+     */
     maxIterations: number;
   }
 
@@ -68,9 +74,19 @@ export namespace IAutoMovieRecoveryChartMap {
   export interface IInputFixedItem {
     /** Original observation vertex selected as a fixed chart anchor. */
     vertex: number;
-    /** Fixed U coordinate in [0, 1]. */
+    /**
+     * Fixed U coordinate in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     u: number;
-    /** Fixed V coordinate in [0, 1]. */
+    /**
+     * Fixed V coordinate in [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     v: number;
   }
 }

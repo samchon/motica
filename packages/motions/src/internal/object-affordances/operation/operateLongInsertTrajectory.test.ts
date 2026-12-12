@@ -5,12 +5,13 @@ import type {
   IAutoMovieMotionHumanOperateState,
   IAutoMovieMotionTarget,
 } from "@automovie/interface";
-import { AutoMovieMotionHumanRefusal } from "../../../index";
 import { operateLongInsertTrajectory } from "./operateLongInsertTrajectory";
 import type { IProps as IOperateLongInsertTrajectoryProps } from "./operate-long-insert-trajectory/IProps";
 import type { IResult as IOperateLongInsertTrajectoryResult } from "./operate-long-insert-trajectory/IResult";
 import type { ISegment as IOperateLongInsertTrajectorySegment } from "./operate-long-insert-trajectory/ISegment";
 import { prepare as operateStatePrepare } from "./operate-state/prepare";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 namespace part_operate_long_insert_trajectory {
   /** Rounding of a few sums, metres. */
@@ -55,7 +56,7 @@ namespace part_operate_long_insert_trajectory {
     function trajectory(
       asked: Partial<IOperateLongInsertTrajectoryProps>,
     ): IOperateLongInsertTrajectoryResult {
-      return operateLongInsertTrajectory({ ...props, ...asked });
+      return requireMotionValue(operateLongInsertTrajectory({ ...props, ...asked }));
     }
     function kinds(result: IOperateLongInsertTrajectoryResult): string[] {
       return result.segments.map(
@@ -85,14 +86,7 @@ namespace part_operate_long_insert_trajectory {
         nclose(drawn.segments[1]!.to.uA, 0.3, ROUNDING) &&
         nclose(drawn.segments[1]!.to.uB, 0.4, ROUNDING), "drawn out");
     function refused(asked: Partial<IOperateLongInsertTrajectoryProps>): boolean {
-      try {
-        trajectory(asked);
-      } catch (error: unknown) {
-        return (
-          error instanceof AutoMovieMotionHumanRefusal && error.axis === "kind"
-        );
-      }
-      return false;
+      return readMotionFinding(operateLongInsertTrajectory({ ...props, ...asked })).axis === "kind";
     }
     assert.ok(refused({ depth: 1.4 }) &&
         refused({

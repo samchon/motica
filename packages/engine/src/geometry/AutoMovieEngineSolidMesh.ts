@@ -1,6 +1,8 @@
 import type {
-  AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidMesh,
+  IAutoMovieSolidMeshPlan,
 } from "@automovie/interface";
 
 import { solidMeshCreate } from "../internal/solid-mesh/solidMeshCreate";
@@ -21,7 +23,7 @@ export namespace AutoMovieEngineSolidMesh {
   export function face(
     mesh: IAutoMovieSolidMesh.IMesh,
     input: IAutoMovieSolidMesh.IFace,
-  ): IAutoMovieSolidMesh.IOpen[] {
+  ): IAutoMovieResult<IAutoMovieSolidMesh.IOpen[], IAutoMovieGeometryError | IAutoMovieSolidMeshPlan.IError, IAutoMovieSolidMesh.IOpen[] | null> {
     return solidMeshFace(mesh, input);
   }
 
@@ -29,7 +31,7 @@ export namespace AutoMovieEngineSolidMesh {
   export function evaluate(
     mesh: IAutoMovieSolidMesh.IMesh,
     index: number,
-  ): AutoMovieVector3Tuple {
+  ): ReturnType<IAutoMovieSolidMesh.IOwner["point"]> {
     return solidMeshEvaluate(mesh, index);
   }
 }

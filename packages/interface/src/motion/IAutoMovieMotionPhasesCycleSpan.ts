@@ -17,7 +17,12 @@ export interface IAutoMovieMotionPhasesCycleSpan {
   /** The cycle's name on that entity. */
   cycle: string;
 
-  /** The cycle share the phase opens at, in [0, 1). */
+  /**
+   * The cycle share the phase opens at, in [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
+   */
   start: number;
 
   /**

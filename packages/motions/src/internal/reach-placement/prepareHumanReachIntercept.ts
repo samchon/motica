@@ -1,14 +1,15 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionGoal,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanIntercept,
-  IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { prepareCandidates } from "./prepare-human-reach-intercept/prepareCandidates";
 import type { IArm } from "./prepare-human-reach-intercept/IArm";
 import type { IFlight } from "./prepare-human-reach-intercept/IFlight";
 import { SIDES } from "./prepare-human-reach-intercept/SIDES";
@@ -22,27 +23,16 @@ import { readHumanNumericDefault as defaulted } from "./readHumanNumericDefault"
 export function prepareHumanReachIntercept(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanIntercept.ISolve,
-): IAutoMovieMotionHumanIntercept.IIntercept {
-  const flight: IFlight = read(context, props);
-  const placed: readonly IAutoMovieMotionHumanPreparedPart[] =
-    context.beneath ?? [];
-  const beneath: readonly IAutoMovieMotionHumanPreparedPart[] =
-    props.beneath === undefined || placed.includes(props.beneath)
-      ? placed
-      : [...placed, props.beneath];
-  const posture: ((t: number) => IAutoMovieMotionHumanPosture) | undefined =
-    beneath.length === 0
-      ? context.carrier?.posture
-      : prepareHumanBeneath({ ...context, beneath });
-  let previous: number | undefined;
-  let posed: IAutoMovieMotionHumanPosture | undefined;
-  function carriedAt(t: number): IAutoMovieMotionHumanPosture | undefined {
-    if (previous !== t) {
-      previous = t;
-      posed = posture?.(t);
-    }
-    return posed;
-  }
+): IAutoMovieResult<IAutoMovieMotionHumanIntercept.IIntercept, IAutoMovieMotionError, null> {
+  if (props.sides?.length === 0)
+    return refuseHumanMotion({
+      performer: context.subject, kind: "parameter", axis: "sides", value: [],
+      reason: "an interception needs at least one receiving hand",
+      fix: "name a receiving side or omit sides to allow both hands",
+    }, context.offset + props.start);
+  const prepared: ReturnType<typeof read> = read(context, props);
+  if (!prepared.success) return prepared;
+  const flight: IFlight = prepared.value;
   // A catching arm meets the prop with the elbow kept bent at least the
   // defaults' margin, so it has room left to give.
   const bent: IAutoMovieMotionHumanDefault.INumbered = defaulted(
@@ -56,15 +46,19 @@ export function prepareHumanReachIntercept(
   };
   const arms: IArm[] = (props.sides ?? SIDES).map(
     (side: AutoMovieHumanSide): IArm =>
-      prepareArm(context, side, flight, margin, carriedAt),
+      prepareArm(context, side, flight, margin),
   );
-  return props.time === undefined
-    ? earliest(props, flight, arms, defaults)
+  const candidates: ReturnType<typeof prepareCandidates> = prepareCandidates(context, props, flight, arms);
+  const result: ReturnType<typeof earliest> = props.time === undefined
+    ? earliest(props, flight, arms, candidates, defaults)
     : pinned(
         props.time,
         flight,
-        arms,
+        candidates,
         defaults,
         props.reachAxis === "partner" ? props.anchor : undefined,
+        context.offset,
       );
+  const warnings: readonly IAutoMovieMotionError[] = [...(prepared.warnings ?? []), ...(result.warnings ?? [])];
+  return { ...result, ...(warnings.length === 0 ? {} : { warnings }) };
 }

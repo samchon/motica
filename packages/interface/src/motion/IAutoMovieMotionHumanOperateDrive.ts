@@ -1,3 +1,5 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieMotionError } from "../errors/IAutoMovieMotionError";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { IAutoMovieMotionHumanOperate } from "./IAutoMovieMotionHumanOperate";
 import type { IAutoMovieMotionHumanOperateMechanismHinge } from "./IAutoMovieMotionHumanOperateMechanismHinge";
@@ -66,12 +68,12 @@ export namespace IAutoMovieMotionHumanOperateDrive {
      * @param ratio 0 at the stroke's start, 1 at its end.
      * @param t The film second the prop is read at; the operation's start
      *   when absent.
-     * @returns The point and outward normal.
+     * @returns The point and outward normal with any findings at this second. A blocked part may retain its displayed place.
      */
     place(
       ratio: number,
       t?: number,
-    ): IAutoMovieMotionHumanOperateDrive.IPlace;
+    ): IAutoMovieResult<IPlace, IAutoMovieMotionError, IPlace | null>;
 
     /**
      * A hinge articulation's own line at the stroke's start, world: a point of

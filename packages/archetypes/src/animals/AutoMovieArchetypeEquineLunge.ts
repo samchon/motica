@@ -1,3 +1,5 @@
+import type { IAutoMovieArchetypeError, IAutoMovieResult } from "@automovie/interface";
+
 import type { AutoMovieArchetype } from "../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeRide } from "../core/AutoMovieArchetypeRide";
 import { rideEquineLungeArchetype } from "../internal/equine-body-placement/rideEquineLungeArchetype";
@@ -56,7 +58,11 @@ export namespace AutoMovieArchetypeEquineLunge {
     /** The gait the laps are worked at. */
     gait: AutoMovieArchetypeQuadrupedGait.Gait;
 
-    /** Laps of the circle, positive, fractions allowed. */
+    /**
+     * Laps of the circle, positive, fractions allowed.
+     *
+     * @exclusiveMinimum 0
+     */
     laps: number;
 
     /**
@@ -92,13 +98,25 @@ export namespace AutoMovieArchetypeEquineLunge {
     /** The reins in order, alternating sides, at least one. */
     reins: readonly IRein[];
 
-    /** The rate it gathers and loses speed, metres per second squared, positive. */
+    /**
+     * The rate it gathers and loses speed, metres per second squared, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     acceleration: number;
 
-    /** Seconds each quarter turn on the centre takes, positive. */
+    /**
+     * Seconds each quarter turn on the centre takes, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     turn: number;
 
-    /** Seconds it stands facing the handler at each halt, at least 0. */
+    /**
+     * Seconds it stands facing the handler at each halt, at least 0.
+     *
+     * @minimum 0
+     */
     face: number;
   }
 
@@ -107,10 +125,8 @@ export namespace AutoMovieArchetypeEquineLunge {
    *
    * @param animal The equid at rest, as its producer built it.
    * @param params The lunge.
-   * @returns The ride on the film clock from 0.
-   * @throws {AutoMovieArchetypeRefusal} For malformed parameters, two reins on
-   *   one side in a row, or a circle tighter than a work's gait admits; as the
-   *   ride and the stance refuse.
+   * @returns The ride on the film clock from zero, including a playable
+   *   prefix when later work or a stance is refused.
    */
   export function ride<Id extends string, D extends string>(
     animal: AutoMovieArchetype<
@@ -118,9 +134,10 @@ export namespace AutoMovieArchetypeEquineLunge {
       D | AutoMovieArchetypeQuadrupedBody.Dimension
     >,
     params: IParams,
-  ): AutoMovieArchetypeRide.IRide<
-    Id,
-    D | AutoMovieArchetypeQuadrupedBody.Dimension
+  ): IAutoMovieResult<
+    AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension>,
+    IAutoMovieArchetypeError,
+    AutoMovieArchetypeRide.IRide<Id, D | AutoMovieArchetypeQuadrupedBody.Dimension> | null
   > {
     return rideEquineLungeArchetype<Id, D>(animal, params);
   }

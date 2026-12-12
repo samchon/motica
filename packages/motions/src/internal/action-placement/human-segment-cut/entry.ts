@@ -1,39 +1,45 @@
 import type {
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanInterruptRow,
   IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
-import { prepareReadHumanTime } from "../../frame-composition/prepareReadHumanTime";
 import { matches } from "./matches";
+import { toHumanMotionError } from "../../human-refusal-diagnostics/toHumanMotionError";
 
 /** The target's entry in local seconds, at its earliest matching phase event. */
 export function entry(
   motion: Pick<IAutoMovieMotionHumanPrepared, "events" | "end">,
   cut: IAutoMovieMotionHumanInterruptRow,
-): number {
+): IAutoMovieResult<number, IAutoMovieMotionError, null> {
   const marker: string | undefined =
     cut.kind === "phase" ? cut.marker : undefined;
-  if (marker === undefined) return prepareReadHumanTime(motion)(cut.entry);
+  const target: string | number = marker ?? cut.entry;
+  if (typeof target === "number") return { success: true, value: target * motion.end };
   let first: IAutoMovieMotionEvent | undefined;
   for (const event of motion.events)
     if (
-      matches(event.name, marker) &&
+      (marker === undefined ? event.name === target : matches(event.name, marker)) &&
       (first === undefined || event.time < first.time)
     )
       first = event;
   if (first === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return { success: false, value: null, errors: [toHumanMotionError({
       kind: "cut",
       axis: "event",
-      value: marker,
+      value: target,
       feasible: {
         kind: "alternatives",
         values: motion.events.map(({ name }: IAutoMovieMotionEvent): string => name),
       },
-      reason: `the target action publishes no phase marker ${marker}`,
-      fix: "use a marker published by both actions",
-    });
-  return first.time;
+      reason: marker === undefined
+        ? `the action publishes no event named ${target}`
+        : `the target action publishes no phase marker ${marker}`,
+      fix: marker === undefined
+        ? "name one of the action's events, or give the instant as a share from 0 to 1"
+        : "use a marker published by both actions",
+    })] };
+  return { success: true, value: first.time };
 }

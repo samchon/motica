@@ -16,14 +16,12 @@ export namespace AutoMovieArchetypeScenicParadeBanner {
    *   scene-unique id.
    * @param seed Draws any omitted dimensions. Without a seed, use each band's
    *   midpoint.
-   * @returns One framed panel with two pole grips and a front surface site.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension lies outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeScenicParadeBanner.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<ScenicParadeBannerAffordance, ScenicParadeBannerDimension> {
+  ): AutoMovieArchetype.IConstruction<ScenicParadeBannerAffordance, ScenicParadeBannerDimension> {
     return createScenicParadeBannerArchetype(params, seed);
   }
 

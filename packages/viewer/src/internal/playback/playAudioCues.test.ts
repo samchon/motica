@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { AutoMovieViewerAudio } from "../../audio/AutoMovieViewerAudio";
 import { playAudioCues } from "./playAudioCues";
 
 describe("playAudioCues", (): void => {
@@ -102,11 +101,12 @@ describe("playAudioCues", (): void => {
     const bufferA = { duration: 10 } as unknown as AudioBuffer;
     const bufferB = { duration: 4 } as unknown as AudioBuffer;
     const bufferC = { duration: 4 } as unknown as AudioBuffer;
-    const stop: AutoMovieViewerAudio.IStop = playAudioCues({
+    const playback = playAudioCues({
       context,
       decoded: { a: bufferA, b: bufferB, c: bufferC },
       cues: [
         { asset: "a", seconds: 0, gain: 0.5, offsetSeconds: 1 },
+        { asset: "missing", seconds: 4, gain: 1 },
         { asset: "b", seconds: 5, gain: 0.8, durationSeconds: 2, rate: 0.5, pan: -0.75 },
         { asset: "c", seconds: 0, gain: 1, durationSeconds: 1 },
       ],
@@ -114,6 +114,9 @@ describe("playAudioCues", (): void => {
       rate: 2,
     });
 
+    assert(!playback.success && playback.value !== null);
+    assert.equal(playback.errors[0]?.path, "cues[1].asset");
+    const stop = playback.value;
     assert.equal(started.length, 2);
     assert.equal(started[0]!.buffer, bufferA);
     assert.equal(started[0]!.playbackRate, 2);

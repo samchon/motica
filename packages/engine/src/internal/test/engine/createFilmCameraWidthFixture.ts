@@ -158,7 +158,6 @@ export function createFilmCameraWidthFixture(props: {
     const result: ReturnType<typeof AutoMovieEngineShotContract.realizeShotContract> =
       AutoMovieEngineShotContract.realizeShotContract({
         contract: createFilmFacadeContract(props.node),
-        production: null,
         frameFormat: { width: 1920, height: 1080 },
         world: null,
         formations: new Map<string, IAutoMovieFormationDesign>(),
@@ -192,14 +191,13 @@ export function createFilmCameraWidthFixture(props: {
           },
           models: [model],
         },
-        collisions: [],
       });
     return {
-      readable: result.realization.camera.map(
-        (entry: (typeof result.realization.camera)[number]): number =>
+      readable: result.value.camera.map(
+        (entry: (typeof result.value.camera)[number]): number =>
           entry.readableSubjects,
       ),
-      refused: result.diagnostics.length !== 0,
+      refused: !result.success,
     };
   };
   const framesPoint: IWidthFixture["framesPoint"] = (

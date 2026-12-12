@@ -1,3 +1,4 @@
+import { readGeometryFailureReason } from "../../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { chain } from "./chain";
@@ -8,7 +9,7 @@ describe("chain", () => {
   test("refuses a four-quarter source, which declares no touch offset or split", () => {
     const out = chain({ extents: [1, 1, 1, 1], shoulders: [E, E, E, E] });
     assert.equal(out.success, false);
-    if (!out.success) assert.match(out.reason, /four-quarter section/);
+    if (!out.success) assert.match(readGeometryFailureReason(out), /four-quarter section/);
   });
 
   test("prepares an admitted numeric chain of a touch-offset source", () => {

@@ -1,17 +1,17 @@
+import type {
+  IAutoMovieEnvironmentItem,
+  IAutoMovieEnvironmentModule,
+  IAutoMovieVector3,
+} from "@automovie/interface";
 import {
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
-import type {
-  IAutoMovieEnvironmentContribution,
-  IAutoMovieEnvironmentModule,
-  IAutoMovieVector3,
-} from "@automovie/interface";
 
 import type { AutoMovieArchetypeEnvironment } from "../../environments/AutoMovieArchetypeEnvironment";
-import type { IBuildingPlansPlan } from "./IBuildingPlansPlan";
 import { assembleBuilding } from "./assembleBuilding";
 import { buildingPlans } from "./buildingPlans";
+import { refuseBuildingInput } from "./refuseBuildingInput";
 
 /**
  * Prepare a placed building from metre floor plans or an exterior footprint.
@@ -22,17 +22,17 @@ import { buildingPlans } from "./buildingPlans";
  * pointing from the first room toward the second or outdoors.
  *
  * @param props Floor plans or an exterior shell.
- * @returns A reusable environment module.
- * @throws {Error} For malformed plans, unresolved openings or non-upright
- *   placements.
+ * @returns A reusable module that builds admitted plans and reports refused
+ *   openings, footprints or placements.
  */
 export function createBuilding(
   props: AutoMovieArchetypeEnvironment.IBuildingProps,
-): IAutoMovieEnvironmentModule {
-  const plan: IBuildingPlansPlan = buildingPlans(props);
+): IAutoMovieEnvironmentItem["use"] {
+  const plan = buildingPlans(props);
   return (
-    context: Parameters<IAutoMovieEnvironmentModule>[0],
-  ): IAutoMovieEnvironmentContribution => {
+    context: IAutoMovieEnvironmentModule.IContext,
+  ): IAutoMovieEnvironmentModule.IResult => {
+    if (!plan.success) return plan;
     const vertical: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       context.frame.rotation,
       AutoMovieEngineVector3.create(0, 1, 0),
@@ -43,9 +43,10 @@ export function createBuilding(
       context.frame.scale.y !== 1 ||
       context.frame.scale.z !== 1
     )
-      throw new Error(
+      return refuseBuildingInput("frame", context.frame,
         `building "${context.id}" requires an upright unit-scale placement`,
+        "Place the building upright with unit scale.",
       );
-    return assembleBuilding(plan, context);
+    return assembleBuilding(plan.value, context);
   };
 }

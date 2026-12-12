@@ -5,8 +5,6 @@ import type {
   IAutoMovieMotionHumanSupportFrame,
 } from "@automovie/interface";
 
-import { prepareAt as humanSupportFramePrepareAt } from "../human-support-frame/prepareAt";
-import type { EntryContext } from "./EntryContext";
 
 /**
  * An action's entry as the prop it is planned on carries it: the pelvis's and
@@ -18,20 +16,13 @@ import type { EntryContext } from "./EntryContext";
  * walk on the bed at rest, not already walking at 2 m/s, or the carry would
  * add the wagon's motion a second time.
  * Parameter context: The action's context.
- * Parameter bearing: The prop identifier or the already measured bearing frame.
+ * Parameter support: The measured bearing frame.
  * Returns: The entry relative to the prop's motion.
  */
 export function entry(
-  context: Pick<IAutoMovieMotionHumanActionContext, EntryContext>,
-  bearing: string | IAutoMovieMotionHumanSupportFrame.IFrame,
+  context: Pick<IAutoMovieMotionHumanActionContext, "entry">,
+  support: IAutoMovieMotionHumanSupportFrame.IFrame,
 ): IAutoMovieMotionHumanEntryState {
-  const support: IAutoMovieMotionHumanSupportFrame.IFrame =
-    typeof bearing === "string"
-      ? humanSupportFramePrepareAt(context, {
-          kind: "prop",
-          subject: bearing,
-        })(context.offset)
-      : bearing;
   const entered: IAutoMovieMotionHumanEntryState = context.entry;
   function foot(
     standing: IAutoMovieMotionHumanEntryState.IFoot,

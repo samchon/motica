@@ -5,14 +5,21 @@ import { AutoMovieEngineMath } from "@automovie/engine";
  *
  * Supply positive safe-integer rates in Hz. The rounded output length can be
  * zero. Samples outside the source are zero. Uses Smith and Gossett, ICASSP
- * 1984, "A flexible sampling-rate conversion method".
+ * 1984, "A flexible sampling-rate conversion method", in its rational
+ * polyphase form (Crochiere and Rabiner, Multirate Digital Signal Processing,
+ * 1983, §3.3; SciPy `resample_poly`): with `to / from` reduced to `L / M`,
+ * output `i` sits at input `⌊iM / L⌋` plus the fraction `(iM mod L) / L`, so
+ * outputs with one remainder share one row of weights. Prepare each row on
+ * its first use and bound it to offsets that can read the source at one of
+ * that phase's occurrences.
  */
 export function resampleProductionAudio(
   source: Float32Array,
   from: number,
   to: number,
 ): Float32Array {
-  const length: number = Math.round((source.length * to) / from);
+  const sourceLength: number = source.length;
+  const length: number = Math.round((sourceLength * to) / from);
   const output: Float32Array = new Float32Array(length);
 
   // The kernel's argument is in units of the low-pass's zero-crossing spacing.
@@ -20,41 +27,51 @@ export function resampleProductionAudio(
   // kernel down by the same factor, so its DC gain stays one at either rate.
   const scale: number = Math.min(1, to / from) * ROLLOFF;
   const reach: number = Math.ceil(ZERO_CROSSINGS / scale);
-  if (to === 2 * from && source.length > 2 * reach) {
-    // At twice the rate, output `index` sits exactly at input position
-    // `index / 2`, an integer or a half-integer. Subtracting a nearby input
-    // index preserves those same offsets, so every output at a phase can share
-    // its weights.
-    const phases: readonly [IResamplePhase, IResamplePhase] = [
-      preparePhase(0, reach, scale),
-      preparePhase(0.5, reach, scale),
-    ];
-    for (let index: number = 0; index < length; ++index) {
-      const phase: IResamplePhase = phases[index % 2]!;
-      const first: number = Math.floor(index / 2) + phase.first;
-      const end: number = Math.min(source.length, first + phase.weights.length);
-      let sum: number = 0;
-      for (let input: number = Math.max(0, first); input < end; ++input)
-        sum += source[input]! * phase.weights[input - first]!;
-      output[index] = sum * scale;
-    }
-    return output;
-  }
+  const divisor: number = greatestCommonDivisor(from, to);
+  const phases: number = to / divisor;
+  const advance: number = from / divisor;
 
+  // Step the position by whole and remainder parts, so every value stays an
+  // integer below `2^53` however long the source or large the rates.
+  const stride: number = Math.floor(advance / phases);
+  const carry: number = advance % phases;
+  // After `phases` outputs, the same remainder recurs `advance` samples later.
+  // Only that next occurrence needs the row kept alive.
+  const rows: (IResamplePhase | undefined)[] | null =
+    phases < length ? new Array<IResamplePhase | undefined>(phases) : null;
+  let centre: number = 0;
+  let remainder: number = 0;
   for (let index: number = 0; index < length; ++index) {
-    const position: number = (index * from) / to;
-    const centre: number = Math.floor(position);
+    let phase: IResamplePhase | undefined = rows?.[remainder];
+    const reuses: boolean = index + phases < length;
+    if (phase === undefined) {
+      // Every later use of this phase shifts its input centre by `advance`.
+      // The first centre sets the rightmost eligible tap and the last centre
+      // sets the leftmost. Clip both to the interpolation kernel's support.
+      const lastCentre: number = reuses
+        ? centre + Math.floor((length - 1 - index) / phases) * advance
+        : centre;
+      phase = preparePhase(
+        remainder / phases,
+        Math.max(-reach, -lastCentre),
+        Math.min(reach, sourceLength - 1 - centre),
+        scale,
+      );
+      if (reuses) rows![remainder] = phase;
+    } else if (!reuses) rows![remainder] = undefined;
+    const weights: number[] = phase.weights;
+    const first: number = centre + phase.first;
+    const end: number = Math.min(sourceLength, first + weights.length);
     let sum: number = 0;
-    for (
-      let input: number = Math.max(0, centre - reach);
-      input <= Math.min(source.length - 1, centre + reach);
-      ++input
-    ) {
-      const distance: number = Math.abs(position - input) * scale;
-      if (distance >= ZERO_CROSSINGS) continue;
-      sum += source[input]! * kernelWeight(distance);
-    }
+    for (let input: number = Math.max(0, first); input < end; ++input)
+      sum += source[input]! * weights[input - first]!;
     output[index] = sum * scale;
+
+    centre += stride;
+    if (remainder >= phases - carry) {
+      remainder -= phases - carry;
+      ++centre;
+    } else remainder += carry;
   }
   return output;
 }
@@ -65,15 +82,26 @@ interface IResamplePhase {
   weights: number[];
 }
 
+/** Euclid's algorithm on two positive safe integers. */
+function greatestCommonDivisor(left: number, right: number): number {
+  while (right !== 0) {
+    const rest: number = left % right;
+    left = right;
+    right = rest;
+  }
+  return left;
+}
+
 /** Sample the same kernel at one exact fractional input position. */
 function preparePhase(
   phase: number,
-  reach: number,
+  minimum: number,
+  maximum: number,
   scale: number,
 ): IResamplePhase {
   const weights: number[] = [];
-  let first: number = -reach;
-  for (let offset: number = -reach; offset <= reach; ++offset) {
+  let first: number = minimum;
+  for (let offset: number = minimum; offset <= maximum; ++offset) {
     const distance: number = Math.abs(phase - offset) * scale;
     if (distance >= ZERO_CROSSINGS) continue;
     if (weights.length === 0) first = offset;

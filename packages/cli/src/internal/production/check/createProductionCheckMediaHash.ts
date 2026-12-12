@@ -34,6 +34,10 @@ async function fingerprint(file: string): Promise<string> {
 interface IMediaDigest {
   /** Device, inode, size and modification and change times. */
   stamp: string;
-  /** The lowercase SHA-256 of the file's bytes. */
+  /**
+   * The lowercase SHA-256 of the file's bytes.
+   *
+   * @pattern ^[0-9a-f]{64}$
+   */
   digest: string;
 }

@@ -12,8 +12,8 @@ export namespace IAutoMovieBuiltEnvironmentPlacementBounds {
    *
    * An environment-owned element is measured as the union of the part boxes its
    * spatial queries use, so this is not a second answer to "where does it
-   * stand". A compact population delegates to its one placement-bounds fold, is
-   * never expanded here, and throws for an `along-route` layout.
+   * stand". A compact population uses its placement envelope. An
+   * inadmissible layout produces the original findings and a null bound.
    *
    * A missing identity or a transform-only group answers `null`, because
    * neither states a place a body occupies. An element the record locates but

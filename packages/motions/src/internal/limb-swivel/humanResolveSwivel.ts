@@ -13,7 +13,6 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanBend } from "../../authoring/AutoMovieMotionHumanBend";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { HUMAN_TARGET_DEFAULTS } from "../reference-frames/HUMAN_TARGET_DEFAULTS";
 import { prepareHumanTargetFallback } from "../reference-frames/prepareHumanTargetFallback";
 import { preparePlaceHumanTargetGrid } from "../target-grid/preparePlaceHumanTargetGrid";
@@ -69,15 +68,10 @@ export function humanResolveSwivel(
       "left",
       "hang",
     )(posture);
-    let solved: IAutoMovieVector3;
-    try {
-      solved = AutoMovieMotionHumanBend.prepareSolve(fixed)(moment);
-    } catch (error) {
-      // The solver refuses a wrist it cannot reach; anything else is a
-      // defect and propagates.
-      if (error instanceof AutoMovieMotionHumanRefusal) return "out of reach";
-      throw error;
-    }
+    const result: ReturnType<ReturnType<typeof AutoMovieMotionHumanBend.prepareSolve>> =
+      AutoMovieMotionHumanBend.prepareSolve(fixed)(moment);
+    if (!result.success) return "out of reach";
+    const solved: IAutoMovieVector3 = result.value;
     const axis: IAutoMovieVector3 = AutoMovieEngineVector3.normalize(
       AutoMovieEngineVector3.subtract(moment.point, shoulder),
     );

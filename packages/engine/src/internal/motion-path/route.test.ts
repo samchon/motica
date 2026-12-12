@@ -14,7 +14,9 @@ const trajectory: IAutoMovieMotionTrajectory.ITrajectory = {
   acceleration: 1,
   deceleration: 1,
 };
-const plan: IAutoMovieMotionTrajectory.IPlan = buildMotionTrajectoryLegs(trajectory);
+const result = buildMotionTrajectoryLegs(trajectory);
+assert.ok(result.success);
+const plan = result.value;
 
 describe("route", () => {
   const stops = route(plan, prepareRouteSample(plan));

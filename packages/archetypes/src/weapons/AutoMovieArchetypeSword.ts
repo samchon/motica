@@ -41,14 +41,13 @@ export namespace AutoMovieArchetypeSword {
    * @param seed The seed that picks the model left free and draws every
    *   dimension left free inside its band; absent, the first model and the
    *   middle of each band.
-   * @returns The weapon.
-   * @throws {AutoMovieArchetypeRefusal} For a model not of the kind, a fixed
-   *   dimension outside its band, or one the model gives.
+   * @returns The admitted model or independent authored input findings.
+
    */
   export function create(
     params: AutoMovieArchetypeSword.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSword.Affordance,
     AutoMovieArchetypeSword.Dimension
   > {

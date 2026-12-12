@@ -56,14 +56,13 @@ export namespace AutoMovieArchetypeCar {
    * @param seed The seed that picks the model and its tyre and draws every
    *   dimension left free inside its band; absent, the first model and tyre,
    *   and each dimension the middle of its band.
-   * @returns The car.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band
-   *   or one the class lacks, or a model or tyre the class does not offer.
+   * @returns The car or independent findings for its model, tyre, driving side
+   *   and authored dimensions.
    */
   export function create(
     params: AutoMovieArchetypeCar.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCar.Affordance,
     AutoMovieArchetypeCar.Dimension
   > {
@@ -329,10 +328,15 @@ export namespace AutoMovieArchetypeCar {
    * - `frontLeftWheel`, `frontRightWheel`: the front road wheels' steering, each
    *   about the upright through its centre, positive to the left, following
    *   `wheel` by its Ackermann angle (`ackermann`), so the inner wheel of a
-   *   turn steers more than the outer.
+   *   turn steers more than the outer; each rides its wheel's suspension.
+   * - `frontLeftSuspension`, `frontRightSuspension`, `rearLeftSuspension`,
+   *   `rearRightSuspension`: each road wheel's vertical suspension on the
+   *   chassis, a slider running up along its frame's `+X`, a positive travel
+   *   lifting the wheel toward the chassis by up to `bumpTravel` and a negative
+   *   one dropping it by up to `droopTravel`.
    * - `frontLeftSpin`, `frontRightSpin`, `rearLeftSpin`, `rearRightSpin`: each
    *   road wheel's roll about its axle, a positive travel rolling it forward,
-   *   the front pair riding their steering.
+   *   the front pair riding their steering, the rear pair their suspension.
    * - `rightSteeringGrip`: the steering wheel's right rim, carried by the wheel's
    *   turn.
    * - `driverLeftRest`, `passengerLeftRest`, `passengerRightRest`: the places on
@@ -340,13 +344,30 @@ export namespace AutoMovieArchetypeCar {
    * - `accelerator`: the accelerator pedal under the driver's right foot.
    * - `bonnet`: the bonnet's hinge at its rear edge; a positive travel lifts its
    *   front.
+   * - `bonnetGrip`: a hook grip on the middle of the bonnet's leading edge,
+   *   `+Y` ahead toward the opener and `+X` along the edge, riding `bonnet`.
    * - `boot`, `load`: a sedan's boot lid or a hatchback's tailgate, a positive
    *   travel lifting it, and the boot's floor.
+   * - `bootGrip`: a hook grip on the middle of the lid's free edge, `+Y` back
+   *   toward the opener and `+X` along the edge, riding `boot`: a sedan lid's
+   *   rear edge, a hatchback tailgate's bottom edge on its outer face.
    * - `slidingDoor`, `slidingAperture`, `cargo`: a van's sliding side door on the
    *   kerb side, running back along `+X` of its frame, the opening it clears,
    *   and the cargo floor.
+   * - `cargoLeftDoor`, `cargoRightDoor`: a van's two rear doors, meeting at the
+   *   middle, each hinged at its outer edge on the body's rear face; a positive
+   *   travel swings a door out behind the van, to 180 degrees, flat beside the
+   *   body.
+   * - `cargoLeftDoorHandle`, `cargoRightDoorHandle`: their outside handles near
+   *   the middle, each riding its door.
    * - `tailgate`, `bed`: a pickup's tailgate, a positive travel lowering it, and
    *   the bed's floor.
+   * - `tailgateGrip`: a hook grip on the middle of the pickup tailgate's top
+   *   edge on its outer face, `+Y` back toward the opener and `+X` along the
+   *   edge, riding `tailgate`.
+   *
+   * Each grip's `aperture` is its leaf's thickness and its `length` a door
+   * handle's.
    */
   export type Affordance = CarAffordance;
 
@@ -366,6 +387,8 @@ export namespace AutoMovieArchetypeCar {
    * - `pedalTravel`: how far a pedal is pressed.
    * - `bonnetSwing`: the bonnet's widest opening, degrees.
    * - `recline`: how far a seat back reclines from its upright setting, degrees.
+   * - `bumpTravel`, `droopTravel`: each road wheel's suspension travel from
+   *   rest, up toward the chassis and down away from it.
    * - `bootSwing`: a boot lid's or tailgate's widest opening, degrees; a sedan
    *   and a hatchback.
    * - `sideDoorWidth`, `sideDoorHeight`: a van's sliding door opening;

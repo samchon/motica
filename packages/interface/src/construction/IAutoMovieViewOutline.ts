@@ -1,8 +1,8 @@
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
 import type { IAutoMovieConstructionOutlineParameter } from "./IAutoMovieConstructionOutlineParameter";
 import type { IAutoMovieNaturalCubicSpline } from "./IAutoMovieNaturalCubicSpline";
 import type { IAutoMovieViewHermite } from "./IAutoMovieViewHermite";
-import type { IAutoMovieViewOutlineRefused } from "./IAutoMovieViewOutlineRefused";
-import type { IAutoMovieViewOutlineSuccess } from "./IAutoMovieViewOutlineSuccess";
 import type { IAutoMovieViewPart } from "./IAutoMovieViewPart";
 
 /** Data and callback contracts shared by the ViewOutline operations. */
@@ -66,28 +66,19 @@ export namespace IAutoMovieViewOutline {
    * Source admission refusal before outline preparation succeeds. The
    * diagnostic preserves the category and producer's numeric detail.
    */
-  export interface IFailure {
+  export interface IError extends IAutoMovieGeometryError {
     /**
      * Category of source refusal, selected from outline, pole knot and pole
      * parameter.
      */
-    contract: "outline" | "pole knot" | "pole parameter";
-
-    /**
-     * Producer's explanation of the refused premise, including the relevant
-     * source values.
-     */
-    detail: string;
+    readonly contract: "outline" | "pole knot" | "pole parameter";
   }
 
   /**
    * Result of preparing an original outline. A prepared value includes knots
-   * and interpolation data. A refusal carries detail and its diagnostic
-   * category.
+   * and interpolation data. A refusal carries the source findings.
    */
-  export type IResult =
-    | IAutoMovieViewOutlineSuccess
-    | IAutoMovieViewOutlineRefused;
+  export type IResult = IAutoMovieResult<IOutline, IError, null>;
 
   /**
    * Original scalar outline value and derivative information at a physical

@@ -1,5 +1,6 @@
 import type {
   IAutoMovieConstructionView,
+  IAutoMovieGeometryError,
   IAutoMovieHumanEar,
   IAutoMovieHumanHeadCanonical,
   IAutoMovieHumanHeadComposer,
@@ -8,6 +9,7 @@ import type {
   IAutoMovieHumanHeadLayout,
   IAutoMovieHumanPair,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
   IAutoMovieViewLoft,
   IAutoMovieViewPart,
 } from "@automovie/interface";
@@ -42,7 +44,7 @@ export function humanHeadComposerCompose(
   places?: IAutoMovieHumanHeadComposer.IPlaces,
   prepared?: IAutoMovieHumanHeadComposer.IBase,
   originals?: IAutoMovieHumanHeadComposer.IDefinition,
-): IAutoMovieHumanHeadComposer.IOutput {
+): IAutoMovieResult<IAutoMovieHumanHeadComposer.IOutput, IAutoMovieGeometryError, null> {
   // A selected definition, and one authored on the pre-closure host whose
   // mass is exact only below nasion, cannot stand in for the closed head.
   if (
@@ -53,8 +55,13 @@ export function humanHeadComposerCompose(
     throw new Error(
       "An unrequested or selected original definition cannot assemble a complete head",
     );
-  const base: IAutoMovieHumanHeadComposer.IBase =
-    originals?.base ?? prepared ?? humanHeadComposerPrepare(skeleton, ears, neckBase, places);
+  const existing = originals?.base ?? prepared;
+  const admitted: ReturnType<typeof humanHeadComposerPrepare> =
+    existing === undefined
+      ? humanHeadComposerPrepare(skeleton, ears, neckBase, places)
+      : { success: true, value: existing };
+  if (!admitted.success) return admitted;
+  const base = admitted.value;
   const {
     plan,
     part: massPart,
@@ -135,7 +142,7 @@ export function humanHeadComposerCompose(
       },
     );
   const sources: ReadonlyMap<string, IAutoMovieViewPart> = definition.sources;
-  return {
+  const value: IAutoMovieHumanHeadComposer.IOutput = {
     plan,
     definition,
     massPart,
@@ -169,4 +176,5 @@ export function humanHeadComposerCompose(
       ];
     },
   };
+  return { success: true, value };
 }

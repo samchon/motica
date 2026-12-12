@@ -16,7 +16,6 @@ import type {
 import {
   AutoMovieMotionHumanChain,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../../../index";
 import { humanFixtureBody } from "../../test/motions/humanFixtureBody";
 import { humanCoverMoveInCover } from "./HumanCover";
@@ -120,7 +119,7 @@ describe("cover travel", () => {
     const windowFrame = window.frame({
       people: [{ subject: "a", posture: true, bones: feet, contacts: true }],
     });
-    assert.ok(sideFrame.success && windowFrame.success);
+    assert.ok(sideFrame.success && sideFrame.value !== null && windowFrame.success && windowFrame.value !== null);
     const sideEnd = sideFrame.value(sideways.end).people[0]!;
     const windowEnd = windowFrame.value(window.end).people[0]!;
     function ankleCentre(bones: IAutoMovieResolvedBones, axis: "x" | "z"): number {
@@ -153,13 +152,7 @@ describe("cover travel", () => {
       axis: string,
       sill?: number,
     ): boolean {
-      try {
-        run(params, sill);
-      } catch (error: unknown) {
-        if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-        return error.axis === axis;
-      }
-      return false;
+      return run(params, sill).errors.some((error: AutoMovieMotionHumanPerformance["errors"][number]): boolean => error.axis === axis);
     }
     assert.ok(refuses({ ...sidle, along: 3 }, "along") && refuses(passage, "window", 0.4), "out-of-face and low-sill requests name their respective parameters");
   });

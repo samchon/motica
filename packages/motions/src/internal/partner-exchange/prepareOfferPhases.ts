@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanHandover,
   IAutoMovieMotionHumanMeeting,
   IAutoMovieMotionHumanPhases,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanMeeting } from "../../authoring/AutoMovieMotionHumanMeeting";
@@ -22,8 +24,8 @@ export function prepareOfferPhases(
   outcome: IAutoMovieMotionHumanHandover.Outcome,
   names: Readonly<Partial<Record<"contact" | "release", OfferCue>>>,
   releases: boolean = false,
-): IAutoMovieMotionHumanPhases<OfferInstant> {
-  return AutoMovieMotionHumanPhases.sequence<"approach" | "contact" | "release", OfferCue>(
+): IAutoMovieResult<IAutoMovieMotionHumanPhases<OfferInstant>, IAutoMovieMotionError, null> {
+  return AutoMovieMotionHumanPhases.sequenceResult<"approach" | "contact" | "release", OfferCue>(
     context,
     {
       phases: [

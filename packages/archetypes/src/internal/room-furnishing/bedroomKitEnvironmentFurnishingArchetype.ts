@@ -1,5 +1,4 @@
-import { type IAutoMovieEnvironmentModule } from "@automovie/interface";
-
+import type { IAutoMovieEnvironmentItem } from "@automovie/interface";
 import type { AutoMovieArchetypeEnvironmentFurnishing } from "../../environments/AutoMovieArchetypeEnvironmentFurnishing";
 import { BEDROOM_CHEST_GAP } from "./BEDROOM_CHEST_GAP";
 import { createBedroomKit } from "./createBedroomKit";
@@ -10,6 +9,6 @@ import { createBedroomKit } from "./createBedroomKit";
  */
 export function bedroomKitEnvironmentFurnishingArchetype(
   params: AutoMovieArchetypeEnvironmentFurnishing.IBedroomKitParams,
-): IAutoMovieEnvironmentModule {
+): IAutoMovieEnvironmentItem["use"] {
   return createBedroomKit(params, BEDROOM_CHEST_GAP);
 }

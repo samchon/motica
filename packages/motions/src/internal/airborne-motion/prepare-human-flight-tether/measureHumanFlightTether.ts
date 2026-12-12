@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanFlightTethered,
 } from "@automovie/interface";
 
 import { prepareTether as prepareHumanFlightTetherPrepareTether } from "./prepareTether";
@@ -10,6 +9,7 @@ import { prepareTether as prepareHumanFlightTetherPrepareTether } from "./prepar
 export function measureHumanFlightTether(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IMeasureTether,
-): IAutoMovieMotionHumanFlightTethered {
-  return prepareHumanFlightTetherPrepareTether(context, props, 0).measure;
+): IAutoMovieMotionHumanFlight.ITetherMeasure {
+  const tether = prepareHumanFlightTetherPrepareTether(context, props, 0);
+  return tether.success ? { ...tether, value: tether.value.measure } : { ...tether, value: null };
 }

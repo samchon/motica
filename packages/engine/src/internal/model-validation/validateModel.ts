@@ -6,7 +6,7 @@ import type {
   IAutoMovieModel,
   IAutoMovieModelPart,
   IAutoMovieValidateModel,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -27,6 +27,7 @@ import { validateMaterialOverlays } from "./validateMaterialOverlays";
 import { validateMaterialProcedural } from "./validateMaterialProcedural";
 import { validateMaterialWear } from "./validateMaterialWear";
 import { validateModelImages } from "./validateModelImages";
+import { validatePartSkin } from "./validatePartSkin";
 import { validateProfileCapabilities } from "./validateProfileCapabilities";
 import { validateSkeletonGraph } from "./validateSkeletonGraph";
 import { validateTextureReference } from "./validateTextureReference";
@@ -40,7 +41,7 @@ import { validateUniqueValues } from "./validateUniqueValues";
  */
 export function validateModel(
   props: IAutoMovieValidateModel.IProps,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const path: string = "$input";
   const collector: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
@@ -121,27 +122,31 @@ export function validateModel(
           boneNames,
           collector,
         );
+        if (part.geometry.mesh.partSkin !== undefined)
+          validatePartSkin(
+            part,
+            part.geometry.mesh.partSkin,
+            model.parts,
+            pp,
+            collector,
+          );
         break;
-      case "bicubic-atlas":
-        try {
-          for (const diagnostic of AutoMovieEngineGeometry.admitBicubicAtlas(part.geometry).diagnostics)
-            collector.push(
-              "type",
-              `${pp}.geometry`,
-              diagnostic,
-              part.geometry,
-              undefined,
-              "warning",
-            );
-        } catch (cause: unknown) {
+      case "bicubic-atlas": {
+        const admitted = AutoMovieEngineGeometry.admitBicubicAtlas(part.geometry);
+        for (const finding of [
+          ...(admitted.success ? [] : admitted.errors),
+          ...(admitted.warnings ?? []),
+        ])
           collector.push(
             "type",
-            `${pp}.geometry`,
-            cause instanceof Error ? cause.message : String(cause),
-            part.geometry,
+            finding.path.replace("$input", `${pp}.geometry`),
+            finding.reason,
+            finding.value,
+            undefined,
+            finding.path === "$input" ? finding.severity : "warning",
           );
-        }
         break;
+      }
     }
     if (part.transform !== null)
       validateTransformScalars({
@@ -154,7 +159,8 @@ export function validateModel(
       part.transform !== null &&
       part.attachedBone === null &&
       part.geometry.type === "mesh" &&
-      part.geometry.mesh.skin?.method === "dual-quaternion"
+      (part.geometry.mesh.skin?.method === "dual-quaternion" ||
+        part.geometry.mesh.partSkin?.method === "dual-quaternion")
     ) {
       // The shader conjugates each joint transform by the part transform, which
       // stays rigid only under a uniform scale.
@@ -195,14 +201,11 @@ export function validateModel(
 
   if (model.body !== null) validateBody(model.body, `${path}.body`, collector);
 
-  const profileValidation: IAutoMovieValidation = validateProfileCapabilities({
+  const profileValidation: IAutoMovieConstraintValidation = validateProfileCapabilities({
     profiles: model.profiles ?? [],
   });
-  collector.items.push(
-    ...(profileValidation.success
-      ? (profileValidation.warnings ?? [])
-      : profileValidation.violations),
-  );
+  if (!profileValidation.success) collector.items.push(...profileValidation.errors);
+  collector.items.push(...(profileValidation.warnings ?? []));
 
   const affordances: IAutoMovieAffordance[] | null = model.affordances ?? null;
   if (affordances !== null) {

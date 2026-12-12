@@ -1,3 +1,4 @@
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
@@ -14,19 +15,19 @@ const GALLOP: readonly AutoMovieArchetypeQuadrupedLocomotion.IClock[] = [
 
 describe("deerQuadrupedLocomotionArchetype", (): void => {
   test("orders each supplied clock above the walk", (): void => {
-    assert.deepEqual(deerQuadrupedLocomotionArchetype({ trot: TROT }).order, ["walk", "trot"]);
-    assert.deepEqual(deerQuadrupedLocomotionArchetype({ gallop: GALLOP }).order, ["walk", "gallop"]);
+    assert.deepEqual(requireArchetypeFixture(deerQuadrupedLocomotionArchetype({ trot: TROT })).order, ["walk", "trot"]);
+    assert.deepEqual(requireArchetypeFixture(deerQuadrupedLocomotionArchetype({ gallop: GALLOP })).order, ["walk", "gallop"]);
     assert.deepEqual(
-      deerQuadrupedLocomotionArchetype({ trot: TROT, gallop: GALLOP }).order,
+      requireArchetypeFixture(deerQuadrupedLocomotionArchetype({ trot: TROT, gallop: GALLOP })).order,
       ["walk", "trot", "gallop"],
     );
   });
 
   test("lands the trot's diagonals together and the gallop's four feet apart", (): void => {
-    const table: AutoMovieArchetypeQuadrupedGait.ITable = deerQuadrupedLocomotionArchetype({
+    const table: AutoMovieArchetypeQuadrupedGait.ITable = requireArchetypeFixture(deerQuadrupedLocomotionArchetype({
       trot: TROT,
       gallop: GALLOP,
-    });
+    }));
     const trot: AutoMovieArchetypeQuadrupedGait.IGait | undefined = table.gaits.trot;
     const gallop: AutoMovieArchetypeQuadrupedGait.IGait | undefined = table.gaits.gallop;
     assert.ok(trot !== undefined && gallop !== undefined);

@@ -6,6 +6,7 @@ import type { AutoMovieVector3Tuple, IAutoMovieSolidSurface } from "@automovie/i
 import type { IConstructionPortBandCurve2 } from "./IConstructionPortBandCurve2";
 import type { IConstructionPortBandJet2 } from "./IConstructionPortBandJet2";
 import { constructionPortBandSide } from "./constructionPortBandSide";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 
 describe("constructionPortBandSide", () => {
   // F(u, v) = (u, v, u² + u v + v²) with its exact 2-jet.
@@ -13,14 +14,14 @@ describe("constructionPortBandSide", () => {
   const surface: IAutoMovieSolidSurface = {
     name: "paraboloid",
     orientation: 1,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
+    jet: (u, v) => ({ success: true, value: {
       p: F(u, v),
       u: [1, 0, 2 * u + v],
       v: [0, 1, u + 2 * v],
       uu: [0, 0, 2],
       uv: [0, 0, 1],
       vv: [0, 0, 2],
-    }),
+    } }),
   };
   // Chart curves x(c) and m(c) as quadratics read at c = 0.
   const x: IConstructionPortBandCurve2 = { p: [0.3, -0.2], d1: [0.5, 0.4], d2: [-0.6, 0.2] };
@@ -50,7 +51,7 @@ describe("constructionPortBandSide", () => {
 
   test("reads the side value and its first derivatives in t and c", () => {
     const t = 0.4;
-    const j: IConstructionPortBandJet2 = constructionPortBandSide(surface, x, m, t, nodes);
+    const j: IConstructionPortBandJet2 = requireGeometryValue(constructionPortBandSide(surface, x, m, t, nodes));
     const h = 1e-4;
     close(j.p, G(t, 0), 1e-12);
     close(j.s, G(t + h, 0).map((v, i) => (v - G(t - h, 0)[i]!) / (2 * h)), 1e-7);
@@ -59,7 +60,7 @@ describe("constructionPortBandSide", () => {
 
   test("reads the side's second derivatives", () => {
     const t = 0.4;
-    const j: IConstructionPortBandJet2 = constructionPortBandSide(surface, x, m, t, nodes);
+    const j: IConstructionPortBandJet2 = requireGeometryValue(constructionPortBandSide(surface, x, m, t, nodes));
     const h = 1e-3;
     const g0 = G(t, 0);
     close(j.ss, G(t + h, 0).map((v, i) => (v - 2 * g0[i]! + G(t - h, 0)[i]!) / (h * h)), 1e-5);
@@ -73,6 +74,6 @@ describe("constructionPortBandSide", () => {
 
   test("reads nothing without nodes", () => {
     const zero: AutoMovieVector3Tuple = [0, 0, 0];
-    assert.deepEqual(constructionPortBandSide(surface, x, m, 0.4, []), { p: zero, s: zero, v: zero, ss: zero, sv: zero, vv: zero });
+    assert.deepEqual(requireGeometryValue(constructionPortBandSide(surface, x, m, 0.4, [])), { p: zero, s: zero, v: zero, ss: zero, sv: zero, vv: zero });
   });
 });

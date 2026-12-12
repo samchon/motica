@@ -4,13 +4,11 @@ import type { IClock } from "./IClock";
 
 /**
  * One stage of the route: its clock, the root's heights at its two keys,
- * whether it lies at both, whether it leaves from the entry's lying height, and
- * its posture at a ratio.
+ * whether it lies at both, and its posture at a ratio.
  */
 export interface IStage extends IClock {
   from: number;
   to: number;
   lying: boolean;
-  left: boolean;
   placed: (ratio: number) => IAutoMovieMotionHumanPosture;
 }

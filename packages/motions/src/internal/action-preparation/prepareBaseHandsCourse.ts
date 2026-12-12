@@ -7,38 +7,46 @@ import {
   AutoMovieEngineMotionSampling,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
+  type IAutoMovieEngineKernelError,
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionEvent,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBaseClimbHands,
   IAutoMovieMotionHumanContactWindow,
+  IAutoMovieMotionHumanContactWindowPropSupport,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanEntry } from "../../authoring/AutoMovieMotionHumanEntry";
+import { admitHumanEntryFreeHand } from "../action-entry/requireHumanEntryFreeHand";
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
+import { admitHumanEntryBase } from "../action-entry/requireHumanEntryBase";
 import { trajectoryArmGoal } from "../arm-placement/trajectoryArmGoal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareBaseEntryGrip } from "../grasp/prepareBaseEntryGrip";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import { prepareHangHands } from "../locomotion/prepareHangHands";
 import { UP } from "../reference-frames/UP";
-import { prepareHumanBeneath } from "../reference-frames/prepareHumanBeneath";
+import { prepareHumanBeneathObservation } from "../reference-frames/prepareHumanBeneathObservation";
 import { readHumanFrameProp } from "../reference-frames/readHumanFrameProp";
 import type { IHumanPlan } from "./IHumanPlan";
-import { planHumanAction } from "./planHumanAction";
+import { readHumanActionPlan } from "./readHumanActionPlan";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { toHumanMotionError } from "../human-refusal-diagnostics/toHumanMotionError";
 
 /**
  * Prepare continuous support transfers on stationary named overhead holds.
@@ -52,25 +60,41 @@ export function prepareBaseHandsCourse(
   context: IAutoMovieMotionHumanActionContext,
   route: IAutoMovieMotionHumanBaseClimbHands,
   horizon?: number,
-): IHumanPlan {
-  AutoMovieMotionHumanEntry.base(context, ["hanging"]);
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
+  const base: ReturnType<typeof admitHumanEntryBase> = admitHumanEntryBase(context, ["hanging"]);
+  if (!base.success) return base;
   if (route.holds.length < 2)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter", axis: "route.holds", value: route.holds.length,
       reason: "a hand-over-hand course requires at least two holds",
       fix: "give the first grip and at least one next hold",
-    });
+    }, context.offset, context.entry.posture.root);
   const readers: Map<string, IAutoMovieMotionHumanPropReader> = new Map();
-  const holds: readonly IHandhold[] = route.holds.map((target, i): IHandhold =>
-    bindHold(context, readers, target, i),
-  );
+  const holds: IHandhold[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [...(base.warnings ?? [])];
+  for (const [index, target] of route.holds.entries()) {
+    const held: ReturnType<typeof bindHold> = bindHold(context, readers, target, index);
+    warnings.push(...(held.warnings ?? []));
+    if (held.success) holds.push(held.value);
+    else errors.push(...held.errors);
+  }
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
   const { body, entry }: IAutoMovieMotionHumanActionContext = context;
-  const pose: IAutoMovieMotionHumanPosture = prepareHumanBeneath(context)(0);
+  const enteredPose: ReturnType<ReturnType<typeof prepareHumanBeneathObservation>> =
+    prepareHumanBeneathObservation(context)(0);
+  if (!enteredPose.success) return withContactWarnings(enteredPose, { warnings });
+  warnings.push(...(enteredPose.warnings ?? []));
+  const pose: IAutoMovieMotionHumanPosture = enteredPose.value;
   const bones: IAutoMovieResolvedBones = preparePoseBones(body)(entry.pose);
   const handhold: IHandhold = holds[0]!;
-  const first: AutoMovieHumanSide = firstHand(context, handhold);
+  const supporting: ReturnType<typeof firstHand> = firstHand(context, handhold);
+  if (!supporting.success) return withContactWarnings(supporting, { warnings });
+  const first: AutoMovieHumanSide = supporting.value;
   const spare: AutoMovieHumanSide = first === "left" ? "right" : "left";
-  AutoMovieMotionHumanEntry.free(context, { side: spare, axis: "hands" });
+  const available: ReturnType<typeof admitHumanEntryFreeHand> =
+    admitHumanEntryFreeHand(context, { side: spare, axis: "hands" });
+  if (!available.success) return withContactWarnings(available, { warnings });
   const initial: Record<AutoMovieHumanSide, IAutoMovieHumanLimbGoal> = {
     left: entryGoal("left"),
     right: entryGoal("right"),
@@ -83,12 +107,12 @@ export function prepareBaseHandsCourse(
     handhold.frame.position,
   );
   if (miss > AutoMovieEngineFilmTolerance.SITE)
-    throw new AutoMovieMotionHumanRefusal({
+    return withContactWarnings(refuseHumanMotion({
       kind: "reach", axis: "route.holds[0]", value: miss,
       feasible: { kind: "range", minimum: 0, maximum: AutoMovieEngineFilmTolerance.SITE, unit: "m" },
       reason: "the displayed entry grip does not meet the first hold",
       fix: "enter with the first bar held at its named site",
-    });
+    }, context.offset, entered), { warnings });
 
   const mass: ReturnType<typeof AutoMovieEngineKinematics.prepareAutoMovieMassModel> =
     AutoMovieEngineKinematics.prepareAutoMovieMassModel(body.massModel);
@@ -106,17 +130,28 @@ export function prepareBaseHandsCourse(
       arm: Math.hypot(drop, halfSpan),
       angle: Math.atan2(halfSpan, drop) / AutoMovieEngineQuaternion.DEG2RAD,
     });
+  const locate = (
+    source: IAutoMovieEngineKernelError<AutoMovieEngineMotionBrachiation.RefusalKind>,
+  ): IAutoMovieMotionError =>
+    toHumanMotionError({
+      kind: source.cause === "mode" || source.cause === "reach" ? "reach" : "affordance",
+      axis: source.axis.startsWith("holds") ? `route.${source.axis}` : "route.holds",
+      value: source.value,
+      feasible: source.feasible,
+      reason: source.reason,
+      fix: source.fix,
+      source,
+    }, context.offset, handhold.frame.position, source.severity);
+  warnings.push(...(prepared.warnings ?? []).map(locate));
   if (!prepared.success)
-    throw new AutoMovieMotionHumanRefusal({
-      kind: prepared.type === "mode" || prepared.type === "reach" ? "reach" : "affordance",
-      axis: prepared.axis.startsWith("holds") ? `route.${prepared.axis}` : "route.holds",
-      value: prepared.value,
-      ...(prepared.feasible === null ? {} : { feasible: { ...prepared.feasible, kind: "range" } }),
-      reason: "the course cannot sustain a continuous pendulum transfer",
-      fix: prepared.fix,
-    });
+    return { success: false, value: null, errors: prepared.errors.map(locate), warnings };
   const clock: AutoMovieEngineMotionBrachiation.IPlan = prepared.value;
-  for (const [subject, reader] of readers) admitStationary(context, subject, reader, horizon ?? clock.end);
+  for (const [subject, reader] of readers) {
+    const fixed: ReturnType<typeof admitStationary> =
+      admitStationary(context, subject, reader, horizon ?? clock.end);
+    if (!fixed.success) errors.push(...fixed.errors);
+  }
+  if (errors.length > 0) return { success: false, value: null, errors, warnings };
 
   const setHand: ReturnType<typeof prepareHangHands> = prepareHangHands(body);
   const grips: readonly IAutoMovieHumanLimbGoal[] = holds.map(
@@ -221,7 +256,7 @@ export function prepareBaseHandsCourse(
       };
     },
   };
-  return planHumanAction(
+  const walked: ReturnType<typeof readHumanActionPlan> = readHumanActionPlan(
     trajectoryArmGoal({
       context,
       plan,
@@ -231,6 +266,7 @@ export function prepareBaseHandsCourse(
     }),
     { settled: true },
   );
+  return withContactWarnings(walked, { warnings });
 
   function side(i: number): AutoMovieHumanSide {
     return i % 2 === 0 ? first : spare;
@@ -267,7 +303,7 @@ function bindHold(
   readers: Map<string, IAutoMovieMotionHumanPropReader>,
   target: IAutoMovieMotionFrameTarget,
   i: number,
-): IHandhold {
+): IAutoMovieResult<IHandhold, IAutoMovieMotionError, null> {
   if (target.type === "site" && target.entity !== undefined && target.entity !== context.subject) {
     const read: IAutoMovieMotionHumanPropReader | undefined =
       readers.get(target.entity) ?? readHumanFrameProp(context, target.entity);
@@ -277,20 +313,22 @@ function bindHold(
         read.prop.affordances?.some(({ id }): boolean => id === target.site))
     ) {
       readers.set(target.entity, read);
+      const frame: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> =
+        AutoMovieMotionHumanFrame.prepareAt(context, { target })(0);
+      if (!frame.success) return frame;
       return {
-        subject: target.entity,
-        site: target.site,
-        frame: AutoMovieMotionHumanFrame.prepareAt(context, { target })(0),
+        ...frame,
+        value: { subject: target.entity, site: target.site, frame: frame.value },
       };
     }
   }
-  throw new AutoMovieMotionHumanRefusal({
+  return humanValidationFailure(context, [{
     kind: "affordance",
     axis: `route.holds[${i}]`,
     value: target,
     reason: "a continuous course bears on a named site on a fixed prop",
     fix: "give a prop and its bar, rope or ledge site",
-  });
+  }]);
 }
 
 /** Check the props once, for the whole placed hold window. */
@@ -299,37 +337,41 @@ function admitStationary(
   subject: string,
   reader: IAutoMovieMotionHumanPropReader,
   end: number,
-): void {
+): IAutoMovieResult<undefined, IAutoMovieMotionError, null> {
   const { motion, point, poseAt, mounted, worn, held, soft, tracks, articulate, hasArticulations } = reader.prop;
   const fixed: boolean = reader.restsThrough?.(context.offset + end) ?? (
     motion === undefined && point === undefined && poseAt === undefined &&
     mounted === undefined && worn === undefined && held === undefined && soft === undefined &&
     tracks === undefined && (articulate === undefined || hasArticulations === false)
   );
-  if (fixed) return;
-  throw new AutoMovieMotionHumanRefusal({
+  if (fixed) return { success: true, value: undefined };
+  return humanValidationFailure(context, [{
     kind: "affordance",
     axis: "route.holds",
     value: subject,
     reason: "a continuous course needs stationary holds through its end",
     fix: "use a stationary bar or ledge",
-  });
+  }]);
 }
 
 /** Take the starting side from the entered contact, not from its proximity. */
-function firstHand(context: IAutoMovieMotionHumanActionContext, first: IHandhold): AutoMovieHumanSide {
-  const entered = prepareBaseEntryGrip(context);
+function firstHand(
+  context: IAutoMovieMotionHumanActionContext,
+  first: IHandhold,
+): IAutoMovieResult<AutoMovieHumanSide, IAutoMovieMotionError, null> {
+  const entered: ReturnType<typeof prepareBaseEntryGrip> = prepareBaseEntryGrip(context);
   for (const side of ["left", "right"] as const) {
-    if (entered(side, ({ subject, point }) => subject === first.subject && point === first.site)) return side;
+    if (entered(side, ({ subject, point }: IAutoMovieMotionHumanContactWindowPropSupport): boolean =>
+      subject === first.subject && point === first.site,
+    )) return { success: true, value: side };
   }
-  throw new AutoMovieMotionHumanRefusal({
+  return humanValidationFailure(context, [{
     kind: "base",
     axis: "route.holds[0]",
     value: first.site,
     reason: "neither hand enters holding the first site",
     fix: "start hanging from the first hold",
-  });
-
+  }], 0, first.frame.position);
 }
 
 const ACROSS: IAutoMovieVector3 = { x: 1, y: 0, z: 0 };

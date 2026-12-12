@@ -1,12 +1,13 @@
 import type {
+  IAutoMovieResult,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { brachiationPrepare } from "../internal/motion-brachiation/brachiationPrepare";
 import type { IAutoMovieEngineMotionPlan } from "./IAutoMovieEngineMotionPlan";
-import type { IAutoMovieEngineRefusal } from "./IAutoMovieEngineRefusal";
+import { admitKernelResult } from "../internal/validation-shared/admitKernelResult";
+import type { IAutoMovieEngineKernelError } from "./IAutoMovieEngineKernelError";
 
 /** Point-mass travel between overhead holds. */
 export namespace AutoMovieEngineMotionBrachiation {
@@ -15,7 +16,11 @@ export namespace AutoMovieEngineMotionBrachiation {
     /** At least two level points in world metres, ordered by a repeated displacement. */
     holds: readonly IAutoMovieVector3[];
 
-    /** Arm length from hold to centre of mass in metres, positive. */
+    /**
+     * Arm length from hold to centre of mass in metres, positive.
+     *
+     * @exclusiveMinimum 0
+     */
     arm: number;
 
     /** Fly between holds or transfer at rest while bearing continuously. */
@@ -71,9 +76,7 @@ export namespace AutoMovieEngineMotionBrachiation {
    */
   export function prepare(
     props: IProps,
-  ):
-    | IAutoMovieMotionPreparationSuccess<IPlan>
-    | IAutoMovieEngineRefusal<RefusalKind> {
-    return brachiationPrepare(props);
+  ): IAutoMovieResult<IPlan, IAutoMovieEngineKernelError<RefusalKind>, null> {
+    return admitKernelResult(brachiationPrepare(props));
   }
 }

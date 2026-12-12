@@ -36,22 +36,32 @@ export namespace AutoMovieCliScaffold {
     return readScaffoldCreateArguments(args);
   }
 
-  /** Render the next steps printed after scaffold installation. */
+  /**
+   * Render the next steps printed after scaffold installation; a target that
+   * already held the scaffold gets no new-folder steps.
+   */
   export function renderNextSteps(
     directory: string,
     kind: IAutoMovieTemplateScaffoldProps["kind"],
+    installed: boolean,
   ): string {
-    return renderScaffoldNextSteps(directory, kind);
+    return renderScaffoldNextSteps(directory, kind, installed);
   }
 
-  /** Ask for a project name when the create target is the current directory. */
+  /**
+   * Ask for a project name when the create target is the current directory
+   * and holds no installed production.
+   */
   export async function promptProjectName(): Promise<string> {
     return promptScaffoldProjectName();
   }
 
   /**
-   * Choose a typed or derived name, or return `undefined` when prompting is
-   * needed.
+   * Choose the typed `--name`, else the `package.json` name of a production
+   * already installed in the target, else a name derived from a target other
+   * than the current directory; return `undefined` when prompting is needed.
+   *
+   * @throws If the target's `package.json` exists but cannot be read as JSON.
    */
   export function selectProjectName(
     props: IAutoMovieCliProjectNameSelection,

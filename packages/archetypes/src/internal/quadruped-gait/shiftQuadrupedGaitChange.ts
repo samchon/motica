@@ -1,5 +1,6 @@
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
-import { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
+import { QUADRUPED_LEADED_GAITS } from "./QUADRUPED_LEADED_GAITS";
 import type { IQuadrupedStridePlanStride } from "./IQuadrupedStridePlanStride";
 import { QUADRUPED_STRIDE_PLAN_LIMBS } from "./QUADRUPED_STRIDE_PLAN_LIMBS";
 import { phaseQuadrupedGaitArchetype } from "./phaseQuadrupedGaitArchetype";
@@ -44,7 +45,7 @@ export function shiftQuadrupedGaitChange(
   if (
     was.gait === will.gait &&
     (was.lead === will.lead ||
-      !AutoMovieArchetypeQuadrupedGait.LEADED.includes(will.gait))
+      !QUADRUPED_LEADED_GAITS.includes(will.gait))
   )
     return 0;
   let low: number = -Infinity;

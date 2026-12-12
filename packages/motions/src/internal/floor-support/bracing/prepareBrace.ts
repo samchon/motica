@@ -5,6 +5,7 @@ import {
 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanArmTarget,
   IAutoMovieMotionHumanBalance,
@@ -12,6 +13,7 @@ import type {
   IAutoMovieMotionHumanContactWindow,
   IAutoMovieMotionHumanPosture,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -25,6 +27,7 @@ import { prepareBraceHandTargets } from "../../body-kinematics/prepareBraceHandT
 import { prepareLowerHumanPosture } from "../../body-kinematics/prepareLowerHumanPosture";
 import { contact as humanSupportFrameContact } from "../../carrier-support/human-support-frame/contact";
 import { prepareStandFeet } from "../../foot-support/prepareStandFeet";
+import { withContactWarnings } from "../../partner-contact/withContactWarnings";
 import { prepareStandingLegs } from "../../foot-support/prepareStandingLegs";
 import { STAND_DROP } from "../../locomotion/STAND_DROP";
 import { prepareHumanFramePoint } from "../../reference-frames/prepareHumanFramePoint";
@@ -87,7 +90,7 @@ import { prepareBraceBody } from "./prepareBraceBody";
 export function prepareBrace(
   context: IAutoMovieMotionHumanActionContext,
   props: IBrace,
-): IHumanPlan {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const m: IAutoMovieMotionHumanBody["measure"] = body.measure;
   const { end, set, balanceWindow }: IBrace = props;
@@ -111,10 +114,13 @@ export function prepareBrace(
   };
 
   // The force's line: toward the source, on the floor.
+  const aimed: ReturnType<ReturnType<typeof context.prepareAim>> | undefined =
+    props.toward === undefined ? undefined : context.prepareAim(props.toward)(context.offset);
+  if (aimed?.success === false) return aimed;
   const source: IAutoMovieVector3 =
-    props.toward === undefined
+    aimed === undefined
       ? prepareHumanFramePoint({ origin: middle, yaw })({ x: 0, y: 0, z: 1 })
-      : context.prepareAim(props.toward)(context.offset).point;
+      : aimed.value.point;
   const toward: IAutoMovieVector3 = AutoMovieEngineVector3.normalize({
     x: source.x - middle.x,
     y: 0,
@@ -280,6 +286,7 @@ export function prepareBrace(
         : ["left", "right"],
     );
 
+  if (!adjust.success) return withContactWarnings(adjust, aimed);
   const bodyAt: BraceBodyBodyAt = prepareBraceBody({
     body,
     end,
@@ -291,7 +298,7 @@ export function prepareBrace(
     bearing,
     footAt,
     legsAt,
-    adjust,
+    adjust: adjust.value,
     window,
     swing,
     back,
@@ -304,6 +311,8 @@ export function prepareBrace(
     set,
     requests,
   });
+  if (!written.success) return withContactWarnings(written, aimed, adjust);
+  const arms: typeof written.value = written.value;
   const rear: FootPart = back === "left" ? "leftFoot" : "rightFoot";
   const front: FootPart = back === "left" ? "rightFoot" : "leftFoot";
   const rearSupport: IAutoMovieMotionHumanContactWindow.ISupport =
@@ -334,7 +343,7 @@ export function prepareBrace(
   // Reuse the settled stance unless an explicit balance window owns it.
   const held: IAutoMovieMotionHumanPosture | undefined =
     window === null ? bodyAt(set) : undefined;
-  return {
+  const value: IHumanPlan = {
     end,
     events: [],
     contacts,
@@ -342,6 +351,7 @@ export function prepareBrace(
     variations: [stagger.use, knee.use, leaning.use],
     ...(balanceWindow === undefined ? {} : { balanceWindow }),
     posture: (t: number): IAutoMovieMotionHumanPosture =>
-      written(held !== undefined && t >= set ? held : bodyAt(t), t),
+      arms(held !== undefined && t >= set ? held : bodyAt(t), t),
   };
+  return withContactWarnings({ ...written, value }, aimed, adjust);
 }

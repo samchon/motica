@@ -9,11 +9,14 @@ import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
   IAutoMovieMotionHumanBody,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMoviePose,
   IAutoMovieResolvedBone,
   IAutoMovieSeededChainFit,
 } from "@automovie/interface";
 
+import type { IFixedWrist } from "./IFixedWrist";
 import { prepareFitHumanLimb } from "../arm-pose-planning/prepareFitHumanLimb";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareHumanLimbGoalWorld } from "../limb-chain-placement/prepareHumanLimbGoalWorld";
@@ -32,16 +35,24 @@ export function prepareFitHumanFixedWrist(
   pose: IAutoMoviePose,
   goal: IAutoMovieHumanLimbGoal,
   placed: readonly AutoMovieHumanSide[],
-) => IFixedWrist {
+  filmTime?: number,
+) => IAutoMovieResult<IFixedWrist, IAutoMovieMotionError, null> {
   const limb = `${side}Arm` as const;
-  const fit = prepareFitHumanLimb(body, limb);
-  const world = prepareHumanLimbGoalWorld(body, limb);
+  const fit: ReturnType<typeof prepareFitHumanLimb> = prepareFitHumanLimb(body, limb);
+  const world: ReturnType<typeof prepareHumanLimbGoalWorld> = prepareHumanLimbGoalWorld(body, limb);
   const hand = `${side}Hand` as const;
   const bone: number = AutoMovieEngineBoneIndex[hand];
-  const read = preparePoseBones(body, [hand]);
-  return (pose, goal, placed) => {
-    const { contact: _pointOnly, ...wristGoal } = world(pose, goal);
-    const fitted: IAutoMovieSeededChainFit = fit(pose, wristGoal, placed);
+  const read: ReturnType<typeof preparePoseBones> = preparePoseBones(body, [hand]);
+  return (
+    pose: IAutoMoviePose,
+    goal: IAutoMovieHumanLimbGoal,
+    placed: readonly AutoMovieHumanSide[],
+    filmTime?: number,
+  ): IAutoMovieResult<IFixedWrist, IAutoMovieMotionError, null> => {
+    const { contact: _pointOnly, ...wristGoal }: IAutoMovieHumanLimbGoal = world(pose, goal);
+    const result: ReturnType<typeof fit> = fit(pose, wristGoal, placed, undefined, undefined, filmTime);
+    if (!result.success) return result;
+    const fitted: IAutoMovieSeededChainFit = result.value;
     const wrist: IAutoMovieResolvedBone = read(fitted.pose)[bone]!;
     const miss: number = AutoMovieEngineVector3.distance(
       wristGoal.point,
@@ -53,7 +64,7 @@ export function prepareFitHumanFixedWrist(
         : (AutoMovieEngineQuaternion.angle(wristGoal.rotation, wrist.worldRotation) *
             180) /
           Math.PI;
-    return {
+    return { ...result, value: {
       fitted,
       miss,
       degrees,
@@ -62,13 +73,6 @@ export function prepareFitHumanFixedWrist(
         (fitted.value?.overshoot ?? 0) === 0 &&
         miss <= AutoMovieEngineFilmTolerance.REFINEMENT &&
         degrees <= AutoMovieEngineRomTolerance,
-    };
+    } };
   };
-}
-
-interface IFixedWrist {
-  fitted: IAutoMovieSeededChainFit;
-  miss: number;
-  degrees: number;
-  held: boolean;
 }

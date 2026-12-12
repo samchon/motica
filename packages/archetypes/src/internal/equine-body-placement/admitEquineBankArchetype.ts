@@ -1,8 +1,9 @@
 import { AutoMovieArchetypeEquineBank } from "../../animals/AutoMovieArchetypeEquineBank";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedFooting } from "../../animals/AutoMovieArchetypeQuadrupedFooting";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { AutoMovieArchetypeTrajectory } from "../../core/AutoMovieArchetypeTrajectory";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 
 /** Admit a slide on one trajectory leg. */
 export function admitEquineBankArchetype(
@@ -15,9 +16,9 @@ export function admitEquineBankArchetype(
   footing: AutoMovieArchetypeQuadrupedFooting.IScene | undefined,
   behind: number,
   tail: AutoMovieArchetypeEquineBank.ITail,
-): AutoMovieArchetypeEquineBank.IWindow {
-  function refuse(reason: string): never {
-    throw new AutoMovieArchetypeRefusal({
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeEquineBank.IWindow> {
+  function refuse(reason: string): ReturnType<typeof refuseArchetypeOperation> {
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype,
       axis: `legs[${index}].equineFootwork`,
@@ -68,5 +69,5 @@ export function admitEquineBankArchetype(
             180) /
             Math.PI,
         );
-  return { from, to, entry, exit, sit };
+  return { success: true, value: { from, to, entry, exit, sit } };
 }

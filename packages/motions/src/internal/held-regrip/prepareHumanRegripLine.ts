@@ -5,7 +5,9 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
+  IAutoMovieResult,
   IAutoMoviePhysicalShapeBounds,
   IAutoMovieQuaternion,
   IAutoMovieRigidTransform,
@@ -13,7 +15,7 @@ import type {
 } from "@automovie/interface";
 
 import type { IHumanRegripLine } from "./IHumanRegripLine";
-import { humanRegripSite } from "./humanRegripSite";
+import { readHumanRegripSite } from "./humanRegripSite";
 
 /**
  * The site's +X line in the world. Any point on the line gives the same turn;
@@ -23,8 +25,11 @@ import { humanRegripSite } from "./humanRegripSite";
 export function prepareHumanRegripLine(
   prop: IAutoMovieMotionHumanProp,
   id: string,
-): (frame: IAutoMovieRigidTransform) => IHumanRegripLine {
-  const affordance: IAutoMovieAffordance = humanRegripSite(prop, id);
+  filmTime?: number,
+): IAutoMovieResult<(frame: IAutoMovieRigidTransform) => IHumanRegripLine, IAutoMovieMotionError, null> {
+  const site: ReturnType<typeof readHumanRegripSite> = readHumanRegripSite(prop, id, filmTime);
+  if (!site.success) return site;
+  const affordance: IAutoMovieAffordance = site.value;
   let low: number = 0;
   let high: number = 0;
   if (prop.shapes !== undefined && prop.shapes.length !== 0) {
@@ -46,7 +51,8 @@ export function prepareHumanRegripLine(
     }
   }
   const middle: number = (low + high) / 2;
-  return (frame: IAutoMovieRigidTransform): IHumanRegripLine => {
+  return { ...site, value };
+  function value(frame: IAutoMovieRigidTransform): IHumanRegripLine {
     const direction: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       AutoMovieEngineQuaternion.multiply(
         frame.rotation,
@@ -67,5 +73,5 @@ export function prepareHumanRegripLine(
       ),
       direction,
     };
-  };
+  }
 }

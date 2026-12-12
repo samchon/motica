@@ -10,7 +10,11 @@
  * and owned by the caller.
  */
 export interface IAutoMovieJacobianCofactor {
-  /** Finite positive determinant of the Jacobian. */
+  /**
+   * Finite positive determinant of the Jacobian.
+   *
+   * @exclusiveMinimum 0
+   */
   determinant: number;
 
   /** Nine row-major entries of `det(J) · J⁻ᵀ`; each may overflow to infinity. */

@@ -1,4 +1,6 @@
 import type { AutoMovieVector2Tuple } from "../geometry/AutoMovieVector2Tuple";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { IAutoMovieLoftSectionPhase } from "./IAutoMovieLoftSectionPhase";
 
 /**
@@ -12,11 +14,13 @@ import type { IAutoMovieLoftSectionPhase } from "./IAutoMovieLoftSectionPhase";
  * second phase derivative; continuity of that derivative is not promised. Every
  * successful read owns fresh vectors.
  *
- * Native preparation and the requested reader own numerical admission and throw
- * AutoMovieEngineLoftAdmissionError for rejected geometry. Exceptions from supplied
- * getters propagate unchanged. The interface adds no validator or fallback.
+ * Native preparation and each reader report numerical refusals. Exceptions
+ * from supplied getters propagate unchanged.
  */
 export namespace IAutoMovieLoftSectionNative {
+  /** Read one phase of prepared local geometry in radians. */
+  export type Reader<T> = (phi: number) => IAutoMovieResult<T, IAutoMovieGeometryError, null>;
+
   /**
    * Reusable local point and phase capability for one prepared native station.
    * Both methods share the same conic or split-chain preparation, evaluate
@@ -26,16 +30,14 @@ export namespace IAutoMovieLoftSectionNative {
   export interface ICurve {
     /**
      * Read the local [u, v] point in millimetres at polar phase phi in radians.
-     * The native reader throws when the requested point cannot be admitted.
      */
-    point(phi: number): AutoMovieVector2Tuple;
+    point: Reader<AutoMovieVector2Tuple>;
 
     /**
      * Read the same point plus first and second phase derivatives at polar
      * phase phi in radians. The starting arc supplies the sided second
-     * derivative at a split-chain join. The native reader throws when it cannot
-     * admit the requested phase.
+     * derivative at a split-chain join.
      */
-    phase(phi: number): IAutoMovieLoftSectionPhase;
+    phase: Reader<IAutoMovieLoftSectionPhase>;
   }
 }

@@ -21,15 +21,13 @@ export namespace AutoMovieArchetypeSpacecraft {
    * @param params The model id and any fixed dimensions in metres.
    * @param seed A number that draws the remaining dimensions. With no seed,
    *   dimensions take the middle of their bands.
-   * @returns The set and its local boarding, handrail, seated crew and console
-   *   contacts.
-   * @throws {AutoMovieArchetypeRefusal} For a dimension outside its authored
-   *   band.
+   * @returns The admitted model or independent authored input findings.contacts.
+
    */
   export function create(
     params: AutoMovieArchetypeSpacecraft.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeSpacecraft.Affordance,
     AutoMovieArchetypeSpacecraft.Dimension
   > {

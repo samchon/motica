@@ -1,3 +1,4 @@
+import { formatCount } from "../text/formatCount";
 import type { ITrueTypeBytes } from "./ITrueTypeBytes";
 import { readTrueTypeInt16 } from "./readTrueTypeInt16";
 import { readTrueTypeUint16 } from "./readTrueTypeUint16";
@@ -54,7 +55,7 @@ export function readTrueTypeCharacterMap(
     if (glyph === 0 || codePoint === 0xffff) return;
     if (glyph >= glyphCount)
       throw new Error(
-        `TrueType cmap maps U+${codePoint.toString(16).toUpperCase().padStart(4, "0")} to glyph ${glyph}, past the font's ${glyphCount} glyphs`,
+        `TrueType cmap maps U+${codePoint.toString(16).toUpperCase().padStart(4, "0")} to glyph ${glyph}, past the font's ${formatCount(glyphCount, "glyph")}`,
       );
     if (codePoint > 0x10ffff)
       throw new Error(

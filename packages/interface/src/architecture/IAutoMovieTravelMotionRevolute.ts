@@ -19,7 +19,11 @@ export interface IAutoMovieTravelMotionRevolute {
   /** Finite point on that axis, in the same local frame, that stays fixed. */
   pivot: IAutoMovieVector3;
 
-  /** Lowest travel in radians; finite and at most `0`, the rest value. */
+  /**
+   * Lowest travel in radians; finite and at most `0`, the rest value.
+   *
+   * @maximum 0
+   */
   min: number;
 
   /**

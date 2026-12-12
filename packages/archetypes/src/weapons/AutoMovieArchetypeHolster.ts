@@ -64,15 +64,12 @@ export namespace AutoMovieArchetypeHolster {
    * @param seed The seed that picks the ride and the blade left free and draws
    *   every dimension left free inside its band; absent, the first ride, the
    *   first blade and the middle of each band.
-   * @returns The container.
-   * @throws {AutoMovieArchetypeRefusal} For a ride or a blade not of the kind,
-   *   a fixed dimension outside its band or one the ride gives, or a number of
-   *   slots that is not a whole number from 1 to the kind's capacity.
+   * @returns The admitted screen prop or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeHolster.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeHolster.Affordance,
     AutoMovieArchetypeHolster.Dimension
   > {
@@ -138,7 +135,11 @@ export namespace AutoMovieArchetypeHolster {
    * parameter.
    */
   export interface ISlots {
-    /** The most items it holds, a whole number. */
+    /**
+     * The most items it holds, a whole number.
+     *
+     * @multipleOf 1
+     */
     capacity: number;
 
     /** How many it holds when none are asked. */

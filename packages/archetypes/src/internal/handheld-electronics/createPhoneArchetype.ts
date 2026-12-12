@@ -13,21 +13,18 @@ import { smallGripsHandheldDevice } from "./smallGripsHandheldDevice";
 export function createPhoneArchetype(
   params: AutoMovieArchetypePhone.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePhone.Affordance,
   AutoMovieArchetypePhone.Dimension
 > {
-  const {
-    builder,
-    size,
-  }: ReturnType<
-    typeof drawHandheldDevice<AutoMovieArchetypePhone.Affordance>
-  > = drawHandheldDevice<AutoMovieArchetypePhone.Affordance>(
+  const admitted = drawHandheldDevice<AutoMovieArchetypePhone.Affordance>(
     "phone",
     "smartphone",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, size } = admitted.value;
   const {
     width,
     height,
@@ -57,5 +54,5 @@ export function createPhoneArchetype(
     ),
     extent: null,
   });
-  return builder.build(size.mass);
+  return { success: true, value: builder.build(size.mass) };
 }

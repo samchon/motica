@@ -13,12 +13,20 @@
  */
 /** Authored jaw construction as fractions of the head. */
 export interface IQuadrupedJawProfile {
-  /** The jaw capsule's radius over the head capsule's, in (0, 1). */
+  /**
+   * The jaw capsule's radius over the head capsule's, in (0, 1).
+   *
+   * @exclusiveMinimum 0
+   * @exclusiveMaximum 1
+   */
   radius: number;
 
   /**
    * The hinge's distance from the poll along poll to nose over the head's
    * length, in [0, 1).
+   *
+   * @minimum 0
+   * @exclusiveMaximum 1
    */
   hinge: number;
 }

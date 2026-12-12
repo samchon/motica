@@ -1,8 +1,11 @@
 import { AutoMovieEngineGeometry } from "@automovie/engine";
 import type {
   IAutoMovieGeometry,
+  IAutoMovieGeometryError,
   IAutoMovieMesh,
   IAutoMovieMeshMorphTarget,
+  IAutoMovieMeshSkin,
+  IAutoMovieResult,
 } from "@automovie/interface";
 import * as THREE from "three";
 
@@ -17,17 +20,22 @@ import { writeTessellationGeometry } from "./writeTessellationGeometry";
  * Build a `three.js` geometry from a automovie geometry node: tessellating a
  * parametric primitive or bicubic atlas through its engine owner, or uploading
  * raw mesh arrays. Finite partial atlas output remains drawable with its
- * processing diagnostics. Morph targets become relative `morphAttributes` named
- * after their targets, which a mesh constructed on the geometry lists in
- * `morphTargetDictionary`. Its buffer object is owned before tessellation or
- * attribute initialization; an initialization refusal independently reports
- * disposal and its original cause rather than leaving an unreturned allocation
- * with no owner.
+ * processing diagnostics. A skin's or part skin's influences become the
+ * `skinIndex` and `skinWeight` attributes. Morph targets become relative
+ * `morphAttributes` named after their targets, which a mesh constructed on the
+ * geometry lists in `morphTargetDictionary`. Its buffer object is owned before
+ * tessellation or attribute initialization; an initialization refusal
+ * independently reports disposal and its original cause rather than leaving an
+ * unreturned allocation with no owner.
  */
 export function buildGeometry(
   geometry: IAutoMovieGeometry,
-): THREE.BufferGeometry {
-  return constructOwnedSceneResources(
+): IAutoMovieResult<THREE.BufferGeometry, IAutoMovieGeometryError, THREE.BufferGeometry | null> {
+  const atlas: ReturnType<typeof AutoMovieEngineGeometry.realizeBicubicAtlas64> | undefined =
+    geometry.type === "bicubic-atlas" ? AutoMovieEngineGeometry.realizeBicubicAtlas64(geometry) : undefined;
+  if (atlas !== undefined && !atlas.success && atlas.value === null)
+    return { ...atlas, value: null };
+  const built: THREE.BufferGeometry = constructOwnedSceneResources(
     (
       own: <Resource extends IOwnedResource>(
         resource: Resource,
@@ -50,9 +58,7 @@ export function buildGeometry(
       }
       let mesh: IAutoMovieMesh;
       if (geometry.type === "bicubic-atlas") {
-        const realized: ReturnType<
-          typeof AutoMovieEngineGeometry.realizeBicubicAtlas64
-        > = AutoMovieEngineGeometry.realizeBicubicAtlas64(geometry);
+        const realized: NonNullable<NonNullable<typeof atlas>["value"]> = atlas!.value!;
         mesh = realized.mesh;
         geo.userData.automovieAtlasRealization = {
           complete: realized.complete,
@@ -85,14 +91,18 @@ export function buildGeometry(
           new THREE.Float32BufferAttribute(mesh.reliefWeights, 1),
         );
       if (mesh.indices !== null) geo.setIndex(mesh.indices);
-      if (mesh.skin !== null) {
+      // A mesh binds through one skin or the other, never both.
+      const influences:
+        | Pick<IAutoMovieMeshSkin, "boneIndices" | "weights">
+        | null = mesh.skin ?? mesh.partSkin ?? null;
+      if (influences !== null) {
         geo.setAttribute(
           "skinIndex",
-          new THREE.Uint16BufferAttribute(mesh.skin.boneIndices, 4),
+          new THREE.Uint16BufferAttribute(influences.boneIndices, 4),
         );
         geo.setAttribute(
           "skinWeight",
-          new THREE.Float32BufferAttribute(mesh.skin.weights, 4),
+          new THREE.Float32BufferAttribute(influences.weights, 4),
         );
       }
       if (mesh.targets !== undefined && mesh.targets.length !== 0) {
@@ -135,4 +145,5 @@ export function buildGeometry(
       return geo;
     },
   );
+  return atlas === undefined ? { success: true, value: built } : { ...atlas, value: built };
 }

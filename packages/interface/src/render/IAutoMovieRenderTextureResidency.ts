@@ -75,11 +75,19 @@ export namespace IAutoMovieRenderTextureResidency {
     /**
      * Physical width of each retained display copy in pixels; positive safe
      * integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     width: number;
     /**
      * Physical height of each retained display copy in pixels; positive safe
      * integer.
+     *
+     * @type int64
+     * @minimum 1
+     * @maximum 9007199254740991
      */
     height: number;
   }

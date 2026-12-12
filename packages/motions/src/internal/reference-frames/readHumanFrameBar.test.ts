@@ -68,21 +68,21 @@ test("reads the displayed bar midpoint, both inclusive ends and the facing acros
       time: 0.5,
       ...(height === undefined ? {} : { height }),
     });
-    assert(result.success);
-    close(result.frame.position, { x: 0, y: expected, z: 2 });
+    assert(result.success && result.value !== null);
+    close(result.value.position, { x: 0, y: expected, z: 2 });
     close(
-      AutoMovieEngineQuaternion.rotateVector(result.frame.rotation, { x: 0, y: 0, z: 1 }),
+      AutoMovieEngineQuaternion.rotateVector(result.value.rotation, { x: 0, y: 0, z: 1 }),
       { x: 0, y: 1, z: 0 },
     );
     close(
-      AutoMovieEngineQuaternion.rotateVector(result.frame.rotation, { x: 0, y: 1, z: 0 }),
+      AutoMovieEngineQuaternion.rotateVector(result.value.rotation, { x: 0, y: 1, z: 0 }),
       { x: 0, y: 0, z: -1 },
     );
   }
   const outside = readHumanFrameBar(context, { target, time: 0.5, height: 7.51 });
   assert(!outside.success);
-  assert.equal(outside.kind, "reach");
-  assert.equal(outside.axis, "height");
+  assert.equal(outside.errors[0]!.kind, "reach");
+  assert.equal(outside.errors[0]!.axis, "height");
 });
 
 test("reads a level bar at its midpoint and refuses other heights or missing sites", (): void => {
@@ -91,19 +91,19 @@ test("reads a level bar at its midpoint and refuses other heights or missing sit
     rotation: quarter,
   }));
   const grip = readHumanFrameBar(context, { target, time: 0, height: 2 });
-  assert(grip.success);
-  close(grip.frame.position, { x: -4, y: 2, z: 2 });
+  assert(grip.success && grip.value !== null);
+  close(grip.value.position, { x: -4, y: 2, z: 2 });
 
   const tooHigh = readHumanFrameBar(context, { target, time: 0, height: 2.01 });
   assert(!tooHigh.success);
-  assert.equal(tooHigh.kind, "reach");
-  assert.equal(tooHigh.axis, "height");
+  assert.equal(tooHigh.errors[0]!.kind, "reach");
+  assert.equal(tooHigh.errors[0]!.axis, "height");
 
   const noSite = readHumanFrameBar(context, {
     target: { ...target, site: "missing" },
     time: 0,
   });
   assert(!noSite.success);
-  assert.equal(noSite.kind, "affordance");
-  assert.equal(noSite.axis, "target");
+  assert.equal(noSite.errors[0]!.kind, "affordance");
+  assert.equal(noSite.errors[0]!.axis, "target");
 });

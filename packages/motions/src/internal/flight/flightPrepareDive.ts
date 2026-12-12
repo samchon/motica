@@ -1,10 +1,12 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepare as prepareHumanFlightDiveLineupPrepare } from "../airborne-motion/prepare-human-flight-dive-lineup/prepare";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { flightPrepareWaterEntry } from "./flightPrepareWaterEntry";
 
 /**
@@ -13,18 +15,27 @@ import { flightPrepareWaterEntry } from "./flightPrepareWaterEntry";
 export function flightPrepareDive(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFlight.IDive,
-): IAutoMovieMotionHumanFlight.IPreparedDive {
+): IAutoMovieResult<IAutoMovieMotionHumanFlight.IPreparedDive, IAutoMovieMotionError, null> {
   const prepared: ReturnType<typeof prepareHumanFlightDiveLineupPrepare> =
-    prepareHumanFlightDiveLineupPrepare(context, props, (entry) =>
+    prepareHumanFlightDiveLineupPrepare(context, props, (entry: IAutoMovieMotionHumanFlight.IWaterEntry): ReturnType<typeof flightPrepareWaterEntry> =>
       flightPrepareWaterEntry(context, entry),
     );
-  return {
-    entry: prepared.entry,
+  if (!prepared.success) return prepared;
+  const { entry, prepareLineup }: typeof prepared.value = prepared.value;
+  return { ...prepared, value: {
+    entry,
     prepareLineup<Instant extends string>(
       lineup: IAutoMovieMotionHumanFlight.IDiveLineup<Instant>,
-    ): IAutoMovieMotionHumanPreparedPart {
+    ): ReturnType<IAutoMovieMotionHumanFlight.IPreparedDive["prepareLineup"]> {
       const { phases, end, keys }: IAutoMovieMotionHumanFlight.IDiveLineup<Instant> = lineup;
-      return prepared.prepareLineup(phases.time(end), keys?.map(({ time, posture }) => ({ time: phases.time(time), posture })));
+      const timed: IAutoMovieResult<Parameters<typeof prepareLineup>, IAutoMovieMotionError, null> =
+        readHumanValidation(context, (): Parameters<typeof prepareLineup> => [
+          phases.time(end),
+          keys?.map(({ time, posture }: NonNullable<typeof keys>[number]): NonNullable<Parameters<typeof prepareLineup>[1]>[number] => ({
+            time: phases.time(time), posture,
+          })),
+        ]);
+      return timed.success ? prepareLineup(...timed.value) : timed;
     },
-  };
+  } };
 }

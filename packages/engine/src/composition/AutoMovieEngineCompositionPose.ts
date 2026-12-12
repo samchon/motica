@@ -1,9 +1,10 @@
 import type {
-  IAutoMovieFitPhysicalWholeBodyTarget,
+  IAutoMovieConstraintError,
   IAutoMovieFramingGoal,
   IAutoMovieResolveFraming,
   IAutoMovieResolveMutualGoal,
   IAutoMovieResolveRelationalGoal,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -12,6 +13,11 @@ import { prepareFitPhysicalWholeBodyTarget } from "../internal/physical-contact-
 import { AutoMovieEngineMath } from "../math/AutoMovieEngineMath";
 import { AutoMovieEngineQuaternion } from "../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 } from "../math/AutoMovieEngineVector3";
+
+type MutualGoalReader = (
+  from: IAutoMovieVector3,
+  to: IAutoMovieVector3,
+) => IAutoMovieResult<IAutoMovieResolveMutualGoal.IGoal, IAutoMovieConstraintError, null>;
 
 /** Public operations for Auto Movie Engine Composition Pose. */
 export namespace AutoMovieEngineCompositionPose {
@@ -57,24 +63,24 @@ export namespace AutoMovieEngineCompositionPose {
    * off its shoulder.
    *
    * @param input Both sides' reaches and the preferred height.
-   * @returns The reader of both sides' acting shoulders: the meeting point and
-   *   each side's shoulder distance to it.
-   * @throws {Error} When a reach is not positive or exceeds its limit, the
-   *   shoulders coincide, or the point lies beyond a limit.
+   * @returns The admitted shoulder reader or the reach finding. The
+   *   reader returns the shared point and both distances or refuses the gap.
    */
   export function prepareMutualGoal(
     input: IMutualFixed,
-  ): (
-    from: IAutoMovieVector3,
-    to: IAutoMovieVector3,
-  ) => IAutoMovieResolveMutualGoal.IGoal {
+  ): IAutoMovieResult<MutualGoalReader, IAutoMovieConstraintError, null> {
     const a: IMutualFixed["a"] = input.a;
     const b: IMutualFixed["b"] = input.b;
-    for (const side of [a, b])
+    for (const [name, side] of [["a", a], ["b", b]] as const)
       if (side.reach <= 0 || side.limit < side.reach)
-        throw new Error(
-          `A mutual goal needs 0 < reach <= limit, but had reach ${side.reach} and limit ${side.limit}`,
-        );
+        return fail({
+          kind: "range",
+          path: `$input.${name}.reach`,
+          value: side,
+          expected: "0 < reach <= limit, in metres",
+          reason: `A mutual goal needs 0 < reach <= limit, but had reach ${side.reach} and limit ${side.limit}`,
+          fix: "give the side a positive comfortable reach within its straight arm's reach",
+        });
     const reaches: number = a.reach + b.reach;
     const apartness: number = Math.abs(a.reach - b.reach);
     const most: number = Math.min(a.limit / a.reach, b.limit / b.reach);
@@ -82,31 +88,43 @@ export namespace AutoMovieEngineCompositionPose {
       a.reach,
       b.reach,
     );
-    return (
+    const read: MutualGoalReader = (
       from: IAutoMovieVector3,
       to: IAutoMovieVector3,
-    ): IAutoMovieResolveMutualGoal.IGoal => {
+    ) => {
       const span: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(to, from);
       const apart: number = AutoMovieEngineVector3.length(span);
       if (apart <= 1e-9)
-      throw new Error("A mutual goal needs two shoulders at different places");
+        return fail({
+          kind: "range", path: "$input.shoulders", value: { from, to, apart },
+          expected: "two shoulder positions at different places",
+          reason: "A mutual goal needs two shoulders at different places",
+          fix: "place both shoulders at finite, distinct positions",
+        });
       const gap: number = Math.hypot(span.x, span.z);
-      function refuse(closable: number): Error {
-        return new Error(
-        `The hands cannot meet: no point lies within both arms' reach of ${a.limit.toFixed(3)} m and ${b.limit.toFixed(3)} m at a shoulder gap of ${gap.toFixed(3)} m; bring the shoulders within about ${closable.toFixed(3)} m of each other`,
-      );
+      function refuse(closable: number): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+        return fail({
+          kind: "range",
+          path: "$input.shoulders.gap",
+          value: { gap, vertical: span.y, limits: [a.limit, b.limit], height: input.height },
+          expected: `a shoulder gap no wider than ${closable.toFixed(3)} m`,
+          feasible: { kind: "range", minimum: 0, maximum: closable, unit: "m" },
+          reason: `The hands cannot meet: no point lies within both arms' reach of ${a.limit.toFixed(3)} m and ${b.limit.toFixed(3)} m at a shoulder gap of ${gap.toFixed(3)} m`,
+          fix: `bring the shoulders within about ${closable.toFixed(3)} m of each other`,
+          location: { point: AutoMovieEngineVector3.mean([from, to]) },
+        });
       }
-      function done(point: IAutoMovieVector3): IAutoMovieResolveMutualGoal.IGoal {
+      function done(point: IAutoMovieVector3): IAutoMovieResult.ISuccess<IAutoMovieResolveMutualGoal.IGoal, IAutoMovieConstraintError> {
         return {
-          point,
-          distance: [
+          success: true,
+          value: { point, distance: [
             AutoMovieEngineVector3.length(
               AutoMovieEngineVector3.subtract(point, from),
             ),
             AutoMovieEngineVector3.length(
               AutoMovieEngineVector3.subtract(point, to),
             ),
-          ],
+          ] },
         };
       }
 
@@ -119,7 +137,7 @@ export namespace AutoMovieEngineCompositionPose {
         );
         if (factor > most) {
           const widest: number = most * reaches;
-          throw refuse(
+          return refuse(
             Math.sqrt(Math.max(0, widest * widest - span.y * span.y)),
           );
         }
@@ -194,7 +212,7 @@ export namespace AutoMovieEngineCompositionPose {
       // The band's width is not finite beyond a straight arm, where the
       // crossing search halves instead (`bracketedCrossing`).
         const widest: number = a.limit + b.limit;
-        throw refuse(
+        return refuse(
         AutoMovieEngineMath.bracketedCrossing({
           f: (mid: number): number => {
             const band: IResolveMutualGoalBand = meet(mid);
@@ -213,6 +231,13 @@ export namespace AutoMovieEngineCompositionPose {
         z: from.z + share * span.z,
       });
     };
+    return { success: true, value: read };
+
+    function fail(
+      error: Omit<IAutoMovieConstraintError, "domain" | "severity">,
+    ): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+      return { success: false, value: null, errors: [{ ...error, domain: "constraint", severity: "error" }] };
+    }
   }
 
   /** What a meeting is fixed to: both sides' reaches and the preferred height. */
@@ -240,64 +265,121 @@ export namespace AutoMovieEngineCompositionPose {
    * regions; no figure package is needed.
    *
    * @param input The performer, the goal and the bodies.
-   * @returns The reader of the time, seconds: the performer's fitted pose and
-   *   residual report.
+   * @returns A time reader when the performer is available. In its active
+   *   window an unavailable target or region gives a finding and the actual
+   *   prior, with no measured point or residual.
    */
   export function prepareRelationalGoal(
     input: Omit<IAutoMovieResolveRelationalGoal.IInput, "time">,
-  ): (t: number) => IAutoMovieResolveRelationalGoal.IResult {
+  ): IAutoMovieResult<
+    (t: number) => IAutoMovieResolveRelationalGoal.Outcome,
+    IAutoMovieConstraintError,
+    null
+  > {
     const performer: IAutoMovieResolveRelationalGoal.IBody | undefined =
-      input.bodies[input.performer];
-    const target: IAutoMovieResolveRelationalGoal.IBody | undefined =
-      input.bodies[input.goal.target.subject];
-    if (!performer || !target)
-      throw new Error(`Unknown relational subject of ${input.performer}`);
-    const { start, end }: { start: number; end: number } = input.goal.window;
+      Object.hasOwn(input.bodies, input.performer) ? input.bodies[input.performer] : undefined;
+    if (performer === undefined)
+      return {
+        success: false,
+        value: null,
+        errors: [compositionError({
+          kind: "type",
+          path: "$relationalGoal.performer",
+          value: input.performer,
+          location: { subject: input.performer },
+          expected: "The bodies contain the performing subject.",
+          reason: `Unknown relational performer "${input.performer}"`,
+          fix: "Supply the performer body or select a supplied performer.",
+        })],
+      };
+    const { subject, region: name } = input.goal.target;
+    const target = Object.hasOwn(input.bodies, subject) ? input.bodies[subject] : undefined;
+    const { start, end } = input.goal.window;
     const region: IAutoMovieResolveRelationalGoal.IRegion | undefined =
-      target.regions[input.goal.target.region];
+      target !== undefined && Object.hasOwn(target.regions, name)
+        ? target.regions[name]
+        : undefined;
     const iterations: number = input.iterations ?? 32;
     const tolerance: number = input.tolerance ?? 1e-4;
     const weight: number = input.approachWeight ?? 0.05;
-    return (t: number): IAutoMovieResolveRelationalGoal.IResult => {
+    const approach =
+      input.goal.approach && input.goal.surface.localDirection
+        ? {
+            localDirection: input.goal.surface.localDirection,
+            direction: input.goal.approach,
+            weight,
+          }
+        : undefined;
+    let frozenPoint: IAutoMovieVector3 | undefined;
+    let preparedSupport: Pick<IAutoMovieResolveRelationalGoal.ISupport, "bone" | "minimum" | "maximum"> | undefined;
+    let preparedFit: ReturnType<typeof prepareFitPhysicalWholeBodyTarget> | undefined;
+    const value = (t: number): IAutoMovieResolveRelationalGoal.Outcome => {
       const prior: Record<string, IAutoMovieRigidTransform> = performer.pose(t);
       if (t < start || t >= end)
-      return {
-        targets: prior,
-        point: null,
-        active: false,
-        residual: 0,
-        position: 0,
-        approach: 0,
-      };
-      if (!region)
-      throw new Error(
-        `Unknown region ${input.goal.target.subject}.${input.goal.target.region}`,
-      );
-      const read: Record<string, IAutoMovieRigidTransform> = target.pose(
-        input.goal.lock === "freeze" ? start : t,
-      );
-      const pose: IAutoMovieRigidTransform = read[region.bone]!;
-      const point: IAutoMovieVector3 = AutoMovieEngineVector3.add(
-      pose.position,
-      AutoMovieEngineQuaternion.rotateVector(pose.rotation, region.localPoint),
-    );
+        return {
+          success: true,
+          value: {
+            targets: prior,
+            point: null,
+            active: false,
+            residual: 0,
+            position: 0,
+            approach: 0,
+          },
+        };
+      if (target === undefined || region === undefined)
+        return {
+          success: false,
+          value: { targets: prior, point: null, active: true },
+          errors: [compositionError(
+            target === undefined
+              ? {
+                  kind: "type",
+                  path: "$relationalGoal.goal.target.subject",
+                  value: subject,
+                  location: { subject, filmTime: t },
+                  expected: "The bodies contain the relational target subject.",
+                  reason: `Unknown relational target "${subject}"`,
+                  fix: "Supply the target body or select an available one.",
+                }
+              : {
+                  kind: "type",
+                  path: "$relationalGoal.goal.target.region",
+                  value: name,
+                  location: { subject, filmTime: t },
+                  expected: "The target body defines the selected region.",
+                  reason: `Unknown region ${subject}.${name}`,
+                  fix: "Use a region declared on the target body.",
+                },
+          )],
+        };
+      const point: IAutoMovieVector3 = input.goal.lock === "freeze"
+        ? (frozenPoint ??= readRegion(target, region, start))
+        : readRegion(target, region, t);
       const support: IAutoMovieResolveRelationalGoal.ISupport =
-      performer.support(t);
+        performer.support(t);
       const held: IAutoMovieRigidTransform = prior[support.bone]!;
-    // The held support is the moment's own (`performer.support(t)`), so the
-    // fit is prepared on it here, and only here.
-      const fit: IAutoMovieFitPhysicalWholeBodyTarget.IResult =
-      prepareFitPhysicalWholeBodyTarget({
-        profile: performer.profile,
-        bones: performer.bones,
-        iterations,
-        tolerance,
-        support: {
+      if (
+        preparedFit === undefined ||
+        preparedSupport === undefined ||
+        preparedSupport.bone !== support.bone ||
+        preparedSupport.minimum !== support.minimum ||
+        preparedSupport.maximum !== support.maximum
+      ) {
+        preparedSupport = {
           bone: support.bone,
           minimum: support.minimum,
           maximum: support.maximum,
-        },
-      })({
+        };
+        preparedFit = prepareFitPhysicalWholeBodyTarget({
+          profile: performer.profile,
+          bones: performer.bones,
+          iterations,
+          tolerance,
+          support: preparedSupport,
+        });
+      }
+      const fit = preparedFit({
         targets: prior,
         support: {
           point: AutoMovieEngineVector3.add(
@@ -310,100 +392,148 @@ export namespace AutoMovieEngineCompositionPose {
           bone: input.goal.surface.bone,
           localPoint: input.goal.surface.localPoint,
           point,
-          ...(input.goal.approach && input.goal.surface.localDirection
-            ? {
-                approach: {
-                  localDirection: input.goal.surface.localDirection,
-                  direction: input.goal.approach,
-                  weight,
-                },
-              }
-            : {}),
+          ...(approach === undefined ? {} : { approach }),
         },
       });
-      return { ...fit, point, active: true };
+      const published: IAutoMovieVector3 = { ...point };
+      if (!fit.success)
+        return {
+          ...fit,
+          value: fit.value === null
+            ? { targets: prior, point: published, active: true }
+            : { ...fit.value, point: published, active: true },
+        };
+      return { ...fit, value: { ...fit.value, point: published, active: true } };
     };
+    return { success: true, value };
+  }
+
+  function readRegion(
+    target: IAutoMovieResolveRelationalGoal.IBody,
+    region: IAutoMovieResolveRelationalGoal.IRegion,
+    time: number,
+  ): IAutoMovieVector3 {
+    const pose: IAutoMovieRigidTransform = target.pose(time)[region.bone]!;
+    return AutoMovieEngineVector3.add(
+      pose.position,
+      AutoMovieEngineQuaternion.rotateVector(pose.rotation, region.localPoint),
+    );
   }
   /**
    * Prepare a camera pose that meets a framing goal.
    *
    * @param goal The framing goal.
-   * @returns The reader of the subjects' bounds at one moment.
+   * @returns A reader for an admitted goal. The reader reports missing
+   *   subjects and retains a camera when some bounds resolve.
    */
   export function prepareResolveFraming(
     goal: IAutoMovieFramingGoal,
-  ): (
-    state: IAutoMovieResolveFraming.State,
-  ) => IAutoMovieResolveFraming.ICamera {
-    if (
-      goal.subjects.length === 0 ||
-      goal.fill <= 0 ||
-      goal.fill > 1 ||
-      goal.fieldOfView <= 0 ||
-      goal.fieldOfView >= Math.PI ||
-      Math.abs(goal.elevation) >= Math.PI / 2
-    )
-      throw new Error("Invalid AutoMovie framing goal");
-    const fitted: number = goal.fill * Math.tan(goal.fieldOfView / 2);
+  ): IAutoMovieResult<
+    (state: IAutoMovieResolveFraming.State) => IAutoMovieResolveFraming.IResult,
+    IAutoMovieConstraintError,
+    null
+  > {
+    const errors: IAutoMovieConstraintError[] = [];
+    if (goal.subjects.length === 0)
+      errors.push(compositionError({
+        kind: "range",
+        path: "$framing.goal.subjects",
+        value: goal.subjects,
+        expected: "At least one framed subject.",
+        reason: "The framing goal has no subjects.",
+        fix: "List a subject the camera should frame.",
+      }));
+    range("fill", goal.fill <= 0 || goal.fill > 1, "greater than 0 and at most 1");
+    range("fieldOfView", goal.fieldOfView <= 0 || goal.fieldOfView >= Math.PI, "between 0 and π radians");
+    range("elevation", Math.abs(goal.elevation) >= Math.PI / 2, "between −π/2 and π/2 radians");
+    if (errors.length > 0) return { success: false, value: null, errors };
+
+    const subjects: readonly string[] = [...goal.subjects];
+    const fieldOfView: number = goal.fieldOfView;
+    const fitted: number = goal.fill * Math.tan(fieldOfView / 2);
     const level: number = Math.cos(goal.elevation);
     const raised: number = Math.sin(goal.elevation);
     const east: number = Math.sin(goal.bearing);
     const north: number = Math.cos(goal.bearing);
-    return (
-      state: IAutoMovieResolveFraming.State,
-    ): IAutoMovieResolveFraming.ICamera => {
-      const spheres: IAutoMovieResolveFraming.ISubjectBounds[] = goal.subjects.map(
-      (id: string): IAutoMovieResolveFraming.ISubjectBounds => {
-        const sphere: IAutoMovieResolveFraming.ISubjectBounds | undefined =
-          state[id];
-        if (!sphere) throw new Error(`Unknown framed subject ${id}`);
-        return sphere;
+    return {
+      success: true,
+      value: (state) => {
+        const bounds: IAutoMovieResolveFraming.ISubjectBounds[] = [];
+        const refused: IAutoMovieConstraintError[] = [];
+        subjects.forEach((id, index) => {
+          const sphere = Object.hasOwn(state, id) ? state[id] : undefined;
+          if (sphere !== undefined) bounds.push(sphere);
+          else
+            refused.push(compositionError({
+              kind: "type",
+              path: `$framing.goal.subjects[${index}]`,
+              value: id,
+              location: { subject: id },
+              expected: "The state contains the selected subject's bounds.",
+              reason: `Unknown framed subject ${id}`,
+              fix: "Supply this subject's bounds or reference a subject in the scene.",
+            }));
+        });
+        if (bounds.length === 0) return { success: false, value: null, errors: refused };
+
+        const target: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
+        for (const sphere of bounds) {
+          target.x += sphere.center.x;
+          target.y += sphere.center.y;
+          target.z += sphere.center.z;
+        }
+        target.x /= bounds.length;
+        target.y /= bounds.length;
+        target.z /= bounds.length;
+        let radius: number = -Infinity;
+        for (const sphere of bounds)
+          radius = Math.max(
+            radius,
+            Math.hypot(
+              sphere.center.x - target.x,
+              sphere.center.y - target.y,
+              sphere.center.z - target.z,
+            ) + sphere.radius,
+          );
+        const distance: number = radius / fitted;
+        const horizontal: number = distance * level;
+        const value: IAutoMovieResolveFraming.ICamera = {
+          position: {
+            x: target.x + horizontal * east,
+            y: target.y + distance * raised,
+            z: target.z + horizontal * north,
+          },
+          target,
+          fieldOfView,
+          radius,
+        };
+        return refused.length === 0
+          ? { success: true, value }
+          : { success: false, value, errors: refused };
       },
-    );
-      const n: number = spheres.length;
-      const target: IAutoMovieVector3 = {
-      x:
-        spheres.reduce(
-          (s: number, c: IAutoMovieResolveFraming.ISubjectBounds): number =>
-            s + c.center.x,
-          0,
-        ) / n,
-      y:
-        spheres.reduce(
-          (s: number, c: IAutoMovieResolveFraming.ISubjectBounds): number =>
-            s + c.center.y,
-          0,
-        ) / n,
-      z:
-        spheres.reduce(
-          (s: number, c: IAutoMovieResolveFraming.ISubjectBounds): number =>
-            s + c.center.z,
-          0,
-        ) / n,
     };
-      const radius: number = Math.max(
-      ...spheres.map(
-        (c: IAutoMovieResolveFraming.ISubjectBounds): number =>
-          Math.hypot(
-            c.center.x - target.x,
-            c.center.y - target.y,
-            c.center.z - target.z,
-          ) + c.radius,
-      ),
-    );
-      const distance: number = radius / fitted;
-      const horizontal: number = distance * level;
-      return {
-        position: {
-          x: target.x + horizontal * east,
-          y: target.y + distance * raised,
-          z: target.z + horizontal * north,
-        },
-        target,
-        fieldOfView: goal.fieldOfView,
-        radius,
-      };
-    };
+
+    function range(
+      field: "fill" | "fieldOfView" | "elevation",
+      outside: boolean,
+      condition: string,
+    ): void {
+      if (outside)
+        errors.push(compositionError({
+          kind: "range",
+          path: `$framing.goal.${field}`,
+          value: goal[field],
+          expected: condition,
+          reason: `The framing goal's ${field} must be ${condition}.`,
+          fix: `Set the framing goal's ${field} to a value satisfying this range.`,
+        }));
+    }
+  }
+
+  function compositionError(
+    error: Omit<IAutoMovieConstraintError, "domain" | "severity">,
+  ): IAutoMovieConstraintError {
+    return { ...error, domain: "constraint", severity: "error" };
   }
 
   /*

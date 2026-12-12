@@ -2,6 +2,8 @@ import type {
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanSurfaceContext,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
+  IAutoMovieSolidMesh,
 } from "@automovie/interface";
 
 import { humanBodySurfaceSolidsDraw } from "../internal/body-surface/body-surface-solids/humanBodySurfaceSolidsDraw";
@@ -55,7 +57,7 @@ export namespace AutoMovieHumanBodySurfaceSolids {
   export function draw(
     context: IAutoMovieHumanSurfaceContext,
     calibration: IAutoMovieHumanBodyCalibration,
-  ): IAutoMovieLoftContract.IDiagnostic[] {
+  ): IAutoMovieResult<IAutoMovieLoftContract.IDiagnostic[], IAutoMovieSolidMesh.IError> {
     return humanBodySurfaceSolidsDraw(context, calibration);
   }
 }

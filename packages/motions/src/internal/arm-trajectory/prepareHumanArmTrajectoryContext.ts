@@ -26,6 +26,7 @@ import type {
   IHumanArmTrajectoryAllowancesReaders,
 } from "../../internal/arm-trajectory/solver/IHumanArmTrajectoryAllowancesReaders";
 import { prepareEncodeHumanArm } from "../arm-placement/prepareEncodeHumanArm";
+import { prepareFixedArmCollisionSolid } from "../arm-shape/HumanArmShapes";
 import type { IContext as IHumanArmTrajectoryModelContext } from "./human-arm-trajectory-model/IContext";
 import type { ISite as IHumanArmTrajectoryModelSite } from "./human-arm-trajectory-model/ISite";
 import type { IHumanArmHeld } from "./kinematics/IHumanArmHeld";
@@ -266,6 +267,7 @@ export function prepareHumanArmTrajectoryContext(
       ...(preceding?.beyond === undefined ? {} : { beyond: preceding.beyond }),
       setups,
       partContacts,
+      fixedSolid: prepareFixedArmCollisionSolid(),
       frames,
       sites,
       rest,

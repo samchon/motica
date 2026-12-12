@@ -11,16 +11,13 @@ import { drawStickBuild } from "./drawStickBuild";
 export function createIceHockeyStickArchetype(
   params: AutoMovieArchetypeIceHockeyStick.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeIceHockeyStick.Affordance,
   AutoMovieArchetypeIceHockeyStick.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof drawStickBuild<AutoMovieArchetypeIceHockeyStick.Affordance>
-  > = drawStickBuild("iceHockey", params, seed);
+  const admitted = drawStickBuild<AutoMovieArchetypeIceHockeyStick.Affordance>("iceHockey", params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const head: number = d.head!;
   const width: number = d.width!;
@@ -49,5 +46,5 @@ export function createIceHockeyStickArchetype(
   );
   const faceWidth: number = d.reach!;
   contactsStickBuild(builder, length, head, face, faceWidth, "half", depth);
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

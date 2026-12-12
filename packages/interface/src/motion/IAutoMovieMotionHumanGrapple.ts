@@ -1,3 +1,4 @@
+import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 import type { IAutoMovieMotionHumanClinch } from "./IAutoMovieMotionHumanClinch";
 
@@ -5,12 +6,7 @@ import type { IAutoMovieMotionHumanClinch } from "./IAutoMovieMotionHumanClinch"
  * Inputs, presets and outcomes for grappling actions.
  */
 export namespace IAutoMovieMotionHumanGrapple {
-  /**
-   * Staged entries and mat exchanges distinguished by their displayed movement.
-   * The sumo bouts crouch at the shikiri lines, charge at the tachiai and end
-   * with a push out of the ring (`oshiDashi`), a belt-grip force-out
-   * (`yoriKiri`) or an overarm belt throw (`uwateNage`).
-   */
+  /** The scene's story beat, with its provisional screen duration. */
   export type Kind =
     /** Judo shoulder throw, 3.5 s by default. */
     | "seoiNage"
@@ -18,7 +14,7 @@ export namespace IAutoMovieMotionHumanGrapple {
     | "oGoshi"
     /** Judo major outer reap, 3.4 s. */
     | "oSotoGari"
-    /** Judo forward foot sweep timed to the step, the quickest scene, 3 s. */
+    /** Judo forward foot sweep, 3 s. */
     | "deAshiHarai"
     /** Wrestling single-leg takedown, 3.8 s. */
     | "singleLeg"
@@ -34,59 +30,111 @@ export namespace IAutoMovieMotionHumanGrapple {
     | "guardPass"
     /** MMA reset after a mat exchange, 4.2 s. */
     | "mmaReset"
-    /**
-     * Sumo push out, 4.5 s: the crouch at the shikiri lines 0.7 m apart to 22 %
-     * of the scene, the tachiai charge to 32 %, a drive of 2.1 m in 0.35 m
-     * steps over the 4.55 m ring to 82 % (the lengths are provisional). The
-     * roots meet 0.3 stature apart, at arm's length.
-     */
+    /** Sumo push-out story beat, 4.5 s. */
     | "oshiDashi"
-    /**
-     * Sumo belt-grip force-out, 5 s, timed and driven as `oshiDashi`; the roots
-     * meet 0.22 stature apart, chest to chest.
-     */
+    /** Sumo force-out story beat, 5 s. */
     | "yoriKiri"
-    /**
-     * Sumo overarm belt throw, 4 s, timed as `oshiDashi`; the roots meet 0.22
-     * stature apart.
-     */
+    /** Sumo throw story beat, 4 s. */
     | "uwateNage";
 
   /** The two parts of a scene played on the same clock. */
   export type Role = "initiator" | "receiver";
 
-  /** Whether the planned movement settles or is interrupted and released. */
+  /** Whether a built-in scene shows a floor response or a standing response. */
   export type Outcome = "complete" | "denied";
 
-  /** Settings common to both roles. */
-  export interface IScene {
-    /** Which authored scene to stage. */
-    kind: Kind;
+  /** The kinds with stock screen blocking. */
+  export type RehearsedKind = "seoiNage" | "singleLeg";
 
-    /** Author's result, `complete` when absent. */
-    outcome?: Outcome;
+  /** An actor's independent posture cue. */
+  export type Blocking = "hold" | "turn" | "crouch" | "sit" | "back" | "side";
 
+  /** Screen blocking for the two actors at their own marks. */
+  export interface IStageBlocking {
+    /** The initiating actor's posture cue. */
+    initiator: Blocking;
+
+    /** The receiving actor's posture cue. */
+    receiver: Blocking;
+  }
+
+  /** A shared open-palm picture cue before the actors play their independent blocking. */
+  export interface IStageContact {
+    /** Which open palm each role brings to the cue. */
+    hands: Readonly<Record<Role, AutoMovieHumanSide>>;
+
+    /** Shared world mark in metres. Use the paired meeting's natural mark when absent. */
+    at?: IAutoMovieVector3;
+
+    /** Minimum seconds of approach, positive. The actors' shared reach can take longer. */
+    approach?: number;
+
+    /**
+     * Positive seconds the open palms stay at the mark. Use the meeting's dwell when absent.
+     *
+     * @exclusiveMinimum 0
+     */
+    hold?: number;
+
+    /**
+     * Positive seconds to return to each actor's entry before the next beat.
+     *
+     * @exclusiveMinimum 0
+     */
+    recover: number;
+  }
+
+  /** Clock and screen direction shared across the scene. */
+  export interface IClock {
     /** Lead side of the staged scene, right when absent. */
     side?: AutoMovieHumanSide;
 
     /**
-     * Total scene duration in seconds, positive and finite. Absent, each kind
-     * takes its own length listed on `Kind`; every one is an authored staging
-     * length, provisional: no study of a bout's phase times was read. The
-     * phases keep their shares of it, so a longer scene is the same beats
-     * slower.
+     * Seconds of blocking after any palm cue, positive. Absent, each kind
+     * takes its provisional length from `Kind`. The accent opens a quarter
+     * of the way into the blocking.
      */
     duration?: number;
+
+    /** Optional open-palm picture cue on a shared mark before the blocking. */
+    contact?: IStageContact;
   }
 
-  /** One actor's action in a shared grappling scene. */
-  export interface IParams extends IScene {
+  /** Scene with stock blocking and an optional authored replacement. */
+  export interface IRehearsedScene extends IClock {
+    /** The rehearsed scene to play. */
+    kind: RehearsedKind;
+
+    /** The stock response, `complete` when absent. */
+    outcome?: Outcome;
+
+    /** Optional cues which replace the stock blocking for both roles. */
+    blocking?: IStageBlocking;
+  }
+
+  /** A story beat with the director's blocking for both performers. */
+  export interface IAuthoredScene extends IClock {
+    /** The story beat the author is staging. */
+    kind: Exclude<Kind, RehearsedKind>;
+
+    /** The independent role cues authoring this scene. */
+    blocking: IStageBlocking;
+  }
+
+  /** Settings common to both roles. */
+  export type IScene = IRehearsedScene | IAuthoredScene;
+
+  /** Cast data attached to each occurrence of a shared scene. */
+  export interface ICast {
     /** The actor's part in the paired scene. */
     role: Role;
 
     /** The other actor's subject in the same performance. */
     partner: string;
   }
+
+  /** One actor's action in a shared grappling scene. */
+  export type IParams = IScene & ICast;
 
   /**
    * A clinch preset: the grip and the hold a named clinch fixes, such as judo's

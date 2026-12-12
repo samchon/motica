@@ -44,9 +44,17 @@ export namespace IAutoMovieSolvePhysicalFloorChainTarget {
     fitPatchMinimum?: boolean;
     /** Requested patch plane height, metres. */
     floor: number;
-    /** Positive update budget, at most 64. */
+    /**
+     * Positive update budget, at most 64.
+     *
+     * @exclusiveMinimum 0
+     */
     iterations: number;
-    /** Positive metre residual early-out. */
+    /**
+     * Positive metre residual early-out.
+     *
+     * @exclusiveMinimum 0
+     */
     tolerance: number;
   }
 

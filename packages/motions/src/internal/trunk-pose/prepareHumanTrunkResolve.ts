@@ -27,14 +27,14 @@ export function prepareHumanTrunkResolve(
   posture: IAutoMovieMotionHumanPosture,
   joints?: IAutoMovieMotionHumanPosture["joints"],
 ) => IAutoMovieResolvedBones {
-  const read: IAutoMovieSkeletonPoseResolution.ITupleReader =
+  const read: ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> =
     body.poseResolution.prepareTuples(requested);
   const skeleton: string = body.skeleton.id;
   return (
     posture: IAutoMovieMotionHumanPosture,
     joints: IAutoMovieMotionHumanPosture["joints"] = posture.joints,
   ): IAutoMovieResolvedBones => {
-    const staged: IAutoMovieSkeletonPoseResolution.ITupleRead = read(joints);
+    const staged: ReturnType<typeof read> = read(joints);
     const turned: IAutoMovieMotionHumanTurnHumanPosture.ITurned =
       turnHumanPosture({ ...posture, limbs: {} });
     return staged({

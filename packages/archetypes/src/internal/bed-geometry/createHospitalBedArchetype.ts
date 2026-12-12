@@ -6,7 +6,7 @@ import { hospitalBedConstruction } from "./hospitalBedConstruction";
 export function createHospitalBedArchetype(
   params: AutoMovieArchetypeHospitalBed.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHospitalBed.Affordance,
   AutoMovieArchetypeHospitalBed.Dimension
 > {

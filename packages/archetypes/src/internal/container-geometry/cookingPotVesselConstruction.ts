@@ -17,13 +17,14 @@ export function cookingPotVesselConstruction(
   kind: VesselConstructionCookingPotKind,
   params: Omit<AutoMovieArchetypeVessel.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<VesselConstructionCookingPotContact, AutoMovieArchetypeVessel.Dimension> {
-  const { builder, d }: ReturnType<typeof drawVesselConstruction<VesselConstructionCookingPotContact>> =
-    drawVesselConstruction<VesselConstructionCookingPotContact>(
-      kind,
-      params,
-      seed,
-    );
+): AutoMovieArchetype.IConstruction<VesselConstructionCookingPotContact, AutoMovieArchetypeVessel.Dimension> {
+  const admitted = drawVesselConstruction<VesselConstructionCookingPotContact>(
+    kind,
+    params,
+    seed,
+  );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const r: number = d.diameter / 2;
   if (kind === "saucepan") {
     builder.rod(
@@ -111,5 +112,5 @@ export function cookingPotVesselConstruction(
       );
     }
   }
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

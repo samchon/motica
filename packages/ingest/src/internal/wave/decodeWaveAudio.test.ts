@@ -1,10 +1,15 @@
+import type { IAutoMovieDecodedProductionAudioAsset } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { decodeWaveAudio } from "./decodeWaveAudio";
 
 test("scales signed PCM extrema and averages the two channels", (): void => {
   const bytes: Uint8Array = stereoWave();
-  const decoded = decodeWaveAudio({ bytes, path: "pair.wav", sampleRate: 8000 });
+  const decoded: IAutoMovieDecodedProductionAudioAsset = decodeWaveAudio({
+    bytes,
+    path: "pair.wav",
+    sampleRate: 8000,
+  });
   assert.deepEqual(
     decoded.samples,
     Float32Array.of(-0.5, -1 / 65536, 32767 / 32768),
@@ -34,6 +39,17 @@ test("refuses inconsistent RIFF and per-frame extents at their own fields", (): 
   assert.throws(
     () => decodeWaveAudio({ bytes, path: "pair.wav", sampleRate: 8000 }),
     /pair\.wav.*\[block-align\]/u,
+  );
+});
+
+test("refuses a chunk past the end of the file with the pad byte it counts", (): void => {
+  const bytes: Uint8Array = stereoWave().slice(0, 55);
+  const view: DataView = new DataView(bytes.buffer);
+  view.setUint32(4, bytes.length - 8, true);
+  view.setUint32(40, 11, true);
+  assert.throws(
+    () => decodeWaveAudio({ bytes, path: "pair.wav", sampleRate: 8000 }),
+    /pair\.wav" \[chunk-extent\] is a truncated RIFF\/WAVE container: its "data" chunk declares 11 bytes and a pad byte, but the file ends 11 bytes after the chunk header\.$/u,
   );
 });
 

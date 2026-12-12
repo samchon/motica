@@ -5,23 +5,29 @@ import type { AutoMovieVector3Tuple, IAutoMovieHumanLimbFrame, IAutoMovieLoftCha
 import { humanLimbFrameLayers } from "../limb-frame/humanLimbFrameLayers";
 import { humanSkeletonChainGirth } from "./humanSkeletonChainGirth";
 
+function accepted(...args: Parameters<typeof humanSkeletonChainGirth>): NonNullable<ReturnType<typeof humanSkeletonChainGirth>["value"]> {
+  const result: ReturnType<typeof humanSkeletonChainGirth> = humanSkeletonChainGirth(...args);
+  assert.ok(result.success);
+  return result.value;
+}
+
 describe("humanSkeletonChainGirth", () => {
   test("gives a round section's radius as its perimeter over two pi", () => {
     // The 96-gon inscribed in a circle loses under 0.1% of its perimeter, and the spline section
     // through 16 points of the circle stays within 2% of it.
-    const girth: number = humanSkeletonChainGirth(column(5), 10);
+    const girth: number = accepted(column(5), 10);
     assert.ok(Math.abs(girth - 5) <= 0.1, `${girth}`);
   });
 
   test("scales with the section", () => {
     const at: number = 7;
-    assert.ok(Math.abs(humanSkeletonChainGirth(column(10), at) - 2 * humanSkeletonChainGirth(column(5), at)) <= 1e-9);
+    assert.ok(Math.abs(accepted(column(10), at) - 2 * accepted(column(5), at)) <= 1e-9);
   });
 
   test("clamps a station before or past the chain to its end sections", () => {
     const chain: IAutoMovieLoftChain = column(5);
-    assert.equal(humanSkeletonChainGirth(chain, -3), humanSkeletonChainGirth(chain, 0));
-    assert.equal(humanSkeletonChainGirth(chain, 40), humanSkeletonChainGirth(chain, 20));
+    assert.equal(accepted(chain, -3), accepted(chain, 0));
+    assert.equal(accepted(chain, 40), accepted(chain, 20));
   });
 });
 

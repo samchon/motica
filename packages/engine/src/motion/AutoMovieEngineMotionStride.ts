@@ -80,7 +80,7 @@ export namespace AutoMovieEngineMotionStride {
    */
   export function preparePlan(
     props: IAutoMovieMotionStride.IProps,
-  ): IAutoMovieMotionStride.ISuccess | IAutoMovieMotionStride.IFailure {
+  ): IAutoMovieMotionStride.IResult {
     return stridePreparePlan(props);
   }
 
@@ -105,7 +105,7 @@ export namespace AutoMovieEngineMotionStride {
    */
   export function preparePlace(
     props: IAutoMovieMotionStride.IPlace,
-  ): IAutoMovieMotionStride.ISuccess | IAutoMovieMotionStride.IFailure {
+  ): IAutoMovieMotionStride.IResult {
     return stridePreparePlace(props);
   }
 }

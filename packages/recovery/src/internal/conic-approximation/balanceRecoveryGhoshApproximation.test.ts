@@ -29,22 +29,22 @@ describe("balanceRecoveryGhoshApproximation", (): void => {
   };
 
   test("balances an exact conic at its compactified weight", (): void => {
-    const balanced: readonly [number, number] | undefined = balanceRecoveryGhoshApproximation(
+    const balanced: IAutoMovieGhoshConicApproximationBalance.IValue | undefined = balanceRecoveryGhoshApproximation(
       onConic,
-      [0, 1],
-      [0.05, 0.95],
+      { start: 0, end: 1 },
+      { lower: 0.05, upper: 0.95 },
       8,
       1e-6,
     );
     assert.ok(balanced !== undefined);
     // Thirty-two bisections of a 0.9-wide bracket.
-    assert.ok(Math.abs(balanced[0] - rho) <= 0.9 / 2 ** 31, String(balanced[0]));
-    assert.ok(balanced[1] <= 1e-6);
+    assert.ok(Math.abs(balanced.rho - rho) <= 0.9 / 2 ** 31, String(balanced.rho));
+    assert.ok(balanced.maximumSampleErrorMm <= 1e-6);
   });
 
   test("returns absent for an unsampled witness, no exchange or an unbracketed weight", (): void => {
-    assert.equal(balanceRecoveryGhoshApproximation(() => undefined, [0, 1], [0.05, 0.95], 8, 1e-6), undefined);
-    assert.equal(balanceRecoveryGhoshApproximation(onConic, [0, 1], [0.05, 0.95], 0, 1e-6), undefined);
-    assert.equal(balanceRecoveryGhoshApproximation(onConic, [0, 1], [0.05, 0.2], 8, 1e-6), undefined);
+    assert.equal(balanceRecoveryGhoshApproximation(() => undefined, { start: 0, end: 1 }, { lower: 0.05, upper: 0.95 }, 8, 1e-6), undefined);
+    assert.equal(balanceRecoveryGhoshApproximation(onConic, { start: 0, end: 1 }, { lower: 0.05, upper: 0.95 }, 0, 1e-6), undefined);
+    assert.equal(balanceRecoveryGhoshApproximation(onConic, { start: 0, end: 1 }, { lower: 0.05, upper: 0.2 }, 8, 1e-6), undefined);
   });
 });

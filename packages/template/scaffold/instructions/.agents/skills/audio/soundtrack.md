@@ -8,11 +8,11 @@ Write a generated score's request under [music prompts](diffusion/prompts.md#mus
 
 ## Sound list
 
-<!-- @reference `IAutoMovieFilmSound` and `IAutoMovieDeliveryContentAudit.IAllowance` in `@automovie/interface`. -->
+<!-- @reference `IAutoMovieFilmSound`, `IAutoMovieLowerFilmSoundEvents.IShot` and `IAutoMovieDeliveryContentAudit.IAllowance` in `@automovie/interface`, and `IAutoMovieRenderFilmProduction.eventSound` in `@automovie/render`. -->
 
 For an internal mix, give the film its `IAutoMovieFilmSound` in `sound`. Each `lines` entry needs an adopted synthesis file and receipt under [take adoption](acquisition.md#take-adoption). Place accepted live recordings as supported audio cues. Bind synthesized lines to their speakers and set any score ducking.
 
-For a separately finished mix, use `delivery.audio.path`. Choose one mix source. The render refuses both together. Check the played lines and cues against the screenplay.
+For a separately finished mix, use `delivery.audio.path` and declare neither `sound` nor `eventSound`. The render refuses either beside it. Check the played lines and cues against the screenplay.
 
 Use seeded `roomTone` if the scene needs a room bed and has no ambience recording. Beds that meet on one frame crossfade.
 
@@ -20,9 +20,9 @@ For deliberate quiet that triggers the render's silence check, put a `silence` i
 
 A line plays at its own length from its start frame, so leave room before the next line and the film's end.
 
-Place adopted foley cues at the action's played events. To synthesize footsteps or contacts from material, size and speed, use a sound plan that binds those events. The film's `sound` list mixes its declared cues and does not synthesize events. Check the contacts during the passage's [listening](listening.md#listening-and-acceptance).
+For footsteps, contacts and other sounds the shots' actions realize, give the film `eventSound`: each played shot's contract and compiled source, by shot id. The render synthesizes their events and footfalls on the film's frames, heard from each shot's camera, and mixes them with the `sound` list, or alone when the film declares none. Place any other action sound as an adopted cue from [sound effects](sound-effects.md) at the action's played event. Check the contacts during the passage's [listening](listening.md#listening-and-acceptance).
 
-For a commissioned silent cut, omit `sound` and `delivery.audio.path`. Leave `delivery.audio.required` false. Verify the resulting streams against the profile.
+For a commissioned silent cut, omit `sound`, `eventSound` and `delivery.audio.path`. Leave `delivery.audio.required` false. Verify the resulting streams against the profile.
 
 ## Loudness record
 

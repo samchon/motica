@@ -1,13 +1,15 @@
 import type {
   IAutoMovieLoftChain,
-  IAutoMovieLoftSectionConnect,
-  IAutoMovieLoftSectionSource,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { refuseGeometry } from "../../../geometry-result/refuseGeometry";
 import { active } from "../../engineLoftSectionConnect/active";
 import { endpoint as readEndpoint } from "../../engineLoftSectionSource/endpoint";
 import { validate } from "../../engineLoftSectionSource/validate";
 import { readLoftChainLayerBracket } from "../../loftChainSampling";
+import { admitLayerStation } from "../../loftChainSampling/admitLayerStation";
 import type { Owner } from "../Owner";
 
 /**
@@ -16,34 +18,39 @@ import type { Owner } from "../Owner";
  * Validates explicit ownership before choosing the span law. Returns `null`
  * without an owner.
  */
-export function owner(chain: IAutoMovieLoftChain, station: number): Owner | null {
+export function owner(
+  chain: IAutoMovieLoftChain,
+  station: number,
+): IAutoMovieResult<Owner | null, IAutoMovieGeometryError, null> {
+  const admitted = admitLayerStation(chain, station);
+  if (!admitted.success) return admitted;
   const [lo, hi]: [number, number] = readLoftChainLayerBracket(chain, station);
-  const source: IAutoMovieLoftSectionSource.ISource | null = validate(
-    chain,
-    lo,
-    hi,
-  );
-  const span: IAutoMovieLoftSectionConnect.ISpan | null = active(
-    chain,
-    station,
-  );
+  const source = validate(chain, lo, hi);
+  if (!source.success) return source;
+  const result = active(chain, station);
+  if (!result.success) return result;
+  const span = result.value;
   if (span !== null)
-    return span.kind === "basis" ? null : { kind: "span", span };
+    return { success: true, value: span.kind === "basis" ? null : { kind: "span", span } };
   const layer: IAutoMovieLoftChain.ILayer | undefined = chain.layers.find(
     (value: IAutoMovieLoftChain.ILayer): boolean => value.y === station,
   );
-  const endpoint: IAutoMovieLoftSectionSource.IEndpoint | null =
-    layer === undefined ? null : readEndpoint(layer);
-  if (endpoint !== null) return { kind: "family", field: endpoint.field };
+  if (layer !== undefined) {
+    const endpoint = readEndpoint(layer);
+    if (!endpoint.success) return endpoint;
+    if (endpoint.value !== null)
+      return { success: true, value: { kind: "family", field: endpoint.value.field } };
+  }
   if (
     chain.layers[lo] !== layer &&
     chain.layers[hi] !== layer &&
-    (readEndpoint(chain.layers[lo]!) !== null ||
-      readEndpoint(chain.layers[hi]!) !== null)
+    (chain.layers[lo]!.sectionSource !== undefined ||
+      chain.layers[hi]!.sectionSource !== undefined)
   )
-    throw new Error(
+    return refuseGeometry(
+      "surface",
       "An explicit native boundary has no declared adjoining generating field.",
+      { path: "$input.sectionSpans", value: station },
     );
-  if (source !== null) return { kind: "source", data: source.data };
-  return null;
+  return { success: true, value: source.value === null ? null : { kind: "source", data: source.value.data } };
 }

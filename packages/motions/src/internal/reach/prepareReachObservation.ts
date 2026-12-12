@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanEffectorGoal,
   IAutoMovieMotionHumanReach,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -17,7 +19,7 @@ import { prepareObservedReachFit } from "./prepareObservedReachFit";
 export function prepareReachObservation(
   context: IAutoMovieMotionHumanActionContext,
   props: Pick<IAutoMovieMotionHumanReach.IArm<string>, "phases" | "stages">,
-): IReachObservation | undefined {
+): IAutoMovieResult<IReachObservation, IAutoMovieMotionError, null> | undefined {
   if (
     !("tracking" in context.params && context.params.tracking === "observed")
   )
@@ -36,18 +38,19 @@ export function prepareReachObservation(
   if (entity === undefined) return undefined;
   const nominal: IAutoMovieMotionHumanActionContext =
     prepareHumanReachObservation(context, entity);
-  const reference: IAutoMovieRigidTransform = prepareHumanFrame(
-    nominal,
-    target,
-  )().at(0);
+  const observed: IAutoMovieResult<IAutoMovieRigidTransform, IAutoMovieMotionError, null> =
+    prepareHumanFrame(nominal, target)().at(0);
+  if (!observed.success) return observed;
+  const reference: IAutoMovieRigidTransform = observed.value;
   const fit: IObservedReachFit | undefined =
     context.settled === true
       ? prepareObservedReachFit(context, target, reference, props.phases)
       : undefined;
-  return {
+  const value: IReachObservation = {
     nominal,
     target,
     reference,
     ...(fit === undefined ? {} : { fit }),
   };
+  return { ...observed, value };
 }

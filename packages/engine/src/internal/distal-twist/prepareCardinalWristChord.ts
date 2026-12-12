@@ -5,7 +5,7 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { IAutoMovieEngineMotionWristChord } from "../../motion/IAutoMovieEngineMotionWristChord";
+import type { AutoMovieEngineMotionWristChord } from "../../motion/AutoMovieEngineMotionWristChord";
 import { CARDINAL_COMPONENTS } from "./CARDINAL_COMPONENTS";
 import { DOT_ROUNDOFF } from "./DOT_ROUNDOFF";
 import { cardinalCoordinate } from "./cardinalCoordinate";
@@ -28,7 +28,7 @@ export function prepareCardinalWristChord(
   basis: IAutoMovieJointAxes,
   flexion: IAutoMovieAngleRange,
   abduction: IAutoMovieAngleRange,
-): IAutoMovieEngineMotionWristChord | undefined {
+): AutoMovieEngineMotionWristChord | undefined {
   if (basis.rotationOrder !== undefined) return undefined;
   const a: number = cardinalCoordinate(basis.abduction);
   const f: number = cardinalCoordinate(basis.flexion);

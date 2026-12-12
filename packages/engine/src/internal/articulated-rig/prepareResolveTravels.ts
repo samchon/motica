@@ -1,3 +1,5 @@
+import type { IAutoMovieConstraintError, IAutoMovieErrorRange, IAutoMovieResult } from "@automovie/interface";
+
 import type { IArticulatedJoint } from "./IArticulatedJoint";
 import type { IPreparedArticulation } from "./IPreparedArticulation";
 import type { ITravelCoupling } from "./ITravelCoupling";
@@ -28,6 +30,7 @@ export function prepareResolveTravels<Bone extends string>(
         {
           at,
           limit: joint.limit,
+          unit: joint.type === "prismatic" ? "m" : "degrees",
           coupling:
             joint.coupling === null
               ? null
@@ -36,7 +39,7 @@ export function prepareResolveTravels<Bone extends string>(
                   apply: prepareApplyCoupling(joint.coupling),
                   invert:
                     joint.coupling.reversible === true
-                      ? prepareInvertCoupling(joint.coupling)
+                      ? prepareInvertCoupling(joint.coupling, travelPath(at))
                       : null,
                 },
           interlock:
@@ -56,36 +59,42 @@ export function prepareResolveTravels<Bone extends string>(
   return (
     travels: readonly (number | undefined)[],
     order: readonly number[],
-  ): (number | undefined)[] => {
+  ): ReturnType<ITravels> => {
     const given: (number | undefined)[] = [...travels];
     for (const at of order) {
       const coupling: ITravelCoupling | null = placed[at]!.coupling;
       if (coupling === null) continue;
       if (coupling.invert === null)
-        throw new RangeError(
+        return refuse(at, travels[at], "type",
           `Articulated ${names[at]} is coupled and cannot be set directly`,
+          "Set the leader or use a reversible follower.",
         );
-      const derived: number = coupling.invert(travels[at]!);
+      const inverted: ReturnType<typeof coupling.invert> = coupling.invert(travels[at]!);
+      if (!inverted.success) return inverted;
+      const derived: number = inverted.value;
       const known: number | undefined = given[coupling.leader];
       if (
         known !== undefined &&
         known !== derived &&
         travels[coupling.leader] !== undefined
       )
-        throw new RangeError(
+        return refuse(at, travels[at], "type",
           `Articulated ${names[at]} and its leader ${names[coupling.leader]} conflict`,
+          "Give the joint and leader consistent values.",
         );
       given[coupling.leader] = derived;
     }
     const values: (number | undefined)[] = [];
-    for (const { at, limit, coupling } of joints) {
+    for (const { at, limit, coupling, unit } of joints) {
       const value: number =
         coupling === null
           ? (given[at] ?? 0)
           : coupling.apply(values[coupling.leader]!);
       if (limit !== null && (value < limit.min || value > limit.max))
-        throw new RangeError(
-          `Articulated ${names[at]} value ${value} violates its declared range`,
+        return refuse(at, value, "range",
+          `Articulated ${names[at]} value ${value} violates its declared range [${limit.min}, ${limit.max}]`,
+          "Set the joint within its declared travel range.",
+          { kind: "range", minimum: limit.min, maximum: limit.max, unit },
         );
       values[at] = value;
     }
@@ -94,10 +103,23 @@ export function prepareResolveTravels<Bone extends string>(
       if (interlock === null || values[at] === 0) continue;
       const held: number = values[interlock.at] ?? 0;
       if (held < interlock.free.min || held > interlock.free.max)
-        throw new RangeError(
-          `Articulated ${names[at]} is locked: ${interlock.by} at ${held} lies outside its free range`,
+        return refuse(interlock.at, held, "range",
+          `Articulated ${names[at]} is locked: ${interlock.by} at ${held} lies outside its free range [${interlock.free.min}, ${interlock.free.max}]`,
+          "Move the holder into its free range before moving the interlocked joint.",
+          { kind: "range", minimum: interlock.free.min, maximum: interlock.free.max, unit: placed[interlock.at]!.unit },
         );
     }
-    return values;
+    return { success: true, value: values };
   };
+
+  function travelPath(at: number): string {
+    return "$input.travels[" + JSON.stringify(names[at]) + "]";
+  }
+
+  function refuse(at: number, value: unknown, kind: IAutoMovieConstraintError["kind"], reason: string, fix: string, feasible?: IAutoMovieErrorRange): IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
+    return { success: false, value: null, errors: [{
+      domain: "constraint", kind, severity: "error", path: travelPath(at),
+      value, reason, fix, expected: fix, ...(feasible === undefined ? {} : { feasible }),
+    }] };
+  }
 }

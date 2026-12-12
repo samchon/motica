@@ -5,7 +5,6 @@ import {
 } from "@automovie/interface";
 
 import { prepareBakedTransform } from "../film-shared/prepareBakedTransform";
-import { prepareSamplePose } from "../keyframes/motionSampling";
 import type { IAuthoredMotion } from "./IAuthoredMotion";
 import type { IBeatSnapshotContext } from "./IBeatSnapshotContext";
 import type { IPerformanceEntry } from "./IPerformanceEntry";
@@ -59,7 +58,7 @@ export function actorAt(
     pose:
       motion === undefined
         ? node.pose
-        : prepareSamplePose(motion.motion)(localTime),
+        : motion.sample(localTime),
     mount: context.mountByNode.get(node.id) ?? null,
     plants: context.plantsByNode.get(node.id),
     world,

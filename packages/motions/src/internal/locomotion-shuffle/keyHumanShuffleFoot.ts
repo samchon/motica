@@ -1,12 +1,13 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanFoot,
   IAutoMovieRigidTransform,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { IHumanLegKey } from "../prepared-tracks/IHumanLegKey";
-import type { IHumanPathKey } from "../prepared-tracks/IHumanPathKey";
 import { prepareHumanPathKeys } from "../prepared-tracks/prepareHumanPathKeys";
 import type { IHumanShuffle } from "./IHumanShuffle";
 import type { IHumanShuffleFeet } from "./IHumanShuffleFeet";
@@ -25,37 +26,42 @@ export function keyHumanShuffleFoot(
   feet: readonly IHumanShuffleFeet[],
   side: AutoMovieHumanSide,
   windows: readonly IHumanShuffleSpan[],
-): IHumanLegKey[] {
+): IAutoMovieResult<IHumanLegKey[], IAutoMovieMotionError, IHumanLegKey[] | null> {
   const prepareSwing: (
     index: number,
   ) => (ratio: number) => IAutoMovieMotionHumanFoot.IPlacement =
     prepareSwingHumanShuffleFoot(body, shuffle, feet, side);
-  return windows.flatMap(
-    ({ start, end }: IHumanShuffleSpan, index: number): IHumanLegKey[] => {
-      const span: number = end - start;
-      const swing: (ratio: number) => IAutoMovieMotionHumanFoot.IPlacement =
-        prepareSwing(index);
-      return prepareHumanPathKeys(
-        (t: number): IAutoMovieRigidTransform => {
-          const foot: IAutoMovieMotionHumanFoot.IPlacement = swing(
-            (t - start) / span,
-          );
-          return { position: foot.ankle, rotation: foot.rotation };
-        },
-        [start, end],
-        [start, start + span / 2, end],
-      ).map(
-        (key: IHumanPathKey): IHumanLegKey => ({
-          type: key.type,
-          time: key.time,
-          ankle: key.point,
-          rotation: key.rotation,
-        }),
-      );
-    },
-  )
-    .filter(
-      (key: IHumanLegKey, i: number, all: readonly IHumanLegKey[]): boolean =>
-        i === 0 || key.time > all[i - 1]!.time,
+  const keys: IHumanLegKey[] = [];
+  const errors: IAutoMovieMotionError[] = [];
+  const warnings: IAutoMovieMotionError[] = [];
+  for (const [index, { start, end }] of windows.entries()) {
+    const span: number = end - start;
+    const swing: (ratio: number) => IAutoMovieMotionHumanFoot.IPlacement =
+      prepareSwing(index);
+    const prepared: ReturnType<typeof prepareHumanPathKeys> = prepareHumanPathKeys(
+      (t: number): IAutoMovieRigidTransform => {
+        const foot: IAutoMovieMotionHumanFoot.IPlacement = swing(
+          (t - start) / span,
+        );
+        return { position: foot.ankle, rotation: foot.rotation };
+      },
+      [start, end],
+      [start, start + span / 2, end],
     );
+    warnings.push(...(prepared.warnings ?? []));
+    if (!prepared.success) {
+      errors.push(...prepared.errors);
+      continue;
+    }
+    // Each later swing can report a finding, but cannot bridge a lost landing.
+    if (errors.length !== 0) continue;
+    for (const { type, time, point, rotation } of prepared.value) {
+      if ((keys.at(-1)?.time ?? -Infinity) >= time) continue;
+      keys.push({ type, time, ankle: point, rotation });
+    }
+  }
+  const notes: Pick<IAutoMovieResult<unknown, IAutoMovieMotionError>, "warnings"> = warnings.length === 0 ? {} : { warnings };
+  return errors.length === 0
+    ? { success: true, value: keys, ...notes }
+    : { success: false, value: keys.length === 0 ? null : keys, errors, ...notes };
 }

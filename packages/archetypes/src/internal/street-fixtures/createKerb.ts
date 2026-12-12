@@ -4,9 +4,12 @@ import type { AutoMovieArchetypeKerb } from "../../architecture/AutoMovieArchety
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { KERB_BANDS } from "./KERB_BANDS";
 import { KERB_UNITS } from "./KERB_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A single raised step a foot goes up or over: a road kerb or a free-standing
@@ -23,26 +26,31 @@ import { KERB_UNITS } from "./KERB_UNITS";
  * @param seed The seed that draws every dimension left free inside its band;
  *   absent, each takes the middle of its band.
  * @returns The kerb or step.
- * @throws {AutoMovieArchetypeRefusal} For a fixed dimension outside its band.
+ * @throws {IAutoMovieArchetypeError} For a fixed dimension outside its band.
  */
 export function createKerb(
   params: AutoMovieArchetypeKerb.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeKerb.Affordance,
   AutoMovieArchetypeKerb.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeKerb.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeKerb.Dimension>(
       "kerb",
       KERB_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypeKerb.Kind = params.kind;
+  if (!Object.hasOwn(KERB_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, KERB_BANDS);
   const d: Record<AutoMovieArchetypeKerb.Dimension, number> = draw.dimensions(
     KERB_BANDS[kind],
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeKerb.Affordance,
     AutoMovieArchetypeKerb.Dimension
@@ -79,5 +87,5 @@ export function createKerb(
     extent: null,
     length: d.length,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

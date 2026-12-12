@@ -18,6 +18,8 @@ If atmospheric visibility changes what the audience sees, record where it obscur
 
 ## Framing checks
 
+Before drawing, use the [headless camera check](../production/checks.md#headless-camera-checks) for the subjects each shot must show. Inspect reported blockers and framing in the named spans before widening to the full shot.
+
 Inspect each shot's full action at delivery aspect and scale:
 
 - Show the space, cause, reaction and outcome when the viewer needs them.

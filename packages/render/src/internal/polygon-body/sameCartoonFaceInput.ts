@@ -2,8 +2,8 @@ import type { AutoMovieRenderHumanCartoon } from "../../scene/AutoMovieRenderHum
 import type { ICartoonFaceInputSnapshot } from "./ICartoonFaceInputSnapshot";
 
 /**
- * Compare incoming cartoon face inputs against the last mounted value snapshot
- * with zero heap allocations.
+ * Compare the jaw and expression against the mounted value snapshot without
+ * allocating. Changing only gaze preserves the face geometry.
  */
 export function sameCartoonFaceInput(
   snapshot: ICartoonFaceInputSnapshot,
@@ -13,10 +13,6 @@ export function sameCartoonFaceInput(
   if (snapshot.neutral && head === undefined && expression === undefined)
     return true;
   if (
-    head?.eyes?.left?.horizontal !== snapshot.leftH ||
-    head?.eyes?.left?.vertical !== snapshot.leftV ||
-    head?.eyes?.right?.horizontal !== snapshot.rightH ||
-    head?.eyes?.right?.vertical !== snapshot.rightV ||
     head?.jaw?.opening !== snapshot.jawOpening ||
     head?.jaw?.protrusion !== snapshot.jawProtrusion ||
     head?.jaw?.lateralExcursion !== snapshot.jawLateral ||

@@ -7,7 +7,11 @@ import type { IAutoMovieMotionEvent } from "./IAutoMovieMotionEvent";
  * primitives share this capability.
  */
 export interface IAutoMovieMotionClock {
-  /** Duration, seconds; positive. */
+  /**
+   * Duration, seconds; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   end: number;
 
   /** The named instants in time order, without `start` and `end`. */

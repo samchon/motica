@@ -60,10 +60,12 @@ describe("AutoMovieIngestAudio.decodeAsset", () => {
       ),
     );
     assert.equal(sine.length, 48_000);
-    const pitched: Float32Array = AutoMovieEngineSound.renderProductionSound({
+    const mix = AutoMovieEngineSound.renderProductionSound({
       plan: plan(Math.ceil(sine.length / 2000)),
       dialogue: new Map([["line", sine]]),
-    }).pcm;
+    });
+    assert.ok(mix.success, JSON.stringify(mix));
+    const pitched: Float32Array = mix.value.pcm;
     let crossings: number = 0;
     for (let index: number = 1; index < 48_000; ++index)
       if (

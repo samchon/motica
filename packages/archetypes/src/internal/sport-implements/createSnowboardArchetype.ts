@@ -1,5 +1,8 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type {
+  IAutoMovieVector3,
+  IAutoMovieArchetypeError,
+} from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBand } from "../../core/AutoMovieArchetypeBand";
@@ -9,18 +12,21 @@ import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { AutoMovieArchetypeSnowboard } from "../../sport/AutoMovieArchetypeSnowboard";
 import { SNOWBOARD_FORM } from "./SNOWBOARD_FORM";
 import { SNOWBOARD_SIZE } from "./SNOWBOARD_SIZE";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /** A coarse snowboard with distinct binding sites and visible raised ends. */
 export function createSnowboardArchetype(
   params: AutoMovieArchetypeSnowboard.IParams = {},
   seed?: number,
-): AutoMovieArchetype<AutoMovieArchetypeSnowboard.Affordance, "mass"> {
+): AutoMovieArchetype.IConstruction<AutoMovieArchetypeSnowboard.Affordance, "mass"> {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<"mass"> =
     new AutoMovieArchetypeDrawSession(
       "snowboard",
       { mass: "kg" },
       seed,
       params,
+      errors,
     );
   const { mass }: Record<"mass", number> = draw.dimensions({
     mass: AutoMovieArchetypeBand.of(
@@ -31,6 +37,7 @@ export function createSnowboardArchetype(
       true,
     ),
   });
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeSnowboard.Affordance,
     "mass"
@@ -118,5 +125,5 @@ export function createSnowboardArchetype(
       ),
       extent: null,
     });
-  return builder.build(mass);
+  return { success: true, value: builder.build(mass) };
 }

@@ -1,11 +1,15 @@
+import { prepareScalarProgress } from "../../../phase-clock/prepareScalarProgress";
 import {
   AutoMovieEngineAir,
   AutoMovieEngineGravity,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
+import { withContactWarnings } from "../../../partner-contact/withContactWarnings";
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
@@ -62,25 +66,31 @@ import { surfaceCentre } from "./rope-swing/surfaceCentre";
  *   rope's height.
  * @param p The swing.
  * @returns The swing, flight and landing.
- * @throws If the rope cannot reach the take-off or no release lands within
+ * Refuses if the rope cannot reach the take-off or no release lands within
  *   `TOLERANCE` of the landing.
  */
 export function ropeSwing(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRope.IParams>,
   p: IAutoMovieMotionHumanRopeSwing,
-): IAutoMovieMotionHumanActionPlan {
+): IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const measure: IAutoMovieMotionHumanBody["measure"] = body.measure;
-  const line: IRopeLineLine = ropeLineRead(context, p.rope, p.line);
+  const bound: ReturnType<typeof ropeLineRead> = ropeLineRead(context, p.rope, p.line);
+  if (!bound.success) return bound;
+  const line: IRopeLineLine = bound.value;
   const anchor: IAutoMovieVector3 = line.high;
-  const landing: IAutoMovieVector3 = surfaceCentre(
+  const target: ReturnType<typeof surfaceCentre> = surfaceCentre(
     context,
     p.landing,
     p.surface,
   );
-  const hips0: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(context, {
+  if (!target.success) return withContactWarnings(target, bound);
+  const landing: IAutoMovieVector3 = target.value;
+  const hips: ReturnType<ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>> = AutoMovieMotionHumanFrame.prepareAt(context, {
     target: { type: "link", link: "hips" },
-  })(0).position;
+  })(0);
+  if (!hips.success) return withContactWarnings(hips, bound, target);
+  const hips0: IAutoMovieVector3 = hips.value.position;
   const grip: IAutoMovieVector3 = {
     ...hips0,
     y:
@@ -90,11 +100,12 @@ export function ropeSwing(
   };
   const hold: number = AutoMovieEngineVector3.distance(anchor, grip);
   if (hold > line.length)
-    throw ropeLineRefusal(
+    return withContactWarnings(ropeLineRefusal(
       "line",
       p.line,
       `the rope is ${(hold - line.length).toFixed(3)} m too short to reach the take-off`,
-    );
+      context.offset,
+    ), bound, target, hips);
 
   // The swing's plane holds the anchor and runs toward the landing.
   const level: IAutoMovieVector3 = {
@@ -130,23 +141,24 @@ export function ropeSwing(
       best = { release: t, flight, miss, from: p0, velocity: v0 };
   }
   if (best === undefined || best.miss > TOLERANCE)
-    throw ropeLineRefusal(
+    return withContactWarnings(ropeLineRefusal(
       "landing",
       p.landing,
       `no release lands within ${TOLERANCE} m of the landing (nearest ${best === undefined ? "none" : best.miss.toFixed(3) + " m"})`,
-    );
+      context.offset,
+    ), bound, target, hips);
   const release: IRelease = best;
   // The pendulum and the flight determine these lengths, so manner, skill
   // and seeds leave every contact and event on the same physical clock.
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "swing" | "release" | "touchdown" | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"swing" | "release" | "touchdown">> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "swing", length: release.release, fixed: true, event: false },
       { name: "release", length: release.flight, fixed: true },
       { name: "touchdown", length: ABSORB, fixed: true },
     ],
   });
+  if (!clock.success) return withContactWarnings(clock, bound, target, hips);
+  const phases: IAutoMovieMotionHumanPhases<"start" | "swing" | "release" | "touchdown" | "end"> = clock.value;
   const releasedAt: number = phases.time("release");
   const touchdown: number = phases.time("touchdown");
   const end: number = phases.end;
@@ -254,8 +266,8 @@ export function ropeSwing(
   const flying: (t: number) => number = phases.ratio("release", "touchdown");
   const righting: ReturnType<typeof AutoMovieEngineVector3.prepareLerp> =
     AutoMovieEngineVector3.prepareLerp(released, up);
-  const stepped: ReturnType<typeof AutoMovieMotionHumanPhases.prepareProgress> =
-    AutoMovieMotionHumanPhases.prepareProgress({ from: 0, to: STEP_OFF });
+  const stepped: ReturnType<typeof prepareScalarProgress> =
+    prepareScalarProgress({ from: 0, to: STEP_OFF });
   const stepOff: ReturnType<
     typeof prepareStuntFallLiveBlend<IAutoMovieMotionHumanPosture>
   > = prepareStuntFallLiveBlend<IAutoMovieMotionHumanPosture>(
@@ -288,7 +300,7 @@ export function ropeSwing(
     });
     return t >= STEP_OFF ? hanging : stepOff(stepped(t), hanging);
   };
-  return {
+  const value: IAutoMovieMotionHumanActionPlan = {
     end,
     events: phases
       .events()
@@ -329,4 +341,5 @@ export function ropeSwing(
     posture,
     yields: [],
   };
+  return withContactWarnings({ success: true, value }, bound, target, hips, clock);
 }

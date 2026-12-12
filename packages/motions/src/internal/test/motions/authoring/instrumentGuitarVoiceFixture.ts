@@ -1,9 +1,3 @@
-import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
-import {
-  AutoMovieEngineQuaternion,
-  AutoMovieEngineRigidTransform,
-  AutoMovieEngineVector3,
-} from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieAffordance,
@@ -13,12 +7,20 @@ import type {
   IAutoMovieMotionHumanHand,
   IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanPosture,
+  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanWork,
   IAutoMoviePose,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
+import { requireMotionValue } from "../requireMotionValue";
+import { AutoMovieArchetypeGuitar } from "@automovie/archetypes";
+import {
+  AutoMovieEngineQuaternion,
+  AutoMovieEngineRigidTransform,
+  AutoMovieEngineVector3,
+} from "@automovie/engine";
 import {
   AutoMovieMotionHumanAuthoring,
   AutoMovieMotionHumanBase,
@@ -29,6 +31,7 @@ import {
 } from "../../../../index";
 
 import { motionActionContext } from "../motionActionContext";
+import { requireArchetypeFixture } from "../../requireArchetypeFixture";
 
 /** Place the stock guitar in front of both hands and keep its physical string axes. */
 export function instrumentGuitarVoiceFixture(
@@ -36,7 +39,7 @@ export function instrumentGuitarVoiceFixture(
   stopping: AutoMovieHumanSide,
   mount?: IGuitarVoiceMount,
 ): IGuitarVoiceFixture {
-  const guitar: ReturnType<typeof AutoMovieArchetypeGuitar.create> = AutoMovieArchetypeGuitar.create();
+  const guitar = requireArchetypeFixture(AutoMovieArchetypeGuitar.create());
   const sites = new Map(
     guitar.affordances.map((site): [string, IAutoMovieAffordance] => [
       site.id,
@@ -73,7 +76,7 @@ export function instrumentGuitarVoiceFixture(
     }),
     work: (item: IAutoMovieMotionHumanWork): void => { work.push(item); },
   };
-  const phases: IAutoMovieMotionHumanPhases<Instant> = AutoMovieMotionHumanPhases.sequence(
+  const phases: IAutoMovieMotionHumanPhases<Instant> = requireMotionValue(AutoMovieMotionHumanPhases.sequenceResult(
     context,
     {
       phases: [
@@ -82,7 +85,7 @@ export function instrumentGuitarVoiceFixture(
         { name: "return", length: 0.25, fixed: true },
       ],
     },
-  );
+  ));
   const pitches: readonly number[] = sign === 1
     ? [64, 59, 55, 50, 45, 40]
     : [40, 45, 50, 55, 59, 64];
@@ -140,11 +143,11 @@ export function instrumentGuitarVoiceFixture(
       );
     },
     display(part: IAutoMovieMotionHumanPreparedPart): (t: number) => IAutoMoviePose {
-      const motion = AutoMovieMotionHumanAuthoring.prepare(context, {
+      const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanAuthoring.prepareResult(context, {
         phases,
         base: AutoMovieMotionHumanBase.entered(context, { phases }),
         parts: [part],
-      });
+      }));
       const sample = AutoMovieMotionHumanEvaluator.prepareRead(body, motion);
       const show = AutoMovieMotionHumanPosture.prepareDisplay(
         body,

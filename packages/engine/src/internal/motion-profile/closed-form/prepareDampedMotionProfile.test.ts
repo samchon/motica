@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionProfile } from "@automovie/interface";
 
 import { prepareDampedMotionProfile } from "./prepareDampedMotionProfile";
+import { prepareMotionProfile } from "./prepareMotionProfile";
 
 describe("prepareDampedMotionProfile", () => {
   const frequency: number = 0.75;
@@ -36,9 +37,8 @@ describe("prepareDampedMotionProfile", () => {
   });
 
   test("refuses a frequency that is not positive", () => {
-    assert.throws(
-      () => prepareDampedMotionProfile({ type: "damped", from: 0, to: 1, start: 0, frequency: 0 }),
-      /frequency 0 is not positive/,
-    );
+    const result: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({ type: "damped", from: 0, to: 1, start: 0, frequency: 0 });
+    assert.ok(!result.success);
+    assert.deepEqual([result.errors[0]!.axis, result.errors[0]!.value], ["frequency", 0]);
   });
 });

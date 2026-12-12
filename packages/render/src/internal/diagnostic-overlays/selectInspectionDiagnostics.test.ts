@@ -84,17 +84,18 @@ void test("selects the same evidence after journal reload and keeps unlocated fa
       time: { seconds: 2, frame: 48 },
       success: true,
       file: "frame.png",
+      fileSha256: "0".repeat(64),
     }],
     diagnostics,
   };
   const current = AutoMovieEngineCaptureRecord.observe(journal);
   const reloaded = AutoMovieEngineCaptureRecord.observe(JSON.parse(JSON.stringify(journal)));
-  assert.ok(current.success);
-  assert.ok(reloaded.success);
-  assert.equal(current.coverage, diagnostics.coverage);
+  assert.ok(current.success && current.value !== null);
+  assert.ok(reloaded.success && reloaded.value !== null);
+  assert.equal(current.value.coverage, diagnostics.coverage);
   assert.deepEqual(
-    selectInspectionDiagnostics({ observations: reloaded, paths: ["dancer"] }),
-    selectInspectionDiagnostics({ observations: current, paths: ["dancer"] }),
+    selectInspectionDiagnostics({ observations: reloaded.value, paths: ["dancer"] }),
+    selectInspectionDiagnostics({ observations: current.value, paths: ["dancer"] }),
   );
   const priorCoverage = diagnostics.coverage.map((range) => {
     const { paths: _paths, basis: _basis, ...row } = range.coverage;
@@ -103,20 +104,22 @@ void test("selects the same evidence after journal reload and keeps unlocated fa
   const older = AutoMovieEngineCaptureRecord.observe({
     ...journal, diagnostics: { ...diagnostics, coverage: priorCoverage },
   });
-  assert.ok(older.success);
-  const selected = selectInspectionDiagnostics({ observations: older, paths: ["dancer"] });
+  assert.ok(older.success && older.value !== null);
+  const selected = selectInspectionDiagnostics({ observations: older.value, paths: ["dancer"] });
   assert.equal(selected.coverage.length, 0);
   assert.equal(selected.episodes.length, 1);
   const [first] = priorCoverage;
   assert.ok(first !== undefined);
   for (const invalid of [{ paths: [null] }, { basis: "estimated" }]) {
-    assert.deepEqual(AutoMovieEngineCaptureRecord.observe({
+    const refused = AutoMovieEngineCaptureRecord.observe({
       ...journal,
       diagnostics: {
         ...diagnostics,
         coverage: [{ ...first, coverage: { ...first.coverage, ...invalid } }],
       },
-    }), { success: false, reason: "malformed" });
+    });
+    assert.ok(!refused.success && refused.value === null);
+    assert.equal(refused.errors[0]?.cause, "malformed");
   }
 });
 
@@ -145,4 +148,43 @@ void test("gives each coverage range the outcome of its own samples when the pol
       [8, 8, "checked-clear"],
     ],
   );
+});
+
+void test("retains the witness's film time and checks coverage at the enclosing sample", () => {
+  const sample: Diagnostics.ITime = { filmTime: 2, outputFrame: 48 };
+  const witness: Diagnostics.ITime = { filmTime: 6.625 };
+  const observations: Diagnostics.IAudit = reduceInspectionEpisodes([{
+    scope: "wide",
+    time: sample,
+    coverage: [{ ...obligation, success: true }],
+    findings: [{ ...present, witness: { ...present.witness, time: witness } }],
+  }]);
+  const [episode] = observations.episodes;
+  assert.ok(episode !== undefined);
+  assert.deepEqual([episode.first.time, episode.worst.time], [witness, witness]);
+  assert.deepEqual([episode.firstSample, episode.last], [sample, sample]);
+  const journal = {
+    state: "complete",
+    subject: { name: "placed" },
+    rows: [{
+      view: "film", pass: "beauty", time: { seconds: 2, frame: 48 },
+      success: true, file: "frame.png", fileSha256: "0".repeat(64),
+    }],
+    diagnostics: observations,
+  };
+  const recorded = AutoMovieEngineCaptureRecord.observe(JSON.parse(JSON.stringify(journal)));
+  assert.ok(recorded.success && recorded.value !== null);
+  assert.deepEqual(
+    selectInspectionDiagnostics({ observations: recorded.value, paths: ["dancer"] })
+      .coverage.map(({ status }) => status),
+    ["checked-with-findings"],
+  );
+  for (const firstSample of [{ filmTime: "invalid" }, { filmTime: 2.01 }]) {
+    const refused = AutoMovieEngineCaptureRecord.observe({
+      ...journal,
+      diagnostics: { ...observations, episodes: [{ ...episode, firstSample }] },
+    });
+    assert.ok(!refused.success && refused.value === null);
+    assert.equal(refused.errors[0]?.cause, "malformed");
+  }
 });

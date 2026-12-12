@@ -1,3 +1,4 @@
+import { readHumanPropBinding } from "../human-performance-reading/readHumanPropBinding";
 import {
   AutoMovieEngineBoneIndex,
   AutoMovieEngineKinematics,
@@ -7,23 +8,27 @@ import {
 import type {
   AutoMovieHumanoidRegion,
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanGraspUse,
   IAutoMovieMotionHumanPropReader,
   IAutoMovieQuaternion,
   IAutoMovieResolvedBone,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { preparePoseBones } from "../body-kinematics/preparePoseBones";
 import { prepareOffset as humanHandPrepareOffset } from "../hand-placement/human-hand/prepareOffset";
 import type { IGraspUseRequest } from "./IGraspUseRequest";
 import type { IPreparedGraspUseGeometry } from "./IPreparedGraspUseGeometry";
+import type { IWornGraspUseGeometry } from "./IWornGraspUseGeometry";
+import { prepareWornGraspKey } from "../worn-prop/prepareWornGraspKey";
 import { graspUseRegion } from "./graspUseRegion";
 import { placeGraspUse } from "./placeGraspUse";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /**
  * The tool line's rise above the level line when presented, degrees, by use.
@@ -53,9 +58,11 @@ const GRASP_USE_RISE: Readonly<
 export function prepareGraspUseGeometry(
   props: IGraspUseRequest,
   closure?: IAutoMovieRigidTransform,
-): IPreparedGraspUseGeometry {
+): IAutoMovieResult<IPreparedGraspUseGeometry | IWornGraspUseGeometry, IAutoMovieMotionError, null> {
   const context: (typeof props)["context"] = props.context;
-  const held: IAutoMovieMotionHumanPropReader = context.prop(props.prop);
+  const bound: ReturnType<typeof readHumanPropBinding> = readHumanPropBinding(context, props.prop);
+  if (!bound.success) return bound;
+  const held: IAutoMovieMotionHumanPropReader = bound.value;
   const world: IAutoMovieRigidTransform = closure ?? held.frame(context.offset);
   function contact(id: string): IAutoMovieAffordance | undefined {
     return (held.prop.affordances ?? []).find(
@@ -65,7 +72,7 @@ export function prepareGraspUseGeometry(
   const handle: IAutoMovieAffordance | undefined = contact(props.handle);
   const tip: IAutoMovieAffordance | undefined = contact(props.use.tip);
   if (handle === undefined || tip === undefined)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "use",
       value: `${props.prop}.${props.use.tip}`,
@@ -77,7 +84,22 @@ export function prepareGraspUseGeometry(
       },
       reason: `${props.prop} declares no ${props.use.tip}, the working point its use names`,
       fix: "name one of the prop's contacts as the tip, or pick the prop up without a use",
+    }, context.offset);
+
+  const at: AutoMovieHumanoidRegion | undefined = graspUseRegion(props.use.at);
+  if (props.use.line === "worn" && at !== undefined && context.body.surfaces.regions[at] !== undefined) {
+    const key: ReturnType<typeof prepareWornGraspKey> = prepareWornGraspKey({
+      context,
+      held,
+      world,
+      at,
+      side: props.side,
+      ...(props.use.round === undefined ? {} : { round: props.use.round }),
+      ...(props.clear === undefined ? {} : { clear: props.clear }),
     });
+    if (!key.success) return key;
+    return { ...key, value: { type: "worn", key: key.value } };
+  }
 
   // The tool's line as it lies now, and the line asked: forward of the
   // body, risen by the use's angle.
@@ -102,7 +124,6 @@ export function prepareGraspUseGeometry(
   // a region it runs back into the body, from the hand before it to the
   // working point there: a line that ran forward would put the handle
   // inside the head.
-  const at: AutoMovieHumanoidRegion | undefined = graspUseRegion(props.use.at);
   const level: number = at === undefined ? 1 : -1;
 
   // At the mouth or a region, the tool's working point goes there and
@@ -135,7 +156,7 @@ export function prepareGraspUseGeometry(
     (props.use.line === "along" || props.use.line === "worn") &&
     placed === undefined
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "use",
       value: props.use.line,
@@ -146,7 +167,7 @@ export function prepareGraspUseGeometry(
       reason:
         "a tool laid along a surface needs a surface of the performer's own body to lie on, and this use is ahead of the body",
       fix: "name the mouth or a region as the use's place, or another line",
-    });
+    }, context.offset);
 
   // What is laid and onto what: the tool's line onto the asked line,
   // turned about it; laid along a surface, the working point's own face
@@ -212,18 +233,19 @@ export function prepareGraspUseGeometry(
     "grip",
   )().point;
 
-  return {
+  const value: IPreparedGraspUseGeometry = {
+    type: "presented",
     context,
     held,
     world,
     tip,
-    at,
     site,
     turn,
     ahead,
     socket,
     roll: AutoMovieEngineQuaternion.prepareAxisAngle(asked),
   };
+  return { success: true, value };
 }
 
 /**

@@ -1,6 +1,5 @@
 import type {
   IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import type {
@@ -15,7 +14,7 @@ import { prepareHumanHeldClosure } from "./prepareHumanHeldClosure";
  */
 export function prepareHumanBottleOpening(
   context: IAutoMovieMotionHumanActionContext<AutoMovieMotionHumanUtensilTasks.IOpenBottle>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof prepareHumanHeldClosure> {
   return prepareHumanHeldClosure(
     context,
     context.params.bottle,

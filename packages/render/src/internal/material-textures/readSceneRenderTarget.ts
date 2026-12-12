@@ -8,31 +8,26 @@ import { readTextureUploadFormat } from "./readTextureUploadFormat";
 
 /**
  * Read a host-owned 2D target's complete attachment profile before drawing.
- * Cube targets retain six color/depth faces; array and volume targets stay
- * unknown. Depth without a custom texture uses the r186 D24/D24S8 four-byte
- * bound; custom float-depth plus stencil uses the eight-byte D32FS8 profile.
- * Native GL dimensions truncate positive fractional target declarations; the
- * reported extents follow that physical pixel population rather than
- * preserving a fractional JavaScript width as an unmeasurable texture. The
- * target owns allocation identity independently of its texture's Source. No
- * target state, pixels or caller lifetime is changed.
+ *
+ * Cube targets report six colour and depth faces; array and volume targets
+ * report unknown formats. Depth without a custom texture takes the r186
+ * D24/D24S8 four-byte bound; custom float depth with stencil takes the
+ * eight-byte D32FS8 profile. Native GL truncates a fractional target size, so
+ * the reported extents are the truncated pixel counts. The target owns its
+ * allocation identity apart from its texture's Source. No target state, pixel
+ * or caller lifetime changes.
+ *
+ * @param owner The owner the record names.
+ * @param target The host's target.
+ * @param transmissionScope The transmission scope the target serves, if any.
+ * @returns The target's extents, formats, mipmapping, samples, depth bytes and
+ *   faces.
  */
 export function readSceneRenderTarget(
   owner: string,
   target: THREE.RenderTarget,
   transmissionScope?: string,
 ): IAutoMovieRenderTextureTarget {
-  /**
-   * Read a host-owned 2D target's complete attachment profile before drawing.
-   * Cube targets retain six color/depth faces; array and volume targets stay
-   * unknown. Depth without a custom texture uses the r186 D24/D24S8 four-byte
-   * bound; custom float-depth plus stencil uses the eight-byte D32FS8 profile.
-   * Native GL dimensions truncate positive fractional target declarations; the
-   * reported extents follow that physical pixel population rather than preserving
-   * a fractional JavaScript width as an unmeasurable texture. The target owns
-   * allocation identity independently of its texture's Source. No target state,
-   * pixels or caller lifetime is changed.
-   */
   const cube: boolean = isWebGLCubeRenderTarget(target);
   const unsupported: boolean =
     target.depth !== 1 ||
@@ -76,6 +71,6 @@ export function readSceneRenderTarget(
     samples: target.samples,
     depthBytesPerTexel,
     depthTexture: target.depthBuffer && depth !== null,
-    ...(cube ? { faces: 6 as const } : {}),
+    faces: cube ? 6 : 1,
   };
 }

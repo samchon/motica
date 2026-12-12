@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import { AutoMovieArchetypeEquineGait } from "../../animals/AutoMovieArchetypeEquineGait";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import { prepareTimingQuadrupedGaitArchetype } from "../quadruped-gait/prepareTimingQuadrupedGaitArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 import { EQUINE_GAIT_GAITS } from "./EQUINE_GAIT_GAITS";
 import { EQUINE_GAIT_PHASES } from "./EQUINE_GAIT_PHASES";
 import { EQUINE_GAIT_REFERENCE } from "./EQUINE_GAIT_REFERENCE";
@@ -58,8 +59,12 @@ describe("createEquineGaitTable", (): void => {
         };
       },
     };
-    const walk = prepareTimingQuadrupedGaitArchetype(counted, "walk", 0, EQUINE_GAIT_REFERENCE);
-    const trot = prepareTimingQuadrupedGaitArchetype(counted, "trot", 0, EQUINE_GAIT_REFERENCE);
+    const walk: AutoMovieArchetypeQuadrupedGait.TimingReader = requireArchetypeFixture(
+      prepareTimingQuadrupedGaitArchetype(counted, "walk", 0, EQUINE_GAIT_REFERENCE),
+    );
+    const trot: AutoMovieArchetypeQuadrupedGait.TimingReader = requireArchetypeFixture(
+      prepareTimingQuadrupedGaitArchetype(counted, "trot", 0, EQUINE_GAIT_REFERENCE),
+    );
     const afterPrepareTableReads: number = tableReads;
     const afterPrepareGaitReads: number = gaitReads;
     assert.equal(afterPrepareGaitReads, 2);
@@ -67,8 +72,8 @@ describe("createEquineGaitTable", (): void => {
     const walkSpeeds: readonly number[] = [1.4, 1.7, 1.55, 1.7, 1.4];
     const trotSpeeds: readonly number[] = [3.0, 4.5, 3.8, 4.5, 3.0];
     for (let i: number = 0; i < walkSpeeds.length; ++i) {
-      const w = walk(walkSpeeds[i]!);
-      const t = trot(trotSpeeds[walkSpeeds.length - 1 - i]!);
+      const w: AutoMovieArchetypeQuadrupedGait.ITiming = requireArchetypeFixture(walk(walkSpeeds[i]!));
+      const t: AutoMovieArchetypeQuadrupedGait.ITiming = requireArchetypeFixture(trot(trotSpeeds[walkSpeeds.length - 1 - i]!));
       assert.ok(w.stride > 0 && t.stride > 0);
     }
     assert.equal(tableReads, afterPrepareTableReads);

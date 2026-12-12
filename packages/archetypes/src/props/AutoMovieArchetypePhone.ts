@@ -17,15 +17,13 @@ export namespace AutoMovieArchetypePhone {
    *   The ID defaults to `device`.
    * @param seed Numeric seed for omitted dimensions. Omit it for band
    *   midpoints, including case height 0.14745 metres.
-   * @returns A case with rear `grip` and bottom `pinch` plus `screen` and
-   *   `lens`.
-   * @throws {AutoMovieArchetypeRefusal} If a fixed dimension or model selection
-   *   is inadmissible.
+   * @returns The admitted model or independent authored input findings.`lens`.
+
    */
   export function create(
     params: AutoMovieArchetypePhone.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypePhone.Affordance,
     AutoMovieArchetypePhone.Dimension
   > {

@@ -33,7 +33,11 @@ export interface IAutoMovieScene {
   /** Scene lights. */
   lights: IAutoMovieLight[];
 
-  /** Optional physical render environment; omitted preserves legacy output. */
+  /**
+   * Physical render environment. Omitted or null, the scene declares no image
+   * lighting, and its beauty pass draws on the delivery tone curve at exposure
+   * one with no shadow map.
+   */
   environment?: IAutoMovieSceneEnvironment | null;
 
   /**
@@ -54,9 +58,7 @@ export interface IAutoMovieScene {
    * the depth cue an exterior needs and the only one that costs no particles.
    *
    * Absent or `null` means no atmosphere. The viewer then leaves `scene.fog`
-   * unset, and every offline consumer derives a transmittance of one. Optional
-   * (`?`) rather than required for the same evolving-schema reason
-   * {@link space} is, so no committed scene has to be rewritten.
+   * unset, and every offline consumer derives a transmittance of one.
    *
    * ApplySceneFog constructs FogExp2 from this declaration;
    * sceneFogTransmittance predicts the same squared camera-depth law in

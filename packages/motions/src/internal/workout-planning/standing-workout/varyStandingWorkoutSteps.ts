@@ -1,8 +1,7 @@
 import type {
+  IAutoMovieMotionHumanPhases,
   IAutoMovieMotionHumanVariation,
 } from "@automovie/interface";
-
-import type { StandingWorkoutStep } from "./StandingWorkoutStep";
 
 /**
  * A row's legs with each moving leg's seconds as a range, so each repetition
@@ -13,15 +12,19 @@ import type { StandingWorkoutStep } from "./StandingWorkoutStep";
  * from it and an elite's 4 %, half of it the performer's own habit
  * (provisional). A held leg of zero seconds stays exactly zero.
  *
+ * @template Key The legs' keys.
  * @param kind The row, which keys each leg's range.
  * @param steps The row's legs.
  * @returns The legs with ranged seconds.
  */
-export function varyStandingWorkoutSteps(
+export function varyStandingWorkoutSteps<Key>(
   kind: string,
-  steps: readonly [StandingWorkoutStep, ...StandingWorkoutStep[]],
-): [StandingWorkoutStep, ...StandingWorkoutStep[]] {
-  return steps.map((step: StandingWorkoutStep): StandingWorkoutStep =>
+  steps: readonly [
+    IAutoMovieMotionHumanPhases.IRepeatedStep<Key>,
+    ...IAutoMovieMotionHumanPhases.IRepeatedStep<Key>[],
+  ],
+): [IAutoMovieMotionHumanPhases.IRepeatedStep<Key>, ...IAutoMovieMotionHumanPhases.IRepeatedStep<Key>[]] {
+  return steps.map((step: IAutoMovieMotionHumanPhases.IRepeatedStep<Key>): IAutoMovieMotionHumanPhases.IRepeatedStep<Key> =>
     typeof step.seconds !== "number" || step.seconds === 0
       ? step
       : {
@@ -39,7 +42,7 @@ export function varyStandingWorkoutSteps(
             },
           },
         },
-  ) as [StandingWorkoutStep, ...StandingWorkoutStep[]];
+  ) as [IAutoMovieMotionHumanPhases.IRepeatedStep<Key>, ...IAutoMovieMotionHumanPhases.IRepeatedStep<Key>[]];
 }
 
 const SCATTER: readonly [number, number] = [0.1, 0.04];

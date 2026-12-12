@@ -57,7 +57,7 @@ describe("bindWings", () => {
     acceleration: 2,
     deceleration: 2,
   });
-  if (!course.success) throw new Error(course.fix);
+  if (!course.success) throw new Error(course.errors.map(({ reason }) => reason).join("\n"));
 
   test("binds flapping wingbeat cycles on the course clock and clamps out-of-window reads", () => {
     const bound = bindWings(
@@ -76,8 +76,7 @@ describe("bindWings", () => {
       },
       course.value,
     );
-    assert.equal(bound.success, true);
-    if (!bound.success) return;
+    assert.ok(bound.success);
 
     assert.equal(bound.value.cycles.length, 1);
     assert.equal(bound.value.cycles[0]!.name, "wingbeat");
@@ -102,8 +101,7 @@ describe("bindWings", () => {
       },
       course.value,
     );
-    assert.equal(bound.success, true);
-    if (!bound.success) return;
+    assert.ok(bound.success);
 
     assert.deepEqual(bound.value.cycles, []);
     assert.deepEqual(bound.value.pose(5).travels, {});

@@ -6,16 +6,27 @@ export interface IAutoMovieVehicleTwoWheel<Link extends string = string> {
   /** Selects a single-track vehicle that leans into its turns. */
   type: "two-wheel";
 
-  /** Distance between the tyre contacts, metres; positive. */
+  /**
+   * Distance between the tyre contacts, metres; positive.
+   *
+   * @exclusiveMinimum 0
+   */
   wheelbase: number;
 
   /**
    * Distance from the root back to the rear tyre's contact, metres;
    * nonnegative.
+   *
+   * @minimum 0
    */
   rear: number;
 
-  /** The steering head's caster angle from vertical, degrees, in `[0, 90)`. */
+  /**
+   * The steering head's caster angle from vertical, degrees, in `[0, 90)`.
+   *
+   * @minimum 0
+   * @exclusiveMaximum 90
+   */
   caster: number;
 
   /**

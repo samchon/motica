@@ -41,8 +41,7 @@
     "exports": {
       ".": {
         "types": "./lib/index.d.ts",
-        "import": "./lib/index.mjs",
-        "default": "./lib/index.js"
+        "default": "./lib/index.mjs"
       },
       "./package.json": "./package.json"
     }
@@ -58,5 +57,8 @@
     "@types/node": "catalog:utils",
     "rolldown": "catalog:rolldown",
     "vitest": "catalog:vite"
+  },
+  "engines": {
+    "node": ">=22.23.2"
   }
 }

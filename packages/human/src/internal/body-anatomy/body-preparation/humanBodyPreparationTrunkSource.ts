@@ -1,8 +1,10 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLane,
   IAutoMovieHumanBodySources,
   IAutoMovieHumanTrunkBuild,
   IAutoMovieLoftContract,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkBuildDefine } from "../../trunk/trunk-build/humanTrunkBuildDefine";
@@ -13,16 +15,24 @@ import { humanBodyPreparationBodyInput } from "./humanBodyPreparationBodyInput";
 export function humanBodyPreparationTrunkSource(
   context: IAutoMovieHumanBodySources.IOriginal,
   input?: IAutoMovieHumanBodyLane.IInput,
-): IAutoMovieHumanTrunkBuild.IOutput {
-  if (context.trunk !== undefined) return context.trunk;
+): IAutoMovieResult<IAutoMovieHumanTrunkBuild.IOutput, IAutoMovieGeometryError, null> {
+  if (context.trunk !== undefined) return { success: true, value: context.trunk };
+  const admitted: ReturnType<typeof humanBodyPreparationBodyInput> =
+    input === undefined ? humanBodyPreparationBodyInput(context) : { success: true, value: input };
+  if (!admitted.success) return admitted;
+  const common = context.common();
+  if (!common.success) return common;
   const diagnostics: IAutoMovieLoftContract.IDiagnostic[] = [];
   const original: IAutoMovieHumanTrunkBuild.IInput =
     humanTrunkBuildWithHead(
-      (input ?? humanBodyPreparationBodyInput(context)).trunk,
-      context.common().upperSupport,
+      admitted.value.trunk,
+      common.value.upperSupport,
       diagnostics,
     );
   const result: IAutoMovieHumanTrunkBuild.IOutput =
     humanTrunkBuildDefine(original);
-  return { ...result, diagnostics: [...diagnostics, ...result.diagnostics] };
+  return {
+    success: true,
+    value: { ...result, diagnostics: [...diagnostics, ...result.diagnostics] },
+  };
 }

@@ -1,16 +1,19 @@
 import type {
   AutoMovieAcousticMaterial,
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieBody,
   IAutoMovieMaterial,
   IAutoMovieModel,
   IAutoMovieModelPart,
   IAutoMoviePhysicalShape,
   IAutoMovieTransform,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { prepareArchetypeContactReader } from "../internal/articulated-placement/prepareArchetypeContactReader";
+import type { IArchetypePose } from "../internal/articulated-placement/IArchetypePose";
 import { preparePoseArchetype } from "../internal/articulated-placement/preparePoseArchetype";
 import { readModelArticulationTravel } from "../internal/articulated-placement/readModelArticulationTravel";
 import { reposeArchetype } from "../internal/articulated-placement/reposeArchetype";
@@ -35,6 +38,7 @@ import { AutoMovieArchetypeSite } from "./AutoMovieArchetypeSite";
 import { AutoMovieArchetypeSpan } from "./AutoMovieArchetypeSpan";
 import type { IAutoMovieArchetypeProps } from "./IAutoMovieArchetypeProps";
 import type { IAutoMovieArchetypeRecord } from "./IAutoMovieArchetypeRecord";
+import { readArchetypeOperation } from "../internal/seeded-parameters/readArchetypeOperation";
 
 /**
  * What a producer returns: a model of one thing people hold, use, sit on, ride
@@ -144,6 +148,13 @@ export class AutoMovieArchetype<
     return this.#pose;
   }
 
+  /** Admits a requested pose against the existing model's rest geometry. */
+  protected admitArticulation(
+    state: Partial<Record<Id, number>>,
+  ): AutoMovieArchetype.IAdmission<IArchetypePose<Id>> {
+    return this.#pose(travelsArticulationArchetype(state));
+  }
+
   /** The travel of each articulation that is away from rest. */
   readonly #state: Partial<Record<Id, number>>;
 
@@ -158,7 +169,8 @@ export class AutoMovieArchetype<
    * @param state The travel of each articulation; at rest when absent.
    * @param readShapes The shape reader from the model's earlier pose.
    * @param pose The pose reader for the same rest model.
-   * @throws {AutoMovieArchetypeRefusal} Through the articulation and
+   * @param admission An already admitted pose of the same model and state.
+   * @throws {IAutoMovieArchetypeError} Through the articulation and
    *   {@link AutoMovieArchetypeSpan.pose} owners for unsupported travels,
    *   invalid line geometry or incompatible held contacts.
    */
@@ -167,9 +179,11 @@ export class AutoMovieArchetype<
     state: Partial<Record<Id, number>> = {},
     readShapes?: ArchetypeShapesReader,
     pose?: ReturnType<typeof preparePoseArchetype<Id>>,
+    admission?: IArchetypePose<Id>,
   ) {
     this.#pose = pose ?? preparePoseArchetype(props);
-    const posed = this.#pose(travelsArticulationArchetype(state));
+    const posed: IArchetypePose<Id> =
+      admission ?? readArchetypeOperation(this.#pose(travelsArticulationArchetype(state)));
     this.id = props.id;
     this.name = props.name;
     this.parts = posed.parts;
@@ -277,10 +291,9 @@ export class AutoMovieArchetype<
    * @param id The articulation's id.
    * @returns The travel, degrees for the turning kinds and metres for the
    *   others.
-   * @throws {AutoMovieArchetypeRefusal} When the id is no articulation of the
-   *   archetype, listing those it has.
+   * For an unknown articulation, returns the model's available choices.
    */
-  public travel(id: Id): number {
+  public travel(id: Id): AutoMovieArchetype.IAdmission<number> {
     return readModelArticulationTravel(this.#rest.archetype, this.#travels, id);
   }
 
@@ -289,11 +302,9 @@ export class AutoMovieArchetype<
    * ends are and whether it is slack.
    *
    * @param id The span's part id.
-   * @returns Its state, in the model's space.
-   * @throws {AutoMovieArchetypeRefusal} When the archetype has no such span,
-   *   listing those it has.
+   * @returns Its model-space state, or the declared alternatives when the span is absent.
    */
-  public span(id: string): AutoMovieArchetypeSpan.IState {
+  public span(id: string): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSpan.IState> {
     return resolveModelSpanState(
       this.#rest.archetype,
       this.name ?? this.id,
@@ -309,11 +320,18 @@ export class AutoMovieArchetype<
    *
    * @param id The affordance id.
    * @returns The affordance, its frame in the model's space.
-   * @throws {AutoMovieArchetypeRefusal} When the archetype declares no such
+   * @throws {IAutoMovieArchetypeError} When the archetype declares no such
    *   affordance, listing the ids it declares; a producer's variant may lack an
    *   id its type allows, as a glass lacks a mug's handle.
    */
   public affordance(id: Id): IAutoMovieAffordance {
+    const result: ReturnType<typeof archetypeAffordance> = this.affordanceResult(id);
+    if (!result.success) throw result.errors[0]!;
+    return result.value;
+  }
+
+  /** Read an authored contact id and report the declared alternatives when absent. */
+  public affordanceResult(id: string): AutoMovieArchetype.IAdmission<IAutoMovieAffordance> {
     return archetypeAffordance(this, id, this.#rest.archetype);
   }
 
@@ -325,16 +343,17 @@ export class AutoMovieArchetype<
    * @param u The first coordinate, 0 to 1; the middle when absent.
    * @param v The second coordinate, 0 to 1; the middle when absent.
    * @returns The site's frame in the model's space.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown id, or a coordinate
+   * @throws {IAutoMovieArchetypeError} For an unknown id, or a coordinate
    *   outside 0 to 1.
    */
   public site(id: Id, u?: number, v?: number): IAutoMovieTransform {
-    return AutoMovieArchetypeSite.at(
-      this.#rest.archetype,
-      this.affordance(id),
-      u,
-      v,
-    );
+    return readArchetypeOperation(AutoMovieArchetypeSite.at(this.#rest.archetype, this.affordance(id), u, v));
+  }
+
+  /** Read an authored site with its contact or coordinate findings. */
+  public siteResult(id: string, u?: number, v?: number): AutoMovieArchetype.IAdmission<IAutoMovieTransform> {
+    const contact: ReturnType<typeof archetypeAffordance> = this.affordanceResult(id);
+    return contact.success ? AutoMovieArchetypeSite.at(this.#rest.archetype, contact.value, u, v) : contact;
   }
 
   /**
@@ -344,7 +363,7 @@ export class AutoMovieArchetype<
    * @param placement The archetype's placement in the world, with unit scale:
    *   the frame a scene or a moving support gives its root.
    * @returns The affordance's frame in the world.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown id.
+   * @throws {IAutoMovieArchetypeError} For an unknown id.
    */
   public placed(id: Id, placement: IAutoMovieTransform): IAutoMovieTransform {
     return AutoMovieArchetypeFrame.compose(
@@ -361,19 +380,25 @@ export class AutoMovieArchetype<
    *   translating kinds. An independent articulation not listed is at rest,
    *   whatever this archetype's own state.
    * @returns A new archetype; this one is unchanged.
-   * @throws {AutoMovieArchetypeRefusal} For an unknown articulation, a travel
-   *   outside its range or its reversible coupling's image, an unmarked
-   *   follower, or duplicate inputs for one coupled degree of freedom.
+   * If a travel or coupled input is refused, the original model is the
+   * usable pose returned with those findings.
    */
   public articulate(
     state: Partial<Record<Id, number>>,
-  ): AutoMovieArchetype<Id, Dimension, Physical> {
-    return new AutoMovieArchetype<Id, Dimension, Physical>(
-      this.#rest,
-      state,
-      this.#readShapes,
-      this.#pose,
-    );
+  ): IAutoMovieResult<AutoMovieArchetype<Id, Dimension, Physical>, IAutoMovieArchetypeError> {
+    const admission = this.admitArticulation(state);
+    return admission.success
+      ? {
+          success: true,
+          value: new AutoMovieArchetype<Id, Dimension, Physical>(
+            this.#rest,
+            state,
+            this.#readShapes,
+            this.#pose,
+            admission.value,
+          ),
+        }
+      : { ...admission, value: this };
   }
 
   /**
@@ -438,22 +463,16 @@ export class AutoMovieArchetype<
    * @param frames Complete carrier contact frames, one at the place of each
    *   contact in this archetype's affordances, or omitted to retain rest
    *   origins; explicit held-span tangents are derived afterward.
-   * @param reshape For a pose that changes the shape the producer generated,
-   *   such as a breathing barrel: the producer's record at that shape and the
-   *   convex cells it generates, replacing the rest cells of the same part ids,
-   *   each binding its part's new geometry. The rest mass properties are kept.
-   *   Absent for a pose that only moves parts.
    * @returns A new archetype at rest in that pose; this one is unchanged.
    */
   public reposed(
     parts: IAutoMovieModelPart[],
     frames?: readonly IAutoMovieTransform[],
-    reshape?: AutoMovieArchetype.IReshape,
   ): AutoMovieArchetype<Id, Dimension, Physical> {
     return new AutoMovieArchetype<Id, Dimension, Physical>(
-      reposeArchetype(this.#rest, parts, frames, reshape),
+      reposeArchetype(this.#rest, parts, frames),
       {},
-      reshape === undefined ? this.#readShapes : undefined,
+      this.#readShapes,
     );
   }
 
@@ -473,14 +492,13 @@ export class AutoMovieArchetype<
    * @param part The part's id.
    * @param against The other surface's material: a hand's, a floor's, another
    *   part's.
-   * @returns The pair's static and kinetic coefficients and their source.
-   * @throws {AutoMovieArchetypeRefusal} When the part declares no surface,
-   *   listing the parts that do, or no source measured the pair.
+   * @returns The pair's coefficients and source, or findings when the part
+   *   declares no surface or no source measured the pair.
    */
   public friction(
     part: string,
     against: AutoMovieArchetypeFriction.Material,
-  ): AutoMovieArchetypeFriction.ICoefficients {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeFriction.ICoefficients> {
     return resolveModelPartFriction(
       this.surface(part),
       this.#rest.archetype,
@@ -508,13 +526,12 @@ export class AutoMovieArchetype<
    *
    * @param through A point of the line in the model's space, metres.
    * @param direction The line's direction; any length.
-   * @returns The moment, kg m squared.
-   * @throws {AutoMovieArchetypeRefusal} When the model is visual only.
+   * @returns The moment in kg m squared, or the finding for a visual-only model or invalid line.
    */
   public moment(
     through: IAutoMovieVector3,
     direction: IAutoMovieVector3,
-  ): number {
+  ): AutoMovieArchetype.IAdmission<number> {
     return readArchetypeMoment(this, this.#rest.properties, through, direction);
   }
 
@@ -526,17 +543,24 @@ export class AutoMovieArchetype<
    * @returns The remainder, null when every part breaks off, and each fragment
    *   with its velocity; null when no fracture sets or no calibrated
    *   `contact.fracture` threshold are declared, or the hit is below that
-   *   threshold.
+   *   threshold. An invalid hit or fragment carries its findings and a null value.
    */
   public broken(
     hit: AutoMovieArchetypeFracture.IHit,
-  ): AutoMovieArchetypeFracture.IPieces<Id, Dimension> | null {
+  ): AutoMovieArchetype.IAdmission<AutoMovieArchetypeFracture.IPieces<Id, Dimension> | null> {
     return breakArchetypeModel(this.#rest, hit);
   }
 }
 
 /** Companion types of {@link AutoMovieArchetype}. */
 export namespace AutoMovieArchetype {
+  /** An admitted construction state or a null value with input findings. */
+  export type IAdmission<Value> = IAutoMovieResult<Value, IAutoMovieArchetypeError, null>;
+
+  /** A generated model or recoverable findings on its authored inputs. */
+  export type IConstruction<Id extends string, Dimension extends string> =
+    IAdmission<AutoMovieArchetype<Id, Dimension>>;
+
   /**
    * What a producer built: the archetype at rest, as
    * {@link IAutoMovieArchetypeProps} records it.
@@ -547,19 +571,4 @@ export namespace AutoMovieArchetype {
     Physical extends AutoMovieArchetypeMass.IProperties | null =
       AutoMovieArchetypeMass.IProperties,
   > = IAutoMovieArchetypeProps<Id, Dimension, Physical>;
-
-  /**
-   * A pose's change to the shape its producer generated (`reposed`): the
-   * producer's record at the new shape and the convex cells it generates.
-   */
-  export interface IReshape {
-    /** The producer's record at the new shape. */
-    record: IAutoMovieArchetypeRecord;
-
-    /**
-     * The convex cells the record generates, replacing the rest cells of the
-     * same part ids; each binds its part's new geometry.
-     */
-    cells: AutoMovieArchetypeConvexCell.Table;
-  }
 }

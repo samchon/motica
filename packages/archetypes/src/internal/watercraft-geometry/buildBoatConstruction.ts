@@ -4,7 +4,9 @@ import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import type { AutoMovieArchetypeBoat } from "../../vehicles/AutoMovieArchetypeBoat";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 import { UP } from "../world-axes/UP";
 import { BOAT_HULL_PAINT } from "./BOAT_HULL_PAINT";
 import { BOAT_HULL_WOOD } from "./BOAT_HULL_WOOD";
@@ -33,23 +35,25 @@ import { panelBoatHull } from "./panelBoatHull";
  * @param seed Uses the original named draw session to resolve omitted
  *   settings.
  * @param outfit Adds the form's seats and other interior equipment.
- * @returns The digital model and its authored contact frames.
+ * @returns The digital model and contact frames, or all independent findings.
  */
 export function buildBoatConstruction(
   kind: AutoMovieArchetypeBoat.Kind,
   params: Omit<AutoMovieArchetypeBoat.IParams, "kind">,
   seed: number | undefined,
   outfit: BoatConstructionOutfit,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeBoat.Affordance,
   AutoMovieArchetypeBoat.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoat.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeBoat.Dimension>(
       "boat",
       BOAT_RECIPE_UNITS,
       seed,
       params,
+      errors,
     );
   // One read hull whole and, for a canoe, one of its layups; a rowboat's blades are the oar its span calls for.
   const hull: IBoatHullModel = draw.model<AutoMovieArchetypeBoat.Model>(
@@ -57,16 +61,19 @@ export function buildBoatConstruction(
     params.model,
     BOAT_MODELS.hulls[kind],
   );
-  const layup: IBoatLayup = draw.model<AutoMovieArchetypeBoat.Layup>(
-    "layup",
-    params.layup,
-    hull.name === undefined ? undefined : BOAT_MODELS.layups[hull.name],
-  );
+  const layup: IBoatLayup | undefined = hull.name !== undefined || params.model === undefined
+    ? draw.model<AutoMovieArchetypeBoat.Layup>(
+        "layup",
+        params.layup,
+        hull.name === undefined ? undefined : BOAT_MODELS.layups[hull.name],
+      )
+    : undefined;
   const drawn: Partial<Record<AutoMovieArchetypeBoat.Dimension, number>> = {
     ...draw.dimensions(BOAT_RECIPE_BANDS[kind], BOAT_RECIPE_BANDS),
     ...hull.figures,
-    ...layup.figures,
+    ...layup?.figures,
   };
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   // A rowboat's blades follow its beam, by the oar its span calls for: derived, not drawn.
   const blade: IBoatOarsBladeResult | undefined =
     kind === "rowboat" ? bladeBoatOars(drawn.beam!) : undefined;
@@ -243,5 +250,5 @@ export function buildBoatConstruction(
   });
 
   outfit(builder, { d, length, beam, bottom, gunwale, stern });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

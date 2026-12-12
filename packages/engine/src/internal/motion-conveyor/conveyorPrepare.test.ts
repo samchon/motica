@@ -48,6 +48,14 @@ describe("conveyorPrepare", () => {
     const single = conveyorPrepare({ path: [PATH[0]!], travel, orientation });
     const still = conveyorPrepare({ path: [PATH[0]!, { ...PATH[0]! }], travel, orientation });
     assert.deepEqual([single.success, still.success], [false, false]);
+    if (single.success || still.success) assert.fail("both paths violate the authored loop contract");
+    assert.deepEqual([single, still].map(({ errors }) => {
+      const error = errors[0]!;
+      return [error.domain, error.path, error.value, error.reason];
+    }), [
+      ["constraint", "$input.path", 1, "a closed path needs two vertices, not 1"],
+      ["constraint", "$input.path", 2, "the closed path has no length"],
+    ]);
   });
 });
 
@@ -57,6 +65,6 @@ function prepared(speed: number): IAutoMovieMotionConveyor.IPrepared {
     travel: (t: number): number => speed * t,
     orientation: { type: "tangent", axis: { x: 1, y: 0, z: 0 } },
   });
-  if (!result.success) throw new Error(result.reason);
+  if (!result.success) throw new Error(result.errors[0]!.reason);
   return result.value;
 }

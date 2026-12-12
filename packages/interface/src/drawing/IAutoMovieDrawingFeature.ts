@@ -32,6 +32,8 @@ export interface IAutoMovieDrawingFeature {
    * part order can still change the resolved point. Rotation or deformation can
    * reorder keys. Faces retain part/triangle emission order. Axis indices are
    * 0, 1 and 2 for local X, Y and Z; centroid requires 0.
+   *
+   * @multipleOf 1
    */
   index: number;
 

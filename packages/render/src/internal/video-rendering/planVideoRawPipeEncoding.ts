@@ -1,7 +1,9 @@
 import type {
   IAutoMoviePlanVideoEncodingProps,
-  IAutoMoviePlanVideoEncodingResult,
   IAutoMovieRenderSpec,
+  IAutoMovieResult,
+  IAutoMovieVideoEncodingError,
+  IAutoMovieVideoEncodingPlan,
 } from "@automovie/interface";
 
 import { planVideoEncoding } from "./planVideoEncoding";
@@ -14,14 +16,16 @@ import { planVideoEncoding } from "./planVideoEncoding";
  */
 export function planVideoRawPipeEncoding(
   props: IAutoMoviePlanVideoEncodingProps,
-): IAutoMoviePlanVideoEncodingResult {
-  const planned: IAutoMoviePlanVideoEncodingResult = planVideoEncoding(props);
+): IAutoMovieResult<IAutoMovieVideoEncodingPlan, IAutoMovieVideoEncodingError, null> {
+  const admitted = planVideoEncoding(props);
+  if (!admitted.success) return admitted;
+  const planned: IAutoMovieVideoEncodingPlan = admitted.value;
   const { width, height }: IAutoMovieRenderSpec["frameFormat"] =
     props.spec.frameFormat;
   const framerateIndex: number = planned.args.indexOf("-framerate");
   const inputIndex: number = planned.args.indexOf("-i");
   const rate: string = planned.args[framerateIndex + 1]!;
-  return {
+  const value: IAutoMovieVideoEncodingPlan = {
     frameCount: planned.frameCount,
     frameRate: planned.frameRate,
     args: [
@@ -39,4 +43,5 @@ export function planVideoRawPipeEncoding(
       ...planned.args.slice(inputIndex + 2),
     ],
   };
+  return { ...admitted, value };
 }

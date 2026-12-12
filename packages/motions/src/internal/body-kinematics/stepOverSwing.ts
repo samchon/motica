@@ -33,13 +33,11 @@ import { prepareWalkLegLean } from "../locomotion/prepareWalkLegLean";
 import { prepareHipJoints } from "../rider-placement/equestrian/prepareHipJoints";
 import { humanPostureHeading } from "./humanPostureHeading";
 import { prepareResolveHumanPosture } from "./prepareResolveHumanPosture";
-import type { IClearance } from "./step-over-swing/IClearance";
 import type { ILeg } from "./step-over-swing/ILeg";
 import type { IPrepared as IStepOverSwingPrepared } from "./step-over-swing/IPrepared";
 import type { IScope as IStepOverSwingScope } from "./step-over-swing/IScope";
 import type { ISwingAttitude } from "./step-over-swing/ISwingAttitude";
-import { LEAD_CLEARANCE_PASSES } from "./step-over-swing/LEAD_CLEARANCE_PASSES";
-import { LeadClearanceRefusal } from "./step-over-swing/LeadClearanceRefusal";
+import { SWING_CLEARANCE_PASSES } from "./step-over-swing/SWING_CLEARANCE_PASSES";
 import type { Swing as StepOverSwingSwing } from "./step-over-swing/Swing";
 
 /**
@@ -63,10 +61,8 @@ export function stepOverSwing(
     prepareSmooth,
     footAt,
     needed,
-    advance,
     requested,
     observe,
-    forward,
     arrival,
   }: IStepOverSwingScope = scope;
   const trailToes: `${AutoMovieHumanSide}Toes` = `${trail}Toes`;
@@ -137,9 +133,11 @@ export function stepOverSwing(
 
   function prepareCorrection(
     channels?: readonly AutoMovieMotionHumanChannel[],
-    leadLift?: (t: number) => number,
-    measureLead: boolean = false,
+    lift?: Readonly<Record<AutoMovieHumanSide, (t: number) => number>>,
+    measure?: AutoMovieHumanSide,
     leadToe?: (t: number) => number,
+    observed?: (height: number) => void,
+    missed?: (side: AutoMovieHumanSide, time: number, deficit: number) => void,
   ): ReturnType<StepOverSwingSwing> {
     const leadObserved: boolean =
       channels === undefined || channels.includes(leadLeg.limb);
@@ -163,8 +161,8 @@ export function stepOverSwing(
       if (swinging === undefined) return posture;
       const leg: ILeg = swinging;
       const { side, start: leaves, end: lands, limb, landing }: ILeg = leg;
-      const observed: boolean = leg === leadLeg ? leadObserved : trailObserved;
-      if (!observed) return posture;
+      const requested: boolean = leg === leadLeg ? leadObserved : trailObserved;
+      if (!requested) return posture;
       const hip: IAutoMovieVector3 = hips[side];
       const corrected: IAutoMovieMotionHumanPosture = {
         ...posture,
@@ -248,85 +246,39 @@ export function stepOverSwing(
           rotation: turned.rotation,
         };
       }
-      function clearance(point: IAutoMovieVector3): IClearance {
+      function clearance(point: IAutoMovieVector3): number {
         place(point);
         const posed: IAutoMovieMotionHumanResolveHumanPosture.ISeeded["pose"] =
           leg.resolve(corrected).pose;
         const bones: IAutoMovieResolvedBones = leg.observe(posed);
         let deficit: number = -Infinity;
-        let ahead: number = 0;
-        // The sockets come heel, ball and toe, as `needed` and `advance` hold them.
+        // The sockets come heel, ball and toe in the same order as `needed`.
         for (const [k, socket] of leg.sockets(bones).entries()) {
           const under: number = leg.needed[k]!(socket.point) - socket.point.y;
-          deficit =
-            side === lead && k !== 0
-              ? -lesser(-deficit, -under)
-              : Math.max(deficit, under);
-          if (under > limit && side === trail)
-            ahead = Math.max(ahead, advance[k]!(goal.point, socket.point));
+          deficit = k === 0 ? under : -lesser(-deficit, -under);
         }
-        return { deficit, ahead };
+        return deficit;
       }
-      const lift: number | undefined = side === lead
-        ? leadLift?.(t)
-        : undefined;
-      const first: IClearance = clearance(
-        lift === undefined || lift === 0
-          ? start
-          : { ...start, y: start.y + lift },
-      );
-      if (side === lead) {
-        // Correct the displayed sole locally, as prepareHumanFootRelax does
-        // when the shank moves with an ankle correction. A broad height
-        // bracket can select different clear crossings as the ankle turns a
-        // socket onto the kerb ramp. Each pass instead adds that socket's
-        // deficit with a rounded onset, giving the ankle one course in time.
-        // Leave part of the rigid allowance for the residual of the coupling.
-        const target: number =
-          limit - AutoMovieEngineFilmTolerance.REFINEMENT / 2;
-        let read: IClearance = first;
-        if (lift === undefined || measureLead) {
-          let height: number = start.y + (lift ?? 0);
-          for (let pass: number = 0; pass < LEAD_CLEARANCE_PASSES; ++pass) {
-            const rise: number = -lesserLift(0, target - read.deficit);
-            if (rise <= AutoMovieEngineFilmTolerance.REFINEMENT / 64) break;
-            height += rise;
-            read = clearance({ ...start, y: height });
-          }
+      const prepared: number = lift?.[side](t) ?? 0;
+      let height: number = start.y + prepared;
+      let deficit: number = clearance(prepared === 0 ? start : { ...start, y: height });
+      if (lift === undefined || side === measure) {
+        // Measure the vertical correction with the passive ankle and toes
+        // following the fitted shank. The complete span's allowance then
+        // keeps the horizontal swing on one course.
+        const target: number = limit - AutoMovieEngineFilmTolerance.REFINEMENT / 2;
+        for (let pass = 0; pass < SWING_CLEARANCE_PASSES; ++pass) {
+          const rise: number = -lesserLift(0, target - deficit);
+          if (rise <= AutoMovieEngineFilmTolerance.REFINEMENT / 64) break;
+          height += rise;
+          deficit = clearance({ ...start, y: height });
         }
-        if (read.deficit > limit)
-          throw new LeadClearanceRefusal(t, read.deficit);
-        return corrected;
       }
-
-      let previousHeight: number = start.y;
-      let previousDeficit: number = -Infinity;
-      let point: IAutoMovieVector3 = start;
-      let read: IClearance = first;
-      for (let round: number = 0; round < 6; ++round) {
-        const { deficit, ahead }: IClearance = read;
-        if (deficit <= limit) break;
-        const decrease: number = previousDeficit - deficit;
-        const ratio: number =
-          decrease < 1e-3
-            ? 1
-            : Math.min(4, Math.max(1, (point.y - previousHeight) / decrease));
-        previousHeight = point.y;
-        previousDeficit = deficit;
-        // A heel can swing back over the far face even with its ankle
-        // beyond it. Take the shorter correction to the landing ramp
-        // when raising the ankle would fold the knee further.
-        if (ahead > 0 && ahead < deficit) {
-          point = {
-            ...point,
-            x: point.x + ahead * forward.x,
-            z: point.z + ahead * forward.z,
-          };
-          previousDeficit = -Infinity;
-        } else point = { ...point, y: point.y + deficit * ratio };
-        if (round < 5) read = clearance(point);
-        else place(point);
-      }
+      // A local observation feeds the span's preparation. Replay probes
+      // still enforce the original rigid bound.
+      if (lift !== undefined && side !== measure && deficit > limit)
+        missed?.(side, t, deficit);
+      observed?.(height - start.y);
       return corrected;
     };
   }

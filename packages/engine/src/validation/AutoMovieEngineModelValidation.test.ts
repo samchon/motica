@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type AutoMovieHumanoidBone, type AutoMovieViolationKind, type IAutoMovieAffordance, IAutoMovieAssetProvenance, IAutoMovieAssetUse, type IAutoMovieBody, type IAutoMovieBone, type IAutoMovieColor, type IAutoMovieConstraintViolation, type IAutoMovieImage, IAutoMovieMaterial, IAutoMovieMaterialOverlay, type IAutoMovieMaterialWear, type IAutoMovieMesh, IAutoMovieModel, IAutoMovieModelPart, type IAutoMovieProceduralSurface, type IAutoMovieProfile, IAutoMovieSceneEnvironment, type IAutoMovieSkeleton, type IAutoMovieTextureImageFacts, IAutoMovieTextureReference, type IAutoMovieTransform, IAutoMovieValidation } from "@automovie/interface";
+import { type AutoMovieHumanoidBone, type AutoMovieViolationKind, type IAutoMovieAffordance, IAutoMovieAssetProvenance, IAutoMovieAssetUse, type IAutoMovieBody, type IAutoMovieBone, type IAutoMovieColor, type IAutoMovieConstraintViolation, type IAutoMovieImage, IAutoMovieMaterial, IAutoMovieMaterialOverlay, type IAutoMovieMaterialWear, type IAutoMovieMesh, IAutoMovieModel, IAutoMovieModelPart, type IAutoMovieProceduralSurface, type IAutoMovieProfile, IAutoMovieSceneEnvironment, type IAutoMovieSkeleton, type IAutoMovieTextureImageFacts, IAutoMovieTextureReference, type IAutoMovieTransform, IAutoMovieConstraintValidation } from "@automovie/interface";
 import { describe, test } from "vitest";
 import { hasViolation } from "../internal/test/archetypes/hasViolation";
 import { namedFacts } from "../internal/test/archetypes/namedFacts";
@@ -690,7 +690,7 @@ describe("AutoMovieEngineModelValidation overlay textures", (): void => {
    * @evidence contracts/development/testing.md#independent-expectations The registered id is available and the alternate id is absent. A nine-by-four measured normalized span exceeds one; source UV makes no such claim. The factor range includes finite zero and values above one but excludes negatives.
    */
   test("exercise overlay image closure, UV-coordinate scale meaning and overlay factor ranges through the owning validators", (): void => {
-    function closure(assets: IAutoMovieAssetProvenance[]): IAutoMovieValidation {
+    function closure(assets: IAutoMovieAssetProvenance[]): IAutoMovieConstraintValidation {
       return AutoMovieEngineModelValidation.validateTextureAssets({
         production: PRODUCTION,
         models: [model(skin("source-uv"))],
@@ -706,7 +706,7 @@ describe("AutoMovieEngineModelValidation overlay textures", (): void => {
         "materials[0].overlays[0].baseColorTexture",
       ), "an unregistered overlay image is located at its slot");
 
-    const measured: IAutoMovieValidation =
+    const measured: IAutoMovieConstraintValidation =
       AutoMovieEngineModelValidation.validateTextureScale({
         models: [model(skin("normalized"))],
       });
@@ -716,7 +716,7 @@ describe("AutoMovieEngineModelValidation overlay textures", (): void => {
         "parts[0].material.overlays[0].baseColorTexture.u",
       ) &&
         measured.success === false &&
-        measured.violations[0]!.expected.includes(
+        measured.errors[0]!.expected.includes(
           "on overlays[0].baseColorTexture;",
         ), "a normalized overlay over a larger set is refused at its slot");
     assert.deepEqual(AutoMovieEngineModelValidation.validateTextureScale({
@@ -725,7 +725,7 @@ describe("AutoMovieEngineModelValidation overlay textures", (): void => {
 
     function structural(
       overlays: IAutoMovieMaterialOverlay[],
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       const base: IAutoMovieModel = createModel();
       return AutoMovieEngineModelValidation.validateModel({
         model: {
@@ -823,7 +823,7 @@ describe("AutoMovieEngineModelValidation model images", (): void => {
     function facts(): IAutoMovieTextureImageFacts | undefined {
       return undefined;
     }
-    function closure(models: IAutoMovieModel[]): IAutoMovieValidation {
+    function closure(models: IAutoMovieModel[]): IAutoMovieConstraintValidation {
       return AutoMovieEngineModelValidation.validateTextureAssets({
         production: "studio",
         models,
@@ -833,7 +833,7 @@ describe("AutoMovieEngineModelValidation model images", (): void => {
       });
     }
     const plain: IAutoMovieModel = { ...carrying(undefined), id: "plain" };
-    const contradictory: IAutoMovieValidation = closure([
+    const contradictory: IAutoMovieConstraintValidation = closure([
       carrying([image()], { normalTexture: GRID }),
     ]);
     assert.deepEqual(namedFacts([
@@ -863,7 +863,7 @@ describe("AutoMovieEngineModelValidation model images", (): void => {
           "contradiction",
           (): boolean =>
             contradictory.success === false &&
-            contradictory.violations.some(
+            contradictory.errors.some(
               (violation: IAutoMovieConstraintViolation): boolean =>
                 violation.path.endsWith(".normalTexture") &&
                 violation.expected.startsWith('image "grid" of model "model-1"'),
@@ -1007,9 +1007,9 @@ describe("AutoMovieEngineModelValidation.validateProfileCapabilities", (): void 
   }
 
   function violations(
-    value: IAutoMovieValidation,
+    value: IAutoMovieConstraintValidation,
   ): IAutoMovieConstraintViolation[] {
-    return value.success ? [] : value.violations;
+    return value.success ? [] : [...value.errors];
   }
 
   function failsAt(
@@ -1201,7 +1201,7 @@ describe("AutoMovieEngineModelValidation.validateTextureAssets", (): void => {
     rotationDeg: 0,
     exposure: 1,
     toneMapping: "acesFilmic",
-    shadows: { enabled: true, type: "pcfSoft" },
+    shadows: { enabled: true, type: "pcf" },
   };
 
   const CLEAN_ASSETS: IAutoMovieAssetProvenance[] = [
@@ -1724,7 +1724,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
   function run(
     parts: IAutoMovieModelPart[],
     materials: IAutoMovieMaterial[],
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return AutoMovieEngineModelValidation.validateTextureScale({
       models: [model(parts, materials)],
     });
@@ -1759,7 +1759,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
     //----
     // Normalized coordinates must match the declared domain.
     //----
-    const metreUvs: IAutoMovieValidation = run(
+    const metreUvs: IAutoMovieConstraintValidation = run(
       [meshPart("floor", "oak", rect(9, 4))],
       [material("oak", texture({ coordinateSource: "normalized" }))],
     );
@@ -1787,7 +1787,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
     //----
     // Metre coordinates expose whether the tile fits its bound surface.
     //----
-    const bedPost: IAutoMovieValidation = run(
+    const bedPost: IAutoMovieConstraintValidation = run(
       [meshPart("bed-post", "oak", rect(0.1, 0.1))],
       [
         material(
@@ -1900,7 +1900,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
     //----
     function post(
       base: IAutoMovieMaterial["baseColorTexture"],
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return run(
         [meshPart("post", "oak", rect(0.1, 0.1))],
         [material("oak", base)],
@@ -1942,7 +1942,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
         post(texture({ coordinateSource: "surface-metres", transform: uv(0) })),
         post(null),
       ].map(
-        (validation: IAutoMovieValidation, index: number): [string, boolean] => [
+        (validation: IAutoMovieConstraintValidation, index: number): [string, boolean] => [
           silent[index]!,
           validationHasWarningCount(silent[index]!, validation, 0),
         ],
@@ -1982,7 +1982,7 @@ describe("AutoMovieEngineModelValidation.validateTextureScale", (): void => {
         run([meshPart("missing", "walnut", rect(9, 9))], [bound]),
         AutoMovieEngineModelValidation.validateTextureScale({ models: [] }),
       ].map(
-        (validation: IAutoMovieValidation, index: number): [string, boolean] => [
+        (validation: IAutoMovieConstraintValidation, index: number): [string, boolean] => [
           unmeasurable[index]!,
           validationHasWarningCount(unmeasurable[index]!, validation, 0),
         ],
@@ -2029,7 +2029,7 @@ describe("AutoMovieEngineModelValidation.validateModel", (): void => {
   test("validateModel admits the base model and locates the faults introduced by the fixture mutations", (): void => {
     const base: IAutoMovieModel = createModel();
     const skeleton: IAutoMovieSkeleton = base.skeleton!;
-    function validate(model: IAutoMovieModel): IAutoMovieValidation {
+    function validate(model: IAutoMovieModel): IAutoMovieConstraintValidation {
       return AutoMovieEngineModelValidation.validateModel({ model });
     }
     // Every rule is read before one verdict, so one run names every miss.
@@ -2040,14 +2040,14 @@ describe("AutoMovieEngineModelValidation.validateModel", (): void => {
       kinds: AutoMovieViolationKind[],
       path: string,
     ): void {
-      const result: IAutoMovieValidation = validate(model);
+      const result: IAutoMovieConstraintValidation = validate(model);
       if (
         !kinds.some((kind: AutoMovieViolationKind): boolean =>
           hasViolation(result, kind, path),
         )
       )
         misses.push(
-          `${label} at ${path}: ${JSON.stringify(result.success ? (result.warnings ?? []) : result.violations.map((v) => [v.kind, v.path]))}`,
+          `${label} at ${path}: ${JSON.stringify(result.success ? (result.warnings ?? []) : result.errors.map((v) => [v.kind, v.path]))}`,
         );
     }
     const both: AutoMovieViolationKind[] = ["type", "range"];
@@ -2147,15 +2147,15 @@ describe("AutoMovieEngineModelValidation.validateModel", (): void => {
       ["bicubic plane", part({ geometry: plane })],
       ["affordances", { ...base, affordances: [top, handle] }],
     ] satisfies [string, IAutoMovieModel][]) {
-      const result: IAutoMovieValidation = validate(model);
+      const result: IAutoMovieConstraintValidation = validate(model);
       if (!result.success)
         misses.push(
-          `${label} refused: ${JSON.stringify(result.violations.map((v) => [v.kind, v.path]))}`,
+          `${label} refused: ${JSON.stringify(result.errors.map((v) => [v.kind, v.path]))}`,
         );
     }
 
     // 2.
-    const duplicate: IAutoMovieValidation = validate({
+    const duplicate: IAutoMovieConstraintValidation = validate({
       ...base,
       materials: [base.materials[0]!, { ...base.materials[0]!, name: "again" }],
       parts: [base.parts[0]!, { ...base.parts[0]!, name: "again" }],
@@ -2257,7 +2257,7 @@ describe("AutoMovieEngineModelValidation.validateModel", (): void => {
       ".mesh.colors",
     );
     // A structurally invalid patch is an admission diagnostic: a warning.
-    const omitted: IAutoMovieValidation = validate(
+    const omitted: IAutoMovieConstraintValidation = validate(
       part({
         geometry: {
           ...plane,
@@ -2500,7 +2500,7 @@ describe("AutoMovieEngineModelValidation.validateModel materials", (): void => {
       kinds: AutoMovieViolationKind[],
       path: string,
     ): void {
-      const result: IAutoMovieValidation =
+      const result: IAutoMovieConstraintValidation =
         AutoMovieEngineModelValidation.validateModel({ model });
       if (
         !kinds.some((kind: AutoMovieViolationKind): boolean =>
@@ -2508,7 +2508,7 @@ describe("AutoMovieEngineModelValidation.validateModel materials", (): void => {
         )
       )
         misses.push(
-          `${label} at ${path}: ${JSON.stringify(result.success ? [] : result.violations.map((v) => [v.kind, v.path]))}`,
+          `${label} at ${path}: ${JSON.stringify(result.success ? [] : result.errors.map((v) => [v.kind, v.path]))}`,
         );
     }
     function color(patch: Partial<IAutoMovieColor>): IAutoMovieColor {
@@ -2738,7 +2738,7 @@ describe("AutoMovieEngineModelValidation procedural material admission", (): voi
     function check(
       procedural: unknown,
       extra: Partial<IAutoMovieMaterial> = {},
-    ): IAutoMovieValidation {
+    ): IAutoMovieConstraintValidation {
       return AutoMovieEngineModelValidation.validateModel({
         model: boxModel({
           id: "card",
@@ -2870,7 +2870,7 @@ describe("AutoMovieEngineModelValidation wear admission", (): void => {
    * @evidence contracts/development/common.md#meaningful-documentation Lists the 3 numbered scenarios it runs, each naming the input and the behavior it pins.
    */
   test("model admission accepts a wear record with either layer and refuses an empty record and each out-of-range layer field at its own path", (): void => {
-    function check(wear: unknown): IAutoMovieValidation {
+    function check(wear: unknown): IAutoMovieConstraintValidation {
       return AutoMovieEngineModelValidation.validateModel({
         model: boxModel({
           id: "chair",

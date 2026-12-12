@@ -16,9 +16,12 @@ export interface IQuadrupedBarrelBar {
   /** The axis's length between the ends' centres, metres. */
   length: number;
 
-  /** The section. */
+  /** The section, as the part's frame scales it. */
   section: IQuadrupedBarrelSection;
 
-  /** The part's frame, unit scale. */
+  /** Depth of each rounded end along the posed axis, when explicitly authored. */
+  capDepth?: number;
+
+  /** The part's frame at unit scale; its scale is in the section and length. */
   frame: IAutoMovieTransform;
 }

@@ -3,7 +3,6 @@ import type {
   AutoMovieHumanoidBone,
   IAutoMovieAngleRange,
   IAutoMovieAxisFrame,
-  IAutoMovieFlexedAbduction,
   IAutoMovieJointConstraint,
   IAutoMovieJointPose,
   IAutoMovieJointRotationDomain,
@@ -14,8 +13,8 @@ import type {
 
 import { AutoMovieEngineKinematicsJointRotation } from "../../kinematics/AutoMovieEngineKinematicsJointRotation";
 import type { AutoMovieEngineMotionJointProjection } from "../../motion/AutoMovieEngineMotionJointProjection";
-import type { IAutoMovieEngineMotionJointProjectionPairReader } from "../../motion/IAutoMovieEngineMotionJointProjectionPairReader";
-import type { IAutoMovieEngineMotionWristChord } from "../../motion/IAutoMovieEngineMotionWristChord";
+import type { AutoMovieEngineMotionJointProjectionPairReader } from "../../motion/AutoMovieEngineMotionJointProjectionPairReader";
+import type { AutoMovieEngineMotionWristChord } from "../../motion/AutoMovieEngineMotionWristChord";
 import { prepareCardinalWristChord } from "../distal-twist/prepareCardinalWristChord";
 import type { IJointClamp } from "../joint-projection/IJointClamp";
 import type { IJointProjectionClamp } from "../joint-projection/IJointProjectionClamp";
@@ -33,6 +32,7 @@ import type { IClamp } from "../joint-rom/IClamp";
 import type { IOwnedJointClamp } from "../joint-rom/IOwnedJointClamp";
 import { borrowClampJoint } from "../joint-rom/borrowClampJoint";
 import { clampJointToSkeletonOwnsConstraint } from "../joint-rom/clampJointToSkeletonOwnsConstraint";
+import { prepareFlexedCeiling } from "../joint-rom/prepareFlexedCeiling";
 import { prepareToRigAngle } from "../joint-rom/prepareToRigAngle";
 import { prepareAdmitPreparedJointInto } from "../kinematics/forward-kinematics/prepareAdmitPreparedJointInto";
 import { ORDINARY_QUATERNION_SQUARED_MAX } from "../rotation/ORDINARY_QUATERNION_SQUARED_MAX";
@@ -187,7 +187,7 @@ export function jointProjectionPrepare(
           props.basis,
         )
       : null;
-  const chord: IAutoMovieEngineMotionWristChord | undefined =
+  const chord: AutoMovieEngineMotionWristChord | undefined =
     box &&
     constraint !== null &&
     constraint.twist === null &&
@@ -271,12 +271,11 @@ export function jointProjectionPrepare(
   let cachedANull: boolean = true;
   let cachedAMin: number = 0;
   let cachedAMax: number = 0;
-  let cachedHasFlexed: boolean = false;
-  let cachedFlexedFlexion: number = 1;
-  let cachedFlexedDelta: number = 0;
+  let cachedACeiling: ((flexion: number | null) => number) | null = null;
   let cachedTNull: boolean = true;
   let cachedTMin: number = 0;
   let cachedTMax: number = 0;
+  let cachedTCeiling: ((flexion: number | null) => number) | null = null;
 
   function refreshClampCache(liveClamp: IJointClamp): void {
     cachedClamp = liveClamp;
@@ -313,16 +312,14 @@ export function jointProjectionPrepare(
       cachedAMin = aAllowed !== null ? aAllowed.min : 0;
       cachedAMax = aAllowed !== null ? aAllowed.max : 0;
 
-      const flexed: IAutoMovieFlexedAbduction | null | undefined =
-        aAllowed === null ? null : c.abductionFlexed;
-      cachedHasFlexed = flexed !== undefined && flexed !== null;
-      cachedFlexedFlexion = cachedHasFlexed ? flexed!.flexion : 1;
-      cachedFlexedDelta = cachedHasFlexed ? flexed!.max - cachedAMax : 0;
+      // A hip's abduction and external-rotation ceilings rise with its flexion.
+      cachedACeiling = prepareFlexedCeiling(c, "abduction");
 
       const tAllowed: IAutoMovieAngleRange | null = c.twist;
       cachedTNull = tAllowed === null;
       cachedTMin = tAllowed !== null ? tAllowed.min : 0;
       cachedTMax = tAllowed !== null ? tAllowed.max : 0;
+      cachedTCeiling = prepareFlexedCeiling(c, "twist");
       return;
     }
     cachedIsPlainBox = false;
@@ -433,26 +430,19 @@ export function jointProjectionPrepare(
           if (refA !== null) {
             if (cachedANull) refA = 0;
             else {
-              let maxA: number = cachedAMax;
-              if (cachedHasFlexed) {
-                const raised: number = Math.min(
-                  1,
-                  Math.max(0, (refF ?? 0) / cachedFlexedFlexion),
-                );
-                if (raised !== 0)
-                  maxA = cachedAMax + cachedFlexedDelta * raised;
-              }
+              const maxA: number =
+                cachedACeiling === null ? cachedAMax : cachedACeiling(refF);
               refA = refA < cachedAMin ? cachedAMin : refA > maxA ? maxA : refA;
             }
           }
-          if (refT !== null)
-            refT = cachedTNull
-              ? 0
-              : refT < cachedTMin
-                ? cachedTMin
-                : refT > cachedTMax
-                  ? cachedTMax
-                  : refT;
+          if (refT !== null) {
+            if (cachedTNull) refT = 0;
+            else {
+              const maxT: number =
+                cachedTCeiling === null ? cachedTMax : cachedTCeiling(refF);
+              refT = refT < cachedTMin ? cachedTMin : refT > maxT ? maxT : refT;
+            }
+          }
         }
 
         // A reading its clamp leaves as it is lies inside the box already: it
@@ -636,7 +626,7 @@ export function jointProjectionPrepare(
   /**
    * The paired projection, carrying its independently admitted bound.
    */
-  const withQuaternion: IAutoMovieEngineMotionJointProjectionPairReader &
+  const withQuaternion: AutoMovieEngineMotionJointProjectionPairReader &
     AutoMovieEngineMotionJointProjection.IChorded = Object.assign(
     prepareEvaluate(true) as (
       rotation: IAutoMovieQuaternion,

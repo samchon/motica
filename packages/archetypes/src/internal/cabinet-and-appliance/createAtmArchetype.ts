@@ -1,6 +1,6 @@
 import type { AutoMovieArchetypeAtm } from "../../architecture/AutoMovieArchetypeAtm";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import type { IServiceCabinetCabinet } from "./IServiceCabinetCabinet";
+
 import { atmFascia } from "./atmFascia";
 import { beginServiceCabinet } from "./beginServiceCabinet";
 import { facesServiceCabinet } from "./facesServiceCabinet";
@@ -12,13 +12,14 @@ import { facesServiceCabinet } from "./facesServiceCabinet";
 export function createAtmArchetype(
   params: AutoMovieArchetypeAtm.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeAtm.Affordance,
   AutoMovieArchetypeAtm.Dimension
 > {
-  const cabinet: IServiceCabinetCabinet<AutoMovieArchetypeAtm.Affordance> =
-    beginServiceCabinet("atm", "cash machine", "#b3202a", params, seed);
+  const admitted = beginServiceCabinet<AutoMovieArchetypeAtm.Affordance>("atm", "cash machine", "#b3202a", params, seed);
+  if (!admitted.success) return admitted;
+  const cabinet = admitted.value;
   atmFascia(cabinet.builder, cabinet.width, cabinet.depth);
   facesServiceCabinet(cabinet);
-  return cabinet.builder.build(cabinet.mass);
+  return { success: true, value: cabinet.builder.build(cabinet.mass) };
 }

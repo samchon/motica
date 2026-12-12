@@ -1,6 +1,6 @@
 /** Closed identity of the operation that produced a recovery outcome. */
 export type AutoMovieRecoveryOperator =
-  | "legacy-contour-v1"
+  | "contour-v1"
   | "registered-triangles-v1"
   | "ordered-polyline-v1"
   | "physical-sections-v1"

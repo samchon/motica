@@ -11,20 +11,17 @@ export function createToothbrushArchetype(
     "id" | "length" | "width" | "mass"
   > = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeToothbrush.Affordance,
   AutoMovieArchetypeToothbrush.Dimension
 > {
-  const {
-    builder,
-    d,
-  }: ReturnType<
-    typeof prepareGroomingPropDraw<AutoMovieArchetypeToothbrush.Affordance>
-  > = prepareGroomingPropDraw<AutoMovieArchetypeToothbrush.Affordance>(
+  const admitted = prepareGroomingPropDraw<AutoMovieArchetypeToothbrush.Affordance>(
     "toothbrush",
     params,
     seed,
   );
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const length: number = d.length!;
   const width: number = d.width!;
 
@@ -33,5 +30,5 @@ export function createToothbrushArchetype(
     { length, width, head: 0.028, across: width },
     { handle: "#3f8fc4", head: "#eef2f5" },
   );
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

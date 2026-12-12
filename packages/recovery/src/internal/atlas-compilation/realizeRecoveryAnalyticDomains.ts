@@ -3,7 +3,6 @@ import type {
   IAutoMovieContourLoft64,
   IAutoMovieRecoveryAnalyticRealization,
   IAutoMovieRecoveryAnalyticRealizationInput,
-  IAutoMovieRecoveryAtlasGeneration,
   IAutoMovieRecoveryOpenContinuation,
 } from "@automovie/interface";
 
@@ -240,8 +239,23 @@ export function realizeRecoveryAnalyticDomains(
       continue;
     }
     try {
-      const generated: IAutoMovieRecoveryAtlasGeneration =
+      const realization: ReturnType<typeof AutoMovieEngineGeometry.realizeBicubicAtlas64> =
         AutoMovieEngineGeometry.realizeBicubicAtlas64(domain.geometry);
+      if (!realization.success || !realization.value.complete) {
+        result.reports.push({
+          id: domain.id,
+          admitted: false,
+          complete: false,
+          approximationQualified: realization.value?.approximationQualified ?? false,
+          observationComplete: domain.observationComplete,
+          unrepresentedDomains: domain.unrepresentedDomains,
+          diagnostics: [...new Set([...(realization.value?.diagnostics ?? []), ...(!realization.success ? realization.errors.map(({ reason }): string => reason) : [])])],
+          primitiveRanges: realization.value?.primitiveRanges ?? [],
+          realization,
+        });
+        continue;
+      }
+      const generated: (typeof realization)["value"] = realization.value;
       if (generated.mesh.indices!.length)
         result.parts.push({
           id: domain.id,
@@ -272,6 +286,7 @@ export function realizeRecoveryAnalyticDomains(
         unrepresentedDomains: domain.unrepresentedDomains,
         diagnostics: generated.diagnostics,
         primitiveRanges: generated.primitiveRanges,
+        realization,
       });
       for (const owner of domain.geometry.boundaryAuthorities ?? []) {
         const points: [number, number, number][] = [];

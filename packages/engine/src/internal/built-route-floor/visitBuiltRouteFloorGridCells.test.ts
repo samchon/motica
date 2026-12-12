@@ -9,6 +9,7 @@ const grid: IBuiltRouteFloorGrid = {
   z: 0,
   columns: 4,
   rows: 3,
+  maximumDiscRadius: 1.5,
   size: 1,
   margin: 0,
   cells: Array.from({ length: 12 }, (): number[] => []),

@@ -1,7 +1,10 @@
 import type {
   AutoMovieHumanSide,
   IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanArmAngles,
+  IAutoMovieMotionHumanHandToFace,
   IAutoMovieMotionHumanPlaceOverHead,
   IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanReach,
@@ -9,11 +12,13 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { HUMAN_CHANNEL_ORDER } from "../internal/action-channels/HUMAN_CHANNEL_ORDER";
+import { placeHumanActionResult } from "../internal/action-preparation/placeHumanActionResult";
+import { noHumanMotionValue } from "../internal/human-refusal-diagnostics/noHumanMotionValue";
+import { prepareHumanPlan } from "../internal/action-preparation/prepareHumanPlan";
 import { prepareHumanReachThread } from "../internal/action-preparation/prepareHumanReachThread";
 import type { HumanOverHeadInput } from "../internal/apparel/overhead/HumanOverHeadInput";
 import type { HumanThreadInput } from "../internal/apparel/overhead/HumanThreadInput";
-import type { IHumanOverHeadMeasure } from "../internal/apparel/overhead/IHumanOverHeadMeasure";
-import type { IHumanThreadMeasure } from "../internal/apparel/overhead/IHumanThreadMeasure";
 import { measureHumanReachOverHead } from "../internal/apparel/overhead/measureHumanReachOverHead";
 import { measureHumanReachThread } from "../internal/apparel/overhead/measureHumanReachThread";
 import { measureHumanThreadOpening } from "../internal/apparel/overhead/measureHumanThreadOpening";
@@ -23,6 +28,7 @@ import {
 } from "../internal/arm-placement/prepareHumanArmAnglesAngles";
 import { prepareHumanOpenPalmReturn } from "../internal/arm-targeting/prepareHumanOpenPalmReturn";
 import { prepareHumanReachFace } from "../internal/held-prop/prepareHumanReachFace";
+import { handToFace } from "../internal/held-prop/handToFace";
 import type {
   IHumanReachMeasuring as IMeasuring,
 } from "../internal/reach-placement/IHumanReachMeasuring";
@@ -41,6 +47,7 @@ import {
 import { reachArm } from "../internal/reach/reachArm";
 import { reachBoth } from "../internal/reach/reachBoth";
 import { reachLeg } from "../internal/reach/reachLeg";
+import { prepareHumanReachAnkleCross } from "../internal/reach-placement/prepareHumanReachAnkleCross";
 import { reachMeet } from "../internal/reach/reachMeet";
 import { reachPoint } from "../internal/reach/reachPoint";
 import { reachPrepareArm } from "../internal/reach/reachPrepareArm";
@@ -107,14 +114,14 @@ import { reachWrap } from "../internal/reach/reachWrap";
  *       rotation: { x: 0, y: 0, z: 0, w: 1 },
  *     },
  *   };
+ *   const measured = AutoMovieMotionHumanReach.prepareMeasure(context, {
+ *     limb: "rightArm", side: "right", target,
+ *   })(0);
+ *   if (!measured.success) return measured;
  *   const phases = AutoMovieMotionHumanPhases.of(context, {
  *     approach: {
  *       type: "transport",
- *       reach: AutoMovieMotionHumanReach.prepareMeasure(context, {
- *         limb: "rightArm",
- *         side: "right",
- *         target,
- *       })(0).travel,
+ *       reach: measured.value.travel,
  *     },
  *     hold: 1,
  *   });
@@ -172,16 +179,15 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The action's context.
    * @param props The plan, the arm, its span and its rest.
-   * @returns The plan with the arm traced.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` (axis `region`) when no
-   *   trajectory of the arm holds the goal with the body clear, and `reach` (axis
+   * @returns The plan with the arm traced, or the input part and a `reach`
+   *   finding when no trajectory of the arm holds the goal with the body clear, and `reach` (axis
    *   `duration`) when the trajectory moves faster than the arm's pace allows; give
    *   the goal a place the arm reaches with the body clear, or more time.
    */
   export function trajectory(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.ITracedGoal,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanTracedArmTrajectory> {
     return prepareHumanTracedArmTrajectory(context, props);
   }
 
@@ -202,8 +208,7 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, site and contact.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` (axis `site`) when an arm
+   * @returns The part, or a `reach` finding (axis `site`) when an arm
    *   cannot place its surface within the contact bound. `parameter` (axis
    *   `times`) for a release at or before contact. `affordance` (axis
    *   `contact`) when a hand already holds a prop.
@@ -211,7 +216,7 @@ export namespace AutoMovieMotionHumanReach {
   export function meet<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IMeet<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachMeet<Instant>> {
     return reachMeet<Instant>(context, props);
   }
 
@@ -235,7 +240,7 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The phases, instants, hand, region, contact and held prop.
    * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` for an incompatible region
+   * @throws {Error} `reach` for an incompatible region
    *   or an infeasible arm trajectory. `affordance` for a missing grip, use
    *   or prop site. `parameter` (axis `end`) for reversed contact instants
    *   or a wipe with no time to travel.
@@ -243,8 +248,35 @@ export namespace AutoMovieMotionHumanReach {
   export function face<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IFace<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanReachFace<Instant>> {
     return prepareHumanReachFace(context, props);
+  }
+
+  /**
+   * Prepare the timed approach, face task and return. With a carrier, the
+   * task writes only the channels its hand and head movements own.
+   */
+  export function prepareFaceTask(
+    context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanHandToFace.IParams>,
+  ): IAutoMovieResult<IPreparedFaceTask, IAutoMovieMotionError, Omit<IPreparedFaceTask, "decisive"> | null> {
+    const result: ReturnType<typeof handToFace.plan> = handToFace.plan(context);
+    const action: typeof result.value = result.value;
+    if (action === null) return noHumanMotionValue(result);
+    const prepared: ReturnType<typeof placeHumanActionResult> = placeHumanActionResult(result, context);
+    const motion: typeof prepared.value = prepared.value;
+    if (motion === null) return noHumanMotionValue(prepared);
+    const value: Omit<IPreparedFaceTask, "decisive"> = {
+      end: motion.end,
+      part: prepareHumanPlan(motion, context.carrier === undefined ? undefined : {
+        name: "faceTask",
+        start: 0,
+        end: motion.end,
+        channels: HUMAN_CHANNEL_ORDER.filter((channel) => action.channels?.includes(channel)),
+      }),
+    };
+    return prepared.success
+      ? { ...prepared, value: { ...value, decisive: motion.decisive ?? "ready" } }
+      : { ...prepared, value };
   }
 
   /**
@@ -289,7 +321,7 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The phases, instants, limb, garment, opening and direction.
    * @returns The limb and grip tracks, custody changes and passage events.
-   * @throws {AutoMovieMotionHumanRefusal} For incompatible garment sites,
+   * @throws {Error} For incompatible garment sites,
    *   entry custody or support, unreachable targets, or an unordered clock.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Explains the phases, garment sites and film clock for rigid and material sleeves.
@@ -299,7 +331,7 @@ export namespace AutoMovieMotionHumanReach {
   export function thread<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IThread<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanReachThread<Instant>> {
     return prepareHumanReachThread(context, props);
   }
 
@@ -312,7 +344,7 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The limb, garment, opening, direction and optional holder.
    * @returns The recommended instants from the action's start.
-   * @throws {AutoMovieMotionHumanRefusal} For infeasible passage geometry.
+   * @throws {Error} For infeasible passage geometry.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Explains the rigid inputs and the recommended action-clock instants.
    * @evidence contracts/development/implementation.md#principled-implementation Dispatches the limb to its wardrobe geometry and takes the timing from that pass.
@@ -321,7 +353,7 @@ export namespace AutoMovieMotionHumanReach {
   export function measureThread(
     context: IAutoMovieMotionHumanActionContext,
     props: HumanThreadInput,
-  ): IHumanThreadMeasure {
+  ): ReturnType<typeof measureHumanReachThread> {
     return measureHumanReachThread(context, props);
   }
 
@@ -333,7 +365,7 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param rim World positions in cyclic material order, last joined to first.
    * @returns The centre, winding normal and centred disk clearance.
-   * @throws {AutoMovieMotionHumanRefusal} When the rim has no usable planar opening.
+   * @throws {Error} When the rim has no usable planar opening.
    *
    * @evidence contracts/development/common.md#meaningful-documentation Identifies the cyclic material positions and the projected opening result.
    * @evidence contracts/development/implementation.md#principled-implementation Admits a simple planar projection and uses the closest boundary edge to size the centroid's disk.
@@ -341,7 +373,7 @@ export namespace AutoMovieMotionHumanReach {
    */
   export function measureThreadOpening(
     rim: readonly IAutoMovieVector3[],
-  ): IAutoMovieMotionHumanReach.IThreadOpening {
+  ): ReturnType<typeof measureHumanThreadOpening> {
     return measureHumanThreadOpening(rim);
   }
 
@@ -358,8 +390,9 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The hand, palm frame, arrival and departure instants and clasp.
-   * @returns The arm and finger tracks.
-   * @throws {AutoMovieMotionHumanRefusal} For an unordered clock or an
+   * @returns The arm and finger tracks, or preparation findings. A failed
+   *   pump retains the admitted open-palm approach.
+   *   Returns findings for an unordered clock or an
    *   unreachable palm frame (axis `palm`); with a clasp, for a hold of no
    *   length, a pump count that is not a whole number of at least 1 (axis
    *   `clasp.pump.count`), an amplitude not above 0, or a raised or lowered
@@ -372,7 +405,7 @@ export namespace AutoMovieMotionHumanReach {
   export function openPalmReturn<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IOpenPalmReturn<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanOpenPalmReturn<Instant>> {
     return prepareHumanOpenPalmReturn(context, props);
   }
 
@@ -397,7 +430,7 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The phases, instants, prop, and shell or loop placement.
    * @returns The overhead course, grips, custody changes and events.
-   * @throws {AutoMovieMotionHumanRefusal} For an unordered clock, incompatible
+   * @throws {Error} For an unordered clock, incompatible
    *   shell, loop or custody, or an obstructed or unreachable path.
    */
   export function overHead<Instant extends string>(
@@ -405,7 +438,7 @@ export namespace AutoMovieMotionHumanReach {
     props:
       | IAutoMovieMotionHumanReach.IOverHead<Instant>
       | IAutoMovieMotionHumanPlaceOverHead.IReach<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof prepareHumanReachOverHead<Instant>> {
     return prepareHumanReachOverHead(context, props);
   }
 
@@ -418,13 +451,13 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The shell and its wear site, or the loop and its recipient.
    * @returns The recommended instants from the action's start.
-   * @throws {AutoMovieMotionHumanRefusal} For incompatible shell geometry or
+   * @throws {Error} For incompatible shell geometry or
    *   an obstructed path.
    */
   export function measureOverHead(
     context: IAutoMovieMotionHumanActionContext,
     props: HumanOverHeadInput,
-  ): IHumanOverHeadMeasure {
+  ): ReturnType<typeof measureHumanReachOverHead> {
     return measureHumanReachOverHead(context, props);
   }
 
@@ -444,8 +477,7 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, arms, partner, side, height and hands.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `participant` (axis `partner`) for an
+   * @returns The part, or a `participant` finding (axis `partner`) for an
    *   absent or moving partner. `reach` (axis `partner`) for a trunk the arms
    *   cannot reach around. `parameter` for a front wrap, another height, a
    *   clasp, multiple arms or an unordered window.
@@ -453,7 +485,7 @@ export namespace AutoMovieMotionHumanReach {
   export function wrap<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IWrap<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachWrap<Instant>> {
     return reachWrap<Instant>(context, props);
   }
 
@@ -490,8 +522,7 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The phases, instants, hand and target.
-   * @returns The part.
-   * @throws {AutoMovieMotionHumanRefusal} `reach` (axis `target`) for a target
+   * @returns The part, or a `reach` finding for a target
    *   behind the shoulder's frontal plane, or one on the line from the head
    *   through the shoulder, where the elbow has no natural pole: turn toward
    *   it first. `parameter` (axis `times`) for a relax not after the point: order
@@ -501,7 +532,7 @@ export namespace AutoMovieMotionHumanReach {
   export function point<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IPoint<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachPoint<Instant>> {
     return reachPoint<Instant>(context, props);
   }
 
@@ -596,12 +627,12 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The phases, the arm, the stages, the bend, the recourse, the
    *   kept subjects and the instants.
-   * @returns The part.
+   * @returns The part with its body recourse, or the findings that prevented it.
    */
   export function arm<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IArm<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachArm<Instant>> {
     return reachArm<Instant>(context, props);
   }
 
@@ -609,10 +640,7 @@ export namespace AutoMovieMotionHumanReach {
   export function prepareArm<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IArm<Instant>,
-  ): {
-    base: readonly IAutoMovieMotionHumanPreparedPart[];
-    part: IAutoMovieMotionHumanPreparedPart;
-  } {
+  ): ReturnType<typeof reachPrepareArm<Instant>> {
     return reachPrepareArm<Instant>(context, props);
   }
 
@@ -628,12 +656,13 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The two arms.
-   * @returns The part, both arms' tracks and leans together.
+   * @returns Both arms' tracks and leans, or any arm already prepared and
+   *   the findings for the reach that refused.
    */
   export function both<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IBoth<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachBoth<Instant>> {
     return reachBoth<Instant>(context, props);
   }
 
@@ -652,18 +681,23 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence's context.
    * @param props The goal, an optional left-hand target, and the second.
-   * @returns The side.
+   * @returns The side, or the available hand and the findings that prevented a full comparison.
    */
   export function side(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.ISide,
-  ): AutoMovieHumanSide {
+  ): ReturnType<typeof reachSide> {
     return reachSide(context, props);
   }
 
   /**
    * A leg moved through its stages (a kick, a step onto a rung, a knee to a
    * pad), planned as `arm` is, the knee bent as `knee` asks.
+   *
+   * A knee goal folds the knee to its flexion range end, as a knee strike does,
+   * and a shin goal lands the leg near its extension; `fold` states the knee's
+   * flexion at either instead, so a check raises the knee with the shank
+   * hanging below it.
    *
    * The ankle leaves its place as the body is entered at `start`, reaches each
    * stage's goal at its `start` and leaves it at its `end`, and is back on its
@@ -686,19 +720,21 @@ export namespace AutoMovieMotionHumanReach {
    * the defaults and skill ranges the stages read.
    *
    * Refuses as `arm` does, with `parameter` (axis `knee`) for a bend other than
-   * a pole (the presets and rules place an elbow), and with `base` (axis
-   * `side`) when that leg bears the body's only support. A key the leg cannot
+   * a pole (the presets and rules place an elbow), with `parameter` (axis
+   * `fold`) for a fold outside the knee's flexion range or with no knee or
+   * shin stage, and with `base` (axis `side`) when that leg bears the body's
+   * only support. A key the leg cannot
    * take refuses with the limb fit's kind, its axis under `keys[i]`.
    *
    * @param context The occurrence's context.
    * @param props The phases, the leg, the stages, the bend and the instants.
-   * @returns The part.
+   * @returns The prepared leg part or the finding at its declined stage.
    */
   export function leg<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.ILeg<Instant> | IAutoMovieMotionHumanReach.ILegAnkleCross<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
-    return reachLeg<Instant>(context, props);
+  ): ReturnType<typeof reachLeg<Instant>> {
+    return "type" in props ? prepareHumanReachAnkleCross(context, props) : reachLeg(context, props);
   }
 
   /**
@@ -731,6 +767,9 @@ export namespace AutoMovieMotionHumanReach {
    * it, the unit's rest of the way being the follow-through, so the unit's
    * length and time follow from the follow-through and the share alone. With a
    * `release` drive, the speed is that prop's launch speed at `time`.
+   * An authored `windup.target` can instead put the effector off the drive
+   * line. A boundary-state quintic leaves that point at rest and meets the
+   * same contact position, velocity and acceleration on the original clock.
    *
    * The limb is one limb track keyed where these laws place it: at rest on its
    * entry place at `start` and at the path's onset, at rest on the wind-up, on
@@ -753,12 +792,12 @@ export namespace AutoMovieMotionHumanReach {
    * @param context The occurrence's context.
    * @param props The phases, the limb, the goal, the speed, the direction, the
    *   follow-through and the instants.
-   * @returns The part.
+   * @returns The part with its contact cue, or the findings that prevented it.
    */
   export function strike<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IStrike<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachStrike<Instant>> {
     return reachStrike<Instant>(context, props);
   }
 
@@ -793,7 +832,7 @@ export namespace AutoMovieMotionHumanReach {
   export function redirect<Instant extends string>(
     context: IAutoMovieMotionHumanActionContext,
     props: IAutoMovieMotionHumanReach.IRedirect<Instant>,
-  ): IAutoMovieMotionHumanPreparedPart {
+  ): ReturnType<typeof reachRedirect<Instant>> {
     return reachRedirect<Instant>(context, props);
   }
 
@@ -810,23 +849,30 @@ export namespace AutoMovieMotionHumanReach {
    * length, or the middle joint flexed at least the margin's least, by the
    * law of cosines),
    * plus the effector's own distance from the end joint (the hand surface or
-   * the held point from the wrist, the sole point from the ankle). The lean is
+   * the held point from the wrist, the sole point from the ankle). With the
+   * goal's alignment (`align`), a hand, held, worn or foot effector is judged
+   * where that goal lays the end joint instead: the wrist or the ankle behind
+   * the effector's surface on the target, its end segment turned as the
+   * target's frame turns it, against the two segments' reach alone, so a
+   * strike that lays its surface on the target reads what it lacks on the
+   * goal it is given. The lean is
    * the least forward pitch of the trunk about the hips that brings the target within that reach, up to the defaults' `reach.lean`;
    * where that is not enough, the lean is that limit and the step the slack
    * left there. A leg leans nothing: its step is the whole shortfall. The
    * travel is the effector's straight-line distance from where the entry
    * posture holds it to the target.
    *
-   * No refusal; skill and seed change nothing here.
+   * No refusal but the aligned goal's own (a held prop the hand does not
+   * hold); skill and seed change nothing here.
    *
    * @param context The occurrence's context.
-   * @param props The limb, the target and the margin.
-   * @returns The reader of a second: the measurement, metres and degrees.
+   * @param props The limb, the target, the margin and the goal's alignment.
+   * @returns A reader of the measurement in metres and degrees or the frame and alignment findings.
    */
   export function prepareMeasure(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IAutoMovieMotionHumanReach.IMeasure, "time">,
-  ): (t: number) => IAutoMovieMotionHumanReach.IMeasured {
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
     return prepareHumanReachMeasurement(context, props);
   }
 
@@ -836,17 +882,19 @@ export namespace AutoMovieMotionHumanReach {
    *
    * @param context The occurrence.
    * @param props The limb and its target.
-   * @returns The reader of the target frame and reach at the same second.
+   * @returns A reader of the target frame and reach at the same second, or their findings.
    */
   export function prepareMeasureFrame(
     context: IAutoMovieMotionHumanActionContext,
     props: Omit<IAutoMovieMotionHumanReach.IMeasure, "time">,
-  ): (t: number) => IAutoMovieMotionHumanReach.IMeasuredFrame {
+  ): (t: number) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasuredFrame, IAutoMovieMotionError, null> {
     return prepareHumanReachMeasurementFrame(context, props);
   }
 
   /**
    * Prepare reach measurements for a world-space point supplied by the caller.
+   * A point has no frame for a goal to align on, so the effector's point is
+   * judged with its end segment free to turn toward the limb's root.
    *
    * @param context The occurrence and its entry posture.
    * @param props The limb, effector and reach margin.
@@ -854,8 +902,16 @@ export namespace AutoMovieMotionHumanReach {
    */
   export function prepareMeasurePoint(
     context: IAutoMovieMotionHumanActionContext,
-    props: IMeasuring,
-  ): (point: IAutoMovieVector3) => IAutoMovieMotionHumanReach.IMeasured {
+    props: Omit<IMeasuring, "align">,
+  ): (point: IAutoMovieVector3) => IAutoMovieResult<IAutoMovieMotionHumanReach.IMeasured, IAutoMovieMotionError, null> {
     return prepareHumanReachPointMeasurement(context, props);
+  }
+
+
+  /** A prepared face task and its action clock. */
+  interface IPreparedFaceTask {
+    end: number;
+    decisive: string;
+    part: IAutoMovieMotionHumanPreparedPart;
   }
 }

@@ -2,14 +2,14 @@ import type {
   IAutoMovieMotionEvent,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPosture,
-  IAutoMovieMotionHumanPreparedPart,
   IAutoMovieMotionHumanStep,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanFrameForward } from "../floor-support/crawl/humanFrameForward";
 import { HUMAN_FOOT_BEARING } from "../foot-support/HUMAN_FOOT_BEARING";
 import { prepareHumanFootSwingTiming } from "../foot-support/prepareHumanFootSwingTiming";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { readHumanValidation } from "../human-refusal-diagnostics/readHumanValidation";
 import { prepareMotionIntervalLinear } from "../phase-clock/prepareMotionIntervalLinear";
 import { admitStepGround } from "../prepared-tracks/prepare-step-footwork/admitStepGround";
 import { prepare as prepareStepFootworkPrepare } from "../prepared-tracks/prepare-step-footwork/prepare";
@@ -22,12 +22,22 @@ import { prepareStrikingAdvanceStance } from "../striking-travel/prepareStriking
 export function prepareStepLunge<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   { phases, side, travel, start, time, back }: IAutoMovieMotionHumanStep.ILunge<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  admitStepGround(context);
-  AutoMovieMotionHumanRefusal.Bound.above("travel", travel, 0, "m");
-  const liftAt: number = phases.time(start);
-  const land: number = phases.time(time);
-  AutoMovieMotionHumanRefusal.Bound.above("time", land, liftAt, "s");
+): ReturnType<typeof prepareStepFootworkPrepare> {
+  const ground = admitStepGround(context);
+  if (!ground.success) return ground;
+  const distance = admitHumanNumericRange("travel", travel, {
+    kind: "range", minimum: 0, maximum: null, open: "minimum", unit: "m",
+  });
+  if (!distance.success) return distance;
+  const clock = readHumanValidation(context, () => ({
+    liftAt: phases.time(start), land: phases.time(time),
+  }));
+  if (!clock.success) return clock;
+  const { liftAt, land } = clock.value;
+  const landing = admitHumanNumericRange("time", land, {
+    kind: "range", minimum: liftAt, maximum: null, open: "minimum", unit: "s",
+  });
+  if (!landing.success) return landing;
   const out: (t: number) => number = phases.linear(start, time);
   const events: IAutoMovieMotionEvent[] = [
     { name: start, time: liftAt },
@@ -39,8 +49,13 @@ export function prepareStepLunge<Instant extends string>(
   ];
   let recover: ((t: number) => IAutoMovieMotionHumanPosture) | undefined;
   if (back !== undefined) {
-    const returned: number = phases.time(back);
-    AutoMovieMotionHumanRefusal.Bound.above("back", returned, land, "s");
+    const reading = readHumanValidation(context, () => phases.time(back));
+    if (!reading.success) return reading;
+    const returned: number = reading.value;
+    const retreat = admitHumanNumericRange("back", returned, {
+      kind: "range", minimum: land, maximum: null, open: "minimum", unit: "s",
+    });
+    if (!retreat.success) return retreat;
     const returnLift: number = Math.max(land, returned - (land - liftAt));
     const returning: (t: number) => number = prepareMotionIntervalLinear(
       returnLift,

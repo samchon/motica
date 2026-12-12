@@ -3,6 +3,7 @@ import { describe, test } from "vitest";
 import type { IAutoMovieMotionProfile } from "@automovie/interface";
 
 import { prepareRestMotionProfile } from "./prepareRestMotionProfile";
+import { prepareMotionProfile } from "./prepareMotionProfile";
 
 describe("prepareRestMotionProfile", () => {
   test("ends a trapezoid after two phases and its cruise, offset by the start", () => {
@@ -49,13 +50,10 @@ describe("prepareRestMotionProfile", () => {
   });
 
   test("refuses a cap that is not positive", () => {
-    assert.throws(
-      () => prepareRestMotionProfile({ type: "trapezoid", from: 0, to: 1, start: 0, rate: 0, acceleration: 1 }),
-      /rate 0 is not positive/,
-    );
-    assert.throws(
-      () =>
-        prepareRestMotionProfile({
+    const rate: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({ type: "trapezoid", from: 0, to: 1, start: 0, rate: 0, acceleration: 1 });
+    assert.ok(!rate.success);
+    assert.deepEqual([rate.errors[0]!.axis, rate.errors[0]!.value], ["rate", 0]);
+    const jerk: ReturnType<typeof prepareMotionProfile> = prepareMotionProfile({
           type: "jerk-limited",
           from: 0,
           to: 1,
@@ -63,8 +61,8 @@ describe("prepareRestMotionProfile", () => {
           rate: 1,
           acceleration: 1,
           jerk: -2,
-        }),
-      /jerk -2 is not positive/,
-    );
+        });
+    assert.ok(!jerk.success);
+    assert.deepEqual([jerk.errors[0]!.axis, jerk.errors[0]!.value], ["jerk", -2]);
   });
 });

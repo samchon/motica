@@ -1,7 +1,8 @@
 import type {
-  IAutoMovieResult,
   IAutoMovieViewOutline,
   IAutoMovieViewPart,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import * as implementation from "../internal/curve/engineViewOutline";
@@ -55,7 +56,7 @@ export namespace AutoMovieEngineViewOutline {
     slope: number,
     valueScale: number,
     domain: readonly [number, number],
-  ): IAutoMovieResult<number[]> {
+  ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
     return implementation.supportStations(outline, slope, valueScale, domain);
   }
 
@@ -68,7 +69,7 @@ export namespace AutoMovieEngineViewOutline {
     targetStation: number,
     targetValue: number,
     domain: readonly [number, number],
-  ): IAutoMovieResult<number[]> {
+  ): IAutoMovieResult<number[], IAutoMovieGeometryError, null> {
     return implementation.distanceStations(
       outline,
       targetStation,

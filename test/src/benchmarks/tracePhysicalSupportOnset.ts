@@ -66,8 +66,13 @@ export namespace tracePhysicalSupportOnset {
       body.balance!.reactionDelay = reactionSeconds;
 
     const started: number = performance.now();
-    const result: IAutoMoviePhysicalSimulation =
-      await AutoMovieEnginePhysicalSimulation.compute(prefix);
+    const solved = await AutoMovieEnginePhysicalSimulation.compute(prefix);
+    if (!solved.success) {
+      console.error(JSON.stringify(solved.errors));
+      process.exitCode = 1;
+      return;
+    }
+    const result = solved.value;
     const integrationMs: number = performance.now() - started;
     const contacts: Contact[][] = indexContacts(result);
     const label: string =

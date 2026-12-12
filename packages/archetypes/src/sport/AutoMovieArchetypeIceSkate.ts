@@ -11,12 +11,12 @@ export namespace AutoMovieArchetypeIceSkate {
    *
    * @param params The scene id and optional mass in kilograms.
    * @param seed Draws the mass if the author leaves it open.
-   * @returns A skate with a boot socket and three runner contact sites.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeIceSkate.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<AutoMovieArchetypeIceSkate.Affordance, "mass"> {
+  ): AutoMovieArchetype.IConstruction<AutoMovieArchetypeIceSkate.Affordance, "mass"> {
     return createIceSkateArchetype(params, seed);
   }
 

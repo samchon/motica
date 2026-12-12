@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanCalibrationBone,
   IAutoMovieHumanSkeletonLaw,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanSkeletonLawDefine } from "./humanSkeletonLawDefine";
@@ -21,6 +23,7 @@ import { humanSkeletonLawDefine } from "./humanSkeletonLawDefine";
 export function humanSkeletonLawDerive(
   root: IAutoMovieHumanBodyCalibration,
   inputs: IAutoMovieHumanSkeletonLaw.IInputs,
-): IAutoMovieHumanCalibrationBone[] {
-  return humanSkeletonLawDefine(root, inputs).bones;
+): IAutoMovieResult<IAutoMovieHumanCalibrationBone[], IAutoMovieGeometryError, null> {
+  const law = humanSkeletonLawDefine(root, inputs);
+  return law.success ? { success: true, value: law.value.bones } : law;
 }

@@ -2,6 +2,8 @@ import type { IAutoMovieLoftSectionJet } from "../construction/IAutoMovieLoftSec
 import type { IAutoMovieLoftSectionPhase } from "../construction/IAutoMovieLoftSectionPhase";
 import type { IAutoMovieLoftViewSource } from "../construction/IAutoMovieLoftViewSource";
 import type { IAutoMovieViewPart } from "../construction/IAutoMovieViewPart";
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 
 /**
  * Original native field ownership, bounded regional reads and explicit
@@ -31,7 +33,7 @@ export namespace IAutoMovieHumanFootSource {
      * Explicitly complete a regional owner's actual original, retaining its
      * real failure; absent on direct controls.
      */
-    complete?(): IComplete;
+    complete?(): IAutoMovieResult<IComplete, IAutoMovieGeometryError, null>;
 
     /**
      * Non-generating name when this owner also has a bounded regional
@@ -114,7 +116,7 @@ export namespace IAutoMovieHumanFootSource {
      * Complete and admit the actual coupled original, preserving its original
      * failure.
      */
-    complete(): IComplete;
+    complete(): IAutoMovieResult<IComplete, IAutoMovieGeometryError, null>;
   }
 
   /**
@@ -122,5 +124,5 @@ export namespace IAutoMovieHumanFootSource {
    * region. Failure propagates; an earlier uncoupled part cannot stand in for
    * the requested parent.
    */
-  export type FromRegionResolve = () => IAutoMovieViewPart;
+  export type FromRegionResolve = () => IAutoMovieResult<IAutoMovieViewPart, IAutoMovieGeometryError, null>;
 }

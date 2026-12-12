@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { AutoMovieVector2Tuple } from "@automovie/interface";
 
 
@@ -45,14 +46,17 @@ describe("domainSolidMesh", () => {
   });
 
   test("refuses a period that is not positive and coordinates that do not increase", () => {
-    assert.deepEqual(domainSolidMesh(grid([0, 1]), [], [0, 1], [0, 1], at, 0), { success: false, reason: "domain period must be positive" });
-    assert.deepEqual(domainSolidMesh(grid([0, 1]), [], [0, 0], [0, 1], at), {
-      success: false,
-      reason: "domain grid needs strictly increasing coordinates",
-    });
-    assert.deepEqual(domainSolidMesh(grid([0, 1]), [], [0, 1], [1, 1], at), {
-      success: false,
-      reason: "domain grid needs strictly increasing coordinates",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(domainSolidMesh(grid([0, 1]), [], [0, 1], [0, 1], at, 0)),
+      "domain period must be positive",
+    );
+    assert.equal(
+      readMissingGeometryRefusal(domainSolidMesh(grid([0, 1]), [], [0, 0], [0, 1], at)),
+      "domain grid needs strictly increasing coordinates",
+    );
+    assert.equal(
+      readMissingGeometryRefusal(domainSolidMesh(grid([0, 1]), [], [0, 1], [1, 1], at)),
+      "domain grid needs strictly increasing coordinates",
+    );
   });
 });

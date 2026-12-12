@@ -20,7 +20,11 @@ import type { IAutoMovieColor } from "../color/IAutoMovieColor";
  * stated below.
  */
 export interface IAutoMovieMaterialWear {
-  /** Seed of the breakup noise, a safe integer within [0, 2³² − 1]. */
+  /**
+   * Seed of the breakup noise, a safe integer within [0, 2³² − 1].
+   *
+   * @type uint32
+   */
   seed: number;
 
   /** Wear along convex feature edges. */
@@ -37,7 +41,12 @@ export namespace IAutoMovieMaterialWear {
     /** Linear colour the layer shows at full weight. */
     color: IAutoMovieColor;
 
-    /** Roughness the layer shows at full weight, within [0, 1]. */
+    /**
+     * Roughness the layer shows at full weight, within [0, 1].
+     *
+     * @minimum 0
+     * @maximum 1
+     */
     roughness: number;
 
     /**
@@ -49,6 +58,9 @@ export namespace IAutoMovieMaterialWear {
     /**
      * How much of the band the layer covers, within (0, 1]: one reaches the
      * band's outer limit, smaller values keep it near the edge.
+     *
+     * @exclusiveMinimum 0
+     * @maximum 1
      */
     amount: number;
   }

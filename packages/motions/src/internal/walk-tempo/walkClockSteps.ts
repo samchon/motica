@@ -1,8 +1,10 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanWalkParams,
   IAutoMovieMotionHumanWalkSteps,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { preparePlanRunStance } from "../locomotion/preparePlanRunStance";
@@ -10,9 +12,10 @@ import { walkWindowsEvents } from "../walk-cadence/walkWindowsEvents";
 import { type IWalkStepsOpening } from "../walk-step-schedule/IWalkStepsOpening";
 import { type IWalkStepsPlanResult } from "../walk-step-schedule/IWalkStepsPlanResult";
 import { planWalkSteps } from "../walk-step-schedule/planWalkSteps";
-import { type IWalkTempoClock } from "./IWalkTempoClock";
 import type { IWalkClockStepsResult } from "./walk-clock-steps/IWalkClockStepsResult";
 import { walkClockEntrainment } from "./walkClockEntrainment";
+import type { IWalkDrill } from "../locomotion/IWalkDrill";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 
 /**
  * Fit a designated station's film-time travel to the step events' clock.
@@ -32,11 +35,14 @@ export function walkClockSteps(
   >,
   input: IAutoMovieMotionHumanWalkSteps.IInput,
   lead?: AutoMovieHumanSide,
-): IWalkClockStepsResult {
+  drill?: IWalkDrill,
+): IAutoMovieResult<IWalkClockStepsResult, IAutoMovieMotionError, IWalkClockStepsResult | null> {
   const travel: IAutoMovieMotionHumanWalkSteps.IInput["travel"] =
     input.travel;
-  if (travel === undefined || context.params.cadence === undefined)
-    return { plan: planWalkSteps(input, undefined, undefined, lead) };
+  if (travel === undefined || context.params.cadence === undefined) {
+    const nominal: ReturnType<typeof planWalkSteps> = planWalkSteps(context, input, undefined, undefined, lead);
+    return nominal.success ? { ...nominal, value: { plan: nominal.value } } : nominal;
+  }
 
   let solveStance: ReturnType<typeof preparePlanRunStance> | undefined;
   let previous: {
@@ -62,26 +68,34 @@ export function walkClockSteps(
     previous = { input: props, stance };
     return stance;
   };
-  let plan: IWalkStepsPlanResult = planWalkSteps(
+  const nominal: ReturnType<typeof planWalkSteps> = planWalkSteps(
+    context,
     input,
     undefined,
     undefined,
     lead,
     fitStance,
   );
+  if (!nominal.success) return nominal;
+  let plan: IWalkStepsPlanResult = nominal.value;
+  const warnings: IAutoMovieMotionError[] = [...(nominal.warnings ?? [])];
   const opening: IWalkStepsOpening = plan.opening;
   for (;;) {
-    const clock: IWalkTempoClock | null = walkClockEntrainment(context, {
+    const entrained: ReturnType<typeof walkClockEntrainment> = walkClockEntrainment(context, {
       end: plan.end,
       events: walkWindowsEvents(plan),
-    });
-    if (clock === null) return { plan, clock };
+    }, drill);
+    if (!entrained.success) return withContactWarnings({ ...entrained, value: { plan, clock: null } }, { warnings });
+    const clock: typeof entrained.value = entrained.value;
+    if (clock === null) return withContactWarnings({ ...entrained, value: { plan, clock } }, { warnings });
+    warnings.push(...(entrained.warnings ?? []));
 
     // Footprints and pelvis both read the station in film seconds. Fit
     // again if a different strike closes the new plan. The fixed opening
     // and step period keep the shared prefix of each clock identical.
     const start: number = clock.toFilm(opening.end);
-    const fitted: IWalkStepsPlanResult = planWalkSteps(
+    const fitted: ReturnType<typeof planWalkSteps> = planWalkSteps(
+      context,
       {
         ...input,
         travel: (t: number): number =>
@@ -92,7 +106,11 @@ export function walkClockSteps(
       undefined,
       fitStance,
     );
-    if (fitted.end === plan.end) return { plan: fitted, clock };
-    plan = fitted;
+    warnings.push(...(fitted.warnings ?? []));
+    if (!fitted.success)
+      return { ...fitted, value: { plan, clock: null }, ...(warnings.length === 0 ? {} : { warnings }) };
+    if (fitted.value.end === plan.end)
+      return { ...entrained, value: { plan: fitted.value, clock }, ...(warnings.length === 0 ? {} : { warnings }) };
+    plan = fitted.value;
   }
 }

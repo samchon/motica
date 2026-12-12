@@ -11,6 +11,8 @@ export interface IAutoMovieRecoveryCameraSource {
   /**
    * Lowercase SHA-256 of the original encoded image bytes, asserted by the
    * resident caller or verified by the file host.
+   *
+   * @pattern ^[0-9a-f]{64}$
    */
   sourceSha256: string;
 

@@ -1,5 +1,5 @@
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { createArchetypeError } from "../seeded-parameters/createArchetypeError";
 import type { AutoMovieArchetypeBow } from "../../weapons/AutoMovieArchetypeBow";
 import { BOW_KOOI } from "./BOW_KOOI";
 
@@ -22,7 +22,7 @@ export function launchSpeedBowArchetype(
     );
   const draw: number | undefined = bow.dimensions.draw;
   if (draw === undefined)
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: bow.archetype,
       axis: "draw",
@@ -46,7 +46,7 @@ export function launchSpeedBowArchetype(
       "declare the string's positive travel in metres",
     );
   if (travel < 0 || travel > stroke)
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: bow.archetype,
       axis: "travel",
@@ -111,7 +111,7 @@ export function launchSpeedBowArchetype(
     reason: string,
     fix: string,
   ): never {
-    throw new AutoMovieArchetypeRefusal({
+    throw createArchetypeError({
       kind: "parameter",
       archetype: bow.archetype,
       axis,

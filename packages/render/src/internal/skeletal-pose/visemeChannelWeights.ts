@@ -4,9 +4,10 @@ import { EXPRESSION_PRESET_CHANNELS } from "./EXPRESSION_PRESET_CHANNELS";
 import { VISEME_PRESETS } from "./VISEME_PRESETS";
 
 /**
- * The expression channels a VRM or imported model receives for MPEG-4 viseme
- * weights: each viseme adds its weight to one of the five mouth presets and to
- * that preset's ARKit channels times their factors.
+ * Map MPEG-4 viseme weights to a VRM or imported model's expression channels.
+ *
+ * Each viseme adds its weight to one of the five mouth presets and to that
+ * preset's ARKit channels times their factors.
  *
  * Vowels take the preset of the same vowel: `aa`→`aa`, `E`→`ee`, `I`→`ih`,
  * `O`→`oh`, `U`→`ou`. Consonants take the preset nearest their mouth opening
@@ -17,8 +18,9 @@ import { VISEME_PRESETS } from "./VISEME_PRESETS";
  * preset closes them. So `{ aa: 0.5, O: 0.5 }` gives `jawOpen` 0.5 × 1 + 0.5 ×
  * 0.6 = 0.8. Weights are clamped to [0, 1] before they are summed; sums are not
  * clamped here.
- * Parameter visemes: The viseme weights.
- * Returns: Each preset and channel the weights set, with its summed weight.
+ *
+ * @param visemes The viseme weights.
+ * @returns Each preset and channel the weights set, with its summed weight.
  */
 export function visemeChannelWeights(
   visemes: IAutoMovieHumanVisemeWeights,

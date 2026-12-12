@@ -11,13 +11,24 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
+import { AutoMovieMotionHumanEveryday } from "../../everyday/AutoMovieMotionHumanEveryday";
+import { HumanPerformanceState } from "../performance-state/HumanPerformanceState";
 import { standingPerformanceState } from "../test/motions/standingPerformanceState";
 import { prepareHumanPerformanceBones } from "./prepareHumanPerformanceBones";
 import { prepareHumanPerformanceHand } from "./prepareHumanPerformanceHand";
 
 describe("prepareHumanPerformanceHand", () => {
-  test("projects the holder's grip socket from the displayed wrist bone across the film and holds the final socket past film end", async () => {
-    const { state } = await standingPerformanceState();
+  test("projects the displayed wrist socket while the arm moves", async () => {
+    const { state: standing } = await standingPerformanceState();
+    const state = new HumanPerformanceState({
+      seed: "displayed grip through gesture",
+      performers: [...standing.performers],
+      composition: AutoMovieMotionHumanChain.subject("actor").play({
+        name: "gesture", template: AutoMovieMotionHumanEveryday.gesture,
+        params: { kind: "shrug", count: 1 },
+      }).node,
+    });
     const person: IAutoMovieMotionHumanSegment.IPerson = state.people[0]!;
     const { gripRight } = person.performer.body.surfaces.sockets;
     const boneIndex: number = AutoMovieEngineBoneIndex[gripRight.bone];
@@ -30,13 +41,22 @@ describe("prepareHumanPerformanceHand", () => {
     ]);
     const rightHand = prepareHumanPerformanceHand(state, "actor", "right");
 
-    for (const t of [0.2, 0.8, 1.6]) {
+    const initial: IAutoMovieRigidTransform = rightHand(0);
+    let moved: boolean = false;
+    for (const share of [0.2, 0.45, 0.8]) {
+      const t: number = state.end * share;
       const wristBone: IAutoMovieResolvedBone = bones(t)[boneIndex]!;
       const actual: IAutoMovieRigidTransform = rightHand(t);
       assert.ok(vclose(actual.position, projectSocket(wristBone), 1e-9));
       assert.ok(qclose(actual.rotation, wristBone.worldRotation, 1e-9));
+      moved ||= !vclose(actual.position, initial.position, 1e-3);
     }
+    assert.ok(moved);
+  });
 
+  test("keeps the final wrist socket when sway is explicitly zero", async () => {
+    const { state } = await standingPerformanceState([], { sway: 0 });
+    const rightHand = prepareHumanPerformanceHand(state, "actor", "right");
     const atEnd: IAutoMovieRigidTransform = rightHand(state.end);
     const pastEnd: IAutoMovieRigidTransform = rightHand(state.end + 3);
     assert.ok(vclose(pastEnd.position, atEnd.position, 1e-9));

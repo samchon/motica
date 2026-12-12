@@ -1,6 +1,7 @@
 import type {
   IAutoMovieProductionCheckCapture,
   IAutoMovieProductionCheckMeasurement,
+  IAutoMovieProductionCheckValidation,
 } from "@automovie/interface";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -9,14 +10,17 @@ import * as path from "node:path";
 
 import { hashFile } from "../../file/hashFile";
 import { isProductionCheckPathWithin } from "../imports/isProductionCheckPathWithin";
+import { readProductionSdkIdentity } from "../imports/readProductionSdkIdentity";
 
 /**
  * Resolve explicitly named verification inputs to files in the production or
  * its Git checkout. Check the named path and the actual destination so a link
  * cannot redirect the verifier beyond those boundaries. Discover the checkout
- * only when a declared file or a legacy capture needs it.
- * Parameter root: The production directory.
- * Returns: Lazy production and checkout directories and an input resolver.
+ * only when a declared file, or a capture record proved current by its Git
+ * revision, needs it.
+ *
+ * @param root The production directory.
+ * @returns Lazy production and checkout directories and an input resolver.
  */
 export function createProductionCheckInputScope(
   root: string,
@@ -59,7 +63,8 @@ export function createProductionCheckInputScope(
       sources: ReadonlyMap<string, string>,
     ): Promise<void> => {
       for (const [name, loaded] of sources) {
-        const [relative, actual] = await resolve(name);
+        const [relative, actual]: readonly [relative: string, actual: string] =
+          await resolve(name);
         const current: string = await hashFile(actual);
         if (current !== loaded) throw changedSource(relative);
       }
@@ -70,10 +75,11 @@ export function createProductionCheckInputScope(
      */
     identify: async (check, sources): Promise<string> => {
       const names: readonly string[] = check.inputs ?? [];
+      const local: boolean = check.kind === "measure" || check.kind === "validate";
       const source: string | undefined =
-        check.kind === "measure" ? check.source : undefined;
+        check.kind === "capture" ? undefined : check.source;
       const graph: ReadonlyMap<string, string> | undefined =
-        check.kind === "measure" && sources !== undefined
+        local && sources !== undefined
           ? sources(
               source === undefined ? undefined : (await resolve(source))[1],
             )
@@ -88,7 +94,8 @@ export function createProductionCheckInputScope(
         ...names,
         ...(graph?.keys() ?? (source === undefined ? [] : [source])),
       ])) {
-        const [relative, actual] = await resolve(name);
+        const [relative, actual]: readonly [relative: string, actual: string] =
+          await resolve(name);
         const hash: string = await hashFile(actual);
         const loaded: string | undefined = graph?.get(relative);
         if (loaded !== undefined && hash !== loaded)
@@ -99,8 +106,15 @@ export function createProductionCheckInputScope(
         .update(
           JSON.stringify([
             { ...check, enabled: undefined },
-            check.kind === "measure" ? String(check.measure) : null,
+            check.kind === "measure"
+              ? String(check.measure)
+              : check.kind === "validate"
+                ? String(check.validate)
+                : null,
             inputs,
+            ...(check.kind === "validate"
+              ? [await readProductionSdkIdentity(root)]
+              : []),
           ]),
         )
         .digest("hex");
@@ -154,6 +168,7 @@ interface ICreateProductionCheckInputScopeResult {
   readonly identify: (
     check:
       | IAutoMovieProductionCheckMeasurement
+      | IAutoMovieProductionCheckValidation
       | IAutoMovieProductionCheckCapture,
     sources?: (file: string | undefined) => ReadonlyMap<string, string>,
   ) => Promise<string>;

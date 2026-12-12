@@ -7,6 +7,7 @@ import type {
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { skinnedArchetypePart } from "../model-assembly/skinnedArchetypePart";
 import { QUADRUPED_CARRIER_POSE_BONES } from "./QUADRUPED_CARRIER_POSE_BONES";
 import { betweenQuadrupedRigDelta } from "./betweenQuadrupedRigDelta";
 import { copyApplyQuadrupedCarrierPose } from "./copyApplyQuadrupedCarrierPose";
@@ -20,7 +21,8 @@ import { moveQuadrupedRigDelta } from "./moveQuadrupedRigDelta";
  * AutoMovieArchetypeQuadrupedSkeleton.BONES.
  * @param posed Each bone's posed frame, placed alike.
  * @param parts The carrier bone of each part, at the part's place; a bone
- * part has none and carries itself.
+ * part has none and carries itself, and a part-skinned part has none and
+ * stays, deformed by its joint parts.
  * @param contacts The carrier bone of each contact, at its place.
  * @returns A fresh model with the moved parts and contact frames.
  */
@@ -35,6 +37,8 @@ export function emitApplyQuadrupedCarrierPose<Id extends string, D extends strin
     betweenQuadrupedRigDelta(rest, posed);
   const moved: IAutoMovieModelPart[] = animal.parts.map(
     (part: IAutoMovieModelPart, place: number): IAutoMovieModelPart => {
+      // A part skin follows its joint parts from where the model has it.
+      if (skinnedArchetypePart(part)) return copyApplyQuadrupedCarrierPose(part);
       // A bone part carries itself.
       const bone: AutoMovieArchetypeQuadrupedBody.Bone | undefined =
         parts[place] ?? QUADRUPED_CARRIER_POSE_BONES.get(part.id);

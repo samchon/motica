@@ -38,6 +38,8 @@ export interface IAutoMovieAnalysisRun {
   /**
    * Digest of the canonical settings text the run was configured with, written
    * `sha256:` followed by 64 lowercase hex digits.
+   *
+   * @pattern ^sha256:[0-9a-f]{64}$
    */
   settings: string;
 

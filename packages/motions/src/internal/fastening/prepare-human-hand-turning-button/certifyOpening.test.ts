@@ -6,8 +6,9 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { certifyOpening } from "./certifyOpening";
+import { readMotionFinding } from "../../test/motions/readMotionFinding";
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 
 const FILM: number = AutoMovieEngineFilmTolerance.RIGID;
 // A 20 by 10 mm slot standing on its local origin in the plane z = 0.
@@ -56,35 +57,31 @@ function closing(fromX: number, toX: number = fromX, y: number = BEHIND.y): IStr
   return stroke({ ...BEHIND, x: fromX, y }, { ...AHEAD, x: toX, y });
 }
 
-function certify(value: IStroke, direction: "close" | "open" = "close"): void {
-  certifyOpening("slot", WIDTH, HEIGHT, direction, value.travel, value.read);
+function certify(value: IStroke, direction: "close" | "open" = "close"): ReturnType<typeof certifyOpening> {
+  return certifyOpening("slot", WIDTH, HEIGHT, direction, value.travel, value.read);
 }
 
-function refused(run: () => void): void {
-  assert.throws(
-    run,
-    (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === "affordance" &&
-      error.axis === "fastener.opening" &&
-      error.value === "slot",
-  );
+function refused(run: () => Parameters<typeof readMotionFinding>[0]): void {
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(run());
+  assert.equal(error.kind, "affordance");
+  assert.equal(error.axis, "fastener.opening");
+  assert.equal(error.value, "slot");
 }
 
 describe("certifyOpening", () => {
   test("certifies a box that passes inside the slot in one span", () => {
     const straight: IStroke = closing(0);
-    certify(straight);
+    requireMotionValue(certify(straight));
     // Clear of the slot's sides for the whole stroke, one span suffices.
     assert.deepStrictEqual(straight.reads, [0, 1]);
     // Opening runs the stroke from ahead of the plane to behind it.
-    certify(stroke(AHEAD, BEHIND), "open");
+    requireMotionValue(certify(stroke(AHEAD, BEHIND), "open"));
   });
 
   test("advances in order while a drifting box stays inside the slot", () => {
     // 12 mm of sideways drift keeps the 3 mm half width inside the 10 mm one.
     const drifting: IStroke = closing(-0.006, 0.006);
-    certify(drifting);
+    requireMotionValue(certify(drifting));
     // After both ends, each span is read where the previous one ended.
     const advances: number[] = drifting.reads.slice(2);
     assert.notEqual(advances.length, 0);
@@ -95,13 +92,13 @@ describe("certifyOpening", () => {
 
   test("permits the film of intrusion past each edge of the slot", () => {
     for (const side of [1, -1]) {
-      certify(closing(side * (SIDE - 1e-4)));
+      requireMotionValue(certify(closing(side * (SIDE - 1e-4))));
       refused(() => certify(closing(side * (SIDE + 1e-4))));
     }
     // The box's top past the slot's top, and its foot below the slot's foot.
-    certify(closing(0, 0, HEIGHT - SIZE.y + FILM - 1e-4));
+    requireMotionValue(certify(closing(0, 0, HEIGHT - SIZE.y + FILM - 1e-4)));
     refused(() => certify(closing(0, 0, HEIGHT - SIZE.y + FILM + 1e-4)));
-    certify(closing(0, 0, SIZE.y - FILM + 1e-4));
+    requireMotionValue(certify(closing(0, 0, SIZE.y - FILM + 1e-4)));
     refused(() => certify(closing(0, 0, SIZE.y - FILM - 1e-4)));
   });
 

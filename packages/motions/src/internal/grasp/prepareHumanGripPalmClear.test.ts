@@ -15,9 +15,10 @@ import type {
 
 import { AutoMovieMotionHumanBody } from "../../body/AutoMovieMotionHumanBody";
 import { m1 } from "../../executable/population/human-parameters/internal/m1";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanGraspHand } from "../grasp-target/prepareHumanGraspHand";
 import { prepareHumanGripPalmClear } from "./prepareHumanGripPalmClear";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const zero: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
 const identity: IAutoMovieRigidTransform = {
@@ -63,7 +64,7 @@ describe("prepareHumanGripPalmClear", () => {
 
   it("moves the palm out of every part by the least translation and keeps the heel pinch", () => {
     const read = prepareHumanGripPalmClear(body, "left", target);
-    const corrected = read(nominal);
+    const corrected: typeof nominal = requireMotionValue(read(nominal));
     const gaps = (wrist: typeof nominal): number[] =>
       target.colliders.map(({ shape }) =>
         AutoMovieEnginePhysics.preparePhysicalShapePairDistance(palm.shapes[0]!, shape)(
@@ -91,7 +92,7 @@ describe("prepareHumanGripPalmClear", () => {
     );
     assert.ok(move > 0 && move <= slide + 1e-9);
     // A palm already clear is returned as given.
-    assert.equal(read(corrected), corrected);
+    assert.equal(requireMotionValue(read(corrected)), corrected);
   });
 
   it("returns a wrist whose palm enters nothing unchanged", () => {
@@ -99,7 +100,7 @@ describe("prepareHumanGripPalmClear", () => {
       point: { x: nominal.point.x + 0.5, y: nominal.point.y, z: nominal.point.z },
       rotation: nominal.rotation,
     };
-    assert.equal(prepareHumanGripPalmClear(body, "left", target)(far), far);
+    assert.equal(requireMotionValue(prepareHumanGripPalmClear(body, "left", target)(far)), far);
   });
 
   it("moves the palm out of two walls by the least translation meeting both", () => {
@@ -128,18 +129,10 @@ describe("prepareHumanGripPalmClear", () => {
     assert.ok(depths.every((depth) => depth > 0.002));
     // Two plates with no faces for the pads to pinch refuse the pinch, and the
     // refusal reports the least move, millimetres.
-    const refusal = (() => {
-      try {
-        prepareHumanGripPalmClear(body, "left", {
+    const refusal: ReturnType<typeof readMotionFinding> = readMotionFinding(prepareHumanGripPalmClear(body, "left", {
           ...target,
           colliders: shapes.map((shape) => ({ shape, frame: identity })),
-        })(nominal);
-      } catch (error) {
-        return error;
-      }
-      return undefined;
-    })();
-    assert.ok(refusal instanceof AutoMovieMotionHumanRefusal);
+    })(nominal));
     assert.equal(refusal.kind, "reach");
     assert.ok(
       Math.abs(
@@ -164,7 +157,8 @@ describe("prepareHumanGripPalmClear", () => {
       colliders: [{ shape: obstruction, frame: identity }],
     });
 
-    assert.throws(() => read(nominal), AutoMovieMotionHumanRefusal);
+    const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(read(nominal));
+    assert.deepEqual([finding.kind, finding.axis], ["reach", "hand"]);
   });
 });
 

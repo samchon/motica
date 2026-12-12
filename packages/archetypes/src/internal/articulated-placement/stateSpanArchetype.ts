@@ -5,7 +5,8 @@ import type {
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { locateSpanArchetype } from "./locateSpanArchetype";
 
@@ -15,21 +16,32 @@ export function stateSpanArchetype(
   span: AutoMovieArchetypeSpan.ISpan,
   parts: readonly IAutoMovieModelPart[],
   affordances: readonly IAutoMovieAffordance[],
-): AutoMovieArchetypeSpan.IState {
-  const start: IAutoMovieVector3 = locateSpanArchetype(
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeSpan.IState> {
+  const anchoredStart = locateSpanArchetype(
     archetype,
     span.from,
     parts,
     affordances,
   );
-  const end: IAutoMovieVector3 = locateSpanArchetype(
+  const anchoredEnd = locateSpanArchetype(
     archetype,
     span.to,
     parts,
     affordances,
   );
-  const fromOverhang: number = overhang(archetype, span.id, span.from);
-  const toOverhang: number = overhang(archetype, span.id, span.to);
+  const fromExtension = overhang(archetype, span.id, span.from);
+  const toExtension = overhang(archetype, span.id, span.to);
+  if (!anchoredStart.success || !anchoredEnd.success || !fromExtension.success || !toExtension.success)
+    return {
+      success: false,
+      value: null,
+      errors: [anchoredStart, anchoredEnd, fromExtension, toExtension]
+        .flatMap((result) => result.success ? [] : result.errors),
+    };
+  const start: IAutoMovieVector3 = anchoredStart.value;
+  const end: IAutoMovieVector3 = anchoredEnd.value;
+  const fromOverhang: number = fromExtension.value;
+  const toOverhang: number = toExtension.value;
   const offset: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(end, start);
   const distance: number = Math.hypot(offset.x, offset.y, offset.z);
   if (
@@ -38,7 +50,7 @@ export function stateSpanArchetype(
     distance === 0 ||
     Math.abs(distance) === Infinity
   )
-    refuse(
+    return refuse(
       archetype,
       span.id,
       distance,
@@ -65,37 +77,32 @@ export function stateSpanArchetype(
       );
     length = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
     if (length === 0 || Math.abs(length) === Infinity)
-      refuse(
+      return refuse(
         archetype,
         span.id,
         length,
         "the extended span cannot be represented as geometry",
       );
   }
-  return {
-    from,
-    to,
-    length,
-    slack: span.length !== null && length < span.length,
-  };
+  return { success: true, value: { from, to, length, slack: span.length !== null && length < span.length } };
 }
 
 /**
    * A held extension is a physical length, never a missing or negative anchor.
    */
-function overhang(archetype: string, id: string, end: AutoMovieArchetypeSpan.IEnd): number {
+function overhang(archetype: string, id: string, end: AutoMovieArchetypeSpan.IEnd): AutoMovieArchetype.IAdmission<number> {
   const value: number = end.overhang === undefined ? 0 : end.overhang;
   if (
     value < 0 ||
     (end.affordance === undefined && end.overhang !== undefined)
   )
-    refuse(
+    return refuse(
       archetype,
       id,
       value,
       "held overhang must be a nonnegative affordance-end length",
     );
-  return value;
+  return { success: true, value };
 }
 
 /**
@@ -106,8 +113,8 @@ function refuse(
   id: string,
   value: unknown,
   reason: string,
-): never {
-  throw new AutoMovieArchetypeRefusal({
+): ReturnType<typeof refuseArchetypeOperation> {
+  return refuseArchetypeOperation({
     kind: "parameter",
     archetype,
     axis: id,

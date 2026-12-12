@@ -1,20 +1,23 @@
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionFrameTarget,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanWalkGait,
   IAutoMovieMotionHumanWalkParams,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanFrame";
 import type { IHumanPlan } from "../action-preparation/IHumanPlan";
-import { planHumanAction } from "../action-preparation/planHumanAction";
+import { placeHumanActionResult } from "../action-preparation/placeHumanActionResult";
 import { prepareStoodHumanTravel as prepareStood } from "../body-kinematics/prepareStoodHumanTravel";
 import { runningHumanTravel as running } from "../locomotion/runningHumanTravel";
 import { walkWalking } from "../locomotion/walkWalking";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { WALK_FROUDE } from "./WALK_FROUDE";
 import { planHumanGait } from "./planHumanGait";
 import { runGait } from "./runGait";
@@ -28,7 +31,7 @@ export function prepareRoutedHumanTravel(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.IRoute &
     Pick<IAutoMovieMotionHumanBase.IRouteMeasure, "stance">,
-): (t: number) => IHumanPlan {
+): (t: number) => IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> {
   const pace: IAutoMovieMotionHumanBase.IRoute["pace"] = props.pace;
   const gait: IAutoMovieMotionHumanWalkGait =
     pace !== undefined && running(pace)
@@ -44,17 +47,18 @@ export function prepareRoutedHumanTravel(
     props.stance === undefined
       ? undefined
       : prepareStood(context)(props.stance);
+  type Reader = ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt>;
   function prepareRead(
     target: IAutoMovieMotionFrameTarget,
-  ): (t: number) => IAutoMovieRigidTransform {
+  ): Reader {
     return AutoMovieMotionHumanFrame.prepareAt(context, { target });
   }
-  const arrivalAt: (t: number) => IAutoMovieRigidTransform = prepareRead(
+  const arrivalAt: Reader = prepareRead(
     props.target,
   );
-  const viaAt: readonly ((t: number) => IAutoMovieRigidTransform)[] | undefined =
+  const viaAt: readonly Reader[] | undefined =
     props.via?.map(prepareRead);
-  const toward: ((t: number) => IAutoMovieRigidTransform) | undefined =
+  const toward: Reader | undefined =
     props.facing === undefined ||
     props.facing === "path" ||
     props.facing.type === "yaw"
@@ -64,59 +68,67 @@ export function prepareRoutedHumanTravel(
     typeof props.facing === "object" && props.facing.type === "yaw"
       ? props.facing
       : undefined;
-  return (t: number): IHumanPlan => {
-    const arrival: IAutoMovieRigidTransform = arrivalAt(t);
+  return (t: number): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, IHumanPlan | null> => {
+    const arrived: ReturnType<Reader> = arrivalAt(t);
+    if (!arrived.success) return arrived;
+    const warnings: IAutoMovieMotionError[] = [...(arrived.warnings ?? [])];
+    const arrival: IAutoMovieRigidTransform = arrived.value;
     const ahead: IAutoMovieVector3 | undefined =
-    props.arrivalFacing === "path"
-      ? undefined
-      : AutoMovieEngineQuaternion.rotateVector(arrival.rotation, {
-          x: 0,
-          y: 0,
-          z: 1,
-        });
-    const via: IAutoMovieVector3[] | undefined = viaAt?.map(
-      (read): IAutoMovieVector3 => read(t).position,
-    );
+      props.arrivalFacing === "path"
+        ? undefined
+        : AutoMovieEngineQuaternion.rotateVector(arrival.rotation, {
+            x: 0,
+            y: 0,
+            z: 1,
+          });
+    const via: IAutoMovieVector3[] | undefined = viaAt === undefined ? undefined : [];
+    if (viaAt !== undefined && via !== undefined)
+      for (const read of viaAt) {
+        const waypoint: ReturnType<Reader> = read(t);
+        if (!waypoint.success) return withContactWarnings(waypoint, { warnings });
+        warnings.push(...(waypoint.warnings ?? []));
+        via.push(waypoint.value.position);
+      }
+    const target: ReturnType<Reader> | undefined = toward?.(t);
+    if (target?.success === false) return withContactWarnings(target, { warnings });
+    warnings.push(...(target?.warnings ?? []));
     const facing: IAutoMovieMotionHumanWalkParams["facing"] =
-    toward === undefined
-      ? held
-      : { type: "toward", toward: toward(t).position };
+      target === undefined
+        ? held
+        : { type: "toward", toward: target.value.position };
     const common: Omit<IAutoMovieMotionHumanWalkParams, "pace" | "facing"> = {
-    to: arrival.position,
-    ...(ahead === undefined
-      ? {}
-      : { face: (Math.atan2(ahead.x, ahead.z) * 180) / Math.PI }),
-    ...(via === undefined ? {} : { via }),
-    ...(props.manner === undefined ? {} : { manner: props.manner }),
-    ...(props.station === undefined ? {} : { station: props.station }),
-    ...(props.cadence === undefined ? {} : { cadence: props.cadence }),
-    ...(props.on === undefined ? {} : { on: props.on }),
-    ...(props.elbows === undefined ? {} : { elbows: props.elbows }),
-    ...(props.stride === undefined ? {} : { stride: props.stride }),
-    ...(props.armSwing === undefined ? {} : { armSwing: props.armSwing }),
-  };
-  // A walking pace walks in its own gait and a running pace runs in its own,
-  // a styled gait's fields laid over either.
+      to: arrival.position,
+      ...(ahead === undefined
+        ? {}
+        : { face: (Math.atan2(ahead.x, ahead.z) * 180) / Math.PI }),
+      ...(via === undefined ? {} : { via }),
+      ...(props.manner === undefined ? {} : { manner: props.manner }),
+      ...(props.station === undefined ? {} : { station: props.station }),
+      ...(props.cadence === undefined ? {} : { cadence: props.cadence }),
+      ...(props.on === undefined ? {} : { on: props.on }),
+      ...(props.elbows === undefined ? {} : { elbows: props.elbows }),
+      ...(props.stride === undefined ? {} : { stride: props.stride }),
+      ...(props.armSwing === undefined ? {} : { armSwing: props.armSwing }),
+    };
+    // Styling overlays the chosen walking or running gait.
     const params: Omit<IAutoMovieMotionHumanWalkParams, "pace"> = {
-    ...common,
-    ...(facing === undefined || (pace !== undefined && running(pace))
-      ? {}
-      : { facing }),
-  };
-    return planHumanAction(
-      planHumanGait(
-        {
-          ...context,
-          ...(stance === undefined ? {} : { entry: stance }),
-          offset: context.offset + t,
-          params,
-        },
-        {
-          gait: { ...gait, ...props.gait },
-          ...(props.on === undefined ? {} : { on: props.on }),
-        },
-      ),
-      context,
+      ...common,
+      ...(facing === undefined || (pace !== undefined && running(pace))
+        ? {}
+        : { facing }),
+    };
+    const planned: ReturnType<typeof planHumanGait> = planHumanGait(
+      {
+        ...context,
+        ...(stance === undefined ? {} : { entry: stance }),
+        offset: context.offset + t,
+        params,
+      },
+      {
+        gait: { ...gait, ...props.gait },
+        ...(props.on === undefined ? {} : { on: props.on }),
+      },
     );
+    return withContactWarnings(placeHumanActionResult(planned, context), { warnings });
   };
 }

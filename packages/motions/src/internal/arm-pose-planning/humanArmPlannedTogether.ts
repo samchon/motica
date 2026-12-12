@@ -3,6 +3,9 @@ import type {
   IAutoMovieMotionHumanArmPlanned,
 } from "@automovie/interface";
 
+import { HUMAN_ARM_PREPARATION_ABORT } from "./HUMAN_ARM_PREPARATION_ABORT";
+import type { IHumanArmPreparationAbort } from "./IHumanArmPreparationAbort";
+
 /**
  * A group for arms moved together.
  * Parameter handover: The action's handover between its plans
@@ -18,17 +21,18 @@ import type {
  * Returns: The empty group.
  */
 export function humanArmPlannedTogether(
-  handover?: IAutoMovieMotionHumanActionContext.IHandover,
+  handover?: IAutoMovieMotionHumanActionContext.IHandover & IHumanArmPreparationAbort,
   stretches?: boolean,
   tempo?: number,
   ordinal?: number,
-): IAutoMovieMotionHumanArmPlanned.ITogether {
+): IAutoMovieMotionHumanArmPlanned.ITogether & IHumanArmPreparationAbort {
   const index: number | undefined = ordinal ?? handover?.next();
   let members: number = 0;
+  const refuse = handover?.[HUMAN_ARM_PREPARATION_ABORT];
   return {
     nextMember: (): number => members++,
     ...(handover === undefined ? {} : { warm: handover.warm, last: handover.last }),
-    ...(handover?.refuse === undefined ? {} : { refuse: handover.refuse }),
+    ...(refuse === undefined ? {} : { [HUMAN_ARM_PREPARATION_ABORT]: refuse }),
     ...(stretches === true ? { stretches } : {}),
     ...(tempo === undefined ? {} : { tempo }),
     ...(index === undefined ? {} : { ordinal: index }),

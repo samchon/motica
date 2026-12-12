@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieMotionHumanShiftStandingWeight,
 } from "@automovie/interface";
 
@@ -10,8 +9,10 @@ import { AutoMovieMotionHumanBalance } from "../../authoring/AutoMovieMotionHuma
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
 import { AutoMovieMotionHumanPhases } from "../../authoring/AutoMovieMotionHumanPhases";
 import { AutoMovieMotionHumanTrunk } from "../../authoring/AutoMovieMotionHumanTrunk";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { SHIFT_TRANSFER } from "./SHIFT_TRANSFER";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
+import { humanValidationFailure } from "../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * Shift the weight sideways with both feet planted: the hips travel `by`
@@ -20,31 +21,30 @@ import { SHIFT_TRANSFER } from "./SHIFT_TRANSFER";
  */
 export function everydayShiftStandingWeight(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanShiftStandingWeight>,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
   const { by, duration, hold = 0, returnDuration: returnSeconds } = context.params;
-  AutoMovieMotionHumanRefusal.Bound.above("by", Math.abs(by), 0, "m");
-  if (duration !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.above("duration", duration, 0, "s");
-  AutoMovieMotionHumanRefusal.Bound.least("hold", hold, 0, "s");
-  if (returnSeconds !== undefined)
-    AutoMovieMotionHumanRefusal.Bound.above(
-      "returnSeconds",
-      returnSeconds,
-      0,
-      "s",
-    );
+  for (const [axis, value, unit] of [
+    ["by", Math.abs(by), "m"],
+    ["duration", duration, "s"],
+    ["hold", hold, "s"],
+    ["returnSeconds", returnSeconds, "s"],
+  ] as const) {
+    if (value === undefined) continue;
+    const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange(axis, value, {
+      kind: "range", minimum: 0, maximum: null, unit,
+      ...(axis === "hold" ? {} : { open: "minimum" as const }),
+    });
+    if (!admitted.success) return humanValidationFailure(context, admitted.errors);
+  }
   const shift: ReturnType<typeof AutoMovieMotionHumanBalance.lateralShift> =
     AutoMovieMotionHumanBalance.lateralShift(context, by);
+  if (!shift.success) return shift;
   const transfer: IAutoMovieMotionHumanPhases.Length = duration ?? {
     type: "range",
     range: SHIFT_TRANSFER,
   };
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "transfer" | "shifted" | "release" | "end" | "returned"
-  > = AutoMovieMotionHumanPhases.sequence<
-    "transfer" | "shifted" | "release",
-    "returned"
-  >(context, {
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"transfer" | "shifted" | "release", "returned">> =
+    AutoMovieMotionHumanPhases.sequenceResult<"transfer" | "shifted" | "release", "returned">(context, {
     ...(returnSeconds === undefined ? {} : { names: { end: "returned" } }),
     phases: [
       { name: "transfer", length: transfer, fixed: true, event: false },
@@ -54,7 +54,9 @@ export function everydayShiftStandingWeight(
         : [{ name: "release" as const, length: returnSeconds, fixed: true }]),
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  return AutoMovieMotionHumanAuthoring.prepareResult(context, {
     interrupts: {
       any: [
         {
@@ -75,7 +77,7 @@ export function everydayShiftStandingWeight(
       "trunkTurn",
     ],
     phases,
-    base: AutoMovieMotionHumanBase.stand(context, { phases }),
+    base: withContactWarnings(AutoMovieMotionHumanBase.stand(context, { phases }), clock),
     decisive: "shifted",
     parts: [
       AutoMovieMotionHumanTrunk.lean(context, {
@@ -87,7 +89,7 @@ export function everydayShiftStandingWeight(
           returnSeconds === undefined
             ? 0
             : AutoMovieMotionHumanPhases.span(phases, "release", "end"),
-        ...shift,
+        ...shift.value,
       }),
     ],
   });

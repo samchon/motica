@@ -5,6 +5,7 @@ import type {
   IAutoMovieFontSegment,
 } from "@automovie/interface";
 
+import { formatCount } from "../text/formatCount";
 import type { ITrueTypeBytes } from "./ITrueTypeBytes";
 import { openTrueTypeBytes } from "./openTrueTypeBytes";
 import { readTrueTypeCharacterMap } from "./readTrueTypeCharacterMap";
@@ -82,7 +83,7 @@ export function decodeTrueTypeFont(bytes: Uint8Array): IAutoMovieFont {
     const found: ITableRecord = tables.get(name)!;
     if (found.length < minimum)
       throw new Error(
-        `TrueType table "${name}" is ${found.length} bytes and requires at least ${minimum}`,
+        `TrueType table "${name}" is ${formatCount(found.length, "byte")} and requires at least ${minimum}`,
       );
     return sliceTrueTypeBytes(
       reader,
@@ -110,7 +111,7 @@ export function decodeTrueTypeFont(bytes: Uint8Array): IAutoMovieFont {
   const glyphCount: number = readTrueTypeUint16(table("maxp", 6), 4, "maxp");
   if (metrics === 0 || metrics > glyphCount)
     throw new Error(
-      `TrueType hhea declares ${metrics} horizontal metrics for ${glyphCount} glyphs`,
+      `TrueType hhea declares ${formatCount(metrics, "horizontal metric")} for ${formatCount(glyphCount, "glyph")}`,
     );
 
   // Glyphs past the last full metric repeat its advance.

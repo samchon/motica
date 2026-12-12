@@ -4,12 +4,13 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanProp,
   IAutoMovieMotionHumanSheath,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AXIS } from "./sheatheProp-operations/AXIS";
 import { ENTRY } from "./sheatheProp-operations/ENTRY";
 import { SEAT } from "./sheatheProp-operations/SEAT";
@@ -17,6 +18,8 @@ import { SLIDE } from "./sheatheProp-operations/SLIDE";
 import { SLIDER } from "./sheatheProp-operations/SLIDER";
 import { find } from "./sheatheProp-operations/find";
 import { prepareSockets } from "./sheatheProp-operations/prepareSockets";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
+import { readHumanObjectArticulation } from "../object-articulation/readHumanObjectArticulation";
 
 /**
  * Seat a blade in a carrier and derive, on the carrier's mouth axis, the seat
@@ -28,12 +31,17 @@ export function sheatheProp(
   carrier: IAutoMovieMotionHumanProp,
   blade: IAutoMovieMotionHumanProp,
   params: IAutoMovieMotionHumanSheath.IParams,
-): IAutoMovieMotionHumanSheath.IStaging {
-  const mouth: IAutoMovieAffordance = find(carrier, params.mouth, "mouth");
-  const tip: IAutoMovieAffordance = find(blade, params.tip, "tip");
-  find(blade, params.handle, "handle");
+): IAutoMovieResult<IAutoMovieMotionHumanSheath.IStaging, IAutoMovieMotionError, null> {
+  const mouthFound = find(carrier, params.mouth, "mouth");
+  if (!mouthFound.success) return mouthFound;
+  const tipFound = find(blade, params.tip, "tip");
+  if (!tipFound.success) return tipFound;
+  const handleFound = find(blade, params.handle, "handle");
+  if (!handleFound.success) return handleFound;
+  const mouth: IAutoMovieAffordance = mouthFound.value;
+  const tip: IAutoMovieAffordance = tipFound.value;
   if (params.clearance <= 0)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "clearance",
       value: params.clearance,
@@ -42,6 +50,7 @@ export function sheatheProp(
         unit: "m",
         minimum: 0,
         maximum: null,
+        open: "minimum",
       },
       reason: "the drawn tip must clear the mouth by a positive distance",
       fix: "give a positive clearance in metres",
@@ -52,7 +61,7 @@ export function sheatheProp(
     blade.motion !== undefined ||
     blade.fixed === true
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "parameter",
       axis: "blade",
       value: blade.subject,
@@ -68,7 +77,7 @@ export function sheatheProp(
     1 / reach,
   );
   if (reach <= 0 || Math.acos(Math.min(1, along.y)) > AXIS)
-    throw new AutoMovieMotionHumanRefusal({
+    return refuseHumanMotion({
       kind: "affordance",
       axis: "tip",
       value: params.tip,
@@ -96,14 +105,15 @@ export function sheatheProp(
   // from each pose of its mouth.
   function posed(
     state: Readonly<Record<string, number>>,
-  ): IAutoMovieMotionHumanProp.IPosed {
+  ): IAutoMovieMotionHumanProp.ArticulationResult {
     // The carrier's own model poses only its own articulations, not the
     // slider's travel.
     const { [SLIDER]: slid, ...own } = state;
-    const shown: IAutoMovieMotionHumanProp.IPosed =
+    const prepared: IAutoMovieMotionHumanProp.ArticulationResult =
       carrier.articulate === undefined
-        ? { affordances: carrier.affordances ?? [] }
-        : carrier.articulate(own);
+        ? { success: true, value: { affordances: carrier.affordances ?? [] } }
+        : readHumanObjectArticulation(carrier, own);
+    const shown: IAutoMovieMotionHumanProp.IPosed = prepared.value;
     // An articulated carrier moves its mouth, so its sockets are derived from
     // the mouth it shows.
     const sockets: (travel: number) => IAutoMovieAffordance[] =
@@ -116,10 +126,7 @@ export function sheatheProp(
             ) ?? mouth,
           );
     const travel: number = Math.min(withdrawal, Math.max(0, slid ?? 0));
-    return {
-      ...shown,
-      affordances: [...shown.affordances, ...sockets(travel)],
-    };
+    return { ...prepared, value: { ...shown, affordances: [...shown.affordances, ...sockets(travel)] } };
   }
   // The carrier's points are keyed by id, as its contract states them.
   const points: Record<string, IAutoMovieMotionHumanProp.IPointsEntry> = {
@@ -130,7 +137,7 @@ export function sheatheProp(
       point: affordance.frame.translation,
       normal: down,
     };
-  return {
+  const value: IAutoMovieMotionHumanSheath.IStaging = {
     carrier: {
       ...carrier,
       points,
@@ -159,4 +166,5 @@ export function sheatheProp(
       slide: SLIDE,
     },
   };
+  return { success: true, value };
 }

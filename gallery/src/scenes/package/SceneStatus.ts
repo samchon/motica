@@ -13,9 +13,9 @@ import type { IScene } from "../structures/IScene";
  */
 export namespace SceneStatus {
   export type Status =
-    | { kind: "plays" }
-    | { kind: "refused"; until: number }
-    | { kind: "planned" };
+    | IPlayable
+    | IRefused
+    | IPlanned;
 
   /** An issue as the GitHub API returns it, by the fields a mark reads. */
   export interface IIssue {
@@ -64,10 +64,17 @@ export namespace SceneStatus {
     scene: IScene,
     filed: Readonly<Record<string, number>>,
   ): string[] {
-    if (scene.composition === null) return [];
+    if (scene.composition === null) {
+      const found: string[] = [];
+      if (scene.takes.length !== 0) found.push("a planned scene cannot publish a take");
+      if (scene.refusedUntil !== undefined) found.push("a planned scene cannot carry a refusal mark");
+      if (scene.needs.length === 0) found.push("a planned scene needs a tracked limit");
+      return found;
+    }
     const names: string[] = unbound(scene.composition);
     const mark: number | undefined = scene.refusedUntil;
     const found: string[] = unshipped(scene.composition);
+    if (scene.takes.length === 0) found.push("a composed scene must publish at least one take");
     for (const name of names)
       if (Object.hasOwn(filed, name) === false)
         found.push(MotionInventory.missingAction(name));
@@ -143,5 +150,18 @@ export namespace SceneStatus {
       if (!exported.has(object.producer))
         missing.add(`the archetype ${object.producer}`);
     return [...missing];
+  }
+
+  interface IPlayable {
+    kind: "plays";
+  }
+
+  interface IRefused {
+    kind: "refused";
+    until: number;
+  }
+
+  interface IPlanned {
+    kind: "planned";
   }
 }

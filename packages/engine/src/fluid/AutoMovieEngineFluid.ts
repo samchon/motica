@@ -9,7 +9,7 @@ import type {
   IAutoMovieSampleFluidSpray,
   IAutoMovieValidateFluidDomain,
   IAutoMovieValidateWaterFeatures,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieWaterFeatureFrame,
 } from "@automovie/interface";
 
@@ -17,6 +17,7 @@ import { fluidDomainBudget as fluidDomainBudgetInternal } from "../internal/flui
 import { fluidCourantNumber as fluidCourantNumberInternal } from "../internal/fluid-courant/fluidCourantNumber";
 import { fluidStateDigest as fluidStateDigestInternal } from "../internal/fluid-digest/fluidStateDigest";
 import { lowerWaterFeature as lowerWaterFeatureInternal } from "../internal/fluid-features/lowerWaterFeature";
+import { prepareLowerWaterFeature as prepareLowerWaterFeatureInternal } from "../internal/fluid-features/prepareLowerWaterFeature";
 import { validateWaterFeatures as validateWaterFeaturesInternal } from "../internal/fluid-features/validateWaterFeatures";
 import { sampleFluidDomain as sampleFluidDomainInternal } from "../internal/fluid-solver/sampleFluidDomain";
 import { simulateFluidDomain as simulateFluidDomainInternal } from "../internal/fluid-solver/simulateFluidDomain";
@@ -92,32 +93,19 @@ export namespace AutoMovieEngineFluid {
    * attributes into Float32 buffers. That projection does not preserve every
    * binary64 bit or establish rendered pixel equality.
    *
-   * One vertex per cell lies at its centre and world height origin.y + bed +
-   * depth in row-major cell order. A quad is triangulated only when all four
-   * corner cells have depth > solver.dryDepth and none is solid. Thus drained
-   * or singleton-axis lattices have no triangles; nondegenerate X/Z spacing
-   * gives counter-clockwise winding seen from above and a positive Y
-   * cross-product component.
-   *
-   * Normals use `normalize(-dEta/dX, 1, -dEta/dZ)` from central differences,
-   * one-sided differences at edges, and zero slope on a singleton axis. They do
-   * not infer submerged/solid boundary slopes separately. Equal computed
-   * elevations give flat normals when derived arithmetic is representable; a
-   * singleton on one axis leaves the other axis's slope intact.
-   *
-   * IAutoMovieFluidSurface.flow is the per-cell average of its two x faces and
-   * of its two z faces. The viewer uploads flow for supplied shaders; its
-   * default material does not use it to animate ripples. UVs span [0, 1]
-   * independently on each axis, or zero on a singleton. bounds measures only
-   * triangle-referenced vertices and is null when no quad is drawn, even though
-   * all cell vertices remain in the mesh.
+   * Each wet nonsolid cell contributes two upward-wound triangles that cover
+   * its full rectangular footprint. At a corner, elevation is the average of
+   * bed + depth among incident wet nonsolid cells, added to the origin's Y.
+   * Flow averages those same cells' face-centred velocities. Normals are the
+   * normalized area-weighted sums of the drawn triangle normals. The complete
+   * corner lattice stays in row-major order with UVs in [0, 1] on both axes.
+   * Bounds cover drawn vertices and are null when every cell is dry or solid.
+   * The viewer uploads the flow for supplied shaders.
    *
    * Throws for a mismatched state domain id. Matching ids do not validate
    * provenance, array lengths or finite fields; caller admission and a
-   * compatible solved state are required. Extreme finite sums, slopes, squared
-   * normal lengths and face averages have no finite-result gate.
+   * compatible solved state are required.
    */
-
   export function fluidSurfaceGeometry(
     props: IAutoMovieFluidSurfaceGeometry.IProps,
   ): IAutoMovieFluidSurface {
@@ -160,6 +148,27 @@ export namespace AutoMovieEngineFluid {
     props: IAutoMovieLowerWaterFeature.IProps,
   ): IAutoMovieWaterFeatureFrame {
     return lowerWaterFeatureInternal(props);
+  }
+
+  /**
+   * Bind one water feature to its domain once for repeated lowerings at shot
+   * seconds and optional camera distances.
+   *
+   * Each read returns the frame {@link lowerWaterFeature} returns for the same
+   * time and distance. Reads of one solver step, which for a static feature is
+   * every read, share that step's state and surface and sample only the spray
+   * anew. Other modes keep the replay of their last step, so reading forward in
+   * time advances only the new steps, while an earlier second replays from
+   * step zero.
+   *
+   * Throws at binding for a feature/domain id mismatch. Keep the domain
+   * unchanged while using the reader; reads propagate the same child failures
+   * as {@link lowerWaterFeature}.
+   */
+  export function prepareLowerWaterFeature(
+    props: Pick<IAutoMovieLowerWaterFeature.IProps, "feature" | "domain">,
+  ): (time: number, cameraDistance?: number) => IAutoMovieWaterFeatureFrame {
+    return prepareLowerWaterFeatureInternal(props);
   }
 
   /**
@@ -344,7 +353,7 @@ export namespace AutoMovieEngineFluid {
 
   export function validateFluidDomain(
     props: IAutoMovieValidateFluidDomain.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateFluidDomainInternal(props);
   }
 
@@ -378,7 +387,7 @@ export namespace AutoMovieEngineFluid {
 
   export function validateWaterFeatures(
     props: IAutoMovieValidateWaterFeatures.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateWaterFeaturesInternal(props);
   }
 }

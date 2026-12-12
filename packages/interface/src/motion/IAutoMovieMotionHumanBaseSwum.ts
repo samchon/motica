@@ -1,8 +1,5 @@
 /** A swim's measure (`AutoMovieMotionHumanBase.measureSwim`). */
 export interface IAutoMovieMotionHumanBaseSwum {
-  /** Measured. */
-  success: true;
-
   /** Whole stroke cycles. */
   cycles: number;
 

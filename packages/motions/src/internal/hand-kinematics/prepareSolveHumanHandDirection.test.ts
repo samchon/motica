@@ -1,7 +1,8 @@
-import { throwsError, vclose } from "@automovie/config";
+import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieVector3 } from "@automovie/interface";
+import type { AutoMovieHumanSide, IAutoMovieMotionHumanHand, IAutoMovieVector3 } from "@automovie/interface";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareHumanHandDirection } from "./prepareHumanHandDirection";
 import { prepareSolveHumanHandDirection } from "./prepareSolveHumanHandDirection";
 import { assertDeepClose } from "../test/motions/assertDeepClose";
@@ -37,41 +38,41 @@ describe("prepareSolveHumanHandDirection", () => {
 
     // 1. Heading 0.
     assert.ok(vclose(
-        prepareSolveHumanHandDirection("left", { type: "axis", axis: "out" })(0),
+        direction("left", { type: "axis", axis: "out" })(0),
         { x: 1, y: 0, z: 0 },
         ROUNDING,
       ) &&
         vclose(
-          prepareSolveHumanHandDirection("right", "out")(0),
+          direction("right", "out")(0),
           { x: -1, y: 0, z: 0 },
           ROUNDING,
         ) &&
         vclose(
-          prepareSolveHumanHandDirection("right", "in")(0),
+          direction("right", "in")(0),
           { x: 1, y: 0, z: 0 },
           ROUNDING,
         ) &&
         vclose(
-          prepareSolveHumanHandDirection("left", "forward")(0),
+          direction("left", "forward")(0),
           { x: 0, y: 0, z: 1 },
           ROUNDING,
         ), "the floor axes");
 
     // 2. Heading 90.
     assert.ok(vclose(
-        prepareSolveHumanHandDirection("left", "forward")(90),
+        direction("left", "forward")(90),
         { x: 1, y: 0, z: 0 },
         ROUNDING,
       ) &&
         vclose(
-          prepareSolveHumanHandDirection("left", "out")(90),
+          direction("left", "out")(90),
           { x: 0, y: 0, z: -1 },
           ROUNDING,
         ), "turned by the heading");
 
     // 3. Between and explicit.
     assert.ok(vclose(
-        prepareSolveHumanHandDirection("left", {
+        direction("left", {
           type: "between",
           between: ["forward", "up"],
           share: 0.5,
@@ -80,7 +81,7 @@ describe("prepareSolveHumanHandDirection", () => {
         ROUNDING,
       ) &&
         vclose(
-          prepareSolveHumanHandDirection("right", {
+          direction("right", {
             type: "explicit",
             explicit: { out: 1, up: 0, forward: 1 },
             source: "a cue",
@@ -90,39 +91,15 @@ describe("prepareSolveHumanHandDirection", () => {
         ), "between two axes, and explicit components");
 
     // 4. Refusals.
-    assert.ok(throwsError((): unknown =>
-        prepareSolveHumanHandDirection("left", {
-          between: ["forward", "up"],
-          share: 1.5,
-        })(0),
-      ) &&
-        throwsError(
-          (): unknown =>
-            prepareSolveHumanHandDirection("left", {
-              between: ["up", "down"],
-              share: 0.5,
-            })(0),
-          "opposite",
-        ) &&
-        throwsError((): unknown =>
-          prepareSolveHumanHandDirection("left", {
-            explicit: { out: 0, up: 0, forward: 0 },
-            source: "a cue",
-          })(0),
-        ) &&
-        throwsError(
-          (): unknown =>
-            prepareSolveHumanHandDirection("left", {
-              explicit: { out: 1, up: 0, forward: 0 },
-              source: " ",
-            })(0),
-          "source",
-        ), "invalid directions");
+    refused({ between: ["forward", "up"], share: 1.5 }, "share", /share/);
+    refused({ between: ["up", "down"], share: 0.5 }, "between", /opposite/);
+    refused({ explicit: { out: 0, up: 0, forward: 0 }, source: "a cue" }, "explicit", /length/);
+    refused({ explicit: { out: 1, up: 0, forward: 0 }, source: " " }, "source", /source/);
 
-    assertDeepClose(prepareSolveHumanHandDirection("left", {
+    assertDeepClose(direction("left", {
         between: ["forward", "up"],
         share: 0.5,
-      })(0), prepareSolveHumanHandDirection("left", {
+      })(0), direction("left", {
         type: "between",
         between: ["forward", "up"],
         share: 0.5,
@@ -148,3 +125,19 @@ describe("prepareSolveHumanHandDirection", () => {
         vclose(left("down")(-120), { x: 0, y: -1, z: 0 }, ROUNDING), "prepared axes follow the requested heading independently");
   });
 });
+
+function direction(
+  side: AutoMovieHumanSide,
+  input: IAutoMovieMotionHumanHand.Direction,
+): (yaw: number) => IAutoMovieVector3 {
+  return requireMotionValue(prepareSolveHumanHandDirection(side, input));
+}
+
+function refused(input: IAutoMovieMotionHumanHand.Direction, field: string, reason: RegExp): void {
+  const result: ReturnType<typeof prepareSolveHumanHandDirection> = prepareSolveHumanHandDirection("left", input);
+  assert.equal(result.success, false);
+  assert.equal(result.value, null);
+  assert.equal(result.errors.length, 1);
+  assert.equal(result.errors[0]!.path, `direction.${field}`);
+  assert.match(result.errors[0]!.reason, reason);
+}

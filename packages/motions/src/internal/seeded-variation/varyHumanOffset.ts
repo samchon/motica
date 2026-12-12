@@ -1,19 +1,26 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanVariation,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import type { IHumanMotionAbortProps } from "../human-refusal-diagnostics/IHumanMotionAbortProps";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 import { HUMAN_VARIATION_DRAW_TRUNCATE } from "./HUMAN_VARIATION_DRAW_TRUNCATE";
 import { prepareHumanVariationDrawNormals } from "./prepareHumanVariationDrawNormals";
-import { requireNonnegativeHumanVariationValue as nonNegative } from "./requireNonnegativeHumanVariationValue";
+import { nonnegativeHumanVariationFinding } from "./nonnegativeHumanVariationFinding";
 
 /** Draw a deterministic displacement within the admitted extent. */
 export function varyHumanOffset(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanVariation.IOffset,
-): IAutoMovieMotionHumanVariation.IOffsetted {
-  nonNegative("deviation", props.deviation, "");
-  nonNegative("bound", props.bound, "");
+): IAutoMovieResult<IAutoMovieMotionHumanVariation.IOffsetted, IAutoMovieMotionError, null> {
+  const finding: IHumanMotionAbortProps | null =
+    nonnegativeHumanVariationFinding("deviation", props.deviation, "") ??
+    nonnegativeHumanVariationFinding("bound", props.bound, "");
+  if (finding !== null)
+    return refuseHumanMotion({ ...finding, performer: context.subject }, context.offset);
   const reach: number =
     HUMAN_VARIATION_DRAW_TRUNCATE * Math.sqrt(props.dimensions);
   const sigma: number =
@@ -26,7 +33,7 @@ export function varyHumanOffset(
           index: 0,
         });
   const offset: number[] = normals.map((z: number): number => sigma * z);
-  return {
+  const value: IAutoMovieMotionHumanVariation.IOffsetted = {
     offset,
     use: {
       key: props.key,
@@ -39,4 +46,5 @@ export function varyHumanOffset(
       },
     },
   };
+  return { success: true, value };
 }

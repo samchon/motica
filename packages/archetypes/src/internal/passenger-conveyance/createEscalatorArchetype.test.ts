@@ -3,6 +3,8 @@ import { test } from "vitest";
 import type { AutoMovieArchetypeEscalator } from "../../architecture/AutoMovieArchetypeEscalator";
 import { ESCALATOR_LANDING } from "./ESCALATOR_LANDING";
 import { createEscalatorArchetype } from "./createEscalatorArchetype";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 
 const ROUNDING: number = 1e-12;
 
@@ -13,7 +15,7 @@ test("sizes the transitions by EN 115-1's speed and rise steps", (): void => {
     [0.65, 4, 3, 1.5, 1],
     [0.75, 4, 4, 2.6, 2],
   ] satisfies [AutoMovieArchetypeEscalator.Speed, number, number, number, number][]) {
-    const { dimensions } = createEscalatorArchetype({ speed, rise }, 6);
+    const { dimensions } = requireArchetypeFixture(createEscalatorArchetype({ speed, rise }, 6));
     assert.deepEqual(
       [dimensions.level, dimensions.upperRadius, dimensions.lowerRadius],
       [level, upperRadius, lowerRadius],
@@ -23,7 +25,7 @@ test("sizes the transitions by EN 115-1's speed and rise steps", (): void => {
 });
 
 test("lands the lower landing at the floor before the comb and the upper one at the rise", (): void => {
-  const escalator = createEscalatorArchetype({ rise: 4.5 }, 6);
+  const escalator = requireArchetypeFixture(createEscalatorArchetype({ rise: 4.5 }, 6));
   const lower = escalator.affordances.find(({ id }) => id === "lowerLanding");
   const upper = escalator.affordances.find(({ id }) => id === "upperLanding");
   assert.ok(lower !== undefined && upper !== undefined);
@@ -37,6 +39,6 @@ test("refuses 35 degrees above a 6 m rise or 0.5 m/s", (): void => {
     { incline: 35, rise: 7 },
     { incline: 35, rise: 4, speed: 0.65 },
   ] satisfies AutoMovieArchetypeEscalator.IParams[])
-    assert.throws(() => createEscalatorArchetype(params), { name: "AutoMovieArchetypeRefusal", archetype: "escalator", axis: "incline", value: 35 });
-  assert.doesNotThrow(() => createEscalatorArchetype({ incline: 35, rise: 6, speed: 0.5 }));
+    assertArchetypeRefused(createEscalatorArchetype(params), { archetype: "escalator", axis: "incline", value: 35 });
+  assert.doesNotThrow(() => requireArchetypeFixture(createEscalatorArchetype({ incline: 35, rise: 6, speed: 0.5 })));
 });

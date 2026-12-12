@@ -1,56 +1,53 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanDefault,
   IAutoMovieMotionHumanPickUp,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanDefaults } from "../../authoring/AutoMovieMotionHumanDefaults";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
-import { refuseHumanOccupiedHand } from "../law/refuseHumanOccupiedHand";
+import { readHumanOccupiedHand } from "../law/refuseHumanOccupiedHand";
 import type { IPickUpLift } from "./IPickUpLift";
+import { admitHumanNumericRange } from "../human-refusal-diagnostics/admitHumanNumericRange";
+import { refuseHumanMotion } from "../human-refusal-diagnostics/refuseHumanMotion";
 
 /** Admit the lift for the hand taking the grip, before choosing a grasp. */
 export function resolvePickUpLift(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanPickUp.IParams>,
   side: AutoMovieHumanSide,
-): IPickUpLift {
+): IAutoMovieResult<IPickUpLift, IAutoMovieMotionError, null> {
   const { lift, prop }: IAutoMovieMotionHumanPickUp.IParams = context.params;
   const other: AutoMovieHumanSide = side === "left" ? "right" : "left";
   const held = context.entry.holds[side];
   if (held !== undefined && held !== prop)
-    refuseHumanOccupiedHand(
+    return readHumanOccupiedHand(
       "pickUp",
       side,
       held,
       context.entry.holds[other] !== undefined,
+      undefined,
+      context.offset,
     );
   if (context.entry.holds[other] === prop) {
     if (lift !== undefined && lift !== 0)
-      throw new AutoMovieMotionHumanRefusal({
+      return refuseHumanMotion({
         kind: "parameter",
         axis: "lift",
         value: lift,
         feasible: { kind: "range", minimum: 0, maximum: 0, unit: "m" },
         reason: `the ${other} hand already carries ${prop}, so the ${side} hand only steadies it`,
         fix: "leave the lift out, or let the carrying hand lift it",
-      });
-    return { height: 0, defaults: [] };
+      }, context.offset);
+    return { success: true, value: { height: 0, defaults: [] } };
   }
-  if (lift !== undefined)
-    return {
-      height: AutoMovieMotionHumanRefusal.Bound.least("lift", lift, 0, "m"),
-      defaults: [],
-    };
-  const height: IAutoMovieMotionHumanDefault.INumbered =
-    AutoMovieMotionHumanDefaults.number(context, { key: "lift.height" });
-  return {
-    height: AutoMovieMotionHumanRefusal.Bound.least(
-      "lift",
-      height.value,
-      0,
-      "m",
-    ),
-    defaults: [height.use],
-  };
+  const height: IAutoMovieMotionHumanDefault.INumbered | undefined = lift === undefined
+    ? AutoMovieMotionHumanDefaults.number(context, { key: "lift.height" })
+    : undefined;
+  const admitted: ReturnType<typeof admitHumanNumericRange> = admitHumanNumericRange("lift", lift ?? height!.value, {
+    kind: "range", minimum: 0, maximum: null, unit: "m",
+  });
+  if (!admitted.success) return admitted;
+  return { ...admitted, value: { height: admitted.value, defaults: height === undefined ? [] : [height.use] } };
 }

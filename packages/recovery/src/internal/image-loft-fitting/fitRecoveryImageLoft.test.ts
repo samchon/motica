@@ -6,6 +6,7 @@ import type {
   IAutoMovieRecoveryResult,
 } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
 import { fitRecoveryImageLoft } from "./fitRecoveryImageLoft";
 
 describe("fitRecoveryImageLoft", (): void => {
@@ -48,32 +49,54 @@ describe("fitRecoveryImageLoft", (): void => {
     assertRefusal(fitRecoveryImageLoft({ ...measuredSections(), frame: "" }, ellipse), /invalid-image-fit:/u, "frame");
   });
 
+  test("reports the original view row rejected by its metric pixel chart", (): void => {
+    const observation: IAutoMovieRecoveryImageObservation = measuredSections();
+    const row = observation.views[0]!.rows[0]!;
+    row.lowerMm += 0.1;
+    const result = fitRecoveryImageLoft(observation, ellipse);
+    assert.ok(!result.success && result.type === "refused");
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.kind, "admission");
+    assert.equal(result.errors[0]?.path, "$input.views[0].rows[0]");
+    assert.equal(result.errors[0]?.value, row);
+  });
+
   test("returns cancelled before fitting and failed when the probe throws", (): void => {
     const cancelled = fitRecoveryImageLoft(measuredSections(), ellipse, { cancelled: (): boolean => true });
-    assert.deepEqual(cancelled, {
-      operator: "image-elliptic-loft-v1",
-      success: false,
-      type: "cancelled",
-      diagnostics: ["Cancelled before image fitting"],
-    });
+    assert.deepEqual(
+      [cancelled.operator, cancelled.success, cancelled.type, cancelled.value, recoveryReasons(cancelled)],
+      ["image-elliptic-loft-v1", false, "cancelled", null, ["Cancelled before image fitting"]],
+    );
     const failed = fitRecoveryImageLoft(measuredSections(), ellipse, {
       cancelled: (): boolean => {
         throw new Error("probe broke");
       },
     });
-    assert.deepEqual(failed, {
-      operator: "image-elliptic-loft-v1",
-      success: false,
-      type: "failed",
-      diagnostics: ["probe broke"],
+    assert.deepEqual(
+      [failed.operator, failed.success, failed.type, failed.value, recoveryReasons(failed)],
+      ["image-elliptic-loft-v1", false, "failed", null, ["probe broke"]],
+    );
+  });
+
+  test("retains an accepted elliptic fit on cancellation at transfer", (): void => {
+    const completed: ReturnType<typeof fitRecoveryImageLoft> = fitRecoveryImageLoft(measuredSections(), ellipse);
+    assert.ok(completed.success);
+    let polls: number = 0;
+    const result: ReturnType<typeof fitRecoveryImageLoft> = fitRecoveryImageLoft(measuredSections(), ellipse, {
+      cancelled: (): boolean => ++polls === 3,
     });
+    assert.ok(!result.success);
+    assert.equal(result.type, "cancelled");
+    assert.deepEqual(result.value, completed.value);
+    assert.deepEqual(result.warnings, completed.warnings);
+    assert.deepEqual(recoveryReasons(result), ["Cancelled before fit transfer"]);
   });
 
   function assertRefusal(result: IAutoMovieRecoveryResult<unknown>, diagnostic: RegExp, label: string): void {
     assert.equal(result.type, "refused", label);
     assert.equal(result.success, false, label);
-    assert.equal("value" in result, false, label);
-    assert.match(result.diagnostics.join(" "), diagnostic, label);
+    assert.equal(result.value, null, label);
+    assert.match(recoveryReasons(result).join(" "), diagnostic, label);
   }
 
   /** Three supplied orthographic views of four constant-width support rows. */

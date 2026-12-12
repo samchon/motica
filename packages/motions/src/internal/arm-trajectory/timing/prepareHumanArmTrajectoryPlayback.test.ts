@@ -137,10 +137,16 @@ describe("prepareHumanArmTrajectoryPlayback", () => {
       ),
       sites: sites.map((site) => clock.map((t) => (t >= hold ? site : undefined))),
     };
-    const row = (flex: number): number[] => [0, 0, 0, 0, 0, 0, flex, 0, 0];
-    const straight = wristAngles.map((flex) => clock.map(() => row(flex)));
+    // The straight arm at rest with only its wrist flexed (coordinate 6, the
+    // hand's clinical flexion).
+    const row = (arm: number, flex: number): number[] => {
+      const coordinates: number[] = fixture.rest(setups[arm]!);
+      coordinates[6] = flex;
+      return coordinates;
+    };
+    const straight = wristAngles.map((flex, arm) => clock.map(() => row(arm, flex)));
     const detour = [
-      clock.map((t) => row(t === 1 || t === 2 ? 60 : wristAngles[0]!)),
+      clock.map((t) => row(0, t === 1 || t === 2 ? 60 : wristAngles[0]!)),
       straight[1]!,
     ];
     const rates: IHumanArmTrajectoryKnotRates = {

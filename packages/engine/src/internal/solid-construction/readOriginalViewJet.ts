@@ -1,12 +1,14 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { mapGeometryFailureReason } from "../geometry-result/mapGeometryFailureReason";
 import type {
+  IAutoMovieResult,
   IAutoMovieAxis,
-  IAutoMovieLoftSectionJet,
   IAutoMovieLoftViewRead,
   IAutoMovieLoftViewSource,
   IAutoMovieLoftWorldJetWorld,
-  IAutoMovieResult,
   IAutoMovieSolidSurface,
   IAutoMovieViewAxisJet,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineLoftSectionNative } from "../../geometry/AutoMovieEngineLoftSectionNative";
@@ -29,48 +31,36 @@ export function readOriginalViewJet(
   axis: IAutoMovieAxis,
   station: number,
   phase: number,
-): IAutoMovieResult<IAutoMovieSolidSurface.IJet> {
+): IAutoMovieResult<IAutoMovieSolidSurface.IJet, IAutoMovieGeometryError, null> {
   const readAxis: IAutoMovieAxis["jet"] = axis.jet;
   if (readAxis === undefined)
-    return {
-      success: false,
-      reason:
-        "Original view world2 requires actual axis2, not frame values alone.",
-    };
-  const inputs: IAutoMovieResult<IAutoMovieLoftViewRead.IJets> =
+    return refuseGeometry("construction", "Original view world2 requires actual axis2, not frame values alone.");
+  const inputs: IAutoMovieResult<IAutoMovieLoftViewRead.IJets, IAutoMovieGeometryError, null> =
     AutoMovieEngineLoftViewRead.jets(source, station);
   if (!inputs.success)
-    return { success: false, reason: `Original view world2: ${inputs.reason}` };
+    return mapGeometryFailureReason(inputs, (reason) => `Original view world2: ${reason}`);
 
   const frame: IAutoMovieViewAxisJet.IJet | null = readAxis.call(axis, station);
   if (frame === null)
-    return {
-      success: false,
-      reason: `Original view world2 has no axis2 at station ${station} mm.`,
-    };
+    return refuseGeometry("construction", `Original view world2 has no axis2 at station ${station} mm.`);
   const rows: number[][] = readOriginalViewJetFrameRows(frame);
 
-  // Preparation owns the station's scalars, while frame rows come from this read.
-  try {
-    const sample: (phase: number) => IAutoMovieLoftSectionJet =
-      AutoMovieEngineLoftSectionNative.jet(inputs.value);
-    const local: IAutoMovieLoftSectionJet = sample(phase);
-    const world: IAutoMovieLoftWorldJetWorld = loftWorldJet(local, rows);
-    return {
-      success: true,
-      value: {
-        p: world.p,
-        u: world.s,
-        v: world.t,
-        uu: world.ss,
-        uv: world.st,
-        vv: world.tt,
-      },
-    };
-  } catch (error: unknown) {
-    return {
-      success: false,
-      reason: `Original view world2: ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
+  const sampler = AutoMovieEngineLoftSectionNative.jet(inputs.value);
+  if (!sampler.success)
+    return mapGeometryFailureReason(sampler, (reason) => `Original view world2: ${reason}`);
+  const local = sampler.value(phase);
+  if (!local.success)
+    return mapGeometryFailureReason(local, (reason) => `Original view world2: ${reason}`);
+  const world: IAutoMovieLoftWorldJetWorld = loftWorldJet(local.value, rows);
+  return {
+    success: true,
+    value: {
+      p: world.p,
+      u: world.s,
+      v: world.t,
+      uu: world.ss,
+      uv: world.st,
+      vv: world.tt,
+    },
+  };
 }

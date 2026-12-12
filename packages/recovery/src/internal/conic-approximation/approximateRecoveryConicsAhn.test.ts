@@ -8,6 +8,7 @@ import type {
   IAutoMovieRegisteredConicArc,
 } from "@automovie/interface";
 
+import { recoveryReasons } from "../test/recoveryReasons";
 import { approximateRecoveryConicsAhn } from "./approximateRecoveryConicsAhn";
 
 describe("approximateRecoveryConicsAhn", (): void => {
@@ -50,17 +51,17 @@ describe("approximateRecoveryConicsAhn", (): void => {
         maximumArcs: 128,
         maximumDepth: 12,
       });
-      assert.ok(fitted.success && fitted.type === "complete", "preprocessed inflection complete");
+      assert.ok(fitted.success && fitted.value.coverage === "complete", "preprocessed inflection complete");
       assert.ok(
-        fitted.arcs.length >= 2 &&
-          fitted.arcs.every(
+        fitted.value.arcs.length >= 2 &&
+          fitted.value.arcs.every(
             (arc: IAutoMovieRegisteredConicArc): boolean =>
               arc.weight > 0 && arc.maximumSampleErrorMm <= 0.001,
           ),
         "positive conic weights meeting declared tolerance",
       );
       let previous: number = origin;
-      for (const arc of fitted.arcs) {
+      for (const arc of fitted.value.arcs) {
         assert.ok(nclose(arc.domain[0], previous, 0), "no missing source interval");
         assert.ok(arc.domain[1] <= curve.breaks[0]! || arc.domain[0] >= curve.breaks[0]!, "does not cross inflection");
         previous = arc.domain[1];
@@ -68,7 +69,7 @@ describe("approximateRecoveryConicsAhn", (): void => {
       assert.ok(nclose(previous, origin + width, 0), "covers full original domain");
       const afterJet: Readonly<AutoMovieVector2Tuple> = curve.derivative(curve.breaks[0]!, 2);
       assert.ok(nclose(beforeJet[0], afterJet[0], 0) && nclose(beforeJet[1], afterJet[1], 0), "source second jet unchanged");
-      assert.equal(fitted.certified, false, "sampled fit not certified");
+      assert.equal(fitted.value.certified, false, "sampled fit not certified");
     }
   });
 
@@ -92,10 +93,10 @@ describe("approximateRecoveryConicsAhn", (): void => {
         ],
       };
       const result: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(ellipse, options);
-      assert.equal(result.success ? result.type : "refused", "complete", "ellipse complete");
-      assert.equal(result.arcs.length, 1, "ellipse single conic");
-      assert.equal(result.certified, false, "sample evidence is not a certificate");
-      const arc: IAutoMovieRegisteredConicArc = result.arcs[0]!;
+      assert.ok(result.success && result.value.coverage === "complete", "ellipse complete");
+      assert.equal(result.value.arcs.length, 1, "ellipse single conic");
+      assert.equal(result.value.certified, false, "sample evidence is not a certificate");
+      const arc: IAutoMovieRegisteredConicArc = result.value.arcs[0]!;
       assert.ok(nclose(arc.weight, Math.SQRT1_2, 1e-11), "ellipse fullness");
       for (let i: number = 0; i <= 97; ++i) {
         const q: Readonly<AutoMovieVector2Tuple> = evaluateRecoveryConicArc(arc, i / 97);
@@ -111,17 +112,17 @@ describe("approximateRecoveryConicsAhn", (): void => {
         order === 1 ? [1, 2 * t] : order === 2 ? [0, 2] : [0, 0],
     };
     const parabolic: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(parabola, options);
-    assert.equal(parabolic.success ? parabolic.type : "refused", "complete", "parabola complete");
-    assert.equal(parabolic.arcs.length, 1, "parabola single conic");
-    assert.ok(nclose(parabolic.arcs[0]!.weight, 1, 1e-12), "parabola weight");
+    assert.ok(parabolic.success && parabolic.value.coverage === "complete", "parabola complete");
+    assert.equal(parabolic.value.arcs.length, 1, "parabola single conic");
+    assert.ok(nclose(parabolic.value.arcs[0]!.weight, 1, 1e-12), "parabola weight");
     for (let i: number = 0; i <= 97; ++i) {
-      const q: Readonly<AutoMovieVector2Tuple> = evaluateRecoveryConicArc(parabolic.arcs[0]!, i / 97);
+      const q: Readonly<AutoMovieVector2Tuple> = evaluateRecoveryConicArc(parabolic.value.arcs[0]!, i / 97);
       assert.ok(nclose(q[1], q[0] * q[0], 1e-11), "parabola analytic locus");
     }
     const linear: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(createRecoveryConicLine(), options);
-    assert.equal(linear.success ? linear.type : "refused", "complete", "line complete");
-    assert.equal(linear.arcs.length, 1, "line single primitive");
-    assert.ok(nclose(linear.arcs[0]!.weight, 1, 0), "line unit weight");
+    assert.ok(linear.success && linear.value.coverage === "complete", "line complete");
+    assert.equal(linear.value.arcs.length, 1, "line single primitive");
+    assert.ok(nclose(linear.value.arcs[0]!.weight, 1, 0), "line unit weight");
     const scratch: [number, number] = [0, 0];
     const borrowed: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(
       {
@@ -139,9 +140,9 @@ describe("approximateRecoveryConicsAhn", (): void => {
     );
     scratch[0] = 999;
     scratch[1] = 999;
-    assert.equal(borrowed.success ? borrowed.type : "refused", "complete", "scratch tuple line complete");
+    assert.ok(borrowed.success && borrowed.value.coverage === "complete", "scratch tuple line complete");
     assert.ok(
-      nclose(borrowed.arcs[0]!.controls[0][0], 0, 0) && nclose(borrowed.arcs[0]!.controls[2][1], 3, 0),
+      nclose(borrowed.value.arcs[0]!.controls[0][0], 0, 0) && nclose(borrowed.value.arcs[0]!.controls[2][1], 3, 0),
       "returned controls own their coordinates",
     );
   });
@@ -157,10 +158,10 @@ describe("approximateRecoveryConicsAhn", (): void => {
       },
       options,
     );
-    assert.equal(translated.success ? translated.type : "refused", "complete", "translated line complete");
-    assert.equal(translated.arcs.length, 1, "translated line same primitive count");
+    assert.ok(translated.success && translated.value.coverage === "complete", "translated line complete");
+    assert.equal(translated.value.arcs.length, 1, "translated line same primitive count");
     assert.ok(
-      nclose(translated.arcs[0]!.controls[0][0], 1e6, 0) && nclose(translated.arcs[0]!.controls[2][1], -1e6 + 3, 0),
+      nclose(translated.value.arcs[0]!.controls[0][0], 1e6, 0) && nclose(translated.value.arcs[0]!.controls[2][1], -1e6 + 3, 0),
       "translated line source endpoints",
     );
     const leftSecondJets: string[] = [];
@@ -176,10 +177,10 @@ describe("approximateRecoveryConicsAhn", (): void => {
       },
     };
     const cornered: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(corner, options);
-    assert.equal(cornered.success ? cornered.type : "refused", "complete", "corner complete");
-    assert.equal(cornered.arcs.length, 2, "corner exact primitives");
-    assert.ok(nclose(cornered.arcs[0]!.controls[1][1], 0, 1e-12), "corner left tangent preserved");
-    assert.ok(nclose(cornered.arcs[1]!.controls[1][1], -0.5, 1e-12), "corner right tangent preserved");
+    assert.ok(cornered.success && cornered.value.coverage === "complete", "corner complete");
+    assert.equal(cornered.value.arcs.length, 2, "corner exact primitives");
+    assert.ok(nclose(cornered.value.arcs[0]!.controls[1][1], 0, 1e-12), "corner left tangent preserved");
+    assert.ok(nclose(cornered.value.arcs[1]!.controls[1][1], -0.5, 1e-12), "corner right tangent preserved");
     assert.ok(leftSecondJets.includes("left") && leftSecondJets.includes("right"), "corner second-order incident jets");
   });
 
@@ -188,23 +189,23 @@ describe("approximateRecoveryConicsAhn", (): void => {
     const before: string = JSON.stringify(options);
     const cubic: IAutoMoviePlanarCurveSource = createRecoveryConicCubic();
     const inflected: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(cubic, options);
-    assert.equal(inflected.success ? inflected.type : "refused", "complete", "inflection complete");
+    assert.ok(inflected.success && inflected.value.coverage === "complete", "inflection complete");
     assert.ok(
-      inflected.arcs.length >= 2 &&
-        inflected.arcs.every((arc: IAutoMovieRegisteredConicArc): boolean => arc.domain[1] <= 0 || arc.domain[0] >= 0),
+      inflected.value.arcs.length >= 2 &&
+        inflected.value.arcs.every((arc: IAutoMovieRegisteredConicArc): boolean => arc.domain[1] <= 0 || arc.domain[0] >= 0),
       "inflection separated",
     );
     assert.ok(
-      nclose(inflected.arcs[0]!.domain[0], -1, 0) && nclose(inflected.arcs.at(-1)!.domain[1], 1, 0),
+      nclose(inflected.value.arcs[0]!.domain[0], -1, 0) && nclose(inflected.value.arcs.at(-1)!.domain[1], 1, 0),
       "full inflection coverage",
     );
     assert.deepEqual(cubic.breaks, [0], "the source break stays intact");
 
     const convex: IAutoMoviePlanarCurveSource = createRecoveryConicConvex();
     const fitted: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(convex, options);
-    assert.equal(fitted.success ? fitted.type : "refused", "complete", "nonconic complete");
+    assert.ok(fitted.success && fitted.value.coverage === "complete", "nonconic complete");
     let previous: number = convex.domain.start;
-    for (const arc of fitted.arcs) {
+    for (const arc of fitted.value.arcs) {
       assert.ok(nclose(arc.domain[0], previous, 0), "nonconic no source gap");
       for (let i: number = 0; i <= 97; ++i) {
         const t: number = arc.domain[0] + ((arc.domain[1] - arc.domain[0]) * i) / 97;
@@ -224,11 +225,12 @@ describe("approximateRecoveryConicsAhn", (): void => {
     assert.ok(nclose(previous, convex.domain.end, 0), "nonconic reaches final endpoint");
 
     const repeated: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(convex, options);
-    assert.equal(repeated.success ? repeated.type : "refused", fitted.success ? fitted.type : "refused", "deterministic status");
-    assert.equal(repeated.arcs.length, fitted.arcs.length, "deterministic count");
-    assert.equal(repeated.queries, fitted.queries, "deterministic source queries");
-    for (const [i, arc] of repeated.arcs.entries())
-      assert.ok(nclose(arc.weight, fitted.arcs[i]!.weight, 0), "deterministic weights");
+    assert.equal(repeated.success, fitted.success, "deterministic outcome");
+    assert.equal(repeated.value.coverage, fitted.value.coverage, "deterministic coverage");
+    assert.equal(repeated.value.arcs.length, fitted.value.arcs.length, "deterministic count");
+    assert.equal(repeated.value.queries, fitted.value.queries, "deterministic source queries");
+    for (const [i, arc] of repeated.value.arcs.entries())
+      assert.ok(nclose(arc.weight, fitted.value.arcs[i]!.weight, 0), "deterministic weights");
     assert.equal(JSON.stringify(options), before, "options not mutated");
   });
 
@@ -256,9 +258,9 @@ describe("approximateRecoveryConicsAhn", (): void => {
                 : [0, 0],
     };
     const flat: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(shallow, options);
-    assert.equal(flat.success ? flat.type : "refused", "complete", "near-flat stretch complete");
+    assert.ok(flat.success && flat.value.coverage === "complete", "near-flat stretch complete");
     let reached: number = shallow.domain.start;
-    for (const arc of flat.arcs) {
+    for (const arc of flat.value.arcs) {
       assert.ok(nclose(arc.domain[0], reached, 0), "near-flat no source gap");
       for (let i: number = 0; i <= 97; ++i) {
         const t: number = arc.domain[0] + ((arc.domain[1] - arc.domain[0]) * i) / 97;
@@ -270,7 +272,7 @@ describe("approximateRecoveryConicsAhn", (): void => {
       reached = arc.domain[1];
     }
     assert.ok(nclose(reached, shallow.domain.end, 0), "near-flat reaches final endpoint");
-    const middle: IAutoMovieRegisteredConicArc | undefined = flat.arcs.find(
+    const middle: IAutoMovieRegisteredConicArc | undefined = flat.value.arcs.find(
       (arc: IAutoMovieRegisteredConicArc): boolean => arc.domain[0] === -d,
     );
     assert.ok(middle !== undefined && middle.domain[1] === d && middle.weight === 1, "near-flat middle is the collinear primitive");
@@ -281,7 +283,7 @@ describe("approximateRecoveryConicsAhn", (): void => {
       { ...options, toleranceMm: 1e-14 },
     );
     assert.ok(
-      unshifted.arcs
+      unshifted.value.arcs
         .filter((arc: IAutoMovieRegisteredConicArc): boolean => arc.domain[0] >= -d && arc.domain[1] <= d)
         .every((arc: IAutoMovieRegisteredConicArc): boolean => arc.maximumSampleErrorMm <= 1e-14),
       "curved stretch under a tighter tolerance is not a line",
@@ -299,14 +301,18 @@ describe("approximateRecoveryConicsAhn", (): void => {
       { ...options, toleranceMm: 0 },
     ]) {
       const refusal: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(convex, invalid);
-      assert.equal(refusal.success ? refusal.type : "refused", "refused", "invalid admission");
-      assert.equal(refusal.queries, 0, "admission invokes no callbacks");
+      assert.ok(!refusal.success, "invalid admission");
+      assert.equal(refusal.value.coverage, "unavailable");
+      assert.deepEqual(refusal.value.arcs, []);
+      assert.equal(refusal.value.maximumSampleErrorMm, null);
+      assert.ok(refusal.errors.length > 0, "invalid admission explained");
+      assert.equal(refusal.value.queries, 0, "admission invokes no callbacks");
     }
     const outsideBreak: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(
       { ...convex, breaks: [convex.domain.end] },
       options,
     );
-    assert.ok(!outsideBreak.success && outsideBreak.queries === 0, "a break outside the source domain refuses before sampling");
+    assert.ok(!outsideBreak.success && outsideBreak.value.queries === 0, "a break outside the source domain refuses before sampling");
     const throwing: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(
       {
         ...convex,
@@ -316,15 +322,15 @@ describe("approximateRecoveryConicsAhn", (): void => {
       },
       options,
     );
-    assert.equal(throwing.success ? throwing.type : "refused", "refused", "throwing source refused");
-    assert.ok(throwing.diagnostics.includes("Source acquisition failed"), "callback failure explained");
+    assert.ok(!throwing.success && throwing.value.coverage === "unavailable", "throwing source refused");
+    assert.ok(recoveryReasons(throwing).includes("Source acquisition failed"), "callback failure explained");
     const exhausted: IAutoMovieConicApproximation.IResult = approximateRecoveryConicsAhn(
       { ...createRecoveryConicCubic(), breaks: [] },
       { ...options, maximumArcs: 1 },
     );
-    assert.equal(exhausted.success ? exhausted.type : "refused", "refused", "unsplit inflection refused");
+    assert.ok(!exhausted.success && exhausted.value.coverage === "unavailable", "unsplit inflection refused");
     assert.ok(
-      exhausted.diagnostics.some((diagnostic: string): boolean => diagnostic.includes("budget exhausted")),
+      recoveryReasons(exhausted).some((diagnostic: string): boolean => diagnostic.includes("budget exhausted")),
       "budget limitation explained",
     );
   });
@@ -337,14 +343,15 @@ describe("approximateRecoveryConicsAhn", (): void => {
       maximumArcs: 2,
       maximumDepth: 1,
     });
-    assert.ok(complete.success && complete.type === "complete", "complete line");
-    assert.ok(partial.success && partial.type === "partial", "partial halt");
+    assert.ok(complete.success && complete.value.coverage === "complete", "complete line");
+    assert.ok(partial.success && partial.value.coverage === "partial", "partial halt");
+    assert.equal(partial.value.maximumSampleErrorMm, partial.value.arcs[0]?.maximumSampleErrorMm);
     assert.ok(
-      complete.arcs.length === 1 && nclose(complete.arcs[0]!.domain[0], 0) && nclose(complete.arcs[0]!.domain[1], 2),
+      complete.value.arcs.length === 1 && nclose(complete.value.arcs[0]!.domain[0], 0) && nclose(complete.value.arcs[0]!.domain[1], 2),
       "complete line retains the full domain",
     );
     assert.ok(
-      partial.arcs.length === 1 && nclose(partial.arcs[0]!.domain[0], 0) && nclose(partial.arcs[0]!.domain[1], 1),
+      partial.value.arcs.length === 1 && nclose(partial.value.arcs[0]!.domain[0], 0) && nclose(partial.value.arcs[0]!.domain[1], 1),
       "partial fit retains only the moving interval",
     );
   });

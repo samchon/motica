@@ -3,7 +3,7 @@ import type { IAutoMovieMotionHumanSupport } from "@automovie/interface";
 import type { IScene } from "../structures/IScene";
 import { SceneBuild } from "./SceneBuild";
 
-const { act, counter, object, person, scene }: typeof SceneBuild = SceneBuild;
+const { act, counter, object, person, scene, to }: typeof SceneBuild = SceneBuild;
 
 /**
  * A world point a look goes to.
@@ -49,7 +49,7 @@ const FEET_AND_HANDS: IAutoMovieMotionHumanSupport.IStance = {
  * The balance test's push instants, film seconds: each impulse lands as a
  * perturbation starts, so every take reads the same push.
  */
-const PUSHES: readonly [number, number, number] = [0.5, 6.5, 10.6];
+const PUSHES = { initial: 0.5, second: 6.5, third: 10.6 };
 
 /**
  * Contact and force examples: bearing on the floor, pressing a fixed load,
@@ -108,8 +108,6 @@ export const SCENES_INTERACTION: readonly IScene[] = [
   scene(
     {
       id: "stuck-sled",
-      // Pushing a stuck sled has no public template until #4944.
-      refusedUntil: 4944,
       title: "A sled that will not move",
       summary:
         "An athlete pushes a sled harder and harder, then pulls it, but it never moves.",
@@ -129,33 +127,62 @@ export const SCENES_INTERACTION: readonly IScene[] = [
           load: "light",
           moves: false,
           duration: 2,
-        }),
+        }, { anchor: "push-light" }),
         act("selfAction", { kind: "neckRoll", count: 1 }),
         act("pushPull", {
           prop: "sled",
           way: "push",
           left: "left",
           right: "right",
-          load: "heavy",
+          // 400.5 N exceeds the other published body's 0.6-body-weight traction.
+          load: "moderate",
           moves: false,
           duration: 2,
-        }),
+        }, { anchor: "push-firm" }),
         act("gesture", { kind: "shakeHead" }),
+        // Reach the far sides of the poles from a closer standing mark.
+        act("walk", { to: to(0, 0.14) }),
         act("pushPull", {
           prop: "sled",
           way: "pull",
           left: "left",
           right: "right",
-          load: "moderate",
+          load: "light",
           moves: false,
           duration: 2,
-        }),
+        }, { anchor: "pull-light" }),
         act("rest", { left: "hip", right: "hip", hold: 1.6 }),
         act("look", { target: point(0, 0.5, 0.35), duration: 1.6 }),
         act("gesture", { kind: "shrug" }),
       ]),
     ],
     [{ ...object("sled", "createSled", undefined, 0, 0.35), fixed: true }],
+  ),
+  scene(
+    {
+      id: "trailing-sled",
+      title: "Dragging a sled",
+      summary: "An athlete takes the poles behind her, pulls the sled along the floor and lets go.",
+      setting: "gym",
+      roles: { ath: "athlete" },
+      needs: [],
+      view: "side",
+    },
+    "trailing-sled",
+    [
+      person("ath", "f1", 0, 0, 0, [
+        act("pushPull", {
+          prop: "sled",
+          way: "drag",
+          left: "right",
+          right: "left",
+          load: "light",
+          to: to(0, 1.3),
+        }, { anchor: "drag" }),
+        act("stand", { hold: 0.6 }),
+      ]),
+    ],
+    [object("sled", "createSled", undefined, 0, -0.08, 180, 0, { model: "Slice", spacing: 0.45 })],
   ),
   scene(
     {
@@ -233,7 +260,7 @@ export const SCENES_INTERACTION: readonly IScene[] = [
         act(
           "perturb",
           {},
-          { sync: { of: "bi-start", event: "start", offset: PUSHES[1] } },
+          { sync: { of: "bi-start", event: "start", offset: PUSHES.second } },
         ),
         act("look", {
           target: point(1.5, 1.5, 0),
@@ -244,7 +271,7 @@ export const SCENES_INTERACTION: readonly IScene[] = [
         act(
           "perturb",
           {},
-          { sync: { of: "bi-start", event: "start", offset: PUSHES[2] } },
+          { sync: { of: "bi-start", event: "start", offset: PUSHES.third } },
         ),
         act("step", { direction: "forward", steps: 1 }),
         act("gesture", { kind: "nod" }),
@@ -257,21 +284,21 @@ export const SCENES_INTERACTION: readonly IScene[] = [
         kind: "impulse",
         subject: "bal",
         at: { type: "region", region: "sternum" },
-        time: PUSHES[0],
+        time: PUSHES.initial,
         impulse: { x: 0, y: 0, z: 3 },
       },
       {
         kind: "impulse",
         subject: "bal",
         at: { type: "region", region: "sternum" },
-        time: PUSHES[1],
+        time: PUSHES.second,
         impulse: { x: -6, y: 0, z: 0 },
       },
       {
         kind: "impulse",
         subject: "bal",
         at: { type: "region", region: "sternum" },
-        time: PUSHES[2],
+        time: PUSHES.third,
         impulse: { x: 0, y: 0, z: -24 },
       },
     ],

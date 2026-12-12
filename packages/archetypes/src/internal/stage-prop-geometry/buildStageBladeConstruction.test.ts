@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { AutoMovieEngineQuaternion } from "@automovie/engine";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
+import { isArchetypeError } from "../seeded-parameters/isArchetypeError";
 import { buildStageBladeConstruction } from "./buildStageBladeConstruction";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function blade(length: number | undefined, twoHand: boolean, edge?: readonly [number, number]) {
-  return buildStageBladeConstruction("epee", length === undefined ? {} : { length }, 1, twoHand, (builder, profile): void => {
+  return requireArchetypeFixture(buildStageBladeConstruction("epee", length === undefined ? {} : { length }, 1, twoHand, (builder, profile): void => {
     builder.ball("marker", profile.guardRadius, { x: profile.shaftRadius, y: profile.gripLength, z: profile.guardDepth });
-  }, edge);
+  }, edge));
 }
 
 function solid(archetype: ReturnType<typeof blade>, id: string) {
@@ -21,7 +22,7 @@ function solid(archetype: ReturnType<typeof blade>, id: string) {
 test("takes the silhouette's display length unless one is given, and refuses one outside 0.55-1.45 m", (): void => {
   assert.equal(blade(undefined, false).dimensions.length, 1.02);
   assert.equal(blade(1.3, false).dimensions.length, 1.3);
-  for (const length of [0.5, 1.5]) assert.throws((): unknown => blade(length, false), AutoMovieArchetypeRefusal, `${length}`);
+  for (const length of [0.5, 1.5]) assert.throws((): unknown => blade(length, false), isArchetypeError, `${length}`);
 });
 
 test("runs grip, shaft and end cap end to end with the cap's top at the length", (): void => {

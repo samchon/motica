@@ -70,7 +70,7 @@ describe("detectBodyCollision", (): void => {
   test("refuses a non-positive sample rate", (): void => {
     const zero = detectBodyCollision({ a: A(), b: B(5), sampleRate: 0 });
     assert.ok(!zero.validation.success);
-    assert.deepEqual(zero.validation.violations.map(({ kind, path }) => [kind, path]), [["range", "$input.sampleRate"]]);
+    assert.deepEqual(zero.validation.errors.map(({ kind, path }) => [kind, path]), [["range", "$input.sampleRate"]]);
   });
 
   test("conserves momentum for a rising 2 kg capsule against a static 3 kg one", (): void => {

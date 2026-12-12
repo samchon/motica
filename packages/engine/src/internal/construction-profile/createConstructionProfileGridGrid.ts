@@ -1,14 +1,16 @@
 import type {
+  AutoMovieVector3Tuple,
   IAutoMovieConstructionProfileGrid,
   IAutoMovieConstructionProfileLoop,
+  IAutoMovieGeometryError,
   IAutoMoviePreparedConstructionProfile,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
-import { AutoMovieEngineLoftAdmissionError } from "../../geometry/AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import { CREATE_CONSTRUCTION_PROFILE_GRID_CELLS } from "./CREATE_CONSTRUCTION_PROFILE_GRID_CELLS";
 import { CREATE_CONSTRUCTION_PROFILE_GRID_DEPTH } from "./CREATE_CONSTRUCTION_PROFILE_GRID_DEPTH";
-import type { CreateConstructionProfileGridPoint } from "./CreateConstructionProfileGridPoint";
 import { createConstructionProfileGridDeviation } from "./createConstructionProfileGridDeviation";
 import { createConstructionProfileGridInterleave } from "./createConstructionProfileGridInterleave";
 import { createConstructionProfileGridMiddle } from "./createConstructionProfileGridMiddle";
@@ -19,9 +21,9 @@ export function createConstructionProfileGridGrid(
   prepared: IAutoMoviePreparedConstructionProfile.IPrepared,
   loop: IAutoMovieConstructionProfileLoop,
   tolerance: number,
-): IAutoMovieConstructionProfileGrid.IGrid {
-  const first: number = 1000 * loop.domain[0];
-  const last: number = 1000 * loop.domain[1];
+): IAutoMovieResult<IAutoMovieConstructionProfileGrid.IGrid, IAutoMovieGeometryError, null> {
+  const first: number = 1000 * loop.domain.start;
+  const last: number = 1000 * loop.domain.end;
   const poles: number[] =
     loop.pole === "both"
       ? [first, last]
@@ -30,23 +32,18 @@ export function createConstructionProfileGridGrid(
         : loop.pole === "top"
           ? [last]
           : [];
-  const mid: number = createConstructionProfileGridMiddle(first, last);
-  let stations: number[] =
-    poles.length === 2
-      ? [
-          first,
-          createConstructionProfileGridMiddle(first, mid),
-          mid,
-          createConstructionProfileGridMiddle(mid, last),
-          last,
-        ]
-      : poles.length === 1
-        ? [first, mid, last]
-        : [first, last];
+  const middle = createConstructionProfileGridMiddle(first, last);
+  if (!middle.success) return middle;
+  let stations: number[] = poles.length > 0 ? [first, middle.value, last] : [first, last];
+  if (poles.length === 2) {
+    const subdivisions = createConstructionProfileGridInterleave(stations);
+    if (!subdivisions.success) return subdivisions;
+    stations = subdivisions.value;
+  }
   const phases: Map<string, number[]> = new Map();
   for (const piece of loop.pieces) {
-    const start: number = piece.clock[piece.direction === 1 ? 0 : 1];
-    const scale: number = piece.direction * (piece.clock[1] - piece.clock[0]);
+    const start: number = piece.direction === 1 ? piece.clock.start : piece.clock.end;
+    const scale: number = piece.direction * (piece.clock.end - piece.clock.start);
     const marks: Set<number> = new Set(
       prepared.surfaces.get(piece.id)!.period === undefined
         ? [0, 1]
@@ -59,55 +56,53 @@ export function createConstructionProfileGridGrid(
       [...marks].sort((a: number, b: number): number => a - b),
     );
   }
-  const cache: Map<number, Map<string, Map<number, CreateConstructionProfileGridPoint>>> = new Map();
+  const cache: Map<number, Map<string, Map<number, AutoMovieVector3Tuple>>> = new Map();
 
   /** Read a piece's world point, caching copies of successful readings. */
-  function at(piece: string, station: number, phase: number): CreateConstructionProfileGridPoint {
-    let row: Map<string, Map<number, CreateConstructionProfileGridPoint>> | undefined = cache.get(
+  function sample(piece: string, station: number, phase: number): IAutoMovieResult<null, IAutoMovieGeometryError> {
+    let row: Map<string, Map<number, AutoMovieVector3Tuple>> | undefined = cache.get(
       station,
     );
     if (row === undefined) {
       row = new Map();
       cache.set(station, row);
     }
-    let curve: Map<number, CreateConstructionProfileGridPoint> | undefined = row.get(
+    let curve: Map<number, AutoMovieVector3Tuple> | undefined = row.get(
       piece,
     );
     if (curve === undefined) {
       curve = new Map();
       row.set(piece, curve);
     }
-    const old: CreateConstructionProfileGridPoint | undefined = curve.get(
-      phase,
-    );
-    if (old !== undefined) return old;
-    const owner: IAutoMovieSolidSurface = prepared.surfaces.get(piece)!;
-    const value: readonly number[] = owner.point!(station, phase);
-    if (value.length !== 3)
-      AutoMovieEngineLoftAdmissionError.refuse(
-        "Original profile grid has no Point0.",
-      );
-    const point: CreateConstructionProfileGridPoint = [
-      value[0]!,
-      value[1]!,
-      value[2]!,
-    ];
-    curve.set(phase, point);
-    return point;
+    if (!curve.has(phase)) {
+      const owner: IAutoMovieSolidSurface = prepared.surfaces.get(piece)!;
+      const point = owner.point?.(station, phase);
+      if (point === undefined)
+        return refuseGeometry("surface", "Original profile grid has no Point0.", {
+          path: `pieces.${piece}.point`,
+          value: { station, phase },
+        });
+      if (!point.success) return point;
+      curve.set(phase, [...point.value]);
+    }
+    return { success: true, value: null };
+  }
+
+  /** Read a point admitted in the current grid's sample pass. */
+  function at(piece: string, station: number, phase: number): AutoMovieVector3Tuple {
+    return cache.get(station)!.get(piece)!.get(phase)!;
   }
 
   for (let level: number = 0; level <= CREATE_CONSTRUCTION_PROFILE_GRID_DEPTH; level++) {
-    const sampleStations: number[] = createConstructionProfileGridInterleave(
-      stations,
-    );
-    const samples: Map<string, number[]> = new Map(
-      [...phases].map(
-        ([key, values]: [string, number[]]): [string, number[]] => [
-          key,
-          createConstructionProfileGridInterleave(values),
-        ],
-      ),
-    );
+    const stationSamples = createConstructionProfileGridInterleave(stations);
+    if (!stationSamples.success) return stationSamples;
+    const sampleStations: number[] = stationSamples.value;
+    const samples: Map<string, number[]> = new Map();
+    for (const [key, values] of phases) {
+      const phaseSamples = createConstructionProfileGridInterleave(values);
+      if (!phaseSamples.success) return phaseSamples;
+      samples.set(key, phaseSamples.value);
+    }
     if (
       (stations.length - 1) *
         [...phases.values()].reduce(
@@ -116,46 +111,49 @@ export function createConstructionProfileGridGrid(
         ) >
       CREATE_CONSTRUCTION_PROFILE_GRID_CELLS
     )
-      AutoMovieEngineLoftAdmissionError.refuse(
+      return refuseGeometry(
+        "mesh",
         "Original profile grid exceeds its declared cell-work limit.",
+        { path: `loops.${loop.id}.grid`, value: { stations: stations.length, phases } },
       );
     for (const station of sampleStations)
       for (const piece of loop.pieces)
-        for (const phase of samples.get(piece.id)!)
-          at(piece.id, station, phase);
+        for (const phase of samples.get(piece.id)!) {
+          const point = sample(piece.id, station, phase);
+          if (!point.success) return point;
+        }
 
     // These checks observe every sampled source row, without turning finite observations into a topology proof.
     for (const station of sampleStations) {
       for (let i: number = 0; i < loop.pieces.length; i++)
-        createConstructionProfileGridSame(
+        if (!createConstructionProfileGridSame(
           at(loop.pieces[i]!.id, station, 1),
           at(loop.pieces[(i + 1) % loop.pieces.length]!.id, station, 0),
-          "Original loop has a mismatched boundary in its actual grid.",
-        );
+        ))
+          return refuseGeometry(
+            "construction",
+            "Original loop has a mismatched boundary in its actual grid.",
+            { path: `loops.${loop.id}.grid`, value: { station, piece: loop.pieces[i]!.id } },
+          );
       if (poles.includes(station)) {
-        const point: CreateConstructionProfileGridPoint = at(
+        const point: AutoMovieVector3Tuple = at(
           loop.pieces[0]!.id,
           station,
           0,
         );
         for (const piece of loop.pieces)
           for (const phase of samples.get(piece.id)!)
-            createConstructionProfileGridSame(
-              point,
-              at(piece.id, station, phase),
-              "Declared profile pole is not an actual point collapse at a queried original clock.",
-            );
+            if (!createConstructionProfileGridSame(point, at(piece.id, station, phase)))
+              return refuseGeometry(
+                "construction",
+                "Declared profile pole is not an actual point collapse at a queried original clock.",
+                { path: `loops.${loop.id}.pole`, value: { station, phase, piece: piece.id } },
+              );
       }
     }
     const nextStations: Set<number> = new Set(stations);
-    const nextPhases: Map<string, Set<number>> = new Map(
-      [...phases].map(
-        ([key, values]: [string, number[]]): [string, Set<number>] => [
-          key,
-          new Set(values),
-        ],
-      ),
-    );
+    const nextPhases: Map<string, Set<number>> = new Map();
+    for (const [key, values] of phases) nextPhases.set(key, new Set(values));
     let changed: boolean = false;
     for (const piece of loop.pieces) {
       const values: number[] = phases.get(piece.id)!;
@@ -165,9 +163,9 @@ export function createConstructionProfileGridGrid(
           const b: number = stations[i]!;
           const c: number = values[j - 1]!;
           const d: number = values[j]!;
-          const u: number = createConstructionProfileGridMiddle(a, b);
-          const v: number = createConstructionProfileGridMiddle(c, d);
-          const centre: CreateConstructionProfileGridPoint = at(piece.id, u, v);
+          const u: number = sampleStations[2 * i - 1]!;
+          const v: number = samples.get(piece.id)![2 * j - 1]!;
+          const centre: AutoMovieVector3Tuple = at(piece.id, u, v);
           const stationError: number = Math.max(
             ...[c, v, d].map((phase: number): number =>
               createConstructionProfileGridDeviation(
@@ -214,11 +212,14 @@ export function createConstructionProfileGridGrid(
     }
     if (!changed)
       return {
-        loop,
-        stations: stations.filter(
-          (station: number): boolean => !poles.includes(station),
-        ),
-        phases,
+        success: true,
+        value: {
+          loop,
+          stations: stations.filter(
+            (station: number): boolean => !poles.includes(station),
+          ),
+          phases,
+        },
       };
     stations = [...nextStations].sort((a: number, b: number): number => a - b);
     for (const [key, values] of nextPhases)
@@ -227,7 +228,9 @@ export function createConstructionProfileGridGrid(
         [...values].sort((a: number, b: number): number => a - b),
       );
   }
-  return AutoMovieEngineLoftAdmissionError.refuse(
+  return refuseGeometry(
+    "mesh",
     "Original profile tessellation cannot meet its sampled chord criterion within the declared refinement limit.",
+    { path: `loops.${loop.id}.grid`, value: tolerance },
   );
 }

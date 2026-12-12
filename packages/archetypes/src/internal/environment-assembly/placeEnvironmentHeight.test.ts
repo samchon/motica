@@ -5,6 +5,7 @@ import { AutoMovieEngineQuaternion, AutoMovieEngineVector3 } from "@automovie/en
 import type { IAutoMovieHeightRule, IAutoMovieTransform } from "@automovie/interface";
 
 import { placeEnvironmentHeight } from "./placeEnvironmentHeight";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function frame(x: number, y: number, z: number, yaw: number): IAutoMovieTransform {
   return {
@@ -15,13 +16,13 @@ function frame(x: number, y: number, z: number, yaw: number): IAutoMovieTransfor
 }
 
 test("raises a constant height by the frame's height", (): void => {
-  assert.deepEqual(placeEnvironmentHeight({ kind: "constant", value: 0.4 }, frame(3, 1.5, -2, 45), "a"), { kind: "constant", value: 1.9 });
+  assert.deepEqual(requireArchetypeFixture(placeEnvironmentHeight({ kind: "constant", value: 0.4 }, frame(3, 1.5, -2, 45), "a")), { kind: "constant", value: 1.9 });
 });
 
 test("moves a plane so every placed point keeps its local height plus the lift", (): void => {
   const local: IAutoMovieHeightRule = { kind: "plane", originHeight: 0.2, slopeX: 0.1, slopeZ: -0.05 };
   const placement: IAutoMovieTransform = frame(4, 1, -3, 90);
-  const placed = placeEnvironmentHeight(local, placement, "ramp");
+  const placed = requireArchetypeFixture(placeEnvironmentHeight(local, placement, "ramp"));
   assert.equal(placed.kind, "plane");
   if (placed.kind !== "plane") return;
   for (const [x, z] of [
@@ -47,7 +48,7 @@ test("shifts an unturned heightfield lattice and lifts its samples", (): void =>
     rows: 2,
     samples: [0, 0.1, 0.2, 0.3],
   };
-  const placed = placeEnvironmentHeight(local, frame(10, 1, -5, 0), "lawn");
+  const placed = requireArchetypeFixture(placeEnvironmentHeight(local, frame(10, 1, -5, 0), "lawn"));
   assert.deepEqual(placed, { ...local, originX: 11, originZ: -3, samples: [1, 1.1, 1.2, 1.3] });
 });
 
@@ -62,5 +63,8 @@ test("refuses a turned heightfield, which would need resampling", (): void => {
     rows: 2,
     samples: [0, 0, 0, 0],
   };
-  assert.throws(() => placeEnvironmentHeight(local, frame(0, 0, 0, 30), "site/lawn"), /^Error: site\/lawn\.height: place a turned lattice in world coordinates$/);
+  const result = placeEnvironmentHeight(local, frame(0, 0, 0, 30), "site/lawn");
+  assert.ok(!result.success);
+  assert.equal(result.value, null);
+  assert.match(result.errors[0]!.reason, /^site\/lawn\.height: place a turned lattice in world coordinates$/);
 });

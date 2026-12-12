@@ -34,20 +34,24 @@ describe("prepareAirborneTakeoffTrial", (): void => {
 
     // Momentum L_x = 2 * pi over 1 s on moment I_xx = 2 turns +pi rad about +X (somersault = +pi, residual = 0 against target [pi, 0, 0]).
     const target = [Math.PI, 0, 0];
-    const point = trial.evaluate([2 * Math.PI, 0, 0], target, true);
+    const evaluation = trial.evaluate([2 * Math.PI, 0, 0], target, true);
+    assert.ok(evaluation.success);
+    const point = evaluation.value;
     assert.ok(Math.abs(point.end.somersault - Math.PI) <= 1e-6);
     assert.ok(Math.abs(point.r[0]!) <= 1e-6);
     assert.ok(point.jacobian !== undefined);
 
     // Reusing the identical local momentum on a retargeted goal keeps the same flight without re-integrating!
     const reused = trial.evaluate([2 * Math.PI, 0, 0], [0, 0, 0], true, point);
-    assert.equal(reused.flight, point.flight);
-    assert.ok(Math.abs(reused.r[0]! - Math.PI) <= 1e-6);
+    assert.ok(reused.success);
+    assert.equal(reused.value.flight, point.flight);
+    assert.ok(Math.abs(reused.value.r[0]! - Math.PI) <= 1e-6);
 
     // Judged evaluation never reuses a search point and omits Newton's angle Jacobian while keeping flight variations.
     const judged = trial.evaluate([2 * Math.PI, 0, 0], target, true, point, undefined, true);
-    assert.notEqual(judged.flight, point.flight);
-    assert.equal(judged.jacobian, undefined);
+    assert.ok(judged.success);
+    assert.notEqual(judged.value.flight, point.flight);
+    assert.equal(judged.value.jacobian, undefined);
 
     trial.clear();
   });

@@ -26,15 +26,13 @@ export namespace AutoMovieArchetypeDevice {
    *   ignore the field and use their bands.
    * @param seed Numeric seed for omitted dimensions or model. Without it, bands
    *   use midpoints and catalogues use their first entry.
-   * @returns The selected device with its original `device` default ID and
-   *   local contact frames.
-   * @throws {AutoMovieArchetypeRefusal} If the kind, a consumed model or a
-   *   dimension is inadmissible.
+   * @returns The admitted model or independent authored input findings.local contact frames.
+
    */
   export function create(
     params: AutoMovieArchetypeDevice.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDevice.Affordance,
     AutoMovieArchetypeDevice.Dimension
   > {

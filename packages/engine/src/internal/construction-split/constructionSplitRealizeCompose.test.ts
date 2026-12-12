@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type {
   IAutoMovieConstructionSplit,
   IAutoMovieConstructionSplitCompose,
@@ -27,17 +28,17 @@ describe("constructionSplitRealizeCompose", () => {
   });
 
   test("refuses a host end section without a frame", () => {
-    assert.deepEqual(constructionSplitRealizeCompose(node, declared, surface, 0, null, []), {
-      success: false,
-      reason: "the host's end section has no frame",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(constructionSplitRealizeCompose(node, declared, surface, 0, null, [])),
+      "the host's end section has no frame",
+    );
   });
 
   test("refuses the first child face whose facing end section has no frame", () => {
     const read = {} as IAutoMovieConstructionSplitCompose.IChild;
-    assert.deepEqual(constructionSplitRealizeCompose(node, declared, surface, 0, basis, [face(read), face(null)]), {
-      success: false,
-      reason: "the child face right's facing end section has no frame",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(constructionSplitRealizeCompose(node, declared, surface, 0, basis, [face(read), face(null)])),
+      "the child face right's facing end section has no frame",
+    );
   });
 });

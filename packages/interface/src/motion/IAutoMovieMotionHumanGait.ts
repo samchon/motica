@@ -57,12 +57,18 @@ export namespace IAutoMovieMotionHumanGait {
     /**
      * The step-length scale, in [0.6, 1.3], as
      * `IAutoMovieMotionHumanWalkParams.stride`.
+     *
+     * @minimum 0.6
+     * @maximum 1.3
      */
     stride: number;
 
     /**
      * The arm-swing scale, in [0, 2], as
      * `IAutoMovieMotionHumanWalkParams.armSwing`.
+     *
+     * @minimum 0
+     * @maximum 2
      */
     armSwing: number;
   }
@@ -79,12 +85,18 @@ export namespace IAutoMovieMotionHumanGait {
     /**
      * The arm-swing scale, in [0, 2], as
      * `IAutoMovieMotionHumanWalkParams.armSwing`.
+     *
+     * @minimum 0
+     * @maximum 2
      */
     armSwing: number;
 
     /**
      * The elbows held out from the body, degrees in [0, 30], as
      * `IAutoMovieMotionHumanWalkParams.elbows`.
+     *
+     * @minimum 0
+     * @maximum 30
      */
     elbows: number;
   }

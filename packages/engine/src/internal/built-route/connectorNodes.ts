@@ -35,13 +35,14 @@ export function connectorNodes(
           ? 1
           : connector.landings![index - 1]!.at;
     const point: IAutoMovieVector3 = routeAt(connector.route, lengths, at);
+    const plan: IAutoMovieVector3 = planPlan(point);
     const floors: ISpaceFloors = floorsOf(space);
     const holding: IBuiltRouteFloor[] = floors.available.filter(
       (floor: IBuiltRouteFloor): boolean =>
-        holdsBuiltRouteFloorPoint(floor, planPlan(point)),
+        holdsBuiltRouteFloorPoint(floor, plan),
     );
     if (holding.length === 0) {
-      const later: ILaterFloor | null = earliest(floors.later, planPlan(point));
+      const later: ILaterFloor | null = earliest(floors.later, plan);
       faults.push({
         connector,
         blocker:
@@ -51,7 +52,7 @@ export function connectorNodes(
                 type: "unavailable-landing",
                 connector: connector.id,
                 space,
-                surface: later.floor.surface.id,
+                surface: later.surface,
                 availableFrom: later.availableFrom,
               },
       });
@@ -61,7 +62,7 @@ export function connectorNodes(
     for (const floor of holding) {
       const stand: IAutoMovieVector3 | null = approachBuiltRouteFloorPoint(
         floor,
-        planPlan(point),
+        plan,
       );
       if (stand === null) continue;
       if (!floor.headroom(stand)) {

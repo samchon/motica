@@ -15,6 +15,7 @@ export function peaked(speed: number, rise: number, follow: number): IStrikeProf
     before: rise,
     after: fall,
     degree: 6,
+    acceleration: 0,
     along: (t: number): number => {
       if (t <= -rise) return back;
       if (t <= 0) return back + risingLength * risen((t + rise) / rise);

@@ -19,12 +19,18 @@ export interface IAutoMovieMotionHumanDrape {
    */
   head?: AutoMovieHumanSide;
 
-  /** How long the body is carried after it is laid, seconds; above 0. */
+  /**
+   * How long the body is carried after it is laid, seconds; above 0.
+   *
+   * @exclusiveMinimum 0
+   */
   duration: number;
 
   /**
    * Seconds it takes to come to lie across from the entry, above 0; 0.6 when
    * absent.
+   *
+   * @exclusiveMinimum 0
    */
   lay?: number;
 }

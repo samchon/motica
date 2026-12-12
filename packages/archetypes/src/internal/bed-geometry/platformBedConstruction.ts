@@ -14,9 +14,10 @@ export function platformBedConstruction(
   kind: BedConstructionPlatformKind,
   params: Omit<AutoMovieArchetypeBed.IParams, "kind">,
   seed?: number,
-): AutoMovieArchetype<BedConstructionPlatformContact, AutoMovieArchetypeBed.Dimension> {
-  const { builder, d }: ReturnType<typeof drawBedConstruction<BedConstructionPlatformContact>> =
-    drawBedConstruction<BedConstructionPlatformContact>(kind, params, seed);
+): AutoMovieArchetype.IConstruction<BedConstructionPlatformContact, AutoMovieArchetypeBed.Dimension> {
+  const admitted = drawBedConstruction<BedConstructionPlatformContact>(kind, params, seed);
+  if (!admitted.success) return admitted;
+  const { builder, d } = admitted.value;
   const width: number = d.width!;
   const length: number = d.length!;
   const thick: number = d.thickness!;
@@ -67,5 +68,5 @@ export function platformBedConstruction(
       width: length,
       depth: width / 2,
     });
-  return builder.build(d.mass!);
+  return { success: true, value: builder.build(d.mass!) };
 }

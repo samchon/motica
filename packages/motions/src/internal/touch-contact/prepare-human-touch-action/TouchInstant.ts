@@ -4,6 +4,7 @@
 export type TouchInstant =
   | "start"
   | "approach"
+  | "lower"
   | "strokeStart"
   | "strokeEnd"
   | "relax"

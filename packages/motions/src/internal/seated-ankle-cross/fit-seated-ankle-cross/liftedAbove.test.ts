@@ -16,7 +16,9 @@ describe("liftedAbove", () => {
   const ankleY = (leg: ISeatedAnkleCrossLegPose): number =>
     Math.abs((leg.hip.flexion ?? 0) - ORIGIN);
   const within = (limit: number) => (leg: ISeatedAnkleCrossLegPose): boolean =>
-    Math.abs((leg.hip.flexion ?? 0) - ORIGIN) <= limit;
+    Math.abs((leg.hip.flexion ?? 0) - ORIGIN) <= limit &&
+    leg.hip.abduction === end.hip.abduction &&
+    (leg.hip.twist ?? 0) === 0;
 
   test("yields half the lift, the full lift, then the highest admitted pose, on each side", () => {
     const poses: ISeatedAnkleCrossLegPose[] = [...liftedAbove(end, 0, 20, within(40), ankleY)];
@@ -35,11 +37,23 @@ describe("liftedAbove", () => {
     }
   });
 
-  test("changes only the hip's flexion", () => {
+  test("keeps the knee while the admitted hip axis lifts the ankle", () => {
     for (const leg of liftedAbove(end, 0, 20, within(40), ankleY)) {
       assert.equal(leg.knee, end.knee);
       assert.equal(leg.hip.abduction, -5);
       assert.equal(leg.hip.bone, "rightUpperLeg");
+    }
+    const abduct = (leg: ISeatedAnkleCrossLegPose): number =>
+      (leg.hip.abduction ?? 0) - (end.hip.abduction ?? 0);
+    const onlyAbduction = (leg: ISeatedAnkleCrossLegPose): boolean =>
+      leg.hip.flexion === ORIGIN &&
+      (leg.hip.twist ?? 0) === 0 &&
+      Math.abs(abduct(leg)) <= 40;
+    const lateral: ISeatedAnkleCrossLegPose[] = [...liftedAbove(end, 0, 20, onlyAbduction, abduct)];
+    assert.equal(lateral.length, 3);
+    for (const leg of lateral) {
+      assert.ok(abduct(leg) >= 10);
+      assert.equal(leg.knee, end.knee);
     }
   });
 

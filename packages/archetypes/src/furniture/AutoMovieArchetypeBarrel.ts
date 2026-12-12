@@ -18,15 +18,13 @@ export namespace AutoMovieArchetypeBarrel {
    *   values. The ID defaults to `barrel`.
    * @param seed Numeric seed for omitted values. Without it the drum defaults
    *   to `DWG20459` and the keg uses its band midpoints.
-   * @returns The barrel with opposed top rim grips and an upward stacking
-   *   surface.
-   * @throws {AutoMovieArchetypeRefusal} If a variant, model or fixed dimension
-   *   is inadmissible.
+   * @returns The admitted model or independent authored input findings.surface.
+
    */
   export function create(
     params: AutoMovieArchetypeBarrel.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBarrel.Affordance,
     AutoMovieArchetypeBarrel.Dimension
   > {

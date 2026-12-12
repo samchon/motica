@@ -4,8 +4,16 @@ export interface IAutoMovieTerrainRecipeReliefRolling {
   kind: "rolling";
   /** Mean offset in metres from the module origin. The default is zero. */
   height?: number;
-  /** Maximum vertical deviation from the mean in metres, strictly positive. */
+  /**
+   * Maximum vertical deviation from the mean in metres, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   amplitude: number;
-  /** Distance in metres over which a wave repeats, strictly positive. */
+  /**
+   * Distance in metres over which a wave repeats, strictly positive.
+   *
+   * @exclusiveMinimum 0
+   */
   wavelength: number;
 }

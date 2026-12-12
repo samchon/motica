@@ -12,6 +12,6 @@ export function humanF1BreastProjectionAttachment(
     IHumanBreastProjectionParams,
     "margin" | "netStationMm" | "netPhaseRad" | "attachment"
   > = HUMAN_F1_BREAST_PROJECTION_PARAMS,
-): AutoMovieHumanF1BreastProjection.IAttachmentPlan {
+): ReturnType<typeof planHumanBreastAttachment> {
   return planHumanBreastAttachment(original, current, underbust, params);
 }

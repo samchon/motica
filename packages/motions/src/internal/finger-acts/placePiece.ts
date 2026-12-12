@@ -1,8 +1,4 @@
-import type {
-  IAutoMovieMotionHumanActionContext,
-  IAutoMovieMotionHumanPhases,
-  IAutoMovieMotionHumanPrepared,
-} from "@automovie/interface";
+import type { IAutoMovieMotionHumanActionContext } from "@automovie/interface";
 
 import { AutoMovieMotionHumanAuthoring } from "../../authoring/AutoMovieMotionHumanAuthoring";
 import { AutoMovieMotionHumanBase } from "../../authoring/AutoMovieMotionHumanBase";
@@ -17,18 +13,19 @@ export function placePiece(
   family: "dealCard" | "countMoney",
   landed: "cardLanded" | "pieceLanded",
   released: "cardDealt" | "pieceCounted",
-): IAutoMovieMotionHumanPrepared {
-  const { piece, side, bearing, target, approach, hold, recover } = context.params;
-  const phases: IAutoMovieMotionHumanPhases<
-    "start" | "approach" | typeof landed | typeof released | "end"
-  > = AutoMovieMotionHumanPhases.sequence(context, {
+): ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> {
+  const { piece, side, bearing, target, approach, hold, recover }: AutoMovieMotionHumanFingerActs.IPiecePlacement =
+    context.params;
+  const clock: ReturnType<typeof AutoMovieMotionHumanPhases.sequenceResult<"approach" | typeof landed | typeof released>> = AutoMovieMotionHumanPhases.sequenceResult(context, {
     phases: [
       { name: "approach", length: approach, fixed: true, event: false },
       { name: landed, length: hold, fixed: true },
       { name: released, length: recover, fixed: true },
     ],
   });
-  return AutoMovieMotionHumanAuthoring.prepare(context, {
+  if (!clock.success) return clock;
+  const phases: typeof clock.value = clock.value;
+  const prepared: ReturnType<typeof AutoMovieMotionHumanAuthoring.prepareResult> = AutoMovieMotionHumanAuthoring.prepareResult(context, {
     phases,
     base: AutoMovieMotionHumanBase.entered(context, { phases }),
     parts: [
@@ -49,4 +46,7 @@ export function placePiece(
     decisive: released,
     interrupts: recoveredCuts(released),
   });
+  return clock.warnings === undefined ? prepared : {
+    ...prepared, warnings: [...clock.warnings, ...(prepared.warnings ?? [])],
+  };
 }

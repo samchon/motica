@@ -11,6 +11,7 @@ import { hasStockCameraBounds } from "./hasStockCameraBounds";
 import { isDisplayed } from "./isDisplayed";
 import { listCameraSubjectMeshes } from "./listCameraSubjectMeshes";
 import { outsidePlane } from "./outsidePlane";
+import { projectedRectangle } from "./projectedRectangle";
 import { sampleCameraOcclusion } from "./sampleCameraOcclusion";
 
 /** Grade one subject and retain settled geometry when no sparse ray will run. */
@@ -30,11 +31,13 @@ export function observeCameraSubject(
   }
   if (target === undefined || !isDisplayed(scene, target)) return unavailable();
 
-  camera.updateWorldMatrix(true, false);
-  target.updateWorldMatrix(true, true);
+  if (prepared?.worldCurrent !== true) {
+    camera.updateWorldMatrix(true, false);
+    target.updateWorldMatrix(true, true);
+  }
   const meshes: Mesh[] | undefined =
     props.targetBounds === undefined && scene.overrideMaterial === null
-      ? listCameraSubjectMeshes(target, camera)
+      ? listCameraSubjectMeshes(target, camera, prepared?.three)
       : undefined;
   const bounds: Box3 | undefined =
     props.targetBounds === undefined
@@ -42,7 +45,7 @@ export function observeCameraSubject(
         ? undefined
         : boundCameraSubject(meshes)
       : copyCameraSubjectBox(props.targetBounds);
-  const projection: Matrix4 = new Matrix4().multiplyMatrices(
+  const projection: Matrix4 = prepared?.cameraScene?.projection ?? new Matrix4().multiplyMatrices(
     camera.projectionMatrix,
     camera.matrixWorldInverse,
   );
@@ -51,7 +54,7 @@ export function observeCameraSubject(
   // nothing; Three would normalize that plane by its zero length.
   if (projection.determinant() === 0) return unavailable();
 
-  const frustum: Frustum = new Frustum().setFromProjectionMatrix(
+  const frustum: Frustum = prepared?.cameraScene?.frustum ?? new Frustum().setFromProjectionMatrix(
     projection,
     camera.coordinateSystem,
     camera.reversedDepth,
@@ -73,10 +76,15 @@ export function observeCameraSubject(
                 )
             ? "crosses-side"
             : "possible";
-  if (prepared !== undefined && meshes?.every(hasStockCameraBounds)) {
+  if (prepared !== undefined && prepared.cameraScene === undefined && meshes?.every(
+    (mesh: Mesh): boolean => hasStockCameraBounds(mesh, prepared.three),
+  )) {
     prepared.meshes = meshes;
     prepared.bounds = bounds;
   }
+  if (prepared?.readScreenBox === true &&
+      (framing === "possible" || framing === "crosses-side" || framing === "outside"))
+    prepared.screenBox = projectedRectangle(bounds, projection, false);
   const triangleBudget: number = props.triangleBudget ?? 0;
   const witnesses: IAutoMovieCameraInspection.IWitnesses | undefined =
     (framing === "possible" || framing === "crosses-side") &&
@@ -90,6 +98,8 @@ export function observeCameraSubject(
           projection,
           frustum,
           triangleBudget,
+          ...(prepared?.worldCurrent === true ? { worldCurrent: true as const } : {}),
+          ...(prepared?.cameraScene === undefined ? {} : { cameraScene: prepared.cameraScene }),
         })
       : undefined;
   return AutoMovieEngineProductionValidation.classifyAutoMovieCameraInspection({

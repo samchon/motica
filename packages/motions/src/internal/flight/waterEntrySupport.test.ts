@@ -6,7 +6,8 @@ import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanProp } from "@auto
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { waterEntrySupport } from "./waterEntrySupport";
 
 const BODY: Promise<IAutoMovieMotionHumanBody> = humanFixtureBody("m-average");
@@ -38,31 +39,21 @@ describe("waterEntrySupport", () => {
       { props: [flatBoard, tiltedBoard] },
     );
 
-    assert.equal(waterEntrySupport(context, { kind: "ground" }), 0);
-    assert.equal(waterEntrySupport(context, { kind: "ground", height: 1.25 }), 1.25);
-    assert.ok(nclose(waterEntrySupport(context, { kind: "prop", subject: "board" }), 3.0, 1e-12));
+    assert.equal(requireMotionValue(waterEntrySupport(context, { kind: "ground" })), 0);
+    assert.equal(requireMotionValue(waterEntrySupport(context, { kind: "ground", height: 1.25 })), 1.25);
+    assert.ok(nclose(requireMotionValue(waterEntrySupport(context, { kind: "prop", subject: "board" })), 3.0, 1e-12));
     assert.ok(
       nclose(
-        waterEntrySupport(context, { kind: "prop", subject: "board", point: "tip" }),
+        requireMotionValue(waterEntrySupport(context, { kind: "prop", subject: "board", point: "tip" })),
         3.2,
         1e-12,
       ),
     );
 
-    assert.throws(
-      () => waterEntrySupport(context, { kind: "prop", subject: "missing" }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "support",
-    );
+    const missing = readMotionFinding(waterEntrySupport(context, { kind: "prop", subject: "missing" }));
+    assert.deepEqual([missing.kind, missing.path], ["affordance", "support"]);
 
-    assert.throws(
-      () => waterEntrySupport(context, { kind: "prop", subject: "ramp" }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "base" &&
-        error.axis === "support",
-    );
+    const tilted = readMotionFinding(waterEntrySupport(context, { kind: "prop", subject: "ramp" }));
+    assert.deepEqual([tilted.kind, tilted.path], ["base", "support"]);
   });
 });

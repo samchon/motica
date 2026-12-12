@@ -8,7 +8,7 @@ import type {
   IAutoMovieSurfaceGraphicImageUse,
   IAutoMovieTextureClosureInput,
   IAutoMovieTextureImageFacts,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationCollector,
 } from "@automovie/interface";
 
@@ -30,7 +30,7 @@ import { materialTextureSlots } from "./materialTextureSlots";
  */
 export function validateTextureAssets(
   props: IAutoMovieTextureClosureInput,
-): IAutoMovieValidation {
+): IAutoMovieConstraintValidation {
   const out: IAutoMovieViolationCollector =
     new AutoMovieEngineViolationCollector();
   const records: Map<string, IAutoMovieAssetProvenance> = new Map(

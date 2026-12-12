@@ -65,7 +65,7 @@ export namespace MotionUsage {
       const mutual: boolean = scene.composition.mutuals.some(
         (m: IPlaygroundComposition.IMutual): boolean =>
           m.name === name ||
-          PlaygroundChain.parts(m, scene.composition!.objects ?? []).some(
+          (PlaygroundChain.parts(m, scene.composition!.objects ?? []).value ?? []).some(
             ({ act }: PlaygroundChain.IPart): boolean => act.name === name,
           ),
       );

@@ -13,6 +13,8 @@ export namespace IAutoMovieInterpolateMonotone {
     /**
      * Nonempty finite strictly increasing abscissae. Query input and optional
      * repeat length use this unit.
+     *
+     * @minItems 1
      */
     knots: readonly number[];
 

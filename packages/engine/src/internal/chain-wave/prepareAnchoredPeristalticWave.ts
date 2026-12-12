@@ -1,15 +1,16 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
 import type { IAutoMovieEngineMotionChainWavePeristaltic } from "../../motion/IAutoMovieEngineMotionChainWavePeristaltic";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { IAnchoredLink } from "./IAnchoredLink";
 import { axialFrame } from "./axialFrame";
+import { straightTurns } from "./straightTurns";
 import { wrapTurns } from "./wrapTurns";
 
 /**
@@ -28,8 +29,8 @@ export function prepareAnchoredPeristalticWave(
   distances: readonly number[],
   speed: number,
 ):
-  | IAutoMovieMotionPreparationSuccess<IAutoMovieEngineMotionChainWave.IPrepared>
-  | IAutoMovieEngineRefusal<IAutoMovieEngineMotionChainWave.RefusalKind> {
+  | IAutoMovieResult.ISuccess<IAutoMovieEngineMotionChainWave.IPrepared, never>
+  | IKernelRefusal<IAutoMovieEngineMotionChainWave.RefusalKind> {
   const { wavelength, frequency, strain, duty } = wave;
   const minimum: number = 1 - strain;
   const moving: number = 1 - duty;
@@ -87,6 +88,8 @@ export function prepareAnchoredPeristalticWave(
           z: extensionRate * extension(wrapTurns(phase - link.phaseLag)),
         }));
       },
+      turns: (): IAutoMovieEngineMotionChainWave.ITurn[] =>
+        straightTurns(starts.length),
     },
   };
 

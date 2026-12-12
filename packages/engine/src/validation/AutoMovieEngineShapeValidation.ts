@@ -5,7 +5,7 @@ import type {
   IAutoMovieMesh,
   IAutoMovieMeshTopologyValidationProps,
   IAutoMovieValidateSelfIntersection,
-  IAutoMovieValidation,
+  IAutoMovieConstraintValidation,
   IAutoMovieViolationAppendRangeSink,
   IAutoMovieViolationAppendSink,
 } from "@automovie/interface";
@@ -20,8 +20,8 @@ import { validateSelfIntersection as validateSelfIntersectionImplementation } fr
 export namespace AutoMovieEngineShapeValidation {
   /**
    * Admit tuple/cardinality buffers, dense numeric elements, vertex references,
-   * skin bindings, morph targets and their drivers, and shared welded
-   * topology.
+   * skin bindings, a part skin's packing (its joints are the owning model's to
+   * judge), morph targets and their drivers, and shared welded topology.
    */
   export function validateMesh(
     mesh: IAutoMovieMesh,
@@ -38,7 +38,7 @@ export namespace AutoMovieEngineShapeValidation {
    */
   export function validateMeshTopology(
     props: IAutoMovieMeshTopologyValidationProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateMeshTopologyImplementation(props);
   }
 
@@ -84,7 +84,7 @@ export namespace AutoMovieEngineShapeValidation {
    */
   export function validateSelfIntersection(
     props: IAutoMovieValidateSelfIntersection.IProps,
-  ): IAutoMovieValidation {
+  ): IAutoMovieConstraintValidation {
     return validateSelfIntersectionImplementation(props);
   }
 }

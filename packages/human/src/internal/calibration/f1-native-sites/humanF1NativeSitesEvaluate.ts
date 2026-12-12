@@ -1,3 +1,5 @@
+import { humanCalibratedValue } from "../../result/humanCalibratedValue";
+import { humanCalibratedSection } from "../../result/humanCalibratedSection";
 import {
   AutoMovieEngineConstructionPortCurve,
   AutoMovieEngineLoftRelief,
@@ -103,8 +105,8 @@ export function humanF1NativeSitesEvaluate(input: AutoMovieHumanF1NativeSites.II
   const trunkSource: ReturnType<typeof AutoMovieEngineLoftViewSource.create> = AutoMovieEngineLoftViewSource.create(
     humanConicLoftSource(trunk),
   );
-  if (trunkSource === null || trunkSource.source === null) throw new Error("native sites need the trunk's bare source");
-  const bare = trunkSource.source;
+  if (trunkSource === null || !trunkSource.success) throw new Error("native sites need the trunk's bare source");
+  const bare = trunkSource.value;
   // Null where the bare source has no section at the station.
   function posterior(s: number): number | null {
     const values: ReturnType<typeof AutoMovieEngineLoftViewRead.values> =
@@ -145,13 +147,13 @@ export function humanF1NativeSitesEvaluate(input: AutoMovieHumanF1NativeSites.II
 
   // ISO 8559-1 5.3.4 bust point level, the bust's most anterior point (on the bare breast, not in a bra): the breast source's
   // farthest-forward point over 65 stations by 128 phases, on the trunk path.
-  const breastReader: IAutoMovieLoftViewFullSource.IReader = AutoMovieEngineLoftViewFullSource.create(
+  const breastReader: IAutoMovieLoftViewFullSource.IReader = humanCalibratedValue(AutoMovieEngineLoftViewFullSource.create(
     humanConicLoftSource(breast),
-  );
+  ));
   let apex: AutoMovieVector3Tuple | null = null;
   for (let i: number = 0; i <= 64; ++i) {
     const s: number = breastReader.domain[0] + ((breastReader.domain[1] - breastReader.domain[0]) * i) / 64;
-    const at = breastReader.pointAt(s);
+    const at: (phase: number) => readonly number[] = humanCalibratedSection(breastReader.pointAt(s));
     for (let k: number = 0; k < 128; ++k) {
       const p: readonly number[] = at((2 * Math.PI * k) / 128);
       if (apex === null || p[0]! > apex[0]) apex = [p[0]!, p[1]!, p[2]!];

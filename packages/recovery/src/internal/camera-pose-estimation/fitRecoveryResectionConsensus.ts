@@ -1,6 +1,8 @@
 import type {
+  AutoMovieRecoveryBudgetCallback,
   IAutoMovieRecoveryCameraMapBudget,
   IAutoMovieRecoveryCameraMapPolicy,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMapPose,
   IAutoMovieRecoveryMapProjection,
   IAutoMovieRecoveryResectionConsensus,
@@ -8,6 +10,7 @@ import type {
   IAutoMovieRecoveryResectionRefinement,
   IAutoMovieRecoveryResectionScore,
   IAutoMovieRecoveryResectionTrace,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { projectRecoveryMapPoint } from "../camera-calibration/projectRecoveryMapPoint";
@@ -31,10 +34,10 @@ export function fitRecoveryResectionConsensus(
   inverse: readonly number[],
   policy: IAutoMovieRecoveryCameraMapPolicy,
   budget: IAutoMovieRecoveryCameraMapBudget,
-  checkpoint: () => void,
-  onProposal: (() => void) | undefined = (): void => {},
+  checkpoint: AutoMovieRecoveryBudgetCallback.Checkpoint,
+  onProposal: AutoMovieRecoveryBudgetCallback.Checkpoint = (): undefined => undefined,
   onTrace?: ((event: IAutoMovieRecoveryResectionTrace) => void) | undefined,
-): IAutoMovieRecoveryResectionConsensus {
+): IAutoMovieResult<IAutoMovieRecoveryResectionConsensus, IAutoMovieRecoveryError.IInterruption> {
   if (points.length !== pixels.length)
     throw new Error("camera-map: paired resection population required");
   const emit: ((event: IAutoMovieRecoveryResectionTrace) => void) | undefined =
@@ -81,13 +84,34 @@ export function fitRecoveryResectionConsensus(
     required: number = Infinity;
   let stable: boolean = false;
   let refinement: IAutoMovieRecoveryResectionRefinement.IResult | null = null;
+  function finish(refusalReasons: string[]): IAutoMovieRecoveryResectionConsensus {
+    return {
+      pose: refusalReasons.length === 0 ? pose : null,
+      indices: best.indices,
+      trials,
+      requiredTrials: required !== Infinity ? required : null,
+      localRefinements,
+      numericalRefusals,
+      finalRefits,
+      stable,
+      refusalReasons,
+      refinement,
+    };
+  }
+  function refuse(
+    failure: IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IInterruption>,
+  ): IAutoMovieResult.IFailure<IAutoMovieRecoveryResectionConsensus, IAutoMovieRecoveryError.IInterruption> {
+    return { ...failure, value: finish(failure.errors.map(({ reason }): string => reason)) };
+  }
   while (
     points.length >= 6 &&
     trials < budget.maxResectionTrials &&
     (trials < budget.minimumResectionTrials || trials < required)
   ) {
-    checkpoint();
-    onProposal();
+    const polled: ReturnType<typeof checkpoint> = checkpoint();
+    if (polled?.success === false) return refuse(polled);
+    const proposed: ReturnType<typeof onProposal> = onProposal();
+    if (proposed?.success === false) return refuse(proposed);
     const sample: number[] = sampleRecoveryCameraIndices(
       points.length,
       6,
@@ -164,7 +188,8 @@ export function fitRecoveryResectionConsensus(
         numericalRefusals++;
         localError = error instanceof Error ? error.message : String(error);
       }
-      checkpoint();
+      const checked: ReturnType<typeof checkpoint> = checkpoint();
+      if (checked?.success === false) return refuse(checked);
       if (local?.converged) {
         const fitted: IAutoMovieRecoveryResectionScore = score(local.pose);
         if (
@@ -207,7 +232,8 @@ export function fitRecoveryResectionConsensus(
     }
   }
   while (pose !== null && best.indices.length >= 6 && finalRefits < 3) {
-    checkpoint();
+    const starting: ReturnType<typeof checkpoint> = checkpoint();
+    if (starting?.success === false) return refuse(starting);
     finalRefits++;
     const beforePose: IAutoMovieRecoveryMapPose = pose;
     const before: IAutoMovieRecoveryResectionScore = best;
@@ -250,7 +276,8 @@ export function fitRecoveryResectionConsensus(
       break;
     }
     refinement = finalFit!;
-    checkpoint();
+    const completed: ReturnType<typeof checkpoint> = checkpoint();
+    if (completed?.success === false) return refuse(completed);
     if (!refinement.converged) {
       emit?.({
         phase: "final-refit",
@@ -313,16 +340,5 @@ export function fitRecoveryResectionConsensus(
     trials < Math.max(required, budget.minimumResectionTrials)
   )
     refusalReasons.push("resection-trial-target-not-met");
-  return {
-    pose: refusalReasons.length === 0 ? pose : null,
-    indices: best.indices,
-    trials,
-    requiredTrials: required !== Infinity ? required : null,
-    localRefinements,
-    numericalRefusals,
-    finalRefits,
-    stable,
-    refusalReasons,
-    refinement,
-  };
+  return { success: true, value: finish(refusalReasons) };
 }

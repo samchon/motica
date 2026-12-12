@@ -49,4 +49,59 @@ describe("prepareChart", () => {
     // The alternate branch reads the middle axis turned by a half turn, past every cone.
     assert.equal(prepareChart(FREE, undefined, true)(READING, cone), "all");
   });
+
+  // #4369: a hip's external rotation rises from 30 degrees straight to 60
+  // flexed 90. The twist's sinusoid bounds read the widest interval, 60, at
+  // every flexion; the chart reads the ceiling at the flexion the swivel
+  // reads, as the clamp does, so a continued fit's arc vanishes where the
+  // joint cannot turn.
+  test("refuses the swivels past a flexed ceiling at the flexion they read", () => {
+    const hip: IAutoMovieJointConstraint = {
+      flexion: { min: -30, max: 120 },
+      abduction: null,
+      twist: { min: -30, max: 30 },
+      twistFlexed: { flexion: 90, max: 60 },
+    };
+    for (const [flexion, admitted, refused] of [
+      [0, [20, 340], [40, 90]],
+      [45, [40, 340], [50, 90]],
+      [90, [50, 340], [70, 90]],
+    ] as const) {
+      const radians: number = (flexion * Math.PI) / 180;
+      const reading: IReading = {
+        ...READING,
+        flexion: {
+          type: "outer",
+          y: { a: Math.sin(radians), b: 0, c: 0 },
+          x: { a: Math.cos(radians), b: 0, c: 0 },
+          turn: 1,
+        },
+      };
+      const arcs = prepareChart(hip, undefined, false)(reading, null);
+      for (const degrees of admitted)
+        assert.equal(refuses(arcs, degrees), false, `flexed ${flexion}, swivel ${degrees}`);
+      for (const degrees of refused)
+        assert.equal(refuses(arcs, degrees), true, `flexed ${flexion}, swivel ${degrees}`);
+    }
+  });
+
+  test("refuses the swivels past a flexed abduction ceiling at the flexion they read", () => {
+    const hip: IAutoMovieJointConstraint = {
+      flexion: { min: -30, max: 120 },
+      abduction: { min: -30, max: 45 },
+      abductionFlexed: { flexion: 90, max: 60 },
+      twist: null,
+    };
+    // The abduction reads the swivel itself through its sine.
+    const abducted: IReading = { ...READING, abduction: { type: "middle", sine: SIN } };
+    const straight = prepareChart(hip, undefined, false)(abducted, null);
+    assert.equal(refuses(straight, 40), false);
+    assert.equal(refuses(straight, 50), true);
+    const flexed = prepareChart(hip, undefined, false)(
+      { ...abducted, flexion: { type: "outer", y: ONE, x: ZERO, turn: 1 } },
+      null,
+    );
+    assert.equal(refuses(flexed, 50), false);
+    assert.equal(refuses(flexed, 70), true);
+  });
 });

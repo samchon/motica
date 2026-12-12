@@ -1,18 +1,22 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieAffordance,
+  IAutoMovieArchetypeError,
   IAutoMovieBuiltElement,
   IAutoMovieBuiltOpening,
   IAutoMovieBuiltSpace,
   IAutoMovieBuiltSurface,
+  IAutoMovieGeometryError,
   IAutoMovieModel,
   IAutoMovieModelPart,
   IAutoMoviePropSpec,
+  IAutoMovieResult,
   IAutoMovieTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import type { IBuildLiftEnvironmentProps } from "./IBuildLiftEnvironmentProps";
 import type { IBuildLiftEnvironmentResult } from "./IBuildLiftEnvironmentResult";
 import type { ILiftStopHeightsStop } from "./ILiftStopHeightsStop";
@@ -37,7 +41,7 @@ import { liftShaftParts } from "./liftShaftParts";
  */
 export function buildLiftEnvironment(
   props: IBuildLiftEnvironmentProps,
-): IBuildLiftEnvironmentResult {
+): IAutoMovieResult<IBuildLiftEnvironmentResult, IAutoMovieArchetypeError | IAutoMovieGeometryError, null> {
   const { context, car, gap, landingDepth, stops, first } = props;
   const root: string = "shaft";
   const minimum: number = stops[0]!.height;
@@ -51,9 +55,15 @@ export function buildLiftEnvironment(
   const side: ReturnType<typeof boxPart> = boxPart(car, "side-left");
   const wallThickness: number = side.geometry.shape.width;
   if (gap <= leafThickness)
-    throw new Error(
-      `Lift ${context.id} gap must exceed the cab leaf thickness of ${leafThickness} metres.`,
-    );
+    return refuseArchetypeOperation({
+      archetype: "lift",
+      axis: "gap",
+      kind: "parameter",
+      value: gap,
+      reason: `Lift ${context.id} gap must exceed the cab leaf thickness of ${leafThickness} metres.`,
+      fix: "Increase the gap beyond the cab leaf thickness.",
+      feasible: { kind: "range", minimum: leafThickness, maximum: null, open: "minimum", unit: "m" },
+    });
   const shaftWidth: number =
     2 * (Math.max(width / 2 + wallThickness, aperture) + gap + wallThickness);
   const back: number = -depth - 2 * wallThickness - gap;
@@ -62,26 +72,24 @@ export function buildLiftEnvironment(
   const top: number = maximum + car.dimensions.height! + 2 * wallThickness;
   const shaftHeight: number = top - bottom;
   const floorMaterial: string | null = boxPart(car, "floor").material;
-  const walls: IAutoMovieModel = isolated(
-    car,
-    `${context.id}/walls`,
-    liftShaftParts({
-      width: shaftWidth,
-      height: shaftHeight,
-      thickness: wallThickness,
-      openings: stops.map((sill) => ({
-        id: sill.id,
-        x: (shaftWidth - aperture) / 2,
-        y: sill.height - bottom,
-        width: aperture,
-        height: doorHeight,
-      })),
-      centerY: (top + bottom) / 2,
-      front,
-      back,
-      material: side.material,
-    }),
-  );
+  const shaft = liftShaftParts({
+    width: shaftWidth,
+    height: shaftHeight,
+    thickness: wallThickness,
+    openings: stops.map((sill) => ({
+      id: sill.id,
+      x: (shaftWidth - aperture) / 2,
+      y: sill.height - bottom,
+      width: aperture,
+      height: doorHeight,
+    })),
+    centerY: (top + bottom) / 2,
+    front,
+    back,
+    material: side.material,
+  });
+  if (!shaft.success) return shaft;
+  const walls: IAutoMovieModel = isolated(car, `${context.id}/walls`, shaft.value);
   const cab: IAutoMovieModel = isolated(
     car,
     `${context.id}/cab`,
@@ -286,7 +294,7 @@ export function buildLiftEnvironment(
     );
   }
   const rise: number = maximum - minimum;
-  return {
+  const value: IBuildLiftEnvironmentResult = {
     anchors,
     props: runtimeProps,
     environment: {
@@ -384,4 +392,5 @@ export function buildLiftEnvironment(
       ),
     },
   };
+  return { success: true, value, warnings: shaft.warnings };
 }

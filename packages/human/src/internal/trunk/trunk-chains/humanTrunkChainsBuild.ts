@@ -1,10 +1,12 @@
 import { AutoMovieEngineSeamStation } from "@automovie/engine";
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanShoulderRing,
   IAutoMovieHumanTrunkChains,
   IAutoMovieHumanTrunkLandmarks,
   IAutoMovieHumanTrunkSolution,
   IAutoMovieLoftChain,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanShoulderRingPrepareControls } from "../../arm/shoulder-ring/humanShoulderRingPrepareControls";
@@ -25,14 +27,16 @@ import { humanTrunkRowsStations } from "../trunk-rows/humanTrunkRowsStations";
 export function humanTrunkChainsBuild(
   solution: IAutoMovieHumanTrunkSolution,
   sampling: IAutoMovieHumanTrunkChains.ISampling,
-): IAutoMovieHumanTrunkChains.BuildResult {
+): IAutoMovieResult<IAutoMovieHumanTrunkChains.IChains, IAutoMovieGeometryError, null> {
   const l: IAutoMovieHumanTrunkLandmarks = solution.landmarks;
-  const neck: IAutoMovieLoftChain | undefined =
-    solution.neck ?? solution.rawNeck?.();
-  if (neck === undefined)
+  const original: IAutoMovieResult<IAutoMovieLoftChain, IAutoMovieGeometryError, null> | undefined =
+    solution.neck === null ? solution.rawNeck?.() : { success: true, value: solution.neck };
+  if (original === undefined)
     throw new Error(
       "The explicit legacy trunk loft has no actual neck supplier",
     );
+  if (!original.success) return original;
+  const neck: IAutoMovieLoftChain = original.value;
   if (
     neck.basis !== "spline" ||
     neck.order !== HUMAN_TRUNK_QUADRANT_ORDER
@@ -40,8 +44,10 @@ export function humanTrunkChainsBuild(
     throw new Error(
       "The old trunk boundary requires the same periodic spline basis and control order as its actual neck",
     );
-  const top: IAutoMovieLoftChain.ILayer =
-    humanTrunkNeckSeatLayer(neck);
+  const seat: ReturnType<typeof humanTrunkNeckSeatLayer> = humanTrunkNeckSeatLayer(neck);
+  const warnings: IAutoMovieGeometryError[] = [...(original.warnings ?? []), ...(seat.warnings ?? [])];
+  if (!seat.success) return { ...seat, warnings };
+  const top: IAutoMovieLoftChain.ILayer = seat.value;
   function spacing(): number {
     return HUMAN_TRUNK_ROWS_MAX_GAP;
   }
@@ -121,8 +127,12 @@ export function humanTrunkChainsBuild(
     humanShoulderRingPrepareControls(shoulder),
   );
 
-  return [
-    { ...trunk, layers: trunk.layers.slice(0, vault + 1) },
-    { ...upper, layers: upper.layers.slice(vault) },
-  ];
+  return {
+    success: true,
+    warnings,
+    value: {
+      trunk: { ...trunk, layers: trunk.layers.slice(0, vault + 1) },
+      upper: { ...upper, layers: upper.layers.slice(vault) },
+    },
+  };
 }

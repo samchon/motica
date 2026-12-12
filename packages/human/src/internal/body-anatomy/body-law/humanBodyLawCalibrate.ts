@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyLane,
   IAutoMovieHumanBodyLaw,
   IAutoMovieHumanParameters,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanBodyLaneRealize } from "../body-lane/humanBodyLaneRealize";
@@ -21,14 +23,16 @@ import { humanBodyLawDefine } from "./humanBodyLawDefine";
  */
 export function humanBodyLawCalibrate(
   params: IAutoMovieHumanParameters,
-): IAutoMovieHumanBodyLaw.IOutput {
-  const definition: IAutoMovieHumanBodyLaw.IDefinition = humanBodyLawDefine(
+): IAutoMovieResult<IAutoMovieHumanBodyLaw.IOutput, IAutoMovieGeometryError, null> {
+  const authored = humanBodyLawDefine(
     params,
   );
+  if (!authored.success) return authored;
+  const definition = authored.value;
   const { standing, head: headLane, skeleton } = definition;
   const lane: IAutoMovieHumanBodyLane.IOutput =
     humanBodyLaneRealize(definition.lane);
-  return {
+  const value: IAutoMovieHumanBodyLaw.IOutput = {
     body: {
       ...standing,
       chains: lane.chains,
@@ -55,4 +59,5 @@ export function humanBodyLawCalibrate(
     },
     vermilion: headLane.vermilion,
   };
+  return { success: true, value };
 }

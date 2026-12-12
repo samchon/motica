@@ -8,7 +8,8 @@ export function prepareHumanSimulationCoverage(
 ): (t: number) => boolean {
   if (member === undefined) return (): boolean => false;
   const { end, last }: IHumanSimulationReading = reading;
-  const start: number = reading.record.window.start;
+  const start: number = reading.start;
+  if (reading.record === null) return (t: number): boolean => start <= t && t <= end;
   return last
     ? (t: number): boolean => start <= t
     : (t: number): boolean => start <= t && t < end;

@@ -1,9 +1,8 @@
-
 import { vclose } from "@automovie/config";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { prepareHumanDrivenProp } from "./prepareHumanDrivenProp";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 
 describe("prepareHumanDrivenProp", () => {
   const identity = { x: 0, y: 0, z: 0, w: 1 };
@@ -31,8 +30,8 @@ describe("prepareHumanDrivenProp", () => {
         frame: (t) => ({ position: { x: 0, y: 0, z: 4 + (t - 2) }, rotation: identity }),
       },
     ]);
-    driven.admit();
-    driven.settle();
+    assert.ok(driven.admit().success);
+    assert.ok(driven.settle().success);
     assert.equal(driven.spans().length, 2);
     // Past span end (t = 6.0 >= 4.0), holds the settled endpoint at t = 4.0 => z = 6.
     assert.ok(vclose(driven.at(6.0)!.frame(6.0).position, { x: 0, y: 0, z: 6 }, 1e-12));
@@ -45,12 +44,13 @@ describe("prepareHumanDrivenProp", () => {
         frame: () => ({ position: { x: 0, y: 0, z: 0 }, rotation: identity }),
       },
     ]);
-    assert.throws(
-      () => driven.admit(),
-      (err: unknown) =>
-        err instanceof AutoMovieMotionHumanRefusal &&
-        err.kind === "channel" &&
-        err.axis === "props.cart.track",
-    );
+    const conflict: ReturnType<typeof readMotionFinding> = readMotionFinding(driven.admit());
+    assert.equal(conflict.kind, "channel");
+    assert.equal(conflict.axis, "props.cart.track");
+    assert.equal(conflict.location?.filmTime, 1.5);
+    assert.equal(driven.at(1.75)?.start, 0.5);
+    assert.equal(readMotionFinding(driven.settle()).axis, conflict.axis);
+    assert.equal(driven.spans().length, 1);
+    assert.ok(vclose(driven.at(3)!.frame(3).position, { x: 0, y: 0, z: 4 }, 1e-12));
   });
 });

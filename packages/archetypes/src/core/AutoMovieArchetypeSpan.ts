@@ -8,6 +8,7 @@ import { laySpanArchetype } from "../internal/articulated-placement/laySpanArche
 import { locateSpanArchetype } from "../internal/articulated-placement/locateSpanArchetype";
 import { preparePoseSpanArchetype } from "../internal/articulated-placement/preparePoseSpanArchetype";
 import { stateSpanArchetype } from "../internal/articulated-placement/stateSpanArchetype";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * A taut line between two frames of a model that move apart: a bowstring from a
@@ -119,7 +120,7 @@ export namespace AutoMovieArchetypeSpan {
    * @param parts The posed parts.
    * @param affordances The posed affordances.
    * @returns The point in the model's space.
-   * @throws {AutoMovieArchetypeRefusal} When the end names a part or affordance
+   * The failure reports these input findings. When the end names a part or affordance
    *   the model lacks, listing those it has.
    */
   export function locate(
@@ -127,7 +128,7 @@ export namespace AutoMovieArchetypeSpan {
     end: IEnd,
     parts: readonly IAutoMovieModelPart[],
     affordances: readonly IAutoMovieAffordance[],
-  ): IAutoMovieVector3 {
+  ): AutoMovieArchetype.IAdmission<IAutoMovieVector3> {
     return locateSpanArchetype(archetype, end, parts, affordances);
   }
 
@@ -139,7 +140,7 @@ export namespace AutoMovieArchetypeSpan {
    * @param parts The posed parts.
    * @param affordances The posed affordances.
    * @returns Its state.
-   * @throws {AutoMovieArchetypeRefusal} For a missing anchor, coincident or
+   * The failure reports these input findings. For a missing anchor, coincident or
    *   unrepresentable geometry or invalid physical radius, rest length or held
    *   extension.
    */
@@ -148,7 +149,7 @@ export namespace AutoMovieArchetypeSpan {
     span: ISpan,
     parts: readonly IAutoMovieModelPart[],
     affordances: readonly IAutoMovieAffordance[],
-  ): IState {
+  ): AutoMovieArchetype.IAdmission<IState> {
     return stateSpanArchetype(archetype, span, parts, affordances);
   }
 
@@ -161,7 +162,7 @@ export namespace AutoMovieArchetypeSpan {
    * @param affordances The posed affordances.
    * @returns New parts, each span's part replaced; the others as given, the
    *   list itself when there is no span.
-   * @throws {AutoMovieArchetypeRefusal} As `locate` does, or when a span's ends
+   * The failure reports these input findings. As `locate` does, or when a span's ends
    *   meet, which leaves no line to draw.
    */
   export function lay(
@@ -169,7 +170,7 @@ export namespace AutoMovieArchetypeSpan {
     spans: readonly ISpan[],
     parts: IAutoMovieModelPart[],
     affordances: readonly IAutoMovieAffordance[],
-  ): IAutoMovieModelPart[] {
+  ): AutoMovieArchetype.IAdmission<IAutoMovieModelPart[]> {
     return laySpanArchetype(archetype, spans, parts, affordances);
   }
 
@@ -182,7 +183,7 @@ export namespace AutoMovieArchetypeSpan {
    * @param affordances Current contact frames, with held origins already
    *   placed.
    * @returns Line parts and matching grip frames without mutating inputs.
-   * @throws {AutoMovieArchetypeRefusal} For invalid geometry, missing anchors
+   * The failure reports these input findings. For invalid geometry, missing anchors
    *   or incompatible line directions sharing one grip.
    */
   export function pose(
@@ -190,16 +191,22 @@ export namespace AutoMovieArchetypeSpan {
     spans: readonly ISpan[],
     parts: IAutoMovieModelPart[],
     affordances: IAutoMovieAffordance[],
-  ): IPose {
+  ): AutoMovieArchetype.IAdmission<IPose> {
     return preparePose(archetype, spans, parts)(parts, affordances);
   }
+
+  /** Resolves the line geometry and held frames for one posed model. */
+  export type Pose = (
+    parts: IAutoMovieModelPart[],
+    affordances: IAutoMovieAffordance[],
+  ) => AutoMovieArchetype.IAdmission<IPose>;
 
   /** Prepare the fixed line attachment order for the same model's poses. */
   export function preparePose(
     archetype: string,
     spans: readonly ISpan[],
     rest: readonly IAutoMovieModelPart[],
-  ): (parts: IAutoMovieModelPart[], affordances: IAutoMovieAffordance[]) => IPose {
+  ): Pose {
     return preparePoseSpanArchetype(archetype, spans, rest);
   }
 }

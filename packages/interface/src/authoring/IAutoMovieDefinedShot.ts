@@ -5,8 +5,10 @@ import type { IAutoMovieShotDefinition } from "./IAutoMovieShotDefinition";
  *
  * Id, staged scene, measurable contract and builder travel together, so the
  * source boundary can bind module path, export name and artifact identity.
- * compileDefinedShot turns a blank id, scene or contract beat into a
- * registration-invalid diagnostic without invoking the builder.
+ * compileDefinedShot judges none of them before it invokes the builder: it
+ * gives the id to the compiled shot and its contract as written, and refuses
+ * with `contract-mismatch` a returned program whose scene id or beat differs
+ * from the registration's.
  */
 export interface IAutoMovieDefinedShot<
   Context = undefined,

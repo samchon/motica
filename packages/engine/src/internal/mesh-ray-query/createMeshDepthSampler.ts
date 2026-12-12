@@ -10,7 +10,7 @@ import type { IProjectedTriangle } from "./IProjectedTriangle";
 export function createMeshDepthSampler(
   mesh: IAutoMovieMesh,
   axis: "x" | "y" | "z",
-): IAutoMovieCreateMeshDepthSampler.IResult {
+): IAutoMovieCreateMeshDepthSampler.Sample {
   const axes: readonly number[] = {
     x: [1, 2, 0],
     y: [2, 0, 1],

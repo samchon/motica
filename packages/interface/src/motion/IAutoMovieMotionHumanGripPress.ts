@@ -9,6 +9,8 @@ export interface IAutoMovieMotionHumanGripPress {
   /**
    * How far it is pushed in, metres, positive; the target articulation's own
    * `travel` when absent.
+   *
+   * @exclusiveMinimum 0
    */
   travel?: number;
 }

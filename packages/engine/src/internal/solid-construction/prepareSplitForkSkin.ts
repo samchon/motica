@@ -1,5 +1,7 @@
 import type {
   IAutoMovieConstructionSplitSeam,
+  IAutoMovieGeometryError,
+  IAutoMovieResult,
   IAutoMovieSolidSurface,
 } from "@automovie/interface";
 
@@ -16,6 +18,10 @@ import { prepareSplitForkSkinMultiply } from "./prepareSplitForkSkinMultiply";
 import { prepareSplitForkSkinPlaneWindow } from "./prepareSplitForkSkinPlaneWindow";
 import { stationWindow } from "./stationWindow";
 
+interface IPreparedSplitForkSkin {
+  carry(surface: IAutoMovieSolidSurface, length: number, reverse: boolean): IAutoMovieSolidSurface;
+}
+
 /**
  * Carry the actual host skin across the fork in its chart, then change its
  * normal height by the seam's distance from that continuation. Express the
@@ -29,29 +35,17 @@ export function prepareSplitForkSkin(
   inward: 1 | -1,
   phases: PrepareSplitForkSkinPair,
   seam: IAutoMovieConstructionSplitSeam.ISeam,
-): {
-  carry(
-    surface: IAutoMovieSolidSurface,
-    length: number,
-    reverse: boolean,
-  ): IAutoMovieSolidSurface;
-} {
+): IAutoMovieResult<IPreparedSplitForkSkin, IAutoMovieGeometryError, null> {
   // Limit the continuation to the junction. The rest of the band uses its
   // authored strip. Use the length of this seam to scale the window.
   const radius: number = seam.length / 32;
-  const forks: IPrepareSplitForkSkinFork[] = phases.map(
-    (phase: number, i: number): IPrepareSplitForkSkinFork =>
-      prepareSplitForkSkinFork(
-        host,
-        station,
-        inward,
-        phase,
-        seam,
-        i === 0,
-        radius,
-      ),
-  );
-  return {
+  const forks: IPrepareSplitForkSkinFork[] = [];
+  for (const [index, phase] of phases.entries()) {
+    const fork = prepareSplitForkSkinFork(host, station, inward, phase, seam, index === 0, radius);
+    if (!fork.success) return fork;
+    forks.push(fork.value);
+  }
+  return { success: true, value: {
     carry(
       surface: IAutoMovieSolidSurface,
       length: number,
@@ -59,9 +53,10 @@ export function prepareSplitForkSkin(
     ): IAutoMovieSolidSurface {
       const arc: PrepareSplitForkSkinPair = reverse ? [phases[1], phases[0] + PREPARE_SPLIT_FORK_SKIN_TURN] : phases;
       const limit: number = Math.min(1.65 * radius, length);
-      const jet = (u: number, v: number): PrepareSplitForkSkinJet => {
-        const stock: PrepareSplitForkSkinJet = surface.jet(u, v);
-        if (u < 0 || u >= limit) return stock;
+      const jet = (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => {
+        const sampled = surface.jet(u, v);
+        if (!sampled.success || u < 0 || u >= limit) return sampled;
+        const stock: PrepareSplitForkSkinJet = sampled.value;
         const curtain: PrepareSplitForkSkinField = stationWindow(u, limit);
         for (const chart of forks) {
           const radial: PrepareSplitForkSkinField = prepareSplitForkSkinPlaneWindow(chart, stock, radius);
@@ -71,13 +66,12 @@ export function prepareSplitForkSkin(
             u === 0 && clock <= Math.PI
               ? arc[0] + ((arc[1] - arc[0]) * clock) / Math.PI
               : undefined;
-          const { station: s, distance: d }: IPrepareSplitForkSkinReading = chart.read(
-            stock,
-            phase,
-          );
-          const [h, h1, h2]: [number, number, number] = chart.seamDistance(
-            s[0],
-          );
+          const projected = chart.read(stock, phase);
+          if (!projected.success) return projected;
+          const { station: s, distance: d }: IPrepareSplitForkSkinReading = projected.value;
+          const distance = chart.seamDistance(s[0]);
+          if (!distance.success) return distance;
+          const { value: h, first: h1, second: h2 } = distance.value;
           const lift: PrepareSplitForkSkinField = prepareSplitForkSkinMultiply(prepareSplitForkSkinMultiply(radial, curtain), [
             d[0] - h,
             d[1] - h1 * s[1],
@@ -88,24 +82,27 @@ export function prepareSplitForkSkin(
           ]);
           const move = (p: PrepareSplitForkSkinVec, amount: number): PrepareSplitForkSkinVec =>
             V.add(p, V.scale(chart.normal, amount));
-          return {
+          return { ...sampled, value: {
             p: u === 0 ? stock.p : move(stock.p, lift[0]),
             u: move(stock.u, lift[1]),
             v: u === 0 ? stock.v : move(stock.v, lift[2]),
             uu: move(stock.uu, lift[3]),
             uv: move(stock.uv, lift[4]),
             vv: u === 0 ? stock.vv : move(stock.vv, lift[5]),
-          };
+          } };
         }
-        return stock;
+        return sampled;
       };
       return {
         ...surface,
         jet,
         ...(surface.point === undefined
           ? {}
-          : { point: (u: number, v: number): PrepareSplitForkSkinVec => jet(u, v).p }),
+          : { point: (u: number, v: number) => {
+              const sampled = jet(u, v);
+              return sampled.success ? { ...sampled, value: sampled.value.p } : sampled;
+            } }),
       };
     },
-  };
+  } };
 }

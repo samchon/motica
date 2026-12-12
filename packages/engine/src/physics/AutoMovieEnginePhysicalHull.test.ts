@@ -146,7 +146,7 @@ describe("AutoMovieEnginePhysicalHull.createShapeFactory", (): void => {
       ),
       vertices,
     );
-    const scalar: AutoMovieEnginePhysics.ISegmentDistance =
+    const scalar: AutoMovieEnginePhysics.SegmentDistance =
       AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(native)(still);
     const inward: IAutoMovieVector3 = { x: 0, y: 0, z: 0.07 };
     assert.equal(native.transform.rotation, factory.rotation);
@@ -256,11 +256,11 @@ describe("AutoMovieEnginePhysicalHull.createShapeFactory", (): void => {
     };
     const turnedHull: IAutoMoviePhysicalShape = hullOf(vertices, transform);
     const turnedBox: IAutoMoviePhysicalShape = boxOf(half, transform);
-    const hullDistance: AutoMovieEnginePhysics.ISegmentDistance =
+    const hullDistance: AutoMovieEnginePhysics.SegmentDistance =
       AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(turnedHull)(
         pose,
       );
-    const boxDistance: AutoMovieEnginePhysics.ISegmentDistance =
+    const boxDistance: AutoMovieEnginePhysics.SegmentDistance =
       AutoMovieEnginePhysics.preparePhysicalShapeSegmentDistance(turnedBox)(pose);
     // The composed centre is (1.3, 1.8, 2.9), with world X half extent 0.1.
     function faceParallel(x: number, expected: number): boolean {

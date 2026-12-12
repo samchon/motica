@@ -4,6 +4,7 @@ import type { IAutoMovieAffordance, IAutoMovieModelPart, IAutoMovieVector3 } fro
 
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeCar } from "../../vehicles/AutoMovieArchetypeCar";
 import { CAR_RECIPE_UNITS } from "./CAR_RECIPE_UNITS";
 import { layoutCarBody } from "./layoutCarBody";
@@ -91,6 +92,17 @@ describe("shellCarBody", (): void => {
     nearVector(hinge.frame.translation, 0, 0.951, 1.2119);
     assert.equal(hinge.travel, 60);
     assert.deepEqual(hinge.parts, ["bonnet-lid"]);
+  });
+
+  test("hooks the bonnet's grip on the middle of the lid's leading edge, facing the opener ahead and riding the hinge", (): void => {
+    const grip: IAutoMovieAffordance = sedan.affordance("bonnetGrip");
+    assert.deepEqual([grip.kind, grip.grip, grip.rides], ["handle", "hook", "bonnet"]);
+    // The lid's leading edge runs 0.75 to 0.78 m up at the front, 2.314 m ahead.
+    nearVector(grip.frame.translation, 0, 0.765, 2.314);
+    nearVector(AutoMovieArchetypeFrame.axis(grip.frame, "y"), 0, 0, 1);
+    nearVector(AutoMovieArchetypeFrame.axis(grip.frame, "x"), 1, 0, 0);
+    near(grip.aperture, 0.03);
+    near(grip.length, 0.12);
   });
 
   test("roofs the cabin from 0.35 m behind the firewall to the back, on four pillars", (): void => {

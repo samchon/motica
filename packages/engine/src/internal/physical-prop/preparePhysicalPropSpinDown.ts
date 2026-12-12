@@ -1,13 +1,13 @@
 import type {
   IAutoMovieMotionFrameSample,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieQuaternion,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion as Quaternion } from "../../math/AutoMovieEngineQuaternion";
 import { AutoMovieEngineVector3 as Vector } from "../../math/AutoMovieEngineVector3";
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../motion-validation/IKernelRefusal";
 import type { AutoMovieEnginePhysicalProp } from "../../physics/AutoMovieEnginePhysicalProp";
 import { FILM_REFINEMENT } from "../film-tolerance/FILM_REFINEMENT";
 import { refuseKernel } from "../motion-validation/refuseKernel";
@@ -17,8 +17,8 @@ import { STANDARD_GRAVITY } from "../physical-gravity/STANDARD_GRAVITY";
 export function preparePhysicalPropSpinDown(
   props: AutoMovieEnginePhysicalProp.ISpinDown,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEnginePhysicalProp.ISpinDownPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
+  | IAutoMovieResult.ISuccess<AutoMovieEnginePhysicalProp.ISpinDownPlan, never>
+  | IKernelRefusal<AutoMovieEnginePhysicalProp.RefusalKind> {
   const { radius, thickness, mass, tilt, start, surface } = props;
   const viscosity: number = props.viscosity ?? 1.81e-5;
   if (radius <= 0)

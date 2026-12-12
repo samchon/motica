@@ -25,7 +25,9 @@ const BALL = {
 };
 
 function clip(plane: AutoMovieArchetypeQuadrupedFooting.IPlane) {
-  return prepareQuadrupedFootingClip(plane, frameQuadrupedFootingPlane(plane).frame);
+  const prepared = prepareQuadrupedFootingClip(plane, frameQuadrupedFootingPlane(plane).frame);
+  assert.ok(prepared.success, JSON.stringify(prepared));
+  return prepared.value;
 }
 
 function at(x: number, y: number): IAutoMovieRigidTransform {

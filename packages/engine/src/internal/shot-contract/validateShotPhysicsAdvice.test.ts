@@ -38,6 +38,6 @@ describe("validateShotPhysicsAdvice", (): void => {
   test("refuses a repeated id at the later item, naming the first", (): void => {
     const [duplicate] = validateShotPhysicsAdvice([advice({}), advice({})]);
     assert.equal(duplicate!.path, "$runtime.advice[1].id");
-    assert.equal(duplicate!.fact, 'Physics-advice id "a" duplicates $runtime.advice[0].id.');
+    assert.equal(duplicate!.reason, 'Physics-advice id "a" duplicates $runtime.advice[0].id.');
   });
 });

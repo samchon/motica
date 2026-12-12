@@ -1,12 +1,14 @@
 import { AutoMovieEngineCurveMath64 } from "@automovie/engine";
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieHumanBodyCalibration,
   IAutoMovieHumanCalibrationBone,
   IAutoMovieHumanFootBones,
   IAutoMovieHumanHandBones,
   IAutoMovieHumanLimbRest,
   IAutoMovieHumanSkeletonLaw,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { humanTrunkLandmarksAxisAt } from "../../trunk/trunk-landmarks/humanTrunkLandmarksAxisAt";
@@ -26,8 +28,16 @@ import { humanLimbRestCreate } from "../limb-rest/humanLimbRestCreate";
  */
 export function humanSkeletonLawBody(
   root: Pick<IAutoMovieHumanBodyCalibration, "stature" | "diagnostics">,
+  inputs: IAutoMovieHumanSkeletonLaw.IAdmittedBodyInputs,
+): IAutoMovieResult.ISuccess<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError>;
+export function humanSkeletonLawBody(
+  root: Pick<IAutoMovieHumanBodyCalibration, "stature" | "diagnostics">,
   inputs: IAutoMovieHumanSkeletonLaw.IBodyInputs,
-): IAutoMovieHumanSkeletonLaw.IOutput {
+): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null>;
+export function humanSkeletonLawBody(
+  root: Pick<IAutoMovieHumanBodyCalibration, "stature" | "diagnostics">,
+  inputs: IAutoMovieHumanSkeletonLaw.IBodyInputs,
+): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null> {
   return build(root, inputs);
 }
 
@@ -38,7 +48,7 @@ export function humanSkeletonLawBody(
 function build(
   root: Pick<IAutoMovieHumanBodyCalibration, "stature" | "diagnostics">,
   inputs: IAutoMovieHumanSkeletonLaw.IBodyInputs,
-): IAutoMovieHumanSkeletonLaw.IOutput {
+): IAutoMovieResult<IAutoMovieHumanSkeletonLaw.IOutput, IAutoMovieGeometryError, null> {
   const S: number = root.stature;
   const bones: IAutoMovieHumanCalibrationBone[] = [];
   const hands: IAutoMovieHumanSkeletonLaw.IOutput["hands"] =
@@ -63,7 +73,7 @@ function build(
       legs: inputs.legs,
       sex: inputs.sex,
       diagnostics: root.diagnostics ?? [],
-      shoulder: (): IAutoMovieHumanLimbRest.IShoulder => inputs.trunk,
+      shoulder: () => ({ success: true, value: inputs.trunk }),
       hipForward: humanTrunkLandmarksAxisAt(
         inputs.trunk,
         inputs.trunk.crotch,
@@ -98,7 +108,9 @@ function build(
 
   for (const side of ["left", "right"] as const) {
     const s: 1 | -1 = side === "left" ? 1 : -1;
-    const arm: IAutoMovieHumanLimbRest.IArm = limbs.arm(side);
+    const placed = limbs.arm(side);
+    if (!placed.success) return placed;
+    const arm = placed.value;
     const hand: IAutoMovieHumanHandBones.IOutput = arm.hand;
     hands[side] = hand;
     const elbow: AutoMovieVector3Tuple = arm.bones.elbow;
@@ -183,7 +195,7 @@ function build(
       add(`${n}Distal`, `${n}Intermediate`, t[2]!, t[3]!, t[3]!);
     });
   }
-  return { bones, hands };
+  return { success: true, value: { bones, hands } };
 }
 
 /**

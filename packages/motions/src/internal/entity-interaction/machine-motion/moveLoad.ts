@@ -11,6 +11,7 @@ import type {
 
 import type { AutoMovieMotionMachine } from "../../../entity/AutoMovieMotionMachine";
 import { articulate } from "../prop-motion/articulate";
+import { holdEntityPlan } from "../../nonhuman-transport/holdEntityPlan";
 
 /** Place the authored drives and bind the load to the displayed holder. */
 export function moveLoad<Machine extends string, Load extends string>(
@@ -23,8 +24,7 @@ export function moveLoad<Machine extends string, Load extends string>(
     retreat,
   ];
   const result:
-    | IAutoMovieMotionProp.ISuccess<Machine>
-    | IAutoMovieMotionProp.IFailure = articulate({
+    IAutoMovieMotionProp.IArticulateResult<Machine> = articulate({
       entity,
       placement,
       tracks: phases.flatMap(
@@ -43,7 +43,14 @@ export function moveLoad<Machine extends string, Load extends string>(
           ),
       ),
     });
-  if (!result.success) return result;
+  function heldLoad(): IAutoMovieMotionEntityPlan<Load> {
+    return holdEntityPlan(props.load, props.loadPlacement, start);
+  }
+  if (!result.success)
+    return {
+      ...result,
+      value: { machine: result.value, load: heldLoad() },
+    };
   const grip: number = approach.end;
   const release: number = carry.at(-1)!.end;
   const instants: IAutoMovieMotionEntityPlan.IInstant[] = [
@@ -60,19 +67,21 @@ export function moveLoad<Machine extends string, Load extends string>(
       time: grip,
       parents: [
         {
-          frame: AutoMovieEngineEntity.prepareReader(result.plan).link(
+          frame: AutoMovieEngineEntity.prepareReader(result.value).link(
             props.holder,
           ),
           weight: (): number => 1,
         },
       ],
     });
-  if (!mounted.success) return mounted;
-  const placed: IAutoMovieRigidTransform = mounted.value.transform(release);
+  if (!mounted.success)
+    return { ...mounted, value: { machine: result.value, load: heldLoad() } };
+  const attached = mounted.value;
+  const placed: IAutoMovieRigidTransform = attached.transform(release);
   return {
     success: true,
     value: {
-      machine: { ...result.plan, instants },
+      machine: { ...result.value, instants },
       load: {
         entity: props.load,
         start: grip,
@@ -86,7 +95,7 @@ export function moveLoad<Machine extends string, Load extends string>(
               ? initial
               : t >= release
                 ? placed
-                : mounted.value.transform(t),
+                : attached.transform(t),
           links: {},
           travels: {},
         }),

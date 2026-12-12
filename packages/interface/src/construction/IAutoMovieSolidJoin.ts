@@ -1,3 +1,5 @@
+import type { IAutoMovieGeometryError } from "../errors/IAutoMovieGeometryError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
 import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
 import type { IAutoMovieBlendColumn } from "./IAutoMovieBlendColumn";
 import type { IAutoMovieLoftContract } from "./IAutoMovieLoftContract";
@@ -27,13 +29,13 @@ export namespace IAutoMovieSolidJoin {
     continuity: "G2";
 
     /**
-     * Read the rails at curve parameter t in radians, or null on a local solve
-     * failure.
+     * Read the rails at curve parameter t in radians. A successful null means
+     * the local solve did not settle on a rail.
      */
-    rail(t: number): IAutoMovieSolidRail.IRail | null;
+    rail(t: number): IAutoMovieResult<IAutoMovieSolidRail.IRail | null, IAutoMovieGeometryError, null>;
 
     /**
-     * Solve the rails at radian parameter t again, reporting the quantities
+     * Explain the solve at radian parameter t, reporting the quantities
      * read and the failed premise (`AutoMovieEngineSolidRail.explain`); null
      * when the curve has no point at t.
      */
@@ -43,13 +45,13 @@ export namespace IAutoMovieSolidJoin {
      * Read host-first and part-last boundary ribbons at radian parameter t;
      * null means no rail.
      */
-    column(t: number): IAutoMovieSolidJoin.IColumn | null;
+    column(t: number): IAutoMovieResult<IAutoMovieSolidJoin.IColumn | null, IAutoMovieGeometryError, null>;
 
     /**
      * Sample the host chart loop at count uniform radian parameters from the
-     * seed, or null on a failed rail.
+     * seed. A successful null means at least one rail did not settle.
      */
-    loop(count: number): [number, number][] | null;
+    loop(count: number): IAutoMovieResult<[number, number][] | null, IAutoMovieGeometryError, null>;
 
     /**
      * Read current chord laws at radian t, in mm; part is null for a fixed
@@ -91,7 +93,12 @@ export namespace IAutoMovieSolidJoin {
      */
     parameter?: IAutoMovieSolidIntersection.IParameter;
 
-    /** Traced points over one turn, at least 8. */
+    /**
+     * Traced points over one turn.
+     *
+     * @minimum 8
+     * @multipleOf 1
+     */
     count: number;
 
     /**
@@ -119,7 +126,7 @@ export namespace IAutoMovieSolidJoin {
      */
     toward?: (
       point: IAutoMovieSolidIntersection.IPoint,
-    ) => IAutoMovieSolidRail.IToward | null;
+    ) => IAutoMovieResult<IAutoMovieSolidRail.IToward | null, IAutoMovieGeometryError, null>;
 
     /**
      * Width laws in the curve's parameter: chords from the curve to each rail,
@@ -183,6 +190,9 @@ export namespace IAutoMovieSolidJoin {
 
     /** Diagnostics observed by this execution path, in order. */
     diagnostics: IAutoMovieLoftContract.IDiagnostic[];
+
+    /** Unchanged findings from refused source reads. */
+    errors?: readonly IAutoMovieGeometryError[];
   }
 
   /** The result of `IJoin.widths`. */

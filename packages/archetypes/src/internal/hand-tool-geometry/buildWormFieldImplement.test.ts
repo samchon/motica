@@ -8,6 +8,7 @@ import type { AutoMovieArchetypeLongTool } from "../../props/AutoMovieArchetypeL
 import { FIELD_IMPLEMENTS_WORM } from "./FIELD_IMPLEMENTS_WORM";
 import { buildWormFieldImplement } from "./buildWormFieldImplement";
 import { prepareLongImplementDraw } from "./prepareLongImplementDraw";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function near(actual: IAutoMovieVector3, expected: IAutoMovieVector3): void {
   assert.ok(
@@ -30,7 +31,7 @@ const W = FIELD_IMPLEMENTS_WORM;
 const COIL: number = W.iron - W.socket;
 
 function worm() {
-  const { builder } = prepareLongImplementDraw<"worm", AutoMovieArchetypeLongTool.Affordance>("worm", {}, 1);
+  const { builder } = requireArchetypeFixture(prepareLongImplementDraw<"worm", AutoMovieArchetypeLongTool.Affordance>("worm", {}, 1));
   buildWormFieldImplement(builder, W.length, W.staff / 2, W.mass);
   return builder.build(W.mass);
 }

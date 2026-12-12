@@ -1,7 +1,9 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
 import type {
-  AutoMovieVector2Tuple,
   IAutoMovieResult,
+  AutoMovieVector2Tuple,
   IAutoMovieSolidMeshConstraints,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidMeshConstraints } from "../../geometry/AutoMovieEngineSolidMeshConstraints";
@@ -20,7 +22,7 @@ export function solidMeshDomainRow(
   axis: 0 | 1,
   index: number,
   period: number | undefined,
-): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[]> {
+): IAutoMovieResult<IAutoMovieSolidMeshConstraints.ISegment[], IAutoMovieGeometryError, null> {
   const variable: 0 | 1 = axis === 0 ? 1 : 0;
   const fixed: number = axis === 0 ? stations[index]! : phases[index]!;
   const first: number = axis === 0 ? phases[0]! : stations[0]!;
@@ -54,7 +56,7 @@ export function solidMeshDomainRow(
       )
     )
       continue;
-    const covered: IAutoMovieResult<boolean> =
+    const covered: IAutoMovieResult<boolean, IAutoMovieGeometryError, null> =
       AutoMovieEngineSolidMeshConstraints.contains(
         vertices,
         trim,
@@ -65,10 +67,7 @@ export function solidMeshDomainRow(
     if (covered.value) continue;
     const id: number = axis === 0 ? at(index, k) : at(k, index);
     if (!vertices.has(id))
-      return {
-        success: false,
-        reason: "domain grid callback did not publish its local point",
-      };
+      return refuseGeometry("mesh", "domain grid callback did not publish its local point");
     nodes.push({ id, point });
   }
   nodes.sort(
@@ -77,10 +76,7 @@ export function solidMeshDomainRow(
   for (let k: number = 1; k < nodes.length; k++)
     if (nodes[k - 1]!.point[variable] === nodes[k]!.point[variable]) {
       if (nodes[k - 1]!.id !== nodes[k]!.id)
-        return {
-          success: false,
-          reason: "domain has coincident authoritative identities",
-        };
+        return refuseGeometry("mesh", "domain has coincident authoritative identities");
       nodes.splice(k--, 1);
     }
   const edges: IAutoMovieSolidMeshConstraints.ISegment[] = [];

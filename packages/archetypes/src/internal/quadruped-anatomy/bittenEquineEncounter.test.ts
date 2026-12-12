@@ -9,11 +9,13 @@ import { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import { EQUINE_ENCOUNTER_REGIONS } from "./EQUINE_ENCOUNTER_REGIONS";
 import { barEquineEncounter } from "./barEquineEncounter";
 import { bittenEquineEncounter } from "./bittenEquineEncounter";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { readArchetypeOperation } from "../seeded-parameters/readArchetypeOperation";
 
 describe("bittenEquineEncounter", (): void => {
-  const horse = AutoMovieArchetypeHorse.create({ tack: "bare", tempo: 0 }, 17);
+  const horse = requireArchetypeFixture(AutoMovieArchetypeHorse.create({ tack: "bare", tempo: 0 }, 17));
   const stand = (x: number, heading: number) =>
-    AutoMovieArchetypeRide.along(horse, {
+    readArchetypeOperation(AutoMovieArchetypeRide.along(horse, {
       start: { x, z: 0, heading },
       startSpeed: 0,
       cruise: 0.2,
@@ -21,7 +23,7 @@ describe("bittenEquineEncounter", (): void => {
       acceleration: 2,
       deceleration: 2,
       legs: [{ kind: "straight", length: 0.05 }],
-    }).at(0);
+    })).at(0);
   // The biter faces the other's flank from 1.6 m to its left.
   const biter = stand(-1.6, 90);
   const other = stand(0, 0);

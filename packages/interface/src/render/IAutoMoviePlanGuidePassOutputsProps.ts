@@ -8,7 +8,11 @@ export interface IAutoMoviePlanGuidePassOutputsProps {
   /** Directory where the render's frame files are written. */
   frameDir: string;
 
-  /** Number of frames each pass captures; a positive integer. */
+  /**
+   * Number of frames each pass captures; a positive integer.
+   *
+   * @exclusiveMinimum 0
+   */
   frameCount: number;
 
   /** Requested passes, in capture order. */

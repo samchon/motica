@@ -4,14 +4,14 @@ import { describe, test } from "vitest";
 import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type { IAutoMovieMotionHumanBody, IAutoMovieMotionHumanPrepared } from "@automovie/interface";
 
-import { captureRefusal } from "../test/motions/captureRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 import type { AutoMovieMotionHumanSeatedTransitions } from "../../everyday/AutoMovieMotionHumanSeatedTransitions";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { AutoMovieMotionHumanEvaluator } from "../../perform/AutoMovieMotionHumanEvaluator";
 import { seatedTransitionsSit } from "./seatedTransitionsSit";
 import { seatedTransitionsRise } from "./seatedTransitionsRise";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 describe("seatedTransitionsRise", () => {
   async function seated() {
@@ -27,7 +27,7 @@ describe("seatedTransitionsRise", () => {
         depth: 0.45,
       },
     });
-    const sit: IAutoMovieMotionHumanPrepared = seatedTransitionsSit(entry);
+    const sit: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsSit(entry));
     assert.ok(sit.ends?.kind === "seated");
     const posture = AutoMovieMotionHumanEvaluator.prepareRead(body, sit)(sit.end - 1e-6, [], undefined, entry.entry.posture);
     return { body, seated: { posture, base: sit.ends, supports: sit.contacts.filter(({ end }) => end === 1) } };
@@ -36,7 +36,7 @@ describe("seatedTransitionsRise", () => {
 
   test("releases the seat at its cue and stands on its own clock, opening the stand cut", async () => {
     const { body, seated: entry } = await seated();
-    const raised: IAutoMovieMotionHumanPrepared = seatedTransitionsRise(motionActionContext(body, rise, entry));
+    const raised: IAutoMovieMotionHumanPrepared = requireMotionValue(seatedTransitionsRise(motionActionContext(body, rise, entry)));
     assert.equal(raised.ends?.kind, "standing");
     assert.equal(raised.decisive, "standing");
     assert.equal(raised.end, rise.seconds);
@@ -50,7 +50,7 @@ describe("seatedTransitionsRise", () => {
   test("refuses a standing entry, which has no seat to rise from", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     assert.equal(
-      captureRefusal(AutoMovieMotionHumanRefusal, () => seatedTransitionsRise(motionActionContext(body, rise)))?.kind,
+      readMotionFinding(seatedTransitionsRise(motionActionContext(body, rise))).kind,
       "base",
     );
   });

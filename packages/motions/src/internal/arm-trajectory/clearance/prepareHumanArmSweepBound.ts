@@ -73,8 +73,8 @@ export function prepareHumanArmSweepBound(
         speed,
       })),
     );
-    if (!bound.success) return undefined;
+    if (!bound.success || bound.value === null) return undefined;
     const window = bound.value.prepareWindow(bound.value.interval);
-    return window.success ? window.value : undefined;
+    return window.success ? (window.value ?? undefined) : undefined;
   };
 }

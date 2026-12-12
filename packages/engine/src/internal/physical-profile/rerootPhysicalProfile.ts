@@ -3,12 +3,16 @@ import type {
   IAutoMoviePhysicalJointAxis,
   IAutoMoviePhysicalProfile,
   IAutoMoviePhysicalSegment,
+  IAutoMoviePhysicalSimulationError,
+  IAutoMovieResult,
 } from "@automovie/interface";
+
+import { refusePhysicalSimulation } from "../physical-simulation/refusePhysicalSimulation";
 
 export function rerootPhysicalProfile(
   profile: IAutoMoviePhysicalProfile,
   root: string,
-): IAutoMoviePhysicalProfile {
+): IAutoMovieResult<IAutoMoviePhysicalProfile, IAutoMoviePhysicalSimulationError, IAutoMoviePhysicalProfile | null> {
   /*
    * The same articulated tree held from another segment: every joint on the path
    * from the old root to the new one is inverted, so the new root is the fixed
@@ -35,10 +39,26 @@ export function rerootPhysicalProfile(
       (s: IAutoMoviePhysicalSegment): boolean => s.bone === root,
     )
   )
-    throw new Error(`Unknown physical reroot segment ${root}`);
+    return {
+      ...refusePhysicalSimulation({
+        kind: "relationship", path: "$input.root", value: root,
+        expected: "a root segment declared on the physical profile",
+        reason: `Unknown physical reroot segment ${root}.`,
+        fix: "Select a segment from the supplied profile.",
+      }),
+      value: profile,
+    };
   const inverted: IAutoMoviePhysicalJoint[] = [];
-  for (let joint = carrier(root); joint; joint = carrier(joint.parent))
+  for (let joint = carrier(root); joint; joint = carrier(joint.parent)) {
+    if (inverted.includes(joint))
+      return refusePhysicalSimulation({
+        kind: "body", path: "$input.profile.joints", value: joint.id,
+        expected: "an acyclic chain from the selected physical root",
+        reason: "Rerooting encountered a cycle in the profile's joints.",
+        fix: "Remove the cycle and keep one rooted parent chain per segment.",
+      });
     inverted.push(joint);
+  }
   const joints: IAutoMoviePhysicalJoint[] = profile.joints.map(
     (joint: IAutoMoviePhysicalJoint): IAutoMoviePhysicalJoint =>
       inverted.includes(joint)
@@ -60,5 +80,5 @@ export function rerootPhysicalProfile(
           }
         : joint,
   );
-  return { ...profile, joints };
+  return { success: true, value: { ...profile, joints } };
 }

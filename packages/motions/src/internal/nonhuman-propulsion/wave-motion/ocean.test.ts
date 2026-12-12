@@ -42,7 +42,7 @@ describe("entity vehicle hull wave", () => {
         },
       ],
     });
-    if (!water.success) throw new Error(water.fix);
+    if (!water.success) throw new Error(water.errors.map(({ reason }) => reason).join("\n"));
     const { entity, vehicle } = vehicleEntities.boat();
     let contactReads: number = 0;
     let heightReads: number = 0;
@@ -76,7 +76,7 @@ describe("entity vehicle hull wave", () => {
         };
       },
     });
-    if (!ride.success) throw new Error(ride.reason);
+    if (!ride.success) throw new Error(ride.errors[0]!.reason);
     equals(
       "one height read per hull support at admission",
       heightReads,
@@ -91,7 +91,7 @@ describe("entity vehicle hull wave", () => {
       const before: number = heightReads;
       predicate(
         "hull follows both rails",
-        nclose(ride.plan.pose(second).root.position.y, height, 1e-9),
+        nclose(ride.value.pose(second).root.position.y, height, 1e-9),
       );
       equals(
         "one height read per hull support at a pose",
@@ -134,7 +134,7 @@ describe("entity wave", () => {
         },
       ],
     });
-    if (!ocean.success) throw new Error(ocean.fix);
+    if (!ocean.success) throw new Error(ocean.errors.map(({ reason }) => reason).join("\n"));
     const ground: IAutoMovieMotionGround = ocean.value.ground(0);
 
     predicate(
@@ -259,11 +259,13 @@ describe("entity wave", () => {
       predicate(
         `${axis} reports the invalid input`,
         !refusal.success &&
-          refusal.type === type &&
-          refusal.axis === axis &&
-          refusal.fix.length > 0 &&
-          (type !== "spectrum" ||
-            (refusal.feasible?.type === "range" && refusal.feasible.minimum === 1)),
+          refusal.errors.some((error) =>
+            error.cause === type &&
+            error.axis === axis &&
+            error.fix.length > 0 &&
+            (type !== "spectrum" ||
+              (error.feasible?.kind === "range" && error.feasible.minimum === 1)),
+          ),
       );
     }
   }

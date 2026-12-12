@@ -1,10 +1,13 @@
+import { readGeometryFailureReason } from "../geometry-result/readGeometryFailureReason";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
 import { createConstructionComposedEnd } from "./createConstructionComposedEnd";
 import type {
+  IAutoMovieResult,
   AutoMovieVector3Tuple,
   IAutoMovieConstructionComposedEnd,
-  IAutoMovieResult,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 
@@ -19,16 +22,19 @@ function section(
   return {
     name: `section ${center}`,
     axis: [Math.sin(lean), 0, Math.cos(lean)],
-    at: (phase: number): { point: AutoMovieVector3Tuple; first: AutoMovieVector3Tuple } => ({
-      point: [center + width * Math.cos(phase), height * Math.sin(phase), 0],
-      first: [-width * Math.sin(phase), height * Math.cos(phase), 0],
+    at: (phase: number) => ({
+      success: true,
+      value: {
+        point: [center + width * Math.cos(phase), height * Math.sin(phase), 0],
+        first: [-width * Math.sin(phase), height * Math.cos(phase), 0],
+      },
     }),
   };
 }
 
 function compose(
   sections: IAutoMovieConstructionComposedEnd.ISection[],
-): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition> {
+): IAutoMovieResult<IAutoMovieConstructionComposedEnd.IComposition, IAutoMovieGeometryError, null> {
   return createConstructionComposedEnd({
     point: [0, 0, 0],
     normal: [0, 0, 1],
@@ -41,7 +47,7 @@ function admitted(
   sections: IAutoMovieConstructionComposedEnd.ISection[],
 ): IAutoMovieConstructionComposedEnd.IComposition {
   const result = compose(sections);
-  if (!result.success) assert.fail(result.reason);
+  if (!result.success) assert.fail(readGeometryFailureReason(result));
   return result.value;
 }
 
@@ -106,14 +112,14 @@ describe("createConstructionComposedEnd", () => {
     const y: number = Math.sqrt(32);
     const ends: AutoMovieVector3Tuple[] = [[-7, y, 0], [-7, -y, 0], [7, -y, 0], [7, y, 0]];
     for (let index: number = 0; index < pieces.length; index++) {
-      const start = at(index);
-      const previous = at(((index + pieces.length - 1) % pieces.length) + 1 - 1e-13);
+      const start = requireGeometryValue(at(index));
+      const previous = requireGeometryValue(at(((index + pieces.length - 1) % pieces.length) + 1 - 1e-13));
       close(start.point, ends[index]!);
       close(start.point, previous.point);
       const determinant: number = start.first[0] * previous.first[1] - start.first[1] * previous.first[0];
       assert.ok(Math.abs(determinant) > Math.hypot(...start.first) * Math.hypot(...previous.first) / 2);
     }
-    const middle = at(0.5);
+    const middle = requireGeometryValue(at(0.5));
     close(middle.point, [-23, 0, 0]);
     close(middle.first, [0, -9 * (turn - 2 * Math.atan2(y, 7)), 0]);
     const samples: [AutoMovieVector3Tuple, number][] = [
@@ -126,7 +132,7 @@ describe("createConstructionComposedEnd", () => {
       [[0, 0, 0], 9],
     ];
     for (const [point, expected] of samples)
-      assert.ok(Math.abs(distance(point) - expected) <= 1e-9);
+      assert.ok(Math.abs(requireGeometryValue(distance(point)) - expected) <= 1e-9);
   });
 
   test("refuses missing, disjoint, nonadjacent and chord-aligned sections", () => {
@@ -140,7 +146,7 @@ describe("createConstructionComposedEnd", () => {
     for (const [sections, reason] of cases) {
       const result = compose(sections);
       if (result.success) assert.fail("invalid composed end accepted");
-      assert.match(result.reason, reason);
+      assert.match(readGeometryFailureReason(result), reason);
     }
   });
 });

@@ -1,11 +1,15 @@
 import { AutoMovieArchetypeBed } from "@automovie/archetypes";
+import { AutoMovieEngineQuaternion, AutoMovieEngineRigidTransform, AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   IAutoMovieMotionHumanPerformance,
   IAutoMovieMotionHumanProp,
+  IAutoMovieMotionHumanSeated,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanChain } from "../../chain/AutoMovieMotionHumanChain";
+import { AutoMovieMotionHumanSeatedTransitions } from "../../everyday/AutoMovieMotionHumanSeatedTransitions";
 import { AutoMovieMotionHumanFloor } from "../../floor/AutoMovieMotionHumanFloor";
+import { requireArchetypeFixture } from "../../internal/object-affordances/requireArchetypeFixture";
 import { AutoMovieMotionHumanObject } from "../../perform/AutoMovieMotionHumanObject";
 import type { IMotionCaptureCase } from "../internal/IMotionCaptureCase";
 import { FamilyCaseKit } from "./FamilyCaseKit";
@@ -37,11 +41,27 @@ export function floorActionCases(
   const out: IMotionCaptureCase[] = [];
   const a = (): AutoMovieMotionHumanChain =>
     AutoMovieMotionHumanChain.subject("a");
+  const bedModel = requireArchetypeFixture(AutoMovieArchetypeBed.create({ kind: "single" }));
   const bed: IAutoMovieMotionHumanProp = AutoMovieMotionHumanObject.prop(
     "bed",
-    AutoMovieArchetypeBed.create({ kind: "single" }),
+    bedModel,
     { at: { x: 0.8, y: 0, z: 0 }, yaw: 0, fixed: true },
   );
+  const edge = bedModel.affordance("rightSide");
+  const world = AutoMovieEngineRigidTransform.prepareCompose(bed.frame)({
+    position: edge.frame.translation,
+    rotation: edge.frame.rotation,
+  });
+  const outward = AutoMovieEngineQuaternion.rotateVector(world.rotation, { x: 0, y: 0, z: 1 });
+  const entry = AutoMovieEngineVector3.add(world.position, AutoMovieEngineVector3.scale(outward, who.body.measure.ankleHeight));
+  const seat: IAutoMovieMotionHumanSeated.ISeat = {
+    at: world.position,
+    yaw: Math.atan2(outward.x, outward.z) * 180 / Math.PI,
+    carrier: bed.subject,
+    point: edge.id,
+    workingSeat: true,
+    ...(edge.depth === undefined ? {} : { depth: edge.depth }),
+  };
   const rows: readonly [string, AutoMovieMotionHumanChain, IAutoMovieMotionHumanProp[]][] = [
     [
       "crawlDown",
@@ -161,21 +181,36 @@ export function floorActionCases(
     ],
     [
       "lieOnSurface",
-      a().play({
-        name: "lieOnSurface",
-        template: AutoMovieMotionHumanFloor.lieOnSurface,
-        params: { prop: "bed", edge: "rightSide", position: "supine", rise: true, hold: 1 },
-      }),
+      a()
+        .play({
+          name: "sit",
+          template: AutoMovieMotionHumanSeatedTransitions.sit,
+          params: { seat, hold: 0 },
+        })
+        .play({
+          name: "lieOnSurface",
+          template: AutoMovieMotionHumanFloor.lieOnSurface,
+          params: { prop: bed.subject, edge: edge.id, position: "supine", hold: 1 },
+        })
+        .play({
+          name: "lieOnSurface",
+          template: AutoMovieMotionHumanFloor.lieOnSurface,
+          params: { prop: bed.subject, edge: edge.id, position: "supine", rise: true, hold: 1 },
+        }),
       [bed],
     ],
   ];
   for (const [row, chain, props] of rows) {
     const name: string = `floor-${row}${suffix}`;
+    const staging = row === "lieOnSurface" ? {
+      at: { ...entry, y: 0 },
+      yaw: seat.yaw,
+    } : {};
     const performance: IAutoMovieMotionHumanPerformance.IView | null =
       FamilyCaseKit.attempt(out, name, () =>
         FamilyCaseKit.perform(
           "floor",
-          [{ subject: "a", body: who.body }],
+          [{ subject: "a", body: who.body, ...staging }],
           chain.node,
           props,
         ),
@@ -203,6 +238,7 @@ export function floorActionCases(
         ),
       ),
       performers: [FamilyCaseKit.figure(performance, who.man)],
+      ...(props.length === 0 ? {} : { solids: props.map((prop) => FamilyCaseKit.solid(performance, prop, 0x80654e)) }),
       verdicts: [
         everydayVerdicts.within(
           "a ROM overshoot",

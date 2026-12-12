@@ -1,35 +1,37 @@
 import type {
   AutoMovieVector3Tuple,
+  IAutoMovieGeometryError,
   IAutoMovieLoftRelief,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidVector } from "../../../geometry/AutoMovieEngineSolidVector";
-import { AutoMovieEngineLoftAdmissionError } from "../AutoMovieEngineLoftAdmissionError";
+import { refuseGeometry } from "../../geometry-result/refuseGeometry";
 import { field } from "./field";
 
-/**
- * Read a relief's declared direction field and its partials.
- *
- * Throws for a field without a turn direction or with a net of the wrong size.
- */
+/** Read the direction field and its partials. */
 export function bearing(
   relief: IAutoMovieLoftRelief,
   s: number,
   t: number,
-): AutoMovieVector3Tuple[] {
+): IAutoMovieResult<IAutoMovieLoftRelief.IBearingJet, IAutoMovieGeometryError, null> {
   const declared: IAutoMovieLoftRelief.IBearing | undefined = relief.bearing;
   const b: AutoMovieVector3Tuple | undefined = relief.turn;
   const size: number = relief.rows * relief.columns;
   if (declared === undefined || b === undefined)
-    throw new AutoMovieEngineLoftAdmissionError(
+    return refuseGeometry(
+      "surface",
       `relief ${relief.name}: a direction field needs its turn direction`,
+      { path: "$input.relief.turn", value: b },
     );
   if (
     declared.turn.length !== size ||
     (declared.tilt !== undefined && declared.tilt.length !== size)
   )
-    throw new AutoMovieEngineLoftAdmissionError(
+    return refuseGeometry(
+      "surface",
       `relief ${relief.name}: a direction field's nets hold ${size} values each`,
+      { path: "$input.relief.bearing", value: declared },
     );
   const a: AutoMovieVector3Tuple = relief.axis;
   const c: AutoMovieVector3Tuple = [
@@ -70,15 +72,18 @@ export function bearing(
       [cp * phi[xy]! - sp * (psi[x]! * phi[y]! + psi[y]! * phi[x]!), h],
       [cp * psi[xy]! - sp * psi[x]! * psi[y]!, c],
     ]);
-  return [
-    AutoMovieEngineSolidVector.combine([
-      [cp, g],
-      [sp, c],
-    ]),
-    first(1),
-    first(2),
-    second(1, 1, 3),
-    second(1, 2, 4),
-    second(2, 2, 5),
-  ];
+  return {
+    success: true,
+    value: {
+      direction: AutoMovieEngineSolidVector.combine([
+        [cp, g],
+        [sp, c],
+      ]),
+      station: first(1),
+      phase: first(2),
+      stationSecond: second(1, 1, 3),
+      stationPhase: second(1, 2, 4),
+      phaseSecond: second(2, 2, 5),
+    },
+  };
 }

@@ -1,6 +1,7 @@
 import {
   IAutoMovieBuildingUnit,
   IAutoMovieBuiltElement,
+  type IAutoMovieConstraintError,
   IAutoMovieSubjectBox,
   IAutoMovieSubjectDescription,
   type IAutoMovieBuiltEnvironment,
@@ -32,14 +33,18 @@ export function describeBuilding(
     ] ?? [])
       content.push(box);
   const rooms: string[] = builtSpaceSubtree(environment.spaces, building.space);
-  for (const population of environment.populations ?? [])
-    if (rooms.includes(population.space))
-      content.push(
-        instanceSetPlacementBounds(
-          population.set,
-          population.prototypeBounds,
-        ),
-      );
+  const findings: IAutoMovieConstraintError[] = [];
+  for (const [index, population] of (environment.populations ?? []).entries()) {
+    if (!rooms.includes(population.space)) continue;
+    const bounds = instanceSetPlacementBounds(
+      population.set,
+      population.prototypeBounds,
+      `$input.populations[${index}]`,
+    );
+    if (bounds.success) content.push(bounds.value);
+    else findings.push(...bounds.errors);
+    findings.push(...(bounds.warnings ?? []));
+  }
   const subjectAddress: string = address(
     "building",
     environment.id,
@@ -64,6 +69,7 @@ export function describeBuilding(
       coordinateSpace: "world",
     },
     materials: [],
+    ...(findings.length > 0 ? { findings } : {}),
     members: memberSummary(
       [
         address("element", `${environment.id}/${building.element}`),

@@ -14,6 +14,10 @@ export interface Inverse {
   x: number;
   /** Second normalized extent. */
   y: number;
-  /** Positive rational weight. */
+  /**
+   * Positive rational weight.
+   *
+   * @exclusiveMinimum 0
+   */
   w: number;
 }

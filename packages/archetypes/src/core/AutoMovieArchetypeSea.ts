@@ -9,6 +9,7 @@ import { motionSeaArchetype } from "../internal/trajectory/motionSeaArchetype";
 import { ofSeaArchetype } from "../internal/trajectory/ofSeaArchetype";
 import { surfaceSeaArchetype } from "../internal/trajectory/surfaceSeaArchetype";
 import type { AutoMovieArchetypeRide } from "./AutoMovieArchetypeRide";
+import type { AutoMovieArchetype } from "./AutoMovieArchetype";
 
 /**
  * A seeded swell: the sea surface as a sum of sinusoids drawn from a measured
@@ -115,17 +116,23 @@ export namespace AutoMovieArchetypeSea {
    * peak and above three times it, the Pierson-Moskowitz spectrum holds under a
    * thousandth of its energy per band.
    */
-  export const BAND: readonly [number, number] = [0.5, 3];
+  export const BAND: IRelativeFrequencyBand = { minimum: 0.5, maximum: 3 };
+
+  /** The dimensionless frequency range relative to a sea's spectral peak. */
+  export interface IRelativeFrequencyBand {
+    readonly minimum: number;
+    readonly maximum: number;
+  }
 
   /**
    * A sea from its significant height, heading and seed.
    *
    * @param options The significant height, the heading and the seed.
    * @returns The sea.
-   * @throws {AutoMovieArchetypeRefusal} When the height is negative, or the
+   * The failure reports these input findings. When the height is negative, or the
    *   height's spectrum and bounds cannot be represented by positive numbers.
    */
-  export function of(options: IOptions): ISea {
+  export function of(options: IOptions): AutoMovieArchetype.IAdmission<ISea> {
     return ofSeaArchetype(options);
   }
 

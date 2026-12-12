@@ -17,7 +17,7 @@ export function prepareRail(
   placement: IAutoMovieRigidTransform,
   prepared: IAutoMovieMotionConveyor.IPrepared,
   rail: IAutoMovieMotionFixture.IRail,
-): IAutoMovieMotionFixture.IConveyor["tread"] {
+): IAutoMovieMotionFixture.IConveyorBand["tread"] {
   const point: ReturnType<typeof AutoMovieEngineRigidTransform.preparePoint> =
     AutoMovieEngineRigidTransform.preparePoint(placement);
   const { offset, height }: IAutoMovieMotionFixture.IRail = rail;

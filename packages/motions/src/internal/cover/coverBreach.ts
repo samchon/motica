@@ -36,7 +36,7 @@ import { refuseCoverWall } from "./refuseCoverWall";
 export function coverBreach(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCover.IParams>,
   p: IAutoMovieMotionHumanCoverBreach,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof kick> {
   const reader: IAutoMovieMotionHumanPropReader = context.prop(p.door);
   function find(id: string): IAutoMovieAffordance | undefined {
     return reader.prop.affordances?.find(
@@ -44,10 +44,11 @@ export function coverBreach(
     );
   }
   if (reader.prop.hasArticulations !== true || find("push") === undefined)
-    throw refuseCoverWall(
+    return refuseCoverWall(
       "door",
       p.door,
       "the door has no hinged leaf with a push handle",
+      context.offset,
     );
   const world: IAutoMovieRigidTransform = reader.frame(context.offset);
   const opens: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
@@ -67,19 +68,22 @@ export function coverBreach(
       opens,
     ) >= 0
   )
-    throw refuseCoverWall(
+    return refuseCoverWall(
       "door",
       p.door,
       "the door opens toward the performer; breach it from its push side",
+      context.offset,
     );
   const params: IAutoMovieMotionHumanKick.IParams = {
     technique: "push",
     at: { kind: "prop", subject: p.door, point: "push" },
   };
-  const struck: IAutoMovieMotionHumanPrepared = kick({
+  const strike: ReturnType<typeof kick> = kick({
     ...context,
     params,
   });
+  if (!strike.success) return strike;
+  const struck: IAutoMovieMotionHumanPrepared = strike.value;
   const at: number =
     struck.events.find(
       (event: IAutoMovieMotionEvent): boolean => event.name === "impact",
@@ -102,7 +106,7 @@ export function coverBreach(
       ],
     }),
   };
-  return {
+  const value: IAutoMovieMotionHumanPrepared = {
     ...struck,
     interrupts: {},
     yields: [],
@@ -112,6 +116,7 @@ export function coverBreach(
     ],
     drives: [...struck.drives, drive],
   };
+  return { ...strike, value };
 }
 
 /**

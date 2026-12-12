@@ -13,7 +13,7 @@ import { washingMachineApplianceConstruction } from "./washingMachineApplianceCo
 export function createWashingMachineArchetype(
   params: AutoMovieArchetypeWashingMachine.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeWashingMachine.Affordance,
   AutoMovieArchetypeWashingMachine.Dimension
 > {

@@ -1,15 +1,16 @@
-import type { IAutoMovieMotionMeetingRole } from "@automovie/interface";
+import type { IAutoMovieMotionError, IAutoMovieMotionMeetingRole, IAutoMovieResult } from "@automovie/interface";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 
 export function refuseTabletopCast(
   roles: readonly Pick<IAutoMovieMotionMeetingRole, "name" | "subject">[],
-): never {
-  throw new AutoMovieMotionHumanRefusal({
+  filmTime?: number,
+): IAutoMovieResult.IFailure<null, IAutoMovieMotionError> {
+  return refuseHumanMotion({
     kind: "participant",
     axis: "roles",
     value: roles.map(({ subject }) => subject),
     reason: "a supported tabletop clasp needs both seated performers",
     fix: "name the first and second performers",
-  });
+  }, filmTime);
 }

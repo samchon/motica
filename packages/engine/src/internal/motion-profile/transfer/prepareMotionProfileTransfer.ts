@@ -1,10 +1,10 @@
 import type {
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieMotionProfile,
 } from "@automovie/interface";
 
 import type { AutoMovieEngineMotionProfile } from "../../../motion/AutoMovieEngineMotionProfile";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import type { IKernelRefusal } from "../../motion-validation/IKernelRefusal";
 import { createStationaryMotionProfileState } from "../closed-form/createStationaryMotionProfileState";
 import { prepareRestMotionProfile } from "../closed-form/prepareRestMotionProfile";
 import { prepareMovingMotionProfileTransfer } from "./prepareMovingMotionProfileTransfer";
@@ -13,8 +13,8 @@ import { prepareMovingMotionProfileTransfer } from "./prepareMovingMotionProfile
 export function prepareMotionProfileTransfer(
   transfer: AutoMovieEngineMotionProfile.ITransfer,
 ):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineMotionProfile.ITransferPlan>
-  | IAutoMovieEngineRefusal<AutoMovieEngineMotionProfile.TransferRefusal> {
+  | IAutoMovieResult.ISuccess<AutoMovieEngineMotionProfile.ITransferPlan, never>
+  | IKernelRefusal<AutoMovieEngineMotionProfile.TransferRefusal> {
   const { start, duration, joints, synchronize = "time" } = transfer;
   if (joints.length === 0)
     return { success: false, type: "joints", axis: "joints", value: 0,

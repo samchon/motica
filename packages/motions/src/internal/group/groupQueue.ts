@@ -1,6 +1,8 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanEnsemble,
   IAutoMovieMotionHumanGroup,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -13,10 +15,12 @@ import { prepareDesired as humanCrowdPrepareDesired } from "../gait-admission/hu
  */
 export function groupQueue(
   props: IAutoMovieMotionHumanGroup.IQueue,
-): readonly IAutoMovieMotionHumanGroup.IMove[] {
+): IAutoMovieResult<readonly IAutoMovieMotionHumanGroup.IMove[], IAutoMovieMotionError, null> {
   const members: readonly IAutoMovieMotionHumanEnsemble.IMember[] =
     props.ensemble.members;
-  const marks: number[] = humanQueueMarks(members, props);
+  const measured: ReturnType<typeof humanQueueMarks> = humanQueueMarks(members, props);
+  if (!measured.success) return measured;
+  const marks: number[] = measured.value;
   const origin: IAutoMovieVector3 = members[0]!.place.at;
   const exit: IAutoMovieVector3 = props.exit;
   const distance: number = Math.hypot(exit.x - origin.x, exit.z - origin.z);
@@ -24,7 +28,7 @@ export function groupQueue(
     (Math.atan2(exit.x - origin.x, exit.z - origin.z) * 180) / Math.PI;
   const desired = humanCrowdPrepareDesired(props.ensemble, { gait: "walk" });
   let time: number = props.time;
-  return members.map(
+  const moves: IAutoMovieMotionHumanGroup.IMove[] = members.map(
     (
       member: IAutoMovieMotionHumanEnsemble.IMember,
       rank: number,
@@ -43,4 +47,5 @@ export function groupQueue(
       return move;
     },
   );
+  return { success: true, value: moves };
 }

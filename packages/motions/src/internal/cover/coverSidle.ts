@@ -3,7 +3,6 @@ import type {
   IAutoMovieMotionHumanCover,
   IAutoMovieMotionHumanCoverSidle,
   IAutoMovieMotionHumanDefault,
-  IAutoMovieMotionHumanPrepared,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
@@ -23,13 +22,16 @@ import { refuseCoverWall } from "./refuseCoverWall";
 export function coverSidle(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanCover.IParams>,
   p: IAutoMovieMotionHumanCoverSidle,
-): IAutoMovieMotionHumanPrepared {
-  const face: ICoverFace = readCoverWall(context, p.wall, p.face);
+): ReturnType<typeof coverTravel> {
+  const wall: ReturnType<typeof readCoverWall> = readCoverWall(context, p.wall, p.face);
+  if (!wall.success) return wall;
+  const face: ICoverFace = wall.value;
   if (Math.abs(p.along) > face.half)
-    throw refuseCoverWall(
+    return refuseCoverWall(
       "along",
       p.along,
       "the stop is beyond the wall's ends",
+      context.offset,
     );
   const offset: IAutoMovieMotionHumanDefault.INumbered | undefined =
     p.offset === undefined

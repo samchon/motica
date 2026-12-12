@@ -1,14 +1,13 @@
 import type {
+  IAutoMovieConstraintError,
   IAutoMovieMotionGround,
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import type { IAutoMovieEngineRefusal } from "../../motion/IAutoMovieEngineRefusal";
 import type { AutoMovieEngineGroundImprint } from "../../space/AutoMovieEngineGroundImprint";
 import { prepareFirstContaining } from "../keyframes/keyframeSearch/prepareFirstContaining";
-import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { IGroundImprintBounds } from "./IGroundImprintBounds";
 import type { IGroundImprintStamp } from "./IGroundImprintStamp";
 import { admitGroundImprintRectangle } from "./admitGroundImprintRectangle";
@@ -42,50 +41,80 @@ import { readNoGroundImprint } from "./readNoGroundImprint";
  * authored press that has started owns the shared edge or corner sample.
  *
  * @param props The support, material and ordered contacts on one clock.
- * @returns Prepared readers, or the first material or contact refusal.
+ * @returns Prepared readers or the material and contact errors in input order.
  */
 export function prepareGroundImprint(
   props: AutoMovieEngineGroundImprint.IProps,
-):
-  | IAutoMovieMotionPreparationSuccess<AutoMovieEngineGroundImprint.IPrepared>
-  | IAutoMovieEngineRefusal<AutoMovieEngineGroundImprint.RefusalKind> {
+): IAutoMovieResult.ISuccess<AutoMovieEngineGroundImprint.IPrepared, IAutoMovieConstraintError> | IAutoMovieResult.IFailure<null, IAutoMovieConstraintError> {
   const { compliance, depth, compression, repose, spacing }: AutoMovieEngineGroundImprint.IMaterial =
     props.material;
+  const errors: IAutoMovieConstraintError[] = [];
+  const report = (
+    kind: IAutoMovieConstraintError["kind"],
+    path: string,
+    value: unknown,
+    expected: string,
+    reason: string,
+    fix: string,
+  ): void => {
+    errors.push({
+      domain: "constraint",
+      kind,
+      severity: "error",
+      path: `$input.${path}`,
+      value,
+      expected,
+      reason,
+      fix,
+    });
+  };
   if (compliance < 0)
-    return refuseKernel(
-      "material",
+    report(
+      "range",
       "material.compliance",
       compliance,
+      "Nonnegative compliance.",
+      "A load must lower the support or leave it unchanged.",
       "Use nonnegative compliance.",
     );
   if (depth < 0)
-    return refuseKernel(
-      "material",
+    report(
+      "range",
       "material.depth",
       depth,
+      "A nonnegative depth cap.",
+      "A negative depth cap would raise the surface under load.",
       "Use a nonnegative depth cap.",
     );
   if (compression < 0 || compression > 1)
-    return refuseKernel(
-      "material",
+    report(
+      "range",
       "material.compression",
       compression,
+      "A compression fraction from 0 to 1.",
+      "Compression is the fraction of displaced volume retained by the material.",
       "Use a compression fraction from 0 to 1.",
     );
   if (repose <= 0 || repose > 90)
-    return refuseKernel(
-      "material",
+    report(
+      "range",
       "material.repose",
       repose,
+      "A repose angle in (0, 90] degrees.",
+      "The angle must allow a positive displacement slope up to vertical.",
       "Use an angle above 0 and at most 90 degrees.",
     );
   if (spacing <= 0)
-    return refuseKernel(
-      "material",
+    report(
+      "range",
       "material.spacing",
       spacing,
+      "Positive grid spacing.",
+      "The grid needs a positive distance between consecutive samples.",
       "Use a positive grid spacing.",
     );
+  const materialAdmitted: boolean = errors.length === 0;
+  let compressionReported: boolean = false;
 
   const stamps: IGroundImprintStamp[] = [];
   const acceptedBounds: IGroundImprintBounds = {
@@ -103,39 +132,53 @@ export function prepareGroundImprint(
   for (const [index, contact] of props.contacts.entries()) {
     const prefix: string = "contacts[" + index + "]";
     const { start, end, load }: AutoMovieEngineGroundImprint.IContact = contact;
+    const before: number = errors.length;
     if (start < priorStart)
-      return refuseKernel(
-        "contact",
+      report(
+        "temporal",
         prefix + ".start",
         start,
+        `A start at or after ${priorStart} seconds.`,
+        "The contact starts before the film clock or an earlier authored contact.",
         "Use nonnegative starts in nondecreasing order.",
       );
     if (end <= start)
-      return refuseKernel(
-        "contact",
+      report(
+        "temporal",
         prefix + ".end",
         end,
+        `An end after ${start} seconds.`,
+        "The contact interval must have positive duration.",
         "End the contact after its start.",
       );
     if (load < 0)
-      return refuseKernel(
-        "contact",
+      report(
+        "range",
         prefix + ".load",
         load,
+        "A nonnegative normal load.",
+        "A press applies compression to the support.",
         "Use a nonnegative normal load.",
       );
-    priorStart = start;
+    priorStart = Math.max(priorStart, start);
+    if (!materialAdmitted || errors.length !== before) continue;
     if (compliance === 0 || depth === 0 || load === 0) {
       sinks.push(readNoGroundImprint);
       continue;
     }
-    if (compression !== 1)
-      return refuseKernel(
-        "material",
-        "material.compression",
-        compression,
-        "Use full compression for loaded imprints.",
-      );
+    if (compression !== 1) {
+      if (!compressionReported)
+        report(
+          "physics",
+          "material.compression",
+          compression,
+          "Full compression for loaded imprints.",
+          "A positive-depth press needs the material to retain its displaced volume.",
+          "Use full compression for loaded imprints.",
+        );
+      compressionReported = true;
+      continue;
+    }
     const outline: readonly IAutoMovieVector3[] = contact.outline(start);
     const box: IGroundImprintBounds | null = admitGroundImprintRectangle(
       outline,
@@ -144,13 +187,17 @@ export function prepareGroundImprint(
     const grid: ReturnType<typeof prepareGroundImprintGrid> =
       box === null ? prepareGroundImprintGrid(outline, spacing) : null;
     const bounds: IGroundImprintBounds | undefined = box ?? grid?.bounds;
-    if (bounds === undefined)
-      return refuseKernel(
-        "contact",
+    if (bounds === undefined) {
+      report(
+        "topology",
         prefix + ".outline",
-        0,
+        outline,
+        "A simple grid-aligned rectilinear outline enclosing a grid vertex.",
+        "The outline cannot define the columns lowered by the press.",
         "Use a simple grid-aligned rectilinear outline with an interior grid vertex.",
       );
+      continue;
+    }
     const area: number =
       grid?.area ?? (bounds.right - bounds.left) * (bounds.far - bounds.near);
     const penetration: number = Math.min(depth, compliance * (load / area));
@@ -159,6 +206,7 @@ export function prepareGroundImprint(
       continue;
     }
     const parts: readonly IGroundImprintBounds[] | undefined = grid?.parts;
+    const beforePress: number = errors.length;
     // Touching the extent of the earlier presses cannot overlap an interior.
     if (
       !(
@@ -171,19 +219,24 @@ export function prepareGroundImprint(
         groundImprintStampOverlaps(stamp, bounds, parts),
       )
     )
-      return refuseKernel(
-        "contact",
+      report(
+        "topology",
         prefix + ".outline",
-        0,
+        outline,
+        "Disjoint imprint interiors.",
+        "The outline overlaps the interior of an earlier positive-depth press.",
         "Separate the positive-depth imprint interiors.",
       );
     if (Math.SQRT2 * penetration * inverseSpacing > slope)
-      return refuseKernel(
-        "contact",
+      report(
+        "physics",
         prefix + ".load",
         load,
+        "A displacement slope at or below the material's repose angle.",
+        `A ${penetration} m indentation exceeds the repose limit at this grid spacing.`,
         "Reduce penetration or increase spacing or repose.",
       );
+    if (errors.length !== beforePress) continue;
     const holds: (t: number) => IAutoMovieMotionInterval | undefined =
       prepareFirstContaining([{ start, end }]);
     sinks.push((t: number): number => holds(t) === undefined ? 0 : penetration);
@@ -207,6 +260,7 @@ export function prepareGroundImprint(
     prints.push({ contact: index, depth: penetration, time: start });
   }
 
+  if (errors.length !== 0) return { success: false, value: null, errors };
   const ground: IAutoMovieMotionGround = props.ground;
   return {
     success: true,

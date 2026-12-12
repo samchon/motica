@@ -6,6 +6,7 @@ import { AutoMovieArchetypeArticulation } from "../../core/AutoMovieArchetypeArt
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import { prepareModelArticulation } from "./prepareModelArticulation";
 import { prepareProjectionArticulation } from "./prepareProjectionArticulation";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 const ROUNDING: number = 128 * Number.EPSILON;
 /** A door hinge at (1, 0, 0) turning about its frame's +Y. */
@@ -27,7 +28,7 @@ const REST: AutoMovieArchetypeArticulation.IPosed = { parts: [], affordances: [H
 const PROJECT = prepareProjectionArticulation(REST, prepareModelArticulation("door", REST));
 
 test("moves each contact's rest frame by its articulation's motion", (): void => {
-  const projection = PROJECT(new Map([["hinge", 90]]));
+  const projection = requireArchetypeFixture(PROJECT(new Map([["hinge", 90]])));
   assert.equal(projection.travels.get("hinge"), 90);
   const frame = projection.frame("knocker");
   assert.ok(frame);
@@ -36,11 +37,11 @@ test("moves each contact's rest frame by its articulation's motion", (): void =>
 });
 
 test("reads no frame for a contact the model lacks", (): void => {
-  assert.equal(PROJECT(new Map()).frame("bell"), undefined);
+  assert.equal(requireArchetypeFixture(PROJECT(new Map())).frame("bell"), undefined);
 });
 
 test("hands out a motion copy a caller may edit without moving later reads", (): void => {
-  const projection = PROJECT(new Map([["hinge", 90]]));
+  const projection = requireArchetypeFixture(PROJECT(new Map([["hinge", 90]])));
   const before = projection.frame("knocker");
   assert.ok(before);
   projection.motion(KNOCKER).translation.x += 5;

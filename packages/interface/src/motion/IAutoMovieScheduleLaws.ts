@@ -1,9 +1,13 @@
+import type { IAutoMovieError } from "../errors/IAutoMovieError";
+import type { IAutoMovieResult } from "../errors/IAutoMovieResult";
+import type { IAutoMovieScheduleError } from "../errors/IAutoMovieScheduleError";
 import type { IAutoMovieIntent } from "./IAutoMovieIntent";
 import type { IAutoMovieIntentTiming } from "./IAutoMovieIntentTiming";
 import type { IAutoMovieScheduleAlignment } from "./IAutoMovieScheduleAlignment";
 import type { IAutoMovieScheduleContext } from "./IAutoMovieScheduleContext";
 import type { IAutoMovieScheduleCue } from "./IAutoMovieScheduleCue";
 import type { IAutoMovieScheduleEntry } from "./IAutoMovieScheduleEntry";
+import type { IAutoMovieScheduleSite } from "./IAutoMovieScheduleSite";
 
 /** The production's pure laws. */
 export interface IAutoMovieScheduleLaws {
@@ -33,14 +37,14 @@ export interface IAutoMovieScheduleLaws {
   /**
    * The second an intent must start at for its named instant to fall on a
    * target second. It places nothing: the intent is timed again when it is
-   * placed at the second returned.
+   * placed at the second returned. Undefined skips an unfulfilled alignment.
    */
   align?(
     intent: IAutoMovieIntent,
     instant: string,
     target: number,
     context: IAutoMovieScheduleAlignment,
-  ): number;
+  ): number | undefined;
 
   /**
    * An earlier closing film second accepted by a later placement.
@@ -51,11 +55,30 @@ export interface IAutoMovieScheduleLaws {
    */
   realizedEnd?(entry: IAutoMovieScheduleEntry): number | undefined;
 
-  /** Duration and contact of an intent. */
+  /**
+   * Prepare an intent's timing and report any unrealized motion.
+   *
+   * A failed value can advance the playback clock without publishing the
+   * intent's anchor, contact or events.
+   */
   timing(
     intent: IAutoMovieIntent,
     context: IAutoMovieScheduleContext,
-  ): IAutoMovieIntentTiming;
+  ): IAutoMovieResult<
+    IAutoMovieIntentTiming,
+    IAutoMovieError.Mapper["schedule" | "motion"],
+    IAutoMovieIntentTiming | null
+  >;
+
+  /**
+   * Observe an unresolved alignment or duplicate anchor before placement.
+   *
+   * Return true to omit that part and continue placing its siblings.
+   */
+  skipUnplaced?(
+    error: IAutoMovieScheduleError,
+    site: IAutoMovieScheduleSite,
+  ): boolean;
 
   /**
    * The ratio of an intent's duration at which a `proximity` cut happens, found

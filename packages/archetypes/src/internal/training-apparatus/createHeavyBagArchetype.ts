@@ -3,10 +3,12 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypeHeavyBag } from "../../gym/AutoMovieArchetypeHeavyBag";
 import { HEAVY_BAG_BANDS } from "./HEAVY_BAG_BANDS";
 import { HEAVY_BAG_UNITS } from "./HEAVY_BAG_UNITS";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
 
 /**
  * A hanging heavy bag: a cylinder of the drawn height and diameter hanging from
@@ -15,19 +17,22 @@ import { HEAVY_BAG_UNITS } from "./HEAVY_BAG_UNITS";
 export function createHeavyBagArchetype(
   params: AutoMovieArchetypeHeavyBag.IParams = {},
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypeHeavyBag.Affordance,
   AutoMovieArchetypeHeavyBag.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypeHeavyBag.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypeHeavyBag.Dimension>(
       "heavyBag",
       HEAVY_BAG_UNITS,
       seed,
       params,
+      errors,
     );
   const d: Record<AutoMovieArchetypeHeavyBag.Dimension, number> =
     draw.dimensions(HEAVY_BAG_BANDS);
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const builder: AutoMovieArchetypeBuilder<
     AutoMovieArchetypeHeavyBag.Affordance,
     AutoMovieArchetypeHeavyBag.Dimension
@@ -69,5 +74,5 @@ export function createHeavyBagArchetype(
     ),
     extent: null,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

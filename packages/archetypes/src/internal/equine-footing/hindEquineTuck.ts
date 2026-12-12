@@ -2,6 +2,7 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { IQuadrupedLimbPrepared } from "../quadruped-anatomy/IQuadrupedLimbPrepared";
 import { prepareQuadrupedLimb } from "../quadruped-anatomy/prepareQuadrupedLimb";
+import { requireStockArchetype } from "../seeded-parameters/requireStockArchetype";
 import { EQUINE_TUCK_SHORTENING } from "./EQUINE_TUCK_SHORTENING";
 import type { EquineTuckTuck } from "./EquineTuckTuck";
 import { prepareEquineTuck } from "./prepareEquineTuck";
@@ -18,7 +19,9 @@ export function hindEquineTuck(
   chain: readonly IAutoMovieVector3[],
   withers: number,
 ): EquineTuckTuck {
-  const limb: IQuadrupedLimbPrepared = prepareQuadrupedLimb(chain, false);
+  const limb: IQuadrupedLimbPrepared = requireStockArchetype(prepareQuadrupedLimb(chain, false, undefined, {
+    archetype: "horse", path: "$input.animal.hind",
+  }));
   const target: number =
     Math.hypot(
       chain[4]!.x - chain[0]!.x,

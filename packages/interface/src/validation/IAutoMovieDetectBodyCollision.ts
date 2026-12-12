@@ -32,6 +32,8 @@ export namespace IAutoMovieDetectBodyCollision {
     /**
      * Finite positive samples per second, default 24. Invalid input returns
      * validation findings with no events or response.
+     *
+     * @exclusiveMinimum 0
      */
     sampleRate?: number | undefined;
 

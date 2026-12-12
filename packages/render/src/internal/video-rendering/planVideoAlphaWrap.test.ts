@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import { planVideoAlphaWrap } from "./planVideoAlphaWrap";
+import { requireVideoValue } from "../test/requireVideoValue";
 
 describe("planVideoAlphaWrap", (): void => {
   test("copies the beauty PNG frames into a silent, bit-exact QuickTime wrapper", (): void => {
     assert.deepEqual(
-      planVideoAlphaWrap({ frameDir: "frames", outputPath: "out.mov", frameRate: { numerator: 30_000, denominator: 1001 }, frameCount: 10 }),
+      requireVideoValue(planVideoAlphaWrap({ frameDir: "frames", outputPath: "out.mov", frameRate: { numerator: 30_000, denominator: 1001 }, frameCount: 10 })),
       [
         "-y", "-v", "error",
         "-framerate", "30000/1001",
@@ -23,9 +24,10 @@ describe("planVideoAlphaWrap", (): void => {
   });
 
   test("refuses a wrap without frames", (): void => {
-    assert.throws(
-      (): unknown => planVideoAlphaWrap({ frameDir: "frames", outputPath: "out.mov", frameRate: { numerator: 30, denominator: 1 }, frameCount: 0 }),
-      { message: "An alpha wrap needs a positive whole number of frames, not 0" },
-    );
+    const result: ReturnType<typeof planVideoAlphaWrap> = planVideoAlphaWrap({ frameDir: "frames", outputPath: "out.mov", frameRate: { numerator: 30, denominator: 1 }, frameCount: 0 });
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors[0]?.path, "$input.frameCount");
+    assert.equal(result.errors[0]?.reason, "An alpha wrap needs a positive whole number of frames, not 0");
   });
 });

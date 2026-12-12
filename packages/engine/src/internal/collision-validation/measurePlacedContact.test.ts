@@ -9,10 +9,10 @@ const identity = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0,
 
 describe("measurePlacedContact", (): void => {
   test("leaves an absent sample unsupported", (): void => {
-    assert.deepEqual(measurePlacedContact({ kind: "support", path: "$", maxGap: 1, maxSlip: 1 }), {
-      success: false,
-      type: "unsupported",
-    });
+    const result = measurePlacedContact({ kind: "support", path: "$", maxGap: 1, maxSlip: 1 });
+    assert.ok(!result.success);
+    assert.deepEqual(result.value, { type: "unsupported" });
+    assert.deepEqual(result.errors.map(({ kind, path }) => [kind, path]), [["coverage", "$.sample"]]);
   });
 
   test("routes a support and a grip to their own measurement", (): void => {
@@ -23,7 +23,7 @@ describe("measurePlacedContact", (): void => {
       maxSlip: 1,
       sample: { point: { x: 0, y: 0.5, z: 0 }, frame: identity, anchor: { x: 0, y: 0, z: 0 } },
     });
-    assert.ok(support.success && support.kind === "support" && support.gap === 0.5);
+    assert.ok(support.success && support.value.type === "measured" && support.value.kind === "support" && support.value.gap === 0.5);
     const grip = measurePlacedContact({
       kind: "grip",
       path: "$",
@@ -31,7 +31,7 @@ describe("measurePlacedContact", (): void => {
       maxAngle: 1,
       sample: { hand: identity, prop: { ...identity, position: { x: 0, y: 0, z: 0.25 } }, expected: identity },
     });
-    assert.ok(grip.success && grip.kind === "grip" && grip.distance === 0.25);
+    assert.ok(grip.success && grip.value.type === "measured" && grip.value.kind === "grip" && grip.value.distance === 0.25);
   });
 
   test("measures contact in the current moving frame", (): void => {
@@ -94,10 +94,10 @@ describe("measurePlacedContact", (): void => {
         [resting, carried, rolling].every(
           (result) =>
             result.success &&
-            result.kind === "support" &&
-            nclose(result.gap, 0) &&
-            nclose(result.slip, 0) &&
-            result.violations.length === 0,
+            result.value.type === "measured" && result.value.kind === "support" &&
+            nclose(result.value.gap, 0) &&
+            nclose(result.value.slip, 0) &&
+            result.value.violations.length === 0,
         ))(),
       true,
       "moving deck and active rolling point preserve contact",
@@ -110,15 +110,15 @@ describe("measurePlacedContact", (): void => {
     assert.equal(
       (() =>
         drifting.success &&
-        drifting.kind === "support" &&
-        nclose(drifting.gap, 0.125) &&
-        nclose(drifting.slip, 0.25) &&
-        drifting.violations.length === 2 &&
-        drifting.violations.some(
-          ({ path }) => path === "actors.rook.support.gap",
+        drifting.value.type === "measured" && drifting.value.kind === "support" &&
+        nclose(drifting.value.gap, 0.125) &&
+        nclose(drifting.value.slip, 0.25) &&
+        drifting.value.violations.length === 2 &&
+        drifting.value.violations.some(
+          ({ path }) => path === "actors.rook.support.value.gap",
         ) &&
-        drifting.violations.some(
-          ({ path }) => path === "actors.rook.support.slip",
+        drifting.value.violations.some(
+          ({ path }) => path === "actors.rook.support.value.slip",
         ))(),
       true,
       "lift and tangential drift have independent metre findings",
@@ -131,11 +131,11 @@ describe("measurePlacedContact", (): void => {
     assert.equal(
       (() =>
         penetrating.success &&
-        penetrating.kind === "support" &&
-        nclose(penetrating.gap, -0.125) &&
-        nclose(penetrating.slip, 0) &&
-        penetrating.violations.length === 1 &&
-        penetrating.violations[0]?.path === "actors.rook.support.gap")(),
+        penetrating.value.type === "measured" && penetrating.value.kind === "support" &&
+        nclose(penetrating.value.gap, -0.125) &&
+        nclose(penetrating.value.slip, 0) &&
+        penetrating.value.violations.length === 1 &&
+        penetrating.value.violations[0]?.path === "actors.rook.support.value.gap")(),
       true,
       "penetration has negative normal gap and no slip",
     );
@@ -171,10 +171,10 @@ describe("measurePlacedContact", (): void => {
         [firm, intentionalTurn].every(
           (result) =>
             result.success &&
-            result.kind === "grip" &&
-            nclose(result.distance, 0) &&
-            nclose(result.angle, 0) &&
-            result.violations.length === 0,
+            result.value.type === "measured" && result.value.kind === "grip" &&
+            nclose(result.value.distance, 0) &&
+            nclose(result.value.angle, 0) &&
+            result.value.violations.length === 0,
         ))(),
       true,
       "grip tracks the hand and honors declared in-hand turn",
@@ -190,14 +190,14 @@ describe("measurePlacedContact", (): void => {
     assert.equal(
       (() =>
         loose.success &&
-        loose.kind === "grip" &&
-        nclose(loose.distance, 0.25) &&
-        nclose(loose.angle, Math.PI / 2) &&
-        loose.violations.length === 2 &&
-        loose.violations.some(
-          ({ path }) => path === "props.lantern.grip.distance",
+        loose.value.type === "measured" && loose.value.kind === "grip" &&
+        nclose(loose.value.distance, 0.25) &&
+        nclose(loose.value.angle, Math.PI / 2) &&
+        loose.value.violations.length === 2 &&
+        loose.value.violations.some(
+          ({ path }) => path === "props.lantern.grip.value.distance",
         ) &&
-        loose.violations.some(({ path }) => path === "props.lantern.grip.angle"))(),
+        loose.value.violations.some(({ path }) => path === "props.lantern.grip.value.angle"))(),
       true,
       "grip distance and angular failures are both observable",
     );
@@ -212,15 +212,15 @@ describe("measurePlacedContact", (): void => {
     });
     assert.equal(
       (() =>
-        (() => { const absent = measurePlacedContact(support); return absent.success ? null : absent.type; })() ===
+        (() => { const absent = measurePlacedContact(support); return absent.success ? null : absent.value.type; })() ===
           "unsupported" &&
         !malformed.success &&
-        malformed.type === "invalid" &&
-        malformed.violations.length === 2 &&
-        malformed.violations.some(
+        malformed.value.type === "invalid" &&
+        malformed.errors.length === 2 &&
+        malformed.errors.some(
           ({ path }) => path === "actors.rook.support.frame.rotation",
         ) &&
-        malformed.violations.some(
+        malformed.errors.some(
           ({ path }) => path === "actors.rook.support.maxGap",
         ))(),
       true,

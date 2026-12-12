@@ -95,7 +95,7 @@ export function prepareFixedSeatTrunk(
       ancestor = body.bones[AutoMovieEngineBoneIndex[ancestor]]?.parent;
     }
   }
-  const read: IAutoMovieSkeletonPoseResolution.ITupleReader =
+  const read: ReturnType<IAutoMovieSkeletonPoseResolution.IRig["prepareTuples"]> =
     body.poseResolution.prepareTuples(HUMAN_BONES_SHOULDERS);
   const resolve: ReturnType<typeof prepareResolveHumanPosture> =
     prepareResolveHumanPosture(body);

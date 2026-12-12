@@ -51,7 +51,7 @@ function ride(
   entity = BIKE.entity,
 ): IVehicleRide<Link> {
   const result = driveTwoWheel({ entity, vehicle, trajectory, ...props }, vehicle);
-  assert.ok(!("success" in result), "success" in result ? result.reason : "");
+  assert.ok(!("success" in result), "success" in result ? result.errors[0]!.reason : "");
   return result;
 }
 
@@ -173,7 +173,7 @@ describe("driveTwoWheel", () => {
         deceleration: 1,
       }),
     );
-    assert.equal(refused.axis, "trajectory.legs[0].reverse");
+    assert.equal(refused.errors[0]!.path, "$input.trajectory.legs[0].reverse");
   });
 
   test("refuses a bend past the lean limit with the least radius", () => {
@@ -186,8 +186,8 @@ describe("driveTwoWheel", () => {
         deceleration: 4,
       }),
     );
-    assert.equal(refused.axis, "trajectory.legs[0].radius");
-    assert.ok(near(refused.feasible?.minimum ?? 0, 64 / (G * Math.tan((50 / 180) * Math.PI)), 1e-9));
+    assert.equal(refused.errors[0]!.path, "$input.trajectory.legs[0].radius");
+    assert.ok(near(refused.errors[0]!.feasible?.minimum ?? 0, 64 / (G * Math.tan((50 / 180) * Math.PI)), 1e-9));
   });
 
   describe("through five gears", () => {

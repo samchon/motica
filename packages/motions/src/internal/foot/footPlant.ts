@@ -5,9 +5,11 @@ import {
 } from "@automovie/engine";
 import type {
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanFoot,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
   IAutoMovieVector3,
 } from "@automovie/interface";
@@ -16,9 +18,10 @@ import { AutoMovieMotionHumanFrame } from "../../authoring/AutoMovieMotionHumanF
 import { prepareHumanPart } from "../action-preparation/prepareHumanPart";
 import { prepareHumanFootOffset } from "../jump/prepareHumanFootOffset";
 import { humanInfluenceKeys } from "../motion-influence/humanInfluenceKeys";
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import { prepareLiveHumanLegGoal as prepareHumanLegGoal } from "../pool-transitions/prepareLiveHumanLegGoal";
 import type { IHumanLimbKey } from "../prepared-tracks/IHumanLimbKey";
-import { prepareHumanLimbTrack } from "../prepared-tracks/prepareHumanLimbTrack";
+import { prepareHumanLimbTrackResult } from "../prepared-tracks/prepareHumanLimbTrackResult";
 import { forward } from "./forward";
 import { prepareReachable } from "./prepareReachable";
 import { support as supportInternal } from "./support";
@@ -31,18 +34,21 @@ import { support as supportInternal } from "./support";
 export function footPlant<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanFoot.IPlant<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
   const start: number = props.phases.time(props.start);
   const end: number = props.phases.time(props.end);
-  forward(props.end, start, end);
+  const window: ReturnType<typeof forward> = forward(context, props.end, start, end);
+  if (!window.success) return window;
   const offset: IAutoMovieVector3 = prepareHumanFootOffset(
     context.body,
     props.side,
     props.point ?? "sole",
   )();
-  const target: (t: number) => IAutoMovieRigidTransform =
+  const target: ReturnType<typeof AutoMovieMotionHumanFrame.prepareAt> =
     AutoMovieMotionHumanFrame.prepareAt(context, { target: props.target });
-  const opening: IAutoMovieRigidTransform = target(start);
+  const opened: ReturnType<typeof target> = target(start);
+  if (!opened.success) return opened;
+  const opening: IAutoMovieRigidTransform = opened.value;
   const placed: IAutoMovieMotionHumanFoot.IPlacement = {
     ankle: AutoMovieEngineVector3.subtract(
       opening.position,
@@ -50,7 +56,9 @@ export function footPlant<Instant extends string>(
     ),
     rotation: opening.rotation,
   };
-  prepareReachable(context, props.side)(placed.ankle);
+  const reachable: ReturnType<ReturnType<typeof prepareReachable>> =
+    prepareReachable(context, props.side)(placed.ankle, start);
+  if (!reachable.success) return withContactWarnings(reachable, opened);
   const goal: IAutoMovieHumanLimbGoal = prepareHumanLegGoal(
     context.body,
     props.side,
@@ -69,28 +77,32 @@ export function footPlant<Instant extends string>(
         rotation: AutoMovieEngineQuaternion.identity(),
       }
     : { ...goal, rotation: placed.rotation };
-  return prepareHumanPart({
-    tracks: [
-      prepareHumanLimbTrack({
-        body: context.body,
-        limb: `${props.side}Leg`,
-        ...(live ? { input } : {}),
-        ...humanInfluenceKeys(
-          props.phases.influence({ start: props.start, end: props.end }),
-        ),
-        command: "AutoMovieMotionHumanFoot.plant",
-        ...(context.work === undefined ? {} : { work: context.work }),
-        keys: [start, end].map(
-          (time: number): IHumanLimbKey => ({
-            type: "stop",
-            time,
-            goal: held,
-            pose: context.entry.pose,
-            ...(live ? { frame: target(time) } : {}),
-          }),
-        ),
+  const closed: IAutoMovieResult<IAutoMovieRigidTransform | undefined, IAutoMovieMotionError, null> =
+    live ? target(end) : { success: true, value: undefined };
+  if (!closed.success) return withContactWarnings(closed, opened, reachable);
+  const influence: ReturnType<typeof props.phases.influence> =
+    props.phases.influence({ start: props.start, end: props.end });
+  if (!influence.success) return withContactWarnings(influence, opened, reachable, closed);
+  const track: ReturnType<typeof prepareHumanLimbTrackResult> = prepareHumanLimbTrackResult({
+    body: context.body,
+    limb: `${props.side}Leg`,
+    ...(live ? { input } : {}),
+    ...humanInfluenceKeys(influence.value),
+    command: "AutoMovieMotionHumanFoot.plant",
+    ...(context.work === undefined ? {} : { work: context.work }),
+    keys: [start, end].map(
+      (time: number): IHumanLimbKey => ({
+        type: "stop",
+        time,
+        goal: held,
+        pose: context.entry.pose,
+        ...(closed.value === undefined ? {} : { frame: time === start ? opening : closed.value }),
       }),
-    ],
+    ),
+  });
+  if (!track.success) return withContactWarnings(track, opened, reachable, closed, influence);
+  const value: IAutoMovieMotionHumanPreparedPart = prepareHumanPart({
+    tracks: [track.value],
     inputs: live ? [{ name: input, target: props.target }] : [],
     contacts: [
       {
@@ -102,4 +114,5 @@ export function footPlant<Instant extends string>(
       },
     ],
   });
+  return withContactWarnings({ ...track, value }, opened, reachable, closed, influence);
 }

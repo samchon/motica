@@ -8,6 +8,7 @@ import type { AutoMovieArchetypeSiegeEngine } from "../../weapons/AutoMovieArche
 import { createSiegeEngineArchetype } from "./createSiegeEngineArchetype";
 import { radiusSiegeStructure } from "./radiusSiegeStructure";
 import { SIEGE_ENGINE_UNITS } from "./SIEGE_ENGINE_UNITS";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 type Drawn = Readonly<Partial<Record<AutoMovieArchetypeSiegeEngine.Dimension, number>>>;
 
@@ -20,7 +21,7 @@ function builder(): AutoMovieArchetypeBuilder<AutoMovieArchetypeSiegeEngine.Affo
 }
 
 function drawn(kind: AutoMovieArchetypeSiegeEngine.Kind, seed: number): Drawn {
-  return createSiegeEngineArchetype({ kind }, seed).dimensions;
+  return requireArchetypeFixture(createSiegeEngineArchetype({ kind }, seed)).dimensions;
 }
 
 function figure(d: Drawn, key: AutoMovieArchetypeSiegeEngine.Dimension): number {

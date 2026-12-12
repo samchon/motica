@@ -15,15 +15,12 @@ export namespace AutoMovieArchetypeBalanceBeam {
    * @param params Fixed dimensions within the admitted model bands and its id.
    * @param seed Draws any unspecified size inside its band; absent selects the
    *   midpoint.
-   * @returns A beam whose collision hull and bearing surface share the same
-   *   corners.
-   * @throws {AutoMovieArchetypeRefusal} When a fixed dimension lies outside its
-   *   band.
+   * @returns The admitted model or independent authored input findings.corners.
    */
   export function create(
     params: AutoMovieArchetypeBalanceBeam.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeBalanceBeam.Affordance,
     AutoMovieArchetypeBalanceBeam.Dimension
   > {

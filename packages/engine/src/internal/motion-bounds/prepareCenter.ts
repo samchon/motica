@@ -1,6 +1,6 @@
 import type {
   IAutoMovieMotionInterval,
-  IAutoMovieMotionPreparationSuccess,
+  IAutoMovieResult,
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
@@ -31,7 +31,7 @@ export function prepareCenter(
   shape: IRoundShape,
   axis: string,
 ):
-  | IAutoMovieMotionPreparationSuccess<AnalyticCenterPath | IRigidCenterPath>
+  | IAutoMovieResult.ISuccess<AnalyticCenterPath | IRigidCenterPath, never>
   | RefusedPath {
   const { offset, tip }: IRoundShape = shape;
   if (path.type === "polynomial-translation")

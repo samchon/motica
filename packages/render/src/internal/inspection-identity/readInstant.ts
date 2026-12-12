@@ -8,6 +8,7 @@ import type { AutoMovieRenderInspectionGeometry } from "../../scene/AutoMovieRen
 import type { ICollectCollisionPartsBudget } from "../collision-inspection/ICollectCollisionPartsBudget";
 import type { ICollisionMotionPose } from "../collision-inspection/ICollisionMotionPose";
 import { collectCollisionParts } from "../collision-inspection/collectCollisionParts";
+import { contactAllowancesAtLayer } from "../collision-inspection/contactAllowancesAtLayer";
 import { prepareCollisionSolidLookup } from "../collision-inspection/prepareCollisionSolidLookup";
 import { readCollisionMotion } from "../collision-inspection/readCollisionMotion";
 import type { ICollisionMotionInstant } from "./ICollisionMotionInstant";
@@ -60,7 +61,13 @@ export function readInstant(
       seconds,
       layerId: layer.id,
       localSeconds: layer.localSeconds,
-      allowances: layer.allowances,
+      allowances: reuse?.allowances ??
+        contactAllowancesAtLayer(
+          layer.allowances,
+          layer.filmContactAllowances,
+          layer.localSeconds - seconds,
+          layer.localSeconds,
+        ),
       geometry,
       collected,
       parts,

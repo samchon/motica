@@ -1,17 +1,19 @@
 import { AutoMovieEngineVector3 } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanSeated,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { prepareHipJoints } from "../../rider-placement/equestrian/prepareHipJoints";
 import { prepareRoot as seatedPrepareRoot } from "../../seated-placement/seated/prepareRoot";
 import type { IReachLeg as ISitPlaceReachLeg } from "./IReachLeg";
 import { band as sitPlaceBand } from "./band";
+import { refuseHumanMotion } from "../../human-refusal-diagnostics/refuseHumanMotion";
 
 /*
  * Where and how a sit sits: the backs it settles into, the feet the seated legs
@@ -36,7 +38,7 @@ export function prepareReach(
   goal: IAutoMovieVector3,
   feet: Record<AutoMovieHumanSide, IAutoMovieVector3>,
   pitch: number,
-) => void {
+) => IAutoMovieResult<Record<AutoMovieHumanSide, IAutoMovieVector3>, IAutoMovieMotionError, null> {
   const rootOf: ReturnType<typeof seatedPrepareRoot> =
     seatedPrepareRoot(body);
   const hipsOf: ReturnType<typeof prepareHipJoints> = prepareHipJoints(body);
@@ -51,7 +53,7 @@ export function prepareReach(
     goal: IAutoMovieVector3,
     feet: Record<AutoMovieHumanSide, IAutoMovieVector3>,
     pitch: number,
-  ): void => {
+  ): IAutoMovieResult<Record<AutoMovieHumanSide, IAutoMovieVector3>, IAutoMovieMotionError, null> => {
     const root: IAutoMovieVector3 = rootOf(goal, {
       yaw: seat.yaw,
       pitch,
@@ -77,14 +79,15 @@ export function prepareReach(
         );
         const far: number = Math.sqrt(Math.max(0, longest * longest - dy * dy));
         const edge: number = Math.hypot(hip.x - seat.at.x, hip.z - seat.at.z);
-        throw new AutoMovieMotionHumanRefusal({
+        return refuseHumanMotion({
         kind: "reach",
         axis: "seat",
         value: d,
         reason: `The ${side} ankle is ${d.toFixed(3)} m from its seated hip; stand with the ankles ${Math.max(0, near - edge).toFixed(3)} to ${(far - edge).toFixed(3)} m ahead of the seat's front edge`,
         fix: `stand with the ankles ${Math.max(0, near - edge).toFixed(3)} to ${(far - edge).toFixed(3)} m ahead of the seat's front edge`,
-      });
+      }, undefined, feet[side]);
       }
     }
+    return { success: true, value: feet };
   };
 }

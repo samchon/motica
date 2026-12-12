@@ -1,5 +1,6 @@
 import type { IAutoMovieJointCoupling } from "@automovie/interface";
 
+import type { ITravelCoupling } from "./ITravelCoupling";
 import { DEG2RAD } from "../rotation/quaternion";
 import { prepareCrankSliderTurn } from "./prepareCrankSliderTurn";
 import { prepareInterpolateCoupling } from "./prepareInterpolateCoupling";
@@ -10,20 +11,26 @@ import { prepareInterpolateCoupling } from "./prepareInterpolateCoupling";
  */
 export function prepareInvertCoupling(
   coupling: IAutoMovieJointCoupling,
-): (follower: number) => number {
+  path: string = "$input.follower",
+): NonNullable<ITravelCoupling["invert"]> {
   if (coupling.type === "ratio") {
     const offset: number = coupling.offset ?? 0;
-    return (follower: number): number => (follower - offset) / coupling.ratio;
+    return (follower: number): ReturnType<NonNullable<ITravelCoupling["invert"]>> => ({
+      success: true, value: (follower - offset) / coupling.ratio,
+    });
   }
   if (coupling.type === "crankSlider") {
-    const turn: (slider: number) => number = prepareCrankSliderTurn(
+    const turn: ReturnType<typeof prepareCrankSliderTurn> = prepareCrankSliderTurn(
       coupling.crank,
       coupling.rod,
       coupling.offset ?? 0,
+      path,
     );
     const dead: number = coupling.dead ?? 0;
-    return (follower: number): number =>
-      turn(follower) / DEG2RAD + dead;
+    return (follower: number): ReturnType<typeof turn> => {
+      const angle: ReturnType<typeof turn> = turn(follower);
+      return angle.success ? { ...angle, value: angle.value / DEG2RAD + dead } : angle;
+    };
   }
   const leaders: number[] = coupling.points.map(
     (p: IAutoMovieJointCoupling.IPoint): number => p.leader,
@@ -32,10 +39,13 @@ export function prepareInvertCoupling(
     (p: IAutoMovieJointCoupling.IPoint): number => p.follower,
   );
   // A decreasing table reads as an increasing one with both columns reversed.
-  return followers[0]! < followers[followers.length - 1]!
+  const interpolate: (follower: number) => number = followers[0]! < followers[followers.length - 1]!
     ? prepareInterpolateCoupling(followers, leaders)
     : prepareInterpolateCoupling(
         [...followers].reverse(),
         [...leaders].reverse(),
       );
+  return (follower: number): ReturnType<NonNullable<ITravelCoupling["invert"]>> => ({
+    success: true, value: interpolate(follower),
+  });
 }

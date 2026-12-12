@@ -28,7 +28,7 @@ export function prepareStationaryHumanDisplay(
   );
   return ({ start, end }): ReadDisplay | undefined => {
     const { entered, ready }: IAutoMovieMotionHumanSegment.IPerson = person;
-    if (entered === undefined || ready !== undefined || start > end)
+    if (entered === undefined || ready !== undefined || start > end || person.idle?.moves(start, end) === true)
       return undefined;
     const last: number = person.segments.at(-1)?.end ?? Infinity;
     const from: number = Math.min(start, last);

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { IAutoMovieSolidMeshPlan } from "@automovie/interface";
 
 
@@ -37,8 +38,14 @@ describe("insertSolidMeshPointsSide", () => {
 
   test("refuses a span over half the period, or of exactly half when indexed", () => {
     const reason: string = "interior split triangle spans half a period in its output cover";
-    assert.deepEqual(insertSolidMeshPointsSide(triangle, hit, 1, 9, [0.5, 0.25], 1.5, false), { success: false, reason });
+    assert.equal(
+      readMissingGeometryRefusal(insertSolidMeshPointsSide(triangle, hit, 1, 9, [0.5, 0.25], 1.5, false)),
+      reason,
+    );
     assert.equal(insertSolidMeshPointsSide(triangle, hit, 1, 9, [0.5, 0.25], 2, false).success, true);
-    assert.deepEqual(insertSolidMeshPointsSide(triangle, hit, 1, 9, [0.5, 0.25], 2, true), { success: false, reason });
+    assert.equal(
+      readMissingGeometryRefusal(insertSolidMeshPointsSide(triangle, hit, 1, 9, [0.5, 0.25], 2, true)),
+      reason,
+    );
   });
 });

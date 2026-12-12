@@ -24,6 +24,7 @@ export function prepareHumanMeetingClasp(
     side,
     mine,
     theirs,
+    props.fixedAttitude,
   )(point, amplitude);
   const { wrist, reference, turn } = choice.mine;
   return {

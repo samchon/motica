@@ -1,7 +1,7 @@
 import { AutoMovieEngineMotionOrbit } from "@automovie/engine";
 
 import type { AutoMovieMotionSpacecraft } from "../../../entity/AutoMovieMotionSpacecraft";
-import { bindEntityRootMotion } from "../bindEntityRootMotion";
+import { bindSpacecraftCourse } from "./bindSpacecraftCourse";
 
 /**
  * Stage a local docking approach to a station's port.
@@ -11,7 +11,7 @@ import { bindEntityRootMotion } from "../bindEntityRootMotion";
 export function dock<Link extends string>(props: AutoMovieMotionSpacecraft.IDock<Link>): AutoMovieMotionSpacecraft.IResult<Link> {
   const course: ReturnType<typeof AutoMovieEngineMotionOrbit.dock> =
     AutoMovieEngineMotionOrbit.dock(props.course);
-  return course.success
-    ? bindEntityRootMotion(props.entity, course.value)
-    : course;
+  const { from, start, attitude } = props.course;
+  return bindSpacecraftCourse(props.entity, course, { point: from.position, filmTime: start },
+    attitude === undefined ? undefined : () => attitude);
 }

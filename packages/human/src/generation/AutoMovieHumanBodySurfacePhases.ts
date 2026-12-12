@@ -19,7 +19,7 @@ export namespace AutoMovieHumanBodySurfacePhases {
   export function ownPhases(
     context: IAutoMovieHumanSurfaceContext,
     target: IAutoMovieLoftChain,
-  ): number[] {
+  ): ReturnType<typeof humanBodySurfacePhasesOwnPhases> {
     return humanBodySurfacePhasesOwnPhases(context, target);
   }
 
@@ -35,7 +35,7 @@ export namespace AutoMovieHumanBodySurfacePhases {
     context: IAutoMovieHumanSurfaceContext,
     target: IAutoMovieLoftChain,
     spacing: number,
-  ): number[] {
+  ): ReturnType<typeof humanBodySurfacePhasesWebPhases> {
     return humanBodySurfacePhasesWebPhases(context, target, spacing);
   }
 
@@ -56,7 +56,7 @@ export namespace AutoMovieHumanBodySurfacePhases {
     target: IAutoMovieLoftChain,
     station: number,
     ring: readonly number[],
-  ): number[] {
+  ): ReturnType<typeof humanBodySurfacePhasesInheritedPhases> {
     return humanBodySurfacePhasesInheritedPhases(
       context,
       target,

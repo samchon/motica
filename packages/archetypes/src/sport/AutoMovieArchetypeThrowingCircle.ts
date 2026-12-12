@@ -53,13 +53,12 @@ export namespace AutoMovieArchetypeThrowingCircle {
    * @param params The event and any figure the author fixes.
    * @param seed The seed that draws each figure left free inside its band;
    *   absent, the middle of each band.
-   * @returns The throwing place.
-   * @throws {AutoMovieArchetypeRefusal} For a fixed figure outside its band.
+   * @returns The admitted model or findings about the authored inputs.
    */
   export function create(
     params: AutoMovieArchetypeThrowingCircle.IParams,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeThrowingCircle.Affordance,
     AutoMovieArchetypeThrowingCircle.Dimension
   > {

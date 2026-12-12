@@ -8,6 +8,7 @@ import type {
   AutoMovieHumanSide,
   AutoMovieHumanoidBone,
   IAutoMovieMotionClock,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanBody,
@@ -15,20 +16,21 @@ import type {
   IAutoMovieMotionHumanLieDown,
   IAutoMovieMotionHumanPosture,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../../law/AutoMovieMotionHumanRefusal";
 import type { IHumanPlan } from "../../action-preparation/IHumanPlan";
 import { prepareFrozen as gymnasticsFlightPrepareFrozen } from "../../airborne-motion/gymnastics-flight/prepareFrozen";
 import { humanPostureHeading } from "../../body-kinematics/humanPostureHeading";
 import { prepareHumanFloorRest } from "../../body-kinematics/prepareHumanFloorRest";
 import { prepareLowerHumanPosture } from "../../body-kinematics/prepareLowerHumanPosture";
 import { prepareHumanFootSockets } from "../../foot-support/prepareHumanFootSockets";
-import { standEntry } from "../../locomotion/standEntry";
+import { prepareHumanMaterialContactFloor } from "../../material-contact/posture/prepareHumanMaterialContactFloor";
 import type { IMotionIntervalPrepared } from "../../phase-clock/IMotionIntervalPrepared";
 import type { IPrepareHumanPostureTrajectoryKnot } from "../../posture-curves/IPrepareHumanPostureTrajectoryKnot";
 import { prepareHumanPostureTrajectory } from "../../posture-curves/prepareHumanPostureTrajectory";
+import { prepareSocket as prepareSeatSocket } from "../../seated-placement/seated/prepareSocket";
 import { prepareStrikingTrunkBones } from "../../striking-body/prepareStrikingTrunkBones";
 import type { FloorSeatKind } from "../FloorSeatKind";
 import type { IFloorEntryStart } from "../IFloorEntryStart";
@@ -39,6 +41,7 @@ import { prepareFloorArmSampleCount } from "../prepareFloorArmSampleCount";
 import { prepareFloorEntryReference } from "../prepareFloorEntryReference";
 import { prepareFloorSeat } from "../prepareFloorSeat";
 import { LIE_DOWN_POSES } from "./LIE_DOWN_POSES";
+import { isBearingMaterial } from "./isBearingMaterial";
 import type { LieDownReleaseRelease } from "./LieDownReleaseRelease";
 import { lieDownBlend } from "./lieDownBlend";
 import { lieDownFeetBones } from "./lieDownFeetBones";
@@ -54,6 +57,7 @@ import { prepareLieDownPins } from "./prepareLieDownPins";
 import { prepareLieDownPosedAt } from "./prepareLieDownPosedAt";
 import { prepareLieDownRelease } from "./prepareLieDownRelease";
 import { prepareLieDownShift } from "./prepareLieDownShift";
+import { humanValidationFailure } from "../../human-refusal-diagnostics/humanValidationFailure";
 
 /**
  * The base plan of a lie down onto the floor (`AutoMovieMotionHumanBase.lieDown`):
@@ -81,7 +85,7 @@ import { prepareLieDownShift } from "./prepareLieDownShift";
 export function motionHumanLieDown<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ILieDown<Instant>,
-): IHumanPlan {
+): IAutoMovieResult<IHumanPlan, IAutoMovieMotionError, null> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const last: IAutoMovieMotionHumanBase.FloorPosture | undefined =
     props.route.at(-1)?.posture;
@@ -91,7 +95,7 @@ export function motionHumanLieDown<Instant extends string>(
     last === "kneel" ||
     last === "quadruped"
   )
-    throw new AutoMovieMotionHumanRefusal({
+    return humanValidationFailure(context, [{
       kind: "parameter",
       axis: "route",
       value: last ?? "empty",
@@ -101,7 +105,7 @@ export function motionHumanLieDown<Instant extends string>(
           ? "a lie down passes through at least one floor posture"
           : `a lie down ends lying or sitting, not in the ${last} posture on the way`,
       fix: "end the route in a lying or sitting position",
-    });
+    }]);
   const position: IAutoMovieMotionHumanLieDown.Position =
     last as IAutoMovieMotionHumanLieDown.Position;
   const clock: IAutoMovieMotionClock = props.phases.clock;
@@ -110,12 +114,9 @@ export function motionHumanLieDown<Instant extends string>(
   // Entered standing, the body goes down the route; entered on the knees or
   // crouched over the hands, from the posture the entry displays
   // (`floorEntry`).
-  const { standing, entered }: IFloorEntryStart = prepareFloorEntryReference(
-    context,
-    "lieDown",
-    "hips",
-    (): IAutoMovieMotionHumanPosture => standEntry(context),
-  );
+  const opening: ReturnType<typeof prepareFloorEntryReference> = prepareFloorEntryReference(context, "lieDown", "hips");
+  if (!opening.success) return opening;
+  const { standing, entered }: IFloorEntryStart = opening.value;
   const folds: FloorSeatKind | undefined =
     position === "sitCrossed"
       ? "crossed"
@@ -156,6 +157,10 @@ export function motionHumanLieDown<Instant extends string>(
   }
   const folded: ReturnType<typeof prepareFloorSeat> | undefined =
     folds === undefined ? undefined : prepareFloorSeat(body, folds);
+  const firstSeat: boolean = props.route[0]?.posture === "sit";
+  const seatMaterial: ReturnType<typeof prepareHumanMaterialContactFloor> | undefined = firstSeat
+    ? prepareHumanMaterialContactFloor(body, ["hips"])
+    : undefined;
 
   // Entered standing, the feet stay where they stood while the body goes
   // down to the route's first posture: the root moves so the bearing sockets
@@ -273,6 +278,12 @@ export function motionHumanLieDown<Instant extends string>(
     read: (ratio: number) => IAutoMovieMotionHumanPosture,
     { pelvis, shift, offset, plants }: IStanding,
   ): (ratio: number) => IAutoMovieMotionHumanPosture {
+    let seatedAdjustment: number = 0;
+    if (seatMaterial !== undefined) {
+      const arrival: IAutoMovieMotionHumanPosture = read(1);
+      const grounded: IAutoMovieMotionHumanPosture = rooted(arrival, shift(pelvis(arrival, readFeet(arrival))), 0);
+      seatedAdjustment = -(seatMaterial(grounded, 0)?.clearance ?? prepareSeatSocket(body)(grounded).y);
+    }
     return (ratio: number): IAutoMovieMotionHumanPosture => {
       if (ratio <= 0) return stoodPose;
       const posture: IAutoMovieMotionHumanPosture = read(ratio);
@@ -282,7 +293,7 @@ export function motionHumanLieDown<Instant extends string>(
           rooted(
             posture,
             shift(pelvis(posture, current)),
-            (1 - minimumJerk.share(ratio)) * offset,
+            (1 - minimumJerk.share(ratio)) * offset + ratio * seatedAdjustment,
           ),
           current,
         ),
@@ -317,7 +328,7 @@ export function motionHumanLieDown<Instant extends string>(
     },
   );
   const unloadFeet: boolean =
-    props.route[0]?.posture === "sit" && props.route[1]?.posture === "supine";
+    firstSeat && props.route[1]?.posture === "supine";
   const release: LieDownReleaseRelease | undefined =
     feet === undefined || placed.length < 2
       ? undefined
@@ -419,7 +430,8 @@ export function motionHumanLieDown<Instant extends string>(
     { body, position, sitting, settled },
   )(posture(arrived));
   if (entered === null) {
-    const released: number = clock.time(props.route[0]!.time) / end;
+    const landed: number = clock.time(props.route[0]!.time);
+    const released: number = landed / end;
     for (const part of ["leftFoot", "rightFoot"] as const)
       contacts.push({
         part,
@@ -427,6 +439,18 @@ export function motionHumanLieDown<Instant extends string>(
         start: 0,
         end: released,
         support: { kind: "ground" },
+      });
+    // The seat first bears at the landing key, after which the body rolls
+    // off it. Its instantaneous window gives that key's physical witness.
+    const seat: IAutoMovieMotionHumanContactWindow.IMaterial | undefined = seatMaterial?.(posture(landed), 0);
+    if (isBearingMaterial(seat))
+      contacts.push({
+        part: "seat",
+        kind: "seat",
+        start: released,
+        end: released,
+        support: { kind: "ground" },
+        material: seat,
       });
   }
   // Side sitting leans on the left hand.
@@ -438,7 +462,7 @@ export function motionHumanLieDown<Instant extends string>(
       end: 1,
       support: { kind: "ground" },
     });
-  return {
+  const value: IHumanPlan = {
     end,
     events: [],
     contacts,
@@ -446,4 +470,5 @@ export function motionHumanLieDown<Instant extends string>(
     // Down on the floor the body lies; a lie that stops sitting up is seated.
     base: sitting ? { kind: "seated" } : { kind: "lying" },
   };
+  return { ...opening, value };
 }

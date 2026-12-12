@@ -1,3 +1,5 @@
+import type { AutoMovieVector3Tuple } from "../geometry/AutoMovieVector3Tuple";
+
 /**
  * Height field over a station and phase window of a base loft. The cubic
  * control net gives a displacement in millimetres along the authored world
@@ -73,6 +75,22 @@ export interface IAutoMovieLoftRelief {
 
 /** Direction field and window endpoints of a loft relief. */
 export namespace IAutoMovieLoftRelief {
+  /** Direction and partial derivatives through total order two. */
+  export interface IBearingJet {
+    /** World direction. */
+    direction: AutoMovieVector3Tuple;
+    /** First station derivative. */
+    station: AutoMovieVector3Tuple;
+    /** First phase derivative. */
+    phase: AutoMovieVector3Tuple;
+    /** Second station derivative. */
+    stationSecond: AutoMovieVector3Tuple;
+    /** Mixed station and phase derivative. */
+    stationPhase: AutoMovieVector3Tuple;
+    /** Second phase derivative. */
+    phaseSecond: AutoMovieVector3Tuple;
+  }
+
   /**
    * A relief's direction field: angle control values in radians, `rows *
    * columns` each, row by row from the window's lowest station. The same

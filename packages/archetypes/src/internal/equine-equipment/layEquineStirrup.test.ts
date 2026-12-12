@@ -16,6 +16,7 @@ import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { AutoMovieArchetypeEquine } from "../../animals/AutoMovieArchetypeEquine";
 import type { IEquineStirrupProps } from "./IEquineStirrupProps";
 import { layEquineStirrup } from "./layEquineStirrup";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 // A round barrel along +Z with its axis 1.25 m up, the saddle edge above its
 // flank and the tread hanging below and outside it.
@@ -126,7 +127,7 @@ describe("layEquineStirrup", (): void => {
       const moved: AutoMovieArchetype<
         AutoMovieArchetypeEquine.Affordance,
         AutoMovieArchetypeEquine.Dimension
-      > = model.articulate({ leftStirrupLeather: travel });
+      > = requireArchetypeFixture(model.articulate({ leftStirrupLeather: travel }));
       const shift: IAutoMovieVector3 = AutoMovieEngineVector3.subtract(
         moved.affordance("leftStirrup").frame.translation,
         AutoMovieEngineVector3.addScaled(rest, along, travel),
@@ -138,7 +139,7 @@ describe("layEquineStirrup", (): void => {
       );
     }
     assert.deepEqual(
-      model.articulate({ leftStirrupLeather: 0 }).parts,
+      requireArchetypeFixture(model.articulate({ leftStirrupLeather: 0 })).parts,
       model.parts,
     );
   });
@@ -155,10 +156,10 @@ describe("layEquineStirrup", (): void => {
     const moved: AutoMovieArchetype<
       AutoMovieArchetypeEquine.Affordance,
       AutoMovieArchetypeEquine.Dimension
-    > = model.articulate({ leftStirrupLeather: 0.25 });
+    > = requireArchetypeFixture(model.articulate({ leftStirrupLeather: 0.25 }));
     for (const id of ids) {
-      const before: AutoMovieArchetypeSpan.IState = model.span(id);
-      const after: AutoMovieArchetypeSpan.IState = moved.span(id);
+      const before: AutoMovieArchetypeSpan.IState = requireArchetypeFixture(model.span(id));
+      const after: AutoMovieArchetypeSpan.IState = requireArchetypeFixture(moved.span(id));
       assert.ok(AutoMovieEngineVector3.distance(after.from, before.from) < 1e-12);
       const grown: number =
         AutoMovieEngineVector3.distance(after.from, after.to) -

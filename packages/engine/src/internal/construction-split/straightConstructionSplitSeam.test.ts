@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+import { requireGeometryValue } from "../test/engine/geometry/requireGeometryValue";
+import { readMissingGeometryRefusal } from "../test/engine/geometry/readMissingGeometryRefusal";
 import type { AutoMovieVector3Tuple, IAutoMovieSolidSurface } from "@automovie/interface";
 
 
@@ -10,13 +12,16 @@ describe("straightConstructionSplitSeam", () => {
   const host: IAutoMovieSolidSurface = {
     name: "host",
     orientation: 1,
-    jet: (u: number, v: number): IAutoMovieSolidSurface.IJet => ({
-      p: [Math.cos(v), Math.sin(v), u],
-      u: [0, 0, 1],
-      v: [-Math.sin(v), Math.cos(v), 0],
-      uu: [0, 0, 0],
-      uv: [0, 0, 0],
-      vv: [-Math.cos(v), -Math.sin(v), 0],
+    jet: (u: number, v: number): ReturnType<IAutoMovieSolidSurface["jet"]> => ({
+      success: true,
+      value: {
+        p: [Math.cos(v), Math.sin(v), u],
+        u: [0, 0, 1],
+        v: [-Math.sin(v), Math.cos(v), 0],
+        uu: [0, 0, 0],
+        uv: [0, 0, 0],
+        vv: [-Math.cos(v), -Math.sin(v), 0],
+      },
     }),
   };
   const input = (end: number, normal: AutoMovieVector3Tuple, heading?: AutoMovieVector3Tuple) => ({
@@ -60,16 +65,25 @@ describe("straightConstructionSplitSeam", () => {
 
   test("refuses coincident ends and a plane axis along the chord", () => {
     // The plane (v, 0, u) places phases 0 and 2 exactly on the x axis.
-    const line: IAutoMovieSolidSurface = { ...host, jet: (u: number, v: number) => ({ ...host.jet(u, v), p: [v, 0, u] }) };
+    const line: IAutoMovieSolidSurface = {
+      ...host,
+      jet: (u: number, v: number) => ({
+        success: true,
+        value: { ...requireGeometryValue(host.jet(u, v)), p: [v, 0, u] },
+      }),
+    };
     const along = (normal: AutoMovieVector3Tuple, heading?: AutoMovieVector3Tuple) => ({ ...input(2, normal, heading), host: line });
-    assert.deepEqual(straightConstructionSplitSeam(input(0, [0, 0, 1])), { success: false, reason: "the seam's ends coincide" });
-    assert.deepEqual(straightConstructionSplitSeam(along([1, 0, 0])), {
-      success: false,
-      reason: "the host end's normal runs along the chord, so no seam plane stands",
-    });
-    assert.deepEqual(straightConstructionSplitSeam(along([0, 0, 1], [2, 0, 0])), {
-      success: false,
-      reason: "the seam's heading runs along the chord, so no seam plane stands",
-    });
+    assert.equal(
+      readMissingGeometryRefusal(straightConstructionSplitSeam(input(0, [0, 0, 1]))),
+      "the seam's ends coincide",
+    );
+    assert.equal(
+      readMissingGeometryRefusal(straightConstructionSplitSeam(along([1, 0, 0]))),
+      "the host end's normal runs along the chord, so no seam plane stands",
+    );
+    assert.equal(
+      readMissingGeometryRefusal(straightConstructionSplitSeam(along([0, 0, 1], [2, 0, 0]))),
+      "the seam's heading runs along the chord, so no seam plane stands",
+    );
   });
 });

@@ -5,10 +5,12 @@ import type {
 } from "@automovie/interface";
 
 import { AutoMovieEngineQuaternion } from "../../math/AutoMovieEngineQuaternion";
+import type { IAutoMovieEngineMotionChainWave } from "../../motion/IAutoMovieEngineMotionChainWave";
 import { refuseKernel } from "../motion-validation/refuseKernel";
 import type { ISerpenoidLink } from "./ISerpenoidLink";
 import type { IWaveClock } from "./IWaveClock";
 import type { IWaveResult } from "./IWaveResult";
+import { serpenoidTurns } from "./serpenoidTurns";
 
 /** Hirose and Yamada (2009), DOI 10.1109/MRA.2009.932130, eq. 8, give
  * sinusoidal curvature. Sample the equivalent phase-shifted tangent field
@@ -115,6 +117,8 @@ export function prepareSerpenoid(
           return velocity;
         });
       },
+      turns: (): IAutoMovieEngineMotionChainWave.ITurn[] =>
+        serpenoidTurns(links, amplitude, clock),
     },
   };
 }

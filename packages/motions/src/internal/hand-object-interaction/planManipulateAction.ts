@@ -1,9 +1,13 @@
+import { withContactWarnings } from "../partner-contact/withContactWarnings";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanManipulate,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
+import { noHumanMotionValue } from "../human-refusal-diagnostics/noHumanMotionValue";
 import { MANIPULATE_REACH_SHARE } from "./MANIPULATE_REACH_SHARE";
 import { manipulatePlan } from "./manipulatePlan";
 import { readManipulateInterval } from "./readManipulateInterval";
@@ -44,18 +48,30 @@ import { readManipulatePresses } from "./readManipulatePresses";
 /**
  * Plan the sequence.
  * Parameter context: The action's context.
- * Returns: The plan.
- * On no contacts, an unknown site or key, or times
- * given for some contacts and not others.
+ * Returns: The playable presses and the findings at any unavailable contact.
  */
 export function planManipulateAction(
   context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanManipulate.IParams>,
-): IAutoMovieMotionHumanActionPlan {
-  return manipulatePlan(
+): IAutoMovieResult<
+  IAutoMovieMotionHumanActionPlan,
+  IAutoMovieMotionError,
+  IAutoMovieMotionHumanActionPlan | null
+> {
+  const span: number = readManipulateInterval(context);
+  const presses: ReturnType<typeof readManipulatePresses> = readManipulatePresses(context, span);
+  const playable: typeof presses.value = presses.value;
+  if (playable === null) return noHumanMotionValue(presses);
+  const plan: ReturnType<typeof manipulatePlan> = manipulatePlan(
     context.body,
     context.entry.posture,
-    readManipulatePresses(context),
-    readManipulateInterval(context),
+    playable,
+    span,
     MANIPULATE_REACH_SHARE,
   );
+  if (!plan.success) return withContactWarnings({
+    ...plan, errors: [...(presses.success ? [] : presses.errors), ...plan.errors],
+  }, presses);
+  return withContactWarnings(presses.success ? plan : {
+    ...plan, success: false, errors: presses.errors,
+  }, presses);
 }

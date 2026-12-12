@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type { IAutoMovieModelPart, IAutoMoviePrimitiveShape, IAutoMovieVector3 } from "@automovie/interface";
 
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeQuadruped } from "../../animals/AutoMovieArchetypeQuadruped";
 import type { AutoMovieArchetypeQuadrupedBody } from "../../animals/AutoMovieArchetypeQuadrupedBody";
 import type { AutoMovieArchetypeQuadrupedGait } from "../../animals/AutoMovieArchetypeQuadrupedGait";
 import type { AutoMovieArchetypeQuadrupedLameness } from "../../animals/AutoMovieArchetypeQuadrupedLameness";
+import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import type { IQuadrupedStridePlanPlan } from "../quadruped-gait/IQuadrupedStridePlanPlan";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
+import { assertArchetypeRefused } from "../test/archetypes/assertArchetypeRefused";
 import { prepareQuadrupedLamenessArchetype } from "./prepareQuadrupedLamenessArchetype";
 
 function part(id: string, shape: IAutoMoviePrimitiveShape, translation: IAutoMovieVector3): IAutoMovieModelPart {
@@ -54,17 +56,17 @@ function prepare(
   lameness: AutoMovieArchetypeQuadrupedLameness.ILameness | undefined,
   legs: readonly AutoMovieArchetypeQuadruped.IRideLeg[] = WALK,
   fallback: AutoMovieArchetypeQuadrupedGait.Gait = "walk",
-): AutoMovieArchetypeQuadrupedLameness.Offset | undefined {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeQuadrupedLameness.Offset | undefined> {
   return prepareQuadrupedLamenessArchetype("horse", lameness, legs, fallback, PARTS, LIMBS);
 }
 
 describe("prepareQuadrupedLamenessArchetype", (): void => {
   test("prepares nothing for a sound animal", (): void => {
-    assert.equal(prepare(undefined), undefined);
+    assert.equal(requireArchetypeFixture(prepare(undefined)), undefined);
   });
 
   test("nods the lame fore's head up at its mid-stance by the graded asymmetry, with no tilt", (): void => {
-    const offset: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = prepare({ limb: "rightFore", grade: "moderate" });
+    const offset: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = requireArchetypeFixture(prepare({ limb: "rightFore", grade: "moderate" }));
     assert.ok(offset !== undefined);
     // The right fore lands at phase 0.5 and stands 0.6 of a cycle: mid-stance at 0.8.
     const middle: AutoMovieArchetypeQuadrupedLameness.IOffset = offset(STRIDES, 3.8, TIMING);
@@ -75,7 +77,7 @@ describe("prepareQuadrupedLamenessArchetype", (): void => {
   });
 
   test("tilts the trunk about the pivot by the graded pelvic drop at the lame hind's mid-stance", (): void => {
-    const offset: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = prepare({ limb: "leftHind", grade: "mild" });
+    const offset: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = requireArchetypeFixture(prepare({ limb: "leftHind", grade: "mild" }));
     assert.ok(offset !== undefined);
     // The left hind lands at 0.75 and stands half a cycle: mid-stance at 1.0.
     const middle: AutoMovieArchetypeQuadrupedLameness.IOffset = offset(STRIDES, 2, TIMING);
@@ -90,7 +92,7 @@ describe("prepareQuadrupedLamenessArchetype", (): void => {
   });
 
   test("adds a compensatory nod on the ipsilateral fore only when asked", (): void => {
-    const compensated: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = prepare({ limb: "leftHind", grade: "mild", compensation: true });
+    const compensated: AutoMovieArchetypeQuadrupedLameness.Offset | undefined = requireArchetypeFixture(prepare({ limb: "leftHind", grade: "mild", compensation: true }));
     assert.ok(compensated !== undefined);
     // The left fore lands at whole phases: its mid-stance is at 0.3.
     assert.notEqual(compensated(STRIDES, 4.3, TIMING).nod, 0);
@@ -98,8 +100,8 @@ describe("prepareQuadrupedLamenessArchetype", (): void => {
   });
 
   test("refuses a gait other than the walk or the trot on any leg", (): void => {
-    assert.throws(() => prepare({ limb: "leftFore", grade: "subtle" }, [{ kind: "straight", length: 5, gait: "canter" }]), AutoMovieArchetypeRefusal);
-    assert.throws(() => prepare({ limb: "leftFore", grade: "subtle" }, WALK, "gallop"), AutoMovieArchetypeRefusal);
-    assert.doesNotThrow(() => prepare({ limb: "leftFore", grade: "subtle" }, [{ kind: "straight", length: 5, gait: "trot" }], "gallop"));
+    assertArchetypeRefused(prepare({ limb: "leftFore", grade: "subtle" }, [{ kind: "straight", length: 5, gait: "canter" }]), { axis: "lameness" });
+    assertArchetypeRefused(prepare({ limb: "leftFore", grade: "subtle" }, WALK, "gallop"), { axis: "lameness" });
+    assert.equal(prepare({ limb: "leftFore", grade: "subtle" }, [{ kind: "straight", length: 5, gait: "trot" }], "gallop").success, true);
   });
 });

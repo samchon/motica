@@ -35,6 +35,8 @@ export namespace IAutoMovieMotionHumanConversation {
      * Nonempty id unique among these turns. With an anchor, the participant's
      * glance durations and aversions replay independently of edits to other
      * turns. Turns without anchors share the participant's sequential stream.
+     *
+     * @minLength 1
      */
     anchor?: string;
   }

@@ -8,7 +8,11 @@ export interface IAutoMovieRecoverySqpReport {
   /** Working-space support or refusal reason, independent of nonlinear status. */
   reason: string;
 
-  /** Positive-weight constraint rows selected from the baseline direction. */
+  /**
+   * Positive-weight constraint rows selected from the baseline direction.
+   *
+   * @exclusiveMinimum 0
+   */
   selectedRows: number;
 
   /** Exact nonzero coordinate union used in the working transpose. */

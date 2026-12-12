@@ -46,7 +46,11 @@ export interface IAutoMovieProceduralSurface {
    */
   kind: "wood" | "stone" | "plaster" | "clay" | "fabric" | "brushedMetal";
 
-  /** Pattern seed, a safe integer within [0, 2³² − 1]. */
+  /**
+   * Pattern seed, a safe integer within [0, 2³² − 1].
+   *
+   * @type uint32
+   */
   seed: number;
 
   /**

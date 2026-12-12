@@ -3,7 +3,6 @@ import type { IAutoMovieVector3 } from "@automovie/interface";
 import {
   closestSegmentDistanceSquared,
 } from "../segment-geometry/closestSegmentDistanceSquared/closestSegmentDistanceSquared";
-import { BUILT_ROUTE_CLEARANCE_SLACK } from "./BUILT_ROUTE_CLEARANCE_SLACK";
 import type { IBuiltRouteFloor } from "./IBuiltRouteFloor";
 import type { IBuiltRouteFloorEdge } from "./IBuiltRouteFloorEdge";
 import { allNearbyBuiltRouteFloorEdges } from "./allNearbyBuiltRouteFloorEdges";
@@ -16,7 +15,8 @@ export function isBuiltRouteFloorSweepClear(
   a: IAutoMovieVector3,
   b: IAutoMovieVector3,
 ): boolean {
-  const least: number = floor.radius * (1 - BUILT_ROUTE_CLEARANCE_SLACK);
+  if (!floor.canFitDisc) return false;
+  const least: number = floor.minimumClearance;
   return allNearbyBuiltRouteFloorEdges(
     floor,
     a,

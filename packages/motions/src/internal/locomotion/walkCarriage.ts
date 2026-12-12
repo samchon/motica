@@ -1,5 +1,7 @@
 import type {
   AutoMovieHumanSide,
+  IAutoMovieMotionError,
+  IAutoMovieResult,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
   IAutoMovieMotionHumanDefault,
@@ -7,6 +9,8 @@ import type {
 
 import { HUMAN_ARM_SWING_PHASES } from "../arm-trajectory/swing/HUMAN_ARM_SWING_PHASES";
 import { prepareHumanArmCarriage } from "../arm-trajectory/swing/prepareHumanArmCarriage";
+import { WALK_FOOT_EVENT } from "../walk-step-schedule/WALK_FOOT_EVENT";
+import { WALK_LANDING_EVENT } from "../walk-step-schedule/WALK_LANDING_EVENT";
 import type { IWalkCarriagePlanEvent as IPlanEvent } from "./IWalkCarriagePlanEvent";
 
 /**
@@ -17,6 +21,7 @@ import type { IWalkCarriagePlanEvent as IPlanEvent } from "./IWalkCarriagePlanEv
  * @param posture The take's posture before the carriage.
  * @param clearance The occurrence's limit on added abduction, degrees.
  * @param opening The walk's start in the posture reader's seconds.
+ * @param filmAt The film second of a sample on the walk clock.
  * @returns Degrees of abduction per arm.
  */
 export function walkCarriage(
@@ -26,13 +31,14 @@ export function walkCarriage(
   posture: IAutoMovieMotionHumanActionPlan["posture"],
   clearance: IAutoMovieMotionHumanDefault.INumbered,
   opening: number = 0,
-): Record<AutoMovieHumanSide, number> {
+  filmAt?: (t: number) => number,
+): IAutoMovieResult<Record<AutoMovieHumanSide, number>, IAutoMovieMotionError, null> {
   // The spans: the start to the first left heel strike, each stride, and
   // the last strike to the end.
   const bounds: number[] = [
     opening,
     ...events
-      .filter((e: IPlanEvent): boolean => /^leftHeelStrike/.test(e.name))
+      .filter((e: IPlanEvent): boolean => e.name.startsWith("left") && WALK_LANDING_EVENT.test(e.name))
       .map((e: IPlanEvent): number => e.time)
       .filter((time: number): boolean => opening < time && time < end),
     end,
@@ -50,7 +56,7 @@ export function walkCarriage(
   // the stride's phases (a run's turning step lifted the thigh into a hanging
   // hand there, 12.6 mm).
   const footfalls: number[] = events
-    .filter((e: IPlanEvent): boolean => /(HeelStrike|ToeOff)\d+$/.test(e.name))
+    .filter((e: IPlanEvent): boolean => WALK_FOOT_EVENT.test(e.name))
     .map((e: IPlanEvent): number => e.time)
     .filter((time: number): boolean => opening < time && time < end)
     .sort((x: number, y: number): number => x - y);
@@ -60,7 +66,7 @@ export function walkCarriage(
     times.push((time + next) / 2);
   });
   if (clearance.use.overridden) times.push(end);
-  return prepareHumanArmCarriage(body, ["left", "right"], undefined, clearance)(
+  return prepareHumanArmCarriage(body, ["left", "right"], undefined, clearance, filmAt)(
     times,
     posture,
   );

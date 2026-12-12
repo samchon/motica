@@ -9,6 +9,7 @@ import type { AutoMovieArchetypeHandgun } from "../../weapons/AutoMovieArchetype
 import { createHandgunArchetype } from "./createHandgunArchetype";
 import { flintlockHandgunActions } from "./flintlockHandgunActions";
 import { HANDGUN_UNITS } from "./HANDGUN_UNITS";
+import { requireArchetypeFixture } from "../seeded-parameters/requireArchetypeFixture";
 
 function flintlock(model: "seaService" | "lightDragoon") {
   const builder: AutoMovieArchetypeBuilder<AutoMovieArchetypeHandgun.Affordance, AutoMovieArchetypeHandgun.Dimension> =
@@ -17,7 +18,7 @@ function flintlock(model: "seaService" | "lightDragoon") {
       material: "composite",
       draw: new AutoMovieArchetypeDrawSession<AutoMovieArchetypeHandgun.Dimension>("handgun", HANDGUN_UNITS, undefined),
     });
-  flintlockHandgunActions(builder, createHandgunArchetype({ frame: "flintlock", model }).dimensions);
+  flintlockHandgunActions(builder, requireArchetypeFixture(createHandgunArchetype({ frame: "flintlock", model })).dimensions);
   return builder.build(1);
 }
 

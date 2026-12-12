@@ -1,12 +1,11 @@
 import type {
   IAutoMovieMotionHumanFlight,
-  IAutoMovieMotionHumanPreparedPart,
 } from "@automovie/interface";
 
-import type { IShapeKey as IPrepareHumanFlightDiveLineupShapeKey } from "./IShapeKey";
+import type { PlaceLineup } from "./PlaceLineup";
 
 /** A measured hands-first entry with its line-up preparer. */
 export interface IPreparedDive {
   entry: IAutoMovieMotionHumanFlight.IWaterEntryPrepared;
-  prepareLineup(end: number, keys?: readonly IPrepareHumanFlightDiveLineupShapeKey[]): IAutoMovieMotionHumanPreparedPart;
+  prepareLineup: PlaceLineup;
 }

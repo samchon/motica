@@ -2,6 +2,7 @@ import { AutoMovieEngineSolidVector } from "@automovie/engine";
 import type {
   AutoMovieVector2Tuple,
   AutoMovieVector3Tuple,
+  IAutoMovieHumanBreastConnection,
   IAutoMovieHumanConicLoft,
   IAutoMovieHumanF1,
   IAutoMovieHumanF1NativeLaw,
@@ -469,16 +470,17 @@ export function buildHumanF1Native(
       trunk: family("trunk"),
       breast: family("breast"),
     };
-  const mammary = rootLoop("breast", 1);
+  const mammary: ReturnType<typeof rootLoop> = rootLoop("breast", 1);
+  let nativeAttachment: IAutoMovieHumanF1.IAssembly["nativeAttachment"];
   if (
     !humanF1NativeCalibrationSame(fields.wall.bustWall, zero.wall.bustWall) ||
     !humanF1NativeCalibrationSame(fields.wall.underbustWall, zero.wall.underbustWall) ||
     !humanF1NativeCalibrationSame(fields.roots.breast, zero.roots.breast)
   ) {
-    const trunk = family("trunk");
-    const breast = family("breast");
-    const port = rootPorts.get(breast.name)!;
-    const { advance, wall } = humanF1BreastProjectionAttachment(
+    const trunk: ReturnType<typeof family> = family("trunk");
+    const breast: ReturnType<typeof family> = family("breast");
+    const port: IAutoMovieHumanF1NativeRoot.IRootSpec = rootPorts.get(breast.name)!;
+    nativeAttachment = humanF1BreastProjectionAttachment(
       {
         trunk: originals.get(trunk.name)!,
         breast: originals.get(breast.name)!,
@@ -493,7 +495,9 @@ export function buildHumanF1Native(
       },
       HUMAN_F1_NATIVE_CALIBRATION_WALL.find(([name]) => name === "underbustWall")![1],
     );
-    if (wall.length !== 0 || advance !== 0) {
+    const { advance, wall }: IAutoMovieHumanBreastConnection.IAttachmentPlan =
+      nativeAttachment.value;
+    if (nativeAttachment.success && (wall.length !== 0 || advance !== 0)) {
       const host: IAutoMovieHumanConicLoft.IFamily = {
         ...trunk,
         reliefs: [...(trunk.reliefs ?? []), ...wall],
@@ -733,6 +737,7 @@ export function buildHumanF1Native(
       nostril,
       roots,
       nativePorts: rootPorts,
+      ...(nativeAttachment === undefined ? {} : { nativeAttachment }),
       nativeNoseDepthExcess: noseDepthExcess,
       nativeSeed,
       nativeSeedControls: seedControls,

@@ -2,6 +2,7 @@ import type { AutoMovieEngineSparseQuadratic } from "../../math/AutoMovieEngineS
 import type { IQuadraticData } from "./IQuadraticData";
 import type { IQuadraticEdge } from "./IQuadraticEdge";
 import { solveQuadraticInterior } from "./quadraticProgram/solveQuadraticInterior";
+import { refuseSparseQuadratic } from "./refuseSparseQuadratic";
 import type { ISparseQuadraticConic } from "./sparseQuadratic/ISparseQuadraticConic";
 import type { ISparseQuadraticEdgeSlot } from "./sparseQuadratic/ISparseQuadraticEdgeSlot";
 import type { ISparseQuadraticNumeric } from "./sparseQuadratic/ISparseQuadraticNumeric";
@@ -55,9 +56,7 @@ export function prepareSparseQuadratic(
   return {
     solve(
       problem: AutoMovieEngineSparseQuadratic.IProblem,
-    ):
-      | AutoMovieEngineSparseQuadratic.ISolved
-      | AutoMovieEngineSparseQuadratic.IRefused {
+    ): AutoMovieEngineSparseQuadratic.IResult {
       if (
         !matchesSparseQuadraticPattern(hessian, problem.hessian) ||
         !matchesSparseQuadraticPattern(constraints, problem.constraints) ||
@@ -77,7 +76,7 @@ export function prepareSparseQuadratic(
         const upper: number = upperBounds[row]!;
         const lower: number = lowerBounds[row]!;
         if (lower > upper || upper === -Infinity || lower === Infinity)
-          return { success: false, type: "infeasible" };
+          return refuseSparseQuadratic("infeasible", { row, lower, upper });
         // Clarabel.rs b6aa042, src/solver/core/cones/supportedcone.rs:
         // ZeroConeT gives a fixed row one equation and no barrier diagonal.
         if (lower === upper) {
@@ -139,8 +138,7 @@ export function prepareSparseQuadratic(
       if (
         previous !== undefined &&
         sameSparseQuadraticValues(previous.p, problem.hessian.value) &&
-        sameSparseQuadraticValues(previous.a, problem.constraints.value) &&
-        sameSparseQuadraticValues(previous.q, problem.linear)
+        sameSparseQuadraticValues(previous.a, problem.constraints.value)
       ) {
         numeric = previous;
         // Clarabel.rs 25540f5, default/data_updating.rs::update_b:
@@ -154,6 +152,23 @@ export function prepareSparseQuadratic(
         const scratch: IQuadraticData = (numeric.scaledScratch ??= {
           ...numeric.scaled,
         });
+        // Clarabel.rs b6aa042, default/data_updating.rs::update_q: scale a
+        // new q by the kept variable and cost scales and recompute its
+        // unscaled norm. The KKT matrix holds no q, so its factor stands.
+        if (!sameSparseQuadraticValues(numeric.q, problem.linear)) {
+          const linear: readonly number[] = problem.linear;
+          const { d, c }: IQuadraticData = numeric.scaled;
+          const q: Float64Array = new Float64Array(n);
+          let normq: number = 0;
+          for (let i: number = 0; i < n; i++) {
+            const value: number = linear[i]!;
+            numeric.q[i] = value;
+            q[i] = c * d[i]! * value;
+            normq = Math.max(normq, Math.abs(value));
+          }
+          scratch.q = q;
+          scratch.normq = normq;
+        }
         scratch.b = b;
         scratch.normb = normb;
         scaled = scratch;
@@ -180,16 +195,12 @@ export function prepareSparseQuadratic(
         numeric.initialize,
       );
       if (result.status === 1)
-        return { success: true, x: result.primal, cost: result.objective };
-      return {
-        success: false,
-        type:
-          result.status === 2
-            ? "infeasible"
-            : result.status === 3
-              ? "unbounded"
-              : "stalled",
-      };
+        return { success: true, value: { type: "solved", x: result.primal, cost: result.objective } };
+      return refuseSparseQuadratic(
+        result.status === 2 ? "infeasible" : result.status === 3 ? "unbounded" : "stalled",
+        undefined,
+        result.status,
+      );
     },
   };
 }

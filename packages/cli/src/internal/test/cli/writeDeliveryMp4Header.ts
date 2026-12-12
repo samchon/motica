@@ -138,7 +138,7 @@ export function writeDeliveryMp4Header(props: {
   }
   const unity: number[] = [65_536, 0, 0, 0, 65_536, 0, 0, 0, 1_073_741_824];
 
-  const video = props.video;
+  const video: typeof props.video = props.video;
   const videoTrack: Buffer =
     video === undefined
       ? box(
@@ -218,8 +218,8 @@ export function writeDeliveryMp4Header(props: {
           ),
         );
 
-  const samples = props.samples;
-  const aac = props.aac;
+  const samples: typeof props.samples = props.samples;
+  const aac: typeof props.aac = props.aac;
   const clock: number = props.timescale ?? 48_000;
   const mediaDuration: number = (samples ?? []).reduce(
     (sum, [count, delta]) => sum + count * delta,

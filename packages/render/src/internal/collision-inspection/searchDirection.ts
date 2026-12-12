@@ -17,7 +17,7 @@ import { witness } from "./witness";
 export function searchDirection(
   direction: ISearchDirection,
 ): CollisionWitnessOutcome {
-  const { mover, source, posed, solid, allowance, budget } = direction;
+  const { mover, source, posed, solid, allowance, budget, observeAllowed } = direction;
   const reach: THREE.Box3 | null =
     solid.bounds === null
       ? null
@@ -86,10 +86,13 @@ export function searchDirection(
     const depth: ICollisionDepth = solid.distance(point, outsideCutoff);
     if (outsideVertex !== undefined && depth.separation > 0)
       outsideVertex[vertex] = 1;
-    const limit: number =
-      -allowance(mover, posed.label?.(vertex), depth.joint) -
-      tolerance(posed.error + solid.error, point);
+    const joint: string | undefined = posed.label?.(vertex);
+    const allowed: number = allowance(mover, joint, depth.joint);
+    const error: number = tolerance(posed.error + solid.error, point);
+    const limit: number = -allowed - error;
     if (depth.separation < limit) return witness(point, depth.separation);
+    if (observeAllowed !== undefined && allowed > 0 && depth.separation < -error)
+      observeAllowed(point, depth.separation, mover, joint, depth.joint);
   }
   const box: THREE.Box3 = new THREE.Box3();
   for (const [a, b] of readDrawnCollisionEdges(posed)) {
@@ -121,13 +124,14 @@ export function searchDirection(
       deepest.point.distanceToSquared(end)
         ? a
         : b;
-    const limit: number =
-      -allowance(mover, posed.label?.(near), deepest.joint) - edgeTolerance;
-    if (
-      deepest.separation < limit &&
-      (source.owns === undefined || source.owns(deepest.point))
-    )
-      return witness(deepest.point, deepest.separation);
+    const joint: string | undefined = posed.label?.(near);
+    const allowed: number = allowance(mover, joint, deepest.joint);
+    const limit: number = -allowed - edgeTolerance;
+    const violates: boolean = deepest.separation < limit;
+    const permitted: boolean = observeAllowed !== undefined && allowed > 0 && deepest.separation < -edgeTolerance;
+    if ((!violates && !permitted) || (source.owns !== undefined && !source.owns(deepest.point))) continue;
+    if (violates) return witness(deepest.point, deepest.separation);
+    observeAllowed!(deepest.point, deepest.separation, mover, joint, deepest.joint);
   }
   return { success: true, type: "clear" };
 }

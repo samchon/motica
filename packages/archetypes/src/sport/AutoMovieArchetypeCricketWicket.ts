@@ -9,12 +9,12 @@ export namespace AutoMovieArchetypeCricketWicket {
    *
    * @param params Optional scene id.
    * @param seed Seed for stump diameter.
-   * @returns The standing wicket with stumps and bails named as targets.
+   * @returns The admitted model or independent authored input findings.
    */
   export function create(
     params: AutoMovieArchetypeCricketWicket.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeCricketWicket.Affordance,
     "diameter"
   > {

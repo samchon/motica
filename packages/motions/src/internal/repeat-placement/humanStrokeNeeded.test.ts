@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { IAutoMovieMotionFrameTarget } from "@automovie/interface";
 
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { humanStrokeNeeded } from "./humanStrokeNeeded";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
 const goal: IAutoMovieMotionFrameTarget = {
   type: "world",
@@ -12,18 +13,16 @@ const goal: IAutoMovieMotionFrameTarget = {
 
 test("humanStrokeNeeded prefers the stroke stage's effector over the command's", () => {
   assert.deepEqual(
-    humanStrokeNeeded({ effector: { type: "hand", side: "left" } }, { type: "twist", effector: { type: "hand", side: "right" }, angle: 30 }),
+    requireMotionValue(humanStrokeNeeded({ effector: { type: "hand", side: "left" } }, { type: "twist", effector: { type: "hand", side: "right" }, angle: 30 })),
     { type: "hand", side: "right" },
   );
   assert.deepEqual(
-    humanStrokeNeeded({ effector: { type: "hand", side: "left" } }, { type: "slide", goal, along: "line", travel: 0.1 }),
+    requireMotionValue(humanStrokeNeeded({ effector: { type: "hand", side: "left" } }, { type: "slide", goal, along: "line", travel: 0.1 })),
     { type: "hand", side: "left" },
   );
 });
 
 test("humanStrokeNeeded refuses when neither names the point that strokes", () => {
-  assert.throws(
-    () => humanStrokeNeeded({}, { type: "slide", goal, along: "line", travel: 0.1 }),
-    (error: unknown): boolean => error instanceof AutoMovieMotionHumanRefusal && error.axis === "effector" && error.value === "slide",
-  );
+  const error: ReturnType<typeof readMotionFinding> = readMotionFinding(humanStrokeNeeded({}, { type: "slide", goal, along: "line", travel: 0.1 }));
+  assert.deepEqual([error.axis, error.value], ["effector", "slide"]);
 });

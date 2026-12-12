@@ -2,6 +2,7 @@ import {
   AutoMovieEngineHingedArmSwivel,
   AutoMovieEngineHumanoidRestFrame,
   AutoMovieEngineKinematics,
+  AutoMovieEngineMath,
   AutoMovieEngineQuaternion,
   AutoMovieEngineVector3,
 } from "@automovie/engine";
@@ -21,20 +22,21 @@ import { prepareEncodeHumanArm } from "../../arm-placement/prepareEncodeHumanArm
 import { preparePlaceHumanArm } from "../../arm-placement/preparePlaceHumanArm";
 import { prepareResolveHumanArmChain } from "../../arm-placement/prepareResolveHumanArmChain";
 import { prepareSolveHumanArmShoulder } from "../../arm-placement/prepareSolveHumanArmShoulder";
+import { DOWN } from "../../reference-frames/DOWN";
+import { FORWARD } from "../../reference-frames/FORWARD";
 import { prepareHumanArmTrajectoryDistal } from "../prepareHumanArmTrajectoryDistal";
 import { prepareHumanArmTrajectoryLiftTurn } from "../solver/prepareHumanArmTrajectoryLiftTurn";
 import type { IHumanArmTrajectoryEffectorEnd } from "./IHumanArmTrajectoryEffectorEnd";
+import { prepareShoulderRadialPath } from "./prepareShoulderRadialPath";
 
 /**
- * Prepare a straight wrist path in the shoulder parent's moving frame. A hand
+ * Prepare a shoulder-relative wrist arc or a straight material approach. A hand
  * on an attitude turns from its start to its end attitude over the path's
  * progress, starting once a hand low over a surface has lifted clear of it
  * (`HumanArmTrajectoryLiftTurn`). At each progress the hinge's two analytic
- * roots place the wrist. The free swivel is the closest rotation to the arm's
- * endpoint interpolation, so the arm preserves its bend when the carrier
- * translates or turns. The compiler uses the path only when the whole transport
- * passes the ordinary trajectory admission, with the hard limits checked after
- * projection.
+ * roots place the wrist. A free arm's swivel follows the endpoint bend near
+ * each end and hangs toward gravity and back over the middle of the sweep.
+ * The compiler admits the whole path against the existing geometry and ranges.
  * Parameter setup: The arm's unchanged rig and clinical domains.
  * Returns: The preparation of a path at the starting and the destination
  * shoulder-parent frame and arm coordinates and the hand-local offset of the
@@ -106,6 +108,10 @@ export function prepareHumanArmTrajectoryEffector(
     const resolve: ReturnType<typeof resolveAt> = resolveAt(from.frame);
     const start: Chain = resolve(from.coordinates);
     const finish: Chain = resolveAt(to.frame)(to.coordinates);
+    const carryTurn = AutoMovieEngineQuaternion.multiply(
+      from.frame.parent.rotation,
+      AutoMovieEngineQuaternion.inverse(to.frame.parent.rotation),
+    );
     const away: IAutoMovieVector3 = AutoMovieEngineQuaternion.rotateVector(
       AutoMovieEngineQuaternion.inverse(to.frame.parent.rotation),
       AutoMovieEngineVector3.subtract(finish.wrist, to.frame.parent.position),
@@ -115,11 +121,8 @@ export function prepareHumanArmTrajectoryEffector(
       AutoMovieEngineQuaternion.rotateVector(from.frame.parent.rotation, away),
     );
     const rotation: IAutoMovieQuaternion = AutoMovieEngineQuaternion.multiply(
-      from.frame.parent.rotation,
-      AutoMovieEngineQuaternion.multiply(
-        AutoMovieEngineQuaternion.inverse(to.frame.parent.rotation),
-        finish.hand,
-      ),
+      carryTurn,
+      finish.hand,
     );
     const startPoint: IAutoMovieVector3 =
       contact === undefined
@@ -135,15 +138,24 @@ export function prepareHumanArmTrajectoryEffector(
             end,
             AutoMovieEngineQuaternion.rotateVector(rotation, contact),
           );
+    const restRotation = AutoMovieEngineQuaternion.multiply(
+      from.frame.parent.rotation,
+      setup.rest.upper.rotation,
+    );
     const source: IAutoMovieHingedArmSwivel.IPrepared = swivel({
       worldPosition: start.shoulder,
-      worldRotation: AutoMovieEngineQuaternion.multiply(
-        from.frame.parent.rotation,
-        setup.rest.upper.rotation,
-      ),
+      worldRotation: restRotation,
     });
-    const line: (ratio: number) => IAutoMovieVector3 =
-      AutoMovieEngineVector3.prepareLerp(startPoint, endPoint);
+    const ahead = AutoMovieEngineQuaternion.rotateVector(from.frame.parent.rotation, FORWARD);
+    const pole = AutoMovieEngineVector3.subtract(DOWN, ahead);
+    const radial = contact === undefined ? prepareShoulderRadialPath(
+      AutoMovieEngineVector3.subtract(start.wrist, start.shoulder),
+      AutoMovieEngineQuaternion.rotateVector(carryTurn, AutoMovieEngineVector3.subtract(finish.wrist, finish.shoulder)),
+      ahead,
+    ) : undefined;
+    const line: (ratio: number) => IAutoMovieVector3 = radial === undefined
+      ? AutoMovieEngineVector3.prepareLerp(startPoint, endPoint)
+      : (ratio: number): IAutoMovieVector3 => AutoMovieEngineVector3.add(start.shoulder, radial(ratio));
     const swing: ((ratio: number) => IAutoMovieQuaternion) | undefined =
       contact === undefined
         ? undefined
@@ -204,9 +216,21 @@ export function prepareHumanArmTrajectoryEffector(
       }
       reached.sort((p: IReached, q: IReached): number => q.match - p.match);
       for (const root of reached) {
-        const upper: IAutoMovieQuaternion = root.turn.pose()(
-          (2 * Math.atan2(root.sin, root.cos)) / rad,
-        ).upper;
+        const pose = root.turn.pose();
+        const match = (2 * Math.atan2(root.sin, root.cos)) / rad;
+        const axis = AutoMovieEngineVector3.normalize(AutoMovieEngineVector3.subtract(wrist, start.shoulder));
+        const around = radial === undefined ? match : hangingSwivel(
+          axis,
+          AutoMovieEngineQuaternion.rotateVector(
+            AutoMovieEngineQuaternion.multiply(restRotation, pose(match).upper),
+            setup.rest.lower.translation,
+          ),
+          pole,
+          match,
+          4 * ratio * (1 - ratio),
+          precision,
+        );
+        const upper: IAutoMovieQuaternion = pose(around).upper;
         const arm: IAutoMovieMotionHumanArmClearance.IArm = decode(
           reference,
           upper,
@@ -219,15 +243,17 @@ export function prepareHumanArmTrajectoryEffector(
             arm.lower[2],
           ],
         });
+        if (!c.every(Number.isFinite)) continue;
         const placed: Chain = resolve(c);
-        if (AutoMovieEngineVector3.distance(placed.wrist, wrist) > precision)
+        if (!(AutoMovieEngineVector3.distance(placed.wrist, wrist) <= precision))
           continue;
         if (hand === undefined) return c;
         const turned: number[] = distal(placed.upper, hand, c);
+        if (!turned.every(Number.isFinite)) continue;
         const shown: Chain = resolve(turned);
         if (
-          1 - Math.abs(dot(hand, shown.hand)) > Math.sqrt(Number.EPSILON) ||
-          AutoMovieEngineVector3.distance(shown.wrist, wrist) > precision
+          !(1 - Math.abs(dot(hand, shown.hand)) <= Math.sqrt(Number.EPSILON)) ||
+          !(AutoMovieEngineVector3.distance(shown.wrist, wrist) <= precision)
         )
           continue;
         return turned;
@@ -235,6 +261,26 @@ export function prepareHumanArmTrajectoryEffector(
       return undefined;
     };
   };
+}
+
+/** Turn the elbow circle toward the pole, keeping the bend at full extension. */
+function hangingSwivel(
+  axis: IAutoMovieVector3,
+  elbow: IAutoMovieVector3,
+  pole: IAutoMovieVector3,
+  match: number,
+  weight: number,
+  precision: number,
+): number {
+  const across = AutoMovieEngineVector3.cross(axis, elbow);
+  const desired = AutoMovieEngineVector3.cross(axis, pole);
+  if (AutoMovieEngineVector3.length(across) <= precision ||
+      AutoMovieEngineVector3.length(desired) <= Number.EPSILON) return match;
+  const delta = Math.atan2(
+    AutoMovieEngineVector3.dot(axis, AutoMovieEngineVector3.cross(across, desired)),
+    AutoMovieEngineVector3.dot(across, desired),
+  ) * 180 / Math.PI;
+  return match + weight * AutoMovieEngineMath.shortestDegrees(delta);
 }
 
 /**

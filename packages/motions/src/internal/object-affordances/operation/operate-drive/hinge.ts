@@ -1,9 +1,11 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanOperateDrive,
+  IAutoMovieResult,
 } from "@automovie/interface";
+import { refuseHumanMotion } from "../../../human-refusal-diagnostics/refuseHumanMotion";
 
-import { AutoMovieMotionHumanRefusal } from "../../../../law/AutoMovieMotionHumanRefusal";
 
 /**
  * A hinged leaf's line: the vertical through the point the mechanism names (a
@@ -20,18 +22,19 @@ export function hinge(
   context: IAutoMovieMotionHumanActionContext,
   mechanism: IAutoMovieMotionHumanOperateDrive.IHingeMechanism,
   part: IAutoMovieMotionHumanOperateDrive.IPart | undefined,
-): IAutoMovieMotionHumanOperateDrive.IHinge {
-  if (mechanism.hinge !== undefined)
-    return {
-      point: context.prepareAim(mechanism.hinge)(context.offset).point,
-    };
-  if (part?.line !== undefined) return part.line;
-  throw new AutoMovieMotionHumanRefusal({
+): IAutoMovieResult<IAutoMovieMotionHumanOperateDrive.IHinge, IAutoMovieMotionError, null> {
+  const target: IAutoMovieMotionHumanOperateDrive.IHingeMechanism["hinge"] = mechanism.hinge;
+  if (target !== undefined) {
+    const aimed: ReturnType<ReturnType<typeof context.prepareAim>> = context.prepareAim(target)(context.offset);
+    return aimed.success ? { ...aimed, value: { point: aimed.value.point } } : aimed;
+  }
+  if (part?.line !== undefined) return { success: true, value: part.line };
+  return refuseHumanMotion({
     kind: "affordance",
     axis: "kind",
     value: "hinge",
     reason:
       "a hinged leaf names no hinge point and its handle rides no hinge articulation of a prop",
     fix: "give the hinge line's point, or operate a handle that rides a prop's hinge",
-  });
+  }, context.offset);
 }

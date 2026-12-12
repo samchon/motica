@@ -38,22 +38,22 @@ describe("measureSweptCapsuleCollision", (): void => {
     };
     const result: Sweep.IResult =
       measureSweptCapsuleCollision(request);
-    assert.equal(result.success ? result.type : "deferred", "confirmed");
-    if (!result.success || result.type !== "confirmed") return;
+    assert.ok(result.success && result.value.type === "confirmed");
+    const witness: Sweep.ISampled = result.value;
     const fraction: number =
-      (result.seconds - request.startSeconds) /
+      (witness.seconds - request.startSeconds) /
       (request.endSeconds - request.startSeconds);
     const cordX: number = -0.735 + 2 * fraction;
     const actual: number = Math.abs(cordX) - (cord.radius + sphere.radius);
     assert.equal(
       actual < 0 &&
-        result.startSeconds < result.seconds &&
-        result.endSeconds > result.seconds,
+        witness.startSeconds < witness.seconds &&
+        witness.endSeconds > witness.seconds,
       true,
       "actual sample lies inside the crossing interval",
     );
     assert.equal(
-      nclose(result.separation, actual, 1e-10),
+      nclose(witness.separation, actual, 1e-10),
       true,
       "signed gap at the sample matches the analytic line-to-centre gap",
     );
@@ -63,9 +63,9 @@ describe("measureSweptCapsuleCollision", (): void => {
       "endpoint and midpoint gaps are positive independently of the sampler",
     );
     assert.equal(
-      Math.hypot(result.point.x, result.point.y, result.point.z) <
+      Math.hypot(witness.point.x, witness.point.y, witness.point.z) <
         sphere.radius &&
-        Math.hypot(result.point.x - cordX, result.point.z) < cord.radius &&
+        Math.hypot(witness.point.x - cordX, witness.point.z) < cord.radius &&
         Math.abs(cordX) / 2 > cord.radius,
       true,
       "the world witness is inside both analytic solids",
@@ -84,7 +84,7 @@ describe("measureSweptCapsuleCollision", (): void => {
       });
     assert.deepEqual(
       miss,
-      { success: true, type: "clear", basis: "displayed", compared: 1 },
+      { success: true, value: { type: "clear", basis: "displayed", compared: 1 } },
       "parallel miss is separated by one outward-rounded envelope",
     );
     const proxy: Sweep.IResult =
@@ -93,7 +93,7 @@ describe("measureSweptCapsuleCollision", (): void => {
         first: { ...cord, basis: "proxy" },
       });
     assert.deepEqual(
-      proxy.success ? proxy.type : null,
+      proxy.success ? proxy.value.type : null,
       "proxy",
       "a proxy crossing retains proxy evidence",
     );
@@ -106,38 +106,64 @@ describe("measureSweptCapsuleCollision", (): void => {
       b1: point(1, 1),
     };
     const far: IAutoMovieVector3 = point(0.5, -0.5);
+    const limited: Sweep.IResult = measureSweptCapsuleCollision({
+      ...request,
+      first: diagonal,
+      second: { ...sphere, a0: far, b0: far, a1: far, b1: far },
+      maxIntervals: 3,
+    });
+    assert.ok(!limited.success);
     assert.deepEqual(
-      measureSweptCapsuleCollision({
-        ...request,
-        first: diagonal,
-        second: { ...sphere, a0: far, b0: far, a1: far, b1: far },
-        maxIntervals: 3,
-      }),
-      { success: false, reason: "budget", compared: 3 },
+      limited.value,
+      { type: "deferred", reason: "budget", compared: 3 },
       "inseparable axis bounds without a penetration witness defer",
     );
     assert.deepEqual(
-      measureSweptCapsuleCollision({
-        ...request,
-        first: null,
-      }),
-      { success: false, reason: "unsupported-motion", compared: 0 },
+      limited.errors.map(({ domain, kind, path, value }) => ({ domain, kind, path, value })),
+      [{ domain: "collision", kind: "budget", path: "$input.maxIntervals", value: 3 }],
+    );
+    const unsupported: Sweep.IResult = measureSweptCapsuleCollision({
+      ...request,
+      first: null,
+      second: null,
+    });
+    assert.ok(!unsupported.success);
+    assert.deepEqual(
+      unsupported.value,
+      { type: "deferred", reason: "unsupported-motion", compared: 0 },
       "unknown temporal motion cannot count as checked",
     );
     assert.deepEqual(
-      measureSweptCapsuleCollision({
-        ...request,
-        maxIntervals: 0,
-      }),
-      { success: false, reason: "budget", compared: 0 },
+      unsupported.errors.map(({ kind, path }) => [kind, path]),
+      [["unsupported-motion", "$input.first"], ["unsupported-motion", "$input.second"]],
+    );
+    const noWork: Sweep.IResult = measureSweptCapsuleCollision({
+      ...request,
+      maxIntervals: 0,
+    });
+    assert.ok(!noWork.success);
+    assert.deepEqual(
+      noWork.value,
+      { type: "deferred", reason: "budget", compared: 0 },
       "zero work remains deferred",
+    );
+    const clockLimit: Sweep.IResult = measureSweptCapsuleCollision({
+      ...request,
+      startSeconds: 1,
+      endSeconds: 1 + Number.EPSILON,
+    });
+    assert.ok(!clockLimit.success);
+    assert.deepEqual(clockLimit.value, { type: "deferred", reason: "precision", compared: 1 });
+    assert.deepEqual(
+      clockLimit.errors.map(({ kind, value }) => ({ kind, value })),
+      [{ kind: "precision", value: { startSeconds: 1, endSeconds: 1 + Number.EPSILON } }],
     );
     assert.deepEqual(
       measureSweptCapsuleCollision({
         ...request,
         maxPenetration: 0.03,
       }),
-      { success: true, type: "clear", basis: "displayed", compared: 0 },
+      { success: true, value: { type: "clear", basis: "displayed", compared: 0 } },
       "an allowance exceeding both radii proves no violation",
     );
     assert.throws(

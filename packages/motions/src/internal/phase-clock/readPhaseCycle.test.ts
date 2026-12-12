@@ -1,5 +1,6 @@
 import { AutoMovieEngineMotionCycle } from "@automovie/engine";
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionCycle,
   IAutoMovieMotionEntityReader,
   IAutoMovieMotionHumanActionContext,
@@ -11,15 +12,18 @@ import { beforeAll, test } from "vitest";
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { ORIGIN } from "../reference-frames/ORIGIN";
 import { readPhaseCycle } from "./readPhaseCycle";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 
-const TURN: IAutoMovieMotionCycle = AutoMovieEngineMotionCycle.prepareFromTime({
+const admitted = AutoMovieEngineMotionCycle.prepareFromTime({
   name: "turn",
   start: 0,
   frequency: 1,
 });
+assert.ok(admitted.success);
+const TURN: IAutoMovieMotionCycle = admitted.value;
 
 /** A still entity `wheel` that publishes the cycle `turn` alone. */
 const WHEEL: IAutoMovieMotionEntityReader = {
@@ -50,21 +54,21 @@ function span(cycle: string, start: number, end: number): IAutoMovieMotionPhases
   return { type: "cycle", entity: "wheel", cycle, start, end };
 }
 
-function refuses(kind: string, axis: string): (error: unknown) => boolean {
-  return (error: unknown): boolean =>
-    error instanceof AutoMovieMotionHumanRefusal && error.kind === kind && error.axis === axis;
+function refuses(kind: string, axis: string): (error: IAutoMovieMotionError) => boolean {
+  return (error: IAutoMovieMotionError): boolean =>
+    error.kind === kind && error.axis === axis;
 }
 
 test("reads the cycle the span's entity publishes", () => {
-  assert.equal(readPhaseCycle(beside, "a", span("turn", 0, 0.5)), TURN);
+  assert.equal(requireMotionValue(readPhaseCycle(beside, "a", span("turn", 0, 0.5))), TURN);
 });
 
 test("refuses a span that does not close after it opens, on its end", () => {
-  assert.throws((): unknown => readPhaseCycle(beside, "a", span("turn", 0.5, 0.5)), refuses("parameter", "a.end"));
-  assert.throws((): unknown => readPhaseCycle(beside, "a", span("turn", 0.5, 0.25)), refuses("parameter", "a.end"));
+  assert.ok(refuses("parameter", "a.end")(readMotionFinding(readPhaseCycle(beside, "a", span("turn", 0.5, 0.5)))));
+  assert.ok(refuses("parameter", "a.end")(readMotionFinding(readPhaseCycle(beside, "a", span("turn", 0.5, 0.25)))));
 });
 
 test("refuses a cycle no entity publishes as a participant", () => {
-  assert.throws((): unknown => readPhaseCycle(beside, "a", span("spin", 0, 0.5)), refuses("participant", "a"));
-  assert.throws((): unknown => readPhaseCycle(alone, "a", span("turn", 0, 0.5)), refuses("participant", "a"));
+  assert.ok(refuses("participant", "a")(readMotionFinding(readPhaseCycle(beside, "a", span("spin", 0, 0.5)))));
+  assert.ok(refuses("participant", "a")(readMotionFinding(readPhaseCycle(alone, "a", span("turn", 0, 0.5)))));
 });

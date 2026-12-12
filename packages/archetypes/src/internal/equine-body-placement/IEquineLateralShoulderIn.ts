@@ -15,6 +15,8 @@ export interface IEquineLateralShoulderIn {
   /**
    * Seconds of the entry from straight travel at the leg's start and of the
    * recovery at its end, positive.
+   *
+   * @exclusiveMinimum 0
    */
   blend: number;
 }

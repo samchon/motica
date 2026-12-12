@@ -1,8 +1,10 @@
 import type {
   IAutoMovieRecoveryCameraSceneBudget,
   IAutoMovieRecoveryCameraSceneEstimate,
+  IAutoMovieRecoveryError,
   IAutoMovieRecoveryMapJointFit,
   IAutoMovieRecoverySceneWork,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import type { RecoverySceneSeedReportObserver } from "./RecoverySceneSeedReportObserver";
@@ -16,16 +18,20 @@ export function createRecoverySceneSeedReportObserver(
   target: Pick<IAutoMovieRecoveryCameraSceneEstimate, "refusedSeedJoint">,
   work: IAutoMovieRecoverySceneWork,
   budget: IAutoMovieRecoveryCameraSceneBudget,
-): RecoverySceneSeedReportObserver {
-  spendRecoverySceneWork(work, budget, "linearWork", 32);
+): IAutoMovieResult<RecoverySceneSeedReportObserver, IAutoMovieRecoveryError.ISceneBudget, null> {
+  const setup: ReturnType<typeof spendRecoverySceneWork> =
+    spendRecoverySceneWork(work, budget, "linearWork", 32);
+  if (!setup.success) return setup;
   let pending: boolean = false;
-  return (
+  const value: RecoverySceneSeedReportObserver = (
     _points: number,
     _observations: number,
     report: IAutoMovieRecoveryMapJointFit | null,
-  ): void => {
+  ): ReturnType<RecoverySceneSeedReportObserver> => {
     if (!pending) {
-      spendRecoverySceneWork(work, budget, "linearWork", 64);
+      const charged: ReturnType<typeof spendRecoverySceneWork> =
+        spendRecoverySceneWork(work, budget, "linearWork", 64);
+      if (!charged.success) return charged;
       pending = true;
       return;
     }
@@ -34,4 +40,5 @@ export function createRecoverySceneSeedReportObserver(
     target.refusedSeedJoint = report;
     pending = false;
   };
+  return { success: true, value };
 }

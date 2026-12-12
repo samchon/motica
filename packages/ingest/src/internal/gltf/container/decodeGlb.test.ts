@@ -28,6 +28,23 @@ describe("decodeGlb", (): void => {
     });
   });
 
+  const extension: Buffer = chunk(0x12345678, Buffer.from([9, 8, 7, 6]));
+
+  test("skips an extension's chunk of unknown type after the BIN chunk", (): void => {
+    const parsed: IParsedContainer = decodeGlb(append(glb, extension), false);
+    assert.deepEqual(parsed.json, { version: 2 });
+    assert.ok(parsed.bin);
+    assert.deepEqual(Array.from(parsed.bin), [1, 3, 5, 7]);
+  });
+
+  test("skips an extension's chunk of unknown type in place of the BIN chunk", (): void => {
+    assert.deepEqual(decodeGlb(append(json, extension), false), {
+      format: "glb",
+      json: { version: 2 },
+      bin: null,
+    });
+  });
+
   const invalidUtf8: Buffer = Buffer.from(json);
   invalidUtf8[21] = 0xff;
   const cases: readonly [string, Uint8Array, RegExp][] = [
@@ -79,14 +96,24 @@ describe("decodeGlb", (): void => {
       /unaligned or truncated chunk/,
     ],
     [
-      "refuses unknown trailing chunk types",
+      "refuses a second JSON chunk",
       writeWord(glb, json.length + 4, 0x4e4f534a),
-      /only one optional BIN chunk/,
+      /only one JSON chunk, as its first chunk/,
     ],
     [
       "refuses a second BIN chunk",
       append(glb, glb.subarray(json.length)),
-      /only one optional BIN chunk/,
+      /only one BIN chunk, as its second chunk/,
+    ],
+    [
+      "refuses a BIN chunk after a skipped chunk",
+      append(append(json, extension), glb.subarray(json.length)),
+      /only one BIN chunk, as its second chunk/,
+    ],
+    [
+      "checks a skipped chunk's alignment",
+      append(json, chunk(0x12345678, Buffer.alloc(6))),
+      /unaligned or truncated chunk/,
     ],
     ["refuses invalid UTF-8 JSON", invalidUtf8, /JSON is invalid/],
   ];
@@ -106,4 +133,11 @@ function append(bytes: Buffer, tail: Buffer): Buffer {
   const copy: Buffer = Buffer.concat([bytes, tail]);
   copy.writeUInt32LE(copy.length, 8);
   return copy;
+}
+
+function chunk(type: number, payload: Buffer): Buffer {
+  const header: Buffer = Buffer.alloc(8);
+  header.writeUInt32LE(payload.length, 0);
+  header.writeUInt32LE(type, 4);
+  return Buffer.concat([header, payload]);
 }

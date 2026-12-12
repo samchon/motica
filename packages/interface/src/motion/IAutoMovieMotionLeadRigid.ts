@@ -17,7 +17,11 @@ export interface IAutoMovieMotionLeadRigid {
    */
   claims: IAutoMovieMotionSlot.IClaim[];
 
-  /** The castor trail, metres, positive; a fixed axle when absent. */
+  /**
+   * The castor trail, metres, positive; a fixed axle when absent.
+   *
+   * @exclusiveMinimum 0
+   */
   trail?: number;
 
   /** The link whose revolute joint the handles' height sets; none when absent. */

@@ -8,7 +8,8 @@ import type {
 
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import { prepareDanceBeats } from "./prepareDanceBeats";
 
 describe("prepareDanceBeats", () => {
@@ -18,12 +19,12 @@ describe("prepareDanceBeats", () => {
       {},
     );
     // 120 bpm -> 0.5 s per beat.
-    const beats: IAutoMovieMotionHumanDanceBeats = prepareDanceBeats(
+    const beats: IAutoMovieMotionHumanDanceBeats = requireMotionValue(prepareDanceBeats(
       context,
       120,
       4,
       undefined,
-    );
+    ));
     assert.ok(Math.abs(beats.period - 0.5) <= 1e-12);
     assert.ok(Math.abs(beats.lead - 0.5) <= 1e-12);
     assert.equal(beats.count, 4);
@@ -46,17 +47,16 @@ describe("prepareDanceBeats", () => {
     ];
     const context: IAutoMovieMotionHumanActionContext = {
       ...base,
-      cue: (track: string): readonly IAutoMovieScheduleCue[] =>
-        track === "music" ? cues : [],
+      cue: (track: string) => ({ success: true, value: track === "music" ? cues : [] }),
     };
 
     // Post-entry cues at [0.2, 0.7, 1.5] -> mean period = (1.5 - 0.2) / 2 = 0.65 s.
-    const exact: IAutoMovieMotionHumanDanceBeats = prepareDanceBeats(
+    const exact: IAutoMovieMotionHumanDanceBeats = requireMotionValue(prepareDanceBeats(
       context,
       120,
       3,
       { of: "music", mode: "exact" },
-    );
+    ));
     assert.ok(Math.abs(exact.lead - 0.2) <= 1e-12);
     assert.ok(Math.abs(exact.period - 0.65) <= 1e-12);
     assert.ok(Math.abs(exact.at(1) - 0.2) <= 1e-12);
@@ -65,21 +65,21 @@ describe("prepareDanceBeats", () => {
     assert.ok(Math.abs(exact.at(2.5) - 1.1) <= 1e-12);
     assert.ok(Math.abs(exact.at(4) - 2.15) <= 1e-12);
 
-    const regular: IAutoMovieMotionHumanDanceBeats = prepareDanceBeats(
+    const regular: IAutoMovieMotionHumanDanceBeats = requireMotionValue(prepareDanceBeats(
       context,
       120,
       3,
       { of: "music", mode: "regularized" },
-    );
+    ));
     assert.ok(Math.abs(regular.at(2) - 0.85) <= 1e-12);
     assert.ok(Math.abs(regular.at(3) - 1.5) <= 1e-12);
 
-    const single: IAutoMovieMotionHumanDanceBeats = prepareDanceBeats(
+    const single: IAutoMovieMotionHumanDanceBeats = requireMotionValue(prepareDanceBeats(
       context,
       120,
       1,
       { of: "music" },
-    );
+    ));
     assert.ok(Math.abs(single.lead - 0.2) <= 1e-12);
     assert.ok(Math.abs(single.period - 0.5) <= 1e-12);
   });
@@ -90,18 +90,20 @@ describe("prepareDanceBeats", () => {
       {},
       { offset: 5 },
     );
-    assert.throws(
-      () => prepareDanceBeats(context, 0, 2, undefined),
-      AutoMovieMotionHumanRefusal,
-    );
-    assert.throws(
-      () => prepareDanceBeats(context, 120, 0.4, undefined),
-      AutoMovieMotionHumanRefusal,
-    );
-    assert.throws(
-      () => prepareDanceBeats(context, 120, 2, { of: "empty" }),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal && error.axis === "lock",
-    );
+    const empty: IAutoMovieMotionHumanActionContext = {
+      ...context,
+      cue: () => ({ success: true, value: [] }),
+    };
+    const cases = [
+      { result: prepareDanceBeats(empty, 0, 2, undefined), path: "bpm" },
+      { result: prepareDanceBeats(empty, 120, 0.4, undefined), path: "count" },
+      { result: prepareDanceBeats(empty, 120, 2, { of: "empty" }), path: "lock" },
+    ];
+    for (const { result, path } of cases) {
+      assert.equal(result.value, null);
+      const finding = readMotionFinding(result);
+      assert.equal(finding.kind, "parameter");
+      assert.equal(finding.path, path);
+    }
   });
 });

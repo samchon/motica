@@ -1,11 +1,11 @@
 import type { IAutoMovieVector3 } from "@automovie/interface";
 
 import type { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
-import { AutoMovieArchetypeRefusal } from "../../core/AutoMovieArchetypeRefusal";
 import type { AutoMovieArchetypeRide } from "../../core/AutoMovieArchetypeRide";
 import type { AutoMovieArchetypeSpan } from "../../core/AutoMovieArchetypeSpan";
 import { AutoMovieArchetypeCart } from "../../vehicles/AutoMovieArchetypeCart";
 import { rigEquineArchetype } from "../quadruped-anatomy/rigEquineArchetype";
+import { refuseArchetypeOperation } from "../seeded-parameters/refuseArchetypeOperation";
 import { EQUINE_HARNESS_ENDS } from "./EQUINE_HARNESS_ENDS";
 import { EQUINE_HARNESS_SIDES } from "./EQUINE_HARNESS_SIDES";
 
@@ -21,13 +21,13 @@ import { EQUINE_HARNESS_SIDES } from "./EQUINE_HARNESS_SIDES";
 export function linesCartArchetype(
   cart: AutoMovieArchetype<AutoMovieArchetypeCart.Affordance, AutoMovieArchetypeCart.Dimension>,
   held?: AutoMovieArchetypeCart.Held,
-): AutoMovieArchetypeRide.ILine[] {
+): AutoMovieArchetype.IAdmission<AutoMovieArchetypeRide.ILine[]> {
   if (
     !cart.affordances.some(
       (a: { id: string }): boolean => a.id === "leftLine",
     )
   )
-    throw new AutoMovieArchetypeRefusal({
+    return refuseArchetypeOperation({
       kind: "parameter",
       archetype: "cart",
       axis: "kind",
@@ -92,5 +92,5 @@ export function linesCartArchetype(
       ],
     }),
   );
-  return [...traces, ...driving];
+  return { success: true, value: [...traces, ...driving] };
 }

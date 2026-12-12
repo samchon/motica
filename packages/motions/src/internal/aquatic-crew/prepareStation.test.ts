@@ -11,6 +11,7 @@ import type {
 import type { Links } from "./Links";
 import { prepareStation } from "./prepareStation";
 import type { SiteRead } from "./SiteRead";
+import type { StationRead } from "./StationRead";
 
 const STATION: IAutoMovieMotionHumanAquaticCrew.IStationIdentity = {
   performer: "a",
@@ -51,7 +52,8 @@ describe("prepareStation", () => {
 
   test("binds each of the seven sites once, as its affordance and role, before any read", () => {
     const { calls, bind } = recorder(frames);
-    const read = prepareStation(STATION, bind, 0);
+    const read: StationRead | null = prepareStation(STATION, bind, 0);
+    assert.ok(read !== null);
     assert.deepEqual(
       [...calls].sort(([a], [b]) => a.localeCompare(b)),
       [
@@ -72,7 +74,12 @@ describe("prepareStation", () => {
 
   test("passes the bound frames through and marks a blade wet only below the waterline", () => {
     const { bind } = recorder(frames);
-    const frame: IAutoMovieMotionHumanAquaticCrew.IStationFrame = prepareStation(STATION, bind, 0)([]);
+    function atWaterline(waterline: number): IAutoMovieMotionHumanAquaticCrew.IStationFrame {
+      const read: StationRead | null = prepareStation(STATION, bind, waterline);
+      assert.ok(read !== null);
+      return read([]);
+    }
+    const frame: IAutoMovieMotionHumanAquaticCrew.IStationFrame = atWaterline(0);
     assert.equal(frame.seat, frames.seat);
     assert.equal(frame.leftFoot, frames.footL);
     assert.equal(frame.rightGrip, frames.gripR);
@@ -80,7 +87,7 @@ describe("prepareStation", () => {
     assert.equal(frame.leftBlade.inWater, true);
     assert.equal(frame.rightBlade.inWater, false);
     // A blade exactly on the plane is not yet in the water.
-    assert.equal(prepareStation(STATION, bind, 0.2)([]).rightBlade.inWater, false);
-    assert.equal(prepareStation(STATION, bind, 0.2 + 1e-9)([]).rightBlade.inWater, true);
+    assert.equal(atWaterline(0.2).rightBlade.inWater, false);
+    assert.equal(atWaterline(0.2 + 1e-9).rightBlade.inWater, true);
   });
 });

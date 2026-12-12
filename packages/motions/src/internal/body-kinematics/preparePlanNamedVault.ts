@@ -2,6 +2,7 @@ import { AutoMovieEngineBoneIndex } from "@automovie/engine";
 import type {
   AutoMovieHumanSide,
   IAutoMovieHumanLimbGoal,
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanActionPlan,
   IAutoMovieMotionHumanBody,
@@ -12,9 +13,11 @@ import type {
   IAutoMovieMotionHumanSupport,
   IAutoMovieMotionTarget,
   IAutoMovieResolvedBones,
+  IAutoMovieResult,
   IAutoMovieVector3,
 } from "@automovie/interface";
 
+import { mapPreparedHumanPlan } from "../action-preparation/mapPreparedHumanPlan";
 import { prepareHumanFootPoint } from "../dance-choreography/prepareHumanFootPoint";
 import { prepareStandPosture } from "../locomotion/prepareStandPosture";
 import type { IHumanFramePrepared } from "../stair-contact/IHumanFramePrepared";
@@ -58,20 +61,23 @@ export function preparePlanNamedVault(
 ): (
   ref: IAutoMovieMotionHumanCrossing.ISurface,
   hand: AutoMovieHumanSide,
-) => IAutoMovieMotionHumanActionPlan {
+) => ReturnType<typeof planSupport> {
   const body: IAutoMovieMotionHumanBody = context.body;
   const measure: IAutoMovieMotionHumanBody["measure"] = body.measure;
-  const surface = crossingSurfacePrepareRead(context, frame);
+  const surface: ReturnType<typeof crossingSurfacePrepareRead> = crossingSurfacePrepareRead(context, frame);
   const stand = prepareStandPosture(body);
   return (
     ref: IAutoMovieMotionHumanCrossing.ISurface,
     hand: AutoMovieHumanSide,
-  ): IAutoMovieMotionHumanActionPlan => {
-    const deck: ICrossingSurfaceExtent = surface(ref);
+  ): ReturnType<typeof planSupport> => {
+    const measured: ReturnType<typeof surface> = surface(ref);
+    if (!measured.success) return measured;
+    const deck: ICrossingSurfaceExtent = measured.value;
 
     // The top must start ahead, within a leg length, and stay below the hip by
     // half its height, the range a step vault's stepping foot reaches.
-    planNamedVaultAdmitTop(deck, measure.hipHeight, ref.point);
+    const admitted: ReturnType<typeof planNamedVaultAdmitTop> = planNamedVaultAdmitTop(context, deck, measure.hipHeight, ref.point);
+    if (!admitted.success) return admitted;
     const yaw: number = context.entry.posture.yaw;
     const bones: IAutoMovieResolvedBones = body.poseResolution.resolveMap(
       context.entry.pose,
@@ -166,7 +172,7 @@ export function preparePlanNamedVault(
       },
       level: onTop,
     };
-    const supported: IAutoMovieMotionHumanActionPlan = planSupport(
+    const support: ReturnType<typeof planSupport> = planSupport(
       {
         ...context,
         params: stepVaultSupport({
@@ -186,16 +192,18 @@ export function preparePlanNamedVault(
             right: fixed(exitToe("right")),
           },
         }),
-        prepareAim: (target: IAutoMovieMotionTarget) =>
+        prepareAim: (target: IAutoMovieMotionTarget): ReturnType<typeof context.prepareAim> =>
           target.kind === "prop" && target.subject === ref.prop
-            ? () => ({
-                point: target.point === palmId ? palm : step,
-                normal: up,
+            ? (): ReturnType<ReturnType<typeof context.prepareAim>> => ({
+                success: true,
+                value: { point: target.point === palmId ? palm : step, normal: up },
               })
             : context.prepareAim(target),
       },
       trajectory,
     );
+    if (!support.success) return support;
+    const supported: typeof support.value = support.value;
     // The palm already touches the top as it settles before its support
     // window and still touches it while it peels off after, so its published
     // contact spans both.
@@ -229,10 +237,16 @@ export function preparePlanNamedVault(
     }
     const plan: IAutoMovieMotionHumanActionPlan = {
       ...prepareVault(supported),
-      prepare: (): IAutoMovieMotionHumanActionPlan =>
-        prepareVault(supported.prepare?.() ?? supported),
+      prepare: (): ReturnType<typeof mapPreparedHumanPlan> =>
+        mapPreparedHumanPlan(supported, prepareVault),
     };
-    prepareCrossingClearance(context, [ref.prop])(plan);
-    return plan;
+    const clearance: ReturnType<typeof prepareCrossingClearance> = prepareCrossingClearance(context, [ref.prop]);
+    const checked: ReturnType<NonNullable<typeof clearance.value>> = clearance.success ? clearance.value(plan) : clearance;
+    const verified: IAutoMovieResult<IAutoMovieMotionHumanActionPlan, IAutoMovieMotionError, null> = checked.success
+      ? { ...checked, value: plan }
+      : checked;
+    return support.warnings === undefined
+      ? verified
+      : { ...verified, warnings: [...support.warnings, ...(verified.warnings ?? [])] };
   };
 }

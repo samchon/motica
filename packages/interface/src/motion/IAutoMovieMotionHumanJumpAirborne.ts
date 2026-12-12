@@ -7,7 +7,12 @@
 export namespace IAutoMovieMotionHumanJumpAirborne {
   /** A flight's requested turns. */
   export interface IRotation {
-    /** Somersault turns, whole or half, at least 0; 0 when absent. */
+    /**
+     * Somersault turns, whole or half, at least 0; 0 when absent.
+     *
+     * @minimum 0
+     * @multipleOf 0.5
+     */
     somersault?: number;
 
     /** Twist turns, signed; 0 when absent. */

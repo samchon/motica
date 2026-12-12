@@ -3,7 +3,6 @@ import {
   IAutoMovieClip,
   IAutoMovieCompiledShotSource,
   type IAutoMovieGeometryQuery,
-  IAutoMovieGeometryResult,
   IAutoMovieModel,
   IAutoMovieSceneNode,
   IAutoMovieShot,
@@ -233,7 +232,7 @@ export function geometrySelectorTestAsk(
     IAutoMovieWorldDesign,
     "landmarks" | "surfaces" | "routes"
   > | null = WORLD,
-): IAutoMovieGeometryResult {
+): ReturnType<typeof AutoMovieEngineGeometryObservation.measure> {
   return AutoMovieEngineGeometryObservation.measure({
     request,
     design: {
@@ -243,6 +242,5 @@ export function geometrySelectorTestAsk(
       shots: new Map(),
     },
     compiled: SHOTS,
-    timeline: null,
   });
 }

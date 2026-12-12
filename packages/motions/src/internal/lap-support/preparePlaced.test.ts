@@ -43,6 +43,7 @@ describe("preparePlaced", () => {
     const placed = preparePlaced(start, 1, 2);
     const movedLap: ILap = {
       bones: [],
+      drop: 0,
       frame: {
         position: { x: 1, y: 0.5, z: 0 },
         rotation: TURN_90,

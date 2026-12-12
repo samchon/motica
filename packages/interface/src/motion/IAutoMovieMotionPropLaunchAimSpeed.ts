@@ -8,7 +8,11 @@ export interface IAutoMovieMotionPropLaunchAimSpeed {
   /** World metres before any impact. A sphere aims its centre. */
   readonly point: IAutoMovieVector3;
 
-  /** Positive world metres per second at release. */
+  /**
+   * Positive world metres per second at release.
+   *
+   * @exclusiveMinimum 0
+   */
   readonly speed: number;
 
   /** Which trajectory reaches the point. Defaults to the lower arc. */

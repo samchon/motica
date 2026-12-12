@@ -1,7 +1,12 @@
-import { throwsError } from "@automovie/config";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { IAutoMovieRecoveryChartFitRows } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartFitRows,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { streamRecoveryChartFitRows } from "./streamRecoveryChartFitRows";
 
 test("emits position before physical derivatives and preserves the valid prefix before refusal", (): void => {
@@ -13,7 +18,12 @@ test("emits position before physical derivatives and preserves the valid prefix 
       { du: 0, dv: 1, targetMm: [0, 1, 0] },
     ],
   };
-  const rows = [...streamRecoveryChartFitRows({ ...corner, physicalJet: tangent })];
+  const produced: IAutoMovieResult<IAutoMovieRecoveryChartFitRows.IRow, IAutoMovieRecoveryError.IAdmission, null>[] = [
+    ...streamRecoveryChartFitRows({ ...corner, physicalJet: tangent }),
+  ];
+  const rows: IAutoMovieRecoveryChartFitRows.IRow[] = produced.map(
+    (result): IAutoMovieRecoveryChartFitRows.IRow => requireRecoveryValue(result),
+  );
   assert.deepStrictEqual(
     rows.map((row) => [row.kind, row.coefficients.slice(0, 5), row.mass]),
     [
@@ -29,19 +39,20 @@ test("emits position before physical derivatives and preserves the valid prefix 
     string,
   ][] = [["zero operator", { ...tangent.directions[1], dv: 0 }, "Nonzero"]];
   for (const [name, bad, reason] of badDerivatives) {
-    const pending = streamRecoveryChartFitRows({
+    const pending: ReturnType<typeof streamRecoveryChartFitRows> = streamRecoveryChartFitRows({
       ...corner,
       physicalJet: { directions: [tangent.directions[0], bad] },
     });
     assert.deepStrictEqual(
       [pending.next().value, pending.next().value],
-      rows.slice(0, 2),
+      produced.slice(0, 2),
       name + " retains the validated prefix",
     );
-    assert.equal(
-      throwsError(() => pending.next(), reason),
-      true,
-      name + " refuses the invalid row",
-    );
+    const refused: ReturnType<typeof pending.next> = pending.next();
+    assert.ok(!refused.done && !refused.value.success, name + " refuses the invalid row");
+    assert.equal(refused.value.value, null);
+    assert.equal(refused.value.errors[0]?.path, "$input.physicalJet.directions[1]");
+    assert.match(refused.value.errors[0]?.reason ?? "", new RegExp(reason), name);
+    assert.ok(pending.next().done);
   }
 });

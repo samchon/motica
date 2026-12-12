@@ -1,16 +1,29 @@
-import type { IAutoMovieRecoveryChartMap } from "@automovie/interface";
+import type {
+  IAutoMovieRecoveryChartMap,
+  IAutoMovieRecoveryError,
+  IAutoMovieResult,
+} from "@automovie/interface";
+
+import { refuseRecoveryAdmission } from "../operation-results/refuseRecoveryAdmission";
 
 /**
  * Parameterizes a chart with a positive Laplacian and fixed unit-square
  * anchors.
  *
- * Anchor every connected component. Invalid incidence, anchors or budgets
- * throw. Exhaustion can return unqualified coordinates with residual and
- * triangle diagnostics.
+ * Anchor every connected component. Exhaustion can return unqualified
+ * coordinates with residual and triangle diagnostics.
  */
 export function parameterizeRecoveryChart(
   input: IAutoMovieRecoveryChartMap.IInput,
-): IAutoMovieRecoveryChartMap.IResult {
+): IAutoMovieResult<IAutoMovieRecoveryChartMap.IResult, IAutoMovieRecoveryError.IAdmission, IAutoMovieRecoveryChartMap.IResult | null> {
+  function refuse(path: string, value: unknown, reason: string): IAutoMovieResult.IFailure<null, IAutoMovieRecoveryError.IAdmission> {
+    return refuseRecoveryAdmission(
+      path, value,
+      "A noncollapsed private chart with every component anchored and oriented in the unit square.",
+      reason,
+      "Correct the named source chart, anchors or parameterization limits.",
+    );
+  }
   if (
     input.vertices < 3 ||
     input.vertices > 0x7fffffff ||
@@ -18,29 +31,32 @@ export function parameterizeRecoveryChart(
     input.tolerance <= 0 ||
     input.maxIterations < 1
   )
-    throw new Error(
+    return refuse(
+      "$input",
+      { vertices: input.vertices, triangles: input.triangles.length, tolerance: input.tolerance, maxIterations: input.maxIterations },
       "A nonempty private chart and positive parameterization budgets are required",
     );
   const adjacency: Set<number>[] = Array.from(
     { length: input.vertices },
     (): Set<number> => new Set(),
   );
-  for (const triangle of input.triangles) {
+  for (const [index, triangle] of input.triangles.entries()) {
     if (new Set(triangle).size !== 3)
-      throw new Error(
+      return refuse(
+        `$input.triangles[${index}]`, triangle,
         "Private chart triangles need three distinct addresses",
       );
     for (let k: number = 0; k < 3; k++) {
       const a: number = triangle[k]!,
         b: number = triangle[(k + 1) % 3]!;
       if (a < 0 || a >= input.vertices || b < 0 || b >= input.vertices)
-        throw new Error("Private chart triangle addresses are invalid");
+        return refuse(`$input.triangles[${index}]`, triangle, "Private chart triangle addresses are invalid");
       adjacency[a]!.add(b);
       adjacency[b]!.add(a);
     }
   }
   const fixed: Map<number, [number, number]> = new Map();
-  for (const value of input.fixed) {
+  for (const [index, value] of input.fixed.entries()) {
     if (
       value.vertex < 0 ||
       value.vertex >= input.vertices ||
@@ -50,7 +66,8 @@ export function parameterizeRecoveryChart(
       value.v < 0 ||
       value.v > 1
     )
-      throw new Error(
+      return refuse(
+        `$input.fixed[${index}]`, value,
         "Unique unit-square fixed chart coordinates are required",
       );
     fixed.set(value.vertex, [value.u, value.v]);
@@ -71,7 +88,8 @@ export function parameterizeRecoveryChart(
           }
       }
       if (!anchored)
-        throw new Error(
+        return refuse(
+          "$input.fixed", queue,
           "Every private chart component must reach a fixed boundary or guide",
         );
     }
@@ -199,7 +217,7 @@ export function parameterizeRecoveryChart(
     diagnostics.push(
       `${failedTriangles.length} private chart triangles have unresolved parameter orientation`,
     );
-  return {
+  const value: IAutoMovieRecoveryChartMap.IResult = {
     parameters,
     qualified:
       inRange &&
@@ -211,4 +229,14 @@ export function parameterizeRecoveryChart(
     failedTriangles,
     diagnostics,
   };
+  return value.qualified
+    ? { success: true, value }
+    : {
+        ...refuse(
+          "$input.triangles",
+          { residual, tolerance: input.tolerance, failedTriangles },
+          `Unqualified private harmonic chart: ${diagnostics.join("; ")}`,
+        ),
+        value,
+      };
 }

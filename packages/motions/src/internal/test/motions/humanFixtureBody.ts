@@ -1,11 +1,13 @@
+import { AutoMovieHumanBodyAnatomy } from "@automovie/human";
 import type { IAutoMovieMotionHumanBody } from "@automovie/interface";
 import { AutoMovieMotionHumanBody } from "../../../index";
 
 import { humanFixture } from "../human/fixtures/humanFixture";
+import { MOTION_HUMAN_PEOPLE } from "../people/MOTION_HUMAN_PEOPLE";
 
 /**
  * The motions package's body of a canonical person, built from that person's
- * rig and profile by `AutoMovieMotionHumanBody.create`.
+ * rig, profile, anthropometry and sex by `AutoMovieMotionHumanBody.create`.
  *
  * Use it only for a function whose input is the whole body record, which holds
  * closures and maps. A function that reads the rig, profile, measure or
@@ -19,5 +21,10 @@ export async function humanFixtureBody(
   name: humanFixture.Name,
 ): Promise<IAutoMovieMotionHumanBody> {
   const { skeleton, profile, anthropometry } = humanFixture.rig(name);
-  return AutoMovieMotionHumanBody.create(skeleton, profile, anthropometry);
+  return AutoMovieMotionHumanBody.create(
+    skeleton,
+    profile,
+    anthropometry,
+    AutoMovieHumanBodyAnatomy.sexOf(MOTION_HUMAN_PEOPLE[name].params),
+  );
 }

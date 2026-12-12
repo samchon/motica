@@ -1,34 +1,39 @@
+import type {
+  AutoMovieHumanSide,
+  IAutoMovieMotionHumanActionContext,
+  IAutoMovieMotionHumanBody,
+  IAutoMovieMotionHumanRelease,
+} from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
+
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
-import { AutoMovieMotionHumanRefusal } from "../../law/AutoMovieMotionHumanRefusal";
 import { release } from "./release";
 
-describe("throwing release", async () => {
-  const body = await humanFixtureBody("m-average");
-
-  test("refuses on affordance/hand when the requested hand holds nothing and no launch prop is given", () => {
-    const context = motionActionContext(body, { hand: "left" as const });
-    assert.throws(
-      () => release(context),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "hand" &&
-        error.value === "left",
-    );
+describe("throwing release", (): void => {
+  test("refuses the requested empty left hand", async (): Promise<void> => {
+    await empty({ hand: "left" }, "left");
   });
 
-  test("defaults to right hand and refuses when right hand holds nothing", () => {
-    const context = motionActionContext(body, {});
-    assert.throws(
-      () => release(context),
-      (error: unknown): boolean =>
-        error instanceof AutoMovieMotionHumanRefusal &&
-        error.kind === "affordance" &&
-        error.axis === "hand" &&
-        error.value === "right",
-    );
+  test("refuses the default empty right hand", async (): Promise<void> => {
+    await empty({}, "right");
   });
+
+  async function empty(
+    params: IAutoMovieMotionHumanRelease.IParams,
+    expected: AutoMovieHumanSide,
+  ): Promise<void> {
+    const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+    const context: IAutoMovieMotionHumanActionContext<IAutoMovieMotionHumanRelease.IParams> =
+      motionActionContext(body, params, { offset: 2 });
+    const result: ReturnType<typeof release> = release(context);
+    assert.equal(result.success, false);
+    assert.equal(result.value, null);
+    assert.equal(result.errors.length, 1);
+    assert.equal(result.errors[0]?.kind, "affordance");
+    assert.equal(result.errors[0]?.axis, "hand");
+    assert.equal(result.errors[0]?.value, expected);
+    assert.equal(result.errors[0]?.location?.filmTime, context.offset);
+  }
 });

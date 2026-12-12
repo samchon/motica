@@ -7,6 +7,8 @@ import type {
 } from "@automovie/interface";
 
 import { createRecoveryMapInput } from "../test/recovery/createRecoveryMapInput";
+import { assertRecoveryAdmissionFailure } from "../test/assertRecoveryAdmissionFailure";
+import { requireRecoveryValue } from "../test/requireRecoveryValue";
 import { admitRecoveryCameraPair } from "./admitRecoveryCameraPair";
 
 describe("admitRecoveryCameraPair", (): void => {
@@ -26,7 +28,7 @@ describe("admitRecoveryCameraPair", (): void => {
 
   test("returns both charts and the admitted pixel count", (): void => {
     const source: IAutoMovieRecoveryCameraPairInput = input();
-    const admitted: IAutoMovieRecoveryCameraPairAdmission.IResult = admitRecoveryCameraPair(source);
+    const admitted: IAutoMovieRecoveryCameraPairAdmission.IResult = requireRecoveryValue(admitRecoveryCameraPair(source));
     assert.equal(admitted.pixels, 12);
     assert.deepEqual(
       admitted.charts.map((chart) => chart.matrix[2]),
@@ -37,16 +39,16 @@ describe("admitRecoveryCameraPair", (): void => {
   test("requires exactly two views", (): void => {
     const source: IAutoMovieRecoveryCameraPairInput = input();
     for (const views of [source.views.slice(0, 1), [...source.views, { ...source.views[0], id: "view-2" }]])
-      assert.throws(() => admitRecoveryCameraPair({ ...source, views }), /two-view pair is required/u, `${views.length} views`);
+      assertRecoveryAdmissionFailure(admitRecoveryCameraPair({ ...source, views }), /two-view pair is required/u, `${views.length} views`);
   });
 
   test("bounds the pair by its one pixel budget inclusively", (): void => {
     const source: IAutoMovieRecoveryCameraPairInput = input();
-    assert.throws(() => admitRecoveryCameraPair({ ...source, budget: { ...source.budget, maxPixels: 11 } }), /pixels exceed/u);
+    assertRecoveryAdmissionFailure(admitRecoveryCameraPair({ ...source, budget: { ...source.budget, maxPixels: 11 } }), /pixels exceed/u);
   });
 
   test("admits the seed controls", (): void => {
     const source: IAutoMovieRecoveryCameraPairInput = input();
-    assert.throws(() => admitRecoveryCameraPair({ ...source, budget: { ...source.budget, maxFeatures: 0 } }), /invalid seed budget/u);
+    assertRecoveryAdmissionFailure(admitRecoveryCameraPair({ ...source, budget: { ...source.budget, maxFeatures: 0 } }), /invalid seed budget/u);
   });
 });

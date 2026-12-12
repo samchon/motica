@@ -1,6 +1,5 @@
-import type { IAutoMovieFurnishingLayout } from "@automovie/interface";
-
 import type { IFurnishRoomGrid } from "./IFurnishRoomGrid";
+import type { IPreparedFurnishRoomLayout } from "./IPreparedFurnishRoomLayout";
 import type { IResolveFurnishingPiecesPiece } from "./IResolveFurnishingPiecesPiece";
 
 /**
@@ -10,7 +9,7 @@ export interface IFurnishRoomParams {
   /**
    * Room and override declarations.
    */
-  layout: IAutoMovieFurnishingLayout;
+  layout: IPreparedFurnishRoomLayout;
 
   /**
    * Pieces placed by relation, by role, resolved in record order before the

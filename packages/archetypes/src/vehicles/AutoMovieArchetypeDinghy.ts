@@ -22,14 +22,12 @@ export namespace AutoMovieArchetypeDinghy {
    *
    * @param params Optional scene ID and fixed figures in metres or kilograms.
    * @param seed Optional seed for the factory. The dimension bands are fixed.
-   * @returns The hull with its standing surfaces and articulated controls.
-   * @throws {AutoMovieArchetypeRefusal} For a value other than the fixed
-   *   figure.
+   * @returns The dinghy and its authored contacts, or the independent findings.
    */
   export function create(
     params: AutoMovieArchetypeDinghy.IParams | undefined = undefined,
     seed?: number,
-  ): AutoMovieArchetype<
+  ): AutoMovieArchetype.IConstruction<
     AutoMovieArchetypeDinghy.Affordance,
     AutoMovieArchetypeDinghy.Dimension
   > {

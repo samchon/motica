@@ -7,8 +7,31 @@ import type {
   IAutoMovieRigidTransform,
 } from "@automovie/interface";
 
+import { requireMotionValue } from "../../test/motions/requireMotionValue";
 import { standingPerformanceState } from "../../test/motions/standingPerformanceState";
 import { prepareHumanDisplayBatch } from "./prepareHumanDisplayBatch";
+
+test("keeps independent display demands when a person and prop are both absent", async (): Promise<void> => {
+  const { state }: standingPerformanceState.IResult = await standingPerformanceState();
+  const result: ReturnType<typeof prepareHumanDisplayBatch> = prepareHumanDisplayBatch(
+    state,
+    2,
+    {
+      people: [{ subject: "missing" }, { subject: "actor", pose: true }],
+      props: [{ subject: "unbound", frame: true }],
+    },
+    (): undefined => undefined,
+  );
+  assert.ok(!result.success && result.value !== null);
+  assert.equal(result.errors.length, 2);
+  assert.equal(result.errors[0]?.value, "missing");
+  assert.equal(result.errors[1]?.value, "unbound");
+  const shown: IAutoMovieMotionHumanPerformance.IDisplayBatch = result.value(0.5);
+  assert.equal(shown.people.length, 1);
+  assert.equal(shown.people[0]?.subject, "actor");
+  assert.ok(shown.people[0]?.pose);
+  assert.deepEqual(shown.props, []);
+});
 
 test("keeps authored contact order and reads the closed support at a tied boundary", async () => {
   const { read, frames } = await contactBatch();
@@ -156,12 +179,12 @@ async function contactBatch(
     window(0.375, 0.5, "ending"),
     ...Array.from({ length: 127 }, (_, i) => window(i / 1_024, i / 1_024 + 1 / 2_048, "dormant")),
   ];
-  const read: IAutoMovieMotionHumanPerformance.IDisplayReader = prepareHumanDisplayBatch(
+  const read: IAutoMovieMotionHumanPerformance.IDisplayReader = requireMotionValue(prepareHumanDisplayBatch(
     state,
     2,
     { people: [{ subject: person.performer.subject, contacts: true }] },
-    () => undefined,
-  );
+    (): undefined => undefined,
+  ));
   frames.length = 0;
   return { read, frames };
 

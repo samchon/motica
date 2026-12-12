@@ -1,11 +1,9 @@
+import type { IAutoMovieResult } from "@automovie/interface";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
-import type { IAutoMovieMotionPreparationSuccess } from "@automovie/interface";
-
-import type { AutoMovieEngineMotionKeyCurve as Curve } from "../../../motion/AutoMovieEngineMotionKeyCurve";
-import type { IAutoMovieEngineRefusal } from "../../../motion/IAutoMovieEngineRefusal";
+import { AutoMovieEngineMotionKeyCurve as Curve } from "../../../motion/AutoMovieEngineMotionKeyCurve";
+import type { IAutoMovieEngineKernelError } from "../../../motion/IAutoMovieEngineKernelError";
 import type { IMotionKeyLocation } from "../key-clock/IMotionKeyLocation";
-import { prepare as prepareCurve } from "../key-curves/prepare";
 import type { ICompiledMotionKeyChannel } from "../key-segments/ICompiledMotionKeyChannel";
 import { bindKeyChannelReads } from "./bindKeyChannelReads";
 
@@ -99,15 +97,19 @@ describe("bindKeyChannelReads", () => {
         { channel: 7, demand: "value" },
       ]);
       assert.ok(!refused.success);
-      assert.equal(refused.type, "channel");
-      assert.equal(refused.axis, "selections[1].channel");
-      assert.equal(refused.value, channel);
-      assert.equal(refused.feasible?.minimum, 0);
-      assert.equal(refused.feasible?.maximum, 1);
+      assert.equal(refused.errors[0]!.cause, "channel");
+      assert.equal(refused.errors[0]!.axis, "selections[1].channel");
+      assert.equal(refused.errors[0]!.value, channel);
+      assert.equal(refused.errors[0]!.feasible?.minimum, 0);
+      assert.equal(refused.errors[0]!.feasible?.maximum, 1);
+      assert.equal(refused.value, null);
+      assert.deepEqual(refused.errors.map(({ path }) => path), [
+        "$input.selections[1].channel", "$input.selections[2].channel",
+      ]);
     }
     const none = bindKeyChannelReads(locate, [], [{ channel: 0, demand: "value" }]);
     assert.ok(!none.success);
-    assert.equal(none.feasible, null);
+    assert.equal(none.errors[0]!.feasible, null);
     assert.deepEqual(probe.values, [0, 0]);
   });
 });
@@ -156,7 +158,7 @@ function stub(
   probe: ICounter,
 ): ICompiledMotionKeyChannel<number, number, Curve.IPrepared> {
   return {
-    prepared: accept(prepareCurve([{ type: "stop", time: 0, value }])),
+    prepared: accept(Curve.prepare([{ type: "stop", time: 0, value }])),
     value: (at: IMotionKeyLocation): number => {
       ++probe.values[0];
       if (at !== probe.last) ++probe.values[1];
@@ -172,8 +174,8 @@ function stub(
 }
 
 function accept<T>(
-  result: IAutoMovieMotionPreparationSuccess<T> | IAutoMovieEngineRefusal,
+  result: IAutoMovieResult<T, IAutoMovieEngineKernelError<string>, null>,
 ): T {
-  assert.ok(result.success);
+  assert.ok(result.success && result.value !== null);
   return result.value;
 }

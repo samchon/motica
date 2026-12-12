@@ -17,6 +17,6 @@ export function radius(
   phi: number,
 ): IAutoMoviePolarSector.Jet {
   const ray: IAutoMovieViewConic.IRay | null = read(curve, phi);
-  if (ray === null) throw unread(curve, phi);
+  if (ray === null) throw new Error(unread(curve, phi));
   return ray.radial;
 }

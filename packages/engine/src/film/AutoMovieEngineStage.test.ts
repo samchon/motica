@@ -15,6 +15,41 @@ import {
 
 describe("AutoMovieEngineStage.stageScene", (): void => {
   /**
+   * @evidence contracts/development/common.md#meaningful-documentation Documents independent rotation and scale admission.
+   * @evidence contracts/development/testing.md#behavioral-verification Uses the public stage entry with one malformed set piece and no other actors.
+   * @evidence contracts/development/testing.md#independent-expectations A quaternion of length two and a zero scale both violate the declared pose domain.
+   */
+  test("reports independent staging constraints without composing a set", (): void => {
+    const staged = AutoMovieEngineStage.stageScene(
+      { logline: "A chair rests on the stage.", theme: "Practice", cast: [], beats: [] },
+      {
+        scene: { id: "practice", name: "Practice" },
+        plan: "Place the chair.",
+        actors: [],
+        cameras: [],
+        lights: [],
+        set: [{
+          node: "chair",
+          model: "chair",
+          position: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 2 },
+          scale: 0,
+        }],
+      },
+    );
+    assert.equal(staged.success, false);
+    assert.deepEqual(
+      staged.errors.map((error) => [error.domain, error.kind, error.path]),
+      [
+        ["constraint", "range", "$input.set[0].rotation"],
+        ["constraint", "range", "$input.set[0].scale"],
+      ],
+    );
+    assert.equal("data" in staged, false);
+    assert.equal(staged.value, null);
+  });
+
+  /**
    * A staged round prop keeps its launch and collider identity through rebound.
    *
    * Scenarios:
@@ -33,7 +68,7 @@ describe("AutoMovieEngineStage.stageScene", (): void => {
    */
   test("a staged round prop keeps its launch and collider identity through rebound", (): void => {
     const zero: IAutoMovieVector3 = { x: 0, y: 0, z: 0 };
-    const staged = AutoMovieEngineStage.stageScene(
+    const result = AutoMovieEngineStage.stageScene(
       {
         logline: "A ball meets a practice post in flight.",
         theme: "Practice",
@@ -54,7 +89,8 @@ describe("AutoMovieEngineStage.stageScene", (): void => {
         ],
       },
     );
-    assert.ok(staged.success);
+    assert.ok(result.success && result.value !== null);
+    const staged = result.value;
 
     function roundModel(
       id: string,

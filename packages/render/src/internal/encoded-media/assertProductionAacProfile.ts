@@ -6,8 +6,7 @@ import type {
 import { PRODUCTION_AAC_PROFILE } from "./PRODUCTION_AAC_PROFILE";
 
 /**
- * Refuse a probed MP4 audio track that is not the AAC profile the delivery
- * encoder writes.
+ * Refuse a probed MP4 audio track unlike the delivery encoder's AAC profile.
  *
  * The sample entry must be `mp4a` with an AudioSpecificConfig declaring AAC-LC,
  * 48,000 Hz and two channels, as {@link PRODUCTION_AAC_PROFILE} holds; the
@@ -17,7 +16,9 @@ import { PRODUCTION_AAC_PROFILE } from "./PRODUCTION_AAC_PROFILE";
  * what the track presents. The first difference, in that order, throws an
  * `Error` whose message starts with `unsupported-audio-profile.<field>` and
  * names the expected and observed values.
- * Parameter actual: The audio track facts a probe read from the file.
+ *
+ * @param actual The audio track facts a probe read from the file.
+ * @throws At the first field that differs from the profile.
  */
 export function assertProductionAacProfile(
   actual: IAutoMovieProductionAudioProbe,

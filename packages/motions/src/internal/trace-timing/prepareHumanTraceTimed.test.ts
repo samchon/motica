@@ -1,3 +1,5 @@
+import { readMotionFinding } from "../test/motions/readMotionFinding";
+import { requireMotionValue } from "../test/motions/requireMotionValue";
 import assert from "node:assert/strict";
 import { describe, test } from "vitest";
 import type {
@@ -8,6 +10,7 @@ import type {
 import { humanFixtureBody } from "../test/motions/humanFixtureBody";
 import { motionActionContext } from "../test/motions/motionActionContext";
 
+import type { IHumanTraceTimed } from "./IHumanTraceTimed";
 import { prepareHumanTraceTimed } from "./prepareHumanTraceTimed";
 
 describe("prepareHumanTraceTimed", async () => {
@@ -18,7 +21,7 @@ describe("prepareHumanTraceTimed", async () => {
 
   test("keeps a circle on its rim at the pass's size, in the frame's plane, closing where it began", () => {
     const radius: number = 0.06;
-    const traced = prepareHumanTraceTimed(context, {
+    const traced: IHumanTraceTimed = requireMotionValue(prepareHumanTraceTimed(context, {
       path: { type: "circle", radius },
       frame: {
         type: "world",
@@ -31,7 +34,7 @@ describe("prepareHumanTraceTimed", async () => {
       end: 2.5,
       axis: "end",
       label: "after",
-    });
+    }));
     // The pass is drawn at its size about the circle's centre.
     const rim: number = radius * traced.size.scale;
     for (let k: number = 0; k <= 10; ++k) {
@@ -46,15 +49,13 @@ describe("prepareHumanTraceTimed", async () => {
   });
 
   test("refuses a window that does not close after it opens", () => {
-    assert.throws(() =>
-      prepareHumanTraceTimed(context, {
+    assert.equal(readMotionFinding(prepareHumanTraceTimed(context, {
         path: { type: "circle", radius: 0.06 },
         frame: { type: "world", transform: { position: { x: 0, y: 1, z: 0.4 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } },
         start: 1,
         end: 1,
         axis: "end",
         label: "after",
-      }),
-    );
+      })).axis, "end");
   });
 });

@@ -3,11 +3,14 @@ import { AutoMovieEngineVector3 } from "@automovie/engine";
 import { AutoMovieArchetype } from "../../core/AutoMovieArchetype";
 import { AutoMovieArchetypeBuilder } from "../../core/AutoMovieArchetypeBuilder";
 import { AutoMovieArchetypeDrawSession } from "../../core/AutoMovieArchetypeDrawSession";
+import type { IAutoMovieArchetypeError } from "@automovie/interface";
 import { AutoMovieArchetypeFrame } from "../../core/AutoMovieArchetypeFrame";
 import type { AutoMovieArchetypePullUpBar } from "../../gym/AutoMovieArchetypePullUpBar";
 import { PULL_UP_BAR_BANDS } from "./PULL_UP_BAR_BANDS";
 import { PULL_UP_BAR_UNITS } from "./PULL_UP_BAR_UNITS";
 import { PULL_UP_BAR_UPRIGHT } from "./PULL_UP_BAR_UPRIGHT";
+import { refusedArchetypeConstruction } from "../seeded-parameters/refusedArchetypeConstruction";
+import { refuseArchetypeVariant } from "../seeded-parameters/refuseArchetypeVariant";
 
 /**
  * A bar to hang from: a gym's pull-up bar or gymnastics' horizontal bar, a
@@ -16,22 +19,27 @@ import { PULL_UP_BAR_UPRIGHT } from "./PULL_UP_BAR_UPRIGHT";
 export function createPullUpBarArchetype(
   params: AutoMovieArchetypePullUpBar.IParams,
   seed?: number,
-): AutoMovieArchetype<
+): AutoMovieArchetype.IConstruction<
   AutoMovieArchetypePullUpBar.Affordance,
   AutoMovieArchetypePullUpBar.Dimension
 > {
+  const errors: IAutoMovieArchetypeError[] = [];
   const draw: AutoMovieArchetypeDrawSession<AutoMovieArchetypePullUpBar.Dimension> =
     new AutoMovieArchetypeDrawSession<AutoMovieArchetypePullUpBar.Dimension>(
       "pullUpBar",
       PULL_UP_BAR_UNITS,
       seed,
       params,
+      errors,
     );
   const kind: AutoMovieArchetypePullUpBar.Kind = params.kind;
+  if (!Object.hasOwn(PULL_UP_BAR_BANDS, kind))
+    return refuseArchetypeVariant(draw.archetype, "kind", kind, PULL_UP_BAR_BANDS);
   const d: Record<AutoMovieArchetypePullUpBar.Dimension, number> = draw.dimensions(
     PULL_UP_BAR_BANDS[kind],
     PULL_UP_BAR_BANDS,
   );
+  if (errors.length > 0) return refusedArchetypeConstruction(errors);
   const half: number = d.length / 2;
   const height: number = d.height;
   const builder: AutoMovieArchetypeBuilder<
@@ -77,5 +85,5 @@ export function createPullUpBarArchetype(
     length: d.length,
     aperture: d.diameter,
   });
-  return builder.build(d.mass);
+  return { success: true, value: builder.build(d.mass) };
 }

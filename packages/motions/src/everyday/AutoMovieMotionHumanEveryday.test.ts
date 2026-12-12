@@ -37,7 +37,6 @@ import {
   AutoMovieMotionHumanFrame,
   AutoMovieMotionHumanObject,
   AutoMovieMotionHumanPerformance,
-  AutoMovieMotionHumanRefusal,
 } from "../index";
 import { humanFixtureBody } from "../internal/test/motions/humanFixtureBody";
 import {
@@ -48,10 +47,25 @@ import { FamilyCaseKit } from "../executable/cases/FamilyCaseKit";
 import {
   prepareFrame as humanHandPrepareFrame,
 } from "../internal/hand-placement/human-hand/prepareFrame";
-import {
-  assertTakeClean,
-} from "../internal/test/motions/authoring/assertTakeClean";
 import { assertDeepClose } from "../internal/test/motions/assertDeepClose";
+import { requireArchetypeFixture } from "../internal/test/requireArchetypeFixture";
+import { readMotionFinding } from "../internal/test/motions/readMotionFinding";
+import { requireMotionValue } from "../internal/test/motions/requireMotionValue";
+
+test("crouch prepares its requested balance at the named hold", async () => {
+  const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
+  const motion: IAutoMovieMotionHumanPrepared = requireMotionValue(AutoMovieMotionHumanEveryday.crouch({
+    ...motionActionContext(body, { balance: { by: "trunk" as const } }),
+    settled: true,
+  }));
+  const lowest = motion.events.find(({ name }) => name === "lowest");
+  const ascend = motion.events.find(({ name }) => name === "ascend");
+  assert.ok(lowest && ascend && lowest.time < ascend.time);
+  assert.ok(motion.balanceWindow);
+  assert.equal(motion.balanceWindow.by, "trunk");
+  assert.equal(motion.balanceWindow.start, lowest.time);
+  assert.equal(motion.balanceWindow.end, ascend.time);
+});
 
 /**
  * A standing lean bears on the named fixture over its contact phase.
@@ -75,11 +89,11 @@ describe("everyday lean on plan", () => {
   ): void {
     const read: ReturnType<typeof AutoMovieMotionHumanEvaluator.prepareRead> =
       AutoMovieMotionHumanEvaluator.prepareRead(context.body, plan);
-    const props: readonly ((time: number) => IAutoMovieMotionFrameSample)[] =
+    const props: readonly ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>[] =
       plan.inputs.map(
         (
           input: IAutoMovieMotionHumanPreparedInput,
-        ): ((time: number) => IAutoMovieMotionFrameSample) =>
+        ): ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample> =>
           AutoMovieMotionHumanFrame.prepareSample(context, input),
       );
     const placements: readonly ISole[] = ["soleLeft", "soleRight"].map(
@@ -87,7 +101,7 @@ describe("everyday lean on plan", () => {
         const target: IAutoMovieMotionFrameTargetSite = { type: "site", site };
         return {
           target,
-          expected: AutoMovieMotionHumanFrame.prepareAt(context, { target })(0)
+          expected: requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(context, { target })(0))
             .position,
         };
       },
@@ -95,7 +109,7 @@ describe("everyday lean on plan", () => {
     function sample(time: number): IAutoMovieMotionHumanPosture {
       return read(
         time,
-        props.map((at): IAutoMovieMotionFrameSample => at(time)),
+        props.map((at: ReturnType<typeof AutoMovieMotionHumanFrame.prepareSample>): IAutoMovieMotionFrameSample => requireMotionValue(at(time))),
         undefined,
         context.entry.posture,
       );
@@ -108,10 +122,10 @@ describe("everyday lean on plan", () => {
         entry: { ...context.entry, posture },
       };
       for (const { target, expected } of placements) {
-        const actual: IAutoMovieVector3 = AutoMovieMotionHumanFrame.prepareAt(
+        const actual: IAutoMovieVector3 = requireMotionValue(AutoMovieMotionHumanFrame.prepareAt(
           displayed,
           { target },
-        )(0).position;
+        )(0)).position;
         const slip: number = AutoMovieEngineVector3.distance(actual, expected);
         assert.ok(
           slip <= AutoMovieEngineFilmTolerance.SLIP,
@@ -193,17 +207,6 @@ describe("everyday lean on plan", () => {
     return result.time;
   }
 
-  /** Match an input refusal at the template boundary. */
-  function refuses(
-    kind: AutoMovieMotionHumanRefusal["kind"],
-    axis: string,
-  ): (error: unknown) => boolean {
-    return (error: unknown): boolean =>
-      error instanceof AutoMovieMotionHumanRefusal &&
-      error.kind === kind &&
-      error.axis === axis;
-  }
-
   test("A standing lean bears on the named fixture over its contact phase", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
     const flat: IAutoMovieQuaternion = { x: 0, y: 0, z: 0, w: 1 };
@@ -244,7 +247,7 @@ describe("everyday lean on plan", () => {
         AutoMovieMotionHumanEveryday.ILeanOn
       > = entry(body, fixture);
       const plan: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanEveryday.leanOn(context);
+        requireMotionValue(AutoMovieMotionHumanEveryday.leanOn(context));
       assert.ok(nclose(plan.end, 3));
       assert.equal(plan.decisive, "contact");
       assert.ok(nclose(event(plan, "contact"), 0.75));
@@ -279,7 +282,7 @@ describe("everyday lean on plan", () => {
       assert.deepEqual(plan.interrupts.stand?.[0]?.window, { start: 1, end: 1 });
 
       const replay: IAutoMovieMotionHumanPrepared =
-        AutoMovieMotionHumanEveryday.leanOn(entry(body, fixture, 0.5));
+        requireMotionValue(AutoMovieMotionHumanEveryday.leanOn(entry(body, fixture, 0.5)));
       assert.ok(nclose(event(replay, "contact"), 0.75));
       assert.ok(nclose(event(replay, "release"), 2));
       assert.ok(
@@ -296,17 +299,15 @@ describe("everyday lean on plan", () => {
     const valid: IAutoMovieMotionHumanActionContext<
       AutoMovieMotionHumanEveryday.ILeanOn
     > = entry(body, fixtures[1]!);
-    assert.throws(
-      () =>
-        AutoMovieMotionHumanEveryday.leanOn({
+    {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanEveryday.leanOn({
           ...valid,
           entry: { ...valid.entry, base: { kind: "crouched" } },
-        }),
-      refuses("base", "base"),
-    );
-    assert.throws(
-      () =>
-        AutoMovieMotionHumanEveryday.leanOn({
+        }));
+      assert.deepEqual([finding.kind, finding.axis], ["base", "base"]);
+    }
+    {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanEveryday.leanOn({
           ...valid,
           entry: {
             ...valid.entry,
@@ -315,25 +316,23 @@ describe("everyday lean on plan", () => {
               right: { ...valid.entry.feet.right, planted: false },
             },
           },
-        }),
-      refuses("base", "base"),
-    );
-    assert.throws(
-      () =>
-        AutoMovieMotionHumanEveryday.leanOn({
+        }));
+      assert.deepEqual([finding.kind, finding.axis], ["base", "base"]);
+    }
+    {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanEveryday.leanOn({
           ...valid,
           entry: { ...valid.entry, holds: { left: "bag" } },
-        }),
-      refuses("affordance", "effector.side"),
-    );
-    assert.throws(
-      () =>
-        AutoMovieMotionHumanEveryday.leanOn({
+        }));
+      assert.deepEqual([finding.kind, finding.axis], ["affordance", "effector.side"]);
+    }
+    {
+      const finding: ReturnType<typeof readMotionFinding> = readMotionFinding(AutoMovieMotionHumanEveryday.leanOn({
           ...valid,
           params: { ...valid.params, hold: 0 },
-        }),
-      refuses("parameter", "hold"),
-    );
+        }));
+      assert.deepEqual([finding.kind, finding.axis], ["parameter", "hold"]);
+    }
   });
 });
 
@@ -515,73 +514,68 @@ describe("everyday gesture geometry", () => {
   });
 });
 
-describe("everyday look take", () => {
+describe("everyday look plan", () => {
   /**
-   * A look passes the take verdicts, and an uncued look outside the attended
-   * field is refused beside its cued twin.
+   * A look plans its gaze onto the target, and an uncued look outside the
+   * attended field is refused beside its cued twin.
    *
-   * Scenarios, a performer at the origin facing +Z standing 0.3 s and then
-   * looking at a world point:
+   * The look's events are its contract: `gazeOn` when the eyes reach the
+   * target and `settled` when the head and trunk end their turn; a cue delays
+   * the shift by a simple reaction to its sense. Take-wide verdicts belong to
+   * the bake and the e2e template (#5009).
    *
-   * 1. A point 0.6 m right of the heading and 2 m ahead (17 degrees off it) is
-   *    looked at, and the take passes the verdicts on an m-average body.
+   * Scenarios, the public `look` prepared for a performer at the origin
+   * facing +Z on an m-average body:
+   *
+   * 1. A point 0.6 m right of the heading and 2 m ahead (17 degrees off it):
+   *    the eyes reach it after the start, and the head and trunk settle no
+   *    earlier, within the look.
    * 2. A point behind the performer (180 degrees off the heading) is refused on
    *    `yaw` beyond the attended field without a cue, and admitted with
-   *    `cue: "seen"`.
+   *    `cue: "seen"`, whose gaze lands later than the look ahead's: the
+   *    reaction and the half turn come first.
    */
-  test("A look passes the take verdicts, and an uncued look outside the attended field is refused beside its cued twin", async () => {
+  test("plans the gaze onto the target, and refuses an uncued look outside the attended field beside its cued twin", async () => {
     const body: IAutoMovieMotionHumanBody = await humanFixtureBody("m-average");
-    const perform = (
-      params: IAutoMovieMotionHumanLook.IParams,
-    ): AutoMovieMotionHumanPerformance =>
-      new AutoMovieMotionHumanPerformance({
-        seed: "look-take",
-        performers: [
-          {
-            subject: "a",
-            body,
-            at: { x: 0, y: 0, z: 0 },
-            yaw: 0,
-            proficiency: { type: "level", level: "trained" },
-          },
-        ],
-        props: [],
-        composition: AutoMovieMotionHumanChain.subject("a")
-          .play({
-            name: "stand",
-            template: AutoMovieMotionHumanEveryday.stand,
-            params: { hold: 0.3 },
-          })
-          .play({ name: "look", template: AutoMovieMotionHumanEveryday.look, params }).node,
-      });
+    const look = (params: IAutoMovieMotionHumanLook.IParams): IAutoMovieMotionHumanPrepared =>
+      requireMotionValue(AutoMovieMotionHumanEveryday.look(motionActionContext(body, params)));
+    const at = (prepared: IAutoMovieMotionHumanPrepared, name: string): number => {
+      const event: IAutoMovieMotionEvent | undefined = prepared.events.find(
+        (candidate: IAutoMovieMotionEvent): boolean => candidate.name === name,
+      );
+      assert.ok(event !== undefined, `the look declares ${name}`);
+      return event.time;
+    };
 
-    assertTakeClean(
-      "m-average look ahead",
-      perform({
-        target: { kind: "point", at: { x: -0.6, y: 1.6, z: 2 }, frame: "world" },
-      }),
+    // 1. The gaze lands, then the head and trunk settle, inside the look.
+    const ahead: IAutoMovieMotionHumanPrepared = look({
+      target: { kind: "point", at: { x: -0.6, y: 1.6, z: 2 }, frame: "world" },
+    });
+    assert.ok(
+      0 < at(ahead, "gazeOn") &&
+        at(ahead, "gazeOn") <= at(ahead, "settled") &&
+        at(ahead, "settled") <= ahead.end,
+      "the eyes reach the point ahead, then the head and trunk settle, within the look",
     );
 
+    // 2. Refused behind without a cue, admitted with one, landing later.
     const behind: IAutoMovieMotionHumanLook.IParams["target"] = {
       kind: "point",
       at: { x: 0, y: 1.6, z: -2 },
       frame: "world",
     };
-    let refused: AutoMovieMotionHumanRefusal | undefined;
-    try {
-      perform({ target: behind });
-    } catch (error: unknown) {
-      if (!(error instanceof AutoMovieMotionHumanRefusal)) throw error;
-      refused = error;
-    }
-    assert.ok(refused?.kind === "parameter" &&
+    const refused: ReturnType<typeof readMotionFinding> = readMotionFinding(
+      AutoMovieMotionHumanEveryday.look(motionActionContext<IAutoMovieMotionHumanLook.IParams>(body, { target: behind })),
+    );
+    assert.ok(refused.kind === "parameter" &&
         refused.axis === "yaw" &&
         refused.feasible?.kind === "range" &&
         refused.feasible.minimum === -60 &&
         refused.feasible.maximum === 60, "uncued look behind exceeds the admitted yaw range");
-    assertTakeClean(
-      "m-average cued look behind",
-      perform({ target: behind, cue: "seen" }),
+    const cued: IAutoMovieMotionHumanPrepared = look({ target: behind, cue: "seen" });
+    assert.ok(
+      at(cued, "gazeOn") > at(ahead, "gazeOn"),
+      "the cued look behind lands its gaze after the look ahead's",
     );
   });
 });
@@ -665,8 +659,8 @@ describe("perform mutual gaze", () => {
 
     // 2. Both gazes land.
     const settled: number = Math.max(
-      performance.time({ of: "seeA", event: "settled" }),
-      performance.time({ of: "seeB", event: "settled" }),
+      requireMotionValue(performance.time({ of: "seeA", event: "settled" })),
+      requireMotionValue(performance.time({ of: "seeB", event: "settled" })),
     );
     const [aBones, bBones] = readers.map(({ bones }) => bones(settled));
     const miss = (bones: IAutoMovieResolvedBones, partner: IAutoMovieResolvedBones): number => {
@@ -752,21 +746,15 @@ describe("actions stand take", () => {
         Math.round((segment.end - segment.entryTime) * 1e6) / 1e6,
       ]), [["stand", 1.2]], "stand segment");
 
-    let refused: AutoMovieMotionHumanRefusal | undefined;
-    try {
-      take(0).segments("a");
-    } catch (error) {
-      if (error instanceof AutoMovieMotionHumanRefusal) refused = error;
-      else throw error;
-    }
-    assert.deepStrictEqual(refused === undefined ? undefined : [refused.kind, refused.axis], ["parameter", "hold"], "zero hold refused");
+    const refused = take(0).errors[0];
+    assert.deepStrictEqual([refused?.kind, refused?.axis], ["parameter", "hold"], "zero hold refused");
 
     const sides: readonly AutoMovieHumanSide[] = ["left", "right"];
     const props: IAutoMovieMotionHumanProp[] = sides.map(
       (side): IAutoMovieMotionHumanProp => ({
         ...AutoMovieMotionHumanObject.prop(
           `${side}-ball`,
-          AutoMovieArchetypeSphericalBall.create({ kind: "tennis" }),
+          requireArchetypeFixture(AutoMovieArchetypeSphericalBall.create({ kind: "tennis" })),
           {
             type: "floor",
             at: { x: side === "left" ? 0.2 : -0.2, y: 0.9, z: 0.4 },

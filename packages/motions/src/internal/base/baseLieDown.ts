@@ -1,7 +1,9 @@
 import type {
+  IAutoMovieMotionError,
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanBase,
   IAutoMovieMotionHumanPreparedPart,
+  IAutoMovieResult,
 } from "@automovie/interface";
 
 import { prepareHumanPlan } from "../action-preparation/prepareHumanPlan";
@@ -15,6 +17,7 @@ import { motionHumanLieDown } from "../floor-support/recovery/motionHumanLieDown
 export function baseLieDown<Instant extends string>(
   context: IAutoMovieMotionHumanActionContext,
   props: IAutoMovieMotionHumanBase.ILieDown<Instant>,
-): IAutoMovieMotionHumanPreparedPart {
-  return prepareHumanPlan(motionHumanLieDown(context, props));
+): IAutoMovieResult<IAutoMovieMotionHumanPreparedPart, IAutoMovieMotionError, null> {
+  const planned: ReturnType<typeof motionHumanLieDown<Instant>> = motionHumanLieDown(context, props);
+  return planned.success ? { ...planned, value: prepareHumanPlan(planned.value) } : planned;
 }

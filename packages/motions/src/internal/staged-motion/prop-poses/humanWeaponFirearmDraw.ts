@@ -1,7 +1,6 @@
 import type {
   IAutoMovieMotionHumanActionContext,
   IAutoMovieMotionHumanLexiconParams,
-  IAutoMovieMotionHumanPrepared,
 } from "@automovie/interface";
 
 import { AutoMovieMotionHumanHandling } from "../../../handling/AutoMovieMotionHumanHandling";
@@ -15,7 +14,7 @@ export function humanWeaponFirearmDraw(
   context: IAutoMovieMotionHumanActionContext<
     IAutoMovieMotionHumanLexiconParams["weaponFirearm"]["draw"]
   >,
-): IAutoMovieMotionHumanPrepared {
+): ReturnType<typeof AutoMovieMotionHumanHandling.pickUp> {
   return AutoMovieMotionHumanHandling.pickUp({
     ...context,
     params: { ...context.params, ...HUMAN_FIREARM_DRAW },

@@ -1,3 +1,4 @@
+import type { IAutoMovieRigidTransform } from "../geometry/IAutoMovieRigidTransform";
 import type { IAutoMovieVector3 } from "../geometry/IAutoMovieVector3";
 import type { AutoMovieHumanSide } from "../human/AutoMovieHumanSide";
 
@@ -39,6 +40,34 @@ export interface IAutoMovieMotionHumanStageProp {
    */
   at?: IAutoMovieVector3;
 
-  /** Staged time, seconds, positive; the beat's authored time when absent. */
+  /**
+   * Staged time, seconds, positive; the beat's authored time when absent.
+   *
+   * @exclusiveMinimum 0
+   */
   duration?: number;
+}
+
+/** Additional screen actions performed with a held digital prop. */
+export namespace IAutoMovieMotionHumanStageProp {
+  /** An authored display pose timed to a screen cue. */
+  export interface ICue {
+    /** Scene id of the digital prop, already held by one hand. */
+    prop: string;
+
+    /** The hand that keeps its grip through the cue. */
+    hand: AutoMovieHumanSide;
+
+    /** Display pose of the prop in the performer's root frame, in metres. */
+    pose: IAutoMovieRigidTransform;
+
+    /** Seconds from the entry pose to the cue, greater than zero. */
+    approach: number;
+
+    /** Seconds to hold the cue pose, greater than zero. */
+    hold: number;
+
+    /** Seconds to return to the entry pose, greater than zero. */
+    recover: number;
+  }
 }

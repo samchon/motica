@@ -1,9 +1,11 @@
+import { refuseGeometry } from "../geometry-result/refuseGeometry";
+import { mapGeometryFailureReason } from "../geometry-result/mapGeometryFailureReason";
 import type {
   AutoMovieVector2Tuple,
   IAutoMovieResult,
-  IAutoMovieResultFailure,
   IAutoMovieSolidMeshConstraints,
   IAutoMovieSolidMeshPlan,
+  IAutoMovieGeometryError,
 } from "@automovie/interface";
 
 import { AutoMovieEngineSolidMeshConstraints } from "../../geometry/AutoMovieEngineSolidMeshConstraints";
@@ -22,12 +24,9 @@ export function insertSolidMeshPoints(
   keeps: (u: number, v: number) => boolean,
   period?: number,
   indexed: boolean = false,
-): IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle[]> {
+): IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle[], IAutoMovieGeometryError, null> {
   if (period !== undefined && period <= 0)
-    return {
-      success: false,
-      reason: "interior insertion needs a positive period",
-    };
+    return refuseGeometry("mesh", "interior insertion needs a positive period");
   const constrained: Set<number> = new Set(
     constraints.flatMap(
       (edge: IAutoMovieSolidMeshConstraints.ISegment): number[] => [
@@ -59,7 +58,7 @@ export function insertSolidMeshPoints(
     const [id, point]: [number, Readonly<AutoMovieVector2Tuple>] = entry;
     if (present.has(id) || constrained.has(id) || !keeps(point[0], point[1]))
       continue;
-    const located: IAutoMovieResult<IInsertSolidMeshPointsHit[]> = insertSolidMeshPointsLocate(
+    const located: IAutoMovieResult<IInsertSolidMeshPointsHit[], IAutoMovieGeometryError, null> = insertSolidMeshPointsLocate(
       vertices,
       result,
       point,
@@ -73,10 +72,8 @@ export function insertSolidMeshPoints(
      * A named refusal with the inserted point and the triangles that located
      * it.
      */
-    function refuse(detail: string): IAutoMovieResultFailure {
-      return {
-        success: false,
-        reason: insertSolidMeshPointsDescribe(
+    function refuse(failure: string | IAutoMovieResult.IFailure<null, IAutoMovieGeometryError>): IAutoMovieResult.IFailure<null, IAutoMovieGeometryError> {
+      const describe = (detail: string): string => insertSolidMeshPointsDescribe(
           detail,
           vertices,
           result,
@@ -85,10 +82,12 @@ export function insertSolidMeshPoints(
           point,
           period,
           indexed,
-        ),
-      };
+        );
+      return typeof failure === "string"
+        ? refuseGeometry("mesh", describe(failure), { path: "$input.vertices", value: id })
+        : mapGeometryFailureReason(failure, describe);
     }
-    if (!located.success) return refuse(located.reason);
+    if (!located.success) return refuse(located);
     if (hits.length === 0 || hits.length > 2)
       return refuse(
         "kept interior point has no unique manifold containing population",
@@ -136,7 +135,7 @@ export function insertSolidMeshPoints(
     for (let h: number = 0; h < hits.length; h++)
       for (let k: number = 0; k < 3; k++) {
         if (k === onEdges[h]) continue;
-        const triangle: IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle> =
+        const triangle: IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle, IAutoMovieGeometryError, null> =
           insertSolidMeshPointsSide(
             result[hits[h]!.index]!,
             hits[h]!,
@@ -146,7 +145,7 @@ export function insertSolidMeshPoints(
             period,
             indexed,
           );
-        if (!triangle.success) return refuse(triangle.reason);
+        if (!triangle.success) return refuse(triangle);
         made.push(triangle.value);
       }
     const split: Set<number> = new Set(
@@ -167,9 +166,7 @@ export function insertSolidMeshPoints(
           indexed,
         ),
     );
-    const expanded: IAutoMovieResult<
-      IAutoMovieSolidMeshPlan.ITriangle[] | null
-    > = insertSolidMeshPointsCavity(
+    const expanded: IAutoMovieResult<IAutoMovieSolidMeshPlan.ITriangle[] | null, IAutoMovieGeometryError, null> = insertSolidMeshPointsCavity(
       vertices,
       result,
       hits,
@@ -181,7 +178,7 @@ export function insertSolidMeshPoints(
     );
     // Only a thin split needs its cavity, so only a thin split's cavity can refuse; a strict split stands where its Delaunay cavity
     // cannot be represented.
-    if (!expanded.success && thin) return refuse(expanded.reason);
+    if (!expanded.success && thin) return refuse(expanded);
     // A strict cavity cannot cross a source constraint or erase an original point. Keep
     // the exact split in that case; the planner reads its constraint region for membership.
     result =
